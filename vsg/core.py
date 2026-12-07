@@ -1,0 +1,276 @@
+"""Core vector model: paths, shapes, layers, documents and geometry helpers.
+
+Everything is baked into absolute coordinates (no transforms, no opacity,
+no gradients, no text, no embedded rasters) so the same document exports
+cleanly to SVG, EPS 10-style PostScript and a raster preview.
+Coordinates: origin at the top-left of the artboard, y grows downward.
+"""
+import math
+
+KAPPA = 0.5522847498
+
+
+class Path:
+    __slots__ = ("cmds",)
+
+    def __init__(self, cmds=None):
+        self.cmds = cmds or []
+
+    def M(self, x, y):
+        self.cmds.append(("M", x, y)); return self
+
+    def L(self, x, y):
+        self.cmds.append(("L", x, y)); return self
+
+    def C(self, x1, y1, x2, y2, x, y):
+        self.cmds.append(("C", x1, y1, x2, y2, x, y)); return self
+
+    def Z(self):
+        self.cmds.append(("Z",)); return self
+
+    def extend(self, other):
+        self.cmds.extend(other.cmds); return self
+
+    def map(self, fn):
+        out = []
+        for c in self.cmds:
+            if c[0] == "Z":
+                out.append(c)
+            else:
+                pts = []
+                for i in range(1, len(c), 2):
+                    pts.extend(fn(c[i], c[i + 1]))
+                out.append((c[0], *pts))
+        return Path(out)
+
+    def translate(self, dx, dy):
+        return self.map(lambda x, y: (x + dx, y + dy))
+
+    def scale(self, s, ox=0.0, oy=0.0, sy=None):
+        sy = s if sy is None else sy
+        return self.map(lambda x, y: (ox + (x - ox) * s, oy + (y - oy) * sy))
+
+    def rotate(self, ang, ox, oy):
+        ca, sa = math.cos(ang), math.sin(ang)
+        return self.map(lambda x, y: (ox + (x - ox) * ca - (y - oy) * sa,
+                                      oy + (x - ox) * sa + (y - oy) * ca))
+
+    def bbox(self):
+        xs, ys = [], []
+        for c in self.cmds:
+            for i in range(1, len(c), 2):
+                xs.append(c[i]); ys.append(c[i + 1])
+        if not xs:
+            return (0, 0, 0, 0)
+        return (min(xs), min(ys), max(xs), max(ys))
+
+
+class Shape:
+    __slots__ = ("path", "fill", "stroke", "width", "cap", "join")
+
+    def __init__(self, path, fill=None, stroke=None, width=0.0, cap="round", join="round"):
+        self.path, self.fill, self.stroke = path, fill, stroke
+        self.width, self.cap, self.join = width, cap, join
+
+    def moved(self, dx, dy):
+        return Shape(self.path.translate(dx, dy), self.fill, self.stroke, self.width, self.cap, self.join)
+
+    def bbox(self):
+        x0, y0, x1, y1 = self.path.bbox()
+        h = self.width / 2 if self.stroke else 0
+        return (x0 - h, y0 - h, x1 + h, y1 + h)
+
+
+class Doc:
+    """An artboard with a solid background and named layers."""
+
+    def __init__(self, width, height, background="#FFFFFF", clip=True):
+        self.width, self.height = int(width), int(height)
+        self.background = background
+        self.clip = clip
+        self.layers = []  # list of (name, [Shape])
+
+    def layer(self, name):
+        for n, shapes in self.layers:
+            if n == name:
+                return shapes
+        shapes = []
+        self.layers.append((name, shapes))
+        return shapes
+
+    def add(self, layer_name, shape):
+        self.layer(layer_name).append(shape)
+
+    @property
+    def megapixels(self):
+        return self.width * self.height / 1e6
+
+    def shape_count(self):
+        return sum(len(s) for _, s in self.layers)
+
+    def colors(self):
+        seen = [self.background] if self.background else []
+        for _, shapes in self.layers:
+            for s in shapes:
+                for c in (s.fill, s.stroke):
+                    if c and c not in seen:
+                        seen.append(c)
+        return seen
+
+
+# ---------------------------------------------------------------- geometry
+
+def polygon(points, closed=True):
+    p = Path().M(*points[0])
+    for pt in points[1:]:
+        p.L(*pt)
+    if closed:
+        p.Z()
+    return p
+
+
+def polyline(points):
+    return polygon(points, closed=False)
+
+
+def rect(x, y, w, h):
+    return polygon([(x, y), (x + w, y), (x + w, y + h), (x, y + h)])
+
+
+def rounded_rect(x, y, w, h, r):
+    r = max(0.0, min(r, w / 2, h / 2))
+    if r == 0:
+        return rect(x, y, w, h)
+    k = r * KAPPA
+    p = Path().M(x + r, y).L(x + w - r, y)
+    p.C(x + w - r + k, y, x + w, y + r - k, x + w, y + r)
+    p.L(x + w, y + h - r)
+    p.C(x + w, y + h - r + k, x + w - r + k, y + h, x + w - r, y + h)
+    p.L(x + r, y + h)
+    p.C(x + r - k, y + h, x, y + h - r + k, x, y + h - r)
+    p.L(x, y + r)
+    p.C(x, y + r - k, x + r - k, y, x + r, y)
+    return p.Z()
+
+
+def ellipse(cx, cy, rx, ry, rot=0.0):
+    kx, ky = rx * KAPPA, ry * KAPPA
+    p = Path().M(cx + rx, cy)
+    p.C(cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry)
+    p.C(cx - kx, cy + ry, cx - rx, cy + ky, cx - rx, cy)
+    p.C(cx - rx, cy - ky, cx - kx, cy - ry, cx, cy - ry)
+    p.C(cx + kx, cy - ry, cx + rx, cy - ky, cx + rx, cy)
+    p.Z()
+    return p.rotate(rot, cx, cy) if rot else p
+
+
+def circle(cx, cy, r):
+    return ellipse(cx, cy, r, r)
+
+
+def arc_points(cx, cy, r, a0, a1):
+    """Cubic segments approximating a circular arc from a0 to a1 (radians)."""
+    segs = max(1, int(math.ceil(abs(a1 - a0) / (math.pi / 2))))
+    da = (a1 - a0) / segs
+    k = 4 / 3 * math.tan(da / 4)
+    out = []
+    for i in range(segs):
+        t0, t1 = a0 + i * da, a0 + (i + 1) * da
+        x0, y0 = cx + r * math.cos(t0), cy + r * math.sin(t0)
+        x3, y3 = cx + r * math.cos(t1), cy + r * math.sin(t1)
+        x1, y1 = x0 - k * r * math.sin(t0), y0 + k * r * math.cos(t0)
+        x2, y2 = x3 + k * r * math.sin(t1), y3 - k * r * math.cos(t1)
+        out.append((x1, y1, x2, y2, x3, y3))
+    return out
+
+
+def arc(cx, cy, r, a0, a1, path=None, move=True):
+    p = path or Path()
+    if move:
+        p.M(cx + r * math.cos(a0), cy + r * math.sin(a0))
+    for seg in arc_points(cx, cy, r, a0, a1):
+        p.C(*seg)
+    return p
+
+
+def star(cx, cy, r1, r2, n, rot=-math.pi / 2):
+    pts = []
+    for i in range(n * 2):
+        r = r1 if i % 2 == 0 else r2
+        a = rot + i * math.pi / n
+        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return polygon(pts)
+
+
+def regular_polygon(cx, cy, r, n, rot=-math.pi / 2):
+    return polygon([(cx + r * math.cos(rot + 2 * math.pi * i / n),
+                     cy + r * math.sin(rot + 2 * math.pi * i / n)) for i in range(n)])
+
+
+def smooth_closed(points, tension=1.0):
+    """Closed Catmull-Rom spline through points, as cubic beziers."""
+    n = len(points)
+    p = Path().M(*points[0])
+    for i in range(n):
+        p0, p1, p2, p3 = points[i - 1], points[i], points[(i + 1) % n], points[(i + 2) % n]
+        t = tension / 6
+        p.C(p1[0] + (p2[0] - p0[0]) * t, p1[1] + (p2[1] - p0[1]) * t,
+            p2[0] - (p3[0] - p1[0]) * t, p2[1] - (p3[1] - p1[1]) * t, *p2)
+    return p.Z()
+
+
+def smooth_open(points, path=None, move=True, tension=1.0):
+    p = path or Path()
+    if move:
+        p.M(*points[0])
+    n = len(points)
+    for i in range(n - 1):
+        p0 = points[i - 1] if i > 0 else points[i]
+        p1, p2 = points[i], points[i + 1]
+        p3 = points[i + 2] if i + 2 < n else points[i + 1]
+        t = tension / 6
+        p.C(p1[0] + (p2[0] - p0[0]) * t, p1[1] + (p2[1] - p0[1]) * t,
+            p2[0] - (p3[0] - p1[0]) * t, p2[1] - (p3[1] - p1[1]) * t, *p2)
+    return p
+
+
+def blob(rng, cx, cy, r, n=8, wobble=0.28):
+    pts = []
+    off = rng.uniform(0, math.tau)
+    for i in range(n):
+        a = off + math.tau * i / n
+        rr = r * (1 + rng.uniform(-wobble, wobble))
+        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+    return smooth_closed(pts)
+
+
+# ---------------------------------------------------------------- color
+
+def hex_to_rgb(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def rgb_to_hex(rgb):
+    return "#%02X%02X%02X" % tuple(max(0, min(255, int(round(v)))) for v in rgb)
+
+
+def mix(a, b, t):
+    ra, rb = hex_to_rgb(a), hex_to_rgb(b)
+    return rgb_to_hex([ra[i] + (rb[i] - ra[i]) * t for i in range(3)])
+
+
+def shade(c, amt):
+    """amt > 0 lightens toward white, < 0 darkens toward black."""
+    return mix(c, "#FFFFFF", amt) if amt >= 0 else mix(c, "#000000", -amt)
+
+
+def luminance(c):
+    r, g, b = [v / 255 for v in hex_to_rgb(c)]
+    f = lambda v: v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+
+def contrast(a, b):
+    la, lb = sorted((luminance(a), luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)

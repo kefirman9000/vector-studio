@@ -1,0 +1,262 @@
+"""Exporters: SVG, EPS (Illustrator EPS 10 compatible PostScript) and JPEG preview."""
+import datetime
+import math
+from xml.sax.saxutils import escape
+
+from PIL import Image, ImageDraw
+
+from .core import hex_to_rgb
+
+APP_NAME = "Vector Studio"
+
+
+def _n(v):
+    s = "%.2f" % v
+    s = s.rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
+
+
+def _layer_id(name):
+    return "".join(ch if ch.isalnum() else "_" for ch in name)
+
+
+# ------------------------------------------------------------------ SVG
+
+def path_d(path):
+    out = []
+    for c in path.cmds:
+        if c[0] == "Z":
+            out.append("Z")
+        else:
+            out.append(c[0] + " ".join(_n(v) for v in c[1:]))
+    return "".join(out)
+
+
+def to_svg(doc, meta=None):
+    w, h = doc.width, doc.height
+    title = escape(meta.get("title", "")) if meta else ""
+    desc = escape(meta.get("description", "")) if meta else ""
+    kws = meta.get("keywords", []) if meta else []
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" '
+        f'xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" '
+        f'xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
+        f'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        f'version="1.1" width="{w}" height="{h}" viewBox="0 0 {w} {h}">',
+    ]
+    if meta:
+        lines.append(f"<title>{title}</title>")
+        lines.append(f"<desc>{desc}</desc>")
+        lines.append("<metadata><rdf:RDF><rdf:Description>")
+        lines.append(f'<dc:title><rdf:Alt><rdf:li xml:lang="x-default">{title}</rdf:li></rdf:Alt></dc:title>')
+        lines.append(f'<dc:description><rdf:Alt><rdf:li xml:lang="x-default">{desc}</rdf:li></rdf:Alt></dc:description>')
+        lines.append("<dc:subject><rdf:Bag>" + "".join(f"<rdf:li>{escape(k)}</rdf:li>" for k in kws) + "</rdf:Bag></dc:subject>")
+        lines.append("</rdf:Description></rdf:RDF></metadata>")
+    clip_attr = ""
+    if doc.clip:
+        lines.append(f'<defs><clipPath id="artboard"><rect x="0" y="0" width="{w}" height="{h}"/></clipPath></defs>')
+        clip_attr = ' clip-path="url(#artboard)"'
+    if doc.background:
+        lines.append('<g id="Background" inkscape:groupmode="layer" inkscape:label="Background">')
+        lines.append(f'<rect x="0" y="0" width="{w}" height="{h}" fill="{doc.background}"/>')
+        lines.append("</g>")
+    for name, shapes in doc.layers:
+        if not shapes:
+            continue
+        lid = _layer_id(name)
+        lines.append(f'<g id="{lid}" inkscape:groupmode="layer" inkscape:label="{escape(name)}"{clip_attr}>')
+        for s in shapes:
+            attrs = [f'd="{path_d(s.path)}"', f'fill="{s.fill or "none"}"']
+            if s.stroke and s.width > 0:
+                attrs.append(f'stroke="{s.stroke}" stroke-width="{_n(s.width)}" '
+                             f'stroke-linecap="{s.cap}" stroke-linejoin="{s.join}"')
+            lines.append("<path " + " ".join(attrs) + "/>")
+        lines.append("</g>")
+    lines.append("</svg>")
+    return "\n".join(lines) + "\n"
+
+
+# ------------------------------------------------------------------ EPS
+
+_CAPS = {"butt": 0, "round": 1, "square": 2}
+_JOINS = {"miter": 0, "round": 1, "bevel": 2}
+
+
+def _ps_str(s):
+    s = s.encode("ascii", "ignore").decode()
+    return s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+
+def _xmp_packet(meta):
+    title = escape(meta.get("title", ""))
+    desc = escape(meta.get("description", ""))
+    kws = "".join(f"<rdf:li>{escape(k)}</rdf:li>" for k in meta.get("keywords", []))
+    return (
+        '<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>\n'
+        '<x:xmpmeta xmlns:x="adobe:ns:meta/">\n'
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\n'
+        '<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/">\n'
+        f'<dc:title><rdf:Alt><rdf:li xml:lang="x-default">{title}</rdf:li></rdf:Alt></dc:title>\n'
+        f'<dc:description><rdf:Alt><rdf:li xml:lang="x-default">{desc}</rdf:li></rdf:Alt></dc:description>\n'
+        f'<dc:subject><rdf:Bag>{kws}</rdf:Bag></dc:subject>\n'
+        '</rdf:Description>\n</rdf:RDF>\n</x:xmpmeta>\n'
+        '<?xpacket end="w"?>'
+    )
+
+
+def to_eps(doc, meta=None, embed_xmp=True):
+    w, h = doc.width, doc.height
+    H = float(h)
+    title = _ps_str(meta.get("title", "Vector artwork")) if meta else "Vector artwork"
+    now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    o = [
+        "%!PS-Adobe-3.0 EPSF-3.0",
+        f"%%BoundingBox: 0 0 {w} {h}",
+        f"%%HiResBoundingBox: 0 0 {w}.0000 {h}.0000",
+        f"%%Creator: ({APP_NAME})",
+        f"%%Title: ({title})",
+        f"%%CreationDate: ({now})",
+        "%%DocumentData: Clean7Bit",
+        "%%LanguageLevel: 2",
+        "%%Pages: 1",
+        "%%EndComments",
+    ]
+    if meta and embed_xmp:
+        packet = _xmp_packet(meta)
+        o += [
+            "%begin_xml_code",
+            "currentfile 0 (%end_xml_packet) /SubFileDecode filter flushfile",
+            f"%begin_xml_packet: {len(packet.encode('utf-8'))}",
+            packet,
+            "%end_xml_packet",
+            "%end_xml_code",
+        ]
+    o += [
+        "%%BeginProlog",
+        "/vsgdict 20 dict def vsgdict begin",
+        "/m {moveto} bind def /l {lineto} bind def /c {curveto} bind def /h {closepath} bind def",
+        "/rg {setrgbcolor} bind def /w {setlinewidth} bind def",
+        "/f {fill} bind def /s {stroke} bind def",
+        "/b {gsave fill grestore stroke} bind def",
+        "end",
+        "%%EndProlog",
+        "%%Page: 1 1",
+        "save vsgdict begin",
+        "0 setgray 1 setlinewidth 0 setlinecap 0 setlinejoin 10 setmiterlimit [] 0 setdash",
+    ]
+
+    def rgb(c):
+        r, g, b = hex_to_rgb(c)
+        return f"{_n(r / 255)} {_n(g / 255)} {_n(b / 255)}"
+
+    def emit_path(path):
+        parts = []
+        for c in path.cmds:
+            if c[0] == "M":
+                parts.append(f"{_n(c[1])} {_n(H - c[2])} m")
+            elif c[0] == "L":
+                parts.append(f"{_n(c[1])} {_n(H - c[2])} l")
+            elif c[0] == "C":
+                parts.append(f"{_n(c[1])} {_n(H - c[2])} {_n(c[3])} {_n(H - c[4])} {_n(c[5])} {_n(H - c[6])} c")
+            else:
+                parts.append("h")
+        # keep lines short (EPS DSC recommends < 255 chars)
+        line, out = [], []
+        for p in parts:
+            line.append(p)
+            if sum(len(x) + 1 for x in line) > 200:
+                out.append(" ".join(line)); line = []
+        if line:
+            out.append(" ".join(line))
+        return out
+
+    if doc.background:
+        o.append(f"{rgb(doc.background)} rg 0 0 m {w} 0 l {w} {h} l 0 {h} l h f")
+    if doc.clip:
+        o.append(f"0 0 {w} {h} rectclip")
+    for name, shapes in doc.layers:
+        if not shapes:
+            continue
+        o.append(f"%%Layer: {_ps_str(name)}")
+        for sh in shapes:
+            o.append("newpath")
+            o.extend(emit_path(sh.path))
+            if sh.fill and sh.stroke and sh.width > 0:
+                o.append(f"{_CAPS[sh.cap]} setlinecap {_JOINS[sh.join]} setlinejoin {_n(sh.width)} w")
+                o.append(f"gsave {rgb(sh.fill)} rg f grestore {rgb(sh.stroke)} rg s")
+            elif sh.fill:
+                o.append(f"{rgb(sh.fill)} rg f")
+            elif sh.stroke and sh.width > 0:
+                o.append(f"{_CAPS[sh.cap]} setlinecap {_JOINS[sh.join]} setlinejoin {_n(sh.width)} w")
+                o.append(f"{rgb(sh.stroke)} rg s")
+    o += ["end restore", "showpage", "%%Trailer", "%%EOF"]
+    return "\n".join(o) + "\n"
+
+
+# ------------------------------------------------------------------ raster preview
+
+def _flatten(path, scale, tol=0.6):
+    """Return list of (points, closed) polylines in pixel space."""
+    polys, cur, closed_flags = [], None, []
+    x = y = 0.0
+    for c in path.cmds:
+        t = c[0]
+        if t == "M":
+            if cur and len(cur) > 1:
+                polys.append((cur, False))
+            x, y = c[1] * scale, c[2] * scale
+            cur = [(x, y)]
+        elif t == "L":
+            x, y = c[1] * scale, c[2] * scale
+            cur.append((x, y))
+        elif t == "C":
+            x1, y1, x2, y2, x3, y3 = [v * scale for v in c[1:]]
+            est = math.hypot(x1 - x, y1 - y) + math.hypot(x2 - x1, y2 - y1) + math.hypot(x3 - x2, y3 - y2)
+            n = max(2, min(64, int(est / (tol * 4)) + 1))
+            for i in range(1, n + 1):
+                tt = i / n
+                mt = 1 - tt
+                px = mt ** 3 * x + 3 * mt * mt * tt * x1 + 3 * mt * tt * tt * x2 + tt ** 3 * x3
+                py = mt ** 3 * y + 3 * mt * mt * tt * y1 + 3 * mt * tt * tt * y2 + tt ** 3 * y3
+                cur.append((px, py))
+            x, y = x3, y3
+        else:
+            if cur and len(cur) > 1:
+                polys.append((cur, True))
+                x, y = cur[0]
+            cur = [(x, y)]
+    if cur and len(cur) > 1:
+        polys.append((cur, False))
+    return polys
+
+
+def render(doc, max_side=1600, supersample=2):
+    scale = max_side / max(doc.width, doc.height)
+    W = max(1, int(round(doc.width * scale)))
+    H = max(1, int(round(doc.height * scale)))
+    ss = supersample
+    img = Image.new("RGB", (W * ss, H * ss), hex_to_rgb(doc.background or "#FFFFFF"))
+    dr = ImageDraw.Draw(img)
+    s = scale * ss
+    for _, shapes in doc.layers:
+        for sh in shapes:
+            polys = _flatten(sh.path, s)
+            if sh.fill:
+                col = hex_to_rgb(sh.fill)
+                for pts, _closed in polys:
+                    if len(pts) >= 3:
+                        dr.polygon(pts, fill=col)
+            if sh.stroke and sh.width > 0:
+                col = hex_to_rgb(sh.stroke)
+                lw = max(1, int(round(sh.width * s)))
+                for pts, closed in polys:
+                    seq = pts + [pts[0]] if closed else pts
+                    dr.line(seq, fill=col, width=lw, joint="curve")
+                    if sh.cap == "round" and not closed and lw > 2:
+                        r = lw / 2
+                        for px, py in (seq[0], seq[-1]):
+                            dr.ellipse([px - r, py - r, px + r, py + r], fill=col)
+    if ss > 1:
+        img = img.resize((W, H), Image.LANCZOS)
+    return img

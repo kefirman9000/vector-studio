@@ -1,0 +1,294 @@
+"""Blank badges, decorative frames and divider sets (no text - Adobe asks for no
+unoutlined text, and blank templates are what buyers customise)."""
+import math
+
+from .core import (Doc, Shape, Path, polygon, rect, circle, ellipse, star, regular_polygon,
+                   rounded_rect, smooth_closed, smooth_open, arc, shade, contrast)
+
+STYLES = {
+    "badges": "Blank badge set",
+    "badge": "Single large badge",
+    "frame": "Decorative frame",
+    "dividers": "Divider set",
+}
+
+
+def _cols(pal):
+    ink = pal.ink()
+    others = [c for c in pal.colors if c != ink and contrast(c, pal.bg) > 1.4] or [shade(ink, 0.3)]
+    return ink, others
+
+
+# ---------------------------------------------------------------- badge parts
+
+def badge_seal(doc, rng, cx, cy, R, a, b, bg):
+    n = rng.choice([20, 24, 30, 36])
+    doc.add("Badges", Shape(star(cx, cy, R, R * rng.uniform(0.86, 0.92), n), fill=a))
+    doc.add("Badges", Shape(circle(cx, cy, R * 0.78), fill=b))
+    doc.add("Badges", Shape(circle(cx, cy, R * 0.7), stroke=bg, width=R * 0.025))
+    return "seal"
+
+
+def badge_scallop(doc, rng, cx, cy, R, a, b, bg):
+    n = rng.choice([12, 14, 16, 18])
+    pts = []
+    for i in range(n * 2):
+        ang = i * math.pi / n
+        rr = R if i % 2 == 0 else R * 0.9
+        pts.append((cx + rr * math.cos(ang), cy + rr * math.sin(ang)))
+    doc.add("Badges", Shape(smooth_closed(pts, tension=0.9), fill=a))
+    doc.add("Badges", Shape(circle(cx, cy, R * 0.74), fill=bg))
+    doc.add("Badges", Shape(circle(cx, cy, R * 0.66), fill=b))
+    return "scalloped badge"
+
+
+def badge_dots_ring(doc, rng, cx, cy, R, a, b, bg):
+    doc.add("Badges", Shape(circle(cx, cy, R), fill=a))
+    doc.add("Badges", Shape(circle(cx, cy, R * 0.9), stroke=bg, width=R * 0.03))
+    n = rng.choice([24, 32, 40])
+    for i in range(n):
+        ang = i * math.tau / n
+        doc.add("Badges", Shape(circle(cx + R * 0.8 * math.cos(ang), cy + R * 0.8 * math.sin(ang), R * 0.025), fill=bg))
+    doc.add("Badges", Shape(circle(cx, cy, R * 0.68), fill=b))
+    return "round emblem"
+
+
+def _ribbon_tails(doc, cx, cy, R, col, dark):
+    for sgn in (-1, 1):
+        x0 = cx + sgn * R * 0.25
+        pts = [(x0 - R * 0.18, cy + R * 0.55), (x0 + R * 0.18, cy + R * 0.55),
+               (x0 + R * 0.18 + sgn * R * 0.18, cy + R * 1.35), (x0 + sgn * R * 0.12, cy + R * 1.18),
+               (x0 - R * 0.18 + sgn * R * 0.05, cy + R * 1.3)]
+        doc.add("Ribbons", Shape(polygon(pts), fill=col if sgn < 0 else dark))
+
+
+def badge_rosette(doc, rng, cx, cy, R, a, b, bg):
+    _ribbon_tails(doc, cx, cy - R * 0.25, R * 0.8, a, shade(a, -0.2))
+    cy2 = cy - R * 0.25
+    R2 = R * 0.78
+    n = 16
+    pts = []
+    for i in range(n * 2):
+        ang = i * math.pi / n
+        rr = R2 if i % 2 == 0 else R2 * 0.88
+        pts.append((cx + rr * math.cos(ang), cy2 + rr * math.sin(ang)))
+    doc.add("Badges", Shape(smooth_closed(pts), fill=b))
+    doc.add("Badges", Shape(circle(cx, cy2, R2 * 0.75), fill=a))
+    doc.add("Badges", Shape(circle(cx, cy2, R2 * 0.66), stroke=bg, width=R * 0.02))
+    return "award rosette"
+
+
+def badge_laurel(doc, rng, cx, cy, R, a, b, bg):
+    doc.add("Badges", Shape(circle(cx, cy, R * 0.6), fill=b))
+    doc.add("Badges", Shape(circle(cx, cy, R * 0.52), stroke=bg, width=R * 0.02))
+    for sgn in (-1, 1):
+        n = 9
+        for i in range(n):
+            t = i / (n - 1)
+            ang = math.pi / 2 + sgn * (0.35 + t * 2.1)
+            px, py = cx + R * 0.8 * math.cos(ang), cy + R * 0.8 * math.sin(ang)
+            tangent = ang - sgn * math.pi / 2
+            for side in (-1, 1):
+                la = tangent + side * 0.55
+                lx, ly = px + R * 0.1 * math.cos(la), py + R * 0.1 * math.sin(la)
+                doc.add("Laurel", Shape(ellipse(lx, ly, R * 0.11, R * 0.045, la), fill=a))
+        doc.add("Laurel", Shape(arc(cx, cy, R * 0.8, math.pi / 2 + sgn * 0.3, math.pi / 2 + sgn * 2.5),
+                                stroke=a, width=R * 0.02))
+    return "laurel wreath"
+
+
+def badge_shield(doc, rng, cx, cy, R, a, b, bg):
+    def shield(s):
+        p = Path().M(cx, cy - R * s).L(cx + R * 0.8 * s, cy - R * 0.72 * s).L(cx + R * 0.8 * s, cy + R * 0.05 * s)
+        p.C(cx + R * 0.8 * s, cy + R * 0.55 * s, cx + R * 0.4 * s, cy + R * 0.85 * s, cx, cy + R * s)
+        p.C(cx - R * 0.4 * s, cy + R * 0.85 * s, cx - R * 0.8 * s, cy + R * 0.55 * s, cx - R * 0.8 * s, cy + R * 0.05 * s)
+        return p.L(cx - R * 0.8 * s, cy - R * 0.72 * s).Z()
+    doc.add("Badges", Shape(shield(1.0), fill=a))
+    doc.add("Badges", Shape(shield(0.86), fill=b))
+    doc.add("Badges", Shape(shield(0.76), stroke=bg, width=R * 0.025))
+    doc.add("Badges", Shape(star(cx, cy - R * 0.25, R * 0.14, R * 0.06, 5), fill=bg))
+    return "shield badge"
+
+
+def badge_hex(doc, rng, cx, cy, R, a, b, bg):
+    doc.add("Badges", Shape(regular_polygon(cx, cy, R, 6), fill=a, stroke=a, width=R * 0.08, join="round"))
+    doc.add("Badges", Shape(regular_polygon(cx, cy, R * 0.82, 6), fill=b))
+    doc.add("Badges", Shape(regular_polygon(cx, cy, R * 0.72, 6), stroke=bg, width=R * 0.025))
+    return "hexagon badge"
+
+
+def badge_banner(doc, rng, cx, cy, R, a, b, bg):
+    doc.add("Badges", Shape(circle(cx, cy, R * 0.85), fill=a))
+    doc.add("Badges", Shape(circle(cx, cy, R * 0.75), fill=b))
+    bw, bh = R * 1.5, R * 0.36
+    dark = shade(a, -0.25)
+    for sgn in (-1, 1):
+        x_in = cx + sgn * bw / 2
+        x_out = x_in + sgn * R * 0.32
+        tail = [(x_in - sgn * R * 0.1, cy + bh * 0.1), (x_out, cy + bh * 0.1), (x_out - sgn * R * 0.1, cy + bh * 0.6),
+                (x_out, cy + bh * 1.1), (x_in - sgn * R * 0.1, cy + bh * 1.1)]
+        doc.add("Ribbons", Shape(polygon(tail), fill=dark))
+    doc.add("Ribbons", Shape(rect(cx - bw / 2, cy - bh / 2, bw, bh), fill=a))
+    doc.add("Ribbons", Shape(rect(cx - bw / 2 + R * 0.06, cy - bh / 2 + R * 0.05, bw - R * 0.12, bh - R * 0.1),
+                             stroke=bg, width=R * 0.015))
+    return "ribbon banner"
+
+
+BADGES = [badge_seal, badge_scallop, badge_dots_ring, badge_rosette, badge_laurel, badge_shield, badge_hex, badge_banner]
+
+
+def _info(style, subject, motifs, tags, colors, bg, size_class="design_elements"):
+    return {"kind": "ornament", "style": style, "subject": subject, "motifs": motifs, "tags": tags,
+            "colors": colors, "bg": bg, "size_class": size_class}
+
+
+def badges(rng, W, H, pal):
+    ink, others = _cols(pal)
+    doc = Doc(W, H, pal.bg)
+    n = rng.choice([4, 6, 6, 9])
+    cols = 2 if n == 4 else 3
+    rows = math.ceil(n / cols)
+    cell = min(W / cols, H / rows) * 0.92
+    ox, oy = (W - cell * cols) / 2, (H - cell * rows) / 2
+    kinds = []
+    fns = BADGES[:]
+    rng.shuffle(fns)
+    for i in range(n):
+        cx = ox + (i % cols + 0.5) * cell
+        cy = oy + (i // cols + 0.5) * cell
+        a = ink if i % 2 == 0 else rng.choice(others)
+        b = rng.choice([c for c in others + [ink] if c != a] or [shade(a, 0.3)])
+        kinds.append(fns[i % len(fns)](doc, rng, cx, cy, cell * 0.36, a, b, pal.bg))
+    return doc, _info("badges", "Blank Badges and Labels", list(dict.fromkeys(kinds)),
+                      ["blank", "empty", "template", "set", "collection", "retro", "vintage"], [ink] + others[:2], pal.bg)
+
+
+def badge(rng, W, H, pal):
+    ink, others = _cols(pal)
+    doc = Doc(W, H, pal.bg)
+    fn = rng.choice(BADGES)
+    kind = fn(doc, rng, W / 2, H / 2, min(W, H) * 0.36, ink, rng.choice(others), pal.bg)
+    return doc, _info("badge", f"Blank {kind.title()}", [kind, "badge", "emblem"],
+                      ["blank", "empty", "template", "award", "quality", "premium"], [ink] + others[:1], pal.bg)
+
+
+# ---------------------------------------------------------------- frames
+
+def _corner(doc, rng, kind, x, y, sx, sy, s, col, bg, lw):
+    """Corner ornament at (x, y); sx/sy = +1/-1 direction into the frame."""
+    if kind == "circles":
+        doc.add("Ornaments", Shape(circle(x, y, s * 0.35), fill=col))
+        doc.add("Ornaments", Shape(circle(x, y, s * 0.2), fill=bg))
+        doc.add("Ornaments", Shape(circle(x, y, s * 0.1), fill=col))
+    elif kind == "diamond":
+        doc.add("Ornaments", Shape(polygon([(x, y - s * 0.45), (x + s * 0.45, y), (x, y + s * 0.45), (x - s * 0.45, y)]), fill=col))
+        doc.add("Ornaments", Shape(polygon([(x, y - s * 0.22), (x + s * 0.22, y), (x, y + s * 0.22), (x - s * 0.22, y)]), fill=bg))
+    elif kind == "deco":
+        for k in range(3):
+            o = s * (0.15 + 0.22 * k)
+            doc.add("Ornaments", Shape(polygon([(x + sx * o, y + sy * s * 1.1), (x + sx * o, y + sy * o), (x + sx * s * 1.1, y + sy * o)], closed=False),
+                                       stroke=col, width=lw, cap="butt", join="miter"))
+    else:  # flourish
+        for k in (0, 1):
+            r = s * (0.5 + 0.3 * k)
+            a0 = math.atan2(sy, 0)
+            p = arc(x + sx * r, y + sy * r, r, math.atan2(-sy, -sx) - 0.9, math.atan2(-sy, -sx) + 0.9)
+            doc.add("Ornaments", Shape(p, stroke=col, width=lw))
+        doc.add("Ornaments", Shape(circle(x + sx * s * 0.55, y + sy * s * 0.55, s * 0.09), fill=col))
+
+
+def frame(rng, W, H, pal):
+    ink, others = _cols(pal)
+    acc = rng.choice(others)
+    doc = Doc(W, H, pal.bg)
+    m = min(W, H) * rng.uniform(0.06, 0.09)
+    lw1 = min(W, H) * 0.008
+    lw2 = lw1 * 0.45
+    gap = min(W, H) * 0.025
+    kind = rng.choice(["circles", "diamond", "deco", "flourish"])
+    notch = rng.random() < 0.45 and kind != "deco"
+    x0, y0, x1, y1 = m, m, W - m, H - m
+    if notch:
+        r = min(W, H) * 0.06
+        p = Path().M(x0 + r, y0).L(x1 - r, y0)
+        arc(x1, y0, r, math.pi, math.pi / 2, path=p, move=False)
+        p.L(x1, y1 - r)
+        arc(x1, y1, r, -math.pi / 2, -math.pi, path=p, move=False)
+        p.L(x0 + r, y1)
+        arc(x0, y1, r, 0, -math.pi / 2, path=p, move=False)
+        p.L(x0, y0 + r)
+        arc(x0, y0, r, math.pi / 2, 0, path=p, move=False)
+        doc.add("Frame", Shape(p.Z(), stroke=ink, width=lw1, join="miter", cap="butt"))
+    else:
+        doc.add("Frame", Shape(rect(x0, y0, x1 - x0, y1 - y0), stroke=ink, width=lw1, join="miter", cap="butt"))
+    doc.add("Frame", Shape(rect(x0 + gap, y0 + gap, x1 - x0 - 2 * gap, y1 - y0 - 2 * gap), stroke=acc, width=lw2, join="miter", cap="butt"))
+    s = min(W, H) * 0.06
+    for (x, y, sx, sy) in ((x0 + gap, y0 + gap, 1, 1), (x1 - gap, y0 + gap, -1, 1), (x1 - gap, y1 - gap, -1, -1), (x0 + gap, y1 - gap, 1, -1)):
+        _corner(doc, rng, kind, x, y, sx, sy, s, ink, pal.bg, lw2 * 1.4)
+    if rng.random() < 0.7:  # side midpoint accents
+        for (x, y) in ((W / 2, y0), (W / 2, y1), (x0, H / 2), (x1, H / 2)):
+            d = s * 0.28
+            doc.add("Ornaments", Shape(polygon([(x, y - d), (x + d, y), (x, y + d), (x - d, y)]), fill=acc, stroke=pal.bg, width=lw2))
+    return doc, _info("frame", "Decorative Border Frame", ["frame", "border", "corner ornaments", "copy space"],
+                      ["elegant", "classic", "vintage", "certificate", "invitation", "art deco" if kind == "deco" else "ornamental"],
+                      [ink, acc], pal.bg, "large_print")
+
+
+# ---------------------------------------------------------------- dividers
+
+def _divider(doc, rng, cx, cy, L, col, acc, bg, lw):
+    kind = rng.choice(["diamond", "dots", "circle", "leaves", "wave", "star", "tapered"])
+    g = L * 0.06
+    ends = rng.choice(["dot", "none", "diamond"])
+    if kind == "wave":
+        pts = [(cx - L / 2 + L * k / 24, cy + (lw * 2.2 if k % 2 else -lw * 2.2)) for k in range(25)]
+        doc.add("Dividers", Shape(smooth_open(pts), stroke=col, width=lw))
+        return "wave divider"
+    if kind == "tapered":
+        for sgn in (-1, 1):
+            doc.add("Dividers", Shape(polygon([(cx + sgn * g, cy - lw * 1.5), (cx + sgn * L / 2, cy), (cx + sgn * g, cy + lw * 1.5)]), fill=col))
+    else:
+        for sgn in (-1, 1):
+            doc.add("Dividers", Shape(polygon([(cx + sgn * g, cy), (cx + sgn * L / 2, cy)], closed=False), stroke=col, width=lw, cap="butt"))
+        if ends == "dot":
+            for sgn in (-1, 1):
+                doc.add("Dividers", Shape(circle(cx + sgn * L / 2, cy, lw * 1.6), fill=col))
+        elif ends == "diamond":
+            for sgn in (-1, 1):
+                x = cx + sgn * L / 2
+                d = lw * 2.4
+                doc.add("Dividers", Shape(polygon([(x, cy - d), (x + d, cy), (x, cy + d), (x - d, cy)]), fill=col))
+    d = g * 0.7
+    if kind in ("diamond", "tapered"):
+        doc.add("Dividers", Shape(polygon([(cx, cy - d), (cx + d, cy), (cx, cy + d), (cx - d, cy)]), fill=acc))
+    elif kind == "dots":
+        for k in (-1, 0, 1):
+            doc.add("Dividers", Shape(circle(cx + k * d * 0.9, cy, d * (0.32 if k == 0 else 0.22)), fill=acc))
+    elif kind == "circle":
+        doc.add("Dividers", Shape(circle(cx, cy, d * 0.6), stroke=acc, width=lw))
+        doc.add("Dividers", Shape(circle(cx, cy, d * 0.25), fill=acc))
+    elif kind == "leaves":
+        for sgn in (-1, 1):
+            doc.add("Dividers", Shape(ellipse(cx + sgn * d * 0.45, cy - d * 0.15, d * 0.5, d * 0.2, sgn * -0.5), fill=acc))
+        doc.add("Dividers", Shape(circle(cx, cy + d * 0.15, d * 0.15), fill=col))
+    elif kind == "star":
+        doc.add("Dividers", Shape(star(cx, cy, d * 0.7, d * 0.3, 5), fill=acc))
+    return f"{kind} divider" if kind not in ("tapered",) else "tapered line divider"
+
+
+def dividers(rng, W, H, pal):
+    ink, others = _cols(pal)
+    acc = rng.choice(others)
+    doc = Doc(W, H, pal.bg)
+    n = rng.choice([6, 8, 10])
+    L = W * 0.7
+    lw = min(W, H) * 0.004
+    kinds = []
+    for i in range(n):
+        cy = H * (i + 1) / (n + 1)
+        kinds.append(_divider(doc, rng, W / 2, cy, L, ink, acc, pal.bg, lw))
+    return doc, _info("dividers", "Decorative Dividers", ["dividers", "separators", "line dividers"] + list(dict.fromkeys(kinds))[:3],
+                      ["text dividers", "ornamental", "elegant", "set", "collection"], [ink, acc], pal.bg)
+
+
+GENERATORS = {"badges": badges, "badge": badge, "frame": frame, "dividers": dividers}

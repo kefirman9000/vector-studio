@@ -1,0 +1,275 @@
+"""Original line-icon library (24x24 grid) and icon-sheet generator.
+
+All icons are generic everyday symbols drawn from scratch - no brands, logos
+or trademarked marks.
+"""
+import math
+import re
+
+from .core import Doc, Shape, Path, circle, rounded_rect, polygon, star, shade, contrast
+
+_TOK = re.compile(r"[MLHVCZ]|-?\d*\.?\d+")
+
+
+def P(d):
+    """Parse an absolute SVG path subset (M L H V C Z)."""
+    toks = _TOK.findall(d)
+    p = Path()
+    i = 0
+    cmd = None
+    x = y = 0.0
+    while i < len(toks):
+        t = toks[i]
+        if t in "MLHVCZ":
+            cmd = t
+            i += 1
+            if cmd == "Z":
+                p.Z()
+                continue
+        def num():
+            nonlocal i
+            v = float(toks[i]); i += 1; return v
+        if cmd == "M":
+            x, y = num(), num(); p.M(x, y); cmd = "L"
+        elif cmd == "L":
+            x, y = num(), num(); p.L(x, y)
+        elif cmd == "H":
+            x = num(); p.L(x, y)
+        elif cmd == "V":
+            y = num(); p.L(x, y)
+        elif cmd == "C":
+            a = [num() for _ in range(6)]; p.C(*a); x, y = a[4], a[5]
+    return p
+
+
+def C(cx, cy, r, knob=False):
+    return ("knob" if knob else "line", circle(cx, cy, r))
+
+
+def R(x, y, w, h, r):
+    return ("line", rounded_rect(x, y, w, h, r))
+
+
+def L(d):
+    return ("line", P(d))
+
+
+def _gear():
+    pts = []
+    n = 8
+    for k in range(n):
+        a = k * math.tau / n
+        for da, rr in ((-0.2, 6.6), (-0.12, 9), (0.12, 9), (0.2, 6.6)):
+            pts.append((12 + rr * math.cos(a + da), 12 + rr * math.sin(a + da)))
+    return [("line", polygon(pts)), C(12, 12, 3)]
+
+
+def _sun():
+    out = [C(12, 12, 4)]
+    for k in range(8):
+        a = k * math.tau / 8
+        out.append(("line", polygon([(12 + 6.8 * math.cos(a), 12 + 6.8 * math.sin(a)),
+                                     (12 + 9.3 * math.cos(a), 12 + 9.3 * math.sin(a))], closed=False)))
+    return out
+
+
+def _snow():
+    out = []
+    for k in range(3):
+        a = k * math.pi / 3 + math.pi / 2
+        out.append(("line", polygon([(12 + 9 * math.cos(a), 12 + 9 * math.sin(a)),
+                                     (12 - 9 * math.cos(a), 12 - 9 * math.sin(a))], closed=False)))
+        for sgn in (1, -1):
+            bx, by = 12 + sgn * 6 * math.cos(a), 12 + sgn * 6 * math.sin(a)
+            for d in (0.7, -0.7):
+                b = a + (0 if sgn > 0 else math.pi) + math.pi + d
+                out.append(("line", polygon([(bx, by), (bx + 2.6 * math.cos(b), by + 2.6 * math.sin(b))], closed=False)))
+    return out
+
+
+def _star():
+    return [("line", star(12, 12.6, 9.5, 4.2, 5))]
+
+
+def _flower():
+    out = []
+    for k in range(5):
+        a = -math.pi / 2 + k * math.tau / 5
+        out.append(C(12 + 3.4 * math.cos(a), 8.5 + 3.4 * math.sin(a), 2.3))
+    out.append(C(12, 8.5, 1.6, knob=True))
+    out.append(L("M12 13 V21.5"))
+    out.append(L("M12 18 C10.5 15.8 8 15.6 6.8 16.6 C8 18.3 10.4 18.8 12 18"))
+    return out
+
+
+CLOUD = "M7 18 H17.5 C19.9 18 21.5 16.3 21.5 14.2 C21.5 12.1 19.9 10.5 17.8 10.5 C17.3 7.4 14.9 5.5 12 5.5 C9.1 5.5 6.9 7.5 6.5 10.2 C4.2 10.5 2.5 12.2 2.5 14.3 C2.5 16.4 4.4 18 7 18 Z"
+CLOUD_UP = "M7 15 H17.5 C19.9 15 21.5 13.3 21.5 11.2 C21.5 9.1 19.9 7.5 17.8 7.5 C17.3 4.4 14.9 2.5 12 2.5 C9.1 2.5 6.9 4.5 6.5 7.2 C4.2 7.5 2.5 9.2 2.5 11.3 C2.5 13.4 4.4 15 7 15 Z"
+
+ICONS = {
+    "home": ["home", "house"], "search": ["search", "magnifier"], "user": ["user", "profile"],
+    "mail": ["mail", "envelope"], "bell": ["bell", "notification"], "lock": ["lock", "padlock"],
+    "gear": ["settings", "gear"], "heart": ["heart", "love"], "star": ["star", "favorite"],
+    "trash": ["trash", "delete"], "download": ["download", "arrow"], "chat": ["chat", "message"],
+    "calendar": ["calendar", "date"], "clock": ["clock", "time"], "file": ["document", "file"],
+    "folder": ["folder", "archive"], "cart": ["shopping cart", "cart"], "bag": ["shopping bag", "bag"],
+    "tag": ["price tag", "label"], "card": ["credit card", "payment"], "gift": ["gift", "present"],
+    "truck": ["delivery truck", "shipping"], "shield": ["shield", "protection"], "sun": ["sun", "sunny"],
+    "moon": ["moon", "night"], "cloud": ["cloud", "cloudy"], "rain": ["rain", "rainy"],
+    "drop": ["drop", "water"], "umbrella": ["umbrella", "rain protection"], "thermo": ["thermometer", "temperature"],
+    "wind": ["wind", "windy"], "snow": ["snowflake", "snow"], "bolt": ["lightning", "energy"],
+    "briefcase": ["briefcase", "business"], "chart": ["bar chart", "statistics"], "phone": ["phone", "call"],
+    "target": ["target", "goal"], "bulb": ["light bulb", "idea"], "globe": ["globe", "world"],
+    "leaf": ["leaf", "eco"], "tree": ["tree", "forest"], "flower": ["flower", "spring"],
+    "coffee": ["coffee cup", "hot drink"], "music": ["music note", "melody"], "camera": ["camera", "photo"],
+    "pin": ["location pin", "map marker"], "flag": ["flag", "milestone"], "dumbbell": ["dumbbell", "fitness"],
+    "key": ["key", "access"], "eye": ["eye", "view"], "check": ["check mark", "approved"],
+    "wifi": ["wireless signal", "connection"], "battery": ["battery", "charge"], "sliders": ["sliders", "controls"],
+}
+
+
+def icon(name):
+    d = {
+        "home": [L("M3 11 L12 3.5 L21 11"), L("M5.5 9.5 V20.5 H18.5 V9.5"), L("M10 20.5 V14.5 H14 V20.5")],
+        "search": [C(10.5, 10.5, 6.5), L("M15.5 15.5 L21 21")],
+        "user": [C(12, 8, 4), L("M4 21 C4 16.6 7.6 14 12 14 C16.4 14 20 16.6 20 21")],
+        "mail": [R(3, 5, 18, 14, 1.8), L("M3.5 6.5 L12 13 L20.5 6.5")],
+        "bell": [L("M6 16 V11 C6 7.7 8.7 5 12 5 C15.3 5 18 7.7 18 11 V16 L19.5 18 H4.5 Z"),
+                 L("M10 20.5 C10.5 21.3 11.2 21.7 12 21.7 C12.8 21.7 13.5 21.3 14 20.5"), L("M12 3 V5")],
+        "lock": [R(5, 10.5, 14, 10, 1.8), L("M8 10.5 V7.5 C8 5.3 9.8 3.5 12 3.5 C14.2 3.5 16 5.3 16 7.5 V10.5"), L("M12 14.5 V16.5")],
+        "gear": _gear(),
+        "heart": [L("M12 20 C12 20 3 14 3 8.5 C3 5.5 5.5 3.5 8 3.5 C9.8 3.5 11.2 4.6 12 6 C12.8 4.6 14.2 3.5 16 3.5 C18.5 3.5 21 5.5 21 8.5 C21 14 12 20 12 20 Z")],
+        "star": _star(),
+        "trash": [L("M4 6.5 H20"), L("M9 6.5 V4 H15 V6.5"), L("M6 6.5 L7 21 H17 L18 6.5"), L("M10 10.5 V17"), L("M14 10.5 V17")],
+        "download": [L("M12 3.5 V15"), L("M7 10.5 L12 15.5 L17 10.5"), L("M4 20 H20")],
+        "chat": [L("M4 5.5 H20 V16 H11 L6.5 19.5 V16 H4 Z"), L("M8 9.5 H16"), L("M8 12.5 H13")],
+        "calendar": [R(3.5, 5, 17, 15.5, 2), L("M3.5 10 H20.5"), L("M8 3 V7"), L("M16 3 V7")],
+        "clock": [C(12, 12, 9), L("M12 7 V12 L15.5 14")],
+        "file": [L("M6 2.5 H14 L19 7.5 V21.5 H6 Z"), L("M14 2.5 V7.5 H19"), L("M9 13 H16"), L("M9 17 H16")],
+        "folder": [L("M2.5 5 H9.5 L11.5 7.5 H21.5 V19.5 H2.5 Z"), L("M2.5 10.5 H21.5")],
+        "cart": [L("M2.5 4 H5.5 L8 15.5 H18.5 L20.5 7.5 H6.5"), C(9.5, 19.5, 1.5), C(17, 19.5, 1.5)],
+        "bag": [L("M5 8 H19 L18 21 H6 Z"), L("M9 10 V7 C9 5.3 10.3 4 12 4 C13.7 4 15 5.3 15 7 V10")],
+        "tag": [L("M3.5 3.5 H11.5 L20.5 12.5 L12.5 20.5 L3.5 11.5 Z"), C(8, 8, 1.5)],
+        "card": [R(2.5, 5.5, 19, 13, 2), L("M2.5 9.5 H21.5"), L("M6 15 H10")],
+        "gift": [R(3.5, 8.5, 17, 4, 1), L("M5 12.5 V20.5 H19 V12.5"), L("M12 8.5 V20.5"),
+                 L("M12 8.5 C10 8.5 7 8 7 5.8 C7 4.5 8.2 3.8 9.3 4.3 C10.8 5 12 8.5 12 8.5 C12 8.5 13.2 5 14.7 4.3 C15.8 3.8 17 4.5 17 5.8 C17 8 14 8.5 12 8.5")],
+        "truck": [L("M2.5 6.5 H14.5 V16.5 H2.5 Z"), L("M14.5 10 H18.5 L21.5 13.5 V16.5 H14.5"), C(7, 18, 2, True), C(17.5, 18, 2, True)],
+        "shield": [L("M12 2.5 L19.5 5.5 V11 C19.5 15.8 16.4 19.6 12 21.5 C7.6 19.6 4.5 15.8 4.5 11 V5.5 Z"), L("M8.5 12 L11 14.5 L15.5 9.5")],
+        "sun": _sun(),
+        "moon": [L("M20 14.5 C18.9 15 17.7 15.3 16.5 15.3 C12 15.3 8.5 11.8 8.5 7.3 C8.5 6.1 8.8 4.9 9.3 3.8 C5.6 5 3 8.5 3 12.5 C3 17.5 7 21.5 12 21.5 C15.7 21.5 18.9 18.6 20 14.5 Z")],
+        "cloud": [L(CLOUD)],
+        "rain": [L(CLOUD_UP), L("M8 18 L7 21"), L("M12 18 L11 21"), L("M16 18 L15 21")],
+        "drop": [L("M12 3 C12 3 5.5 10 5.5 14.5 C5.5 18.1 8.4 21 12 21 C15.6 21 18.5 18.1 18.5 14.5 C18.5 10 12 3 12 3 Z")],
+        "umbrella": [L("M2.5 12 C2.5 6.8 6.8 3 12 3 C17.2 3 21.5 6.8 21.5 12 Z"), L("M12 12 V19 C12 20.4 13.1 21.5 14.5 21.5 C15.6 21.5 16.5 20.7 16.5 19.6")],
+        "thermo": [L("M10 14 V5 C10 3.9 10.9 3 12 3 C13.1 3 14 3.9 14 5 V14 C15.2 14.7 16 16 16 17.5 C16 19.7 14.2 21.5 12 21.5 C9.8 21.5 8 19.7 8 17.5 C8 16 8.8 14.7 10 14 Z"), L("M12 9 V17.5")],
+        "wind": [L("M3 9 H14 C15.9 9 17 7.8 17 6.4 C17 5 15.9 4 14.6 4 C13.4 4 12.5 4.9 12.4 6"),
+                 L("M3 13 H18.5 C20.2 13 21.5 14.2 21.5 15.8 C21.5 17.3 20.3 18.5 18.8 18.5 C17.6 18.5 16.6 17.6 16.5 16.5"), L("M3 17 H11")],
+        "snow": _snow(),
+        "bolt": [L("M13 2.5 L5 13.5 H11 L10 21.5 L19 10 H13 Z")],
+        "briefcase": [R(3, 7.5, 18, 13, 2), L("M8.5 7.5 V5 H15.5 V7.5"), L("M3 13 H21")],
+        "chart": [L("M3.5 3.5 V20.5 H20.5"), L("M7.5 16.5 V12"), L("M12 16.5 V8"), L("M16.5 16.5 V10.5")],
+        "phone": [L("M6.6 3.5 L9.2 3.6 L10.5 7.6 L8.7 9.1 C9.8 11.6 12.4 14.2 14.9 15.3 L16.4 13.5 L20.4 14.8 L20.5 17.4 C20.5 19 19.2 20.5 17.5 20.5 C10.3 20.1 3.9 13.7 3.5 6.5 C3.5 4.8 5 3.5 6.6 3.5 Z")],
+        "target": [C(12, 12, 9), C(12, 12, 5.5), C(12, 12, 2)],
+        "bulb": [L("M9 17.5 H15"), L("M9.5 20.5 H14.5"), L("M9 17.5 C9 15.5 6 13.5 6 9.5 C6 6.2 8.7 3.5 12 3.5 C15.3 3.5 18 6.2 18 9.5 C18 13.5 15 15.5 15 17.5")],
+        "globe": [C(12, 12, 9), L("M3 12 H21"), L("M12 3 C9.5 5.5 8.3 8.7 8.3 12 C8.3 15.3 9.5 18.5 12 21 C14.5 18.5 15.7 15.3 15.7 12 C15.7 8.7 14.5 5.5 12 3 Z")],
+        "leaf": [L("M5 19 C5 10 10 4.5 20 4 C19.5 14 14 19 5 19 Z"), L("M5 19 L13 11")],
+        "tree": [L("M12 2.5 L5 12 H8.5 L4 18 H20 L15.5 12 H19 Z"), L("M12 18 V22")],
+        "flower": _flower(),
+        "coffee": [L("M4.5 8.5 H16.5 V14 C16.5 17.6 14 20.5 10.5 20.5 C7 20.5 4.5 17.6 4.5 14 Z"),
+                   L("M16.5 10 H18 C19.4 10 20.5 11.1 20.5 12.5 C20.5 13.9 19.4 15 18 15 H16.3"),
+                   L("M8 3 C7.4 4 8.6 5 8 6"), L("M12 3 C11.4 4 12.6 5 12 6")],
+        "music": [L("M9 18 V5 L20 3 V16"), C(6.5, 18, 2.5, True), C(17.5, 16, 2.5, True)],
+        "camera": [L("M3 8 H7 L8.7 5.5 H15.3 L17 8 H21 V19 H3 Z"), C(12, 13, 3.5)],
+        "pin": [L("M12 21.5 C12 21.5 5 14.5 5 9.5 C5 5.6 8.1 2.5 12 2.5 C15.9 2.5 19 5.6 19 9.5 C19 14.5 12 21.5 12 21.5 Z"), C(12, 9.5, 2.5)],
+        "flag": [L("M5 21.5 V3.5"), L("M5 4 H18 L15.5 8.5 L18 13 H5")],
+        "dumbbell": [L("M6.5 7 V17"), L("M17.5 7 V17"), L("M3.5 9.5 V14.5"), L("M20.5 9.5 V14.5"), L("M6.5 12 H17.5")],
+        "key": [C(7.5, 15.5, 4), L("M10.4 12.6 L20 3"), L("M16.5 6.5 L19 9"), L("M14 9 L16 11")],
+        "eye": [L("M2 12 C4.5 7.5 8 5.5 12 5.5 C16 5.5 19.5 7.5 22 12 C19.5 16.5 16 18.5 12 18.5 C8 18.5 4.5 16.5 2 12 Z"), C(12, 12, 3)],
+        "check": [C(12, 12, 9), L("M8 12.5 L11 15.5 L16.5 9.5")],
+        "wifi": [L("M2.5 9 C8 4 16 4 21.5 9"), L("M5.5 12.5 C9.3 9 14.7 9 18.5 12.5"), L("M8.7 15.8 C10.6 14.2 13.4 14.2 15.3 15.8"), C(12, 19, 0.6)],
+        "battery": [R(2.5, 7.5, 17, 9, 2), L("M21.5 10.5 V13.5"), L("M5.5 10.5 V13.5"), L("M8.5 10.5 V13.5")],
+        "sliders": [L("M4 6 H20"), L("M4 12 H20"), L("M4 18 H20"), C(9, 6, 2, True), C(15, 12, 2, True), C(7, 18, 2, True)],
+    }
+    return d[name]
+
+
+THEMES = {
+    "web essentials": ["home", "search", "user", "mail", "bell", "lock", "gear", "heart", "star", "trash",
+                       "download", "chat", "calendar", "clock", "file", "folder"],
+    "ecommerce": ["cart", "bag", "tag", "card", "gift", "truck", "heart", "star", "search", "user", "shield", "chat"],
+    "weather": ["sun", "moon", "cloud", "rain", "drop", "umbrella", "thermo", "wind", "snow", "bolt", "star", "leaf"],
+    "business": ["briefcase", "chart", "calendar", "clock", "mail", "phone", "file", "folder", "target", "bulb", "globe", "chat"],
+    "nature": ["leaf", "tree", "flower", "drop", "sun", "globe", "cloud", "moon", "snow"],
+    "lifestyle": ["coffee", "music", "camera", "heart", "pin", "flag", "dumbbell", "gift", "star"],
+    "security": ["lock", "key", "shield", "eye", "user", "check", "bell", "wifi", "gear"],
+    "mobile app": ["home", "search", "user", "camera", "pin", "wifi", "battery", "sliders", "bell", "chat", "music", "phone"],
+}
+
+STYLES = {
+    "line": "Outline icons",
+    "circle": "Line icons in circles",
+    "square": "Line icons in rounded squares",
+    "duotone": "Duotone line icons",
+}
+
+
+def _grid(n):
+    cols = math.ceil(math.sqrt(n))
+    rows = math.ceil(n / cols)
+    return cols, rows
+
+
+def icon_sheet(rng, W, H, pal, style=None):
+    style = style or rng.choice(list(STYLES))
+    theme = rng.choice(list(THEMES))
+    names = THEMES[theme][:]
+    rng.shuffle(names)
+    k = rng.choice([9, 12, 16]) if len(names) >= 12 else 9
+    names = names[:min(k, len(names))]
+    if len(names) in (10, 11):
+        names = names[:9]
+    cols, rows = _grid(len(names))
+    margin = min(W, H) * 0.08
+    cell = min((W - 2 * margin) / cols, (H - 2 * margin) / rows)
+    ox = (W - cell * cols) / 2
+    oy = (H - cell * rows) / 2
+    bg = pal.bg
+    ink = pal.ink()
+    acc = [c for c in pal.colors if contrast(c, bg) > 1.6] or [ink]
+    doc = Doc(W, H, bg)
+    icon_size = cell * (0.5 if style in ("circle", "square") else 0.62)
+    sw = 1.6 if style != "duotone" else 1.7
+    for idx, name in enumerate(names):
+        cx = ox + (idx % cols + 0.5) * cell
+        cy = oy + (idx // cols + 0.5) * cell
+        s = icon_size / 24
+        tx, ty = cx - 12 * s, cy - 12 * s
+        line_col, knob_fill = ink, bg
+        if style in ("circle", "square"):
+            box = acc[idx % len(acc)]
+            r = cell * 0.4
+            shape = circle(cx, cy, r) if style == "circle" else rounded_rect(cx - r, cy - r, 2 * r, 2 * r, r * 0.35)
+            doc.add("Containers", Shape(shape, fill=box))
+            line_col = bg if contrast(bg, box) >= contrast(ink, box) else ink
+            knob_fill = box
+        if style == "duotone":
+            a = acc[idx % len(acc)]
+            soft = shade(a, 0.55) if not pal.dark_bg else shade(a, -0.4)
+            doc.add("Accents", Shape(circle(cx + 3 * s, cy + 3 * s, 7.5 * s), fill=soft))
+            knob_fill = bg
+        for role, p in icon(name):
+            p2 = p.scale(s).translate(tx, ty)
+            if role == "knob":
+                doc.add("Icons", Shape(p2, fill=knob_fill, stroke=line_col, width=sw * s))
+            else:
+                doc.add("Icons", Shape(p2, stroke=line_col, width=sw * s))
+    motifs = []
+    for n in names:
+        motifs.extend(ICONS[n][:1])
+    info = {"kind": "icons", "style": style, "subject": f"{theme.title()} Icon Set", "theme": theme,
+            "motifs": motifs, "count": len(names),
+            "tags": ["line icons", "outline", "editable stroke", "ui icons", "web icons"],
+            "colors": [ink] + acc[:2], "bg": bg, "size_class": "design_elements"}
+    return doc, info
+
+
+GENERATORS = {k: (lambda st: (lambda rng, W, H, pal: icon_sheet(rng, W, H, pal, st)))(k) for k in STYLES}
