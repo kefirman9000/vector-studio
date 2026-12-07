@@ -59,6 +59,6 @@ The app checks the latest GitHub release on startup and shows a banner when a ne
 
 ### Releasing a new version
 
-1. Bump `__version__` in `vsg/version.py`, for example to `1.1.0`.
-2. Commit, then tag and push: `git tag v1.1.0 && git push origin v1.1.0`.
-3. GitHub Actions builds `VectorStudio.exe` on Windows and attaches it to the release, and every installed copy then offers the update.
+1. Bump `__version__` in `vsg/version.py` (for example to `1.2.0`) and push it to `main`.
+2. On GitHub, open **Releases**, then **Draft a new release**. Type the tag `v1.2.0` and choose "Create new tag on publish", then click **Publish release**.
+3. GitHub Actions builds `VectorStudio.exe` on Windows and attaches it to that release, and every installed copy then offers the update.

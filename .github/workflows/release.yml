@@ -1,8 +1,8 @@
 name: Build Windows release
 
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -17,21 +17,22 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check version matches tag
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'release'
         shell: bash
         run: |
           v=$(python -c "import vsg.version as v; print(v.__version__)")
-          [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "vsg/version.py says $v but tag is ${GITHUB_REF_NAME}"; exit 1; }
+          tag="${{ github.event.release.tag_name }}"
+          [ "v$v" = "$tag" ] || { echo "vsg/version.py says $v but the release tag is $tag"; exit 1; }
       - name: Build exe
         run: |
           python -m pip install -r requirements.txt pyinstaller
           python -m PyInstaller --noconfirm --onefile --windowed --name VectorStudio app.py
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
           files: dist/VectorStudio.exe
-          generate_release_notes: true
+          tag_name: ${{ github.event.release.tag_name }}
       - uses: actions/upload-artifact@v4
         with:
           name: VectorStudio-exe
