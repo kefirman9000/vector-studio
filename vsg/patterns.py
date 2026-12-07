@@ -176,39 +176,36 @@ def _setup(rng, W, H):
 # ---------------------------------------------------------------- generators
 
 def _scatter(rng, W, H, pal, sets, style):
+    from .seasons import SEASONS, context, paint
     T, rx, ry, reps = _setup(rng, W, H)
-    name, motifs = rng.choice(sets)
+    season = getattr(pal, "season", None)
+    if season:
+        name, motifs = SEASONS[season]["label"].lower(), SEASONS[season]["motifs"]
+    else:
+        name, motifs = rng.choice(sets)
     cols = pal.colors[:]
     rng.shuffle(cols)
-    leaf_col = next((c for c in pal.colors if color_name(c) in ("green", "sage", "olive", "forest green", "emerald", "mint", "teal")), cols[-1])
-    size = T * rng.uniform(0.07, 0.11)
+    ctx = context(pal, rng)
+    size = T * rng.uniform(0.08, 0.12) if season else T * rng.uniform(0.07, 0.11)
     pts = _poisson_torus(rng, T, size * rng.uniform(1.5, 1.9), 400)
     tile, kinds = [], []
     for k, (x, y) in enumerate(pts):
-        fn = motifs[0] if rng.random() < 0.55 else rng.choice(motifs)
-        s = size * (rng.uniform(0.85, 1.2) if fn is not m_dot else rng.uniform(0.4, 0.7))
-        parts, kind = fn(rng.uniform(-0.6, 0.6) if style == "floral" else rng.uniform(0, math.tau))
-        if kind not in kinds:
+        fn = motifs[0] if rng.random() < 0.45 else rng.choice(motifs)
+        small = fn.__name__ in ("m_dot", "mo_dot")
+        s = size * (rng.uniform(0.85, 1.2) if not small else rng.uniform(0.4, 0.7))
+        upright = style == "floral" or season
+        parts, kind = fn(rng.uniform(-0.6, 0.6) if upright else rng.uniform(0, math.tau))
+        if kind not in kinds and not small:
             kinds.append(kind)
         col = cols[k % len(cols)]
-        for role, p in parts:
-            p = p.scale(s).translate(x, y)
-            if role == "fill":
-                tile.append(Shape(p, fill=col))
-            elif role == "center":
-                tile.append(Shape(p, fill=pal.bg if pal.dark_bg else rng.choice([c for c in cols if c != col] or cols)))
-            elif role == "vein":
-                tile.append(Shape(p, stroke=pal.bg, width=s * 0.05))
-            elif role == "leaf":
-                tile.append(Shape(p, fill=leaf_col))
-            elif role == "stemline":
-                tile.append(Shape(p, stroke=leaf_col, width=s * 0.06))
-            else:
-                tile.append(Shape(p, stroke=col, width=s * 0.12))
+        if col == ctx["leaf"] and len(cols) > 1:
+            col = cols[(k + 1) % len(cols)]
+        accent = next((c for c in cols if c not in (col, ctx["leaf"])), cols[0])
+        tile.extend(paint(parts, s, x, y, col, accent, ctx))
     doc = Doc(W, H, pal.bg)
     _repeat(doc, "Motifs", _wrap(tile, T), T, rx, ry)
-    subj = name.title()
-    return doc, _info(style, subj, kinds + ([name] if name not in kinds else []),
+    subj = SEASONS[season]["label"] if season else name.title()
+    return doc, _info(style, subj, kinds + ([name] if (name not in kinds and not season) else []),
                       ["cute", "scattered", "hand drawn style" if style == "floral" else "decorative", "ditsy" if style == "floral" else "playful"],
                       cols, pal.bg, reps)
 

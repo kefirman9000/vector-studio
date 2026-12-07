@@ -128,6 +128,17 @@ ICONS = {
 
 
 def icon(name):
+    if name.startswith("m:"):
+        from .seasons import MOTIF_BY_NAME
+        parts, _ = MOTIF_BY_NAME[name[2:]](0)
+        out = []
+        for role, p in parts:
+            x0, y0, x1, y1 = p.bbox()
+            if max(x1 - x0, y1 - y0) < 0.13:   # tiny dots read better as small knobs
+                out.append(("knob", p.scale(20).translate(12, 12)))
+            else:
+                out.append(("line", p.scale(20).translate(12, 12)))
+        return out
     d = {
         "home": [L("M3 11 L12 3.5 L21 11"), L("M5.5 9.5 V20.5 H18.5 V9.5"), L("M10 20.5 V14.5 H14 V20.5")],
         "search": [C(10.5, 10.5, 6.5), L("M15.5 15.5 L21 21")],
@@ -219,9 +230,15 @@ def _grid(n):
 
 
 def icon_sheet(rng, W, H, pal, style=None):
+    from .seasons import ICON_THEMES, SEASONS
     style = style or rng.choice(list(STYLES))
-    theme = rng.choice(list(THEMES))
-    names = THEMES[theme][:]
+    season = getattr(pal, "season", None)
+    if season:
+        theme = SEASONS[season]["label"].lower()
+        names = ICON_THEMES[season][:]
+    else:
+        theme = rng.choice(list(THEMES))
+        names = THEMES[theme][:]
     rng.shuffle(names)
     k = rng.choice([9, 12, 16]) if len(names) >= 12 else 9
     names = names[:min(k, len(names))]
@@ -264,7 +281,11 @@ def icon_sheet(rng, W, H, pal, style=None):
                 doc.add("Icons", Shape(p2, stroke=line_col, width=sw * s))
     motifs = []
     for n in names:
-        motifs.extend(ICONS[n][:1])
+        if n.startswith("m:"):
+            from .seasons import MOTIF_BY_NAME
+            motifs.append(MOTIF_BY_NAME[n[2:]](0)[1])
+        else:
+            motifs.extend(ICONS[n][:1])
     info = {"kind": "icons", "style": style, "subject": f"{theme.title()} Icon Set", "theme": theme,
             "motifs": motifs, "count": len(names),
             "tags": ["line icons", "outline", "editable stroke", "ui icons", "web icons"],

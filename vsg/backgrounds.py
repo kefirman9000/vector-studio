@@ -13,6 +13,7 @@ STYLES = {
     "memphis": "Memphis confetti",
     "isometric": "Isometric cubes",
     "sunburst": "Sunburst rays",
+    "festive": "Seasonal motifs + copy space",
 }
 
 
@@ -293,5 +294,43 @@ def sunburst(rng, W, H, pal):
                       ["retro", "vintage", "explosion", "light rays"], [c1, c2], c2)
 
 
-GENERATORS = {"waves": waves, "lowpoly": lowpoly, "bauhaus": bauhaus, "blobs": blobs, "halftone": halftone,
+def festive(rng, W, H, pal):
+    from .seasons import SEASONS, context, paint
+    season = pal.season or "christmas"
+    motifs = SEASONS[season]["motifs"]
+    ctx = context(pal, rng)
+    cols = pal.colors[:]
+    doc = Doc(W, H, pal.bg)
+    s = min(W, H) * rng.uniform(0.07, 0.1)
+    layout = rng.choice(["frame", "sides", "top_bottom"])
+    cx, cy = W / 2, H / 2
+    ax, ay = W * 0.3, H * 0.26          # clear copy-space ellipse
+    placed, kinds = [], []
+    tries = 0
+    while tries < 4000 and len(placed) < 140:
+        tries += 1
+        x, y = rng.uniform(-0.02, 1.02) * W, rng.uniform(-0.02, 1.02) * H
+        if ((x - cx) / ax) ** 2 + ((y - cy) / ay) ** 2 < 1.0:
+            continue
+        if layout == "sides" and abs(x - cx) < W * 0.28:
+            continue
+        if layout == "top_bottom" and abs(y - cy) < H * 0.26:
+            continue
+        sz = s * rng.uniform(0.6, 1.25)
+        if any((x - px) ** 2 + (y - py) ** 2 < ((sz + ps) * 0.62) ** 2 for px, py, ps in placed):
+            continue
+        placed.append((x, y, sz))
+        fn = rng.choice(motifs)
+        parts, kind = fn(rng.uniform(-0.5, 0.5))
+        if kind not in kinds and fn.__name__ != "mo_dot":
+            kinds.append(kind)
+        col = rng.choice([c for c in cols if c != ctx["leaf"]] or cols)
+        accent = rng.choice([c for c in cols if c not in (col, ctx["leaf"])] or cols)
+        for sh in paint(parts, sz, x, y, col, accent, ctx):
+            doc.add("Motifs", sh)
+    return doc, _info("festive", f"{SEASONS[season]['label']} Motifs", kinds[:5] + ["copy space", "frame" if layout == "frame" else "border"],
+                      ["festive", "greeting card", "banner", "invitation"], cols, pal.bg)
+
+
+GENERATORS = {"festive": festive, "waves": waves, "lowpoly": lowpoly, "bauhaus": bauhaus, "blobs": blobs, "halftone": halftone,
               "memphis": memphis, "isometric": isometric, "sunburst": sunburst}

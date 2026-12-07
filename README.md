@@ -11,6 +11,15 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 | Icon sets | 9 to 16 icon sheets in 8 themes, as outline, circle, rounded-square or duotone line icons, with editable strokes |
 | Badges, frames, dividers | blank badge sets, single badges, decorative frames, divider sets |
 
+## New in 1.1
+
+- **Seasonal packs**: Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn and Halloween, each with its own motifs, palettes, icon themes and keywords. A **Seasonal motifs + copy space** background style is new too.
+- **Make-ahead calendar**: the app shows which seasons to make now, since buyers shop 1–3 months ahead. Click the hint to use it.
+- **Review before export**: *Make candidates to review* fills a thumbnail grid. Click a tile to keep or reject it, double-click to see it full size with its metadata, then *Export kept*.
+- **Variety controls**: styles rotate evenly, palettes aren't reused until the pool is used up, and look-alikes are skipped.
+- **Pick today's upload**: copies a varied subset of a batch (different styles, palettes and looks) into `upload_today_<date>` with its own CSV, and remembers what was already picked.
+- **Honest seasonal metadata**: if a design only uses seasonal colors, it's labeled "Christmas Colors" and doesn't get Christmas motif keywords.
+
 ## Adobe Stock rules built in
 
 Based on Adobe's account submission guidelines and the vector technical and design requirements pages:

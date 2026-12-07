@@ -68,7 +68,21 @@ def build(info, rng):
     subject = info["subject"]
     motifs = info.get("motifs", [])
 
-    if kind == "background":
+    season = info.get("season")
+    slabel = ""
+    if season:
+        from .seasons import SEASONS
+        slabel = SEASONS[season]["label"]
+    seasonal_motifs = bool(season) and (kind == "icons" or info.get("style") in ("festive", "scatter", "floral"))
+
+    if kind == "background" and info.get("style") == "festive":
+        title = f"{slabel} Background With {_join([m.title() for m in motifs[:3]])}, Copy Space Flat Vector Illustration"
+        desc = f"Festive {slabel} vector background with {', '.join(motifs[:4])} around empty copy space for your text, in {_join(cnames)}."
+    elif kind == "pattern" and seasonal_motifs:
+        lead = rng.choice(["Seamless", "Cute Seamless", "Seamless Repeating"])
+        title = f"{lead} {slabel} Pattern With {_join([m.title() for m in motifs[:3]])} on {bgname.title()} Background, Vector"
+        desc = f"Seamless {slabel} vector pattern of {', '.join(motifs[:4])} in {_join(cnames)} on a {bgname} background, for gift wrap, fabric and holiday cards."
+    elif kind == "background":
         lead = rng.choice(["Abstract", "Modern Abstract", "Minimal Abstract", "Flat Abstract"])
         title = f"{lead} {subject} Background in {_join(cnames[:3])} Colors, Vector Illustration"
         desc = f"Flat vector {subject.lower()} background in {_join(cnames)} tones, suitable for banners, covers, posters and presentations."
@@ -80,18 +94,31 @@ def build(info, rng):
         n = info.get("count", 9)
         st = {"line": "Line", "circle": "Circle Line", "square": "Rounded Square Line", "duotone": "Duotone Line"}[info["style"]]
         title = f"{n} {info['theme'].title()} {st} Icons Set, Simple Outline Vector Symbols"
+        if season:
+            title = f"{n} {slabel} {st} Icons Set, Simple Outline Vector Symbols"
         desc = f"Set of {n} {info['theme']} line icons including {', '.join(motifs[:5])}, with editable strokes on a {bgname} background."
     else:
         title = f"{subject} Vector Set in {_join(cnames[:2])}" if info["style"] in ("badges", "dividers") \
             else f"{subject} in {_join(cnames[:2])}, Vector Illustration"
         desc = f"{subject} with no text, flat vector design elements in {_join(cnames)}, ready for your own wording."
-    title = title_case(title)
+    if season and not seasonal_motifs:
+        if kind == "pattern":
+            title = f"{slabel} Colors " + title
+        else:
+            title = title.replace(" in ", f" in {slabel} ", 1) if " in " in title else f"{slabel} " + title
+    title = title_case(title).replace("Valentine'S", "Valentine's")
     if len(title) > 200:
         title = title[:197].rsplit(" ", 1)[0]
 
     # ---- keywords: specific first
     ordered = []
-    ordered += motifs
+    skw = []
+    if season:
+        from .seasons import SEASONS
+        skw = SEASONS[season]["keywords"]
+        if not seasonal_motifs:   # colors only: don't claim seasonal motifs that aren't drawn
+            skw = [skw[0], "seasonal", f"{skw[0]} colors"]
+    ordered += motifs[:4] + skw[:4] + motifs[4:] + skw[4:]
     ordered += [subject.lower()]
     if kind == "pattern":
         ordered += [f"{m} pattern" for m in motifs[:2]] + ["seamless pattern"]

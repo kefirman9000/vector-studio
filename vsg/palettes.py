@@ -54,6 +54,7 @@ class Palette:
     def __init__(self, mood, name, colors):
         self.mood, self.name = mood, name
         self.bg = colors[0]
+        self.season = None
         self.colors = list(colors[1:])
 
     @property
@@ -91,7 +92,13 @@ def _generated(rng):
     return Palette("harmony", f"{scheme} harmony", [bg] + cols + [dark])
 
 
-def choose(rng, mood="random", allow_dark=True):
+def choose(rng, mood="random", allow_dark=True, season=None):
+    if season:
+        from .seasons import SEASONS
+        cs = rng.choice(SEASONS[season]["palettes"])
+        p = Palette(season, f"{season} palette {SEASONS[season]['palettes'].index(cs) + 1}", cs)
+        p.season = season
+        return p
     pool = [p for p in CURATED if (mood == "random" or p[0] == mood)]
     if not allow_dark:
         pool = [p for p in pool if p[0] not in ("dark", "luxury")] or pool
