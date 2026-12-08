@@ -700,23 +700,28 @@ def isometric(rng, W, H, pal):
                 data.append((d[0], d[1], rings))
         bb = _bbox(proj, [r for d in data for r in d[2]])
         subject = f"Isometric 3D {name} Map"
-    tilt = rng.uniform(0.5, 0.62)
-    box = _box(W, H, 0.07)
-    # fit with the vertical squash
-    pb = (bb[0], bb[1] * tilt, bb[2], bb[3] * tilt)
-    fit = Fit(lambda lo, la: (proj(lo, la)[0], proj(lo, la)[1] * tilt), pb, (box[0], box[1], box[2], box[3] * 0.9))
+    tilt = rng.uniform(0.58, 0.7)
+    P = lambda lo, la: (proj(lo, la)[0], proj(lo, la)[1] * tilt)
+    rings_all = [(iso, cont, [r for r in rings if max(p[0] for p in r) - min(p[0] for p in r) <= 180]) for iso, cont, rings in data]
+    full = _bbox(P, [r for _, _, rr in rings_all for r in rr])
+    df = rng.uniform(0.045, 0.07)                       # extrusion depth as a share of the map height
+    depth_u = df * (full[3] - full[1])
+
+    def big(r):    # islands smaller than the extrusion would turn into tall slivers
+        x0, y0, x1, y1 = _bbox(P, [r])
+        return max(x1 - x0, y1 - y0) > depth_u * 1.6
+    kept = [(iso, cont, [r for r in rr if big(r)]) for iso, cont, rr in rings_all]
+    kept = [k for k in kept if k[2]]
+    x0, y0, x1, y1 = _bbox(P, [r for _, _, rr in kept for r in rr])
+    # room below and to the right for the sides and the drop shadow, then fill the artboard
+    fit = Fit(P, (x0, y0 - depth_u * 1.7, x1 + depth_u * 0.7, y1), _box(W, H, 0.035))
     cols = _cols(pal, bg, 2.2)
     top = cols[0]
     multi = rng.random() < 0.5
-    depth = fit.h * rng.uniform(0.035, 0.06)
+    depth = depth_u * fit.s
     steps = 10
     shadow = mix(bg, "#000000", 0.18)
-    def big(r):    # islands smaller than the extrusion would turn into tall slivers
-        pts = [fit(lo, la) for lo, la in r]
-        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-        return max(max(xs) - min(xs), max(ys) - min(ys)) > depth * 1.6
-    paths = [(iso, cont, _ring_path(fit, [r for r in rings if big(r)])) for iso, cont, rings in data]
-    paths = [x for x in paths if x[2].cmds]
+    paths = [(iso, cont, _ring_path(fit, rr)) for iso, cont, rr in kept]
     for iso, cont, p in paths:
         doc.add("Shadow", Shape(p.translate(depth * 0.6, depth * 1.6), fill=shadow, evenodd=True))
     for k in range(steps, 0, -1):
