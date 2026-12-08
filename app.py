@@ -131,6 +131,12 @@ class App(SimpleMode, tk.Tk):
         self.dedupe = tk.BooleanVar(value=True)
         self.split_icons = tk.BooleanVar(value=True)
         self.swatches = tk.BooleanVar(value=False)
+        f0 = self.ui.get("formats", {})
+        self.f_png = {k: tk.BooleanVar(value=k in f0.get("png", [])) for k in (1000, 2000, 4000, "full")}
+        self.f_jpg = {k: tk.BooleanVar(value=k in f0.get("jpg", [])) for k in (2000, "full")}
+        self.f_svg = tk.BooleanVar(value=f0.get("svg", False))
+        self.f_pdf = tk.BooleanVar(value=f0.get("pdf", False))
+        self.f_eps = tk.BooleanVar(value=f0.get("eps", False))
         self.auto_prev = tk.BooleanVar(value=self.ui.get("auto_preview", True))
         self.out = tk.StringVar(value=self.ui.get("out", default_out()))
         self.style_vars = {}
@@ -498,6 +504,24 @@ class App(SimpleMode, tk.Tk):
             ttk.Label(r, text=info[s], style="Hint.TLabel").pack(side="right")
         ttk.Label(f, text="Each site gets its own folder with exactly the files and spreadsheet it asks for.",
                   style="Hint.TLabel", wraplength=340).pack(anchor="w", pady=(4, 0))
+        self._section(f, "Also save (for your own use or other shops)")
+        r = ttk.Frame(f)
+        r.pack(anchor="w")
+        ttk.Label(r, text="PNG").pack(side="left")
+        for k, lab in ((1000, "1000"), (2000, "2000"), (4000, "4000 px"), ("full", "full")):
+            ttk.Checkbutton(r, text=lab, variable=self.f_png[k], command=self._save_formats).pack(side="left", padx=(6, 0))
+        r = ttk.Frame(f)
+        r.pack(anchor="w", pady=(2, 0))
+        ttk.Label(r, text="JPG").pack(side="left")
+        for k, lab in ((2000, "2000 px"), ("full", "full")):
+            ttk.Checkbutton(r, text=lab, variable=self.f_jpg[k], command=self._save_formats).pack(side="left", padx=(6, 0))
+        r = ttk.Frame(f)
+        r.pack(anchor="w", pady=(2, 0))
+        for var, lab in ((self.f_svg, "SVG"), (self.f_pdf, "PDF"), (self.f_eps, "EPS")):
+            ttk.Checkbutton(r, text=lab, variable=var, command=self._save_formats).pack(side="left", padx=(0, 10))
+        ttk.Label(f, text="Full = the artwork's own size (up to 6000 px). Saved in the batch's 'files' folder, one folder per format. "
+                          "Icons and stickers become transparent PNGs.",
+                  style="Hint.TLabel", wraplength=340).pack(anchor="w")
         self._section(f, "Adobe Stock format")
         r = ttk.Frame(f)
         r.pack(anchor="w")
@@ -823,8 +847,16 @@ class App(SimpleMode, tk.Tk):
                 "mood": self.mood.get(), "count": n, "W": W, "H": H, "params": self._rp().to_dict(),
                 "sites": [s for s, v in self.site_vars.items() if v.get()] or ["adobe"], "fmt": self.fmt.get(),
                 "embed": self.embed.get(), "spread": self.spread.get(), "dedupe": self.dedupe.get(),
-                "split_icons": self.split_icons.get(), "swatches": self.swatches.get(),
+                "split_icons": self.split_icons.get(), "swatches": self.swatches.get(), "formats": self.formats(),
                 "out": self.out.get().strip() or default_out(), "seed": int(seed) if seed.isdigit() else None}
+
+    def formats(self):
+        return {"png": [k for k, v in self.f_png.items() if v.get()], "jpg": [k for k, v in self.f_jpg.items() if v.get()],
+                "svg": self.f_svg.get(), "pdf": self.f_pdf.get(), "eps": self.f_eps.get()}
+
+    def _save_formats(self):
+        self.ui["formats"] = self.formats()
+        jobs._save("ui.json", self.ui)
 
     def apply_settings(self, s):
         if s.get("category") in batch.CATEGORIES:
@@ -848,6 +880,13 @@ class App(SimpleMode, tk.Tk):
         self.dedupe.set(s.get("dedupe", True))
         self.split_icons.set(s.get("split_icons", True))
         self.swatches.set(s.get("swatches", False))
+        fm = s.get("formats") or {}
+        if fm:
+            for k, v in self.f_png.items():
+                v.set(k in fm.get("png", []))
+            for k, v in self.f_jpg.items():
+                v.set(k in fm.get("jpg", []))
+            self.f_svg.set(fm.get("svg", False)); self.f_pdf.set(fm.get("pdf", False)); self.f_eps.set(fm.get("eps", False))
         if s.get("out"):
             self.out.set(s["out"])
         self.seed.set(str(s["seed"]) if s.get("seed") else "")
@@ -1119,7 +1158,7 @@ class App(SimpleMode, tk.Tk):
         cur = self.settings()
         self._log(f"Exporting {style} seed {seed} for {', '.join(cur['sites'])}...")
         self._run_bg(lambda: batch.export([cand], cur["fmt"], cur["out"], cur["embed"], self._progress, self.stop_flag.is_set,
-                                          cur["dedupe"], cur["sites"], cur["split_icons"], cur["swatches"]), "Exporting this design...")
+                                          cur["dedupe"], cur["sites"], cur["split_icons"], cur["swatches"], cur["formats"]), "Exporting this design...")
 
     def _cur_history(self):
         if not self.cur:
@@ -1320,7 +1359,7 @@ class App(SimpleMode, tk.Tk):
         self.pb["maximum"], self.pb["value"] = len(kept), 0
         self._log(f"Exporting {len(kept)} designs for {', '.join(s['sites'])}...")
         self._run_bg(lambda: batch.export(kept, s["fmt"], s["out"], s["embed"], self._progress, self.stop_flag.is_set,
-                                          s["dedupe"], s["sites"], s["split_icons"], s["swatches"]), "Exporting...")
+                                          s["dedupe"], s["sites"], s["split_icons"], s["swatches"], s["formats"]), "Exporting...")
 
     def _start(self):
         s = self.settings()
@@ -1334,7 +1373,7 @@ class App(SimpleMode, tk.Tk):
     def _run_settings(self, s):
         return batch.run(s["category"], s["styles"], s["count"], s["W"], s["H"], s["mood"], s["fmt"], s["out"], s["embed"],
                          s["seed"], self._progress, self.stop_flag.is_set, s["dedupe"], s["season"], s["spread"],
-                         s["sites"], s["params"], s.get("split_icons", True), s.get("swatches", False))
+                         s["sites"], s["params"], s.get("split_icons", True), s.get("swatches", False), s.get("formats"))
 
     def _pick_today(self):
         start = self.last_folder if self.last_folder and os.path.isdir(self.last_folder) else self.out.get()

@@ -15,6 +15,18 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.12
+
+- **More export formats:** in Advanced mode under Sites & output › Also save, choose any of:
+  - PNG at 1000, 2000 or 4000 px, or full size
+  - JPG at 2000 px or full size
+  - SVG, PDF and EPS
+
+  Files go in the batch's `files` folder, one folder per format, alongside each site's package. Icons, stickers and other artwork with no background are saved as transparent PNGs with clean edges. Simple mode has quick PNG, SVG and PDF boxes.
+- **14 new seamless patterns** built from the doodle genres: food, sweets, fruit, coffee, school, sports balls, fitness, travel, makeup, tools, video games, music, kawaii and doodle hearts. Sized for fabric, gift wrap and print on demand as well as stock.
+- **Six new holidays:** Day of the Dead, Juneteenth, Pride Month, Oktoberfest, Back to School and Graduation. Each has its own motifs, colors, keywords and icon set, and they're in the upload-ahead calendar.
+- Festive titles no longer repeat "Copy Space".
+
 ## New in 1.11
 
 - **Nine new genres:**

@@ -135,6 +135,13 @@ class SimpleMode:
         for i, s in enumerate(SITES.SITE_ORDER):
             ttk.Checkbutton(sg, text=SITES.SITES[s]["label"], variable=self.site_vars[s],
                             command=self._simple_save_sites).grid(row=i // 2, column=i % 2, sticky="w", pady=1)
+        fr = ttk.Frame(side)
+        fr.pack(fill="x", pady=(6, 0))
+        ttk.Label(fr, text="Also save:").pack(side="left")
+        ttk.Checkbutton(fr, text="PNG", variable=self.f_png[2000], command=self._save_formats).pack(side="left", padx=(4, 0))
+        ttk.Checkbutton(fr, text="SVG", variable=self.f_svg, command=self._save_formats).pack(side="left", padx=(4, 0))
+        ttk.Checkbutton(fr, text="PDF", variable=self.f_pdf, command=self._save_formats).pack(side="left", padx=(4, 0))
+        ttk.Label(side, text="PNG is 2000 px; more sizes and JPG in Advanced › Sites & output.", style="Hint.TLabel").pack(anchor="w")
         self.s_save_btn = ttk.Button(side, text="💾  Save my kept designs", style="BigAccent.TButton", command=self._simple_save)
         self.s_save_btn.pack(fill="x", pady=(8, 2))
         ttk.Label(side, text="Too lazy to pick? Let it make a batch for you:", style="Hint.TLabel").pack(anchor="w", pady=(4, 2))
@@ -342,7 +349,7 @@ class SimpleMode:
         self.s_pb["maximum"], self.s_pb["value"] = len(cands), 0
         self._s_saving = len(cands)
         if self._run_bg(lambda: batch.export(cands, cur["fmt"], cur["out"], True, self._progress, self.stop_flag.is_set,
-                                             cur["dedupe"], cur["sites"], cur["split_icons"], False), "Saving…"):
+                                             cur["dedupe"], cur["sites"], cur["split_icons"], False, cur["formats"]), "Saving…"):
             self.s_status.configure(text=f"Saving {len(cands)} designs…")
 
     def _simple_auto(self):

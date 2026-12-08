@@ -228,11 +228,13 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
 
 
 def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, should_stop=lambda: False,
-           check_history=True, sites=("adobe",), split_icons=False, swatches=False):
+           check_history=True, sites=("adobe",), split_icons=False, swatches=False, formats=None):
     """Write the kept candidates as one package per site (files + that site's CSV), plus previews and a report.
 
     fmt: the format for Adobe Stock (eps or svg). Every other site gets what it requires (EPS, with a JPG
-    preview or a ZIP where the site asks for one; trimmed to the artboard for Vecteezy)."""
+    preview or a ZIP where the site asks for one; trimmed to the artboard for Vecteezy).
+    formats: extra files for your own use or other shops, saved under "files/":
+      {"png": [1000, 2000, "full"], "jpg": [2000], "svg": True, "pdf": True, "eps": True}"""
     from . import sites as S_
     cands = [c for c in cands if c.get("keep", True)]
     log = progress or (lambda *a, **k: None)
@@ -258,6 +260,35 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
     history = load_history(out_root) if check_history else []
     records = []
     extras_dir = os.path.join(out, "extras")
+
+    files_dir = os.path.join(out, "files")
+    fm = formats or {}
+
+    def write_files(doc, meta, base):
+        """Extra formats chosen in Sites & output (PNG/JPG sizes, SVG, PDF, EPS) for other shops or your own use."""
+        if not any(fm.get(k) for k in ("png", "jpg", "svg", "pdf", "eps")):
+            return
+        from .export import to_pdf, to_png
+        def sub(name):
+            d = os.path.join(files_dir, name)
+            os.makedirs(d, exist_ok=True)
+            return d
+        for size in fm.get("png") or []:
+            px = min(6000, max(doc.width, doc.height)) if size == "full" else int(size)
+            to_png(doc, px, os.path.join(sub("PNG full size" if size == "full" else f"PNG {px}px"), base + ".png"))
+        for size in fm.get("jpg") or []:
+            px = min(6000, max(doc.width, doc.height)) if size == "full" else int(size)
+            img = render(doc, px, supersample=2 if px > 3000 else 3)
+            img.convert("RGB").save(os.path.join(sub("JPG full size" if size == "full" else f"JPG {px}px"), base + ".jpg"), quality=92)
+        if fm.get("svg"):
+            with open(os.path.join(sub("SVG"), base + ".svg"), "w", encoding="utf-8") as f:
+                f.write(to_svg(doc, meta))
+        if fm.get("pdf"):
+            with open(os.path.join(sub("PDF"), base + ".pdf"), "wb") as f:
+                f.write(to_pdf(doc, meta))
+        if fm.get("eps"):
+            with open(os.path.join(sub("EPS"), base + ".eps"), "w", encoding="utf-8", newline="\n") as f:
+                f.write(to_eps(doc, meta, embed_xmp))
 
     def write_design(doc, info, meta, base, c, rp, eps_for, sig):
         prev = render(doc, 1600)
@@ -330,6 +361,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                 cache[trim] = (d, to_eps(d, meta, embed_xmp))
             return cache[trim]
         rec, prev = write_design(doc, info, meta, base, c, rp, eps_for, c["sig"])
+        write_files(doc, meta, base)
         history.append(c["sig"])
         made = 1
         if split_icons and info.get("kind") == "icons":
@@ -352,6 +384,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                 simg = render(sdoc, 240)
                 write_design(sdoc, sinfo, smeta, f"{base}-{k + 1}", c, rp, s_eps,
                              (compliance.dhash(simg), compliance.color_sig(simg)))
+                write_files(sdoc, smeta, f"{base}-{k + 1}")
                 made += 1
         if swatches and info.get("kind") == "pattern":
             os.makedirs(extras_dir, exist_ok=True)
@@ -398,11 +431,11 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
 
 def run(category, styles, count, W, H, mood="random", fmt="eps", out_root="output", embed_xmp=True,
         seed=None, progress=None, should_stop=lambda: False, check_history=True, season=None, spread=True,
-        sites=("adobe",), rp=None, split_icons=False, swatches=False):
+        sites=("adobe",), rp=None, split_icons=False, swatches=False, formats=None):
     """Plan + export in one go (no review step)."""
     cands = plan(category, styles, count, W, H, mood, season, seed, spread, check_history, out_root, progress,
                  should_stop, rp=rp)
-    return export(cands, fmt, out_root, embed_xmp, progress, should_stop, check_history, sites, split_icons, swatches)
+    return export(cands, fmt, out_root, embed_xmp, progress, should_stop, check_history, sites, split_icons, swatches, formats)
 
 
 def _write_csv(path, rows):

@@ -30,6 +30,20 @@ STYLES = {
     "boho": "Boho shapes",
     "argyle": "Argyle",
     "animals": "Cute animals",
+    "d_food": "Food doodles",
+    "d_sweets": "Sweets and desserts",
+    "d_fruit": "Fruit slices",
+    "d_coffee": "Coffee",
+    "d_school": "School supplies",
+    "d_sports": "Sports balls",
+    "d_fitness": "Gym and fitness",
+    "d_travel": "Travel doodles",
+    "d_beauty": "Makeup and cosmetics",
+    "d_tools": "Tools",
+    "d_gaming": "Video game doodles",
+    "d_music": "Music instruments",
+    "d_kawaii": "Kawaii characters",
+    "d_hearts": "Doodle hearts",
 }
 
 
@@ -638,5 +652,109 @@ def animals(rng, W, H, pal):
                       ["kids", "baby", "nursery", "childish", "cartoon style"], cols, pal.bg, reps)
 
 
+# ---------------------------------------------------------------- doodle-genre patterns
+
+def _doodle_themes():
+    """name -> (draw(doc, rng, x, y, s), subject, motifs, tags, backgrounds). s = item size."""
+    from . import food, school, sports, travel, beauty, tools, gaming, music, kawaii, retro
+    import random as _r
+    def any_of(fns, col_list=None):
+        def draw(doc, rng, x, y, s):
+            f = rng.choice(fns)
+            a = rng.uniform(-0.6, 0.6)
+            if col_list is None:
+                f(doc, rng, x, y, s, a)
+            else:
+                f(doc, x, y, s, a, rng.choice(col_list))
+        return draw
+    def school_draw(doc, rng, x, y, s):
+        rng.choice(school.ITEMS)(doc, rng, x, y, s, rng.uniform(-math.pi, math.pi), rng.choice(school.BRIGHT))
+    def balls(doc, rng, x, y, s):
+        rng.choice(sports.BALLS)(doc, x, y, s * 0.42, rng.uniform(0, math.tau))
+    def gaming_draw(doc, rng, x, y, s):
+        if rng.random() < 0.35:
+            gaming.sprite(doc, rng.choice(list(gaming.SPRITES)), x, y, s * 0.07)
+        else:
+            rng.choice(gaming.PADS)(doc, x, y, s, rng.uniform(-0.5, 0.5), rng.choice(gaming.NEON))
+    def music_draw(doc, rng, x, y, s):
+        f = rng.choice([music._guitar, music._headphones, music._mic, music._keys, None])
+        if f:
+            f(doc, x, y, s, rng.uniform(-0.6, 0.6), rng.choice(["#FF7043", "#26A69A", "#FFCA28", "#7E57C2", "#EC407A"]))
+        else:
+            music._note(doc, x, y, s * 0.15, rng.choice(["#37474F", "#7E57C2"]), rng.choice([0, 1]))
+    def kawaii_draw(doc, rng, x, y, s):
+        kind, col, emo = rng.choice(kawaii.KINDS), rng.choice(kawaii.PASTEL), rng.choice(kawaii.EMOTIONS)
+        def d(dd):
+            fx, fy, fs = kawaii.body(dd, "Characters", kind, x, y, s * 0.8, col)
+            kawaii.face(dd, "Characters", fx, fy, fs, emo, col)
+        kawaii._sticker(doc, "Characters", d, s * 0.03)
+    def hearts_draw(doc, rng, x, y, s):
+        col = rng.choice(["#E63946", "#FF4D6D", "#C9184A", "#FF8FA3", "#B5179E"])
+        retro._sketch_heart(doc, rng, x, y, s * 0.75, col, mix(col, "#FFFFFF", 0.55) if rng.random() < 0.6 else None, rng.uniform(-0.4, 0.4))
+    def fruit_draw(doc, rng, x, y, s):
+        rng.choice([food.lemon, food.lemon, food.watermelon, food.strawberry, food.cherries, food.avocado])(doc, rng, x, y, s, rng.uniform(-0.6, 0.6))
+    def coffee_draw(doc, rng, x, y, s):
+        k = rng.random()
+        if k < 0.4:
+            food.coffee_cup(doc, rng, x, y, s, 0)
+        elif k < 0.75:
+            a = rng.uniform(0, math.pi)
+            r = s * 0.25
+            doc.add("Beans", Shape(ellipse(x, y, r, r * 0.68, a), fill="#8D6E63"))
+            doc.add("Beans", Shape(smooth_open([(x - math.cos(a) * r * 0.8, y - math.sin(a) * r * 0.8), (x + math.sin(a) * r * 0.15, y - math.cos(a) * r * 0.15),
+                                                (x + math.cos(a) * r * 0.8, y + math.sin(a) * r * 0.8)]), stroke="#4E342E", width=r * 0.12, cap="round"))
+        else:
+            food.croissant(doc, rng, x, y, s * 0.8, rng.uniform(-0.5, 0.5))
+    light = ["#FFF8E7", "#FDEBD3", "#E8F4F8", "#FFF0F3", "#F3EFE6", "#FFFFFF", "#F1F8E9", "#F3E5F5", "#E3F2FD"]
+    return {
+        "d_food": (any_of(food.ITEMS), "Food Doodles", ["pizza", "donut", "burger", "ice cream", "watermelon"], ["food", "fast food", "snacks", "kitchen"], light),
+        "d_sweets": (any_of([food.donut, food.icecream, food.cupcake]), "Sweet Desserts", ["donuts", "cupcakes", "ice cream", "desserts"],
+                     ["bakery", "sweets", "candy", "party"], ["#FFF0F5", "#FDF6EC", "#EAF6FF", "#F5EFFF"]),
+        "d_fruit": (fruit_draw, "Fresh Fruit", ["citrus slices", "watermelon", "strawberry", "cherries", "avocado"], ["summer", "healthy", "fruit", "juice"],
+                    ["#FFFDE7", "#E0F7FA", "#FCE4EC", "#F1F8E9"]),
+        "d_coffee": (coffee_draw, "Coffee Cups and Beans", ["coffee cups", "coffee beans", "croissant", "espresso"], ["cafe", "coffee shop", "breakfast", "menu"],
+                     ["#F3E5D8", "#EFE3D3", "#F8F1E7"]),
+        "d_school": (school_draw, "School Supplies", ["pencils", "books", "rulers", "apples", "backpack"], ["back to school", "education", "stationery", "kids"],
+                     ["#FFF8E1", "#E3F2FD", "#FCE4EC", "#F1F8E9", "#FFFFFF"]),
+        "d_sports": (balls, "Sports Balls", ["soccer ball", "basketball", "tennis ball", "baseball", "football"], ["sports", "games", "team sports", "boys"],
+                     ["#FFFFFF", "#F5F5F5", "#E8F5E9", "#E3F2FD", "#263238"]),
+        "d_fitness": (any_of(sports.GYM, ["#FF5252", "#40C4FF", "#FFD740", "#69F0AE", "#7C4DFF"]), "Gym and Fitness", ["dumbbell", "kettlebell", "sneakers", "water bottle"],
+                      ["workout", "gym", "fitness", "training"], ["#F5F5F5", "#E3F2FD", "#FFF3E0", "#ECEFF1"]),
+        "d_travel": (any_of(travel.ITEMS, travel.SUNNY), "Travel Doodles", ["suitcase", "airplane", "camera", "palm tree", "sunglasses"],
+                     ["travel", "vacation", "summer", "tourism"], ["#E0F7FA", "#FFF8E1", "#FCE4EC", "#FFFFFF"]),
+        "d_beauty": (any_of(beauty.ITEMS, beauty.ROSE + beauty.NUDE[:2]), "Makeup and Cosmetics", ["lipstick", "nail polish", "perfume", "makeup brush"],
+                     ["beauty", "cosmetics", "makeup", "fashion"], ["#FFF0F3", "#FDF6F0", "#F8E8EE", "#FFFFFF"]),
+        "d_tools": (any_of(tools.ITEMS, tools.TOOLCOLS), "Hand Tools", ["hammer", "wrench", "screwdriver", "saw", "gear"], ["tools", "diy", "repair", "workshop"],
+                    ["#ECEFF1", "#FFF8E1", "#E3F2FD", "#FAFAFA"]),
+        "d_gaming": (gaming_draw, "Video Game Doodles", ["game controller", "joystick", "headset", "pixel heart", "coins"], ["gaming", "gamer", "video games", "retro games"],
+                     ["#1A1033", "#0F172A", "#F3F0FF", "#EDF7FF"]),
+        "d_music": (music_draw, "Music Instruments", ["guitar", "headphones", "microphone", "piano keys", "music notes"], ["music", "band", "song", "audio"],
+                    ["#FFF8E7", "#F3EFE6", "#E8F4F8", "#FFFFFF"]),
+        "d_kawaii": (kawaii_draw, "Kawaii Characters", ["kawaii", "cute faces", "emoji", "clouds", "hearts"], ["kawaii", "cute", "kids", "pastel"],
+                     ["#FFF7FB", "#F7FBFF", "#FFFDF4", "#FFFFFF"]),
+        "d_hearts": (hearts_draw, "Doodle Hearts", ["doodle hearts", "hand drawn hearts", "love", "valentine"], ["valentines day", "romantic", "wedding", "love"],
+                     ["#FFF5F7", "#FFFFFF", "#FDEFF4", "#FFF8F0"]),
+    }
+
+
+def _doodle_pattern(name):
+    def gen(rng, W, H, pal):
+        draw, subject, motifs, tags, bgs = _doodle_themes()[name]
+        T, rx, ry, reps = _setup(rng, W, H)
+        bg = rng.choice(bgs)
+        size = S(T * rng.uniform(0.15, 0.22))
+        pts = _poisson_torus(rng, T, spacing(size * 1.15), count(200, 3, 1000))
+        tmp = Doc(T, T, bg)
+        for (x, y) in pts:
+            draw(tmp, rng, x, y, size)
+        tile = [sh for _, shapes in tmp.layers for sh in shapes]
+        doc = Doc(W, H, bg)
+        _repeat(doc, "Pattern", _wrap(tile, T), T, rx, ry)
+        return doc, _info(name, subject, motifs, tags + ["doodles", "cute", "fabric", "wrapping paper"], [bg], bg, reps)
+    gen.__name__ = name
+    return gen
+
+
 GENERATORS = {"animals": animals, "memphis": memphis, "boho": boho, "argyle": argyle, "circuit": circuit, "gingham": gingham, "plaid": plaid, "stripes": stripes, "seigaiha": seigaiha, "scatter": scatter, "floral": floral, "polka": polka, "chevron": chevron, "scales": scales,
               "waves": wave_lines, "hexagon": hexagon, "terrazzo": terrazzo, "triangles": triangles}
+GENERATORS.update({k: _doodle_pattern(k) for k in STYLES if k.startswith("d_")})

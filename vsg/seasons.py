@@ -5,7 +5,7 @@ suggests seasons whose peak is 1-3 months away.
 """
 import math
 
-from .core import Path, polygon, rect, circle, ellipse, star, smooth_closed, arc
+from .core import Path, polygon, rect, circle, ellipse, star, smooth_closed, smooth_open, arc
 
 # ---------------------------------------------------------------- motifs
 # Centered at (0, 0), about 1 unit across. Roles: fill (main color), accent
@@ -420,6 +420,69 @@ def mo_sheep(rot=0):
     return out, "sheep"
 
 
+def mo_marigold(rot=0):
+    out = []
+    for ring, (n, r, pr) in enumerate(((12, 0.3, 0.12), (10, 0.2, 0.11), (8, 0.1, 0.09))):
+        for k in range(n):
+            t = rot + k * math.tau / n + ring * 0.2
+            out.append(("fill" if ring != 1 else "accent", circle(r * math.cos(t), r * math.sin(t), pr)))
+    out.append(("accent", circle(0, 0, 0.08)))
+    return out, "marigold flowers"
+
+
+def mo_skull(rot=0):
+    head = smooth_closed([(-0.34, -0.05), (-0.3, -0.32), (0, -0.44), (0.3, -0.32), (0.34, -0.05), (0.22, 0.12), (0.18, 0.32),
+                          (-0.18, 0.32), (-0.22, 0.12)], tension=0.8)
+    out = [("light", head), ("ink", circle(-0.13, -0.08, 0.09)), ("ink", circle(0.13, -0.08, 0.09)),
+           ("ink", polygon([(0, 0.04), (-0.04, 0.12), (0.04, 0.12)])), ("accent", circle(0, -0.3, 0.05))]
+    for k in range(5):
+        x = -0.12 + k * 0.06
+        out.append(("ink", rect(x - 0.012, 0.2, 0.024, 0.08)))
+    for sx in (-1, 1):
+        out.append(("accent", circle(sx * 0.13, -0.08, 0.035)))
+    return out, "sugar skulls"
+
+
+def mo_candle(rot=0):
+    return [("fill", rect(-0.12, -0.1, 0.24, 0.48)), ("light", rect(-0.08, -0.06, 0.06, 0.4)),
+            ("accent", smooth_closed([(0, -0.42), (0.08, -0.22), (0, -0.12), (-0.08, -0.22)], tension=0.9)),
+            ("inkline", polygon([(0, -0.1), (0, -0.16)], closed=False))], "candles"
+
+
+def mo_pretzel(rot=0):
+    p = smooth_open([(-0.05, 0.3), (-0.3, 0.05), (-0.25, -0.28), (0, -0.2), (0.1, 0.05), (0.25, 0.32)])
+    q = smooth_open([(0.05, 0.3), (0.3, 0.05), (0.25, -0.28), (0, -0.2), (-0.1, 0.05), (-0.25, 0.32)])
+    return [("thick", p.rotate(rot * 0.3, 0, 0)), ("thick", q.rotate(rot * 0.3, 0, 0))], "pretzels"
+
+
+def mo_beermug(rot=0):
+    return [("accent", rect(-0.24, -0.2, 0.4, 0.56)), ("light", smooth_closed([(-0.28, -0.18), (-0.2, -0.38), (0, -0.4), (0.12, -0.34),
+                                                                                  (0.22, -0.38), (0.2, -0.18)], tension=0.8)),
+            ("line", smooth_open([(0.16, -0.08), (0.36, -0.06), (0.36, 0.2), (0.16, 0.22)])), ("light", rect(-0.16, -0.1, 0.05, 0.38))], "beer mugs"
+
+
+def mo_gradcap(rot=0):
+    return [("ink", polygon([(-0.48, -0.08), (0, -0.3), (0.48, -0.08), (0, 0.14)])), ("ink", polygon([(-0.26, 0.02), (0.26, 0.02), (0.24, 0.28),
+                                                                                                         (-0.24, 0.28)])),
+            ("accent", polygon([(0.34, -0.03), (0.34, 0.3)], closed=False)), ("accent", circle(0.34, 0.32, 0.05))], "graduation caps"
+
+
+def mo_diploma(rot=0):
+    return [("light", rect(-0.42, -0.14, 0.84, 0.28).rotate(-0.4 + rot * 0.2, 0, 0)), ("fill", circle(-0.42 * 0.92, 0.17, 0.06)),
+            ("accent", rect(-0.06, -0.16, 0.12, 0.32).rotate(-0.4, 0, 0))], "diplomas"
+
+
+def mo_pencil(rot=0):
+    body = polygon([(-0.4, -0.08), (0.22, -0.08), (0.22, 0.08), (-0.4, 0.08)])
+    tip = polygon([(0.22, -0.08), (0.42, 0), (0.22, 0.08)])
+    return [("fill", body.rotate(-0.6 + rot * 0.3, 0, 0)), ("light", tip.rotate(-0.6 + rot * 0.3, 0, 0)),
+            ("accent", rect(-0.46, -0.08, 0.08, 0.16).rotate(-0.6 + rot * 0.3, 0, 0))], "pencils"
+
+
+def mo_book(rot=0):
+    return [("fill", rect(-0.3, -0.36, 0.6, 0.72)), ("dark", rect(-0.3, -0.36, 0.1, 0.72)), ("light", rect(-0.08, -0.2, 0.3, 0.12))], "books"
+
+
 def mo_ballot_heart(rot=0):
     return mo_heart(rot)
 
@@ -511,6 +574,48 @@ SEASONS = {
         "palettes": [["#0F3B3A", "#E9C46A", "#F4E3B5", "#2A9D8F", "#C9A227", "#FFFFFF"],
                      ["#FBF6EC", "#14532D", "#D4A017", "#3F7D5C", "#B08968", "#1F2937"]],
     },
+    "dia_muertos": {
+        "label": "Day of the Dead", "peak": [10, 11], "event": "Day of the Dead",
+        "motifs": [mo_marigold, mo_skull, mo_candle, mo_dot],
+        "keywords": ["day of the dead", "dia de los muertos", "dia de muertos", "sugar skull", "marigold", "mexican holiday", "calavera", "november", "celebration", "festival"],
+        "palettes": [["#2A1A3A", "#F59E0B", "#EC4899", "#14B8A6", "#FDE68A", "#F8FAFC"],
+                     ["#FFF7ED", "#EA580C", "#DB2777", "#7C3AED", "#0D9488", "#1F2937"]],
+    },
+    "juneteenth": {
+        "label": "Juneteenth", "peak": [6], "event": "Juneteenth",
+        "motifs": [mo_star, mo_firework, mo_heart, mo_dot],
+        "keywords": ["juneteenth", "freedom day", "emancipation day", "june 19", "african american", "black history", "celebration", "freedom", "holiday", "1865"],
+        "palettes": [["#111111", "#C8102E", "#1E8C45", "#F2C14E", "#FFFFFF", "#2D2D2D"],
+                     ["#FFF8EC", "#B91C1C", "#15803D", "#111827", "#F59E0B", "#FDE68A"]],
+    },
+    "pride": {
+        "label": "Pride Month", "peak": [6], "event": "Pride",
+        "motifs": [mo_heart, mo_rainbow, mo_star, mo_dot],
+        "keywords": ["pride month", "pride", "lgbtq", "rainbow", "equality", "love is love", "diversity", "inclusion", "june", "celebration"],
+        "palettes": [["#FFFFFF", "#E40303", "#FF8C00", "#FFED00", "#008026", "#24408E", "#732982"],
+                     ["#1F1B2E", "#E40303", "#FF8C00", "#FFED00", "#008026", "#24408E", "#732982"]],
+    },
+    "oktoberfest": {
+        "label": "Oktoberfest", "peak": [9, 10], "event": "Oktoberfest",
+        "motifs": [mo_pretzel, mo_beermug, mo_dot],
+        "keywords": ["oktoberfest", "beer festival", "bavarian", "pretzel", "beer", "germany", "munich", "autumn", "festival", "celebration"],
+        "palettes": [["#FFFFFF", "#1E5AA8", "#7DB4E6", "#C98B2C", "#F4C542", "#5A3A1A"],
+                     ["#F4F7FB", "#2563EB", "#93C5FD", "#B7791F", "#F6C343", "#78350F"]],
+    },
+    "back_to_school": {
+        "label": "Back to School", "peak": [7, 8], "event": "Back to School",
+        "motifs": [mo_apple, mo_pencil, mo_book, mo_star, mo_dot],
+        "keywords": ["back to school", "school", "education", "september", "pencil", "books", "apple", "classroom", "student", "learning"],
+        "palettes": [["#FFFBEB", "#EF4444", "#F59E0B", "#3B82F6", "#10B981", "#1F2937"],
+                     ["#EFF6FF", "#2563EB", "#F97316", "#FACC15", "#22C55E", "#111827"]],
+    },
+    "graduation": {
+        "label": "Graduation", "peak": [5, 6], "event": "Graduation",
+        "motifs": [mo_gradcap, mo_diploma, mo_star, mo_confetti, mo_dot],
+        "keywords": ["graduation", "class of 2027", "graduate", "grad cap", "diploma", "congratulations", "commencement", "school", "university", "celebration"],
+        "palettes": [["#111827", "#F2C14E", "#FFFFFF", "#9CA3AF", "#D4AF37", "#1F2937"],
+                     ["#FFFFFF", "#1E3A8A", "#F2C14E", "#111827", "#93C5FD", "#D4AF37"]],
+    },
     "hanukkah": {
         "label": "Hanukkah", "peak": [12], "event": "Hanukkah",
         "motifs": [mo_menorah, mo_dreidel, mo_david_star, mo_star, mo_dot],
@@ -577,6 +682,12 @@ ICON_THEMES = {
     "lunar_new_year": ["m:lantern", "m:coin", "m:blossom", "m:firecracker", "gift", "star", "moon", "heart", "flower"],
     "diwali": ["m:diya", "m:rangoli", "star", "gift", "moon", "flower", "heart", "bulb", "home"],
     "ramadan": ["m:fanous", "moon", "star", "home", "clock", "calendar", "heart", "gift", "coffee"],
+    "dia_muertos": ["m:marigold", "m:skull", "m:candle", "flower", "heart", "music", "star", "moon", "gift"],
+    "juneteenth": ["star", "heart", "flag", "music", "calendar", "sun", "home", "gift", "m:firework"],
+    "pride": ["heart", "m:rainbow", "star", "flag", "music", "sun", "chat", "user", "gift"],
+    "oktoberfest": ["m:pretzel", "m:beermug", "music", "flag", "leaf", "calendar", "home", "heart", "star"],
+    "back_to_school": ["book", "gradcap", "pencil", "m:apple", "calendar", "bulb", "globe", "clock", "laptop"],
+    "graduation": ["gradcap", "m:diploma", "star", "book", "calendar", "gift", "heart", "camera", "music"],
     "high_holidays": ["m:apple", "m:honey", "m:pomegranate", "m:shofar", "star", "heart", "calendar", "gift", "home"],
     "eid_al_adha": ["m:fanous", "m:sheep", "moon", "star", "home", "heart", "gift", "calendar", "coffee"],
     "hanukkah": ["m:menorah", "m:dreidel", "m:david", "star", "gift", "heart", "calendar", "moon", "m:coin"],
@@ -604,7 +715,9 @@ MOTIF_BY_NAME = {"tree": mo_tree, "ornament": mo_ornament, "gift": mo_gift, "can
                  "diya": mo_diya, "rangoli": mo_rangoli, "fanous": mo_fanous, "menorah": mo_menorah, "dreidel": mo_dreidel,
                  "david": mo_david_star, "splash": mo_splash, "shamrock": mo_shamrock, "horseshoe": mo_horseshoe, "rainbow": mo_rainbow,
                  "wheat": mo_wheat, "firework": mo_firework, "confetti": mo_confetti, "bunting": mo_bunting, "earth": mo_earth,
-                 "apple": mo_apple, "honey": mo_honey, "pomegranate": mo_pomegranate, "shofar": mo_shofar, "sheep": mo_sheep}
+                 "apple": mo_apple, "honey": mo_honey, "pomegranate": mo_pomegranate, "shofar": mo_shofar, "sheep": mo_sheep,
+                 "marigold": mo_marigold, "skull": mo_skull, "candle": mo_candle, "pretzel": mo_pretzel, "beermug": mo_beermug,
+                 "gradcap": mo_gradcap, "diploma": mo_diploma, "pencil": mo_pencil, "book": mo_book}
 
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
           "October", "November", "December"]

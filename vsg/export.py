@@ -194,6 +194,112 @@ def to_eps(doc, meta=None, embed_xmp=True):
     return "\n".join(o) + "\n"
 
 
+def to_pdf(doc, meta=None):
+    """A one-page vector PDF (PDF 1.4) of the artwork, same drawing model as the EPS."""
+    import zlib
+    w, h = doc.width, doc.height
+    H = float(h)
+
+    def rgb(c):
+        r, g, b = hex_to_rgb(c)
+        return f"{_n(r / 255)} {_n(g / 255)} {_n(b / 255)}"
+
+    ops = []
+    if doc.background:
+        ops.append(f"{rgb(doc.background)} rg 0 0 {w} {h} re f")
+    caps = {"butt": 0, "round": 1, "square": 2}
+    joins = {"miter": 0, "round": 1, "bevel": 2}
+    for name, shapes in doc.layers:
+        for sh in shapes:
+            parts = []
+            for c in sh.path.cmds:
+                if c[0] == "M":
+                    parts.append(f"{_n(c[1])} {_n(H - c[2])} m")
+                elif c[0] == "L":
+                    parts.append(f"{_n(c[1])} {_n(H - c[2])} l")
+                elif c[0] == "C":
+                    parts.append(f"{_n(c[1])} {_n(H - c[2])} {_n(c[3])} {_n(H - c[4])} {_n(c[5])} {_n(H - c[6])} c")
+                else:
+                    parts.append("h")
+            if not parts:
+                continue
+            stroke = sh.stroke and sh.width > 0
+            if stroke:
+                ops.append(f"{caps.get(sh.cap, 1)} J {joins.get(sh.join, 1)} j {_n(sh.width)} w {rgb(sh.stroke)} RG")
+            if sh.fill:
+                ops.append(f"{rgb(sh.fill)} rg")
+            ops.append(" ".join(parts))
+            if sh.fill and stroke:
+                ops.append("B*" if sh.evenodd else "B")
+            elif sh.fill:
+                ops.append("f*" if sh.evenodd else "f")
+            elif stroke:
+                ops.append("S")
+            else:
+                ops.append("n")
+    content = zlib.compress("\n".join(ops).encode("ascii"), 9)
+    title = (meta or {}).get("title", "Vector artwork").replace("\\", "").replace("(", "[").replace(")", "]")
+    title = title.encode("latin-1", "replace").decode("latin-1")
+    objs = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] /Contents 4 0 R /Resources << >> >>".encode(),
+        f"<< /Length {len(content)} /Filter /FlateDecode >>\nstream\n".encode() + content + b"\nendstream",
+        f"<< /Title ({title}) /Creator ({APP_NAME}) /Producer ({APP_NAME}) >>".encode("latin-1"),
+    ]
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = []
+    for i, body in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    for off in offsets:
+        out += f"{off:010d} 00000 n \n".encode()
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R /Info 5 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return bytes(out)
+
+
+def to_png(doc, max_side, path, transparent=None):
+    """Save a PNG at max_side pixels on the long side. Artwork with no background (icons, stickers) is saved
+    with real transparency: rendered on black and on white, alpha = 1 - (white - black)."""
+    ss = 2 if max_side > 3000 else 3
+    if transparent is None:
+        transparent = not doc.background
+    if not transparent:
+        img = render(doc, max_side, supersample=ss)
+        img.save(path, optimize=True)
+        return img.size
+    from PIL import ImageChops
+    old = doc.background
+    try:
+        doc.background = "#000000"
+        on_black = render(doc, max_side, supersample=ss)
+        doc.background = "#FFFFFF"
+        on_white = render(doc, max_side, supersample=ss)
+    finally:
+        doc.background = old
+    diff = ImageChops.subtract(on_white, on_black).convert("L")          # 255 where see-through
+    alpha = ImageChops.invert(diff)
+    # un-premultiply the color: color = on_black / alpha
+    a_px = alpha.load()
+    b_px = on_black.load()
+    out = Image.new("RGBA", on_black.size)
+    o_px = out.load()
+    w, h = on_black.size
+    for y in range(h):
+        for x in range(w):
+            al = a_px[x, y]
+            if al == 0:
+                o_px[x, y] = (0, 0, 0, 0)
+            else:
+                r, g, b = b_px[x, y]
+                f = 255.0 / al
+                o_px[x, y] = (min(255, int(r * f + 0.5)), min(255, int(g * f + 0.5)), min(255, int(b * f + 0.5)), al)
+    out.save(path, optimize=True)
+    return out.size
+
+
 # ------------------------------------------------------------------ raster preview
 
 def _flatten(path, scale, tol=0.6):

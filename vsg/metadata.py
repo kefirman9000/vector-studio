@@ -83,7 +83,8 @@ def build(info, rng):
         title = f"{subject} Infographic Template With Icons in {_join(cnames[:3])}, Flat Business Diagram"
         desc = f"Infographic template: {subject.lower()} with line icons and placeholder text bars in {_join(cnames)}, ready for your own text."
     elif kind == "background" and info.get("style") == "festive":
-        title = f"{slabel} Background With {_join([m.title() for m in motifs[:3]])}, Copy Space Flat Vector Illustration"
+        fm = [m for m in motifs if m not in ("copy space", "dots", "border", "frame")][:3] or motifs[:1]
+        title = f"{slabel} Background With {_join([m.title() for m in fm])}, Copy Space Flat Vector Illustration"
         desc = f"Festive {slabel} vector background with {', '.join(motifs[:4])} around empty copy space for your text, in {_join(cnames)}."
     elif kind == "pattern" and seasonal_motifs:
         lead = rng.choice(["Seamless", "Cute Seamless", "Seamless Repeating"])
