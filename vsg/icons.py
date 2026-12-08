@@ -6,7 +6,7 @@ or trademarked marks.
 import math
 import re
 
-from .core import Doc, Shape, Path, circle, rounded_rect, polygon, star, shade, contrast
+from .core import Doc, Shape, Path, circle, rounded_rect, polygon, regular_polygon, star, shade, contrast, mix
 from .params import get, S, items
 
 _TOK = re.compile(r"[MLHVCZ]|-?\d*\.?\d+")
@@ -362,7 +362,23 @@ STYLES = {
     "square": "Line icons in rounded squares",
     "duotone": "Duotone line icons",
     "ring": "Line icons in thin rings",
+    "color": "Colorful line icons",
+    "twotone": "Two-color line icons",
+    "bold": "Bold line icons",
+    "thin": "Thin line icons",
+    "fill": "Filled outline icons",
+    "offset": "Offset color fill icons",
+    "hex": "Line icons in hexagons",
+    "dashed": "Line icons in dotted circles",
 }
+
+STYLE_TAGS = {"color": ["colorful icons", "color line"], "twotone": ["two tone", "two color icons"],
+              "bold": ["bold line", "thick stroke"], "thin": ["thin line", "minimal icons"],
+              "fill": ["filled outline", "flat color icons"], "offset": ["offset fill", "color icons"],
+              "hex": ["hexagon", "hexagon icons"], "dashed": ["dotted circle", "round icons"],
+              "duotone": ["duotone"], "circle": ["circle icons", "round icons"], "square": ["square icons", "app icons"]}
+
+BOXED = ("circle", "square", "ring", "hex", "dashed")
 
 
 def _grid(n):
@@ -371,32 +387,71 @@ def _grid(n):
     return cols, rows
 
 
+def _closed(p):
+    return any(c[0] == "Z" for c in p.cmds)
+
+
 def _draw_icon(doc, name, style, idx, cx, cy, cell, icon_size, ink, acc, bg, dark_bg):
     s = icon_size / 24
     tx, ty = cx - 12 * s, cy - 12 * s
-    sw = 1.6 if style != "duotone" else 1.7
+    sw = {"duotone": 1.7, "bold": 2.3, "thin": 1.05, "fill": 1.5, "offset": 1.5}.get(style, 1.6)
     line_col, knob_fill = ink, bg
+    a = acc[idx % len(acc)]
     if style in ("circle", "square"):
-        box = acc[idx % len(acc)]
+        box = a
         r = cell * 0.4
         shape = circle(cx, cy, r) if style == "circle" else rounded_rect(cx - r, cy - r, 2 * r, 2 * r, r * 0.35)
         doc.add("Containers", Shape(shape, fill=box))
         line_col = bg if contrast(bg, box) >= contrast(ink, box) else ink
         knob_fill = box
     if style == "ring":
-        a = acc[idx % len(acc)]
         doc.add("Containers", Shape(circle(cx, cy, cell * 0.4), stroke=a, width=sw * s * 0.8))
+    if style == "hex":
+        doc.add("Containers", Shape(regular_polygon(cx, cy, cell * 0.42, 6), stroke=a, width=sw * s * 0.9))
+    if style == "dashed":
+        r = cell * 0.4
+        n = 36
+        for k in range(n):
+            ang = k * math.tau / n
+            doc.add("Containers", Shape(circle(cx + r * math.cos(ang), cy + r * math.sin(ang), sw * s * 0.7), fill=a))
     if style == "duotone":
-        a = acc[idx % len(acc)]
         soft = shade(a, 0.55) if not dark_bg else shade(a, -0.4)
         doc.add("Accents", Shape(circle(cx + 3 * s, cy + 3 * s, 7.5 * s), fill=soft))
         knob_fill = bg
-    for role, p in icon(name):
+    if style == "color":
+        line_col = a
+        if contrast(line_col, bg) < 2.2:
+            line_col = shade(a, 0.35 if dark_bg else -0.35)
+    parts = icon(name)
+    if style in ("fill", "offset") and any(n == "Icons" for n, _ in doc.layers) \
+            and not any(n == "Accents" for n, _ in doc.layers):
+        # fills must sit under the lines: move the line layer after a new fill layer
+        ic = next(x for x in doc.layers if x[0] == "Icons")
+        doc.layers.remove(ic)
+        doc.layer("Accents")
+        doc.layers.append(ic)
+    if style in ("fill", "offset"):
+        soft = mix(a, bg, 0.45) if style == "fill" else a
+        if style == "offset":   # keep the offset colour clearly apart from the lines
+            k = 0
+            while contrast(soft, line_col) < 2.2 and k < 6:
+                soft = mix(soft, bg, 0.3)
+                k += 1
+        d = 1.5 * s if style == "offset" else 0
+        for role, p in parts:
+            if role == "knob" or _closed(p):
+                doc.add("Accents", Shape(p.scale(s).translate(tx + d, ty + d), fill=soft))
+        knob_fill = soft if style == "fill" else bg
+    for i, (role, p) in enumerate(parts):
         p2 = p.scale(s).translate(tx, ty)
+        col = line_col
+        if style == "twotone" and i > 0 and len(parts) > 1:
+            col = a if contrast(a, bg) >= 1.8 else shade(a, 0.35 if dark_bg else -0.35)
         if role == "knob":
-            doc.add("Icons", Shape(p2, fill=knob_fill, stroke=line_col, width=sw * s))
+            kf = (col if style == "twotone" and i > 0 else knob_fill)
+            doc.add("Icons", Shape(p2, fill=kf, stroke=col, width=sw * s))
         else:
-            doc.add("Icons", Shape(p2, stroke=line_col, width=sw * s))
+            doc.add("Icons", Shape(p2, stroke=col, width=sw * s))
 
 
 def _icon_words(n):
@@ -440,7 +495,7 @@ def icon_sheet(rng, W, H, pal, style=None):
             ink = shade(ink, -0.25)
     acc = [c for c in pal.colors if contrast(c, bg) > 1.6] or [ink]
     doc = Doc(W, H, bg)
-    icon_size = min(cell * 0.92, S(cell * (0.5 if style in ("circle", "square", "ring") else 0.62)))
+    icon_size = min(cell * 0.92, S(cell * (0.5 if style in BOXED else 0.62)))
     for idx, name in enumerate(names):
         _draw_icon(doc, name, style, idx, ox + (idx % cols + 0.5) * cell, oy + (idx // cols + 0.5) * cell, cell, icon_size,
                    ink, acc, bg, pal.dark_bg)
@@ -450,9 +505,28 @@ def icon_sheet(rng, W, H, pal, style=None):
     ready = get().icon_ready
     info = {"kind": "icons", "style": style, "subject": f"{theme.title()} Icon Set", "theme": theme,
             "motifs": motifs, "count": len(names), "names": names, "ink": ink, "acc": acc, "dark_bg": pal.dark_bg,
-            "tags": ["line icons", "outline", "outlined icons" if ready else "editable stroke", "ui icons", "web icons"],
+            "tags": ["line icons", "outline", "outlined icons" if ready else "editable stroke", "ui icons", "web icons"]
+                    + STYLE_TAGS.get(style, []),
             "colors": [ink] + acc[:2], "bg": bg, "size_class": "design_elements", "icon_ready": ready}
     return doc, info
+
+
+def _singular(w):
+    if w.startswith("stars of "):
+        return "star of " + w[9:]
+    last = w.split()[-1]
+    irregular = {"leaves": "leaf", "cherries": "cherry", "berries": "berry", "candies": "candy", "mice": "mouse",
+                 "geese": "goose", "glasses": "glass", "boxes": "box", "dresses": "dress", "peaches": "peach",
+                 "bunnies": "bunny", "butterflies": "butterfly", "puppies": "puppy", "skies": "sky"}
+    if last in irregular:
+        one = irregular[last]
+    elif last.endswith(("ss", "us", "is")) or not last.endswith("s"):
+        one = last
+    elif last.endswith(("ches", "shes", "xes")):
+        one = last[:-2]
+    else:
+        one = last[:-1]
+    return w[: len(w) - len(last)] + one
 
 
 def single_icons(info, size=4000):
@@ -462,10 +536,12 @@ def single_icons(info, size=4000):
     for idx, name in enumerate(info.get("names", [])):
         doc = Doc(size, size, info["bg"])
         cell = size * 0.82
-        icon_size = min(cell * 0.92, S(cell * (0.5 if style in ("circle", "square", "ring") else 0.62)))
+        icon_size = min(cell * 0.92, S(cell * (0.5 if style in BOXED else 0.62)))
         _draw_icon(doc, name, style, idx, size / 2, size / 2, cell, icon_size, info["ink"], info["acc"], info["bg"],
                    info.get("dark_bg", False))
         words = _icon_words(name)
+        if name.startswith("m:"):
+            words = [_singular(words[0])] + words[1:]
         out.append((doc, {"kind": "icons", "single": True, "style": style, "name": name, "theme": info["theme"],
                           "subject": words[0].title() + " Icon", "motifs": words, "count": 1,
                           "tags": ["icon", "symbol", "sign", "pictogram", info["theme"]] + info["tags"][:3],

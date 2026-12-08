@@ -42,6 +42,15 @@ KIND_NOUN = {"background": "Background", "pattern": "Seamless Pattern", "icons":
 SMALL = {"and", "or", "on", "in", "of", "the", "a", "an", "with", "for", "to", "at"}
 
 
+
+ICON_STYLE_SINGLE = {"line": "Line", "circle": "Circle", "square": "Rounded Square", "duotone": "Duotone", "ring": "Ring Outline",
+                     "color": "Colorful Line", "twotone": "Two Tone Line", "bold": "Bold Line", "thin": "Thin Line",
+                     "fill": "Filled Outline", "offset": "Offset Fill", "hex": "Hexagon Line", "dashed": "Dotted Circle"}
+ICON_STYLE_SET = {"line": "Line", "circle": "Circle Line", "square": "Rounded Square Line", "duotone": "Duotone Line",
+                  "ring": "Ring Outline", "color": "Colorful Line", "twotone": "Two Tone Line", "bold": "Bold Line",
+                  "thin": "Thin Line", "fill": "Filled Outline", "offset": "Offset Fill", "hex": "Hexagon Line",
+                  "dashed": "Dotted Circle"}
+
 def title_case(s):
     words = s.split()
     out = []
@@ -103,13 +112,12 @@ def build(info, rng):
         title = f"{lead} {subject} Pattern on {bgname.title()} Background, Vector Illustration"
         desc = f"Seamless repeating vector pattern of {', '.join(motifs[:3])} in {_join(cnames)} on a {bgname} background, ready for fabric, wrapping paper and surface design."
     elif kind == "icons" and info.get("single"):
-        st = {"line": "Line", "circle": "Circle", "square": "Rounded Square", "duotone": "Duotone", "ring": "Ring Outline"}[info["style"]]
+        st = ICON_STYLE_SINGLE.get(info["style"], "Line")
         title = f"{subject.replace(' Icon', '')} {st} Icon, Simple Vector Symbol for Web and App"
         desc = f"Single {subject.lower()} in {st.lower()} style, {', '.join(motifs[:2])}, outlined shapes on a transparent background."
     elif kind == "icons":
         n = info.get("count", 9)
-        st = {"line": "Line", "circle": "Circle Line", "square": "Rounded Square Line", "duotone": "Duotone Line",
-              "ring": "Ring Outline"}[info["style"]]
+        st = ICON_STYLE_SET.get(info["style"], "Line")
         title = f"{n} {info['theme'].title()} {st} Icons Set, Simple Outline Vector Symbols"
         if season:
             title = f"{n} {slabel} {st} Icons Set, Simple Outline Vector Symbols"
