@@ -9,7 +9,7 @@ import re
 
 from .uploader import config_dir
 
-KINDS = {"bg": "background", "pat": "pattern", "ico": "icons", "orn": "ornament", "inf": "infographic"}
+KINDS = {"bg": "background", "pat": "pattern", "ico": "icons", "orn": "ornament", "inf": "infographic", "cal": "calendar"}
 NAME_RE = re.compile(r"(?:^|[/\\_])(bg|pat|ico|orn|inf)-([a-z0-9]+)-(\d{6,8})(?:-(\d+))?", re.I)
 COLUMNS = {
     "file": ("original filename", "original file name", "filename", "file name", "file", "media name", "image name",

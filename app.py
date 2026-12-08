@@ -361,6 +361,49 @@ class App(SimpleMode, tk.Tk):
                   style="Hint.TLabel", wraplength=340).pack(anchor="w", pady=(2, 0))
 
     # ---------------------------------------------------------------- Customize tab
+    def _place_search(self, var, on_pick=None):
+        """Search the built-in gazetteer and put the chosen place into var."""
+        from vsg import maploc
+        win = tk.Toplevel(self)
+        win.title("Find a place")
+        win.transient(self)
+        win.geometry("460x420")
+        q = tk.StringVar(value=var.get().split(" (")[0])
+        e = ttk.Entry(win, textvariable=q)
+        e.pack(fill="x", padx=10, pady=(10, 4))
+        ttk.Label(win, text="Cities, countries, states, seas, straits, lakes, islands, deserts, mountain ranges...",
+                  style="Hint.TLabel").pack(anchor="w", padx=10)
+        lb = tk.Listbox(win, activestyle="dotbox", font=("Segoe UI", 10))
+        lb.pack(fill="both", expand=True, padx=10, pady=6)
+        found = []
+
+        def refresh(*_):
+            lb.delete(0, "end")
+            found[:] = maploc.search(q.get(), 40) if len(q.get().strip()) >= 2 else []
+            for p in found:
+                lb.insert("end", maploc.geo10.label(p))
+
+        def pick(*_):
+            sel = lb.curselection()
+            if not sel and found:
+                sel = (0,)
+            if sel:
+                var.set(maploc.geo10.label(found[sel[0]]))
+                win.destroy()
+                if on_pick:
+                    on_pick()
+        q.trace_add("write", refresh)
+        lb.bind("<Double-Button-1>", pick)
+        e.bind("<Return>", pick)
+        e.bind("<Down>", lambda ev: (lb.focus_set(), lb.selection_set(0)))
+        lb.bind("<Return>", pick)
+        br = ttk.Frame(win)
+        br.pack(fill="x", padx=10, pady=(0, 10))
+        ttk.Button(br, text="Use this place", style="Accent.TButton", command=pick).pack(side="right")
+        ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right", padx=6)
+        refresh()
+        e.focus_set()
+
     def _build_customize(self, nb):
         sf = ScrollFrame(nb)
         nb.add(sf, text="Customize")
@@ -416,6 +459,25 @@ class App(SimpleMode, tk.Tk):
         tcb.bind("<<ComboboxSelected>>", lambda e: self.pv["theme"].set("" if self.theme_ui.get() == "(random)" else self.theme_ui.get()))
         self.pv["theme"].trace_add("write", lambda *a: self.theme_ui.set(self.pv["theme"].get() or "(random)"))
         ttk.Label(f, text="0 = automatic. Items: icons, badges, dividers or infographic steps. Doodle layout: how food, school, eco, music and other doodle styles arrange their items. Pattern layout: how seamless patterns place their motifs (tossed = random, the rest are evenly spaced; auto mixes them).", style="Hint.TLabel", wraplength=340).pack(anchor="w")
+
+        self._section(f, "Maps and calendars")
+        g = ttk.Frame(f)
+        g.pack(fill="x")
+        g.columnconfigure(1, weight=1)
+        ttk.Label(g, text="Map place").grid(row=0, column=0, sticky="w", pady=2)
+        pe = ttk.Frame(g)
+        pe.grid(row=0, column=1, sticky="ew", padx=8)
+        ttk.Entry(pe, textvariable=self.pv["place"], width=22).pack(side="left", fill="x", expand=True)
+        ttk.Button(pe, text="🔍", width=3, command=lambda: self._place_search(self.pv["place"])).pack(side="left", padx=(4, 0))
+        ttk.Button(pe, text="✕", width=3, command=lambda: self.pv["place"].set("")).pack(side="left", padx=(2, 0))
+        ttk.Label(g, text="Calendar year").grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Spinbox(g, from_=0, to=2100, textvariable=self.pv["cal_year"], width=6).grid(row=1, column=1, sticky="w", padx=8)
+        ttk.Label(g, text="Week starts").grid(row=2, column=0, sticky="w", pady=2)
+        ttk.Combobox(g, textvariable=self.pv["week_start"], values=["auto", "sunday", "monday"], state="readonly",
+                     width=10).grid(row=2, column=1, sticky="w", padx=8)
+        ttk.Label(f, text="Map place: search any city, country, state, sea, strait, island or region (e.g. Strait of Hormuz) "
+                          "for the Local map styles under World maps; empty = a well-known place at random. "
+                          "Calendar year 0 = next year.", style="Hint.TLabel", wraplength=340).pack(anchor="w")
 
         self._section(f, "Mix and copy space (backgrounds)")
         g = ttk.Frame(f)

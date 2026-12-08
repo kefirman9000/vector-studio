@@ -505,8 +505,11 @@ def stripes(rng, W, H, pal):
 
 from . import mapsx as _mx                       # noqa: E402  detailed, regional, state, transit and city maps
 STYLES.update(_mx.STYLES)
+from . import maploc as _ml                      # noqa: E402  local maps of a searched place
+STYLES.update(_ml.STYLES)
 
 GENERATORS = {"dotmap": dotmap, "hexmap": hexmap, "connections": connections, "globe": globe, "pins": pins,
               "solid": solid, "political": political, "outline": outline, "continent": continent, "vintage": vintage,
               "flights": flights, "bubbles": bubbles, "stripes": stripes}
 GENERATORS.update(_mx.GENERATORS)
+GENERATORS.update(_ml.GENERATORS)

@@ -20,7 +20,7 @@ import re
 import unicodedata
 import zipfile
 
-ADOBE_CATEGORY = {"background": 8, "pattern": 8, "icons": 8, "ornament": 8, "infographic": 3}
+ADOBE_CATEGORY = {"background": 8, "pattern": 8, "icons": 8, "ornament": 8, "infographic": 3, "calendar": 8}
 ADOBE_TECH_CATEGORY = 19
 CONTENT_TYPE_WORDS = {"vector", "vectors", "illustration", "illustrations", "vector illustration", "eps", "svg",
                       "vector art", "clipart", "clip art", "graphic", "graphics"}
@@ -132,6 +132,8 @@ def ss_categories(info):
         return ["Signs/Symbols", m.get(theme, "Objects")]
     if kind == "infographic":
         return ["Business/Finance", "Signs/Symbols"]
+    if kind == "calendar":
+        return ["Objects", "Holidays"] if info.get("countdown") else ["Objects", "Signs/Symbols"]
     if style == "mandala":
         return ["Arts", "Abstract"]
     if style == "floralframe":
@@ -141,7 +143,7 @@ def ss_categories(info):
 
 def short_name(info, seed, ext):
     """<= 30 characters including the extension (Adobe's CSV limit), letters/digits/dashes only."""
-    kind = {"background": "bg", "pattern": "pat", "icons": "ico", "ornament": "orn", "infographic": "inf"}.get(info["kind"], "v")
+    kind = {"background": "bg", "pattern": "pat", "icons": "ico", "ornament": "orn", "infographic": "inf", "calendar": "cal"}.get(info["kind"], "v")
     style = re.sub(r"[^a-z0-9]", "", info["style"].lower())[:9]
     return f"{kind}-{style}-{seed}.{ext}"
 

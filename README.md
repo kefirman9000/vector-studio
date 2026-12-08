@@ -15,6 +15,22 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.17
+
+- **Calendars** (new category): yearly calendars in minimal, colorful, seasonal, floral, kids and dark styles,
+  monthly planner pages, and countdown calendars for Advent (24 doors), Ramadan (30 days), Hanukkah (8 nights)
+  and Lent (40 days). Pick the year and whether weeks start on Sunday or Monday under Customize › Maps and
+  calendars (0 = next year).
+- **Map of any place**: search over 15,000 places - cities, countries, states, seas, straits (Strait of
+  Hormuz, Bosporus...), canals, lakes, islands, deserts, mountain ranges. Local maps come flat (with a scale bar
+  and a small locator globe) or as a 3D map tile with the country or state raised. Use 🔍 Find next to
+  "Map of a place" in Simple mode, or Customize › Map place. Built-in Natural Earth 1:10m data, no internet needed.
+- More maps: 3D state and province maps, country silhouettes (solid, outline, dotted, striped), a vintage
+  parchment world map with compass rose, and 3D world maps with location pins or data bars.
+- Finance and crypto: generic crypto coins (no real logos), a trading app screen, a fintech dashboard,
+  falling money, a 3D growth arrow and a market crash chart; crypto and investing icon sets; money and crypto
+  coin seamless patterns.
+
 ## New in 1.16
 
 - Six new map styles under World maps, using detailed Natural Earth 1:50m outlines (public domain, built in):

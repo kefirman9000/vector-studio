@@ -55,6 +55,8 @@ STYLES = {
     "d_music": "Music instruments",
     "d_kawaii": "Kawaii characters",
     "d_hearts": "Doodle hearts",
+    "d_money": "Money: banknotes and coins",
+    "d_crypto": "Crypto coins",
 }
 
 
@@ -1224,7 +1226,22 @@ def _doodle_themes():
         else:
             food.croissant(doc, rng, x, y, s * 0.8, _ang(rng, a, -0.5, 0.5))
     light = ["#FFF8E7", "#FDEBD3", "#E8F4F8", "#FFF0F3", "#F3EFE6", "#FFFFFF", "#F1F8E9", "#F3E5F5", "#E3F2FD"]
+    from . import finance2 as f2
+
+    def money_draw(doc, rng, x, y, s, a=None, k=None):
+        if (k is None and rng.random() < 0.6) or (k is not None and k % 3 != 2):
+            f2._note(doc, x, y, s * 0.95, _ang(rng, a, -0.7, 0.7), "#85BB65", "#3E5F2F")
+        else:
+            f2._coin(doc, x, y, s * 0.2, "#F2B705", "#C98A00", "rings", 1.0)
+
+    def crypto_draw(doc, rng, x, y, s, a=None, k=None):
+        face, edge = _ch(rng, f2.COIN_COLS, k)
+        f2._coin(doc, x, y, s * 0.38, face, edge, _ch(rng, ["hex", "network", "rings", "bars", "chain"], k), 1.0)
     return {
+        "d_money": (money_draw, "Money", ["banknotes", "dollar bills", "gold coins", "cash"], ["money", "finance", "wealth", "savings"],
+                    ["#F1F8E9", "#FFFFFF", "#FFFDE7", "#E8F5E9"]),
+        "d_crypto": (crypto_draw, "Crypto Coins", ["crypto coins", "tokens", "digital currency", "blockchain"], ["cryptocurrency", "fintech", "web3", "crypto"],
+                     ["#0F172A", "#111827", "#F8FAFC", "#1E1B4B"]),
         "d_food": (any_of(food.ITEMS), "Food Doodles", ["pizza", "donut", "burger", "ice cream", "watermelon"], ["food", "fast food", "snacks", "kitchen"], light),
         "d_sweets": (any_of([food.donut, food.icecream, food.cupcake]), "Sweet Desserts", ["donuts", "cupcakes", "ice cream", "desserts"],
                      ["bakery", "sweets", "candy", "party"], ["#FFF0F5", "#FDF6EC", "#EAF6FF", "#F5EFFF"]),

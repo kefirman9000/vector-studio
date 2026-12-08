@@ -30,6 +30,9 @@ class RenderParams:
     mix_mode: str = "over"      # over = mix drawn on top; under = mix drawn beneath
     copy_space: str = "none"    # backgrounds: keep none / center / left / right / top / bottom clear for text
     layout: str = "auto"        # doodle styles: auto | scatter | grid | rows | border | corners | diagonal | wreath
+    cal_year: int = 0             # calendars: 0 = next year (from June on), else this year
+    week_start: str = "auto"      # calendars: auto | sunday | monday
+    place: str = ""               # maps: a place name from the location search ("" = pick one)
     pattern_layout: str = "auto"  # seamless patterns: auto | tossed | grid | brick | halfdrop | rows | tilted | ditsy
     trim: bool = False          # cut every shape to the artboard (Vecteezy rejects objects outside it)
 

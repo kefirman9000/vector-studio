@@ -737,6 +737,254 @@ def isometric(rng, W, H, pal):
                       cols[:2], bg)
 
 
+
+# ------------------------------------------------------------------ more maps: 3D states, silhouettes, vintage, 3D pins
+
+def _extrude(doc, paths, depth, steps, shadow_col, sides_fn, top_fn, stroke_fn=None, lw=0.0):
+    for p, key in paths:
+        doc.add("Shadow", Shape(p.translate(depth * 0.5, depth * 1.5), fill=shadow_col, evenodd=True))
+    for k in range(steps, 0, -1):
+        for p, key in paths:
+            doc.add("Sides", Shape(p.translate(0, depth * k / steps), fill=sides_fn(key, k / steps), evenodd=True))
+    for p, key in paths:
+        doc.add("Top", Shape(p, fill=top_fn(key), stroke=stroke_fn(key) if stroke_fn else None, width=lw, join="round", evenodd=True))
+
+
+def states3d(rng, W, H, pal):
+    iso = rng.choice(["USA", "USA", "USA", "CAN", "AUS", "BRA", "IND", "CHN"])
+    label, lon0, la1, la2, la0, drop = STATE_VIEWS[iso]
+    regs = [s for s in geo50.states(iso) if s[2] not in drop]
+    proj = albers(lon0, la1, la2, la0)
+    tilt = rng.uniform(0.58, 0.7)
+    P = lambda lo, la: (proj(lo, la)[0], proj(lo, la)[1] * tilt)
+    bb = _bbox(P, [r for s in regs for r in s[3]])
+    light = rng.random() < 0.7
+    bg = pal.bg if light else _dark_bg(pal)
+    doc = Doc(W, H, bg)
+    hmax = (bb[3] - bb[1]) * rng.uniform(0.05, 0.09)
+    fit = Fit(P, (bb[0], bb[1] - hmax * 1.6, bb[2] + hmax * 0.6, bb[3]), _box(W, H, 0.05))
+    cols = _cols(pal, bg, 1.8)
+    mode = rng.choice(["heights", "heights", "flat"])
+    hts = {i: (rng.uniform(0.25, 1.0) if mode == "heights" else 0.5) for i in range(len(regs))}
+    nb = _touching([s[3] for s in regs], 0.08)
+    cmap = _four_colors(regs, nb, len(cols))
+    depth = hmax * fit.s
+    # draw back-to-front (north first) so nearer states cover the sides of farther ones
+    order = sorted(range(len(regs)), key=lambda i: -max(la for r in regs[i][3] for _, la in r))
+    lw = min(W, H) * 0.0009
+    for i in order:
+        p = _ring_path(fit, regs[i][3])
+        if not p.cmds:
+            continue
+        h = depth * hts[i]
+        col = cols[cmap[i]]
+        doc.add("Shadow", Shape(p.translate(h * 0.4, h * 1.4 + depth * 0.2), fill=mix(bg, "#000000", 0.12), evenodd=True))
+    for i in order:
+        p = _ring_path(fit, regs[i][3])
+        if not p.cmds:
+            continue
+        h = depth * hts[i]
+        col = cols[cmap[i]]
+        top = p.translate(0, -h + depth)
+        for k in range(8, 0, -1):
+            doc.add("States", Shape(top.translate(0, h * k / 8), fill=shade(col, -0.25 - 0.12 * k / 8), evenodd=True))
+        doc.add("States", Shape(top, fill=col, stroke=mix(col, "#FFFFFF", 0.45), width=lw, join="round", evenodd=True))
+    unit = "States" if iso in ("USA", "AUS", "BRA", "IND") else "Provinces"
+    short = "USA" if iso == "USA" else label
+    return doc, _info("states3d", f"3D {short} Map With {unit}", [f"{label.lower()} map", unit.lower(), "3d map", "isometric map", "extruded"],
+                      ["three dimensional", "infographic", "data visualization", "geography", "political map", label.lower()], cols[:3], bg,
+                      ("map", "cartography", "3d"))
+
+
+SILHOUETTES = ["United States of America", "Canada", "Mexico", "Brazil", "Argentina", "United Kingdom", "Ireland", "France",
+               "Germany", "Italy", "Spain", "Portugal", "Netherlands", "Poland", "Ukraine", "Greece", "Turkey", "Norway",
+               "Sweden", "Finland", "Iceland", "Russia", "China", "Japan", "South Korea", "India", "Pakistan", "Indonesia",
+               "Philippines", "Vietnam", "Thailand", "Australia", "New Zealand", "South Africa", "Egypt", "Nigeria", "Kenya",
+               "Morocco", "Saudi Arabia", "Israel", "Iran", "Iraq", "Cuba", "Colombia", "Peru", "Chile", "Switzerland", "Austria"]
+
+
+def country(rng, W, H, pal):
+    from . import geo10
+    want = None
+    pl = get().place
+    if pl:
+        hit = geo10.find(pl)
+        if hit and hit[1] == "country":
+            want = hit[0] if hit[2] in ("", hit[0]) else hit[2]
+    data = geo10.countries()
+    names = {c[1]: c for c in data}
+    name = want if want in names else rng.choice([n for n in SILHOUETTES if n in names] or list(names))
+    iso, cname, rings, b = names[name]
+    if iso == "USA":
+        rings = [r for r in rings if -125 < sum(p[0] for p in r) / len(r) < -66 and 24 < sum(p[1] for p in r) / len(r) < 50]
+    if b[2] - b[0] > 180:     # spans the date line (Russia, Fiji): keep the main body
+        rings = [r for r in rings if max(p[0] for p in r) - min(p[0] for p in r) < 180 and sum(p[0] for p in r) / len(r) > 0]
+    lat0 = (min(p[1] for r in rings for p in r) + max(p[1] for r in rings for p in r)) / 2
+    lon0 = (min(p[0] for r in rings for p in r) + max(p[0] for r in rings for p in r)) / 2
+    span = max(p[1] for r in rings for p in r) - min(p[1] for r in rings for p in r)
+    proj = albers(lon0, lat0 - span / 4, lat0 + span / 4, lat0)
+    # drop specks far smaller than the country
+    big = max(rings, key=lambda r: len(r))
+    bbx = _bbox(proj, [big])
+    thr = max(bbx[2] - bbx[0], bbx[3] - bbx[1]) * 0.006
+    rings = [r for r in rings if max(_bbox(proj, [r])[2] - _bbox(proj, [r])[0], _bbox(proj, [r])[3] - _bbox(proj, [r])[1]) > thr]
+    bb = _bbox(proj, rings)
+    light = rng.random() < 0.75
+    bg = pal.bg if light else _dark_bg(pal)
+    doc = Doc(W, H, bg)
+    fit = Fit(proj, bb, _box(W, H, 0.08))
+    cols = _cols(pal, bg, 2.0)
+    c1 = cols[0]
+    mode = rng.choice(["solid", "solid", "outline", "dots", "lines"])
+    lw = min(W, H) * 0.004
+    if mode == "solid":
+        if rng.random() < 0.4:
+            doc.add("Shadow", Shape(_ring_path(fit, rings).translate(lw * 3, lw * 3), fill=mix(bg, "#000000", 0.15), evenodd=True))
+        doc.add("Country", Shape(_ring_path(fit, rings), fill=c1, evenodd=True))
+    elif mode == "outline":
+        doc.add("Country", Shape(_ring_path(fit, rings), stroke=c1, width=lw, join="round"))
+    else:
+        import pyclipper as pc
+        polys = [[(int(x * 10), int(y * 10)) for x, y in (fit(lo, la) for lo, la in r)] for r in rings]
+        step = fit.w / rng.choice([60, 80, 100]) if mode == "dots" else min(W, H) / rng.choice([70, 90])
+        x0, y0 = fit.ox + bb[0] * fit.s, fit.oy - bb[3] * fit.s
+        if mode == "dots":
+            y = y0 + step / 2
+            while y < y0 + fit.h:
+                x = x0 + step / 2
+                while x < x0 + fit.w:
+                    if sum(1 for p in polys if pc.PointInPolygon((int(x * 10), int(y * 10)), p)) % 2:
+                        doc.add("Dots", Shape(circle(x, y, step * 0.36), fill=c1))
+                    x += step
+                y += step
+        else:   # horizontal stripes clipped to the country
+            k = pc.Pyclipper()
+            for p in polys:
+                k.AddPath(p, pc.PT_CLIP, True)
+            y = y0
+            while y < y0 + fit.h:
+                k.AddPath([(int(x0 * 10), int(y * 10)), (int((x0 + fit.w) * 10), int(y * 10)), (int((x0 + fit.w) * 10), int((y + step * 0.5) * 10)),
+                           (int(x0 * 10), int((y + step * 0.5) * 10))], pc.PT_SUBJECT, True)
+                y += step
+            for poly in k.Execute(pc.CT_INTERSECTION, pc.PFT_NONZERO, pc.PFT_EVENODD):
+                doc.add("Stripes", Shape(polygon([(x / 10, y / 10) for x, y in poly]), fill=c1))
+    short = {"United States of America": "USA"}.get(name, name)
+    label = {"solid": f"{short} Map Silhouette", "outline": f"{short} Outline Map", "dots": f"Dotted {short} Map", "lines": f"Striped {short} Map"}[mode]
+    return doc, _info("country", label, [f"{name.lower()} map", "country shape", "silhouette" if mode == "solid" else mode, "borders"],
+                      ["country map", "geography", "simple map", "travel", "minimal", name.lower()], [c1], bg, ("map", "cartography", "country"))
+
+
+def vintage(rng, W, H, pal):
+    import pyclipper as pc
+    paper = rng.choice(["#F1E4C6", "#EBDDBA", "#F3E7CF", "#E8D5B0"])
+    ink = rng.choice(["#5B4630", "#4A3B2A", "#3E3A35"])
+    land = rng.choice(["#E3CFA0", "#D9C394", "#E6D3A8", paper])
+    sea_line = mix(ink, paper, 0.55)
+    doc = Doc(W, H, paper)
+    data = geo50.countries()
+    fit = Fit(robinson, (-math.pi * 0.8487, -1.3523 * 0.62, math.pi * 0.8487, 1.3523 * 0.98), _box(W, H, 0.06))
+    lw = fit.w * 0.0007
+    for lon in range(-180, 181, 30):
+        doc.add("Graticule", Shape(polygon([fit(lon, la) for la in range(-60, 85, 3)], closed=False), stroke=sea_line, width=lw * 0.8))
+    for lat in range(-60, 81, 30):
+        doc.add("Graticule", Shape(polygon([fit(lo, lat) for lo in range(-180, 181, 4)], closed=False), stroke=sea_line, width=lw * 0.8))
+    edge = [fit(-180, la) for la in range(-60, 86, 2)] + [fit(180, la) for la in range(85, -61, -2)]
+    doc.add("Frame", Shape(polygon(edge), stroke=ink, width=lw * 2.5))
+    # coastline ripples: offsets of the land outward, drawn as thin lines in the sea
+    sc = 4.0
+    k = pc.PyclipperOffset()
+    for iso, cont, name, rings in data:
+        for r in rings:
+            pts = [fit(lo, la) for lo, la in r]
+            xs = [p[0] for p in pts]
+            if max(xs) - min(xs) < fit.w * 0.004:
+                continue
+            k.AddPath([(int(x * sc), int(y * sc)) for x, y in pts], pc.JT_ROUND, pc.ET_CLOSEDPOLYGON)
+    for d in (1, 2, 3):
+        res = k.Execute(fit.w * 0.0028 * d * sc)
+        alpha = 0.05 + 0.22 * d
+        for poly in res:
+            if len(poly) > 2:
+                doc.add("Ripples", Shape(polygon([(x / sc, y / sc) for x, y in poly]), stroke=mix(sea_line, paper, alpha), width=lw * 0.8))
+    for iso, cont, name, rings in data:
+        doc.add("Land", Shape(_ring_path(fit, rings), fill=land, stroke=ink, width=lw * 1.1, join="round", evenodd=True))
+    # compass rose
+    R = min(W, H) * 0.075
+    cx, cy = fit(*rng.choice([(-125, -38), (-25, -40), (80, -36), (-145, 12)]))   # open ocean
+    doc.add("Compass", Shape(circle(cx, cy, R * 1.05), stroke=ink, width=lw * 1.5))
+    doc.add("Compass", Shape(circle(cx, cy, R * 0.92), stroke=ink, width=lw * 0.8))
+    for j in range(16):
+        a = j * math.pi / 8 - math.pi / 2
+        long_ = j % 4 == 0
+        r1 = R * (1.0 if long_ else 0.62 if j % 2 == 0 else 0.45)
+        w = R * (0.13 if long_ else 0.09)
+        tip = (cx + r1 * math.cos(a), cy + r1 * math.sin(a))
+        l = (cx + w * math.cos(a - math.pi / 2), cy + w * math.sin(a - math.pi / 2))
+        r = (cx + w * math.cos(a + math.pi / 2), cy + w * math.sin(a + math.pi / 2))
+        doc.add("Compass", Shape(polygon([(cx, cy), l, tip]), fill=ink))
+        doc.add("Compass", Shape(polygon([(cx, cy), r, tip]), fill=paper, stroke=ink, width=lw * 0.6))
+    from . import lettering as L
+    for sh in L.text("N", cx, cy - R * 1.35, R * 0.28, None, ink, 1.4)[0]:
+        doc.add("Compass", sh)
+    return doc, _info("vintage", "Vintage World Map", ["vintage world map", "old map", "compass rose", "parchment", "coastline", "continents"],
+                      ["antique", "retro", "nautical", "explorer", "travel", "history", "atlas"], [ink, land], paper)
+
+
+CITIES = [(-74.0, 40.7), (-118.2, 34.1), (-87.6, 41.9), (-0.1, 51.5), (2.35, 48.85), (13.4, 52.5), (37.6, 55.75), (55.3, 25.2),
+          (72.9, 19.1), (77.2, 28.6), (103.8, 1.35), (114.2, 22.3), (121.5, 31.2), (116.4, 39.9), (139.7, 35.7), (151.2, -33.9),
+          (-46.6, -23.5), (-58.4, -34.6), (-99.1, 19.4), (18.4, -33.9), (31.2, 30.0), (3.4, 6.5), (-79.4, 43.7), (126.98, 37.57)]
+
+
+def pins3d(rng, W, H, pal):
+    from .worldshapes import countries as c110
+    light = rng.random() < 0.65
+    bg = pal.bg if light else _dark_bg(pal)
+    doc = Doc(W, H, bg)
+    tilt = rng.uniform(0.55, 0.65)
+    P = lambda lo, la: (robinson(lo, la)[0], robinson(lo, la)[1] * tilt)
+    data = [(d[0], [r for r in d[3] if max(p[0] for p in r) - min(p[0] for p in r) < 180]) for d in c110()]
+    bb = _bbox(P, [r for _, rr in data for r in rr])
+    hmax = (bb[3] - bb[1]) * 0.55
+    fit = Fit(P, (bb[0], bb[1], bb[2], bb[3] + hmax * 0.6), _box(W, H, 0.04))
+    cols = _cols(pal, bg, 2.0)
+    landc = mix(cols[0], bg, 0.55) if light else shade(bg, 0.16)
+    depth = (bb[3] - bb[1]) * 0.03 * fit.s
+    paths = [(_ring_path(fit, rr), iso) for iso, rr in data if rr]
+    _extrude(doc, paths, depth, 6, mix(bg, "#000000", 0.12), lambda key, t: shade(landc, -0.25 - 0.1 * t), lambda key: landc,
+             lambda key: mix(landc, "#FFFFFF", 0.35), min(W, H) * 0.0007)
+    mode = rng.choice(["pins", "bars", "bars"])
+    pts = rng.sample(CITIES, rng.randint(8, 14))
+    pts.sort(key=lambda c: -c[1])     # far (north) first
+    acc = [c for c in pal.colors if contrast(c, landc) > 2.2 and contrast(c, bg) > 1.8] or ["#E63946", "#1D3557", "#F4A261"]
+    for k, (lo, la) in enumerate(pts):
+        x, y = fit(lo, la)
+        col = acc[k % len(acc)]
+        if mode == "pins":
+            s = min(W, H) * 0.045
+            doc.add("Pins", Shape(ellipse_pts(x, y, s * 0.28, s * 0.28 * tilt), fill=mix(col, "#000000", 0.35)))
+            pin = [(x, y)]
+            for t in range(25):
+                a = math.pi * (0.78 + 1.44 * t / 24)
+                pin.append((x + s * 0.5 * math.cos(a), y - s * 1.05 + s * 0.5 * math.sin(a)))
+            doc.add("Pins", Shape(polygon(pin), fill=col))
+            doc.add("Pins", Shape(circle(x - s * 0.08, y - s * 1.12, s * 0.17), fill="#FFFFFF"))
+        else:
+            h = hmax * fit.s * rng.uniform(0.15, 0.6)
+            w = min(W, H) * 0.012
+            front = [(x - w, y), (x, y + w * tilt), (x, y + w * tilt - h), (x - w, y - h)]
+            right = [(x, y + w * tilt), (x + w, y), (x + w, y - h), (x, y + w * tilt - h)]
+            topf = [(x - w, y - h), (x, y + w * tilt - h), (x + w, y - h), (x, y - w * tilt - h)]
+            doc.add("Bars", Shape(polygon(front), fill=shade(col, -0.15)))
+            doc.add("Bars", Shape(polygon(right), fill=shade(col, -0.35)))
+            doc.add("Bars", Shape(polygon(topf), fill=mix(col, "#FFFFFF", 0.2)))
+    label = "3D World Map With Location Pins" if mode == "pins" else "3D World Map With Data Bars"
+    return doc, _info("pins3d", label, ["3d world map", "location pins" if mode == "pins" else "3d bars", "isometric map", "global cities", "continents"],
+                      ["global business", "infographic", "data visualization", "international", "logistics", "network"], cols[:2], bg)
+
+
+def ellipse_pts(cx, cy, rx, ry, n=24):
+    return polygon([(cx + rx * math.cos(t * math.tau / n), cy + ry * math.sin(t * math.tau / n)) for t in range(n)])
+
 STYLES = {
     "detailed": "Detailed world map (lakes, rivers)",
     "region": "Detailed regional maps",
@@ -744,5 +992,10 @@ STYLES = {
     "subway": "Subway / metro map (made up)",
     "citymap": "City street map with route (made up)",
     "isometric": "Isometric 3D map",
+    "states3d": "3D state / province map",
+    "country": "Country silhouette (search or random)",
+    "vintage": "Vintage world map",
+    "pins3d": "3D world map with pins / bars",
 }
-GENERATORS = {"detailed": detailed, "region": region, "states": states, "subway": subway, "citymap": citymap, "isometric": isometric}
+GENERATORS = {"detailed": detailed, "region": region, "states": states, "subway": subway, "citymap": citymap, "isometric": isometric,
+              "states3d": states3d, "country": country, "vintage": vintage, "pins3d": pins3d}

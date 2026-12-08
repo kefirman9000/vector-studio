@@ -8,7 +8,7 @@ import random
 import re
 import shutil
 
-from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, infographics, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, infographics, calendars, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render
 
 CATEGORIES = {
@@ -36,6 +36,7 @@ CATEGORIES = {
     "Textures": ("background", textures),
     "Retro & love": ("background", retro),
     "Infographic elements": ("infographic", infographics),
+    "Calendars": ("calendar", calendars),
     "Seamless patterns": ("pattern", patterns),
     "Icon sets": ("icons", icons),
     "Badges, frames, dividers": ("ornament", ornaments),
@@ -51,6 +52,8 @@ SIZES = {
               ("4000 x 4000  (1:1, 16 MP)", 4000, 4000)],
     "infographic": [("4800 x 3200  (3:2, 15.4 MP)", 4800, 3200), ("4800 x 3600  (4:3, 17.3 MP)", 4800, 3600),
                     ("4800 x 4800  (1:1, 23 MP)", 4800, 4800)],
+    "calendar": [("3400 x 4800  (portrait, 16.3 MP)", 3400, 4800), ("4800 x 3400  (landscape, 16.3 MP)", 4800, 3400),
+                 ("4800 x 4800  (1:1, 23 MP)", 4800, 4800)],
     "ornament": [("4800 x 3600  (4:3, 17.3 MP)", 4800, 3600), ("4800 x 4800  (1:1, 23 MP)", 4800, 4800),
                  ("3600 x 4800  (3:4 portrait, 17.3 MP)", 3600, 4800)],
 }
@@ -58,7 +61,7 @@ SIZES = {
 ADOBE_CATEGORY_GRAPHIC_RESOURCES = 8
 # Sheets of small elements on a plain background look alike to a coarse hash,
 # so they use a tighter (less eager) duplicate threshold.
-SIM_THRESH = {"background": 14, "pattern": 14, "icons": 8, "ornament": 7, "infographic": 8}
+SIM_THRESH = {"background": 14, "pattern": 14, "icons": 8, "ornament": 7, "infographic": 8, "calendar": 3}
 
 
 def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):

@@ -31,6 +31,9 @@ GENERIC = {
                     "elements", "design", "graphic", "workflow", "strategy", "plan", "analysis", "concept", "corporate",
                     "marketing", "information", "modern", "flat", "icons", "web", "banner", "brochure", "annual report",
                     "data visualization", "management", "success", "growth", "steps"],
+    "calendar": ["calendar", "planner", "template", "printable", "schedule", "organizer", "date", "days", "month",
+                 "week", "year", "agenda", "office", "desk calendar", "wall calendar", "event", "reminder", "time",
+                 "vector", "design", "layout", "print", "page", "grid", "plan", "diary", "numbers", "simple"],
     "ornament": ["vector", "illustration", "design element", "decorative", "ornament", "isolated", "graphic",
                  "template", "copy space", "classic", "elegant", "label", "emblem", "badge", "sticker",
                  "certificate", "stamp", "retro", "vintage", "premium", "quality", "award", "seal", "decoration",
@@ -44,11 +47,13 @@ USES = {
     "icons": ["Web", "Mobile App", "UI Design", "Infographics", "Presentations"],
     "infographic": ["Presentation", "Business Report", "Workflow", "Web Design", "Annual Report"],
     "ornament": ["Labels", "Stickers", "Invitations", "Certificates", "Greeting Cards", "Packaging"],
+    "calendar": ["Office", "Home", "School", "Printing", "Planning"],
 }
 USE_HINTS = [   # (whole tags / motifs / subject words, uses to put first); the best-matching row wins
     ({"subway map", "metro map", "transit lines", "public transport", "city transit", "railway", "train"}, ["Transport Infographic", "City Guide", "Travel Brochure"]),
     ({"city map", "street map", "navigation", "gps", "gps route", "directions", "delivery", "location"}, ["Navigation App", "Delivery Service Banner", "Location Page"]),
     ({"political map", "atlas", "country map", "administrative map", "world map", "regional map"}, ["Classroom Decor", "Atlas Page", "Business Presentation"]),
+    ({"location map", "locator map", "news graphic"}, ["News Graphic", "Travel Guide", "Presentation"]),
     ({"gaming", "video game", "gamer", "esports", "arcade", "retro gaming"}, ["Gaming Banner", "Stream Overlay", "Game Poster"]),
     ({"ramadan", "eid mubarak", "culture", "traditional", "ethnic", "oriental"}, ["Greeting Card", "Cultural Event Poster", "Invitation"]),
     ({"kids", "nursery", "baby", "childish", "cartoon"}, ["Kids Room Decor", "Nursery", "Birthday Card"]),
@@ -68,6 +73,7 @@ LAYOUT_WORD = {"tossed": "Tossed", "grid": "Grid", "brick": "Staggered", "halfdr
                "tilted": "Diagonal", "ditsy": "Ditsy"}
 ACRONYMS = {"Ui": "UI", "Ux": "UX", "Ai": "AI", "Abc": "ABC", "Dna": "DNA", "3d": "3D", "2d": "2D", "Diy": "DIY",
             "Lp": "LP", "Dj": "DJ", "Cpu": "CPU", "Rpg": "RPG", "Vr": "VR", "Usa": "USA", "Uk": "UK", "Eu": "EU",
+            "Kpi": "KPI", "Qr": "QR", "Nft": "NFT", "Usa": "USA", "Gps": "GPS", "Ui/ux": "UI/UX",
             "Valentine'S": "Valentine's", "Al-adha": "al-Adha"}
 
 KIND_NOUN = {"background": "Background", "pattern": "Seamless Pattern", "icons": "", "ornament": ""}
@@ -220,7 +226,29 @@ def build(info, rng):
     def with_cs(withm):
         return withm + (cs_txt.replace(" with ", " and ", 1) if withm else cs_txt)
 
-    if kind == "infographic":
+    if kind == "calendar":
+        year = info.get("year")
+        st = info.get("style", "")
+        ws = info.get("week_start")
+        ws_txt = f"Week Starts on {ws.title()}" if ws else ""
+        lab = info.get("label", "")
+        if st.startswith("year_"):
+            title = f"{year} Calendar Template, {lab} Yearly Calendar with 12 Months, {ws_txt}, Printable Vector Planner for Office, Home and School"
+            short = _fit([f"{year} {lab} Yearly Calendar Template {ws_txt}", f"{year} {lab} Yearly Calendar Template", f"{year} Calendar"])
+            desc = f"{lab} {year} yearly calendar with all 12 months on one page, week starting on {ws}. Printable vector template for wall calendars, desk planners and schedules."
+        elif st == "month":
+            mo = info.get("month")
+            title = f"{mo} {year} Calendar Page, Monthly Planner Template with Seasonal Decoration, {ws_txt}, Printable Vector Calendar"
+            short = _fit([f"{mo} {year} Monthly Calendar Planner {ws_txt}", f"{mo} {year} Monthly Calendar Planner", f"{mo} {year} Calendar"])
+            desc = f"{mo} {year} monthly calendar page with large day boxes for notes, week starting on {ws}. Printable vector planner template."
+        else:
+            n = info.get("countdown")
+            what = {"advent": f"Christmas Countdown with {n} Numbered Doors", "ramadan": f"Islamic Fasting Planner with {n} Days, Crescent Moon and Lanterns",
+                    "hanukkah": f"Festival of Lights Countdown with {n} Nights and Menorah Candles", "lent": f"Easter Countdown with {n} Days of Prayer and Fasting"}[st]
+            title = f"{core} Template, {what}, Printable Vector Design"
+            short = _fit([f"{core} Template with {n} {'Doors' if st == 'advent' else 'Nights' if st == 'hanukkah' else 'Days'}", f"{core} Template", core])
+            desc = f"{core} template: {what.lower()}. Printable vector countdown calendar for families, schools and communities."
+    elif kind == "infographic":
         title = f"{core} Infographic Template with Icons and Text Placeholders, {col_txt} Flat {'Diagram' if 'business' in core.lower() else 'Business Diagram'} for {use_txt}"
         short = _fit([f"{core} Infographic Template with Icons in {col_txt}", f"{core} Infographic Template with Icons",
                       f"{core} Infographic Template"])
@@ -292,7 +320,8 @@ def build(info, rng):
             if lead.lower() in core.lower().split():
                 lead = rng.choice(["Modern", "Colorful", "Bright"])
             NOUN = info.get("noun", " Background")
-            title = f"{core}{NOUN}{with_cs(withm)}, {lead} {col_txt} Flat Vector Illustration{season_cols} for {use_txt}"
+            flat = "" if ({"3d map", "isometric map", "three dimensional"} & tagset) else "Flat "
+            title = f"{core}{NOUN}{with_cs(withm)}, {lead} {col_txt} {flat}Vector Illustration{season_cols} for {use_txt}"
             sl = "" if has_adj or not NOUN else lead + " "
             short = _fit([f"{sl}{core}{NOUN}{with_cs(withm)}", f"{core}{NOUN}{with_cs(withm)}",
                           f"{sl}{core}{NOUN}{cs_txt}", f"{core}{NOUN}{cs_txt}", f"{core}{NOUN}"])
@@ -339,9 +368,12 @@ def build(info, rng):
             "pattern": ["seamless pattern", "vector", "pattern"],
             "icons": ["icon", "icon set" if not info.get("single") else "symbol", "vector"],
             "ornament": ["vector", "design element", "isolated"],
-            "infographic": ["infographic", "template", "diagram"]}[kind]
+            "infographic": ["infographic", "template", "diagram"],
+            "calendar": [f"{info.get('year')} calendar" if info.get("style") != "advent" else "advent calendar", "calendar", "planner"]}[kind]
     if style == "festive" and skw:
         must = ["background", "vector", f"{skw[0]} background"]
+    if kind == "background" and info.get("noun") == "":       # maps: not "background", not "flat" (3D ones aren't)
+        must = ["map", "vector", "illustration"]
     ordered += must
     if kind == "pattern":
         ordered += [f"{m} pattern" for m in motifs[:2] if len(m.split()) <= 2]

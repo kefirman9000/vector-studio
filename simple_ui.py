@@ -43,6 +43,7 @@ PICKS = [
     ("⭐", "Icons", "Icon sets"),
     ("📊", "Infographics", "Infographic elements"),
     ("🏅", "Badges", "Badges, frames, dividers"),
+    ("📅", "Calendars", "Calendars"),
 ]
 NO_HOLIDAY = "No holiday"
 
@@ -79,9 +80,9 @@ class SimpleMode:
         for i, (emo, name, cat) in enumerate(PICKS):
             b = ttk.Radiobutton(row, text=f"{emo} {name}", variable=self.s_cat, value=cat, style="Pick.Toolbutton",
                                 command=self._simple_pick)
-            b.grid(row=i // 9, column=i % 9, sticky="nsew", padx=2, pady=1)
+            b.grid(row=i // 10, column=i % 10, sticky="nsew", padx=2, pady=1)
             self.s_pick_btns[cat] = (b, emo, name)
-            row.columnconfigure(i % 9, weight=1, uniform="p")
+            row.columnconfigure(i % 10, weight=1, uniform="p")
         self._simple_mark()
         hr = ttk.Frame(f)
         hr.pack(fill="x", pady=(6, 0))
@@ -90,6 +91,11 @@ class SimpleMode:
                            values=[NO_HOLIDAY] + [s["label"] for s in seasons.SEASONS.values()])
         hcb.pack(side="left", padx=6)
         hcb.bind("<<ComboboxSelected>>", lambda e: self._simple_next())
+        self.s_place = tk.StringVar(value="")
+        ttk.Label(hr, text="Map of a place:").pack(side="left", padx=(16, 0))
+        ttk.Entry(hr, textvariable=self.s_place, width=22, state="readonly").pack(side="left", padx=4)
+        ttk.Button(hr, text="🔍 Find", command=lambda: self._place_search(self.s_place, self._simple_place_picked)).pack(side="left")
+        ttk.Button(hr, text="✕", width=3, command=lambda: (self.s_place.set(""), self._simple_next())).pack(side="left", padx=2)
         up = seasons.make_now(datetime.date.today().month, *seasons.LEAD_MONTHS)
         if up:
             lab = seasons.SEASONS[up[0]]["label"]
@@ -221,8 +227,18 @@ class SimpleMode:
         styles = [k for k in mod.STYLES if k != "festive" or season]
         name, W, H = batch.SIZES[kind][0]
         base = self.settings()
+        rp = params.RenderParams()
+        place = self.s_place.get() if hasattr(self, "s_place") else ""
+        if place and cat == "World maps":
+            styles = ["locator", "locator3d"]
+            rp.place = place
         return dict(base, category=cat, styles=styles, season=season, season_label=hol if season else "", mood="random",
-                    W=W, H=H, params=params.RenderParams().to_dict(), seed=None)
+                    W=W, H=H, params=rp.to_dict(), seed=None)
+
+    def _simple_place_picked(self):
+        """A place was chosen: switch to maps and show it."""
+        self.s_cat.set("World maps")
+        self._simple_pick()
 
     def _simple_mark(self):
         """Make the chosen category obvious: accent style plus a check mark."""

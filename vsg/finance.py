@@ -266,3 +266,7 @@ def doodles(rng, W, H, pal):
 
 GENERATORS = {"candles": candles, "linechart": linechart, "growth": growth, "coins": coins,
               "blockchain": blockchain, "doodles": doodles}
+
+from . import finance2 as _f2      # noqa: E402  crypto coins, trading app, dashboard, money, arrows
+STYLES.update(_f2.STYLES)
+GENERATORS.update(_f2.GENERATORS)
