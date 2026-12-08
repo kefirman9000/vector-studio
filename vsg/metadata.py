@@ -71,7 +71,7 @@ USE_HINTS = [   # (whole tags / motifs / subject words, uses to put first); the 
 ]
 LAYOUT_WORD = {"tossed": "Tossed", "grid": "Grid", "brick": "Staggered", "halfdrop": "Half Drop", "rows": "Rows",
                "tilted": "Diagonal", "ditsy": "Ditsy"}
-ACRONYMS = {"Ui": "UI", "Ux": "UX", "Ai": "AI", "Abc": "ABC", "Dna": "DNA", "3d": "3D", "2d": "2D", "Diy": "DIY",
+ACRONYMS = {"Ui": "UI", "Ux": "UX", "Ai": "AI", "Abc": "ABC", "Dna": "DNA", "3d": "3D", "Led": "LED", "2d": "2D", "Diy": "DIY",
             "Lp": "LP", "Dj": "DJ", "Cpu": "CPU", "Rpg": "RPG", "Vr": "VR", "Usa": "USA", "Uk": "UK", "Eu": "EU",
             "Kpi": "KPI", "Qr": "QR", "Nft": "NFT", "Usa": "USA", "Gps": "GPS", "Ui/ux": "UI/UX",
             "Valentine'S": "Valentine's", "Al-adha": "al-Adha"}
@@ -133,6 +133,8 @@ def _uses(kind, info, rng, subject, motifs):
         best = max(USE_HINTS, key=lambda h: len(h[0] & words))
         if best[0] & words:
             first = best[1][:]
+        elif "isometric" in words:
+            first = rng.sample(["Landing Page", "Presentation", "Website Header", "App Onboarding Screen"], 2)
     rest = USES[kind][:]
     rng.shuffle(rest)
     out = []
@@ -320,12 +322,12 @@ def build(info, rng):
             if lead.lower() in core.lower().split():
                 lead = rng.choice(["Modern", "Colorful", "Bright"])
             NOUN = info.get("noun", " Background")
-            flat = "" if ({"3d map", "isometric map", "three dimensional"} & tagset) else "Flat "
+            flat = "" if ({"3d map", "isometric map", "three dimensional", "isometric"} & tagset) else "Flat "
             title = f"{core}{NOUN}{with_cs(withm)}, {lead} {col_txt} {flat}Vector Illustration{season_cols} for {use_txt}"
             sl = "" if has_adj or not NOUN else lead + " "
             short = _fit([f"{sl}{core}{NOUN}{with_cs(withm)}", f"{core}{NOUN}{with_cs(withm)}",
                           f"{sl}{core}{NOUN}{cs_txt}", f"{core}{NOUN}{cs_txt}", f"{core}{NOUN}"])
-            desc = f"{lead} flat vector {core.lower().replace(lead.lower() + ' ', '')}{NOUN.lower() or ' design'}{(' with ' + _join(ex)) if ex else ''} in {_join(cnames)}{' with empty copy space for text' if cs_txt else ''}. Ideal for {use_txt.lower()}."
+            desc = f"{lead} {flat.lower()}vector {core.lower().replace(lead.lower() + ' ', '')}{NOUN.lower() or ' design'}{(' with ' + _join(ex)) if ex else ''} in {_join(cnames)}{' with empty copy space for text' if cs_txt else ''}. Ideal for {use_txt.lower()}."
     else:
         holds_text = any(w in core.lower() for w in ("badge", "label", "tag", "banner", "frame", "ribbon", "sticker", "certificate", "bubble", "emblem", "plaque"))
         blank = "Blank " if holds_text and not core.lower().startswith("blank") else ""
@@ -374,6 +376,8 @@ def build(info, rng):
         must = ["background", "vector", f"{skw[0]} background"]
     if kind == "background" and info.get("noun") == "":       # maps: not "background", not "flat" (3D ones aren't)
         must = ["map", "vector", "illustration"]
+    if info.get("must"):
+        must = list(info["must"])
     ordered += must
     if kind == "pattern":
         ordered += [f"{m} pattern" for m in motifs[:2] if len(m.split()) <= 2]
@@ -411,6 +415,8 @@ def build(info, rng):
             wordcount[w] = wordcount.get(w, 0) + 1
     if info.get("single"):     # one icon: no set / pack / collection words
         kws = [k for k in kws if not any(w in k.split() for w in ("set", "sets", "pack", "collection", "icons"))]
+    if "isometric" in {t.lower() for t in info.get("tags", [])}:     # 3D, so not "flat"
+        kws = [k for k in kws if k not in ("flat", "flat design", "flat illustration")]
     target = rng.randint(36, 40)
     kws = kws[:target]
     return {"title": title, "adobe_title": short, "description": desc, "keywords": kws}

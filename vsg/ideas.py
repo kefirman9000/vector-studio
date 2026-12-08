@@ -6,6 +6,10 @@ from . import seasons
 
 # name, why it sells, settings
 EVERGREEN = [
+    ("Isometric scenes", "Isometric illustrations sell steadily for websites, apps and presentations: cities, homes, offices, data centers.",
+     {"category": "Isometric", "styles": ["city", "house", "office", "server_room", "growth"]}),
+    ("Isometric interiors and shops", "Rooms, cafes and storefronts are bought for real estate, small business and hospitality pages.",
+     {"category": "Isometric", "styles": ["living_room", "cafe", "shop", "warehouse"]}),
     ("Summer travel and beach", "Travel graphics sell from spring through summer for agencies, hotels and social posts.",
      {"category": "Travel & summer", "styles": ["doodles", "beach", "balloons"]}),
     ("Sports and fitness", "Gyms, coaches and sports clubs buy ball and fitness doodles all year.",

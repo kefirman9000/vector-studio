@@ -15,6 +15,14 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.20
+
+- **Isometric**, a new category with 14 scenes: city block, house with garden, home office, server room / data
+  center, factory, floating island, growth chart, living room, shop front, cube field, solar and wind farm, phone
+  with floating apps, warehouse and coffee shop. Every one is built from real 3D blocks with proper depth order,
+  so colors, layouts and details change each time while the shading stays consistent. Titles and keywords say
+  "isometric" and "3D", never "flat", and Copy space works too.
+
 ## New in 1.19
 
 - **Cleaner look.** One bar across the top for both modes with a Simple / Advanced switch, Help, Updates and the

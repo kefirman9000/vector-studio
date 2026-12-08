@@ -8,7 +8,7 @@ import random
 import re
 import shutil
 
-from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, infographics, calendars, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render
 
 CATEGORIES = {
@@ -35,6 +35,7 @@ CATEGORIES = {
     "Kawaii": ("background", kawaii),
     "Textures": ("background", textures),
     "Retro & love": ("background", retro),
+    "Isometric": ("background", iso),
     "Infographic elements": ("infographic", infographics),
     "Calendars": ("calendar", calendars),
     "Seamless patterns": ("pattern", patterns),
@@ -68,7 +69,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
     """Build one design. rp: RenderParams (scale, density, stroke, colors...)."""
     rp = rp if isinstance(rp, params.RenderParams) else params.RenderParams.from_dict(rp or {})
     if kind_mod not in (backgrounds, tech, finance, cyber, ai, science, maps, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools,
-                        gaming, cultures, kawaii, textures, retro) and (rp.copy_space != "none" or rp.mix_style):
+                        gaming, cultures, kawaii, textures, retro, iso) and (rp.copy_space != "none" or rp.mix_style):
         rp = params.RenderParams.from_dict(dict(rp.to_dict(), copy_space="none", mix_style=""))  # backgrounds only
     token = params.use(rp)
     try:

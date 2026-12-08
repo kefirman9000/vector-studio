@@ -19,6 +19,7 @@ PICKS = [
     ("🌈", "Backgrounds", "Abstract backgrounds"),
     ("💻", "Tech", "Tech & digital"),
     ("💰", "Finance", "Finance & business"),
+    ("🧊", "Isometric", "Isometric"),
     ("🔒", "Cyber", "Cybersecurity"),
     ("🤖", "AI", "AI & futuristic"),
     ("🧬", "Medical", "Medical & science"),
