@@ -15,6 +15,15 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.25
+- **Cards & invitations** category (inspired by festive stock portfolios):
+  - Greeting card sets: 4 matching cards per design for Christmas, New Year, Valentine's Day, Lunar New Year, Spring and Easter, each card with a different layout (centre, wreath, top banner, corners, pattern).
+  - Luxury Art Deco invitations, plus Art Deco gold frame and divider sets.
+  - Glossy 3D hearts backgrounds, abstract flowing luminous lines.
+  - Year of the Goat 2027 designs (low-poly or woolly goat, clouds, coins).
+- **Spring flowers pack** for Collections & stickers.
+- Titles: colour names and varied wording so similar designs don't share titles; titles in a batch are always unique.
+
 ## New in 1.24
 
 - **Tax and accounting designs** (Finance & business): tax day calendar with alarm clock, tax refund check,

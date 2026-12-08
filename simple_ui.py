@@ -49,6 +49,7 @@ PICKS = [
     ("📅", "Calendars", "Calendars"),
     ("📝", "Planners", "Planners & lists"),
     ("📦", "Collections", "Collections & stickers"),
+    ("💌", "Cards", "Cards & invitations"),
 ]
 NO_HOLIDAY = "No holiday"
 RANDOM_HOLIDAY = "🎲 Random holiday"

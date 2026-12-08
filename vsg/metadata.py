@@ -34,6 +34,9 @@ GENERIC = {
     "calendar": ["calendar", "planner", "template", "printable", "schedule", "organizer", "date", "days", "month",
                  "week", "year", "agenda", "office", "desk calendar", "wall calendar", "event", "reminder", "time",
                  "vector", "design", "layout", "print", "page", "grid", "plan", "diary", "numbers", "simple"],
+    "card": ["card", "greeting card", "invitation", "template", "vector", "design", "print", "postcard", "celebration",
+             "holiday", "festive", "decoration", "elegant", "party", "poster", "flyer", "social media", "banner", "cover",
+             "printable", "editable", "layout", "frame", "background", "illustration", "season", "event"],
     "object": ["vector", "illustration", "isolated", "clip art", "icon", "object", "flat design", "graphic", "element",
                "cartoon", "set", "collection", "simple", "colorful", "design", "web", "infographic", "sign", "symbol",
                "drawing", "isolated on white", "app", "editable", "print", "sticker", "modern", "cute"],
@@ -56,6 +59,7 @@ USES = {
     "calendar": ["Office", "Home", "School", "Printing", "Planning"],
     "planner": ["Home", "Office", "Printing", "Bullet Journal", "Students", "Family"],
     "object": ["Web", "Infographics", "Apps", "Print", "Presentations", "Stickers"],
+    "card": ["Greeting Cards", "Invitations", "Posters", "Social Media", "Print"],
 }
 USE_HINTS = [   # (whole tags / motifs / subject words, uses to put first); the best-matching row wins
     ({"subway map", "metro map", "transit lines", "public transport", "city transit", "railway", "train"}, ["Transport Infographic", "City Guide", "Travel Brochure"]),
@@ -79,7 +83,7 @@ USE_HINTS = [   # (whole tags / motifs / subject words, uses to put first); the 
 ]
 LAYOUT_WORD = {"tossed": "Tossed", "grid": "Grid", "brick": "Staggered", "halfdrop": "Half Drop", "rows": "Rows",
                "tilted": "Diagonal", "ditsy": "Ditsy"}
-ACRONYMS = {"Ui": "UI", "Ux": "UX", "Ai": "AI", "Abc": "ABC", "Dna": "DNA", "3d": "3D", "Led": "LED", "5g": "5G", "6g": "6G", "Iot": "IoT", "Lte": "LTE", "Cpu": "CPU", "Gpu": "GPU", "Wifi": "WiFi", "To-do": "To-Do", "2d": "2D", "Diy": "DIY",
+ACRONYMS = {"Ui": "UI", "Ux": "UX", "Ai": "AI", "Abc": "ABC", "Dna": "DNA", "3d": "3D", "Led": "LED", "5g": "5G", "6g": "6G", "Iot": "IoT", "Lte": "LTE", "Cpu": "CPU", "Gpu": "GPU", "Wifi": "WiFi", "To-do": "To-Do", "Xoxo": "XOXO", "2d": "2D", "Diy": "DIY",
             "Lp": "LP", "Dj": "DJ", "Cpu": "CPU", "Rpg": "RPG", "Vr": "VR", "Usa": "USA", "Uk": "UK", "Eu": "EU",
             "Kpi": "KPI", "Qr": "QR", "Nft": "NFT", "Usa": "USA", "Gps": "GPS", "Ui/ux": "UI/UX",
             "Valentine'S": "Valentine's", "Al-adha": "al-Adha"}

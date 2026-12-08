@@ -442,6 +442,70 @@ def boots():
             Pg([(54, 20), (76, 20), (76, 70), (92, 76), (92, 88), (54, 88)], "a2"), R(54, 82, 38, 6, "k", 2)]
 
 
+def tulip():
+    return [L([(50, 88), (50, 40)], "gr2", 3.5), Pg([(50, 80), (34, 52), (38, 50), (50, 70)], "gr"), Pg([(50, 74), (66, 48), (62, 46), (50, 64)], "gr2"),
+            Pg([(36, 22), (42, 34), (50, 20), (58, 34), (64, 22), (66, 40), (58, 48), (42, 48), (34, 40)], "a"), Pg([(50, 20), (58, 34), (50, 46), (42, 34)], "a2")]
+
+
+def daisy():
+    out = [L([(50, 88), (50, 50)], "gr2", 3), E(42, 74, 8, 3.5, "gr")]
+    out += [E(50 + 15 * math.cos(math.radians(a)), 36 + 15 * math.sin(math.radians(a)), 7, 4.5, "w") for a in range(0, 360, 30)]
+    return out + [C(50, 36, 8, "y")]
+
+
+def daffodil():
+    out = [L([(50, 88), (50, 52)], "gr2", 3), Pg([(50, 86), (40, 60), (44, 58)], "gr")]
+    out += [Pg([(50, 38), (50 + 20 * math.cos(math.radians(a - 22)), 38 + 20 * math.sin(math.radians(a - 22))),
+                (50 + 24 * math.cos(math.radians(a)), 38 + 24 * math.sin(math.radians(a))),
+                (50 + 20 * math.cos(math.radians(a + 22)), 38 + 20 * math.sin(math.radians(a + 22)))], "y") for a in range(0, 360, 60)]
+    return out + [C(50, 38, 10, "fire"), C(50, 38, 6, "y2")]
+
+
+def lavender():
+    out = []
+    for dx in (-12, 0, 12):
+        out.append(L([(50 + dx * 0.4, 88), (50 + dx, 24)], "gr2", 2.2))
+        for k in range(6):
+            out.append(E(50 + dx * (1 - k * 0.02) + (2 if k % 2 else -2), 26 + k * 7, 3.2, 4.4, "c" if dx else "b"))
+    return out + [R(40, 78, 20, 6, "wd", 2)]
+
+
+def butterfly():
+    return [E(36, 38, 16, 14, "a"), E(64, 38, 16, 14, "a"), E(38, 62, 12, 11, "b"), E(62, 62, 12, 11, "b"),
+            C(34, 38, 5, "y"), C(66, 38, 5, "y"), R(47, 30, 6, 42, "k", 3), L([(49, 30), (42, 16)], "k", 1.8), L([(51, 30), (58, 16)], "k", 1.8)]
+
+
+def bee():
+    return [E(40, 34, 14, 10, "g"), E(60, 32, 14, 10, "g"), E(50, 56, 24, 17, "y"), R(40, 42, 6, 28, "k", 2), R(54, 42, 6, 28, "k", 2),
+            C(74, 54, 8, "k"), C(76, 52, 2, "w"), Pg([(26, 56), (18, 54), (26, 60)], "k")]
+
+
+def sprig():
+    out = [L([(26, 86), (40, 60), (56, 36), (72, 14)], "gr2", 3)]
+    for k, (x, y) in enumerate(((36, 66), (46, 52), (56, 38), (64, 26))):
+        out.append(E(x - 9, y - 2, 9, 4.5, "gr"))
+        out.append(E(x + 7, y + 5, 9, 4.5, "gr2" if k % 2 else "gr"))
+    return out
+
+
+def blossom_branch():
+    out = [L([(12, 70), (40, 56), (64, 50), (90, 34)], "wd2", 4), L([(40, 56), (50, 36)], "wd2", 3)]
+    for (x, y) in ((50, 34), (66, 48), (84, 34), (30, 60)):
+        out += [C(x + 6 * math.cos(math.radians(a)), y + 6 * math.sin(math.radians(a)), 5, "r" if False else "a") for a in range(0, 360, 72)]
+        out.append(C(x, y, 3, "y"))
+    return out
+
+
+def bird():
+    return [E(46, 54, 22, 16, "a"), C(68, 40, 11, "a"), Pg([(78, 38), (90, 41), (78, 44)], "y"), C(71, 37, 2, "k"),
+            Pg([(36, 50), (56, 48), (44, 66)], "a2"), Pg([(24, 52), (8, 44), (12, 58)], "a2"), L([(44, 70), (42, 80)], "k", 2), L([(52, 70), (54, 80)], "k", 2)]
+
+
+def watering_flowers():
+    return [R(26, 50, 36, 34, "a", 5), Pg([(62, 58), (82, 40), (86, 44), (64, 68)], "a"), L(arc(44, 50, 13, 180, 360), "a2", 4),
+            C(84, 26, 3, "g"), C(90, 32, 2.5, "g"), C(80, 20, 2, "g")]
+
+
 # name -> (draw function, words used in titles and keywords)
 PACKS = {
     "transport": ("Transport", [(car, "car"), (bus, "bus"), (truck, "truck"), (bicycle, "bicycle"), (scooter, "kick scooter"), (plane, "airplane"),
@@ -468,6 +532,10 @@ PACKS = {
                           (folder, "folder"), (clipboard, "clipboard"), (calculator, "calculator"), (briefcase, "briefcase"), (pen_holder, "pen holder"),
                           (desk_calendar, "desk calendar")],
                ["office", "business", "workplace", "stationery", "work", "supplies"]),
+    "spring": ("Spring Flowers", [(tulip, "tulip"), (daisy, "daisy"), (daffodil, "daffodil"), (sunflower, "sunflower"), (lavender, "lavender"),
+                                  (butterfly, "butterfly"), (bee, "bee"), (sprig, "leafy sprig"), (blossom_branch, "blossom branch"), (bird, "bird"),
+                                  (flower_pot, "flower pot")],
+               ["spring", "flowers", "floral", "botanical", "springtime", "garden"]),
     "garden": ("Gardening", [(watering_can, "watering can"), (shovel, "shovel"), (rake, "rake"), (gloves, "garden gloves"), (flower_pot, "flower pot"),
                              (hose, "garden hose"), (birdhouse, "birdhouse"), (seed_packet, "seed packet"), (shears, "pruning shears"),
                              (lawnmower, "lawn mower"), (boots, "rubber boots")],

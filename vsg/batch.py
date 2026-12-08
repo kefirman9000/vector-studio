@@ -8,7 +8,7 @@ import random
 import re
 import shutil
 
-from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render
 
 CATEGORIES = {
@@ -43,6 +43,7 @@ CATEGORIES = {
     "Icon sets": ("icons", icons),
     "Badges, frames, dividers": ("ornament", ornaments),
     "Collections & stickers": ("ornament", objects),
+    "Cards & invitations": ("ornament", cards),
 }
 
 # Every preset is 15-65 MP and inside Adobe's per-category side limits.
@@ -120,7 +121,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         if rp.trim:
             from .trim import trim_doc
             trim_doc(doc)
-        if rp.background != "palette" and kind_mod not in (icons, calendars, planners, maps, textures) and doc.background \
+        if rp.background != "palette" and kind_mod not in (icons, calendars, planners, maps, textures, cards) and doc.background \
                 and doc.background.upper() != pal.bg.upper():
             _force_background(doc, info, pal.bg)
         finish(doc, info, rp)
@@ -448,6 +449,12 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
             if meta["title"] not in used_titles:
                 break
             meta = metadata.build(info, random.Random(c["seed"] * 31 + k))
+        if meta["title"] in used_titles:   # titles a design writes itself don't vary: name its colors
+            from .palettes import color_names as _cn
+            names = [n.title() for n in _cn(info.get("colors", []) + [info.get("bg") or ""], 3) if n]
+            extra = " and ".join(dict.fromkeys(names)) if names else f"Variation {len(used_titles) + 1}"
+            head, _, tail = meta["title"].partition(", ")
+            meta = dict(meta, title=f"{head} in {extra}, {tail}" if tail else f"{head} in {extra}")
         used_titles.add(meta["title"])
         if c.get("meta_override"):        # edited in the metadata editor
             ov = {k: v for k, v in c["meta_override"].items() if v}

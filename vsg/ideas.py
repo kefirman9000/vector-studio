@@ -6,6 +6,14 @@ from . import seasons
 
 # name, why it sells, settings
 EVERGREEN = [
+    ("Greeting card sets", "Sets of four matching cards for Christmas, New Year, Valentine's, Lunar New Year, spring and Easter sell well ahead of each season.",
+     {"category": "Cards & invitations", "styles": ["card_christmas", "card_valentine", "card_lunar", "card_spring"]}),
+    ("Luxury invitations and Art Deco", "Navy, emerald and black with gold: invitations, save the dates and Art Deco frames for events and weddings.",
+     {"category": "Cards & invitations", "styles": ["luxury_invite", "deco_frames"]}),
+    ("Year of the Goat 2027", "Lunar New Year starts February 6, 2027: upload goat posters and red and gold cards by early January.",
+     {"category": "Cards & invitations", "styles": ["lunar_goat", "card_lunar"]}),
+    ("Tax season", "Tax day, refunds, audits, payslips and invoices are searched for from January to April.",
+     {"category": "Finance & business", "styles": ["tax_day", "tax_refund", "audit", "tax_scale", "payslip", "stamped_invoice", "property_tax", "tax_folder", "desk_flatlay"]}),
     ("Object collections", "Matching sets of transport, packaging, home, camping, farm, office and garden objects; every object also sells on its own.",
      {"category": "Collections & stickers", "styles": ["transport", "packaging", "home", "camping", "farm", "emergency", "office", "garden"]}),
     ("Sticker sheets", "Die-cut sticker sheets sell for print on demand, planners and digital stickers.",
