@@ -21,14 +21,9 @@ def _info(style, subject, motifs, tags, colors, bg):
 
 
 def _toss(rng, W, H, cell, cap=400):
-    pts, tries = [], 0
-    while tries < 8000 and len(pts) < count(cap, 4, 3000):
-        tries += 1
-        x, y = rng.uniform(0, W), rng.uniform(0, H)
-        if blocked(x, y, W, H, cell * 0.5) or any((x - a) ** 2 + (y - b) ** 2 < spacing(cell) ** 2 for a, b in pts):
-            continue
-        pts.append((x, y))
-    return pts
+    from .layout import points
+    pts, tilt, _ = points(rng, W, H, cell, cap)
+    return [(x, y, tilt) for x, y in pts]
 
 
 def _R(x, y, a):
@@ -93,7 +88,49 @@ def scissors(doc, rng, x, y, s, a, col):
     doc.add("Items", Shape(circle(*T(0, 0), s * 0.03), fill="#37474F"))
 
 
-ITEMS = [pencil, ruler, book, apple, paperplane, scissors, pencil, book]
+def backpack(doc, rng, x, y, s, a, col):
+    T = _R(x, y, a * 0.3)
+    doc.add("Items", Shape(smooth_open([T(-s * 0.15, -s * 0.38), T(0, -s * 0.5), T(s * 0.15, -s * 0.38)]), stroke=shade(col, -0.3), width=s * 0.05, cap="round"))
+    doc.add("Items", Shape(smooth_closed([T(-s * 0.32, s * 0.42), T(-s * 0.34, -s * 0.15), T(-s * 0.2, -s * 0.38), T(s * 0.2, -s * 0.38), T(s * 0.34, -s * 0.15),
+                                          T(s * 0.32, s * 0.42)], tension=0.5), fill=col))
+    doc.add("Items", Shape(smooth_closed([T(-s * 0.22, s * 0.38), T(-s * 0.22, s * 0.08), T(s * 0.22, s * 0.08), T(s * 0.22, s * 0.38)], tension=0.3), fill=shade(col, -0.15)))
+    doc.add("Items", Shape(polygon([T(-s * 0.22, s * 0.16), T(s * 0.22, s * 0.16)], closed=False), stroke=shade(col, 0.3), width=s * 0.025))
+    doc.add("Items", Shape(smooth_closed([T(-s * 0.3, -s * 0.12), T(0, -s * 0.24), T(s * 0.3, -s * 0.12), T(s * 0.3, -s * 0.05), T(-s * 0.3, -s * 0.05)], tension=0.4),
+                           fill=shade(col, 0.2)))
+
+
+def globe(doc, rng, x, y, s, a, col):
+    doc.add("Items", Shape(polygon([(x - s * 0.22, y + s * 0.45), (x + s * 0.22, y + s * 0.45)], closed=False), stroke="#6D4C41", width=s * 0.06, cap="round"))
+    doc.add("Items", Shape(polygon([(x, y + s * 0.45), (x, y + s * 0.32)], closed=False), stroke="#6D4C41", width=s * 0.05))
+    doc.add("Items", Shape(smooth_open([(x - s * 0.36, y - s * 0.25), (x - s * 0.38, y + s * 0.05), (x - s * 0.15, y + s * 0.3), (x + s * 0.1, y + s * 0.34)]),
+                           stroke="#B0BEC5", width=s * 0.04, cap="round"))
+    doc.add("Items", Shape(circle(x, y - s * 0.02, s * 0.3), fill="#4FC3F7"))
+    for u, v, r in ((-0.1, -0.1, 0.12), (0.12, 0.05, 0.09), (0.05, -0.18, 0.06)):
+        doc.add("Items", Shape(ellipse(x + u * s, y + v * s, r * s, r * s * 0.7), fill="#66BB6A"))
+
+
+def notebook(doc, rng, x, y, s, a, col):
+    T = _R(x, y, a)
+    doc.add("Items", Shape(polygon([T(-s * 0.3, -s * 0.4), T(s * 0.32, -s * 0.4), T(s * 0.32, s * 0.4), T(-s * 0.3, s * 0.4)]), fill="#FFFFFF"))
+    for k in range(6):
+        v = -s * 0.25 + k * s * 0.11
+        doc.add("Items", Shape(polygon([T(-s * 0.22, v), T(s * 0.26, v)], closed=False), stroke="#90CAF9", width=s * 0.012))
+    doc.add("Items", Shape(polygon([T(-s * 0.3, -s * 0.4), T(-s * 0.2, -s * 0.4), T(-s * 0.2, s * 0.4), T(-s * 0.3, s * 0.4)]), fill=col))
+    for k in range(6):
+        doc.add("Items", Shape(circle(*T(-s * 0.3, -s * 0.32 + k * s * 0.13), s * 0.035), fill="#90A4AE"))
+
+
+def calculator(doc, rng, x, y, s, a, col):
+    T = _R(x, y, a * 0.3)
+    doc.add("Items", Shape(polygon([T(-s * 0.26, -s * 0.4), T(s * 0.26, -s * 0.4), T(s * 0.26, s * 0.4), T(-s * 0.26, s * 0.4)]), fill=col))
+    doc.add("Items", Shape(polygon([T(-s * 0.19, -s * 0.32), T(s * 0.19, -s * 0.32), T(s * 0.19, -s * 0.14), T(-s * 0.19, -s * 0.14)]), fill="#E0F2F1"))
+    for j in range(4):
+        for i in range(3):
+            u, v = -s * 0.13 + i * s * 0.13, -s * 0.02 + j * s * 0.11
+            doc.add("Items", Shape(circle(*T(u, v), s * 0.04), fill="#FFFFFF" if (i, j) != (2, 3) else "#FFCA28"))
+
+
+ITEMS = [pencil, ruler, book, apple, paperplane, scissors, pencil, book, backpack, globe, notebook, calculator]
 
 
 def supplies(rng, W, H, pal):
@@ -105,8 +142,9 @@ def supplies(rng, W, H, pal):
             doc.add("Paper", Shape(polygon([(0, k * step), (W, k * step)], closed=False), stroke=mix("#90CAF9", bg, 0.4), width=step * 0.04, cap="butt"))
         doc.add("Paper", Shape(polygon([(W * 0.08, 0), (W * 0.08, H)], closed=False), stroke=mix("#EF9A9A", bg, 0.3), width=step * 0.06, cap="butt"))
     cell = S(min(W, H) * rng.uniform(0.15, 0.2))
-    for (x, y) in _toss(rng, W, H, cell):
-        rng.choice(ITEMS)(doc, rng, x, y, cell * 0.85, rng.uniform(-math.pi, math.pi), rng.choice(BRIGHT))
+    for (x, y, tilt) in _toss(rng, W, H, cell):
+        ang = rng.uniform(-math.pi, math.pi) * tilt + (rng.choice([0, math.pi / 4]) if tilt == 0 else 0)
+        rng.choice(ITEMS)(doc, rng, x, y, cell * 0.85, ang, rng.choice(BRIGHT))
     return doc, _info("supplies", "Back to School Supplies", ["school supplies", "pencils", "books", "ruler", "apple"],
                       ["stationery", "student", "kids", "notebook", "study", "september"], BRIGHT[:3], bg)
 
@@ -117,7 +155,7 @@ def chalkboard(rng, W, H, pal):
     chalk = "#ECEFF1"
     lw = min(W, H) * 0.004
     cell = S(min(W, H) * rng.uniform(0.14, 0.18))
-    for (x, y) in _toss(rng, W, H, cell, 300):
+    for (x, y, tilt) in _toss(rng, W, H, cell, 300):
         k = rng.random()
         col = rng.choice([chalk, chalk, "#FFF59D", "#F8BBD0", "#B3E5FC"])
         s = cell * 0.4
@@ -154,11 +192,11 @@ def blocks(rng, W, H, pal):
     doc = Doc(W, H, bg)
     cell = S(min(W, H) * rng.uniform(0.15, 0.2))
     letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ123"
-    for i, (x, y) in enumerate(_toss(rng, W, H, cell)):
+    for i, (x, y, tilt) in enumerate(_toss(rng, W, H, cell)):
         col = rng.choice(BRIGHT)
         if rng.random() < 0.6:   # isometric-ish block with a letter
             s = cell * 0.36
-            a = rng.uniform(-0.25, 0.25)
+            a = rng.uniform(-0.25, 0.25) * tilt
             T = _R(x, y, a)
             doc.add("Blocks", Shape(polygon([T(-s, -s), T(s, -s), T(s * 1.25, -s * 1.25), T(-s * 0.75, -s * 1.25)]), fill=shade(col, 0.25)))
             doc.add("Blocks", Shape(polygon([T(s, -s), T(s * 1.25, -s * 1.25), T(s * 1.25, s * 0.75), T(s, s)]), fill=shade(col, -0.2)))
@@ -168,7 +206,7 @@ def blocks(rng, W, H, pal):
             for sh in text(rng.choice(letters), x, y, s * 1.0, s * 1.3, "#FFFFFF", 1.8)[0]:
                 doc.add("Letters", sh)
         else:                    # crayon
-            T = _R(x, y, rng.uniform(-math.pi, math.pi))
+            T = _R(x, y, rng.uniform(-math.pi, math.pi) * tilt + (math.pi / 4 if tilt == 0 else 0))
             s = cell * 0.8
             w = s * 0.09
             doc.add("Blocks", Shape(polygon([T(-s * 0.42, -w), T(s * 0.25, -w), T(s * 0.25, w), T(-s * 0.42, w)]), fill=col))

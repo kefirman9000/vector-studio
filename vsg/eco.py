@@ -212,13 +212,8 @@ def doodles(rng, W, H, pal):
     doc = Doc(W, H, bg)
     greens = [g for g in _greens(rng, pal) if contrast(g, bg) > 1.8] or (["#A5D6A7", "#C5E1A5"] if luminance(bg) < 0.3 else GREENS)
     cell = S(min(W, H) * rng.uniform(0.11, 0.15))
-    pts, tries = [], 0
-    while tries < 8000 and len(pts) < count(400, 4, 3000):
-        tries += 1
-        x, y = rng.uniform(0, W), rng.uniform(0, H)
-        if blocked(x, y, W, H, cell * 0.5) or any((x - a) ** 2 + (y - b) ** 2 < spacing(cell) ** 2 for a, b in pts):
-            continue
-        pts.append((x, y))
+    from .layout import points
+    pts, tilt, _ = points(rng, W, H, cell, 400)
     kinds = ["recycle", "leaf", "bulb", "drop", "plug", "battery", "sun", "sprout"]
     for (x, y) in pts:
         _eco_icon(doc, rng.choice(kinds), x, y, cell * rng.uniform(0.55, 0.7), rng.choice(greens[:4]), bg)

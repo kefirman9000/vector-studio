@@ -9,6 +9,7 @@ STYLES = {
     "coffee": "Coffee shop",
     "fruits": "Fruit slices",
     "sweets": "Sweets and desserts",
+    "fastfood": "Burgers, tacos and sushi",
 }
 
 
@@ -19,14 +20,9 @@ def _info(style, subject, motifs, tags, colors, bg):
 
 
 def _toss(rng, W, H, cell, cap=400):
-    pts, tries = [], 0
-    while tries < 8000 and len(pts) < count(cap, 4, 3000):
-        tries += 1
-        x, y = rng.uniform(0, W), rng.uniform(0, H)
-        if blocked(x, y, W, H, cell * 0.5) or any((x - a) ** 2 + (y - b) ** 2 < spacing(cell) ** 2 for a, b in pts):
-            continue
-        pts.append((x, y))
-    return pts
+    from .layout import points
+    pts, tilt, _ = points(rng, W, H, cell, cap)
+    return [(x, y, tilt) for x, y in pts]
 
 
 def _rot(x, y, a):
@@ -127,15 +123,84 @@ def croissant(doc, rng, x, y, s, a):
         doc.add("Food", Shape(ellipse(cx, cy, w * s, w * s * 0.7, a + t + math.pi / 2), fill="#E0A458" if k % 2 else "#D18A3A"))
 
 
-ITEMS = [donut, pizza, watermelon, lemon, coffee_cup, icecream, cupcake, croissant]
+def burger(doc, rng, x, y, s, a):
+    T = _rot(x, y, a)
+    doc.add("Food", Shape(smooth_closed([T(-s * 0.44, -s * 0.05), T(-s * 0.35, -s * 0.32), T(0, -s * 0.42), T(s * 0.35, -s * 0.32),
+                                         T(s * 0.44, -s * 0.05)], tension=0.8), fill="#E0A458"))
+    for u in (-0.2, 0.0, 0.18, -0.08, 0.1):
+        doc.add("Food", Shape(ellipse(*T(u * s, -s * 0.25 + abs(u) * s * 0.3), s * 0.025, s * 0.015, a), fill="#FFF3D6"))
+    doc.add("Food", Shape(smooth_closed([T(-s * 0.48, -s * 0.02), T(-s * 0.3, s * 0.06), T(-s * 0.1, -s * 0.01), T(s * 0.1, s * 0.06),
+                                         T(s * 0.3, -s * 0.01), T(s * 0.48, s * 0.05), T(s * 0.46, -s * 0.07), T(-s * 0.46, -s * 0.07)], tension=0.6),
+                          fill="#66BB6A"))
+    doc.add("Food", Shape(polygon([T(-s * 0.42, s * 0.02), T(s * 0.42, s * 0.02), T(s * 0.3, s * 0.12), T(-s * 0.3, s * 0.12)]), fill="#FFCA28"))
+    doc.add("Food", Shape(smooth_closed([T(-s * 0.43, s * 0.06), T(s * 0.43, s * 0.06), T(s * 0.43, s * 0.2), T(-s * 0.43, s * 0.2)], tension=0.3),
+                          fill="#6D4C41"))
+    doc.add("Food", Shape(smooth_closed([T(-s * 0.42, s * 0.2), T(s * 0.42, s * 0.2), T(s * 0.36, s * 0.32), T(-s * 0.36, s * 0.32)], tension=0.4),
+                          fill="#D18A3A"))
+
+
+def taco(doc, rng, x, y, s, a):
+    T = _rot(x, y, a)
+    arc = lambda r, v: [T(r * math.cos(t), r * math.sin(t) * -1 + v) for t in [math.pi * k / 16 for k in range(17)]]
+    for col, dv in (("#66BB6A", -0.12), ("#E53935", -0.08), ("#FFCA28", -0.03)):
+        doc.add("Food", Shape(smooth_closed(arc(s * 0.4, s * (0.2 + dv)), tension=0.6), fill=col))
+    doc.add("Food", Shape(polygon(arc(s * 0.46, s * 0.2)[::-1] + [T(s * 0.46, s * 0.2)]), fill="#F4B860"))
+    doc.add("Food", Shape(polygon(arc(s * 0.38, s * 0.2) + [T(-s * 0.38, s * 0.2)]), fill="#FBD38D"))
+
+
+def avocado(doc, rng, x, y, s, a):
+    T = _rot(x, y, a)
+    shape = lambda k: smooth_closed([T(0, -s * 0.48 * k), T(s * 0.24 * k, -s * 0.2 * k), T(s * 0.33 * k, s * 0.15 * k), T(0, s * 0.42 * k),
+                                     T(-s * 0.33 * k, s * 0.15 * k), T(-s * 0.24 * k, -s * 0.2 * k)], tension=0.9)
+    doc.add("Food", Shape(shape(1.0), fill="#33691E"))
+    doc.add("Food", Shape(shape(0.86), fill="#C5E1A5"))
+    doc.add("Food", Shape(circle(*T(0, s * 0.1), s * 0.15), fill="#8D6E63"))
+    doc.add("Food", Shape(circle(*T(-s * 0.04, s * 0.06), s * 0.04), fill="#BCAAA4"))
+
+
+def strawberry(doc, rng, x, y, s, a):
+    T = _rot(x, y, a)
+    doc.add("Food", Shape(smooth_closed([T(0, s * 0.42), T(s * 0.32, -s * 0.05), T(s * 0.22, -s * 0.25), T(0, -s * 0.22), T(-s * 0.22, -s * 0.25),
+                                         T(-s * 0.32, -s * 0.05)], tension=0.9), fill="#E53935"))
+    for u, v in ((-0.12, -0.05), (0.1, -0.08), (0.0, 0.1), (-0.12, 0.18), (0.12, 0.16), (0.0, 0.3)):
+        doc.add("Food", Shape(ellipse(*T(u * s, v * s), s * 0.02, s * 0.03, a), fill="#FFE082"))
+    from .eco import leaf as _leaf
+    for k in range(5):
+        ang = a - math.pi / 2 + (k - 2) * 0.5
+        doc.add("Food", Shape(_leaf(*T(0, -s * 0.22), s * 0.18, ang, 0.4), fill="#43A047"))
+
+
+def cherries(doc, rng, x, y, s, a):
+    T = _rot(x, y, a)
+    doc.add("Food", Shape(smooth_open([T(-s * 0.18, s * 0.15), T(-s * 0.05, -s * 0.2), T(s * 0.05, -s * 0.38)]), stroke="#5D4037", width=s * 0.04, cap="round"))
+    doc.add("Food", Shape(smooth_open([T(s * 0.2, s * 0.18), T(s * 0.12, -s * 0.15), T(s * 0.05, -s * 0.38)]), stroke="#5D4037", width=s * 0.04, cap="round"))
+    for u, v in ((-0.18, 0.22), (0.2, 0.25)):
+        doc.add("Food", Shape(circle(*T(u * s, v * s), s * 0.16), fill="#C62828"))
+        doc.add("Food", Shape(circle(*T((u - 0.05) * s, (v - 0.05) * s), s * 0.04), fill="#EF9A9A"))
+    from .eco import leaf as _leaf
+    doc.add("Food", Shape(_leaf(*T(s * 0.05, -s * 0.36), s * 0.25, a - 0.3, 0.4), fill="#43A047"))
+
+
+def sushi(doc, rng, x, y, s, a):
+    doc.add("Food", Shape(circle(x, y, s * 0.36), fill="#263238"))
+    doc.add("Food", Shape(circle(x, y, s * 0.3), fill="#FAFAFA"))
+    for k in range(6):
+        t = a + k * math.tau / 6
+        doc.add("Food", Shape(circle(x + math.cos(t) * s * 0.2, y + math.sin(t) * s * 0.2, s * 0.025), fill="#E0E0E0"))
+    doc.add("Food", Shape(circle(x, y, s * 0.13), fill=rng.choice(["#FF8A65", "#FF7043", "#81C784"])))
+    doc.add("Food", Shape(circle(x + s * 0.06, y - s * 0.05, s * 0.05), fill="#A5D6A7"))
+
+
+ITEMS = [donut, pizza, watermelon, lemon, coffee_cup, icecream, cupcake, croissant, burger, taco, avocado, strawberry, cherries, sushi]
+
 
 
 def doodles(rng, W, H, pal):
     bg = rng.choice(["#FFF8E7", "#FDEBD3", "#E8F4F8", "#FFF0F3", "#F3EFE6", "#2B2D42"])
     doc = Doc(W, H, bg)
     cell = S(min(W, H) * rng.uniform(0.12, 0.17))
-    for (x, y) in _toss(rng, W, H, cell):
-        rng.choice(ITEMS)(doc, rng, x, y, cell * 0.85, rng.uniform(-0.6, 0.6))
+    for (x, y, tilt) in _toss(rng, W, H, cell):
+        rng.choice(ITEMS)(doc, rng, x, y, cell * 0.85, rng.uniform(-0.6, 0.6) * tilt)
     return doc, _info("doodles", "Fast Food and Dessert Doodles", ["food doodles", "pizza", "donut", "ice cream", "watermelon"],
                       ["snacks", "fast food", "cartoon food", "summer food", "kitchen", "pattern"], ["#FFCA28", "#EF5350"], bg)
 
@@ -146,18 +211,18 @@ def coffee(rng, W, H, pal):
     dark = bg == "#3E2723"
     cell = S(min(W, H) * rng.uniform(0.12, 0.16))
     bean = "#8D6E63" if not dark else "#A1887F"
-    for (x, y) in _toss(rng, W, H, cell * 0.8, 500):
+    for (x, y, tilt) in _toss(rng, W, H, cell * 0.8, 500):
         k = rng.random()
         if k < 0.35:
             coffee_cup(doc, rng, x, y, cell * 0.8, 0, rng.choice(["#FFFFFF", "#D7CCC8", "#FFCCBC"]))
         elif k < 0.75:   # coffee bean
-            a = rng.uniform(0, math.pi)
+            a = rng.uniform(0, math.pi) * tilt + 0.6 * (1 - tilt)
             s = cell * rng.uniform(0.18, 0.25)
             doc.add("Beans", Shape(ellipse(x, y, s, s * 0.68, a), fill=bean))
             doc.add("Beans", Shape(smooth_open([(x - math.cos(a) * s * 0.8, y - math.sin(a) * s * 0.8), (x + math.sin(a) * s * 0.15, y - math.cos(a) * s * 0.15),
                                                 (x + math.cos(a) * s * 0.8, y + math.sin(a) * s * 0.8)]), stroke=shade(bean, -0.35), width=s * 0.12, cap="round"))
         else:
-            croissant(doc, rng, x, y, cell * 0.7, rng.uniform(-0.5, 0.5))
+            croissant(doc, rng, x, y, cell * 0.7, rng.uniform(-0.5, 0.5) * tilt)
     return doc, _info("coffee", "Coffee Shop Background", ["coffee cups", "coffee beans", "croissant", "cafe", "espresso"],
                       ["coffee shop", "breakfast", "morning", "latte", "bakery", "menu design"], [bean, "#D7CCC8"], bg)
 
@@ -166,12 +231,14 @@ def fruits(rng, W, H, pal):
     bg = rng.choice(["#FFFDE7", "#E0F7FA", "#FCE4EC", "#F1F8E9", "#FFF3E0"])
     doc = Doc(W, H, bg)
     cell = S(min(W, H) * rng.uniform(0.13, 0.18))
-    for (x, y) in _toss(rng, W, H, cell):
+    for (x, y, tilt) in _toss(rng, W, H, cell):
         k = rng.random()
-        if k < 0.45:
+        if k < 0.35:
             lemon(doc, rng, x, y, cell * 0.85, rng.uniform(0, 1))
+        elif k < 0.5:
+            rng.choice([strawberry, cherries, avocado])(doc, rng, x, y, cell * 0.85, rng.uniform(-0.5, 0.5) * tilt)
         elif k < 0.75:
-            watermelon(doc, rng, x, y, cell * 0.85, rng.uniform(-0.8, 0.8))
+            watermelon(doc, rng, x, y, cell * 0.85, rng.uniform(-0.8, 0.8) * tilt)
         else:   # leaves in between
             from .eco import leaf
             doc.add("Leaves", Shape(leaf(x, y, cell * 0.4, rng.uniform(0, math.tau)), fill=rng.choice(["#66BB6A", "#81C784", "#43A047"])))
@@ -183,10 +250,20 @@ def sweets(rng, W, H, pal):
     bg = rng.choice(["#FFF0F5", "#FDF6EC", "#EAF6FF", "#F5EFFF"])
     doc = Doc(W, H, bg)
     cell = S(min(W, H) * rng.uniform(0.13, 0.17))
-    for (x, y) in _toss(rng, W, H, cell):
-        rng.choice([donut, icecream, cupcake, donut, icecream])(doc, rng, x, y, cell * 0.85, rng.uniform(-0.4, 0.4))
+    for (x, y, tilt) in _toss(rng, W, H, cell):
+        rng.choice([donut, icecream, cupcake, donut, icecream])(doc, rng, x, y, cell * 0.85, rng.uniform(-0.4, 0.4) * tilt)
     return doc, _info("sweets", "Sweet Desserts Doodles", ["donuts", "cupcakes", "ice cream", "desserts", "sweets"],
                       ["bakery", "candy", "birthday", "party", "pastry", "sweet treats"], ["#FF8FB1", "#E0A458"], bg)
 
 
-GENERATORS = {"doodles": doodles, "coffee": coffee, "fruits": fruits, "sweets": sweets}
+def fastfood(rng, W, H, pal):
+    bg = rng.choice(["#FFF4E0", "#FFF8E7", "#FDECEA", "#EAF7F0", "#2B2D42"])
+    doc = Doc(W, H, bg)
+    cell = S(min(W, H) * rng.uniform(0.13, 0.17))
+    for (x, y, tilt) in _toss(rng, W, H, cell):
+        rng.choice([burger, taco, pizza, sushi, coffee_cup, burger, taco])(doc, rng, x, y, cell * 0.85, rng.uniform(-0.5, 0.5) * tilt)
+    return doc, _info("fastfood", "Burgers, Tacos and Sushi Doodles", ["burger", "taco", "sushi", "pizza", "fast food"],
+                      ["street food", "takeaway", "food delivery", "lunch", "snack bar", "diner"], ["#E0A458", "#66BB6A"], bg)
+
+
+GENERATORS = {"doodles": doodles, "coffee": coffee, "fruits": fruits, "sweets": sweets, "fastfood": fastfood}

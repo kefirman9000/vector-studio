@@ -250,15 +250,8 @@ def doodles(rng, W, H, pal):
     bg, c1, c2 = _colors(rng, pal, 0.45)
     doc = Doc(W, H, bg)
     cell = S(min(W, H) * rng.uniform(0.11, 0.16))
-    pts, tries = [], 0
-    while tries < 6000:
-        tries += 1
-        x, y = rng.uniform(0, W), rng.uniform(0, H)
-        if blocked(x, y, W, H, cell * 0.5) or any((x - a) ** 2 + (y - b) ** 2 < spacing(cell * 0.95) ** 2 for a, b in pts):
-            continue
-        pts.append((x, y))
-        if len(pts) > count(400, 5, 3000):
-            break
+    from .layout import points
+    pts, tilt, _ = points(rng, W, H, cell * 0.95, 400)
     style = rng.choice(["line", "line", "duotone", "circle"])
     ink = c1 if style != "circle" else bg
     for i, (x, y) in enumerate(pts):

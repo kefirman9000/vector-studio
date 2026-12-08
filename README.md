@@ -15,6 +15,22 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.10
+
+- **Layout modes for doodle styles** (food, school, eco icons, finance icons, lab doodles, music instruments):
+  - scatter
+  - neat grid
+  - offset rows
+  - border with a clear center
+  - corner clusters
+  - diagonal band
+  - wreath
+
+  The mode is picked at random. To choose one yourself, open Advanced mode › Customize › Doodle layout.
+- **More food:** burgers, tacos, avocado, strawberries, cherries and sushi, plus a new style, "Burgers, tacos and sushi".
+- **More school items:** backpacks, globes, notebooks and calculators.
+- **New music style:** guitars, headphones, microphones and piano keys.
+
 ## New in 1.9
 
 - **Six new genres:**

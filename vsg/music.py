@@ -10,6 +10,7 @@ STYLES = {
     "notes": "Flowing music notes",
     "equalizer": "Equalizer sound wave",
     "vinyl": "Retro vinyl and cassettes",
+    "instruments": "Guitars, headphones and mics",
 }
 
 
@@ -138,4 +139,75 @@ def vinyl(rng, W, H, pal):
                       ["vintage", "80s", "90s", "party", "dj", "nostalgia"], cols[:3], bg)
 
 
-GENERATORS = {"notes": notes, "equalizer": equalizer, "vinyl": vinyl}
+def _R(x, y, a):
+    ca, sa = math.cos(a), math.sin(a)
+    return lambda u, v: (x + u * ca - v * sa, y + u * sa + v * ca)
+
+
+def _guitar(doc, x, y, s, a, col):
+    T = _R(x, y, a)
+    doc.add("Items", Shape(polygon([T(-s * 0.04, -s * 0.05), T(s * 0.04, -s * 0.05), T(s * 0.035, -s * 0.48), T(-s * 0.035, -s * 0.48)]), fill="#8D6E63"))
+    doc.add("Items", Shape(smooth_closed([T(-s * 0.06, -s * 0.48), T(s * 0.06, -s * 0.48), T(s * 0.07, -s * 0.6), T(-s * 0.07, -s * 0.6)], tension=0.3),
+                           fill="#5D4037"))
+    body = [T(0, -s * 0.05), T(s * 0.15, -s * 0.06), T(s * 0.17, s * 0.08), T(s * 0.25, s * 0.25), T(s * 0.18, s * 0.42), T(0, s * 0.46),
+            T(-s * 0.18, s * 0.42), T(-s * 0.25, s * 0.25), T(-s * 0.17, s * 0.08), T(-s * 0.15, -s * 0.06)]
+    doc.add("Items", Shape(smooth_closed(body, tension=0.8), fill=col))
+    doc.add("Items", Shape(circle(*T(0, s * 0.12), s * 0.07), fill="#3E2723"))
+    doc.add("Items", Shape(polygon([T(-s * 0.08, s * 0.3), T(s * 0.08, s * 0.3), T(s * 0.08, s * 0.34), T(-s * 0.08, s * 0.34)]), fill="#3E2723"))
+    for k in (-1, 0, 1):
+        doc.add("Items", Shape(polygon([T(k * s * 0.015, -s * 0.55), T(k * s * 0.015, s * 0.32)], closed=False), stroke="#ECEFF1", width=s * 0.006))
+
+
+def _headphones(doc, x, y, s, a, col):
+    T = _R(x, y, a)
+    doc.add("Items", Shape(smooth_open([T(-s * 0.3, s * 0.1), T(-s * 0.3, -s * 0.15), T(0, -s * 0.38), T(s * 0.3, -s * 0.15), T(s * 0.3, s * 0.1)]),
+                           stroke=shade(col, -0.25), width=s * 0.07, cap="round"))
+    for sx in (-1, 1):
+        doc.add("Items", Shape(smooth_closed([T(sx * s * 0.22, s * 0.0), T(sx * s * 0.38, s * 0.0), T(sx * s * 0.38, s * 0.3), T(sx * s * 0.22, s * 0.3)], tension=0.5),
+                               fill=col))
+        doc.add("Items", Shape(smooth_closed([T(sx * s * 0.17, s * 0.04), T(sx * s * 0.24, s * 0.04), T(sx * s * 0.24, s * 0.26), T(sx * s * 0.17, s * 0.26)],
+                                             tension=0.5), fill=shade(col, -0.3)))
+
+
+def _mic(doc, x, y, s, a, col):
+    T = _R(x, y, a)
+    doc.add("Items", Shape(polygon([T(-s * 0.07, -s * 0.05), T(s * 0.07, -s * 0.05), T(s * 0.04, s * 0.45), T(-s * 0.04, s * 0.45)]), fill="#37474F"))
+    doc.add("Items", Shape(circle(*T(0, -s * 0.2), s * 0.17), fill="#B0BEC5"))
+    for k in range(-2, 3):
+        doc.add("Items", Shape(polygon([T(k * s * 0.06, -s * 0.34), T(k * s * 0.06, -s * 0.06)], closed=False), stroke="#78909C", width=s * 0.015))
+    doc.add("Items", Shape(polygon([T(-s * 0.09, -s * 0.06), T(s * 0.09, -s * 0.06), T(s * 0.09, s * 0.02), T(-s * 0.09, s * 0.02)]), fill=col))
+
+
+def _keys(doc, x, y, s, a, col):
+    T = _R(x, y, a)
+    n = 7
+    w = s * 0.9 / n
+    for k in range(n):
+        u = -s * 0.45 + k * w
+        doc.add("Items", Shape(polygon([T(u, -s * 0.18), T(u + w * 0.94, -s * 0.18), T(u + w * 0.94, s * 0.22), T(u, s * 0.22)]), fill="#FFFFFF",
+                               stroke="#90A4AE", width=s * 0.008))
+    for k in (0, 1, 3, 4, 5):
+        u = -s * 0.45 + (k + 1) * w - w * 0.3
+        doc.add("Items", Shape(polygon([T(u, -s * 0.18), T(u + w * 0.6, -s * 0.18), T(u + w * 0.6, s * 0.05), T(u, s * 0.05)]), fill="#263238"))
+    doc.add("Items", Shape(polygon([T(-s * 0.47, -s * 0.26), T(s * 0.47, -s * 0.26), T(s * 0.47, -s * 0.18), T(-s * 0.47, -s * 0.18)]), fill=col))
+
+
+def instruments(rng, W, H, pal):
+    bg = pal.bg if rng.random() < 0.6 else _dark_bg(pal)
+    cols = [c for c in pal.colors if contrast(c, bg) > 1.5] or ["#FF7043", "#26A69A", "#FFCA28"]
+    doc = Doc(W, H, bg)
+    from .layout import points
+    cell = S(min(W, H) * rng.uniform(0.15, 0.2))
+    pts, tilt, _ = points(rng, W, H, cell, 300)
+    for (x, y) in pts:
+        f = rng.choice([_guitar, _headphones, _mic, _keys, _guitar, _headphones, None])
+        a = rng.uniform(-0.7, 0.7) * tilt
+        if f:
+            f(doc, x, y, cell * 0.85, a, rng.choice(cols))
+        else:
+            _note(doc, x, y, cell * 0.12, rng.choice(cols), rng.choice([0, 1]))
+    return doc, _info("instruments", "Music Instruments Doodles", ["guitar", "headphones", "microphone", "piano keys", "music notes"],
+                      ["band", "karaoke", "music school", "live music", "studio", "festival"], cols[:3], bg)
+
+
+GENERATORS = {"notes": notes, "equalizer": equalizer, "vinyl": vinyl, "instruments": instruments}

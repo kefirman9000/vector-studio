@@ -272,19 +272,14 @@ def lab(rng, W, H, pal):
     cols = [c for c in pal.colors if contrast(c, bg) > 1.4] or [c2]
     cell = S(min(W, H) * rng.uniform(0.1, 0.14))
     lw = cell * 0.035
-    pts, tries = [], 0
-    while tries < 6000 and len(pts) < count(300, 4, 3000):
-        tries += 1
-        x, y = rng.uniform(0, W), rng.uniform(0, H)
-        if blocked(x, y, W, H, cell * 0.5) or any((x - a) ** 2 + (y - b) ** 2 < spacing(cell * 1.05) ** 2 for a, b in pts):
-            continue
-        pts.append((x, y))
+    from .layout import points
+    pts, tilt, _ = points(rng, W, H, cell * 1.05, 300)
     draw = [_flask, _tube, _microscope, _pill]
     for (x, y) in pts:
         f = rng.choice(draw + [None])
         s = cell * rng.uniform(0.32, 0.42)
         if f is _pill:
-            f(doc, x, y, s, c1, rng.choice(cols), lw, rng.uniform(0, math.pi))
+            f(doc, x, y, s, c1, rng.choice(cols), lw, rng.uniform(0, math.pi) * tilt + 0.7 * (1 - tilt))
         elif f:
             f(doc, x, y, s, c1, rng.choice(cols), lw)
         else:   # atom
