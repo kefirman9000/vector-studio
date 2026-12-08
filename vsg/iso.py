@@ -41,6 +41,12 @@ class Item:
         self.shapes.append((layer, shape))
         return shape
 
+    def grow(self, u0, v0, z0, u1, v1, z1):
+        b = self.b
+        self.b = (min(b[0], u0, u1), min(b[1], v0, v1), min(b[2], z0, z1), max(b[3], u0, u1), max(b[4], v0, v1), max(b[5], z0, z1))
+        b = self.b
+        self.key = (b[0] + b[3]) / 2 + (b[1] + b[4]) / 2 + (b[2] + b[5]) / 2
+
 
 class Scene:
     def __init__(self):
@@ -56,6 +62,8 @@ class Scene:
         return it
 
     def box(self, u, v, z, du, dv, dz, col, layer="Scene", top=None, left=None, right=None, it=None):
+        if it:
+            it.grow(u, v, z, u + du, v + dv, z + dz)
         it = it or self.item(u, v, z, u + du, v + dv, z + dz)
         t, l, r = faces(col)
         u1, v1, z1 = u + du, v + dv, z + dz
@@ -77,8 +85,10 @@ class Scene:
     def on_top(self, it, z, u0, v0, u1, v1, fill, layer="Detail"):
         return self.quad(it, [(u0, v0, z), (u1, v0, z), (u1, v1, z), (u0, v1, z)], fill, layer)
 
-    def gable(self, u, v, z, du, dv, h, col, along="u", it=None, layer="Roofs", end=None, over=0.12):
+    def gable(self, u, v, z, du, dv, h, col, along="u", it=None, layer="Roofs", end=None, over=0.12, between=None):
         """A gable roof sitting on a box top at height z. along = the direction of the ridge."""
+        if it:
+            it.grow(u - over, v - over, z, u + du + over, v + dv + over, z + h)
         it = it or self.item(u - over, v - over, z, u + du + over, v + dv + over, z + h)
         u0, v0, u1, v1 = u - over, v - over, u + du + over, v + dv + over
         lit, dark = shade(col, 0.06), shade(col, -0.22)
@@ -86,6 +96,8 @@ class Scene:
         if along == "u":
             vm = (v + v + dv) / 2
             it.add(layer, Shape(polygon([P(u0, v0, z), P(u1, v0, z), P(u1, vm, z + h), P(u0, vm, z + h)]), fill=lit))
+            if between:
+                between(it)
             it.add(layer, Shape(polygon([P(u + du, v, z), P(u + du, v + dv, z), P(u + du, vm, z + h)]), fill=endc))
             it.add(layer, Shape(polygon([P(u0, v1, z), P(u1, v1, z), P(u1, vm, z + h), P(u0, vm, z + h)]), fill=shade(col, -0.08)))
         else:
@@ -96,6 +108,8 @@ class Scene:
         return it
 
     def cyl(self, u, v, z, r, h, col, layer="Scene", top=None, it=None):
+        if it:
+            it.grow(u - r, v - r, z, u + r, v + r, z + h)
         it = it or self.item(u - r, v - r, z, u + r, v + r, z + h)
         rx, ry = r * math.sqrt(2) * C30, r * math.sqrt(2) * S30
         bx, by = P(u, v, z)
@@ -108,7 +122,8 @@ class Scene:
 
     def tree(self, u, v, z, h, col, kind="round", trunk="#8D6E63", layer="Trees"):
         r = h * 0.32
-        it = self.item(u - r, v - r, z, u + r, v + r, z + h)
+        R0 = r * 1.15 * 0.85          # the canopy as a ball in world units
+        it = self.item(u - R0, v - R0, z, u + R0, v + R0, z + h * 0.62 + R0 if kind != "pine" else z + h * 1.05)
         tw = h * 0.07
         self.box(u - tw / 2, v - tw / 2, z, tw, tw, h * 0.45, trunk, layer, it=it)
         cx, cy = P(u, v, z + h * 0.62)
@@ -154,12 +169,11 @@ class Scene:
         """Painter's order: an item goes after everything it is in front of."""
         its = self.items
         n = len(its)
+        self.ambiguous = []
         sb = []
-        for it in its:
-            u0, v0, z0, u1, v1, z1 = it.b
-            xs = [(a - b) * C30 for a in (u0, u1) for b in (v0, v1)]
-            ys = [(a + b) * S30 - c for a in (u0, u1) for b in (v0, v1) for c in (z0, z1)]
-            sb.append((min(xs), max(xs), min(ys), max(ys)))
+        for it in its:          # screen extent of what is actually drawn
+            bbs = [sh.bbox() for _, sh in it.shapes] or [(0, 0, 0, 0)]
+            sb.append((min(b[0] for b in bbs), max(b[2] for b in bbs), min(b[1] for b in bbs), max(b[3] for b in bbs)))
         after = [[] for _ in range(n)]
         indeg = [0] * n
         for i in range(n):
@@ -173,6 +187,7 @@ class Scene:
                 elif b[3] <= a[0] + EPS or b[4] <= a[1] + EPS or b[5] <= a[2] + EPS:
                     first, second = j, i
                 else:
+                    self.ambiguous.append((its[i], its[j]))
                     first, second = (i, j) if its[i].key <= its[j].key else (j, i)
                 after[first].append(second)
                 indeg[second] += 1
@@ -197,9 +212,11 @@ class Scene:
         return out
 
     def render(self, doc, box, fill=0.9, back_layer="Background"):
+        # The sorted scene goes into ONE layer: a document draws layer by layer, so splitting the
+        # scene into named layers (trees, boxes...) would undo the back-to-front order.
         shapes = [(l, s) for l, s in self.back]
         for it in self.ordered():
-            shapes.extend(it.shapes)
+            shapes.extend(("Isometric scene", sh) for _, sh in it.shapes)
         shapes.extend(self.flat)
         bbs = [s.bbox() for l, s in shapes if l not in ("Sky",)]
         x0, y0 = min(b[0] for b in bbs), min(b[1] for b in bbs)
@@ -339,12 +356,13 @@ def city(rng, W, H, pal):
                             rng.choice(GRASS + ["#43A047"]), rng.choice(["round", "pine", "round"]))
             else:
                 sc.on_top(g, 0.001, i + 0.1, j + 0.1, i + 0.9, j + 0.9, shade(grass, 0.15), "Ground")
+    slots = [0.2 + q * 0.9 for q in range(int((N - 1) / 0.9))]
     for r in roads_u:
-        for _ in range(rng.randint(1, 3)):
-            _car(sc, rng.uniform(0.2, N - 1), r + rng.choice([0.08, 0.56]), "u", rng.choice(acc + ["#F5F5F5"]))
+        for x in rng.sample(slots, min(len(slots), rng.randint(1, 3))):
+            _car(sc, x, r + rng.choice([0.08, 0.56]), "u", rng.choice(acc + ["#F5F5F5"]))
     for r in roads_v:
-        for _ in range(rng.randint(1, 2)):
-            _car(sc, r + rng.choice([0.08, 0.56]), rng.uniform(0.2, N - 1), "v", rng.choice(acc + ["#F5F5F5"]))
+        for x in rng.sample(slots, min(len(slots), rng.randint(1, 2))):
+            _car(sc, r + rng.choice([0.08, 0.56]), x, "v", rng.choice(acc + ["#F5F5F5"]))
     if luminance(bg) > 0.3 and rng.random() < 0.6:
         _clouds(sc, rng, 3, shade(bg, 0.5), N * 0.9)
     sc.render(doc, box)
@@ -363,7 +381,9 @@ def house(rng, W, H, pal):
     hu, hv, hd = 1.6, 1.5, rng.choice([1.3, 1.5])
     du, dv = rng.choice([(3.2, 2.4), (3.6, 2.2), (3.0, 2.6)])
     it = sc.box(hu, hv, 0, du, dv, hd, wall, "House")
-    sc.gable(hu, hv, hd, du, dv, rng.uniform(0.9, 1.2), roofc, "u", it=it, end=shade(wall, -0.3))
+    chim = shade(roofc, -0.2) if luminance(roofc) > 0.2 else "#A1887F"
+    sc.gable(hu, hv, hd, du, dv, rng.uniform(0.9, 1.2), roofc, "u", it=it, end=shade(wall, -0.3),
+             between=lambda r: sc.box(hu + 0.6, hv + 0.3, hd + 0.3, 0.32, 0.32, 1.0, chim, "House", it=r))
     door = shade(roofc, -0.3)
     dx = hu + du * 0.62
     sc.on_left(it, hv + dv, dx, 0, dx + 0.45, 0.85, door)
@@ -375,15 +395,14 @@ def house(rng, W, H, pal):
     for y in (hv + 0.35, hv + dv - 0.95):
         sc.on_right(it, hu + du, y, 0.45, y + 0.6, 1.0, "#E0E0E0")
         sc.on_right(it, hu + du, y + 0.05, 0.5, y + 0.55, 0.95, shade(glass, -0.2))
-    ch = sc.box(hu + 0.6, hv + 0.3, hd + 0.3, 0.32, 0.32, 1.0, shade(roofc, -0.2) if luminance(roofc) > 0.2 else "#A1887F", "House")
     # path, fence, trees, mailbox
     sc.on_top(g, 0.001, dx - 0.05, hv + dv, dx + 0.5, 7, "#E0D6C8", "Ground")
     for k in range(14):
         if abs(k * 0.5 + 0.1 - dx) < 0.6:
             continue
         sc.box(k * 0.5 + 0.08, 6.8, 0, 0.08, 0.08, 0.45, "#FFFFFF", "Fence")
-    sc.box(0.05, 6.82, 0.28, dx - 0.6, 0.04, 0.06, "#FFFFFF", "Fence")
-    sc.box(dx + 0.62, 6.82, 0.28, 7 - dx - 0.67, 0.04, 0.06, "#FFFFFF", "Fence")
+    sc.box(0.05, 6.89, 0.28, dx - 0.6, 0.04, 0.06, "#FFFFFF", "Fence")       # rails just in front of the posts
+    sc.box(dx + 0.62, 6.89, 0.28, 7 - dx - 0.67, 0.04, 0.06, "#FFFFFF", "Fence")
     for (u, v) in [(0.7, 0.8), (6.2, 1.2), (0.8, 5.2), (6.1, 5.0), (5.6, 3.2)]:
         if rng.random() < 0.8:
             sc.tree(u, v, 0, rng.uniform(1.3, 1.9), rng.choice(GRASS + ["#388E3C"]), rng.choice(["round", "pine", "bush"]))
@@ -429,7 +448,7 @@ def office(rng, W, H, pal):
         sc.box(u, v, 0, 0.1, 0.1, 0.95, "#455A64", "Furniture")
     top = sc.box(1.0, 0.3, 0.95, 2.95, 1.4, 0.09, desk, "Furniture")
     # monitor, laptop, keyboard, mug, lamp
-    st = sc.box(2.25, 0.62, 1.04, 0.25, 0.2, 0.32, "#37474F", "Desk")
+    st = sc.box(2.25, 0.42, 1.04, 0.25, 0.18, 0.32, "#37474F", "Desk")
     mon = sc.box(1.7, 0.6, 1.25, 1.4, 0.08, 0.85, "#263238", "Desk")
     sc.on_left(mon, 0.68, 1.75, 1.3, 3.05, 2.05, rng.choice(["#4FC3F7", "#81D4FA", shade(acc[0], 0.3)]))
     for k in range(3):
@@ -439,7 +458,7 @@ def office(rng, W, H, pal):
     sc.cyl(3.45, 0.75, 1.04, 0.1, 0.22, acc[1], "Desk")
     lamp = sc.box(1.15, 0.45, 1.04, 0.22, 0.22, 0.04, "#37474F", "Desk")
     sc.cyl(1.26, 0.56, 1.08, 0.03, 0.5, "#37474F", "Desk")
-    sc.cyl(1.32, 0.6, 1.55, 0.16, 0.14, acc[0], "Desk")
+    sc.cyl(1.26, 0.56, 1.58, 0.16, 0.14, acc[0], "Desk")
     # chair
     cc = rng.choice(acc[:2])
     sc.cyl(2.4, 2.3, 0, 0.04, 0.5, "#37474F", "Chair")
@@ -447,7 +466,7 @@ def office(rng, W, H, pal):
     sc.box(2.05, 2.6, 0.62, 0.7, 0.1, 0.75, cc, "Chair")
     # plant
     sc.box(4.2, 0.3, 0, 0.45, 0.45, 0.45, rng.choice(["#FFFFFF", "#BCAAA4", acc[3]]), "Plant")
-    sc.tree(4.42, 0.52, 0.35, 1.1, rng.choice(GRASS), "bush", trunk="#6D4C41")
+    sc.tree(4.42, 0.52, 0.45, 1.1, rng.choice(GRASS), "bush", trunk="#6D4C41")
     sc.render(doc, box)
     return doc, _info("office", "Isometric Home Office Workspace", ["workspace", "desk", "computer monitor", "office chair", "plant", "window"],
                       ["workplace", "home office", "remote work", "work from home", "freelance", "interior", "business", "productivity"],
@@ -527,8 +546,8 @@ def factory(rng, W, H, pal):
         sc.on_left(hall, 4.0, 4.33, 0.1 + k * 0.25, 4.97, 0.18 + k * 0.25, "#B0BEC5")
     # chimneys with smoke
     for (u, v, h) in [(5.8, 1.2, 3.4), (6.6, 1.0, 2.8)]:
-        sc.cyl(u, v, 0, 0.28, h, "#B0BEC5", "Chimneys")
-        sc.cyl(u, v, h - 0.6, 0.3, 0.25, roof, "Chimneys")
+        c = sc.cyl(u, v, 0, 0.28, h, "#B0BEC5", "Chimneys")
+        sc.cyl(u, v, h - 0.6, 0.3, 0.25, roof, "Chimneys", it=c)
         x, y = P(u, v, h)
         for j in range(4):
             sc.flat.append(("Smoke", Shape(circle(x + j * 0.32, y - 0.35 - j * 0.42, 0.3 + j * 0.1), fill=mix(bg, "#FFFFFF", 0.55 - j * 0.08))))
@@ -581,8 +600,7 @@ def island(rng, W, H, pal):
     sc.on_right(hs, 4.0, 1.3, 0.4, 1.8, 0.75, "#90CAF9")
     for (u, v) in [(0.7, 0.8), (1.4, 1.7), (4.4, 3.3), (3.3, 4.2), (4.3, 4.4), (0.6, 2.4)]:
         sc.tree(u, v, 0, rng.uniform(0.9, 1.4), rng.choice(GRASS + ["#2E7D32"]), rng.choice(["pine", "round", "round", "bush"]))
-    for _ in range(3):
-        u, v = rng.uniform(2.2, 4.6), rng.uniform(2.6, 4.6)
+    for (u, v) in rng.sample([(2.4, 3.0), (2.9, 2.6), (3.9, 2.55), (2.2, 4.4), (1.9, 2.6)], 3):
         sc.box(u, v, 0, 0.25, 0.2, 0.14, "#B0BEC5", "Rocks")
     _clouds(sc, rng, 4, shade(bg, 0.6) if luminance(bg) > 0.2 else "#ECEFF1", 4.5)
     sc.render(doc, box, fill=0.86)
@@ -631,8 +649,7 @@ def growth(rng, W, H, pal):
     sc.flat.append(("Arrow", Shape(polygon(left + [(xe + ux * 0.05 - uy * 0.45, ye + uy * 0.05 + ux * 0.45), tip,
                                                     (xe + ux * 0.05 + uy * 0.45, ye + uy * 0.05 - ux * 0.45)] + right[::-1]), fill=ac)))
     # coins
-    for k in range(rng.randint(2, 4)):
-        u = rng.uniform(0.3, n * 1.25)
+    for u in rng.sample([0.3 + q * 0.7 for q in range(int(n * 1.25 / 0.7))], rng.randint(2, 4)):
         for j in range(rng.randint(2, 5)):
             sc.cyl(u, 1.95, j * 0.09, 0.2, 0.08, "#F5B700", "Coins", top="#FFD54F")
     sc.render(doc, box)
@@ -673,14 +690,21 @@ def living_room(rng, W, H, pal):
     sc.box(2.9, 2.65, 0.4, 0.45, 0.3, 0.06, "#ECEFF1", "Table")
     # floor lamp, plant, side shelf with books
     sc.cyl(5.0, 0.6, 0, 0.18, 0.05, "#37474F", "Lamp")
-    sc.cyl(5.0, 0.6, 0.05, 0.03, 1.8, "#37474F", "Lamp")
+    sc.cyl(5.0, 0.6, 0.05, 0.03, 1.7, "#37474F", "Lamp")
     sc.cyl(5.0, 0.6, 1.75, 0.3, 0.35, "#FFE082", "Lamp", top="#FFF8E1")
     sc.box(0.3, 4.3, 0, 0.5, 0.5, 0.5, "#FFFFFF", "Plant")
-    sc.tree(0.55, 4.55, 0.4, 1.4, rng.choice(GRASS), "bush", trunk="#6D4C41")
-    sh = sc.box(0.02, 2.0, 0, 0.5, 1.6, 1.3, "#A1887F", "Shelf")
-    for lvl in (0.45, 0.9):
-        for k in range(4):
-            sc.box(0.08, 2.08 + k * 0.36, lvl, 0.35, 0.22, 0.32, rng.choice(acc), "Shelf")
+    sc.tree(0.55, 4.55, 0.5, 1.4, rng.choice(GRASS), "bush", trunk="#6D4C41")
+    wood = "#A1887F"
+    sc.box(0.02, 2.0, 0, 0.06, 1.6, 1.3, shade(wood, -0.1), "Shelf")             # back panel
+    for vv in (2.0, 3.54):
+        sc.box(0.08, vv, 0, 0.44, 0.06, 1.3, wood, "Shelf")                       # sides
+    for z in (0.0, 0.42, 0.86):
+        sc.box(0.08, 2.06, z, 0.44, 1.48, 0.06, wood, "Shelf")                    # boards
+        if z < 0.8:
+            for k in range(4):
+                if rng.random() < 0.85:
+                    sc.box(0.12, 2.1 + k * 0.36, z + 0.06, 0.32, 0.22, rng.uniform(0.24, 0.32), rng.choice(acc), "Shelf")
+    sc.box(0.08, 2.06, 1.24, 0.44, 1.48, 0.06, wood, "Shelf")
     sc.render(doc, box)
     return doc, _info("living_room", "Isometric Living Room Interior", ["living room", "sofa", "coffee table", "rug", "floor lamp", "plant"],
                       ["interior", "home", "furniture", "cozy", "apartment", "house", "decor", "room design"],
@@ -697,7 +721,7 @@ def shop(rng, W, H, pal):
     wall = rng.choice([WALL, "#FFF3E0", shade(acc[2], 0.7)])
     a1, a2 = rng.sample(acc[:3], 2)
     it = sc.box(1.0, 1.0, 0, 4.6, 2.6, 2.4, wall, "Shop")
-    sc.box(0.9, 0.9, 2.4, 4.8, 2.8, 0.25, shade(a1, -0.1), "Shop", it=it)
+    sc.box(0.9, 0.9, 2.4, 4.8, 2.8, 0.25, shade(a1, -0.1), "Shop")
     sc.on_left(it, 3.6, 1.3, 0.25, 3.6, 1.55, "#B3E5FC")      # display window
     sc.on_left(it, 3.6, 3.9, 0, 4.7, 1.6, shade(a1, -0.35))   # door
     sc.on_left(it, 3.6, 1.6, 1.85, 4.4, 2.25, "#FFFFFF")      # sign board
@@ -927,7 +951,7 @@ def cafe(rng, W, H, pal):
         sc.on_left(ct, 1.2, 0.45 + k * 0.75, 0.15, 0.95 + k * 0.75, 0.9, shade(cc, 0.05))
     m = sc.box(0.6, 0.45, 1.05, 0.8, 0.55, 0.7, "#B0BEC5", "Counter")
     sc.on_left(m, 1.0, 0.7, 1.15, 1.3, 1.55, "#37474F")
-    sc.cyl(0.95, 0.85, 1.05, 0.08, 0.14, "#FFFFFF", "Counter")
+    sc.cyl(0.95, 1.09, 1.05, 0.08, 0.14, "#FFFFFF", "Counter")
     case = sc.box(2.4, 0.5, 1.05, 1.4, 0.6, 0.5, "#E1F5FE", "Counter", top="#E1F5FE")
     for k in range(4):
         x, y = P(2.6 + k * 0.32, 0.95, 1.2)
@@ -949,7 +973,7 @@ def cafe(rng, W, H, pal):
             sc.box(u + du, v + dv - 0.2, 0, 0.05, 0.05, 0.45, "#37474F", "Chairs")
             sc.box(u + du + 0.35, v + dv + 0.15, 0, 0.05, 0.05, 0.45, "#37474F", "Chairs")
     sc.box(4.6, 0.4, 0, 0.5, 0.5, 0.5, "#FFFFFF", "Plant")
-    sc.tree(4.85, 0.65, 0.4, 1.5, rng.choice(GRASS), "bush", trunk="#6D4C41")
+    sc.tree(4.85, 0.65, 0.5, 1.5, rng.choice(GRASS), "bush", trunk="#6D4C41")
     sc.on_right(lw, 0, 2.0, 0.9, 4.6, 2.3, "#FFFFFF", "Room")
     sc.on_right(lw, 0, 2.1, 1.0, 4.5, 2.2, "#BFE6FA", "Room")
     sc.render(doc, box)

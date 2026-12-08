@@ -15,6 +15,11 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.20.1
+
+- Isometric scenes draw in the right order: things in front are no longer drawn underneath things behind them
+  (warehouse shelves, the house's trees and chimney, fences, furniture and more).
+
 ## New in 1.20
 
 - **Isometric**, a new category with 14 scenes: city block, house with garden, home office, server room / data
