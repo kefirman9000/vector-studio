@@ -634,15 +634,48 @@ def pick_today(batch_folder, k=20, progress=None):
     return dest, chosen
 
 
+def allocate(count, cats=None, seed=None):
+    """How many designs each category gets. cats is a list (even mix) or {category: weight}; weights are shared out
+    exactly (largest remainder), so 40% finance in a batch of 10 is 4 finance designs. Unknown or zero-weight
+    categories are left out."""
+    if isinstance(cats, dict):
+        w = {c: float(v) for c, v in cats.items() if c in CATEGORIES and v and float(v) > 0}
+    else:
+        w = {c: 1.0 for c in (cats or CATEGORIES) if c in CATEGORIES}
+    if not w:
+        w = {c: 1.0 for c in CATEGORIES}
+    r = random.Random(seed)
+    tot = sum(w.values())
+    exact = {c: count * v / tot for c, v in w.items()}
+    out = {c: int(x) for c, x in exact.items()}
+    left = count - sum(out.values())
+    order = sorted(w, key=lambda c: (-(exact[c] - out[c]), r.random()))
+    for c in order[:left]:
+        out[c] += 1
+    return {c: k for c, k in out.items() if k}
+
+
+def mix_summary(cats, top=4):
+    """'Finance & business 40%, Cards & invitations 20%, 6 more 40%' for a weight dict; '' for an even mix."""
+    if not isinstance(cats, dict):
+        return ""
+    w = {c: float(v) for c, v in cats.items() if c in CATEGORIES and v and float(v) > 0}
+    if not w or (len(w) == len(CATEGORIES) and len(set(w.values())) == 1):
+        return ""
+    tot = sum(w.values())
+    items = sorted(w.items(), key=lambda kv: -kv[1])
+    parts = [f"{c} {round(100 * v / tot)}%" for c, v in items[:top]]
+    if len(items) > top:
+        parts.append(f"{len(items) - top} more {round(100 * sum(v for _, v in items[top:]) / tot)}%")
+    return ", ".join(parts)
+
+
 def plan_mixed(count, mood="random", season=None, seed=None, check_history=True, out_root="output", progress=None,
                should_stop=lambda: False, rp=None, mix=False, cats=None, rand_size=False):
-    """Candidates from random categories (each in its first size preset), for "Anything" batches."""
-    cats = cats or list(CATEGORIES)
+    """Candidates from random categories (each in its first size preset), for "Anything" batches.
+    cats: a list of categories (even mix) or {category: weight} for a weighted mix."""
     r = random.Random(seed)
-    picks = {}
-    for _ in range(count):
-        c = r.choice(cats)
-        picks[c] = picks.get(c, 0) + 1
+    picks = allocate(count, cats, r.randrange(10 ** 9))
     cands = []
     for cat, k in picks.items():
         if should_stop():

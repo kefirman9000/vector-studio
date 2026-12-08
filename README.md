@@ -15,6 +15,11 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.27
+- **Category mix** (⚖ on the Batch page, in Totally random, and in Create's Anything): give each category a weight from 0 to 10 and
+  random batches are shared out exactly by those weights (4 for finance and 2 for cards makes twice as many finance designs;
+  0 leaves a category out). Quick buttons: Even, None, Business only, Print & seasonal only.
+
 ## New in 1.26
 - **Emblems & certificates** category:
   - Abstract business symbol sets (geometric marks with a placeholder company name and slogan).

@@ -299,13 +299,19 @@ class SimpleMode:
     def _simple_mod(self):
         return batch.CATEGORIES[self.s_cat.get()]
 
+    def _s_show_mix(self):
+        if getattr(self, "s_cat", None) is None or self.s_cat.get() != ANYTHING:
+            return
+        m = batch.mix_summary(self.ui.get("cat_weights"))
+        self.s_head_hint.configure(text=f"your mix: {m}" if m else f"a random one of {len(batch.CATEGORIES)} categories each time")
+
     def _simple_cat_options(self):
         """Refill the style and shape lists and show the options that only some categories have."""
         cat = self.s_cat.get()
         emo, name = next(((e, n) for e, n, c in PICKS if c == cat), ("", cat))
         self.s_head.configure(text=f"{emo}  {cat}")
         if cat == ANYTHING:        # a random category for every design: only the shared options apply
-            self.s_head_hint.configure(text=f"a random one of {len(batch.CATEGORIES)} categories each time")
+            self._s_show_mix()
             self._s_style_keys = {ANY_STYLE: None}
             self.s_style_cb.configure(values=[ANY_STYLE])
             self._s_busy_opts = True
@@ -316,6 +322,7 @@ class SimpleMode:
             self._s_busy_opts = False
             for w in self.s_extra.winfo_children():
                 w.destroy()
+            ttk.Button(self.s_extra, text="⚖ Category mix…", command=self._edit_cat_mix).pack(side="left", pady=2)
             return
         kind, mod = self._simple_mod()
         n = len([k for k in mod.STYLES if k != "festive"])
@@ -399,7 +406,9 @@ class SimpleMode:
         cat: draw from this category (Anything picks a random one unless given)."""
         cat = cat or self.s_cat.get()
         if cat == ANYTHING:
-            cat = random.choice(list(batch.CATEGORIES))
+            w = self._cat_mix() if hasattr(self, "_cat_mix") else None
+            cs = list(w or batch.CATEGORIES)
+            cat = random.choices(cs, [float(w[c]) for c in cs] if w else None)[0]
         kind, mod = batch.CATEGORIES[cat]
         hol = self.s_holiday.get()
         season = "random" if hol == RANDOM_HOLIDAY else next((k for k, s in seasons.SEASONS.items() if s["label"] == hol), None)
@@ -697,7 +706,7 @@ class SimpleMode:
         if self.s_cat.get() == ANYTHING:
             rp.place = ""
             job = lambda: batch.plan_mixed(n, s["mood"], s["season"], None, s["dedupe"], s["out"], self._progress, self.stop_flag.is_set,
-                                           rp=rp, mix=mix, rand_size=True)
+                                           rp=rp, mix=mix, cats=self._cat_mix(), rand_size=True)
         else:
             job = lambda: batch.plan(s["category"], s["styles"], n, s["W"], s["H"], s["mood"], s["season"], None, True, s["dedupe"],
                                      s["out"], self._progress, self.stop_flag.is_set, rp=rp, mix=mix)
@@ -718,7 +727,7 @@ class SimpleMode:
         mix = self.s_mixit.get()
         if self._run_bg(lambda: batch.run_mixed(n, s["mood"], s["fmt"], s["out"], True, None, self._progress, self.stop_flag.is_set,
                                                 s["dedupe"], s["season"], s["sites"], rp, s["split_icons"], False, s["formats"], mix,
-                                                rand_size=True),
+                                                cats=self._cat_mix(), rand_size=True),
                         "Making designs…"):
             self.s_status.configure(text=f"Making {n} designs from random categories… you can keep browsing meanwhile.")
 

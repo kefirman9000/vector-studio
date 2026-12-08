@@ -513,6 +513,12 @@ class App(SimpleMode, tk.Tk):
                 ("📐 Random sizes: landscape, square or portrait per design", self.rand_size, None),
                 ("🗂 Random categories: each design from any category (ignores What to make)", self.random_cats, None)):
             ttk.Checkbutton(f, text=txt, variable=var, command=cmd).pack(anchor="w", pady=1)
+        mr = ttk.Frame(f)
+        mr.pack(fill="x", pady=(4, 0))
+        ttk.Button(mr, text="⚖ Category mix…", command=self._edit_cat_mix).pack(side="left")
+        self.mix_lbl = ttk.Label(mr, text="", style="Hint.TLabel", wraplength=260)
+        self.mix_lbl.pack(side="left", padx=8)
+        self._show_cat_mix()
         ttk.Label(f, text="Random holidays: pick one of the 🎲 options under Season or holiday. Random colors: Palette mood "
                           "'random'. Or press 🎲 Totally random batch below for all of it at once.",
                   style="Hint.TLabel", wraplength=360).pack(anchor="w", pady=(2, 0))
@@ -1576,7 +1582,7 @@ class App(SimpleMode, tk.Tk):
         if s.get("random_cats"):
             self._run_bg(lambda: batch.plan_mixed(s["count"], s["mood"], s["season"], s["seed"], s["dedupe"], s["out"], self._progress,
                                                   self.stop_flag.is_set, rp=s["params"], mix=s.get("mix_it_up", False),
-                                                  rand_size=s.get("rand_size", False)), "Making candidates...")
+                                                  cats=self._cat_mix(), rand_size=s.get("rand_size", False)), "Making candidates...")
             self._pending_export = s
             return
         self._run_bg(lambda: batch.plan(s["category"], s["styles"], s["count"], s["W"], s["H"], s["mood"], s["season"],
@@ -1584,6 +1590,82 @@ class App(SimpleMode, tk.Tk):
                                         rp=s["params"], mix=s.get("mix_it_up", False), rand_size=s.get("rand_size", False)),
                      "Making candidates...")
         self._pending_export = s
+
+    # ---------------------------------------------------------------- weighted category mix
+    def _cat_mix(self):
+        """The saved {category: weight} mix, or None when it is unset or even (every category alike)."""
+        w = self.ui.get("cat_weights")
+        return w if batch.mix_summary(w) else None
+
+    def _show_cat_mix(self):
+        if getattr(self, "mix_lbl", None):
+            self.mix_lbl.configure(text=batch.mix_summary(self.ui.get("cat_weights")) or "Even mix of every category")
+
+    def _edit_cat_mix(self, after=None, parent=None):
+        """Sliders 0-10 per category; the batch is shared out by these weights."""
+        win = tk.Toplevel(parent or self)
+        win.title("Category mix")
+        win.transient(parent or self)
+        win.geometry("560x640")
+        top = ttk.Frame(win, padding=(14, 12, 14, 4))
+        top.pack(fill="x")
+        ttk.Label(top, text="⚖ Category mix", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(top, text="Random-category batches are shared out by these weights: 4 for finance and 2 for cards makes twice as "
+                            "many finance designs. 0 leaves a category out.", style="Hint.TLabel", wraplength=520).pack(anchor="w", pady=(2, 6))
+        pr = ttk.Frame(top)
+        pr.pack(fill="x")
+        sf = ScrollFrame(win)
+        sf.pack(fill="both", expand=True, padx=8)
+        saved = self.ui.get("cat_weights") or {}
+        vars_, pcts = {}, {}
+
+        def refresh(*_):
+            vals = {c: max(0, int(round(float(v.get())))) for c, v in vars_.items()}
+            tot = sum(vals.values()) or 1
+            for c, l in pcts.items():
+                l.configure(text=f"{round(100 * vals[c] / tot)}%" if vals[c] else "off")
+        for i, c in enumerate(batch.CATEGORIES):
+            v = tk.DoubleVar(value=float(saved.get(c, 1)) if saved else 1.0)
+            vars_[c] = v
+            ttk.Label(sf.body, text=c).grid(row=i, column=0, sticky="w", padx=(4, 8), pady=1)
+            sc = ttk.Scale(sf.body, from_=0, to=10, variable=v, length=230,
+                           command=lambda val, v=v: (v.set(round(float(val))), refresh()))
+            sc.grid(row=i, column=1, sticky="ew", pady=1)
+            pcts[c] = ttk.Label(sf.body, text="", width=6)
+            pcts[c].grid(row=i, column=2, sticky="e", padx=6)
+        sf.body.columnconfigure(1, weight=1)
+
+        def set_all(x, only=None):
+            for c, v in vars_.items():
+                v.set(x if only is None or c in only else 0)
+            refresh()
+        groups = {"Business": ["Finance & business", "Tech & digital", "Cybersecurity", "AI & futuristic", "Infographic elements",
+                               "Icon sets", "Isometric", "Emblems & certificates"],
+                  "Print & seasonal": ["Calendars", "Planners & lists", "Cards & invitations", "Seamless patterns",
+                                       "Collections & stickers", "Badges, frames, dividers"]}
+        ttk.Button(pr, text="Even", command=lambda: set_all(1)).pack(side="left")
+        ttk.Button(pr, text="None", command=lambda: set_all(0)).pack(side="left", padx=4)
+        for name, cs in groups.items():
+            ttk.Button(pr, text=name + " only", command=lambda cs=cs: set_all(5, cs)).pack(side="left", padx=4)
+        refresh()
+        br = ttk.Frame(win, padding=(14, 8))
+        br.pack(fill="x")
+
+        def save():
+            vals = {c: int(round(float(v.get()))) for c, v in vars_.items()}
+            if not any(vals.values()):
+                messagebox.showinfo(APP_TITLE, "Give at least one category a weight above 0.", parent=win)
+                return
+            self.ui["cat_weights"] = vals
+            jobs._save("ui.json", self.ui)
+            self._show_cat_mix()
+            if hasattr(self, "_s_show_mix"):
+                self._s_show_mix()
+            win.destroy()
+            if after:
+                after()
+        ttk.Button(br, text="Save mix", style="Accent.TButton", command=save).pack(side="right")
+        ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right", padx=6)
 
     def _random_batch(self):
         """Everything random: categories, styles, sizes and aspect ratios, colors, holidays on some, mix it up."""
@@ -1604,6 +1686,18 @@ class App(SimpleMode, tk.Tk):
         ttk.Label(row, text="How many").pack(side="left")
         ttk.Spinbox(row, from_=1, to=1000, textvariable=n, width=7).pack(side="left", padx=8)
         ttk.Checkbutton(f, text="Holidays on some designs", variable=hol).pack(anchor="w", pady=(8, 0))
+        use_mix = tk.BooleanVar(value=bool(self._cat_mix()))
+        mrow = ttk.Frame(f)
+        mrow.pack(anchor="w", pady=(4, 0))
+        ttk.Checkbutton(mrow, text="Use my category mix", variable=use_mix).pack(side="left")
+        mlbl = ttk.Label(f, text=batch.mix_summary(self.ui.get("cat_weights")) or "Even mix of every category",
+                         style="Hint.TLabel", wraplength=420)
+
+        def edit_mix():
+            self._edit_cat_mix(after=lambda: (mlbl.configure(text=batch.mix_summary(self.ui.get("cat_weights")) or "Even mix of every category"),
+                                              use_mix.set(bool(self._cat_mix()))), parent=win)
+        ttk.Button(mrow, text="⚖ Edit…", command=edit_mix).pack(side="left", padx=8)
+        mlbl.pack(anchor="w")
         br = ttk.Frame(f)
         br.pack(fill="x", pady=(14, 0))
 
@@ -1621,6 +1715,7 @@ class App(SimpleMode, tk.Tk):
             os.makedirs(s["out"], exist_ok=True)
             season = "some" if hol.get() else None
             rp = params.RenderParams()
+            cats = self._cat_mix() if use_mix.get() else None
             self.pb["maximum"], self.pb["value"] = k, 0
             if review:
                 self.cands = []
@@ -1628,13 +1723,13 @@ class App(SimpleMode, tk.Tk):
                 self.nb.select(self.tab_review)
                 self._log(f"Making {k} totally random candidates...")
                 self._run_bg(lambda: batch.plan_mixed(k, "random", season, None, s["dedupe"], s["out"], self._progress,
-                                                      self.stop_flag.is_set, rp=rp, mix=True, rand_size=True), "Making candidates...")
+                                                      self.stop_flag.is_set, rp=rp, mix=True, cats=cats, rand_size=True), "Making candidates...")
                 self._pending_export = s
             else:
                 self._log(f"Making a totally random batch of {k}...")
                 self._run_bg(lambda: batch.run_mixed(k, "random", s["fmt"], s["out"], s["embed"], None, self._progress,
                                                      self.stop_flag.is_set, s["dedupe"], season, s["sites"], rp, s["split_icons"],
-                                                     False, s["formats"], True, None, True), "Generating...")
+                                                     False, s["formats"], True, cats, True), "Generating...")
         ttk.Button(br, text="⚡ Generate now", style="Accent.TButton", command=lambda: go(False)).pack(side="right")
         ttk.Button(br, text="✅ Review first", command=lambda: go(True)).pack(side="right", padx=6)
         ttk.Button(br, text="Cancel", command=win.destroy).pack(side="left")
@@ -1664,7 +1759,7 @@ class App(SimpleMode, tk.Tk):
             return batch.run_mixed(s["count"], s["mood"], s["fmt"], s["out"], s["embed"], s["seed"], self._progress, self.stop_flag.is_set,
                                    s["dedupe"], s["season"], s["sites"], params.RenderParams.from_dict(s["params"]),
                                    s.get("split_icons", True), s.get("swatches", False), s.get("formats"), s.get("mix_it_up", False),
-                                   rand_size=s.get("rand_size", False))
+                                   cats=self._cat_mix(), rand_size=s.get("rand_size", False))
         return batch.run(s["category"], s["styles"], s["count"], s["W"], s["H"], s["mood"], s["fmt"], s["out"], s["embed"],
                          s["seed"], self._progress, self.stop_flag.is_set, s["dedupe"], s["season"], s["spread"],
                          s["sites"], s["params"], s.get("split_icons", True), s.get("swatches", False), s.get("formats"),
