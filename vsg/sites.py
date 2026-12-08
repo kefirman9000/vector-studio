@@ -101,7 +101,7 @@ def dt_categories(info):
     if season:
         cats.append(DT_SEASON.get(season, 202))
     elif kind == "calendar" and info.get("countdown"):
-        cats.append({"advent": 190, "ramadan": 205, "hanukkah": 208, "lent": 193}.get(style, 202))
+        cats.append({"advent": 190, "ramadan": 205, "hanukkah": 208, "lent": 193, "diwali": 203, "lunar_new_year": 204}.get(style, 202))
     elif info.get("tech"):
         cats.append(106)
     elif "finance" in " ".join(info.get("tags", [])) or info.get("theme") in ("finance", "money and banking", "crypto", "investing"):

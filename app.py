@@ -25,7 +25,8 @@ from simple_ui import SimpleMode
 
 APP_TITLE = f"Vector Studio {__version__}"
 NO_SEASON = "None (evergreen)"
-SEASON_LABELS = {s["label"]: k for k, s in seasons.SEASONS.items()}
+RANDOM_HOLIDAY = "🎲 Random holiday (a different one each design)"
+SEASON_LABELS = {RANDOM_HOLIDAY: "random", **{s["label"]: k for k, s in seasons.SEASONS.items()}}
 TILE = 180
 KEEP, DROP = "#2fbf71", "#e5484d"
 SIZE_CLASS = {"background": "large_digital", "infographic": "large_digital"}
@@ -128,6 +129,7 @@ class App(SimpleMode, tk.Tk):
         self.fmt = tk.StringVar(value="eps")
         self.embed = tk.BooleanVar(value=True)
         self.spread = tk.BooleanVar(value=True)
+        self.mix_it_up = tk.BooleanVar(value=self.ui.get("mix_it_up", True))
         self.dedupe = tk.BooleanVar(value=True)
         self.split_icons = tk.BooleanVar(value=True)
         self.swatches = tk.BooleanVar(value=False)
@@ -306,9 +308,10 @@ class App(SimpleMode, tk.Tk):
             b.pack(side="left")
             self.mode_btns[val] = b
         self._mark_mode()
-        ttk.Button(bar, text="◐", width=3, command=self._toggle_theme).pack(side="right")
-        ttk.Button(bar, text="❓ Help", command=self._help).pack(side="right", padx=6)
-        ttk.Button(bar, text="⟳ Updates", command=self._check_updates).pack(side="right")
+        self.upd_btn = ttk.Button(bar, text="⟳ Check for updates", command=self._check_updates)
+        self.upd_btn.pack(side="right")                       # top-right corner, both modes
+        ttk.Button(bar, text="◐", width=3, command=self._toggle_theme).pack(side="right", padx=6)
+        ttk.Button(bar, text="❓ Help", command=self._help).pack(side="right")
         self.banner = self.s_banner = ttk.Label(bar, text="", style="Good.TLabel", cursor="hand2", font=("Segoe UI Semibold", 10))
         self.banner.pack(side="right", padx=14)
         self.banner.bind("<Button-1>", lambda e: self._check_updates())
@@ -625,6 +628,8 @@ class App(SimpleMode, tk.Tk):
         self._section(f, "Options")
         ttk.Checkbutton(f, text="Embed title + keywords in files", variable=self.embed).pack(anchor="w")
         ttk.Checkbutton(f, text="Spread styles and palettes evenly", variable=self.spread).pack(anchor="w")
+        ttk.Checkbutton(f, text="🎲 Mix it up: vary size, detail, layout and background per design (only settings left at default)",
+                        variable=self.mix_it_up, command=lambda: self.ui.__setitem__("mix_it_up", self.mix_it_up.get())).pack(anchor="w")
         ttk.Checkbutton(f, text="Skip near-duplicates (incl. past batches)", variable=self.dedupe).pack(anchor="w")
         ttk.Checkbutton(f, text="Icon sets: also save every icon as its own file", variable=self.split_icons).pack(anchor="w")
         ttk.Label(f, text="Single icons are sold separately (more files from each sheet).", style="Hint.TLabel").pack(anchor="w")
@@ -935,7 +940,7 @@ class App(SimpleMode, tk.Tk):
                 "season": SEASON_LABELS.get(self.season.get()), "season_label": self.season.get() if self.season.get() != NO_SEASON else "",
                 "mood": self.mood.get(), "count": n, "W": W, "H": H, "params": self._rp().to_dict(),
                 "sites": [s for s, v in self.site_vars.items() if v.get()] or ["adobe"], "fmt": self.fmt.get(),
-                "embed": self.embed.get(), "spread": self.spread.get(), "dedupe": self.dedupe.get(),
+                "embed": self.embed.get(), "spread": self.spread.get(), "dedupe": self.dedupe.get(), "mix_it_up": self.mix_it_up.get(),
                 "split_icons": self.split_icons.get(), "swatches": self.swatches.get(), "formats": self.formats(),
                 "out": self.out.get().strip() or default_out(), "seed": int(seed) if seed.isdigit() else None}
 
@@ -966,6 +971,7 @@ class App(SimpleMode, tk.Tk):
         self.fmt.set(s.get("fmt", "eps"))
         self.embed.set(s.get("embed", True))
         self.spread.set(s.get("spread", True))
+        self.mix_it_up.set(s.get("mix_it_up", self.mix_it_up.get()))
         self.dedupe.set(s.get("dedupe", True))
         self.split_icons.set(s.get("split_icons", True))
         self.swatches.set(s.get("swatches", False))
@@ -1444,7 +1450,7 @@ class App(SimpleMode, tk.Tk):
         self._log(f"Making {s['count']} candidates: {s['category']} ({s['season_label'] or 'evergreen'})...")
         self._run_bg(lambda: batch.plan(s["category"], s["styles"], s["count"], s["W"], s["H"], s["mood"], s["season"],
                                         s["seed"], s["spread"], s["dedupe"], s["out"], self._progress, self.stop_flag.is_set,
-                                        rp=s["params"]), "Making candidates...")
+                                        rp=s["params"], mix=s.get("mix_it_up", False)), "Making candidates...")
         self._pending_export = s
 
     def _export_kept(self):
@@ -1470,7 +1476,8 @@ class App(SimpleMode, tk.Tk):
     def _run_settings(self, s):
         return batch.run(s["category"], s["styles"], s["count"], s["W"], s["H"], s["mood"], s["fmt"], s["out"], s["embed"],
                          s["seed"], self._progress, self.stop_flag.is_set, s["dedupe"], s["season"], s["spread"],
-                         s["sites"], s["params"], s.get("split_icons", True), s.get("swatches", False), s.get("formats"))
+                         s["sites"], s["params"], s.get("split_icons", True), s.get("swatches", False), s.get("formats"),
+                         mix=s.get("mix_it_up", False))
 
     def _pick_today(self):
         start = self.last_folder if self.last_folder and os.path.isdir(self.last_folder) else self.out.get()
@@ -1869,8 +1876,8 @@ class App(SimpleMode, tk.Tk):
                          "and installed copies will offer it.") if info.get("none_published") else ""
                 messagebox.showinfo(APP_TITLE, f"You're on the latest version ({__version__}).{extra}")
             return
-        self.banner.configure(text=f"⬆ Update available: {info['latest']} (you have {__version__}) - click to install")
-        self.s_banner.configure(text=f"⬆ Update {info['latest']} available - click to install")
+        self.banner.configure(text=f"New version {info['latest']} is out")
+        self.upd_btn.configure(text=f"⬆ Update to {info['latest']}", style="Accent.TButton")
         if silent:
             return
         notes = (info["notes"] or "").strip()[:800]

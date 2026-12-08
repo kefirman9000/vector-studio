@@ -15,6 +15,25 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.21
+
+- **Planners & lists**, a new category: to-do list, grocery list, habit tracker, weekly meal planner, monthly
+  budget, weekly and daily planners, reading log, water tracker, workout log and cleaning schedule. Each page
+  picks a look (minimalist, pastel, modern, boho, cute), header, checkbox and line style, so they vary.
+- **More calendars:** academic year (August to July), moon phase calendar (every day's moon for the year),
+  undated monthly planner, Diwali countdown and Lunar New Year (15 days).
+- **More isometric:** farm, hospital and school scenes, and isometric icon sets.
+- **Colors don't change the design any more.** In Simple mode, changing Colors, Shape, Holiday, Background,
+  Detail or Size redraws the same design; only Style picks a new one. After 👍 Keep on a design you recolored,
+  it stays on that design with new colors, so you can keep several color versions (see "After Keep").
+- **More options and variety:** Background (light, white, dark), Detail and Shape size in Simple mode, and
+  🎲 Mix it up (Simple and Advanced), which varies size, detail, layout and background on every new design and
+  in batches. The Background choice now works on every style, not just some.
+- **🎲 Random holiday:** a different holiday for every design.
+- **Updates:** the update button sits in the top-right corner in both modes and turns into
+  "⬆ Update to …" when a new version is out.
+- No two designs in one batch get the same title.
+
 ## New in 1.20.1
 
 - Isometric scenes draw in the right order: things in front are no longer drawn underneath things behind them

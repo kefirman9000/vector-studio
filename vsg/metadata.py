@@ -34,6 +34,9 @@ GENERIC = {
     "calendar": ["calendar", "planner", "template", "printable", "schedule", "organizer", "date", "days", "month",
                  "week", "year", "agenda", "office", "desk calendar", "wall calendar", "event", "reminder", "time",
                  "vector", "design", "layout", "print", "page", "grid", "plan", "diary", "numbers", "simple"],
+    "planner": ["planner", "printable", "template", "organizer", "checklist", "list", "page", "worksheet", "journal",
+                "productivity", "notes", "schedule", "routine", "goals", "self care", "minimalist", "a4", "letter size",
+                "stationery", "notebook", "bullet journal", "organization", "home", "office", "vector", "layout", "print", "design"],
     "ornament": ["vector", "illustration", "design element", "decorative", "ornament", "isolated", "graphic",
                  "template", "copy space", "classic", "elegant", "label", "emblem", "badge", "sticker",
                  "certificate", "stamp", "retro", "vintage", "premium", "quality", "award", "seal", "decoration",
@@ -48,6 +51,7 @@ USES = {
     "infographic": ["Presentation", "Business Report", "Workflow", "Web Design", "Annual Report"],
     "ornament": ["Labels", "Stickers", "Invitations", "Certificates", "Greeting Cards", "Packaging"],
     "calendar": ["Office", "Home", "School", "Printing", "Planning"],
+    "planner": ["Home", "Office", "Printing", "Bullet Journal", "Students", "Family"],
 }
 USE_HINTS = [   # (whole tags / motifs / subject words, uses to put first); the best-matching row wins
     ({"subway map", "metro map", "transit lines", "public transport", "city transit", "railway", "train"}, ["Transport Infographic", "City Guide", "Travel Brochure"]),
@@ -71,7 +75,7 @@ USE_HINTS = [   # (whole tags / motifs / subject words, uses to put first); the 
 ]
 LAYOUT_WORD = {"tossed": "Tossed", "grid": "Grid", "brick": "Staggered", "halfdrop": "Half Drop", "rows": "Rows",
                "tilted": "Diagonal", "ditsy": "Ditsy"}
-ACRONYMS = {"Ui": "UI", "Ux": "UX", "Ai": "AI", "Abc": "ABC", "Dna": "DNA", "3d": "3D", "Led": "LED", "2d": "2D", "Diy": "DIY",
+ACRONYMS = {"Ui": "UI", "Ux": "UX", "Ai": "AI", "Abc": "ABC", "Dna": "DNA", "3d": "3D", "Led": "LED", "To-do": "To-Do", "2d": "2D", "Diy": "DIY",
             "Lp": "LP", "Dj": "DJ", "Cpu": "CPU", "Rpg": "RPG", "Vr": "VR", "Usa": "USA", "Uk": "UK", "Eu": "EU",
             "Kpi": "KPI", "Qr": "QR", "Nft": "NFT", "Usa": "USA", "Gps": "GPS", "Ui/ux": "UI/UX",
             "Valentine'S": "Valentine's", "Al-adha": "al-Adha"}
@@ -135,7 +139,7 @@ def _uses(kind, info, rng, subject, motifs):
             first = best[1][:]
         elif "isometric" in words:
             first = rng.sample(["Landing Page", "Presentation", "Website Header", "App Onboarding Screen"], 2)
-    rest = USES[kind][:]
+    rest = USES["planner" if info.get("planner") else kind][:]
     rng.shuffle(rest)
     out = []
     sw = {w for w in subject.lower().split() if len(w) > 3}
@@ -228,7 +232,10 @@ def build(info, rng):
     def with_cs(withm):
         return withm + (cs_txt.replace(" with ", " and ", 1) if withm else cs_txt)
 
-    if kind == "calendar":
+    if info.get("title_parts"):        # the design wrote its own title (planners, special calendars)
+        title, shorts, desc = info["title_parts"]
+        short = _fit(shorts)
+    elif kind == "calendar":
         year = info.get("year")
         st = info.get("style", "")
         ws = info.get("week_start")
@@ -246,8 +253,10 @@ def build(info, rng):
         else:
             n = info.get("countdown")
             what = {"advent": f"Christmas Countdown with {n} Numbered Doors", "ramadan": f"Islamic Fasting Planner with {n} Days, Crescent Moon and Lanterns",
-                    "hanukkah": f"Festival of Lights Countdown with {n} Nights and Menorah Candles", "lent": f"Easter Countdown with {n} Days of Prayer and Fasting"}[st]
-            title = f"{core} Template, {what}, Printable Vector Design"
+                    "hanukkah": f"Festival of Lights Countdown with {n} Nights and Menorah Candles", "lent": f"Easter Countdown with {n} Days of Prayer and Fasting",
+                    "diwali": f"Festival of Lights Countdown with {n} Days, Diyas and Rangoli",
+                    "lunar_new_year": f"Spring Festival Countdown with {n} Days, Red Lanterns and Firecrackers"}[st]
+            title = f"{core} Template, {what}, Printable Vector Design " + rng.choice(["for Home and Classroom", "for Families and Kids", "for Schools and Communities", "to Print at Home", "for Kids Activities"])
             short = _fit([f"{core} Template with {n} {'Doors' if st == 'advent' else 'Nights' if st == 'hanukkah' else 'Days'}", f"{core} Template", core])
             desc = f"{core} template: {what.lower()}. Printable vector countdown calendar for families, schools and communities."
     elif kind == "infographic":
@@ -357,6 +366,13 @@ def build(info, rng):
     desc = desc[:1].upper() + desc[1:]
 
     # ---- keywords: most specific first (Adobe weighs the first 10 most)
+    if kind == "calendar" and col_txt and bgname and bgname.lower() not in col_txt.lower():
+        col_txt = f"{col_txt} and {bgname.title()}"
+    if kind == "calendar" and col_txt and col_txt not in title:     # colors keep same-type pages from sharing a title
+        if "Printable Vector" in title:
+            title = title.replace("Printable Vector", f"{col_txt} Printable Vector", 1)
+        elif ", Vector " in title:
+            title = title.replace(", Vector ", f", {col_txt} Vector ", 1)
     ordered = []
     skw = []
     if season:
@@ -394,7 +410,7 @@ def build(info, rng):
             ordered += [f"{cnames[0]} {noun}"]
     if kind != "icons":
         ordered += cnames[:2] + ([bgname] if bgname and kind in ("background", "pattern") else [])
-    generic = [g for g in GENERIC[kind] if not (info.get("themed") and g == "abstract")]
+    generic = [g for g in GENERIC["planner" if info.get("planner") else kind] if not (info.get("themed") and g == "abstract")]
     if kind == "background" and not cs_txt and style != "festive":
         generic = [g for g in generic if g != "copy space"]
     rng.shuffle(generic)

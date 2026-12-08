@@ -982,6 +982,301 @@ def cafe(rng, W, H, pal):
                       [cc, wall], bg, ss=("Interiors", "Food and Drink"))
 
 
+# ==================================================================== more scenes
+def farm(rng, W, H, pal):
+    bg, acc = _colors(rng, pal, 0.1)
+    doc, box = _frame(W, H, bg)
+    sc = Scene()
+    grass = rng.choice(GRASS)
+    g = _slab(sc, 9, 8, grass, 0.5, side="#8D6E63")
+    soil = rng.choice(["#A1887F", "#8D6E63", "#BCAAA4"])
+    crop = rng.choice(["#7CB342", "#C0CA33", "#FBC02D", "#558B2F"])
+    for (u0, v0, u1, v1) in ((0.3, 4.6, 4.3, 7.7), (4.8, 5.2, 8.7, 7.7)):      # two fields with crop rows
+        sc.on_top(g, 0.001, u0, v0, u1, v1, soil, "Fields")
+        k = u0 + 0.25
+        while k < u1 - 0.15:
+            sc.on_top(g, 0.002, k, v0 + 0.15, k + 0.18, v1 - 0.15, crop, "Fields")
+            k += 0.45
+    red = rng.choice(["#C62828", "#B71C1C", "#D84315", acc[0]])
+    barn = sc.box(0.8, 0.8, 0, 2.6, 2.2, 1.6, red, "Barn")
+    sc.gable(0.8, 0.8, 1.6, 2.6, 2.2, 1.1, rng.choice(["#5D4037", "#455A64", "#ECEFF1"]), "v", it=barn, end=shade(red, -0.05))
+    dx = 1.55
+    sc.on_left(barn, 3.0, dx, 0, dx + 1.1, 1.2, "#FFFFFF")
+    sc.on_left(barn, 3.0, dx + 0.08, 0.06, dx + 1.02, 1.14, shade(red, -0.2))
+    sc.quad(barn, [(dx + 0.1, 3.0, 0.08), (dx + 0.2, 3.0, 0.08), (dx + 1.0, 3.0, 1.06), (dx + 0.9, 3.0, 1.06)], "#FFFFFF")
+    sc.quad(barn, [(dx + 0.9, 3.0, 0.08), (dx + 1.0, 3.0, 0.08), (dx + 0.2, 3.0, 1.06), (dx + 0.1, 3.0, 1.06)], "#FFFFFF")
+    sc.on_right(barn, 3.4, 1.4, 0.9, 2.2, 1.35, "#FFFFFF")
+    silo = sc.cyl(4.1, 1.6, 0, 0.55, 2.8, "#B0BEC5", "Silo", top="#CFD8DC")
+    x, y = P(4.1, 1.6, 2.8)
+    silo.add("Silo", Shape(ellipse(x, y - 0.22, 0.55 * math.sqrt(2) * C30, 0.5), fill=shade(red, -0.15)))
+    # tractor
+    tc = rng.choice(["#43A047", "#E53935", "#1E88E5"])
+    tr = sc.box(5.6, 3.3, 0.25, 1.0, 0.6, 0.45, tc, "Tractor")
+    sc.box(6.15, 3.35, 0.7, 0.45, 0.5, 0.45, tc, "Tractor", it=tr)
+    sc.on_left(tr, 3.9, 6.2, 0.76, 6.55, 1.08, "#B3E5FC")
+    for (u, v, r) in ((5.75, 3.95, 0.16), (6.45, 3.95, 0.25)):
+        xx, yy = P(u, v, r)
+        tr.add("Tractor", Shape(ellipse(xx, yy, r * 0.75, r * 1.0), fill="#263238"))
+        tr.add("Tractor", Shape(ellipse(xx, yy, r * 0.32, r * 0.42), fill="#FDD835"))
+    # hay bales, fence, trees
+    for (u, v) in ((4.6, 3.2), (5.15, 3.3), (7.3, 1.2)):
+        sc.cyl(u, v, 0, 0.25, 0.35, "#E6C35C", "Hay", top="#F3DA8A")
+    for k in range(17):
+        sc.box(k * 0.5 + 0.1, 7.85, 0, 0.07, 0.07, 0.4, "#FFFFFF", "Fence")
+    sc.box(0.1, 7.93, 0.25, 8.5, 0.04, 0.06, "#FFFFFF", "Fence")
+    for (u, v) in ((6.3, 0.6), (7.6, 2.3), (8.3, 0.7), (0.4, 3.6)):
+        sc.tree(u, v, 0, rng.uniform(1.0, 1.5), rng.choice(GRASS + ["#2E7D32"]), rng.choice(["round", "pine"]))
+    if luminance(bg) > 0.3:
+        _clouds(sc, rng, 3, shade(bg, 0.55))
+    sc.render(doc, box)
+    return doc, _info("farm", "Isometric Farm with Red Barn and Tractor", ["red barn", "silo", "tractor", "crop fields", "hay bales", "fence"],
+                      ["farm", "agriculture", "farming", "countryside", "rural", "harvest", "village", "organic"],
+                      [red, grass], bg, ss=("Nature", "Buildings/Landmarks"))
+
+
+def _cross(sc, it, face, a, b, z0, z1, col):
+    """A medical cross on a +v ('left') or +u ('right') face, centred in [a, b] x [z0, z1]."""
+    c, cz = (a + b) / 2, (z0 + z1) / 2
+    w, t = (b - a) / 2, (b - a) / 6
+    rects = [(c - t, cz - w, c + t, cz + w), (c - w, cz - t, c + w, cz + t)]
+    for (x0, zz0, x1, zz1) in rects:
+        if face[0] == "left":
+            sc.on_left(it, face[1], x0, zz0, x1, zz1, col)
+        else:
+            sc.on_right(it, face[1], x0, zz0, x1, zz1, col)
+
+
+def hospital(rng, W, H, pal):
+    bg, acc = _colors(rng, pal, 0.15)
+    doc, box = _frame(W, H, bg)
+    sc = Scene()
+    g = _slab(sc, 9, 8, "#CFD8DC", 0.45, side="#90A4AE")
+    for k in range(6):                         # parking spaces
+        sc.on_top(g, 0.001, 0.4 + k * 0.9, 6.3, 0.45 + k * 0.9, 7.6, "#FFFFFF", "Ground")
+    sc.on_top(g, 0.001, 0.4, 7.55, 5.85, 7.6, "#FFFFFF", "Ground")
+    wall = rng.choice(["#FFFFFF", "#F1F5F9", "#E3F2FD"])
+    glass = rng.choice(["#90CAF9", "#81D4FA", "#B3E5FC"])
+    main = sc.box(1.0, 1.0, 0, 4.2, 3.0, 3.6, wall, "Hospital")
+    sc.windows(main, 1.0, 1.0, 0.6, 4.2, 3.0, 3.0, glass, rows=4, cols_u=6, cols_v=4, gap=0.16)
+    sc.box(1.0, 1.0, 3.6, 4.2, 3.0, 0.15, shade(wall, -0.12), "Hospital", it=main)
+    wing = sc.box(5.2, 1.6, 0, 2.6, 2.4, 2.0, wall, "Hospital")
+    sc.windows(wing, 5.2, 1.6, 0.5, 2.6, 2.4, 1.5, glass, rows=2, cols_u=4, cols_v=3, gap=0.16)
+    red = "#E53935"
+    sc.on_left(main, 4.0, 2.3, 0, 3.9, 0.55, shade(glass, -0.15))        # entrance doors
+    can = sc.box(2.1, 4.0, 0.6, 2.0, 0.7, 0.12, shade(wall, -0.08), "Hospital")
+    sc.box(2.15, 4.6, 0, 0.08, 0.08, 0.6, "#B0BEC5", "Hospital")
+    sc.box(3.97, 4.6, 0, 0.08, 0.08, 0.6, "#B0BEC5", "Hospital")
+    sg = sc.box(2.6, 4.0, 2.6, 1.0, 0.05, 0.9, "#FFFFFF", "Sign")
+    _cross(sc, sg, ("left", 4.05), 2.75, 3.45, 2.65, 3.45, red)
+    sc.on_top(main, 3.751, 2.2, 1.6, 3.9, 3.3, "#78909C", "Roof")          # helipad
+    hx, hy = P(3.05, 2.45, 3.752)
+    main.add("Roof", Shape(ellipse(hx, hy, 0.75, 0.43), stroke="#FFFFFF", width=0.06))
+    for (x0, v0, x1, v1) in ((2.75, 2.05, 2.9, 2.85), (3.2, 2.05, 3.35, 2.85), (2.9, 2.38, 3.2, 2.52)):
+        sc.on_top(main, 3.753, x0, v0, x1, v1, "#FFFFFF", "Roof")
+    # ambulance
+    amb = sc.box(6.2, 4.9, 0.12, 1.5, 0.7, 0.75, "#FFFFFF", "Ambulance")
+    cab = sc.box(7.7, 4.9, 0.12, 0.55, 0.7, 0.55, "#FFFFFF", "Ambulance")
+    sc.on_left(amb, 5.6, 6.2, 0.35, 7.7, 0.45, red)
+    _cross(sc, amb, ("left", 5.6), 6.7, 7.2, 0.5, 0.82, red)
+    sc.on_right(cab, 8.25, 5.0, 0.38, 5.5, 0.62, "#B3E5FC")
+    sc.box(7.7, 5.15, 0.67, 0.2, 0.2, 0.1, "#1E88E5", "Ambulance")
+    for (u, v) in ((0.4, 0.5), (8.4, 0.6), (8.4, 3.9), (0.4, 5.3)):
+        sc.tree(u, v, 0, rng.uniform(1.0, 1.4), rng.choice(GRASS), "round")
+    sc.render(doc, box)
+    return doc, _info("hospital", "Isometric Hospital Building with Ambulance", ["hospital building", "ambulance", "red cross", "helipad", "parking"],
+                      ["hospital", "healthcare", "medical", "clinic", "emergency", "health care", "medicine", "doctor"],
+                      [red, glass], bg, ss=("Healthcare/Medical", "Buildings/Landmarks"))
+
+
+def school(rng, W, H, pal):
+    bg, acc = _colors(rng, pal, 0.1)
+    doc, box = _frame(W, H, bg)
+    sc = Scene()
+    grass = rng.choice(GRASS)
+    g = _slab(sc, 9, 8, grass, 0.45, side="#8D6E63")
+    sc.on_top(g, 0.001, 0, 5.4, 9, 6.4, ROAD, "Ground")
+    for k in range(18):
+        sc.on_top(g, 0.002, k * 0.5 + 0.1, 5.87, k * 0.5 + 0.32, 5.93, "#FFFFFF", "Ground")
+    brick = rng.choice(["#C0573E", "#B5654A", "#E8D5B5", shade(acc[1], 0.4)])
+    trim = "#FFFFFF"
+    sch = sc.box(0.8, 1.0, 0, 5.0, 2.4, 1.9, brick, "School")
+    sc.windows(sch, 0.8, 1.0, 0.2, 5.0, 2.4, 1.6, "#B3E5FC", rows=2, cols_u=7, cols_v=3, gap=0.2)
+    sc.box(0.75, 0.95, 1.9, 5.1, 2.5, 0.12, trim, "School", it=sch)
+    tw = sc.box(2.75, 3.45, 0, 1.1, 1.0, 3.0, brick, "School")      # entrance tower in front of the building
+    sc.on_left(tw, 4.45, 2.95, 0, 3.65, 0.9, shade(brick, -0.35))         # front doors
+    cx, cy = P(3.3, 4.45, 2.4)
+    tw.add("School", Shape(ellipse(cx, cy, 0.3, 0.33), fill="#FFFFFF"))
+    tw.add("School", Shape(polygon([(cx, cy), (cx, cy - 0.24), (cx + 0.03, cy - 0.24), (cx + 0.03, cy)]), fill="#37474F"))
+    tw.add("School", Shape(polygon([(cx, cy - 0.02), (cx + 0.18, cy + 0.08), (cx + 0.17, cy + 0.11), (cx, cy + 0.02)]), fill="#37474F"))
+    roof_c = rng.choice([acc[0], "#455A64", "#1565C0"])
+    pr = sc.item(2.7, 3.4, 3.0, 3.9, 4.5, 3.9)                          # pyramid roof on the tower
+    a, b, c_, d = (2.7, 3.4), (3.9, 3.4), (3.9, 4.5), (2.7, 4.5)
+    apex = (3.3, 3.95, 3.9)
+    sc.quad(pr, [(a[0], a[1], 3.0), (b[0], b[1], 3.0), apex], shade(roof_c, 0.1), "Roofs")
+    sc.quad(pr, [(d[0], d[1], 3.0), (a[0], a[1], 3.0), apex], shade(roof_c, 0.1), "Roofs")
+    sc.quad(pr, [(b[0], b[1], 3.0), (c_[0], c_[1], 3.0), apex], shade(roof_c, -0.3), "Roofs")
+    sc.quad(pr, [(c_[0], c_[1], 3.0), (d[0], d[1], 3.0), apex], shade(roof_c, -0.1), "Roofs")
+    # flag pole
+    fp = sc.cyl(6.4, 1.4, 0, 0.04, 3.0, "#B0BEC5", "Flag")
+    fx, fy = P(6.4, 1.4, 2.95)
+    fc = rng.choice(acc[:3])
+    fp.add("Flag", Shape(polygon([(fx, fy), (fx + 0.8, fy + 0.1), (fx + 0.75, fy + 0.5), (fx, fy + 0.45)]), fill=fc))
+    # school bus
+    bus = sc.box(1.0, 5.5, 0.15, 2.6, 0.75, 0.85, "#FFC107", "Bus")
+    for k in range(5):
+        sc.on_left(bus, 6.25, 1.15 + k * 0.48, 0.55, 1.5 + k * 0.48, 0.85, "#B3E5FC")
+    sc.on_left(bus, 6.25, 1.0, 0.36, 3.6, 0.42, "#212121")
+    sc.on_right(bus, 3.6, 5.6, 0.55, 6.15, 0.85, "#B3E5FC")
+    for u in (1.4, 3.1):
+        x, y = P(u, 6.25, 0.15)
+        bus.add("Bus", Shape(ellipse(x, y, 0.16, 0.18), fill="#263238"))
+    # playground: court and a slide
+    sc.on_top(g, 0.001, 6.2, 2.6, 8.6, 4.9, rng.choice(["#4FC3F7", "#EF6C00", "#43A047"]), "Court")
+    sc.on_top(g, 0.002, 7.38, 2.6, 7.42, 4.9, "#FFFFFF", "Court")
+    sl = sc.box(6.6, 3.4, 0, 0.5, 0.5, 1.0, rng.choice(acc[:2]), "Playground")
+    sc.quad(sl, [(7.1, 3.45, 1.0), (7.1, 3.85, 1.0), (8.0, 3.85, 0.05), (8.0, 3.45, 0.05)], "#FDD835", "Playground")
+    for (u, v) in ((0.4, 0.5), (8.4, 0.6), (8.5, 7.5), (0.5, 7.4), (4.8, 7.3)):
+        sc.tree(u, v, 0, rng.uniform(1.0, 1.4), rng.choice(GRASS + ["#2E7D32"]), rng.choice(["round", "pine"]))
+    if luminance(bg) > 0.3:
+        _clouds(sc, rng, 2, shade(bg, 0.55))
+    sc.render(doc, box)
+    return doc, _info("school", "Isometric School Building with School Bus", ["school building", "clock tower", "school bus", "playground", "flag"],
+                      ["school", "education", "back to school", "kids", "learning", "elementary school", "campus", "students"],
+                      [brick, "#FFC107"], bg, ss=("Education", "Buildings/Landmarks"))
+
+
+# ==================================================================== isometric icon sets
+def _ico_house(sc, rng, acc):
+    it = sc.box(0, 0, 0, 1.4, 1.2, 0.9, WALL, "Icon")
+    sc.gable(0, 0, 0.9, 1.4, 1.2, 0.6, acc[0], "u", it=it, over=0.08)
+    sc.on_left(it, 1.2, 0.8, 0, 1.1, 0.55, shade(acc[0], -0.3))
+    sc.on_right(it, 1.4, 0.3, 0.4, 0.7, 0.7, "#90CAF9")
+    return "house"
+
+
+def _ico_building(sc, rng, acc):
+    it = sc.box(0, 0, 0, 1.0, 1.0, 2.4, "#ECEFF1", "Icon")
+    sc.windows(it, 0, 0, 0, 1.0, 1.0, 2.4, shade(acc[1], 0.35), rows=6, cols_u=2, cols_v=2, gap=0.12)
+    return "office building"
+
+
+def _ico_server(sc, rng, acc):
+    it = sc.box(0, 0, 0, 0.9, 1.0, 1.9, "#37474F", "Icon")
+    for k in range(6):
+        z = 0.15 + k * 0.29
+        sc.on_left(it, 1.0, 0.08, z, 0.82, z + 0.2, "#455A64")
+        sc.on_left(it, 1.0, 0.12, z + 0.07, 0.2, z + 0.13, rng.choice(["#22C55E", acc[0], "#38BDF8"]))
+    return "server"
+
+
+def _ico_phone(sc, rng, acc):
+    it = sc.box(0, 0, 0, 0.9, 1.7, 0.12, "#263238", "Icon")
+    sc.on_top(it, 0.121, 0.07, 0.1, 0.83, 1.6, shade(acc[1], 0.55))
+    for k in range(3):
+        sc.on_top(it, 0.122, 0.15, 0.25 + k * 0.42, 0.75, 0.55 + k * 0.42, acc[k % len(acc)])
+    return "smartphone"
+
+
+def _ico_parcel(sc, rng, acc):
+    it = sc.box(0, 0, 0, 1.2, 1.0, 0.8, "#D7A86E", "Icon")
+    sc.on_top(it, 0.801, 0.55, 0, 0.65, 1.0, "#F3D9AF")
+    sc.on_left(it, 1.0, 0.55, 0, 0.65, 0.8, "#F3D9AF")
+    return "parcel box"
+
+
+def _ico_coins(sc, rng, acc):
+    for j in range(5):
+        sc.cyl(0.5, 0.5, j * 0.14, 0.45, 0.13, "#F5B700", "Icon", top="#FFD54F")
+    for j in range(3):
+        sc.cyl(1.4, 0.9, j * 0.14, 0.45, 0.13, "#F5B700", "Icon", top="#FFD54F")
+    return "gold coins"
+
+
+def _ico_chart(sc, rng, acc):
+    sc.box(0, 0, -0.1, 2.0, 1.0, 0.1, "#ECEFF1", "Icon")
+    h = 0.4
+    for k in range(4):
+        sc.box(0.15 + k * 0.47, 0.3, 0, 0.35, 0.4, h, mix(shade(acc[0], 0.4), acc[0], k / 3), "Icon")
+        h += rng.uniform(0.25, 0.45)
+    return "bar chart"
+
+
+def _ico_laptop(sc, rng, acc):
+    base = sc.box(0, 0, 0, 1.6, 1.1, 0.08, "#B0BEC5", "Icon")
+    sc.on_top(base, 0.081, 0.15, 0.5, 1.45, 0.95, "#78909C")
+    scr = sc.box(0, 0, 0.08, 1.6, 0.06, 1.0, "#37474F", "Icon")
+    sc.on_left(scr, 0.06, 0.08, 0.15, 1.52, 1.0, shade(acc[1], 0.4))
+    return "laptop"
+
+
+def _ico_tree(sc, rng, acc):
+    sc.box(0, 0, -0.1, 1.2, 1.2, 0.1, rng.choice(GRASS), "Icon")
+    sc.tree(0.6, 0.6, 0, 1.6, rng.choice(GRASS + ["#2E7D32"]), rng.choice(["round", "pine"]))
+    return "tree"
+
+
+def _ico_battery(sc, rng, acc):
+    it = sc.box(0, 0, 0, 0.8, 0.8, 1.6, "#ECEFF1", "Icon")
+    sc.box(0.25, 0.25, 1.6, 0.3, 0.3, 0.12, "#90A4AE", "Icon", it=it)
+    for k in range(3):
+        sc.on_left(it, 0.8, 0.12, 0.15 + k * 0.45, 0.68, 0.5 + k * 0.45, "#22C55E")
+    return "battery"
+
+
+def _ico_lock(sc, rng, acc):
+    it = sc.box(0, 0, 0, 1.2, 0.5, 1.0, acc[0], "Icon")
+    sc.on_left(it, 0.5, 0.5, 0.35, 0.7, 0.65, shade(acc[0], -0.4))
+    x0, y0 = P(0.25, 0.25, 1.0)
+    x1, y1 = P(0.95, 0.25, 1.0)
+    pts = [((x0 + x1) / 2 + (x1 - x0) / 2 * math.cos(a), (y0 + y1) / 2 - 0.55 * math.sin(a)) for a in [i * math.pi / 16 for i in range(17)]]
+    it.add("Icon", Shape(polygon(pts, closed=False), stroke="#90A4AE", width=0.12, cap="butt"))
+    return "padlock"
+
+
+def _ico_gift(sc, rng, acc):
+    it = sc.box(0, 0, 0, 1.1, 1.1, 0.9, acc[0], "Icon")
+    rib = acc[1] if contrast(acc[1], acc[0]) > 1.4 else "#FFD54F"
+    sc.on_left(it, 1.1, 0.48, 0, 0.62, 0.9, rib)
+    sc.on_right(it, 1.1, 0.48, 0, 0.62, 0.9, shade(rib, -0.2))
+    sc.on_top(it, 0.901, 0.48, 0, 0.62, 1.1, rib)
+    sc.on_top(it, 0.902, 0, 0.48, 1.1, 0.62, rib)
+    return "gift box"
+
+
+ICONS = [_ico_house, _ico_building, _ico_server, _ico_phone, _ico_parcel, _ico_coins, _ico_chart, _ico_laptop,
+         _ico_tree, _ico_battery, _ico_lock, _ico_gift]
+
+
+def icon_set(rng, W, H, pal):
+    bg, acc = _colors(rng, pal, 0.0)
+    bg = rng.choice(["#FFFFFF", "#FFFFFF", pal.bg if luminance(pal.bg) > 0.8 else "#F7F8FA"])
+    doc = Doc(W, H, bg)
+    n = rng.choice([6, 9, 12]) if W != H else rng.choice([9, 9, 16])
+    n = min(n, len(ICONS))
+    cols = {6: 3, 9: 3, 12: 4, 16: 4}.get(n, 3)
+    if W > H * 1.2 and n == 6:
+        cols = 3
+    rows = math.ceil(n / cols)
+    ax0, ay0, ax1, ay1 = _area(W, H)
+    m = min(ax1 - ax0, ay1 - ay0) * 0.06
+    cw, ch = (ax1 - ax0 - 2 * m) / cols, (ay1 - ay0 - 2 * m) / rows
+    names = []
+    tile = rng.random() < 0.5
+    for i, fn in enumerate(rng.sample(ICONS, n)):
+        sc = Scene()
+        names.append(fn(sc, rng, acc))
+        c, r = i % cols, i // cols
+        x0, y0 = ax0 + m + c * cw, ay0 + m + r * ch
+        if tile:
+            doc.add("Tiles", Shape(polygon([(x0 + cw / 2, y0 + ch * 0.62), (x0 + cw * 0.9, y0 + ch * 0.83), (x0 + cw / 2, y0 + ch * 1.04 - ch * 0.0),
+                                            (x0 + cw * 0.1, y0 + ch * 0.83)]), fill=mix(acc[0], bg, 0.88)))
+        sc.render(doc, (x0 + cw * 0.12, y0 + ch * 0.08, x0 + cw * 0.88, y0 + ch * 0.86), fill=0.9)
+    return doc, {"kind": "background", "style": "icon_set", "subject": "Isometric Icon Set", "motifs": names[:6],
+                 "tags": ["isometric icons", "3d icons", "icon set", "isometric", "3d", "isometric illustration", "objects", "collection"],
+                 "colors": acc[:2], "bg": bg, "size_class": "large_digital", "tech": True, "adobe_category": 8,
+                 "ss_categories": ["Signs/Symbols", "Objects"], "noun": "", "must": ["isometric icons", "icon set", "vector"]}
+
+
 STYLES = {
     "city": "Isometric city block",
     "house": "Isometric house with garden",
@@ -997,7 +1292,12 @@ STYLES = {
     "phone_apps": "Isometric phone with floating apps",
     "warehouse": "Isometric warehouse",
     "cafe": "Isometric coffee shop",
+    "farm": "Isometric farm",
+    "hospital": "Isometric hospital",
+    "school": "Isometric school",
+    "icon_set": "Isometric icon set",
 }
 GENERATORS = {"city": city, "house": house, "office": office, "server_room": server_room, "factory": factory,
               "island": island, "growth": growth, "living_room": living_room, "shop": shop, "cubes": cubes,
-              "energy": energy, "phone_apps": phone_apps, "warehouse": warehouse, "cafe": cafe}
+              "energy": energy, "phone_apps": phone_apps, "warehouse": warehouse, "cafe": cafe,
+              "farm": farm, "hospital": hospital, "school": school, "icon_set": icon_set}

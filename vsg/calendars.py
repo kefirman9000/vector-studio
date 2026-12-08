@@ -29,6 +29,11 @@ STYLES = {
     "ramadan": "Ramadan calendar (30 days)",
     "hanukkah": "Hanukkah calendar (8 nights)",
     "lent": "Lent calendar (40 days)",
+    "diwali": "Diwali countdown (10 days)",
+    "lunar_new_year": "Lunar New Year (15 days)",
+    "academic": "Academic year calendar (Aug - Jul)",
+    "moon": "Moon phase calendar",
+    "undated": "Undated monthly planner",
 }
 
 
@@ -233,6 +238,10 @@ def _countdown(rng, W, H, pal, kind):
                         cols=["#D4A017", "#E9C46A", "#2A9D8F", "#F4F1DE"], motifs=["crescent_star", "fanous", "lantern", "star"]),
         "hanukkah": dict(n=8, title="HANUKKAH", bgs=["#0B2A5B", "#F5F8FF", "#102A43"],
                          cols=["#1E56A0", "#D4AF37", "#9DB4D8", "#F2F2F2"], motifs=["menorah", "dreidel", "david_star", "star"]),
+        "diwali": dict(n=10, title="DIWALI COUNTDOWN", bgs=["#3A0C3A", "#5B1A18", "#FFF6E5", "#1B1035"],
+                       cols=["#F4A300", "#E4572E", "#C2185B", "#FFD166", "#7B2CBF"], motifs=["diya", "rangoli", "marigold", "star"]),
+        "lunar_new_year": dict(n=15, title="LUNAR NEW YEAR", bgs=["#8B0000", "#B71C1C", "#FFF5E6", "#2B0A0A"],
+                               cols=["#D4A017", "#C62828", "#F5D06F", "#FFFFFF"], motifs=["lantern", "firecracker", "coin", "blossom"]),
         "lent": dict(n=40, title="40 DAYS OF LENT", bgs=["#3B2350", "#F7F3EE", "#2D2A4A"],
                      cols=["#7B4F9D", "#B89BD9", "#D4A017", "#9C7A54"], motifs=["candle", "heart", "star"]),
     }[kind]
@@ -302,9 +311,171 @@ def _countdown(rng, W, H, pal, kind):
     names = {"advent": ("Advent Calendar", ["advent calendar", "christmas countdown", "24 days", "december", "christmas"]),
              "ramadan": (f"Ramadan {year} Calendar", ["ramadan calendar", "ramadan kareem", "30 days", "fasting", "islamic", "iftar", "suhoor"]),
              "hanukkah": (f"Hanukkah {year} Calendar", ["hanukkah calendar", "8 nights", "menorah", "jewish holiday", "festival of lights", "candles"]),
-             "lent": (f"Lent {year} Calendar", ["lent calendar", "40 days", "easter", "christian", "prayer", "fasting"])}[kind]
+             "lent": (f"Lent {year} Calendar", ["lent calendar", "40 days", "easter", "christian", "prayer", "fasting"]),
+             "diwali": (f"Diwali {year} Countdown Calendar", ["diwali calendar", "festival of lights", "deepavali", "diya", "rangoli", "hindu festival"]),
+             "lunar_new_year": (f"Lunar New Year {year} Calendar", ["lunar new year calendar", "chinese new year", "spring festival", "lantern festival", "15 days", "red lanterns"])}[kind]
     return doc, _info(kind, names[0], year, None, kind, [m.replace("_", " ") for m in spec["motifs"][:2]], [acc], bg,
                       names[1] + ["countdown calendar", "printable"], countdown=n)
+
+
+def academic(rng, W, H, pal):
+    """August to July on one page, for schools and teachers."""
+    start = cal_year() - 1
+    ws = _week_start(rng)
+    bg = rng.choice(["#FFFFFF", "#FBFAF7"])
+    ink = "#2B2D42"
+    cols = [c for c in pal.colors if contrast(c, bg) > 2.2] or ["#2E86AB", "#E4572E"]
+    acc = cols[0]
+    doc = Doc(W, H, bg)
+    pad = min(W, H) * 0.06
+    top = H * 0.17
+    title = f"{start}-{start + 1}"
+    _text(doc, "Title", "ACADEMIC CALENDAR", W / 2, top * 0.3, top * 0.17, ink, W * 0.7, 1.4)
+    tw = _text(doc, "Title", title, W / 2, top * 0.64, top * 0.26, acc, W * 0.6, 1.5)
+    ctx = _ctx(bg, ink)
+    for side, mo in ((-1, "apple"), (1, "pencil")):
+        _motif(doc, "Motifs", mo if rng.random() < 0.7 else "book", W / 2 + side * (tw / 2 + top * 0.25), top * 0.64, top * 0.2, acc, "#FFD166", ctx, side * 0.15)
+    cols_n, rows_n = _grid(W, H, pad, top)
+    cw, chh = (W - 2 * pad) / cols_n, (H - top - pad) / rows_n
+    bar = rng.random() < 0.5
+    for i in range(12):
+        m, y = (7 + i) % 12, start + (7 + i) // 12
+        c, r = i % cols_n, i // cols_n
+        x, yy = pad + c * cw + cw * 0.04, top + r * chh + chh * 0.03
+        col = cols[i % len(cols)] if bar else acc
+        month_block(doc, x, yy, cw * 0.92, chh * 0.94, y, m, ws, ink, col, col,
+                    ("#FFFFFF" if contrast("#FFFFFF", col) > 2 else ink) if bar else None, "bar" if bar else "plain", grid_col=mix(ink, bg, 0.8))
+    info = _info("academic", f"{title} Academic Calendar", start, ws, "Academic", ["apple", "pencil"], [acc], bg,
+                 ["academic calendar", "school year", "school calendar", "teacher", "students", "august to july", "back to school"])
+    look = "Colorful" if bar else rng.choice(["Minimal", "Simple", "Clean"])
+    info["title_parts"] = (f"{title} Academic Calendar Template, {look} School Year Planner from August to July, Week Starts on {ws.title()}, Printable Vector Calendar for Teachers and Students",
+                           [f"{title} Academic Calendar School Year August to July", f"{title} Academic Calendar Template", f"{title} School Calendar"],
+                           f"Academic calendar for the {title} school year, August to July on one page, week starting on {ws}. Printable vector template for teachers, students and parents.")
+    info["must"] = [f"{title} calendar", "academic calendar", "school calendar"]
+    return doc, info
+
+
+SYNODIC = 29.530588853
+NEW_MOON = datetime.datetime(2000, 1, 6, 18, 14)
+
+
+def moon_phase(d):
+    """0 = new moon, 0.5 = full moon (noon of that date)."""
+    t = datetime.datetime(d.year, d.month, d.day, 12) - NEW_MOON
+    return (t.total_seconds() / 86400.0 / SYNODIC) % 1.0
+
+
+def _moon(doc, x, y, r, p, lit, dark_col, layer="Moons"):
+    doc.add(layer, Shape(circle(x, y, r), fill=dark_col))
+    if 0.02 < p < 0.98:
+        s = 1 if p < 0.5 else -1
+        k = math.cos(2 * math.pi * p)
+        n = 18
+        limb = [(x + s * r * math.sin(math.pi * i / n), y - r * math.cos(math.pi * i / n)) for i in range(n + 1)]
+        term = [(x + s * k * r * math.sin(math.pi * i / n), y - r * math.cos(math.pi * i / n)) for i in range(n, -1, -1)]
+        doc.add(layer, Shape(polygon(limb + term), fill=lit))
+    elif abs(p - 0.5) < 0.48 and not (p <= 0.02 or p >= 0.98):
+        pass
+
+
+def moon(rng, W, H, pal):
+    """A year of moon phases: one row per month, one moon per day."""
+    year = cal_year()
+    bg = rng.choice(["#0F1B2D", "#14112B", "#101418", "#1B2238"])
+    lit = rng.choice(["#F5E6B8", "#FFFFFF", "#E8D7A0", "#F1E9D2"])
+    dark_col = mix(bg, "#FFFFFF", 0.12)
+    ink = mix(lit, bg, 0.15)
+    doc = Doc(W, H, bg)
+    pad = min(W, H) * 0.06
+    top = H * 0.16
+    _text(doc, "Title", "MOON CALENDAR", W / 2, top * 0.38, top * 0.24, lit, W * 0.7, 1.4)
+    _text(doc, "Title", str(year), W / 2, top * 0.74, top * 0.15, ink, W * 0.3, 1.2)
+    for _ in range(int(60 * W * H / 16e6)):       # a few stars in the margins
+        x, y = rng.uniform(0, W), rng.uniform(0, top * 0.95)
+        doc.add("Stars", Shape(circle(x, y, min(W, H) * rng.uniform(0.0008, 0.002)), fill=lit))
+    sideways = H > W * 1.05          # portrait: months across, days down, so the moons stay big
+    if not sideways:
+        lab_w = (W - 2 * pad) * 0.1
+        cw = (W - 2 * pad - lab_w) / 31
+        rh = (H - top - pad) / 12.6
+        r = min(cw, rh) * 0.36
+        for d in range(31):
+            _text(doc, "Numbers", str(d + 1), pad + lab_w + cw * (d + 0.5), top + rh * 0.25, min(cw * 0.35, rh * 0.18), ink, cw * 0.9, 1.1)
+        for m in range(12):
+            cy = top + rh * (m + 1.1)
+            _text(doc, "Months", MONTHS[m][:3], pad + lab_w * 0.4, cy, min(rh * 0.28, lab_w * 0.25), lit, lab_w * 0.75, 1.3)
+            for d in range(_cal.monthrange(year, m + 1)[1]):
+                _moon(doc, pad + lab_w + cw * (d + 0.5), cy, r, moon_phase(datetime.date(year, m + 1, d + 1)), lit, dark_col)
+    else:
+        lab_w = (W - 2 * pad) * 0.07
+        cw = (W - 2 * pad - lab_w) / 12
+        hh = (H - top - pad) * 0.04
+        rh = (H - top - pad - hh) / 31
+        r = min(cw, rh) * 0.4
+        for m in range(12):
+            cx = pad + lab_w + cw * (m + 0.5)
+            _text(doc, "Months", MONTHS[m][:3], cx, top + hh * 0.5, min(hh * 0.45, cw * 0.22), lit, cw * 0.8, 1.3)
+            for d in range(_cal.monthrange(year, m + 1)[1]):
+                _moon(doc, cx, top + hh + rh * (d + 0.5), r, moon_phase(datetime.date(year, m + 1, d + 1)), lit, dark_col)
+        for d in range(31):
+            _text(doc, "Numbers", str(d + 1), pad + lab_w * 0.45, top + hh + rh * (d + 0.5), min(rh * 0.36, lab_w * 0.3), ink, lab_w * 0.8, 1.1)
+    info = _info("moon", f"{year} Moon Phase Calendar", year, None, "Moon", ["moon phases", "full moon", "new moon", "stars"], [lit], bg,
+                 ["moon calendar", "lunar calendar", "moon phases", "astronomy", "night sky", "full moon", "astrology", "celestial"])
+    end = rng.choice(["Night Sky Poster", "Astronomy Wall Art", "Celestial Wall Calendar", "Astrology Planner", "Moon Chart Wall Decor"])
+    info["title_parts"] = (f"{year} Moon Phase Calendar, Lunar Calendar with Every Full Moon and New Moon of the Year, Printable Vector {end}",
+                           [f"{year} Moon Phase Calendar with Full and New Moons", f"{year} Moon Phase Calendar", f"{year} Lunar Calendar"],
+                           f"{year} moon phase calendar showing the moon for every day of the year, month by month, on a night sky background. Printable vector poster.")
+    info["must"] = [f"{year} calendar", "moon calendar", "moon phases"]
+    return doc, info
+
+
+def undated(rng, W, H, pal):
+    """A monthly page without dates: write in the month and the numbers, use it any year."""
+    ws = _week_start(rng)
+    bg = rng.choice(["#FFFFFF", "#FBFAF7", "#FFFDF8"])
+    ink = "#2B2D42"
+    col = next((c for c in pal.colors if contrast(c, bg) > 2.2), "#E4572E")
+    doc = Doc(W, H, bg)
+    pad = min(W, H) * 0.06
+    top = H * 0.17
+    _text(doc, "Title", rng.choice(["MONTHLY PLANNER", "MONTH AT A GLANCE", "MONTHLY CALENDAR"]), W / 2, top * 0.35, top * 0.22, col, W * 0.75, 1.5)
+    lw = W * 0.18
+    _text(doc, "Title", "MONTH", W / 2 - lw * 0.75, top * 0.75, top * 0.09, ink, None, 1.2)
+    doc.add("Title", Shape(polygon([(W / 2 - lw * 0.4, top * 0.8), (W / 2 + lw, top * 0.8)], closed=False), stroke=mix(ink, bg, 0.5), width=min(W, H) * 0.002))
+    days = (["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] if ws == "sunday" else ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"])
+    notes = rng.random() < 0.5
+    gw = (W - 2 * pad) * (0.76 if notes else 1.0)
+    gh = H - top - pad
+    cw, hh = gw / 7, gh * 0.06
+    rh = (gh - hh) / 6
+    for i, d in enumerate(days):
+        doc.add("Grid", Shape(rect(pad + i * cw, top, cw, hh), fill=col))
+        _text(doc, "Grid", d, pad + cw * (i + 0.5), top + hh / 2, hh * 0.4, "#FFFFFF" if contrast("#FFFFFF", col) > 2 else ink, cw * 0.7, 1.2)
+    line = mix(ink, bg, 0.75)
+    circ = rng.random() < 0.5
+    for r in range(6):
+        for i in range(7):
+            x, y = pad + i * cw, top + hh + r * rh
+            doc.add("Grid", Shape(rect(x, y, cw, rh), stroke=line, width=min(W, H) * 0.0015))
+            if circ:     # a little circle to write the date in
+                doc.add("Grid", Shape(circle(x + cw * 0.17, y + rh * 0.17, min(cw, rh) * 0.1), stroke=mix(col, bg, 0.3), width=min(W, H) * 0.0012))
+    if notes:
+        nx = pad + gw + (W - 2 * pad) * 0.03
+        nw = W - pad - nx
+        doc.add("Notes", Shape(rounded_rect(nx, top, nw, gh, min(W, H) * 0.01), stroke=col, width=min(W, H) * 0.0018))
+        _text(doc, "Notes", "NOTES", nx + nw / 2, top + hh / 2, hh * 0.4, col, nw * 0.8, 1.3)
+        for k in range(1, int(gh / (rh * 0.33))):
+            yy = top + hh + k * rh * 0.33
+            if yy > top + gh - rh * 0.1:
+                break
+            doc.add("Notes", Shape(polygon([(nx + nw * 0.1, yy), (nx + nw * 0.9, yy)], closed=False), stroke=line, width=min(W, H) * 0.0012))
+    info = _info("undated", "Undated Monthly Calendar", None, ws, "Undated", ["blank month grid"] + (["notes"] if notes else []), [col], bg,
+                 ["undated calendar", "blank calendar", "monthly planner", "perpetual calendar", "month at a glance", "reusable"])
+    info["title_parts"] = (f"Undated Monthly Calendar Template, Blank Month at a Glance Planner{' with Notes' if notes else ''}, Week Starts on {ws.title()}, Printable Vector Page for Any Year",
+                           ["Undated Monthly Calendar Blank Planner Template", "Undated Monthly Calendar Template", "Blank Monthly Calendar"],
+                           f"Undated monthly calendar: a blank month grid{' with a notes column' if notes else ''}, week starting on {ws}. Write in the month and dates and reuse it every year. Printable vector template.")
+    info["must"] = ["undated calendar", "blank calendar", "monthly planner"]
+    return doc, info
 
 
 def _info(style, subject, year, ws, label, motifs, colors, bg, tags, month=None, countdown=None):
@@ -322,4 +493,7 @@ GENERATORS.update({"month": month_page,
                    "advent": lambda rng, W, H, pal: _countdown(rng, W, H, pal, "advent"),
                    "ramadan": lambda rng, W, H, pal: _countdown(rng, W, H, pal, "ramadan"),
                    "hanukkah": lambda rng, W, H, pal: _countdown(rng, W, H, pal, "hanukkah"),
-                   "lent": lambda rng, W, H, pal: _countdown(rng, W, H, pal, "lent")})
+                   "lent": lambda rng, W, H, pal: _countdown(rng, W, H, pal, "lent"),
+                   "diwali": lambda rng, W, H, pal: _countdown(rng, W, H, pal, "diwali"),
+                   "lunar_new_year": lambda rng, W, H, pal: _countdown(rng, W, H, pal, "lunar_new_year"),
+                   "academic": academic, "moon": moon, "undated": undated})

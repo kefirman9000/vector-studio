@@ -6,6 +6,14 @@ from . import seasons
 
 # name, why it sells, settings
 EVERGREEN = [
+    ("Printable planners and lists", "To-do lists, grocery lists, habit trackers and meal planners sell all year and peak in January and August.",
+     {"category": "Planners & lists", "styles": ["todo", "grocery", "habit", "meal", "budget", "daily", "weekly"]}),
+    ("Trackers and logs", "Reading logs, water and workout trackers are bought for bullet journals and printable bundles.",
+     {"category": "Planners & lists", "styles": ["reading", "water", "workout", "cleaning"]}),
+    ("Academic and moon calendars", "Teachers buy August-to-July calendars every summer; moon phase calendars sell as wall art.",
+     {"category": "Calendars", "styles": ["academic", "moon", "undated"]}),
+    ("Isometric icons", "Isometric icon sets sell for websites, apps and presentations.",
+     {"category": "Isometric", "styles": ["icon_set"]}),
     ("Isometric scenes", "Isometric illustrations sell steadily for websites, apps and presentations: cities, homes, offices, data centers.",
      {"category": "Isometric", "styles": ["city", "house", "office", "server_room", "growth"]}),
     ("Isometric interiors and shops", "Rooms, cafes and storefronts are bought for real estate, small business and hospitality pages.",

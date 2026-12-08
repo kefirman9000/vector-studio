@@ -45,8 +45,14 @@ PICKS = [
     ("📊", "Infographics", "Infographic elements"),
     ("🏅", "Badges", "Badges, frames, dividers"),
     ("📅", "Calendars", "Calendars"),
+    ("📝", "Planners", "Planners & lists"),
 ]
 NO_HOLIDAY = "No holiday"
+RANDOM_HOLIDAY = "🎲 Random holiday"
+BG_OPTS = {"Auto": "palette", "Light": "light", "White": "white", "Dark": "dark"}
+DETAIL_OPTS = {"Less": 0.7, "Normal": 1.0, "More": 1.4, "Lots": 1.9}
+SCALE_OPTS = {"Smaller": 0.75, "Normal": 1.0, "Bigger": 1.35}
+AFTER_KEEP = ["Smart", "New design", "Same design, new colors"]
 ANY_STYLE = "Any style (mix them)"
 ANY_COLORS = "Any colors"
 NEXT_YEAR = "Next year"
@@ -76,6 +82,11 @@ class SimpleMode:
         self.s_week = tk.StringVar(value="auto")
         self.s_layout = tk.StringVar(value="auto")
         self.s_theme = tk.StringVar(value="(any)")
+        self.s_bg = tk.StringVar(value="Auto")
+        self.s_detail = tk.StringVar(value="Normal")
+        self.s_scale = tk.StringVar(value="Normal")
+        self.s_mixit = tk.BooleanVar(value=self.ui.get("simple_mix", True))
+        self.s_after = tk.StringVar(value=self.ui.get("simple_after", "Smart"))
         self._s_saving = False
 
         f = self.simple_frame = ttk.Frame(self)
@@ -120,8 +131,18 @@ class SimpleMode:
         self.s_style_cb = self._s_opt(opts, 0, "Style", self.s_style, 24)
         self._s_opt(opts, 1, "Colors", self.s_mood, 13, [ANY_COLORS] + [m for m in palettes.MOODS if m != "random"])
         self.s_size_cb = self._s_opt(opts, 2, "Shape", self.s_size, 19)
-        self._s_opt(opts, 3, "Holiday", self.s_holiday, 14, [NO_HOLIDAY] + [x["label"] for x in seasons.SEASONS.values()])
+        self._s_opt(opts, 3, "Holiday", self.s_holiday, 14, [NO_HOLIDAY, RANDOM_HOLIDAY] + [x["label"] for x in seasons.SEASONS.values()])
         opts.columnconfigure(4, weight=1)
+        o2 = ttk.Frame(opts)
+        o2.grid(row=1, column=0, columnspan=5, sticky="w", pady=(6, 0))
+        for i, (lab, var, vals, w) in enumerate((("Background", self.s_bg, list(BG_OPTS), 8), ("Detail", self.s_detail, list(DETAIL_OPTS), 8),
+                                                 ("Shape size", self.s_scale, list(SCALE_OPTS), 8),
+                                                 ("After 👍 Keep", self.s_after, AFTER_KEEP, 20))):
+            self._s_opt(o2, i, lab, var, w, vals)
+        mx = ttk.Checkbutton(o2, text="🎲 Mix it up", variable=self.s_mixit,
+                             command=lambda: self.ui.__setitem__("simple_mix", self.s_mixit.get()))
+        mx.grid(row=0, column=4, sticky="sw", padx=(4, 0), pady=(0, 3))
+        self.s_after.trace_add("write", lambda *a: self.ui.__setitem__("simple_after", self.s_after.get()))
         ex = self.s_extra = ttk.Frame(mid)        # options that only apply to some categories
         ex.grid(row=2, column=0, sticky="ew")
 
@@ -204,8 +225,10 @@ class SimpleMode:
         self.s_kept_cv.bind("<Leave>", lambda e: self.s_kept_cv.delete("hover"))
         self.s_kept_cv.bind("<Configure>", lambda e: self._simple_draw_kept())
 
-        for v in (self.s_style, self.s_mood, self.s_size, self.s_holiday):
-            v.trace_add("write", lambda *a: self._simple_opt_changed())
+        self.s_style.trace_add("write", lambda *a: self._simple_opt_changed("style"))
+        self.s_mood.trace_add("write", lambda *a: self._simple_opt_changed("colors"))
+        for v in (self.s_size, self.s_holiday, self.s_bg, self.s_detail, self.s_scale):
+            v.trace_add("write", lambda *a: self._simple_opt_changed("same"))
         self._simple_mark()
         self._simple_cat_options()
         self._simple_draw_kept()
@@ -345,17 +368,35 @@ class SimpleMode:
         inside = nm[nm.find("(") + 1:nm.rfind(")")] if "(" in nm else nm
         return inside.split(",")[0].replace("1:1", "Square 1:1") + "  ·  " + nm.split("(")[0].strip().replace(" x ", "×")
 
-    def _simple_opt_changed(self):
-        if not getattr(self, "_s_busy_opts", False) and self.s_cur is not None:
-            self._simple_next()
+    def _simple_opt_changed(self, what="same"):
+        """Style picks a new design. Everything else (colors, shape, holiday, background, detail, size) redraws
+        the SAME design, so a look you like isn't lost by changing its colors."""
+        if getattr(self, "_s_busy_opts", False) or self.s_cur is None:
+            return
+        c = self.s_cur
+        if what == "style":
+            return self._simple_next()
+        s = self._simple_settings(mix=c["s"].get("mix"))
+        if c["style"] not in s["styles"] and c["style"] != "festive" or (c["style"] == "festive" and not s["season"]):
+            return self._simple_next()
+        cs = c["s"]["params"].get("color_seed") or 0
+        if what == "colors":
+            cs = random.randrange(1, 10 ** 7)
+        self._simple_render(s, c["style"], c["seed"], cs)
+
+    def _simple_mix(self):
+        """Random knobs for 'Mix it up' so new designs differ more than the seed alone makes them."""
+        full = batch.mix_params(random.Random(), params.RenderParams())
+        d = params.RenderParams().to_dict()
+        return {k: v for k, v in full.items() if d.get(k) != v}
 
     # ------------------------------------------------------------- designs
-    def _simple_settings(self):
-        """Safe defaults plus whatever the options bar says."""
+    def _simple_settings(self, mix=None):
+        """Safe defaults plus whatever the options bar says. mix: the 'Mix it up' knobs to use."""
         cat = self.s_cat.get()
         kind, mod = batch.CATEGORIES[cat]
         hol = self.s_holiday.get()
-        season = next((k for k, s in seasons.SEASONS.items() if s["label"] == hol), None)
+        season = "random" if hol == RANDOM_HOLIDAY else next((k for k, s in seasons.SEASONS.items() if s["label"] == hol), None)
         styles = [k for k in mod.STYLES if k != "festive" or season]
         pick = getattr(self, "_s_style_keys", {}).get(self.s_style.get())
         if pick:
@@ -374,10 +415,21 @@ class SimpleMode:
             rp.pattern_layout = self.s_layout.get()
         if cat == "Icon sets" and self.s_theme.get() != "(any)":
             rp.theme = self.s_theme.get()
+        if mix:      # random knobs first, then whatever the user set by hand wins
+            for k, v in mix.items():
+                if k == "pattern_layout" and cat == "Seamless patterns" and self.s_layout.get() != "auto":
+                    continue
+                setattr(rp, k, v)
+        if self.s_bg.get() != "Auto":
+            rp.background = BG_OPTS[self.s_bg.get()]
+        if self.s_detail.get() != "Normal":
+            rp.density = DETAIL_OPTS[self.s_detail.get()]
+        if self.s_scale.get() != "Normal":
+            rp.scale = SCALE_OPTS[self.s_scale.get()]
         mood = self.s_mood.get()
         mood = "random" if mood == ANY_COLORS else mood
         return dict(base, category=cat, styles=styles, season=season, season_label=hol if season else "", mood=mood,
-                    W=W, H=H, params=rp.to_dict(), seed=None)
+                    W=W, H=H, params=rp.to_dict(), seed=None, mix=mix)
 
     def _simple_place_picked(self):
         """A place was chosen: switch to maps and show it."""
@@ -400,7 +452,7 @@ class SimpleMode:
         self._simple_next()
 
     def _simple_next(self):
-        s = self._simple_settings()
+        s = self._simple_settings(mix=self._simple_mix() if self.s_mixit.get() else None)
         self._simple_render(s, random.choice(s["styles"]), random.randrange(10 ** 6, 10 ** 7), 0)
 
     def _simple_colors(self):
@@ -429,7 +481,8 @@ class SimpleMode:
             try:
                 doc, info, meta = batch.make_one(mod, style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"])
                 img = render(doc, 1100)
-                self.q.put((None, {"sprev": (gen, {"s": s, "style": style, "seed": seed, "img": img, "meta": meta})}))
+                self.q.put((None, {"sprev": (gen, {"s": s, "style": style, "seed": seed, "img": img, "meta": meta,
+                                                   "season": info.get("season")})}))
             except Exception as e:
                 self.q.put((f"Preview failed: {e}", {}))
         threading.Thread(target=work, daemon=True).start()
@@ -497,7 +550,12 @@ class SimpleMode:
             self.s_kept.append(c)
             self._simple_draw_kept()
             self.s_kept_cv.yview_moveto(1.0)
-        self._simple_next()
+        after = self.s_after.get()
+        recolored = bool(c["s"]["params"].get("color_seed"))
+        if after == "Same design, new colors" or (after == "Smart" and recolored):
+            self._simple_colors()          # stay on this design: more colors of it
+        else:
+            self._simple_next()
 
     def _simple_kept_pos(self, i):
         cols, tw, th = self.KEPT_COLS, self.KEPT_TW, self.KEPT_TH
@@ -580,7 +638,7 @@ class SimpleMode:
             s = c["s"]
             th = c["img"].copy()
             th.thumbnail((360, 360))
-            cands.append({"category": s["category"], "style": c["style"], "seed": c["seed"], "season": s["season"], "mood": s["mood"],
+            cands.append({"category": s["category"], "style": c["style"], "seed": c["seed"], "season": c.get("season", s["season"]), "mood": s["mood"],
                           "params": s["params"], "W": s["W"], "H": s["H"], "palette": "", "meta": {}, "keep": True,
                           "sig": (compliance.dhash(th), compliance.color_sig(th)), "thumb": th, "meta_override": c.get("meta_override")})
         self.s_pb["maximum"], self.s_pb["value"] = len(cands), 0
@@ -592,6 +650,7 @@ class SimpleMode:
     def _simple_auto(self):
         s = self._simple_settings()
         s["count"] = int(self.s_auto_n.get() or 20)
+        s["mix_it_up"] = self.s_mixit.get()
         if not s["sites"]:
             messagebox.showinfo("Vector Studio", "Tick at least one site you sell on.")
             return
@@ -664,6 +723,10 @@ class SimpleMode:
             "2. A design appears. Like it? Press 👍 Keep (or Enter). Don't? Press ⏭ Another (or Space). "
             "🎨 gives the same design in new colors (or C), ◀ goes back (or Backspace). "
             "✎ Edit title & keywords changes the words it will be uploaded with.\n\n"
+            "Changing Colors, Shape, Holiday, Background, Detail or Size redraws the SAME design; only Style picks a new one. "
+            "After 👍 Keep: Smart shows a new design, but if you had recolored the one you kept, it stays on it with new "
+            "colors so you can keep more color versions. 🎲 Mix it up varies size, detail and layout on every new design. "
+            "🎲 Random holiday gives each design a different holiday.\n\n"
             "3. Tick the sites you sell on and press 💾 Save. Titles, keywords, sizes and the spreadsheets for each "
             "site are done for you, following each site's rules.\n\n"
             "Lazy option: ⚡ Make a batch for me makes a whole batch without picking.\n\n"

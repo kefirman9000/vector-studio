@@ -8,7 +8,7 @@ import random
 import re
 import shutil
 
-from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render
 
 CATEGORIES = {
@@ -38,6 +38,7 @@ CATEGORIES = {
     "Isometric": ("background", iso),
     "Infographic elements": ("infographic", infographics),
     "Calendars": ("calendar", calendars),
+    "Planners & lists": ("calendar", planners),
     "Seamless patterns": ("pattern", patterns),
     "Icon sets": ("icons", icons),
     "Badges, frames, dividers": ("ornament", ornaments),
@@ -65,8 +66,22 @@ ADOBE_CATEGORY_GRAPHIC_RESOURCES = 8
 SIM_THRESH = {"background": 14, "pattern": 14, "icons": 8, "ornament": 7, "infographic": 8, "calendar": 3}
 
 
+RANDOM_SEASON = "random"
+
+
+def pick_season(season, seed):
+    """season "random": a holiday picked from the design's seed (the same seed always gets the same one)."""
+    if season == RANDOM_SEASON:
+        from .seasons import SEASONS
+        return random.Random(seed * 7 + 3).choice(list(SEASONS))
+    return season
+
+
 def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
     """Build one design. rp: RenderParams (scale, density, stroke, colors...)."""
+    season = pick_season(season, seed)
+    if kind_mod in (calendars, planners):     # their own color schemes: a holiday would only mislabel them
+        season = None
     rp = rp if isinstance(rp, params.RenderParams) else params.RenderParams.from_dict(rp or {})
     if kind_mod not in (backgrounds, tech, finance, cyber, ai, science, maps, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools,
                         gaming, cultures, kawaii, textures, retro, iso) and (rp.copy_space != "none" or rp.mix_style):
@@ -100,6 +115,9 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         if rp.trim:
             from .trim import trim_doc
             trim_doc(doc)
+        if rp.background != "palette" and kind_mod not in (icons, calendars, planners, maps, textures) and doc.background \
+                and doc.background.upper() != pal.bg.upper():
+            _force_background(doc, info, pal.bg)
         finish(doc, info, rp)
         info["season"] = season
         info["palette"] = f"{pal.mood} / {pal.name}"
@@ -107,6 +125,37 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         return doc, info, meta
     finally:
         params.reset(token)
+
+
+def _force_background(doc, info, bg):
+    """A style that picks its own background color gets the one the user asked for; colors that would
+    disappear against it are pushed away from it."""
+    from .core import contrast, luminance, mix
+    old = doc.background
+    doc.background = bg
+    away = "#FFFFFF" if luminance(bg) < 0.3 else "#1A1A1A"
+    fixed = {}
+
+    def fix(c):
+        if not c or not c.startswith("#"):
+            return c
+        if c not in fixed:
+            out = c
+            if c.upper() == old.upper():
+                out = bg
+            elif contrast(c, old) < 1.3:         # decoration tinted from the old background: retint it to the new one
+                out = mix(bg, away, 0.06 + 0.25 * (contrast(c, old) - 1))
+            else:
+                t = 0.0
+                while contrast(out, bg) < 1.6 and t < 0.9:
+                    t += 0.15
+                    out = mix(c, away, t)
+            fixed[c] = out
+        return fixed[c]
+    for _, shapes in doc.layers:
+        for sh in shapes:
+            sh.fill, sh.stroke = fix(sh.fill), fix(sh.stroke)
+    info["bg"] = bg
 
 
 def _mix(doc, info, rp, seed, W, H, pal, style):
@@ -166,7 +215,29 @@ def save_history(root, hist):
         json.dump([[str(h), c] for h, c in hist[-5000:]], f)
 
 
+def mix_params(rng, rp):
+    """'Mix it up': vary size, detail, randomness and layout per design. Only knobs still at their default
+    are changed, so anything set by hand stays as set."""
+    d = params.RenderParams()
+    base = rp.to_dict() if isinstance(rp, params.RenderParams) else dict(rp or {})
+    out = dict(d.to_dict(), **base)
+    pick = {"scale": round(rng.uniform(0.72, 1.4), 2),
+            "density": round(rng.choice([rng.uniform(0.65, 1.0), rng.uniform(1.0, 1.7)]), 2),
+            "variation": round(rng.uniform(0.55, 1.7), 2),
+            "rotation": rng.choice(["auto", "auto", "upright", "slight", "random"]),
+            "layout": rng.choice(["auto", "auto", "scatter", "grid", "rows", "border", "corners", "diagonal", "wreath"]),
+            "pattern_layout": rng.choice(["auto", "auto", "tossed", "grid", "brick", "halfdrop", "rows", "tilted", "ditsy"]),
+            "max_colors": rng.choice([0, 0, 0, 2, 3, 4]),
+            "background": rng.choice(["palette"] * 5 + ["light", "white", "dark"])}
+    for k, v in pick.items():
+        if out.get(k) == getattr(d, k):
+            out[k] = v
+    return out
+
+
 def _palette_pool(mood, season):
+    if season == RANDOM_SEASON:
+        return 200
     if season:
         from .seasons import SEASONS
         return len(SEASONS[season]["palettes"])
@@ -176,7 +247,7 @@ def _palette_pool(mood, season):
 
 
 def plan(category, styles, count, W, H, mood="random", season=None, seed=None, spread=True,
-         check_history=True, out_root="output", progress=None, should_stop=lambda: False, thumb=360, rp=None):
+         check_history=True, out_root="output", progress=None, should_stop=lambda: False, thumb=360, rp=None, mix=False):
     """Make `count` distinct candidates (in memory, nothing written).
 
     Variety rules when `spread` is on: styles rotate and no style exceeds an even
@@ -202,7 +273,9 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
         avail = [s for s in order if style_n.get(s, 0) < style_cap] or order
         style = avail[(attempts - 1) % len(avail)]
         s = master.randrange(10 ** 6, 10 ** 7)
-        doc, info, meta = make_one(mod, style, s, W, H, mood, season, rp)
+        season_c = pick_season(season, s)
+        rp_c = mix_params(random.Random(s * 13 + 1), rp) if mix else rp
+        doc, info, meta = make_one(mod, style, s, W, H, mood, season_c, rp_c)
         pkey = info["palette"]
         if spread and not pkey.startswith("harmony") and pal_n.get(pkey, 0) >= pal_cap:
             skipped["variety"] += 1
@@ -220,8 +293,8 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
         sigs.append(sig)
         style_n[style] = style_n.get(style, 0) + 1
         pal_n[pkey] = pal_n.get(pkey, 0) + 1
-        cand = {"category": category, "style": style, "seed": s, "season": season, "mood": mood,
-                "params": (rp.to_dict() if isinstance(rp, params.RenderParams) else (rp or {})),
+        cand = {"category": category, "style": style, "seed": s, "season": season_c, "mood": mood,
+                "params": (rp_c.to_dict() if isinstance(rp_c, params.RenderParams) else (rp_c or {})),
                 "W": W, "H": H, "palette": pkey, "meta": meta, "sig": sig, "thumb": img, "keep": True}
         cands.append(cand)
         log(f"  candidate {len(cands)}/{count}: {style}, {pkey}", candidate=cand, done=len(cands), total=count)
@@ -250,7 +323,9 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
     kind, mod = CATEGORIES[category]
     mixed = len({c["category"] for c in cands}) > 1     # Simple mode can keep designs from several categories
     stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    tag = "mixed" if mixed else (f"{kind}_{cands[0]['season']}" if cands[0].get("season") else kind)
+    seasons_used = {c.get("season") for c in cands}
+    tag = "mixed" if mixed else (f"{kind}_{cands[0]['season']}" if len(seasons_used) == 1 and cands[0].get("season")
+                                 else (f"{kind}_holidays" if any(seasons_used) else kind))
     out = os.path.join(out_root, f"{tag}_{stamp}")
     k = 2
     while os.path.exists(out):
@@ -352,6 +427,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         records.append(rec)
         return rec, prev
 
+    used_titles = set()
     for i, c in enumerate(cands):
         if should_stop():
             log("Stopped by user.")
@@ -359,6 +435,11 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         rp = params.RenderParams.from_dict(c.get("params") or {})
         mod = CATEGORIES[c["category"]][1]
         doc, info, meta = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp)
+        for k in range(1, 9):              # no two designs in a batch get the same title
+            if meta["title"] not in used_titles:
+                break
+            meta = metadata.build(info, random.Random(c["seed"] * 31 + k))
+        used_titles.add(meta["title"])
         if c.get("meta_override"):        # edited in the metadata editor
             ov = {k: v for k, v in c["meta_override"].items() if v}
             if "title" in ov and ov["title"] != meta.get("title") and "adobe_title" not in ov:
@@ -447,10 +528,10 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
 
 def run(category, styles, count, W, H, mood="random", fmt="eps", out_root="output", embed_xmp=True,
         seed=None, progress=None, should_stop=lambda: False, check_history=True, season=None, spread=True,
-        sites=("adobe",), rp=None, split_icons=False, swatches=False, formats=None):
+        sites=("adobe",), rp=None, split_icons=False, swatches=False, formats=None, mix=False):
     """Plan + export in one go (no review step)."""
     cands = plan(category, styles, count, W, H, mood, season, seed, spread, check_history, out_root, progress,
-                 should_stop, rp=rp)
+                 should_stop, rp=rp, mix=mix)
     return export(cands, fmt, out_root, embed_xmp, progress, should_stop, check_history, sites, split_icons, swatches, formats)
 
 
