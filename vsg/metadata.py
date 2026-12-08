@@ -156,8 +156,13 @@ def _extra_motifs(subject, motifs, n, skip=()):
     out = []
     if " with " in f" {subject.lower()} ":
         return out
+    def one(w):
+        return w[:-3] + "y" if w.endswith("ies") else w.rstrip("s")
+    sw1 = {one(x) for x in sw}
     for m in motifs:
         mw = set(m.lower().split())
+        if any(one(w) in sw1 for w in mw if len(w) > 3) or (len(mw) > 1 and mw & NOT_PICTURED):
+            continue
         if m.lower() in NOT_PICTURED or m in skip or (" " not in m and m.lower().endswith("ed")) or mw <= sw or any(w.rstrip("s") in {x.rstrip("s") for x in sw} for w in mw if len(w) > 3):
             continue
         if any(set(m.lower().split()) & set(o.lower().split()) for o in out):
