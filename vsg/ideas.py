@@ -52,6 +52,8 @@ EVERGREEN = [
      {"category": "Calendars", "styles": ["advent", "ramadan", "hanukkah", "lent"]}),
     ("Maps of places in the news", "Locator maps of straits, canals, countries and cities are bought by news sites and blogs.",
      {"category": "World maps", "styles": ["locator", "locator3d"]}),
+    ("Banking and savings", "Piggy banks, credit cards, gold bars and bank buildings are evergreen finance stock.",
+     {"category": "Finance & business", "styles": ["piggy_bank", "credit_cards", "gold_bars", "bank_building", "phone_wallet"]}),
     ("Crypto and trading", "Crypto coins, trading screens and fintech dashboards are steady sellers for finance blogs and apps.",
      {"category": "Finance & business", "styles": ["crypto_coins", "trading_app", "fintech_dashboard", "blockchain"]}),
     ("Subway and city maps", "Transit and city street maps are used for travel, delivery, navigation and real estate.",

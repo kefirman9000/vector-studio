@@ -301,7 +301,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                "megapixels": round(doc.megapixels, 1), "shapes": doc.shape_count(), "single_icon": bool(info.get("single")),
                "title": meta["title"], "adobe_title": meta.get("adobe_title") or "", "description": meta["description"], "keywords": meta["keywords"],
                "adobe_category": info.get("adobe_category") or (S_.ADOBE_TECH_CATEGORY if info.get("tech") else S_.ADOBE_CATEGORY.get(info.get("kind"), 8)),
-               "ss_categories": S_.ss_categories(info), "files": {}, "problems": {}, "picked": None,
+               "ss_categories": S_.ss_categories(info), "dt_categories": S_.dt_categories(info), "files": {}, "problems": {}, "picked": None,
                "sig": [str(sig[0]), sig[1]]}
         big_prev = None
         for site in sites:
@@ -313,10 +313,19 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                 d_used, data = doc, to_svg(doc, meta)
             else:
                 d_used, data = eps_for(rule["trim"])
-            path = os.path.join(sd, name)
+            if rule.get("additional_dir"):     # Dreamstime: EPS in additional/, full-size JPG is the main file
+                ad = os.path.join(sd, rule["additional_dir"])
+                os.makedirs(ad, exist_ok=True)
+                path = os.path.join(ad, name)
+            else:
+                path = os.path.join(sd, name)
             with open(path, "w", encoding="utf-8", newline="\n") as f:
                 f.write(data)
             sent = name
+            if rule.get("jpg_main"):
+                long_side = max(doc.width, doc.height)
+                S_.jpeg_with_xmp(render(doc, min(long_side, 6000), supersample=2), os.path.join(sd, base + ".jpg"), meta)
+                sent = base + ".jpg"
             if rule["preview"]:
                 if big_prev is None:
                     big_prev = render(doc, rule["preview"], supersample=2)
@@ -505,6 +514,12 @@ def pick_today(batch_folder, k=20, progress=None):
             for fn in os.listdir(src_dir):
                 if os.path.splitext(fn)[0] == stem:
                     shutil.copy2(os.path.join(src_dir, fn), sd)
+            sub = S_.SITES[site].get("additional_dir")
+            if sub and os.path.isdir(os.path.join(src_dir, sub)):
+                os.makedirs(os.path.join(sd, sub), exist_ok=True)
+                for fn in os.listdir(os.path.join(src_dir, sub)):
+                    if os.path.splitext(fn)[0] == stem:
+                        shutil.copy2(os.path.join(src_dir, sub, fn), os.path.join(sd, sub))
         fname, head, rows = S_.csv_for(site, chosen)
         S_.write_csv(os.path.join(sd, fname), head, rows)
     for r in chosen:

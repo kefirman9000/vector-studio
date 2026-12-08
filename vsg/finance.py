@@ -270,3 +270,6 @@ GENERATORS = {"candles": candles, "linechart": linechart, "growth": growth, "coi
 from . import finance2 as _f2      # noqa: E402  crypto coins, trading app, dashboard, money, arrows
 STYLES.update(_f2.STYLES)
 GENERATORS.update(_f2.GENERATORS)
+from . import finance3 as _f3      # noqa: E402  phone app, cards, piggy bank, gold, report, bank
+STYLES.update(_f3.STYLES)
+GENERATORS.update(_f3.GENERATORS)

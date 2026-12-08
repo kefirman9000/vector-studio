@@ -11,6 +11,11 @@ Rules gathered from each agency's contributor help pages (Dec 2026):
 - Freepik: EPS plus a JPG preview with the same name (JPG 2000-8000 px); EPS 0.5-80 MB.
 - Depositphotos: ZIP holding the EPS and a JPG preview of at least 2400 x 1600 px, ZIP <=50 MB.
 - 123RF: EPS and JPG with the same file name.
+- Dreamstime: vectors go in as a high-resolution JPG (the main file, FTP root) plus the EPS with the same name
+  in the FTP "additional" subfolder (FTP upload.dreamstime.com, user = numeric account ID). Metadata: their
+  image spreadsheet (Filename, Image Name, Description, Category 1-3, keywords, Free, W-EL, P-EL, SR-EL,
+  SR-Price, Editorial, MR doc Ids, Pr Docs), uploaded to the FTP root once the JPGs show in Unfinished.
+  Category numbers are Dreamstime's own (186 = Illustrations & Clipart > Vector, 112 = Abstract > Backgrounds...).
 Upload servers are the ones IPTC Tagger / StockUp use.
 """
 import csv
@@ -68,8 +73,46 @@ SITES = {
         "login_hint": "Your 123RF username and password.",
         "after": "In 123RF's contributor area, upload 123rf.csv for the descriptions.",
     },
+    "dreamstime": {
+        "label": "Dreamstime", "short": "DT", "formats": ["eps"], "mp": (3, 80), "max_mb": 80,
+        "preview": None, "zip": False, "trim": False, "kw_max": 80, "jpg_main": True, "additional_dir": "additional",
+        "ftp": {"protocol": "ftp", "host": "upload.dreamstime.com", "port": 21},
+        "login_hint": "Your Dreamstime account ID (the number, not your username) and your password.",
+        "after": "Dreamstime: the JPGs go to your FTP folder and the EPS files to its 'additional' subfolder. Once the JPGs show "
+                 "in Unfinished files, upload dreamstime.csv to the same FTP folder (or fill them in on the site).",
+    },
 }
 SITE_ORDER = list(SITES)
+
+DT_VECTOR = 186
+DT_CATEGORIES = {"background": 112, "pattern": 199, "icons": 198, "ornament": 167, "infographic": 74, "calendar": 202}
+DT_SEASON = {"christmas": 190, "winter": 190, "new_year": 189, "thanksgiving": 191, "halloween": 192, "easter": 193,
+             "valentine": 194, "mothers_day": 195, "diwali": 203, "lunar_new_year": 204, "ramadan": 205, "eid_al_adha": 205,
+             "hanukkah": 208}
+
+
+def dt_categories(info):
+    """Up to three Dreamstime category numbers: Vector, the kind of design, then a holiday or topic."""
+    kind, style = info.get("kind"), info.get("style", "")
+    cats = [DT_VECTOR, DT_CATEGORIES.get(kind, 112)]
+    if kind == "background" and style in ("sale", "banner") or info.get("subject", "").lower().endswith("banner"):
+        cats[1] = 201
+    season = info.get("season")
+    if season:
+        cats.append(DT_SEASON.get(season, 202))
+    elif kind == "calendar" and info.get("countdown"):
+        cats.append({"advent": 190, "ramadan": 205, "hanukkah": 208, "lent": 193}.get(style, 202))
+    elif info.get("tech"):
+        cats.append(106)
+    elif "finance" in " ".join(info.get("tags", [])) or info.get("theme") in ("finance", "money and banking", "crypto", "investing"):
+        cats.append(74)
+    elif style in ("texture", "grain", "paper") or kind == "pattern":
+        cats.append(141)
+    out = []
+    for c in cats:
+        if c not in out:
+            out.append(c)
+    return out[:3]
 
 SS_CATEGORIES = ["Abstract", "Animals/Wildlife", "Arts", "Backgrounds/Textures", "Beauty/Fashion", "Buildings/Landmarks",
                  "Business/Finance", "Celebrities", "Education", "Food and Drink", "Healthcare/Medical", "Holidays",
@@ -174,6 +217,18 @@ def csv_for(site, records):
         return "123rf.csv", ["oldfilename", "123rf_filename", "description", "keywords", "country"], [
             [r["files"]["123rf"], "", plain(r["title"]), ",".join(r["keywords"][:50]), ""]
             for r in records if "123rf" in r["files"]]
+    if site == "dreamstime":
+        rows = []
+        for r in records:
+            if "dreamstime" not in r["files"]:
+                continue
+            cats = (list(r.get("dt_categories") or [DT_VECTOR]) + ["", "", ""])[:3]
+            name = plain(r.get("adobe_title") or r["title"])[:120]
+            desc = plain(r["title"] + ". " + r["description"])[:1000]
+            rows.append([r["files"]["dreamstime"], name, desc, *cats, ",".join(r["keywords"][:80]),
+                         0, 1, 1, 0, "", 0, "", ""])
+        return "dreamstime.csv", ["Filename", "Image Name", "Description", "Category 1", "Category 2", "Category 3", "keywords",
+                                  "Free", "W-EL", "P-EL", "SR-EL", "SR-Price", "Editorial", "MR doc Ids", "Pr Docs"], rows
     return "metadata.csv", ["Filename", "Title", "Description", "Keywords"], [
         [r["files"][site], plain(r["title"]), plain(r["description"]), ",".join(r["keywords"][:50])]
         for r in records if site in r["files"]]

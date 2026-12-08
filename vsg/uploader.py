@@ -354,7 +354,19 @@ def package_files(folder, site):
     d = os.path.join(folder, "sites", site) if os.path.isdir(os.path.join(folder, "sites", site)) else os.path.join(folder, site)
     if not os.path.isdir(d):
         return []
-    return sorted(os.path.join(d, f) for f in os.listdir(d) if f.lower().endswith(UPLOAD_EXT))
+    out = sorted(os.path.join(d, f) for f in os.listdir(d) if f.lower().endswith(UPLOAD_EXT))
+    sub = SITES.get(site, {}).get("additional_dir")
+    if sub and os.path.isdir(os.path.join(d, sub)):     # Dreamstime: vector files go to the server's additional/ folder
+        out += sorted(os.path.join(d, sub, f) for f in os.listdir(os.path.join(d, sub)) if f.lower().endswith(UPLOAD_EXT))
+    return out
+
+
+def remote_name(path, site_name):
+    """Name on the server: the file name, or additional/<name> for Dreamstime's vector files."""
+    sub = SITES.get(site_name, {}).get("additional_dir")
+    if sub and os.path.basename(os.path.dirname(path)) == sub:
+        return f"{sub}/{os.path.basename(path)}"
+    return os.path.basename(path)
 
 
 def spread_order(paths, seed):
@@ -442,7 +454,10 @@ class Uploader:
             self.running = True
             for s in self.sites:
                 todo, sent = self.plan(s["name"])
-                self._todo[s["name"]] = spread_order(todo, f"{s['name']}-{time.time()}")
+                order = spread_order(todo, f"{s['name']}-{time.time()}")
+                if SITES.get(s["name"], {}).get("additional_dir"):   # main JPGs first, then the extra formats
+                    order.sort(key=lambda p: remote_name(p, s["name"]).count("/"))
+                self._todo[s["name"]] = order
                 self.progress[s["name"]] = {"label": s["label"], "state": "waiting", "done": 0, "total": len(todo),
                                             "bytes": 0, "total_bytes": sum(os.path.getsize(x) for x in todo) or 1,
                                             "current": "", "errors": [], "notes": [], "skipped": len(sent), "encrypted": None}
@@ -503,7 +518,7 @@ class Uploader:
                 hang_up()
                 self._set(name, state="stopped", current="")
                 return
-            remote = os.path.basename(path)
+            remote = remote_name(path, name)
             sha = file_sha256(path)
             ok = skipped = False
             attempt = 0
