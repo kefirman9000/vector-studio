@@ -68,6 +68,9 @@ def _bbox(proj, rings):
 def _ring_path(fit, rings, view=None, closed=True):
     p = Path()
     for r in rings:
+        lons = [lo for lo, la in r]
+        if max(lons) - min(lons) > 180:        # crosses the date line: skip rather than smear across the map
+            continue
         if view and all(not (view[0] - 8 <= lo <= view[1] + 8 and view[2] - 8 <= la <= view[3] + 8) for lo, la in r):
             continue
         pts = [fit(lo, la) for lo, la in r]
@@ -209,12 +212,13 @@ def region(rng, W, H, pal):
     light = rng.random() < 0.7
     sea = rng.choice(["#D6ECF5", "#DFF0F7", pal.bg, pal.bg]) if light else _dark_bg(pal)
     doc = Doc(W, H, sea)
-    fit = Fit(proj, bb, (0, 0, W, H), cover=True)   # the region fills the artboard; its margin may crop
+    fit = Fit(proj, bb, _box(W, H, 0.03))    # whole region visible; neighbouring land fills the sides
     cols = _cols(pal, sea)
     other = rng.choice(["#EDEAE3", "#F2EFE9", "#E8E4DC"]) if light else shade(sea, 0.12)
     border = "#FFFFFF" if light else shade(sea, -0.15)
     lw = min(W, H) * 0.0012
-    data = [d for d in geo50.countries() if any(view[0] - 15 <= lo <= view[1] + 15 and view[2] - 15 <= la <= view[3] + 15
+    wide = (view[0] - 45, view[1] + 45, view[2] - 30, view[3] + 30)
+    data = [d for d in geo50.countries() if any(wide[0] <= lo <= wide[1] and wide[2] <= la <= wide[3]
                                                    for r in d[3] for lo, la in r[::4])]
     mode = rng.choice(["political", "political", "solid"])
     inside = [i for i, d in enumerate(data) if d[1] in hi or d[0] in hi]
@@ -225,11 +229,11 @@ def region(rng, W, H, pal):
         if i in k:
             f = cols[k[i]] if mode == "political" else cols[0]
             st = border if mode == "political" else mix(cols[0], "#FFFFFF" if light else "#000000", 0.45)
-            doc.add("Countries", Shape(_ring_path(fit, rings, view), fill=f, stroke=st, width=lw, join="round", evenodd=True))
+            doc.add("Countries", Shape(_ring_path(fit, rings, wide), fill=f, stroke=st, width=lw, join="round", evenodd=True))
         else:
-            doc.add("Neighbours", Shape(_ring_path(fit, rings, view), fill=other, stroke=shade(other, -0.08), width=lw * 0.7, join="round", evenodd=True))
+            doc.add("Neighbours", Shape(_ring_path(fit, rings, wide), fill=other, stroke=shade(other, -0.08), width=lw * 0.7, join="round", evenodd=True))
     for lname, rank, rings in geo50.lakes(6):
-        doc.add("Lakes", Shape(_ring_path(fit, rings, view), fill=sea, evenodd=True))
+        doc.add("Lakes", Shape(_ring_path(fit, rings, wide), fill=sea, evenodd=True))
     rc = mix(sea, "#2F6F9F", 0.4) if light else shade(sea, 0.3)
     if rng.random() < 0.7:
         for rname, rank, lines in geo50.rivers(5):
@@ -591,7 +595,7 @@ def citymap(rng, W, H, pal):
                 if not (-bsz < cxp < W + bsz and -bsz < cyp < H + bsz):
                     continue
                 d = sorted((math.hypot(cxp - z[0], cyp - z[1]), k) for k, z in enumerate(zones))
-                if d[0][1] != zi or (len(d) > 1 and d[1][0] - d[0][0] < bsz * 0.9):
+                if d[0][1] != zi or (len(d) > 1 and d[1][0] - d[0][0] < bsz * 0.45):
                     continue
                 if near_river(cxp, cyp, bsz * 0.75):
                     continue
@@ -701,13 +705,18 @@ def isometric(rng, W, H, pal):
     # fit with the vertical squash
     pb = (bb[0], bb[1] * tilt, bb[2], bb[3] * tilt)
     fit = Fit(lambda lo, la: (proj(lo, la)[0], proj(lo, la)[1] * tilt), pb, (box[0], box[1], box[2], box[3] * 0.9))
-    cols = _cols(pal, bg)
+    cols = _cols(pal, bg, 2.2)
     top = cols[0]
     multi = rng.random() < 0.5
     depth = fit.h * rng.uniform(0.035, 0.06)
     steps = 10
     shadow = mix(bg, "#000000", 0.18)
-    paths = [(iso, cont, _ring_path(fit, rings)) for iso, cont, rings in data]
+    def big(r):    # islands smaller than the extrusion would turn into tall slivers
+        pts = [fit(lo, la) for lo, la in r]
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        return max(max(xs) - min(xs), max(ys) - min(ys)) > depth * 1.6
+    paths = [(iso, cont, _ring_path(fit, [r for r in rings if big(r)])) for iso, cont, rings in data]
+    paths = [x for x in paths if x[2].cmds]
     for iso, cont, p in paths:
         doc.add("Shadow", Shape(p.translate(depth * 0.6, depth * 1.6), fill=shadow, evenodd=True))
     for k in range(steps, 0, -1):
