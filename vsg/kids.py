@@ -1,15 +1,18 @@
-"""Cute kids' artwork: outer space, dinosaurs and under the sea. Flat colors, friendly round shapes."""
+"""Cute kids' artwork: outer space, dinosaurs and under the sea.
+Characters are built from soft rounded shapes with big eyes, blush and simple shading."""
 import math
 
-from .core import Doc, Shape, polygon, rect, rounded_rect, circle, ellipse, star, smooth_closed, smooth_open, shade, mix, \
-    luminance, contrast
-from .params import S, cells, count, spacing, var, blocked, get
+from .core import Doc, Shape, polygon, rounded_rect, circle, ellipse, smooth_closed, smooth_open, shade, mix, contrast
+from .params import S, count, blocked, get
 
 STYLES = {
     "space": "Cute outer space",
     "dinos": "Cute dinosaurs",
     "ocean": "Under the sea",
 }
+
+INK = "#2B2D42"
+KID_COLORS = ["#FF6B6B", "#FFB347", "#FFD93D", "#6BCB77", "#4D96FF", "#9B72CF", "#FF8FB1", "#4ECDC4", "#F78C6B", "#A0E7E5"]
 
 
 def _info(style, subject, motifs, tags, colors, bg):
@@ -18,10 +21,24 @@ def _info(style, subject, motifs, tags, colors, bg):
             "size_class": "large_digital", "adobe_category": 8, "ss_categories": ["Backgrounds/Textures", "Animals/Wildlife"]}
 
 
-def _spread(rng, W, H, n, gap, margin=0.06):
+def _kid_palette(rng, pal, bg, n=5):
+    """Cheerful colors: the palette's colorful entries, topped up with classic kids' colors."""
+    import colorsys
+    from .core import hex_to_rgb
+
+    def sat(c):
+        r, g, b = hex_to_rgb(c)
+        return colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)[1]
+    cols = [c for c in pal.colors if sat(c) > 0.3 and contrast(c, bg) > 1.3]
+    extra = [c for c in KID_COLORS if contrast(c, bg) > 1.3 and c not in cols]
+    rng.shuffle(extra)
+    return (cols + extra)[:max(n, len(cols))]
+
+
+def _spread(rng, W, H, n, gap, box=(0.06, 0.06, 0.94, 0.94)):
     pts = []
-    for _ in range(n * 60):
-        x, y = rng.uniform(margin, 1 - margin) * W, rng.uniform(margin, 1 - margin) * H
+    for _ in range(n * 80):
+        x, y = rng.uniform(box[0], box[2]) * W, rng.uniform(box[1], box[3]) * H
         if blocked(x, y, W, H, gap * 0.4) or any(math.hypot(x - a, y - b) < gap for a, b in pts):
             continue
         pts.append((x, y))
@@ -30,257 +47,455 @@ def _spread(rng, W, H, n, gap, margin=0.06):
     return pts
 
 
-def _cols(pal, bg, k=1.5):
-    return [c for c in pal.colors if contrast(c, bg) > k] or [shade(bg, 0.5), shade(bg, -0.5)]
+def _eye(doc, layer, x, y, r, look=(0.15, 0.1)):
+    doc.add(layer, Shape(circle(x, y, r), fill="#FFFFFF"))
+    doc.add(layer, Shape(circle(x + r * look[0], y + r * look[1], r * 0.62), fill=INK))
+    doc.add(layer, Shape(circle(x + r * (look[0] + 0.2), y + r * (look[1] - 0.22), r * 0.22), fill="#FFFFFF"))
+
+
+def _smile(doc, layer, x, y, w, lw):
+    doc.add(layer, Shape(smooth_open([(x - w / 2, y), (x, y + w * 0.35), (x + w / 2, y)]), stroke=INK, width=lw, cap="round"))
+
+
+def _blush(doc, layer, x, y, r, base):
+    doc.add(layer, Shape(ellipse(x, y, r, r * 0.6), fill=mix(base, "#FF7A9C", 0.55)))
+
+
+def _round_star(x, y, r, rot=0.0):
+    pts = []
+    for k in range(10):
+        a = rot - math.pi / 2 + k * math.pi / 5
+        rr = r if k % 2 == 0 else r * 0.5
+        pts.append((x + rr * math.cos(a), y + rr * math.sin(a)))
+    return smooth_closed(pts, tension=0.35)
+
+
+def _sparkle(x, y, r):
+    pts = []
+    for k in range(8):
+        a = k * math.pi / 4
+        rr = r if k % 2 == 0 else r * 0.22
+        pts.append((x + rr * math.cos(a), y + rr * math.sin(a)))
+    return smooth_closed(pts, tension=0.3)
+
+
+def _cloud(doc, x, y, s, col, layer="Sky"):
+    for dx, dy, r in ((-0.6, 0.1, 0.38), (0, -0.1, 0.55), (0.6, 0.1, 0.4), (0.25, 0.2, 0.35), (-0.25, 0.2, 0.35)):
+        doc.add(layer, Shape(circle(x + dx * s, y + dy * s, r * s), fill=col))
 
 
 # ------------------------------------------------------------------ space
-def _rocket_s(doc, x, y, s, body, fin, win, flame, a):
+def _rocket(doc, x, y, s, body, nose, win, flame, a):
     ca, sa = math.cos(a), math.sin(a)
     T = lambda pts: [(x + (px * ca - py * sa) * s, y + (px * sa + py * ca) * s) for px, py in pts]
-    doc.add("Rockets", Shape(smooth_closed(T([(0, 1.0), (0.32, 1.1), (0.14, 1.8), (0, 2.05), (-0.14, 1.8), (-0.32, 1.1)])), fill=flame))
+    L = "Rockets"
+    doc.add(L, Shape(smooth_closed(T([(0, 0.95), (0.3, 1.15), (0.16, 1.6), (0, 2.0), (-0.16, 1.6), (-0.3, 1.15)])), fill=flame))
+    doc.add(L, Shape(smooth_closed(T([(0, 1.0), (0.15, 1.15), (0.07, 1.45), (0, 1.62), (-0.07, 1.45), (-0.15, 1.15)])), fill="#FFE66D"))
     for sx in (-1, 1):
-        doc.add("Rockets", Shape(smooth_closed(T([(sx * 0.3, 0.15), (sx * 0.85, 0.85), (sx * 0.8, 1.1), (sx * 0.3, 0.9)]), tension=0.6), fill=fin))
-    doc.add("Rockets", Shape(smooth_closed(T([(0, -1.3), (0.33, -0.85), (0.45, 0.1), (0.36, 1.0), (-0.36, 1.0), (-0.45, 0.1), (-0.33, -0.85)])), fill=body))
-    doc.add("Rockets", Shape(smooth_closed(T([(0, -1.3), (0.3, -0.9), (-0.3, -0.9)]), tension=0.6), fill=fin))
-    cx, cy = T([(0, -0.15)])[0]
-    doc.add("Rockets", Shape(circle(cx, cy, s * 0.24), fill=fin))
-    doc.add("Rockets", Shape(circle(cx, cy, s * 0.16), fill=win))
+        doc.add(L, Shape(smooth_closed(T([(sx * 0.32, 0.25), (sx * 0.75, 0.75), (sx * 0.78, 1.1), (sx * 0.5, 1.0), (sx * 0.3, 0.9)]),
+                                       tension=0.6), fill=nose))
+    doc.add(L, Shape(smooth_closed(T([(0, -1.25), (0.32, -0.8), (0.45, 0.0), (0.38, 0.95), (-0.38, 0.95), (-0.45, 0.0), (-0.32, -0.8)])),
+                     fill=body))
+    doc.add(L, Shape(smooth_closed(T([(0.2, -0.75), (0.4, 0.0), (0.33, 0.9), (0.15, 0.92), (0.22, 0.0)])), fill=shade(body, -0.12)))
+    doc.add(L, Shape(smooth_closed(T([(0, -1.25), (0.3, -0.82), (0, -0.72), (-0.3, -0.82)]), tension=0.7), fill=nose))
+    doc.add(L, Shape(polygon(T([(-0.39, 0.55), (0.39, 0.55), (0.37, 0.72), (-0.37, 0.72)])), fill=nose))
+    cx, cy = T([(0, -0.18)])[0]
+    doc.add(L, Shape(circle(cx, cy, s * 0.24), fill=shade(body, -0.25)))
+    doc.add(L, Shape(circle(cx, cy, s * 0.17), fill=win))
+    doc.add(L, Shape(circle(cx - s * 0.05, cy - s * 0.05, s * 0.05), fill="#FFFFFF"))
 
 
-def _planet(doc, rng, x, y, r, col, ring, bg):
-    doc.add("Planets", Shape(circle(x, y, r), fill=col))
-    for _ in range(rng.randint(0, 3)):
-        a, d = rng.uniform(0, math.tau), r * rng.uniform(0, 0.55)
-        doc.add("Planets", Shape(circle(x + d * math.cos(a), y + d * math.sin(a), r * rng.uniform(0.1, 0.22)), fill=shade(col, -0.15)))
+def _planet(doc, rng, x, y, r, col, ring, face):
+    L = "Planets"
     if ring:
-        t = rng.uniform(-0.4, 0.4)
-        doc.add("Planets", Shape(ellipse(x, y, r * 1.65, r * 0.42, t), stroke=ring, width=r * 0.12))
-        # front half of the ring over the planet
-        pts = [(x + r * 1.65 * math.cos(q) * math.cos(t) - r * 0.42 * math.sin(q) * math.sin(t),
-                y + r * 1.65 * math.cos(q) * math.sin(t) + r * 0.42 * math.sin(q) * math.cos(t)) for q in
-               [math.pi * k / 16 for k in range(17)]]
-        doc.add("Planets", Shape(smooth_open(pts), stroke=ring, width=r * 0.12, cap="round"))
+        t = rng.uniform(-0.35, 0.35)
+        pts = lambda a0, a1: [(x + r * 1.7 * math.cos(q) * math.cos(t) - r * 0.4 * math.sin(q) * math.sin(t),
+                               y + r * 1.7 * math.cos(q) * math.sin(t) + r * 0.4 * math.sin(q) * math.cos(t))
+                              for q in [a0 + (a1 - a0) * k / 20 for k in range(21)]]
+        doc.add(L, Shape(smooth_open(pts(math.pi, math.tau)), stroke=shade(ring, -0.1), width=r * 0.16, cap="round"))
+    doc.add(L, Shape(circle(x, y, r), fill=col))
+    shadow = [(x + r * math.cos(a), y + r * math.sin(a)) for a in [math.pi * (-0.3 + 0.08 * k) for k in range(14)]]
+    shadow += [(x + r * 0.62 * math.cos(a) + r * 0.12, y + r * 0.8 * math.sin(a)) for a in [math.pi * (0.74 - 0.08 * k) for k in range(14)]]
+    doc.add(L, Shape(smooth_closed(shadow, tension=0.5), fill=shade(col, -0.13)))
+    if rng.random() < 0.5:
+        for k in (-0.4, 0.32):
+            doc.add(L, Shape(ellipse(x - r * 0.12, y + r * k, r * 0.55, r * 0.08), fill=shade(col, 0.15)))
+    else:
+        for _ in range(3):
+            a, d = rng.uniform(0, math.tau), r * rng.uniform(0.25, 0.55)
+            doc.add(L, Shape(circle(x + d * math.cos(a), y + d * math.sin(a), r * rng.uniform(0.1, 0.17)), fill=shade(col, -0.08)))
+    if ring:
+        doc.add(L, Shape(smooth_open(pts(0, math.pi)), stroke=ring, width=r * 0.16, cap="round"))
+    if face:
+        _eye(doc, L, x - r * 0.3, y - r * 0.08, r * 0.15)
+        _eye(doc, L, x + r * 0.3, y - r * 0.08, r * 0.15)
+        _smile(doc, L, x, y + r * 0.2, r * 0.3, r * 0.06)
+        _blush(doc, L, x - r * 0.5, y + r * 0.18, r * 0.12, col)
+        _blush(doc, L, x + r * 0.5, y + r * 0.18, r * 0.12, col)
 
 
 def space(rng, W, H, pal):
-    bg = shade(min(pal.colors + [pal.bg], key=luminance), -0.55) if rng.random() < 0.8 else pal.bg
+    bg = rng.choice(["#1B1F4B", "#14183A", "#221A4A", "#0F2747", "#1E1340"])
     doc = Doc(W, H, bg)
-    cols = _cols(pal, bg)
-    light = mix("#FFFFFF", cols[0], 0.15)
-    unit = S(min(W, H) * 0.06)
-    for _ in range(count(160, 10, 2000)):
+    cols = _kid_palette(rng, pal, bg, 6)
+    unit = S(min(W, H) * 0.07)
+    for _ in range(rng.randint(2, 4)):     # soft nebula clouds
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        doc.add("Nebula", Shape(circle(x, y, min(W, H) * rng.uniform(0.25, 0.45)), fill=mix(bg, rng.choice(cols), 0.08)))
+    for _ in range(count(140, 10, 2000)):
         x, y = rng.uniform(0, W), rng.uniform(0, H)
         if blocked(x, y, W, H):
             continue
-        s = unit * rng.uniform(0.04, 0.12)
-        if rng.random() < 0.25:
-            doc.add("Stars", Shape(star(x, y, s * 2.2, s * 0.8, 4, 0), fill=light))
-        else:
-            doc.add("Stars", Shape(circle(x, y, s * 0.6), fill=mix(light, bg, rng.uniform(0, 0.5))))
-    pts = _spread(rng, W, H, count(rng.randint(7, 12), 2, 60), unit * 3.4)
-    for i, (x, y) in enumerate(pts):
         k = rng.random()
-        if k < 0.3:
-            _rocket_s(doc, x, y, unit * rng.uniform(0.9, 1.3), light, rng.choice(cols), mix(cols[-1], "#FFFFFF", 0.4),
-                      rng.choice(cols), rng.uniform(-0.6, 0.6))
-        elif k < 0.7:
-            _planet(doc, rng, x, y, unit * rng.uniform(0.7, 1.4), rng.choice(cols), rng.choice(cols + [None, None]), bg)
-        elif k < 0.85:   # crescent moon
-            r = unit * rng.uniform(0.7, 1.0)
-            doc.add("Moon", Shape(circle(x, y, r), fill=light))
-            doc.add("Moon", Shape(circle(x + r * 0.42, y - r * 0.25, r * 0.85), fill=bg))
-        else:            # UFO
-            s = unit * rng.uniform(0.8, 1.1)
-            doc.add("UFO", Shape(polygon([(x - s * 0.3, y + s * 0.2), (x + s * 0.3, y + s * 0.2), (x + s * 0.7, y + s * 1.3),
-                                          (x - s * 0.7, y + s * 1.3)]), fill=mix(light, bg, 0.75)))
-            doc.add("UFO", Shape(ellipse(x, y - s * 0.15, s * 0.45, s * 0.42), fill=mix(cols[0], "#FFFFFF", 0.5)))
-            doc.add("UFO", Shape(ellipse(x, y + s * 0.1, s * 1.0, s * 0.3), fill=rng.choice(cols)))
-            for k2 in (-0.6, 0, 0.6):
-                doc.add("UFO", Shape(circle(x + s * k2, y + s * 0.12, s * 0.07), fill=light))
+        if k < 0.1:
+            doc.add("Stars", Shape(_round_star(x, y, unit * rng.uniform(0.18, 0.3), rng.uniform(-0.3, 0.3)), fill="#FFD93D"))
+        elif k < 0.25:
+            doc.add("Stars", Shape(_sparkle(x, y, unit * rng.uniform(0.12, 0.22)), fill="#FFFFFF"))
+        else:
+            doc.add("Stars", Shape(circle(x, y, unit * rng.uniform(0.02, 0.05)), fill=mix("#FFFFFF", bg, rng.uniform(0, 0.5))))
+    pts = _spread(rng, W, H, count(rng.randint(6, 9), 2, 50), unit * 3.6, (0.08, 0.1, 0.92, 0.9))
+    faces = rng.random() < 0.6
+    kinds = ["rocket", "planet", "planet", "moon", "ufo", "comet", "rocket", "planet"]
+    rng.shuffle(kinds)
+    for i, (x, y) in enumerate(pts):
+        k = kinds[i % len(kinds)]
+        col = cols[i % len(cols)]
+        if k == "rocket":
+            _rocket(doc, x, y, unit * rng.uniform(1.0, 1.3), "#F4F4F8", cols[(i + 1) % len(cols)], "#A0E7E5", "#FF8C42",
+                    rng.uniform(-0.7, 0.7))
+        elif k == "planet":
+            _planet(doc, rng, x, y, unit * rng.uniform(0.9, 1.5), col, cols[(i + 2) % len(cols)] if rng.random() < 0.6 else None,
+                    faces and rng.random() < 0.6)
+        elif k == "moon":
+            r = unit * rng.uniform(0.9, 1.2)
+            doc.add("Moon", Shape(circle(x, y, r), fill="#FFE9A8"))
+            for _ in range(3):
+                a, d = rng.uniform(0, math.tau), r * rng.uniform(0.3, 0.6)
+                doc.add("Moon", Shape(circle(x + d * math.cos(a), y + d * math.sin(a), r * 0.13), fill="#F2D57E"))
+            if faces:
+                for sx in (-1, 1):
+                    doc.add("Moon", Shape(smooth_open([(x + sx * r * 0.32 - r * 0.12, y - r * 0.05), (x + sx * r * 0.32, y - r * 0.15),
+                                                       (x + sx * r * 0.32 + r * 0.12, y - r * 0.05)]), stroke=INK, width=r * 0.07, cap="round"))
+                _smile(doc, "Moon", x, y + r * 0.2, r * 0.32, r * 0.07)
+                _blush(doc, "Moon", x - r * 0.55, y + r * 0.15, r * 0.13, "#FFE9A8")
+                _blush(doc, "Moon", x + r * 0.55, y + r * 0.15, r * 0.13, "#FFE9A8")
+        elif k == "ufo":
+            s = unit * rng.uniform(1.0, 1.2)
+            doc.add("UFO", Shape(polygon([(x - s * 0.25, y + s * 0.2), (x + s * 0.25, y + s * 0.2), (x + s * 0.7, y + s * 1.4),
+                                          (x - s * 0.7, y + s * 1.4)]), fill=mix("#FFF6B0", bg, 0.7)))
+            doc.add("UFO", Shape(ellipse(x, y - s * 0.12, s * 0.48, s * 0.45), fill="#A0E7E5"))
+            doc.add("UFO", Shape(ellipse(x - s * 0.15, y - s * 0.3, s * 0.1, s * 0.07), fill="#FFFFFF"))
+            doc.add("UFO", Shape(ellipse(x, y + s * 0.12, s * 1.0, s * 0.3), fill=col))
+            doc.add("UFO", Shape(ellipse(x, y + s * 0.02, s * 0.8, s * 0.12), fill=shade(col, 0.2)))
+            for k2 in (-0.6, -0.2, 0.2, 0.6):
+                doc.add("UFO", Shape(circle(x + s * k2, y + s * 0.18, s * 0.07), fill="#FFD93D"))
+        else:   # comet
+            s = unit * 1.1
+            a = rng.uniform(0.3, 0.8)
+            for wdt, t in ((0.5, 0.55), (0.3, 0.25)):
+                tip = (x - math.cos(a) * s * 2.4, y - math.sin(a) * s * 2.4)
+                doc.add("Comet", Shape(polygon([(x + math.sin(a) * s * wdt, y - math.cos(a) * s * wdt), tip,
+                                                (x - math.sin(a) * s * wdt, y + math.cos(a) * s * wdt)]), fill=mix("#FFFFFF", bg, t)))
+            doc.add("Comet", Shape(_round_star(x, y, s * 0.55, a), fill="#FFD93D"))
     return doc, _info("space", "Cute Outer Space With Rockets and Planets", ["outer space", "rocket", "planets", "stars", "ufo"],
                       ["cosmos", "galaxy", "astronomy", "universe", "adventure", "kids room", "boys"], cols[:3], bg)
 
 
 # ------------------------------------------------------------------ dinosaurs
-DINO = {   # side views, facing right; ground at y = 0.5
-    "longneck": [(-1.05, 0.08), (-0.6, -0.12), (-0.2, -0.3), (0.2, -0.28), (0.42, -0.45), (0.55, -0.85), (0.68, -0.98),
-                 (0.88, -0.95), (0.9, -0.84), (0.7, -0.8), (0.6, -0.55), (0.5, -0.1), (0.3, 0.12), (-0.25, 0.14), (-0.55, 0.05)],
-    "rex": [(-1.0, -0.15), (-0.55, -0.32), (-0.1, -0.45), (0.15, -0.55), (0.25, -0.82), (0.5, -0.9), (0.82, -0.84),
-            (0.85, -0.66), (0.55, -0.6), (0.38, -0.48), (0.3, -0.18), (0.05, 0.05), (-0.3, 0.0), (-0.55, -0.12)],
-    "stego": [(-1.0, 0.12), (-0.6, -0.1), (-0.2, -0.33), (0.25, -0.28), (0.55, -0.1), (0.75, -0.05), (0.82, 0.08),
-              (0.6, 0.12), (0.4, 0.2), (-0.2, 0.22), (-0.55, 0.12)],
-    "trike": [(-0.95, 0.1), (-0.55, -0.12), (-0.1, -0.3), (0.3, -0.25), (0.5, -0.15), (0.72, -0.08), (0.92, 0.06),
-              (0.75, 0.2), (0.45, 0.22), (-0.15, 0.24), (-0.5, 0.15)],
-}
-LEGS = {"longneck": [(-0.4, 0.07), (-0.15, 0.07), (0.15, 0.05), (0.35, 0.03)], "rex": [(-0.15, -0.05), (0.05, -0.05)],
-        "stego": [(-0.4, 0.15), (-0.15, 0.15), (0.2, 0.15), (0.4, 0.12)], "trike": [(-0.4, 0.17), (-0.15, 0.17), (0.2, 0.17), (0.4, 0.15)]}
-EYE = {"longneck": (0.75, -0.89), "rex": (0.6, -0.76), "stego": (0.7, 0.0), "trike": (0.72, 0.02)}
+def _tail(x, y, s, f, base_top, base_bot, tip):
+    """Tapered tail from the body to the tip."""
+    (bx, by1), (_, by2), (tx, ty) = base_top, base_bot, tip
+    pts = [(bx, by1), ((bx + tx) / 2, (by1 + ty) / 2 - 0.06), (tx, ty), ((bx + tx) / 2, (by2 + ty) / 2 + 0.05), (bx, by2)]
+    return smooth_closed([(x + f * px * s, y + py * s) for px, py in pts], tension=0.7)
 
 
-def _dino(doc, rng, kind, x, y, s, body, belly, accent, ink, flip):
+def _legs(doc, x, y, s, f, xs, top, w, col):
+    for lx in xs:
+        doc.add("Dinos", Shape(rounded_rect(x + f * lx * s - w * s / 2, y + top * s, w * s, -top * s, w * s * 0.45), fill=col))
+        doc.add("Dinos", Shape(rounded_rect(x + f * lx * s - w * s / 2, y - w * s * 0.25, w * s, w * s * 0.25, w * s * 0.12),
+                               fill=shade(col, 0.25)))
+
+
+def _dino(doc, rng, kind, x, y, s, body, accent, flip):
+    """x, y = feet on the ground; s = size. Faces right unless flipped."""
     f = -1 if flip else 1
-    T = lambda pts: [(x + f * px * s, y + py * s) for px, py in pts]
-    leg_w = s * (0.16 if kind != "rex" else 0.2)
-    for lx, ly in LEGS[kind]:
-        top = y + ly * s
-        doc.add("Dinos", Shape(rounded_rect(x + f * lx * s - leg_w / 2, top, leg_w, y + 0.5 * s - top, leg_w * 0.45), fill=shade(body, -0.12)))
-    if kind == "stego":
-        for k, px in enumerate([-0.55, -0.32, -0.08, 0.15, 0.36]):
-            py = -0.2 - 0.12 * math.sin((px + 0.6) * 2.4)
-            h = 0.22 + 0.06 * math.sin(k)
-            doc.add("Dinos", Shape(polygon(T([(px - 0.1, py + 0.08), (px, py - h), (px + 0.1, py + 0.08)])), fill=accent))
-    if kind == "trike":
-        doc.add("Dinos", Shape(circle(x + f * 0.55 * s, y - 0.12 * s, 0.3 * s), fill=accent))
-    doc.add("Dinos", Shape(smooth_closed(T(DINO[kind]), tension=0.85), fill=body))
-    if kind == "trike":
-        for hx, hy, L in ((0.72, -0.08, 0.28), (0.9, 0.0, 0.16)):
-            doc.add("Dinos", Shape(polygon(T([(hx - 0.04, hy), (hx + 0.12, hy - L), (hx + 0.06, hy + 0.02)])), fill=belly))
-    if kind == "rex":   # tiny arm and a smile
-        doc.add("Dinos", Shape(polygon(T([(0.32, -0.32), (0.45, -0.27)]), closed=False), stroke=shade(body, -0.12), width=s * 0.06, cap="round"))
-        doc.add("Dinos", Shape(smooth_open(T([(0.62, -0.66), (0.72, -0.64), (0.8, -0.68)])), stroke=ink, width=s * 0.025, cap="round"))
-    for _ in range(rng.randint(2, 5)):    # spots
-        px, py = rng.uniform(-0.45, 0.2), rng.uniform(-0.15, 0.05)
+    P = lambda px, py: (x + f * px * s, y + py * s)
+    dark, belly = shade(body, -0.16), mix(body, "#FFFFFF", 0.5)
+    L = "Dinos"
+    if kind == "longneck":
+        _legs(doc, x, y, s, f, (-0.32, 0.22), -0.42, 0.2, dark)
+        doc.add(L, Shape(_tail(x, y, s, f, (-0.4, -0.62), (-0.35, -0.32), (-1.25, -0.28)), fill=body))
+        doc.add(L, Shape(smooth_open([P(0.3, -0.55), P(0.5, -0.95), P(0.62, -1.3)]), stroke=body, width=0.24 * s, cap="round"))
+        doc.add(L, Shape(ellipse(*P(0, -0.5), 0.58 * s, 0.34 * s), fill=body))
+        doc.add(L, Shape(ellipse(*P(0.05, -0.33), 0.42 * s, 0.14 * s), fill=belly))
+        _legs(doc, x, y, s, f, (-0.18, 0.36), -0.4, 0.2, body)
+        doc.add(L, Shape(ellipse(*P(0.74, -1.36), 0.24 * s, 0.17 * s), fill=body))
+        eye, er = P(0.76, -1.4), 0.075
+    elif kind == "rex":
+        doc.add(L, Shape(_tail(x, y, s, f, (-0.35, -0.95), (-0.3, -0.55), (-1.25, -0.42)), fill=body))
+        for k in range(4):   # back spikes
+            px, py = -0.5 + k * 0.15, -1.08 + k * 0.03
+            doc.add(L, Shape(smooth_closed([P(px - 0.07, py + 0.08), P(px, py - 0.12), P(px + 0.07, py + 0.08)], tension=0.5), fill=accent))
+        doc.add(L, Shape(rounded_rect(min(P(-0.28, 0)[0], P(-0.1, 0)[0]), y - 0.5 * s, 0.18 * s, 0.5 * s, 0.08 * s), fill=dark))
+        doc.add(L, Shape(ellipse(*P(-0.02, -0.78), 0.45 * s, 0.4 * s, -0.35 * f), fill=body))
+        doc.add(L, Shape(ellipse(*P(0.1, -0.68), 0.25 * s, 0.24 * s, -0.35 * f), fill=belly))
+        doc.add(L, Shape(ellipse(*P(-0.06, -0.45), 0.2 * s, 0.25 * s), fill=dark))
+        doc.add(L, Shape(rounded_rect(min(P(0.0, 0)[0], P(0.18, 0)[0]), y - 0.48 * s, 0.18 * s, 0.48 * s, 0.08 * s), fill=body))
+        doc.add(L, Shape(smooth_open([P(0.3, -0.78), P(0.42, -0.72), P(0.45, -0.62)]), stroke=dark, width=0.07 * s, cap="round"))
+        doc.add(L, Shape(smooth_closed([P(0.12, -1.18), P(0.35, -1.42), P(0.78, -1.38), P(0.86, -1.2), P(0.7, -1.02), P(0.3, -0.98)],
+                                       tension=0.8), fill=body))
+        _smile(doc, L, *P(0.64, -1.13), 0.2 * s, 0.025 * s)
+        eye, er = P(0.5, -1.27), 0.085
+    elif kind == "stego":
+        _legs(doc, x, y, s, f, (-0.35, 0.2), -0.42, 0.21, dark)
+        for k in range(5):
+            a = math.pi * (1.15 + 0.17 * k)
+            px, py = 0.59 * math.cos(a), -0.5 + 0.4 * math.sin(a)
+            h = 0.24 + 0.05 * (2 - abs(k - 2))
+            doc.add(L, Shape(smooth_closed([P(px - 0.1, py + 0.06), P(px + 0.02, py - h), P(px + 0.1, py + 0.06)], tension=0.6), fill=accent))
+        doc.add(L, Shape(_tail(x, y, s, f, (-0.45, -0.58), (-0.4, -0.3), (-1.2, -0.38)), fill=body))
+        for k in range(2):
+            doc.add(L, Shape(polygon([P(-1.0 + k * 0.14, -0.42), P(-1.08 + k * 0.14, -0.62), P(-0.94 + k * 0.14, -0.43)]), fill=accent))
+        doc.add(L, Shape(ellipse(*P(0, -0.5), 0.62 * s, 0.4 * s), fill=body))
+        doc.add(L, Shape(ellipse(*P(0.05, -0.3), 0.45 * s, 0.13 * s), fill=belly))
+        _legs(doc, x, y, s, f, (-0.2, 0.36), -0.4, 0.21, body)
+        doc.add(L, Shape(ellipse(*P(0.72, -0.4), 0.22 * s, 0.16 * s), fill=body))
+        eye, er = P(0.76, -0.45), 0.07
+    else:   # triceratops
+        _legs(doc, x, y, s, f, (-0.33, 0.2), -0.4, 0.21, dark)
+        doc.add(L, Shape(_tail(x, y, s, f, (-0.42, -0.6), (-0.38, -0.32), (-1.15, -0.32)), fill=body))
+        doc.add(L, Shape(ellipse(*P(-0.02, -0.48), 0.58 * s, 0.36 * s), fill=body))
+        doc.add(L, Shape(ellipse(*P(0.02, -0.3), 0.42 * s, 0.12 * s), fill=belly))
+        _legs(doc, x, y, s, f, (-0.18, 0.35), -0.38, 0.21, body)
+        fx, fy = P(0.52, -0.66)
+        doc.add(L, Shape(circle(fx, fy, 0.32 * s), fill=accent))
+        for k in range(7):
+            a = math.pi * (0.85 + 0.2 * k)
+            doc.add(L, Shape(circle(fx + math.cos(a) * 0.3 * s * f, fy + math.sin(a) * 0.3 * s, 0.05 * s), fill=shade(accent, 0.25)))
+        for hx, hy, L2 in ((0.62, -0.68, 0.32), (0.8, -0.66, 0.3)):
+            doc.add(L, Shape(smooth_closed([P(hx - 0.05, hy), P(hx + 0.22, hy - L2), P(hx + 0.06, hy + 0.01)], tension=0.5), fill="#FFF3D6"))
+        doc.add(L, Shape(ellipse(*P(0.72, -0.48), 0.27 * s, 0.2 * s), fill=body))
+        doc.add(L, Shape(smooth_closed([P(0.92, -0.52), P(1.02, -0.66), P(0.98, -0.5)], tension=0.5), fill="#FFF3D6"))
+        eye, er = P(0.72, -0.53), 0.07
+    for _ in range(rng.randint(3, 5)):   # spots on the back
         if kind == "rex":
-            py -= 0.15
-        doc.add("Dinos", Shape(circle(*T([(px, py)])[0], s * rng.uniform(0.04, 0.07)), fill=belly))
-    ex, ey = T([EYE[kind]])[0]
-    doc.add("Dinos", Shape(circle(ex, ey, s * 0.05), fill=ink))
-    doc.add("Dinos", Shape(circle(ex + f * s * 0.015, ey - s * 0.018, s * 0.016), fill="#FFFFFF"))
-    doc.add("Dinos", Shape(circle(ex - f * s * 0.05, ey + s * 0.07, s * 0.035), fill=mix(body, "#FF8FA3", 0.5)))
+            px, py = rng.uniform(-0.25, 0.05), rng.uniform(-1.0, -0.85)
+        else:
+            px, py = rng.uniform(-0.38, 0.22), rng.uniform(-0.72, -0.55)
+        doc.add(L, Shape(circle(*P(px, py), s * rng.uniform(0.035, 0.06)), fill=shade(body, 0.18)))
+    _eye(doc, L, eye[0], eye[1], er * s, (0.15 * f, 0.05))
+    _blush(doc, L, eye[0] + f * er * s * 0.4, eye[1] + er * s * 1.6, er * s * 0.7, body)
+    if kind != "rex":
+        _smile(doc, L, eye[0] + f * er * s * 1.6, eye[1] + er * s * 1.4, er * s * 1.6, s * 0.022)
+
+
+def _palm(doc, rng, x, gy, h, lean):
+    doc.add("Scenery", Shape(smooth_open([(x, gy + 4), (x + lean * 0.4, gy - h * 0.5), (x + lean, gy - h)]),
+                             stroke="#A0703D", width=h * 0.07, cap="round"))
+    for k in range(6):
+        a = math.pi * (1.0 + 0.2 * k) + rng.uniform(-0.08, 0.08)
+        L = h * 0.42
+        tx, ty = x + lean, gy - h
+        tip = (tx + math.cos(a) * L, ty + math.sin(a) * L * 0.5 + L * 0.3)
+        mid = (tx + math.cos(a) * L * 0.55, ty + math.sin(a) * L * 0.5 - L * 0.1)
+        doc.add("Scenery", Shape(smooth_closed([(tx, ty), (mid[0], mid[1] - L * 0.1), tip, (mid[0], mid[1] + L * 0.08)], tension=0.7),
+                                 fill=rng.choice(["#4CAF50", "#3E9E46", "#5DBB63"])))
+    for k in range(2):
+        doc.add("Scenery", Shape(circle(x + lean + (k - 0.5) * h * 0.06, gy - h + h * 0.05, h * 0.04), fill="#8B5A2B"))
 
 
 def dinos(rng, W, H, pal):
-    bg = mix(pal.bg, "#FFFFFF", 0.3) if luminance(pal.bg) < 0.5 else pal.bg
-    doc = Doc(W, H, bg)
-    cols = _cols(pal, bg, 1.3)
-    ink = "#2B2B2B"
-    ground = rng.random() < 0.6 and get().copy_space not in ("bottom",)
-    unit = S(min(W, H) * (0.24 if ground else 0.13))
-    if ground:
-        gy = H * 0.8
-        doc.add("Ground", Shape(smooth_closed([(-W * 0.1, gy), (W * 0.3, gy - H * 0.04), (W * 0.7, gy + H * 0.02),
-                                               (W * 1.1, gy - H * 0.03), (W * 1.1, H * 1.1), (-W * 0.1, H * 1.1)], tension=0.4),
-                                 fill=mix(cols[0], bg, 0.6)))
-        n = count(rng.randint(2, 3), 1, 8)
-        xs = [W * (k + 0.5) / n + rng.uniform(-0.05, 0.05) * W for k in range(n)]
-        spots = [(x, gy - unit * 0.45) for x in xs if not blocked(x, gy - unit, W, H)]
-        size = lambda: unit * rng.uniform(0.85, 1.1)
-        if rng.random() < 0.7:   # volcano and palm
-            vx = W * rng.uniform(0.1, 0.9)
-            if not blocked(vx, gy - unit, W, H):
-                vh = H * 0.32
-                doc.add("Scenery", Shape(polygon([(vx - W * 0.16, gy + 2), (vx - W * 0.03, gy - vh), (vx + W * 0.03, gy - vh),
-                                                  (vx + W * 0.16, gy + 2)]), fill=mix(cols[-1], bg, 0.55)))
-                lava = rng.choice(cols)
-                doc.add("Scenery", Shape(smooth_closed([(vx - W * 0.032, gy - vh), (vx - W * 0.015, gy - vh * 1.04), (vx + W * 0.015, gy - vh * 1.04),
-                                                        (vx + W * 0.032, gy - vh), (vx + W * 0.02, gy - vh * 0.82), (vx + W * 0.008, gy - vh * 0.9),
-                                                        (vx - W * 0.006, gy - vh * 0.72), (vx - W * 0.018, gy - vh * 0.9)], tension=0.7), fill=lava))
-                for k in range(3):   # smoke puffs
-                    doc.add("Scenery", Shape(circle(vx + W * 0.02 * k, gy - vh * (1.12 + 0.12 * k), H * (0.03 + 0.012 * k)),
-                                             fill=mix(bg, "#888888", 0.25)))
-        for _ in range(rng.randint(1, 3)):   # palm trees
-            px = W * rng.uniform(0.03, 0.97)
-            if blocked(px, gy - unit, W, H):
-                continue
-            th = H * rng.uniform(0.3, 0.42)
-            lean = W * rng.uniform(-0.03, 0.03)
-            doc.add("Scenery", Shape(smooth_open([(px, gy + 4), (px + lean * 0.4, gy - th * 0.5), (px + lean, gy - th)]),
-                                     stroke=mix("#8B5A2B", bg, 0.15), width=W * 0.012, cap="round"))
-            leaf = mix("#3FA34D", bg, 0.15)
-            for k in range(5):
-                a = math.pi * (1.05 + 0.22 * k) + rng.uniform(-0.1, 0.1)
-                L = H * 0.13
-                tx, ty = px + lean, gy - th
-                doc.add("Scenery", Shape(smooth_closed([(tx, ty), (tx + math.cos(a - 0.15) * L * 0.6, ty + math.sin(a - 0.15) * L * 0.6 - L * 0.12),
-                                                        (tx + math.cos(a) * L, ty + math.sin(a) * L + L * 0.25),
-                                                        (tx + math.cos(a + 0.15) * L * 0.6, ty + math.sin(a + 0.15) * L * 0.6)]), fill=leaf))
+    sky = rng.choice(["#CFF1FF", "#FFF3D6", "#E8F7E4", "#FFE8EF", "#EAF4FF"])
+    doc = Doc(W, H, sky)
+    cols = _kid_palette(rng, pal, sky, 6)
+    scene = rng.random() < 0.6 and get().copy_space not in ("bottom",)
+    if scene:
+        gy = H * 0.78
+        sun = (W * rng.choice([0.12, 0.88]), H * 0.18)
+        if not blocked(*sun, W, H):
+            doc.add("Sky", Shape(circle(*sun, H * 0.09), fill="#FFD93D"))
+        for _ in range(rng.randint(2, 4)):
+            cx, cy = rng.uniform(0.1, 0.9) * W, rng.uniform(0.08, 0.3) * H
+            if not blocked(cx, cy, W, H):
+                _cloud(doc, cx, cy, H * rng.uniform(0.05, 0.08), "#FFFFFF")
+        hill = rng.choice(["#9ED89F", "#B9E4A8", "#A8D5BA"])
+        doc.add("Hills", Shape(smooth_closed([(-W * 0.1, gy), (W * 0.2, gy - H * 0.12), (W * 0.45, gy - H * 0.02), (W * 0.75, gy - H * 0.15),
+                                              (W * 1.1, gy - H * 0.03), (W * 1.1, H * 1.1), (-W * 0.1, H * 1.1)], tension=0.5),
+                               fill=mix(hill, sky, 0.35)))
+        if rng.random() < 0.7:
+            vx = W * rng.uniform(0.15, 0.85)
+            if not blocked(vx, gy - H * 0.2, W, H):
+                vh = H * 0.36
+                doc.add("Scenery", Shape(smooth_closed([(vx - W * 0.17, gy + 5), (vx - W * 0.035, gy - vh), (vx + W * 0.035, gy - vh),
+                                                        (vx + W * 0.17, gy + 5)], tension=0.2), fill="#B08A72"))
+                doc.add("Scenery", Shape(smooth_closed([(vx - W * 0.036, gy - vh), (vx + W * 0.036, gy - vh), (vx + W * 0.022, gy - vh * 0.8),
+                                                        (vx + W * 0.01, gy - vh * 0.88), (vx - W * 0.004, gy - vh * 0.7),
+                                                        (vx - W * 0.018, gy - vh * 0.86)], tension=0.6), fill="#FF7043"))
+                for k in range(3):
+                    _cloud(doc, vx + W * 0.02 * k, gy - vh * (1.1 + 0.13 * k), H * (0.025 + 0.01 * k), mix(sky, "#9E9E9E", 0.3), "Scenery")
+        for _ in range(rng.randint(1, 3)):
+            px = W * rng.uniform(0.04, 0.96)
+            if not blocked(px, gy - H * 0.2, W, H):
+                _palm(doc, rng, px, gy + H * 0.02, H * rng.uniform(0.32, 0.42), W * rng.uniform(-0.03, 0.03))
+        doc.add("Ground", Shape(smooth_closed([(-W * 0.1, gy), (W * 0.3, gy - H * 0.025), (W * 0.65, gy + H * 0.015), (W * 1.1, gy - H * 0.02),
+                                               (W * 1.1, H * 1.1), (-W * 0.1, H * 1.1)], tension=0.4), fill=hill))
+        for _ in range(count(25, 0, 200)):   # flowers and pebbles on the grass
+            x, y = rng.uniform(0, W), rng.uniform(gy + H * 0.04, H * 0.98)
+            doc.add("Ground", Shape(circle(x, y, H * rng.uniform(0.004, 0.009)), fill=rng.choice(["#FFFFFF", "#FFD93D", shade(hill, -0.12)])))
+        n = rng.randint(2, 3)
+        unit = min(W, H) * 0.24 * S(1)
+        xs = [W * (k + 0.5) / n + rng.uniform(-0.04, 0.04) * W for k in range(n)]
+        spots = [(x, gy + H * 0.06) for x in xs if not blocked(x, gy - unit * 0.5, W, H)]
+        size = lambda: unit * rng.uniform(0.85, 1.05)
     else:
-        spots = _spread(rng, W, H, count(rng.randint(5, 8), 2, 40), unit * 2.6, 0.12)
-        size = lambda: unit * rng.uniform(0.95, 1.25)
-        for _ in range(count(40, 0, 400)):   # leaves and dots in the gaps
+        unit = min(W, H) * 0.14 * S(1)
+        spots = _spread(rng, W, H, count(rng.randint(5, 8), 2, 40), unit * 2.5, (0.1, 0.18, 0.9, 0.95))
+        size = lambda: unit * rng.uniform(0.95, 1.2)
+        for _ in range(count(45, 0, 400)):   # leaves, footprints and dots between the dinos
             x, y = rng.uniform(0, W), rng.uniform(0, H)
-            if blocked(x, y, W, H) or any(math.hypot(x - a, y - b) < unit * 1.1 for a, b in spots):
+            if blocked(x, y, W, H) or any(math.hypot(x - a, y - (b - unit * 0.5)) < unit * 1.3 for a, b in spots):
                 continue
-            doc.add("Fill", Shape(circle(x, y, unit * rng.uniform(0.04, 0.08)), fill=mix(rng.choice(cols), bg, 0.4)))
-    kinds = list(DINO)
-    for (x, y) in spots:
-        body = rng.choice(cols)
-        others = [c for c in cols if c != body] or [shade(body, 0.3)]
-        _dino(doc, rng, rng.choice(kinds), x, y, size(), body, mix(body, "#FFFFFF", 0.45), rng.choice(others), ink, rng.random() < 0.4)
+            k = rng.random()
+            col = mix(rng.choice(cols), sky, 0.3)
+            if k < 0.35:
+                doc.add("Fill", Shape(ellipse(x, y, unit * 0.12, unit * 0.05, rng.uniform(0, math.pi)), fill=mix("#6BCB77", sky, 0.2)))
+            elif k < 0.55:
+                doc.add("Fill", Shape(ellipse(x, y, unit * 0.06, unit * 0.075), fill=col))
+                for t in (-1, 0, 1):
+                    doc.add("Fill", Shape(circle(x + t * unit * 0.055, y - unit * 0.1, unit * 0.022), fill=col))
+            else:
+                doc.add("Fill", Shape(circle(x, y, unit * rng.uniform(0.02, 0.04)), fill=col))
+    kinds = ["longneck", "rex", "stego", "trike"]
+    rng.shuffle(kinds)
+    for i, (x, y) in enumerate(spots):
+        _dino(doc, rng, kinds[i % len(kinds)], x, y, size(), cols[i % len(cols)], cols[(i + 2) % len(cols)], rng.random() < 0.4)
     return doc, _info("dinos", "Cute Cartoon Dinosaurs", ["dinosaurs", "t rex", "stegosaurus", "triceratops", "brontosaurus"],
-                      ["jurassic", "prehistoric", "dino party", "boys", "birthday", "kids room"], cols[:3], bg)
+                      ["jurassic", "prehistoric", "dino party", "boys", "birthday", "kids room"], cols[:3], sky)
 
 
 # ------------------------------------------------------------------ ocean
-def _fish(doc, x, y, s, col, fin, flip):
+def _fish(doc, rng, x, y, s, col, fin, flip):
     f = -1 if flip else 1
-    doc.add("Fish", Shape(polygon([(x - f * s * 0.75, y), (x - f * s * 1.2, y - s * 0.38), (x - f * s * 1.2, y + s * 0.38)]), fill=fin))
-    doc.add("Fish", Shape(ellipse(x, y, s * 0.85, s * 0.5), fill=col))
-    doc.add("Fish", Shape(polygon([(x - f * s * 0.1, y - s * 0.45), (x + f * s * 0.2, y - s * 0.75), (x + f * s * 0.35, y - s * 0.4)]), fill=fin))
-    doc.add("Fish", Shape(ellipse(x - f * s * 0.05, y, s * 0.12, s * 0.38), fill=mix(col, "#FFFFFF", 0.35)))
-    doc.add("Fish", Shape(circle(x + f * s * 0.48, y - s * 0.1, s * 0.11), fill="#2B2B2B"))
-    doc.add("Fish", Shape(circle(x + f * s * 0.51, y - s * 0.13, s * 0.035), fill="#FFFFFF"))
+    P = lambda px, py: (x + f * px * s, y + py * s)
+    L = "Fish"
+    doc.add(L, Shape(smooth_closed([P(-0.7, 0), P(-1.15, -0.45), P(-1.05, 0), P(-1.15, 0.45)], tension=0.5), fill=fin))
+    doc.add(L, Shape(smooth_closed([P(-0.1, -0.45), P(0.15, -0.72), P(0.35, -0.42)], tension=0.6), fill=fin))
+    doc.add(L, Shape(ellipse(x, y, s * 0.85, s * 0.55), fill=col))
+    if rng.random() < 0.6:   # stripes
+        stripe = "#FFFFFF" if rng.random() < 0.5 else shade(col, 0.3)
+        for k in (-0.3, 0.15):
+            doc.add(L, Shape(ellipse(*P(k, 0), s * 0.08, s * 0.5), fill=stripe))
+    doc.add(L, Shape(ellipse(*P(0.1, 0.22), s * 0.45, s * 0.18), fill=shade(col, 0.15)))
+    doc.add(L, Shape(smooth_closed([P(0.0, 0.1), P(-0.25, 0.32), P(0.05, 0.3)], tension=0.6), fill=fin))
+    _eye(doc, L, *P(0.45, -0.12), s * 0.16, (0.15 * f, 0))
+    _smile(doc, L, *P(0.68, 0.12), s * 0.14, s * 0.035)
 
 
-def _octopus(doc, rng, x, y, s, col):
-    for k in range(5):
-        bx = x + (k - 2) * s * 0.28
-        pts = [(bx, y)] + [(bx + math.sin(t * 1.6 + k) * s * 0.18, y + t * s * 0.32) for t in (1, 2, 3)]
-        doc.add("Octopus", Shape(smooth_open(pts), stroke=col, width=s * 0.17, cap="round"))
-    doc.add("Octopus", Shape(ellipse(x, y - s * 0.3, s * 0.65, s * 0.6), fill=col))
+def _whale(doc, x, y, s, col, flip):
+    f = -1 if flip else 1
+    P = lambda px, py: (x + f * px * s, y + py * s)
+    doc.add("Whale", Shape(smooth_closed([P(-1.0, -0.35), P(-1.35, -0.7), P(-1.1, -0.28), P(-1.35, 0.05), P(-0.8, -0.1)], tension=0.5), fill=col))
+    doc.add("Whale", Shape(smooth_closed([P(-0.9, -0.15), P(-0.4, -0.55), P(0.4, -0.6), P(0.95, -0.2), P(0.9, 0.3), P(0.2, 0.45), P(-0.6, 0.25)],
+                                         tension=0.8), fill=col))
+    doc.add("Whale", Shape(smooth_closed([P(0.95, 0.05), P(0.6, 0.38), P(-0.2, 0.42), P(0.2, 0.2)], tension=0.8), fill=mix(col, "#FFFFFF", 0.55)))
+    _eye(doc, "Whale", *P(0.5, -0.12), s * 0.11, (0.1 * f, 0))
+    _blush(doc, "Whale", *P(0.42, 0.08), s * 0.09, col)
+    doc.add("Whale", Shape(smooth_open([P(0.3, -0.62), P(0.3, -0.85)]), stroke="#E3F6FF", width=s * 0.07, cap="round"))
+    for k in (-0.25, 0, 0.25):    # water spout
+        doc.add("Whale", Shape(circle(*P(0.3 + k, -0.95 - abs(k) * 0.4), s * 0.07), fill="#E3F6FF"))
+
+
+def _octopus(doc, x, y, s, col):
+    for k in range(6):
+        bx = x + (k - 2.5) * s * 0.22
+        pts = [(bx, y)] + [(bx + math.sin(t * 1.8 + k) * s * 0.14, y + t * s * 0.26) for t in (1, 2, 3)]
+        doc.add("Octopus", Shape(smooth_open(pts), stroke=col, width=s * 0.16, cap="round"))
+    doc.add("Octopus", Shape(ellipse(x, y - s * 0.3, s * 0.62, s * 0.58), fill=col))
+    doc.add("Octopus", Shape(ellipse(x - s * 0.2, y - s * 0.6, s * 0.12, s * 0.08), fill=mix(col, "#FFFFFF", 0.4)))
+    _eye(doc, "Octopus", x - s * 0.22, y - s * 0.3, s * 0.13)
+    _eye(doc, "Octopus", x + s * 0.22, y - s * 0.3, s * 0.13)
+    _smile(doc, "Octopus", x, y - s * 0.1, s * 0.2, s * 0.04)
+    _blush(doc, "Octopus", x - s * 0.4, y - s * 0.12, s * 0.09, col)
+    _blush(doc, "Octopus", x + s * 0.4, y - s * 0.12, s * 0.09, col)
+
+
+def _crab(doc, x, y, s, col):
     for sx in (-1, 1):
-        doc.add("Octopus", Shape(circle(x + sx * s * 0.22, y - s * 0.3, s * 0.08), fill="#2B2B2B"))
-    doc.add("Octopus", Shape(smooth_open([(x - s * 0.12, y - s * 0.12), (x, y - s * 0.06), (x + s * 0.12, y - s * 0.12)]),
-                             stroke="#2B2B2B", width=s * 0.04, cap="round"))
+        for k in range(3):
+            doc.add("Crab", Shape(smooth_open([(x + sx * s * 0.3, y + s * 0.05 * k), (x + sx * s * 0.6, y - s * 0.05 + s * 0.12 * k),
+                                               (x + sx * s * 0.7, y + s * 0.2 + s * 0.08 * k)]), stroke=col, width=s * 0.07, cap="round"))
+        doc.add("Crab", Shape(smooth_open([(x + sx * s * 0.3, y - s * 0.1), (x + sx * s * 0.55, y - s * 0.4)]), stroke=col, width=s * 0.08, cap="round"))
+        doc.add("Crab", Shape(circle(x + sx * s * 0.6, y - s * 0.5, s * 0.16), fill=col))
+        doc.add("Crab", Shape(polygon([(x + sx * s * 0.6, y - s * 0.5), (x + sx * s * 0.72, y - s * 0.68), (x + sx * s * 0.5, y - s * 0.66)]),
+                              fill=shade(col, 0.35)))
+    doc.add("Crab", Shape(ellipse(x, y, s * 0.42, s * 0.28), fill=col))
+    for sx in (-1, 1):
+        doc.add("Crab", Shape(polygon([(x + sx * s * 0.12, y - s * 0.2), (x + sx * s * 0.14, y - s * 0.4)], closed=False),
+                              stroke=col, width=s * 0.05, cap="round"))
+        _eye(doc, "Crab", x + sx * s * 0.14, y - s * 0.42, s * 0.08)
+    _smile(doc, "Crab", x, y + s * 0.02, s * 0.16, s * 0.035)
 
 
 def ocean(rng, W, H, pal):
-    blues = sorted(pal.colors + [pal.bg], key=luminance)
-    top = mix("#9AD9F2", pal.bg, 0.3)
+    top = rng.choice(["#9BE3F5", "#A7E8F2", "#8FD8EE", "#B4ECF7"])
+    deep = rng.choice(["#2A7FB8", "#1F6FA3", "#2B8CBE"])
     doc = Doc(W, H, top)
-    bands = 5
-    for k in range(1, bands):                 # stepped depth bands
-        y = H * k / bands
-        pts = [(x, y + math.sin(x / W * math.tau * 2 + k) * H * 0.015) for x in [W * i / 20 for i in range(21)]]
-        doc.add("Water", Shape(polygon(pts + [(W, H), (0, H)]), fill=mix(top, "#14507A", 0.16 * k)))
-    cols = [c for c in pal.colors if contrast(c, top) > 1.2] or ["#FF8C42", "#FFD166"]
-    unit = S(min(W, H) * 0.06)
-    sand = mix("#F2D49B", pal.bg, 0.2)
-    doc.add("Sand", Shape(smooth_closed([(-W * 0.1, H * 0.9), (W * 0.4, H * 0.86), (W * 0.8, H * 0.92), (W * 1.1, H * 0.88),
-                                         (W * 1.1, H * 1.1), (-W * 0.1, H * 1.1)], tension=0.4), fill=sand))
-    for _ in range(count(rng.randint(5, 9), 0, 40)):   # seaweed
+    for k in range(1, 6):
+        y = H * (k / 6)
+        pts = [(x, y + math.sin(x / W * math.tau * 1.5 + k) * H * 0.012) for x in [W * i / 24 for i in range(25)]]
+        doc.add("Water", Shape(polygon(pts + [(W, H), (0, H)]), fill=mix(top, deep, 0.13 * k)))
+    for _ in range(rng.randint(3, 5)):     # light rays
+        x = rng.uniform(0, W)
+        w = W * rng.uniform(0.03, 0.06)
+        doc.add("Rays", Shape(polygon([(x, 0), (x + w, 0), (x + w * 3 - W * 0.05, H * 0.85), (x - W * 0.05, H * 0.85)]),
+                              fill=mix(mix(top, deep, 0.3), "#FFFFFF", 0.16)))
+    cols = _kid_palette(rng, pal, deep, 7)
+    unit = S(min(W, H) * 0.075)
+    doc.add("Sand", Shape(smooth_closed([(-W * 0.1, H * 0.88), (W * 0.35, H * 0.84), (W * 0.7, H * 0.9), (W * 1.1, H * 0.86),
+                                         (W * 1.1, H * 1.1), (-W * 0.1, H * 1.1)], tension=0.4), fill="#F6DFA8"))
+    for _ in range(count(rng.randint(6, 10), 0, 60)):   # seaweed and coral
         x = rng.uniform(0, W)
         if blocked(x, H * 0.8, W, H):
             continue
-        h = H * rng.uniform(0.15, 0.32)
-        pts = [(x + math.sin(t * 2.2 + x) * unit * 0.35, H * 0.92 - h * t / 4) for t in range(5)]
-        doc.add("Seaweed", Shape(smooth_open(pts), stroke=mix("#2E9E6A", pal.bg, 0.2), width=unit * 0.28, cap="round"))
-    pts = _spread(rng, W, H * 0.85, count(rng.randint(8, 14), 2, 80), unit * 2.6)
-    for (x, y) in pts:
-        k = rng.random()
-        if k < 0.7:
-            _fish(doc, x, y, unit * rng.uniform(0.8, 1.3), rng.choice(cols), rng.choice(cols), rng.random() < 0.5)
-        elif k < 0.85:
-            _octopus(doc, rng, x, y, unit * 1.3, rng.choice(cols))
+        if rng.random() < 0.6:
+            h = H * rng.uniform(0.15, 0.32)
+            pts = [(x + math.sin(t * 2 + x) * unit * 0.3, H * 0.9 - h * t / 4) for t in range(5)]
+            doc.add("Seaweed", Shape(smooth_open(pts), stroke=rng.choice(["#3DBE7A", "#2FA56A", "#57C785"]), width=unit * 0.3, cap="round"))
         else:
-            doc.add("Jelly", Shape(smooth_closed([(x - unit * 0.6, y), (x, y - unit * 0.7), (x + unit * 0.6, y)], tension=0.9),
-                                   fill=mix(rng.choice(cols), "#FFFFFF", 0.4)))
-            for j in range(4):
-                bx = x + (j - 1.5) * unit * 0.3
-                doc.add("Jelly", Shape(smooth_open([(bx, y), (bx + unit * 0.1, y + unit * 0.5), (bx, y + unit * 1.0)]),
-                                       stroke=mix(rng.choice(cols), "#FFFFFF", 0.4), width=unit * 0.07, cap="round"))
-    for _ in range(count(5, 0, 40)):    # starfish on the sand
+            col = rng.choice(["#FF7F7F", "#FF9F68", "#F78FB3", "#C77DFF"])
+            h = H * rng.uniform(0.1, 0.18)
+            for k in range(4):
+                a = -math.pi / 2 + (k - 1.5) * 0.4
+                tip = (x + math.cos(a) * h, H * 0.9 + math.sin(a) * h)
+                mid = (x + math.cos(a) * h * 0.5 + unit * 0.1, H * 0.9 + math.sin(a) * h * 0.5)
+                doc.add("Coral", Shape(smooth_open([(x, H * 0.9), mid, tip]), stroke=col, width=unit * 0.22, cap="round"))
+    pts = _spread(rng, W, H, count(rng.randint(7, 11), 2, 80), unit * 2.8, (0.06, 0.08, 0.94, 0.78))
+    big = rng.random() < 0.5
+    for i, (x, y) in enumerate(pts):
+        col = cols[i % len(cols)]
+        if big and i == 0:
+            _whale(doc, x, y, unit * 2.0, rng.choice(["#6C8EBF", "#7FA7D9", "#8E7CC3"]), rng.random() < 0.5)
+        elif i % 5 == 3:
+            _octopus(doc, x, y, unit * 1.3, col)
+        else:
+            _fish(doc, rng, x, y, unit * rng.uniform(0.8, 1.2), col, cols[(i + 3) % len(cols)], rng.random() < 0.5)
+    for _ in range(rng.randint(1, 2)):
+        x = rng.uniform(0.1, 0.9) * W
+        if not blocked(x, H * 0.92, W, H):
+            _crab(doc, x, H * 0.93, unit * 1.1, "#FF6B6B")
+    for _ in range(count(5, 0, 40)):
         x = rng.uniform(0.05, 0.95) * W
-        if not blocked(x, H * 0.93, W, H):
-            doc.add("Starfish", Shape(star(x, H * 0.94, unit * 0.45, unit * 0.2, 5, rng.uniform(0, 1)), fill=rng.choice(cols)))
-    for _ in range(count(40, 0, 400)):  # bubbles
-        x, y = rng.uniform(0, W), rng.uniform(0, H * 0.85)
-        if blocked(x, y, W, H) or any(math.hypot(x - a, y - b) < unit * 1.3 for a, b in pts):
+        if not blocked(x, H * 0.94, W, H):
+            doc.add("Starfish", Shape(_round_star(x, H * rng.uniform(0.92, 0.97), unit * 0.4, rng.uniform(-0.4, 0.4)),
+                                      fill=rng.choice(["#FFB347", "#FF8FB1", "#FFD93D"])))
+    for _ in range(count(35, 0, 400)):
+        x, y = rng.uniform(0, W), rng.uniform(0, H * 0.8)
+        if blocked(x, y, W, H) or any(math.hypot(x - a, y - b) < unit * 1.4 for a, b in pts):
             continue
-        r = unit * rng.uniform(0.06, 0.18)
-        doc.add("Bubbles", Shape(circle(x, y, r), stroke=mix("#FFFFFF", top, 0.2), width=r * 0.25))
-    return doc, _info("ocean", "Cute Under the Sea Animals", ["under the sea", "fish", "octopus", "jellyfish", "seaweed"],
+        r = unit * rng.uniform(0.06, 0.16)
+        doc.add("Bubbles", Shape(circle(x, y, r), fill=mix(top, "#FFFFFF", 0.35), stroke="#FFFFFF", width=r * 0.18))
+        doc.add("Bubbles", Shape(circle(x - r * 0.35, y - r * 0.35, r * 0.25), fill="#FFFFFF"))
+    return doc, _info("ocean", "Cute Under the Sea Animals", ["under the sea", "fish", "octopus", "whale", "crab"],
                       ["ocean", "marine life", "aquarium", "underwater", "sea animals", "summer"], cols[:3], top)
 
 

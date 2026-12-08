@@ -2,10 +2,12 @@
 Land shapes come from the embedded Natural Earth mask (public domain). Flat colors only."""
 import math
 
-from .core import Doc, Shape, polygon, rect, circle, regular_polygon, smooth_open, shade, mix, luminance, contrast
+from .core import Doc, Shape, polygon, rect, circle, regular_polygon, smooth_open, smooth_closed, shade, mix, luminance, contrast
 from .params import S, cells, count, var, blocked, get
 from .tech import _dark_bg, _bright
 from .worldmask import land
+from .worldshapes import countries, CONTINENTS
+from .core import Path, star, rounded_rect
 
 STYLES = {
     "dotmap": "Dotted world map",
@@ -13,6 +15,14 @@ STYLES = {
     "connections": "Global connections",
     "globe": "Dotted globe",
     "pins": "World map with pins",
+    "solid": "Solid world map",
+    "political": "Colorful countries map",
+    "outline": "Line art world map",
+    "continent": "Continent close-up",
+    "vintage": "Vintage nautical map",
+    "flights": "Flight routes map",
+    "bubbles": "Data bubbles map",
+    "stripes": "Striped line world map",
 }
 
 LAT_TOP, LAT_BOT = 84, -58          # leave out Antarctica
@@ -211,4 +221,288 @@ def pins(rng, W, H, pal):
                       ["travel", "navigation", "tourism", "delivery", "international", "business locations"], [c1, c2], bg)
 
 
-GENERATORS = {"dotmap": dotmap, "hexmap": hexmap, "connections": connections, "globe": globe, "pins": pins}
+# ------------------------------------------------------------------ outline-based maps
+def _world_paths(fr, lat_top=LAT_TOP, lat_bot=LAT_BOT, lon0=-180, lon1=180, only=None):
+    """One even-odd Path per country, projected into the frame."""
+    x0, y0, w, h = fr
+    sx, sy = w / (lon1 - lon0), h / (lat_top - lat_bot)
+    out = []
+    for iso, cont, name, rings in countries():
+        if only and cont not in only:
+            continue
+        p = Path()
+        for ring in rings:
+            if all(not (lon0 - 5 <= lo <= lon1 + 5 and lat_bot - 5 <= la <= lat_top + 5) for lo, la in ring):
+                continue
+            p.M(x0 + (ring[0][0] - lon0) * sx, y0 + (lat_top - ring[0][1]) * sy)
+            for lo, la in ring[1:]:
+                p.L(x0 + (lo - lon0) * sx, y0 + (lat_top - la) * sy)
+            p.Z()
+        if p.cmds:
+            out.append((iso, cont, p))
+    return out
+
+
+def _palette3(rng, pal, bg, k=1.4):
+    return [c for c in pal.colors if contrast(c, bg) > k] or [shade(bg, -0.4), shade(bg, 0.4)]
+
+
+def solid(rng, W, H, pal):
+    bg, c1, c2 = _colors(rng, pal, 0.4)
+    doc = Doc(W, H, bg)
+    fr = _frame(W, H)
+    by_cont = rng.random() < 0.4
+    cols = _palette3(rng, pal, bg)
+    cmap = {c: cols[i % len(cols)] for i, c in enumerate(CONTINENTS)}
+    for iso, cont, p in _world_paths(fr):
+        doc.add("Land", Shape(p, fill=cmap.get(cont, c1) if by_cont else c1, evenodd=True))
+    if rng.random() < 0.4:   # soft shadow copy behind
+        sh = []
+        for iso, cont, p in _world_paths((fr[0] + fr[2] * 0.006, fr[1] + fr[2] * 0.006, fr[2], fr[3])):
+            sh.append(Shape(p, fill=mix(bg, "#000000", 0.18), evenodd=True))
+        doc.layers.insert(0, ("Shadow", sh))
+    return doc, _info("solid", "World Map Silhouette", ["world map", "continents", "map silhouette", "earth map", "atlas"],
+                      ["geography", "travel", "business", "global", "flat map", "education"], [c1, c2], bg)
+
+
+def political(rng, W, H, pal):
+    bg = pal.bg if rng.random() < 0.7 else _dark_bg(pal)
+    doc = Doc(W, H, bg)
+    fr = _frame(W, H)
+    cols = _palette3(rng, pal, bg, 1.2)
+    border = bg if rng.random() < 0.6 else ("#FFFFFF" if luminance(bg) < 0.4 else shade(bg, -0.5))
+    lw = fr[2] * 0.0009
+    paths = _world_paths(fr)
+    for k, (iso, cont, p) in enumerate(paths):
+        col = cols[(sum(map(ord, iso)) + k) % len(cols)]
+        doc.add("Countries", Shape(p, fill=col, stroke=border, width=lw, join="round", evenodd=True))
+    return doc, _info("political", "Colorful Political World Map", ["political map", "countries", "world map", "borders", "colorful map"],
+                      ["geography", "education", "school", "atlas", "nations", "international"], cols[:3], bg)
+
+
+def outline(rng, W, H, pal):
+    bg, c1, c2 = _colors(rng, pal, 0.45)
+    doc = Doc(W, H, bg)
+    fr = _frame(W, H)
+    lw = fr[2] * rng.uniform(0.0008, 0.0016)
+    fill = mix(c1, bg, 0.9) if rng.random() < 0.5 else None
+    for iso, cont, p in _world_paths(fr):
+        doc.add("Lines", Shape(p, fill=fill, stroke=c1, width=lw, join="round", evenodd=True))
+    if rng.random() < 0.5:   # latitude / longitude grid
+        x0, y0, w, h = fr
+        for lon in range(-150, 181, 30):
+            x = x0 + (lon + 180) / 360 * w
+            doc.add("Grid", Shape(polygon([(x, y0), (x, y0 + h)], closed=False), stroke=mix(c2, bg, 0.6), width=lw * 0.6, cap="butt"))
+        for lat in range(-30, 81, 30):
+            y = y0 + (LAT_TOP - lat) / (LAT_TOP - LAT_BOT) * h
+            doc.add("Grid", Shape(polygon([(x0, y), (x0 + w, y)], closed=False), stroke=mix(c2, bg, 0.6), width=lw * 0.6, cap="butt"))
+        doc.layers.insert(0, doc.layers.pop())
+    return doc, _info("outline", "Line Art World Map", ["outline map", "line art map", "world map", "country borders", "thin line"],
+                      ["geography", "minimal", "atlas", "travel", "education", "contour"], [c1, c2], bg)
+
+
+VIEWS = {   # continent: (lon0, lon1, lat_bot, lat_top)
+    "Europe": (-25, 45, 34, 72), "Africa": (-20, 53, -36, 38), "North America": (-170, -50, 8, 75),
+    "South America": (-83, -33, -56, 13), "Asia": (25, 150, -10, 60), "Oceania": (110, 180, -48, -5),
+}
+
+
+def continent(rng, W, H, pal):
+    name = rng.choice(list(VIEWS))
+    lon0, lon1, lat_bot, lat_top = VIEWS[name]
+    bg = pal.bg if rng.random() < 0.6 else _dark_bg(pal)
+    doc = Doc(W, H, bg)
+    k = math.cos(math.radians((lat_top + lat_bot) / 2))
+    aspect = (lon1 - lon0) * k / (lat_top - lat_bot)
+    cs = get().copy_space
+    ax0, ay0, ax1, ay1 = {"left": (0.45, 0, 1, 1), "right": (0, 0, 0.55, 1)}.get(cs, (0, 0, 1, 1))
+    pad = min(W, H) * 0.06
+    aw, ah = (ax1 - ax0) * W - 2 * pad, (ay1 - ay0) * H - 2 * pad
+    w = min(aw, ah * aspect)
+    h = w / aspect
+    fr = (ax0 * W + pad + (aw - w) / 2, ay0 * H + pad + (ah - h) / 2, w, h)
+    cols = _palette3(rng, pal, bg, 1.2)
+    style = rng.choice(["political", "solid", "dots"])
+    lw = w * 0.0012
+    others = mix(cols[0], bg, 0.82)
+    for iso, cont, p in _world_paths(fr, lat_top, lat_bot, lon0, lon1):
+        if cont != name:
+            doc.add("Neighbours", Shape(p, fill=others, evenodd=True))
+        elif style == "political":
+            doc.add("Countries", Shape(p, fill=cols[sum(map(ord, iso)) % len(cols)], stroke=bg, width=lw, evenodd=True))
+        elif style == "solid":
+            doc.add("Countries", Shape(p, fill=cols[0], stroke=mix(cols[0], bg, 0.5), width=lw, evenodd=True))
+    if style == "dots":
+        step = w / cells(70, 30, 200)
+        y = fr[1] + step / 2
+        while y < fr[1] + h:
+            x = fr[0] + step / 2
+            while x < fr[0] + w:
+                lo = lon0 + (x - fr[0]) / w * (lon1 - lon0)
+                la = lat_top - (y - fr[1]) / h * (lat_top - lat_bot)
+                if land(lo, la):
+                    doc.add("Dots", Shape(circle(x, y, step * 0.38), fill=cols[0]))
+                x += step
+            y += step
+        doc.layers = [l for l in doc.layers if l[0] != "Neighbours"]
+    if rng.random() < 0.5:   # a few pins
+        pts = []
+        for _ in range(400):
+            lo, la = rng.uniform(lon0, lon1), rng.uniform(lat_bot, lat_top)
+            if land(lo, la):
+                pts.append((fr[0] + (lo - lon0) / (lon1 - lon0) * w, fr[1] + (lat_top - la) / (lat_top - lat_bot) * h))
+            if len(pts) >= rng.randint(3, 6):
+                break
+        pin_col = max(pal.colors + ["#E5484D"], key=lambda c: contrast(c, cols[0]))
+        for (x, y) in pts:
+            _pin(doc, x, y, w * 0.035, pin_col, bg)
+    return doc, _info("continent", f"{name} Map", [f"{name.lower()} map", "regional map", name.lower(), "countries", "map"],
+                      ["geography", "travel", "tourism", "atlas", "region", "borders"], cols[:3], bg)
+
+
+def _compass(doc, x, y, r, c1, c2, bg):
+    doc.add("Compass", Shape(circle(x, y, r * 1.05), stroke=c1, width=r * 0.02))
+    doc.add("Compass", Shape(circle(x, y, r * 0.92), stroke=c1, width=r * 0.01))
+    for i in range(32):
+        a = math.tau * i / 32
+        L = r * (0.12 if i % 4 else 0.2)
+        doc.add("Compass", Shape(polygon([(x + r * 0.92 * math.cos(a), y + r * 0.92 * math.sin(a)),
+                                          (x + (r * 0.92 - L) * math.cos(a), y + (r * 0.92 - L) * math.sin(a))], closed=False),
+                                 stroke=c1, width=r * 0.01, cap="butt"))
+    for big, rot, col in ((0.5, math.pi / 4, mix(c1, bg, 0.4)), (0.85, 0, c1)):
+        for i in range(4):
+            a = rot + i * math.pi / 2 - math.pi / 2
+            tip = (x + r * big * math.cos(a), y + r * big * math.sin(a))
+            l = (x + r * 0.12 * math.cos(a - math.pi / 2), y + r * 0.12 * math.sin(a - math.pi / 2))
+            rr = (x + r * 0.12 * math.cos(a + math.pi / 2), y + r * 0.12 * math.sin(a + math.pi / 2))
+            doc.add("Compass", Shape(polygon([(x, y), l, tip]), fill=col))
+            doc.add("Compass", Shape(polygon([(x, y), tip, rr]), fill=c2 if col == c1 else shade(col, -0.2)))
+    doc.add("Compass", Shape(circle(x, y, r * 0.06), fill=c2))
+
+
+def vintage(rng, W, H, pal):
+    bg = rng.choice(["#F1E4C8", "#EADBB8", "#F4E9D2", "#E8D9B5"])
+    ink = rng.choice(["#5B4630", "#4A3B2A", "#3E4A5B", "#6B4F3A"])
+    land_col = mix(ink, bg, rng.uniform(0.55, 0.7))
+    doc = Doc(W, H, bg)
+    fr = _frame(W, H)
+    x0, y0, w, h = fr
+    lw = w * 0.0008
+    for lon in range(-180, 181, 15):
+        x = x0 + (lon + 180) / 360 * w
+        doc.add("Grid", Shape(polygon([(x, y0), (x, y0 + h)], closed=False), stroke=mix(ink, bg, 0.75), width=lw, cap="butt"))
+    for lat in range(-45, 85, 15):
+        y = y0 + (LAT_TOP - lat) / (LAT_TOP - LAT_BOT) * h
+        doc.add("Grid", Shape(polygon([(x0, y), (x0 + w, y)], closed=False), stroke=mix(ink, bg, 0.75), width=lw, cap="butt"))
+    cx, cy = x0 + w * rng.uniform(0.3, 0.5), y0 + h * rng.uniform(0.55, 0.8)
+    for i in range(16):   # rhumb lines from the compass
+        a = math.tau * i / 16
+        dx, dy = math.cos(a), math.sin(a)
+        ts = [t for t in ((x0 - cx) / dx if dx < -1e-9 else None, (x0 + w - cx) / dx if dx > 1e-9 else None,
+                          (y0 - cy) / dy if dy < -1e-9 else None, (y0 + h - cy) / dy if dy > 1e-9 else None) if t is not None]
+        L = min(ts)
+        doc.add("Rhumb", Shape(polygon([(cx, cy), (cx + dx * L, cy + dy * L)], closed=False),
+                               stroke=mix(ink, bg, 0.82), width=lw * 0.8, cap="butt"))
+    for iso, cont, p in _world_paths(fr):
+        doc.add("Land", Shape(p, fill=land_col, stroke=ink, width=lw * 1.2, join="round", evenodd=True))
+    _compass(doc, cx, cy, w * 0.07, ink, mix(ink, "#B23A2E", 0.5), bg)
+    doc.add("Frame", Shape(rect(x0 - w * 0.01, y0 - w * 0.01, w * 1.02, h + w * 0.02), stroke=ink, width=lw * 3))
+    doc.add("Frame", Shape(rect(x0 - w * 0.016, y0 - w * 0.016, w * 1.032, h + w * 0.032), stroke=ink, width=lw))
+    return doc, _info("vintage", "Vintage Nautical World Map", ["vintage map", "old map", "nautical chart", "compass rose", "antique map"],
+                      ["retro", "explorer", "sailing", "history", "parchment", "adventure", "cartography"], [ink, land_col], bg)
+
+
+def _plane(doc, x, y, s, a, col):
+    ca, sa = math.cos(a), math.sin(a)
+    pts = [(1, 0), (0.2, 0.12), (-0.1, 0.9), (-0.3, 0.9), (-0.15, 0.12), (-0.7, 0.1), (-0.85, 0.4), (-1, 0.4), (-0.9, 0),
+           (-1, -0.4), (-0.85, -0.4), (-0.7, -0.1), (-0.15, -0.12), (-0.3, -0.9), (-0.1, -0.9), (0.2, -0.12)]
+    doc.add("Planes", Shape(smooth_closed([(x + (px * ca - py * sa) * s, y + (px * sa + py * ca) * s) for px, py in pts], tension=0.25),
+                            fill=col))
+
+
+def flights(rng, W, H, pal):
+    bg, c1, c2 = _colors(rng, pal, 0.5)
+    doc = Doc(W, H, bg)
+    fr = _frame(W, H)
+    if rng.random() < 0.5:
+        for iso, cont, p in _world_paths(fr):
+            doc.add("Land", Shape(p, fill=mix(c1, bg, 0.7), evenodd=True))
+    else:
+        _dots(doc, rng, fr, mix(c1, bg, 0.55), c1, fr[2] / cells(140, 60, 400))
+    lw = fr[2] * 0.0016
+    hubs = []
+    for _ in range(2000):
+        lo, la = rng.uniform(-130, 150), rng.uniform(-40, 65)
+        if land(lo, la):
+            hubs.append(_proj(fr, lo, la))
+        if len(hubs) >= count(rng.randint(5, 9), 2, 40):
+            break
+    for i in range(len(hubs) - 1):
+        a, b = hubs[i], hubs[i + 1]
+        pts = _arc(fr, a, b, 0.25)
+        # dashed: every other short segment
+        for k in range(0, len(pts) - 1, 2):
+            doc.add("Routes", Shape(polygon([pts[k], pts[k + 1]], closed=False), stroke=c2, width=lw, cap="round"))
+        m = pts[len(pts) // 2]
+        n = pts[len(pts) // 2 + 1]
+        _plane(doc, m[0], m[1], fr[2] * 0.014, math.atan2(n[1] - m[1], n[0] - m[0]), c2)
+    for (x, y) in hubs:
+        doc.add("Hubs", Shape(circle(x, y, lw * 4), fill=bg, stroke=c2, width=lw * 1.5))
+    return doc, _info("flights", "Airplane Flight Routes Map", ["flight routes", "airplane", "travel map", "dashed route", "journey"],
+                      ["travel", "tourism", "airline", "vacation", "trip", "aviation", "world tour"], [c1, c2], bg)
+
+
+def bubbles(rng, W, H, pal):
+    bg = pal.bg if rng.random() < 0.7 else _dark_bg(pal)
+    doc = Doc(W, H, bg)
+    fr = _frame(W, H)
+    base = mix(_palette3(rng, pal, bg)[0], bg, 0.75)
+    for iso, cont, p in _world_paths(fr):
+        doc.add("Land", Shape(p, fill=base, stroke=bg, width=fr[2] * 0.0008, evenodd=True))
+    cols = _palette3(rng, pal, bg, 1.6)
+    for _ in range(count(rng.randint(10, 18), 2, 80)):
+        for _try in range(200):
+            lo, la = rng.uniform(-150, 160), rng.uniform(-45, 70)
+            if land(lo, la):
+                break
+        x, y = _proj(fr, lo, la)
+        r = fr[2] * rng.choice([0.012, 0.018, 0.025, 0.035, 0.05])
+        col = rng.choice(cols)
+        doc.add("Bubbles", Shape(circle(x, y, r), fill=mix(col, bg, 0.35)))
+        doc.add("Bubbles", Shape(circle(x, y, r), stroke=col, width=fr[2] * 0.0012))
+        doc.add("Bubbles", Shape(circle(x, y, max(r * 0.15, fr[2] * 0.003)), fill=col))
+    return doc, _info("bubbles", "World Map Data Infographic", ["data map", "infographic map", "bubble chart", "statistics", "world map"],
+                      ["business", "report", "analytics", "global data", "presentation", "demographics"], cols[:3], bg)
+
+
+def stripes(rng, W, H, pal):
+    bg, c1, c2 = _colors(rng, pal, 0.5)
+    doc = Doc(W, H, bg)
+    fr = _frame(W, H)
+    x0, y0, w, h = fr
+    n = cells(rng.choice([60, 80, 110]), 30, 260)
+    step = h / n
+    lw = step * rng.uniform(0.45, 0.7)
+    grad = rng.random() < 0.5
+    res = w / 720
+    for j in range(n):
+        y = y0 + (j + 0.5) * step
+        la = LAT_TOP - (j + 0.5) / n * (LAT_TOP - LAT_BOT)
+        run = None
+        xs = [x0 + i * res for i in range(int(w / res) + 1)]
+        for x in xs + [None]:
+            on = x is not None and land((x - x0) / w * 360 - 180, la)
+            if on and run is None:
+                run = x
+            elif not on and run is not None:
+                end = x if x is not None else x0 + w
+                col = mix(c1, c2, j / n) if grad else c1
+                doc.add("Lines", Shape(polygon([(run, y), (end, y)], closed=False), stroke=col, width=lw, cap="round"))
+                run = None
+    return doc, _info("stripes", "Striped Line World Map", ["striped map", "line map", "world map", "horizontal lines", "modern map"],
+                      ["geography", "technology", "business", "minimal", "global", "design"], [c1, c2], bg)
+
+
+GENERATORS = {"dotmap": dotmap, "hexmap": hexmap, "connections": connections, "globe": globe, "pins": pins,
+              "solid": solid, "political": political, "outline": outline, "continent": continent, "vintage": vintage,
+              "flights": flights, "bubbles": bubbles, "stripes": stripes}

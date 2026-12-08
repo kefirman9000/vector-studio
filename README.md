@@ -15,6 +15,19 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.8
+
+- **Eight more world map styles,** drawn from Natural Earth's public-domain country outlines that are now built into the app:
+  - solid world map
+  - colorful countries map
+  - line art map with an optional latitude/longitude grid
+  - continent close-up (Europe, Africa, North or South America, Asia or Oceania, with pins)
+  - vintage nautical map with a compass rose
+  - flight routes with planes
+  - data bubbles map
+  - striped line map
+- The preview no longer crashes on shapes that sit fully off the artboard.
+
 ## New in 1.7
 
 - **AI & futuristic:** circuit brain, neural network layers, AI processor chip, friendly robot head and hologram interface.

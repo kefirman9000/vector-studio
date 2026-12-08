@@ -276,6 +276,8 @@ def render(doc, max_side=1600, supersample=3):
                             px0, py0 = int(min(x for x, _ in p)) - x0 - 1, int(min(y for _, y in p)) - y0 - 1
                             px1, py1 = int(max(x for x, _ in p)) - x0 + 2, int(max(y for _, y in p)) - y0 + 2
                             px0, py0 = max(0, px0), max(0, py0)
+                            if px1 <= px0 or py1 <= py0:      # ring entirely off the canvas
+                                continue
                             tmp = Image.new("1", (px1 - px0, py1 - py0), 0)
                             ImageDraw.Draw(tmp).polygon([(x - x0 - px0, y - y0 - py0) for x, y in p], fill=1)
                             region = mask.crop((px0, py0, px0 + tmp.size[0], py0 + tmp.size[1]))
