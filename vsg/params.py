@@ -30,6 +30,7 @@ class RenderParams:
     mix_mode: str = "over"      # over = mix drawn on top; under = mix drawn beneath
     copy_space: str = "none"    # backgrounds: keep none / center / left / right / top / bottom clear for text
     layout: str = "auto"        # doodle styles: auto | scatter | grid | rows | border | corners | diagonal | wreath
+    pattern_layout: str = "auto"  # seamless patterns: auto | tossed | grid | brick | halfdrop | rows | tilted | ditsy
     trim: bool = False          # cut every shape to the artboard (Vecteezy rejects objects outside it)
 
     def to_dict(self):

@@ -406,13 +406,16 @@ class App(SimpleMode, tk.Tk):
         ttk.Label(g, text="Doodle layout").grid(row=9, column=0, sticky="w", pady=2)
         ttk.Combobox(g, textvariable=self.pv["layout"], values=["auto", "scatter", "grid", "rows", "border", "corners", "diagonal", "wreath"],
                      state="readonly", width=10).grid(row=9, column=1, sticky="w", padx=8)
+        ttk.Label(g, text="Pattern layout").grid(row=10, column=0, sticky="w", pady=2)
+        ttk.Combobox(g, textvariable=self.pv["pattern_layout"], values=["auto", "tossed", "grid", "brick", "halfdrop", "rows", "tilted", "ditsy"],
+                     state="readonly", width=10).grid(row=10, column=1, sticky="w", padx=8)
         ttk.Label(g, text="Icon theme").grid(row=3, column=0, sticky="w", pady=2)
         self.theme_ui = tk.StringVar(value="(random)")
         tcb = ttk.Combobox(g, textvariable=self.theme_ui, values=["(random)"] + sorted(icons.THEMES), state="readonly", width=16)
         tcb.grid(row=3, column=1, sticky="w", padx=8)
         tcb.bind("<<ComboboxSelected>>", lambda e: self.pv["theme"].set("" if self.theme_ui.get() == "(random)" else self.theme_ui.get()))
         self.pv["theme"].trace_add("write", lambda *a: self.theme_ui.set(self.pv["theme"].get() or "(random)"))
-        ttk.Label(f, text="0 = automatic. Items: icons, badges, dividers or infographic steps. Doodle layout: how food, school, eco, music and other doodle styles arrange their items.", style="Hint.TLabel", wraplength=340).pack(anchor="w")
+        ttk.Label(f, text="0 = automatic. Items: icons, badges, dividers or infographic steps. Doodle layout: how food, school, eco, music and other doodle styles arrange their items. Pattern layout: how seamless patterns place their motifs (tossed = random, the rest are evenly spaced; auto mixes them).", style="Hint.TLabel", wraplength=340).pack(anchor="w")
 
         self._section(f, "Mix and copy space (backgrounds)")
         g = ttk.Frame(f)

@@ -29,6 +29,17 @@ STYLES = {
     "memphis": "Memphis shapes",
     "boho": "Boho shapes",
     "argyle": "Argyle",
+    "checker": "Checkerboard",
+    "wavy_checker": "Wavy checkerboard (retro)",
+    "houndstooth": "Houndstooth",
+    "herringbone": "Herringbone",
+    "quatrefoil": "Quatrefoil trellis",
+    "truchet": "Quarter circle tiles",
+    "bauhaus": "Bauhaus geometric tiles",
+    "retro_daisy": "Retro daisies",
+    "leopard": "Leopard print",
+    "cow": "Cow print",
+    "zebra": "Zebra stripes",
     "animals": "Cute animals",
     "d_food": "Food doodles",
     "d_sweets": "Sweets and desserts",
@@ -199,9 +210,68 @@ def _poisson_torus(rng, T, mind, max_pts):
             grid.setdefault((gx, gy), []).append((x, y))
     return pts
 
-def _info(style, subject, motifs, tags, colors, bg, reps):
-    return {"kind": "pattern", "style": style, "subject": subject, "motifs": motifs, "tags": tags,
+LAYOUTS = {
+    "tossed": "Tossed (random)",
+    "grid": "Straight grid",
+    "brick": "Brick (offset rows)",
+    "halfdrop": "Half drop (offset columns)",
+    "rows": "Rows (one motif per row)",
+    "tilted": "Tilted, alternating",
+    "ditsy": "Offset with small fillers",
+}
+LAYOUT_TAGS = {"tossed": ["scattered", "tossed"], "grid": ["grid", "geometric arrangement"], "brick": ["staggered", "ordered"],
+               "halfdrop": ["half drop repeat", "ordered"], "rows": ["rows", "striped arrangement"],
+               "tilted": ["diagonal", "ordered"], "ditsy": ["ditsy", "small print"]}
+
+
+def _pick_layout(rng):
+    mode = get().pattern_layout
+    if mode in LAYOUTS:
+        rng.random()          # keep the random stream the same whichever layout is forced
+        return mode
+    return rng.choice(["tossed", "tossed", "tossed", "grid", "brick", "halfdrop", "rows", "tilted", "ditsy"])
+
+
+def _place(rng, T, mind, max_pts, mode):
+    """Points for a motif layout on a T x T wrapping tile.
+
+    Returns [(x, y, k, angle, filler)]: k picks the motif (None = random), angle is None
+    for "rotate as the style likes", filler marks small in-between accents (ditsy only).
+    """
+    if mode == "tossed":
+        return [(x, y, None, None, False) for (x, y) in _poisson_torus(rng, T, mind, max_pts)]
+    step = mind * 1.25
+    n = max(2, int(round(T / step)))
+    if mode in ("brick", "halfdrop", "ditsy", "tilted") and n % 2:
+        n += 1
+    n = min(n, max(2, int(math.sqrt(max_pts))))
+    st = T / n
+    tilt = rng.uniform(0.25, 0.45)
+    out = []
+    for j in range(n):
+        for i in range(n):
+            x, y = (i + 0.5) * st, (j + 0.5) * st
+            if mode in ("brick", "ditsy", "tilted") and j % 2:
+                x += st / 2
+            if mode == "halfdrop" and i % 2:
+                y += st / 2
+            k = j if mode == "rows" else (i + j)
+            a = 0.0
+            if mode == "tilted":
+                a = tilt if (i + j) % 2 == 0 else -tilt
+            out.append((x % T, y % T, k, a, False))
+            if mode == "ditsy":
+                out.append(((x + st / 2) % T, y % T, k, rng.uniform(0, math.tau), True))
+    return out
+
+
+def _info(style, subject, motifs, tags, colors, bg, reps, layout=None):
+    info = {"kind": "pattern", "style": style, "subject": subject, "motifs": motifs, "tags": tags,
             "colors": colors, "bg": bg, "size_class": "design_elements", "repeats": reps}
+    if layout:
+        info["layout"] = layout
+        info["tags"] = [t for t in tags if t not in ("scattered",)] + LAYOUT_TAGS[layout]
+    return info
 
 
 def _setup(rng, W, H):
@@ -226,19 +296,37 @@ def _scatter(rng, W, H, pal, sets, style):
     rng.shuffle(cols)
     ctx = context(pal, rng)
     size = S(T * rng.uniform(0.08, 0.12) if season else T * rng.uniform(0.07, 0.11))
-    pts = _poisson_torus(rng, T, spacing(size * rng.uniform(1.5, 1.9)), count(400, 10, 2000))
+    mode = _pick_layout(rng)
+    gap = rng.uniform(1.5, 1.9) if mode == "tossed" else 1.75
+    pts = _place(rng, T, spacing(size * gap), count(400, 10, 2000), mode)
+    big = [m for m in motifs if m.__name__ not in ("m_dot", "mo_dot")] or motifs
     tile, kinds = [], []
-    for k, (x, y) in enumerate(pts):
-        fn = motifs[0] if rng.random() < 0.45 else rng.choice(motifs)
+    upright = style == "floral" or season
+    for idx, (x, y, k, ang, filler) in enumerate(pts):
+        if filler:
+            fn = next((m for m in motifs if m.__name__ in ("m_dot", "mo_dot", "m_sparkle")), m_dot)
+            parts, _ = fn(ang)
+            col = cols[idx % len(cols)]
+            tile.extend(paint(parts, size * 0.35, x, y, col, col, ctx))
+            continue
+        if k is None:
+            fn = motifs[0] if rng.random() < 0.45 else rng.choice(motifs)
+        else:
+            fn = big[k % len(big)]
         small = fn.__name__ in ("m_dot", "mo_dot")
-        s = size * (rng.uniform(0.85, 1.2) if not small else rng.uniform(0.4, 0.7))
-        upright = style == "floral" or season
-        parts, kind = fn(rot(rng, -0.6, 0.6) if upright else rot(rng, 0, math.tau))
+        if k is None:
+            s = size * (rng.uniform(0.85, 1.2) if not small else rng.uniform(0.4, 0.7))
+            a = rot(rng, -0.6, 0.6) if upright else rot(rng, 0, math.tau)
+        else:
+            s = size * (1.0 if not small else 0.55)
+            a = ang
+        parts, kind = fn(a)
         if kind not in kinds and not small:
             kinds.append(kind)
-        col = cols[k % len(cols)]
+        ci = idx if k is None else k
+        col = cols[ci % len(cols)]
         if col == ctx["leaf"] and len(cols) > 1:
-            col = cols[(k + 1) % len(cols)]
+            col = cols[(ci + 1) % len(cols)]
         accent = next((c for c in cols if c not in (col, ctx["leaf"])), cols[0])
         tile.extend(paint(parts, s, x, y, col, accent, ctx))
     doc = Doc(W, H, pal.bg)
@@ -246,7 +334,7 @@ def _scatter(rng, W, H, pal, sets, style):
     subj = SEASONS[season]["label"] if season else name.title()
     return doc, _info(style, subj, kinds + ([name] if (name not in kinds and not season) else []),
                       ["cute", "scattered", "hand drawn style" if style == "floral" else "decorative", "ditsy" if style == "floral" else "playful"],
-                      cols, pal.bg, reps)
+                      cols, pal.bg, reps, mode)
 
 
 def scatter(rng, W, H, pal):
@@ -635,21 +723,441 @@ def animals(rng, W, H, pal):
     ctx = context(pal, rng)
     cols = pal.colors[:]
     size = S(T * rng.uniform(0.16, 0.22))
-    pts = _poisson_torus(rng, T, spacing(size * 1.3), count(200, 3, 1000))
+    mode = _pick_layout(rng)
+    if mode == "ditsy":
+        mode = "brick"
+    pts = _place(rng, T, spacing(size * 1.3), count(200, 3, 1000), mode)
     tile, kinds = [], []
-    for k, (x, y) in enumerate(pts):
-        fn = pick[k % len(pick)]
+    for k, (x, y, kk, ang, _f) in enumerate(pts):
+        fn = pick[(k if kk is None else kk) % len(pick)]
         parts, kind = fn(0)
         if kind not in kinds:
             kinds.append(kind)
         col = cols[k % len(cols)]
         accent = next((c for c in cols if c != col), col)
         from .core import mix
-        tile += paint([(r, pp.rotate(rot(rng, -0.25, 0.25), 0, 0)) for r, pp in parts], size, x, y, col, mix(accent, "#FF8FA3", 0.5), ctx)
+        a = rot(rng, -0.25, 0.25) if ang is None else ang * 0.6
+        tile += paint([(r, pp.rotate(a, 0, 0)) for r, pp in parts], size, x, y, col, mix(accent, "#FF8FA3", 0.5), ctx)
     doc = Doc(W, H, pal.bg)
     _repeat(doc, "Animals", _wrap(tile, T), T, rx, ry)
     return doc, _info("animals", "Animal Faces", kinds + ["animals", "cute animals", "kawaii"],
-                      ["kids", "baby", "nursery", "childish", "cartoon style"], cols, pal.bg, reps)
+                      ["kids", "baby", "nursery", "childish", "cartoon style"], cols, pal.bg, reps, mode)
+
+
+# ---------------------------------------------------------------- geometric and animal-print patterns
+
+def _clip_poly(poly, x0, y0, x1, y1):
+    """Sutherland-Hodgman clip of a convex/concave polygon to an axis-aligned box."""
+    def clip(pts, inside, inter):
+        out = []
+        for i in range(len(pts)):
+            a, b = pts[i - 1], pts[i]
+            ia, ib = inside(a), inside(b)
+            if ib:
+                if not ia:
+                    out.append(inter(a, b))
+                out.append(b)
+            elif ia:
+                out.append(inter(a, b))
+        return out
+    def ix(xv):
+        return lambda a, b: (xv, a[1] + (b[1] - a[1]) * (xv - a[0]) / (b[0] - a[0]))
+    def iy(yv):
+        return lambda a, b: (a[0] + (b[0] - a[0]) * (yv - a[1]) / (b[1] - a[1]), yv)
+    pts = poly
+    for inside, inter in ((lambda p: p[0] >= x0, ix(x0)), (lambda p: p[0] <= x1, ix(x1)),
+                          (lambda p: p[1] >= y0, iy(y0)), (lambda p: p[1] <= y1, iy(y1))):
+        if not pts:
+            break
+        pts = clip(pts, inside, inter)
+    return pts
+
+
+def _two(rng, pal):
+    """A background and one clearly contrasting colour."""
+    from .core import contrast
+    bg = pal.bg
+    c = max(pal.colors, key=lambda c: contrast(c, bg) + rng.random() * 0.8)
+    return bg, c
+
+
+def checker(rng, W, H, pal):
+    T, rx, ry, reps = _setup(rng, W, H)
+    n = cells(rng.choice([4, 6, 8]), 2, 40)
+    n += n % 2
+    st = T / n
+    bg, c = _two(rng, pal)
+    diag = rng.random() < 0.3
+    tile = []
+    for j in range(n):
+        for i in range(n):
+            if diag:   # diamonds: a checkerboard turned 45 degrees (diamonds touch at their corners)
+                cx, cy = (i + 0.5) * st, (j + 0.5) * st
+                h = st / 2
+                tile.append(Shape(polygon([(cx, cy - h), (cx + h, cy), (cx, cy + h), (cx - h, cy)]), fill=c))
+            elif (i + j) % 2 == 0:
+                tile.append(Shape(rect(i * st, j * st, st, st), fill=c))
+    if diag:
+        tile = _wrap(tile, T)
+    doc = Doc(W, H, bg)
+    _repeat(doc, "Checks", tile, T, rx, ry)
+    return doc, _info("checker", "Diamond Checkerboard" if diag else "Checkerboard",
+                      ["checkerboard", "checkered", "squares", "check"] + (["diamonds"] if diag else []),
+                      ["geometric", "retro", "classic", "minimal"], [c], bg, reps)
+
+
+def wavy_checker(rng, W, H, pal):
+    T, rx, ry, reps = _setup(rng, W, H)
+    n = cells(rng.choice([4, 6, 6, 8]), 2, 30)
+    n += n % 2
+    st = T / n
+    bg, c = _two(rng, pal)
+    kx, ky = rng.choice([1, 1, 2]), rng.choice([1, 1, 2])
+    amp = var(st * rng.uniform(0.22, 0.34))
+    ph1, ph2 = rng.uniform(0, math.tau), rng.uniform(0, math.tau)
+    def warp(x, y):   # periodic in T on both axes, so the warped grid still tiles
+        return (x + amp * math.sin(math.tau * ky * y / T + ph1), y + amp * math.sin(math.tau * kx * x / T + ph2))
+    m = 10
+    tile = []
+    for j in range(n):
+        for i in range(n):
+            if (i + j) % 2:
+                continue
+            x0, y0 = i * st, j * st
+            edge = [(x0 + st * t / m, y0) for t in range(m)] + [(x0 + st, y0 + st * t / m) for t in range(m)] + \
+                   [(x0 + st - st * t / m, y0 + st) for t in range(m)] + [(x0, y0 + st - st * t / m) for t in range(m)]
+            tile.append(Shape(polygon([warp(x, y) for x, y in edge]), fill=c))
+    doc = Doc(W, H, bg)
+    _repeat(doc, "Checks", _wrap(tile, T), T, rx, ry)
+    return doc, _info("wavy_checker", "Wavy Checkerboard", ["wavy checkerboard", "distorted checker", "warped grid", "groovy"],
+                      ["retro", "70s", "y2k", "psychedelic", "trendy"], [c], bg, reps)
+
+
+def houndstooth(rng, W, H, pal):
+    T, rx, ry, reps = _setup(rng, W, H)
+    n = cells(rng.choice([3, 4, 5, 6]), 1, 30)   # houndstooth units per tile side
+    u = T / n
+    s2 = u / 2                                   # check size
+    bg, c = _two(rng, pal)
+    if rng.random() < 0.45:
+        bg, c = "#F7F4EE", "#1E1E1E"
+    tile = []
+    for j in range(n):
+        for i in range(n):
+            ox, oy = i * u, j * u
+            tile.append(Shape(rect(ox, oy, s2, s2), fill=c))
+            # diagonal stripes in the two mixed checks: dark where (x+y) mod s2 is in the given half
+            for (qx, qy, lo) in ((ox + s2, oy, 0.5), (ox, oy + s2, 0.0)):
+                base = math.floor((qx + qy) / s2) - 1
+                for k in range(base, base + 4):
+                    a0 = (k + lo) * s2
+                    a1 = a0 + s2 / 2
+                    band = [(a0 - qy, qy), (a1 - qy, qy), (a1 - qy - s2, qy + s2), (a0 - qy - s2, qy + s2)]
+                    poly = _clip_poly(band, qx, qy, qx + s2, qy + s2)
+                    if len(poly) >= 3:
+                        tile.append(Shape(polygon(poly), fill=c))
+    doc = Doc(W, H, bg)
+    _repeat(doc, "Houndstooth", tile, T, rx, ry)
+    return doc, _info("houndstooth", "Houndstooth", ["houndstooth", "dogtooth", "broken check", "tweed"],
+                      ["classic", "fashion", "textile", "fabric", "vintage"], [c], bg, reps)
+
+
+def herringbone(rng, W, H, pal):
+    T, rx, ry, reps = _setup(rng, W, H)
+    N = cells(rng.choice([3, 4, 5]), 1, 20)        # zigzag columns per tile
+    u = T / (2 * math.sqrt(2) * N)                 # brick width; bricks are 2u x u (or 3u x u)
+    gap = u * rng.uniform(0.06, 0.12)
+    bg = pal.bg
+    base = pal.pick(rng)
+    if rng.random() < 0.5:
+        tones = [base]                                                   # one colour, background shows as grout
+    else:
+        tones = [base, shade(base, 0.12), shade(base, -0.1), shade(base, 0.05)]   # parquet: close tones
+    c45, s45 = math.cos(math.pi / 4), math.sin(math.pi / 4)
+    def tr(x, y):   # rotate the staircase herringbone by 45 degrees
+        return (x * c45 - y * s45, x * s45 + y * c45)
+    tile = []
+    span = int(T / u) + 6
+    for n in range(-2 * span, 2 * span):
+        for m in range(-span, span):
+            bx, by = n + 2 * m, n - 2 * m
+            for (x0, y0, w, h, ti) in ((bx, by, 2, 1, 0), (bx, by + 1, 1, 2, 1)):
+                cx, cy = tr((x0 + w / 2) * u, (y0 + h / 2) * u)
+                if not (0 <= cx < T and 0 <= cy < T):
+                    continue
+                g = gap / 2
+                pts = [tr(x * u, y * u) for x, y in ((x0, y0), (x0 + w, y0), (x0 + w, y0 + h), (x0, y0 + h))]
+                pts = [(px + (cx - px) * g / (u * 0.6), py + (cy - py) * g / (u * 0.6)) for px, py in pts]
+                col = rng.choice(tones)
+                tile.append(Shape(polygon(pts), fill=col))
+    doc = Doc(W, H, bg)
+    _repeat(doc, "Herringbone", _wrap(tile, T), T, rx, ry)
+    return doc, _info("herringbone", "Herringbone", ["herringbone", "parquet", "zigzag", "brick pattern"],
+                      ["geometric", "classic", "floor", "texture"], tones, base, reps)
+
+
+def _quatrefoil(cx, cy, r):
+    out = []
+    for k in range(4):
+        a = k * math.pi / 2
+        out.append(circle(cx + r * 0.5 * math.cos(a), cy + r * 0.5 * math.sin(a), r * 0.5))
+    out.append(rect(cx - r * 0.5, cy - r * 0.5, r, r))
+    return out
+
+
+def quatrefoil(rng, W, H, pal):
+    T, rx, ry, reps = _setup(rng, W, H)
+    n = cells(rng.choice([3, 4, 5]), 1, 30)
+    st = T / n
+    bg, c = _two(rng, pal)
+    c2 = next((x for x in pal.colors if x not in (c,)), c)
+    r = st * rng.uniform(0.36, 0.44)
+    tile = []
+    for j in range(n):
+        for i in range(n):
+            for (cx, cy, col, rr) in (((i + 0.5) * st, (j + 0.5) * st, c, r), (i * st, j * st, c2, r * 0.42)):
+                for p in _quatrefoil(cx, cy, rr):
+                    tile.append(Shape(p, fill=col))
+    doc = Doc(W, H, bg)
+    _repeat(doc, "Quatrefoil", _wrap(tile, T), T, rx, ry)
+    return doc, _info("quatrefoil", "Quatrefoil Trellis", ["quatrefoil", "moroccan", "trellis", "lattice", "clover"],
+                      ["classic", "ornamental", "elegant", "tile"], [c, c2], bg, reps)
+
+
+def truchet(rng, W, H, pal):
+    T, rx, ry, reps = _setup(rng, W, H)
+    n = cells(rng.choice([4, 6, 8]), 2, 40)
+    st = T / n
+    bg = pal.bg
+    ink = pal.ink()
+    cols = pal.colors[:]
+    filled = rng.random() < 0.5
+    tile = []
+    for j in range(n):
+        for i in range(n):
+            x0, y0 = i * st, j * st
+            flip = rng.random() < 0.5
+            corners = [(x0, y0, 0), (x0 + st, y0 + st, math.pi)] if not flip else [(x0 + st, y0, math.pi / 2), (x0, y0 + st, -math.pi / 2)]
+            if filled:
+                tile.append(Shape(rect(x0, y0, st, st), fill=cols[(i * 3 + j) % len(cols)]))
+                for (cx, cy, a0) in corners[:1]:
+                    p = arc(cx, cy, st, a0, a0 + math.pi / 2)
+                    p.L(cx, cy).Z()
+                    tile.append(Shape(p, fill=cols[(i + j * 2 + 1) % len(cols)]))
+            else:
+                for (cx, cy, a0) in corners:
+                    tile.append(Shape(arc(cx, cy, st / 2, a0, a0 + math.pi / 2), stroke=ink, width=st * 0.12 * get().stroke, cap="butt"))
+    doc = Doc(W, H, bg)
+    _repeat(doc, "Tiles", tile, T, rx, ry)
+    return doc, _info("truchet", "Quarter Circle Tiles" if filled else "Truchet Arcs",
+                      ["quarter circles", "geometric tiles", "truchet", "arcs", "mid century"],
+                      ["geometric", "modern", "retro", "abstract", "mosaic"], cols if filled else [ink], bg, reps)
+
+
+def bauhaus(rng, W, H, pal):
+    T, rx, ry, reps = _setup(rng, W, H)
+    n = cells(rng.choice([3, 4, 5]), 1, 20)
+    st = T / n
+    cols = [pal.bg] + pal.colors[:]
+    tile = []
+    for j in range(n):
+        for i in range(n):
+            x0, y0 = i * st, j * st
+            c0 = cols[rng.randrange(len(cols))]
+            c1 = rng.choice([c for c in cols if c != c0])
+            tile.append(Shape(rect(x0, y0, st, st), fill=c0))
+            k = rng.choice(["quarter", "half", "circle", "tri", "ring", "quarter2", "stripes"])
+            cx, cy = x0 + st / 2, y0 + st / 2
+            if k == "quarter":
+                cxx, cyy, a0 = rng.choice([(x0, y0, 0), (x0 + st, y0, math.pi / 2), (x0 + st, y0 + st, math.pi), (x0, y0 + st, -math.pi / 2)])
+                p = arc(cxx, cyy, st, a0, a0 + math.pi / 2)
+                p.L(cxx, cyy).Z()
+                tile.append(Shape(p, fill=c1))
+            elif k == "quarter2":
+                for (cxx, cyy, a0) in ((x0, y0, 0), (x0 + st, y0 + st, math.pi)):
+                    p = arc(cxx, cyy, st / 2, a0, a0 + math.pi / 2)
+                    p.L(cxx, cyy).Z()
+                    tile.append(Shape(p, fill=c1))
+            elif k == "half":
+                a0 = rng.choice([0, math.pi / 2, math.pi, -math.pi / 2])
+                p = arc(cx, cy, st / 2, a0, a0 + math.pi)
+                tile.append(Shape(p.Z(), fill=c1))
+            elif k == "circle":
+                tile.append(Shape(circle(cx, cy, st * 0.32), fill=c1))
+            elif k == "ring":
+                tile.append(Shape(circle(cx, cy, st * 0.34), stroke=c1, width=st * 0.1))
+            elif k == "tri":
+                pts = rng.choice([[(x0, y0), (x0 + st, y0), (x0, y0 + st)], [(x0, y0 + st), (x0 + st, y0 + st), (cx, y0)]])
+                tile.append(Shape(polygon(pts), fill=c1))
+            else:
+                for q in range(3):
+                    tile.append(Shape(rect(x0 + st * (0.15 + q * 0.27), y0 + st * 0.15, st * 0.14, st * 0.7), fill=c1))
+    doc = Doc(W, H, pal.bg)
+    _repeat(doc, "Tiles", tile, T, rx, ry)
+    return doc, _info("bauhaus", "Bauhaus Geometric Tiles", ["bauhaus", "geometric shapes", "circles", "quarter circles", "tiles"],
+                      ["mid century", "modern", "abstract", "retro", "minimalist"], pal.colors, pal.bg, reps)
+
+
+def _daisy(cx, cy, r, petals, col, center, rot0):
+    out = []
+    pr = r * (0.42 if petals <= 6 else 0.34)
+    for k in range(petals):
+        a = rot0 + k * math.tau / petals
+        out.append(Shape(circle(cx + (r - pr) * math.cos(a), cy + (r - pr) * math.sin(a), pr), fill=col))
+    out.append(Shape(circle(cx, cy, r - pr * 1.25), fill=col))
+    out.append(Shape(circle(cx, cy, r * 0.3), fill=center))
+    return out
+
+
+def retro_daisy(rng, W, H, pal):
+    T, rx, ry, reps = _setup(rng, W, H)
+    mode = _pick_layout(rng)
+    if mode == "tossed":
+        mode = rng.choice(["brick", "grid", "halfdrop", "tossed"])
+    size = S(T * rng.uniform(0.07, 0.11))
+    pts = _place(rng, T, spacing(size * 2.4), count(300, 3, 1500), mode)
+    cols = pal.colors[:]
+    rng.shuffle(cols)
+    petals = rng.choice([5, 6, 8])
+    tile = []
+    for idx, (x, y, k, a, filler) in enumerate(pts):
+        if filler:
+            tile.append(Shape(circle(x, y, size * 0.18), fill=cols[idx % len(cols)]))
+            continue
+        ci = idx if k is None else k
+        col = cols[ci % len(cols)]
+        center = cols[(ci + 1) % len(cols)] if len(cols) > 1 else pal.bg
+        r = size * (rng.uniform(0.8, 1.2) if k is None else 1.0)
+        tile += _daisy(x, y, r, petals, col, center, rng.uniform(0, math.tau) if a is None else a)
+    doc = Doc(W, H, pal.bg)
+    _repeat(doc, "Daisies", _wrap(tile, T), T, rx, ry)
+    return doc, _info("retro_daisy", "Retro Daisy", ["daisies", "retro flowers", "groovy flowers", "70s flowers", "floral"],
+                      ["retro", "groovy", "hippie", "70s", "spring"], cols, pal.bg, reps, mode)
+
+
+def _fur_colors(rng, pal, natural):
+    from .core import luminance
+    if natural:
+        return natural
+    bg = pal.bg
+    dark = min(pal.colors, key=luminance)
+    mid = mix(next((c for c in pal.colors if c != dark), bg), bg, 0.35)
+    return bg, mid, dark
+
+
+def _arc_blob(rng, cx, cy, r_in, r_out, a0, a1):
+    pts = []
+    m = 7
+    for t in range(m + 1):
+        a = a0 + (a1 - a0) * t / m
+        rr = r_out * (1 + rng.uniform(-0.08, 0.08))
+        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+    for t in range(m, -1, -1):
+        a = a0 + (a1 - a0) * t / m
+        rr = r_in * (1 + rng.uniform(-0.1, 0.1))
+        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+    return smooth_closed(pts)
+
+
+def leopard(rng, W, H, pal):
+    from .core import blob
+    T, rx, ry, reps = _setup(rng, W, H)
+    natural = rng.choice([("#E9C9A0", "#C98E4C", "#2A1C12"), ("#F1DCC0", "#D2A06A", "#3A2618"),
+                          ("#F6E7D7", "#D8B38E", "#2B2B2B"), None, None])
+    bg, mid, dark = _fur_colors(rng, pal, natural)
+    r0 = S(T * rng.uniform(0.06, 0.09))
+    pts = _poisson_torus(rng, T, spacing(r0 * 2.9), count(300, 5, 1500))
+    tile = []
+    for (x, y) in pts:
+        r = r0 * rng.uniform(0.75, 1.2)
+        if rng.random() < 0.18:      # small solid spots between rosettes
+            tile.append(Shape(blob(rng, x, y, r * 0.35, n=6, wobble=0.3), fill=dark))
+            continue
+        tile.append(Shape(blob(rng, x, y, r * 0.72, n=7, wobble=0.22), fill=mid))
+        pieces = rng.choice([2, 3, 3, 4])
+        a = rng.uniform(0, math.tau)
+        for q in range(pieces):
+            span = math.tau / pieces * rng.uniform(0.55, 0.8)
+            tile.append(Shape(_arc_blob(rng, x, y, r * 0.72, r * rng.uniform(1.0, 1.12), a, a + span), fill=dark))
+            a += math.tau / pieces
+    doc = Doc(W, H, bg)
+    _repeat(doc, "Spots", _wrap(tile, T), T, rx, ry)
+    return doc, _info("leopard", "Leopard Print", ["leopard print", "leopard skin", "animal print", "rosettes", "cheetah spots"],
+                      ["wild", "fashion", "safari", "textile", "trendy"], [mid, dark], bg, reps)
+
+
+def cow(rng, W, H, pal):
+    from .core import blob
+    T, rx, ry, reps = _setup(rng, W, H)
+    natural = rng.choice([("#FFFFFF", None, "#151515"), ("#FBF7F0", None, "#5A3A24"), None])
+    if natural:
+        bg, dark = natural[0], natural[2]
+    else:
+        from .core import luminance
+        dark = min(pal.colors, key=luminance)
+        bg = mix(max(pal.colors, key=luminance), "#FFFFFF", 0.8)
+    r0 = S(T * rng.uniform(0.1, 0.15))
+    pts = _poisson_torus(rng, T, spacing(r0 * 2.3), count(60, 2, 400))
+    tile = []
+    for (x, y) in pts:
+        r = r0 * rng.uniform(0.55, 1.15)
+        wob = min(0.5, var(0.4))
+        tile.append(Shape(blob(rng, x, y, r, n=rng.randint(8, 11), wobble=wob), fill=dark))
+        for _ in range(rng.randint(1, 2)):   # lobes make the spots irregular rather than round
+            ang = rng.uniform(0, math.tau)
+            tile.append(Shape(blob(rng, x + r * 0.6 * math.cos(ang), y + r * 0.6 * math.sin(ang), r * rng.uniform(0.45, 0.65), n=8, wobble=wob), fill=dark))
+        if rng.random() < 0.4:
+            ang = rng.uniform(0, math.tau)
+            tile.append(Shape(blob(rng, x + r * 1.35 * math.cos(ang), y + r * 1.35 * math.sin(ang), r * 0.25, n=6, wobble=0.3), fill=dark))
+    doc = Doc(W, H, bg)
+    _repeat(doc, "Spots", _wrap(tile, T), T, rx, ry)
+    return doc, _info("cow", "Cow Print", ["cow print", "cow spots", "animal print", "dairy", "farm"],
+                      ["western", "trendy", "fashion", "textile", "y2k"], [dark], bg, reps)
+
+
+def zebra(rng, W, H, pal):
+    T, rx, ry, reps = _setup(rng, W, H)
+    natural = rng.random() < 0.6
+    bg, dark = ("#FAFAF7", "#141414") if natural else _two(rng, pal)
+    n = cells(rng.choice([3, 4, 4, 5]), 2, 30)
+    gap = T / n
+    m = 48
+    tile = []
+    for j in range(n):
+        base = (j + rng.uniform(-0.15, 0.15)) * gap
+        a1, k1, p1 = gap * rng.uniform(0.15, 0.32), rng.choice([1, 2]), rng.uniform(0, math.tau)
+        a2, k2, p2 = gap * rng.uniform(0.04, 0.08), rng.choice([2, 3]), rng.uniform(0, math.tau)
+        wk, wp = rng.choice([1, 2, 3]), rng.uniform(0, math.tau)
+        ck, cp = rng.choice([1, 1, 2]), rng.uniform(0, math.tau)
+        cut = rng.random() < 0.7
+        top, bot = [], []
+        for t in range(m + 1):
+            x = T * t / m
+            yc = base + a1 * math.sin(math.tau * k1 * x / T + p1) + a2 * math.sin(math.tau * k2 * x / T + p2)
+            f = 0.6 + 0.4 * math.sin(math.tau * wk * x / T + wp)
+            c = min(1.0, max(0.0, (math.sin(math.tau * ck * x / T + cp) + 0.8) * 2.2)) ** 0.6 if cut else 1.0
+            th = gap * 0.52 * f * c * get().stroke
+            top.append((x, yc - th / 2))
+            bot.append((x, yc + th / 2))
+        # split into separate stripes where the thickness pinches to nothing
+        seg_t, seg_b = [], []
+        def flush():
+            if len(seg_t) >= 3:
+                tile.append(Shape(polygon(seg_t + seg_b[::-1]), fill=dark))
+        for (pt, pb) in zip(top, bot):
+            if pb[1] - pt[1] < gap * 0.01:
+                flush()
+                seg_t, seg_b = [], []
+            else:
+                seg_t.append(pt)
+                seg_b.append(pb)
+        flush()
+    if rng.random() < 0.5:     # vertical stripes
+        tile = [Shape(sh.path.map(lambda x, y: (y, x)), fill=sh.fill) for sh in tile]
+    doc = Doc(W, H, bg)
+    _repeat(doc, "Stripes", _wrap(tile, T), T, rx, ry)
+    return doc, _info("zebra", "Zebra Stripes", ["zebra print", "zebra stripes", "animal print", "wavy stripes"],
+                      ["wild", "safari", "fashion", "textile", "trendy"], [dark], bg, reps)
 
 
 # ---------------------------------------------------------------- doodle-genre patterns
@@ -658,53 +1166,61 @@ def _doodle_themes():
     """name -> (draw(doc, rng, x, y, s), subject, motifs, tags, backgrounds). s = item size."""
     from . import food, school, sports, travel, beauty, tools, gaming, music, kawaii, retro
     import random as _r
+    def _ch(rng, seq, k):
+        return seq[k % len(seq)] if k is not None else rng.choice(seq)
+    def _ang(rng, a, lo=-0.6, hi=0.6):
+        return rng.uniform(lo, hi) if a is None else a
     def any_of(fns, col_list=None):
-        def draw(doc, rng, x, y, s):
-            f = rng.choice(fns)
-            a = rng.uniform(-0.6, 0.6)
+        def draw(doc, rng, x, y, s, a=None, k=None):
+            f = _ch(rng, fns, k)
+            ang = _ang(rng, a)
             if col_list is None:
-                f(doc, rng, x, y, s, a)
+                f(doc, rng, x, y, s, ang)
             else:
-                f(doc, x, y, s, a, rng.choice(col_list))
+                f(doc, x, y, s, ang, _ch(rng, col_list, None if k is None else k // len(fns) + k))
         return draw
-    def school_draw(doc, rng, x, y, s):
-        rng.choice(school.ITEMS)(doc, rng, x, y, s, rng.uniform(-math.pi, math.pi), rng.choice(school.BRIGHT))
-    def balls(doc, rng, x, y, s):
-        rng.choice(sports.BALLS)(doc, x, y, s * 0.42, rng.uniform(0, math.tau))
-    def gaming_draw(doc, rng, x, y, s):
-        if rng.random() < 0.35:
-            gaming.sprite(doc, rng.choice(list(gaming.SPRITES)), x, y, s * 0.07)
+    def school_draw(doc, rng, x, y, s, a=None, k=None):
+        _ch(rng, school.ITEMS, k)(doc, rng, x, y, s, _ang(rng, a, -math.pi, math.pi), _ch(rng, school.BRIGHT, k))
+    def balls(doc, rng, x, y, s, a=None, k=None):
+        _ch(rng, sports.BALLS, k)(doc, x, y, s * 0.42, _ang(rng, a, 0, math.tau))
+    def gaming_draw(doc, rng, x, y, s, a=None, k=None):
+        n = len(gaming.PADS)
+        if (k is None and rng.random() < 0.35) or (k is not None and k % (n + 1) == n):
+            gaming.sprite(doc, _ch(rng, list(gaming.SPRITES), None if k is None else k // (n + 1)), x, y, s * 0.07)
         else:
-            rng.choice(gaming.PADS)(doc, x, y, s, rng.uniform(-0.5, 0.5), rng.choice(gaming.NEON))
-    def music_draw(doc, rng, x, y, s):
-        f = rng.choice([music._guitar, music._headphones, music._mic, music._keys, None])
+            _ch(rng, gaming.PADS, k)(doc, x, y, s, _ang(rng, a, -0.5, 0.5), _ch(rng, gaming.NEON, k))
+    def music_draw(doc, rng, x, y, s, a=None, k=None):
+        f = _ch(rng, [music._guitar, music._headphones, music._mic, music._keys, None], k)
         if f:
-            f(doc, x, y, s, rng.uniform(-0.6, 0.6), rng.choice(["#FF7043", "#26A69A", "#FFCA28", "#7E57C2", "#EC407A"]))
+            f(doc, x, y, s, _ang(rng, a), _ch(rng, ["#FF7043", "#26A69A", "#FFCA28", "#7E57C2", "#EC407A"], k))
         else:
-            music._note(doc, x, y, s * 0.15, rng.choice(["#37474F", "#7E57C2"]), rng.choice([0, 1]))
-    def kawaii_draw(doc, rng, x, y, s):
-        kind, col, emo = rng.choice(kawaii.KINDS), rng.choice(kawaii.PASTEL), rng.choice(kawaii.EMOTIONS)
+            music._note(doc, x, y, s * 0.15, _ch(rng, ["#37474F", "#7E57C2"], k), _ch(rng, [0, 1], k))
+    def kawaii_draw(doc, rng, x, y, s, a=None, k=None):
+        kind, col, emo = _ch(rng, kawaii.KINDS, k), _ch(rng, kawaii.PASTEL, k), _ch(rng, kawaii.EMOTIONS, k)
         def d(dd):
             fx, fy, fs = kawaii.body(dd, "Characters", kind, x, y, s * 0.8, col)
             kawaii.face(dd, "Characters", fx, fy, fs, emo, col)
         kawaii._sticker(doc, "Characters", d, s * 0.03)
-    def hearts_draw(doc, rng, x, y, s):
-        col = rng.choice(["#E63946", "#FF4D6D", "#C9184A", "#FF8FA3", "#B5179E"])
-        retro._sketch_heart(doc, rng, x, y, s * 0.75, col, mix(col, "#FFFFFF", 0.55) if rng.random() < 0.6 else None, rng.uniform(-0.4, 0.4))
-    def fruit_draw(doc, rng, x, y, s):
-        rng.choice([food.lemon, food.lemon, food.watermelon, food.strawberry, food.cherries, food.avocado])(doc, rng, x, y, s, rng.uniform(-0.6, 0.6))
-    def coffee_draw(doc, rng, x, y, s):
-        k = rng.random()
-        if k < 0.4:
-            food.coffee_cup(doc, rng, x, y, s, 0)
-        elif k < 0.75:
-            a = rng.uniform(0, math.pi)
+    def hearts_draw(doc, rng, x, y, s, a=None, k=None):
+        col = _ch(rng, ["#E63946", "#FF4D6D", "#C9184A", "#FF8FA3", "#B5179E"], k)
+        retro._sketch_heart(doc, rng, x, y, s * 0.75, col, mix(col, "#FFFFFF", 0.55) if rng.random() < 0.6 else None, _ang(rng, a, -0.4, 0.4))
+    def fruit_draw(doc, rng, x, y, s, a=None, k=None):
+        fr = [food.lemon, food.lemon, food.watermelon, food.strawberry, food.cherries, food.avocado]
+        if k is not None:
+            fr = fr[1:]
+        _ch(rng, fr, k)(doc, rng, x, y, s, _ang(rng, a))
+    def coffee_draw(doc, rng, x, y, s, a=None, k=None):
+        kk = rng.random() if k is None else (0.2, 0.5, 0.9)[k % 3]
+        if kk < 0.4:
+            food.coffee_cup(doc, rng, x, y, s, 0 if a is None else a)
+        elif kk < 0.75:
+            ang = rng.uniform(0, math.pi) if a is None else a + math.pi / 4
             r = s * 0.25
-            doc.add("Beans", Shape(ellipse(x, y, r, r * 0.68, a), fill="#8D6E63"))
-            doc.add("Beans", Shape(smooth_open([(x - math.cos(a) * r * 0.8, y - math.sin(a) * r * 0.8), (x + math.sin(a) * r * 0.15, y - math.cos(a) * r * 0.15),
-                                                (x + math.cos(a) * r * 0.8, y + math.sin(a) * r * 0.8)]), stroke="#4E342E", width=r * 0.12, cap="round"))
+            doc.add("Beans", Shape(ellipse(x, y, r, r * 0.68, ang), fill="#8D6E63"))
+            doc.add("Beans", Shape(smooth_open([(x - math.cos(ang) * r * 0.8, y - math.sin(ang) * r * 0.8), (x + math.sin(ang) * r * 0.15, y - math.cos(ang) * r * 0.15),
+                                                (x + math.cos(ang) * r * 0.8, y + math.sin(ang) * r * 0.8)]), stroke="#4E342E", width=r * 0.12, cap="round"))
         else:
-            food.croissant(doc, rng, x, y, s * 0.8, rng.uniform(-0.5, 0.5))
+            food.croissant(doc, rng, x, y, s * 0.8, _ang(rng, a, -0.5, 0.5))
     light = ["#FFF8E7", "#FDEBD3", "#E8F4F8", "#FFF0F3", "#F3EFE6", "#FFFFFF", "#F1F8E9", "#F3E5F5", "#E3F2FD"]
     return {
         "d_food": (any_of(food.ITEMS), "Food Doodles", ["pizza", "donut", "burger", "ice cream", "watermelon"], ["food", "fast food", "snacks", "kitchen"], light),
@@ -743,18 +1259,26 @@ def _doodle_pattern(name):
         T, rx, ry, reps = _setup(rng, W, H)
         bg = rng.choice(bgs)
         size = S(T * rng.uniform(0.15, 0.22))
-        pts = _poisson_torus(rng, T, spacing(size * 1.15), count(200, 3, 1000))
+        mode = _pick_layout(rng)
+        pts = _place(rng, T, spacing(size * 1.15), count(200, 3, 1000), mode)
         tmp = Doc(T, T, bg)
-        for (x, y) in pts:
-            draw(tmp, rng, x, y, size)
+        dot = rng.choice(["#FFB3C1", "#FFD166", "#8ECAE6", "#B8E0D2", "#CDB4DB"]) if mode == "ditsy" else None
+        for (x, y, k, a, filler) in pts:
+            if filler:
+                tmp.add("Fillers", Shape(circle(x, y, size * 0.07), fill=dot))
+            else:
+                draw(tmp, rng, x, y, size * (0.92 if k is not None else 1), a, k)
         tile = [sh for _, shapes in tmp.layers for sh in shapes]
         doc = Doc(W, H, bg)
         _repeat(doc, "Pattern", _wrap(tile, T), T, rx, ry)
-        return doc, _info(name, subject, motifs, tags + ["doodles", "cute", "fabric", "wrapping paper"], [bg], bg, reps)
+        return doc, _info(name, subject, motifs, tags + ["doodles", "cute", "fabric", "wrapping paper"], [bg], bg, reps, mode)
     gen.__name__ = name
     return gen
 
 
 GENERATORS = {"animals": animals, "memphis": memphis, "boho": boho, "argyle": argyle, "circuit": circuit, "gingham": gingham, "plaid": plaid, "stripes": stripes, "seigaiha": seigaiha, "scatter": scatter, "floral": floral, "polka": polka, "chevron": chevron, "scales": scales,
               "waves": wave_lines, "hexagon": hexagon, "terrazzo": terrazzo, "triangles": triangles}
+GENERATORS.update({"checker": checker, "wavy_checker": wavy_checker, "houndstooth": houndstooth, "herringbone": herringbone,
+                   "quatrefoil": quatrefoil, "truchet": truchet, "bauhaus": bauhaus, "retro_daisy": retro_daisy,
+                   "leopard": leopard, "cow": cow, "zebra": zebra})
 GENERATORS.update({k: _doodle_pattern(k) for k in STYLES if k.startswith("d_")})
