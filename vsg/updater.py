@@ -46,8 +46,9 @@ def check():
     try:
         rel = json.loads(_get(API))
     except urllib.error.HTTPError as e:
-        if e.code == 404:
-            raise RuntimeError(f"No releases published yet on github.com/{REPO}.") from None
+        if e.code == 404:   # no release published yet: nothing newer to install
+            return {"available": False, "latest": __version__, "current": __version__, "notes": "", "release": {},
+                    "none_published": True}
         raise
     latest = rel.get("tag_name", "0")
     return {"available": _ver(latest) > _ver(__version__), "latest": latest,

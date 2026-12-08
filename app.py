@@ -1220,7 +1220,9 @@ class App(tk.Tk):
     def _handle_update(self, info, silent):
         if not info["available"]:
             if not silent:
-                messagebox.showinfo(APP_TITLE, f"You're on the latest version ({__version__}).")
+                extra = ("\n\nNo release has been published on GitHub yet; publish one (Releases › Draft a new release) "
+                         "and installed copies will offer it.") if info.get("none_published") else ""
+                messagebox.showinfo(APP_TITLE, f"You're on the latest version ({__version__}).{extra}")
             return
         self.banner.configure(text=f"⬆ Update available: {info['latest']} (you have {__version__}) - click to install")
         if silent:
