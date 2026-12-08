@@ -128,7 +128,7 @@ def _uses(kind, info, rng, subject, motifs):
     rng.shuffle(rest)
     out = []
     sw = {w for w in subject.lower().split() if len(w) > 3}
-    for u in first[:2] + rest:
+    for u in first[:1 if kind == "pattern" else 2] + rest:
         last = u.split()[-1].lower().rstrip("s")
         if set(u.lower().split()) & sw:
             continue
@@ -147,7 +147,7 @@ NOT_PICTURED = {   # motif words that describe a mood or concept rather than som
     "fast food", "retro music", "abstract", "geometric", "decorative", "playful", "copy space", "dots", "border",
     "frame", "pattern", "background", "texture", "doodles", "stickers", "emotions", "kids", "wedding", "interior",
     "pop art", "comic", "curvy", "grainy", "glossy", "shiny", "dreamy", "groovy", "psychedelic", "trendy", "boho style",
-    "mid century", "y2k", "70s", "80s", "90s", "gradient effect", "minimalist", "aesthetic", "hand drawn style",
+    "mid century", "y2k", "70s", "80s", "90s", "floral", "flowers", "shapes", "animals", "items", "objects", "elements", "gradient effect", "minimalist", "aesthetic", "hand drawn style",
 }
 
 
