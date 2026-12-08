@@ -17,7 +17,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog, colorchooser
 
 from PIL import ImageTk
 
-from vsg import batch, palettes, updater, seasons, params, uploader, jobs
+from vsg import batch, palettes, updater, seasons, params, uploader, jobs, ideas, icons
 from vsg import sites as SITES
 from vsg.export import render
 from vsg.version import __version__
@@ -136,9 +136,15 @@ class App(tk.Tk):
         self.up_folder = tk.StringVar(value=self.last_folder or "")
         self.up_sites = {s: tk.BooleanVar(value=False) for s in SITES.SITE_ORDER}
 
+        self.cur = None            # (style, seed) of the design shown in Preview
+        self.history = []          # recent previews: (img, meta, info, style, seed, settings)
         self._build()
+        self._style_texts()
         self._on_category()
         self._refresh_queue()
+        self.after(50, self._dark_titlebar)
+        self._shortcuts()
+        self.after(900, self._render_idea_thumbs)
         for v in list(self.pv.values()) + [self.season, self.mood, self.W, self.H] + list(self.site_vars.values()):
             v.trace_add("write", lambda *a: self._changed())
         self.after(120, self._poll)
@@ -152,7 +158,7 @@ class App(tk.Tk):
             import sv_ttk
             sv_ttk.set_theme("dark" if self.dark else "light")
         except Exception:
-            ttk.Style().theme_use("clam")
+            self._fallback_theme()
         st = ttk.Style()
         fg2 = "#9aa0a6" if self.dark else "#5f6368"
         st.configure("Hint.TLabel", foreground=fg2, font=("Segoe UI", 8))
@@ -163,12 +169,57 @@ class App(tk.Tk):
         st.configure("Bad.TLabel", foreground="#e5484d")
         self.canvas_bg = "#1c1c1c" if self.dark else "#e9e9ea"
 
+    def _fallback_theme(self):
+        """Dark/light clam theme when sv-ttk isn't installed."""
+        st = ttk.Style()
+        st.theme_use("clam")
+        bg, fg, field, sel = ("#202020", "#e8e8e8", "#2c2c2c", "#3b82f6") if self.dark else ("#f3f3f3", "#1f1f1f", "#ffffff", "#2563eb")
+        st.configure(".", background=bg, foreground=fg, fieldbackground=field, bordercolor="#3a3a3a" if self.dark else "#c8c8c8",
+                     troughcolor=field, selectbackground=sel, selectforeground="#ffffff", font=("Segoe UI", 9))
+        for w in ("TFrame", "TLabel", "TCheckbutton", "TRadiobutton", "TLabelframe", "TLabelframe.Label", "TNotebook"):
+            st.configure(w, background=bg, foreground=fg)
+        st.configure("TButton", background=field, foreground=fg, padding=(10, 4))
+        st.map("TButton", background=[("active", sel)], foreground=[("active", "#ffffff")])
+        st.configure("Accent.TButton", background=sel, foreground="#ffffff")
+        st.configure("TNotebook.Tab", background=field, foreground=fg, padding=(12, 5))
+        st.map("TNotebook.Tab", background=[("selected", bg)])
+        st.configure("Treeview", background=field, fieldbackground=field, foreground=fg, rowheight=24)
+        st.configure("TEntry", fieldbackground=field, foreground=fg, insertcolor=fg)
+        st.configure("TCombobox", fieldbackground=field, foreground=fg, background=field)
+        st.configure("TSpinbox", fieldbackground=field, foreground=fg, background=field)
+        self.configure(bg=bg)
+
+    def _style_texts(self):
+        bg, fg = ("#1b1b1b", "#e8e8e8") if self.dark else ("#ffffff", "#1f1f1f")
+        for w in (getattr(self, n, None) for n in ("meta_txt", "log", "up_txt")):
+            if w:
+                w.configure(bg=bg, fg=fg, insertbackground=fg, selectbackground="#3b82f6", padx=8, pady=6, borderwidth=0)
+        for cv in (getattr(self, n, None) for n in ("canvas", "grid_cv", "hist_cv", "pal_strip")):
+            if cv:
+                cv.configure(bg=self.canvas_bg)
+
+    def _dark_titlebar(self):
+        """Windows 10/11: make the title bar match the theme."""
+        if sys.platform != "win32":
+            return
+        try:
+            import ctypes
+            self.update_idletasks()
+            hwnd = ctypes.windll.user32.GetParent(self.winfo_id())
+            val = ctypes.c_int(1 if self.dark else 0)
+            for attr in (20, 19):
+                if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(val), ctypes.sizeof(val)) == 0:
+                    break
+            self.withdraw()
+            self.deiconify()
+        except Exception:
+            pass
+
     def _toggle_theme(self):
         self.dark = not self.dark
         self._theme()
-        for cv in (getattr(self, "canvas", None), getattr(self, "grid_cv", None)):
-            if cv:
-                cv.configure(bg=self.canvas_bg)
+        self._style_texts()
+        self._dark_titlebar()
         self.ui["theme"] = "dark" if self.dark else "light"
         jobs._save("ui.json", self.ui)
 
@@ -187,7 +238,7 @@ class App(tk.Tk):
         ttk.Label(head, text=f"v{__version__}", style="Hint.TLabel").pack(side="left", padx=6, pady=(6, 0))
         ttk.Button(head, text="◐", width=3, command=self._toggle_theme).pack(side="right")
 
-        self.side = ttk.Notebook(left, width=380)
+        self.side = ttk.Notebook(left, width=420)
         self.side.pack(fill="both", expand=True, pady=(6, 6))
         self._build_make(self.side)
         self._build_customize(self.side)
@@ -212,6 +263,7 @@ class App(tk.Tk):
         self.nb = ttk.Notebook(right)
         self.nb.pack(fill="both", expand=True)
         self._build_preview(self.nb)
+        self._build_ideas(self.nb)
         self._build_review(self.nb)
         self._build_queue(self.nb)
         self._build_upload(self.nb)
@@ -297,6 +349,11 @@ class App(tk.Tk):
         nb.add(sf, text="Customize")
         f = ttk.Frame(sf.body, padding=8)
         f.pack(fill="both", expand=True)
+        top = ttk.Frame(f)
+        top.pack(fill="x")
+        ttk.Button(top, text="🎲 Surprise me", command=self._surprise, style="Accent.TButton").pack(side="left")
+        ttk.Button(top, text="Reset", command=self._reset_params).pack(side="left", padx=6)
+        ttk.Label(f, text="Surprise me picks random settings for fresh variety.", style="Hint.TLabel").pack(anchor="w", pady=(2, 0))
         self._section(f, "Artboard size")
         self.size_cb = ttk.Combobox(f, textvariable=self.size_preset, state="readonly")
         self.size_cb.pack(fill="x")
@@ -329,6 +386,12 @@ class App(tk.Tk):
         ttk.Label(g, text="Motif rotation").grid(row=2, column=0, sticky="w", pady=2)
         ttk.Combobox(g, textvariable=self.pv["rotation"], values=["auto", "upright", "slight", "random"], state="readonly",
                      width=10).grid(row=2, column=1, sticky="w", padx=8)
+        ttk.Label(g, text="Icon theme").grid(row=3, column=0, sticky="w", pady=2)
+        self.theme_ui = tk.StringVar(value="(random)")
+        tcb = ttk.Combobox(g, textvariable=self.theme_ui, values=["(random)"] + sorted(icons.THEMES), state="readonly", width=16)
+        tcb.grid(row=3, column=1, sticky="w", padx=8)
+        tcb.bind("<<ComboboxSelected>>", lambda e: self.pv["theme"].set("" if self.theme_ui.get() == "(random)" else self.theme_ui.get()))
+        self.pv["theme"].trace_add("write", lambda *a: self.theme_ui.set(self.pv["theme"].get() or "(random)"))
         ttk.Label(f, text="0 = automatic. Items: icons, badges, dividers or infographic steps.", style="Hint.TLabel").pack(anchor="w")
 
         self._section(f, "Colors")
@@ -401,15 +464,116 @@ class App(tk.Tk):
     # ---------------------------------------------------------------- right tabs
     def _build_preview(self, nb):
         f = ttk.Frame(nb)
+        self.tab_preview = f
         nb.add(f, text="Preview")
+        bar = ttk.Frame(f)
+        bar.pack(fill="x", pady=(6, 4))
+        ttk.Button(bar, text="🎲 Re-roll", command=self._preview).pack(side="left", padx=(0, 4))
+        ttk.Button(bar, text="▦ 6 variations", command=self._variations).pack(side="left", padx=4)
+        ttk.Button(bar, text="🔒 Use this seed", command=self._lock_seed).pack(side="left", padx=4)
+        ttk.Button(bar, text="Clear seed", command=lambda: self.seed.set("")).pack(side="left", padx=4)
+        ttk.Button(bar, text="⬇ Export this design", command=self._export_current, style="Accent.TButton").pack(side="left", padx=4)
+        ttk.Label(bar, text="F5 re-roll · Ctrl+B variations · Ctrl+G generate · Ctrl+K add to queue", style="Hint.TLabel").pack(side="right")
         self.canvas = tk.Canvas(f, bg=self.canvas_bg, highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
-        self.canvas.bind("<Configure>", lambda e: self._show(self._last_img))
-        self.meta_txt = tk.Text(f, height=6, wrap="word", font=("Segoe UI", 9), relief="flat")
+        self.canvas.bind("<Configure>", lambda e: self._redraw_preview())
+        self.canvas.bind("<Button-1>", self._canvas_click)
+        ttk.Label(f, text="Recent", style="Hint.TLabel").pack(anchor="w", pady=(4, 0))
+        self.hist_cv = tk.Canvas(f, height=78, bg=self.canvas_bg, highlightthickness=0)
+        self.hist_cv.pack(fill="x")
+        self.hist_cv.bind("<Button-1>", self._hist_click)
+        self.meta_txt = tk.Text(f, height=5, wrap="word", font=("Segoe UI", 9), relief="flat")
         self.meta_txt.pack(fill="x", pady=(6, 0))
+        self.var_cells = []
+        self.mode = "single"
+
+    def _build_ideas(self, nb):
+        sf = ScrollFrame(nb)
+        self.tab_ideas = sf
+        nb.add(sf, text="Ideas")
+        self.ideas_body = ttk.Frame(sf.body, padding=8)
+        self.ideas_body.pack(fill="both", expand=True)
+        self.idea_imgs = {}
+        self._fill_ideas()
+
+    def _fill_ideas(self):
+        for w in self.ideas_body.winfo_children():
+            w.destroy()
+        try:
+            lo, hi = int(self.lead_lo.get()), int(self.lead_hi.get())
+        except (tk.TclError, ValueError):
+            lo, hi = seasons.LEAD_MONTHS
+        self.idea_list = ideas.all_ideas(datetime.date.today().month, lo, hi)
+        ttk.Label(self.ideas_body, text="Ideas: one click loads the settings; tune them, then Generate or Queue.",
+                  style="Hint.TLabel").grid(row=0, column=0, columnspan=4, sticky="w")
+        self.idea_labels = {}
+        row, col, last = 1, 0, None
+        for i, (group, (name, why, s)) in enumerate(self.idea_list):
+            if group != last:
+                if col:
+                    row += 1
+                ttk.Label(self.ideas_body, text=group, style="Head.TLabel").grid(row=row, column=0, columnspan=4, sticky="w", pady=(12, 4))
+                row, col, last = row + 1, 0, group
+            card = ttk.Frame(self.ideas_body, padding=6, relief="groove")
+            card.grid(row=row, column=col, sticky="nsew", padx=4, pady=4)
+            lbl = tk.Label(card, bg=self.canvas_bg, width=30, height=8)
+            lbl.pack(fill="x")
+            if i in self.idea_imgs:
+                lbl.configure(image=self.idea_imgs[i], width=0, height=0)
+            self.idea_labels[i] = lbl
+            ttk.Label(card, text=name, font=("Segoe UI Semibold", 10), wraplength=230).pack(anchor="w", pady=(4, 0))
+            ttk.Label(card, text=why, style="Hint.TLabel", wraplength=230).pack(anchor="w")
+            b = ttk.Frame(card)
+            b.pack(fill="x", pady=(4, 0))
+            ttk.Button(b, text="Use", command=lambda s=s: self._use_idea(s), style="Accent.TButton").pack(side="left")
+            ttk.Button(b, text="+ Queue", command=lambda s=s: self._queue_idea(s)).pack(side="left", padx=4)
+            col += 1
+            if col == 4:
+                row, col = row + 1, 0
+        for c in range(4):
+            self.ideas_body.columnconfigure(c, weight=1)
+
+    def _idea_settings(self, s):
+        base = self.settings()
+        rp = params.RenderParams().to_dict()
+        rp.update(s.get("params", {}))
+        base.update(category=s["category"], styles=s["styles"], mood=s.get("mood", "random"), params=rp,
+                    season=s.get("season"), season_label=seasons.SEASONS[s["season"]]["label"] if s.get("season") else "")
+        kind, _ = batch.CATEGORIES[s["category"]]
+        base["W"], base["H"] = batch.SIZES[kind][0][1:]
+        return base
+
+    def _use_idea(self, s):
+        self.apply_settings(self._idea_settings(s))
+        self.nb.select(self.tab_preview)
+        self._preview()
+
+    def _queue_idea(self, s):
+        self.job_list.append(jobs.new_job(self._idea_settings(s)))
+        jobs.save_queue(self.job_list)
+        self._refresh_queue()
+        self.status.configure(text="Idea added to the queue.")
+
+    def _render_idea_thumbs(self):
+        todo = list(enumerate(self.idea_list))
+
+        def work():
+            for i, (group, (name, why, s)) in todo:
+                try:
+                    full = self._idea_settings(s)
+                    mod = batch.CATEGORIES[full["category"]][1]
+                    doc, info, meta = batch.make_one(mod, full["styles"][0], 1000 + i * 7919, full["W"], full["H"], full["mood"],
+                                                     full["season"], full["params"])
+                    img = render(doc, 460, supersample=2)
+                    img.thumbnail((232, 150))
+                    self.q.put((None, {"idea_thumb": (i, img)}))
+                except Exception as e:
+                    self.q.put((f"Idea thumbnail failed ({name}): {e}", {}))
+        threading.Thread(target=work, daemon=True).start()
 
     def _build_review(self, nb):
         f = ttk.Frame(nb)
+        self.tab_review = f
         nb.add(f, text="Review")
         bar = ttk.Frame(f)
         bar.pack(fill="x", pady=4)
@@ -432,6 +596,7 @@ class App(tk.Tk):
 
     def _build_queue(self, nb):
         f = ttk.Frame(nb, padding=6)
+        self.tab_queue = f
         nb.add(f, text="Queue")
         bar = ttk.Frame(f)
         bar.pack(fill="x", pady=(0, 6))
@@ -479,6 +644,7 @@ class App(tk.Tk):
         self.up_prog = ttk.Frame(f)
         self.up_prog.pack(fill="x", pady=6)
         self.up_txt = tk.Text(f, height=10, wrap="word", font=("Segoe UI", 9), relief="flat")
+        self.tab_upload = f
         self.up_txt.pack(fill="both", expand=True)
         self._refresh_upload()
 
@@ -622,6 +788,9 @@ class App(tk.Tk):
         except (tk.TclError, ValueError):
             lo, hi = seasons.LEAD_MONTHS
         self.cal_lbl.configure(text=seasons.calendar_hint(datetime.date.today().month, lo, max(lo, hi)) + "  (click to use the first)")
+        if hasattr(self, "ideas_body"):
+            self._fill_ideas()
+            self._render_idea_thumbs()
 
     def _use_calendar(self):
         try:
@@ -744,15 +913,158 @@ class App(tk.Tk):
         kind, mod = batch.CATEGORIES[s["category"]]
         style = random.choice(s["styles"])
         seed = s["seed"] or random.randrange(10 ** 6, 10 ** 7)
+        self.mode = "single"
 
         def work():
             try:
                 doc, info, meta = batch.make_one(mod, style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"])
                 img = render(doc, 1100)
-                self.q.put((None, {"prev": (gen, img, meta, info, seed, doc.shape_count())}))
+                self.q.put((None, {"prev": (gen, img, meta, info, seed, doc.shape_count(), style, s)}))
             except Exception as e:
                 self.q.put((f"Preview failed: {e}", {}))
         threading.Thread(target=work, daemon=True).start()
+
+    def _variations(self):
+        s = self.settings()
+        if not s["styles"]:
+            return
+        self._prev_gen += 1
+        gen = self._prev_gen
+        mod = batch.CATEGORIES[s["category"]][1]
+        self.mode = "grid"
+        self.var_cells = []
+        self.nb.select(self.tab_preview)
+        self.status.configure(text="Rendering 6 variations...")
+
+        def work():
+            for k in range(6):
+                style = s["styles"][k % len(s["styles"])] if len(s["styles"]) > 1 else s["styles"][0]
+                seed = random.randrange(10 ** 6, 10 ** 7)
+                try:
+                    doc, info, meta = batch.make_one(mod, style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"])
+                    img = render(doc, 620, supersample=2)
+                    self.q.put((None, {"var": (gen, img, meta, info, seed, doc.shape_count(), style, s)}))
+                except Exception as e:
+                    self.q.put((f"Variation failed: {e}", {}))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _lock_seed(self):
+        if self.cur:
+            style, seed = self.cur
+            self.seed.set(str(seed))
+            if style in self.style_vars:
+                for k, v in self.style_vars.items():
+                    v.set(k == style)
+            self.status.configure(text=f"Seed {seed} and style '{style}' locked: previews show this design while you tweak settings. "
+                                       "Use 'Export this design' to save exactly this one.")
+
+    def _export_current(self):
+        if not self.cur:
+            messagebox.showinfo(APP_TITLE, "Preview a design first.")
+            return
+        style, seed = self.cur
+        s = next((h[5] for h in self.history if (h[3], h[4]) == self.cur), self.settings())
+        img = next((h[0] for h in self.history if (h[3], h[4]) == self.cur), None)
+        from vsg import compliance
+        thumb = img.copy() if img else None
+        if thumb:
+            thumb.thumbnail((360, 360))
+        cand = {"category": s["category"], "style": style, "seed": seed, "season": s["season"], "mood": s["mood"],
+                "params": s["params"], "W": s["W"], "H": s["H"], "palette": "", "meta": {}, "keep": True,
+                "sig": (compliance.dhash(thumb), compliance.color_sig(thumb)) if thumb else (0, [0] * 48), "thumb": thumb}
+        cur = self.settings()
+        self._log(f"Exporting {style} seed {seed} for {', '.join(cur['sites'])}...")
+        self._run_bg(lambda: batch.export([cand], cur["fmt"], cur["out"], cur["embed"], self._progress, self.stop_flag.is_set,
+                                          cur["dedupe"], cur["sites"]), "Exporting this design...")
+
+    def _add_history(self, img, meta, info, style, seed, s):
+        th = img.copy()
+        th.thumbnail((110, 70))
+        self.history.insert(0, (img, meta, info, style, seed, s, ImageTk.PhotoImage(th)))
+        del self.history[16:]
+        self._draw_history()
+
+    def _draw_history(self):
+        cv = self.hist_cv
+        cv.delete("all")
+        for i, h in enumerate(self.history):
+            x = 4 + i * 118
+            cv.create_image(x + 55, 39, image=h[6])
+            if self.cur and self.cur == (h[3], h[4]):
+                cv.create_rectangle(x - 2, 2, x + 112, 76, outline="#3b82f6", width=2)
+
+    def _hist_click(self, e):
+        i = int((e.x - 4) // 118)
+        if 0 <= i < len(self.history):
+            img, meta, info, style, seed, s, _ = self.history[i]
+            self.mode = "single"
+            self.cur = (style, seed)
+            self._show(img)
+            self._show_meta(meta, f"{style} · {info['palette']} · seed {seed}")
+            self._draw_history()
+
+    def _redraw_preview(self):
+        if self.mode == "grid":
+            self._draw_variations()
+        else:
+            self._show(self._last_img)
+
+    def _draw_variations(self):
+        cv = self.canvas
+        cv.delete("all")
+        cw, ch = max(60, cv.winfo_width()), max(60, cv.winfo_height())
+        gw, gh = cw / 3, ch / 2
+        self._var_photos = []
+        for k, (img, meta, info, seed, n, style, s) in enumerate(self.var_cells):
+            x0, y0 = (k % 3) * gw, (k // 3) * gh
+            im = img.copy()
+            im.thumbnail((gw - 16, gh - 30))
+            ph = ImageTk.PhotoImage(im)
+            self._var_photos.append(ph)
+            cv.create_image(x0 + gw / 2, y0 + (gh - 14) / 2, image=ph)
+            cv.create_text(x0 + gw / 2, y0 + gh - 10, text=f"{style} · seed {seed}", fill="#9aa0a6", font=("Segoe UI", 8))
+        if self.var_cells:
+            cv.create_text(cw - 8, 8, anchor="ne", text="Click one to pick it", fill="#9aa0a6", font=("Segoe UI", 9))
+
+    def _canvas_click(self, e):
+        if self.mode != "grid" or not self.var_cells:
+            return
+        cw, ch = max(60, self.canvas.winfo_width()), max(60, self.canvas.winfo_height())
+        k = int(e.y // (ch / 2)) * 3 + int(e.x // (cw / 3))
+        if 0 <= k < len(self.var_cells):
+            img, meta, info, seed, n, style, s = self.var_cells[k]
+            self.mode = "single"
+            self.cur = (style, seed)
+            self._show(img)
+            self._show_meta(meta, f"{style} · {info['palette']} · seed {seed} · {n} shapes  (press 🔒 to keep this one)")
+            self._draw_history()
+
+    def _surprise(self):
+        r = random.Random()
+        self.pv["scale"].set(round(r.uniform(0.6, 1.8), 2))
+        self.pv["density"].set(round(r.uniform(0.6, 1.8), 2))
+        self.pv["stroke"].set(round(r.uniform(0.6, 2.0), 2))
+        self.pv["variation"].set(round(r.uniform(0.4, 1.7), 2))
+        self.pv["margin"].set(round(r.uniform(0.7, 1.6), 2))
+        self.pv["background"].set(r.choice(["palette", "palette", "palette", "light", "white", "dark"]))
+        self.pv["rotation"].set(r.choice(["auto", "auto", "upright", "slight", "random"]))
+        self.pv["max_colors"].set(r.choice([0, 0, 0, 2, 3, 4]))
+        self.mood.set(r.choice(palettes.MOODS))
+        self.status.configure(text="Surprise settings applied - re-roll or open 6 variations to explore.")
+
+    def _shortcuts(self):
+        def guard(fn):
+            def h(e):
+                if isinstance(self.focus_get(), (tk.Entry, ttk.Entry, tk.Text, ttk.Spinbox, ttk.Combobox)):
+                    return
+                fn()
+                return "break"
+            return h
+        self.bind_all("<F5>", guard(self._preview))
+        self.bind_all("<Control-r>", guard(self._preview))
+        self.bind_all("<Control-b>", guard(self._variations))
+        self.bind_all("<Control-g>", guard(self._start))
+        self.bind_all("<Control-k>", guard(self._add_job))
 
     def _make_candidates(self):
         s = self.settings()
@@ -761,7 +1073,7 @@ class App(tk.Tk):
         os.makedirs(s["out"], exist_ok=True)
         self.cands = []
         self._draw_grid()
-        self.nb.select(1)
+        self.nb.select(self.tab_review)
         self.pb["maximum"], self.pb["value"] = s["count"], 0
         self._log(f"Making {s['count']} candidates: {s['category']} ({s['season_label'] or 'evergreen'})...")
         self._run_bg(lambda: batch.plan(s["category"], s["styles"], s["count"], s["W"], s["H"], s["mood"], s["season"],
@@ -910,7 +1222,7 @@ class App(tk.Tk):
                 except Exception as e:
                     self.q.put((None, {"job": (j["id"], f"failed: {e}")}))
             self.q.put(("Queue finished." if not self.queue_pause.is_set() else "Queue paused.", {}))
-        self.nb.select(2)
+        self.nb.select(self.tab_queue)
         self._run_bg(work, "Running queue...")
 
     # ---------------------------------------------------------------- upload
@@ -1025,10 +1337,29 @@ class App(tk.Tk):
             while True:
                 msg, kw = self.q.get_nowait()
                 if "prev" in kw:
-                    gen, img, meta, info, seed, n = kw["prev"]
+                    gen, img, meta, info, seed, n, style, s = kw["prev"]
                     if gen == self._prev_gen:
+                        self.mode = "single"
+                        self.cur = (style, seed)
                         self._show(img)
-                        self._show_meta(meta, f"{info['style']} · {info['palette']} · seed {seed} · {n} shapes")
+                        self._show_meta(meta, f"{style} · {info['palette']} · seed {seed} · {n} shapes")
+                        self._add_history(img, meta, info, style, seed, s)
+                    continue
+                if "var" in kw:
+                    gen, img, meta, info, seed, n, style, s = kw["var"]
+                    if gen == self._prev_gen and self.mode == "grid":
+                        self.var_cells.append((img, meta, info, seed, n, style, s))
+                        self._add_history(img, meta, info, style, seed, s)
+                        self._draw_variations()
+                        if len(self.var_cells) == 6:
+                            self.status.configure(text="6 variations ready - click one to pick it.")
+                    continue
+                if "idea_thumb" in kw:
+                    i, img = kw["idea_thumb"]
+                    ph = ImageTk.PhotoImage(img)
+                    self.idea_imgs[i] = ph
+                    if i in self.idea_labels and self.idea_labels[i].winfo_exists():
+                        self.idea_labels[i].configure(image=ph, width=0, height=0)
                     continue
                 if "update" in kw:
                     self._handle_update(kw["update"], kw.get("silent"))
@@ -1156,7 +1487,8 @@ class App(tk.Tk):
         kind, mod = batch.CATEGORIES[c["category"]]
         doc, info, meta = batch.make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], c.get("params"))
         self._draw_grid()
-        self.nb.select(0)
+        self.nb.select(self.tab_preview)
+        self.mode = "single"
         self._show(render(doc, 1400))
         self._show_meta(meta, f"Candidate {i + 1} · {c['style']} · {c['palette']} · seed {c['seed']}")
 

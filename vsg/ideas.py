@@ -1,0 +1,75 @@
+"""Ideas: ready-made recipes for subjects that sell well on vector stock, plus seasonal picks from the
+make-ahead calendar. Each recipe is a partial set of settings the app loads with one click."""
+import datetime
+
+from . import seasons
+
+# name, why it sells, settings
+EVERGREEN = [
+    ("Pastel ditsy florals", "Seamless florals are perennial best sellers for fabric, wrapping paper and stationery.",
+     {"category": "Seamless patterns", "styles": ["floral"], "mood": "pastel"}),
+    ("Dark circuit-board tech", "Tech and AI visuals are in constant demand for websites, decks and ads.",
+     {"category": "Tech & digital", "styles": ["circuit"], "params": {"background": "dark"}}),
+    ("Network plexus for AI & data", "Connected-dots backgrounds illustrate AI, blockchain and big data.",
+     {"category": "Tech & digital", "styles": ["network", "dotwave"]}),
+    ("Flowing digital wave lines", "Line-art waves are a go-to for tech and finance headers.",
+     {"category": "Tech & digital", "styles": ["datawave"]}),
+    ("Synthwave retro grid", "80s retrofuturism stays popular for music, gaming and events.",
+     {"category": "Tech & digital", "styles": ["synthwave"]}),
+    ("Business step infographics", "Infographic templates are bought for presentations and reports.",
+     {"category": "Infographic elements", "styles": ["steps", "options"]}),
+    ("Timelines and roadmaps", "Roadmaps and timelines are staple slide elements.",
+     {"category": "Infographic elements", "styles": ["timeline"]}),
+    ("Dashboard chart sets", "Chart sets serve finance, SaaS and report designers.",
+     {"category": "Infographic elements", "styles": ["charts", "circular"]}),
+    ("Business & finance line icons", "Icon sets are among the most downloaded vector assets.",
+     {"category": "Icon sets", "styles": ["line", "ring"], "params": {"theme": "finance"}}),
+    ("AI & data icons", "AI-themed icons are a fast-growing search.",
+     {"category": "Icon sets", "styles": ["line", "circle"], "params": {"theme": "ai and data"}}),
+    ("Healthcare icons", "Medical and wellness icons sell steadily to clinics and apps.",
+     {"category": "Icon sets", "styles": ["line", "duotone"], "params": {"theme": "health"}}),
+    ("Real estate icons", "Property icons are bought by agents and listing sites.",
+     {"category": "Icon sets", "styles": ["square", "line"], "params": {"theme": "real estate"}}),
+    ("Boho organic shapes", "Boho blobs, arches and leaves are a strong social-media trend.",
+     {"category": "Abstract backgrounds", "styles": ["blobs"], "mood": "earthy"}),
+    ("Memphis 80s/90s", "Memphis shapes suit playful brands, kids' products and events.",
+     {"category": "Abstract backgrounds", "styles": ["memphis"], "mood": "bold"}),
+    ("Retro 70s rainbow arcs", "Groovy rainbows are popular for kids, boho and retro designs.",
+     {"category": "Abstract backgrounds", "styles": ["arcs"], "mood": "vintage"}),
+    ("Layered mountain landscapes", "Minimal landscapes sell for travel, outdoor and wall art.",
+     {"category": "Abstract backgrounds", "styles": ["landscape"]}),
+    ("Topographic maps", "Contour lines are used for outdoor, adventure and abstract backdrops.",
+     {"category": "Abstract backgrounds", "styles": ["topo"], "mood": "monochrome"}),
+    ("Gingham, plaid & argyle", "Classic textile checks for fabric, picnic and autumn designs.",
+     {"category": "Seamless patterns", "styles": ["gingham", "plaid", "argyle"]}),
+    ("Elegant invitation frames", "Decorative frames serve weddings, certificates and invitations.",
+     {"category": "Badges, frames, dividers", "styles": ["frame"], "mood": "luxury"}),
+    ("Blank labels and badges", "Blank tags, banners and badges are templates designers reuse.",
+     {"category": "Badges, frames, dividers", "styles": ["labels", "badges"]}),
+    ("Party confetti", "Celebration backgrounds sell all year for birthdays and events.",
+     {"category": "Abstract backgrounds", "styles": ["confetti", "bokeh"], "mood": "bold"}),
+    ("Blueprint grid paper", "Grid and blueprint textures suit engineering, education and planning.",
+     {"category": "Abstract backgrounds", "styles": ["gridpaper"]}),
+]
+
+
+def seasonal(month=None, lo=None, hi=None):
+    """Recipes for the seasons the calendar says to make now."""
+    month = month or datetime.date.today().month
+    out = []
+
+    def months_ahead(key):
+        return min((m - month) % 12 for m in seasons.SEASONS[key]["peak"])
+    for key in sorted(seasons.make_now(month, lo, hi), key=months_ahead):
+        lab = seasons.SEASONS[key]["label"]
+        out.append((f"{lab}: seamless patterns", f"{lab} is coming up; stock buyers shop months ahead.",
+                    {"category": "Seamless patterns", "styles": ["scatter"], "season": key}))
+        out.append((f"{lab}: backgrounds with copy space", f"Banners and cards for {lab}.",
+                    {"category": "Abstract backgrounds", "styles": ["festive"], "season": key}))
+        out.append((f"{lab}: icon set", f"{lab} icons for web and print.",
+                    {"category": "Icon sets", "styles": ["line", "circle"], "season": key}))
+    return out
+
+
+def all_ideas(month=None, lo=None, hi=None):
+    return [("Coming up", r) for r in seasonal(month, lo, hi)] + [("Evergreen best sellers", r) for r in EVERGREEN]

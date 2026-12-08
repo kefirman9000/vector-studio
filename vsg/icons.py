@@ -140,7 +140,11 @@ ICONS = {
     "laptop": ["laptop", "computer"], "monitor": ["monitor", "screen"], "link": ["link", "chain"],
     "cloudup": ["cloud upload", "cloud storage"], "code": ["code", "programming"], "car": ["car", "vehicle"],
     "chip": ["microchip", "processor"], "server": ["server", "data center"], "database": ["database", "storage"],
-    "robot": ["robot", "artificial intelligence"], "fingerprint": ["fingerprint", "biometric"], "nodes": ["network", "connections"],
+    "robot": ["robot", "artificial intelligence"], "trophy": ["trophy", "winner"], "medal": ["medal", "award"],
+    "ball": ["ball", "sport"], "stopwatch": ["stopwatch", "timer"], "building": ["building", "office"],
+    "sofa": ["sofa", "living room"], "bed": ["bed", "bedroom"], "door": ["door", "entrance"],
+    "headphones": ["headphones", "audio"], "mic": ["microphone", "podcast"], "play": ["play button", "video"],
+    "volume": ["speaker", "sound"], "fingerprint": ["fingerprint", "biometric"], "nodes": ["network", "connections"],
 }
 
 
@@ -261,6 +265,22 @@ def icon(name):
                         L("M12 12.5 V15 C12 17 12.6 18.8 13.6 20.3"), L("M15.6 17.6 C16 18.6 16.5 19.5 17.2 20.3"),
                         L("M4.5 8.5 C6.2 5.2 8.9 3.5 12 3.5 C15.1 3.5 17.8 5.2 19.5 8.5")],
         "nodes": [C(12, 5, 2), C(5, 18, 2), C(19, 18, 2), C(12, 12.5, 2.2), L("M12 7 V10.3"), L("M10.3 13.9 L6.6 16.8"), L("M13.7 13.9 L17.4 16.8")],
+        "trophy": [L("M7 4 H17 V9 C17 11.8 14.8 14 12 14 C9.2 14 7 11.8 7 9 Z"), L("M7 6 H4.5 C4.5 8.5 5.5 10 7.3 10.5"),
+                   L("M17 6 H19.5 C19.5 8.5 18.5 10 16.7 10.5"), L("M12 14 V18"), L("M8.5 20.5 H15.5 L14.5 18 H9.5 Z")],
+        "medal": [L("M8 3 L10.5 9"), L("M16 3 L13.5 9"), C(12, 14.5, 5.5), C(12, 14.5, 2.5)],
+        "ball": [C(12, 12, 9), L("M12 7.5 L15.8 10.3 L14.4 14.8 H9.6 L8.2 10.3 Z"), L("M12 7.5 V3"), L("M15.8 10.3 L20.3 9"),
+                 L("M14.4 14.8 L17 19"), L("M9.6 14.8 L7 19"), L("M8.2 10.3 L3.7 9")],
+        "stopwatch": [C(12, 13.5, 7.5), L("M12 13.5 V9.5"), L("M10 2.5 H14"), L("M12 2.5 V6"), L("M18.5 7 L20 5.5")],
+        "building": [R(5, 3, 14, 18, 1), L("M9 7 H10.5"), L("M13.5 7 H15"), L("M9 11 H10.5"), L("M13.5 11 H15"), L("M9 15 H10.5"),
+                     L("M13.5 15 H15"), L("M10.5 21 V18 H13.5 V21")],
+        "sofa": [L("M5 11 V8 C5 6.9 5.9 6 7 6 H17 C18.1 6 19 6.9 19 8 V11"), L("M3 11.5 C3 10.7 3.7 10 4.5 10 C5.3 10 6 10.7 6 11.5 V14 H18 V11.5 C18 10.7 18.7 10 19.5 10 C20.3 10 21 10.7 21 11.5 V17 H3 Z"),
+                 L("M5 17 V19"), L("M19 17 V19")],
+        "bed": [L("M3 6 V19"), L("M3 15 H21 V19"), L("M3 11 H21 V15"), L("M6 11 V9.5 C6 8.7 6.7 8 7.5 8 H10 C10.8 8 11.5 8.7 11.5 9.5 V11")],
+        "door": [L("M6 21 V4 C6 3.4 6.4 3 7 3 H17 C17.6 3 18 3.4 18 4 V21"), L("M3.5 21 H20.5"), C(14.5, 12.5, 0.8)],
+        "headphones": [L("M4 15 V12 C4 7.6 7.6 4 12 4 C16.4 4 20 7.6 20 12 V15"), R(3.5, 13.5, 4, 7, 1.5), R(16.5, 13.5, 4, 7, 1.5)],
+        "mic": [R(9, 3, 6, 11, 3), L("M5.5 11 C5.5 14.6 8.4 17.5 12 17.5 C15.6 17.5 18.5 14.6 18.5 11"), L("M12 17.5 V21"), L("M9 21 H15")],
+        "play": [C(12, 12, 9), L("M10 8.5 L15.5 12 L10 15.5 Z")],
+        "volume": [L("M4 9.5 H7.5 L12 5.5 V18.5 L7.5 14.5 H4 Z"), L("M15.5 9 C16.5 10 16.5 14 15.5 15"), L("M18 6.5 C20.5 9 20.5 15 18 17.5")],
         "car": [L("M3 16.5 V12 L5 7 C5.3 6.4 5.9 6 6.6 6 H17.4 C18.1 6 18.7 6.4 19 7 L21 12 V16.5 Z"), L("M3 12 H21"),
                 C(7, 16.5, 2, True), C(17, 16.5, 2, True)],
     }
@@ -280,6 +300,9 @@ THEMES = {
     "education": ["book", "gradcap", "pencil", "bulb", "globe", "calendar", "file", "chart", "clock", "laptop", "target", "chat"],
     "finance": ["wallet", "coins", "card", "trend", "bank", "percent", "chart", "briefcase", "tag", "shield", "target", "calendar"],
     "ai and data": ["chip", "server", "database", "robot", "cloudup", "nodes", "code", "lock", "fingerprint", "chart", "gear", "bulb"],
+    "sports": ["trophy", "medal", "ball", "stopwatch", "dumbbell", "flag", "target", "pulse", "user"],
+    "real estate": ["home", "building", "key", "sofa", "bed", "door", "pin", "tag", "calendar"],
+    "music and media": ["music", "headphones", "mic", "play", "volume", "camera", "monitor", "heart", "star"],
     "food": ["forkknife", "pizza", "coffee", "bowl", "cake", "m:icecream", "m:watermelon", "cart", "leaf"],
     "health": ["medcross", "pill", "pulse", "heart", "thermo", "shield", "drop", "dumbbell", "user"],
     "technology": ["laptop", "monitor", "wifi", "battery", "cloudup", "link", "code", "gear", "lock", "download", "phone", "search"],
@@ -310,6 +333,8 @@ def icon_sheet(rng, W, H, pal, style=None):
         names = ICON_THEMES[season][:]
     else:
         theme = rng.choice(list(THEMES))
+        if get().theme in THEMES:
+            theme = get().theme
         names = THEMES[theme][:]
     rng.shuffle(names)
     k = rng.choice([9, 12, 16]) if len(names) >= 12 else 9

@@ -20,6 +20,10 @@ STYLES = {
     "landscape": "Layered landscape",
     "stripes": "Bold stripes",
     "topo": "Topographic contour lines",
+    "ripple": "Ripples / concentric rings",
+    "bokeh": "Bokeh circles",
+    "gridpaper": "Grid paper / blueprint",
+    "confetti": "Party confetti",
 }
 
 
@@ -625,5 +629,101 @@ def topo(rng, W, H, pal):
                       ["geography", "abstract lines", "hiking", "cartography", "wavy lines"], [ink], pal.bg)
 
 
-GENERATORS = {"stepped": stepped, "arcs": arcs, "landscape": landscape, "stripes": stripes, "topo": topo, "festive": festive, "waves": waves, "lowpoly": lowpoly, "bauhaus": bauhaus, "blobs": blobs, "halftone": halftone,
+def ripple(rng, W, H, pal):
+    doc = Doc(W, H, pal.bg)
+    cols = pal.colors[:]
+    outline = rng.random() < 0.4
+    M = min(W, H)
+    for g in range(count(rng.randint(1, 3), 1, 12)):
+        cx, cy = rng.uniform(-0.1, 1.1) * W, rng.uniform(-0.1, 1.1) * H
+        R = S(M * rng.uniform(0.35, 0.8))
+        n = count(rng.randint(5, 10), 2, 40)
+        rng.shuffle(cols)
+        for i in range(n):
+            r = R * (1 - i / n)
+            if outline:
+                doc.add("Rings", Shape(circle(cx, cy, r), stroke=cols[g % len(cols)], width=M * 0.006))
+            else:
+                doc.add("Rings", Shape(circle(cx, cy, r), fill=cols[i % len(cols)] if i % 2 == 0 else pal.bg))
+    return doc, _info("ripple", "Concentric Ripple Rings", ["ripples", "concentric circles", "rings", "circles", "radial"],
+                      ["retro", "optical", "geometric", "minimal"], cols, pal.bg)
+
+
+def bokeh(rng, W, H, pal):
+    doc = Doc(W, H, pal.bg)
+    c1, c2 = pal.pick(rng, 2)
+    M = min(W, H)
+    items_ = []
+    for _ in range(count(rng.randint(40, 80), 5, 600)):
+        r = S(M * rng.uniform(0.01, 0.09)) * (rng.random() ** 1.5 * 2 + 0.3)
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        t = rng.uniform(0.15, 0.8)
+        items_.append((r, x, y, mix(rng.choice([c1, c2]), pal.bg, t)))
+    for r, x, y, col in sorted(items_, reverse=True):
+        doc.add("Circles", Shape(circle(x, y, r), fill=col))
+    return doc, _info("bokeh", "Soft Bokeh Circles", ["bokeh", "circles", "lights", "glitter", "sparkle"],
+                      ["festive", "dreamy", "elegant", "glowing"], [c1, c2], pal.bg)
+
+
+def gridpaper(rng, W, H, pal):
+    from .core import contrast
+    dark = rng.random() < 0.5
+    bg = shade(rng.choice(pal.colors), -0.55) if dark else pal.bg
+    doc = Doc(W, H, bg)
+    ink = max(pal.colors + ["#FFFFFF"], key=lambda c: contrast(c, bg))
+    minor = mix(ink, bg, 0.82)
+    major = mix(ink, bg, 0.6)
+    g = S(min(W, H) / rng.randint(40, 60))
+    lw = min(W, H) * 0.0012
+    i = 0
+    x = 0.0
+    while x <= W:
+        doc.add("Grid", Shape(polygon([(x, 0), (x, H)], closed=False), stroke=major if i % 5 == 0 else minor, width=lw * (2 if i % 5 == 0 else 1), cap="butt"))
+        x += g
+        i += 1
+    i = 0
+    y = 0.0
+    while y <= H:
+        doc.add("Grid", Shape(polygon([(0, y), (W, y)], closed=False), stroke=major if i % 5 == 0 else minor, width=lw * (2 if i % 5 == 0 else 1), cap="butt"))
+        y += g
+        i += 1
+    if rng.random() < 0.7:   # a few drafting marks
+        for _ in range(count(rng.randint(2, 5), 0, 30)):
+            cx, cy = rng.uniform(0.1, 0.9) * W, rng.uniform(0.1, 0.9) * H
+            r = g * rng.randint(2, 6)
+            doc.add("Marks", Shape(circle(cx, cy, r), stroke=ink, width=lw * 2.5))
+            doc.add("Marks", Shape(polygon([(cx - r * 1.3, cy), (cx + r * 1.3, cy)], closed=False), stroke=ink, width=lw * 1.5))
+            doc.add("Marks", Shape(polygon([(cx, cy - r * 1.3), (cx, cy + r * 1.3)], closed=False), stroke=ink, width=lw * 1.5))
+    return doc, _info("gridpaper", "Blueprint Grid Paper" if dark else "Grid Paper", ["grid", "graph paper", "blueprint" if dark else "notebook paper", "squares", "lines"],
+                      ["technical", "engineering", "school", "minimal", "texture"], [ink], bg)
+
+
+def confetti(rng, W, H, pal):
+    doc = Doc(W, H, pal.bg)
+    cols = pal.colors[:]
+    M = min(W, H)
+    for _ in range(count(rng.randint(160, 280), 10, 3000)):
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        s = S(M * rng.uniform(0.01, 0.024))
+        col = rng.choice(cols)
+        a = rng.uniform(0, math.tau)
+        k = rng.random()
+        if k < 0.45:
+            doc.add("Confetti", Shape(rect(x - s, y - s * 0.4, s * 2, s * 0.8).rotate(a, x, y), fill=col))
+        elif k < 0.75:
+            doc.add("Confetti", Shape(circle(x, y, s * 0.6), fill=col))
+        elif k < 0.9:
+            doc.add("Confetti", Shape(regular_polygon(x, y, s, 3, a), fill=col))
+        else:
+            pts = [(x + i * s * 0.8, y + (s * 0.5 if i % 2 else -s * 0.5)) for i in range(5)]
+            doc.add("Confetti", Shape(smooth_open(pts).rotate(a, x, y), stroke=col, width=s * 0.35))
+    for _ in range(count(rng.randint(3, 7), 0, 40)):   # curly streamers
+        x0, y0 = rng.uniform(0, W), rng.uniform(0, H)
+        pts = [(x0 + i * M * 0.03, y0 + M * 0.025 * math.sin(i * 1.3)) for i in range(rng.randint(6, 12))]
+        doc.add("Streamers", Shape(smooth_open(pts).rotate(rng.uniform(0, math.tau), x0, y0), stroke=rng.choice(cols), width=M * 0.004))
+    return doc, _info("confetti", "Party Confetti", ["confetti", "party", "celebration", "streamers", "festive"],
+                      ["birthday", "carnival", "fun", "anniversary"], cols, pal.bg)
+
+
+GENERATORS = {"ripple": ripple, "bokeh": bokeh, "gridpaper": gridpaper, "confetti": confetti, "stepped": stepped, "arcs": arcs, "landscape": landscape, "stripes": stripes, "topo": topo, "festive": festive, "waves": waves, "lowpoly": lowpoly, "bauhaus": bauhaus, "blobs": blobs, "halftone": halftone,
               "memphis": memphis, "isometric": isometric, "sunburst": sunburst}

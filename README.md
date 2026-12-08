@@ -15,6 +15,16 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.3
+
+- **Ideas tab:** one-click recipes with live thumbnails. "Coming up" lists seasonal picks from the plan-ahead calendar, soonest first; "Evergreen best sellers" covers florals, tech, infographics, icon themes, boho, Memphis, 70s arcs, landscapes, textiles, frames, labels and more. Use loads the settings; + Queue adds a job.
+- **Variations:** 🎲 Re-roll, a 6-up variations grid (click one to pick it), 🔒 Use this seed, ⬇ Export this design, and a strip of recent previews you can click back to.
+- **🎲 Surprise me:** random settings for fresh variety. **Icon theme** picker.
+- **Dark mode by default,** including a dark Windows title bar and dark text panels, and a dark fallback theme if sv-ttk isn't installed.
+- **Keyboard shortcuts:** F5 / Ctrl+R re-roll, Ctrl+B variations, Ctrl+G generate, Ctrl+K add to queue.
+- **New styles:** ripples, bokeh circles, grid paper/blueprint and party confetti backgrounds; Memphis, boho and argyle patterns; blank labels, tags and banners.
+- **New icon themes:** sports, real estate, and music & media (12 new icons).
+
 ## New in 1.2
 
 - **Render customization:** custom artboard size, checked live against every site you sell on. Sliders for scale, density, line weight, randomness and margins. Settings for items per sheet, pattern repeats, motif rotation, background (palette, light, white, dark or a color you pick), max colors, a custom palette and trim-to-artboard.

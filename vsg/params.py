@@ -22,6 +22,7 @@ class RenderParams:
     rotation: str = "auto"      # motifs: auto | upright | slight | random
     items: int = 0              # icons / badges / dividers per sheet (0 = auto)
     margin: float = 1.0         # sheet and frame margins multiplier (0.3 - 3)
+    theme: str = ""             # icon sets: a theme name, or "" for a random theme
     trim: bool = False          # cut every shape to the artboard (Vecteezy rejects objects outside it)
 
     def to_dict(self):

@@ -11,6 +11,7 @@ STYLES = {
     "badge": "Single large badge",
     "frame": "Decorative frame",
     "dividers": "Divider set",
+    "labels": "Blank labels, tags and banners",
 }
 
 
@@ -292,4 +293,75 @@ def dividers(rng, W, H, pal):
                       ["text dividers", "ornamental", "elegant", "set", "collection"], [ink, acc], pal.bg)
 
 
-GENERATORS = {"badges": badges, "badge": badge, "frame": frame, "dividers": dividers}
+def _ticket(x, y, w, h, r):
+    p = Path().M(x, y).L(x + w, y).L(x + w, y + h / 2 - r)
+    arc(x + w, y + h / 2, r, -math.pi / 2, -math.pi * 1.5, path=p, move=False)
+    p.L(x + w, y + h).L(x, y + h).L(x, y + h / 2 + r)
+    arc(x, y + h / 2, r, math.pi / 2, -math.pi / 2, path=p, move=False)
+    return p.Z()
+
+
+def labels(rng, W, H, pal):
+    ink, others = _cols(pal)
+    doc = Doc(W, H, pal.bg)
+    n = items(rng.choice([4, 6, 6, 8, 9]))
+    cols = 2 if n <= 4 else (3 if n <= 9 else 4)
+    rows = math.ceil(n / cols)
+    m = min(W, H) * 0.06 * get().margin
+    cw, ch = (W - 2 * m) / cols, (H - 2 * m) / rows
+    kinds = ["rounded", "ticket", "tag", "bubble", "ribbon", "oval", "stamp", "flag"]
+    rng.shuffle(kinds)
+    used = []
+    lw = min(cw, ch) * 0.02
+    for i in range(n):
+        cx = m + (i % cols + 0.5) * cw
+        cy = m + (i // cols + 0.5) * ch
+        w, h = min(cw * 0.8, S(cw * 0.72)), min(ch * 0.6, S(ch * 0.42))
+        x, y = cx - w / 2, cy - h / 2
+        a = ink if i % 2 == 0 else rng.choice(others)
+        k = kinds[i % len(kinds)]
+        used.append(k)
+        if k == "rounded":
+            doc.add("Labels", Shape(rounded_rect(x, y, w, h, h * 0.25), fill=a))
+            doc.add("Labels", Shape(rounded_rect(x + h * 0.08, y + h * 0.08, w - h * 0.16, h * 0.84, h * 0.18), stroke=pal.bg, width=lw))
+        elif k == "ticket":
+            doc.add("Labels", Shape(_ticket(x, y, w, h, h * 0.18), fill=a))
+            for j in range(6):
+                yy = y + h * (0.12 + 0.15 * j)
+                doc.add("Labels", Shape(polygon([(x + w * 0.75, yy), (x + w * 0.75, yy + h * 0.07)], closed=False), stroke=pal.bg, width=lw, cap="butt"))
+        elif k == "tag":
+            p = polygon([(x + h * 0.4, y), (x + w, y), (x + w, y + h), (x + h * 0.4, y + h), (x, y + h / 2)])
+            doc.add("Labels", Shape(p, fill=a, stroke=a, width=lw * 2, join="round"))
+            doc.add("Labels", Shape(circle(x + h * 0.38, y + h / 2, h * 0.09), fill=pal.bg))
+        elif k == "bubble":
+            doc.add("Labels", Shape(rounded_rect(x, y, w, h * 0.82, h * 0.3), fill=a))
+            doc.add("Labels", Shape(polygon([(x + w * 0.2, y + h * 0.78), (x + w * 0.38, y + h * 0.78), (x + w * 0.16, y + h * 1.05)]), fill=a))
+        elif k == "ribbon":
+            dark = shade(a, -0.25)
+            for sgn in (-1, 1):
+                ex = cx + sgn * w / 2
+                doc.add("Labels", Shape(polygon([(ex - sgn * w * 0.12, y + h * 0.25), (ex + sgn * w * 0.08, y + h * 0.25),
+                                                 (ex + sgn * w * 0.02, y + h * 0.62), (ex + sgn * w * 0.08, y + h), (ex - sgn * w * 0.12, y + h)]), fill=dark))
+            doc.add("Labels", Shape(rect(x + w * 0.06, y, w * 0.88, h * 0.75), fill=a))
+        elif k == "oval":
+            doc.add("Labels", Shape(ellipse(cx, cy, w / 2, h / 2), fill=a))
+            for j in range(28):
+                t = j * math.tau / 28
+                doc.add("Labels", Shape(circle(cx + w * 0.43 * math.cos(t), cy + h * 0.38 * math.sin(t), lw * 0.9), fill=pal.bg))
+        elif k == "stamp":
+            doc.add("Labels", Shape(rect(x, y, w, h), fill=a))
+            r = h * 0.05
+            for j in range(int(w / (r * 3))):
+                for yy in (y, y + h):
+                    doc.add("Labels", Shape(circle(x + r * 1.5 + j * r * 3, yy, r), fill=pal.bg))
+            for j in range(int(h / (r * 3))):
+                for xx in (x, x + w):
+                    doc.add("Labels", Shape(circle(xx, y + r * 1.5 + j * r * 3, r), fill=pal.bg))
+            doc.add("Labels", Shape(rect(x + h * 0.15, y + h * 0.15, w - h * 0.3, h * 0.7), stroke=pal.bg, width=lw))
+        else:
+            doc.add("Labels", Shape(polygon([(x, y), (x + w, y), (x + w * 0.88, y + h / 2), (x + w, y + h), (x, y + h)]), fill=a))
+    return doc, _info("labels", "Blank Labels, Tags and Banners", ["labels", "tags", "banners", "stickers", "ribbons", "speech bubbles"],
+                      ["blank", "empty", "template", "set", "collection", "price tag"], [ink] + others[:2], pal.bg)
+
+
+GENERATORS = {"labels": labels, "badges": badges, "badge": badge, "frame": frame, "dividers": dividers}

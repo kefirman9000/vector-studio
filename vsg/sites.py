@@ -122,7 +122,8 @@ def ss_categories(info):
         m = {"business": "Business/Finance", "finance": "Business/Finance", "technology": "Technology",
              "ai and data": "Technology", "mobile app": "Technology", "security": "Technology", "web essentials": "Technology",
              "food": "Food and Drink", "health": "Healthcare/Medical", "education": "Education", "travel": "Transportation",
-             "nature": "Nature", "weather": "Nature", "ecommerce": "Business/Finance", "lifestyle": "Objects"}
+             "nature": "Nature", "weather": "Nature", "ecommerce": "Business/Finance", "lifestyle": "Objects",
+             "sports": "Sports/Recreation", "real estate": "Buildings/Landmarks", "music and media": "Arts"}
         return ["Signs/Symbols", m.get(theme, "Objects")]
     if kind == "infographic":
         return ["Business/Finance", "Signs/Symbols"]

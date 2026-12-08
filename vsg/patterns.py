@@ -26,6 +26,9 @@ STYLES = {
     "stripes": "Stripes",
     "seigaiha": "Seigaiha waves",
     "circuit": "Circuit board (tech)",
+    "memphis": "Memphis shapes",
+    "boho": "Boho shapes",
+    "argyle": "Argyle",
 }
 
 
@@ -524,5 +527,90 @@ def circuit(rng, W, H, pal):
                       ["technology", "digital", "electronics", "hi tech"], [ink, accent], bg, reps)
 
 
-GENERATORS = {"circuit": circuit, "gingham": gingham, "plaid": plaid, "stripes": stripes, "seigaiha": seigaiha, "scatter": scatter, "floral": floral, "polka": polka, "chevron": chevron, "scales": scales,
+def memphis(rng, W, H, pal):
+    from .backgrounds import _memphis_item
+    T, rx, ry, reps = _setup(rng, W, H)
+    ink = pal.ink()
+    s0 = S(T * rng.uniform(0.05, 0.08))
+    shadow, outline = rng.random() < 0.35, rng.random() < 0.3
+    pts = _poisson_torus(rng, T, spacing(s0 * 2.6), count(300, 5, 1500))
+    tile, kinds = [], set()
+    for (x, y) in pts:
+        shapes, kind = _memphis_item(rng, x, y, s0 * rng.uniform(0.7, 1.2), rng.choice(pal.colors), ink, pal.bg, shadow, outline)
+        kinds.add(kind)
+        tile += shapes
+    doc = Doc(W, H, pal.bg)
+    _repeat(doc, "Shapes", _wrap(tile, T), T, rx, ry)
+    return doc, _info("memphis", "Memphis Geometric", ["memphis", "geometric shapes"] + sorted(kinds)[:4],
+                      ["80s", "90s", "retro", "playful"], pal.colors, pal.bg, reps)
+
+
+def boho(rng, W, H, pal):
+    from .backgrounds import _leaf_shape
+    T, rx, ry, reps = _setup(rng, W, H)
+    s0 = S(T * rng.uniform(0.06, 0.09))
+    pts = _poisson_torus(rng, T, spacing(s0 * 2.2), count(300, 5, 1500))
+    tile = []
+    cols = pal.colors[:]
+    for (x, y) in pts:
+        col = rng.choice(cols)
+        k = rng.choice(["arch", "leaf", "dot", "half", "blob", "sun"])
+        s = s0 * rng.uniform(0.7, 1.2)
+        if k == "arch":
+            for i in range(3):
+                tile.append(Shape(arc(x, y + s * 0.4, s * (1 - i * 0.28), math.pi, math.tau).Z(), fill=cols[(cols.index(col) + i) % len(cols)]))
+        elif k == "leaf":
+            tile.append(Shape(_leaf_shape(x, y, s * 1.6, rot(rng, -0.8, 0.8)), fill=col))
+        elif k == "dot":
+            tile.append(Shape(circle(x, y, s * 0.3), fill=col))
+        elif k == "half":
+            a0 = rot(rng, 0, math.tau)
+            tile.append(Shape(arc(x, y, s * 0.7, a0, a0 + math.pi).Z(), fill=col))
+        elif k == "blob":
+            from .core import blob
+            tile.append(Shape(blob(rng, x, y, s * 0.6, n=7, wobble=min(0.5, var(0.25))), fill=col))
+        else:
+            tile.append(Shape(circle(x, y, s * 0.35), fill=col))
+            for j in range(8):
+                a = j * math.tau / 8
+                tile.append(Shape(polygon([(x + s * 0.5 * math.cos(a), y + s * 0.5 * math.sin(a)),
+                                           (x + s * 0.75 * math.cos(a), y + s * 0.75 * math.sin(a))], closed=False), stroke=col, width=s * 0.08))
+    doc = Doc(W, H, pal.bg)
+    _repeat(doc, "Shapes", _wrap(tile, T), T, rx, ry)
+    return doc, _info("boho", "Boho Abstract Shapes", ["boho", "abstract shapes", "arches", "leaves", "suns"],
+                      ["mid century", "earthy", "minimalist", "aesthetic"], cols, pal.bg, reps)
+
+
+def argyle(rng, W, H, pal):
+    T, rx, ry, reps = _setup(rng, W, H)
+    n = cells(rng.choice([2, 3, 4]), 1, 20)
+    w = T / n
+    h = w * 1.0
+    c1, c2, c3 = pal.pick(rng, 3)
+    tile = []
+    for j in range(n):
+        for i in range(n):
+            cx, cy = (i + 0.5) * w, (j + 0.5) * h
+            col = c1 if (i + j) % 2 == 0 else c2
+            tile.append(Shape(polygon([(cx, cy - h / 2), (cx + w / 2, cy), (cx, cy + h / 2), (cx - w / 2, cy)]), fill=col))
+    lw = w * 0.025
+    dash = w * 0.08
+    for k in range(-n, n + 1):          # dashed diagonals through the diamond corners
+        for sgn in (1, -1):
+            x0 = k * w
+            L = math.hypot(T, T)
+            steps = int(L / dash / 2)
+            for d in range(steps):
+                t0, t1 = (2 * d) * dash / L, (2 * d + 1) * dash / L
+                xa, ya = x0 + sgn * t0 * T, t0 * T
+                xb, yb = x0 + sgn * t1 * T, t1 * T
+                if -w < xa < T + w:
+                    tile.append(Shape(polygon([(xa, ya), (xb, yb)], closed=False), stroke=c3, width=lw, cap="butt"))
+    doc = Doc(W, H, pal.bg)
+    _repeat(doc, "Argyle", _wrap(tile, T), T, rx, ry)
+    return doc, _info("argyle", "Argyle Diamond", ["argyle", "diamonds", "rhombus", "knit", "sweater"],
+                      ["classic", "preppy", "plaid", "textile"], [c1, c2, c3], pal.bg, reps)
+
+
+GENERATORS = {"memphis": memphis, "boho": boho, "argyle": argyle, "circuit": circuit, "gingham": gingham, "plaid": plaid, "stripes": stripes, "seigaiha": seigaiha, "scatter": scatter, "floral": floral, "polka": polka, "chevron": chevron, "scales": scales,
               "waves": wave_lines, "hexagon": hexagon, "terrazzo": terrazzo, "triangles": triangles}
