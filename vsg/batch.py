@@ -68,10 +68,14 @@ SIM_THRESH = {"background": 14, "pattern": 14, "icons": 8, "ornament": 7, "infog
 
 
 RANDOM_SEASON = "random"
+SOME_SEASON = "some"         # about a third of the designs get a random holiday, the rest none
 
 
 def pick_season(season, seed):
-    """season "random": a holiday picked from the design's seed (the same seed always gets the same one)."""
+    """season "random": a holiday picked from the design's seed (the same seed always gets the same one).
+    season "some": the same, but only for about a third of the seeds."""
+    if season == SOME_SEASON:
+        season = RANDOM_SEASON if random.Random(seed * 11 + 5).random() < 0.35 else None
     if season == RANDOM_SEASON:
         from .seasons import SEASONS
         return random.Random(seed * 7 + 3).choice(list(SEASONS))
@@ -237,7 +241,7 @@ def mix_params(rng, rp):
 
 
 def _palette_pool(mood, season):
-    if season == RANDOM_SEASON:
+    if season in (RANDOM_SEASON, SOME_SEASON):
         return 200
     if season:
         from .seasons import SEASONS
@@ -248,8 +252,10 @@ def _palette_pool(mood, season):
 
 
 def plan(category, styles, count, W, H, mood="random", season=None, seed=None, spread=True,
-         check_history=True, out_root="output", progress=None, should_stop=lambda: False, thumb=360, rp=None, mix=False):
-    """Make `count` distinct candidates (in memory, nothing written).
+         check_history=True, out_root="output", progress=None, should_stop=lambda: False, thumb=360, rp=None, mix=False,
+         rand_size=False):
+    """Make `count` distinct candidates (in memory, nothing written). rand_size: every design gets a random
+    size preset of its kind (landscape, square or portrait).
 
     Variety rules when `spread` is on: styles rotate and no style exceeds an even
     share; a palette is reused only once the palette pool is used up; any design
@@ -276,6 +282,8 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
         s = master.randrange(10 ** 6, 10 ** 7)
         season_c = pick_season(season, s)
         rp_c = mix_params(random.Random(s * 13 + 1), rp) if mix else rp
+        if rand_size:
+            W, H = random.Random(s * 17 + 9).choice(SIZES[kind])[1:]
         doc, info, meta = make_one(mod, style, s, W, H, mood, season_c, rp_c)
         pkey = info["palette"]
         if spread and not pkey.startswith("harmony") and pal_n.get(pkey, 0) >= pal_cap:
@@ -506,8 +514,10 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
     bad = [r for r in records if r["problems"]]
     with open(os.path.join(out, "report.txt"), "w", encoding="utf-8") as f:
         W, H = cands[0]["W"], cands[0]["H"]
+        sizes = {(c["W"], c["H"]) for c in cands}
+        size_txt = f"{W} x {H} px ({W * H / 1e6:.1f} MP)" if len(sizes) == 1 else f"{len(sizes)} different sizes"
         f.write(f"Vector Studio report  {stamp}\n")
-        f.write(f"Category: {'mixed' if mixed else category}   Season: {cands[0]['season'] or 'none'}   Size: {W} x {H} px ({W * H / 1e6:.1f} MP)\n")
+        f.write(f"Category: {'mixed' if mixed else category}   Season: {cands[0]['season'] or 'none'}   Size: {size_txt}\n")
         f.write(f"Sites: {', '.join(S_.SITES[s]['label'] for s in sites)}   Designs: {len(records)}   Needing attention: {len(bad)}\n\n")
         f.write("Each folder in 'sites' holds exactly what that agency wants, plus its spreadsheet. Upload one folder per\n")
         f.write("site (or use the Upload tab), then apply the spreadsheet on the site:\n")
@@ -529,10 +539,10 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
 
 def run(category, styles, count, W, H, mood="random", fmt="eps", out_root="output", embed_xmp=True,
         seed=None, progress=None, should_stop=lambda: False, check_history=True, season=None, spread=True,
-        sites=("adobe",), rp=None, split_icons=False, swatches=False, formats=None, mix=False):
+        sites=("adobe",), rp=None, split_icons=False, swatches=False, formats=None, mix=False, rand_size=False):
     """Plan + export in one go (no review step)."""
     cands = plan(category, styles, count, W, H, mood, season, seed, spread, check_history, out_root, progress,
-                 should_stop, rp=rp, mix=mix)
+                 should_stop, rp=rp, mix=mix, rand_size=rand_size)
     return export(cands, fmt, out_root, embed_xmp, progress, should_stop, check_history, sites, split_icons, swatches, formats)
 
 
@@ -617,7 +627,7 @@ def pick_today(batch_folder, k=20, progress=None):
 
 
 def plan_mixed(count, mood="random", season=None, seed=None, check_history=True, out_root="output", progress=None,
-               should_stop=lambda: False, rp=None, mix=False, cats=None):
+               should_stop=lambda: False, rp=None, mix=False, cats=None, rand_size=False):
     """Candidates from random categories (each in its first size preset), for "Anything" batches."""
     cats = cats or list(CATEGORIES)
     r = random.Random(seed)
@@ -632,14 +642,14 @@ def plan_mixed(count, mood="random", season=None, seed=None, check_history=True,
         kind = CATEGORIES[cat][0]
         W, H = SIZES[kind][0][1:]
         cands += plan(cat, None, k, W, H, mood, season, r.randrange(10 ** 9), True, check_history, out_root, progress,
-                      should_stop, rp=rp, mix=mix)
+                      should_stop, rp=rp, mix=mix, rand_size=rand_size)
     r.shuffle(cands)
     return cands
 
 
 def run_mixed(count, mood="random", fmt="eps", out_root="output", embed_xmp=True, seed=None, progress=None,
               should_stop=lambda: False, check_history=True, season=None, sites=("adobe",), rp=None, split_icons=False,
-              swatches=False, formats=None, mix=False, cats=None):
-    cands = plan_mixed(count, mood, season, seed, check_history, out_root, progress, should_stop, rp, mix, cats)
+              swatches=False, formats=None, mix=False, cats=None, rand_size=False):
+    cands = plan_mixed(count, mood, season, seed, check_history, out_root, progress, should_stop, rp, mix, cats, rand_size)
     return export(cands, fmt, out_root, embed_xmp, progress, should_stop, check_history, sites, split_icons, swatches, formats)
 

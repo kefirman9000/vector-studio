@@ -1,7 +1,7 @@
-"""Simple mode: one screen, big buttons, plain words.
+"""The Create page: browse designs one at a time, keep the ones you like, save or review a batch.
 
 1. Pick what to make.  2. Keep the ones you like.  3. Save them for the sites you sell on.
-Everything else uses safe defaults that pass every site's rules. Advanced mode has the rest."""
+Everything else uses safe defaults that pass every site's rules; the other pages have the rest."""
 import datetime
 import os
 import random
@@ -9,7 +9,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-from PIL import ImageTk
+from PIL import Image, ImageTk
 
 from vsg import batch, params, seasons, compliance, palettes
 from vsg import sites as SITES
@@ -64,7 +64,7 @@ NEXT_YEAR = "Next year"
 class SimpleMode:
     """Mixed into App. Uses App's shared settings (sites, output folder) and worker thread."""
 
-    KEPT_COLS, KEPT_TW, KEPT_TH = 2, 150, 96
+    KEPT_COLS, KEPT_TW, KEPT_TH = 2, 136, 88
 
     # ------------------------------------------------------------- build
     def _build_simple(self):
@@ -92,7 +92,7 @@ class SimpleMode:
         self.s_after = tk.StringVar(value=self.ui.get("simple_after", "Smart"))
         self._s_saving = False
 
-        f = self.simple_frame = ttk.Frame(self)
+        f = self.simple_frame = ttk.Frame(self.pages)
         f.columnconfigure(1, weight=1)
         f.rowconfigure(0, weight=1)
 
@@ -131,16 +131,16 @@ class SimpleMode:
 
         opts = self.s_opts = ttk.Frame(mid)
         opts.grid(row=1, column=0, sticky="ew", pady=(8, 0))
-        self.s_style_cb = self._s_opt(opts, 0, "Style", self.s_style, 24)
-        self._s_opt(opts, 1, "Colors", self.s_mood, 13, [ANY_COLORS] + [m for m in palettes.MOODS if m != "random"])
-        self.s_size_cb = self._s_opt(opts, 2, "Shape", self.s_size, 19)
-        self._s_opt(opts, 3, "Holiday", self.s_holiday, 14, [NO_HOLIDAY, RANDOM_HOLIDAY] + [x["label"] for x in seasons.SEASONS.values()])
+        self.s_style_cb = self._s_opt(opts, 0, "Style", self.s_style, 21)
+        self._s_opt(opts, 1, "Colors", self.s_mood, 11, [ANY_COLORS] + [m for m in palettes.MOODS if m != "random"])
+        self.s_size_cb = self._s_opt(opts, 2, "Shape", self.s_size, 16)
+        self._s_opt(opts, 3, "Holiday", self.s_holiday, 13, [NO_HOLIDAY, RANDOM_HOLIDAY] + [x["label"] for x in seasons.SEASONS.values()])
         opts.columnconfigure(4, weight=1)
         o2 = ttk.Frame(opts)
         o2.grid(row=1, column=0, columnspan=5, sticky="w", pady=(6, 0))
         for i, (lab, var, vals, w) in enumerate((("Background", self.s_bg, list(BG_OPTS), 8), ("Detail", self.s_detail, list(DETAIL_OPTS), 8),
                                                  ("Shape size", self.s_scale, list(SCALE_OPTS), 8),
-                                                 ("After 👍 Keep", self.s_after, AFTER_KEEP, 20))):
+                                                 ("After 👍 Keep", self.s_after, AFTER_KEEP, 15))):
             self._s_opt(o2, i, lab, var, w, vals)
         mx = ttk.Checkbutton(o2, text="🎲 Mix it up", variable=self.s_mixit,
                              command=lambda: self.ui.__setitem__("simple_mix", self.s_mixit.get()))
@@ -153,7 +153,7 @@ class SimpleMode:
         card.grid(row=3, column=0, sticky="nsew", pady=(10, 8))
         self.s_canvas = tk.Canvas(card, highlightthickness=0, bg=self.canvas_bg)
         self.s_canvas.pack(fill="both", expand=True)
-        self.s_canvas.bind("<Configure>", lambda e: self._simple_show())
+        self.s_canvas.bind("<Configure>", lambda e: self._simple_show_soon())
 
         btns = ttk.Frame(mid)
         btns.grid(row=4, column=0, sticky="ew")
@@ -175,7 +175,7 @@ class SimpleMode:
         tr.bind("<Configure>", lambda e: self.s_info.configure(wraplength=max(200, e.width - 200)))
 
         # ---- right: kept, sites, save
-        side = ttk.Frame(f, padding=(6, 10, 14, 10), width=344)
+        side = ttk.Frame(f, padding=(6, 10, 14, 10), width=318)
         side.grid(row=0, column=2, sticky="ns")
         side.pack_propagate(False)
         kh = ttk.Frame(side)
@@ -204,9 +204,15 @@ class SimpleMode:
         self.s_save_btn.pack(fill="x", pady=(10, 4))
         ar = ttk.Frame(low)
         ar.pack(fill="x", pady=(2, 0))
-        self.s_auto_btn = ttk.Button(ar, text="⚡ Make a batch for me", command=self._simple_auto)
-        self.s_auto_btn.pack(side="left", fill="x", expand=True)
-        ttk.Combobox(ar, textvariable=self.s_auto_n, values=["10", "20", "50", "100"], width=4, state="readonly").pack(side="left", padx=(6, 0))
+        ttk.Label(ar, text="Or make").pack(side="left")
+        ttk.Combobox(ar, textvariable=self.s_auto_n, values=["10", "20", "50", "100", "200"], width=4).pack(side="left", padx=4)
+        ttk.Label(ar, text="at once:").pack(side="left")
+        ar2 = ttk.Frame(low)
+        ar2.pack(fill="x", pady=(4, 0))
+        ar2.columnconfigure((0, 1), weight=1, uniform="a")
+        self.s_auto_btn = ttk.Button(ar2, text="⚡ Straight to files", command=self._simple_auto)
+        self.s_auto_btn.grid(row=0, column=0, sticky="ew", padx=(0, 3))
+        ttk.Button(ar2, text="✅ Review first", command=self._simple_review).grid(row=0, column=1, sticky="ew", padx=(3, 0))
         lr = ttk.Frame(low)
         lr.pack(fill="x", pady=(6, 0))
         lr.columnconfigure((0, 1), weight=1, uniform="l")
@@ -218,7 +224,7 @@ class SimpleMode:
         self.s_status.pack(anchor="w")
         kc = ttk.Frame(side, style="Card.TFrame", padding=1)
         kc.pack(fill="both", expand=True, pady=(6, 10))
-        self.s_kept_cv = tk.Canvas(kc, highlightthickness=0, bg=self.canvas_bg, width=320)
+        self.s_kept_cv = tk.Canvas(kc, highlightthickness=0, bg=self.canvas_bg, width=294)
         ksb = ttk.Scrollbar(kc, orient="vertical", command=self.s_kept_cv.yview)
         self.s_kept_cv.configure(yscrollcommand=ksb.set)
         ksb.pack(side="right", fill="y")
@@ -275,27 +281,6 @@ class SimpleMode:
         return bg
 
     # ------------------------------------------------------------- mode switch
-    def _set_mode(self, mode):
-        self.ui["mode"] = mode
-        from vsg import jobs
-        jobs._save("ui.json", self.ui)
-        if hasattr(self, "mode_var"):
-            self.mode_var.set(mode)
-            self._mark_mode()
-        if mode == "simple":
-            self.adv_frame.pack_forget()
-            self.simple_frame.pack(fill="both", expand=True)
-            self._simple_bind(True)
-            if not self.s_cur:
-                self._simple_next()
-        else:
-            self.simple_frame.pack_forget()
-            self.adv_frame.pack(fill="both", expand=True)
-            self._simple_bind(False)
-            if self.s_cat.get() in batch.CATEGORIES and self.s_cat.get() != self.cat.get():
-                self.cat.set(self.s_cat.get())
-                self._on_category()
-
     def _simple_bind(self, on):
         keys = {"<space>": self._simple_next, "<Return>": self._simple_keep, "c": self._simple_colors, "C": self._simple_colors,
                 "<BackSpace>": self._simple_back, "<Left>": self._simple_back, "<Right>": self._simple_next}
@@ -306,7 +291,7 @@ class SimpleMode:
                 self.unbind(k)
 
     def _simple_on(self):
-        return self.ui.get("mode", "simple") == "simple"
+        return self.pages.current is getattr(self, "tab_create", None)
 
     # ------------------------------------------------------------- options
     def _simple_mod(self):
@@ -542,18 +527,25 @@ class SimpleMode:
             self._simple_meta_text()
         self._meta_editor(self._simple_meta(c), save)
 
+    def _simple_show_soon(self):
+        """Resizing fires many events; redraw once it settles."""
+        if getattr(self, "_s_show_after", None):
+            self.after_cancel(self._s_show_after)
+        self._s_show_after = self.after(60, self._simple_show)
+
     def _simple_show(self):
+        import sys
+        self._s_show_after = None
         cv = self.s_canvas
         cv.delete("all")
         if not self.s_cur:
             return
         cw, ch = max(50, cv.winfo_width()), max(50, cv.winfo_height())
-        im = self.s_cur["img"].copy()
-        im.thumbnail((cw - 24, ch - 24))
-        self._s_photo = ImageTk.PhotoImage(im)
+        self._s_photo = sys.modules[type(self).__module__].fit_photo(self.s_cur["img"], cw - 24, ch - 24)
         cv.create_image(cw // 2, ch // 2, image=self._s_photo)
+        iw, ih = self._s_photo.width(), self._s_photo.height()
         if any(self._same(k, self.s_cur) for k in self.s_kept):
-            x, y = cw // 2 + im.width // 2 - 14, ch // 2 - im.height // 2 + 14
+            x, y = cw // 2 + iw // 2 - 14, ch // 2 - ih // 2 + 14
             cv.create_oval(x - 26, y - 4, x + 4, y + 26, fill="#2fbf71", outline="")
             cv.create_text(x - 11, y + 11, text="✔", fill="white", font=("Segoe UI Semibold", 12))
 
@@ -594,9 +586,11 @@ class SimpleMode:
             cv.configure(scrollregion=(0, 0, 0, 0))
             return
         for i, c in enumerate(self.s_kept):
-            im = c["img"].copy()
-            im.thumbnail((self.KEPT_TW, self.KEPT_TH))
-            ph = ImageTk.PhotoImage(im)
+            ph = c.get("_kept_ph")          # made once per kept design
+            if ph is None:
+                im = c["img"].copy()
+                im.thumbnail((self.KEPT_TW, self.KEPT_TH), Image.BILINEAR)
+                ph = c["_kept_ph"] = ImageTk.PhotoImage(im)
             self._s_thumbs.append(ph)
             x, y = self._simple_kept_pos(i)
             cv.create_image(x + self.KEPT_TW // 2, y + self.KEPT_TH // 2, image=ph)
@@ -670,7 +664,7 @@ class SimpleMode:
         if self.s_cat.get() == ANYTHING:
             return self._simple_auto_mixed()
         s = self._simple_settings()
-        s["count"] = int(self.s_auto_n.get() or 20)
+        s["count"] = self._s_n()
         s["mix_it_up"] = self.s_mixit.get()
         if not s["sites"]:
             messagebox.showinfo("Vector Studio", "Tick at least one site you sell on.")
@@ -681,10 +675,36 @@ class SimpleMode:
         if self._run_bg(lambda: self._run_settings(s), "Making designs…"):
             self.s_status.configure(text=f"Making {s['count']} {s['category'].lower()}… you can keep browsing meanwhile.")
 
+    def _s_n(self):
+        try:
+            return max(1, min(2000, int(str(self.s_auto_n.get()).strip() or 20)))
+        except ValueError:
+            return 20
+
+    def _simple_review(self):
+        """Make candidates with the Create settings and open them in Review to keep or reject."""
+        n = self._s_n()
+        s = self._simple_settings()
+        os.makedirs(s["out"], exist_ok=True)
+        rp = params.RenderParams.from_dict(s["params"])
+        mix = self.s_mixit.get()
+        self.cands = []
+        self._draw_grid()
+        self.nb.select(self.tab_review)
+        self.pb["maximum"], self.pb["value"] = n, 0
+        if self.s_cat.get() == ANYTHING:
+            rp.place = ""
+            job = lambda: batch.plan_mixed(n, s["mood"], s["season"], None, s["dedupe"], s["out"], self._progress, self.stop_flag.is_set,
+                                           rp=rp, mix=mix, rand_size=True)
+        else:
+            job = lambda: batch.plan(s["category"], s["styles"], n, s["W"], s["H"], s["mood"], s["season"], None, True, s["dedupe"],
+                                     s["out"], self._progress, self.stop_flag.is_set, rp=rp, mix=mix)
+        self._run_bg(job, "Making candidates...")
+
     def _simple_auto_mixed(self):
         """'Anything': a batch drawn from random categories."""
         s = self._simple_settings()
-        n = int(self.s_auto_n.get() or 20)
+        n = self._s_n()
         if not s["sites"]:
             messagebox.showinfo("Vector Studio", "Tick at least one site you sell on.")
             return
@@ -695,7 +715,8 @@ class SimpleMode:
         rp.place = ""
         mix = self.s_mixit.get()
         if self._run_bg(lambda: batch.run_mixed(n, s["mood"], s["fmt"], s["out"], True, None, self._progress, self.stop_flag.is_set,
-                                                s["dedupe"], s["season"], s["sites"], rp, s["split_icons"], False, s["formats"], mix),
+                                                s["dedupe"], s["season"], s["sites"], rp, s["split_icons"], False, s["formats"], mix,
+                                                rand_size=True),
                         "Making designs…"):
             self.s_status.configure(text=f"Making {n} designs from random categories… you can keep browsing meanwhile.")
 
@@ -707,7 +728,7 @@ class SimpleMode:
         self._s_saving = False
         err, self._s_err = getattr(self, "_s_err", None), None
         if err:
-            self.s_status.configure(text="Something went wrong - see Advanced mode › Show log.")
+            self.s_status.configure(text="Something went wrong - press Show log at the bottom.")
             messagebox.showerror("Vector Studio", "Something went wrong while saving:\n\n" + err.splitlines()[0][7:300])
             return
         if self.stop_flag.is_set():
@@ -720,40 +741,22 @@ class SimpleMode:
         self.s_status.configure(text="✔ Done!")
         ans = messagebox.askyesnocancel("Vector Studio", ("Saved!" if n > 0 else "Batch made!") +
                                         f"\n\nYour files are in:\n{folder}\n\nEach site has its own folder with the spreadsheet it needs."
-                                        "\n\nUpload them to the sites now?\n\nYes = open the uploader with this batch ticked\n"
+                                        "\n\nUpload them to the sites now?\n\nYes = go to Upload with this batch ticked\n"
                                         "No = just open the folder")
         if ans:
-            if getattr(self, "_up_win_panel", None) and self._up_win.winfo_exists():
-                self._up_win_panel.batch_on[folder] = True
-            self._simple_upload()
-            if getattr(self, "_up_win_panel", None):
-                for f in list(self._up_win_panel.batch_on):
-                    self._up_win_panel.batch_on[f] = (f == folder)
-                self._up_win_panel.refresh()
+            self._simple_upload(folder)
         elif ans is False:
             self._open_folder()
 
-    def _simple_upload(self):
-        """The upload panel in its own window: tick, click Upload, done."""
-        from upload_ui import UploadPanel
-        w = getattr(self, "_up_win", None)
-        if w is not None and w.winfo_exists():
-            w.deiconify()
-            w.lift()
-            self._up_win_panel.refresh()
-            return
-        w = self._up_win = tk.Toplevel(self)
-        w.title("Upload to the stock sites")
-        w.geometry("1180x800")
-        self._up_win_panel = UploadPanel(w, self)
-        self._up_win_panel.pack(fill="both", expand=True)
-
-        def close():
-            if self._up_win_panel.uploader_running():
-                w.withdraw()          # keep uploading in the background
-            else:
-                w.destroy()
-        w.protocol("WM_DELETE_WINDOW", close)
+    def _simple_upload(self, folder=None):
+        """Go to the Upload page, with a just-saved batch ticked."""
+        self.nb.select(self.tab_upload)
+        panel = getattr(self, "up_panel", None)
+        if panel and folder:
+            for f in list(panel.batch_on):
+                panel.batch_on[f] = (f == folder)
+            panel.batch_on[folder] = True
+            panel.refresh()
 
     def _simple_help(self):
         messagebox.showinfo("How it works", (
@@ -768,5 +771,6 @@ class SimpleMode:
             "🎲 Random holiday gives each design a different holiday.\n\n"
             "3. Tick the sites you sell on and press 💾 Save. Titles, keywords, sizes and the spreadsheets for each "
             "site are done for you, following each site's rules.\n\n"
-            "Lazy option: ⚡ Make a batch for me makes a whole batch without picking.\n\n"
-            "Want every knob and setting? Press ⚙ Advanced mode. You can switch back any time."))
+            "Or make a batch at once: ⚡ Straight to files saves it all, ✅ Review first lets you pick in Review.\n\n"
+            "Want every setting? Use the pages on the far left: 🧪 Batch for big batches (and 🎲 Totally random), "
+            "🎛 Customize, 🌐 Sites & output, ⬆ Upload and more."))

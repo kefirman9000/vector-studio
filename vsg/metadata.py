@@ -79,7 +79,7 @@ USE_HINTS = [   # (whole tags / motifs / subject words, uses to put first); the 
 ]
 LAYOUT_WORD = {"tossed": "Tossed", "grid": "Grid", "brick": "Staggered", "halfdrop": "Half Drop", "rows": "Rows",
                "tilted": "Diagonal", "ditsy": "Ditsy"}
-ACRONYMS = {"Ui": "UI", "Ux": "UX", "Ai": "AI", "Abc": "ABC", "Dna": "DNA", "3d": "3D", "Led": "LED", "To-do": "To-Do", "2d": "2D", "Diy": "DIY",
+ACRONYMS = {"Ui": "UI", "Ux": "UX", "Ai": "AI", "Abc": "ABC", "Dna": "DNA", "3d": "3D", "Led": "LED", "5g": "5G", "6g": "6G", "Iot": "IoT", "Lte": "LTE", "Cpu": "CPU", "Gpu": "GPU", "Wifi": "WiFi", "To-do": "To-Do", "2d": "2D", "Diy": "DIY",
             "Lp": "LP", "Dj": "DJ", "Cpu": "CPU", "Rpg": "RPG", "Vr": "VR", "Usa": "USA", "Uk": "UK", "Eu": "EU",
             "Kpi": "KPI", "Qr": "QR", "Nft": "NFT", "Usa": "USA", "Gps": "GPS", "Ui/ux": "UI/UX",
             "Valentine'S": "Valentine's", "Al-adha": "al-Adha"}

@@ -15,6 +15,24 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.23
+
+- **One window instead of Simple and Advanced.** A navigation bar on the left: ✨ Create (browse and keep, as
+  Simple mode was), 🧪 Batch (all the batch settings with the preview beside them), ✅ Review, 🎛 Customize,
+  🌐 Sites & output, ⬆ Upload, 📈 Results, 🗂 Queue, 💡 Ideas and 🔑 Logins. Progress, Stop and the log sit along
+  the bottom on every page. The app reopens on the page you last used.
+- **Faster:** opens in about half the time, previews and thumbnails are scaled once and cached instead of on every
+  redraw, resizing redraws once, and results show up sooner.
+- **Review from Create:** "✅ Review first" makes that many candidates with Create's settings (Anything included)
+  and opens them in Review to keep or reject before exporting.
+- **More batch options** (Batch › Randomize): 📐 Random sizes (landscape, square or portrait per design),
+  🗂 Random categories, 🎲 Mix it up, and "Holidays on some designs" under Season or holiday.
+- **🎲 Totally random batch:** one button for a batch where everything is random: category, style, size and
+  aspect ratio, colors, mix-it-up settings, and holidays on about a third. Generate now or review first.
+- **More tech:** cloud computing, code editor, laptop/tablet/phone, microchip, digital globe, 5G tower, pixel mosaic.
+- **More finance:** receipt, card payment terminal, tax and calculator, wallet with cash, currency exchange, savings
+  jar with coin stacks, stock ticker board.
+
 ## New in 1.22
 
 - **Collections & stickers**, a new category: matching packs of objects (transport, packaging, home and

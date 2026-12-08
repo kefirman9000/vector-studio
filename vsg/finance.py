@@ -273,3 +273,6 @@ GENERATORS.update(_f2.GENERATORS)
 from . import finance3 as _f3      # noqa: E402  phone app, cards, piggy bank, gold, report, bank
 STYLES.update(_f3.STYLES)
 GENERATORS.update(_f3.GENERATORS)
+from . import finance4 as _f4      # noqa: E402  receipt, payment terminal, tax, wallet, exchange, savings jar, tickers
+STYLES.update(_f4.STYLES)
+GENERATORS.update(_f4.GENERATORS)

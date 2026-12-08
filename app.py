@@ -15,7 +15,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog, colorchooser
 
-from PIL import ImageTk
+from PIL import Image, ImageTk
 
 from vsg import batch, palettes, updater, seasons, params, uploader, jobs, ideas, icons, results, meta_check, backgrounds, tech, finance, cyber, ai
 from vsg import sites as SITES
@@ -26,7 +26,8 @@ from simple_ui import SimpleMode
 APP_TITLE = f"Vector Studio {__version__}"
 NO_SEASON = "None (evergreen)"
 RANDOM_HOLIDAY = "🎲 Random holiday (a different one each design)"
-SEASON_LABELS = {RANDOM_HOLIDAY: "random", **{s["label"]: k for k, s in seasons.SEASONS.items()}}
+SOME_HOLIDAY = "🎲 Holidays on some designs (about a third)"
+SEASON_LABELS = {RANDOM_HOLIDAY: "random", SOME_HOLIDAY: "some", **{s["label"]: k for k, s in seasons.SEASONS.items()}}
 TILE = 180
 KEEP, DROP = "#2fbf71", "#e5484d"
 SIZE_CLASS = {"background": "large_digital", "infographic": "large_digital"}
@@ -38,6 +39,69 @@ def default_out():
     if not os.path.isdir(base):
         base = os.path.expanduser("~")
     return os.path.join(base, "VectorStudio")
+
+
+_PHOTO_CACHE = {}
+
+
+def fit_photo(img, w, h):
+    """A Tk image of img scaled to fit w x h. Cached, because turning a picture into a Tk image is the slow part."""
+    key = (id(img), w // 8, h // 8)
+    ph = _PHOTO_CACHE.get(key)
+    if ph is None:
+        im = img.copy()
+        im.thumbnail((max(8, w), max(8, h)), Image.BILINEAR)
+        ph = ImageTk.PhotoImage(im)
+        if len(_PHOTO_CACHE) > 60:
+            _PHOTO_CACHE.clear()
+        _PHOTO_CACHE[key] = (ph, img)        # keep img alive so its id isn't reused
+        return ph
+    return ph[0]
+
+
+class Pages(ttk.Frame):
+    """Shows one page at a time; takes the same add()/select() calls a Notebook does, so every section of the
+    app can be built into it unchanged. A left navigation bar (built by the app) switches pages."""
+
+    def __init__(self, master, on_show=None, **kw):
+        super().__init__(master, **kw)
+        self.pages, self.titles, self.current, self.on_show = [], {}, None, on_show
+
+    def add(self, w, text=""):
+        self.pages.append(w)
+        self.titles[str(w)] = text
+        if self.current is None:
+            self.select(w)
+
+    def page_of(self, w):
+        while w is not None and w.master is not self:
+            w = w.master
+        return w
+
+    def select(self, w=None):
+        if w is None:
+            return str(self.current) if self.current is not None else ""
+        if isinstance(w, str):
+            w = self.nametowidget(w)
+        w = self.page_of(w)
+        if w is None or w is self.current:
+            return
+        if self.current is not None:
+            self.current.pack_forget()
+        w.pack(fill="both", expand=True)
+        self.current = w
+        if self.on_show:
+            self.on_show(w)
+
+
+class Slot(ttk.Frame):
+    """A place for one section: add() just packs it (for sections built with a Notebook-style add)."""
+
+    def add(self, w, text=""):
+        w.pack(fill="both", expand=True)
+
+    def select(self, w=None):
+        return ""
 
 
 class ScrollFrame(ttk.Frame):
@@ -131,6 +195,7 @@ class App(SimpleMode, tk.Tk):
         self.spread = tk.BooleanVar(value=True)
         self.mix_it_up = tk.BooleanVar(value=self.ui.get("mix_it_up", True))
         self.random_cats = tk.BooleanVar(value=False)
+        self.rand_size = tk.BooleanVar(value=False)
         self.dedupe = tk.BooleanVar(value=True)
         self.split_icons = tk.BooleanVar(value=True)
         self.swatches = tk.BooleanVar(value=False)
@@ -161,9 +226,7 @@ class App(SimpleMode, tk.Tk):
             v.trace_add("write", lambda *a: self._changed())
         self.after(120, self._poll)
         self.after(1500, lambda: self._check_updates(silent=True))
-        self._set_mode(self.ui.get("mode", "simple"))
-        if not self._simple_on():
-            self.after(400, self._preview)
+        self._go(self.ui.get("page", "Create") if self.ui.get("page") not in ("Review",) else "Create")
         self.protocol("WM_DELETE_WINDOW", self._close)
 
     # ================================================================ theme
@@ -239,58 +302,120 @@ class App(SimpleMode, tk.Tk):
         jobs._save("ui.json", self.ui)
 
     # ================================================================ layout
+    NAV = [("MAKE", ["Create", "Batch", "Review"]), ("FINE-TUNE", ["Customize", "Sites & output"]),
+           ("SELL", ["Upload", "Results", "Queue"]), ("MORE", ["Ideas", "Logins"])]
+    NAV_ICONS = {"Create": "✨", "Batch": "🧪", "Review": "✅", "Customize": "🎛", "Sites & output": "🌐", "Upload": "⬆",
+                 "Results": "📈", "Queue": "🗂", "Ideas": "💡", "Logins": "🔑"}
+
     def _build(self):
+        """One window: a navigation bar on the left and one page at a time on the right."""
         self._build_appbar()
-        self.adv_frame = ttk.Frame(self)
-        pw = ttk.PanedWindow(self.adv_frame, orient="horizontal")
+        sb = ttk.Frame(self, padding=(14, 4, 14, 6))          # status bar along the bottom
+        sb.pack(side="bottom", fill="x")
+        self.pb = ttk.Progressbar(sb, mode="determinate", length=240)
+        self.pb.pack(side="left")
+        self.status = ttk.Label(sb, text="Ready", style="Hint.TLabel")
+        self.status.pack(side="left", padx=8)
+        ttk.Button(sb, text="📂 Output folder", command=self._open_folder).pack(side="right", padx=2)
+        self.log_btn = ttk.Button(sb, text="Show log", command=self._toggle_log)
+        self.log_btn.pack(side="right", padx=2)
+        self.stop_btn = ttk.Button(sb, text="■ Stop", command=self._stop, state="disabled")
+        self.stop_btn.pack(side="right", padx=2)
+        self.log_frame = ttk.Frame(self, padding=(14, 0, 14, 0))
+        self.log = tk.Text(self.log_frame, height=8, wrap="none", font=("Consolas", 9), relief="flat")
+        self.log.pack(fill="both", expand=True)
+
+        self.body = ttk.Frame(self)
+        self.body.pack(fill="both", expand=True)
+        self.nav = ttk.Frame(self.body, padding=(10, 10, 4, 10))
+        self.nav.pack(side="left", fill="y")
+        ttk.Separator(self.body, orient="vertical").pack(side="left", fill="y")
+        self.pages = Pages(self.body, on_show=self._page_shown)
+        self.pages.pack(side="left", fill="both", expand=True)
+        self.nb = self.side = self.pages        # old notebook names still work: .select(tab) shows that page
+
+        self._build_simple()
+        self.pages.add(self.simple_frame, text="Create")
+        self.tab_create = self.simple_frame
+
+        # Batch: settings on the left, preview on the right
+        bp = self.tab_batch = ttk.Frame(self.pages)
+        pw = ttk.PanedWindow(bp, orient="horizontal")
         pw.pack(fill="both", expand=True)
         left = ttk.Frame(pw, padding=(10, 8, 6, 8))
         right = ttk.Frame(pw, padding=(6, 8, 10, 8))
         pw.add(left, weight=0)
         pw.add(right, weight=1)
-
-        self.side = ttk.Notebook(left, width=420)
-        self.side.pack(fill="both", expand=True, pady=(0, 6))
-        self._build_make(self.side)
-        self._build_customize(self.side)
-        self._build_output(self.side)
-
         acts = ttk.Frame(left)
-        acts.pack(fill="x")
+        acts.pack(side="bottom", fill="x", pady=(6, 0))
         acts.columnconfigure((0, 1), weight=1)
-        ttk.Button(acts, text="Preview", command=self._preview).grid(row=0, column=0, sticky="ew", padx=2, pady=2)
-        ttk.Checkbutton(acts, text="Live preview", variable=self.auto_prev).grid(row=0, column=1, sticky="w", padx=4)
-        self.review_btn = ttk.Button(acts, text="Make candidates to review", command=self._make_candidates)
+        self.gen_btn = ttk.Button(acts, text="⚡ Generate now", command=self._start, style="BigAccent.TButton")
+        self.gen_btn.grid(row=0, column=0, columnspan=2, sticky="ew", padx=2, pady=2)
+        self.review_btn = ttk.Button(acts, text="✅ Make candidates to review", command=self._make_candidates)
         self.review_btn.grid(row=1, column=0, sticky="ew", padx=2, pady=2)
-        self.gen_btn = ttk.Button(acts, text="Generate now", command=self._start, style="Accent.TButton")
-        self.gen_btn.grid(row=1, column=1, sticky="ew", padx=2, pady=2)
-        ttk.Button(acts, text="Add to queue", command=self._add_job).grid(row=2, column=0, sticky="ew", padx=2, pady=2)
-        self.stop_btn = ttk.Button(acts, text="Stop", command=self._stop, state="disabled")
-        self.stop_btn.grid(row=2, column=1, sticky="ew", padx=2, pady=2)
+        ttk.Button(acts, text="🗂 Add to queue", command=self._add_job).grid(row=1, column=1, sticky="ew", padx=2, pady=2)
+        ttk.Button(acts, text="🎲 Totally random batch…", command=self._random_batch).grid(row=2, column=0, sticky="ew", padx=2, pady=2)
+        pr = ttk.Frame(acts)
+        pr.grid(row=2, column=1, sticky="ew", padx=2)
+        ttk.Button(pr, text="Preview", command=self._preview).pack(side="left")
+        ttk.Checkbutton(pr, text="Live", variable=self.auto_prev).pack(side="left", padx=6)
+        lslot = Slot(left, width=440)
+        lslot.pack(fill="both", expand=True)
+        self._build_make(lslot)
+        rslot = Slot(right)
+        rslot.pack(fill="both", expand=True)
+        self._build_preview(rslot)
+        self.pages.add(bp, text="Batch")
 
-        self.nb = ttk.Notebook(right)
-        self.nb.pack(fill="both", expand=True)
-        self._build_preview(self.nb)
-        self._build_ideas(self.nb)
-        self._build_review(self.nb)
-        self._build_queue(self.nb)
-        self._build_upload(self.nb)
-        self._build_results(self.nb)
-        self._build_logins(self.nb)
+        self._build_review(self.pages)
+        self._build_customize(self.pages)
+        self._build_output(self.pages)
+        self._build_upload(self.pages)
+        self._build_results(self.pages)
+        self._build_queue(self.pages)
+        self._build_ideas(self.pages)
+        self._build_logins(self.pages)
+        self._build_nav()
 
-        sb = ttk.Frame(right)
-        sb.pack(side="bottom", fill="x", pady=(6, 0), before=self.nb)
-        self.pb = ttk.Progressbar(sb, mode="determinate", length=220)
-        self.pb.pack(side="left")
-        self.status = ttk.Label(sb, text="Ready", style="Hint.TLabel")
-        self.status.pack(side="left", padx=8)
-        ttk.Button(sb, text="Open output folder", command=self._open_folder).pack(side="right", padx=2)
-        self.log_btn = ttk.Button(sb, text="Show log", command=self._toggle_log)
-        self.log_btn.pack(side="right", padx=2)
-        self.log_frame = ttk.Frame(right)
-        self.log = tk.Text(self.log_frame, height=8, wrap="none", font=("Consolas", 9), relief="flat")
-        self.log.pack(fill="both", expand=True)
-        self._build_simple()
+    def _build_nav(self):
+        self.page_var = tk.StringVar()
+        self.nav_btns = {}
+        by_title = {t: p for p, t in ((p, self.pages.titles[str(p)]) for p in self.pages.pages)}
+        for head, names in self.NAV:
+            ttk.Label(self.nav, text=head, style="Caps.TLabel").pack(anchor="w", padx=6, pady=(10, 2))
+            for nm in names:
+                page = by_title.get(nm)
+                if page is None:
+                    continue
+                b = ttk.Radiobutton(self.nav, text=f"{self.NAV_ICONS.get(nm, '•')}  {nm}", value=str(page), variable=self.page_var,
+                                    style="Nav.Toolbutton", command=lambda p=page: self.pages.select(p))
+                b.pack(fill="x", pady=1)
+                self.nav_btns[str(page)] = b
+        self._page_shown(self.pages.current)
+
+    def _page_shown(self, page):
+        """Highlight the page in the navigation bar; Create's keyboard shortcuts only work on Create."""
+        if not hasattr(self, "nav_btns"):
+            return
+        self.page_var.set(str(page))
+        for key, b in self.nav_btns.items():
+            b.configure(style="NavOn.TButton" if key == str(page) else "Nav.Toolbutton")
+        on_create = page is getattr(self, "tab_create", None)
+        self._simple_bind(on_create)
+        self.ui["page"] = self.pages.titles.get(str(page), "Create")
+        if on_create and not self.s_cur:
+            self._simple_next()
+        if page is getattr(self, "tab_batch", None) and not getattr(self, "_batch_seen", False):
+            self._batch_seen = True
+            self.after(50, self._preview)
+        if page is getattr(self, "tab_upload", None) and hasattr(self, "up_panel"):
+            self.up_panel.refresh()
+
+    def _go(self, title):
+        for p in self.pages.pages:
+            if self.pages.titles[str(p)] == title:
+                self.pages.select(p)
+                return
 
     def _build_appbar(self):
         """One bar across the top for both modes: name, Simple/Advanced switch, update notice, help, theme."""
@@ -299,16 +424,6 @@ class App(SimpleMode, tk.Tk):
         ttk.Label(bar, text="◆", style="Logo.TLabel").pack(side="left")
         ttk.Label(bar, text="Vector Studio", style="Big.TLabel").pack(side="left", padx=(6, 0))
         ttk.Label(bar, text=f"v{__version__}", style="Hint.TLabel").pack(side="left", padx=(6, 18), pady=(6, 0))
-        self.mode_var = tk.StringVar(value=self.ui.get("mode", "simple"))
-        seg = ttk.Frame(bar)
-        seg.pack(side="left")
-        self.mode_btns = {}
-        for val, txt in (("simple", "Simple"), ("advanced", "Advanced")):
-            b = ttk.Radiobutton(seg, text=txt, value=val, variable=self.mode_var, style="Seg.Toolbutton",
-                                command=lambda v=val: self._set_mode(v))
-            b.pack(side="left")
-            self.mode_btns[val] = b
-        self._mark_mode()
         self.upd_btn = ttk.Button(bar, text="⟳ Check for updates", command=self._check_updates)
         self.upd_btn.pack(side="right")                       # top-right corner, both modes
         ttk.Button(bar, text="◐", width=3, command=self._toggle_theme).pack(side="right", padx=6)
@@ -318,19 +433,17 @@ class App(SimpleMode, tk.Tk):
         self.banner.bind("<Button-1>", lambda e: self._check_updates())
         ttk.Separator(self).pack(fill="x")
 
-    def _mark_mode(self):
-        for val, b in self.mode_btns.items():
-            b.configure(style="SegOn.TButton" if self.mode_var.get() == val else "Seg.Toolbutton")
-
     def _help(self):
-        if self._simple_on():
+        if self.pages.current is self.tab_create:
             return self._simple_help()
-        messagebox.showinfo("Advanced mode", (
-            "Left: choose what to make (Make), fine-tune it (Customize) and where it goes (Sites & output).\n\n"
-            "Right: Preview shows one design. Re-roll, new colors or layout, 6 variations, lock the seed, edit the "
-            "title and keywords, or export just that design.\n\n"
-            "Generate now makes a whole batch. Make candidates lets you review them first. Add to queue saves the "
-            "settings as a job to run later.\n\n"
+        messagebox.showinfo("How it works", (
+            "✨ Create: browse designs one at a time and keep the ones you like, or make a batch or candidates to review.\n\n"
+            "🧪 Batch: pick a category and styles, how many and in what size, then Generate now (straight to files), "
+            "Make candidates to review (pick first), or Add to queue (run later). 🎲 Totally random batch randomizes "
+            "everything: categories, styles, sizes, colors and holidays.\n\n"
+            "✅ Review: click to keep or reject, double-click to inspect, then Export kept.\n\n"
+            "🎛 Customize fine-tunes size, detail, colors and layout. 🌐 Sites & output picks the sites, folder and extra files.\n\n"
+            "⬆ Upload sends finished batches to the sites. 📈 Results imports your sales. 🗂 Queue runs saved jobs.\n\n"
             "Shortcuts: F5 re-roll · Ctrl+B variations · Ctrl+G generate · Ctrl+K add to queue"))
 
     def _section(self, parent, text):
@@ -346,7 +459,7 @@ class App(SimpleMode, tk.Tk):
         pr.pack(fill="x")
         ttk.Label(pr, text="Preset").pack(side="left")
         self.preset = tk.StringVar()
-        self.preset_cb = ttk.Combobox(pr, textvariable=self.preset, values=sorted(jobs.load_presets()), state="readonly", width=16)
+        self.preset_cb = ttk.Combobox(pr, textvariable=self.preset, values=sorted(jobs.load_presets()), state="readonly", width=12)
         self.preset_cb.pack(side="left", padx=4)
         self.preset_cb.bind("<<ComboboxSelected>>", lambda e: self._load_preset())
         ttk.Button(pr, text="Save", width=5, command=self._save_preset).pack(side="left")
@@ -392,6 +505,17 @@ class App(SimpleMode, tk.Tk):
         ttk.Entry(g, textvariable=self.seed, width=12).grid(row=2, column=1, sticky="w", padx=(8, 0))
         ttk.Label(f, text="A fixed seed repeats the same batch; leave blank for new designs every time.",
                   style="Hint.TLabel", wraplength=340).pack(anchor="w", pady=(2, 0))
+
+        self._section(f, "Randomize")
+        for txt, var, cmd in (
+                ("🎲 Mix it up: vary size, detail, layout and background per design", self.mix_it_up,
+                 lambda: self.ui.__setitem__("mix_it_up", self.mix_it_up.get())),
+                ("📐 Random sizes: landscape, square or portrait per design", self.rand_size, None),
+                ("🗂 Random categories: each design from any category (ignores What to make)", self.random_cats, None)):
+            ttk.Checkbutton(f, text=txt, variable=var, command=cmd).pack(anchor="w", pady=1)
+        ttk.Label(f, text="Random holidays: pick one of the 🎲 options under Season or holiday. Random colors: Palette mood "
+                          "'random'. Or press 🎲 Totally random batch below for all of it at once.",
+                  style="Hint.TLabel", wraplength=360).pack(anchor="w", pady=(2, 0))
 
     # ---------------------------------------------------------------- Customize tab
     def _place_search(self, var, on_pick=None):
@@ -629,10 +753,7 @@ class App(SimpleMode, tk.Tk):
         self._section(f, "Options")
         ttk.Checkbutton(f, text="Embed title + keywords in files", variable=self.embed).pack(anchor="w")
         ttk.Checkbutton(f, text="Spread styles and palettes evenly", variable=self.spread).pack(anchor="w")
-        ttk.Checkbutton(f, text="🎲 Mix it up: vary size, detail, layout and background per design (only settings left at default)",
-                        variable=self.mix_it_up, command=lambda: self.ui.__setitem__("mix_it_up", self.mix_it_up.get())).pack(anchor="w")
-        ttk.Checkbutton(f, text="🎲 Random categories: each design from a random category (ignores What to make and Styles)",
-                        variable=self.random_cats).pack(anchor="w")
+
         ttk.Checkbutton(f, text="Skip near-duplicates (incl. past batches)", variable=self.dedupe).pack(anchor="w")
         ttk.Checkbutton(f, text="Icon sets and collections: also save every icon / object as its own file", variable=self.split_icons).pack(anchor="w")
         ttk.Label(f, text="Single icons are sold separately (more files from each sheet).", style="Hint.TLabel").pack(anchor="w")
@@ -790,7 +911,7 @@ class App(SimpleMode, tk.Tk):
         self.grid_cv.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
         self.grid_cv.pack(side="left", fill="both", expand=True)
-        self.grid_cv.bind("<Configure>", lambda e: self._draw_grid())
+        self.grid_cv.bind("<Configure>", lambda e: self._draw_grid_soon())
         self.grid_cv.bind("<Button-1>", self._grid_click)
         self.grid_cv.bind("<Double-Button-1>", self._grid_inspect)
         self.grid_cv.bind("<Button-3>", self._grid_meta)
@@ -881,8 +1002,7 @@ class App(SimpleMode, tk.Tk):
             self._refresh_results()
 
     def _go_logins(self):
-        """Show the Logins tab (from the Upload panel or its window)."""
-        self._set_mode("advanced")
+        """Show the Logins page (from the Upload panel)."""
         self.nb.select(self.tab_logins)
 
     def _open_path(self, path):
@@ -943,7 +1063,7 @@ class App(SimpleMode, tk.Tk):
                 "season": SEASON_LABELS.get(self.season.get()), "season_label": self.season.get() if self.season.get() != NO_SEASON else "",
                 "mood": self.mood.get(), "count": n, "W": W, "H": H, "params": self._rp().to_dict(),
                 "sites": [s for s, v in self.site_vars.items() if v.get()] or ["adobe"], "fmt": self.fmt.get(),
-                "embed": self.embed.get(), "spread": self.spread.get(), "dedupe": self.dedupe.get(), "mix_it_up": self.mix_it_up.get(), "random_cats": self.random_cats.get(),
+                "embed": self.embed.get(), "spread": self.spread.get(), "dedupe": self.dedupe.get(), "mix_it_up": self.mix_it_up.get(), "random_cats": self.random_cats.get(), "rand_size": self.rand_size.get(),
                 "split_icons": self.split_icons.get(), "swatches": self.swatches.get(), "formats": self.formats(),
                 "out": self.out.get().strip() or default_out(), "seed": int(seed) if seed.isdigit() else None}
 
@@ -975,6 +1095,8 @@ class App(SimpleMode, tk.Tk):
         self.embed.set(s.get("embed", True))
         self.spread.set(s.get("spread", True))
         self.mix_it_up.set(s.get("mix_it_up", self.mix_it_up.get()))
+        self.random_cats.set(s.get("random_cats", False))
+        self.rand_size.set(s.get("rand_size", False))
         self.dedupe.set(s.get("dedupe", True))
         self.split_icons.set(s.get("split_icons", True))
         self.swatches.set(s.get("swatches", False))
@@ -1099,13 +1221,13 @@ class App(SimpleMode, tk.Tk):
             self.pv[k].set(v)
 
     def _changed(self):
-        if not hasattr(self, "size_lbl") or self._simple_on():
+        if not hasattr(self, "size_lbl") or self.pages.current is not self.tab_batch:
             return
         self._validate_size()
         if self.auto_prev.get():
             if self._prev_after:
                 self.after_cancel(self._prev_after)
-            self._prev_after = self.after(450, self._preview)
+            self._prev_after = self.after(250, self._preview)
 
     # ---------------------------------------------------------------- presets
     def _save_preset(self):
@@ -1453,13 +1575,69 @@ class App(SimpleMode, tk.Tk):
         self._log(f"Making {s['count']} candidates: {s['category']} ({s['season_label'] or 'evergreen'})...")
         if s.get("random_cats"):
             self._run_bg(lambda: batch.plan_mixed(s["count"], s["mood"], s["season"], s["seed"], s["dedupe"], s["out"], self._progress,
-                                                  self.stop_flag.is_set, rp=s["params"], mix=s.get("mix_it_up", False)), "Making candidates...")
+                                                  self.stop_flag.is_set, rp=s["params"], mix=s.get("mix_it_up", False),
+                                                  rand_size=s.get("rand_size", False)), "Making candidates...")
             self._pending_export = s
             return
         self._run_bg(lambda: batch.plan(s["category"], s["styles"], s["count"], s["W"], s["H"], s["mood"], s["season"],
                                         s["seed"], s["spread"], s["dedupe"], s["out"], self._progress, self.stop_flag.is_set,
-                                        rp=s["params"], mix=s.get("mix_it_up", False)), "Making candidates...")
+                                        rp=s["params"], mix=s.get("mix_it_up", False), rand_size=s.get("rand_size", False)),
+                     "Making candidates...")
         self._pending_export = s
+
+    def _random_batch(self):
+        """Everything random: categories, styles, sizes and aspect ratios, colors, holidays on some, mix it up."""
+        win = tk.Toplevel(self)
+        win.title("Totally random batch")
+        win.transient(self)
+        win.resizable(False, False)
+        f = ttk.Frame(win, padding=16)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text="🎲 Totally random batch", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(f, text="Every design gets a random category, style, size (landscape, square or portrait), colors and "
+                          "mix-it-up settings; about a third get a random holiday. Your sites, folder and extra files apply.",
+                  wraplength=420, style="Hint.TLabel").pack(anchor="w", pady=(4, 10))
+        n = tk.IntVar(value=int(self.ui.get("random_n", 30)))
+        hol = tk.BooleanVar(value=True)
+        row = ttk.Frame(f)
+        row.pack(anchor="w")
+        ttk.Label(row, text="How many").pack(side="left")
+        ttk.Spinbox(row, from_=1, to=1000, textvariable=n, width=7).pack(side="left", padx=8)
+        ttk.Checkbutton(f, text="Holidays on some designs", variable=hol).pack(anchor="w", pady=(8, 0))
+        br = ttk.Frame(f)
+        br.pack(fill="x", pady=(14, 0))
+
+        def go(review):
+            try:
+                k = max(1, int(n.get()))
+            except (tk.TclError, ValueError):
+                return
+            self.ui["random_n"] = k
+            win.destroy()
+            s = self.settings()
+            if not s["sites"]:
+                messagebox.showinfo(APP_TITLE, "Tick at least one site under Sites & output.")
+                return
+            os.makedirs(s["out"], exist_ok=True)
+            season = "some" if hol.get() else None
+            rp = params.RenderParams()
+            self.pb["maximum"], self.pb["value"] = k, 0
+            if review:
+                self.cands = []
+                self._draw_grid()
+                self.nb.select(self.tab_review)
+                self._log(f"Making {k} totally random candidates...")
+                self._run_bg(lambda: batch.plan_mixed(k, "random", season, None, s["dedupe"], s["out"], self._progress,
+                                                      self.stop_flag.is_set, rp=rp, mix=True, rand_size=True), "Making candidates...")
+                self._pending_export = s
+            else:
+                self._log(f"Making a totally random batch of {k}...")
+                self._run_bg(lambda: batch.run_mixed(k, "random", s["fmt"], s["out"], s["embed"], None, self._progress,
+                                                     self.stop_flag.is_set, s["dedupe"], season, s["sites"], rp, s["split_icons"],
+                                                     False, s["formats"], True, None, True), "Generating...")
+        ttk.Button(br, text="⚡ Generate now", style="Accent.TButton", command=lambda: go(False)).pack(side="right")
+        ttk.Button(br, text="✅ Review first", command=lambda: go(True)).pack(side="right", padx=6)
+        ttk.Button(br, text="Cancel", command=win.destroy).pack(side="left")
 
     def _export_kept(self):
         kept = [c for c in self.cands if c["keep"]]
@@ -1485,11 +1663,12 @@ class App(SimpleMode, tk.Tk):
         if s.get("random_cats"):
             return batch.run_mixed(s["count"], s["mood"], s["fmt"], s["out"], s["embed"], s["seed"], self._progress, self.stop_flag.is_set,
                                    s["dedupe"], s["season"], s["sites"], params.RenderParams.from_dict(s["params"]),
-                                   s.get("split_icons", True), s.get("swatches", False), s.get("formats"), s.get("mix_it_up", False))
+                                   s.get("split_icons", True), s.get("swatches", False), s.get("formats"), s.get("mix_it_up", False),
+                                   rand_size=s.get("rand_size", False))
         return batch.run(s["category"], s["styles"], s["count"], s["W"], s["H"], s["mood"], s["fmt"], s["out"], s["embed"],
                          s["seed"], self._progress, self.stop_flag.is_set, s["dedupe"], s["season"], s["spread"],
                          s["sites"], s["params"], s.get("split_icons", True), s.get("swatches", False), s.get("formats"),
-                         mix=s.get("mix_it_up", False))
+                         mix=s.get("mix_it_up", False), rand_size=s.get("rand_size", False))
 
     def _pick_today(self):
         start = self.last_folder if self.last_folder and os.path.isdir(self.last_folder) else self.out.get()
@@ -1729,16 +1908,14 @@ class App(SimpleMode, tk.Tk):
             self._show(last_prev[0])
             if last_prev[1]:
                 self._show_meta(last_prev[1], "Last exported")
-        self.after(150, self._poll)
+        self.after(40, self._poll)
 
     def _show(self, img):
         if img is None:
             return
         self._last_img = img
         cw, ch = max(50, self.canvas.winfo_width()), max(50, self.canvas.winfo_height())
-        im = img.copy()
-        im.thumbnail((cw - 24, ch - 24))
-        self._photo = ImageTk.PhotoImage(im)
+        self._photo = fit_photo(img, cw - 24, ch - 24)
         self.canvas.delete("all")
         self.canvas.create_image(cw // 2, ch // 2, image=self._photo)
 
@@ -1750,16 +1927,24 @@ class App(SimpleMode, tk.Tk):
     def _cols(self):
         return max(1, (self.grid_cv.winfo_width() - 10) // (TILE + 10))
 
+    def _draw_grid_soon(self):
+        if getattr(self, "_grid_after", None):
+            self.after_cancel(self._grid_after)
+        self._grid_after = self.after(60, self._draw_grid)
+
     def _draw_grid(self):
+        self._grid_after = None
         cv = self.grid_cv
         cv.delete("all")
         self._tile_photos = []
         cols = self._cols()
         for i, c in enumerate(self.cands):
             x, y = 10 + (i % cols) * (TILE + 10), 10 + (i // cols) * (TILE + 10)
-            im = c["thumb"].copy()
-            im.thumbnail((TILE - 12, TILE - 12))
-            ph = ImageTk.PhotoImage(im)
+            ph = c.get("_tile_ph")                 # made once per candidate, not on every redraw
+            if ph is None:
+                im = c["thumb"].copy()
+                im.thumbnail((TILE - 12, TILE - 12), Image.BILINEAR)
+                ph = c["_tile_ph"] = ImageTk.PhotoImage(im)
             self._tile_photos.append(ph)
             col = KEEP if c["keep"] else DROP
             cv.create_rectangle(x, y, x + TILE, y + TILE, outline=col, width=4, fill="#2b2b2b")
@@ -1831,7 +2016,7 @@ class App(SimpleMode, tk.Tk):
             self.log_frame.pack_forget()
             self.log_btn.configure(text="Show log")
         else:
-            self.log_frame.pack(side="bottom", fill="x", pady=(6, 0), before=self.nb)
+            self.log_frame.pack(side="bottom", fill="x", pady=(0, 4), before=self.body)
             self.log_btn.configure(text="Hide log")
 
     def _log(self, msg):

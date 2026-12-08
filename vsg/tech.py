@@ -261,3 +261,7 @@ def wavegrid(rng, W, H, pal):
 
 
 GENERATORS = {"wavegrid": wavegrid, "circuit": circuit, "network": network, "synthwave": synthwave, "datawave": datawave, "dotwave": dotwave}
+
+from . import tech2 as _t2      # noqa: E402  cloud, code editor, devices, chip, globe, signal, pixels
+STYLES.update(_t2.STYLES)
+GENERATORS.update(_t2.GENERATORS)
