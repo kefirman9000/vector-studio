@@ -868,7 +868,9 @@ def herringbone(rng, W, H, pal):
     u = T / (2 * math.sqrt(2) * N)                 # brick width; bricks are 2u x u (or 3u x u)
     gap = u * rng.uniform(0.06, 0.12)
     bg = pal.bg
-    base = pal.pick(rng)
+    from .core import contrast
+    ok = [c for c in pal.colors if contrast(c, bg) >= 1.8] or [pal.ink()]
+    base = rng.choice(ok)
     if rng.random() < 0.5:
         tones = [base]                                                   # one colour, background shows as grout
     else:
@@ -1121,7 +1123,7 @@ def zebra(rng, W, H, pal):
     bg, dark = ("#FAFAF7", "#141414") if natural else _two(rng, pal)
     n = cells(rng.choice([3, 4, 4, 5]), 2, 30)
     gap = T / n
-    m = 48
+    m = 160
     tile = []
     for j in range(n):
         base = (j + rng.uniform(-0.15, 0.15)) * gap
@@ -1129,13 +1131,13 @@ def zebra(rng, W, H, pal):
         a2, k2, p2 = gap * rng.uniform(0.04, 0.08), rng.choice([2, 3]), rng.uniform(0, math.tau)
         wk, wp = rng.choice([1, 2, 3]), rng.uniform(0, math.tau)
         ck, cp = rng.choice([1, 1, 2]), rng.uniform(0, math.tau)
-        cut = rng.random() < 0.7
+        cut = False   # breaks looked chopped: width changes alone give the zebra look
         top, bot = [], []
         for t in range(m + 1):
             x = T * t / m
             yc = base + a1 * math.sin(math.tau * k1 * x / T + p1) + a2 * math.sin(math.tau * k2 * x / T + p2)
-            f = 0.6 + 0.4 * math.sin(math.tau * wk * x / T + wp)
-            c = min(1.0, max(0.0, (math.sin(math.tau * ck * x / T + cp) + 0.8) * 2.2)) ** 0.6 if cut else 1.0
+            f = 0.55 + 0.45 * math.sin(math.tau * wk * x / T + wp)
+            c = min(1.0, max(0.0, (math.sin(math.tau * ck * x / T + cp) + 0.9) * 4.0)) ** 0.7 if cut else 1.0
             th = gap * 0.52 * f * c * get().stroke
             top.append((x, yc - th / 2))
             bot.append((x, yc + th / 2))

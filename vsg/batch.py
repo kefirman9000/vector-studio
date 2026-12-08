@@ -296,7 +296,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         rec = {"base": base, "seed": c["seed"], "style": c["style"], "season": c["season"], "palette": info.get("palette", ""),
                "category": c["category"], "mood": c["mood"], "params": rp.to_dict(), "W": doc.width, "H": doc.height,
                "megapixels": round(doc.megapixels, 1), "shapes": doc.shape_count(), "single_icon": bool(info.get("single")),
-               "title": meta["title"], "description": meta["description"], "keywords": meta["keywords"],
+               "title": meta["title"], "adobe_title": meta.get("adobe_title") or "", "description": meta["description"], "keywords": meta["keywords"],
                "adobe_category": info.get("adobe_category") or (S_.ADOBE_TECH_CATEGORY if info.get("tech") else S_.ADOBE_CATEGORY.get(info.get("kind"), 8)),
                "ss_categories": S_.ss_categories(info), "files": {}, "problems": {}, "picked": None,
                "sig": [str(sig[0]), sig[1]]}
@@ -347,7 +347,10 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         mod = CATEGORIES[c["category"]][1]
         doc, info, meta = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp)
         if c.get("meta_override"):        # edited in the metadata editor
-            meta = dict(meta, **{k: v for k, v in c["meta_override"].items() if v})
+            ov = {k: v for k, v in c["meta_override"].items() if v}
+            if "title" in ov and ov["title"] != meta.get("title") and "adobe_title" not in ov:
+                meta = dict(meta, adobe_title="")      # an edited title becomes the Adobe title too
+            meta = dict(meta, **ov)
         base = os.path.splitext(S_.short_name(info, c["seed"], "x"))[0]
         eps_cache = {}
 

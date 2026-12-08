@@ -474,8 +474,8 @@ def icon_sheet(rng, W, H, pal, style=None):
             theme = get().theme
         names = THEMES[theme][:]
     rng.shuffle(names)
-    k = rng.choice([9, 12, 16]) if len(names) >= 12 else 9
-    k = items(k)
+    k = rng.choice([o for o in (9, 12, 16) if o <= len(names)] or [len(names)])
+    k = items(k)                 # only a size the user forces can exceed the theme: then top up below
     if k > len(names):   # asked for more than the theme has: top up with other everyday icons
         extra = [n for n in ICONS if n not in names]
         rng.shuffle(extra)

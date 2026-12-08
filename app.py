@@ -1190,11 +1190,16 @@ class App(SimpleMode, tk.Tk):
         win.transient(self)
         f = ttk.Frame(win, padding=12)
         f.pack(fill="both", expand=True)
-        ttk.Label(f, text="Title").pack(anchor="w")
+        ttk.Label(f, text="Title (Shutterstock, Depositphotos, 123RF and others, up to 200 characters)").pack(anchor="w")
         tv = tk.StringVar(value=meta.get("title", ""))
         ttk.Entry(f, textvariable=tv).pack(fill="x")
         tcount = ttk.Label(f, text="", style="Hint.TLabel")
         tcount.pack(anchor="w")
+        ttk.Label(f, text="Adobe Stock title (up to 70 characters, no commas)").pack(anchor="w", pady=(8, 0))
+        av = tk.StringVar(value=meta.get("adobe_title") or SITES.adobe_title(meta.get("title", "")))
+        ttk.Entry(f, textvariable=av).pack(fill="x")
+        acount = ttk.Label(f, text="", style="Hint.TLabel")
+        acount.pack(anchor="w")
         ttk.Label(f, text="Description").pack(anchor="w", pady=(8, 0))
         dv = tk.StringVar(value=meta.get("description", ""))
         ttk.Entry(f, textvariable=dv).pack(fill="x")
@@ -1218,17 +1223,20 @@ class App(SimpleMode, tk.Tk):
         def refresh(*_):
             kws = meta_check.clean_keywords(kt.get("1.0", "end"))
             t = tv.get()
-            tcount.configure(text=f"{len(t)} characters · Adobe title: {SITES.adobe_title(t)} ({len(SITES.adobe_title(t))}/70)")
+            tcount.configure(text=f"{len(t)}/200 characters")
+            at = SITES.adobe_title(av.get() or t)
+            acount.configure(text=f"Adobe gets: {at} ({len(at)}/70)")
             kcount.configure(text=f"{len(kws)} keywords")
             checks.configure(state="normal")
             checks.delete("1.0", "end")
-            msgs = meta_check.check(t, kws)
+            msgs = meta_check.check(t, kws, av.get())
             for lvl, m in msgs:
                 checks.insert("end", ("✗ " if lvl == "bad" else "! ") + m + "\n", lvl)
             if not msgs:
                 checks.insert("end", "✓ Fits Adobe Stock and Shutterstock.", "ok")
             checks.configure(state="disabled")
         tv.trace_add("write", refresh)
+        av.trace_add("write", refresh)
         kt.bind("<KeyRelease>", refresh)
         b = ttk.Frame(f)
         b.pack(fill="x", pady=(8, 0))
@@ -1241,7 +1249,7 @@ class App(SimpleMode, tk.Tk):
             refresh()
 
         def done():
-            on_save({"title": tv.get().strip(), "description": dv.get().strip(),
+            on_save({"title": tv.get().strip(), "adobe_title": av.get().strip(), "description": dv.get().strip(),
                      "keywords": meta_check.clean_keywords(kt.get("1.0", "end"))[:49]})
             win.destroy()
         ttk.Button(b, text="Remove content-type words", command=strip_ct).pack(side="left")
@@ -1709,7 +1717,7 @@ class App(SimpleMode, tk.Tk):
 
     def _show_meta(self, meta, header):
         self.meta_txt.delete("1.0", "end")
-        self.meta_txt.insert("end", f"{header}\nTitle: {meta['title']}\nAdobe title: {SITES.adobe_title(meta['title'])}\n"
+        self.meta_txt.insert("end", f"{header}\nTitle: {meta['title']}\nAdobe title: {SITES.adobe_title(meta.get('adobe_title') or meta['title'])}\n"
                                     f"Keywords ({len(meta['keywords'])}): {', '.join(meta['keywords'])}")
 
     def _cols(self):

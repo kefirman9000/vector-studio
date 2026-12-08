@@ -14,19 +14,19 @@ from .palettes import color_names
 BANNED = {"logo", "logos", "brand", "trademark", "style of", "inspired by", "ai", "generative", "copyright"}
 
 GENERIC = {
-    "background": ["abstract", "background", "backdrop", "wallpaper", "banner", "cover", "poster", "template",
-                   "modern", "minimal", "flat design", "shape", "graphic", "art", "decoration", "texture",
-                   "layout", "presentation", "web", "digital", "creative", "colorful", "simple",
-                   "contemporary", "trendy", "vector", "illustration", "design", "card", "social media",
-                   "flyer", "brochure", "header", "frame"],
-    "pattern": ["seamless", "pattern", "repeat", "tile", "texture", "wallpaper", "fabric", "textile", "print",
-                "wrapping paper", "gift wrap", "surface design", "decor", "ornament", "scrapbook", "packaging",
+    "background": ["background", "backdrop", "wallpaper", "banner", "cover", "poster", "template", "modern",
+                   "flat design", "graphic", "decoration", "presentation", "website", "web banner", "social media",
+                   "flyer", "brochure", "header", "colorful", "simple", "trendy", "vector", "illustration", "design",
+                   "card", "advertising", "landing page", "desktop wallpaper", "copy space"],
+    "pattern": ["seamless", "pattern", "repeat", "tile", "wallpaper", "fabric", "textile", "print",
+                "wrapping paper", "gift wrap", "surface design", "decor", "scrapbook", "packaging",
                 "endless", "vector", "illustration", "graphic", "decorative", "background", "cloth", "apparel",
-                "stationery", "cute", "modern", "simple", "flat", "backdrop", "seamless background", "swatch"],
-    "icons": ["icon", "icon set", "collection", "symbol", "sign", "line", "pictogram", "ui", "ux", "web",
-              "app", "interface", "button", "website", "mobile", "minimal", "simple", "flat", "vector",
-              "illustration", "isolated", "element", "graphic", "design", "pack", "linear", "thin line",
-              "infographic", "business", "concept", "set", "modern"],
+                "stationery", "modern", "flat", "backdrop", "seamless background", "swatch", "textile print",
+                "fabric print", "repeating pattern", "digital paper"],
+    "icons": ["icon", "icon set", "collection", "symbol", "sign", "pictogram", "ui", "ux", "web", "app",
+              "interface", "button", "website", "mobile", "minimal", "simple", "vector", "illustration",
+              "isolated", "element", "graphic", "design", "pack", "set", "modern", "web icons", "app icons",
+              "ui icons", "symbols", "signs", "user interface"],
     "infographic": ["infographic", "template", "diagram", "business", "presentation", "chart", "data", "report", "layout",
                     "elements", "design", "graphic", "workflow", "strategy", "plan", "analysis", "concept", "corporate",
                     "marketing", "information", "modern", "flat", "icons", "web", "banner", "brochure", "annual report",
@@ -36,6 +36,36 @@ GENERIC = {
                  "certificate", "stamp", "retro", "vintage", "premium", "quality", "award", "seal", "decoration",
                  "border", "invitation", "wedding", "greeting card", "flat", "simple", "collection", "set"],
 }
+
+# what buyers use each kind for: shown at the end of long titles and added as keywords
+USES = {
+    "background": ["Banner", "Poster", "Wallpaper", "Presentation", "Social Media Post", "Website Header", "Cover", "Flyer"],
+    "pattern": ["Fabric", "Wrapping Paper", "Wallpaper", "Textile Print", "Scrapbook Paper", "Packaging", "Stationery"],
+    "icons": ["Web", "Mobile App", "UI Design", "Infographics", "Presentations"],
+    "infographic": ["Presentation", "Business Report", "Workflow", "Web Design", "Annual Report"],
+    "ornament": ["Labels", "Stickers", "Invitations", "Certificates", "Greeting Cards", "Packaging"],
+}
+USE_HINTS = [   # (whole tags / motifs / subject words, uses to put first); the best-matching row wins
+    ({"gaming", "video game", "gamer", "esports", "arcade", "retro gaming"}, ["Gaming Banner", "Stream Overlay", "Game Poster"]),
+    ({"ramadan", "eid mubarak", "culture", "traditional", "ethnic", "oriental"}, ["Greeting Card", "Cultural Event Poster", "Invitation"]),
+    ({"kids", "nursery", "baby", "childish", "cartoon"}, ["Kids Room Decor", "Nursery", "Birthday Card"]),
+    ({"sale", "discount", "promo", "promotion"}, ["Store Promotion", "Social Media Ad", "Web Banner"]),
+    ({"wedding", "elegant", "luxury"}, ["Wedding Invitation", "Greeting Card", "Luxury Packaging"]),
+    ({"technology", "digital", "cyber", "futuristic", "hi tech", "data"}, ["Tech Presentation", "Website Header", "App Background"]),
+    ({"finance", "business", "investment", "banking"}, ["Business Presentation", "Financial Report", "Website Header"]),
+    ({"food", "menu", "restaurant", "cafe", "bakery"}, ["Menu", "Restaurant Banner", "Food Packaging"]),
+    ({"school", "education", "student"}, ["School Poster", "Classroom Decor", "Education Banner"]),
+    ({"music", "party", "concert"}, ["Party Flyer", "Event Poster", "Album Cover"]),
+    ({"travel", "vacation", "summer", "tourism"}, ["Travel Agency Banner", "Summer Poster", "Postcard"]),
+    ({"sports", "fitness", "gym", "workout"}, ["Gym Poster", "Sports Event Banner", "Social Media Post"]),
+    ({"beauty", "spa", "cosmetics", "skincare"}, ["Beauty Salon Banner", "Cosmetics Packaging", "Social Media Post"]),
+    ({"medical", "healthcare", "science", "research"}, ["Medical Presentation", "Science Poster", "Healthcare Website"]),
+]
+LAYOUT_WORD = {"tossed": "Tossed", "grid": "Grid", "brick": "Staggered", "halfdrop": "Half Drop", "rows": "Rows",
+               "tilted": "Diagonal", "ditsy": "Ditsy"}
+ACRONYMS = {"Ui": "UI", "Ux": "UX", "Ai": "AI", "Abc": "ABC", "Dna": "DNA", "3d": "3D", "2d": "2D", "Diy": "DIY",
+            "Lp": "LP", "Dj": "DJ", "Cpu": "CPU", "Rpg": "RPG", "Vr": "VR", "Usa": "USA", "Uk": "UK", "Eu": "EU",
+            "Valentine'S": "Valentine's", "Al-adha": "al-Adha"}
 
 KIND_NOUN = {"background": "Background", "pattern": "Seamless Pattern", "icons": "", "ornament": ""}
 
@@ -74,73 +104,217 @@ def _join(names):
     return ", ".join(names[:-1]) + " and " + names[-1]
 
 
+def _fix_case(t):
+    words = t.split(" ")
+    return " ".join(ACRONYMS.get(w.rstrip(","), w.rstrip(",")) + ("," if w.endswith(",") else "") for w in words)
+
+
+def _dedupe_words(title):
+    return re.sub(r"\b(\w+) (\w+ )?\1\b", lambda mm: mm.group(0) if mm.group(1).lower() in ("and", "of") else mm.group(1) + " " + (mm.group(2) or ""), title).replace("  ", " ")
+
+
+def _article(word):
+    return "an" if word[:1].lower() in "aeiou" else "a"
+
+
+def _uses(kind, info, rng, subject, motifs):
+    words = {t.lower() for t in info.get("tags", []) + motifs + [info.get("theme", "")]} | set(subject.lower().split())
+    first = []
+    if kind not in ("infographic", "icons"):
+        best = max(USE_HINTS, key=lambda h: len(h[0] & words))
+        if best[0] & words:
+            first = best[1][:]
+    rest = USES[kind][:]
+    rng.shuffle(rest)
+    out = []
+    sw = {w for w in subject.lower().split() if len(w) > 3}
+    for u in first[:2] + rest:
+        last = u.split()[-1].lower().rstrip("s")
+        if set(u.lower().split()) & sw:
+            continue
+        if u not in out and not any(last == o.split()[-1].lower().rstrip("s") for o in out):
+            out.append(u)
+    return out[:3]
+
+
+NOT_PICTURED = {   # motif words that describe a mood or concept rather than something drawn
+    "wavy", "fluid", "smooth", "dynamic", "liquid", "protection", "secure system", "money", "savings", "promo", "love",
+    "valentines day", "8 bit", "16 bit", "happy", "pastel", "relaxation", "wellness", "nostalgia", "party", "sketch",
+    "romantic", "luxury", "elegant", "organic", "natural", "fresh", "eco", "minimal", "modern", "retro", "vintage", "cute",
+    "kawaii", "funny", "colorful map", "education", "geography", "research", "privacy", "safety", "technology",
+    "digital", "futuristic", "data", "cyber", "innovation", "finance", "investment", "economy", "growth", "profit",
+    "success", "celebration", "holiday", "festive", "seasonal", "flight", "adventure", "festival", "freedom", "dream",
+    "fast food", "retro music", "abstract", "geometric", "decorative", "playful", "copy space", "dots", "border",
+    "frame", "pattern", "background", "texture", "doodles", "stickers", "emotions", "kids", "wedding", "interior",
+    "pop art", "comic", "curvy", "grainy", "glossy", "shiny", "dreamy", "groovy", "psychedelic", "trendy", "boho style",
+    "mid century", "y2k", "70s", "80s", "90s", "gradient effect", "minimalist", "aesthetic", "hand drawn style",
+}
+
+
+def _extra_motifs(subject, motifs, n, skip=()):
+    sw = set(re.sub(r"[^a-z ]", " ", subject.lower()).split())
+    out = []
+    if " with " in f" {subject.lower()} ":
+        return out
+    for m in motifs:
+        mw = set(m.lower().split())
+        if m.lower() in NOT_PICTURED or m in skip or (" " not in m and m.lower().endswith("ed")) or mw <= sw or any(w.rstrip("s") in {x.rstrip("s") for x in sw} for w in mw if len(w) > 3):
+            continue
+        if any(set(m.lower().split()) & set(o.lower().split()) for o in out):
+            continue
+        out.append(m)
+        if len(out) >= n:
+            break
+    return out
+
+
+def _fit(cands, limit=70):
+    """First candidate that fits Adobe's 70 characters (commas are removed later)."""
+    for c in cands:
+        c = " ".join(c.split())
+        if c and len(c.replace(",", "")) <= limit:
+            return c
+    c = cands[-1]
+    return c[:limit + 1].rsplit(" ", 1)[0]
+
+
 def build(info, rng):
     kind = info["kind"]
     cnames = color_names(info.get("colors", []), 3)
     bgname = color_names([info["bg"]], 1)[0] if info.get("bg") else ""
     subject = info["subject"]
     motifs = info.get("motifs", [])
+    tags = info.get("tags", [])
+    style = info.get("style")
 
     season = info.get("season")
     slabel = ""
     if season:
         from .seasons import SEASONS
         slabel = SEASONS[season]["label"]
-    seasonal_motifs = bool(season) and (kind == "icons" or info.get("style") in ("festive", "scatter", "floral"))
+    seasonal_motifs = bool(season) and (kind == "icons" or style in ("festive", "scatter", "floral"))
+
+    noun = {"background": "Background", "pattern": "Pattern"}.get(kind)
+    core = re.sub(rf"\s+{noun}$", "", subject.strip()) if noun else subject.strip()   # "Sports Balls Background" -> "Sports Balls"
+    T = lambda xs: [x.title() for x in xs]
+    uses = _uses(kind, info, rng, core, motifs)
+    use_txt = _join(uses)
+    cols2 = cnames[:2]
+    col_txt = _join([c.title() for c in cols2]) if cols2 else ""
+    tagset = set(tags)
+    cs = info.get("copy_space")
+    cs_txt = ""
+    if cs and cs != "none" and kind == "background":
+        cs_txt = " with Copy Space" + {"left": " on the Left", "right": " on the Right", "top": " at the Top", "bottom": " at the Bottom"}.get(cs, "")
+    season_cols = f" in {slabel} Colors" if season and not seasonal_motifs else ""
+    def with_cs(withm):
+        return withm + (cs_txt.replace(" with ", " and ", 1) if withm else cs_txt)
 
     if kind == "infographic":
-        title = f"{subject} Infographic Template With Icons in {_join(cnames[:3])}, Flat Business Diagram"
-        desc = f"Infographic template: {subject.lower()} with line icons and placeholder text bars in {_join(cnames)}, ready for your own text."
-    elif kind == "background" and info.get("style") == "festive":
+        title = f"{core} Infographic Template with Icons and Text Placeholders, {col_txt} Flat {'Diagram' if 'business' in core.lower() else 'Business Diagram'} for {use_txt}"
+        short = _fit([f"{core} Infographic Template with Icons in {col_txt}", f"{core} Infographic Template with Icons",
+                      f"{core} Infographic Template"])
+        desc = f"Editable {core.lower()} infographic template with line icons and placeholder text in {_join(cnames)}. Add your own text for {use_txt.lower()}."
+    elif kind == "background" and style == "festive":
         fm = [m for m in motifs if m not in ("copy space", "dots", "border", "frame")][:3] or motifs[:1]
-        title = f"{slabel} Background With {_join([m.title() for m in fm])}, Copy Space Flat Vector Illustration"
-        desc = f"Festive {slabel} vector background with {', '.join(motifs[:4])} around empty copy space for your text, in {_join(cnames)}."
-    elif kind == "pattern" and seasonal_motifs:
-        lead = rng.choice(["Seamless", "Cute Seamless", "Seamless Repeating"])
-        title = f"{lead} {slabel} Pattern With {_join([m.title() for m in motifs[:3]])} on {bgname.title()} Background, Vector"
-        desc = f"Seamless {slabel} vector pattern of {', '.join(motifs[:4])} in {_join(cnames)} on a {bgname} background, for gift wrap, fabric and holiday cards."
-    elif kind == "background" and info.get("themed"):
-        lead = rng.choice(["Flat", "Modern", "Colorful", "Bright", ""])
-        title = f"{lead} {subject} Background in {_join(cnames[:3])} Colors, Vector Illustration".strip()
-        desc = f"Flat vector {subject.lower()} background in {_join(cnames)}, for banners, posters, covers, social media and presentations."
-    elif kind == "background":
-        lead = rng.choice(["Abstract", "Modern Abstract", "Minimal Abstract", "Flat Abstract"])
-        title = f"{lead} {subject} Background in {_join(cnames[:3])} Colors, Vector Illustration"
-        desc = f"Flat vector {subject.lower()} background in {_join(cnames)} tones, suitable for banners, covers, posters and presentations."
+        title = f"{slabel} Background with {_join(T(fm) + ['Copy Space'])}, Festive {col_txt} Flat Vector Illustration for Greeting Card, Banner and Social Media Post"
+        short = _fit([f"{slabel} Background with {_join(T(fm) + ['Copy Space'])}", f"{slabel} Background with {_join(T(fm[:2]) + ['Copy Space'])}",
+                      f"{slabel} Background with {_join(T(fm[:2]))}", f"{slabel} Background with Copy Space"])
+        desc = f"Festive {slabel} vector background with {_join(fm)} around empty copy space for your text, in {_join(cnames)}. Ideal for greeting cards, banners, invitations and social media posts."
     elif kind == "pattern":
-        lead = rng.choice(["Seamless", "Seamless Repeating", "Cute Seamless", "Modern Seamless"])
-        title = f"{lead} {subject} Pattern on {bgname.title()} Background, Vector Illustration"
-        desc = f"Seamless repeating vector pattern of {', '.join(motifs[:3])} in {_join(cnames)} on a {bgname} background, ready for fabric, wrapping paper and surface design."
+        lay = LAYOUT_WORD.get(info.get("layout", ""), "")
+        if seasonal_motifs:
+            fm = motifs[:3]
+            title = f"Seamless {slabel} Pattern with {_join(T(fm))} on {bgname.title()} Background, Cute {lay} Holiday Print for Gift Wrap, Fabric and Greeting Cards"
+            short = _fit([f"Seamless {slabel} Pattern with {_join(T(fm))}", f"Seamless {slabel} Pattern with {_join(T(fm[:2]))}",
+                          f"Seamless {slabel} Pattern on {bgname.title()} Background", f"Seamless {slabel} Pattern"])
+            desc = f"Seamless repeating {slabel} pattern of {_join(motifs[:4])} in {_join([c for c in cnames if c != bgname] or cnames)} on {_article(bgname)} {bgname} background. Great for gift wrap, fabric, holiday cards and packaging."
+        else:
+            motif_based = "layout" in info or (style or "").startswith("d_")
+            ex = _extra_motifs(core, motifs, 2) if motif_based else []
+            withm = f" with {_join(T(ex))}" if ex else ""
+            lead = rng.choice(["Cute", "Modern", "Trendy", "Decorative"]) if not ({"classic", "geometric"} & tagset) else rng.choice(["Classic", "Modern", "Geometric"])
+            pr = "Vector Design" if "print" in core.lower() else "Vector Print"
+            title = f"Seamless {core} Pattern{withm} on {bgname.title()} Background, {lead} {lay} {pr}{season_cols} for {use_txt}"
+            short = _fit([f"Seamless {core} Pattern{withm} on {bgname.title()} Background", f"Seamless {core} Pattern{withm}",
+                          f"Seamless {core} Pattern on {bgname.title()} Background", f"Seamless {core} Pattern"])
+            ink = [c for c in cnames if c != bgname]
+            in_cols = f" in {_join(ink)}" if ink else ""
+            if motif_based and motifs:
+                desc = f"Seamless repeating vector pattern of {_join(motifs[:3])}{in_cols} on {_article(bgname)} {bgname} background."
+            else:
+                desc = f"Seamless repeating {core.lower()} vector pattern{in_cols} on {_article(bgname)} {bgname} background."
+            desc += f" Ready for {', '.join(u.lower() for u in uses)} and other surface design."
     elif kind == "icons" and info.get("single"):
-        st = ICON_STYLE_SINGLE.get(info["style"], "Line")
-        title = f"{subject.replace(' Icon', '')} {st} Icon, Simple Vector Symbol for Web and App"
-        desc = f"Single {subject.lower()} in {st.lower()} style, {', '.join(motifs[:2])}, outlined shapes on a transparent background."
+        st = ICON_STYLE_SINGLE.get(style, "Line")
+        name = subject.replace(" Icon", "")
+        alt = next((m for m in motifs[1:] if m.lower() != name.lower()), "")
+        alt_txt = f" {alt.title()}" if alt else ""
+        bg_txt = "Isolated on Transparent Background" if info.get("icon_ready") else "Isolated Vector Pictogram"
+        title = f"{name} {st} Icon,{alt_txt} Symbol {bg_txt}, Simple Sign for Web, Mobile App and UI Design"
+        short = _fit([f"{name} {st} Icon{alt_txt} Symbol for Web and App", f"{name} {st} Icon{alt_txt} Symbol",
+                      f"{name} {st} Icon", f"{name} Icon"])
+        desc = f"Single {name.lower()} icon in {st.lower()} style, a simple{(' ' + alt.lower()) if alt else ''} symbol for websites, mobile apps, UI and infographics."
     elif kind == "icons":
         n = info.get("count", 9)
-        st = ICON_STYLE_SET.get(info["style"], "Line")
-        title = f"{n} {info['theme'].title()} {st} Icons Set, Simple Outline Vector Symbols"
-        if season:
-            title = f"{n} {slabel} {st} Icons Set, Simple Outline Vector Symbols"
-        desc = f"Set of {n} {info['theme']} line icons including {', '.join(motifs[:5])}, with editable strokes on a {bgname} background."
-    else:
-        title = f"{subject} Vector Set in {_join(cnames[:2])}" if info["style"] in ("badges", "dividers") \
-            else f"{subject} in {_join(cnames[:2])}, Vector Illustration"
-        desc = f"{subject} with no text, flat vector design elements in {_join(cnames)}, ready for your own wording."
-    cs = info.get("copy_space")
-    if cs and kind == "background" and "Copy Space" not in title:
-        where = {"left": " on the Left", "right": " on the Right", "top": " at the Top", "bottom": " at the Bottom"}.get(cs, "")
-        title = title.replace(", Vector Illustration", f" With Copy Space{where}, Vector Illustration") if ", Vector Illustration" in title else title + f" With Copy Space{where}"
-    if season and not seasonal_motifs:
-        if kind == "pattern":
-            title = f"{slabel} Colors " + title
+        st = ICON_STYLE_SET.get(style, "Line")
+        theme = slabel if season else info["theme"].title()
+        names = T(_extra_motifs(theme, motifs, 4)) or T(motifs[:4])
+        stroke = "Outlined" if info.get("icon_ready") else "Editable Stroke"
+        title = f"{theme} Icon Set, {n} {st} Icons of {_join(names)}, {stroke} Vector Symbols for Web, Mobile App and UI"
+        short = _fit([f"{theme} {st} Icon Set with {_join(names[:3])}", f"{theme} {st} Icon Set with {_join(names[:2])}",
+                      f"{n} {theme} {st} Icons Set", f"{theme} Icon Set"])
+        desc = f"Set of {n} {theme.lower()} icons in {st.lower()} style, including {_join(motifs[:5])}. {stroke} vector symbols for web, mobile apps, UI and infographics."
+    elif kind == "background":
+        abstract = not info.get("themed")
+        ex = _extra_motifs(core, motifs, 2, skip=("copy space",))
+        withm = f" with {_join(T(ex))}" if ex else ""
+        if abstract:
+            lead = rng.choice(["Minimal", "Modern", "Elegant", "Dynamic"]) if "geometric" not in tagset else rng.choice(["Modern", "Geometric"])
+            title = f"Abstract {core} Background{with_cs(withm)}, {lead} {col_txt} Vector Design{season_cols} for {use_txt}"
+            short = _fit([f"Abstract {core} Background{with_cs(withm)}", f"Abstract {core} Background{cs_txt} in {col_txt}",
+                          f"Abstract {core} Background{cs_txt}", f"Abstract {core} Background in {col_txt}", f"Abstract {core} Background{withm}",
+                          f"Abstract {core} Background"])
+            desc = f"{lead} abstract vector background of {core.lower()}{(' with ' + _join(ex)) if ex else ''} in {_join(cnames)}{' with empty copy space for text' if cs_txt else ''}. Ideal for {use_txt.lower()}."
         else:
-            title = title.replace(" in ", f" in {slabel} ", 1) if " in " in title else f"{slabel} " + title
-    title = title_case(title).replace("Valentine'S", "Valentine's").replace(" Ui ", " UI ").replace(" Ai ", " AI ").replace("Abc ", "ABC ").replace(" Dna ", " DNA ").replace("Eid Al-adha", "Eid al-Adha").replace(" 3d ", " 3D ").replace(" 70s ", " 70s ")
-    title = re.sub(r"\b(\w+) (\w+ )?\1\b", lambda mm: mm.group(0) if mm.group(1).lower() in ("and", "of") else mm.group(1) + " " + (mm.group(2) or ""), title).replace("  ", " ")
-    if len(title) > 200:
-        title = title[:197].rsplit(" ", 1)[0]
+            lead = "Cute" if {"cute", "kids", "kawaii"} & tagset else ("Retro" if "retro" in tagset else rng.choice(["Modern", "Colorful", "Bright", "Trendy"]))
+            has_adj = bool({"cute", "retro", "colorful", "modern", "bright", "luxury", "trendy", "vintage", "kawaii"} & set(core.lower().split()))
+            if lead.lower() in core.lower().split():
+                lead = rng.choice(["Modern", "Colorful", "Bright"])
+            title = f"{core} Background{with_cs(withm)}, {lead} {col_txt} Flat Vector Illustration{season_cols} for {use_txt}"
+            sl = "" if has_adj else lead + " "
+            short = _fit([f"{sl}{core} Background{with_cs(withm)}", f"{core} Background{with_cs(withm)}",
+                          f"{sl}{core} Background{cs_txt}", f"{core} Background{cs_txt}", f"{core} Background"])
+            desc = f"{lead} flat vector {core.lower().replace(lead.lower() + ' ', '')} background{(' with ' + _join(ex)) if ex else ''} in {_join(cnames)}{' with empty copy space for text' if cs_txt else ''}. Ideal for {use_txt.lower()}."
+    else:
+        holds_text = any(w in core.lower() for w in ("badge", "label", "tag", "banner", "frame", "ribbon", "sticker", "certificate", "bubble", "emblem", "plaque"))
+        blank = "Blank " if holds_text and not core.lower().startswith("blank") else ""
+        is_set = style in ("badges", "dividers", "labels") or core.lower().endswith("s")
+        what = "Vector Set" if is_set else "Vector Design Element"
+        lead = "Elegant" if "decorative" in core.lower() else "Decorative"
+        title = f"{blank}{core} {what} in {col_txt}, {lead} Design Elements{' with Copy Space' if holds_text else ''} for {use_txt}"
+        short = _fit([f"{blank}{core} {'Set ' if is_set else ''}in {col_txt}", f"{blank}{core}{' Set' if is_set else ''}", f"{core}"])
+        desc = f"{blank}{core.lower()}{' with no text' if holds_text else ''}: flat vector design elements in {_join(cnames)}, {'ready for your own wording on' if holds_text else 'for'} {_join([u.lower() for u in uses])}."
+    if season and not seasonal_motifs and kind != "pattern" and slabel.lower() not in title.lower():
+        title = f"{slabel} " + title
+        short = _fit([f"{slabel} {short}", short])
 
-    # ---- keywords: specific first
+    def finish(t, limit):
+        t = _fix_case(title_case(t))
+        t = _dedupe_words(t)
+        t = t.replace(" ,", ",").replace(",,", ",")
+        if len(t) > limit:
+            t = t[:limit - 3].rsplit(" ", 1)[0].rstrip(",")
+        return t
+    title = finish(title, 200)
+    short = finish(short, 200)
+    desc = re.sub(r"\b(\w+) \1\b", r"\1", desc)
+    desc = re.sub(r"\bai\b", "AI", re.sub(r"\b3d\b", "3D", desc))
+    if slabel:
+        desc = re.sub(re.escape(slabel), slabel, desc, flags=re.I)
+    desc = desc[:1].upper() + desc[1:]
+
+    # ---- keywords: most specific first (Adobe weighs the first 10 most)
     ordered = []
     skw = []
     if season:
@@ -148,23 +322,36 @@ def build(info, rng):
         skw = SEASONS[season]["keywords"]
         if not seasonal_motifs:   # colors only: don't claim seasonal motifs that aren't drawn
             skw = [skw[0], "seasonal", f"{skw[0]} colors"]
-    ordered += motifs[:4] + skw[:4] + motifs[4:] + skw[4:]
-    ordered += [subject.lower()]
-    if kind == "pattern":
-        ordered += [f"{m} pattern" for m in motifs[:2]] + ["seamless pattern"]
-    if kind == "background" and not info.get("themed"):
-        ordered += ["abstract background"]
-    if kind == "icons":
-        ordered += [f"{info['theme']} icons", "line icons", "outline icons"]
-    ordered += info.get("tags", [])
-    ordered += cnames + ([bgname] if bgname else [])
-    generic = [g for g in GENERIC[kind] if not (info.get("themed") and g == "abstract")]
-    rng.shuffle(generic)
-    # keep a few must-haves early
-    must = {"background": ["background", "vector", "flat" if info.get("themed") else "abstract"], "pattern": ["seamless", "pattern", "vector"],
-            "icons": ["icon", "icon set", "vector"], "ornament": ["vector", "design element", "isolated"],
+    subj_kw = core.lower()
+    ordered += motifs[:4] + ([subj_kw] if len(subj_kw.split()) <= 3 else []) + skw[:4]
+    must = {"background": ["background", "vector", "flat" if info.get("themed") else "abstract background"],
+            "pattern": ["seamless pattern", "vector", "pattern"],
+            "icons": ["icon", "icon set" if not info.get("single") else "symbol", "vector"],
+            "ornament": ["vector", "design element", "isolated"],
             "infographic": ["infographic", "template", "diagram"]}[kind]
-    ordered = ordered[:8] + must + ordered[8:] + generic
+    if style == "festive" and skw:
+        must = ["background", "vector", f"{skw[0]} background"]
+    ordered += must
+    if kind == "pattern":
+        ordered += [f"{m} pattern" for m in motifs[:2] if len(m.split()) <= 2]
+    if kind == "icons":
+        th = (slabel or info.get("theme", "")).lower()
+        ordered += [f"{th} icons" if not info.get("single") else f"{subj_kw.replace(' icon', '')} icon",
+                    ICON_STYLE_SET.get(style, "line").lower() + (" icons" if not info.get("single") else " icon")]
+    ordered += motifs[4:] + skw[4:]
+    ordered += tags
+    ordered += [u.lower() for u in uses]
+    if cnames:
+        noun = {"background": "background", "pattern": "pattern"}.get(kind)
+        if noun:
+            ordered += [f"{cnames[0]} {noun}"]
+    if kind != "icons":
+        ordered += cnames[:2] + ([bgname] if bgname and kind in ("background", "pattern") else [])
+    generic = [g for g in GENERIC[kind] if not (info.get("themed") and g == "abstract")]
+    if kind == "background" and not cs_txt and style != "festive":
+        generic = [g for g in generic if g != "copy space"]
+    rng.shuffle(generic)
+    ordered += generic
 
     kws, wordcount = [], {}
     for k in ordered:
@@ -172,6 +359,8 @@ def build(info, rng):
         if not k or k in kws or any(b == k or (" " in b and b in k) for b in BANNED):
             continue
         words = k.split()
+        if len(words) > 4:
+            continue
         if any(wordcount.get(w, 0) >= 3 for w in words) and len(words) > 1:
             continue
         kws.append(k)
@@ -179,6 +368,6 @@ def build(info, rng):
             wordcount[w] = wordcount.get(w, 0) + 1
     if info.get("single"):     # one icon: no set / pack / collection words
         kws = [k for k in kws if not any(w in k.split() for w in ("set", "sets", "pack", "collection", "icons"))]
-    target = rng.randint(34, 40)
+    target = rng.randint(36, 40)
     kws = kws[:target]
-    return {"title": title, "description": desc, "keywords": kws}
+    return {"title": title, "adobe_title": short, "description": desc, "keywords": kws}

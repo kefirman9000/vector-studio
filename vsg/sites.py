@@ -157,7 +157,7 @@ def csv_for(site, records):
     """(file name, header, rows) for one site's metadata spreadsheet."""
     if site == "adobe":
         return "adobe_stock.csv", ["Filename", "Title", "Keywords", "Category", "Releases"], [
-            [r["files"]["adobe"], adobe_title(r["title"]), ",".join(adobe_keywords(r["keywords"])), r["adobe_category"], ""]
+            [r["files"]["adobe"], adobe_title(r.get("adobe_title") or r["title"]), ",".join(adobe_keywords(r["keywords"])), r["adobe_category"], ""]
             for r in records if "adobe" in r["files"]]
     if site == "shutterstock":
         return "shutterstock.csv", ["Filename", "Description", "Keywords", "Categories", "Illustration", "Mature Content",

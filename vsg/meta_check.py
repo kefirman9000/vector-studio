@@ -13,15 +13,16 @@ def clean_keywords(text):
     return out
 
 
-def check(title, keywords):
+def check(title, keywords, short=""):
     """[(level, message)] where level is 'bad' or 'warn'."""
     msgs = []
     if not title.strip():
         msgs.append(("bad", "Title is empty."))
-    at = adobe_title(title)
+    src = short.strip() or title
+    at = adobe_title(src)
     if len(title) > 200:
         msgs.append(("bad", f"Title is {len(title)} characters; keep it under 200."))
-    if "," in title or len(title) > 70:
+    if "," in src or len(src) > 70:
         msgs.append(("warn", f"Adobe's CSV will use: \"{at}\" ({len(at)}/70, no commas)."))
     if re.search(r"[^\x20-\x7E]", title):
         msgs.append(("warn", "Title has special characters; they'll be made plain for Shutterstock and Adobe."))

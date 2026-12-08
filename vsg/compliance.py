@@ -137,7 +137,7 @@ def check_site(site, doc, info, meta, path):
     if site == "shutterstock" and len(kws) < 7:
         problems.append("fewer than 7 keywords")
     if site == "adobe":
-        t = adobe_title(meta["title"])
+        t = adobe_title(meta.get("adobe_title") or meta["title"])
         if not t or len(t) > 70 or "," in t:
             problems.append("Adobe title doesn't fit 70 characters without commas")
         if len(kws) < 25:

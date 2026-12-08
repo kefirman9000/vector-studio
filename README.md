@@ -15,6 +15,18 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.15
+
+- Fuller, better titles and keywords for every design. Titles now name the subject, what is pictured, the main
+  colors and what buyers can use it for ("…for Kids Room Decor, Nursery and Flyer").
+- Adobe Stock gets its own short title written to fit 70 characters (no more titles cut off mid-phrase); the
+  full title (up to 200 characters) goes to Shutterstock, Depositphotos, 123RF and the others. Both can be
+  edited in the metadata editor.
+- Keywords lead with what is in the picture, then use cases ("wrapping paper", "website header"), a color +
+  subject keyword ("pink background"), and drop weak filler words.
+- Icon sets no longer pad with unrelated icons (a 16-icon cybersecurity set used to borrow an airplane).
+- Zebra and herringbone patterns redrawn.
+
 ## New in 1.14
 
 - Eleven new seamless patterns: checkerboard (straight or diamond), wavy retro checkerboard, houndstooth,
