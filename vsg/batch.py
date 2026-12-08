@@ -8,7 +8,7 @@ import random
 import re
 import shutil
 
-from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render
 
 CATEGORIES = {
@@ -42,6 +42,7 @@ CATEGORIES = {
     "Seamless patterns": ("pattern", patterns),
     "Icon sets": ("icons", icons),
     "Badges, frames, dividers": ("ornament", ornaments),
+    "Collections & stickers": ("ornament", objects),
 }
 
 # Every preset is 15-65 MP and inside Adobe's per-category side limits.
@@ -461,11 +462,11 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         write_files(doc, meta, base)
         history.append(c["sig"])
         made = 1
-        if split_icons and info.get("kind") == "icons":
+        if split_icons and (info.get("kind") == "icons" or hasattr(mod, "singles")):
             from .icons import single_icons
             token = params.use(rp)
             try:
-                singles = single_icons(info)
+                singles = single_icons(info) if info.get("kind") == "icons" else mod.singles(info)
             finally:
                 params.reset(token)
             for k, (sdoc, sinfo) in enumerate(singles):
@@ -613,3 +614,32 @@ def pick_today(batch_folder, k=20, progress=None):
         f"({len(set(r['style'] for r in chosen))} styles, {len(set(r['palette'] for r in chosen))} palettes). "
         f"{left} left for later days.", folder=dest)
     return dest, chosen
+
+
+def plan_mixed(count, mood="random", season=None, seed=None, check_history=True, out_root="output", progress=None,
+               should_stop=lambda: False, rp=None, mix=False, cats=None):
+    """Candidates from random categories (each in its first size preset), for "Anything" batches."""
+    cats = cats or list(CATEGORIES)
+    r = random.Random(seed)
+    picks = {}
+    for _ in range(count):
+        c = r.choice(cats)
+        picks[c] = picks.get(c, 0) + 1
+    cands = []
+    for cat, k in picks.items():
+        if should_stop():
+            break
+        kind = CATEGORIES[cat][0]
+        W, H = SIZES[kind][0][1:]
+        cands += plan(cat, None, k, W, H, mood, season, r.randrange(10 ** 9), True, check_history, out_root, progress,
+                      should_stop, rp=rp, mix=mix)
+    r.shuffle(cands)
+    return cands
+
+
+def run_mixed(count, mood="random", fmt="eps", out_root="output", embed_xmp=True, seed=None, progress=None,
+              should_stop=lambda: False, check_history=True, season=None, sites=("adobe",), rp=None, split_icons=False,
+              swatches=False, formats=None, mix=False, cats=None):
+    cands = plan_mixed(count, mood, season, seed, check_history, out_root, progress, should_stop, rp, mix, cats)
+    return export(cands, fmt, out_root, embed_xmp, progress, should_stop, check_history, sites, split_icons, swatches, formats)
+

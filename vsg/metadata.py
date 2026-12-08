@@ -34,6 +34,9 @@ GENERIC = {
     "calendar": ["calendar", "planner", "template", "printable", "schedule", "organizer", "date", "days", "month",
                  "week", "year", "agenda", "office", "desk calendar", "wall calendar", "event", "reminder", "time",
                  "vector", "design", "layout", "print", "page", "grid", "plan", "diary", "numbers", "simple"],
+    "object": ["vector", "illustration", "isolated", "clip art", "icon", "object", "flat design", "graphic", "element",
+               "cartoon", "set", "collection", "simple", "colorful", "design", "web", "infographic", "sign", "symbol",
+               "drawing", "isolated on white", "app", "editable", "print", "sticker", "modern", "cute"],
     "planner": ["planner", "printable", "template", "organizer", "checklist", "list", "page", "worksheet", "journal",
                 "productivity", "notes", "schedule", "routine", "goals", "self care", "minimalist", "a4", "letter size",
                 "stationery", "notebook", "bullet journal", "organization", "home", "office", "vector", "layout", "print", "design"],
@@ -52,6 +55,7 @@ USES = {
     "ornament": ["Labels", "Stickers", "Invitations", "Certificates", "Greeting Cards", "Packaging"],
     "calendar": ["Office", "Home", "School", "Printing", "Planning"],
     "planner": ["Home", "Office", "Printing", "Bullet Journal", "Students", "Family"],
+    "object": ["Web", "Infographics", "Apps", "Print", "Presentations", "Stickers"],
 }
 USE_HINTS = [   # (whole tags / motifs / subject words, uses to put first); the best-matching row wins
     ({"subway map", "metro map", "transit lines", "public transport", "city transit", "railway", "train"}, ["Transport Infographic", "City Guide", "Travel Brochure"]),
@@ -139,7 +143,7 @@ def _uses(kind, info, rng, subject, motifs):
             first = best[1][:]
         elif "isometric" in words:
             first = rng.sample(["Landing Page", "Presentation", "Website Header", "App Onboarding Screen"], 2)
-    rest = USES["planner" if info.get("planner") else kind][:]
+    rest = USES[info.get("generic_key") or ("planner" if info.get("planner") else kind)][:]
     rng.shuffle(rest)
     out = []
     sw = {w for w in subject.lower().split() if len(w) > 3}
@@ -410,7 +414,7 @@ def build(info, rng):
             ordered += [f"{cnames[0]} {noun}"]
     if kind != "icons":
         ordered += cnames[:2] + ([bgname] if bgname and kind in ("background", "pattern") else [])
-    generic = [g for g in GENERIC["planner" if info.get("planner") else kind] if not (info.get("themed") and g == "abstract")]
+    generic = [g for g in GENERIC[info.get("generic_key") or ("planner" if info.get("planner") else kind)] if not (info.get("themed") and g == "abstract")]
     if kind == "background" and not cs_txt and style != "festive":
         generic = [g for g in generic if g != "copy space"]
     rng.shuffle(generic)

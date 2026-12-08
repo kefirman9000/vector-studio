@@ -15,6 +15,18 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.22
+
+- **Collections & stickers**, a new category: matching packs of objects (transport, packaging, home and
+  kitchen, camping, farm, emergency services, office, gardening), about 90 objects in all, drawn in one look per
+  sheet: flat, cartoon (outlined), line art or duotone. **Sticker sheets** draw the same objects as die-cut
+  stickers with white borders and a soft shadow.
+- **Every object is also saved on its own** (with "also save every icon / object as its own file", on by
+  default), each with its own title and keywords, so one sheet gives you a set plus 6-12 single items.
+- **🎲 Anything:** at the top of Simple mode's list. Each design comes from a random category, and
+  "Make a batch for me" mixes categories in one batch. In Advanced mode it's the "Random categories" box
+  under Make.
+
 ## New in 1.21
 
 - **Planners & lists**, a new category: to-do list, grocery list, habit tracker, weekly meal planner, monthly

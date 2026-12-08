@@ -6,6 +6,10 @@ from . import seasons
 
 # name, why it sells, settings
 EVERGREEN = [
+    ("Object collections", "Matching sets of transport, packaging, home, camping, farm, office and garden objects; every object also sells on its own.",
+     {"category": "Collections & stickers", "styles": ["transport", "packaging", "home", "camping", "farm", "emergency", "office", "garden"]}),
+    ("Sticker sheets", "Die-cut sticker sheets sell for print on demand, planners and digital stickers.",
+     {"category": "Collections & stickers", "styles": ["stickers"]}),
     ("Printable planners and lists", "To-do lists, grocery lists, habit trackers and meal planners sell all year and peak in January and August.",
      {"category": "Planners & lists", "styles": ["todo", "grocery", "habit", "meal", "budget", "daily", "weekly"]}),
     ("Trackers and logs", "Reading logs, water and workout trackers are bought for bullet journals and printable bundles.",

@@ -15,7 +15,9 @@ from vsg import batch, params, seasons, compliance, palettes
 from vsg import sites as SITES
 from vsg.export import render
 
+ANYTHING = "Anything"
 PICKS = [
+    ("🎲", "Anything", ANYTHING),
     ("🌈", "Backgrounds", "Abstract backgrounds"),
     ("💻", "Tech", "Tech & digital"),
     ("💰", "Finance", "Finance & business"),
@@ -46,6 +48,7 @@ PICKS = [
     ("🏅", "Badges", "Badges, frames, dividers"),
     ("📅", "Calendars", "Calendars"),
     ("📝", "Planners", "Planners & lists"),
+    ("📦", "Collections", "Collections & stickers"),
 ]
 NO_HOLIDAY = "No holiday"
 RANDOM_HOLIDAY = "🎲 Random holiday"
@@ -70,7 +73,7 @@ class SimpleMode:
         self.s_gen = 0
         self.s_hist = []           # designs shown, for ◀ Back
         self.s_cat = tk.StringVar(value=self.ui.get("simple_cat", "Abstract backgrounds"))
-        if self.s_cat.get() not in batch.CATEGORIES:
+        if self.s_cat.get() not in batch.CATEGORIES and self.s_cat.get() != ANYTHING:
             self.s_cat.set("Abstract backgrounds")
         self.s_holiday = tk.StringVar(value=NO_HOLIDAY)
         self.s_auto_n = tk.StringVar(value="20")
@@ -289,7 +292,7 @@ class SimpleMode:
             self.simple_frame.pack_forget()
             self.adv_frame.pack(fill="both", expand=True)
             self._simple_bind(False)
-            if self.s_cat.get() != self.cat.get():
+            if self.s_cat.get() in batch.CATEGORIES and self.s_cat.get() != self.cat.get():
                 self.cat.set(self.s_cat.get())
                 self._on_category()
 
@@ -312,9 +315,22 @@ class SimpleMode:
     def _simple_cat_options(self):
         """Refill the style and shape lists and show the options that only some categories have."""
         cat = self.s_cat.get()
-        kind, mod = self._simple_mod()
         emo, name = next(((e, n) for e, n, c in PICKS if c == cat), ("", cat))
         self.s_head.configure(text=f"{emo}  {cat}")
+        if cat == ANYTHING:        # a random category for every design: only the shared options apply
+            self.s_head_hint.configure(text=f"a random one of {len(batch.CATEGORIES)} categories each time")
+            self._s_style_keys = {ANY_STYLE: None}
+            self.s_style_cb.configure(values=[ANY_STYLE])
+            self._s_busy_opts = True
+            self.s_style.set(ANY_STYLE)
+            self._s_sizes = {"Auto (each category's own)": None}
+            self.s_size_cb.configure(values=list(self._s_sizes))
+            self.s_size.set(next(iter(self._s_sizes)))
+            self._s_busy_opts = False
+            for w in self.s_extra.winfo_children():
+                w.destroy()
+            return
+        kind, mod = self._simple_mod()
         n = len([k for k in mod.STYLES if k != "festive"])
         self.s_head_hint.configure(text=f"{n} styles")
         self._s_style_keys = {ANY_STYLE: None}
@@ -376,7 +392,7 @@ class SimpleMode:
         c = self.s_cur
         if what == "style":
             return self._simple_next()
-        s = self._simple_settings(mix=c["s"].get("mix"))
+        s = self._simple_settings(mix=c["s"].get("mix"), cat=c["s"]["category"])
         if c["style"] not in s["styles"] and c["style"] != "festive" or (c["style"] == "festive" and not s["season"]):
             return self._simple_next()
         cs = c["s"]["params"].get("color_seed") or 0
@@ -391,9 +407,12 @@ class SimpleMode:
         return {k: v for k, v in full.items() if d.get(k) != v}
 
     # ------------------------------------------------------------- designs
-    def _simple_settings(self, mix=None):
-        """Safe defaults plus whatever the options bar says. mix: the 'Mix it up' knobs to use."""
-        cat = self.s_cat.get()
+    def _simple_settings(self, mix=None, cat=None):
+        """Safe defaults plus whatever the options bar says. mix: the 'Mix it up' knobs to use.
+        cat: draw from this category (Anything picks a random one unless given)."""
+        cat = cat or self.s_cat.get()
+        if cat == ANYTHING:
+            cat = random.choice(list(batch.CATEGORIES))
         kind, mod = batch.CATEGORIES[cat]
         hol = self.s_holiday.get()
         season = "random" if hol == RANDOM_HOLIDAY else next((k for k, s in seasons.SEASONS.items() if s["label"] == hol), None)
@@ -401,7 +420,7 @@ class SimpleMode:
         pick = getattr(self, "_s_style_keys", {}).get(self.s_style.get())
         if pick:
             styles = [pick]
-        W, H = getattr(self, "_s_sizes", {}).get(self.s_size.get()) or batch.SIZES[kind][0][1:]
+        W, H = (getattr(self, "_s_sizes", {}).get(self.s_size.get()) if self.s_cat.get() != ANYTHING else None) or batch.SIZES[kind][0][1:]
         base = self.settings()
         rp = params.RenderParams()
         place = self.s_place.get()
@@ -648,6 +667,8 @@ class SimpleMode:
             self.s_status.configure(text=f"Saving {len(cands)} designs…")
 
     def _simple_auto(self):
+        if self.s_cat.get() == ANYTHING:
+            return self._simple_auto_mixed()
         s = self._simple_settings()
         s["count"] = int(self.s_auto_n.get() or 20)
         s["mix_it_up"] = self.s_mixit.get()
@@ -659,6 +680,24 @@ class SimpleMode:
         self._s_saving = -1
         if self._run_bg(lambda: self._run_settings(s), "Making designs…"):
             self.s_status.configure(text=f"Making {s['count']} {s['category'].lower()}… you can keep browsing meanwhile.")
+
+    def _simple_auto_mixed(self):
+        """'Anything': a batch drawn from random categories."""
+        s = self._simple_settings()
+        n = int(self.s_auto_n.get() or 20)
+        if not s["sites"]:
+            messagebox.showinfo("Vector Studio", "Tick at least one site you sell on.")
+            return
+        os.makedirs(s["out"], exist_ok=True)
+        self.s_pb["maximum"], self.s_pb["value"] = n, 0
+        self._s_saving = -1
+        rp = params.RenderParams.from_dict(s["params"])
+        rp.place = ""
+        mix = self.s_mixit.get()
+        if self._run_bg(lambda: batch.run_mixed(n, s["mood"], s["fmt"], s["out"], True, None, self._progress, self.stop_flag.is_set,
+                                                s["dedupe"], s["season"], s["sites"], rp, s["split_icons"], False, s["formats"], mix),
+                        "Making designs…"):
+            self.s_status.configure(text=f"Making {n} designs from random categories… you can keep browsing meanwhile.")
 
     def _simple_done(self):
         """Called when a save/auto run finishes."""

@@ -130,6 +130,7 @@ class App(SimpleMode, tk.Tk):
         self.embed = tk.BooleanVar(value=True)
         self.spread = tk.BooleanVar(value=True)
         self.mix_it_up = tk.BooleanVar(value=self.ui.get("mix_it_up", True))
+        self.random_cats = tk.BooleanVar(value=False)
         self.dedupe = tk.BooleanVar(value=True)
         self.split_icons = tk.BooleanVar(value=True)
         self.swatches = tk.BooleanVar(value=False)
@@ -630,8 +631,10 @@ class App(SimpleMode, tk.Tk):
         ttk.Checkbutton(f, text="Spread styles and palettes evenly", variable=self.spread).pack(anchor="w")
         ttk.Checkbutton(f, text="🎲 Mix it up: vary size, detail, layout and background per design (only settings left at default)",
                         variable=self.mix_it_up, command=lambda: self.ui.__setitem__("mix_it_up", self.mix_it_up.get())).pack(anchor="w")
+        ttk.Checkbutton(f, text="🎲 Random categories: each design from a random category (ignores What to make and Styles)",
+                        variable=self.random_cats).pack(anchor="w")
         ttk.Checkbutton(f, text="Skip near-duplicates (incl. past batches)", variable=self.dedupe).pack(anchor="w")
-        ttk.Checkbutton(f, text="Icon sets: also save every icon as its own file", variable=self.split_icons).pack(anchor="w")
+        ttk.Checkbutton(f, text="Icon sets and collections: also save every icon / object as its own file", variable=self.split_icons).pack(anchor="w")
         ttk.Label(f, text="Single icons are sold separately (more files from each sheet).", style="Hint.TLabel").pack(anchor="w")
         ttk.Checkbutton(f, text="Patterns: save a single repeat tile in 'extras'", variable=self.swatches).pack(anchor="w")
         ttk.Label(f, text="For Etsy / Creative Market or your swatch library - not for the stock sites.", style="Hint.TLabel").pack(anchor="w")
@@ -940,7 +943,7 @@ class App(SimpleMode, tk.Tk):
                 "season": SEASON_LABELS.get(self.season.get()), "season_label": self.season.get() if self.season.get() != NO_SEASON else "",
                 "mood": self.mood.get(), "count": n, "W": W, "H": H, "params": self._rp().to_dict(),
                 "sites": [s for s, v in self.site_vars.items() if v.get()] or ["adobe"], "fmt": self.fmt.get(),
-                "embed": self.embed.get(), "spread": self.spread.get(), "dedupe": self.dedupe.get(), "mix_it_up": self.mix_it_up.get(),
+                "embed": self.embed.get(), "spread": self.spread.get(), "dedupe": self.dedupe.get(), "mix_it_up": self.mix_it_up.get(), "random_cats": self.random_cats.get(),
                 "split_icons": self.split_icons.get(), "swatches": self.swatches.get(), "formats": self.formats(),
                 "out": self.out.get().strip() or default_out(), "seed": int(seed) if seed.isdigit() else None}
 
@@ -1448,6 +1451,11 @@ class App(SimpleMode, tk.Tk):
         self.nb.select(self.tab_review)
         self.pb["maximum"], self.pb["value"] = s["count"], 0
         self._log(f"Making {s['count']} candidates: {s['category']} ({s['season_label'] or 'evergreen'})...")
+        if s.get("random_cats"):
+            self._run_bg(lambda: batch.plan_mixed(s["count"], s["mood"], s["season"], s["seed"], s["dedupe"], s["out"], self._progress,
+                                                  self.stop_flag.is_set, rp=s["params"], mix=s.get("mix_it_up", False)), "Making candidates...")
+            self._pending_export = s
+            return
         self._run_bg(lambda: batch.plan(s["category"], s["styles"], s["count"], s["W"], s["H"], s["mood"], s["season"],
                                         s["seed"], s["spread"], s["dedupe"], s["out"], self._progress, self.stop_flag.is_set,
                                         rp=s["params"], mix=s.get("mix_it_up", False)), "Making candidates...")
@@ -1474,6 +1482,10 @@ class App(SimpleMode, tk.Tk):
         self._run_bg(lambda: self._run_settings(s), "Generating...")
 
     def _run_settings(self, s):
+        if s.get("random_cats"):
+            return batch.run_mixed(s["count"], s["mood"], s["fmt"], s["out"], s["embed"], s["seed"], self._progress, self.stop_flag.is_set,
+                                   s["dedupe"], s["season"], s["sites"], params.RenderParams.from_dict(s["params"]),
+                                   s.get("split_icons", True), s.get("swatches", False), s.get("formats"), s.get("mix_it_up", False))
         return batch.run(s["category"], s["styles"], s["count"], s["W"], s["H"], s["mood"], s["fmt"], s["out"], s["embed"],
                          s["seed"], self._progress, self.stop_flag.is_set, s["dedupe"], s["season"], s["spread"],
                          s["sites"], s["params"], s.get("split_icons", True), s.get("swatches", False), s.get("formats"),
