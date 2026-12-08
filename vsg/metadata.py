@@ -97,6 +97,10 @@ def build(info, rng):
         lead = rng.choice(["Seamless", "Seamless Repeating", "Cute Seamless", "Modern Seamless"])
         title = f"{lead} {subject} Pattern on {bgname.title()} Background, Vector Illustration"
         desc = f"Seamless repeating vector pattern of {', '.join(motifs[:3])} in {_join(cnames)} on a {bgname} background, ready for fabric, wrapping paper and surface design."
+    elif kind == "icons" and info.get("single"):
+        st = {"line": "Line", "circle": "Circle", "square": "Rounded Square", "duotone": "Duotone", "ring": "Ring Outline"}[info["style"]]
+        title = f"{subject.replace(' Icon', '')} {st} Icon, Simple Vector Symbol for Web and App"
+        desc = f"Single {subject.lower()} in {st.lower()} style, {', '.join(motifs[:2])}, outlined shapes on a transparent background."
     elif kind == "icons":
         n = info.get("count", 9)
         st = {"line": "Line", "circle": "Circle Line", "square": "Rounded Square Line", "duotone": "Duotone Line",
@@ -114,7 +118,8 @@ def build(info, rng):
             title = f"{slabel} Colors " + title
         else:
             title = title.replace(" in ", f" in {slabel} ", 1) if " in " in title else f"{slabel} " + title
-    title = title_case(title).replace("Valentine'S", "Valentine's")
+    title = title_case(title).replace("Valentine'S", "Valentine's").replace(" Ui ", " UI ").replace(" Ai ", " AI ")
+    title = re.sub(r"\b(\w+) (\w+ )?\1\b", lambda mm: mm.group(0) if mm.group(1).lower() in ("and", "of") else mm.group(1) + " " + (mm.group(2) or ""), title).replace("  ", " ")
     if len(title) > 200:
         title = title[:197].rsplit(" ", 1)[0]
 
@@ -155,6 +160,8 @@ def build(info, rng):
         kws.append(k)
         for w in words:
             wordcount[w] = wordcount.get(w, 0) + 1
+    if info.get("single"):     # one icon: no set / pack / collection words
+        kws = [k for k in kws if not any(w in k.split() for w in ("set", "sets", "pack", "collection", "icons"))]
     target = rng.randint(34, 40)
     kws = kws[:target]
     return {"title": title, "description": desc, "keywords": kws}

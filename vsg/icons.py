@@ -144,7 +144,10 @@ ICONS = {
     "ball": ["ball", "sport"], "stopwatch": ["stopwatch", "timer"], "building": ["building", "office"],
     "sofa": ["sofa", "living room"], "bed": ["bed", "bedroom"], "door": ["door", "entrance"],
     "headphones": ["headphones", "audio"], "mic": ["microphone", "podcast"], "play": ["play button", "video"],
-    "volume": ["speaker", "sound"], "fingerprint": ["fingerprint", "biometric"], "nodes": ["network", "connections"],
+    "volume": ["speaker", "sound"], "arrowright": ["arrow right", "next"], "arrowup": ["arrow up right", "external link"],
+    "refresh": ["refresh", "reload"], "undo": ["undo", "back"], "cursor": ["cursor", "pointer"], "menu": ["menu", "hamburger menu"],
+    "close": ["close", "cancel"], "plus": ["plus", "add"], "share": ["share", "send"], "filter": ["filter", "funnel"],
+    "grid": ["grid view", "layout"], "bookmark": ["bookmark", "save"], "fingerprint": ["fingerprint", "biometric"], "nodes": ["network", "connections"],
 }
 
 
@@ -281,6 +284,19 @@ def icon(name):
         "mic": [R(9, 3, 6, 11, 3), L("M5.5 11 C5.5 14.6 8.4 17.5 12 17.5 C15.6 17.5 18.5 14.6 18.5 11"), L("M12 17.5 V21"), L("M9 21 H15")],
         "play": [C(12, 12, 9), L("M10 8.5 L15.5 12 L10 15.5 Z")],
         "volume": [L("M4 9.5 H7.5 L12 5.5 V18.5 L7.5 14.5 H4 Z"), L("M15.5 9 C16.5 10 16.5 14 15.5 15"), L("M18 6.5 C20.5 9 20.5 15 18 17.5")],
+        "arrowright": [L("M4 12 H20"), L("M14 6 L20 12 L14 18")],
+        "arrowup": [L("M7 17 L17 7"), L("M9 7 H17 V15")],
+        "refresh": [L("M19.5 12 C19.5 16.1 16.1 19.5 12 19.5 C9.3 19.5 7 18.1 5.6 16"), L("M4.5 12 C4.5 7.9 7.9 4.5 12 4.5 C14.7 4.5 17 5.9 18.4 8"),
+                    L("M18.5 4 V8.3 H14.2"), L("M5.5 20 V15.7 H9.8")],
+        "undo": [L("M9 6 L4 11 L9 16"), L("M4 11 H14 C17.3 11 20 13.7 20 17 V19")],
+        "cursor": [L("M5 3.5 L18.5 12 L12.3 13.4 L9.4 19.5 Z")],
+        "menu": [L("M4 6.5 H20"), L("M4 12 H20"), L("M4 17.5 H20")],
+        "close": [L("M6 6 L18 18"), L("M18 6 L6 18")],
+        "plus": [C(12, 12, 9), L("M12 7.5 V16.5"), L("M7.5 12 H16.5")],
+        "share": [C(17.5, 5.5, 2.5), C(6.5, 12, 2.5), C(17.5, 18.5, 2.5), L("M8.7 10.8 L15.3 6.7"), L("M8.7 13.2 L15.3 17.3")],
+        "filter": [L("M3.5 5 H20.5 L14 12.5 V19 L10 21 V12.5 Z")],
+        "grid": [R(4, 4, 7, 7, 1.2), R(13, 4, 7, 7, 1.2), R(4, 13, 7, 7, 1.2), R(13, 13, 7, 7, 1.2)],
+        "bookmark": [L("M6.5 3.5 H17.5 V20.5 L12 16.5 L6.5 20.5 Z")],
         "car": [L("M3 16.5 V12 L5 7 C5.3 6.4 5.9 6 6.6 6 H17.4 C18.1 6 18.7 6.4 19 7 L21 12 V16.5 Z"), L("M3 12 H21"),
                 C(7, 16.5, 2, True), C(17, 16.5, 2, True)],
     }
@@ -300,6 +316,7 @@ THEMES = {
     "education": ["book", "gradcap", "pencil", "bulb", "globe", "calendar", "file", "chart", "clock", "laptop", "target", "chat"],
     "finance": ["wallet", "coins", "card", "trend", "bank", "percent", "chart", "briefcase", "tag", "shield", "target", "calendar"],
     "ai and data": ["chip", "server", "database", "robot", "cloudup", "nodes", "code", "lock", "fingerprint", "chart", "gear", "bulb"],
+    "arrows and ui": ["arrowright", "arrowup", "refresh", "undo", "cursor", "menu", "close", "plus", "share", "filter", "grid", "bookmark"],
     "sports": ["trophy", "medal", "ball", "stopwatch", "dumbbell", "flag", "target", "pulse", "user"],
     "real estate": ["home", "building", "key", "sofa", "bed", "door", "pin", "tag", "calendar"],
     "music and media": ["music", "headphones", "mic", "play", "volume", "camera", "monitor", "heart", "star"],
@@ -322,6 +339,41 @@ def _grid(n):
     cols = math.ceil(math.sqrt(n))
     rows = math.ceil(n / cols)
     return cols, rows
+
+
+def _draw_icon(doc, name, style, idx, cx, cy, cell, icon_size, ink, acc, bg, dark_bg):
+    s = icon_size / 24
+    tx, ty = cx - 12 * s, cy - 12 * s
+    sw = 1.6 if style != "duotone" else 1.7
+    line_col, knob_fill = ink, bg
+    if style in ("circle", "square"):
+        box = acc[idx % len(acc)]
+        r = cell * 0.4
+        shape = circle(cx, cy, r) if style == "circle" else rounded_rect(cx - r, cy - r, 2 * r, 2 * r, r * 0.35)
+        doc.add("Containers", Shape(shape, fill=box))
+        line_col = bg if contrast(bg, box) >= contrast(ink, box) else ink
+        knob_fill = box
+    if style == "ring":
+        a = acc[idx % len(acc)]
+        doc.add("Containers", Shape(circle(cx, cy, cell * 0.4), stroke=a, width=sw * s * 0.8))
+    if style == "duotone":
+        a = acc[idx % len(acc)]
+        soft = shade(a, 0.55) if not dark_bg else shade(a, -0.4)
+        doc.add("Accents", Shape(circle(cx + 3 * s, cy + 3 * s, 7.5 * s), fill=soft))
+        knob_fill = bg
+    for role, p in icon(name):
+        p2 = p.scale(s).translate(tx, ty)
+        if role == "knob":
+            doc.add("Icons", Shape(p2, fill=knob_fill, stroke=line_col, width=sw * s))
+        else:
+            doc.add("Icons", Shape(p2, stroke=line_col, width=sw * s))
+
+
+def _icon_words(n):
+    if n.startswith("m:"):
+        from .seasons import MOTIF_BY_NAME
+        return [MOTIF_BY_NAME[n[2:]](0)[1]]
+    return ICONS[n][:]
 
 
 def icon_sheet(rng, W, H, pal, style=None):
@@ -353,49 +405,43 @@ def icon_sheet(rng, W, H, pal, style=None):
     oy = (H - cell * rows) / 2
     bg = pal.bg
     ink = pal.ink()
+    if get().icon_ready:         # transparent icons are seen on white: keep lines readable
+        while contrast(ink, "#FFFFFF") < 4.5:
+            ink = shade(ink, -0.25)
     acc = [c for c in pal.colors if contrast(c, bg) > 1.6] or [ink]
     doc = Doc(W, H, bg)
     icon_size = min(cell * 0.92, S(cell * (0.5 if style in ("circle", "square", "ring") else 0.62)))
-    sw = 1.6 if style != "duotone" else 1.7
     for idx, name in enumerate(names):
-        cx = ox + (idx % cols + 0.5) * cell
-        cy = oy + (idx // cols + 0.5) * cell
-        s = icon_size / 24
-        tx, ty = cx - 12 * s, cy - 12 * s
-        line_col, knob_fill = ink, bg
-        if style in ("circle", "square"):
-            box = acc[idx % len(acc)]
-            r = cell * 0.4
-            shape = circle(cx, cy, r) if style == "circle" else rounded_rect(cx - r, cy - r, 2 * r, 2 * r, r * 0.35)
-            doc.add("Containers", Shape(shape, fill=box))
-            line_col = bg if contrast(bg, box) >= contrast(ink, box) else ink
-            knob_fill = box
-        if style == "ring":
-            a = acc[idx % len(acc)]
-            doc.add("Containers", Shape(circle(cx, cy, cell * 0.4), stroke=a, width=sw * s * 0.8))
-        if style == "duotone":
-            a = acc[idx % len(acc)]
-            soft = shade(a, 0.55) if not pal.dark_bg else shade(a, -0.4)
-            doc.add("Accents", Shape(circle(cx + 3 * s, cy + 3 * s, 7.5 * s), fill=soft))
-            knob_fill = bg
-        for role, p in icon(name):
-            p2 = p.scale(s).translate(tx, ty)
-            if role == "knob":
-                doc.add("Icons", Shape(p2, fill=knob_fill, stroke=line_col, width=sw * s))
-            else:
-                doc.add("Icons", Shape(p2, stroke=line_col, width=sw * s))
+        _draw_icon(doc, name, style, idx, ox + (idx % cols + 0.5) * cell, oy + (idx // cols + 0.5) * cell, cell, icon_size,
+                   ink, acc, bg, pal.dark_bg)
     motifs = []
     for n in names:
-        if n.startswith("m:"):
-            from .seasons import MOTIF_BY_NAME
-            motifs.append(MOTIF_BY_NAME[n[2:]](0)[1])
-        else:
-            motifs.extend(ICONS[n][:1])
+        motifs.extend(_icon_words(n)[:1])
+    ready = get().icon_ready
     info = {"kind": "icons", "style": style, "subject": f"{theme.title()} Icon Set", "theme": theme,
-            "motifs": motifs, "count": len(names),
-            "tags": ["line icons", "outline", "editable stroke", "ui icons", "web icons"],
-            "colors": [ink] + acc[:2], "bg": bg, "size_class": "design_elements"}
+            "motifs": motifs, "count": len(names), "names": names, "ink": ink, "acc": acc, "dark_bg": pal.dark_bg,
+            "tags": ["line icons", "outline", "outlined icons" if ready else "editable stroke", "ui icons", "web icons"],
+            "colors": [ink] + acc[:2], "bg": bg, "size_class": "design_elements", "icon_ready": ready}
     return doc, info
+
+
+def single_icons(info, size=4000):
+    """One document per icon of a sheet: same style and colors, centered on a large square artboard."""
+    out = []
+    style = info["style"]
+    for idx, name in enumerate(info.get("names", [])):
+        doc = Doc(size, size, info["bg"])
+        cell = size * 0.82
+        icon_size = min(cell * 0.92, S(cell * (0.5 if style in ("circle", "square", "ring") else 0.62)))
+        _draw_icon(doc, name, style, idx, size / 2, size / 2, cell, icon_size, info["ink"], info["acc"], info["bg"],
+                   info.get("dark_bg", False))
+        words = _icon_words(name)
+        out.append((doc, {"kind": "icons", "single": True, "style": style, "name": name, "theme": info["theme"],
+                          "subject": words[0].title() + " Icon", "motifs": words, "count": 1,
+                          "tags": ["icon", "symbol", "sign", "pictogram", info["theme"]] + info["tags"][:3],
+                          "colors": info["colors"], "bg": info["bg"], "size_class": "design_elements",
+                          "icon_ready": info.get("icon_ready")}))
+    return out
 
 
 GENERATORS = {k: (lambda st: (lambda rng, W, H, pal: icon_sheet(rng, W, H, pal, st)))(k) for k in STYLES}

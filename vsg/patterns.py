@@ -29,6 +29,7 @@ STYLES = {
     "memphis": "Memphis shapes",
     "boho": "Boho shapes",
     "argyle": "Argyle",
+    "animals": "Cute animals",
 }
 
 
@@ -612,5 +613,30 @@ def argyle(rng, W, H, pal):
                       ["classic", "preppy", "plaid", "textile"], [c1, c2, c3], pal.bg, reps)
 
 
-GENERATORS = {"memphis": memphis, "boho": boho, "argyle": argyle, "circuit": circuit, "gingham": gingham, "plaid": plaid, "stripes": stripes, "seigaiha": seigaiha, "scatter": scatter, "floral": floral, "polka": polka, "chevron": chevron, "scales": scales,
+def animals(rng, W, H, pal):
+    from .animals import ANIMALS
+    from .seasons import context, paint
+    T, rx, ry, reps = _setup(rng, W, H)
+    pick = rng.sample(ANIMALS, rng.randint(3, 5))
+    ctx = context(pal, rng)
+    cols = pal.colors[:]
+    size = S(T * rng.uniform(0.16, 0.22))
+    pts = _poisson_torus(rng, T, spacing(size * 1.3), count(200, 3, 1000))
+    tile, kinds = [], []
+    for k, (x, y) in enumerate(pts):
+        fn = pick[k % len(pick)]
+        parts, kind = fn(0)
+        if kind not in kinds:
+            kinds.append(kind)
+        col = cols[k % len(cols)]
+        accent = next((c for c in cols if c != col), col)
+        from .core import mix
+        tile += paint([(r, pp.rotate(rot(rng, -0.25, 0.25), 0, 0)) for r, pp in parts], size, x, y, col, mix(accent, "#FF8FA3", 0.5), ctx)
+    doc = Doc(W, H, pal.bg)
+    _repeat(doc, "Animals", _wrap(tile, T), T, rx, ry)
+    return doc, _info("animals", "Animal Faces", kinds + ["animals", "cute animals", "kawaii"],
+                      ["kids", "baby", "nursery", "childish", "cartoon style"], cols, pal.bg, reps)
+
+
+GENERATORS = {"animals": animals, "memphis": memphis, "boho": boho, "argyle": argyle, "circuit": circuit, "gingham": gingham, "plaid": plaid, "stripes": stripes, "seigaiha": seigaiha, "scatter": scatter, "floral": floral, "polka": polka, "chevron": chevron, "scales": scales,
               "waves": wave_lines, "hexagon": hexagon, "terrazzo": terrazzo, "triangles": triangles}

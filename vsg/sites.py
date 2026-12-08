@@ -123,10 +123,14 @@ def ss_categories(info):
              "ai and data": "Technology", "mobile app": "Technology", "security": "Technology", "web essentials": "Technology",
              "food": "Food and Drink", "health": "Healthcare/Medical", "education": "Education", "travel": "Transportation",
              "nature": "Nature", "weather": "Nature", "ecommerce": "Business/Finance", "lifestyle": "Objects",
-             "sports": "Sports/Recreation", "real estate": "Buildings/Landmarks", "music and media": "Arts"}
+             "sports": "Sports/Recreation", "arrows and ui": "Signs/Symbols", "real estate": "Buildings/Landmarks", "music and media": "Arts"}
         return ["Signs/Symbols", m.get(theme, "Objects")]
     if kind == "infographic":
         return ["Business/Finance", "Signs/Symbols"]
+    if style == "mandala":
+        return ["Arts", "Abstract"]
+    if style == "floralframe":
+        return ["Arts", "Holidays"]
     return ["Signs/Symbols", "Vintage"] if style in ("badges", "badge", "labels") else ["Arts", "Vintage"]
 
 

@@ -67,7 +67,7 @@ def to_svg(doc, meta=None):
         lid = _layer_id(name)
         lines.append(f'<g id="{lid}" inkscape:groupmode="layer" inkscape:label="{escape(name)}"{clip_attr}>')
         for s in shapes:
-            attrs = [f'd="{path_d(s.path)}"', f'fill="{s.fill or "none"}"']
+            attrs = [f'd="{path_d(s.path)}"', f'fill="{s.fill or "none"}"'] + (['fill-rule="evenodd"'] if s.evenodd else [])
             if s.stroke and s.width > 0:
                 attrs.append(f'stroke="{s.stroke}" stroke-width="{_n(s.width)}" '
                              f'stroke-linecap="{s.cap}" stroke-linejoin="{s.join}"')
@@ -186,7 +186,7 @@ def to_eps(doc, meta=None, embed_xmp=True):
                 o.append(f"{_CAPS[sh.cap]} setlinecap {_JOINS[sh.join]} setlinejoin {_n(sh.width)} w")
                 o.append(f"gsave {rgb(sh.fill)} rg f grestore {rgb(sh.stroke)} rg s")
             elif sh.fill:
-                o.append(f"{rgb(sh.fill)} rg f")
+                o.append(f"{rgb(sh.fill)} rg " + ("eofill" if sh.evenodd else "f"))
             elif sh.stroke and sh.width > 0:
                 o.append(f"{_CAPS[sh.cap]} setlinecap {_JOINS[sh.join]} setlinejoin {_n(sh.width)} w")
                 o.append(f"{rgb(sh.stroke)} rg s")
@@ -262,7 +262,26 @@ def render(doc, max_side=1600, supersample=3):
     for _, shapes in doc.layers:
         for sh in shapes:
             polys = _flatten(sh.path, s, tol=0.35)
-            if sh.fill:
+            if sh.fill and sh.evenodd:
+                from PIL import ImageChops
+                pl = [p for p, _c in polys if len(p) >= 3]
+                if pl:
+                    x0 = max(0, int(min(x for p in pl for x, _ in p)) - 1)
+                    y0 = max(0, int(min(y for p in pl for _, y in p)) - 1)
+                    x1 = min(img.size[0], int(max(x for p in pl for x, _ in p)) + 2)
+                    y1 = min(img.size[1], int(max(y for p in pl for _, y in p)) + 2)
+                    if x1 > x0 and y1 > y0:
+                        mask = Image.new("1", (x1 - x0, y1 - y0), 0)
+                        for p in pl:
+                            px0, py0 = int(min(x for x, _ in p)) - x0 - 1, int(min(y for _, y in p)) - y0 - 1
+                            px1, py1 = int(max(x for x, _ in p)) - x0 + 2, int(max(y for _, y in p)) - y0 + 2
+                            px0, py0 = max(0, px0), max(0, py0)
+                            tmp = Image.new("1", (px1 - px0, py1 - py0), 0)
+                            ImageDraw.Draw(tmp).polygon([(x - x0 - px0, y - y0 - py0) for x, y in p], fill=1)
+                            region = mask.crop((px0, py0, px0 + tmp.size[0], py0 + tmp.size[1]))
+                            mask.paste(ImageChops.logical_xor(region, tmp), (px0, py0))
+                        img.paste(hex_to_rgb(sh.fill), (x0, y0, x1, y1), mask)
+            elif sh.fill:
                 col = hex_to_rgb(sh.fill)
                 for pts, _closed in polys:
                     if len(pts) >= 3:

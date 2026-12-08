@@ -15,6 +15,16 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.4
+
+- **Single icons:** every icon in a sheet is also saved as its own file, on a large square artboard with its own title and keywords. The single-icon titles and keywords leave out "set" and "pack". Adobe counts single icons as their own content type.
+- **Adobe icon style:** icons are drawn on a transparent background, with strokes outlined and shapes merged into compound paths, which is what Adobe asks for. Colors are picked to read well on white. **Outline all strokes** applies the same treatment to any design.
+- **Recolor guard:** at most 3 designs may share the same layout in a batch. Adobe accepts up to three meaningful variations and doesn't count color swaps.
+- **Results tab:** import the accepted / rejected / sales / earnings CSVs from any site to see acceptance rate, sales, earnings and the most common rejection reason for each style. Your best sellers go to the top of the Ideas tab.
+- **Swatch extras:** optionally save a single repeat tile of each pattern (SVG, EPS, JPG) for Etsy, Creative Market or your own library. These are kept out of the stock uploads because they'd count as duplicates.
+- **New subjects:** cute animal patterns (cats, bears, pandas, bunnies, foxes, owls, chicks), mandalas, floral wedding frames, and an arrows & UI icon theme (12 icons).
+- Faster previews for compound shapes; style lists switch to one column when names are long.
+
 ## New in 1.3
 
 - **Ideas tab:** one-click recipes with live thumbnails. "Coming up" lists seasonal picks from the plan-ahead calendar, soonest first; "Evergreen best sellers" covers florals, tech, infographics, icon themes, boho, Memphis, 70s arcs, landscapes, textiles, frames, labels and more. Use loads the settings; + Queue adds a job.

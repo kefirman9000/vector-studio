@@ -17,7 +17,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog, colorchooser
 
 from PIL import ImageTk
 
-from vsg import batch, palettes, updater, seasons, params, uploader, jobs, ideas, icons
+from vsg import batch, palettes, updater, seasons, params, uploader, jobs, ideas, icons, results
 from vsg import sites as SITES
 from vsg.export import render
 from vsg.version import __version__
@@ -128,6 +128,8 @@ class App(tk.Tk):
         self.embed = tk.BooleanVar(value=True)
         self.spread = tk.BooleanVar(value=True)
         self.dedupe = tk.BooleanVar(value=True)
+        self.split_icons = tk.BooleanVar(value=True)
+        self.swatches = tk.BooleanVar(value=False)
         self.auto_prev = tk.BooleanVar(value=self.ui.get("auto_preview", True))
         self.out = tk.StringVar(value=self.ui.get("out", default_out()))
         self.style_vars = {}
@@ -267,6 +269,7 @@ class App(tk.Tk):
         self._build_review(self.nb)
         self._build_queue(self.nb)
         self._build_upload(self.nb)
+        self._build_results(self.nb)
         self._build_logins(self.nb)
 
         sb = ttk.Frame(right)
@@ -422,6 +425,10 @@ class App(tk.Tk):
         self.pv["bg_color"].trace_add("write", lambda *a: self._update_swatch())
 
         self._section(f, "Clean-up")
+        ttk.Checkbutton(f, text="Adobe icon style: transparent, outlined, merged", variable=self.pv["icon_ready"]).pack(anchor="w")
+        ttk.Label(f, text="Icon sets only. Adobe asks for icons as merged shapes with outlined strokes on transparency.",
+                  style="Hint.TLabel", wraplength=340).pack(anchor="w")
+        ttk.Checkbutton(f, text="Outline all strokes (any design)", variable=self.pv["outline"]).pack(anchor="w")
         ttk.Checkbutton(f, text="Trim shapes to the artboard", variable=self.pv["trim"]).pack(anchor="w")
         ttk.Label(f, text="Vecteezy packages are always trimmed; tick to trim everything.", style="Hint.TLabel").pack(anchor="w")
         ttk.Button(f, text="Reset customization", command=self._reset_params).pack(anchor="w", pady=(12, 4))
@@ -451,6 +458,10 @@ class App(tk.Tk):
         ttk.Checkbutton(f, text="Embed title + keywords in files", variable=self.embed).pack(anchor="w")
         ttk.Checkbutton(f, text="Spread styles and palettes evenly", variable=self.spread).pack(anchor="w")
         ttk.Checkbutton(f, text="Skip near-duplicates (incl. past batches)", variable=self.dedupe).pack(anchor="w")
+        ttk.Checkbutton(f, text="Icon sets: also save every icon as its own file", variable=self.split_icons).pack(anchor="w")
+        ttk.Label(f, text="Single icons are sold separately (more files from each sheet).", style="Hint.TLabel").pack(anchor="w")
+        ttk.Checkbutton(f, text="Patterns: save a single repeat tile in 'extras'", variable=self.swatches).pack(anchor="w")
+        ttk.Label(f, text="For Etsy / Creative Market or your swatch library - not for the stock sites.", style="Hint.TLabel").pack(anchor="w")
         self._section(f, "Output folder")
         r = ttk.Frame(f)
         r.pack(fill="x")
@@ -504,6 +515,14 @@ class App(tk.Tk):
         except (tk.TclError, ValueError):
             lo, hi = seasons.LEAD_MONTHS
         self.idea_list = ideas.all_ideas(datetime.date.today().month, lo, hi)
+        best = []
+        for kind, style in results.best_styles(4):
+            cat = next((c for c, (k, mod) in batch.CATEGORIES.items() if k == kind and style in mod.STYLES), None)
+            if cat:
+                best.append(("Your best sellers", (f"More {batch.CATEGORIES[cat][1].STYLES[style]}",
+                                                   "This style sells best in your imported reports.",
+                                                   {"category": cat, "styles": [style]})))
+        self.idea_list = best + self.idea_list
         ttk.Label(self.ideas_body, text="Ideas: one click loads the settings; tune them, then Generate or Queue.",
                   style="Hint.TLabel").grid(row=0, column=0, columnspan=4, sticky="w")
         self.idea_labels = {}
@@ -648,6 +667,59 @@ class App(tk.Tk):
         self.up_txt.pack(fill="both", expand=True)
         self._refresh_upload()
 
+    def _build_results(self, nb):
+        f = ttk.Frame(nb, padding=8)
+        self.tab_results = f
+        nb.add(f, text="Results")
+        bar = ttk.Frame(f)
+        bar.pack(fill="x")
+        ttk.Button(bar, text="Import report CSV...", command=self._import_results, style="Accent.TButton").pack(side="left")
+        ttk.Button(bar, text="Clear results", command=self._clear_results).pack(side="left", padx=6)
+        ttk.Label(bar, text="Download accepted / rejected / sales / earnings reports from each site and import them here.",
+                  style="Hint.TLabel").pack(side="left", padx=8)
+        cols = ("kind", "style", "files", "accepted", "rejected", "rate", "sales", "earnings", "reason")
+        self.rtree = ttk.Treeview(f, columns=cols, show="headings")
+        for c, w in zip(cols, (110, 130, 60, 80, 80, 70, 70, 90, 360)):
+            self.rtree.heading(c, text={"rate": "Accept %", "reason": "Most common rejection"}.get(c, c.title()))
+            self.rtree.column(c, width=w, anchor="w")
+        self.rtree.pack(fill="both", expand=True, pady=8)
+        self.rsum = ttk.Label(f, text="", style="Hint.TLabel")
+        self.rsum.pack(anchor="w")
+        self._refresh_results()
+
+    def _refresh_results(self):
+        self.rtree.delete(*self.rtree.get_children())
+        rows = results.summary()
+        for a in rows:
+            self.rtree.insert("", "end", values=(a["kind"], a["style"], a["files"], a["accepted"], a["rejected"],
+                                                 "" if a["rate"] is None else f"{a['rate']}%", a["sales"], f"{a['earn']:.2f}", a["top_reason"]))
+        if rows:
+            best = results.best_styles(3)
+            self.rsum.configure(text=("Best sellers: " + ", ".join(f"{s} ({k})" for k, s in best) + ". They're at the top of the Ideas tab.")
+                                if best else "No sales data yet - import a sales/earnings report.")
+        else:
+            self.rsum.configure(text="No results yet.")
+
+    def _import_results(self):
+        paths = filedialog.askopenfilenames(title="Choose report CSV files", filetypes=[("CSV", "*.csv"), ("All files", "*.*")])
+        msgs = []
+        for p in paths:
+            try:
+                r = results.import_report(p)
+                msgs.append(f"{os.path.basename(p)}: {r['matched']} of {r['rows']} rows are Vector Studio files ({r['site']})")
+            except Exception as e:
+                msgs.append(f"{os.path.basename(p)}: couldn't read it ({e})")
+        if msgs:
+            self._refresh_results()
+            self._fill_ideas()
+            self._render_idea_thumbs()
+            messagebox.showinfo(APP_TITLE, "\n".join(msgs))
+
+    def _clear_results(self):
+        if messagebox.askyesno(APP_TITLE, "Forget all imported results?"):
+            results.clear()
+            self._refresh_results()
+
     def _build_logins(self, nb):
         sf = ScrollFrame(nb)
         nb.add(sf, text="Logins")
@@ -698,6 +770,7 @@ class App(tk.Tk):
                 "mood": self.mood.get(), "count": n, "W": W, "H": H, "params": self._rp().to_dict(),
                 "sites": [s for s, v in self.site_vars.items() if v.get()] or ["adobe"], "fmt": self.fmt.get(),
                 "embed": self.embed.get(), "spread": self.spread.get(), "dedupe": self.dedupe.get(),
+                "split_icons": self.split_icons.get(), "swatches": self.swatches.get(),
                 "out": self.out.get().strip() or default_out(), "seed": int(seed) if seed.isdigit() else None}
 
     def apply_settings(self, s):
@@ -720,6 +793,8 @@ class App(tk.Tk):
         self.embed.set(s.get("embed", True))
         self.spread.set(s.get("spread", True))
         self.dedupe.set(s.get("dedupe", True))
+        self.split_icons.set(s.get("split_icons", True))
+        self.swatches.set(s.get("swatches", False))
         if s.get("out"):
             self.out.set(s["out"])
         self.seed.set(str(s["seed"]) if s.get("seed") else "")
@@ -734,7 +809,8 @@ class App(tk.Tk):
             v = tk.BooleanVar(value=key != "festive" or self.season.get() != NO_SEASON)
             v.trace_add("write", lambda *a: self._changed())
             self.style_vars[key] = v
-            ttk.Checkbutton(self.styles_box, text=label, variable=v).grid(row=i // 2, column=i % 2, sticky="w", padx=(0, 8), pady=1)
+            ncol = 1 if max(len(x) for x in mod.STYLES.values()) > 20 else 2
+            ttk.Checkbutton(self.styles_box, text=label, variable=v).grid(row=i // ncol, column=i % ncol, sticky="w", padx=(0, 8), pady=1)
         names = [s[0] for s in batch.SIZES[kind]] + ["Custom"]
         self.size_cb["values"] = names
         self.size_preset.set(names[0])
@@ -975,7 +1051,7 @@ class App(tk.Tk):
         cur = self.settings()
         self._log(f"Exporting {style} seed {seed} for {', '.join(cur['sites'])}...")
         self._run_bg(lambda: batch.export([cand], cur["fmt"], cur["out"], cur["embed"], self._progress, self.stop_flag.is_set,
-                                          cur["dedupe"], cur["sites"]), "Exporting this design...")
+                                          cur["dedupe"], cur["sites"], cur["split_icons"], cur["swatches"]), "Exporting this design...")
 
     def _add_history(self, img, meta, info, style, seed, s):
         th = img.copy()
@@ -1090,7 +1166,7 @@ class App(tk.Tk):
         self.pb["maximum"], self.pb["value"] = len(kept), 0
         self._log(f"Exporting {len(kept)} designs for {', '.join(s['sites'])}...")
         self._run_bg(lambda: batch.export(kept, s["fmt"], s["out"], s["embed"], self._progress, self.stop_flag.is_set,
-                                          s["dedupe"], s["sites"]), "Exporting...")
+                                          s["dedupe"], s["sites"], s["split_icons"], s["swatches"]), "Exporting...")
 
     def _start(self):
         s = self.settings()
@@ -1104,7 +1180,7 @@ class App(tk.Tk):
     def _run_settings(self, s):
         return batch.run(s["category"], s["styles"], s["count"], s["W"], s["H"], s["mood"], s["fmt"], s["out"], s["embed"],
                          s["seed"], self._progress, self.stop_flag.is_set, s["dedupe"], s["season"], s["spread"],
-                         s["sites"], s["params"])
+                         s["sites"], s["params"], s.get("split_icons", True), s.get("swatches", False))
 
     def _pick_today(self):
         start = self.last_folder if self.last_folder and os.path.isdir(self.last_folder) else self.out.get()

@@ -23,6 +23,8 @@ class RenderParams:
     items: int = 0              # icons / badges / dividers per sheet (0 = auto)
     margin: float = 1.0         # sheet and frame margins multiplier (0.3 - 3)
     theme: str = ""             # icon sets: a theme name, or "" for a random theme
+    icon_ready: bool = True     # icons: transparent background, strokes outlined, merged shapes (Adobe's icon rules)
+    outline: bool = False       # any design: outline all strokes into filled compound shapes
     trim: bool = False          # cut every shape to the artboard (Vecteezy rejects objects outside it)
 
     def to_dict(self):

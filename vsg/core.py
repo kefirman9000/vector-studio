@@ -66,14 +66,15 @@ class Path:
 
 
 class Shape:
-    __slots__ = ("path", "fill", "stroke", "width", "cap", "join")
+    __slots__ = ("path", "fill", "stroke", "width", "cap", "join", "evenodd")
 
-    def __init__(self, path, fill=None, stroke=None, width=0.0, cap="round", join="round"):
+    def __init__(self, path, fill=None, stroke=None, width=0.0, cap="round", join="round", evenodd=False):
         self.path, self.fill, self.stroke = path, fill, stroke
         self.width, self.cap, self.join = width, cap, join
+        self.evenodd = evenodd          # compound path with holes (outlined strokes)
 
     def moved(self, dx, dy):
-        return Shape(self.path.translate(dx, dy), self.fill, self.stroke, self.width, self.cap, self.join)
+        return Shape(self.path.translate(dx, dy), self.fill, self.stroke, self.width, self.cap, self.join, self.evenodd)
 
     def bbox(self):
         x0, y0, x1, y1 = self.path.bbox()

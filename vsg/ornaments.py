@@ -12,6 +12,8 @@ STYLES = {
     "frame": "Decorative frame",
     "dividers": "Divider set",
     "labels": "Blank labels, tags and banners",
+    "mandala": "Mandala",
+    "floralframe": "Floral wedding frame",
 }
 
 
@@ -364,4 +366,89 @@ def labels(rng, W, H, pal):
                       ["blank", "empty", "template", "set", "collection", "price tag"], [ink] + others[:2], pal.bg)
 
 
-GENERATORS = {"labels": labels, "badges": badges, "badge": badge, "frame": frame, "dividers": dividers}
+def mandala(rng, W, H, pal):
+    ink, others = _cols(pal)
+    doc = Doc(W, H, pal.bg)
+    cx, cy = W / 2, H / 2
+    R = min(min(W, H) * 0.46, S(min(W, H) * 0.42))
+    n = rng.choice([8, 10, 12, 16])
+    cols = [ink] + others
+    rings = rng.randint(5, 8)
+    lw = R * 0.006
+    for k in range(rings, 0, -1):
+        r = R * k / rings
+        col = cols[k % len(cols)]
+        kind = rng.choice(["petals", "teardrops", "dots", "scallop", "ring", "petals"])
+        m = n * (2 if k > rings * 0.6 and kind == "dots" else 1)
+        if kind == "petals":
+            for j in range(n):
+                a = j * math.tau / n + (math.pi / n if k % 2 else 0)
+                doc.add("Mandala", Shape(ellipse(cx + r * 0.82 * math.cos(a), cy + r * 0.82 * math.sin(a), r * 0.2, r * 0.085, a), fill=col))
+        elif kind == "teardrops":
+            for j in range(n):
+                a = j * math.tau / n
+                tip = (cx + r * math.cos(a), cy + r * math.sin(a))
+                bx, by = cx + r * 0.68 * math.cos(a), cy + r * 0.68 * math.sin(a)
+                w = r * 0.1
+                p = Path().M(*tip).C(bx + w * math.cos(a + 1.6) * 2, by + w * math.sin(a + 1.6) * 2, bx + w * math.cos(a + 1.6), by + w * math.sin(a + 1.6), bx, by)
+                p.C(bx - w * math.cos(a + 1.6), by - w * math.sin(a + 1.6), bx - w * math.cos(a + 1.6) * 2, by - w * math.sin(a + 1.6) * 2, *tip)
+                doc.add("Mandala", Shape(p.Z(), fill=col))
+        elif kind == "dots":
+            for j in range(m):
+                a = j * math.tau / m
+                doc.add("Mandala", Shape(circle(cx + r * 0.9 * math.cos(a), cy + r * 0.9 * math.sin(a), r * 0.035), fill=col))
+        elif kind == "scallop":
+            pts = []
+            for j in range(n * 2):
+                a = j * math.pi / n
+                rr = r if j % 2 == 0 else r * 0.9
+                pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+            doc.add("Mandala", Shape(smooth_closed(pts, tension=0.9), stroke=col, width=lw * 2))
+        else:
+            doc.add("Mandala", Shape(circle(cx, cy, r * 0.95), stroke=col, width=lw * 2.5))
+    doc.add("Mandala", Shape(circle(cx, cy, R * 0.08), fill=others[0] if others else ink))
+    return doc, _info("mandala", "Mandala", ["mandala", "ornament", "round pattern", "boho", "lace"],
+                      ["ethnic", "meditation", "yoga", "decorative", "symmetry", "henna style"], cols[:3], pal.bg, "large_print")
+
+
+def _floral_spray(doc, x, y, sx, sy, s, leaf, flower, center, lw):
+    """A corner spray: two leafy stems running along the frame edges, with flowers at the corner."""
+    for (dx, dy) in ((sx, 0), (0, sy)):
+        n = 6
+        for k in range(1, n + 1):
+            t = k / n
+            px, py = x + dx * s * 1.5 * t, y + dy * s * 1.5 * t
+            base = math.atan2(dy, dx)
+            for side in (-1, 1):
+                la = base + side * 0.75
+                L = s * 0.2 * (1.1 - t * 0.5)
+                doc.add("Florals", Shape(ellipse(px + math.cos(la) * L * 0.8, py + math.sin(la) * L * 0.8, L, L * 0.38, la), fill=leaf))
+        doc.add("Florals", Shape(polygon([(x, y), (x + dx * s * 1.5, y + dy * s * 1.5)], closed=False), stroke=leaf, width=lw * 1.2))
+    for (fx, fy, fr) in ((x + sx * s * 0.12, y + sy * s * 0.12, s * 0.2), (x + sx * s * 0.5, y + sy * s * 0.02, s * 0.12),
+                         (x + sx * s * 0.02, y + sy * s * 0.5, s * 0.12)):
+        for j in range(6):
+            a = j * math.tau / 6
+            doc.add("Florals", Shape(circle(fx + fr * 0.55 * math.cos(a), fy + fr * 0.55 * math.sin(a), fr * 0.5), fill=flower))
+        doc.add("Florals", Shape(circle(fx, fy, fr * 0.35), fill=center))
+
+
+def floralframe(rng, W, H, pal):
+    from .core import contrast
+    ink, others = _cols(pal)
+    doc = Doc(W, H, pal.bg)
+    leaf = next((c for c in pal.colors if contrast(c, pal.bg) > 1.3 and "green" in __import__("vsg.palettes", fromlist=["x"]).color_name(c)), None) or "#7FA88A"
+    flower = rng.choice(others) if others else ink
+    center = ink
+    m = min(W, H) * 0.08 * get().margin
+    lw = min(W, H) * 0.004
+    doc.add("Frame", Shape(rounded_rect(m, m, W - 2 * m, H - 2 * m, min(W, H) * 0.02), stroke=ink, width=lw))
+    s = S(min(W, H) * 0.24)
+    corners = [(m, m, 1, 1), (W - m, m, -1, 1), (W - m, H - m, -1, -1), (m, H - m, 1, -1)]
+    pick = corners if rng.random() < 0.5 else [corners[0], corners[2]]
+    for (x, y, sx, sy) in pick:
+        _floral_spray(doc, x, y, sx, sy, s, leaf, flower, center, lw)
+    return doc, _info("floralframe", "Floral Wedding Frame", ["floral frame", "flowers", "leaves", "wedding", "invitation", "copy space"],
+                      ["elegant", "botanical", "romantic", "greeting card", "save the date"], [ink, flower, leaf], pal.bg, "large_print")
+
+
+GENERATORS = {"mandala": mandala, "floralframe": floralframe, "labels": labels, "badges": badges, "badge": badge, "frame": frame, "dividers": dividers}

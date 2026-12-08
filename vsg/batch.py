@@ -51,6 +51,9 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
             season = rng.choice(list(SEASONS))
         pal = palettes.choose(rng, mood, allow_dark=(style not in ("frame",)) or rp.background != "palette", season=season)
         palettes.apply_overrides(pal, rp, rng)
+        if kind_mod.__name__.endswith(".icons") and rp.icon_ready and pal.dark_bg:
+            # transparent icons are shown on white: pick colors that read on a light background
+            palettes.apply_overrides(pal, params.RenderParams(background="white"), rng)
         doc, info = kind_mod.GENERATORS[style](rng, W, H, pal)
         if rp.stroke != 1.0:
             for _, shapes in doc.layers:
@@ -60,12 +63,25 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         if rp.trim:
             from .trim import trim_doc
             trim_doc(doc)
+        finish(doc, info, rp)
         info["season"] = season
         info["palette"] = f"{pal.mood} / {pal.name}"
         meta = metadata.build(info, rng)
         return doc, info, meta
     finally:
         params.reset(token)
+
+
+def finish(doc, info, rp):
+    """Final clean-up: Adobe-style icons (transparent, outlined, merged) and optional outlining."""
+    if info.get("kind") == "icons" and rp.icon_ready:
+        doc.background = None
+        from .outline import outline_doc
+        outline_doc(doc)
+    elif rp.outline:
+        from .outline import outline_doc
+        outline_doc(doc)
+    return doc
 
 
 def slug(title, seed):
@@ -135,6 +151,11 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
         if compliance.too_similar(sig, history + sigs, hash_thresh=SIM_THRESH[kind]):
             skipped["similar"] += 1
             continue
+        # recolor guard: Adobe allows up to three meaningful variations and color swaps don't count,
+        # so at most 3 designs may share the same shapes (near-identical layout, any colors)
+        if spread and sum(1 for o in sigs if bin(o[0] ^ sig[0]).count("1") <= max(4, SIM_THRESH[kind] // 2)) >= 3:
+            skipped["recolor"] = skipped.get("recolor", 0) + 1
+            continue
         sigs.append(sig)
         style_n[style] = style_n.get(style, 0) + 1
         pal_n[pkey] = pal_n.get(pkey, 0) + 1
@@ -143,13 +164,14 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
                 "W": W, "H": H, "palette": pkey, "meta": meta, "sig": sig, "thumb": img, "keep": True}
         cands.append(cand)
         log(f"  candidate {len(cands)}/{count}: {style}, {pkey}", candidate=cand, done=len(cands), total=count)
-    log(f"Made {len(cands)} candidates ({skipped['similar']} too similar, {skipped['variety']} skipped for variety).",
+    log(f"Made {len(cands)} candidates ({skipped['similar']} too similar, {skipped['variety']} skipped for variety, "
+        f"{skipped.get('recolor', 0)} recolors held back).",
         done=len(cands), total=count)
     return cands
 
 
 def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, should_stop=lambda: False,
-           check_history=True, sites=("adobe",)):
+           check_history=True, sites=("adobe",), split_icons=False, swatches=False):
     """Write the kept candidates as one package per site (files + that site's CSV), plus previews and a report.
 
     fmt: the format for Adobe Stock (eps or svg). Every other site gets what it requires (EPS, with a JPG
@@ -177,33 +199,18 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         os.makedirs(d, exist_ok=True)
     history = load_history(out_root) if check_history else []
     records = []
-    for i, c in enumerate(cands):
-        if should_stop():
-            log("Stopped by user.")
-            break
-        rp = params.RenderParams.from_dict(c.get("params") or {})
-        doc, info, meta = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp)
+    extras_dir = os.path.join(out, "extras")
+
+    def write_design(doc, info, meta, base, c, rp, eps_for, sig):
         prev = render(doc, 1600)
-        base = os.path.splitext(S_.short_name(info, c["seed"], "x"))[0]
         prev.save(os.path.join(pv_dir, base + ".jpg"), quality=90)
-        rec = {"base": base, "seed": c["seed"], "style": c["style"], "season": c["season"], "palette": info["palette"],
+        rec = {"base": base, "seed": c["seed"], "style": c["style"], "season": c["season"], "palette": info.get("palette", ""),
                "category": category, "mood": c["mood"], "params": rp.to_dict(), "W": doc.width, "H": doc.height,
-               "megapixels": round(doc.megapixels, 1), "shapes": doc.shape_count(),
+               "megapixels": round(doc.megapixels, 1), "shapes": doc.shape_count(), "single_icon": bool(info.get("single")),
                "title": meta["title"], "description": meta["description"], "keywords": meta["keywords"],
                "adobe_category": S_.ADOBE_TECH_CATEGORY if info.get("tech") else S_.ADOBE_CATEGORY.get(kind, 8),
                "ss_categories": S_.ss_categories(info), "files": {}, "problems": {}, "picked": None,
-               "sig": [str(c["sig"][0]), c["sig"][1]]}
-        eps_cache = {}
-
-        def eps_for(trim):
-            if trim not in eps_cache:
-                d = doc
-                if trim:
-                    rp2 = params.RenderParams.from_dict(rp.to_dict())
-                    rp2.trim = True
-                    d, _, _ = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp2)
-                eps_cache[trim] = (d, to_eps(d, meta, embed_xmp))
-            return eps_cache[trim]
+               "sig": [str(sig[0]), sig[1]]}
         big_prev = None
         for site in sites:
             rule = S_.SITES[site]
@@ -240,12 +247,65 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                 rec["problems"][site] = probs
             if notes:
                 rec.setdefault("notes", {})[site] = notes
-        history.append(c["sig"])
         records.append(rec)
+        return rec, prev
+
+    for i, c in enumerate(cands):
+        if should_stop():
+            log("Stopped by user.")
+            break
+        rp = params.RenderParams.from_dict(c.get("params") or {})
+        doc, info, meta = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp)
+        base = os.path.splitext(S_.short_name(info, c["seed"], "x"))[0]
+        eps_cache = {}
+
+        def eps_for(trim, doc=doc, meta=meta, c=c, rp=rp, cache=eps_cache):
+            if trim not in cache:
+                d = doc
+                if trim:
+                    rp2 = params.RenderParams.from_dict(rp.to_dict())
+                    rp2.trim = True
+                    d, _, _ = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp2)
+                cache[trim] = (d, to_eps(d, meta, embed_xmp))
+            return cache[trim]
+        rec, prev = write_design(doc, info, meta, base, c, rp, eps_for, c["sig"])
+        history.append(c["sig"])
+        made = 1
+        if split_icons and info.get("kind") == "icons":
+            from .icons import single_icons
+            token = params.use(rp)
+            try:
+                singles = single_icons(info)
+            finally:
+                params.reset(token)
+            for k, (sdoc, sinfo) in enumerate(singles):
+                finish(sdoc, sinfo, rp)
+                sinfo["palette"] = info.get("palette", "")
+                smeta = metadata.build(sinfo, random.Random(c["seed"] + k))
+                sdata = {}
+
+                def s_eps(trim, d=sdoc, m=smeta, cache=sdata):
+                    if "e" not in cache:
+                        cache["e"] = (d, to_eps(d, m, embed_xmp))
+                    return cache["e"]
+                simg = render(sdoc, 240)
+                write_design(sdoc, sinfo, smeta, f"{base}-{k + 1}", c, rp, s_eps,
+                             (compliance.dhash(simg), compliance.color_sig(simg)))
+                made += 1
+        if swatches and info.get("kind") == "pattern":
+            os.makedirs(extras_dir, exist_ok=True)
+            rp1 = params.RenderParams.from_dict(rp.to_dict())
+            rp1.repeats = 1
+            tdoc, tinfo, tmeta = make_one(mod, c["style"], c["seed"], min(c["W"], c["H"]), min(c["W"], c["H"]), c["mood"], c["season"], rp1)
+            with open(os.path.join(extras_dir, base + "-tile.svg"), "w", encoding="utf-8") as f:
+                f.write(to_svg(tdoc, tmeta))
+            with open(os.path.join(extras_dir, base + "-tile.eps"), "w", encoding="utf-8", newline="\n") as f:
+                f.write(to_eps(tdoc, tmeta, embed_xmp))
+            render(tdoc, 1200).save(os.path.join(extras_dir, base + "-tile.jpg"), quality=90)
         status = ("OK" + (" (notes: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(n)}" for s, n in rec.get("notes", {}).items()) + ")"
                           if rec.get("notes") else "")) if not rec["problems"] else "CHECK: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(p)}" for s, p in rec["problems"].items())
-        log(f"[{i + 1}/{len(cands)}] {base}  ({rec['shapes']} shapes)  {status}", preview=prev, meta=meta,
-            done=i + 1, total=len(cands))
+        log(f"[{i + 1}/{len(cands)}] {base}  ({rec['shapes']} shapes{f', +{made - 1} single icons' if made > 1 else ''})  {status}",
+            preview=prev, meta=meta, done=i + 1, total=len(cands))
     for site in sites:
         fname, head, rows = S_.csv_for(site, records)
         S_.write_csv(os.path.join(site_dirs[site], fname), head, rows)
@@ -261,6 +321,9 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         f.write("site (or use the Upload tab), then apply the spreadsheet on the site:\n")
         for s in sites:
             f.write(f"  - {S_.SITES[s]['label']}: {S_.SITES[s]['after']}\n")
+        if swatches and kind == "pattern":
+            f.write("\n'extras' holds a single repeat tile of each pattern (SVG, EPS, JPG) for marketplaces like Etsy or\n"
+                    "Creative Market or your own swatch library. Don't upload them to the stock sites: they're the same design.\n")
         f.write("\nThese designs are drawn procedurally by this app, not by a generative AI model.\n\n")
         for r in records:
             f.write(f"{r['base']}\n  {r['title']}\n  {len(r['keywords'])} keywords   {r['megapixels']} MP   ")
@@ -274,11 +337,11 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
 
 def run(category, styles, count, W, H, mood="random", fmt="eps", out_root="output", embed_xmp=True,
         seed=None, progress=None, should_stop=lambda: False, check_history=True, season=None, spread=True,
-        sites=("adobe",), rp=None):
+        sites=("adobe",), rp=None, split_icons=False, swatches=False):
     """Plan + export in one go (no review step)."""
     cands = plan(category, styles, count, W, H, mood, season, seed, spread, check_history, out_root, progress,
                  should_stop, rp=rp)
-    return export(cands, fmt, out_root, embed_xmp, progress, should_stop, check_history, sites)
+    return export(cands, fmt, out_root, embed_xmp, progress, should_stop, check_history, sites, split_icons, swatches)
 
 
 def _write_csv(path, rows):
