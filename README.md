@@ -15,6 +15,20 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.6
+
+- **Simple mode (the new default):** one screen, three steps.
+  1. Click what you want to make (Backgrounds, Tech, Finance, Cyber security, Patterns, Icons, Infographics, Badges).
+  2. Press 👍 **Keep** (Enter) on designs you like, ⏭ **Show me another** (Space) on ones you don't, or 🎨 for new colors (C).
+  3. Tick where you sell and press 💾 **Save**. Sizes, titles, keywords and each site's spreadsheet are handled for you.
+
+  Or press ⚡ **Make them all for me** for a whole batch without picking. **⚙ Advanced mode** has every setting, and you can switch back any time.
+- **Finance & business** (new category): stock market candlesticks, stock line charts, business growth bars, coin stacks, blockchain cubes and finance icon doodles.
+- **Cybersecurity** (new category): shield and padlock, binary code rain, hexagon security grid, fingerprint scan, secure network and a security HUD radar.
+- **New icon sets:** Cybersecurity (bug, virus, warning, cloud lock, password, shield lock…) and Money & banking (dollar, piggy bank, calculator, exchange, receipt, payment…).
+- New Ideas for stock charts, growth and savings, blockchain, cyber shields and hacker code. Finance and cyber styles can also be mixed into backgrounds.
+- Finance designs get Adobe's Business category and Shutterstock's Business/Finance category automatically.
+
 ## New in 1.5
 
 - **🎨 New colors / 🧩 New layout:** re-roll just the colors and keep the layout, or the reverse. There's also a Color seed field (🎲 / Follow design) in Customize.

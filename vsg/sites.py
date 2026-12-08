@@ -110,6 +110,8 @@ def adobe_keywords(kws):
 
 def ss_categories(info):
     kind, style = info.get("kind"), info.get("style")
+    if info.get("ss_categories"):
+        return list(info["ss_categories"])
     if info.get("tech"):
         return ["Technology", "Backgrounds/Textures"]
     if kind == "background":
@@ -123,7 +125,7 @@ def ss_categories(info):
         if info.get("season"):
             return ["Signs/Symbols", "Holidays"]
         m = {"business": "Business/Finance", "finance": "Business/Finance", "technology": "Technology",
-             "ai and data": "Technology", "mobile app": "Technology", "security": "Technology", "web essentials": "Technology",
+             "ai and data": "Technology", "mobile app": "Technology", "security": "Technology", "cybersecurity": "Technology", "money and banking": "Business/Finance", "web essentials": "Technology",
              "food": "Food and Drink", "health": "Healthcare/Medical", "education": "Education", "travel": "Transportation",
              "nature": "Nature", "weather": "Nature", "ecommerce": "Business/Finance", "lifestyle": "Objects",
              "sports": "Sports/Recreation", "arrows and ui": "Signs/Symbols", "real estate": "Buildings/Landmarks", "music and media": "Arts"}

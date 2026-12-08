@@ -8,12 +8,14 @@ import random
 import re
 import shutil
 
-from . import params, tech, infographics, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import params, tech, finance, cyber, infographics, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render
 
 CATEGORIES = {
     "Abstract backgrounds": ("background", backgrounds),
     "Tech & digital": ("background", tech),
+    "Finance & business": ("background", finance),
+    "Cybersecurity": ("background", cyber),
     "Infographic elements": ("infographic", infographics),
     "Seamless patterns": ("pattern", patterns),
     "Icon sets": ("icons", icons),
@@ -43,7 +45,7 @@ SIM_THRESH = {"background": 14, "pattern": 14, "icons": 8, "ornament": 7, "infog
 def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
     """Build one design. rp: RenderParams (scale, density, stroke, colors...)."""
     rp = rp if isinstance(rp, params.RenderParams) else params.RenderParams.from_dict(rp or {})
-    if kind_mod not in (backgrounds, tech) and (rp.copy_space != "none" or rp.mix_style):
+    if kind_mod not in (backgrounds, tech, finance, cyber) and (rp.copy_space != "none" or rp.mix_style):
         rp = params.RenderParams.from_dict(dict(rp.to_dict(), copy_space="none", mix_style=""))  # backgrounds only
     token = params.use(rp)
     try:
@@ -88,7 +90,7 @@ def _mix(doc, info, rp, seed, W, H, pal, style):
         group, st2 = rp.mix_style.split(":", 1)
     except ValueError:
         return
-    mod2 = {"bg": backgrounds, "tech": tech}.get(group)
+    mod2 = {"bg": backgrounds, "tech": tech, "fin": finance, "cyber": cyber}.get(group)
     if not mod2 or st2 not in mod2.GENERATORS or st2 == style:
         return
     doc2, info2 = mod2.GENERATORS[st2](random.Random(seed * 31 + 7), W, H, pal)
@@ -219,8 +221,9 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         return None, []
     category = cands[0]["category"]
     kind, mod = CATEGORIES[category]
+    mixed = len({c["category"] for c in cands}) > 1     # Simple mode can keep designs from several categories
     stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    tag = f"{kind}_{cands[0]['season']}" if cands[0].get("season") else kind
+    tag = "mixed" if mixed else (f"{kind}_{cands[0]['season']}" if cands[0].get("season") else kind)
     out = os.path.join(out_root, f"{tag}_{stamp}")
     k = 2
     while os.path.exists(out):
@@ -239,10 +242,10 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         prev = render(doc, 1600)
         prev.save(os.path.join(pv_dir, base + ".jpg"), quality=90)
         rec = {"base": base, "seed": c["seed"], "style": c["style"], "season": c["season"], "palette": info.get("palette", ""),
-               "category": category, "mood": c["mood"], "params": rp.to_dict(), "W": doc.width, "H": doc.height,
+               "category": c["category"], "mood": c["mood"], "params": rp.to_dict(), "W": doc.width, "H": doc.height,
                "megapixels": round(doc.megapixels, 1), "shapes": doc.shape_count(), "single_icon": bool(info.get("single")),
                "title": meta["title"], "description": meta["description"], "keywords": meta["keywords"],
-               "adobe_category": S_.ADOBE_TECH_CATEGORY if info.get("tech") else S_.ADOBE_CATEGORY.get(kind, 8),
+               "adobe_category": info.get("adobe_category") or (S_.ADOBE_TECH_CATEGORY if info.get("tech") else S_.ADOBE_CATEGORY.get(info.get("kind"), 8)),
                "ss_categories": S_.ss_categories(info), "files": {}, "problems": {}, "picked": None,
                "sig": [str(sig[0]), sig[1]]}
         big_prev = None
@@ -289,6 +292,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
             log("Stopped by user.")
             break
         rp = params.RenderParams.from_dict(c.get("params") or {})
+        mod = CATEGORIES[c["category"]][1]
         doc, info, meta = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp)
         if c.get("meta_override"):        # edited in the metadata editor
             meta = dict(meta, **{k: v for k, v in c["meta_override"].items() if v})
@@ -351,7 +355,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
     with open(os.path.join(out, "report.txt"), "w", encoding="utf-8") as f:
         W, H = cands[0]["W"], cands[0]["H"]
         f.write(f"Vector Studio report  {stamp}\n")
-        f.write(f"Category: {category}   Season: {cands[0]['season'] or 'none'}   Size: {W} x {H} px ({W * H / 1e6:.1f} MP)\n")
+        f.write(f"Category: {'mixed' if mixed else category}   Season: {cands[0]['season'] or 'none'}   Size: {W} x {H} px ({W * H / 1e6:.1f} MP)\n")
         f.write(f"Sites: {', '.join(S_.SITES[s]['label'] for s in sites)}   Designs: {len(records)}   Needing attention: {len(bad)}\n\n")
         f.write("Each folder in 'sites' holds exactly what that agency wants, plus its spreadsheet. Upload one folder per\n")
         f.write("site (or use the Upload tab), then apply the spreadsheet on the site:\n")

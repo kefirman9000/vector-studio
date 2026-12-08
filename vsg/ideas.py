@@ -6,6 +6,20 @@ from . import seasons
 
 # name, why it sells, settings
 EVERGREEN = [
+    ("Stock market charts", "Trading and investing visuals are bought constantly by finance blogs, banks and crypto apps.",
+     {"category": "Finance & business", "styles": ["candles", "linechart"]}),
+    ("Business growth and savings", "Rising bars and coin stacks illustrate success, profit, pensions and budgeting.",
+     {"category": "Finance & business", "styles": ["growth", "coins"]}),
+    ("Blockchain and crypto", "Blockchain cubes are a go-to for crypto, fintech and web3 articles.",
+     {"category": "Finance & business", "styles": ["blockchain"]}),
+    ("Cyber security shield", "Shield-and-padlock art is one of the most bought security images.",
+     {"category": "Cybersecurity", "styles": ["shield", "securenet"]}),
+    ("Hacker code and scans", "Binary code, fingerprint scans and radars headline every data-breach story.",
+     {"category": "Cybersecurity", "styles": ["binary", "fingerprint", "radar", "hexgrid"]}),
+    ("Cybersecurity icons", "Security icons sell to IT companies, VPN and antivirus apps.",
+     {"category": "Icon sets", "styles": ["line", "duotone"], "params": {"theme": "cybersecurity"}}),
+    ("Money and banking icons", "Payments, savings and banking icons are steady sellers for fintech apps.",
+     {"category": "Icon sets", "styles": ["line", "circle"], "params": {"theme": "money and banking"}}),
     ("Pastel ditsy florals", "Seamless florals are perennial best sellers for fabric, wrapping paper and stationery.",
      {"category": "Seamless patterns", "styles": ["floral"], "mood": "pastel"}),
     ("Dark circuit-board tech", "Tech and AI visuals are in constant demand for websites, decks and ads.",

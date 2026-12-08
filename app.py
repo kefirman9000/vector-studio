@@ -17,10 +17,11 @@ from tkinter import ttk, filedialog, messagebox, simpledialog, colorchooser
 
 from PIL import ImageTk
 
-from vsg import batch, palettes, updater, seasons, params, uploader, jobs, ideas, icons, results, meta_check, backgrounds, tech
+from vsg import batch, palettes, updater, seasons, params, uploader, jobs, ideas, icons, results, meta_check, backgrounds, tech, finance, cyber
 from vsg import sites as SITES
 from vsg.export import render
 from vsg.version import __version__
+from simple_ui import SimpleMode
 
 APP_TITLE = f"Vector Studio {__version__}"
 NO_SEASON = "None (evergreen)"
@@ -87,7 +88,7 @@ class Slider(ttk.Frame):
             self.var.set(round(v, 4))
 
 
-class App(tk.Tk):
+class App(SimpleMode, tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(APP_TITLE)
@@ -123,7 +124,7 @@ class App(tk.Tk):
         d = params.RenderParams()
         self.pv = {k: (tk.DoubleVar if isinstance(v, float) else tk.BooleanVar if isinstance(v, bool)
                        else tk.IntVar if isinstance(v, int) else tk.StringVar)(value=v) for k, v in d.to_dict().items()}
-        self.site_vars = {s: tk.BooleanVar(value=s in DEFAULT_SITES) for s in SITES.SITE_ORDER}
+        self.site_vars = {s: tk.BooleanVar(value=s in self.ui.get("sites", DEFAULT_SITES)) for s in SITES.SITE_ORDER}
         self.fmt = tk.StringVar(value="eps")
         self.embed = tk.BooleanVar(value=True)
         self.spread = tk.BooleanVar(value=True)
@@ -152,7 +153,9 @@ class App(tk.Tk):
             v.trace_add("write", lambda *a: self._changed())
         self.after(120, self._poll)
         self.after(1500, lambda: self._check_updates(silent=True))
-        self.after(400, self._preview)
+        self._set_mode(self.ui.get("mode", "simple"))
+        if not self._simple_on():
+            self.after(400, self._preview)
         self.protocol("WM_DELETE_WINDOW", self._close)
 
     # ================================================================ theme
@@ -170,6 +173,7 @@ class App(tk.Tk):
         st.configure("Accent.TLabel", foreground="#f5a524")
         st.configure("Good.TLabel", foreground="#2fbf71")
         st.configure("Bad.TLabel", foreground="#e5484d")
+        self._simple_styles(st)
         self.canvas_bg = "#1c1c1c" if self.dark else "#e9e9ea"
 
     def _fallback_theme(self):
@@ -197,7 +201,7 @@ class App(tk.Tk):
         for w in (getattr(self, n, None) for n in ("meta_txt", "log", "up_txt")):
             if w:
                 w.configure(bg=bg, fg=fg, insertbackground=fg, selectbackground="#3b82f6", padx=8, pady=6, borderwidth=0)
-        for cv in (getattr(self, n, None) for n in ("canvas", "grid_cv", "hist_cv", "pal_strip")):
+        for cv in (getattr(self, n, None) for n in ("canvas", "grid_cv", "hist_cv", "pal_strip", "s_canvas", "s_kept_cv")):
             if cv:
                 cv.configure(bg=self.canvas_bg)
 
@@ -228,7 +232,8 @@ class App(tk.Tk):
 
     # ================================================================ layout
     def _build(self):
-        pw = ttk.PanedWindow(self, orient="horizontal")
+        self.adv_frame = ttk.Frame(self)
+        pw = ttk.PanedWindow(self.adv_frame, orient="horizontal")
         pw.pack(fill="both", expand=True)
         left = ttk.Frame(pw, padding=(10, 8, 6, 8))
         right = ttk.Frame(pw, padding=(6, 8, 10, 8))
@@ -240,6 +245,7 @@ class App(tk.Tk):
         ttk.Label(head, text="Vector Studio", style="Big.TLabel").pack(side="left")
         ttk.Label(head, text=f"v{__version__}", style="Hint.TLabel").pack(side="left", padx=6, pady=(6, 0))
         ttk.Button(head, text="◐", width=3, command=self._toggle_theme).pack(side="right")
+        ttk.Button(head, text="🙂 Simple mode", command=lambda: self._set_mode("simple")).pack(side="right", padx=4)
 
         self.side = ttk.Notebook(left, width=420)
         self.side.pack(fill="both", expand=True, pady=(6, 6))
@@ -286,6 +292,7 @@ class App(tk.Tk):
         self.log_frame = ttk.Frame(right)
         self.log = tk.Text(self.log_frame, height=8, wrap="none", font=("Consolas", 9), relief="flat")
         self.log.pack(fill="both", expand=True)
+        self._build_simple()
 
     def _section(self, parent, text):
         ttk.Label(parent, text=text, style="Head.TLabel").pack(anchor="w", pady=(12, 4))
@@ -408,6 +415,10 @@ class App(tk.Tk):
                 self.mix_labels[f"{lab}"] = f"bg:{k}"
         for k, lab in tech.STYLES.items():
             self.mix_labels[f"{lab} (tech)"] = f"tech:{k}"
+        for k, lab in finance.STYLES.items():
+            self.mix_labels[f"{lab} (finance)"] = f"fin:{k}"
+        for k, lab in cyber.STYLES.items():
+            self.mix_labels[f"{lab} (cyber)"] = f"cyber:{k}"
         self.mix_ui = tk.StringVar(value="(none)")
         ttk.Label(g, text="Mix with").grid(row=0, column=0, sticky="w", pady=2)
         mcb = ttk.Combobox(g, textvariable=self.mix_ui, values=list(self.mix_labels), state="readonly")
@@ -946,7 +957,7 @@ class App(tk.Tk):
             self.pv[k].set(v)
 
     def _changed(self):
-        if not hasattr(self, "size_lbl"):
+        if not hasattr(self, "size_lbl") or self._simple_on():
             return
         self._validate_size()
         if self.auto_prev.get():
@@ -1550,6 +1561,9 @@ class App(tk.Tk):
         try:
             while True:
                 msg, kw = self.q.get_nowait()
+                if "sprev" in kw:
+                    self._simple_got(*kw["sprev"])
+                    continue
                 if "prev" in kw:
                     gen, img, meta, info, seed, n, style, s = kw["prev"]
                     if gen == self._prev_gen:
@@ -1601,6 +1615,7 @@ class App(tk.Tk):
                     continue
                 if kw.get("finished"):
                     self._busy(False)
+                    self._simple_done()
                     continue
                 if "candidate" in kw:
                     self.cands.append(kw["candidate"])
@@ -1608,10 +1623,14 @@ class App(tk.Tk):
                 elif msg:
                     self._log(msg)
                     self.status.configure(text=msg.splitlines()[0][:110])
+                    if self._s_saving and msg.startswith("ERROR"):
+                        self._s_err = msg
+                    if self._s_saving and not msg.startswith("ERROR"):
+                        self.s_status.configure(text=msg.splitlines()[0][:90])
                 if "total" in kw:
-                    self.pb["maximum"] = kw["total"]
+                    self.pb["maximum"] = self.s_pb["maximum"] = kw["total"]
                 if "done" in kw:
-                    self.pb["value"] = kw["done"]
+                    self.pb["value"] = self.s_pb["value"] = kw["done"]
                 if "preview" in kw:
                     last_prev = (kw["preview"], kw.get("meta"))
                 if "folder" in kw:
@@ -1785,6 +1804,7 @@ class App(tk.Tk):
                 messagebox.showinfo(APP_TITLE, f"You're on the latest version ({__version__}).{extra}")
             return
         self.banner.configure(text=f"⬆ Update available: {info['latest']} (you have {__version__}) - click to install")
+        self.s_banner.configure(text=f"⬆ Update {info['latest']} available - click to install")
         if silent:
             return
         notes = (info["notes"] or "").strip()[:800]
