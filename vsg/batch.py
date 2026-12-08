@@ -8,7 +8,7 @@ import random
 import re
 import shutil
 
-from . import params, tech, finance, cyber, infographics, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import params, tech, finance, cyber, maps, science, ai, sale, kids, infographics, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render
 
 CATEGORIES = {
@@ -16,6 +16,10 @@ CATEGORIES = {
     "Tech & digital": ("background", tech),
     "Finance & business": ("background", finance),
     "Cybersecurity": ("background", cyber),
+    "AI & futuristic": ("background", ai),
+    "Medical & science": ("background", science),
+    "World maps": ("background", maps),
+    "Sale banners & tags": ("background", sale),
     "Infographic elements": ("infographic", infographics),
     "Seamless patterns": ("pattern", patterns),
     "Icon sets": ("icons", icons),
@@ -45,7 +49,7 @@ SIM_THRESH = {"background": 14, "pattern": 14, "icons": 8, "ornament": 7, "infog
 def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
     """Build one design. rp: RenderParams (scale, density, stroke, colors...)."""
     rp = rp if isinstance(rp, params.RenderParams) else params.RenderParams.from_dict(rp or {})
-    if kind_mod not in (backgrounds, tech, finance, cyber) and (rp.copy_space != "none" or rp.mix_style):
+    if kind_mod not in (backgrounds, tech, finance, cyber, ai, science, maps, sale, kids) and (rp.copy_space != "none" or rp.mix_style):
         rp = params.RenderParams.from_dict(dict(rp.to_dict(), copy_space="none", mix_style=""))  # backgrounds only
     token = params.use(rp)
     try:
@@ -90,7 +94,7 @@ def _mix(doc, info, rp, seed, W, H, pal, style):
         group, st2 = rp.mix_style.split(":", 1)
     except ValueError:
         return
-    mod2 = {"bg": backgrounds, "tech": tech, "fin": finance, "cyber": cyber}.get(group)
+    mod2 = {"bg": backgrounds, "tech": tech, "fin": finance, "cyber": cyber, "ai": ai}.get(group)
     if not mod2 or st2 not in mod2.GENERATORS or st2 == style:
         return
     doc2, info2 = mod2.GENERATORS[st2](random.Random(seed * 31 + 7), W, H, pal)

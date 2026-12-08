@@ -20,6 +20,10 @@ PICKS = [
     ("💻", "Tech", "Tech & digital"),
     ("💰", "Finance", "Finance & business"),
     ("🔒", "Cyber security", "Cybersecurity"),
+    ("🤖", "AI", "AI & futuristic"),
+    ("🧬", "Medical & science", "Medical & science"),
+    ("🌍", "World maps", "World maps"),
+    ("🏷", "Sale banners", "Sale banners & tags"),
     ("🔁", "Patterns", "Seamless patterns"),
     ("⭐", "Icons", "Icon sets"),
     ("📊", "Infographics", "Infographic elements"),
@@ -60,9 +64,9 @@ class SimpleMode:
         for i, (emo, name, cat) in enumerate(PICKS):
             b = ttk.Radiobutton(row, text=f"{emo}\n{name}", variable=self.s_cat, value=cat, style="Pick.Toolbutton",
                                 command=self._simple_pick)
-            b.grid(row=0, column=i, sticky="nsew", padx=3)
+            b.grid(row=i // 6, column=i % 6, sticky="nsew", padx=3, pady=2)
             self.s_pick_btns[cat] = (b, emo, name)
-            row.columnconfigure(i, weight=1, uniform="p")
+            row.columnconfigure(i % 6, weight=1, uniform="p")
         self._simple_mark()
         hr = ttk.Frame(f)
         hr.pack(fill="x", pady=(6, 0))
@@ -134,9 +138,9 @@ class SimpleMode:
     def _simple_styles(self, st):
         bg = "#1f1f1f" if self.dark else "#f3f3f3"
         st.configure("Step.TLabel", font=("Segoe UI Semibold", 13))
-        st.configure("Pick.Toolbutton", font=("Segoe UI Semibold", 11), padding=(6, 10), anchor="center", justify="center")
+        st.configure("Pick.Toolbutton", font=("Segoe UI Semibold", 11), padding=(6, 6), anchor="center", justify="center")
         st.configure("Big.TButton", font=("Segoe UI Semibold", 11), padding=(10, 12))
-        st.configure("PickOn.TButton", font=("Segoe UI Semibold", 11), padding=(6, 10), anchor="center", justify="center")
+        st.configure("PickOn.TButton", font=("Segoe UI Semibold", 11), padding=(6, 6), anchor="center", justify="center")
         st.configure("BigAccent.TButton", font=("Segoe UI Semibold", 11), padding=(10, 12))
         try:   # sv-ttk: copy the accent look onto our bigger accent button
             st.layout("BigAccent.TButton", st.layout("Accent.TButton"))

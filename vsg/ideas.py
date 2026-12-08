@@ -6,6 +6,14 @@ from . import seasons
 
 # name, why it sells, settings
 EVERGREEN = [
+    ("AI brain and robots", "AI is one of the fastest-growing stock searches: brains, chips and friendly bots.",
+     {"category": "AI & futuristic", "styles": ["brain", "chip", "robot"]}),
+    ("DNA and medical science", "Science and healthcare backgrounds sell to clinics, labs, pharma and schools.",
+     {"category": "Medical & science", "styles": ["dna", "molecules", "heartbeat"]}),
+    ("Dotted world maps", "World maps are bought for business decks, travel and logistics sites.",
+     {"category": "World maps", "styles": ["dotmap", "connections", "globe"]}),
+    ("Sale banners and price tags", "Retailers buy sale graphics all year, and heavily before Black Friday.",
+     {"category": "Sale banners & tags", "styles": ["banner", "stickers", "tags"]}),
     ("Stock market charts", "Trading and investing visuals are bought constantly by finance blogs, banks and crypto apps.",
      {"category": "Finance & business", "styles": ["candles", "linechart"]}),
     ("Business growth and savings", "Rising bars and coin stacks illustrate success, profit, pensions and budgeting.",

@@ -17,7 +17,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog, colorchooser
 
 from PIL import ImageTk
 
-from vsg import batch, palettes, updater, seasons, params, uploader, jobs, ideas, icons, results, meta_check, backgrounds, tech, finance, cyber
+from vsg import batch, palettes, updater, seasons, params, uploader, jobs, ideas, icons, results, meta_check, backgrounds, tech, finance, cyber, ai
 from vsg import sites as SITES
 from vsg.export import render
 from vsg.version import __version__
@@ -419,6 +419,8 @@ class App(SimpleMode, tk.Tk):
             self.mix_labels[f"{lab} (finance)"] = f"fin:{k}"
         for k, lab in cyber.STYLES.items():
             self.mix_labels[f"{lab} (cyber)"] = f"cyber:{k}"
+        for k, lab in ai.STYLES.items():
+            self.mix_labels[f"{lab} (AI)"] = f"ai:{k}"
         self.mix_ui = tk.StringVar(value="(none)")
         ttk.Label(g, text="Mix with").grid(row=0, column=0, sticky="w", pady=2)
         mcb = ttk.Combobox(g, textvariable=self.mix_ui, values=list(self.mix_labels), state="readonly")

@@ -15,6 +15,14 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.7
+
+- **AI & futuristic:** circuit brain, neural network layers, AI processor chip, friendly robot head and hologram interface.
+- **Medical & science:** DNA double helix, molecule structures, cells under a microscope, heartbeat line and science lab doodles.
+- **World maps:** dotted world map, hexagon world map, global connections, dotted globe and world map with pins. Built from Natural Earth's public-domain map data, so nothing needs downloading.
+- **Sale banners & tags:** sale banners, sticker badges, price tags, Black Friday posters and Cyber Monday posters. They're lettered with a built-in vector alphabet, so no font files or font licenses are involved.
+- All four are in Simple mode's buttons and in Ideas, with the right Adobe and Shutterstock categories (Science, Business, Technology). AI styles can also be mixed into backgrounds.
+
 ## New in 1.6
 
 - **Simple mode (the new default):** one screen, three steps.
