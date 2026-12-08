@@ -249,8 +249,13 @@ def bank_building(rng, W, H, pal):
     ax0, ay0, ax1, ay1 = _area(W, H)
     pw, ph = ax1 - ax0, ay1 - ay0
     s = min(pw, ph) * 0.07
-    cx, cy = ax0 + pw * 0.5, ay0 + ph * 0.72
     stone, dk = "#ECEFF1", "#B0BEC5"
+    raw = lambda u, v, z: ((u - v) * 0.87, (u + v) * 0.5 - z)
+    pts = [raw(u, v, z) for u in (-2, 8) for v in (-2, 6) for z in (0, 7.6)]
+    xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+    s = min(pw / (max(xs) - min(xs)), ph / (max(ys) - min(ys))) * 0.98
+    cx = ax0 + pw * 0.5 - (max(xs) + min(xs)) * 0.5 * s
+    cy = ay0 + ph * 0.5 - (max(ys) + min(ys)) * 0.5 * s
     iso = lambda u, v, z: (cx + (u - v) * s * 0.87, cy + (u + v) * s * 0.5 - z * s)
 
     def box(u0, v0, z0, du, dv, dz, top, left, right):
@@ -266,14 +271,16 @@ def bank_building(rng, W, H, pal):
         box(0.3 + k * 1.1, 3.7, 0.8, 0.5, 0.5, 4.2, stone, mix(stone, dk, 0.4), dk)
     box(-0.5, -0.5, 5.0, 7.5, 5, 0.6, stone, dk, shade(dk, -0.1))
     P = lambda u, v, z: iso(u, v, z)
-    # roof: the right-hand slope, then the triangular pediment on the front
-    doc.add("Bank", Shape(polygon([P(7.0, 4.5, 5.6), P(7.0, -0.5, 5.6), P(3.25, -0.5, 7.6), P(3.25, 4.5, 7.6)]), fill=shade(c1, -0.25)))
-    doc.add("Bank", Shape(polygon([P(-0.5, 4.5, 5.6), P(7.0, 4.5, 5.6), P(3.25, 4.5, 7.6)]), fill=c1))
+    # gable roof: both slopes (ridge runs front to back), then the pediment on the column side
+    doc.add("Bank", Shape(polygon([P(-0.5, 4.5, 5.6), P(-0.5, -0.5, 5.6), P(3.25, -0.5, 7.6), P(3.25, 4.5, 7.6)]), fill=c1))
+    doc.add("Bank", Shape(polygon([P(7.0, 4.5, 5.6), P(7.0, -0.5, 5.6), P(3.25, -0.5, 7.6), P(3.25, 4.5, 7.6)]), fill=shade(c1, -0.3)))
+    doc.add("Bank", Shape(polygon([P(-0.5, 4.5, 5.6), P(7.0, 4.5, 5.6), P(3.25, 4.5, 7.6)]), fill=mix(stone, dk, 0.35)))
+    doc.add("Bank", Shape(polygon([P(0.4, 4.5, 5.85), P(6.1, 4.5, 5.85), P(3.25, 4.5, 7.15)]), fill=mix(stone, dk, 0.7)))
     face, edge = COIN_COLS[0]
-    fx, fy = P(3.25, 4.5, 6.3)
+    fx, fy = P(3.25, 4.5, 6.3)  # coin emblem in the pediment
     doc.add("Bank", Shape(circle(fx, fy, s * 0.45), fill=face, stroke=edge, width=s * 0.08))
     for k in range(rng.randint(3, 5)):
-        x, y = iso(rng.choice([-1.6, 7.6]), rng.uniform(0, 5), 0)
+        x, y = iso(*(rng.choice([(rng.uniform(-1.4, 7.4), 5.5), (7.6, rng.uniform(-1.4, 5.4))])), 0)   # only in front of the building
         for j in range(rng.randint(2, 6)):
             doc.add("Coins", Shape(ellipse(x, y - j * s * 0.18, s * 0.55, s * 0.2), fill=edge))
             doc.add("Coins", Shape(ellipse(x, y - j * s * 0.18 - s * 0.06, s * 0.55, s * 0.2), fill=face))

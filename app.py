@@ -237,6 +237,7 @@ class App(SimpleMode, tk.Tk):
 
     # ================================================================ layout
     def _build(self):
+        self._build_appbar()
         self.adv_frame = ttk.Frame(self)
         pw = ttk.PanedWindow(self.adv_frame, orient="horizontal")
         pw.pack(fill="both", expand=True)
@@ -245,15 +246,8 @@ class App(SimpleMode, tk.Tk):
         pw.add(left, weight=0)
         pw.add(right, weight=1)
 
-        head = ttk.Frame(left)
-        head.pack(fill="x")
-        ttk.Label(head, text="Vector Studio", style="Big.TLabel").pack(side="left")
-        ttk.Label(head, text=f"v{__version__}", style="Hint.TLabel").pack(side="left", padx=6, pady=(6, 0))
-        ttk.Button(head, text="◐", width=3, command=self._toggle_theme).pack(side="right")
-        ttk.Button(head, text="🙂 Simple mode", command=lambda: self._set_mode("simple")).pack(side="right", padx=4)
-
         self.side = ttk.Notebook(left, width=420)
-        self.side.pack(fill="both", expand=True, pady=(6, 6))
+        self.side.pack(fill="both", expand=True, pady=(0, 6))
         self._build_make(self.side)
         self._build_customize(self.side)
         self._build_output(self.side)
@@ -271,9 +265,6 @@ class App(SimpleMode, tk.Tk):
         self.stop_btn = ttk.Button(acts, text="Stop", command=self._stop, state="disabled")
         self.stop_btn.grid(row=2, column=1, sticky="ew", padx=2, pady=2)
 
-        self.banner = ttk.Label(right, text="", style="Good.TLabel", cursor="hand2", font=("Segoe UI Semibold", 10))
-        self.banner.pack(fill="x")
-        self.banner.bind("<Button-1>", lambda e: self._check_updates())
         self.nb = ttk.Notebook(right)
         self.nb.pack(fill="both", expand=True)
         self._build_preview(self.nb)
@@ -285,19 +276,58 @@ class App(SimpleMode, tk.Tk):
         self._build_logins(self.nb)
 
         sb = ttk.Frame(right)
-        sb.pack(fill="x", pady=(6, 0))
+        sb.pack(side="bottom", fill="x", pady=(6, 0), before=self.nb)
         self.pb = ttk.Progressbar(sb, mode="determinate", length=220)
         self.pb.pack(side="left")
         self.status = ttk.Label(sb, text="Ready", style="Hint.TLabel")
         self.status.pack(side="left", padx=8)
         ttk.Button(sb, text="Open output folder", command=self._open_folder).pack(side="right", padx=2)
-        ttk.Button(sb, text="Check for updates", command=self._check_updates).pack(side="right", padx=2)
         self.log_btn = ttk.Button(sb, text="Show log", command=self._toggle_log)
         self.log_btn.pack(side="right", padx=2)
         self.log_frame = ttk.Frame(right)
         self.log = tk.Text(self.log_frame, height=8, wrap="none", font=("Consolas", 9), relief="flat")
         self.log.pack(fill="both", expand=True)
         self._build_simple()
+
+    def _build_appbar(self):
+        """One bar across the top for both modes: name, Simple/Advanced switch, update notice, help, theme."""
+        bar = self.appbar = ttk.Frame(self, padding=(14, 8, 14, 8))
+        bar.pack(fill="x")
+        ttk.Label(bar, text="◆", style="Logo.TLabel").pack(side="left")
+        ttk.Label(bar, text="Vector Studio", style="Big.TLabel").pack(side="left", padx=(6, 0))
+        ttk.Label(bar, text=f"v{__version__}", style="Hint.TLabel").pack(side="left", padx=(6, 18), pady=(6, 0))
+        self.mode_var = tk.StringVar(value=self.ui.get("mode", "simple"))
+        seg = ttk.Frame(bar)
+        seg.pack(side="left")
+        self.mode_btns = {}
+        for val, txt in (("simple", "Simple"), ("advanced", "Advanced")):
+            b = ttk.Radiobutton(seg, text=txt, value=val, variable=self.mode_var, style="Seg.Toolbutton",
+                                command=lambda v=val: self._set_mode(v))
+            b.pack(side="left")
+            self.mode_btns[val] = b
+        self._mark_mode()
+        ttk.Button(bar, text="◐", width=3, command=self._toggle_theme).pack(side="right")
+        ttk.Button(bar, text="❓ Help", command=self._help).pack(side="right", padx=6)
+        ttk.Button(bar, text="⟳ Updates", command=self._check_updates).pack(side="right")
+        self.banner = self.s_banner = ttk.Label(bar, text="", style="Good.TLabel", cursor="hand2", font=("Segoe UI Semibold", 10))
+        self.banner.pack(side="right", padx=14)
+        self.banner.bind("<Button-1>", lambda e: self._check_updates())
+        ttk.Separator(self).pack(fill="x")
+
+    def _mark_mode(self):
+        for val, b in self.mode_btns.items():
+            b.configure(style="SegOn.TButton" if self.mode_var.get() == val else "Seg.Toolbutton")
+
+    def _help(self):
+        if self._simple_on():
+            return self._simple_help()
+        messagebox.showinfo("Advanced mode", (
+            "Left: choose what to make (Make), fine-tune it (Customize) and where it goes (Sites & output).\n\n"
+            "Right: Preview shows one design. Re-roll, new colors or layout, 6 variations, lock the seed, edit the "
+            "title and keywords, or export just that design.\n\n"
+            "Generate now makes a whole batch. Make candidates lets you review them first. Add to queue saves the "
+            "settings as a job to run later.\n\n"
+            "Shortcuts: F5 re-roll · Ctrl+B variations · Ctrl+G generate · Ctrl+K add to queue"))
 
     def _section(self, parent, text):
         ttk.Label(parent, text=text, style="Head.TLabel").pack(anchor="w", pady=(12, 4))
@@ -618,19 +648,21 @@ class App(SimpleMode, tk.Tk):
         bar = ttk.Frame(f)
         bar.pack(fill="x", pady=(6, 4))
         ttk.Button(bar, text="🎲 Re-roll", command=self._preview).pack(side="left", padx=(0, 4))
-        ttk.Button(bar, text="🎨 New colors", command=lambda: self._reroll("colors")).pack(side="left", padx=4)
-        ttk.Button(bar, text="🧩 New layout", command=lambda: self._reroll("layout")).pack(side="left", padx=4)
-        ttk.Button(bar, text="▦ 6 variations", command=self._variations).pack(side="left", padx=4)
-        ttk.Button(bar, text="🔒 Use this seed", command=self._lock_seed).pack(side="left", padx=4)
-        ttk.Button(bar, text="Clear seed", command=lambda: self.seed.set("")).pack(side="left", padx=4)
+        ttk.Button(bar, text="🎨 Colors", command=lambda: self._reroll("colors")).pack(side="left", padx=4)
+        ttk.Button(bar, text="🧩 Layout", command=lambda: self._reroll("layout")).pack(side="left", padx=4)
+        ttk.Button(bar, text="▦ Variations", command=self._variations).pack(side="left", padx=4)
+        ttk.Button(bar, text="🔒 Lock seed", command=self._lock_seed).pack(side="left", padx=4)
+        ttk.Button(bar, text="Unlock", command=lambda: self.seed.set("")).pack(side="left", padx=4)
         ttk.Button(bar, text="✎ Metadata", command=self._edit_current_meta).pack(side="left", padx=4)
-        ttk.Button(bar, text="⬇ Export this design", command=self._export_current, style="Accent.TButton").pack(side="left", padx=4)
-        ttk.Label(bar, text="F5 re-roll · Ctrl+B variations · Ctrl+G generate · Ctrl+K add to queue", style="Hint.TLabel").pack(side="right")
+        ttk.Button(bar, text="⬇ Export this", command=self._export_current, style="Accent.TButton").pack(side="left", padx=4)
         self.canvas = tk.Canvas(f, bg=self.canvas_bg, highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Configure>", lambda e: self._redraw_preview())
         self.canvas.bind("<Button-1>", self._canvas_click)
-        ttk.Label(f, text="Recent", style="Hint.TLabel").pack(anchor="w", pady=(4, 0))
+        rh = ttk.Frame(f)
+        rh.pack(fill="x", pady=(4, 0))
+        ttk.Label(rh, text="RECENT", style="Caps.TLabel").pack(side="left")
+        ttk.Label(rh, text="F5 re-roll · Ctrl+B variations · Ctrl+G generate · Ctrl+K add to queue", style="Hint.TLabel").pack(side="right")
         self.hist_cv = tk.Canvas(f, height=78, bg=self.canvas_bg, highlightthickness=0)
         self.hist_cv.pack(fill="x")
         self.hist_cv.bind("<Button-1>", self._hist_click)
@@ -1780,7 +1812,7 @@ class App(SimpleMode, tk.Tk):
             self.log_frame.pack_forget()
             self.log_btn.configure(text="Show log")
         else:
-            self.log_frame.pack(fill="x", pady=(6, 0))
+            self.log_frame.pack(side="bottom", fill="x", pady=(6, 0), before=self.nb)
             self.log_btn.configure(text="Hide log")
 
     def _log(self, msg):

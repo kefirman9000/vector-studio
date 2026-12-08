@@ -15,6 +15,19 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.19
+
+- **Cleaner look.** One bar across the top for both modes with a Simple / Advanced switch, Help, Updates and the
+  light/dark toggle.
+- **Simple mode, redone:** categories down the left, the design in the middle, kept designs and saving on the right.
+  New options above the picture: pick one **style** (or mix them), a **color mood**, the **shape** (landscape,
+  square, portrait…) and a holiday. Maps get the place search, calendars the year and week start, patterns the
+  layout, and icons the theme. **◀ Back** (or Backspace) returns to the previous design, and
+  **✎ Edit title & keywords** changes the words a design is saved with. Kept designs scroll, and hovering one shows
+  ✕ to remove it.
+- Advanced mode: the preview toolbar fits, and the status bar stays visible.
+- The isometric bank has a proper gable roof and fits the frame.
+
 ## New in 1.18
 
 - **Dreamstime** is a 7th site. Its folder holds a full-size JPG for each design (title and keywords inside)
