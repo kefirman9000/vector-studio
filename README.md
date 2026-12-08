@@ -15,6 +15,17 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.24
+
+- **Tax and accounting designs** (Finance & business): tax day calendar with alarm clock, tax refund check,
+  tax audit with magnifying glass, balance scale of money against taxes, payslip with gross and net pay,
+  invoice with a PAID / OVERDUE / APPROVED stamp, property tax, a taxes folder full of receipts, and a top-down
+  accountant's desk.
+- **Fixed letters losing their holes:** with heavier lettering, A, 4 and % could fill in solid (A without its
+  triangle, % looking like an X). They now open up as the stroke gets heavier.
+- **Coins:** scattered coins no longer overlap each other or get cut off at the edge, coins in the savings jar
+  stay inside the glass, and gold bars' coins never touch.
+
 ## New in 1.23
 
 - **One window instead of Simple and Advanced.** A navigation bar on the left: ✨ Create (browse and keep, as

@@ -183,11 +183,17 @@ def gold_bars(rng, W, H, pal):
             doc.add("Gold", Shape(polygon(top), fill=mix(gold, "#FFFFFF", 0.35)))
             doc.add("Gold", Shape(rounded_rect(x + bw * 0.3, y - bw * 0.2, bw * 0.4, bw * 0.1, bw * 0.03), fill=shade(gold, -0.12)))
     face, edge = COIN_COLS[0]
-    for k in range(rng.randint(3, 6)):
+    placed = []
+    for k in range(200):                 # 3-6 coins, never touching each other
+        if len(placed) >= 6 or (len(placed) >= 3 and k > 60):
+            break
         r = bw * rng.uniform(0.22, 0.32)
         x = ax0 + pw * rng.choice([rng.uniform(0.08, 0.25), rng.uniform(0.75, 0.92)])
         y = base_y - rng.uniform(0, ph * 0.5)
-        _coin(doc, x, y, r, face, edge, "rings", rng.choice([1.0, 0.5]))
+        if all(math.hypot(x - a, y - b) > (r + rr) * 1.15 for a, b, rr, _ in placed):
+            placed.append((x, y, r, rng.choice([1.0, 0.5])))
+    for x, y, r, tilt in sorted(placed, key=lambda p: p[1]):
+        _coin(doc, x, y, r, face, edge, "rings", tilt)
     doc.add("Ground", Shape(ellipse(cx0, base_y + bw * 0.05, pw * 0.4, bw * 0.12), fill=mix(bg, "#000000", 0.2)))
     doc.layers.sort(key=lambda l: 0 if l[0] == "Ground" else 1)
     return doc, _info("gold_bars", "Gold Bars and Coins", ["gold bars", "gold bullion", "gold coins", "ingots", "treasure"],

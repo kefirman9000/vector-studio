@@ -276,3 +276,6 @@ GENERATORS.update(_f3.GENERATORS)
 from . import finance4 as _f4      # noqa: E402  receipt, payment terminal, tax, wallet, exchange, savings jar, tickers
 STYLES.update(_f4.STYLES)
 GENERATORS.update(_f4.GENERATORS)
+from . import finance5 as _f5      # noqa: E402  tax and accounting scenes
+STYLES.update(_f5.STYLES)
+GENERATORS.update(_f5.GENERATORS)

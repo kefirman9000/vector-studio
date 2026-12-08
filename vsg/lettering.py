@@ -71,9 +71,29 @@ G = {
 }
 
 
+def glyph(ch, stroke=1.0):
+    """The glyph for ch at this stroke weight. A, 4 and % have small closed holes that a heavy stroke fills in,
+    so they get wider and more open as the stroke gets heavier."""
+    k = max(0.0, stroke - 1.3)
+    if not k or ch not in "A4%":
+        return G.get(ch, G[" "])
+    if ch == "A":
+        adv = 4 + 1.8 * k
+        y = min(5.0, 4 + 1.0 * k)                     # crossbar moves down to leave a bigger hole
+        xl = adv / 2 * (1 - y / 6)
+        return (adv, [[(0, 6), (adv / 2, 0), (adv, 6)], [(xl, y), (adv - xl, y)]])
+    if ch == "4":
+        x = 3 + 1.2 * k
+        y = min(5.0, 4.2 + 0.7 * k)
+        return (4 + 1.2 * k, [[(x, 6), (x, 0), (0, y), (x + 1.2, y)]])
+    rx, ry = 0.95 + 0.7 * k, 1.1 + 0.5 * k             # %
+    adv = 5 + 2.0 * k
+    return (adv, [_A(rx, ry, rx, ry, 0, 360), _A(adv - rx, 6 - ry, rx, ry, 0, 360), [(adv - 0.6, 0), (0.6, 6)]])
+
+
 def width(text, stroke=1.0):
     gap = stroke + 0.9
-    return sum(G.get(c, G[" "])[0] for c in text) + gap * max(0, len(text) - 1) + stroke
+    return sum(glyph(c, stroke)[0] for c in text) + gap * max(0, len(text) - 1) + stroke
 
 
 def text(s, cx, cy, height, max_width=None, color="#000000", stroke=1.0, slant=0.0, square=False, layer_shapes=None):
@@ -91,7 +111,7 @@ def text(s, cx, cy, height, max_width=None, color="#000000", stroke=1.0, slant=0
     lw = stroke * u
     cap, join = ("butt", "miter") if square else ("round", "round")
     for ch in s:
-        adv, strokes = G.get(ch, G[" "])
+        adv, strokes = glyph(ch, stroke)
         for st in strokes:
             smooth = isinstance(st, tuple)
             pts = st[1] if smooth else st

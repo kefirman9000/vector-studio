@@ -42,13 +42,21 @@ def _box(W, H):
 
 def _scatter_coins(doc, rng, area, u, n, layer="Coins"):
     ax0, ay0, ax1, ay1 = area
-    for _ in range(n):
-        x, y = rng.uniform(ax0, ax1), rng.uniform(ay0, ay1)
+    spots = []
+    for _ in range(n * 40):              # never overlapping each other
+        if len(spots) >= n:
+            break
         r = u * rng.uniform(2.5, 5)
+        if ax1 - ax0 < 3 * r or ay1 - ay0 < 3 * r:
+            continue
+        x, y = rng.uniform(ax0 + r * 1.3, ax1 - r * 1.3), rng.uniform(ay0 + r * 1.3, ay1 - r * 1.3)     # whole coin inside the area
+        if all(math.hypot(x - a, y - b) > (r + rr) * 1.2 for a, b, rr in spots):
+            spots.append((x, y, r))
+    for x, y, r in sorted(spots, key=lambda p: p[1]):
         doc.add(layer, Shape(circle(x, y + r * 0.15, r), fill="#C88A00"))
         doc.add(layer, Shape(circle(x, y, r), fill="#F5B700"))
         doc.add(layer, Shape(circle(x, y, r * 0.72), fill="#FFD54F"))
-        _txt(doc, layer, "$", x, y, r * 0.9, "#C88A00", None, 1.6)
+        _txt(doc, layer, "$", x, y, r * 0.9, "#C88A00", None, 1.3)
 
 
 def receipt(rng, W, H, pal):
@@ -254,14 +262,19 @@ def savings_jar(rng, W, H, pal):
     x0, y0 = cx - jw / 2 - u * 10, cy - jh / 2 + u * 12
     glass = mix("#E0F2FE", bg, 0.25)
     doc.add("Jar", Shape(rounded_rect(x0, y0, jw, jh, u * 6), fill=glass))
-    for row in range(7):                       # coins piled inside
-        for k in range(4 - row % 2):
-            x = x0 + u * 6 + k * u * 9 + (row % 2) * u * 4.5
+    cr = u * 4.2                               # coins piled inside, kept within the glass
+    inner0, inner1 = x0 + u * 3 + cr, x0 + jw - u * 3 - cr
+    per = max(2, int((inner1 - inner0) / (cr * 1.9)) + 1)
+    step = (inner1 - inner0) / (per - 1)
+    for row in range(7):
+        n_row = per - (row % 2)
+        for k in range(n_row):
+            x = inner0 + k * step + (row % 2) * step / 2
             y = y0 + jh - u * 5 - row * u * 3.2
-            if row > 4 and k > 1:
+            if row > 4 and k > n_row // 2:
                 continue
-            doc.add("Jar", Shape(ellipse(x + u * 1.5, y, u * 4.5, u * 2), fill="#C88A00"))
-            doc.add("Jar", Shape(ellipse(x + u * 1.5, y - u * 0.6, u * 4.5, u * 2), fill="#F5B700"))
+            doc.add("Jar", Shape(ellipse(x, y, cr, u * 1.9), fill="#C88A00"))
+            doc.add("Jar", Shape(ellipse(x, y - u * 0.6, cr, u * 1.9), fill="#F5B700"))
     doc.add("Jar", Shape(rounded_rect(x0 + u * 4, y0 + u * 4, u * 3, jh - u * 12, u * 1.5), fill=mix("#FFFFFF", glass, 0.3)))
     doc.add("Jar", Shape(rounded_rect(x0 - u * 2, y0 - u * 6, jw + u * 4, u * 7, u * 2), fill=c1))
     lbl = rng.choice(["SAVINGS", "SAVE", "FUND", "GOALS"])
