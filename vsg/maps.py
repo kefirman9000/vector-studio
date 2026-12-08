@@ -503,6 +503,10 @@ def stripes(rng, W, H, pal):
                       ["geography", "technology", "business", "minimal", "global", "design"], [c1, c2], bg)
 
 
+from . import mapsx as _mx                       # noqa: E402  detailed, regional, state, transit and city maps
+STYLES.update(_mx.STYLES)
+
 GENERATORS = {"dotmap": dotmap, "hexmap": hexmap, "connections": connections, "globe": globe, "pins": pins,
               "solid": solid, "political": political, "outline": outline, "continent": continent, "vintage": vintage,
               "flights": flights, "bubbles": bubbles, "stripes": stripes}
+GENERATORS.update(_mx.GENERATORS)

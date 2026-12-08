@@ -46,6 +46,9 @@ USES = {
     "ornament": ["Labels", "Stickers", "Invitations", "Certificates", "Greeting Cards", "Packaging"],
 }
 USE_HINTS = [   # (whole tags / motifs / subject words, uses to put first); the best-matching row wins
+    ({"subway map", "metro map", "transit lines", "public transport", "city transit", "railway", "train"}, ["Transport Infographic", "City Guide", "Travel Brochure"]),
+    ({"city map", "street map", "navigation", "gps", "gps route", "directions", "delivery", "location"}, ["Navigation App", "Delivery Service Banner", "Location Page"]),
+    ({"political map", "atlas", "country map", "administrative map", "world map", "regional map"}, ["Classroom Decor", "Atlas Page", "Business Presentation"]),
     ({"gaming", "video game", "gamer", "esports", "arcade", "retro gaming"}, ["Gaming Banner", "Stream Overlay", "Game Poster"]),
     ({"ramadan", "eid mubarak", "culture", "traditional", "ethnic", "oriental"}, ["Greeting Card", "Cultural Event Poster", "Invitation"]),
     ({"kids", "nursery", "baby", "childish", "cartoon"}, ["Kids Room Decor", "Nursery", "Birthday Card"]),
@@ -161,7 +164,9 @@ def _extra_motifs(subject, motifs, n, skip=()):
     sw1 = {one(x) for x in sw}
     for m in motifs:
         mw = set(m.lower().split())
-        if any(one(w) in sw1 for w in mw if len(w) > 3) or (len(mw) > 1 and mw & NOT_PICTURED):
+        if any(one(w) in sw1 for w in mw if len(w) >= 3) or (len(mw) > 1 and mw & NOT_PICTURED):
+            continue
+        if any({one(w) for w in mw} & {one(w) for w in o.lower().split()} for o in out):
             continue
         if m.lower() in NOT_PICTURED or m in skip or (" " not in m and m.lower().endswith("ed")) or mw <= sw or any(w.rstrip("s") in {x.rstrip("s") for x in sw} for w in mw if len(w) > 3):
             continue
@@ -286,11 +291,12 @@ def build(info, rng):
             has_adj = bool({"cute", "retro", "colorful", "modern", "bright", "luxury", "trendy", "vintage", "kawaii"} & set(core.lower().split()))
             if lead.lower() in core.lower().split():
                 lead = rng.choice(["Modern", "Colorful", "Bright"])
-            title = f"{core} Background{with_cs(withm)}, {lead} {col_txt} Flat Vector Illustration{season_cols} for {use_txt}"
-            sl = "" if has_adj else lead + " "
-            short = _fit([f"{sl}{core} Background{with_cs(withm)}", f"{core} Background{with_cs(withm)}",
-                          f"{sl}{core} Background{cs_txt}", f"{core} Background{cs_txt}", f"{core} Background"])
-            desc = f"{lead} flat vector {core.lower().replace(lead.lower() + ' ', '')} background{(' with ' + _join(ex)) if ex else ''} in {_join(cnames)}{' with empty copy space for text' if cs_txt else ''}. Ideal for {use_txt.lower()}."
+            NOUN = info.get("noun", " Background")
+            title = f"{core}{NOUN}{with_cs(withm)}, {lead} {col_txt} Flat Vector Illustration{season_cols} for {use_txt}"
+            sl = "" if has_adj or not NOUN else lead + " "
+            short = _fit([f"{sl}{core}{NOUN}{with_cs(withm)}", f"{core}{NOUN}{with_cs(withm)}",
+                          f"{sl}{core}{NOUN}{cs_txt}", f"{core}{NOUN}{cs_txt}", f"{core}{NOUN}"])
+            desc = f"{lead} flat vector {core.lower().replace(lead.lower() + ' ', '')}{NOUN.lower() or ' design'}{(' with ' + _join(ex)) if ex else ''} in {_join(cnames)}{' with empty copy space for text' if cs_txt else ''}. Ideal for {use_txt.lower()}."
     else:
         holds_text = any(w in core.lower() for w in ("badge", "label", "tag", "banner", "frame", "ribbon", "sticker", "certificate", "bubble", "emblem", "plaque"))
         blank = "Blank " if holds_text and not core.lower().startswith("blank") else ""

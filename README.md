@@ -15,6 +15,19 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.16
+
+- Six new map styles under World maps, using detailed Natural Earth 1:50m outlines (public domain, built in):
+  - Detailed world map on a Robinson projection with lakes, rivers and a graticule
+  - Detailed regional maps: Europe, Africa, the Americas, Asia, Oceania, Middle East, Southeast Asia,
+    Central America and Caribbean, Scandinavia, Mediterranean, East Asia and South Asia
+  - Country maps with states or provinces: USA, Canada, Australia, Brazil, India, China and South Africa
+  - Subway / metro maps (made up, no real city or station names)
+  - City street maps with blocks, river, parks, a navigation route and pins (made up)
+  - Isometric 3D world and continent maps
+- Map titles no longer end in "Background" and get map-specific uses (classroom decor, transport infographic,
+  navigation app).
+
 ## New in 1.15
 
 - Fuller, better titles and keywords for every design. Titles now name the subject, what is pictured, the main
