@@ -9,6 +9,7 @@ import math
 from .palettes import color_name
 from .core import (Doc, Shape, Path, polygon, rect, circle, ellipse, star, regular_polygon,
                    smooth_open, smooth_closed, arc, shade, mix)
+from .params import get, S, cells, count, spacing, var, rot
 
 STYLES = {
     "scatter": "Scattered motifs",
@@ -20,6 +21,11 @@ STYLES = {
     "hexagon": "Honeycomb hexagons",
     "terrazzo": "Terrazzo",
     "triangles": "Triangle grid",
+    "gingham": "Gingham check",
+    "plaid": "Plaid / tartan",
+    "stripes": "Stripes",
+    "seigaiha": "Seigaiha waves",
+    "circuit": "Circuit board (tech)",
 }
 
 
@@ -145,22 +151,35 @@ def _repeat(doc, layer, tile_shapes, T, reps_x, reps_y):
 
 
 def _poisson_torus(rng, T, mind, max_pts):
+    """Random points on a torus (wrapping tile) at least `mind` apart, using a grid for speed."""
+    cell = max(mind / 1.4142, T / 400)
+    n = max(1, int(T / cell))
+    cell = T / n
+    grid = {}
     pts = []
     tries = 0
+    reach = int(math.ceil(mind / cell))
     while len(pts) < max_pts and tries < max_pts * 60:
         tries += 1
         x, y = rng.uniform(0, T), rng.uniform(0, T)
+        gx, gy = int(x / cell) % n, int(y / cell) % n
         ok = True
-        for px, py in pts:
-            dx = min(abs(x - px), T - abs(x - px))
-            dy = min(abs(y - py), T - abs(y - py))
-            if dx * dx + dy * dy < mind * mind:
-                ok = False
+        for dx in range(-reach, reach + 1):
+            for dy in range(-reach, reach + 1):
+                for (px, py) in grid.get(((gx + dx) % n, (gy + dy) % n), ()):
+                    ddx = min(abs(x - px), T - abs(x - px))
+                    ddy = min(abs(y - py), T - abs(y - py))
+                    if ddx * ddx + ddy * ddy < mind * mind:
+                        ok = False
+                        break
+                if not ok:
+                    break
+            if not ok:
                 break
         if ok:
             pts.append((x, y))
+            grid.setdefault((gx, gy), []).append((x, y))
     return pts
-
 
 def _info(style, subject, motifs, tags, colors, bg, reps):
     return {"kind": "pattern", "style": style, "subject": subject, "motifs": motifs, "tags": tags,
@@ -169,6 +188,8 @@ def _info(style, subject, motifs, tags, colors, bg, reps):
 
 def _setup(rng, W, H):
     reps = rng.choice([2, 3, 3, 4])
+    if get().repeats:
+        reps = max(1, min(8, int(get().repeats)))
     T = min(W, H) / reps
     return T, int(round(W / T)), int(round(H / T)), reps
 
@@ -186,15 +207,15 @@ def _scatter(rng, W, H, pal, sets, style):
     cols = pal.colors[:]
     rng.shuffle(cols)
     ctx = context(pal, rng)
-    size = T * rng.uniform(0.08, 0.12) if season else T * rng.uniform(0.07, 0.11)
-    pts = _poisson_torus(rng, T, size * rng.uniform(1.5, 1.9), 400)
+    size = S(T * rng.uniform(0.08, 0.12) if season else T * rng.uniform(0.07, 0.11))
+    pts = _poisson_torus(rng, T, spacing(size * rng.uniform(1.5, 1.9)), count(400, 10, 2000))
     tile, kinds = [], []
     for k, (x, y) in enumerate(pts):
         fn = motifs[0] if rng.random() < 0.45 else rng.choice(motifs)
         small = fn.__name__ in ("m_dot", "mo_dot")
         s = size * (rng.uniform(0.85, 1.2) if not small else rng.uniform(0.4, 0.7))
         upright = style == "floral" or season
-        parts, kind = fn(rng.uniform(-0.6, 0.6) if upright else rng.uniform(0, math.tau))
+        parts, kind = fn(rot(rng, -0.6, 0.6) if upright else rot(rng, 0, math.tau))
         if kind not in kinds and not small:
             kinds.append(kind)
         col = cols[k % len(cols)]
@@ -220,7 +241,7 @@ def floral(rng, W, H, pal):
 
 def polka(rng, W, H, pal):
     T, rx, ry, reps = _setup(rng, W, H)
-    n = rng.choice([4, 5, 6, 8])
+    n = cells(rng.choice([4, 5, 6, 8]), 1, 40)
     step = T / n
     c1, c2 = pal.pick(rng, 2)
     r1 = step * rng.uniform(0.16, 0.26)
@@ -239,11 +260,11 @@ def polka(rng, W, H, pal):
 
 def chevron(rng, W, H, pal):
     T, rx, ry, reps = _setup(rng, W, H)
-    nz = rng.choice([3, 4, 5])          # zigzag periods across tile
-    nb = rng.choice([4, 6, 8])          # bands down tile (even)
+    nz = cells(rng.choice([3, 4, 5]), 1, 30)          # zigzag periods across tile
+    nb = 2 * cells(rng.choice([2, 3, 4]), 1, 20)          # bands down tile (even)
     pw = T / nz
     bh = T / nb
-    amp = bh * rng.uniform(0.5, 0.9)
+    amp = bh * min(1.6, var(rng.uniform(0.5, 0.9)))
     cols = pal.pick(rng, 2) + [pal.bg]
     tile = []
     for b in range(nb):
@@ -264,7 +285,7 @@ def chevron(rng, W, H, pal):
 
 def scales(rng, W, H, pal):
     T, rx, ry, reps = _setup(rng, W, H)
-    n = rng.choice([4, 5, 6])
+    n = cells(rng.choice([4, 5, 6]), 1, 30)
     d = T / n
     r = d / 2
     cols = pal.colors[:]
@@ -293,10 +314,10 @@ def scales(rng, W, H, pal):
 
 def wave_lines(rng, W, H, pal):
     T, rx, ry, reps = _setup(rng, W, H)
-    nrows = rng.choice([6, 8, 10])
+    nrows = cells(rng.choice([6, 8, 10]), 2, 60)
     nper = rng.choice([2, 3, 4])
     gap = T / nrows
-    amp = gap * rng.uniform(0.2, 0.4)
+    amp = gap * min(0.8, var(rng.uniform(0.2, 0.4)))
     cols = pal.pick(rng, 2)
     lw = gap * rng.uniform(0.12, 0.25)
     tile = []
@@ -317,7 +338,7 @@ def wave_lines(rng, W, H, pal):
 
 def hexagon(rng, W, H, pal):
     T, rx, ry, reps = _setup(rng, W, H)
-    n = rng.choice([3, 4, 5])
+    n = cells(rng.choice([3, 4, 5]), 1, 30)
     w = T / n                      # hex width (flat-to-flat horizontally, pointy top)
     R = w / math.sqrt(3)
     vstep = 1.5 * R
@@ -347,8 +368,8 @@ def hexagon(rng, W, H, pal):
 def terrazzo(rng, W, H, pal):
     T, rx, ry, reps = _setup(rng, W, H)
     cols = pal.colors[:]
-    size = T * rng.uniform(0.035, 0.06)
-    pts = _poisson_torus(rng, T, size * 1.2, 900)
+    size = S(T * rng.uniform(0.035, 0.06))
+    pts = _poisson_torus(rng, T, spacing(size * 1.2), count(900, 10, 4000))
     tile = []
     for (x, y) in pts:
         s = size * rng.uniform(0.25, 1.0)
@@ -368,7 +389,7 @@ def terrazzo(rng, W, H, pal):
 
 def triangles(rng, W, H, pal):
     T, rx, ry, reps = _setup(rng, W, H)
-    n = rng.choice([4, 6, 8])
+    n = cells(rng.choice([4, 6, 8]), 1, 40)
     w = T / n
     h = T / n
     cols = pal.colors[:]
@@ -391,5 +412,117 @@ def triangles(rng, W, H, pal):
                       ["geometric", "scandinavian", "modern", "harlequin"], cols, pal.bg, reps)
 
 
-GENERATORS = {"scatter": scatter, "floral": floral, "polka": polka, "chevron": chevron, "scales": scales,
+def gingham(rng, W, H, pal):
+    T, rx, ry, reps = _setup(rng, W, H)
+    k = cells(rng.choice([4, 5, 6, 8]), 1, 40)
+    m = 2 * k
+    c = T / m
+    base = rng.choice(pal.colors)
+    mid = mix(base, pal.bg, 0.5)
+    tile = []
+    for j in range(m):
+        for i in range(m):
+            oi, oj = i % 2, j % 2
+            if oi and oj:
+                col = base
+            elif oi or oj:
+                col = mid
+            else:
+                continue
+            tile.append(Shape(rect(i * c, j * c, c, c), fill=col, stroke=col, width=1.0))
+    doc = Doc(W, H, pal.bg)
+    _repeat(doc, "Checks", tile, T, rx, ry)
+    return doc, _info("gingham", "Gingham Check", ["gingham", "checkered", "check", "picnic", "tablecloth"],
+                      ["plaid", "classic", "country", "vichy"], [base, mid], pal.bg, reps)
+
+
+def plaid(rng, W, H, pal):
+    T, rx, ry, reps = _setup(rng, W, H)
+    cols = pal.colors[:] + [pal.bg]
+    units = []
+    for _ in range(rng.randint(5, 9)):
+        units.append((rng.choice([1, 1, 2, 3, 4, 6]), rng.choice(cols)))
+    total = sum(u for u, _ in units)
+    seq, x = [], 0.0
+    for u, col in units:
+        w = T * u / total
+        seq.append((x, w, col))
+        x += w
+    tile = []
+    for (y0, h, ch) in seq:
+        for (x0, w, cv) in seq:
+            col = mix(cv, ch, 0.5)
+            tile.append(Shape(rect(x0, y0, w, h), fill=col, stroke=col, width=1.0))
+    if rng.random() < 0.7:   # thin over-check lines
+        lc = rng.choice(pal.colors)
+        pos = rng.uniform(0.1, 0.9) * T
+        lw = T * 0.008
+        tile.append(Shape(rect(pos, 0, lw, T), fill=lc))
+        tile.append(Shape(rect(0, pos, T, lw), fill=lc))
+    doc = Doc(W, H, pal.bg)
+    _repeat(doc, "Plaid", tile, T, rx, ry)
+    return doc, _info("plaid", "Plaid Tartan", ["plaid", "tartan", "check", "flannel", "scottish"],
+                      ["checkered", "autumn", "classic", "textile"], pal.colors, pal.bg, reps)
+
+
+def stripes(rng, W, H, pal):
+    T, rx, ry, reps = _setup(rng, W, H)
+    k = cells(rng.choice([4, 6, 8, 10]), 1, 60)
+    period = T / k
+    cols = pal.pick(rng, rng.choice([1, 2, 3]))
+    w = period * rng.uniform(0.3, 0.6)
+    diag = rng.random() < 0.5
+    doc = Doc(W, H, pal.bg)
+    i = 0
+    if diag:
+        c = -H
+        while c < W + period:
+            doc.add("Stripes", Shape(polygon([(c, 0), (c + w, 0), (c + w + H, H), (c + H, H)]), fill=cols[i % len(cols)]))
+            c += period
+            i += 1
+    else:
+        x = 0.0
+        while x < W - 1e-6:
+            doc.add("Stripes", Shape(rect(x, 0, w, H), fill=cols[i % len(cols)]))
+            x += period
+            i += 1
+    return doc, _info("stripes", "Diagonal Stripe" if diag else "Vertical Stripe", ["stripes", "striped", "lines", "pinstripe" if w < period * 0.4 else "awning stripes"],
+                      ["simple", "classic", "minimal", "geometric"], cols, pal.bg, reps)
+
+
+def seigaiha(rng, W, H, pal):
+    T, rx, ry, reps = _setup(rng, W, H)
+    n = cells(rng.choice([2, 2, 3]), 1, 30)
+    d = T / n
+    r = d / 2
+    c1, c2 = pal.pick(rng, 2)
+    rings = rng.choice([3, 4, 5])
+    doc = Doc(W, H, pal.bg)
+    step = r / 2                       # 4n rows per tile keeps the repeat exact
+    for j in range(-2, int(H / step) + 4):
+        y = j * step
+        off = r if j % 2 else 0
+        for i in range(-1, int(W / d) + 2):
+            cx = i * d + off
+            for k in range(rings):
+                rr = r * (1 - k / rings)
+                doc.add("Waves", Shape(circle(cx, y, rr), fill=c1 if k % 2 == 0 else c2, stroke=pal.bg, width=d * 0.02))
+    return doc, _info("seigaiha", "Seigaiha Wave", ["seigaiha", "japanese waves", "wave pattern", "scales", "concentric circles"],
+                      ["asian style", "traditional", "oriental", "geometric"], [c1, c2], pal.bg, reps)
+
+
+def circuit(rng, W, H, pal):
+    from .tech import circuit_shapes, _dark_bg, _bright
+    T, rx, ry, reps = _setup(rng, W, H)
+    bg = _dark_bg(pal) if rng.random() < 0.7 else pal.bg
+    ink, accent = _bright(pal, bg, 2)
+    g = T / cells(rng.choice([18, 22, 26]), 6, 80)
+    tile = circuit_shapes(rng, T, T, ink, accent, bg, g=g, traces=count(int((T / g) ** 2 / 16), 3, 800))
+    doc = Doc(W, H, bg)
+    _repeat(doc, "Circuit", tile, T, rx, ry)
+    return doc, _info("circuit", "Circuit Board", ["circuit board", "electronic circuit", "pcb", "microchip", "traces"],
+                      ["technology", "digital", "electronics", "hi tech"], [ink, accent], bg, reps)
+
+
+GENERATORS = {"circuit": circuit, "gingham": gingham, "plaid": plaid, "stripes": stripes, "seigaiha": seigaiha, "scatter": scatter, "floral": floral, "polka": polka, "chevron": chevron, "scales": scales,
               "waves": wave_lines, "hexagon": hexagon, "terrazzo": terrazzo, "triangles": triangles}

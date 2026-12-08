@@ -1,0 +1,94 @@
+"""Render settings that customise every generator (scale, density, stroke, colors...).
+
+The current settings live in a context variable, so a preview on the window's
+thread and a batch on the worker thread never mix their settings.
+"""
+import contextvars
+import math
+from dataclasses import dataclass, asdict, fields
+
+
+@dataclass
+class RenderParams:
+    scale: float = 1.0          # size of shapes / motifs / cells (0.4 - 2.5)
+    density: float = 1.0        # how many shapes (0.4 - 2.5)
+    stroke: float = 1.0         # line weight multiplier (0.3 - 3)
+    variation: float = 1.0      # randomness: jitter, wobble, amplitude (0 - 2)
+    max_colors: int = 0         # 0 = the palette's own; otherwise 1-6 accent colors
+    background: str = "palette"  # palette | light | white | dark | custom
+    bg_color: str = "#FFFFFF"   # for background = custom
+    custom_palette: str = ""    # "#bg, #c1, #c2..." replaces the palette (first = background)
+    repeats: int = 0            # seamless patterns: tile repeats per side (0 = auto)
+    rotation: str = "auto"      # motifs: auto | upright | slight | random
+    items: int = 0              # icons / badges / dividers per sheet (0 = auto)
+    margin: float = 1.0         # sheet and frame margins multiplier (0.3 - 3)
+    trim: bool = False          # cut every shape to the artboard (Vecteezy rejects objects outside it)
+
+    def to_dict(self):
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d):
+        names = {f.name for f in fields(cls)}
+        return cls(**{k: v for k, v in (d or {}).items() if k in names})
+
+
+_current = contextvars.ContextVar("vector_studio_params", default=RenderParams())
+
+
+def get() -> RenderParams:
+    return _current.get()
+
+
+def use(p):
+    return _current.set(p or RenderParams())
+
+
+def reset(token):
+    _current.reset(token)
+
+
+# ---------------------------------------------------------------- helpers used by generators
+
+def S(v):
+    """Scale a length."""
+    return v * get().scale
+
+
+def cells(n, lo=2, hi=60):
+    """A grid/cell count: bigger scale = fewer, larger cells."""
+    return int(max(lo, min(hi, round(n / max(0.2, get().scale)))))
+
+
+def count(n, lo=1, hi=100000):
+    """An item count: density multiplies it."""
+    return int(max(lo, min(hi, round(n * get().density))))
+
+
+def spacing(d):
+    """A minimum distance between items: more density = closer."""
+    return d / math.sqrt(max(0.2, get().density))
+
+
+def var(v):
+    """A random amount (jitter, amplitude) scaled by variation."""
+    return v * get().variation
+
+
+def rot(rng, default_lo, default_hi):
+    """A motif rotation honouring the rotation setting (always consumes one random number)."""
+    r = rng.uniform(default_lo, default_hi)
+    mode = get().rotation
+    if mode == "upright":
+        return 0.0
+    if mode == "slight":
+        t = (r - default_lo) / max(1e-9, default_hi - default_lo)
+        return (t - 0.5) * 0.7
+    if mode == "random":
+        return (r - default_lo) / max(1e-9, default_hi - default_lo) * math.tau
+    return r
+
+
+def items(default):
+    n = get().items
+    return n if n and n > 0 else default

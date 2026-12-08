@@ -4,6 +4,7 @@ import math
 
 from .core import (Doc, Shape, Path, polygon, rect, circle, ellipse, star, regular_polygon,
                    rounded_rect, smooth_closed, smooth_open, arc, shade, contrast)
+from .params import get, S, items
 
 STYLES = {
     "badges": "Blank badge set",
@@ -145,7 +146,7 @@ def _info(style, subject, motifs, tags, colors, bg, size_class="design_elements"
 def badges(rng, W, H, pal):
     ink, others = _cols(pal)
     doc = Doc(W, H, pal.bg)
-    n = rng.choice([4, 6, 6, 9])
+    n = items(rng.choice([4, 6, 6, 9]))
     cols = 2 if n == 4 else 3
     rows = math.ceil(n / cols)
     cell = min(W / cols, H / rows) * 0.92
@@ -158,7 +159,7 @@ def badges(rng, W, H, pal):
         cy = oy + (i // cols + 0.5) * cell
         a = ink if i % 2 == 0 else rng.choice(others)
         b = rng.choice([c for c in others + [ink] if c != a] or [shade(a, 0.3)])
-        kinds.append(fns[i % len(fns)](doc, rng, cx, cy, cell * 0.36, a, b, pal.bg))
+        kinds.append(fns[i % len(fns)](doc, rng, cx, cy, min(cell * 0.45, S(cell * 0.36)) / max(0.3, get().margin) ** 0.3, a, b, pal.bg))
     return doc, _info("badges", "Blank Badges and Labels", list(dict.fromkeys(kinds)),
                       ["blank", "empty", "template", "set", "collection", "retro", "vintage"], [ink] + others[:2], pal.bg)
 
@@ -167,7 +168,7 @@ def badge(rng, W, H, pal):
     ink, others = _cols(pal)
     doc = Doc(W, H, pal.bg)
     fn = rng.choice(BADGES)
-    kind = fn(doc, rng, W / 2, H / 2, min(W, H) * 0.36, ink, rng.choice(others), pal.bg)
+    kind = fn(doc, rng, W / 2, H / 2, min(min(W, H) * 0.42, S(min(W, H) * 0.36)), ink, rng.choice(others), pal.bg)
     return doc, _info("badge", f"Blank {kind.title()}", [kind, "badge", "emblem"],
                       ["blank", "empty", "template", "award", "quality", "premium"], [ink] + others[:1], pal.bg)
 
@@ -201,7 +202,7 @@ def frame(rng, W, H, pal):
     ink, others = _cols(pal)
     acc = rng.choice(others)
     doc = Doc(W, H, pal.bg)
-    m = min(W, H) * rng.uniform(0.06, 0.09)
+    m = min(W, H) * rng.uniform(0.06, 0.09) * get().margin
     lw1 = min(W, H) * 0.008
     lw2 = lw1 * 0.45
     gap = min(W, H) * 0.025
@@ -280,8 +281,8 @@ def dividers(rng, W, H, pal):
     ink, others = _cols(pal)
     acc = rng.choice(others)
     doc = Doc(W, H, pal.bg)
-    n = rng.choice([6, 8, 10])
-    L = W * 0.7
+    n = items(rng.choice([6, 8, 10]))
+    L = min(W * 0.92, S(W * 0.7))
     lw = min(W, H) * 0.004
     kinds = []
     for i in range(n):

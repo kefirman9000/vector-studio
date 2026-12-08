@@ -8,11 +8,13 @@ import random
 import re
 import shutil
 
-from . import backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import params, tech, infographics, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render
 
 CATEGORIES = {
     "Abstract backgrounds": ("background", backgrounds),
+    "Tech & digital": ("background", tech),
+    "Infographic elements": ("infographic", infographics),
     "Seamless patterns": ("pattern", patterns),
     "Icon sets": ("icons", icons),
     "Badges, frames, dividers": ("ornament", ornaments),
@@ -26,6 +28,8 @@ SIZES = {
     "pattern": [("4800 x 4800  (1:1, 23 MP)", 4800, 4800), ("4000 x 4000  (1:1, 16 MP)", 4000, 4000)],
     "icons": [("4800 x 4800  (1:1, 23 MP)", 4800, 4800), ("4800 x 3600  (4:3, 17.3 MP)", 4800, 3600),
               ("4000 x 4000  (1:1, 16 MP)", 4000, 4000)],
+    "infographic": [("4800 x 3200  (3:2, 15.4 MP)", 4800, 3200), ("4800 x 3600  (4:3, 17.3 MP)", 4800, 3600),
+                    ("4800 x 4800  (1:1, 23 MP)", 4800, 4800)],
     "ornament": [("4800 x 3600  (4:3, 17.3 MP)", 4800, 3600), ("4800 x 4800  (1:1, 23 MP)", 4800, 4800),
                  ("3600 x 4800  (3:4 portrait, 17.3 MP)", 3600, 4800)],
 }
@@ -33,20 +37,35 @@ SIZES = {
 ADOBE_CATEGORY_GRAPHIC_RESOURCES = 8
 # Sheets of small elements on a plain background look alike to a coarse hash,
 # so they use a tighter (less eager) duplicate threshold.
-SIM_THRESH = {"background": 14, "pattern": 14, "icons": 8, "ornament": 7}
+SIM_THRESH = {"background": 14, "pattern": 14, "icons": 8, "ornament": 7, "infographic": 8}
 
 
-def make_one(kind_mod, style, seed, W, H, mood, season=None):
-    rng = random.Random(seed)
-    if style == "festive" and not season:
-        from .seasons import SEASONS
-        season = rng.choice(list(SEASONS))
-    pal = palettes.choose(rng, mood, allow_dark=(style not in ("frame",)), season=season)
-    doc, info = kind_mod.GENERATORS[style](rng, W, H, pal)
-    info["season"] = season
-    info["palette"] = f"{pal.mood} / {pal.name}"
-    meta = metadata.build(info, rng)
-    return doc, info, meta
+def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
+    """Build one design. rp: RenderParams (scale, density, stroke, colors...)."""
+    rp = rp if isinstance(rp, params.RenderParams) else params.RenderParams.from_dict(rp or {})
+    token = params.use(rp)
+    try:
+        rng = random.Random(seed)
+        if style == "festive" and not season:
+            from .seasons import SEASONS
+            season = rng.choice(list(SEASONS))
+        pal = palettes.choose(rng, mood, allow_dark=(style not in ("frame",)) or rp.background != "palette", season=season)
+        palettes.apply_overrides(pal, rp, rng)
+        doc, info = kind_mod.GENERATORS[style](rng, W, H, pal)
+        if rp.stroke != 1.0:
+            for _, shapes in doc.layers:
+                for sh in shapes:
+                    if sh.stroke and sh.width > 0 and not (sh.fill and sh.fill == sh.stroke):  # keep seam hairlines
+                        sh.width *= rp.stroke
+        if rp.trim:
+            from .trim import trim_doc
+            trim_doc(doc)
+        info["season"] = season
+        info["palette"] = f"{pal.mood} / {pal.name}"
+        meta = metadata.build(info, rng)
+        return doc, info, meta
+    finally:
+        params.reset(token)
 
 
 def slug(title, seed):
@@ -80,7 +99,7 @@ def _palette_pool(mood, season):
 
 
 def plan(category, styles, count, W, H, mood="random", season=None, seed=None, spread=True,
-         check_history=True, out_root="output", progress=None, should_stop=lambda: False, thumb=360):
+         check_history=True, out_root="output", progress=None, should_stop=lambda: False, thumb=360, rp=None):
     """Make `count` distinct candidates (in memory, nothing written).
 
     Variety rules when `spread` is on: styles rotate and no style exceeds an even
@@ -106,7 +125,7 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
         avail = [s for s in order if style_n.get(s, 0) < style_cap] or order
         style = avail[(attempts - 1) % len(avail)]
         s = master.randrange(10 ** 6, 10 ** 7)
-        doc, info, meta = make_one(mod, style, s, W, H, mood, season)
+        doc, info, meta = make_one(mod, style, s, W, H, mood, season, rp)
         pkey = info["palette"]
         if spread and not pkey.startswith("harmony") and pal_n.get(pkey, 0) >= pal_cap:
             skipped["variety"] += 1
@@ -120,6 +139,7 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
         style_n[style] = style_n.get(style, 0) + 1
         pal_n[pkey] = pal_n.get(pkey, 0) + 1
         cand = {"category": category, "style": style, "seed": s, "season": season, "mood": mood,
+                "params": (rp.to_dict() if isinstance(rp, params.RenderParams) else (rp or {})),
                 "W": W, "H": H, "palette": pkey, "meta": meta, "sig": sig, "thumb": img, "keep": True}
         cands.append(cand)
         log(f"  candidate {len(cands)}/{count}: {style}, {pkey}", candidate=cand, done=len(cands), total=count)
@@ -129,10 +149,15 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
 
 
 def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, should_stop=lambda: False,
-           check_history=True):
-    """Write the kept candidates as Adobe-ready files plus CSV, JSON and report."""
+           check_history=True, sites=("adobe",)):
+    """Write the kept candidates as one package per site (files + that site's CSV), plus previews and a report.
+
+    fmt: the format for Adobe Stock (eps or svg). Every other site gets what it requires (EPS, with a JPG
+    preview or a ZIP where the site asks for one; trimmed to the artboard for Vecteezy)."""
+    from . import sites as S_
     cands = [c for c in cands if c.get("keep", True)]
     log = progress or (lambda *a, **k: None)
+    sites = [s for s in S_.SITE_ORDER if s in (sites or ["adobe"])] or ["adobe"]
     if not cands:
         log("Nothing to export.")
         return None, []
@@ -145,63 +170,115 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
     while os.path.exists(out):
         out = os.path.join(out_root, f"{tag}_{stamp}_{k}")
         k += 1
-    up_dir = os.path.join(out, "upload")
     pv_dir = os.path.join(out, "previews")
-    os.makedirs(up_dir, exist_ok=True)
     os.makedirs(pv_dir, exist_ok=True)
+    site_dirs = {s: os.path.join(out, "sites", s) for s in sites}
+    for d in site_dirs.values():
+        os.makedirs(d, exist_ok=True)
     history = load_history(out_root) if check_history else []
-    rows, records = [], []
+    records = []
     for i, c in enumerate(cands):
         if should_stop():
             log("Stopped by user.")
             break
-        doc, info, meta = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"])
-        name = slug(meta["title"], c["seed"])
-        path = os.path.join(up_dir, f"{name}.{fmt}")
-        data = to_eps(doc, meta, embed_xmp) if fmt == "eps" else to_svg(doc, meta)
-        with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(data)
+        rp = params.RenderParams.from_dict(c.get("params") or {})
+        doc, info, meta = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp)
         prev = render(doc, 1600)
-        prev.save(os.path.join(pv_dir, f"{name}.jpg"), quality=90)
-        problems = compliance.check(doc, info, meta, path)
-        history.append(c["sig"])
-        rec = {"file": os.path.basename(path), "preview": f"{name}.jpg", "seed": c["seed"], "style": c["style"],
-               "season": c["season"], "palette": info["palette"], "width": doc.width, "height": doc.height,
-               "megapixels": round(doc.megapixels, 1), "bytes": os.path.getsize(path), "shapes": doc.shape_count(),
+        base = os.path.splitext(S_.short_name(info, c["seed"], "x"))[0]
+        prev.save(os.path.join(pv_dir, base + ".jpg"), quality=90)
+        rec = {"base": base, "seed": c["seed"], "style": c["style"], "season": c["season"], "palette": info["palette"],
+               "category": category, "mood": c["mood"], "params": rp.to_dict(), "W": doc.width, "H": doc.height,
+               "megapixels": round(doc.megapixels, 1), "shapes": doc.shape_count(),
                "title": meta["title"], "description": meta["description"], "keywords": meta["keywords"],
-               "problems": problems, "sig": [str(c["sig"][0]), c["sig"][1]], "picked": None}
+               "adobe_category": S_.ADOBE_TECH_CATEGORY if info.get("tech") else S_.ADOBE_CATEGORY.get(kind, 8),
+               "ss_categories": S_.ss_categories(info), "files": {}, "problems": {}, "picked": None,
+               "sig": [str(c["sig"][0]), c["sig"][1]]}
+        eps_cache = {}
+
+        def eps_for(trim):
+            if trim not in eps_cache:
+                d = doc
+                if trim:
+                    rp2 = params.RenderParams.from_dict(rp.to_dict())
+                    rp2.trim = True
+                    d, _, _ = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp2)
+                eps_cache[trim] = (d, to_eps(d, meta, embed_xmp))
+            return eps_cache[trim]
+        big_prev = None
+        for site in sites:
+            rule = S_.SITES[site]
+            sd = site_dirs[site]
+            ext = fmt if (site == "adobe" and fmt in rule["formats"]) else "eps"
+            name = f"{base}.{ext}"
+            if ext == "svg":
+                d_used, data = doc, to_svg(doc, meta)
+            else:
+                d_used, data = eps_for(rule["trim"])
+            path = os.path.join(sd, name)
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(data)
+            sent = name
+            if rule["preview"]:
+                if big_prev is None:
+                    big_prev = render(doc, rule["preview"], supersample=2)
+                jpg = os.path.join(sd, base + ".jpg")
+                S_.jpeg_with_xmp(big_prev, jpg, meta)
+                if rule["zip"]:
+                    zp = os.path.join(sd, base + ".zip")
+                    S_.zip_pair(zp, path, jpg)
+                    os.remove(path)
+                    os.remove(jpg)
+                    sent = base + ".zip"
+            check_path = path if os.path.exists(path) else None
+            probs = compliance.check_site(site, d_used, info, meta, check_path) if check_path else []
+            if rule["zip"] and os.path.getsize(os.path.join(sd, sent)) > rule["max_mb"] * 1024 * 1024:
+                probs.append(f"ZIP is over {rule['max_mb']} MB")
+            rec["files"][site] = sent
+            notes = [p[6:] for p in probs if p.startswith("note: ")]
+            probs = [p for p in probs if not p.startswith("note: ")]
+            if probs:
+                rec["problems"][site] = probs
+            if notes:
+                rec.setdefault("notes", {})[site] = notes
+        history.append(c["sig"])
         records.append(rec)
-        rows.append([rec["file"], meta["title"], ", ".join(meta["keywords"]), ADOBE_CATEGORY_GRAPHIC_RESOURCES, ""])
-        status = "OK" if not problems else "CHECK: " + "; ".join(problems)
-        log(f"[{i + 1}/{len(cands)}] {rec['file']}  ({rec['bytes'] / 1e6:.2f} MB, {rec['shapes']} shapes)  {status}",
-            preview=prev, meta=meta, done=i + 1, total=len(cands))
-    _write_csv(os.path.join(out, "adobe_stock_metadata.csv"), rows)
+        status = ("OK" + (" (notes: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(n)}" for s, n in rec.get("notes", {}).items()) + ")"
+                          if rec.get("notes") else "")) if not rec["problems"] else "CHECK: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(p)}" for s, p in rec["problems"].items())
+        log(f"[{i + 1}/{len(cands)}] {base}  ({rec['shapes']} shapes)  {status}", preview=prev, meta=meta,
+            done=i + 1, total=len(cands))
+    for site in sites:
+        fname, head, rows = S_.csv_for(site, records)
+        S_.write_csv(os.path.join(site_dirs[site], fname), head, rows)
     with open(os.path.join(out, "metadata.json"), "w", encoding="utf-8") as f:
-        json.dump(records, f, indent=2)
+        json.dump({"sites": sites, "format": fmt, "records": records}, f, indent=2)
     bad = [r for r in records if r["problems"]]
     with open(os.path.join(out, "report.txt"), "w", encoding="utf-8") as f:
         W, H = cands[0]["W"], cands[0]["H"]
         f.write(f"Vector Studio report  {stamp}\n")
         f.write(f"Category: {category}   Season: {cands[0]['season'] or 'none'}   Size: {W} x {H} px ({W * H / 1e6:.1f} MP)\n")
-        f.write(f"Format: {fmt.upper()}   Files: {len(records)}   Needing attention: {len(bad)}\n\n")
-        f.write("Upload only the files in 'upload' (one format per design; Adobe does not take ZIPs or JPEGs for vectors),\n")
-        f.write("then upload adobe_stock_metadata.csv on the Contributor portal. Or use 'Pick today's upload' to send a\n")
-        f.write("varied subset each day instead of everything at once.\n")
-        f.write("These designs are drawn procedurally by this app, not by a generative AI model.\n\n")
+        f.write(f"Sites: {', '.join(S_.SITES[s]['label'] for s in sites)}   Designs: {len(records)}   Needing attention: {len(bad)}\n\n")
+        f.write("Each folder in 'sites' holds exactly what that agency wants, plus its spreadsheet. Upload one folder per\n")
+        f.write("site (or use the Upload tab), then apply the spreadsheet on the site:\n")
+        for s in sites:
+            f.write(f"  - {S_.SITES[s]['label']}: {S_.SITES[s]['after']}\n")
+        f.write("\nThese designs are drawn procedurally by this app, not by a generative AI model.\n\n")
         for r in records:
-            f.write(f"{r['file']}\n  {r['title']}\n  {len(r['keywords'])} keywords   {r['megapixels']} MP   "
-                    f"{r['bytes'] / 1e6:.2f} MB   {'OK' if not r['problems'] else '; '.join(r['problems'])}\n")
+            f.write(f"{r['base']}\n  {r['title']}\n  {len(r['keywords'])} keywords   {r['megapixels']} MP   ")
+            f.write("OK\n" if not r["problems"] else "; ".join(f"{S_.SITES[s]['label']}: {', '.join(p)}" for s, p in r["problems"].items()) + "\n")
     if check_history:
         save_history(out_root, history)
-    log(f"Done: {len(records)} files in {out}  ({len(bad)} need attention)", done=len(records), total=len(cands), folder=out)
+    log(f"Done: {len(records)} designs for {len(sites)} site(s) in {out}  ({len(bad)} need attention)",
+        done=len(records), total=len(cands), folder=out)
     return out, records
 
 
 def run(category, styles, count, W, H, mood="random", fmt="eps", out_root="output", embed_xmp=True,
-        seed=None, progress=None, should_stop=lambda: False, check_history=True, season=None, spread=True):
+        seed=None, progress=None, should_stop=lambda: False, check_history=True, season=None, spread=True,
+        sites=("adobe",), rp=None):
     """Plan + export in one go (no review step)."""
-    cands = plan(category, styles, count, W, H, mood, season, seed, spread, check_history, out_root, progress, should_stop)
-    return export(cands, fmt, out_root, embed_xmp, progress, should_stop, check_history)
+    cands = plan(category, styles, count, W, H, mood, season, seed, spread, check_history, out_root, progress,
+                 should_stop, rp=rp)
+    return export(cands, fmt, out_root, embed_xmp, progress, should_stop, check_history, sites)
 
 
 def _write_csv(path, rows):
@@ -212,29 +289,26 @@ def _write_csv(path, rows):
 
 
 def pick_today(batch_folder, k=20, progress=None):
-    """Copy a varied, not-yet-picked subset of an exported batch into upload_today_<date>.
-
-    Picks round-robin across styles and palettes and favours designs that look
-    least alike, so each day's upload is diverse. Picked files are marked in
-    metadata.json so the next pick takes different ones.
-    """
+    """Copy a varied, not-yet-picked subset of an exported batch into upload_today_<date>/<site>/ with each
+    site's own spreadsheet. Picks round-robin across styles and palettes, favouring designs that look least
+    alike; picked designs are remembered so the next pick takes different ones."""
+    from . import sites as S_
     log = progress or (lambda *a, **kw: None)
     meta_path = os.path.join(batch_folder, "metadata.json")
     with open(meta_path, encoding="utf-8") as f:
-        records = json.load(f)
+        data = json.load(f)
+    records = data["records"] if isinstance(data, dict) else data
+    sites = data.get("sites", ["adobe"]) if isinstance(data, dict) else ["adobe"]
     pool = [r for r in records if not r.get("picked") and not r.get("problems")]
     if not pool:
-        log("Every file in this batch has already been picked.")
+        log("Every design in this batch has already been picked (or needs attention).")
         return None, []
 
     def sig(r):
-        if r.get("sig"):
-            return int(r["sig"][0]), r["sig"][1]
-        return 0, [0] * 48
+        return (int(r["sig"][0]), r["sig"][1]) if r.get("sig") else (0, [0] * 48)
 
     def dist(a, b):
-        ha, ca = sig(a)
-        hb, cb = sig(b)
+        (ha, ca), (hb, cb) = sig(a), sig(b)
         cd = (sum((x - y) ** 2 for x, y in zip(ca, cb)) / max(1, len(ca))) ** 0.5
         return bin(ha ^ hb).count("1") + cd / 4
 
@@ -243,10 +317,10 @@ def pick_today(batch_folder, k=20, progress=None):
     while pool and len(chosen) < k:
         used_styles = {r["style"] for r in chosen}
         used_pals = {r["palette"] for r in chosen}
+
         def score(r):
             fresh = (r["style"] not in used_styles) * 100 + (r["palette"] not in used_pals) * 40
-            spread = min((dist(r, c) for c in chosen), default=50)
-            return fresh + spread + rng.random()
+            return fresh + min((dist(r, c) for c in chosen), default=50) + rng.random()
         best = max(pool, key=score)
         chosen.append(best)
         pool.remove(best)
@@ -256,16 +330,26 @@ def pick_today(batch_folder, k=20, progress=None):
     while os.path.exists(dest):
         dest = os.path.join(batch_folder, f"upload_today_{today}_{n}")
         n += 1
-    os.makedirs(dest)
-    rows = []
+    for site in sites:
+        sd = os.path.join(dest, site)
+        os.makedirs(sd, exist_ok=True)
+        for r in chosen:
+            src_dir = os.path.join(batch_folder, "sites", site)
+            name = r["files"].get(site)
+            if not name:
+                continue
+            stem = os.path.splitext(name)[0]
+            for fn in os.listdir(src_dir):
+                if os.path.splitext(fn)[0] == stem:
+                    shutil.copy2(os.path.join(src_dir, fn), sd)
+        fname, head, rows = S_.csv_for(site, chosen)
+        S_.write_csv(os.path.join(sd, fname), head, rows)
     for r in chosen:
-        shutil.copy2(os.path.join(batch_folder, "upload", r["file"]), dest)
-        rows.append([r["file"], r["title"], ", ".join(r["keywords"]), ADOBE_CATEGORY_GRAPHIC_RESOURCES, ""])
         r["picked"] = today
-    _write_csv(os.path.join(dest, "adobe_stock_metadata.csv"), rows)
     with open(meta_path, "w", encoding="utf-8") as f:
-        json.dump(records, f, indent=2)
+        json.dump(data, f, indent=2)
     left = sum(1 for r in records if not r.get("picked") and not r.get("problems"))
-    log(f"Picked {len(chosen)} varied files into {dest} ({len(set(r['style'] for r in chosen))} styles, "
-        f"{len(set(r['palette'] for r in chosen))} palettes). {left} left for later days.", folder=dest)
+    log(f"Picked {len(chosen)} varied designs into {dest} for {len(sites)} site(s) "
+        f"({len(set(r['style'] for r in chosen))} styles, {len(set(r['palette'] for r in chosen))} palettes). "
+        f"{left} left for later days.", folder=dest)
     return dest, chosen

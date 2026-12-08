@@ -1,0 +1,580 @@
+"""Uploading site packages to stock agencies by FTPS, SFTP or FTP.
+
+Adapted from IPTC Tagger's uploader (github.com/kefirman9000/iptc-tagger, itself from StockUp):
+- encrypted connections first; plain FTP only where a site offers nothing else (and you allow it);
+- a half-sent file is removed from the server, so a site never gets a broken file;
+- nothing already on a server is overwritten;
+- nothing is sent twice (remembered by file fingerprint, across batches);
+- Pause / Resume / Stop take effect part-way through a file;
+- a receipt (upload_receipt.csv) of every file sent.
+Logins: Vector Studio's own, else the ones you saved in IPTC Tagger or StockUp (read only, never changed).
+Passwords live in the computer's keychain when one is available.
+"""
+import configparser
+import csv
+import ftplib
+import hashlib
+import json
+import os
+import random
+import ssl
+import sys
+import threading
+import time
+from datetime import datetime
+
+from .sites import SITES, SITE_ORDER
+
+APP = "Vector Studio"
+KEYRING_SERVICE = "Vector Studio"
+OTHER_APPS = [("IPTC Tagger", "IPTC Tagger", "upload_logins.ini"), ("StockUp", "StockUp", "stockup_sites.ini")]
+UPLOAD_EXT = (".eps", ".svg", ".jpg", ".zip")
+
+
+def config_dir(app=APP):
+    if sys.platform == "darwin":
+        base = os.path.expanduser("~/Library/Application Support")
+    elif os.name == "nt":
+        base = os.environ.get("APPDATA") or os.path.expanduser("~")
+    else:
+        base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    if app == "StockUp" and os.name != "nt" and sys.platform != "darwin":
+        return os.path.join(os.path.expanduser("~"), ".config", "stockup")
+    return os.path.join(base, app)
+
+
+def _p(name):
+    return os.path.join(config_dir(), name)
+
+
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+# ---------------------------------------------------------------- keychain + logins
+_KR = []
+_lock = threading.Lock()
+
+
+def _keyring():
+    with _lock:
+        if not _KR:
+            try:
+                import keyring
+                kr = keyring.get_keyring()
+                n = type(kr).__name__.lower()
+                _KR.append(keyring if not ("fail" in n or "null" in n or "plaintext" in n) else None)
+            except Exception:
+                _KR.append(None)
+        return _KR[0]
+
+
+def keychain_name():
+    if not _keyring():
+        return ""
+    return {"darwin": "your Mac's Keychain", "win32": "Windows Credential Manager"}.get(sys.platform, "your system keychain")
+
+
+def _get_pw(service, site):
+    kr = _keyring()
+    if not kr:
+        return ""
+    try:
+        return kr.get_password(service, site) or ""
+    except Exception:
+        return ""
+
+
+def _read_ini(path):
+    cp = configparser.ConfigParser(interpolation=None)
+    out = {}
+    if os.path.exists(path):
+        try:
+            cp.read(path, encoding="utf-8")
+        except (configparser.Error, OSError):
+            return {}
+    for site in SITE_ORDER:
+        if cp.has_section(site):
+            out[site] = {k: cp[site].get(k, "") for k in ("protocol", "host", "port", "username", "password", "remote_dir")}
+    return out
+
+
+def _write_ini(values):
+    path = _p("upload_logins.ini")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    lines = [f"# {APP} upload logins. Passwords are kept in " + (keychain_name() or "this file") + ".", ""]
+    for site in SITE_ORDER:
+        v = values.get(site) or {}
+        if not v.get("username"):
+            continue
+        f = SITES[site]["ftp"]
+        lines += [f"[{site}]", f"protocol = {v.get('protocol') or f['protocol']}", f"host = {v.get('host') or f['host']}",
+                  f"port = {v.get('port') or f['port']}", f"username = {v.get('username', '')}",
+                  f"password = {v.get('password', '')}", f"remote_dir = {v.get('remote_dir') or '/'}", ""]
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines))
+    os.replace(tmp, path)
+
+
+def load_logins():
+    """{site: {...login, source}}: Vector Studio's own first, else IPTC Tagger's, else StockUp's."""
+    mine = _read_ini(_p("upload_logins.ini"))
+    others = []
+    for app, service, ini in OTHER_APPS:
+        vals = _read_ini(os.path.join(config_dir(app), ini))
+        others.append((app, service, vals))
+    out = {}
+    for site in SITE_ORDER:
+        f = SITES[site]["ftp"]
+        v, source, pw = mine.get(site) or {}, "", ""
+        if v.get("username"):
+            source, pw = APP, v.get("password") or _get_pw(KEYRING_SERVICE, site)
+        else:
+            for app, service, vals in others:
+                if (vals.get(site) or {}).get("username"):
+                    v = vals[site]
+                    source, pw = app, v.get("password") or _get_pw(service, site)
+                    break
+        try:
+            port = int(v.get("port") or f["port"])
+        except ValueError:
+            port = f["port"]
+        out[site] = {"name": site, "label": SITES[site]["label"], "protocol": (v.get("protocol") or f["protocol"]).lower(),
+                     "host": v.get("host") or f["host"], "port": port, "username": v.get("username", ""), "password": pw,
+                     "remote_dir": (v.get("remote_dir") or "/").strip() or "/", "source": source}
+    return out
+
+
+def save_login(site, username, password="", host="", port=None, protocol="", remote_dir="", clear=False):
+    vals = _read_ini(_p("upload_logins.ini"))
+    kr = _keyring()
+    if clear:
+        vals.pop(site, None)
+        if kr:
+            try:
+                kr.delete_password(KEYRING_SERVICE, site)
+            except Exception:
+                pass
+    else:
+        v = vals.setdefault(site, {})
+        v["username"] = (username or "").strip()
+        if host.strip():
+            v["host"] = host.strip()
+        if port:
+            v["port"] = str(int(port))
+        if protocol in ("ftp", "ftps", "sftp"):
+            v["protocol"] = protocol
+        if remote_dir.strip():
+            v["remote_dir"] = remote_dir.strip()
+        if password:
+            if kr:
+                kr.set_password(KEYRING_SERVICE, site, password)
+                v["password"] = ""
+            else:
+                v["password"] = password
+    _write_ini(vals)
+
+
+# ---------------------------------------------------------------- connections (from IPTC Tagger / StockUp)
+class _TLS(ftplib.FTP_TLS):
+    """FTPS that reuses the TLS session for data connections (many agency servers require this)."""
+
+    def ntransfercmd(self, cmd, rest=None):
+        conn, size = ftplib.FTP.ntransfercmd(self, cmd, rest)
+        if self._prot_p:
+            conn = self.context.wrap_socket(conn, server_hostname=self.host, session=self.sock.session)
+        return conn, size
+
+
+class FTPConn:
+    def __init__(self, site, timeout=60, encrypted_only=False):
+        self.encrypted = False
+        err = None
+        try:
+            self.ftp = _TLS(timeout=timeout)
+            self.ftp.connect(site["host"], site["port"])
+            self.ftp.auth()
+            self.ftp.login(site["username"], site["password"])
+            self.ftp.prot_p()
+            self.ftp.set_pasv(True)
+            self._cd(site)
+            self.ftp.nlst()
+            self.encrypted = True
+        except ftplib.error_perm as e:
+            if str(e).startswith("530"):
+                raise
+            err = e
+        except (ftplib.Error, ssl.SSLError, OSError, EOFError) as e:
+            err = e
+        if not self.encrypted:
+            try:
+                self.ftp.close()
+            except Exception:
+                pass
+            if site["protocol"] == "ftps" or encrypted_only:
+                raise RuntimeError(f"{site['host']} wouldn't make an encrypted connection ({err}).")
+            self.ftp = ftplib.FTP(timeout=timeout)
+            self.ftp.connect(site["host"], site["port"])
+            self.ftp.login(site["username"], site["password"])
+            self.ftp.set_pasv(True)
+            self._cd(site)
+
+    def _cd(self, site):
+        if site["remote_dir"] not in ("", "/"):
+            self.ftp.cwd(site["remote_dir"])
+
+    def listdir(self):
+        try:
+            return [n.rsplit("/", 1)[-1] for n in self.ftp.nlst()]
+        except ftplib.error_perm:
+            return []
+
+    def delete(self, name):
+        self.ftp.delete(name)
+
+    def put(self, local, name, progress):
+        self.ftp.voidcmd("TYPE I")
+        with open(local, "rb") as fh, self.ftp.transfercmd("STOR " + name) as conn:
+            while True:
+                buf = fh.read(256 * 1024)
+                if not buf:
+                    break
+                conn.sendall(buf)
+                progress(len(buf))
+            if isinstance(conn, ssl.SSLSocket):
+                conn.unwrap()
+        self.ftp.voidresp()
+        try:
+            size = self.ftp.size(name)
+            if size is not None and size != os.path.getsize(local):
+                raise IOError(f"size mismatch after upload ({size} vs {os.path.getsize(local)})")
+        except ftplib.error_perm:
+            pass
+
+    def close(self):
+        try:
+            self.ftp.quit()
+        except Exception:
+            try:
+                self.ftp.close()
+            except Exception:
+                pass
+
+
+class SFTPConn:
+    encrypted = True
+
+    def __init__(self, site, timeout=60, encrypted_only=False):
+        try:
+            import paramiko
+        except ImportError:
+            raise RuntimeError("SFTP (Adobe Stock, Vecteezy) needs paramiko: pip install paramiko")
+        import socket
+        sock = socket.create_connection((site["host"], site["port"]), timeout=timeout)
+        self.t = paramiko.Transport(sock)
+        self.t.banner_timeout = timeout
+        self.t.auth_timeout = timeout
+        self.t.connect(username=site["username"], password=site["password"])
+        self.sftp = paramiko.SFTPClient.from_transport(self.t)
+        self.sftp.get_channel().settimeout(timeout)
+        if site["remote_dir"] not in ("", "/"):
+            self.sftp.chdir(site["remote_dir"])
+
+    def listdir(self):
+        return self.sftp.listdir()
+
+    def delete(self, name):
+        self.sftp.remove(name)
+
+    def put(self, local, name, progress):
+        last = [0]
+
+        def cb(done, total):
+            progress(done - last[0])
+            last[0] = done
+        self.sftp.put(local, name, callback=cb)
+
+    def close(self):
+        try:
+            self.sftp.close()
+            self.t.close()
+        except Exception:
+            pass
+
+
+def connect(site, timeout=60, encrypted_only=False):
+    if not site["username"] or not site["password"]:
+        raise RuntimeError("login not set yet: add it under Logins")
+    if not site.get("host"):
+        raise RuntimeError("no server yet: copy it from the agency's upload page into Logins")
+    return (SFTPConn if site["protocol"] == "sftp" else FTPConn)(site, timeout, encrypted_only)
+
+
+def test_login(site, encrypted_only=False):
+    c = connect(site, 30, encrypted_only)
+    try:
+        n = len(c.listdir())
+        return f"Connected ({'encrypted' if c.encrypted else 'not encrypted'}); {n} item(s) waiting on the server."
+    finally:
+        c.close()
+
+
+# ---------------------------------------------------------------- history + receipt
+_hist_lock = threading.Lock()
+
+
+def load_history():
+    try:
+        with open(_p("upload_history.json"), encoding="utf-8") as fh:
+            h = json.load(fh)
+        return h if isinstance(h, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _record(site, sha, path):
+    with _hist_lock:
+        h = load_history()
+        h.setdefault(site, {})[sha] = {"date": datetime.now().strftime("%Y-%m-%d"), "file": path}
+        os.makedirs(config_dir(), exist_ok=True)
+        tmp = _p("upload_history.json") + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(h, fh)
+        os.replace(tmp, _p("upload_history.json"))
+
+
+def package_files(folder, site):
+    """The files to send from a site package folder (spreadsheets stay local: they're applied on the website)."""
+    d = os.path.join(folder, "sites", site) if os.path.isdir(os.path.join(folder, "sites", site)) else os.path.join(folder, site)
+    if not os.path.isdir(d):
+        return []
+    return sorted(os.path.join(d, f) for f in os.listdir(d) if f.lower().endswith(UPLOAD_EXT))
+
+
+def spread_order(paths, seed):
+    """Shuffle so files of the same style don't arrive one after another; JPG previews follow their EPS."""
+    groups = {}
+    for p in paths:
+        stem = os.path.splitext(os.path.basename(p))[0]
+        style = stem.split("-")[1] if stem.count("-") >= 2 else ""
+        groups.setdefault(style, {}).setdefault(stem, []).append(p)
+    rnd = random.Random(seed)
+    pools = [list(g.values()) for g in groups.values()]
+    for g in pools:
+        rnd.shuffle(g)
+    order, last = [], None
+    while any(pools):
+        live = [g for g in pools if g]
+        far = [g for g in live if id(g) != last] or live
+        pick = rnd.choice(far)
+        files = pick.pop()
+        order += sorted(files, key=lambda f: (not f.lower().endswith((".eps", ".svg", ".zip")), f))  # vector before its JPG
+        last = id(pick)
+    return order
+
+
+class Interrupted(Exception):
+    pass
+
+
+class Uploader:
+    """Sends each site its package, one thread per site. status() can be read at any time."""
+
+    def __init__(self, folder, site_names, encrypted_only=False, skip_sent=True, logins=None):
+        self.folder = folder
+        logins = logins or load_logins()
+        self.sites = [logins[s] for s in site_names if s in logins]
+        self.encrypted_only = encrypted_only
+        self.skip_sent = skip_sent
+        self.lock = threading.Lock()
+        self.progress = {}
+        self.running = self.paused = self.stop_requested = False
+
+    def status(self):
+        with self.lock:
+            return {"running": self.running, "paused": self.paused and self.running,
+                    "sites": json.loads(json.dumps(self.progress))}
+
+    def stop(self):
+        self.stop_requested = True
+        self.paused = False
+
+    def pause(self, on):
+        if self.running:
+            self.paused = bool(on)
+
+    def _check(self):
+        if self.stop_requested or self.paused:
+            raise Interrupted()
+
+    def _set(self, site, **kw):
+        with self.lock:
+            self.progress[site].update(kw)
+
+    def _err(self, site, msg):
+        with self.lock:
+            self.progress[site]["errors"].append(msg)
+
+    def _note(self, site, msg):
+        with self.lock:
+            self.progress[site]["notes"].append(msg)
+
+    def plan(self, site):
+        hist = load_history().get(site, {})
+        todo, sent = [], []
+        for p in package_files(self.folder, site):
+            sha = file_sha256(p)
+            (sent if (self.skip_sent and sha in hist) else todo).append(p)
+        return todo, sent
+
+    def start(self):
+        if self.running or not self.sites:
+            return False
+        self.stop_requested = self.paused = False
+        self._todo = {}
+        with self.lock:
+            self.running = True
+            for s in self.sites:
+                todo, sent = self.plan(s["name"])
+                self._todo[s["name"]] = spread_order(todo, f"{s['name']}-{time.time()}")
+                self.progress[s["name"]] = {"label": s["label"], "state": "waiting", "done": 0, "total": len(todo),
+                                            "bytes": 0, "total_bytes": sum(os.path.getsize(x) for x in todo) or 1,
+                                            "current": "", "errors": [], "notes": [], "skipped": len(sent), "encrypted": None}
+        threads = [threading.Thread(target=self._run_site, args=(s,), daemon=True) for s in self.sites]
+        for t in threads:
+            t.start()
+
+        def waiter():
+            for t in threads:
+                t.join()
+            with self.lock:
+                self.running = self.paused = False
+        threading.Thread(target=waiter, daemon=True).start()
+        return True
+
+    def _remove_partial(self, site, name):
+        for _ in range(2):
+            try:
+                c = connect(site, encrypted_only=self.encrypted_only)
+                try:
+                    if name in c.listdir():
+                        c.delete(name)
+                finally:
+                    c.close()
+                return True
+            except Exception as e:
+                last = e
+                time.sleep(1)
+        self._err(site["name"], f"{name}: couldn't remove the half-sent file ({last}); delete it on {site['label']}'s site.")
+        return False
+
+    def _receipt(self, site, path, sha, encrypted):
+        with self.lock:
+            rp = _p("upload_receipt.csv")
+            os.makedirs(config_dir(), exist_ok=True)
+            new = not os.path.exists(rp)
+            with open(rp, "a", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh)
+                if new:
+                    w.writerow(["time", "site", "file", "bytes", "encrypted", "sha256"])
+                w.writerow([datetime.now().isoformat(timespec="seconds"), site["label"], path, os.path.getsize(path),
+                            "yes" if encrypted else "no", sha])
+
+    def _run_site(self, site):
+        name = site["name"]
+        conn, on_server, fails, last = None, set(), 0, ""
+
+        def hang_up():
+            nonlocal conn
+            if conn:
+                conn.close()
+            conn = None
+        for path in self._todo[name]:
+            while self.paused and not self.stop_requested:
+                self._set(name, state="paused", current="")
+                time.sleep(0.2)
+            if self.stop_requested:
+                hang_up()
+                self._set(name, state="stopped", current="")
+                return
+            remote = os.path.basename(path)
+            sha = file_sha256(path)
+            ok = skipped = False
+            attempt = 0
+            while attempt < 3:
+                start_bytes = self.progress[name]["bytes"]
+                started = False
+                try:
+                    self._check()
+                    if conn is None:
+                        self._set(name, state="connecting")
+                        conn = connect(site, encrypted_only=self.encrypted_only)
+                        on_server = set(conn.listdir())
+                        self._set(name, encrypted=conn.encrypted)
+                    if remote in on_server:
+                        self._note(name, f"{remote} is already on the server, so it wasn't sent again or overwritten.")
+                        skipped = True
+                        break
+                    self._set(name, state="uploading", current=remote)
+
+                    def prog(n, _n=name):
+                        with self.lock:
+                            self.progress[_n]["bytes"] += n
+                        self._check()
+                    started = True
+                    conn.put(path, remote, prog)
+                    on_server.add(remote)
+                    ok = True
+                    break
+                except Interrupted:
+                    self._set(name, bytes=start_bytes)
+                    hang_up()
+                    if started:
+                        self._set(name, state="tidying up", current=remote)
+                        if self._remove_partial(site, remote):
+                            self._note(name, f"{remote}: interrupted part-way; the half-sent file was removed.")
+                    if self.stop_requested:
+                        self._set(name, state="stopped", current="")
+                        return
+                    while self.paused and not self.stop_requested:
+                        self._set(name, state="paused", current="")
+                        time.sleep(0.2)
+                    continue
+                except Exception as e:
+                    self._set(name, bytes=start_bytes)
+                    hang_up()
+                    last = str(e) or e.__class__.__name__
+                    low = last.lower()
+                    if "530" in last or "login" in low or "auth" in low or "paramiko" in low or "encrypted connection" in low:
+                        self._set(name, state="error", current="")
+                        self._err(name, f"Couldn't connect: {last}")
+                        return
+                    if started:
+                        self._remove_partial(site, remote)
+                    attempt += 1
+                    time.sleep(min(2 * attempt, 4))
+            if ok:
+                fails = 0
+                _record(name, sha, path)
+                self._receipt(site, path, sha, conn.encrypted if conn else False)
+                with self.lock:
+                    self.progress[name]["done"] += 1
+            elif skipped:
+                with self.lock:
+                    self.progress[name]["skipped"] += 1
+            else:
+                fails += 1
+                self._err(name, f"{remote}: {last}")
+                if fails >= 5:
+                    self._set(name, state="error", current="")
+                    self._err(name, "Stopped after 5 failures in a row.")
+                    hang_up()
+                    return
+        hang_up()
+        self._set(name, state="finished with errors" if self.progress[name]["errors"] else "finished", current="")

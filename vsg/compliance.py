@@ -99,3 +99,51 @@ def too_similar(sig, others, hash_thresh=14, color_thresh=28.0):
         if hd <= hash_thresh and cd <= color_thresh:
             return True
     return False
+
+
+def check_site(site, doc, info, meta, path):
+    """Problems with one file against one site's rules (see sites.py)."""
+    from .sites import SITES, adobe_title, adobe_keywords
+    rule = SITES[site]
+    problems = []
+    mp = doc.width * doc.height / 1e6
+    lo, hi = rule["mp"]
+    if not lo <= mp <= hi:
+        problems.append(f"{mp:.1f} MP is outside {rule['label']}'s {lo}-{hi} MP")
+    if site == "adobe":
+        lo_s, hi_s = SIDE_RULES.get(info.get("size_class", "design_elements"), (1000, 7200))
+        if min(doc.width, doc.height) < lo_s or max(doc.width, doc.height) > hi_s:
+            problems.append(f"sides outside Adobe's {lo_s}-{hi_s} px for this kind of design")
+    size = os.path.getsize(path)
+    if size > rule["max_mb"] * 1024 * 1024:
+        problems.append(f"{size / 1e6:.1f} MB is over {rule['label']}'s {rule['max_mb']} MB")
+    if rule.get("min_mb") and path.lower().endswith(".eps") and size < rule["min_mb"] * 1024 * 1024:
+        problems.append(f"note: EPS is {size / 1e6:.2f} MB; {rule['label']} lists {rule['min_mb']} MB as its minimum, so it may be refused")
+    ext = os.path.splitext(path)[1].lower().lstrip(".")
+    if ext in ("eps", "svg") and ext not in rule["formats"]:
+        problems.append(f"{rule['label']} doesn't take .{ext}")
+    if ext == "eps":
+        with open(path, "r", encoding="ascii", errors="ignore") as f:
+            head = f.read(400)
+        if not head.startswith("%!PS-Adobe-3.0 EPSF-3.0") or f"%%BoundingBox: 0 0 {doc.width} {doc.height}" not in head:
+            problems.append("EPS header or artboard offset is wrong")
+    if rule.get("trim"):
+        for _, shapes in doc.layers:
+            if any(s.path.bbox()[0] < -0.01 or s.path.bbox()[1] < -0.01 or s.path.bbox()[2] > doc.width + 0.01
+                   or s.path.bbox()[3] > doc.height + 0.01 for s in shapes):
+                problems.append("objects reach outside the artboard")
+                break
+    kws = adobe_keywords(meta["keywords"]) if site == "adobe" else meta["keywords"][:rule["kw_max"]]
+    if site == "shutterstock" and len(kws) < 7:
+        problems.append("fewer than 7 keywords")
+    if site == "adobe":
+        t = adobe_title(meta["title"])
+        if not t or len(t) > 70 or "," in t:
+            problems.append("Adobe title doesn't fit 70 characters without commas")
+        if len(kws) < 25:
+            problems.append(f"only {len(kws)} keywords left for Adobe after removing content-type words")
+    for text in [meta["title"]] + kws:
+        if BANNED_META.search(text):
+            problems.append(f"metadata contains a restricted term: {text!r}")
+            break
+    return problems

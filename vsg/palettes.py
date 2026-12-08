@@ -64,9 +64,16 @@ class Palette:
     def pick(self, rng, k=None):
         if k is None:
             return rng.choice(self.colors)
+        from .core import shade, luminance
         cs = self.colors[:]
         rng.shuffle(cs)
-        return cs[:k]
+        out = cs[:k]
+        i = 0
+        while len(out) < k:          # fewer colors than asked (e.g. Max colors): add tints/shades of them
+            base = out[i % len(out)] if out else self.bg
+            out.append(shade(base, 0.35 if luminance(base) < 0.5 else -0.35) if i % 2 == 0 else shade(base, -0.2 if luminance(base) > 0.2 else 0.5))
+            i += 1
+        return out
 
     def ink(self):
         """Most contrasting accent against the background."""
@@ -129,3 +136,52 @@ def color_names(colors, limit=3):
         if len(out) >= limit:
             break
     return out
+
+
+def parse_hex_list(text):
+    import re
+    out = []
+    for tok in re.split(r"[\s,;]+", text or ""):
+        tok = tok.strip().lstrip("#")
+        if re.fullmatch(r"[0-9A-Fa-f]{6}", tok):
+            out.append("#" + tok.upper())
+        elif re.fullmatch(r"[0-9A-Fa-f]{3}", tok):
+            out.append("#" + "".join(ch * 2 for ch in tok.upper()))
+    return out
+
+
+def apply_overrides(pal, p, rng=None):
+    """Apply the render settings' color options to a palette (in place) and return it."""
+    from .core import shade, contrast, luminance, mix
+    custom = parse_hex_list(p.custom_palette)
+    if len(custom) >= 2:
+        season = pal.season
+        pal.mood, pal.name = "custom", "custom palette " + "-".join(c[1:] for c in custom[:3])
+        pal.bg, pal.colors = custom[0], custom[1:]
+        pal.season = season
+    mode = p.background
+    if mode != "palette":
+        if mode == "white":
+            bg = "#FFFFFF"
+        elif mode == "light":
+            bg = pal.bg if luminance(pal.bg) > 0.75 else mix(max(pal.colors + [pal.bg], key=luminance), "#FFFFFF", 0.85)
+        elif mode == "dark":
+            bg = pal.bg if luminance(pal.bg) < 0.06 else shade(min(pal.colors + [pal.bg], key=luminance), -0.55)
+        else:
+            bg = (parse_hex_list(p.bg_color) or ["#FFFFFF"])[0]
+        old = pal.bg
+        pal.bg = bg
+        keep = [c for c in pal.colors if contrast(c, bg) >= 1.25]
+        if old not in keep and contrast(old, bg) >= 1.25 and old.upper() != bg.upper():
+            keep.append(old)
+        while len(keep) < 2:
+            base = keep[0] if keep else (old if contrast(old, bg) > 1.1 else "#777777")
+            keep.append(shade(base, -0.35 if luminance(bg) > 0.4 else 0.45))
+        pal.colors = keep
+        pal.name += f" on {mode} background"
+    if p.max_colors and p.max_colors > 0 and len(pal.colors) > p.max_colors:
+        ink = pal.ink()
+        rest = [c for c in pal.colors if c != ink]
+        pal.colors = ([ink] + rest)[:max(1, int(p.max_colors))]
+        pal.name += f" ({p.max_colors} colors)"
+    return pal

@@ -27,6 +27,10 @@ GENERIC = {
               "app", "interface", "button", "website", "mobile", "minimal", "simple", "flat", "vector",
               "illustration", "isolated", "element", "graphic", "design", "pack", "linear", "thin line",
               "infographic", "business", "concept", "set", "modern"],
+    "infographic": ["infographic", "template", "diagram", "business", "presentation", "chart", "data", "report", "layout",
+                    "elements", "design", "graphic", "workflow", "strategy", "plan", "analysis", "concept", "corporate",
+                    "marketing", "information", "modern", "flat", "icons", "web", "banner", "brochure", "annual report",
+                    "data visualization", "management", "success", "growth", "steps"],
     "ornament": ["vector", "illustration", "design element", "decorative", "ornament", "isolated", "graphic",
                  "template", "copy space", "classic", "elegant", "label", "emblem", "badge", "sticker",
                  "certificate", "stamp", "retro", "vintage", "premium", "quality", "award", "seal", "decoration",
@@ -75,7 +79,10 @@ def build(info, rng):
         slabel = SEASONS[season]["label"]
     seasonal_motifs = bool(season) and (kind == "icons" or info.get("style") in ("festive", "scatter", "floral"))
 
-    if kind == "background" and info.get("style") == "festive":
+    if kind == "infographic":
+        title = f"{subject} Infographic Template With Icons in {_join(cnames[:3])}, Flat Business Diagram"
+        desc = f"Infographic template: {subject.lower()} with line icons and placeholder text bars in {_join(cnames)}, ready for your own text."
+    elif kind == "background" and info.get("style") == "festive":
         title = f"{slabel} Background With {_join([m.title() for m in motifs[:3]])}, Copy Space Flat Vector Illustration"
         desc = f"Festive {slabel} vector background with {', '.join(motifs[:4])} around empty copy space for your text, in {_join(cnames)}."
     elif kind == "pattern" and seasonal_motifs:
@@ -92,7 +99,8 @@ def build(info, rng):
         desc = f"Seamless repeating vector pattern of {', '.join(motifs[:3])} in {_join(cnames)} on a {bgname} background, ready for fabric, wrapping paper and surface design."
     elif kind == "icons":
         n = info.get("count", 9)
-        st = {"line": "Line", "circle": "Circle Line", "square": "Rounded Square Line", "duotone": "Duotone Line"}[info["style"]]
+        st = {"line": "Line", "circle": "Circle Line", "square": "Rounded Square Line", "duotone": "Duotone Line",
+              "ring": "Ring Outline"}[info["style"]]
         title = f"{n} {info['theme'].title()} {st} Icons Set, Simple Outline Vector Symbols"
         if season:
             title = f"{n} {slabel} {st} Icons Set, Simple Outline Vector Symbols"
@@ -132,7 +140,8 @@ def build(info, rng):
     rng.shuffle(generic)
     # keep a few must-haves early
     must = {"background": ["background", "vector", "abstract"], "pattern": ["seamless", "pattern", "vector"],
-            "icons": ["icon", "icon set", "vector"], "ornament": ["vector", "design element", "isolated"]}[kind]
+            "icons": ["icon", "icon set", "vector"], "ornament": ["vector", "design element", "isolated"],
+            "infographic": ["infographic", "template", "diagram"]}[kind]
     ordered = ordered[:8] + must + ordered[8:] + generic
 
     kws, wordcount = [], {}

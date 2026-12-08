@@ -6,10 +6,26 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 | Category | Styles |
 |---|---|
-| Abstract backgrounds | layered waves, low poly, Bauhaus grid, organic blobs, halftone, Memphis confetti, isometric cubes, sunburst |
-| Seamless patterns | scattered motifs, simple florals, polka dots, chevron, fish scales, wave lines, honeycomb, terrazzo, triangle grid |
-| Icon sets | 9 to 16 icon sheets in 8 themes, as outline, circle, rounded-square or duotone line icons, with editable strokes |
+| Abstract backgrounds | stepped color bands, retro rainbow arcs, layered landscape, bold stripes, topographic contour lines, layered waves, low poly, Bauhaus, organic shapes (corner clusters / liquid / boho / frame), halftone, Memphis, isometric cubes, sunburst, seasonal motifs with copy space |
+| Tech & digital | circuit board, network plexus, synthwave grid, flowing data lines, particle dot wave |
+| Seamless patterns | scattered motifs, florals, polka dots, chevron, fish scales, seigaiha, wave lines, honeycomb, terrazzo, triangles, gingham, plaid, stripes, circuit board |
+| Icon sets | 15 themes (web, ecommerce, weather, business, finance, education, travel, food, health, technology, AI & data, nature, lifestyle, security, mobile) plus a set for every season/holiday; outline, circle, rounded square, ring or duotone |
+| Infographic elements | step/process, timeline, circular diagram, option list, chart set (no text, with placeholder bars) |
 | Badges, frames, dividers | blank badge sets, single badges, decorative frames, divider sets |
+
+**Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
+
+## New in 1.2
+
+- **Render customization:** custom artboard size, checked live against every site you sell on. Sliders for scale, density, line weight, randomness and margins. Settings for items per sheet, pattern repeats, motif rotation, background (palette, light, white, dark or a color you pick), max colors, a custom palette and trim-to-artboard.
+- **Live preview** that redraws as you change settings.
+- **Job queue:** add jobs with different settings, reorder or duplicate them, and run them one after another. The queue is saved between sessions.
+- **Presets:** save and load all your settings by name.
+- **Sell on six sites at once:** Adobe Stock, Shutterstock, Vecteezy, Freepik, Depositphotos and 123RF. Each batch makes one folder per site holding exactly what that site asks for (EPS or SVG, EPS+JPG pairs, ZIPs, trimmed EPS), plus that site's own spreadsheet.
+- **Upload tab** with FTPS/SFTP/FTP upload, based on IPTC Tagger's engine. Encrypted connections are tried first. Nothing on a server is overwritten, half-sent files are removed, and nothing is sent twice. Pause, Resume and Stop work, and every upload is written to a receipt. Logins saved in IPTC Tagger or StockUp are used automatically.
+- **Adobe CSV rules:** titles are at most 70 characters with no commas, filenames at most 30 characters, and keywords leave out content-type words like "vector" and "illustration".
+- **New look:** Sun Valley theme with dark and light modes, a resizable sidebar, and a status bar with a collapsible log.
+- Smoother previews (supersampled stroke outlines) and much faster scattering at high density.
 
 ## New in 1.1
 

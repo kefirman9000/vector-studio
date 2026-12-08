@@ -7,6 +7,7 @@ import math
 import re
 
 from .core import Doc, Shape, Path, circle, rounded_rect, polygon, star, shade, contrast
+from .params import get, S, items
 
 _TOK = re.compile(r"[MLHVCZ]|-?\d*\.?\d+")
 
@@ -52,6 +53,11 @@ def R(x, y, w, h, r):
 
 def L(d):
     return ("line", P(d))
+
+
+def E(cx, cy, rx, ry):
+    from .core import ellipse
+    return ("line", ellipse(cx, cy, rx, ry))
 
 
 def _gear():
@@ -124,6 +130,17 @@ ICONS = {
     "pin": ["location pin", "map marker"], "flag": ["flag", "milestone"], "dumbbell": ["dumbbell", "fitness"],
     "key": ["key", "access"], "eye": ["eye", "view"], "check": ["check mark", "approved"],
     "wifi": ["wireless signal", "connection"], "battery": ["battery", "charge"], "sliders": ["sliders", "controls"],
+    "plane": ["airplane", "flight"], "suitcase": ["suitcase", "luggage"], "map": ["map", "navigation"],
+    "compass": ["compass", "direction"], "ticket": ["ticket", "admission"], "mountain": ["mountain", "adventure"],
+    "book": ["book", "reading"], "gradcap": ["graduation cap", "education"], "pencil": ["pencil", "edit"],
+    "wallet": ["wallet", "money"], "coins": ["coins", "savings"], "bank": ["bank", "finance"],
+    "trend": ["growth chart", "profit"], "percent": ["percent", "discount"], "forkknife": ["fork and knife", "restaurant"],
+    "pizza": ["pizza slice", "fast food"], "bowl": ["soup bowl", "meal"], "cake": ["cake", "dessert"],
+    "medcross": ["medical cross", "first aid"], "pill": ["pill", "medicine"], "pulse": ["heartbeat", "pulse"],
+    "laptop": ["laptop", "computer"], "monitor": ["monitor", "screen"], "link": ["link", "chain"],
+    "cloudup": ["cloud upload", "cloud storage"], "code": ["code", "programming"], "car": ["car", "vehicle"],
+    "chip": ["microchip", "processor"], "server": ["server", "data center"], "database": ["database", "storage"],
+    "robot": ["robot", "artificial intelligence"], "fingerprint": ["fingerprint", "biometric"], "nodes": ["network", "connections"],
 }
 
 
@@ -199,6 +216,53 @@ def icon(name):
         "wifi": [L("M2.5 9 C8 4 16 4 21.5 9"), L("M5.5 12.5 C9.3 9 14.7 9 18.5 12.5"), L("M8.7 15.8 C10.6 14.2 13.4 14.2 15.3 15.8"), C(12, 19, 0.6)],
         "battery": [R(2.5, 7.5, 17, 9, 2), L("M21.5 10.5 V13.5"), L("M5.5 10.5 V13.5"), L("M8.5 10.5 V13.5")],
         "sliders": [L("M4 6 H20"), L("M4 12 H20"), L("M4 18 H20"), C(9, 6, 2, True), C(15, 12, 2, True), C(7, 18, 2, True)],
+        "plane": [L("M21 16 L13 11 V5 C13 3.9 12.6 3 12 3 C11.4 3 11 3.9 11 5 V11 L3 16 V18 L11 15.5 V19.5 L8.5 21 V22 L12 21 L15.5 22 V21 L13 19.5 V15.5 L21 18 Z")],
+        "suitcase": [R(3.5, 7, 17, 13, 2), L("M8.5 7 V4.5 H15.5 V7"), L("M8 7 V20"), L("M16 7 V20")],
+        "map": [L("M3 6 L9 3.5 L15 6 L21 3.5 V18 L15 20.5 L9 18 L3 20.5 Z"), L("M9 3.5 V18"), L("M15 6 V20.5")],
+        "compass": [C(12, 12, 9), L("M15.5 8.5 L13.5 13.5 L8.5 15.5 L10.5 10.5 Z")],
+        "ticket": [L("M3 7 H21 V10 C19.9 10 19 10.9 19 12 C19 13.1 19.9 14 21 14 V17 H3 V14 C4.1 14 5 13.1 5 12 C5 10.9 4.1 10 3 10 Z"),
+                   L("M14 7 V9"), L("M14 11 V13"), L("M14 15 V17")],
+        "mountain": [L("M2.5 19.5 L9 8 L13 14.5 L15.5 11 L21.5 19.5 Z"), L("M7.2 11.2 L9 12.5 L10.5 10.6")],
+        "book": [L("M12 6.5 C10 5 7 4.5 3.5 5 V18.5 C7 18 10 18.5 12 20 C14 18.5 17 18 20.5 18.5 V5 C17 4.5 14 5 12 6.5 Z"), L("M12 6.5 V20")],
+        "gradcap": [L("M2.5 9 L12 4.5 L21.5 9 L12 13.5 Z"), L("M6.5 11 V15.5 C6.5 17 9 18.5 12 18.5 C15 18.5 17.5 17 17.5 15.5 V11"), L("M21.5 9 V14")],
+        "pencil": [L("M15.5 4.5 L19.5 8.5 L8.5 19.5 L4 20 L4.5 15.5 Z"), L("M13.5 6.5 L17.5 10.5")],
+        "wallet": [R(3, 6.5, 18, 13, 2), L("M21 11 H16.5 C15.4 11 14.5 11.9 14.5 13 C14.5 14.1 15.4 15 16.5 15 H21"), L("M6 6.5 L15.5 3.5 L16.5 6.5")],
+        "coins": [E(12, 6.5, 7, 2.5), L("M5 6.5 V10.5 C5 11.9 8.1 13 12 13 C15.9 13 19 11.9 19 10.5 V6.5"),
+                  L("M5 10.5 V14.5 C5 15.9 8.1 17 12 17 C15.9 17 19 15.9 19 14.5 V10.5"),
+                  L("M5 14.5 V18 C5 19.4 8.1 20.5 12 20.5 C15.9 20.5 19 19.4 19 18 V14.5")],
+        "bank": [L("M3 9 L12 4 L21 9 Z"), L("M5.5 9 V17.5"), L("M10 9 V17.5"), L("M14 9 V17.5"), L("M18.5 9 V17.5"), L("M3.5 17.5 H20.5"), L("M2.5 20.5 H21.5")],
+        "trend": [L("M3.5 17.5 L9 12 L13 15 L20.5 7.5"), L("M15.5 7.5 H20.5 V12.5"), L("M3.5 20.5 H20.5")],
+        "percent": [C(7.5, 7.5, 2.5), C(16.5, 16.5, 2.5), L("M18.5 5.5 L5.5 18.5")],
+        "forkknife": [L("M7 3 V21"), L("M4.5 3 V8 C4.5 9.4 5.6 10.5 7 10.5 C8.4 10.5 9.5 9.4 9.5 8 V3"), L("M17 21 V3 C15 3.5 14 6 14 9 V13.5 H17")],
+        "pizza": [L("M12 21.5 L3.5 5.5 C8.8 2.8 15.2 2.8 20.5 5.5 Z"), L("M4.6 7.6 C9.2 5.6 14.8 5.6 19.4 7.6"),
+                  C(10, 10, 1.2), C(14, 12.5, 1.1), C(11.8, 15.5, 0.9)],
+        "bowl": [L("M3 11 H21 C21 16 17 19.5 12 19.5 C7 19.5 3 16 3 11 Z"), L("M8 21.5 H16"), L("M9 8 C9 6.5 10 6 10 4.5"), L("M13.5 8 C13.5 6.5 14.5 6 14.5 4.5")],
+        "cake": [R(4, 11, 16, 9.5, 1.5), L("M4 15 C6 16.5 8 13.5 10 15 C12 16.5 14 13.5 16 15 C18 16.5 19 15 20 15"), L("M12 11 V7.5"),
+                 L("M12 3.8 C11.2 4.8 11.2 5.9 12 6.4 C12.8 5.9 12.8 4.8 12 3.8 Z")],
+        "medcross": [L("M9 3.5 H15 V9 H20.5 V15 H15 V20.5 H9 V15 H3.5 V9 H9 Z")],
+        "pill": [L("M10.5 3.9 C12.6 1.8 16 1.8 18.1 3.9 C20.2 6 20.2 9.4 18.1 11.5 L11.5 18.1 C9.4 20.2 6 20.2 3.9 18.1 C1.8 16 1.8 12.6 3.9 10.5 Z"),
+                 L("M7.2 7.2 L14.8 14.8")],
+        "pulse": [L("M2.5 12 H7 L9 7 L12.5 17 L15 10 L16.5 12 H21.5")],
+        "laptop": [R(5, 5, 14, 10, 1.5), L("M2.5 18.5 H21.5 L20 15 H4 Z")],
+        "monitor": [R(3, 4, 18, 12, 1.5), L("M9 20 H15"), L("M12 16 V20")],
+        "link": [L("M10 14 L14 10"), L("M8.5 11.5 L6.5 13.5 C5 15 5 17.5 6.5 19 C8 20.5 10.5 20.5 12 19 L14 17"),
+                 L("M15.5 12.5 L17.5 10.5 C19 9 19 6.5 17.5 5 C16 3.5 13.5 3.5 12 5 L10 7")],
+        "cloudup": [L(CLOUD), L("M12 16 V10.5"), L("M9.5 13 L12 10.5 L14.5 13")],
+        "code": [L("M8 7 L3 12 L8 17"), L("M16 7 L21 12 L16 17"), L("M14 4.5 L10 19.5")],
+        "chip": [R(6, 6, 12, 12, 1.5), R(9, 9, 6, 6, 0.8), L("M9 3 V6"), L("M12 3 V6"), L("M15 3 V6"), L("M9 18 V21"), L("M12 18 V21"),
+                 L("M15 18 V21"), L("M3 9 H6"), L("M3 12 H6"), L("M3 15 H6"), L("M18 9 H21"), L("M18 12 H21"), L("M18 15 H21")],
+        "server": [R(3.5, 3.5, 17, 7, 1.5), R(3.5, 13.5, 17, 7, 1.5), C(7, 7, 0.6), C(7, 17, 0.6), L("M11 7 H17"), L("M11 17 H17")],
+        "database": [E(12, 5.5, 7.5, 2.5), L("M4.5 5.5 V18.5 C4.5 19.9 7.9 21 12 21 C16.1 21 19.5 19.9 19.5 18.5 V5.5"),
+                     L("M4.5 12 C4.5 13.4 7.9 14.5 12 14.5 C16.1 14.5 19.5 13.4 19.5 12")],
+        "robot": [R(5, 8, 14, 11, 2.5), L("M12 8 V5"), C(12, 4, 1), C(9.5, 13, 1.2), C(14.5, 13, 1.2), L("M9.5 16.5 H14.5"),
+                  L("M5 12.5 H3"), L("M19 12.5 H21")],
+        "fingerprint": [L("M7.5 19 C6.2 17.2 5.5 15.1 5.5 12.5 C5.5 8.9 8.4 6 12 6 C15.6 6 18.5 8.9 18.5 12.5"),
+                        L("M10 20.5 C9 18.8 8.5 16.9 8.5 15 V12.5 C8.5 10.6 10.1 9 12 9 C13.9 9 15.5 10.6 15.5 12.5 V14"),
+                        L("M12 12.5 V15 C12 17 12.6 18.8 13.6 20.3"), L("M15.6 17.6 C16 18.6 16.5 19.5 17.2 20.3"),
+                        L("M4.5 8.5 C6.2 5.2 8.9 3.5 12 3.5 C15.1 3.5 17.8 5.2 19.5 8.5")],
+        "nodes": [C(12, 5, 2), C(5, 18, 2), C(19, 18, 2), C(12, 12.5, 2.2), L("M12 7 V10.3"), L("M10.3 13.9 L6.6 16.8"), L("M13.7 13.9 L17.4 16.8")],
+        "car": [L("M3 16.5 V12 L5 7 C5.3 6.4 5.9 6 6.6 6 H17.4 C18.1 6 18.7 6.4 19 7 L21 12 V16.5 Z"), L("M3 12 H21"),
+                C(7, 16.5, 2, True), C(17, 16.5, 2, True)],
     }
     return d[name]
 
@@ -212,6 +276,13 @@ THEMES = {
     "nature": ["leaf", "tree", "flower", "drop", "sun", "globe", "cloud", "moon", "snow"],
     "lifestyle": ["coffee", "music", "camera", "heart", "pin", "flag", "dumbbell", "gift", "star"],
     "security": ["lock", "key", "shield", "eye", "user", "check", "bell", "wifi", "gear"],
+    "travel": ["plane", "suitcase", "map", "compass", "ticket", "mountain", "camera", "pin", "globe", "car", "sun", "umbrella"],
+    "education": ["book", "gradcap", "pencil", "bulb", "globe", "calendar", "file", "chart", "clock", "laptop", "target", "chat"],
+    "finance": ["wallet", "coins", "card", "trend", "bank", "percent", "chart", "briefcase", "tag", "shield", "target", "calendar"],
+    "ai and data": ["chip", "server", "database", "robot", "cloudup", "nodes", "code", "lock", "fingerprint", "chart", "gear", "bulb"],
+    "food": ["forkknife", "pizza", "coffee", "bowl", "cake", "m:icecream", "m:watermelon", "cart", "leaf"],
+    "health": ["medcross", "pill", "pulse", "heart", "thermo", "shield", "drop", "dumbbell", "user"],
+    "technology": ["laptop", "monitor", "wifi", "battery", "cloudup", "link", "code", "gear", "lock", "download", "phone", "search"],
     "mobile app": ["home", "search", "user", "camera", "pin", "wifi", "battery", "sliders", "bell", "chat", "music", "phone"],
 }
 
@@ -220,6 +291,7 @@ STYLES = {
     "circle": "Line icons in circles",
     "square": "Line icons in rounded squares",
     "duotone": "Duotone line icons",
+    "ring": "Line icons in thin rings",
 }
 
 
@@ -241,11 +313,16 @@ def icon_sheet(rng, W, H, pal, style=None):
         names = THEMES[theme][:]
     rng.shuffle(names)
     k = rng.choice([9, 12, 16]) if len(names) >= 12 else 9
-    names = names[:min(k, len(names))]
-    if len(names) in (10, 11):
+    k = items(k)
+    if k > len(names):   # asked for more than the theme has: top up with other everyday icons
+        extra = [n for n in ICONS if n not in names]
+        rng.shuffle(extra)
+        names += extra[:k - len(names)]
+    names = names[:k]
+    if not get().items and len(names) in (10, 11):
         names = names[:9]
     cols, rows = _grid(len(names))
-    margin = min(W, H) * 0.08
+    margin = min(W, H) * 0.08 * get().margin
     cell = min((W - 2 * margin) / cols, (H - 2 * margin) / rows)
     ox = (W - cell * cols) / 2
     oy = (H - cell * rows) / 2
@@ -253,7 +330,7 @@ def icon_sheet(rng, W, H, pal, style=None):
     ink = pal.ink()
     acc = [c for c in pal.colors if contrast(c, bg) > 1.6] or [ink]
     doc = Doc(W, H, bg)
-    icon_size = cell * (0.5 if style in ("circle", "square") else 0.62)
+    icon_size = min(cell * 0.92, S(cell * (0.5 if style in ("circle", "square", "ring") else 0.62)))
     sw = 1.6 if style != "duotone" else 1.7
     for idx, name in enumerate(names):
         cx = ox + (idx % cols + 0.5) * cell
@@ -268,6 +345,9 @@ def icon_sheet(rng, W, H, pal, style=None):
             doc.add("Containers", Shape(shape, fill=box))
             line_col = bg if contrast(bg, box) >= contrast(ink, box) else ink
             knob_fill = box
+        if style == "ring":
+            a = acc[idx % len(acc)]
+            doc.add("Containers", Shape(circle(cx, cy, cell * 0.4), stroke=a, width=sw * s * 0.8))
         if style == "duotone":
             a = acc[idx % len(acc)]
             soft = shade(a, 0.55) if not pal.dark_bg else shade(a, -0.4)

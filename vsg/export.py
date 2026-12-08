@@ -231,7 +231,27 @@ def _flatten(path, scale, tol=0.6):
     return polys
 
 
-def render(doc, max_side=1600, supersample=2):
+def _stroke_polys(pts, closed, w, cap, join):
+    """Outline polygons for a stroked polyline: one quad per segment, plus round joins/caps as discs."""
+    quads, discs = [], []
+    seq = pts + [pts[0]] if closed else pts
+    hw = w / 2
+    for (x0, y0), (x1, y1) in zip(seq, seq[1:]):
+        dx, dy = x1 - x0, y1 - y0
+        L = math.hypot(dx, dy)
+        if L < 1e-9:
+            continue
+        nx, ny = -dy / L * hw, dx / L * hw
+        quads.append([(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)])
+    inner = seq[1:-1] if not closed else seq[:-1]
+    if join == "round" or len(seq) > 3:          # discs hide the notches between segments of curves
+        discs += inner
+    if not closed and cap == "round":
+        discs += [seq[0], seq[-1]]
+    return quads, discs, hw
+
+
+def render(doc, max_side=1600, supersample=3):
     scale = max_side / max(doc.width, doc.height)
     W = max(1, int(round(doc.width * scale)))
     H = max(1, int(round(doc.height * scale)))
@@ -241,7 +261,7 @@ def render(doc, max_side=1600, supersample=2):
     s = scale * ss
     for _, shapes in doc.layers:
         for sh in shapes:
-            polys = _flatten(sh.path, s)
+            polys = _flatten(sh.path, s, tol=0.35)
             if sh.fill:
                 col = hex_to_rgb(sh.fill)
                 for pts, _closed in polys:
@@ -249,14 +269,16 @@ def render(doc, max_side=1600, supersample=2):
                         dr.polygon(pts, fill=col)
             if sh.stroke and sh.width > 0:
                 col = hex_to_rgb(sh.stroke)
-                lw = max(1, int(round(sh.width * s)))
+                lw = sh.width * s
                 for pts, closed in polys:
-                    seq = pts + [pts[0]] if closed else pts
-                    dr.line(seq, fill=col, width=lw, joint="curve")
-                    if sh.cap == "round" and not closed and lw > 2:
-                        r = lw / 2
-                        for px, py in (seq[0], seq[-1]):
-                            dr.ellipse([px - r, py - r, px + r, py + r], fill=col)
+                    if lw <= 2.5:
+                        dr.line(pts + [pts[0]] if closed else pts, fill=col, width=max(1, int(round(lw))))
+                        continue
+                    quads, discs, hw = _stroke_polys(pts, closed, lw, sh.cap, sh.join)
+                    for q in quads:
+                        dr.polygon(q, fill=col)
+                    for (px, py) in discs:
+                        dr.ellipse([px - hw, py - hw, px + hw, py + hw], fill=col)
     if ss > 1:
         img = img.resize((W, H), Image.LANCZOS)
     return img

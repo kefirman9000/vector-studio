@@ -1,9 +1,9 @@
-"""Vector Studio - Adobe Stock vector generator (Windows desktop app).
+"""Vector Studio - stock vector generator (Windows desktop app).
 
-Generates Adobe Stock-ready vector files (EPS or SVG) for abstract backgrounds,
-seamless patterns, icon sets and badges/frames/dividers, with seasonal packs,
-a keep/reject review grid, variety controls, titles, keywords, an Adobe Stock
-CSV, a compliance report and a daily-upload picker.
+Generates stock-ready vectors (backgrounds, tech art, seamless patterns, icon sets, infographic elements,
+badges/frames/dividers) with seasonal and international holiday packs, render customization, a review grid,
+a job queue, presets, per-site packages for Adobe Stock, Shutterstock, Vecteezy, Freepik, Depositphotos and
+123RF, and an uploader.
 """
 import datetime
 import os
@@ -13,19 +13,22 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox, simpledialog
+from tkinter import ttk, filedialog, messagebox, simpledialog, colorchooser
 
 from PIL import ImageTk
 
-from vsg import batch, palettes, updater, seasons
+from vsg import batch, palettes, updater, seasons, params, uploader, jobs
+from vsg import sites as SITES
 from vsg.export import render
 from vsg.version import __version__
 
-APP_TITLE = f"Vector Studio {__version__} - Adobe Stock vector generator"
+APP_TITLE = f"Vector Studio {__version__}"
 NO_SEASON = "None (evergreen)"
 SEASON_LABELS = {s["label"]: k for k, s in seasons.SEASONS.items()}
-TILE = 190
-KEEP, DROP = "#22a35a", "#c0392b"
+TILE = 180
+KEEP, DROP = "#2fbf71", "#e5484d"
+SIZE_CLASS = {"background": "large_digital", "infographic": "large_digital"}
+DEFAULT_SITES = ("adobe", "shutterstock")
 
 
 def default_out():
@@ -35,137 +38,390 @@ def default_out():
     return os.path.join(base, "VectorStudio")
 
 
+class ScrollFrame(ttk.Frame):
+    """A vertically scrollable frame (inner widgets go in .body)."""
+
+    def __init__(self, master, **kw):
+        super().__init__(master, **kw)
+        self.cv = tk.Canvas(self, highlightthickness=0, bd=0)
+        self.sb = ttk.Scrollbar(self, orient="vertical", command=self.cv.yview)
+        self.body = ttk.Frame(self.cv)
+        self.body.bind("<Configure>", lambda e: self.cv.configure(scrollregion=self.cv.bbox("all")))
+        self._win = self.cv.create_window((0, 0), window=self.body, anchor="nw")
+        self.cv.bind("<Configure>", lambda e: self.cv.itemconfigure(self._win, width=e.width))
+        self.cv.configure(yscrollcommand=self.sb.set)
+        self.cv.pack(side="left", fill="both", expand=True)
+        self.sb.pack(side="right", fill="y")
+        for w in (self.cv, self.body):
+            w.bind("<Enter>", lambda e: self._wheel(True))
+            w.bind("<Leave>", lambda e: self._wheel(False))
+
+    def _wheel(self, on):
+        if on:
+            self.cv.bind_all("<MouseWheel>", lambda e: self.cv.yview_scroll(int(-e.delta / 120), "units"))
+            self.cv.bind_all("<Button-4>", lambda e: self.cv.yview_scroll(-3, "units"))
+            self.cv.bind_all("<Button-5>", lambda e: self.cv.yview_scroll(3, "units"))
+        else:
+            for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+                self.cv.unbind_all(ev)
+
+
+class Slider(ttk.Frame):
+    def __init__(self, master, text, var, lo, hi, fmt="{:.2f}x", step=0.05, tip=""):
+        super().__init__(master)
+        self.var, self.fmt, self.step = var, fmt, step
+        top = ttk.Frame(self)
+        top.pack(fill="x")
+        ttk.Label(top, text=text).pack(side="left")
+        self.val = ttk.Label(top, text=fmt.format(var.get()), width=7, anchor="e")
+        self.val.pack(side="right")
+        self.scale = ttk.Scale(self, from_=lo, to=hi, variable=var, command=self._moved)
+        self.scale.pack(fill="x", pady=(0, 2))
+        if tip:
+            ttk.Label(self, text=tip, style="Hint.TLabel", wraplength=330).pack(anchor="w")
+        var.trace_add("write", lambda *a: self.val.configure(text=self.fmt.format(self.var.get())))
+
+    def _moved(self, v):
+        v = round(float(v) / self.step) * self.step
+        if abs(self.var.get() - v) > 1e-9:
+            self.var.set(round(v, 4))
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(APP_TITLE)
-        self.geometry("1320x900")
-        self.minsize(1100, 720)
-        try:
-            ttk.Style().theme_use("vista" if sys.platform == "win32" else "clam")
-        except tk.TclError:
-            pass
+        self.geometry("1440x920")
+        self.minsize(1180, 760)
+        self.ui = jobs._load("ui.json", {})
+        self.dark = self.ui.get("theme", "dark") == "dark"
+        self._theme()
         self.q = queue.Queue()
         self.worker = None
         self.stop_flag = threading.Event()
-        self.last_folder = None
-        self._photo = None
-        self._last_img = None
+        self.queue_pause = threading.Event()
+        self.last_folder = self.ui.get("last_folder")
         self.cands = []
         self._tile_photos = []
+        self._photo = None
+        self._last_img = None
+        self._prev_gen = 0
+        self._prev_after = None
+        self.uploader = None
+        self.job_list = jobs.load_queue()
 
         self.cat = tk.StringVar(value=list(batch.CATEGORIES)[0])
-        self.size = tk.StringVar()
-        self.mood = tk.StringVar(value="random")
         self.season = tk.StringVar(value=NO_SEASON)
-        self.fmt = tk.StringVar(value="eps")
+        self.mood = tk.StringVar(value="random")
         self.count = tk.IntVar(value=30)
+        self.seed = tk.StringVar(value="")
+        self.lead_lo = tk.IntVar(value=seasons.LEAD_MONTHS[0])
+        self.lead_hi = tk.IntVar(value=seasons.LEAD_MONTHS[1])
+        self.size_preset = tk.StringVar()
+        self.W = tk.IntVar(value=5600)
+        self.H = tk.IntVar(value=3150)
+        d = params.RenderParams()
+        self.pv = {k: (tk.DoubleVar if isinstance(v, float) else tk.BooleanVar if isinstance(v, bool)
+                       else tk.IntVar if isinstance(v, int) else tk.StringVar)(value=v) for k, v in d.to_dict().items()}
+        self.site_vars = {s: tk.BooleanVar(value=s in DEFAULT_SITES) for s in SITES.SITE_ORDER}
+        self.fmt = tk.StringVar(value="eps")
         self.embed = tk.BooleanVar(value=True)
-        self.dedupe = tk.BooleanVar(value=True)
         self.spread = tk.BooleanVar(value=True)
-        self.out = tk.StringVar(value=default_out())
+        self.dedupe = tk.BooleanVar(value=True)
+        self.auto_prev = tk.BooleanVar(value=self.ui.get("auto_preview", True))
+        self.out = tk.StringVar(value=self.ui.get("out", default_out()))
         self.style_vars = {}
+        self.enc_only = tk.BooleanVar(value=False)
+        self.skip_sent = tk.BooleanVar(value=True)
+        self.up_folder = tk.StringVar(value=self.last_folder or "")
+        self.up_sites = {s: tk.BooleanVar(value=False) for s in SITES.SITE_ORDER}
 
         self._build()
         self._on_category()
-        self.after(100, self._poll)
+        self._refresh_queue()
+        for v in list(self.pv.values()) + [self.season, self.mood, self.W, self.H] + list(self.site_vars.values()):
+            v.trace_add("write", lambda *a: self._changed())
+        self.after(120, self._poll)
         self.after(1500, lambda: self._check_updates(silent=True))
+        self.after(400, self._preview)
+        self.protocol("WM_DELETE_WINDOW", self._close)
 
-    # ------------------------------------------------------------ layout
+    # ================================================================ theme
+    def _theme(self):
+        try:
+            import sv_ttk
+            sv_ttk.set_theme("dark" if self.dark else "light")
+        except Exception:
+            ttk.Style().theme_use("clam")
+        st = ttk.Style()
+        fg2 = "#9aa0a6" if self.dark else "#5f6368"
+        st.configure("Hint.TLabel", foreground=fg2, font=("Segoe UI", 8))
+        st.configure("Head.TLabel", font=("Segoe UI Semibold", 11))
+        st.configure("Big.TLabel", font=("Segoe UI Semibold", 14))
+        st.configure("Accent.TLabel", foreground="#f5a524")
+        st.configure("Good.TLabel", foreground="#2fbf71")
+        st.configure("Bad.TLabel", foreground="#e5484d")
+        self.canvas_bg = "#1c1c1c" if self.dark else "#e9e9ea"
+
+    def _toggle_theme(self):
+        self.dark = not self.dark
+        self._theme()
+        for cv in (getattr(self, "canvas", None), getattr(self, "grid_cv", None)):
+            if cv:
+                cv.configure(bg=self.canvas_bg)
+        self.ui["theme"] = "dark" if self.dark else "light"
+        jobs._save("ui.json", self.ui)
+
+    # ================================================================ layout
     def _build(self):
-        left = ttk.Frame(self, padding=10)
-        left.pack(side="left", fill="y")
-        right = ttk.Frame(self, padding=(0, 6, 10, 10))
-        right.pack(side="left", fill="both", expand=True)
+        pw = ttk.PanedWindow(self, orient="horizontal")
+        pw.pack(fill="both", expand=True)
+        left = ttk.Frame(pw, padding=(10, 8, 6, 8))
+        right = ttk.Frame(pw, padding=(6, 8, 10, 8))
+        pw.add(left, weight=0)
+        pw.add(right, weight=1)
 
-        ttk.Label(left, text="What to make", font=("Segoe UI", 10, "bold")).pack(anchor="w")
-        cb = ttk.Combobox(left, textvariable=self.cat, values=list(batch.CATEGORIES), state="readonly", width=36)
-        cb.pack(anchor="w", pady=(2, 6))
+        head = ttk.Frame(left)
+        head.pack(fill="x")
+        ttk.Label(head, text="Vector Studio", style="Big.TLabel").pack(side="left")
+        ttk.Label(head, text=f"v{__version__}", style="Hint.TLabel").pack(side="left", padx=6, pady=(6, 0))
+        ttk.Button(head, text="◐", width=3, command=self._toggle_theme).pack(side="right")
+
+        self.side = ttk.Notebook(left, width=380)
+        self.side.pack(fill="both", expand=True, pady=(6, 6))
+        self._build_make(self.side)
+        self._build_customize(self.side)
+        self._build_output(self.side)
+
+        acts = ttk.Frame(left)
+        acts.pack(fill="x")
+        acts.columnconfigure((0, 1), weight=1)
+        ttk.Button(acts, text="Preview", command=self._preview).grid(row=0, column=0, sticky="ew", padx=2, pady=2)
+        ttk.Checkbutton(acts, text="Live preview", variable=self.auto_prev).grid(row=0, column=1, sticky="w", padx=4)
+        self.review_btn = ttk.Button(acts, text="Make candidates to review", command=self._make_candidates)
+        self.review_btn.grid(row=1, column=0, sticky="ew", padx=2, pady=2)
+        self.gen_btn = ttk.Button(acts, text="Generate now", command=self._start, style="Accent.TButton")
+        self.gen_btn.grid(row=1, column=1, sticky="ew", padx=2, pady=2)
+        ttk.Button(acts, text="Add to queue", command=self._add_job).grid(row=2, column=0, sticky="ew", padx=2, pady=2)
+        self.stop_btn = ttk.Button(acts, text="Stop", command=self._stop, state="disabled")
+        self.stop_btn.grid(row=2, column=1, sticky="ew", padx=2, pady=2)
+
+        self.banner = ttk.Label(right, text="", style="Good.TLabel", cursor="hand2", font=("Segoe UI Semibold", 10))
+        self.banner.pack(fill="x")
+        self.banner.bind("<Button-1>", lambda e: self._check_updates())
+        self.nb = ttk.Notebook(right)
+        self.nb.pack(fill="both", expand=True)
+        self._build_preview(self.nb)
+        self._build_review(self.nb)
+        self._build_queue(self.nb)
+        self._build_upload(self.nb)
+        self._build_logins(self.nb)
+
+        sb = ttk.Frame(right)
+        sb.pack(fill="x", pady=(6, 0))
+        self.pb = ttk.Progressbar(sb, mode="determinate", length=220)
+        self.pb.pack(side="left")
+        self.status = ttk.Label(sb, text="Ready", style="Hint.TLabel")
+        self.status.pack(side="left", padx=8)
+        ttk.Button(sb, text="Open output folder", command=self._open_folder).pack(side="right", padx=2)
+        ttk.Button(sb, text="Check for updates", command=self._check_updates).pack(side="right", padx=2)
+        self.log_btn = ttk.Button(sb, text="Show log", command=self._toggle_log)
+        self.log_btn.pack(side="right", padx=2)
+        self.log_frame = ttk.Frame(right)
+        self.log = tk.Text(self.log_frame, height=8, wrap="none", font=("Consolas", 9), relief="flat")
+        self.log.pack(fill="both", expand=True)
+
+    def _section(self, parent, text):
+        ttk.Label(parent, text=text, style="Head.TLabel").pack(anchor="w", pady=(12, 4))
+
+    # ---------------------------------------------------------------- Make tab
+    def _build_make(self, nb):
+        sf = ScrollFrame(nb)
+        nb.add(sf, text="Make")
+        f = ttk.Frame(sf.body, padding=8)
+        f.pack(fill="both", expand=True)
+        pr = ttk.Frame(f)
+        pr.pack(fill="x")
+        ttk.Label(pr, text="Preset").pack(side="left")
+        self.preset = tk.StringVar()
+        self.preset_cb = ttk.Combobox(pr, textvariable=self.preset, values=sorted(jobs.load_presets()), state="readonly", width=16)
+        self.preset_cb.pack(side="left", padx=4)
+        self.preset_cb.bind("<<ComboboxSelected>>", lambda e: self._load_preset())
+        ttk.Button(pr, text="Save", width=5, command=self._save_preset).pack(side="left")
+        ttk.Button(pr, text="Delete", width=6, command=self._delete_preset).pack(side="left", padx=2)
+
+        self._section(f, "What to make")
+        cb = ttk.Combobox(f, textvariable=self.cat, values=list(batch.CATEGORIES), state="readonly")
+        cb.pack(fill="x")
         cb.bind("<<ComboboxSelected>>", lambda e: self._on_category())
+        sh = ttk.Frame(f)
+        sh.pack(fill="x", pady=(10, 2))
+        ttk.Label(sh, text="Styles (rotated through the batch)").pack(side="left")
+        ttk.Button(sh, text="None", width=5, command=lambda: self._all_styles(False)).pack(side="right")
+        ttk.Button(sh, text="All", width=4, command=lambda: self._all_styles(True)).pack(side="right", padx=2)
+        self.styles_box = ttk.Frame(f)
+        self.styles_box.pack(fill="x")
 
-        self.styles_box = ttk.LabelFrame(left, text="Styles", padding=6)
-        self.styles_box.pack(fill="x", pady=(0, 6))
-
-        g = ttk.Frame(left)
-        g.pack(fill="x")
-        ttk.Label(g, text="Season").grid(row=0, column=0, sticky="w")
-        scb = ttk.Combobox(g, textvariable=self.season, values=[NO_SEASON] + list(SEASON_LABELS), state="readonly", width=24)
-        scb.grid(row=0, column=1, sticky="w", padx=6, pady=2)
+        self._section(f, "Season or holiday")
+        scb = ttk.Combobox(f, textvariable=self.season, values=[NO_SEASON] + list(SEASON_LABELS), state="readonly")
+        scb.pack(fill="x")
         scb.bind("<<ComboboxSelected>>", lambda e: self._on_season())
-        ttk.Label(g, text="Palette mood").grid(row=1, column=0, sticky="w")
-        ttk.Combobox(g, textvariable=self.mood, values=palettes.MOODS, state="readonly", width=24).grid(row=1, column=1, sticky="w", padx=6, pady=2)
-        ttk.Label(g, text="Size").grid(row=2, column=0, sticky="w")
-        self.size_cb = ttk.Combobox(g, textvariable=self.size, state="readonly", width=24)
-        self.size_cb.grid(row=2, column=1, sticky="w", padx=6, pady=2)
-        ttk.Label(g, text="How many").grid(row=3, column=0, sticky="w")
-        ttk.Spinbox(g, from_=1, to=500, textvariable=self.count, width=6).grid(row=3, column=1, sticky="w", padx=6, pady=2)
+        lr = ttk.Frame(f)
+        lr.pack(fill="x", pady=(6, 0))
+        ttk.Label(lr, text="Plan ahead").pack(side="left")
+        ttk.Spinbox(lr, from_=0, to=11, textvariable=self.lead_lo, width=3, command=self._cal).pack(side="left", padx=3)
+        ttk.Label(lr, text="to").pack(side="left")
+        ttk.Spinbox(lr, from_=1, to=12, textvariable=self.lead_hi, width=3, command=self._cal).pack(side="left", padx=3)
+        ttk.Label(lr, text="months").pack(side="left")
+        self.cal_lbl = ttk.Label(f, text="", style="Accent.TLabel", wraplength=340, cursor="hand2")
+        self.cal_lbl.pack(anchor="w", pady=(4, 0))
+        self.cal_lbl.bind("<Button-1>", lambda e: self._use_calendar())
+        self._cal()
 
-        month = datetime.date.today().month
-        self.cal = ttk.Label(left, text=seasons.calendar_hint(month), wraplength=290, foreground="#a05a00", cursor="hand2")
-        self.cal.pack(anchor="w", pady=(4, 6))
-        self.cal.bind("<Button-1>", lambda e: self._use_calendar())
+        self._section(f, "Batch")
+        g = ttk.Frame(f)
+        g.pack(fill="x")
+        g.columnconfigure(1, weight=1)
+        ttk.Label(g, text="Palette mood").grid(row=0, column=0, sticky="w", pady=2)
+        ttk.Combobox(g, textvariable=self.mood, values=palettes.MOODS, state="readonly").grid(row=0, column=1, sticky="ew", padx=(8, 0))
+        ttk.Label(g, text="How many").grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Spinbox(g, from_=1, to=1000, textvariable=self.count, width=8).grid(row=1, column=1, sticky="w", padx=(8, 0))
+        ttk.Label(g, text="Seed (optional)").grid(row=2, column=0, sticky="w", pady=2)
+        ttk.Entry(g, textvariable=self.seed, width=12).grid(row=2, column=1, sticky="w", padx=(8, 0))
+        ttk.Label(f, text="A fixed seed repeats the same batch; leave blank for new designs every time.",
+                  style="Hint.TLabel", wraplength=340).pack(anchor="w", pady=(2, 0))
 
-        f = ttk.LabelFrame(left, text="Options", padding=6)
-        f.pack(fill="x", pady=(0, 6))
-        fr = ttk.Frame(f)
-        fr.pack(anchor="w")
-        ttk.Radiobutton(fr, text="EPS 10", variable=self.fmt, value="eps").pack(side="left")
-        ttk.Radiobutton(fr, text="SVG", variable=self.fmt, value="svg").pack(side="left", padx=8)
+    # ---------------------------------------------------------------- Customize tab
+    def _build_customize(self, nb):
+        sf = ScrollFrame(nb)
+        nb.add(sf, text="Customize")
+        f = ttk.Frame(sf.body, padding=8)
+        f.pack(fill="both", expand=True)
+        self._section(f, "Artboard size")
+        self.size_cb = ttk.Combobox(f, textvariable=self.size_preset, state="readonly")
+        self.size_cb.pack(fill="x")
+        self.size_cb.bind("<<ComboboxSelected>>", lambda e: self._apply_size_preset())
+        r = ttk.Frame(f)
+        r.pack(fill="x", pady=4)
+        ttk.Label(r, text="W").pack(side="left")
+        ttk.Spinbox(r, from_=1000, to=12000, increment=100, textvariable=self.W, width=7).pack(side="left", padx=4)
+        ttk.Label(r, text="H").pack(side="left")
+        ttk.Spinbox(r, from_=1000, to=12000, increment=100, textvariable=self.H, width=7).pack(side="left", padx=4)
+        ttk.Label(r, text="px").pack(side="left")
+        self.size_lbl = ttk.Label(f, text="", wraplength=340)
+        self.size_lbl.pack(anchor="w")
+
+        self._section(f, "Shapes")
+        Slider(f, "Scale (shape size)", self.pv["scale"], 0.4, 2.5, tip="Bigger shapes, motifs and grid cells.").pack(fill="x", pady=3)
+        Slider(f, "Density (how many)", self.pv["density"], 0.4, 2.5, tip="More or fewer shapes, dots, lines.").pack(fill="x", pady=3)
+        Slider(f, "Line weight", self.pv["stroke"], 0.3, 3.0).pack(fill="x", pady=3)
+        Slider(f, "Randomness", self.pv["variation"], 0.0, 2.0, tip="Jitter, wobble and wave height.").pack(fill="x", pady=3)
+        Slider(f, "Margins", self.pv["margin"], 0.3, 3.0, tip="Space around icon sheets, frames and infographics.").pack(fill="x", pady=3)
+
+        self._section(f, "Layout")
+        g = ttk.Frame(f)
+        g.pack(fill="x")
+        g.columnconfigure(1, weight=1)
+        ttk.Label(g, text="Items per sheet").grid(row=0, column=0, sticky="w", pady=2)
+        ttk.Spinbox(g, from_=0, to=49, textvariable=self.pv["items"], width=6).grid(row=0, column=1, sticky="w", padx=8)
+        ttk.Label(g, text="Pattern repeats").grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Spinbox(g, from_=0, to=8, textvariable=self.pv["repeats"], width=6).grid(row=1, column=1, sticky="w", padx=8)
+        ttk.Label(g, text="Motif rotation").grid(row=2, column=0, sticky="w", pady=2)
+        ttk.Combobox(g, textvariable=self.pv["rotation"], values=["auto", "upright", "slight", "random"], state="readonly",
+                     width=10).grid(row=2, column=1, sticky="w", padx=8)
+        ttk.Label(f, text="0 = automatic. Items: icons, badges, dividers or infographic steps.", style="Hint.TLabel").pack(anchor="w")
+
+        self._section(f, "Colors")
+        g = ttk.Frame(f)
+        g.pack(fill="x")
+        g.columnconfigure(1, weight=1)
+        ttk.Label(g, text="Background").grid(row=0, column=0, sticky="w", pady=2)
+        ttk.Combobox(g, textvariable=self.pv["background"], values=["palette", "light", "white", "dark", "custom"],
+                     state="readonly", width=10).grid(row=0, column=1, sticky="w", padx=8)
+        ttk.Label(g, text="Custom background").grid(row=1, column=0, sticky="w", pady=2)
+        bgr = ttk.Frame(g)
+        bgr.grid(row=1, column=1, sticky="w", padx=8)
+        self.bg_swatch = tk.Label(bgr, width=3, bg=self.pv["bg_color"].get(), relief="flat")
+        self.bg_swatch.pack(side="left")
+        ttk.Entry(bgr, textvariable=self.pv["bg_color"], width=9).pack(side="left", padx=4)
+        ttk.Button(bgr, text="Pick", width=5, command=self._pick_bg).pack(side="left")
+        ttk.Label(g, text="Max colors").grid(row=2, column=0, sticky="w", pady=2)
+        ttk.Spinbox(g, from_=0, to=6, textvariable=self.pv["max_colors"], width=6).grid(row=2, column=1, sticky="w", padx=8)
+        ttk.Label(f, text="Custom palette (first color = background)").pack(anchor="w", pady=(8, 2))
+        pr = ttk.Frame(f)
+        pr.pack(fill="x")
+        ttk.Entry(pr, textvariable=self.pv["custom_palette"]).pack(side="left", fill="x", expand=True)
+        ttk.Button(pr, text="+", width=3, command=self._add_palette_color).pack(side="left", padx=2)
+        ttk.Button(pr, text="✕", width=3, command=lambda: self.pv["custom_palette"].set("")).pack(side="left")
+        self.pal_strip = tk.Canvas(f, height=18, highlightthickness=0, bg=self.canvas_bg)
+        self.pal_strip.pack(fill="x", pady=4)
+        self.pv["custom_palette"].trace_add("write", lambda *a: self._draw_palette_strip())
+        self.pv["bg_color"].trace_add("write", lambda *a: self._update_swatch())
+
+        self._section(f, "Clean-up")
+        ttk.Checkbutton(f, text="Trim shapes to the artboard", variable=self.pv["trim"]).pack(anchor="w")
+        ttk.Label(f, text="Vecteezy packages are always trimmed; tick to trim everything.", style="Hint.TLabel").pack(anchor="w")
+        ttk.Button(f, text="Reset customization", command=self._reset_params).pack(anchor="w", pady=(12, 4))
+
+    # ---------------------------------------------------------------- Sites & output tab
+    def _build_output(self, nb):
+        sf = ScrollFrame(nb)
+        nb.add(sf, text="Sites & output")
+        f = ttk.Frame(sf.body, padding=8)
+        f.pack(fill="both", expand=True)
+        self._section(f, "Sell on")
+        info = {"adobe": "EPS or SVG, 15-65 MP", "shutterstock": "EPS, 4-25 MP", "vecteezy": "EPS 10, 4-25 MP, trimmed",
+                "freepik": "EPS + JPG preview", "depositphotos": "ZIP of EPS + JPG", "123rf": "EPS + JPG pair"}
+        for s in SITES.SITE_ORDER:
+            r = ttk.Frame(f)
+            r.pack(fill="x", pady=1)
+            ttk.Checkbutton(r, text=SITES.SITES[s]["label"], variable=self.site_vars[s]).pack(side="left")
+            ttk.Label(r, text=info[s], style="Hint.TLabel").pack(side="right")
+        ttk.Label(f, text="Each site gets its own folder with exactly the files and spreadsheet it asks for.",
+                  style="Hint.TLabel", wraplength=340).pack(anchor="w", pady=(4, 0))
+        self._section(f, "Adobe Stock format")
+        r = ttk.Frame(f)
+        r.pack(anchor="w")
+        ttk.Radiobutton(r, text="EPS", variable=self.fmt, value="eps").pack(side="left")
+        ttk.Radiobutton(r, text="SVG", variable=self.fmt, value="svg").pack(side="left", padx=10)
+        self._section(f, "Options")
         ttk.Checkbutton(f, text="Embed title + keywords in files", variable=self.embed).pack(anchor="w")
         ttk.Checkbutton(f, text="Spread styles and palettes evenly", variable=self.spread).pack(anchor="w")
         ttk.Checkbutton(f, text="Skip near-duplicates (incl. past batches)", variable=self.dedupe).pack(anchor="w")
+        self._section(f, "Output folder")
+        r = ttk.Frame(f)
+        r.pack(fill="x")
+        ttk.Entry(r, textvariable=self.out).pack(side="left", fill="x", expand=True)
+        ttk.Button(r, text="Browse", command=self._browse).pack(side="left", padx=4)
+        self._section(f, "Daily uploads")
+        ttk.Button(f, text="Pick today's upload from a batch...", command=self._pick_today).pack(anchor="w")
+        ttk.Label(f, text="Copies a varied set (different styles, palettes and looks) into upload_today_<date>, per site.",
+                  style="Hint.TLabel", wraplength=340).pack(anchor="w")
 
-        ttk.Label(left, text="Output folder").pack(anchor="w")
-        orow = ttk.Frame(left)
-        orow.pack(fill="x", pady=(2, 8))
-        ttk.Entry(orow, textvariable=self.out, width=30).pack(side="left", fill="x", expand=True)
-        ttk.Button(orow, text="Browse", command=self._browse).pack(side="left", padx=(4, 0))
-
-        b = ttk.Frame(left)
-        b.pack(fill="x")
-        b.columnconfigure((0, 1), weight=1)
-        ttk.Button(b, text="Preview one", command=self._preview).grid(row=0, column=0, sticky="ew", padx=1, pady=1)
-        self.review_btn = ttk.Button(b, text="Make candidates to review", command=self._make_candidates)
-        self.review_btn.grid(row=0, column=1, sticky="ew", padx=1, pady=1)
-        self.export_btn = ttk.Button(b, text="Export kept", command=self._export_kept, state="disabled")
-        self.export_btn.grid(row=1, column=0, sticky="ew", padx=1, pady=1)
-        self.gen_btn = ttk.Button(b, text="Generate batch (no review)", command=self._start)
-        self.gen_btn.grid(row=1, column=1, sticky="ew", padx=1, pady=1)
-        ttk.Button(b, text="Pick today's upload...", command=self._pick_today).grid(row=2, column=0, sticky="ew", padx=1, pady=1)
-        self.stop_btn = ttk.Button(b, text="Stop", command=self.stop_flag.set, state="disabled")
-        self.stop_btn.grid(row=2, column=1, sticky="ew", padx=1, pady=1)
-        ttk.Button(b, text="Open output folder", command=self._open_folder).grid(row=3, column=0, sticky="ew", padx=1, pady=1)
-        self.upd_btn = ttk.Button(b, text="Check for updates", command=self._check_updates)
-        self.upd_btn.grid(row=3, column=1, sticky="ew", padx=1, pady=1)
-        self.pb = ttk.Progressbar(left, mode="determinate")
-        self.pb.pack(fill="x", pady=(8, 0))
-        ttk.Label(left, wraplength=300, foreground="#555", justify="left", text=(
-            "Upload only the files in 'upload' (or today's pick), then load the CSV on the Contributor portal. "
-            "Flat RGB vectors, 15-65 MP at (0,0), under 45 MB, no text, logos or brands.")).pack(anchor="w", pady=(8, 0))
-
-        self.banner = ttk.Label(right, text="", foreground="#0a5", cursor="hand2", font=("Segoe UI", 10, "bold"))
-        self.banner.pack(fill="x")
-        self.banner.bind("<Button-1>", lambda e: self._check_updates())
-
-        self.nb = ttk.Notebook(right)
-        self.nb.pack(fill="both", expand=True)
-        pv = ttk.Frame(self.nb)
-        self.nb.add(pv, text="Preview")
-        self.canvas = tk.Canvas(pv, bg="#2b2b2b", highlightthickness=0)
+    # ---------------------------------------------------------------- right tabs
+    def _build_preview(self, nb):
+        f = ttk.Frame(nb)
+        nb.add(f, text="Preview")
+        self.canvas = tk.Canvas(f, bg=self.canvas_bg, highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Configure>", lambda e: self._show(self._last_img))
+        self.meta_txt = tk.Text(f, height=6, wrap="word", font=("Segoe UI", 9), relief="flat")
+        self.meta_txt.pack(fill="x", pady=(6, 0))
 
-        rv = ttk.Frame(self.nb)
-        self.nb.add(rv, text="Review")
-        bar = ttk.Frame(rv)
+    def _build_review(self, nb):
+        f = ttk.Frame(nb)
+        nb.add(f, text="Review")
+        bar = ttk.Frame(f)
         bar.pack(fill="x", pady=4)
-        self.kept_lbl = ttk.Label(bar, text="No candidates yet. Click a tile to keep/reject, double-click to inspect.")
+        self.kept_lbl = ttk.Label(bar, text="Make candidates to review them here. Click to keep/reject, double-click to inspect.")
         self.kept_lbl.pack(side="left", padx=4)
+        self.export_btn = ttk.Button(bar, text="Export kept", command=self._export_kept, state="disabled", style="Accent.TButton")
+        self.export_btn.pack(side="right", padx=2)
         ttk.Button(bar, text="Reject all", command=lambda: self._set_all(False)).pack(side="right", padx=2)
         ttk.Button(bar, text="Keep all", command=lambda: self._set_all(True)).pack(side="right", padx=2)
-        holder = ttk.Frame(rv)
+        holder = ttk.Frame(f)
         holder.pack(fill="both", expand=True)
-        self.grid_cv = tk.Canvas(holder, bg="#1f1f1f", highlightthickness=0)
+        self.grid_cv = tk.Canvas(holder, bg=self.canvas_bg, highlightthickness=0)
         sb = ttk.Scrollbar(holder, orient="vertical", command=self.grid_cv.yview)
         self.grid_cv.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
@@ -173,16 +429,135 @@ class App(tk.Tk):
         self.grid_cv.bind("<Configure>", lambda e: self._draw_grid())
         self.grid_cv.bind("<Button-1>", self._grid_click)
         self.grid_cv.bind("<Double-Button-1>", self._grid_inspect)
-        self.grid_cv.bind_all("<MouseWheel>", lambda e: self.grid_cv.yview_scroll(int(-e.delta / 120), "units"))
-        self.grid_cv.bind_all("<Button-4>", lambda e: self.grid_cv.yview_scroll(-3, "units"))
-        self.grid_cv.bind_all("<Button-5>", lambda e: self.grid_cv.yview_scroll(3, "units"))
 
-        meta = ttk.Frame(right)
-        meta.pack(fill="x", pady=(6, 0))
-        self.meta_txt = tk.Text(meta, height=6, wrap="word", font=("Segoe UI", 9))
-        self.meta_txt.pack(fill="x")
-        self.log = tk.Text(right, height=7, wrap="none", font=("Consolas", 9), bg="#f6f6f6")
-        self.log.pack(fill="x", pady=(6, 0))
+    def _build_queue(self, nb):
+        f = ttk.Frame(nb, padding=6)
+        nb.add(f, text="Queue")
+        bar = ttk.Frame(f)
+        bar.pack(fill="x", pady=(0, 6))
+        self.run_q_btn = ttk.Button(bar, text="▶ Run queue", command=self._run_queue, style="Accent.TButton")
+        self.run_q_btn.pack(side="left")
+        ttk.Button(bar, text="Pause after this job", command=self.queue_pause.set).pack(side="left", padx=4)
+        for t, fn in (("Up", lambda: self._move_job(-1)), ("Down", lambda: self._move_job(1)), ("Duplicate", self._dup_job),
+                      ("Edit (load settings)", self._load_job), ("Remove", self._remove_job), ("Reset status", self._reset_jobs),
+                      ("Clear done", self._clear_done)):
+            ttk.Button(bar, text=t, command=fn).pack(side="left", padx=2)
+        ttk.Button(bar, text="Save...", command=self._save_queue_file).pack(side="right", padx=2)
+        ttk.Button(bar, text="Load...", command=self._load_queue_file).pack(side="right", padx=2)
+        cols = ("what", "styles", "season", "count", "size", "sites", "status")
+        self.qtree = ttk.Treeview(f, columns=cols, show="headings", selectmode="browse")
+        for c, w in zip(cols, (180, 220, 130, 60, 100, 120, 260)):
+            self.qtree.heading(c, text=c.title())
+            self.qtree.column(c, width=w, anchor="w")
+        self.qtree.pack(fill="both", expand=True)
+        ttk.Label(f, text="Add jobs with 'Add to queue' (left). The queue runs them one after another and is saved between sessions.",
+                  style="Hint.TLabel").pack(anchor="w", pady=(6, 0))
+
+    def _build_upload(self, nb):
+        f = ttk.Frame(nb, padding=8)
+        nb.add(f, text="Upload")
+        r = ttk.Frame(f)
+        r.pack(fill="x")
+        ttk.Label(r, text="Batch or today's pick").pack(side="left")
+        ttk.Entry(r, textvariable=self.up_folder).pack(side="left", fill="x", expand=True, padx=6)
+        ttk.Button(r, text="Browse", command=self._browse_upload).pack(side="left")
+        ttk.Button(r, text="Use latest", command=lambda: (self.up_folder.set(self.last_folder or ""), self._refresh_upload())).pack(side="left", padx=4)
+        self.up_sites_box = ttk.Frame(f)
+        self.up_sites_box.pack(fill="x", pady=8)
+        o = ttk.Frame(f)
+        o.pack(fill="x")
+        ttk.Checkbutton(o, text="Encrypted connections only", variable=self.enc_only).pack(side="left")
+        ttk.Checkbutton(o, text="Skip files already sent", variable=self.skip_sent).pack(side="left", padx=12)
+        b = ttk.Frame(f)
+        b.pack(fill="x", pady=6)
+        self.up_start = ttk.Button(b, text="Start upload", command=self._start_upload, style="Accent.TButton")
+        self.up_start.pack(side="left")
+        self.up_pause = ttk.Button(b, text="Pause", command=self._pause_upload, state="disabled")
+        self.up_pause.pack(side="left", padx=4)
+        self.up_stop = ttk.Button(b, text="Stop", command=lambda: self.uploader and self.uploader.stop(), state="disabled")
+        self.up_stop.pack(side="left")
+        self.up_prog = ttk.Frame(f)
+        self.up_prog.pack(fill="x", pady=6)
+        self.up_txt = tk.Text(f, height=10, wrap="word", font=("Segoe UI", 9), relief="flat")
+        self.up_txt.pack(fill="both", expand=True)
+        self._refresh_upload()
+
+    def _build_logins(self, nb):
+        sf = ScrollFrame(nb)
+        nb.add(sf, text="Logins")
+        f = ttk.Frame(sf.body, padding=8)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text=("Logins saved in IPTC Tagger or StockUp are used automatically (read only). Passwords go in "
+                           + (uploader.keychain_name() or "a settings file only you can read") + "."),
+                  style="Hint.TLabel", wraplength=900).pack(anchor="w", pady=(0, 8))
+        self.login_rows = {}
+        logins = uploader.load_logins()
+        for s in SITES.SITE_ORDER:
+            lf = ttk.LabelFrame(f, text=SITES.SITES[s]["label"], padding=8)
+            lf.pack(fill="x", pady=4)
+            lg = logins[s]
+            u, p, h = tk.StringVar(value=lg["username"]), tk.StringVar(), tk.StringVar(value=lg["host"])
+            ttk.Label(lf, text=SITES.SITES[s]["login_hint"], style="Hint.TLabel", wraplength=900).grid(row=0, column=0, columnspan=8, sticky="w")
+            ttk.Label(lf, text="User").grid(row=1, column=0, sticky="w")
+            ttk.Entry(lf, textvariable=u, width=26).grid(row=1, column=1, padx=4, pady=4)
+            ttk.Label(lf, text="Password").grid(row=1, column=2, sticky="w")
+            ttk.Entry(lf, textvariable=p, show="•", width=18).grid(row=1, column=3, padx=4)
+            ttk.Label(lf, text="Server").grid(row=1, column=4, sticky="w")
+            ttk.Entry(lf, textvariable=h, width=28, state="normal" if SITES.SITES[s].get("needs_host") else "readonly").grid(row=1, column=5, padx=4)
+            st = ttk.Label(lf, text=(f"Saved ({lg['source']})" if lg["source"] else "Not set"), style="Hint.TLabel")
+            ttk.Button(lf, text="Save", command=lambda s=s, u=u, p=p, h=h, st=st: self._save_login(s, u, p, h, st)).grid(row=1, column=6, padx=2)
+            ttk.Button(lf, text="Test", command=lambda s=s, st=st: self._test_login(s, st)).grid(row=1, column=7, padx=2)
+            st.grid(row=2, column=0, columnspan=8, sticky="w")
+            self.login_rows[s] = (u, p, h, st)
+
+    # ================================================================ settings
+    def _rp(self):
+        d = {}
+        for k, v in self.pv.items():
+            try:
+                d[k] = v.get()
+            except tk.TclError:
+                d[k] = getattr(params.RenderParams(), k)
+        return params.RenderParams.from_dict(d)
+
+    def settings(self):
+        kind, mod = batch.CATEGORIES[self.cat.get()]
+        try:
+            W, H, n = int(self.W.get()), int(self.H.get()), max(1, int(self.count.get()))
+        except (tk.TclError, ValueError):
+            W, H, n = 4800, 4800, 10
+        seed = self.seed.get().strip()
+        return {"category": self.cat.get(), "styles": [k for k, v in self.style_vars.items() if v.get()],
+                "season": SEASON_LABELS.get(self.season.get()), "season_label": self.season.get() if self.season.get() != NO_SEASON else "",
+                "mood": self.mood.get(), "count": n, "W": W, "H": H, "params": self._rp().to_dict(),
+                "sites": [s for s, v in self.site_vars.items() if v.get()] or ["adobe"], "fmt": self.fmt.get(),
+                "embed": self.embed.get(), "spread": self.spread.get(), "dedupe": self.dedupe.get(),
+                "out": self.out.get().strip() or default_out(), "seed": int(seed) if seed.isdigit() else None}
+
+    def apply_settings(self, s):
+        if s.get("category") in batch.CATEGORIES:
+            self.cat.set(s["category"])
+            self._on_category()
+        for k, v in self.style_vars.items():
+            v.set(k in (s.get("styles") or list(self.style_vars)))
+        self.season.set(s.get("season_label") or NO_SEASON)
+        self.mood.set(s.get("mood", "random"))
+        self.count.set(s.get("count", 30))
+        self.W.set(s.get("W", 4800))
+        self.H.set(s.get("H", 4800))
+        for k, v in (s.get("params") or {}).items():
+            if k in self.pv:
+                self.pv[k].set(v)
+        for k, v in self.site_vars.items():
+            v.set(k in s.get("sites", DEFAULT_SITES))
+        self.fmt.set(s.get("fmt", "eps"))
+        self.embed.set(s.get("embed", True))
+        self.spread.set(s.get("spread", True))
+        self.dedupe.set(s.get("dedupe", True))
+        if s.get("out"):
+            self.out.set(s["out"])
+        self.seed.set(str(s["seed"]) if s.get("seed") else "")
+        self._validate_size()
 
     def _on_category(self):
         kind, mod = batch.CATEGORIES[self.cat.get()]
@@ -191,160 +566,494 @@ class App(tk.Tk):
         self.style_vars = {}
         for i, (key, label) in enumerate(mod.STYLES.items()):
             v = tk.BooleanVar(value=key != "festive" or self.season.get() != NO_SEASON)
+            v.trace_add("write", lambda *a: self._changed())
             self.style_vars[key] = v
-            ttk.Checkbutton(self.styles_box, text=label, variable=v).grid(row=i // 2, column=i % 2, sticky="w", padx=(0, 10))
-        names = [s[0] for s in batch.SIZES[kind]]
+            ttk.Checkbutton(self.styles_box, text=label, variable=v).grid(row=i // 2, column=i % 2, sticky="w", padx=(0, 8), pady=1)
+        names = [s[0] for s in batch.SIZES[kind]] + ["Custom"]
         self.size_cb["values"] = names
-        self.size.set(names[0])
+        self.size_preset.set(names[0])
+        self._apply_size_preset()
+        self._changed()
+
+    def _all_styles(self, on):
+        for v in self.style_vars.values():
+            v.set(on)
+
+    def _apply_size_preset(self):
+        kind, _ = batch.CATEGORIES[self.cat.get()]
+        for n, w, h in batch.SIZES[kind]:
+            if n == self.size_preset.get():
+                self.W.set(w)
+                self.H.set(h)
+        self._validate_size()
+
+    def _validate_size(self):
+        try:
+            W, H = int(self.W.get()), int(self.H.get())
+        except (tk.TclError, ValueError):
+            self.size_lbl.configure(text="Enter a width and height.", style="Bad.TLabel")
+            return False
+        kind, _ = batch.CATEGORIES[self.cat.get()]
+        mp = W * H / 1e6
+        bad = []
+        for s in [s for s, v in self.site_vars.items() if v.get()]:
+            lo, hi = SITES.SITES[s]["mp"]
+            if not lo <= mp <= hi:
+                bad.append(f"{SITES.SITES[s]['label']} needs {lo}-{hi} MP")
+            if s == "adobe":
+                from vsg.compliance import SIDE_RULES
+                cls = SIZE_CLASS.get(kind, "design_elements")
+                a, b = SIDE_RULES[cls]
+                if min(W, H) < a or max(W, H) > b:
+                    bad.append(f"Adobe wants sides of {a}-{b} px here")
+        if bad:
+            self.size_lbl.configure(text=f"{W} x {H} = {mp:.1f} MP.  ✗ " + "; ".join(bad), style="Bad.TLabel")
+        else:
+            self.size_lbl.configure(text=f"{W} x {H} = {mp:.1f} MP.  ✓ fits every selected site", style="Good.TLabel")
+        return not bad
 
     def _on_season(self):
         if "festive" in self.style_vars:
             self.style_vars["festive"].set(self.season.get() != NO_SEASON)
 
+    def _cal(self):
+        try:
+            lo, hi = int(self.lead_lo.get()), int(self.lead_hi.get())
+        except (tk.TclError, ValueError):
+            lo, hi = seasons.LEAD_MONTHS
+        self.cal_lbl.configure(text=seasons.calendar_hint(datetime.date.today().month, lo, max(lo, hi)) + "  (click to use the first)")
+
     def _use_calendar(self):
-        keys = seasons.make_now(datetime.date.today().month)
+        try:
+            lo, hi = int(self.lead_lo.get()), int(self.lead_hi.get())
+        except (tk.TclError, ValueError):
+            lo, hi = seasons.LEAD_MONTHS
+        keys = seasons.make_now(datetime.date.today().month, lo, hi)
         if keys:
             self.season.set(seasons.SEASONS[keys[0]]["label"])
             self._on_season()
-            self._log(f"Season set to {self.season.get()} (from the make-ahead calendar). Pick another from the Season list if you like.")
 
-    def _season_key(self):
-        return SEASON_LABELS.get(self.season.get())
+    def _pick_bg(self):
+        c = colorchooser.askcolor(self.pv["bg_color"].get(), parent=self)
+        if c and c[1]:
+            self.pv["bg_color"].set(c[1].upper())
+            self.pv["background"].set("custom")
 
-    def _selected(self):
-        kind, mod = batch.CATEGORIES[self.cat.get()]
-        styles = [k for k, v in self.style_vars.items() if v.get()]
-        if not styles:
-            messagebox.showwarning(APP_TITLE, "Tick at least one style.")
-            return None
-        label = self.size.get()
-        W, H = next((w, h) for n, w, h in batch.SIZES[kind] if n == label)
-        try:
-            n = max(1, int(self.count.get()))
-        except (tk.TclError, ValueError):
-            n = 10
-        return kind, mod, styles, W, H, n
+    def _update_swatch(self):
+        c = palettes.parse_hex_list(self.pv["bg_color"].get())
+        if c:
+            self.bg_swatch.configure(bg=c[0])
 
-    def _busy(self, on):
-        st = "disabled" if on else "normal"
-        for btn in (self.gen_btn, self.review_btn):
-            btn["state"] = st
-        self.export_btn["state"] = "disabled" if on or not self.cands else "normal"
-        self.stop_btn["state"] = "normal" if on else "disabled"
+    def _add_palette_color(self):
+        c = colorchooser.askcolor(parent=self)
+        if c and c[1]:
+            cur = self.pv["custom_palette"].get().strip()
+            self.pv["custom_palette"].set((cur + ", " if cur else "") + c[1].upper())
 
-    def _run_bg(self, fn):
-        if self.worker and self.worker.is_alive():
+    def _draw_palette_strip(self):
+        cs = palettes.parse_hex_list(self.pv["custom_palette"].get())
+        cv = self.pal_strip
+        cv.delete("all")
+        w = max(1, cv.winfo_width())
+        for i, c in enumerate(cs):
+            x0 = i * w / max(1, len(cs))
+            cv.create_rectangle(x0, 0, x0 + w / len(cs), 18, fill=c, outline="")
+
+    def _reset_params(self):
+        for k, v in params.RenderParams().to_dict().items():
+            self.pv[k].set(v)
+
+    def _changed(self):
+        if not hasattr(self, "size_lbl"):
             return
+        self._validate_size()
+        if self.auto_prev.get():
+            if self._prev_after:
+                self.after_cancel(self._prev_after)
+            self._prev_after = self.after(450, self._preview)
+
+    # ---------------------------------------------------------------- presets
+    def _save_preset(self):
+        name = simpledialog.askstring(APP_TITLE, "Preset name:", parent=self, initialvalue=self.preset.get())
+        if name:
+            jobs.save_preset(name, self.settings())
+            self.preset_cb["values"] = sorted(jobs.load_presets())
+            self.preset.set(name)
+
+    def _load_preset(self):
+        s = jobs.load_presets().get(self.preset.get())
+        if s:
+            self.apply_settings(s)
+            self._log(f"Preset '{self.preset.get()}' loaded.")
+
+    def _delete_preset(self):
+        if self.preset.get() and messagebox.askyesno(APP_TITLE, f"Delete preset '{self.preset.get()}'?"):
+            jobs.delete_preset(self.preset.get())
+            self.preset_cb["values"] = sorted(jobs.load_presets())
+            self.preset.set("")
+
+    # ================================================================ actions
+    def _busy(self, on, label=""):
+        st = "disabled" if on else "normal"
+        for b in (self.gen_btn, self.review_btn, self.run_q_btn):
+            b["state"] = st
+        self.stop_btn["state"] = "normal" if on else "disabled"
+        if not on:
+            self._draw_grid()
+        self.status.configure(text=label or ("Working..." if on else "Ready"))
+
+    def _run_bg(self, fn, label="Working..."):
+        if self.worker and self.worker.is_alive():
+            messagebox.showinfo(APP_TITLE, "Something is already running. Wait for it or press Stop.")
+            return False
         self.stop_flag.clear()
-        self._busy(True)
+        self._busy(True, label)
 
         def work():
             try:
                 fn()
             except Exception as e:
-                self.q.put((f"ERROR: {e}", {}))
+                import traceback
+                self.q.put((f"ERROR: {e}\n{traceback.format_exc()}", {}))
             self.q.put((None, {"finished": True}))
         self.worker = threading.Thread(target=work, daemon=True)
         self.worker.start()
+        return True
 
     def _progress(self, msg, **kw):
         self.q.put((msg, kw))
 
-    # ------------------------------------------------------------ actions
-    def _browse(self):
-        d = filedialog.askdirectory(initialdir=self.out.get() if os.path.isdir(self.out.get()) else None)
-        if d:
-            self.out.set(d)
+    def _stop(self):
+        self.stop_flag.set()
+        self.queue_pause.set()
+
+    def _check_ready(self, s):
+        if not s["styles"]:
+            messagebox.showwarning(APP_TITLE, "Tick at least one style.")
+            return False
+        if not self._validate_size():
+            return messagebox.askyesno(APP_TITLE, self.size_lbl.cget("text") + "\n\nGenerate anyway?")
+        return True
 
     def _preview(self):
-        sel = self._selected()
-        if not sel:
+        s = self.settings()
+        if not s["styles"]:
             return
-        kind, mod, styles, W, H, _ = sel
-        seed = random.randrange(10 ** 6, 10 ** 7)
-        doc, info, meta = batch.make_one(mod, random.choice(styles), seed, W, H, self.mood.get(), self._season_key())
-        self.nb.select(0)
-        self._show(render(doc, 1400))
-        self._show_meta(meta, f"Preview  (seed {seed}, {info['style']}, {info['palette']}, {W}x{H} px = {W * H / 1e6:.1f} MP)")
+        self._prev_gen += 1
+        gen = self._prev_gen
+        kind, mod = batch.CATEGORIES[s["category"]]
+        style = random.choice(s["styles"])
+        seed = s["seed"] or random.randrange(10 ** 6, 10 ** 7)
+
+        def work():
+            try:
+                doc, info, meta = batch.make_one(mod, style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"])
+                img = render(doc, 1100)
+                self.q.put((None, {"prev": (gen, img, meta, info, seed, doc.shape_count())}))
+            except Exception as e:
+                self.q.put((f"Preview failed: {e}", {}))
+        threading.Thread(target=work, daemon=True).start()
 
     def _make_candidates(self):
-        sel = self._selected()
-        if not sel:
+        s = self.settings()
+        if not self._check_ready(s):
             return
-        kind, mod, styles, W, H, n = sel
-        out = self.out.get().strip() or default_out()
-        os.makedirs(out, exist_ok=True)
+        os.makedirs(s["out"], exist_ok=True)
         self.cands = []
         self._draw_grid()
         self.nb.select(1)
-        self.pb["maximum"], self.pb["value"] = n, 0
-        self._log(f"Making {n} candidates: {self.cat.get()}, season {self.season.get()}, {W}x{H} px ...")
-        cat, mood, season, spread, dedupe = self.cat.get(), self.mood.get(), self._season_key(), self.spread.get(), self.dedupe.get()
-        self._run_bg(lambda: batch.plan(cat, styles, n, W, H, mood, season, None, spread, dedupe, out,
-                                         self._progress, self.stop_flag.is_set))
+        self.pb["maximum"], self.pb["value"] = s["count"], 0
+        self._log(f"Making {s['count']} candidates: {s['category']} ({s['season_label'] or 'evergreen'})...")
+        self._run_bg(lambda: batch.plan(s["category"], s["styles"], s["count"], s["W"], s["H"], s["mood"], s["season"],
+                                        s["seed"], s["spread"], s["dedupe"], s["out"], self._progress, self.stop_flag.is_set,
+                                        rp=s["params"]), "Making candidates...")
+        self._pending_export = s
 
     def _export_kept(self):
         kept = [c for c in self.cands if c["keep"]]
         if not kept:
             messagebox.showinfo(APP_TITLE, "No candidates are marked to keep.")
             return
-        out = self.out.get().strip() or default_out()
+        s = self.settings()
         self.pb["maximum"], self.pb["value"] = len(kept), 0
-        self._log(f"Exporting {len(kept)} kept designs as {self.fmt.get().upper()} ...")
-        fmt, embed, dedupe = self.fmt.get(), self.embed.get(), self.dedupe.get()
-        self._run_bg(lambda: batch.export(kept, fmt, out, embed, self._progress, self.stop_flag.is_set, dedupe))
+        self._log(f"Exporting {len(kept)} designs for {', '.join(s['sites'])}...")
+        self._run_bg(lambda: batch.export(kept, s["fmt"], s["out"], s["embed"], self._progress, self.stop_flag.is_set,
+                                          s["dedupe"], s["sites"]), "Exporting...")
 
     def _start(self):
-        sel = self._selected()
-        if not sel:
+        s = self.settings()
+        if not self._check_ready(s):
             return
-        kind, mod, styles, W, H, n = sel
-        out = self.out.get().strip() or default_out()
-        os.makedirs(out, exist_ok=True)
-        self.pb["maximum"], self.pb["value"] = n, 0
-        self._log(f"Generating {n} x {self.cat.get()} (season {self.season.get()}) at {W}x{H} px as {self.fmt.get().upper()} ...")
-        cat, mood, season, spread, dedupe = self.cat.get(), self.mood.get(), self._season_key(), self.spread.get(), self.dedupe.get()
-        fmt, embed = self.fmt.get(), self.embed.get()
-        self._run_bg(lambda: batch.run(cat, styles, n, W, H, mood, fmt, out, embed, None, self._progress,
-                                       self.stop_flag.is_set, dedupe, season, spread))
+        os.makedirs(s["out"], exist_ok=True)
+        self.pb["maximum"], self.pb["value"] = s["count"], 0
+        self._log(f"Generating {s['count']} x {s['category']} for {', '.join(s['sites'])}...")
+        self._run_bg(lambda: self._run_settings(s), "Generating...")
+
+    def _run_settings(self, s):
+        return batch.run(s["category"], s["styles"], s["count"], s["W"], s["H"], s["mood"], s["fmt"], s["out"], s["embed"],
+                         s["seed"], self._progress, self.stop_flag.is_set, s["dedupe"], s["season"], s["spread"],
+                         s["sites"], s["params"])
 
     def _pick_today(self):
-        start = self.last_folder if self.last_folder and os.path.isfile(os.path.join(self.last_folder, "metadata.json")) else self.out.get()
+        start = self.last_folder if self.last_folder and os.path.isdir(self.last_folder) else self.out.get()
         folder = filedialog.askdirectory(title="Choose an exported batch folder", initialdir=start if os.path.isdir(start) else None)
         if not folder:
             return
+        while folder and not os.path.isfile(os.path.join(folder, "metadata.json")) and os.path.dirname(folder) != folder:
+            folder = os.path.dirname(folder)
         if not os.path.isfile(os.path.join(folder, "metadata.json")):
-            if os.path.isfile(os.path.join(os.path.dirname(folder), "metadata.json")):
-                folder = os.path.dirname(folder)
-            else:
-                messagebox.showerror(APP_TITLE, "That folder isn't a Vector Studio batch (no metadata.json).")
-                return
-        k = simpledialog.askinteger(APP_TITLE, "How many files for today's upload?", initialvalue=20, minvalue=1, maxvalue=500)
-        if not k:
+            messagebox.showerror(APP_TITLE, "That isn't a Vector Studio batch folder (no metadata.json).")
             return
-        try:
-            batch.pick_today(folder, k, self._progress)
-        except Exception as e:
-            messagebox.showerror(APP_TITLE, str(e))
+        k = simpledialog.askinteger(APP_TITLE, "How many designs for today's upload?", initialvalue=20, minvalue=1, maxvalue=1000)
+        if k:
+            try:
+                batch.pick_today(folder, k, self._progress)
+            except Exception as e:
+                messagebox.showerror(APP_TITLE, str(e))
 
+    # ---------------------------------------------------------------- queue
+    def _add_job(self):
+        s = self.settings()
+        if not s["styles"]:
+            messagebox.showwarning(APP_TITLE, "Tick at least one style.")
+            return
+        self.job_list.append(jobs.new_job(s))
+        jobs.save_queue(self.job_list)
+        self._refresh_queue()
+        self._log(f"Added to queue: {s['count']} x {s['category']}.")
+
+    def _refresh_queue(self):
+        self.qtree.delete(*self.qtree.get_children())
+        for j in self.job_list:
+            d = jobs.describe(j["settings"])
+            self.qtree.insert("", "end", iid=j["id"], values=(d["what"], d["styles"], d["season"], d["count"], d["size"],
+                                                              d["sites"], j["status"]))
+
+    def _sel_job(self):
+        sel = self.qtree.selection()
+        if not sel:
+            return None, None
+        i = next(i for i, j in enumerate(self.job_list) if j["id"] == sel[0])
+        return i, self.job_list[i]
+
+    def _move_job(self, d):
+        i, j = self._sel_job()
+        if j is None or not 0 <= i + d < len(self.job_list):
+            return
+        self.job_list[i], self.job_list[i + d] = self.job_list[i + d], self.job_list[i]
+        jobs.save_queue(self.job_list)
+        self._refresh_queue()
+        self.qtree.selection_set(j["id"])
+
+    def _dup_job(self):
+        i, j = self._sel_job()
+        if j:
+            self.job_list.insert(i + 1, jobs.new_job(j["settings"]))
+            jobs.save_queue(self.job_list)
+            self._refresh_queue()
+
+    def _load_job(self):
+        i, j = self._sel_job()
+        if j:
+            self.apply_settings(j["settings"])
+            self._log("Job settings loaded into the panels; change them and 'Add to queue' to save a new job.")
+
+    def _remove_job(self):
+        i, j = self._sel_job()
+        if j and j["status"] != "running":
+            self.job_list.pop(i)
+            jobs.save_queue(self.job_list)
+            self._refresh_queue()
+
+    def _reset_jobs(self):
+        for j in self.job_list:
+            if j["status"] != "running":
+                j["status"] = "waiting"
+        jobs.save_queue(self.job_list)
+        self._refresh_queue()
+
+    def _clear_done(self):
+        self.job_list = [j for j in self.job_list if not j["status"].startswith("done")]
+        jobs.save_queue(self.job_list)
+        self._refresh_queue()
+
+    def _save_queue_file(self):
+        p = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("Queue", "*.json")])
+        if p:
+            jobs.save_queue(self.job_list, p)
+
+    def _load_queue_file(self):
+        p = filedialog.askopenfilename(filetypes=[("Queue", "*.json")])
+        if p:
+            self.job_list += [jobs.new_job(j["settings"]) for j in jobs.load_queue(p)]
+            jobs.save_queue(self.job_list)
+            self._refresh_queue()
+
+    def _run_queue(self):
+        waiting = [j for j in self.job_list if j["status"] in ("waiting", "stopped") or j["status"].startswith("failed")]
+        if not waiting:
+            messagebox.showinfo(APP_TITLE, "No waiting jobs in the queue.")
+            return
+        self.queue_pause.clear()
+
+        def work():
+            for j in waiting:
+                if self.queue_pause.is_set() or self.stop_flag.is_set():
+                    break
+                self.q.put((None, {"job": (j["id"], "running")}))
+                try:
+                    s = j["settings"]
+                    self.q.put((f"Queue: {s['count']} x {s['category']}...", {"total": s["count"], "done": 0}))
+                    out, recs = self._run_settings(s)
+                    status = "stopped" if self.stop_flag.is_set() else f"done: {len(recs)} designs"
+                    self.q.put((None, {"job": (j["id"], status, out or "")}))
+                except Exception as e:
+                    self.q.put((None, {"job": (j["id"], f"failed: {e}")}))
+            self.q.put(("Queue finished." if not self.queue_pause.is_set() else "Queue paused.", {}))
+        self.nb.select(2)
+        self._run_bg(work, "Running queue...")
+
+    # ---------------------------------------------------------------- upload
+    def _browse_upload(self):
+        d = filedialog.askdirectory(initialdir=self.up_folder.get() or self.out.get())
+        if d:
+            self.up_folder.set(d)
+            self._refresh_upload()
+
+    def _refresh_upload(self):
+        for w in self.up_sites_box.winfo_children():
+            w.destroy()
+        folder = self.up_folder.get()
+        logins = uploader.load_logins()
+        for i, s in enumerate(SITES.SITE_ORDER):
+            files = uploader.package_files(folder, s) if folder else []
+            ok = bool(logins[s]["username"] and logins[s]["password"] and logins[s]["host"])
+            txt = f"{SITES.SITES[s]['label']}  ({len(files)} files{'' if ok else ', no login'})"
+            self.up_sites[s].set(bool(files) and ok)
+            cb = ttk.Checkbutton(self.up_sites_box, text=txt, variable=self.up_sites[s])
+            cb.grid(row=i // 3, column=i % 3, sticky="w", padx=(0, 20), pady=2)
+            if not files:
+                cb.state(["disabled"])
+
+    def _start_upload(self):
+        folder = self.up_folder.get()
+        chosen = [s for s, v in self.up_sites.items() if v.get()]
+        if not folder or not chosen:
+            messagebox.showinfo(APP_TITLE, "Choose a batch folder and at least one site with files and a login.")
+            return
+        lines = []
+        for s in chosen:
+            n = len(uploader.package_files(folder, s))
+            lines.append(f"  {SITES.SITES[s]['label']}: {n} files")
+        if not messagebox.askyesno(APP_TITLE, "Upload now?\n\n" + "\n".join(lines) +
+                                   "\n\nNothing on a server is overwritten, and files already sent are skipped."):
+            return
+        self.uploader = uploader.Uploader(folder, chosen, self.enc_only.get(), self.skip_sent.get())
+        self.uploader.start()
+        for w in self.up_prog.winfo_children():
+            w.destroy()
+        self.up_bars = {}
+        for s in chosen:
+            r = ttk.Frame(self.up_prog)
+            r.pack(fill="x", pady=2)
+            ttk.Label(r, text=SITES.SITES[s]["label"], width=16).pack(side="left")
+            pbar = ttk.Progressbar(r, length=360, mode="determinate")
+            pbar.pack(side="left", padx=6)
+            lbl = ttk.Label(r, text="waiting", style="Hint.TLabel")
+            lbl.pack(side="left")
+            self.up_bars[s] = (pbar, lbl)
+        self.up_start["state"] = "disabled"
+        self.up_pause["state"] = self.up_stop["state"] = "normal"
+        self.after(300, self._poll_upload)
+
+    def _pause_upload(self):
+        if self.uploader:
+            p = not self.uploader.paused
+            self.uploader.pause(p)
+            self.up_pause.configure(text="Resume" if p else "Pause")
+
+    def _poll_upload(self):
+        if not self.uploader:
+            return
+        st = self.uploader.status()
+        notes = []
+        for s, pr in st["sites"].items():
+            pbar, lbl = self.up_bars[s]
+            pbar["maximum"] = pr["total_bytes"]
+            pbar["value"] = pr["bytes"]
+            enc = "" if pr["encrypted"] is None else (" · encrypted" if pr["encrypted"] else " · not encrypted")
+            lbl.configure(text=f"{pr['state']} {pr['done']}/{pr['total']}{enc}  {pr['current']}")
+            notes += [f"{pr['label']}: {m}" for m in pr["errors"] + pr["notes"]]
+        if not st["running"]:
+            self.up_start["state"] = "normal"
+            self.up_pause["state"] = self.up_stop["state"] = "disabled"
+            self.up_pause.configure(text="Pause")
+            steps = [f"• {SITES.SITES[s]['label']}: {SITES.SITES[s]['after']}" for s in st["sites"]]
+            self.up_txt.delete("1.0", "end")
+            self.up_txt.insert("end", "Upload finished. Next steps on each site:\n" + "\n".join(steps) +
+                               ("\n\nNotes:\n" + "\n".join(notes) if notes else ""))
+            return
+        self.up_txt.delete("1.0", "end")
+        self.up_txt.insert("end", "\n".join(notes[-30:]))
+        self.after(400, self._poll_upload)
+
+    def _save_login(self, s, u, p, h, st):
+        try:
+            uploader.save_login(s, u.get(), p.get(), h.get() if SITES.SITES[s].get("needs_host") else "")
+            p.set("")
+            st.configure(text="Saved (Vector Studio)")
+            self._refresh_upload()
+        except Exception as e:
+            st.configure(text=f"Couldn't save: {e}")
+
+    def _test_login(self, s, st):
+        st.configure(text="Testing...")
+
+        def work():
+            try:
+                msg = uploader.test_login(uploader.load_logins()[s], self.enc_only.get())
+            except Exception as e:
+                msg = f"Failed: {e}"
+            self.q.put((None, {"login_test": (st, msg)}))
+        threading.Thread(target=work, daemon=True).start()
+
+    # ================================================================ polling + display
     def _poll(self):
-        latest_prev = None
         new_cands = False
+        last_prev = None
         try:
             while True:
                 msg, kw = self.q.get_nowait()
+                if "prev" in kw:
+                    gen, img, meta, info, seed, n = kw["prev"]
+                    if gen == self._prev_gen:
+                        self._show(img)
+                        self._show_meta(meta, f"{info['style']} · {info['palette']} · seed {seed} · {n} shapes")
+                    continue
                 if "update" in kw:
                     self._handle_update(kw["update"], kw.get("silent"))
                     continue
                 if "update_error" in kw:
-                    self.upd_btn["state"] = "normal"
                     messagebox.showerror(APP_TITLE, "Update check failed:\n" + kw["update_error"])
                     continue
                 if kw.get("updated"):
-                    self._log("Update installed - restarting.")
                     updater.restart()
                     self.destroy()
                     return
+                if "login_test" in kw:
+                    st, m = kw["login_test"]
+                    st.configure(text=m)
+                    continue
+                if "job" in kw:
+                    jid, status, *rest = kw["job"]
+                    for j in self.job_list:
+                        if j["id"] == jid:
+                            j["status"] = status
+                            if rest and rest[0]:
+                                j["folder"] = rest[0]
+                    jobs.save_queue(self.job_list)
+                    self._refresh_queue()
+                    continue
                 if kw.get("finished"):
                     self._busy(False)
                     continue
@@ -353,34 +1062,45 @@ class App(tk.Tk):
                     new_cands = True
                 elif msg:
                     self._log(msg)
-                if "preview" in kw:
-                    latest_prev = (kw["preview"], kw.get("meta"))
+                    self.status.configure(text=msg.splitlines()[0][:110])
+                if "total" in kw:
+                    self.pb["maximum"] = kw["total"]
                 if "done" in kw:
                     self.pb["value"] = kw["done"]
+                if "preview" in kw:
+                    last_prev = (kw["preview"], kw.get("meta"))
                 if "folder" in kw:
                     self.last_folder = kw["folder"]
+                    self.up_folder.set(kw["folder"])
+                    self.ui["last_folder"] = kw["folder"]
+                    jobs._save("ui.json", self.ui)
+                    self._refresh_upload()
         except queue.Empty:
             pass
         if new_cands:
             self._draw_grid()
-        if latest_prev:
-            self._show(latest_prev[0])
-            if latest_prev[1]:
-                self._show_meta(latest_prev[1], "Last exported")
+        if last_prev:
+            self._show(last_prev[0])
+            if last_prev[1]:
+                self._show_meta(last_prev[1], "Last exported")
         self.after(150, self._poll)
 
-    def _open_folder(self):
-        path = self.last_folder or self.out.get()
-        if not os.path.isdir(path):
-            os.makedirs(path, exist_ok=True)
-        if sys.platform == "win32":
-            os.startfile(path)
-        elif sys.platform == "darwin":
-            subprocess.Popen(["open", path])
-        else:
-            subprocess.Popen(["xdg-open", path])
+    def _show(self, img):
+        if img is None:
+            return
+        self._last_img = img
+        cw, ch = max(50, self.canvas.winfo_width()), max(50, self.canvas.winfo_height())
+        im = img.copy()
+        im.thumbnail((cw - 24, ch - 24))
+        self._photo = ImageTk.PhotoImage(im)
+        self.canvas.delete("all")
+        self.canvas.create_image(cw // 2, ch // 2, image=self._photo)
 
-    # ------------------------------------------------------------ review grid
+    def _show_meta(self, meta, header):
+        self.meta_txt.delete("1.0", "end")
+        self.meta_txt.insert("end", f"{header}\nTitle: {meta['title']}\nAdobe title: {SITES.adobe_title(meta['title'])}\n"
+                                    f"Keywords ({len(meta['keywords'])}): {', '.join(meta['keywords'])}")
+
     def _cols(self):
         return max(1, (self.grid_cv.winfo_width() - 10) // (TILE + 10))
 
@@ -396,21 +1116,21 @@ class App(tk.Tk):
             ph = ImageTk.PhotoImage(im)
             self._tile_photos.append(ph)
             col = KEEP if c["keep"] else DROP
-            cv.create_rectangle(x, y, x + TILE, y + TILE, outline=col, width=5, fill="#2b2b2b")
+            cv.create_rectangle(x, y, x + TILE, y + TILE, outline=col, width=4, fill="#2b2b2b")
             cv.create_image(x + TILE // 2, y + TILE // 2, image=ph)
             if not c["keep"]:
                 cv.create_line(x + 8, y + 8, x + TILE - 8, y + TILE - 8, fill=DROP, width=3)
                 cv.create_line(x + TILE - 8, y + 8, x + 8, y + TILE - 8, fill=DROP, width=3)
-            cv.create_rectangle(x + 5, y + TILE - 24, x + 12 + 7 * len(c["style"]), y + TILE - 5, fill="#000000", outline="")
+            cv.create_rectangle(x + 5, y + TILE - 23, x + 12 + 7 * len(c["style"]), y + TILE - 5, fill="#000000", outline="")
             cv.create_text(x + 9, y + TILE - 8, anchor="sw", text=c["style"], fill="white", font=("Segoe UI", 8, "bold"))
         rows = (len(self.cands) + cols - 1) // cols
         cv.configure(scrollregion=(0, 0, cols * (TILE + 10) + 10, rows * (TILE + 10) + 10))
         kept = sum(c["keep"] for c in self.cands)
         if self.cands:
-            self.kept_lbl["text"] = f"Keeping {kept} of {len(self.cands)}. Click a tile to toggle, double-click to inspect."
-        if not (self.worker and self.worker.is_alive()):
-            self.export_btn["state"] = "normal" if kept else "disabled"
-            self.export_btn["text"] = f"Export kept ({kept})" if self.cands else "Export kept"
+            self.kept_lbl.configure(text=f"Keeping {kept} of {len(self.cands)}. Click a tile to toggle, double-click to inspect.")
+        busy = self.worker and self.worker.is_alive()
+        self.export_btn["state"] = "normal" if kept and not busy else "disabled"
+        self.export_btn.configure(text=f"Export kept ({kept})" if self.cands else "Export kept")
 
     def _hit(self, e):
         x, y = self.grid_cv.canvasx(e.x), self.grid_cv.canvasy(e.y)
@@ -423,30 +1143,69 @@ class App(tk.Tk):
 
     def _grid_click(self, e):
         i = self._hit(e)
-        if i is None:
-            return
-        self.cands[i]["keep"] = not self.cands[i]["keep"]
-        self._draw_grid()
+        if i is not None:
+            self.cands[i]["keep"] = not self.cands[i]["keep"]
+            self._draw_grid()
 
     def _grid_inspect(self, e):
         i = self._hit(e)
         if i is None:
             return
-        self.cands[i]["keep"] = not self.cands[i]["keep"]  # undo the toggle from the first click
+        self.cands[i]["keep"] = not self.cands[i]["keep"]
         c = self.cands[i]
         kind, mod = batch.CATEGORIES[c["category"]]
-        doc, info, meta = batch.make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"])
+        doc, info, meta = batch.make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], c.get("params"))
         self._draw_grid()
         self.nb.select(0)
         self._show(render(doc, 1400))
-        self._show_meta(meta, f"Candidate {i + 1} ({c['style']}, {c['palette']}, seed {c['seed']})")
+        self._show_meta(meta, f"Candidate {i + 1} · {c['style']} · {c['palette']} · seed {c['seed']}")
 
     def _set_all(self, keep):
         for c in self.cands:
             c["keep"] = keep
         self._draw_grid()
 
-    # ------------------------------------------------------------ updates
+    def _toggle_log(self):
+        if self.log_frame.winfo_ismapped():
+            self.log_frame.pack_forget()
+            self.log_btn.configure(text="Show log")
+        else:
+            self.log_frame.pack(fill="x", pady=(6, 0))
+            self.log_btn.configure(text="Hide log")
+
+    def _log(self, msg):
+        self.log.insert("end", msg + "\n")
+        self.log.see("end")
+
+    def _browse(self):
+        d = filedialog.askdirectory(initialdir=self.out.get() if os.path.isdir(self.out.get()) else None)
+        if d:
+            self.out.set(d)
+            self.ui["out"] = d
+            jobs._save("ui.json", self.ui)
+
+    def _open_folder(self):
+        path = self.last_folder or self.out.get()
+        os.makedirs(path, exist_ok=True)
+        if sys.platform == "win32":
+            os.startfile(path)
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", path])
+        else:
+            subprocess.Popen(["xdg-open", path])
+
+    def _close(self):
+        busy = (self.worker and self.worker.is_alive()) or (self.uploader and self.uploader.status()["running"])
+        if busy and not messagebox.askyesno(APP_TITLE, "A job or upload is still running. Quit anyway?"):
+            return
+        if self.uploader:
+            self.uploader.stop()
+        self.ui["auto_preview"] = self.auto_prev.get()
+        self.ui["out"] = self.out.get()
+        jobs._save("ui.json", self.ui)
+        self.destroy()
+
+    # ================================================================ updates
     def _check_updates(self, silent=False):
         def work():
             try:
@@ -463,17 +1222,16 @@ class App(tk.Tk):
             if not silent:
                 messagebox.showinfo(APP_TITLE, f"You're on the latest version ({__version__}).")
             return
-        self.banner["text"] = f"Update available: {info['latest']} (you have {__version__}) - click to install"
+        self.banner.configure(text=f"⬆ Update available: {info['latest']} (you have {__version__}) - click to install")
         if silent:
             return
         notes = (info["notes"] or "").strip()[:800]
-        if not messagebox.askyesno(APP_TITLE, f"Version {info['latest']} is available (you have {__version__}).\n\n"
-                                              f"{notes}\n\nDownload and install it now? The app will restart."):
+        if not messagebox.askyesno(APP_TITLE, f"Version {info['latest']} is available (you have {__version__}).\n\n{notes}\n\n"
+                                              "Download and install it now? The app will restart."):
             return
         if self.worker and self.worker.is_alive():
             messagebox.showwarning(APP_TITLE, "Wait for the current job to finish first.")
             return
-        self.upd_btn["state"] = "disabled"
 
         def work():
             try:
@@ -482,27 +1240,6 @@ class App(tk.Tk):
             except Exception as e:
                 self.q.put((None, {"update_error": str(e)}))
         threading.Thread(target=work, daemon=True).start()
-
-    # ------------------------------------------------------------ helpers
-    def _show(self, img):
-        if img is None:
-            return
-        self._last_img = img
-        cw, ch = max(50, self.canvas.winfo_width()), max(50, self.canvas.winfo_height())
-        im = img.copy()
-        im.thumbnail((cw - 20, ch - 20))
-        self._photo = ImageTk.PhotoImage(im)
-        self.canvas.delete("all")
-        self.canvas.create_image(cw // 2, ch // 2, image=self._photo)
-
-    def _show_meta(self, meta, header):
-        self.meta_txt.delete("1.0", "end")
-        self.meta_txt.insert("end", f"{header}\nTitle: {meta['title']}\nDescription: {meta['description']}\n"
-                                    f"Keywords ({len(meta['keywords'])}): {', '.join(meta['keywords'])}")
-
-    def _log(self, msg):
-        self.log.insert("end", msg + "\n")
-        self.log.see("end")
 
 
 if __name__ == "__main__":
