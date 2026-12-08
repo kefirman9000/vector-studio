@@ -34,6 +34,12 @@ GENERIC = {
     "calendar": ["calendar", "planner", "template", "printable", "schedule", "organizer", "date", "days", "month",
                  "week", "year", "agenda", "office", "desk calendar", "wall calendar", "event", "reminder", "time",
                  "vector", "design", "layout", "print", "page", "grid", "plan", "diary", "numbers", "simple"],
+    "logo": ["emblem", "symbol", "icon", "sign", "badge", "vector", "design", "insignia", "identity", "business", "company",
+             "corporate", "modern", "minimal", "creative", "graphic", "element", "label", "editable", "isolated", "flat", "set",
+             "collection", "geometric", "abstract", "stamp", "seal", "classic", "elegant", "simple"],
+    "certificate": ["certificate", "award", "diploma", "template", "seal", "badge", "ribbon", "achievement", "winner", "prize",
+                    "vector", "design", "printable", "official", "recognition", "honor", "success", "elegant", "gold", "border",
+                    "frame", "emblem", "label", "quality", "premium", "best", "isolated", "set", "collection"],
     "card": ["card", "greeting card", "invitation", "template", "vector", "design", "print", "postcard", "celebration",
              "holiday", "festive", "decoration", "elegant", "party", "poster", "flyer", "social media", "banner", "cover",
              "printable", "editable", "layout", "frame", "background", "illustration", "season", "event"],
@@ -60,6 +66,8 @@ USES = {
     "planner": ["Home", "Office", "Printing", "Bullet Journal", "Students", "Family"],
     "object": ["Web", "Infographics", "Apps", "Print", "Presentations", "Stickers"],
     "card": ["Greeting Cards", "Invitations", "Posters", "Social Media", "Print"],
+    "logo": ["Business Cards", "Packaging", "Websites", "Merchandise", "Signage", "Stationery"],
+    "certificate": ["Certificates", "Diplomas", "Awards", "Product Labels", "School", "Business"],
 }
 USE_HINTS = [   # (whole tags / motifs / subject words, uses to put first); the best-matching row wins
     ({"subway map", "metro map", "transit lines", "public transport", "city transit", "railway", "train"}, ["Transport Infographic", "City Guide", "Travel Brochure"]),

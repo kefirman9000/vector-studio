@@ -15,6 +15,16 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.26
+- **Emblems & certificates** category:
+  - Abstract business symbol sets (geometric marks with a placeholder company name and slogan).
+  - Monograms: single initials in circle, hexagon, diamond, octagon, laurel or dotted frames, or a set of letters.
+  - Heraldic crests with shield, crown, laurel wreath and ribbon banner.
+  - Vintage round emblems with curved text (single or sets).
+  - Certificate templates (elegant guilloche border or modern corners) with name line, date, signature and award seal; landscape and portrait.
+  - Award rosettes with ribbons (gold, silver, bronze and colors) and laurel wreath sets.
+- Titles and keywords avoid "logo" and "brand", which Adobe Stock rejects.
+
 ## New in 1.25
 - **Cards & invitations** category (inspired by festive stock portfolios):
   - Greeting card sets: 4 matching cards per design for Christmas, New Year, Valentine's Day, Lunar New Year, Spring and Easter, each card with a different layout (centre, wreath, top banner, corners, pattern).
