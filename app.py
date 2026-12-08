@@ -143,7 +143,6 @@ class App(SimpleMode, tk.Tk):
         self.enc_only = tk.BooleanVar(value=False)
         self.skip_sent = tk.BooleanVar(value=True)
         self.up_folder = tk.StringVar(value=self.last_folder or "")
-        self.up_sites = {s: tk.BooleanVar(value=False) for s in SITES.SITE_ORDER}
 
         self.cur = None            # (style, seed, color seed) of the design shown in Preview
         self.meta_overrides = {}   # edited metadata per previewed design
@@ -561,12 +560,13 @@ class App(SimpleMode, tk.Tk):
         f.pack(fill="both", expand=True)
         self._section(f, "Sell on")
         info = {"adobe": "EPS or SVG, 15-65 MP", "shutterstock": "EPS, 4-25 MP", "vecteezy": "EPS 10, 4-25 MP, trimmed",
-                "freepik": "EPS + JPG preview", "depositphotos": "ZIP of EPS + JPG", "123rf": "EPS + JPG pair"}
+                "freepik": "EPS + JPG preview", "depositphotos": "ZIP of EPS + JPG", "123rf": "EPS + JPG pair",
+                "dreamstime": "JPG + EPS in additional/"}
         for s in SITES.SITE_ORDER:
             r = ttk.Frame(f)
             r.pack(fill="x", pady=1)
             ttk.Checkbutton(r, text=SITES.SITES[s]["label"], variable=self.site_vars[s]).pack(side="left")
-            ttk.Label(r, text=info[s], style="Hint.TLabel").pack(side="right")
+            ttk.Label(r, text=info.get(s, ""), style="Hint.TLabel").pack(side="right")
         ttk.Label(f, text="Each site gets its own folder with exactly the files and spreadsheet it asks for.",
                   style="Hint.TLabel", wraplength=340).pack(anchor="w", pady=(4, 0))
         self._section(f, "Also save (for your own use or other shops)")
@@ -780,34 +780,12 @@ class App(SimpleMode, tk.Tk):
                   style="Hint.TLabel").pack(anchor="w", pady=(6, 0))
 
     def _build_upload(self, nb):
-        f = ttk.Frame(nb, padding=8)
+        from upload_ui import UploadPanel
+        f = ttk.Frame(nb)
         nb.add(f, text="Upload")
-        r = ttk.Frame(f)
-        r.pack(fill="x")
-        ttk.Label(r, text="Batch or today's pick").pack(side="left")
-        ttk.Entry(r, textvariable=self.up_folder).pack(side="left", fill="x", expand=True, padx=6)
-        ttk.Button(r, text="Browse", command=self._browse_upload).pack(side="left")
-        ttk.Button(r, text="Use latest", command=lambda: (self.up_folder.set(self.last_folder or ""), self._refresh_upload())).pack(side="left", padx=4)
-        self.up_sites_box = ttk.Frame(f)
-        self.up_sites_box.pack(fill="x", pady=8)
-        o = ttk.Frame(f)
-        o.pack(fill="x")
-        ttk.Checkbutton(o, text="Encrypted connections only", variable=self.enc_only).pack(side="left")
-        ttk.Checkbutton(o, text="Skip files already sent", variable=self.skip_sent).pack(side="left", padx=12)
-        b = ttk.Frame(f)
-        b.pack(fill="x", pady=6)
-        self.up_start = ttk.Button(b, text="Start upload", command=self._start_upload, style="Accent.TButton")
-        self.up_start.pack(side="left")
-        self.up_pause = ttk.Button(b, text="Pause", command=self._pause_upload, state="disabled")
-        self.up_pause.pack(side="left", padx=4)
-        self.up_stop = ttk.Button(b, text="Stop", command=lambda: self.uploader and self.uploader.stop(), state="disabled")
-        self.up_stop.pack(side="left")
-        self.up_prog = ttk.Frame(f)
-        self.up_prog.pack(fill="x", pady=6)
-        self.up_txt = tk.Text(f, height=10, wrap="word", font=("Segoe UI", 9), relief="flat")
         self.tab_upload = f
-        self.up_txt.pack(fill="both", expand=True)
-        self._refresh_upload()
+        self.up_panel = UploadPanel(f, self)
+        self.up_panel.pack(fill="both", expand=True)
 
     def _build_results(self, nb):
         f = ttk.Frame(nb, padding=8)
@@ -862,9 +840,23 @@ class App(SimpleMode, tk.Tk):
             results.clear()
             self._refresh_results()
 
+    def _go_logins(self):
+        """Show the Logins tab (from the Upload panel or its window)."""
+        self._set_mode("advanced")
+        self.nb.select(self.tab_logins)
+
+    def _open_path(self, path):
+        if sys.platform == "win32":
+            os.startfile(path)
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", path])
+        else:
+            subprocess.Popen(["xdg-open", path])
+
     def _build_logins(self, nb):
         sf = ScrollFrame(nb)
         nb.add(sf, text="Logins")
+        self.tab_logins = sf
         f = ttk.Frame(sf.body, padding=8)
         f.pack(fill="both", expand=True)
         ttk.Label(f, text=("Logins saved in IPTC Tagger or StockUp are used automatically (read only). Passwords go in "
@@ -1568,88 +1560,10 @@ class App(SimpleMode, tk.Tk):
         self._run_bg(work, "Running queue...")
 
     # ---------------------------------------------------------------- upload
-    def _browse_upload(self):
-        d = filedialog.askdirectory(initialdir=self.up_folder.get() or self.out.get())
-        if d:
-            self.up_folder.set(d)
-            self._refresh_upload()
-
     def _refresh_upload(self):
-        for w in self.up_sites_box.winfo_children():
-            w.destroy()
-        folder = self.up_folder.get()
-        logins = uploader.load_logins()
-        for i, s in enumerate(SITES.SITE_ORDER):
-            files = uploader.package_files(folder, s) if folder else []
-            ok = bool(logins[s]["username"] and logins[s]["password"] and logins[s]["host"])
-            txt = f"{SITES.SITES[s]['label']}  ({len(files)} files{'' if ok else ', no login'})"
-            self.up_sites[s].set(bool(files) and ok)
-            cb = ttk.Checkbutton(self.up_sites_box, text=txt, variable=self.up_sites[s])
-            cb.grid(row=i // 3, column=i % 3, sticky="w", padx=(0, 20), pady=2)
-            if not files:
-                cb.state(["disabled"])
-
-    def _start_upload(self):
-        folder = self.up_folder.get()
-        chosen = [s for s, v in self.up_sites.items() if v.get()]
-        if not folder or not chosen:
-            messagebox.showinfo(APP_TITLE, "Choose a batch folder and at least one site with files and a login.")
-            return
-        lines = []
-        for s in chosen:
-            n = len(uploader.package_files(folder, s))
-            lines.append(f"  {SITES.SITES[s]['label']}: {n} files")
-        if not messagebox.askyesno(APP_TITLE, "Upload now?\n\n" + "\n".join(lines) +
-                                   "\n\nNothing on a server is overwritten, and files already sent are skipped."):
-            return
-        self.uploader = uploader.Uploader(folder, chosen, self.enc_only.get(), self.skip_sent.get())
-        self.uploader.start()
-        for w in self.up_prog.winfo_children():
-            w.destroy()
-        self.up_bars = {}
-        for s in chosen:
-            r = ttk.Frame(self.up_prog)
-            r.pack(fill="x", pady=2)
-            ttk.Label(r, text=SITES.SITES[s]["label"], width=16).pack(side="left")
-            pbar = ttk.Progressbar(r, length=360, mode="determinate")
-            pbar.pack(side="left", padx=6)
-            lbl = ttk.Label(r, text="waiting", style="Hint.TLabel")
-            lbl.pack(side="left")
-            self.up_bars[s] = (pbar, lbl)
-        self.up_start["state"] = "disabled"
-        self.up_pause["state"] = self.up_stop["state"] = "normal"
-        self.after(300, self._poll_upload)
-
-    def _pause_upload(self):
-        if self.uploader:
-            p = not self.uploader.paused
-            self.uploader.pause(p)
-            self.up_pause.configure(text="Resume" if p else "Pause")
-
-    def _poll_upload(self):
-        if not self.uploader:
-            return
-        st = self.uploader.status()
-        notes = []
-        for s, pr in st["sites"].items():
-            pbar, lbl = self.up_bars[s]
-            pbar["maximum"] = pr["total_bytes"]
-            pbar["value"] = pr["bytes"]
-            enc = "" if pr["encrypted"] is None else (" · encrypted" if pr["encrypted"] else " · not encrypted")
-            lbl.configure(text=f"{pr['state']} {pr['done']}/{pr['total']}{enc}  {pr['current']}")
-            notes += [f"{pr['label']}: {m}" for m in pr["errors"] + pr["notes"]]
-        if not st["running"]:
-            self.up_start["state"] = "normal"
-            self.up_pause["state"] = self.up_stop["state"] = "disabled"
-            self.up_pause.configure(text="Pause")
-            steps = [f"• {SITES.SITES[s]['label']}: {SITES.SITES[s]['after']}" for s in st["sites"]]
-            self.up_txt.delete("1.0", "end")
-            self.up_txt.insert("end", "Upload finished. Next steps on each site:\n" + "\n".join(steps) +
-                               ("\n\nNotes:\n" + "\n".join(notes) if notes else ""))
-            return
-        self.up_txt.delete("1.0", "end")
-        self.up_txt.insert("end", "\n".join(notes[-30:]))
-        self.after(400, self._poll_upload)
+        if getattr(self, "up_panel", None):
+            self.up_panel.refresh()
+        return
 
     def _save_login(self, s, u, p, h, st):
         try:
@@ -1891,11 +1805,14 @@ class App(SimpleMode, tk.Tk):
             subprocess.Popen(["xdg-open", path])
 
     def _close(self):
-        busy = (self.worker and self.worker.is_alive()) or (self.uploader and self.uploader.status()["running"])
+        up = getattr(self, "up_panel", None)
+        busy = (self.worker and self.worker.is_alive()) or bool(up and up.uploader_running()) or \
+            bool(getattr(self, "_up_win_panel", None) and self._up_win_panel.uploader_running())
         if busy and not messagebox.askyesno(APP_TITLE, "A job or upload is still running. Quit anyway?"):
             return
-        if self.uploader:
-            self.uploader.stop()
+        for p in (up, getattr(self, "_up_win_panel", None)):
+            if p and p.uploader:
+                p.uploader.stop()
         self.ui["auto_preview"] = self.auto_prev.get()
         self.ui["out"] = self.out.get()
         jobs._save("ui.json", self.ui)

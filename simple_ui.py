@@ -399,14 +399,42 @@ class SimpleMode:
             self.s_kept = []
             self._simple_draw_kept()
         self.s_status.configure(text="✔ Done!")
-        if messagebox.askyesno("Vector Studio", ("Saved!" if n > 0 else "Batch made!") +
-                               f"\n\nYour files are in:\n{folder}\n\nEach site has its own folder with the spreadsheet it needs."
-                               "\n\nOpen the folder now?"):
+        ans = messagebox.askyesnocancel("Vector Studio", ("Saved!" if n > 0 else "Batch made!") +
+                                        f"\n\nYour files are in:\n{folder}\n\nEach site has its own folder with the spreadsheet it needs."
+                                        "\n\nUpload them to the sites now?\n\nYes = open the uploader with this batch ticked\n"
+                                        "No = just open the folder")
+        if ans:
+            if getattr(self, "_up_win_panel", None) and self._up_win.winfo_exists():
+                self._up_win_panel.batch_on[folder] = True
+            self._simple_upload()
+            if getattr(self, "_up_win_panel", None):
+                for f in list(self._up_win_panel.batch_on):
+                    self._up_win_panel.batch_on[f] = (f == folder)
+                self._up_win_panel.refresh()
+        elif ans is False:
             self._open_folder()
 
     def _simple_upload(self):
-        self._set_mode("advanced")
-        self.nb.select(self.tab_upload)
+        """The upload panel in its own window: tick, click Upload, done."""
+        from upload_ui import UploadPanel
+        w = getattr(self, "_up_win", None)
+        if w is not None and w.winfo_exists():
+            w.deiconify()
+            w.lift()
+            self._up_win_panel.refresh()
+            return
+        w = self._up_win = tk.Toplevel(self)
+        w.title("Upload to the stock sites")
+        w.geometry("1180x800")
+        self._up_win_panel = UploadPanel(w, self)
+        self._up_win_panel.pack(fill="both", expand=True)
+
+        def close():
+            if self._up_win_panel.uploader_running():
+                w.withdraw()          # keep uploading in the background
+            else:
+                w.destroy()
+        w.protocol("WM_DELETE_WINDOW", close)
 
     def _simple_help(self):
         messagebox.showinfo("How it works", (

@@ -398,8 +398,9 @@ class Interrupted(Exception):
 class Uploader:
     """Sends each site its package, one thread per site. status() can be read at any time."""
 
-    def __init__(self, folder, site_names, encrypted_only=False, skip_sent=True, logins=None):
+    def __init__(self, folder, site_names, encrypted_only=False, skip_sent=True, logins=None, files_by_site=None):
         self.folder = folder
+        self.files_by_site = files_by_site      # {site: [paths]}: send exactly these (the Upload window's ticks)
         logins = logins or load_logins()
         self.sites = [logins[s] for s in site_names if s in logins]
         self.encrypted_only = encrypted_only
@@ -440,7 +441,8 @@ class Uploader:
     def plan(self, site):
         hist = load_history().get(site, {})
         todo, sent = [], []
-        for p in package_files(self.folder, site):
+        files = self.files_by_site.get(site, []) if self.files_by_site is not None else package_files(self.folder, site)
+        for p in files:
             sha = file_sha256(p)
             (sent if (self.skip_sent and sha in hist) else todo).append(p)
         return todo, sent
@@ -593,3 +595,100 @@ class Uploader:
                     return
         hang_up()
         self._set(name, state="finished with errors" if self.progress[name]["errors"] else "finished", current="")
+
+
+# ---------- batches, per-design files, CSVs after an upload ----------------------------------------------------
+
+def find_batches(root, depth=3):
+    """Batch folders (they hold metadata.json and sites/) under the output folder, newest first."""
+    out = []
+    if not root or not os.path.isdir(root):
+        return out
+    base_depth = root.rstrip(os.sep).count(os.sep)
+    for d, dirs, files in os.walk(root):
+        if d.count(os.sep) - base_depth >= depth:
+            dirs[:] = []
+            continue
+        if "metadata.json" in files and os.path.isdir(os.path.join(d, "sites")):
+            out.append(d)
+            dirs[:] = []
+    return sorted(out, key=lambda p: os.path.getmtime(os.path.join(p, "metadata.json")), reverse=True)
+
+
+def batch_records(folder):
+    try:
+        with open(os.path.join(folder, "metadata.json"), encoding="utf-8") as f:
+            return json.load(f).get("records", [])
+    except (OSError, ValueError):
+        return []
+
+
+def design_files(folder, site, rec):
+    """Every file of one design in a site package (EPS/JPG/ZIP, and Dreamstime's additional/ files)."""
+    name = rec.get("files", {}).get(site)
+    if not name:
+        return []
+    stem = os.path.splitext(name)[0]
+    return [p for p in package_files(folder, site) if os.path.splitext(os.path.basename(p))[0] == stem]
+
+
+def sent_before(paths, site, history=None):
+    hist = (history or load_history()).get(site, {})
+    return [p for p in paths if file_sha256(p) in hist]
+
+
+def send_csv(login, local, encrypted_only=False):
+    """Put a CSV in a site's FTP folder under its own (dated) name. Returns a message."""
+    c = connect(login, timeout=60, encrypted_only=encrypted_only)
+    try:
+        c.put(local, os.path.basename(local), lambda n: None)
+        enc = c.encrypted
+    finally:
+        c.close()
+    return f"Sent {os.path.basename(local)} to {login['label']}{' (encrypted)' if enc else ''}."
+
+
+class CsvAfterUpload(threading.Thread):
+    """Dreamstime fills in only files already in its Unfinished section, and it moves each file out of the FTP
+    folder once it has taken it in. So: look at the FTP folder every couple of minutes, and when none of the
+    uploaded JPGs are left there, send the CSV (after an hour it is sent anyway). .state is read by the window."""
+
+    def __init__(self, login, csv_path, names, every=120, first_wait=60, longest=3600, encrypted_only=False):
+        super().__init__(daemon=True, name="csv-after-upload")
+        self.login, self.csv_path, self.names = login, csv_path, set(names)
+        self.every, self.first_wait, self.longest = every, first_wait, longest
+        self.encrypted_only = encrypted_only
+        self._halt = threading.Event()
+        self.state = {"stage": "waiting", "left": len(self.names), "message": "", "checks": 0}
+
+    def stop(self):
+        self._halt.set()
+
+    def run(self):
+        start = time.monotonic()
+        if self._halt.wait(self.first_wait):
+            self.state.update(stage="stopped")
+            return
+        left = len(self.names)
+        while True:
+            try:
+                c = connect(self.login, timeout=60, encrypted_only=self.encrypted_only)
+                try:
+                    left = len(self.names & set(c.listdir()))
+                finally:
+                    c.close()
+            except Exception as e:                 # a dropped connection: look again next time
+                self.state["message"] = f"couldn't look at the FTP folder ({e}); trying again"
+            self.state["checks"] += 1
+            self.state["left"] = left
+            if left == 0 or time.monotonic() - start >= self.longest:
+                break
+            if self._halt.wait(self.every):
+                self.state.update(stage="stopped")
+                return
+        try:
+            msg = send_csv(self.login, self.csv_path, self.encrypted_only)
+            self.state.update(stage="sent", message=msg + ("" if left == 0 else
+                              f" ({left} file(s) were still waiting in the FTP folder after an hour, so it was sent anyway.)"))
+        except Exception as e:
+            self.state.update(stage="failed", message=f"The CSV couldn't be sent: {e}")

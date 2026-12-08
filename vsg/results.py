@@ -22,7 +22,7 @@ COLUMNS = {
 ACCEPTED = ("accept", "approv", "online", "active", "publish", "live")
 REJECTED = ("reject", "declin", "refus", "denied", "not accepted", "failed")
 SITE_HINTS = {"shutterstock": "shutterstock", "adobe": "adobe", "freepik": "freepik", "vecteezy": "vecteezy",
-              "depositphotos": "depositphotos", "123rf": "123rf"}
+              "depositphotos": "depositphotos", "123rf": "123rf", "dreamstime": "dreamstime"}
 
 
 def _path():

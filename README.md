@@ -15,6 +15,21 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.18
+
+- **Dreamstime** is a 7th site. Its folder holds a full-size JPG for each design (title and keywords inside)
+  and the EPS with the same name in an `additional` subfolder, plus `dreamstime.csv` in Dreamstime's own
+  spreadsheet format (with their category numbers). The uploader sends the JPGs to your Dreamstime FTP folder
+  first and the EPS files into `additional`, and can send the CSV by itself once Dreamstime has taken the
+  files in. Log in with your Dreamstime account ID (the number) and password.
+- **New uploader**, in Simple mode (⬆ Upload to the sites…) and Advanced › Upload: tick the batches, tick the
+  sites, untick any design you want to keep off a site, then one click. Each site shows what will be sent and
+  what was sent before, with its own progress bar; Pause / Resume / Stop; files already sent are never sent
+  twice. When it finishes it writes a CSV per site with just the designs you sent and tells you what's left
+  to click on each site. After 💾 Save in Simple mode you can go straight to the uploader.
+- More finance: phone banking app, credit cards, piggy bank, gold bars, a financial report on a clipboard and an
+  isometric bank building.
+
 ## New in 1.17
 
 - **Calendars** (new category): yearly calendars in minimal, colorful, seasonal, floral, kids and dark styles,
