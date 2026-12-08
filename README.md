@@ -15,6 +15,24 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.11
+
+- **Nine new genres:**
+  - **Travel & summer:** travel doodles, beach scene, hot air balloons
+  - **Sports & fitness:** sports balls, gym and fitness, running track
+  - **Beauty & spa:** makeup and cosmetics, spa and skincare
+  - **Tools & construction:** tool doodles, under construction, engineering blueprint
+  - **Video games:** controllers, pixel art items, neon arcade poster. All generic designs, with nothing that looks like a real game.
+  - **World cultures:** Islamic geometric stars, papel picado, rangoli, Japanese asanoha with sakura
+  - **Kawaii:** emotion sets (10 expressions) and tossed kawaii doodles
+  - **Textures:** marble with gold veins, wood grain and planks, speckled stone
+  - **Retro & love:** 70s groovy, doodle hearts, love lettering
+- **3D wave grid surface** added to Tech. The surface always runs past the edges of the frame.
+- **New holidays:** Rosh Hashanah and Eid al-Adha, in patterns, icon sets, festive backgrounds and the upload-ahead calendar.
+- Video games, world cultures and the new holidays follow Shutterstock's contributor content briefs.
+- Palm trees now have drooping fronds, which also improves the dinosaur scenes.
+- Simple mode fits all 27 categories in three compact rows.
+
 ## New in 1.10
 
 - **Layout modes for doodle styles** (food, school, eco icons, finance icons, lab doodles, music instruments):

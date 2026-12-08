@@ -126,7 +126,7 @@ def build(info, rng):
             title = f"{slabel} Colors " + title
         else:
             title = title.replace(" in ", f" in {slabel} ", 1) if " in " in title else f"{slabel} " + title
-    title = title_case(title).replace("Valentine'S", "Valentine's").replace(" Ui ", " UI ").replace(" Ai ", " AI ").replace("Abc ", "ABC ").replace(" Dna ", " DNA ")
+    title = title_case(title).replace("Valentine'S", "Valentine's").replace(" Ui ", " UI ").replace(" Ai ", " AI ").replace("Abc ", "ABC ").replace(" Dna ", " DNA ").replace("Eid Al-adha", "Eid al-Adha").replace(" 3d ", " 3D ").replace(" 70s ", " 70s ")
     title = re.sub(r"\b(\w+) (\w+ )?\1\b", lambda mm: mm.group(0) if mm.group(1).lower() in ("and", "of") else mm.group(1) + " " + (mm.group(2) or ""), title).replace("  ", " ")
     if len(title) > 200:
         title = title[:197].rsplit(" ", 1)[0]

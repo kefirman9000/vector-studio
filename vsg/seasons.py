@@ -386,6 +386,40 @@ def mo_sparkle_s(rot=0):
     return [("accent", p.Z().rotate(rot * 0.3, 0, 0))], "sparkles"
 
 
+def mo_apple(rot=0):
+    body = smooth_closed([(0, -0.24), (0.2, -0.33), (0.38, -0.1), (0.3, 0.26), (0.1, 0.38), (0, 0.34), (-0.1, 0.38), (-0.3, 0.26),
+                          (-0.38, -0.1), (-0.2, -0.33)], tension=0.8)
+    leafp = smooth_closed([(0.02, -0.32), (0.18, -0.48), (0.3, -0.42), (0.16, -0.32)], tension=0.7)
+    return [("fill", body.rotate(rot * 0.3, 0, 0)), ("inkline", polygon([(0, -0.25), (0.02, -0.42)], closed=False)), ("leaf", leafp),
+            ("light", ellipse(-0.18, -0.08, 0.05, 0.1))], "apples"
+
+
+def mo_honey(rot=0):
+    pot = smooth_closed([(-0.3, -0.12), (0.3, -0.12), (0.36, 0.14), (0.24, 0.36), (-0.24, 0.36), (-0.36, 0.14)], tension=0.7)
+    return [("accent", pot), ("dark", rect(-0.26, -0.24, 0.52, 0.12)), ("light", rect(-0.16, 0.04, 0.32, 0.14)),
+            ("accent", smooth_closed([(-0.06, -0.12), (0.06, -0.12), (0.03, 0.05), (0, 0.1), (-0.03, 0.05)], tension=0.8))], "honey jars"
+
+
+def mo_pomegranate(rot=0):
+    body = circle(0, 0.05, 0.34)
+    crown = polygon([(-0.12, -0.26), (-0.14, -0.42), (-0.05, -0.32), (0, -0.44), (0.05, -0.32), (0.14, -0.42), (0.12, -0.26)])
+    return [("fill", body), ("fill", crown), ("light", ellipse(-0.14, -0.04, 0.05, 0.1))], "pomegranates"
+
+
+def mo_shofar(rot=0):
+    horn = smooth_closed([(-0.42, 0.22), (-0.2, 0.1), (0.1, -0.05), (0.32, -0.28), (0.44, -0.4), (0.4, -0.18), (0.2, 0.05), (-0.1, 0.25),
+                          (-0.38, 0.34)], tension=0.7)
+    return [("accent", horn), ("dark", ellipse(0.42, -0.3, 0.05, 0.11, 0.6))], "shofars"
+
+
+def mo_sheep(rot=0):
+    out = []
+    for dx, dy in ((-0.18, -0.05), (0.0, -0.12), (0.18, -0.05), (-0.12, 0.1), (0.1, 0.1)):
+        out.append(("light", circle(dx, dy, 0.17)))
+    out += [("ink", ellipse(0.32, -0.02, 0.12, 0.14)), ("ink", rect(-0.18, 0.2, 0.06, 0.18)), ("ink", rect(0.1, 0.2, 0.06, 0.18))]
+    return out, "sheep"
+
+
 def mo_ballot_heart(rot=0):
     return mo_heart(rot)
 
@@ -463,6 +497,20 @@ SEASONS = {
         "palettes": [["#0B2E3A", "#E9C46A", "#F4E3B5", "#2A9D8F", "#C9A227", "#FFFFFF"],
                      ["#F7F3E9", "#1B4332", "#C9A227", "#40916C", "#D4A373", "#081C15"]],
     },
+    "high_holidays": {
+        "label": "Rosh Hashanah", "peak": [8, 9], "event": "Rosh Hashanah",
+        "motifs": [mo_apple, mo_honey, mo_pomegranate, mo_shofar, mo_dot],
+        "keywords": ["rosh hashanah", "jewish new year", "shana tova", "high holidays", "apple and honey", "pomegranate", "shofar", "jewish holiday", "september", "celebration"],
+        "palettes": [["#FFF8EC", "#C62828", "#F2A900", "#4E7D32", "#7B1F1F", "#F7D9A8"],
+                     ["#1E2A44", "#E0B04A", "#C0392B", "#F5E6C8", "#6D8B3A", "#FFFFFF"]],
+    },
+    "eid_al_adha": {
+        "label": "Eid al-Adha", "peak": [4, 5], "event": "Eid al-Adha",
+        "motifs": [mo_crescent_star, mo_fanous, mo_sheep, mo_star, mo_dot],
+        "keywords": ["eid al adha", "eid mubarak", "eid ul adha", "islamic holiday", "crescent moon", "lantern", "sheep", "muslim", "celebration", "holiday"],
+        "palettes": [["#0F3B3A", "#E9C46A", "#F4E3B5", "#2A9D8F", "#C9A227", "#FFFFFF"],
+                     ["#FBF6EC", "#14532D", "#D4A017", "#3F7D5C", "#B08968", "#1F2937"]],
+    },
     "hanukkah": {
         "label": "Hanukkah", "peak": [12], "event": "Hanukkah",
         "motifs": [mo_menorah, mo_dreidel, mo_david_star, mo_star, mo_dot],
@@ -529,6 +577,8 @@ ICON_THEMES = {
     "lunar_new_year": ["m:lantern", "m:coin", "m:blossom", "m:firecracker", "gift", "star", "moon", "heart", "flower"],
     "diwali": ["m:diya", "m:rangoli", "star", "gift", "moon", "flower", "heart", "bulb", "home"],
     "ramadan": ["m:fanous", "moon", "star", "home", "clock", "calendar", "heart", "gift", "coffee"],
+    "high_holidays": ["m:apple", "m:honey", "m:pomegranate", "m:shofar", "star", "heart", "calendar", "gift", "home"],
+    "eid_al_adha": ["m:fanous", "m:sheep", "moon", "star", "home", "heart", "gift", "calendar", "coffee"],
     "hanukkah": ["m:menorah", "m:dreidel", "m:david", "star", "gift", "heart", "calendar", "moon", "m:coin"],
     "holi": ["m:splash", "flower", "sun", "heart", "drop", "music", "star", "leaf", "camera"],
     "st_patricks": ["m:shamrock", "m:horseshoe", "m:rainbow", "m:coin", "heart", "star", "music", "gift", "flag"],
@@ -553,7 +603,8 @@ MOTIF_BY_NAME = {"tree": mo_tree, "ornament": mo_ornament, "gift": mo_gift, "can
                  "ghost": mo_ghost, "lantern": mo_lantern, "coin": mo_coin, "blossom": mo_blossom, "firecracker": mo_firecracker,
                  "diya": mo_diya, "rangoli": mo_rangoli, "fanous": mo_fanous, "menorah": mo_menorah, "dreidel": mo_dreidel,
                  "david": mo_david_star, "splash": mo_splash, "shamrock": mo_shamrock, "horseshoe": mo_horseshoe, "rainbow": mo_rainbow,
-                 "wheat": mo_wheat, "firework": mo_firework, "confetti": mo_confetti, "bunting": mo_bunting, "earth": mo_earth}
+                 "wheat": mo_wheat, "firework": mo_firework, "confetti": mo_confetti, "bunting": mo_bunting, "earth": mo_earth,
+                 "apple": mo_apple, "honey": mo_honey, "pomegranate": mo_pomegranate, "shofar": mo_shofar, "sheep": mo_sheep}
 
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
           "October", "November", "December"]

@@ -332,19 +332,45 @@ def _dino(doc, rng, kind, x, y, s, body, accent, flip):
         _smile(doc, L, eye[0] + f * er * s * 1.6, eye[1] + er * s * 1.4, er * s * 1.6, s * 0.022)
 
 
+def _frond(tx, ty, L, a, droop):
+    """A drooping palm frond: curved midline with a leaf blade that tapers to the tip."""
+    mid = []
+    for i in range(13):
+        t = i / 12
+        mid.append((tx + math.cos(a) * L * t, ty + math.sin(a) * L * t + droop * L * t * t))
+    left, right = [], []
+    for i, (px, py) in enumerate(mid):
+        t = i / 12
+        qx, qy = mid[min(12, i + 1)] if i < 12 else mid[11]
+        dx, dy = (qx - px, qy - py) if i < 12 else (px - qx, py - qy)
+        n = math.hypot(dx, dy) or 1
+        nx, ny = -dy / n, dx / n
+        w = L * 0.16 * math.sin(math.pi * min(1.0, t * 1.15 + 0.05)) * (1 - t * 0.35)
+        left.append((px + nx * w, py + ny * w))
+        right.append((px - nx * w * 0.8, py - ny * w * 0.8))
+    return smooth_closed(left + right[::-1], tension=0.6), mid
+
+
 def _palm(doc, rng, x, gy, h, lean):
-    doc.add("Scenery", Shape(smooth_open([(x, gy + 4), (x + lean * 0.4, gy - h * 0.5), (x + lean, gy - h)]),
-                             stroke="#A0703D", width=h * 0.07, cap="round"))
-    for k in range(6):
-        a = math.pi * (1.0 + 0.2 * k) + rng.uniform(-0.08, 0.08)
-        L = h * 0.42
-        tx, ty = x + lean, gy - h
-        tip = (tx + math.cos(a) * L, ty + math.sin(a) * L * 0.5 + L * 0.3)
-        mid = (tx + math.cos(a) * L * 0.55, ty + math.sin(a) * L * 0.5 - L * 0.1)
-        doc.add("Scenery", Shape(smooth_closed([(tx, ty), (mid[0], mid[1] - L * 0.1), tip, (mid[0], mid[1] + L * 0.08)], tension=0.7),
-                                 fill=rng.choice(["#4CAF50", "#3E9E46", "#5DBB63"])))
-    for k in range(2):
-        doc.add("Scenery", Shape(circle(x + lean + (k - 0.5) * h * 0.06, gy - h + h * 0.05, h * 0.04), fill="#8B5A2B"))
+    trunk = [(x, gy + 4), (x + lean * 0.4, gy - h * 0.5), (x + lean, gy - h)]
+    doc.add("Scenery", Shape(smooth_open(trunk), stroke="#A0703D", width=h * 0.065, cap="round"))
+    for k in range(5):   # trunk rings
+        t = 0.15 + k * 0.17
+        px, py = x + lean * (0.4 * t * 2 if t < 0.5 else 0.4 + (t - 0.5) * 1.2), gy - h * t
+        doc.add("Scenery", Shape(smooth_open([(px - h * 0.03, py), (px, py + h * 0.012), (px + h * 0.03, py)]), stroke="#8A5D31",
+                                 width=h * 0.01, cap="round"))
+    tx, ty = x + lean, gy - h
+    greens = ["#3E9E46", "#4CAF50", "#5DBB63", "#2E8B3A"]
+    angles = [math.pi + 0.15, math.pi + 0.55, math.pi + 1.2, math.pi * 2 - 1.2, math.pi * 2 - 0.55, -0.15, math.pi * 1.5]
+    for k, ang in enumerate(angles):
+        L = h * rng.uniform(0.42, 0.55) * (0.75 if k == 6 else 1)
+        shp, mid = _frond(tx, ty, L, ang + rng.uniform(-0.08, 0.08), rng.uniform(0.35, 0.6) if k != 6 else 0.15)
+        col = greens[k % len(greens)]
+        doc.add("Scenery", Shape(shp, fill=col))
+        doc.add("Scenery", Shape(smooth_open(mid[:11]), stroke=shade(col, -0.2), width=h * 0.006, cap="round"))
+    for k in range(3):
+        doc.add("Scenery", Shape(circle(tx + (k - 1) * h * 0.035, ty + h * 0.03, h * 0.032), fill="#7B4A24"))
+
 
 
 def dinos(rng, W, H, pal):

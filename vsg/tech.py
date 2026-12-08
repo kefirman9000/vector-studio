@@ -11,6 +11,7 @@ STYLES = {
     "synthwave": "Synthwave grid",
     "datawave": "Flowing data lines",
     "dotwave": "Particle dot wave",
+    "wavegrid": "3D wave grid surface",
 }
 
 DIRS = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
@@ -221,4 +222,42 @@ def dotwave(rng, W, H, pal):
                       ["technology", "big data", "futuristic", "digital", "abstract science", "cyber"], [c1, c2], bg)
 
 
-GENERATORS = {"circuit": circuit, "network": network, "synthwave": synthwave, "datawave": datawave, "dotwave": dotwave}
+def wavegrid(rng, W, H, pal):
+    """3D wireframe surface with ripples, seen in perspective; fills the frame."""
+    bg = _dark_bg(pal) if rng.random() < 0.85 else pal.bg
+    c1, c2 = _bright(pal, bg, 2)
+    doc = Doc(W, H, bg)
+    nu, nv = cells(rng.randint(64, 96), 20, 260), cells(rng.randint(26, 36), 8, 100)
+    amp = var(rng.uniform(0.35, 0.6))
+    mode = rng.choice(["ripple", "waves", "dunes"])
+    ph = rng.uniform(0, 6)
+    horizon = H * rng.uniform(0.02, 0.12)
+    def z(u, v):
+        if mode == "ripple":
+            d = math.hypot((u - 0.5) * 1.77, (v - 0.7) * 1.4)
+            return amp * 0.4 * math.sin(d * 14 - ph) * math.exp(-d * 2.5)
+        if mode == "waves":
+            return amp * 0.55 * math.sin(u * 14 + ph) * math.cos(v * 4 + ph * 0.5)
+        return amp * 0.7 * math.sin(u * 9 + v * 3 + ph) ** 2 - amp * 0.3
+    def proj(u, v):
+        depth = 1.0 + v * 2.6           # v = 0 near, 1 far
+        x = W / 2 + (u - 0.5) * W * 4.6 / depth   # wide enough that the far corners stay outside the frame
+        y = horizon + (1.0 - z(u, v) * (1 - v * 0.4)) * H * 0.95 / depth
+        return x, y
+    lw = min(W, H) * 0.0018
+    near = -int(nv * 0.25)   # rows in front of the camera plane so the near edge never shows
+    for j in range(near, nv + 1):
+        v = j / nv
+        pts = [proj(i / nu, v) for i in range(nu + 1)]
+        if min(y for _, y in pts) > H * 1.05:
+            continue
+        doc.add("Grid", Shape(smooth_open(pts), stroke=mix(c1, c2, max(0.0, v)), width=lw * (1.3 - 0.6 * max(0.0, v)), cap="round"))
+    for i in range(nu + 1):
+        u = i / nu
+        pts = [proj(u, j / nv) for j in range(near, nv + 1)]
+        doc.add("Grid", Shape(smooth_open(pts), stroke=mix(c1, c2, 0.5), width=lw * 0.8, cap="round"))
+    return doc, _info("wavegrid", "3D Wave Grid Surface", ["3d wave", "wireframe", "grid surface", "ripple effect", "mesh"],
+                      ["technology", "futuristic", "digital landscape", "data", "cyber", "abstract science"], [c1, c2], bg)
+
+
+GENERATORS = {"wavegrid": wavegrid, "circuit": circuit, "network": network, "synthwave": synthwave, "datawave": datawave, "dotwave": dotwave}
