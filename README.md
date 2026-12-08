@@ -15,6 +15,14 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.5
+
+- **🎨 New colors / 🧩 New layout:** re-roll just the colors and keep the layout, or the reverse. There's also a Color seed field (🎲 / Follow design) in Customize.
+- **Style mixing (backgrounds):** layer any second background or tech style on top of or underneath the main one, in the same palette. For example, stepped bands with Memphis on top, waves with confetti, data lines with a network, or Memphis over blueprint grid paper. Titles and keywords include both styles.
+- **Copy space:** keep the center, left, right, top or bottom clear for text, for scattered and tech styles. Titles say "With Copy Space on the Left" and so on, since buyers search for it.
+- **Metadata editor:** ✎ Metadata on the Preview tab, or right-click a tile in Review. Edit the title, description and keywords with live checks: the Adobe 70-character title, keyword counts for Adobe and Shutterstock, content-type words, special characters, keyword stuffing and restricted terms. "Remove content-type words" is one click. Edited designs show a ✎ badge.
+- Shortened Adobe titles no longer end on words like "in" or "and".
+
 ## New in 1.4
 
 - **Single icons:** every icon in a sheet is also saved as its own file, on a large square artboard with its own title and keywords. The single-icon titles and keywords leave out "set" and "pack". Adobe counts single icons as their own content type.

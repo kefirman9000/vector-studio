@@ -17,7 +17,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog, colorchooser
 
 from PIL import ImageTk
 
-from vsg import batch, palettes, updater, seasons, params, uploader, jobs, ideas, icons, results
+from vsg import batch, palettes, updater, seasons, params, uploader, jobs, ideas, icons, results, meta_check, backgrounds, tech
 from vsg import sites as SITES
 from vsg.export import render
 from vsg.version import __version__
@@ -138,7 +138,8 @@ class App(tk.Tk):
         self.up_folder = tk.StringVar(value=self.last_folder or "")
         self.up_sites = {s: tk.BooleanVar(value=False) for s in SITES.SITE_ORDER}
 
-        self.cur = None            # (style, seed) of the design shown in Preview
+        self.cur = None            # (style, seed, color seed) of the design shown in Preview
+        self.meta_overrides = {}   # edited metadata per previewed design
         self.history = []          # recent previews: (img, meta, info, style, seed, settings)
         self._build()
         self._style_texts()
@@ -397,7 +398,39 @@ class App(tk.Tk):
         self.pv["theme"].trace_add("write", lambda *a: self.theme_ui.set(self.pv["theme"].get() or "(random)"))
         ttk.Label(f, text="0 = automatic. Items: icons, badges, dividers or infographic steps.", style="Hint.TLabel").pack(anchor="w")
 
+        self._section(f, "Mix and copy space (backgrounds)")
+        g = ttk.Frame(f)
+        g.pack(fill="x")
+        g.columnconfigure(1, weight=1)
+        self.mix_labels = {"(none)": ""}
+        for k, lab in backgrounds.STYLES.items():
+            if k != "festive":
+                self.mix_labels[f"{lab}"] = f"bg:{k}"
+        for k, lab in tech.STYLES.items():
+            self.mix_labels[f"{lab} (tech)"] = f"tech:{k}"
+        self.mix_ui = tk.StringVar(value="(none)")
+        ttk.Label(g, text="Mix with").grid(row=0, column=0, sticky="w", pady=2)
+        mcb = ttk.Combobox(g, textvariable=self.mix_ui, values=list(self.mix_labels), state="readonly")
+        mcb.grid(row=0, column=1, sticky="ew", padx=8)
+        mcb.bind("<<ComboboxSelected>>", lambda e: self.pv["mix_style"].set(self.mix_labels.get(self.mix_ui.get(), "")))
+        self.pv["mix_style"].trace_add("write", lambda *a: self.mix_ui.set(next((k for k, v in self.mix_labels.items() if v == self.pv["mix_style"].get()), "(none)")))
+        mr = ttk.Frame(g)
+        mr.grid(row=1, column=1, sticky="w", padx=8)
+        ttk.Radiobutton(mr, text="On top", variable=self.pv["mix_mode"], value="over").pack(side="left")
+        ttk.Radiobutton(mr, text="Underneath", variable=self.pv["mix_mode"], value="under").pack(side="left", padx=8)
+        ttk.Label(g, text="Copy space").grid(row=2, column=0, sticky="w", pady=2)
+        ttk.Combobox(g, textvariable=self.pv["copy_space"], values=["none", "center", "left", "right", "top", "bottom"],
+                     state="readonly", width=10).grid(row=2, column=1, sticky="w", padx=8)
+        ttk.Label(f, text="Mixing layers a second style in the same colors. Copy space keeps an area clear for text "
+                          "(buyers search for it).", style="Hint.TLabel", wraplength=340).pack(anchor="w")
+
         self._section(f, "Colors")
+        cr = ttk.Frame(f)
+        cr.pack(fill="x", pady=(0, 4))
+        ttk.Label(cr, text="Color seed").pack(side="left")
+        ttk.Entry(cr, textvariable=self.pv["color_seed"], width=10).pack(side="left", padx=6)
+        ttk.Button(cr, text="🎲", width=3, command=lambda: self.pv["color_seed"].set(random.randrange(1, 10 ** 7))).pack(side="left")
+        ttk.Button(cr, text="Follow design", command=lambda: self.pv["color_seed"].set(0)).pack(side="left", padx=4)
         g = ttk.Frame(f)
         g.pack(fill="x")
         g.columnconfigure(1, weight=1)
@@ -480,9 +513,12 @@ class App(tk.Tk):
         bar = ttk.Frame(f)
         bar.pack(fill="x", pady=(6, 4))
         ttk.Button(bar, text="🎲 Re-roll", command=self._preview).pack(side="left", padx=(0, 4))
+        ttk.Button(bar, text="🎨 New colors", command=lambda: self._reroll("colors")).pack(side="left", padx=4)
+        ttk.Button(bar, text="🧩 New layout", command=lambda: self._reroll("layout")).pack(side="left", padx=4)
         ttk.Button(bar, text="▦ 6 variations", command=self._variations).pack(side="left", padx=4)
         ttk.Button(bar, text="🔒 Use this seed", command=self._lock_seed).pack(side="left", padx=4)
         ttk.Button(bar, text="Clear seed", command=lambda: self.seed.set("")).pack(side="left", padx=4)
+        ttk.Button(bar, text="✎ Metadata", command=self._edit_current_meta).pack(side="left", padx=4)
         ttk.Button(bar, text="⬇ Export this design", command=self._export_current, style="Accent.TButton").pack(side="left", padx=4)
         ttk.Label(bar, text="F5 re-roll · Ctrl+B variations · Ctrl+G generate · Ctrl+K add to queue", style="Hint.TLabel").pack(side="right")
         self.canvas = tk.Canvas(f, bg=self.canvas_bg, highlightthickness=0)
@@ -612,6 +648,7 @@ class App(tk.Tk):
         self.grid_cv.bind("<Configure>", lambda e: self._draw_grid())
         self.grid_cv.bind("<Button-1>", self._grid_click)
         self.grid_cv.bind("<Double-Button-1>", self._grid_inspect)
+        self.grid_cv.bind("<Button-3>", self._grid_meta)
 
     def _build_queue(self, nb):
         f = ttk.Frame(nb, padding=6)
@@ -980,15 +1017,26 @@ class App(tk.Tk):
             return messagebox.askyesno(APP_TITLE, self.size_lbl.cget("text") + "\n\nGenerate anyway?")
         return True
 
-    def _preview(self):
+    def _reroll(self, what):
+        if not self.cur:
+            return self._preview()
+        style, seed, cs = self.cur
+        if what == "colors":
+            self._preview(style=style, seed=seed, color_seed=random.randrange(1, 10 ** 7))
+        else:
+            self._preview(style=style, seed=random.randrange(10 ** 6, 10 ** 7), color_seed=cs)
+
+    def _preview(self, style=None, seed=None, color_seed=None):
         s = self.settings()
         if not s["styles"]:
             return
         self._prev_gen += 1
         gen = self._prev_gen
         kind, mod = batch.CATEGORIES[s["category"]]
-        style = random.choice(s["styles"])
-        seed = s["seed"] or random.randrange(10 ** 6, 10 ** 7)
+        style = style or random.choice(s["styles"])
+        seed = seed or s["seed"] or random.randrange(10 ** 6, 10 ** 7)
+        if color_seed:
+            s = dict(s, params=dict(s["params"], color_seed=color_seed))
         self.mode = "single"
 
         def work():
@@ -1026,8 +1074,10 @@ class App(tk.Tk):
 
     def _lock_seed(self):
         if self.cur:
-            style, seed = self.cur
+            style, seed, cs = self.cur
             self.seed.set(str(seed))
+            if cs != seed:
+                self.pv["color_seed"].set(cs)
             if style in self.style_vars:
                 for k, v in self.style_vars.items():
                     v.set(k == style)
@@ -1038,20 +1088,108 @@ class App(tk.Tk):
         if not self.cur:
             messagebox.showinfo(APP_TITLE, "Preview a design first.")
             return
-        style, seed = self.cur
-        s = next((h[5] for h in self.history if (h[3], h[4]) == self.cur), self.settings())
-        img = next((h[0] for h in self.history if (h[3], h[4]) == self.cur), None)
+        style, seed, cs = self.cur
+        h = self._cur_history()
+        s = h[5] if h else self.settings()
+        img = h[0] if h else None
         from vsg import compliance
         thumb = img.copy() if img else None
         if thumb:
             thumb.thumbnail((360, 360))
         cand = {"category": s["category"], "style": style, "seed": seed, "season": s["season"], "mood": s["mood"],
                 "params": s["params"], "W": s["W"], "H": s["H"], "palette": "", "meta": {}, "keep": True,
-                "sig": (compliance.dhash(thumb), compliance.color_sig(thumb)) if thumb else (0, [0] * 48), "thumb": thumb}
+                "sig": (compliance.dhash(thumb), compliance.color_sig(thumb)) if thumb else (0, [0] * 48), "thumb": thumb,
+                "meta_override": self.meta_overrides.get(self.cur)}
         cur = self.settings()
         self._log(f"Exporting {style} seed {seed} for {', '.join(cur['sites'])}...")
         self._run_bg(lambda: batch.export([cand], cur["fmt"], cur["out"], cur["embed"], self._progress, self.stop_flag.is_set,
                                           cur["dedupe"], cur["sites"], cur["split_icons"], cur["swatches"]), "Exporting this design...")
+
+    def _cur_history(self):
+        if not self.cur:
+            return None
+        style, seed, cs = self.cur
+        return next((h for h in self.history if (h[3], h[4]) == (style, seed) and (h[5]["params"].get("color_seed") or h[4]) == cs), None)
+
+    def _edit_current_meta(self):
+        h = self._cur_history()
+        if not h:
+            messagebox.showinfo(APP_TITLE, "Preview a design first.")
+            return
+        base = dict(h[1], **(self.meta_overrides.get(self.cur) or {}))
+        key = self.cur
+
+        def save(m):
+            self.meta_overrides[key] = m
+            self._show_meta(m, "Edited metadata (used by Export this design)")
+        self._meta_editor(base, save)
+
+    def _meta_editor(self, meta, on_save):
+        """Edit a title, description and keywords with live Adobe / Shutterstock checks."""
+        win = tk.Toplevel(self)
+        win.title("Edit metadata")
+        win.geometry("760x560")
+        win.transient(self)
+        f = ttk.Frame(win, padding=12)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text="Title").pack(anchor="w")
+        tv = tk.StringVar(value=meta.get("title", ""))
+        ttk.Entry(f, textvariable=tv).pack(fill="x")
+        tcount = ttk.Label(f, text="", style="Hint.TLabel")
+        tcount.pack(anchor="w")
+        ttk.Label(f, text="Description").pack(anchor="w", pady=(8, 0))
+        dv = tk.StringVar(value=meta.get("description", ""))
+        ttk.Entry(f, textvariable=dv).pack(fill="x")
+        kh = ttk.Frame(f)
+        kh.pack(fill="x", pady=(8, 0))
+        ttk.Label(kh, text="Keywords (comma-separated, most important first)").pack(side="left")
+        kcount = ttk.Label(kh, text="", style="Hint.TLabel")
+        kcount.pack(side="right")
+        kt = tk.Text(f, height=8, wrap="word", font=("Segoe UI", 9))
+        kt.pack(fill="both", expand=True)
+        kt.insert("1.0", ", ".join(meta.get("keywords", [])))
+        checks = tk.Text(f, height=6, wrap="word", font=("Segoe UI", 9), relief="flat")
+        checks.pack(fill="x", pady=(8, 0))
+        bg, fg = ("#1b1b1b", "#e8e8e8") if self.dark else ("#ffffff", "#1f1f1f")
+        for w in (kt, checks):
+            w.configure(bg=bg, fg=fg, insertbackground=fg, borderwidth=0, padx=6, pady=4)
+        checks.tag_configure("bad", foreground="#e5484d")
+        checks.tag_configure("warn", foreground="#f5a524")
+        checks.tag_configure("ok", foreground="#2fbf71")
+
+        def refresh(*_):
+            kws = meta_check.clean_keywords(kt.get("1.0", "end"))
+            t = tv.get()
+            tcount.configure(text=f"{len(t)} characters · Adobe title: {SITES.adobe_title(t)} ({len(SITES.adobe_title(t))}/70)")
+            kcount.configure(text=f"{len(kws)} keywords")
+            checks.configure(state="normal")
+            checks.delete("1.0", "end")
+            msgs = meta_check.check(t, kws)
+            for lvl, m in msgs:
+                checks.insert("end", ("✗ " if lvl == "bad" else "! ") + m + "\n", lvl)
+            if not msgs:
+                checks.insert("end", "✓ Fits Adobe Stock and Shutterstock.", "ok")
+            checks.configure(state="disabled")
+        tv.trace_add("write", refresh)
+        kt.bind("<KeyRelease>", refresh)
+        b = ttk.Frame(f)
+        b.pack(fill="x", pady=(8, 0))
+
+        def strip_ct():
+            kws = [k for k in meta_check.clean_keywords(kt.get("1.0", "end"))
+                   if not (k in SITES.CONTENT_TYPE_WORDS or any(w in SITES.CONTENT_TYPE_WORDS for w in k.split()))]
+            kt.delete("1.0", "end")
+            kt.insert("1.0", ", ".join(kws))
+            refresh()
+
+        def done():
+            on_save({"title": tv.get().strip(), "description": dv.get().strip(),
+                     "keywords": meta_check.clean_keywords(kt.get("1.0", "end"))[:49]})
+            win.destroy()
+        ttk.Button(b, text="Remove content-type words", command=strip_ct).pack(side="left")
+        ttk.Button(b, text="Cancel", command=win.destroy).pack(side="right")
+        ttk.Button(b, text="Save", command=done, style="Accent.TButton").pack(side="right", padx=6)
+        refresh()
 
     def _add_history(self, img, meta, info, style, seed, s):
         th = img.copy()
@@ -1066,7 +1204,7 @@ class App(tk.Tk):
         for i, h in enumerate(self.history):
             x = 4 + i * 118
             cv.create_image(x + 55, 39, image=h[6])
-            if self.cur and self.cur == (h[3], h[4]):
+            if self.cur and self.cur[:2] == (h[3], h[4]) and (h[5]["params"].get("color_seed") or h[4]) == self.cur[2]:
                 cv.create_rectangle(x - 2, 2, x + 112, 76, outline="#3b82f6", width=2)
 
     def _hist_click(self, e):
@@ -1074,7 +1212,7 @@ class App(tk.Tk):
         if 0 <= i < len(self.history):
             img, meta, info, style, seed, s, _ = self.history[i]
             self.mode = "single"
-            self.cur = (style, seed)
+            self.cur = (style, seed, s["params"].get("color_seed") or seed)
             self._show(img)
             self._show_meta(meta, f"{style} · {info['palette']} · seed {seed}")
             self._draw_history()
@@ -1110,7 +1248,7 @@ class App(tk.Tk):
         if 0 <= k < len(self.var_cells):
             img, meta, info, seed, n, style, s = self.var_cells[k]
             self.mode = "single"
-            self.cur = (style, seed)
+            self.cur = (style, seed, s["params"].get("color_seed") or seed)
             self._show(img)
             self._show_meta(meta, f"{style} · {info['palette']} · seed {seed} · {n} shapes  (press 🔒 to keep this one)")
             self._draw_history()
@@ -1416,7 +1554,7 @@ class App(tk.Tk):
                     gen, img, meta, info, seed, n, style, s = kw["prev"]
                     if gen == self._prev_gen:
                         self.mode = "single"
-                        self.cur = (style, seed)
+                        self.cur = (style, seed, s["params"].get("color_seed") or seed)
                         self._show(img)
                         self._show_meta(meta, f"{style} · {info['palette']} · seed {seed} · {n} shapes")
                         self._add_history(img, meta, info, style, seed, s)
@@ -1530,11 +1668,13 @@ class App(tk.Tk):
                 cv.create_line(x + TILE - 8, y + 8, x + 8, y + TILE - 8, fill=DROP, width=3)
             cv.create_rectangle(x + 5, y + TILE - 23, x + 12 + 7 * len(c["style"]), y + TILE - 5, fill="#000000", outline="")
             cv.create_text(x + 9, y + TILE - 8, anchor="sw", text=c["style"], fill="white", font=("Segoe UI", 8, "bold"))
+            if c.get("meta_override"):
+                cv.create_text(x + TILE - 8, y + 8, anchor="ne", text="✎", fill="#f5a524", font=("Segoe UI", 12, "bold"))
         rows = (len(self.cands) + cols - 1) // cols
         cv.configure(scrollregion=(0, 0, cols * (TILE + 10) + 10, rows * (TILE + 10) + 10))
         kept = sum(c["keep"] for c in self.cands)
         if self.cands:
-            self.kept_lbl.configure(text=f"Keeping {kept} of {len(self.cands)}. Click a tile to toggle, double-click to inspect.")
+            self.kept_lbl.configure(text=f"Keeping {kept} of {len(self.cands)}. Click: keep/reject · double-click: inspect · right-click: edit metadata.")
         busy = self.worker and self.worker.is_alive()
         self.export_btn["state"] = "normal" if kept and not busy else "disabled"
         self.export_btn.configure(text=f"Export kept ({kept})" if self.cands else "Export kept")
@@ -1567,6 +1707,18 @@ class App(tk.Tk):
         self.mode = "single"
         self._show(render(doc, 1400))
         self._show_meta(meta, f"Candidate {i + 1} · {c['style']} · {c['palette']} · seed {c['seed']}")
+
+    def _grid_meta(self, e):
+        i = self._hit(e)
+        if i is None:
+            return
+        c = self.cands[i]
+        base = dict(c.get("meta") or {}, **(c.get("meta_override") or {}))
+
+        def save(m):
+            c["meta_override"] = m
+            self._draw_grid()
+        self._meta_editor(base, save)
 
     def _set_all(self, keep):
         for c in self.cands:

@@ -25,6 +25,10 @@ class RenderParams:
     theme: str = ""             # icon sets: a theme name, or "" for a random theme
     icon_ready: bool = True     # icons: transparent background, strokes outlined, merged shapes (Adobe's icon rules)
     outline: bool = False       # any design: outline all strokes into filled compound shapes
+    color_seed: int = 0         # 0 = colors follow the design seed; otherwise re-roll colors independently of layout
+    mix_style: str = ""         # backgrounds: "bg:memphis" / "tech:network" layered with the main style
+    mix_mode: str = "over"      # over = mix drawn on top; under = mix drawn beneath
+    copy_space: str = "none"    # backgrounds: keep none / center / left / right / top / bottom clear for text
     trim: bool = False          # cut every shape to the artboard (Vecteezy rejects objects outside it)
 
     def to_dict(self):
@@ -95,3 +99,19 @@ def rot(rng, default_lo, default_hi):
 def items(default):
     n = get().items
     return n if n and n > 0 else default
+
+
+def blocked(x, y, W, H, pad=0.0):
+    """True if (x, y) falls in the copy-space area that must stay clear."""
+    m = get().copy_space
+    if m == "center":
+        return ((x - W / 2) / (W * 0.3 + pad)) ** 2 + ((y - H / 2) / (H * 0.27 + pad)) ** 2 < 1
+    if m == "left":
+        return x < W * 0.45 + pad
+    if m == "right":
+        return x > W * 0.55 - pad
+    if m == "top":
+        return y < H * 0.42 + pad
+    if m == "bottom":
+        return y > H * 0.58 - pad
+    return False

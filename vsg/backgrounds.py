@@ -3,7 +3,7 @@ import math
 
 from .core import (Doc, Shape, Path, polygon, rect, rounded_rect, circle, ellipse, blob, smooth_open, smooth_closed,
                    star, regular_polygon, mix, shade, arc)
-from .params import S, cells, count, spacing, var, rot
+from .params import S, cells, count, spacing, var, rot, blocked, get
 
 STYLES = {
     "waves": "Layered waves",
@@ -187,6 +187,8 @@ def blobs(rng, W, H, pal):
         else:
             picks = corners + [(W / 2, 0), (W / 2, H), (0, H / 2), (W, H / 2)]
         for (cx, cy) in picks:
+            if blocked(cx, cy, W, H):
+                continue
             n = count(rng.randint(2, 4), 1, 8)
             base = S(M * rng.uniform(0.22, 0.4)) * (0.6 if layout == "frame" else 1)
             for i in range(n):
@@ -202,7 +204,11 @@ def blobs(rng, W, H, pal):
                 dy = (base * 0.6) * (1 if cy < H / 2 else -1)
                 _accent_dots(doc, rng, cx + dx - (base * 0.35 if dx < 0 else 0), cy + dy - (base * 0.35 if dy < 0 else 0), base * 0.35, acc)
     elif layout == "liquid":
-        for side in rng.sample(["top", "bottom", "left", "right"], rng.choice([1, 2, 2])):
+        sides = rng.sample(["top", "bottom", "left", "right"], rng.choice([1, 2, 2]))
+        if get().copy_space in ("top", "bottom", "left", "right"):
+            opposite = {"top": "bottom", "bottom": "top", "left": "right", "right": "left"}[get().copy_space]
+            sides = [s for s in sides if s != get().copy_space] or [opposite]
+        for side in sides:
             n = count(rng.randint(2, 4), 1, 8)
             for i in range(n):
                 depth = S(M * (0.28 - i * 0.06)) * rng.uniform(0.8, 1.2)
@@ -240,7 +246,7 @@ def blobs(rng, W, H, pal):
         while len(placed) < n and tries < n * 60:
             tries += 1
             x, y = rng.uniform(0, W), rng.uniform(0, H)
-            if ((x - W / 2) / (W * 0.28)) ** 2 + ((y - H / 2) / (H * 0.25)) ** 2 < 1:
+            if blocked(x, y, W, H) if get().copy_space != "none" else ((x - W / 2) / (W * 0.28)) ** 2 + ((y - H / 2) / (H * 0.25)) ** 2 < 1:
                 continue
             s = S(M * rng.uniform(0.04, 0.11))
             if any((x - px) ** 2 + (y - py) ** 2 < spacing((s + ps) * 0.8) ** 2 for px, py, ps in placed):
@@ -293,7 +299,7 @@ def halftone(rng, W, H, pal):
                 v = 0.5 + 0.5 * math.sin(x / W * math.tau * 1.5 + y / H * 2)
             v = min(1.0, max(0.0, v))
             r = step * 0.48 * (v ** 1.4)
-            if r > step * 0.04:
+            if r > step * 0.04 and not blocked(x, y, W, H):
                 col = c1 if v > 0.5 else c2
                 doc.add("Dots", Shape(circle(x, y, r), fill=col))
             x += step
@@ -380,6 +386,8 @@ def memphis(rng, W, H, pal):
     while len(placed) < target and tries < target * 40:
         tries += 1
         x, y = rng.uniform(0, W), rng.uniform(0, H)
+        if blocked(x, y, W, H):
+            continue
         if layout == "frame" and ((x - W / 2) / (W * 0.3)) ** 2 + ((y - H / 2) / (H * 0.28)) ** 2 < 1:
             continue
         if layout == "diagonal" and abs((x / W) - (y / H)) < 0.18 and rng.random() < 0.9:
@@ -460,7 +468,7 @@ def festive(rng, W, H, pal):
     while tries < 6000 and len(placed) < count(140, 5, 600):
         tries += 1
         x, y = rng.uniform(-0.02, 1.02) * W, rng.uniform(-0.02, 1.02) * H
-        if ((x - cx) / ax) ** 2 + ((y - cy) / ay) ** 2 < 1.0:
+        if blocked(x, y, W, H) if get().copy_space != "none" else ((x - cx) / ax) ** 2 + ((y - cy) / ay) ** 2 < 1.0:
             continue
         if layout == "sides" and abs(x - cx) < W * 0.28:
             continue
@@ -658,6 +666,8 @@ def bokeh(rng, W, H, pal):
         r = S(M * rng.uniform(0.01, 0.09)) * (rng.random() ** 1.5 * 2 + 0.3)
         x, y = rng.uniform(0, W), rng.uniform(0, H)
         t = rng.uniform(0.15, 0.8)
+        if blocked(x, y, W, H, r):
+            continue
         items_.append((r, x, y, mix(rng.choice([c1, c2]), pal.bg, t)))
     for r, x, y, col in sorted(items_, reverse=True):
         doc.add("Circles", Shape(circle(x, y, r), fill=col))
@@ -705,6 +715,8 @@ def confetti(rng, W, H, pal):
     for _ in range(count(rng.randint(160, 280), 10, 3000)):
         x, y = rng.uniform(0, W), rng.uniform(0, H)
         s = S(M * rng.uniform(0.01, 0.024))
+        if blocked(x, y, W, H):
+            continue
         col = rng.choice(cols)
         a = rng.uniform(0, math.tau)
         k = rng.random()
@@ -719,6 +731,8 @@ def confetti(rng, W, H, pal):
             doc.add("Confetti", Shape(smooth_open(pts).rotate(a, x, y), stroke=col, width=s * 0.35))
     for _ in range(count(rng.randint(3, 7), 0, 40)):   # curly streamers
         x0, y0 = rng.uniform(0, W), rng.uniform(0, H)
+        if blocked(x0, y0, W, H, M * 0.2):
+            continue
         pts = [(x0 + i * M * 0.03, y0 + M * 0.025 * math.sin(i * 1.3)) for i in range(rng.randint(6, 12))]
         doc.add("Streamers", Shape(smooth_open(pts).rotate(rng.uniform(0, math.tau), x0, y0), stroke=rng.choice(cols), width=M * 0.004))
     return doc, _info("confetti", "Party Confetti", ["confetti", "party", "celebration", "streamers", "festive"],

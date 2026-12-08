@@ -3,7 +3,7 @@ flowing data lines and particle dot waves. Flat colors only."""
 import math
 
 from .core import Doc, Shape, polygon, rect, circle, smooth_open, shade, mix, luminance, contrast
-from .params import S, cells, count, spacing, var
+from .params import S, cells, count, spacing, var, blocked
 
 STYLES = {
     "circuit": "Circuit board",
@@ -37,7 +37,7 @@ def circuit_shapes(rng, Wd, Ht, ink, accent, bg, g=None, traces=None):
     n = traces or count(int(nx * ny / 18), 4, 2000)
     for _ in range(n):
         x, y = rng.randrange(nx), rng.randrange(ny)
-        if (x, y) in used:
+        if (x, y) in used or blocked((x + 0.5) * g, (y + 0.5) * g, Wd, Ht):
             continue
         d = rng.randrange(0, 8, 2)  # start orthogonal
         pts = [(x, y)]
@@ -47,7 +47,7 @@ def circuit_shapes(rng, Wd, Ht, ink, accent, bg, g=None, traces=None):
                 d = (d + rng.choice([1, -1])) % 8
             dx, dy = DIRS[d]
             nxp, nyp = x + dx, y + dy
-            if not (0 <= nxp < nx and 0 <= nyp < ny) or (nxp, nyp) in used:
+            if not (0 <= nxp < nx and 0 <= nyp < ny) or (nxp, nyp) in used or blocked((nxp + 0.5) * g, (nyp + 0.5) * g, Wd, Ht):
                 break
             x, y = nxp, nyp
             used.add((x, y))
@@ -67,6 +67,8 @@ def circuit_shapes(rng, Wd, Ht, ink, accent, bg, g=None, traces=None):
     for _ in range(count(rng.randint(1, 4), 0, 40)):
         cw, ch = rng.randint(3, 6) * g, rng.randint(3, 6) * g
         x0, y0 = rng.uniform(0, Wd - cw), rng.uniform(0, Ht - ch)
+        if blocked(x0 + cw / 2, y0 + ch / 2, Wd, Ht):
+            continue
         shapes.append(Shape(rect(x0, y0, cw, ch), fill=bg, stroke=ink, width=lw))
         shapes.append(Shape(rect(x0 + g * 0.6, y0 + g * 0.6, cw - g * 1.2, ch - g * 1.2), fill=shade(ink, -0.35) if luminance(ink) > 0.3 else shade(ink, 0.3)))
         k = int(cw / g)
@@ -106,6 +108,8 @@ def network(rng, W, H, pal):
     while len(pts) < target and tries < target * 40:
         tries += 1
         x, y = rng.uniform(-0.03, 1.03) * W, rng.uniform(-0.03, 1.03) * H
+        if blocked(x, y, W, H):
+            continue
         if mode == "band" and abs(y - (H * 0.5 + H * 0.25 * math.sin(x / W * math.pi * 2))) > H * 0.28 and rng.random() < 0.85:
             continue
         if mode == "corner" and (x / W + y / H) < rng.uniform(0.6, 1.2):

@@ -43,18 +43,28 @@ SIM_THRESH = {"background": 14, "pattern": 14, "icons": 8, "ornament": 7, "infog
 def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
     """Build one design. rp: RenderParams (scale, density, stroke, colors...)."""
     rp = rp if isinstance(rp, params.RenderParams) else params.RenderParams.from_dict(rp or {})
+    if kind_mod not in (backgrounds, tech) and (rp.copy_space != "none" or rp.mix_style):
+        rp = params.RenderParams.from_dict(dict(rp.to_dict(), copy_space="none", mix_style=""))  # backgrounds only
     token = params.use(rp)
     try:
         rng = random.Random(seed)
         if style == "festive" and not season:
             from .seasons import SEASONS
             season = rng.choice(list(SEASONS))
-        pal = palettes.choose(rng, mood, allow_dark=(style not in ("frame",)) or rp.background != "palette", season=season)
+        allow_dark = (style not in ("frame",)) or rp.background != "palette"
+        pal = palettes.choose(rng, mood, allow_dark=allow_dark, season=season)
+        if rp.color_seed:       # colors re-rolled on their own: the layout's random stream is untouched
+            pal = palettes.choose(random.Random(rp.color_seed), mood, allow_dark=allow_dark, season=season)
         palettes.apply_overrides(pal, rp, rng)
         if kind_mod.__name__.endswith(".icons") and rp.icon_ready and pal.dark_bg:
             # transparent icons are shown on white: pick colors that read on a light background
             palettes.apply_overrides(pal, params.RenderParams(background="white"), rng)
         doc, info = kind_mod.GENERATORS[style](rng, W, H, pal)
+        if rp.mix_style and info.get("kind") == "background":
+            _mix(doc, info, rp, seed, W, H, pal, style)
+        if rp.copy_space != "none" and info.get("kind") == "background":
+            info["tags"] = ["copy space"] + list(info.get("tags", []))
+            info["copy_space"] = rp.copy_space
         if rp.stroke != 1.0:
             for _, shapes in doc.layers:
                 for sh in shapes:
@@ -70,6 +80,30 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         return doc, info, meta
     finally:
         params.reset(token)
+
+
+def _mix(doc, info, rp, seed, W, H, pal, style):
+    """Layer a second background style over or under the main one, in the same palette."""
+    try:
+        group, st2 = rp.mix_style.split(":", 1)
+    except ValueError:
+        return
+    mod2 = {"bg": backgrounds, "tech": tech}.get(group)
+    if not mod2 or st2 not in mod2.GENERATORS or st2 == style:
+        return
+    doc2, info2 = mod2.GENERATORS[st2](random.Random(seed * 31 + 7), W, H, pal)
+    layers2 = [(f"Mix - {n}", s) for n, s in doc2.layers]
+    if rp.mix_mode == "under":
+        doc.background = doc2.background
+        doc.layers[:0] = layers2
+    else:
+        doc.layers.extend(layers2)
+    info["motifs"] = list(info.get("motifs", []))[:3] + list(info2.get("motifs", []))[:3] + list(info.get("motifs", []))[3:]
+    info["tags"] = list(info.get("tags", [])) + list(info2.get("tags", []))[:3]
+    info["subject"] = f"{info['subject']} and {info2['subject']}"
+    info["colors"] = list(dict.fromkeys(list(info.get("colors", [])) + list(info2.get("colors", []))))
+    if info2.get("tech"):
+        info["tech"] = True
 
 
 def finish(doc, info, rp):
@@ -256,6 +290,8 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
             break
         rp = params.RenderParams.from_dict(c.get("params") or {})
         doc, info, meta = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp)
+        if c.get("meta_override"):        # edited in the metadata editor
+            meta = dict(meta, **{k: v for k, v in c["meta_override"].items() if v})
         base = os.path.splitext(S_.short_name(info, c["seed"], "x"))[0]
         eps_cache = {}
 

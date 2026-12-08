@@ -113,6 +113,10 @@ def build(info, rng):
         title = f"{subject} Vector Set in {_join(cnames[:2])}" if info["style"] in ("badges", "dividers") \
             else f"{subject} in {_join(cnames[:2])}, Vector Illustration"
         desc = f"{subject} with no text, flat vector design elements in {_join(cnames)}, ready for your own wording."
+    cs = info.get("copy_space")
+    if cs and kind == "background" and "Copy Space" not in title:
+        where = {"left": " on the Left", "right": " on the Right", "top": " at the Top", "bottom": " at the Bottom"}.get(cs, "")
+        title = title.replace(", Vector Illustration", f" With Copy Space{where}, Vector Illustration") if ", Vector Illustration" in title else title + f" With Copy Space{where}"
     if season and not seasonal_motifs:
         if kind == "pattern":
             title = f"{slabel} Colors " + title

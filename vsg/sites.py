@@ -98,7 +98,10 @@ def adobe_title(title):
     t = " ".join(t.split()).strip(" -")
     if len(t) > 70:
         t = t[:71].rsplit(" ", 1)[0].rstrip(" -")
-    return t
+    words = t.split()
+    while len(words) > 3 and words[-1].lower() in ("in", "and", "with", "on", "of", "for", "the", "a", "an", "at", "to"):
+        words.pop()              # never end a shortened title on a dangling small word
+    return " ".join(words)
 
 
 def adobe_keywords(kws):
