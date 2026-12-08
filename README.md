@@ -69,6 +69,8 @@ VectorStudio/pattern_20261207_170702/
 
 ## Updates
 
+- **Running from source** (`run.bat`): the app also follows the `main` branch. When a newer version is pushed there, **Check for updates** offers it, downloads it, installs any new requirements and restarts. No release is needed.
+
 The app checks the latest GitHub release on startup and shows a banner when a newer version is out. You can also click **Check for updates**.
 - The **exe** downloads the new `VectorStudio.exe`, swaps it in after the app closes, and restarts.
 - **Source** installs run `git pull` in a git clone, or otherwise download the release source.

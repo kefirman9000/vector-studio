@@ -1238,6 +1238,7 @@ class App(tk.Tk):
         def work():
             try:
                 updater.apply(info, log=lambda m: self.q.put((m, {})))
+                updater.install_requirements(log=lambda m: self.q.put((m, {})))
                 self.q.put((None, {"updated": True}))
             except Exception as e:
                 self.q.put((None, {"update_error": str(e)}))
