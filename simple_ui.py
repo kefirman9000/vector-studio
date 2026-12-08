@@ -19,15 +19,21 @@ PICKS = [
     ("🌈", "Backgrounds", "Abstract backgrounds"),
     ("💻", "Tech", "Tech & digital"),
     ("💰", "Finance", "Finance & business"),
-    ("🔒", "Cyber security", "Cybersecurity"),
+    ("🔒", "Cyber", "Cybersecurity"),
     ("🤖", "AI", "AI & futuristic"),
-    ("🧬", "Medical & science", "Medical & science"),
-    ("🌍", "World maps", "World maps"),
-    ("🏷", "Sale banners", "Sale banners & tags"),
+    ("🧬", "Medical", "Medical & science"),
+    ("🌍", "Maps", "World maps"),
+    ("🏷", "Sale", "Sale banners & tags"),
+    ("🌱", "Eco", "Eco & green energy"),
+    ("🍩", "Food", "Food & drink"),
+    ("🌿", "Botanical", "Botanical"),
+    ("✏", "School", "Back to school"),
+    ("🎵", "Music", "Music"),
+    ("🦕", "Kids", "Kids"),
     ("🔁", "Patterns", "Seamless patterns"),
     ("⭐", "Icons", "Icon sets"),
     ("📊", "Infographics", "Infographic elements"),
-    ("🏅", "Badges & frames", "Badges, frames, dividers"),
+    ("🏅", "Badges", "Badges, frames, dividers"),
 ]
 NO_HOLIDAY = "No holiday"
 
@@ -57,16 +63,16 @@ class SimpleMode:
         self.s_banner.bind("<Button-1>", lambda e: self._check_updates())
 
         # step 1
-        ttk.Label(f, text="① What do you want to make?", style="Step.TLabel").pack(anchor="w", pady=(10, 4))
+        ttk.Label(f, text="① What do you want to make?", style="Step.TLabel").pack(anchor="w", pady=(6, 2))
         row = ttk.Frame(f)
         row.pack(fill="x")
         self.s_pick_btns = {}
         for i, (emo, name, cat) in enumerate(PICKS):
-            b = ttk.Radiobutton(row, text=f"{emo}\n{name}", variable=self.s_cat, value=cat, style="Pick.Toolbutton",
+            b = ttk.Radiobutton(row, text=f"{emo} {name}", variable=self.s_cat, value=cat, style="Pick.Toolbutton",
                                 command=self._simple_pick)
-            b.grid(row=i // 6, column=i % 6, sticky="nsew", padx=3, pady=2)
+            b.grid(row=i // 9, column=i % 9, sticky="nsew", padx=2, pady=1)
             self.s_pick_btns[cat] = (b, emo, name)
-            row.columnconfigure(i % 6, weight=1, uniform="p")
+            row.columnconfigure(i % 9, weight=1, uniform="p")
         self._simple_mark()
         hr = ttk.Frame(f)
         hr.pack(fill="x", pady=(6, 0))
@@ -111,7 +117,7 @@ class SimpleMode:
         self.s_kept_lbl = ttk.Label(side, text="Kept: 0", style="Step.TLabel")
         self.s_kept_lbl.pack(anchor="w")
         ttk.Label(side, text="Click a picture to remove it.", style="Hint.TLabel").pack(anchor="w")
-        self.s_kept_cv = tk.Canvas(side, height=250, highlightthickness=0, bg=self.canvas_bg)
+        self.s_kept_cv = tk.Canvas(side, height=200, highlightthickness=0, bg=self.canvas_bg)
         self.s_kept_cv.pack(fill="x", pady=(4, 8))
         self.s_kept_cv.bind("<Button-1>", self._simple_unkeep)
         ttk.Label(side, text="③ Where do you sell?", style="Step.TLabel").pack(anchor="w", pady=(4, 2))
@@ -121,26 +127,26 @@ class SimpleMode:
             ttk.Checkbutton(sg, text=SITES.SITES[s]["label"], variable=self.site_vars[s],
                             command=self._simple_save_sites).grid(row=i // 2, column=i % 2, sticky="w", pady=1)
         self.s_save_btn = ttk.Button(side, text="💾  Save my kept designs", style="BigAccent.TButton", command=self._simple_save)
-        self.s_save_btn.pack(fill="x", pady=(12, 4))
-        ttk.Label(side, text="Too lazy to pick? Let it make a batch for you:", style="Hint.TLabel").pack(anchor="w", pady=(8, 2))
+        self.s_save_btn.pack(fill="x", pady=(8, 2))
+        ttk.Label(side, text="Too lazy to pick? Let it make a batch for you:", style="Hint.TLabel").pack(anchor="w", pady=(4, 2))
         ar = ttk.Frame(side)
         ar.pack(fill="x")
         ttk.Combobox(ar, textvariable=self.s_auto_n, values=["10", "20", "50", "100"], width=5, state="readonly").pack(side="left")
         self.s_auto_btn = ttk.Button(ar, text="⚡ Make them all for me", command=self._simple_auto)
         self.s_auto_btn.pack(side="left", fill="x", expand=True, padx=(6, 0))
-        ttk.Button(side, text="📂  Open my designs folder", command=self._open_folder).pack(fill="x", pady=(10, 2))
+        ttk.Button(side, text="📂  Open my designs folder", command=self._open_folder).pack(fill="x", pady=(6, 2))
         ttk.Button(side, text="⬆  Upload to the sites…", command=self._simple_upload).pack(fill="x", pady=2)
         self.s_pb = ttk.Progressbar(side, mode="determinate")
-        self.s_pb.pack(fill="x", pady=(12, 2))
+        self.s_pb.pack(fill="x", pady=(6, 2))
         self.s_status = ttk.Label(side, text="", style="Hint.TLabel", wraplength=320)
         self.s_status.pack(anchor="w")
 
     def _simple_styles(self, st):
         bg = "#1f1f1f" if self.dark else "#f3f3f3"
         st.configure("Step.TLabel", font=("Segoe UI Semibold", 13))
-        st.configure("Pick.Toolbutton", font=("Segoe UI Semibold", 11), padding=(6, 6), anchor="center", justify="center")
+        st.configure("Pick.Toolbutton", font=("Segoe UI", 9), padding=(4, 3), anchor="center", justify="center")
         st.configure("Big.TButton", font=("Segoe UI Semibold", 11), padding=(10, 12))
-        st.configure("PickOn.TButton", font=("Segoe UI Semibold", 11), padding=(6, 6), anchor="center", justify="center")
+        st.configure("PickOn.TButton", font=("Segoe UI Semibold", 9), padding=(4, 3), anchor="center", justify="center")
         st.configure("BigAccent.TButton", font=("Segoe UI Semibold", 11), padding=(10, 12))
         try:   # sv-ttk: copy the accent look onto our bigger accent button
             st.layout("BigAccent.TButton", st.layout("Accent.TButton"))
@@ -206,7 +212,7 @@ class SimpleMode:
         """Make the chosen category obvious: accent style plus a check mark."""
         for cat, (b, emo, name) in self.s_pick_btns.items():
             on = cat == self.s_cat.get()
-            b.configure(text=f"{emo}\n{'✔ ' if on else ''}{name}", style="PickOn.TButton" if on else "Pick.Toolbutton")
+            b.configure(text=f"{'✔' if on else emo} {name}", style="PickOn.TButton" if on else "Pick.Toolbutton")
 
     def _simple_pick(self):
         self._simple_mark()
@@ -283,7 +289,7 @@ class SimpleMode:
             cv.create_text(160, 110, text="Nothing kept yet.\nPress 👍 Keep on designs you like.", fill="#888888",
                            font=("Segoe UI", 10), justify="center")
             return
-        show = self.s_kept[-12:]
+        show = self.s_kept[-9:]
         for i, c in enumerate(show):
             im = c["img"].copy()
             im.thumbnail((tw, th))
@@ -291,13 +297,13 @@ class SimpleMode:
             self._s_thumbs.append(ph)
             x, y = (i % cols) * (tw + 4) + tw // 2 + 2, (i // cols) * (th + 4) + th // 2 + 2
             cv.create_image(x, y, image=ph)
-        if n > 12:
-            cv.create_text(160, 4 * (th + 4) + 8, text=f"+ {n - 12} more", fill="#888888", font=("Segoe UI", 9))
+        if n > 9:
+            self.s_kept_lbl.configure(text=f"Kept: {n}  (showing the last 9)")
 
     def _simple_unkeep(self, e):
         cols, tw, th = 3, 104, 62
         i = (e.y // (th + 4)) * cols + e.x // (tw + 4)
-        show = self.s_kept[-12:]
+        show = self.s_kept[-9:]
         if 0 <= i < len(show):
             self.s_kept.remove(show[i])
             self._simple_draw_kept()

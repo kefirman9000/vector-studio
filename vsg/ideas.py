@@ -6,6 +6,18 @@ from . import seasons
 
 # name, why it sells, settings
 EVERGREEN = [
+    ("Green energy and eco", "Sustainability visuals sell year-round and spike around Earth Day.",
+     {"category": "Eco & green energy", "styles": ["energy", "planet", "doodles"]}),
+    ("Food and cafe backgrounds", "Menus, packaging and food blogs buy food doodles constantly.",
+     {"category": "Food & drink", "styles": ["doodles", "coffee", "sweets"]}),
+    ("Botanical and boho frames", "Botanical line art and boho arches sell for weddings, invitations and social posts.",
+     {"category": "Botanical", "styles": ["branches", "arch", "monstera"]}),
+    ("Back to school", "School graphics peak from June to September for flyers and sales.",
+     {"category": "Back to school", "styles": ["supplies", "chalkboard", "blocks"]}),
+    ("Music backgrounds", "Notes, sound waves and vinyl suit events, podcasts and music lessons.",
+     {"category": "Music", "styles": ["notes", "equalizer", "vinyl"]}),
+    ("Cute kids: dinos, space, ocean", "Nursery decor, party supplies and kids' apps buy cute characters.",
+     {"category": "Kids", "styles": ["dinos", "space", "ocean"]}),
     ("AI brain and robots", "AI is one of the fastest-growing stock searches: brains, chips and friendly bots.",
      {"category": "AI & futuristic", "styles": ["brain", "chip", "robot"]}),
     ("DNA and medical science", "Science and healthcare backgrounds sell to clinics, labs, pharma and schools.",

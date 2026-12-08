@@ -89,6 +89,10 @@ def build(info, rng):
         lead = rng.choice(["Seamless", "Cute Seamless", "Seamless Repeating"])
         title = f"{lead} {slabel} Pattern With {_join([m.title() for m in motifs[:3]])} on {bgname.title()} Background, Vector"
         desc = f"Seamless {slabel} vector pattern of {', '.join(motifs[:4])} in {_join(cnames)} on a {bgname} background, for gift wrap, fabric and holiday cards."
+    elif kind == "background" and info.get("themed"):
+        lead = rng.choice(["Flat", "Modern", "Colorful", "Bright", ""])
+        title = f"{lead} {subject} Background in {_join(cnames[:3])} Colors, Vector Illustration".strip()
+        desc = f"Flat vector {subject.lower()} background in {_join(cnames)}, for banners, posters, covers, social media and presentations."
     elif kind == "background":
         lead = rng.choice(["Abstract", "Modern Abstract", "Minimal Abstract", "Flat Abstract"])
         title = f"{lead} {subject} Background in {_join(cnames[:3])} Colors, Vector Illustration"
@@ -122,7 +126,7 @@ def build(info, rng):
             title = f"{slabel} Colors " + title
         else:
             title = title.replace(" in ", f" in {slabel} ", 1) if " in " in title else f"{slabel} " + title
-    title = title_case(title).replace("Valentine'S", "Valentine's").replace(" Ui ", " UI ").replace(" Ai ", " AI ")
+    title = title_case(title).replace("Valentine'S", "Valentine's").replace(" Ui ", " UI ").replace(" Ai ", " AI ").replace("Abc ", "ABC ").replace(" Dna ", " DNA ")
     title = re.sub(r"\b(\w+) (\w+ )?\1\b", lambda mm: mm.group(0) if mm.group(1).lower() in ("and", "of") else mm.group(1) + " " + (mm.group(2) or ""), title).replace("  ", " ")
     if len(title) > 200:
         title = title[:197].rsplit(" ", 1)[0]
@@ -139,16 +143,16 @@ def build(info, rng):
     ordered += [subject.lower()]
     if kind == "pattern":
         ordered += [f"{m} pattern" for m in motifs[:2]] + ["seamless pattern"]
-    if kind == "background":
+    if kind == "background" and not info.get("themed"):
         ordered += ["abstract background"]
     if kind == "icons":
         ordered += [f"{info['theme']} icons", "line icons", "outline icons"]
     ordered += info.get("tags", [])
     ordered += cnames + ([bgname] if bgname else [])
-    generic = GENERIC[kind][:]
+    generic = [g for g in GENERIC[kind] if not (info.get("themed") and g == "abstract")]
     rng.shuffle(generic)
     # keep a few must-haves early
-    must = {"background": ["background", "vector", "abstract"], "pattern": ["seamless", "pattern", "vector"],
+    must = {"background": ["background", "vector", "flat" if info.get("themed") else "abstract"], "pattern": ["seamless", "pattern", "vector"],
             "icons": ["icon", "icon set", "vector"], "ornament": ["vector", "design element", "isolated"],
             "infographic": ["infographic", "template", "diagram"]}[kind]
     ordered = ordered[:8] + must + ordered[8:] + generic

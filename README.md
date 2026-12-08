@@ -15,6 +15,19 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.9
+
+- **Six new genres:**
+  - **Eco & green energy:** wind and solar landscape, eco planet with leaves, green icon doodles, leaf frame
+  - **Food & drink:** food doodles, coffee shop, fruit slices, sweets and desserts
+  - **Botanical:** line-art branches, boho arch frame, tropical monstera, wildflower border
+  - **Back to school:** school supplies, chalkboard doodles, ABC blocks and crayons
+  - **Music:** flowing notes, equalizer sound wave, retro vinyl and cassettes
+  - **Kids:** cute outer space, dinosaurs and under the sea, with one clean cartoon outline around each character
+- **Smaller category buttons in Simple mode:** one line each, in two rows, so the preview gets more room.
+- **Better titles for themed designs:** maps, kids, food and similar no longer get "Abstract" or "abstract background". Acronyms are written correctly (ABC, DNA).
+- The vector alphabet now has "=".
+
 ## New in 1.8
 
 - **Eight more world map styles,** drawn from Natural Earth's public-domain country outlines that are now built into the app:

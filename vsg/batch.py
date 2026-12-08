@@ -8,7 +8,7 @@ import random
 import re
 import shutil
 
-from . import params, tech, finance, cyber, maps, science, ai, sale, kids, infographics, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, infographics, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render
 
 CATEGORIES = {
@@ -20,6 +20,12 @@ CATEGORIES = {
     "Medical & science": ("background", science),
     "World maps": ("background", maps),
     "Sale banners & tags": ("background", sale),
+    "Eco & green energy": ("background", eco),
+    "Food & drink": ("background", food),
+    "Botanical": ("background", botanical),
+    "Back to school": ("background", school),
+    "Music": ("background", music),
+    "Kids": ("background", kids),
     "Infographic elements": ("infographic", infographics),
     "Seamless patterns": ("pattern", patterns),
     "Icon sets": ("icons", icons),
@@ -49,7 +55,7 @@ SIM_THRESH = {"background": 14, "pattern": 14, "icons": 8, "ornament": 7, "infog
 def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
     """Build one design. rp: RenderParams (scale, density, stroke, colors...)."""
     rp = rp if isinstance(rp, params.RenderParams) else params.RenderParams.from_dict(rp or {})
-    if kind_mod not in (backgrounds, tech, finance, cyber, ai, science, maps, sale, kids) and (rp.copy_space != "none" or rp.mix_style):
+    if kind_mod not in (backgrounds, tech, finance, cyber, ai, science, maps, sale, kids, eco, food, botanical, school, music) and (rp.copy_space != "none" or rp.mix_style):
         rp = params.RenderParams.from_dict(dict(rp.to_dict(), copy_space="none", mix_style=""))  # backgrounds only
     token = params.use(rp)
     try:
@@ -66,6 +72,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
             # transparent icons are shown on white: pick colors that read on a light background
             palettes.apply_overrides(pal, params.RenderParams(background="white"), rng)
         doc, info = kind_mod.GENERATORS[style](rng, W, H, pal)
+        info.setdefault("themed", kind_mod not in (backgrounds, tech, patterns, icons, ornaments, infographics))
         if rp.mix_style and info.get("kind") == "background":
             _mix(doc, info, rp, seed, W, H, pal, style)
         if rp.copy_space != "none" and info.get("kind") == "background":
