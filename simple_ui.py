@@ -51,6 +51,13 @@ PICKS = [
     ("📦", "Collections", "Collections & stickers"),
     ("💌", "Cards", "Cards & invitations"),
     ("🏆", "Emblems", "Emblems & certificates"),
+    ("🌀", "Mandalas", "Mandalas & geometric"),
+    ("🗺", "Fantasy maps", "Fantasy & treasure maps"),
+    ("✏", "Worksheets", "Kids worksheets"),
+    ("💍", "Wedding", "Wedding stationery"),
+    ("📻", "Posters", "Retro posters"),
+    ("🏟", "Sports fields", "Sports fields & plays"),
+    ("🏷", "Labels", "Packaging labels"),
 ]
 NO_HOLIDAY = "No holiday"
 RANDOM_HOLIDAY = "🎲 Random holiday"

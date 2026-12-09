@@ -37,6 +37,27 @@ GENERIC = {
     "logo": ["emblem", "symbol", "icon", "sign", "badge", "vector", "design", "insignia", "identity", "business", "company",
              "corporate", "modern", "minimal", "creative", "graphic", "element", "label", "editable", "isolated", "flat", "set",
              "collection", "geometric", "abstract", "stamp", "seal", "classic", "elegant", "simple"],
+    "geometric": ["geometric", "pattern", "ornament", "symmetry", "design", "vector", "decorative", "abstract", "circle", "round",
+                  "spiritual", "ethnic", "tribal", "oriental", "elegant", "art", "graphic", "element", "illustration", "detailed",
+                  "intricate", "traditional", "motif", "isolated", "print", "background", "texture", "shape", "line", "classic"],
+    "map": ["map", "fantasy", "adventure", "island", "vintage", "old", "parchment", "cartography", "compass", "exploration",
+            "treasure", "illustration", "vector", "game", "rpg", "medieval", "ancient", "legend", "journey", "travel", "sea",
+            "ocean", "coast", "mountains", "forest", "drawing", "background", "design", "fantasy world", "kingdom"],
+    "worksheet": ["worksheet", "printable", "kids", "children", "preschool", "kindergarten", "education", "learning", "activity",
+                  "school", "homework", "practice", "page", "teacher", "classroom", "early learning", "educational", "fun", "game",
+                  "exercise", "vector", "template", "student", "lesson", "skills", "elementary", "child", "simple", "page design", "study"],
+    "wedding": ["wedding", "invitation", "card", "template", "stationery", "save the date", "rsvp", "menu", "elegant", "romantic",
+                "floral", "greenery", "botanical", "ceremony", "celebration", "marriage", "bride", "groom", "love", "printable",
+                "design", "vector", "frame", "event", "reception", "party", "engagement", "watercolor style", "modern", "set"],
+    "poster": ["poster", "retro", "vintage", "design", "background", "abstract", "graphic", "print", "cover", "flyer", "art",
+               "modern", "trendy", "aesthetic", "vector", "wallpaper", "banner", "music", "event", "colorful", "shapes",
+               "geometric", "layout", "composition", "style", "illustration", "creative", "minimal", "bold", "template"],
+    "sports_field": ["sports", "field", "court", "diagram", "playbook", "strategy", "coach", "tactics", "game", "team", "training",
+                     "plan", "lines", "top view", "vector", "illustration", "play", "formation", "match", "competition", "board",
+                     "template", "arrows", "marking", "pitch", "stadium", "athletic", "coaching", "infographic", "layout"],
+    "label": ["label", "packaging", "template", "product", "sticker", "tag", "design", "vector", "shop", "handmade",
+              "homemade", "natural", "organic", "premium", "badge", "emblem", "jar", "bottle", "package", "artisan", "craft",
+              "store", "retail", "print", "printable", "minimal", "elegant", "vintage", "modern", "set"],
     "certificate": ["certificate", "award", "diploma", "template", "seal", "badge", "ribbon", "achievement", "winner", "prize",
                     "vector", "design", "printable", "official", "recognition", "honor", "success", "elegant", "gold", "border",
                     "frame", "emblem", "label", "quality", "premium", "best", "isolated", "set", "collection"],
@@ -67,6 +88,13 @@ USES = {
     "object": ["Web", "Infographics", "Apps", "Print", "Presentations", "Stickers"],
     "card": ["Greeting Cards", "Invitations", "Posters", "Social Media", "Print"],
     "logo": ["Business Cards", "Packaging", "Websites", "Merchandise", "Signage", "Stationery"],
+    "geometric": ["Coloring Books", "Wall Art", "Textiles", "Tattoo Designs", "Yoga Studios", "Backgrounds"],
+    "map": ["Board Games", "Book Covers", "RPG and Tabletop Games", "Posters", "Kids Rooms", "Party Invitations"],
+    "worksheet": ["Classrooms", "Homeschool", "Activity Books", "Printables", "Tutoring", "Early Learning"],
+    "wedding": ["Wedding Invitations", "Save the Dates", "Menus", "Table Cards", "Thank You Cards", "Stationery"],
+    "poster": ["Posters", "Album Covers", "Flyers", "Social Media", "Wall Art", "Event Promotion"],
+    "sports_field": ["Coaching", "Team Playbooks", "Sports Apps", "Training Plans", "Presentations", "Infographics"],
+    "label": ["Product Packaging", "Jars and Bottles", "Candles and Soap", "Coffee Bags", "Craft Shops", "Etsy Products"],
     "certificate": ["Certificates", "Diplomas", "Awards", "Product Labels", "School", "Business"],
 }
 USE_HINTS = [   # (whole tags / motifs / subject words, uses to put first); the best-matching row wins
@@ -91,7 +119,7 @@ USE_HINTS = [   # (whole tags / motifs / subject words, uses to put first); the 
 ]
 LAYOUT_WORD = {"tossed": "Tossed", "grid": "Grid", "brick": "Staggered", "halfdrop": "Half Drop", "rows": "Rows",
                "tilted": "Diagonal", "ditsy": "Ditsy"}
-ACRONYMS = {"Ui": "UI", "Ux": "UX", "Ai": "AI", "Abc": "ABC", "Dna": "DNA", "3d": "3D", "Led": "LED", "5g": "5G", "6g": "6G", "Iot": "IoT", "Lte": "LTE", "Cpu": "CPU", "Gpu": "GPU", "Wifi": "WiFi", "To-do": "To-Do", "Xoxo": "XOXO", "2d": "2D", "Diy": "DIY",
+ACRONYMS = {"Ui": "UI", "Y2k": "Y2K", "Rsvp": "RSVP", "Rpg": "RPG", "80s": "80s", "Dnd": "DnD", "Ux": "UX", "Ai": "AI", "Abc": "ABC", "Dna": "DNA", "3d": "3D", "Led": "LED", "5g": "5G", "6g": "6G", "Iot": "IoT", "Lte": "LTE", "Cpu": "CPU", "Gpu": "GPU", "Wifi": "WiFi", "To-do": "To-Do", "Xoxo": "XOXO", "2d": "2D", "Diy": "DIY",
             "Lp": "LP", "Dj": "DJ", "Cpu": "CPU", "Rpg": "RPG", "Vr": "VR", "Usa": "USA", "Uk": "UK", "Eu": "EU",
             "Kpi": "KPI", "Qr": "QR", "Nft": "NFT", "Usa": "USA", "Gps": "GPS", "Ui/ux": "UI/UX",
             "Valentine'S": "Valentine's", "Al-adha": "al-Adha"}
@@ -111,14 +139,11 @@ ICON_STYLE_SET = {"line": "Line", "circle": "Circle Line", "square": "Rounded Sq
                   "dashed": "Dotted Circle"}
 
 def title_case(s):
-    words = s.split()
+    """Every word capitalized (the user's preference: small words like 'and', 'with', 'for' too).
+    Hyphenated words capitalize each part: 'Hand-Drawn'."""
     out = []
-    for i, w in enumerate(words):
-        lw = w.lower()
-        if 0 < i < len(words) - 1 and lw in SMALL:
-            out.append(lw)
-        else:
-            out.append(lw[:1].upper() + lw[1:])
+    for w in s.split():
+        out.append("-".join(p[:1].upper() + p[1:].lower() for p in w.split("-")))
     return " ".join(out)
 
 

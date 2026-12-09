@@ -1641,7 +1641,8 @@ class App(SimpleMode, tk.Tk):
             refresh()
         groups = {"Business": ["Finance & business", "Tech & digital", "Cybersecurity", "AI & futuristic", "Infographic elements",
                                "Icon sets", "Isometric", "Emblems & certificates"],
-                  "Print & seasonal": ["Calendars", "Planners & lists", "Cards & invitations", "Seamless patterns",
+                  "Print & seasonal": ["Calendars", "Planners & lists", "Cards & invitations", "Seamless patterns", "Wedding stationery",
+                                       "Kids worksheets", "Packaging labels", "Retro posters", "Mandalas & geometric",
                                        "Collections & stickers", "Badges, frames, dividers"]}
         ttk.Button(pr, text="Even", command=lambda: set_all(1)).pack(side="left")
         ttk.Button(pr, text="None", command=lambda: set_all(0)).pack(side="left", padx=4)

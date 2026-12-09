@@ -15,6 +15,19 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.28
+Seven new categories:
+- **Mandalas & geometric**: layered mandalas in color or as black line-art coloring pages, sacred geometry (Flower and Seed of
+  Life, Metatron's Cube, Tree of Life, Merkaba) and Islamic star patterns that repeat seamlessly on square canvases.
+- **Fantasy & treasure maps**: every map is a new procedural island, archipelago or continent with mountains, forests, rivers,
+  castles, invented town names, compass rose and title banner (parchment, aged, color or night); pirate treasure maps too.
+- **Kids worksheets**: letter tracing, number tracing with counting, shape tracing, addition and subtraction, mazes, count and write.
+- **Wedding stationery**: matching suites (invitation, RSVP, menu, table number, thank you), invitations and save the dates.
+- **Retro posters**: halftone, Swiss grid, Y2K chrome, vaporwave sunset and grainy gradient.
+- **Sports fields & plays**: soccer, basketball, football, tennis, volleyball and hockey to scale, blank or with plays.
+- **Packaging labels**: jar labels, candle labels, soap wraps and coffee bag fronts.
+- Titles now capitalize every word ("With", "And", "For" too).
+
 ## New in 1.27
 - **Smoother PNG and JPG files**: saved images are drawn at 4x and averaged down (16 samples per pixel, no halos around
   edges), in strips so big 6000 px files stay light on memory.
