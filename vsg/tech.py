@@ -2,7 +2,7 @@
 flowing data lines and particle dot waves. Flat colors only."""
 import math
 
-from .core import Doc, Shape, polygon, rect, circle, smooth_open, shade, mix, luminance, contrast
+from .core import Doc, Shape, Path, polygon, rect, circle, smooth_open, shade, mix, luminance, contrast
 from .params import S, cells, count, spacing, var, blocked
 
 STYLES = {
@@ -222,42 +222,246 @@ def dotwave(rng, W, H, pal):
                       ["technology", "big data", "futuristic", "digital", "abstract science", "cyber"], [c1, c2], bg)
 
 
+def _union_quads(quads, shrink=0.0):
+    """Union of small quads into a few clean polygons (a folded strip of a surface would otherwise cancel
+    itself out under nonzero fill)."""
+    import pyclipper
+    SC = 64.0
+    pc = pyclipper.Pyclipper()
+    n = 0
+    for q in quads:
+        ip = [(int(x * SC), int(y * SC)) for x, y in q]
+        if abs(pyclipper.Area(ip)) < 4:
+            continue
+        if not pyclipper.Orientation(ip):
+            ip = ip[::-1]
+        try:
+            pc.AddPath(ip, pyclipper.PT_SUBJECT, True); n += 1
+        except pyclipper.ClipperException:
+            pass
+    if not n:
+        return []
+    polys = pc.Execute(pyclipper.CT_UNION, pyclipper.PFT_NONZERO, pyclipper.PFT_NONZERO)
+    if shrink > 0 and polys:            # pulled in a little so the edges shared with the next strip stay visible
+        co = pyclipper.PyclipperOffset()
+        co.AddPaths(polys, pyclipper.JT_ROUND, pyclipper.ET_CLOSEDPOLYGON)
+        polys = co.Execute(-shrink * SC)
+    return [[(x / SC, y / SC) for x, y in poly] for poly in polys]
+
+
 def wavegrid(rng, W, H, pal):
-    """3D wireframe surface with ripples, seen in perspective; fills the frame."""
+    """3D wireframe surface seen through a real camera: the horizon height, the viewing angle, the lens, the
+    camera height, the grid size and how far the surface runs all vary, so it can reach the horizon and fade
+    out, or end in a floating edge. The surface is drawn strip by strip from far to near, each strip painted
+    in the background color first, so ridges hide the lines behind them."""
     bg = _dark_bg(pal) if rng.random() < 0.85 else pal.bg
     c1, c2 = _bright(pal, bg, 2)
     doc = Doc(W, H, bg)
-    nu, nv = cells(rng.randint(64, 96), 20, 260), cells(rng.randint(26, 36), 8, 100)
-    amp = var(rng.uniform(0.35, 0.6))
-    mode = rng.choice(["ripple", "waves", "dunes"])
+    look = rng.choice(["grid", "grid", "grid", "rows", "rows", "dots"])
+    mode = rng.choice(["ripple", "waves", "dunes", "hills", "mountains", "swell"])
+    # ---- camera
+    fov = math.radians(rng.uniform(48, 82))
+    f = W / 2 / math.tan(fov / 2)
+    cx, cy = W / 2, H / 2
+    hy = H * rng.choice([rng.uniform(-0.25, 0.02), rng.uniform(0.05, 0.3), rng.uniform(0.05, 0.3), rng.uniform(0.3, 0.5)])
+    pitch = math.atan((cy - hy) / f)               # looking down: the horizon sits above the middle
+    cam_h = rng.uniform(1.5, 6.0)
+    reach = rng.choice(["horizon", "horizon", "far", "mid", "near"])
+    far = {"horizon": rng.uniform(60, 120), "far": rng.uniform(28, 50), "mid": rng.uniform(14, 26), "near": rng.uniform(7, 12)}[reach] * cam_h / 3
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    yaw = math.radians(rng.choice([0, 0, rng.uniform(-35, 35)]))          # camera turned to the side
+    roll = math.radians(rng.choice([0, 0, 0, rng.uniform(-12, 12)]))      # tilted horizon
+    cyw, syw, cr, sr = math.cos(yaw), math.sin(yaw), math.cos(roll), math.sin(roll)
+    def proj(x, d, zz):
+        """Screen point, or None behind the camera."""
+        x, d = x * cyw - d * syw, x * syw + d * cyw
+        Z = zz - cam_h
+        dc = d * cp - Z * sp
+        if dc < 0.05:
+            return None
+        up = d * sp + Z * cp
+        u, v = f * x / dc, -f * up / dc
+        return cx + u * cr - v * sr, cy + u * sr + v * cr
+    def depth(d, zz=0.0):
+        return d * cp - (zz - cam_h) * sp
+    def low(d):          # lowest point of a flat row across the frame
+        ys = []
+        for k in range(21):
+            q = proj((-1 + k / 10) * d * 2, d, 0)
+            if q and -W * 0.2 < q[0] < W * 1.2:
+                ys.append(q[1])
+        return min(ys) if ys else H * 2
+    # nearest row: just below the bottom edge (all along it, when the horizon is tilted)
+    d_near = 0.2
+    while low(d_near) > H * 1.12 and d_near < far * 0.5:
+        d_near *= 1.08
+    d_near /= 1.08 ** 2
+    # grid size: denser for a far-reaching surface so the near cells are not huge
+    def high(d):          # highest point of a flat row across the frame
+        ys = []
+        for k in range(21):
+            q = proj((-1 + k / 10) * d * 2, d, 0)
+            if q and -W * 0.2 < q[0] < W * 1.2:
+                ys.append(q[1])
+        return max(ys) if ys else -H
+    d_top = d_near
+    while d_top < far and high(d_top) > -H * 0.1:     # looking down: rows past the top edge are never seen
+        d_top *= 1.05
+    rows_target = {"grid": rng.randint(34, 60), "dots": rng.randint(30, 50), "rows": rng.randint(50, 90)}[look]
+    if d_top < far:                      # looking down: size the cells to what is on screen
+        far = d_top * 1.1
+        cell = (far - d_near) / cells(rows_target, 10, 200)
+    elif reach == "horizon":             # cells sized near the camera; they shrink toward the horizon by themselves
+        cell = max(d_near * rng.uniform(0.25, 0.6) * 40 / rows_target, (far - d_near) / 260)
+    else:
+        cell = (far - d_near) / cells(rows_target, 10, 200)
+    nrows = int((far - d_near) / cell)
+    # columns wide enough to fill the frame at the far edge
+    X = (W / 2 + W * 0.1) * depth(far) / f / max(0.5, cyw) + abs(syw) * far + abs(sr) * H * depth(far) / f
+    ncols = int(2 * X / cell)
+    if ncols > 180:          # very wide: thin out the columns (rows stay dense)
+        ccell = 2 * X / 180
+    else:
+        ccell = cell
+    ncols = int(2 * X / ccell)
+    # ---- surface
+    L = cell * rng.uniform(5, 14)                  # feature size
+    amp = var(rng.uniform(0.3, 0.8)) * cam_h
     ph = rng.uniform(0, 6)
-    horizon = H * rng.uniform(0.02, 0.12)
-    def z(u, v):
+    span = far - d_near
+    bumps = [(rng.uniform(-0.6, 0.6) * X, d_near + rng.uniform(0.15, 0.95) * span, L * rng.uniform(0.8, 1.8), rng.uniform(0.5, 1.0))
+             for _ in range(rng.randint(4, 9))]
+    rc = (rng.uniform(-0.2, 0.2) * X, d_near + span * rng.uniform(0.3, 0.6))
+    def z0(x, d):
         if mode == "ripple":
-            d = math.hypot((u - 0.5) * 1.77, (v - 0.7) * 1.4)
-            return amp * 0.4 * math.sin(d * 14 - ph) * math.exp(-d * 2.5)
+            r = math.hypot(x - rc[0], d - rc[1]) / L
+            return 0.6 * math.sin(r * 3.0 - ph) * math.exp(-r * 0.35)
         if mode == "waves":
-            return amp * 0.55 * math.sin(u * 14 + ph) * math.cos(v * 4 + ph * 0.5)
-        return amp * 0.7 * math.sin(u * 9 + v * 3 + ph) ** 2 - amp * 0.3
-    def proj(u, v):
-        depth = 1.0 + v * 2.6           # v = 0 near, 1 far
-        x = W / 2 + (u - 0.5) * W * 4.6 / depth   # wide enough that the far corners stay outside the frame
-        y = horizon + (1.0 - z(u, v) * (1 - v * 0.4)) * H * 0.95 / depth
-        return x, y
-    lw = min(W, H) * 0.0018
-    near = -int(nv * 0.25)   # rows in front of the camera plane so the near edge never shows
-    for j in range(near, nv + 1):
-        v = j / nv
-        pts = [proj(i / nu, v) for i in range(nu + 1)]
-        if min(y for _, y in pts) > H * 1.05:
+            return 0.6 * math.sin(x / L * 1.6 + ph) * math.cos(d / L * 0.9 + ph * 0.5)
+        if mode == "dunes":
+            return 0.9 * math.sin(x / L + d / L * 0.35 + ph) ** 2 - 0.4
+        if mode == "hills":
+            return sum(hh * math.exp(-((x - bx) ** 2 + (d - by) ** 2) / (2 * r * r)) for bx, by, r, hh in bumps) - 0.15
+        if mode == "mountains":
+            t = sum(hh * math.exp(-((x - bx) ** 2 + (d - by) ** 2 * 0.6) / (2 * r * r)) for bx, by, r, hh in bumps)
+            return 1.2 * t + 0.12 * t * math.sin(x / L * 7 + ph) * math.sin(d / L * 5) - 0.1
+        return 0.5 * math.sin(x / L * 0.8 + ph) * math.sin(d / L * 0.6 + ph * 0.7)
+    # keep the surface from turning edge-on to the camera: rows would pile up into a thick band there
+    flat = 1.0
+    js = list(range(0, nrows, max(1, nrows // 40)))
+    xs = [(-0.5 + i / 30) * 2 * X * 0.6 for i in range(31)]
+    for _ in range(14):
+        worst = 9.0
+        for j in js:
+            d0, d1 = d_near + j * cell, d_near + (j + 1) * cell
+            for x in xs:
+                za, zb = flat * amp * z0(x, d0), flat * amp * z0(x, d1)
+                A, B, A0, B0 = proj(x, d0, za), proj(x, d1, zb), proj(x, d0, 0), proj(x, d1, 0)
+                C, C0 = proj(x + ccell, d1, flat * amp * z0(x + ccell, d1)), proj(x + ccell, d1, 0)
+                if not (A and B and A0 and B0 and C and C0) or not (-W * 0.1 < A[0] < W * 1.1 and -H * 0.1 < A[1] < H * 1.1):
+                    continue
+                def across(P, Q, R):     # distance from P to the row through Q and R
+                    tx, ty = R[0] - Q[0], R[1] - Q[1]
+                    return abs((P[0] - Q[0]) * ty - (P[1] - Q[1]) * tx) / (math.hypot(tx, ty) or 1.0)
+                nominal = across(A0, B0, C0)
+                if nominal <= min(W, H) * 0.004:     # far away rows close up naturally (and fade out)
+                    continue
+                worst = min(worst, across(A, B, C) / nominal)
+        if __import__("os").environ.get("VS_DEBUG"):
+            print("  worst", round(worst, 3), round(flat, 2))
+        if worst >= 0.35:
+            break
+        flat *= 0.85
+    if __import__("os").environ.get("VS_DEBUG"):
+        print("wavegrid", mode, look, reach, "flat", round(flat, 2), "rows", nrows, "cols", ncols, "yaw", round(math.degrees(yaw)), "roll", round(math.degrees(roll)))
+    zf = lambda x, d: flat * amp * z0(x, d)      # noqa: E731
+    lw = min(W, H) * 0.0018 * rng.uniform(0.8, 1.3)
+    fade = reach == "horizon" or rng.random() < 0.4     # lines melt into the background far away
+    dref = depth(d_near + span * 0.1)
+    sub = 4
+    def row_pts(d):
+        n = ncols * sub
+        return [proj(-X + 2 * X * i / n, d, zf(-X + 2 * X * i / n, d)) for i in range(n + 1)]
+    def style(d):
+        t = (d - d_near) / span
+        col = mix(c1, c2, min(1.0, t * 1.3))
+        if fade:
+            col = mix(col, bg, max(0.0, (t - 0.35) / 0.65) ** 1.4 * 0.92)
+        w = lw * max(0.3, min(1.4, (dref / depth(d)) ** 0.5))
+        return col, w
+    rows = [row_pts(d_near + j * cell) for j in range(nrows + 1)]
+    def lines(pts):         # a row split where it goes behind the camera
+        out, cur = [], []
+        for q in pts:
+            if q is None:
+                if len(cur) > 1:
+                    out.append(cur)
+                cur = []
+            else:
+                cur.append(q)
+        if len(cur) > 1:
+            out.append(cur)
+        return out
+    def ys(pts):
+        return [q[1] for q in pts if q]
+    for j in range(nrows, 0, -1):           # strip between row j (far) and row j - 1 (near), far to near
+        fr, nr = rows[j], rows[j - 1]
+        yn, yf = ys(nr), ys(fr)
+        if not yn or not yf or (min(yn) > H * 1.05 and min(yf) > H * 1.05) or max(yn) < -H * 0.05:
             continue
-        doc.add("Grid", Shape(smooth_open(pts), stroke=mix(c1, c2, max(0.0, v)), width=lw * (1.3 - 0.6 * max(0.0, v)), cap="round"))
-    for i in range(nu + 1):
-        u = i / nu
-        pts = [proj(u, j / nv) for j in range(near, nv + 1)]
-        doc.add("Grid", Shape(smooth_open(pts), stroke=mix(c1, c2, 0.5), width=lw * 0.8, cap="round"))
-    return doc, _info("wavegrid", "3D Wave Grid Surface", ["3d wave", "wireframe", "grid surface", "ripple effect", "mesh"],
+        dj = d_near + (j - 1) * cell
+        col, w = style(dj)
+        if j == nrows:                       # the far edge: nothing behind it to hide
+            c0, w0 = style(d_near + j * cell)
+            for ln in lines(fr):
+                doc.add("Grid", Shape(polyline_path(ln), stroke=c0, width=w0, cap="round"))
+        quads = [(fr[i], fr[i + 1], nr[i + 1], nr[i]) for i in range(len(fr) - 1)
+                 if fr[i] and fr[i + 1] and nr[i] and nr[i + 1]]
+        for poly in _union_quads(quads, w * 0.55):
+            doc.add("Grid", Shape(polygon(poly), fill=bg))
+        if look == "grid":
+            seg = Path()
+            for i in range(0, ncols * sub + 1, sub):
+                x = -X + 2 * X * i / (ncols * sub)
+                pts = [proj(x, dj + cell * t / 4, zf(x, dj + cell * t / 4)) for t in range(5)]
+                if any(q is None for q in pts) or all(not (-W * 0.05 < px < W * 1.05) for px, _ in pts):
+                    continue
+                seg.M(*pts[0])
+                for p in pts[1:]:
+                    seg.L(*p)
+            if seg.cmds:
+                doc.add("Grid", Shape(seg, stroke=mix(col, c2, 0.3), width=w * 0.7, cap="round"))
+        if look == "dots":
+            dots = Path()
+            r = w * 1.5
+            for i in range(0, ncols * sub + 1, sub):
+                if not nr[i]:
+                    continue
+                x, y = nr[i]
+                if -r < x < W + r and -r < y < H + r:
+                    dots.extend(circle(x, y, r))
+            if dots.cmds:
+                doc.add("Grid", Shape(dots, fill=col))
+        else:
+            for ln in lines(nr):
+                doc.add("Grid", Shape(polyline_path(ln), stroke=col, width=w, cap="round"))
+    subj = {"grid": "3D Wave Grid Surface", "rows": "3D Wave Line Landscape", "dots": "3D Particle Dot Surface"}[look]
+    motifs = {"grid": ["3d wave", "wireframe", "grid surface", "perspective grid", "mesh"],
+              "rows": ["3d wave", "line landscape", "terrain lines", "sound wave", "flowing lines"],
+              "dots": ["3d dots", "particle surface", "dot grid", "digital wave", "point cloud"]}[look]
+    if mode in ("hills", "mountains"):
+        motifs = motifs + ["terrain", "mountains"]
+    if mode == "ripple":
+        motifs = motifs + ["ripple effect"]
+    return doc, _info("wavegrid", subj, motifs,
                       ["technology", "futuristic", "digital landscape", "data", "cyber", "abstract science"], [c1, c2], bg)
+
+
+def polyline_path(pts):
+    p = Path().M(*pts[0])
+    for x, y in pts[1:]:
+        p.L(x, y)
+    return p
 
 
 GENERATORS = {"wavegrid": wavegrid, "circuit": circuit, "network": network, "synthwave": synthwave, "datawave": datawave, "dotwave": dotwave}
