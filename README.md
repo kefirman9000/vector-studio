@@ -15,6 +15,9 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.33.2
+- **Snappier window**: the window stays responsive while designs are being made (background work now hands control back to the window far more often). Clicking designs in Review is instant even with hundreds on screen, since only that one tile is redrawn. New designs arriving during a batch no longer redraw the whole grid. Double-clicking to inspect no longer freezes the window, and resizing the preview is smoother.
+
 ## New in 1.33.1
 - **Pick the keepers instead of the rejects**: under the Make buttons on the Batch page, choose "When I pick, start with: none kept (I click the ones I want)". Review then opens with nothing selected: click the designs you want and they get a green ✓, while the rest stay dimmed. The app remembers your choice, and you can also switch it with "Click the ones I want" on the Review page. "Reject all" is now "Unselect all".
 

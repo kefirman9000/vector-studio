@@ -166,6 +166,8 @@ class App(SimpleMode, tk.Tk):
         self.title(APP_TITLE)
         self.geometry("1440x920")
         self.minsize(1180, 760)
+        # Designs are made in background threads; switching between threads more often keeps the window responsive while they work.
+        sys.setswitchinterval(0.001)
         self.ui = jobs._load("ui.json", {})
         self.dark = self.ui.get("theme", "dark") == "dark"
         self._theme()
@@ -175,7 +177,7 @@ class App(SimpleMode, tk.Tk):
         self.queue_pause = threading.Event()
         self.last_folder = self.ui.get("last_folder")
         self.cands = []
-        self.pick_mode = tk.StringVar(value=jobs._load("ui.json", {}).get("pick_mode", "reject"))
+        self.pick_mode = tk.StringVar(value=self.ui.get("pick_mode", "reject"))
         self.pick_mode.trace_add("write", lambda *a: self._pick_mode_changed())
         self._tile_photos = []
         self._photo = None
@@ -1077,7 +1079,7 @@ class App(SimpleMode, tk.Tk):
         ttk.Button(bar, text="⬇ Export this", command=self._export_current, style="Accent.TButton").pack(side="left", padx=4)
         self.canvas = tk.Canvas(f, bg=self.canvas_bg, highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
-        self.canvas.bind("<Configure>", lambda e: self._redraw_preview())
+        self.canvas.bind("<Configure>", lambda e: self._redraw_preview_soon())
         self.canvas.bind("<Button-1>", self._canvas_click)
         rh = ttk.Frame(f)
         rh.pack(fill="x", pady=(4, 0))
@@ -1886,7 +1888,13 @@ class App(SimpleMode, tk.Tk):
             self._show_meta(meta, f"{style} · {info['palette']} · seed {seed}")
             self._draw_history()
 
+    def _redraw_preview_soon(self):
+        if getattr(self, "_redraw_after", None):
+            self.after_cancel(self._redraw_after)
+        self._redraw_after = self.after(40, self._redraw_preview)
+
     def _redraw_preview(self):
+        self._redraw_after = None
         if self.mode == "grid":
             self._draw_variations()
         else:
@@ -2518,7 +2526,7 @@ class App(SimpleMode, tk.Tk):
         except queue.Empty:
             pass
         if new_cands:
-            self._draw_grid()
+            self._grid_add_new()
         if last_prev:
             self._show(last_prev[0])
             if last_prev[1]:
@@ -2545,49 +2553,30 @@ class App(SimpleMode, tk.Tk):
     def _draw_grid_soon(self):
         if getattr(self, "_grid_after", None):
             self.after_cancel(self._grid_after)
-        self._grid_after = self.after(60, self._draw_grid)
+        self._grid_after = self.after(60, self._grid_add_new)
 
     def _draw_grid(self):
+        """Redraw every tile (after a resize or a mode change). Clicks and new designs only redraw what changed."""
         self._grid_after = None
         cv = self.grid_cv
         cv.delete("all")
-        self._tile_photos = []
-        cols = self._cols()
-        for i, c in enumerate(self.cands):
-            x, y = 10 + (i % cols) * (TILE + 10), 10 + (i // cols) * (TILE + 10)
-            ph = c.get("_tile_ph")                 # made once per candidate, not on every redraw
-            if ph is None:
-                im = c["thumb"].copy()
-                im.thumbnail((TILE - 12, TILE - 12), Image.BILINEAR)
-                ph = c["_tile_ph"] = ImageTk.PhotoImage(im)
-            self._tile_photos.append(ph)
-            choose = self.pick_mode.get() == "keep"
-            if choose and not c["keep"]:                # picking keepers: unpicked tiles are just dimmed, not crossed out
-                dim = c.get("_tile_dim")
-                if dim is None:
-                    from PIL import ImageEnhance
-                    im = c["thumb"].copy().convert("RGB")
-                    im.thumbnail((TILE - 12, TILE - 12), Image.BILINEAR)
-                    dim = c["_tile_dim"] = ImageTk.PhotoImage(ImageEnhance.Brightness(im).enhance(0.45))
-                self._tile_photos.append(dim)
-                cv.create_rectangle(x, y, x + TILE, y + TILE, outline="#555555", width=2, fill="#2b2b2b")
-                cv.create_image(x + TILE // 2, y + TILE // 2, image=dim)
-            else:
-                col = KEEP if c["keep"] else DROP
-                cv.create_rectangle(x, y, x + TILE, y + TILE, outline=col, width=4, fill="#2b2b2b")
-                cv.create_image(x + TILE // 2, y + TILE // 2, image=ph)
-            if c["keep"] and choose:
-                cv.create_oval(x + 8, y + 8, x + 34, y + 34, fill=KEEP, outline="white", width=2)
-                cv.create_text(x + 21, y + 21, text="✓", fill="white", font=("Segoe UI", 12, "bold"))
-            if not c["keep"] and not choose:
-                cv.create_line(x + 8, y + 8, x + TILE - 8, y + TILE - 8, fill=DROP, width=3)
-                cv.create_line(x + TILE - 8, y + 8, x + 8, y + TILE - 8, fill=DROP, width=3)
-            cv.create_rectangle(x + 5, y + TILE - 23, x + 12 + 7 * len(c["style"]), y + TILE - 5, fill="#000000", outline="")
-            cv.create_text(x + 9, y + TILE - 8, anchor="sw", text=c["style"], fill="white", font=("Segoe UI", 8, "bold"))
-            if c.get("meta_override"):
-                cv.create_text(x + TILE - 8, y + 8, anchor="ne", text="✎", fill="#f5a524", font=("Segoe UI", 12, "bold"))
+        self._grid_cols = self._cols()
+        self._grid_n = 0
+        self._grid_add_new()
+
+    def _grid_add_new(self):
+        """Draw the tiles that are not on the grid yet (new designs arriving during a batch)."""
+        if getattr(self, "_grid_cols", None) != self._cols() or getattr(self, "_grid_n", 0) > len(self.cands):
+            return self._draw_grid()
+        for i in range(self._grid_n, len(self.cands)):
+            self._draw_tile(i)
+        self._grid_n = len(self.cands)
+        cols = self._grid_cols
         rows = (len(self.cands) + cols - 1) // cols
-        cv.configure(scrollregion=(0, 0, cols * (TILE + 10) + 10, rows * (TILE + 10) + 10))
+        self.grid_cv.configure(scrollregion=(0, 0, cols * (TILE + 10) + 10, rows * (TILE + 10) + 10))
+        self._grid_status()
+
+    def _grid_status(self):
         kept = sum(c["keep"] for c in self.cands)
         if self.cands:
             how = "Click the ones you want" if self.pick_mode.get() == "keep" else "Click the ones to throw out"
@@ -2595,6 +2584,50 @@ class App(SimpleMode, tk.Tk):
         busy = self.worker and self.worker.is_alive()
         self.export_btn["state"] = "normal" if kept and not busy else "disabled"
         self.export_btn.configure(text=f"Export kept ({kept})" if self.cands else "Export kept")
+
+    def _draw_tile(self, i):
+        cv = self.grid_cv
+        tag = f"t{i}"
+        cv.delete(tag)
+        c = self.cands[i]
+        cols = self._grid_cols
+        x, y = 10 + (i % cols) * (TILE + 10), 10 + (i // cols) * (TILE + 10)
+        ph = c.get("_tile_ph")                 # made once per candidate, not on every redraw
+        if ph is None:
+            im = c["thumb"].copy()
+            im.thumbnail((TILE - 12, TILE - 12), Image.BILINEAR)
+            ph = c["_tile_ph"] = ImageTk.PhotoImage(im)
+        choose = self.pick_mode.get() == "keep"
+        if choose and not c["keep"]:                # picking keepers: unpicked tiles are just dimmed, not crossed out
+            dim = c.get("_tile_dim")
+            if dim is None:
+                from PIL import ImageEnhance
+                im = c["thumb"].copy().convert("RGB")
+                im.thumbnail((TILE - 12, TILE - 12), Image.BILINEAR)
+                dim = c["_tile_dim"] = ImageTk.PhotoImage(ImageEnhance.Brightness(im).enhance(0.45))
+            cv.create_rectangle(x, y, x + TILE, y + TILE, outline="#555555", width=2, fill="#2b2b2b", tags=tag)
+            cv.create_image(x + TILE // 2, y + TILE // 2, image=dim, tags=tag)
+        else:
+            col = KEEP if c["keep"] else DROP
+            cv.create_rectangle(x, y, x + TILE, y + TILE, outline=col, width=4, fill="#2b2b2b", tags=tag)
+            cv.create_image(x + TILE // 2, y + TILE // 2, image=ph, tags=tag)
+        if c["keep"] and choose:
+            cv.create_oval(x + 8, y + 8, x + 34, y + 34, fill=KEEP, outline="white", width=2, tags=tag)
+            cv.create_text(x + 21, y + 21, text="✓", fill="white", font=("Segoe UI", 12, "bold"), tags=tag)
+        if not c["keep"] and not choose:
+            cv.create_line(x + 8, y + 8, x + TILE - 8, y + TILE - 8, fill=DROP, width=3, tags=tag)
+            cv.create_line(x + TILE - 8, y + 8, x + 8, y + TILE - 8, fill=DROP, width=3, tags=tag)
+        cv.create_rectangle(x + 5, y + TILE - 23, x + 12 + 7 * len(c["style"]), y + TILE - 5, fill="#000000", outline="", tags=tag)
+        cv.create_text(x + 9, y + TILE - 8, anchor="sw", text=c["style"], fill="white", font=("Segoe UI", 8, "bold"), tags=tag)
+        if c.get("meta_override"):
+            cv.create_text(x + TILE - 8, y + 8, anchor="ne", text="✎", fill="#f5a524", font=("Segoe UI", 12, "bold"), tags=tag)
+
+    def _grid_update(self, i):
+        """Redraw one tile after a click."""
+        if getattr(self, "_grid_cols", None) != self._cols() or i >= getattr(self, "_grid_n", 0):
+            return self._draw_grid()
+        self._draw_tile(i)
+        self._grid_status()
 
     def _hit(self, e):
         x, y = self.grid_cv.canvasx(e.x), self.grid_cv.canvasy(e.y)
@@ -2609,21 +2642,33 @@ class App(SimpleMode, tk.Tk):
         i = self._hit(e)
         if i is not None:
             self.cands[i]["keep"] = not self.cands[i]["keep"]
-            self._draw_grid()
+            self._grid_update(i)
 
     def _grid_inspect(self, e):
         i = self._hit(e)
         if i is None:
             return
-        self.cands[i]["keep"] = not self.cands[i]["keep"]
+        self.cands[i]["keep"] = not self.cands[i]["keep"]          # undo the single click that came first
+        self._grid_update(i)
         c = self.cands[i]
         kind, mod = batch.CATEGORIES[c["category"]]
-        doc, info, meta = batch.make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], c.get("params"))
-        self._draw_grid()
-        self.nb.select(self.tab_preview)
-        self.mode = "single"
-        self._show(render(doc, 1400))
-        self._show_meta(meta, f"Candidate {i + 1} · {c['style']} · {c['palette']} · seed {c['seed']}")
+        self.status.configure(text=f"Opening candidate {i + 1}…")
+
+        def work():                                                 # render off the main thread so the window stays responsive
+            try:
+                doc, info, meta = batch.make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], c.get("params"))
+                img = render(doc, 1400)
+            except Exception as e:
+                return self.after(0, lambda e=e: self._log(f"Could not open it: {e}"))
+
+            def done():
+                self.nb.select(self.tab_preview)
+                self.mode = "single"
+                self._show(img)
+                self._show_meta(meta, f"Candidate {i + 1} · {c['style']} · {c['palette']} · seed {c['seed']}")
+                self.status.configure(text="Ready")
+            self.after(0, done)
+        threading.Thread(target=work, daemon=True).start()
 
     def _grid_meta(self, e):
         i = self._hit(e)
@@ -2634,15 +2679,14 @@ class App(SimpleMode, tk.Tk):
 
         def save(m):
             c["meta_override"] = m
-            self._draw_grid()
+            self._grid_update(i)
         self._meta_editor(base, save)
 
     def _pick_mode_changed(self):
         mode = self.pick_mode.get()
-        data = jobs._load("ui.json", {})
-        data["pick_mode"] = mode
+        self.ui["pick_mode"] = mode
         try:
-            jobs._save("ui.json", data)
+            jobs._save("ui.json", self.ui)
         except OSError:
             pass
         if self.cands and not (self.worker and self.worker.is_alive()):
