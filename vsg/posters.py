@@ -28,38 +28,96 @@ def halftone(rng, W, H, pal):
     pen = Pen(doc)
     s = min(W, H)
     m = s * 0.06
-    shape = rng.choice(["circle", "sun", "wave"])
-    cx, cy = W / 2, H * 0.42
+    shape = rng.choice(["circle", "sun", "wave", "ring", "planet", "spiral", "spiral", "diagonal", "triangle", "burst", "split"])
+    top_text = rng.random() < 0.25
+    cx, cy = W / 2, H * (0.61 if top_text else 0.42)
     R = s * 0.38
     step = s * rng.choice([0.022, 0.028, 0.034])
     ang = rng.choice([0, math.pi / 4, math.pi / 12])
     ca, sa = math.cos(ang), math.sin(ang)
-    n = int(R * 2.4 / step)
-    for i in range(-n, n + 1):
-        for j in range(-n, n + 1):
-            x = cx + (i * ca - j * sa) * step
-            y = cy + (i * sa + j * ca) * step
-            if shape == "circle":
-                d = math.hypot(x - cx, y - cy) / R
-                if d > 1:
-                    continue
-                t = (y - (cy - R)) / (2 * R)
-            elif shape == "sun":
-                d = math.hypot(x - cx, y - cy) / R
-                if d > 1 or (y > cy and int((y - cy) / (R * 0.12)) % 2 == 1):
-                    continue
-                t = 1 - d
-            else:
-                if not (m < x < W - m and cy - R < y < cy + R):
-                    continue
-                t = 0.5 + 0.5 * math.sin((x - m) / (W - 2 * m) * math.pi * 2.2 + (y - cy) / R * 1.5)
-            r = step * 0.5 * (0.15 + 0.85 * t)
-            pen(circle(x, y, r), fill=ink)
+    square = rng.random() < 0.15 and shape != "spiral"
+    dot_r = lambda t: step * 0.5 * (0.15 + 0.85 * t)          # noqa: E731
+    def dot(x, y, r, col):
+        if square:
+            pen(rect(x - r * 0.9, y - r * 0.9, r * 1.8, r * 1.8), fill=col)
+        else:
+            pen(circle(x, y, r), fill=col)
+    def tone(x, y):
+        """0..1 dot size at (x, y), or None outside the shape."""
+        d = math.hypot(x - cx, y - cy) / R
+        if shape == "circle":
+            return None if d > 1 else (y - (cy - R)) / (2 * R)
+        if shape == "sun":
+            return None if d > 1 or (y > cy and int((y - cy) / (R * 0.12)) % 2 == 1) else 1 - d
+        if shape == "ring":
+            return None if d > 1 or d < 0.45 else 1 - abs(d - 0.72) / 0.28
+        if shape == "planet":               # a lit sphere: big dots on the shadow side
+            if d > 1:
+                return None
+            lx, ly = (x - cx) / R + 0.45, (y - cy) / R + 0.45
+            return min(1.0, max(0.0, math.hypot(lx, ly) / 1.5))
+        if shape == "diagonal":
+            if not (m < x < W - m and cy - R * 1.1 < y < cy + R * 1.1):
+                return None
+            u = ((x - cx) + (y - cy)) / (R * 1.6)
+            return None if abs(u) > 1 else 1 - abs(u)
+        if shape == "triangle":
+            if y > cy + R * 0.8 or y < cy - R:
+                return None
+            half = (y - (cy - R)) / (1.8 * R) * R * 1.1
+            if abs(x - cx) > half:
+                return None
+            return 1 - (y - (cy - R)) / (1.8 * R)
+        if shape == "burst":                # from a corner of the art area
+            if not (m < x < W - m and cy - R * 1.1 < y < cy + R * 1.1):
+                return None
+            dd = math.hypot(x - m, y - (cy + R * 1.1)) / (R * 2.4)
+            return None if dd > 1 else 1 - dd
+        if shape == "split":                # two dense bands with an empty stripe between them
+            if not (m < x < W - m and cy - R * 1.1 < y < cy + R * 1.1):
+                return None
+            u = ((x - cx) * 0.8 - (y - cy) * 0.5) / R
+            return max(0.0, min(1.0, abs(u) * 1.1 - 0.15)) if abs(u) < 1.3 else 1.0
+        if not (m < x < W - m and cy - R < y < cy + R):
+            return None
+        return 0.5 + 0.5 * math.sin((x - m) / (W - 2 * m) * math.pi * 2.2 + (y - cy) / R * 1.5)
+    if shape == "spiral":                   # sunflower spiral of dots growing toward one side
+        n = int((R / step) ** 2 * 2.6)
+        golden = math.pi * (3 - math.sqrt(5))
+        gx, gy = rng.uniform(-1, 1), rng.uniform(-1, 1)
+        for i in range(n):
+            rr = R * math.sqrt((i + 0.5) / n)
+            th = i * golden
+            x, y = cx + rr * math.cos(th), cy + rr * math.sin(th)
+            t = 0.5 + 0.5 * ((x - cx) * gx + (y - cy) * gy) / R / max(0.3, math.hypot(gx, gy))
+            pen(circle(x, y, step * 0.55 * (0.12 + 0.88 * max(0.0, min(1.0, t)))), fill=ink)
+    else:
+        n = int(R * 2.6 / step)
+        two = rng.random() < 0.25 and luminance(paper) > 0.2
+        layers = [(ink, 0.0)] + ([(ink2, 0.33)] if two else [])
+        for col, off in layers:
+            for i in range(-n, n + 1):
+                for j in range(-n, n + 1):
+                    x = cx + (i * ca - j * sa) * step + off * step
+                    y = cy + (i * sa + j * ca) * step + off * step
+                    t = tone(x, y)
+                    if t is None:
+                        continue
+                    if off:
+                        t = 1 - t
+                    dot(x, y, dot_r(max(0.0, min(1.0, t))), col)
     word = rng.choice(WORDS)
-    pen.text(word, W / 2, H * 0.82, s * 0.1, ink2, W - 2 * m, 2.2)
-    pen.text(rng.choice(SUBS), W / 2, H * 0.9, s * 0.028, ink if luminance(paper) > 0.2 else "#F4ECD8", W * 0.6, 1.5)
-    pen(Path().M(m, H * 0.94).L(W - m, H * 0.94), stroke=ink2, width=s * 0.003)
-    sw = {"circle": "Halftone Circle", "sun": "Halftone Sun", "wave": "Halftone Wave"}[shape]
+    if top_text:
+        pen(Path().M(m, H * 0.06).L(W - m, H * 0.06), stroke=ink2, width=s * 0.003)
+        pen.text(word, W / 2, H * 0.135, s * 0.1, ink2, W - 2 * m, 2.2)
+        pen.text(rng.choice(SUBS), W / 2, H * 0.245, s * 0.028, ink if luminance(paper) > 0.2 else "#F4ECD8", W * 0.6, 1.5)
+    else:
+        pen.text(word, W / 2, H * 0.82, s * 0.1, ink2, W - 2 * m, 2.2)
+        pen.text(rng.choice(SUBS), W / 2, H * 0.9, s * 0.028, ink if luminance(paper) > 0.2 else "#F4ECD8", W * 0.6, 1.5)
+        pen(Path().M(m, H * 0.94).L(W - m, H * 0.94), stroke=ink2, width=s * 0.003)
+    sw = {"circle": "Halftone Circle", "sun": "Halftone Sun", "wave": "Halftone Wave", "ring": "Halftone Ring", "planet": "Halftone Planet",
+          "spiral": "Dotted Spiral", "diagonal": "Halftone Diagonal", "triangle": "Halftone Triangle", "burst": "Halftone Burst",
+          "split": "Halftone Split"}[shape]
     cn = _cols_txt([ink, paper])
     full = (f"Retro {sw} Poster, {cn} Dot Pattern Design with Bold {word.title()} Headline, Vintage Pop Art Vector Print "
             f"for Flyers, Covers and Wall Art")
@@ -79,7 +137,7 @@ def swiss(rng, W, H, pal):
     m = s * 0.07
     cols = 6
     gw = (W - 2 * m) / cols
-    lay = rng.choice(["circles", "bars", "diagonal"])
+    lay = rng.choice(["circles", "bars", "diagonal", "blocks", "arcs", "stripes", "dotgrid", "rings"])
     if lay == "circles":
         R = gw * rng.uniform(1.6, 2.2)
         pen(circle(m + gw * 2, H * 0.36, R), fill=red)
@@ -89,15 +147,49 @@ def swiss(rng, W, H, pal):
         for k in range(cols):
             hh = H * rng.uniform(0.15, 0.5)
             pen(rect(m + gw * k + gw * 0.08, H * 0.62 - hh, gw * 0.84, hh), fill=red if k % 2 == 0 else blk)
-    else:
+    elif lay == "diagonal":
         for k in range(9):
             off = k * s * 0.06
             pen(Path().M(m - s * 0.2 + off, H * 0.6).L(m + s * 0.5 + off, H * 0.08), stroke=red if k % 3 else blk, width=s * 0.022)
         pen(rect(m, H * 0.6, W - 2 * m, s * 0.008), fill=blk)
+    elif lay == "blocks":
+        for k in range(rng.randint(3, 5)):
+            c0, c1_ = sorted(rng.sample(range(cols + 1), 2))
+            y0 = H * rng.uniform(0.08, 0.4)
+            hh = H * rng.uniform(0.08, 0.25)
+            pen(rect(m + gw * c0, y0, gw * max(1, c1_ - c0), min(hh, H * 0.62 - y0)), fill=[red, blk, mix(red, bg, 0.5)][k % 3])
+    elif lay == "arcs":          # a 3 x 2 grid of quarter circles, each turned its own way
+        cs = gw * 2
+        for i in range(3):
+            for j in range(2):
+                x, y = m + i * cs, H * 0.1 + j * cs
+                corner = rng.randrange(4)
+                ox, oy = [(x, y), (x + cs, y), (x + cs, y + cs), (x, y + cs)][corner]
+                a0 = [0.0, 0.5, 1.0, 1.5][corner] * math.pi
+                if rng.random() < 0.35:
+                    pen(rect(x, y, cs, cs), fill=mix(red, bg, 0.55))
+                pts = [(ox, oy)] + [(ox + cs * math.cos(a0 + q / 20 * math.pi / 2), oy + cs * math.sin(a0 + q / 20 * math.pi / 2)) for q in range(21)]
+                pen(polygon(pts), fill=red if (i + j) % 2 == 0 else blk)
+    elif lay == "stripes":
+        n = rng.randint(6, 10)
+        for k in range(n):
+            y = H * 0.08 + k * H * 0.5 / n
+            pen(rect(m + gw * rng.choice([0, 1, 2]), y, gw * rng.choice([3, 4, 5, 6]), H * 0.5 / n * 0.55), fill=red if k % 3 == 0 else blk)
+    elif lay == "dotgrid":
+        n = cols
+        for i in range(n):
+            for j in range(5):
+                rr = gw * 0.45 * (0.25 + 0.75 * abs(math.sin(i * 0.7 + j * 0.9)))
+                pen(circle(m + gw * (i + 0.5), H * 0.1 + j * gw * 1.0, rr), fill=red if (i + j) % 4 == 0 else blk)
+    else:   # concentric rings
+        cx_, cy_ = m + gw * 3, H * 0.34
+        for k in range(7, 0, -1):
+            pen(circle(cx_, cy_, gw * 0.41 * k), fill=red if k % 2 else bg)
+        pen(circle(cx_, cy_, gw * 0.25), fill=blk)
     for k in range(cols + 1):                              # thin grid lines
         pen(Path().M(m + gw * k, m).L(m + gw * k, H - m), stroke=mix(blk, bg, 0.88), width=s * 0.0012)
     big = str(rng.randint(10, 99)) if rng.random() < 0.5 else rng.choice(["NO 7", "VOL 3", "1968", "2027"])
-    pen.text(big, m + gw * 1.5, H * 0.73, s * 0.13, blk, gw * 3, 2.2)
+    pen.text(big, m + gw * 1.35, H * 0.73, s * 0.13, blk, gw * 2.5, 2.2)
     word = rng.choice(WORDS)
     pen.text(word, m + gw * 4.5, H * 0.71, s * 0.04, blk, gw * 2.8, 1.8)
     pen.text(rng.choice(SUBS), m + gw * 4.5, H * 0.75, s * 0.022, red, gw * 2.8, 1.4)
@@ -105,10 +197,12 @@ def swiss(rng, W, H, pal):
         ww = gw * (2.6 - 0.4 * (k % 2))
         pen(rect(m + gw * 3.1, H * 0.8 + k * s * 0.022, ww, s * 0.006), fill=mix(blk, bg, 0.6))
     pen(rect(m, H - m - s * 0.012, W - 2 * m, s * 0.004), fill=blk)
-    full = (f"Swiss Style Poster with {lay.title() if lay != 'diagonal' else 'Diagonal Lines'}, Minimal International Typographic "
+    lname = {"circles": "Circles", "bars": "Bars", "diagonal": "Diagonal Lines", "blocks": "Color Blocks", "arcs": "Quarter Circles",
+             "stripes": "Stripes", "dotgrid": "Dot Grid", "rings": "Concentric Rings"}[lay]
+    full = (f"Swiss Style Poster with {lname}, Minimal International Typographic "
             f"Grid Layout in {_cols_txt([red, bg])}, Modernist Vector Design for Exhibitions and Events")
     shorts = ["Swiss Style Grid Poster", "Swiss Style Poster", "Modernist Poster"]
-    desc = f"Swiss style modernist poster on a six-column grid with {lay}, a large number and the headline {word.lower()}."
+    desc = f"Swiss style modernist poster on a six-column grid with {lname.lower()}, a large number and the headline {word.lower()}."
     return doc, _info("swiss", "Swiss Style Poster", full, shorts, desc, [red, blk], bg,
                       ["swiss style", "bauhaus", "modernist", "grid", "typographic", "minimal", "geometric", "mid century"],
                       ["swiss style", "poster", "modernist"])
