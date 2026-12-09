@@ -2,7 +2,7 @@
 and grainy gradient posters. Short generic words as headlines."""
 import math
 
-from .core import Doc, Path, rect, circle, ellipse, polygon, star, smooth_closed, smooth_open, shade, mix, luminance
+from .core import Doc, Path, rect, circle, ellipse, polygon, star, smooth_closed, smooth_open, shade, mix, luminance, contrast
 from .brand import Pen, _cols_txt
 
 WORDS = ["GOOD VIBES", "STAY WILD", "NEW WAVE", "SUMMER", "FUTURE", "DREAM ON", "SOUND WAVES", "NIGHT DRIVE", "RETRO",
@@ -347,6 +347,303 @@ def grainy(rng, W, H, pal):
                       ["gradient", "poster", "grainy"])
 
 
+# ------------------------------------------------------------------ event posters with made-up acts
+_BAND_ADJ = ["Velvet", "Neon", "Paper", "Golden", "Silver", "Midnight", "Electric", "Lunar", "Wild", "Crystal", "Hollow", "Static",
+             "Copper", "Violet", "Northern", "Lazy", "Atomic", "Cosmic", "Wandering", "Quiet", "Saffron", "Tidal", "Amber", "Polar",
+             "Feral", "Hazy", "Rusty", "Sleepy", "Glass", "Marble"]
+_BAND_NOUN = ["Owls", "Harbor", "Satellites", "Tigers", "Echoes", "Lanterns", "Rivers", "Foxes", "Comets", "Machines", "Gardens",
+              "Parade", "Ghosts", "Pilots", "Waves", "Horses", "Mirrors", "Dunes", "Signals", "Orchard", "Moths", "Canyons",
+              "Lagoon", "Arcade", "Meadows", "Engines", "Herons", "Cassettes", "Valleys", "Sirens"]
+_FEST = ["Sunwave", "Echo Fields", "Golden Hour", "Night Bloom", "Wildwood", "Riverside Sound", "Neon Valley", "Moon Harbor",
+         "Summer Static", "Dune Days", "High Tide", "Lantern Lights", "Northern Lights", "Velvet Sky"]
+_MONTHS = ["JUNE", "JULY", "AUGUST", "SEPTEMBER", "MAY", "OCTOBER"]
+_VENUES = ["THE RIVERSIDE ARENA", "CITY PARK GROUNDS", "THE OLD MILL", "HARBOR STAGE", "THE GRAND HALL", "WAREHOUSE 9",
+           "SUNSET BEACH", "THE ROUNDHOUSE STAGE", "MAIN SQUARE", "THE VELVET ROOM"]
+
+
+def _band(rng, used):
+    """A made-up act name (never a real band on purpose)."""
+    for _ in range(40):
+        k = rng.random()
+        if k < 0.35:
+            n = f"THE {rng.choice(_BAND_ADJ)} {rng.choice(_BAND_NOUN)}"
+        elif k < 0.7:
+            n = f"{rng.choice(_BAND_ADJ)} {rng.choice(_BAND_NOUN)}"
+        elif k < 0.85:
+            n = f"{rng.choice(_BAND_NOUN)} & {rng.choice(_BAND_NOUN)}"
+        else:
+            n = f"{rng.choice(_BAND_ADJ)} {rng.choice(_BAND_ADJ)}"
+        n = n.upper()
+        if n not in used and len(n) <= 22:
+            used.add(n)
+            return n
+    return "THE " + rng.choice(_BAND_NOUN).upper()
+
+
+def _measure(t, h, role):
+    from . import lettering as Lt
+    return Lt.text(t, 0, 0, h, None, "#000000", 1.6, role=role)[1]
+
+
+def _row(pen, names, cx, cy, h, col, sep_col, maxw, role="body"):
+    """Names in one centered line with small dots between them, shrunk together to fit maxw."""
+    ws = [_measure(n, h, role) for n in names]
+    gap = h * 1.6
+    tot = sum(ws) + gap * (len(names) - 1)
+    k = min(1.0, maxw / tot) if tot else 1.0
+    x = cx - tot * k / 2
+    for i, (n, w) in enumerate(zip(names, ws)):
+        pen.text(n, x + w * k / 2, cy, h * k, col, w * k * 1.02, 1.6, role=role)
+        x += w * k
+        if i < len(names) - 1:
+            pen(circle(x + gap * k / 2, cy, h * k * 0.13), fill=sep_col)
+            x += gap * k
+
+
+def _poster_art(pen, rng, kind, W, H, x0, y0, x1, y1, cols, bg):
+    """The picture on an event poster, inside (x0, y0)-(x1, y1)."""
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    w, h = x1 - x0, y1 - y0
+    a, b, c = cols
+    if kind == "sunset":                  # a striped setting sun over the horizon
+        R = min(w, h) * 0.48
+        hy = cy + R * 0.35
+        pen(circle(cx, hy, R), fill=a)
+        n = 6
+        for k in range(n):
+            yy = hy - R * 0.05 + k * R * 0.22
+            pen(rect(cx - R * 1.1, yy, R * 2.2, R * 0.06 + k * R * 0.02), fill=bg)
+        pen(rect(x0 - W, hy + R * 0.02, w + 2 * W, R * 1.5), fill=bg)
+        for k in range(4):
+            pen(rect(cx - R * (1.3 - k * 0.15), hy + R * 0.12 + k * R * 0.13, R * 2 * (1.3 - k * 0.15), R * 0.05), fill=b)
+    elif kind == "rainbow":               # nested arcs
+        R = min(w / 2, h) * 0.95
+        base = y1
+        cl = [a, b, c, mix(a, b, 0.5), bg]
+        for k in range(5):
+            r = R * (1 - k * 0.17)
+            pts = [(cx + r * math.cos(math.pi + q / 40 * math.pi), base + r * math.sin(math.pi + q / 40 * math.pi)) for q in range(41)]
+            pen(polygon(pts), fill=cl[k])
+    elif kind == "rays":
+        n = rng.choice([16, 20, 24])
+        R = math.hypot(w, h)
+        ox, oy = cx, y1
+        for k in range(n):
+            if k % 2:
+                continue
+            a0, a1 = math.pi + k * math.pi / n, math.pi + (k + 1) * math.pi / n
+            pen(polygon([(ox, oy), (ox + R * math.cos(a0), oy + R * math.sin(a0)), (ox + R * math.cos(a1), oy + R * math.sin(a1))]), fill=mix(a, bg, 0.55))
+        pen(circle(ox, oy, min(w, h) * 0.32), fill=a)
+        pen(circle(ox, oy, min(w, h) * 0.22), fill=b)
+        pen(rect(x0 - W, oy, w + 2 * W, H), fill=bg)        # only the half above the line shows
+    elif kind == "halftone":
+        R = min(w, h) * 0.48
+        step = R / 14
+        n = 16
+        for i in range(-n, n + 1):
+            for j in range(-n, n + 1):
+                x, y = cx + i * step, cy + j * step
+                d = math.hypot(x - cx, y - cy) / R
+                if d <= 1:
+                    pen(circle(x, y, step * 0.5 * (0.15 + 0.85 * (1 - (y - cy + R) / (2 * R)))), fill=a)
+    elif kind == "mountains":
+        pen(circle(cx + w * 0.18, y0 + h * 0.35, min(w, h) * 0.16), fill=c)
+        for k, col in enumerate([mix(a, bg, 0.5), a, b]):
+            pts = [(x0 - w * 0.1, y1)]
+            nn = 5 + k
+            for i in range(nn + 1):
+                pts.append((x0 - w * 0.1 + (w * 1.2) * i / nn, y1 - h * (0.25 + 0.15 * k) * rng.uniform(0.6, 1.0) * (1.2 if i % 2 else 0.6)))
+            pts.append((x1 + w * 0.1, y1))
+            pen(polygon(pts), fill=col)
+    else:   # waves: stacked wavy bands
+        for k in range(6):
+            col = [a, b, c][k % 3]
+            yy = y0 + h * (0.2 + k * 0.14)
+            pts = [(x0 - w * 0.1 + w * 1.2 * q / 40, yy + h * 0.06 * math.sin(q / 40 * math.pi * 3 + k)) for q in range(41)]
+            pen(polygon(pts + [(x1 + w * 0.1, y1), (x0 - w * 0.1, y1)]), fill=col)
+
+
+def _event_colors(rng, pal):
+    looks = [("#1B1B3A", ["#FF6B6B", "#FFD166", "#06D6A0"], "#FFF4E0"), ("#F4ECD8", ["#E63946", "#F4A261", "#2A9D8F"], "#1D3557"),
+             ("#0B0B14", ["#FF2E88", "#7B2FF7", "#00E5FF"], "#F5F5F5"), ("#FFF1E0", ["#FF7B54", "#FFB26B", "#939B62"], "#3D2B1F"),
+             ("#13315C", ["#F4D35E", "#EE964B", "#F95738"], "#FAF0CA"), ("#2B2D42", ["#EF233C", "#EDF2F4", "#8D99AE"], "#EDF2F4"),
+             ("#FDF6EC", ["#264653", "#E9C46A", "#E76F51"], "#264653"), ("#101820", ["#FEE715", "#F97316", "#FB7185"], "#FEE715")]
+    if pal.colors and rng.random() < 0.3:
+        cs = sorted(pal.colors, key=luminance)
+        bg = shade(cs[0], -0.5) if luminance(cs[0]) < 0.4 else mix(cs[-1], "#FFFFFF", 0.8)
+        ink = "#F5F5F5" if luminance(bg) < 0.35 else "#1F1F1F"
+        return bg, (cs + cs)[:3], ink
+    return rng.choice(looks)
+
+
+def lineup(rng, W, H, pal):
+    """A music festival lineup poster: picture on top, festival name and dates, three headliners, then rows of
+    smaller made-up acts with dots between them, and the venue at the bottom."""
+    bg, cols, ink = _event_colors(rng, pal)
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    s = min(W, H)
+    m = s * 0.07
+    used = set()
+    art = rng.choice(["sunset", "rainbow", "rays", "halftone", "mountains", "waves"])
+    art_bottom = H * rng.uniform(0.36, 0.44)
+    _poster_art(pen, rng, art, W, H, m, m * 0.8, W - m, art_bottom, cols, bg)
+    fest = rng.choice(_FEST).upper()
+    suffix = rng.choice(["FESTIVAL", "FEST", "MUSIC FESTIVAL", "SOUND FESTIVAL"])
+    y = art_bottom + s * 0.07
+    pen.text(fest, W / 2, y, s * 0.085, cols[0] if contrast(cols[0], bg) > 2 else ink, W - 2 * m, 2.2, role="heading")
+    y += s * 0.088
+    pen.text(suffix, W / 2, y, s * 0.03, ink, W * 0.6, 1.6, role="body")
+    month, d0 = rng.choice(_MONTHS), rng.randint(3, 24)
+    y += s * 0.05
+    pen.text(f"{month} {d0} - {d0 + rng.randint(1, 3)} 2027", W / 2, y, s * 0.026, cols[1] if contrast(cols[1], bg) > 2 else ink, W * 0.7, 1.6, role="body")
+    y += s * 0.035
+    pen(rect(W / 2 - s * 0.15, y, s * 0.3, s * 0.004), fill=ink)
+    y += s * 0.06
+    heads = [_band(rng, used) for _ in range(3)]
+    hc = ink
+    if rng.random() < 0.5:                     # headliners stacked, one per line
+        for k, n in enumerate(heads):
+            pen.text(n, W / 2, y, s * (0.052 if k == 0 else 0.042), hc, W - 2 * m, 2.0, role="heading")
+            y += s * (0.07 if k == 0 else 0.06)
+    else:
+        _row(pen, heads, W / 2, y, s * 0.045, hc, cols[0], W - 2 * m, role="heading")
+        y += s * 0.075
+    rows_left = max(1, int((H - m * 2.2 - y) / (s * 0.05)))
+    for r_ in range(min(rows_left, rng.randint(2, 4))):
+        names = [_band(rng, used) for _ in range(rng.randint(3, 4))]
+        _row(pen, names, W / 2, y, s * (0.028 - r_ * 0.002), ink if r_ == 0 else mix(ink, bg, 0.2), cols[r_ % 3], W - 2 * m)
+        y += s * 0.05
+    pen.text(rng.choice(_VENUES), W / 2, H - m * 1.25, s * 0.024, cols[2] if contrast(cols[2], bg) > 2 else ink, W * 0.8, 1.6, role="body")
+    pen.text(rng.choice(["TICKETS ON SALE NOW", "EARLY BIRD TICKETS AVAILABLE", "ALL AGES WELCOME", "CAMPING AND DAY PASSES"]),
+             W / 2, H - m * 0.75, s * 0.016, mix(ink, bg, 0.3), W * 0.8, 1.4, role="body")
+    cn = _cols_txt([cols[0], bg])
+    full = (f"Music Festival Lineup Poster, {fest.title()} {suffix.title()} with Band Names and Dates, {cn} Retro Event Flyer "
+            f"Vector Template for Concerts and Summer Festivals")
+    shorts = ["Music Festival Lineup Poster", "Festival Lineup Poster", "Festival Poster"]
+    desc = f"Music festival lineup poster with a {art} picture, festival name, dates, headliners and rows of band names (all made up)."
+    return doc, _info("lineup", "Festival Lineup Poster", full, shorts, desc, cols, bg,
+                      ["festival", "lineup", "music festival", "concert", "band names", "event flyer", "live music", "summer festival", "gig"],
+                      ["festival poster", "lineup", "music"])
+
+
+def gig(rng, W, H, pal):
+    """A gig poster for one made-up band: big band name, special guests, date, venue and door times, over a bold
+    picture (vinyl record, halftone sun, rays, waves, mountains or a sunset)."""
+    bg, cols, ink = _event_colors(rng, pal)
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    s = min(W, H)
+    m = s * 0.07
+    used = set()
+    art = rng.choice(["vinyl", "vinyl", "halftone", "rays", "waves", "sunset", "mountains"])
+    top_name = rng.random() < 0.5
+    ax0, ay0, ax1, ay1 = m, H * (0.3 if top_name else 0.08), W - m, H * (0.68 if top_name else 0.52)
+    if art == "vinyl":
+        cx, cy, R = W / 2, (ay0 + ay1) / 2, min(ax1 - ax0, ay1 - ay0) * 0.48
+        pen(circle(cx, cy, R), fill="#111111" if luminance(bg) > 0.2 else "#000000")
+        for k in range(1, 9):
+            pen(circle(cx, cy, R * (0.42 + k * 0.065)), stroke=mix("#111111", "#FFFFFF", 0.18), width=s * 0.0015)
+        pen(circle(cx, cy, R * 0.34), fill=cols[0])
+        pen(circle(cx, cy, R * 0.03), fill=bg)
+        pen(polygon([(cx + R * 0.55 * math.cos(a), cy + R * 0.55 * math.sin(a)) for a in [-0.9 + q * 0.03 for q in range(11)]] +
+                    [(cx + R * 0.9 * math.cos(a), cy + R * 0.9 * math.sin(a)) for a in [-0.6 - q * 0.03 for q in range(11)]]),
+            fill=mix("#FFFFFF", "#111111", 0.75))
+    else:
+        _poster_art(pen, rng, art, W, H, ax0, ay0, ax1, ay1, cols, bg)
+    band = _band(rng, used)
+    hy = H * 0.16 if top_name else H * 0.62
+    pen.text(rng.choice(["LIVE", "IN CONCERT", "ONE NIGHT ONLY", "LIVE ON TOUR"]), W / 2, hy - s * 0.075, s * 0.026, cols[1] if contrast(cols[1], bg) > 2 else ink,
+             W * 0.6, 1.6, role="body")
+    pen.text(band, W / 2, hy, s * 0.1, ink, W - 2 * m, 2.4, role="heading")
+    y = (H * 0.75) if top_name else (H * 0.72)
+    pen.text("WITH SPECIAL GUESTS", W / 2, y, s * 0.02, mix(ink, bg, 0.3), W * 0.6, 1.4, role="body")
+    _row(pen, [_band(rng, used) for _ in range(2)], W / 2, y + s * 0.045, s * 0.032, ink, cols[0], W - 2 * m, role="body")
+    month = rng.choice(_MONTHS)
+    day = rng.randint(1, 28)
+    wk = rng.choice(["FRIDAY", "SATURDAY", "THURSDAY", "SUNDAY"])
+    bx = H * 0.86
+    pen(rect(m, bx - s * 0.05, W - 2 * m, s * 0.004), fill=ink)
+    pen.text(f"{wk} {month} {day}", W * 0.3, bx, s * 0.026, ink, W * 0.38, 1.6, role="body")
+    pen.text(rng.choice(_VENUES), W * 0.7, bx, s * 0.026, ink, W * 0.38, 1.6, role="body")
+    pen.text(f"DOORS {rng.choice([7, 8, 9])} PM", W * 0.3, bx + s * 0.045, s * 0.018, mix(ink, bg, 0.3), W * 0.38, 1.4, role="body")
+    pen.text(rng.choice(["TICKETS AT THE DOOR", "ALL AGES", "FREE ENTRY", "LIMITED TICKETS"]), W * 0.7, bx + s * 0.045, s * 0.018, mix(ink, bg, 0.3),
+             W * 0.38, 1.4, role="body")
+    cn = _cols_txt([cols[0], bg])
+    full = (f"Live Music Gig Poster with Band Name, Date and Venue, {cn} Retro Concert Flyer Vector Template for Bands, Bars and "
+            f"Music Events")
+    shorts = ["Live Music Gig Poster", "Concert Poster Template", "Gig Poster"]
+    desc = f"Concert poster for a made-up band with a {art} picture, special guests, date, venue and door times."
+    return doc, _info("gig", "Concert Gig Poster", full, shorts, desc, cols, bg,
+                      ["concert", "gig", "live music", "band", "event flyer", "tour poster", "music night", "vinyl" if art == "vinyl" else "retro"],
+                      ["concert poster", "gig", "music"])
+
+
+def club(rng, W, H, pal):
+    """A club night poster: neon shapes over a dark ground, the night's name, and DJ set times."""
+    bg = rng.choice(["#0B0B14", "#100720", "#05121B", "#111111"])
+    neon = rng.choice([["#FF2E88", "#00E5FF", "#FFE600"], ["#7CFF6B", "#FF4FD8", "#4D9DFF"], ["#FF6A00", "#FF0080", "#FFD300"],
+                       ["#00FFC6", "#7B61FF", "#FF5F5F"]])
+    ink = "#F5F5F5"
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    s = min(W, H)
+    m = s * 0.07
+    used = set()
+    art = rng.choice(["grid", "rings", "bars", "triangles"])
+    cx, cy = W / 2, H * 0.3
+    if art == "grid":                    # a perspective floor and a sun
+        hz = H * 0.36
+        pen(circle(cx, hz, s * 0.28), fill=neon[0])
+        for k in range(5):
+            pen(rect(cx - s * 0.3, hz - s * 0.04 - k * s * 0.05, s * 0.6, s * 0.012 + k * 0.003 * s), fill=bg)
+        pen(rect(0, hz, W, H * 0.22), fill=bg)
+        for k in range(-12, 13):
+            pen(Path().M(cx + k * s * 0.03, hz).L(cx + k * s * 0.35, hz + H * 0.22), stroke=neon[1], width=s * 0.002)
+        for k in range(8):
+            yy = hz + H * 0.22 * (k / 8) ** 1.8
+            pen(Path().M(0, yy).L(W, yy), stroke=neon[1], width=s * 0.002)
+    elif art == "rings":
+        for k in range(9, 0, -1):
+            pen(circle(cx, cy, s * 0.034 * k), stroke=neon[k % 3], width=s * 0.006)
+    elif art == "bars":                  # an equalizer
+        n = 21
+        for k in range(n):
+            hh = s * 0.35 * (0.2 + 0.8 * abs(math.sin(k * 0.6 + rng.uniform(0, 0.4)))) * rng.uniform(0.6, 1.0)
+            x = m + (W - 2 * m) * (k + 0.2) / n
+            seg = s * 0.018
+            nseg = int(hh / (seg * 1.4))
+            for j in range(nseg):
+                pen(rect(x, H * 0.48 - j * seg * 1.4, (W - 2 * m) / n * 0.6, seg), fill=neon[0] if j < nseg * 0.6 else (neon[2] if j < nseg * 0.85 else neon[1]))
+    else:
+        for k in range(6, 0, -1):
+            r = s * 0.05 * k
+            pts = [(cx + r * math.cos(-math.pi / 2 + i * math.tau / 3), cy + s * 0.05 + r * math.sin(-math.pi / 2 + i * math.tau / 3)) for i in range(3)]
+            pen(polygon(pts), stroke=neon[k % 3], width=s * 0.006)
+    night = rng.choice(["NIGHT SHIFT", "BASS CLUB", "AFTER DARK", "DEEP HOUSE", "NEON NIGHTS", "SUBSONIC", "PULSE", "MOONRISE"])
+    pen.text(night, W / 2, H * 0.58, s * 0.1, ink, W - 2 * m, 2.4, role="heading")
+    pen.text(rng.choice(["CLUB NIGHT", "ALL NIGHT LONG", "TECHNO AND HOUSE", "DJ SETS", "WAREHOUSE PARTY"]), W / 2, H * 0.66, s * 0.026,
+             neon[1], W * 0.6, 1.6, role="body")
+    y = H * 0.71
+    h0 = rng.choice([22, 21, 23])
+    for k in range(rng.randint(3, 5)):
+        t = f"{(h0 + k) % 24:02d}:00"
+        dj = ("DJ " if rng.random() < 0.5 else "") + _band(rng, used).replace("THE ", "")
+        pen.text(t, W * 0.24, y, s * 0.024, neon[k % 3], W * 0.2, 1.6, role="body")
+        w = min(_measure(dj, s * 0.03, "body"), W * 0.55)         # names left-aligned after the times
+        pen.text(dj, W * 0.34 + w / 2, y, s * 0.03, ink, W * 0.55, 1.6, role="body")
+        y += s * 0.055
+    pen.text(f"{rng.choice(['SATURDAY', 'FRIDAY'])} {rng.choice(_MONTHS)} {rng.randint(1, 28)}  {rng.choice(_VENUES)}", W / 2, H - m * 0.9,
+             s * 0.02, mix(ink, bg, 0.25), W * 0.85, 1.4, role="body")
+    full = (f"Club Night Poster with DJ Lineup and Set Times, Neon {art.title()} on Dark Background, Party Flyer Vector Template for "
+            f"Nightclubs, Raves and Music Events")
+    shorts = ["Club Night DJ Lineup Poster", "Club Night Poster", "Party Flyer"]
+    desc = f"Neon club night poster with {art} shapes, the night's name and DJ set times (all names made up)."
+    return doc, _info("club", "Club Night Poster", full, shorts, desc, neon, bg,
+                      ["club night", "dj", "party", "nightclub", "rave", "techno", "house music", "neon", "event flyer", "lineup"],
+                      ["party poster", "dj", "club"])
+
+
 STYLES = {"halftone": "Halftone dot poster", "swiss": "Swiss grid poster", "y2k": "Y2K chrome stars", "vaporwave": "Vaporwave sunset",
-          "grainy": "Grainy gradient"}
-GENERATORS = {"halftone": halftone, "swiss": swiss, "y2k": y2k, "vaporwave": vaporwave, "grainy": grainy}
+          "grainy": "Grainy gradient", "lineup": "Festival lineup poster", "gig": "Concert gig poster", "club": "Club night DJ poster"}
+GENERATORS = {"halftone": halftone, "swiss": swiss, "y2k": y2k, "vaporwave": vaporwave, "grainy": grainy, "lineup": lineup, "gig": gig, "club": club}
