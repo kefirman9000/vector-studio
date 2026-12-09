@@ -8,7 +8,7 @@ import random
 import re
 import shutil
 
-from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, labels, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, labels, zodiac, social, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render, EXPORT_SS
 
 CATEGORIES = {
@@ -52,6 +52,8 @@ CATEGORIES = {
     "Retro posters": ("calendar", posters),
     "Sports fields & plays": ("infographic", fields),
     "Packaging labels": ("ornament", labels),
+    "Zodiac & astrology": ("ornament", zodiac),
+    "Social media highlights": ("ornament", social),
 }
 
 # Every preset is 15-65 MP and inside Adobe's per-category side limits.
@@ -129,7 +131,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         if rp.trim:
             from .trim import trim_doc
             trim_doc(doc)
-        if rp.background != "palette" and kind_mod not in (icons, calendars, planners, maps, textures, cards, brand, fantasy, worksheets, wedding, posters, fields, labels) and doc.background \
+        if rp.background != "palette" and kind_mod not in (icons, calendars, planners, maps, textures, cards, brand, fantasy, worksheets, wedding, posters, fields, labels, zodiac, social) and doc.background \
                 and doc.background.upper() != pal.bg.upper():
             _force_background(doc, info, pal.bg)
         finish(doc, info, rp)
@@ -341,7 +343,8 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
       "folders": "batch" | "day" | "category"   where each batch folder goes
       "zip_sites": True            also zip each site's folder, ready to upload
       "kw_max": 49                 keywords per design (fewer = only the strongest)
-      "titles": "long" | "short"   long SEO titles or the short version"""
+      "titles": "long" | "short"   long SEO titles or the short version
+      "editable": True             also an SVG with real, editable text (for templates)"""
     from . import sites as S_
     cands = [c for c in cands if c.get("keep", True)]
     log = progress or (lambda *a, **k: None)
@@ -408,13 +411,19 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
 
     def write_files(doc, meta, base):
         """Extra formats chosen in Sites & output (PNG/JPG sizes, SVG, PDF, EPS) for other shops or your own use."""
-        if not (png_sizes or any(fm.get(k) for k in ("jpg", "svg", "pdf", "eps"))):
-            return
-        from .export import to_pdf, to_png
         def sub(name):
             d = os.path.join(files_dir, name)
             os.makedirs(d, exist_ok=True)
             return d
+        if fm.get("editable"):
+            from .export import to_svg_editable
+            ed = to_svg_editable(doc, meta)
+            if ed:
+                with open(os.path.join(sub("SVG editable text"), base + ".svg"), "w", encoding="utf-8") as fh:
+                    fh.write(ed)
+        if not (png_sizes or any(fm.get(k) for k in ("jpg", "svg", "pdf", "eps"))):
+            return
+        from .export import to_pdf, to_png
         for size in png_sizes:
             px = min(6000, max(doc.width, doc.height)) if size == "full" else int(size)
             to_png(doc, px, os.path.join(sub("PNG full size" if size == "full" else f"PNG {px}px"), base + ".png"))

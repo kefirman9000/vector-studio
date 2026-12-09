@@ -560,3 +560,8 @@ STYLES = {
 }
 GENERATORS = {"todo": todo, "grocery": grocery, "habit": habit, "meal": meal, "budget": budget, "weekly": weekly,
               "daily": daily, "reading": reading, "water": water, "workout": workout, "cleaning": cleaning}
+
+# kitchen printables live in their own module but belong to Planners & lists
+from .kitchen import STYLES as _KS, GENERATORS as _KG  # noqa: E402
+STYLES.update(_KS)
+GENERATORS.update(_KG)

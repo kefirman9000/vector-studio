@@ -2,7 +2,7 @@
 subtraction), mazes and count-and-write pages. Printable pages with a title band and a name line."""
 import math
 
-from .core import Doc, Path, rect, rounded_rect, circle, ellipse, polygon, star, regular_polygon, smooth_closed, shade, mix
+from .core import luminance, Doc, Path, rect, rounded_rect, circle, ellipse, polygon, star, regular_polygon, smooth_closed, shade, mix
 from .brand import Pen
 from .export import _flatten
 from . import lettering as L
@@ -12,13 +12,16 @@ GUIDE = "#9AA5B1"
 BRIGHT = ["#FF6B6B", "#FFB703", "#06D6A0", "#118AB2", "#8338EC", "#FB8500", "#EF476F", "#3A86FF"]
 
 
+PACK = {}      # set while building a printable pack so every page shares one look: {"style": ..., "acc": ...}
+
+
 def _page(rng, W, H, title, sub=None):
     doc = Doc(W, H, "#FFFFFF")
     pen = Pen(doc)
     s = min(W, H)
-    acc = rng.choice(BRIGHT)
+    acc = PACK.get("acc") or rng.choice(BRIGHT)
     m = s * 0.05
-    style = rng.choice(["band", "frame", "dots"])
+    style = PACK.get("style") or rng.choice(["band", "frame", "dots"])
     if style == "frame":
         pen(rounded_rect(m * 0.5, m * 0.5, W - m, H - m, s * 0.03), stroke=acc, width=s * 0.008)
     elif style == "dots":
@@ -97,10 +100,10 @@ def _info(style, subj, full, shorts, desc, tags, acc, must):
 
 
 # ------------------------------------------------------------------ letters
-def letter_tracing(rng, W, H, pal):
-    case = "LETTERS"
-    start = rng.randint(0, 21)
-    letters = [chr(65 + start + k) for k in range(rng.choice([4, 5]))]
+def letter_tracing(rng, W, H, pal, letters=None):
+    if not letters:
+        start = rng.randint(0, 21)
+        letters = [chr(65 + start + k) for k in range(rng.choice([4, 5]))]
     doc, pen, acc, y, m = _page(rng, W, H, "TRACE THE LETTERS", f"{letters[0]} TO {letters[-1]}")
     s = min(W, H)
     rows = len(letters)
@@ -114,7 +117,7 @@ def letter_tracing(rng, W, H, pal):
         x = m + s * 0.08
         pen.text(ch, x, top + lh / 2, lh, col, None, 1.9)
         step = lh * 1.0
-        x += step * 1.15
+        x += step * 1.35
         while x < W - m - step * 0.4:
             _dotted(pen, ch, x, top + lh / 2, lh, mix(INK, "#FFFFFF", 0.35), 1.9)
             x += step
@@ -158,10 +161,13 @@ def _thing(pen, kind, x, y, r, col):
 THINGS = ["apple", "star", "heart", "balloon", "fish", "flower"]
 
 
-def number_tracing(rng, W, H, pal):
+def number_tracing(rng, W, H, pal, nums=None):
     start = rng.choice([1, 1, 4, 6])
-    nums = list(range(start, start + rng.choice([4, 5])))
-    nums = [n for n in nums if n <= 10]
+    if not nums:
+        nums = list(range(start, start + rng.choice([4, 5])))
+        nums = [n for n in nums if n <= 10]
+    else:
+        start = nums[0]
     doc, pen, acc, y, m = _page(rng, W, H, "TRACE AND COUNT", f"NUMBERS {nums[0]} TO {nums[-1]}")
     s = min(W, H)
     rows = len(nums)
@@ -248,9 +254,9 @@ def shape_tracing(rng, W, H, pal):
 
 
 # ------------------------------------------------------------------ math
-def math_practice(rng, W, H, pal):
-    op = rng.choice(["+", "-", "mixed"])
-    top_n = rng.choice([10, 10, 20])
+def math_practice(rng, W, H, pal, op=None, top_n=None):
+    op = op or rng.choice(["+", "-", "mixed"])
+    top_n = top_n or rng.choice([10, 10, 20])
     title = {"+": "ADDITION", "-": "SUBTRACTION", "mixed": "ADD AND SUBTRACT"}[op]
     doc, pen, acc, y, m = _page(rng, W, H, title, f"NUMBERS UP TO {top_n}")
     s = min(W, H)
@@ -290,11 +296,11 @@ def math_practice(rng, W, H, pal):
 
 
 # ------------------------------------------------------------------ maze
-def maze(rng, W, H, pal):
+def maze(rng, W, H, pal, level=None):
     doc, pen, acc, y, m = _page(rng, W, H, "FIND THE WAY", rng.choice(["HELP THE BEE FIND THE FLOWER", "START AT THE ARROW",
                                                                         "CAN YOU REACH THE END"]))
     s = min(W, H)
-    level = rng.choice(["easy", "medium", "hard"])
+    level = level or rng.choice(["easy", "medium", "hard"])
     cols = {"easy": 9, "medium": 14, "hard": 20}[level]
     avail_w, avail_h = W - 2 * m - s * 0.08, H - y - m - s * 0.12
     cell = avail_w / cols
@@ -396,7 +402,95 @@ def count_and_write(rng, W, H, pal):
                       ["counting", "worksheet", "math"])
 
 
+# ------------------------------------------------------------------ alphabet posters and flashcards
+ABC_WORDS = {"A": ("APPLE", "m:apple"), "B": ("BOOK", "book"), "C": ("CAR", "car"), "D": ("DOOR", "door"), "E": ("EYE", "eye"),
+             "F": ("FLOWER", "flower"), "G": ("GIFT", "gift"), "H": ("HEART", "heart"), "I": ("ICE CREAM", "m:icecream"),
+             "K": ("KEY", "key"), "L": ("LEAF", "leaf"), "M": ("MOON", "moon"), "N": ("NOTE", "music"), "O": ("ORNAMENT", "m:ornament"),
+             "P": ("PIZZA", "pizza"), "R": ("ROCKET", "rocket"), "S": ("SUN", "sun"), "T": ("TREE", "tree"), "U": ("UMBRELLA", "umbrella"),
+             "V": ("VAN", "truck"), "W": ("WATERMELON", "m:watermelon")}
+FLASH_SETS = [list("ABCDEFGHI"), list("KLMNOP"), list("RSTUVW")]
+
+
+def abc_chart(rng, W, H, pal):
+    """Kids room alphabet poster: 26 colorful letter blocks."""
+    bg = rng.choice(["#FFFFFF", "#FFF8EC", "#F2F7FB", "#FDF2F6"])
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    s = min(W, H)
+    m = s * 0.05
+    top = m + s * 0.13
+    pen.text("ABC", W / 2, m + s * 0.05, s * 0.07, INK, W * 0.5, 2.4)
+    cols = 6 if W >= H else 5
+    rows = math.ceil(26 / cols)
+    gw, gh = (W - 2 * m) / cols, (H - top - m) / rows
+    shape = rng.choice(["rounded", "circle", "blob"])
+    pal_ = rng.choice([BRIGHT, ["#E07A5F", "#81B29A", "#F2CC8F", "#3D405B", "#A8DADC", "#E5989B"],
+                       ["#F4A261", "#2A9D8F", "#E9C46A", "#264653", "#E76F51", "#8AB17D"]])
+    for i in range(26):
+        ch = chr(65 + i)
+        row, colno = i // cols, i % cols
+        left = 26 - row * cols
+        shift = (cols - left) / 2 if left < cols else 0          # centre a short last row
+        cx, cy = m + gw * (colno + 0.5 + shift), top + gh * (row + 0.5)
+        r = min(gw, gh) * 0.43
+        col = pal_[i % len(pal_)]
+        if shape == "circle":
+            pen(circle(cx, cy, r), fill=col)
+        elif shape == "rounded":
+            pen(rounded_rect(cx - r, cy - r, 2 * r, 2 * r, r * 0.3), fill=col)
+        else:
+            pts = [(cx + r * (1 + 0.08 * math.sin(k * 1.7 + i)) * math.cos(k * math.pi / 6), cy + r * (1 + 0.08 * math.cos(k * 2.1 + i)) * math.sin(k * math.pi / 6)) for k in range(12)]
+            pen(smooth_closed(pts), fill=col)
+        pen.text(ch, cx, cy, r * 1.0, "#FFFFFF" if luminance(col) < 0.55 else INK, r * 1.5, 2.0)
+    sw = {"circle": "Circle", "rounded": "Rounded Square", "blob": "Organic Blob"}[shape]
+    full = (f"Alphabet Poster for Kids Room, Colorful ABC Chart with {sw} Letter Blocks A to Z, Printable Nursery and "
+            f"Classroom Wall Art in Vector")
+    shorts = ["Colorful Alphabet Poster for Kids Room", "Alphabet Poster", "ABC Poster"]
+    desc = f"Colorful A to Z alphabet poster with {sw.lower()} letter blocks, for a nursery, playroom or classroom wall."
+    return doc, _info("abc_chart", "Alphabet Poster", full, shorts, desc,
+                      ["alphabet", "abc", "alphabet poster", "nursery", "wall art", "classroom decor", "letters", "kids room", "playroom"],
+                      pal_[0], ["alphabet poster", "abc", "kids"])
+
+
+def abc_flashcards(rng, W, H, pal):
+    """Picture flashcards: a letter, a picture and the word."""
+    from .social import _icon
+    letters = rng.choice(FLASH_SETS)
+    bg = rng.choice(["#F7F4EF", "#EEF4F8", "#FFF7EC"])
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    s = min(W, H)
+    n = len(letters)
+    cols = 3 if n == 9 or W <= H else (6 if W > H * 1.6 else 3)
+    rows = math.ceil(n / cols)
+    m = s * 0.04
+    gw, gh = (W - 2 * m) / cols, (H - 2 * m) / rows
+    for i, ch in enumerate(letters):
+        word, ic = ABC_WORDS[ch]
+        x0, y0 = m + gw * (i % cols) + s * 0.01, m + gh * (i // cols) + s * 0.01
+        cw, chh = gw - s * 0.02, gh - s * 0.02
+        col = BRIGHT[i % len(BRIGHT)]
+        pen(rounded_rect(x0 + s * 0.004, y0 + s * 0.006, cw, chh, s * 0.02), fill=mix(col, "#000000", 0.25))
+        pen(rounded_rect(x0, y0, cw, chh, s * 0.02), fill="#FFFFFF")
+        pen(rounded_rect(x0, y0, cw, chh * 0.3, s * 0.02), fill=col)
+        pen(rect(x0, y0 + chh * 0.2, cw, chh * 0.1), fill=col)
+        u = min(cw, chh)
+        pen.text(ch, x0 + cw / 2, y0 + chh * 0.15, chh * 0.17, "#FFFFFF", cw * 0.5, 2.1)
+        _icon(pen, ic, x0 + cw / 2, y0 + chh * 0.57, u * 0.5, col, u * 0.026)
+        pen.text(word, x0 + cw / 2, y0 + chh * 0.88, chh * 0.07, INK, cw * 0.85, 1.8)
+    words = [ABC_WORDS[c][0].title() for c in letters]
+    full = (f"Alphabet Flashcards {letters[0]} to {letters[-1]}, Printable ABC Picture Cards with {', '.join(words[:3])} and More, "
+            f"Preschool Learning Vector Set")
+    shorts = [f"Alphabet Flashcards {letters[0]} to {letters[-1]}", "Alphabet Flashcards", "ABC Flashcards"]
+    desc = f"Printable alphabet picture flashcards {letters[0]} to {letters[-1]}: {', '.join(f'{c} for {w.lower()}' for c, w in zip(letters, words))}."
+    return doc, _info("abc_flashcards", "Alphabet Flashcards", full, shorts, desc,
+                      ["flashcards", "alphabet", "abc", "phonics", "picture cards", "letters", "vocabulary"] + [w.lower() for w in words[:5]],
+                      BRIGHT[0], ["alphabet flashcards", "flashcards", "abc"])
+
+
 STYLES = {"letter_tracing": "Letter tracing", "number_tracing": "Number tracing and counting", "shape_tracing": "Shape tracing",
-          "math_practice": "Addition and subtraction", "maze": "Mazes", "count_and_write": "Count and write"}
+          "math_practice": "Addition and subtraction", "maze": "Mazes", "count_and_write": "Count and write",
+          "abc_chart": "Alphabet poster (A to Z)", "abc_flashcards": "Alphabet picture flashcards"}
 GENERATORS = {"letter_tracing": letter_tracing, "number_tracing": number_tracing, "shape_tracing": shape_tracing,
-              "math_practice": math_practice, "maze": maze, "count_and_write": count_and_write}
+              "math_practice": math_practice, "maze": maze, "count_and_write": count_and_write,
+              "abc_chart": abc_chart, "abc_flashcards": abc_flashcards}

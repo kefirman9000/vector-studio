@@ -32,6 +32,28 @@ def path_d(path):
     return "".join(out)
 
 
+def to_svg_editable(doc, meta=None, font="Montserrat, 'Arial Rounded MT Bold', Arial, Helvetica, sans-serif"):
+    """An SVG where the words are real, editable text (for templates people fill in themselves), or None when the
+    design has no plain text lines. Letters drawn along curves stay as shapes."""
+    texts = getattr(doc, "texts", None)
+    if not texts:
+        return None
+    import copy as _copy
+    d2 = _copy.copy(doc)
+    ids = getattr(doc, "text_ids", set())
+    d2.layers = [(n, [sh for sh in shapes if id(sh) not in ids]) for n, shapes in doc.layers]
+    svg = to_svg(d2, meta)
+    rows = []
+    for t in texts:
+        fs = t["h"] / 0.72                       # cap height to font size for a typical sans serif
+        weight = 800 if t["stroke"] >= 2.0 else 700 if t["stroke"] >= 1.5 else 600 if t["stroke"] >= 1.25 else 500
+        rows.append(f'<text x="{t["cx"]:.2f}" y="{t["cy"] + t["h"] / 2:.2f}" font-family="{font}" font-size="{fs:.2f}" font-weight="{weight}" '
+                    f'fill="{t["col"]}" text-anchor="middle" textLength="{t["w"]:.2f}" '
+                    f'lengthAdjust="spacingAndGlyphs">{escape(t["s"].upper())}</text>')
+    group = '<g id="Text" inkscape:groupmode="layer" inkscape:label="Text">' + "".join(rows) + "</g>"
+    return svg.replace("</svg>", group + "</svg>")
+
+
 def to_svg(doc, meta=None):
     w, h = doc.width, doc.height
     title = escape(meta.get("title", "")) if meta else ""
@@ -194,9 +216,8 @@ def to_eps(doc, meta=None, embed_xmp=True):
     return "\n".join(o) + "\n"
 
 
-def to_pdf(doc, meta=None):
-    """A one-page vector PDF (PDF 1.4) of the artwork, same drawing model as the EPS."""
-    import zlib
+def _pdf_ops(doc):
+    """PDF drawing operators for the doc in its own coordinates (origin bottom left, 1 unit = 1 px)."""
     w, h = doc.width, doc.height
     H = float(h)
 
@@ -237,7 +258,14 @@ def to_pdf(doc, meta=None):
                 ops.append("S")
             else:
                 ops.append("n")
-    content = zlib.compress("\n".join(ops).encode("ascii"), 9)
+    return "\n".join(ops).encode("ascii")
+
+
+def to_pdf(doc, meta=None):
+    """A one-page vector PDF (PDF 1.4) of the artwork, same drawing model as the EPS."""
+    import zlib
+    w, h = doc.width, doc.height
+    content = zlib.compress(_pdf_ops(doc), 9)
     title = (meta or {}).get("title", "Vector artwork").replace("\\", "").replace("(", "[").replace(")", "]")
     title = title.encode("latin-1", "replace").decode("latin-1")
     objs = [
@@ -257,6 +285,45 @@ def to_pdf(doc, meta=None):
     for off in offsets:
         out += f"{off:010d} 00000 n \n".encode()
     out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R /Info 5 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return bytes(out)
+
+
+def to_pdf_pages(docs, page=(612, 792), margin=36, title="Printable pack", blank_backs=False):
+    """A multi-page vector PDF: each doc scaled to fit its page inside the margin (points; 72 per inch) and centred.
+    blank_backs puts an empty page after each one (one-sided printing, as coloring books use)."""
+    import zlib
+    pw, ph = page
+    contents = []
+    for doc in docs:
+        k = min((pw - 2 * margin) / doc.width, (ph - 2 * margin) / doc.height)
+        tx, ty = (pw - doc.width * k) / 2, (ph - doc.height * k) / 2
+        body = _pdf_ops(doc)
+        contents.append(f"q {_n(k)} 0 0 {_n(k)} {_n(tx)} {_n(ty)} cm\n".encode() + body + b"\nQ")
+        if blank_backs:
+            contents.append(b"")
+    title = title.replace("\\", "").replace("(", "[").replace(")", "]").encode("latin-1", "replace").decode("latin-1")
+    n = len(contents)
+    # objects: 1 catalog, 2 pages, 3 info, then (page, content) pairs
+    page_ids = [4 + 2 * i for i in range(n)]
+    objs = {1: b"<< /Type /Catalog /Pages 2 0 R >>",
+            2: f"<< /Type /Pages /Kids [{' '.join(f'{i} 0 R' for i in page_ids)}] /Count {n} >>".encode(),
+            3: f"<< /Title ({title}) /Creator ({APP_NAME}) /Producer ({APP_NAME}) >>".encode("latin-1")}
+    for i, c in enumerate(contents):
+        pid = page_ids[i]
+        z = zlib.compress(c, 9)
+        objs[pid] = f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {_n(pw)} {_n(ph)}] /Contents {pid + 1} 0 R /Resources << >> >>".encode()
+        objs[pid + 1] = f"<< /Length {len(z)} /Filter /FlateDecode >>\nstream\n".encode() + z + b"\nendstream"
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = {}
+    for i in sorted(objs):
+        offsets[i] = len(out)
+        out += f"{i} 0 obj\n".encode() + objs[i] + b"\nendobj\n"
+    xref = len(out)
+    top = max(objs)
+    out += f"xref\n0 {top + 1}\n0000000000 65535 f \n".encode()
+    for i in range(1, top + 1):
+        out += f"{offsets[i]:010d} 00000 n \n".encode()
+    out += f"trailer\n<< /Size {top + 1} /Root 1 0 R /Info 3 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
     return bytes(out)
 
 

@@ -39,8 +39,19 @@ class Pen:
         self.doc.add("Design", sh)
 
     def text(self, s, cx, cy, h, col, maxw=None, stroke=1.5):
-        shapes, w, _ = L.text(s, cx, cy, h, maxw, col, stroke)
+        shapes, w, hh = L.text(s, cx, cy, h, maxw, col, stroke)
+        texts = getattr(self.doc, "texts", None)
+        if texts is None:
+            texts = self.doc.texts = []
+        idx = len(texts)
+        natural = L.width(s.upper(), stroke) * h / 6.0
+        cap = h * min(1.0, w / natural) if natural else h        # text squeezed to fit maxw is smaller
+        texts.append({"s": s, "cx": cx, "cy": cy, "h": cap, "w": w, "col": col, "stroke": stroke})
+        ids = getattr(self.doc, "text_ids", None)
+        if ids is None:
+            ids = self.doc.text_ids = set()
         for sh in shapes:
+            ids.add(id(sh))                  # these shapes are drawn letters (left out of editable-text copies)
             self.add(sh)
         return w
 

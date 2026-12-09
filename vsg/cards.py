@@ -99,6 +99,18 @@ THEMES = {
                    motifs=["egg", "bunny", "tulip", "flower"],
                    words=["HAPPY EASTER", "EASTER", "HOPPY EASTER", "SPRING"],
                    tags=["easter", "easter eggs", "easter bunny", "spring holiday", "pastel", "egg hunt"]),
+    "st_patricks": dict(name="St Patrick's Day", bgs=["#1B5E20", "#2E7D32", "#E8F5E9", "#0B3D2E", "#FFF8E1"], acc=GOLD + ["#66BB6A"],
+                        motifs=["shamrock", "horseshoe", "rainbow", "coin"],
+                        words=["HAPPY ST PATRICKS DAY", "LUCKY", "GOOD LUCK", "SHAMROCK", "FEELING LUCKY"],
+                        tags=["st patricks day", "saint patrick", "shamrock", "lucky", "irish", "march 17", "clover"]),
+    "mothers_day": dict(name="Mother's Day", bgs=["#FCE4EC", "#FFF3E0", "#F3E5F5", "#FFEBEE", "#E8F5E9"], acc=["#EC407A", "#AB47BC", "#FF7043", "#D4AF37"],
+                        motifs=["flower", "tulip", "heart", "daisy", "blossom"],
+                        words=["HAPPY MOTHERS DAY", "LOVE YOU MOM", "BEST MOM EVER", "MOM", "THANK YOU MOM"],
+                        tags=["mothers day", "mom", "mother", "flowers", "may", "love", "family"]),
+    "graduation": dict(name="Graduation", bgs=["#14213D", "#111111", "#1B263B", "#F5F0E6", "#0B3D2E"], acc=GOLD + ["#FFFFFF"],
+                       motifs=["gradcap", "diploma", "star", "confetti"],
+                       words=["CONGRATS GRAD", "CLASS OF {y}", "CONGRATULATIONS", "YOU DID IT", "GRADUATE"],
+                       tags=["graduation", "graduate", "class of {y}", "congratulations", "grad party", "commencement", "diploma"]),
 }
 
 
@@ -111,7 +123,8 @@ def _theme_words(th, y):
 
 
 def card_set(rng, W, H, pal, theme=None):
-    key = theme or rng.choice(list(THEMES))
+    season = getattr(pal, "season", None)
+    key = theme or (season if season in THEMES else rng.choice(list(THEMES)))
     th = THEMES[key]
     y = cal_year()
     backdrop = rng.choice(["#EDEBE6", "#F4F1EC", "#E6E8EB", "#DAD7CD"])
@@ -494,11 +507,20 @@ def lunar_goat(rng, W, H, pal):
 STYLES = {"card_set": "Greeting card set (4 cards)", "card_christmas": "Christmas card set", "card_valentine": "Valentine card set",
           "card_lunar": "Lunar New Year card set", "card_spring": "Spring / Easter card set", "luxury_invite": "Luxury invitation (Art Deco, gold)",
           "deco_frames": "Art Deco frames and dividers", "glossy_hearts": "Glossy hearts on gradient", "flow_lines": "Flowing luminous lines",
-          "lunar_goat": "Year of the Goat (Lunar New Year)"}
+          "lunar_goat": "Year of the Goat (Lunar New Year)", "card_stpatricks": "St Patrick's Day card set",
+          "card_mothers": "Mother's Day card set", "card_graduation": "Graduation card set"}
+# styles that belong to one holiday (a holiday batch only uses the matching ones)
+SEASON_STYLES = {"card_christmas": ["christmas", "new_year", "winter"], "card_valentine": ["valentine"],
+                 "card_lunar": ["lunar_new_year"], "lunar_goat": ["lunar_new_year"], "card_spring": ["spring", "easter"],
+                 "card_stpatricks": ["st_patricks"], "card_mothers": ["mothers_day"], "card_graduation": ["graduation"],
+                 "glossy_hearts": ["valentine", "mothers_day"]}
 GENERATORS = {"card_set": card_set,
               "card_christmas": lambda rng, W, H, pal: card_set(rng, W, H, pal, rng.choice(["christmas", "new_year"])),
               "card_valentine": lambda rng, W, H, pal: card_set(rng, W, H, pal, "valentine"),
               "card_lunar": lambda rng, W, H, pal: card_set(rng, W, H, pal, "lunar_new_year"),
               "card_spring": lambda rng, W, H, pal: card_set(rng, W, H, pal, rng.choice(["spring", "easter"])),
               "luxury_invite": luxury_invite, "deco_frames": deco_frames, "glossy_hearts": glossy_hearts, "flow_lines": flow_lines,
-              "lunar_goat": lunar_goat}
+              "lunar_goat": lunar_goat,
+              "card_stpatricks": lambda rng, W, H, pal: card_set(rng, W, H, pal, "st_patricks"),
+              "card_mothers": lambda rng, W, H, pal: card_set(rng, W, H, pal, "mothers_day"),
+              "card_graduation": lambda rng, W, H, pal: card_set(rng, W, H, pal, "graduation")}

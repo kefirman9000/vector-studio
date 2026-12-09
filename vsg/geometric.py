@@ -157,8 +157,8 @@ def _mandala(pen, cx, cy, R, line_art, lw, cols, rng):
     return used, base
 
 
-def mandala(rng, W, H, pal):
-    line_art = rng.random() < 0.4
+def mandala(rng, W, H, pal, line_art=None):
+    line_art = rng.random() < 0.4 if line_art is None else line_art
     if line_art:
         bg, cols = "#FFFFFF", ["#FFFFFF"]
     else:

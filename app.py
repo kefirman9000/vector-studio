@@ -213,6 +213,7 @@ class App(SimpleMode, tk.Tk):
         self.f_pdf = tk.BooleanVar(value=f0.get("pdf", False))
         self.f_eps = tk.BooleanVar(value=f0.get("eps", False))
         self.f_pngc = tk.StringVar(value=f0.get("png_custom", ""))
+        self.f_edit = tk.BooleanVar(value=f0.get("editable", False))
         self.f_jpgq = tk.IntVar(value=int(f0.get("jpg_q", 92)))
         self.f_naming = tk.StringVar(value=NAMING.get(f0.get("naming", "code"), NAMING["code"]))
         self.f_prefix = tk.StringVar(value=f0.get("prefix", "design"))
@@ -373,8 +374,9 @@ class App(SimpleMode, tk.Tk):
                   style="Hint.TLabel", wraplength=420).grid(row=2, column=0, columnspan=2, sticky="w", padx=2)
         ttk.Button(acts, text="🗂 Do it later (queue)", command=self._add_job).grid(row=3, column=0, sticky="ew", padx=2, pady=2)
         ttk.Button(acts, text="🎲 Totally random batch…", command=self._random_batch).grid(row=3, column=1, sticky="ew", padx=2, pady=2)
+        ttk.Button(acts, text="📚 Printable PDF pack…", command=self._pdf_pack).grid(row=4, column=0, columnspan=2, sticky="ew", padx=2, pady=2)
         pr = ttk.Frame(acts)
-        pr.grid(row=4, column=0, columnspan=2, sticky="w", padx=2)
+        pr.grid(row=5, column=0, columnspan=2, sticky="w", padx=2)
         ttk.Button(pr, text="Preview", command=self._preview).pack(side="left")
         ttk.Checkbutton(pr, text="Live", variable=self.auto_prev).pack(side="left", padx=6)
         lslot = Slot(left, width=440)
@@ -459,6 +461,10 @@ class App(SimpleMode, tk.Tk):
             "🧪 Batch: go through steps 1 to 5 (what, how many, size, look, where it's saved). The box at the top says in plain "
             "words what will happen. Then press 'Make, then let me pick' (you choose the keepers in Review), 'Make and save "
             "them all now' (straight to your folder) or 'Do it later' (queue). 🎲 Totally random batch randomizes everything.\n\n"
+            "📚 Printable PDF pack (Batch page): one PDF with many matching pages: alphabet tracing A to Z, numbers and counting, "
+            "math practice, mazes easy to hard, a preschool mix, or a mandala coloring book, on Letter or A4, with a cover and a "
+            "preview image for your listing. 🗓 Holiday packs: one click makes a batch for Valentine's Day, Lunar New Year, "
+            "St Patrick's Day, Easter, Mother's Day or graduation.\n\n"
             "📦 Sites & output: quick setups (Adobe only, all 7 sites, stock + Etsy files, just image files), extra PNG/JPG/SVG/PDF "
             "sizes, file names (short code, from the title, or your own prefix), folders by batch, day or category, zipped site "
             "folders, short or long titles, keywords per design and JPG quality.\n\n"
@@ -543,6 +549,7 @@ class App(SimpleMode, tk.Tk):
         scb = ttk.Combobox(g, textvariable=self.season, values=[NO_SEASON] + list(SEASON_LABELS), state="readonly")
         scb.grid(row=1, column=1, sticky="ew", padx=(8, 0))
         scb.bind("<<ComboboxSelected>>", lambda e: self._on_season())
+        ttk.Button(f, text="🗓 Holiday packs…", command=self._holiday_pack).pack(anchor="w", pady=(6, 0))
         ttk.Checkbutton(f, text="🎲 Mix it up (vary detail and layout)", variable=self.mix_it_up,
                         command=lambda: (self.ui.__setitem__("mix_it_up", self.mix_it_up.get()), self._batch_summary())).pack(anchor="w", pady=(4, 0))
 
@@ -693,7 +700,7 @@ class App(SimpleMode, tk.Tk):
             extra.append("PNG")
         if fm.get("jpg"):
             extra.append("JPG")
-        extra += [k.upper() for k in ("svg", "pdf", "eps") if fm.get(k)]
+        extra += [k.upper() for k in ("svg", "pdf", "eps") if fm.get(k)] + (["editable-text SVG"] if fm.get("editable") else [])
         self.sum_lbl.configure(text=f"Makes {n} design{'s' if n != 1 else ''} {what}, {size}, {cols}, {hol_txt}"
                                     f"{', mixed up' if self.mix_it_up.get() else ''}.")
         site_txt = ", ".join(sites) if sites else "no site ticked (Adobe Stock will be used)"
@@ -954,6 +961,8 @@ class App(SimpleMode, tk.Tk):
         ttk.Label(r, text="Other PNG sizes").pack(side="left")
         ttk.Entry(r, textvariable=self.f_pngc, width=16).pack(side="left", padx=6)
         ttk.Label(r, text="px, e.g. 1500, 3000", style="Hint.TLabel").pack(side="left")
+        ttk.Checkbutton(f, text="✏ Editable text copies (SVG with real text, for templates buyers type their own names into)",
+                        variable=self.f_edit, command=self._formats_changed).pack(anchor="w", pady=(4, 0))
         ttk.Label(f, text="Full = the artwork's own size (up to 6000 px). Saved in the batch's 'files' folder, one folder per format. "
                           "Icons and stickers become transparent PNGs.",
                   style="Hint.TLabel", wraplength=560).pack(anchor="w")
@@ -1322,7 +1331,8 @@ class App(SimpleMode, tk.Tk):
                 "png_custom": self.f_pngc.get().strip(), "jpg_q": max(60, min(100, jq)),
                 "naming": key(NAMING, self.f_naming.get(), "code"), "prefix": self.f_prefix.get().strip() or "design",
                 "folders": key(FOLDERS, self.f_folders.get(), "batch"), "zip_sites": self.f_zip.get(),
-                "kw_max": max(10, min(49, kw)), "titles": key(TITLES, self.f_titles.get(), "long")}
+                "kw_max": max(10, min(49, kw)), "titles": key(TITLES, self.f_titles.get(), "long"),
+                "editable": self.f_edit.get()}
 
     def _save_formats(self):
         self._fmt_after = None
@@ -1347,9 +1357,10 @@ class App(SimpleMode, tk.Tk):
         sites = {"adobe": ["adobe"], "all": list(SITES.SITE_ORDER), "etsy": ["adobe", "shutterstock"], "files": ["adobe"]}[which]
         for k, v in self.site_vars.items():
             v.set(k in sites)
-        for v in list(self.f_png.values()) + list(self.f_jpg.values()) + [self.f_svg, self.f_pdf, self.f_eps]:
+        for v in list(self.f_png.values()) + list(self.f_jpg.values()) + [self.f_svg, self.f_pdf, self.f_eps, self.f_edit]:
             v.set(False)
         if which == "etsy":
+            self.f_edit.set(True)
             self.f_png["full"].set(True)
             self.f_jpg[2000].set(True)
             self.f_pdf.set(True)
@@ -1362,7 +1373,7 @@ class App(SimpleMode, tk.Tk):
         self._save_formats()
         self._batch_summary()
         self._log({"adobe": "Set up for Adobe Stock only.", "all": "Set up for all 7 stock sites.",
-                   "etsy": "Set up for Adobe Stock and Shutterstock, plus full-size PNG, 2000 px JPG and PDF for Etsy.",
+                   "etsy": "Set up for Adobe Stock and Shutterstock, plus full-size PNG, 2000 px JPG, PDF and editable-text SVG for Etsy.",
                    "files": "Set up for image files: PNG, JPG, SVG and PDF in the 'files' folder."}[which])
 
     def apply_settings(self, s):
@@ -1401,6 +1412,7 @@ class App(SimpleMode, tk.Tk):
             self.f_naming.set(NAMING.get(fm.get("naming", "code"), NAMING["code"])); self.f_prefix.set(fm.get("prefix", "design"))
             self.f_folders.set(FOLDERS.get(fm.get("folders", "batch"), FOLDERS["batch"])); self.f_zip.set(fm.get("zip_sites", False))
             self.f_kw.set(fm.get("kw_max", 49)); self.f_titles.set(TITLES.get(fm.get("titles", "long"), TITLES["long"]))
+            self.f_edit.set(fm.get("editable", False))
         if s.get("out"):
             self.out.set(s["out"])
         self.seed.set(str(s["seed"]) if s.get("seed") else "")
@@ -1932,7 +1944,8 @@ class App(SimpleMode, tk.Tk):
         groups = {"Business": ["Finance & business", "Tech & digital", "Cybersecurity", "AI & futuristic", "Infographic elements",
                                "Icon sets", "Isometric", "Emblems & certificates"],
                   "Print & seasonal": ["Calendars", "Planners & lists", "Cards & invitations", "Seamless patterns", "Wedding stationery",
-                                       "Kids worksheets", "Packaging labels", "Retro posters", "Mandalas & geometric",
+                                       "Kids worksheets", "Packaging labels", "Retro posters", "Mandalas & geometric", "Zodiac & astrology",
+                                       "Social media highlights",
                                        "Collections & stickers", "Badges, frames, dividers"]}
         ttk.Button(pr, text="Even", command=lambda: set_all(1)).pack(side="left")
         ttk.Button(pr, text="None", command=lambda: set_all(0)).pack(side="left", padx=4)
@@ -1958,6 +1971,139 @@ class App(SimpleMode, tk.Tk):
                 after()
         ttk.Button(br, text="Save mix", style="Accent.TButton", command=save).pack(side="right")
         ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right", padx=6)
+
+    def _pdf_pack(self):
+        """Multi-page printable PDFs: worksheet packs and mandala coloring books."""
+        from vsg import packs
+        win = tk.Toplevel(self)
+        win.title("Printable PDF pack")
+        win.transient(self)
+        win.resizable(False, False)
+        f = ttk.Frame(win, padding=16)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text="📚 Printable PDF pack", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(f, text="One print-ready PDF with many matching pages, to sell as a pack (Etsy, Teachers Pay Teachers) or as "
+                          "a book interior (KDP). A preview image of the pages is saved next to it for your listing.",
+                  wraplength=460, style="Hint.TLabel").pack(anchor="w", pady=(4, 10))
+        kind = tk.StringVar(value=self.ui.get("pack_kind", "alphabet"))
+        for key, (name, what) in packs.PACKS.items():
+            r = ttk.Frame(f)
+            r.pack(fill="x", pady=1)
+            ttk.Radiobutton(r, text=name, variable=kind, value=key).pack(side="left")
+            ttk.Label(r, text=what, style="Hint.TLabel").pack(side="right")
+        g = ttk.Frame(f)
+        g.pack(fill="x", pady=(10, 0))
+        ttk.Label(g, text="Pages").grid(row=0, column=0, sticky="w")
+        pages = tk.IntVar(value=int(self.ui.get("pack_pages", 12)))
+        ttk.Spinbox(g, from_=4, to=120, textvariable=pages, width=6).grid(row=0, column=1, sticky="w", padx=8)
+        ttk.Label(g, text="(the alphabet pack always covers A to Z)", style="Hint.TLabel").grid(row=0, column=2, sticky="w")
+        ttk.Label(g, text="Paper").grid(row=1, column=0, sticky="w", pady=(4, 0))
+        paper = tk.StringVar(value=self.ui.get("pack_paper", "letter"))
+        pr = ttk.Frame(g)
+        pr.grid(row=1, column=1, columnspan=2, sticky="w", padx=8, pady=(4, 0))
+        for key, (lab, _pt, _px) in packs.PAPER.items():
+            ttk.Radiobutton(pr, text=lab, variable=paper, value=key).pack(side="left", padx=(0, 10))
+        cover = tk.BooleanVar(value=True)
+        belongs = tk.BooleanVar(value=True)
+        backs = tk.BooleanVar(value=self.ui.get("pack_backs", True))
+        ttk.Checkbutton(f, text="Cover page", variable=cover).pack(anchor="w", pady=(8, 0))
+        ttk.Checkbutton(f, text="'This book belongs to' page", variable=belongs).pack(anchor="w")
+        ttk.Checkbutton(f, text="Blank page behind each coloring page (one-sided, so markers don't bleed through)",
+                        variable=backs).pack(anchor="w")
+        br = ttk.Frame(f)
+        br.pack(fill="x", pady=(14, 0))
+
+        def go():
+            try:
+                n = max(4, min(120, int(pages.get())))
+            except (tk.TclError, ValueError):
+                return
+            k = kind.get()
+            self.ui.update(pack_kind=k, pack_pages=n, pack_paper=paper.get(), pack_backs=backs.get())
+            jobs._save("ui.json", self.ui)
+            out = self.out.get().strip() or default_out()
+            win.destroy()
+            self._log(f"Making a {packs.PACKS[k][0].lower()} PDF ({n} pages)...")
+
+            def work():
+                pdf, png, total = packs.build(k, n, paper.get(), cover.get(), belongs.get(), backs.get(), out_root=out,
+                                              progress=self._progress)
+                return {"pdf": pdf, "png": png, "total": total}
+
+            def done(res):
+                self._log(f"Saved a {res['total']}-page PDF: {res['pdf']}  (listing preview: {os.path.basename(res['png'])})")
+                if self.open_done.get():
+                    self._open_path(os.path.dirname(res["pdf"]))
+            self._run_bg_simple(work, done)
+        ttk.Button(br, text="Make the PDF", style="Accent.TButton", command=go).pack(side="right")
+        ttk.Button(br, text="Cancel", command=win.destroy).pack(side="left")
+
+    def _run_bg_simple(self, work, done):
+        """Run work() in a thread and call done(result) on the UI thread."""
+        import threading
+
+        def run():
+            try:
+                res = work()
+                self.after(0, lambda: done(res))
+            except Exception as e:
+                self.after(0, lambda e=e: self._log(f"Could not make it: {e}"))
+        threading.Thread(target=run, daemon=True).start()
+
+    def _holiday_pack(self):
+        """One click: a batch for an upcoming holiday across the categories that suit it."""
+        win = tk.Toplevel(self)
+        win.title("Holiday packs")
+        win.transient(self)
+        win.resizable(False, False)
+        f = ttk.Frame(win, padding=16)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text="🗓 Holiday packs", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(f, text="Pick a holiday: the pack mixes cards, patterns, backgrounds, banners and more, all for that holiday. "
+                          "Stock sites want seasonal designs 6 to 8 weeks early.", wraplength=440, style="Hint.TLabel").pack(anchor="w", pady=(4, 10))
+        pick = tk.StringVar(value=next(iter(batch.HOLIDAY_PACKS)))
+        for key, (name, when, cats) in batch.HOLIDAY_PACKS.items():
+            r = ttk.Frame(f)
+            r.pack(fill="x", pady=1)
+            ttk.Radiobutton(r, text=name, variable=pick, value=key).pack(side="left")
+            ttk.Label(r, text=when, style="Hint.TLabel").pack(side="right")
+        n = tk.IntVar(value=int(self.ui.get("pack_n", 30)))
+        row = ttk.Frame(f)
+        row.pack(anchor="w", pady=(10, 0))
+        ttk.Label(row, text="How many").pack(side="left")
+        ttk.Spinbox(row, from_=5, to=500, textvariable=n, width=6).pack(side="left", padx=8)
+        br = ttk.Frame(f)
+        br.pack(fill="x", pady=(14, 0))
+
+        def go(review):
+            try:
+                k = max(1, int(n.get()))
+            except (tk.TclError, ValueError):
+                return
+            self.ui["pack_n"] = k
+            key = pick.get()
+            name, _w, cats = batch.HOLIDAY_PACKS[key]
+            win.destroy()
+            s = self.settings()
+            os.makedirs(s["out"], exist_ok=True)
+            rp = params.RenderParams()
+            self.pb["maximum"], self.pb["value"] = k, 0
+            if review:
+                self.cands = []
+                self._draw_grid()
+                self.nb.select(self.tab_review)
+                self._log(f"Making {k} {name} candidates...")
+                self._run_bg(lambda: batch.plan_mixed(k, s["mood"], key, None, s["dedupe"], s["out"], self._progress,
+                                                      self.stop_flag.is_set, rp=rp, mix=True, cats=cats), "Making candidates...")
+                self._pending_export = s
+            else:
+                self._log(f"Making a {name} pack of {k}...")
+                self._run_bg(lambda: batch.run_mixed(k, s["mood"], s["fmt"], s["out"], s["embed"], None, self._progress,
+                                                     self.stop_flag.is_set, s["dedupe"], key, s["sites"], rp, s["split_icons"],
+                                                     False, s["formats"], True, cats), "Generating...")
+        ttk.Button(br, text="⚡ Make and save now", command=lambda: go(False)).pack(side="right")
+        ttk.Button(br, text="✅ Make, then let me pick", style="Accent.TButton", command=lambda: go(True)).pack(side="right", padx=6)
+        ttk.Button(br, text="Cancel", command=win.destroy).pack(side="left")
 
     def _random_batch(self):
         """Everything random: categories, styles, sizes and aspect ratios, colors, holidays on some, mix it up."""

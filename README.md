@@ -15,6 +15,20 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.30
+- **📚 Printable PDF packs** (Batch page): one print-ready PDF with many matching pages: alphabet tracing A to Z, numbers and
+  counting, math practice, mazes from easy to hard, a preschool mix, or a mandala coloring book. Letter or A4, optional cover and
+  "this book belongs to" page, blank backs for one-sided coloring books, and a preview image of the pages for your listing.
+- **🗓 Holiday packs**: one click makes a batch for Valentine's Day, Lunar New Year, St Patrick's Day, Easter and spring,
+  Mother's Day or graduation, across the categories that suit it (holiday-only styles stay with their holiday).
+- **✏ Editable text copies** (Sites & output): an SVG where the words are real text, for templates buyers fill in themselves.
+  On in the "Stock + Etsy files" quick setup.
+- New categories: **Zodiac & astrology** (sign symbol sets, constellation posters, zodiac wheels) and **Social media highlights**
+  (story highlight cover sets for business, lifestyle, creator and wellness accounts).
+- **Kids worksheets**: alphabet posters for kids' rooms and alphabet picture flashcards. **Planners & lists**: recipe cards and a
+  weekly meal plan with grocery list. **Cards**: St Patrick's Day, Mother's Day and graduation card sets; card sets follow the
+  batch's holiday. **Fantasy maps**: some now have a square or hex grid for tabletop games.
+
 ## New in 1.29
 - 1.29.1: every word in every title is capitalized now (color names added to calendar, planner, worksheet and poster
   titles were left lowercase), and a heavy "G" no longer reads as a "6".

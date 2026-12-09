@@ -372,6 +372,36 @@ def fantasy_map(rng, W, H, pal):
     kind = rng.choice(["island", "archipelago", "continent"])
     pen(rect(m * 0.5, m * 0.5, W - m, H - m), stroke=look["ink"], width=s * 0.006)
     towns, h_at, names, rivers, nm = _draw_map(pen, rng, m, m, W - 2 * m, H - 2 * m, look, kind)
+    grid = rng.choices(["none", "square", "hex"], [55, 20, 25])[0]
+    if grid != "none":                                   # tabletop grid over the whole map
+        gc = mix(look["ink"], look["sea"], 0.55)
+        gw_ = s * 0.0014
+        if grid == "square":
+            cell = s * rng.choice([0.035, 0.045])
+            x = m
+            while x <= W - m:
+                pen(Path().M(x, m).L(x, H - m), stroke=gc, width=gw_)
+                x += cell
+            y = m
+            while y <= H - m:
+                pen(Path().M(m, y).L(W - m, y), stroke=gc, width=gw_)
+                y += cell
+        else:
+            r = s * rng.choice([0.02, 0.026])
+            dx, dy = 1.5 * r, math.sqrt(3) * r
+            col = 0
+            x = m
+            while x < W - m + r:
+                y = m + (dy / 2 if col % 2 else 0)
+                while y < H - m + dy:
+                    pen(polygon([(x + r * math.cos(k * math.pi / 3), y + r * math.sin(k * math.pi / 3)) for k in range(6)]),
+                        stroke=gc, width=gw_)
+                    y += dy
+                x += dx
+                col += 1
+            for rx, ry, rw, rh in ((0, 0, W, m), (0, H - m, W, m), (0, 0, m, H), (W - m, 0, m, H)):   # trim to the frame
+                pen(rect(rx, ry, rw, rh), fill=look["paper"])
+            pen(rect(m * 0.5, m * 0.5, W - m, H - m), stroke=look["ink"], width=s * 0.006)
     # frame with ticks
     pen(rect(m, m, W - 2 * m, H - 2 * m), stroke=look["ink"], width=s * 0.004)
     tk = s * 0.012
@@ -420,16 +450,18 @@ def fantasy_map(rng, W, H, pal):
     lw_ = {"parchment": "Parchment", "aged": "Old Parchment", "color": "Colorful", "night": "Dark"}[look_n]
     feats = ["Mountains", "Forests", "Rivers" if rivers else "Coastline", "Castle", "Compass Rose", "Sailing Ship", "Title Banner"]
     rng.shuffle(feats)
-    full = (f"Fantasy {kw} Map, {lw_} Hand Drawn Style with {', '.join(feats[:3])} and {feats[3]}, "
+    gtxt = {"none": "", "square": " with Square Grid", "hex": " with Hex Grid"}[grid]
+    full = (f"Fantasy {kw} Map{gtxt}, {lw_} Hand Drawn Style with {', '.join(feats[:3])} and {feats[3]}, "
             + rng.choice(["Vector Adventure Map for RPG Games, Books and Posters", "Vector Illustration for Tabletop Games and Book Covers",
                           "Medieval Vector Map for Game Design, Kids Rooms and Prints"]))
-    shorts = [f"Fantasy {kw} Map with Mountains and Compass", f"Fantasy {kw} Map", "Fantasy Map"]
+    shorts = [f"Fantasy {kw} Map{gtxt or ' with Mountains and Compass'}", f"Fantasy {kw} Map", "Fantasy Map"]
     desc = (f"{lw_.lower()} fantasy {kw.lower()} map with {nm} mountains, forests, {rivers} rivers, towns with invented names, "
             f"a castle, compass rose and title banner.").capitalize()
     return doc, {"kind": "ornament", "style": "fantasy_map", "subject": f"Fantasy {kw} Map",
                  "motifs": ["fantasy map", "mountains", "forest", "river", "castle", "compass rose"],
                  "tags": ["fantasy map", "map", "island", "kingdom", "rpg", "dnd", "tabletop", "game map", "adventure", "medieval",
-                          "mountains", "forest", "river", "castle", "compass rose", "cartography", kw.lower()],
+                          "mountains", "forest", "river", "castle", "compass rose", "cartography", kw.lower()]
+                 + (["hex grid", "battle map", "tabletop grid", "hex map"] if grid == "hex" else ["square grid", "battle map", "grid map"] if grid == "square" else []),
                  "colors": [look["paper"], look["sea"], look["land"], look["ink"]], "bg": look["paper"], "size_class": "design_elements",
                  "title_parts": (full, shorts, desc), "must": ["fantasy map", "map", "adventure"], "generic_key": "map"}
 
