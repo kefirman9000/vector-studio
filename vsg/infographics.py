@@ -236,7 +236,7 @@ def draw_chart(doc, rng, kind, px, py, pw, phh, seq, card, ph, round_=True):
             if inner:
                 add(_sector(cx, cy, R, R * inner, a, b - gap), fill=seq[i % len(seq)])
             else:
-                p = Path().M(cx, cy)
+                p = Path().M(cx, cy).L(cx + R * math.cos(a), cy + R * math.sin(a))
                 arc(cx, cy, R, a, b, path=p, move=False)
                 add(p.Z(), fill=seq[i % len(seq)], stroke=card, width=lw * 0.6)
             a = b

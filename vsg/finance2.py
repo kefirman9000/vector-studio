@@ -3,7 +3,7 @@ a fintech dashboard, falling money, a 3D growth arrow and a market crash chart.
 """
 import math
 
-from .core import Doc, Shape, rect, rounded_rect, circle, ellipse, polygon, smooth_open, shade, mix, contrast, luminance
+from .core import Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon, smooth_open, shade, mix, contrast, luminance
 from .params import S, cells, count, var, get
 from .tech import _dark_bg, circuit_shapes
 from .finance import _area, _info, _colors, _grid, _walk
@@ -159,72 +159,166 @@ def trading_app(rng, W, H, pal):
 
 
 def fintech_dashboard(rng, W, H, pal):
-    dark = rng.random() < 0.35
-    bg = "#0F172A" if dark else rng.choice(["#F4F6FB", "#F7F7FA", "#EEF2F7"])
+    """A finance dashboard UI with no text: navigation (sidebar, top bar or icon rail), KPI cards, and a grid of chart
+    panels that changes every time. It fills the frame, floats as a browser window, or is tilted in perspective."""
+    from .infographics import draw_chart
+    dark = rng.random() < 0.4
+    bg = rng.choice(["#0F172A", "#111827", "#0B1120", "#18181B"]) if dark else rng.choice(["#F4F6FB", "#F7F7FA", "#EEF2F7"])
     card = shade(bg, 0.08) if dark else "#FFFFFF"
     line = shade(card, -0.08) if not dark else shade(card, 0.12)
     cols = [c for c in pal.colors if contrast(c, card) > 1.8] or ["#4F46E5", "#06B6D4", "#F59E0B"]
     while len(cols) < 3:
         cols.append(shade(cols[0], 0.3))
     a1, a2, a3 = cols[:3]
-    doc = Doc(W, H, bg)
-    m = min(W, H) * 0.03
-    r = m * 0.6
-    sb = W * 0.16
-    _panel(doc, 0, 0, sb, H, card, 0)
-    doc.add("UI", Shape(rounded_rect(m, m, sb - 2 * m, m * 1.4, r), fill=a1))
-    for k in range(7):
-        y = m * 4 + k * m * 2.2
-        doc.add("UI", Shape(circle(m * 1.6, y, m * 0.35), fill=a1 if k == 0 else line))
-        doc.add("UI", Shape(rounded_rect(m * 2.6, y - m * 0.22, sb * 0.45, m * 0.44, m * 0.2), fill=line))
-    x0 = sb + m
-    cw = (W - x0 - m * 4) / 4
-    kh = H * 0.15
-    for k in range(4):     # KPI cards with sparklines
-        x = x0 + k * (cw + m)
-        _panel(doc, x, m, cw, kh, card, r)
-        doc.add("KPI", Shape(rounded_rect(x + m, m * 2, cw * 0.35, m * 0.45, m * 0.2), fill=line))
-        doc.add("KPI", Shape(rounded_rect(x + m, m * 3.1, cw * 0.5, m * 0.9, m * 0.3), fill=shade(line, -0.25) if not dark else shade(line, 0.3)))
-        v = _walk(rng, 12, 0.3 if k != 2 else -0.2)
-        lo, hi = min(v), max(v) + 1e-6
-        pts = [(x + cw * 0.55 + cw * 0.38 * i / 11, m + kh * 0.85 - (vv - lo) / (hi - lo) * kh * 0.5) for i, vv in enumerate(v)]
-        doc.add("KPI", Shape(polygon(pts, closed=False), stroke=[a1, a2, "#EF4444", a3][k], width=m * 0.12, join="round", cap="round"))
-    # big line chart
-    y1 = m * 2 + kh
-    bw_, bh_ = (W - x0 - m) * 0.64, H - y1 - m
-    _panel(doc, x0, y1, bw_, bh_, card, r)
-    _grid(doc, x0 + m, y1 + m * 2, x0 + bw_ - m, y1 + bh_ - m, line, min(W, H) * 0.001, 8, 5)
-    for j, col in enumerate((a1, a2)):
-        v = _walk(rng, 24, 0.35 - j * 0.2)
-        lo, hi = min(v) - 1, max(v) + 1
-        pts = [(x0 + m + (bw_ - 2 * m) * i / 23, y1 + bh_ - m - (vv - lo) / (hi - lo) * (bh_ - m * 4)) for i, vv in enumerate(v)]
-        if j == 0:
-            doc.add("Chart", Shape(polygon(pts + [(x0 + bw_ - m, y1 + bh_ - m), (x0 + m, y1 + bh_ - m)]), fill=mix(col, card, 0.85)))
-        doc.add("Chart", Shape(smooth_open(pts), stroke=col, width=m * 0.16, cap="round"))
-    # donut + bars
-    dx = x0 + bw_ + m
-    dw = W - dx - m
-    dh = (bh_ - m) / 2
-    _panel(doc, dx, y1, dw, dh, card, r)
-    R = min(dw, dh) * 0.32
-    ccx, ccy = dx + dw / 2, y1 + dh / 2
-    vals = [rng.uniform(0.15, 0.5) for _ in range(4)]
-    tot = sum(vals)
-    a = -math.pi / 2
-    for k, v in enumerate(vals):
-        sweep = v / tot * math.tau
-        pts = [(ccx + R * math.cos(a + sweep * t / 30), ccy + R * math.sin(a + sweep * t / 30)) for t in range(31)]
-        doc.add("Donut", Shape(polygon(pts, closed=False), stroke=[a1, a2, a3, line][k], width=R * 0.35, cap="butt"))
-        a += sweep
-    _panel(doc, dx, y1 + dh + m, dw, dh, card, r)
-    nb = 7
-    for k in range(nb):
-        h = (dh - m * 3) * rng.uniform(0.25, 1.0)
-        bx = dx + m + k * (dw - 2 * m) / nb
-        doc.add("Bars", Shape(rounded_rect(bx, y1 + dh + m + dh - m - h, (dw - 2 * m) / nb * 0.6, h, m * 0.2), fill=a2 if k % 2 else a1))
-    return doc, _info("fintech_dashboard", "Fintech Dashboard Interface", ["dashboard", "analytics", "kpi cards", "line chart", "donut chart"],
-                      ["fintech", "business analytics", "user interface", "banking app", "data visualization", "admin panel", "saas", "ui design"],
-                      [a1, a2], bg, tech=True)
+    seq = [a1, a2, a3, mix(a1, a2, 0.5), shade(a3, -0.2), mix(a2, a3, 0.5)]
+    frame = rng.choice(["full", "full", "window", "tilt"])
+    page = bg
+    if frame == "full":
+        X0, Y0, DW, DH = 0.0, 0.0, float(W), float(H)
+    else:
+        page = rng.choice(pal.colors + [pal.bg]) if rng.random() < 0.5 else (shade(bg, 0.25) if dark else mix(a1, "#FFFFFF", 0.75))
+        DW, DH = W * 0.82, H * 0.8
+        X0, Y0 = (W - DW) / 2, (H - DH) / 2 + H * 0.03
+    doc = Doc(W, H, page)
+    if frame != "full":           # the window's shadow and chrome are drawn into the same coordinates
+        doc.add("Panels", Shape(rounded_rect(X0 + DW * 0.012, Y0 + DH * 0.03, DW, DH, DW * 0.012), fill=mix(page, "#000000", 0.25)))
+        doc.add("Panels", Shape(rounded_rect(X0, Y0 - DH * 0.05, DW, DH * 1.05, DW * 0.012), fill=shade(card, -0.06) if not dark else shade(bg, 0.12)))
+        for k, c in enumerate(("#FF5F57", "#FEBC2E", "#28C840")):
+            doc.add("Panels", Shape(circle(X0 + DW * (0.015 + 0.018 * k), Y0 - DH * 0.025, DH * 0.009), fill=c))
+        doc.add("Panels", Shape(rect(X0, Y0, DW, DH), fill=bg))
+    m = min(DW, DH) * rng.uniform(0.022, 0.035)
+    r = m * rng.choice([0.2, 0.6, 0.9])
+    nav = rng.choice(["side", "side", "top", "rail"])
+    bx0, by0, bx1, by1 = X0 + m, Y0 + m, X0 + DW - m, Y0 + DH - m
+    if nav == "side":
+        sb = DW * rng.uniform(0.14, 0.18)
+        doc.add("UI", Shape(rect(X0, Y0, sb, DH), fill=card))
+        doc.add("UI", Shape(rounded_rect(X0 + m, Y0 + m, sb - 2 * m, m * 1.4, r), fill=a1))
+        sel = rng.randrange(7)
+        for k in range(7):
+            y = Y0 + m * 4 + k * m * 2.2
+            if k == sel:
+                doc.add("UI", Shape(rounded_rect(X0 + m * 0.6, y - m * 0.7, sb - m * 1.2, m * 1.4, r), fill=mix(a1, card, 0.85)))
+            doc.add("UI", Shape(circle(X0 + m * 1.6, y, m * 0.35), fill=a1 if k == sel else line))
+            doc.add("UI", Shape(rounded_rect(X0 + m * 2.6, y - m * 0.22, sb * 0.45, m * 0.44, m * 0.2), fill=line))
+        bx0 = X0 + sb + m
+    elif nav == "rail":
+        sb = m * 3.2
+        doc.add("UI", Shape(rect(X0, Y0, sb, DH), fill=shade(a1, -0.35) if dark else a1))
+        for k in range(6):
+            y = Y0 + m * 2.5 + k * m * 2.6
+            doc.add("UI", Shape(rounded_rect(X0 + sb / 2 - m * 0.6, y - m * 0.6, m * 1.2, m * 1.2, m * 0.3),
+                                fill="#FFFFFF" if k == 0 else mix("#FFFFFF", a1, 0.55)))
+        bx0 = X0 + sb + m
+    else:
+        th = m * 2.6
+        doc.add("UI", Shape(rect(X0, Y0, DW, th), fill=card))
+        doc.add("UI", Shape(rounded_rect(X0 + m, Y0 + th / 2 - m * 0.5, m * 4, m, r), fill=a1))
+        for k in range(5):
+            doc.add("UI", Shape(rounded_rect(X0 + m * (7 + k * 4.5), Y0 + th / 2 - m * 0.2, m * 3, m * 0.4, m * 0.2), fill=a1 if k == 0 else line))
+        doc.add("UI", Shape(circle(X0 + DW - m * 1.8, Y0 + th / 2, m * 0.7), fill=a2))
+        by0 = Y0 + th + m
+    # KPI row
+    nk = rng.choice([0, 3, 4, 4])
+    if nk:
+        kh = DH * rng.uniform(0.13, 0.17)
+        cw = (bx1 - bx0 - (nk - 1) * m) / nk
+        for k in range(nk):
+            x = bx0 + k * (cw + m)
+            _panel(doc, x, by0, cw, kh, card, r)
+            if rng.random() < 0.5:
+                doc.add("KPI", Shape(rounded_rect(x + m, by0 + kh / 2 - m * 0.8, m * 1.6, m * 1.6, m * 0.4), fill=mix(seq[k], card, 0.75)))
+                tx = x + m * 3.2
+            else:
+                tx = x + m
+            doc.add("KPI", Shape(rounded_rect(tx, by0 + kh * 0.25, cw * 0.3, m * 0.45, m * 0.2), fill=line))
+            doc.add("KPI", Shape(rounded_rect(tx, by0 + kh * 0.5, cw * 0.38, m * 0.9, m * 0.3), fill=shade(line, -0.25) if not dark else shade(line, 0.3)))
+            v = _walk(rng, 12, rng.choice([0.35, 0.3, -0.25]))
+            lo, hi = min(v), max(v) + 1e-6
+            pts = [(x + cw * 0.58 + cw * 0.36 * i / 11, by0 + kh * 0.8 - (vv - lo) / (hi - lo) * kh * 0.5) for i, vv in enumerate(v)]
+            doc.add("KPI", Shape(polygon(pts, closed=False), stroke=seq[k] if v[-1] > v[0] else "#EF4444", width=m * 0.12, join="round", cap="round"))
+        by0 += kh + m
+    # panel grid
+    lay = rng.choice(["2+1", "1+2", "1+1", "3", "2x2", "big+3"])
+    gw, gh = bx1 - bx0, by1 - by0
+    def colsplit(x, w, fr):
+        out, t = [], x
+        tot = sum(fr)
+        for f in fr:
+            ww = (w - m * (len(fr) - 1)) * f / tot
+            out.append((t, ww))
+            t += ww + m
+        return out
+    boxes = []
+    if lay == "2+1":
+        (xa, wa), (xb, wb) = colsplit(bx0, gw, [1.8, 1])
+        boxes = [(xa, by0, wa, gh), (xb, by0, wb, (gh - m) / 2), (xb, by0 + (gh + m) / 2, wb, (gh - m) / 2)]
+    elif lay == "1+2":
+        (xa, wa), (xb, wb) = colsplit(bx0, gw, [1, 1.8])
+        boxes = [(xa, by0, wa, (gh - m) / 2), (xa, by0 + (gh + m) / 2, wa, (gh - m) / 2), (xb, by0, wb, gh)]
+    elif lay == "1+1":
+        for x, w in colsplit(bx0, gw, [1.5, 1]):
+            boxes.append((x, by0, w, gh))
+    elif lay == "3":
+        top = gh * 0.58
+        boxes = [(bx0, by0, gw, top)] + [(x, by0 + top + m, w, gh - top - m) for x, w in colsplit(bx0, gw, [1, 1, 1])]
+    elif lay == "2x2":
+        for row in range(2):
+            for x, w in colsplit(bx0, gw, [1.3, 1] if row == 0 else [1, 1.3]):
+                boxes.append((x, by0 + row * (gh + m) / 2, w, (gh - m) / 2))
+    else:
+        (xa, wa), (xb, wb) = colsplit(bx0, gw, [2.2, 1])
+        h3 = (gh - 2 * m) / 3
+        boxes = [(xa, by0, wa, gh)] + [(xb, by0 + k * (h3 + m), wb, h3) for k in range(3)]
+    kinds = ["line", "lines", "area", "candles"]
+    big = rng.choice(kinds)
+    small = ["donut", "bars", "hbars", "progress", "gauge", "rings", "stacked", "grouped", "heatmap", "pie", "funnel", "lines"]
+    rng.shuffle(small)
+    used = []
+    for k, (x, y, w, h) in enumerate(boxes):
+        _panel(doc, x, y, w, h, card, r)
+        kind = big if k == 0 and w * h >= max(bw * bh for _, _, bw, bh in boxes) * 0.99 else small.pop()
+        if kind == "kpi":
+            kind = "bars"
+        used.append(kind)
+        doc.add("UI", Shape(rounded_rect(x + m, y + m * 0.9, w * 0.22, m * 0.45, m * 0.2), fill=line))
+        px, py, pw, phh = x + m, y + m * 2.4, w - 2 * m, h - m * 3.4
+        if kind == "candles":
+            _grid(doc, px, py, px + pw, py + phh, line, min(W, H) * 0.001, 8, 5)
+            n = rng.randint(28, 48)
+            v = _walk(rng, n + 1, rng.choice([0.3, 0.15, -0.1]))
+            lo, hi = min(v) - 1.5, max(v) + 1.5
+            Y = lambda q: py + phh - (q - lo) / (hi - lo) * phh      # noqa: E731
+            cwid = pw / n
+            for i in range(n):
+                o, c = v[i], v[i + 1]
+                up = c >= o
+                col = "#22C55E" if up else "#EF4444"
+                hi_, lo_ = max(o, c) + abs(rng.gauss(0, 0.5)), min(o, c) - abs(rng.gauss(0, 0.5))
+                cx = px + (i + 0.5) * cwid
+                doc.add("Chart", Shape(rect(cx - cwid * 0.05, Y(hi_), cwid * 0.1, Y(lo_) - Y(hi_)), fill=col))
+                doc.add("Chart", Shape(rect(cx - cwid * 0.32, Y(max(o, c)), cwid * 0.64, max(1.0, Y(min(o, c)) - Y(max(o, c)))), fill=col))
+        else:
+            draw_chart(doc, rng, kind, px, py, pw, phh, seq, card, line if not dark else shade(line, 0.25))
+    if frame == "tilt":            # a gentle perspective: the window leans back to one side
+        side = rng.choice([-1, 1])
+        cxw, cyw = W / 2, H / 2
+        k = rng.uniform(0.12, 0.2)
+        def T(x, y):
+            u = (x - cxw) / (W / 2)                    # -1 .. 1 across
+            sx = 1 - k * 0.5 * (1 + side * u)           # the far side shrinks
+            return cxw + (x - cxw) * (1 - k * 0.15), cyw + (y - cyw) * sx
+        for _, shapes in doc.layers:
+            for i, sh in enumerate(shapes):
+                shapes[i] = Shape(sh.path.map(T), sh.fill, sh.stroke, sh.width, sh.cap, sh.join, sh.evenodd)
+    from .infographics import CHART_NAMES
+    motifs = ["dashboard", "analytics", "user interface"] + [CHART_NAMES.get(k, "candlestick chart") for k in dict.fromkeys(used)][:4]
+    if nk:
+        motifs.append("kpi cards")
+    return doc, _info("fintech_dashboard", "Fintech Dashboard Interface", motifs,
+                      ["fintech", "business analytics", "user interface", "banking app", "data visualization", "admin panel", "saas", "ui design"]
+                      + (["browser window", "web app"] if frame != "full" else []) + (["dark mode"] if dark else []),
+                      [a1, a2], page, tech=True)
 
 
 def _note(doc, cx, cy, w, ang, col, ink):
