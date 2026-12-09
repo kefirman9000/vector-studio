@@ -41,6 +41,8 @@ EVERGREEN = [
      {"category": "Retro posters", "styles": ["lineup", "gig", "club"]}),
     ("Retro print and new wave", "Risograph overprints, dithered pixel gradients, 70s stripes, Y2K wireframes and warped grids for covers and social media.",
      {"category": "Modern abstract backgrounds", "styles": ["riso", "dither", "retro_bands", "wire_shape", "grid_warp"]}),
+    ("Trading education and market graphics", "Candlestick and chart pattern cheat sheets, market heatmaps, depth charts, trader desks and bull vs bear art sell all year to trading blogs, courses and crypto sites.",
+     {"category": "Finance & business", "styles": ["candle_patterns", "chart_patterns", "heatmap", "depth_chart", "trading_desk", "bull_bear", "candles"]}),
     ("Website mockups", "Landing pages, shops, blogs and pricing pages in browser windows sell for web design articles, agencies and SaaS.",
      {"category": "Tech & digital", "styles": ["website", "code"]}),
     ("Sports playbooks", "Coaches and sports apps use field and court diagrams; soccer and football peak at the start of each season.",
