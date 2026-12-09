@@ -263,7 +263,7 @@ def to_pdf(doc, meta=None):
 def to_png(doc, max_side, path, transparent=None):
     """Save a PNG at max_side pixels on the long side. Artwork with no background (icons, stickers) is saved
     with real transparency: rendered on black and on white, alpha = 1 - (white - black)."""
-    ss = 2 if max_side > 3000 else 3
+    ss = EXPORT_SS
     if transparent is None:
         transparent = not doc.background
     if not transparent:
@@ -357,55 +357,92 @@ def _stroke_polys(pts, closed, w, cap, join):
     return quads, discs, hw
 
 
-def render(doc, max_side=1600, supersample=3):
+def _draw_shape(img, dr, sh, polys, s):
+    if sh.fill and sh.evenodd:
+        from PIL import ImageChops
+        pl = [p for p, _c in polys if len(p) >= 3]
+        if pl:
+            x0 = max(0, int(min(x for p in pl for x, _ in p)) - 1)
+            y0 = max(0, int(min(y for p in pl for _, y in p)) - 1)
+            x1 = min(img.size[0], int(max(x for p in pl for x, _ in p)) + 2)
+            y1 = min(img.size[1], int(max(y for p in pl for _, y in p)) + 2)
+            if x1 > x0 and y1 > y0:
+                mask = Image.new("1", (x1 - x0, y1 - y0), 0)
+                for p in pl:
+                    px0, py0 = int(min(x for x, _ in p)) - x0 - 1, int(min(y for _, y in p)) - y0 - 1
+                    px1, py1 = int(max(x for x, _ in p)) - x0 + 2, int(max(y for _, y in p)) - y0 + 2
+                    px0, py0 = max(0, px0), max(0, py0)
+                    px1, py1 = min(px1, x1 - x0), min(py1, y1 - y0)
+                    if px1 <= px0 or py1 <= py0:      # ring entirely off the canvas
+                        continue
+                    tmp = Image.new("1", (px1 - px0, py1 - py0), 0)
+                    ImageDraw.Draw(tmp).polygon([(x - x0 - px0, y - y0 - py0) for x, y in p], fill=1)
+                    region = mask.crop((px0, py0, px0 + tmp.size[0], py0 + tmp.size[1]))
+                    mask.paste(ImageChops.logical_xor(region, tmp), (px0, py0))
+                img.paste(hex_to_rgb(sh.fill), (x0, y0, x1, y1), mask)
+    elif sh.fill:
+        col = hex_to_rgb(sh.fill)
+        for pts, _closed in polys:
+            if len(pts) >= 3:
+                dr.polygon(pts, fill=col)
+    if sh.stroke and sh.width > 0:
+        col = hex_to_rgb(sh.stroke)
+        lw = sh.width * s
+        for pts, closed in polys:
+            if len(pts) < 2:
+                continue
+            if lw <= 2.5:
+                dr.line(pts + [pts[0]] if closed else pts, fill=col, width=max(1, int(round(lw))))
+                continue
+            quads, discs, hw = _stroke_polys(pts, closed, lw, sh.cap, sh.join)
+            for q in quads:
+                dr.polygon(q, fill=col)
+            for (px, py) in discs:
+                dr.ellipse([px - hw, py - hw, px + hw, py + hw], fill=col)
+
+
+EXPORT_SS = 4          # supersampling for saved PNG/JPG files: 16 samples per pixel for smooth edges
+
+
+def render(doc, max_side=1600, supersample=3, max_pixels=40_000_000):
+    """Rasterize the doc with max_side pixels on the long side. Shapes are drawn at `supersample` times the size and
+    box-averaged down (a true area average: smooth edges with no halos). Big images are drawn in horizontal strips
+    so memory stays under about max_pixels supersampled pixels at a time."""
     scale = max_side / max(doc.width, doc.height)
     W = max(1, int(round(doc.width * scale)))
     H = max(1, int(round(doc.height * scale)))
-    ss = supersample
-    img = Image.new("RGB", (W * ss, H * ss), hex_to_rgb(doc.background or "#FFFFFF"))
-    dr = ImageDraw.Draw(img)
+    ss = max(1, int(supersample))
     s = scale * ss
+    bg = hex_to_rgb(doc.background or "#FFFFFF")
+    items = []
     for _, shapes in doc.layers:
         for sh in shapes:
+            if not (sh.fill or (sh.stroke and sh.width > 0)):
+                continue
             polys = _flatten(sh.path, s, tol=0.35)
-            if sh.fill and sh.evenodd:
-                from PIL import ImageChops
-                pl = [p for p, _c in polys if len(p) >= 3]
-                if pl:
-                    x0 = max(0, int(min(x for p in pl for x, _ in p)) - 1)
-                    y0 = max(0, int(min(y for p in pl for _, y in p)) - 1)
-                    x1 = min(img.size[0], int(max(x for p in pl for x, _ in p)) + 2)
-                    y1 = min(img.size[1], int(max(y for p in pl for _, y in p)) + 2)
-                    if x1 > x0 and y1 > y0:
-                        mask = Image.new("1", (x1 - x0, y1 - y0), 0)
-                        for p in pl:
-                            px0, py0 = int(min(x for x, _ in p)) - x0 - 1, int(min(y for _, y in p)) - y0 - 1
-                            px1, py1 = int(max(x for x, _ in p)) - x0 + 2, int(max(y for _, y in p)) - y0 + 2
-                            px0, py0 = max(0, px0), max(0, py0)
-                            if px1 <= px0 or py1 <= py0:      # ring entirely off the canvas
-                                continue
-                            tmp = Image.new("1", (px1 - px0, py1 - py0), 0)
-                            ImageDraw.Draw(tmp).polygon([(x - x0 - px0, y - y0 - py0) for x, y in p], fill=1)
-                            region = mask.crop((px0, py0, px0 + tmp.size[0], py0 + tmp.size[1]))
-                            mask.paste(ImageChops.logical_xor(region, tmp), (px0, py0))
-                        img.paste(hex_to_rgb(sh.fill), (x0, y0, x1, y1), mask)
-            elif sh.fill:
-                col = hex_to_rgb(sh.fill)
-                for pts, _closed in polys:
-                    if len(pts) >= 3:
-                        dr.polygon(pts, fill=col)
-            if sh.stroke and sh.width > 0:
-                col = hex_to_rgb(sh.stroke)
-                lw = sh.width * s
-                for pts, closed in polys:
-                    if lw <= 2.5:
-                        dr.line(pts + [pts[0]] if closed else pts, fill=col, width=max(1, int(round(lw))))
-                        continue
-                    quads, discs, hw = _stroke_polys(pts, closed, lw, sh.cap, sh.join)
-                    for q in quads:
-                        dr.polygon(q, fill=col)
-                    for (px, py) in discs:
-                        dr.ellipse([px - hw, py - hw, px + hw, py + hw], fill=col)
-    if ss > 1:
-        img = img.resize((W, H), Image.LANCZOS)
-    return img
+            ys = [y for p, _c in polys for _x, y in p]
+            if not ys:
+                continue
+            pad = (sh.width * s if sh.stroke else 0) + 2
+            items.append((sh, polys, min(ys) - pad, max(ys) + pad))
+    rows = max(1, int(max_pixels // (W * ss * ss)))        # output rows per strip
+    out = Image.new("RGB", (W, H), bg) if rows < H else None
+    margin = 64                                             # overlap rows so strip seams render exactly like one image
+    for r0 in range(0, H, rows):
+        r1 = min(H, r0 + rows)
+        m0, m1 = max(0, r0 - margin), min(H, r1 + margin)
+        y0, y1 = m0 * ss, m1 * ss
+        img = Image.new("RGB", (W * ss, y1 - y0), bg)
+        dr = ImageDraw.Draw(img)
+        for sh, polys, ya, yb in items:
+            if yb < y0 or ya > y1:
+                continue
+            if y0:
+                polys = [([(x, y - y0) for x, y in p], c) for p, c in polys]
+            _draw_shape(img, dr, sh, polys, s)
+        if ss > 1:
+            img = img.reduce(ss)
+        if out is None:
+            return img
+        out.paste(img.crop((0, r0 - m0, W, r0 - m0 + (r1 - r0))), (0, r0))
+    return out

@@ -9,7 +9,7 @@ import re
 import shutil
 
 from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
-from .export import to_svg, to_eps, render
+from .export import to_svg, to_eps, render, EXPORT_SS
 
 CATEGORIES = {
     "Abstract backgrounds": ("background", backgrounds),
@@ -368,7 +368,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
             to_png(doc, px, os.path.join(sub("PNG full size" if size == "full" else f"PNG {px}px"), base + ".png"))
         for size in fm.get("jpg") or []:
             px = min(6000, max(doc.width, doc.height)) if size == "full" else int(size)
-            img = render(doc, px, supersample=2 if px > 3000 else 3)
+            img = render(doc, px, supersample=EXPORT_SS)
             img.convert("RGB").save(os.path.join(sub("JPG full size" if size == "full" else f"JPG {px}px"), base + ".jpg"), quality=92)
         if fm.get("svg"):
             with open(os.path.join(sub("SVG"), base + ".svg"), "w", encoding="utf-8") as f:
@@ -411,11 +411,11 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
             sent = name
             if rule.get("jpg_main"):
                 long_side = max(doc.width, doc.height)
-                S_.jpeg_with_xmp(render(doc, min(long_side, 6000), supersample=2), os.path.join(sd, base + ".jpg"), meta)
+                S_.jpeg_with_xmp(render(doc, min(long_side, 6000), supersample=EXPORT_SS), os.path.join(sd, base + ".jpg"), meta)
                 sent = base + ".jpg"
             if rule["preview"]:
                 if big_prev is None:
-                    big_prev = render(doc, rule["preview"], supersample=2)
+                    big_prev = render(doc, rule["preview"], supersample=EXPORT_SS)
                 jpg = os.path.join(sd, base + ".jpg")
                 S_.jpeg_with_xmp(big_prev, jpg, meta)
                 if rule["zip"]:
