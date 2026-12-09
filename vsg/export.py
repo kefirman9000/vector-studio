@@ -45,11 +45,16 @@ def to_svg_editable(doc, meta=None, font="Montserrat, 'Arial Rounded MT Bold', A
     svg = to_svg(d2, meta)
     rows = []
     for t in texts:
+        fam, weight = font, (800 if t["stroke"] >= 2.0 else 700 if t["stroke"] >= 1.5 else 600 if t["stroke"] >= 1.25 else 500)
         fs = t["h"] / 0.72                       # cap height to font size for a typical sans serif
-        weight = 800 if t["stroke"] >= 2.0 else 700 if t["stroke"] >= 1.5 else 600 if t["stroke"] >= 1.25 else 500
-        rows.append(f'<text x="{t["cx"]:.2f}" y="{t["cy"] + t["h"] / 2:.2f}" font-family="{font}" font-size="{fs:.2f}" font-weight="{weight}" '
+        if t.get("font"):
+            from .fonts import font as _font
+            f = _font(t["font"])
+            fam, weight = f"'{f.FAMILY}', {font}", f.WEIGHT
+            fs = t["h"] * f.UPM / f.CAP
+        rows.append(f'<text x="{t["cx"]:.2f}" y="{t["cy"] + t["h"] / 2:.2f}" font-family="{fam}" font-size="{fs:.2f}" font-weight="{weight}" '
                     f'fill="{t["col"]}" text-anchor="middle" textLength="{t["w"]:.2f}" '
-                    f'lengthAdjust="spacingAndGlyphs">{escape(t["s"].upper())}</text>')
+                    f'lengthAdjust="spacingAndGlyphs">{escape(t["s"])}</text>')
     group = '<g id="Text" inkscape:groupmode="layer" inkscape:label="Text">' + "".join(rows) + "</g>"
     return svg.replace("</svg>", group + "</svg>")
 

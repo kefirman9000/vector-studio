@@ -47,7 +47,7 @@ def _page(rng, W, H, title, sub=None):
 
 def _dotted(pen, txt, cx, cy, h, col, stroke=1.6, gap=None, r=None):
     """Draw text as a row of dots along each stroke, for tracing."""
-    shapes, w, _ = L.text(txt, cx, cy, h, None, col, stroke)
+    shapes, w, _ = L.text(txt, cx, cy, h, None, col, stroke, font=False)
     gap = gap or h * 0.06
     r = r or h * 0.022
     for sh in shapes:
@@ -79,8 +79,8 @@ def _dotted_path(pen, path, col, gap, r):
             acc += L_ - t
 
 
-def _tw(t, h, st):
-    return L.width(t, st) * h / 6.0
+def _tw(t, h, st, font=None):
+    return L.measure(t, h, st, font)
 
 
 def _guides(pen, x0, x1, top, h, s):
@@ -115,7 +115,7 @@ def letter_tracing(rng, W, H, pal, letters=None):
         _guides(pen, m + s * 0.02, W - m - s * 0.02, top, lh, s)
         col = BRIGHT[i % len(BRIGHT)]
         x = m + s * 0.08
-        pen.text(ch, x, top + lh / 2, lh, col, None, 1.9)
+        pen.text(ch, x, top + lh / 2, lh, col, None, 1.9, font=False)
         step = lh * 1.0
         x += step * 1.35
         while x < W - m - step * 0.4:
@@ -189,8 +189,8 @@ def number_tracing(rng, W, H, pal, nums=None):
         x0 = m + W * 0.4
         _guides(pen, x0, W - m - s * 0.02, top, lh, s)
         x = x0 + lh * 0.45
-        w_ = _tw(str(n), lh, 2.4)
-        pen.text(str(n), x + w_ / 2, top + lh / 2, lh, col, None, 2.4)
+        w_ = _tw(str(n), lh, 2.4, False)
+        pen.text(str(n), x + w_ / 2, top + lh / 2, lh, col, None, 2.4, font=False)
         step = max(lh * 0.85, w_ + lh * 0.35)
         x += step + w_ * 0.2
         while x + w_ < W - m - s * 0.02:

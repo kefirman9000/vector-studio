@@ -9,6 +9,7 @@ from .core import Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon
     shade, mix, contrast, luminance
 from .params import var
 from . import lettering as L
+from . import fonts as F
 from .palettes import color_names
 
 GOLD = ["#C9A227", "#D4AF37", "#B8902F", "#E0B84F"]
@@ -38,15 +39,20 @@ class Pen:
     def add(self, sh):
         self.doc.add("Design", sh)
 
-    def text(self, s, cx, cy, h, col, maxw=None, stroke=1.5):
-        shapes, w, hh = L.text(s, cx, cy, h, maxw, col, stroke)
+    def text(self, s, cx, cy, h, col, maxw=None, stroke=1.5, font=None, role=None):
+        shapes, w, hh = L.text(s, cx, cy, h, maxw, col, stroke, font=font, role=role)
         texts = getattr(self.doc, "texts", None)
         if texts is None:
             texts = self.doc.texts = []
         idx = len(texts)
-        natural = L.width(s.upper(), stroke) * h / 6.0
-        cap = h * min(1.0, w / natural) if natural else h        # text squeezed to fit maxw is smaller
-        texts.append({"s": s, "cx": cx, "cy": cy, "h": cap, "w": w, "col": col, "stroke": stroke})
+        last = F.last() if font is not False else None
+        if last:
+            key, drawn, cap = last
+            texts.append({"s": drawn, "cx": cx, "cy": cy, "h": cap, "w": w, "col": col, "stroke": stroke, "font": key})
+        else:
+            natural = L.width(s.upper(), stroke) * h / 6.0
+            cap = h * min(1.0, w / natural) if natural else h        # text squeezed to fit maxw is smaller
+            texts.append({"s": s.upper(), "cx": cx, "cy": cy, "h": cap, "w": w, "col": col, "stroke": stroke})
         ids = getattr(self.doc, "text_ids", None)
         if ids is None:
             ids = self.doc.text_ids = set()

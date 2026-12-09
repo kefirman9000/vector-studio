@@ -11,7 +11,7 @@ from tkinter import ttk, messagebox
 
 from PIL import Image, ImageTk
 
-from vsg import batch, params, seasons, compliance, palettes
+from vsg import fonts, batch, params, seasons, compliance, palettes
 from vsg import sites as SITES
 from vsg.export import render
 
@@ -97,6 +97,7 @@ class SimpleMode:
         self.s_layout = tk.StringVar(value="auto")
         self.s_theme = tk.StringVar(value="(any)")
         self.s_bg = tk.StringVar(value="Auto")
+        self.s_font = tk.StringVar(value=self.ui.get("simple_font", next(iter(fonts.OPTIONS))))
         self.s_detail = tk.StringVar(value="Normal")
         self.s_scale = tk.StringVar(value="Normal")
         self.s_mixit = tk.BooleanVar(value=self.ui.get("simple_mix", True))
@@ -151,11 +152,13 @@ class SimpleMode:
         o2.grid(row=1, column=0, columnspan=5, sticky="w", pady=(6, 0))
         for i, (lab, var, vals, w) in enumerate((("Background", self.s_bg, list(BG_OPTS), 8), ("Detail", self.s_detail, list(DETAIL_OPTS), 8),
                                                  ("Shape size", self.s_scale, list(SCALE_OPTS), 8),
+                                                 ("Font", self.s_font, list(fonts.OPTIONS), 18),
                                                  ("After 👍 Keep", self.s_after, AFTER_KEEP, 15))):
             self._s_opt(o2, i, lab, var, w, vals)
+        self.s_font.trace_add("write", lambda *a: self.ui.__setitem__("simple_font", self.s_font.get()))
         mx = ttk.Checkbutton(o2, text="🎲 Mix it up", variable=self.s_mixit,
                              command=lambda: self.ui.__setitem__("simple_mix", self.s_mixit.get()))
-        mx.grid(row=0, column=4, sticky="sw", padx=(4, 0), pady=(0, 3))
+        mx.grid(row=0, column=5, sticky="sw", padx=(4, 0), pady=(0, 3))
         self.s_after.trace_add("write", lambda *a: self.ui.__setitem__("simple_after", self.s_after.get()))
         ex = self.s_extra = ttk.Frame(mid)        # options that only apply to some categories
         ex.grid(row=2, column=0, sticky="ew")
@@ -450,6 +453,7 @@ class SimpleMode:
             rp.density = DETAIL_OPTS[self.s_detail.get()]
         if self.s_scale.get() != "Normal":
             rp.scale = SCALE_OPTS[self.s_scale.get()]
+        rp.font = fonts.OPTIONS.get(self.s_font.get(), "auto")
         mood = self.s_mood.get()
         mood = "random" if mood == ANY_COLORS else mood
         return dict(base, category=cat, styles=styles, season=season, season_label=hol if season else "", mood=mood,

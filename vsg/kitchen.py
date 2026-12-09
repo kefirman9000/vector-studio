@@ -81,7 +81,7 @@ def _recipe(pen, rng, x, y, w, h, th, s, deco):
 
 def L_w(t, h, st=1.4):
     from . import lettering as L
-    return L.width(t, st) * h / 6.0
+    return L.measure(t, h, st)
 
 
 def recipe_cards(rng, W, H, pal):

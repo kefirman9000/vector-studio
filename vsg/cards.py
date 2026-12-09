@@ -37,11 +37,9 @@ class Pen:
     def add(self, sh):
         self.doc.add("Design", sh)
 
-    def text(self, s, cx, cy, h, col, maxw=None, stroke=1.5):
-        shapes, w, _ = L.text(s, cx, cy, h, maxw, col, stroke)
-        for sh in shapes:
-            self.add(sh)
-        return w
+    def text(self, s, cx, cy, h, col, maxw=None, stroke=1.5, font=None, role=None):
+        from .brand import Pen as _BP          # shared: fonts, and a record of the text for editable copies
+        return _BP.text(self, s, cx, cy, h, col, maxw, stroke, font, role)
 
     def motif(self, name, x, y, size, col, acc, bg, rot=0.0, ink="#2B2D42"):
         fn = getattr(SE, "mo_" + name, None)
@@ -195,7 +193,8 @@ def card_set(rng, W, H, pal, theme=None):
         ty = y0 + ch * 0.8
         if rng.random() < 0.5:
             pen(rounded_rect(x0 + cw * 0.12, ty - ch * 0.07, cw * 0.76, ch * 0.14, ch * 0.07), fill=mix(bg, ink, 0.08 if light else 0.12))
-        pen.text(word, cx, ty, ch * 0.055 if len(word) > 8 else ch * 0.075, acc if contrast(acc, bg) > 2 else ink, cw * 0.66, 1.6)
+        pen.text(word, cx, ty, ch * 0.055 if len(word) > 8 else ch * 0.075, acc if contrast(acc, bg) > 2 else ink, cw * 0.66, 1.6,
+                 role="heading")
         for k in range(rng.randint(2, 5)):
             _sparkle(pen, x0 + cw * rng.uniform(0.12, 0.88), y0 + ch * rng.uniform(0.66, 0.92), cw * 0.015, mix(acc, bg, 0.2))
     words_used = []                     # distinct motif words, one per kind ("coins" and "lucky coins" count once)

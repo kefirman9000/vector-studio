@@ -4,6 +4,8 @@ Glyphs sit on a 6-unit-tall grid; text() lays a line out, fits it to a width and
 Strokes stay strokes (EPS-friendly); outline_doc() can merge them for sites that want outlines."""
 import math
 
+from . import fonts as _fonts
+
 from .core import Path, Shape, smooth_open
 
 
@@ -98,8 +100,25 @@ def width(text, stroke=1.0):
     return sum(glyph(c, stroke)[0] for c in text) + gap * max(0, len(text) - 1) + stroke
 
 
-def text(s, cx, cy, height, max_width=None, color="#000000", stroke=1.0, slant=0.0, square=False, layer_shapes=None):
-    """Lay out one line centered on (cx, cy). height = cap height in px. Returns (shapes, w, h)."""
+def measure(s, height, stroke=1.0, font=None, role=None):
+    """Width in px of a line as text() would draw it (with the active font, if any)."""
+    if font is not False:
+        key = _fonts.pick(height, stroke, role=role)
+        if key:
+            return _fonts.measure(key, s, height * (1.05 if key in _fonts.TITLE_CASE else 1.0))
+    return width(s.upper(), stroke) * height / 6.0
+
+
+def text(s, cx, cy, height, max_width=None, color="#000000", stroke=1.0, slant=0.0, square=False, layer_shapes=None, font=None,
+         role=None):
+    """Lay out one line centered on (cx, cy). height = cap height in px. Returns (shapes, w, h).
+    Uses the design's font pairing when one is active (font=False forces the built-in lettering)."""
+    if font is not False and not slant and not square:
+        key = _fonts.pick(height, stroke, role=role)
+        if key:
+            shapes, w, cap, _drawn = _fonts.text(key, s, cx, cy, height, max_width, color)
+            return shapes, w, cap
+    _fonts.set_last(None)
     s = s.upper()
     u = height / 6.0
     w = width(s, stroke) * u

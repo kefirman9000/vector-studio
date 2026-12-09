@@ -35,6 +35,7 @@ class RenderParams:
     place: str = ""               # maps: a place name from the location search ("" = pick one)
     pattern_layout: str = "auto"  # seamless patterns: auto | tossed | grid | brick | halfdrop | rows | tilted | ditsy
     trim: bool = False          # cut every shape to the artboard (Vecteezy rejects objects outside it)
+    font: str = "auto"          # lettering: auto (a pairing that suits the design) | classic | random | a font key
 
     def to_dict(self):
         return asdict(self)

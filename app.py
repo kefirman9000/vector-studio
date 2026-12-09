@@ -549,6 +549,13 @@ class App(SimpleMode, tk.Tk):
         scb = ttk.Combobox(g, textvariable=self.season, values=[NO_SEASON] + list(SEASON_LABELS), state="readonly")
         scb.grid(row=1, column=1, sticky="ew", padx=(8, 0))
         scb.bind("<<ComboboxSelected>>", lambda e: self._on_season())
+        ttk.Label(g, text="Font").grid(row=2, column=0, sticky="w", pady=2)
+        from vsg import fonts as _fonts
+        inv = {v: k for k, v in _fonts.OPTIONS.items()}
+        self.b_font = tk.StringVar(value=inv.get(self.pv["font"].get(), next(iter(_fonts.OPTIONS))))
+        fcb = ttk.Combobox(g, textvariable=self.b_font, values=list(_fonts.OPTIONS), state="readonly")
+        fcb.grid(row=2, column=1, sticky="ew", padx=(8, 0))
+        fcb.bind("<<ComboboxSelected>>", lambda e: (self.pv["font"].set(_fonts.OPTIONS[self.b_font.get()]), self._batch_summary()))
         ttk.Button(f, text="🗓 Holiday packs…", command=self._holiday_pack).pack(anchor="w", pady=(6, 0))
         ttk.Checkbutton(f, text="🎲 Mix it up (vary detail and layout)", variable=self.mix_it_up,
                         command=lambda: (self.ui.__setitem__("mix_it_up", self.mix_it_up.get()), self._batch_summary())).pack(anchor="w", pady=(4, 0))
@@ -701,11 +708,20 @@ class App(SimpleMode, tk.Tk):
         if fm.get("jpg"):
             extra.append("JPG")
         extra += [k.upper() for k in ("svg", "pdf", "eps") if fm.get(k)] + (["editable-text SVG"] if fm.get("editable") else [])
-        self.sum_lbl.configure(text=f"Makes {n} design{'s' if n != 1 else ''} {what}, {size}, {cols}, {hol_txt}"
+        fk = self.pv["font"].get()
+        font_txt = "" if fk == "auto" else ", random fonts" if fk == "random" else ", classic lettering" if fk == "classic" else \
+            f", {fk.replace('_', ' ').title()} font"
+        self.sum_lbl.configure(text=f"Makes {n} design{'s' if n != 1 else ''} {what}, {size}, {cols}, {hol_txt}{font_txt}"
                                     f"{', mixed up' if self.mix_it_up.get() else ''}.")
         site_txt = ", ".join(sites) if sites else "no site ticked (Adobe Stock will be used)"
         self.save_lbl.configure(text=f"Packaged for {site_txt}" + (f", plus {', '.join(extra)} files" if extra else "")
                                      + f".\nFolder: {self.out.get().strip() or default_out()}")
+
+    def _sync_font(self):
+        if hasattr(self, "b_font"):
+            from vsg import fonts as _fonts
+            inv = {v: k for k, v in _fonts.OPTIONS.items()}
+            self.b_font.set(inv.get(self.pv["font"].get(), next(iter(_fonts.OPTIONS))))
 
     def _open_out(self):
         path = self.out.get().strip() or default_out()
@@ -1390,6 +1406,7 @@ class App(SimpleMode, tk.Tk):
         for k, v in (s.get("params") or {}).items():
             if k in self.pv:
                 self.pv[k].set(v)
+        self._sync_font()
         for k, v in self.site_vars.items():
             v.set(k in s.get("sites", DEFAULT_SITES))
         self.fmt.set(s.get("fmt", "eps"))
@@ -1527,6 +1544,7 @@ class App(SimpleMode, tk.Tk):
     def _reset_params(self):
         for k, v in params.RenderParams().to_dict().items():
             self.pv[k].set(v)
+        self._sync_font()
 
     def _changed(self):
         if not hasattr(self, "size_lbl") or self.pages.current is not self.tab_batch:

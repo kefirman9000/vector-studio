@@ -15,6 +15,18 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.31
+- **Real fonts**: 15 free commercial-use fonts (SIL Open Font License): Great Vibes, Dancing Script, Pacifico, Lobster, Caveat,
+  Amatic SC, Playfair Display, Cinzel, Abril Fatface, Bebas Neue, Oswald, Montserrat (regular and bold), Josefin Sans, Fredoka.
+  - **Font option** on Create and Batch: Auto (each design gets a heading and body font that suit it: scripts and serifs for
+    weddings and cards, Cinzel for certificates, Bebas for posters, Fredoka for worksheets...), 🎲 Random, Classic rounded
+    (the built-in lettering), or any one font.
+  - Script fonts write names in normal case ("Olivia and Liam").
+  - Letters are saved as vector shapes, as the stock sites require. Editable-text SVGs use the real font names, with a
+    "Fonts used.txt" listing the free downloads.
+  - The lettering style is added to the keywords (script lettering, calligraphy, serif typography...).
+  - Font licenses: vsg/fontdata/LICENSES.
+
 ## New in 1.30
 - **📚 Printable PDF packs** (Batch page): one print-ready PDF with many matching pages: alphabet tracing A to Z, numbers and
   counting, math practice, mazes from easy to hard, a preschool mix, or a mandala coloring book. Letter or A4, optional cover and

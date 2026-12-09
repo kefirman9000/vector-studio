@@ -175,7 +175,7 @@ def _rsvp(pen, x, y, w, h, th, s, rng, decor):
         bx = x + w * (0.2 + 0.36 * k)
         by = y + h * 0.84
         pen(circle(bx, by, u * 0.022), stroke=th["ink"], width=s * 0.0014)
-        lw_ = L.width(lab, 1.15) * u * 0.034 / 6
+        lw_ = L.measure(lab, u * 0.034, 1.15)
         pen.text(lab, bx + u * 0.05 + lw_ / 2, by, u * 0.034, th["ink"], None, 1.15)
 
 

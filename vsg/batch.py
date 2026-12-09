@@ -10,6 +10,7 @@ import shutil
 
 from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, labels, zodiac, social, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render, EXPORT_SS
+from . import fonts as F
 
 CATEGORIES = {
     "Abstract backgrounds": ("background", backgrounds),
@@ -103,6 +104,8 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
                         gaming, cultures, kawaii, textures, retro, iso) and (rp.copy_space != "none" or rp.mix_style):
         rp = params.RenderParams.from_dict(dict(rp.to_dict(), copy_space="none", mix_style=""))  # backgrounds only
     token = params.use(rp)
+    from . import fonts as _fonts
+    ftoken = _fonts.activate(_fonts.choose(kind_mod.__name__, style, rp.font, random.Random(seed ^ 0x5F3759)), min(W, H))
     try:
         rng = random.Random(seed)
         if style == "festive" and not season:
@@ -135,11 +138,17 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
                 and doc.background.upper() != pal.bg.upper():
             _force_background(doc, info, pal.bg)
         finish(doc, info, rp)
+        kinds = _fonts.used_kinds()
+        if kinds:                      # the lettering style is worth a keyword or two
+            info["fonts"] = _fonts.used_fonts()
+            extra = [w for k in kinds if k != "sans" for w in _fonts.STYLE_WORDS[k][:2]]
+            info["tags"] = list(info.get("tags", [])) + [w for w in extra if w not in info.get("tags", [])]
         info["season"] = season
         info["palette"] = f"{pal.mood} / {pal.name}"
         meta = metadata.build(info, rng)
         return doc, info, meta
     finally:
+        _fonts.reset(ftoken)
         params.reset(token)
 
 
@@ -419,8 +428,21 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
             from .export import to_svg_editable
             ed = to_svg_editable(doc, meta)
             if ed:
-                with open(os.path.join(sub("SVG editable text"), base + ".svg"), "w", encoding="utf-8") as fh:
+                folder = sub("SVG editable text")
+                with open(os.path.join(folder, base + ".svg"), "w", encoding="utf-8") as fh:
                     fh.write(ed)
+                fams = sorted({F.font(t["font"]).FAMILY for t in getattr(doc, "texts", []) if t.get("font")})
+                if fams:
+                    note = os.path.join(folder, "Fonts used.txt")
+                    have = set(open(note, encoding="utf-8").read().splitlines()) if os.path.exists(note) else set()
+                    lines = [f"{fam}  -  free (SIL Open Font License): https://fonts.google.com/specimen/{fam.replace(' ', '+')}"
+                             for fam in fams]
+                    with open(note, "a", encoding="utf-8") as fh:
+                        if not have:
+                            fh.write("Install these free fonts so the editable text shows in the right typeface:\n")
+                        for ln in lines:
+                            if ln not in have:
+                                fh.write(ln + "\n")
         if not (png_sizes or any(fm.get(k) for k in ("jpg", "svg", "pdf", "eps"))):
             return
         from .export import to_pdf, to_png
