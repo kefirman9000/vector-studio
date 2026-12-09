@@ -95,6 +95,26 @@ class View:
         y = (lat - self.lat0) * 110.57
         return self.W / 2 + x * self.s, self.H / 2 - y * self.s
 
+    def ring(self, pts):
+        """Project a ring or line without letting it jump across the world: each point is unwrapped next to the
+        one before it, so a coastline that runs past the far side of the globe stays in one piece (off the map)."""
+        out, prev = [], None
+        for lon, lat in pts:
+            d = lon - self.lon0
+            if prev is None:
+                if d > 180:
+                    d -= 360
+                elif d < -180:
+                    d += 360
+            else:
+                while d - prev > 180:
+                    d -= 360
+                while d - prev < -180:
+                    d += 360
+            prev = d
+            out.append((self.W / 2 + d * 111.32 * self.k * self.s, self.H / 2 - (lat - self.lat0) * 110.57 * self.s))
+        return out
+
     def bbox(self, m=0.3):
         return (self.lon0 - self.dlon * (1 + m), self.lat0 - self.dlat * (1 + m), self.lon0 + self.dlon * (1 + m), self.lat0 + self.dlat * (1 + m))
 
@@ -114,7 +134,7 @@ def _clip_rings(view, rings, W, H, m=0.06):
         lons = [lo for lo, la in r]
         if max(lons) - min(lons) > 180:      # crosses the date line
             continue
-        pts = [view(lo, la) for lo, la in r]
+        pts = view.ring(r) if hasattr(view, "ring") else [view(lo, la) for lo, la in r]
         xs = [p[0] for p in pts]
         ys = [p[1] for p in pts]
         if max(xs) < -W * m or min(xs) > W * (1 + m) or max(ys) < -H * m or min(ys) > H * (1 + m):
@@ -136,7 +156,7 @@ def _clip_rings(view, rings, W, H, m=0.06):
 def _clip_lines(view, lines, W, H, m=0.05):
     out = []
     for ln in lines:
-        pts = [view(lo, la) for lo, la in ln]
+        pts = view.ring(ln) if hasattr(view, "ring") else [view(lo, la) for lo, la in ln]
         if all(not (-W * 0.1 <= x <= W * 1.1 and -H * 0.1 <= y <= H * 1.1) for x, y in pts):
             continue
         pc = pyclipper.Pyclipper()
@@ -151,6 +171,63 @@ def _clip_lines(view, lines, W, H, m=0.05):
             if len(path) >= 2:
                 out.append([(x / SC, y / SC) for x, y in path])
     return out
+
+
+def _land_clip(land_layer, inset):
+    """(all land, land pulled in from the coast by `inset`) as clipper integer polygons."""
+    pc = pyclipper.Pyclipper()
+    for polys, _, _ in land_layer:
+        for pts in polys:
+            if len(pts) > 2:
+                try:
+                    pc.AddPath([(int(x * SC), int(y * SC)) for x, y in pts], pyclipper.PT_SUBJECT, True)
+                except pyclipper.ClipperException:
+                    pass
+    try:
+        land = pc.Execute(pyclipper.CT_UNION, pyclipper.PFT_EVENODD, pyclipper.PFT_EVENODD)
+    except pyclipper.ClipperException:
+        land = []
+    co = pyclipper.PyclipperOffset()
+    co.AddPaths(land, pyclipper.JT_ROUND, pyclipper.ET_CLOSEDPOLYGON)
+    return land, (co.Execute(-inset * SC) if land else [])
+
+
+def _intersect(polys, clip):
+    if not clip:
+        return []
+    pc = pyclipper.Pyclipper()
+    try:
+        for pts in polys:
+            if len(pts) > 2:
+                pc.AddPath([(int(x * SC), int(y * SC)) for x, y in pts], pyclipper.PT_SUBJECT, True)
+        pc.AddPaths(clip, pyclipper.PT_CLIP, True)
+        out = pc.Execute(pyclipper.CT_INTERSECTION, pyclipper.PFT_EVENODD, pyclipper.PFT_NONZERO)
+    except pyclipper.ClipperException:
+        return []
+    return [[(x / SC, y / SC) for x, y in q] for q in out]
+
+
+def _inland(polys, inner):
+    """The outlines of `polys` kept only where they run over land (away from the coast)."""
+    if not inner:
+        return []
+    pc = pyclipper.Pyclipper()
+    n = 0
+    for pts in polys:
+        if len(pts) > 2:
+            ring = [(int(x * SC), int(y * SC)) for x, y in pts]
+            try:
+                pc.AddPath(ring + [ring[0]], pyclipper.PT_SUBJECT, False); n += 1
+            except pyclipper.ClipperException:
+                pass
+    if not n:
+        return []
+    try:
+        pc.AddPaths(inner, pyclipper.PT_CLIP, True)
+        tree = pc.Execute2(pyclipper.CT_INTERSECTION, pyclipper.PFT_NONZERO, pyclipper.PFT_NONZERO)
+    except pyclipper.ClipperException:
+        return []
+    return [[(x / SC, y / SC) for x, y in q] for q in pyclipper.OpenPathsFromPolyTree(tree) if len(q) > 1]
 
 
 def _path(polys, closed=True):
@@ -267,6 +344,7 @@ def build(rng, W, H, pal, three_d=False):
                     target_state = sname if sname == name else (target_state or sname)
                     if sname == name:
                         break
+    land_clip = None
     if True:
         if view.hw < 1600:
             for ciso, sname, rings, b in geo10.states():
@@ -276,8 +354,16 @@ def build(rng, W, H, pal, three_d=False):
                         hs = hi_state and sname == target_state
                         if three_d and not hs:
                             continue
-                        doc.add("States" if not hs else "Highlight", Shape(_path(polys), fill=mix(th["hi"], th["land"], 0.2) if hs else None,
-                                                                         stroke=th["state"] if not hs else shade(th["hi"], -0.2), width=lw * 0.7, join="round"))
+                        if land_clip is None:
+                            land_clip = _land_clip(land_layer, lw * 2.5)
+                        if hs:       # the province data is coarser than the coastline: keep its fill on land
+                            polys = _intersect(polys, land_clip[0]) or polys
+                            doc.add("Highlight", Shape(_path(polys), fill=mix(th["hi"], th["land"], 0.2), stroke=shade(th["hi"], -0.2),
+                                                       width=lw * 0.7, join="round", evenodd=True))
+                        else:        # inland borders only: no doubled coastlines, no lines across the sea
+                            lines = _inland(polys, land_clip[1])
+                            if lines:
+                                doc.add("States", Shape(_path(lines, closed=False), stroke=th["state"], width=lw * 0.7, join="round", cap="round"))
         for lname, rings, b in geo10.lakes():
             if _hit(b, vb):
                 polys = _clip_rings(view, rings, W, H, cm)
