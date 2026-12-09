@@ -334,6 +334,7 @@ def flow_lines(rng, W, H, pal):
     tw = rng.uniform(0.8, 2.0)
     y0 = H * rng.uniform(0.3, 0.7)
     spread = H * rng.uniform(0.25, 0.5)
+    lw = s * rng.uniform(0.0012, 0.0018)          # one even width for every line: no lines that stand out or clump
     for i in range(n):
         t = i / (n - 1)
         col = mix(mix(a, b, t), c, max(0.0, t - 0.5)) if t < 1 else c
@@ -342,14 +343,16 @@ def flow_lines(rng, W, H, pal):
             u = k / 40
             y = y0 + (t - 0.5) * spread * (0.4 + 0.6 * math.sin(u * math.pi * tw + t)) + amp * math.sin(u * math.pi * 2 * fr + ph + t * 1.5)
             pts.append((-W * 0.05 + W * 1.1 * u, y))
-        pen(smooth_open(pts), stroke=col if dark else shade(col, -0.1), width=s * rng.uniform(0.0012, 0.0024))
+        pen(smooth_open(pts), stroke=col if dark else shade(col, -0.1), width=lw)
     full = (f"Abstract Flowing Lines Background, {name} Wavy Line Art {'on Dark' if dark else 'on Light'}, Modern Digital Vector for "
             f"Technology, Music and Business Presentations")
     shorts = ["Abstract Flowing Lines Background", "Flowing Lines Background", "Wavy Lines"]
     desc = f"Smooth flowing wavy lines in a {name.lower()} gradient {'on a dark background' if dark else 'on a light background'}."
-    return doc, _info("flow_lines", "Flowing Lines Background", full, shorts, desc, [a, b, c], bg,
-                      ["lines", "wavy", "flowing", "line art", "dynamic", "motion", "digital", "technology", "sound wave"],
-                      ["flowing lines", "abstract background", "wavy lines"])
+    info = _info("flow_lines", "Flowing Lines Background", full, shorts, desc, [a, b, c], bg,
+                 ["lines", "wavy", "flowing", "line art", "dynamic", "motion", "digital", "technology", "sound wave"],
+                 ["flowing lines", "abstract background", "wavy lines"])
+    info["fixed_stroke"] = True
+    return doc, info
 
 
 def paper_cut(rng, W, H, pal):
@@ -495,9 +498,213 @@ def op_art(rng, W, H, pal):
                       ["optical illusion", "op art", "abstract background"])
 
 
+def voronoi_cells(rng, W, H, pal):
+    a, b, c, name = _grad(rng, pal)
+    gap_col = rng.choice(["#111111", "#FFFFFF", mix(a, "#000000", 0.6)])
+    doc = Doc(W, H, gap_col)
+    pen = Pen(doc)
+    s = min(W, H)
+    n = rng.randint(40, 80)
+    pts = [(rng.uniform(-0.05, 1.05) * W, rng.uniform(-0.05, 1.05) * H) for _ in range(n)]
+    gap = s * rng.uniform(0.003, 0.008)
+    ang = rng.uniform(0, math.pi)
+    ca, sa = math.cos(ang), math.sin(ang)
+    for i, (px, py) in enumerate(pts):                      # each cell: the box clipped by the half-planes nearer to its seed
+        poly = [(-W, -H), (2 * W, -H), (2 * W, 2 * H), (-W, 2 * H)]
+        for j, (qx, qy) in enumerate(pts):
+            if i == j:
+                continue
+            nx, ny = qx - px, qy - py
+            d = math.hypot(nx, ny)
+            if d < 1e-6:
+                continue
+            nx, ny = nx / d, ny / d
+            lim = d / 2 - gap / 2
+            out = []
+            for k in range(len(poly)):
+                x0, y0 = poly[k]
+                x1, y1 = poly[(k + 1) % len(poly)]
+                d0 = (x0 - px) * nx + (y0 - py) * ny - lim
+                d1 = (x1 - px) * nx + (y1 - py) * ny - lim
+                if d0 <= 0:
+                    out.append((x0, y0))
+                if d0 * d1 < 0:
+                    t = d0 / (d0 - d1)
+                    out.append((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t))
+            poly = out
+            if len(poly) < 3:
+                break
+        if len(poly) < 3:
+            continue
+        u = ((px / W) * ca + (py / H) * sa + 1) / 2
+        col = mix(mix(a, b, u), c, max(0.0, rng.uniform(-0.3, 0.4)))
+        pen(polygon(poly), fill=col)
+    full = (f"Abstract Voronoi Cells Background, {name} Stained Glass Mosaic Pattern, Modern Geometric Vector Texture for Banners, "
+            f"Covers and Presentations")
+    shorts = ["Abstract Voronoi Mosaic Background", "Voronoi Cells Background", "Voronoi Mosaic"]
+    desc = f"Voronoi cell mosaic in {name.lower()} with thin gaps, like stained glass."
+    return doc, _info("voronoi_cells", "Voronoi Mosaic Background", full, shorts, desc, [a, b, c], gap_col,
+                      ["voronoi", "mosaic", "cells", "stained glass", "geometric", "polygon", "crystal", "texture"],
+                      ["voronoi", "mosaic background", "abstract"])
+
+
+def spiral_swirl(rng, W, H, pal):
+    a, b, c, name = _grad(rng, pal)
+    bg = mix(rng.choice([a, b]), "#FFFFFF", rng.choice([0.0, 0.85]))
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    cx, cy = rng.uniform(0.35, 0.65) * W, rng.uniform(0.35, 0.65) * H
+    arms = rng.choice([6, 8, 10, 12, 16])
+    tw = rng.uniform(0.18, 0.32) * rng.choice([-1, 1])        # how tightly the arms wind
+    R = math.hypot(W, H)
+    cols = [a, b, c]
+    for i in range(arms):
+        a0 = i * 2 * math.pi / arms
+        a1 = a0 + math.pi / arms
+        edge0, edge1 = [], []
+        for k in range(80):
+            r = R * (k / 79) ** 1.4
+            th = math.log1p(r / (0.02 * R)) / tw
+            edge0.append((cx + r * math.cos(a0 + th), cy + r * math.sin(a0 + th)))
+            edge1.append((cx + r * math.cos(a1 + th), cy + r * math.sin(a1 + th)))
+        pen(polygon(edge0 + edge1[::-1]), fill=cols[i % len(cols)] if bg not in cols else mix(cols[i % 3], "#000000", 0.2))
+    full = (f"Hypnotic Spiral Swirl Background, {name} Twisting Rays from the Center, Retro Psychedelic Abstract Vector for "
+            f"Posters, Covers and Music Designs")
+    shorts = ["Hypnotic Spiral Swirl Background", "Spiral Swirl Background", "Spiral Background"]
+    desc = f"Spiral arms twisting out from the center in {name.lower()}."
+    return doc, _info("spiral_swirl", "Spiral Swirl Background", full, shorts, desc, cols, bg,
+                      ["spiral", "swirl", "vortex", "hypnotic", "twist", "psychedelic", "retro", "groovy", "rays"],
+                      ["spiral", "swirl background", "abstract"])
+
+
+def tunnel(rng, W, H, pal):
+    a, b, c, name = _grad(rng, pal)
+    dark = rng.random() < 0.5
+    far = "#05050C" if dark else mix(a, "#FFFFFF", 0.85)
+    doc = Doc(W, H, mix(a, far, 0.2))
+    pen = Pen(doc)
+    vx, vy = rng.uniform(0.35, 0.65) * W, rng.uniform(0.35, 0.65) * H
+    n = rng.randint(22, 36)
+    shape = rng.choice(["rect", "rounded", "circle", "hex"])
+    rot = rng.uniform(-0.25, 0.25)
+    for k in range(n):
+        t = k / n
+        f = (1 - t) ** 1.8                                    # rings shrink faster near the far end
+        cx, cy = vx + (W / 2 - vx) * f, vy + (H / 2 - vy) * f
+        w, h = W * 1.1 * f, H * 1.1 * f
+        col = mix(mix(a, b, t), far, t ** 0.8) if k % 2 == 0 else mix(mix(b, c, t), far, t ** 0.8)
+        if shape == "circle":
+            p = ellipse(cx, cy, w * 0.62, h * 0.62)
+        elif shape == "hex":
+            r = max(w, h) * 0.6
+            p = polygon([(cx + r * math.cos(rot * k + q * math.pi / 3), cy + r * math.sin(rot * k + q * math.pi / 3)) for q in range(6)])
+        elif shape == "rounded":
+            p = rounded_rect(cx - w / 2, cy - h / 2, w, h, min(w, h) * 0.18)
+        else:
+            p = rect(cx - w / 2, cy - h / 2, w, h).rotate(rot * k * 0.3, cx, cy)
+        pen(p, fill=col)
+    full = (f"3D Tunnel Background, {name} Nested {'Circles' if shape == 'circle' else 'Hexagons' if shape == 'hex' else 'Frames'} "
+            f"Fading into Depth, Futuristic Abstract Vector for Tech, Gaming and Music Designs")
+    shorts = ["3D Abstract Tunnel Background", "Abstract Tunnel Background", "3D Tunnel"]
+    desc = f"Nested shapes shrinking toward a vanishing point, making a 3D tunnel in {name.lower()}."
+    return doc, _info("tunnel", "3D Tunnel Background", full, shorts, desc, [a, b, c], far,
+                      ["tunnel", "3d", "depth", "perspective", "portal", "vortex", "futuristic", "infinity", "frames"],
+                      ["tunnel", "3d background", "abstract"])
+
+
+def truchet(rng, W, H, pal):
+    a, b, c, name = _grad(rng, pal)
+    bg = rng.choice([mix(a, "#FFFFFF", 0.9), "#111111", mix(a, "#000000", 0.55)])
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    s = min(W, H)
+    t = s / rng.choice([8, 10, 12, 14])
+    lw = t * rng.uniform(0.12, 0.28)
+    cols_n, rows_n = int(W / t) + 2, int(H / t) + 2
+    for j in range(rows_n):
+        for i in range(cols_n):
+            x, y = i * t, j * t
+            u = (i / cols_n + j / rows_n) / 2
+            col = mix(mix(a, b, u), c, max(0.0, u - 0.5))
+            if rng.random() < 0.5:
+                arcs = [((x, y), 0.0), ((x + t, y + t), math.pi)]
+            else:
+                arcs = [((x + t, y), math.pi / 2), ((x, y + t), -math.pi / 2)]
+            for (ox, oy), a0 in arcs:
+                pts = [(ox + t / 2 * math.cos(a0 + q * math.pi / 2 / 12), oy + t / 2 * math.sin(a0 + q * math.pi / 2 / 12)) for q in range(13)]
+                pen(smooth_open(pts), stroke=col, width=lw, cap="butt")
+    full = (f"Truchet Tiles Background, {name} Interlocking Quarter Circle Arcs, Modern Geometric Maze Pattern Vector for "
+            f"Tech, Branding and Print Designs")
+    shorts = ["Geometric Truchet Arcs Background", "Truchet Tiles Background", "Truchet Arcs"]
+    desc = f"Truchet tiles of quarter circle arcs making a winding maze of lines in {name.lower()}."
+    return doc, _info("truchet", "Truchet Tiles Background", full, shorts, desc, [a, b, c], bg,
+                      ["truchet", "tiles", "arcs", "maze", "geometric", "curves", "labyrinth", "generative", "modern"],
+                      ["truchet", "geometric background", "abstract"])
+
+
+def boho_shapes(rng, W, H, pal):
+    earthy = [("#C8775A", "#E3B48F", "#7A8B6F", "#F2D7B6", "#3E4A3D"), ("#D08C60", "#997B66", "#C9A690", "#797D62", "#F1DCA7"),
+              ("#B5654A", "#E9C46A", "#264653", "#E7D8C9", "#8AB17D"), ("#A26769", "#D5B9B2", "#6D2E46", "#ECE2D0", "#CEBEBE")]
+    cols = list(rng.choice(earthy))
+    bg = rng.choice(["#F6EFE6", "#EFE6DA", "#FBF7F0", "#2E2A27"])
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    s = min(W, H)
+    shapes, placed = [], []
+    for _ in range(rng.randint(7, 12)):
+        kind = rng.choice(["arch", "half", "circle", "rainbow", "blob", "dots"])
+        for _t in range(60):                              # spread out, a little overlap at most
+            x, y, r = rng.uniform(0.05, 0.95) * W, rng.uniform(0.05, 0.95) * H, s * rng.uniform(0.08, 0.2)
+            if all(math.hypot(x - a_, y - b_) > (r + r_) * 0.85 for a_, b_, r_ in placed):
+                break
+        else:
+            continue
+        placed.append((x, y, r))
+        col = rng.choice(cols)
+        rot_ = rng.choice([0, math.pi / 2, math.pi, -math.pi / 2])
+        if kind == "arch":
+            p = Path().M(x - r, y + r).L(x - r, y)
+            p.C(x - r, y - r * 1.33, x + r, y - r * 1.33, x + r, y).L(x + r, y + r).Z()
+            pen(p.rotate(rot_, x, y), fill=col)
+        elif kind == "half":
+            pts = [(x + r * math.cos(math.pi + q * math.pi / 30), y + r * math.sin(math.pi + q * math.pi / 30)) for q in range(31)]
+            pen(polygon(pts).rotate(rot_, x, y), fill=col)
+        elif kind == "circle":
+            pen(circle(x, y, r * 0.6), fill=col)
+        elif kind == "rainbow":                             # bands as thick arcs, so nothing behind gets painted over
+            bw = r * 0.2
+            for k in range(3):
+                rr = r * (1 - 0.1) - k * bw * 1.05
+                pts = [(x + rr * math.cos(math.pi + q * math.pi / 30), y + rr * math.sin(math.pi + q * math.pi / 30)) for q in range(31)]
+                pen(smooth_open(pts).rotate(rot_, x, y), stroke=cols[(k + cols.index(col)) % len(cols)], width=bw, cap="butt")
+        elif kind == "blob":
+            pts = []
+            ph = [rng.uniform(0, 6.28) for _ in range(2)]
+            for q in range(36):
+                t = q / 36 * 2 * math.pi
+                rr = r * (0.8 + 0.15 * math.sin(3 * t + ph[0]) + 0.08 * math.sin(5 * t + ph[1]))
+                pts.append((x + rr * math.cos(t), y + rr * math.sin(t)))
+            pen(smooth_closed(pts), fill=col)
+        else:
+            for q in range(4):
+                for k in range(4):
+                    pen(circle(x + q * r * 0.3, y + k * r * 0.3, r * 0.06), fill=col)
+        shapes.append(kind)
+    full = ("Mid Century Boho Abstract Shapes Background, Earthy Arches, Rainbows, Half Circles and Organic Blobs, Modern Minimalist "
+            "Vector Wall Art for Prints, Posters and Social Media")
+    shorts = ["Boho Abstract Shapes Background", "Mid Century Boho Shapes", "Boho Shapes"]
+    desc = "Earthy boho shapes: arches, rainbows, half circles, blobs and dots in a mid century modern style."
+    return doc, _info("boho_shapes", "Boho Abstract Shapes", full, shorts, desc, cols, bg,
+                      ["boho", "mid century", "abstract shapes", "arch", "rainbow", "minimalist", "earthy", "wall art", "organic"],
+                      ["boho", "abstract shapes", "mid century"])
+
+
 STYLES = {"fluid_waves": "Fluid gradient waves", "glass": "Glassmorphism", "aurora": "Aurora glow", "hex_tech": "Futuristic hexagon tech",
           "liquid_blobs": "3D liquid blobs", "pills": "Gradient pill shapes", "mesh_gradient": "Mesh gradient", "flow_lines": "Flowing lines",
-          "paper_cut": "Paper cut layers", "neon_shapes": "Neon shapes", "gradient_orbs": "Gradient orbs", "op_art": "Op art optical illusion"}
+          "paper_cut": "Paper cut layers", "neon_shapes": "Neon shapes", "gradient_orbs": "Gradient orbs", "op_art": "Op art optical illusion",
+          "voronoi_cells": "Voronoi mosaic", "spiral_swirl": "Spiral swirl", "tunnel": "3D tunnel",
+          "truchet": "Truchet arcs", "boho_shapes": "Boho mid century shapes"}
 GENERATORS = {"fluid_waves": fluid_waves, "glass": glass, "aurora": aurora, "hex_tech": hex_tech, "liquid_blobs": liquid_blobs, "pills": pills,
               "mesh_gradient": mesh_gradient, "flow_lines": flow_lines, "paper_cut": paper_cut, "neon_shapes": neon_shapes,
-              "gradient_orbs": gradient_orbs, "op_art": op_art}
+              "gradient_orbs": gradient_orbs, "op_art": op_art, "voronoi_cells": voronoi_cells, "spiral_swirl": spiral_swirl,
+              "tunnel": tunnel, "truchet": truchet, "boho_shapes": boho_shapes}

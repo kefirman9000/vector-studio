@@ -129,7 +129,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         if rp.copy_space != "none" and info.get("kind") == "background":
             info["tags"] = ["copy space"] + list(info.get("tags", []))
             info["copy_space"] = rp.copy_space
-        if rp.stroke != 1.0:
+        if rp.stroke != 1.0 and not info.get("fixed_stroke"):     # hairline art keeps its exact widths
             for _, shapes in doc.layers:
                 for sh in shapes:
                     if sh.stroke and sh.width > 0 and not (sh.fill and sh.fill == sh.stroke):  # keep seam hairlines

@@ -58,12 +58,18 @@ def phone_wallet(rng, W, H, pal):
         col = "#22C55E" if rng.random() < 0.6 else "#EF4444"
         doc.add("UI", Shape(rounded_rect(sx + sw - p - sw * 0.2, ry + sh * 0.015, sw * 0.2, sh * 0.016, sh * 0.008), fill=col))
     # coins floating around
-    for k in range(rng.randint(3, 6)):
+    placed = []
+    for k in range(rng.randint(3, 6) * 6):
+        if len(placed) >= 6:
+            break
         r = w * rng.uniform(0.1, 0.18)
         side = rng.choice([-1, 1])
         cx = x + w / 2 + side * (w * 0.5 + r * rng.uniform(1.2, 2.6))
         cyy = y + h * rng.uniform(0.15, 0.85)
+        if any(math.hypot(cx - a, cyy - b) < (r + rr) * 1.08 for a, b, rr in placed):
+            continue                       # coins next to each other, not piled on top
         if ax0 + r < cx < ax1 - r:
+            placed.append((cx, cyy, r))
             face, edge = COIN_COLS[0]
             _coin(doc, cx, cyy, r, face, edge, "rings", rng.choice([1.0, 1.0, 0.5]))
     return doc, _info("phone_wallet", "Mobile Banking App on Smartphone", ["smartphone", "banking app", "digital wallet", "balance", "coins"],

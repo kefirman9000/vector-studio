@@ -6,7 +6,7 @@ import math
 
 import pyclipper
 
-from .core import Doc, Shape, Path, polygon, rect, circle, rounded_rect, shade, mix, contrast, luminance
+from .core import Doc, Shape, Path, polygon, rect, circle, rounded_rect, shade, mix, contrast, luminance, extrude
 from .params import get
 from . import geo10
 from . import lettering as L
@@ -364,8 +364,8 @@ def _to_3d(doc2, rng, W, H, th):
     doc = Doc(W, H, page)
     tile = polygon([T(0, 0), T(W, 0), T(W, H), T(0, H)])
     doc.add("Shadow", Shape(tile.translate(depth * 0.5, depth * 1.9), fill=mix(page, "#000000", 0.14)))
-    for k in range(10, 0, -1):
-        doc.add("Sides", Shape(tile.translate(0, depth * k / 10), fill=shade(th["sea"], -0.25 - 0.12 * k / 10)))
+    for sh in extrude(tile, 0, depth, lambda t: shade(th["sea"], -0.25 - 0.12 * t), bands=5):
+        doc.add("Sides", sh)
     doc.add("Tile", Shape(tile, fill=th["sea"]))
     raise_ = depth * 0.55
     for name, shapes in doc2.layers:
@@ -373,8 +373,8 @@ def _to_3d(doc2, rng, W, H, th):
             p = sh.path.map(T)
             w = sh.width * sc if sh.width else sh.width
             if name in ("HiLand", "Highlight") and sh.fill:
-                for k in range(6, 0, -1):
-                    doc.add("HiSides", Shape(p.translate(0, -raise_ + raise_ * k / 6), fill=shade(sh.fill, -0.3), evenodd=sh.evenodd))
+                for side in extrude(p.translate(0, -raise_), 0, raise_, lambda t, f=sh.fill: shade(f, -0.3), bands=1, evenodd=sh.evenodd):
+                    doc.add("HiSides", side)
                 p = p.translate(0, -raise_)
             doc.add(name, Shape(p, fill=sh.fill, stroke=sh.stroke, width=w, join=sh.join, cap=sh.cap, evenodd=sh.evenodd))
     mx, my = T(cx, cy)

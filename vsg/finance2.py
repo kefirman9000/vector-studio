@@ -17,25 +17,25 @@ def _emblem(doc, cx, cy, r, col, kind):
     lw = r * 0.09
     if kind == "hex":
         pts = [(cx + r * math.cos(a), cy + r * math.sin(a)) for a in [math.pi / 6 + k * math.pi / 3 for k in range(6)]]
-        doc.add("Emblems", Shape(polygon(pts), stroke=col, width=lw, join="round"))
-        doc.add("Emblems", Shape(polygon([pts[4], (cx, cy), pts[0]], closed=False), stroke=col, width=lw, join="round"))
-        doc.add("Emblems", Shape(polygon([(cx, cy), pts[2]], closed=False), stroke=col, width=lw))
+        doc.add("Coins", Shape(polygon(pts), stroke=col, width=lw, join="round"))
+        doc.add("Coins", Shape(polygon([pts[4], (cx, cy), pts[0]], closed=False), stroke=col, width=lw, join="round"))
+        doc.add("Coins", Shape(polygon([(cx, cy), pts[2]], closed=False), stroke=col, width=lw))
     elif kind == "network":     # three linked nodes
         pts = [(cx + r * 0.8 * math.cos(a), cy + r * 0.8 * math.sin(a)) for a in (-math.pi / 2, math.pi / 6, 5 * math.pi / 6)]
-        doc.add("Emblems", Shape(polygon(pts), stroke=col, width=lw))
+        doc.add("Coins", Shape(polygon(pts), stroke=col, width=lw))
         for (x, y) in pts:
-            doc.add("Emblems", Shape(circle(x, y, r * 0.24), fill=col))
+            doc.add("Coins", Shape(circle(x, y, r * 0.24), fill=col))
     elif kind == "rings":
         for k, rr in enumerate((r, r * 0.62)):
-            doc.add("Emblems", Shape(circle(cx, cy, rr), stroke=col, width=lw))
-        doc.add("Emblems", Shape(circle(cx, cy, r * 0.22), fill=col))
+            doc.add("Coins", Shape(circle(cx, cy, rr), stroke=col, width=lw))
+        doc.add("Coins", Shape(circle(cx, cy, r * 0.22), fill=col))
     elif kind == "bars":
         for k in range(3):
             h = r * (0.7 + 0.45 * k)
-            doc.add("Emblems", Shape(rounded_rect(cx - r * 0.75 + k * r * 0.55, cy + r * 0.7 - h, r * 0.38, h, r * 0.08), fill=col))
+            doc.add("Coins", Shape(rounded_rect(cx - r * 0.75 + k * r * 0.55, cy + r * 0.7 - h, r * 0.38, h, r * 0.08), fill=col))
     else:   # chain
         for k in (-1, 1):
-            doc.add("Emblems", Shape(rounded_rect(cx - r * 0.55 + k * r * 0.33, cy - r * 0.32, r * 1.1, r * 0.64, r * 0.32),
+            doc.add("Coins", Shape(rounded_rect(cx - r * 0.55 + k * r * 0.33, cy - r * 0.32, r * 1.1, r * 0.64, r * 0.32),
                                      stroke=col, width=lw * 1.2))
 
 

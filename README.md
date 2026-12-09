@@ -15,6 +15,13 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.35.0
+- **No more jagged 3D edges**: the thick sides on 3D shapes are now drawn as solid faces instead of stacked copies, so they stay straight and smooth at any zoom. This fixes the isometric growth arrow, the 3D icons and the 3D maps (isometric world, 3D states, 3D pins and 3D locator tiles).
+- **Coins**: in the mobile banking design, coins no longer pile on top of each other, and a coin's emblem can no longer show through the coin in front of it.
+- **Flowing lines**: every line now has the same thin width, whatever the stroke setting, so you no longer get thick spiky bundles.
+- **5 more modern backgrounds** (17 in all): Voronoi mosaic, spiral swirl, 3D tunnel, Truchet arcs and mid century boho shapes.
+- The 3D icons have smoother shading.
+
 ## New in 1.34.0
 - **Borders & design elements** (new category): page borders made of motifs, corner decorations with flourishes, wreath frames (full or half), hanging garlands (string lights, bunting flags, hanging motifs) and divider sets.
 - **Mix a holiday into it**: pick a Holiday in the Look step and every one of these uses that holiday's motifs. Borders + Christmas gives Christmas page borders, holly-style wreaths with ornaments and a bow, and Christmas string lights. This works for all 25 holidays (Halloween wreaths get autumn leaves). With no holiday, you get floral, botanical, hearts, stars, fruit or celebration themes.

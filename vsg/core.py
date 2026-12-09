@@ -82,6 +82,82 @@ class Shape:
         return (x0 - h, y0 - h, x1 + h, y1 + h)
 
 
+
+# ------------------------------------------------------------------ solid extrusion (3D sides without jagged steps)
+def subpaths(path, n=10):
+    """The path as lists of points, one list per subpath (curves split into n steps)."""
+    out, pts, cur, start = [], [], (0.0, 0.0), (0.0, 0.0)
+    for c in path.cmds:
+        op = c[0]
+        if op == "M":
+            if len(pts) > 1:
+                out.append(pts)
+            cur = start = (c[1], c[2])
+            pts = [cur]
+        elif op == "L":
+            cur = (c[1], c[2])
+            pts.append(cur)
+        elif op == "C":
+            x0, y0 = cur
+            x1, y1, x2, y2, x3, y3 = c[1:7]
+            for i in range(1, n + 1):
+                t = i / n
+                u = 1 - t
+                pts.append((u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3,
+                            u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3))
+            cur = (x3, y3)
+        elif op == "Z":
+            cur = start
+    if len(pts) > 1:
+        out.append(pts)
+    return out
+
+
+def _quad_path(rings, dx, dy, closed=True):
+    """One compound path of the faces swept by every edge, all wound the same way so they add up (no holes)."""
+    q = Path()
+    for pts in rings:
+        seq = pts + [pts[0]] if closed and pts[0] != pts[-1] else pts
+        for (ax, ay), (bx, by) in zip(seq, seq[1:]):
+            if abs(ax - bx) + abs(ay - by) < 1e-9:
+                continue
+            quad = [(ax, ay), (bx, by), (bx + dx, by + dy), (ax + dx, ay + dy)]
+            area = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(quad, quad[1:] + quad[:1]))
+            if abs(area) < 1e-9:
+                continue
+            if area < 0:
+                quad.reverse()
+            q.M(*quad[0]).L(*quad[1]).L(*quad[2]).L(*quad[3]).Z()
+    return q
+
+
+def sweep(path, dx, dy, fill, evenodd=False):
+    """The solid made by sliding a shape by (dx, dy): its far copy plus a face for every edge.
+    Unlike stacked copies, the sides come out straight and smooth at any zoom."""
+    rings = subpaths(path)
+    return [Shape(path.translate(dx, dy), fill=fill, evenodd=evenodd), Shape(_quad_path(rings, dx, dy), fill=fill)]
+
+
+def extrude(path, dx, dy, color_fn, bands=6, evenodd=False):
+    """Sides for a shape lifted by (dx, dy), in bands that darken with depth: color_fn(t), t from 0 (top) to 1 (bottom).
+    Returns shapes back to front; draw the shape itself on top afterwards."""
+    out = []
+    for k in range(bands, 0, -1):
+        t0 = (k - 1) / bands
+        base = path.translate(dx * t0, dy * t0)
+        out += sweep(base, dx / bands, dy / bands, color_fn(k / bands), evenodd)
+    return out
+
+
+def extrude_stroke(pts, width, dx, dy, color):
+    """The solid swept by a thick round-ended line slid by (dx, dy)."""
+    q = _quad_path([pts], dx, dy, closed=False)
+    line = Path().M(*pts[0])
+    for p_ in pts[1:]:
+        line.L(*p_)
+    return [Shape(line.translate(dx, dy), stroke=color, width=width), Shape(line, stroke=color, width=width),
+            Shape(q, fill=color, stroke=color, width=width)]
+
 class Doc:
     """An artboard with a solid background and named layers."""
 

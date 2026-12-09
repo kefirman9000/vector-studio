@@ -5,7 +5,7 @@ Everything is flat vector: depth comes from stacked darker copies, the puffy sha
 light, plus a highlight and a soft shadow."""
 import math
 
-from .core import Doc, Path, rect, rounded_rect, circle, ellipse, polygon, star, smooth_closed, shade, mix, luminance
+from .core import Doc, Path, rect, rounded_rect, circle, ellipse, polygon, star, smooth_closed, shade, mix, luminance, extrude, extrude_stroke
 from .brand import Pen, _cols_txt, _join, _shield_path
 
 LIGHT = (-0.32, -0.42)       # light comes from the upper left
@@ -14,7 +14,7 @@ LIGHT = (-0.32, -0.42)       # light comes from the upper left
 class R3:
     """Renders puffy 3D parts with one pen."""
 
-    def __init__(self, pen, bg, depth=0.08, steps=14):
+    def __init__(self, pen, bg, depth=0.08, steps=26):
         self.pen, self.bg, self.depth, self.steps = pen, bg, depth, steps
 
     def shadow(self, cx, cy, rx, ry):
@@ -29,11 +29,10 @@ class R3:
         x0, y0, x1, y1 = path.bbox()
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         d = (self.depth if depth is None else depth) * size
-        n = 8
         side = shade(base, -0.32)
-        for i in range(n, 0, -1):                         # extrusion
-            t = i / n
-            self.pen(path.translate(d * 0.25 * t, d * t), fill=mix(side, shade(base, -0.5), t * 0.6))
+        if d > 0:                                          # solid sides, smooth at any zoom
+            for sh in extrude(path, d * 0.25, d, lambda t: mix(side, shade(base, -0.5), t * 0.6), bands=6):
+                self.pen.add(sh)
         self.pen(path, fill=base)
         if flat:
             return
@@ -55,9 +54,8 @@ class R3:
         for q in pts[1:]:
             p.L(*q)
         d = self.depth * size
-        for i in range(6, 0, -1):
-            t = i / 6
-            self.pen(p.translate(d * 0.25 * t, d * t), stroke=shade(base, -0.4), width=width)
+        for sh in extrude_stroke(pts, width, d * 0.25, d, shade(base, -0.4)):
+            self.pen.add(sh)
         for i in range(8):
             t = i / 8
             self.pen(p.translate(-width * 0.12 * t, -width * 0.12 * t), stroke=mix(base, "#FFFFFF", 0.5 * t ** 1.4), width=width * (1 - 0.6 * t))

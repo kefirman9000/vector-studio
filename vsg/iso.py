@@ -8,7 +8,7 @@ World axes: u runs to the lower right, v to the lower left, z up. The viewer see
 """
 import math
 
-from .core import Doc, Shape, Path, rect as rect_, polygon, circle, ellipse, shade, mix, contrast, luminance
+from .core import Doc, Shape, Path, rect as rect_, polygon, circle, ellipse, shade, mix, contrast, luminance, sweep
 from .params import S, var, get
 from .tech import _dark_bg
 
@@ -645,9 +645,11 @@ def growth(rng, W, H, pal):
         left.append((x + nx * w, y + ny * w))
         right.append((x - nx * w, y - ny * w))
     ac = acc[2] if contrast(acc[2], bg) > 1.6 else "#FFB300"
-    sc.flat.append(("Arrow", Shape(polygon([(p[0], p[1] + 0.12) for p in left + [tip] + right[::-1]]), fill=shade(ac, -0.35))))
-    sc.flat.append(("Arrow", Shape(polygon(left + [(xe + ux * 0.05 - uy * 0.45, ye + uy * 0.05 + ux * 0.45), tip,
-                                                    (xe + ux * 0.05 + uy * 0.45, ye + uy * 0.05 - ux * 0.45)] + right[::-1]), fill=ac)))
+    outline = left + [(xe + ux * 0.05 - uy * 0.45, ye + uy * 0.05 + ux * 0.45), tip,
+                      (xe + ux * 0.05 + uy * 0.45, ye + uy * 0.05 - ux * 0.45)] + right[::-1]
+    for sh in sweep(polygon(outline), 0, 0.12, shade(ac, -0.35)):   # solid thickness that follows the head too
+        sc.flat.append(("Arrow", sh))
+    sc.flat.append(("Arrow", Shape(polygon(outline), fill=ac)))
     # coins
     for u in rng.sample([0.3 + q * 0.7 for q in range(int(n * 1.25 / 0.7))], rng.randint(2, 4)):
         for j in range(rng.randint(2, 5)):

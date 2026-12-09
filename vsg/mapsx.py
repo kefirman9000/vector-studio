@@ -3,7 +3,7 @@
 """
 import math
 
-from .core import Doc, Shape, Path, polygon, rect, circle, rounded_rect, smooth_open, smooth_closed, shade, mix, luminance, contrast
+from .core import Doc, Shape, Path, polygon, rect, circle, rounded_rect, smooth_open, smooth_closed, shade, mix, luminance, contrast, sweep, extrude
 from .params import S, cells, count, var, get
 from .tech import _dark_bg
 from . import geo50
@@ -724,11 +724,13 @@ def isometric(rng, W, H, pal):
     paths = [(iso, cont, _ring_path(fit, rr)) for iso, cont, rr in kept]
     for iso, cont, p in paths:
         doc.add("Shadow", Shape(p.translate(depth * 0.6, depth * 1.6), fill=shadow, evenodd=True))
-    for k in range(steps, 0, -1):
-        dy = depth * k / steps
+    bands = 5
+    for k in range(bands, 0, -1):                       # solid sides, band by band so they darken with depth
+        y0 = depth * (k - 1) / bands
         for i, (iso, cont, p) in enumerate(paths):
             base = cols[(sum(map(ord, iso))) % len(cols)] if multi else top
-            doc.add("Sides", Shape(p.translate(0, dy), fill=shade(base, -0.28 - 0.1 * k / steps), evenodd=True))
+            for sh in sweep(p.translate(0, y0), 0, depth / bands, shade(base, -0.28 - 0.1 * k / bands), evenodd=True):
+                doc.add("Sides", sh)
     for i, (iso, cont, p) in enumerate(paths):
         f = cols[(sum(map(ord, iso))) % len(cols)] if multi else top
         doc.add("Top", Shape(p, fill=f, stroke=mix(f, "#FFFFFF", 0.4), width=min(W, H) * 0.0008, join="round", evenodd=True))
@@ -743,9 +745,11 @@ def isometric(rng, W, H, pal):
 def _extrude(doc, paths, depth, steps, shadow_col, sides_fn, top_fn, stroke_fn=None, lw=0.0):
     for p, key in paths:
         doc.add("Shadow", Shape(p.translate(depth * 0.5, depth * 1.5), fill=shadow_col, evenodd=True))
-    for k in range(steps, 0, -1):
+    bands = max(1, min(steps, 5))
+    for k in range(bands, 0, -1):                       # solid sides, band by band so they darken with depth
         for p, key in paths:
-            doc.add("Sides", Shape(p.translate(0, depth * k / steps), fill=sides_fn(key, k / steps), evenodd=True))
+            for sh in sweep(p.translate(0, depth * (k - 1) / bands), 0, depth / bands, sides_fn(key, k / bands), evenodd=True):
+                doc.add("Sides", sh)
     for p, key in paths:
         doc.add("Top", Shape(p, fill=top_fn(key), stroke=stroke_fn(key) if stroke_fn else None, width=lw, join="round", evenodd=True))
 
@@ -786,8 +790,8 @@ def states3d(rng, W, H, pal):
         h = depth * hts[i]
         col = cols[cmap[i]]
         top = p.translate(0, -h + depth)
-        for k in range(8, 0, -1):
-            doc.add("States", Shape(top.translate(0, h * k / 8), fill=shade(col, -0.25 - 0.12 * k / 8), evenodd=True))
+        for sh in extrude(top, 0, h, lambda t, col=col: shade(col, -0.25 - 0.12 * t), bands=4, evenodd=True):
+            doc.add("States", sh)
         doc.add("States", Shape(top, fill=col, stroke=mix(col, "#FFFFFF", 0.45), width=lw, join="round", evenodd=True))
     unit = "States" if iso in ("USA", "AUS", "BRA", "IND") else "Provinces"
     short = "USA" if iso == "USA" else label
