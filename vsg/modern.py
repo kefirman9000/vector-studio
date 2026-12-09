@@ -3,7 +3,7 @@ a dark futuristic hexagon interface with glowing particles, puffy 3D liquid blob
 Gradients are drawn as fine bands, so files stay plain vector."""
 import math
 
-from .core import Doc, Path, rect, rounded_rect, circle, ellipse, polygon, smooth_closed, smooth_open, shade, mix, luminance
+from .core import Doc, Path, star, rect, rounded_rect, circle, ellipse, polygon, smooth_closed, smooth_open, shade, mix, luminance
 from .brand import Pen, _cols_txt
 from .three_d import R3
 
@@ -817,12 +817,325 @@ def boho_shapes(rng, W, H, pal):
                       ["boho", "abstract shapes", "mid century"])
 
 
+# ------------------------------------------------------------------ retro, risograph and new wave looks
+RISO = [("#FF48B0", "#0078BF", "#FFE800"), ("#FF665E", "#00A95C", "#3D5588"), ("#F15060", "#5EC8E5", "#FFB511"),
+        ("#FF6C2F", "#765BA7", "#00838A"), ("#E45D50", "#F7B3C2", "#2F3D7A")]
+
+
+def _multiply(c1, c2):
+    a, b = c1.lstrip("#"), c2.lstrip("#")
+    return "#" + "".join(f"{int(a[i:i + 2], 16) * int(b[i:i + 2], 16) // 255:02X}" for i in (0, 2, 4))
+
+
+def riso(rng, W, H, pal):
+    """Risograph overprint: big flat shapes in two or three inks on paper; where they overlap the inks mix
+    (multiply), like a two-color screen print, with a fine grain of paper specks."""
+    import pyclipper
+    inks = list(rng.choice(RISO))
+    rng.shuffle(inks)
+    paper = rng.choice(["#F7F1E5", "#FBF7EF", "#F2EDE4", "#FFFFFF"])
+    doc = Doc(W, H, paper)
+    pen = Pen(doc)
+    s = min(W, H)
+    shapes = []
+    kinds = ["circle", "half", "arch", "tri", "blob", "bar", "quarter"]
+    for k in range(rng.randint(5, 9)):
+        kind = rng.choice(kinds)
+        cx, cy = rng.uniform(0.05, 0.95) * W, rng.uniform(0.05, 0.95) * H
+        r = s * rng.uniform(0.15, 0.38)
+        if kind == "circle":
+            pts = [(cx + r * math.cos(t / 48 * math.tau), cy + r * math.sin(t / 48 * math.tau)) for t in range(48)]
+        elif kind == "half":
+            a0 = rng.choice([0, 0.5, 1, 1.5]) * math.pi
+            pts = [(cx + r * math.cos(a0 + t / 32 * math.pi), cy + r * math.sin(a0 + t / 32 * math.pi)) for t in range(33)]
+        elif kind == "quarter":
+            a0 = rng.choice([0, 0.5, 1, 1.5]) * math.pi
+            pts = [(cx, cy)] + [(cx + r * 1.3 * math.cos(a0 + t / 24 * math.pi / 2), cy + r * 1.3 * math.sin(a0 + t / 24 * math.pi / 2)) for t in range(25)]
+        elif kind == "arch":
+            w2 = r * 0.7
+            pts = [(cx - w2, cy + r)] + [(cx + w2 * math.cos(math.pi + t / 24 * math.pi), cy - r * 0.2 + w2 * math.sin(math.pi + t / 24 * math.pi)) for t in range(25)] + [(cx + w2, cy + r)]
+        elif kind == "tri":
+            rot = rng.uniform(0, math.tau)
+            pts = [(cx + r * math.cos(rot + i * math.tau / 3), cy + r * math.sin(rot + i * math.tau / 3)) for i in range(3)]
+        elif kind == "bar":
+            ang = rng.choice([0, math.pi / 4, -math.pi / 4, math.pi / 2])
+            L, T = r * 2.4, r * 0.35
+            ca, sa = math.cos(ang), math.sin(ang)
+            pts = [(cx + x * ca - y * sa, cy + x * sa + y * ca) for x, y in ((-L, -T), (L, -T), (L, T), (-L, T))]
+        else:
+            pts = [(cx + r * (1 + 0.25 * math.sin(3 * t / 40 * math.tau + k)) * math.cos(t / 40 * math.tau),
+                    cy + r * (1 + 0.25 * math.sin(3 * t / 40 * math.tau + k)) * math.sin(t / 40 * math.tau)) for t in range(40)]
+        shapes.append((pts, inks[k % (2 if rng.random() < 0.4 else 3)]))
+    SC = 16.0
+    def ip(pts):
+        return [(int(x * SC), int(y * SC)) for x, y in pts]
+    for pts, ink in shapes:
+        pen(polygon(pts), fill=ink)
+    for i in range(len(shapes)):            # every overlap of two different inks prints as their mix
+        for j in range(i):
+            (pa, ia), (pb, ib) = shapes[i], shapes[j]
+            if ia == ib:
+                continue
+            pc = pyclipper.Pyclipper()
+            try:
+                pc.AddPath(ip(pa), pyclipper.PT_SUBJECT, True)
+                pc.AddPath(ip(pb), pyclipper.PT_CLIP, True)
+                out = pc.Execute(pyclipper.CT_INTERSECTION, pyclipper.PFT_NONZERO, pyclipper.PFT_NONZERO)
+            except pyclipper.ClipperException:
+                continue
+            for q in out:
+                pen(polygon([(x / SC, y / SC) for x, y in q]), fill=_multiply(ia, ib))
+    for _ in range(int(W * H / (s * s) * 900)):         # paper grain specks
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        pen(circle(x, y, s * rng.uniform(0.0006, 0.0016)), fill=mix(paper, "#000000", rng.uniform(0.05, 0.15)) if rng.random() < 0.6 else paper)
+    from .palettes import color_name
+    name = " and ".join(dict.fromkeys(color_name(c).title() for c in inks[:2]))
+    full = (f"Risograph Overprint Abstract Shapes Background, {name} Two Color Print Look with Overlapping Circles and Arches, "
+            f"Retro Screen Print Vector for Posters and Covers")
+    shorts = ["Risograph Abstract Shapes Background", "Risograph Shapes Background", "Risograph Shapes"]
+    desc = f"Overlapping flat shapes in {name.lower()} inks that mix where they overlap, like a risograph print, with paper grain."
+    return doc, _info("riso", "Risograph Shapes Background", full, shorts, desc, inks, paper,
+                      ["risograph", "overprint", "screen print", "geometric shapes", "retro", "contemporary", "print", "grain", "new wave"],
+                      ["risograph", "abstract background", "shapes"])
+
+
+def dither(rng, W, H, pal):
+    """Lo-fi dithered gradient: a big two-tone (or three-tone) Bayer dither pattern in square pixels, shaded as a
+    sphere, a sunrise, a wave or a diagonal sweep."""
+    a, b, c, name = _grad(rng, pal)
+    dark = rng.random() < 0.5
+    bg = mix(a, "#08080F", 0.85) if dark else mix(c, "#FFFFFF", 0.88)
+    fg = b if dark else shade(a, -0.2)
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    px = min(W, H) / rng.choice([60, 80, 100, 130])
+    M = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+    shape = rng.choice(["sphere", "sun", "wave", "sweep", "rings"])
+    cx, cy, R = W * rng.uniform(0.35, 0.65), H * rng.uniform(0.35, 0.6), min(W, H) * rng.uniform(0.3, 0.42)
+    ph = rng.uniform(0, 6)
+    third = rng.random() < 0.4
+    for j in range(int(H / px) + 1):
+        for i in range(int(W / px) + 1):
+            x, y = (i + 0.5) * px, (j + 0.5) * px
+            if shape == "sphere":
+                d = math.hypot(x - cx, y - cy) / R
+                if d > 1:
+                    continue
+                t = 1 - math.hypot((x - cx) / R + 0.4, (y - cy) / R + 0.4) / 1.6
+            elif shape == "sun":
+                hz = H * 0.62
+                d = math.hypot(x - cx, y - hz) / (R * 1.6)
+                t = 1 - d if y < hz else (0.3 * (1 - (y - hz) / (H - hz)) if (int((y - hz) / (px * 3)) % 2 == 0) else 0)
+            elif shape == "wave":
+                t = 0.5 + 0.5 * math.sin(x / W * math.tau * 1.3 + ph + math.sin(y / H * 3) * 1.4) * math.cos(y / H * math.pi * 1.2)
+            elif shape == "rings":
+                t = 0.5 + 0.5 * math.cos(math.hypot(x - cx, y - cy) / (min(W, H) * 0.07) - ph)
+            else:
+                t = (x / W * 0.7 + y / H * 0.3)
+            t = max(0.0, min(1.0, t))
+            th = (M[j % 4][i % 4] + 0.5) / 16
+            if t > th:
+                col = fg if not third or t < 0.75 else c
+                pen(rect(i * px, j * px, px * 1.002, px * 1.002), fill=col)
+    full = (f"Dithered Gradient Background, {name} Pixel Dither Pattern, Lo-Fi Retro Computer Graphics Vector for "
+            f"Tech, Music and Gaming Designs")
+    shorts = ["Dithered Pixel Gradient Background", "Dither Gradient Background", "Dither Pattern"]
+    desc = f"A {shape} shaded with an ordered dither pattern of square pixels in {name.lower()}."
+    return doc, _info("dither", "Dithered Gradient Background", full, shorts, desc, [fg, c], bg,
+                      ["dither", "pixel", "lo-fi", "bitmap", "retro computer", "8 bit", "new wave", "y2k", "pixel art"],
+                      ["dither", "abstract background", "pixel"])
+
+
+def retro_bands(rng, W, H, pal):
+    """70s retro bands: thick parallel stripes in warm groovy colors that run along and turn round corners or
+    curve in S-shapes, with rounded turns."""
+    sets = [["#E85D2A", "#F29E38", "#F5C84B", "#7A9E7E"], ["#9C3D2E", "#D9792B", "#E8B04A", "#3E5C50"],
+            ["#E0533F", "#F2A541", "#F7D26B", "#4D7C8A"], ["#7B3F61", "#D65A5A", "#F29D52", "#F6CE73"],
+            ["#2F4858", "#33658A", "#F6AE2D", "#F26419"]]
+    cols = rng.choice(sets)
+    if rng.random() < 0.5:
+        cols = cols[::-1]
+    bg = rng.choice(["#F6E9D3", "#F3E4C8", "#FBF1E1", "#2B2118"])
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    s = min(W, H)
+    bw = s * rng.uniform(0.05, 0.08)
+    n = len(cols)
+    look = rng.choice(["corner", "corner", "s", "rainbow", "zigzag"])
+    def band_path(center, k):
+        """Offset copies of a center line, drawn as thick strokes from the outside in."""
+        return center
+    if look == "corner":       # bands coming in from one edge and turning a corner to leave by another
+        R0 = s * rng.uniform(0.15, 0.3)
+        cxp, cyp = rng.choice([(W * 0.62, H * 0.38), (W * 0.38, H * 0.62), (W * 0.62, H * 0.62), (W * 0.38, H * 0.38)])
+        sx = 1 if cxp > W / 2 else -1
+        sy = 1 if cyp > H / 2 else -1
+        for k in range(n):
+            r = R0 + (n - 1 - k) * bw
+            ox, oy = cxp - sx * R0, cyp - sy * R0          # center of the rounded turn
+            pts = [(ox + sx * r, -bw * 2 if sy > 0 else H + bw * 2)]
+            a0 = 0 if sx > 0 else math.pi
+            a_to = math.pi / 2 if sy > 0 else -math.pi / 2
+            if sx < 0:
+                a_to = math.pi / 2 if sy > 0 else 3 * math.pi / 2
+            for t in range(25):
+                a = a0 + (a_to - a0) * t / 24
+                pts.append((ox + r * math.cos(a), oy + r * math.sin(a)))
+            pts.append((-bw * 2 if sx > 0 else W + bw * 2, oy + sy * r))
+            pen(polygon(pts, closed=False), stroke=cols[k], width=bw * 1.02, cap="butt", join="round")
+    elif look == "s":
+        for k in range(n):
+            off = (k - (n - 1) / 2) * bw
+            pts = []
+            for q in range(81):
+                u = q / 80
+                x = -W * 0.05 + W * 1.1 * u
+                y = H / 2 + math.sin(u * math.pi * 2 + 0.4) * H * 0.22 + off
+                pts.append((x, y))
+            pen(smooth_open(pts), stroke=cols[k], width=bw * 1.02, cap="butt")
+    elif look == "rainbow":
+        cx, cy = W * rng.choice([0.3, 0.5, 0.7]), H * 1.02
+        for rep in range(2 if rng.random() < 0.5 else 1):
+            ox = cx + rep * W * 0.35 * rng.choice([-1, 1])
+            for k in range(n):
+                r = s * 0.25 + (n - 1 - k) * bw
+                pts = [(ox + r * math.cos(math.pi + t / 40 * math.pi), cy + r * math.sin(math.pi + t / 40 * math.pi)) for t in range(41)]
+                pen(polygon(pts, closed=False), stroke=cols[k], width=bw * 1.02, cap="butt")
+    else:   # zigzag with rounded turns
+        for k in range(n):
+            off = (k - (n - 1) / 2) * bw
+            pts = []
+            for q in range(7):
+                x = -W * 0.1 + W * 1.2 * q / 6
+                y = H * (0.35 if q % 2 else 0.65) + off
+                pts.append((x, y))
+            pen(polygon(pts, closed=False), stroke=cols[k], width=bw * 1.02, cap="butt", join="round")
+    full = (f"Retro 70s Stripes Background, Groovy {look.title() if look != 's' else 'Wavy'} Bands in Warm Vintage Colors, "
+            f"Seventies Vector Design for Posters, Covers and Social Media")
+    shorts = ["Retro 70s Stripes Background", "Groovy Retro Stripes", "70s Stripes"]
+    desc = f"Thick 70s style parallel stripes in warm vintage colors, turning with rounded corners ({look} layout)."
+    return doc, _info("retro_bands", "Retro 70s Stripes Background", full, shorts, desc, cols, bg,
+                      ["70s", "seventies", "retro", "vintage", "groovy", "stripes", "bands", "hippie", "mid century"],
+                      ["retro", "70s", "stripes"])
+
+
+def wire_shape(rng, W, H, pal):
+    """Y2K new-edge wireframe objects: a sphere, a torus, a twisted ribbon or a wave cylinder drawn in thin lines
+    on a dark ground, with a few small sparkles."""
+    a, b, c, name = _grad(rng, pal)
+    bg = rng.choice(["#07070D", "#0A0F1E", "#120A1F", "#0B0B0B"]) if rng.random() < 0.8 else mix(c, "#FFFFFF", 0.85)
+    ink = mix(a, "#FFFFFF", 0.35) if luminance(bg) < 0.3 else shade(a, -0.35)
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    s = min(W, H)
+    lw = s * 0.0016
+    kind = rng.choice(["sphere", "torus", "ribbon", "cylinder"])
+    rx, ry = rng.uniform(-0.6, 0.6), rng.uniform(0.3, 1.0)
+    cx, cy = W * rng.choice([0.5, 0.5, 0.35, 0.65]), H / 2
+    R = s * 0.34
+    def rot(x, y, z):
+        y, z = y * math.cos(ry) - z * math.sin(ry), y * math.sin(ry) + z * math.cos(ry)
+        x, z = x * math.cos(rx) - z * math.sin(rx), x * math.sin(rx) + z * math.cos(rx)
+        k = 3.5 / (3.5 + z)
+        return cx + x * R * k, cy + y * R * k
+    def surf(f, nu, nv, cu=True, cv=True):
+        for i in range(nu):
+            u = i / nu
+            pts = [rot(*f(u, j / 60)) for j in range(61)]
+            pen(smooth_open(pts), stroke=mix(ink, b, u), width=lw)
+        for j in range(nv + (0 if cv else 1)):
+            v = j / nv
+            pts = [rot(*f(i / 80, v)) for i in range(81)]
+            pen(smooth_open(pts), stroke=mix(ink, c, v), width=lw)
+    if kind == "sphere":
+        surf(lambda u, v: (math.sin(v * math.pi) * math.cos(u * math.tau), math.cos(v * math.pi), math.sin(v * math.pi) * math.sin(u * math.tau)), 24, 14)
+    elif kind == "torus":
+        r0, r1 = 0.75, 0.32
+        surf(lambda u, v: ((r0 + r1 * math.cos(v * math.tau)) * math.cos(u * math.tau), r1 * math.sin(v * math.tau),
+                           (r0 + r1 * math.cos(v * math.tau)) * math.sin(u * math.tau)), 40, 18)
+    elif kind == "ribbon":
+        tw = rng.uniform(1.0, 2.5)
+        surf(lambda u, v: ((u - 0.5) * 2.6, (v - 0.5) * 0.7 * math.cos(u * math.pi * tw), (v - 0.5) * 0.7 * math.sin(u * math.pi * tw)), 50, 10, cv=False)
+    else:
+        surf(lambda u, v: (math.cos(u * math.tau) * (0.55 + 0.15 * math.sin(v * math.pi * 4)), (v - 0.5) * 1.8,
+                           math.sin(u * math.tau) * (0.55 + 0.15 * math.sin(v * math.pi * 4))), 30, 20, cv=False)
+    for _ in range(rng.randint(4, 9)):
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        r = s * rng.uniform(0.008, 0.02)
+        pen(star(x, y, r, r * 0.18, 4), fill=mix(ink, "#FFFFFF", 0.4))
+    full = (f"Y2K Wireframe 3D {kind.title()} on Dark Background, {name} Thin Line Mesh, Futuristic New Edge Vector for "
+            f"Tech, Music and Streetwear Designs")
+    shorts = [f"Y2K Wireframe 3D {kind.title()}", "Wireframe 3D Shape", "Y2K Wireframe"]
+    desc = f"A 3D {kind} drawn as a thin line wireframe mesh in {name.lower()}, Y2K new edge style, with sparkles."
+    return doc, _info("wire_shape", "Wireframe 3D Shape", full, shorts, desc, [ink, b, c], bg,
+                      ["wireframe", "y2k", "3d mesh", "new edge", "futuristic", "line art", "cyber", kind, "acid graphics"],
+                      ["wireframe", "abstract background", "3d"])
+
+
+def grid_warp(rng, W, H, pal):
+    """New wave warped grid: an even square grid bent by a bulge, a pinch or a wave, in thin lines, optionally with
+    a few bold shapes sitting on it."""
+    a, b, c, name = _grad(rng, pal)
+    dark = rng.random() < 0.55
+    bg = mix(a, "#08080F", 0.88) if dark else mix(c, "#FFFFFF", 0.9)
+    ink = mix(b, "#FFFFFF", 0.3) if dark else shade(a, -0.3)
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    s = min(W, H)
+    n = rng.choice([16, 20, 26, 32])
+    g = s / n
+    lw = s * 0.0016
+    mode = rng.choice(["bulge", "pinch", "wave", "twist"])
+    cx, cy = W * rng.uniform(0.3, 0.7), H * rng.uniform(0.35, 0.65)
+    R = s * rng.uniform(0.3, 0.5)
+    k = rng.uniform(0.35, 0.6)
+    def warp(x, y):
+        dx, dy = x - cx, y - cy
+        d = math.hypot(dx, dy)
+        if mode in ("bulge", "pinch"):
+            if d < R and d > 0:
+                t = d / R
+                f = (t ** (1 - k)) if mode == "bulge" else (t ** (1 + k))
+                return cx + dx / d * R * f, cy + dy / d * R * f
+            return x, y
+        if mode == "wave":
+            return x + g * 0.8 * math.sin(y / s * math.tau * 1.5), y + g * 0.8 * math.sin(x / s * math.tau * 1.2)
+        ang = k * 2.2 * max(0.0, 1 - d / R)
+        return cx + dx * math.cos(ang) - dy * math.sin(ang), cy + dx * math.sin(ang) + dy * math.cos(ang)
+    for i in range(int(W / g) + 2):
+        pen(smooth_open([warp(i * g, j * g / 4) for j in range(int(H / g * 4) + 5)]), stroke=ink, width=lw)
+    for j in range(int(H / g) + 2):
+        pen(smooth_open([warp(i * g / 4, j * g) for i in range(int(W / g * 4) + 5)]), stroke=ink, width=lw)
+    if rng.random() < 0.5:
+        for _ in range(rng.randint(1, 3)):
+            x, y = rng.uniform(0.15, 0.85) * W, rng.uniform(0.2, 0.8) * H
+            r = s * rng.uniform(0.04, 0.1)
+            kind = rng.choice(["circle", "star", "square"])
+            col = rng.choice([a, c])
+            if kind == "circle":
+                pen(circle(x, y, r), fill=col)
+            elif kind == "star":
+                pen(star(x, y, r * 1.3, r * 0.35, 4), fill=col)
+            else:
+                pen(rect(x - r, y - r, 2 * r, 2 * r), fill=col)
+    full = (f"Warped Grid Background, {name} Distorted {mode.title()} Grid Lines, New Wave Abstract Vector for Tech, "
+            f"Music and Fashion Designs")
+    shorts = ["Warped Grid Lines Background", "Distorted Grid Background", "Warped Grid"]
+    desc = f"An even square grid of thin lines distorted by a {mode} effect in {name.lower()}."
+    return doc, _info("grid_warp", "Warped Grid Background", full, shorts, desc, [ink, a, c], bg,
+                      ["grid", "distortion", "warp", "optical illusion", "new wave", "y2k", "line art", "futuristic", mode],
+                      ["grid", "abstract background", "distortion"])
+
+
 STYLES = {"fluid_waves": "Fluid gradient waves", "glass": "Glassmorphism", "aurora": "Aurora glow", "hex_tech": "Futuristic hexagon tech",
           "liquid_blobs": "3D liquid blobs", "pills": "Gradient pill shapes", "mesh_gradient": "Mesh gradient", "flow_lines": "Flowing lines",
           "paper_cut": "Paper cut layers", "neon_shapes": "Neon shapes", "gradient_orbs": "Gradient orbs", "op_art": "Op art optical illusion",
           "voronoi_cells": "Voronoi mosaic", "spiral_swirl": "Spiral swirl", "tunnel": "3D tunnel",
-          "truchet": "Truchet arcs", "boho_shapes": "Boho mid century shapes"}
+          "truchet": "Truchet arcs", "boho_shapes": "Boho mid century shapes", "riso": "Risograph overprint shapes",
+          "dither": "Dithered pixel gradient", "retro_bands": "Retro 70s stripes", "wire_shape": "Y2K wireframe 3D shape",
+          "grid_warp": "Warped grid"}
 GENERATORS = {"fluid_waves": fluid_waves, "glass": glass, "aurora": aurora, "hex_tech": hex_tech, "liquid_blobs": liquid_blobs, "pills": pills,
               "mesh_gradient": mesh_gradient, "flow_lines": flow_lines, "paper_cut": paper_cut, "neon_shapes": neon_shapes,
               "gradient_orbs": gradient_orbs, "op_art": op_art, "voronoi_cells": voronoi_cells, "spiral_swirl": spiral_swirl,
-              "tunnel": tunnel, "truchet": truchet, "boho_shapes": boho_shapes}
+              "tunnel": tunnel, "truchet": truchet, "boho_shapes": boho_shapes, "riso": riso, "dither": dither,
+              "retro_bands": retro_bands, "wire_shape": wire_shape, "grid_warp": grid_warp}

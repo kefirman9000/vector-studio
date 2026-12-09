@@ -39,6 +39,8 @@ EVERGREEN = [
      {"category": "Retro posters", "styles": ["halftone", "swiss", "y2k", "vaporwave", "grainy"]}),
     ("Festival and concert posters", "Lineup posters, gig flyers and club night posters (with made-up band names) peak in spring, before summer festival season.",
      {"category": "Retro posters", "styles": ["lineup", "gig", "club"]}),
+    ("Retro print and new wave", "Risograph overprints, dithered pixel gradients, 70s stripes, Y2K wireframes and warped grids for covers and social media.",
+     {"category": "Modern abstract backgrounds", "styles": ["riso", "dither", "retro_bands", "wire_shape", "grid_warp"]}),
     ("Website mockups", "Landing pages, shops, blogs and pricing pages in browser windows sell for web design articles, agencies and SaaS.",
      {"category": "Tech & digital", "styles": ["website", "code"]}),
     ("Sports playbooks", "Coaches and sports apps use field and court diagrams; soccer and football peak at the start of each season.",
