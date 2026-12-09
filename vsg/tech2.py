@@ -118,59 +118,180 @@ def _device(doc, kind, x, y, s, col, bg):
 SYNTAX = ["#FF7AB6", "#7AD7F0", "#C3E88D", "#FFCB6B", "#C792EA", "#F78C6C", "#89DDFF"]
 
 
-def code(rng, W, H, pal):
-    """An editor window with syntax-coloured lines of (unreadable) code."""
-    bg, c1, c2 = _cols(rng, pal, 0.5)
-    doc = Doc(W, H, bg)
-    ax0, ay0, ax1, ay1 = _area(W, H)
-    m = min(ax1 - ax0, ay1 - ay0) * 0.1
-    x0, y0 = ax0 + m, ay0 + m
-    w, h = ax1 - ax0 - 2 * m, ay1 - ay0 - 2 * m
-    r = min(w, h) * 0.03
-    dark_ed = rng.random() < 0.75
-    ed = rng.choice(["#1E1E2E", "#282C34", "#1B2B34", "#0F111A"]) if dark_ed else "#FAFAFA"
-    syn = SYNTAX if dark_ed else [shade(c, -0.35) for c in SYNTAX]
-    doc.add("Shadow", Shape(rounded_rect(x0 + r, y0 + r * 1.4, w, h, r), fill=mix(bg, "#000000", 0.25)))
-    doc.add("Window", Shape(rounded_rect(x0, y0, w, h, r), fill=ed))
-    bar = h * 0.08
-    doc.add("Window", Shape(rounded_rect(x0, y0, w, bar, r), fill=mix(ed, "#FFFFFF" if dark_ed else "#000000", 0.08)))
-    doc.add("Window", Shape(rect(x0, y0 + bar * 0.6, w, bar * 0.4), fill=mix(ed, "#FFFFFF" if dark_ed else "#000000", 0.08)))
-    for k, col in enumerate(("#FF5F57", "#FEBC2E", "#28C840")):
-        doc.add("Window", Shape(circle(x0 + bar * (0.6 + k * 0.55), y0 + bar / 2, bar * 0.17), fill=col))
-    side = rng.random() < 0.5
-    gx = x0 + (w * 0.2 if side else 0)
-    if side:          # file tree
-        doc.add("Window", Shape(rect(x0, y0 + bar, w * 0.2, h - bar), fill=mix(ed, "#FFFFFF" if dark_ed else "#000000", 0.04)))
-        for k in range(int((h - bar) / (h * 0.06)) - 1):
-            yy = y0 + bar + h * 0.05 + k * h * 0.06
-            ind = (k % 3) * w * 0.012
-            doc.add("Tree", Shape(rounded_rect(x0 + w * 0.02 + ind, yy, w * rng.uniform(0.07, 0.13), h * 0.022, h * 0.01),
-                                  fill=mix(syn[1], ed, 0.45)))
-    lh = h * rng.uniform(0.045, 0.06)
-    ty = y0 + bar + lh
+def _code_lines(doc, rng, x0, y0, w, h, lh, syn, ed, gutter=True, lp=""):
+    """Lines of syntax-coloured pills in the box, with indentation and blank lines."""
+    ty = y0 + lh
     indent = 0
-    n = 0
-    while ty < y0 + h - lh:
-        n += 1
-        doc.add("Gutter", Shape(rect(gx + w * 0.015, ty - lh * 0.18, w * 0.012, lh * 0.36), fill=mix(ed, "#888888", 0.5)))
+    while ty < y0 + h - lh * 0.6:
+        if gutter:
+            doc.add(lp + "Gutter", Shape(rect(x0 + w * 0.012, ty - lh * 0.18, w * 0.012, lh * 0.36), fill=mix(ed, "#888888", 0.5)))
         if rng.random() < 0.12:
             ty += lh
             indent = max(0, indent - 1)
             continue
-        x = gx + w * 0.05 + indent * w * 0.03
+        x = x0 + w * (0.05 if gutter else 0.02) + indent * w * 0.03
         for _ in range(rng.randint(1, 5)):
             seg = w * rng.uniform(0.03, 0.12)
             if x + seg > x0 + w * 0.95:
                 break
-            doc.add("Code", Shape(rounded_rect(x, ty - lh * 0.2, seg, lh * 0.4, lh * 0.2), fill=rng.choice(syn)))
+            doc.add(lp + "Code", Shape(rounded_rect(x, ty - lh * 0.2, seg, lh * 0.4, lh * 0.2), fill=rng.choice(syn)))
             x += seg + w * 0.012
         r_ = rng.random()
         indent = min(4, indent + 1) if r_ < 0.25 else (max(0, indent - 1) if r_ < 0.45 else indent)
         ty += lh
-    _glow_dots(doc, rng, W, H, c1, int(30 * var(1)))
-    return doc, _info("code", "Programming Code Editor Window", ["code editor", "source code", "syntax highlighting", "window"],
-                      ["programming", "coding", "software development", "developer", "web development", "script", "computer", "technology"],
-                      [c1, c2], bg)
+
+
+def _editor(doc, rng, x0, y0, w, h, dark_ed, ed, syn, bg, opts, lp=""):
+    """One editor window: title bar, optional tabs, file tree, minimap, terminal, split panes and status bar."""
+    r = min(w, h) * 0.03
+    tint = "#FFFFFF" if dark_ed else "#000000"
+    doc.add(lp + "Shadow", Shape(rounded_rect(x0 + r, y0 + r * 1.4, w, h, r), fill=mix(bg, "#000000", 0.25)))
+    doc.add(lp + "Window", Shape(rounded_rect(x0, y0, w, h, r), fill=ed))
+    bar = h * 0.08
+    doc.add(lp + "Window", Shape(rounded_rect(x0, y0, w, bar, r), fill=mix(ed, tint, 0.08)))
+    doc.add(lp + "Window", Shape(rect(x0, y0 + bar * 0.6, w, bar * 0.4), fill=mix(ed, tint, 0.08)))
+    for k, col in enumerate(("#FF5F57", "#FEBC2E", "#28C840")):
+        doc.add(lp + "Window", Shape(circle(x0 + bar * (0.6 + k * 0.55), y0 + bar / 2, bar * 0.17), fill=col))
+    top = y0 + bar
+    if "tabs" in opts:
+        th = bar * 0.75
+        doc.add(lp + "Window", Shape(rect(x0, top, w, th), fill=mix(ed, tint, 0.04)))
+        tx = x0 + (w * 0.2 if "tree" in opts else 0)
+        for k in range(rng.randint(2, 4)):
+            tw = w * rng.uniform(0.1, 0.15)
+            if k == 0:
+                doc.add(lp + "Window", Shape(rect(tx, top, tw, th), fill=ed))
+                doc.add(lp + "Window", Shape(rect(tx, top + th - th * 0.07, tw, th * 0.07), fill=syn[1]))
+            doc.add(lp + "Window", Shape(rounded_rect(tx + tw * 0.15, top + th * 0.42, tw * 0.6, th * 0.16, th * 0.08), fill=mix(syn[1], ed, 0.4 if k == 0 else 0.7)))
+            tx += tw
+        top += th
+    bot = y0 + h
+    if "status" in opts:
+        sh_ = bar * 0.45
+        doc.add(lp + "Window", Shape(rounded_rect(x0, bot - sh_, w, sh_, r * 0.5), fill=syn[1] if rng.random() < 0.5 else mix(ed, tint, 0.1)))
+        doc.add(lp + "Window", Shape(rect(x0, bot - sh_, w, sh_ * 0.5), fill=syn[1] if False else mix(ed, tint, 0.1)))
+        bot -= sh_
+    gx = x0
+    if "tree" in opts:          # file tree
+        doc.add(lp + "Window", Shape(rect(x0, y0 + bar, w * 0.2, bot - y0 - bar), fill=mix(ed, tint, 0.04)))
+        for k in range(int((bot - top) / (h * 0.06)) - 1):
+            yy = top + h * 0.04 + k * h * 0.06
+            ind = (k % 3) * w * 0.012
+            doc.add(lp + "Tree", Shape(rounded_rect(x0 + w * 0.02 + ind, yy, w * rng.uniform(0.07, 0.13), h * 0.022, h * 0.01),
+                                  fill=mix(syn[1], ed, 0.45)))
+        gx = x0 + w * 0.2
+    gx1 = x0 + w
+    if "minimap" in opts:
+        mw = w * 0.07
+        mx = x0 + w - mw
+        doc.add(lp + "Window", Shape(rect(mx, top, mw, bot - top), fill=mix(ed, tint, 0.03)))
+        yy = top + h * 0.02
+        while yy < bot - h * 0.02:
+            doc.add(lp + "Minimap", Shape(rect(mx + mw * 0.12 + rng.uniform(0, mw * 0.2), yy, mw * rng.uniform(0.2, 0.6), h * 0.006),
+                                     fill=mix(rng.choice(syn), ed, 0.45)))
+            yy += h * 0.012
+        doc.add(lp + "Minimap", Shape(rect(mx, top + (bot - top) * 0.1, mw, (bot - top) * 0.22), fill=mix(ed, tint, 0.08)))
+        gx1 = mx
+    lh = h * rng.uniform(0.042, 0.058)
+    if "terminal" in opts:
+        tth = (bot - top) * rng.uniform(0.28, 0.36)
+        ty0 = bot - tth
+        term = shade(ed, -0.25) if dark_ed else "#1E1E2E"
+        doc.add(lp + "Terminal", Shape(rect(gx, ty0, gx1 - gx, tth), fill=term))
+        doc.add(lp + "Terminal", Shape(rect(gx, ty0, gx1 - gx, h * 0.004), fill=mix(ed, tint, 0.15)))
+        yy = ty0 + lh * 0.9
+        while yy < bot - lh * 0.5:
+            x = gx + w * 0.02
+            doc.add(lp + "Terminal", Shape(rounded_rect(x, yy - lh * 0.15, w * 0.015, lh * 0.3, lh * 0.15), fill="#28C840"))
+            doc.add(lp + "Terminal", Shape(rounded_rect(x + w * 0.025, yy - lh * 0.15, (gx1 - gx) * rng.uniform(0.15, 0.6), lh * 0.3, lh * 0.15),
+                                      fill=mix("#E5E7EB", term, 0.35)))
+            yy += lh * 0.8
+        bot = ty0
+    if "split" in opts:
+        mid = (gx + gx1) / 2
+        doc.add(lp + "Window", Shape(rect(mid - w * 0.002, top, w * 0.004, bot - top), fill=mix(ed, tint, 0.12)))
+        _code_lines(doc, rng, gx, top, mid - gx, bot - top, lh, syn, ed, lp=lp)
+        _code_lines(doc, rng, mid, top, gx1 - mid, bot - top, lh, syn, ed, lp=lp)
+    else:
+        _code_lines(doc, rng, gx, top, gx1 - gx, bot - top, lh, syn, ed, lp=lp)
+
+
+def code(rng, W, H, pal):
+    """Code editor windows with syntax-coloured lines of (unreadable) code: one window or two overlapping, with tabs,
+    file tree, minimap, terminal, split panes or a status bar, flat or tilted, over stars, brackets or a soft grid."""
+    bg, c1, c2 = _cols(rng, pal, 0.5)
+    doc = Doc(W, H, bg)
+    ax0, ay0, ax1, ay1 = _area(W, H)
+    deco = rng.choice(["stars", "stars", "brackets", "grid", "none"])
+    if deco == "grid":
+        gs = min(W, H) / rng.randint(14, 24)
+        gcol = mix(bg, c1, 0.12)
+        for i in range(int(W / gs) + 1):
+            doc.add("Deco", Shape(rect(i * gs, 0, min(W, H) * 0.0012, H), fill=gcol))
+        for j in range(int(H / gs) + 1):
+            doc.add("Deco", Shape(rect(0, j * gs, W, min(W, H) * 0.0012), fill=gcol))
+    elif deco == "brackets":
+        for _ in range(rng.randint(8, 16)):
+            x, y = rng.uniform(0, W), rng.uniform(0, H)
+            sz = min(W, H) * rng.uniform(0.03, 0.08)
+            col = mix(rng.choice([c1, c2]), bg, rng.uniform(0.5, 0.8))
+            lw = sz * 0.12
+            kind = rng.choice(["angle", "curly", "slash"])
+            if kind == "angle":
+                doc.add("Deco", Shape(polygon([(x - sz * 0.25, y - sz * 0.4), (x - sz * 0.6, y), (x - sz * 0.25, y + sz * 0.4)], closed=False),
+                                      stroke=col, width=lw, cap="round", join="round"))
+                doc.add("Deco", Shape(polygon([(x + sz * 0.25, y - sz * 0.4), (x + sz * 0.6, y), (x + sz * 0.25, y + sz * 0.4)], closed=False),
+                                      stroke=col, width=lw, cap="round", join="round"))
+                doc.add("Deco", Shape(polygon([(x + sz * 0.12, y - sz * 0.45), (x - sz * 0.12, y + sz * 0.45)], closed=False), stroke=col, width=lw, cap="round"))
+            elif kind == "curly":
+                for sgn in (-1, 1):
+                    xx = x + sgn * sz * 0.35
+                    pts = [(xx, y - sz * 0.5), (xx - sgn * sz * 0.12, y - sz * 0.35), (xx - sgn * sz * 0.1, y - sz * 0.1), (xx - sgn * sz * 0.25, y),
+                           (xx - sgn * sz * 0.1, y + sz * 0.1), (xx - sgn * sz * 0.12, y + sz * 0.35), (xx, y + sz * 0.5)]
+                    doc.add("Deco", Shape(smooth_open(pts), stroke=col, width=lw, cap="round"))
+            else:
+                doc.add("Deco", Shape(polygon([(x + sz * 0.25, y - sz * 0.45), (x - sz * 0.25, y + sz * 0.45)], closed=False), stroke=col, width=lw, cap="round"))
+    dark_ed = rng.random() < 0.75
+    ed = rng.choice(["#1E1E2E", "#282C34", "#1B2B34", "#0F111A", "#21222C"]) if dark_ed else "#FAFAFA"
+    syn = SYNTAX[:] if dark_ed else [shade(c, -0.35) for c in SYNTAX]
+    rng.shuffle(syn)
+    pool = ["tree", "tabs", "minimap", "terminal", "split", "status"]
+    opts = set(rng.sample(pool, rng.randint(1, 3)))
+    if "split" in opts and "tree" in opts and rng.random() < 0.5:
+        opts.discard("tree")
+    two = rng.random() < 0.3
+    m = min(ax1 - ax0, ay1 - ay0) * (0.1 if not two else 0.08)
+    x0, y0 = ax0 + m, ay0 + m
+    w, h = ax1 - ax0 - 2 * m, ay1 - ay0 - 2 * m
+    if two:          # a second window behind, offset up and to the side
+        side = rng.choice([-1, 1])
+        bw, bh = w * 0.72, h * 0.72
+        bx = x0 + (w - bw if side > 0 else 0)
+        _editor(doc, rng, bx, y0, bw, bh, dark_ed, shade(ed, 0.06) if dark_ed else "#F1F1F1", syn, bg, {rng.choice(["tree", "minimap", "tabs"])}, lp="Back ")
+        _editor(doc, rng, x0 + (0 if side > 0 else w * 0.28), y0 + h * 0.28, w * 0.72, h * 0.72, dark_ed, ed, syn, bg, opts)
+    else:
+        _editor(doc, rng, x0, y0, w, h, dark_ed, ed, syn, bg, opts)
+    if deco == "stars":
+        _glow_dots(doc, rng, W, H, c1, int(30 * var(1)))
+    if rng.random() < 0.3:             # tilted in perspective
+        side = rng.choice([-1, 1])
+        k = rng.uniform(0.1, 0.18)
+        cxw, cyw = W / 2, H / 2
+        def T(x, y):
+            u = (x - cxw) / (W / 2)
+            return cxw + (x - cxw) * (1 - k * 0.15), cyw + (y - cyw) * (1 - k * 0.5 * (1 + side * u))
+        for name, shapes in doc.layers:
+            if name in ("Deco", "Particles"):
+                continue
+            for i, sh in enumerate(shapes):
+                shapes[i] = Shape(sh.path.map(T), sh.fill, sh.stroke, sh.width, sh.cap, sh.join, sh.evenodd)
+        opts.add("perspective")
+    motifs = ["code editor", "source code", "syntax highlighting", "window"]
+    motifs += [{"terminal": "terminal", "split": "split screen", "minimap": "minimap", "tabs": "tabs", "tree": "file tree"}[o]
+               for o in sorted(opts) if o in ("terminal", "split", "minimap", "tabs", "tree")][:2]
+    return doc, _info("code", "Programming Code Editor Window", motifs,
+                      ["programming", "coding", "software development", "developer", "web development", "script", "computer", "technology"]
+                      + (["dark mode"] if dark_ed else []), [c1, c2], bg)
 
 
 def devices(rng, W, H, pal):
