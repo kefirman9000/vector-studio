@@ -9,6 +9,7 @@ import datetime
 import os
 import queue
 import random
+import re
 import subprocess
 import sys
 import threading
@@ -57,6 +58,12 @@ def fit_photo(img, w, h):
         _PHOTO_CACHE[key] = (ph, img)        # keep img alive so its id isn't reused
         return ph
     return ph[0]
+
+
+NAMING = {"code": "Short code (bg-topo-4365297)", "title": "From the title (abstract-topographic-...)",
+          "prefix": "My prefix + number (myshop-001)"}
+FOLDERS = {"batch": "A new folder for each batch", "day": "Inside a folder for each day", "category": "Inside a folder for each category"}
+TITLES = {"long": "Long titles (best for search)", "short": "Short titles"}
 
 
 class Pages(ttk.Frame):
@@ -205,6 +212,15 @@ class App(SimpleMode, tk.Tk):
         self.f_svg = tk.BooleanVar(value=f0.get("svg", False))
         self.f_pdf = tk.BooleanVar(value=f0.get("pdf", False))
         self.f_eps = tk.BooleanVar(value=f0.get("eps", False))
+        self.f_pngc = tk.StringVar(value=f0.get("png_custom", ""))
+        self.f_jpgq = tk.IntVar(value=int(f0.get("jpg_q", 92)))
+        self.f_naming = tk.StringVar(value=NAMING.get(f0.get("naming", "code"), NAMING["code"]))
+        self.f_prefix = tk.StringVar(value=f0.get("prefix", "design"))
+        self.f_folders = tk.StringVar(value=FOLDERS.get(f0.get("folders", "batch"), FOLDERS["batch"]))
+        self.f_zip = tk.BooleanVar(value=f0.get("zip_sites", False))
+        self.f_kw = tk.IntVar(value=int(f0.get("kw_max", 49)))
+        self.f_titles = tk.StringVar(value=TITLES.get(f0.get("titles", "long"), TITLES["long"]))
+        self.open_done = tk.BooleanVar(value=self.ui.get("open_done", False))
         self.auto_prev = tk.BooleanVar(value=self.ui.get("auto_preview", True))
         self.out = tk.StringVar(value=self.ui.get("out", default_out()))
         self.style_vars = {}
@@ -349,14 +365,16 @@ class App(SimpleMode, tk.Tk):
         acts = ttk.Frame(left)
         acts.pack(side="bottom", fill="x", pady=(6, 0))
         acts.columnconfigure((0, 1), weight=1)
-        self.gen_btn = ttk.Button(acts, text="⚡ Generate now", command=self._start, style="BigAccent.TButton")
-        self.gen_btn.grid(row=0, column=0, columnspan=2, sticky="ew", padx=2, pady=2)
-        self.review_btn = ttk.Button(acts, text="✅ Make candidates to review", command=self._make_candidates)
-        self.review_btn.grid(row=1, column=0, sticky="ew", padx=2, pady=2)
-        ttk.Button(acts, text="🗂 Add to queue", command=self._add_job).grid(row=1, column=1, sticky="ew", padx=2, pady=2)
-        ttk.Button(acts, text="🎲 Totally random batch…", command=self._random_batch).grid(row=2, column=0, sticky="ew", padx=2, pady=2)
+        self.review_btn = ttk.Button(acts, text="✅ Make, then let me pick", command=self._make_candidates, style="BigAccent.TButton")
+        self.review_btn.grid(row=0, column=0, columnspan=2, sticky="ew", padx=2, pady=2)
+        self.gen_btn = ttk.Button(acts, text="⚡ Make and save them all now", command=self._start)
+        self.gen_btn.grid(row=1, column=0, columnspan=2, sticky="ew", padx=2, pady=2)
+        ttk.Label(acts, text="Pick = you choose the keepers in Review before anything is saved. Save all = straight to your folder.",
+                  style="Hint.TLabel", wraplength=420).grid(row=2, column=0, columnspan=2, sticky="w", padx=2)
+        ttk.Button(acts, text="🗂 Do it later (queue)", command=self._add_job).grid(row=3, column=0, sticky="ew", padx=2, pady=2)
+        ttk.Button(acts, text="🎲 Totally random batch…", command=self._random_batch).grid(row=3, column=1, sticky="ew", padx=2, pady=2)
         pr = ttk.Frame(acts)
-        pr.grid(row=2, column=1, sticky="ew", padx=2)
+        pr.grid(row=4, column=0, columnspan=2, sticky="w", padx=2)
         ttk.Button(pr, text="Preview", command=self._preview).pack(side="left")
         ttk.Checkbutton(pr, text="Live", variable=self.auto_prev).pack(side="left", padx=6)
         lslot = Slot(left, width=440)
@@ -438,9 +456,12 @@ class App(SimpleMode, tk.Tk):
             return self._simple_help()
         messagebox.showinfo("How it works", (
             "✨ Create: browse designs one at a time and keep the ones you like, or make a batch or candidates to review.\n\n"
-            "🧪 Batch: pick a category and styles, how many and in what size, then Generate now (straight to files), "
-            "Make candidates to review (pick first), or Add to queue (run later). 🎲 Totally random batch randomizes "
-            "everything: categories, styles, sizes, colors and holidays.\n\n"
+            "🧪 Batch: go through steps 1 to 5 (what, how many, size, look, where it's saved). The box at the top says in plain "
+            "words what will happen. Then press 'Make, then let me pick' (you choose the keepers in Review), 'Make and save "
+            "them all now' (straight to your folder) or 'Do it later' (queue). 🎲 Totally random batch randomizes everything.\n\n"
+            "📦 Sites & output: quick setups (Adobe only, all 7 sites, stock + Etsy files, just image files), extra PNG/JPG/SVG/PDF "
+            "sizes, file names (short code, from the title, or your own prefix), folders by batch, day or category, zipped site "
+            "folders, short or long titles, keywords per design and JPG quality.\n\n"
             "✅ Review: click to keep or reject, double-click to inspect, then Export kept.\n\n"
             "🎛 Customize fine-tunes size, detail, colors and layout. 🌐 Sites & output picks the sites, folder and extra files.\n\n"
             "⬆ Upload sends finished batches to the sites. 📈 Results imports your sales. 🗂 Queue runs saved jobs.\n\n"
@@ -451,77 +472,249 @@ class App(SimpleMode, tk.Tk):
 
     # ---------------------------------------------------------------- Make tab
     def _build_make(self, nb):
+        """The Batch page, as numbered steps with a plain-English summary of what will happen."""
         sf = ScrollFrame(nb)
         nb.add(sf, text="Make")
         f = ttk.Frame(sf.body, padding=8)
         f.pack(fill="both", expand=True)
-        pr = ttk.Frame(f)
-        pr.pack(fill="x")
-        ttk.Label(pr, text="Preset").pack(side="left")
+        box = ttk.Frame(f, padding=(10, 8), relief="solid", borderwidth=1)
+        box.pack(fill="x")
+        ttk.Label(box, text="WHAT WILL HAPPEN", style="Caps.TLabel").pack(anchor="w")
+        self.sum_lbl = ttk.Label(box, text="", wraplength=380, justify="left")
+        self.sum_lbl.pack(anchor="w", pady=(2, 0))
+
+        # 1 what
+        self._section(f, "①  What to make")
+        wr = ttk.Frame(f)
+        wr.pack(fill="x")
+        ttk.Radiobutton(wr, text="One category", variable=self.random_cats, value=False, command=self._what_mode).pack(side="left")
+        ttk.Radiobutton(wr, text="A mix of categories", variable=self.random_cats, value=True, command=self._what_mode).pack(side="left", padx=12)
+        self.cat_cb = cb = ttk.Combobox(f, textvariable=self.cat, values=list(batch.CATEGORIES), state="readonly")
+        cb.pack(fill="x", pady=(4, 0))
+        cb.bind("<<ComboboxSelected>>", lambda e: self._on_category())
+        self.mixrow = mr = ttk.Frame(f)
+        ttk.Button(mr, text="⚖ Choose the mix…", command=self._edit_cat_mix).pack(side="left")
+        self.mix_lbl = ttk.Label(mr, text="", style="Hint.TLabel", wraplength=250)
+        self.mix_lbl.pack(side="left", padx=8)
+        self.style_row = sh = ttk.Frame(f)
+        sh.pack(fill="x", pady=(6, 0))
+        self.styles_lbl = ttk.Label(sh, text="")
+        self.styles_lbl.pack(side="left")
+        self.styles_btn = ttk.Button(sh, text="Pick styles ▾", command=self._toggle_styles)
+        self.styles_btn.pack(side="right")
+        self.styles_wrap = ttk.Frame(f)
+        sb = ttk.Frame(self.styles_wrap)
+        sb.pack(fill="x", pady=(2, 2))
+        ttk.Button(sb, text="All", width=4, command=lambda: self._all_styles(True)).pack(side="left")
+        ttk.Button(sb, text="None", width=5, command=lambda: self._all_styles(False)).pack(side="left", padx=4)
+        ttk.Label(sb, text="Ticked styles take turns.", style="Hint.TLabel").pack(side="left", padx=6)
+        self.styles_box = ttk.Frame(self.styles_wrap)
+        self.styles_box.pack(fill="x")
+        self._styles_open = False
+        self._what_anchor = ttk.Frame(f)
+        self._what_anchor.pack(fill="x")
+
+        # 2 how many
+        self._section(f, "②  How many")
+        hr = ttk.Frame(f)
+        hr.pack(fill="x")
+        ttk.Spinbox(hr, from_=1, to=1000, textvariable=self.count, width=6, command=self._batch_summary).pack(side="left")
+        for n in (10, 25, 50, 100):
+            ttk.Button(hr, text=str(n), width=4, command=lambda n=n: (self.count.set(n), self._batch_summary())).pack(side="left", padx=(6, 0))
+
+        # 3 size
+        self._section(f, "③  Size")
+        self.b_size = tk.StringVar()
+        self.b_size_cb = ttk.Combobox(f, textvariable=self.b_size, state="readonly")
+        self.b_size_cb.pack(fill="x")
+        self.b_size_cb.bind("<<ComboboxSelected>>", lambda e: self._pick_batch_size())
+        ttk.Label(f, text="Exact width and height: Customize page.", style="Hint.TLabel").pack(anchor="w", pady=(2, 0))
+
+        # 4 look
+        self._section(f, "④  Look")
+        g = ttk.Frame(f)
+        g.pack(fill="x")
+        g.columnconfigure(1, weight=1)
+        ttk.Label(g, text="Colors").grid(row=0, column=0, sticky="w", pady=2)
+        mcb = ttk.Combobox(g, textvariable=self.mood, values=palettes.MOODS, state="readonly")
+        mcb.grid(row=0, column=1, sticky="ew", padx=(8, 0))
+        mcb.bind("<<ComboboxSelected>>", lambda e: self._batch_summary())
+        ttk.Label(g, text="Holiday").grid(row=1, column=0, sticky="w", pady=2)
+        scb = ttk.Combobox(g, textvariable=self.season, values=[NO_SEASON] + list(SEASON_LABELS), state="readonly")
+        scb.grid(row=1, column=1, sticky="ew", padx=(8, 0))
+        scb.bind("<<ComboboxSelected>>", lambda e: self._on_season())
+        ttk.Checkbutton(f, text="🎲 Mix it up (vary detail and layout)", variable=self.mix_it_up,
+                        command=lambda: (self.ui.__setitem__("mix_it_up", self.mix_it_up.get()), self._batch_summary())).pack(anchor="w", pady=(4, 0))
+
+        # 5 save for
+        self._section(f, "⑤  Saved for")
+        self.save_lbl = ttk.Label(f, text="", wraplength=380, justify="left")
+        self.save_lbl.pack(anchor="w")
+        sr = ttk.Frame(f)
+        sr.pack(fill="x", pady=(4, 0))
+        ttk.Button(sr, text="Change sites and files…", command=lambda: self._go("Sites & output")).pack(side="left")
+        ttk.Button(sr, text="Output folder", command=self._open_out).pack(side="left", padx=6)
+
+        # more
+        self.more_btn = ttk.Button(f, text="More options ▸", command=self._toggle_more)
+        self.more_btn.pack(anchor="w", pady=(14, 0))
+        self.more_box = mb = ttk.Frame(f)
+        pr = ttk.Frame(mb)
+        pr.pack(fill="x", pady=(6, 0))
+        ttk.Label(pr, text="Saved setups").pack(side="left")
         self.preset = tk.StringVar()
         self.preset_cb = ttk.Combobox(pr, textvariable=self.preset, values=sorted(jobs.load_presets()), state="readonly", width=12)
         self.preset_cb.pack(side="left", padx=4)
         self.preset_cb.bind("<<ComboboxSelected>>", lambda e: self._load_preset())
         ttk.Button(pr, text="Save", width=5, command=self._save_preset).pack(side="left")
         ttk.Button(pr, text="Delete", width=6, command=self._delete_preset).pack(side="left", padx=2)
-
-        self._section(f, "What to make")
-        cb = ttk.Combobox(f, textvariable=self.cat, values=list(batch.CATEGORIES), state="readonly")
-        cb.pack(fill="x")
-        cb.bind("<<ComboboxSelected>>", lambda e: self._on_category())
-        sh = ttk.Frame(f)
-        sh.pack(fill="x", pady=(10, 2))
-        ttk.Label(sh, text="Styles (rotated through the batch)").pack(side="left")
-        ttk.Button(sh, text="None", width=5, command=lambda: self._all_styles(False)).pack(side="right")
-        ttk.Button(sh, text="All", width=4, command=lambda: self._all_styles(True)).pack(side="right", padx=2)
-        self.styles_box = ttk.Frame(f)
-        self.styles_box.pack(fill="x")
-
-        self._section(f, "Season or holiday")
-        scb = ttk.Combobox(f, textvariable=self.season, values=[NO_SEASON] + list(SEASON_LABELS), state="readonly")
-        scb.pack(fill="x")
-        scb.bind("<<ComboboxSelected>>", lambda e: self._on_season())
-        lr = ttk.Frame(f)
-        lr.pack(fill="x", pady=(6, 0))
-        ttk.Label(lr, text="Plan ahead").pack(side="left")
+        ttk.Label(mb, text="A setup remembers every choice on this page, so a favourite batch is one click next time.",
+                  style="Hint.TLabel", wraplength=360).pack(anchor="w")
+        sr2 = ttk.Frame(mb)
+        sr2.pack(fill="x", pady=(8, 0))
+        ttk.Label(sr2, text="Seed").pack(side="left")
+        ttk.Entry(sr2, textvariable=self.seed, width=12).pack(side="left", padx=6)
+        ttk.Label(sr2, text="blank = new designs every time", style="Hint.TLabel").pack(side="left")
+        lr = ttk.Frame(mb)
+        lr.pack(fill="x", pady=(8, 0))
+        ttk.Label(lr, text="Holiday ideas for").pack(side="left")
         ttk.Spinbox(lr, from_=0, to=11, textvariable=self.lead_lo, width=3, command=self._cal).pack(side="left", padx=3)
         ttk.Label(lr, text="to").pack(side="left")
         ttk.Spinbox(lr, from_=1, to=12, textvariable=self.lead_hi, width=3, command=self._cal).pack(side="left", padx=3)
-        ttk.Label(lr, text="months").pack(side="left")
-        self.cal_lbl = ttk.Label(f, text="", style="Accent.TLabel", wraplength=340, cursor="hand2")
+        ttk.Label(lr, text="months ahead").pack(side="left")
+        self.cal_lbl = ttk.Label(mb, text="", style="Accent.TLabel", wraplength=360, cursor="hand2")
         self.cal_lbl.pack(anchor="w", pady=(4, 0))
         self.cal_lbl.bind("<Button-1>", lambda e: self._use_calendar())
         self._cal()
+        self._more_open = False
+        for v in (self.count, self.mood, self.season, self.random_cats, self.rand_size, self.mix_it_up, self.fmt, self.out,
+                  *self.site_vars.values()):
+            v.trace_add("write", lambda *a: self._batch_summary_soon())
+        self._what_mode()
 
-        self._section(f, "Batch")
-        g = ttk.Frame(f)
-        g.pack(fill="x")
-        g.columnconfigure(1, weight=1)
-        ttk.Label(g, text="Palette mood").grid(row=0, column=0, sticky="w", pady=2)
-        ttk.Combobox(g, textvariable=self.mood, values=palettes.MOODS, state="readonly").grid(row=0, column=1, sticky="ew", padx=(8, 0))
-        ttk.Label(g, text="How many").grid(row=1, column=0, sticky="w", pady=2)
-        ttk.Spinbox(g, from_=1, to=1000, textvariable=self.count, width=8).grid(row=1, column=1, sticky="w", padx=(8, 0))
-        ttk.Label(g, text="Seed (optional)").grid(row=2, column=0, sticky="w", pady=2)
-        ttk.Entry(g, textvariable=self.seed, width=12).grid(row=2, column=1, sticky="w", padx=(8, 0))
-        ttk.Label(f, text="A fixed seed repeats the same batch; leave blank for new designs every time.",
-                  style="Hint.TLabel", wraplength=340).pack(anchor="w", pady=(2, 0))
+    # ---- Batch page helpers
+    def _toggle_styles(self):
+        self._styles_open = not self._styles_open
+        if self._styles_open:
+            self.styles_wrap.pack(fill="x", before=self._what_anchor)
+        else:
+            self.styles_wrap.pack_forget()
+        self.styles_btn.configure(text="Hide styles \u25b4" if self._styles_open else "Pick styles \u25be")
 
-        self._section(f, "Randomize")
-        for txt, var, cmd in (
-                ("🎲 Mix it up: vary size, detail, layout and background per design", self.mix_it_up,
-                 lambda: self.ui.__setitem__("mix_it_up", self.mix_it_up.get())),
-                ("📐 Random sizes: landscape, square or portrait per design", self.rand_size, None),
-                ("🗂 Random categories: each design from any category (ignores What to make)", self.random_cats, None)):
-            ttk.Checkbutton(f, text=txt, variable=var, command=cmd).pack(anchor="w", pady=1)
-        mr = ttk.Frame(f)
-        mr.pack(fill="x", pady=(4, 0))
-        ttk.Button(mr, text="⚖ Category mix…", command=self._edit_cat_mix).pack(side="left")
-        self.mix_lbl = ttk.Label(mr, text="", style="Hint.TLabel", wraplength=260)
-        self.mix_lbl.pack(side="left", padx=8)
-        self._show_cat_mix()
-        ttk.Label(f, text="Random holidays: pick one of the 🎲 options under Season or holiday. Random colors: Palette mood "
-                          "'random'. Or press 🎲 Totally random batch below for all of it at once.",
-                  style="Hint.TLabel", wraplength=360).pack(anchor="w", pady=(2, 0))
+    def _toggle_more(self):
+        self._more_open = not self._more_open
+        if self._more_open:
+            self.more_box.pack(fill="x", after=self.more_btn)
+        else:
+            self.more_box.pack_forget()
+        self.more_btn.configure(text="Fewer options \u25b4" if self._more_open else "More options \u25b8")
+
+    def _what_mode(self):
+        mix = self.random_cats.get()
+        if mix:
+            self.cat_cb.pack_forget()
+            self.style_row.pack_forget()
+            self.styles_wrap.pack_forget()
+            self.mixrow.pack(fill="x", pady=(4, 0), before=self._what_anchor)
+            self._show_cat_mix()
+        else:
+            self.mixrow.pack_forget()
+            self.cat_cb.pack(fill="x", pady=(4, 0), before=self._what_anchor)
+            self.style_row.pack(fill="x", pady=(6, 0), before=self._what_anchor)
+            if self._styles_open:
+                self.styles_wrap.pack(fill="x", before=self._what_anchor)
+        self._fill_batch_sizes()
+        self._batch_summary()
+
+    RAND_SIZE = "\U0001F3B2 Random: landscape, square or portrait"
+
+    def _fill_batch_sizes(self):
+        if not hasattr(self, "b_size_cb"):
+            return
+        if self.random_cats.get():
+            names = ["Each category's usual size", self.RAND_SIZE]
+            cur = self.RAND_SIZE if self.rand_size.get() else names[0]
+        else:
+            kind, _ = batch.CATEGORIES[self.cat.get()]
+            names = [s[0] for s in batch.SIZES[kind]] + [self.RAND_SIZE]
+            cur = self.RAND_SIZE if self.rand_size.get() else (self.size_preset.get() if self.size_preset.get() in names else names[0])
+        self.b_size_cb["values"] = names
+        self.b_size.set(cur)
+
+    def _pick_batch_size(self):
+        v = self.b_size.get()
+        self.rand_size.set(v == self.RAND_SIZE)
+        if v != self.RAND_SIZE and not self.random_cats.get():
+            self.size_preset.set(v)
+            self._apply_size_preset()
+        self._batch_summary()
+
+    def _batch_summary_soon(self):
+        if getattr(self, "_sum_after", None):
+            self.after_cancel(self._sum_after)
+        self._sum_after = self.after(120, self._batch_summary)
+
+    def _batch_summary(self):
+        """One plain sentence about the batch, and where it goes."""
+        self._sum_after = None
+        if not hasattr(self, "sum_lbl"):
+            return
+        try:
+            n = max(1, int(self.count.get()))
+        except (tk.TclError, ValueError):
+            n = 0
+        if self.random_cats.get():
+            m = batch.mix_summary(self.ui.get("cat_weights"))
+            what = f"from a mix of categories ({m})" if m else f"from a mix of all {len(batch.CATEGORIES)} categories"
+        else:
+            on = [k for k, v in self.style_vars.items() if v.get()]
+            tot = len(self.style_vars)
+            what = f"of {self.cat.get()}" + (f", all {tot} styles" if len(on) == tot else f", {len(on)} of {tot} styles")
+            if not on:
+                what += " (tick at least one style)"
+        if self.rand_size.get():
+            size = "in random sizes"
+        elif self.random_cats.get():
+            size = "each in its category's usual size"
+        else:
+            try:
+                size = f"{int(self.W.get())} \u00d7 {int(self.H.get())} px"
+            except (tk.TclError, ValueError):
+                size = "custom size"
+        mood = self.mood.get()
+        cols = "random colors" if mood == "random" else f"{mood} colors"
+        hol = self.season.get()
+        hol_txt = "no holiday" if hol == NO_SEASON else hol.replace("\U0001F3B2 ", "").lower()
+        self.styles_lbl.configure(text=f"Styles: {'all' if self.style_vars and all(v.get() for v in self.style_vars.values()) else sum(v.get() for v in self.style_vars.values())} of {len(self.style_vars)}")
+        sites = [SITES.SITES[k]["label"] for k, v in self.site_vars.items() if v.get()]
+        fm = self.formats()
+        extra = []
+        if fm.get("png") or (fm.get("png_custom") or "").strip():
+            extra.append("PNG")
+        if fm.get("jpg"):
+            extra.append("JPG")
+        extra += [k.upper() for k in ("svg", "pdf", "eps") if fm.get(k)]
+        self.sum_lbl.configure(text=f"Makes {n} design{'s' if n != 1 else ''} {what}, {size}, {cols}, {hol_txt}"
+                                    f"{', mixed up' if self.mix_it_up.get() else ''}.")
+        site_txt = ", ".join(sites) if sites else "no site ticked (Adobe Stock will be used)"
+        self.save_lbl.configure(text=f"Packaged for {site_txt}" + (f", plus {', '.join(extra)} files" if extra else "")
+                                     + f".\nFolder: {self.out.get().strip() or default_out()}")
+
+    def _open_out(self):
+        path = self.out.get().strip() or default_out()
+        os.makedirs(path, exist_ok=True)
+        self._open_path(path)
+
+    def _open_path(self, path):
+        try:
+            if sys.platform.startswith("win"):
+                os.startfile(path)
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", path])
+            else:
+                subprocess.Popen(["xdg-open", path])
+        except Exception:
+            pass
 
     # ---------------------------------------------------------------- Customize tab
     def _place_search(self, var, on_pick=None):
@@ -722,6 +915,14 @@ class App(SimpleMode, tk.Tk):
         nb.add(sf, text="Sites & output")
         f = ttk.Frame(sf.body, padding=8)
         f.pack(fill="both", expand=True)
+        self._section(f, "Quick setups")
+        qr = ttk.Frame(f)
+        qr.pack(fill="x")
+        for lab, w in (("Adobe Stock only", "adobe"), ("All 7 stock sites", "all"), ("Stock + Etsy files", "etsy"), ("Just image files", "files")):
+            ttk.Button(qr, text=lab, command=lambda w=w: self._quick_setup(w)).pack(side="left", padx=(0, 6))
+        ttk.Label(f, text="One click sets the sites and files below. 'Just image files' adds PNG, JPG, SVG and PDF in the "
+                          "batch's 'files' folder (an Adobe Stock package is still made, so every design gets checked).",
+                  style="Hint.TLabel", wraplength=560).pack(anchor="w", pady=(2, 0))
         self._section(f, "Sell on")
         info = {"adobe": "EPS or SVG, 15-65 MP", "shutterstock": "EPS, 4-25 MP", "vecteezy": "EPS 10, 4-25 MP, trimmed",
                 "freepik": "EPS + JPG preview", "depositphotos": "ZIP of EPS + JPG", "123rf": "EPS + JPG pair",
@@ -738,19 +939,55 @@ class App(SimpleMode, tk.Tk):
         r.pack(anchor="w")
         ttk.Label(r, text="PNG").pack(side="left")
         for k, lab in ((1000, "1000"), (2000, "2000"), (4000, "4000 px"), ("full", "full")):
-            ttk.Checkbutton(r, text=lab, variable=self.f_png[k], command=self._save_formats).pack(side="left", padx=(6, 0))
+            ttk.Checkbutton(r, text=lab, variable=self.f_png[k], command=self._formats_changed).pack(side="left", padx=(6, 0))
         r = ttk.Frame(f)
         r.pack(anchor="w", pady=(2, 0))
         ttk.Label(r, text="JPG").pack(side="left")
         for k, lab in ((2000, "2000 px"), ("full", "full")):
-            ttk.Checkbutton(r, text=lab, variable=self.f_jpg[k], command=self._save_formats).pack(side="left", padx=(6, 0))
+            ttk.Checkbutton(r, text=lab, variable=self.f_jpg[k], command=self._formats_changed).pack(side="left", padx=(6, 0))
         r = ttk.Frame(f)
         r.pack(anchor="w", pady=(2, 0))
         for var, lab in ((self.f_svg, "SVG"), (self.f_pdf, "PDF"), (self.f_eps, "EPS")):
-            ttk.Checkbutton(r, text=lab, variable=var, command=self._save_formats).pack(side="left", padx=(0, 10))
+            ttk.Checkbutton(r, text=lab, variable=var, command=self._formats_changed).pack(side="left", padx=(0, 10))
+        r = ttk.Frame(f)
+        r.pack(anchor="w", pady=(4, 0))
+        ttk.Label(r, text="Other PNG sizes").pack(side="left")
+        ttk.Entry(r, textvariable=self.f_pngc, width=16).pack(side="left", padx=6)
+        ttk.Label(r, text="px, e.g. 1500, 3000", style="Hint.TLabel").pack(side="left")
         ttk.Label(f, text="Full = the artwork's own size (up to 6000 px). Saved in the batch's 'files' folder, one folder per format. "
                           "Icons and stickers become transparent PNGs.",
-                  style="Hint.TLabel", wraplength=340).pack(anchor="w")
+                  style="Hint.TLabel", wraplength=560).pack(anchor="w")
+
+        self._section(f, "File names and folders")
+        g = ttk.Frame(f)
+        g.pack(fill="x")
+        ttk.Label(g, text="File names").grid(row=0, column=0, sticky="w", pady=2)
+        ttk.Combobox(g, textvariable=self.f_naming, values=list(NAMING.values()), state="readonly", width=40).grid(row=0, column=1, sticky="w", padx=8)
+        ttk.Label(g, text="Your prefix").grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Entry(g, textvariable=self.f_prefix, width=18).grid(row=1, column=1, sticky="w", padx=8)
+        ttk.Label(g, text="Folders").grid(row=2, column=0, sticky="w", pady=2)
+        ttk.Combobox(g, textvariable=self.f_folders, values=list(FOLDERS.values()), state="readonly", width=40).grid(row=2, column=1, sticky="w", padx=8)
+        self.name_eg = ttk.Label(f, text="", style="Hint.TLabel", wraplength=560)
+        self.name_eg.pack(anchor="w", pady=(2, 0))
+        ttk.Checkbutton(f, text="Also zip each site's folder (one file per site, easy to upload or back up)", variable=self.f_zip).pack(anchor="w", pady=(4, 0))
+        ttk.Checkbutton(f, text="Open the folder when a batch is done", variable=self.open_done,
+                        command=lambda: (self.ui.__setitem__("open_done", self.open_done.get()), jobs._save("ui.json", self.ui))).pack(anchor="w")
+
+        self._section(f, "Titles, keywords and quality")
+        g = ttk.Frame(f)
+        g.pack(fill="x")
+        ttk.Label(g, text="Titles").grid(row=0, column=0, sticky="w", pady=2)
+        ttk.Combobox(g, textvariable=self.f_titles, values=list(TITLES.values()), state="readonly", width=40).grid(row=0, column=1, sticky="w", padx=8)
+        ttk.Label(g, text="Keywords per design").grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Spinbox(g, from_=10, to=49, textvariable=self.f_kw, width=5).grid(row=1, column=1, sticky="w", padx=8)
+        ttk.Label(g, text="JPG quality").grid(row=2, column=0, sticky="w", pady=2)
+        ttk.Spinbox(g, from_=60, to=100, increment=2, textvariable=self.f_jpgq, width=5).grid(row=2, column=1, sticky="w", padx=8)
+        ttk.Label(f, text="Keywords are in order of importance, so a lower number keeps only the strongest. 49 is the most "
+                          "Adobe allows. JPG quality applies to your extra JPGs and previews; site JPGs follow each site's rules.",
+                  style="Hint.TLabel", wraplength=560).pack(anchor="w", pady=(2, 0))
+        for v in (self.f_pngc, self.f_jpgq, self.f_naming, self.f_prefix, self.f_folders, self.f_zip, self.f_kw, self.f_titles):
+            v.trace_add("write", lambda *a: self._formats_changed())
+        self._formats_changed()
         self._section(f, "Adobe Stock format")
         r = ttk.Frame(f)
         r.pack(anchor="w")
@@ -1074,12 +1311,59 @@ class App(SimpleMode, tk.Tk):
                 "out": self.out.get().strip() or default_out(), "seed": int(seed) if seed.isdigit() else None}
 
     def formats(self):
+        def key(d, label, default):
+            return next((k for k, v in d.items() if v == label), default)
+        try:
+            jq, kw = int(self.f_jpgq.get()), int(self.f_kw.get())
+        except (tk.TclError, ValueError):
+            jq, kw = 92, 49
         return {"png": [k for k, v in self.f_png.items() if v.get()], "jpg": [k for k, v in self.f_jpg.items() if v.get()],
-                "svg": self.f_svg.get(), "pdf": self.f_pdf.get(), "eps": self.f_eps.get()}
+                "svg": self.f_svg.get(), "pdf": self.f_pdf.get(), "eps": self.f_eps.get(),
+                "png_custom": self.f_pngc.get().strip(), "jpg_q": max(60, min(100, jq)),
+                "naming": key(NAMING, self.f_naming.get(), "code"), "prefix": self.f_prefix.get().strip() or "design",
+                "folders": key(FOLDERS, self.f_folders.get(), "batch"), "zip_sites": self.f_zip.get(),
+                "kw_max": max(10, min(49, kw)), "titles": key(TITLES, self.f_titles.get(), "long")}
 
     def _save_formats(self):
+        self._fmt_after = None
         self.ui["formats"] = self.formats()
         jobs._save("ui.json", self.ui)
+
+    def _formats_changed(self):
+        fm = self.formats()
+        if hasattr(self, "name_eg"):
+            eg = {"code": "bg-topo-4365297", "title": "abstract-topographic-contour-line-background-65297",
+                  "prefix": f"{re.sub(r'[^A-Za-z0-9_-]+', '-', fm['prefix']).strip('-') or 'design'}-001, -002, -003"}[fm["naming"]]
+            where = {"batch": "output folder / batch", "day": "output folder / 2027-01-15 / batch",
+                     "category": "output folder / Packaging_labels / batch"}[fm["folders"]]
+            self.name_eg.configure(text=f"Example name: {eg}     Saved in: {where}")
+        if getattr(self, "_fmt_after", None):
+            self.after_cancel(self._fmt_after)
+        self._fmt_after = self.after(400, self._save_formats)
+        if hasattr(self, "_batch_summary_soon"):
+            self._batch_summary_soon()
+
+    def _quick_setup(self, which):
+        sites = {"adobe": ["adobe"], "all": list(SITES.SITE_ORDER), "etsy": ["adobe", "shutterstock"], "files": ["adobe"]}[which]
+        for k, v in self.site_vars.items():
+            v.set(k in sites)
+        for v in list(self.f_png.values()) + list(self.f_jpg.values()) + [self.f_svg, self.f_pdf, self.f_eps]:
+            v.set(False)
+        if which == "etsy":
+            self.f_png["full"].set(True)
+            self.f_jpg[2000].set(True)
+            self.f_pdf.set(True)
+        elif which == "files":
+            self.f_png[2000].set(True)
+            self.f_png["full"].set(True)
+            self.f_jpg["full"].set(True)
+            self.f_svg.set(True)
+            self.f_pdf.set(True)
+        self._save_formats()
+        self._batch_summary()
+        self._log({"adobe": "Set up for Adobe Stock only.", "all": "Set up for all 7 stock sites.",
+                   "etsy": "Set up for Adobe Stock and Shutterstock, plus full-size PNG, 2000 px JPG and PDF for Etsy.",
+                   "files": "Set up for image files: PNG, JPG, SVG and PDF in the 'files' folder."}[which])
 
     def apply_settings(self, s):
         if s.get("category") in batch.CATEGORIES:
@@ -1113,6 +1397,10 @@ class App(SimpleMode, tk.Tk):
             for k, v in self.f_jpg.items():
                 v.set(k in fm.get("jpg", []))
             self.f_svg.set(fm.get("svg", False)); self.f_pdf.set(fm.get("pdf", False)); self.f_eps.set(fm.get("eps", False))
+            self.f_pngc.set(fm.get("png_custom", "")); self.f_jpgq.set(fm.get("jpg_q", 92))
+            self.f_naming.set(NAMING.get(fm.get("naming", "code"), NAMING["code"])); self.f_prefix.set(fm.get("prefix", "design"))
+            self.f_folders.set(FOLDERS.get(fm.get("folders", "batch"), FOLDERS["batch"])); self.f_zip.set(fm.get("zip_sites", False))
+            self.f_kw.set(fm.get("kw_max", 49)); self.f_titles.set(TITLES.get(fm.get("titles", "long"), TITLES["long"]))
         if s.get("out"):
             self.out.set(s["out"])
         self.seed.set(str(s["seed"]) if s.get("seed") else "")
@@ -1134,6 +1422,8 @@ class App(SimpleMode, tk.Tk):
         self.size_preset.set(names[0])
         self._apply_size_preset()
         self._changed()
+        self._fill_batch_sizes()
+        self._batch_summary()
 
     def _all_styles(self, on):
         for v in self.style_vars.values():
@@ -1660,6 +1950,7 @@ class App(SimpleMode, tk.Tk):
             self.ui["cat_weights"] = vals
             jobs._save("ui.json", self.ui)
             self._show_cat_mix()
+            self._batch_summary()
             if hasattr(self, "_s_show_mix"):
                 self._s_show_mix()
             win.destroy()
@@ -1991,6 +2282,8 @@ class App(SimpleMode, tk.Tk):
                 if "preview" in kw:
                     last_prev = (kw["preview"], kw.get("meta"))
                 if "folder" in kw:
+                    if self.open_done.get() and kw["folder"] and os.path.isdir(kw["folder"]):
+                        self._open_path(kw["folder"])
                     self.last_folder = kw["folder"]
                     self.up_folder.set(kw["folder"])
                     self.ui["last_folder"] = kw["folder"]

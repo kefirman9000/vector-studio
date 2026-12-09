@@ -15,6 +15,14 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.29
+- **Simpler Batch page**: numbered steps (what, how many, size, look, where it's saved) with a box at the top that says in plain
+  words what will happen. One category or a mix of categories is one click; styles and extra options fold away until you need
+  them. Size, including random sizes, is right on the page. Clear buttons: "Make, then let me pick" and "Make and save them all now".
+- **More export options** (Sites & output): quick setups (Adobe only, all 7 sites, stock + Etsy files, just image files), any PNG
+  size, file names from a short code, the title, or your own prefix + number, folders per batch, day or category, a zip per site,
+  short or long titles, how many keywords, JPG quality, and opening the folder when a batch is done.
+
 ## New in 1.28
 Seven new categories:
 - **Mandalas & geometric**: layered mandalas in color or as black line-art coloring pages, sacred geometry (Flower and Seed of

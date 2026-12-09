@@ -329,7 +329,15 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
     fmt: the format for Adobe Stock (eps or svg). Every other site gets what it requires (EPS, with a JPG
     preview or a ZIP where the site asks for one; trimmed to the artboard for Vecteezy).
     formats: extra files for your own use or other shops, saved under "files/":
-      {"png": [1000, 2000, "full"], "jpg": [2000], "svg": True, "pdf": True, "eps": True}"""
+      {"png": [1000, 2000, "full"], "jpg": [2000], "svg": True, "pdf": True, "eps": True}
+    and export options (all optional):
+      "png_custom": "1500, 3000"   extra PNG sizes in px
+      "jpg_q": 92                  JPG quality for extra JPGs and previews
+      "naming": "code" | "title" | "prefix", "prefix": "myshop"   file names
+      "folders": "batch" | "day" | "category"   where each batch folder goes
+      "zip_sites": True            also zip each site's folder, ready to upload
+      "kw_max": 49                 keywords per design (fewer = only the strongest)
+      "titles": "long" | "short"   long SEO titles or the short version"""
     from . import sites as S_
     cands = [c for c in cands if c.get("keep", True)]
     log = progress or (lambda *a, **k: None)
@@ -344,10 +352,18 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
     seasons_used = {c.get("season") for c in cands}
     tag = "mixed" if mixed else (f"{kind}_{cands[0]['season']}" if len(seasons_used) == 1 and cands[0].get("season")
                                  else (f"{kind}_holidays" if any(seasons_used) else kind))
-    out = os.path.join(out_root, f"{tag}_{stamp}")
+    fm = formats or {}
+    root = out_root
+    if fm.get("folders") == "day":
+        root = os.path.join(out_root, datetime.date.today().isoformat())
+    elif fm.get("folders") == "category":
+        root = os.path.join(out_root, re.sub(r"[^A-Za-z0-9 _-]", "", "Mixed" if mixed else category).strip().replace(" ", "_") or "batch")
+    os.makedirs(root, exist_ok=True)
+    out_root_files = root
+    out = os.path.join(root, f"{tag}_{stamp}")
     k = 2
     while os.path.exists(out):
-        out = os.path.join(out_root, f"{tag}_{stamp}_{k}")
+        out = os.path.join(out_root_files, f"{tag}_{stamp}_{k}")
         k += 1
     pv_dir = os.path.join(out, "previews")
     os.makedirs(pv_dir, exist_ok=True)
@@ -359,24 +375,49 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
     extras_dir = os.path.join(out, "extras")
 
     files_dir = os.path.join(out, "files")
-    fm = formats or {}
+    jpg_q = max(60, min(100, int(fm.get("jpg_q") or 92)))
+    png_sizes = list(fm.get("png") or [])
+    for tok in re.split(r"[ ,;]+", str(fm.get("png_custom") or "")):
+        if tok.isdigit() and 200 <= int(tok) <= 8000 and int(tok) not in png_sizes:
+            png_sizes.append(int(tok))
+    kw_max = int(fm.get("kw_max") or 0)
+    used_names = set()
+
+    def base_name(info, meta, c, n):
+        """File name stem: the short code, a slug of the title, or your prefix and a number."""
+        code = os.path.splitext(S_.short_name(info, c["seed"], "x"))[0]
+        how = fm.get("naming", "code")
+        if how == "title":
+            slug = re.sub(r"[^a-z0-9]+", "-", (meta.get("adobe_title") or meta["title"]).lower()).strip("-")[:60].rstrip("-")
+            stem = f"{slug}-{str(c['seed'])[-5:]}"
+        elif how == "prefix":
+            pre = re.sub(r"[^A-Za-z0-9_-]+", "-", (fm.get("prefix") or "design").strip()).strip("-") or "design"
+            stem = f"{pre}-{n:03d}"
+        else:
+            stem = code
+        cand, k = stem, 2
+        while cand in used_names:
+            cand = f"{stem}-{k}"
+            k += 1
+        used_names.add(cand)
+        return cand
 
     def write_files(doc, meta, base):
         """Extra formats chosen in Sites & output (PNG/JPG sizes, SVG, PDF, EPS) for other shops or your own use."""
-        if not any(fm.get(k) for k in ("png", "jpg", "svg", "pdf", "eps")):
+        if not (png_sizes or any(fm.get(k) for k in ("jpg", "svg", "pdf", "eps"))):
             return
         from .export import to_pdf, to_png
         def sub(name):
             d = os.path.join(files_dir, name)
             os.makedirs(d, exist_ok=True)
             return d
-        for size in fm.get("png") or []:
+        for size in png_sizes:
             px = min(6000, max(doc.width, doc.height)) if size == "full" else int(size)
             to_png(doc, px, os.path.join(sub("PNG full size" if size == "full" else f"PNG {px}px"), base + ".png"))
         for size in fm.get("jpg") or []:
             px = min(6000, max(doc.width, doc.height)) if size == "full" else int(size)
             img = render(doc, px, supersample=EXPORT_SS)
-            img.convert("RGB").save(os.path.join(sub("JPG full size" if size == "full" else f"JPG {px}px"), base + ".jpg"), quality=92)
+            img.convert("RGB").save(os.path.join(sub("JPG full size" if size == "full" else f"JPG {px}px"), base + ".jpg"), quality=jpg_q)
         if fm.get("svg"):
             with open(os.path.join(sub("SVG"), base + ".svg"), "w", encoding="utf-8") as f:
                 f.write(to_svg(doc, meta))
@@ -389,7 +430,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
 
     def write_design(doc, info, meta, base, c, rp, eps_for, sig):
         prev = render(doc, 1600)
-        prev.save(os.path.join(pv_dir, base + ".jpg"), quality=90)
+        prev.save(os.path.join(pv_dir, base + ".jpg"), quality=jpg_q)
         rec = {"base": base, "seed": c["seed"], "style": c["style"], "season": c["season"], "palette": info.get("palette", ""),
                "category": c["category"], "mood": c["mood"], "params": rp.to_dict(), "W": doc.width, "H": doc.height,
                "megapixels": round(doc.megapixels, 1), "shapes": doc.shape_count(), "single_icon": bool(info.get("single")),
@@ -469,7 +510,11 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
             if "title" in ov and ov["title"] != meta.get("title") and "adobe_title" not in ov:
                 meta = dict(meta, adobe_title="")      # an edited title becomes the Adobe title too
             meta = dict(meta, **ov)
-        base = os.path.splitext(S_.short_name(info, c["seed"], "x"))[0]
+        if fm.get("titles") == "short" and meta.get("adobe_title"):
+            meta = dict(meta, title=meta["adobe_title"])
+        if kw_max and len(meta.get("keywords", [])) > kw_max:
+            meta = dict(meta, keywords=meta["keywords"][:kw_max])
+        base = base_name(info, meta, c, i + 1)
         eps_cache = {}
 
         def eps_for(trim, doc=doc, meta=meta, c=c, rp=rp, cache=eps_cache):
@@ -496,6 +541,10 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                 finish(sdoc, sinfo, rp)
                 sinfo["palette"] = info.get("palette", "")
                 smeta = metadata.build(sinfo, random.Random(c["seed"] + k))
+                if fm.get("titles") == "short" and smeta.get("adobe_title"):
+                    smeta = dict(smeta, title=smeta["adobe_title"])
+                if kw_max and len(smeta.get("keywords", [])) > kw_max:
+                    smeta = dict(smeta, keywords=smeta["keywords"][:kw_max])
                 sdata = {}
 
                 def s_eps(trim, d=sdoc, m=smeta, cache=sdata):
@@ -524,6 +573,15 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
     for site in sites:
         fname, head, rows = S_.csv_for(site, records)
         S_.write_csv(os.path.join(site_dirs[site], fname), head, rows)
+    if fm.get("zip_sites"):
+        import zipfile
+        for site in sites:
+            zp = os.path.join(out, "sites", f"{site}.zip")
+            with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
+                for dp, _dn, fns in os.walk(site_dirs[site]):
+                    for fn in fns:
+                        full = os.path.join(dp, fn)
+                        z.write(full, os.path.relpath(full, site_dirs[site]))
     with open(os.path.join(out, "metadata.json"), "w", encoding="utf-8") as f:
         json.dump({"sites": sites, "format": fmt, "records": records}, f, indent=2)
     bad = [r for r in records if r["problems"]]
