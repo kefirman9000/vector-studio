@@ -2,7 +2,7 @@
 and grainy gradient posters. Short generic words as headlines."""
 import math
 
-from .core import Doc, Path, rect, circle, ellipse, polygon, star, smooth_closed, smooth_open, shade, mix, luminance, contrast
+from .core import Doc, Path, rect, circle, ellipse, polygon, star, smooth_closed, smooth_open, shade, mix, luminance, contrast, smooth_area
 from .brand import Pen, _cols_txt
 
 WORDS = ["GOOD VIBES", "STAY WILD", "NEW WAVE", "SUMMER", "FUTURE", "DREAM ON", "SOUND WAVES", "NIGHT DRIVE", "RETRO",
@@ -460,7 +460,7 @@ def _poster_art(pen, rng, kind, W, H, x0, y0, x1, y1, cols, bg):
             col = [a, b, c][k % 3]
             yy = y0 + h * (0.2 + k * 0.14)
             pts = [(x0 - w * 0.1 + w * 1.2 * q / 40, yy + h * 0.06 * math.sin(q / 40 * math.pi * 3 + k)) for q in range(41)]
-            pen(polygon(pts + [(x1 + w * 0.1, y1), (x0 - w * 0.1, y1)]), fill=col)
+            pen(smooth_area(pts, [(x1 + w * 0.1, y1), (x0 - w * 0.1, y1)]), fill=col)
 
 
 def _event_colors(rng, pal):

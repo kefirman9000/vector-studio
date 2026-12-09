@@ -676,30 +676,31 @@ CERT_KINDS = ["ACHIEVEMENT", "APPRECIATION", "COMPLETION", "EXCELLENCE", "RECOGN
 
 
 def _braid(pen, x, y, w, h, col, amp, n):
-    """Two interlaced sine waves running around a rectangle: a simple guilloche-style border."""
+    """Two interlaced sine waves running around a rectangle: a guilloche-style border. The path is a rounded
+    rectangle, every side holds a whole number of waves, and both strands meet at the middle of each corner, so the
+    pattern turns the corners cleanly instead of tangling."""
     per = 2 * (w + h)
-
-    def at(t):
-        d = (t % 1) * per
-        if d < w:
-            return x + d, y, 0, 1
-        d -= w
-        if d < h:
-            return x + w, y + d, -1, 0
-        d -= h
-        if d < w:
-            return x + w - d, y + h, 0, -1
-        d -= w
-        return x, y + h - d, 1, 0
+    period = per / n
+    rc = amp * 2.2                                     # corner radius: the strands curve round, no sharp kinks
+    sides = [((x + rc, y), (1, 0), w - 2 * rc), ((x + w, y + rc), (0, 1), h - 2 * rc),
+             ((x + w - rc, y + h), (-1, 0), w - 2 * rc), ((x, y + h - rc), (0, -1), h - 2 * rc)]
+    corners = [(x + w - rc, y + rc, -math.pi / 2), (x + w - rc, y + h - rc, 0.0), (x + rc, y + h - rc, math.pi / 2), (x + rc, y + rc, math.pi)]
     for ph in (0, math.pi):
         pts = []
-        steps = n * 16
-        for i in range(steps + 1):
-            t = i / steps
-            px, py, nx, ny = at(t)
-            o = amp * math.sin(t * n * 2 * math.pi + ph)
-            pts.append((px + nx * o, py + ny * o))
-        pen(smooth_open(pts, tension=0.5), stroke=col, width=amp * 0.18)
+        for (sx, sy), (dx, dy), L in sides:
+            k = max(1, round(L / period))               # a whole number of waves on this side
+            nx, ny = dy, -dx                            # outward normal for a clockwise path
+            steps = k * 24
+            for i in range(steps + 1):
+                t = i / steps
+                o = amp * math.sin(t * k * 2 * math.pi + ph)
+                pts.append((sx + dx * L * t + nx * o, sy + dy * L * t + ny * o))
+            cx_, cy_, a0 = corners[sides.index(((sx, sy), (dx, dy), L))]
+            for i in range(1, 12):                      # the strand follows the corner arc (crossing in its middle)
+                aa = a0 + math.pi / 2 * i / 12
+                pts.append((cx_ + rc * math.cos(aa), cy_ + rc * math.sin(aa)))
+        pts.append(pts[0])
+        pen(smooth_open(pts), stroke=col, width=amp * 0.18)
 
 
 def certificate(rng, W, H, pal):
@@ -721,19 +722,19 @@ def certificate(rng, W, H, pal):
             pen(regular_polygon(cx_, cy_, m * 0.5, 4), fill=gold)
     else:
         pen(rect(0, 0, W, H), fill=bg)
+        pen(rect(m, m, W - 2 * m, H - 2 * m), stroke=gold, width=s * 0.003)      # under the corners: they cover its ends
         a, b = s * 0.26, s * 0.3
         pen(polygon([(0, 0), (a, 0), (0, b)]), fill=ink)
         pen(polygon([(a, 0), (a + s * 0.05, 0), (0, b + s * 0.058), (0, b)]), fill=gold)
         pen(polygon([(W, H), (W - a, H), (W, H - b)]), fill=ink)
         pen(polygon([(W - a, H), (W - a - s * 0.05, H), (W, H - b - s * 0.058), (W, H - b)]), fill=gold)
-        pen(rect(m, m, W - 2 * m, H - 2 * m), stroke=gold, width=s * 0.003)
     kind = rng.choice(CERT_KINDS)
     cx = W / 2
     portrait = H > W * 1.05
     y = H * (0.2 if not portrait else 0.17)
     th = s * 0.085
     pen.text("CERTIFICATE", cx, y, th, ink, W * 0.62, 1.6)
-    y += th * 1.05
+    y += th * 1.2                                   # room for a script font's descenders
     sub = f"OF {kind}"
     sw_ = pen.text(sub, cx, y, th * 0.36, gold, W * 0.45, 1.6)
     for k in (-1, 1):
@@ -763,7 +764,9 @@ def certificate(rng, W, H, pal):
         pen(Path().M(sx - half, sy).L(sx + half, sy), stroke=ink, width=s * 0.0025)
         pen.text(lab, sx, sy + th * 0.3, th * 0.17, mix(ink, bg, 0.3), W * 0.15, 1.3)
     seal_col = gold
-    _rosette(pen, cx, sy - seal_r * 0.85, seal_r, seal_col, shade(seal_col, -0.3), mix(seal_col, "#FFFFFF", 0.5),
+    inner_bottom = H - m * (2.6 if style == "classic" else 1.0)
+    seal_y = min(sy - seal_r * 0.85, inner_bottom - s * 0.015 - seal_r * 1.4)     # ribbon tips stay inside the frame
+    _rosette(pen, cx, seal_y, seal_r, seal_col, shade(seal_col, -0.3), mix(seal_col, "#FFFFFF", 0.5),
              [rng.choice(["AWARD", "BEST", "WINNER", str(rng.randint(2025, 2027)), "1ST"])], ribbons=True,
              ink=shade(seal_col, -0.45))
     cn = _cols_txt([ink, gold])

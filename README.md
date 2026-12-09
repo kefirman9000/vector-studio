@@ -15,6 +15,10 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.37.1
+- **Smoother curves**: fluid waves, paper cut layers, op art stripes, retro waves, rolling hills, ocean layers and the wave art on event posters are now drawn as true curves instead of short straight pieces, so their edges stay smooth at any size.
+- **Cleaner certificate borders**: the gold guilloche chain now follows a rounded corner, every side holds a whole number of waves, and both strands meet neatly at each corner (no more tangles where the sides meet). The award seal's ribbons stay inside the frame, the modern style's frame line tucks under its corner triangles, and script titles no longer touch the line under them.
+
 ## New in 1.37.0
 - **Trading and markets** (Finance & business): a **candlestick patterns cheat sheet** (hammer, engulfing, morning and evening star, three soldiers and crows, dojis...), a **chart patterns cheat sheet** (head and shoulders, double tops and bottoms, triangles, flags, wedges, cup and handle, with trend lines and breakout arrows), a **stock market heatmap** (sectors of tiles sized and colored by move, with made-up tickers), a **crypto depth chart with an order book**, a **trader's desk** with two to four monitors full of charts, and **bull versus bear** split art.
 - **Mazes**: shaped mazes (circle, heart, star, apple, house) and round mazes, winding or branchy paths, double walls or wide paths, and pictures at the start and end (bee and flower, fish, balloon, apple). Printable maze packs get them too.

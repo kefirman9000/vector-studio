@@ -1,7 +1,7 @@
 """Retro and love: 70s groovy backgrounds (warped checkerboard, daisies, wavy stripes) and doodle hearts."""
 import math
 
-from .core import Doc, Shape, polygon, rect, circle, ellipse, smooth_closed, smooth_open, shade, mix, contrast
+from .core import Doc, Shape, polygon, rect, circle, ellipse, smooth_closed, smooth_open, shade, mix, contrast, smooth_area
 from .params import S, cells, count, blocked, get
 from .layout import points
 from .lettering import text
@@ -64,7 +64,7 @@ def groovy(rng, W, H, pal):
             amp, f, ph = H * 0.06, rng.uniform(1, 2), rng.uniform(0, 6)
             top = [(x, y0 + amp * math.sin(x / W * math.tau * f + ph)) for x in [W * t / 30 for t in range(31)]]
             bot = [(x, y + H / (k - 1) * 0.55) for x, y in top]
-            doc.add("Waves", Shape(polygon(top + bot[::-1]), fill=cols[1 + i % 4]))
+            doc.add("Waves", Shape(smooth_area(top, (), bot[::-1]), fill=cols[1 + i % 4]))
     else:
         cx, cy = W * rng.choice([0.0, 1.0]), H * 1.05
         R = max(W, H) * 0.95

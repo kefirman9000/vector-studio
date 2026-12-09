@@ -3,7 +3,7 @@ a dark futuristic hexagon interface with glowing particles, puffy 3D liquid blob
 Gradients are drawn as fine bands, so files stay plain vector."""
 import math
 
-from .core import Doc, Path, star, rect, rounded_rect, circle, ellipse, polygon, smooth_closed, smooth_open, shade, mix, luminance
+from .core import Doc, Path, star, rect, rounded_rect, circle, ellipse, polygon, smooth_closed, smooth_open, shade, mix, luminance, smooth_area
 from .brand import Pen, _cols_txt
 from .three_d import R3
 
@@ -55,17 +55,15 @@ def fluid_waves(rng, W, H, pal):
         ph = rng.uniform(0, 6.28)
         fr = rng.uniform(0.8, 1.6)
         pts = []
-        for k in range(25):
-            x = -W * 0.05 + W * 1.1 * k / 24
-            y = base + amp * math.sin(k / 24 * math.pi * 2 * fr + ph) - (W * 0.25 * (k / 24 - 0.5) if diag else 0)
+        for k in range(49):
+            x = -W * 0.05 + W * 1.1 * k / 48
+            y = base + amp * math.sin(k / 48 * math.pi * 2 * fr + ph) - (W * 0.25 * (k / 48 - 0.5) if diag else 0)
             pts.append((x, y))
-        top = smooth_open(pts)
         def band(off, colr):
             p = Path().M(-W * 0.1, H * 1.2)
             q = [(x, y + off) for x, y in pts]
             p.L(*q[0])
-            for k in range(1, len(q)):
-                p.L(*q[k])
+            smooth_open(q, path=p, move=False)          # a true curve, not straight pieces
             p.L(W * 1.1, H * 1.2).Z()
             pen(p, fill=colr)
         band(-H * 0.006, mix(col, "#000000", 0.08))        # soft shadow edge
@@ -432,11 +430,8 @@ def paper_cut(rng, W, H, pal):
         prev = mix(mix(top, a, 0.35 + 0.65 * max(0, t - 1 / (n - 1))), b, max(0, t - 1 / (n - 1)) * 0.5)
         for off, colr in ((-0.022, mix(prev, "#000000", 0.05)), (-0.014, mix(prev, "#000000", 0.1)), (-0.007, mix(prev, "#000000", 0.16)),
                           (0, col)):   # soft shadow on the layer behind, then the paper layer
-            p = Path()
             q = [to_xy(-0.05 + 1.1 * u, v, off) for u, v in pts]
-            p.M(*q[0])
-            for xy in q[1:]:
-                p.L(*xy)
+            p = smooth_open(q)                               # a true curve along the paper edge
             p.L(*((W * 1.2, H * 1.1) if vert else (W * 1.1, H * 1.2)))
             p.L(*((W * 1.2, -H * 0.1) if vert else (-W * 0.1, H * 1.2)))
             p.Z()
@@ -543,7 +538,7 @@ def op_art(rng, W, H, pal):
             return y + (y - cy) * f * 0.9
         top = [(W * k / 60, wy(W * k / 60, y0)) for k in range(61)]
         bot = [(W * k / 60, wy(W * k / 60, y1)) for k in reversed(range(61))]
-        pen(polygon(top + bot), fill=c0)
+        pen(smooth_area(top, (), bot), fill=c0)
     full = (f"Op Art Optical Illusion Background, {'Black and White' if mono else name} Warped Stripes with a 3D Bulge Effect, "
             f"Psychedelic Abstract Vector Pattern for Posters and Covers")
     shorts = ["Op Art Optical Illusion Stripes Background", "Optical Illusion Background", "Op Art Stripes"]

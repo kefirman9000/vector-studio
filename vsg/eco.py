@@ -2,7 +2,7 @@
 and a leafy eco frame. Flat colors only."""
 import math
 
-from .core import Doc, Shape, polygon, rect, rounded_rect, circle, ellipse, smooth_closed, smooth_open, shade, mix, contrast, luminance
+from .core import Doc, Shape, polygon, rect, rounded_rect, circle, ellipse, smooth_closed, smooth_open, shade, mix, contrast, luminance, smooth_area
 from .params import S, count, spacing, blocked, get
 from .worldmask import land
 
@@ -92,7 +92,7 @@ def energy(rng, W, H, pal):
         ph = rng.uniform(0, 6)
         pts = [(x, gy - amp * math.sin(x / W * math.pi * (1.2 + k * 0.4) + ph)) for x in [W * i / 20 for i in range(21)]]
         col = mix(greens[k % len(greens)], sky, 0.45 - 0.18 * k)
-        doc.add(f"Hills {k}", Shape(polygon([(-5, H + 5)] + [(-5, pts[0][1])] + pts + [(W + 5, pts[-1][1]), (W + 5, H + 5)]), fill=col))
+        doc.add(f"Hills {k}", Shape(smooth_area([(-5, pts[0][1])] + pts + [(W + 5, pts[-1][1])], [(W + 5, H + 5), (-5, H + 5)]), fill=col))
         if k == 0:
             placed = []
             for _ in range(count(rng.randint(3, 6), 1, 20) * 6):

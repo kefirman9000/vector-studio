@@ -311,6 +311,18 @@ def smooth_open(points, path=None, move=True, tension=1.0):
     return p
 
 
+def smooth_area(curve, rest=(), curve2=None):
+    """A filled shape whose edge follows `curve` as a smooth curve, then runs straight through the `rest` points
+    (e.g. the bottom corners), or along a second smooth curve `curve2`, and closes."""
+    p = smooth_open(list(curve))
+    for q in rest:
+        p.L(*q)
+    if curve2:
+        p.L(*curve2[0])
+        smooth_open(list(curve2), path=p, move=False)
+    return p.Z()
+
+
 def blob(rng, cx, cy, r, n=8, wobble=0.28):
     pts = []
     off = rng.uniform(0, math.tau)

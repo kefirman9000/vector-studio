@@ -2,7 +2,7 @@
 Characters are built from soft rounded shapes with big eyes, blush and simple shading."""
 import math
 
-from .core import Doc, Shape, polygon, rounded_rect, circle, ellipse, smooth_closed, smooth_open, shade, mix, contrast
+from .core import Doc, Shape, polygon, rounded_rect, circle, ellipse, smooth_closed, smooth_open, shade, mix, contrast, smooth_area
 from .params import S, count, blocked, get
 
 TOL = 2.0
@@ -515,7 +515,7 @@ def ocean(rng, W, H, pal):
     for k in range(1, 6):
         y = H * (k / 6)
         pts = [(x, y + math.sin(x / W * math.tau * 1.5 + k) * H * 0.012) for x in [W * i / 24 for i in range(25)]]
-        doc.add("Water", Shape(polygon(pts + [(W, H), (0, H)]), fill=mix(top, deep, 0.13 * k)))
+        doc.add("Water", Shape(smooth_area(pts, [(W, H), (0, H)]), fill=mix(top, deep, 0.13 * k)))
     for _ in range(rng.randint(3, 5)):     # light rays
         x = rng.uniform(0, W)
         w = W * rng.uniform(0.03, 0.06)
