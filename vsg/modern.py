@@ -323,34 +323,89 @@ def mesh_gradient(rng, W, H, pal):
 
 
 def flow_lines(rng, W, H, pal):
+    """Bundles of thin flowing lines: one ribbon, two crossing ribbons, a ribbon sweeping in from a corner, a vertical
+    ribbon, a fan opening out from one side, or warped contour rings. All lines share one even width."""
     a, b, c, name = _grad(rng, pal)
     dark = rng.random() < 0.6
-    bg = rng.choice(["#0A0A14", "#0B1120", "#120A1E"]) if dark else mix(a, "#FFFFFF", 0.92)
+    bg = rng.choice(["#0A0A14", "#0B1120", "#120A1E", "#06140F"]) if dark else mix(a, "#FFFFFF", 0.92)
     doc = Doc(W, H, bg)
     pen = Pen(doc)
     s = min(W, H)
-    n = rng.randint(40, 70)
-    amp, fr, ph = H * rng.uniform(0.12, 0.25), rng.uniform(0.6, 1.4), rng.uniform(0, 6.28)
-    tw = rng.uniform(0.8, 2.0)
-    y0 = H * rng.uniform(0.3, 0.7)
-    spread = H * rng.uniform(0.25, 0.5)
     lw = s * rng.uniform(0.0012, 0.0018)          # one even width for every line: no lines that stand out or clump
-    for i in range(n):
-        t = i / (n - 1)
-        col = mix(mix(a, b, t), c, max(0.0, t - 0.5)) if t < 1 else c
-        pts = []
-        for k in range(41):
-            u = k / 40
-            y = y0 + (t - 0.5) * spread * (0.4 + 0.6 * math.sin(u * math.pi * tw + t)) + amp * math.sin(u * math.pi * 2 * fr + ph + t * 1.5)
-            pts.append((-W * 0.05 + W * 1.1 * u, y))
-        pen(smooth_open(pts), stroke=col if dark else shade(col, -0.1), width=lw)
-    full = (f"Abstract Flowing Lines Background, {name} Wavy Line Art {'on Dark' if dark else 'on Light'}, Modern Digital Vector for "
+    look = rng.choice(["ribbon", "ribbon", "twin", "corner", "vertical", "fan", "rings"])
+    def colr(t, k=0):
+        if k == 1:
+            col = mix(mix(c, b, t), a, max(0.0, t - 0.5))
+        else:
+            col = mix(mix(a, b, t), c, max(0.0, t - 0.5)) if t < 1 else c
+        return col if dark else shade(col, -0.1)
+    def ribbon(k=0, n=None, ang=0.0, y0f=None, spread_f=None, amp_f=None, length=1.1):
+        n = n or rng.randint(40, 70)
+        amp, fr, ph = rng.uniform(0.12, 0.25) if amp_f is None else amp_f, rng.uniform(0.6, 1.4), rng.uniform(0, 6.28)
+        tw = rng.uniform(0.8, 2.0)
+        y0 = rng.uniform(0.3, 0.7) if y0f is None else y0f
+        spread = rng.uniform(0.25, 0.5) if spread_f is None else spread_f
+        L = math.hypot(W, H) if ang else W
+        Hs = H if not ang else s
+        ca, sa = math.cos(ang), math.sin(ang)
+        for i in range(n):
+            t = i / (n - 1)
+            pts = []
+            for q in range(51):
+                u = q / 50
+                y = (y0 - 0.5) * Hs + (t - 0.5) * spread * Hs * (0.4 + 0.6 * math.sin(u * math.pi * tw + t)) + amp * Hs * math.sin(u * math.pi * 2 * fr + ph + t * 1.5)
+                x = (-0.5 * length + length * u) * L
+                pts.append((W / 2 + x * ca - y * sa, H / 2 + x * sa + y * ca))
+            pen(smooth_open(pts), stroke=colr(t, k), width=lw)
+    if look == "ribbon":
+        ribbon()
+    elif look == "twin":
+        ribbon(0, y0f=rng.uniform(0.35, 0.5))
+        ribbon(1, y0f=rng.uniform(0.5, 0.65), n=rng.randint(30, 50))
+    elif look == "corner":
+        ribbon(ang=rng.choice([-1, 1]) * rng.uniform(0.35, 0.6), y0f=0.5, spread_f=rng.uniform(0.3, 0.5), length=1.2)
+    elif look == "vertical":
+        ribbon(ang=math.pi / 2 + rng.uniform(-0.15, 0.15), y0f=rng.uniform(0.35, 0.65), spread_f=rng.uniform(0.25, 0.45), amp_f=rng.uniform(0.15, 0.3))
+    elif look == "fan":
+        n = rng.randint(45, 80)
+        side = rng.choice([-1, 1])
+        ox, oy = (W * (-0.05) if side < 0 else W * 1.05), H * rng.uniform(0.2, 0.8)
+        span = rng.uniform(0.6, 1.1)
+        ph, fr = rng.uniform(0, 6.28), rng.uniform(1.0, 2.2)
+        for i in range(n):
+            t = i / (n - 1)
+            a0 = (t - 0.5) * span + (0 if side < 0 else math.pi)
+            pts = []
+            for q in range(51):
+                u = q / 50
+                r = u * W * 1.25
+                bend = math.sin(u * math.pi * fr + ph + t * 2) * 0.18 * u
+                pts.append((ox + r * math.cos(a0 + bend), oy + r * math.sin(a0 + bend)))
+            pen(smooth_open(pts), stroke=colr(t), width=lw)
+    else:   # warped contour rings
+        n = rng.randint(30, 55)
+        cx, cy = W * rng.uniform(0.3, 0.7), H * rng.uniform(0.35, 0.65)
+        waves = [(rng.randint(2, 5), rng.uniform(0.04, 0.12), rng.uniform(0, 6.28)) for _ in range(2)]
+        for i in range(n):
+            t = i / (n - 1)
+            R = s * (0.06 + 0.9 * t)
+            pts = []
+            for q in range(97):
+                th = q / 96 * math.tau
+                rr = R * (1 + sum(amp * math.sin(k * th + ph + t * 3) for k, amp, ph in waves))
+                pts.append((cx + rr * math.cos(th) * 1.3, cy + rr * math.sin(th)))
+            pen(smooth_closed(pts[:-1]), stroke=colr(t), width=lw)
+    what = {"ribbon": "Flowing Lines", "twin": "Crossing Flowing Lines", "corner": "Diagonal Flowing Lines", "vertical": "Vertical Flowing Lines",
+            "fan": "Fanning Wavy Lines", "rings": "Warped Contour Rings"}[look]
+    full = (f"Abstract {what} Background, {name} Line Art {'on Dark' if dark else 'on Light'}, Modern Digital Vector for "
             f"Technology, Music and Business Presentations")
-    shorts = ["Abstract Flowing Lines Background", "Flowing Lines Background", "Wavy Lines"]
-    desc = f"Smooth flowing wavy lines in a {name.lower()} gradient {'on a dark background' if dark else 'on a light background'}."
-    info = _info("flow_lines", "Flowing Lines Background", full, shorts, desc, [a, b, c], bg,
-                 ["lines", "wavy", "flowing", "line art", "dynamic", "motion", "digital", "technology", "sound wave"],
-                 ["flowing lines", "abstract background", "wavy lines"])
+    shorts = [f"Abstract {what} Background", "Flowing Lines Background", "Wavy Lines"]
+    desc = f"Smooth {what.lower()} in a {name.lower()} gradient {'on a dark background' if dark else 'on a light background'}."
+    extra = ["lines", "wavy", "flowing", "line art", "dynamic", "motion", "digital", "technology", "sound wave"]
+    if look == "rings":
+        extra = ["contour lines", "rings", "topographic", "line art", "ripple", "digital", "technology", "abstract"]
+    info = _info("flow_lines", "Flowing Lines Background", full, shorts, desc, [a, b, c], bg, extra,
+                 ["flowing lines", "abstract background", "wavy lines"] if look != "rings" else ["line art", "abstract background", "contour lines"])
     info["fixed_stroke"] = True
     return doc, info
 
@@ -613,33 +668,96 @@ def tunnel(rng, W, H, pal):
 
 
 def truchet(rng, W, H, pal):
+    """Truchet tiles: quarter circle arcs (single or doubled into stripes), filled two-tone quarter circles, diagonal
+    lines (a maze), or arcs on a hexagonal grid; tile size, line weight and colors vary."""
     a, b, c, name = _grad(rng, pal)
-    bg = rng.choice([mix(a, "#FFFFFF", 0.9), "#111111", mix(a, "#000000", 0.55)])
+    bg = rng.choice([mix(a, "#FFFFFF", 0.9), "#111111", mix(a, "#000000", 0.55), mix(c, "#FFFFFF", 0.85)])
     doc = Doc(W, H, bg)
     pen = Pen(doc)
     s = min(W, H)
-    t = s / rng.choice([8, 10, 12, 14])
+    look = rng.choice(["arcs", "arcs", "double", "filled", "diagonal", "hex"])
+    t = s / rng.choice([6, 8, 10, 12, 14, 18, 24])
     lw = t * rng.uniform(0.12, 0.28)
     cols_n, rows_n = int(W / t) + 2, int(H / t) + 2
-    for j in range(rows_n):
-        for i in range(cols_n):
-            x, y = i * t, j * t
-            u = (i / cols_n + j / rows_n) / 2
-            col = mix(mix(a, b, u), c, max(0.0, u - 0.5))
-            if rng.random() < 0.5:
-                arcs = [((x, y), 0.0), ((x + t, y + t), math.pi)]
-            else:
-                arcs = [((x + t, y), math.pi / 2), ((x, y + t), -math.pi / 2)]
-            for (ox, oy), a0 in arcs:
-                pts = [(ox + t / 2 * math.cos(a0 + q * math.pi / 2 / 12), oy + t / 2 * math.sin(a0 + q * math.pi / 2 / 12)) for q in range(13)]
-                pen(smooth_open(pts), stroke=col, width=lw, cap="butt")
-    full = (f"Truchet Tiles Background, {name} Interlocking Quarter Circle Arcs, Modern Geometric Maze Pattern Vector for "
+    grad = rng.choice(["diag", "diag", "radial", "flat"])
+    def colat(x, y):
+        if grad == "flat":
+            return mix(a, b, 0.3)
+        u = (x / W + y / H) / 2 if grad == "diag" else min(1.0, math.hypot(x - W / 2, y - H / 2) / (math.hypot(W, H) / 2))
+        return mix(mix(a, b, u), c, max(0.0, u - 0.5))
+    def qarc(ox, oy, r, a0, n=12):
+        return [(ox + r * math.cos(a0 + q * math.pi / 2 / n), oy + r * math.sin(a0 + q * math.pi / 2 / n)) for q in range(n + 1)]
+    if look in ("arcs", "double"):
+        for j in range(rows_n):
+            for i in range(cols_n):
+                x, y = i * t, j * t
+                col = colat(x, y)
+                if rng.random() < 0.5:
+                    arcs = [((x, y), 0.0), ((x + t, y + t), math.pi)]
+                else:
+                    arcs = [((x + t, y), math.pi / 2), ((x, y + t), -math.pi / 2)]
+                for (ox, oy), a0 in arcs:
+                    if look == "arcs":
+                        pen(smooth_open(qarc(ox, oy, t / 2, a0)), stroke=col, width=lw, cap="butt")
+                    else:
+                        for f in (0.32, 0.5, 0.68):
+                            pen(smooth_open(qarc(ox, oy, t * f, a0)), stroke=col, width=t * 0.07, cap="butt")
+        if look == "arcs" and rng.random() < 0.3:        # dots where no line passes: the tile corners
+            for j in range(rows_n):
+                for i in range(cols_n):
+                    pen(circle(i * t, j * t, lw * 0.45), fill=colat(i * t, j * t))
+    elif look == "filled":
+        other = mix(colat(W / 2, H / 2), bg, 0.55)
+        for j in range(rows_n):
+            for i in range(cols_n):
+                x, y = i * t, j * t
+                col = colat(x, y)
+                corner = rng.randrange(4)
+                ox, oy = [(x, y), (x + t, y), (x + t, y + t), (x, y + t)][corner]
+                a0 = [0.0, math.pi / 2, math.pi, -math.pi / 2][corner]
+                if rng.random() < 0.5:
+                    pen(rect(x, y, t, t), fill=other)
+                pts = [(ox, oy)] + qarc(ox, oy, t, a0, 16)
+                pen(polygon(pts), fill=col)
+    elif look == "diagonal":
+        lw = t * rng.uniform(0.12, 0.22)
+        for j in range(rows_n):
+            for i in range(cols_n):
+                x, y = i * t, j * t
+                col = colat(x, y)
+                if rng.random() < 0.5:
+                    pen(polygon([(x, y), (x + t, y + t)], closed=False), stroke=col, width=lw, cap="round")
+                else:
+                    pen(polygon([(x + t, y), (x, y + t)], closed=False), stroke=col, width=lw, cap="round")
+    else:    # hexagonal: each hexagon joins its six edge midpoints in pairs with arcs around three corners
+        R = t * 0.75
+        hw = math.sqrt(3) * R
+        rows_h = int(H / (1.5 * R)) + 3
+        cols_h = int(W / hw) + 3
+        lw = R * rng.uniform(0.18, 0.3)
+        for j in range(-1, rows_h):
+            for i in range(-1, cols_h):
+                cx = i * hw + (hw / 2 if j % 2 else 0)
+                cy = j * 1.5 * R
+                col = colat(cx, cy)
+                rot = rng.randrange(2)
+                for k in range(3):
+                    v = 2 * k + rot
+                    va = math.pi / 6 + v * math.pi / 3
+                    vx, vy = cx + R * math.cos(va), cy + R * math.sin(va)
+                    a0 = va + math.pi - math.pi / 3
+                    pts = [(vx + R / 2 * math.cos(a0 + q * (2 * math.pi / 3) / 16), vy + R / 2 * math.sin(a0 + q * (2 * math.pi / 3) / 16)) for q in range(17)]
+                    pen(smooth_open(pts), stroke=col, width=lw, cap="butt")
+    what = {"arcs": "Interlocking Quarter Circle Arcs", "double": "Striped Quarter Circle Arcs", "filled": "Two Tone Quarter Circle Tiles",
+            "diagonal": "Random Diagonal Line Maze", "hex": "Hexagonal Arc Tiles"}[look]
+    full = (f"Truchet Tiles Background, {name} {what}, Modern Geometric Maze Pattern Vector for "
             f"Tech, Branding and Print Designs")
-    shorts = ["Geometric Truchet Arcs Background", "Truchet Tiles Background", "Truchet Arcs"]
-    desc = f"Truchet tiles of quarter circle arcs making a winding maze of lines in {name.lower()}."
-    return doc, _info("truchet", "Truchet Tiles Background", full, shorts, desc, [a, b, c], bg,
-                      ["truchet", "tiles", "arcs", "maze", "geometric", "curves", "labyrinth", "generative", "modern"],
-                      ["truchet", "geometric background", "abstract"])
+    shorts = ["Geometric Truchet Tiles Background", "Truchet Tiles Background", "Truchet Tiles"]
+    desc = f"Truchet tiles of {what.lower()} making a winding maze pattern in {name.lower()}."
+    extra = ["truchet", "tiles", "maze", "geometric", "labyrinth", "generative", "modern"]
+    extra += {"arcs": ["arcs", "curves"], "double": ["arcs", "stripes"], "filled": ["quarter circles", "mid century"],
+              "diagonal": ["diagonal lines", "10 print"], "hex": ["hexagon", "curves"]}[look]
+    return doc, _info("truchet", "Truchet Tiles Background", full, shorts, desc, [a, b, c], bg, extra, ["truchet", "geometric background", "abstract"])
 
 
 def boho_shapes(rng, W, H, pal):

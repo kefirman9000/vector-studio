@@ -16,7 +16,7 @@ STYLES = {
 def _info(style, subject, motifs, tags, colors, bg):
     return {"kind": "background", "style": style, "subject": subject, "motifs": motifs,
             "tags": tags + ["food", "menu", "restaurant", "cafe", "delicious"], "colors": colors, "bg": bg,
-            "size_class": "large_digital", "adobe_category": 7, "ss_categories": ["Food and Drink", "Backgrounds/Textures"]}
+            "size_class": "large_digital", "adobe_category": 7, "ss_categories": ["Food and drink", "Backgrounds/Textures"]}
 
 
 def _toss(rng, W, H, cell, cap=400):

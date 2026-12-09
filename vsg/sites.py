@@ -114,10 +114,6 @@ def dt_categories(info):
             out.append(c)
     return out[:3]
 
-SS_CATEGORIES = ["Abstract", "Animals/Wildlife", "Arts", "Backgrounds/Textures", "Beauty/Fashion", "Buildings/Landmarks",
-                 "Business/Finance", "Celebrities", "Education", "Food and Drink", "Healthcare/Medical", "Holidays",
-                 "Industrial", "Interiors", "Miscellaneous", "Nature", "Objects", "Parks/Outdoor", "People", "Religion",
-                 "Science", "Signs/Symbols", "Sports/Recreation", "Technology", "Transportation", "Vintage"]
 
 
 def mp_range(sites):
@@ -169,7 +165,7 @@ def ss_categories(info):
             return ["Signs/Symbols", "Holidays"]
         m = {"business": "Business/Finance", "finance": "Business/Finance", "technology": "Technology",
              "ai and data": "Technology", "mobile app": "Technology", "security": "Technology", "cybersecurity": "Technology", "money and banking": "Business/Finance", "web essentials": "Technology",
-             "food": "Food and Drink", "health": "Healthcare/Medical", "education": "Education", "travel": "Transportation",
+             "food": "Food and drink", "health": "Healthcare/Medical", "education": "Education", "travel": "Transportation",
              "nature": "Nature", "weather": "Nature", "ecommerce": "Business/Finance", "lifestyle": "Objects",
              "sports": "Sports/Recreation", "arrows and ui": "Signs/Symbols", "real estate": "Buildings/Landmarks", "music and media": "Arts"}
         return ["Signs/Symbols", m.get(theme, "Objects")]
@@ -191,6 +187,100 @@ def short_name(info, seed, ext):
     return f"{kind}-{style}-{seed}.{ext}"
 
 
+# ---- Shutterstock text, made exactly the way IPTC Tagger makes it (tagger_core.plain_text / title_case /
+# plain_keywords / shutterstock_categories), so a CSV from either app looks the same.
+SS_TEXT_MAX = 1024          # Shutterstock's one text field (shown as the title)
+SS_CATEGORIES = ["Abstract", "Animals/Wildlife", "Arts", "Backgrounds/Textures", "Beauty/Fashion", "Buildings/Landmarks",
+                 "Business/Finance", "Celebrities", "Education", "Food and drink", "Healthcare/Medical", "Holidays",
+                 "Industrial", "Interiors", "Miscellaneous", "Nature", "Objects", "Parks/Outdoor", "People", "Religion",
+                 "Science", "Signs/Symbols", "Sports/Recreation", "Technology", "Transportation", "Vintage"]
+_SS_SYMBOL_WORDS = [("&", "and"), ("+", "plus"), ("@", "at"), ("%", "percent"), ("\u00b0", "degrees"),
+                    ("\u20ac", "euro"), ("\u00a3", "pound"), ("\u00a5", "yen")]
+_SS_SAFE_PUNCTUATION = " ,.-':;()/!?$"
+_SS_PLAIN_LETTERS = {"\u00df": "ss", "\u00e6": "ae", "\u00c6": "AE", "\u0153": "oe", "\u0152": "OE", "\u00f8": "o", "\u00d8": "O",
+                     "\u0142": "l", "\u0141": "L", "\u0111": "d", "\u0110": "D", "\u00f0": "d", "\u00fe": "th", "\u00de": "Th", "\u0131": "i"}
+_SS_TYPOGRAPHY = {"\u2018": "'", "\u2019": "'", "\u201a": "'", "\u2032": "'", "\u201c": "", "\u201d": "", "\u201e": "", '"': "",
+                  "\u00ab": "", "\u00bb": "", "\u2013": " - ", "\u2014": " - ", "\u2010": "-", "\u2011": "-", "\u2026": " ",
+                  "\u00b7": " ", "\u00d7": " x ", "\u2122": "", "\u00ae": "", "\u00a9": "", "\u2120": ""}
+SS_SMALL_WORDS = {"a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into", "nor", "of", "on",
+                  "onto", "or", "over", "per", "the", "to", "up", "via", "vs", "with", "yet", "so"}
+
+
+def ss_plain_text(text):
+    """Stock-site safe, as IPTC Tagger's plain_text: symbols to words, accents to plain letters, curly quotes and
+    long dashes to plain ones, anything else that isn't a letter, number or basic punctuation taken out."""
+    t = text or ""
+    for a, b in list(_SS_TYPOGRAPHY.items()) + list(_SS_PLAIN_LETTERS.items()):
+        t = t.replace(a, b)
+    for sym, word in _SS_SYMBOL_WORDS:
+        t = t.replace(sym, f" {word} ")
+    t = unicodedata.normalize("NFKD", t)
+    t = "".join(ch for ch in t if ch.isascii() and (ch.isalnum() or ch in _SS_SAFE_PUNCTUATION or ch.isspace()))
+    t = re.sub(r"\s*-\s*-+\s*", " - ", t)
+    t = " ".join(t.split())
+    t = re.sub(r"\s+([,.;:!?)])", r"\1", t).replace("( ", "(").replace("()", "")
+    return t.strip(" ,;:-")
+
+
+def ss_title_case(text):
+    """IPTC Tagger's Title Case: each word capitalised except small words in the middle (on, for, with...); words
+    that already have capitals inside (3D, iPhone, NASA) are left exactly as they are."""
+    words = (text or "").split()
+    out = []
+    for i, word in enumerate(words):
+        prev = out[-1] if out else ""
+        starts = i == 0 or prev.endswith((":", "\u2013", "\u2014", "-", "|"))
+        last = i == len(words) - 1
+
+        def fix(part, edge):
+            letters = [c for c in part if c.isalpha()]
+            if not letters:
+                return part
+            if any(c.isupper() for c in letters[1:]):
+                return part
+            bare = part.lower().strip("()[]\"',;")
+            if not edge and bare in SS_SMALL_WORDS:
+                return part.lower()
+            j = next(k for k, c in enumerate(part) if c.isalpha())
+            return part[:j] + part[j].upper() + part[j + 1:]
+
+        parts = word.split("-")
+        out.append("-".join(fix(pt, starts or last or k > 0) for k, pt in enumerate(parts)))
+    return " ".join(out)
+
+
+def ss_description(title):
+    """The Shutterstock Description cell: plain text in Title Case, never over the limit (cut at a word)."""
+    t = ss_title_case(ss_plain_text(" ".join((title or "").split())))
+    if t.endswith(".") and not t.endswith(".."):
+        t = t[:-1]
+    if len(t) > SS_TEXT_MAX:
+        t = t[:SS_TEXT_MAX + 1].rsplit(" ", 1)[0].rstrip(" ,;:-")
+    return t
+
+
+def ss_keywords(keywords, most=50):
+    """Keywords as IPTC Tagger writes them: plain, no commas inside one, no repeats (ignoring case)."""
+    out, seen = [], set()
+    for k in keywords or []:
+        p = ss_plain_text(" ".join(str(k).replace(",", " ").split())).strip()
+        if p and p.casefold() not in seen:
+            seen.add(p.casefold())
+            out.append(p)
+    return out[:most]
+
+
+def ss_categories(value):
+    """Up to two valid Shutterstock category names, spelled exactly as Shutterstock (and IPTC Tagger) spell them."""
+    known = {re.sub(r"[^a-z]", "", c.casefold()): c for c in SS_CATEGORIES}
+    out = []
+    for v in value or []:
+        c = known.get(re.sub(r"[^a-z]", "", str(v).casefold()))
+        if c and c not in out:
+            out.append(c)
+    return out[:2] or ["Abstract"]
+
+
 def write_csv(path, header, rows):
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
@@ -207,8 +297,8 @@ def csv_for(site, records):
     if site == "shutterstock":
         return "shutterstock.csv", ["Filename", "Description", "Keywords", "Categories", "Illustration", "Mature Content",
                                     "Editorial"], [
-            [r["files"]["shutterstock"], plain(r["title"])[:200], ",".join(r["keywords"][:50]), ",".join(r["ss_categories"]),
-             "Yes", "No", "No"] for r in records if "shutterstock" in r["files"]]
+            [r["files"]["shutterstock"], ss_description(r["title"]), ",".join(ss_keywords(r["keywords"])),
+             ",".join(ss_categories(r["ss_categories"])), "Yes", "No", "No"] for r in records if "shutterstock" in r["files"]]
     if site == "depositphotos":
         return "depositphotos.csv", ["Filename", "Description", "Keywords", "Editorial", "Nudity", "Releases"], [
             [r["files"]["depositphotos"], plain(r["title"]), ",".join(r["keywords"][:50]), "no", "no", ""]

@@ -981,7 +981,7 @@ def cafe(rng, W, H, pal):
     sc.render(doc, box)
     return doc, _info("cafe", "Isometric Coffee Shop Interior with Counter and Tables", ["coffee shop", "counter", "coffee machine", "tables", "chairs", "pendant lights"],
                       ["cafe", "coffee", "restaurant", "interior", "small business", "barista", "bakery", "cozy"],
-                      [cc, wall], bg, ss=("Interiors", "Food and Drink"))
+                      [cc, wall], bg, ss=("Interiors", "Food and drink"))
 
 
 # ==================================================================== more scenes
