@@ -155,23 +155,65 @@ def connections(rng, W, H, pal):
 
 
 def globe(rng, W, H, pal):
+    """A dotted Earth: round, square or hexagon dots; plain, with orbits, with glowing connection arcs between
+    places, or with a latitude/longitude wireframe; centered, or a half globe rising from the bottom edge."""
     bg, c1, c2 = _colors(rng, pal, 0.8)
     doc = Doc(W, H, bg)
     cs = get().copy_space
     cx, cy = {"left": (0.7 * W, 0.5 * H), "right": (0.3 * W, 0.5 * H), "center": (0.75 * W, 0.5 * H),
               "top": (0.5 * W, 0.66 * H), "bottom": (0.5 * W, 0.34 * H)}.get(cs, (0.5 * W, 0.5 * H))
     R = S(min(W, H) * rng.uniform(0.32, 0.4))
-    lon0, lat0 = rng.uniform(-150, 150), rng.uniform(-10, 30)
+    rise = cs == "none" and rng.random() < 0.2
+    if rise:                                  # a big half globe coming up from the bottom
+        R = W * rng.uniform(0.42, 0.55)
+        cx, cy = W / 2, H + R * rng.uniform(0.05, 0.35)
+    lon0, lat0 = rng.uniform(-150, 150), rng.uniform(-10, 30) if not rise else rng.uniform(-30, 10)
     doc.add("Sphere", Shape(circle(cx, cy, R * 1.12), fill=mix(c1, bg, 0.92)))
     doc.add("Sphere", Shape(circle(cx, cy, R), fill=mix(c1, bg, 0.85)))
-    n = cells(rng.choice([90, 120]), 40, 260)
+    dot = rng.choice(["dot", "dot", "square", "hex"])
+    look = rng.choice(["orbits", "orbits", "arcs", "wire", "plain"])
+    n = cells(rng.choice([70, 90, 120]), 40, 260)
     dr = 2 * R / n
     sl, cl = math.sin(math.radians(lat0)), math.cos(math.radians(lat0))
+    def proj(lon, lat):
+        """Orthographic: (x, y, visible)."""
+        p, cp = math.sin(math.radians(lat)), math.cos(math.radians(lat))
+        dl = math.radians(lon - lon0)
+        cosc = sl * p + cl * cp * math.cos(dl)
+        return cx + R * cp * math.sin(dl), cy - R * (cl * p - sl * cp * math.cos(dl)), cosc > 0
+    if look == "wire":
+        wl = min(W, H) * 0.0012
+        for lat in range(-60, 81, 20):
+            pts = [proj(lo, lat) for lo in range(-180, 181, 4)]
+            seg = []
+            for x, y, v in pts + [(0, 0, False)]:
+                if v:
+                    seg.append((x, y))
+                elif len(seg) > 1:
+                    doc.add("Wire", Shape(polygon(seg, closed=False), stroke=mix(c1, bg, 0.6), width=wl))
+                    seg = []
+                else:
+                    seg = []
+        for lon in range(-180, 180, 20):
+            pts = [proj(lon, la) for la in range(-88, 89, 4)]
+            seg = []
+            for x, y, v in pts + [(0, 0, False)]:
+                if v:
+                    seg.append((x, y))
+                elif len(seg) > 1:
+                    doc.add("Wire", Shape(polygon(seg, closed=False), stroke=mix(c1, bg, 0.6), width=wl))
+                    seg = []
+                else:
+                    seg = []
+    land_pts = []
     for j in range(n):
         for i in range(n):
             x, y = (i + 0.5) / n * 2 - 1, (j + 0.5) / n * 2 - 1
             rho = math.hypot(x, y)
             if rho >= 0.995:
+                continue
+            px, py = cx + x * R, cy + y * R
+            if py - dr > H or px + dr < 0 or px - dr > W:
                 continue
             c = math.asin(rho)
             lat = math.degrees(math.asin(math.cos(c) * sl - (y * math.sin(c) * cl / rho if rho else 0)))
@@ -179,20 +221,48 @@ def globe(rng, W, H, pal):
             lon = (lon + 180) % 360 - 180
             if land(lon, lat):
                 shade_t = 0.25 + 0.75 * (1 - rho ** 2) ** 0.5     # dots shrink toward the rim
-                doc.add("Land", Shape(circle(cx + x * R, cy + y * R, dr * 0.4 * (0.5 + 0.5 * shade_t)), fill=mix(c1, c2, 1 - shade_t)))
+                r = dr * 0.4 * (0.5 + 0.5 * shade_t)
+                col = mix(c1, c2, 1 - shade_t)
+                if dot == "square":
+                    doc.add("Land", Shape(rect(px - r * 0.9, py - r * 0.9, r * 1.8, r * 1.8), fill=col))
+                elif dot == "hex":
+                    doc.add("Land", Shape(polygon([(px + r * 1.05 * math.cos(k * math.pi / 3), py + r * 1.05 * math.sin(k * math.pi / 3)) for k in range(6)]), fill=col))
+                else:
+                    doc.add("Land", Shape(circle(px, py, r), fill=col))
+                if rho < 0.8:
+                    land_pts.append((px, py))
     lw = min(W, H) * 0.002
-    for k in range(rng.randint(1, 3)):
-        tilt = rng.uniform(-0.5, 0.5)
-        rx, ry = R * (1.25 + 0.15 * k), R * rng.uniform(0.18, 0.35)
-        pts = []
-        for t in range(41):
-            a = math.pi * 2 * t / 40
-            px, py = rx * math.cos(a), ry * math.sin(a)
-            pts.append((cx + px * math.cos(tilt) - py * math.sin(tilt), cy + px * math.sin(tilt) + py * math.cos(tilt)))
-        doc.add("Orbits", Shape(smooth_open(pts), stroke=mix(c2, bg, 0.3), width=lw, cap="round"))
-        px, py = pts[rng.randrange(40)]
-        doc.add("Orbits", Shape(circle(px, py, lw * 5), fill=c2))
-    return doc, _info("globe", "Dotted Earth Globe", ["globe", "planet earth", "dotted globe", "orbit", "world"],
+    if look == "orbits":
+        for k in range(rng.randint(1, 3)):
+            tilt = rng.uniform(-0.5, 0.5)
+            rx, ry = R * (1.25 + 0.15 * k), R * rng.uniform(0.18, 0.35)
+            pts = []
+            for t in range(41):
+                a = math.pi * 2 * t / 40
+                px, py = rx * math.cos(a), ry * math.sin(a)
+                pts.append((cx + px * math.cos(tilt) - py * math.sin(tilt), cy + px * math.sin(tilt) + py * math.cos(tilt)))
+            doc.add("Orbits", Shape(smooth_open(pts), stroke=mix(c2, bg, 0.3), width=lw, cap="round"))
+            px, py = pts[rng.randrange(40)]
+            doc.add("Orbits", Shape(circle(px, py, lw * 5), fill=c2))
+    elif look == "arcs" and len(land_pts) > 10:       # glowing links between places, bowed away from the centre
+        hubs = rng.sample(land_pts, min(len(land_pts), rng.randint(6, 10)))
+        acc = c2 if contrast(c2, bg) > 1.8 else c1
+        for k in range(len(hubs) + 3):
+            (x0, y0), (x1, y1) = rng.sample(hubs, 2)
+            mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+            dx, dy = mx - cx, my - cy
+            d = math.hypot(dx, dy) or 1
+            lift = math.hypot(x1 - x0, y1 - y0) * 0.35
+            qx, qy = mx + dx / d * lift, my + dy / d * lift
+            pts = [((1 - t) ** 2 * x0 + 2 * (1 - t) * t * qx + t * t * x1, (1 - t) ** 2 * y0 + 2 * (1 - t) * t * qy + t * t * y1) for t in [q / 24 for q in range(25)]]
+            doc.add("Arcs", Shape(polygon(pts, closed=False), stroke=mix(acc, bg, 0.6), width=lw * 2.4, cap="round"))
+            doc.add("Arcs", Shape(polygon(pts, closed=False), stroke=acc, width=lw * 0.9, cap="round"))
+        for x, y in hubs:
+            doc.add("Arcs", Shape(circle(x, y, lw * 5), fill=mix(acc, bg, 0.6)))
+            doc.add("Arcs", Shape(circle(x, y, lw * 2.6), fill=acc))
+    motifs = ["globe", "planet earth", "dotted globe", "world"] + {"orbits": ["orbit"], "arcs": ["global network", "connections"],
+                                                                     "wire": ["wireframe", "latitude and longitude"], "plain": []}[look]
+    return doc, _info("globe", "Dotted Earth Globe", motifs,
                       ["global", "international", "technology", "communication", "science", "worldwide"], [c1, c2], bg)
 
 
@@ -281,24 +351,55 @@ def political(rng, W, H, pal):
 
 
 def outline(rng, W, H, pal):
+    """A line art world map with country borders: unfilled, one soft fill, colored by continent or by country;
+    with no grid, a line grid or dots where the lines cross; sometimes inside a frame with degree ticks."""
     bg, c1, c2 = _colors(rng, pal, 0.45)
     doc = Doc(W, H, bg)
     fr = _frame(W, H)
-    lw = fr[2] * rng.uniform(0.0008, 0.0016)
-    fill = mix(c1, bg, 0.9) if rng.random() < 0.5 else None
+    lw = fr[2] * rng.uniform(0.0008, 0.0018)
+    mode = rng.choice(["none", "soft", "soft", "continent", "country"])
+    cols = _palette3(rng, pal, bg, 1.2)
+    conts = {}
     for iso, cont, p in _world_paths(fr):
-        doc.add("Lines", Shape(p, fill=fill, stroke=c1, width=lw, join="round", evenodd=True))
-    if rng.random() < 0.5:   # latitude / longitude grid
-        x0, y0, w, h = fr
+        if mode == "none":
+            fill = None
+        elif mode == "soft":
+            fill = mix(c1, bg, 0.9)
+        elif mode == "continent":
+            if cont not in conts:
+                conts[cont] = mix(cols[len(conts) % len(cols)], bg, 0.55)
+            fill = conts[cont]
+        else:
+            fill = mix(rng.choice(cols), bg, rng.uniform(0.45, 0.8))
+        doc.add("Lines", Shape(p, fill=fill, stroke=c1 if mode != "country" else mix(bg, "#FFFFFF", 0.6), width=lw, join="round", evenodd=True))
+    grid = rng.choice(["none", "lines", "lines", "dots"])
+    x0, y0, w, h = fr
+    gc = mix(c2, bg, 0.6)
+    if grid == "lines":
         for lon in range(-150, 181, 30):
             x = x0 + (lon + 180) / 360 * w
-            doc.add("Grid", Shape(polygon([(x, y0), (x, y0 + h)], closed=False), stroke=mix(c2, bg, 0.6), width=lw * 0.6, cap="butt"))
+            doc.add("Grid", Shape(polygon([(x, y0), (x, y0 + h)], closed=False), stroke=gc, width=lw * 0.6, cap="butt"))
         for lat in range(-30, 81, 30):
             y = y0 + (LAT_TOP - lat) / (LAT_TOP - LAT_BOT) * h
-            doc.add("Grid", Shape(polygon([(x0, y), (x0 + w, y)], closed=False), stroke=mix(c2, bg, 0.6), width=lw * 0.6, cap="butt"))
+            doc.add("Grid", Shape(polygon([(x0, y), (x0 + w, y)], closed=False), stroke=gc, width=lw * 0.6, cap="butt"))
         doc.layers.insert(0, doc.layers.pop())
-    return doc, _info("outline", "Line Art World Map", ["outline map", "line art map", "world map", "country borders", "thin line"],
-                      ["geography", "minimal", "atlas", "travel", "education", "contour"], [c1, c2], bg)
+    elif grid == "dots":
+        for lon in range(-165, 181, 15):
+            for lat in range(-45, 81, 15):
+                doc.add("Grid", Shape(circle(x0 + (lon + 180) / 360 * w, y0 + (LAT_TOP - lat) / (LAT_TOP - LAT_BOT) * h, lw * 1.4), fill=gc))
+        doc.layers.insert(0, doc.layers.pop())
+    if rng.random() < 0.3:        # a frame with degree ticks, like an atlas page
+        pad = min(W, H) * 0.02
+        doc.add("Frame", Shape(rect(x0 - pad, y0 - pad, w + 2 * pad, h + 2 * pad), stroke=c1, width=lw * 1.6))
+        for lon in range(-180, 181, 10):
+            x = x0 + (lon + 180) / 360 * w
+            t = pad * (0.6 if lon % 30 else 1.0)
+            for yy, sg in ((y0 - pad, 1), (y0 + h + pad, -1)):
+                doc.add("Frame", Shape(polygon([(x, yy), (x, yy + sg * t)], closed=False), stroke=c1, width=lw))
+    motifs = ["outline map", "line art map", "world map", "country borders", "thin line"]
+    if mode in ("continent", "country"):
+        motifs.append("political map")
+    return doc, _info("outline", "Line Art World Map", motifs, ["geography", "minimal", "atlas", "travel", "education", "contour"], [c1, c2], bg)
 
 
 VIEWS = {   # continent: (lon0, lon1, lat_bot, lat_top)
