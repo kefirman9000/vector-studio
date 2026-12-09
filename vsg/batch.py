@@ -285,6 +285,7 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
     too similar to another candidate or to past exported work is skipped.
     """
     kind, mod = CATEGORIES[category]
+    styles = [st for st in (styles or []) if st in mod.GENERATORS]     # a saved pick of a style that was removed is skipped
     if not styles:
         styles = list(mod.STYLES)
         tied = getattr(mod, "SEASON_STYLES", {})      # styles made for one holiday only fit batches for that holiday

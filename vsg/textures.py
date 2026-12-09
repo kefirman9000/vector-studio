@@ -1,4 +1,4 @@
-"""Natural textures as flat vectors: marble veins, wood grain and speckled stone."""
+"""Natural textures as flat vectors: marble veins and speckled stone."""
 import math
 
 from .core import Doc, Shape, polygon, rect, circle, ellipse, smooth_closed, smooth_open, shade, mix
@@ -6,7 +6,6 @@ from .params import S, cells, count, var
 
 STYLES = {
     "marble": "Marble",
-    "wood": "Wood grain",
     "speckle": "Speckled stone",
 }
 
@@ -52,39 +51,6 @@ def marble(rng, W, H, pal):
                       ["elegant", "interior", "granite", "wedding", "premium", "backdrop"], [vein, accent], bg)
 
 
-def wood(rng, W, H, pal):
-    base = rng.choice(["#C69C6D", "#A9744F", "#D9B48F", "#8B5A3C", "#E2C29F", "#6F4A33"])
-    doc = Doc(W, H, base)
-    dark, light = shade(base, -0.22), shade(base, 0.12)
-    planks = rng.choice([1, 4, 6, 8])
-    vertical = rng.random() < 0.4
-    L, Wd = (H, W) if vertical else (W, H)
-    pw = Wd / planks
-    for p in range(planks):
-        y0 = p * pw
-        tone = mix(base, rng.choice([dark, light]), rng.uniform(0, 0.25))
-        doc.add("Planks", Shape(rect(0, y0, L, pw) if not vertical else rect(y0, 0, pw, L), fill=tone))
-        n = cells(int(pw / (Wd * 0.012)), 6, 200)
-        for k in range(n):
-            yy = y0 + pw * (k + rng.uniform(0.2, 0.8)) / n
-            amp = pw * rng.uniform(0.005, 0.02) * var(1.0)
-            ph, f = rng.uniform(0, 6), rng.uniform(1.5, 4)
-            pts = [(x, yy + amp * math.sin(x / L * math.tau * f + ph)) for x in [L * i / 40 for i in range(41)]]
-            if vertical:
-                pts = [(y, x) for x, y in pts]
-            doc.add("Grain", Shape(smooth_open(pts), stroke=mix(tone, dark, rng.uniform(0.3, 0.8)), width=Wd * rng.uniform(0.0008, 0.0022), cap="butt"))
-        for _ in range(rng.randint(0, 2)):   # knots
-            kx, ky = rng.uniform(0.1, 0.9) * L, y0 + pw * rng.uniform(0.3, 0.7)
-            for r in range(4, 0, -1):
-                rx, ry = pw * 0.05 * r, pw * 0.02 * r
-                e = ellipse(kx, ky, rx, ry) if not vertical else ellipse(ky, kx, ry, rx)
-                doc.add("Knots", Shape(e, stroke=mix(tone, dark, 0.6 + 0.1 * r), width=Wd * 0.0015))
-        if planks > 1 and p:
-            doc.add("Seams", Shape(polygon([(0, y0), (L, y0)] if not vertical else [(y0, 0), (y0, L)], closed=False), stroke=shade(base, -0.4), width=Wd * 0.004))
-    return doc, _info("wood", "Natural Wood Grain Texture", ["wood texture", "wood grain", "wooden planks", "timber", "oak"],
-                      ["rustic", "floor", "table top", "natural material", "brown", "board"], [base, dark], base)
-
-
 def speckle(rng, W, H, pal):
     bg, cols = rng.choice([("#F4F1EC", ["#3C3C3C", "#8C8C8C", "#C8A27A"]), ("#2E2E30", ["#E8E6E1", "#9A9A9A", "#D1A054"]),
                            ("#EDE6DA", ["#6E5B4B", "#B49A7E", "#3D3229"]), ("#E9EEF0", ["#46535A", "#9AAAB2", "#C5CED2"])])
@@ -103,4 +69,4 @@ def speckle(rng, W, H, pal):
                       ["countertop", "minimal", "neutral", "surface", "speckles", "terrazzo"], cols[:2], bg)
 
 
-GENERATORS = {"marble": marble, "wood": wood, "speckle": speckle}
+GENERATORS = {"marble": marble, "speckle": speckle}
