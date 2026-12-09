@@ -8,7 +8,7 @@ World axes: u runs to the lower right, v to the lower left, z up. The viewer see
 """
 import math
 
-from .core import Doc, Shape, Path, rect as rect_, polygon, circle, ellipse, shade, mix, contrast, luminance, sweep
+from .core import Doc, Shape, Path, rect as rect_, polygon, circle, ellipse, shade, mix, contrast, luminance, sweep, rounded_rect
 from .params import S, var, get
 from .tech import _dark_bg
 
@@ -1406,48 +1406,184 @@ def crypto_mining(rng, W, H, pal):
 
 
 def fintech_phone(rng, W, H, pal):
+    """A smartphone lying flat with a finance app on screen and money things floating around it. The screen can be a
+    wallet, a trading chart, a money transfer, a card manager or a QR payment; the extras (credit card, coin stacks,
+    shield or padlock, banknotes, 3D bar chart, gold bars, growth arrow) are picked and placed differently each time,
+    and the whole scene may be mirrored."""
     bg, acc = _colors(rng, pal, 0.4)
     doc, box = _frame(W, H, bg)
     sc = Scene()
-    body = rng.choice(["#1F2937", "#E5E7EB"])
-    screen = "#F8FAFC" if rng.random() < 0.6 else "#0F172A"
-    ink = "#334155" if screen == "#F8FAFC" else "#CBD5E1"
-    ph = sc.box(0, 0, 0, 3.2, 6.2, 0.28, body, "Phone")
-    sc.on_top(ph, 0.281, 0.15, 0.25, 3.05, 5.95, screen, "Screen")
-    sc.on_top(ph, 0.282, 0.35, 0.5, 2.85, 1.7, acc[0], "Screen")              # balance card
-    sc.on_top(ph, 0.283, 0.55, 0.8, 1.9, 1.0, "#FFFFFF", "Screen")
-    sc.on_top(ph, 0.283, 0.55, 1.2, 1.4, 1.35, mix("#FFFFFF", acc[0], 0.4), "Screen")
-    for j in range(4):                                                         # transaction rows
-        v = 2.1 + j * 0.62
-        sc.on_top(ph, 0.282, 0.4, v, 0.8, v + 0.4, mix(acc[j % len(acc)], screen, 0.3), "Screen")
-        sc.on_top(ph, 0.282, 1.0, v + 0.08, 2.2, v + 0.18, mix(ink, screen, 0.3), "Screen")
-        sc.on_top(ph, 0.282, 2.4, v + 0.08, 2.8, v + 0.18, "#22C55E" if j % 2 else "#EF4444", "Screen")
-    sc.on_top(ph, 0.282, 0.4, 4.8, 2.85, 5.6, mix(acc[1], screen, 0.2), "Screen")   # pay button
-    # floating credit card
-    cc = acc[1]
-    sc.on_top(ph, 0.284, 1.75, 2.35, 3.0, 3.25, mix(screen, "#000000", 0.12), "Shadows")
-    card = sc.box(2.2, 1.6, 2.4, 2.0, 1.25, 0.08, cc, "Card")
-    sc.on_top(card, 2.481, 2.2, 1.85, 4.2, 2.05, shade(cc, -0.35))
-    sc.on_top(card, 2.481, 2.4, 2.3, 2.75, 2.55, "#F5C542")
-    for k in range(3):
-        sc.on_top(card, 2.481, 3.0 + k * 0.38, 2.5, 3.3 + k * 0.38, 2.6, mix(cc, "#FFFFFF", 0.6))
-    # coins, shield
-    for j in range(5):
-        sc.cyl(-0.9, 4.6, j * 0.09, 0.32, 0.08, "#F5B700", "Coins", top="#FFD54F")
-    for j in range(3):
-        sc.cyl(-0.6, 5.5, j * 0.09, 0.32, 0.08, "#F5B700", "Coins", top="#FFD54F")
-    sh = acc[2] if contrast(acc[2], bg) > 1.4 else "#22C55E"
-    x, y = P(-0.4, 1.2, 2.2)
-    r = 0.6
-    pts = [(x - r, y - r * 0.8), (x, y - r * 1.1), (x + r, y - r * 0.8), (x + r * 0.9, y + r * 0.2), (x, y + r), (x - r * 0.9, y + r * 0.2)]
-    sc.flat.append(("Shield", Shape(polygon([(a + 0.08, b + 0.1) for a, b in pts]), fill=shade(sh, -0.35))))
-    sc.flat.append(("Shield", Shape(polygon(pts), fill=sh)))
-    sc.flat.append(("Shield", Shape(Path().M(x - r * 0.4, y - r * 0.05).L(x - r * 0.1, y + r * 0.3).L(x + r * 0.45, y - r * 0.35),
-                                    stroke="#FFFFFF", width=r * 0.2, cap="round", join="round")))
-    sc.render(doc, box, fill=0.85)
-    return doc, _info("fintech_phone", "Isometric Mobile Banking App on Smartphone with Credit Card and Coins",
-                      ["smartphone", "banking app", "credit card", "gold coins", "security shield"],
-                      ["mobile banking", "fintech", "online payment", "digital wallet", "e-wallet", "finance", "money transfer", "security"],
+    flip = rng.random() < 0.5
+    def S(u, v):
+        return (v, u) if flip else (u, v)
+    def BOX(u, v, z, du, dv, dz, col, layer="Scene", **kw):
+        u2, v2 = S(u, v)
+        du2, dv2 = (dv, du) if flip else (du, dv)
+        return sc.box(u2, v2, z, du2, dv2, dz, col, layer, **kw)
+    def TOP(it, z, u0, v0, u1, v1, col, layer="Detail"):
+        a0, b0 = S(u0, v0)
+        a1, b1 = S(u1, v1)
+        return sc.on_top(it, z, min(a0, a1), min(b0, b1), max(a0, a1), max(b0, b1), col, layer)
+    def CYL(u, v, z, r, h, col, layer="Scene", **kw):
+        a, b = S(u, v)
+        return sc.cyl(a, b, z, r, h, col, layer, **kw)
+    def PP(u, v, z):
+        return P(*S(u, v), z)
+    body = rng.choice(["#1F2937", "#E5E7EB", "#111827", mix(acc[0], "#1F2937", 0.6)])
+    dark_screen = rng.random() < 0.4
+    screen = "#0F172A" if dark_screen else "#F8FAFC"
+    ink = "#CBD5E1" if dark_screen else "#334155"
+    soft = mix(ink, screen, 0.55)
+    pw, pl, th = 3.2, 6.2, rng.choice([0.22, 0.28, 0.34])
+    ph = BOX(0, 0, 0, pw, pl, th, body, "Phone")
+    z = th + 0.001
+    TOP(ph, z, 0.15, 0.25, pw - 0.15, pl - 0.25, screen, "Screen")
+    z += 0.001
+    TOP(ph, z, 1.2, 0.38, 2.0, 0.48, mix(body, screen, 0.5), "Screen")          # speaker slot
+    app = rng.choice(["wallet", "chart", "transfer", "cards", "qr"])
+    x0, x1, y0, y1 = 0.35, pw - 0.35, 0.7, pl - 0.45
+    pos, neg = "#22C55E", "#EF4444"
+    if app == "wallet":
+        TOP(ph, z, x0, y0, x1, y0 + 1.6, acc[0], "Screen")
+        TOP(ph, z + 0.001, x0 + 0.2, y0 + 0.3, x0 + 1.9, y0 + 0.55, "#FFFFFF", "Screen")
+        TOP(ph, z + 0.001, x0 + 0.2, y0 + 0.75, x0 + 1.4, y0 + 1.25, mix("#FFFFFF", acc[0], 0.4), "Screen")
+        for j in range(4):
+            v = y0 + 1.95 + j * 0.62
+            TOP(ph, z, x0, v, x0 + 0.42, v + 0.42, mix(acc[j % len(acc)], screen, 0.3), "Screen")
+            TOP(ph, z, x0 + 0.62, v + 0.1, x0 + 1.75, v + 0.2, soft, "Screen")
+            TOP(ph, z, x1 - 0.45, v + 0.1, x1, v + 0.2, pos if j % 2 else neg, "Screen")
+        TOP(ph, z, x0, y1 - 0.8, x1, y1, mix(acc[1], screen, 0.2), "Screen")
+    elif app == "chart":
+        TOP(ph, z, x0, y0, x0 + 1.4, y0 + 0.25, ink, "Screen")
+        TOP(ph, z, x0, y0 + 0.4, x0 + 0.9, y0 + 0.55, pos, "Screen")
+        n = 10
+        price = 0.5
+        bot = y0 + 3.3
+        for k in range(n):                       # candles on the screen
+            o = price
+            price = max(0.1, min(0.95, price + rng.uniform(-0.18, 0.24)))
+            hi, lo = max(o, price), min(o, price)
+            u = x0 + (x1 - x0) * (k + 0.5) / n
+            col = pos if price >= o else neg
+            TOP(ph, z, u - 0.02, bot - (hi + 0.08) * 2.2, u + 0.02, bot - (lo - 0.06) * 2.2, col, "Screen")
+            TOP(ph, z + 0.001, u - 0.08, bot - hi * 2.2, u + 0.08, bot - lo * 2.2 + 0.02, col, "Screen")
+        for k in range(3):
+            TOP(ph, z, x0 + k * 0.85, y1 - 1.4, x0 + k * 0.85 + 0.7, y1 - 0.9, mix(acc[k % len(acc)], screen, 0.25), "Screen")
+        TOP(ph, z, x0, y1 - 0.7, (x0 + x1) / 2 - 0.05, y1, pos, "Screen")
+        TOP(ph, z, (x0 + x1) / 2 + 0.05, y1 - 0.7, x1, y1, neg, "Screen")
+    elif app == "transfer":
+        for k, u in enumerate((x0 + 0.1, x1 - 0.8)):
+            TOP(ph, z, u, y0 + 0.2, u + 0.7, y0 + 0.9, mix(acc[k], screen, 0.15), "Screen")
+        TOP(ph, z, x0 + 1.0, y0 + 0.5, x1 - 1.0, y0 + 0.6, acc[1], "Screen")
+        TOP(ph, z, x0 + 0.4, y0 + 1.3, x1 - 0.4, y0 + 1.75, ink, "Screen")
+        for r in range(4):                          # keypad
+            for c in range(3):
+                u = x0 + 0.1 + c * 0.82
+                v = y0 + 2.2 + r * 0.62
+                TOP(ph, z, u, v, u + 0.62, v + 0.44, mix(ink, screen, 0.82), "Screen")
+        TOP(ph, z, x0, y1 - 0.65, x1, y1, acc[0], "Screen")
+    elif app == "cards":
+        for k in range(3):
+            v = y0 + k * 0.32
+            TOP(ph, z + k * 0.001, x0 + k * 0.1, v, x1 - k * 0.1, v + 1.5, acc[(2 - k) % len(acc)], "Screen")
+        TOP(ph, z + 0.004, x0 + 0.35, y0 + 0.95, x0 + 0.75, y0 + 1.25, "#F5C542", "Screen")
+        for j in range(4):
+            v = y0 + 2.4 + j * 0.55
+            TOP(ph, z, x0, v, x0 + 0.38, v + 0.38, mix(acc[j % len(acc)], screen, 0.35), "Screen")
+            TOP(ph, z, x0 + 0.55, v + 0.12, x1 - 0.6, v + 0.22, soft, "Screen")
+    else:   # qr payment
+        q0 = (x0 + 0.25, y0 + 0.5)
+        q = (x1 - x0 - 0.5) / 9
+        TOP(ph, z, q0[0] - 0.12, q0[1] - 0.12, q0[0] + 9 * q + 0.12, q0[1] + 9 * q + 0.12, "#FFFFFF", "Screen")
+        for i in range(9):
+            for j in range(9):
+                corner = (i < 3 and j < 3) or (i > 5 and j < 3) or (i < 3 and j > 5)
+                ring = corner and (i % 6 in (0, 2) or j % 6 in (0, 2) or (i % 6, j % 6) in ((1, 1),))
+                if (ring if corner else rng.random() < 0.5):
+                    TOP(ph, z + 0.001, q0[0] + i * q, q0[1] + j * q, q0[0] + (i + 1) * q, q0[1] + (j + 1) * q, "#111827", "Screen")
+        TOP(ph, z, x0, y1 - 1.5, x1, y1 - 1.25, ink, "Screen")
+        TOP(ph, z, x0 + 0.5, y1 - 1.0, x1 - 0.5, y1 - 0.85, soft, "Screen")
+        TOP(ph, z, x0, y1 - 0.6, x1, y1, acc[0], "Screen")
+    # ---- extras around the phone (portrait coordinates; mirrored with the phone)
+    extras = rng.sample(["card", "coins", "guard", "bills", "bars3d", "gold", "arrow"], rng.randint(2, 4))
+    if "card" not in extras and rng.random() < 0.5:
+        extras.append("card")
+    names = []
+    for e in extras:
+        if e == "card":
+            cc = acc[1]
+            lift = rng.uniform(1.6, 2.6)
+            cu, cv = rng.choice([(1.6, 1.8), (-0.6, 2.4), (1.2, 4.2)])
+            TOP(ph, z + 0.002, cu + 0.1, cv + 0.6, min(pw - 0.1, cu + 1.6), cv + 1.6, mix(screen, "#000000", 0.12), "Shadows")
+            card = BOX(cu, cv, lift, 2.0, 1.25, 0.08, cc, "Card")
+            TOP(card, lift + 0.081, cu, cv + 0.25, cu + 2.0, cv + 0.45, shade(cc, -0.35))
+            TOP(card, lift + 0.081, cu + 0.2, cv + 0.7, cu + 0.55, cv + 0.95, "#F5C542")
+            for k in range(3):
+                TOP(card, lift + 0.081, cu + 0.8 + k * 0.38, cv + 0.9, cu + 1.1 + k * 0.38, cv + 1.0, mix(cc, "#FFFFFF", 0.6))
+            names.append("credit card")
+        elif e == "coins":
+            spots = rng.sample([(-0.9, 4.6), (-0.6, 5.6), (-1.0, 1.0), (4.2, 5.8), (4.0, 0.3), (-0.8, 3.0)], rng.randint(1, 3))
+            for u, v in spots:
+                for j in range(rng.randint(2, 7)):
+                    CYL(u, v, j * 0.09, 0.32, 0.08, "#F5B700", "Coins", top="#FFD54F")
+            names.append("gold coins")
+        elif e == "bills":
+            u, v = rng.choice([(-2.0, 2.0), (3.8, 3.2), (-1.8, 4.6)])
+            green = rng.choice(["#4CAF50", "#2E7D32", "#66BB6A"])
+            n = rng.randint(3, 7)
+            for k in range(n):
+                b = BOX(u + rng.uniform(-0.05, 0.05), v, k * 0.07, 1.2, 2.2, 0.07, green, "Bills")
+            TOP(b, n * 0.07 + 0.001, u + 0.12, v + 0.9, u + 1.08, v + 1.3, "#E8F5E9")
+            TOP(b, n * 0.07 + 0.002, u + 0.45, v + 0.95, u + 0.75, v + 1.25, shade(green, -0.2))
+            names.append("banknotes")
+        elif e == "bars3d":
+            u, v = rng.choice([(-1.9, 0.4), (-1.9, 2.6), (0.6, -2.6), (1.8, -2.6)])     # tall: behind the phone
+            horiz = v < 0
+            hs = sorted(rng.uniform(0.4, 2.6) for _ in range(4))
+            for k, hgt in enumerate(hs):
+                BOX(u + (k * 0.55 if horiz else 0), v + (0 if horiz else k * 0.55), 0, 0.45, 0.45, hgt, acc[k % len(acc)], "Chart")
+            names.append("bar chart")
+        elif e == "gold":
+            u, v = rng.choice([(-1.8, 0.6), (3.9, 5.0), (-2.0, 5.0)])
+            for k, (du, dv, dz) in enumerate([(0, 0, 0), (0.75, 0, 0), (0.37, 0.0, 0.32)][:rng.randint(1, 3)]):
+                BOX(u + du, v + dv, dz, 0.65, 1.3, 0.32, "#E6B422", "Gold", top="#F7D36B")
+            names.append("gold bars")
+        elif e == "arrow":
+            x, y = PP(rng.choice([-0.8, 3.4]), rng.choice([0.5, 3.5]), rng.uniform(1.8, 2.6))
+            r = 0.9
+            col = pos
+            body_ = [(x - r * 0.9, y + r * 0.5), (x - r * 0.1, y - r * 0.2), (x + r * 0.2, y + r * 0.1), (x + r * 0.75, y - r * 0.45)]
+            sc.flat.append(("Arrow", Shape(polygon(body_, closed=False), stroke=shade(col, -0.3), width=r * 0.3, cap="round", join="round")))
+            sc.flat.append(("Arrow", Shape(polygon([(px - 0.06, py - 0.08) for px, py in body_], closed=False), stroke=col, width=r * 0.3, cap="round", join="round")))
+            tip = (x + r * 1.05, y - r * 0.75)
+            sc.flat.append(("Arrow", Shape(polygon([(tip[0] - 0.06, tip[1] - 0.08), (x + r * 0.35, y - r * 0.7), (x + r * 0.95, y - r * 0.1)]), fill=col)))
+            names.append("growth arrow")
+        else:   # shield or padlock floating over the phone
+            sh = acc[2] if contrast(acc[2], bg) > 1.4 else pos
+            x, y = PP(rng.choice([-0.4, 1.6, 3.2]), rng.choice([1.2, 0.2]), 2.2)
+            r = 0.6
+            if rng.random() < 0.6:
+                pts = [(x - r, y - r * 0.8), (x, y - r * 1.1), (x + r, y - r * 0.8), (x + r * 0.9, y + r * 0.2), (x, y + r), (x - r * 0.9, y + r * 0.2)]
+                sc.flat.append(("Shield", Shape(polygon([(a + 0.08, b + 0.1) for a, b in pts]), fill=shade(sh, -0.35))))
+                sc.flat.append(("Shield", Shape(polygon(pts), fill=sh)))
+                sc.flat.append(("Shield", Shape(Path().M(x - r * 0.4, y - r * 0.05).L(x - r * 0.1, y + r * 0.3).L(x + r * 0.45, y - r * 0.35),
+                                                stroke="#FFFFFF", width=r * 0.2, cap="round", join="round")))
+                names.append("security shield")
+            else:
+                pts = [(x + r * 0.55 * math.cos(math.pi + t / 20 * math.pi), y - r * 0.2 + r * 0.6 * math.sin(math.pi + t / 20 * math.pi)) for t in range(21)]
+                sc.flat.append(("Lock", Shape(polygon(pts, closed=False), stroke=mix(sh, "#FFFFFF", 0.3), width=r * 0.22, cap="butt")))
+                sc.flat.append(("Lock", Shape(rounded_rect(x - r * 0.8 + 0.08, y - r * 0.2 + 0.1, r * 1.6, r * 1.2, r * 0.18), fill=shade(sh, -0.35))))
+                sc.flat.append(("Lock", Shape(rounded_rect(x - r * 0.8, y - r * 0.2, r * 1.6, r * 1.2, r * 0.18), fill=sh)))
+                sc.flat.append(("Lock", Shape(circle(x, y + r * 0.3, r * 0.17), fill="#FFFFFF")))
+                names.append("padlock")
+    sc.render(doc, box, fill=rng.uniform(0.75, 0.88))
+    what = {"wallet": "Mobile Banking App", "chart": "Stock Trading App", "transfer": "Money Transfer App", "cards": "Digital Wallet App",
+            "qr": "QR Code Payment App"}[app]
+    extra_txt = " and ".join(n.title() for n in names[:2]) if names else "Coins"
+    return doc, _info("fintech_phone", f"Isometric {what} on Smartphone with {extra_txt}",
+                      ["smartphone", what.lower()] + names,
+                      ["mobile banking", "fintech", "online payment", "digital wallet", "e-wallet", "finance", "money transfer", "security"]
+                      + (["stock market", "trading"] if app == "chart" else []) + (["qr code", "contactless payment"] if app == "qr" else []),
                       acc[:2], bg, ss=("Business/Finance", "Technology"), tech=True)
 
 
