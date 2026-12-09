@@ -476,4 +476,7 @@ def build(info, rng):
         kws = [k for k in kws if k not in ("flat", "flat design", "flat illustration")]
     target = rng.randint(36, 40)
     kws = kws[:target]
+    # colour words can be added to a title after it was cased: case the finished titles once more
+    title = _fix_case(title_case(title))
+    short = _fix_case(title_case(short))
     return {"title": title, "adobe_title": short, "description": desc, "keywords": kws}

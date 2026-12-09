@@ -271,7 +271,11 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
     too similar to another candidate or to past exported work is skipped.
     """
     kind, mod = CATEGORIES[category]
-    styles = styles or list(mod.STYLES)
+    if not styles:
+        styles = list(mod.STYLES)
+        tied = getattr(mod, "SEASON_STYLES", {})      # styles made for one holiday only fit batches for that holiday
+        if tied and season and season not in ("random", "some"):
+            styles = [st for st in styles if st not in tied or season in tied[st]] or styles
     master = random.Random(seed)
     history = load_history(out_root) if check_history else []
     sigs = []
@@ -503,7 +507,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
             names = [n.title() for n in _cn(info.get("colors", []) + [info.get("bg") or ""], 3) if n]
             extra = " and ".join(dict.fromkeys(names)) if names else f"Variation {len(used_titles) + 1}"
             head, _, tail = meta["title"].partition(", ")
-            meta = dict(meta, title=f"{head} in {extra}, {tail}" if tail else f"{head} in {extra}")
+            meta = dict(meta, title=metadata.title_case(f"{head} in {extra}, {tail}" if tail else f"{head} in {extra}"))
         used_titles.add(meta["title"])
         if c.get("meta_override"):        # edited in the metadata editor
             ov = {k: v for k, v in c["meta_override"].items() if v}
@@ -697,6 +701,29 @@ def pick_today(batch_folder, k=20, progress=None):
         f"({len(set(r['style'] for r in chosen))} styles, {len(set(r['palette'] for r in chosen))} palettes). "
         f"{left} left for later days.", folder=dest)
     return dest, chosen
+
+
+# One-click holiday packs: a holiday and the categories that suit it (weights share out the batch)
+HOLIDAY_PACKS = {
+    "valentine": ("Valentine's Day", "Feb 14 - upload by mid January",
+                  {"Cards & invitations": 4, "Seamless patterns": 3, "Abstract backgrounds": 2, "Sale banners & tags": 2,
+                   "Retro & love": 2, "Badges, frames, dividers": 1}),
+    "lunar_new_year": ("Lunar New Year (Year of the Goat)", "Feb 6 - upload now",
+                       {"Cards & invitations": 4, "Seamless patterns": 2, "Abstract backgrounds": 2, "Sale banners & tags": 2,
+                        "Badges, frames, dividers": 1, "World cultures": 1}),
+    "st_patricks": ("St Patrick's Day", "Mar 17 - upload by mid February",
+                    {"Cards & invitations": 3, "Seamless patterns": 3, "Abstract backgrounds": 2, "Sale banners & tags": 2,
+                     "Badges, frames, dividers": 1}),
+    "easter": ("Easter and spring", "Easter is Mar 28 - upload by late February",
+               {"Cards & invitations": 3, "Seamless patterns": 3, "Abstract backgrounds": 2, "Sale banners & tags": 2,
+                "Collections & stickers": 2, "Botanical": 1, "Kids worksheets": 1}),
+    "mothers_day": ("Mother's Day", "May 9 - upload by early April",
+                    {"Cards & invitations": 4, "Seamless patterns": 2, "Abstract backgrounds": 2, "Sale banners & tags": 2,
+                     "Botanical": 1, "Badges, frames, dividers": 1}),
+    "graduation": ("Graduation", "May and June - upload by April",
+                   {"Cards & invitations": 3, "Emblems & certificates": 3, "Badges, frames, dividers": 2, "Abstract backgrounds": 1,
+                    "Seamless patterns": 1, "Sale banners & tags": 1}),
+}
 
 
 def allocate(count, cats=None, seed=None):

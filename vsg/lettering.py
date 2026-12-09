@@ -73,10 +73,12 @@ G = {
 
 def glyph(ch, stroke=1.0):
     """The glyph for ch at this stroke weight. A, 4 and % have small closed holes that a heavy stroke fills in,
-    so they get wider and more open as the stroke gets heavier."""
+    so they get wider and more open as the stroke gets heavier; G's crossbar gets shorter."""
     k = max(0.0, stroke - 1.3)
-    if not k or ch not in "A4%":
+    if not k or ch not in "A4%G":
         return G.get(ch, G[" "])
+    if ch == "G":                                     # a shorter crossbar keeps a heavy G from reading as a 6
+        return (4.2, [_A(2.2, 3, 2.2, 3, -45, -360), [(4.4, 3.2), (min(3.5, 2.4 + 1.0 * k), 3.2)]])
     if ch == "A":
         adv = 4 + 1.8 * k
         y = min(5.0, 4 + 1.0 * k)                     # crossbar moves down to leave a bigger hole
