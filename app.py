@@ -1960,7 +1960,8 @@ class App(SimpleMode, tk.Tk):
                 v.set(x if only is None or c in only else 0)
             refresh()
         groups = {"Business": ["Finance & business", "Tech & digital", "Cybersecurity", "AI & futuristic", "Infographic elements",
-                               "Icon sets", "Isometric", "Emblems & certificates"],
+                               "Icon sets", "Isometric", "Emblems & certificates", "3D icons & shapes",
+                               "Modern abstract backgrounds"],
                   "Print & seasonal": ["Calendars", "Planners & lists", "Cards & invitations", "Seamless patterns", "Wedding stationery",
                                        "Kids worksheets", "Packaging labels", "Retro posters", "Mandalas & geometric", "Zodiac & astrology",
                                        "Social media highlights",

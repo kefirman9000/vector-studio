@@ -60,6 +60,8 @@ PICKS = [
     ("🏷", "Labels", "Packaging labels"),
     ("♈", "Zodiac", "Zodiac & astrology"),
     ("📱", "Highlights", "Social media highlights"),
+    ("🧊", "3D icons", "3D icons & shapes"),
+    ("🌈", "Modern backgrounds", "Modern abstract backgrounds"),
 ]
 NO_HOLIDAY = "No holiday"
 RANDOM_HOLIDAY = "🎲 Random holiday"

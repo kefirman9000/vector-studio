@@ -8,7 +8,7 @@ import random
 import re
 import shutil
 
-from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, labels, zodiac, social, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, labels, zodiac, social, three_d, modern, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render, EXPORT_SS
 from . import fonts as F
 
@@ -55,6 +55,8 @@ CATEGORIES = {
     "Packaging labels": ("ornament", labels),
     "Zodiac & astrology": ("ornament", zodiac),
     "Social media highlights": ("ornament", social),
+    "3D icons & shapes": ("ornament", three_d),
+    "Modern abstract backgrounds": ("background", modern),
 }
 
 # Every preset is 15-65 MP and inside Adobe's per-category side limits.
@@ -134,7 +136,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         if rp.trim:
             from .trim import trim_doc
             trim_doc(doc)
-        if rp.background != "palette" and kind_mod not in (icons, calendars, planners, maps, textures, cards, brand, fantasy, worksheets, wedding, posters, fields, labels, zodiac, social) and doc.background \
+        if rp.background != "palette" and kind_mod not in (icons, calendars, planners, maps, textures, cards, brand, fantasy, worksheets, wedding, posters, fields, labels, zodiac, social, three_d, modern) and doc.background \
                 and doc.background.upper() != pal.bg.upper():
             _force_background(doc, info, pal.bg)
         finish(doc, info, rp)
@@ -435,7 +437,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                 if fams:
                     note = os.path.join(folder, "Fonts used.txt")
                     have = set(open(note, encoding="utf-8").read().splitlines()) if os.path.exists(note) else set()
-                    lines = [f"{fam}  -  free (SIL Open Font License): https://fonts.google.com/specimen/{fam.replace(' ', '+')}"
+                    lines = [f"{fam}  -  free for commercial use: https://fonts.google.com/specimen/{fam.replace(' ', '+')}"
                              for fam in fams]
                     with open(note, "a", encoding="utf-8") as fh:
                         if not have:

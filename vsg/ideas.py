@@ -6,6 +6,12 @@ from . import seasons
 
 # name, why it sells, settings
 EVERGREEN = [
+    ("3D icons and illustrations", "Glossy 3D style icons and hero illustrations for finance, tech and social are one of the fastest growing searches.",
+     {"category": "3D icons & shapes", "styles": ["icons_3d", "hero_3d", "shapes_3d"]}),
+    ("Modern abstract backgrounds", "Fluid gradients, glassmorphism, aurora glow and dark hexagon tech backgrounds sell steadily for banners and slides.",
+     {"category": "Modern abstract backgrounds", "styles": ["fluid_waves", "glass", "aurora", "hex_tech", "liquid_blobs", "pills"]}),
+    ("Isometric finance and tech", "Trading desks, crypto mining, mobile banking and cloud networks in isometric style for fintech articles and apps.",
+     {"category": "Isometric", "styles": ["trading_desk", "crypto_mining", "fintech_phone", "cloud_network", "server_room"]}),
     ("Greeting card sets", "Sets of four matching cards for Christmas, New Year, Valentine's, Lunar New Year, spring and Easter sell well ahead of each season.",
      {"category": "Cards & invitations", "styles": ["card_christmas", "card_valentine", "card_lunar", "card_spring"]}),
     ("Luxury invitations and Art Deco", "Navy, emerald and black with gold: invitations, save the dates and Art Deco frames for events and weddings.",

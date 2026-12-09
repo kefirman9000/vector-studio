@@ -15,6 +15,13 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.32.0
+- **3D icons & shapes** (new category): glossy, puffy 3D style icon sets (finance, tech, social, business: coins, wallet, card, shield, padlock, rocket, cloud, chart, piggy bank, trophy and more), 3D hero illustrations with floating objects, and abstract 3D geometric shapes (spheres, cubes, tori, cylinders, cones).
+- **Modern abstract backgrounds** (new category): fluid gradient waves, glassmorphism, aurora glow, futuristic hexagon tech, 3D liquid blobs and gradient pill shapes.
+- **Isometric**: four new tech and finance scenes: trading desk, crypto mining farm, mobile banking phone and cloud network.
+- **6 more fonts**: Kaushan Script, Shrikhand, Arvo, Special Elite, Permanent Marker and UnifrakturMaguntia (blackletter). All free for commercial use.
+- New ideas in the Ideas tab for all of the above.
+
 ## New in 1.31
 - **Real fonts**: 15 free commercial-use fonts (SIL Open Font License): Great Vibes, Dancing Script, Pacifico, Lobster, Caveat,
   Amatic SC, Playfair Display, Cinzel, Abril Fatface, Bebas Neue, Oswald, Montserrat (regular and bold), Josefin Sans, Fredoka.

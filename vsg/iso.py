@@ -8,7 +8,7 @@ World axes: u runs to the lower right, v to the lower left, z up. The viewer see
 """
 import math
 
-from .core import Doc, Shape, Path, polygon, circle, ellipse, shade, mix, contrast, luminance
+from .core import Doc, Shape, Path, rect as rect_, polygon, circle, ellipse, shade, mix, contrast, luminance
 from .params import S, var, get
 from .tech import _dark_bg
 
@@ -1277,6 +1277,226 @@ def icon_set(rng, W, H, pal):
                  "ss_categories": ["Signs/Symbols", "Objects"], "noun": "", "must": ["isometric icons", "icon set", "vector"]}
 
 
+# ==================================================================== tech and finance scenes (1.32)
+def _monitor(sc, u, v, z, w, scr, rng, kind="candles", acc=None, body="#263238"):
+    """A monitor standing on a desk, screen facing +v (toward the viewer's left)."""
+    sc.box(u + w / 2 - 0.06, v + 0.1, z, 0.12, 0.08, 0.35, body, "Desk")
+    m = sc.box(u, v, z + 0.35, w, 0.06, w * 0.6, body, "Desk")
+    sc.on_left(m, v + 0.06, u + 0.04, z + 0.39, u + w - 0.04, z + 0.31 + w * 0.6, scr)
+    x0, x1, z0, z1 = u + 0.1, u + w - 0.1, z + 0.45, z + 0.25 + w * 0.6
+    up, dn = "#22C55E", "#EF4444"
+    if kind == "candles":
+        n = 9
+        y = (z0 + z1) / 2
+        for k in range(n):
+            x = x0 + (x1 - x0) * (k + 0.3) / n
+            d = rng.uniform(-0.12, 0.15) * (z1 - z0)
+            a, b = y, min(z1 - 0.03, max(z0 + 0.03, y + d))
+            c = up if b >= a else dn
+            sc.on_left(m, v + 0.061, x + 0.02, min(a, b) - 0.04, x + 0.03, max(a, b) + 0.04, c)
+            sc.on_left(m, v + 0.062, x, min(a, b), x + 0.05, max(a, b) + 0.01, c)
+            y = b
+    elif kind == "line":
+        pts, y = [], z0 + 0.1
+        for k in range(10):
+            pts.append((x0 + (x1 - x0) * k / 9, y))
+            y = min(z1 - 0.05, max(z0 + 0.05, y + rng.uniform(-0.05, 0.1)))
+        poly = [(x, v + 0.061, zz) for x, zz in pts] + [(x1, v + 0.061, z0), (x0, v + 0.061, z0)]
+        sc.quad(m, poly, mix(up, scr, 0.55))
+        for (xa, za), (xb, zb) in zip(pts, pts[1:]):
+            sc.quad(m, [(xa, v + 0.062, za), (xb, v + 0.062, zb), (xb, v + 0.062, zb + 0.025), (xa, v + 0.062, za + 0.025)], up)
+    else:   # bars
+        for k in range(6):
+            x = x0 + (x1 - x0) * k / 6
+            h = rng.uniform(0.2, 0.9) * (z1 - z0)
+            sc.on_left(m, v + 0.061, x + 0.02, z0, x + (x1 - x0) / 6 - 0.03, z0 + h, (acc or [up])[k % len(acc or [up])])
+    return m
+
+
+def trading_desk(rng, W, H, pal):
+    bg, acc = _colors(rng, pal, 0.55)
+    doc, box = _frame(W, H, bg)
+    sc = Scene()
+    dark = luminance(bg) < 0.25
+    floor = "#2B3442" if dark else "#E3E7EC"
+    sc.box(0, 0, -0.25, 6, 5, 0.25, floor, "Floor")
+    wall = "#37474F" if dark else WALL
+    sc.box(-0.2, 0, 0, 0.2, 5, 3.2, wall, "Walls")
+    wl = sc.box(0, -0.2, 0, 6, 0.2, 3.2, wall, "Walls")
+    # ticker board on the back wall
+    sc.on_left(wl, 0.001, 0.6, 2.2, 5.4, 2.9, "#0B1220")
+    for k in range(10):
+        c = rng.choice(["#22C55E", "#22C55E", "#EF4444"])
+        sc.on_left(wl, 0.002, 0.75 + k * 0.46, 2.45, 1.05 + k * 0.46, 2.6, c)
+    desk = "#8D6E63" if rng.random() < 0.5 else "#455A64"
+    sc.box(0.8, 1.2, 0, 4.2, 1.5, 0.75, desk, "Desk")
+    scr = "#0F172A"
+    kinds = ["candles", "line", "bars", "candles"]
+    rng.shuffle(kinds)
+    for k in range(3):
+        _monitor(sc, 1.0 + k * 1.35, 1.35, 0.75, 1.2, scr, rng, kinds[k], acc)
+    kb = sc.box(2.2, 2.2, 0.75, 1.1, 0.35, 0.04, "#CFD8DC", "Desk")
+    sc.box(3.6, 2.25, 0.75, 0.2, 0.3, 0.04, "#CFD8DC", "Desk")
+    sc.cyl(1.4, 2.4, 0.75, 0.12, 0.25, "#FFFFFF", "Desk", top="#6D4C41")
+    # chair
+    ch = rng.choice(acc[:2])
+    sc.cyl(2.75, 3.6, 0, 0.06, 0.45, "#37474F", "Chair")
+    sc.box(2.35, 3.2, 0.45, 0.8, 0.8, 0.15, ch, "Chair")
+    sc.box(2.35, 3.85, 0.6, 0.8, 0.15, 0.85, ch, "Chair")
+    # plant and coins
+    sc.cyl(5.4, 4.4, 0, 0.25, 0.45, "#B0BEC5", "Plant")
+    sc.tree(5.4, 4.4, 0.45, 1.1, "#4CAF50", "round", "#5D4037", "Plant")
+    for j in range(5):
+        sc.cyl(4.6, 2.3, 0.75 + j * 0.06, 0.13, 0.05, "#F5B700", "Coins", top="#FFD54F")
+    sc.render(doc, box)
+    return doc, _info("trading_desk", "Isometric Stock Trading Desk with Monitors and Charts",
+                      ["trading desk", "monitors", "candlestick chart", "ticker board", "office chair"],
+                      ["stock market", "trading", "trader", "investment", "forex", "crypto trading", "finance", "workplace", "charts"],
+                      acc[:2], bg, ss=("Business/Finance", "Technology"), tech=True)
+
+
+def crypto_mining(rng, W, H, pal):
+    bg, acc = _colors(rng, pal, 0.7)
+    doc, box = _frame(W, H, bg)
+    sc = Scene()
+    dark = luminance(bg) < 0.25
+    floor = "#263040" if dark else "#D5DBE1"
+    sc.box(0, 0, -0.3, 6.5, 5.5, 0.3, floor, "Floor")
+    led = [acc[0], "#22D3EE", "#A78BFA", "#22C55E"]
+    for row in range(2):
+        v = 0.6 + row * 2.3
+        frame = "#90A4AE"
+        for lvl in range(3):                                   # open shelf with GPU rigs
+            z = lvl * 0.75
+            sc.box(0.5, v, z, 4.6, 1.1, 0.06, frame, "Rigs")
+            for g in range(6):
+                u = 0.7 + g * 0.72
+                gp = sc.box(u, v + 0.15, z + 0.06, 0.16, 0.8, 0.55, "#1F2937", "Rigs")
+                sc.on_left(gp, v + 0.95, u + 0.02, z + 0.12, u + 0.14, z + 0.55, "#374151")
+                sc.on_left(gp, v + 0.951, u + 0.04, z + 0.45, u + 0.12, z + 0.5, rng.choice(led))
+                sc.on_right(gp, u + 0.16, v + 0.25, z + 0.15, v + 0.85, z + 0.52, "#2D3748")
+        for u in (0.5, 5.04):
+            sc.box(u, v, 0, 0.06, 1.1, 2.3, frame, "Rigs")
+    # big glowing coin floating over the room
+    coin = "#F7931A" if rng.random() < 0.6 else "#F5B700"
+    cx, cy = P(5.9, 2.7, 3.4)
+    r = 0.95
+    sc.flat.append(("Coin", Shape(circle(cx + r * 0.14, cy + r * 0.08, r), fill=shade(coin, -0.3))))
+    sc.flat.append(("Coin", Shape(circle(cx, cy, r), fill=coin)))
+    sc.flat.append(("Coin", Shape(circle(cx, cy, r * 0.78), fill=shade(coin, -0.1))))
+    sc.flat.append(("Coin", Shape(circle(cx - r * 0.06, cy - r * 0.06, r * 0.7), fill=coin)))
+    sc.flat.append(("Coin", Shape(ellipse(cx - r * 0.4, cy - r * 0.45, r * 0.18, r * 0.09, -0.7), fill=mix(coin, "#FFFFFF", 0.6))))
+    for k in range(4):
+        y = cy - r * 0.38 + k * r * 0.25
+        sc.flat.append(("Coin", Shape(rect_(cx - r * 0.28, y, r * 0.56, r * 0.12), fill=shade(coin, -0.35))))
+    for j in range(6):                                         # coin stacks on the floor
+        sc.cyl(5.7, 4.6, j * 0.07, 0.2, 0.06, "#F5B700", "Coins", top="#FFD54F")
+        if j < 4:
+            sc.cyl(6.1, 4.2, j * 0.07, 0.2, 0.06, "#F5B700", "Coins", top="#FFD54F")
+    # cooling fan box
+    fb = sc.box(5.4, 0.4, 0, 0.9, 0.9, 1.2, "#ECEFF1" if not dark else "#B0BEC5", "Fan")
+    sc.on_left(fb, 1.3, 5.5, 0.2, 6.2, 1.0, "#78909C")
+    sc.render(doc, box)
+    return doc, _info("crypto_mining", "Isometric Cryptocurrency Mining Farm with GPU Rigs",
+                      ["mining rigs", "graphics cards", "crypto coin", "coin stacks", "server room"],
+                      ["cryptocurrency", "crypto mining", "blockchain", "mining farm", "digital currency", "gpu", "technology", "finance"],
+                      [coin] + acc[:1], bg, ss=("Technology", "Business/Finance"), tech=True)
+
+
+def fintech_phone(rng, W, H, pal):
+    bg, acc = _colors(rng, pal, 0.4)
+    doc, box = _frame(W, H, bg)
+    sc = Scene()
+    body = rng.choice(["#1F2937", "#E5E7EB"])
+    screen = "#F8FAFC" if rng.random() < 0.6 else "#0F172A"
+    ink = "#334155" if screen == "#F8FAFC" else "#CBD5E1"
+    ph = sc.box(0, 0, 0, 3.2, 6.2, 0.28, body, "Phone")
+    sc.on_top(ph, 0.281, 0.15, 0.25, 3.05, 5.95, screen, "Screen")
+    sc.on_top(ph, 0.282, 0.35, 0.5, 2.85, 1.7, acc[0], "Screen")              # balance card
+    sc.on_top(ph, 0.283, 0.55, 0.8, 1.9, 1.0, "#FFFFFF", "Screen")
+    sc.on_top(ph, 0.283, 0.55, 1.2, 1.4, 1.35, mix("#FFFFFF", acc[0], 0.4), "Screen")
+    for j in range(4):                                                         # transaction rows
+        v = 2.1 + j * 0.62
+        sc.on_top(ph, 0.282, 0.4, v, 0.8, v + 0.4, mix(acc[j % len(acc)], screen, 0.3), "Screen")
+        sc.on_top(ph, 0.282, 1.0, v + 0.08, 2.2, v + 0.18, mix(ink, screen, 0.3), "Screen")
+        sc.on_top(ph, 0.282, 2.4, v + 0.08, 2.8, v + 0.18, "#22C55E" if j % 2 else "#EF4444", "Screen")
+    sc.on_top(ph, 0.282, 0.4, 4.8, 2.85, 5.6, mix(acc[1], screen, 0.2), "Screen")   # pay button
+    # floating credit card
+    cc = acc[1]
+    sc.on_top(ph, 0.284, 1.75, 2.35, 3.0, 3.25, mix(screen, "#000000", 0.12), "Shadows")
+    card = sc.box(2.2, 1.6, 2.4, 2.0, 1.25, 0.08, cc, "Card")
+    sc.on_top(card, 2.481, 2.2, 1.85, 4.2, 2.05, shade(cc, -0.35))
+    sc.on_top(card, 2.481, 2.4, 2.3, 2.75, 2.55, "#F5C542")
+    for k in range(3):
+        sc.on_top(card, 2.481, 3.0 + k * 0.38, 2.5, 3.3 + k * 0.38, 2.6, mix(cc, "#FFFFFF", 0.6))
+    # coins, shield
+    for j in range(5):
+        sc.cyl(-0.9, 4.6, j * 0.09, 0.32, 0.08, "#F5B700", "Coins", top="#FFD54F")
+    for j in range(3):
+        sc.cyl(-0.6, 5.5, j * 0.09, 0.32, 0.08, "#F5B700", "Coins", top="#FFD54F")
+    sh = acc[2] if contrast(acc[2], bg) > 1.4 else "#22C55E"
+    x, y = P(-0.4, 1.2, 2.2)
+    r = 0.6
+    pts = [(x - r, y - r * 0.8), (x, y - r * 1.1), (x + r, y - r * 0.8), (x + r * 0.9, y + r * 0.2), (x, y + r), (x - r * 0.9, y + r * 0.2)]
+    sc.flat.append(("Shield", Shape(polygon([(a + 0.08, b + 0.1) for a, b in pts]), fill=shade(sh, -0.35))))
+    sc.flat.append(("Shield", Shape(polygon(pts), fill=sh)))
+    sc.flat.append(("Shield", Shape(Path().M(x - r * 0.4, y - r * 0.05).L(x - r * 0.1, y + r * 0.3).L(x + r * 0.45, y - r * 0.35),
+                                    stroke="#FFFFFF", width=r * 0.2, cap="round", join="round")))
+    sc.render(doc, box, fill=0.85)
+    return doc, _info("fintech_phone", "Isometric Mobile Banking App on Smartphone with Credit Card and Coins",
+                      ["smartphone", "banking app", "credit card", "gold coins", "security shield"],
+                      ["mobile banking", "fintech", "online payment", "digital wallet", "e-wallet", "finance", "money transfer", "security"],
+                      acc[:2], bg, ss=("Business/Finance", "Technology"), tech=True)
+
+
+def cloud_network(rng, W, H, pal):
+    bg, acc = _colors(rng, pal, 0.5)
+    doc, box = _frame(W, H, bg)
+    sc = Scene()
+    dark = luminance(bg) < 0.25
+    base = "#ECEFF1" if not dark else "#334155"
+    sc.box(0, 0, -0.3, 7, 7, 0.3, base, "Base")
+    hub = (3.5, 3.5)
+    devices = [(1.0, 1.0, "server"), (5.6, 1.0, "laptop"), (1.0, 5.6, "phone"), (5.6, 5.6, "server"), (3.5, 6.2, "db"), (6.3, 3.5, "db")]
+    lc = acc[0]
+    for u, v, kind in devices:                                  # connection lines on the base
+        sc.on_top(sc.items[0], 0.002, min(u, hub[0]) - 0.04, v - 0.04, max(u, hub[0]) + 0.04, v + 0.04, mix(lc, base, 0.3))
+        sc.on_top(sc.items[0], 0.002, hub[0] - 0.04, min(v, hub[1]) - 0.04, hub[0] + 0.04, max(v, hub[1]) + 0.04, mix(lc, base, 0.3))
+    for u, v, kind in devices:
+        sc.cyl(u, v, 0, 0.55, 0.06, shade(base, -0.12), "Pads")
+        if kind == "server":
+            it = sc.box(u - 0.35, v - 0.35, 0.06, 0.7, 0.7, 1.4, "#263238", "Devices")
+            for k in range(5):
+                sc.on_left(it, v + 0.35, u - 0.3, 0.2 + k * 0.25, u + 0.3, 0.36 + k * 0.25, "#37474F")
+                sc.on_left(it, v + 0.351, u - 0.25, 0.25 + k * 0.25, u - 0.18, 0.31 + k * 0.25, rng.choice([lc, "#22C55E"]))
+        elif kind == "db":
+            for k in range(3):
+                sc.cyl(u, v, 0.06 + k * 0.4, 0.4, 0.34, acc[1], "Devices", top=shade(acc[1], 0.3))
+        elif kind == "laptop":
+            sc.box(u - 0.5, v - 0.35, 0.06, 1.0, 0.7, 0.05, "#B0BEC5", "Devices")
+            l = sc.box(u - 0.5, v - 0.35, 0.11, 1.0, 0.05, 0.65, "#455A64", "Devices")
+            sc.on_left(l, v - 0.3, u - 0.45, 0.15, u + 0.45, 0.72, lc)
+        else:
+            p = sc.box(u - 0.3, v - 0.45, 0.06, 0.6, 0.9, 0.06, "#1F2937", "Devices")
+            sc.on_top(p, 0.121, u - 0.25, v - 0.38, u + 0.25, v + 0.38, mix(lc, "#FFFFFF", 0.3))
+    # cloud above the hub
+    sc.cyl(hub[0], hub[1], 0, 0.6, 0.08, shade(base, -0.12), "Pads")
+    sc.cyl(hub[0], hub[1], 0.08, 0.08, 1.6, mix(lc, base, 0.3), "Hub")
+    cx, cy = P(hub[0], hub[1], 2.6)
+    cc = "#FFFFFF" if not dark else "#E2E8F0"
+    for dx, dy, r in ((-0.75, 0.15, 0.55), (0.75, 0.15, 0.55), (0, -0.2, 0.8), (-0.3, 0.3, 0.5), (0.35, 0.3, 0.5)):
+        sc.flat.append(("Cloud", Shape(circle(cx + dx + 0.06, cy + dy + 0.12, r), fill=shade(cc, -0.18))))
+    for dx, dy, r in ((-0.75, 0.15, 0.55), (0.75, 0.15, 0.55), (0, -0.2, 0.8), (-0.3, 0.3, 0.5), (0.35, 0.3, 0.5)):
+        sc.flat.append(("Cloud", Shape(circle(cx + dx, cy + dy, r), fill=cc)))
+    sc.flat.append(("Cloud", Shape(Path().M(cx, cy + 0.35).L(cx, cy - 0.3), stroke=lc, width=0.14, cap="round")))
+    sc.flat.append(("Cloud", Shape(polygon([(cx - 0.22, cy - 0.12), (cx + 0.22, cy - 0.12), (cx, cy - 0.42)]), fill=lc)))
+    sc.render(doc, box, fill=0.85)
+    return doc, _info("cloud_network", "Isometric Cloud Computing Network with Servers and Devices",
+                      ["cloud", "servers", "database", "laptop", "smartphone", "network connections"],
+                      ["cloud computing", "cloud storage", "network", "data transfer", "hosting", "saas", "technology", "database"],
+                      acc[:2], bg, ss=("Technology", "Business/Finance"), tech=True)
+
+
 STYLES = {
     "city": "Isometric city block",
     "house": "Isometric house with garden",
@@ -1296,8 +1516,13 @@ STYLES = {
     "hospital": "Isometric hospital",
     "school": "Isometric school",
     "icon_set": "Isometric icon set",
+    "trading_desk": "Isometric trading desk",
+    "crypto_mining": "Isometric crypto mining farm",
+    "fintech_phone": "Isometric mobile banking phone",
+    "cloud_network": "Isometric cloud network",
 }
 GENERATORS = {"city": city, "house": house, "office": office, "server_room": server_room, "factory": factory,
               "island": island, "growth": growth, "living_room": living_room, "shop": shop, "cubes": cubes,
               "energy": energy, "phone_apps": phone_apps, "warehouse": warehouse, "cafe": cafe,
-              "farm": farm, "hospital": hospital, "school": school, "icon_set": icon_set}
+              "farm": farm, "hospital": hospital, "school": school, "icon_set": icon_set,
+              "trading_desk": trading_desk, "crypto_mining": crypto_mining, "fintech_phone": fintech_phone, "cloud_network": cloud_network}

@@ -26,6 +26,12 @@ FONTS = {   # key: (label, kind)
     "montserrat_bold": ("Montserrat Bold (strong sans)", "sans"),
     "josefin": ("Josefin Sans (geometric)", "sans"),
     "fredoka": ("Fredoka (rounded, kids)", "rounded"),
+    "kaushan": ("Kaushan Script (brush)", "script"),
+    "shrikhand": ("Shrikhand (groovy 70s)", "display"),
+    "arvo": ("Arvo (slab serif)", "serif"),
+    "special_elite": ("Special Elite (typewriter)", "typewriter"),
+    "permanent_marker": ("Permanent Marker (marker)", "hand"),
+    "blackletter": ("UnifrakturMaguntia (blackletter)", "blackletter"),
 }
 # the Font option as shown in the app: label -> choice
 OPTIONS = {"Auto (suits the design)": "auto", "🎲 Random font": "random", "Classic rounded (built in)": "classic",
@@ -33,9 +39,10 @@ OPTIONS = {"Auto (suits the design)": "auto", "🎲 Random font": "random", "Cla
 # what to call a font style in keywords
 STYLE_WORDS = {"script": ["script lettering", "calligraphy", "hand lettering"], "hand": ["handwritten", "hand lettering"],
                "serif": ["serif typography", "elegant typography"], "display": ["bold typography", "display font"],
-               "sans": ["modern typography"], "rounded": ["rounded font", "playful typography"]}
+               "sans": ["modern typography"], "rounded": ["rounded font", "playful typography"],
+               "typewriter": ["typewriter font", "vintage typography"], "blackletter": ["blackletter", "gothic lettering"]}
 # heading fonts that read best in Title Case rather than all capitals
-TITLE_CASE = {"great_vibes", "dancing_script", "pacifico", "lobster", "caveat"}
+TITLE_CASE = {"great_vibes", "dancing_script", "pacifico", "lobster", "caveat", "kaushan", "shrikhand", "blackletter"}
 SMALL_WORDS = {"and", "of", "the", "a", "to", "in", "on", "for", "with", "at", "by"}
 
 # pairings (heading, body) by kind of design: chosen at random per design when the Font option is Auto
@@ -43,21 +50,24 @@ PAIRS = {
     "wedding": [("great_vibes", "montserrat"), ("dancing_script", "montserrat"), ("playfair", "montserrat"),
                 ("cinzel", "josefin"), ("great_vibes", "cinzel"), ("playfair", "josefin")],
     "card": [("great_vibes", "montserrat"), ("dancing_script", "montserrat_bold"), ("lobster", "montserrat"),
-             ("playfair", "montserrat"), ("pacifico", "montserrat"), ("abril", "montserrat"), ("caveat", "montserrat")],
+             ("playfair", "montserrat"), ("pacifico", "montserrat"), ("abril", "montserrat"), ("caveat", "montserrat"),
+             ("kaushan", "montserrat"), ("shrikhand", "josefin")],
     "certificate": [("cinzel", "montserrat"), ("playfair", "montserrat"), ("cinzel", "josefin"), ("great_vibes", "cinzel")],
     "logo": [("cinzel", "montserrat"), ("playfair", "josefin"), ("bebas", "montserrat"), ("abril", "montserrat"),
              ("montserrat_bold", "montserrat"), ("josefin", "montserrat")],
     "poster": [("bebas", "montserrat"), ("abril", "montserrat"), ("oswald", "montserrat"), ("lobster", "montserrat"),
-               ("pacifico", "montserrat"), ("montserrat_bold", "montserrat"), ("amatic", "josefin")],
+               ("pacifico", "montserrat"), ("montserrat_bold", "montserrat"), ("amatic", "josefin"), ("shrikhand", "montserrat"),
+               ("permanent_marker", "montserrat"), ("kaushan", "oswald"), ("blackletter", "special_elite"), ("arvo", "montserrat")],
     "label": [("playfair", "montserrat"), ("pacifico", "montserrat"), ("lobster", "josefin"), ("cinzel", "montserrat"),
-              ("dancing_script", "montserrat"), ("abril", "montserrat"), ("amatic", "montserrat")],
+              ("dancing_script", "montserrat"), ("abril", "montserrat"), ("amatic", "montserrat"), ("arvo", "special_elite"),
+              ("special_elite", "special_elite"), ("blackletter", "arvo"), ("shrikhand", "montserrat")],
     "worksheet": [("fredoka", "fredoka"), ("fredoka", "montserrat_bold"), ("caveat", "fredoka")],
     "planner": [("playfair", "montserrat"), ("dancing_script", "montserrat"), ("caveat", "montserrat"), ("bebas", "montserrat"),
-                ("josefin", "montserrat"), ("amatic", "montserrat")],
-    "map": [("cinzel", "cinzel"), ("playfair", "cinzel"), ("cinzel", "josefin")],
+                ("josefin", "montserrat"), ("amatic", "montserrat"), ("permanent_marker", "montserrat"), ("special_elite", "montserrat")],
+    "map": [("cinzel", "cinzel"), ("playfair", "cinzel"), ("cinzel", "josefin"), ("blackletter", "cinzel"), ("special_elite", "special_elite")],
     "zodiac": [("cinzel", "josefin"), ("playfair", "montserrat"), ("josefin", "montserrat")],
     "social": [("montserrat_bold", "montserrat"), ("josefin", "josefin"), ("fredoka", "fredoka"), ("playfair", "montserrat")],
-    "sports": [("bebas", "montserrat_bold"), ("oswald", "montserrat")],
+    "sports": [("bebas", "montserrat_bold"), ("oswald", "montserrat"), ("permanent_marker", "montserrat_bold")],
     "any": [("playfair", "montserrat"), ("bebas", "montserrat"), ("montserrat_bold", "montserrat"), ("cinzel", "josefin"),
             ("abril", "montserrat"), ("josefin", "montserrat")],
 }
@@ -93,7 +103,7 @@ def choose(module_name, style, choice, rng):
         return rng.choice([p for ps in PAIRS.values() for p in ps])
     if choice in FONTS:
         kind = FONTS[choice][1]
-        body = choice if kind in ("sans", "rounded") else ("josefin" if choice == "cinzel" else "montserrat")
+        body = choice if kind in ("sans", "rounded", "typewriter") else ("josefin" if choice == "cinzel" else "montserrat")
         return (choice, body)
     group = STYLE_PAIRS.get(style) or MODULE_PAIRS.get(module_name.rsplit(".", 1)[-1])
     if not group:
@@ -187,7 +197,7 @@ def case_for(key, s):
 
 def tracking(key, s):
     """Extra letter spacing (in em) for all-capital small text in sans and serif fonts."""
-    if key in TITLE_CASE or key in ("bebas", "oswald", "abril", "amatic"):
+    if key in TITLE_CASE or key in ("bebas", "oswald", "abril", "amatic", "special_elite", "permanent_marker"):
         return 0.0
     return 0.06 if s.isupper() else 0.0
 
