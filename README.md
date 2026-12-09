@@ -15,6 +15,9 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.37.2
+- **Upload order per site**: every JPG preview now goes up before its vector file, because the agencies that take a pair build the item from the JPG and attach the EPS with the same name. Dreamstime gets all the JPGs first (they become your items), then the EPS files into its additional folder; Freepik and 123RF get each JPG followed by its EPS; Adobe Stock, Shutterstock and Vecteezy get EPS only, and Depositphotos its ZIPs.
+
 ## New in 1.37.1
 - **Smoother curves**: fluid waves, paper cut layers, op art stripes, retro waves, rolling hills, ocean layers and the wave art on event posters are now drawn as true curves instead of short straight pieces, so their edges stay smooth at any size.
 - **Cleaner certificate borders**: the gold guilloche chain now follows a rounded corner, every side holds a whole number of waves, and both strands meet neatly at each corner (no more tangles where the sides meet). The award seal's ribbons stay inside the frame, the modern style's frame line tucks under its corner triangles, and script titles no longer touch the line under them.

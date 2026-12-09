@@ -370,7 +370,9 @@ def remote_name(path, site_name):
 
 
 def spread_order(paths, seed):
-    """Shuffle so files of the same style don't arrive one after another; JPG previews follow their EPS."""
+    """Shuffle so files of the same style don't arrive one after another. Each design's JPG preview goes up just
+    before its vector file: the agencies that take a pair (Freepik, 123RF, Dreamstime) build the item from the JPG
+    and attach the EPS with the same name to it, so the JPG must be there first."""
     groups = {}
     for p in paths:
         stem = os.path.splitext(os.path.basename(p))[0]
@@ -386,9 +388,17 @@ def spread_order(paths, seed):
         far = [g for g in live if id(g) != last] or live
         pick = rnd.choice(far)
         files = pick.pop()
-        order += sorted(files, key=lambda f: (not f.lower().endswith((".eps", ".svg", ".zip")), f))  # vector before its JPG
+        order += sorted(files, key=lambda f: (not f.lower().endswith((".jpg", ".jpeg")), f))      # JPG before its vector
         last = id(pick)
     return order
+
+
+def upload_order(order, site_name):
+    """The final sending order for one site. Dreamstime: every main JPG first (they become the items), then all the EPS
+    files into the additional/ folder, each after its JPG. Other sites: as spread_order made it (each JPG before its EPS)."""
+    if SITES.get(site_name, {}).get("additional_dir"):
+        return sorted(order, key=lambda p: remote_name(p, site_name).count("/"))    # stable: keeps the spread within each group
+    return list(order)
 
 
 class Interrupted(Exception):
@@ -457,8 +467,7 @@ class Uploader:
             for s in self.sites:
                 todo, sent = self.plan(s["name"])
                 order = spread_order(todo, f"{s['name']}-{time.time()}")
-                if SITES.get(s["name"], {}).get("additional_dir"):   # main JPGs first, then the extra formats
-                    order.sort(key=lambda p: remote_name(p, s["name"]).count("/"))
+                order = upload_order(order, s["name"])
                 self._todo[s["name"]] = order
                 self.progress[s["name"]] = {"label": s["label"], "state": "waiting", "done": 0, "total": len(todo),
                                             "bytes": 0, "total_bytes": sum(os.path.getsize(x) for x in todo) or 1,
