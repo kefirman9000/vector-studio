@@ -2,7 +2,7 @@
 in gold-on-navy, colorful or minimal looks. Constellation figures are simplified stick figures of the main stars."""
 import math
 
-from .core import Doc, Path, rect, circle, polygon, star, smooth_open, shade, mix
+from .core import Doc, Path, rect, circle, polygon, star, smooth_open, shade, mix, luminance
 from .brand import Pen, _join
 
 SIGNS = [("ARIES", "MARCH 21 - APRIL 19"), ("TAURUS", "APRIL 20 - MAY 20"), ("GEMINI", "MAY 21 - JUNE 20"),
@@ -106,7 +106,14 @@ LOOKS = {
     "colorful": {"bg": "#FBF8F1", "ink": "#1F2937", "sub": "#6B7280", "card": "element"},
     "minimal": {"bg": "#FFFFFF", "ink": "#111111", "sub": "#666666", "card": None},
     "boho": {"bg": "#F2E8DC", "ink": "#7A4E3A", "sub": "#A47E68", "card": None},
+    "blush": {"bg": "#F7E7E3", "ink": "#8C4A52", "sub": "#B98A8E", "card": None, "name": "Blush Pink"},
+    "sage": {"bg": "#E8ECE3", "ink": "#4E5E48", "sub": "#7F8F78", "card": None, "name": "Sage Green"},
+    "lavender": {"bg": "#EEEAF7", "ink": "#4B3F72", "sub": "#8679B0", "card": None, "name": "Lavender"},
+    "emerald": {"bg": "#0F3D2E", "ink": "#E3C566", "sub": "#9DBFAE", "card": None, "name": "Gold on Emerald"},
+    "plum": {"bg": "#2A1433", "ink": "#F0C7A0", "sub": "#B08AA6", "card": None, "name": "Peach on Plum"},
+    "teal": {"bg": "#0E3B43", "ink": "#F2E3C6", "sub": "#8FB9B8", "card": None, "name": "Cream on Teal"},
 }
+DARK_LOOKS = [k for k, v in LOOKS.items() if luminance(v["bg"]) < 0.3]
 
 
 def _stars_bg(pen, rng, W, H, col, n=180):
@@ -133,7 +140,7 @@ def zodiac_set(rng, W, H, pal):
     doc = Doc(W, H, look["bg"])
     pen = Pen(doc)
     s = min(W, H)
-    if lk in ("gold", "midnight"):
+    if lk in DARK_LOOKS:
         _stars_bg(pen, rng, W, H, look["ink"], 120)
     cols, rows = (4, 3) if W >= H else (3, 4)
     m = s * 0.05
@@ -156,7 +163,7 @@ def zodiac_set(rng, W, H, pal):
         pen.text(name, cx, cy + r + gh * 0.1, gh * 0.065, look["ink"], gw * 0.9, 1.5)
         pen.text(dates, cx, cy + r + gh * 0.19, gh * 0.032, look["sub"], gw * 0.9, 1.2)
     lw = {"gold": "Gold on Navy", "midnight": "White on Dark", "colorful": "Colorful Element", "minimal": "Black and White Minimal",
-          "boho": "Boho Terracotta"}[lk]
+          "boho": "Boho Terracotta"}.get(lk) or look["name"]
     full = (f"Zodiac Signs Symbol Set, {lw} Astrology Icons for All 12 Signs with Names and Dates, "
             f"Vector Horoscope Collection for Prints, Stickers and Apps")
     shorts = ["Zodiac Signs Symbol Set with Names and Dates", "Zodiac Signs Symbol Set", "Zodiac Signs"]
@@ -177,12 +184,13 @@ def _constellation(pen, name, x, y, w, h, col, line_col, s, rng):
 
 
 def constellation_poster(rng, W, H, pal):
-    lk = rng.choice(["gold", "midnight", "boho"])
+    lk = rng.choice(["gold", "midnight", "boho", "emerald", "plum", "teal", "blush", "lavender"])
     look = LOOKS[lk]
     doc = Doc(W, H, look["bg"])
     pen = Pen(doc)
     s = min(W, H)
-    _stars_bg(pen, rng, W, H, look["ink"] if lk != "boho" else look["sub"], 220 if lk != "boho" else 60)
+    dk = lk in DARK_LOOKS
+    _stars_bg(pen, rng, W, H, look["ink"] if dk else look["sub"], 220 if dk else 60)
     if rng.random() < 0.6:
         name, dates = rng.choice(SIGNS)
         bw, bh = W * 0.7, H * 0.5
@@ -192,7 +200,7 @@ def constellation_poster(rng, W, H, pal):
         pen.text(dates, W / 2, H * 0.875, s * 0.026, look["sub"], W * 0.7, 1.3)
         pen.text(ELEMENT[name].upper() + " SIGN", W / 2, H * 0.92, s * 0.02, look["sub"], W * 0.6, 1.2)
         full = (f"{name.title()} Constellation Poster, {name.title()} Zodiac Sign with Stars, Symbol and Dates, "
-                f"{'Gold' if lk == 'gold' else 'Night Sky' if lk == 'midnight' else 'Boho'} Celestial Vector Wall Art")
+                f"{'Gold' if lk == 'gold' else 'Night Sky' if lk == 'midnight' else 'Boho' if lk == 'boho' else look['name']} Celestial Vector Wall Art")
         shorts = [f"{name.title()} Constellation Zodiac Poster", f"{name.title()} Constellation", f"{name.title()} Zodiac"]
         desc = f"{name.title()} constellation poster with its star figure, zodiac symbol, dates ({dates.lower()}) and element."
         extra = [name.lower(), f"{name.lower()} constellation", "poster", "wall art", ELEMENT[name] + " sign"]
@@ -206,7 +214,7 @@ def constellation_poster(rng, W, H, pal):
             _constellation(pen, name, x0 + gw * 0.15, y0 + gh * 0.08, gw * 0.7, gh * 0.62, look["ink"], mix(look["ink"], look["bg"], 0.5), s, rng)
             pen.text(name, x0 + gw / 2, y0 + gh * 0.84, gh * 0.06, look["ink"], gw * 0.85, 1.4)
         full = (f"Zodiac Constellations Set, All 12 Star Signs with Lines and Names on "
-                f"{'Navy' if lk == 'gold' else 'Dark' if lk == 'midnight' else 'Beige'} Night Sky, Celestial Astrology Vector Collection")
+                f"{'Navy' if lk == 'gold' else 'Dark' if lk == 'midnight' else 'Beige' if lk == 'boho' else look['name']} Night Sky, Celestial Astrology Vector Collection")
         shorts = ["Zodiac Constellations Set of 12", "Zodiac Constellations Set", "Zodiac Constellations"]
         desc = "All 12 zodiac constellations as star figures with connecting lines and their names, on a starry sky."
         extra = ["constellations", "set", "star map", "night sky", "astronomy"]
@@ -215,12 +223,12 @@ def constellation_poster(rng, W, H, pal):
 
 
 def zodiac_wheel(rng, W, H, pal):
-    lk = rng.choice(["gold", "midnight", "minimal", "boho"])
+    lk = rng.choice(["gold", "midnight", "minimal", "boho", "emerald", "plum", "teal", "sage", "blush", "lavender"])
     look = LOOKS[lk]
     doc = Doc(W, H, look["bg"])
     pen = Pen(doc)
     s = min(W, H)
-    if lk in ("gold", "midnight"):
+    if lk in DARK_LOOKS:
         _stars_bg(pen, rng, W, H, look["ink"], 160)
     cx, cy = W / 2, H / 2
     R = s * 0.45
@@ -251,7 +259,7 @@ def zodiac_wheel(rng, W, H, pal):
         pen(polygon([(cx + r0 * math.cos(a - 0.08), cy + r0 * math.sin(a - 0.08)), (cx + r1 * math.cos(a), cy + r1 * math.sin(a)),
                      (cx + r0 * math.cos(a + 0.08), cy + r0 * math.sin(a + 0.08))]), fill=ink)
     pen(circle(cx, cy, R * 0.05), fill=ink)
-    lw_ = {"gold": "Gold on Navy", "midnight": "White on Dark", "minimal": "Black and White", "boho": "Boho"}[lk]
+    lw_ = {"gold": "Gold on Navy", "midnight": "White on Dark", "minimal": "Black and White", "boho": "Boho"}.get(lk) or look["name"]
     full = (f"Zodiac Wheel with 12 Astrology Signs, {lw_} Horoscope Circle with Symbols, Names and Sun, "
             f"Celestial Vector Chart for Astrology Prints and Apps")
     shorts = ["Zodiac Wheel with 12 Astrology Signs", "Zodiac Wheel", "Astrology Wheel"]

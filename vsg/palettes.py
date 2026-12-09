@@ -32,6 +32,39 @@ CURATED = [
     ("luxury", "gold and black", ["#111111", "#C9A227", "#E6C766", "#8C6B1F", "#F3E5AB", "#5A4612"]),
     ("luxury", "emerald gold", ["#0F3D2E", "#D4AF37", "#F1D98A", "#1F6E54", "#FAF3E0", "#9C7A1E"]),
     ("luxury", "ivory gold", ["#FBF7EE", "#B8902C", "#7A5C12", "#D9B95B", "#3B2F18", "#E8D7A6"]),
+    # 1.33: more variety
+    ("pastel", "digital lavender", ["#F6F3FF", "#B79CED", "#E2CFEA", "#A0E7E5", "#FFD6E0", "#6C5B9E"]),
+    ("pastel", "peach fuzz", ["#FFF6F0", "#FFBE98", "#F9D8C3", "#B6D7C9", "#F2A7A0", "#8C6A5D"]),
+    ("pastel", "baby blue", ["#F5FAFF", "#A9D6F5", "#CDE8F6", "#F7D9E3", "#FFE9B0", "#5B7FA3"]),
+    ("pastel", "lemon sorbet", ["#FFFEF2", "#FFF07C", "#B9F2D0", "#FFC8DD", "#C3B1E1", "#7C8C5A"]),
+    ("vintage", "faded denim", ["#F1EFE9", "#5D7B9D", "#A9BCD0", "#D8B48B", "#B5651D", "#2C3E50"]),
+    ("vintage", "old poster", ["#F3E7D3", "#C0392B", "#E6A23C", "#2E6171", "#1B2A33", "#8E7C68"]),
+    ("vintage", "diner", ["#FDF5E6", "#D7263D", "#1B998B", "#F46036", "#2E294E", "#C5D86D"]),
+    ("earthy", "olive grove", ["#F4F1E6", "#6B7041", "#A3A380", "#D6CE93", "#BB8A52", "#3F4228"]),
+    ("earthy", "clay pot", ["#F7EEE7", "#B4654A", "#D4A373", "#7A6C5D", "#E9C9A8", "#4A3B32"]),
+    ("earthy", "moss", ["#F1F4EC", "#4F6D3A", "#8DA66A", "#C9B88A", "#6E5D4A", "#2F3D24"]),
+    ("bold", "tropical", ["#FFFCF2", "#FF6B6B", "#FFD93D", "#6BCB77", "#4D96FF", "#2C2C54"]),
+    ("bold", "pop art", ["#FFFFFF", "#FF0054", "#FFBD00", "#00B4D8", "#390099", "#9E0059"]),
+    ("bold", "carnival", ["#FFF8F0", "#E71D36", "#FF9F1C", "#2EC4B6", "#011627", "#7B2CBF"]),
+    ("bold", "sporty", ["#F7F7F7", "#E4572E", "#29335C", "#F3A712", "#669BBC", "#0B1320"]),
+    ("ocean", "lagoon", ["#F0FBFA", "#00A6A6", "#5FD3C6", "#F4D35E", "#EE964B", "#0D3B4C"]),
+    ("ocean", "arctic", ["#F4F8FB", "#2E5E8C", "#7FB3D5", "#D6EAF8", "#F5B7B1", "#16324F"]),
+    ("warm", "spice market", ["#FFF7EC", "#B23A48", "#F28F3B", "#C8553D", "#588B8B", "#4A1C1C"]),
+    ("warm", "sunset glow", ["#FFF5EE", "#FF7E5F", "#FEB47B", "#E36588", "#6A4C93", "#3A2449"]),
+    ("warm", "honey", ["#FFFAF0", "#E1A140", "#F5D491", "#A0522D", "#6B8F71", "#3E2723"]),
+    ("cool", "glacier", ["#F2F7F9", "#3F72AF", "#8FB8DE", "#DBE2EF", "#6C9A8B", "#112D4E"]),
+    ("cool", "mint and navy", ["#F3FBF8", "#3EB489", "#9AE3C6", "#1F3A5F", "#F2C14E", "#0E1C2F"]),
+    ("cool", "periwinkle", ["#F5F6FF", "#6667AB", "#9FA0FF", "#C9CBFF", "#FFC2D1", "#2D2E5F"]),
+    ("monochrome", "forest tones", ["#F2F5F1", "#1B4332", "#2D6A4F", "#52B788", "#B7E4C7", "#081C15"]),
+    ("monochrome", "rose tones", ["#FFF5F7", "#7F1D3A", "#B3446C", "#E07A9F", "#F7C1D3", "#4A0E22"]),
+    ("monochrome", "rust tones", ["#FBF4EE", "#7F2F10", "#B5541F", "#E08A4F", "#F4C7A1", "#4A1A08"]),
+    ("dark", "deep space", ["#0B0C1E", "#7B5CFF", "#22D3EE", "#F472B6", "#FBBF24", "#E2E8F0"]),
+    ("dark", "charcoal citrus", ["#1C1C1E", "#FFB000", "#FE6100", "#9EC1A3", "#CFE8EF", "#F5F5F5"]),
+    ("dark", "moody teal", ["#0F2027", "#2C7873", "#6FB98F", "#E6B655", "#F2E8CF", "#D96459"]),
+    ("dark", "plum night", ["#1E0F2B", "#C77DFF", "#FF9E00", "#4CC9F0", "#F15BB5", "#E0AAFF"]),
+    ("luxury", "rose gold", ["#FBF3F0", "#B76E79", "#E8C4B8", "#D4AF7A", "#5E3A3E", "#F3DCD4"]),
+    ("luxury", "navy gold", ["#0E1A33", "#C9A227", "#E9D69A", "#3B5B8C", "#F5EFE0", "#8C6E1E"]),
+    ("luxury", "burgundy gold", ["#3B0D18", "#D4AF37", "#F0D98C", "#8E2C40", "#FAF0E6", "#A4823A"]),
 ]
 
 MOODS = sorted({m for m, _, _ in CURATED} | {"random"})
@@ -83,19 +116,26 @@ class Palette:
 
 def _generated(rng):
     h = rng.random()
-    scheme = rng.choice(["analogous", "complementary", "triadic", "split"])
+    scheme = rng.choice(["analogous", "complementary", "triadic", "split", "tetradic", "monochrome", "pastel", "jewel"])
     offs = {"analogous": [0, 0.06, -0.06, 0.12], "complementary": [0, 0.5, 0.04, 0.54],
-            "triadic": [0, 1 / 3, 2 / 3, 0.05], "split": [0, 0.42, 0.58, 0.03]}[scheme]
-    s = rng.uniform(0.45, 0.8)
+            "triadic": [0, 1 / 3, 2 / 3, 0.05], "split": [0, 0.42, 0.58, 0.03], "tetradic": [0, 0.25, 0.5, 0.75],
+            "monochrome": [0, 0.01, -0.01, 0.02], "pastel": [0, 0.15, 0.4, 0.65], "jewel": [0, 0.3, 0.55, 0.8]}[scheme]
+    s = {"pastel": rng.uniform(0.5, 0.75), "jewel": rng.uniform(0.6, 0.85)}.get(scheme, rng.uniform(0.45, 0.8))
+    ls = {"monochrome": [0.3, 0.45, 0.6, 0.75], "pastel": [0.8, 0.75, 0.82, 0.7], "jewel": [0.35, 0.3, 0.4, 0.28]}.get(scheme, [0.55, 0.45, 0.65, 0.35])
     cols = []
     for i, o in enumerate(offs):
-        l = [0.55, 0.45, 0.65, 0.35][i]
-        r, g, b = colorsys.hls_to_rgb((h + o) % 1, l, s)
+        r, g, b = colorsys.hls_to_rgb((h + o) % 1, ls[i], s)
         cols.append(rgb_to_hex((r * 255, g * 255, b * 255)))
     r, g, b = colorsys.hls_to_rgb(h, 0.96, 0.4)
     bg = rgb_to_hex((r * 255, g * 255, b * 255))
+    if scheme == "jewel" and rng.random() < 0.6:          # jewel tones look best on dark
+        r, g, b = colorsys.hls_to_rgb(h, 0.08, 0.35)
+        bg = rgb_to_hex((r * 255, g * 255, b * 255))
+        cols = [rgb_to_hex(tuple(v * 255 for v in colorsys.hls_to_rgb((h + o) % 1, 0.55, s))) for o in offs]
     r, g, b = colorsys.hls_to_rgb(h, 0.18, 0.5)
     dark = rgb_to_hex((r * 255, g * 255, b * 255))
+    if luminance(bg) < 0.2:
+        dark = "#F5F0E6"
     return Palette("harmony", f"{scheme} harmony", [bg] + cols + [dark])
 
 
@@ -109,9 +149,14 @@ def choose(rng, mood="random", allow_dark=True, season=None):
     pool = [p for p in CURATED if (mood == "random" or p[0] == mood)]
     if not allow_dark:
         pool = [p for p in pool if p[0] not in ("dark", "luxury")] or pool
-    if mood == "random" and rng.random() < 0.25:
+    if mood == "random" and rng.random() < 0.3:
         return _generated(rng)
     m, n, c = rng.choice(pool)
+    c = list(c)
+    if len(c) > 3 and rng.random() < 0.6:         # lead with a different accent now and then (the dark accent stays last)
+        acc = c[1:-1]
+        k = rng.randrange(len(acc))
+        c = [c[0]] + acc[k:] + acc[:k] + [c[-1]]
     return Palette(m, n, c)
 
 

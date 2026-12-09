@@ -13,7 +13,10 @@ STYLES = {
 }
 
 GROOVY = [["#F3E3C3", "#E07A5F", "#F2CC8F", "#81B29A", "#3D405B"], ["#FDF0D5", "#C1121F", "#F4A259", "#669BBC", "#003049"],
-          ["#FAEDCD", "#D4A373", "#E76F51", "#2A9D8F", "#264653"], ["#FFF1E6", "#FF8FAB", "#FFB703", "#8ECAE6", "#6D597A"]]
+          ["#FAEDCD", "#D4A373", "#E76F51", "#2A9D8F", "#264653"], ["#FFF1E6", "#FF8FAB", "#FFB703", "#8ECAE6", "#6D597A"],
+          ["#F7EDE2", "#F28482", "#F6BD60", "#84A59D", "#2F3E46"], ["#FEF6E4", "#F582AE", "#8BD3DD", "#F3D2C1", "#001858"],
+          ["#F4F1DE", "#E07A5F", "#3D405B", "#F2CC8F", "#81B29A"], ["#FFF8E7", "#FF6B35", "#F7C59F", "#004E89", "#1A659E"],
+          ["#F2EFE9", "#BC4749", "#F2E8CF", "#A7C957", "#386641"], ["#FDF6EC", "#9B5DE5", "#F15BB5", "#FEE440", "#00BBF9"]]
 
 
 def _info(style, subject, motifs, tags, colors, bg):

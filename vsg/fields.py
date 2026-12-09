@@ -24,6 +24,9 @@ LOOKS = {
     "chalk": {"line": "#F2F2EE", "bg": "#2F4F3E", "field": "#2F4F3E", "x": "#F2F2EE", "o": "#FFE082", "arrow": "#F2F2EE"},
     "minimal": {"line": "#1F2937", "bg": "#F3F4F6", "field": "#FFFFFF", "x": "#2563EB", "o": "#DC2626", "arrow": "#111827"},
     "night": {"line": "#9AD1FF", "bg": "#0B1324", "field": "#0F1B33", "x": "#9AD1FF", "o": "#FFB86B", "arrow": "#E5F2FF"},
+    "pastel": {"line": "#FFFFFF", "bg": "#F6F1EA", "field": "#9CC5A1", "x": "#3D5A80", "o": "#E07A5F", "arrow": "#FFFFFF"},
+    "whiteboard": {"line": "#1E3A8A", "bg": "#E5E7EB", "field": "#FAFAFA", "x": "#DC2626", "o": "#1E3A8A", "arrow": "#111827"},
+    "retro": {"line": "#FDF0D5", "bg": "#3D2B1F", "field": "#C1642B", "x": "#FDF0D5", "o": "#F2CC8F", "arrow": "#FDF0D5"},
 }
 
 
@@ -256,7 +259,8 @@ def sports_field(rng, W, H, pal):
     m = s * 0.06
     _draw(pen, rng, sport, m, m, W - 2 * m, H - 2 * m, look, play)
     nm = NAMES[sport]
-    lw_ = {"real": "Realistic", "chalk": "Chalkboard", "minimal": "Minimal Flat", "night": "Dark Blueprint"}[lk]
+    lw_ = {"real": "Realistic", "chalk": "Chalkboard", "minimal": "Minimal Flat", "night": "Dark Blueprint", "pastel": "Pastel Flat",
+           "whiteboard": "Whiteboard", "retro": "Retro Orange"}[lk]
     if play:
         full = (f"{nm} Play Diagram, {lw_} Top View with Player Positions, Run and Pass Arrows, Coaching Tactics Board "
                 f"Vector Template for Team Strategy")
@@ -291,7 +295,8 @@ def field_set(rng, W, H, pal):
         _draw(pen, rng, sp, x, y, gw, gh * 0.88, look, play)
         pen.text(NAMES[sp].upper(), x + gw / 2, y + gh * 0.95, s * 0.02, look["line"] if lk != "real" else "#FFFFFF", gw * 0.8, 1.5)
     names = [NAMES[sp] for sp in sports]
-    lw_ = {"real": "Realistic", "chalk": "Chalkboard", "minimal": "Minimal Flat", "night": "Dark Blueprint"}[lk]
+    lw_ = {"real": "Realistic", "chalk": "Chalkboard", "minimal": "Minimal Flat", "night": "Dark Blueprint", "pastel": "Pastel Flat",
+           "whiteboard": "Whiteboard", "retro": "Retro Orange"}[lk]
     full = (f"Sports Fields and Courts Set, {lw_} Top View Diagrams of {', '.join(names[:3])} and {names[3]}, "
             f"Vector Templates for Coaching, Sports Apps and Infographics")
     shorts = ["Sports Fields and Courts Top View Set", "Sports Fields and Courts Set", "Sports Courts Set"]

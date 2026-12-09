@@ -718,10 +718,12 @@ class App(SimpleMode, tk.Tk):
                                      + f".\nFolder: {self.out.get().strip() or default_out()}")
 
     def _sync_font(self):
-        if hasattr(self, "b_font"):
-            from vsg import fonts as _fonts
-            inv = {v: k for k, v in _fonts.OPTIONS.items()}
-            self.b_font.set(inv.get(self.pv["font"].get(), next(iter(_fonts.OPTIONS))))
+        from vsg import fonts as _fonts
+        inv = {v: k for k, v in _fonts.OPTIONS.items()}
+        lab = inv.get(self.pv["font"].get(), next(iter(_fonts.OPTIONS)))
+        for v in ("b_font", "c_font"):
+            if hasattr(self, v):
+                getattr(self, v).set(lab)
 
     def _open_out(self):
         path = self.out.get().strip() or default_out()
@@ -890,6 +892,18 @@ class App(SimpleMode, tk.Tk):
         ttk.Label(f, text="Mixing layers a second style in the same colors. Copy space keeps an area clear for text "
                           "(buyers search for it).", style="Hint.TLabel", wraplength=340).pack(anchor="w")
 
+        self._section(f, "Text and fonts")
+        from vsg import fonts as _fonts
+        inv = {v: k for k, v in _fonts.OPTIONS.items()}
+        self.c_font = tk.StringVar(value=inv.get(self.pv["font"].get(), next(iter(_fonts.OPTIONS))))
+        ccb = ttk.Combobox(f, textvariable=self.c_font, values=list(_fonts.OPTIONS), state="readonly")
+        ccb.pack(fill="x")
+        ccb.bind("<<ComboboxSelected>>", lambda e: (self.pv["font"].set(_fonts.OPTIONS[self.c_font.get()]), self._sync_font()))
+        self.pv["font"].trace_add("write", lambda *a: self._sync_font())
+        ttk.Label(f, text="Used by every design with words: cards, sale banners, calendars, labels, posters, certificates and more. "
+                          "Auto picks fonts that suit each design. In Preview, 🔤 Font swaps the font on the design you are looking at.",
+                  style="Hint.TLabel", wraplength=340).pack(anchor="w")
+
         self._section(f, "Colors")
         cr = ttk.Frame(f)
         cr.pack(fill="x", pady=(0, 4))
@@ -1047,6 +1061,8 @@ class App(SimpleMode, tk.Tk):
         ttk.Button(bar, text="🎲 Re-roll", command=self._preview).pack(side="left", padx=(0, 4))
         ttk.Button(bar, text="🎨 Colors", command=lambda: self._reroll("colors")).pack(side="left", padx=4)
         ttk.Button(bar, text="🧩 Layout", command=lambda: self._reroll("layout")).pack(side="left", padx=4)
+        self.font_btn = ttk.Button(bar, text="🔤 Font ▾", command=self._font_menu)
+        self.font_btn.pack(side="left", padx=4)
         ttk.Button(bar, text="▦ Variations", command=self._variations).pack(side="left", padx=4)
         ttk.Button(bar, text="🔒 Lock seed", command=self._lock_seed).pack(side="left", padx=4)
         ttk.Button(bar, text="Unlock", command=lambda: self.seed.set("")).pack(side="left", padx=4)
@@ -1627,10 +1643,46 @@ class App(SimpleMode, tk.Tk):
         else:
             self._preview(style=style, seed=random.randrange(10 ** 6, 10 ** 7), color_seed=cs)
 
-    def _preview(self, style=None, seed=None, color_seed=None):
+    def _font_menu(self):
+        """Swap the font on the design in Preview: same layout and colors, different lettering."""
+        from vsg import fonts as _fonts
+        m = tk.Menu(self, tearoff=0)
+        m.add_command(label="🎲 A different font", command=lambda: self._swap_font(None))
+        m.add_separator()
+        for label, key in _fonts.OPTIONS.items():
+            if key != "random":
+                m.add_command(label=label, command=lambda k=key: self._swap_font(k))
+        m.add_separator()
+        m.add_command(label="Use this font for everything from now on", command=self._keep_font)
+        b = self.font_btn
+        m.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height())
+
+    def _swap_font(self, key):
+        if not self.cur:
+            return self._preview(font=key)
+        from vsg import fonts as _fonts
+        if key is None:
+            now = getattr(self, "_cur_font", None)
+            key = random.choice([k for k in _fonts.FONTS if k != now])
+        self._cur_font = key
+        style, seed, cs = self.cur
+        self._preview(style=style, seed=seed, color_seed=cs, font=key)
+
+    def _keep_font(self):
+        k = getattr(self, "_cur_font", None)
+        if k:
+            self.pv["font"].set(k)
+            self._sync_font()
+            self.status.configure(text=f"New designs will use {k.replace('_', ' ').title()}. Change it any time under Customize > Text and fonts.")
+
+    def _preview(self, style=None, seed=None, color_seed=None, font=None):
         s = self.settings()
         if not s["styles"]:
             return
+        if font:
+            s = dict(s, params=dict(s["params"], font=font))
+        else:
+            self._cur_font = None
         self._prev_gen += 1
         gen = self._prev_gen
         kind, mod = batch.CATEGORIES[s["category"]]

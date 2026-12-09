@@ -23,6 +23,12 @@ LOOKS = {
     "outline": dict(bg="#FFFFFF", fills=["#FFFFFF"], ink="#222222", label="#222222", ring="#222222"),
     "dark": dict(bg="#111111", fills=["#1E1E1E"], ink="#E9D8A6", label="#E9D8A6", ring="#E9D8A6"),
     "neutral": dict(bg="#EDE8E2", fills=["#FFFFFF"], ink="#7D6B5D", label="#7D6B5D", ring="#CBBFB2"),
+    "sage": dict(bg="#F1F3EC", fills=["#A3B18A", "#C5CFB3", "#7F9172", "#DDE3D0", "#B7C4A1", "#8FA58A"], ink="#FFFFFF", label="#4E5E48", ring=None),
+    "blush": dict(bg="#FBF1EF", fills=["#E8B4B8", "#F2D0C9", "#D4A5A5", "#EBC7B9", "#C99A9E", "#F5DCD7"], ink="#FFFFFF", label="#7A4E55", ring=None),
+    "ocean": dict(bg="#F2F8FA", fills=["#5FA8D3", "#62B6CB", "#1B4965", "#BEE9E8", "#4A90A4", "#88C9D4"], ink="#FFFFFF", label="#1B4965", ring=None),
+    "black_gold": dict(bg="#0E0E0E", fills=["#1A1A1A"], ink="#D4AF37", label="#D4AF37", ring="#D4AF37"),
+    "neon": dict(bg="#120B24", fills=["#FF2E88", "#00E5FF", "#B8FF3C", "#FFB800", "#9B5DE5", "#00F5A0"], ink="#120B24", label="#E9E3FF", ring=None),
+    "earth": dict(bg="#F4EDE4", fills=["#8B5E3C", "#B07D62", "#6B705C", "#A5A58D", "#CB997E", "#DDBEA9"], ink="#FFFFFF", label="#5A4636", ring=None),
     "gradient": dict(bg="#FFFFFF", fills=[("#FF9A8B", "#FF6A88"), ("#A18CD1", "#FBC2EB"), ("#84FAB0", "#8FD3F4"), ("#FCCB90", "#D57EEB")],
                      ink="#FFFFFF", label="#333333", ring=None),
 }
@@ -79,7 +85,8 @@ def highlight_covers(rng, W, H, pal):
         if labels:
             pen.text(lab, cx, cy + r + gh * 0.1, gh * 0.06, look["label"], gw * 0.85, 1.4)
     lw = {"pastel": "Pastel", "boho": "Boho Neutral", "outline": "Minimal Outline", "dark": "Dark Luxury Gold", "neutral": "Beige Minimal",
-          "gradient": "Colorful Gradient"}[lk]
+          "gradient": "Colorful Gradient", "sage": "Sage Green", "blush": "Blush Pink", "ocean": "Ocean Blue",
+          "black_gold": "Black and Gold", "neon": "Neon", "earth": "Earthy Brown"}[lk]
     names = [l.title() for l, _ in items[:4]]
     full = (f"Story Highlight Covers Set, {n} {lw} {niche.title()} Icons for {_join(names)}, Round Social Media Highlight "
             f"Templates in Vector")

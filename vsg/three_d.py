@@ -312,7 +312,28 @@ SCHEMES = [{"bg": "#EEF2FF", "a": "#6C63FF", "b": "#4CC9F0", "c": "#F72585", "go
            {"bg": "#EAF8F1", "a": "#06D6A0", "b": "#118AB2", "c": "#FFD166", "gold": "#FFC300", "red": "#EF476F", "name": "Green and Blue"},
            {"bg": "#F3F0FF", "a": "#9B5DE5", "b": "#00BBF9", "c": "#F15BB5", "gold": "#FEE440", "red": "#F15BB5", "name": "Violet and Cyan"},
            {"bg": "#101828", "a": "#7C5CFF", "b": "#22D3EE", "c": "#F472B6", "gold": "#FBBF24", "red": "#FB7185", "name": "Dark Neon"},
-           {"bg": "#FDF6E3", "a": "#2A9D8F", "b": "#264653", "c": "#E76F51", "gold": "#E9C46A", "red": "#E76F51", "name": "Teal and Sand"}]
+           {"bg": "#FDF6E3", "a": "#2A9D8F", "b": "#264653", "c": "#E76F51", "gold": "#E9C46A", "red": "#E76F51", "name": "Teal and Sand"},
+           {"bg": "#FFF0F3", "a": "#FF5D8F", "b": "#FFB3C6", "c": "#7B2CBF", "gold": "#FFD60A", "red": "#FF4D6D", "name": "Pink and Purple"},
+           {"bg": "#E8F1FF", "a": "#3A86FF", "b": "#8338EC", "c": "#06D6A0", "gold": "#FFBE0B", "red": "#FF006E", "name": "Bright Blue"},
+           {"bg": "#F1F7EE", "a": "#52B788", "b": "#2D6A4F", "c": "#F4A261", "gold": "#E9C46A", "red": "#E76F51", "name": "Fresh Green"},
+           {"bg": "#FFF7E6", "a": "#FF8800", "b": "#FFB703", "c": "#219EBC", "gold": "#FFC300", "red": "#E63946", "name": "Orange and Yellow"},
+           {"bg": "#0B132B", "a": "#5BC0BE", "b": "#3A506B", "c": "#F25F5C", "gold": "#FFE066", "red": "#F25F5C", "name": "Navy and Aqua"},
+           {"bg": "#F4F4F6", "a": "#2B2D42", "b": "#8D99AE", "c": "#EF233C", "gold": "#FFC300", "red": "#EF233C", "name": "Monochrome Gray"},
+           {"bg": "#1A1423", "a": "#E0AAFF", "b": "#9D4EDD", "c": "#FF9E00", "gold": "#FFD60A", "red": "#FF4D6D", "name": "Purple Night"},
+           {"bg": "#EFF7F6", "a": "#00A6A6", "b": "#0B7A75", "c": "#FF7F51", "gold": "#F7B538", "red": "#E63946", "name": "Teal and Orange"}]
+
+
+def _scheme(rng, pal):
+    """A built-in scheme, or now and then one taken from the design's palette."""
+    if pal is not None and rng.random() < 0.35 and len(pal.colors) >= 3:
+        from .palettes import color_name
+        from .core import contrast
+        cols = sorted(pal.colors, key=lambda c: -contrast(c, pal.bg))[:3]
+        rng.shuffle(cols)
+        bg = pal.bg
+        nm = " and ".join(dict.fromkeys(color_name(c).title() for c in cols[:2]))
+        return {"bg": bg, "a": cols[0], "b": cols[1], "c": cols[2], "gold": "#FFC300", "red": "#FF4D6D", "name": nm}
+    return dict(rng.choice(SCHEMES))
 
 
 def _bg(pen, W, H, sch, rng):
@@ -325,28 +346,38 @@ def _bg(pen, W, H, sch, rng):
 
 def icons_3d(rng, W, H, pal):
     theme = rng.choice(list(THEMES))
-    sch = dict(rng.choice(SCHEMES))
+    sch = _scheme(rng, pal)
     doc = Doc(W, H, sch["bg"])
     pen = Pen(doc)
     _bg(pen, W, H, sch, rng)
     r3 = R3(pen, sch["bg"])
     s = min(W, H)
-    n = 9 if W == H else 12 if W > H else 12
-    cols = 3 if W == H else (4 if W > H else 3)
-    rows = math.ceil(n / cols)
+    if W == H:
+        cols, rows = rng.choice([(2, 2), (3, 3), (3, 3), (4, 4)])
+    elif W > H:
+        cols, rows = rng.choice([(3, 2), (4, 3), (4, 3), (5, 3)])
+    else:
+        cols, rows = rng.choice([(2, 3), (3, 4), (3, 4), (3, 5)])
+    n = cols * rows
     m = s * 0.05
     gw, gh = (W - 2 * m) / cols, (H - 2 * m) / rows
     keys = THEMES[theme][:]
     rng.shuffle(keys)
+    while len(keys) < n:                                    # bigger sheets borrow objects from the other themes
+        k = rng.choice(list(OBJECTS))
+        if k not in keys:
+            keys.append(k)
     names = []
-    tile = rng.random() < 0.5
+    tile = rng.choice([None, None, "square", "circle"])
     for i, k in enumerate(keys[:n]):
         cx, cy = m + gw * (i % cols + 0.5), m + gh * (i // cols + 0.5)
         sz = min(gw, gh) * 0.62
         if tile:
             tc = "#FFFFFF" if luminance(sch["bg"]) > 0.4 else mix(sch["bg"], "#FFFFFF", 0.08)
             r3.shadow(cx, cy + sz * 0.62, sz * 0.5, sz * 0.08)
-            r3.part(rounded_rect(cx - sz * 0.62, cy - sz * 0.62, sz * 1.24, sz * 1.24, sz * 0.28), tc, sz, depth=0.05, gloss=False, steps=6)
+            shape = (rounded_rect(cx - sz * 0.62, cy - sz * 0.62, sz * 1.24, sz * 1.24, sz * 0.28) if tile == "square"
+                     else ellipse(cx, cy, sz * 0.64, sz * 0.64))
+            r3.part(shape, tc, sz, depth=0.05, gloss=False, steps=16)
             sz *= 0.78
         else:
             r3.shadow(cx, cy + sz * 0.55, sz * 0.38, sz * 0.07)
@@ -364,7 +395,7 @@ def icons_3d(rng, W, H, pal):
 
 def hero_3d(rng, W, H, pal):
     theme = rng.choice(list(THEMES))
-    sch = dict(rng.choice(SCHEMES))
+    sch = _scheme(rng, pal)
     doc = Doc(W, H, sch["bg"])
     pen = Pen(doc)
     _bg(pen, W, H, sch, rng)
@@ -462,7 +493,7 @@ def _cone(pen, cx, cy, r, h, col):
 
 
 def shapes_3d(rng, W, H, pal):
-    sch = dict(rng.choice(SCHEMES))
+    sch = _scheme(rng, pal)
     doc = Doc(W, H, sch["bg"])
     pen = Pen(doc)
     _bg(pen, W, H, sch, rng)

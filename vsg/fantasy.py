@@ -7,6 +7,14 @@ from .core import Doc, Shape, Path, rect, circle, ellipse, polygon, star, smooth
 from .brand import Pen, _ribbon, _cols_txt
 
 LOOKS = {
+    "sepia_teal": {"paper": "#E8DCC2", "sea": "#A9C4BC", "land": "#EADFC4", "ink": "#3A3326", "forest": "#4D6B4F",
+                   "mount": "#5A4A3A", "river": "#4E8B8A", "accent": "#9B3D2C", "wave": "#86A9A0"},
+    "pastel": {"paper": "#FBF4E8", "sea": "#BFD8E8", "land": "#E9EDCF", "ink": "#4A4A5E", "forest": "#8DB596",
+               "mount": "#9C8AA5", "river": "#7FA7C9", "accent": "#D9798B", "wave": "#A5C4DA"},
+    "ice": {"paper": "#EAF1F5", "sea": "#BCD3E0", "land": "#F7FAFC", "ink": "#2E4057", "forest": "#4F6D7A",
+            "mount": "#2E4057", "river": "#5E8CA8", "accent": "#7A4B8C", "wave": "#9DB9CB"},
+    "ink_blue": {"paper": "#F2EEE3", "sea": "#F2EEE3", "land": "#F7F3E9", "ink": "#1F3B63", "forest": "#1F3B63",
+                 "mount": "#1F3B63", "river": "#1F3B63", "accent": "#A33B2B", "wave": "#7E93B0"},
     "parchment": {"paper": "#EAD9B0", "sea": "#E3CFA0", "land": "#F1E3BD", "ink": "#4A3420", "forest": "#4A3420",
                   "mount": "#4A3420", "river": "#4A3420", "accent": "#8C2F1B", "wave": "#B89B6A"},
     "aged": {"paper": "#DCC59A", "sea": "#D2B987", "land": "#E8D3A6", "ink": "#3B2A1A", "forest": "#3B2A1A",
@@ -447,7 +455,8 @@ def fantasy_map(rng, W, H, pal):
             pen(Path().M(x, y - k * 1.8).L(x, y), stroke=look["ink"], width=k * 0.12)
             break
     kw = {"island": "Island", "archipelago": "Archipelago", "continent": "Continent"}[kind]
-    lw_ = {"parchment": "Parchment", "aged": "Old Parchment", "color": "Colorful", "night": "Dark"}[look_n]
+    lw_ = {"parchment": "Parchment", "aged": "Old Parchment", "color": "Colorful", "night": "Dark", "sepia_teal": "Sepia and Teal",
+           "pastel": "Pastel", "ice": "Icy Blue", "ink_blue": "Blue Ink"}[look_n]
     feats = ["Mountains", "Forests", "Rivers" if rivers else "Coastline", "Castle", "Compass Rose", "Sailing Ship", "Title Banner"]
     rng.shuffle(feats)
     gtxt = {"none": "", "square": " with Square Grid", "hex": " with Hex Grid"}[grid]
@@ -487,7 +496,7 @@ def _torn_edge(rng, W, H, inset, jag):
 
 
 def treasure_map(rng, W, H, pal):
-    look = dict(LOOKS[rng.choice(["parchment", "aged", "color"])])
+    look = dict(LOOKS[rng.choice(["parchment", "aged", "color", "sepia_teal", "pastel"])])
     table = rng.choice(["#3B2A1A", "#2B1D12", "#5A3E2B", "#1F2A36"])
     doc = Doc(W, H, table)
     pen = Pen(doc)

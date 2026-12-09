@@ -113,10 +113,14 @@ def text(s, cx, cy, height, max_width=None, color="#000000", stroke=1.0, slant=0
          role=None):
     """Lay out one line centered on (cx, cy). height = cap height in px. Returns (shapes, w, h).
     Uses the design's font pairing when one is active (font=False forces the built-in lettering)."""
-    if font is not False and not slant and not square:
+    if font is not False and not square:
         key = _fonts.pick(height, stroke, role=role)
         if key:
             shapes, w, cap, _drawn = _fonts.text(key, s, cx, cy, height, max_width, color)
+            if slant:                       # lean the letters the way the built-in lettering does
+                k = slant * 0.9
+                shapes = [Shape(sh.path.map(lambda x, y: (x + (cy - y) * k, y)), sh.fill, sh.stroke, sh.width, sh.cap, sh.join, sh.evenodd)
+                          for sh in shapes]
             return shapes, w, cap
     _fonts.set_last(None)
     s = s.upper()

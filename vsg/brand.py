@@ -377,7 +377,10 @@ MARKS = [_mk_rings, _mk_cube, _mk_leaf, _mk_mountain, _mk_growth, _mk_petals, _m
          _mk_burst, _mk_letter, _mk_diamonds, _mk_spiral]
 LOGO_PALS = [["#2A9D8F", "#E9C46A", "#264653"], ["#3A86FF", "#8338EC", "#FF006E"], ["#06D6A0", "#118AB2", "#073B4C"],
              ["#F94144", "#F9C74F", "#277DA1"], ["#6A4C93", "#1982C4", "#8AC926"], ["#E76F51", "#F4A261", "#2A9D8F"],
-             ["#0077B6", "#00B4D8", "#023E8A"], ["#D62828", "#F77F00", "#003049"], ["#2B9348", "#80B918", "#007F5F"]]
+             ["#0077B6", "#00B4D8", "#023E8A"], ["#D62828", "#F77F00", "#003049"], ["#2B9348", "#80B918", "#007F5F"],
+             ["#7209B7", "#F72585", "#3A0CA3"], ["#FF5A5F", "#FFB400", "#007A87"], ["#5F0F40", "#9A031E", "#FB8B24"],
+             ["#355070", "#E56B6F", "#EAAC8B"], ["#1D3557", "#E63946", "#457B9D"], ["#14213D", "#FCA311", "#E5E5E5"],
+             ["#6D597A", "#B56576", "#E56B6F"], ["#0B132B", "#5BC0BE", "#3A506B"], ["#BC6C25", "#DDA15E", "#283618"]]
 NAMES = ["COMPANY", "COMPANY NAME", "YOUR COMPANY", "BUSINESS", "STUDIO", "AGENCY"]
 SLOGANS = ["YOUR SLOGAN", "SLOGAN HERE", "TAGLINE HERE", "YOUR TAGLINE"]
 

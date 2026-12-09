@@ -18,6 +18,16 @@ THEMES = {
                    "flower2": "#C46A44", "accent": "#C46A44", "name": "Terracotta Boho"},
     "dusty": {"bg": "#E4EAF0", "card": "#FFFFFF", "ink": "#3B4A5C", "leaf": "#9FB3A9", "leaf2": "#738C80", "flower": "#C9D6E3",
               "flower2": "#97AECB", "accent": "#97AECB", "name": "Dusty Blue"},
+    "burgundy": {"bg": "#5A1E2B", "card": "#FBF6F0", "ink": "#5A1E2B", "leaf": "#7C8B6F", "leaf2": "#56654B", "flower": "#E8C3C0",
+                 "flower2": "#8E2C40", "accent": "#C9A227", "name": "Burgundy and Blush"},
+    "lavender": {"bg": "#ECE7F3", "card": "#FFFFFF", "ink": "#4B3F6B", "leaf": "#9AAE9A", "leaf2": "#738A75", "flower": "#D9CCEB",
+                 "flower2": "#A891C8", "accent": "#A891C8", "name": "Lavender"},
+    "emerald": {"bg": "#123D33", "card": "#FAF6EC", "ink": "#123D33", "leaf": "#5E8C74", "leaf2": "#2F5D4B", "flower": "#F4EEE1",
+                "flower2": "#E3D3B0", "accent": "#C9A227", "name": "Emerald and Gold"},
+    "peach": {"bg": "#F8E5DA", "card": "#FFFCF9", "ink": "#6A4535", "leaf": "#A9B79A", "leaf2": "#82936F", "flower": "#F6C8AE",
+              "flower2": "#E8957A", "accent": "#D4A373", "name": "Peach and Sage"},
+    "black": {"bg": "#161616", "card": "#FBF9F4", "ink": "#161616", "leaf": "#8C9A8A", "leaf2": "#5C6A5A", "flower": "#F4F0E8",
+              "flower2": "#D8CFC0", "accent": "#C9A227", "name": "Black and Gold"},
 }
 DECOR = ["greenery", "roses", "gold_frame", "arch"]
 PAIRS = [("OLIVIA", "LIAM"), ("EMMA", "NOAH"), ("SOPHIA", "JAMES"), ("AVA", "LUCAS"), ("MIA", "HENRY"), ("GRACE", "OWEN"),

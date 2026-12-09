@@ -13,6 +13,11 @@ THEMES = [
     {"name": "Lemon", "bg": "#FFFBEA", "card": "#FFFFFF", "ink": "#3D3A2A", "acc": "#E9B200", "line": "#F1E6BF"},
     {"name": "Blue Farmhouse", "bg": "#EEF3F8", "card": "#FFFFFF", "ink": "#2F3E52", "acc": "#5B84B1", "line": "#D3DEEA"},
     {"name": "Terracotta", "bg": "#F6EDE4", "card": "#FFFCF8", "ink": "#5B3A29", "acc": "#C46A44", "line": "#EBD8C8"},
+    {"name": "Olive", "bg": "#F3F2E8", "card": "#FFFFFF", "ink": "#3B3A26", "acc": "#7D7A3C", "line": "#DEDCC5"},
+    {"name": "Blush", "bg": "#FBF0EE", "card": "#FFFFFF", "ink": "#5A3A3E", "acc": "#D88C9A", "line": "#F1D7DA"},
+    {"name": "Mint", "bg": "#EEF8F3", "card": "#FFFFFF", "ink": "#24453A", "acc": "#3FAE8C", "line": "#CFE9DD"},
+    {"name": "Charcoal and Mustard", "bg": "#EFEDE8", "card": "#FFFFFF", "ink": "#2B2B2B", "acc": "#D9A21B", "line": "#DAD6CC"},
+    {"name": "Lavender", "bg": "#F3F0FA", "card": "#FFFFFF", "ink": "#3E3460", "acc": "#8E7CC3", "line": "#DED8EF"},
 ]
 
 

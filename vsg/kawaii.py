@@ -12,7 +12,8 @@ STYLES = {
     "tossed": "Kawaii doodles",
 }
 
-PASTEL = ["#FFB3C7", "#FFD6A5", "#FDFFB6", "#CAFFBF", "#9BF6FF", "#A0C4FF", "#BDB2FF", "#FFC6FF", "#FFADAD"]
+PASTEL = ["#FFB3C7", "#FFD6A5", "#FDFFB6", "#CAFFBF", "#9BF6FF", "#A0C4FF", "#BDB2FF", "#FFC6FF", "#FFADAD",
+          "#F1C0E8", "#CFBAF0", "#A3C4F3", "#90DBF4", "#8EECF5", "#98F5E1", "#B9FBC0", "#FBF8CC", "#FDE4CF", "#FFCFD2"]
 EMOTIONS = ["happy", "love", "laugh", "wink", "sad", "angry", "surprised", "sleepy", "cool", "silly"]
 
 

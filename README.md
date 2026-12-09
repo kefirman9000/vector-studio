@@ -15,6 +15,14 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.33.0
+- **6 more modern backgrounds**: mesh gradient, flowing lines, paper cut layers, neon shapes, gradient orbs and op art optical illusion (12 in Modern abstract backgrounds now).
+- **More colors everywhere**: 32 new palettes (59 in all), four new kinds of generated color harmony (tetradic, monochrome, pastel, jewel tones), and palettes lead with a different accent color now and then.
+- **More looks** for designs that use their own colors: zodiac (+6), wedding (+5), highlight covers (+6), fantasy maps (+4), sports fields (+3), recipe cards (+5), emblems (+9), groovy retro (+6), kawaii (+10), 3D icons (+8), modern backgrounds (+10). 3D and modern designs also take colors from the palette now and then.
+- **3D icon sheets** vary more: 4 to 16 icons, with rounded square, circle or no tiles.
+- **Fonts**: every design with words now follows the Font setting, including slanted text (sale banners, chalkboards, love letters). Auto now also picks fonts for sale banners, calendars, finance documents, school and maps.
+- **Swap the font** on the design in Preview: 🔤 Font ▾ keeps the same layout and colors. The Font option is now also under Customize > Text and fonts.
+
 ## New in 1.32.0
 - **3D icons & shapes** (new category): glossy, puffy 3D style icon sets (finance, tech, social, business: coins, wallet, card, shield, padlock, rocket, cloud, chart, piggy bank, trophy and more), 3D hero illustrations with floating objects, and abstract 3D geometric shapes (spheres, cubes, tori, cylinders, cones).
 - **Modern abstract backgrounds** (new category): fluid gradient waves, glassmorphism, aurora glow, futuristic hexagon tech, 3D liquid blobs and gradient pill shapes.

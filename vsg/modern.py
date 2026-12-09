@@ -10,7 +10,20 @@ from .three_d import R3
 GRADS = [("#7F5AF0", "#2CB1BC", "#F7B2D9", "Purple and Teal"), ("#FF6B6B", "#FFD93D", "#6BCB77", "Coral and Yellow"),
          ("#4361EE", "#4CC9F0", "#F72585", "Blue and Pink"), ("#FF9A8B", "#FF6A88", "#FFE29F", "Peach and Pink"),
          ("#00C9A7", "#845EC2", "#FFC75F", "Mint and Violet"), ("#F15BB5", "#9B5DE5", "#00BBF9", "Pink and Purple"),
-         ("#0F4C75", "#3282B8", "#BBE1FA", "Navy and Sky Blue"), ("#FF8C42", "#FF3C38", "#A23E48", "Orange and Red")]
+         ("#0F4C75", "#3282B8", "#BBE1FA", "Navy and Sky Blue"), ("#FF8C42", "#FF3C38", "#A23E48", "Orange and Red"),
+         ("#B5179E", "#7209B7", "#4CC9F0", "Magenta and Cyan"), ("#F9C80E", "#F86624", "#EA3546", "Sunset Orange"),
+         ("#43AA8B", "#90BE6D", "#F9C74F", "Green and Yellow"), ("#2B2D42", "#8D99AE", "#EDF2F4", "Slate Gray"),
+         ("#E0AFA0", "#BCB8B1", "#8A817C", "Neutral Beige"), ("#06D6A0", "#118AB2", "#073B4C", "Teal and Navy"),
+         ("#FFAFCC", "#CDB4DB", "#A2D2FF", "Pastel Rainbow"), ("#D00000", "#FFBA08", "#3F88C5", "Primary Colors"),
+         ("#5F0F40", "#9A031E", "#FB8B24", "Burgundy and Orange"), ("#9EF01A", "#38B000", "#007200", "Lime Green")]
+
+
+def _grad(rng, pal):
+    if pal is not None and rng.random() < 0.35 and len(pal.colors) >= 3:
+        from .palettes import color_name
+        cols = rng.sample(pal.colors[:5], 3)
+        return (*cols, " and ".join(dict.fromkeys(color_name(c).title() for c in cols[:2])))
+    return rng.choice(GRADS)
 
 
 def _vgrad(pen, x, y, w, h, c0, c1, n=40):
@@ -26,7 +39,7 @@ def _info(style, subj, full, shorts, desc, cols, bg, extra, must):
 
 
 def fluid_waves(rng, W, H, pal):
-    a, b, c, name = rng.choice(GRADS)
+    a, b, c, name = _grad(rng, pal)
     dark = rng.random() < 0.35
     bg = mix(a, "#0B0B1A", 0.75) if dark else mix(c, "#FFFFFF", 0.7)
     doc = Doc(W, H, bg)
@@ -68,7 +81,7 @@ def fluid_waves(rng, W, H, pal):
 
 
 def glass(rng, W, H, pal):
-    a, b, c, name = rng.choice(GRADS)
+    a, b, c, name = _grad(rng, pal)
     bg = mix(b, "#FFFFFF", 0.82)
     doc = Doc(W, H, bg)
     pen = Pen(doc)
@@ -111,7 +124,7 @@ def glass(rng, W, H, pal):
 
 def aurora(rng, W, H, pal):
     bg = rng.choice(["#050816", "#0B1026", "#060B1A", "#0A0A12"])
-    a, b, c, name = rng.choice([g for g in GRADS if g[3] != "Orange and Red"])
+    a, b, c, name = _grad(rng, pal)
     doc = Doc(W, H, bg)
     pen = Pen(doc)
     s = min(W, H)
@@ -215,7 +228,7 @@ def hex_tech(rng, W, H, pal):
 
 
 def liquid_blobs(rng, W, H, pal):
-    a, b, c, name = rng.choice(GRADS)
+    a, b, c, name = _grad(rng, pal)
     dark = rng.random() < 0.3
     bg = "#0E0B1E" if dark else mix(a, "#FFFFFF", 0.88)
     doc = Doc(W, H, bg)
@@ -243,7 +256,7 @@ def liquid_blobs(rng, W, H, pal):
 
 
 def pills(rng, W, H, pal):
-    a, b, c, name = rng.choice(GRADS)
+    a, b, c, name = _grad(rng, pal)
     bg = rng.choice([mix(c, "#FFFFFF", 0.8), "#111122", mix(a, "#000000", 0.6)])
     doc = Doc(W, H, bg)
     pen = Pen(doc)
@@ -273,6 +286,218 @@ def pills(rng, W, H, pal):
                       ["geometric", "pills", "rounded", "diagonal", "shapes", "colorful", "dynamic", "tech"], ["gradient background", "geometric", "abstract"])
 
 
+def mesh_gradient(rng, W, H, pal):
+    a, b, c, name = _grad(rng, pal)
+    extra = mix(a, c, 0.5)
+    base = mix(rng.choice([a, b, c]), "#FFFFFF", rng.choice([0.0, 0.2, 0.5]))
+    doc = Doc(W, H, base)
+    pen = Pen(doc)
+    s = max(W, H)
+    from .core import hex_to_rgb, rgb_to_hex
+    pts = [(rng.uniform(-0.1, 1.1) * W, rng.uniform(-0.1, 1.1) * H, hex_to_rgb(col))
+           for col in (a, b, c, extra, base, rng.choice([a, b, c]))]
+    nx = 96
+    ny = max(24, round(nx * H / W))
+    cw, ch = W / nx, H / ny
+    for j in range(ny):                                    # a smooth colour field: each cell blends the colour points by distance
+        for i in range(nx):
+            x, y = (i + 0.5) * cw, (j + 0.5) * ch
+            tw, acc = 0.0, [0.0, 0.0, 0.0]
+            for px, py, rgb in pts:
+                w = 1.0 / ((math.hypot(x - px, y - py) / s) ** 2.4 + 0.004)
+                tw += w
+                for q in range(3):
+                    acc[q] += rgb[q] * w
+            pen(rect(i * cw - 0.5, j * ch - 0.5, cw + 1, ch + 1), fill=rgb_to_hex(tuple(v / tw for v in acc)))
+    if rng.random() < 0.5:                                 # fine grain dots for the trendy noise look
+        for _ in range(int(900 * rng.uniform(0.6, 1.4))):
+            x, y = rng.uniform(0, W), rng.uniform(0, H)
+            pen(circle(x, y, s * 0.0009), fill=mix("#FFFFFF", base, rng.uniform(0.2, 0.8)))
+    full = (f"Mesh Gradient Background, Soft Blurred {name} Color Blend, Modern Abstract Vector Wallpaper for Social Media, "
+            f"Website Headers and Presentations")
+    shorts = ["Soft Mesh Gradient Background", "Mesh Gradient Background", "Mesh Gradient"]
+    desc = f"Smooth mesh gradient with soft blurred blends of {name.lower()}."
+    return doc, _info("mesh_gradient", "Mesh Gradient Background", full, shorts, desc, [a, b, c], base,
+                      ["mesh gradient", "blur", "soft", "smooth", "color blend", "aura", "holographic", "dreamy"],
+                      ["mesh gradient", "gradient background", "abstract"])
+
+
+def flow_lines(rng, W, H, pal):
+    a, b, c, name = _grad(rng, pal)
+    dark = rng.random() < 0.6
+    bg = rng.choice(["#0A0A14", "#0B1120", "#120A1E"]) if dark else mix(a, "#FFFFFF", 0.92)
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    s = min(W, H)
+    n = rng.randint(40, 70)
+    amp, fr, ph = H * rng.uniform(0.12, 0.25), rng.uniform(0.6, 1.4), rng.uniform(0, 6.28)
+    tw = rng.uniform(0.8, 2.0)
+    y0 = H * rng.uniform(0.3, 0.7)
+    spread = H * rng.uniform(0.25, 0.5)
+    for i in range(n):
+        t = i / (n - 1)
+        col = mix(mix(a, b, t), c, max(0.0, t - 0.5)) if t < 1 else c
+        pts = []
+        for k in range(41):
+            u = k / 40
+            y = y0 + (t - 0.5) * spread * (0.4 + 0.6 * math.sin(u * math.pi * tw + t)) + amp * math.sin(u * math.pi * 2 * fr + ph + t * 1.5)
+            pts.append((-W * 0.05 + W * 1.1 * u, y))
+        pen(smooth_open(pts), stroke=col if dark else shade(col, -0.1), width=s * rng.uniform(0.0012, 0.0024))
+    full = (f"Abstract Flowing Lines Background, {name} Wavy Line Art {'on Dark' if dark else 'on Light'}, Modern Digital Vector for "
+            f"Technology, Music and Business Presentations")
+    shorts = ["Abstract Flowing Lines Background", "Flowing Lines Background", "Wavy Lines"]
+    desc = f"Smooth flowing wavy lines in a {name.lower()} gradient {'on a dark background' if dark else 'on a light background'}."
+    return doc, _info("flow_lines", "Flowing Lines Background", full, shorts, desc, [a, b, c], bg,
+                      ["lines", "wavy", "flowing", "line art", "dynamic", "motion", "digital", "technology", "sound wave"],
+                      ["flowing lines", "abstract background", "wavy lines"])
+
+
+def paper_cut(rng, W, H, pal):
+    a, b, c, name = _grad(rng, pal)
+    top = mix(a, "#FFFFFF", 0.75)
+    doc = Doc(W, H, top)
+    pen = Pen(doc)
+    n = rng.randint(5, 8)
+    vert = rng.random() < 0.25
+    for i in range(n):
+        t = i / (n - 1)
+        col = mix(mix(top, a, 0.35 + 0.65 * t), b, t * 0.5)
+        base = 0.2 + 0.8 * t
+        ph, fr, amp = rng.uniform(0, 6.28), rng.uniform(1.0, 2.2), rng.uniform(0.03, 0.08)
+        pts = []
+        for k in range(33):
+            u = k / 32
+            v = base + amp * math.sin(u * math.pi * 2 * fr + ph) + amp * 0.4 * math.sin(u * math.pi * 5 + ph * 2)
+            pts.append((u, v))
+        def to_xy(u, v, off=0.0):
+            return (W * (v + off), H * u) if vert else (W * u, H * (v + off))
+        prev = mix(mix(top, a, 0.35 + 0.65 * max(0, t - 1 / (n - 1))), b, max(0, t - 1 / (n - 1)) * 0.5)
+        for off, colr in ((-0.022, mix(prev, "#000000", 0.05)), (-0.014, mix(prev, "#000000", 0.1)), (-0.007, mix(prev, "#000000", 0.16)),
+                          (0, col)):   # soft shadow on the layer behind, then the paper layer
+            p = Path()
+            q = [to_xy(-0.05 + 1.1 * u, v, off) for u, v in pts]
+            p.M(*q[0])
+            for xy in q[1:]:
+                p.L(*xy)
+            p.L(*((W * 1.2, H * 1.1) if vert else (W * 1.1, H * 1.2)))
+            p.L(*((W * 1.2, -H * 0.1) if vert else (-W * 0.1, H * 1.2)))
+            p.Z()
+            pen(p, fill=colr)
+    full = (f"Paper Cut Layers Background, {name} Layered Wavy Paper Shapes with Soft Shadows, 3D Papercraft Style Abstract Vector "
+            f"for Banners and Covers")
+    shorts = ["Paper Cut Layered Waves Background", "Paper Cut Background", "Paper Cut Layers"]
+    desc = f"Layered paper cut waves with soft shadows in {name.lower()}."
+    return doc, _info("paper_cut", "Paper Cut Background", full, shorts, desc, [a, b, c], top,
+                      ["paper cut", "papercraft", "layers", "layered", "waves", "3d", "depth", "craft", "origami"],
+                      ["paper cut", "layered background", "abstract"])
+
+
+def neon_shapes(rng, W, H, pal):
+    bg = rng.choice(["#07070F", "#0D0221", "#0A1128", "#120012"])
+    cols = rng.choice([["#FF2E88", "#00E5FF", "#B8FF3C"], ["#F72585", "#4CC9F0", "#FFD60A"], ["#FF6EC7", "#7DF9FF", "#FFF01F"],
+                       ["#FF3864", "#2DE2E6", "#F6019D"], ["#9D4EDD", "#00F5D4", "#FEE440"]])
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    s = min(W, H)
+    def glow(path, col, w):
+        for k, (ww, f) in enumerate(((5.0, 0.07), (3.2, 0.12), (2.0, 0.25), (1.2, 0.55))):
+            pen(path, stroke=mix(bg, col, f), width=w * ww)
+        pen(path, stroke=mix(col, "#FFFFFF", 0.55), width=w * 0.6)
+    used = []
+    for _ in range(rng.randint(8, 14)):
+        kind = rng.choice(["circle", "triangle", "square", "zigzag", "ring", "line"])
+        x, y, r = rng.uniform(0.08, 0.92) * W, rng.uniform(0.1, 0.9) * H, s * rng.uniform(0.05, 0.14)
+        col = rng.choice(cols)
+        w = s * 0.004
+        a0 = rng.uniform(0, 6.28)
+        if kind in ("circle", "ring"):
+            glow(circle(x, y, r), col, w)
+        elif kind == "triangle":
+            glow(polygon([(x + r * math.cos(a0 + k * 2.094), y + r * math.sin(a0 + k * 2.094)) for k in range(3)]), col, w)
+        elif kind == "square":
+            glow(polygon([(x + r * math.cos(a0 + k * 1.571), y + r * math.sin(a0 + k * 1.571)) for k in range(4)]), col, w)
+        elif kind == "zigzag":
+            p = Path().M(x - r * 1.5, y)
+            for k in range(1, 7):
+                p.L(x - r * 1.5 + k * r * 0.5, y + (r * 0.35 if k % 2 else 0) * (1 if k % 2 else 0) - (r * 0.0))
+            glow(p, col, w)
+        else:
+            glow(Path().M(x - r * math.cos(a0), y - r * math.sin(a0)).L(x + r * math.cos(a0), y + r * math.sin(a0)), col, w)
+        used.append(kind)
+    for _ in range(60):
+        pen(circle(rng.uniform(0, W), rng.uniform(0, H), s * rng.uniform(0.001, 0.003)), fill=mix(rng.choice(cols), bg, 0.3))
+    full = ("Neon Glowing Geometric Shapes Background, Bright Neon Light Circles, Triangles and Lines on Dark, Retro Futuristic Vector "
+            "for Party, Music and Gaming Designs")
+    shorts = ["Neon Glowing Geometric Shapes Background", "Neon Shapes Background", "Neon Shapes"]
+    desc = "Glowing neon geometric shapes and lines on a dark background."
+    return doc, _info("neon_shapes", "Neon Shapes Background", full, shorts, desc, cols, bg,
+                      ["neon", "glow", "glowing", "geometric", "dark", "night", "party", "retro futuristic", "club", "gaming"],
+                      ["neon", "glowing shapes", "dark background"])
+
+
+def gradient_orbs(rng, W, H, pal):
+    a, b, c, name = _grad(rng, pal)
+    dark = rng.random() < 0.4
+    bg = "#0C0A18" if dark else mix(b, "#FFFFFF", 0.9)
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    s = min(W, H)
+    orbs = []
+    for _ in range(rng.randint(4, 8)):
+        r = s * rng.uniform(0.06, 0.24)
+        orbs.append((rng.uniform(0, W), rng.uniform(0, H), r))
+    orbs.sort(key=lambda o: o[2])
+    for x, y, r in orbs:
+        c0, c1 = rng.sample([a, b, c], 2)
+        for k in range(10):                                     # glow
+            pen(circle(x, y, r * (1.6 - 0.06 * k)), fill=mix(bg, c0, 0.02 * (k + 1)))
+        n = 28
+        lx, ly = x - r * 0.35, y - r * 0.4
+        for k in range(n):                                      # sphere with a two colour gradient
+            t = k / n
+            pen(circle(x + (lx - x) * t, y + (ly - y) * t, r * (1 - 0.8 * t)), fill=mix(c1, mix(c0, "#FFFFFF", 0.35), t ** 0.9))
+    full = (f"Gradient Orbs Background, Glowing {name} Spheres Floating {'on Dark' if dark else 'on Light'}, Modern Abstract Vector "
+            f"for Tech, Crypto and App Designs")
+    shorts = ["Glowing Gradient Orbs Background", "Gradient Orbs Background", "Gradient Spheres"]
+    desc = f"Glowing gradient spheres in {name.lower()} floating {'on a dark background' if dark else 'on a light background'}."
+    return doc, _info("gradient_orbs", "Gradient Orbs Background", full, shorts, desc, [a, b, c], bg,
+                      ["orbs", "spheres", "glow", "gradient", "floating", "bubbles", "3d", "futuristic", "crypto"],
+                      ["gradient orbs", "abstract background", "spheres"])
+
+
+def op_art(rng, W, H, pal):
+    a, b, c, name = _grad(rng, pal)
+    mono = rng.random() < 0.4
+    c0, c1 = ("#111111", "#F5F5F5") if mono else (shade(a, -0.15), mix(c, "#FFFFFF", 0.6))
+    doc = Doc(W, H, c1)
+    pen = Pen(doc)
+    n = rng.randint(28, 46)
+    cx, cy = rng.uniform(0.3, 0.7) * W, rng.uniform(0.3, 0.7) * H
+    R = max(W, H) * rng.uniform(0.25, 0.45)
+    bulge = rng.uniform(0.6, 1.4)
+    for i in range(n):
+        if i % 2:
+            continue
+        y0, y1 = H * i / n, H * (i + 1) / n
+        def wy(x, y):
+            d = math.hypot(x - cx, y - cy)
+            f = math.exp(-(d / R) ** 2) * bulge
+            return y + (y - cy) * f * 0.9
+        top = [(W * k / 60, wy(W * k / 60, y0)) for k in range(61)]
+        bot = [(W * k / 60, wy(W * k / 60, y1)) for k in reversed(range(61))]
+        pen(polygon(top + bot), fill=c0)
+    full = (f"Op Art Optical Illusion Background, {'Black and White' if mono else name} Warped Stripes with a 3D Bulge Effect, "
+            f"Psychedelic Abstract Vector Pattern for Posters and Covers")
+    shorts = ["Op Art Optical Illusion Stripes Background", "Optical Illusion Background", "Op Art Stripes"]
+    desc = f"Warped stripes that bulge out like a sphere, in {'black and white' if mono else name.lower()}."
+    return doc, _info("op_art", "Optical Illusion Background", full, shorts, desc, [c0, c1], c1,
+                      ["op art", "optical illusion", "stripes", "warped", "psychedelic", "illusion", "distortion", "hypnotic", "groovy"],
+                      ["optical illusion", "op art", "abstract background"])
+
+
 STYLES = {"fluid_waves": "Fluid gradient waves", "glass": "Glassmorphism", "aurora": "Aurora glow", "hex_tech": "Futuristic hexagon tech",
-          "liquid_blobs": "3D liquid blobs", "pills": "Gradient pill shapes"}
-GENERATORS = {"fluid_waves": fluid_waves, "glass": glass, "aurora": aurora, "hex_tech": hex_tech, "liquid_blobs": liquid_blobs, "pills": pills}
+          "liquid_blobs": "3D liquid blobs", "pills": "Gradient pill shapes", "mesh_gradient": "Mesh gradient", "flow_lines": "Flowing lines",
+          "paper_cut": "Paper cut layers", "neon_shapes": "Neon shapes", "gradient_orbs": "Gradient orbs", "op_art": "Op art optical illusion"}
+GENERATORS = {"fluid_waves": fluid_waves, "glass": glass, "aurora": aurora, "hex_tech": hex_tech, "liquid_blobs": liquid_blobs, "pills": pills,
+              "mesh_gradient": mesh_gradient, "flow_lines": flow_lines, "paper_cut": paper_cut, "neon_shapes": neon_shapes,
+              "gradient_orbs": gradient_orbs, "op_art": op_art}

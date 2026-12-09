@@ -68,15 +68,24 @@ PAIRS = {
     "zodiac": [("cinzel", "josefin"), ("playfair", "montserrat"), ("josefin", "montserrat")],
     "social": [("montserrat_bold", "montserrat"), ("josefin", "josefin"), ("fredoka", "fredoka"), ("playfair", "montserrat")],
     "sports": [("bebas", "montserrat_bold"), ("oswald", "montserrat"), ("permanent_marker", "montserrat_bold")],
+    "sale": [("bebas", "montserrat_bold"), ("oswald", "montserrat_bold"), ("montserrat_bold", "montserrat"), ("abril", "montserrat"),
+             ("shrikhand", "montserrat_bold"), ("permanent_marker", "montserrat_bold"), ("lobster", "montserrat_bold"), None, None],
+    "calendar": [("playfair", "montserrat"), ("josefin", "montserrat"), ("bebas", "montserrat"), ("montserrat_bold", "montserrat"),
+                 ("dancing_script", "montserrat"), ("cinzel", "josefin"), ("arvo", "montserrat"), ("amatic", "josefin"), None],
+    "document": [("montserrat_bold", "montserrat"), ("special_elite", "special_elite"), ("arvo", "montserrat"), ("josefin", "montserrat"),
+                 ("oswald", "montserrat"), None],
+    "chalk": [("caveat", "caveat"), ("amatic", "amatic"), ("permanent_marker", "caveat"), ("fredoka", "fredoka"), None],
     "any": [("playfair", "montserrat"), ("bebas", "montserrat"), ("montserrat_bold", "montserrat"), ("cinzel", "josefin"),
             ("abril", "montserrat"), ("josefin", "montserrat")],
 }
 # which designs use which pairings (by module name); designs not listed keep the built-in lettering on Auto
 MODULE_PAIRS = {"wedding": "wedding", "cards": "card", "brand": "logo", "posters": "poster", "labels": "label",
                 "worksheets": "worksheet", "planners": "planner", "kitchen": "planner", "fantasy": "map", "zodiac": "zodiac",
-                "social": "social", "fields": "sports", "geometric": "zodiac", "packs": "worksheet"}
+                "social": "social", "fields": "sports", "geometric": "zodiac", "packs": "worksheet",
+                "sale": "sale", "calendars": "calendar", "finance": "document", "maps": "map", "retro": "card", "school": "chalk"}
 STYLE_PAIRS = {"certificate": "certificate", "award_badges": "certificate", "laurels": "certificate",
-               "monogram": "logo", "crest": "certificate"}
+               "monogram": "logo", "crest": "certificate", "year_kids": "worksheet", "blocks": "worksheet", "ticker_board": "sale",
+               "blackfriday": "sale", "cybermonday": "sale"}
 
 _active = contextvars.ContextVar("vector_studio_fonts", default=None)   # (heading key, body key) or None
 _used = contextvars.ContextVar("vector_studio_fonts_used", default=None)
