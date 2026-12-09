@@ -516,7 +516,252 @@ def pixels(rng, W, H, pal):
                       [c1, c2], bg)
 
 
+# ------------------------------------------------------------------ website mockups
+def _img_ph(doc, layer, x, y, w, h, col, bg, r, rng):
+    """An image placeholder: a soft tinted box with a sun and hills, or abstract shapes."""
+    doc.add(layer, Shape(rounded_rect(x, y, w, h, r), fill=mix(col, bg, 0.72)))
+    k = rng.random()
+    if k < 0.6 and w > 0 and h > 0:
+        m = min(w, h)
+        doc.add(layer, Shape(circle(x + w * 0.72, y + h * 0.32, m * 0.1), fill=mix(col, bg, 0.4)))
+        hills = [(x, y + h), (x, y + h * 0.75), (x + w * 0.3, y + h * 0.45), (x + w * 0.55, y + h * 0.72), (x + w * 0.75, y + h * 0.55),
+                 (x + w, y + h * 0.8), (x + w, y + h)]
+        doc.add(layer, Shape(polygon(hills), fill=mix(col, bg, 0.35)))
+    else:
+        m = min(w, h)
+        doc.add(layer, Shape(circle(x + w * 0.4, y + h * 0.55, m * 0.28), fill=mix(col, bg, 0.45)))
+        doc.add(layer, Shape(rounded_rect(x + w * 0.5, y + h * 0.25, w * 0.3, h * 0.5, m * 0.05), fill=mix(col, bg, 0.25)))
+
+
+def _page(doc, rng, kind, x, y, w, h, c1, c2, page, ink, lp="Page "):
+    """One web page with no real text (placeholder bars), clipped to (x, y, w, h)."""
+    L = lp + "Content"
+    u = w / 100
+    r = u * rng.choice([0.4, 1.0, 1.6])
+    bot = y + h
+    soft = mix(ink, page, 0.8)
+    mid = mix(ink, page, 0.55)
+    def bar(xx, yy, ww, hh, col=None):
+        if yy + hh <= bot:
+            doc.add(L, Shape(rounded_rect(xx, yy, ww, hh, hh / 2), fill=col or soft))
+    def btn(xx, yy, ww, col, outline=False):
+        hh = u * 3.2
+        if yy + hh > bot:
+            return
+        if outline:
+            doc.add(L, Shape(rounded_rect(xx, yy, ww, hh, r * 1.5), stroke=col, width=u * 0.25))
+            bar(xx + ww * 0.25, yy + hh * 0.42, ww * 0.5, hh * 0.16, col)
+        else:
+            doc.add(L, Shape(rounded_rect(xx, yy, ww, hh, r * 1.5), fill=col))
+            bar(xx + ww * 0.25, yy + hh * 0.42, ww * 0.5, hh * 0.16, "#FFFFFF")
+    def img(xx, yy, ww, hh, col=c1):
+        hh = min(hh, bot - yy)
+        if hh > u:
+            _img_ph(doc, L, xx, yy, ww, hh, col, page, r, rng)
+    pad = u * 6
+    # nav bar
+    nh = u * 6
+    dark_nav = rng.random() < 0.25
+    if dark_nav:
+        doc.add(L, Shape(rect(x, y, w, nh), fill=shade(c1, -0.35)))
+    doc.add(L, Shape(circle(x + pad + u * 1.2, y + nh / 2, u * 1.2), fill=c1 if not dark_nav else "#FFFFFF"))
+    bar(x + pad + u * 3.2, y + nh / 2 - u * 0.6, u * 8, u * 1.2, ink if not dark_nav else "#FFFFFF")
+    for k in range(rng.randint(3, 5)):
+        bar(x + w * 0.45 + k * u * 8, y + nh / 2 - u * 0.35, u * 5.5, u * 0.7, mid if not dark_nav else mix("#FFFFFF", c1, 0.3))
+    btn(x + w - pad - u * 11, y + nh / 2 - u * 1.6, u * 11, c2)
+    yy = y + nh + u * 6
+    if kind in ("landing", "saas"):
+        if kind == "landing" and rng.random() < 0.7:          # split hero: words left, picture right
+            bar(x + pad, yy, u * 10, u * 1.2, c1)
+            for k in range(2):
+                bar(x + pad, yy + u * 3.5 + k * u * 5.5, u * (38 if k == 0 else 28), u * 3.6, ink)
+            for k in range(3):
+                bar(x + pad, yy + u * 16 + k * u * 2.2, u * 36 * (1 if k < 2 else 0.6), u * 1.0)
+            btn(x + pad, yy + u * 24, u * 14, c1)
+            btn(x + pad + u * 16, yy + u * 24, u * 14, c1, outline=True)
+            img(x + w * 0.52, yy - u * 2, w * 0.42, u * 32, c2)
+            yy += u * 36
+        else:                                                   # centred hero with a screenshot under it
+            bar(x + w / 2 - u * 6, yy, u * 12, u * 1.2, c1)
+            bar(x + w / 2 - u * 30, yy + u * 3.5, u * 60, u * 4, ink)
+            bar(x + w / 2 - u * 22, yy + u * 9.5, u * 44, u * 4, ink)
+            bar(x + w / 2 - u * 25, yy + u * 16, u * 50, u * 1.1)
+            btn(x + w / 2 - u * 15, yy + u * 20, u * 14, c1)
+            btn(x + w / 2 + u * 1, yy + u * 20, u * 14, c1, outline=True)
+            yy += u * 28
+            sx, sw = x + w * 0.14, w * 0.72
+            if yy < bot:
+                doc.add(L, Shape(rounded_rect(sx, yy, sw, min(u * 36, bot - yy), r * 1.5), fill=mix(c1, page, 0.88), stroke=soft, width=u * 0.2))
+                for k in range(3):
+                    if yy + u * 4 + k * u * 10 + u * 8 < bot:
+                        doc.add(L, Shape(rounded_rect(sx + u * 3, yy + u * 4 + k * u * 10, sw * 0.25, u * 8, r), fill=page))
+                        doc.add(L, Shape(rounded_rect(sx + sw * 0.32, yy + u * 4 + k * u * 10, sw * 0.62, u * 8, r), fill=page))
+            yy += u * 40
+        if yy + u * 6 < bot:                                    # logo strip
+            for k in range(5):
+                bar(x + pad + k * (w - 2 * pad) / 5 + u * 3, yy, u * 10, u * 1.6, mix(ink, page, 0.7))
+            yy += u * 8
+        cw = (w - 2 * pad - u * 6) / 3
+        for k in range(3):                                      # feature cards
+            cx_ = x + pad + k * (cw + u * 3)
+            if yy + u * 22 > bot:
+                break
+            doc.add(L, Shape(rounded_rect(cx_, yy, cw, u * 22, r * 1.5), fill=mix(ink, page, 0.95)))
+            doc.add(L, Shape(rounded_rect(cx_ + u * 3, yy + u * 3, u * 5, u * 5, r * 1.5), fill=[c1, c2, mix(c1, c2, 0.5)][k]))
+            bar(cx_ + u * 3, yy + u * 11, cw * 0.55, u * 1.6, ink)
+            for j in range(2):
+                bar(cx_ + u * 3, yy + u * 15 + j * u * 2.2, cw * (0.8 if j == 0 else 0.55), u * 1.0)
+    elif kind == "shop":
+        img(x + pad, yy, w - 2 * pad, u * 22, c2)
+        if yy + u * 14 < bot:
+            bar(x + pad + u * 5, yy + u * 6, u * 30, u * 3.6, ink)
+            btn(x + pad + u * 5, yy + u * 13, u * 14, c1)
+        yy += u * 27
+        bar(x + pad, yy, u * 18, u * 2, ink)
+        yy += u * 5
+        n = rng.choice([3, 4])
+        cw = (w - 2 * pad - u * 3 * (n - 1)) / n
+        while yy < bot:
+            for k in range(n):
+                cx_ = x + pad + k * (cw + u * 3)
+                img(cx_, yy, cw, cw * 0.95, rng.choice([c1, c2]))
+                bar(cx_, yy + cw + u * 1.5, cw * 0.7, u * 1.2, ink)
+                bar(cx_, yy + cw + u * 4, cw * 0.3, u * 1.2, c1)
+            yy += cw + u * 9
+    elif kind == "blog":
+        mw = (w - 2 * pad) * 0.66
+        img(x + pad, yy, mw, u * 26, c1)
+        bar(x + pad, yy + u * 29, mw * 0.8, u * 2.6, ink)
+        bar(x + pad, yy + u * 33.5, mw * 0.6, u * 2.6, ink)
+        for j in range(2):
+            bar(x + pad, yy + u * 38 + j * u * 2.2, mw * (0.95 if j == 0 else 0.7), u * 1.0)
+        sx = x + pad + mw + u * 4
+        sw = w - pad - sx + x
+        ty = yy
+        bar(sx, ty, sw * 0.5, u * 1.6, ink)
+        ty += u * 4
+        for k in range(5):
+            if ty + u * 7 > bot:
+                break
+            img(sx, ty, u * 9, u * 7, rng.choice([c1, c2]))
+            bar(sx + u * 11, ty + u * 1, sw - u * 11, u * 1.2, ink)
+            bar(sx + u * 11, ty + u * 3.6, (sw - u * 11) * 0.6, u * 1.0)
+            ty += u * 10
+        yy += u * 46
+        n = 3
+        cw = (mw - u * 3 * (n - 1)) / n
+        for k in range(n):
+            cx_ = x + pad + k * (cw + u * 3)
+            img(cx_, yy, cw, cw * 0.6, rng.choice([c1, c2]))
+            bar(cx_, yy + cw * 0.6 + u * 2, cw * 0.9, u * 1.4, ink)
+            bar(cx_, yy + cw * 0.6 + u * 5, cw * 0.6, u * 1.0)
+    elif kind == "pricing":
+        bar(x + w / 2 - u * 20, yy, u * 40, u * 3.6, ink)
+        bar(x + w / 2 - u * 15, yy + u * 6, u * 30, u * 1.1)
+        yy += u * 12
+        n = 3
+        cw = (w - 2 * pad - u * 4 * (n - 1)) / n
+        for k in range(n):
+            hi = k == 1
+            cx_ = x + pad + k * (cw + u * 4)
+            ch = u * 46 if hi else u * 42
+            cy_ = yy - (u * 2 if hi else 0)
+            if cy_ + ch > bot:
+                ch = bot - cy_
+            doc.add(L, Shape(rounded_rect(cx_, cy_, cw, ch, r * 2), fill=c1 if hi else mix(ink, page, 0.95)))
+            fg = "#FFFFFF" if hi else ink
+            bar(cx_ + u * 4, cy_ + u * 4, cw * 0.35, u * 1.4, fg)
+            bar(cx_ + u * 4, cy_ + u * 8, cw * 0.45, u * 4.4, fg)
+            for j in range(5):
+                if cy_ + u * 17 + j * u * 3.4 + u * 1.6 < cy_ + ch - u * 6:
+                    doc.add(L, Shape(circle(cx_ + u * 5, cy_ + u * 17.8 + j * u * 3.4, u * 0.9), fill=c2 if not hi else "#FFFFFF"))
+                    bar(cx_ + u * 7.5, cy_ + u * 17.2 + j * u * 3.4, cw * rng.uniform(0.4, 0.65), u * 1.1, mix(fg, page if not hi else c1, 0.4))
+            btn(cx_ + u * 4, cy_ + ch - u * 7, cw - u * 8, "#FFFFFF" if hi else c1, outline=False)
+    else:   # portfolio: a masonry grid of pictures
+        bar(x + pad, yy, u * 34, u * 4.2, ink)
+        bar(x + pad, yy + u * 6.5, u * 24, u * 1.1)
+        yy += u * 12
+        n = 3
+        cw = (w - 2 * pad - u * 2.5 * (n - 1)) / n
+        for k in range(n):
+            cx_ = x + pad + k * (cw + u * 2.5)
+            ty = yy + (u * 6 if k == 1 else 0)
+            while ty < bot:
+                hh = cw * rng.choice([0.7, 1.0, 1.3])
+                img(cx_, ty, cw, hh, rng.choice([c1, c2, mix(c1, c2, 0.5)]))
+                ty += hh + u * 2.5
+
+
+def website(rng, W, H, pal):
+    """Website mockups with no real text: a landing page, a SaaS home page, a shop, a blog, a pricing page or a
+    portfolio, in a browser window, beside a phone (responsive), as a fanned stack of pages, or tilted."""
+    bg, c1, c2 = _cols(rng, pal, 0.35)
+    if contrast(c1, "#FFFFFF") < 1.5:
+        c1 = shade(c1, -0.35)
+    doc = Doc(W, H, bg)
+    page = "#FFFFFF" if rng.random() < 0.8 else "#0F172A"
+    ink = "#1F2937" if page == "#FFFFFF" else "#E5E7EB"
+    kind = rng.choice(["landing", "landing", "saas", "shop", "blog", "pricing", "portfolio"])
+    frame = rng.choice(["browser", "browser", "responsive", "stack", "tilt"])
+    ax0, ay0, ax1, ay1 = _area(W, H)
+    AW, AH = ax1 - ax0, ay1 - ay0
+    def window(x, y, w, h, lp, kind_=kind, bar_col=None):
+        r = min(w, h) * 0.02
+        tb = h * 0.06
+        doc.add(lp + "Shadow", Shape(rounded_rect(x + w * 0.012, y + h * 0.025, w, h, r), fill=mix(bg, "#000000", 0.22)))
+        doc.add(lp + "Frame", Shape(rounded_rect(x, y, w, h, r), fill=bar_col or ("#E5E7EB" if page == "#FFFFFF" else "#1E293B")))
+        for k, col in enumerate(("#FF5F57", "#FEBC2E", "#28C840")):
+            doc.add(lp + "Frame", Shape(circle(x + tb * (0.7 + k * 0.6), y + tb / 2, tb * 0.17), fill=col))
+        doc.add(lp + "Frame", Shape(rounded_rect(x + w * 0.25, y + tb * 0.22, w * 0.5, tb * 0.56, tb * 0.28),
+                                    fill="#FFFFFF" if page == "#FFFFFF" else "#0F172A"))
+        doc.add(lp + "Frame", Shape(rect(x, y + tb, w, h - tb - r), fill=page))
+        doc.add(lp + "Frame", Shape(rounded_rect(x, y + h - r * 2, w, r * 2, r), fill=page))
+        _page(doc, rng, kind_, x, y + tb, w, h - tb - r * 0.5, c1, c2, page, ink, lp=lp)
+    if frame == "responsive":
+        ww, wh = AW * 0.7, AH * 0.78
+        wx, wy = ax0 + AW * 0.06, ay0 + (AH - wh) / 2
+        window(wx, wy, ww, wh, "A ")
+        pw_, ph_ = AH * 0.36, AH * 0.72
+        px_, py_ = ax0 + AW * 0.94 - pw_, ay0 + (AH - ph_) / 2 + AH * 0.06
+        rr = pw_ * 0.14
+        doc.add("B Shadow", Shape(rounded_rect(px_ + pw_ * 0.05, py_ + ph_ * 0.03, pw_, ph_, rr), fill=mix(bg, "#000000", 0.25)))
+        doc.add("B Frame", Shape(rounded_rect(px_, py_, pw_, ph_, rr), fill="#111827"))
+        inset = pw_ * 0.05
+        doc.add("B Frame", Shape(rounded_rect(px_ + inset, py_ + inset, pw_ - 2 * inset, ph_ - 2 * inset, rr * 0.75), fill=page))
+        _page(doc, rng, kind if kind not in ("pricing",) else "landing", px_ + inset, py_ + inset * 2.5, pw_ - 2 * inset, ph_ - inset * 4.5,
+              c1, c2, page, ink, lp="B ")
+        doc.add("B Frame", Shape(rounded_rect(px_ + pw_ * 0.35, py_ + inset * 0.9, pw_ * 0.3, inset * 0.7, inset * 0.35), fill="#111827"))
+    elif frame == "stack":
+        kinds = [kind] + rng.sample([k for k in ("landing", "saas", "shop", "blog", "pricing", "portfolio") if k != kind], 2)
+        ww, wh = AW * 0.5, AH * 0.82
+        for i, kk in enumerate(reversed(kinds)):
+            off = (1 - i) * AW * 0.2
+            window(ax0 + (AW - ww) / 2 + off, ay0 + (AH - wh) / 2 + abs(1 - i) * AH * 0.04, ww, wh, f"{i} ", kind_=kk)
+    else:
+        ww, wh = AW * 0.8, AH * 0.84
+        window(ax0 + (AW - ww) / 2, ay0 + (AH - wh) / 2, ww, wh, "A ")
+    if frame == "tilt":
+        side = rng.choice([-1, 1])
+        k = rng.uniform(0.12, 0.2)
+        cxw, cyw = W / 2, H / 2
+        def T(x, y):
+            u = (x - cxw) / (W / 2)
+            return cxw + (x - cxw) * (1 - k * 0.15), cyw + (y - cyw) * (1 - k * 0.5 * (1 + side * u))
+        for _, shapes in doc.layers:
+            for i, sh in enumerate(shapes):
+                shapes[i] = Shape(sh.path.map(T), sh.fill, sh.stroke, sh.width, sh.cap, sh.join, sh.evenodd)
+    what = {"landing": "Landing Page", "saas": "SaaS Website Home Page", "shop": "Online Shop Website", "blog": "Blog Website",
+            "pricing": "Pricing Page", "portfolio": "Portfolio Website"}[kind]
+    how = {"browser": "in Browser Window", "responsive": "on Desktop and Mobile", "stack": "Pages Set", "tilt": "in Perspective Browser Window"}[frame]
+    motifs = ["website", "web page", what.lower(), "browser window", "wireframe", "ui design"]
+    if frame == "responsive":
+        motifs += ["responsive design", "smartphone"]
+    return doc, _tinfo("website", f"{what} Mockup {how}", motifs,
+                       ["web design", "ui ux", "website template", "user interface", "landing page", "web development", "layout", "mockup"],
+                       [c1, c2], bg)
+
+
 STYLES = {"cloud": "Cloud computing", "code": "Code editor window", "devices": "Laptop, tablet and phone",
           "chip": "Microchip / processor", "globe": "Digital globe network", "signal": "Wireless tower and signal waves",
-          "pixels": "Pixel mosaic"}
-GENERATORS = {"cloud": cloud, "code": code, "devices": devices, "chip": chip, "globe": globe, "signal": signal, "pixels": pixels}
+          "pixels": "Pixel mosaic", "website": "Website mockup"}
+GENERATORS = {"cloud": cloud, "code": code, "devices": devices, "chip": chip, "globe": globe, "signal": signal, "pixels": pixels, "website": website}
