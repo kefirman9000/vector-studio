@@ -296,71 +296,217 @@ def math_practice(rng, W, H, pal, op=None, top_n=None):
 
 
 # ------------------------------------------------------------------ maze
+def _in_shape(shape, u, v):
+    """Is the point (u, v), both 0..1 across the maze area, inside the outline shape?"""
+    x, y = u * 2 - 1, v * 2 - 1
+    if shape == "circle":
+        return x * x + y * y <= 1.0
+    if shape == "heart":
+        X, Y = x * 1.25, -y * 1.25 + 0.25
+        return (X * X + Y * Y - 1) ** 3 - X * X * Y ** 3 <= 0
+    if shape == "star":
+        a = math.atan2(y, x) + math.pi / 2
+        r = math.hypot(x, y)
+        k = (a % (2 * math.pi / 5)) / (2 * math.pi / 5)
+        edge = 0.45 + 0.55 * abs(1 - 2 * k) ** 1.6
+        return r <= edge
+    if shape == "apple":
+        return (x / 0.95) ** 2 + ((y - 0.08) / 0.88) ** 2 <= 1 and not (abs(x) < 0.12 and y < -0.72)
+    if shape == "house":
+        return (y > -0.2 and abs(x) < 0.8) or (y <= -0.2 and abs(x) < (y + 1.0) * 1.0)
+    return True
+
+
+def _carve(rng, cells, nbrs, algo, start):
+    """A spanning tree over the cells: 'dfs' gives long winding corridors, 'prim' many short dead ends."""
+    seen = {start}
+    links = set()
+    if algo == "dfs":
+        stack = [start]
+        while stack:
+            c = stack[-1]
+            nb = [n for n in nbrs(c) if n in cells and n not in seen]
+            if not nb:
+                stack.pop()
+                continue
+            n = rng.choice(nb)
+            links.add(frozenset((c, n)))
+            seen.add(n)
+            stack.append(n)
+    else:
+        front = [(start, n) for n in nbrs(start) if n in cells]
+        while front:
+            c, n = front.pop(rng.randrange(len(front)))
+            if n in seen:
+                continue
+            links.add(frozenset((c, n)))
+            seen.add(n)
+            front.extend((n, m) for m in nbrs(n) if m in cells and m not in seen)
+    return links
+
+
 def maze(rng, W, H, pal, level=None):
-    doc, pen, acc, y, m = _page(rng, W, H, "FIND THE WAY", rng.choice(["HELP THE BEE FIND THE FLOWER", "START AT THE ARROW",
-                                                                        "CAN YOU REACH THE END"]))
+    """Maze worksheets: a rectangle, a shape (circle, heart, star, apple, house) or a round theta maze; long winding
+    corridors or many dead ends; thin walls, double walls or wide paths; and a start and end picture."""
+    theme = rng.choice([("HELP THE BEE FIND THE FLOWER", "star", "flower"), ("START AT THE ARROW", None, "star"),
+                        ("CAN YOU REACH THE END", None, "star"), ("HELP THE FISH FIND ITS FRIEND", "fish", "fish"),
+                        ("TAKE THE BALLOON HOME", "balloon", "heart"), ("FIND THE APPLE", None, "apple")])
+    doc, pen, acc, y, m = _page(rng, W, H, "FIND THE WAY", theme[0])
     s = min(W, H)
     level = level or rng.choice(["easy", "medium", "hard"])
-    cols = {"easy": 9, "medium": 14, "hard": 20}[level]
-    avail_w, avail_h = W - 2 * m - s * 0.08, H - y - m - s * 0.12
-    cell = avail_w / cols
-    rows = max(5, int(avail_h / cell))
-    ox = (W - cols * cell) / 2
-    oy = y + s * 0.07 + (avail_h - rows * cell) / 2
-    seen = [[False] * cols for _ in range(rows)]
-    walls_r = [[True] * cols for _ in range(rows)]          # wall on the right of cell
-    walls_b = [[True] * cols for _ in range(rows)]          # wall below cell
-    stack = [(0, 0)]
-    seen[0][0] = True
-    while stack:
-        c, r = stack[-1]
-        nb = [(c + dc, r + dr) for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1))
-              if 0 <= c + dc < cols and 0 <= r + dr < rows and not seen[r + dr][c + dc]]
-        if not nb:
-            stack.pop()
-            continue
-        nc, nr = rng.choice(nb)
-        if nc > c:
-            walls_r[r][c] = False
-        elif nc < c:
-            walls_r[r][nc] = False
-        elif nr > r:
-            walls_b[r][c] = False
-        else:
-            walls_b[nr][c] = False
-        seen[nr][nc] = True
-        stack.append((nc, nr))
+    kind = rng.choice(["rect", "rect", "shape", "shape", "round"])
+    algo = rng.choice(["dfs", "dfs", "prim"])
+    look = rng.choice(["walls", "walls", "walls", "double", "paths"])
     col = rng.choice([INK, shade(acc, -0.35)])
-    lw = cell * (0.12 if level == "easy" else 0.1)
-    p = Path()
-    # outer walls with an opening top-left and bottom-right
-    p.M(ox + cell, oy).L(ox + cols * cell, oy)
-    p.M(ox + cols * cell, oy).L(ox + cols * cell, oy + (rows - 1) * cell)
-    p.M(ox + (cols - 1) * cell, oy + rows * cell).L(ox, oy + rows * cell)
-    p.M(ox, oy + rows * cell).L(ox, oy)
-    p.M(ox, oy).L(ox + 0.0001, oy)
-    for r in range(rows):
-        for c in range(cols):
-            x, yy = ox + c * cell, oy + r * cell
-            if walls_r[r][c] and c < cols - 1:
-                p.M(x + cell, yy).L(x + cell, yy + cell)
-            if walls_b[r][c] and r < rows - 1:
-                p.M(x, yy + cell).L(x + cell, yy + cell)
-    pen(p, stroke=col, width=lw, cap="round")
-    a = cell * 0.35
-    pen(polygon([(ox + cell * 0.5 - a, oy - a * 2.2), (ox + cell * 0.5 + a, oy - a * 2.2), (ox + cell * 0.5, oy - a * 0.6)]), fill=BRIGHT[2])
+    avail_w, avail_h = W - 2 * m - s * 0.08, H - y - m - s * 0.12
+    shape = None
+    if kind == "round":
+        rings = {"easy": 6, "medium": 9, "hard": 13}[level]
+        R = min(avail_w, avail_h) / 2
+        cx, cy = W / 2, y + s * 0.07 + avail_h / 2
+        rw = R / (rings + 1)
+        counts = [1]
+        for k in range(1, rings + 1):
+            prev = counts[-1]
+            circ = 2 * math.pi * (k + 0.5) * rw
+            counts.append(prev * 2 if circ / prev > rw * 2.2 else prev)
+        cells = {(k, i) for k in range(rings + 1) for i in range(counts[k])}
+        def nbrs(c):
+            k, i = c
+            out = []
+            if counts[k] > 1:
+                out += [(k, (i + 1) % counts[k]), (k, (i - 1) % counts[k])]
+            if k + 1 <= rings:
+                f = counts[k + 1] // counts[k]
+                out += [(k + 1, i * f + j) for j in range(f)]
+            if k > 0:
+                f = counts[k] // counts[k - 1]
+                out.append((k - 1, i // f))
+            return out
+        links = _carve(rng, cells, nbrs, algo, (0, 0))
+        lw = rw * (0.14 if level == "easy" else 0.11)
+        p = Path()
+        exit_i = rng.randrange(counts[rings])
+        for k in range(1, rings + 1):
+            n = counts[k]
+            r0, r1 = k * rw, (k + 1) * rw
+            for i in range(n):
+                a0, a1 = i * 2 * math.pi / n - math.pi / 2, (i + 1) * 2 * math.pi / n - math.pi / 2
+                inner = (k - 1, i // (n // counts[k - 1]))
+                if frozenset(((k, i), inner)) not in links:           # wall on the inner side of the cell
+                    pts = [(cx + r0 * math.cos(a0 + (a1 - a0) * t / 8), cy + r0 * math.sin(a0 + (a1 - a0) * t / 8)) for t in range(9)]
+                    p.M(*pts[0])
+                    for q in pts[1:]:
+                        p.L(*q)
+                if frozenset(((k, i), (k, (i - 1) % n))) not in links:  # wall between this cell and the one before it
+                    p.M(cx + r0 * math.cos(a0), cy + r0 * math.sin(a0)).L(cx + r1 * math.cos(a0), cy + r1 * math.sin(a0))
+                if k == rings and i != exit_i:                           # outer rim, with one way out
+                    pts = [(cx + r1 * math.cos(a0 + (a1 - a0) * t / 8), cy + r1 * math.sin(a0 + (a1 - a0) * t / 8)) for t in range(9)]
+                    p.M(*pts[0])
+                    for q in pts[1:]:
+                        p.L(*q)
+        pen(p, stroke=col, width=lw, cap="round")
+        a = max(rw * 0.38, s * 0.02)
+        sx, sy = cx, cy
+        ea = (exit_i + 0.5) * 2 * math.pi / counts[rings] - math.pi / 2
+        ex, ey = cx + (R + rw * 0.9) * math.cos(ea), cy + (R + rw * 0.9) * math.sin(ea)
+        desc_shape = "round"
+        cols, rows = rings, counts[-1]
+    else:
+        n = {"easy": 9, "medium": 14, "hard": 20}[level]
+        cols = n if kind == "rect" else int(n * 1.25)
+        cell = avail_w / cols
+        rows = max(5, int(avail_h / cell))
+        if kind == "shape":
+            shape = rng.choice(["circle", "heart", "star", "apple", "house"])
+            rows = min(rows, cols)
+            cell = min(avail_w / cols, avail_h / rows)
+        ox = (W - cols * cell) / 2
+        oy = y + s * 0.07 + (avail_h - rows * cell) / 2
+        cells = {(c, r) for r in range(rows) for c in range(cols)
+                 if not shape or _in_shape(shape, (c + 0.5) / cols, (r + 0.5) / rows)}
+        if shape:      # keep only the biggest connected piece (a star's thin points can break off)
+            seen, best = set(), set()
+            for c0 in cells:
+                if c0 in seen:
+                    continue
+                comp, st = set(), [c0]
+                while st:
+                    c = st.pop()
+                    if c in comp:
+                        continue
+                    comp.add(c)
+                    st.extend((c[0] + dc, c[1] + dr) for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (c[0] + dc, c[1] + dr) in cells)
+                seen |= comp
+                if len(comp) > len(best):
+                    best = comp
+            cells = best
+        def nbrs(c):
+            return [(c[0] + dc, c[1] + dr) for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+        top = min(cells, key=lambda c: (c[1], c[0]))
+        bot = max(cells, key=lambda c: (c[1], c[0]))
+        links = _carve(rng, cells, nbrs, algo, top)
+        lw = cell * (0.12 if level == "easy" else 0.1)
+        if look == "paths":           # the corridors drawn as wide rounded paths on a tinted block
+            for c in cells:
+                pen(rect(ox + c[0] * cell, oy + c[1] * cell, cell * 1.002, cell * 1.002), fill=mix(acc, "#FFFFFF", 0.25))
+            p = Path()
+            for l in links:
+                (c1, r1), (c2, r2) = tuple(l)
+                p.M(ox + (c1 + 0.5) * cell, oy + (r1 + 0.5) * cell).L(ox + (c2 + 0.5) * cell, oy + (r2 + 0.5) * cell)
+            p.M(ox + (top[0] + 0.5) * cell, oy + (top[1] + 0.5) * cell).L(ox + (top[0] + 0.5) * cell, oy + (top[1] - 0.2) * cell)
+            p.M(ox + (bot[0] + 0.5) * cell, oy + (bot[1] + 0.5) * cell).L(ox + (bot[0] + 0.5) * cell, oy + (bot[1] + 1.2) * cell)
+            pen(p, stroke="#FFFFFF", width=cell * 0.55, cap="round", join="round")
+        else:
+            p = Path()
+            for (c, r) in cells:
+                x0, y0 = ox + c * cell, oy + r * cell
+                for (dc, dr), seg in (((1, 0), ((x0 + cell, y0), (x0 + cell, y0 + cell))), ((0, 1), ((x0, y0 + cell), (x0 + cell, y0 + cell))),
+                                      ((-1, 0), ((x0, y0), (x0, y0 + cell))), ((0, -1), ((x0, y0), (x0 + cell, y0)))):
+                    nb = (c + dc, r + dr)
+                    if nb in cells and (dc < 0 or dr < 0):
+                        continue        # inside walls are drawn once, from the cell on the left or above
+                    if (c, r) == top and (dc, dr) == (0, -1):
+                        continue        # the way in
+                    if (c, r) == bot and (dc, dr) == (0, 1):
+                        continue        # the way out
+                    if nb in cells and frozenset(((c, r), nb)) in links:
+                        continue
+                    p.M(*seg[0]).L(*seg[1])
+            if look == "double":
+                pen(p, stroke=col, width=lw * 2.2, cap="round")
+                pen(p, stroke="#FFFFFF", width=lw * 0.9, cap="round")
+            else:
+                pen(p, stroke=col, width=lw, cap="round")
+        a = max(cell * 0.35, s * 0.02)
+        sx, sy = ox + (top[0] + 0.5) * cell, oy + top[1] * cell - a * 1.4
+        ex, ey = ox + (bot[0] + 0.5) * cell, oy + (bot[1] + 1) * cell + a * 1.6
+        desc_shape = shape or "rectangular"
     lab = max(a * 0.9, s * 0.022)
-    pen.text("START", ox + cell * 0.5 + a * 1.4 + lab * 2.0, oy - a * 1.5, lab, INK, None, 1.8)
-    ex, ey = ox + (cols - 0.5) * cell, oy + rows * cell
-    pen(star(ex, ey + a * 1.6, a * 1.1, a * 0.48, 5), fill=BRIGHT[1])
-    pen.text("END", ex - a * 1.3 - lab, ey + a * 1.6, lab, INK, None, 1.8)
-    full = (f"{level.title()} Maze Worksheet for Kids, Printable Labyrinth Puzzle Page with Start and End, "
+    if theme[1] and kind != "round":
+        _thing(pen, theme[1], sx, sy - a * 0.6, a * 1.3, BRIGHT[3])
+    elif kind != "round":
+        pen(polygon([(sx - a, sy - a * 0.8), (sx + a, sy - a * 0.8), (sx, sy + a * 0.8)]), fill=BRIGHT[2])
+        pen.text("START", sx + a * 1.4 + lab * 2.0, sy, lab, INK, None, 1.8)
+    else:
+        pen(circle(sx, sy, a * 0.8), fill=BRIGHT[2])
+    if theme[2] == "star":
+        pen(star(ex, ey, a * 1.1, a * 0.48, 5), fill=BRIGHT[1])
+        if kind != "round":
+            pen.text("END", ex - a * 1.3 - lab, ey, lab, INK, None, 1.8)
+    else:
+        _thing(pen, theme[2], ex, ey, a * 1.3, BRIGHT[0])
+    what = {"round": "Round Maze", "rectangular": "Maze"}.get(desc_shape, f"{desc_shape.title()} Shaped Maze")
+    full = (f"{level.title()} {what} Worksheet for Kids, Printable Labyrinth Puzzle Page with Start and End, "
             f"Fun Activity for Preschool and School Children")
-    shorts = [f"{level.title()} Maze Worksheet for Kids", "Maze Puzzle Worksheet", "Kids Maze"]
-    desc = f"Printable {level} rectangular maze ({cols} by {rows} cells) with a start arrow and an end star, for kids."
-    return doc, _info("maze", "Maze Worksheet", full, shorts, desc,
-                      ["maze", "labyrinth", "puzzle", "brain teaser", "logic", "game", "problem solving", level], acc,
-                      ["maze", "worksheet", "puzzle"])
+    shorts = [f"{level.title()} {what} Worksheet for Kids", "Maze Puzzle Worksheet", "Kids Maze"]
+    desc = f"Printable {level} {desc_shape} maze with a start and an end, for kids."
+    extra = ["maze", "labyrinth", "puzzle", "brain teaser", "logic", "game", "problem solving", level]
+    if shape:
+        extra.append(f"{shape} maze")
+    if kind == "round":
+        extra.append("circular maze")
+    return doc, _info("maze", "Maze Worksheet", full, shorts, desc, extra, acc, ["maze", "worksheet", "puzzle"])
 
 
 # ------------------------------------------------------------------ count and write
