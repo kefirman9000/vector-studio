@@ -175,6 +175,8 @@ class App(SimpleMode, tk.Tk):
         self.queue_pause = threading.Event()
         self.last_folder = self.ui.get("last_folder")
         self.cands = []
+        self.pick_mode = tk.StringVar(value=jobs._load("ui.json", {}).get("pick_mode", "reject"))
+        self.pick_mode.trace_add("write", lambda *a: self._pick_mode_changed())
         self._tile_photos = []
         self._photo = None
         self._last_img = None
@@ -370,13 +372,18 @@ class App(SimpleMode, tk.Tk):
         self.review_btn.grid(row=0, column=0, columnspan=2, sticky="ew", padx=2, pady=2)
         self.gen_btn = ttk.Button(acts, text="⚡ Make and save them all now", command=self._start)
         self.gen_btn.grid(row=1, column=0, columnspan=2, sticky="ew", padx=2, pady=2)
+        pm = ttk.Frame(acts)
+        pm.grid(row=2, column=0, columnspan=2, sticky="w", padx=2)
+        ttk.Label(pm, text="When I pick, start with:").pack(side="left")
+        ttk.Radiobutton(pm, text="all kept (I click the ones to throw out)", variable=self.pick_mode, value="reject").pack(side="left", padx=(6, 0))
+        ttk.Radiobutton(pm, text="none kept (I click the ones I want)", variable=self.pick_mode, value="keep").pack(side="left", padx=(6, 0))
         ttk.Label(acts, text="Pick = you choose the keepers in Review before anything is saved. Save all = straight to your folder.",
-                  style="Hint.TLabel", wraplength=420).grid(row=2, column=0, columnspan=2, sticky="w", padx=2)
-        ttk.Button(acts, text="🗂 Do it later (queue)", command=self._add_job).grid(row=3, column=0, sticky="ew", padx=2, pady=2)
-        ttk.Button(acts, text="🎲 Totally random batch…", command=self._random_batch).grid(row=3, column=1, sticky="ew", padx=2, pady=2)
-        ttk.Button(acts, text="📚 Printable PDF pack…", command=self._pdf_pack).grid(row=4, column=0, columnspan=2, sticky="ew", padx=2, pady=2)
+                  style="Hint.TLabel", wraplength=420).grid(row=3, column=0, columnspan=2, sticky="w", padx=2)
+        ttk.Button(acts, text="🗂 Do it later (queue)", command=self._add_job).grid(row=4, column=0, sticky="ew", padx=2, pady=2)
+        ttk.Button(acts, text="🎲 Totally random batch…", command=self._random_batch).grid(row=4, column=1, sticky="ew", padx=2, pady=2)
+        ttk.Button(acts, text="📚 Printable PDF pack…", command=self._pdf_pack).grid(row=5, column=0, columnspan=2, sticky="ew", padx=2, pady=2)
         pr = ttk.Frame(acts)
-        pr.grid(row=5, column=0, columnspan=2, sticky="w", padx=2)
+        pr.grid(row=6, column=0, columnspan=2, sticky="w", padx=2)
         ttk.Button(pr, text="Preview", command=self._preview).pack(side="left")
         ttk.Checkbutton(pr, text="Live", variable=self.auto_prev).pack(side="left", padx=6)
         lslot = Slot(left, width=440)
@@ -468,7 +475,7 @@ class App(SimpleMode, tk.Tk):
             "📦 Sites & output: quick setups (Adobe only, all 7 sites, stock + Etsy files, just image files), extra PNG/JPG/SVG/PDF "
             "sizes, file names (short code, from the title, or your own prefix), folders by batch, day or category, zipped site "
             "folders, short or long titles, keywords per design and JPG quality.\n\n"
-            "✅ Review: click to keep or reject, double-click to inspect, then Export kept.\n\n"
+            "✅ Review: click the ones to throw out (or tick \"Click the ones I want\" to start with none kept and click your keepers), double-click to inspect, then Export kept.\n\n"
             "🎛 Customize fine-tunes size, detail, colors and layout. 🌐 Sites & output picks the sites, folder and extra files.\n\n"
             "⬆ Upload sends finished batches to the sites. 📈 Results imports your sales. 🗂 Queue runs saved jobs.\n\n"
             "Shortcuts: F5 re-roll · Ctrl+B variations · Ctrl+G generate · Ctrl+K add to queue"))
@@ -1186,8 +1193,9 @@ class App(SimpleMode, tk.Tk):
         self.kept_lbl.pack(side="left", padx=4)
         self.export_btn = ttk.Button(bar, text="Export kept", command=self._export_kept, state="disabled", style="Accent.TButton")
         self.export_btn.pack(side="right", padx=2)
-        ttk.Button(bar, text="Reject all", command=lambda: self._set_all(False)).pack(side="right", padx=2)
+        ttk.Button(bar, text="Unselect all", command=lambda: self._set_all(False)).pack(side="right", padx=2)
         ttk.Button(bar, text="Keep all", command=lambda: self._set_all(True)).pack(side="right", padx=2)
+        ttk.Checkbutton(bar, text="Click the ones I want", variable=self.pick_mode, onvalue="keep", offvalue="reject").pack(side="right", padx=8)
         holder = ttk.Frame(f)
         holder.pack(fill="both", expand=True)
         self.grid_cv = tk.Canvas(holder, bg=self.canvas_bg, highlightthickness=0)
@@ -2483,6 +2491,7 @@ class App(SimpleMode, tk.Tk):
                     self._simple_done()
                     continue
                 if "candidate" in kw:
+                    kw["candidate"]["keep"] = self.pick_mode.get() != "keep"
                     self.cands.append(kw["candidate"])
                     new_cands = True
                 elif msg:
@@ -2552,10 +2561,25 @@ class App(SimpleMode, tk.Tk):
                 im.thumbnail((TILE - 12, TILE - 12), Image.BILINEAR)
                 ph = c["_tile_ph"] = ImageTk.PhotoImage(im)
             self._tile_photos.append(ph)
-            col = KEEP if c["keep"] else DROP
-            cv.create_rectangle(x, y, x + TILE, y + TILE, outline=col, width=4, fill="#2b2b2b")
-            cv.create_image(x + TILE // 2, y + TILE // 2, image=ph)
-            if not c["keep"]:
+            choose = self.pick_mode.get() == "keep"
+            if choose and not c["keep"]:                # picking keepers: unpicked tiles are just dimmed, not crossed out
+                dim = c.get("_tile_dim")
+                if dim is None:
+                    from PIL import ImageEnhance
+                    im = c["thumb"].copy().convert("RGB")
+                    im.thumbnail((TILE - 12, TILE - 12), Image.BILINEAR)
+                    dim = c["_tile_dim"] = ImageTk.PhotoImage(ImageEnhance.Brightness(im).enhance(0.45))
+                self._tile_photos.append(dim)
+                cv.create_rectangle(x, y, x + TILE, y + TILE, outline="#555555", width=2, fill="#2b2b2b")
+                cv.create_image(x + TILE // 2, y + TILE // 2, image=dim)
+            else:
+                col = KEEP if c["keep"] else DROP
+                cv.create_rectangle(x, y, x + TILE, y + TILE, outline=col, width=4, fill="#2b2b2b")
+                cv.create_image(x + TILE // 2, y + TILE // 2, image=ph)
+            if c["keep"] and choose:
+                cv.create_oval(x + 8, y + 8, x + 34, y + 34, fill=KEEP, outline="white", width=2)
+                cv.create_text(x + 21, y + 21, text="✓", fill="white", font=("Segoe UI", 12, "bold"))
+            if not c["keep"] and not choose:
                 cv.create_line(x + 8, y + 8, x + TILE - 8, y + TILE - 8, fill=DROP, width=3)
                 cv.create_line(x + TILE - 8, y + 8, x + 8, y + TILE - 8, fill=DROP, width=3)
             cv.create_rectangle(x + 5, y + TILE - 23, x + 12 + 7 * len(c["style"]), y + TILE - 5, fill="#000000", outline="")
@@ -2566,7 +2590,8 @@ class App(SimpleMode, tk.Tk):
         cv.configure(scrollregion=(0, 0, cols * (TILE + 10) + 10, rows * (TILE + 10) + 10))
         kept = sum(c["keep"] for c in self.cands)
         if self.cands:
-            self.kept_lbl.configure(text=f"Keeping {kept} of {len(self.cands)}. Click: keep/reject · double-click: inspect · right-click: edit metadata.")
+            how = "Click the ones you want" if self.pick_mode.get() == "keep" else "Click the ones to throw out"
+            self.kept_lbl.configure(text=f"Keeping {kept} of {len(self.cands)}. {how} · double-click: inspect · right-click: edit metadata.")
         busy = self.worker and self.worker.is_alive()
         self.export_btn["state"] = "normal" if kept and not busy else "disabled"
         self.export_btn.configure(text=f"Export kept ({kept})" if self.cands else "Export kept")
@@ -2611,6 +2636,22 @@ class App(SimpleMode, tk.Tk):
             c["meta_override"] = m
             self._draw_grid()
         self._meta_editor(base, save)
+
+    def _pick_mode_changed(self):
+        mode = self.pick_mode.get()
+        data = jobs._load("ui.json", {})
+        data["pick_mode"] = mode
+        try:
+            jobs._save("ui.json", data)
+        except OSError:
+            pass
+        if self.cands and not (self.worker and self.worker.is_alive()):
+            # switching in the middle of a review: start the current batch over in the new way
+            if all(c["keep"] for c in self.cands) or not any(c["keep"] for c in self.cands):
+                for c in self.cands:
+                    c["keep"] = mode != "keep"
+        if hasattr(self, "grid_cv"):
+            self._draw_grid()
 
     def _set_all(self, keep):
         for c in self.cands:
