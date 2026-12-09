@@ -53,40 +53,92 @@ def _walk(rng, n, drift):
 
 
 def candles(rng, W, H, pal):
+    """A candlestick chart: rising, falling, sideways or V-shaped; filled or hollow candles; optional volume bars,
+    moving averages, Bollinger bands, an RSI panel underneath and a price tag on the last close."""
     bg, up, down = _colors(rng, pal, 0.7)
     doc = Doc(W, H, bg)
     ax0, ay0, ax1, ay1 = _area(W, H)
     pw, ph = ax1 - ax0, ay1 - ay0
     lw = min(W, H) * 0.0012
     _grid(doc, ax0, ay0, ax1, ay1, mix(up, bg, 0.88), lw, cells(16, 4, 60), cells(9, 3, 40))
-    n = cells(rng.randint(40, 70), 12, 200)
-    closes = _walk(rng, n + 1, rng.uniform(0.15, 0.45))
+    n = cells(rng.randint(40, 80), 12, 220)
+    trend = rng.choice(["up", "up", "down", "side", "v"])
+    if trend == "v":
+        half = n // 2
+        closes = _walk(rng, half, -0.45)
+        closes += [closes[-1] + v for v in _walk(rng, n + 1 - half, 0.5)]
+    else:
+        closes = _walk(rng, n + 1, {"up": rng.uniform(0.15, 0.45), "down": -rng.uniform(0.2, 0.45), "side": 0.0}[trend])
     lo, hi = min(closes) - 2, max(closes) + 2
-    top, bot = ay0 + ph * 0.12, ay0 + ph * (0.72 if rng.random() < 0.6 else 0.88)
-    Y = lambda v: bot - (v - lo) / (hi - lo) * (bot - top)
+    rsi = rng.random() < 0.3
+    vol = rng.random() < 0.6 and not rsi
+    top = ay0 + ph * 0.1
+    bot = ay0 + ph * (0.62 if rsi else (0.72 if vol else rng.choice([0.72, 0.88])))
+    Y = lambda v: bot - (v - lo) / (hi - lo) * (bot - top)      # noqa: E731
     step = pw / (n + 1)
     bw = step * rng.uniform(0.45, 0.65)
-    vol = rng.random() < 0.6 and bot < ay0 + ph * 0.8
+    hollow = rng.random() < 0.25
+    neutral = "#FFFFFF" if luminance(bg) < 0.3 else "#000000"
+    def X(i):
+        return ax0 + step * (i + 1)
+    k = rng.choice([5, 8, 12])
+    ma = [sum(closes[max(0, i - k):i + 1]) / len(closes[max(0, i - k):i + 1]) for i in range(n + 1)]
+    if rng.random() < 0.3:     # Bollinger bands behind the candles
+        sd = [(sum((c - ma[i]) ** 2 for c in closes[max(0, i - k):i + 1]) / len(closes[max(0, i - k):i + 1])) ** 0.5 * 2 + 0.5 for i in range(n + 1)]
+        upper = [(X(i - 1), Y(ma[i] + sd[i])) for i in range(1, n + 1)]
+        lower = [(X(i - 1), Y(ma[i] - sd[i])) for i in range(1, n + 1)]
+        doc.add("Bands", Shape(polygon(upper + lower[::-1]), fill=mix(up, bg, 0.88)))
+        for line in (upper, lower):
+            doc.add("Bands", Shape(smooth_open(line), stroke=mix(up, bg, 0.5), width=lw * 1.5))
     for i in range(n):
         o, c = closes[i], closes[i + 1]
         h, l = max(o, c) + abs(rng.gauss(0, 0.6)), min(o, c) - abs(rng.gauss(0, 0.6))
-        x = ax0 + step * (i + 1)
+        x = X(i)
         col = up if c >= o else down
         doc.add("Wicks", Shape(polygon([(x, Y(h)), (x, Y(l))], closed=False), stroke=col, width=bw * 0.14, cap="butt"))
         y0, y1 = sorted((Y(o), Y(c)))
-        doc.add("Candles", Shape(rect(x - bw / 2, y0, bw, max(y1 - y0, ph * 0.004)), fill=col))
+        if hollow and c >= o:
+            doc.add("Candles", Shape(rect(x - bw / 2, y0, bw, max(y1 - y0, ph * 0.004)), fill=bg, stroke=col, width=bw * 0.14))
+        else:
+            doc.add("Candles", Shape(rect(x - bw / 2, y0, bw, max(y1 - y0, ph * 0.004)), fill=col))
         if vol:
             vh = ph * 0.14 * rng.uniform(0.2, 1.0)
             doc.add("Volume", Shape(rect(x - bw / 2, ay1 - vh - ph * 0.02, bw, vh), fill=mix(col, bg, 0.55)))
-    if rng.random() < 0.7:   # moving average
-        k = 5
-        ma = [(ax0 + step * (i + 1), Y(sum(closes[max(0, i - k):i + 1]) / len(closes[max(0, i - k):i + 1]))) for i in range(1, n + 1)]
-        doc.add("Trend", Shape(smooth_open(ma), stroke=mix(up, "#FFFFFF" if luminance(bg) < 0.3 else "#000000", 0.35),
+    if rng.random() < 0.75:   # moving averages
+        doc.add("Trend", Shape(smooth_open([(X(i - 1), Y(ma[i])) for i in range(1, n + 1)]), stroke=mix(up, neutral, 0.35),
                                width=lw * 3, cap="round"))
-    return doc, _info("candles", "Stock Market Candlestick Chart",
-                      ["candlestick chart", "stock market", "trading chart", "stock exchange", "forex"],
-                      ["finance", "investment", "trading", "stocks", "economy", "market growth", "business", "crypto trading"],
-                      [up, down], bg)
+        if rng.random() < 0.4:
+            k2 = k * 3
+            ma2 = [(X(i - 1), Y(sum(closes[max(0, i - k2):i + 1]) / len(closes[max(0, i - k2):i + 1]))) for i in range(1, n + 1)]
+            doc.add("Trend", Shape(smooth_open(ma2), stroke=mix(down, neutral, 0.3), width=lw * 3, cap="round"))
+    if rsi:                   # an oscillator panel under the chart
+        p0, p1 = ay0 + ph * 0.7, ay1 - ph * 0.04
+        doc.add("RSI", Shape(rect(ax0 + pw * 0.01, p0, pw * 0.98, p1 - p0), fill=mix(up, bg, 0.94)))
+        for f in (0.3, 0.7):
+            yy = p1 - (p1 - p0) * f
+            doc.add("RSI", Shape(polygon([(ax0, yy), (ax1, yy)], closed=False), stroke=mix(neutral, bg, 0.6), width=lw))
+        pts = []
+        for i in range(n):                     # follows the last few candles' momentum, swinging around the middle
+            mom = closes[i + 1] - closes[max(0, i - 6)]
+            v = 0.5 + 0.4 * math.tanh(mom / 3.0) + rng.uniform(-0.03, 0.03)
+            pts.append((X(i), p1 - (p1 - p0) * min(0.95, max(0.05, v))))
+        doc.add("RSI", Shape(smooth_open(pts), stroke=mix(up, neutral, 0.2), width=lw * 2.4))
+    if rng.random() < 0.5:    # price tag on the last close with a dashed line across
+        yc = Y(closes[-1])
+        col = up if closes[-1] >= closes[-2] else down
+        x = ax0
+        while x < ax1 - pw * 0.06:
+            doc.add("Price", Shape(polygon([(x, yc), (min(x + pw * 0.008, ax1), yc)], closed=False), stroke=col, width=lw * 1.2))
+            x += pw * 0.016
+        doc.add("Price", Shape(rounded_rect(ax1 - pw * 0.055, yc - ph * 0.018, pw * 0.05, ph * 0.036, ph * 0.008), fill=col))
+        doc.add("Price", Shape(rounded_rect(ax1 - pw * 0.045, yc - ph * 0.004, pw * 0.03, ph * 0.008, ph * 0.004), fill=bg))
+    word = {"up": "Rising", "down": "Falling", "side": "Sideways", "v": "Recovering"}[trend]
+    motifs = ["candlestick chart", "stock market", "trading chart", "stock exchange", "forex"]
+    tags = ["finance", "investment", "trading", "stocks", "economy", "business", "crypto trading"]
+    tags.append({"up": "market growth", "down": "bear market", "side": "consolidation", "v": "market recovery"}[trend])
+    if rsi:
+        motifs.append("indicator")
+    return doc, _info("candles", f"{word} Stock Market Candlestick Chart", motifs, tags, [up, down], bg)
 
 
 def linechart(rng, W, H, pal):
