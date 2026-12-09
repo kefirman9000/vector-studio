@@ -15,6 +15,24 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.36.0
+- **Many more variations** of the best sellers, so a batch no longer repeats one layout:
+  - **3D wave grid**: a real camera now, so the horizon height, viewing angle, lens, sideways turn and tilt all vary, and the surface can run to the horizon and fade out or end in a floating edge. Ridges hide the lines behind them (no more bright bunched-up band), with new line-landscape and dot-surface looks and hills and mountains.
+  - **Zodiac wheel**: names inside or outside, dates, symbols only or a ring of constellations; sun, crescent moon, moon phases, eye, compass star, planet orbits or the four elements in the middle; element colors; wheels off to one side or rising from the bottom.
+  - **Isometric fintech phone**: wallet, trading chart, money transfer, card manager or QR payment screens, with a changing mix of cards, coins, banknotes, gold bars, 3D bar charts, a growth arrow, a shield or a padlock.
+  - **Chart sets**: 17 chart kinds (pie, gauge, rings, funnel, heatmap, radar, bubbles, stacked and grouped bars...) in 6 grid layouts.
+  - **Fintech dashboard**: sidebar, top bar or icon rail; KPI rows; 6 panel grids with candles and varied charts; full screen, a floating browser window or tilted in perspective.
+  - **Code editor**: tabs, minimap, terminal, split panes, status bar, two overlapping windows, tilted views, bracket or grid backdrops.
+  - **Flowing lines**: crossing ribbons, diagonal and vertical ribbons, fans and warped contour rings. **Truchet**: striped arcs, two-tone quarter circles, diagonal mazes and hexagonal arcs.
+  - **Halftone posters**: rings, planets, dotted sunflower spirals, triangles, bursts, splits, square dots, two-ink overlays, headline on top. **Swiss posters**: color blocks, quarter circles, stripes, dot grids, concentric rings.
+  - **Candlesticks**: rising, falling, sideways or V-shaped, hollow candles, Bollinger bands, a second average, an RSI panel and a price tag.
+  - **Dotted globe**: square or hexagon dots, glowing connection arcs, wireframe, a big half globe rising from the bottom. **World outline map**: colored by continent or country, dot grid, atlas frame with degree ticks.
+- **New: website mockups** (Tech & digital): landing pages, SaaS home pages, shops, blogs, pricing pages and portfolios, in a browser window, beside a phone, as a fanned stack of pages or tilted. No real text.
+- **New: event posters** (Retro posters): festival lineups with headliners and rows of acts, concert gig posters, and neon club night posters with DJ set times. All band, festival and venue names are made up.
+- **New modern backgrounds**: risograph overprint shapes, dithered pixel gradients, 70s retro stripes, Y2K wireframe 3D shapes and warped grids.
+- **Shutterstock CSV matches IPTC Tagger**: titles in Title Case (small words like on, with, and stay lowercase), the same plain-text clean-up and keyword rules, categories spelled exactly as Shutterstock does ("Food and drink"), never cut in the middle of a word.
+- Fixes: locator maps no longer get a line across the whole map from islands on the far side of the date line, and province borders stay on land; pie charts draw correctly.
+
 ## New in 1.35.0
 - **No more jagged 3D edges**: the thick sides on 3D shapes are now drawn as solid faces instead of stacked copies, so they stay straight and smooth at any zoom. This fixes the isometric growth arrow, the 3D icons and the 3D maps (isometric world, 3D states, 3D pins and 3D locator tiles).
 - **Coins**: in the mobile banking design, coins no longer pile on top of each other, and a coin's emblem can no longer show through the coin in front of it.
