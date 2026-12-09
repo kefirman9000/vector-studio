@@ -15,6 +15,11 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.37.0
+- **Trading and markets** (Finance & business): a **candlestick patterns cheat sheet** (hammer, engulfing, morning and evening star, three soldiers and crows, dojis...), a **chart patterns cheat sheet** (head and shoulders, double tops and bottoms, triangles, flags, wedges, cup and handle, with trend lines and breakout arrows), a **stock market heatmap** (sectors of tiles sized and colored by move, with made-up tickers), a **crypto depth chart with an order book**, a **trader's desk** with two to four monitors full of charts, and **bull versus bear** split art.
+- **Mazes**: shaped mazes (circle, heart, star, apple, house) and round mazes, winding or branchy paths, double walls or wide paths, and pictures at the start and end (bee and flower, fish, balloon, apple). Printable maze packs get them too.
+- **Sacred geometry**: 13 symbols now (adds fruit of life, egg of life, vesica piscis, torus, sri yantra, golden spiral, platonic solids, hexagram mandala), sets of 4 or 6 symbols, and symbols placed to one side.
+
 ## New in 1.36.0
 - **Many more variations** of the best sellers, so a batch no longer repeats one layout:
   - **3D wave grid**: a real camera now, so the horizon height, viewing angle, lens, sideways turn and tilt all vary, and the surface can run to the horizon and fade out or end in a floating edge. Ridges hide the lines behind them (no more bright bunched-up band), with new line-landscape and dot-surface looks and hills and mountains.

@@ -210,79 +210,211 @@ def _hex_centres(d, rings):
     return pts
 
 
-def sacred_geometry(rng, W, H, pal):
-    dark = rng.random() < 0.7
-    bg = rng.choice(["#0B1026", "#111827", "#1B1035", "#0F2027"]) if dark else rng.choice(["#FBF8F1", "#FFFFFF"])
-    col = rng.choice(["#D4AF37", "#E0B84F", "#F4ECD8", "#9AD1FF"]) if dark else rng.choice(["#14213D", "#3D2B1F", "#B8902F"])
-    doc = Doc(W, H, bg)
-    pen = Pen(doc)
-    s = min(W, H)
-    cx, cy = W / 2, H / 2
-    lw = s * 0.0022
-    if dark and rng.random() < 0.8:
-        for _ in range(140):
-            x, y = rng.uniform(0, W), rng.uniform(0, H)
-            pen(circle(x, y, s * rng.uniform(0.0008, 0.0025)), fill=mix(col, bg, rng.uniform(0.3, 0.7)))
-    kind = rng.choice(["flower", "seed", "metatron", "tree", "merkaba"])
-    R = s * 0.4
+SACRED = {"flower": "Flower of Life", "seed": "Seed of Life", "metatron": "Metatron's Cube", "tree": "Tree of Life",
+          "merkaba": "Merkaba Star Tetrahedron", "fruit": "Fruit of Life", "vesica": "Vesica Piscis", "torus": "Torus",
+          "sri": "Sri Yantra", "golden": "Golden Spiral", "egg": "Egg of Life", "platonic": "Platonic Solids", "hexagram": "Hexagram Mandala"}
+
+
+def _sacred(pen, rng, kind, cx, cy, R, col, bg, lw, ring=True):
+    """One sacred geometry symbol of radius R at (cx, cy)."""
+    def L(p, q, w=lw * 0.7):
+        pen(Path().M(*p).L(*q), stroke=col, width=w)
     if kind in ("flower", "seed"):
         rings = 2 if kind == "flower" else 1
         d = R / (rings + 1)
         for x, y in _hex_centres(d, rings):
             pen(circle(cx + x, cy + y, d), stroke=col, width=lw)
-        pen(circle(cx, cy, d * (rings + 1)), stroke=col, width=lw * 1.6)
-        pen(circle(cx, cy, d * (rings + 1) * 1.04), stroke=col, width=lw * 0.8)
-        name = "Flower of Life" if kind == "flower" else "Seed of Life"
-    elif kind == "metatron":
+        if ring:
+            pen(circle(cx, cy, d * (rings + 1)), stroke=col, width=lw * 1.6)
+            pen(circle(cx, cy, d * (rings + 1) * 1.04), stroke=col, width=lw * 0.8)
+    elif kind in ("metatron", "fruit"):
         d = R / 2.2
         pts = [(cx, cy)] + [(cx + d * math.cos(a), cy + d * math.sin(a)) for a in (math.pi / 6 + k * math.pi / 3 for k in range(6))] + \
               [(cx + 2 * d * math.cos(a), cy + 2 * d * math.sin(a)) for a in (math.pi / 6 + k * math.pi / 3 for k in range(6))]
-        for i in range(len(pts)):
-            for j in range(i + 1, len(pts)):
-                pen(Path().M(*pts[i]).L(*pts[j]), stroke=col, width=lw * 0.7)
+        if kind == "metatron":
+            for i in range(len(pts)):
+                for j in range(i + 1, len(pts)):
+                    L(pts[i], pts[j])
         for x, y in pts:
             pen(circle(x, y, d * 0.5), stroke=col, width=lw)
-        pen(circle(cx, cy, 2 * d + d * 0.5), stroke=col, width=lw * 1.4)
-        name = "Metatron's Cube"
+        if ring:
+            pen(circle(cx, cy, 2 * d + d * 0.5), stroke=col, width=lw * 1.4)
     elif kind == "tree":
         u = R / 3.6
         P = {"K": (0, 0), "C": (1, 0.577), "B": (-1, 0.577), "Ch": (1, 2.31), "G": (-1, 2.31), "T": (0, 2.887),
              "N": (1, 4.04), "H": (-1, 4.04), "Y": (0, 4.62), "M": (0, 6.35)}
         top = cy - 3.175 * u
         pts = {k: (cx + x * u * 1.15, top + y * u) for k, (x, y) in P.items()}
-        paths = ["K-C", "K-B", "K-T", "C-B", "C-T", "B-T", "C-Ch", "B-G", "Ch-G", "Ch-T", "G-T", "Ch-N", "G-H", "T-N", "T-H",
-                 "T-Y", "N-H", "N-Y", "H-Y", "N-M", "H-M", "Y-M"]
-        for pth in paths:
+        for pth in ["K-C", "K-B", "K-T", "C-B", "C-T", "B-T", "C-Ch", "B-G", "Ch-G", "Ch-T", "G-T", "Ch-N", "G-H", "T-N", "T-H",
+                    "T-Y", "N-H", "N-Y", "H-Y", "N-M", "H-M", "Y-M"]:
             a_, b_ = pth.split("-")
-            pen(Path().M(*pts[a_]).L(*pts[b_]), stroke=col, width=lw * 1.4)
-        pen(circle(cx, cy, R * 1.0), stroke=col, width=lw * 1.2)
-        pen(circle(cx, cy, R * 1.04), stroke=col, width=lw * 0.6)
+            L(pts[a_], pts[b_], lw * 1.4)
+        if ring:
+            pen(circle(cx, cy, R * 1.0), stroke=col, width=lw * 1.2)
+            pen(circle(cx, cy, R * 1.04), stroke=col, width=lw * 0.6)
         for x, y in pts.values():
             pen(circle(x, y, u * 0.36), fill=bg)
             pen(circle(x, y, u * 0.36), stroke=col, width=lw * 1.4)
             pen(circle(x, y, u * 0.12), fill=col)
-        name = "Tree of Life"
-    else:
+    elif kind in ("merkaba", "hexagram"):
         r = R * 0.95
         up = [(cx + r * math.cos(-math.pi / 2 + k * 2 * math.pi / 3), cy + r * math.sin(-math.pi / 2 + k * 2 * math.pi / 3)) for k in range(3)]
         dn = [(cx + r * math.cos(math.pi / 2 + k * 2 * math.pi / 3), cy + r * math.sin(math.pi / 2 + k * 2 * math.pi / 3)) for k in range(3)]
         for tri in (up, dn):
             pen(polygon(tri), stroke=col, width=lw * 1.5)
         hexp = [(cx + r * 0.5774 * math.cos(k * math.pi / 3), cy + r * 0.5774 * math.sin(k * math.pi / 3)) for k in range(6)]
-        for p in up + dn:
-            pen(Path().M(cx, cy).L(*p), stroke=col, width=lw * 0.6)
-        pen(polygon(hexp), stroke=col, width=lw)
-        pen(circle(cx, cy, r), stroke=col, width=lw)
-        pen(circle(cx, cy, r * 1.06), stroke=col, width=lw * 0.6)
-        name = "Merkaba Star Tetrahedron"
+        if kind == "merkaba":
+            for p in up + dn:
+                L((cx, cy), p, lw * 0.6)
+            pen(polygon(hexp), stroke=col, width=lw)
+        else:            # a circle on each point and a smaller star inside
+            for p in up + dn:
+                pen(circle(p[0], p[1], r * 0.12), stroke=col, width=lw)
+            for k in (0.5774, 0.333):
+                pen(circle(cx, cy, r * k), stroke=col, width=lw * 0.8)
+            f = 0.5774
+            pen(polygon([(cx + r * f * math.cos(-math.pi / 2 + k * 2 * math.pi / 3), cy + r * f * math.sin(-math.pi / 2 + k * 2 * math.pi / 3)) for k in range(3)]),
+                stroke=col, width=lw * 0.8)
+            pen(polygon([(cx + r * f * math.cos(math.pi / 2 + k * 2 * math.pi / 3), cy + r * f * math.sin(math.pi / 2 + k * 2 * math.pi / 3)) for k in range(3)]),
+                stroke=col, width=lw * 0.8)
+        if ring:
+            pen(circle(cx, cy, r), stroke=col, width=lw)
+            pen(circle(cx, cy, r * 1.06), stroke=col, width=lw * 0.6)
+    elif kind == "vesica":
+        d = R * 0.62
+        for x in (-d / 2, d / 2):
+            pen(circle(cx + x, cy, d), stroke=col, width=lw * 1.2)
+        h = d * math.sqrt(3) / 2
+        L((cx, cy - h), (cx, cy + h))
+        L((cx - d / 2, cy), (cx + d / 2, cy))
+        for sgn in (-1, 1):
+            L((cx - d / 2, cy), (cx, cy + sgn * h))
+            L((cx + d / 2, cy), (cx, cy + sgn * h))
+        for x in (-d / 2, d / 2):
+            pen(circle(cx + x, cy, lw * 2.2), fill=col)
+        if ring:
+            pen(circle(cx, cy, R), stroke=col, width=lw * 1.2)
+    elif kind == "torus":
+        n = rng.choice([24, 36, 48])
+        for k in range(n):
+            a = k * math.tau / n
+            pen(circle(cx + R * 0.5 * math.cos(a), cy + R * 0.5 * math.sin(a), R * 0.5), stroke=col, width=lw * 0.6)
+        if ring:
+            pen(circle(cx, cy, R * 1.04), stroke=col, width=lw * 1.2)
+    elif kind == "sri":
+        r = R * 0.9
+        for top_, base_ in [(-0.95, 0.55), (0.95, -0.55), (-0.75, 0.38), (0.72, -0.4), (-0.55, 0.22), (0.48, -0.25), (-0.32, 0.1), (0.28, -0.12), (-0.14, 0.02)]:
+            yb, yt = cy + base_ * r, cy + top_ * r
+            half = abs(yb - yt) * 0.62
+            pen(polygon([(cx, yt), (cx - half, yb), (cx + half, yb)]), stroke=col, width=lw * 0.9)
+        pen(circle(cx, cy, lw * 2.5), fill=col)
+        if ring:
+            for f in (1.0, 1.06):
+                pen(circle(cx, cy, R * f), stroke=col, width=lw * 0.9)
+            for k in range(16):        # lotus petals
+                a = k * math.tau / 16
+                pen(polygon([(cx + R * 1.06 * math.cos(a - 0.15), cy + R * 1.06 * math.sin(a - 0.15)), (cx + R * 1.18 * math.cos(a), cy + R * 1.18 * math.sin(a)),
+                             (cx + R * 1.06 * math.cos(a + 0.15), cy + R * 1.06 * math.sin(a + 0.15))], closed=False), stroke=col, width=lw * 0.8)
+    elif kind == "golden":
+        phi = (1 + 5 ** 0.5) / 2
+        w = R * 1.9
+        h = w / phi
+        x, y = cx - w / 2, cy - h / 2
+        pen(polygon([(x, y), (x + w, y), (x + w, y + h), (x, y + h)]), stroke=col, width=lw)
+        xx, yy, ww, hh = x, y, w, h
+        for k in range(10):
+            side = min(ww, hh)
+            d = k % 4
+            if d == 0:      # square on the left, arc around its bottom right corner
+                sq, o, a0 = (xx, yy), (xx + side, yy + side), math.pi
+                xx += side; ww -= side
+            elif d == 1:    # square on top, arc around its bottom left
+                sq, o, a0 = (xx, yy), (xx, yy + side), 1.5 * math.pi
+                yy += side; hh -= side
+            elif d == 2:    # square on the right, arc around its top left
+                sq, o, a0 = (xx + ww - side, yy), (xx + ww - side, yy), 0.0
+                ww -= side
+            else:           # square at the bottom, arc around its top right
+                sq, o, a0 = (xx, yy + hh - side), (xx + side, yy + hh - side), 0.5 * math.pi
+                hh -= side
+            pen(polygon([sq, (sq[0] + side, sq[1]), (sq[0] + side, sq[1] + side), (sq[0], sq[1] + side)]), stroke=col, width=lw * 0.6)
+            pts = [(o[0] + side * math.cos(a0 + math.pi / 2 * q / 16), o[1] + side * math.sin(a0 + math.pi / 2 * q / 16)) for q in range(17)]
+            pen(polygon(pts, closed=False), stroke=col, width=lw * 1.6)
+    elif kind == "egg":
+        d = R / 3
+        for x, y in [(0, 0)] + [(2 * d * math.cos(k * math.pi / 3), 2 * d * math.sin(k * math.pi / 3)) for k in range(6)]:
+            pen(circle(cx + x, cy + y, d), stroke=col, width=lw)
+        if ring:
+            pen(circle(cx, cy, 3 * d), stroke=col, width=lw * 1.4)
+    else:   # platonic: five solids as wireframes around a circle
+        rr = R * 0.24
+        for k, n in enumerate([3, 4, 6, 5, 8]):
+            a = -math.pi / 2 + k * math.tau / 5
+            x, y = cx + R * 0.66 * math.cos(a), cy + R * 0.66 * math.sin(a)
+            outer = [(x + rr * math.cos(-math.pi / 2 + i * math.tau / n), y + rr * math.sin(-math.pi / 2 + i * math.tau / n)) for i in range(n)]
+            pen(polygon(outer), stroke=col, width=lw)
+            for i in range(n):
+                L(outer[i], (x, y), lw * 0.5)
+                if n >= 5:
+                    L(outer[i], outer[(i + 2) % n], lw * 0.5)
+        if ring:
+            pen(circle(cx, cy, R), stroke=col, width=lw * 1.2)
+            pen(circle(cx, cy, R * 0.32), stroke=col, width=lw * 0.8)
+    return SACRED[kind]
+
+
+def sacred_geometry(rng, W, H, pal):
+    """Sacred geometry in thin lines: one symbol (13 kinds) centered or off to one side, or a set of several symbols
+    on a grid; on dark or light grounds, with or without stars."""
+    dark = rng.random() < 0.7
+    bg = rng.choice(["#0B1026", "#111827", "#1B1035", "#0F2027", "#1A1A1A", "#102A23"]) if dark else rng.choice(["#FBF8F1", "#FFFFFF", "#F3EDE2"])
+    col = rng.choice(["#D4AF37", "#E0B84F", "#F4ECD8", "#9AD1FF", "#C9A0FF"]) if dark else rng.choice(["#14213D", "#3D2B1F", "#B8902F", "#2F4F4F"])
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    s = min(W, H)
+    cx, cy = W / 2, H / 2
+    lw = s * 0.0022 * rng.uniform(0.8, 1.3)
+    if dark and rng.random() < 0.8:
+        for _ in range(140):
+            x, y = rng.uniform(0, W), rng.uniform(0, H)
+            pen(circle(x, y, s * rng.uniform(0.0008, 0.0025)), fill=mix(col, bg, rng.uniform(0.3, 0.7)))
+    layout = rng.choice(["single", "single", "single", "side", "set"])
+    kinds = list(SACRED)
+    if layout == "set":
+        n = rng.choice([4, 6])
+        cols_ = 3 if n == 6 and W >= H else 2
+        rows_ = (n + cols_ - 1) // cols_
+        chosen = rng.sample(kinds, n)
+        cw, ch = W / cols_, H / rows_
+        R = min(cw, ch) * 0.34
+        for i, k in enumerate(chosen):
+            _sacred(pen, rng, k, cw * (i % cols_ + 0.5), ch * (i // cols_ + 0.5), R, col, bg, lw * 0.75)
+        names = [SACRED[k] for k in chosen]
+        name = "Set"
+    else:
+        kind = rng.choice(kinds)
+        R = s * 0.4
+        if layout == "side" and W > H * 1.2:
+            cx = W * (0.68 if rng.random() < 0.5 else 0.32)
+            R = s * 0.42
+        name = _sacred(pen, rng, kind, cx, cy, R, col, bg, lw, ring=rng.random() < 0.85 or kind in ("seed", "flower"))
+        names = [name]
     cn = _cols_txt([col, bg])
-    full = (f"{name} Sacred Geometry Symbol, {cn} Thin Line Mystical Design, "
-            f"Spiritual Vector Illustration for Meditation, Esoteric and Alchemy Prints")
-    shorts = [f"{name} Sacred Geometry Symbol", f"{name} Sacred Geometry", "Sacred Geometry"]
-    desc = f"{name} drawn in thin {cn.split(' and ')[0].lower()} lines on {cn.split(' and ')[-1].lower()}, a sacred geometry symbol."
-    return doc, {"kind": "ornament", "style": "sacred_geometry", "subject": name, "motifs": ["sacred geometry", name.lower()],
+    if name == "Set":
+        full = (f"Sacred Geometry Symbols Set, {', '.join(names[:3])} and More in {cn} Thin Line Mystical Design, "
+                f"Spiritual Vector Illustrations for Meditation and Esoteric Prints")
+        shorts = ["Sacred Geometry Symbols Set", "Sacred Geometry Set", "Sacred Geometry"]
+        desc = f"Set of {len(names)} sacred geometry symbols in thin {cn.split(' and ')[0].lower()} lines: " + ", ".join(n.lower() for n in names) + "."
+        subj = "Sacred Geometry Symbols Set"
+    else:
+        full = (f"{name} Sacred Geometry Symbol, {cn} Thin Line Mystical Design, "
+                f"Spiritual Vector Illustration for Meditation, Esoteric and Alchemy Prints")
+        shorts = [f"{name} Sacred Geometry Symbol", f"{name} Sacred Geometry", "Sacred Geometry"]
+        desc = f"{name} drawn in thin {cn.split(' and ')[0].lower()} lines on {cn.split(' and ')[-1].lower()}, a sacred geometry symbol."
+        subj = name
+    return doc, {"kind": "ornament", "style": "sacred_geometry", "subject": subj, "motifs": ["sacred geometry"] + [n.lower() for n in names[:4]],
                  "tags": ["sacred geometry", "geometry", "spiritual", "mystical", "esoteric", "alchemy", "meditation", "symbol",
-                          "line art", "occult", "cosmic", "harmony", name.lower()], "colors": [bg, col], "bg": bg,
+                          "line art", "occult", "cosmic", "harmony"] + [n.lower() for n in names[:3]], "colors": [bg, col], "bg": bg,
                  "size_class": "design_elements", "title_parts": (full, shorts, desc), "must": ["sacred geometry", "symbol", "geometry"],
                  "generic_key": "geometric"}
 
