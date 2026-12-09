@@ -15,6 +15,11 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.34.0
+- **Borders & design elements** (new category): page borders made of motifs, corner decorations with flourishes, wreath frames (full or half), hanging garlands (string lights, bunting flags, hanging motifs) and divider sets.
+- **Mix a holiday into it**: pick a Holiday in the Look step and every one of these uses that holiday's motifs. Borders + Christmas gives Christmas page borders, holly-style wreaths with ornaments and a bow, and Christmas string lights. This works for all 25 holidays (Halloween wreaths get autumn leaves). With no holiday, you get floral, botanical, hearts, stars, fruit or celebration themes.
+- Holiday packs and the Ideas tab now include borders, wreaths and garlands for each holiday.
+
 ## New in 1.33.2
 - **Snappier window**: the window stays responsive while designs are being made (background work now hands control back to the window far more often). Clicking designs in Review is instant even with hundreds on screen, since only that one tile is redrawn. New designs arriving during a batch no longer redraw the whole grid. Double-clicking to inspect no longer freezes the window, and resizing the preview is smoother.
 

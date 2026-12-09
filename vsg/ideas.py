@@ -6,6 +6,9 @@ from . import seasons
 
 # name, why it sells, settings
 EVERGREEN = [
+    ("Borders and design elements", "Page borders, corner decorations, wreaths, garlands and dividers are steady sellers for cards, "
+     "invitations and classroom printables. Pick a holiday too for seasonal versions.",
+     {"category": "Borders & design elements", "styles": ["motif_border", "corner_set", "wreath_frame", "garland", "dividers"]}),
     ("3D icons and illustrations", "Glossy 3D style icons and hero illustrations for finance, tech and social are one of the fastest growing searches.",
      {"category": "3D icons & shapes", "styles": ["icons_3d", "hero_3d", "shapes_3d"]}),
     ("Modern abstract backgrounds", "Fluid gradients, glassmorphism, aurora glow and dark hexagon tech backgrounds sell steadily for banners and slides.",
@@ -199,6 +202,9 @@ def seasonal(month=None, lo=None, hi=None):
                     {"category": "Seamless patterns", "styles": ["scatter"], "season": key}))
         out.append((f"{lab}: backgrounds with copy space", f"Banners and cards for {lab}.",
                     {"category": "Abstract backgrounds", "styles": ["festive"], "season": key}))
+        out.append((f"{lab}: borders, wreaths and garlands", f"{lab} page borders, corner decorations, wreaths, garlands and dividers.",
+                    {"category": "Borders & design elements", "styles": ["motif_border", "corner_set", "wreath_frame", "garland", "dividers"],
+                     "season": key}))
         out.append((f"{lab}: icon set", f"{lab} icons for web and print.",
                     {"category": "Icon sets", "styles": ["line", "circle"], "season": key}))
     return out

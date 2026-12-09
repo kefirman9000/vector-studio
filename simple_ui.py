@@ -61,6 +61,7 @@ PICKS = [
     ("♈", "Zodiac", "Zodiac & astrology"),
     ("📱", "Highlights", "Social media highlights"),
     ("🧊", "3D icons", "3D icons & shapes"),
+    ("🎀", "Borders", "Borders & design elements"),
     ("🌈", "Modern backgrounds", "Modern abstract backgrounds"),
 ]
 NO_HOLIDAY = "No holiday"

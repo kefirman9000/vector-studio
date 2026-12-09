@@ -565,6 +565,9 @@ class App(SimpleMode, tk.Tk):
         fcb = ttk.Combobox(g, textvariable=self.b_font, values=list(_fonts.OPTIONS), state="readonly")
         fcb.grid(row=2, column=1, sticky="ew", padx=(8, 0))
         fcb.bind("<<ComboboxSelected>>", lambda e: (self.pv["font"].set(_fonts.OPTIONS[self.b_font.get()]), self._batch_summary()))
+        ttk.Label(f, text="Mix a holiday into any category. Borders & design elements, cards and festive backgrounds draw the "
+                          "holiday's motifs (Borders + Christmas = Christmas borders, wreaths and string lights). Other categories "
+                          "take the holiday's colors.", style="Hint.TLabel", wraplength=420).pack(anchor="w", pady=(2, 0))
         ttk.Button(f, text="🗓 Holiday packs…", command=self._holiday_pack).pack(anchor="w", pady=(6, 0))
         ttk.Checkbutton(f, text="🎲 Mix it up (vary detail and layout)", variable=self.mix_it_up,
                         command=lambda: (self.ui.__setitem__("mix_it_up", self.mix_it_up.get()), self._batch_summary())).pack(anchor="w", pady=(4, 0))
@@ -2029,7 +2032,7 @@ class App(SimpleMode, tk.Tk):
             refresh()
         groups = {"Business": ["Finance & business", "Tech & digital", "Cybersecurity", "AI & futuristic", "Infographic elements",
                                "Icon sets", "Isometric", "Emblems & certificates", "3D icons & shapes",
-                               "Modern abstract backgrounds"],
+                               "Modern abstract backgrounds", "Borders & design elements"],
                   "Print & seasonal": ["Calendars", "Planners & lists", "Cards & invitations", "Seamless patterns", "Wedding stationery",
                                        "Kids worksheets", "Packaging labels", "Retro posters", "Mandalas & geometric", "Zodiac & astrology",
                                        "Social media highlights",

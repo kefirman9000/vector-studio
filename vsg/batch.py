@@ -8,7 +8,7 @@ import random
 import re
 import shutil
 
-from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, labels, zodiac, social, three_d, modern, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, labels, zodiac, social, three_d, modern, elements, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render, EXPORT_SS
 from . import fonts as F
 
@@ -57,6 +57,7 @@ CATEGORIES = {
     "Social media highlights": ("ornament", social),
     "3D icons & shapes": ("ornament", three_d),
     "Modern abstract backgrounds": ("background", modern),
+    "Borders & design elements": ("ornament", elements),
 }
 
 # Every preset is 15-65 MP and inside Adobe's per-category side limits.
@@ -739,22 +740,22 @@ def pick_today(batch_folder, k=20, progress=None):
 # One-click holiday packs: a holiday and the categories that suit it (weights share out the batch)
 HOLIDAY_PACKS = {
     "valentine": ("Valentine's Day", "Feb 14 - upload by mid January",
-                  {"Cards & invitations": 4, "Seamless patterns": 3, "Abstract backgrounds": 2, "Sale banners & tags": 2,
+                  {"Cards & invitations": 4, "Borders & design elements": 2, "Seamless patterns": 3, "Abstract backgrounds": 2, "Sale banners & tags": 2,
                    "Retro & love": 2, "Badges, frames, dividers": 1}),
     "lunar_new_year": ("Lunar New Year (Year of the Goat)", "Feb 6 - upload now",
-                       {"Cards & invitations": 4, "Seamless patterns": 2, "Abstract backgrounds": 2, "Sale banners & tags": 2,
+                       {"Cards & invitations": 4, "Borders & design elements": 2, "Seamless patterns": 2, "Abstract backgrounds": 2, "Sale banners & tags": 2,
                         "Badges, frames, dividers": 1, "World cultures": 1}),
     "st_patricks": ("St Patrick's Day", "Mar 17 - upload by mid February",
-                    {"Cards & invitations": 3, "Seamless patterns": 3, "Abstract backgrounds": 2, "Sale banners & tags": 2,
+                    {"Cards & invitations": 3, "Borders & design elements": 2, "Seamless patterns": 3, "Abstract backgrounds": 2, "Sale banners & tags": 2,
                      "Badges, frames, dividers": 1}),
     "easter": ("Easter and spring", "Easter is Mar 28 - upload by late February",
-               {"Cards & invitations": 3, "Seamless patterns": 3, "Abstract backgrounds": 2, "Sale banners & tags": 2,
+               {"Cards & invitations": 3, "Borders & design elements": 2, "Seamless patterns": 3, "Abstract backgrounds": 2, "Sale banners & tags": 2,
                 "Collections & stickers": 2, "Botanical": 1, "Kids worksheets": 1}),
     "mothers_day": ("Mother's Day", "May 9 - upload by early April",
-                    {"Cards & invitations": 4, "Seamless patterns": 2, "Abstract backgrounds": 2, "Sale banners & tags": 2,
+                    {"Cards & invitations": 4, "Borders & design elements": 2, "Seamless patterns": 2, "Abstract backgrounds": 2, "Sale banners & tags": 2,
                      "Botanical": 1, "Badges, frames, dividers": 1}),
     "graduation": ("Graduation", "May and June - upload by April",
-                   {"Cards & invitations": 3, "Emblems & certificates": 3, "Badges, frames, dividers": 2, "Abstract backgrounds": 1,
+                   {"Cards & invitations": 3, "Borders & design elements": 2, "Emblems & certificates": 3, "Badges, frames, dividers": 2, "Abstract backgrounds": 1,
                     "Seamless patterns": 1, "Sale banners & tags": 1}),
 }
 
