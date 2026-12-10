@@ -291,3 +291,7 @@ def lab(rng, W, H, pal):
 
 
 GENERATORS = {"dna": dna, "molecules": molecules, "cells": cells_bg, "heartbeat": heartbeat, "lab": lab}
+
+from . import science2 as _s2      # noqa: E402  periodic table, atom, solar system, formulas
+STYLES.update(_s2.STYLES)
+GENERATORS.update(_s2.GENERATORS)

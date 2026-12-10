@@ -211,9 +211,9 @@ def tracking(key, s):
     return 0.06 if s.isupper() else 0.0
 
 
-def measure(key, s, cap_px):
+def measure(key, s, cap_px, keep_case=False):
     f = font(key)
-    s = case_for(key, s)
+    s = s if keep_case else case_for(key, s)
     k = cap_px / f.CAP
     tr = tracking(key, s) * f.UPM
     w = 0.0
@@ -224,14 +224,15 @@ def measure(key, s, cap_px):
     return w * k
 
 
-def text(key, s, cx, cy, cap_px, max_width, color):
+def text(key, s, cx, cy, cap_px, max_width, color, keep_case=False):
     """Filled glyph shapes for one line centred on (cx, cy). cap_px = height of the capitals.
+    keep_case draws the text exactly as given (chemical symbols, formulas) instead of the font's usual case.
     Returns (shapes, width, cap height actually used, the text as drawn)."""
     f = font(key)
-    s = case_for(key, s)
+    s = s if keep_case else case_for(key, s)
     if key in TITLE_CASE:
         cap_px *= 1.05                               # script capitals are tall but the lowercase is small
-    w = measure(key, s, cap_px)
+    w = measure(key, s, cap_px, keep_case=True)      # s is already in its final case
     if max_width and w > max_width:
         cap_px *= max_width / w
         w = max_width
