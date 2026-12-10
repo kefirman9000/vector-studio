@@ -592,3 +592,8 @@ def _ocean(rng, W, H, pal):
 
 
 GENERATORS["ocean"] = _ocean
+
+
+from . import iso as _iso3      # noqa: E402  isometric scenes for this category
+STYLES["iso_playground"] = _iso3._i3.STYLES["iso_playground"]
+GENERATORS["iso_playground"] = _iso3._i3.playground

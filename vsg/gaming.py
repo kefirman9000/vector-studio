@@ -163,3 +163,8 @@ def arcade(rng, W, H, pal):
 
 
 GENERATORS = {"controllers": controllers, "pixels": pixels, "arcade": arcade}
+
+
+from . import iso as _iso3      # noqa: E402  isometric scenes for this category
+STYLES["iso_game_level"] = _iso3._i3.STYLES["iso_game_level"]
+GENERATORS["iso_game_level"] = _iso3._i3.game_level

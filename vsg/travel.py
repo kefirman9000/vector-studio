@@ -271,3 +271,8 @@ from . import iso as _iso      # noqa: E402  (loads iso2 through iso, avoiding a
 _i2 = _iso._i2
 GENERATORS["beach"] = lambda rng, W, H, pal: _i2.beach(rng, W, H, pal, "beach")
 GENERATORS["balloons"] = lambda rng, W, H, pal: _i2.balloons(rng, W, H, pal, "balloons")
+
+
+from . import iso as _iso3      # noqa: E402  isometric scenes for this category
+STYLES["iso_camping"] = _iso3._i3.STYLES["iso_camping"]
+GENERATORS["iso_camping"] = _iso3._i3.camping

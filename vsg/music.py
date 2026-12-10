@@ -211,3 +211,8 @@ def instruments(rng, W, H, pal):
 
 
 GENERATORS = {"notes": notes, "equalizer": equalizer, "vinyl": vinyl, "instruments": instruments}
+
+
+from . import iso as _iso3      # noqa: E402  isometric scenes for this category
+STYLES["iso_concert"] = _iso3._i3.STYLES["iso_concert"]
+GENERATORS["iso_concert"] = _iso3._i3.concert

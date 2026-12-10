@@ -1668,3 +1668,7 @@ GENERATORS = {"city": city, "house": house, "office": office, "server_room": ser
 from . import iso2 as _i2      # noqa: E402  track, courts, construction, beach, balloons, reef - with lighting
 STYLES.update(_i2.STYLES)
 GENERATORS.update(_i2.GENERATORS)
+
+from . import iso3 as _i3      # noqa: E402  christmas, camping, concert, playground, game level
+STYLES.update(_i3.STYLES)
+GENERATORS.update(_i3.GENERATORS)
