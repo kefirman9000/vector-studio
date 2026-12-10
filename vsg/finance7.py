@@ -3,7 +3,7 @@ phone lying on a table, a hologram rising from a grid floor, and 3D bar and line
 The charts are drawn flat first and then put through a true perspective mapping onto the screen's surface."""
 import math
 
-from .core import Doc, Shape, Path, rect, rounded_rect, circle, polygon, smooth_open, shade, mix, luminance
+from .core import Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon, smooth_open, shade, mix, luminance
 from .finance import _info, _walk, _bright, _dark_bg
 
 UP_DOWN = [("#22C55E", "#EF4444"), ("#26A69A", "#EF5350"), ("#00C087", "#F6465D"), ("#16A34A", "#DC2626"), ("#10B981", "#F43F5E")]
@@ -170,9 +170,10 @@ def _space_bg(doc, rng, W, H, bg0, bg1, glow):
     s = min(W, H)
     doc.add("Backdrop", Shape(rect(0, 0, W, H), fill=bg0))
     cx, cy = W * rng.uniform(0.4, 0.6), H * rng.uniform(0.4, 0.55)
-    for k in range(8, 0, -1):
-        doc.add("Backdrop", Shape(circle(cx, cy, s * 0.12 * k), fill=mix(bg1, bg0, k / 8)))
-    doc.add("Backdrop", Shape(circle(cx, cy, s * 0.1), fill=mix(glow, bg1, 0.92)))
+    n = 28                                    # a soft wide glow in many faint steps (no hard disc in the middle)
+    for k in range(n, 0, -1):
+        t = k / n
+        doc.add("Backdrop", Shape(ellipse(cx, cy, s * 1.1 * t * 1.3, s * 1.1 * t * 0.8), fill=mix(bg1, bg0, 0.35 + 0.65 * t ** 0.7)))
     for _ in range(90):
         x, y = rng.uniform(0, W), rng.uniform(0, H)
         doc.add("Backdrop", Shape(circle(x, y, s * rng.uniform(0.0006, 0.0018)), fill=mix(glow, bg0, rng.uniform(0.4, 0.8))))
@@ -211,11 +212,11 @@ def screen_chart(rng, W, H, pal):
         roll = math.radians(rng.uniform(-6, 6))
         cz = rng.uniform(4.6, 5.4)
         q = panel_quad(cam, rng.uniform(-0.15, 0.15), rng.uniform(-0.05, 0.08), cz, 3.2, 2.0, yaw, pitch, roll)
-        for k, f in enumerate((1.10, 1.06, 1.03)):          # a glow round the edge
-            qq = panel_quad(cam, 0, 0, cz, 3.2 * f, 2.0 * f, yaw, pitch, roll)
-            dx = (q[0][0] + q[2][0]) / 2 - (qq[0][0] + qq[2][0]) / 2
-            dy = (q[0][1] + q[2][1]) / 2 - (qq[0][1] + qq[2][1]) / 2
-            doc.add("Glow", Shape(polygon([(x + dx, y + dy) for x, y in qq]), fill=mix(glow, bg0, 0.88 - k * 0.12)))
+        qc = (sum(x for x, _ in q) / 4, sum(y for _, y in q) / 4)
+        for k in range(10, 0, -1):                     # a soft glow round the screen, centred on it
+            f = 1 + 0.012 * k
+            qq = [(qc[0] + (x - qc[0]) * f, qc[1] + (y - qc[1]) * f) for x, y in q]
+            doc.add("Glow", Shape(polygon(qq), fill=mix(glow, bg0, 0.8 + 0.018 * k)))
         doc.add("Screen", Shape(polygon(q), fill=shade(scr, 0.15)))
         inset = [(q[0][0] * 0.985 + q[2][0] * 0.015, q[0][1] * 0.985 + q[2][1] * 0.015), (q[1][0] * 0.985 + q[3][0] * 0.015, q[1][1] * 0.985 + q[3][1] * 0.015),
                  (q[2][0] * 0.985 + q[0][0] * 0.015, q[2][1] * 0.985 + q[0][1] * 0.015), (q[3][0] * 0.985 + q[1][0] * 0.015, q[3][1] * 0.985 + q[1][1] * 0.015)]
@@ -263,7 +264,7 @@ def screen_chart(rng, W, H, pal):
         table = rng.choice(["#E7E2DA", "#D8C3A5", "#2B2F38", "#F1F5F9", "#C9B79C"])
         doc.add("Backdrop", Shape(rect(0, 0, W, H), fill=table))
         yaw = math.radians(rng.uniform(-35, 35))
-        q = panel_quad(cam, rng.uniform(-0.2, 0.2), 0.1, 4.2, 0.95, 1.95, 0.0, math.radians(rng.uniform(28, 42)), math.radians(rng.uniform(-28, 28)))
+        q = panel_quad(cam, rng.uniform(-0.2, 0.2), 0.1, 4.2, 0.95, 1.95, 0.0, math.radians(rng.uniform(25, 38)), math.radians(rng.uniform(-16, 16)))
         doc.add("Phone", Shape(polygon([(x + s * 0.012, y + s * 0.015) for x, y in q]), fill=mix(table, "#000000", 0.25)))
         doc.add("Phone", Shape(polygon(q), fill="#111827"))
         T = homography(q)
@@ -322,9 +323,9 @@ def chart_3d(rng, W, H, pal):
     bars = []
     for i, hh in enumerate(hs):
         if layout == "across":
-            x, z = -2.6 + 5.2 * i / (n - 1), 6.5
+            x, z = -2.3 + 4.6 * i / (n - 1), 6.8
         else:
-            x, z = -2.4 + 4.4 * i / (n - 1), 4.5 + 4.0 * i / (n - 1)
+            x, z = -2.0 + 3.8 * i / (n - 1), 5.4 + 4.0 * i / (n - 1)
         bars.append((x, z, hh / mx * 1.8))
     cols = [glow, mix(glow, "#FFFFFF", 0.3), up] if trend != "down" else [down, mix(down, "#FFFFFF", 0.3), glow]
     bw = 0.42 if layout == "across" else 0.3
@@ -370,18 +371,22 @@ def candles_3d(rng, W, H, pal):
     s = min(W, H)
     _space_bg(doc, rng, W, H, bg0, bg1, glow)
     cam = Cam(W, H, rng.uniform(45, 58))
-    yf = rng.uniform(1.0, 1.3)
-    _floor_grid(doc, cam, W, H, mix(glow, bg0, 0.6), yf, 1.6, 18.0, 10.0, 22, s * 0.001, bg0)
+    yf = 1.15
     n = rng.randint(16, 26)
-    layout = rng.choice(["across", "away"])
+    layout = "across"
     v = _walk(rng, n + 1, rng.choice([0.35, 0.25, -0.2]))
     lo, hi = min(v) - 0.6, max(v) + 0.6
-    Y = lambda q: yf - 0.05 - (q - lo) / (hi - lo) * 2.2        # noqa: E731
+    Y = lambda q: yf - 0.25 - (q - lo) / (hi - lo) * 2.0        # noqa: E731
+    _floor_grid(doc, cam, W, H, mix(glow, bg0, 0.6), yf, 1.6, 18.0, 10.0, 22, s * 0.001, bg0)
+    bow = rng.uniform(-1.5, 1.5)
     bw = 0.22
     items = []
     for i in range(n):
         if layout == "across":
-            x, z = -3.4 + 6.8 * i / (n - 1), 6.0 + 1.2 * math.sin(i / n * 2.5)
+            t = i / (n - 1)
+            z = 6.8 + bow * (t - 0.5) * 2 + 0.8 * (1 - (2 * t - 1) ** 2)
+            half = 0.82 * z * (W / 2) / cam.f                     # keep the row inside the frame at this depth
+            x = -half + 2 * half * t
         else:
             x, z = -1.2 + 2.0 * i / (n - 1), 4.2 + 9.0 * i / (n - 1)
         items.append((x, z, v[i], v[i + 1]))

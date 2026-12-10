@@ -54,7 +54,10 @@ class Ball:
 
     def gloss(self, col, k=0.55):
         x, y, r = self.x, self.y, self.r
-        self.add(Shape(ellipse(x + LIGHT[0] * r * 0.45, y + LIGHT[1] * r * 0.45, r * 0.22, r * 0.13, rot=-0.7), fill=mix("#FFFFFF", col, 1 - k)))
+        # a soft highlight: a few faint nested steps rather than one hard white spot
+        cx, cy = x + LIGHT[0] * r * 0.42, y + LIGHT[1] * r * 0.42
+        for i, f in enumerate((1.0, 0.75, 0.5)):
+            self.add(Shape(ellipse(cx, cy, r * 0.26 * f, r * 0.17 * f, rot=-0.7), fill=mix("#FFFFFF", col, 1 - k * (0.25 + 0.2 * i))))
 
     def curve(self, pts3, col, w, dark=0.55, cap="round", rim=0.0):
         """Draw a curve given on the unit sphere: only the near side, as one unbroken stroke per visible run, cut
