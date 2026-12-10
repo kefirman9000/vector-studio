@@ -106,7 +106,7 @@ EVERGREEN = [
     ("Cute kids: dinos, space, ocean", "Nursery decor, party supplies and kids' apps buy cute characters.",
      {"category": "Kids", "styles": ["dinos", "space", "ocean"]}),
     ("AI brain and robots", "AI is one of the fastest-growing stock searches: brains, chips and friendly bots.",
-     {"category": "AI & futuristic", "styles": ["brain", "chip", "robot"]}),
+     {"category": "AI & futuristic", "styles": ["neural", "chip", "robot"]}),
     ("DNA and medical science", "Science and healthcare backgrounds sell to clinics, labs, pharma and schools.",
      {"category": "Medical & science", "styles": ["dna", "molecules", "heartbeat"]}),
     ("Dotted world maps", "World maps are bought for business decks, travel and logistics sites.",

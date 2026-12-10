@@ -1134,3 +1134,7 @@ GENERATORS = {"fluid_waves": fluid_waves, "glass": glass, "aurora": aurora, "hex
               "gradient_orbs": gradient_orbs, "op_art": op_art, "voronoi_cells": voronoi_cells, "spiral_swirl": spiral_swirl,
               "tunnel": tunnel, "truchet": truchet, "boho_shapes": boho_shapes, "riso": riso, "dither": dither,
               "retro_bands": retro_bands, "wire_shape": wire_shape, "grid_warp": grid_warp}
+
+from . import waves2 as _w2      # noqa: E402
+STYLES["line_waves"] = _w2.STYLES["line_waves"]
+GENERATORS["line_waves"] = _w2.line_waves

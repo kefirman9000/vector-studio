@@ -469,3 +469,20 @@ GENERATORS = {"wavegrid": wavegrid, "circuit": circuit, "network": network, "syn
 from . import tech2 as _t2      # noqa: E402  cloud, code editor, devices, chip, globe, signal, pixels
 STYLES.update(_t2.STYLES)
 GENERATORS.update(_t2.GENERATORS)
+
+from . import waves2 as _w2      # noqa: E402  blend-line waves (twist, cross, rings, mesh, dots)
+STYLES.update(_w2.STYLES)
+GENERATORS.update(_w2.GENERATORS)
+_datawave_classic = datawave
+
+
+def _datawave(rng, W, H, pal):
+    """The classic wave lines, or one of the newer blend-line looks."""
+    if rng.random() < 0.4:
+        return _datawave_classic(rng, W, H, pal)
+    doc, info = _w2.line_waves(rng, W, H, pal)
+    info["style"] = "datawave"
+    return doc, info
+
+
+GENERATORS["datawave"] = _datawave

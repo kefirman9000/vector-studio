@@ -261,5 +261,6 @@ def hud(rng, W, H, pal):
 GENERATORS = {"brain": brain, "neural": neural, "chip": chip, "robot": robot, "hud": hud}
 
 
-from . import brain2 as _br      # noqa: E402  anatomical brain (lobes, cerebellum, stem) replaces the old blob
-GENERATORS["brain"] = _br.brain
+# The brain style was removed at the user's request (it did not look good).
+STYLES.pop("brain", None)
+GENERATORS.pop("brain", None)
