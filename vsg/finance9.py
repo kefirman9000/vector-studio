@@ -70,16 +70,20 @@ def growth_iso(rng, W, H, pal):
                                          P(a[0], a[1], a[2] + th / 2)]), fill=shade(col, -0.2)))
         arr.add("Arrow", Shape(polygon([P(a[0], a[1], a[2] + th / 2), P(b[0], b[1], b[2] + th / 2), P(b[0] - dep, b[1], b[2] + th / 2),
                                          P(a[0] - dep, a[1], a[2] + th / 2)]), fill=mix(col, "#FFFFFF", 0.3)))
+    # the head widens across the ribbon's top face (the face you see), with a darker front edge for its thickness
     e, pr = path[-1], path[-2]
     dv, dz = e[1] - pr[1], e[2] - pr[2]
     L = math.hypot(dv, dz) or 1
     uv, uz = dv / L, dz / L
-    tip = (e[0], e[1] + uv * 0.9, e[2] + uz * 0.9)
-    w = 0.45
-    p1 = (e[0], e[1] - uz * w, e[2] + uv * w)
-    p2 = (e[0], e[1] + uz * w, e[2] - uv * w)
-    arr.add("Arrow", Shape(polygon([P(*p1), P(*tip), P(*p2)]), fill=col))
-    arr.add("Arrow", Shape(polygon([P(*p1), P(*tip), P(tip[0] - dep, tip[1], tip[2]), P(p1[0] - dep, p1[1], p1[2])]), fill=mix(col, "#FFFFFF", 0.3)))
+    uc = e[0] - dep / 2
+    tip = (uc, e[1] + uv * 0.85, e[2] + uz * 0.85)
+    w = dep * 1.5
+    top = th / 2
+    b1, b2 = (uc + w, e[1], e[2]), (uc - w, e[1], e[2])
+    arr.add("Arrow", Shape(polygon([P(b1[0], b1[1], b1[2] - top), P(b1[0], b1[1], b1[2] + top), P(tip[0], tip[1], tip[2] + top),
+                                     P(tip[0], tip[1], tip[2] - top)]), fill=shade(col, -0.2)))
+    arr.add("Arrow", Shape(polygon([P(b1[0], b1[1], b1[2] + top), P(tip[0], tip[1], tip[2] + top), P(b2[0], b2[1], b2[2] + top)]),
+                           fill=mix(col, "#FFFFFF", 0.3)))
     # coins and cash in front
     for i in range(n):
         if rng.random() < 0.6:
