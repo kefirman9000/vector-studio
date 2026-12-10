@@ -310,3 +310,18 @@ def field_set(rng, W, H, pal):
 
 STYLES = {"sports_field": "Sports field or court (blank or play)", "field_set": "Set of four courts"}
 GENERATORS = {"sports_field": sports_field, "field_set": field_set}
+
+
+from . import iso as _iso      # noqa: E402  (loads iso2 through iso, avoiding a circular import)
+_i2 = _iso._i2
+_flat_field = GENERATORS["sports_field"]
+
+
+def _sports_field(rng, W, H, pal):
+    """Isometric stadium or court most of the time; the flat blank court template otherwise."""
+    if rng.random() < 0.65:
+        return _i2.court(rng, W, H, pal, "sports_field")
+    return _flat_field(rng, W, H, pal)
+
+
+GENERATORS["sports_field"] = _sports_field

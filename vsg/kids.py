@@ -577,3 +577,18 @@ def ocean(rng, W, H, pal):
 
 
 GENERATORS = {"space": space, "dinos": dinos, "ocean": ocean}
+
+
+from . import iso as _iso      # noqa: E402  (loads iso2 through iso, avoiding a circular import)
+_i2 = _iso._i2
+_flat_ocean = GENERATORS["ocean"]
+
+
+def _ocean(rng, W, H, pal):
+    """Mostly the isometric reef cutaway now; the flat cartoon sea sometimes."""
+    if rng.random() < 0.7:
+        return _i2.reef(rng, W, H, pal, "ocean")
+    return _flat_ocean(rng, W, H, pal)
+
+
+GENERATORS["ocean"] = _ocean

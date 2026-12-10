@@ -2,7 +2,7 @@
 and chart sets. Text areas are shown as placeholder bars buyers replace."""
 import math
 
-from .core import Doc, Shape, Path, polygon, rect, rounded_rect, circle, arc, shade, mix, contrast, luminance
+from .core import Doc, Shape, Path, polygon, rect, rounded_rect, circle, arc, shade, mix, contrast, luminance, smooth_area, smooth_open
 from .params import get, S, items
 from . import icons
 
@@ -257,20 +257,43 @@ def draw_chart(doc, rng, kind, px, py, pw, phh, seq, card, ph, round_=True):
         series = 1 if kind == "line" else rng.randint(2, 3)
         npnt = rng.randint(6, 12)
         smooth = rng.random() < 0.5
-        base = []
+        if kind == "area":                          # a real stack: each band sits on the one below, fills follow the lines
+            bottom = py + phh
+            acc_h = [0.0] * npnt
+            layers = []
+            for k in range(series):
+                lvl = rng.uniform(0.12, 0.28)
+                th = []
+                for i in range(npnt):
+                    lvl = min(0.3, max(0.06, lvl + rng.uniform(-0.07, 0.07)))
+                    th.append(lvl)
+                top = [acc_h[i] + th[i] for i in range(npnt)]
+                layers.append((list(acc_h), top))
+                acc_h = top
+            peak = max(acc_h) or 1
+            fit = 0.92 / peak
+            X = [px + pw * i / (npnt - 1) for i in range(npnt)]
+            for k, (lo, hi) in enumerate(layers):
+                upper = [(X[i], bottom - phh * hi[i] * fit) for i in range(npnt)]
+                lower = [(X[i], bottom - phh * lo[i] * fit) for i in range(npnt)]
+                if smooth:
+                    fill = smooth_area(upper, (), lower[::-1]) if k else smooth_area(upper, [(px + pw, bottom), (px, bottom)])
+                else:
+                    fill = polygon(upper + (lower[::-1] if k else [(px + pw, bottom), (px, bottom)]))
+                add(fill, fill=mix(seq[k], card, 0.35 + 0.12 * k))
+            for k, (lo, hi) in enumerate(layers):
+                upper = [(X[i], bottom - phh * hi[i] * fit) for i in range(npnt)]
+                add(smooth_open(upper) if smooth else polygon(upper, closed=False), stroke=seq[k], width=phh * 0.014)
+            series = 0
         for k in range(series):
             lvl = rng.uniform(0.2, 0.7)
             pts = []
             for i in range(npnt):
                 lvl = min(0.95, max(0.05, lvl + rng.uniform(-0.2, 0.22)))
                 pts.append((px + pw * i / (npnt - 1), py + phh * (1 - lvl)))
-            if kind == "area":
-                pts = [(x, min(y, base[i][1] - phh * 0.04) if base else y) for i, (x, y) in enumerate(pts)]
-                below = base[::-1] if base else [(px + pw, py + phh), (px, py + phh)]
-                add(polygon(pts + below), fill=mix(seq[k], card, 0.35 + 0.15 * k))
-                base = pts
-            elif k == 0 and series == 1:
-                add(polygon(pts + [(px + pw, py + phh), (px, py + phh)]), fill=mix(seq[0], card, 0.7))
+            if k == 0 and series == 1:
+                add(polygon(pts + [(px + pw, py + phh), (px, py + phh)]) if not smooth else
+                    smooth_area(pts, [(px + pw, py + phh), (px, py + phh)]), fill=mix(seq[0], card, 0.7))
             line = _smooth(pts) if smooth else polygon(pts, closed=False)
             add(line, stroke=seq[k], width=phh * 0.018)
             if not smooth and kind == "line":

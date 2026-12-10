@@ -334,3 +334,6 @@ GENERATORS.update(_f5.GENERATORS)
 from . import finance6 as _f6      # noqa: E402  pattern cheat sheets, heatmap, depth chart, trader desk, bull vs bear
 STYLES.update(_f6.STYLES)
 GENERATORS.update(_f6.GENERATORS)
+from . import finance7 as _f7      # noqa: E402  stock charts on angled screens, 3D bar charts on a grid floor
+STYLES.update(_f7.STYLES)
+GENERATORS.update(_f7.GENERATORS)

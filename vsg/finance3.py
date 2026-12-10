@@ -265,7 +265,7 @@ def bank_building(rng, W, H, pal):
     raw = lambda u, v, z: ((u - v) * 0.87, (u + v) * 0.5 - z)
     pts = [raw(u, v, z) for u in (-2, 8) for v in (-2, 6) for z in (0, 7.6)]
     xs, ys = [q[0] for q in pts], [q[1] for q in pts]
-    s = min(pw / (max(xs) - min(xs)), ph / (max(ys) - min(ys))) * 0.98
+    s = min(pw / (max(xs) - min(xs)), ph / (max(ys) - min(ys))) * 0.8      # leave a margin all round
     cx = ax0 + pw * 0.5 - (max(xs) + min(xs)) * 0.5 * s
     cy = ay0 + ph * 0.5 - (max(ys) + min(ys)) * 0.5 * s
     iso = lambda u, v, z: (cx + (u - v) * s * 0.87, cy + (u + v) * s * 0.5 - z * s)

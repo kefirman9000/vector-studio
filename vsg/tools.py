@@ -201,3 +201,8 @@ def blueprint(rng, W, H, pal):
 
 
 GENERATORS = {"tools": tools, "construction": construction, "blueprint": blueprint}
+
+
+from . import iso as _iso      # noqa: E402  (loads iso2 through iso, avoiding a circular import)
+_i2 = _iso._i2
+GENERATORS["construction"] = lambda rng, W, H, pal: _i2.construction(rng, W, H, pal, "construction")

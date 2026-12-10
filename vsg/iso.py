@@ -1664,3 +1664,7 @@ GENERATORS = {"city": city, "house": house, "office": office, "server_room": ser
               "energy": energy, "phone_apps": phone_apps, "warehouse": warehouse, "cafe": cafe,
               "farm": farm, "hospital": hospital, "school": school, "icon_set": icon_set,
               "trading_desk": trading_desk, "crypto_mining": crypto_mining, "fintech_phone": fintech_phone, "cloud_network": cloud_network}
+
+from . import iso2 as _i2      # noqa: E402  track, courts, construction, beach, balloons, reef - with lighting
+STYLES.update(_i2.STYLES)
+GENERATORS.update(_i2.GENERATORS)

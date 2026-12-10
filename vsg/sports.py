@@ -191,3 +191,11 @@ def track(rng, W, H, pal):
 
 
 GENERATORS = {"balls": balls, "fitness": fitness, "track": track}
+
+
+from . import iso as _iso      # noqa: E402  (loads iso2 through iso, avoiding a circular import)
+_i2 = _iso._i2
+GENERATORS["track"] = lambda rng, W, H, pal: _i2.track(rng, W, H, pal, "track")
+
+from . import balls3d as _b3      # noqa: E402  shaded 3D sports balls
+GENERATORS["balls"] = _b3.balls

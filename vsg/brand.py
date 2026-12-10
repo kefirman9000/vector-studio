@@ -757,6 +757,7 @@ def certificate(rng, W, H, pal):
     for k in range(nl):
         lw_ = (W * (0.56 - 0.05 * k) if not portrait else W * (0.64 - 0.07 * k)) if k < nl - 1 else W * 0.3
         pen(rounded_rect(cx - lw_ / 2, y + k * step, lw_, th * 0.09, th * 0.045), fill=mix(ink, bg, 0.75))
+    text_bottom = y + (nl - 1) * step + th * 0.1
     # signatures and seal
     for side, lab in ((-1, "DATE"), (1, "SIGNATURE")):
         half = W * (0.09 if portrait else 0.11)
@@ -765,9 +766,16 @@ def certificate(rng, W, H, pal):
         pen.text(lab, sx, sy + th * 0.3, th * 0.17, mix(ink, bg, 0.3), W * 0.15, 1.3)
     seal_col = gold
     inner_bottom = H - m * (2.6 if style == "classic" else 1.0)
-    seal_y = min(sy - seal_r * 0.85, inner_bottom - s * 0.015 - seal_r * 1.4)     # ribbon tips stay inside the frame
+    top_ = text_bottom + s * 0.025                   # the seal fits between the last text line and the frame
+    bot_ = inner_bottom - s * 0.015
+    ribbons = True
+    seal_r = min(seal_r, (bot_ - top_) / 2.95)
+    if seal_r < s * 0.055:
+        ribbons = False
+        seal_r = min(s * 0.08, (bot_ - top_) / 2.05)
+    seal_y = max(top_ + seal_r, min(sy - seal_r * 0.15, bot_ - seal_r * (1.95 if ribbons else 1.0)))
     _rosette(pen, cx, seal_y, seal_r, seal_col, shade(seal_col, -0.3), mix(seal_col, "#FFFFFF", 0.5),
-             [rng.choice(["AWARD", "BEST", "WINNER", str(rng.randint(2025, 2027)), "1ST"])], ribbons=True,
+             [rng.choice(["AWARD", "BEST", "WINNER", str(rng.randint(2025, 2027)), "1ST"])], ribbons=ribbons,
              ink=shade(seal_col, -0.45))
     cn = _cols_txt([ink, gold])
     kt = kind.title()
@@ -867,3 +875,7 @@ STYLES = {"logo_marks": "Logo templates set", "monogram": "Monogram (initials)",
           "laurels": "Laurel wreaths"}
 GENERATORS = {"logo_marks": logo_marks, "monogram": monogram, "crest": crest, "vintage_emblems": vintage_emblems,
               "certificate": certificate, "award_badges": award_badges, "laurels": laurels}
+
+from . import awards as _aw      # noqa: E402  more certificate layouts, trophies, medals, winner emblems
+STYLES.update(_aw.STYLES)
+GENERATORS.update(_aw.GENERATORS)
