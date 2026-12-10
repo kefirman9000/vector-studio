@@ -168,3 +168,63 @@ GENERATORS = {"controllers": controllers, "pixels": pixels, "arcade": arcade}
 from . import iso as _iso3      # noqa: E402  isometric scenes for this category
 STYLES["iso_game_level"] = _iso3._i3.STYLES["iso_game_level"]
 GENERATORS["iso_game_level"] = _iso3._i3.game_level
+
+
+from . import gaming2 as _g2      # noqa: E402  arcade screens drawn with a real pixel font, five scene types
+GENERATORS["arcade"] = _g2.game_screen
+
+# more pixel sprites (9x9 or 8x8): . empty, 1 main, 2 shade, 3 light
+SPRITES.update({
+    "bomb": [".....2.3.", "....2....", "...111...", "..13111..", ".1311111.", ".1111112.", ".1111112.", "..11122..", "...222..."],
+    "crown": ["1...1...1", "11.111.11", "131131131", "111111111", "122222221", "111111111", "........."],
+    "apple": ["....2....", "...2.11..", "..111111.", ".13111112", ".11111112", ".11111112", "..111112.", "...1.12..", "........."],
+    "skull": ["..11111..", ".1311111.", "113111111", "1..1.1..1", "1..1.1..1", "111111111", ".1111111.", "..1.1.1..", "..1.1.1.."],
+    "bolt": ["....111", "...131.", "..131..", ".1111..", "...11..", "..12...", ".12....", ".2....."],
+    "chest": [".2222222.", "211111112", "213333312", "222212222", "211131112", "211111112", "222222222"],
+    "trophy": ["1.11111.1", "1.13111.1", ".1131111.", "..11111..", "...111...", "....1....", "...111...", "..22222.."],
+    "flag": ["1.......", "13333...", "1333333.", "1333333.", "13333...", "1.......", "1.......", "2......."],
+})
+SPRITE_COLORS.update({"bomb": "#37474F", "crown": "#FFC400", "apple": "#E53935", "skull": "#ECEFF1", "bolt": "#FFEA00",
+                      "chest": "#A1887F", "trophy": "#FFC400", "flag": "#7CB342"})
+_pixels_classic = pixels
+
+
+def _pixels(rng, W, H, pal):
+    """Pixel items scattered (the classic look), laid out as an RPG inventory, or a few big sprites."""
+    look = rng.choice(["scatter", "inventory", "big"])
+    if look == "scatter":
+        return _pixels_classic(rng, W, H, pal)
+    bg = rng.choice(["#1B1B2F", "#2D1B4E", "#0E2A3B", "#F5F0E1", "#E8F4FF", "#102A43", "#2B2D42"])
+    doc = Doc(W, H, bg)
+    s = min(W, H)
+    names = list(SPRITES)
+    rng.shuffle(names)
+    if look == "inventory":
+        cols = rng.choice([5, 6, 7])
+        rows = 3 if H < W else 5
+        cell = min(W * 0.86 / cols, H * 0.8 / rows)
+        x0, y0 = W / 2 - cols * cell / 2, H / 2 - rows * cell / 2
+        frame = mix("#FFFFFF", bg, 0.75) if luminance(bg) < 0.4 else shade(bg, -0.25)
+        doc.add("Panel", Shape(rect(x0 - cell * 0.15, y0 - cell * 0.15, cols * cell + cell * 0.3, rows * cell + cell * 0.3), fill=shade(bg, 0.08 if luminance(bg) < 0.4 else -0.05)))
+        for j in range(rows):
+            for i in range(cols):
+                x, y = x0 + i * cell, y0 + j * cell
+                doc.add("Panel", Shape(rect(x + cell * 0.06, y + cell * 0.06, cell * 0.88, cell * 0.88), fill=frame))
+                doc.add("Panel", Shape(rect(x + cell * 0.1, y + cell * 0.1, cell * 0.8, cell * 0.8), fill=bg))
+                if rng.random() < 0.8:
+                    nm = names[(i + j * cols) % len(names)]
+                    sprite(doc, nm, x + cell / 2, y + cell / 2, cell * 0.075)
+        subject = "Pixel Art RPG Inventory with Game Items"
+    else:
+        n = rng.choice([3, 4, 5])
+        px = min(W / n, H) * 0.085
+        for i in range(n):
+            x, y = W * (i + 0.5) / n, H * 0.5
+            doc.add("Shadow", Shape(rect(x - px * 4, y + px * 5.0, px * 8, px * 0.8), fill=shade(bg, -0.2) if luminance(bg) > 0.3 else shade(bg, 0.12)))
+            sprite(doc, names[i], x, y, px)
+        subject = "Big Pixel Art Game Items"
+    return doc, _info("pixels", subject, ["pixel art", "8 bit", "game items", names[0], names[1]],
+                      ["retro gaming", "arcade", "16 bit", "rpg", "old school", "pixelated"], ["#FF1744", "#FFC400"], bg)
+
+
+GENERATORS["pixels"] = _pixels
