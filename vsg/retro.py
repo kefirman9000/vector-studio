@@ -140,3 +140,7 @@ def loveletters(rng, W, H, pal):
 
 
 GENERATORS = {"groovy": groovy, "hearts": hearts, "loveletters": loveletters}
+
+from . import people2 as _p2      # noqa: E402  raised hands for charity and volunteering
+STYLES.update(_p2.STYLES)
+GENERATORS.update(_p2.GENERATORS)
