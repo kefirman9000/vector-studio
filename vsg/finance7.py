@@ -7,6 +7,22 @@ from .core import Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon
 from .finance import _info, _walk, _bright, _dark_bg
 
 UP_DOWN = [("#22C55E", "#EF4444"), ("#26A69A", "#EF5350"), ("#00C087", "#F6465D"), ("#16A34A", "#DC2626"), ("#10B981", "#F43F5E")]
+ALT_UP_DOWN = [("#3B82F6", "#F59E0B"), ("#2563EB", "#94A3B8"), ("#06B6D4", "#E11D48"), ("#8B5CF6", "#EC4899"), ("#0EA5E9", "#F97316"),
+               ("#60A5FA", "#1E3A8A"), ("#22D3EE", "#A78BFA"), ("#FACC15", "#64748B")]
+
+
+def updown(rng, pal):
+    """Colours for rising and falling candles: the classic green and red about half the time, otherwise blue and
+    orange, purple and pink and the like, or the palette's own colour against grey."""
+    r = rng.random()
+    if r < 0.5:
+        return rng.choice(UP_DOWN)
+    if r < 0.8 or not pal.colors:
+        return rng.choice(ALT_UP_DOWN)
+    c = max(pal.colors, key=lambda q: _sat(q) * (0.3 + luminance(q)))
+    return c, rng.choice(["#94A3B8", "#64748B", shade(c, -0.45), mix(c, "#FFFFFF", 0.55)])
+
+
 SPACE = [("#050816", "#0B1430"), ("#07060F", "#1A0F2E"), ("#04110F", "#0A2A26"), ("#0A0A0A", "#1B1B1F"), ("#060B14", "#13233F")]
 GLOW = ["#3B82F6", "#22D3EE", "#A855F7", "#10B981", "#F59E0B", "#EC4899"]
 
@@ -196,7 +212,7 @@ def _floor_grid(doc, cam, W, H, col, y_floor, z0, z1, x_span, n=24, lw=1.0, bg=N
 def screen_chart(rng, W, H, pal):
     """A stock chart seen at an angle: one big screen floating tilted in the dark, a row of layered glass panels,
     an open laptop on a desk, a phone lying on a table, or a hologram standing on a glowing grid floor."""
-    up, down = rng.choice(UP_DOWN)
+    up, down = updown(rng, pal)
     bg0, bg1, glow = _scene_colors(rng, pal)
     doc = Doc(W, H, bg0)
     s = min(W, H)
@@ -303,7 +319,7 @@ def chart_3d(rng, W, H, pal):
     if not dark:
         bg0, bg1 = mix(pal.bg, "#FFFFFF", 0.6) if luminance(pal.bg) > 0.5 else "#EEF2F7", "#FFFFFF"
         glow = _bright(pal, bg0, 1)[0]
-    up, down = rng.choice(UP_DOWN)
+    up, down = updown(rng, pal)
     doc = Doc(W, H, bg0)
     s = min(W, H)
     if dark:
@@ -365,7 +381,7 @@ def chart_3d(rng, W, H, pal):
 def candles_3d(rng, W, H, pal):
     """Candlesticks as 3D blocks standing in a row on a perspective grid, seen from the front at an angle or
     running away into the distance, with a glowing moving-average line over them."""
-    up, down = rng.choice(UP_DOWN)
+    up, down = updown(rng, pal)
     bg0, bg1, glow = _scene_colors(rng, pal)
     doc = Doc(W, H, bg0)
     s = min(W, H)

@@ -340,3 +340,6 @@ GENERATORS.update(_f7.GENERATORS)
 from . import finance8 as _f8      # noqa: E402  portfolio dashboard, contactless payment
 STYLES.update(_f8.STYLES)
 GENERATORS.update(_f8.GENERATORS)
+from . import finance9 as _f9      # noqa: E402  isometric growth and money, 3D crypto coins
+STYLES.update(_f9.STYLES)
+GENERATORS.update(_f9.GENERATORS)

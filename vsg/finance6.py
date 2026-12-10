@@ -409,7 +409,8 @@ def depth_chart(rng, W, H, pal):
 def trading_desk(rng, W, H, pal):
     """A trader's desk seen from the front: two to four monitors full of charts on a desk, with a keyboard, a mouse,
     a coffee mug and a plant, in a calm room."""
-    up, down = rng.choice(UP_DOWN)
+    from .finance7 import updown
+    up, down = updown(rng, pal)
     wall = rng.choice(["#E8EEF5", "#F3EDE4", "#E6F0EC", "#1E2433", "#2A2238", "#EEE7F5"])
     dark_room = luminance(wall) < 0.3
     desk = rng.choice(["#C49A6C", "#8B6B4E", "#E2D5C3", "#3B3F4A", "#F2F2F2"])
