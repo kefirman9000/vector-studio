@@ -56,25 +56,34 @@ class Ball:
         x, y, r = self.x, self.y, self.r
         self.add(Shape(ellipse(x + LIGHT[0] * r * 0.45, y + LIGHT[1] * r * 0.45, r * 0.22, r * 0.13, rot=-0.7), fill=mix("#FFFFFF", col, 1 - k)))
 
-    def curve(self, pts3, col, w, dark=0.55, cap="round", rim=0.02):
-        """Draw a closed or open curve given on the unit sphere; only the near side, darker away from the light."""
+    def curve(self, pts3, col, w, dark=0.55, cap="round", rim=0.0):
+        """Draw a curve given on the unit sphere: only the near side, as one unbroken stroke per visible run, cut
+        exactly where it goes round the edge, and darker the further it is from the light."""
         P = [self.R(p) for p in pts3]
-        seg = []
-        def flush():
-            if len(seg) >= 2:
-                mid = seg[len(seg) // 2]
-                c = mix(col, "#000000", dark * (1 - _lam(mid)) * 0.8)
-                self.add(Shape(smooth_open([self.xy(q) for q in seg]), stroke=c, width=w, cap=cap))
-        for q in P:
+        runs, cur = [], []
+        for i, q in enumerate(P):
             if q[2] > rim:
-                seg.append(q)
-                if len(seg) >= 8:
-                    flush()
-                    seg[:] = [seg[-1]]
-            else:
-                flush()
-                seg.clear()
-        flush()
+                if not cur and i > 0 and P[i - 1][2] <= rim:          # entering: start exactly on the edge
+                    a = P[i - 1]
+                    t = (rim - a[2]) / (q[2] - a[2])
+                    cur.append(_norm(tuple(a[k] + (q[k] - a[k]) * t for k in range(3))))
+                cur.append(q)
+            elif cur:
+                a = P[i - 1]
+                t = (rim - a[2]) / (q[2] - a[2])
+                cur.append(_norm(tuple(a[k] + (q[k] - a[k]) * t for k in range(3))))
+                runs.append(cur)
+                cur = []
+        if cur:
+            runs.append(cur)
+        if len(runs) > 1 and P[0][2] > rim and P[-1][2] > rim and math.dist(P[0], P[-1]) < 1e-6:
+            runs[0] = runs.pop() + runs[0][1:]                        # a closed curve that starts mid-run
+        for run in runs:
+            if len(run) < 2:
+                continue
+            lam = sum(_lam(q) for q in run) / len(run)
+            c = mix(col, "#000000", dark * (1 - lam) * 0.6)
+            self.add(Shape(smooth_open([self.xy(q) for q in run]), stroke=c, width=w, cap=cap))
 
     def patch(self, pts3, col):
         """A filled spherical polygon (drawn if its centre faces us), shaded by the light."""
@@ -113,8 +122,8 @@ def basketball(doc, x, y, r, rng, col=None):
     w = r * 0.045
     b.curve(_circle3((0, 0, 1), 0), line, w)
     b.curve(_circle3((1, 0, 0), 0), line, w)
-    b.curve(_circle3((0, 1, 0), 0.7), line, w)
-    b.curve(_circle3((0, 1, 0), -0.7), line, w)
+    b.curve(_circle3((1, 0, 0), 0.62), line, w)
+    b.curve(_circle3((1, 0, 0), -0.62), line, w)
     b.gloss(col, 0.3)
 
 

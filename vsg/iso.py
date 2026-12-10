@@ -1672,3 +1672,7 @@ GENERATORS.update(_i2.GENERATORS)
 from . import iso3 as _i3      # noqa: E402  christmas, camping, concert, playground, game level
 STYLES.update(_i3.STYLES)
 GENERATORS.update(_i3.GENERATORS)
+
+from . import iso4 as _i4      # noqa: E402  halloween, ski, harbour, moon base, laboratory
+STYLES.update(_i4.STYLES)
+GENERATORS.update(_i4.GENERATORS)

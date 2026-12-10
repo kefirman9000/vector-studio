@@ -361,5 +361,57 @@ def chart_3d(rng, W, H, pal):
                       [glow, lc], bg0, tech=True)
 
 
-STYLES = {"screen_chart": "Stock chart on an angled screen", "chart_3d": "3D bar chart on a grid floor"}
-GENERATORS = {"screen_chart": screen_chart, "chart_3d": chart_3d}
+def candles_3d(rng, W, H, pal):
+    """Candlesticks as 3D blocks standing in a row on a perspective grid, seen from the front at an angle or
+    running away into the distance, with a glowing moving-average line over them."""
+    up, down = rng.choice(UP_DOWN)
+    bg0, bg1, glow = _scene_colors(rng, pal)
+    doc = Doc(W, H, bg0)
+    s = min(W, H)
+    _space_bg(doc, rng, W, H, bg0, bg1, glow)
+    cam = Cam(W, H, rng.uniform(45, 58))
+    yf = rng.uniform(1.0, 1.3)
+    _floor_grid(doc, cam, W, H, mix(glow, bg0, 0.6), yf, 1.6, 18.0, 10.0, 22, s * 0.001, bg0)
+    n = rng.randint(16, 26)
+    layout = rng.choice(["across", "away"])
+    v = _walk(rng, n + 1, rng.choice([0.35, 0.25, -0.2]))
+    lo, hi = min(v) - 0.6, max(v) + 0.6
+    Y = lambda q: yf - 0.05 - (q - lo) / (hi - lo) * 2.2        # noqa: E731
+    bw = 0.22
+    items = []
+    for i in range(n):
+        if layout == "across":
+            x, z = -3.4 + 6.8 * i / (n - 1), 6.0 + 1.2 * math.sin(i / n * 2.5)
+        else:
+            x, z = -1.2 + 2.0 * i / (n - 1), 4.2 + 9.0 * i / (n - 1)
+        items.append((x, z, v[i], v[i + 1]))
+    pts_ma = []
+    for (x, z, o, c) in sorted(items, key=lambda t: -t[1]):
+        col = up if c >= o else down
+        hh, ll = max(o, c) + abs(rng.gauss(0, 0.4)), min(o, c) - abs(rng.gauss(0, 0.4))
+        P = cam.p
+        doc.add("Candles", Shape(Path().M(*P(x, Y(hh), z)).L(*P(x, Y(ll), z)), stroke=shade(col, -0.2), width=s * 0.004 * 6 / z))
+        y0, y1 = Y(max(o, c)), Y(min(o, c))
+        if y1 - y0 < 0.04:
+            y1 = y0 + 0.04
+        x0, x1, z0, z1 = x - bw / 2, x + bw / 2, z - bw / 2, z + bw / 2
+        front = [P(x0, y0, z0), P(x1, y0, z0), P(x1, y1, z0), P(x0, y1, z0)]
+        sx = x1 if x < 0 else x0
+        side = [P(sx, y0, z0), P(sx, y0, z1), P(sx, y1, z1), P(sx, y1, z0)]
+        top = [P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1)]
+        doc.add("Candles", Shape(polygon(side), fill=shade(col, -0.35)))
+        doc.add("Candles", Shape(polygon(front), fill=col))
+        doc.add("Candles", Shape(polygon(top), fill=mix(col, "#FFFFFF", 0.35)))
+    k = 4
+    for i, (x, z, o, c) in enumerate(items):
+        seg = v[max(0, i - k):i + 2]
+        pts_ma.append(cam.p(x, Y(sum(seg) / len(seg)), z - 0.2))
+    doc.add("Trend", Shape(smooth_open(pts_ma), stroke=mix(glow, bg0, 0.6), width=s * 0.01, cap="round"))
+    doc.add("Trend", Shape(smooth_open(pts_ma), stroke=glow, width=s * 0.004, cap="round"))
+    return doc, _info("candles_3d", "3D Candlestick Chart on Perspective Grid", ["3d candlestick chart", "candlesticks", "perspective grid",
+                      "moving average", "stock chart"], ["stock market", "trading", "investing", "crypto", "forex", "finance", "technology", "data"],
+                      [up, glow], bg0, tech=True)
+
+
+STYLES = {"candles_3d": "3D candlesticks on a grid floor", "screen_chart": "Stock chart on an angled screen", "chart_3d": "3D bar chart on a grid floor"}
+GENERATORS = {"candles_3d": candles_3d, "screen_chart": screen_chart, "chart_3d": chart_3d}
