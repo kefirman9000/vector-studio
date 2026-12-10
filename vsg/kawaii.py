@@ -170,3 +170,34 @@ def tossed(rng, W, H, pal):
 
 
 GENERATORS = {"emotions": emotions, "tossed": tossed}
+
+
+from . import kawaii2 as _k2      # noqa: E402  animals, food, sky and garden characters
+STYLES.update(_k2.STYLES)
+GENERATORS.update(_k2.GENERATORS)
+_emotions_classic = emotions
+
+
+def _emotions(rng, W, H, pal):
+    """Emotion sets now use any character: the original shapes, or an animal, food or sky friend."""
+    if rng.random() < 0.4:
+        return _emotions_classic(rng, W, H, pal)
+    fn = rng.choice(_k2.ALL_BODIES)
+    global body
+    orig = body
+    def one(doc, L, kind, x, y, s, col):
+        return fn(doc, L, x, y, s, col)
+    body = one
+    try:
+        doc, info = _emotions_classic(rng, W, H, pal)
+    finally:
+        body = orig
+    nm = fn.__name__.replace("_", " ").title()
+    info["subject"] = f"Kawaii {nm} Character Emotions Set"
+    info["motifs"] = ["kawaii", "emotions", "emoticons", f"cute {nm.lower()}", "facial expressions"]
+    return doc, info
+
+
+GENERATORS["emotions"] = _emotions
+_tossed_classic = tossed
+GENERATORS["tossed"] = lambda rng, W, H, pal: (_tossed_classic if rng.random() < 0.35 else _k2.themed_tossed)(rng, W, H, pal)
