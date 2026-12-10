@@ -15,6 +15,18 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.38.0
+- **Stock charts at an angle** (Finance & business): a trading screen floating tilted in space, layered glass screens, an open laptop, a phone lying on a table and a hologram over a grid floor, all in true perspective; **3D bar charts** on a perspective floor; an **investment portfolio dashboard**; **contactless payment** with a card or phone on a terminal. Stacked area charts in dashboards now stack properly and follow their smooth lines.
+- **Certificates and awards**: certificate templates in six new layouts (corner ribbons, waves, side band, header band, ornate frame, geometric shards) coloured from the palette; **trophy sets** and podiums, **medals on striped ribbons**, and **winner emblems**. The award seal now fits the space between the text and the frame on every certificate.
+- **Isometric scenes with lighting** (day, golden hour, sunset, dusk, night, dawn): running track stadium, soccer, football, basketball, tennis and baseball venues, a construction site, a tropical beach, **hot air balloons** shaded from the light, a coral reef cutaway with fish, a **Christmas house in the snow**, a camp site, a concert stage, a playground and a video game level. The old flat track, construction, beach, balloon and sea scenes now use these, and Sports fields mostly do.
+- **Sports balls** are drawn as real shaded spheres (the seams turn with the ball): soccer, basketball, tennis, baseball, volleyball, golf, bowling and american football, scattered, in a row or in a pile.
+- **Video games**: arcade screens now use a real **pixel font** with 3D, shadow or outline titles over five scenes (neon grid, pixel sunset, CRT TV, game level HUD, pixel space); more pixel items, an RPG inventory and big sprite layouts.
+- **Kawaii**: animals, food, sky and garden characters (cats, bears, bunnies, donuts, sushi, boba, planets, mushrooms...), themed doodles and emotion sets for each.
+- **Blend-line waves**: twisted ribbons, crossing ribbons, vertical and diagonal sweeps, distorted rings, wire mesh and dotted lines (Tech & digital and Modern abstract).
+- **Science**: a periodic table of the elements, atom models, the solar system, and formula chalkboards, blueprints and notebook pages. **Tech**: a data centre aisle in perspective and fibre optic strands.
+- **Colour choices now matter everywhere**: designs that used their own fixed colours (certificates, posters, cards, planners, worksheets, kawaii, many abstract styles) are turned toward the palette you pick or re-roll; designs whose colours mean something (maps, food, trading up/down colours) keep theirs.
+- The bank building sits centred with room around it. The circuit brain was removed.
+
 ## New in 1.37.3
 - **Wood grain backgrounds removed** from Textures (marble and speckled stone stay). A saved selection that still names wood simply skips it.
 

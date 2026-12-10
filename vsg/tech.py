@@ -486,3 +486,7 @@ def _datawave(rng, W, H, pal):
 
 
 GENERATORS["datawave"] = _datawave
+
+from . import tech3 as _t3      # noqa: E402  data centre aisle, fibre optics
+STYLES.update(_t3.STYLES)
+GENERATORS.update(_t3.GENERATORS)

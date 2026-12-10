@@ -337,3 +337,6 @@ GENERATORS.update(_f6.GENERATORS)
 from . import finance7 as _f7      # noqa: E402  stock charts on angled screens, 3D bar charts on a grid floor
 STYLES.update(_f7.STYLES)
 GENERATORS.update(_f7.GENERATORS)
+from . import finance8 as _f8      # noqa: E402  portfolio dashboard, contactless payment
+STYLES.update(_f8.STYLES)
+GENERATORS.update(_f8.GENERATORS)
