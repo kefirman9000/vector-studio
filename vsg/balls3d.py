@@ -122,8 +122,14 @@ def basketball(doc, x, y, r, rng, col=None):
     w = r * 0.045
     b.curve(_circle3((0, 0, 1), 0), line, w)
     b.curve(_circle3((1, 0, 0), 0), line, w)
-    b.curve(_circle3((1, 0, 0), 0.62), line, w)
-    b.curve(_circle3((1, 0, 0), -0.62), line, w)
+    for side in (-1, 1):            # the two curved seams: like a baseball seam, farthest out where they cross the
+        pts = []                    # middle line and bending in toward the vertical seam near the top and bottom
+        for k in range(97):
+            t = math.tau * k / 96
+            off = 0.6 + 0.14 * math.cos(2 * t)
+            rr = math.sqrt(1 - off * off)
+            pts.append((side * off, rr * math.sin(t), rr * math.cos(t)))
+        b.curve(pts, line, w)
     b.gloss(col, 0.3)
 
 
