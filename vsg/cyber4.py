@@ -10,113 +10,325 @@ from .core import Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon
 from . import fonts as _F
 from .cyber3 import _put, _glyph, _radial
 
-# --------------------------------------------------------------------- flags (only plain striped / disc designs)
-BLACK = "#4B4B4B"   # black stripes show as dark grey code on the black background
-FLAGS = [
-    ("Germany", "h", [BLACK, "#DD0000", "#FFCE00"]), ("Russia", "h", ["#FFFFFF", "#1C57D8", "#E0322A"]),
-    ("Netherlands", "h", ["#E0283A", "#FFFFFF", "#2F5FC0"]), ("Hungary", "h", ["#E0384A", "#FFFFFF", "#4F9A5E"]),
-    ("Austria", "h", ["#E8303F", "#FFFFFF", "#E8303F"]), ("Bulgaria", "h", ["#FFFFFF", "#11B07E", "#E8382A"]),
-    ("Estonia", "h", ["#2A8BE8", BLACK, "#FFFFFF"]), ("Lithuania", "h", ["#FDB913", "#139A5E", "#E0383E"]),
-    ("Ukraine", "h", ["#1E6FE0", "#FFD700"]), ("Poland", "h", ["#FFFFFF", "#E8203F"]),
-    ("Indonesia", "h", ["#E8303A", "#FFFFFF"]), ("Yemen", "h", ["#E8303A", "#FFFFFF", BLACK]),
-    ("Sierra Leone", "h", ["#2BC060", "#FFFFFF", "#2A7BE0"]), ("Gabon", "h", ["#1FB060", "#FCD116", "#2A6FE0"]),
-    ("France", "v", ["#2A63D8", "#FFFFFF", "#EF4135"]), ("Italy", "v", ["#12A850", "#FFFFFF", "#E0313E"]),
-    ("Ireland", "v", ["#1FB070", "#FFFFFF", "#FF8A3E"]), ("Belgium", "v", [BLACK, "#FDDA24", "#EF3340"]),
-    ("Romania", "v", ["#2A55C8", "#FCD116", "#E0283A"]), ("Nigeria", "v", ["#12A860", "#FFFFFF", "#12A860"]),
-    ("Mali", "v", ["#1BBF6A", "#FCD116", "#E8283A"]), ("Peru", "v", ["#E8283A", "#FFFFFF", "#E8283A"]),
-    ("Japan", "disc", ["#FFFFFF", "#E8243A"]), ("Bangladesh", "disc", ["#12A060", "#F0384A"]),
-    ("Palau", "disc", ["#2AA8F0", "#FFDE00"]), ("Laos", "laos", ["#E8283A", "#2A50C8", "#FFFFFF"]),
-]
+# ---------------------------------------------------------------- flags (geometry in pixels of the whole canvas)
+BLACK = "#4B4B4B"   # black parts show as dark grey code on the black background
+RED, WHITE, BLUE, GREEN, YEL = "#E8283A", "#FFFFFF", "#2A5FD8", "#14A85A", "#FFD21F"
 
 
-def _flag_color(kind, cols, x, y):
-    """Colour of the flag at (x, y) in 0..1 (3:2 proportions stretched over the canvas)."""
-    if kind == "h":
-        return cols[min(len(cols) - 1, int(y * len(cols)))]
-    if kind == "v":
-        return cols[min(len(cols) - 1, int(x * len(cols)))]
-    if kind == "laos":
-        if y < 0.25 or y >= 0.75:
-            return cols[0]
-        return cols[2] if math.hypot((x - 0.5) * 1.6, y - 0.5) < 0.2 else cols[1]
-    dx = (x - (0.45 if cols[0] == "#12A060" else 0.5)) * 1.6
-    return cols[1] if math.hypot(dx, y - 0.5) < 0.27 else cols[0]
+def _starp(cx, cy, r, rot=-math.pi / 2, k=0.382):
+    return [(cx + (r if i % 2 == 0 else r * k) * math.cos(rot + i * math.pi / 5),
+             cy + (r if i % 2 == 0 else r * k) * math.sin(rot + i * math.pi / 5)) for i in range(10)]
+
+
+def _pip(x, y, pts):
+    inside = False
+    j = len(pts) - 1
+    for i in range(len(pts)):
+        xi, yi = pts[i]
+        xj, yj = pts[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / ((yj - yi) or 1e-9) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def _hstripes(cols, weights=None):
+    w = weights or [1] * len(cols)
+    tot = sum(w)
+    edges = [sum(w[:i + 1]) / tot for i in range(len(w))]
+    return lambda x, y, W, H: cols[next(i for i, e in enumerate(edges) if y / H <= e + 1e-9) if y < H else -1]
+
+
+def _vstripes(cols):
+    return lambda x, y, W, H: cols[min(len(cols) - 1, max(0, int(x / W * len(cols))))]
+
+
+def _flag(name, W, H):
+    """(colour at a point, emblem overlays [(points, colour)]) for a flag stretched over the canvas."""
+    over = []
+    if name in FLAGS_H:
+        cols, wts = FLAGS_H[name]
+        return _hstripes(cols, wts), over
+    if name in FLAGS_V:
+        return _vstripes(FLAGS_V[name]), over
+    if name in NORDIC:
+        field, cross, inner = NORDIC[name]
+        def f(x, y, W, H, field=field, cross=cross, inner=inner):
+            cx_, t = W * 0.36, H * 0.17
+            dx, dy = abs(x - cx_), abs(y - H / 2)
+            if inner and (dx < t * 0.45 or dy < t * 0.45):
+                return inner
+            return cross if (dx < t or dy < t) else field
+        return f, over
+    if name == "Switzerland":
+        def f(x, y, W, H):
+            dx, dy = abs(x - W / 2), abs(y - H / 2)
+            a, b = H * 0.1, H * 0.31
+            return WHITE if (dx < a and dy < b) or (dy < a and dx < b) else RED
+        return f, over
+    if name == "United Kingdom":
+        L = math.hypot(W, H)
+        def f(x, y, W, H):
+            dx, dy = abs(x - W / 2), abs(y - H / 2)
+            if dx < H * 0.067 or dy < H * 0.067:
+                return RED
+            if dx < H * 0.11 or dy < H * 0.11:
+                return WHITE
+            d1 = abs(y * W - x * H) / L
+            d2 = abs((H - y) * W - x * H) / L
+            if min(d1, d2) < H * 0.035:
+                return RED
+            if min(d1, d2) < H * 0.09:
+                return WHITE
+            return "#1F3FA8"
+        return f, over
+    if name == "United States":
+        cw, ch = W * 0.4, H * 7 / 13
+        def f(x, y, W, H):
+            if x < cw and y < ch:
+                return "#2A47B8"
+            return RED if int(y / H * 13) % 2 == 0 else WHITE
+        for r in range(9):
+            n = 6 if r % 2 == 0 else 5
+            for c in range(n):
+                sx = cw * (c * 2 + (1 if r % 2 == 0 else 2)) / 12
+                sy = ch * (r + 1) / 10
+                over.append((_starp(sx, sy, ch * 0.036), WHITE))
+        return f, over
+    if name == "Greece":
+        cs = H * 5 / 9
+        def f(x, y, W, H):
+            if x < cs and y < cs:
+                t = H / 18
+                return WHITE if abs(x - cs / 2) < t or abs(y - cs / 2) < t else "#1E5FC8"
+            return "#1E5FC8" if int(y / H * 9) % 2 == 0 else WHITE
+        return f, over
+    if name == "Czech Republic":
+        def f(x, y, W, H):
+            if x < W * 0.5 * (1 - abs(y - H / 2) / (H / 2)):
+                return "#2A55C8"
+            return WHITE if y < H / 2 else RED
+        return f, over
+    if name in ("China", "Vietnam"):
+        if name == "China":
+            big = _starp(W * 0.2, H * 0.3, H * 0.17)
+            small = [_starp(W * 0.2 + H * dx, H * 0.3 + H * dy, H * 0.06, math.atan2(-dy, -dx)) for dx, dy in
+                     ((0.33, -0.17), (0.4, -0.05), (0.4, 0.1), (0.33, 0.22))]
+            stars = [big] + small
+        else:
+            stars = [_starp(W / 2, H / 2, H * 0.3)]
+        def f(x, y, W, H, stars=stars):
+            return YEL if any(_pip(x, y, s) for s in stars) else RED
+        over += [(s, YEL) for s in stars]
+        return f, over
+    if name == "Turkey":
+        cx_, cy_ = W * 0.36, H / 2
+        st = _starp(W * 0.36 + H * 0.33, H / 2, H * 0.12, 0)
+        def f(x, y, W, H):
+            if math.hypot(x - cx_, y - cy_) < H * 0.25 and math.hypot(x - cx_ - H * 0.065, y - cy_) > H * 0.2:
+                return WHITE
+            return WHITE if _pip(x, y, st) else RED
+        R1, R2, d = H * 0.25, H * 0.2, H * 0.065
+        a1, a2 = math.radians(36.2), math.radians(47.2)
+        cres = [(cx_ + R1 * math.cos(a1 + (math.tau - 2 * a1) * k / 40), cy_ + R1 * math.sin(a1 + (math.tau - 2 * a1) * k / 40)) for k in range(41)]
+        cres += [(cx_ + d + R2 * math.cos(-a2 - (math.tau - 2 * a2) * k / 40), cy_ + R2 * math.sin(-a2 - (math.tau - 2 * a2) * k / 40)) for k in range(41)]
+        over += [(st, WHITE), (cres, WHITE)]
+        return f, over
+    if name == "India":
+        base = _hstripes(["#FF9933", WHITE, "#138808"])
+        def f(x, y, W, H):
+            d = math.hypot(x - W / 2, y - H / 2)
+            if H * 0.11 < d < H * 0.135 or d < H * 0.025:
+                return "#2050C0"
+            return base(x, y, W, H)
+        ring = [(W / 2 + H * 0.123 * math.cos(a * math.tau / 48), H / 2 + H * 0.123 * math.sin(a * math.tau / 48)) for a in range(48)]
+        over.append((ring, "#3A70E0"))
+        for k in range(24):
+            a = k * math.tau / 24
+            over.append(([(W / 2, H / 2), (W / 2 + H * 0.11 * math.cos(a), H / 2 + H * 0.11 * math.sin(a))], "#3A70E0"))
+        return f, over
+    if name == "Brazil":
+        def f(x, y, W, H):
+            d = math.hypot(x - W / 2, y - H / 2)
+            if d < H * 0.25:
+                band = math.hypot(x - W / 2 + H * 0.06, y - H / 2 + H * 0.55)
+                return WHITE if H * 0.62 < band < H * 0.68 else "#2A3FA8"
+            if abs(x - W / 2) / (W * 0.42) + abs(y - H / 2) / (H * 0.4) < 1:
+                return YEL
+            return "#12A050"
+        return f, over
+    if name in DISCS:
+        field, disc, off = DISCS[name]
+        def f(x, y, W, H, field=field, disc=disc, off=off):
+            return disc if math.hypot(x - W * off, y - H / 2) < H * 0.3 else field
+        return f, over
+    raise KeyError(name)
+
+
+FLAGS_H = {"Germany": ([BLACK, "#DD0000", "#FFCE00"], None), "Russia": ([WHITE, "#1C57D8", RED], None),
+           "Netherlands": ([RED, WHITE, "#2F5FC0"], None), "Hungary": ([RED, WHITE, "#4F9A5E"], None),
+           "Austria": ([RED, WHITE, RED], None), "Bulgaria": ([WHITE, "#11B07E", RED], None),
+           "Estonia": (["#2A8BE8", BLACK, WHITE], None), "Lithuania": (["#FDB913", "#139A5E", RED], None),
+           "Ukraine": (["#1E6FE0", "#FFD700"], None), "Poland": ([WHITE, "#E8203F"], None),
+           "Indonesia": ([RED, WHITE], None), "Colombia": (["#FCD116", "#2A4FC0", RED], [2, 1, 1]),
+           "Argentina": (["#74ACDF", WHITE, "#74ACDF"], None), "Thailand": ([RED, WHITE, "#2A3FA8", WHITE, RED], [1, 1, 2, 1, 1]),
+           "Yemen": ([RED, WHITE, BLACK], None), "Sierra Leone": (["#2BC060", WHITE, "#2A7BE0"], None)}
+FLAGS_V = {"France": ["#2A63D8", WHITE, "#EF4135"], "Italy": ["#12A850", WHITE, "#E0313E"],
+           "Ireland": ["#1FB070", WHITE, "#FF8A3E"], "Belgium": [BLACK, "#FDDA24", "#EF3340"],
+           "Romania": ["#2A55C8", "#FCD116", "#E0283A"], "Nigeria": ["#12A860", WHITE, "#12A860"],
+           "Mali": ["#1BBF6A", "#FCD116", RED], "Peru": [RED, WHITE, RED]}
+NORDIC = {"Sweden": ("#1E6FD0", "#FECC00", None), "Finland": (WHITE, "#1E4FB8", None), "Denmark": (RED, WHITE, None),
+          "Norway": (RED, WHITE, "#1E3F98"), "Iceland": ("#1E4FB8", WHITE, RED)}
+DISCS = {"Japan": (WHITE, "#E8243A", 0.5), "Bangladesh": ("#12A060", "#F0384A", 0.45), "Palau": ("#2AA8F0", "#FFDE00", 0.45)}
+FLAG_NAMES = (list(FLAGS_H) + list(FLAGS_V) + list(NORDIC) + ["Switzerland", "United Kingdom", "United States", "Greece",
+              "Czech Republic", "China", "Vietnam", "Turkey", "India", "Brazil"] + list(DISCS))
+POPULAR = ["United States", "United Kingdom", "China", "Germany", "France", "Russia", "Ukraine", "India", "Japan", "Brazil",
+           "Italy", "Turkey"]
 
 
 def flag_code(rng, W, H, pal):
-    name, kind, cols = rng.choice(FLAGS)
+    name = rng.choice(POPULAR) if rng.random() < 0.45 else rng.choice(FLAG_NAMES)
+    colf, over = _flag(name, W, H)
     bg = rng.choice(["#000000", "#03040A", "#050505"])
     doc = Doc(W, H, bg)
     s = min(W, H)
-    tilt = rng.choice([0, 0, 0, -0.06, 0.06])
-    look = rng.choice(["rows", "rows", "rain"])
-    # faint flag behind the code so it still reads as the flag where the code is sparse
-    step = s * 0.02
-    for j in range(int(H / step) + 1):
-        for i in range(int(W / step) + 1):
-            x, y = i * step, j * step
-            c = _flag_color(kind, cols, x / W, y / H)
-            if i == 0 or c != prev:
-                if i:
-                    doc.add("Flag", Shape(rect(x0, y, x - x0, step + 0.5), fill=mix(bg, prev, 0.07)))
-                x0, prev = x, c
-        doc.add("Flag", Shape(rect(x0, j * step, W - x0 + step, step + 0.5), fill=mix(bg, prev, 0.07)))
+    look = rng.choice(["rows", "rows", "wave", "wave", "dissolve", "rain"])
+    amp = s * rng.uniform(0.035, 0.06) if look == "wave" else 0.0
+    lam = W * rng.uniform(0.55, 0.9)
+    ph = rng.uniform(0, math.tau)
+    fade_side = rng.choice([-1, 1])
 
-    def put_row(layer, y, size, bright, soft, x_from, x_to, ang=0.0):
-        x = x_from
-        adv = size * 0.68
-        while x < x_to:
-            fx, fy = x / W, (y + (x - W / 2) * math.tan(ang)) / H
-            if 0 <= fy <= 1 and -0.05 <= fx <= 1.05:
-                c = _flag_color(kind, cols, min(0.999, max(0, fx)), min(0.999, fy))
-                col = mix(bg, c, bright * rng.uniform(0.8, 1.0))
-                ch = "1" if rng.random() < 0.55 else "0"
-                yy = y + (x - W / 2) * math.tan(ang)
-                if soft:                                    # out of focus: a fat, dim, rounded digit
-                    for g in _glyph(ch, "montserrat_bold"):
-                        k = size / 100
-                        p = g.path.map(lambda px, py: (x + px * k * 0.9, yy + py * k))
-                        doc.add(layer, Shape(p, fill=col, stroke=col, width=size * soft, evenodd=g.evenodd))
-                else:
-                    _put(doc, layer, ch, x, yy, size, ang, col, key=rng.choice(["montserrat_bold"]), sx=0.9)
-            x += adv
-    if look == "rows":
-        # back: big blurred digits; middle: medium rows; front: small crisp rows, some full width, some partial
-        for layer, n, (lo, hi), bright, soft in (("Back", 16, (0.07, 0.11), 0.38, 0.16), ("Middle", 26, (0.03, 0.05), 0.6, 0.05),
-                                                  ("Front", 30, (0.018, 0.03), 1.0, 0)):
-            for _ in range(n):
-                y = rng.uniform(-0.02, 1.02) * H
-                size = s * rng.uniform(lo, hi)
-                a = rng.uniform(-0.1, 0.7) * W
-                b = a + rng.uniform(0.25, 1.0) * W
-                put_row(layer, y, size, bright, soft, a, b, tilt)
+    def wave(x, y):
+        """Where flag point (x, y) lands, the slope there and how lit it is."""
+        if not amp:
+            return x, y, 0.0, 1.0
+        k = 0.35 + 0.65 * x / W                                  # the free end waves more
+        a = math.tau * x / lam + ph
+        return x, y + amp * k * math.sin(a), math.atan(amp * k * math.tau / lam * math.cos(a)), 0.72 + 0.28 * math.sin(a + 0.9)
+
+    def lit(x, y):
+        """Overall brightness: a soft vignette, and for 'dissolve' a fade to one side."""
+        v = 1.0 - 0.35 * (math.hypot((x - W / 2) / W, (y - H / 2) / H) * 1.6) ** 2
+        if look == "dissolve":
+            t = x / W if fade_side > 0 else 1 - x / W
+            v *= max(0.0, min(1.0, 1.25 - t * 1.1))
+        return max(0.0, v)
+
+    def edge(x, y, d):
+        """True near a border between two colours: left dark, so stripes and emblems read clearly."""
+        c = colf(x, y, W, H)
+        return any(colf(min(W - 1, max(0, x + ax)), min(H - 1, max(0, y + ay)), W, H) != c
+                   for ax, ay in ((0, -d), (0, d), (-d, 0), (d, 0)))
+
+    def glyph(layer, ch, x, y, size, col, soft, ang):
+        X, Y, slope, light = wave(x, y)
+        col = mix(bg, col, light)
+        if soft:
+            k = size / 100
+            ca, sa = math.cos(ang + slope), math.sin(ang + slope)
+            for g in _glyph(ch):
+                p = g.path.map(lambda px, py: (X + (px * 0.9 * ca - py * sa) * k, Y + (px * 0.9 * sa + py * ca) * k))
+                doc.add(layer, Shape(p, fill=col, stroke=col, width=size * soft, evenodd=g.evenodd))
+        else:
+            _put(doc, layer, ch, X, Y, size, ang + slope, col, sx=0.9)
+
+    # a faint flag behind the code (and dim emblem fills) so thin crosses and small emblems still read
+    st = s * 0.012
+    for j in range(int(H / st) + 1):
+        y0_, y1_ = j * st, min(H, (j + 1) * st + 0.5)
+        x = 0.0
+        while x < W:
+            c = colf(x, (y0_ + y1_) / 2, W, H)
+            x1 = x
+            while x1 < W and x1 - x < W / 30 and colf(min(W - 1, x1), (y0_ + y1_) / 2, W, H) == c:
+                x1 += st
+            x1 = min(W, x1)
+            q = [wave(x, y0_)[:2], wave((x + x1) / 2, y0_)[:2], wave(x1, y0_)[:2], wave(x1, y1_)[:2], wave((x + x1) / 2, y1_)[:2], wave(x, y1_)[:2]]
+            doc.add("Flag", Shape(polygon(q), fill=mix(bg, c, 0.09 * lit((x + x1) / 2, y0_) * wave(x, y0_)[3])))
+            x = x1
+    for pts, c in over:
+        if len(pts) > 2 and not (c == WHITE and name == "United States"):
+            doc.add("Emblem fill", Shape(polygon([wave(x, y)[:2] for x, y in pts]), fill=mix(bg, c, 0.4 * lit(*pts[0]))))
+    if look != "rain":
+        base = s * rng.uniform(0.02, 0.026)
+        # back: big soft blurred digits in long runs
+        for _ in range(int(18 * H / s) + 10):
+            y = rng.uniform(0, H)
+            size = base * rng.uniform(2.6, 4.2)
+            x = rng.uniform(-0.2, 0.8) * W
+            x1 = x + rng.uniform(0.2, 0.7) * W
+            while x < x1:
+                if 0 <= x < W and rng.random() < 0.9:
+                    c = colf(x, y, W, H)
+                    glyph("Back", "1" if rng.random() < 0.55 else "0", x, y, size, mix(bg, c, 0.34 * lit(x, y)), 0.16, 0)
+                x += size * 0.66
+        # front: a tidy grid of rows, broken into runs, sizes varying a little per row; gaps at colour edges
+        y = base * 0.7
+        row = 0
+        while y < H + base:
+            size = base * rng.choice([0.8, 1.0, 1.0, 1.0, 1.35, 1.7])
+            x = rng.uniform(-size, size)
+            on = rng.random() < 0.85
+            run = rng.randint(4, 40)
+            bright_row = rng.uniform(0.75, 1.0)
+            while x < W + size:
+                run -= 1
+                if run <= 0:
+                    on = rng.random() < (0.85 if on else 0.7)
+                    run = rng.randint(3, 40) if on else rng.randint(1, 8)
+                if on and 0 <= x < W and 0 <= y < H and not edge(x, y, size * 0.42):
+                    lv = lit(x, y)
+                    if look == "dissolve" and rng.random() > lv * 1.3:
+                        x += size * 0.68
+                        continue
+                    c = colf(x, y, W, H)
+                    hot = rng.random() < 0.03
+                    col = mix(bg, mix(c, "#FFFFFF", 0.55 if hot else 0.0), lv * bright_row * rng.uniform(0.85, 1.0))
+                    glyph("Front" if size < base * 1.5 else "Middle", "1" if rng.random() < 0.55 else "0", x, y, size, col, 0, 0)
+                x += size * 0.68
+            y += size * 1.18
+            row += 1
+        if look == "dissolve":                                   # loose digits drifting off the fading side
+            for _ in range(120):
+                t = rng.random() ** 0.6
+                x = W * (t if fade_side > 0 else 1 - t)
+                y = rng.uniform(0, H)
+                c = colf(min(W - 1, x), y, W, H)
+                glyph("Drift", "1" if rng.random() < 0.5 else "0", x, y, base * rng.uniform(0.6, 1.3), mix(bg, c, rng.uniform(0.3, 0.9)), 0, 0)
     else:
-        # digital rain: vertical columns of digits, heads brighter
-        for layer, n, (lo, hi), bright, soft in (("Back", 30, (0.06, 0.09), 0.35, 0.16), ("Front", 95, (0.018, 0.03), 1.0, 0)):
-            for _ in range(n):
-                x = rng.uniform(0, 1) * W
-                size = s * rng.uniform(lo, hi)
-                y = rng.uniform(-0.3, 0.6) * H
-                L = rng.randint(6, 26)
+        base = s * rng.uniform(0.018, 0.024)
+        cols_ = int(W / (base * 0.8))
+        for i in range(cols_):
+            x = (i + 0.5) * W / cols_
+            for _ in range(rng.randint(2, 4)):
+                size = base * rng.choice([1, 1, 1, 1.4, 2.6])
+                soft = 0.16 if size > base * 2 else 0
+                y0 = rng.uniform(-0.3, 1.0) * H
+                L = rng.randint(6, 30)
                 for k in range(L):
-                    yy = y + k * size * 1.15
-                    if 0 <= yy <= H:
-                        f = (k + 1) / L
-                        c = _flag_color(kind, cols, min(0.999, x / W), min(0.999, yy / H))
-                        col = mix(bg, mix(c, "#FFFFFF", 0.35 if k == L - 1 else 0), bright * (0.35 + 0.65 * f))
-                        ch = "1" if rng.random() < 0.55 else "0"
-                        if soft:
-                            for g in _glyph(ch):
-                                kk = size / 100
-                                doc.add(layer, Shape(g.path.map(lambda px, py: (x + px * kk * 0.9, yy + py * kk)), fill=col,
-                                                     stroke=col, width=size * soft, evenodd=g.evenodd))
-                        else:
-                            _put(doc, layer, ch, x, yy, size, 0, col, sx=0.9)
+                    yy = y0 + k * size * 1.12
+                    if 0 <= yy < H and not edge(x, yy, size * 0.4):
+                        f_ = (k + 1) / L
+                        c = colf(x, yy, W, H)
+                        col = mix(bg, mix(c, "#FFFFFF", 0.6 if k == L - 1 else 0), (0.35 if soft else 1.0) * (0.3 + 0.7 * f_) * lit(x, yy))
+                        glyph("Back" if soft else "Front", "1" if rng.random() < 0.55 else "0", x, yy, size, col, soft, 0)
+    for pts, c in over:                                          # emblems drawn crisp on top, following the wave
+        q = [wave(x, y)[:2] for x, y in pts]
+        closed = len(pts) > 2
+        lv = lit(*pts[0])
+        p = polygon(q, closed=closed)
+        doc.add("Emblem glow", Shape(p, stroke=mix(bg, c, 0.3 * lv), width=s * 0.012))
+        if closed and c == WHITE and name == "United States":     # small stars: solid
+            doc.add("Emblem", Shape(p, fill=mix(bg, c, 0.9)))
+        else:                                                    # bigger emblems: a bright outline, the code shows inside
+            doc.add("Emblem", Shape(p, stroke=mix(c, "#FFFFFF", 0.25), width=s * 0.0035))
+    cols_used = sorted({colf(x * W / 6 + 1, y * H / 6 + 1, W, H) for x in range(6) for y in range(6)} - {BLACK})
+    motif = {"wave": "waving flag", "rain": "digital rain", "dissolve": "dissolving code"}.get(look, "code rows")
     return doc, {"kind": "background", "style": "flag_code", "subject": f"{name} Flag Made of Binary Code",
-                 "motifs": [f"{name.lower()} flag", "binary code", "digital rain" if look == "rain" else "code rows"],
+                 "motifs": [f"{name.lower()} flag", "binary code", motif],
                  "tags": ["cyber security", "cyber attack", "hacking", "binary code", "flag", name.lower(), "cyber warfare",
                           "national security", "data", "technology"],
-                 "colors": [c for c in cols if c != BLACK], "bg": bg, "size_class": "large_digital", "tech": True}
+                 "colors": cols_used[:4], "bg": bg, "size_class": "large_digital", "tech": True}
 
 
 # --------------------------------------------------------------------- neon sign
