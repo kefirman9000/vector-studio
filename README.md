@@ -15,6 +15,13 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.40.0
+- **Isometric AI trading** (Finance & business): a glass cube with a glowing wireframe core sends arrows down to currency coin stacks on a balance beam, with floating glass chart panels (candles, bars, donut, area) around a dark platform.
+- **Isometric blockchain**: rounded cubes in a hexagon ring, a chain or a grid, joined by links, flat icon style.
+- **Flat outline finance illustration**: a monitor with bars and a zigzag growth arrow, a person with a magnifying glass over a pie chart, dollar coins, a coin stack, a donut chart, clouds and a plant, all outlined.
+- **Isometric cloud data centre** (Tech & digital): a big cloud cabled to a cluster of server towers, a walled server room and an operator's desk.
+- **Laptop with code editor**: a flat laptop showing code, on soft circles in a bold colour.
+
 ## New in 1.39.0
 - **Raised hands** (Retro & love): arms and hands reaching up in many skin tones and palette colours, with hearts or stars on the palms, over sun rays, soft circles or dots, for charity, volunteering and community designs. The hand is the public-domain "Raised Hand in Silhouette" from Openclipart, varied each time (longer or shorter fingers, fingers fanned wider or closer, thumb angle, hand width), mirrored and tilted.
 - Themed raised hands with **finance** (Finance & business), **tech** (Tech & digital) and **security** (Cybersecurity) icons on the palms and floating above.

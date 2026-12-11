@@ -494,3 +494,7 @@ GENERATORS.update(_t3.GENERATORS)
 from . import people2 as _pp      # noqa: E402  raised hands with tech icons
 STYLES["hands_tech"] = "Raised hands with tech icons"
 GENERATORS["hands_tech"] = _pp.THEMED["tech"]
+
+from . import tech4 as _t4      # noqa: E402  cloud data centre (isometric), laptop with code
+STYLES.update(_t4.STYLES)
+GENERATORS.update(_t4.GENERATORS)

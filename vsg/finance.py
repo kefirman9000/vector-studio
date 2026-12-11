@@ -346,3 +346,6 @@ GENERATORS.update(_f9.GENERATORS)
 from . import people2 as _pp      # noqa: E402  raised hands with finance icons
 STYLES["hands_finance"] = "Raised hands with finance icons"
 GENERATORS["hands_finance"] = _pp.THEMED["finance"]
+from . import finance10 as _f10      # noqa: E402  AI trading balance, blockchain cubes, outline illustration
+STYLES.update(_f10.STYLES)
+GENERATORS.update(_f10.GENERATORS)
