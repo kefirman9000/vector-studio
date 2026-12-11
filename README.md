@@ -15,6 +15,11 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.48.2
+- **Better Earth at night**: dark land with faint coastlines, city lights clustered around 240 real cities with a warm haze
+  over the big ones, a blue sunlit edge and a soft atmosphere glow, a starfield with a galaxy band, glowing network lines,
+  and new framings (corner, centred, or the Earth rising from the bottom) and themes (malware bugs, plain glowing network).
+
 ## New in 1.48.1
 - **Better binary flags**: 49 flags, now including the United States (stars), United Kingdom, China, Turkey, India, Brazil,
   Greece, Czech Republic, Switzerland, Vietnam and the Nordic crosses. Looks: tidy rows, a **waving flag** (the code

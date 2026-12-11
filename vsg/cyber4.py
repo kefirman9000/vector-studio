@@ -479,18 +479,67 @@ def adult_laptop(rng, W, H, pal):
 
 
 # --------------------------------------------------------------------- globe at night with a network of alerts
-HOTSPOTS = [(10, 50, 14), (-0, 52, 6), (77, 23, 10), (-82, 38, 12), (-118, 35, 5), (114, 31, 12), (137, 36, 5), (127, 37, 3),
-            (-46, -23, 6), (7, 7, 6), (31, 29, 4), (37, 56, 5), (28, -26, 4), (-99, 20, 5), (51, 32, 5), (46, 25, 4)]
+# (lon, lat, size) of big cities and dense regions, for the lights of the Earth at night
+CITIES = [
+    (-74, 40.7, 5), (-71, 42.3, 3), (-75.2, 40, 3), (-77, 38.9, 3), (-76.6, 39.3, 2), (-79.4, 43.7, 3), (-73.6, 45.5, 2),
+    (-87.6, 41.9, 4), (-83, 42.3, 3), (-81.7, 41.5, 2), (-80, 40.4, 2), (-84.5, 39.1, 2), (-86.2, 39.8, 2), (-90.2, 38.6, 2),
+    (-93.3, 45, 2), (-84.4, 33.7, 3), (-80.8, 35.2, 2), (-80.2, 25.8, 3), (-82.5, 28, 2), (-81.4, 28.5, 2), (-90.1, 30, 2),
+    (-95.4, 29.8, 3), (-96.8, 32.8, 3), (-97.7, 30.3, 2), (-98.5, 29.4, 2), (-104.9, 39.7, 2), (-112, 33.5, 3), (-115.1, 36.2, 2),
+    (-118.2, 34, 5), (-117.2, 32.7, 2), (-122.4, 37.8, 3), (-122.3, 47.6, 2), (-122.7, 45.5, 2), (-111.9, 40.8, 1),
+    (-99.1, 19.4, 5), (-103.3, 20.7, 2), (-100.3, 25.7, 2), (-89.6, 21, 1), (-90.5, 14.6, 1), (-79.5, 9, 1), (-82.4, 23.1, 1),
+    (-66.9, 10.5, 2), (-74.1, 4.6, 3), (-75.6, 6.2, 2), (-78.5, -0.2, 1), (-77, -12, 3), (-70.6, -33.4, 3), (-58.4, -34.6, 4),
+    (-56.2, -34.9, 1), (-46.6, -23.5, 5), (-43.2, -22.9, 4), (-43.9, -19.9, 2), (-47.9, -15.8, 2), (-49.3, -25.4, 2),
+    (-51.2, -30, 2), (-38.5, -12.9, 2), (-34.9, -8, 2), (-38.5, -3.7, 2), (-48.5, -1.4, 1), (-60, -3.1, 1),
+    (-0.1, 51.5, 5), (-2.2, 53.5, 3), (-1.9, 52.5, 2), (-4.3, 55.9, 1), (-6.3, 53.3, 1), (2.35, 48.9, 5), (4.8, 45.8, 2),
+    (5.4, 43.3, 2), (4.4, 50.8, 3), (4.9, 52.4, 3), (6.8, 51.2, 4), (7, 51.5, 4), (8.7, 50.1, 3), (11.6, 48.1, 3), (9.2, 48.8, 2),
+    (13.4, 52.5, 3), (10, 53.6, 2), (14.4, 50.1, 2), (16.4, 48.2, 2), (19, 47.5, 2), (21, 52.2, 2), (19.9, 50.1, 1),
+    (12.5, 41.9, 3), (9.2, 45.5, 4), (14.3, 40.9, 2), (-3.7, 40.4, 3), (2.2, 41.4, 3), (-9.1, 38.7, 2), (-5.98, 37.4, 1),
+    (23.7, 38, 2), (26.1, 44.4, 2), (20.5, 44.8, 1), (28.9, 41, 4), (32.9, 39.9, 2), (30.5, 50.5, 2), (37.6, 55.8, 5),
+    (30.3, 59.9, 3), (24.9, 60.2, 1), (18.1, 59.3, 1), (10.7, 59.9, 1), (12.6, 55.7, 1), (27.6, 53.9, 1), (49.1, 55.8, 1),
+    (31.2, 30, 5), (29.9, 31.2, 2), (3.4, 6.5, 4), (7.5, 9.1, 1), (8.5, 12, 1), (-0.2, 5.6, 2), (-4, 5.3, 1), (-17.4, 14.7, 1),
+    (36.8, -1.3, 2), (39.3, -6.8, 1), (38.7, 9, 1), (28, -26.2, 3), (18.4, -33.9, 2), (31, -29.9, 1), (15.3, -4.3, 2),
+    (13.2, -8.8, 1), (-7.6, 33.6, 2), (3, 36.7, 2), (10.2, 36.8, 1), (13.2, 32.9, 1),
+    (51.4, 35.7, 4), (44.4, 33.3, 2), (46.7, 24.7, 3), (39.2, 21.5, 2), (55.3, 25.3, 3), (54.4, 24.5, 2), (51.5, 25.3, 1),
+    (47.9, 29.4, 1), (35.5, 33.9, 1), (34.8, 32.1, 2), (36.3, 33.5, 1), (44.5, 40.2, 1), (69.2, 41.3, 1), (59.6, 36.3, 1),
+    (67, 24.9, 4), (74.3, 31.5, 4), (73, 33.7, 2), (77.2, 28.6, 5), (72.9, 19.1, 5), (88.4, 22.6, 4), (80.3, 13.1, 3),
+    (77.6, 13, 3), (78.5, 17.4, 3), (72.6, 23, 2), (75.8, 26.9, 2), (80.9, 26.8, 2), (85.1, 25.6, 2), (73.9, 18.5, 2),
+    (76.9, 8.5, 2), (79.9, 6.9, 1), (90.4, 23.8, 4), (85.3, 27.7, 1),
+    (116.4, 39.9, 5), (117.2, 39.1, 3), (121.5, 31.2, 5), (120.2, 30.3, 3), (118.8, 32.1, 3), (113.3, 23.1, 5), (114.1, 22.5, 4),
+    (114.3, 30.6, 3), (104.1, 30.7, 3), (106.5, 29.6, 3), (108.9, 34.3, 2), (113.6, 34.8, 3), (117, 36.7, 2), (120.4, 36.1, 2),
+    (123.4, 41.8, 2), (126.6, 45.8, 2), (125.3, 43.9, 1), (112.9, 28.2, 2), (119.3, 26.1, 2), (102.7, 25, 1), (87.6, 43.8, 1),
+    (127, 37.6, 5), (129, 35.2, 2), (139.7, 35.7, 6), (135.5, 34.7, 4), (136.9, 35.2, 3), (130.4, 33.6, 2), (141.4, 43.1, 1),
+    (121.5, 25, 3), (120.3, 22.6, 2), (121, 14.6, 4), (106.7, 10.8, 3), (105.8, 21, 3), (100.5, 13.8, 4), (101.7, 3.1, 3),
+    (103.8, 1.35, 3), (106.8, -6.2, 5), (112.7, -7.3, 3), (110.4, -7, 2), (107.6, -6.9, 2), (98.7, 3.6, 2), (96.2, 16.8, 2),
+    (151.2, -33.9, 3), (145, -37.8, 3), (153, -27.5, 2), (115.9, -32, 1), (138.6, -34.9, 1), (174.8, -36.8, 1),
+]
+
+
+def _crescent(cx, cy, R, ang, off, n=48):
+    """The part of the disc (cx, cy, R) on the side `ang` that a same-size disc pushed `off` the other way doesn't cover."""
+    off = max(1e-6, min(2 * R - 1e-6, off))
+    phi = math.acos(off / (2 * R))
+    pts = [(cx + R * math.cos(ang - phi + 2 * phi * k / n), cy + R * math.sin(ang - phi + 2 * phi * k / n)) for k in range(n + 1)]
+    ox, oy = cx - math.cos(ang) * off, cy - math.sin(ang) * off
+    pts += [(ox + R * math.cos(ang + phi - 2 * phi * k / n), oy + R * math.sin(ang + phi - 2 * phi * k / n)) for k in range(n + 1)]
+    return pts
 
 
 def _lock_icon(doc, layer, x, y, r, col, bg, kind):
-    for k, a in ((2.2, 0.12), (1.6, 0.22)):
-        doc.add(layer, Shape(circle(x, y, r * k * 0.6), fill=mix(bg, col, a)))
-    doc.add(layer, Shape(circle(x, y, r), stroke=col, width=r * 0.14))
+    for k, a in ((1.75, 0.12), (1.45, 0.2), (1.22, 0.32)):
+        doc.add(layer, Shape(circle(x, y, r * k), stroke=mix(bg, col, a), width=r * 0.3))
+    doc.add(layer, Shape(circle(x, y, r), fill=mix(bg, col, 0.22), stroke=col, width=r * 0.13))
     if kind == "warn":
         doc.add(layer, Shape(polygon([(x, y - r * 0.55), (x + r * 0.52, y + r * 0.38), (x - r * 0.52, y + r * 0.38)]), fill=col))
         doc.add(layer, Shape(rect(x - r * 0.05, y - r * 0.2, r * 0.1, r * 0.32), fill=bg))
         doc.add(layer, Shape(circle(x, y + r * 0.22, r * 0.06), fill=bg))
+        return
+    if kind == "bug":
+        doc.add(layer, Shape(ellipse(x, y + r * 0.08, r * 0.24, r * 0.32), fill=col))
+        doc.add(layer, Shape(circle(x, y - r * 0.3, r * 0.14), fill=col))
+        for k in (-1, 0, 1):
+            for sd in (-1, 1):
+                doc.add(layer, Shape(Path().M(x + sd * r * 0.2, y + k * r * 0.18).L(x + sd * r * 0.48, y + k * r * 0.24 - r * 0.06),
+                                     stroke=col, width=r * 0.07))
         return
     bw, bh = r * 0.78, r * 0.55
     by = y - r * 0.08
@@ -509,23 +558,46 @@ def cyber_globe(rng, W, H, pal):
     from .worldshapes import countries
     from .worldmask import land
     s = min(W, H)
-    sky0, sky1 = rng.choice([("#05061A", "#2A1550"), ("#03081C", "#14285A"), ("#07040F", "#3A1240"), ("#020A12", "#0B3348")])
+    sky0, sky1, neb = rng.choice([("#04051A", "#241452", "#5B2A9A"), ("#02060F", "#0E2450", "#2A4FA0"),
+                                  ("#060310", "#2E0E3E", "#8A2A7A"), ("#01070C", "#08303E", "#1F6F8A")])
     doc = Doc(W, H, sky0)
-    theme = rng.choice(["breach", "breach", "secure", "mixed", "warn"])
-    net = {"breach": "#FF3048", "secure": "#38E8FF", "mixed": "#FF3048", "warn": "#FFB020"}[theme]
+    theme = rng.choice(["breach", "breach", "secure", "mixed", "warn", "bug", "network"])
+    net = {"breach": "#FF2E4A", "secure": "#3AE6FF", "mixed": "#FF2E4A", "warn": "#FFB020", "bug": "#FF3A6A",
+           "network": rng.choice(["#3AE6FF", "#FF5AC8", "#FFC24A"])}[theme]
+    frame = rng.choice(["corner", "corner", "corner", "center", "rise"])
     side = rng.choice([-1, 1])
-    R = s * rng.uniform(0.5, 0.64)
-    cx = W * (0.5 + side * rng.uniform(-0.18, -0.02)) if W > H else W * 0.5
-    cy = H * rng.uniform(0.58, 0.72)
-    _radial(doc, W, H, W * (0.5 - side * 0.3), H * 0.1, sky1, sky0, sq=0.9, layer="Space")
-    for _ in range(int(380 * (W * H) / 2e6) + 120):           # stars
-        x, y = rng.uniform(0, W), rng.uniform(0, H)
-        if math.hypot(x - cx, y - cy) < R * 1.03:
+    if frame == "center":
+        R, cx, cy = s * rng.uniform(0.36, 0.42), W / 2, H / 2
+    elif frame == "rise":
+        R = W * rng.uniform(0.55, 0.7)
+        cx, cy = W / 2, H + R * rng.uniform(0.35, 0.55)
+    else:
+        R = s * rng.uniform(0.62, 0.8)
+        cx, cy = W * (0.5 - side * rng.uniform(0.08, 0.2)), H * rng.uniform(0.62, 0.78)
+    sun = math.atan2(-1, side * 1.0) if frame != "rise" else -math.pi / 2 + side * 0.4   # light comes from up and to one side
+    # ---- space: soft nebula, a band of faint stars, bright stars
+    _radial(doc, W, H, W * (0.5 + side * 0.32), H * 0.12, sky1, sky0, sq=0.9, layer="Space")
+    bx0, by0 = rng.uniform(0, W), 0
+    bx1, by1 = rng.uniform(0, W), H
+    nstar = int(1400 * (W * H) / 2e6) + 300
+    for k in range(nstar):
+        if k < nstar * 0.55:                                   # concentrated in the band
+            t = rng.random()
+            x = bx0 + (bx1 - bx0) * t + rng.gauss(0, s * 0.12)
+            y = by0 + (by1 - by0) * t
+        else:
+            x, y = rng.uniform(0, W), rng.uniform(0, H)
+        if math.hypot(x - cx, y - cy) < R * 1.04 or not (0 <= x <= W and 0 <= y <= H):
             continue
-        rr = s * rng.choice([0.0007, 0.0009, 0.0012, 0.002])
-        doc.add("Stars", Shape(circle(x, y, rr), fill=mix(sky0, "#FFFFFF", rng.uniform(0.35, 1.0))))
-    lon0 = rng.choice([15, 30, 60, 100, 120, -80, -95, -55])
-    lat0 = math.radians(rng.uniform(15, 32))
+        big = rng.random() < 0.06
+        rr = s * (rng.uniform(0.0016, 0.0026) if big else rng.uniform(0.0005, 0.0011))
+        c = mix(sky0, rng.choice(["#FFFFFF", "#FFFFFF", "#CFE0FF", "#FFE6C8"]), rng.uniform(0.4, 1.0) if not big else 1.0)
+        if big:
+            doc.add("Stars", Shape(circle(x, y, rr * 3), fill=mix(sky0, c, 0.15)))
+        doc.add("Stars", Shape(circle(x, y, rr), fill=c))
+    # ---- the globe
+    lon0 = rng.choice([10, 20, 35, 75, 105, 120, -80, -95, -50])
+    lat0 = math.radians(rng.uniform(18, 35))
     l0 = math.radians(lon0)
 
     def proj(lon, lat):
@@ -534,18 +606,20 @@ def cyber_globe(rng, W, H, pal):
         y = math.cos(lat0) * math.sin(la) - math.sin(lat0) * math.cos(la) * math.cos(lo)
         z = math.sin(lat0) * math.sin(la) + math.cos(lat0) * math.cos(la) * math.cos(lo)
         return cx + x * R, cy - y * R, z
-    ocean = mix(sky0, "#1B3A8A", 0.55)
-    for k in range(8, 0, -1):                                  # atmosphere halo
-        doc.add("Atmosphere", Shape(circle(cx, cy, R * (1 + 0.012 * k)), fill=mix(sky0, "#9CC8FF", 0.06 + 0.05 * (8 - k))))
+    halo = mix(sky0, "#7FB2FF", 1.0)
+    for k in range(14, 0, -1):                                  # atmosphere glow, brighter on the sunlit side
+        t = k / 14
+        e = R * 0.06 * t                                        # each glow touches the globe on the night side
+        hx, hy = cx + math.cos(sun) * e, cy + math.sin(sun) * e
+        doc.add("Atmosphere", Shape(circle(hx, hy, R + e), fill=mix(sky1, halo, 0.04 + 0.32 * (1 - t) ** 2)))
+    ocean = mix(sky0, "#08122E", 0.85)
     doc.add("Globe", Shape(circle(cx, cy, R), fill=ocean))
-    lx, ly = cx - side * R * 0.25, cy - R * 0.45                # lit from the upper side
-    dx_, dy_ = (lx - cx) / R, (ly - cy) / R
-    dn = math.hypot(dx_, dy_) or 1
-    for k in range(1, 11):                                     # light gathers towards the lit side, always inside the globe
-        t = k / 11
-        doc.add("Globe", Shape(circle(cx + dx_ / dn * R * 0.42 * t, cy + dy_ / dn * R * 0.42 * t, R * (1 - 0.88 * t)),
-                               fill=mix(ocean, "#5E7BD6", 0.04 + 0.035 * k)))
-    landc = mix(ocean, "#A9BCEB", 0.36)
+    for k in range(24):                                          # day side: blue light along the sunlit limb, under the land
+        t = k / 23
+        doc.add("Globe", Shape(polygon(_crescent(cx, cy, R, sun, R * (0.015 + 0.5 * (1 - t) ** 1.8))),
+                               fill=mix(ocean, "#3F78E0", 0.04 + 0.027 * k)))
+    landc = mix(ocean, "#4A5E96", 0.42)
+    coast = mix(ocean, "#7A92D4", 0.5)
     for _iso, _c, _n, rings in countries():
         for ring in rings:
             pts, vis = [], 0
@@ -558,75 +632,101 @@ def cyber_globe(rng, W, H, pal):
                     d = math.hypot(x - cx, y - cy) or 1
                     pts.append((cx + (x - cx) / d * R, cy + (y - cy) / d * R))
             if vis >= 2 and len(pts) > 2:
-                doc.add("Land", Shape(polygon(pts), fill=landc))
-    lights = []
-    st = 0.9 if s < 1800 else 0.7
-    lat = -55.0
-    while lat < 72:
-        lon = -180.0
-        while lon < 180:
-            jl, ja = lon + rng.uniform(-0.4, 0.4), lat + rng.uniform(-0.4, 0.4)
+                doc.add("Land", Shape(polygon(pts), fill=landc, stroke=coast, width=s * 0.0006))
+    # city lights: clusters around big cities, plus faint scattered towns
+    glow_pts, dots = [], []
+    for lon, lat, w in CITIES:
+        x, y, z = proj(lon, lat)
+        if z < 0.08:
+            continue
+        glow_pts.append((x, y, z, w))
+        for _ in range(int(w * w * 10 + 12)):
+            jl, ja = lon + rng.gauss(0, 0.35 + 0.22 * w), lat + rng.gauss(0, 0.3 + 0.18 * w)
             if land(jl, ja):
-                x, y, z = proj(jl, ja)
-                if z > 0.05:
-                    heat = sum(w * math.exp(-((jl - hl) ** 2 + (ja - ha) ** 2) / 60) for hl, ha, w in HOTSPOTS)
-                    if rng.random() < 0.012 + min(0.7, 0.07 * heat):
-                        lights.append((x, y, z, heat))
-            lon += st
-        lat += st
-    for x, y, z, heat in lights:
-        rr = s * 0.0016 * (0.6 + 0.4 * z) * rng.uniform(0.6, 1.4)
-        doc.add("City lights", Shape(circle(x, y, rr * 2.4), fill=mix(landc, "#FFE2A8", 0.25)))
-    for x, y, z, heat in lights:
-        rr = s * 0.0016 * (0.6 + 0.4 * z) * rng.uniform(0.6, 1.4)
-        doc.add("City lights", Shape(circle(x, y, rr), fill=mix("#FFD48A", "#FFFFFF", min(1, heat / 10))))
-    for k, (ww, a) in enumerate(((0.016, 0.16), (0.007, 0.4), (0.0022, 0.85))):  # bright rim
-        doc.add("Rim", Shape(circle(cx, cy, R), stroke=mix(ocean, "#DDEBFF", a), width=s * ww))
-    # network: nodes on bright land and out in space, each joined to its nearest neighbours
+                px, py, pz = proj(jl, ja)
+                if pz > 0.05:
+                    dots.append((px, py, pz, rng.random() < 0.12 * w))
+    st = 0.8
+    la = -50.0
+    while la < 70:
+        lo = -180.0
+        while lo < 180:
+            jl, ja = lo + rng.uniform(-0.4, 0.4), la + rng.uniform(-0.4, 0.4)
+            if rng.random() < 0.05 and land(jl, ja):
+                near = max((w * math.exp(-((jl - cl) ** 2 + (ja - ca) ** 2) / 90) for cl, ca, w in CITIES), default=0)
+                if rng.random() < 0.08 + 0.3 * near:
+                    px, py, pz = proj(jl, ja)
+                    if pz > 0.05:
+                        dots.append((px, py, pz, False))
+            lo += st
+        la += st
+    for x, y, z, w in glow_pts:                                  # warm haze over the big cities
+        for k, (rk, a) in enumerate(((3.2, 0.07), (2.1, 0.12), (1.3, 0.2))):
+            rr = s * 0.0045 * w ** 0.6 * rk * (0.5 + 0.5 * z)
+            doc.add("City glow", Shape(ellipse(x, y, rr, rr * (0.55 + 0.45 * z)), fill=mix(landc, "#FFA94A", a)))
+    for x, y, z, hot in dots:
+        rr = s * 0.0011 * (0.55 + 0.45 * z) * rng.uniform(0.7, 1.3)
+        doc.add("City lights", Shape(circle(x, y, rr * 2.2), fill=mix(landc, "#FFC27A", 0.3)))
+    for x, y, z, hot in dots:
+        rr = s * 0.0011 * (0.55 + 0.45 * z) * rng.uniform(0.7, 1.3)
+        doc.add("City lights", Shape(circle(x, y, rr), fill="#FFF4D8" if hot else rng.choice(["#FFD38A", "#FFC266", "#FFE0A8"])))
+    # thin bright atmosphere line on the sunlit rim
+    for k in range(10):
+        t = k / 9
+        doc.add("Rim", Shape(polygon(_crescent(cx, cy, R, sun, R * (0.004 + 0.03 * (1 - t)))), fill=mix(ocean, "#BFE0FF", 0.15 + 0.08 * t)))
+    doc.add("Rim", Shape(circle(cx, cy, R), stroke=mix(sky0, "#9CC4FF", 0.35), width=s * 0.0015))
+    # ---- network: nodes on bright cities and out in space, joined to their nearest neighbours
     nodes = []
-    hot = sorted(lights, key=lambda t: -t[3])[:400]
-    for _ in range(rng.randint(10, 15)):
-        if hot:
-            x, y, z, _h = rng.choice(hot)
-            if all(math.hypot(x - a, y - b) > s * 0.1 for a, b in nodes):
-                nodes.append((x, y))
+    big = sorted(glow_pts, key=lambda t: -t[3] * t[2])
+    for x, y, z, w in big:
+        if len(nodes) >= rng.randint(9, 14):
+            break
+        if 0 < x < W and 0 < y < H and all(math.hypot(x - a, y - b) > s * 0.09 for a, b, _ in nodes):
+            nodes.append((x, y, True))
     tries = 0
-    while len(nodes) < 26 and tries < 400:
+    while len(nodes) < 28 and tries < 600:
         tries += 1
         x, y = rng.uniform(-0.05, 1.05) * W, rng.uniform(-0.05, 1.0) * H
-        if all(math.hypot(x - a, y - b) > s * 0.13 for a, b in nodes):
-            nodes.append((x, y))
+        on = math.hypot(x - cx, y - cy) < R
+        if all(math.hypot(x - a, y - b) > s * 0.12 for a, b, _ in nodes):
+            nodes.append((x, y, on))
     edges = set()
-    for i, (x, y) in enumerate(nodes):
+    for i, (x, y, _) in enumerate(nodes):
         near = sorted(range(len(nodes)), key=lambda j: math.hypot(nodes[j][0] - x, nodes[j][1] - y))[1:4]
         for j in near:
             edges.add((min(i, j), max(i, j)))
+    lw = s * 0.0013
     for i, j in edges:
-        (x0, y0), (x1, y1) = nodes[i], nodes[j]
-        doc.add("Network", Shape(Path().M(x0, y0).L(x1, y1), stroke=mix(sky0, net, 0.75), width=s * 0.0017))
-    for x, y in nodes:
-        doc.add("Network", Shape(circle(x, y, s * 0.006), fill=mix(sky0, net, 0.3)))
-        doc.add("Network", Shape(circle(x, y, s * 0.0025), fill=mix(net, "#FFFFFF", 0.5)))
-    icons = rng.sample(nodes, int(len(nodes) * rng.uniform(0.55, 0.8)))
-    for x, y in icons:
-        if theme == "breach":
-            kind, col = "open", net
-        elif theme == "secure":
-            kind, col = "closed", net
-        elif theme == "warn":
-            kind, col = "warn", net
-        else:
-            kind, col = ("open", "#FF3048") if rng.random() < 0.3 else ("closed", "#38E8FF")
-        _lock_icon(doc, "Alerts", x, y, s * rng.uniform(0.022, 0.034), col, sky0, kind)
+        (x0, y0, _), (x1, y1, _) = nodes[i], nodes[j]
+        doc.add("Network glow", Shape(Path().M(x0, y0).L(x1, y1), stroke=mix(sky0, net, 0.22), width=lw * 4))
+        doc.add("Network", Shape(Path().M(x0, y0).L(x1, y1), stroke=mix(net, "#FFFFFF", 0.15), width=lw))
+    for x, y, _ in nodes:
+        doc.add("Network", Shape(circle(x, y, s * 0.008), fill=mix(sky0, net, 0.25)))
+        doc.add("Network", Shape(circle(x, y, s * 0.0028), fill=mix(net, "#FFFFFF", 0.6)))
+    if theme != "network":
+        icons = rng.sample(nodes, int(len(nodes) * rng.uniform(0.55, 0.8)))
+        for x, y, _ in icons:
+            if theme == "breach":
+                kind, col = "open", net
+            elif theme == "secure":
+                kind, col = "closed", net
+            elif theme in ("warn", "bug"):
+                kind, col = theme, net
+            else:
+                kind, col = ("open", "#FF2E4A") if rng.random() < 0.3 else ("closed", "#3AE6FF")
+            under = ocean if math.hypot(x - cx, y - cy) < R else sky0
+            _lock_icon(doc, "Alerts", x, y, s * rng.uniform(0.02, 0.03), col, under, kind)
     subj = {"breach": "Global Cyber Attack: Earth at Night with Unlocked Padlocks on a Network",
             "secure": "Secure Global Network: Earth at Night with Padlocks",
             "mixed": "Earth at Night with Locked and Breached Network Nodes",
-            "warn": "Earth at Night with Network Security Warnings"}[theme]
+            "warn": "Earth at Night with Network Security Warnings",
+            "bug": "Earth at Night with Malware Bugs Spreading on a Network",
+            "network": "Earth at Night from Space with a Glowing Global Network"}[theme]
     return doc, {"kind": "background", "style": "cyber_globe", "subject": subj,
-                 "motifs": ["planet earth", "city lights", "network", "padlock", "space"],
-                 "tags": ["cyber attack", "cyber security", "global network", "data breach", "hacking", "earth", "internet",
-                          "connectivity", "security", "technology"],
-                 "colors": [net, landc], "bg": sky0, "size_class": "large_digital", "tech": True}
+                 "motifs": ["planet earth", "city lights", "network", "space"] + (["padlock"] if theme in ("breach", "secure", "mixed") else []),
+                 "tags": ["cyber security", "global network", "earth at night", "internet", "connectivity", "technology", "space",
+                          "planet", "city lights"] + (["cyber attack", "data breach", "hacking"] if theme != "network" else ["communication"]),
+                 "colors": [net, "#FFC266"], "bg": sky0, "size_class": "large_digital", "tech": True}
 
 
 # --------------------------------------------------------------------- keycaps with dotted glyphs, shallow focus
