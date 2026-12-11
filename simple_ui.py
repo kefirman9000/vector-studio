@@ -508,7 +508,14 @@ class SimpleMode:
 
     def _pf_new_job(self):
         s = self._simple_settings(mix=self._simple_mix() if self.s_mixit.get() else None)
-        return s, random.choice(s["styles"]), random.randrange(10 ** 6, 10 ** 7)
+        styles = s["styles"]
+        try:                                 # styles you rated down come up less often, ones you liked a bit more
+            w = ratings.style_weights()
+            ws = [w.get((s["category"], st), 1.0) for st in styles]
+            style = random.choices(styles, ws)[0] if len(styles) > 1 else styles[0]
+        except Exception:
+            style = random.choice(styles)
+        return s, style, random.randrange(10 ** 6, 10 ** 7)
 
     def _pf_fill(self):
         """Top the queue up to PREFETCH designs, drawing them one at a time on a background thread."""

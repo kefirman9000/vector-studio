@@ -237,6 +237,8 @@ def track_lanes(rng, W, H, pal):
         pts = [Pj(x - w, z) for z in zs] + [Pj(x + w, z) for z in zs[::-1]]
         doc.add("Lines", Shape(polygon(pts), fill="#FFFFFF"))
     zstart = rng.uniform(4.5, 7.0)
+    while zstart > 1.5 and Pj(lanes * lw_ / 2, zstart + 1.2)[1] < H * rng.uniform(0.28, 0.4):
+        zstart *= 0.9                                         # keep the painted numbers well inside the picture
     for dz in (0.0,):                                        # start line and staggered marks
         pts = [Pj(0, zstart), Pj(lanes * lw_, zstart), Pj(lanes * lw_, zstart + 0.1), Pj(0, zstart + 0.1)]
         doc.add("Lines", Shape(polygon(pts), fill="#FFFFFF"))

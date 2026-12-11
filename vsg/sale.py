@@ -2,7 +2,7 @@
 lettered with the built-in vector alphabet. Flat colors only."""
 import math
 
-from .core import Doc, Shape, Path, polygon, rect, rounded_rect, circle, star, smooth_closed, blob, shade, mix, luminance, contrast
+from .core import Doc, Shape, Path, polygon, rect, rounded_rect, circle, ellipse, star, smooth_closed, blob, shade, mix, luminance, contrast
 from .params import S, cells, count, var, blocked, get
 from .lettering import text
 
@@ -364,20 +364,214 @@ def _poster(rng, W, H, pal, top, bottom, cyber):
     return doc, acc, acc2, bg
 
 
+def _ftext(key, s_, cx, cy, cap, maxw, col):
+    from . import fonts as _F
+    return _F.text(key, s_, cx, cy, cap, maxw, col, keep_case=True)[:2]
+
+
+def _bag(doc, x, base, w, h, col, handle, layer="Bags"):
+    """A shopping bag standing on base: front, darker side panel, rope handles."""
+    sd = w * 0.22
+    doc.add(layer, Shape(polygon([(x + w / 2, base), (x + w / 2 + sd, base - sd * 0.5), (x + w / 2 + sd, base - h - sd * 0.5), (x + w / 2, base - h)]),
+                         fill=shade(col, -0.3)))
+    doc.add(layer, Shape(polygon([(x - w / 2, base - h), (x + w / 2, base - h), (x + w / 2 + sd, base - h - sd * 0.5), (x - w / 2 + sd, base - h - sd * 0.5)]),
+                         fill=shade(col, -0.45)))
+    doc.add(layer, Shape(rect(x - w / 2, base - h, w, h), fill=col))
+    for hx in (x - w * 0.18, x + w * 0.18):
+        doc.add(layer, Shape(circle(hx, base - h * 0.88, w * 0.025), fill=shade(col, -0.5)))
+    doc.add(layer, Shape(Path().M(x - w * 0.18, base - h * 0.88).C(x - w * 0.18, base - h * 1.35, x + w * 0.18, base - h * 1.35, x + w * 0.18, base - h * 0.88),
+                         stroke=handle, width=w * 0.035))
+
+
+def _gift(doc, x, base, sz, col, rib, layer="Gifts"):
+    sd = sz * 0.25
+    doc.add(layer, Shape(polygon([(x + sz / 2, base), (x + sz / 2 + sd, base - sd * 0.5), (x + sz / 2 + sd, base - sz - sd * 0.5), (x + sz / 2, base - sz)]),
+                         fill=shade(col, -0.3)))
+    doc.add(layer, Shape(polygon([(x - sz / 2, base - sz), (x + sz / 2, base - sz), (x + sz / 2 + sd, base - sz - sd * 0.5), (x - sz / 2 + sd, base - sz - sd * 0.5)]),
+                         fill=shade(col, 0.12)))
+    doc.add(layer, Shape(rect(x - sz / 2, base - sz, sz, sz), fill=col))
+    doc.add(layer, Shape(rect(x - sz * 0.07, base - sz, sz * 0.14, sz), fill=rib))
+    doc.add(layer, Shape(polygon([(x - sz * 0.07 + sd * 0.5, base - sz - sd * 0.25), (x + sz * 0.07 + sd * 0.5, base - sz - sd * 0.25),
+                                  (x + sz * 0.07, base - sz), (x - sz * 0.07, base - sz)]), fill=shade(rib, 0.15)))
+    bx, by = x + sd * 0.4, base - sz - sd * 0.25
+    for sx in (-1, 1):
+        doc.add(layer, Shape(ellipse(bx + sx * sz * 0.16, by - sz * 0.08, sz * 0.18, sz * 0.09, sx * 0.5), fill=rib))
+    doc.add(layer, Shape(circle(bx, by - sz * 0.04, sz * 0.05), fill=shade(rib, -0.2)))
+
+
+def _serpentine(doc, rng, W, H, cols, avoid, n=30):
+    s = min(W, H)
+    ax0, ay0, ax1, ay1 = avoid
+    for _ in range(n):
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        if ax0 < x < ax1 and ay0 < y < ay1:
+            continue
+        L, a = s * rng.uniform(0.04, 0.09), rng.uniform(0, math.tau)
+        pts = [(x + math.cos(a) * L * t + math.sin(t * 9) * s * 0.008 * math.cos(a + 1.57), y + math.sin(a) * L * t + math.sin(t * 9) * s * 0.008 * math.sin(a + 1.57))
+               for t in [i / 12 for i in range(13)]]
+        from .core import smooth_open
+        doc.add("Confetti", Shape(smooth_open(pts), stroke=rng.choice(cols), width=s * 0.004))
+
+
 def blackfriday(rng, W, H, pal):
+    s = min(W, H)
+    layout = rng.choice(["bags", "stacked", "tag"])
+    gold = rng.choice(["#E8B931", "#D4AF37", "#F2C14E"])
+    acc = rng.choice(["#E5484D", "#FFD60A", "#FF4FA3", gold, "#FFFFFF"])
     bottom = rng.choice(["SALE", "MEGA SALE", "BIG SALE", "SUPER SALE", "DEALS"])
-    doc, a1, a2, bg = _poster(rng, W, H, pal, "BLACK FRIDAY", bottom, False)
+    p = rng.choice(PCT[4:])
+    if layout == "tag":
+        bg = rng.choice(["#FFD60A", "#E5484D", "#F2C14E", "#FF4FA3"])
+        doc = Doc(W, H, bg)
+        cx, cy = W * 0.5, H * 0.53
+        tw, th = min(W * 0.62, s * 1.15), s * 0.6
+        body = Path().M(cx - tw / 2 + th * 0.35, cy - th / 2).L(cx + tw / 2, cy - th / 2).L(cx + tw / 2, cy + th / 2).L(cx - tw / 2 + th * 0.35, cy + th / 2)
+        body.L(cx - tw / 2, cy).Z()
+        tilt = rng.uniform(-0.12, -0.04)
+        hx, hy = cx - tw / 2 + th * 0.3, cy
+        items = [("Tag shadow", Shape(body.translate(s * 0.02, s * 0.03), fill=shade(bg, -0.3))), ("Tag", Shape(body, fill="#111111")),
+                 ("Tag", Shape(body.scale(0.94, cx, cy), stroke=gold, width=s * 0.005)), ("Tag", Shape(circle(hx, hy, s * 0.03), fill=bg))]
+        for sh in _ftext("montserrat_bold", "BLACK FRIDAY", cx + th * 0.15, cy - th * 0.12, th * 0.2, tw * 0.75, "#FFFFFF")[0]:
+            items.append(("Tag text", sh))
+        for sh in _ftext("montserrat_bold", f"{bottom}  UP TO {p}% OFF", cx + th * 0.15, cy + th * 0.17, th * 0.08, tw * 0.7, gold)[0]:
+            items.append(("Tag text", sh))
+        doc.add("String", Shape(Path().M(hx, hy).C(hx - s * 0.1, hy - s * 0.25, hx - s * 0.05, hy - s * 0.4, hx - s * 0.15, -s * 0.02), stroke="#111111",
+                                width=s * 0.005))
+        for layer, sh in items:
+            doc.add(layer, Shape(sh.path.rotate(tilt, hx, hy), sh.fill, sh.stroke, sh.width, sh.cap, sh.join, sh.evenodd))
+        _serpentine(doc, rng, W, H, ["#111111", "#FFFFFF", gold], (cx - tw * 0.6, cy - th * 0.7, cx + tw * 0.6, cy + th * 0.7))
+        a1, a2 = "#111111", gold
+    else:
+        bg = rng.choice(["#0B0B0D", "#111114", "#141016"])
+        doc = Doc(W, H, bg)
+        for k in range(30, 0, -1):                          # a soft spotlight
+            doc.add("Light", Shape(ellipse(W / 2, H * 0.45, W * 0.022 * k, H * 0.03 * k), fill=mix(bg, "#2A2A30", 1 - k / 30)))
+        if layout == "bags":
+            cx, cy = W / 2, H * 0.36
+            shapes, w1 = _ftext("montserrat_bold", "BLACK FRIDAY", cx, cy, s * 0.17, W * 0.82, "#FFFFFF")
+            for sh in shapes:
+                doc.add("Title shadow", Shape(sh.path.translate(s * 0.008, s * 0.008), fill=gold, evenodd=sh.evenodd))
+            for sh in shapes:
+                doc.add("Title", sh)
+            base = H * 0.92
+            items = [("bag", W * 0.2, s * 0.22, s * 0.3, gold), ("gift", W * 0.33, s * 0.18, 0, "#E5484D"), ("bag", W * 0.67, s * 0.2, s * 0.28, "#1F1F24"),
+                     ("gift", W * 0.8, s * 0.16, 0, gold), ("bag", W * 0.5, s * 0.25, s * 0.32, acc if acc != "#FFFFFF" else "#E5484D")]
+            for kind, x, w_, h_, col in sorted(items, key=lambda t: t[2]):
+                if kind == "bag":
+                    _bag(doc, x, base, w_, h_, col, gold if col != gold else "#111111")
+                else:
+                    _gift(doc, x, base, w_, col, gold if col != gold else "#111111")
+            plate_w, plate_h = s * 0.62, s * 0.11
+            doc.add("Plate", Shape(rounded_rect(cx - plate_w / 2, cy + s * 0.14, plate_w, plate_h, plate_h / 2), fill=gold))
+            for sh in _ftext("montserrat_bold", f"{bottom} UP TO {p}% OFF", cx, cy + s * 0.14 + plate_h / 2, plate_h * 0.42, plate_w * 0.85, "#111111")[0]:
+                doc.add("Plate text", sh)
+            box = (cx - w1 / 2, cy - s * 0.15, cx + w1 / 2, cy + s * 0.27)
+        else:                                               # stacked: huge words, one outlined, a burst and hazard tape
+            cx = W * 0.42
+            shapes, w1 = _ftext("montserrat_bold", "BLACK", cx, H * 0.36, s * 0.28, W * 0.62, "#FFFFFF")
+            for sh in shapes:
+                doc.add("Title", sh)
+            shapes2, w2 = _ftext("montserrat_bold", "FRIDAY", cx, H * 0.66, s * 0.28, W * 0.62, gold)
+            for sh in shapes2:
+                doc.add("Title", Shape(sh.path, stroke=gold, width=s * 0.006, evenodd=sh.evenodd))
+            R = s * 0.17
+            bx, by = min(W - R * 1.1, cx + max(w1, w2) / 2 + R * 1.15), H * 0.2
+            doc.add("Burst", Shape(_burst(bx, by, R, 24, 0.12), fill=acc if acc != "#FFFFFF" else "#E5484D"))
+            ink = max(["#FFFFFF", "#111111"], key=lambda c: contrast(c, acc if acc != "#FFFFFF" else "#E5484D"))
+            for sh in _ftext("montserrat_bold", f"{p}%", bx, by - R * 0.1, R * 0.45, R * 1.4, ink)[0]:
+                doc.add("Burst text", sh)
+            for sh in _ftext("montserrat_bold", "OFF", bx, by + R * 0.4, R * 0.22, R, ink)[0]:
+                doc.add("Burst text", sh)
+            tape_y = H * 0.88
+            tape = polygon([(-W * 0.05, tape_y + s * 0.02), (W * 1.05, tape_y - s * 0.06), (W * 1.05, tape_y + s * 0.04), (-W * 0.05, tape_y + s * 0.12)])
+            doc.add("Tape", Shape(tape, fill=gold))
+            nrep = max(4, int(W / (s * 0.06 * (len(bottom) + 2) * 0.75)))
+            for k in range(nrep + 1):
+                x = W * (k / nrep)
+                for sh in _ftext("montserrat_bold", bottom, x, tape_y + s * 0.03 - x / W * s * 0.08, s * 0.05, W / nrep * 0.8, "#111111")[0]:
+                    doc.add("Tape text", Shape(sh.path.rotate(-math.atan(s * 0.08 / W), x, tape_y), sh.fill, evenodd=sh.evenodd))
+            box = (cx - w1 / 2, H * 0.15, bx + R, H * 0.8)
+        _serpentine(doc, rng, W, H, [gold, "#FFFFFF", acc], box, 24)
+        a1, a2 = gold, acc
     return doc, _info("blackfriday", "Black Friday Sale Banner", ["BLACK FRIDAY", bottom],
-                      ["black friday", "sale poster", "discount banner", "november sale"],
+                      ["black friday", "sale poster", "discount banner", "november sale", "shopping bags", "gift boxes"],
                       ["holiday shopping", "promotion", "retail", "advertising", "big sale", "flyer"], [a1, a2], bg)
 
 
+def _neon_text(doc, key, s_, cx, cy, cap, maxw, col, bg, layer="Neon"):
+    shapes, w = _ftext(key, s_, cx, cy, cap, maxw, col)
+    for k, (wd, a) in enumerate(((cap * 0.16, 0.12), (cap * 0.09, 0.25), (cap * 0.045, 0.5))):
+        for sh in shapes:
+            doc.add(f"{layer} glow {k}", Shape(sh.path, stroke=mix(bg, col, a), width=wd, evenodd=sh.evenodd))
+    for sh in shapes:
+        doc.add(layer, Shape(sh.path, fill=mix(col, "#FFFFFF", 0.55), stroke=col, width=cap * 0.02, evenodd=sh.evenodd))
+    return w
+
+
 def cybermonday(rng, W, H, pal):
+    s = min(W, H)
+    c1, c2 = rng.choice([("#FF2E93", "#00E5FF"), ("#B14CFF", "#00F0A8"), ("#00C2FF", "#FFD60A"), ("#FF4D4D", "#4DA6FF"), ("#7C4DFF", "#FF9100")])
+    bg = rng.choice(["#0B0820", "#070B1E", "#100620", "#06131F"])
+    doc = Doc(W, H, bg)
+    for k in range(30, 0, -1):
+        doc.add("Glow", Shape(ellipse(W / 2, H * 0.4, W * 0.025 * k, H * 0.028 * k), fill=mix(bg, mix(c1, c2, 0.5), 0.18 * (1 - k / 30) ** 2)))
+    hz = H * 0.78                                            # neon grid floor
+    for i in range(-14, 15):
+        doc.add("Grid", Shape(polygon([(W / 2 + i * W * 0.01, hz), (W / 2 + i * W * 0.14, H * 1.02)], closed=False), stroke=mix(c2, bg, 0.6),
+                              width=s * 0.0025))
+    for j in range(1, 10):
+        y = hz + (H - hz) * (j / 9) ** 2
+        doc.add("Grid", Shape(polygon([(0, y), (W, y)], closed=False), stroke=mix(c2, bg, 0.6), width=s * 0.0025))
+    layout = rng.choice(["laptop", "neon", "phone"])
     bottom = rng.choice(["SALE", "DEALS", "MEGA SALE", "ONLINE SALE"])
-    doc, a1, a2, bg = _poster(rng, W, H, pal, "CYBER MONDAY", bottom, True)
+    p = rng.choice(PCT[4:])
+    key = rng.choice(["montserrat_bold", "bebas", "shrikhand"])
+    if layout == "neon":
+        _neon_text(doc, key, "CYBER", W / 2, H * 0.27, s * 0.18, W * 0.7, c1, bg)
+        _neon_text(doc, key, "MONDAY", W / 2, H * 0.52, s * 0.18, W * 0.75, c2, bg, layer="Neon 2")
+        for sh in _ftext("montserrat_bold", f"{bottom}  UP TO {p}% OFF", W / 2, H * 0.73, s * 0.045, W * 0.6, "#FFFFFF")[0]:
+            doc.add("Sub", sh)
+        box = (W * 0.1, H * 0.12, W * 0.9, H * 0.72)
+    else:
+        dx = W * 0.27
+        _neon_text(doc, key, "CYBER", W / 2 + dx, H * 0.3, s * 0.15, W * 0.4, c1, bg)
+        _neon_text(doc, key, "MONDAY", W / 2 + dx, H * 0.48, s * 0.15, W * 0.42, c2, bg, layer="Neon 2")
+        for sh in _ftext("montserrat_bold", f"{bottom}  UP TO {p}% OFF", W / 2 + dx, H * 0.63, s * 0.04, W * 0.38, "#FFFFFF")[0]:
+            doc.add("Sub", sh)
+        gx = W / 2 - W * 0.22
+        if layout == "laptop":
+            lw_, lh = s * 0.72, s * 0.45
+            sx0, sy0 = gx - lw_ / 2, H * 0.72 - lh
+            doc.add("Device", Shape(rounded_rect(sx0, sy0, lw_, lh, s * 0.02), fill="#1C1E2A", stroke=c2, width=s * 0.005))
+            doc.add("Device", Shape(rect(sx0 + s * 0.025, sy0 + s * 0.025, lw_ - s * 0.05, lh - s * 0.05), fill=mix(bg, c1, 0.15)))
+            doc.add("Device", Shape(polygon([(sx0 - s * 0.06, H * 0.72), (sx0 + lw_ + s * 0.06, H * 0.72), (sx0 + lw_ + s * 0.1, H * 0.76), (sx0 - s * 0.1, H * 0.76)]),
+                                    fill="#2A2D3D", stroke=c2, width=s * 0.004))
+            scx, scy, ss = gx, sy0 + lh * 0.5, lh * 0.5
+        else:
+            pw, ph = s * 0.34, s * 0.64
+            sx0, sy0 = gx - pw / 2, H * 0.74 - ph
+            doc.add("Device", Shape(rounded_rect(sx0, sy0, pw, ph, s * 0.04), fill="#1C1E2A", stroke=c2, width=s * 0.005))
+            doc.add("Device", Shape(rounded_rect(sx0 + s * 0.02, sy0 + s * 0.04, pw - s * 0.04, ph - s * 0.08, s * 0.025), fill=mix(bg, c1, 0.15)))
+            scx, scy, ss = gx, sy0 + ph * 0.48, pw * 0.7
+        # shopping cart icon on the screen
+        cc = mix(c1, "#FFFFFF", 0.3)
+        doc.add("Screen", Shape(polygon([(scx - ss * 0.5, scy - ss * 0.35), (scx - ss * 0.35, scy - ss * 0.35), (scx - ss * 0.2, scy + ss * 0.15),
+                                         (scx + ss * 0.4, scy + ss * 0.15), (scx + ss * 0.5, scy - ss * 0.2), (scx - ss * 0.28, scy - ss * 0.2)], closed=False),
+                                stroke=cc, width=ss * 0.06, join="round"))
+        for wx in (scx - ss * 0.12, scx + ss * 0.32):
+            doc.add("Screen", Shape(circle(wx, scy + ss * 0.32, ss * 0.07), fill=cc))
+        doc.add("Screen", Shape(_burst(scx + ss * 0.45, scy - ss * 0.45, ss * 0.22, 16, 0.15), fill=c2))
+        for sh in _ftext("montserrat_bold", f"-{p}%", scx + ss * 0.45, scy - ss * 0.45, ss * 0.1, ss * 0.3, bg)[0]:
+            doc.add("Screen text", sh)
+        box = (W * 0.02, H * 0.05, W * 0.98, H * 0.78)
+    for _ in range(40):                                      # tiny lights
+        x, y = rng.uniform(0, W), rng.uniform(0, hz)
+        if box[0] < x < box[2] and box[1] < y < box[3] and rng.random() < 0.8:
+            continue
+        doc.add("Sparks", Shape(circle(x, y, s * rng.uniform(0.001, 0.003)), fill=rng.choice([c1, c2, "#FFFFFF"])))
     return doc, _info("cybermonday", "Cyber Monday Sale Banner", ["CYBER MONDAY", bottom],
-                      ["cyber monday", "online sale", "neon", "discount banner"],
-                      ["online shopping", "ecommerce", "technology", "promotion", "retail", "web banner"], [a1, a2], bg)
+                      ["cyber monday", "online sale", "neon", "discount banner", "shopping cart"],
+                      ["online shopping", "ecommerce", "technology", "promotion", "retail", "web banner"], [c1, c2], bg)
 
 
 GENERATORS = {"banner": banner, "stickers": stickers, "tags": tags, "blackfriday": blackfriday, "cybermonday": cybermonday}

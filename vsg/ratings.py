@@ -83,13 +83,41 @@ def summary(rows=None):
         k = (r.get("category", ""), r.get("style", ""))
         d = by.setdefault(k, {"negative": 0, "neutral": 0, "positive": 0, "label": r.get("style_label", "")})
         d[r.get("rating", "neutral")] = d.get(r.get("rating", "neutral"), 0) + 1
-    lines = [f"Vector Studio ratings ({len(rows)} total, version {__version__})", "category | style | negative | neutral | positive"]
+    vers = {}
+    for r in rows:
+        vers[r.get("version", "?")] = vers.get(r.get("version", "?"), 0) + 1
+    lines = [f"Vector Studio ratings ({len(rows)} total, app version {__version__})",
+             "rated on: " + ", ".join(f"{v} x{n}" for v, n in sorted(vers.items())), "category | style | negative | neutral | positive"]
     for (cat, st), d in sorted(by.items(), key=lambda kv: (kv[1]["positive"] - kv[1]["negative"], kv[0])):
         lines.append(f"{cat} | {st} ({d['label']}) | {d['negative']} | {d['neutral']} | {d['positive']}")
     neg = [r for r in rows if r.get("rating") == "negative"]
     if neg:
         lines.append("")
-        lines.append("Negative designs (style seed color_seed size mood):")
-        for r in neg[-200:]:
-            lines.append(f"{r.get('category')} / {r.get('style')} {r.get('seed')} {r.get('color_seed')} {r.get('size')} {r.get('mood')}")
+        lines.append("Negative designs (style seed color_seed size mood version):")
+        for r in neg[-250:]:
+            lines.append(f"{r.get('category')} / {r.get('style')} {r.get('seed')} {r.get('color_seed')} {r.get('size')} {r.get('mood')} {r.get('version', '?')}")
     return "\n".join(lines)
+
+
+_wcache = {"n": -1, "w": {}}
+
+
+def style_weights():
+    """How often each (category, style) should come up on the Create page, learned from the ratings:
+    every 👎 more than 👍 halves it (down to 1 in 12), styles rated 👍 come up half as often again."""
+    rows = load()
+    if _wcache["n"] == len(rows):
+        return _wcache["w"]
+    tally = {}
+    for r in rows:
+        k = (r.get("category", ""), r.get("style", ""))
+        t = tally.setdefault(k, [0, 0, 0])
+        t[{"negative": 0, "neutral": 1, "positive": 2}.get(r.get("rating"), 1)] += 1
+    w = {}
+    for k, (n, z, p) in tally.items():
+        if p > n:
+            w[k] = 1.5
+        else:
+            w[k] = max(1 / 12, 0.5 ** max(0, n - p))
+    _wcache.update(n=len(rows), w=w)
+    return w

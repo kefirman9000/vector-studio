@@ -15,6 +15,13 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.45.1
+- **The Create page learns from your ratings:** every 👎 more than 👍 a style has makes it come up half as often (down to about 1 in 12). Styles you rated 👍 come up a bit more. **Clear ratings** in the log resets this.
+- The ratings summary now says which app version each rating was made on, so old and new versions of a style can be told apart.
+- **Black Friday:** three new layouts: shopping bags and gifts under the title, huge stacked words with a percent burst and SALE tape, and a giant black price tag.
+- **Cyber Monday:** neon-sign lettering on a glowing grid, alone or beside a laptop or phone with a shopping cart.
+- Running track: the lane numbers always sit inside the picture.
+
 ## New in 1.45.0
 Reworked the styles that got the most 👎 ratings:
 - **New shared botanical drawing** (pointed leaves with shading and midribs, leafy sprigs, eucalyptus, ferns, layered roses and peonies, baby's breath, berries), used by:
