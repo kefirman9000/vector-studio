@@ -15,6 +15,9 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.46.2
+- Award rosette badges: the ribbon tails now hang behind the rosette instead of being drawn over it. The rosette is redrawn with a pleated ring, a medal rim, an inner ring and a star, and the two tails now match.
+
 ## New in 1.46.1
 More variations of the new cyber, crypto and concept styles:
 - **Binary tunnel:** the centre can be a padlock, shield, key, fingerprint, eye, cloud upload or an original hooded hacker. Some tunnels are square, swirl, or fade to a second colour.

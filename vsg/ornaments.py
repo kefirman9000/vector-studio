@@ -2,7 +2,7 @@
 unoutlined text, and blank templates are what buyers customise)."""
 import math
 
-from .core import (Doc, Shape, Path, polygon, rect, circle, ellipse, star, regular_polygon,
+from .core import (Doc, Shape, Path, polygon, rect, circle, ellipse, star, regular_polygon, mix,
                    rounded_rect, smooth_closed, smooth_open, arc, shade, contrast)
 from .params import get, S, items
 
@@ -57,28 +57,31 @@ def badge_dots_ring(doc, rng, cx, cy, R, a, b, bg):
     return "round emblem"
 
 
-def _ribbon_tails(doc, cx, cy, R, col, dark):
+def _ribbon_tails(doc, cx, cy, R, col, dark, layer="Badges"):
+    """Two ribbon tails hanging from behind the rosette, each with a notched end and a darker fold."""
+    base = [(-0.17, 0.3), (0.17, 0.3), (0.36, 1.55), (0.2, 1.38), (0.03, 1.5)]     # the right tail; the left one mirrors it
     for sgn in (-1, 1):
-        x0 = cx + sgn * R * 0.25
-        pts = [(x0 - R * 0.18, cy + R * 0.55), (x0 + R * 0.18, cy + R * 0.55),
-               (x0 + R * 0.18 + sgn * R * 0.18, cy + R * 1.35), (x0 + sgn * R * 0.12, cy + R * 1.18),
-               (x0 - R * 0.18 + sgn * R * 0.05, cy + R * 1.3)]
-        doc.add("Ribbons", Shape(polygon(pts), fill=col if sgn < 0 else dark))
+        pts = [(cx + sgn * (R * 0.2 + x * R), cy + y * R) for x, y in base]
+        doc.add(layer, Shape(polygon(pts), fill=col if sgn < 0 else dark))
+        doc.add(layer, Shape(polygon([pts[0], pts[1], (pts[1][0] + sgn * R * 0.03, cy + R * 0.62), (pts[0][0] + sgn * R * 0.03, cy + R * 0.62)]),
+                             fill=shade(dark, -0.2)))
 
 
 def badge_rosette(doc, rng, cx, cy, R, a, b, bg):
-    _ribbon_tails(doc, cx, cy - R * 0.25, R * 0.8, a, shade(a, -0.2))
     cy2 = cy - R * 0.25
-    R2 = R * 0.78
-    n = 16
-    pts = []
-    for i in range(n * 2):
-        ang = i * math.pi / n
-        rr = R2 if i % 2 == 0 else R2 * 0.88
-        pts.append((cx + rr * math.cos(ang), cy2 + rr * math.sin(ang)))
-    doc.add("Badges", Shape(smooth_closed(pts), fill=b))
-    doc.add("Badges", Shape(circle(cx, cy2, R2 * 0.75), fill=a))
-    doc.add("Badges", Shape(circle(cx, cy2, R2 * 0.66), stroke=bg, width=R * 0.02))
+    R2 = R * 0.8
+    _ribbon_tails(doc, cx, cy2, R2, a, shade(a, -0.2))       # drawn first, in the same layer, so they hang behind
+    n = 24
+    for i in range(n):                                         # pleated ring: alternating light and dark folds
+        a0, a1 = i * math.tau / n, (i + 1) * math.tau / n
+        pts = [(cx, cy2)] + [(cx + R2 * math.cos(a0 + (a1 - a0) * t / 4) * (0.94 if t in (0, 4) else 1.0),
+                              cy2 + R2 * math.sin(a0 + (a1 - a0) * t / 4) * (0.94 if t in (0, 4) else 1.0)) for t in range(5)]
+        doc.add("Badges", Shape(polygon(pts), fill=b if i % 2 else shade(b, -0.12)))
+    doc.add("Badges", Shape(circle(cx, cy2, R2 * 0.74), fill=shade(a, -0.25)))
+    doc.add("Badges", Shape(circle(cx, cy2, R2 * 0.69), fill=a))
+    doc.add("Badges", Shape(circle(cx, cy2, R2 * 0.6), stroke=mix(a, "#FFFFFF", 0.45), width=R * 0.018))
+    from .core import star as _star
+    doc.add("Badges", Shape(_star(cx, cy2, R2 * 0.28, R2 * 0.12, 5), fill=mix(a, "#FFFFFF", 0.35)))
     return "award rosette"
 
 
