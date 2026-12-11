@@ -1,5 +1,5 @@
 {
-"build": "6ddfd260b0",
+"build": "93c3a43d07",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "b19197f95b",
@@ -20,7 +20,7 @@
 "vsg/cyber.py": "f2063d97f3",
 "vsg/cyber2.py": "65fbbcc3e9",
 "vsg/cyber3.py": "ced4df63f9",
-"vsg/cyber4.py": "98e869872a",
+"vsg/cyber4.py": "170dda8e12",
 "vsg/eco.py": "b12e745c9b",
 "vsg/elements.py": "092827c7c5",
 "vsg/export.py": "d35ba6553f",
@@ -126,7 +126,7 @@
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "649777cede",
-"vsg/version.py": "8e40836463",
+"vsg/version.py": "1e656aa1d1",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",

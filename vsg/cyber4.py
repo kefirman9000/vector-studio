@@ -575,8 +575,14 @@ def cyber_globe(rng, W, H, pal):
         R = s * rng.uniform(0.62, 0.8)
         cx, cy = W * (0.5 - side * rng.uniform(0.08, 0.2)), H * rng.uniform(0.62, 0.78)
     sun = math.atan2(-1, side * 1.0) if frame != "rise" else -math.pi / 2 + side * 0.4   # light comes from up and to one side
-    # ---- space: soft nebula, a band of faint stars, bright stars
-    _radial(doc, W, H, W * (0.5 + side * 0.32), H * 0.12, sky1, sky0, sq=0.9, layer="Space")
+    # ---- space: a smooth glow, a band of faint stars, bright stars
+    gx, gy = W * (0.5 + side * 0.32), H * 0.12
+    _radial(doc, W, H, gx, gy, sky1, sky0, n=72, sq=0.9, layer="Space")
+    Rg = max(math.hypot(gx - x, (gy - y) / 0.9) for x in (0, W) for y in (0, H)) * 1.02
+
+    def sky_at(x, y):
+        """The sky colour the backdrop gradient has at (x, y), so glows can fade into it without an edge."""
+        return mix(sky1, sky0, min(1.0, math.hypot(x - gx, (y - gy) / 0.9) / Rg) ** 0.85)
     bx0, by0 = rng.uniform(0, W), 0
     bx1, by1 = rng.uniform(0, W), H
     nstar = int(1400 * (W * H) / 2e6) + 300
@@ -606,12 +612,13 @@ def cyber_globe(rng, W, H, pal):
         y = math.cos(lat0) * math.sin(la) - math.sin(lat0) * math.cos(la) * math.cos(lo)
         z = math.sin(lat0) * math.sin(la) + math.cos(lat0) * math.cos(la) * math.cos(lo)
         return cx + x * R, cy - y * R, z
-    halo = mix(sky0, "#7FB2FF", 1.0)
-    for k in range(14, 0, -1):                                  # atmosphere glow, brighter on the sunlit side
-        t = k / 14
-        e = R * 0.06 * t                                        # each glow touches the globe on the night side
+    halo = "#7FB2FF"
+    base = sky_at(cx + math.cos(sun) * R * 1.04, cy + math.sin(sun) * R * 1.04)   # the sky just outside the sunlit edge
+    for k in range(28, 0, -1):                                  # atmosphere glow, only on the sunlit side, fading into the sky
+        t = k / 28
+        e = R * 0.045 * t                                       # each glow touches the globe on the night side
         hx, hy = cx + math.cos(sun) * e, cy + math.sin(sun) * e
-        doc.add("Atmosphere", Shape(circle(hx, hy, R + e), fill=mix(sky1, halo, 0.04 + 0.32 * (1 - t) ** 2)))
+        doc.add("Atmosphere", Shape(circle(hx, hy, R + e), fill=mix(base, halo, 0.36 * (1 - t) ** 2.2)))
     ocean = mix(sky0, "#08122E", 0.85)
     doc.add("Globe", Shape(circle(cx, cy, R), fill=ocean))
     for k in range(24):                                          # day side: blue light along the sunlit limb, under the land
@@ -661,7 +668,7 @@ def cyber_globe(rng, W, H, pal):
             lo += st
         la += st
     for x, y, z, w in glow_pts:                                  # warm haze over the big cities
-        for k, (rk, a) in enumerate(((3.2, 0.07), (2.1, 0.12), (1.3, 0.2))):
+        for k, (rk, a) in enumerate(((3.0, 0.04), (2.0, 0.07), (1.3, 0.12))):
             rr = s * 0.0045 * w ** 0.6 * rk * (0.5 + 0.5 * z)
             doc.add("City glow", Shape(ellipse(x, y, rr, rr * (0.55 + 0.45 * z)), fill=mix(landc, "#FFA94A", a)))
     for x, y, z, hot in dots:
