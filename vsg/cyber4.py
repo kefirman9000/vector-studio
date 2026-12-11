@@ -549,6 +549,22 @@ CITIES = [
 ]
 
 
+_CITY_CELLS = {}
+
+
+def _near_cities(lon, lat):
+    """Cities within about 30 degrees (farther ones add nothing visible to the glow), looked up in 10-degree cells."""
+    if not _CITY_CELLS:
+        for c in CITIES:
+            _CITY_CELLS.setdefault((int(c[0] // 10), int(c[1] // 10)), []).append(c)
+    i, j = int(lon // 10), int(lat // 10)
+    out = []
+    for di in range(-3, 4):
+        for dj in range(-3, 4):
+            out += _CITY_CELLS.get((i + di, j + dj), ())
+    return out
+
+
 def _crescent(cx, cy, R, ang, off, n=48):
     """The part of the disc (cx, cy, R) on the side `ang` that a same-size disc pushed `off` the other way doesn't cover."""
     off = max(1e-6, min(2 * R - 1e-6, off))
@@ -698,7 +714,8 @@ def cyber_globe(rng, W, H, pal):
         while lo < 180:
             jl, ja = lo + rng.uniform(-0.4, 0.4), la + rng.uniform(-0.4, 0.4)
             if rng.random() < 0.05 and land(jl, ja):
-                near = max((w * math.exp(-((jl - cl) ** 2 + (ja - ca) ** 2) / 90) for cl, ca, w in CITIES), default=0)
+                near = max((w * math.exp(-((jl - cl) ** 2 + (ja - ca) ** 2) / 90)
+                            for cl, ca, w in _near_cities(jl, ja)), default=0)
                 if rng.random() < 0.08 + 0.3 * near:
                     px, py, pz = proj(jl, ja)
                     if pz > 0.05:

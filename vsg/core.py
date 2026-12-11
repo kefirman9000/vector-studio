@@ -5,6 +5,7 @@ no gradients, no text, no embedded rasters) so the same document exports
 cleanly to SVG, EPS 10-style PostScript and a raster preview.
 Coordinates: origin at the top-left of the artboard, y grows downward.
 """
+import functools
 import math
 
 KAPPA = 0.5522847498
@@ -335,6 +336,7 @@ def blob(rng, cx, cy, r, n=8, wobble=0.28):
 
 # ---------------------------------------------------------------- color
 
+@functools.lru_cache(maxsize=8192)
 def hex_to_rgb(h):
     h = h.lstrip("#")
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))

@@ -22,12 +22,43 @@ def add(score, category, style, style_label, seed, color_seed, mood, season, siz
            "style": style, "style_label": style_label, "seed": seed, "color_seed": color_seed or 0, "mood": mood or "",
            "season": season or "", "size": size, "title": title, "version": __version__}
     os.makedirs(config_dir(), exist_ok=True)
+    rows = _cached()
     with open(_path(), "a", encoding="utf-8") as f:
         f.write(json.dumps(row) + "\n")
+    if rows is not None:                       # keep the in-memory copy in step instead of reading the file again
+        rows.append(row)
+        _CACHE["stamp"] = _stamp()
     return row
 
 
+_CACHE = {"stamp": None, "rows": None}
+
+
+def _stamp():
+    try:
+        st = os.stat(_path())
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
+def _cached():
+    """The ratings in memory if the file hasn't changed since they were read, else None."""
+    if _CACHE["rows"] is not None and _CACHE["stamp"] == _stamp():
+        return _CACHE["rows"]
+    return None
+
+
 def load():
+    """All ratings (read from the file only when it changed: every keypress on the Create page asks for them)."""
+    rows = _cached()
+    if rows is None:
+        rows = _read()
+        _CACHE["rows"], _CACHE["stamp"] = rows, _stamp()
+    return list(rows)
+
+
+def _read():
     out = []
     try:
         with open(_path(), encoding="utf-8") as f:
@@ -59,6 +90,8 @@ def _write(rows):
         for r in rows:
             f.write(json.dumps(r) + "\n")
     os.replace(tmp, _path())
+    _CACHE["rows"] = None
+    _wcache["n"] = -1
 
 
 def clear():

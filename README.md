@@ -15,6 +15,24 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.51.0
+- **Snappier Create page**: rating or skipping now just swaps in a picture that is already prepared (the next designs
+  are turned into ready-to-show pictures while the app is idle). Measured: the delay from key press to the next design
+  went from about 45 ms (100+ ms at worst) to about 12 ms when rating fast.
+  - Ratings are kept in memory instead of re-reading the ratings file about 6 times per key press.
+  - If the queue runs dry, a quick small version shows at once and sharpens a moment later.
+  - Designs are drawn ahead by every processor core but one (was at most 3), 8 at a time (was 5), at the size
+    they're shown instead of always 1100 px.
+  - The drawing processes start (and load the design code) in the background as soon as the app opens.
+- **Faster start**: the 137 Ideas thumbnails are no longer drawn at start-up (they slowed everything for the first
+  half minute); they are drawn when you open Ideas, in the background processes.
+- The log writes lines in batches and keeps the last 1500 lines, so it never slows the window down.
+- Earth at night draws about twice as fast; colors are converted with a cache everywhere.
+- **Videos**: camera moves and glow use OpenCV (a 4K frame crop went from 0.6 s to 0.006 s), a line in the status shows
+  frame progress and time left, each finished video is logged with how long it took, and the Adobe Stock CSV is
+  updated after every video so stopping early keeps it complete.
+- Fixed: making videos could hang the window, because the log was written from a background thread.
+
 ## New in 1.50.0
 - **Much faster drawing**: previews, exports and video frames are now drawn with Cairo (pycairo), which smooths edges
   itself instead of drawing everything 2–4 times larger and shrinking it. Same look, roughly 5–10 times faster (a 4K

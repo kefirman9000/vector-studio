@@ -104,31 +104,57 @@ def plan(style, kind, motion="auto"):
     return motion, False
 
 
+try:                        # OpenCV moves and blurs 4K frames 20-60 times faster than Pillow (falls back to Pillow)
+    import cv2 as _cv2
+    import numpy as _np
+except Exception:
+    _cv2 = _np = None
+
+
+def _as_np(img):
+    return img if _np is not None and isinstance(img, _np.ndarray) else _np.asarray(img)
+
+
 def _crop(img, out_w, out_h, dx, dy, zoom, margin):
-    """A moved, zoomed crop of img (which is `margin` times larger than the output) scaled to out_w x out_h."""
-    from PIL import Image
-    W, H = img.size
+    """A moved, zoomed crop of img (which is `margin` times larger than the output) scaled to out_w x out_h, with
+    sub-pixel precision so slow moves glide instead of stepping. Returns a numpy array (OpenCV) or a PIL image."""
+    if _cv2 is not None:
+        a = _as_np(img)
+        H, W = a.shape[:2]
+    else:
+        W, H = img.size
     cw, ch = W / margin / zoom, H / margin / zoom
     cx = W / 2 + dx * W / margin * 0.5
     cy = H / 2 + dy * H / margin * 0.5
     x0, y0 = cx - cw / 2, cy - ch / 2
     sx, sy = cw / out_w, ch / out_h
+    if _cv2 is not None:
+        M = _np.float32([[sx, 0, x0], [0, sy, y0]])
+        return _cv2.warpAffine(a, M, (out_w, out_h), flags=_cv2.INTER_LINEAR | _cv2.WARP_INVERSE_MAP, borderMode=_cv2.BORDER_REPLICATE)
+    from PIL import Image
     return img.transform((out_w, out_h), Image.AFFINE, (sx, 0, x0, 0, sy, y0), resample=Image.BICUBIC)
 
 
 def _tile_frames(img, repeats, n):
     """Frames of a seamless pattern sliding diagonally by exactly one tile: the last frame leads straight into the first."""
-    from PIL import Image
     W, H = img.size
     tw, th = W / repeats, H / repeats
+    if _cv2 is not None:
+        a = _as_np(img)
+        big = _np.tile(a, (2, 2, 1))
+        for k in range(n):
+            f = k / n
+            M = _np.float32([[1, 0, tw * f], [0, 1, th * f]])
+            yield _cv2.warpAffine(big, M, (W, H), flags=_cv2.INTER_LINEAR | _cv2.WARP_INVERSE_MAP)
+        return
+    from PIL import Image
     big = Image.new("RGB", (W * 2, H * 2))
     for i in range(2):
         for j in range(2):
             big.paste(img, (i * W, j * H))
     for k in range(n):
         f = k / n
-        x0, y0 = tw * f, th * f
-        yield big.transform((W, H), Image.AFFINE, (1, 0, x0, 0, 1, y0), resample=Image.BICUBIC)
+        yield big.transform((W, H), Image.AFFINE, (1, 0, tw * f, 0, 1, th * f), resample=Image.BICUBIC)
 
 
 # ------------------------------------------------------------------------------------------------ frames in workers
@@ -191,9 +217,21 @@ def ffmpeg_exe():
 def bloom(img, strength=0.55, threshold=120):
     """Real glow: the bright parts of the frame, blurred wide at quarter size and screened back over it. Makes neon,
     city lights and data pulses look like light instead of a stack of rings, and softens stepped glow edges."""
-    from PIL import Image, ImageChops, ImageFilter
     if strength <= 0:
         return img
+    if _cv2 is not None:
+        a = _as_np(img)
+        h, w = a.shape[:2]
+        q = _cv2.resize(a, (max(1, w // 4), max(1, h // 4)), interpolation=_cv2.INTER_AREA)
+        k = 255.0 / max(1, 255 - threshold) * strength
+        hot = _np.clip((q.astype(_np.float32) - threshold) * k, 0, 255)
+        r = max(2.0, w / 4 / 160)
+        glow = _cv2.GaussianBlur(hot, (0, 0), r) + _cv2.GaussianBlur(hot, (0, 0), r * 4)
+        glow = _cv2.resize(_np.clip(glow, 0, 255).astype(_np.uint8), (w, h), interpolation=_cv2.INTER_LINEAR)
+        # screen blend in 8-bit: 255 - (255 - a) * (255 - glow) / 255
+        out = _cv2.bitwise_not(_cv2.multiply(_cv2.bitwise_not(_np.ascontiguousarray(a)), _cv2.bitwise_not(glow), scale=1 / 255.0))
+        return out
+    from PIL import Image, ImageChops, ImageFilter
     w, h = img.size
     q = img.resize((max(1, w // 4), max(1, h // 4)), Image.BOX)
     k = 255.0 / max(1, 255 - threshold)
@@ -277,11 +315,14 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
                 frames = _tile_frames(img, max(1, int(info0.get("repeats") or 4)), n)
             else:
                 big = render(doc0, rw, supersample=3)
+                if _cv2 is not None:
+                    big = _as_np(big)
                 frames = (_crop(big, out_w, out_h, *_camera(camera, i / max(1, n - 1), amp), margin) for i in range(n))
             for i, fr in enumerate(frames):
                 if stop and stop():
                     break
-                proc.stdin.write(bloom(fr, gl).tobytes() if gl else fr.tobytes())
+                fr = bloom(fr, gl) if gl else fr
+                proc.stdin.write(fr.tobytes())
                 if progress and i % 10 == 0:
                     progress(None, done=i, total=n)
         else:

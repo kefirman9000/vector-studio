@@ -246,6 +246,11 @@ class App(SimpleMode, tk.Tk):
         for v in list(self.pv.values()) + [self.season, self.mood, self.W, self.H] + list(self.site_vars.values()):
             v.trace_add("write", lambda *a: self._changed())
         self.after(120, self._poll)
+        try:                                        # start the drawing processes in the background right away
+            from vsg import prefetch
+            prefetch.warm()
+        except Exception:
+            pass
         self.after(1500, lambda: self._check_updates(silent=True))
         self._go(self.ui.get("page", "Create") if self.ui.get("page") not in ("Review",) else "Create")
         self.protocol("WM_DELETE_WINDOW", self._close)
@@ -446,6 +451,8 @@ class App(SimpleMode, tk.Tk):
             self.after(50, self._preview)
         if page is getattr(self, "tab_upload", None) and hasattr(self, "up_panel"):
             self.up_panel.refresh()
+        if self.ui["page"] == "Ideas" and getattr(self, "_ideas_pending", True):
+            self.after(30, self._render_idea_thumbs)
 
     def _go(self, title):
         for p in self.pages.pages:
@@ -1179,7 +1186,33 @@ class App(SimpleMode, tk.Tk):
         self.status.configure(text="Idea added to the queue.")
 
     def _render_idea_thumbs(self):
+        """Draw the Ideas thumbnails, but only once the Ideas page is opened (137 small pictures drawn at start-up
+        made the whole app sluggish for its first half minute), and in the background processes when possible."""
+        if self.pages.titles.get(str(self.pages.current), "") != "Ideas":
+            self._ideas_pending = True
+            return
+        self._ideas_pending = False
         todo = list(enumerate(self.idea_list))
+        from vsg import prefetch
+        pool = prefetch.pool()
+        if pool is not None:
+            for i, (group, (name, why, s)) in todo:
+                try:
+                    full = self._idea_settings(s)
+                    fut = pool.submit(prefetch.draw, full["category"], full["styles"][0], 1000 + i * 7919, full["W"], full["H"],
+                                      full["mood"], full["season"], full["params"], 460)
+                except Exception:
+                    break
+
+                def done(f, i=i, name=name):
+                    try:
+                        img = f.result()[0]
+                        img.thumbnail((232, 150))
+                        self.q.put((None, {"idea_thumb": (i, img)}))
+                    except Exception as e:
+                        self.q.put((f"Idea thumbnail failed ({name}): {e}", {}))
+                fut.add_done_callback(done)
+            return
 
         def work():
             for i, (group, (name, why, s)) in todo:
@@ -2457,6 +2490,7 @@ class App(SimpleMode, tk.Tk):
                     continue
                 if "pf_done" in kw:
                     self._pf_fill()
+                    self._pf_ready_soon()
                     continue
                 if "pick_add" in kw:
                     self._simple_pick_add(kw["pick_add"])
@@ -2489,6 +2523,14 @@ class App(SimpleMode, tk.Tk):
                     self.idea_imgs[i] = ph
                     if i in self.idea_labels and self.idea_labels[i].winfo_exists():
                         self.idea_labels[i].configure(image=ph, width=0, height=0)
+                    continue
+                if "vstatus" in kw:                         # a progress line that updates in place (not logged)
+                    self.status.configure(text=kw["vstatus"][:110])
+                    self.s_status.configure(text=kw["vstatus"][:120])
+                    if "total" in kw:
+                        self.pb["maximum"] = self.s_pb["maximum"] = kw["total"]
+                    if "done" in kw:
+                        self.pb["value"] = self.s_pb["value"] = kw["done"]
                     continue
                 if "update" in kw:
                     self._handle_update(kw["update"], kw.get("silent"))
@@ -2766,8 +2808,30 @@ class App(SimpleMode, tk.Tk):
         if hasattr(self, "_simple_rate_count"):
             self._simple_rate_count()
 
+    LOG_LINES = 1500
+
     def _log(self, msg):
-        self.log.insert("end", msg + "\n")
+        """Add a line to the log. Lines arriving close together are written in one go, and the log keeps only the
+        last LOG_LINES lines (a very long text box makes Tk slow)."""
+        if threading.current_thread() is not threading.main_thread():
+            self.q.put((msg, {}))                    # from a background thread: let the window's own loop write it
+            return
+        buf = getattr(self, "_log_buf", None)
+        if buf is None:
+            buf = self._log_buf = []
+        buf.append(msg)
+        if not getattr(self, "_log_after", None):
+            self._log_after = self.after(30, self._log_flush)
+
+    def _log_flush(self):
+        self._log_after = None
+        buf, self._log_buf = self._log_buf, []
+        if not buf:
+            return
+        self.log.insert("end", "\n".join(buf) + "\n")
+        n = int(self.log.index("end-1c").split(".")[0])
+        if n > self.LOG_LINES + 200:
+            self.log.delete("1.0", f"{n - self.LOG_LINES}.0")
         self.log.see("end")
 
     def _browse(self):

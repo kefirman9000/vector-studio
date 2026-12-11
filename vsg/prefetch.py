@@ -1,9 +1,32 @@
 """Draw designs ahead of time in separate processes, so the window stays smooth while they are drawn and several
 are drawn at once on a multi-core PC. Falls back to the caller's own thread if processes can't be started."""
 import os
+import threading
 
 _pool = None
 _broken = False
+_lock = threading.Lock()
+
+
+def _warm_job():
+    """Runs in each worker once: load the design code before the first real job needs it."""
+    from . import batch, export        # noqa: F401
+    return os.getpid()
+
+
+def warm():
+    """Start the worker processes and load the design code in them, from a background thread, so neither the start
+    of the processes nor their first imports ever hold up the window."""
+    def go():
+        p = pool()
+        if p is not None:
+            try:
+                n = getattr(p, "_max_workers", 2)
+                for f in [p.submit(_warm_job) for _ in range(n)]:
+                    f.result(timeout=120)
+            except Exception:
+                pass
+    threading.Thread(target=go, daemon=True).start()
 
 
 def draw(category, style, seed, W, H, mood, season, params, preview=1100):
@@ -21,11 +44,17 @@ def pool():
     global _pool, _broken
     if _broken:
         return None
+    with _lock:
+        return _make_pool()
+
+
+def _make_pool():
+    global _pool, _broken
     if _pool is None:
         try:
             import multiprocessing as mp
             from concurrent.futures import ProcessPoolExecutor
-            n = max(1, min(3, (os.cpu_count() or 2) - 1))
+            n = max(1, min(8, (os.cpu_count() or 2) - 1))       # every core but one
             _pool = ProcessPoolExecutor(max_workers=n, mp_context=mp.get_context("spawn"))
         except Exception:
             _broken = True

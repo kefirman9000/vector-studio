@@ -6,6 +6,7 @@ import datetime
 import os
 import random
 import threading
+import time
 import tkinter as tk
 from tkinter import ttk, messagebox
 
@@ -74,6 +75,15 @@ ANY_STYLE = "Any style (mix them)"
 ANY_COLORS = "Any colors"
 NEXT_YEAR = "Next year"
 
+
+
+def _fmt_secs(sec):
+    sec = int(max(0, sec))
+    if sec < 90:
+        return f"{sec} s"
+    if sec < 3600:
+        return f"{sec // 60} min {sec % 60:02d} s"
+    return f"{sec // 3600} h {sec % 3600 // 60:02d} min"
 
 class SimpleMode:
     """Mixed into App. Uses App's shared settings (sites, output folder) and worker thread."""
@@ -496,7 +506,7 @@ class SimpleMode:
 
     # The next few designs are drawn ahead of time in the background, so Another / Keep / rating feel instant.
     # The queue belongs to the current options: change any option and it starts over.
-    PREFETCH = 5
+    PREFETCH = 8
 
     def _pf_sig(self):
         vals = [v.get() for v in (self.s_cat, self.s_style, self.s_mood, self.s_size, self.s_holiday, self.s_bg, self.s_detail,
@@ -536,7 +546,8 @@ class SimpleMode:
             for _ in range(need):
                 s, style, seed = self._pf_new_job()
                 try:
-                    fut = pool.submit(prefetch.draw, s["category"], style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"])
+                    fut = pool.submit(prefetch.draw, s["category"], style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"],
+                                      self._s_preview_side())
                 except Exception:
                     prefetch.mark_broken()
                     break
@@ -560,6 +571,7 @@ class SimpleMode:
             return
         jobs = [self._pf_new_job() for _ in range(need)]
         self._pf_running = True
+        side = self._s_preview_side()
 
         def work():
             made = 0
@@ -570,7 +582,7 @@ class SimpleMode:
                     try:
                         mod = batch.CATEGORIES[s["category"]][1]
                         doc, info, meta = batch.make_one(mod, style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"])
-                        img = render(doc, 1100)
+                        img = render(doc, side)
                     except Exception:
                         continue
                     if self._pf_key == sig:
@@ -581,6 +593,38 @@ class SimpleMode:
                 if made:                             # keep going only while it works (no endless retries on errors)
                     self.q.put((None, {"pf_done": True}))
         threading.Thread(target=work, daemon=True).start()
+
+    def _s_preview_side(self):
+        """Previews are drawn at the size they are shown (rounded up), not always 1100 px."""
+        try:
+            cv = self.s_canvas
+            side = max(cv.winfo_width(), cv.winfo_height())
+        except Exception:
+            side = 0
+        if side < 100:
+            return 1100
+        return int(min(1800, max(600, (side + 99) // 100 * 100)))
+
+    def _pf_ready_soon(self):
+        """Turn queued designs into ready-to-show Tk pictures while idle, one at a time, so an arrow key only swaps."""
+        if getattr(self, "_pf_ready_after", None):
+            return
+        self._pf_ready_after = self.after_idle(self._pf_ready_one)
+
+    def _pf_ready_one(self):
+        import sys
+        self._pf_ready_after = None
+        try:
+            cv = self.s_canvas
+            cw, ch = max(50, cv.winfo_width()), max(50, cv.winfo_height())
+        except Exception:
+            return
+        for c in list(getattr(self, "_pf_buf", [])):
+            if c.get("_ready") != (cw, ch):
+                sys.modules[type(self).__module__].fit_photo(c["img"], cw - 24, ch - 24)
+                c["_ready"] = (cw, ch)
+                self._pf_ready_after = self.after(15, self._pf_ready_one)     # next one shortly, keeping the window free
+                return
 
     def _simple_next(self):
         sig = self._pf_sig()
@@ -713,8 +757,14 @@ class SimpleMode:
                 name = f"{c['style']}_{c['seed']}{tag}.{opt['fmt']}"
                 self._progress(f"🎞 Video {i + 1} of {len(kept)}: {meta.get('title', c['style'])[:60]}…")
 
-                def prog(_m, done=0, total=1, i=i):
-                    self._progress(None, done=i * 1000 + int(1000 * done / max(1, total)), total=len(kept) * 1000)
+                t_start = time.time()
+
+                def prog(_m, done=0, total=1, i=i, t_start=t_start, title=meta.get("title", c["style"])[:50]):
+                    el = time.time() - t_start
+                    left = el / done * (total - done) if done > 3 else None
+                    eta = f" · about {_fmt_secs(left)} left" if left is not None else ""
+                    self.q.put((None, {"vstatus": f"🎞 Video {i + 1} of {len(kept)}: {title} · frame {done} of {total}{eta}",
+                                       "done": i * 1000 + int(1000 * done / max(1, total)), "total": len(kept) * 1000}))
                 res = anim.make_video(s["category"], c["style"], c["seed"], s["W"], s["H"], s["mood"], c.get("season", s["season"]),
                                       s["params"], os.path.join(folder, name), seconds=opt["seconds"], fps=opt["fps"], size=opt["size"],
                                       motion=opt["motion"], fmt=opt["fmt"], quality=opt["quality"], encoder=opt["encoder"],
@@ -723,16 +773,16 @@ class SimpleMode:
                     skipped += 1
                     continue
                 _path, camera, loops, enc_used = res
+                self._log(f"🎞 Saved {name} in {_fmt_secs(time.time() - t_start)} ({'seamless loop' if loops else camera.replace('_', ' ')}, {enc_used})")
                 title, kw = anim.video_meta(meta, opt["size"], opt["fps"], loops, anim.LIVE.get(c["style"]))
                 rows.append((name, title, kw))
                 with open(os.path.join(folder, name.rsplit(".", 1)[0] + ".txt"), "w", encoding="utf-8") as fh:
                     fh.write(title + "\n\n" + ", ".join(kw) + "\n")
-            if rows:
                 with open(os.path.join(folder, "adobe_stock_videos.csv"), "w", newline="", encoding="utf-8") as fh:
-                    w = csv.writer(fh)
+                    w = csv.writer(fh)                   # rewritten after every video, so stopping early keeps it complete
                     w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])
-                    for name, title, kw in rows:
-                        w.writerow([name, title, ", ".join(kw), "8", ""])      # 8 = Graphic Resources
+                    for nm, tt_, kws in rows:
+                        w.writerow([nm, tt_, ", ".join(kws), "8", ""])      # 8 = Graphic Resources
             note = f" ({skipped} skipped: they don't move; pick a camera move to include them)" if skipped else ""
             if rows:
                 note += f" · encoded with {enc_used}"
@@ -828,12 +878,17 @@ class SimpleMode:
         self.s_kw.configure(text="")
         mod = batch.CATEGORIES[s["category"]][1]
 
+        side = self._s_preview_side()
+
         def work():
             try:
                 doc, info, meta = batch.make_one(mod, style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"])
-                img = render(doc, 1100)
-                self.q.put((None, {"sprev": (gen, {"s": s, "style": style, "seed": seed, "img": img, "meta": meta,
-                                                   "season": info.get("season")})}))
+                cur = {"s": s, "style": style, "seed": seed, "meta": meta, "season": info.get("season")}
+                if side > 500:                       # a quick small version first, so there is no blank wait
+                    self.q.put((None, {"sprev": (gen, dict(cur, img=render(doc, 420), rough=True))}))
+                if gen != self.s_gen:
+                    return
+                self.q.put((None, {"sprev": (gen, dict(cur, img=render(doc, side)))}))
             except Exception as e:
                 self.q.put((f"Preview failed: {e}", {}))
         threading.Thread(target=work, daemon=True).start()
@@ -841,12 +896,18 @@ class SimpleMode:
     def _simple_got(self, gen, cur):
         if gen != self.s_gen:
             return
+        if cur.pop("rough", False):                  # the quick small version: show it, the sharp one follows
+            self.s_cur = cur
+            self._simple_show()
+            self._simple_meta_text()
+            return
         self.s_cur = cur
         self.s_hist.append(cur)
         del self.s_hist[:-40]
         self._simple_show()
         self._simple_meta_text()
         self._pf_fill()
+        self._pf_ready_soon()
 
     def _simple_meta(self, c):
         return dict(c["meta"], **{k: v for k, v in (c.get("meta_override") or {}).items() if v})
