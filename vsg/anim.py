@@ -38,6 +38,8 @@ SIZES = {"4k": ("4K 3840×2160", 3840), "hd": ("HD 1920×1080", 1920)}
 FPS = [60, 50, 30, 25, 24]
 FORMATS = {"mp4": "MP4 (H.264)", "mov": "MOV (ProRes 422 HQ, very large files)"}
 QUALITY = {"high": ("High", 14), "standard": ("Standard", 18)}
+ENCODERS = {"auto": "Auto (graphics card if it can)", "gpu": "Graphics card (NVIDIA NVENC)", "cpu": "Processor (x264)"}
+GLOW = {"neon_sign": 1.6, "adult_laptop": 1.4}              # extra-strong light for neon; other dark designs get 0.55
 
 
 def t():
@@ -130,7 +132,7 @@ def _tile_frames(img, repeats, n):
 
 
 # ------------------------------------------------------------------------------------------------ frames in workers
-SS = 2              # supersampling of live frames
+SS = 2              # supersampling of live frames (the Cairo renderer draws them at 1x with its own smoothing)
 _BASE = {}          # per worker: (job key) -> (number of still layers, supersampled picture of them)
 
 
@@ -150,7 +152,7 @@ def _still_prefix(a, b):
 
 def _frame_job(args):
     """Worker: draw one live frame and return its RGB bytes."""
-    category, style, seed, W, H, mood, season, params, tt, rw, out_w, out_h, motion, amp, margin, nstill, ct = args
+    category, style, seed, W, H, mood, season, params, tt, rw, out_w, out_h, motion, amp, margin, nstill, ct, gl = args
     from . import batch
     from .core import Doc
     from .export import render
@@ -168,10 +170,9 @@ def _frame_job(args):
         img = render(moving, rw, supersample=SS, base=_BASE[key])
     else:
         img = render(doc, rw, supersample=SS)
-    if motion == "none" and img.size == (out_w, out_h):
-        return img.tobytes()
-    dx, dy, z = _camera(motion, ct, amp)
-    return _crop(img, out_w, out_h, dx, dy, z, margin).tobytes()
+    if not (motion == "none" and img.size == (out_w, out_h)):
+        img = _crop(img, out_w, out_h, *_camera(motion, ct, amp), margin)
+    return (bloom(img, gl) if gl else img).tobytes()
 
 
 def ffmpeg_exe():
@@ -186,8 +187,61 @@ def ffmpeg_exe():
         raise RuntimeError("ffmpeg isn't available (the imageio-ffmpeg package is missing)")
 
 
+# ------------------------------------------------------------------------------------------------ finishing
+def bloom(img, strength=0.55, threshold=120):
+    """Real glow: the bright parts of the frame, blurred wide at quarter size and screened back over it. Makes neon,
+    city lights and data pulses look like light instead of a stack of rings, and softens stepped glow edges."""
+    from PIL import Image, ImageChops, ImageFilter
+    if strength <= 0:
+        return img
+    w, h = img.size
+    q = img.resize((max(1, w // 4), max(1, h // 4)), Image.BOX)
+    k = 255.0 / max(1, 255 - threshold)
+    lut = [int(max(0, v - threshold) * k * strength) for v in range(256)] * 3
+    hot = q.point(lut)
+    r = max(2.0, w / 4 / 160)                                    # about 1/40 of the frame width at full size
+    glow = ImageChops.add(hot.filter(ImageFilter.GaussianBlur(r)), hot.filter(ImageFilter.GaussianBlur(r * 4)))
+    return ImageChops.screen(img, glow.resize((w, h), Image.BILINEAR))
+
+
+def glow_amount(style, bg):
+    """How much bloom a design gets: only dark designs glow."""
+    from .core import luminance
+    try:
+        dark = luminance(bg or "#FFFFFF") < 0.3
+    except Exception:
+        dark = False
+    return GLOW.get(style, 0.55) if dark else 0.0
+
+
+_NVENC = {}
+
+
+def nvenc_ok():
+    """True if ffmpeg can encode H.264 on an NVIDIA graphics card here (checked once)."""
+    if "ok" not in _NVENC:
+        try:
+            flags = 0x08000000 if os.name == "nt" else 0
+            r = subprocess.run([ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:s=256x256:d=0.1",
+                                "-frames:v", "2", "-c:v", "h264_nvenc", "-f", "null", "-"], capture_output=True, timeout=30, creationflags=flags)
+            _NVENC["ok"] = r.returncode == 0
+        except Exception:
+            _NVENC["ok"] = False
+    return _NVENC["ok"]
+
+
+def _encoder_args(fmt, quality, encoder):
+    if fmt == "mov":
+        return ["-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le", "-vendor", "apl0"], "ProRes"
+    crf = QUALITY.get(quality, QUALITY["high"])[1]
+    if encoder in ("auto", "gpu") and nvenc_ok():
+        return ["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", str(crf + 2), "-b:v", "0",
+                "-maxrate", "120M", "-bufsize", "240M", "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart"], "NVENC"
+    return ["-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart"], "x264"
+
+
 def make_video(category, style, seed, W, H, mood, season, params, path, seconds=10, fps=60, size="4k", motion="auto",
-               fmt="mp4", quality="high", progress=None, stop=None):
+               fmt="mp4", quality="high", encoder="auto", glow=True, dither=True, progress=None, stop=None):
     """Write a video of one design. Returns (path, camera, loops), or None when Auto says the design doesn't need one."""
     from . import batch
     from .export import render
@@ -204,13 +258,14 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     margin = 1.0 + (1.15 * amp * 2 if camera in PAN else 0.0)
     rw = int(round(out_w * margin))
     n = max(2, int(round(seconds * fps)))
-    if fmt == "mov":
-        enc = ["-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le", "-vendor", "apl0"]
-    else:
-        crf = QUALITY.get(quality, QUALITY["high"])[1]
-        enc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+    enc, enc_name = _encoder_args(fmt, quality, encoder)
+    if encoder == "gpu" and enc_name != "NVENC" and fmt != "mov":
+        enc_name = "x264 (no NVIDIA encoder found)"
+    gl = glow_amount(style, doc0.background) if glow else 0.0
+    # fine moving grain against banding in smooth dark gradients (it survives compression where flat steps don't)
+    vf = ["-vf", "noise=c0s=3:c1s=2:c2s=2:allf=t"] if dither else []
     cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{out_w}x{out_h}",
-           "-r", str(fps), "-i", "-", "-an"] + enc + ["-r", str(fps), path]
+           "-r", str(fps), "-i", "-", "-an"] + vf + enc + ["-r", str(fps), path]
     flags = 0x08000000 if os.name == "nt" else 0                 # no console window on Windows
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=flags)
     try:
@@ -226,7 +281,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
             for i, fr in enumerate(frames):
                 if stop and stop():
                     break
-                proc.stdin.write(fr.tobytes())
+                proc.stdin.write(bloom(fr, gl).tobytes() if gl else fr.tobytes())
                 if progress and i % 10 == 0:
                     progress(None, done=i, total=n)
         else:
@@ -234,7 +289,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
                                    draw(mod, style, seed, W, H, mood, season, params, 0.37)[0])
             # a looping clip samples 0 .. (n-1)/n; a camera move runs its full way over the clip
             jobs = [(category, style, seed, W, H, mood, season, params, i / n, rw, out_w, out_h, camera, amp, margin, nstill,
-                     i / max(1, n - 1)) for i in range(n)]
+                     i / max(1, n - 1), gl) for i in range(n)]
             pool = None
             try:
                 from . import prefetch
@@ -271,7 +326,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
         except Exception:
             pass
         raise
-    return path, camera, loops
+    return path, camera, loops, enc_name
 
 
 def video_meta(meta, size, fps, loops, live_desc=None):

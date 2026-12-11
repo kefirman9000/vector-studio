@@ -1,6 +1,7 @@
 """Exporters: SVG, EPS (Illustrator EPS 10 compatible PostScript) and JPEG preview."""
 import datetime
 import math
+import os
 from xml.sax.saxutils import escape
 
 from PIL import Image, ImageDraw
@@ -473,6 +474,14 @@ def _draw_shape(img, dr, sh, polys, s):
                 dr.ellipse([px - hw, py - hw, px + hw, py + hw], fill=col)
 
 
+def _use_cairo():
+    """Cairo is used when pycairo is installed (set VSG_RENDERER=pil to force the old renderer)."""
+    if os.environ.get("VSG_RENDERER", "").lower() == "pil":
+        return False
+    from . import raster_cairo
+    return raster_cairo.available()
+
+
 EXPORT_SS = 4          # supersampling for saved PNG/JPG files: 16 samples per pixel for smooth edges
 
 
@@ -480,6 +489,14 @@ def render(doc, max_side=1600, supersample=3, max_pixels=40_000_000, base=None, 
     """Rasterize the doc with max_side pixels on the long side. Shapes are drawn at `supersample` times the size and
     box-averaged down (a true area average: smooth edges with no halos). Big images are drawn in horizontal strips
     so memory stays under about max_pixels supersampled pixels at a time."""
+    if _use_cairo():                                        # fast antialiased renderer (same look, a fraction of the time)
+        from . import raster_cairo
+        scale = max_side / max(doc.width, doc.height)
+        px = doc.width * scale * doc.height * scale
+        ss = 2 if (supersample >= 4 and px * 4 <= max_pixels) else 1   # saved files: a little extra smoothing
+        if base is not None or keep_ss:
+            ss = 1
+        return raster_cairo.render(doc, max_side, base=base, ss=ss)
     scale = max_side / max(doc.width, doc.height)
     W = max(1, int(round(doc.width * scale)))
     H = max(1, int(round(doc.height * scale)))

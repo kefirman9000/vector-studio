@@ -376,8 +376,11 @@ def _neon_on(key, faulty=False):
 
 def _tube(doc, layer, path, w, tube, core, bg, glow=1.0, on=1.0):
     """A neon tube: wide dim glow, tube colour, then a hot thin core; on < 1 dims it (flickering videos)."""
-    for k, (ww, a) in enumerate(((7.0, 0.12), (4.2, 0.22), (2.4, 0.42))):
-        doc.add(layer + " glow", Shape(path, stroke=mix(bg, tube, a * glow * on), width=w * ww))
+    if _A.t() is None:                                       # still pictures: the glow is drawn as soft rings
+        for k, (ww, a) in enumerate(((7.0, 0.12), (4.2, 0.22), (2.4, 0.42))):
+            doc.add(layer + " glow", Shape(path, stroke=mix(bg, tube, a * glow * on), width=w * ww))
+    else:                                                    # videos: one soft halo; the video's bloom makes the real glow
+        doc.add(layer + " glow", Shape(path, stroke=mix(bg, tube, 0.16 * glow * on), width=w * 5.0))
     off = mix(bg, tube, 0.3)
     doc.add(layer, Shape(path, stroke=mix(off, tube, on), width=w * 1.15))
     doc.add(layer, Shape(path, stroke=mix(off, core, on), width=w * 0.45))
@@ -462,8 +465,8 @@ def adult_laptop(rng, W, H, pal):
     _radial(doc, W, H, cx, sy + sh_ * 0.5, mix(bg, tube, 0.3), shade(bg, -0.3), sq=0.75)
     desk_y = sy + sh_ + sw * 0.035
     doc.add("Desk", Shape(rect(0, desk_y, W, H - desk_y), fill=mix(bg, tube, 0.06)))
-    for k in range(10):                                     # red light spilling onto the desk
-        doc.add("Desk", Shape(ellipse(cx, desk_y + sw * 0.06, sw * (0.8 - 0.06 * k), sw * (0.12 - 0.009 * k)), fill=mix(bg, tube, 0.06 + 0.025 * k)))
+    for k in range(30):                                     # red light spilling onto the desk
+        doc.add("Desk", Shape(ellipse(cx, desk_y + sw * 0.06, sw * (0.8 - 0.02 * k), sw * (0.12 - 0.003 * k)), fill=mix(bg, tube, 0.06 + 0.0083 * k)))
     # base (keyboard deck seen from the front, slightly above)
     bw0, bw1, bh = sw * 1.18, sw * 1.02, sw * 0.07
     base = [(cx - bw1 / 2, desk_y - bh * 0.25), (cx + bw1 / 2, desk_y - bh * 0.25), (cx + bw0 / 2, desk_y + bh * 0.55), (cx - bw0 / 2, desk_y + bh * 0.55)]

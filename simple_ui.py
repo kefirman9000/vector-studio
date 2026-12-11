@@ -645,7 +645,8 @@ class SimpleMode:
                 ("Frames per second:", "vid_fps", [str(f) for f in anim.FPS], str(ui.get("vid_fps", 60)), 6),
                 ("Length (seconds):", "vid_seconds", ["6", "8", "10", "15", "20", "30"], str(int(ui.get("vid_seconds", 10))), 6),
                 ("Format:", "vid_fmt", list(anim.FORMATS.values()), anim.FORMATS.get(ui.get("vid_fmt", "mp4"), anim.FORMATS["mp4"]), 34),
-                ("Quality:", "vid_quality", [v[0] for v in anim.QUALITY.values()], anim.QUALITY.get(ui.get("vid_quality", "high"), anim.QUALITY["high"])[0], 12)]
+                ("Quality:", "vid_quality", [v[0] for v in anim.QUALITY.values()], anim.QUALITY.get(ui.get("vid_quality", "high"), anim.QUALITY["high"])[0], 12),
+                ("Encode with:", "vid_encoder", list(anim.ENCODERS.values()), anim.ENCODERS.get(ui.get("vid_encoder", "auto"), anim.ENCODERS["auto"]), 34)]
         boxes = {}
         for i, (lab, key, vals, cur, w) in enumerate(rows):
             ttk.Label(fr, text=lab).grid(row=2 + i, column=0, sticky="w", pady=3)
@@ -653,9 +654,13 @@ class SimpleMode:
             cb.set(cur)
             cb.grid(row=2 + i, column=1, sticky="w")
             boxes[key] = cb
+        glow_v = tk.BooleanVar(value=ui.get("vid_glow", True))
+        dith_v = tk.BooleanVar(value=ui.get("vid_dither", True))
+        ttk.Checkbutton(fr, text="Real glow on dark designs (bloom)", variable=glow_v).grid(row=9, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        ttk.Checkbutton(fr, text="Fine grain against banding in dark gradients", variable=dith_v).grid(row=10, column=0, columnspan=2, sticky="w")
         ttk.Label(fr, text="4K at 60 fps looks best but takes the longest: about 8 times longer than HD at 30 fps. Videos go into a\n"
                   "\"videos\" folder with an Adobe Stock CSV and a title/keywords text file for each one.", style="Hint.TLabel").grid(
-            row=9, column=0, columnspan=2, sticky="w", pady=(10, 10))
+            row=11, column=0, columnspan=2, sticky="w", pady=(10, 10))
 
         def pick(d, label, idx=None):
             for k, v in d.items():
@@ -676,13 +681,16 @@ class SimpleMode:
                 secs = max(3.0, min(60.0, float(boxes["vid_seconds"].get())))
             except ValueError:
                 secs = 10.0
-            self.ui.update(vid_motion=motion, vid_seconds=secs, vid_size=size, vid_fps=fps, vid_fmt=fmt, vid_quality=quality)
+            encoder = pick(anim.ENCODERS, boxes["vid_encoder"].get())
+            self.ui.update(vid_motion=motion, vid_seconds=secs, vid_size=size, vid_fps=fps, vid_fmt=fmt, vid_quality=quality,
+                           vid_encoder=encoder, vid_glow=glow_v.get(), vid_dither=dith_v.get())
             from vsg import jobs
             jobs._save("ui.json", self.ui)
             win.destroy()
-            self._simple_videos_run(dict(motion=motion, seconds=secs, size=size, fps=fps, fmt=fmt, quality=quality))
+            self._simple_videos_run(dict(motion=motion, seconds=secs, size=size, fps=fps, fmt=fmt, quality=quality, encoder=encoder,
+                                         glow=glow_v.get(), dither=dith_v.get()))
         br = ttk.Frame(fr)
-        br.grid(row=10, column=0, columnspan=2, sticky="e")
+        br.grid(row=12, column=0, columnspan=2, sticky="e")
         ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right")
         ttk.Button(br, text="🎞  Make videos", style="Accent.TButton", command=go).pack(side="right", padx=(0, 8))
 
@@ -695,7 +703,7 @@ class SimpleMode:
 
         def work():
             os.makedirs(folder, exist_ok=True)
-            rows, skipped = [], 0
+            rows, skipped, enc_used = [], 0, ""
             for i, c in enumerate(kept):
                 if self.stop_flag.is_set():
                     break
@@ -709,11 +717,12 @@ class SimpleMode:
                     self._progress(None, done=i * 1000 + int(1000 * done / max(1, total)), total=len(kept) * 1000)
                 res = anim.make_video(s["category"], c["style"], c["seed"], s["W"], s["H"], s["mood"], c.get("season", s["season"]),
                                       s["params"], os.path.join(folder, name), seconds=opt["seconds"], fps=opt["fps"], size=opt["size"],
-                                      motion=opt["motion"], fmt=opt["fmt"], quality=opt["quality"], progress=prog, stop=self.stop_flag.is_set)
+                                      motion=opt["motion"], fmt=opt["fmt"], quality=opt["quality"], encoder=opt["encoder"],
+                                      glow=opt["glow"], dither=opt["dither"], progress=prog, stop=self.stop_flag.is_set)
                 if res is None:
                     skipped += 1
                     continue
-                _path, camera, loops = res
+                _path, camera, loops, enc_used = res
                 title, kw = anim.video_meta(meta, opt["size"], opt["fps"], loops, anim.LIVE.get(c["style"]))
                 rows.append((name, title, kw))
                 with open(os.path.join(folder, name.rsplit(".", 1)[0] + ".txt"), "w", encoding="utf-8") as fh:
@@ -725,6 +734,8 @@ class SimpleMode:
                     for name, title, kw in rows:
                         w.writerow([name, title, ", ".join(kw), "8", ""])      # 8 = Graphic Resources
             note = f" ({skipped} skipped: they don't move; pick a camera move to include them)" if skipped else ""
+            if rows:
+                note += f" · encoded with {enc_used}"
             if rows:
                 self._progress(f"✔ {len(rows)} video(s) saved in {folder}{note}", folder=folder, done=1, total=1)
             else:

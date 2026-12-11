@@ -15,6 +15,19 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.50.0
+- **Much faster drawing**: previews, exports and video frames are now drawn with Cairo (pycairo), which smooths edges
+  itself instead of drawing everything 2–4 times larger and shrinking it. Same look, roughly 5–10 times faster (a 4K
+  video frame of the waving flag went from several seconds to well under one). Set the environment variable
+  `VSG_RENDERER=pil` to use the old renderer.
+- **Videos on the graphics card**: H.264 videos are encoded with NVIDIA NVENC when the PC has it ("Encode with" in the
+  video dialog: Auto, graphics card or processor), so the processor is free to draw frames. The log says which
+  encoder was used.
+- **Real glow**: dark designs get a bloom pass in videos (the bright parts glow softly like real light); neon signs
+  in videos use it instead of stacked glow rings, so the glow is smooth.
+- **No banding**: a fine moving grain is added to videos so smooth dark gradients don't break into steps after
+  compression (can be turned off in the dialog).
+
 ## New in 1.49.1
 - **Videos**: no more back-and-forth camera moves. Camera moves now only go one way (slow pan left/right/up/down, slow
   push in, slow pull out). With **Auto**, styles that move on their own loop seamlessly with no camera move (neon signs
