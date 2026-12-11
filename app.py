@@ -2458,6 +2458,13 @@ class App(SimpleMode, tk.Tk):
                 if "pf_done" in kw:
                     self._pf_fill()
                     continue
+                if "pick_add" in kw:
+                    self._simple_pick_add(kw["pick_add"])
+                    continue
+                if "pick_done" in kw:
+                    self.s_status.configure(text=msg or "")
+                    self._log(msg or "")
+                    continue
                 if "prev" in kw:
                     gen, img, meta, info, seed, n, style, s = kw["prev"]
                     if gen == self._prev_gen:
@@ -2836,4 +2843,11 @@ class App(SimpleMode, tk.Tk):
 
 
 if __name__ == "__main__":
+    import multiprocessing
+    multiprocessing.freeze_support()          # the packaged app starts its background drawing processes through itself
     App().mainloop()
+    try:
+        from vsg import prefetch
+        prefetch.shutdown()
+    except Exception:
+        pass

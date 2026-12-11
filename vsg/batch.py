@@ -122,7 +122,11 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         if kind_mod.__name__.endswith(".icons") and rp.icon_ready and pal.dark_bg:
             # transparent icons are shown on white: pick colors that read on a light background
             palettes.apply_overrides(pal, params.RenderParams(background="white"), rng)
-        doc, info = kind_mod.GENERATORS[style](rng, W, H, pal)
+        iso.set_view(rp.iso_turn, rp.iso_tilt)       # isometric scenes can be seen from another angle (classic by default)
+        try:
+            doc, info = kind_mod.GENERATORS[style](rng, W, H, pal)
+        finally:
+            iso.set_view(0.0, 1.0)
         from . import recolor
         if style in recolor.FIXED and (rp.color_seed or mood not in (None, "", "random") or random.Random(seed ^ 0xC010).random() < 0.4):
             recolor.apply(doc, info, pal, seed=rp.color_seed or seed)       # designs with their own colour scheme still follow the chosen palette

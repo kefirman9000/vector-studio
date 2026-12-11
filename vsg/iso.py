@@ -16,8 +16,26 @@ C30, S30 = math.cos(math.pi / 6), 0.5
 EPS = 1e-6
 
 
+# The view: classic isometric by default. set_view() turns it (u and v run down at different angles) and changes how
+# steeply we look down. Every face that shows in classic isometric (+u, +v, top) still shows, so depth sorting holds.
+_V = {"ca": C30, "sa": S30, "cb": C30, "sb": S30, "k": 1.0, "kz": 1.0, "default": True}
+SCENES = [0]          # how many scenes were drawn (the phone page uses it to tell 3D designs apart)
+
+
+def set_view(turn=0.0, tilt=1.0):
+    turn = max(-1.0, min(1.0, float(turn or 0.0)))
+    tilt = max(0.6, min(1.4, float(tilt or 1.0)))
+    a, b = math.radians(30 + 24 * turn), math.radians(30 - 24 * turn)
+    ca, sa, cb, sb = math.cos(a), math.sin(a), math.cos(b), math.sin(b)
+    k = 1.0 / math.sqrt(0.75 / max(1e-6, (ca * ca + cb * cb) / 2))
+    _V.update(ca=ca, sa=sa, cb=cb, sb=sb, k=k, kz=tilt, default=(abs(turn) < 1e-9 and abs(tilt - 1.0) < 1e-9))
+
+
 def P(u, v, z):
-    return ((u - v) * C30, (u + v) * S30 - z)
+    if _V["default"]:
+        return ((u - v) * C30, (u + v) * S30 - z)
+    k = _V["k"]
+    return ((u * _V["ca"] - v * _V["cb"]) * k, (u * _V["sa"] + v * _V["sb"]) * k - z * _V["kz"])
 
 
 def faces(col):
@@ -50,6 +68,7 @@ class Item:
 
 class Scene:
     def __init__(self):
+        SCENES[0] += 1
         self.items = []
         self.flat = []          # 2D extras drawn on top in screen coordinates at scale 1 (clouds, smoke, arrows)
         self.back = []          # 2D extras drawn behind the scene
@@ -111,6 +130,31 @@ class Scene:
         if it:
             it.grow(u - r, v - r, z, u + r, v + r, z + h)
         it = it or self.item(u - r, v - r, z, u + r, v + r, z + h)
+        if not _V["default"]:                    # a turned view: build the cylinder from projected circle points
+            n = 32
+            bot = [P(u + r * math.cos(t), v + r * math.sin(t), z) for t in [math.tau * i / n for i in range(n)]]
+            tp = [P(u + r * math.cos(t), v + r * math.sin(t), z + h) for t in [math.tau * i / n for i in range(n)]]
+            lo = min(range(n), key=lambda i: bot[i][0])
+            hi = max(range(n), key=lambda i: bot[i][0])
+            run1, i = [], lo
+            while True:
+                run1.append(i)
+                if i == hi:
+                    break
+                i = (i + 1) % n
+            run2, i = [], lo
+            while True:
+                run2.append(i)
+                if i == hi:
+                    break
+                i = (i - 1) % n
+            front = run1 if sum(bot[j][1] for j in run1) / len(run1) > sum(bot[j][1] for j in run2) / len(run2) else run2
+            t_, l_, r_ = faces(col)
+            half = front[:len(front) // 2 + 1]
+            it.add(layer, Shape(polygon([tp[lo]] + [bot[j] for j in front] + [tp[hi]]), fill=r_))
+            it.add(layer, Shape(polygon([tp[lo]] + [bot[j] for j in half] + [tp[half[-1]]]), fill=l_))
+            it.add(layer, Shape(polygon(tp), fill=top or t_))
+            return it
         rx, ry = r * math.sqrt(2) * C30, r * math.sqrt(2) * S30
         bx, by = P(u, v, z)
         tx, ty = P(u, v, z + h)

@@ -15,6 +15,20 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.47.0
+- **Phone swipe app**: open https://kefirman9000.github.io/vector-studio/ on your phone. It runs the real design code in the
+  browser, so what you see is exactly what the PC app will make. Swipe right ⭐ keep, left 👎 nope, up 😐 meh (or use
+  the buttons). Your swipes steer which styles show up, just like ratings on the PC. Tap **Share → Add to Home Screen** to
+  use it like an app; it works offline after the first visit.
+- **3D angles**: isometric scenes show a **3D ⟲ angle** badge. Tap it, drag sideways to turn the scene and up/down to look from
+  higher or lower, then **★ Use this angle** keeps it and moves on. On the PC, isometric scenes accept the same angle.
+- **Import phone picks**: on the phone tap **Export**, send the file to your PC, then on the Create page click
+  **📱 Import phone picks…**. Every ⭐ design is rebuilt at full detail (with its chosen angle) and added to KEPT, ready to
+  export; all your swipes are added to your ratings.
+- **Snappier Create page**: previews are now drawn ahead of time by several background processes, so rating and
+  regenerating wait less.
+- Pages setup: Settings → Pages → main branch, **/ (root)**. A small workflow keeps the phone page's file list up to date.
+
 ## New in 1.46.2
 - Award rosette badges: the ribbon tails now hang behind the rosette instead of being drawn over it. The rosette is redrawn with a pleated ring, a medal rim, an inner ring and a star, and the two tails now match.
 

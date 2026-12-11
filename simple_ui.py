@@ -244,6 +244,8 @@ class SimpleMode:
         lr.columnconfigure((0, 1), weight=1, uniform="l")
         ttk.Button(lr, text="⬆  Upload…", command=self._simple_upload).grid(row=0, column=0, sticky="ew", padx=(0, 3))
         ttk.Button(lr, text="📂  Folder", command=self._open_folder).grid(row=0, column=1, sticky="ew", padx=(3, 0))
+        ttk.Button(lr, text="📱  Import phone picks…", command=self._simple_import_picks).grid(row=1, column=0, columnspan=2, sticky="ew",
+                                                                                          pady=(6, 0))
         self.s_pb = ttk.Progressbar(low, mode="determinate")
         self.s_pb.pack(fill="x", pady=(10, 2))
         self.s_status = ttk.Label(low, text="", style="Hint.TLabel", wraplength=320)
@@ -494,7 +496,7 @@ class SimpleMode:
 
     # The next few designs are drawn ahead of time in the background, so Another / Keep / rating feel instant.
     # The queue belongs to the current options: change any option and it starts over.
-    PREFETCH = 3
+    PREFETCH = 5
 
     def _pf_sig(self):
         vals = [v.get() for v in (self.s_cat, self.s_style, self.s_mood, self.s_size, self.s_holiday, self.s_bg, self.s_detail,
@@ -518,15 +520,46 @@ class SimpleMode:
         return s, style, random.randrange(10 ** 6, 10 ** 7)
 
     def _pf_fill(self):
-        """Top the queue up to PREFETCH designs, drawing them one at a time on a background thread."""
+        """Top the queue up to PREFETCH designs. They are drawn in background processes when possible (the window stays
+        smooth and several draw at once), otherwise one at a time on a background thread."""
+        from vsg import prefetch
         sig = self._pf_sig()
         if getattr(self, "_pf_key", None) != sig:
-            self._pf_key, self._pf_buf = sig, []
-        if getattr(self, "_pf_running", False) or len(self._pf_buf) >= self.PREFETCH:
+            self._pf_key, self._pf_buf, self._pf_inflight = sig, [], 0
+        inflight = getattr(self, "_pf_inflight", 0)
+        need = self.PREFETCH - len(self._pf_buf) - inflight
+        if need <= 0 or getattr(self, "_pf_running", False):
             return
-        jobs = [self._pf_new_job() for _ in range(self.PREFETCH - len(self._pf_buf))]
-        self._pf_running = True
         buf = self._pf_buf
+        pool = prefetch.pool()
+        if pool is not None:
+            for _ in range(need):
+                s, style, seed = self._pf_new_job()
+                try:
+                    fut = pool.submit(prefetch.draw, s["category"], style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"])
+                except Exception:
+                    prefetch.mark_broken()
+                    break
+                self._pf_inflight = getattr(self, "_pf_inflight", 0) + 1
+
+                def done(f, s=s, style=style, seed=seed, sig=sig, buf=buf):
+                    try:
+                        img, meta, season = f.result()
+                        ok = True
+                    except Exception as e:
+                        ok = False
+                        if type(e).__name__ == "BrokenProcessPool":
+                            prefetch.mark_broken()
+                    if self._pf_key == sig:
+                        self._pf_inflight = max(0, self._pf_inflight - 1)
+                        if ok:
+                            buf.append({"s": s, "style": style, "seed": seed, "img": img, "meta": meta, "season": season})
+                    if ok:
+                        self.q.put((None, {"pf_done": True}))
+                fut.add_done_callback(done)
+            return
+        jobs = [self._pf_new_job() for _ in range(need)]
+        self._pf_running = True
 
         def work():
             made = 0
@@ -588,6 +621,74 @@ class SimpleMode:
             self._log(f"Could not save rating: {e}")
         self._simple_rate_count()
         self._simple_next()
+
+    def _simple_import_picks(self):
+        """Load a picks file exported from the phone swipe page: its ratings join the ratings here, and every 👍 design
+        is rebuilt at full detail and added to KEPT, ready to save for the sites like any kept design."""
+        import json
+        from tkinter import filedialog
+        from vsg import params as _params
+        path = filedialog.askopenfilename(title="Import phone picks", filetypes=[("Vector Studio picks", "*.json"), ("All files", "*.*")])
+        if not path:
+            return
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            rows = data.get("ratings") or data.get("picks") or []
+        except (OSError, ValueError) as e:
+            messagebox.showerror("Import phone picks", f"Couldn't read that file: {e}")
+            return
+        added = 0
+        for r in rows:                                  # ratings from the phone teach the Create page too
+            cat, st = r.get("category"), r.get("style")
+            if cat not in batch.CATEGORIES or st not in batch.CATEGORIES[cat][1].GENERATORS:
+                continue
+            score = {"negative": -1, "neutral": 0, "positive": 1}.get(r.get("rating"), 0)
+            try:
+                ratings.add(score, cat, st, batch.CATEGORIES[cat][1].STYLES.get(st, st), int(r.get("seed", 0)), int(r.get("color_seed", 0)),
+                            r.get("mood", "random"), r.get("season") or "", f"{r.get('W')}x{r.get('H')}", r.get("title", ""))
+                added += 1
+            except (OSError, ValueError, TypeError):
+                pass
+        picks = [r for r in rows if r.get("rating") == "positive" and r.get("category") in batch.CATEGORIES
+                 and r.get("style") in batch.CATEGORIES[r["category"]][1].GENERATORS]
+        self._simple_rate_count()
+        self._log(f"Imported {added} phone ratings; rebuilding {len(picks)} picks…")
+        if not picks:
+            messagebox.showinfo("Import phone picks", f"Imported {added} ratings. There were no 👍 picks to add.")
+            return
+        jobs = []
+        for r in picks:                                  # the same settings the phone used, so each design comes out the same
+            s = self._simple_settings(cat=r["category"])
+            rp = _params.RenderParams()
+            if r.get("color_seed"):
+                rp.color_seed = int(r["color_seed"])
+            rp.iso_turn = float(r.get("iso_turn") or 0.0)         # the angle chosen on the phone for 3D scenes
+            rp.iso_tilt = float(r.get("iso_tilt") or 1.0)
+            s = dict(s, category=r["category"], W=int(r.get("W") or s["W"]), H=int(r.get("H") or s["H"]), mood=r.get("mood") or "random",
+                     season=r.get("season") or None, season_label="", params=rp.to_dict(), styles=[r["style"]])
+            jobs.append((s, r["style"], int(r["seed"])))
+        self.s_status.configure(text=f"Rebuilding {len(jobs)} phone picks…")
+
+        def work():
+            done = 0
+            for s, style, seed in jobs:
+                try:
+                    mod = batch.CATEGORIES[s["category"]][1]
+                    doc, info, meta = batch.make_one(mod, style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"])
+                    img = render(doc, 1100)
+                    self.q.put((None, {"pick_add": {"s": s, "style": style, "seed": seed, "img": img, "meta": meta, "season": info.get("season")}}))
+                    done += 1
+                except Exception as e:
+                    self.q.put((f"Couldn't rebuild {style} {seed}: {e}", {}))
+            self.q.put((f"Added {done} phone picks to KEPT - press Save kept designs to make the full files.", {"pick_done": done}))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _simple_pick_add(self, cur):
+        if not any(self._same(k, cur) for k in self.s_kept):
+            self.s_kept.append(cur)
+            self._simple_draw_kept()
+            self.s_kept_cv.yview_moveto(1.0)
 
     def _simple_rate_count(self):
         rows = ratings.load()

@@ -1,0 +1,26 @@
+name: Phone page bundle
+# Keeps docs/files.json (the list of design code the phone swipe page downloads) in step with vsg/ on every push to main.
+on:
+  push:
+    branches: [main]
+    paths: ["vsg/**", "web/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python web/build.py
+      - name: Commit the new bundle if it changed
+        run: |
+          if git diff --quiet -- docs/files.json; then echo "file list unchanged"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add docs/files.json
+          git commit -m "Update phone page file list [skip ci]"
+          git push

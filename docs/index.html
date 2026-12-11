@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Vector Studio Swipe</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  :root { --bg:#0f1115; --card:#1a1d24; --ink:#eef0f4; --dim:#9aa1ad; --bad:#ff5a6a; --good:#3ddc97; --meh:#f5c451; --acc:#57c8ff; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+               overscroll-behavior:none; touch-action:manipulation; }
+  body { display:flex; flex-direction:column; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { display:flex; gap:8px; align-items:center; padding:10px 12px 6px; }
+  header .logo { font-weight:700; color:var(--acc); white-space:nowrap; }
+  select { flex:1; min-width:0; background:var(--card); color:var(--ink); border:1px solid #2a2f3a; border-radius:10px; padding:8px 10px; font-size:14px; }
+  .iconbtn { background:var(--card); border:1px solid #2a2f3a; color:var(--ink); border-radius:10px; padding:8px 11px; font-size:16px; }
+  #deck { position:relative; flex:1; margin:6px 12px; min-height:200px; }
+  .card { position:absolute; inset:0; border-radius:18px; background:var(--card); overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.45);
+          display:flex; flex-direction:column; will-change:transform; touch-action:none; user-select:none; }
+  .card .pic { flex:1; display:flex; align-items:center; justify-content:center; padding:10px; min-height:0; }
+  .card img { max-width:100%; max-height:100%; border-radius:6px; pointer-events:none; }
+  .card .cap { padding:8px 14px 12px; }
+  .card .cap b { display:block; font-size:14px; } .card .cap span { color:var(--dim); font-size:12px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card.back { transform:scale(.95) translateY(10px); filter:brightness(.7); }
+  .stamp { position:absolute; top:22px; padding:6px 14px; border:3px solid; border-radius:10px; font-weight:800; font-size:26px; letter-spacing:2px; opacity:0; }
+  .stamp.good { left:18px; color:var(--good); border-color:var(--good); transform:rotate(-14deg); }
+  .stamp.bad { right:18px; color:var(--bad); border-color:var(--bad); transform:rotate(14deg); }
+  .stamp.meh { left:50%; top:auto; bottom:90px; transform:translateX(-50%); color:var(--meh); border-color:var(--meh); }
+  .spinner { width:42px; height:42px; border:4px solid #2a2f3a; border-top-color:var(--acc); border-radius:50%; animation:spin 0.9s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #controls { display:flex; justify-content:center; gap:18px; padding:8px 0 4px; }
+  .round { width:62px; height:62px; border-radius:50%; border:none; font-size:26px; background:var(--card); box-shadow:0 4px 14px rgba(0,0,0,.4); color:var(--ink); }
+  .round.small { width:46px; height:46px; font-size:18px; align-self:center; }
+  .round.bad { color:var(--bad); } .round.good { color:var(--good); } .round.meh { color:var(--meh); }
+  #status { text-align:center; color:var(--dim); font-size:12px; padding:2px 0 10px; }
+  #loading { position:fixed; inset:0; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; z-index:10; padding:24px; text-align:center; }
+  #bar { width:220px; height:6px; background:#2a2f3a; border-radius:3px; overflow:hidden; } #bar i { display:block; height:100%; width:0; background:var(--acc); transition:width .3s; }
+  #sheet { position:fixed; left:0; right:0; bottom:0; background:#161920; border-radius:18px 18px 0 0; padding:16px 16px calc(16px + env(safe-area-inset-bottom));
+           transform:translateY(105%); transition:transform .25s; z-index:5; box-shadow:0 -10px 30px rgba(0,0,0,.5); }
+  #sheet.open { transform:none; }
+  #sheet h3 { margin:0 0 6px; } #sheet p { color:var(--dim); margin:6px 0 12px; font-size:13px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  .btn { flex:1; min-width:140px; background:var(--card); color:var(--ink); border:1px solid #2a2f3a; border-radius:12px; padding:12px; font-size:15px; }
+  .btn.pri { background:var(--acc); color:#05121a; border:none; font-weight:700; }
+  .badge3d { position:absolute; top:12px; right:12px; background:rgba(87,200,255,.16); color:var(--acc); border:1px solid var(--acc);
+             border-radius:20px; padding:6px 12px; font-weight:700; font-size:14px; z-index:2; }
+  #editor { position:fixed; inset:0; background:var(--bg); z-index:8; display:none; flex-direction:column;
+            padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  #editor.open { display:flex; }
+  #edPic { flex:1; display:flex; align-items:center; justify-content:center; padding:12px; touch-action:none; position:relative; min-height:0; }
+  #edPic img { max-width:100%; max-height:100%; border-radius:8px; pointer-events:none; transition:opacity .15s; }
+  #edPic .spinner { position:absolute; width:28px; height:28px; top:16px; right:16px; display:none; }
+  #edHelp { text-align:center; color:var(--dim); font-size:13px; padding:4px 12px; }
+  #edVals { text-align:center; font-size:12px; color:var(--dim); padding-bottom:4px; }
+  #toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%); background:#2a2f3a; padding:8px 14px; border-radius:20px; font-size:13px; opacity:0; transition:opacity .2s; z-index:20; }
+</style>
+</head>
+<body>
+<div id="loading">
+  <div class="spinner"></div>
+  <div id="ltext">Loading Vector Studio…</div>
+  <div id="bar"><i></i></div>
+  <div style="color:var(--dim);font-size:12px;max-width:320px">The first visit downloads about 15 MB. After that it opens fast and works offline.</div>
+</div>
+<header>
+  <span class="logo">VS</span>
+  <select id="cat"></select>
+  <select id="style" style="max-width:34%"></select>
+  <button class="iconbtn" id="menu" aria-label="Menu">☰</button>
+</header>
+<div id="deck"></div>
+<div id="controls">
+  <button class="round small" id="undo" title="Undo">↶</button>
+  <button class="round bad" id="bBad" title="Bad (swipe left)">✕</button>
+  <button class="round meh" id="bMeh" title="Neutral (swipe up)">↑</button>
+  <button class="round good" id="bGood" title="Good (swipe right)">★</button>
+  <button class="round small" id="share" title="Export picks">⇪</button>
+</div>
+<div id="status"></div>
+<div id="sheet">
+  <h3>Export to the PC app</h3>
+  <p id="sheetInfo"></p>
+  <div class="row">
+    <button class="btn pri" id="exportBtn">Export picks file</button>
+    <button class="btn" id="copyBtn">Copy as text</button>
+  </div>
+  <p>On the PC: Create page → <b>📱 Import phone picks…</b>. Your ⭐ designs land in KEPT at full detail (3D scenes at the angle you chose); all your swipes count as ratings.</p>
+  <div class="row">
+    <button class="btn" id="clearBtn">Clear after export…</button>
+    <button class="btn" id="closeSheet">Close</button>
+  </div>
+</div>
+<div id="editor">
+  <header><span class="logo">3D</span><b style="flex:1">Choose the angle</b><button class="iconbtn" id="edReset">Reset</button></header>
+  <div id="edPic"><img alt=""><div class="spinner"></div></div>
+  <div id="edHelp">Drag sideways to turn the scene, up and down to look from higher or lower.</div>
+  <div id="edVals"></div>
+  <div class="row" style="padding:8px 12px 14px">
+    <button class="btn" id="edCancel">Cancel</button>
+    <button class="btn pri" id="edOk">★ Use this angle</button>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+"use strict";
+const AHEAD = 4;
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+let editing = false, edBusy = false, edWant = null, edHave = null, edUrl = null, edStart = null;
+let catalog = [], ratings = store.get("vs_ratings", []), queue = [], pending = 0, nextId = 1, wanted = {}, gen = 0, current = null;
+
+function toast(t) { const el = $("toast"); el.textContent = t; el.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.opacity = 0, 1600); }
+
+function weights() {
+  // same rule as the PC app: every 👎 more than 👍 halves a style (down to 1/12); liked styles come up 1.5x
+  const t = {};
+  for (const r of ratings) { const k = r.category + "|" + r.style; t[k] = t[k] || [0, 0]; if (r.rating === "negative") t[k][0]++; if (r.rating === "positive") t[k][1]++; }
+  const w = {};
+  for (const k in t) { const [n, p] = t[k]; w[k] = p > n ? 1.5 : Math.max(1 / 12, Math.pow(0.5, Math.max(0, n - p))); }
+  return w;
+}
+
+const worker = new Worker("worker.js");
+worker.onmessage = (e) => {
+  const m = e.data;
+  if (m.type === "progress") { $("ltext").textContent = m.text; $("bar").firstChild.style.width = m.pct + "%"; }
+  else if (m.type === "ready") { catalog = m.catalog; setupPickers(); $("loading").style.display = "none"; refill(); }
+  else if (m.type === "fatal") { $("ltext").textContent = "Couldn't start: " + m.error; $("bar").style.display = "none"; }
+  else if ((m.type === "made" || m.type === "failed") && m.id < 0) {
+    edBusy = false;
+    if (m.type === "made" && editing) {
+      if (edUrl) URL.revokeObjectURL(edUrl);
+      edUrl = URL.createObjectURL(new Blob([m.data.svg], { type: "image/svg+xml" }));
+      $("edPic").querySelector("img").src = edUrl;
+      edHave = { turn: m.data.iso_turn, tilt: m.data.iso_tilt };
+    }
+    edRender();
+  }
+  else if (m.type === "made" || m.type === "failed") {
+    pending--;
+    if (wanted[m.id] === gen && m.type === "made") {
+      const url = URL.createObjectURL(new Blob([m.data.svg], { type: "image/svg+xml" }));
+      delete m.data.svg;
+      queue.push(Object.assign(m.data, { url }));
+      if (!current) show();
+    }
+    delete wanted[m.id];
+    refill();
+  }
+};
+worker.postMessage({ type: "init" });
+
+function setupPickers() {
+  const cat = $("cat");
+  cat.innerHTML = "";
+  const any = new Option("🎲 Anything", "");
+  cat.add(any);
+  for (const c of catalog) cat.add(new Option(c.name, c.name));
+  cat.value = store.get("vs_cat", "");
+  fillStyles();
+  $("style").value = store.get("vs_style", "");
+  cat.onchange = () => { store.set("vs_cat", cat.value); fillStyles(); $("style").value = ""; store.set("vs_style", ""); restart(); };
+  $("style").onchange = () => { store.set("vs_style", $("style").value); restart(); };
+  updateStatus();
+}
+function fillStyles() {
+  const st = $("style"); st.innerHTML = ""; st.add(new Option("Any style", ""));
+  const c = catalog.find((x) => x.name === $("cat").value);
+  st.disabled = !c;
+  if (c) for (const [k, label] of c.styles) st.add(new Option(label, k));
+}
+function restart() {
+  gen++;
+  for (const q of queue) URL.revokeObjectURL(q.url);
+  queue = [];
+  current = null;
+  $("deck").innerHTML = "";
+  refill();
+  show();
+}
+function refill() {
+  while (!editing && queue.length + pending < AHEAD) {
+    const id = nextId++;
+    wanted[id] = gen;
+    pending++;
+    worker.postMessage({ type: "make", id, category: $("cat").value, style: $("style").value, seed: 1000000 + Math.floor(Math.random() * 9000000), weights: weights() });
+  }
+}
+
+function cardEl(d) {
+  const el = document.createElement("div");
+  el.className = "card";
+  el.innerHTML = `<div class="pic"><img alt=""></div><div class="cap"><b></b><span></span></div>
+    <div class="stamp good">GOOD</div><div class="stamp bad">NOPE</div><div class="stamp meh">MEH</div>`;
+  el.querySelector("img").src = d.url;
+  el.querySelector("b").textContent = d.label + "  ·  " + d.category;
+  el.querySelector("span").textContent = d.title;
+  if (d.is3d) {
+    const b = document.createElement("button");
+    b.className = "badge3d"; b.textContent = "3D ⟲ angle";
+    b.addEventListener("pointerdown", (e) => e.stopPropagation());
+    b.onclick = (e) => { e.stopPropagation(); openEditor(); };
+    el.appendChild(b);
+  }
+  return el;
+}
+
+function show() {
+  const deck = $("deck");
+  deck.innerHTML = "";
+  if (!queue.length) { current = null; deck.innerHTML = '<div class="card" style="align-items:center;justify-content:center"><div class="spinner"></div></div>'; return; }
+  current = queue.shift();
+  if (queue[0]) { const b = cardEl(queue[0]); b.classList.add("back"); deck.appendChild(b); }
+  const el = cardEl(current);
+  deck.appendChild(el);
+  drag(el);
+  refill();
+}
+
+function drag(el) {
+  let sx = 0, sy = 0, dx = 0, dy = 0, on = false;
+  const stamps = { good: el.querySelector(".good"), bad: el.querySelector(".bad"), meh: el.querySelector(".meh") };
+  el.addEventListener("pointerdown", (e) => { on = true; sx = e.clientX; sy = e.clientY; el.setPointerCapture(e.pointerId); el.style.transition = "none"; });
+  el.addEventListener("pointermove", (e) => {
+    if (!on) return;
+    dx = e.clientX - sx; dy = e.clientY - sy;
+    el.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 18}deg)`;
+    stamps.good.style.opacity = Math.max(0, Math.min(1, dx / 110));
+    stamps.bad.style.opacity = Math.max(0, Math.min(1, -dx / 110));
+    stamps.meh.style.opacity = Math.max(0, Math.min(1, (-dy - Math.abs(dx)) / 110));
+  });
+  const end = () => {
+    if (!on) return;
+    on = false;
+    const W = window.innerWidth;
+    if (dx > W * 0.25) return rate("positive", el, dx, dy);
+    if (dx < -W * 0.25) return rate("negative", el, dx, dy);
+    if (dy < -120 && Math.abs(dx) < 90) return rate("neutral", el, dx, dy);
+    el.style.transition = "transform .2s"; el.style.transform = ""; for (const s in stamps) stamps[s].style.opacity = 0;
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+}
+
+function rate(kind, el, dx, dy) {
+  if (!current) return;
+  el = el || $("deck").lastChild;
+  const d = current;
+  ratings.push({ rating: kind, category: d.category, style: d.style, label: d.label, seed: d.seed, color_seed: d.color_seed, W: d.W, H: d.H,
+                 mood: d.mood, title: d.title, iso_turn: d.iso_turn || 0, iso_tilt: d.iso_tilt || 1, time: new Date().toISOString() });
+  store.set("vs_ratings", ratings);
+  const out = { positive: [1, 0], negative: [-1, 0], neutral: [0, -1] }[kind];
+  if (el) {
+    el.style.transition = "transform .25s ease-in, opacity .25s";
+    el.style.transform = `translate(${out[0] * window.innerWidth * 1.3 + (dx || 0)}px, ${out[1] * window.innerHeight + (dy || 0)}px) rotate(${out[0] * 25}deg)`;
+    el.style.opacity = 0;
+  }
+  if (navigator.vibrate) navigator.vibrate(kind === "positive" ? 12 : 6);
+  const url = d.url;
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  current = null;
+  setTimeout(show, 120);
+  updateStatus();
+}
+
+function openEditor() {
+  if (!current) return;
+  editing = true;
+  edWant = { turn: current.iso_turn || 0, tilt: current.iso_tilt || 1 };
+  edHave = { ...edWant };
+  edUrl = null;
+  $("edPic").querySelector("img").src = current.url;
+  $("editor").classList.add("open");
+  showVals();
+}
+function closeEditor() { editing = false; $("editor").classList.remove("open"); $("edPic").querySelector(".spinner").style.display = "none"; refill(); }
+function showVals() {
+  const t = edWant.turn, h = edWant.tilt;
+  $("edVals").textContent = `turn ${t > 0 ? "right" : t < 0 ? "left" : "centre"} ${Math.round(Math.abs(t) * 100)}%  ·  view ${h > 1.02 ? "higher" : h < 0.98 ? "lower" : "classic"}`;
+}
+function edRender() {
+  // one render at a time, always for the latest angle the thumb asked for
+  const sp = $("edPic").querySelector(".spinner");
+  if (!editing || edBusy) return;
+  if (edHave && Math.abs(edHave.turn - edWant.turn) < 0.005 && Math.abs(edHave.tilt - edWant.tilt) < 0.005) { sp.style.display = "none"; return; }
+  edBusy = true;
+  sp.style.display = "block";
+  worker.postMessage({ type: "make", id: -(nextId++), category: current.category, style: current.style, seed: current.seed,
+                       turn: edWant.turn, tilt: edWant.tilt });
+}
+(function () {
+  const pic = $("edPic");
+  let on = false, sx = 0, sy = 0;
+  pic.addEventListener("pointerdown", (e) => { on = true; sx = e.clientX; sy = e.clientY; edStart = { ...edWant }; pic.setPointerCapture(e.pointerId); });
+  pic.addEventListener("pointermove", (e) => {
+    if (!on) return;
+    const dx = (e.clientX - sx) / (window.innerWidth * 0.7), dy = (e.clientY - sy) / (window.innerHeight * 0.6);
+    edWant = { turn: Math.max(-1, Math.min(1, edStart.turn + dx * 2)), tilt: Math.max(0.6, Math.min(1.4, edStart.tilt + dy * 0.8)) };
+    showVals();
+    edRender();
+  });
+  const end = () => { on = false; };
+  pic.addEventListener("pointerup", end);
+  pic.addEventListener("pointercancel", end);
+})();
+
+function undo() {
+  const r = ratings.pop();
+  if (!r) return;
+  store.set("vs_ratings", ratings);
+  updateStatus();
+  toast("Removed: " + r.label);
+}
+
+function updateStatus() {
+  const g = ratings.filter((r) => r.rating === "positive").length;
+  $("status").textContent = `${ratings.length} rated · ⭐ ${g} picks  —  swipe → good, ← bad, ↑ neutral`;
+  $("sheetInfo").textContent = `${g} picks (⭐) and ${ratings.length} ratings in total.`;
+}
+
+function picksJSON() {
+  return JSON.stringify({ app: "vector-studio-swipe", version: 1, exported: new Date().toISOString(), ratings }, null, 1);
+}
+async function exportPicks() {
+  const name = "vector-studio-picks-" + new Date().toISOString().slice(0, 10) + ".json";
+  const file = new File([picksJSON()], name, { type: "application/json" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: "Vector Studio picks" }); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  toast("Saved " + name);
+}
+
+$("bGood").onclick = () => rate("positive");
+$("bBad").onclick = () => rate("negative");
+$("bMeh").onclick = () => rate("neutral");
+$("undo").onclick = undo;
+$("edCancel").onclick = closeEditor;
+$("edReset").onclick = () => { edWant = { turn: 0, tilt: 1 }; showVals(); edRender(); };
+$("edOk").onclick = () => {
+  if (!current) return closeEditor();
+  current.iso_turn = edHave ? edHave.turn : 0;
+  current.iso_tilt = edHave ? edHave.tilt : 1;
+  if (edUrl) { URL.revokeObjectURL(current.url); current.url = edUrl; edUrl = null; }
+  closeEditor();
+  rate("positive");
+  toast("Kept with this angle");
+};
+$("share").onclick = $("menu").onclick = () => $("sheet").classList.add("open");
+$("closeSheet").onclick = () => $("sheet").classList.remove("open");
+$("exportBtn").onclick = exportPicks;
+$("copyBtn").onclick = async () => { try { await navigator.clipboard.writeText(picksJSON()); toast("Copied"); } catch (e) { toast("Couldn't copy"); } };
+$("clearBtn").onclick = () => { if (confirm("Clear all ratings on this phone? Export them first.")) { ratings = []; store.set("vs_ratings", ratings); updateStatus(); toast("Cleared"); } };
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "SELECT") return;
+  if (e.key === "ArrowRight") rate("positive"); else if (e.key === "ArrowLeft") rate("negative");
+  else if (e.key === "ArrowUp") rate("neutral"); else if (e.key === "Backspace") undo();
+});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>

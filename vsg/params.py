@@ -26,6 +26,8 @@ class RenderParams:
     icon_ready: bool = True     # icons: transparent background, strokes outlined, merged shapes (Adobe's icon rules)
     outline: bool = False       # any design: outline all strokes into filled compound shapes
     color_seed: int = 0         # 0 = colors follow the design seed; otherwise re-roll colors independently of layout
+    iso_turn: float = 0.0       # isometric scenes: turn the view left (-1) or right (+1); 0 = classic isometric
+    iso_tilt: float = 1.0       # isometric scenes: how steeply we look down (0.7 low ... 1.3 high); 1 = classic
     mix_style: str = ""         # backgrounds: "bg:memphis" / "tech:network" layered with the main style
     mix_mode: str = "over"      # over = mix drawn on top; under = mix drawn beneath
     copy_space: str = "none"    # backgrounds: keep none / center / left / right / top / bottom clear for text
