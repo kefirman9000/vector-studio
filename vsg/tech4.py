@@ -97,6 +97,10 @@ def cloud_datacenter(rng, W, H, pal):
         pts2.append((0.3 + dirx * lo, 0.2 + dirz * lo))
     depth = 0.9
     ct = sc.item(cu - 3, cv - 0.2, cz - 1.5, cu + 3.5, cv + depth, cz + 2.5)
+    # cables: the drop from inside the cloud is drawn first, in the cloud's own item and layer, so the cloud covers its top
+    ports = [(-0.8, (2.4, 8.0)), (0.4, (7.6, 9.2)), (1.6, (9.6, 3.6))]
+    for dx, _ in ports:
+        _flat_stroke(ct, [(cu + dx, cv + depth * 0.5, cz), (cu + dx, cv + depth * 0.5, 2.6)], shade(cl, -0.2), 0.08, "Cloud")
     front = [P(cu + x, cv + depth, cz + z) for x, z in pts2]
     back = [P(cu + x, cv, cz + z) for x, z in pts2]
     steps = 10
@@ -108,14 +112,10 @@ def cloud_datacenter(rng, W, H, pal):
     inner = [P(cu + 0.3 + (x - 0.3) * 0.86, cv + depth + 0.01, cz + 0.2 + (z - 0.2) * 0.86) for x, z in pts2]
     ct.add("Cloud", Shape(smooth_closed(inner, tension=0.5), stroke=mix(cl, "#FFFFFF", 0.55), width=0.08))
     # cables from the cloud's underside to each island
-    ports = [(-0.8, (2.4, 8.0)), (0.4, (7.6, 9.2)), (1.6, (9.6, 3.6))]
     for dx, (tu, tv) in ports:
         x0 = cu + dx
-        z0 = cz - 0.55
-        port = sc.box(x0 - 0.12, cv + depth * 0.5 - 0.12, z0 - 0.25, 0.24, 0.24, 0.3, mix(cl, "#FFFFFF", 0.3), "Ports")
-        del port
-        cab = sc.item(min(x0, tu) - 0.1, min(cv, tv) - 0.1, 0, max(x0, tu) + 0.1, max(cv, tv) + 0.1, z0)
-        path = [(x0, cv + depth * 0.5, z0 - 0.25), (x0, cv + depth * 0.5, 2.6), (x0, tv, 2.6), (tu, tv, 2.6), (tu, tv, 1.9)]
+        cab = sc.item(min(x0, tu) - 0.1, min(cv, tv) - 0.1, 0, max(x0, tu) + 0.1, max(cv, tv) + 0.1, 2.6)
+        path = [(x0, cv + depth * 0.5, 2.6), (x0, tv, 2.6), (tu, tv, 2.6), (tu, tv, 1.9)]
         _flat_stroke(cab, path, shade(cl, -0.2), 0.08, "Cables")
     sc.render(doc, box, fill=0.92)
     return doc, _info("cloud_datacenter", "Isometric Cloud Computing Data Center with Server Racks", ["cloud computing", "data center", "server racks",
