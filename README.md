@@ -15,6 +15,14 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.48.0
+- Cybersecurity: **Country flag made of binary code** (26 striped and disc flags, rows of code with soft out-of-focus
+  digits, or digital rain), **Earth at night with network and padlock alerts** (city lights; breached, secure, mixed or
+  warning themes), **Keyboard keys with dotted binary and padlocks** (keycaps in perspective with shallow focus) and
+  **Laptop with red neon XXX / 18+ sign** (adult content / parental control concept).
+- Retro & love: **Neon tube sign**: XXX, PORN, 18+, OPEN, BAR, MOTEL, HOTEL, CASINO, 24/7, VACANCY, Cocktails and more in a
+  neon frame, sometimes on a brick wall.
+
 ## New in 1.47.1
 - **Customize on the phone**: every card has an **✎ Edit** badge, and after you swipe a design right a **✎ Edit it** button
   shows for a few seconds. The editor redraws live:

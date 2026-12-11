@@ -314,3 +314,7 @@ GENERATORS["chip_secure"] = _chip_secure
 from . import cyber3 as _c3      # noqa: E402  binary lock tunnel, binary code with a hidden shape, password screen, malware room
 STYLES.update(_c3.CYBER_STYLES)
 GENERATORS.update(_c3.CYBER)
+
+from . import cyber4 as _c4      # noqa: E402  flag made of binary code, Earth at night with alerts, keycaps, adult laptop
+STYLES.update(_c4.CYBER_STYLES)
+GENERATORS.update(_c4.CYBER)
