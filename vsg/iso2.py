@@ -120,11 +120,11 @@ def track(rng, W, H, pal, style="track"):
     doc, box = _frame(W, H, bg)
     _sky(doc, W, H, light, rng)
     sc = Scene()
-    nu, nv = 14.0, 9.0
+    nu, nv = 14.0, 11.2
     grass = rng.choice(GRASS)
     ground = sc.box(0, 0, -0.5, nu, nv, 0.5, shade(grass, -0.08), "Ground", left=shade(grass, -0.3), right=shade(grass, -0.45))
     tcol = rng.choice(["#C0392B", "#D35400", "#B7472A", "#2563EB", "#1E7F4F", "#7B4BB7"])
-    cu, cv, L, R = nu / 2, nv / 2, 6.0, 2.6
+    cu, cv, L, R = nu / 2, 6.1, 6.0, 2.6                  # the track sits clear of the grandstand along the far side
     lanes = rng.choice([6, 8])
     lw = 0.17
     outer = _stadium_pts(cu, cv, L, R + lanes * lw)
