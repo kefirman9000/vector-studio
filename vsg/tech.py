@@ -512,3 +512,18 @@ def _data_city(rng, W, H, pal):
 
 
 GENERATORS["data_city"] = _data_city
+
+
+def _lazy_t5(name):
+    def gen(rng, W, H, pal):
+        from . import tech5 as _t5          # imported on use: tech5 pulls in iso, which loads tech
+        return _t5.GENERATORS[name](rng, W, H, pal)
+    return gen
+
+
+for _k, _v in {"glow_circuits": "Circuit line bundles on a gradient", "swirl_arcs": "Swirling glowing arcs", "flow_streams": "Data flow streams",
+               "dot_helix": "Glowing DNA helix of dots", "hud_rings": "HUD dials with glowing streaks", "particle_mesh": "Particle wave mesh",
+               "dot_torus": "Particle torus tunnel", "glow_globe": "Glowing globe with circuit lines",
+               "iso_pillars": "Isometric glowing pillars"}.items():
+    STYLES[_k] = _v
+    GENERATORS[_k] = _lazy_t5(_k)
