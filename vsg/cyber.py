@@ -291,3 +291,13 @@ GENERATORS.update(_c2.GENERATORS)
 from . import people2 as _pp      # noqa: E402  raised hands with security icons
 STYLES["hands_security"] = "Raised hands with security icons"
 GENERATORS["hands_security"] = _pp.THEMED["security"]
+
+STYLES["hacked_chip"] = "Hacked chip on circuit board (isometric)"
+
+
+def _hacked_chip(rng, W, H, pal):
+    from . import neon_iso as _ni           # imported here to avoid a circular import through finance
+    return _ni.hacked_chip(rng, W, H, pal)
+
+
+GENERATORS["hacked_chip"] = _hacked_chip

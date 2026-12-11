@@ -502,3 +502,13 @@ GENERATORS.update(_t4.GENERATORS)
 from . import outline2 as _o2      # noqa: E402
 STYLES["outline_tech"] = "Flat outline tech illustration"
 GENERATORS["outline_tech"] = _o2.GENERATORS["outline_tech"]
+
+STYLES["data_city"] = "Neon data city (isometric)"
+
+
+def _data_city(rng, W, H, pal):
+    from . import neon_iso as _ni           # imported here: neon_iso needs finance, which itself loads tech
+    return _ni.data_city(rng, W, H, pal)
+
+
+GENERATORS["data_city"] = _data_city

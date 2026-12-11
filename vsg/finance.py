@@ -351,3 +351,6 @@ STYLES.update(_f10.STYLES)
 GENERATORS.update(_f10.GENERATORS)
 from . import outline2 as _o2      # noqa: E402  outline illustrations built from separate objects (replaces the first version)
 GENERATORS["outline_finance"] = _o2.GENERATORS["outline_finance"]
+from . import neon_iso as _ni      # noqa: E402  neon isometric: holographic trading platform, glass bank
+STYLES.update(_ni.STYLES)
+GENERATORS.update(_ni.GENERATORS)

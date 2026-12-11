@@ -15,6 +15,13 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.42.0
+- **Neon isometric scenes** with glowing edges and circuit traces:
+  - **Holographic trading platform** (Finance & business): a stepped platform with a big glass candlestick screen, side and floating chart panels, glass cubes holding little charts, and traces running across the floor.
+  - **Bank in a glass cube** (Finance & business): a bank building inside a glass cube with chart cards on its walls, floating panels, coin stacks and rising bars.
+  - **Neon data city** (Tech & digital): server blocks and towers with rows of lights, glass crowns and antennas on a circuit floor.
+  - **Hacked chip** (Cybersecurity): a close view of a red-lit circuit board with heat sinks, memory, capacitors and chips; the centre chip under glass shows a warning sign and "NETWORK HACKED", "ACCESS DENIED" or similar.
+
 ## New in 1.41.0
 - **Flat outline illustrations, rebuilt**: scenes are now put together from about 20 separate objects (monitor, phone, laptop, clipboard report, magnifying glass, coin stack, piggy bank, wallet, target, trophy, rocket, light bulb, gear, cloud, calendar, plant, donut chart, rising arrow), each in its own space so outlines never pile up. Layouts: a hero object with side objects, a hero with stacked side objects, or three objects on cards. Finance and new **tech** versions, eight colour sets or the palette, and four outline inks.
 - **Laptop screens**: the laptop now shows a code editor, a website layout, a stock trading chart, an analytics dashboard or chart cards.
