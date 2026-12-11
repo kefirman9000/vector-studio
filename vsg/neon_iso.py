@@ -324,7 +324,14 @@ def _hacked_chip(rng, W, H, pal):
         for sh in _F.text("montserrat", ln, 500, 660 + k * 60, 34, 700, mix(gold, red, 0.3), keep_case=True)[0]:
             d.add("S", sh)
     shapes = [sh for _, ss in d.layers for sh in ss]
-    _place_item(gl, "Glass", shapes, 1000.0, 1000.0, [top[3], top[0], top[1], top[2]])
+    tilt = rng.choice([0, 0, 0, -10, 10, -20, 20, -32, 32])          # a turned camera (dutch angle)
+    rots = [[top[(k + i) % 4] for i in range(4)] for k in range(4)]   # the text goes the way that reads most level
+
+    def lean(q):
+        a = math.degrees(math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0])) + tilt
+        return abs((a + 180) % 360 - 180)
+    corners = min(rots, key=lean)
+    _place_item(gl, "Glass", shapes, 1000.0, 1000.0, corners)
     # a raised frame of light lines above the chip
     fr = sc.item(cu - 0.4, cv - 0.4, 0, cu + cw + 0.4, cv + cw + 0.4, 1.4)
     for k in range(3):
@@ -335,6 +342,8 @@ def _hacked_chip(rng, W, H, pal):
     tmp = Doc(W, H, bg)
     k, tx, ty = sc.render(tmp, box, fill=1.0)
     zoom = rng.choice([1.0, 1.4, 1.75, 1.75, 2.3, 3.0])
+    if tilt and zoom < 1.4:
+        zoom = 1.4
     fx, fy = P(cu + cw / 2, cv + cw / 2, 0.6)
     fx, fy = fx * k + tx, fy * k + ty
     if zoom > 1.0:
@@ -348,7 +357,8 @@ def _hacked_chip(rng, W, H, pal):
         if name == "Background":
             continue
         for sh in shapes:
-            m = (lambda x, y: (cxw + (x - fx) * zoom, cyw + (y - fy) * zoom))
+            ct, st = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
+            m = (lambda x, y: (cxw + ((x - fx) * ct - (y - fy) * st) * zoom, cyw + ((x - fx) * st + (y - fy) * ct) * zoom))
             doc.add(name, Shape(sh.path.map(m), sh.fill, sh.stroke, sh.width * zoom, sh.cap, sh.join, sh.evenodd))
     _tint_red = mix(red, "#000000", 0.0)
     del _tint_red
