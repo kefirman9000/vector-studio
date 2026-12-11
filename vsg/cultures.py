@@ -42,50 +42,92 @@ def islamic(rng, W, H, pal):
                       ["ramadan", "eid mubarak", "arabic ornament", "mosque", "oriental", "mosaic"], [line, fill1], bg)
 
 
-def _flag(doc, x, y, w, h, col, bg, kind):
-    """One papel picado flag with cut-out holes (even-odd compound path)."""
+def _flag(doc, x, y, w, h, col, bg, kind, tilt=0.0):
+    """One papel picado flag: a scalloped sheet with a folded hem and cut-out holes (even-odd compound path):
+    a row of triangles under the hem, dots round the edges, corner diamonds and a central motif."""
     p = Path()
-    outline = [(x - w / 2, y), (x + w / 2, y), (x + w / 2, y + h * 0.82)]
-    n = 6
-    for k in range(n + 1):   # scalloped bottom edge
+    outline = [(x - w / 2, y), (x + w / 2, y), (x + w / 2, y + h * 0.84)]
+    n = 8
+    for k in range(n + 1):
         t = k / n
-        px = x + w / 2 - w * t
-        py = y + h * (0.82 + (0.12 if k % 2 else 0.0))
-        outline.append((px, py))
+        outline.append((x + w / 2 - w * t, y + h * (0.84 + (0.1 if k % 2 else 0.0))))
     p.cmds.extend(polygon(outline).cmds)
-    cx, cy = x, y + h * 0.42
+    hem = h * 0.07
+    for k in range(7):                                       # triangles under the hem
+        tx = x - w * 0.42 + k * w * 0.14
+        p.cmds.extend(polygon([(tx - w * 0.05, y + hem * 1.4), (tx + w * 0.05, y + hem * 1.4), (tx, y + hem * 1.4 + w * 0.07)]).cmds)
+    for k in range(7):                                       # dots down both sides and along the bottom
+        yy = y + h * (0.22 + 0.085 * k)
+        for sx in (-1, 1):
+            p.cmds.extend(circle(x + sx * w * 0.4, yy, w * 0.022).cmds)
+    for k in range(9):
+        p.cmds.extend(circle(x - w * 0.36 + k * w * 0.09, y + h * 0.79, w * 0.02).cmds)
+    for sx in (-1, 1):                                       # corner diamonds
+        dx, dy = x + sx * w * 0.28, y + h * 0.26
+        p.cmds.extend(polygon([(dx, dy - w * 0.06), (dx + w * 0.04, dy), (dx, dy + w * 0.06), (dx - w * 0.04, dy)]).cmds)
+        dy2 = y + h * 0.66
+        p.cmds.extend(polygon([(dx, dy2 - w * 0.06), (dx + w * 0.04, dy2), (dx, dy2 + w * 0.06), (dx - w * 0.04, dy2)]).cmds)
+    cx, cy = x, y + h * 0.47
+    R = w * 0.22
     if kind == "flower":
-        for k in range(6):
-            t = k * math.tau / 6
-            p.cmds.extend(ellipse(cx + math.cos(t) * w * 0.14, cy + math.sin(t) * w * 0.14, w * 0.08, w * 0.05, t).cmds)
-        p.cmds.extend(circle(cx, cy, w * 0.06).cmds)
-    elif kind == "diamonds":
-        for u in (-0.22, 0, 0.22):
-            for v in (-0.15, 0.15):
-                p.cmds.extend(regular_polygon(cx + u * w, cy + v * w, w * 0.07, 4).cmds)
-    else:   # heart-ish / sun
-        p.cmds.extend(star(cx, cy, w * 0.2, w * 0.1, 10).cmds)
-    for u in (-0.36, 0.36):
-        p.cmds.extend(circle(x + u * w, y + h * 0.12, w * 0.03).cmds)
-    doc.add("Flags", Shape(p, fill=col, evenodd=True))
+        for k in range(8):
+            t = k * math.tau / 8
+            p.cmds.extend(ellipse(cx + math.cos(t) * R * 0.62, cy + math.sin(t) * R * 0.62, R * 0.36, R * 0.16, t).cmds)
+        p.cmds.extend(circle(cx, cy, R * 0.18).cmds)
+        for k in range(16):
+            t = k * math.tau / 16
+            p.cmds.extend(circle(cx + math.cos(t) * R * 1.12, cy + math.sin(t) * R * 1.12, w * 0.016).cmds)
+    elif kind == "skull":                                    # the skull is cut out; eyes, nose and teeth stay paper
+        sk = Path().M(cx - R * 0.8, cy).C(cx - R * 0.8, cy - R * 1.05, cx + R * 0.8, cy - R * 1.05, cx + R * 0.8, cy)
+        sk.C(cx + R * 0.8, cy + R * 0.35, cx + R * 0.5, cy + R * 0.4, cx + R * 0.45, cy + R * 0.75).L(cx - R * 0.45, cy + R * 0.75)
+        sk.C(cx - R * 0.5, cy + R * 0.4, cx - R * 0.8, cy + R * 0.35, cx - R * 0.8, cy).Z()
+        p.cmds.extend(sk.cmds)
+        for sx in (-1, 1):
+            p.cmds.extend(ellipse(cx + sx * R * 0.33, cy - R * 0.05, R * 0.22, R * 0.25).cmds)
+        p.cmds.extend(polygon([(cx, cy + R * 0.15), (cx + R * 0.1, cy + R * 0.35), (cx - R * 0.1, cy + R * 0.35)]).cmds)
+        for k in range(4):
+            p.cmds.extend(rect(cx - R * 0.33 + k * R * 0.18, cy + R * 0.48, R * 0.12, R * 0.2).cmds)
+    elif kind == "heart":
+        hp = Path().M(cx, cy + R * 0.85).C(cx - R * 1.3, cy, cx - R * 0.8, cy - R * 1.0, cx, cy - R * 0.4)
+        hp.C(cx + R * 0.8, cy - R * 1.0, cx + R * 1.3, cy, cx, cy + R * 0.85).Z()
+        p.cmds.extend(hp.cmds)
+        p.cmds.extend(circle(cx, cy - R * 0.05, R * 0.22).cmds)     # a paper dot left inside the heart
+    elif kind == "bird":
+        bp = Path().M(cx - R, cy).C(cx - R * 0.4, cy - R * 0.9, cx + R * 0.5, cy - R * 0.6, cx + R * 0.6, cy - R * 0.2)
+        bp.L(cx + R * 1.0, cy - R * 0.25).L(cx + R * 0.7, cy + R * 0.05).C(cx + R * 0.3, cy + R * 0.7, cx - R * 0.4, cy + R * 0.5, cx - R, cy).Z()
+        p.cmds.extend(bp.cmds)
+        p.cmds.extend(circle(cx + R * 0.45, cy - R * 0.25, R * 0.07).cmds)
+    else:                                                    # sun
+        p.cmds.extend(star(cx, cy, R * 1.05, R * 0.6, 12).cmds)
+        p.cmds.extend(circle(cx, cy, R * 0.38).cmds)
+    sh = Shape(p, fill=col, evenodd=True)
+    hemsh = Shape(rect(x - w / 2, y - hem * 0.2, w, hem), fill=shade(col, -0.18))
+    for g in (sh, hemsh):
+        doc.add("Flags", Shape(g.path.rotate(tilt, x, y), g.fill, g.stroke, g.width, g.cap, g.join, g.evenodd))
 
 
 def papel(rng, W, H, pal):
-    bg = rng.choice(["#FFFFFF", "#FFF8E7", "#FFF1F6", "#1D1A39"])
-    cols = ["#E91E63", "#FF9800", "#FFEB3B", "#4CAF50", "#03A9F4", "#9C27B0", "#F44336", "#00BCD4"]
+    bg = rng.choice(["#FFFFFF", "#FFF8E7", "#FFF1F6", "#1D1A39", "#FDF2E4"])
+    sets = [["#E91E63", "#FF9800", "#FFEB3B", "#4CAF50", "#03A9F4", "#9C27B0", "#F44336", "#00BCD4"],
+            ["#FF4F79", "#FFB22C", "#2EC4B6", "#7B2CBF", "#FF6B35", "#3A86FF"], ["#D7263D", "#F46036", "#2E294E", "#1B998B", "#C5D86D"]]
+    from .core import contrast
+    cols = [c for c in rng.choice(sets) if contrast(c, bg) > 1.4]
     doc = Doc(W, H, bg)
-    rows = rng.choice([1, 2, 3]) if get().copy_space == "none" else 1
+    rows = rng.choice([2, 3, 3]) if get().copy_space == "none" else 1
+    motif = rng.choice(["flower", "skull", "heart", "bird", "sun", None])
     for r in range(rows):
-        y0 = H * (0.05 + 0.3 * r)
-        sag = H * 0.06
-        n = rng.randint(7, 11)
-        w = W / n * 0.86
+        y0 = H * (0.03 + 0.27 * r)
+        sag = H * rng.uniform(0.04, 0.08)
+        n = rng.randint(7, 10)
+        w = W / n * 0.88
         h = w * 1.25
-        rope = lambda x: y0 + sag * math.sin(math.pi * x / W)
-        doc.add("Rope", Shape(smooth_open([(x, rope(x)) for x in [W * i / 20 for i in range(21)]]), stroke="#8D6E63", width=H * 0.004))
+        rope = lambda x, y0=y0, sag=sag: y0 + sag * math.sin(math.pi * x / W)        # noqa: E731
         for k in range(n):
             x = W * (k + 0.5) / n
-            _flag(doc, x, rope(x), w, h, cols[(k + r * 3) % len(cols)], bg, rng.choice(["flower", "diamonds", "sun"]))
+            slope = math.atan(sag * math.pi / W * math.cos(math.pi * x / W))
+            _flag(doc, x, rope(x), w, h, cols[(k + r * 3) % len(cols)], bg, motif or rng.choice(["flower", "skull", "heart", "bird", "sun"]),
+                  tilt=slope + rng.uniform(-0.05, 0.05))
+        doc.add("Rope", Shape(smooth_open([(x, rope(x)) for x in [W * i / 20 for i in range(21)]]), stroke="#8D6E63", width=H * 0.004))
     return doc, _info("papel", "Mexican Papel Picado Bunting", ["papel picado", "bunting flags", "fiesta", "garland", "mexican decoration"],
                       ["cinco de mayo", "day of the dead", "party", "celebration", "latin", "festival"], cols[:3], bg)
 
@@ -97,8 +139,8 @@ def rangoli(rng, W, H, pal):
     cs = get().copy_space
     cx = {"left": 0.72, "right": 0.28, "center": 0.78}.get(cs, 0.5) * W
     cy = H / 2
-    R = S(min(W, H) * 0.42)
-    rings = rng.randint(5, 7)
+    R = S(min(W, H) * 0.38)
+    rings = rng.randint(6, 8)
     from .eco import leaf
     for k in range(rings, 0, -1):
         r = R * k / rings
@@ -119,6 +161,24 @@ def rangoli(rng, W, H, pal):
         t = i * math.tau / 8
         doc.add("Rangoli", Shape(leaf(cx, cy, R * 0.16, t, 0.5), fill=cols[i % 2 * 2]))
     doc.add("Rangoli", Shape(circle(cx, cy, R * 0.04), fill="#FFFFFF"))
+    for k in range(1, rings + 1):                         # white dotted outlines between the rings, like chalk dots
+        r = R * (k - 0.5) / rings
+        nd = int(r / R * 90) + 12
+        for i in range(nd):
+            t = i * math.tau / nd
+            doc.add("Dots", Shape(circle(cx + math.cos(t) * r, cy + math.sin(t) * r, R * 0.006), fill="#FFFFFF"))
+    if rng.random() < 0.6:                                # little oil lamps (diyas) around the design
+        nl = rng.choice([8, 10, 12])
+        for i in range(nl):
+            t = i * math.tau / nl + math.pi / nl
+            lx, ly = cx + math.cos(t) * R * 1.18, cy + math.sin(t) * R * 1.18
+            ls = R * 0.07
+            doc.add("Lamps", Shape(Path().M(lx - ls, ly).C(lx - ls, ly + ls * 0.9, lx + ls, ly + ls * 0.9, lx + ls, ly).Z(), fill="#C1440E"))
+            doc.add("Lamps", Shape(ellipse(lx, ly, ls, ls * 0.25), fill="#8A2E06"))
+            for g in range(4, 0, -1):
+                doc.add("Lamps", Shape(circle(lx, ly - ls * 0.6, ls * 0.3 * g), fill=mix(bg, "#FFC107", 0.12 * (5 - g))))
+            doc.add("Lamps", Shape(Path().M(lx, ly - ls * 1.3).C(lx + ls * 0.35, ly - ls * 0.6, lx + ls * 0.2, ly - ls * 0.1, lx, ly - ls * 0.1)
+                                   .C(lx - ls * 0.2, ly - ls * 0.1, lx - ls * 0.35, ly - ls * 0.6, lx, ly - ls * 1.3).Z(), fill="#FFB300"))
     for _ in range(count(40, 0, 300)):   # scattered dots
         x, y = rng.uniform(0, W), rng.uniform(0, H)
         if math.hypot(x - cx, y - cy) < R * 1.08 or blocked(x, y, W, H):

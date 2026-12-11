@@ -15,6 +15,28 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.45.0
+Reworked the styles that got the most 👎 ratings:
+- **New shared botanical drawing** (pointed leaves with shading and midribs, leafy sprigs, eucalyptus, ferns, layered roses and peonies, baby's breath, berries), used by:
+  - wedding invitations, save-the-dates and suites (bigger cards and text; the single invitation is now a flat lay with an envelope and a bouquet)
+  - wreath frames, line-art branches, the leaf frame and spa leaves
+- **Marble:** flowing veins in bundles along the grain, cloudy bands, hairlines and gold veins.
+- **Speckled stone:** mottled stone, plus a new terrazzo look with stone chips.
+- **Sale banners:** four layouts (3D block letters with a ribbon, a big ribbon, a panel, a headline with a percent burst) on bold colour schemes with geometric shapes.
+- **Stickers and price tags:** die-cut white borders and shadows; tags with rounded corners, grommets, strings and a slight tilt.
+- **Wind & solar landscape:** proper turbines, rows of solar panels, power lines, sky gradient, clouds and birds.
+- **Retro vinyl:** detailed records, cassettes and headphones; a hero record coming out of its sleeve.
+- **70s groovy:** smoother checker warp, outlined daisies (some smiling) and chunky retro type that flowers keep clear of.
+- **Running track:** a new close-up view down the lanes with painted lane numbers and start lines (the isometric stadium still shows up sometimes).
+- **Garlands:** bigger strands, a leafy vine, patterned bunting and bigger lights.
+- **Wildflowers:** a taller two-layer meadow with daisies, poppies, tulips, lavender, seed heads and grass.
+- **Spa:** cosmetic bottles on pastel podiums in front of an arch, with leaves, stones and drops.
+- **Fantasy and treasure maps:** fewer, bigger mountains and trees, and town names on small label plates.
+- **Kids under the sea:** mostly the flat cartoon sea now.
+- **Jar labels:** a new mockup of mason jars with gingham covers and labels.
+- **Papel picado:** intricate cut-outs (flowers, skulls, hearts, birds, suns), hems and swaying flags.
+- **Rangoli:** dotted chalk rings and diya lamps.
+
 ## New in 1.44.1
 - Create page: the next 3 designs are drawn ahead in the background, so Another, Keep and rating show the next one right away. Changing any option starts the queue over.
 

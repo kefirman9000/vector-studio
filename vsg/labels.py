@@ -63,7 +63,110 @@ JARS = [("strawberry", "STRAWBERRY", "JAM"), ("lemon", "LEMON", "CURD"), ("honey
         ("cucumber", "DILL", "PICKLES"), ("cherry", "CHERRY", "PRESERVES"), ("tomato", "TOMATO", "SAUCE")]
 
 
+CONTENT = {"strawberry": "#B3202E", "lemon": "#F2C230", "honey": "#E39B1B", "cucumber": "#6E8B3D", "cherry": "#6E0F1A", "tomato": "#C1271E"}
+
+
+def _jar(pen, cx, base, w, h, k, accent, rng):
+    """A mason jar with its contents, a gingham cloth cover tied with twine, and glass highlights."""
+    neck = w * 0.78
+    body = Path().M(cx - w / 2, base - h * 0.12).C(cx - w / 2, base, cx - w / 2, base, cx - w / 2 + w * 0.1, base).L(cx + w / 2 - w * 0.1, base)
+    body.C(cx + w / 2, base, cx + w / 2, base, cx + w / 2, base - h * 0.12).L(cx + w / 2, base - h * 0.8)
+    body.C(cx + w / 2, base - h * 0.88, cx + neck / 2, base - h * 0.88, cx + neck / 2, base - h * 0.92).L(cx - neck / 2, base - h * 0.92)
+    body.C(cx - neck / 2, base - h * 0.88, cx - w / 2, base - h * 0.88, cx - w / 2, base - h * 0.8).Z()
+    pen(body.translate(w * 0.04, w * 0.04), fill=mix("#000000", "#FFFFFF", 0.82))
+    pen(body, fill=mix(CONTENT[k], "#FFFFFF", 0.08))
+    pen(rect(cx - w / 2 + w * 0.04, base - h * 0.8, w - w * 0.08, h * 0.08), fill=mix(CONTENT[k], "#FFFFFF", 0.25))   # air gap line
+    for x0, ww in ((cx - w * 0.38, w * 0.08), (cx - w * 0.26, w * 0.03)):
+        pen(rounded_rect(x0, base - h * 0.75, ww, h * 0.6, ww / 2), fill=mix(CONTENT[k], "#FFFFFF", 0.45))
+    pen(body, stroke=mix(CONTENT[k], "#000000", 0.35), width=w * 0.012)
+    lid_y = base - h * 0.92
+    pen(rect(cx - neck * 0.52, lid_y - h * 0.08, neck * 1.04, h * 0.08), fill="#C9CCD1")
+    cloth = accent
+    skirt_top, skirt_bot = lid_y - h * 0.12, lid_y + h * 0.05
+    sw0, sw1 = neck * 0.62, neck * 0.82
+    pts = [(cx - sw0, skirt_top), (cx + sw0, skirt_top)]
+    n = 10
+    for i in range(n + 1):
+        t = i / n
+        x = cx + sw1 - 2 * sw1 * t
+        y = skirt_bot + (h * 0.03 if i % 2 else 0)
+        pts.append((x, y))
+    pen(polygon(pts), fill="#FFFFFF")
+    cs = neck * 0.11
+    j = 0
+    yy = skirt_top
+    while yy < skirt_bot + h * 0.03:
+        i = 0
+        xx = cx - sw1
+        while xx < cx + sw1:
+            t = (yy - skirt_top) / (skirt_bot - skirt_top)
+            half = sw0 + (sw1 - sw0) * min(1, max(0, t))
+            if (i + j) % 2 == 0 and abs(xx + cs / 2 - cx) < half - cs * 0.2 and yy + cs <= skirt_bot + h * 0.02:
+                pen(rect(xx, yy, cs, cs), fill=cloth)
+            elif (i + j) % 2 == 1 and abs(xx + cs / 2 - cx) < half - cs * 0.2 and yy + cs <= skirt_bot + h * 0.02 and (i % 2 == 0):
+                pen(rect(xx, yy, cs, cs), fill=mix(cloth, "#FFFFFF", 0.5))
+            xx += cs
+            i += 1
+        yy += cs
+        j += 1
+    pen(Path().M(cx - sw0 * 1.02, lid_y - h * 0.035).L(cx + sw0 * 1.02, lid_y - h * 0.035), stroke="#B08D57", width=w * 0.02)
+    for sx in (-1, 1):
+        pen(ellipse(cx + sx * w * 0.07, lid_y - h * 0.04, w * 0.07, w * 0.035, sx * 0.4), stroke="#B08D57", width=w * 0.015)
+        pen(Path().M(cx, lid_y - h * 0.035).L(cx + sx * w * 0.05, lid_y + h * 0.04), stroke="#B08D57", width=w * 0.015)
+
+
 def jar_labels(rng, W, H, pal):
+    if rng.random() < 0.5:
+        return _jar_mockup(rng, W, H, pal)
+    return _jar_sheet(rng, W, H, pal)
+
+
+def _jar_mockup(rng, W, H, pal):
+    """Labelled jam jars standing in a row: each jar with a cloth top and a round label."""
+    bg = rng.choice(["#F6F1E7", "#EEF2E6", "#F4ECE4", "#E9EEF1"])
+    doc = Doc(W, H, bg)
+    pen = Pen(doc)
+    s = min(W, H)
+    n = rng.choice([3, 3, 4]) if W > H else 2
+    items = rng.sample(JARS, n)
+    shop = rng.choice(SHOPS)
+    ink = rng.choice(["#3D2B1F", "#2F3E46", "#5B2333"])
+    paper = "#FFFDF7"
+    shelf = H * 0.84
+    pen(rect(0, shelf, W, H - shelf), fill=shade(bg, -0.08))
+    pen(rect(0, shelf, W, s * 0.008), fill=shade(bg, -0.16))
+    gw = W / (n + 0.4)
+    kinds = []
+    th = {"leaf": "#8FA58A", "leaf2": "#6F8B6A"}
+    for i, (k, w1, w2) in enumerate(items):
+        cx = gw * (i + 0.7)
+        jw = min(gw * 0.78, s * 0.52)
+        jh = jw * rng.uniform(1.25, 1.4)
+        accent = {"strawberry": "#E63946", "lemon": "#E9B200", "honey": "#D98E04", "cucumber": "#4F8A3A", "cherry": "#B5171E",
+                  "tomato": "#C1121F"}[k]
+        _jar(pen, cx, shelf, jw, jh, k, accent, rng)
+        r = jw * 0.36
+        cy = shelf - jh * 0.42
+        pen(_scallop(cx, cy, r), fill=accent)
+        pen(circle(cx, cy, r * 0.86), fill=paper)
+        pen(circle(cx, cy, r * 0.8), stroke=accent, width=s * 0.0015)
+        kinds.append(_fruit(pen, k, cx, cy - r * 0.32, r * 0.2, s))
+        pen.text(w1, cx, cy + r * 0.12, r * 0.15, ink, r * 1.4, 1.6)
+        pen.text(w2, cx, cy + r * 0.36, r * 0.12, accent, r * 1.1, 1.5)
+        pen.text("HOMEMADE", cx, cy + r * 0.58, r * 0.07, ink, r, 1.2)
+    for side in (-1, 1):                                       # a few sprigs on the shelf
+        _leafy(pen, W / 2 + side * W * 0.47, shelf, s * 0.22, -math.pi / 2 - side * 0.5, th, s)
+    names = [f"{a.title()} {b.title()}" for _, a, b in items]
+    full = (f"Homemade Jam Jars with Labels, {n} Mason Jars of {_join(names[:3])} with Gingham Covers and Round Labels, "
+            f"Farmhouse Pantry Vector Illustration")
+    shorts = ["Homemade Jam Jars with Labels", "Mason Jars with Labels", "Jam Jars"]
+    desc = f"{n} mason jars with cloth covers and round homemade labels: {', '.join(names)}."
+    return doc, _meta("jar_labels", "Jar Labels", full, shorts, desc, [bg, ink], bg,
+                      ["jar", "mason jar", "canning", "jam", "preserves", "pantry", "kitchen", "homemade", "gingham", "farmhouse"]
+                      + [x.lower() for x in kinds], ["jar", "label", "homemade"])
+
+
+def _jar_sheet(rng, W, H, pal):
     bg = rng.choice(["#F6F1E7", "#FFFFFF", "#EEF2E6", "#2F3E46"])
     doc = Doc(W, H, bg)
     pen = Pen(doc)

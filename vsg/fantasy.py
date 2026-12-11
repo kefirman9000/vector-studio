@@ -3,7 +3,7 @@ run downhill to the sea, castles and towns with invented names, a compass rose, 
 maps on torn parchment with a dashed trail to a red X. Every map is different."""
 import math
 
-from .core import Doc, Shape, Path, rect, circle, ellipse, polygon, star, smooth_closed, smooth_open, shade, mix
+from .core import Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon, star, smooth_closed, smooth_open, shade, mix
 from .brand import Pen, _ribbon, _cols_txt
 
 LOOKS = {
@@ -337,19 +337,19 @@ def _draw_map(pen, rng, X, Y, Wm, Hm, look, kind, detail=1.0, labels=True):
     # mountains and forests
     mcands = [(X + (i + rng.uniform(-0.4, 0.4)) * sx, Y + (j + rng.uniform(-0.4, 0.4)) * sy)
               for j in range(2, ny - 1) for i in range(2, nx - 1) if g[j][i] > 0.32]
-    mts = _poisson(rng, mcands, s * 0.028, int(70 * detail))
+    mts = _poisson(rng, mcands, s * 0.036, int(45 * detail))
     fcands = [(X + (i + rng.uniform(-0.4, 0.4)) * sx, Y + (j + rng.uniform(-0.4, 0.4)) * sy)
               for j in range(2, ny - 1) for i in range(2, nx - 1)
               if 0.06 < g[j][i] < 0.3 and nzf.fbm(i * 0.06, j * 0.06, 3) > 0.52]
-    trees = _poisson(rng, fcands, s * 0.013, int(260 * detail))
+    trees = _poisson(rng, fcands, s * 0.017, int(170 * detail))
     pine = rng.random() < 0.5
     items = [(y, "m", x) for x, y in mts] + [(y, "t", x) for x, y in trees]
     items.sort()
     for y, k, x in items:
         if k == "m":
-            _mountain(pen, x, y, s * 0.022, look, rng)
+            _mountain(pen, x, y, s * 0.03, look, rng)
         else:
-            _tree(pen, x, y, s * 0.0085, look, pine or rng.random() < 0.3)
+            _tree(pen, x, y, s * 0.012, look, pine or rng.random() < 0.3)
     # towns
     tc = [(X + i * sx, Y + j * sy) for j in range(4, ny - 4, 2) for i in range(4, nx - 4, 2) if 0.03 < g[j][i] < 0.25]
     towns = _poisson(rng, tc, s * 0.14, rng.randint(4, 7))
@@ -366,7 +366,11 @@ def _draw_map(pen, rng, X, Y, Wm, Hm, look, kind, detail=1.0, labels=True):
         if labels:
             nm = _name(rng)
             names.append(nm)
-            pen.text(nm, x, y + s * (0.032 if k == 0 else 0.022), s * 0.017, look["ink"], s * 0.2, 1.6)
+            ty = y + s * (0.034 if k == 0 else 0.024)
+            tw = len(nm) * s * 0.0135 + s * 0.02            # a small label plate so names stay readable over the terrain
+            pen(rounded_rect(x - tw / 2, ty - s * 0.014, tw, s * 0.028, s * 0.006), fill=look["land"])
+            pen(rounded_rect(x - tw / 2, ty - s * 0.014, tw, s * 0.028, s * 0.006), stroke=mix(look["ink"], look["land"], 0.5), width=s * 0.0015)
+            pen.text(nm, x, ty, s * 0.016, look["ink"], tw - s * 0.016, 1.6)
     return towns, h_at, names, rivers, len(mts)
 
 

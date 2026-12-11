@@ -585,8 +585,8 @@ _flat_ocean = GENERATORS["ocean"]
 
 
 def _ocean(rng, W, H, pal):
-    """Mostly the isometric reef cutaway now; the flat cartoon sea sometimes."""
-    if rng.random() < 0.7:
+    """Mostly the flat cartoon sea (it suits kids best); the isometric reef cutaway sometimes."""
+    if rng.random() < 0.25:
         return _i2.reef(rng, W, H, pal, "ocean")
     return _flat_ocean(rng, W, H, pal)
 

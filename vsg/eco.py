@@ -285,22 +285,35 @@ def doodles(rng, W, H, pal):
 
 
 def leafframe(rng, W, H, pal):
-    bg = rng.choice(["#FFFFFF", "#F6FBF2", "#FFFDF5", "#F0F7F4"])
+    from . import botan as B
+    bg = rng.choice(["#FFFFFF", "#F6FBF2", "#FFFDF5", "#F0F7F4", "#F7F3EC"])
     doc = Doc(W, H, bg)
     greens = _greens(rng, pal)
     M = min(W, H)
-    for (cx, cy, base) in ((0, 0, 0.0), (W, 0, math.pi / 2), (W, H, math.pi), (0, H, -math.pi / 2)):
-        if rng.random() < 0.15:
-            continue
-        for k in range(count(14, 4, 60)):
-            a = base + rng.uniform(0.05, math.pi / 2 - 0.05)
-            d = M * rng.uniform(0.0, 0.22)
-            x, y = cx + math.cos(a) * d, cy + math.sin(a) * d
-            L = M * rng.uniform(0.12, 0.24)
+    pen = lambda p_, fill=None, stroke=None, width=0, **kw: doc.add("Leaves", Shape(p_, fill=fill, stroke=stroke, width=width))   # noqa: E731
+    corners = [(0, 0, math.pi / 4), (W, 0, 3 * math.pi / 4), (W, H, -3 * math.pi / 4), (0, H, -math.pi / 4)]
+    pick = rng.choice([[0, 2], [1, 3], [0, 1, 2, 3], [0, 1, 2, 3]])
+    for i in pick:
+        cx, cy, a = corners[i]
+        for k in range(rng.randint(7, 10)):                    # big leaves first, then sprigs and ferns on top
+            aa = a + rng.uniform(-0.75, 0.75)
+            L = M * rng.uniform(0.26, 0.42)
+            d = M * rng.uniform(0.0, 0.1)
             col = rng.choice(greens[:5])
-            la = a + rng.uniform(-0.5, 0.5)
-            doc.add("Leaves", Shape(leaf(x, y, L, la, rng.uniform(0.3, 0.45)), fill=col))
-            doc.add("Leaves", Shape(_leaf_vein(x, y, L * 0.95, la), stroke=mix(col, "#FFFFFF", 0.3), width=L * 0.018, cap="round"))
+            B.leaf(pen, cx + math.cos(aa) * d, cy + math.sin(aa) * d, L, L * rng.uniform(0.35, 0.5), aa, col, bend=rng.uniform(-0.4, 0.4))
+        for k in range(rng.randint(3, 5)):
+            aa = a + rng.uniform(-0.6, 0.6)
+            kind = rng.choice(["sprig", "sprig", "fern", "euc"])
+            L = M * rng.uniform(0.42, 0.6)
+            if kind == "sprig":
+                B.sprig(pen, cx, cy, L, aa, greens[:4], rng, leaves=8, size=0.25)
+            elif kind == "fern":
+                B.fern(pen, cx, cy, L, aa, rng.choice(greens[:4]), rng)
+            else:
+                B.eucalyptus(pen, cx, cy, L * 0.8, aa, [mix(g, "#B9CBC6", 0.35) for g in greens[:3]], rng, n=8)
+    if rng.random() < 0.5:                                     # a thin frame line
+        m = M * 0.07
+        doc.add("Frame", Shape(rect(m, m, W - 2 * m, H - 2 * m), stroke=mix(greens[0], bg, 0.4), width=M * 0.003))
     return doc, _info("leafframe", "Green Leaves Frame With Copy Space", ["leaves frame", "green leaves", "border", "copy space", "foliage"],
                       ["eco", "organic", "natural", "spring", "fresh", "banner"], greens[:2], bg)
 
