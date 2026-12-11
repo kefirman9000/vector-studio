@@ -343,6 +343,13 @@ class App(SimpleMode, tk.Tk):
         self.stop_btn = ttk.Button(sb, text="■ Stop", command=self._stop, state="disabled")
         self.stop_btn.pack(side="right", padx=2)
         self.log_frame = ttk.Frame(self, padding=(14, 0, 14, 0))
+        rbar = ttk.Frame(self.log_frame)
+        rbar.pack(fill="x", pady=(0, 4))
+        ttk.Label(rbar, text="RATINGS", style="Caps.TLabel").pack(side="left", padx=(0, 8))
+        ttk.Button(rbar, text="💾 Export ratings (CSV)…", command=self._ratings_export).pack(side="left", padx=2)
+        ttk.Button(rbar, text="📋 Copy ratings summary", command=self._ratings_copy).pack(side="left", padx=2)
+        ttk.Button(rbar, text="↶ Undo last rating", command=self._ratings_undo).pack(side="left", padx=2)
+        ttk.Button(rbar, text="🗑 Clear ratings", command=self._ratings_clear).pack(side="left", padx=2)
         self.log = tk.Text(self.log_frame, height=8, wrap="none", font=("Consolas", 9), relief="flat")
         self.log.pack(fill="both", expand=True)
 
@@ -2712,6 +2719,42 @@ class App(SimpleMode, tk.Tk):
         else:
             self.log_frame.pack(side="bottom", fill="x", pady=(0, 4), before=self.body)
             self.log_btn.configure(text="Hide log")
+
+    def _ratings_export(self):
+        from vsg import ratings
+        path = filedialog.asksaveasfilename(defaultextension=".csv", initialfile=f"vector-studio-ratings-{datetime.date.today()}.csv",
+                                            filetypes=[("CSV", "*.csv")])
+        if not path:
+            return
+        try:
+            n = ratings.export_csv(path)
+        except OSError as e:
+            messagebox.showerror("Export ratings", str(e))
+            return
+        self._log(f"Exported {n} ratings to {path}")
+
+    def _ratings_copy(self):
+        from vsg import ratings
+        text = ratings.summary()
+        self.clipboard_clear()
+        self.clipboard_append(text)
+        self._log("Copied the ratings summary - paste it into the chat.")
+
+    def _ratings_undo(self):
+        from vsg import ratings
+        r = ratings.undo_last()
+        self._log(f"Removed rating: {r['rating']} {r['category']} / {r['style']} seed {r['seed']}" if r else "No ratings to undo.")
+        if hasattr(self, "_simple_rate_count"):
+            self._simple_rate_count()
+
+    def _ratings_clear(self):
+        from vsg import ratings
+        if not messagebox.askyesno("Clear ratings", "Delete all saved ratings? Export them first if you still need them."):
+            return
+        ratings.clear()
+        self._log("Cleared all ratings.")
+        if hasattr(self, "_simple_rate_count"):
+            self._simple_rate_count()
 
     def _log(self, msg):
         self.log.insert("end", msg + "\n")

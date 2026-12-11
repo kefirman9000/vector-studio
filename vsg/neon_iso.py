@@ -249,23 +249,96 @@ def data_city(rng, W, H, pal):
 
 
 # ======================================================================== hacked chip
-def hacked_chip(rng, W, H, pal):
+CHIP_THEMES = {
+    "hacked": {"cols": ["#FF2D2D", "#FF3B30", "#FF4D2E", "#FF8A00", "#F43F5E", "#E11D48"], "ink": "#FFD166",
+               "words": ["NETWORK HACKED", "SYSTEM HACKED", "ACCESS DENIED", "BREACH DETECTED", "MALWARE FOUND"],
+               "lines": ["[PROCESSING]", "//SCAN 0x2348", "SEARCH... TAR/01"]},
+    "bitcoin": {"cols": ["#F7931A", "#FF9F1C", "#F59E0B", "#FBBF24"], "ink": "#FFF4D6",
+                "words": ["BITCOIN MINING", "CRYPTO MINING", "BLOCKCHAIN", "BITCOIN", "MINING RIG"],
+                "lines": ["HASHRATE 210 TH/S", "BLOCK #841203", "REWARD 3.125 BTC"]},
+    "finance": {"cols": ["#22C55E", "#10B981", "#34D399", "#16A34A"], "ink": "#ECFDF5",
+                "words": ["PROFIT +24.8%", "TRADING ALGORITHM", "FINTECH", "STOCK MARKET", "INVESTMENT"],
+                "lines": ["BUY SIGNAL", "ROI +18.2%", "PORTFOLIO 1.24M"]},
+    "ai": {"cols": ["#3B82F6", "#6366F1", "#8B5CF6", "#06B6D4"], "ink": "#E0F2FE",
+           "words": ["NEURAL ENGINE", "AI PROCESSOR", "MACHINE LEARNING", "DEEP LEARNING", "AI CHIP"],
+           "lines": ["TRAINING 98.6%", "LAYERS 128", "TOKENS 4096"]},
+    "secure": {"cols": ["#22D3EE", "#14B8A6", "#22C55E", "#38BDF8"], "ink": "#ECFEFF",
+               "words": ["SYSTEM SECURE", "ACCESS GRANTED", "ENCRYPTED", "PROTECTED", "FIREWALL ACTIVE"],
+               "lines": ["AES-256", "SCAN COMPLETE", "0 THREATS FOUND"]},
+}
+
+
+def _chip_sign(d, theme, col, ink, rng):
+    """The picture on the chip's glass, drawn in a 1000 x 1000 box (the text goes below y = 500)."""
+    add = lambda sh: d.add("S", sh)          # noqa: E731
+    dark = shade(col, -0.6)
+    if theme == "hacked":
+        add(Shape(polygon([(480, 120), (680, 430), (280, 430)]), fill=dark, stroke=ink, width=34, join="round"))
+        add(Shape(rounded_rect(462, 210, 36, 130, 16), fill=ink))
+        add(Shape(circle(480, 380, 22), fill=ink))
+    elif theme == "bitcoin":                  # a coin with the bitcoin B
+        add(Shape(circle(500, 280, 170), fill=dark, stroke=ink, width=26))
+        add(Shape(circle(500, 280, 130), stroke=mix(ink, col, 0.5), width=10))
+        for sh in _F.text("montserrat_bold", "B", 505, 282, 150, 300, ink, keep_case=True)[0]:
+            add(sh)
+        for x in (478, 522):
+            add(Shape(rect(x - 9, 160, 18, 40), fill=ink))
+            add(Shape(rect(x - 9, 362, 18, 40), fill=ink))
+    elif theme == "finance":                  # rising bars and an arrow
+        for k, h in enumerate((90, 150, 210, 290)):
+            add(Shape(rect(300 + k * 105, 430 - h, 70, h), fill=mix(col, ink, 0.2 + 0.15 * k)))
+        add(Shape(polygon([(290, 330), (420, 250), (520, 290), (690, 140)], closed=False), stroke=ink, width=26, join="round"))
+        add(Shape(polygon([(720, 110), (705, 205), (625, 140)]), fill=ink))
+    elif theme == "ai":
+        for sh in _F.text("montserrat_bold", "AI", 500, 280, 210, 600, ink, keep_case=True)[0]:
+            add(sh)
+        add(Shape(rounded_rect(270, 110, 460, 350, 40), stroke=ink, width=20))
+        for k in range(5):
+            for y in (110, 460):
+                x = 320 + k * 90
+                add(Shape(rect(x - 8, y - 50 if y == 110 else y, 16, 50), fill=mix(ink, col, 0.3)))
+    else:                                     # secure: a shield with a check
+        sh_ = Path().M(500, 110).C(580, 150, 640, 160, 690, 160).C(690, 330, 610, 410, 500, 450).C(390, 410, 310, 330, 310, 160).C(360, 160, 420, 150, 500, 110).Z()
+        add(Shape(sh_, fill=dark, stroke=ink, width=26))
+        add(Shape(polygon([(410, 285), (475, 350), (600, 220)], closed=False), stroke=ink, width=40, join="round"))
+
+
+def chip_bitcoin(rng, W, H, pal):
+    return hacked_chip(rng, W, H, pal, theme="bitcoin")
+
+
+def chip_finance(rng, W, H, pal):
+    return hacked_chip(rng, W, H, pal, theme="finance")
+
+
+def chip_ai(rng, W, H, pal):
+    return hacked_chip(rng, W, H, pal, theme="ai")
+
+
+def chip_secure(rng, W, H, pal):
+    return hacked_chip(rng, W, H, pal, theme="secure")
+
+
+def hacked_chip(rng, W, H, pal, theme="hacked"):
     """Picks a viewing angle (classic isometric, turned left or right, lower or higher), a zoom (whole board to
     a close-up of the chip) and a framing, then draws the scene."""
     view = rng.choice([(30, 30, 1.0), (20, 40, 1.0), (40, 20, 1.0), (15, 50, 0.9), (50, 15, 0.9), (25, 25, 0.75), (35, 35, 1.15)])
     old = _set_view(*view)
     try:
-        return _hacked_chip(rng, W, H, pal)
+        return _hacked_chip(rng, W, H, pal, theme)
     finally:
         _reset_view(old)
 
 
-def _hacked_chip(rng, W, H, pal):
-    red = rng.choice(["#FF2D2D", "#FF3B30", "#FF4D2E"]) if rng.random() < 0.75 else rng.choice(["#FF8A00", "#F43F5E", "#E11D48"])
+def _hacked_chip(rng, W, H, pal, theme="hacked"):
+    th = CHIP_THEMES[theme]
+    cs = th["cols"]
+    red = rng.choice(cs[:3]) if rng.random() < 0.75 else rng.choice(cs)
     bg = shade(red, -0.88)
     doc, box = _frame(W, H, bg)
     sc = Scene()
-    board = rng.choice(["#2A1F22", "#241B1E", "#2B2426"])
+    board = mix(rng.choice(["#2A1F22", "#241B1E", "#2B2426", "#22252B"]) if theme == "hacked" else rng.choice(["#22252B", "#1F2329", "#26282E"]),
+                red, 0.06)
     n = 14
     bd = sc.box(-1, -1, -0.4, n + 2, n + 2, 0.4, board, "Board", top=shade(board, 0.06))
     _traces(sc, rng, -1, -1, n + 1, n + 1, 0.002, [red, mix(red, "#FFFFFF", 0.3)], bg, n=45, w=0.022, it=bd)
@@ -311,16 +384,12 @@ def _hacked_chip(rng, W, H, pal):
                              (cu + 0.3, cv + 0.3, z)], mix(red, "#FFFFFF", 0.4), 0.03, bg)
     # sign and text lying on the glass, drawn flat and mapped onto the top face
     d = Doc(1000, 1000, "#000000")
-    t = [(330, 140), (620, 140 + 0), (475, 400)]
-    t = [(480, 120), (680, 430), (280, 430)]
-    gold = mix("#FFD166", red, 0.25)
-    d.add("S", Shape(polygon(t), fill=shade(red, -0.6), stroke=gold, width=34, join="round"))
-    d.add("S", Shape(rounded_rect(462, 210, 36, 130, 16), fill=gold))
-    d.add("S", Shape(circle(480, 380, 22), fill=gold))
-    word = rng.choice(["NETWORK HACKED", "SYSTEM HACKED", "ACCESS DENIED", "BREACH DETECTED", "MALWARE FOUND"])
+    gold = mix(th["ink"], red, 0.25)
+    _chip_sign(d, theme, red, gold, rng)
+    word = rng.choice(th["words"])
     for sh in _F.text("montserrat_bold", word, 500, 560, 70, 900, gold, keep_case=True)[0]:
         d.add("S", sh)
-    for k, ln in enumerate(["[PROCESSING]", "//SCAN 0x2348", "SEARCH... TAR/01"]):
+    for k, ln in enumerate(th["lines"]):
         for sh in _F.text("montserrat", ln, 500, 660 + k * 60, 34, 700, mix(gold, red, 0.3), keep_case=True)[0]:
             d.add("S", sh)
     shapes = [sh for _, ss in d.layers for sh in ss]
@@ -360,11 +429,19 @@ def _hacked_chip(rng, W, H, pal):
             ct, st = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
             m = (lambda x, y: (cxw + ((x - fx) * ct - (y - fy) * st) * zoom, cyw + ((x - fx) * st + (y - fy) * ct) * zoom))
             doc.add(name, Shape(sh.path.map(m), sh.fill, sh.stroke, sh.width * zoom, sh.cap, sh.join, sh.evenodd))
-    _tint_red = mix(red, "#000000", 0.0)
-    del _tint_red
-    return doc, _info("hacked_chip", f"Isometric Circuit Board with Hacked Chip Warning: {word.title()}", ["circuit board", "warning sign",
-                      "computer chip", "hacker attack", word.lower()], ["cyber security", "cyber attack", "malware", "virus", "data breach",
-                      "hacking", "vulnerability", "technology"], [red, board], bg, tech=True)
+    meta = {
+        "hacked": ("hacked_chip", f"Isometric Circuit Board with Hacked Chip Warning: {word.title()}", ["warning sign", "hacker attack"],
+                   ["cyber security", "cyber attack", "malware", "virus", "data breach", "hacking", "vulnerability", "technology"]),
+        "bitcoin": ("chip_bitcoin", f"Isometric Bitcoin Mining Chip on Circuit Board: {word.title()}", ["bitcoin", "crypto coin", "mining"],
+                    ["bitcoin", "cryptocurrency", "crypto mining", "blockchain", "digital currency", "btc", "fintech", "technology"]),
+        "finance": ("chip_finance", f"Isometric Fintech Chip with Growth Chart on Circuit Board: {word.title()}", ["growth chart", "rising bars"],
+                    ["fintech", "finance", "stock market", "trading", "investment", "profit", "algorithmic trading", "technology"]),
+        "ai": ("chip_ai", f"Isometric AI Processor Chip on Circuit Board: {word.title()}", ["ai chip", "processor", "neural engine"],
+               ["artificial intelligence", "ai", "machine learning", "deep learning", "processor", "computing", "neural network", "technology"]),
+        "secure": ("chip_secure", f"Isometric Secure Chip with Shield on Circuit Board: {word.title()}", ["shield", "check mark", "protection"],
+                   ["cyber security", "data protection", "encryption", "secure", "firewall", "privacy", "safety", "technology"]),
+    }[theme]
+    return doc, _info(meta[0], meta[1], ["circuit board", "computer chip", word.lower()] + meta[2], meta[3], [red, board], bg, tech=True)
 
 
 # ======================================================================== glass bank
@@ -449,7 +526,8 @@ def glass_bank(rng, W, H, pal):
                       "technology", "banking", "money"], [glow, g2], bg, tech=True)
 
 
-STYLES = {"holo_trading": "Holographic trading platform (isometric)", "glass_bank": "Bank in a glass cube (isometric)"}
-GENERATORS = {"holo_trading": holo_trading, "glass_bank": glass_bank}
+STYLES = {"holo_trading": "Holographic trading platform (isometric)", "glass_bank": "Bank in a glass cube (isometric)",
+          "chip_bitcoin": "Bitcoin mining chip on circuit board (isometric)", "chip_finance": "Fintech chip with growth chart (isometric)"}
+GENERATORS = {"holo_trading": holo_trading, "glass_bank": glass_bank, "chip_bitcoin": chip_bitcoin, "chip_finance": chip_finance}
 TECH = {"data_city": data_city}
 CYBER = {"hacked_chip": hacked_chip}

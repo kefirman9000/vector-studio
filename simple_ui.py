@@ -11,7 +11,7 @@ from tkinter import ttk, messagebox
 
 from PIL import Image, ImageTk
 
-from vsg import fonts, batch, params, seasons, compliance, palettes
+from vsg import fonts, batch, params, seasons, compliance, palettes, ratings
 from vsg import sites as SITES
 from vsg.export import render
 
@@ -181,6 +181,15 @@ class SimpleMode:
         ttk.Button(btns, text="🎨  New colors   C", style="Big.TButton", command=self._simple_colors).grid(row=0, column=2, sticky="ew", padx=4)
         ttk.Button(btns, text="👍  Keep   Enter", style="BigAccent.TButton", command=self._simple_keep).grid(row=0, column=3, sticky="ew", padx=(4, 0))
 
+        rr = ttk.Frame(mid)                       # rating: arrow keys, saved to the log's ratings export
+        rr.grid(row=6, column=0, sticky="ew", pady=(6, 0))
+        ttk.Label(rr, text="Rate it:", style="Hint.TLabel").pack(side="left")
+        for txt, sc_ in (("👎 Bad  ←", -1), ("😐 Neutral  ↑", 0), ("⭐ Good  →", 1)):
+            ttk.Button(rr, text=txt, command=lambda v=sc_: self._simple_rate(v)).pack(side="left", padx=(6, 0))
+        self.s_rate_lbl = ttk.Label(rr, text="", style="Hint.TLabel")
+        self.s_rate_lbl.pack(side="left", padx=10)
+        self._simple_rate_count()
+
         tr = ttk.Frame(mid)
         tr.grid(row=5, column=0, sticky="ew", pady=(8, 0))
         tr.columnconfigure(0, weight=1)
@@ -300,7 +309,8 @@ class SimpleMode:
     # ------------------------------------------------------------- mode switch
     def _simple_bind(self, on):
         keys = {"<space>": self._simple_next, "<Return>": self._simple_keep, "c": self._simple_colors, "C": self._simple_colors,
-                "<BackSpace>": self._simple_back, "<Left>": self._simple_back, "<Right>": self._simple_next}
+                "<BackSpace>": self._simple_back, "<Left>": lambda: self._simple_rate(-1), "<Up>": lambda: self._simple_rate(0),
+                "<Right>": lambda: self._simple_rate(1)}
         for k, fn in keys.items():
             if on:
                 self.bind(k, lambda e, fn=fn: None if isinstance(e.widget, (tk.Entry, ttk.Entry, ttk.Combobox, tk.Text, ttk.Spinbox)) else fn())
@@ -498,6 +508,31 @@ class SimpleMode:
         self.s_hist.pop()
         self.s_gen += 1
         self._simple_got(self.s_gen, self.s_hist.pop())
+
+    def _simple_rate(self, score):
+        """Save a rating for the design on screen (shown in the log), then move on to another one."""
+        c = self.s_cur
+        if not c:
+            return self._simple_next()
+        s = c["s"]
+        mod = batch.CATEGORIES[s["category"]][1]
+        try:
+            row = ratings.add(score, s["category"], c["style"], mod.STYLES.get(c["style"], c["style"]), c["seed"],
+                              s["params"].get("color_seed"), s.get("mood"), c.get("season") or s.get("season"),
+                              f"{s['W']}x{s['H']}", self._simple_meta(c).get("title", ""))
+            self._log(f"Rated {row['rating']:8}  {row['category']} / {row['style']}  seed {row['seed']}  colors {row['color_seed']}")
+        except OSError as e:
+            self._log(f"Could not save rating: {e}")
+        self._simple_rate_count()
+        self._simple_next()
+
+    def _simple_rate_count(self):
+        rows = ratings.load()
+        if not hasattr(self, "s_rate_lbl"):
+            return
+        n = {k: sum(1 for r in rows if r.get("rating") == k) for k in ("negative", "neutral", "positive")}
+        self.s_rate_lbl.configure(text=f"{len(rows)} rated  ·  👎 {n['negative']}  😐 {n['neutral']}  ⭐ {n['positive']}  ·  export from Show log"
+                                  if rows else "Arrow keys: ← bad, ↑ neutral, → good (Backspace goes back)")
 
     def _simple_render(self, s, style, seed, color_seed):
         self.s_gen += 1

@@ -264,3 +264,14 @@ GENERATORS = {"brain": brain, "neural": neural, "chip": chip, "robot": robot, "h
 # The brain style was removed at the user's request (it did not look good).
 STYLES.pop("brain", None)
 GENERATORS.pop("brain", None)
+
+
+STYLES["chip_ai"] = "AI processor chip on circuit board (isometric)"
+
+
+def _chip_ai(rng, W, H, pal):
+    from . import neon_iso as _ni           # imported on use, to keep the import order simple
+    return _ni.chip_ai(rng, W, H, pal)
+
+
+GENERATORS["chip_ai"] = _chip_ai

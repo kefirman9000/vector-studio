@@ -301,3 +301,12 @@ def _hacked_chip(rng, W, H, pal):
 
 
 GENERATORS["hacked_chip"] = _hacked_chip
+STYLES["chip_secure"] = "Secure chip with shield on circuit board (isometric)"
+
+
+def _chip_secure(rng, W, H, pal):
+    from . import neon_iso as _ni
+    return _ni.chip_secure(rng, W, H, pal)
+
+
+GENERATORS["chip_secure"] = _chip_secure
