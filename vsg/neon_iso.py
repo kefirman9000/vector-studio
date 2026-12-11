@@ -18,6 +18,54 @@ from .finance10 import _place_item, _panel_shapes, _glyph
 from . import fonts as _F
 
 
+def _set_view(a_deg, b_deg, kz):
+    """Point the isometric projection at another viewing angle: u runs down-right at a_deg, v down-left at b_deg,
+    heights scaled by kz. Returns the previous projection so it can be put back."""
+    from . import iso as _iso_mod
+    old = _iso_mod.P
+    ca, sa = math.cos(math.radians(a_deg)), math.sin(math.radians(a_deg))
+    cb, sb = math.cos(math.radians(b_deg)), math.sin(math.radians(b_deg))
+    k = 1.0 / math.sqrt(0.75 / max(1e-6, (ca * ca + cb * cb) / 2))           # keep the overall size about the same
+
+    def Pv(u, v, z):
+        return ((u * ca - v * cb) * k, (u * sa + v * sb) * k - z * kz)
+    _iso_mod.P = Pv
+    globals()["P"] = Pv
+    return old
+
+
+def _reset_view(old):
+    from . import iso as _iso_mod
+    _iso_mod.P = old
+    globals()["P"] = old
+
+
+def _cyl_any(sc, u, v, z, r, h, col, layer, top):
+    """A cylinder drawn from projected circle points, correct for any viewing angle."""
+    it = sc.item(u - r, v - r, z, u + r, v + r, z + h)
+    n = 36
+    bot = [P(u + r * math.cos(t), v + r * math.sin(t), z) for t in [math.tau * i / n for i in range(n)]]
+    tp = [P(u + r * math.cos(t), v + r * math.sin(t), z + h) for t in [math.tau * i / n for i in range(n)]]
+    lo = min(range(n), key=lambda i: bot[i][0])
+    hi = max(range(n), key=lambda i: bot[i][0])
+    # the front half of the bottom rim runs from the leftmost to the rightmost point through the lowest side
+    def run(i0, i1, step):
+        out, i = [], i0
+        while True:
+            out.append(i)
+            if i == i1:
+                return out
+            i = (i + step) % n
+    r1, r2 = run(lo, hi, 1), run(lo, hi, -1)
+    front = r1 if sum(bot[i][1] for i in r1) / len(r1) > sum(bot[i][1] for i in r2) / len(r2) else r2
+    side = [tp[lo]] + [bot[i] for i in front] + [tp[hi]]
+    it.add(layer, Shape(polygon(side), fill=shade(col, -0.2)))
+    half = front[: len(front) // 2 + 1]
+    it.add(layer, Shape(polygon([tp[lo]] + [bot[i] for i in half] + [tp[half[-1]]]), fill=shade(col, -0.05)))
+    it.add(layer, Shape(polygon(tp), fill=top))
+    return it
+
+
 def _glow_line(it, layer, pts3, col, w, bg):
     pts = [P(*q) for q in pts3]
     it.add(layer, Shape(polygon(pts, closed=False), stroke=mix(col, bg, 0.75), width=w * 4, cap="round", join="round"))
@@ -202,6 +250,17 @@ def data_city(rng, W, H, pal):
 
 # ======================================================================== hacked chip
 def hacked_chip(rng, W, H, pal):
+    """Picks a viewing angle (classic isometric, turned left or right, lower or higher), a zoom (whole board to
+    a close-up of the chip) and a framing, then draws the scene."""
+    view = rng.choice([(30, 30, 1.0), (20, 40, 1.0), (40, 20, 1.0), (15, 50, 0.9), (50, 15, 0.9), (25, 25, 0.75), (35, 35, 1.15)])
+    old = _set_view(*view)
+    try:
+        return _hacked_chip(rng, W, H, pal)
+    finally:
+        _reset_view(old)
+
+
+def _hacked_chip(rng, W, H, pal):
     red = rng.choice(["#FF2D2D", "#FF3B30", "#FF4D2E"]) if rng.random() < 0.75 else rng.choice(["#FF8A00", "#F43F5E", "#E11D48"])
     bg = shade(red, -0.88)
     doc, box = _frame(W, H, bg)
@@ -228,7 +287,7 @@ def hacked_chip(rng, W, H, pal):
                     sc.on_right(it, u + f * 0.6 + 0.3, v + 0.2 + m * 0.48, 0.25, v + 0.5 + m * 0.48, 0.5, mix(red, met, 0.3))
         elif kind == 2:                                   # capacitors
             for f in range(4):
-                sc.cyl(u + (f % 2) * 0.8 + 0.4, v + (f // 2) * 0.8 + 0.4, 0, 0.32, rng.uniform(0.5, 0.9), met, "Parts", top=mix(red, met, 0.6))
+                _cyl_any(sc, u + (f % 2) * 0.8 + 0.4, v + (f // 2) * 0.8 + 0.4, 0, 0.32, rng.uniform(0.5, 0.9), met, "Parts", mix(red, met, 0.6))
         else:                                             # a chip with legs
             it = sc.box(u, v, 0, 1.6, 1.6, 0.2, "#1A1416", "Parts", top="#231B1E")
             for f in range(6):
@@ -272,7 +331,25 @@ def hacked_chip(rng, W, H, pal):
         o = 0.4 + k * 0.15
         _glow_line(fr, "Frame", [(cu - o, cv + cw + o, 0.9 + k * 0.05), (cu - o, cv - o, 0.9 + k * 0.05), (cu + cw + o, cv - o, 0.9 + k * 0.05)],
                    mix(red, "#FFFFFF", 0.5), 0.015, bg)
-    sc.render(doc, box, fill=1.75)
+    # framing: render to a scratch document, then zoom in on a point near the chip
+    tmp = Doc(W, H, bg)
+    k, tx, ty = sc.render(tmp, box, fill=1.0)
+    zoom = rng.choice([1.0, 1.4, 1.75, 1.75, 2.3, 3.0])
+    fx, fy = P(cu + cw / 2, cv + cw / 2, 0.6)
+    fx, fy = fx * k + tx, fy * k + ty
+    if zoom > 1.0:
+        ox, oy = W * rng.uniform(-0.18, 0.18), H * rng.uniform(-0.12, 0.12)
+        if zoom >= 2.3:
+            ox, oy = ox * 0.4, oy * 0.4
+        cxw, cyw = W / 2 + ox, H / 2 + oy
+    else:
+        cxw, cyw = fx, fy
+    for name, shapes in tmp.layers:
+        if name == "Background":
+            continue
+        for sh in shapes:
+            m = (lambda x, y: (cxw + (x - fx) * zoom, cyw + (y - fy) * zoom))
+            doc.add(name, Shape(sh.path.map(m), sh.fill, sh.stroke, sh.width * zoom, sh.cap, sh.join, sh.evenodd))
     _tint_red = mix(red, "#000000", 0.0)
     del _tint_red
     return doc, _info("hacked_chip", f"Isometric Circuit Board with Hacked Chip Warning: {word.title()}", ["circuit board", "warning sign",
