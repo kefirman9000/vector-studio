@@ -275,3 +275,7 @@ def _chip_ai(rng, W, H, pal):
 
 
 GENERATORS["chip_ai"] = _chip_ai
+
+from . import cyber3 as _c3      # noqa: E402  hand-inked concept art with network nodes
+STYLES.update(_c3.AI_STYLES)
+GENERATORS.update(_c3.AI)

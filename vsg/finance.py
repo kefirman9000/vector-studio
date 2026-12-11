@@ -354,3 +354,7 @@ GENERATORS["outline_finance"] = _o2.GENERATORS["outline_finance"]
 from . import neon_iso as _ni      # noqa: E402  neon isometric: holographic trading platform, glass bank
 STYLES.update(_ni.STYLES)
 GENERATORS.update(_ni.GENERATORS)
+
+from . import cyber3 as _c3      # noqa: E402  digital chain links, gold crypto coin on a trading screen
+STYLES.update(_c3.FINANCE_STYLES)
+GENERATORS.update(_c3.FINANCE)

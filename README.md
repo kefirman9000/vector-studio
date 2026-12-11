@@ -15,6 +15,16 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.46.0
+- **New cyber, crypto and concept styles:**
+  - Padlock in a binary tunnel (Cybersecurity)
+  - Binary code with a hidden padlock, shield, key or fingerprint showing through (Cybersecurity)
+  - Password login screen close up (Cybersecurity)
+  - Red malware warning room (Cybersecurity)
+  - Digital blockchain links made of dots, breaking into a network mesh (Finance)
+  - Gold crypto coin on an LED trading screen (Finance)
+  - Hand-inked concept art (head, light bulb or plant with a network of nodes) on an earthy colour (AI)
+
 ## New in 1.45.2
 - Isometric running track: the track now sits clear of the grandstand instead of running underneath it.
 
