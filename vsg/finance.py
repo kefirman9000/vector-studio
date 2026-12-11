@@ -349,3 +349,5 @@ GENERATORS["hands_finance"] = _pp.THEMED["finance"]
 from . import finance10 as _f10      # noqa: E402  AI trading balance, blockchain cubes, outline illustration
 STYLES.update(_f10.STYLES)
 GENERATORS.update(_f10.GENERATORS)
+from . import outline2 as _o2      # noqa: E402  outline illustrations built from separate objects (replaces the first version)
+GENERATORS["outline_finance"] = _o2.GENERATORS["outline_finance"]

@@ -139,37 +139,82 @@ def laptop_code(rng, W, H, pal):
     doc.add("Laptop", Shape(rounded_rect(x0, y0, lw_, lh, s * 0.02), fill="#1F1F1F" if dark else "#CBD5E1"))
     sx0, sy0, sw, sh = x0 + lw_ * 0.03, y0 + lh * 0.04, lw_ * 0.94, lh * 0.92
     doc.add("Laptop", Shape(rect(sx0, sy0, sw, sh), fill=scr_c))
-    side = rng.random() < 0.7
-    ox = sx0
-    if side:
-        doc.add("Laptop", Shape(rect(sx0 + sw * 0.03, sy0 + sh * 0.03, sw * 0.24, sh * 0.94), fill=shade(scr_c, 0.08 if dark else -0.05)))
-    kw_cols = rng.choice([["#2D8CFF", "#FFFFFF", "#86EF5A"], ["#C084FC", "#F9A8D4", "#FDE68A"], ["#38BDF8", "#FB923C", "#A3E635"],
-                          ["#2563EB", "#0F172A", "#16A34A"]])
-    if not dark:
-        kw_cols = [shade(c, -0.25) if luminance(c) > 0.6 else c for c in kw_cols]
-    lh_ = sh / 26
-    def code_block(xa, xb, rows, indent_max=5, scale=1.0):
-        ind = 0
-        for r in range(rows):
-            y = sy0 + sh * 0.04 + r * lh_
-            if y > sy0 + sh * 0.95:
-                break
-            ind = max(0, min(indent_max, ind + rng.choice([-1, 0, 0, 1, 1])))
-            doc.add("Code", Shape(rect(xa - (xb - xa) * 0.04, y, (xb - xa) * 0.018, lh_ * 0.5), fill=mix("#9E9E9E", scr_c, 0.3)))
-            x = xa + ind * (xb - xa) * 0.045
-            for _ in range(rng.randint(1, 4)):
-                w = (xb - xa) * rng.uniform(0.05, 0.25) * scale
-                if x + w > xb:
+    screen = rng.choice(["code", "code", "website", "dashboard", "trading", "analytics"])
+    if screen == "code":
+        side = rng.random() < 0.7
+        ox = sx0
+        if side:
+            doc.add("Laptop", Shape(rect(sx0 + sw * 0.03, sy0 + sh * 0.03, sw * 0.24, sh * 0.94), fill=shade(scr_c, 0.08 if dark else -0.05)))
+        kw_cols = rng.choice([["#2D8CFF", "#FFFFFF", "#86EF5A"], ["#C084FC", "#F9A8D4", "#FDE68A"], ["#38BDF8", "#FB923C", "#A3E635"],
+                              ["#2563EB", "#0F172A", "#16A34A"]])
+        if not dark:
+            kw_cols = [shade(c, -0.25) if luminance(c) > 0.6 else c for c in kw_cols]
+        lh_ = sh / 26
+        def code_block(xa, xb, rows, indent_max=5, scale=1.0):
+            ind = 0
+            for r in range(rows):
+                y = sy0 + sh * 0.04 + r * lh_
+                if y > sy0 + sh * 0.95:
                     break
-                c = rng.choices(kw_cols, [5, 2, 1.5])[0]
-                doc.add("Code", Shape(rounded_rect(x, y, w, lh_ * 0.42, lh_ * 0.21), fill=c))
-                x += w + (xb - xa) * 0.03
-    if side:
-        code_block(sx0 + sw * 0.07, sx0 + sw * 0.25, 26, 3, 0.8)
-        code_block(sx0 + sw * 0.33, sx0 + sw * 0.97, 25)
-    else:
-        code_block(sx0 + sw * 0.06, sx0 + sw * 0.96, 25)
-    del ox
+                ind = max(0, min(indent_max, ind + rng.choice([-1, 0, 0, 1, 1])))
+                doc.add("Code", Shape(rect(xa - (xb - xa) * 0.04, y, (xb - xa) * 0.018, lh_ * 0.5), fill=mix("#9E9E9E", scr_c, 0.3)))
+                x = xa + ind * (xb - xa) * 0.045
+                for _ in range(rng.randint(1, 4)):
+                    w = (xb - xa) * rng.uniform(0.05, 0.25) * scale
+                    if x + w > xb:
+                        break
+                    c = rng.choices(kw_cols, [5, 2, 1.5])[0]
+                    doc.add("Code", Shape(rounded_rect(x, y, w, lh_ * 0.42, lh_ * 0.21), fill=c))
+                    x += w + (xb - xa) * 0.03
+        if side:
+            code_block(sx0 + sw * 0.07, sx0 + sw * 0.25, 26, 3, 0.8)
+            code_block(sx0 + sw * 0.33, sx0 + sw * 0.97, 25)
+        else:
+            code_block(sx0 + sw * 0.06, sx0 + sw * 0.96, 25)
+        del ox
+    elif screen == "website":
+        from .tech2 import _page
+        kinds = ["landing", "saas", "shop", "blog", "pricing", "portfolio"]
+        c1 = rng.choice(["#2563EB", "#7C3AED", "#DB2777", "#059669", "#EA580C", base])
+        _page(doc, rng, rng.choice(kinds), sx0, sy0, sw, sh, c1, rng.choice(["#F59E0B", "#10B981", "#F43F5E", "#0EA5E9"]),
+              "#FFFFFF", "#1F2937", lp="Screen ")
+    elif screen == "trading":
+        from .finance7 import _chart_screen, updown
+        up, down = updown(rng, pal)
+        tsc = rng.choice(["#0B1020", "#111827", "#0F172A"])
+        for sh_ in _chart_screen(rng, 1600.0, 1000.0, up, down, tsc, rng.choice(["#22D3EE", "#F59E0B", "#A78BFA"])):
+            doc.add("Screen", Shape(sh_.path.map(lambda x, y: (sx0 + x / 1600 * sw, sy0 + y / 1000 * sh)), sh_.fill, sh_.stroke,
+                                    sh_.width * sw / 1600, sh_.cap, sh_.join, sh_.evenodd))
+    else:   # dashboard or analytics: a side bar and chart cards
+        from .infographics import draw_chart, CHART_KINDS
+        dk = rng.random() < 0.4
+        pg = "#0F172A" if dk else "#F3F4F6"
+        card = "#1E293B" if dk else "#FFFFFF"
+        doc.add("Screen", Shape(rect(sx0, sy0, sw, sh), fill=pg))
+        seq = rng.choice([["#3B82F6", "#22C55E", "#F59E0B", "#EF4444", "#8B5CF6"], ["#6366F1", "#EC4899", "#14B8A6", "#F97316", "#0EA5E9"],
+                          ["#0EA5E9", "#A3E635", "#FB7185", "#FACC15", "#C084FC"]])
+        nav = sw * 0.16
+        doc.add("Screen", Shape(rect(sx0, sy0, nav, sh), fill=seq[0] if screen == "analytics" else card))
+        for k in range(6):
+            doc.add("Screen", Shape(rounded_rect(sx0 + nav * 0.15, sy0 + sh * (0.12 + k * 0.1), nav * 0.7, sh * 0.035, sh * 0.017),
+                                    fill=mix("#FFFFFF", seq[0], 0.3) if screen == "analytics" else mix(seq[0], card, 0.6 if k else 0.0)))
+        gx0, gy0 = sx0 + nav + sw * 0.03, sy0 + sh * 0.05
+        gw, gh = sw - nav - sw * 0.06, sh * 0.9
+        if screen == "dashboard":
+            for k in range(3):
+                kx = gx0 + k * gw / 3
+                doc.add("Screen", Shape(rounded_rect(kx, gy0, gw / 3 - sw * 0.015, gh * 0.18, sh * 0.02), fill=card))
+                doc.add("Screen", Shape(rounded_rect(kx + sw * 0.015, gy0 + gh * 0.05, gw * 0.12, gh * 0.04, gh * 0.02), fill=mix(seq[k], card, 0.4)))
+                doc.add("Screen", Shape(rounded_rect(kx + sw * 0.015, gy0 + gh * 0.11, gw * 0.18, gh * 0.04, gh * 0.02), fill="#CBD5E1" if dk else "#1F2937"))
+            cy0, ch = gy0 + gh * 0.22, gh * 0.78
+        else:
+            cy0, ch = gy0, gh
+        cells = [(0, 0, 0.62, 0.55), (0.64, 0, 0.36, 0.55), (0, 0.58, 0.49, 0.42), (0.51, 0.58, 0.49, 0.42)]
+        kinds = rng.sample(CHART_KINDS, 4)
+        for (fx, fy, fw, fh), kind in zip(cells, kinds):
+            px_, py_, pw_, ph_ = gx0 + gw * fx, cy0 + ch * fy, gw * fw, ch * fh
+            doc.add("Charts", Shape(rounded_rect(px_, py_, pw_, ph_, sh * 0.02), fill=card))
+            draw_chart(doc, rng, kind, px_ + pw_ * 0.08, py_ + ph_ * 0.12, pw_ * 0.84, ph_ * 0.76, seq, card, "#334155" if dk else "#E5E7EB", True)
     # the base with a keyboard and trackpad
     by = y0 + lh
     bd = lh * 0.3
@@ -197,10 +242,14 @@ def laptop_code(rng, W, H, pal):
             doc.add("Keys", Shape(polygon(p), fill=keyc))
     doc.add("Laptop", Shape(rounded_rect(cx - lw_ * 0.09, by + bd * 0.75, lw_ * 0.18, bd * 0.2, bd * 0.05), fill=shade(deck, -0.1)))
     doc.add("Laptop", Shape(ellipse(cx, by + bd * 1.35, lw_ * 0.6, bd * 0.12), fill=shade(base, -0.15)))
-    return doc, _info("laptop_code", "Laptop with Code Editor on Screen", ["laptop", "code editor", "programming", "source code", "computer"],
-                      ["software development", "coding", "web development", "developer", "it", "technology", "app development", "flat design"],
-                      [base, kw_cols[0]], base)
+    what = {"code": ("Code Editor", ["code editor", "programming", "source code"], ["software development", "coding", "developer"]),
+            "website": ("Website Layout", ["website", "web page", "landing page"], ["web design", "ui", "ux", "online", "internet"]),
+            "trading": ("Stock Trading Chart", ["trading chart", "candlestick chart", "stock market"], ["trading", "investing", "finance"]),
+            "dashboard": ("Analytics Dashboard", ["dashboard", "charts", "kpi"], ["analytics", "business", "data"]),
+            "analytics": ("Data Charts", ["charts", "graphs", "statistics"], ["analytics", "report", "data"])}[screen]
+    return doc, _info("laptop_code", f"Laptop with {what[0]} on Screen", ["laptop"] + what[1] + ["computer"],
+                      what[2] + ["technology", "it", "flat design", "workplace"], [base], base)
 
 
-STYLES = {"cloud_datacenter": "Cloud data center (isometric)", "laptop_code": "Laptop with code editor"}
+STYLES = {"cloud_datacenter": "Cloud data center (isometric)", "laptop_code": "Laptop with code, website, charts or dashboard"}
 GENERATORS = {"cloud_datacenter": cloud_datacenter, "laptop_code": laptop_code}

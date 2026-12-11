@@ -498,3 +498,7 @@ GENERATORS["hands_tech"] = _pp.THEMED["tech"]
 from . import tech4 as _t4      # noqa: E402  cloud data centre (isometric), laptop with code
 STYLES.update(_t4.STYLES)
 GENERATORS.update(_t4.GENERATORS)
+
+from . import outline2 as _o2      # noqa: E402
+STYLES["outline_tech"] = "Flat outline tech illustration"
+GENERATORS["outline_tech"] = _o2.GENERATORS["outline_tech"]

@@ -15,6 +15,10 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.41.0
+- **Flat outline illustrations, rebuilt**: scenes are now put together from about 20 separate objects (monitor, phone, laptop, clipboard report, magnifying glass, coin stack, piggy bank, wallet, target, trophy, rocket, light bulb, gear, cloud, calendar, plant, donut chart, rising arrow), each in its own space so outlines never pile up. Layouts: a hero object with side objects, a hero with stacked side objects, or three objects on cards. Finance and new **tech** versions, eight colour sets or the palette, and four outline inks.
+- **Laptop screens**: the laptop now shows a code editor, a website layout, a stock trading chart, an analytics dashboard or chart cards.
+
 ## New in 1.40.0
 - **Isometric AI trading** (Finance & business): a glass cube with a glowing wireframe core sends arrows down to currency coin stacks on a balance beam, with floating glass chart panels (candles, bars, donut, area) around a dark platform.
 - **Isometric blockchain**: rounded cubes in a hexagon ring, a chain or a grid, joined by links, flat icon style.
