@@ -343,3 +343,6 @@ GENERATORS.update(_f8.GENERATORS)
 from . import finance9 as _f9      # noqa: E402  isometric growth and money, 3D crypto coins
 STYLES.update(_f9.STYLES)
 GENERATORS.update(_f9.GENERATORS)
+from . import people2 as _pp      # noqa: E402  raised hands with finance icons
+STYLES["hands_finance"] = "Raised hands with finance icons"
+GENERATORS["hands_finance"] = _pp.THEMED["finance"]

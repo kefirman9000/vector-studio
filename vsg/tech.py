@@ -490,3 +490,7 @@ GENERATORS["datawave"] = _datawave
 from . import tech3 as _t3      # noqa: E402  data centre aisle, fibre optics
 STYLES.update(_t3.STYLES)
 GENERATORS.update(_t3.GENERATORS)
+
+from . import people2 as _pp      # noqa: E402  raised hands with tech icons
+STYLES["hands_tech"] = "Raised hands with tech icons"
+GENERATORS["hands_tech"] = _pp.THEMED["tech"]

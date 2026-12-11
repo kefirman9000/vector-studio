@@ -287,3 +287,7 @@ GENERATORS = {"shield": shield, "binary": binary, "hexgrid": hexgrid, "fingerpri
 from . import cyber2 as _c2      # noqa: E402  warning windows in perspective
 STYLES.update(_c2.STYLES)
 GENERATORS.update(_c2.GENERATORS)
+
+from . import people2 as _pp      # noqa: E402  raised hands with security icons
+STYLES["hands_security"] = "Raised hands with security icons"
+GENERATORS["hands_security"] = _pp.THEMED["security"]
