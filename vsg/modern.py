@@ -612,12 +612,19 @@ def spiral_swirl(rng, W, H, pal):
         a0 = i * 2 * math.pi / arms
         a1 = a0 + math.pi / arms
         edge0, edge1 = [], []
-        for k in range(80):
-            r = R * (k / 79) ** 1.4
-            th = math.log1p(r / (0.02 * R)) / tw
+        th_max = abs(math.log1p(R / (0.02 * R)) / tw)
+        n = max(120, int(th_max / 0.06))              # even steps in angle (about 3.4 degrees), so the curves stay smooth
+        sgn = 1 if tw > 0 else -1
+        for k in range(n + 1):
+            th = sgn * th_max * k / n
+            r = 0.02 * R * math.expm1(th * tw)
             edge0.append((cx + r * math.cos(a0 + th), cy + r * math.sin(a0 + th)))
             edge1.append((cx + r * math.cos(a1 + th), cy + r * math.sin(a1 + th)))
-        pen(polygon(edge0 + edge1[::-1]), fill=cols[i % len(cols)] if bg not in cols else mix(cols[i % 3], "#000000", 0.2))
+        path = smooth_open(edge0, tension=0.5)
+        path.L(*edge1[-1])
+        smooth_open(edge1[::-1], path=path, move=False, tension=0.5)
+        path.Z()
+        pen(path, fill=cols[i % len(cols)] if bg not in cols else mix(cols[i % 3], "#000000", 0.2))
     full = (f"Hypnotic Spiral Swirl Background, {name} Twisting Rays from the Center, Retro Psychedelic Abstract Vector for "
             f"Posters, Covers and Music Designs")
     shorts = ["Hypnotic Spiral Swirl Background", "Spiral Swirl Background", "Spiral Background"]
