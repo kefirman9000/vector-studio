@@ -2455,6 +2455,9 @@ class App(SimpleMode, tk.Tk):
                 if "sprev" in kw:
                     self._simple_got(*kw["sprev"])
                     continue
+                if "pf_done" in kw:
+                    self._pf_fill()
+                    continue
                 if "prev" in kw:
                     gen, img, meta, info, seed, n, style, s = kw["prev"]
                     if gen == self._prev_gen:

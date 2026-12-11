@@ -492,9 +492,65 @@ class SimpleMode:
         self._simple_cat_options()
         self._simple_next()
 
-    def _simple_next(self):
+    # The next few designs are drawn ahead of time in the background, so Another / Keep / rating feel instant.
+    # The queue belongs to the current options: change any option and it starts over.
+    PREFETCH = 3
+
+    def _pf_sig(self):
+        vals = [v.get() for v in (self.s_cat, self.s_style, self.s_mood, self.s_size, self.s_holiday, self.s_bg, self.s_detail,
+                                  self.s_scale, self.s_font, self.s_mixit, self.s_place, self.s_year, self.s_week, self.s_layout, self.s_theme)]
+        try:
+            vals.append(repr(self.settings()))
+        except Exception:
+            pass
+        vals.append(repr(self.ui.get("cat_weights")))
+        return repr(vals)
+
+    def _pf_new_job(self):
         s = self._simple_settings(mix=self._simple_mix() if self.s_mixit.get() else None)
-        self._simple_render(s, random.choice(s["styles"]), random.randrange(10 ** 6, 10 ** 7), 0)
+        return s, random.choice(s["styles"]), random.randrange(10 ** 6, 10 ** 7)
+
+    def _pf_fill(self):
+        """Top the queue up to PREFETCH designs, drawing them one at a time on a background thread."""
+        sig = self._pf_sig()
+        if getattr(self, "_pf_key", None) != sig:
+            self._pf_key, self._pf_buf = sig, []
+        if getattr(self, "_pf_running", False) or len(self._pf_buf) >= self.PREFETCH:
+            return
+        jobs = [self._pf_new_job() for _ in range(self.PREFETCH - len(self._pf_buf))]
+        self._pf_running = True
+        buf = self._pf_buf
+
+        def work():
+            made = 0
+            try:
+                for s, style, seed in jobs:
+                    if self._pf_key != sig:          # options changed meanwhile: these designs are no longer wanted
+                        break
+                    try:
+                        mod = batch.CATEGORIES[s["category"]][1]
+                        doc, info, meta = batch.make_one(mod, style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"])
+                        img = render(doc, 1100)
+                    except Exception:
+                        continue
+                    if self._pf_key == sig:
+                        buf.append({"s": s, "style": style, "seed": seed, "img": img, "meta": meta, "season": info.get("season")})
+                        made += 1
+            finally:
+                self._pf_running = False
+                if made:                             # keep going only while it works (no endless retries on errors)
+                    self.q.put((None, {"pf_done": True}))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _simple_next(self):
+        sig = self._pf_sig()
+        if getattr(self, "_pf_key", None) == sig and self._pf_buf:
+            cur = self._pf_buf.pop(0)
+            self.s_gen += 1
+            self._simple_got(self.s_gen, cur)
+            return
+        s, style, seed = self._pf_new_job()
+        self._simple_render(s, style, seed, 0)
 
     def _simple_colors(self):
         if not self.s_cur:
@@ -561,6 +617,7 @@ class SimpleMode:
         del self.s_hist[:-40]
         self._simple_show()
         self._simple_meta_text()
+        self._pf_fill()
 
     def _simple_meta(self, c):
         return dict(c["meta"], **{k: v for k, v in (c.get("meta_override") or {}).items() if v})

@@ -15,6 +15,9 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.44.1
+- Create page: the next 3 designs are drawn ahead in the background, so Another, Keep and rating show the next one right away. Changing any option starts the queue over.
+
 ## New in 1.44.0
 - **Rate designs on the Create page:** ← bad, ↑ neutral, → good (or the Rate buttons under the preview). Each rating moves on to the next design and is saved, with its style, seed and colours. Backspace (or ◀) still goes back. Open **Show log** to export the ratings as a CSV, copy a per-style summary to paste into a chat, undo the last rating or clear them all.
 - **More chip-on-circuit-board scenes**, each with its own colours, picture and wording, and the same angles, zoom and camera turns as the hacked chip:
