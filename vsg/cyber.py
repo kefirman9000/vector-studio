@@ -2,6 +2,8 @@
 fingerprint scan, secure network and a HUD radar. Flat colors only, no text or logos."""
 import math
 
+from . import anim as _A
+
 from .core import Doc, Shape, polygon, rect, rounded_rect, circle, smooth_open, regular_polygon, shade, mix, luminance
 from .params import S, cells, count, spacing, var, blocked, get
 from .tech import _dark_bg, _bright, circuit_shapes
@@ -113,15 +115,20 @@ def binary(rng, W, H, pal):
         length = rng.uniform(0.2, 0.9) * H
         hot = rng.random() < 0.12
         n = int(length / gy)
+        live = _A.t() is not None
+        period = H + n * gy + gy * 2                       # videos: each stream falls one period per loop
         for j in range(n):
             y = start + j * gy
+            if live:
+                bit = rng.random() < 0.5                    # same digits on every frame
+                y = (y + _A.t() * period + n * gy + gy) % period - n * gy - gy
             if not (-gy < y < H + gy) or blocked(x, y, W, H, h):
                 continue
             t = j / max(1, n - 1)       # fades in toward the head of each stream
             col = mix(bg, c2 if hot else c1, 0.15 + 0.85 * t)
             if j == n - 1:
                 col = mix(c1, "#FFFFFF", 0.5) if luminance(bg) < 0.3 else c2
-            _glyph(doc, x, y, h, rng.random() < 0.5, col, lw)
+            _glyph(doc, x, y, h, bit if live else rng.random() < 0.5, col, lw)
     if rng.random() < 0.5:
         cx, cy = _focus(W, H)
         s = min(W, H) * 0.12

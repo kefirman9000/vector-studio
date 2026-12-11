@@ -10,6 +10,8 @@
   network of nodes, on a flat earthy colour."""
 import math
 
+from . import anim as _A
+
 from .core import Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon, smooth_open, smooth_closed, shade, mix, luminance
 from . import fonts as _F
 
@@ -155,13 +157,18 @@ def binary_lock(rng, W, H, pal):
         n = int(2 * math.pi * r / (size * 0.82))
         a0 = rng.uniform(0, math.tau)
         bright = 0.35 + 0.65 * min(1, (r - r0) / (s * 0.5))
+        spin = 0.0
+        if _A.t() is not None:                               # videos: every other ring turns once per loop, light pulses outward
+            spin = math.tau * _A.t() * (0 if ring % 2 else (1 if ring % 4 == 0 else -1))
         for i in range(n):
-            a = a0 + i * math.tau / n + ring * swirl
+            a = a0 + i * math.tau / n + ring * swirl + spin
             ch = "1" if rng.random() < 0.5 else "0"
             if rng.random() < 0.06:
                 continue
             c = mix(ink, ink2, (r - r0) / R) if ink2 else ink
             col = mix(bg, c, bright * rng.uniform(0.75, 1.0))
+            if _A.t() is not None:
+                col = mix(col, mix(c, "#FFFFFF", 0.4), 0.55 * max(0.0, _A.wave(1, -(r - r0) / (s * 0.6))) ** 3)
             if square:                                     # rings as squares: points on a square of "radius" r
                 t = (a % math.tau) / math.tau * 4
                 side, f = int(t), t - int(t)

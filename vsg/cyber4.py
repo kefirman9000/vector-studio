@@ -5,7 +5,9 @@
 - cyber_globe: the Earth at night from space with city lights and a red network of nodes and padlock alerts;
 - key_grid: glossy keycaps in perspective with dotted 0 / 1 / padlock glyphs and a shallow depth of field."""
 import math
+import zlib
 
+from . import anim as _A
 from .core import Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon, mix, shade, subpaths
 from . import fonts as _F
 from .cyber3 import _put, _glyph, _radial
@@ -195,7 +197,7 @@ def flag_code(rng, W, H, pal):
     look = rng.choice(["rows", "rows", "wave", "wave", "dissolve", "rain"])
     amp = s * rng.uniform(0.035, 0.06) if look == "wave" else 0.0
     lam = W * rng.uniform(0.55, 0.9)
-    ph = rng.uniform(0, math.tau)
+    ph = rng.uniform(0, math.tau) + math.tau * (_A.t() or 0.0)      # videos: the wave travels once round per loop
     fade_side = rng.choice([-1, 1])
 
     def wave(x, y):
@@ -222,6 +224,8 @@ def flag_code(rng, W, H, pal):
 
     def glyph(layer, ch, x, y, size, col, soft, ang):
         X, Y, slope, light = wave(x, y)
+        if _A.t() is not None and not amp:                       # videos of flat flags: a band of light sweeps across
+            light *= 0.82 + 0.18 * _A.wave(1, -x / W - y / H * 0.3)
         col = mix(bg, col, light)
         if soft:
             k = size / 100
@@ -305,13 +309,19 @@ def flag_code(rng, W, H, pal):
                 soft = 0.16 if size > base * 2 else 0
                 y0 = rng.uniform(-0.3, 1.0) * H
                 L = rng.randint(6, 30)
+                live = _A.t() is not None
+                period = H + L * size * 1.12 + size * 2               # videos: each strand falls one period per loop
                 for k in range(L):
                     yy = y0 + k * size * 1.12
+                    if live:
+                        bit = rng.random() < 0.55                      # same choices on every frame
+                        yy = (yy + _A.t() * period + L * size * 1.12 + size) % period - L * size * 1.12 - size
                     if 0 <= yy < H and not edge(x, yy, size * 0.4):
                         f_ = (k + 1) / L
                         c = colf(x, yy, W, H)
                         col = mix(bg, mix(c, "#FFFFFF", 0.6 if k == L - 1 else 0), (0.35 if soft else 1.0) * (0.3 + 0.7 * f_) * lit(x, yy))
-                        glyph("Back" if soft else "Front", "1" if rng.random() < 0.55 else "0", x, yy, size, col, soft, 0)
+                        glyph("Back" if soft else "Front", ("1" if bit else "0") if live else ("1" if rng.random() < 0.55 else "0"),
+                              x, yy, size, col, soft, 0)
     for pts, c in over:                                          # emblems drawn crisp on top, following the wave
         q = [wave(x, y)[:2] for x, y in pts]
         closed = len(pts) > 2
@@ -346,12 +356,31 @@ ADULT = ("XXX", "PORN", "18+")
 ADULT_WORDS = [("XXX", "bebas"), ("XXX", "montserrat_bold"), ("PORN", "bebas"), ("18+", "montserrat_bold"), ("PORN", "montserrat_bold")]
 
 
-def _tube(doc, layer, path, w, tube, core, bg, glow=1.0):
-    """A neon tube: wide dim glow, tube colour, then a hot thin core."""
+def _neon_on(key, faulty=False):
+    """How lit a neon tube is at the current video time (1 = fully on; always 1 for still pictures). Each tube has its
+    own fixed pattern of quick flickers per loop; a faulty one stutters more."""
+    tt = _A.t()
+    if tt is None:
+        return 1.0
+    import random
+    r = random.Random(zlib.crc32(key.encode()))
+    level = 0.94 + 0.06 * math.sin(math.tau * (3 * tt + r.random()))          # a soft hum
+    for _ in range(r.randint(1, 2) + (3 if faulty else 0)):
+        t0, d = r.random(), r.uniform(0.008, 0.03 if faulty else 0.018)
+        for rep in range(r.choice([1, 2, 2, 3])):
+            a = t0 + rep * d * 1.8
+            if a <= tt % 1.0 < a + d or a <= tt % 1.0 + 1 < a + d:
+                level = min(level, r.uniform(0.08, 0.45))
+    return level
+
+
+def _tube(doc, layer, path, w, tube, core, bg, glow=1.0, on=1.0):
+    """A neon tube: wide dim glow, tube colour, then a hot thin core; on < 1 dims it (flickering videos)."""
     for k, (ww, a) in enumerate(((7.0, 0.12), (4.2, 0.22), (2.4, 0.42))):
-        doc.add(layer + " glow", Shape(path, stroke=mix(bg, tube, a * glow), width=w * ww))
-    doc.add(layer, Shape(path, stroke=tube, width=w * 1.15))
-    doc.add(layer, Shape(path, stroke=core, width=w * 0.45))
+        doc.add(layer + " glow", Shape(path, stroke=mix(bg, tube, a * glow * on), width=w * ww))
+    off = mix(bg, tube, 0.3)
+    doc.add(layer, Shape(path, stroke=mix(off, tube, on), width=w * 1.15))
+    doc.add(layer, Shape(path, stroke=mix(off, core, on), width=w * 0.45))
 
 
 def _frame_path(x, y, w, h, r, gap):
@@ -395,16 +424,19 @@ def neon_sign(rng, W, H, pal):
     for k in range(3):                                      # wires to the transformer above
         x = cx + (k - 1) * fw * 0.3
         doc.add("Backing", Shape(Path().M(x, 0).L(x, fy - w * 4), stroke=shade(bg, -0.5), width=w * 0.5))
-    _tube(doc, "Frame", _frame_path(fx, fy, fw, fh, r, w * 2.2), w, ftube, fcore, bg)
+    _tube(doc, "Frame", _frame_path(fx, fy, fw, fh, r, w * 2.2), w, ftube, fcore, bg, on=_neon_on(word + "frame" + ftube))
     if rng.random() < 0.5:                                  # a second, inner frame line
         i = w * 4.5
         doc.add("Frame", Shape(rounded_rect(fx + i, fy + i, fw - 2 * i, fh - 2 * i, max(1, r - i)), stroke=mix(bg, ftube, 0.55), width=w * 0.5))
     cap = fh * (0.5 if len(word) <= 5 else 0.36)
     shapes = _F.text(font, word, cx, cy + cap * 0.02, cap, fw * 0.8, "#FFFFFF", keep_case=True)[0]
-    for sh in shapes:                                        # letter faces lit by the tubes
-        doc.add("Letter faces", Shape(sh.path, fill=mix(bg, tube, 0.5), evenodd=True))
-    for sh in shapes:
-        _tube(doc, "Letters", sh.path, w * (0.85 if font in ("pacifico", "lobster") else 1.0), tube, core, bg)
+    on_all = _neon_on(word + tube)
+    bad = zlib.crc32((word + core).encode()) % max(1, len(shapes))          # one letter's tube is a bit faulty in videos
+    ons = [min(on_all, _neon_on(word + str(i), faulty=True)) if i == bad else on_all for i in range(len(shapes))]
+    for sh, on in zip(shapes, ons):                          # letter faces lit by the tubes
+        doc.add("Letter faces", Shape(sh.path, fill=mix(bg, tube, 0.5 * (0.55 + 0.45 * on)), evenodd=True))
+    for sh, on in zip(shapes, ons):
+        _tube(doc, "Letters", sh.path, w * (0.85 if font in ("pacifico", "lobster") else 1.0), tube, core, bg, on=on)
     title = f"{label} Neon Sign" if label != "Adult XXX" else "XXX Neon Sign"
     if word in ADULT:
         title = f"{word} Neon Sign, Adult Content Concept"
@@ -452,7 +484,7 @@ def adult_laptop(rng, W, H, pal):
     if look == "frame":
         fw, fh = sw * 0.78, sh_ * 0.72
         r = fh * 0.2
-        _tube(doc, "Sign", _frame_path(cx - fw / 2, sy + (sh_ - fh) / 2, fw, fh, r, w * 2), w, tube, core, scr)
+        _tube(doc, "Sign", _frame_path(cx - fw / 2, sy + (sh_ - fh) / 2, fw, fh, r, w * 2), w, tube, core, scr, on=_neon_on(word + "lf"))
         cap = fh * (0.52 if len(word) <= 3 else 0.42)
         tx, ty, tw = cx, sy + sh_ / 2, fw * 0.8
     else:
@@ -461,7 +493,7 @@ def adult_laptop(rng, W, H, pal):
     for sh in shapes:
         doc.add("Sign faces", Shape(sh.path, fill=mix(scr, tube, 0.5), evenodd=True))
     for sh in shapes:
-        _tube(doc, "Sign", sh.path, w, tube, core, scr)
+        _tube(doc, "Sign", sh.path, w, tube, core, scr, on=_neon_on(word + "lw" + tube))
     if look == "warning":                                   # a blocked-site bar under the sign
         by = sy + sh_ * 0.76
         doc.add("Sign", Shape(rounded_rect(cx - sw * 0.3, by, sw * 0.6, sh_ * 0.1, sh_ * 0.05), fill=mix(scr, tube, 0.35)))
@@ -586,6 +618,7 @@ def cyber_globe(rng, W, H, pal):
     bx0, by0 = rng.uniform(0, W), 0
     bx1, by1 = rng.uniform(0, W), H
     nstar = int(1400 * (W * H) / 2e6) + 300
+    twinkle = []
     for k in range(nstar):
         if k < nstar * 0.55:                                   # concentrated in the band
             t = rng.random()
@@ -598,6 +631,8 @@ def cyber_globe(rng, W, H, pal):
         big = rng.random() < 0.06
         rr = s * (rng.uniform(0.0016, 0.0026) if big else rng.uniform(0.0005, 0.0011))
         c = mix(sky0, rng.choice(["#FFFFFF", "#FFFFFF", "#CFE0FF", "#FFE6C8"]), rng.uniform(0.4, 1.0) if not big else 1.0)
+        if big or rr > s * 0.0009:
+            twinkle.append((x, y, rr, c))
         if big:
             doc.add("Stars", Shape(circle(x, y, rr * 3), fill=mix(sky0, c, 0.15)))
         doc.add("Stars", Shape(circle(x, y, rr), fill=c))
@@ -707,7 +742,22 @@ def cyber_globe(rng, W, H, pal):
         (x0, y0, _), (x1, y1, _) = nodes[i], nodes[j]
         doc.add("Network glow", Shape(Path().M(x0, y0).L(x1, y1), stroke=mix(sky0, net, 0.22), width=lw * 4))
         doc.add("Network", Shape(Path().M(x0, y0).L(x1, y1), stroke=mix(net, "#FFFFFF", 0.15), width=lw))
-    for x, y, _ in nodes:
+    if _A.t() is not None:                                       # videos: pulses of data run along the links
+        for i, j in sorted(edges):
+            (x0, y0, _), (x1, y1, _) = nodes[i], nodes[j]
+            if (i * 7 + j * 3) % 3 == 0:
+                continue
+            if (i + j) % 2:
+                x0, y0, x1, y1 = x1, y1, x0, y0
+            f_ = _A.frac(1 + (i * j) % 2, ((i * 31 + j * 17) % 97) / 97)
+            px_, py_ = x0 + (x1 - x0) * f_, y0 + (y1 - y0) * f_
+            fade = math.sin(math.pi * f_)
+            for rk, a in ((5, 0.18), (2.6, 0.4), (1.2, 1.0)):
+                doc.add("Pulses", Shape(circle(px_, py_, lw * rk * 1.4), fill=mix(sky0, mix(net, "#FFFFFF", 0.5), a * fade)))
+    for k_, (x, y, _) in enumerate(nodes):
+        if _A.t() is not None:                                   # and every node blinks softly
+            b_ = 0.5 + 0.5 * _A.wave(2, k_ * 0.137)
+            doc.add("Network", Shape(circle(x, y, s * 0.014 * (0.6 + 0.4 * b_)), fill=mix(sky0, net, 0.12 * b_)))
         doc.add("Network", Shape(circle(x, y, s * 0.008), fill=mix(sky0, net, 0.25)))
         doc.add("Network", Shape(circle(x, y, s * 0.0028), fill=mix(net, "#FFFFFF", 0.6)))
     if theme != "network":
@@ -722,7 +772,18 @@ def cyber_globe(rng, W, H, pal):
             else:
                 kind, col = ("open", "#FF2E4A") if rng.random() < 0.3 else ("closed", "#3AE6FF")
             under = ocean if math.hypot(x - cx, y - cy) < R else sky0
-            _lock_icon(doc, "Alerts", x, y, s * rng.uniform(0.02, 0.03), col, under, kind)
+            ir = s * rng.uniform(0.02, 0.03)
+            if _A.t() is not None:                               # videos: an alert ring pings outward
+                f_ = _A.frac(1, ((x * 0.031 + y * 0.017) % 1.0))
+                doc.add("Alerts", Shape(circle(x, y, ir * (1.1 + 1.6 * f_)), stroke=mix(under, col, 0.7 * (1 - f_)), width=ir * 0.12))
+            _lock_icon(doc, "Alerts", x, y, ir, col, under, kind)
+    if _A.t() is not None:                                       # videos: stars twinkle (drawn last, so the rest is reused)
+        for x, y, rr, c in twinkle:
+            h_ = (x * 0.0137 + y * 0.0071) % 1.0
+            b_ = max(0.0, _A.wave(1 + int(h_ * 3), h_)) ** 2
+            if b_ > 0.05:
+                doc.add("Twinkle", Shape(circle(x, y, rr * (1.6 + 2.0 * b_)), fill=mix(sky0, c, 0.25 * b_)))
+                doc.add("Twinkle", Shape(circle(x, y, rr * 1.15), fill=mix(c, "#FFFFFF", b_)))
     subj = {"breach": "Global Cyber Attack: Earth at Night with Unlocked Padlocks on a Network",
             "secure": "Secure Global Network: Earth at Night with Padlocks",
             "mixed": "Earth at Night with Locked and Breached Network Nodes",
@@ -818,6 +879,8 @@ def key_grid(rng, W, H, pal):
         col = warm if (g == "lock" and rng.random() < 0.35) else glow
         cu, cv = u + sz / 2, v + sz / 2
         gl = mix(top, col, 1.0 - 0.45 * blur)
+        if _A.t() is not None:                                   # videos: a wave of light rolls across the keys
+            gl = mix(top, gl, 0.55 + 0.45 * (0.5 + 0.5 * _A.wave(1, -(u + v) / 14.0)))
         dots, icon = _dot_glyph(g)
         scale = 0.55
         px = lambda a, b: P(cu + a * scale, cv + b * scale, h1)[:2]

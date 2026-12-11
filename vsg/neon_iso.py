@@ -9,6 +9,9 @@
 Glass is drawn the way flat vector art does it: back walls tinted, contents inside, then only bright edges and a
 few light reflection strips in front."""
 import math
+import zlib
+
+from . import anim as _A
 
 from .core import Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon, smooth_open, shade, mix, luminance
 from .iso import Scene, P, _frame
@@ -91,6 +94,25 @@ def _traces(sc, rng, u0, v0, u1, v1, z, cols, bg, n=14, w=0.025, layer="Traces",
         for q in (pts[0], pts[-1]):
             x, y = P(*q)
             it.add(layer, Shape(circle(x, y, w * 2.4), fill=mix(col, "#FFFFFF", 0.4)))
+        if _A.t() is not None:                               # videos: a pulse of data runs along the trace
+            key = zlib.crc32(repr([(round(a, 2), round(b, 2)) for a, b, _z in pts]).encode())
+            if key % 4:
+                L = [0.0]
+                for p0, p1 in zip(pts, pts[1:]):
+                    L.append(L[-1] + abs(p1[0] - p0[0]) + abs(p1[1] - p0[1]))
+                f_ = _A.frac(1 + key % 2, (key % 997) / 997)
+                if key % 3 == 0:
+                    f_ = 1 - f_
+                d_ = f_ * L[-1]
+                for k in range(len(pts) - 1):
+                    if L[k] <= d_ <= L[k + 1]:
+                        g = (d_ - L[k]) / ((L[k + 1] - L[k]) or 1)
+                        q = tuple(pts[k][m] + (pts[k + 1][m] - pts[k][m]) * g for m in range(3))
+                        x, y = P(*q)
+                        fade = math.sin(math.pi * f_) ** 0.5
+                        for rk, a in ((5.5, 0.25), (3.2, 0.5), (1.6, 1.0)):
+                            it.add(layer, Shape(circle(x, y, w * rk), fill=mix(bg, mix(col, "#FFFFFF", 0.6), a * fade)))
+                        break
     return it
 
 

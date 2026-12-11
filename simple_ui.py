@@ -244,8 +244,8 @@ class SimpleMode:
         lr.columnconfigure((0, 1), weight=1, uniform="l")
         ttk.Button(lr, text="⬆  Upload…", command=self._simple_upload).grid(row=0, column=0, sticky="ew", padx=(0, 3))
         ttk.Button(lr, text="📂  Folder", command=self._open_folder).grid(row=0, column=1, sticky="ew", padx=(3, 0))
-        ttk.Button(lr, text="📱  Import phone picks…", command=self._simple_import_picks).grid(row=1, column=0, columnspan=2, sticky="ew",
-                                                                                          pady=(6, 0))
+        ttk.Button(lr, text="📱  Phone picks…", command=self._simple_import_picks).grid(row=1, column=0, sticky="ew", padx=(0, 3), pady=(6, 0))
+        ttk.Button(lr, text="🎞  Loop videos…", command=self._simple_videos).grid(row=1, column=1, sticky="ew", padx=(3, 0), pady=(6, 0))
         self.s_pb = ttk.Progressbar(low, mode="determinate")
         self.s_pb.pack(fill="x", pady=(10, 2))
         self.s_status = ttk.Label(low, text="", style="Hint.TLabel", wraplength=320)
@@ -621,6 +621,93 @@ class SimpleMode:
             self._log(f"Could not save rating: {e}")
         self._simple_rate_count()
         self._simple_next()
+
+    def _simple_videos(self):
+        """Turn the kept designs into seamless loop videos (MP4) for stock video sites."""
+        from vsg import anim
+        if not self.s_kept:
+            messagebox.showinfo("Vector Studio", "Keep some designs first (👍 Keep), then make loop videos of them.")
+            return
+        win = tk.Toplevel(self)
+        win.title("Loop videos")
+        win.transient(self)
+        fr = ttk.Frame(win, padding=16)
+        fr.pack(fill="both", expand=True)
+        n_live = sum(1 for c in self.s_kept if anim.is_live(c["style"]))
+        ttk.Label(fr, text=f"Make a seamless loop video of each of your {len(self.s_kept)} kept designs.", style="Caps.TLabel").grid(
+            row=0, column=0, columnspan=2, sticky="w")
+        ttk.Label(fr, text=(f"{n_live} of them move on their own (lights, code, neon, data pulses); " if n_live else "") +
+                  "every design can also get a gentle camera move.", wraplength=420, style="Hint.TLabel").grid(
+            row=1, column=0, columnspan=2, sticky="w", pady=(2, 10))
+        mv = tk.StringVar(value=self.ui.get("vid_motion", "auto"))
+        ln = tk.StringVar(value=str(self.ui.get("vid_seconds", 10)))
+        sz = tk.StringVar(value=self.ui.get("vid_size", "hd"))
+        ttk.Label(fr, text="Camera:").grid(row=2, column=0, sticky="w", pady=3)
+        mvc = ttk.Combobox(fr, state="readonly", values=list(anim.MOTIONS.values()), width=34)
+        mvc.set(anim.MOTIONS.get(mv.get(), anim.MOTIONS["auto"]))
+        mvc.grid(row=2, column=1, sticky="w")
+        ttk.Label(fr, text="Length (seconds):").grid(row=3, column=0, sticky="w", pady=3)
+        ttk.Combobox(fr, textvariable=ln, values=["6", "8", "10", "15", "20"], width=6).grid(row=3, column=1, sticky="w")
+        ttk.Label(fr, text="Size:").grid(row=4, column=0, sticky="w", pady=3)
+        szr = ttk.Frame(fr)
+        szr.grid(row=4, column=1, sticky="w")
+        for k, (lab, _w) in anim.SIZES.items():
+            ttk.Radiobutton(szr, text=lab, value=k, variable=sz).pack(side="left", padx=(0, 10))
+        ttk.Label(fr, text="HD takes about 1–3 minutes per video on most PCs; 4K about four times longer. Videos go into a\n"
+                  "\"videos\" folder with an Adobe Stock CSV and a title/keywords text file for each one.", style="Hint.TLabel").grid(
+            row=5, column=0, columnspan=2, sticky="w", pady=(10, 10))
+
+        def go():
+            motion = next((k for k, v in anim.MOTIONS.items() if v == mvc.get()), "auto")
+            try:
+                secs = max(3.0, min(60.0, float(ln.get())))
+            except ValueError:
+                secs = 10.0
+            self.ui.update(vid_motion=motion, vid_seconds=secs, vid_size=sz.get())
+            from vsg import jobs
+            jobs._save("ui.json", self.ui)
+            win.destroy()
+            self._simple_videos_run(motion, secs, sz.get())
+        br = ttk.Frame(fr)
+        br.grid(row=6, column=0, columnspan=2, sticky="e")
+        ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right")
+        ttk.Button(br, text="🎞  Make videos", style="Accent.TButton", command=go).pack(side="right", padx=(0, 8))
+
+    def _simple_videos_run(self, motion, secs, size):
+        import csv
+        from vsg import anim
+        kept = list(self.s_kept)
+        base = self.settings()["out"]
+        folder = os.path.join(base, "videos", datetime.datetime.now().strftime("%Y-%m-%d %H%M"))
+
+        def work():
+            os.makedirs(folder, exist_ok=True)
+            rows = []
+            for i, c in enumerate(kept):
+                if self.stop_flag.is_set():
+                    break
+                s = c["s"]
+                meta = c.get("meta_override") or c.get("meta") or {}
+                name = f"{c['style']}_{c['seed']}_loop{'_4k' if size == '4k' else ''}.mp4"
+                self._progress(f"🎞 Video {i + 1} of {len(kept)}: {meta.get('title', c['style'])[:60]}…")
+
+                def prog(_m, done=0, total=1, i=i):
+                    self._progress(None, done=i * 1000 + int(1000 * done / max(1, total)), total=len(kept) * 1000)
+                path, used = anim.make_video(s["category"], c["style"], c["seed"], s["W"], s["H"], s["mood"],
+                                             c.get("season", s["season"]), s["params"], os.path.join(folder, name),
+                                             seconds=secs, fps=30, size=size, motion=motion, progress=prog, stop=self.stop_flag.is_set)
+                title, kw = anim.video_meta(meta, secs, size, anim.LIVE.get(c["style"]))
+                rows.append((name, title, kw))
+                with open(os.path.join(folder, name[:-4] + ".txt"), "w", encoding="utf-8") as fh:
+                    fh.write(title + "\n\n" + ", ".join(kw) + "\n")
+            with open(os.path.join(folder, "adobe_stock_videos.csv"), "w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh)
+                w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])
+                for name, title, kw in rows:
+                    w.writerow([name, title, ", ".join(kw), "8", ""])      # 8 = Graphic Resources
+            self._progress(f"✔ {len(rows)} loop video(s) saved in {folder}", folder=folder, done=1, total=1)
+        if self._run_bg(work, "Making loop videos…"):
+            self.s_status.configure(text=f"Making {len(kept)} loop video(s)… this takes a few minutes each.")
 
     def _simple_import_picks(self):
         """Load a picks file exported from the phone swipe page: its ratings join the ratings here, and every 👍 design

@@ -476,7 +476,7 @@ def _draw_shape(img, dr, sh, polys, s):
 EXPORT_SS = 4          # supersampling for saved PNG/JPG files: 16 samples per pixel for smooth edges
 
 
-def render(doc, max_side=1600, supersample=3, max_pixels=40_000_000):
+def render(doc, max_side=1600, supersample=3, max_pixels=40_000_000, base=None, keep_ss=False):
     """Rasterize the doc with max_side pixels on the long side. Shapes are drawn at `supersample` times the size and
     box-averaged down (a true area average: smooth edges with no halos). Big images are drawn in horizontal strips
     so memory stays under about max_pixels supersampled pixels at a time."""
@@ -498,13 +498,15 @@ def render(doc, max_side=1600, supersample=3, max_pixels=40_000_000):
             pad = (sh.width * s if sh.stroke else 0) + 2
             items.append((sh, polys, min(ys) - pad, max(ys) + pad))
     rows = max(1, int(max_pixels // (W * ss * ss)))        # output rows per strip
+    if base is not None or keep_ss:                         # videos: draw over a picture of the parts that don't move
+        rows = H
     out = Image.new("RGB", (W, H), bg) if rows < H else None
     margin = 64                                             # overlap rows so strip seams render exactly like one image
     for r0 in range(0, H, rows):
         r1 = min(H, r0 + rows)
         m0, m1 = max(0, r0 - margin), min(H, r1 + margin)
         y0, y1 = m0 * ss, m1 * ss
-        img = Image.new("RGB", (W * ss, y1 - y0), bg)
+        img = base.copy() if base is not None else Image.new("RGB", (W * ss, y1 - y0), bg)
         dr = ImageDraw.Draw(img)
         for sh, polys, ya, yb in items:
             if yb < y0 or ya > y1:
@@ -512,6 +514,8 @@ def render(doc, max_side=1600, supersample=3, max_pixels=40_000_000):
             if y0:
                 polys = [([(x, y - y0) for x, y in p], c) for p, c in polys]
             _draw_shape(img, dr, sh, polys, s)
+        if keep_ss:
+            return img
         if ss > 1:
             img = img.reduce(ss)
         if out is None:
