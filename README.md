@@ -15,6 +15,16 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.46.1
+More variations of the new cyber, crypto and concept styles:
+- **Binary tunnel:** the centre can be a padlock, shield, key, fingerprint, eye, cloud upload or an original hooded hacker. Some tunnels are square, swirl, or fade to a second colour.
+- **Binary code with a hidden shape:** adds the hooded hacker (plain mask, eye slits), skull, eye and cloud, plus red, purple and green schemes.
+- **Password screen:** adds a sign-in card with a padlock and button, a PIN keypad, and dark-grey and light themes.
+- **Malware room:** adds skull, bug, open-padlock and hooded-hacker signs, purple and orange rooms, and "SYSTEM ERROR" and "DATA BREACH" wording.
+- **Digital chain:** gold, purple and green colours and more angles.
+- **Crypto coin:** silver and copper coins, a row of three coins, and coins left, right or centre.
+- **Ink concept:** adds an eye, rocket, speech bubble and heart.
+
 ## New in 1.46.0
 - **New cyber, crypto and concept styles:**
   - Padlock in a binary tunnel (Cybersecurity)
