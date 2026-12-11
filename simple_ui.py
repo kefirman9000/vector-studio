@@ -660,7 +660,7 @@ class SimpleMode:
         jobs = []
         for r in picks:                                  # the same settings the phone used, so each design comes out the same
             s = self._simple_settings(cat=r["category"])
-            rp = _params.RenderParams()
+            rp = _params.RenderParams.from_dict(r.get("params") or {})     # scale, density, colors... edited on the phone
             if r.get("color_seed"):
                 rp.color_seed = int(r["color_seed"])
             rp.iso_turn = float(r.get("iso_turn") or 0.0)         # the angle chosen on the phone for 3D scenes

@@ -42,7 +42,7 @@ onmessage = async (e) => {
     if (m.type === "init") {
       await init();
     } else if (m.type === "make") {
-      py.globals.set("_a", [m.category || "", m.style || "", m.seed, JSON.stringify(m.weights || {}), m.turn || 0, m.tilt || 1]);
+      py.globals.set("_a", [m.category || "", m.style || "", m.seed, JSON.stringify(m.weights || {}), m.turn || 0, m.tilt || 1, JSON.stringify(m.params || {}), m.mood || "random"]);
       const out = py.runPython("webgen.make(*_a)");
       postMessage({ type: "made", id: m.id, data: JSON.parse(out) });
     }

@@ -489,7 +489,7 @@ def pixels(rng, W, H, pal):
     """A pixel mosaic that dissolves across the canvas: digital transformation."""
     bg, c1, c2 = _cols(rng, pal, 0.55)
     doc = Doc(W, H, bg)
-    n = int(rng.choice([28, 36, 46]) * var(1))
+    n = max(8, int(rng.choice([28, 36, 46]) * max(0.5, var(1))))
     cs = W / n
     rows = int(H / cs) + 1
     direction = rng.choice(["left", "right", "diag", "center"])

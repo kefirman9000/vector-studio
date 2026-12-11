@@ -15,6 +15,16 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.47.1
+- **Customize on the phone**: every card has an **✎ Edit** badge, and after you swipe a design right a **✎ Edit it** button
+  shows for a few seconds. The editor redraws live:
+  - **Shape**: scale, density, line weight, variation, and 🎲 new layout (same style).
+  - **Colors**: color presets (pastel, warm, cool, ocean, vintage, luxury, monochrome...), 🎲 shuffle colors, background
+    (design's own / light / white / dark) and how many accent colors.
+  - **3D angle** (isometric scenes): sliders, or drag the picture.
+  - **★ Keep this version** saves it with all its settings; **Import phone picks** on the PC rebuilds it exactly that way.
+- Fixed: the Tech "pixels" style crashed with Variation at 0.
+
 ## New in 1.47.0
 - **Phone swipe app**: open https://kefirman9000.github.io/vector-studio/ on your phone. It runs the real design code in the
   browser, so what you see is exactly what the PC app will make. Swipe right ⭐ keep, left 👎 nope, up 😐 meh (or use

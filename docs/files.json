@@ -1,5 +1,5 @@
 {
-"build": "2cdeb369ca",
+"build": "23cb2227a8",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "b19197f95b",
@@ -114,7 +114,7 @@
 "vsg/social.py": "6039164009",
 "vsg/sports.py": "f5c026a0b5",
 "vsg/tech.py": "1bda3e1fa8",
-"vsg/tech2.py": "052d164ea1",
+"vsg/tech2.py": "bf62101741",
 "vsg/tech3.py": "5e6d498809",
 "vsg/tech4.py": "c9f5649c8c",
 "vsg/tech5.py": "25e05d0446",
@@ -127,7 +127,7 @@
 "vsg/uploader.py": "649777cede",
 "vsg/version.py": "c26e8bee6d",
 "vsg/waves2.py": "e3786ffe39",
-"vsg/webgen.py": "a615882b2e",
+"vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
 "vsg/worksheets.py": "ca448b9cb5",
 "vsg/worldmask.py": "bf724e78b2",
