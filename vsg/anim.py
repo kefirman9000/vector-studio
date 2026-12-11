@@ -42,6 +42,26 @@ ENCODERS = {"auto": "Auto (graphics card if it can)", "gpu": "Graphics card (NVI
 GLOW = {"neon_sign": 1.6, "adult_laptop": 1.4}              # extra-strong light for neon; other dark designs get 0.55
 
 
+def video_pairs():
+    """Every (category, style, weight) that makes a real video on Auto: styles that move on their own, and seamless
+    patterns (which slide across one tile). Patterns together get about a quarter of the picks."""
+    from . import batch
+    live, pats = [], []
+    for cat, (kind, mod) in batch.CATEGORIES.items():
+        for st in mod.STYLES:
+            if st == "festive":
+                continue
+            if st in LIVE:
+                live.append((cat, st))
+            elif kind == "pattern":
+                pats.append((cat, st))
+    out = [(c, st, 1.0) for c, st in live]
+    if pats:
+        w = max(1.0, len(live) / 3) / len(pats)
+        out += [(c, st, w) for c, st in pats]
+    return out
+
+
 def t():
     """The loop time 0..1 while a video frame is drawn, else None."""
     return _T.get()
@@ -135,10 +155,31 @@ def _crop(img, out_w, out_h, dx, dy, zoom, margin):
     return img.transform((out_w, out_h), Image.AFFINE, (sx, 0, x0, 0, sy, y0), resample=Image.BICUBIC)
 
 
-def _tile_frames(img, repeats, n):
-    """Frames of a seamless pattern sliding diagonally by exactly one tile: the last frame leads straight into the first."""
+def _tile_frames(img, repeats, n, out=None):
+    """Frames of a seamless pattern sliding diagonally by exactly one tile: the last frame leads straight into the first.
+    out: (w, h) of the video when it differs from the pattern (square patterns fill a 16:9 frame)."""
     W, H = img.size
     tw, th = W / repeats, H / repeats
+    if out and out != (W, H):
+        ow, oh = out
+        if _cv2 is not None:
+            a = _as_np(img)
+            reps = (int(oh // H) + 2, int(ow // W) + 2, 1)
+            big = _np.tile(a, reps)
+            for k in range(n):
+                f = k / n
+                M = _np.float32([[1, 0, tw * f], [0, 1, th * f]])
+                yield _cv2.warpAffine(big, M, (ow, oh), flags=_cv2.INTER_LINEAR | _cv2.WARP_INVERSE_MAP)
+            return
+        from PIL import Image
+        big = Image.new("RGB", (W * (int(ow // W) + 2), H * (int(oh // H) + 2)))
+        for i in range(big.width // W):
+            for j in range(big.height // H):
+                big.paste(img, (i * W, j * H))
+        for k in range(n):
+            f = k / n
+            yield big.transform((ow, oh), Image.AFFINE, (1, 0, tw * f, 0, 1, th * f), resample=Image.BICUBIC)
+        return
     if _cv2 is not None:
         a = _as_np(img)
         big = _np.tile(a, (2, 2, 1))
@@ -292,6 +333,8 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     out_w = SIZES.get(size, SIZES["4k"])[1]
     out_h = int(round(out_w * H / W / 2)) * 2                   # even height, same shape as the design
     out_w -= out_w % 2
+    if camera == "tile":                                         # patterns tile, so they fill a 16:9 video frame
+        out_h = int(round(out_w * 9 / 16 / 2)) * 2
     amp = 0.0 if camera in ("none", "tile") else (0.07 if camera in PAN else 0.06)
     margin = 1.0 + (1.15 * amp * 2 if camera in PAN else 0.0)
     rw = int(round(out_w * margin))
@@ -309,10 +352,11 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     try:
         if not is_live(style):                                   # draw once, then only move the camera
             if camera == "tile":
-                img = render(doc0, out_w, supersample=3)
-                if img.size != (out_w, out_h):
-                    img = img.resize((out_w, out_h))
-                frames = _tile_frames(img, max(1, int(info0.get("repeats") or 4)), n)
+                # the pattern drawn so one tile is about a third of the video's height, then slid across a 16:9 frame
+                reps = max(1, int(info0.get("repeats") or 4))
+                side = max(64, int(round(out_h / 3 * reps)))
+                img = render(doc0, side, supersample=3)
+                frames = _tile_frames(img, reps, n, (out_w, out_h))
             else:
                 big = render(doc0, rw, supersample=3)
                 if _cv2 is not None:

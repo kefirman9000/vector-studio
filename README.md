@@ -15,6 +15,15 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.52.0
+- **🎞 Video scenes** (new entry in the Create page's list, under Anything): only shows designs that make a real video:
+  the styles that move on their own (binary flags and rain, padlock tunnel, Earth at night, keycaps, neon signs, the
+  isometric chips, holo trading, data city) and seamless patterns. Browse and keep the ones you like, then 🎞 Videos….
+- **Video batch**: with Video scenes picked, the "Or make N at once" button becomes **🎞 Make videos**: it makes N new
+  video scenes straight to video files (styles you rated up come up more often). The 🎞 Videos… dialog can also do
+  this from any category: choose "a batch of N new video scenes" instead of your kept designs.
+- Seamless pattern videos now fill a 16:9 frame (they used to come out square).
+
 ## New in 1.51.0
 - **Snappier Create page**: rating or skipping now just swaps in a picture that is already prepared (the next designs
   are turned into ready-to-show pictures while the app is idle). Measured: the delay from key press to the next design

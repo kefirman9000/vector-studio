@@ -17,8 +17,10 @@ from vsg import sites as SITES
 from vsg.export import render
 
 ANYTHING = "Anything"
+VIDEO = "Video scenes"          # only designs that make a real video (they move on their own, or seamless patterns)
 PICKS = [
     ("🎲", "Anything", ANYTHING),
+    ("🎞", "Video scenes", VIDEO),
     ("🌈", "Backgrounds", "Abstract backgrounds"),
     ("💻", "Tech", "Tech & digital"),
     ("💰", "Finance", "Finance & business"),
@@ -97,7 +99,7 @@ class SimpleMode:
         self.s_gen = 0
         self.s_hist = []           # designs shown, for ◀ Back
         self.s_cat = tk.StringVar(value=self.ui.get("simple_cat", "Abstract backgrounds"))
-        if self.s_cat.get() not in batch.CATEGORIES and self.s_cat.get() != ANYTHING:
+        if self.s_cat.get() not in batch.CATEGORIES and self.s_cat.get() not in (ANYTHING, VIDEO):
             self.s_cat.set("Abstract backgrounds")
         self.s_holiday = tk.StringVar(value=NO_HOLIDAY)
         self.s_auto_n = tk.StringVar(value="20")
@@ -347,8 +349,15 @@ class SimpleMode:
         cat = self.s_cat.get()
         emo, name = next(((e, n) for e, n, c in PICKS if c == cat), ("", cat))
         self.s_head.configure(text=f"{emo}  {cat}")
-        if cat == ANYTHING:        # a random category for every design: only the shared options apply
-            self._s_show_mix()
+        if hasattr(self, "s_auto_btn"):
+            self.s_auto_btn.configure(text="🎞 Make videos" if cat == VIDEO else "⚡ Straight to files")
+        if cat in (ANYTHING, VIDEO):   # a random category for every design: only the shared options apply
+            if cat == VIDEO:
+                n = len(self._video_pairs())
+                self.s_head_hint.configure(text=f"only scenes that move or loop: {n} styles · keep the ones you like, then 🎞 Videos…, "
+                                                "or make a batch of videos straight away")
+            else:
+                self._s_show_mix()
             self._s_style_keys = {ANY_STYLE: None}
             self.s_style_cb.configure(values=[ANY_STYLE])
             self._s_busy_opts = True
@@ -359,7 +368,8 @@ class SimpleMode:
             self._s_busy_opts = False
             for w in self.s_extra.winfo_children():
                 w.destroy()
-            ttk.Button(self.s_extra, text="⚖ Category mix…", command=self._edit_cat_mix).pack(side="left", pady=2)
+            if cat == ANYTHING:
+                ttk.Button(self.s_extra, text="⚖ Category mix…", command=self._edit_cat_mix).pack(side="left", pady=2)
             return
         kind, mod = self._simple_mod()
         n = len([k for k in mod.STYLES if k != "festive"])
@@ -442,6 +452,14 @@ class SimpleMode:
         """Safe defaults plus whatever the options bar says. mix: the 'Mix it up' knobs to use.
         cat: draw from this category (Anything picks a random one unless given)."""
         cat = cat or self.s_cat.get()
+        video_style = None
+        if cat == VIDEO:                 # a scene that makes a real video, styles you liked a bit more often
+            pairs = self._video_pairs()
+            try:
+                rw = ratings.style_weights()
+            except Exception:
+                rw = {}
+            cat, video_style, _w = random.choices(pairs, [w * rw.get((c, st), 1.0) for c, st, w in pairs])[0]
         if cat == ANYTHING:
             w = self._cat_mix() if hasattr(self, "_cat_mix") else None
             cs = list(w or batch.CATEGORIES)
@@ -451,9 +469,11 @@ class SimpleMode:
         season = "random" if hol == RANDOM_HOLIDAY else next((k for k, s in seasons.SEASONS.items() if s["label"] == hol), None)
         styles = [k for k in mod.STYLES if k != "festive" or season]
         pick = getattr(self, "_s_style_keys", {}).get(self.s_style.get())
-        if pick:
+        if video_style:
+            styles = [video_style]
+        elif pick:
             styles = [pick]
-        W, H = (getattr(self, "_s_sizes", {}).get(self.s_size.get()) if self.s_cat.get() != ANYTHING else None) or batch.SIZES[kind][0][1:]
+        W, H = (getattr(self, "_s_sizes", {}).get(self.s_size.get()) if self.s_cat.get() not in (ANYTHING, VIDEO) and not video_style else None) or batch.SIZES[kind][0][1:]
         base = self.settings()
         rp = params.RenderParams()
         place = self.s_place.get()
@@ -666,23 +686,37 @@ class SimpleMode:
         self._simple_rate_count()
         self._simple_next()
 
-    def _simple_videos(self):
-        """Turn the kept designs into videos for stock video sites."""
+    def _simple_videos(self, new_n=None):
+        """Make videos for stock video sites: of the kept designs, or of a batch of new scenes that really move."""
         from vsg import anim
-        if not self.s_kept:
-            messagebox.showinfo("Vector Studio", "Keep some designs first (👍 Keep), then make videos of them.")
-            return
         win = tk.Toplevel(self)
         win.title("Videos")
         win.transient(self)
         fr = ttk.Frame(win, padding=16)
         fr.pack(fill="both", expand=True)
-        n_live = sum(1 for c in self.s_kept if anim.is_live(c["style"]))
-        ttk.Label(fr, text=f"Make videos of your {len(self.s_kept)} kept designs", style="Caps.TLabel").grid(row=0, column=0, columnspan=2, sticky="w")
-        ttk.Label(fr, text=f"{n_live} of them move on their own (lights, code, neon, data pulses) and loop seamlessly. With Auto, "
-                  "seamless patterns slide across one tile (also a seamless loop) and designs that don't move are skipped. "
-                  "Pick a camera move to give every design a slow one-way pan or push (those clips don't loop).",
-                  wraplength=460, style="Hint.TLabel").grid(row=1, column=0, columnspan=2, sticky="w", pady=(2, 10))
+        top = ttk.Frame(fr)
+        top.grid(row=0, column=0, columnspan=2, rowspan=2, sticky="ew", pady=(0, 10))
+        ttk.Label(top, text="Make videos of", style="Caps.TLabel").pack(anchor="w")
+        n_kept = len(self.s_kept)
+        n_live = sum(1 for c in self.s_kept if anim.is_live(c["style"]) or batch.CATEGORIES[c["s"]["category"]][0] == "pattern")
+        src = tk.StringVar(value="new" if (new_n or not n_kept) else "kept")
+        nv = tk.StringVar(value=str(new_n or self.ui.get("vid_new_n", 10)))
+        r1 = ttk.Frame(top)
+        r1.pack(anchor="w", pady=(4, 0))
+        rk = ttk.Radiobutton(r1, text=f"my {n_kept} kept designs ({n_live} of them move or loop; the others need a camera move)",
+                             value="kept", variable=src)
+        rk.pack(side="left")
+        if not n_kept:
+            rk.state(["disabled"])
+        r2 = ttk.Frame(top)
+        r2.pack(anchor="w", pady=(2, 0))
+        ttk.Radiobutton(r2, text="a batch of", value="new", variable=src).pack(side="left")
+        ttk.Combobox(r2, textvariable=nv, values=["5", "10", "20", "50", "100"], width=5).pack(side="left", padx=4)
+        ttk.Label(r2, text=f"new video scenes (only the {len(self._video_pairs())} styles that move or loop)").pack(side="left")
+        ttk.Label(top, text="Styles that move on their own (lights, code, neon, data pulses) loop seamlessly, and so do seamless "
+                  "patterns (they slide across one tile). With Auto, kept designs that don't move are skipped; pick a camera move "
+                  "to give them a slow one-way pan or push (those clips don't loop).",
+                  wraplength=470, style="Hint.TLabel").pack(anchor="w", pady=(6, 0))
         ui = self.ui
         rows = [("Camera:", "vid_motion", list(anim.MOTIONS.values()), anim.MOTIONS.get(ui.get("vid_motion", "auto"), anim.MOTIONS["auto"]), 34),
                 ("Size:", "vid_size", [v[0] for v in anim.SIZES.values()], anim.SIZES.get(ui.get("vid_size", "4k"), anim.SIZES["4k"])[0], 20),
@@ -731,17 +765,29 @@ class SimpleMode:
             from vsg import jobs
             jobs._save("ui.json", self.ui)
             win.destroy()
+            if src.get() == "new":
+                try:
+                    k = max(1, min(500, int(nv.get())))
+                except ValueError:
+                    k = 10
+                self.ui["vid_new_n"] = k
+                items = []
+                for _ in range(k):                    # new scenes, picked like the Video scenes category does
+                    sv = self._simple_settings(cat=VIDEO)
+                    items.append({"s": sv, "style": sv["styles"][0], "seed": random.randrange(10 ** 6, 10 ** 7)})
+            else:
+                items = list(self.s_kept)
             self._simple_videos_run(dict(motion=motion, seconds=secs, size=size, fps=fps, fmt=fmt, quality=quality, encoder=encoder,
-                                         glow=glow_v.get(), dither=dith_v.get()))
+                                         glow=glow_v.get(), dither=dith_v.get()), items)
         br = ttk.Frame(fr)
         br.grid(row=12, column=0, columnspan=2, sticky="e")
         ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right")
         ttk.Button(br, text="🎞  Make videos", style="Accent.TButton", command=go).pack(side="right", padx=(0, 8))
 
-    def _simple_videos_run(self, opt):
+    def _simple_videos_run(self, opt, items):
         import csv
         from vsg import anim
-        kept = list(self.s_kept)
+        kept = list(items)
         base = self.settings()["out"]
         folder = os.path.join(base, "videos", datetime.datetime.now().strftime("%Y-%m-%d %H%M"))
 
@@ -752,7 +798,14 @@ class SimpleMode:
                 if self.stop_flag.is_set():
                     break
                 s = c["s"]
-                meta = c.get("meta_override") or c.get("meta") or {}
+                meta = c.get("meta_override") or c.get("meta")
+                if meta is None:                      # a new scene: work out its title and keywords
+                    try:
+                        _d, _i, meta = batch.make_one(batch.CATEGORIES[s["category"]][1], c["style"], c["seed"], s["W"], s["H"],
+                                                      s["mood"], s["season"], s["params"])
+                        c["season"] = _i.get("season")
+                    except Exception:
+                        meta = {}
                 tag = ("_4k" if opt["size"] == "4k" else "_hd") + f"_{opt['fps']}fps"
                 name = f"{c['style']}_{c['seed']}{tag}.{opt['fmt']}"
                 self._progress(f"🎞 Video {i + 1} of {len(kept)}: {meta.get('title', c['style'])[:60]}…")
@@ -1069,7 +1122,15 @@ class SimpleMode:
                                              cur["dedupe"], cur["sites"], cur["split_icons"], False, cur["formats"]), "Saving…"):
             self.s_status.configure(text=f"Saving {len(cands)} designs…")
 
+    def _video_pairs(self):
+        if not hasattr(self, "_vpairs"):
+            from vsg import anim
+            self._vpairs = anim.video_pairs()
+        return self._vpairs
+
     def _simple_auto(self):
+        if self.s_cat.get() == VIDEO:            # video batch: make N new video scenes straight to video files
+            return self._simple_videos(new_n=self._s_n())
         if self.s_cat.get() == ANYTHING:
             return self._simple_auto_mixed()
         s = self._simple_settings()
@@ -1092,6 +1153,10 @@ class SimpleMode:
 
     def _simple_review(self):
         """Make candidates with the Create settings and open them in Review to keep or reject."""
+        if self.s_cat.get() == VIDEO:
+            messagebox.showinfo("Vector Studio", "Video scenes go straight to video: use 🎞 Make videos, or keep the ones you like "
+                                                 "while browsing and use 🎞 Videos….")
+            return
         n = self._s_n()
         s = self._simple_settings()
         os.makedirs(s["out"], exist_ok=True)
