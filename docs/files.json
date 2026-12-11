@@ -1,5 +1,5 @@
 {
-"build": "c953e3a707",
+"build": "51190bb307",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "b19197f95b",
@@ -127,7 +127,7 @@
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "649777cede",
-"vsg/version.py": "1e656aa1d1",
+"vsg/version.py": "d75081d207",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
