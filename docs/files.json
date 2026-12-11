@@ -1,9 +1,9 @@
 {
-"build": "51190bb307",
+"build": "033b94e45e",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "b19197f95b",
-"vsg/anim.py": "9d2de20245",
+"vsg/anim.py": "80c8fb57a9",
 "vsg/animals.py": "2bd52b742b",
 "vsg/awards.py": "c67b53d7b7",
 "vsg/backgrounds.py": "6e8b8be066",
@@ -127,7 +127,7 @@
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "649777cede",
-"vsg/version.py": "d75081d207",
+"vsg/version.py": "fde08d93a5",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",

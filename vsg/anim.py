@@ -1,8 +1,8 @@
 """Seamless looping videos (MP4) of designs.
 
-Every design can loop with a gentle camera move: the picture is drawn once a little larger than the video, then each
-frame is a slightly moved crop of it (a slow pan, a breathing zoom, a small circle or a diagonal drift that comes back
-to where it started), so the loop has no jump.
+Camera moves only ever go one way (a slow pan in one direction, a slow push in or pull out): the picture is drawn once
+a little larger than the video and each frame is a moved crop of it. Seamless patterns pan across exactly one tile, so
+they loop with no jump; other designs with a camera move make a clip that doesn't loop.
 
 Some styles are drawn "live" as well: every frame is redrawn with the loop time, so lights pulse, code falls, flags
 wave, neon flickers and data runs along circuit traces. Generators ask for the time with anim.t(), which is None for
@@ -31,9 +31,13 @@ LIVE = {
     "chip_ai": "data runs along the traces", "holo_trading": "data runs along the traces",
     "data_city": "data runs along the traces",
 }
-MOTIONS = {"auto": "Auto (suits the design)", "pan": "Slow pan", "zoom": "Breathing zoom", "orbit": "Small circle",
-           "drift": "Diagonal drift", "none": "No camera move (live styles only)"}
-SIZES = {"hd": ("HD 1920×1080", 1920), "4k": ("4K 3840×2160", 3840)}
+MOTIONS = {"auto": "Auto (suits the design)", "none": "No camera move", "pan_left": "Slow pan left",
+           "pan_right": "Slow pan right", "pan_up": "Slow pan up", "pan_down": "Slow pan down",
+           "push_in": "Slow push in (zoom in)", "pull_out": "Slow pull out (zoom out)"}
+SIZES = {"4k": ("4K 3840×2160", 3840), "hd": ("HD 1920×1080", 1920)}
+FPS = [60, 50, 30, 25, 24]
+FORMATS = {"mp4": "MP4 (H.264)", "mov": "MOV (ProRes 422 HQ, very large files)"}
+QUALITY = {"high": ("High", 14), "standard": ("Standard", 18)}
 
 
 def t():
@@ -68,26 +72,34 @@ def draw(mod, style, seed, W, H, mood, season, params, tt):
 
 
 # ------------------------------------------------------------------------------------------------ camera
+PAN = {"pan_left": (1, 0), "pan_right": (-1, 0), "pan_up": (0, 1), "pan_down": (0, -1)}   # which way the view travels
+
+
 def _camera(motion, tt, amp):
-    """(dx, dy, zoom) for the crop at loop time tt; amp = how far the crop may move, as a fraction of the frame."""
-    a = math.tau * tt
-    if motion == "pan":
-        return amp * math.sin(a), 0.0, 1.0
-    if motion == "zoom":
-        return 0.0, 0.0, 1.0 + amp * (1 - math.cos(a))           # in and back out
-    if motion == "orbit":
-        return amp * math.cos(a), amp * 0.6 * math.sin(a), 1.0
-    if motion == "drift":
-        return amp * math.sin(a), amp * 0.55 * math.sin(a), 1.0
+    """(dx, dy, zoom) for the crop at time tt (0..1): always one way, at a steady speed. amp = how far it travels."""
+    u = tt * 2 - 1                                               # -1 .. 1 across the clip
+    if motion in PAN:
+        sx, sy = PAN[motion]
+        return -sx * amp * u, -sy * amp * u, 1.0
+    if motion == "push_in":
+        return 0.0, 0.0, 1.0 + amp * tt * 2
+    if motion == "pull_out":
+        return 0.0, 0.0, 1.0 + amp * (1 - tt) * 2
     return 0.0, 0.0, 1.0
 
 
-def pick_motion(style, rng):
-    if style in ("neon_sign", "adult_laptop", "key_grid"):
-        return rng.choice(["zoom", "pan", "none"])
-    if style in LIVE:
-        return rng.choice(["none", "zoom", "pan"])
-    return rng.choice(["pan", "zoom", "orbit", "drift"])
+def plan(style, kind, motion="auto"):
+    """What a video of this design does: (camera, loops). None = skip it (Auto leaves designs that don't move alone)."""
+    live = is_live(style)
+    if motion == "auto":
+        if live:
+            return "none", True
+        if kind == "pattern":
+            return "tile", True
+        return None
+    if motion == "none":
+        return ("none", True) if live else (("tile", True) if kind == "pattern" else None)
+    return motion, False
 
 
 def _crop(img, out_w, out_h, dx, dy, zoom, margin):
@@ -100,6 +112,21 @@ def _crop(img, out_w, out_h, dx, dy, zoom, margin):
     x0, y0 = cx - cw / 2, cy - ch / 2
     sx, sy = cw / out_w, ch / out_h
     return img.transform((out_w, out_h), Image.AFFINE, (sx, 0, x0, 0, sy, y0), resample=Image.BICUBIC)
+
+
+def _tile_frames(img, repeats, n):
+    """Frames of a seamless pattern sliding diagonally by exactly one tile: the last frame leads straight into the first."""
+    from PIL import Image
+    W, H = img.size
+    tw, th = W / repeats, H / repeats
+    big = Image.new("RGB", (W * 2, H * 2))
+    for i in range(2):
+        for j in range(2):
+            big.paste(img, (i * W, j * H))
+    for k in range(n):
+        f = k / n
+        x0, y0 = tw * f, th * f
+        yield big.transform((W, H), Image.AFFINE, (1, 0, x0, 0, 1, y0), resample=Image.BICUBIC)
 
 
 # ------------------------------------------------------------------------------------------------ frames in workers
@@ -123,7 +150,7 @@ def _still_prefix(a, b):
 
 def _frame_job(args):
     """Worker: draw one live frame and return its RGB bytes."""
-    category, style, seed, W, H, mood, season, params, tt, rw, out_w, out_h, motion, amp, margin, nstill = args
+    category, style, seed, W, H, mood, season, params, tt, rw, out_w, out_h, motion, amp, margin, nstill, ct = args
     from . import batch
     from .core import Doc
     from .export import render
@@ -141,7 +168,9 @@ def _frame_job(args):
         img = render(moving, rw, supersample=SS, base=_BASE[key])
     else:
         img = render(doc, rw, supersample=SS)
-    dx, dy, z = _camera(motion, tt, amp)
+    if motion == "none" and img.size == (out_w, out_h):
+        return img.tobytes()
+    dx, dy, z = _camera(motion, ct, amp)
     return _crop(img, out_w, out_h, dx, dy, z, margin).tobytes()
 
 
@@ -157,48 +186,55 @@ def ffmpeg_exe():
         raise RuntimeError("ffmpeg isn't available (the imageio-ffmpeg package is missing)")
 
 
-def make_video(category, style, seed, W, H, mood, season, params, path, seconds=10, fps=30, size="hd", motion="auto",
-               progress=None, stop=None, workers=None):
-    """Write a seamless loop MP4 of one design. Returns the path."""
-    import random
-    from PIL import Image
+def make_video(category, style, seed, W, H, mood, season, params, path, seconds=10, fps=60, size="4k", motion="auto",
+               fmt="mp4", quality="high", progress=None, stop=None):
+    """Write a video of one design. Returns (path, camera, loops), or None when Auto says the design doesn't need one."""
     from . import batch
     from .export import render
-    out_w = SIZES.get(size, SIZES["hd"])[1]
+    mod = batch.CATEGORIES[category][1]
+    doc0, info0, meta0 = batch.make_one(mod, style, seed, W, H, mood, season, params)
+    p = plan(style, info0.get("kind"), motion)
+    if p is None:
+        return None
+    camera, loops = p
+    out_w = SIZES.get(size, SIZES["4k"])[1]
     out_h = int(round(out_w * H / W / 2)) * 2                   # even height, same shape as the design
     out_w -= out_w % 2
-    if motion == "auto":
-        motion = pick_motion(style, random.Random(seed ^ 0xA11))
-    live = is_live(style)
-    if motion == "none" and not live:
-        motion = "pan"
-    amp = {"pan": 0.06, "zoom": 0.05, "orbit": 0.04, "drift": 0.05}.get(motion, 0.0)
-    margin = 1.0 + (2.2 * amp if motion != "none" else 0.0)
+    amp = 0.0 if camera in ("none", "tile") else (0.07 if camera in PAN else 0.06)
+    margin = 1.0 + (1.15 * amp * 2 if camera in PAN else 0.0)
     rw = int(round(out_w * margin))
     n = max(2, int(round(seconds * fps)))
+    if fmt == "mov":
+        enc = ["-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le", "-vendor", "apl0"]
+    else:
+        crf = QUALITY.get(quality, QUALITY["high"])[1]
+        enc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
     cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{out_w}x{out_h}",
-           "-r", str(fps), "-i", "-", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p",
-           "-movflags", "+faststart", path]
+           "-r", str(fps), "-i", "-", "-an"] + enc + ["-r", str(fps), path]
     flags = 0x08000000 if os.name == "nt" else 0                 # no console window on Windows
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=flags)
     try:
-        if not live:                                             # draw once, then only move the camera
-            mod = batch.CATEGORIES[category][1]
-            doc, info, meta = batch.make_one(mod, style, seed, W, H, mood, season, params)
-            big = render(doc, rw, supersample=3)
-            for i in range(n):
+        if not is_live(style):                                   # draw once, then only move the camera
+            if camera == "tile":
+                img = render(doc0, out_w, supersample=3)
+                if img.size != (out_w, out_h):
+                    img = img.resize((out_w, out_h))
+                frames = _tile_frames(img, max(1, int(info0.get("repeats") or 4)), n)
+            else:
+                big = render(doc0, rw, supersample=3)
+                frames = (_crop(big, out_w, out_h, *_camera(camera, i / max(1, n - 1), amp), margin) for i in range(n))
+            for i, fr in enumerate(frames):
                 if stop and stop():
                     break
-                dx, dy, z = _camera(motion, i / n, amp)
-                proc.stdin.write(_crop(big, out_w, out_h, dx, dy, z, margin).tobytes())
+                proc.stdin.write(fr.tobytes())
                 if progress and i % 10 == 0:
                     progress(None, done=i, total=n)
         else:
-            mod = batch.CATEGORIES[category][1]
             nstill = _still_prefix(draw(mod, style, seed, W, H, mood, season, params, 0.0)[0],
                                    draw(mod, style, seed, W, H, mood, season, params, 0.37)[0])
-            jobs = [(category, style, seed, W, H, mood, season, params, i / n, rw, out_w, out_h, motion, amp, margin, nstill)
-                    for i in range(n)]
+            # a looping clip samples 0 .. (n-1)/n; a camera move runs its full way over the clip
+            jobs = [(category, style, seed, W, H, mood, season, params, i / n, rw, out_w, out_h, camera, amp, margin, nstill,
+                     i / max(1, n - 1)) for i in range(n)]
             pool = None
             try:
                 from . import prefetch
@@ -206,9 +242,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
             except Exception:
                 pool = None
             if pool is not None:
-                pending = {}
-                nxt = 0
-                ahead = 8
+                pending, nxt, ahead = {}, 0, 8
                 for i in range(n):
                     while nxt < n and nxt < i + ahead:
                         pending[nxt] = pool.submit(_frame_job, jobs[nxt])
@@ -237,16 +271,18 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
         except Exception:
             pass
         raise
-    return path, motion
+    return path, camera, loops
 
 
-def video_meta(meta, seconds, size, live_desc=None):
-    """Stock-site title and keywords for a loop video made from a design's metadata."""
+def video_meta(meta, size, fps, loops, live_desc=None):
+    """Stock-site title and keywords for a video made from a design's metadata."""
     base = (meta.get("title") or "Abstract Background").split(",")[0].strip()
     base = base.replace(" Background", "").replace(" Vector Illustration", "").strip()
-    title = f"{base}, Seamless Loop Animation Background"
-    kw = ["seamless loop", "loop", "animation", "motion graphics", "animated background", "looping",
-          "4k" if size == "4k" else "hd", "background", "motion"]
+    title = f"{base}, Seamless Loop Animation" if loops else f"{base}, Animated Background"
+    kw = (["seamless loop", "loop", "looping"] if loops else []) + [
+        "animation", "motion graphics", "animated background", "4k" if size == "4k" else "hd", "background", "motion"]
+    if fps >= 50:
+        kw.append("60fps" if fps == 60 else f"{fps}fps")
     if live_desc:
         kw += ["glowing", "moving lights"]
     for k in meta.get("keywords", []):
