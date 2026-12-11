@@ -283,3 +283,7 @@ def radar(rng, W, H, pal):
 
 GENERATORS = {"shield": shield, "binary": binary, "hexgrid": hexgrid, "fingerprint": fingerprint,
               "securenet": securenet, "radar": radar}
+
+from . import cyber2 as _c2      # noqa: E402  warning windows in perspective
+STYLES.update(_c2.STYLES)
+GENERATORS.update(_c2.GENERATORS)

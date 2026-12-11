@@ -3,55 +3,51 @@ colours reaching up from the bottom edge, each with a heart (or another symbol) 
 circles or a plain field. The hand outline is built from a palm, four fingers and a thumb merged into one shape."""
 import math
 
-import pyclipper
-
 from .core import Doc, Shape, Path, rect, polygon, circle, smooth_closed, shade, mix, luminance, contrast, star
 
 SC = 1000.0
 SKIN = ["#F1C27D", "#E0AC69", "#C68642", "#8D5524", "#5C3A21", "#FFDBAC", "#D6A27A", "#A0673C"]
 
 
-def _capsule(x0, y0, x1, y1, r, n=10):
-    a = math.atan2(y1 - y0, x1 - x0)
-    pts = []
-    for k in range(n + 1):
-        t = a - math.pi / 2 + math.pi * k / n
-        pts.append((x1 + r * math.cos(t), y1 + r * math.sin(t)))
-    for k in range(n + 1):
-        t = a + math.pi / 2 + math.pi * k / n
-        pts.append((x0 + r * math.cos(t), y0 + r * math.sin(t)))
+def _fpts(bx, by, a, L, w, wt):
+    """Control points round one finger, starting at its left base and ending at its right base."""
+    nx, ny = math.cos(a - math.pi / 2), math.sin(a - math.pi / 2)        # the finger's left side (as it points away)
+    ux, uy = math.cos(a), math.sin(a)
+    mw = (w + wt) / 2
+    pts = [(bx + nx * w, by + ny * w),
+           (bx + ux * L * 0.5 + nx * mw, by + uy * L * 0.5 + ny * mw),
+           ] + [(bx + ux * (L - wt) + (nx * math.cos(t) + ux * math.sin(t)) * wt,
+                 by + uy * (L - wt) + (ny * math.cos(t) + uy * math.sin(t)) * wt) for t in [math.pi * k / 6 for k in range(7)]] + [
+           (bx + ux * L * 0.5 - nx * mw, by + uy * L * 0.5 - ny * mw),
+           (bx - nx * w, by - ny * w)]
     return pts
 
 
 def hand_outline(rng, arm=3.0, spread=None, mirror=False, open_=True):
-    """One hand and forearm, wrist at (0, 0), fingers pointing up (negative y), as a list of points in hand widths."""
-    spread = spread if spread is not None else rng.uniform(0.08, 0.22)
-    parts = []
-    parts.append([(-0.47, -0.05), (0.47, -0.05), (0.5, -0.6), (0.45, -0.98), (-0.45, -0.98), (-0.5, -0.6)])      # palm
-    lens = [0.68, 0.92, 0.86, 0.66] if open_ else [0.4, 0.5, 0.48, 0.38]
-    xs = [-0.35, -0.12, 0.12, 0.35]
-    for i, (x, L) in enumerate(zip(xs, lens)):
-        a = -math.pi / 2 + (i - 1.5) * spread
-        x0, y0 = x, -0.9
-        parts.append(_capsule(x0, y0, x0 + L * math.cos(a), y0 + L * math.sin(a), 0.105))
-    ta = -math.pi / 2 - rng.uniform(0.75, 1.05)                                       # the thumb, out to the side
-    parts.append(_capsule(-0.38, -0.28, -0.38 + 0.62 * math.cos(ta), -0.28 + 0.62 * math.sin(ta), 0.125))
-    parts.append([(-0.4, 0.2), (0.4, 0.2), (0.36, arm), (-0.36, arm)])                # forearm
-    parts.append([(-0.47, -0.1), (0.47, -0.1), (0.4, 0.25), (-0.4, 0.25)])            # wrist
-    pc = pyclipper.Pyclipper()
-    for p in parts:
-        pc.AddPath([(int(x * SC), int(y * SC)) for x, y in p], pyclipper.PT_SUBJECT, True)
-    u = pc.Execute(pyclipper.CT_UNION, pyclipper.PFT_NONZERO, pyclipper.PFT_NONZERO)
-    po = pyclipper.PyclipperOffset()                                                   # round the inside corners
-    for p in u:
-        po.AddPath(p, pyclipper.JT_ROUND, pyclipper.ET_CLOSEDPOLYGON)
-    out = po.Execute(0.05 * SC)
-    po = pyclipper.PyclipperOffset()
-    for p in out:
-        po.AddPath(p, pyclipper.JT_ROUND, pyclipper.ET_CLOSEDPOLYGON)
-    out = po.Execute(-0.05 * SC)
-    pts = max(out, key=len)
-    pts = [(x / SC * (-1 if mirror else 1), y / SC) for x, y in pts]
+    """Control points for one smooth hand and forearm (draw them with smooth_closed). Wrist at (0, 0), fingers up
+    (negative y), in palm widths. Fingers taper and fan out on a curved knuckle line, the thumb reaches up and out,
+    and the forearm widens a little toward the elbow."""
+    spread = spread if spread is not None else rng.uniform(0.1, 0.2)
+    pts = [(-0.46, arm), (-0.4, 0.35), (-0.38, 0.05)]
+    # thumb: its outer side first, round the tip, back down its inner side into the crotch
+    ta = -math.pi / 2 - rng.uniform(0.75, 1.0)
+    tb = (-0.5, -0.3)
+    th = _fpts(tb[0] + 0.06, tb[1] + 0.06, ta, rng.uniform(0.58, 0.68), 0.15, 0.11)
+    pts += th
+    pts += [(-0.47, -0.6)]                                                           # palm edge between thumb and index
+    xs = [-0.31, -0.1, 0.11, 0.31]
+    ys = [-0.86, -0.92, -0.89, -0.79]
+    lens = [0.74, 0.84, 0.78, 0.6]
+    ws = [(0.11, 0.09), (0.112, 0.092), (0.108, 0.088), (0.095, 0.078)]
+    for i in range(4):
+        a = -math.pi / 2 + (i - 1.4) * spread + rng.uniform(-0.025, 0.025)
+        f = _fpts(xs[i], ys[i], a, lens[i] * rng.uniform(0.96, 1.04), *ws[i])
+        pts += f
+        if i < 3:                                                                    # the valley between two fingers
+            pts.append(((xs[i] + xs[i + 1]) / 2, (ys[i] + ys[i + 1]) / 2 + 0.02))
+    pts += [(0.47, -0.6), (0.47, -0.3), (0.38, 0.05), (0.4, 0.35), (0.46, arm)]
+    if mirror:
+        pts = [(-x, y) for x, y in pts][::-1]
     return pts
 
 
@@ -119,12 +115,12 @@ def raised_hands(rng, W, H, pal):
             if fade:
                 col = mix(col, bg, fade)
             T = lambda p: (x + (p[0] * ca - p[1] * sa) * hw, wy + (p[0] * sa + p[1] * ca) * hw)     # noqa: E731
-            doc.add("Hands", Shape(smooth_closed([T(p) for p in pts[::2]], tension=0.5), fill=col))
+            doc.add("Hands", Shape(smooth_closed([T(p) for p in pts], tension=0.8), fill=col))
             k = sym_kind if sym_kind != "mixed" else rng.choice(["heart", "star", "none"])
-            px, py = T((0.0, -0.52))
+            px, py = T((0.02, -0.5))
             symc = mix("#FFFFFF", bg, fade) if luminance(col) < 0.8 else shade(col, -0.35)
             if k == "heart":
-                doc.add("Hands", Shape(_heart(px, py, hw * 0.62), fill=symc))
+                doc.add("Hands", Shape(_heart(px, py, hw * 0.56), fill=symc))
             elif k == "star":
                 doc.add("Hands", Shape(star(px, py, hw * 0.3, hw * 0.13, 5), fill=symc))
     what = {"heart": "with Hearts", "star": "with Stars", "none": "", "mixed": "with Hearts and Stars"}[sym_kind]
