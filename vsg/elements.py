@@ -5,6 +5,8 @@ so "Design elements" + "Christmas" makes Christmas borders, wreaths and garlands
 is used: floral, botanical, hearts, stars, fruit or celebration."""
 import math
 
+from . import botan as B
+
 from .core import Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon, smooth_open, shade, mix, luminance, contrast
 from .brand import Pen, _join
 from . import seasons as S
@@ -193,15 +195,24 @@ def wreath_frame(rng, W, H, pal):
     a0, a1 = (0, 2 * math.pi) if shape == "full" else (math.pi * 0.05, math.pi * 0.95)
     if shape == "half":
         cy = H * 0.42
-    n = 90
-    for i in range(n):                                  # leaves around the ring, two layers
-        t = i / n
-        a = a0 + (a1 - a0) * t
-        for k, off in enumerate((-0.04, 0.04)):
-            rr = R * (1 + off + rng.uniform(-0.02, 0.02))
+    euc = [mix(g, "#A9BFB8", 0.4) for g in greens[:3]]
+    nseg = 14 if shape == "full" else 8
+    direction = rng.choice([1, -1])
+    for layer_k, off in enumerate((0.05, -0.05, 0.0)):  # overlapping sprigs laid round the ring, all leaning the same way
+        for i in range(nseg):
+            t = (i + 0.5 * layer_k) / nseg
+            a = a0 + (a1 - a0) * t
+            rr = R * (1 + off)
             x, y = cx + rr * math.cos(a), cy + rr * math.sin(a)
-            ang = a + math.pi / 2 + rng.uniform(-0.7, 0.7) + (0.6 if k else -0.6)
-            _leaf(pen, x, y, s * rng.uniform(0.04, 0.06), ang, rng.choice(greens))
+            tang = a + direction * math.pi / 2
+            L = (a1 - a0) * R / nseg * 1.45
+            kind = (i + layer_k) % 3
+            if kind == 0:
+                B.eucalyptus(pen, x, y, L * 0.8, tang, euc, rng, curve=direction * L * 0.8 / R, n=6)
+            elif kind == 1:
+                B.sprig(pen, x, y, L, tang, greens, rng, curve=direction * L / R * 0.8, leaves=7, size=0.3)
+            else:
+                B.sprig(pen, x, y, L * 0.9, tang + direction * 0.15, greens[1:], rng, curve=direction * L / R, leaves=9, size=0.22, spread=0.55)
     m_n = rng.randint(9, 15) if shape == "full" else rng.randint(6, 9)
     for i in range(m_n):
         t = (i + 0.5) / m_n
@@ -242,10 +253,17 @@ def garland(rng, W, H, pal):
     for k in range(strands):
         x0, x1 = -W * 0.02, W * 1.02                   # every strand runs edge to edge, the lower ones sag more
         y0 = H * (0.03 + 0.04 * k) + rng.uniform(0, H * 0.015)
-        sag = H * (rng.uniform(0.08, 0.13) + 0.09 * k) * (1.0 if (lights or flags) else 0.9)
+        sag = H * (rng.uniform(0.12, 0.18) + 0.1 * k)
         pts = [(x0 + (x1 - x0) * i / 40, y0 + sag * math.sin(math.pi * i / 40)) for i in range(41)]
-        pen(smooth_open(pts), stroke=wire, width=s * 0.003)
-        n = max(5, int((x1 - x0) / (s * rng.uniform(0.07, 0.1))))
+        pen(smooth_open(pts), stroke=wire, width=s * 0.004)
+        if not lights and not flags:                    # a leafy vine wound along the cord
+            vg = [p.ctx["leaf"], shade(p.ctx["leaf"], -0.2), shade(p.ctx["leaf"], 0.15)]
+            for i in range(0, 40, 2):
+                ax, ay = pts[i]
+                bx_, by_ = pts[i + 1]
+                ang0 = math.atan2(by_ - ay, bx_ - ax)
+                B.sprig(pen, ax, ay, s * 0.12, ang0 + rng.uniform(-0.3, 0.3), vg, rng, curve=0.3, leaves=5, size=0.32)
+        n = max(5, int((x1 - x0) / (s * rng.uniform(0.09, 0.12))))
         for i in range(n):
             t = (i + 0.5) / n
             x = x0 + (x1 - x0) * t
@@ -254,7 +272,7 @@ def garland(rng, W, H, pal):
             ang = math.atan(slope)
             if lights:
                 c = p.cols[i % len(p.cols)]
-                bw = s * 0.017
+                bw = s * 0.024
                 pen(rect(x - bw * 0.35, y, bw * 0.7, bw * 0.6), fill="#4A4A4A")
                 bx, by = x - math.sin(ang) * bw * 1.6, y + math.cos(ang) * bw * 1.6
                 for g in range(5):                     # glow
@@ -263,13 +281,25 @@ def garland(rng, W, H, pal):
                 pen(ellipse(bx - bw * 0.15, by - bw * 0.3, bw * 0.15, bw * 0.28, ang), fill=mix(c, "#FFFFFF", 0.6))
             elif flags:
                 c = p.cols[i % len(p.cols)]
-                fw = (x1 - x0) / n * 0.42
+                fw = (x1 - x0) / n * 0.46
                 ca, sa = math.cos(ang), math.sin(ang)
-                pen(polygon([(x - fw * ca, y - fw * sa), (x + fw * ca, y + fw * sa), (x - sa * fw * 1.9, y + ca * fw * 1.9)]), fill=c)
+                A, Bp, C = (x - fw * ca, y - fw * sa), (x + fw * ca, y + fw * sa), (x - sa * fw * 2.1, y + ca * fw * 2.1)
+                pen(polygon([A, Bp, C]), fill=c)
+                pat = i % 3
+                if pat == 0:                            # dots
+                    for u, v in ((0.0, 0.35), (-0.25, 0.15), (0.25, 0.15), (0.0, 0.65)):
+                        px_, py_ = x + ca * fw * u - sa * fw * 2.1 * v, y + sa * fw * u + ca * fw * 2.1 * v
+                        pen(circle(px_, py_, fw * 0.1), fill=mix(c, "#FFFFFF", 0.6))
+                elif pat == 1:                          # a stripe
+                    v0, v1 = 0.18, 0.32
+                    pen(polygon([(A[0] + (C[0] - A[0]) * v0, A[1] + (C[1] - A[1]) * v0), (Bp[0] + (C[0] - Bp[0]) * v0, Bp[1] + (C[1] - Bp[1]) * v0),
+                                 (Bp[0] + (C[0] - Bp[0]) * v1, Bp[1] + (C[1] - Bp[1]) * v1), (A[0] + (C[0] - A[0]) * v1, A[1] + (C[1] - A[1]) * v1)]),
+                        fill=mix(c, "#FFFFFF", 0.55))
+                pen(polygon([A, Bp], closed=False), stroke=wire, width=s * 0.004)
             else:
-                drop = s * rng.uniform(0.03, 0.07)
-                pen(Path().M(x, y).L(x, y + drop), stroke=wire, width=s * 0.0015)
-                p(x, y + drop + s * 0.03, s * rng.uniform(0.045, 0.06))
+                drop = s * rng.uniform(0.04, 0.12)
+                pen(Path().M(x, y).L(x, y + drop), stroke=wire, width=s * 0.002)
+                p(x, y + drop + s * 0.04, s * rng.uniform(0.06, 0.08))
     if flags or lights:
         p.kinds = [kind_word.lower()] + p.kinds
     kinds = p.kinds or [kind_word.lower()]

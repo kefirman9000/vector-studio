@@ -25,12 +25,23 @@ def _info(style, subject, motifs, tags, colors, bg):
             "ss_categories": ["Backgrounds/Textures", "Vintage" if style == "groovy" else "Holidays"]}
 
 
-def _daisy(doc, x, y, r, petal, center, n=10):
-    from .eco import leaf
+def _daisy(doc, x, y, r, petal, center, n=10, ink=None, smile=False):
+    """A 70s daisy: round-ended petals with a dark outline, a big centre, sometimes a smiley face."""
+    ink = ink or shade(center, -0.55)
+    a0 = (x * 13.7 + y * 7.1) % math.tau
+    petals = []
     for k in range(n):
-        a = k * math.tau / n
-        doc.add("Daisies", Shape(leaf(x, y, r, a, 0.38), fill=petal))
-    doc.add("Daisies", Shape(circle(x, y, r * 0.32), fill=center))
+        a = a0 + k * math.tau / n
+        petals.append(ellipse(x + math.cos(a) * r * 0.58, y + math.sin(a) * r * 0.58, r * 0.46, r * 0.26, a))
+    for p_ in petals:
+        doc.add("Daisies", Shape(p_, fill=ink, stroke=ink, width=r * 0.12))
+    for p_ in petals:
+        doc.add("Daisies", Shape(p_, fill=petal))
+    doc.add("Daisies", Shape(circle(x, y, r * 0.36), fill=center, stroke=ink, width=r * 0.06))
+    if smile:
+        for sx in (-1, 1):
+            doc.add("Daisies", Shape(ellipse(x + sx * r * 0.12, y - r * 0.06, r * 0.035, r * 0.06), fill=ink))
+        doc.add("Daisies", Shape(smooth_open([(x - r * 0.17, y + r * 0.08), (x, y + r * 0.2), (x + r * 0.17, y + r * 0.08)]), stroke=ink, width=r * 0.045))
 
 
 def groovy(rng, W, H, pal):
@@ -54,8 +65,8 @@ def groovy(rng, W, H, pal):
                 x0, y0 = i * sz + (W - n * sz) / 2, j * sz + (H - n * sz) / 2
                 edge = []
                 for (ax, ay), (bx, by) in (((x0, y0), (x0 + sz, y0)), ((x0 + sz, y0), (x0 + sz, y0 + sz)), ((x0 + sz, y0 + sz), (x0, y0 + sz)), ((x0, y0 + sz), (x0, y0))):
-                    for t in range(4):
-                        edge.append(warp(ax + (bx - ax) * t / 4, ay + (by - ay) * t / 4))
+                    for t in range(10):
+                        edge.append(warp(ax + (bx - ax) * t / 10, ay + (by - ay) * t / 10))
                 doc.add("Checker", Shape(polygon(edge), fill=mix(cols[1], bg, 0.15)))
     elif mode == "waves":
         k = cells(9, 4, 30)
@@ -74,14 +85,29 @@ def groovy(rng, W, H, pal):
                 break
             doc.add("Rainbow", Shape(circle(cx, cy, r), fill=c))
         doc.add("Rainbow", Shape(circle(cx, cy, R * 0.12), fill=bg))
-    for (x, y) in points(rng, W, H, min(W, H) * 0.22, 30, rng.choice(["scatter", "corners", "border"]))[0][:count(rng.randint(5, 10), 0, 40)]:
-        r = min(W, H) * rng.uniform(0.05, 0.09)
-        _daisy(doc, x, y, r, "#FFFFFF" if rng.random() < 0.6 else cols[2], cols[2] if rng.random() < 0.5 else cols[3])
-    if rng.random() < 0.45 and get().copy_space == "none":
-        word = rng.choice(["STAY GROOVY", "GOOD VIBES", "PEACE", "FAR OUT", "RETRO VIBES"])
-        for k, (dx, col) in enumerate(((min(W, H) * 0.012, cols[4]), (0, "#FFFFFF"))):
-            for sh in text(word, W / 2 + dx, H / 2 + dx, min(W, H) * 0.14, W * 0.7, col, 2.0, slant=0.1)[0]:
-                doc.add("Words" if k else "Shadow", sh)
+    word = rng.choice(["Stay Groovy", "Good Vibes", "Peace", "Far Out", "Retro Vibes", "Groovy"]) if (rng.random() < 0.45 and get().copy_space == "none") else None
+    s_ = min(W, H)
+    box = None
+    if word:
+        from . import fonts as _F
+        cap = s_ * 0.17
+        shapes, tw, _c, _d = _F.text("shrikhand", word, W / 2, H / 2, cap, W * 0.72, "#FFFFFF", keep_case=True)
+        box = (W / 2 - tw / 2 - s_ * 0.08, H / 2 - cap, W / 2 + tw / 2 + s_ * 0.08, H / 2 + cap)
+    ink = cols[4]
+    for (x, y) in points(rng, W, H, s_ * 0.22, 30, rng.choice(["scatter", "corners", "border"]))[0][:count(rng.randint(5, 10), 0, 40)]:
+        r = s_ * rng.uniform(0.05, 0.09)
+        if box and box[0] - r < x < box[2] + r and box[1] - r < y < box[3] + r:
+            continue
+        _daisy(doc, x, y, r, "#FFFFFF" if rng.random() < 0.6 else cols[2], cols[2] if rng.random() < 0.5 else cols[3], ink=ink,
+               smile=rng.random() < 0.3)
+    if word:
+        off = s_ * 0.014
+        for sh in shapes:                                  # chunky retro type: offset shadow, dark outline, light fill
+            doc.add("Shadow", Shape(sh.path.translate(off, off), fill=ink, stroke=ink, width=s_ * 0.02, evenodd=sh.evenodd))
+        for sh in shapes:
+            doc.add("Outline", Shape(sh.path, fill=ink, stroke=ink, width=s_ * 0.02, evenodd=sh.evenodd))
+        for sh in shapes:
+            doc.add("Words", Shape(sh.path, fill=cols[0] if cols[0] != bg else "#FFFFFF", evenodd=sh.evenodd))
     return doc, _info("groovy", "Retro 70s Groovy Background", ["groovy", "70s", "retro", "daisies", "hippie"],
                       ["vintage", "psychedelic", "boho", "checkerboard", "trippy", "y2k", "flower power", "abstract background"], cols[1:4], bg)
 

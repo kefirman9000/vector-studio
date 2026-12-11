@@ -2,7 +2,7 @@
 lettered with the built-in vector alphabet. Flat colors only."""
 import math
 
-from .core import Doc, Shape, polygon, rect, rounded_rect, circle, star, smooth_closed, blob, shade, mix, luminance, contrast
+from .core import Doc, Shape, Path, polygon, rect, rounded_rect, circle, star, smooth_closed, blob, shade, mix, luminance, contrast
 from .params import S, cells, count, var, blocked, get
 from .lettering import text
 
@@ -76,46 +76,150 @@ def _deco(doc, rng, W, H, cols, avoid):
             doc.add("Confetti", Shape(star(x, y, s, s * 0.45, 5, rng.uniform(0, 1)), fill=col))
 
 
+SCHEMES = [("#FFD60A", "#111111", "#E5484D"), ("#E5484D", "#FFFFFF", "#FFD60A"), ("#2B2BD9", "#FFFFFF", "#FF4FA3"),
+           ("#111111", "#FFD60A", "#E5484D"), ("#FF6B35", "#FFFFFF", "#1D3557"), ("#00B39A", "#FFFFFF", "#FFD166"),
+           ("#FDE2E4", "#9D174D", "#F472B6"), ("#1D3557", "#FFFFFF", "#F4A261"), ("#7C3AED", "#FFFFFF", "#FACC15"),
+           ("#F1F5F9", "#0F172A", "#EF4444"), ("#FFF1E6", "#C2410C", "#0F766E")]
+
+
+def _extruded(doc, s, cx, cy, h, maxw, col, side, depth, ang=0.8, stroke=1.8, slant=0.0):
+    """Block lettering with a solid 3D side: the word drawn many times stepping back, then the face."""
+    n = 14
+    for k in range(n, 0, -1):
+        d = depth * k / n
+        _add(doc, "Text 3D", text(s, cx + math.cos(ang) * d, cy + math.sin(ang) * d, h, maxw, side, stroke, slant)[0])
+    sh, w, hh = text(s, cx, cy, h, maxw, col, stroke, slant)
+    _add(doc, "Text", sh)
+    return w, hh
+
+
+def _ribbon(doc, cx, cy, w, h, col, tilt=0.0):
+    """A banner ribbon with folded, notched ends, tilted by tilt radians."""
+    dk = shade(col, -0.35)
+    tail = h * 0.9
+    parts = []
+    for side in (-1, 1):
+        x0 = cx + side * (w / 2 - h * 0.15)
+        x1 = cx + side * (w / 2 + tail)
+        parts.append((polygon([(x0, cy - h * 0.25), (x1, cy - h * 0.25), (x1 - side * h * 0.4, cy + h * 0.35), (x1, cy + h * 0.95),
+                               (x0, cy + h * 0.95)]), shade(col, -0.2)))
+        parts.append((polygon([(cx + side * w / 2, cy + h / 2), (x0, cy + h * 0.95), (x0, cy + h / 2)]), dk))
+    parts.append((rect(cx - w / 2, cy - h / 2, w, h), col))
+    for p_, c in parts:
+        doc.add("Ribbon", Shape(p_.rotate(tilt, cx, cy), fill=c))
+
+
+def _geo_deco(doc, rng, W, H, cols, avoid):
+    """Bold geometric pieces round the edges: circles, rings, half discs, zigzags, dot grids and plus signs."""
+    ax0, ay0, ax1, ay1 = avoid
+    s = min(W, H)
+    placed = 0
+    for _ in range(200):
+        if placed >= rng.randint(10, 16):
+            break
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        r = s * rng.uniform(0.025, 0.07)
+        if ax0 - r < x < ax1 + r and ay0 - r < y < ay1 + r:
+            continue
+        c = rng.choice(cols)
+        k = rng.randrange(6)
+        if k == 0:
+            doc.add("Shapes", Shape(circle(x, y, r), fill=c))
+        elif k == 1:
+            doc.add("Shapes", Shape(circle(x, y, r), stroke=c, width=r * 0.25))
+        elif k == 2:
+            a = rng.choice([0, math.pi / 2, math.pi, -math.pi / 2])
+            pts = [(x + math.cos(a + t * math.pi / 16) * r, y + math.sin(a + t * math.pi / 16) * r) for t in range(17)]
+            doc.add("Shapes", Shape(polygon(pts), fill=c))
+        elif k == 3:
+            pts = [(x - r * 1.5 + i * r * 0.5, y + (r * 0.3 if i % 2 else -r * 0.3)) for i in range(7)]
+            doc.add("Shapes", Shape(polygon(pts, closed=False), stroke=c, width=r * 0.2, join="miter", cap="butt"))
+        elif k == 4:
+            for i in range(4):
+                for j in range(4):
+                    doc.add("Shapes", Shape(circle(x + i * r * 0.45, y + j * r * 0.45, r * 0.08), fill=c))
+        else:
+            doc.add("Shapes", Shape(rect(x - r * 0.6, y - r * 0.15, r * 1.2, r * 0.3), fill=c))
+            doc.add("Shapes", Shape(rect(x - r * 0.15, y - r * 0.6, r * 0.3, r * 1.2), fill=c))
+        placed += 1
+
+
 def banner(rng, W, H, pal):
-    bg, main, acc = _pair(rng, pal)
+    if rng.random() < 0.3 and pal.colors:
+        bg, main, acc = _pair(rng, pal)
+    else:
+        bg, main, acc = rng.choice(SCHEMES)
     doc = Doc(W, H, bg)
     cs = get().copy_space
     cx, cy = {"left": (0.7, 0.5), "right": (0.3, 0.5), "top": (0.5, 0.64), "bottom": (0.5, 0.36)}.get(cs, (0.5, 0.5))
     cx, cy = cx * W, cy * H
+    s = min(W, H)
     head = rng.choice(HEAD)
     p = rng.choice(PCT)
     sub = rng.choice(SUB).format(p=p)
-    R = S(min(W, H) * rng.uniform(0.34, 0.42))
-    shape = rng.choice(["burst", "blob", "circle", "none"])
-    plate = acc
-    tcol = max([main, bg, "#FFFFFF", "#111111"], key=lambda c: contrast(c, plate)) if shape != "none" else main
-    if shape == "burst":
-        doc.add("Badge", Shape(_burst(cx, cy, R * 1.1, rng.choice([16, 20, 24]), 0.1), fill=plate))
-    elif shape == "blob":
-        doc.add("Badge", Shape(blob(rng, cx, cy, R * 1.05, n=9, wobble=var(0.16)), fill=plate))
-    elif shape == "circle":
-        doc.add("Badge", Shape(circle(cx, cy, R * 1.05), fill=plate))
-        doc.add("Badge", Shape(circle(cx, cy, R * 0.95), stroke=tcol, width=R * 0.012))
-    maxw = R * (1.6 if shape != "none" else 2.6)
-    slant = rng.choice([0, 0, 0.12])
-    hh = R * 0.42
-    shadow = shade(plate, -0.3) if shape != "none" else acc
-    if head.endswith(" SALE") and rng.random() < 0.7:   # small first line, big SALE
-        _lettering(doc, rng, head[:-5], cx, cy - hh * 1.2, hh * 0.5, maxw, tcol, None, 1.5, slant)
-        _lettering(doc, rng, "SALE", cx, cy - hh * 0.15, hh * 1.1, maxw, tcol, shadow, 1.8, slant)
-        sub_y = cy + hh * 0.95
-    else:
-        _lettering(doc, rng, head, cx, cy - hh * 0.35, hh, maxw, tcol, shadow, 1.8, slant)
-        sub_y = cy + hh * 0.75
-    _lettering(doc, rng, sub, cx, sub_y, hh * 0.38, maxw * 0.95, tcol, None, 1.3, slant)
-    cols = [c for c in pal.colors if contrast(c, bg) > 1.3] or [main, acc]
-    _deco(doc, rng, W, H, cols, (cx - R * 1.2, cy - R * 1.2, cx + R * 1.2, cy + R * 1.2))
+    word = "SALE" if head.endswith("SALE") else head
+    first = head[:-5] if head.endswith(" SALE") else ""
+    layout = rng.choice(["block3d", "ribbon", "panel", "burst"])
+    side = shade(acc, -0.25) if contrast(acc, bg) > 1.5 else shade(bg, -0.45)
+    maxw = (W if cs in ("none", "top", "bottom", "center") else W * 0.55) * 0.82
+    slant = rng.choice([0, 0, 0.1])
+    if layout == "block3d":
+        hh = s * 0.3
+        if first:
+            _lettering(doc, rng, first, cx, cy - hh * 0.95, hh * 0.3, maxw, main, None, 1.5, slant)
+        _extruded(doc, word, cx, cy - hh * 0.05, hh if word == "SALE" else hh * 0.6, maxw, main, side, hh * 0.09, slant=slant)
+        _ribbon(doc, cx, cy + hh * 0.9, min(maxw * 0.7, s * 0.9), hh * 0.32, acc, rng.uniform(-0.05, 0.05))
+        ink = max(["#FFFFFF", "#111111", main], key=lambda c: contrast(c, acc))
+        _lettering(doc, rng, sub, cx, cy + hh * 0.9, hh * 0.17, min(maxw * 0.65, s * 0.82), ink, None, 1.4, 0, layer="Ribbon text")
+        box = (cx - maxw / 2, cy - hh * 1.3, cx + maxw / 2, cy + hh * 1.3)
+    elif layout == "ribbon":
+        tilt = rng.uniform(-0.12, 0.12)
+        rw, rh = min(maxw * 0.9, s * 1.4), s * 0.26
+        _ribbon(doc, cx, cy, rw, rh, acc, tilt)
+        ink = max(["#FFFFFF", "#111111", main], key=lambda c: contrast(c, acc))
+        sh, w_, h_ = text(head, cx, cy, rh * 0.55, rw * 0.85, ink, 1.8, slant)
+        _add(doc, "Text", [Shape(x.path.rotate(tilt, cx, cy), x.fill, x.stroke, x.width, x.cap, x.join, x.evenodd) for x in sh])
+        _lettering(doc, rng, sub, cx, cy + rh * 1.35, rh * 0.32, rw * 0.8, main, None, 1.5, 0)
+        _lettering(doc, rng, rng.choice(["LIMITED TIME ONLY", "SHOP NOW", "THIS WEEK ONLY", "WHILE STOCKS LAST"]), cx, cy - rh * 1.1,
+                   rh * 0.2, rw * 0.7, main, None, 1.3, 0)
+        box = (cx - rw / 2 - rh, cy - rh * 1.5, cx + rw / 2 + rh, cy + rh * 1.8)
+    elif layout == "panel":
+        pw, ph = min(maxw, s * 1.25), s * 0.66
+        off = s * 0.02
+        doc.add("Panel", Shape(rounded_rect(cx - pw / 2 + off, cy - ph / 2 + off, pw, ph, s * 0.03), fill=side))
+        doc.add("Panel", Shape(rounded_rect(cx - pw / 2, cy - ph / 2, pw, ph, s * 0.03), fill=acc))
+        doc.add("Panel", Shape(rounded_rect(cx - pw / 2 + s * 0.02, cy - ph / 2 + s * 0.02, pw - s * 0.04, ph - s * 0.04, s * 0.02),
+                               stroke=max(["#FFFFFF", "#111111"], key=lambda c: contrast(c, acc)), width=s * 0.004))
+        ink = max(["#FFFFFF", "#111111", main], key=lambda c: contrast(c, acc))
+        _lettering(doc, rng, head, cx, cy - ph * 0.16, ph * 0.26, pw * 0.82, ink, shade(acc, -0.3), 1.8, slant)
+        _lettering(doc, rng, sub, cx, cy + ph * 0.2, ph * 0.12, pw * 0.75, ink, None, 1.4, 0)
+        box = (cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2)
+    else:                                                         # headline beside a big percent burst
+        R = s * 0.22
+        bx = cx + min(maxw * 0.32, s * 0.55)
+        tx = cx - min(maxw * 0.18, s * 0.3)
+        doc.add("Badge", Shape(_burst(bx + R * 0.06, cy + R * 0.08, R, 22, 0.12), fill=side))
+        doc.add("Badge", Shape(_burst(bx, cy, R, 22, 0.12), fill=acc))
+        ink = max(["#FFFFFF", "#111111", main], key=lambda c: contrast(c, acc))
+        _lettering(doc, rng, f"{p}%", bx, cy - R * 0.12, R * 0.5, R * 1.4, ink, None, 1.8, 0)
+        _lettering(doc, rng, "OFF", bx, cy + R * 0.42, R * 0.24, R * 1.0, ink, None, 1.5, 0)
+        if first:
+            _lettering(doc, rng, first, tx, cy - s * 0.17, s * 0.07, maxw * 0.5, main, None, 1.5, slant)
+        _extruded(doc, word, tx, cy + s * 0.02, s * 0.2 if word == "SALE" else s * 0.11, maxw * 0.55, main, side, s * 0.018, slant=slant)
+        box = (tx - maxw * 0.3, cy - s * 0.3, bx + R * 1.1, cy + s * 0.3)
+    cols = [c for c in [acc, main, side] + pal.colors if contrast(c, bg) > 1.3][:4] or [main, acc]
+    _geo_deco(doc, rng, W, H, cols, box)
     return doc, _info("banner", f"{head.title()} Banner", [head, sub], ["sale banner", "discount banner", "promo", "badge"],
                       ["retail", "store", "marketing", "advertising", "black friday", "price off", "special offer"], [main, acc], bg)
 
 
 def _sticker(doc, rng, cx, cy, r, plate, ink, words):
     kind = rng.choice(["burst", "circle", "ribbon", "roundrect", "scallop"])
+    outline = {"burst": _burst(cx, cy, r * 1.1, 20, 0.08), "scallop": _burst(cx, cy, r * 1.08, 36, 0.05), "circle": circle(cx, cy, r * 1.08),
+               "roundrect": rounded_rect(cx - r * 1.08, cy - r * 0.68, 2.16 * r, 1.36 * r, r * 0.3),
+               "ribbon": rounded_rect(cx - r * 1.35, cy - r * 0.5, 2.7 * r, r * 1.15, r * 0.2)}[kind]
+    doc.add("Sticker shadow", Shape(outline.translate(r * 0.05, r * 0.07), fill=shade(plate, -0.6)))
+    doc.add("Sticker border", Shape(outline, fill="#FFFFFF"))
     if kind == "burst":
         doc.add("Stickers", Shape(_burst(cx, cy, r, rng.choice([14, 18, 24]), 0.14), fill=plate))
     elif kind == "scallop":
@@ -167,15 +271,28 @@ def stickers(rng, W, H, pal):
                       ["retail", "label set", "starburst", "shopping", "marketing", "best price"], plates[:3], bg, kind="ornament")
 
 
-def _tag(doc, x, y, w, h, col, hole, ink, label, string_col):
-    n = h * 0.35
-    pts = [(x - w / 2 + n, y - h / 2), (x + w / 2, y - h / 2), (x + w / 2, y + h / 2), (x - w / 2 + n, y + h / 2), (x - w / 2, y)]
-    doc.add("String", Shape(smooth_closed([(x - w / 2 + n * 0.9, y), (x - w / 2 - h * 0.3, y - h * 0.55),
-                                           (x - w / 2 - h * 0.55, y - h * 0.35), (x - w / 2 - h * 0.25, y + h * 0.05)]),
-                            stroke=string_col, width=h * 0.025))
-    doc.add("Tags", Shape(polygon(pts), fill=col))
-    doc.add("Tags", Shape(circle(x - w / 2 + n * 0.9, y, h * 0.08), fill=hole))
-    _add(doc, "Text", text(label, x + n * 0.45, y, h * 0.42, w - n * 2.2, ink, 1.6)[0])
+def _tag(doc, x, y, w, h, col, hole, ink, label, string_col, tilt=0.0):
+    n = h * 0.38
+    rr = h * 0.12
+    body = Path().M(x - w / 2 + n, y - h / 2).L(x + w / 2 - rr, y - h / 2).C(x + w / 2, y - h / 2, x + w / 2, y - h / 2, x + w / 2, y - h / 2 + rr)
+    body.L(x + w / 2, y + h / 2 - rr).C(x + w / 2, y + h / 2, x + w / 2, y + h / 2, x + w / 2 - rr, y + h / 2).L(x - w / 2 + n, y + h / 2)
+    body.L(x - w / 2 + h * 0.04, y + h * 0.08).C(x - w / 2 - h * 0.02, y, x - w / 2 - h * 0.02, y, x - w / 2 + h * 0.04, y - h * 0.08).Z()
+    hx = x - w / 2 + n * 0.85
+    out = []
+    out.append(("String", Shape(Path().M(hx, y).C(hx - h * 0.4, y - h * 0.9, hx - h * 1.2, y - h * 0.4, hx - h * 1.5, y - h * 1.0),
+                                stroke=string_col, width=h * 0.03)))
+    out.append(("Tag shadow", Shape(body.translate(h * 0.04, h * 0.06), fill=shade(hole, -0.18))))
+    out.append(("Tags", Shape(body, fill=col)))
+    inner = Path().M(x - w / 2 + n * 1.05, y - h / 2 + h * 0.1).L(x + w / 2 - h * 0.1, y - h / 2 + h * 0.1).L(x + w / 2 - h * 0.1, y + h / 2 - h * 0.1)
+    inner.L(x - w / 2 + n * 1.05, y + h / 2 - h * 0.1).L(x - w / 2 + n * 0.4, y).Z()
+    out.append(("Tags", Shape(inner, stroke=mix(col, ink, 0.45), width=h * 0.018)))
+    out.append(("Tags", Shape(circle(hx, y, h * 0.11), fill=mix(col, "#FFFFFF", 0.55))))
+    out.append(("Tags", Shape(circle(hx, y, h * 0.065), fill=hole)))
+    for sh in text(label, x + n * 0.45, y, h * 0.4, w - n * 2.4, ink, 1.6)[0]:
+        out.append(("Text", sh))
+    out.append(("String", Shape(Path().M(hx, y).C(hx - h * 0.1, y - h * 0.05, hx - h * 0.2, y + h * 0.05, hx - h * 0.28, y), stroke=string_col, width=h * 0.03)))
+    for layer, sh in out:
+        doc.add(layer, Shape(sh.path.rotate(tilt, x, y), sh.fill, sh.stroke, sh.width, sh.cap, sh.join, sh.evenodd))
 
 
 def tags(rng, W, H, pal):
@@ -196,7 +313,8 @@ def tags(rng, W, H, pal):
         labels.append(lab)
         plate = plates[i % len(plates)]
         ink = max(["#FFFFFF", "#111111", bg], key=lambda c: contrast(c, plate))
-        _tag(doc, m + (i % cols + 0.55) * cw, m + (i // cols + 0.5) * ch, w, h, plate, bg, ink, lab, shade(bg, -0.35))
+        _tag(doc, m + (i % cols + 0.58) * cw, m + (i // cols + 0.55) * ch, w, h, plate, bg, ink, lab, shade(bg, -0.35),
+             rng.uniform(-0.12, 0.12))
     return doc, _info("tags", "Price Tags Set", labels, ["price tags", "sale labels", "discount tags", "shopping tags"],
                       ["retail", "store", "label", "coupon", "price", "shopping"], plates[:3], bg, kind="ornament")
 

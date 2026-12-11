@@ -2,7 +2,7 @@
 and a leafy eco frame. Flat colors only."""
 import math
 
-from .core import Doc, Shape, polygon, rect, rounded_rect, circle, ellipse, smooth_closed, smooth_open, shade, mix, contrast, luminance, smooth_area
+from .core import Doc, Shape, Path, polygon, rect, rounded_rect, circle, ellipse, smooth_closed, smooth_open, shade, mix, contrast, luminance, smooth_area
 from .params import S, count, spacing, blocked, get
 from .worldmask import land
 
@@ -46,73 +46,136 @@ def _leaf_vein(x, y, L, a):
     return smooth_open([(x, y), (x + math.cos(a) * L * 0.5, y + math.sin(a) * L * 0.5), (x + math.cos(a) * L * 0.9, y + math.sin(a) * L * 0.9)])
 
 
-def _turbine(doc, x, gy, h, col, rot):
-    doc.add("Turbines", Shape(polygon([(x - h * 0.025, gy), (x - h * 0.012, gy - h), (x + h * 0.012, gy - h), (x + h * 0.025, gy)]), fill=col))
+def _turbine(doc, x, gy, h, col, rot, layer="Turbines"):
+    """A wind turbine: tapered tower, nacelle, hub and three long slender blades."""
+    sh = shade(col, -0.12)
+    doc.add(layer, Shape(polygon([(x - h * 0.028, gy), (x - h * 0.011, gy - h), (x + h * 0.011, gy - h), (x + h * 0.028, gy)]), fill=col))
+    doc.add(layer, Shape(polygon([(x + h * 0.004, gy), (x + h * 0.004, gy - h), (x + h * 0.011, gy - h), (x + h * 0.028, gy)]), fill=sh))
     hx, hy = x, gy - h
+    doc.add(layer, Shape(rounded_rect(hx - h * 0.03, hy - h * 0.022, h * 0.085, h * 0.044, h * 0.02), fill=col))
     for k in range(3):
         a = rot + k * math.tau / 3
         ca, sa = math.cos(a), math.sin(a)
-        T = lambda u, v: (hx + (u * ca - v * sa) * h, hy + (u * sa + v * ca) * h)
-        doc.add("Turbines", Shape(smooth_closed([T(0.03, -0.02), T(0.2, -0.045), T(0.5, -0.02), T(0.5, 0.0), T(0.03, 0.02)], tension=0.5), fill=col))
-    doc.add("Turbines", Shape(circle(hx, hy, h * 0.035), fill=shade(col, -0.15)))
+        T = lambda u, v: (hx + (u * ca - v * sa) * h, hy + (u * sa + v * ca) * h)       # noqa: E731
+        blade = Path().M(*T(0.02, -0.012)).C(*T(0.12, -0.04), *T(0.35, -0.026), *T(0.62, -0.004))
+        blade.C(*T(0.63, 0.0), *T(0.63, 0.004), *T(0.62, 0.006)).C(*T(0.35, 0.012), *T(0.12, 0.016), *T(0.02, 0.012)).Z()
+        doc.add(layer, Shape(blade, fill=col))
+        doc.add(layer, Shape(Path().M(*T(0.03, 0.004)).C(*T(0.2, 0.012), *T(0.4, 0.008), *T(0.6, 0.004)).L(*T(0.6, 0.006))
+                             .C(*T(0.4, 0.012), *T(0.2, 0.016), *T(0.03, 0.012)).Z(), fill=sh))
+    doc.add(layer, Shape(circle(hx, hy, h * 0.03), fill=col))
+    doc.add(layer, Shape(circle(hx, hy, h * 0.014), fill=sh))
 
 
-def _solar(doc, x, gy, w, frame, cell):
-    h = w * 0.45
-    tl, tr = (x - w / 2 + w * 0.12, gy - h * 1.35), (x + w / 2 + w * 0.12, gy - h * 1.35)
-    bl, br = (x - w / 2, gy - h * 0.55), (x + w / 2, gy - h * 0.55)
-    doc.add("Solar", Shape(polygon([(x - w * 0.02, gy), (x - w * 0.02, gy - h * 0.8), (x + w * 0.02, gy - h * 0.8), (x + w * 0.02, gy)]), fill=frame))
-    doc.add("Solar", Shape(polygon([bl, br, tr, tl]), fill=frame))
-    m = 0.04
-    for i in range(4):
-        for j in range(2):
-            u0, u1 = i / 4 + m / 4, (i + 1) / 4 - m / 4
-            v0, v1 = j / 2 + m / 2, (j + 1) / 2 - m / 2
-            P = lambda u, v: (bl[0] + (br[0] - bl[0]) * u + (tl[0] - bl[0]) * v, bl[1] + (tl[1] - bl[1]) * v)
-            doc.add("Solar", Shape(polygon([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]), fill=cell))
+def _solar(doc, x, gy, w, frame, cell, layer="Solar"):
+    """A tilted solar panel on two legs, cells in a grid with a light glint."""
+    h = w * 0.42
+    tl, tr = (x - w / 2 + w * 0.14, gy - h * 1.45), (x + w / 2 + w * 0.14, gy - h * 1.45)
+    bl, br = (x - w / 2, gy - h * 0.6), (x + w / 2, gy - h * 0.6)
+    for lx in (x - w * 0.3, x + w * 0.3):
+        doc.add(layer, Shape(rect(lx - w * 0.012, gy - h * 1.05, w * 0.024, h * 1.05), fill=shade(frame, -0.25)))
+    doc.add(layer, Shape(polygon([(bl[0], bl[1] + h * 0.06), (br[0], br[1] + h * 0.06), br, bl]), fill=shade(frame, -0.2)))
+    doc.add(layer, Shape(polygon([bl, br, tr, tl]), fill=frame))
+    P = lambda u, v: (bl[0] + (br[0] - bl[0]) * u + (tl[0] - bl[0]) * v, bl[1] + (tl[1] - bl[1]) * v)     # noqa: E731
+    nu, nv = 6, 3
+    m = 0.06
+    for i in range(nu):
+        for j in range(nv):
+            u0, u1 = (i + m) / nu, (i + 1 - m) / nu
+            v0, v1 = (j + m) / nv, (j + 1 - m) / nv
+            c = mix(cell, "#FFFFFF", 0.18) if (i + (nv - 1 - j)) in (1, 2) else cell
+            doc.add(layer, Shape(polygon([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]), fill=c))
+
+
+def _pylon(doc, x, gy, h, col, layer="Pylons"):
+    w = h * 0.22
+    for a, b in (((x - w / 2, gy), (x - w * 0.08, gy - h)), ((x + w / 2, gy), (x + w * 0.08, gy - h))):
+        doc.add(layer, Shape(Path().M(*a).L(*b), stroke=col, width=h * 0.02))
+    for k in range(5):
+        t0, t1 = k / 5, (k + 1) / 5
+        xa, xb = x - w / 2 + (w / 2 - w * 0.08) * t0, x - w / 2 + (w / 2 - w * 0.08) * t1
+        ya, yb = gy - h * t0, gy - h * t1
+        doc.add(layer, Shape(Path().M(xa, ya).L(2 * x - xb, yb).M(2 * x - xa, ya).L(xb, yb), stroke=col, width=h * 0.01))
+    for f, arm in ((0.85, 0.35), (0.65, 0.28)):
+        doc.add(layer, Shape(Path().M(x - h * arm, gy - h * f).L(x + h * arm, gy - h * f), stroke=col, width=h * 0.018))
+    return [(x - h * 0.35, gy - h * 0.85), (x + h * 0.35, gy - h * 0.85), (x - h * 0.28, gy - h * 0.65), (x + h * 0.28, gy - h * 0.65)]
 
 
 def energy(rng, W, H, pal):
-    sky = rng.choice(["#DFF3FF", "#E8F6E9", "#FFF6DD", "#EAF2FF"])
-    doc = Doc(W, H, sky)
+    tod = rng.choice(["day", "day", "golden", "dawn"])
+    sky0, sky1 = {"day": ("#BDE3F7", "#EFF8FD"), "golden": ("#F9C98A", "#FDF0D8"), "dawn": ("#C9B8E8", "#FCE3D6")}[tod]
+    doc = Doc(W, H, sky1)
+    for k in range(24):                                          # sky gradient
+        y0 = H * 0.7 * k / 24
+        doc.add("Sky", Shape(rect(0, y0, W, H * 0.7 / 24 + 2), fill=mix(sky0, sky1, k / 23)))
     greens = _greens(rng, pal)
     cs = get().copy_space
-    sun = (W * (0.15 if cs != "left" else 0.85), H * 0.2)
+    s = min(W, H)
+    sun = (W * (rng.uniform(0.1, 0.25) if cs != "left" else rng.uniform(0.75, 0.9)), H * rng.uniform(0.14, 0.26))
     if not blocked(*sun, W, H):
-        doc.add("Sky", Shape(circle(*sun, H * 0.08), fill="#FFD54F"))
-        for k in range(12):
-            a = k * math.tau / 12
-            doc.add("Sky", Shape(polygon([(sun[0] + math.cos(a) * H * 0.1, sun[1] + math.sin(a) * H * 0.1),
-                                          (sun[0] + math.cos(a) * H * 0.13, sun[1] + math.sin(a) * H * 0.13)], closed=False),
-                                 stroke="#FFD54F", width=H * 0.008, cap="round"))
-    layers = 3
+        sc = "#FFE082" if tod == "day" else "#FFD08A"
+        local = mix(sky0, sky1, min(1.0, sun[1] / (H * 0.7)))
+        for k in range(10, 0, -1):
+            doc.add("Sky", Shape(circle(*sun, s * (0.06 + 0.012 * k)), fill=mix(local, sc, 0.45 * (1 - k / 10) ** 2)))
+        doc.add("Sky", Shape(circle(*sun, s * 0.07), fill=sc))
+    for _ in range(rng.randint(2, 4)):                           # clouds
+        cx, cy = rng.uniform(0.1, 0.9) * W, rng.uniform(0.08, 0.3) * H
+        r = s * rng.uniform(0.03, 0.05)
+        for dx, dy, k in ((-1.2, 0.2, 0.75), (1.2, 0.2, 0.7), (0, -0.15, 1.0), (0.6, 0.3, 0.7), (-0.6, 0.3, 0.7)):
+            doc.add("Clouds", Shape(circle(cx + dx * r, cy + dy * r, r * k), fill="#FFFFFF"))
+        doc.add("Clouds", Shape(rect(cx - r * 1.9, cy + r * 0.2, r * 3.8, r * 0.5), fill="#FFFFFF"))
+    layers = 4
+    hills = []
     for k in range(layers):
-        gy = H * (0.6 + 0.12 * k)
-        amp = H * (0.06 - 0.012 * k)
+        gy = H * (0.52 + 0.11 * k)
+        amp = H * (0.05 - 0.008 * k)
         ph = rng.uniform(0, 6)
-        pts = [(x, gy - amp * math.sin(x / W * math.pi * (1.2 + k * 0.4) + ph)) for x in [W * i / 20 for i in range(21)]]
-        col = mix(greens[k % len(greens)], sky, 0.45 - 0.18 * k)
-        doc.add(f"Hills {k}", Shape(smooth_area([(-5, pts[0][1])] + pts + [(W + 5, pts[-1][1])], [(W + 5, H + 5), (-5, H + 5)]), fill=col))
-        if k == 0:
-            placed = []
-            for _ in range(count(rng.randint(3, 6), 1, 20) * 6):
-                if len(placed) >= count(rng.randint(3, 5), 1, 20):
+        fr = 1.0 + k * 0.45
+        hills.append((gy, amp, ph, fr))
+    turb_white = "#FFFFFF"
+    for k, (gy, amp, ph, fr) in enumerate(hills):
+        yf = lambda x, gy=gy, amp=amp, ph=ph, fr=fr: gy - amp * math.sin(x / W * math.pi * fr + ph)      # noqa: E731
+        if k in (0, 1):                                          # turbines stand on the far hills, smaller further back
+            n = count(rng.randint(3, 5) if k == 0 else rng.randint(2, 3), 0, 20)
+            xs = []
+            for _ in range(n * 8):
+                if len(xs) >= n:
                     break
-                x = rng.uniform(0.05, 0.95) * W
-                if blocked(x, gy - H * 0.2, W, H) or abs(x - sun[0]) < W * 0.12 or any(abs(x - q) < W * 0.12 for q in placed):
+                x = rng.uniform(0.04, 0.96) * W
+                if blocked(x, yf(x) - H * 0.2, W, H) or abs(x - sun[0]) < W * 0.08 or any(abs(x - q) < W * 0.13 for q in xs):
                     continue
-                placed.append(x)
-                yy = gy - amp * math.sin(x / W * math.pi * 1.2 + ph)
-                _turbine(doc, x, yy + H * 0.01, H * rng.uniform(0.28, 0.4), "#FFFFFF", rng.uniform(0, math.tau))
-        if k == 1:
-            for _ in range(count(rng.randint(2, 5), 0, 20)):
-                x = rng.uniform(0.05, 0.95) * W
-                if blocked(x, gy, W, H):
-                    continue
-                yy = gy - amp * math.sin(x / W * math.pi * 1.6 + ph)
-                _solar(doc, x, yy + H * 0.02, W * 0.11, "#B0BEC5", "#1E88E5")
+                xs.append(x)
+            for x in xs:
+                hh = H * (rng.uniform(0.15, 0.2) if k == 0 else rng.uniform(0.23, 0.3))
+                _turbine(doc, x, yf(x) + H * 0.01, hh, mix(turb_white, sky0, 0.25 if k == 0 else 0.0), rng.uniform(0, math.tau),
+                         layer=f"Turbines {k}")
+        pts = [(x, yf(x)) for x in [W * i / 30 for i in range(31)]]
+        col = mix(greens[k % len(greens)], sky0, 0.5 - 0.15 * k)
+        doc.add(f"Hills {k}", Shape(smooth_area([(-5, pts[0][1])] + pts + [(W + 5, pts[-1][1])], [(W + 5, H + 5), (-5, H + 5)]), fill=col))
+        if k == 1 and rng.random() < 0.6:                        # power line across the middle hill
+            px = [W * 0.15, W * 0.5, W * 0.85]
+            tops = [_pylon(doc, x, yf(x) + H * 0.01, H * 0.16, mix("#78909C", sky0, 0.3), layer="Pylons") for x in px]
+            for a, b in zip(tops, tops[1:]):
+                for i in range(2):
+                    (x0, y0), (x1, y1) = a[1 + i * 2] if False else a[i * 2 + 1], b[i * 2]
+                    doc.add("Pylons", Shape(Path().M(x0, y0).C(x0 + (x1 - x0) * 0.3, y0 + H * 0.03, x0 + (x1 - x0) * 0.7, y1 + H * 0.03, x1, y1),
+                                            stroke=mix("#546E7A", sky0, 0.3), width=s * 0.0012))
+        if k == 2:                                               # solar field in rows
+            rows = rng.randint(2, 3)
+            x0 = rng.uniform(0.05, 0.35) * W
+            ncol = rng.randint(4, 7)
+            for r in range(rows):
+                w = W * (0.055 + 0.01 * r)
+                for i in range(ncol):
+                    x = x0 + i * w * 1.2 + r * w * 0.3
+                    if x > W * 0.97 or blocked(x, yf(x), W, H):
+                        continue
+                    _solar(doc, x, yf(x) + H * (0.03 + 0.07 * r), w, "#CFD8DC", rng.choice(["#1E5AA8", "#1F4E99", "#2563EB"]), layer=f"Solar {r}")
+    for _ in range(rng.randint(3, 6)):                           # birds
+        bx, by, bs = rng.uniform(0.2, 0.8) * W, rng.uniform(0.1, 0.3) * H, s * rng.uniform(0.008, 0.014)
+        doc.add("Birds", Shape(Path().M(bx - bs, by).C(bx - bs * 0.5, by - bs * 0.6, bx - bs * 0.2, by - bs * 0.4, bx, by)
+                               .C(bx + bs * 0.2, by - bs * 0.4, bx + bs * 0.5, by - bs * 0.6, bx + bs, by), stroke="#455A64", width=bs * 0.18))
     return doc, _info("energy", "Renewable Energy Landscape", ["wind turbines", "solar panels", "renewable energy", "green hills", "clean power"],
-                      ["electricity", "alternative energy", "eco friendly", "climate", "landscape", "power plant"], greens[:2], sky)
+                      ["electricity", "alternative energy", "eco friendly", "climate", "landscape", "power plant"], greens[:2], sky0)
 
 
 def planet(rng, W, H, pal):

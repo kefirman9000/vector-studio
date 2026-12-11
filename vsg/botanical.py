@@ -5,6 +5,7 @@ import math
 from .core import Doc, Shape, Path, polygon, circle, ellipse, smooth_closed, smooth_open, shade, mix, contrast, luminance
 from .params import S, count, blocked, get
 from .eco import leaf
+from . import botan as B
 
 STYLES = {
     "branches": "Line art leafy branches",
@@ -53,32 +54,85 @@ def branch(doc, rng, x, y, L, a, col, lw, filled=None, layer="Branches", style=N
     doc.add(layer, Shape(leaf(*tip, L * 0.12, a + bend, 0.4), fill=filled, stroke=None if filled else col, width=0 if filled else lw))
 
 
+def _line_sprig(doc, rng, x, y, L, a, ink, lw, kind, layer="Branches"):
+    """Line-art sprig: a curving stem with outlined leaves, each with a midrib (and side veins on big leaves)."""
+    curve = rng.uniform(0.25, 0.6) * rng.choice([-1, 1])
+    pts = B._curve(x, y, L, a, curve, n=16)
+    doc.add(layer, Shape(smooth_open(pts), stroke=ink, width=lw, cap="round"))
+    pen = lambda p_, fill=None, stroke=None, width=0: doc.add(layer, Shape(p_, fill=fill, stroke=stroke, width=width))    # noqa: E731
+    n = len(pts) - 1
+    nl = {"olive": 11, "willow": 13, "round": 9, "fern": 15}[kind]
+    for k in range(nl):
+        t = 0.12 + 0.82 * k / (nl - 1)
+        i = min(n - 1, int(t * n))
+        px, py = pts[i]
+        ta = B._tangent(pts, i)
+        side = 1 if k % 2 else -1
+        if kind == "round":
+            r = L * 0.075 * (1 - 0.4 * t)
+            for sd in (-1, 1):
+                la = ta + sd * 1.2
+                cx, cy = px + math.cos(la) * r, py + math.sin(la) * r
+                pen(ellipse(cx, cy, r, r * 0.82, la), stroke=ink, width=lw)
+                pen(Path().M(px, py).L(cx + math.cos(la) * r * 0.5, cy + math.sin(la) * r * 0.5), stroke=ink, width=lw * 0.6)
+            continue
+        ln = L * {"olive": 0.2, "willow": 0.26, "fern": 0.12}[kind] * (1 - 0.45 * t)
+        wd = ln * {"olive": 0.3, "willow": 0.18, "fern": 0.28}[kind]
+        for sd in ((side,) if kind != "fern" else (-1, 1)):
+            la = ta + sd * (0.7 if kind != "fern" else 1.05)
+            p_, T = B.leaf_path(px, py, ln, wd, la, bend=sd * 0.4)
+            pen(p_, stroke=ink, width=lw)
+            pen(smooth_open([T(ln * 0.05, 0), T(ln * 0.5, 0), T(ln * 0.85, 0)]), stroke=ink, width=lw * 0.6)
+            if kind == "olive" and ln > L * 0.12:
+                for v in (0.35, 0.6):
+                    pen(Path().M(*T(ln * v, 0)).L(*T(ln * (v + 0.12), wd * 0.32 * sd)), stroke=ink, width=lw * 0.45)
+    tx, ty = pts[-1]
+    if kind != "round":
+        p_, T = B.leaf_path(tx, ty, L * 0.1, L * 0.03, B._tangent(pts, n))
+        pen(p_, stroke=ink, width=lw)
+
+
 def branches(rng, W, H, pal):
     bg, ink = _soft(rng)
     doc = Doc(W, H, bg)
     M = min(W, H)
-    lw = M * 0.0028
-    filled = rng.random() < 0.35
-    fills = [mix(ink, bg, t) for t in (0.0, 0.25, 0.45)]
-    mode = rng.choice(["corners", "scatter", "sides"])
+    lw = M * 0.0024
+    filled = rng.random() < 0.4
+    greens = [mix(ink, bg, t) for t in (0.0, 0.2, 0.38)]
+    mode = rng.choice(["corners", "corners", "scatter", "sides"])
     spots = []
     if mode == "corners":
-        for cx, cy, a in ((0, 0, 0.6), (W, H, math.pi + 0.6), (W, 0, math.pi - 0.6), (0, H, -0.6)):
-            if rng.random() < 0.75:
-                for k in range(rng.randint(1, 2)):
-                    spots.append((cx, cy, a + (k - 0.5) * 0.7 + rng.uniform(-0.15, 0.15), M * rng.uniform(0.38, 0.55)))
+        corners = [(0, 0, 0.75), (W, H, math.pi + 0.75), (W, 0, math.pi - 0.75), (0, H, -0.75)]
+        use = corners[:2] if rng.random() < 0.5 else corners[2:]
+        if rng.random() < 0.35:
+            use = corners
+        for cx, cy, a in use:
+            for k in range(rng.randint(3, 5)):
+                spots.append((cx, cy, a + (k - 2) * 0.32 + rng.uniform(-0.1, 0.1), M * rng.uniform(0.45, 0.7)))
     elif mode == "sides":
-        for k in range(count(10, 3, 40)):
+        for k in range(count(14, 3, 40)):
             side = rng.choice([0, 1])
-            spots.append((0 if side == 0 else W, rng.uniform(0, H), (0 if side == 0 else math.pi) + rng.uniform(-0.6, 0.6), M * rng.uniform(0.3, 0.5)))
+            spots.append((0 if side == 0 else W, rng.uniform(0, H), (0 if side == 0 else math.pi) + rng.uniform(-0.7, 0.7), M * rng.uniform(0.35, 0.55)))
     else:
-        for k in range(count(9, 3, 60)):
+        for k in range(count(12, 3, 60)):
             x, y = rng.uniform(0, W), rng.uniform(0, H)
             if blocked(x, y, W, H, M * 0.1):
                 continue
-            spots.append((x, y, rng.uniform(0, math.tau), M * rng.uniform(0.2, 0.32)))
-    for (x, y, a, L) in spots:
-        branch(doc, rng, x, y, L, a, ink, lw, rng.choice(fills) if filled else None)
+            spots.append((x, y, rng.uniform(0, math.tau), M * rng.uniform(0.25, 0.4)))
+    kinds = rng.sample(["olive", "willow", "round", "fern"] if filled else ["olive", "willow", "fern"], 2)
+    for i, (x, y, a, L) in enumerate(spots):
+        kind = kinds[i % 2]
+        if filled:
+            pen = lambda p_, fill=None, stroke=None, width=0, **kw: doc.add("Branches", Shape(p_, fill=fill, stroke=stroke, width=width))   # noqa: E731
+            if kind == "round":
+                B.eucalyptus(pen, x, y, L, a, greens, rng)
+            elif kind == "fern":
+                B.fern(pen, x, y, L, a, greens[0], rng)
+            else:
+                B.sprig(pen, x, y, L, a, greens, rng, leaves=11 if kind == "olive" else 13, size=0.2 if kind == "olive" else 0.25,
+                        spread=0.6, curve=0.5)
+        else:
+            _line_sprig(doc, rng, x, y, L, a, ink, lw, kind)
     return doc, _info("branches", "Botanical Line Art Branches", ["line art", "leafy branches", "eucalyptus", "olive branch", "hand drawn leaves"],
                       ["minimalist", "wedding", "greenery", "boho", "invitation", "organic"], [ink], bg)
 
@@ -178,37 +232,63 @@ def monstera(rng, W, H, pal):
 
 def wildflowers(rng, W, H, pal):
     bg, ink = _soft(rng)
-    cols = [c for c in pal.colors if contrast(c, bg) > 1.4] or ["#E57373", "#FFB74D", "#BA68C8"]
+    sets = [["#E57373", "#FFB74D", "#BA68C8", "#F8F1E7"], ["#E76F51", "#F4A261", "#E9C46A", "#FFFFFF"], ["#9B5DE5", "#F15BB5", "#FEE440", "#FFFFFF"],
+            ["#D62828", "#F77F00", "#FCBF49", "#EAE2B7"], ["#B5838D", "#E5989B", "#FFB4A2", "#6D6875"], ["#3A86FF", "#FFBE0B", "#FB5607", "#FFFFFF"]]
+    cols = rng.choice(sets)
+    if pal.colors and rng.random() < 0.3:
+        cols = [c for c in pal.colors if contrast(c, bg) > 1.3][:4] or cols
     doc = Doc(W, H, bg)
-    base = H * (0.98 if get().copy_space != "bottom" else 0.6)
-    lw = min(W, H) * 0.0028
-    n = count(int(W / (min(W, H) * 0.05)), 6, 300)
-    for i in range(n):
-        x = W * (i + rng.uniform(0, 1)) / n
-        h = H * rng.uniform(0.18, 0.42)
-        lean = rng.uniform(-0.1, 0.1) * h
-        top = (x + lean, base - h)
-        doc.add("Stems", Shape(smooth_open([(x, base), (x + lean * 0.3, base - h * 0.5), top]), stroke=ink, width=lw, cap="round"))
-        if rng.random() < 0.5:
-            doc.add("Stems", Shape(leaf(x + lean * 0.2, base - h * 0.35, h * 0.2, -math.pi / 2 + rng.choice([-0.8, 0.8]), 0.35), fill=mix(ink, bg, 0.2)))
-        kind = rng.random()
-        col = rng.choice(cols)
-        r = min(W, H) * rng.uniform(0.018, 0.03)
-        if kind < 0.4:     # daisy
-            for k in range(8):
-                doc.add("Flowers", Shape(leaf(*top, r * 1.6, k * math.pi / 4, 0.35), fill=col))
-            doc.add("Flowers", Shape(circle(*top, r * 0.45), fill="#FFD54F"))
-        elif kind < 0.65:  # tulip
-            doc.add("Flowers", Shape(smooth_closed([(top[0] - r, top[1] - r * 1.3), (top[0] - r * 0.3, top[1] - r * 0.6), (top[0], top[1] - r * 1.4),
-                                                    (top[0] + r * 0.3, top[1] - r * 0.6), (top[0] + r, top[1] - r * 1.3), (top[0] + r * 0.8, top[1]),
-                                                    (top[0], top[1] + r * 0.3), (top[0] - r * 0.8, top[1])], tension=0.6), fill=col))
-        elif kind < 0.85:  # lavender
-            for k in range(6):
-                for sgn in (-1, 1):
-                    doc.add("Flowers", Shape(ellipse(top[0] + sgn * r * 0.25, top[1] + k * r * 0.45, r * 0.25, r * 0.35), fill=col))
-        else:              # berry sprig
-            for k in range(4):
-                doc.add("Flowers", Shape(circle(top[0] + rng.uniform(-1, 1) * r, top[1] + rng.uniform(-1, 1) * r, r * 0.35), fill=col))
+    M = min(W, H)
+    base = H * (1.02 if get().copy_space != "bottom" else 0.62)
+    greens = [mix(ink, "#6A8F4E", 0.5), mix(ink, "#88A76B", 0.4), mix(ink, bg, 0.25)]
+    pen_for = lambda layer: (lambda p_, fill=None, stroke=None, width=0, **kw: doc.add(layer, Shape(p_, fill=fill, stroke=stroke, width=width)))  # noqa: E731
+    for depth in (0, 1):                                     # a paler back row, then the front row
+        pen = pen_for(f"Meadow {depth}")
+        fade = 0.45 if depth == 0 else 0.0
+        n = count(int(W / (M * (0.035 if depth == 0 else 0.045))), 6, 400)
+        for i in range(n):
+            x = W * (i + rng.uniform(0, 1)) / n
+            h = H * rng.uniform(0.25, 0.5) * (0.85 if depth == 0 else 1.0)
+            lean = rng.uniform(-0.12, 0.12) * h
+            top = (x + lean, base - h)
+            stem = mix(greens[0], bg, fade)
+            pen(smooth_open([(x, base), (x + lean * 0.3, base - h * 0.5), top]), stroke=stem, width=M * 0.0028)
+            for _ in range(rng.randint(0, 2)):
+                ty = base - h * rng.uniform(0.15, 0.6)
+                B.leaf(pen, x + lean * (base - ty) / h * 0.4, ty, h * rng.uniform(0.14, 0.22), h * 0.05, -math.pi / 2 + rng.choice([-0.9, 0.9]),
+                       mix(rng.choice(greens), bg, fade), rib=False)
+            kind = rng.random()
+            col = mix(rng.choice(cols[:3]), bg, fade)
+            r = M * rng.uniform(0.02, 0.034)
+            if kind < 0.28:
+                B.daisy(pen, *top, r * 1.3, mix(cols[3], bg, fade), mix("#F4C542", bg, fade), rng)
+            elif kind < 0.46:                                # poppy / cosmos: wide rounded petals
+                a0 = rng.uniform(0, math.tau)
+                for k in range(5):
+                    a = a0 + k * math.tau / 5
+                    pen(circle(top[0] + math.cos(a) * r * 0.6, top[1] + math.sin(a) * r * 0.6, r * 0.62), fill=col)
+                pen(circle(*top, r * 0.3), fill=mix(shade(col, -0.5), bg, fade))
+            elif kind < 0.62:                                # tulip
+                pen(smooth_closed([(top[0] - r, top[1] - r * 1.3), (top[0] - r * 0.3, top[1] - r * 0.6), (top[0], top[1] - r * 1.4),
+                                   (top[0] + r * 0.3, top[1] - r * 0.6), (top[0] + r, top[1] - r * 1.3), (top[0] + r * 0.8, top[1]),
+                                   (top[0], top[1] + r * 0.3), (top[0] - r * 0.8, top[1])], tension=0.6), fill=col)
+            elif kind < 0.78:                                # lavender spike
+                for k in range(7):
+                    for sgn in (-1, 1):
+                        pen(ellipse(top[0] + sgn * r * 0.26, top[1] + k * r * 0.4, r * 0.3, r * 0.4, sgn * 0.5), fill=shade(col, -0.08 * sgn))
+            elif kind < 0.9:                                 # grass seed head
+                for k in range(6):
+                    pen(ellipse(top[0] + (r * 0.12 if k % 2 else -r * 0.12), top[1] + k * r * 0.35, r * 0.14, r * 0.28, 0.4 * (1 if k % 2 else -1)),
+                        fill=mix("#D4B26A", bg, fade))
+            else:                                            # baby's breath
+                B.filler(pen, x + lean * 0.6, base - h * 0.75, h * 0.3, -math.pi / 2, mix("#FFFFFF", bg, fade * 0.5), stem, rng, n=5)
+        for _ in range(count(int(W / (M * 0.012)), 10, 800)):  # grass blades along the base
+            x = rng.uniform(0, W)
+            gh = H * rng.uniform(0.05, 0.14)
+            lean = rng.uniform(-0.3, 0.3) * gh
+            pen(Path().M(x - M * 0.004, base).C(x, base - gh * 0.5, x + lean * 0.5, base - gh * 0.8, x + lean, base - gh)
+                .C(x + lean * 0.4, base - gh * 0.7, x + M * 0.002, base - gh * 0.4, x + M * 0.004, base).Z(),
+                fill=mix(rng.choice(greens), bg, fade))
     return doc, _info("wildflowers", "Wildflower Meadow Border", ["wildflowers", "flower border", "meadow", "daisies", "tulips"],
                       ["spring", "summer", "garden", "floral banner", "copy space", "hand drawn"], cols[:3], bg)
 

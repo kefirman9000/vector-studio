@@ -195,7 +195,76 @@ GENERATORS = {"balls": balls, "fitness": fitness, "track": track}
 
 from . import iso as _iso      # noqa: E402  (loads iso2 through iso, avoiding a circular import)
 _i2 = _iso._i2
-GENERATORS["track"] = lambda rng, W, H, pal: _i2.track(rng, W, H, pal, "track")
+def track_lanes(rng, W, H, pal):
+    """A close, low view down the running lanes: tartan surface, white lines, big lane numbers and a start line,
+    in perspective, optionally curving into the bend."""
+    from .lettering import text
+    tartan = rng.choice(["#C2412D", "#B93A2B", "#D0532F", "#1F5FA8", "#2F7D4F", "#7A3E9D", "#C2412D"])
+    doc = Doc(W, H, tartan)
+    lanes = rng.choice([6, 8, 8, 9])
+    lw_ = 1.22
+    f = W * rng.uniform(0.5, 0.75)
+    camh = rng.uniform(2.2, 3.4)
+    horizon = H * rng.uniform(-0.35, 0.08)                   # often above the frame, so the track fills the picture
+    camx = lanes * lw_ * rng.uniform(0.3, 0.7)
+    bend = rng.choice([0.0, 0.0, rng.uniform(0.004, 0.012) * rng.choice([-1, 1])])
+    tilt = rng.uniform(-0.25, 0.25)
+
+    def Pj(x, z):
+        x = x + bend * z * z
+        sx = W / 2 + (x - camx) * f / z
+        sy = horizon + camh * f / z
+        # turn the view a little so lanes run diagonally
+        cx, cy = W / 2, H / 2
+        return cx + (sx - cx) * math.cos(tilt) - (sy - cy) * math.sin(tilt), cy + (sx - cx) * math.sin(tilt) + (sy - cy) * math.cos(tilt)
+
+    z0, z1 = 0.6, 60.0
+    zs = [z0 * (z1 / z0) ** (i / 60) for i in range(61)]
+    shade_l = shade(tartan, -0.06)
+    for k in range(lanes):                                   # alternate lane tint a touch
+        if k % 2:
+            pts = [Pj(k * lw_, z) for z in zs] + [Pj((k + 1) * lw_, z) for z in zs[::-1]]
+            doc.add("Lanes", Shape(polygon(pts), fill=shade_l))
+    edge = rng.choice(["#2E7D32", "#43A047", "#9E9E9E"])
+    for side in (-1, 1):                                     # infield/outfield beyond the lanes
+        xa = -40 if side < 0 else lanes * lw_
+        xb = 0 if side < 0 else lanes * lw_ + 40
+        pts = [Pj(xa, z) for z in zs] + [Pj(xb, z) for z in zs[::-1]]
+        doc.add("Field", Shape(polygon(pts), fill=edge if side < 0 else shade(tartan, -0.15)))
+    w = 0.05
+    for k in range(lanes + 1):
+        x = k * lw_
+        pts = [Pj(x - w, z) for z in zs] + [Pj(x + w, z) for z in zs[::-1]]
+        doc.add("Lines", Shape(polygon(pts), fill="#FFFFFF"))
+    zstart = rng.uniform(4.5, 7.0)
+    for dz in (0.0,):                                        # start line and staggered marks
+        pts = [Pj(0, zstart), Pj(lanes * lw_, zstart), Pj(lanes * lw_, zstart + 0.1), Pj(0, zstart + 0.1)]
+        doc.add("Lines", Shape(polygon(pts), fill="#FFFFFF"))
+    for k in range(lanes):
+        zz = zstart + 6 + k * 0.9
+        pts = [Pj(k * lw_ + 0.05, zz), Pj((k + 1) * lw_ - 0.05, zz), Pj((k + 1) * lw_ - 0.05, zz + 0.08), Pj(k * lw_ + 0.05, zz + 0.08)]
+        doc.add("Lines", Shape(polygon(pts), fill="#FFFFFF"))
+    for k in range(lanes):                                   # painted numbers lying on the track
+        cxw, czw = (k + 0.5) * lw_, zstart + 1.2
+        from . import fonts as _F
+        sh = _F.text("montserrat_bold", str(k + 1), 0, 0, 100, None, "#FFFFFF")[0]
+        a_, b_ = Pj(cxw, czw), Pj(cxw + 0.55, czw)
+        ksc = math.hypot(b_[0] - a_[0], b_[1] - a_[1]) / 100          # glyph px -> screen px here
+        for g in sh:
+            m = g.path.map(lambda x, y, cxw=cxw, czw=czw: Pj(cxw + x / 100 * 0.55, czw - y / 100 * 0.9))
+            doc.add("Numbers", Shape(m, fill=g.fill and "#FFFFFF", stroke=g.stroke and "#FFFFFF", width=g.width * ksc, cap=g.cap,
+                                     join=g.join, evenodd=g.evenodd))
+    return doc, _info("track", "Running Track Lanes", ["running track", "athletics track", "lanes", "lane numbers", "start line"],
+                      ["marathon", "olympics", "sprint", "athletics", "race", "competition", "stadium"], [tartan, "#FFFFFF"], tartan)
+
+
+def _track(rng, W, H, pal):
+    if rng.random() < 0.55:
+        return track_lanes(rng, W, H, pal)
+    return _i2.track(rng, W, H, pal, "track")
+
+
+GENERATORS["track"] = _track
 
 from . import balls3d as _b3      # noqa: E402  shaded 3D sports balls
 GENERATORS["balls"] = _b3.balls

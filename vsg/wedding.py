@@ -6,6 +6,8 @@ import math
 from .core import Doc, Path, rect, rounded_rect, circle, ellipse, polygon, smooth_open, shade, mix
 from .brand import Pen, _laurel, _cols_txt
 from . import lettering as L
+from . import botan as B
+import random as _random
 
 THEMES = {
     "sage": {"bg": "#E9EDE4", "card": "#FFFFFF", "ink": "#3F4A3C", "leaf": "#8FA58A", "leaf2": "#6F8B6A", "flower": "#F3EDE4",
@@ -36,67 +38,31 @@ MONTHS = ["APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER"]
 DAYS = ["FRIDAY", "SATURDAY", "SUNDAY"]
 
 
+def _rng_at(x, y):
+    return _random.Random(int(x * 7.31 + y * 3.17) & 0xFFFFFF)
+
+
+def _bpal(th):
+    lf, l2 = th["leaf"], th["leaf2"]
+    return {"leaf": [lf, l2, mix(lf, "#FFFFFF", 0.15)], "euc": [mix(lf, "#B9CBC6", 0.45), mix(l2, "#9DB5AE", 0.4), mix(lf, "#DDE6E1", 0.3)],
+            "flower": [th["flower"], th["flower2"]], "filler": mix(th["card"], "#FFFFFF", 0.5), "berry": shade(th["flower2"], -0.15)}
+
+
 def _eucalyptus(pen, x, y, length, ang, th, s):
-    pts = []
-    for k in range(9):
-        t = k / 8
-        bend = math.sin(t * math.pi) * length * 0.08
-        a = ang
-        pts.append((x + math.cos(a) * length * t - math.sin(a) * bend, y + math.sin(a) * length * t + math.cos(a) * bend))
-    pen(smooth_open(pts), stroke=th["leaf2"], width=s * 0.0025)
-    for k in range(1, 9):
-        px, py = pts[k]
-        r = length * (0.085 - 0.05 * k / 9)
-        for side in (-1, 1):
-            if k == 8 and side > 0:
-                continue
-            na = ang + side * math.pi / 2
-            ox, oy = px + math.cos(na) * r * 0.9, py + math.sin(na) * r * 0.9
-            pen(circle(ox, oy, r), fill=th["leaf"] if (k + side) % 3 else th["leaf2"])
-            pen(Path().M(px, py).L(ox, oy), stroke=th["leaf2"], width=s * 0.0012)
+    B.eucalyptus(pen, x, y, length, ang, _bpal(th)["euc"], _rng_at(x, y))
 
 
 def _leafy(pen, x, y, length, ang, th, s):
-    pts = [(x + math.cos(ang) * length * t, y + math.sin(ang) * length * t) for t in (0, 0.5, 1)]
-    pen(smooth_open(pts), stroke=th["leaf2"], width=s * 0.002)
-    for k in range(1, 7):
-        t = k / 7
-        px, py = x + math.cos(ang) * length * t, y + math.sin(ang) * length * t
-        ln = length * 0.22 * (1 - t * 0.4)
-        for side in (-1, 1):
-            a = ang + side * 0.7
-            pen(ellipse(px + math.cos(a) * ln * 0.5, py + math.sin(a) * ln * 0.5, ln * 0.5, ln * 0.18, a),
-                fill=th["leaf"] if side < 0 else th["leaf2"])
+    B.sprig(pen, x, y, length, ang, [th["leaf"], th["leaf2"]], _rng_at(x, y), leaves=7)
 
 
 def _rose(pen, x, y, r, th, rng):
-    c0, c1 = (th["flower"], th["flower2"]) if rng.random() < 0.6 else (th["flower2"], th["flower"])
-    for k in range(7):
-        a = k * 2 * math.pi / 7 + rng.uniform(0, 0.4)
-        pen(ellipse(x + r * 0.45 * math.cos(a), y + r * 0.45 * math.sin(a), r * 0.6, r * 0.48, a), fill=c0)
-    pen(circle(x, y, r * 0.62), fill=shade(c0, -0.06))
-    for k in range(3):
-        rr = r * (0.5 - 0.14 * k)
-        p = Path()
-        a0 = rng.uniform(0, 6.28)
-        pts = [(x + rr * math.cos(a0 + t * 4.6) * (1 - t * 0.35), y + rr * math.sin(a0 + t * 4.6) * (1 - t * 0.35)) for t in [i / 10 for i in range(11)]]
-        pen(smooth_open(pts), stroke=shade(c0, -0.2), width=r * 0.05)
-    pen(circle(x, y, r * 0.1), fill=c1)
+    B.rose(pen, x, y, r, th["flower"] if rng.random() < 0.6 else th["flower2"], rng)
 
 
 def _cluster(pen, x, y, size, ang, th, rng, s, kind):
-    """A corner bouquet pointing into the card along ang."""
-    if kind == "greenery":
-        for d in (-0.6, -0.15, 0.3, 0.75):
-            _eucalyptus(pen, x, y, size * rng.uniform(0.75, 1.05), ang + d, th, s)
-    else:
-        for d in (-0.8, -0.2, 0.5):
-            _leafy(pen, x, y, size * rng.uniform(0.7, 1.0), ang + d, th, s)
-        _eucalyptus(pen, x, y, size * 0.8, ang + 0.15, th, s)
-        for k, (dd, rr) in enumerate(((0.0, 0.0), (0.35, 0.28), (-0.4, 0.3))):
-            rx = x + math.cos(ang + dd) * size * rr
-            ry = y + math.sin(ang + dd) * size * rr
-            _rose(pen, rx, ry, size * (0.2 if k == 0 else 0.14), th, rng)
+    """A corner bouquet pointing into the card along ang: greenery only, or with roses and peonies."""
+    B.bouquet(pen, x, y, size * 1.15, ang, _bpal(th), rng, flowers=(kind != "greenery"), spread=0.9)
 
 
 def _arch(x, y, w, h):
@@ -129,8 +95,8 @@ def _decorate(pen, x, y, w, h, th, s, rng, decor, scale=1.0):
             pen(polygon([(cx, cy - k * 0.02), (cx + k * 0.02, cy), (cx, cy + k * 0.02), (cx - k * 0.02, cy)]), fill=g)
     else:                                                  # arch: leafy sprigs at the base
         for side in (-1, 1):
-            _leafy(pen, x + w / 2 + side * w * 0.05, y + h - k * 0.04, k * 0.32 * scale, -math.pi / 2 - side * 0.9, th, s)
-        pen(circle(x + w / 2, y + h - k * 0.05, k * 0.04 * scale), fill=th["flower2"])
+            _leafy(pen, x + w / 2 + side * w * 0.04, y + h - k * 0.025, k * 0.24 * scale, -math.pi / 2 - side * 1.25, th, s)
+        B.rose(pen, x + w / 2, y + h - k * 0.04, k * 0.045 * scale, th["flower2"], rng)
 
 
 def _lines(pen, items, cx, top, w, th, s):
@@ -158,11 +124,11 @@ def _invitation(pen, x, y, w, h, th, s, names, date, rng, decor, arch):
     a, b = names
     m, d, yr, day = date
     items = [("TOGETHER WITH THEIR FAMILIES", u * 0.028, None), (None, u * 0.04, None),
-             (a, u * 0.085, None), ("AND", u * 0.032, "accent"), (b, u * 0.085, None), (None, u * 0.03, None),
+             (a, u * 0.105, None), ("AND", u * 0.036, "accent"), (b, u * 0.105, None), (None, u * 0.03, None),
              ("REQUEST THE PLEASURE OF YOUR COMPANY", u * 0.026, None), ("AT THE CELEBRATION OF THEIR MARRIAGE", u * 0.026, None),
              (None, u * 0.03, None), ("---", u * 0.03, None),
-             (f"{day}  {m} {d}  {yr}", u * 0.04, None), ("AT FOUR IN THE AFTERNOON", u * 0.024, None), ("---", u * 0.03, None),
-             ("THE GARDEN VENUE", u * 0.034, None), ("CITY NAME", u * 0.024, None)]
+             (f"{day}  {m} {d}  {yr}", u * 0.046, None), ("AT FOUR IN THE AFTERNOON", u * 0.027, None), ("---", u * 0.03, None),
+             ("THE GARDEN VENUE", u * 0.04, None), ("CITY NAME", u * 0.027, None)]
     total = sum((f * 1.75 if t not in (None, "---") else f) for t, f, _k in items)
     _lines(pen, items, cx, y + (h - total) / 2 + (h * 0.04 if arch else 0), w, th, s)
 
@@ -300,13 +266,28 @@ def wedding_invitation(rng, W, H, pal):
     doc = Doc(W, H, th["bg"])
     pen = Pen(doc)
     s = min(W, H)
-    ih = H * 0.84
-    iw = min(W * 0.84, ih / 1.4)
+    ih = H * 0.9
+    iw = min(W * 0.9, ih / 1.4)
     names = rng.choice(PAIRS)
-    _invitation(pen, (W - iw) / 2, (H - ih) / 2, iw, ih, th, s, names, _date(rng), rng, decor, decor == "arch")
-    if W > H * 1.2:                                        # extra greenery on the table around the card
-        for side in (-1, 1):
-            _eucalyptus(pen, W / 2 + side * iw * 0.62, H * 0.2, s * 0.3, math.pi / 2 + side * 0.25, th, s)
+    flat = W > H * 1.15
+    x0 = (W - iw) / 2 + (iw * rng.choice([-0.32, 0.32]) if flat else 0)
+    y0 = (H - ih) / 2
+    if flat:                                               # flat lay: an envelope and a bouquet beside the card
+        left = x0 > W / 2 - iw / 2
+        ew, eh = iw * 1.05, iw * 0.72
+        ex = x0 - ew * 0.62 if left else x0 + iw - ew * 0.38
+        ey = y0 + ih * 0.45
+        env = mix(th["card"], th["flower"], 0.35) if th["bg"] != th["flower"] else shade(th["card"], -0.06)
+        pen(rect(ex + s * 0.006, ey + s * 0.009, ew, eh), fill=mix(shade(th["bg"], -0.35), th["bg"], 0.55))
+        pen(rect(ex, ey, ew, eh), fill=env)
+        pen(polygon([(ex, ey), (ex + ew / 2, ey + eh * 0.55), (ex + ew, ey)]), fill=shade(env, -0.06))
+        pen(polygon([(ex, ey + eh), (ex + ew / 2, ey + eh * 0.45), (ex + ew, ey + eh)], closed=False), stroke=shade(env, -0.1), width=s * 0.002)
+        pen(circle(ex + ew / 2, ey + eh * 0.55, s * 0.028), fill=th["accent"])
+        pen(circle(ex + ew / 2, ey + eh * 0.55, s * 0.019), stroke=shade(th["accent"], -0.2), width=s * 0.003)
+        bx = W * 0.02 if left else W * 0.98                 # a spray coming in from the empty top corner
+        B.bouquet(pen, bx, H * 0.02, s * 0.5, math.pi / 4 if left else 3 * math.pi / 4, _bpal(th), rng,
+                  flowers=decor != "greenery", spread=0.8)
+    _invitation(pen, x0, y0, iw, ih, th, s, names, _date(rng), rng, decor, decor == "arch")
     dw = {"greenery": "Eucalyptus Greenery", "roses": "Roses and Leaves", "gold_frame": "Minimal Gold Frame", "arch": "Boho Arch"}[decor]
     full = (f"Elegant Wedding Invitation Template with {dw}, {th['name']} Printable Card Design with Sample Names, Date and Venue, "
             f"Romantic Vector Stationery")

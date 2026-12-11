@@ -2,7 +2,7 @@
 Flat colors only, no text."""
 import math
 
-from .core import Doc, Shape, polygon, rect, rounded_rect, circle, ellipse, smooth_closed, smooth_open, shade, mix, contrast, luminance
+from .core import Doc, Shape, Path, polygon, rect, rounded_rect, circle, ellipse, smooth_closed, smooth_open, shade, mix, contrast, luminance
 from .params import S, cells, count, spacing, blocked, get
 from .tech import _dark_bg, _bright
 
@@ -92,49 +92,126 @@ def equalizer(rng, W, H, pal):
                       ["podcast", "radio", "frequency", "beat", "dj", "technology"], [c1, c2], bg)
 
 
-def _vinyl(doc, x, y, r, label, bg):
-    doc.add("Vinyl", Shape(circle(x, y, r), fill="#1C1C1E"))
-    for k in range(1, 8):
-        doc.add("Vinyl", Shape(circle(x, y, r * (0.42 + 0.075 * k)), stroke="#2E2E31", width=r * 0.012))
-    doc.add("Vinyl", Shape(ellipse(x - r * 0.35, y - r * 0.35, r * 0.35, r * 0.08, -0.785), fill="#3A3A3E"))
-    doc.add("Vinyl", Shape(circle(x, y, r * 0.34), fill=label))
-    doc.add("Vinyl", Shape(circle(x, y, r * 0.26), stroke=shade(label, 0.25), width=r * 0.015))
-    doc.add("Vinyl", Shape(circle(x, y, r * 0.04), fill=bg))
+RETRO = [["#F25F5C", "#FFE066", "#247BA0", "#70C1B3"], ["#E76F51", "#F4A261", "#E9C46A", "#2A9D8F"], ["#FF6B6B", "#4ECDC4", "#FFE66D", "#1A535C"],
+         ["#D62828", "#F77F00", "#FCBF49", "#003049"], ["#EF476F", "#FFD166", "#06D6A0", "#118AB2"], ["#C8553D", "#F28F3B", "#FFD5C2", "#588B8B"]]
 
 
-def _cassette(doc, x, y, w, col, a):
+def _vinyl(doc, x, y, r, label, bg, label2=None, rng=None, layer="Vinyl"):
+    """A record with fine grooves, two glossy highlights and a printed label."""
+    doc.add(layer, Shape(circle(x + r * 0.03, y + r * 0.04, r), fill=shade(bg, -0.25)))
+    doc.add(layer, Shape(circle(x, y, r), fill="#18181B"))
+    for k in range(16):
+        rr = r * (0.4 + 0.035 * k)
+        doc.add(layer, Shape(circle(x, y, rr), stroke="#26262B" if k % 3 else "#303036", width=r * 0.006))
+    for a0 in (-2.4, 0.75):                                   # glossy highlight wedges
+        pts = [(x + math.cos(a0 + t * 0.55) * r * 0.97, y + math.sin(a0 + t * 0.55) * r * 0.97) for t in [i / 8 for i in range(9)]]
+        pts += [(x + math.cos(a0 + 0.55 - t * 0.55) * r * 0.42, y + math.sin(a0 + 0.55 - t * 0.55) * r * 0.42) for t in [i / 8 for i in range(9)]]
+        doc.add(layer, Shape(polygon(pts), fill="#2C2C32"))
+    doc.add(layer, Shape(circle(x, y, r * 0.36), fill=label))
+    l2 = label2 or shade(label, -0.2)
+    doc.add(layer, Shape(Path().M(x - r * 0.36, y).C(x - r * 0.36, y + r * 0.2, x - r * 0.2, y + r * 0.36, x, y + r * 0.36)
+                         .C(x + r * 0.2, y + r * 0.36, x + r * 0.36, y + r * 0.2, x + r * 0.36, y).L(x - r * 0.36, y).Z(), fill=l2))
+    doc.add(layer, Shape(circle(x, y, r * 0.3), stroke=mix(label, "#FFFFFF", 0.5), width=r * 0.01))
+    for k in range(3):
+        w = r * (0.3 - 0.07 * k)
+        doc.add(layer, Shape(rounded_rect(x - w / 2, y - r * 0.2 + k * r * 0.045, w, r * 0.02, r * 0.01), fill=mix(label, "#FFFFFF", 0.6)))
+    doc.add(layer, Shape(circle(x, y, r * 0.035), fill=bg))
+
+
+def _cassette(doc, x, y, w, col, a, stripe=None, layer="Tapes"):
     ca, sa = math.cos(a), math.sin(a)
-    T = lambda u, v: (x + (u * ca - v * sa) * w, y + (u * sa + v * ca) * w)
-    doc.add("Tapes", Shape(polygon([T(-0.5, -0.32), T(0.5, -0.32), T(0.5, 0.32), T(-0.5, 0.32)]), fill=col))
-    doc.add("Tapes", Shape(polygon([T(-0.4, -0.24), T(0.4, -0.24), T(0.4, 0.06), T(-0.4, 0.06)]), fill="#FFF8E1"))
-    doc.add("Tapes", Shape(polygon([T(-0.25, -0.12), T(0.25, -0.12), T(0.25, 0.02), T(-0.25, 0.02)]), fill="#37474F"))
+    T = lambda u, v: (x + (u * ca - v * sa) * w, y + (u * sa + v * ca) * w)     # noqa: E731
+    out = []
+    out.append((polygon([T(-0.49, -0.3), T(0.51, -0.3), T(0.51, 0.34), T(-0.49, 0.34)]), "#00000000"))
+    body = Path().M(*T(-0.5, -0.27)).C(*T(-0.5, -0.32), *T(-0.5, -0.32), *T(-0.45, -0.32)).L(*T(0.45, -0.32))
+    body.C(*T(0.5, -0.32), *T(0.5, -0.32), *T(0.5, -0.27)).L(*T(0.5, 0.27)).C(*T(0.5, 0.32), *T(0.5, 0.32), *T(0.45, 0.32))
+    body.L(*T(-0.45, 0.32)).C(*T(-0.5, 0.32), *T(-0.5, 0.32), *T(-0.5, 0.27)).Z()
+    doc.add(layer, Shape(body.translate(w * 0.02, w * 0.03), fill=shade(col, -0.45)))
+    doc.add(layer, Shape(body, fill=col))
+    doc.add(layer, Shape(polygon([T(-0.42, -0.25), T(0.42, -0.25), T(0.42, 0.1), T(-0.42, 0.1)]), fill="#FFF8E7"))
+    st = stripe or shade(col, 0.25)
+    doc.add(layer, Shape(polygon([T(-0.42, -0.19), T(0.42, -0.19), T(0.42, -0.15), T(-0.42, -0.15)]), fill=st))
+    doc.add(layer, Shape(polygon([T(-0.42, 0.04), T(0.42, 0.04), T(0.42, 0.08), T(-0.42, 0.08)]), fill=st))
+    doc.add(layer, Shape(polygon([T(-0.26, -0.1), T(0.26, -0.1), T(0.26, 0.02), T(-0.26, 0.02)]), fill="#3A3F47"))
     for u in (-0.15, 0.15):
-        doc.add("Tapes", Shape(circle(*T(u, -0.05), w * 0.055), fill="#FFFFFF"))
-    doc.add("Tapes", Shape(polygon([T(-0.3, 0.32), T(-0.22, 0.15), T(0.22, 0.15), T(0.3, 0.32)]), fill=shade(col, -0.2)))
+        cx, cy = T(u, -0.04)
+        doc.add(layer, Shape(circle(cx, cy, w * 0.055), fill="#F5F5F5"))
+        for k in range(6):
+            aa = a + k * math.pi / 3
+            doc.add(layer, Shape(Path().M(cx, cy).L(cx + math.cos(aa) * w * 0.045, cy + math.sin(aa) * w * 0.045), stroke="#3A3F47", width=w * 0.008))
+        doc.add(layer, Shape(circle(cx, cy, w * 0.018), fill="#3A3F47"))
+    doc.add(layer, Shape(polygon([T(-0.3, 0.32), T(-0.22, 0.16), T(0.22, 0.16), T(0.3, 0.32)]), fill=shade(col, -0.18)))
+    for u, v in ((-0.45, -0.27), (0.45, -0.27), (-0.45, 0.27), (0.45, 0.27), (0, 0.25)):
+        doc.add(layer, Shape(circle(*T(u, v), w * 0.012), fill=shade(col, -0.35)))
+
+
+def _sleeve(doc, x, y, sz, col, col2, rng, layer="Sleeve"):
+    doc.add(layer, Shape(rect(x + sz * 0.02, y + sz * 0.03, sz, sz), fill=shade(col, -0.45)))
+    doc.add(layer, Shape(rect(x, y, sz, sz), fill=col))
+    kind = rng.choice(["sun", "stripes", "circles"])
+    if kind == "sun":
+        for k in range(5, 0, -1):
+            doc.add(layer, Shape(circle(x + sz / 2, y + sz * 0.62, sz * 0.08 * k), fill=mix(col2, col, k / 6)))
+        doc.add(layer, Shape(rect(x, y + sz * 0.62, sz, sz * 0.38), fill=col))
+        for k in range(4):
+            doc.add(layer, Shape(rect(x, y + sz * (0.66 + 0.07 * k), sz, sz * 0.03), fill=col2))
+    elif kind == "stripes":
+        for k in range(5):
+            doc.add(layer, Shape(polygon([(x, y + sz * (0.3 + 0.12 * k)), (x + sz, y + sz * (0.1 + 0.12 * k)), (x + sz, y + sz * (0.16 + 0.12 * k)),
+                                          (x, y + sz * (0.36 + 0.12 * k))]), fill=mix(col2, col, k / 5)))
+    else:
+        for k in range(3):
+            doc.add(layer, Shape(circle(x + sz * (0.3 + 0.2 * k), y + sz * 0.5, sz * 0.18), stroke=mix(col2, col, k / 3), width=sz * 0.03))
 
 
 def vinyl(rng, W, H, pal):
-    bg = pal.bg if luminance(pal.bg) > 0.4 else rng.choice(["#F4E9DA", "#F7E6D4", "#EAE4DA"])
-    cols = [c for c in pal.colors if contrast(c, "#1C1C1E") > 2.5] or ["#FF7043", "#FFCA28", "#26A69A"]
+    cols = rng.choice(RETRO)
+    if pal.colors and rng.random() < 0.3:
+        cols = [c for c in pal.colors if contrast(c, "#18181B") > 2.0][:4] or cols
+    bg = rng.choice(["#F4E9DA", "#F7E6D4", "#FDF6EC", "#EAE4DA", "#1F2A44", "#2B2D42"])
     doc = Doc(W, H, bg)
-    unit = S(min(W, H) * rng.uniform(0.2, 0.26))
-    pts, tries = [], 0
-    while tries < 5000 and len(pts) < count(rng.randint(5, 8), 2, 40):
-        tries += 1
-        x, y = rng.uniform(0.05, 0.95) * W, rng.uniform(0.08, 0.92) * H
-        if blocked(x, y, W, H, unit * 0.5) or any(math.hypot(x - a, y - b) < spacing(unit * 1.9) for a, b in pts):
-            continue
-        pts.append((x, y))
-    for i, (x, y) in enumerate(pts):
-        if i % 3 == 2:
-            _cassette(doc, x, y, unit * 1.3, rng.choice(cols), rng.uniform(-0.4, 0.4))
-        else:
-            _vinyl(doc, x, y, unit * rng.uniform(0.8, 1.0), rng.choice(cols), bg)
-    for _ in range(count(20, 0, 200)):
+    s = min(W, H)
+    dark = luminance(bg) < 0.3
+    for k in range(rng.randint(3, 5)):                      # big soft retro shapes in the background
+        c = mix(rng.choice(cols), bg, 0.8)
+        cx, cy = rng.uniform(0, W), rng.uniform(0, H)
+        doc.add("Background", Shape(circle(cx, cy, s * rng.uniform(0.15, 0.35)), fill=c))
+    layout = rng.choice(["sleeve", "scatter"])
+    unit = s * rng.uniform(0.2, 0.25)
+    if layout == "sleeve":                                  # hero: a record sliding out of its sleeve, with tapes around
+        cx = W * rng.uniform(0.35, 0.5)
+        cy = H * 0.5
+        sz = s * 0.62
+        _vinyl(doc, cx + sz * 0.42, cy, sz * 0.46, cols[0], bg, cols[1], rng, layer="Hero vinyl")
+        _sleeve(doc, cx - sz * 0.62, cy - sz / 2, sz, cols[3], cols[2], rng, layer="Sleeve")
+        spots = [(W * 0.85, H * 0.25), (W * 0.82, H * 0.78), (W * 0.12, H * 0.15), (W * 0.1, H * 0.85)]
+        for i, (x, y) in enumerate(spots[:rng.randint(2, 4)]):
+            if i % 2 == 0:
+                _cassette(doc, x, y, unit * 1.1, cols[(i + 1) % 4], rng.uniform(-0.4, 0.4), cols[(i + 2) % 4], layer="Items")
+            else:
+                _vinyl(doc, x, y, unit * 0.6, cols[(i + 2) % 4], bg, cols[i % 4], rng, layer="Items")
+        avoid = [(cx, cy, sz * 0.9)] + [(x, y, unit * 0.8) for x, y in spots]
+    else:
+        pts, tries = [], 0
+        while tries < 5000 and len(pts) < count(rng.randint(6, 9), 2, 40):
+            tries += 1
+            x, y = rng.uniform(0.04, 0.96) * W, rng.uniform(0.06, 0.94) * H
+            if blocked(x, y, W, H, unit * 0.5) or any(math.hypot(x - a, y - b) < spacing(unit * 1.75) for a, b in pts):
+                continue
+            pts.append((x, y))
+        for i, (x, y) in enumerate(pts):
+            if i % 3 == 2:
+                _cassette(doc, x, y, unit * 1.3, cols[i % 4], rng.uniform(-0.5, 0.5), cols[(i + 1) % 4], layer=f"Items {i}")
+            elif i % 5 == 4:
+                _headphones(doc, x, y, unit * 1.3, rng.uniform(-0.4, 0.4), cols[i % 4])
+            else:
+                _vinyl(doc, x, y, unit * rng.uniform(0.75, 0.95), cols[i % 4], bg, cols[(i + 1) % 4], rng, layer=f"Items {i}")
+        avoid = [(x, y, unit * 1.2) for x, y in pts]
+    for _ in range(count(26, 0, 200)):
         x, y = rng.uniform(0, W), rng.uniform(0, H)
-        if blocked(x, y, W, H) or any(math.hypot(x - a, y - b) < unit * 1.3 for a, b in pts):
+        if blocked(x, y, W, H) or any(math.hypot(x - a, y - b) < r for a, b, r in avoid):
             continue
-        _note(doc, x, y, unit * 0.12, mix(rng.choice(cols), bg, 0.2), rng.choice([0, 1]))
+        _note(doc, x, y, unit * 0.12, mix(rng.choice(cols), bg, 0.1 if not dark else 0.0), rng.choice([0, 1]))
     return doc, _info("vinyl", "Retro Vinyl Records and Cassettes", ["vinyl record", "cassette tape", "retro music", "lp", "mixtape"],
                       ["vintage", "80s", "90s", "party", "dj", "nostalgia"], cols[:3], bg)
 
