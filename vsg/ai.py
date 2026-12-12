@@ -2,6 +2,8 @@
 Flat colors only, no text or logos."""
 import math
 
+from . import anim as _A
+
 from .core import Doc, Shape, polygon, rect, rounded_rect, circle, smooth_open, smooth_closed, shade, mix, luminance
 from .params import S, cells, count, spacing, var, blocked, get
 from .tech import _dark_bg, _bright, circuit_shapes
@@ -131,15 +133,35 @@ def neural(rng, W, H, pal):
         nodes.append(col)
     lw = min(W, H) * 0.0016
     r = min(W, H) * S(0.022)
-    for a, b in zip(nodes, nodes[1:]):
+    live = _A.t() is not None
+    nl = len(nodes)
+    front = (_A.frac(_A.per_loop(3.0)) * (nl + 1.2) - 0.6) if live else None   # videos: a wave of signals runs through the layers
+
+    def lit(pos):                                     # how lit something at layer position pos is (0..1)
+        d = front - pos
+        return math.exp(-(d * 2.2) ** 2) if live else 0.0
+    for li, (a, b) in enumerate(zip(nodes, nodes[1:])):
         for p in a:
             for q in b:
                 hot = rng.random() < 0.12
-                doc.add("Weights", Shape(polygon([p, q], closed=False), stroke=c2 if hot else mix(c1, bg, 0.6),
+                base = c2 if hot else mix(c1, bg, 0.6)
+                if live:
+                    base = mix(base, mix(c2, "#FFFFFF", 0.3), 0.85 * lit(li + 0.5))
+                doc.add("Weights", Shape(polygon([p, q], closed=False), stroke=base,
                                          width=lw * (1.8 if hot else 1), cap="round"))
+                if live and lit(li + 0.5) > 0.05 and (hash((round(p[1]), round(q[1]))) % 5 == 0 or hot):
+                    f_ = min(1.0, max(0.0, front - li))      # a bright pulse travelling along the link
+                    x_, y_ = p[0] + (q[0] - p[0]) * f_, p[1] + (q[1] - p[1]) * f_
+                    doc.add("Pulses", Shape(circle(x_, y_, lw * 3.5), fill=mix(bg, mix(c2, "#FFFFFF", 0.5), lit(li + 0.5))))
     for li, col in enumerate(nodes):
         for (x, y) in col:
             on = rng.random() < 0.35
+            if live:
+                g_ = lit(li)
+                fill = mix(c2 if on else bg, mix(c2, "#FFFFFF", 0.35), g_)
+                doc.add("Glow", Shape(circle(x, y, r * (1.7 + 0.6 * g_)), fill=mix(bg, c2 if (on or g_ > 0.3) else c1, 0.15 + 0.25 * g_)))
+                doc.add("Neurons", Shape(circle(x, y, r), fill=fill, stroke=c1, width=lw * 2.2))
+                continue
             doc.add("Glow", Shape(circle(x, y, r * 1.7), fill=mix(bg, c2 if on else c1, 0.15)))
             doc.add("Neurons", Shape(circle(x, y, r), fill=c2 if on else bg, stroke=c1, width=lw * 2.2))
     return doc, _info("neural", "Neural Network Diagram", ["neural network", "nodes", "layers", "deep learning", "connections"],
@@ -228,6 +250,8 @@ def hud(rng, W, H, pal):
         r = R * (0.25 + 0.15 * k)
         segs = rng.randint(1, 5)
         a = rng.uniform(0, math.tau)
+        if _A.t() is not None:                        # videos: the rings turn, neighbours in opposite directions
+            a += math.tau * _A.t() * (1 if k % 2 == 0 else -1) * max(1, _A.per_loop(14.0 + 4 * k) // (1 + k % 2))
         width = lw * rng.choice([1, 1, 2, 5])
         col = c2 if rng.random() < 0.25 else mix(c1, bg, rng.uniform(0, 0.4))
         for _ in range(segs):
@@ -251,6 +275,8 @@ def hud(rng, W, H, pal):
         for k in range(6):
             y = cy - R * 0.5 + k * R * 0.2
             L = R * 0.5 * rng.uniform(0.2, 1)
+            if _A.t() is not None:                    # the meters rise and fall
+                L = R * 0.5 * (0.25 + 0.75 * (0.5 + 0.5 * _A.wave(_A.per_loop(2.5 + k * 0.4), (k * 0.31 + side * 0.17) % 1)))
             x0 = px - R * 0.25
             doc.add("Panels", Shape(rect(x0, y, R * 0.5, R * 0.06), fill=mix(c1, bg, 0.85)))
             doc.add("Panels", Shape(rect(x0, y, L, R * 0.06), fill=c1 if k % 3 else c2))

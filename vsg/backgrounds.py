@@ -1,6 +1,8 @@
 """Abstract background generators (flat solid colors only)."""
 import math
 
+from . import anim as _A
+
 from .core import (Doc, Shape, Path, polygon, rect, rounded_rect, circle, ellipse, blob, smooth_open, smooth_closed,
                    star, regular_polygon, mix, shade, arc)
 from .params import S, cells, count, spacing, var, rot, blocked, get
@@ -443,6 +445,8 @@ def sunburst(rng, W, H, pal):
     n = count(rng.choice([16, 20, 24, 28, 32]), 4, 90)
     R = math.hypot(W, H)
     rot = rng.uniform(0, math.tau / n)
+    if _A.t() is not None:                            # videos: the rays turn slowly (one ray pair repeats the pattern)
+        rot += math.tau / n * _A.per_loop(3.5) * _A.t()
     for i in range(0, n * 2, 2):
         a0 = rot + i * math.pi / n
         a1 = rot + (i + 1) * math.pi / n
@@ -647,6 +651,24 @@ def ripple(rng, W, H, pal):
         R = S(M * rng.uniform(0.35, 0.8))
         n = count(rng.randint(5, 10), 2, 40)
         rng.shuffle(cols)
+        if _A.t() is not None:                        # videos: the rings spread outward, a new one born at the centre
+            per = 2 * len(cols)                       # passes per loop must keep the colour order lined up
+            P = max(per, int(round(_A.per_loop(1.6) / per)) * per)
+            u = P * _A.t()
+            ph, c = u % 1.0, int(u)
+            for i in range(n + 1):
+                q = i - ph
+                r = R * (1 - q / n)
+                if r <= 0:
+                    continue
+                fade = min(1.0, max(0.0, (R * (1 + 1 / n) - r) / (R / n)))     # the outermost ring fades out
+                m = i + c
+                if outline:
+                    doc.add("Rings", Shape(circle(cx, cy, r), stroke=mix(pal.bg, cols[g % len(cols)], fade), width=M * 0.006))
+                else:
+                    col = cols[m % len(cols)] if m % 2 == 0 else pal.bg
+                    doc.add("Rings", Shape(circle(cx, cy, r), fill=mix(pal.bg, col, fade)))
+            continue
         for i in range(n):
             r = R * (1 - i / n)
             if outline:

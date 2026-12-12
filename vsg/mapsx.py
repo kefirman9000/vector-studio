@@ -822,7 +822,10 @@ def country(rng, W, H, pal):
     if iso == "USA":
         rings = [r for r in rings if -125 < sum(p[0] for p in r) / len(r) < -66 and 24 < sum(p[1] for p in r) / len(r) < 50]
     if b[2] - b[0] > 180:     # spans the date line (Russia, Fiji): keep the main body
+        whole = rings
         rings = [r for r in rings if max(p[0] for p in r) - min(p[0] for p in r) < 180 and sum(p[0] for p in r) / len(r) > 0]
+        if not rings:         # nothing left that way (it crosses the line itself): unwrap the longitudes instead
+            rings = [[(lo + 360 if lo < 0 else lo, la) for lo, la in r] for r in whole]
     lat0 = (min(p[1] for r in rings for p in r) + max(p[1] for r in rings for p in r)) / 2
     lon0 = (min(p[0] for r in rings for p in r) + max(p[0] for r in rings for p in r)) / 2
     span = max(p[1] for r in rings for p in r) - min(p[1] for r in rings for p in r)

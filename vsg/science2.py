@@ -2,6 +2,8 @@
 system with orbits, and a chalkboard or blueprint of physics and chemistry formulas."""
 import math
 
+from . import anim as _A
+
 from .core import Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon, smooth_open, shade, mix, luminance, contrast
 from .brand import Pen
 from .tech import _dark_bg, _bright
@@ -140,13 +142,15 @@ def atom(rng, W, H, pal):
             for i in range(1, 4):
                 doc.add("Atom", Shape(circle(cx, cy, R * i / 3), stroke=mix(c1, bg, 0.35), width=lw))
                 for j in range(i * 2 + 1):
-                    a = j / (i * 2 + 1) * math.tau + tilt
+                    a = j / (i * 2 + 1) * math.tau + tilt + (math.tau * _A.per_loop(3.0 * i) * _A.t() / (i * 2 + 1) if _A.t() is not None else 0.0)
                     doc.add("Atom", Shape(circle(cx + R * i / 3 * math.cos(a), cy + R * i / 3 * math.sin(a), R * 0.05), fill=c2))
         else:
             for i in range(k):
                 rot = tilt + math.pi * i / k
                 doc.add("Atom", Shape(ellipse(cx, cy, R, R * 0.36, rot=rot), stroke=mix(c1, bg, 0.2), width=lw))
                 a = rng.uniform(0, math.tau)
+                if _A.t() is not None:                # videos: each electron goes round its orbit
+                    a += math.tau * _A.per_loop(2.2 + i * 0.9) * _A.t()
                 ex, ey = R * math.cos(a), R * 0.36 * math.sin(a)
                 x, y = cx + ex * math.cos(rot) - ey * math.sin(rot), cy + ex * math.sin(rot) + ey * math.cos(rot)
                 doc.add("Atom", Shape(circle(x, y, R * 0.07), fill=mix(c2, bg, 0.6)))
@@ -187,8 +191,11 @@ def solar_system(rng, W, H, pal):
     doc = Doc(W, H, bg)
     pen = Pen(doc)
     s = min(W, H)
-    for _ in range(220):
-        doc.add("Stars", Shape(circle(rng.uniform(0, W), rng.uniform(0, H), s * rng.uniform(0.0006, 0.002)), fill=mix("#FFFFFF", bg, rng.uniform(0, 0.6))))
+    for k_ in range(220):
+        sx_, sy_, sr_, sb_ = rng.uniform(0, W), rng.uniform(0, H), s * rng.uniform(0.0006, 0.002), rng.uniform(0, 0.6)
+        if _A.t() is not None:                        # videos: the stars twinkle
+            sb_ = min(1.0, sb_ + 0.45 * max(0.0, _A.wave(1 + k_ % 3, (k_ * 0.137) % 1)) ** 2)
+        doc.add("Stars", Shape(circle(sx_, sy_, sr_), fill=mix("#FFFFFF", bg, sb_)))
     look = rng.choice(["orbits", "orbits", "row"])
     labels = rng.random() < 0.6
     ink = mix("#FFFFFF", bg, 0.2)
@@ -204,6 +211,8 @@ def solar_system(rng, W, H, pal):
             r = s * 0.14 + (maxr - s * 0.14) * (i / 7) ** 0.85
             doc.add("Orbits", Shape(ellipse(cx, cy, r, r * tilt), stroke=mix("#FFFFFF", bg, 0.8), width=s * 0.0015))
             a = rng.uniform(-0.6, 0.6) + (math.pi if False else 0)
+            if _A.t() is not None:                    # videos: the planets move along their orbits, inner ones faster
+                a += math.tau * _A.per_loop(7.0 * (1.35 ** i)) * _A.t()
             x, y = cx + r * math.cos(a), cy + r * tilt * math.sin(a)
             pr = s * 0.028 * size + s * 0.008
             _planet(doc, x, y, pr, col, nm == "Saturn")

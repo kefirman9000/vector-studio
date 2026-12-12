@@ -116,12 +116,20 @@ def _vinyl(doc, x, y, r, label, bg, label2=None, rng=None, layer="Vinyl"):
         doc.add(layer, Shape(polygon(pts), fill="#2C2C32"))
     doc.add(layer, Shape(circle(x, y, r * 0.36), fill=label))
     l2 = label2 or shade(label, -0.2)
+    spin = math.tau * _A.per_loop(1.8) * _A.t() if _A.t() is not None else 0.0     # videos: the record turns (33 rpm)
+    ca_, sa_ = math.cos(spin), math.sin(spin)
+    R_ = lambda px, py: (x + (px - x) * ca_ - (py - y) * sa_, y + (px - x) * sa_ + (py - y) * ca_)     # noqa: E731
+    base_n = len(doc.layers[[n for n, _ in doc.layers].index(layer)][1]) if spin else 0
     doc.add(layer, Shape(Path().M(x - r * 0.36, y).C(x - r * 0.36, y + r * 0.2, x - r * 0.2, y + r * 0.36, x, y + r * 0.36)
                          .C(x + r * 0.2, y + r * 0.36, x + r * 0.36, y + r * 0.2, x + r * 0.36, y).L(x - r * 0.36, y).Z(), fill=l2))
     doc.add(layer, Shape(circle(x, y, r * 0.3), stroke=mix(label, "#FFFFFF", 0.5), width=r * 0.01))
     for k in range(3):
         w = r * (0.3 - 0.07 * k)
         doc.add(layer, Shape(rounded_rect(x - w / 2, y - r * 0.2 + k * r * 0.045, w, r * 0.02, r * 0.01), fill=mix(label, "#FFFFFF", 0.6)))
+    if spin:                                          # turn the printed label with the record
+        shapes = doc.layers[[n for n, _ in doc.layers].index(layer)][1]
+        for sh in shapes[base_n:]:
+            sh.path = sh.path.map(R_)
     doc.add(layer, Shape(circle(x, y, r * 0.035), fill=bg))
 
 
@@ -175,6 +183,8 @@ def vinyl(rng, W, H, pal):
     cols = rng.choice(RETRO)
     if pal.colors and rng.random() < 0.3:
         cols = [c for c in pal.colors if contrast(c, "#18181B") > 2.0][:4] or cols
+        while len(cols) < 4:                                  # a palette with few bright colours: reuse them (was a crash)
+            cols = cols + [shade(cols[len(cols) % len(cols)], 0.2)]
     bg = rng.choice(["#F4E9DA", "#F7E6D4", "#FDF6EC", "#EAE4DA", "#1F2A44", "#2B2D42"])
     doc = Doc(W, H, bg)
     s = min(W, H)

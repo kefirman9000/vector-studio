@@ -221,6 +221,10 @@ def fingerprint(rng, W, H, pal):
     R = S(min(W, H) * rng.uniform(0.26, 0.34))
     n = cells(rng.randint(12, 18), 6, 40)
     lw = R / n * 0.32
+    scan_y = None
+    if _A.t() is not None:                            # videos: a scan line sweeps down, holds, and the print resets
+        u = _A.frac(_A.per_loop(4.0))
+        scan_y = cy - R * 1.15 + R * 2.4 * min(1.0, u / 0.75) if u < 0.92 else None
     for k in range(1, n + 1):
         rx, ry = R * k / n * 0.78, R * k / n
         a = rng.uniform(-0.6, 0.2) - math.pi / 2
@@ -234,12 +238,22 @@ def fingerprint(rng, W, H, pal):
                 wob = 1 + var(0.02) * math.sin(q * 5 + k)
                 pts.append((cx + rx * wob * math.cos(q), cy + ry * wob * math.sin(q) + R * 0.08 * (k / n)))
             hot = cy + R * 0.08 > pts[0][1] - R * 0.1 and rng.random() < 0.2
-            doc.add("Ridges", Shape(smooth_open(pts), stroke=c2 if hot else c1, width=lw, cap="round"))
+            if _A.t() is not None:                    # videos: ridges light up as the scan line passes over them
+                my = sum(p_[1] for p_ in pts) / len(pts)
+                done = (my < scan_y) if scan_y is not None else False
+                col_ = mix(c1, c2, 0.85) if done else mix(c1, bg, 0.45)
+                doc.add("Ridges", Shape(smooth_open(pts), stroke=col_, width=lw, cap="round"))
+            else:
+                doc.add("Ridges", Shape(smooth_open(pts), stroke=c2 if hot else c1, width=lw, cap="round"))
             a = b + rng.uniform(0.12, 0.35)
     # scan line and corner brackets
     sy = cy + R * rng.uniform(-0.4, 0.4)
-    doc.add("Scan", Shape(rect(cx - R * 1.15, sy - lw * 0.6, R * 2.3, lw * 1.2), fill=c2))
-    doc.add("Scan", Shape(rect(cx - R * 1.15, sy - R * 0.25, R * 2.3, R * 0.25), fill=mix(c2, bg, 0.88)))
+    if _A.t() is not None:
+        if scan_y is not None and scan_y < cy + R * 1.2:
+            doc.add("Scan", Shape(rect(cx - R * 1.15, scan_y - lw * 0.6, R * 2.3, lw * 1.2), fill=c2))
+    else:
+        doc.add("Scan", Shape(rect(cx - R * 1.15, sy - lw * 0.6, R * 2.3, lw * 1.2), fill=c2))
+        doc.add("Scan", Shape(rect(cx - R * 1.15, sy - R * 0.25, R * 2.3, R * 0.25), fill=mix(c2, bg, 0.88)))
     b = R * 1.3
     L = R * 0.3
     for sx, sy2 in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
