@@ -365,8 +365,8 @@ def _neon_on(key, faulty=False):
     import random
     r = random.Random(zlib.crc32(key.encode()))
     level = 0.94 + 0.06 * math.sin(math.tau * (3 * tt + r.random()))          # a soft hum
-    for _ in range(r.randint(1, 2) + (3 if faulty else 0)):
-        t0, d = r.random(), r.uniform(0.008, 0.03 if faulty else 0.018)
+    for _ in range(r.randint(2, 4) + (4 if faulty else 0)):          # a few clear flickers per loop, more on a faulty tube
+        t0, d = r.random(), r.uniform(0.01, 0.035 if faulty else 0.022)
         for rep in range(r.choice([1, 2, 2, 3])):
             a = t0 + rep * d * 1.8
             if a <= tt % 1.0 < a + d or a <= tt % 1.0 + 1 < a + d:
@@ -479,9 +479,10 @@ def adult_laptop(rng, W, H, pal):
     doc.add("Laptop", Shape(rounded_rect(sx - lid, sy - lid, sw + 2 * lid, sh_ + lid * 1.6, lid * 0.8), fill="#101217",
                             stroke=mix("#2A2D36", tube, 0.4), width=s * 0.0015))
     scr = mix("#000000", tube, 0.12)
+    lit = _neon_on(word + "lw" + tube)                     # videos: the screen's glow dips with the sign's flicker
     doc.add("Screen", Shape(rect(sx, sy, sw, sh_), fill=scr))
     for k in range(18):
-        doc.add("Screen", Shape(ellipse(cx, sy + sh_ / 2, sw * 0.5 * (1 - k / 19), sh_ * 0.5 * (1 - k / 19)), fill=mix(scr, tube, 0.02 + 0.013 * k)))
+        doc.add("Screen", Shape(ellipse(cx, sy + sh_ / 2, sw * 0.5 * (1 - k / 19), sh_ * 0.5 * (1 - k / 19)), fill=mix(scr, tube, (0.02 + 0.013 * k) * (0.4 + 0.6 * lit))))
     w = sw * 0.008
     look = rng.choice(["frame", "frame", "plain", "warning"])
     if look == "frame":
@@ -760,7 +761,8 @@ def cyber_globe(rng, W, H, pal):
     lw = s * 0.0013
     for i, j in edges:
         (x0, y0, _), (x1, y1, _) = nodes[i], nodes[j]
-        doc.add("Network glow", Shape(Path().M(x0, y0).L(x1, y1), stroke=mix(sky0, net, 0.22), width=lw * 4))
+        br = (0.5 + 0.5 * _A.wave(1, ((i * 13 + j * 7) % 31) / 31)) if _A.t() is not None else 0.0   # videos: links swell softly
+        doc.add("Network glow", Shape(Path().M(x0, y0).L(x1, y1), stroke=mix(sky0, net, 0.22 + 0.2 * br), width=lw * (4 + 3 * br)))
         doc.add("Network", Shape(Path().M(x0, y0).L(x1, y1), stroke=mix(net, "#FFFFFF", 0.15), width=lw))
     if _A.t() is not None:                                       # videos: pulses of data run along the links
         for i, j in sorted(edges):

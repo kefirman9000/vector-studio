@@ -94,6 +94,7 @@ def draw(mod, style, seed, W, H, mood, season, params, tt):
 
 
 # ------------------------------------------------------------------------------------------------ camera
+SLOW_PUSH = {"adult_laptop"}
 PAN = {"pan_left": (1, 0), "pan_right": (-1, 0), "pan_up": (0, 1), "pan_down": (0, -1)}   # which way the view travels
 
 
@@ -103,7 +104,7 @@ def _camera(motion, tt, amp):
     if motion in PAN:
         sx, sy = PAN[motion]
         return -sx * amp * u, -sy * amp * u, 1.0
-    if motion == "push_in":
+    if motion in ("push_in", "push_in_slow"):
         return 0.0, 0.0, 1.0 + amp * tt * 2
     if motion == "pull_out":
         return 0.0, 0.0, 1.0 + amp * (1 - tt) * 2
@@ -114,6 +115,8 @@ def plan(style, kind, motion="auto"):
     """What a video of this design does: (camera, loops). None = skip it (Auto leaves designs that don't move alone)."""
     live = is_live(style)
     if motion == "auto":
+        if style in SLOW_PUSH:                                   # these look best with a very slow push in
+            return "push_in_slow", False
         if live:
             return "none", True
         if kind == "pattern":
@@ -335,7 +338,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     out_w -= out_w % 2
     if camera == "tile":                                         # patterns tile, so they fill a 16:9 video frame
         out_h = int(round(out_w * 9 / 16 / 2)) * 2
-    amp = 0.0 if camera in ("none", "tile") else (0.07 if camera in PAN else 0.06)
+    amp = 0.0 if camera in ("none", "tile") else (0.07 if camera in PAN else (0.035 if camera == "push_in_slow" else 0.06))
     margin = 1.0 + (1.15 * amp * 2 if camera in PAN else 0.0)
     rw = int(round(out_w * margin))
     n = max(2, int(round(seconds * fps)))

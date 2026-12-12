@@ -15,6 +15,15 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.52.1
+- Videos: neon signs flicker more clearly (2–4 flickers per loop, more on the faulty tube), and on the laptop the
+  screen's glow dips with the sign.
+- Chip videos (hacked, secure, bitcoin, finance, AI chips, holo trading, data city): the glow around every circuit line
+  slowly swells and fades, each line at its own moment; the main chip's glow is smooth (no steps) and pulses; the data
+  pulses running along the traces are bigger.
+- Earth at night videos: the network links swell softly too.
+- Laptop XXX / 18+ videos: Auto now gives a very slow push in (this clip doesn't loop).
+
 ## New in 1.52.0
 - **🎞 Video scenes** (new entry in the Create page's list, under Anything): only shows designs that make a real video:
   the styles that move on their own (binary flags and rain, padlock tunnel, Earth at night, keycaps, neon signs, the
