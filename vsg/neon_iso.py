@@ -80,7 +80,7 @@ def _breath(pts3):
 def _glow_line(it, layer, pts3, col, w, bg):
     pts = [P(*q) for q in pts3]
     br = _breath(pts3)                                   # videos: the glow around each line swells and fades
-    it.add(layer, Shape(polygon(pts, closed=False), stroke=mix(col, bg, 0.75 - 0.2 * br), width=w * (4 + 2.5 * br), cap="round", join="round"))
+    it.add(layer, Shape(polygon(pts, closed=False), stroke=mix(col, bg, 0.75 - 0.25 * br), width=w * 4, cap="round", join="round"))
     it.add(layer, Shape(polygon(pts, closed=False), stroke=mix(col, bg, 0.45 - 0.15 * br), width=w * 2, cap="round", join="round"))
     it.add(layer, Shape(polygon(pts, closed=False), stroke=mix(col, "#FFFFFF", 0.35), width=w, cap="round", join="round"))
 
@@ -410,11 +410,11 @@ def _hacked_chip(rng, W, H, pal, theme="hacked"):
     live = _A.t() is not None
     steps = 24 if live else 6                            # videos: a smooth glow (no visible steps) that slowly pulses
     pulse = (0.5 + 0.5 * _A.wave(1)) if live else 0.0
-    hot = mix(red, "#FFFFFF", 0.25 * pulse)
+    hot = mix(red, "#FFFFFF", 0.3 * pulse)                # brighter at the peak; the glow keeps its size (no zooming look)
     for k in range(steps, 0, -1):
         f = 0.5 - k * 0.36 / steps
         qq = [P(cu + cw * f, cv + cw * f, z), P(cu + cw * (1 - f), cv + cw * f, z), P(cu + cw * (1 - f), cv + cw * (1 - f), z), P(cu + cw * f, cv + cw * (1 - f), z)]
-        gl.add("Glass", Shape(polygon(qq), fill=mix(hot, mix(red, bg, 0.55 - 0.15 * pulse), ((k / steps) ** (0.8 + 0.6 * pulse)) if live else k / steps)))
+        gl.add("Glass", Shape(polygon(qq), fill=mix(hot, mix(red, bg, 0.55), k / steps)))
     _glow_line(gl, "Glass", [(cu + 0.3, cv + 0.3, z), (cu + cw - 0.3, cv + 0.3, z), (cu + cw - 0.3, cv + cw - 0.3, z), (cu + 0.3, cv + cw - 0.3, z),
                              (cu + 0.3, cv + 0.3, z)], mix(red, "#FFFFFF", 0.4), 0.03, bg)
     # sign and text lying on the glass, drawn flat and mapped onto the top face

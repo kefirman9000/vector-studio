@@ -762,7 +762,7 @@ def cyber_globe(rng, W, H, pal):
     for i, j in edges:
         (x0, y0, _), (x1, y1, _) = nodes[i], nodes[j]
         br = (0.5 + 0.5 * _A.wave(1, ((i * 13 + j * 7) % 31) / 31)) if _A.t() is not None else 0.0   # videos: links swell softly
-        doc.add("Network glow", Shape(Path().M(x0, y0).L(x1, y1), stroke=mix(sky0, net, 0.22 + 0.2 * br), width=lw * (4 + 3 * br)))
+        doc.add("Network glow", Shape(Path().M(x0, y0).L(x1, y1), stroke=mix(sky0, net, 0.22 + 0.25 * br), width=lw * 4))
         doc.add("Network", Shape(Path().M(x0, y0).L(x1, y1), stroke=mix(net, "#FFFFFF", 0.15), width=lw))
     if _A.t() is not None:                                       # videos: pulses of data run along the links
         for i, j in sorted(edges):

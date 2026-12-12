@@ -15,6 +15,10 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.52.2
+- Chip and Earth videos: the pulsing glow now only gets brighter and dimmer; it no longer grows and shrinks, which
+  made the main chip look like it was zooming in and out.
+
 ## New in 1.52.1
 - Videos: neon signs flicker more clearly (2–4 flickers per loop, more on the faulty tube), and on the laptop the
   screen's glow dips with the sign.
