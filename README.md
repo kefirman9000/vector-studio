@@ -15,6 +15,11 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.52.3
+- Fixed: chip videos (and holo trading, data city) could jump in and out like a quick zoom when a data pulse passed the
+  edge of the board, because the scene was re-framed to fit it. Moving pulses are now left out of the framing, so the
+  camera stays perfectly still.
+
 ## New in 1.52.2
 - Chip and Earth videos: the pulsing glow now only gets brighter and dimmer; it no longer grows and shrinks, which
   made the main chip look like it was zooming in and out.

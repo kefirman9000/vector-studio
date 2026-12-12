@@ -69,6 +69,12 @@ def _cyl_any(sc, u, v, z, r, h, col, layer, top):
     return it
 
 
+class _Extra(Shape):
+    """A moving video extra (a data pulse): drawn, but left out when the scene's framing is worked out."""
+    __slots__ = ()
+    no_fit = True
+
+
 def _breath(pts3):
     """Videos: 0..1, a slow smooth swell of light, each line at its own moment; 0 for still pictures."""
     if _A.t() is None:
@@ -120,7 +126,7 @@ def _traces(sc, rng, u0, v0, u1, v1, z, cols, bg, n=14, w=0.025, layer="Traces",
                         x, y = P(*q)
                         fade = math.sin(math.pi * f_) ** 0.5
                         for rk, a in ((9.0, 0.2), (5.0, 0.45), (2.4, 1.0)):
-                            it.add(layer, Shape(circle(x, y, w * rk), fill=mix(bg, mix(col, "#FFFFFF", 0.6), a * fade)))
+                            it.add(layer, _Extra(circle(x, y, w * rk), fill=mix(bg, mix(col, "#FFFFFF", 0.6), a * fade)))
                         break
     return it
 

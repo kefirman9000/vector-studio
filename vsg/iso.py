@@ -262,7 +262,8 @@ class Scene:
         for it in self.ordered():
             shapes.extend(("Isometric scene", sh) for _, sh in it.shapes)
         shapes.extend(self.flat)
-        bbs = [s.bbox() for l, s in shapes if l not in ("Sky",)]
+        # framing: everything except moving video extras (a data pulse passing the edge must not re-frame the scene)
+        bbs = [s.bbox() for l, s in shapes if l not in ("Sky",) and not getattr(s, "no_fit", False)]
         x0, y0 = min(b[0] for b in bbs), min(b[1] for b in bbs)
         x1, y1 = max(b[2] for b in bbs), max(b[3] for b in bbs)
         bx0, by0, bx1, by1 = box

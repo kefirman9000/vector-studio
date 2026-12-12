@@ -1,5 +1,5 @@
 {
-"build": "083e1e4292",
+"build": "5ecdef077f",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "b19197f95b",
@@ -69,7 +69,7 @@
 "vsg/icons.py": "102f2bc12f",
 "vsg/ideas.py": "998fb0cd46",
 "vsg/infographics.py": "2e08aac449",
-"vsg/iso.py": "2f1d7e602e",
+"vsg/iso.py": "71910a1cd7",
 "vsg/iso2.py": "9cd8821ba6",
 "vsg/iso3.py": "319c01f9e4",
 "vsg/iso4.py": "333cdee353",
@@ -89,7 +89,7 @@
 "vsg/metadata.py": "2280c6f8ed",
 "vsg/modern.py": "133f39d009",
 "vsg/music.py": "fd43acd5db",
-"vsg/neon_iso.py": "b50567529b",
+"vsg/neon_iso.py": "6ea8d84ab4",
 "vsg/objects.py": "4ae3e193c6",
 "vsg/ornaments.py": "22710dec22",
 "vsg/outline.py": "b3dfed0ce3",
@@ -128,7 +128,7 @@
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "649777cede",
-"vsg/version.py": "58b55a62ac",
+"vsg/version.py": "7c8404a976",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
