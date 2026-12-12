@@ -17,6 +17,7 @@ import subprocess
 
 _T = contextvars.ContextVar("vector_studio_anim_t", default=None)
 _SEED = contextvars.ContextVar("vector_studio_anim_seed", default=0)
+_SECS = contextvars.ContextVar("vector_studio_anim_secs", default=10.0)     # the video's length, for real-time speeds
 _ACT = contextvars.ContextVar("vector_studio_anim_action", default=None)     # None (varies by design), "calm", "lively"
 ACTIONS = {"auto": "Auto (varies from design to design)", "calm": "Calm (glows, breathing, steady loops)",
            "lively": "Lively (flicker, alarms, scans, typing)"}
@@ -92,6 +93,17 @@ def frac(k=1, offset=0.0):
     return None if v is None else (k * v + offset) % 1.0
 
 
+def seconds():
+    """How long the video loop is, in seconds (things that should move at a set speed use it)."""
+    return _SECS.get()
+
+
+def per_loop(period_s):
+    """How many times something that takes about period_s seconds fits into the loop (at least once): a whole number,
+    so it still loops seamlessly."""
+    return max(1, int(round(_SECS.get() / max(0.1, period_s))))
+
+
 def variant(options):
     """Which kind of movement a live design uses in a video. Options are listed calm first, lively last; Auto picks
     one per design (the same one for every frame)."""
@@ -108,16 +120,17 @@ def is_live(style):
     return style in LIVE
 
 
-def draw(mod, style, seed, W, H, mood, season, params, tt, act=None):
+def draw(mod, style, seed, W, H, mood, season, params, tt, act=None, secs=10.0):
     """The design at loop time tt (None = the still picture)."""
     from . import batch
-    tok, tok2, tok3 = _T.set(tt), _SEED.set(seed), _ACT.set(act if act in ("calm", "lively") else None)
+    tok, tok2, tok3, tok4 = _T.set(tt), _SEED.set(seed), _ACT.set(act if act in ("calm", "lively") else None), _SECS.set(secs)
     try:
         return batch.make_one(mod, style, seed, W, H, mood, season, params)
     finally:
         _T.reset(tok)
         _SEED.reset(tok2)
         _ACT.reset(tok3)
+        _SECS.reset(tok4)
 
 
 # ------------------------------------------------------------------------------------------------ camera
@@ -274,12 +287,12 @@ def _still_prefix(a, b):
 
 def _frame_job(args):
     """Worker: draw one live frame and return its RGB bytes."""
-    category, style, seed, W, H, mood, season, params, tt, rw, out_w, out_h, motion, amp, margin, nstill, ct, gl, act = args
+    category, style, seed, W, H, mood, season, params, tt, rw, out_w, out_h, motion, amp, margin, nstill, ct, gl, act, secs = args
     from . import batch
     from .core import Doc
     from .export import render
     mod = batch.CATEGORIES[category][1]
-    doc, info, meta = draw(mod, style, seed, W, H, mood, season, params, tt, act)
+    doc, info, meta = draw(mod, style, seed, W, H, mood, season, params, tt, act, secs)
     if nstill:
         key = (category, style, seed, W, H, mood, season, repr(sorted((params or {}).items())), rw, nstill)
         if key not in _BASE:
@@ -428,11 +441,11 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
                 if progress and i % 10 == 0:
                     progress(None, done=i, total=n)
         else:
-            nstill = _still_prefix(draw(mod, style, seed, W, H, mood, season, params, 0.0, action)[0],
-                                   draw(mod, style, seed, W, H, mood, season, params, 0.37, action)[0])
+            nstill = _still_prefix(draw(mod, style, seed, W, H, mood, season, params, 0.0, action, seconds)[0],
+                                   draw(mod, style, seed, W, H, mood, season, params, 0.37, action, seconds)[0])
             # a looping clip samples 0 .. (n-1)/n; a camera move runs its full way over the clip
             jobs = [(category, style, seed, W, H, mood, season, params, i / n, rw, out_w, out_h, camera, amp, margin, nstill,
-                     i / max(1, n - 1), gl, action) for i in range(n)]
+                     i / max(1, n - 1), gl, action, seconds) for i in range(n)]
             pool = None
             try:
                 from . import prefetch

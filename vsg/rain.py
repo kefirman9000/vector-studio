@@ -11,6 +11,7 @@ a whole number of times per loop), so the clip loops seamlessly."""
 import math
 import random
 
+from . import anim as _A
 from .core import mix
 
 
@@ -48,7 +49,9 @@ def draw(doc, t, W, H, cell, seed, color_at, bg, chars="01", put=None, layer="Ra
                 r.random(), r.random(), r.random(), r.random(), r.random()
                 continue
             drops = 1 if r.random() < 0.7 else 2
-            speed = r.choice([1, 1, 2, 2, 3]) if depth else r.choice([1, 1, 2])
+            # a calm, readable fall: a drop crosses the frame in about 6-11 s (back layer 10-16 s), as a whole number of
+            # passes per loop so the video still loops
+            speed = _A.per_loop(r.uniform(6.0, 11.0) if depth else r.uniform(10.0, 16.0))
             for d in range(drops):
                 L = r.randint(6, 28)                              # tail length in cells
                 span = nrow + L + 4
@@ -70,7 +73,7 @@ def draw(doc, t, W, H, cell, seed, color_at, bg, chars="01", put=None, layer="Ra
                     low = max(0.0, (y / H - 0.72) / 0.28)        # the stream fades as it nears the bottom
                     b = dim * (f ** 1.5) * (1.0 - 0.75 * low)
                     hc = _h(seed, depth, i, j)
-                    swaps = 4 + hc % 9                           # how often this cell's character changes per loop
+                            swaps = _A.per_loop(1.5 + (hc % 9) * 0.4)     # a cell's character changes every 1.5-5 s
                     ci = _h(hc, int(t * swaps + (hc >> 8) % 97 / 97.0) % swaps)
                     ch = chars[ci % len(chars)]
                     base = color_at(x, y)
