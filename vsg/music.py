@@ -2,6 +2,8 @@
 Flat colors only, no text."""
 import math
 
+from . import anim as _A
+
 from .core import Doc, Shape, Path, polygon, rect, rounded_rect, circle, ellipse, smooth_closed, smooth_open, shade, mix, contrast, luminance
 from .params import S, cells, count, spacing, blocked, get
 from .tech import _dark_bg, _bright
@@ -78,6 +80,11 @@ def equalizer(rng, W, H, pal):
         x = (i + 0.5) * step
         t = i / (n - 1)
         h = H * 0.32 * env(t) * (0.35 + 0.65 * abs(math.sin(t * 17 + ph) * math.cos(t * 7 + ph * 0.5))) * rng.uniform(0.8, 1.1)
+        if _A.t() is not None:                           # videos: the bars dance to a beat, or a wave rolls along them
+            if _A.variant(["wave", "dance"]) == "dance":
+                h *= 0.35 + 0.65 * abs(math.sin(math.tau * ((1 + i * 7 % 3) * _A.t() + (i * 0.618) % 1)))
+            else:
+                h *= 0.45 + 0.55 * (0.5 + 0.5 * math.sin(math.tau * (2 * _A.t() - t * 1.5)))
         col = mix(c1, c2, t)
         if mode == "mirror":
             doc.add("Bars", Shape(rounded_rect(x - bw / 2, cy - h, bw, 2 * h, bw / 2), fill=col))

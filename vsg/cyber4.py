@@ -299,6 +299,12 @@ def flag_code(rng, W, H, pal):
                 y = rng.uniform(0, H)
                 c = colf(min(W - 1, x), y, W, H)
                 glyph("Drift", "1" if rng.random() < 0.5 else "0", x, y, base * rng.uniform(0.6, 1.3), mix(bg, c, rng.uniform(0.3, 0.9)), 0, 0)
+    elif _A.t() is not None:                                     # videos: real digital rain in the flag's colours
+        from . import rain
+        base = s * rng.uniform(0.018, 0.024)
+        rain.draw(doc, _A.t(), W, H, base * 1.3, int(rng.random() * 1e9), lambda x, y: colf(min(W - 1, x), min(H - 1, y), W, H), bg,
+                  chars="01", put=lambda d, layer, ch, x, y, size, col: _put(d, layer, ch, x - size * 0.3, y + size * 0.45, size, 0, col, sx=0.9),
+                  layer="Front", skip=lambda x, y: edge(min(W - 1, x), min(H - 1, y), base * 0.5))
     else:
         base = s * rng.uniform(0.018, 0.024)
         cols_ = int(W / (base * 0.8))
@@ -356,14 +362,24 @@ ADULT = ("XXX", "PORN", "18+")
 ADULT_WORDS = [("XXX", "bebas"), ("XXX", "montserrat_bold"), ("PORN", "bebas"), ("18+", "montserrat_bold"), ("PORN", "montserrat_bold")]
 
 
-def _neon_on(key, faulty=False):
+def _neon_on(key, faulty=False, order=0.0):
     """How lit a neon tube is at the current video time (1 = fully on; always 1 for still pictures). Each tube has its
-    own fixed pattern of quick flickers per loop; a faulty one stutters more."""
+    own fixed pattern of quick flickers per loop; a faulty one stutters more. In "power on" videos the sign starts dark,
+    the tubes stutter to life one after another (order 0..1), stay lit, and go dark again just before the loop ends."""
     tt = _A.t()
     if tt is None:
         return 1.0
     import random
     r = random.Random(zlib.crc32(key.encode()))
+    if _A.variant(["flicker", "power_on"]) == "power_on":
+        on_at = 0.06 + 0.32 * order
+        if tt < on_at:
+            return 0.06
+        if tt < on_at + 0.05:                                # the stutter as a tube strikes
+            return 0.9 if int((tt - on_at) * 260 + r.random() * 3) % 3 else 0.15
+        if tt > 0.9:                                         # everything powers down for the loop to start again
+            return max(0.06, 1 - (tt - 0.9) / 0.06)
+        return 0.96 + 0.04 * math.sin(math.tau * (3 * tt + r.random()))
     level = 0.94 + 0.06 * math.sin(math.tau * (3 * tt + r.random()))          # a soft hum
     for _ in range(r.randint(2, 4) + (4 if faulty else 0)):          # a few clear flickers per loop, more on a faulty tube
         t0, d = r.random(), r.uniform(0.01, 0.035 if faulty else 0.022)
@@ -435,7 +451,10 @@ def neon_sign(rng, W, H, pal):
     shapes = _F.text(font, word, cx, cy + cap * 0.02, cap, fw * 0.8, "#FFFFFF", keep_case=True)[0]
     on_all = _neon_on(word + tube)
     bad = zlib.crc32((word + core).encode()) % max(1, len(shapes))          # one letter's tube is a bit faulty in videos
-    ons = [min(on_all, _neon_on(word + str(i), faulty=True)) if i == bad else on_all for i in range(len(shapes))]
+    if _A.t() is not None and _A.variant(["flicker", "power_on"]) == "power_on":
+        ons = [_neon_on(word + str(i), order=i / max(1, len(shapes) - 1)) for i in range(len(shapes))]
+    else:
+        ons = [min(on_all, _neon_on(word + str(i), faulty=True)) if i == bad else on_all for i in range(len(shapes))]
     for sh, on in zip(shapes, ons):                          # letter faces lit by the tubes
         doc.add("Letter faces", Shape(sh.path, fill=mix(bg, tube, 0.5 * (0.55 + 0.45 * on)), evenodd=True))
     for sh, on in zip(shapes, ons):
@@ -479,7 +498,7 @@ def adult_laptop(rng, W, H, pal):
     doc.add("Laptop", Shape(rounded_rect(sx - lid, sy - lid, sw + 2 * lid, sh_ + lid * 1.6, lid * 0.8), fill="#101217",
                             stroke=mix("#2A2D36", tube, 0.4), width=s * 0.0015))
     scr = mix("#000000", tube, 0.12)
-    lit = _neon_on(word + "lw" + tube)                     # videos: the screen's glow dips with the sign's flicker
+    lit = _neon_on(word + "lw" + tube, order=1.0)                     # videos: the screen's glow dips with the sign's flicker
     doc.add("Screen", Shape(rect(sx, sy, sw, sh_), fill=scr))
     for k in range(18):
         doc.add("Screen", Shape(ellipse(cx, sy + sh_ / 2, sw * 0.5 * (1 - k / 19), sh_ * 0.5 * (1 - k / 19)), fill=mix(scr, tube, (0.02 + 0.013 * k) * (0.4 + 0.6 * lit))))
@@ -488,7 +507,7 @@ def adult_laptop(rng, W, H, pal):
     if look == "frame":
         fw, fh = sw * 0.78, sh_ * 0.72
         r = fh * 0.2
-        _tube(doc, "Sign", _frame_path(cx - fw / 2, sy + (sh_ - fh) / 2, fw, fh, r, w * 2), w, tube, core, scr, on=_neon_on(word + "lf"))
+        _tube(doc, "Sign", _frame_path(cx - fw / 2, sy + (sh_ - fh) / 2, fw, fh, r, w * 2), w, tube, core, scr, on=_neon_on(word + "lf", order=0.0))
         cap = fh * (0.52 if len(word) <= 3 else 0.42)
         tx, ty, tw = cx, sy + sh_ / 2, fw * 0.8
     else:
@@ -497,7 +516,7 @@ def adult_laptop(rng, W, H, pal):
     for sh in shapes:
         doc.add("Sign faces", Shape(sh.path, fill=mix(scr, tube, 0.5), evenodd=True))
     for sh in shapes:
-        _tube(doc, "Sign", sh.path, w, tube, core, scr, on=_neon_on(word + "lw" + tube))
+        _tube(doc, "Sign", sh.path, w, tube, core, scr, on=_neon_on(word + "lw" + tube, order=1.0))
     if look == "warning":                                   # a blocked-site bar under the sign
         by = sy + sh_ * 0.76
         doc.add("Sign", Shape(rounded_rect(cx - sw * 0.3, by, sw * 0.6, sh_ * 0.1, sh_ * 0.05), fill=mix(scr, tube, 0.35)))
@@ -782,6 +801,12 @@ def cyber_globe(rng, W, H, pal):
             doc.add("Network", Shape(circle(x, y, s * 0.014 * (0.6 + 0.4 * b_)), fill=mix(sky0, net, 0.12 * b_)))
         doc.add("Network", Shape(circle(x, y, s * 0.008), fill=mix(sky0, net, 0.25)))
         doc.add("Network", Shape(circle(x, y, s * 0.0028), fill=mix(net, "#FFFFFF", 0.6)))
+    scan_r = None
+    if _A.t() is not None and _A.variant(["pulses", "scan"]) == "scan":   # videos: a scan wave spreads from the Earth
+        reach = math.hypot(W, H)
+        scan_r = R * 0.2 + _A.frac(1) * reach
+        for k_, (ww, a_) in enumerate(((0.02, 0.12), (0.008, 0.3), (0.0025, 0.8))):
+            doc.add("Scan", Shape(circle(cx, cy, scan_r), stroke=mix(sky0, mix(net, "#FFFFFF", 0.3), a_ * (1 - _A.frac(1)) ** 0.5), width=s * ww))
     if theme != "network":
         icons = rng.sample(nodes, int(len(nodes) * rng.uniform(0.55, 0.8)))
         for x, y, _ in icons:
@@ -795,7 +820,11 @@ def cyber_globe(rng, W, H, pal):
                 kind, col = ("open", "#FF2E4A") if rng.random() < 0.3 else ("closed", "#3AE6FF")
             under = ocean if math.hypot(x - cx, y - cy) < R else sky0
             ir = s * rng.uniform(0.02, 0.03)
-            if _A.t() is not None:                               # videos: an alert ring pings outward
+            if scan_r is not None:                               # the alert pings as the scan wave reaches it
+                d_ = (scan_r - math.hypot(x - cx, y - cy)) / (s * 0.4)
+                if 0 <= d_ < 1:
+                    doc.add("Alerts", Shape(circle(x, y, ir * (1.1 + 1.6 * d_)), stroke=mix(under, col, 0.8 * (1 - d_)), width=ir * 0.14))
+            elif _A.t() is not None:                             # videos: an alert ring pings outward
                 f_ = _A.frac(1, ((x * 0.031 + y * 0.017) % 1.0))
                 doc.add("Alerts", Shape(circle(x, y, ir * (1.1 + 1.6 * f_)), stroke=mix(under, col, 0.7 * (1 - f_)), width=ir * 0.12))
             _lock_icon(doc, "Alerts", x, y, ir, col, under, kind)
@@ -901,8 +930,16 @@ def key_grid(rng, W, H, pal):
         col = warm if (g == "lock" and rng.random() < 0.35) else glow
         cu, cv = u + sz / 2, v + sz / 2
         gl = mix(top, col, 1.0 - 0.45 * blur)
-        if _A.t() is not None:                                   # videos: a wave of light rolls across the keys
-            gl = mix(top, gl, 0.55 + 0.45 * (0.5 + 0.5 * _A.wave(1, -(u + v) / 14.0)))
+        if _A.t() is not None:
+            if _A.variant(["wave", "typing"]) == "typing":       # videos: keys light up as if someone were typing
+                kh_ = zlib.crc32(f"{u:.2f},{v:.2f}".encode())
+                fl = 0.0
+                if kh_ % 3 == 0:
+                    ph_ = (_A.t() * (2 + kh_ % 5 // 2) + (kh_ >> 4) % 97 / 97) % 1.0
+                    fl = max(0.0, 1.0 - ph_ * 7)
+                gl = mix(top, mix(gl, "#FFFFFF", 0.35 * fl), 0.5 + 0.5 * fl)
+            else:                                                # videos: a wave of light rolls across the keys
+                gl = mix(top, gl, 0.55 + 0.45 * (0.5 + 0.5 * _A.wave(1, -(u + v) / 14.0)))
         dots, icon = _dot_glyph(g)
         scale = 0.55
         px = lambda a, b: P(cu + a * scale, cv + b * scale, h1)[:2]

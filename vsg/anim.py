@@ -16,6 +16,10 @@ import os
 import subprocess
 
 _T = contextvars.ContextVar("vector_studio_anim_t", default=None)
+_SEED = contextvars.ContextVar("vector_studio_anim_seed", default=0)
+_ACT = contextvars.ContextVar("vector_studio_anim_action", default=None)     # None (varies by design), "calm", "lively"
+ACTIONS = {"auto": "Auto (varies from design to design)", "calm": "Calm (glows, breathing, steady loops)",
+           "lively": "Lively (flicker, alarms, scans, typing)"}
 
 # styles that move on their own (key: style name; any category that holds it)
 LIVE = {
@@ -30,10 +34,19 @@ LIVE = {
     "chip_bitcoin": "data runs along the traces", "chip_finance": "data runs along the traces",
     "chip_ai": "data runs along the traces", "holo_trading": "data runs along the traces",
     "data_city": "data runs along the traces",
+    "glass_bank": "glowing lines swell and fade",
+    "radar": "the radar beam sweeps round, or rings ping out",
+    "equalizer": "the bars dance to a beat",
+    "heartbeat": "a monitor trace sweeps across",
+    "dotwave": "the particle wave rolls",
+    "hexgrid": "cells light up and fade",
+    "malware_room": "the red alarm glow throbs",
+    "gradient_orbs": "the orbs float",
 }
 MOTIONS = {"auto": "Auto (suits the design)", "none": "No camera move", "pan_left": "Slow pan left",
            "pan_right": "Slow pan right", "pan_up": "Slow pan up", "pan_down": "Slow pan down",
-           "push_in": "Slow push in (zoom in)", "pull_out": "Slow pull out (zoom out)"}
+           "drift": "Slow diagonal drift", "push_in": "Slow push in (zoom in)", "pull_out": "Slow pull out (zoom out)",
+           "push_pan": "Push in while panning", "roll": "Slow roll (turns a few degrees)"}
 SIZES = {"4k": ("4K 3840×2160", 3840), "hd": ("HD 1920×1080", 1920)}
 FPS = [60, 50, 30, 25, 24]
 FORMATS = {"mp4": "MP4 (H.264)", "mov": "MOV (ProRes 422 HQ, very large files)"}
@@ -79,18 +92,32 @@ def frac(k=1, offset=0.0):
     return None if v is None else (k * v + offset) % 1.0
 
 
+def variant(options):
+    """Which kind of movement a live design uses in a video. Options are listed calm first, lively last; Auto picks
+    one per design (the same one for every frame)."""
+    v = _ACT.get()
+    if v == "calm":
+        return options[0]
+    if v == "lively":
+        return options[-1]
+    import zlib
+    return options[zlib.crc32(f"{_SEED.get()}|{'/'.join(options)}".encode()) % len(options)]
+
+
 def is_live(style):
     return style in LIVE
 
 
-def draw(mod, style, seed, W, H, mood, season, params, tt):
+def draw(mod, style, seed, W, H, mood, season, params, tt, act=None):
     """The design at loop time tt (None = the still picture)."""
     from . import batch
-    tok = _T.set(tt)
+    tok, tok2, tok3 = _T.set(tt), _SEED.set(seed), _ACT.set(act if act in ("calm", "lively") else None)
     try:
         return batch.make_one(mod, style, seed, W, H, mood, season, params)
     finally:
         _T.reset(tok)
+        _SEED.reset(tok2)
+        _ACT.reset(tok3)
 
 
 # ------------------------------------------------------------------------------------------------ camera
@@ -99,16 +126,22 @@ PAN = {"pan_left": (1, 0), "pan_right": (-1, 0), "pan_up": (0, 1), "pan_down": (
 
 
 def _camera(motion, tt, amp):
-    """(dx, dy, zoom) for the crop at time tt (0..1): always one way, at a steady speed. amp = how far it travels."""
+    """(dx, dy, zoom, roll) for the crop at time tt (0..1): always one way, at a steady speed. amp = how far it travels."""
     u = tt * 2 - 1                                               # -1 .. 1 across the clip
     if motion in PAN:
         sx, sy = PAN[motion]
-        return -sx * amp * u, -sy * amp * u, 1.0
+        return -sx * amp * u, -sy * amp * u, 1.0, 0.0
+    if motion == "drift":
+        return amp * 0.8 * u, amp * 0.55 * u, 1.0, 0.0
+    if motion == "push_pan":
+        return amp * 0.7 * u, 0.0, 1.0 + amp * tt * 1.6, 0.0
     if motion in ("push_in", "push_in_slow"):
-        return 0.0, 0.0, 1.0 + amp * tt * 2
+        return 0.0, 0.0, 1.0 + amp * tt * 2, 0.0
     if motion == "pull_out":
-        return 0.0, 0.0, 1.0 + amp * (1 - tt) * 2
-    return 0.0, 0.0, 1.0
+        return 0.0, 0.0, 1.0 + amp * (1 - tt) * 2, 0.0
+    if motion == "roll":                                         # turns 4 degrees over the clip, zoomed in to hide the corners
+        return 0.0, 0.0, 1.12, math.radians(2.0) * u
+    return 0.0, 0.0, 1.0, 0.0
 
 
 def plan(style, kind, motion="auto"):
@@ -127,20 +160,32 @@ def plan(style, kind, motion="auto"):
     return motion, False
 
 
-try:                        # OpenCV moves and blurs 4K frames 20-60 times faster than Pillow (falls back to Pillow)
-    import cv2 as _cv2
-    import numpy as _np
-except Exception:
-    _cv2 = _np = None
+_cv2 = _np = None           # OpenCV moves and blurs 4K frames 20-60 times faster than Pillow (falls back to Pillow)
+_cv_tried = False
+
+
+def _load_cv():
+    """Load OpenCV the first time a video needs it (not at start-up: the design code imports this module)."""
+    global _cv2, _np, _cv_tried
+    if not _cv_tried:
+        _cv_tried = True
+        try:
+            import cv2
+            import numpy
+            _cv2, _np = cv2, numpy
+        except Exception:
+            _cv2 = _np = None
 
 
 def _as_np(img):
     return img if _np is not None and isinstance(img, _np.ndarray) else _np.asarray(img)
 
 
-def _crop(img, out_w, out_h, dx, dy, zoom, margin):
-    """A moved, zoomed crop of img (which is `margin` times larger than the output) scaled to out_w x out_h, with
-    sub-pixel precision so slow moves glide instead of stepping. Returns a numpy array (OpenCV) or a PIL image."""
+def _crop(img, out_w, out_h, dx, dy, zoom, roll, margin):
+    """A moved, zoomed (and slightly turned) crop of img (which is `margin` times larger than the output) scaled to
+    out_w x out_h, with sub-pixel precision so slow moves glide instead of stepping. Returns a numpy array (OpenCV) or a
+    PIL image."""
+    _load_cv()
     if _cv2 is not None:
         a = _as_np(img)
         H, W = a.shape[:2]
@@ -149,18 +194,25 @@ def _crop(img, out_w, out_h, dx, dy, zoom, margin):
     cw, ch = W / margin / zoom, H / margin / zoom
     cx = W / 2 + dx * W / margin * 0.5
     cy = H / 2 + dy * H / margin * 0.5
-    x0, y0 = cx - cw / 2, cy - ch / 2
     sx, sy = cw / out_w, ch / out_h
+    ca, sa = math.cos(roll), math.sin(roll)
+    # output pixel (X, Y) -> source: centre + rotation of the scaled offset from the output centre
+    m00, m01 = sx * ca, -sy * sa
+    m10, m11 = sx * sa, sy * ca
+    ox, oy = out_w / 2, out_h / 2
+    b0 = cx - (m00 * ox + m01 * oy)
+    b1 = cy - (m10 * ox + m11 * oy)
     if _cv2 is not None:
-        M = _np.float32([[sx, 0, x0], [0, sy, y0]])
+        M = _np.float32([[m00, m01, b0], [m10, m11, b1]])
         return _cv2.warpAffine(a, M, (out_w, out_h), flags=_cv2.INTER_LINEAR | _cv2.WARP_INVERSE_MAP, borderMode=_cv2.BORDER_REPLICATE)
     from PIL import Image
-    return img.transform((out_w, out_h), Image.AFFINE, (sx, 0, x0, 0, sy, y0), resample=Image.BICUBIC)
+    return img.transform((out_w, out_h), Image.AFFINE, (m00, m01, b0, m10, m11, b1), resample=Image.BICUBIC)
 
 
 def _tile_frames(img, repeats, n, out=None):
     """Frames of a seamless pattern sliding diagonally by exactly one tile: the last frame leads straight into the first.
     out: (w, h) of the video when it differs from the pattern (square patterns fill a 16:9 frame)."""
+    _load_cv()
     W, H = img.size
     tw, th = W / repeats, H / repeats
     if out and out != (W, H):
@@ -222,12 +274,12 @@ def _still_prefix(a, b):
 
 def _frame_job(args):
     """Worker: draw one live frame and return its RGB bytes."""
-    category, style, seed, W, H, mood, season, params, tt, rw, out_w, out_h, motion, amp, margin, nstill, ct, gl = args
+    category, style, seed, W, H, mood, season, params, tt, rw, out_w, out_h, motion, amp, margin, nstill, ct, gl, act = args
     from . import batch
     from .core import Doc
     from .export import render
     mod = batch.CATEGORIES[category][1]
-    doc, info, meta = draw(mod, style, seed, W, H, mood, season, params, tt)
+    doc, info, meta = draw(mod, style, seed, W, H, mood, season, params, tt, act)
     if nstill:
         key = (category, style, seed, W, H, mood, season, repr(sorted((params or {}).items())), rw, nstill)
         if key not in _BASE:
@@ -261,6 +313,7 @@ def ffmpeg_exe():
 def bloom(img, strength=0.55, threshold=120):
     """Real glow: the bright parts of the frame, blurred wide at quarter size and screened back over it. Makes neon,
     city lights and data pulses look like light instead of a stack of rings, and softens stepped glow edges."""
+    _load_cv()
     if strength <= 0:
         return img
     if _cv2 is not None:
@@ -323,8 +376,9 @@ def _encoder_args(fmt, quality, encoder):
 
 
 def make_video(category, style, seed, W, H, mood, season, params, path, seconds=10, fps=60, size="4k", motion="auto",
-               fmt="mp4", quality="high", encoder="auto", glow=True, dither=True, progress=None, stop=None):
+               fmt="mp4", quality="high", encoder="auto", glow=True, dither=True, action="auto", progress=None, stop=None):
     """Write a video of one design. Returns (path, camera, loops), or None when Auto says the design doesn't need one."""
+    _load_cv()
     from . import batch
     from .export import render
     mod = batch.CATEGORIES[category][1]
@@ -338,8 +392,9 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     out_w -= out_w % 2
     if camera == "tile":                                         # patterns tile, so they fill a 16:9 video frame
         out_h = int(round(out_w * 9 / 16 / 2)) * 2
-    amp = 0.0 if camera in ("none", "tile") else (0.07 if camera in PAN else (0.035 if camera == "push_in_slow" else 0.06))
-    margin = 1.0 + (1.15 * amp * 2 if camera in PAN else 0.0)
+    amp = 0.0 if camera in ("none", "tile") else (0.07 if camera in PAN or camera in ("drift", "push_pan")
+                                                  else (0.035 if camera == "push_in_slow" else 0.06))
+    margin = 1.0 + (1.15 * amp * 2 if camera in PAN or camera in ("drift", "push_pan") else (0.12 if camera == "roll" else 0.0))
     rw = int(round(out_w * margin))
     n = max(2, int(round(seconds * fps)))
     enc, enc_name = _encoder_args(fmt, quality, encoder)
@@ -373,11 +428,11 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
                 if progress and i % 10 == 0:
                     progress(None, done=i, total=n)
         else:
-            nstill = _still_prefix(draw(mod, style, seed, W, H, mood, season, params, 0.0)[0],
-                                   draw(mod, style, seed, W, H, mood, season, params, 0.37)[0])
+            nstill = _still_prefix(draw(mod, style, seed, W, H, mood, season, params, 0.0, action)[0],
+                                   draw(mod, style, seed, W, H, mood, season, params, 0.37, action)[0])
             # a looping clip samples 0 .. (n-1)/n; a camera move runs its full way over the clip
             jobs = [(category, style, seed, W, H, mood, season, params, i / n, rw, out_w, out_h, camera, amp, margin, nstill,
-                     i / max(1, n - 1), gl) for i in range(n)]
+                     i / max(1, n - 1), gl, action) for i in range(n)]
             pool = None
             try:
                 from . import prefetch
@@ -417,10 +472,58 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     return path, camera, loops, enc_name
 
 
+def _xmp(title, keywords, desc):
+    from xml.sax.saxutils import escape as e
+    lis = "".join(f"<rdf:li>{e(k)}</rdf:li>" for k in keywords)
+    return ('<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>'
+            '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+            '<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" '
+            'xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/">'
+            f'<dc:title><rdf:Alt><rdf:li xml:lang="x-default">{e(title)}</rdf:li></rdf:Alt></dc:title>'
+            f'<dc:description><rdf:Alt><rdf:li xml:lang="x-default">{e(desc)}</rdf:li></rdf:Alt></dc:description>'
+            f'<dc:subject><rdf:Bag>{lis}</rdf:Bag></dc:subject>'
+            f'<photoshop:Headline>{e(title)}</photoshop:Headline>'
+            '</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>').encode("utf-8")
+
+
+XMP_UUID = bytes.fromhex("BE7ACFCB97A942E89C71999491E3AFAC")     # where Adobe apps keep XMP in MP4 / MOV files
+
+
+def embed_meta(path, title, keywords, desc=""):
+    """Write the title, description and keywords into the video file itself: as the usual MP4/MOV tags (title,
+    description, comment, keywords) and as an Adobe XMP packet (dc:title, dc:description, dc:subject), which is what
+    stock sites and Adobe apps read. The video itself is copied, not re-encoded."""
+    desc = desc or title
+    tmp = path + ".meta" + os.path.splitext(path)[1]
+    kw = ", ".join(keywords)
+    cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-i", path, "-map", "0", "-c", "copy", "-map_metadata", "-1",
+           "-metadata", f"title={title}", "-metadata", f"description={desc}", "-metadata", f"comment={kw}",
+           "-metadata", f"keywords={kw}", "-metadata", f"synopsis={desc}", "-movflags", "+faststart", tmp]
+    flags = 0x08000000 if os.name == "nt" else 0
+    r = subprocess.run(cmd, capture_output=True, creationflags=flags)
+    if r.returncode == 0 and os.path.exists(tmp):
+        os.replace(tmp, path)
+    elif os.path.exists(tmp):
+        os.remove(tmp)
+    x = _xmp(title, keywords, desc)
+    with open(path, "ab") as f:                                  # a top-level 'uuid' box at the end of the file
+        f.write((8 + 16 + len(x)).to_bytes(4, "big") + b"uuid" + XMP_UUID + x)
+    return r.returncode == 0
+
+
+# keywords about printing or vector files: they describe the still artwork, not a video
+PRINT_WORDS = {"vector", "illustration", "flat", "eps", "vector illustration", "clip art", "clipart", "scrapbook paper",
+               "textile print", "gift wrap", "wrapping paper", "fabric print", "apparel", "fabric", "print", "stationery",
+               "digital paper", "packaging", "brochure", "flyer", "card", "poster", "printable", "sticker", "t-shirt",
+               "cloth", "decor", "swatch", "invitation", "template", "editable", "isolated", "graphic", "design element"}
+
+
 def video_meta(meta, size, fps, loops, live_desc=None):
     """Stock-site title and keywords for a video made from a design's metadata."""
     base = (meta.get("title") or "Abstract Background").split(",")[0].strip()
     base = base.replace(" Background", "").replace(" Vector Illustration", "").strip()
+    if loops and base.lower().startswith("seamless "):
+        base = base[9:]
     title = f"{base}, Seamless Loop Animation" if loops else f"{base}, Animated Background"
     kw = (["seamless loop", "loop", "looping"] if loops else []) + [
         "animation", "motion graphics", "animated background", "4k" if size == "4k" else "hd", "background", "motion"]
@@ -429,6 +532,6 @@ def video_meta(meta, size, fps, loops, live_desc=None):
     if live_desc:
         kw += ["glowing", "moving lights"]
     for k in meta.get("keywords", []):
-        if k not in kw and k not in ("vector", "illustration", "flat", "eps", "vector illustration", "clip art", "clipart"):
+        if k not in kw and k not in PRINT_WORDS:
             kw.append(k)
     return title[:200], kw[:49]

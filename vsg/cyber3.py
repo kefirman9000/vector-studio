@@ -158,8 +158,8 @@ def binary_lock(rng, W, H, pal):
         a0 = rng.uniform(0, math.tau)
         bright = 0.35 + 0.65 * min(1, (r - r0) / (s * 0.5))
         spin = 0.0
-        if _A.t() is not None:                               # videos: every other ring turns once per loop, light pulses outward
-            spin = math.tau * _A.t() * (0 if ring % 2 else (1 if ring % 4 == 0 else -1))
+        if _A.t() is not None:                               # videos: neighbouring rings turn in opposite directions, light pulses outward
+            spin = math.tau * _A.t() * (1 if ring % 2 == 0 else -1)
         for i in range(n):
             a = a0 + i * math.tau / n + ring * swirl + spin
             ch = "1" if rng.random() < 0.5 else "0"
@@ -423,15 +423,20 @@ def malware_room(rng, W, H, pal):
             ya = cy + (v - 0.5) * (bh + (H - bh) * (t if side == "right" else t))
             doc.add("Code", Shape(Path().M(xa, ya).L(xb, ya + (ya - cy) * L * 1.5), stroke=mix(base, "#FFB3A7", rng.uniform(0.1, 0.4)),
                                   width=s * rng.uniform(0.003, 0.008)))
+    gp = 1.0
+    if _A.t() is not None:                                      # videos: the red glow throbs, or blinks like an alarm
+        gp = 0.55 + 0.45 * (0.5 + 0.5 * (math.tanh(5 * _A.wave(3)) if _A.variant(["throb", "alarm"]) == "alarm" else _A.wave(1)))
     for k in range(26, 0, -1):                                  # glow behind the sign, fading into the back wall
         t = k / 26
-        doc.add("Glow", Shape(ellipse(cx, cy, bw * 0.5 * t, bh * 0.5 * t), fill=mix(shade(base, -0.15), "#FF6B4A", 0.55 * (1 - t) ** 1.5)))
+        doc.add("Glow", Shape(ellipse(cx, cy, bw * 0.5 * t, bh * 0.5 * t), fill=mix(shade(base, -0.15), "#FF6B4A", 0.55 * gp * (1 - t) ** 1.5)))
     by = y0 + bh * 0.08                                         # window bar
     doc.add("Window", Shape(rect(x0 + bw * 0.08, by, bw * 0.84, bh * 0.07), stroke=mix(base, "#FFD1C7", 0.4), width=s * 0.003))
     for k in range(3):
         bx = x0 + bw * (0.86 - 0.05 * k)
         doc.add("Window", Shape(rect(bx, by + bh * 0.015, bw * 0.035, bh * 0.04), stroke=mix(base, "#FFD1C7", 0.4), width=s * 0.002))
     yel = rng.choice(["#FFC93C", "#FFD54F", "#FFB300"])
+    if _A.t() is not None:
+        yel = mix(shade(base, -0.1), yel, 0.5 + 0.5 * gp)
     ts = s * 0.2
     if icon == "triangle":
         tri = [(cx, cy - ts * 0.75), (cx + ts * 0.75, cy + ts * 0.5), (cx - ts * 0.75, cy + ts * 0.5)]

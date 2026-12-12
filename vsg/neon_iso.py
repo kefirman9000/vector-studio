@@ -79,8 +79,15 @@ def _breath(pts3):
     """Videos: 0..1, a slow smooth swell of light, each line at its own moment; 0 for still pictures."""
     if _A.t() is None:
         return 0.0
+    if _A.variant(["breathe", "alarm"]) == "alarm":          # alarm videos: every line flashes together
+        return _alarm()
     key = zlib.crc32(repr([(round(a, 2), round(b, 2)) for a, b, *_r in pts3[:3]]).encode())
     return 0.5 + 0.5 * _A.wave(1, (key % 1000) / 1000)
+
+
+def _alarm():
+    """0..1, a hard but smooth alarm blink, three times per loop."""
+    return 0.5 + 0.5 * math.tanh(5 * _A.wave(3))
 
 
 def _glow_line(it, layer, pts3, col, w, bg):
@@ -415,7 +422,7 @@ def _hacked_chip(rng, W, H, pal, theme="hacked"):
     gl.add("Glass", Shape(polygon(top), fill=mix(red, bg, 0.55)))
     live = _A.t() is not None
     steps = 24 if live else 6                            # videos: a smooth glow (no visible steps) that slowly pulses
-    pulse = (0.5 + 0.5 * _A.wave(1)) if live else 0.0
+    pulse = ((_alarm() if _A.variant(["breathe", "alarm"]) == "alarm" else 0.5 + 0.5 * _A.wave(1))) if live else 0.0
     hot = mix(red, "#FFFFFF", 0.3 * pulse)                # brighter at the peak; the glow keeps its size (no zooming look)
     for k in range(steps, 0, -1):
         f = 0.5 - k * 0.36 / steps

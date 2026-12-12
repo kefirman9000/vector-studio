@@ -44,7 +44,9 @@ def _target(pal, seed=0):
     cands = [h for h in (_hsv(c) for c in pal.colors) if h and h[1] > 0.25 and h[2] > 0.2]
     if not cands:
         return None
-    r = random.Random(hash((pal.name, seed)) & 0xFFFFFFFF)
+    import zlib
+    # zlib.crc32, not hash(): Python's string hash changes every run, so the same design came out in different colours
+    r = random.Random(zlib.crc32(f"{pal.name}|{seed}".encode()))
     return r.choice(cands)
 
 

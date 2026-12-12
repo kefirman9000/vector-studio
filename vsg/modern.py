@@ -3,6 +3,8 @@ a dark futuristic hexagon interface with glowing particles, puffy 3D liquid blob
 Gradients are drawn as fine bands, so files stay plain vector."""
 import math
 
+from . import anim as _A
+
 from .core import Doc, Path, star, rect, rounded_rect, circle, ellipse, polygon, smooth_closed, smooth_open, shade, mix, luminance, smooth_area
 from .brand import Pen, _cols_txt
 from .three_d import R3
@@ -500,8 +502,12 @@ def gradient_orbs(rng, W, H, pal):
         r = s * rng.uniform(0.06, 0.24)
         orbs.append((rng.uniform(0, W), rng.uniform(0, H), r))
     orbs.sort(key=lambda o: o[2])
-    for x, y, r in orbs:
+    for n_, (x, y, r) in enumerate(orbs):
         c0, c1 = rng.sample([a, b, c], 2)
+        if _A.t() is not None:                                  # videos: each orb floats round its own small loop
+            ph_ = (n_ * 0.37) % 1.0
+            x += s * 0.03 * math.cos(math.tau * (_A.t() + ph_)) * (1 if n_ % 2 else -1)
+            y += s * 0.025 * math.sin(math.tau * (_A.t() + ph_))
         for k in range(10):                                     # glow
             pen(circle(x, y, r * (1.6 - 0.06 * k)), fill=mix(bg, c0, 0.02 * (k + 1)))
         n = 28

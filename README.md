@@ -15,6 +15,33 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.53.0
+- **Real digital rain** in videos (binary rain, and binary flags with the rain look): the characters stay in a fixed
+  grid and the light falls, the way the classic effect works. Every column has its own speed, tail length and start
+  time; each drop has a bright, almost white head and a tail that fades behind it and as it nears the bottom;
+  characters swap where they stand now and then; some drops hesitate; back and front layers in two sizes. The lively
+  version uses 0-9 and A-F instead of only 0 and 1.
+- **New styles that move in videos**: security radar (the beam sweeps round with a fading trail and blips light up as
+  it passes, or rings ping out), sound equalizer (bars dance, or a wave rolls along them), heartbeat (a monitor trace
+  sweeps across), particle dot wave (the wave rolls), hexagon security grid (cells light up at random or in a sweep),
+  red malware room (the glow throbs or blinks like an alarm), gradient orbs (they float), glass bank (glowing lines).
+- **More kinds of movement for the styles that already moved** (new "Movement" choice in the Videos dialog: Auto
+  varies it from design to design, or pick Calm or Lively for all):
+  neon signs flicker, or **power on** (dark, then the tubes stutter to life one after another, then power down);
+  chips breathe, or flash like an **alarm**; keyboard keys glow in a wave, or light up as if someone were **typing**;
+  Earth at night has data pulses, or a **scan wave** spreading out with alerts pinging as it reaches them.
+- The padlock tunnel's rings now all turn, neighbouring rings in opposite directions.
+- New camera moves (all one way): slow diagonal drift, push in while panning, slow roll (turns a few degrees).
+- **Title and keywords inside the video files**: every video now carries its title, description and keywords as MP4
+  tags and as an Adobe XMP packet (what stock sites read), plus the .txt next to it.
+- **Shutterstock CSV for videos**: the videos folder now has shutterstock_videos.csv (Filename, Description, Keywords,
+  Categories, Editorial, Mature Content) next to the Adobe Stock one, ready before you upload. Print-only keywords
+  (gift wrap, stationery, apparel…) are left out of video keywords.
+- Fixed: Shutterstock CSVs filed every design under "Abstract" (two functions shared a name); designs now get their
+  real categories (Technology, Nature, Food and drink…).
+- Fixed: designs whose colours follow the palette could come out in slightly different colours each time the app ran,
+  so the same seed didn't always give the same picture (on the phone and the PC too).
+
 ## New in 1.52.3
 - Fixed: chip videos (and holo trading, data city) could jump in and out like a quick zoom when a data pulse passed the
   edge of the board, because the scene was re-framed to fit it. Moving pulses are now left out of the framing, so the

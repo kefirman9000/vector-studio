@@ -270,8 +270,9 @@ def ss_keywords(keywords, most=50):
     return out[:most]
 
 
-def ss_categories(value):
-    """Up to two valid Shutterstock category names, spelled exactly as Shutterstock (and IPTC Tagger) spell them."""
+def ss_clean_categories(value):
+    """Up to two valid Shutterstock category names, spelled exactly as Shutterstock (and IPTC Tagger) spell them.
+    (This used to share its name with ss_categories(info) above and hid it, so every design was filed as Abstract.)"""
     known = {re.sub(r"[^a-z]", "", c.casefold()): c for c in SS_CATEGORIES}
     out = []
     for v in value or []:
@@ -298,7 +299,7 @@ def csv_for(site, records):
         return "shutterstock.csv", ["Filename", "Description", "Keywords", "Categories", "Illustration", "Mature Content",
                                     "Editorial"], [
             [r["files"]["shutterstock"], ss_description(r["title"]), ",".join(ss_keywords(r["keywords"])),
-             ",".join(ss_categories(r["ss_categories"])), "Yes", "No", "No"] for r in records if "shutterstock" in r["files"]]
+             ",".join(ss_clean_categories(r["ss_categories"])), "Yes", "No", "No"] for r in records if "shutterstock" in r["files"]]
     if site == "depositphotos":
         return "depositphotos.csv", ["Filename", "Description", "Keywords", "Editorial", "Nudity", "Releases"], [
             [r["files"]["depositphotos"], plain(r["title"]), ",".join(r["keywords"][:50]), "no", "no", ""]

@@ -718,7 +718,8 @@ class SimpleMode:
                   "to give them a slow one-way pan or push (those clips don't loop).",
                   wraplength=470, style="Hint.TLabel").pack(anchor="w", pady=(6, 0))
         ui = self.ui
-        rows = [("Camera:", "vid_motion", list(anim.MOTIONS.values()), anim.MOTIONS.get(ui.get("vid_motion", "auto"), anim.MOTIONS["auto"]), 34),
+        rows = [("Movement:", "vid_action", list(anim.ACTIONS.values()), anim.ACTIONS.get(ui.get("vid_action", "auto"), anim.ACTIONS["auto"]), 34),
+                ("Camera:", "vid_motion", list(anim.MOTIONS.values()), anim.MOTIONS.get(ui.get("vid_motion", "auto"), anim.MOTIONS["auto"]), 34),
                 ("Size:", "vid_size", [v[0] for v in anim.SIZES.values()], anim.SIZES.get(ui.get("vid_size", "4k"), anim.SIZES["4k"])[0], 20),
                 ("Frames per second:", "vid_fps", [str(f) for f in anim.FPS], str(ui.get("vid_fps", 60)), 6),
                 ("Length (seconds):", "vid_seconds", ["6", "8", "10", "15", "20", "30"], str(int(ui.get("vid_seconds", 10))), 6),
@@ -734,11 +735,11 @@ class SimpleMode:
             boxes[key] = cb
         glow_v = tk.BooleanVar(value=ui.get("vid_glow", True))
         dith_v = tk.BooleanVar(value=ui.get("vid_dither", True))
-        ttk.Checkbutton(fr, text="Real glow on dark designs (bloom)", variable=glow_v).grid(row=9, column=0, columnspan=2, sticky="w", pady=(8, 0))
-        ttk.Checkbutton(fr, text="Fine grain against banding in dark gradients", variable=dith_v).grid(row=10, column=0, columnspan=2, sticky="w")
+        ttk.Checkbutton(fr, text="Real glow on dark designs (bloom)", variable=glow_v).grid(row=10, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        ttk.Checkbutton(fr, text="Fine grain against banding in dark gradients", variable=dith_v).grid(row=11, column=0, columnspan=2, sticky="w")
         ttk.Label(fr, text="4K at 60 fps looks best but takes the longest: about 8 times longer than HD at 30 fps. Videos go into a\n"
                   "\"videos\" folder with an Adobe Stock CSV and a title/keywords text file for each one.", style="Hint.TLabel").grid(
-            row=11, column=0, columnspan=2, sticky="w", pady=(10, 10))
+            row=12, column=0, columnspan=2, sticky="w", pady=(10, 10))
 
         def pick(d, label, idx=None):
             for k, v in d.items():
@@ -760,6 +761,8 @@ class SimpleMode:
             except ValueError:
                 secs = 10.0
             encoder = pick(anim.ENCODERS, boxes["vid_encoder"].get())
+            action = pick(anim.ACTIONS, boxes["vid_action"].get())
+            self.ui["vid_action"] = action
             self.ui.update(vid_motion=motion, vid_seconds=secs, vid_size=size, vid_fps=fps, vid_fmt=fmt, vid_quality=quality,
                            vid_encoder=encoder, vid_glow=glow_v.get(), vid_dither=dith_v.get())
             from vsg import jobs
@@ -778,9 +781,9 @@ class SimpleMode:
             else:
                 items = list(self.s_kept)
             self._simple_videos_run(dict(motion=motion, seconds=secs, size=size, fps=fps, fmt=fmt, quality=quality, encoder=encoder,
-                                         glow=glow_v.get(), dither=dith_v.get()), items)
+                                         glow=glow_v.get(), dither=dith_v.get(), action=action), items)
         br = ttk.Frame(fr)
-        br.grid(row=12, column=0, columnspan=2, sticky="e")
+        br.grid(row=13, column=0, columnspan=2, sticky="e")
         ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right")
         ttk.Button(br, text="🎞  Make videos", style="Accent.TButton", command=go).pack(side="right", padx=(0, 8))
 
@@ -798,14 +801,15 @@ class SimpleMode:
                 if self.stop_flag.is_set():
                     break
                 s = c["s"]
-                meta = c.get("meta_override") or c.get("meta")
-                if meta is None:                      # a new scene: work out its title and keywords
-                    try:
-                        _d, _i, meta = batch.make_one(batch.CATEGORIES[s["category"]][1], c["style"], c["seed"], s["W"], s["H"],
-                                                      s["mood"], s["season"], s["params"])
-                        c["season"] = _i.get("season")
-                    except Exception:
-                        meta = {}
+                info = {}
+                try:                                  # the design's info (for the Shutterstock categories) and, for new scenes,
+                    _d, info, m2 = batch.make_one(batch.CATEGORIES[s["category"]][1], c["style"], c["seed"], s["W"], s["H"],
+                                                  s["mood"], c.get("season", s["season"]), s["params"])     # title and keywords
+                except Exception:
+                    m2 = {}
+                meta = c.get("meta_override") or c.get("meta") or m2
+                if "season" not in c:
+                    c["season"] = info.get("season")
                 tag = ("_4k" if opt["size"] == "4k" else "_hd") + f"_{opt['fps']}fps"
                 name = f"{c['style']}_{c['seed']}{tag}.{opt['fmt']}"
                 self._progress(f"🎞 Video {i + 1} of {len(kept)}: {meta.get('title', c['style'])[:60]}…")
@@ -821,21 +825,34 @@ class SimpleMode:
                 res = anim.make_video(s["category"], c["style"], c["seed"], s["W"], s["H"], s["mood"], c.get("season", s["season"]),
                                       s["params"], os.path.join(folder, name), seconds=opt["seconds"], fps=opt["fps"], size=opt["size"],
                                       motion=opt["motion"], fmt=opt["fmt"], quality=opt["quality"], encoder=opt["encoder"],
-                                      glow=opt["glow"], dither=opt["dither"], progress=prog, stop=self.stop_flag.is_set)
+                                      glow=opt["glow"], dither=opt["dither"], action=opt.get("action", "auto"),
+                                      progress=prog, stop=self.stop_flag.is_set)
                 if res is None:
                     skipped += 1
                     continue
                 _path, camera, loops, enc_used = res
                 self._log(f"🎞 Saved {name} in {_fmt_secs(time.time() - t_start)} ({'seamless loop' if loops else camera.replace('_', ' ')}, {enc_used})")
                 title, kw = anim.video_meta(meta, opt["size"], opt["fps"], loops, anim.LIVE.get(c["style"]))
-                rows.append((name, title, kw))
+                try:                                  # the title and keywords go inside the video file too
+                    anim.embed_meta(os.path.join(folder, name), title, kw, meta.get("description") or title)
+                except Exception as e:
+                    self._log(f"Couldn't write the title and keywords into {name}: {e}")
+                rows.append((name, title, kw, info))
                 with open(os.path.join(folder, name.rsplit(".", 1)[0] + ".txt"), "w", encoding="utf-8") as fh:
                     fh.write(title + "\n\n" + ", ".join(kw) + "\n")
                 with open(os.path.join(folder, "adobe_stock_videos.csv"), "w", newline="", encoding="utf-8") as fh:
                     w = csv.writer(fh)                   # rewritten after every video, so stopping early keeps it complete
                     w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])
-                    for nm, tt_, kws in rows:
+                    for nm, tt_, kws, _inf in rows:
                         w.writerow([nm, tt_, ", ".join(kws), "8", ""])      # 8 = Graphic Resources
+                from vsg import sites as S_               # Shutterstock's footage CSV, ready before you upload
+                head = ["Filename", "Description", "Keywords", "Categories", "Editorial", "Mature Content"]
+                ss_rows = []
+                for nm, tt_, kws, inf in rows:
+                    cats = S_.ss_clean_categories(S_.ss_categories(inf))
+                    adult = any(k in ("xxx", "porn", "adult", "adult content", "18+") for k in kws)
+                    ss_rows.append([nm, S_.ss_description(tt_), ",".join(S_.ss_keywords(kws)), ",".join(cats), "No", "Yes" if adult else "No"])
+                S_.write_csv(os.path.join(folder, "shutterstock_videos.csv"), head, ss_rows)
             note = f" ({skipped} skipped: they don't move; pick a camera move to include them)" if skipped else ""
             if rows:
                 note += f" · encoded with {enc_used}"

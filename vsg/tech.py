@@ -2,6 +2,8 @@
 flowing data lines and particle dot waves. Flat colors only."""
 import math
 
+from . import anim as _A
+
 from .core import Doc, Shape, Path, polygon, rect, circle, smooth_open, shade, mix, luminance, contrast
 from .params import S, cells, count, spacing, var, blocked
 
@@ -207,7 +209,7 @@ def dotwave(rng, W, H, pal):
     nz = cells(rng.randint(26, 40), 8, 120)
     hz = H * rng.uniform(0.3, 0.45)
     amp = var(H * rng.uniform(0.05, 0.1))
-    ph = rng.uniform(0, math.tau)
+    ph = rng.uniform(0, math.tau) + math.tau * (_A.t() or 0.0)      # videos: the wave rolls through once per loop
     for j in range(nz):
         t = (j + 1) / nz            # depth 0 far -> 1 near
         persp = 0.25 + 0.75 * t

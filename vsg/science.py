@@ -2,6 +2,8 @@
 Flat colors only, no text."""
 import math
 
+from . import anim as _A
+
 from .core import Doc, Shape, polygon, rect, rounded_rect, circle, ellipse, smooth_open, smooth_closed, regular_polygon, \
     blob, shade, mix, luminance, contrast
 from .params import S, cells, count, spacing, var, blocked, get
@@ -188,6 +190,29 @@ def _heart(cx, cy, s):
     return smooth_closed(pts)
 
 
+def _clip_x(pts, xa, xb):
+    """The part of a left-to-right polyline between x = xa and x = xb."""
+    out = []
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if x1 < xa or x0 > xb or x1 == x0 and not (xa <= x0 <= xb):
+            continue
+        def at(x):
+            return (x, y0 + (y1 - y0) * ((x - x0) / (x1 - x0) if x1 != x0 else 0))
+        p0 = (x0, y0) if x0 >= xa else at(xa)
+        p1 = (x1, y1) if x1 <= xb else at(xb)
+        if not out or out[-1] != p0:
+            out.append(p0)
+        out.append(p1)
+    return out
+
+
+def _y_at(pts, x):
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if x0 <= x <= x1 and x1 > x0:
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return None
+
+
 def heartbeat(rng, W, H, pal):
     bg, c1, c2 = _colors(rng, pal, 0.5)
     doc = Doc(W, H, bg)
@@ -219,7 +244,21 @@ def heartbeat(rng, W, H, pal):
                 (x + beat * 0.57, y0 + amp * 0.45), (x + beat * 0.61, y0), (x + beat * 0.72, y0),
                 (x + beat * 0.78, y0 - amp * 0.2), (x + beat * 0.86, y0), (x + beat, y0)]
         x += beat
-    doc.add("Pulse", Shape(polygon(pts, closed=False), stroke=c1, width=lw, cap="round", join="round"))
+    if _A.t() is not None:                               # videos: a monitor trace, a bright head sweeping left to right
+        trail = W * 0.4
+        head = -W * 0.05 + _A.t() * (W * 1.1 + trail)
+        doc.add("Pulse", Shape(polygon(pts, closed=False), stroke=mix(bg, c1, 0.22), width=lw, cap="round", join="round"))
+        for q in range(12):
+            xa, xb = head - trail * (q + 1) / 12, head - trail * q / 12
+            seg = _clip_x(pts, xa, xb)
+            if len(seg) > 1:
+                doc.add("Pulse", Shape(polygon(seg, closed=False), stroke=mix(bg, c1, 0.25 + 0.75 * (1 - q / 12) ** 1.3),
+                                       width=lw * (1.15 - 0.15 * q / 12), cap="round", join="round"))
+        hy = _y_at(pts, head)
+        if hy is not None:
+            doc.add("Pulse", Shape(circle(head, hy, lw * 1.6), fill=mix(c1, "#FFFFFF", 0.6)))
+    else:
+        doc.add("Pulse", Shape(polygon(pts, closed=False), stroke=c1, width=lw, cap="round", join="round"))
     if hx is not None:
         doc.add("Heart", Shape(_heart(hx, y0 - amp * 0.05, amp * 0.72), stroke=c1, width=lw, join="round"))
         if rng.random() < 0.5:

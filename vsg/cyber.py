@@ -107,6 +107,34 @@ def binary(rng, W, H, pal):
     h = S(min(W, H) * rng.uniform(0.022, 0.032))
     gx, gy = h * 0.9, h * 1.45
     lw = h * 0.13
+    if _A.t() is not None:                                 # videos: real digital rain (the light falls, not the digits)
+        from . import rain
+        seed = int(rng.random() * 1e9)
+        glyphs = _A.variant(["01", "0123456789ABCDEF"])
+        hot_cols = {int(rng.random() * 1e6) % 11}
+        lock_on = rng.random() < 0.5
+        cx, cy = _focus(W, H)
+        ls = min(W, H) * 0.12
+
+        def col_at(x, y):
+            return c2 if (int(x / gx) % 11) in hot_cols else c1
+
+        def put(d, layer, ch, x, y, size, col):
+            if glyphs == "01":
+                _glyph(d, x, y, size, ch == "1", col, size * 0.13)
+            else:
+                from .cyber3 import _put
+                _put(d, layer, ch, x - size * 0.3, y + size * 0.45, size, 0, col, sx=0.85)
+        skip = (lambda x, y: abs(x - cx) < ls * 1.0 and abs(y - cy) < ls * 1.1) if lock_on else None
+        rain.draw(doc, _A.t(), W, H, h, seed, col_at, bg, chars=glyphs, put=put, layer="Code",
+                  head_col="#FFFFFF" if luminance(bg) < 0.3 else c2, density=min(1.0, get().density), skip=skip)
+        if lock_on:
+            doc.add("Lock", Shape(rounded_rect(cx - ls * 0.85, cy - ls * 0.95, ls * 1.7, ls * 1.9, ls * 0.2), fill=bg))
+            _lock(doc, cx, cy + ls * 0.05, ls, c2, bg)
+        return doc, _info("binary", "Binary Code Data Stream",
+                          ["binary code", "data stream", "digital rain", "code background", "zeros and ones"],
+                          ["hacker", "programming", "falling code", "encryption", "big data", "cyberspace", "software"],
+                          [c1, c2], bg)
     for i in range(int(W / gx) + 1):
         x = (i + 0.5) * gx
         if rng.random() > min(1.0, 0.8 * get().density):
@@ -169,6 +197,15 @@ def hexgrid(rng, W, H, pal):
                 doc.add("Cells", Shape(hexp, fill=mix(c1, bg, 0.75), stroke=c1, width=lw * 1.5))
                 _draw_icon(doc, rng.choice(icons_), "line", 0, x, y, r, r * 0.9, c1, [c1], bg, True)
             else:
+                if _A.t() is not None:                   # videos: cells light up and fade, at random or in a sweep
+                    if _A.variant(["sweep", "twinkle"]) == "sweep":
+                        g_ = max(0.0, _A.wave(1, -(x / W + y / H) / 2)) ** 6
+                    else:
+                        hh = (int(x * 7.1) * 31 + int(y * 3.3) * 17) % 1000 / 1000
+                        g_ = max(0.0, _A.wave(1 + int(hh * 3), hh)) ** 12 if hh < 0.5 else 0.0
+                    if g_ > 0.02:
+                        doc.add("Cells", Shape(hexp, fill=mix(bg, c1, 0.35 * g_), stroke=mix(edge, c1, g_), width=lw * (1 + g_)))
+                        continue
                 doc.add("Cells", Shape(hexp, stroke=edge, width=lw))
         j += 1
     return doc, _info("hexgrid", "Hexagon Cyber Security Grid",
@@ -264,8 +301,23 @@ def radar(rng, W, H, pal):
     for j in range(int(H / step) + 2):
         doc.add("Grid", Shape(polygon([(0, j * step), (W, j * step)], closed=False), stroke=gc, width=lw * 0.6, cap="butt"))
     a0 = rng.uniform(0, math.tau)
-    sweep = [(cx, cy)] + [(cx + R * math.cos(a0 + 0.9 * t / 20), cy + R * math.sin(a0 + 0.9 * t / 20)) for t in range(21)]
-    doc.add("Sweep", Shape(polygon(sweep), fill=mix(c2, bg, 0.75)))
+    live = _A.t() is not None
+    act = _A.variant(["sweep", "ping"]) if live else None
+    if act == "sweep":                                   # videos: the beam turns once per loop with a fading trail
+        lead = a0 + 0.9 + math.tau * _A.t()
+        for k in range(16, 0, -1):
+            f0, f1 = lead - 1.6 * k / 16, lead - 1.6 * (k - 1) / 16
+            wedge = [(cx, cy)] + [(cx + R * math.cos(f0 + (f1 - f0) * q / 4), cy + R * math.sin(f0 + (f1 - f0) * q / 4)) for q in range(5)]
+            doc.add("Sweep", Shape(polygon(wedge), fill=mix(c2, bg, 0.55 + 0.42 * k / 16)))
+        doc.add("Sweep", Shape(polygon([(cx, cy), (cx + R * math.cos(lead), cy + R * math.sin(lead))], closed=False),
+                               stroke=mix(c2, "#FFFFFF", 0.3), width=lw * 1.6))
+    else:
+        sweep = [(cx, cy)] + [(cx + R * math.cos(a0 + 0.9 * t / 20), cy + R * math.sin(a0 + 0.9 * t / 20)) for t in range(21)]
+        doc.add("Sweep", Shape(polygon(sweep), fill=mix(c2, bg, 0.75)))
+    if act == "ping":                                    # videos: rings of light travel out from the centre
+        for q in range(3):
+            f = _A.frac(1, q / 3)
+            doc.add("Sweep", Shape(circle(cx, cy, R * f), stroke=mix(bg, c2, 0.8 * (1 - f)), width=lw * 2.5))
     for k in range(1, 5):
         doc.add("Radar", Shape(circle(cx, cy, R * k / 4), stroke=mix(c1, bg, 0.35), width=lw))
     for a in (0, math.pi / 2):
@@ -277,6 +329,12 @@ def radar(rng, W, H, pal):
         x, y = cx + rr * math.cos(a), cy + rr * math.sin(a)
         threat = rng.random() < 0.3
         col = c2 if threat else c1
+        if act == "sweep":                               # a blip lights up as the beam passes, then fades
+            d_ = (lead - math.atan2(y - cy, x - cx)) % math.tau
+            col = mix(bg, col, 0.2 + 0.8 * math.exp(-d_ * 1.2))
+        elif act == "ping":
+            f_ = min(abs(rr - R * _A.frac(1, q / 3)) for q in range(3)) / R
+            col = mix(bg, col, 0.35 + 0.65 * math.exp(-f_ * 12))
         doc.add("Blips", Shape(circle(x, y, lw * 4), fill=col))
         doc.add("Blips", Shape(circle(x, y, lw * 9), stroke=col, width=lw))
     s = R * 0.22
