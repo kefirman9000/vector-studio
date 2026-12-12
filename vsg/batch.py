@@ -128,8 +128,12 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         finally:
             iso.set_view(0.0, 1.0)
         from . import recolor
-        if style in recolor.FIXED and (rp.color_seed or mood not in (None, "", "random") or random.Random(seed ^ 0xC010).random() < 0.4):
+        if style in recolor.NEVER:
+            pass
+        elif style in recolor.FIXED and (rp.color_seed or mood not in (None, "", "random") or random.Random(seed ^ 0xC010).random() < 0.4):
             recolor.apply(doc, info, pal, seed=rp.color_seed or seed)       # designs with their own colour scheme still follow the chosen palette
+        elif style in recolor.AUTO and (rp.color_seed or mood not in (None, "", "random")):
+            recolor.apply(doc, info, pal, seed=rp.color_seed or seed, mode=recolor.AUTO[style], auto=True)
         info.setdefault("themed", kind_mod not in (backgrounds, tech, patterns, icons, ornaments, infographics))
         if rp.mix_style and info.get("kind") == "background":
             _mix(doc, info, rp, seed, W, H, pal, style)

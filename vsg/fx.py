@@ -457,6 +457,25 @@ ONLY = {"circuit": "Tech & digital", "globe": "Tech & digital", "growth": "Finan
 _MODULE = {"Tech & digital": "vsg.tech", "Finance & business": "vsg.finance"}
 
 
+def pick(style):
+    """Which of a style's movements a video uses, in recipe order. Calm: the first. Lively: the first and the last
+    together (say, the torus turning while lights chase round it). Auto: one per design, and about two designs in five
+    get a second one on top, so the same style moves in several ways across a batch."""
+    names = list(FX[style])
+    act = _A._ACT.get()
+    if len(names) < 2 or act == "calm":
+        return names[:1]
+    if act == "lively":
+        return [names[0], names[-1]]
+    import zlib
+    h = zlib.crc32(f"{_A._SEED.get()}|{style}|fx".encode())
+    one = names[h % len(names)]
+    if (h >> 8) % 100 < 40:
+        other = [n for n in names if n != one][(h >> 16) % (len(names) - 1)]
+        return [n for n in names if n in (one, other)]
+    return [one]
+
+
 def apply(style, doc, module=None):
     """Add this style's video movement to a finished design (only while a video frame is drawn)."""
     if _A.t() is None or style not in FX:
@@ -465,7 +484,7 @@ def apply(style, doc, module=None):
         return doc
     recipe = FX[style]
     if isinstance(recipe, dict):
-        recipe = recipe[_A.variant(list(recipe))]
+        recipe = [op for name in pick(style) for op in recipe[name]]
     for fn, layers, kw in recipe:
         fn(doc, layers, **kw)
     return doc

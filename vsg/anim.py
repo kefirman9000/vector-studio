@@ -19,8 +19,9 @@ _T = contextvars.ContextVar("vector_studio_anim_t", default=None)
 _SEED = contextvars.ContextVar("vector_studio_anim_seed", default=0)
 _SECS = contextvars.ContextVar("vector_studio_anim_secs", default=10.0)     # the video's length, for real-time speeds
 _ACT = contextvars.ContextVar("vector_studio_anim_action", default=None)     # None (varies by design), "calm", "lively"
-ACTIONS = {"auto": "Auto (varies from design to design)", "calm": "Calm (glows, breathing, steady loops)",
-           "lively": "Lively (flicker, alarms, scans, typing)"}
+ACTIONS = {"auto": "Auto (varies; some mix two kinds or add a slow move)",
+           "calm": "Calm (one gentle kind, seamless loops)",
+           "lively": "Lively (two kinds at once + a slow camera move)"}
 
 # styles that move on their own (key: style name; any category that holds it)
 LIVE = {
@@ -162,6 +163,8 @@ PAN = {"pan_left": (1, 0), "pan_right": (-1, 0), "pan_up": (0, 1), "pan_down": (
 def _camera(motion, tt, amp):
     """(dx, dy, zoom, roll) for the crop at time tt (0..1): always one way, at a steady speed. amp = how far it travels."""
     u = tt * 2 - 1                                               # -1 .. 1 across the clip
+    if motion.endswith("_slow"):                                 # the slow moves added on top of moving lights
+        motion = motion[:-5]
     if motion in PAN:
         sx, sy = PAN[motion]
         return -sx * amp * u, -sy * amp * u, 1.0, 0.0
@@ -178,14 +181,24 @@ def _camera(motion, tt, amp):
     return 0.0, 0.0, 1.0, 0.0
 
 
-def plan(style, kind, motion="auto", extra=None, category=None):
+# slow one-way camera moves that Auto adds on top of moving lights now and then, for variety (never back and forth)
+SLOW_MOVES = ["push_in_slow", "pull_out_slow", "pan_left_slow", "pan_right_slow", "drift_slow"]
+
+
+def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None):
     """What a video of this design does: (camera, loops). None = skip it (Auto leaves designs that don't move alone).
-    extra: a moving overlay (snow, fireworks, hearts) makes any design worth a looping video."""
+    extra: a moving overlay (snow, fireworks, hearts) makes any design worth a looping video.
+    A design that moves on its own also gets a slow camera move: always when Movement is Lively, about a third of the
+    time on Auto, never on Calm (then the clip loops seamlessly)."""
     live = is_live(style, category) or bool(extra)
     if motion == "auto":
         if style in SLOW_PUSH:                                   # these look best with a very slow push in
             return "push_in_slow", False
         if live:
+            import zlib
+            h = zlib.crc32(f"{seed}|{style}|cam".encode())
+            if act == "lively" or (act != "calm" and h % 100 < 35):
+                return SLOW_MOVES[(h >> 8) % len(SLOW_MOVES)], False
             return "none", True
         if kind == "pattern":
             return "tile", True
@@ -427,7 +440,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     doc0, info0, meta0 = batch.make_one(mod, style, seed, W, H, mood, season, params)
     from . import overlays
     ex = overlays.pick(extra, info0.get("season"))
-    p = plan(style, info0.get("kind"), motion, ex, category)
+    p = plan(style, info0.get("kind"), motion, ex, category, seed, action if action in ("calm", "lively") else None)
     if p is None:
         return None
     camera, loops = p
@@ -436,9 +449,11 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     out_w -= out_w % 2
     if camera == "tile":                                         # patterns tile, so they fill a 16:9 video frame
         out_h = int(round(out_w * 9 / 16 / 2)) * 2
-    amp = 0.0 if camera in ("none", "tile") else (0.07 if camera in PAN or camera in ("drift", "push_pan")
-                                                  else (0.035 if camera == "push_in_slow" else 0.06))
-    margin = 1.0 + (1.15 * amp * 2 if camera in PAN or camera in ("drift", "push_pan") else (0.12 if camera == "roll" else 0.0))
+    base = camera[:-5] if camera.endswith("_slow") else camera
+    amp = 0.0 if camera in ("none", "tile") else (0.07 if base in PAN or base in ("drift", "push_pan") else 0.06)
+    if camera.endswith("_slow"):
+        amp *= 0.55
+    margin = 1.0 + (1.15 * amp * 2 if base in PAN or base in ("drift", "push_pan") else (0.12 if base == "roll" else 0.0))
     rw = int(round(out_w * margin))
     n = max(2, int(round(seconds * fps)))
     enc, enc_name = _encoder_args(fmt, quality, encoder)

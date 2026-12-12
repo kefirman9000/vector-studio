@@ -24,6 +24,44 @@ FIXED = {'abc_chart', 'abc_flashcards', 'advent', 'arcade', 'asanoha', 'aurora',
          'zodiac_wheel', 'tax_folder', 'warehouse', 'trophies', 'medals', 'winner_emblem', 'doodles', 'tools', 'sweets', 'fastfood', 'line_waves'}
 
 
+# Styles that draw their own colours and so ignored 🎨 New colors and the Colors choice. They follow the palette too
+# now, but only so far as their colours don't carry meaning; the value says what stays as it is:
+#   ""        everything turns
+#   "rg"      reds and greens stay (up / down in trading)
+#   "nature"  greens and browns stay (leaves, grass, wood, coffee, parchment)
+#   "gold"    oranges and golds stay (bitcoin, gold coins)
+#   "bg"      only the background and the greys / whites turn (fruit, sports balls, planets keep their real colours)
+_RG = "trading_app ticker_board candle_patterns chart_patterns heatmap depth_chart trading_desk bull_bear screen_chart " \
+      "holo_trading ai_trading_iso"
+_NATURE = "branches arch monstera wildflowers leafframe planet energy coffee d_coffee vintage fantasy_map treasure_map " \
+          "sports_field field_set farm money_rain d_money track"
+_GOLD = "crypto_coin chip_bitcoin d_crypto crypto_3d"
+_BG = "fruits d_fruit balls solar_system"
+_ALL = "cloud_datacenter laptop_code outline_tech data_city glow_circuits swirl_arcs flow_streams dot_helix hud_rings " \
+       "particle_mesh dot_torus glow_globe iso_pillars blockchain_iso outline_finance glass_bank chip_finance digital_chain " \
+       "alert_windows hacked_chip chip_secure binary_lock binary_shape password_screen malware_room cyber_globe key_grid " \
+       "adult_laptop chip_ai ink_concept formulas subway citymap locator locator3d blackfriday cybermonday vinyl " \
+       "construction neon_sign hospital iso_track iso_construction iso_balloons iso_christmas iso_halloween tech_devices " \
+       "town_blocks month houndstooth leopard cow zebra certificate_plus mandala balloons"
+AUTO = {}
+for _mode, _names in (("", _ALL), ("rg", _RG), ("nature", _NATURE), ("gold", _GOLD), ("bg", _BG)):
+    for _n in _names.split():
+        AUTO[_n] = _mode
+# real flags: their colours are the point, so they never change
+NEVER = {"flag_code"}
+
+
+def _kept(hsv, mode):
+    h, s, v = hsv
+    if mode == "rg":
+        return h < 0.04 or h > 0.93 or 0.22 < h < 0.48
+    if mode == "nature":
+        return 0.17 < h < 0.48 or (0.02 < h < 0.13 and v < 0.75)
+    if mode == "gold":
+        return 0.04 < h < 0.16
+    return False
+
+
 def _hsv(c):
     c = c.lstrip("#")
     if len(c) != 6:
@@ -50,43 +88,81 @@ def _target(pal, seed=0):
     return r.choice(cands)
 
 
-def apply(doc, info, pal, strength=1.0, seed=0):
-    """Rotate the design's hues so its main colour lands on the palette's strongest colour."""
+def apply(doc, info, pal, strength=1.0, seed=0, mode="", auto=False):
+    """Rotate the design's hues so its main colour lands on one of the palette's colours. Designs with little colour
+    (line art, black and white prints, grey tech) get their greys and whites tinted toward that colour instead. mode
+    keeps colours that carry meaning (see AUTO)."""
     tgt = _target(pal, seed)
     if not tgt or tgt[1] < 0.15:
-        return False
+        auto = True                         # (the old rules changed nothing here)
+        import random, zlib
+        r = random.Random(zlib.crc32(f"{pal.name}|{seed}|h".encode()))
+        tgt = (r.random(), 0.6, 0.8)        # a grey-ish palette: still give the design a colour of its own
     hist = {}
+    total = 0.0
     for _, shapes in doc.layers:
         for sh in shapes:
             for c in (sh.fill, sh.stroke):
-                hsv = _hsv(c) if c else None
-                if hsv and hsv[1] > 0.2 and hsv[2] > 0.15:
+                hsv = _hsv(c) if isinstance(c, str) else None
+                if not hsv:
+                    continue
+                total += 1
+                if (hsv[1] > 0.12 and hsv[2] > 0.12 if auto else hsv[1] > 0.2 and hsv[2] > 0.15) and not _kept(hsv, mode) and mode != "bg":
                     k = round(hsv[0] * 24) % 24
                     hist[k] = hist.get(k, 0) + hsv[1]
-    if not hist:
+    if not total:
         return False
-    main = max(hist, key=hist.get) / 24
-    rot = (tgt[0] - main) * strength
+    colourful = sum(hist.values()) > 0.04 * total if auto else bool(hist)
+    nudge = 0.0
+    if not colourful and mode == "nature":
+        # all leaves and wood: keep them green or brown, but shift them a little (olive, teal, warmer, cooler)
+        import random, zlib
+        nudge = random.Random(zlib.crc32(f"{pal.name}|{seed}|n".encode())).choice((-0.07, -0.045, 0.045, 0.07))
+    rot = 0.0
+    if colourful:
+        main = max(hist, key=hist.get) / 24
+        rot = ((tgt[0] - main + 0.5) % 1.0 - 0.5) * strength if auto else (tgt[0] - main) * strength
+        if auto and abs(rot) < 0.09:                 # already close: turn further, so a re-roll always looks different
+            rot += 0.22 if (seed or 1) % 2 else -0.22
     sat_k = 0.5 + 0.5 * min(1.6, tgt[1] / 0.6)
+    th = tgt[0]
     cache = {}
+
     def f(c):
-        if not c or c in cache:
-            return cache.get(c, c)
-        hsv = _hsv(c)
-        if not hsv or hsv[1] < 0.12:
-            cache[c] = c
+        if not isinstance(c, str):
             return c
-        h, s, v = hsv
-        out = _hex(h + rot, s * sat_k if s * sat_k <= 1 else 1.0, v)
+        if c in cache:
+            return cache[c]
+        hsv = _hsv(c)
+        out = c
+        if hsv:
+            h, s, v = hsv
+            if s < 0.12:
+                if not colourful or mode == "bg":   # (only reached by the old rules when they'd change nothing)   # greys and whites take a tint of the palette colour
+                    ts = 0.10 if v > 0.85 else (0.30 if v < 0.3 else 0.22)
+                    out = _hex(th, max(s, ts), v if v > 0.04 else 0.06)
+            elif mode != "bg" and not _kept(hsv, mode):
+                # dark colours (backgrounds, panels) keep their strength: boosted, they turn into loud greens and purples
+                out = _hex(h + rot, min(1.0, s * sat_k) if v > 0.4 or not auto else s, v)
+            elif nudge:
+                out = _hex(h + nudge, s, v)
         cache[c] = out
         return out
     for _, shapes in doc.layers:
         for sh in shapes:
             sh.fill = f(sh.fill)
             sh.stroke = f(sh.stroke)
-    doc.background = f(doc.background)
+    bg = doc.background
+    if isinstance(bg, str):
+        hb = _hsv(bg)
+        if hb and (mode == "bg" or (hb[1] >= 0.12 and not _kept(hb, mode)) or not colourful):
+            doc.background = f(bg) if hb[1] >= 0.12 or mode == "bg" or not colourful else bg
+        if hb and hb[1] >= 0.12 and (mode == "bg" or (not colourful and not nudge)):
+            doc.background = _hex(th, hb[1], hb[2])
+        elif hb and hb[1] >= 0.12 and nudge:
+            doc.background = _hex(hb[0] + nudge, hb[1], hb[2])
     if info.get("colors"):
         info["colors"] = [f(c) for c in info["colors"]]
     if info.get("bg"):
-        info["bg"] = f(info["bg"])
+        info["bg"] = doc.background if auto and isinstance(doc.background, str) else f(info["bg"])
     return True
