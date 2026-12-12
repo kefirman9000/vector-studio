@@ -1,5 +1,5 @@
 {
-"build": "bfa0ffd95a",
+"build": "24d63f953b",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "b19197f95b",
@@ -103,7 +103,7 @@
 "vsg/planners.py": "540dbc9484",
 "vsg/posters.py": "763ac444ee",
 "vsg/prefetch.py": "b276c80e99",
-"vsg/rain.py": "e051d59fb6",
+"vsg/rain.py": "268548eca1",
 "vsg/raster_cairo.py": "08fb857df0",
 "vsg/ratings.py": "2f537d54ae",
 "vsg/recolor.py": "49fc385197",
