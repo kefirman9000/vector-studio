@@ -73,13 +73,13 @@ GLOW = {"neon_sign": 1.6, "adult_laptop": 1.4}              # extra-strong light
 def video_pairs():
     """Every (category, style, weight) that makes a real video on Auto: styles that move on their own, and seamless
     patterns (which slide across one tile). Patterns together get about a quarter of the picks."""
-    from . import batch
+    from . import batch, overlays
     live, pats = [], []
     for cat, (kind, mod) in batch.CATEGORIES.items():
         for st in mod.STYLES:
             if st == "festive":
                 continue
-            if is_live(st, cat):
+            if is_live(st, cat) or overlays.themed(cat, st):      # moves, or Auto gives it a fitting extra
                 live.append((cat, st))
             elif kind == "pattern":
                 pats.append((cat, st))
@@ -133,10 +133,12 @@ def variant(options):
 def is_live(style, category=None):
     """Does this style move on its own in videos? (category: for style names that several categories share.)"""
     from . import fx
-    if category and style in fx.ONLY and fx.ONLY[style] != category:
-        return False
     if category:
-        return style in LIVE or fx.recipe_for(style, category) is not None
+        if fx.recipe_for(style, category) is not None:
+            return True
+        if style in fx.ONLY and fx.ONLY[style] != category:
+            return False
+        return style in LIVE
     return style in LIVE or style in fx.FX or any(style in r for r in fx.FX_CAT.values())
 
 
@@ -441,7 +443,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     mod = batch.CATEGORIES[category][1]
     doc0, info0, meta0 = batch.make_one(mod, style, seed, W, H, mood, season, params)
     from . import overlays
-    ex = overlays.pick(extra, info0.get("season"))
+    ex = overlays.pick(extra, info0.get("season"), category, style)
     p = plan(style, info0.get("kind"), motion, ex, category, seed, action if action in ("calm", "lively") else None)
     if p is None:
         return None

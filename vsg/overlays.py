@@ -17,9 +17,35 @@ BY_SEASON = {"christmas": "snow", "winter": "snow", "hanukkah": "snow", "new_yea
              "high_holidays": "sparkles", "summer": "bubbles"}
 
 
-def pick(extra, season):
+# Auto also matches extras to what a design shows, so each lands where it makes sense (leaves on plants, bubbles under
+# the sea, confetti on a sale or a trophy), never on a map or a mandala. (category, style) or (category, None) for all.
+BY_STYLE = {
+    ("Botanical", "branches"): "leaves", ("Botanical", "monstera"): "leaves", ("Botanical", "wildflowers"): "petals",
+    ("Kids", "ocean"): "bubbles", ("Isometric", "iso_reef"): "bubbles", ("Isometric", "iso_beach"): "bubbles",
+    ("Travel & summer", "beach"): "bubbles", ("Beauty & spa", "spa"): "bubbles", ("Beauty & spa", "makeup"): "sparkles",
+    ("Zodiac & astrology", None): "sparkles", ("Wedding stationery", "wedding_suite"): "petals",
+    ("Wedding stationery", "wedding_invitation"): "petals", ("Wedding stationery", "save_the_date"): "sparkles",
+    ("Cards & invitations", "card_christmas"): "snow", ("Cards & invitations", "card_valentine"): "hearts",
+    ("Cards & invitations", "card_lunar"): "fireworks", ("Cards & invitations", "lunar_goat"): "fireworks",
+    ("Cards & invitations", "card_spring"): "petals", ("Cards & invitations", "card_mothers"): "petals",
+    ("Cards & invitations", "card_graduation"): "confetti", ("Cards & invitations", "luxury_invite"): "sparkles",
+    ("Cards & invitations", "deco_frames"): "sparkles",
+    ("Emblems & certificates", "trophies"): "confetti", ("Emblems & certificates", "medals"): "confetti",
+    ("Emblems & certificates", "winner_emblem"): "confetti", ("Emblems & certificates", "award_badges"): "confetti",
+    ("Sale banners & tags", "banner"): "confetti", ("Sale banners & tags", "stickers"): "confetti",
+    ("Sale banners & tags", "tags"): "confetti", ("Sale banners & tags", "blackfriday"): "confetti",
+    ("Isometric", "iso_christmas"): "snow", ("Isometric", "iso_ski"): "snow", ("Isometric", "iso_balloons"): "confetti",
+}
+
+
+def themed(category, style):
+    return BY_STYLE.get((category, style)) or BY_STYLE.get((category, None))
+
+
+def pick(extra, season, category=None, style=None):
+    """Which extra a video gets. Auto: the holiday's (snow at Christmas...), else the one that fits the design."""
     if extra == "auto":
-        return BY_SEASON.get(season or "", None)
+        return BY_SEASON.get(season or "", None) or themed(category, style)
     return None if extra in (None, "none") else extra
 
 
@@ -122,7 +148,9 @@ def apply(frame, kind, t, seed, secs, colors=None):
         glow = cv2.GaussianBlur(over, (0, 0), 6 * k)
         over = cv2.add(over, glow)
         return cv2.add(frame, over)                            # light adds up, like real fireworks
-    if kind in ("confetti", "leaves", "petals"):
+    if kind == "confetti":
+        return _confetti(frame, t, r, secs, k, S, colors)
+    if kind in ("leaves", "petals"):
         return _tumble(frame, kind, t, r, secs, k, S, colors)
     if kind == "sparkles":
         return _sparkles(frame, t, r, secs, k, S)
@@ -252,4 +280,75 @@ def _bubbles(frame, t, r, secs, k, S):
         cv2.circle(over, hc, int(rad * 0.18 * S), (255, 255, 255), -1, cv2.LINE_AA, shift=4)
         cv2.circle(alpha, hc, int(rad * 0.18 * S), 220, -1, cv2.LINE_AA, shift=4)
     over[alpha == 22] = rim
+    return _blend(frame, over, alpha)
+
+
+def _confetti(frame, t, r, secs, k, S, colors=None):
+    """Party confetti: paper strips, squares and dots plus a few curly ribbons, a little metallic foil among them.
+    Each piece flutters as it falls: it turns over (getting thin edge-on, the back a shade darker), spins, and drifts
+    from side to side as air catches it. Near pieces are bigger, faster and sharper than far ones."""
+    import cv2
+    import numpy as np
+    h, w = frame.shape[:2]
+    over = np.zeros_like(frame)
+    alpha = np.zeros((h, w), np.uint8)
+    cols = colors or [(255, 71, 87), (255, 196, 0), (46, 213, 115), (30, 144, 255), (165, 94, 234), (255, 127, 80),
+                      (0, 210, 211), (255, 105, 180)]
+    foil = [(255, 215, 120), (220, 225, 235)]
+    n = int(230 * (h / w) / (1080 / 1920))
+    pieces = []
+    for _ in range(n):
+        z = r.random() ** 0.6
+        pieces.append((z, r.random()))
+    pieces.sort()                                              # far ones drawn first
+    for z, _q in pieces:
+        kind = r.random()
+        shape = "strip" if kind < 0.5 else ("square" if kind < 0.78 else ("dot" if kind < 0.93 else "ribbon"))
+        size = (9 + 15 * z) * k * (1.6 if shape == "ribbon" else 1.0)
+        passes = _loops(secs, 9.0 - 4.5 * z)
+        x0, y0, ph = r.random(), r.random(), r.random()
+        sway = _loops(secs, 1.8 + 2.2 * r.random())
+        spin = _loops(secs, 1.5 + 3.0 * r.random()) * (1 if r.random() < 0.5 else -1)
+        flip = _loops(secs, 0.5 + 1.2 * r.random())
+        metal = r.random() < 0.12
+        col = foil[int(r.random() * 2)] if metal else cols[int(r.random() * len(cols))]
+        u = (y0 + passes * t) % 1.0
+        y = u * (h + 6 * size) - 3 * size
+        x = x0 * w + math.sin(math.tau * (sway * t + ph)) * size * 2.6
+        a = math.tau * (spin * t + ph)
+        fl = math.cos(math.tau * (flip * t + ph * 0.7))
+        sq = 0.08 + 0.92 * abs(fl)
+        shade = 1.0 if fl > 0 else 0.72                        # the back of the paper is darker
+        if metal:                                              # foil flashes as it turns to the light
+            shade = 0.75 + 0.6 * abs(fl) ** 8
+        c = tuple(min(255, int(v * shade)) for v in col)
+        a_ = int(255 * (0.55 + 0.45 * z))
+        ca, sa = math.cos(a), math.sin(a)
+        if shape == "ribbon":                                  # a curly ribbon: a wavy thick line that coils as it turns
+            pts = []
+            for i in range(14):
+                f = i / 13 - 0.5
+                px = f * size * 2.4
+                py = math.sin(f * 9 + math.tau * flip * t) * size * 0.35 * sq
+                pts.append([int((x + px * ca - py * sa) * S), int((y + px * sa + py * ca) * S)])
+            arr = np.array(pts, np.int32)
+            cv2.polylines(over, [arr], False, c, max(1, int(size * 0.16)), cv2.LINE_AA, shift=4)
+            cv2.polylines(alpha, [arr], False, a_, max(1, int(size * 0.16)), cv2.LINE_AA, shift=4)
+            continue
+        if shape == "dot":
+            ax = (int(size * 0.45 * S), max(1, int(size * 0.45 * sq * S)))
+            cv2.ellipse(over, (int(x * S), int(y * S)), ax, math.degrees(a), 0, 360, c, -1, cv2.LINE_AA, shift=4)
+            cv2.ellipse(alpha, (int(x * S), int(y * S)), ax, math.degrees(a), 0, 360, a_, -1, cv2.LINE_AA, shift=4)
+            continue
+        hw, hh = (size * 0.7, size * 0.22) if shape == "strip" else (size * 0.42, size * 0.42)
+        poly = []
+        for px, py in ((-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)):
+            py *= sq
+            poly.append([int((x + px * ca - py * sa) * S), int((y + px * sa + py * ca) * S)])
+        arr = np.array(poly, np.int32)
+        cv2.fillPoly(over, [arr], c, cv2.LINE_AA, shift=4)
+        cv2.fillPoly(alpha, [arr], a_, cv2.LINE_AA, shift=4)
+    if k > 0:                                                  # the faintest depth haze: far pieces a touch soft
+        over = cv2.GaussianBlur(over, (0, 0), 0.6 * k)
+        alpha = cv2.GaussianBlur(alpha, (0, 0), 0.6 * k)
     return _blend(frame, over, alpha)

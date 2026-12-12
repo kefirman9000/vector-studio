@@ -53,7 +53,9 @@ def _groups(doc, layers, join=0.004):
     """Shapes that touch or overlap form one object (an icon, a heart with its shine, a note head and stem), so they
     move together. Returns [(shapes, bbox)], leaving out objects bigger than half the frame (those stay still)."""
     items = [(sh, _bbox(sh)) for shapes in _layers(doc, layers) for sh in shapes]
-    items = [(sh, b) for sh, b in items if b]
+    big = doc.width * doc.height * 0.2       # backdrops (a panel, a glow, a gradient band) stay still and join nothing,
+    items = [(sh, b) for sh, b in items if b and (b[2] - b[0]) * (b[3] - b[1]) < big   # or everything would be one object
+             and b[2] - b[0] < doc.width * 0.85 and b[3] - b[1] < doc.height * 0.85]    # (gradient bands too)
     n = len(items)
     parent = list(range(n))
 
@@ -321,7 +323,7 @@ def fall(doc, layers, period=7.0):
             h = _hash(i, 31)
             k = _A.per_loop(period * (0.75 + 0.5 * (h % 100) / 100))
             y0 = (b[1] + b[3]) / 2
-            y1 = ((y0 + m) / (H + 2 * m) + k * t) % 1.0 * (H + 2 * m) - m
+            y1 = ((y0 + m) / (H + 2 * m) + k * t + (h >> 12) % 997 / 997) % 1.0 * (H + 2 * m) - m   # spread evenly
             sway = H * 0.012 * math.sin(math.tau * (k * t + (h >> 8) % 97 / 97))
             dy = y1 - y0
             sh.path = sh.path.map(lambda x, y: (x + sway, y + dy))
@@ -410,6 +412,32 @@ def spin(doc, layers, period=8.0, grouped=True, share=1.0):
         ca, sa = math.cos(a), math.sin(a)
         for sh in shs:
             sh.path = sh.path.map(lambda x, y: (cx + (x - cx) * ca - (y - cy) * sa, cy + (x - cx) * sa + (y - cy) * ca))
+
+
+def flutter(doc, layers, period=1.6):
+    """Paper confetti turning over as it falls: each piece spins and flattens edge-on now and then, the back a shade
+    darker."""
+    t = _A.t()
+    bg = doc.background or "#000000"
+    for shapes in _layers(doc, layers):
+        for i, sh in enumerate(shapes):
+            b = _bbox(sh)
+            if not b:
+                continue
+            h = _hash(i, 91)
+            cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+            a = math.tau * (_A.per_loop(period * 2.2 * (0.7 + 0.6 * (h % 100) / 100)) * t + (h >> 8) % 97 / 97) * (1 if h % 2 else -1)
+            fl = math.cos(math.tau * (_A.per_loop(period * (0.6 + 0.8 * ((h >> 4) % 100) / 100)) * t + (h >> 12) % 89 / 89))
+            sq = 0.1 + 0.9 * abs(fl)
+            ca, sa = math.cos(a), math.sin(a)
+
+            def m(x, y):
+                dx, dy = x - cx, y - cy
+                u, v = dx * ca + dy * sa, (-dx * sa + dy * ca) * sq      # into the piece's own frame, flatten, back
+                return cx + u * ca - v * sa, cy + u * sa + v * ca
+            sh.path = sh.path.map(m)
+            if fl < 0:
+                _recolor(sh, lambda c: mix(c, "#000000", 0.18))
 
 
 def beat(doc, layers, amount=0.08, period=1.4, together=False):
@@ -573,9 +601,7 @@ D = ["Design"]
 FX_CAT = {
     "Abstract backgrounds": {
         "waves": {"ripple": [(ripple, ["Wave 1", "Wave 2", "Wave 3", "Wave 4"], dict(amp=0.014, wavelength=0.7, period=5.0))]},
-        "bokeh": {"drift": [(drift, ["Circles"], dict(period=30.0)), (twinkle, ["Circles"], dict(share=0.3, amount=0.25, sharp=2))],
-                  "rise": [(float_up, ["Circles"], dict(period=14.0)), (twinkle, ["Circles"], dict(share=0.3, amount=0.25, sharp=2))]},
-        "confetti": [(fall, ["Confetti"], dict(period=9.0)), (spin, ["Confetti"], dict(grouped=False, period=3.0)),
+        "confetti": [(flutter, ["Confetti"], {}), (fall, ["Confetti"], dict(period=9.0)),
                      (ripple, ["Streamers"], dict(amp=0.01, wavelength=0.5))],
         "memphis": {"spin": [(spin, ["Confetti"], dict(period=10.0))], "float": [(bob, ["Confetti"], dict(amp=0.01))]},
         "blobs": [(bob, ["Blobs"], dict(amp=0.008, period=5.0)), (twinkle, ["Accents"], dict(share=0.4, amount=0.4))],
@@ -584,7 +610,6 @@ FX_CAT = {
         "topo": [(wave, ["Contours"], dict(mode="radial", bands=2, period=4.0, amount=0.4, dim=0.3))],
         "lowpoly": {"shimmer": [(twinkle, ["Facets"], dict(share=0.25, amount=0.18, sharp=3, period=3.0))],
                     "sweep": [(wave, ["Facets"], dict(mode="x", bands=1, period=4.0, amount=0.2, dim=0.1))]},
-        "stripes": [(wave, ["Stripes"], dict(mode="x", bands=1, period=4.0, amount=0.25, dim=0.12))],
     },
     "Modern abstract backgrounds": {
         "fluid_waves": [(ripple, D, dict(amp=0.01, wavelength=0.7, period=5.0))],
@@ -601,7 +626,6 @@ FX_CAT = {
         "boho_shapes": [(bob, D, dict(amp=0.008, period=5.0))],
         "neon_shapes": {"breathe": [(glow, D, dict(amount=0.3, period=3.0))],
                         "spin": [(spin, D, dict(period=14.0)), (glow, D, dict(amount=0.2, period=3.0))]},
-        "spiral_swirl": [(rotate, D, dict(period=30.0))],
         "tunnel": {"turn": [(rotate, D, dict(period=30.0))],
                    "pulse": [(wave, D, dict(mode="radial", bands=2, period=2.5, amount=0.3, dim=0.25, reverse=True))]},
         "wire_shape": [(rotate, D, dict(period=36.0))],
