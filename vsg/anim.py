@@ -43,6 +43,11 @@ LIVE = {
     "hexgrid": "cells light up and fade",
     "malware_room": "the red alarm glow throbs",
     "gradient_orbs": "the orbs float",
+    "energy": "wind turbines turn",
+    "linechart": "the chart draws itself",
+    "synthwave": "the neon floor glides towards you",
+    "vaporwave": "the neon floor glides towards you",
+    "pins": "pins drop in and flights arc between them",
 }
 MOTIONS = {"auto": "Auto (suits the design)", "none": "No camera move", "pan_left": "Slow pan left",
            "pan_right": "Slow pan right", "pan_up": "Slow pan up", "pan_down": "Slow pan down",
@@ -157,9 +162,10 @@ def _camera(motion, tt, amp):
     return 0.0, 0.0, 1.0, 0.0
 
 
-def plan(style, kind, motion="auto"):
-    """What a video of this design does: (camera, loops). None = skip it (Auto leaves designs that don't move alone)."""
-    live = is_live(style)
+def plan(style, kind, motion="auto", extra=None):
+    """What a video of this design does: (camera, loops). None = skip it (Auto leaves designs that don't move alone).
+    extra: a moving overlay (snow, fireworks, hearts) makes any design worth a looping video."""
+    live = is_live(style) or bool(extra)
     if motion == "auto":
         if style in SLOW_PUSH:                                   # these look best with a very slow push in
             return "push_in_slow", False
@@ -168,6 +174,8 @@ def plan(style, kind, motion="auto"):
         if kind == "pattern":
             return "tile", True
         return None
+    if motion == "none" and extra:
+        return "none", True
     if motion == "none":
         return ("none", True) if live else (("tile", True) if kind == "pattern" else None)
     return motion, False
@@ -287,7 +295,7 @@ def _still_prefix(a, b):
 
 def _frame_job(args):
     """Worker: draw one live frame and return its RGB bytes."""
-    category, style, seed, W, H, mood, season, params, tt, rw, out_w, out_h, motion, amp, margin, nstill, ct, gl, act, secs = args
+    category, style, seed, W, H, mood, season, params, tt, rw, out_w, out_h, motion, amp, margin, nstill, ct, gl, act, secs, ex = args
     from . import batch
     from .core import Doc
     from .export import render
@@ -307,6 +315,10 @@ def _frame_job(args):
         img = render(doc, rw, supersample=SS)
     if not (motion == "none" and img.size == (out_w, out_h)):
         img = _crop(img, out_w, out_h, *_camera(motion, ct, amp), margin)
+    if ex:
+        from . import overlays
+        _load_cv()
+        img = overlays.apply(_as_np(img), ex, tt, seed, secs)
     return (bloom(img, gl) if gl else img).tobytes()
 
 
@@ -389,14 +401,17 @@ def _encoder_args(fmt, quality, encoder):
 
 
 def make_video(category, style, seed, W, H, mood, season, params, path, seconds=10, fps=60, size="4k", motion="auto",
-               fmt="mp4", quality="high", encoder="auto", glow=True, dither=True, action="auto", progress=None, stop=None):
+               fmt="mp4", quality="high", encoder="auto", glow=True, dither=True, action="auto", extra="auto", progress=None,
+               stop=None):
     """Write a video of one design. Returns (path, camera, loops), or None when Auto says the design doesn't need one."""
     _load_cv()
     from . import batch
     from .export import render
     mod = batch.CATEGORIES[category][1]
     doc0, info0, meta0 = batch.make_one(mod, style, seed, W, H, mood, season, params)
-    p = plan(style, info0.get("kind"), motion)
+    from . import overlays
+    ex = overlays.pick(extra, info0.get("season"))
+    p = plan(style, info0.get("kind"), motion, ex)
     if p is None:
         return None
     camera, loops = p
@@ -421,7 +436,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     flags = 0x08000000 if os.name == "nt" else 0                 # no console window on Windows
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=flags)
     try:
-        if not is_live(style):                                   # draw once, then only move the camera
+        if not is_live(style):                                   # draw once, then only move the camera (and add the extra)
             if camera == "tile":
                 # the pattern drawn so one tile is about a third of the video's height, then slid across a 16:9 frame
                 reps = max(1, int(info0.get("repeats") or 4))
@@ -436,6 +451,8 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
             for i, fr in enumerate(frames):
                 if stop and stop():
                     break
+                if ex:
+                    fr = overlays.apply(_as_np(fr), ex, i / n, seed, seconds)
                 fr = bloom(fr, gl) if gl else fr
                 proc.stdin.write(fr.tobytes())
                 if progress and i % 10 == 0:
@@ -445,7 +462,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
                                    draw(mod, style, seed, W, H, mood, season, params, 0.37, action, seconds)[0])
             # a looping clip samples 0 .. (n-1)/n; a camera move runs its full way over the clip
             jobs = [(category, style, seed, W, H, mood, season, params, i / n, rw, out_w, out_h, camera, amp, margin, nstill,
-                     i / max(1, n - 1), gl, action, seconds) for i in range(n)]
+                     i / max(1, n - 1), gl, action, seconds, ex) for i in range(n)]
             pool = None
             try:
                 from . import prefetch
@@ -482,7 +499,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
         except Exception:
             pass
         raise
-    return path, camera, loops, enc_name
+    return path, camera, loops, enc_name, ex
 
 
 def _xmp(title, keywords, desc):
@@ -531,19 +548,26 @@ PRINT_WORDS = {"vector", "illustration", "flat", "eps", "vector illustration", "
                "cloth", "decor", "swatch", "invitation", "template", "editable", "isolated", "graphic", "design element"}
 
 
-def video_meta(meta, size, fps, loops, live_desc=None):
+EXTRA_WORDS = {"snow": ["falling snow", "snowfall", "snowflakes", "winter", "snowy"],
+               "fireworks": ["fireworks", "celebration", "festive", "party", "night sky"],
+               "hearts": ["floating hearts", "love", "romantic", "hearts", "valentine"]}
+
+
+def video_meta(meta, size, fps, loops, live_desc=None, extra=None):
     """Stock-site title and keywords for a video made from a design's metadata."""
     base = (meta.get("title") or "Abstract Background").split(",")[0].strip()
     base = base.replace(" Background", "").replace(" Vector Illustration", "").strip()
     if loops and base.lower().startswith("seamless "):
         base = base[9:]
-    title = f"{base}, Seamless Loop Animation" if loops else f"{base}, Animated Background"
+    with_ = {"snow": " with Falling Snow", "fireworks": " with Fireworks", "hearts": " with Floating Hearts"}.get(extra or "", "")
+    title = f"{base}{with_}, Seamless Loop Animation" if loops else f"{base}{with_}, Animated Background"
     kw = (["seamless loop", "loop", "looping"] if loops else []) + [
         "animation", "motion graphics", "animated background", "4k" if size == "4k" else "hd", "background", "motion"]
     if fps >= 50:
         kw.append("60fps" if fps == 60 else f"{fps}fps")
     if live_desc:
         kw += ["glowing", "moving lights"]
+    kw += [w for w in EXTRA_WORDS.get(extra or "", []) if w not in kw]
     for k in meta.get("keywords", []):
         if k not in kw and k not in PRINT_WORDS:
             kw.append(k)

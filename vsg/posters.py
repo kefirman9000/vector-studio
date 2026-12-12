@@ -2,6 +2,8 @@
 and grainy gradient posters. Short generic words as headlines."""
 import math
 
+from . import anim as _A
+
 from .core import Doc, Path, rect, circle, ellipse, polygon, star, smooth_closed, smooth_open, shade, mix, luminance, contrast, smooth_area
 from .brand import Pen, _cols_txt
 
@@ -292,12 +294,25 @@ def vaporwave(rng, W, H, pal):
     gc = rng.choice(["#FF2E97", "#00F0FF", "#B967FF"])
     for k in range(-14, 15):                               # floor grid in perspective
         pen(Path().M(W / 2 + k * W * 0.012, hz).L(W / 2 + k * W * 0.2, H), stroke=gc, width=s * 0.002)
-    y = hz
-    gap = (H - hz) * 0.02
-    while y < H:
-        pen(Path().M(0, y).L(W, y), stroke=gc, width=s * 0.002)
-        gap *= 1.35
-        y += gap
+    g0, rr = (H - hz) * 0.02, 1.35
+    if _A.t() is None:
+        y = hz
+        gap = g0
+        while y < H:
+            pen(Path().M(0, y).L(W, y), stroke=gc, width=s * 0.002)
+            gap *= rr
+            y += gap
+    else:                                                  # videos: the floor glides towards you, line by line
+        ph_ = _A.frac(_A.per_loop(0.9))
+        m = 0
+        while True:
+            q = m - 1 + ph_
+            y = hz + g0 * rr * (rr ** q - 1) / (rr - 1)
+            if y >= H:
+                break
+            if y >= hz:
+                pen(Path().M(0, y).L(W, y), stroke=gc, width=s * 0.002)
+            m += 1
     if rng.random() < 0.7:                                 # palm silhouettes
         for side in (-1, 1):
             px, py = W / 2 + side * W * 0.38, hz + (H - hz) * 0.2

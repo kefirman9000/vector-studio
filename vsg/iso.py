@@ -279,6 +279,17 @@ class Scene:
         return k, tx, ty
 
 
+class _NoFit(Shape):
+    """A shape that moves in videos (a turning blade): drawn, but left out when the scene's framing is worked out."""
+    __slots__ = ()
+    no_fit = True
+
+
+def _anim_t():
+    from . import anim
+    return anim.t()
+
+
 # ==================================================================== colors and frame
 def _area(W, H):
     cs = get().copy_space
@@ -867,11 +878,15 @@ def energy(rng, W, H, pal):
         hx, hy = P(u, v, h)
         it = sc.items[-1]
         a0 = rng.uniform(0, math.pi * 2)
+        live = _anim_t() is not None
+        if live:                                        # videos: the rotors turn (a third of a turn looks the same, so it loops)
+            from . import anim as _A
+            a0 += math.tau / 3 * _A.per_loop(1.3 + u * 0.1) * _anim_t()
         for b in range(3):
             a = a0 + b * 2 * math.pi / 3
             ex, ey = hx + math.cos(a) * 1.6, hy + math.sin(a) * 1.6
             nx, ny = -math.sin(a) * 0.12, math.cos(a) * 0.12
-            it.add("Turbines", Shape(polygon([(hx + nx, hy + ny), (ex, ey), (hx - nx * 0.4, hy - ny * 0.4)]), fill="#FAFAFA"))
+            it.add("Turbines", (_NoFit if live else Shape)(polygon([(hx + nx, hy + ny), (ex, ey), (hx - nx * 0.4, hy - ny * 0.4)]), fill="#FAFAFA"))
         it.add("Turbines", Shape(circle(hx, hy, 0.16), fill="#CFD8DC"))
     # battery storage and a power line
     bt = sc.box(1.0, 4.4, 0, 1.6, 0.9, 0.9, "#ECEFF1", "Storage")

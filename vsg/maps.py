@@ -2,6 +2,8 @@
 Land shapes come from the embedded Natural Earth mask (public domain). Flat colors only."""
 import math
 
+from . import anim as _A
+
 from .core import Doc, Shape, polygon, rect, circle, regular_polygon, smooth_open, smooth_closed, shade, mix, luminance, contrast
 from .params import S, cells, count, var, blocked, get
 from .tech import _dark_bg, _bright
@@ -283,10 +285,43 @@ def pins(rng, W, H, pal):
     pts = _dots(doc, rng, fr, mix(c1, bg, 0.45) if rng.random() < 0.5 else c1, c1, step)
     cols = [c for c in pal.colors if contrast(c, bg) > 1.8 and c != c1] or [c2]
     s = S(fr[2] * rng.uniform(0.025, 0.035))
+    live = _A.t() is not None
+    placed = []
     for _ in range(count(rng.randint(5, 10), 1, 50)):
         x, y = pts[rng.randrange(len(pts))][:2]
+        col = rng.choice(cols)
+        if live:
+            placed.append((x, y, col))
+            continue
         doc.add("Shadows", Shape(circle(x, y, s * 0.18), fill=mix(bg, "#000000", 0.25)))
-        _pin(doc, x, y, s, rng.choice(cols), bg)
+        _pin(doc, x, y, s, col, bg)
+    if live:                                           # videos: pins drop in one by one, flights arc between them, then all fade
+        tt = _A.t()
+        n = len(placed)
+        vis = 1.0 if tt < 0.88 else max(0.0, 1 - (tt - 0.88) / 0.1)
+        lw = s * 0.06
+        for i in range(1, n):
+            (xa, ya, _c), (xb, yb, cb) = placed[i - 1], placed[i]
+            t0 = 0.08 + 0.62 * i / n
+            f = min(1.0, max(0.0, (tt - t0) / 0.12))
+            if f <= 0:
+                continue
+            mx, my = (xa + xb) / 2, (ya + yb) / 2 - math.hypot(xb - xa, yb - ya) * 0.28
+            arc = [((1 - u) ** 2 * xa + 2 * (1 - u) * u * mx + u * u * xb, (1 - u) ** 2 * ya + 2 * (1 - u) * u * my + u * u * yb)
+                   for u in [f * q / 24 for q in range(25)]]
+            doc.add("Flights", Shape(polygon(arc, closed=False), stroke=mix(bg, c2, 0.85 * vis), width=lw, cap="round"))
+            if f < 1:
+                hx, hy = arc[-1]
+                doc.add("Flights", Shape(circle(hx, hy, lw * 2.2), fill=mix(bg, mix(c2, "#FFFFFF", 0.4), vis)))
+        for i, (x, y, col) in enumerate(placed):
+            t0 = 0.04 + 0.62 * i / n
+            a = (tt - t0) / 0.07
+            if a <= 0:
+                continue
+            a = min(1.0, a)
+            drop = (1 - a) ** 2 * s * 1.6 - math.sin(math.pi * min(1.0, a * 1.15)) * s * 0.08 * (1 - a)
+            doc.add("Shadows", Shape(circle(x, y, s * 0.18 * a), fill=mix(bg, mix(bg, "#000000", 0.25), a * vis)))
+            _pin(doc, x, y - drop, s, mix(bg, col, vis), bg)
     return doc, _info("pins", "World Map With Location Pins", ["location pins", "map markers", "world map", "destinations", "gps"],
                       ["travel", "navigation", "tourism", "delivery", "international", "business locations"], [c1, c2], bg)
 

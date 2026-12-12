@@ -167,8 +167,11 @@ def synthwave(rng, W, H, pal):
         x_bottom = vpx + i * (W / nlines) * 1.6
         doc.add("Grid", Shape(polygon([(vpx + (x_bottom - vpx) * 0.02, hz), (x_bottom, H * 1.02)], closed=False), stroke=c2, width=lw, cap="butt"))
     k = cells(12, 4, 40)
-    for j in range(1, k + 1):
-        t = (j / k) ** 2.2
+    ph_ = _A.frac(_A.per_loop(0.9)) if _A.t() is not None else 0.0    # videos: the floor glides towards you
+    for j in range(0 if ph_ else 1, k + 1):
+        t = ((j + ph_) / k) ** 2.2
+        if t > 1.0:
+            continue
         y = hz + (H - hz) * t
         doc.add("Grid", Shape(polygon([(0, y), (W, y)], closed=False), stroke=c2, width=lw * (0.6 + t), cap="butt"))
     doc.add("Grid", Shape(polygon([(0, hz), (W, hz)], closed=False), stroke=c2, width=lw * 1.4, cap="butt"))

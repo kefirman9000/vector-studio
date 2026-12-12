@@ -718,7 +718,9 @@ class SimpleMode:
                   "to give them a slow one-way pan or push (those clips don't loop).",
                   wraplength=470, style="Hint.TLabel").pack(anchor="w", pady=(6, 0))
         ui = self.ui
-        rows = [("Movement:", "vid_action", list(anim.ACTIONS.values()), anim.ACTIONS.get(ui.get("vid_action", "auto"), anim.ACTIONS["auto"]), 34),
+        from vsg import overlays
+        rows = [("Extras:", "vid_extra", list(overlays.EXTRAS.values()), overlays.EXTRAS.get(ui.get("vid_extra", "auto"), overlays.EXTRAS["auto"]), 34),
+                ("Movement:", "vid_action", list(anim.ACTIONS.values()), anim.ACTIONS.get(ui.get("vid_action", "auto"), anim.ACTIONS["auto"]), 34),
                 ("Camera:", "vid_motion", list(anim.MOTIONS.values()), anim.MOTIONS.get(ui.get("vid_motion", "auto"), anim.MOTIONS["auto"]), 34),
                 ("Size:", "vid_size", [v[0] for v in anim.SIZES.values()], anim.SIZES.get(ui.get("vid_size", "4k"), anim.SIZES["4k"])[0], 20),
                 ("Frames per second:", "vid_fps", [str(f) for f in anim.FPS], str(ui.get("vid_fps", 60)), 6),
@@ -735,11 +737,11 @@ class SimpleMode:
             boxes[key] = cb
         glow_v = tk.BooleanVar(value=ui.get("vid_glow", True))
         dith_v = tk.BooleanVar(value=ui.get("vid_dither", True))
-        ttk.Checkbutton(fr, text="Real glow on dark designs (bloom)", variable=glow_v).grid(row=10, column=0, columnspan=2, sticky="w", pady=(8, 0))
-        ttk.Checkbutton(fr, text="Fine grain against banding in dark gradients", variable=dith_v).grid(row=11, column=0, columnspan=2, sticky="w")
+        ttk.Checkbutton(fr, text="Real glow on dark designs (bloom)", variable=glow_v).grid(row=11, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        ttk.Checkbutton(fr, text="Fine grain against banding in dark gradients", variable=dith_v).grid(row=12, column=0, columnspan=2, sticky="w")
         ttk.Label(fr, text="4K at 60 fps looks best but takes the longest: about 8 times longer than HD at 30 fps. Videos go into a\n"
                   "\"videos\" folder with an Adobe Stock CSV and a title/keywords text file for each one.", style="Hint.TLabel").grid(
-            row=12, column=0, columnspan=2, sticky="w", pady=(10, 10))
+            row=13, column=0, columnspan=2, sticky="w", pady=(10, 10))
 
         def pick(d, label, idx=None):
             for k, v in d.items():
@@ -762,7 +764,9 @@ class SimpleMode:
                 secs = 10.0
             encoder = pick(anim.ENCODERS, boxes["vid_encoder"].get())
             action = pick(anim.ACTIONS, boxes["vid_action"].get())
+            extra = pick(overlays.EXTRAS, boxes["vid_extra"].get())
             self.ui["vid_action"] = action
+            self.ui["vid_extra"] = extra
             self.ui.update(vid_motion=motion, vid_seconds=secs, vid_size=size, vid_fps=fps, vid_fmt=fmt, vid_quality=quality,
                            vid_encoder=encoder, vid_glow=glow_v.get(), vid_dither=dith_v.get())
             from vsg import jobs
@@ -781,9 +785,9 @@ class SimpleMode:
             else:
                 items = list(self.s_kept)
             self._simple_videos_run(dict(motion=motion, seconds=secs, size=size, fps=fps, fmt=fmt, quality=quality, encoder=encoder,
-                                         glow=glow_v.get(), dither=dith_v.get(), action=action), items)
+                                         glow=glow_v.get(), dither=dith_v.get(), action=action, extra=extra), items)
         br = ttk.Frame(fr)
-        br.grid(row=13, column=0, columnspan=2, sticky="e")
+        br.grid(row=14, column=0, columnspan=2, sticky="e")
         ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right")
         ttk.Button(br, text="🎞  Make videos", style="Accent.TButton", command=go).pack(side="right", padx=(0, 8))
 
@@ -826,13 +830,13 @@ class SimpleMode:
                                       s["params"], os.path.join(folder, name), seconds=opt["seconds"], fps=opt["fps"], size=opt["size"],
                                       motion=opt["motion"], fmt=opt["fmt"], quality=opt["quality"], encoder=opt["encoder"],
                                       glow=opt["glow"], dither=opt["dither"], action=opt.get("action", "auto"),
-                                      progress=prog, stop=self.stop_flag.is_set)
+                                      extra=opt.get("extra", "auto"), progress=prog, stop=self.stop_flag.is_set)
                 if res is None:
                     skipped += 1
                     continue
-                _path, camera, loops, enc_used = res
+                _path, camera, loops, enc_used, extra_used = res
                 self._log(f"🎞 Saved {name} in {_fmt_secs(time.time() - t_start)} ({'seamless loop' if loops else camera.replace('_', ' ')}, {enc_used})")
-                title, kw = anim.video_meta(meta, opt["size"], opt["fps"], loops, anim.LIVE.get(c["style"]))
+                title, kw = anim.video_meta(meta, opt["size"], opt["fps"], loops, anim.LIVE.get(c["style"]), extra_used)
                 try:                                  # the title and keywords go inside the video file too
                     anim.embed_meta(os.path.join(folder, name), title, kw, meta.get("description") or title)
                 except Exception as e:
@@ -853,7 +857,7 @@ class SimpleMode:
                     adult = any(k in ("xxx", "porn", "adult", "adult content", "18+") for k in kws)
                     ss_rows.append([nm, S_.ss_description(tt_), ",".join(S_.ss_keywords(kws)), ",".join(cats), "No", "Yes" if adult else "No"])
                 S_.write_csv(os.path.join(folder, "shutterstock_videos.csv"), head, ss_rows)
-            note = f" ({skipped} skipped: they don't move; pick a camera move to include them)" if skipped else ""
+            note = f" ({skipped} skipped: they don't move; pick a camera move or an extra like snow to include them)" if skipped else ""
             if rows:
                 note += f" · encoded with {enc_used}"
             if rows:

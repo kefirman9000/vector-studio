@@ -2,6 +2,8 @@
 and a leafy eco frame. Flat colors only."""
 import math
 
+from . import anim as _A
+
 from .core import Doc, Shape, Path, polygon, rect, rounded_rect, circle, ellipse, smooth_closed, smooth_open, shade, mix, contrast, luminance, smooth_area
 from .params import S, count, spacing, blocked, get
 from .worldmask import land
@@ -146,7 +148,10 @@ def energy(rng, W, H, pal):
                 xs.append(x)
             for x in xs:
                 hh = H * (rng.uniform(0.15, 0.2) if k == 0 else rng.uniform(0.23, 0.3))
-                _turbine(doc, x, yf(x) + H * 0.01, hh, mix(turb_white, sky0, 0.25 if k == 0 else 0.0), rng.uniform(0, math.tau),
+                rot = rng.uniform(0, math.tau)
+                if _A.t() is not None:                   # videos: the rotors turn (a third of a turn looks the same, so it loops)
+                    rot += math.tau / 3 * _A.per_loop(1.4 + (x / W) * 0.8 + k * 0.5) * _A.t()
+                _turbine(doc, x, yf(x) + H * 0.01, hh, mix(turb_white, sky0, 0.25 if k == 0 else 0.0), rot,
                          layer=f"Turbines {k}")
         pts = [(x, yf(x)) for x in [W * i / 30 for i in range(31)]]
         col = mix(greens[k % len(greens)], sky0, 0.5 - 0.15 * k)

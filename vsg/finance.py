@@ -2,6 +2,8 @@
 finance doodles and a world-trade map grid. Flat colors only, no text or logos."""
 import math
 
+from . import anim as _A
+
 from .core import Doc, Shape, polygon, rect, rounded_rect, circle, ellipse, smooth_open, shade, mix, luminance, contrast
 from .params import S, cells, count, spacing, var, blocked, get
 from .tech import _dark_bg, _bright, circuit_shapes
@@ -156,6 +158,30 @@ def linechart(rng, W, H, pal):
         top, bot = ay0 + ph * (0.15 + 0.08 * j), ay0 + ph * (0.85 - 0.05 * j)
         pts = [(ax0 + pw * i / (n - 1), bot - (v - lo) / (hi - lo) * (bot - top)) for i, v in enumerate(vals)]
         col = [c1, c2, mix(c1, c2, 0.5)][j]
+        if _A.t() is not None:                           # videos: the line draws itself left to right, holds, then fades
+            tt = _A.t()
+            prog = min(1.0, tt / 0.7) if tt < 0.7 else 1.0
+            prog = prog * prog * (3 - 2 * prog)
+            vis = 1.0 if tt < 0.86 else max(0.0, 1 - (tt - 0.86) / 0.12)
+            xe = ax0 + pw * min(1.0, prog * (1 + 0.12 * j) - 0.12 * j) if prog > 0 else ax0
+            from .science import _clip_x, _y_at
+            seg = _clip_x(pts, ax0 - 1, xe)
+            cl = mix(bg, col, vis)
+            if len(seg) > 1:
+                if j == 0:
+                    for k, tk in enumerate((0.85, 0.75, 0.62)):
+                        yoff = ph * 0.06 * k
+                        doc.add("Area", Shape(polygon([(x, min(ay1, y + yoff)) for x, y in seg] + [(seg[-1][0], ay1), (ax0, ay1)]),
+                                              fill=mix(bg, mix(col, bg, tk), vis)))
+                doc.add("Lines", Shape(polygon(seg, closed=False), stroke=cl, width=lw * 4, cap="round", join="round"))
+                if j == 0:
+                    for (x, y) in pts[:: max(1, n // 8)] + [pts[-1]]:
+                        if x <= xe:
+                            doc.add("Points", Shape(circle(x, y, lw * 7), fill=bg, stroke=cl, width=lw * 3))
+                ye = _y_at(pts, min(xe, pts[-1][0] - 1e-6)) or seg[-1][1]
+                for rk, a_ in ((9, 0.25), (5, 0.5), (2.5, 1.0)):            # the glowing tip
+                    doc.add("Points", Shape(circle(seg[-1][0], ye, lw * rk), fill=mix(bg, mix(col, "#FFFFFF", 0.5), a_ * vis)))
+            continue
         if j == 0:
             area = list(pts) + [(ax1, ay1), (ax0, ay1)]
             for k, t in enumerate((0.85, 0.75, 0.62)):   # stepped "gradient" under the line
