@@ -1,9 +1,9 @@
 {
-"build": "3c09390a7f",
+"build": "7cb1f71796",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "6eaa3ec056",
-"vsg/anim.py": "094954c52a",
+"vsg/anim.py": "294aa92c4b",
 "vsg/animals.py": "2bd52b742b",
 "vsg/awards.py": "c67b53d7b7",
 "vsg/backgrounds.py": "2fe20357e2",
@@ -61,6 +61,7 @@
 "vsg/fontdata/special_elite.py": "e60b588eb1",
 "vsg/fonts.py": "eab521855a",
 "vsg/food.py": "099771843d",
+"vsg/fx.py": "da855b232e",
 "vsg/gaming.py": "acf283632a",
 "vsg/gaming2.py": "02aea678d5",
 "vsg/geo10.py": "140983c02f",

@@ -78,7 +78,7 @@ def video_pairs():
         for st in mod.STYLES:
             if st == "festive":
                 continue
-            if st in LIVE:
+            if is_live(st, cat):
                 live.append((cat, st))
             elif kind == "pattern":
                 pats.append((cat, st))
@@ -129,7 +129,11 @@ def variant(options):
     return options[zlib.crc32(f"{_SEED.get()}|{'/'.join(options)}".encode()) % len(options)]
 
 
-def is_live(style):
+def is_live(style, category=None):
+    """Does this style move on its own in videos? (category: for style names that several categories share.)"""
+    from . import fx
+    if category and style in fx.ONLY and fx.ONLY[style] != category:
+        return False
     return style in LIVE
 
 
@@ -138,7 +142,11 @@ def draw(mod, style, seed, W, H, mood, season, params, tt, act=None, secs=10.0):
     from . import batch
     tok, tok2, tok3, tok4 = _T.set(tt), _SEED.set(seed), _ACT.set(act if act in ("calm", "lively") else None), _SECS.set(secs)
     try:
-        return batch.make_one(mod, style, seed, W, H, mood, season, params)
+        doc, info, meta = batch.make_one(mod, style, seed, W, H, mood, season, params)
+        if tt is not None:                                       # layer-based movement for styles with an fx recipe
+            from . import fx
+            fx.apply(style, doc, getattr(mod, "__name__", None))
+        return doc, info, meta
     finally:
         _T.reset(tok)
         _SEED.reset(tok2)
@@ -170,10 +178,10 @@ def _camera(motion, tt, amp):
     return 0.0, 0.0, 1.0, 0.0
 
 
-def plan(style, kind, motion="auto", extra=None):
+def plan(style, kind, motion="auto", extra=None, category=None):
     """What a video of this design does: (camera, loops). None = skip it (Auto leaves designs that don't move alone).
     extra: a moving overlay (snow, fireworks, hearts) makes any design worth a looping video."""
-    live = is_live(style) or bool(extra)
+    live = is_live(style, category) or bool(extra)
     if motion == "auto":
         if style in SLOW_PUSH:                                   # these look best with a very slow push in
             return "push_in_slow", False
@@ -419,7 +427,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     doc0, info0, meta0 = batch.make_one(mod, style, seed, W, H, mood, season, params)
     from . import overlays
     ex = overlays.pick(extra, info0.get("season"))
-    p = plan(style, info0.get("kind"), motion, ex)
+    p = plan(style, info0.get("kind"), motion, ex, category)
     if p is None:
         return None
     camera, loops = p
@@ -444,7 +452,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     flags = 0x08000000 if os.name == "nt" else 0                 # no console window on Windows
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=flags)
     try:
-        if not is_live(style):                                   # draw once, then only move the camera (and add the extra)
+        if not is_live(style, category):                         # draw once, then only move the camera (and add the extra)
             if camera == "tile":
                 # the pattern drawn so one tile is about a third of the video's height, then slid across a 16:9 frame
                 reps = max(1, int(info0.get("repeats") or 4))
@@ -580,3 +588,12 @@ def video_meta(meta, size, fps, loops, live_desc=None, extra=None):
         if k not in kw and k not in PRINT_WORDS:
             kw.append(k)
     return title[:200], kw[:49]
+
+
+def _register_fx():
+    from . import fx
+    for st in fx.FX:
+        LIVE.setdefault(st, "lights, data and lines move")
+
+
+_register_fx()

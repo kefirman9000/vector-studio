@@ -698,7 +698,7 @@ class SimpleMode:
         top.grid(row=0, column=0, columnspan=2, rowspan=2, sticky="ew", pady=(0, 10))
         ttk.Label(top, text="Make videos of", style="Caps.TLabel").pack(anchor="w")
         n_kept = len(self.s_kept)
-        n_live = sum(1 for c in self.s_kept if anim.is_live(c["style"]) or batch.CATEGORIES[c["s"]["category"]][0] == "pattern")
+        n_live = sum(1 for c in self.s_kept if anim.is_live(c["style"], c["s"]["category"]) or batch.CATEGORIES[c["s"]["category"]][0] == "pattern")
         src = tk.StringVar(value="new" if (new_n or not n_kept) else "kept")
         nv = tk.StringVar(value=str(new_n or self.ui.get("vid_new_n", 10)))
         r1 = ttk.Frame(top)
