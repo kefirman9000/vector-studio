@@ -2487,6 +2487,8 @@ class App(SimpleMode, tk.Tk):
                 msg, kw = self.q.get_nowait()
                 if "sprev" in kw:
                     self._simple_got(*kw["sprev"])
+                if "smotion" in kw:
+                    self._simple_motion_got(*kw["smotion"])
                     continue
                 if "pf_done" in kw:
                     self._pf_fill()

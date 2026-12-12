@@ -67,6 +67,33 @@ FPS = [60, 50, 30, 25, 24]
 FORMATS = {"mp4": "MP4 (H.264)", "mov": "MOV (ProRes 422 HQ, very large files)"}
 QUALITY = {"high": ("High", 14), "standard": ("Standard", 18)}
 ENCODERS = {"auto": "Auto (graphics card if it can)", "gpu": "Graphics card (NVIDIA NVENC)", "cpu": "Processor (x264)"}
+SHAPES = {"wide": "16:9 (as designed)", "vertical": "9:16 vertical (Shorts, Reels, TikTok)", "square": "1:1 square"}
+SHAPE_TAG = {"wide": "", "vertical": "_vertical", "square": "_square"}
+
+
+def shape_dims(W, H, shape):
+    """The design size for a video shape: the same scene laid out again for 9:16 or 1:1 (designs adapt to any size)."""
+    L = max(W, H)
+    if shape == "vertical":
+        return int(round(L * 9 / 16)), L
+    if shape == "square":
+        return L, L
+    return W, H
+
+
+def _out_size(size, W, H):
+    """Video frame size: the long side is the chosen size (3840 for 4K), even numbers."""
+    S = SIZES.get(size, SIZES["4k"])[1]
+    if W == H:                                                   # square: 2160×2160 in 4K, 1080×1080 in HD
+        side = int(round(S * 9 / 16 / 2)) * 2
+        return side, side
+    if H > W:
+        out_h, out_w = S, int(round(S * W / H / 2)) * 2
+    else:
+        out_w, out_h = S, int(round(S * H / W / 2)) * 2
+    return out_w - out_w % 2, out_h - out_h % 2
+
+
 GLOW = {"neon_sign": 1.6, "adult_laptop": 1.4}              # extra-strong light for neon; other dark designs get 0.55
 
 
@@ -435,12 +462,14 @@ def _encoder_args(fmt, quality, encoder):
 
 def make_video(category, style, seed, W, H, mood, season, params, path, seconds=10, fps=60, size="4k", motion="auto",
                fmt="mp4", quality="high", encoder="auto", glow=True, dither=True, action="auto", extra="auto", progress=None,
-               stop=None):
-    """Write a video of one design. Returns (path, camera, loops), or None when Auto says the design doesn't need one."""
+               stop=None, shape="wide"):
+    """Write a video of one design. Returns (path, camera, loops), or None when Auto says the design doesn't need one.
+    shape: wide (as designed), vertical (9:16) or square (1:1): the scene is laid out again for that shape."""
     _load_cv()
     from . import batch
     from .export import render
     mod = batch.CATEGORIES[category][1]
+    W, H = shape_dims(W, H, shape)
     doc0, info0, meta0 = batch.make_one(mod, style, seed, W, H, mood, season, params)
     from . import overlays
     ex = overlays.pick(extra, info0.get("season"), category, style)
@@ -448,11 +477,9 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     if p is None:
         return None
     camera, loops = p
-    out_w = SIZES.get(size, SIZES["4k"])[1]
-    out_h = int(round(out_w * H / W / 2)) * 2                   # even height, same shape as the design
-    out_w -= out_w % 2
-    if camera == "tile":                                         # patterns tile, so they fill a 16:9 video frame
-        out_h = int(round(out_w * 9 / 16 / 2)) * 2
+    out_w, out_h = _out_size(size, W, H)                         # same shape as the design
+    if camera == "tile":                                         # patterns tile, so they fill the frame of the chosen shape
+        out_w, out_h = _out_size(size, *{"vertical": (9, 16), "square": (1, 1)}.get(shape, (16, 9)))
     base = camera[:-5] if camera.endswith("_slow") else camera
     amp = 0.0 if camera in ("none", "tile") else (0.07 if base in PAN or base in ("drift", "push_pan") else 0.06)
     if camera.endswith("_slow"):
@@ -535,6 +562,157 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
             pass
         raise
     return path, camera, loops, enc_name, ex
+
+
+PREVIEW_SECS, PREVIEW_FPS = 4.0, 12
+
+
+def preview_frame(args):
+    """One small frame of the moving preview the swipe screen plays (runs in the worker pool): the design at loop
+    time tt with its movement, its Auto extra and its glow, as a PIL image about `side` pixels across."""
+    category, style, seed, W, H, mood, season, params, tt, side, ex = args
+    _load_cv()
+    from . import batch, overlays
+    from .export import render
+    mod = batch.CATEGORIES[category][1]
+    doc = draw(mod, style, seed, W, H, mood, season, params, tt if is_live(style, category) else None, None, PREVIEW_SECS)[0]
+    img = render(doc, side, supersample=2)
+    if ex or _cv2 is not None:
+        fr = _as_np(img)
+        if ex:
+            fr = overlays.apply(fr, ex, tt, seed, PREVIEW_SECS)
+        gl = glow_amount(style, doc.background)
+        if gl:
+            fr = bloom(fr, gl)
+        from PIL import Image
+        img = Image.fromarray(fr)
+    return img
+
+
+def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
+    """The frame jobs for a design's moving preview, or [] when it has nothing that moves on Auto."""
+    from . import overlays
+    ex = overlays.pick("auto", season, category, style)
+    if not (is_live(style, category) or ex):
+        return []
+    n = int(PREVIEW_SECS * PREVIEW_FPS)
+    return [(category, style, seed, W, H, mood, season, params, i / n, side, ex) for i in range(n)]
+
+
+def preview_tile(category, style, seed, W, H, mood, season, params, side=560):
+    """The moving preview of a seamless pattern: it slides by one tile, as its video does. [] for other designs."""
+    from . import batch
+    from .export import render
+    kind, mod = batch.CATEGORIES[category]
+    if kind != "pattern":
+        return []
+    _load_cv()
+    doc, info, _m = batch.make_one(mod, style, seed, W, H, mood, season, params)
+    reps = max(1, int(info.get("repeats") or 4))
+    oh = int(side * 9 / 16)
+    img = render(doc, max(64, int(oh / 3 * reps)), supersample=2)
+    from PIL import Image
+    n = int(PREVIEW_SECS * PREVIEW_FPS)
+    return [Image.fromarray(_as_np(f)) for f in _tile_frames(img, reps, n, (side, oh))]
+
+
+OVERLAY_BG = {"alpha": "Transparent (MOV ProRes 4444)", "black": "On black (MP4)", "green": "On green screen (MP4)"}
+_ADDITIVE = {"fireworks", "sparkles"}          # light that adds up: their alpha is how bright they are
+
+
+def overlay_frame(kind, t, seed, secs, w, h):
+    """One frame of an extra on its own: (rgb, alpha) uint8. Blended extras are drawn over black and over grey and the
+    difference gives their coverage; glowing ones (fireworks, sparkles) take their brightness as coverage."""
+    from . import overlays
+    np = _np
+    black = overlays.apply(np.zeros((h, w, 3), np.uint8), kind, t, seed, secs)
+    if kind in _ADDITIVE:
+        a = black.max(axis=2)
+        safe = np.maximum(a, 1).astype(np.float32)[..., None]
+        rgb = np.clip(black.astype(np.float32) * 255.0 / safe, 0, 255).astype(np.uint8)
+        return rgb, a
+    g = 128
+    grey = overlays.apply(np.full((h, w, 3), g, np.uint8), kind, t, seed, secs)
+    diff = (grey.astype(np.int16) - black.astype(np.int16)).max(axis=2)          # = g * (1 - a)
+    a = np.clip(255 - diff * 255 // g, 0, 255).astype(np.uint8)
+    safe = np.maximum(a, 1).astype(np.float32)[..., None]
+    rgb = np.clip(black.astype(np.float32) * 255.0 / safe, 0, 255).astype(np.uint8)   # un-premultiply
+    return rgb, a
+
+
+def make_overlay_video(kind, path, seconds=10, fps=60, size="4k", shape="wide", bg="alpha", quality="high",
+                       encoder="auto", seed=1, progress=None, stop=None):
+    """A clip of an extra on its own (confetti, snow, fireworks...) for editors to lay over their footage: with a
+    transparent background (ProRes 4444 MOV), on black (for Screen / Add blending) or on green screen. Loops seamlessly."""
+    _load_cv()
+    np = _np
+    w, h = _out_size(size, *{"vertical": (9, 16), "square": (1, 1)}.get(shape, (16, 9)))
+    n = max(2, int(round(seconds * fps)))
+    if bg == "alpha":
+        enc = ["-c:v", "prores_ks", "-profile:v", "4", "-pix_fmt", "yuva444p10le", "-alpha_bits", "16", "-vendor", "apl0"]
+        enc_name, pix = "ProRes 4444", "rgba"
+    else:
+        enc, enc_name = _encoder_args("mp4", quality, encoder)
+        pix = "rgb24"
+    cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", pix, "-s", f"{w}x{h}",
+           "-r", str(fps), "-i", "-", "-an"] + enc + ["-r", str(fps), path]
+    flags = 0x08000000 if os.name == "nt" else 0
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=flags)
+    green = np.array([0, 177, 64], np.float32)
+    try:
+        for i in range(n):
+            if stop and stop():
+                break
+            rgb, a = overlay_frame(kind, i / n, seed, seconds, w, h)
+            if bg == "alpha":
+                fr = np.dstack([rgb, a])
+            else:
+                m = a.astype(np.float32)[..., None] / 255.0
+                base = green if bg == "green" else np.zeros(3, np.float32)
+                fr = (rgb.astype(np.float32) * m + base * (1 - m)).astype(np.uint8)
+            proc.stdin.write(np.ascontiguousarray(fr).tobytes())
+            if progress and i % 10 == 0:
+                progress(None, done=i, total=n)
+        proc.stdin.close()
+        err = proc.stderr.read().decode("utf-8", "replace")
+        if proc.wait() != 0:
+            raise RuntimeError("ffmpeg failed: " + err[-400:])
+    except BaseException:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        raise
+    return path, enc_name
+
+
+OVERLAY_WORDS = {
+    "snow": ("Falling Snow", "snow, snowfall, snowflakes, winter, christmas, cold, flakes, holiday, weather"),
+    "fireworks": ("Fireworks", "fireworks, celebration, new year, festival, party, explosion, sparks, night, holiday"),
+    "hearts": ("Floating Hearts", "hearts, love, valentine, romance, romantic, floating, rising, wedding"),
+    "confetti": ("Falling Confetti", "confetti, celebration, party, birthday, festive, falling, colorful, ribbons, congratulations, winner"),
+    "leaves": ("Falling Autumn Leaves", "leaves, autumn, fall, foliage, falling, seasonal, thanksgiving, nature, orange"),
+    "petals": ("Drifting Petals", "petals, flower, spring, wedding, romantic, blossom, sakura, falling, floral"),
+    "sparkles": ("Twinkling Sparkles", "sparkles, glitter, magic, twinkle, shine, stars, glow, festive, glamour"),
+    "bubbles": ("Rising Bubbles", "bubbles, soap bubbles, floating, rising, summer, water, playful, light"),
+}
+
+
+def overlay_meta(kind, bg, shape, size, fps):
+    """Stock title and keywords for an overlay clip."""
+    name, words = OVERLAY_WORDS.get(kind, (kind.title(), kind))
+    where = {"alpha": "with Alpha Channel", "black": "on Black Background", "green": "on Green Screen"}[bg]
+    title = f"{name} Overlay {where}, Seamless Loop"
+    if shape == "vertical":
+        title += ", Vertical"
+    extra = {"alpha": "alpha channel, transparent, transparent background, prores 4444",
+             "black": "black background, screen blend, isolated on black",
+             "green": "green screen, chroma key, keying, isolated"}[bg]
+    kws = [w.strip() for w in f"{words}, overlay, {extra}, seamless loop, loop, loopable, motion graphics, vfx, animation, "
+           f"particles, effect, compositing, {'4k' if size == '4k' else 'hd'}, {fps}fps".split(",") if w.strip()]
+    if shape == "vertical":
+        kws += ["vertical", "vertical video", "social media"]
+    return title, list(dict.fromkeys(kws))[:49]
 
 
 def _xmp(title, keywords, desc):

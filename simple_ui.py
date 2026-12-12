@@ -323,6 +323,7 @@ class SimpleMode:
     # ------------------------------------------------------------- mode switch
     def _simple_bind(self, on):
         keys = {"<space>": self._simple_next, "<Return>": self._simple_keep, "c": self._simple_colors, "C": self._simple_colors,
+                "v": self._simple_motion_toggle, "V": self._simple_motion_toggle,
                 "<BackSpace>": self._simple_back, "<Left>": lambda: self._simple_rate(-1), "<Up>": lambda: self._simple_rate(0),
                 "<Right>": lambda: self._simple_rate(1)}
         for k, fn in keys.items():
@@ -713,6 +714,20 @@ class SimpleMode:
         ttk.Radiobutton(r2, text="a batch of", value="new", variable=src).pack(side="left")
         ttk.Combobox(r2, textvariable=nv, values=["5", "10", "20", "50", "100"], width=5).pack(side="left", padx=4)
         ttk.Label(r2, text=f"new video scenes (only the {len(self._video_pairs())} styles that move or loop)").pack(side="left")
+        r3 = ttk.Frame(top)
+        r3.pack(anchor="w", pady=(2, 0))
+        ttk.Radiobutton(r3, text="overlay clips:", value="overlay", variable=src).pack(side="left")
+        ov_kinds = ["All extras"] + [v for k, v in __import__("vsg.overlays", fromlist=["EXTRAS"]).EXTRAS.items() if k not in ("auto", "none")]
+        ov_kind = ttk.Combobox(r3, state="readonly", values=ov_kinds, width=22)
+        ov_kind.set(self.ui.get("vid_ov_kind", "All extras"))
+        ov_kind.pack(side="left", padx=4)
+        ov_bgs = ["Transparent + black + green"] + list(anim.OVERLAY_BG.values())
+        ov_bg = ttk.Combobox(r3, state="readonly", values=ov_bgs, width=30)
+        ov_bg.set(self.ui.get("vid_ov_bg", ov_bgs[0]))
+        ov_bg.pack(side="left")
+        ttk.Label(top, text="Overlay clips are the extras on their own (confetti, snow, sparkles...) for editors to lay over "
+                  "their footage: transparent ProRes 4444, on black or on green screen. They sell as their own stock clips.",
+                  wraplength=470, style="Hint.TLabel").pack(anchor="w", pady=(2, 0))
         ttk.Label(top, text="Styles that move on their own (lights, code, neon, data pulses) loop seamlessly, and so do seamless "
                   "patterns (they slide across one tile). With Auto, kept designs that don't move are skipped; pick a camera move "
                   "to give them a slow one-way pan or push (those clips don't loop).",
@@ -735,13 +750,22 @@ class SimpleMode:
             cb.set(cur)
             cb.grid(row=2 + i, column=1, sticky="w")
             boxes[key] = cb
+        ttk.Label(fr, text="Shapes:").grid(row=11, column=0, sticky="w", pady=3)
+        shp = ttk.Frame(fr)
+        shp.grid(row=11, column=1, sticky="w")
+        shape_vs = {}
+        for k, lab in anim.SHAPES.items():
+            v = tk.BooleanVar(value=k in ui.get("vid_shapes", ["wide"]))
+            ttk.Checkbutton(shp, text=lab.split(" (")[0] if k != "vertical" else "9:16 vertical", variable=v).pack(side="left", padx=(0, 10))
+            shape_vs[k] = v
         glow_v = tk.BooleanVar(value=ui.get("vid_glow", True))
         dith_v = tk.BooleanVar(value=ui.get("vid_dither", True))
-        ttk.Checkbutton(fr, text="Real glow on dark designs (bloom)", variable=glow_v).grid(row=11, column=0, columnspan=2, sticky="w", pady=(8, 0))
-        ttk.Checkbutton(fr, text="Fine grain against banding in dark gradients", variable=dith_v).grid(row=12, column=0, columnspan=2, sticky="w")
+        ttk.Checkbutton(fr, text="Real glow on dark designs (bloom)", variable=glow_v).grid(row=12, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        ttk.Checkbutton(fr, text="Fine grain against banding in dark gradients", variable=dith_v).grid(row=13, column=0, columnspan=2, sticky="w")
         ttk.Label(fr, text="4K at 60 fps looks best but takes the longest: about 8 times longer than HD at 30 fps. Videos go into a\n"
-                  "\"videos\" folder with an Adobe Stock CSV and a title/keywords text file for each one.", style="Hint.TLabel").grid(
-            row=13, column=0, columnspan=2, sticky="w", pady=(10, 10))
+                  "\"videos\" folder with an Adobe Stock CSV and a title/keywords text file for each one. Each shape you tick is its own\n"
+                  "file: vertical and square lay the same scene out again for that shape.", style="Hint.TLabel").grid(
+            row=14, column=0, columnspan=2, sticky="w", pady=(10, 10))
 
         def pick(d, label, idx=None):
             for k, v in d.items():
@@ -769,9 +793,16 @@ class SimpleMode:
             self.ui["vid_extra"] = extra
             self.ui.update(vid_motion=motion, vid_seconds=secs, vid_size=size, vid_fps=fps, vid_fmt=fmt, vid_quality=quality,
                            vid_encoder=encoder, vid_glow=glow_v.get(), vid_dither=dith_v.get())
+            shapes = [k for k, v in shape_vs.items() if v.get()] or ["wide"]
+            self.ui.update(vid_shapes=shapes, vid_ov_kind=ov_kind.get(), vid_ov_bg=ov_bg.get())
             from vsg import jobs
             jobs._save("ui.json", self.ui)
             win.destroy()
+            if src.get() == "overlay":
+                kinds = [k for k, v in overlays.EXTRAS.items() if k not in ("auto", "none") and (ov_kind.get() == "All extras" or v == ov_kind.get())]
+                bgs = list(anim.OVERLAY_BG) if ov_bg.get() == ov_bgs[0] else [pick(anim.OVERLAY_BG, ov_bg.get())]
+                return self._simple_overlays_run(dict(seconds=secs, size=size, fps=fps, quality=quality, encoder=encoder,
+                                                      shapes=shapes), kinds, bgs)
             if src.get() == "new":
                 try:
                     k = max(1, min(500, int(nv.get())))
@@ -785,9 +816,9 @@ class SimpleMode:
             else:
                 items = list(self.s_kept)
             self._simple_videos_run(dict(motion=motion, seconds=secs, size=size, fps=fps, fmt=fmt, quality=quality, encoder=encoder,
-                                         glow=glow_v.get(), dither=dith_v.get(), action=action, extra=extra), items)
+                                         glow=glow_v.get(), dither=dith_v.get(), action=action, extra=extra, shapes=shapes), items)
         br = ttk.Frame(fr)
-        br.grid(row=14, column=0, columnspan=2, sticky="e")
+        br.grid(row=15, column=0, columnspan=2, sticky="e")
         ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right")
         ttk.Button(br, text="🎞  Make videos", style="Accent.TButton", command=go).pack(side="right", padx=(0, 8))
 
@@ -814,49 +845,13 @@ class SimpleMode:
                 meta = c.get("meta_override") or c.get("meta") or m2
                 if "season" not in c:
                     c["season"] = info.get("season")
-                tag = ("_4k" if opt["size"] == "4k" else "_hd") + f"_{opt['fps']}fps"
-                name = f"{c['style']}_{c['seed']}{tag}.{opt['fmt']}"
-                self._progress(f"🎞 Video {i + 1} of {len(kept)}: {meta.get('title', c['style'])[:60]}…")
+                for shape in opt.get("shapes", ["wide"]):
+                    if self.stop_flag.is_set():
+                        break
+                    if not self._simple_one_video(opt, c, s, meta, info, i, len(kept), folder, shape, rows):
+                        skipped += 1
+                    enc_used = rows[-1][4] if rows else enc_used
 
-                t_start = time.time()
-
-                def prog(_m, done=0, total=1, i=i, t_start=t_start, title=meta.get("title", c["style"])[:50]):
-                    el = time.time() - t_start
-                    left = el / done * (total - done) if done > 3 else None
-                    eta = f" · about {_fmt_secs(left)} left" if left is not None else ""
-                    self.q.put((None, {"vstatus": f"🎞 Video {i + 1} of {len(kept)}: {title} · frame {done} of {total}{eta}",
-                                       "done": i * 1000 + int(1000 * done / max(1, total)), "total": len(kept) * 1000}))
-                res = anim.make_video(s["category"], c["style"], c["seed"], s["W"], s["H"], s["mood"], c.get("season", s["season"]),
-                                      s["params"], os.path.join(folder, name), seconds=opt["seconds"], fps=opt["fps"], size=opt["size"],
-                                      motion=opt["motion"], fmt=opt["fmt"], quality=opt["quality"], encoder=opt["encoder"],
-                                      glow=opt["glow"], dither=opt["dither"], action=opt.get("action", "auto"),
-                                      extra=opt.get("extra", "auto"), progress=prog, stop=self.stop_flag.is_set)
-                if res is None:
-                    skipped += 1
-                    continue
-                _path, camera, loops, enc_used, extra_used = res
-                self._log(f"🎞 Saved {name} in {_fmt_secs(time.time() - t_start)} ({'seamless loop' if loops else camera.replace('_', ' ')}, {enc_used})")
-                title, kw = anim.video_meta(meta, opt["size"], opt["fps"], loops, anim.LIVE.get(c["style"]) or ("moves" if anim.is_live(c["style"], c["s"]["category"]) else None), extra_used)
-                try:                                  # the title and keywords go inside the video file too
-                    anim.embed_meta(os.path.join(folder, name), title, kw, meta.get("description") or title)
-                except Exception as e:
-                    self._log(f"Couldn't write the title and keywords into {name}: {e}")
-                rows.append((name, title, kw, info))
-                with open(os.path.join(folder, name.rsplit(".", 1)[0] + ".txt"), "w", encoding="utf-8") as fh:
-                    fh.write(title + "\n\n" + ", ".join(kw) + "\n")
-                with open(os.path.join(folder, "adobe_stock_videos.csv"), "w", newline="", encoding="utf-8") as fh:
-                    w = csv.writer(fh)                   # rewritten after every video, so stopping early keeps it complete
-                    w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])
-                    for nm, tt_, kws, _inf in rows:
-                        w.writerow([nm, tt_, ", ".join(kws), "8", ""])      # 8 = Graphic Resources
-                from vsg import sites as S_               # Shutterstock's footage CSV, ready before you upload
-                head = ["Filename", "Description", "Keywords", "Categories", "Editorial", "Mature Content"]
-                ss_rows = []
-                for nm, tt_, kws, inf in rows:
-                    cats = S_.ss_clean_categories(S_.ss_categories(inf))
-                    adult = any(k in ("xxx", "porn", "adult", "adult content", "18+") for k in kws)
-                    ss_rows.append([nm, S_.ss_description(tt_), ",".join(S_.ss_keywords(kws)), ",".join(cats), "No", "Yes" if adult else "No"])
-                S_.write_csv(os.path.join(folder, "shutterstock_videos.csv"), head, ss_rows)
             note = f" ({skipped} skipped: they don't move; pick a camera move or an extra like snow to include them)" if skipped else ""
             if rows:
                 note += f" · encoded with {enc_used}"
@@ -866,6 +861,116 @@ class SimpleMode:
                 self._progress(f"No videos made{note}", done=1, total=1)
         if self._run_bg(work, "Making videos…"):
             self.s_status.configure(text=f"Making video(s) of {len(kept)} design(s)… this takes a few minutes each.")
+
+    def _simple_overlays_run(self, opt, kinds, bgs):
+        """Overlay clips: each extra on its own, on each background chosen, in each shape, with CSVs like other videos."""
+        import csv
+        from vsg import anim
+        base = self.settings()["out"]
+        folder = os.path.join(base, "videos", datetime.datetime.now().strftime("%Y-%m-%d %H%M") + " overlays")
+        jobs_ = [(k, b, sh) for k in kinds for b in bgs for sh in opt.get("shapes", ["wide"])]
+
+        def work():
+            os.makedirs(folder, exist_ok=True)
+            rows = []
+            for i, (kind, bg, shape) in enumerate(jobs_):
+                if self.stop_flag.is_set():
+                    break
+                ext = "mov" if bg == "alpha" else "mp4"
+                tag = anim.SHAPE_TAG.get(shape, "") + ("_4k" if opt["size"] == "4k" else "_hd") + f"_{opt['fps']}fps"
+                seed = random.randrange(1, 10 ** 6)
+                name = f"{kind}_overlay_{bg}_{seed}{tag}.{ext}"
+                t_start = time.time()
+
+                def prog(_m, done=0, total=1, i=i, t_start=t_start, kind=kind):
+                    el = time.time() - t_start
+                    left = el / done * (total - done) if done > 3 else None
+                    eta = f" · about {_fmt_secs(left)} left" if left is not None else ""
+                    self.q.put((None, {"vstatus": f"🎞 Overlay {i + 1} of {len(jobs_)}: {kind} · frame {done} of {total}{eta}",
+                                       "done": i * 1000 + int(1000 * done / max(1, total)), "total": len(jobs_) * 1000}))
+                _p, enc = anim.make_overlay_video(kind, os.path.join(folder, name), seconds=opt["seconds"], fps=opt["fps"],
+                                                  size=opt["size"], shape=shape, bg=bg, quality=opt["quality"],
+                                                  encoder=opt["encoder"], seed=seed, progress=prog, stop=self.stop_flag.is_set)
+                title, kw = anim.overlay_meta(kind, bg, shape, opt["size"], opt["fps"])
+                if shape == "square":
+                    title += ", Square"
+                    kw = list(dict.fromkeys(kw + ["square", "square video"]))[:49]
+                try:
+                    anim.embed_meta(os.path.join(folder, name), title, kw, title)
+                except Exception as e:
+                    self._log(f"Couldn't write the title and keywords into {name}: {e}")
+                self._log(f"🎞 Saved {name} in {_fmt_secs(time.time() - t_start)} ({enc})")
+                rows.append((name, title, kw))
+                with open(os.path.join(folder, name.rsplit(".", 1)[0] + ".txt"), "w", encoding="utf-8") as fh:
+                    fh.write(title + "\n\n" + ", ".join(kw) + "\n")
+                with open(os.path.join(folder, "adobe_stock_videos.csv"), "w", newline="", encoding="utf-8") as fh:
+                    w = csv.writer(fh)
+                    w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])
+                    for nm, tt_, kws in rows:
+                        w.writerow([nm, tt_, ", ".join(kws), "8", ""])
+                from vsg import sites as S_
+                head = ["Filename", "Description", "Keywords", "Categories", "Editorial", "Mature Content"]
+                S_.write_csv(os.path.join(folder, "shutterstock_videos.csv"), head,
+                             [[nm, S_.ss_description(tt_), ",".join(S_.ss_keywords(kws)), "Backgrounds/Textures,Holidays", "No", "No"]
+                              for nm, tt_, kws in rows])
+            if rows:
+                self._progress(f"✔ {len(rows)} overlay clip(s) saved in {folder}", folder=folder, done=1, total=1)
+            else:
+                self._progress("No overlay clips made", done=1, total=1)
+        if self._run_bg(work, "Making overlay clips…"):
+            self.s_status.configure(text=f"Making {len(jobs_)} overlay clip(s)…")
+
+    def _simple_one_video(self, opt, c, s, meta, info, i, total_n, folder, shape, rows):
+        """One video of one design in one shape; adds its row to the CSVs. False when Auto skipped it."""
+        import csv
+        from vsg import anim
+        kept = range(total_n)
+        tag = anim.SHAPE_TAG.get(shape, "") + ("_4k" if opt["size"] == "4k" else "_hd") + f"_{opt['fps']}fps"
+        name = f"{c['style']}_{c['seed']}{tag}.{opt['fmt']}"
+        self._progress(f"🎞 Video {i + 1} of {total_n}: {meta.get('title', c['style'])[:60]}…")
+        t_start = time.time()
+
+        def prog(_m, done=0, total=1, i=i, t_start=t_start, title=meta.get("title", c["style"])[:50]):
+            el = time.time() - t_start
+            left = el / done * (total - done) if done > 3 else None
+            eta = f" · about {_fmt_secs(left)} left" if left is not None else ""
+            self.q.put((None, {"vstatus": f"🎞 Video {i + 1} of {len(kept)}: {title} · frame {done} of {total}{eta}",
+                               "done": i * 1000 + int(1000 * done / max(1, total)), "total": len(kept) * 1000}))
+        res = anim.make_video(s["category"], c["style"], c["seed"], s["W"], s["H"], s["mood"], c.get("season", s["season"]),
+                              s["params"], os.path.join(folder, name), seconds=opt["seconds"], fps=opt["fps"], size=opt["size"],
+                              motion=opt["motion"], fmt=opt["fmt"], quality=opt["quality"], encoder=opt["encoder"],
+                              glow=opt["glow"], dither=opt["dither"], action=opt.get("action", "auto"),
+                              extra=opt.get("extra", "auto"), progress=prog, stop=self.stop_flag.is_set,
+                              shape=shape)
+        if res is None:
+            return False
+        _path, camera, loops, enc_used, extra_used = res
+        self._log(f"🎞 Saved {name} in {_fmt_secs(time.time() - t_start)} ({'seamless loop' if loops else camera.replace('_', ' ')}, {enc_used})")
+        title, kw = anim.video_meta(meta, opt["size"], opt["fps"], loops, anim.LIVE.get(c["style"]) or ("moves" if anim.is_live(c["style"], c["s"]["category"]) else None), extra_used)
+        if shape != "wide":
+            title += ", Vertical" if shape == "vertical" else ", Square"
+            kw = list(dict.fromkeys(kw + (["vertical", "vertical video", "social media", "9:16"] if shape == "vertical" else ["square", "square video", "social media", "1:1"])))[:49]
+        try:                                  # the title and keywords go inside the video file too
+            anim.embed_meta(os.path.join(folder, name), title, kw, meta.get("description") or title)
+        except Exception as e:
+            self._log(f"Couldn't write the title and keywords into {name}: {e}")
+        rows.append((name, title, kw, info, enc_used))
+        with open(os.path.join(folder, name.rsplit(".", 1)[0] + ".txt"), "w", encoding="utf-8") as fh:
+            fh.write(title + "\n\n" + ", ".join(kw) + "\n")
+        with open(os.path.join(folder, "adobe_stock_videos.csv"), "w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)                   # rewritten after every video, so stopping early keeps it complete
+            w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])
+            for nm, tt_, kws, _inf, *_e in rows:
+                w.writerow([nm, tt_, ", ".join(kws), "8", ""])      # 8 = Graphic Resources
+        from vsg import sites as S_               # Shutterstock's footage CSV, ready before you upload
+        head = ["Filename", "Description", "Keywords", "Categories", "Editorial", "Mature Content"]
+        ss_rows = []
+        for nm, tt_, kws, inf, *_e in rows:
+            cats = S_.ss_clean_categories(S_.ss_categories(inf))
+            adult = any(k in ("xxx", "porn", "adult", "adult content", "18+") for k in kws)
+            ss_rows.append([nm, S_.ss_description(tt_), ",".join(S_.ss_keywords(kws)), ",".join(cats), "No", "Yes" if adult else "No"])
+        S_.write_csv(os.path.join(folder, "shutterstock_videos.csv"), head, ss_rows)
+        return True
 
     def _simple_import_picks(self):
         """Load a picks file exported from the phone swipe page: its ratings join the ratings here, and every 👍 design
@@ -982,6 +1087,105 @@ class SimpleMode:
         self._simple_meta_text()
         self._pf_fill()
         self._pf_ready_soon()
+        self._simple_motion_start(gen)
+
+    # ------------------------------------------------------------- moving preview
+    def _simple_motion_start(self, gen):
+        """Designs that move get a small looping preview of their video movement (and Auto extra) on the card, so the
+        movement can be judged before making a 4K video. V turns it off or on."""
+        self._s_motion = None
+        c = self.s_cur
+        if not c or not self.ui.get("motion_preview", True):
+            return
+        from vsg import anim
+        s = c["s"]
+        args = (s["category"], c["style"], c["seed"], s["W"], s["H"], s["mood"], c.get("season") or s["season"], s["params"])
+        jobs_ = anim.preview_jobs(*args)
+        if not jobs_:
+            if batch.CATEGORIES[s["category"]][0] != "pattern":
+                return
+
+            def tile():                                  # seamless patterns slide by one tile, as in their videos
+                try:
+                    frames = anim.preview_tile(*args)
+                except Exception as e:
+                    self.q.put((f"Motion preview failed: {e}", {}))
+                    return
+                if frames and gen == self.s_gen:
+                    self.q.put((None, {"smotion": (gen, frames)}))
+            threading.Thread(target=tile, daemon=True).start()
+            return
+
+        def work():
+            try:
+                from vsg import prefetch
+                pool = prefetch.pool()
+            except Exception:
+                pool = None
+            frames = []
+            try:
+                if pool is not None:
+                    futs = [pool.submit(anim.preview_frame, j) for j in jobs_]
+                    for f in futs:
+                        if gen != self.s_gen:
+                            for g in futs:
+                                g.cancel()
+                            return
+                        frames.append(f.result())
+                else:
+                    for j in jobs_:
+                        if gen != self.s_gen:
+                            return
+                        frames.append(anim.preview_frame(j))
+            except Exception as e:
+                self.q.put((f"Motion preview failed: {e}", {}))
+                return
+            self.q.put((None, {"smotion": (gen, frames)}))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _simple_motion_got(self, gen, frames):
+        if gen != self.s_gen or not frames or not self.ui.get("motion_preview", True):
+            return
+        import sys
+        cv = self.s_canvas
+        cw, ch = max(50, cv.winfo_width()), max(50, cv.winfo_height())
+        fit = sys.modules[type(self).__module__].fit_photo
+        photos = [fit(im, cw - 24, ch - 24) for im in frames]
+        self._s_motion = {"gen": gen, "photos": photos, "i": 0}
+        from vsg import anim
+        self._simple_motion_tick(int(1000 / anim.PREVIEW_FPS))
+
+    def _simple_motion_tick(self, ms):
+        m = getattr(self, "_s_motion", None)
+        if not m or m["gen"] != self.s_gen:
+            return
+        cv = self.s_canvas
+        cw, ch = max(50, cv.winfo_width()), max(50, cv.winfo_height())
+        ph = m["photos"][m["i"] % len(m["photos"])]
+        m["i"] += 1
+        cv.delete("motion")
+        cv.create_image(cw // 2, ch // 2, image=ph, tags="motion")
+        iw, ih = ph.width(), ph.height()
+        x, y = cw // 2 - iw // 2 + 10, ch // 2 + ih // 2 - 10
+        cv.create_rectangle(x, y - 22, x + 128, y, fill="#000000", outline="", stipple="gray50", tags="motion")
+        cv.create_text(x + 8, y - 11, text="▶ movement  (V)", anchor="w", fill="white", font=("Segoe UI", 9), tags="motion")
+        self.after(ms, lambda: self._simple_motion_tick(ms))
+
+    def _simple_motion_toggle(self):
+        on = not self.ui.get("motion_preview", True)
+        self.ui["motion_preview"] = on
+        try:
+            from vsg import jobs
+            jobs._save("ui.json", self.ui)
+        except Exception:
+            pass
+        if on:
+            self._simple_motion_start(self.s_gen)
+        else:
+            self._s_motion = None
+            self._simple_show()
+        self.s_status.configure(text="Movement preview on: designs that move play a short loop (V)" if on else
+                                "Movement preview off (V turns it back on)")
 
     def _simple_meta(self, c):
         return dict(c["meta"], **{k: v for k, v in (c.get("meta_override") or {}).items() if v})
