@@ -836,7 +836,7 @@ class SimpleMode:
                     continue
                 _path, camera, loops, enc_used, extra_used = res
                 self._log(f"🎞 Saved {name} in {_fmt_secs(time.time() - t_start)} ({'seamless loop' if loops else camera.replace('_', ' ')}, {enc_used})")
-                title, kw = anim.video_meta(meta, opt["size"], opt["fps"], loops, anim.LIVE.get(c["style"]), extra_used)
+                title, kw = anim.video_meta(meta, opt["size"], opt["fps"], loops, anim.LIVE.get(c["style"]) or ("moves" if anim.is_live(c["style"], c["s"]["category"]) else None), extra_used)
                 try:                                  # the title and keywords go inside the video file too
                     anim.embed_meta(os.path.join(folder, name), title, kw, meta.get("description") or title)
                 except Exception as e:

@@ -134,7 +134,7 @@ def is_live(style, category=None):
     from . import fx
     if category and style in fx.ONLY and fx.ONLY[style] != category:
         return False
-    return style in LIVE
+    return style in LIVE or style in fx.FX
 
 
 def draw(mod, style, seed, W, H, mood, season, params, tt, act=None, secs=10.0):
@@ -589,11 +589,3 @@ def video_meta(meta, size, fps, loops, live_desc=None, extra=None):
             kw.append(k)
     return title[:200], kw[:49]
 
-
-def _register_fx():
-    from . import fx
-    for st in fx.FX:
-        LIVE.setdefault(st, "lights, data and lines move")
-
-
-_register_fx()

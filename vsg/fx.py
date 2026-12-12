@@ -269,27 +269,140 @@ def fall(doc, layers, period=7.0):
             sh.path = sh.path.map(lambda x, y: (x + sway, y + dy))
 
 
+def _centre(doc, layers):
+    bbs = [b for shapes in _layers(doc, layers) for b in (_bbox(sh) for sh in shapes) if b]
+    if not bbs:
+        return doc.width / 2, doc.height / 2, max(doc.width, doc.height) / 2
+    x0, y0 = min(b[0] for b in bbs), min(b[1] for b in bbs)
+    x1, y1 = max(b[2] for b in bbs), max(b[3] for b in bbs)
+    return (x0 + x1) / 2, (y0 + y1) / 2, max(x1 - x0, y1 - y0) / 2 or 1
+
+
+def wave(doc, layers, mode="x", bands=1, period=3.5, amount=0.6, dim=0.35, sharp=3, center=None, reverse=False):
+    """Bands of light travel through the shapes: across (x), up or down (y), out from the centre (radial) or round it
+    (angular: lights chasing round a ring). Shapes between the bands dim a little, so the light reads clearly."""
+    t = _A.t()
+    bg = doc.background or "#000000"
+    cx, cy, R = _centre(doc, layers) if center is None else (center[0] * doc.width, center[1] * doc.height,
+                                                             max(doc.width, doc.height) / 2)
+    k = _A.per_loop(period)
+    for shapes in _layers(doc, layers):
+        for sh in shapes:
+            b = _bbox(sh)
+            if not b:
+                continue
+            x, y = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+            if mode == "x":
+                q = x / doc.width
+            elif mode == "y":
+                q = 1 - y / doc.height                 # upwards
+            elif mode == "radial":
+                q = math.hypot(x - cx, y - cy) / R
+            else:
+                q = (math.atan2(y - cy, x - cx) / math.tau) % 1.0
+            if reverse:
+                q = -q
+            g = (0.5 + 0.5 * math.sin(math.tau * (k * t - bands * q))) ** sharp
+            _recolor(sh, lambda c: mix(mix(bg, c, 1 - dim * (1 - g)), "#FFFFFF", amount * g))
+
+
+def blink(doc, layers, times=2, period=5.0):
+    """Eyes blink: the shapes squash flat for a moment, a couple of times per loop."""
+    t = _A.t()
+    k = _A.per_loop(period)
+    u = (k * t) % 1.0
+    for j in range(times):
+        at = 0.3 + 0.12 * j
+        d = abs(u - at)
+        if d < 0.025:
+            f = 0.08 + 0.92 * (d / 0.025)
+            for shapes in _layers(doc, layers):
+                for sh in shapes:
+                    b = _bbox(sh)
+                    if b:
+                        my = (b[1] + b[3]) / 2
+                        sh.path = sh.path.map(lambda x, y: (x, my + (y - my) * f))
+
+
+def bob(doc, layers, amp=0.012, period=3.0):
+    """Floating things bob gently up and down, each at its own moment."""
+    t = _A.t()
+    A = doc.height * amp
+    for shapes in _layers(doc, layers):
+        groups = {}
+        for i, sh in enumerate(shapes):                 # shapes of one icon sit together: group them by position
+            b = _bbox(sh)
+            if b:
+                key = (round((b[0] + b[2]) / 2 / (doc.width * 0.06)), round((b[1] + b[3]) / 2 / (doc.height * 0.06)))
+                groups.setdefault(key, []).append(sh)
+        for key, shs in groups.items():
+            h = _hash(*key)
+            dy = A * math.sin(math.tau * (_A.per_loop(period * (0.8 + 0.4 * (h % 100) / 100)) * t + (h >> 8) % 97 / 97))
+            for sh in shs:
+                sh.path = sh.path.map(lambda x, y: (x, y + dy))
+
+
+def float_up(doc, layers, period=9.0):
+    """Sparkles rise slowly and come back round from the bottom."""
+    t = _A.t()
+    H = doc.height
+    for shapes in _layers(doc, layers):
+        for i, sh in enumerate(shapes):
+            b = _bbox(sh)
+            if not b:
+                continue
+            h = _hash(i, 53)
+            k = _A.per_loop(period * (0.7 + 0.6 * (h % 100) / 100))
+            y0 = (b[1] + b[3]) / 2
+            y1 = ((y0 / H) - k * t) % 1.0 * H
+            dy = y1 - y0
+            sh.path = sh.path.map(lambda x, y: (x, y + dy))
+
+
 # --------------------------------------------------------------------------------------------- recipes by style
+# A style's recipe is a list of effects, or a dict of named variants (calm first, lively last): a video picks one per
+# design (or Calm / Lively from the Videos dialog), so two videos of the same style don't move the same way.
 FX = {
-    "circuit": [(pulses, ["Circuit"], dict(share=0.35))],
-    "glow_circuits": [(pulses, ["Traces"], dict(share=0.7)), (twinkle, ["Sparkles"], dict(share=0.6))],
-    "network": [(pulses, ["Links"], dict(share=0.14, size=1.2)), (twinkle, ["Nodes"], dict(share=0.35))],
-    "securenet": [(pulses, ["Links"], dict(share=0.35, size=1.2)), (twinkle, ["Nodes"], dict(share=0.3)), (radial, ["Icons"], {})],
-    "fiber": [(pulses, ["Strands"], dict(share=0.45, period=2.5)), (twinkle, ["Tips"], dict(share=0.5, period=1.8))],
-    "flow_streams": [(ripple, ["Streams", "Dots"], dict(amp=0.015)), (twinkle, ["Sparkles"], dict(share=0.6))],
-    "datawave": [(ripple, ["Lines"], dict(amp=0.02, wavelength=0.6))],
-    "line_waves": [(ripple, ["Lines"], dict(amp=0.02, wavelength=0.6))],
-    "wavegrid": [(ripple, ["Grid"], dict(amp=0.018, wavelength=0.35))],
-    "particle_mesh": [(ripple, ["Particles"], dict(amp=0.02, wavelength=0.4))],
-    "dot_torus": [(rotate, ["Torus"], dict(period=24.0))],
-    "swirl_arcs": [(rotate, ["Arcs", "Tips"], dict(period=22.0, center_layer="Glow")), (twinkle, ["Tips"], dict(share=0.3))],
-    "dot_helix": [(sweep, ["Helix"], dict(period=4.0)), (twinkle, ["Sparkles"], dict(share=0.6))],
-    "hud_rings": [(rotate, ["Dial"], dict(period=20.0)), (sweep, ["Streaks"], dict(period=3.0)), (twinkle, ["Sparkles"], dict(share=0.6))],
-    "server_aisle": [(twinkle, ["Lights"], dict(share=0.65, period=1.2, amount=0.7, sharp=2))],
+    "circuit": {"pulses": [(pulses, ["Circuit"], dict(share=0.35))],
+                "shockwave": [(wave, ["Circuit"], dict(mode="radial", bands=1.5, period=3.0))],
+                "both": [(pulses, ["Circuit"], dict(share=0.3)), (wave, ["Circuit"], dict(mode="x", bands=1, amount=0.35, dim=0.2))]},
+    "glow_circuits": {"pulses": [(pulses, ["Traces"], dict(share=0.7)), (twinkle, ["Sparkles"], dict(share=0.6))],
+                      "surge": [(wave, ["Traces", "Pads"], dict(mode="x", bands=1.2, period=2.5, reverse=True)), (float_up, ["Sparkles"], {})]},
+    "network": {"pulses": [(pulses, ["Links"], dict(share=0.14, size=1.2)), (twinkle, ["Nodes"], dict(share=0.35))],
+                "shockwave": [(wave, ["Links", "Nodes"], dict(mode="radial", bands=1.2, period=3.5, dim=0.45))]},
+    "securenet": {"pulses": [(pulses, ["Links"], dict(share=0.35, size=1.2)), (twinkle, ["Nodes"], dict(share=0.3)), (radial, ["Icons"], {})],
+                  "shockwave": [(wave, ["Links", "Nodes", "Icons"], dict(mode="radial", bands=1.2, period=3.5, dim=0.45))]},
+    "fiber": {"pulses": [(pulses, ["Strands"], dict(share=0.45, period=2.5)), (twinkle, ["Tips"], dict(share=0.5, period=1.8))],
+              "surge": [(wave, ["Strands", "Tips"], dict(mode="radial", bands=2, period=2.0, dim=0.4))]},
+    "flow_streams": {"ripple": [(ripple, ["Streams", "Dots"], dict(amp=0.015)), (twinkle, ["Sparkles"], dict(share=0.6))],
+                     "glow": [(ripple, ["Streams", "Dots"], dict(amp=0.012)), (wave, ["Streams", "Dots"], dict(mode="x", bands=1.5, period=3.0, dim=0.3)),
+                              (float_up, ["Sparkles"], {})]},
+    "datawave": {"ripple": [(ripple, ["Lines"], dict(amp=0.02, wavelength=0.6))],
+                 "glow": [(ripple, ["Lines"], dict(amp=0.016, wavelength=0.6)), (wave, ["Lines"], dict(mode="y", bands=1, amount=0.25, dim=0.15))]},
+    "line_waves": {"ripple": [(ripple, ["Lines"], dict(amp=0.02, wavelength=0.6))],
+                   "glow": [(ripple, ["Lines"], dict(amp=0.016, wavelength=0.6)), (wave, ["Lines"], dict(mode="y", bands=1, amount=0.25, dim=0.15))]},
+    "wavegrid": {"ripple": [(ripple, ["Grid"], dict(amp=0.018, wavelength=0.35))],
+                 "glow": [(ripple, ["Grid"], dict(amp=0.014, wavelength=0.35)), (wave, ["Grid"], dict(mode="x", bands=2, period=3.0, dim=0.4))]},
+    "particle_mesh": {"ripple": [(ripple, ["Particles"], dict(amp=0.02, wavelength=0.4))],
+                      "glow": [(ripple, ["Particles"], dict(amp=0.016, wavelength=0.4)), (wave, ["Particles"], dict(mode="x", bands=1.5, period=3.0, dim=0.45))]},
+    "dot_torus": {"turn": [(rotate, ["Torus"], dict(period=24.0))],
+                  "chase": [(wave, ["Torus"], dict(mode="angular", bands=3, period=3.0, dim=0.55, sharp=4))],
+                  "pulse": [(wave, ["Torus"], dict(mode="radial", bands=2, period=2.0, dim=0.5, sharp=4, reverse=True))]},
+    "swirl_arcs": {"turn": [(rotate, ["Arcs", "Tips"], dict(period=22.0, center_layer="Glow")), (twinkle, ["Tips"], dict(share=0.3))],
+                   "chase": [(wave, ["Arcs", "Tips"], dict(mode="angular", bands=2, period=3.0, dim=0.45))]},
+    "dot_helix": {"sweep": [(sweep, ["Helix"], dict(period=4.0)), (twinkle, ["Sparkles"], dict(share=0.6))],
+                  "chase": [(wave, ["Helix"], dict(mode="x", bands=4, period=2.5, dim=0.5, sharp=4)), (float_up, ["Sparkles"], {})]},
+    "hud_rings": {"turn": [(rotate, ["Dial"], dict(period=20.0)), (sweep, ["Streaks"], dict(period=3.0)), (twinkle, ["Sparkles"], dict(share=0.6))],
+                  "scan": [(rotate, ["Dial"], dict(period=30.0, direction=-1)), (wave, ["Dial", "Lines"], dict(mode="angular", bands=1, period=2.5, dim=0.35))]},
+    "server_aisle": {"blink": [(twinkle, ["Lights"], dict(share=0.65, period=1.2, amount=0.7, sharp=2))],
+                     "chase": [(wave, ["Lights"], dict(mode="radial", bands=3, period=2.0, dim=0.6, sharp=4, reverse=True))]},
     "signal": [(radial, ["Waves"], dict(period=2.0)), (twinkle, ["Particles"], dict(share=0.6))],
-    "globe": [(pulses, ["Arcs"], dict(share=1.0, size=1.3)), (twinkle, ["Nodes", "Particles"], dict(share=0.5))],
-    "glow_globe": [(pulses, ["Lines"], dict(share=0.8)), (twinkle, ["Sparkles"], dict(share=0.6))],
-    "pixels": [(twinkle, ["Pixels"], dict(share=0.3, period=2.0, amount=0.5, sharp=6))],
+    "globe": {"pulses": [(pulses, ["Arcs"], dict(share=1.0, size=1.3)), (twinkle, ["Nodes", "Particles"], dict(share=0.5))],
+              "scan": [(wave, ["Grid", "Arcs", "Nodes"], dict(mode="x", bands=1, period=3.0, dim=0.4))]},
+    "glow_globe": {"pulses": [(pulses, ["Lines"], dict(share=0.8)), (twinkle, ["Sparkles"], dict(share=0.6))],
+                   "inflow": [(wave, ["Lines"], dict(mode="radial", bands=2, period=2.5, dim=0.45)), (wave, ["Lands"], dict(mode="x", bands=1, amount=0.3, dim=0.2))]},
+    "pixels": {"twinkle": [(twinkle, ["Pixels"], dict(share=0.3, period=2.0, amount=0.5, sharp=6))],
+               "sweep": [(wave, ["Pixels"], dict(mode="x", bands=1.5, period=3.0, amount=0.45, dim=0.35))]},
     "code": [(reveal, ["Back Code", "Code"], dict(mode="y", start=0.02, end=0.72))],
     "laptop_code": [(reveal, ["Code"], dict(mode="y", start=0.02, end=0.72)), (twinkle, ["Keys"], dict(share=0.15, period=1.0, sharp=8))],
     "cloud": [(pulses, ["Lines"], dict(share=1.0, period=1.8, size=1.4)), (twinkle, ["Particles"], dict(share=0.6))],
@@ -297,13 +410,21 @@ FX = {
     "chart_3d": [(reveal, ["Bars"], dict(mode="x", grow=True, after=["Trend"]))],
     "trading_app": [(reveal, ["Chart", "Volume"], dict(mode="x")), (twinkle, ["Book"], dict(share=0.35, period=1.2, amount=0.4))],
     "candles": [(reveal, ["Wicks", "Candles", "Price"], dict(mode="x", after=["Trend", "RSI"]))],
-    "ticker_board": [(twinkle, ["Tiles"], dict(share=0.3, period=1.6, amount=0.45, sharp=6))],
-    "heatmap": [(twinkle, ["Design"], dict(share=0.25, period=1.8, amount=0.35, sharp=6))],
-    "blockchain": [(pulses, ["Links"], dict(share=1.0, size=1.5, period=2.2)), (twinkle, ["Blocks"], dict(share=0.4, amount=0.45))],
-    "blockchain_iso": [(twinkle, ["Blocks"], dict(share=0.35, amount=0.35, period=2.0))],
-    "digital_chain": [(shine, ["Chain"], {}), (twinkle, ["Mesh nodes"], dict(share=0.5))],
+    "ticker_board": {"flash": [(twinkle, ["Tiles"], dict(share=0.3, period=1.6, amount=0.45, sharp=6))],
+                     "rows": [(wave, ["Tiles"], dict(mode="y", bands=1, period=2.5, amount=0.35, dim=0.25, reverse=True))]},
+    "heatmap": {"flash": [(twinkle, ["Design"], dict(share=0.25, period=1.8, amount=0.35, sharp=6))],
+                "sweep": [(wave, ["Design"], dict(mode="x", bands=1, period=3.0, amount=0.3, dim=0.2))]},
+    "blockchain": {"pulses": [(pulses, ["Links"], dict(share=1.0, size=1.5, period=2.2)), (twinkle, ["Blocks"], dict(share=0.4, amount=0.45))],
+                   "shockwave": [(wave, ["Links", "Blocks"], dict(mode="radial", bands=1.5, period=3.0, dim=0.4, amount=0.45))]},
+    "blockchain_iso": {"flash": [(twinkle, ["Blocks"], dict(share=0.35, amount=0.35, period=2.0))],
+                       "chain": [(wave, ["Blocks"], dict(mode="angular", bands=1, period=3.0, amount=0.4, dim=0.25))]},
+    "digital_chain": {"shine": [(shine, ["Chain"], {}), (twinkle, ["Mesh nodes"], dict(share=0.5))],
+                      "flow": [(wave, ["Chain"], dict(mode="x", bands=2, period=2.5, dim=0.4)), (twinkle, ["Mesh nodes"], dict(share=0.5))]},
     "crypto_coin": [(shine, ["Coin"], dict(amount=0.32))],
     "crypto_3d": [(shine, ["Coins"], dict(amount=0.35)), (pulses, ["Circuit"], dict(share=0.4))],
+    "crypto_coins": [(shine, ["Coins"], dict(amount=0.35)), (twinkle, ["Glow"], dict(share=1.0, amount=0.3, sharp=2))],
+    "gold_bars": [(shine, ["Gold", "Coins"], dict(amount=0.4))],
+    "bank_building": [(shine, ["Coins"], dict(amount=0.4)), (bob, ["Coins"], dict(amp=0.006))],
     "money_rain": [(fall, ["Money", "Coins"], {})],
     "growth_arrow": [(reveal, ["Bars"], dict(mode="x", grow=True, after=["Arrow"]))],
     "market_crash": [(reveal, ["Bars"], dict(mode="x", grow=True, after=["Arrow"]))],
@@ -311,14 +432,28 @@ FX = {
     "coins": [(reveal, ["Coins"], dict(mode="x", grow=True, after=["Arrow"]))],
     "exchange": [(rotate, ["Arrows"], dict(period=6.0))],
     "pos_terminal": [(radial, ["Waves"], dict(period=1.6))],
-    "shield": [(pulses, ["Circuit"], dict(share=0.3)), (radial, ["Rings"], dict(period=2.5))],
+    "fintech_dashboard": [(reveal, ["Charts"], dict(mode="x")), (twinkle, ["KPI"], dict(share=0.5, amount=0.3, period=2.0))],
+    "phone_wallet": [(reveal, ["UI"], dict(mode="y", start=0.03, end=0.5)), (shine, ["Coins"], dict(amount=0.4)), (bob, ["Coins"], dict(amp=0.008))],
+    "chip": {"pulses": [(pulses, ["Circuit"], dict(share=0.4))],
+             "shockwave": [(wave, ["Circuit", "Pins"], dict(mode="radial", bands=1.5, period=2.5, dim=0.4, reverse=True))]},
+    "iso_pillars": [(wave, ["Isometric scene"], dict(mode="y", bands=1, period=3.0, amount=0.3, dim=0.15))],
+    "cloud_datacenter": [(twinkle, ["Isometric scene"], dict(share=0.08, period=1.0, amount=0.5, sharp=6))],
+    "ai_trading_iso": [(wave, ["Isometric scene"], dict(mode="y", bands=1, period=3.0, amount=0.25, dim=0.1)), (float_up, ["Sparks"], {})],
+    "robot": [(blink, ["Eyes"], {}), (radial, ["Rings"], dict(period=2.5))],
+    "hands_tech": [(bob, ["Floating"], {})],
+    "hands_security": [(bob, ["Floating"], {})],
+    "hands_finance": [(bob, ["Floating"], {})],
+    "shield": {"pulses": [(pulses, ["Circuit"], dict(share=0.3)), (radial, ["Rings"], dict(period=2.5))],
+               "scan": [(wave, ["Circuit"], dict(mode="radial", bands=1.5, period=3.0, dim=0.4, reverse=True)), (wave, ["Ticks"], dict(mode="angular", bands=1, period=2.0))]},
     "alert_windows": [(reveal, ["Windows"], dict(mode="x", start=0.05, end=0.45)), (twinkle, ["Code"], dict(share=0.08, period=1.0, sharp=6))],
-    "binary_shape": [(sweep, ["Code"], dict(period=3.5, width=0.08, amount=0.5)), (twinkle, ["Shape"], dict(share=0.3, period=1.5))],
+    "binary_shape": {"sweep": [(sweep, ["Code"], dict(period=3.5, width=0.08, amount=0.5)), (twinkle, ["Shape"], dict(share=0.3, period=1.5))],
+                     "scan": [(wave, ["Code"], dict(mode="y", bands=2, period=3.0, amount=0.4, dim=0.35, reverse=True)), (twinkle, ["Shape"], dict(share=0.3))]},
 }
 
 
 # style names used by more than one category: the recipe is for this one only
 ONLY = {"circuit": "Tech & digital", "globe": "Tech & digital", "growth": "Finance & business", "pixels": "Tech & digital"}
+# (chip is shared by Tech & digital and AI & futuristic: both are circuit-board chips, so the recipe fits both)
 _MODULE = {"Tech & digital": "vsg.tech", "Finance & business": "vsg.finance"}
 
 
@@ -328,6 +463,9 @@ def apply(style, doc, module=None):
         return doc
     if style in ONLY and module and _MODULE.get(ONLY[style]) and not module.startswith(_MODULE[ONLY[style]]):
         return doc
-    for fn, layers, kw in FX[style]:
+    recipe = FX[style]
+    if isinstance(recipe, dict):
+        recipe = recipe[_A.variant(list(recipe))]
+    for fn, layers, kw in recipe:
         fn(doc, layers, **kw)
     return doc
