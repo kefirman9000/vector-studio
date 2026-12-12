@@ -73,7 +73,7 @@ def draw(doc, t, W, H, cell, seed, color_at, bg, chars="01", put=None, layer="Ra
                     low = max(0.0, (y / H - 0.72) / 0.28)        # the stream fades as it nears the bottom
                     b = dim * (f ** 1.5) * (1.0 - 0.75 * low)
                     hc = _h(seed, depth, i, j)
-                            swaps = _A.per_loop(1.5 + (hc % 9) * 0.4)     # a cell's character changes every 1.5-5 s
+                    swaps = _A.per_loop(1.5 + (hc % 9) * 0.4)     # a cell's character changes every 1.5-5 s
                     ci = _h(hc, int(t * swaps + (hc >> 8) % 97 / 97.0) % swaps)
                     ch = chars[ci % len(chars)]
                     base = color_at(x, y)
