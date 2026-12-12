@@ -135,7 +135,9 @@ def is_live(style, category=None):
     from . import fx
     if category and style in fx.ONLY and fx.ONLY[style] != category:
         return False
-    return style in LIVE or style in fx.FX
+    if category:
+        return style in LIVE or fx.recipe_for(style, category) is not None
+    return style in LIVE or style in fx.FX or any(style in r for r in fx.FX_CAT.values())
 
 
 def draw(mod, style, seed, W, H, mood, season, params, tt, act=None, secs=10.0):

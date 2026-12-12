@@ -32,8 +32,66 @@ def _hash(*a):
 
 
 def _layers(doc, names):
+    """The shapes of these layers, leaving out any that fill the whole frame (a background inside a 'Design' layer
+    must not turn, bob or flash with the rest)."""
     want = set(names)
-    return [shapes for n, shapes in doc.layers if n in want]
+    full = doc.width * doc.height * 0.92
+    out = []
+    for n, shapes in doc.layers:
+        if n in want:
+            keep = []
+            for sh in shapes:
+                b = _bbox(sh)
+                if b and (b[2] - b[0]) * (b[3] - b[1]) >= full:
+                    continue
+                keep.append(sh)
+            out.append(keep)
+    return out
+
+
+def _groups(doc, layers, join=0.004):
+    """Shapes that touch or overlap form one object (an icon, a heart with its shine, a note head and stem), so they
+    move together. Returns [(shapes, bbox)], leaving out objects bigger than half the frame (those stay still)."""
+    items = [(sh, _bbox(sh)) for shapes in _layers(doc, layers) for sh in shapes]
+    items = [(sh, b) for sh, b in items if b]
+    n = len(items)
+    parent = list(range(n))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    pad = min(doc.width, doc.height) * join
+    cell = max(doc.width, doc.height) / 24
+    grid = {}
+    for i, (_, b) in enumerate(items):
+        for gx in range(int((b[0] - pad) // cell), int((b[2] + pad) // cell) + 1):
+            for gy in range(int((b[1] - pad) // cell), int((b[3] + pad) // cell) + 1):
+                grid.setdefault((gx, gy), []).append(i)
+    for idx in grid.values():
+        if len(idx) > 400:                      # a crowded cell (a background texture): don't join it all up
+            continue
+        for a_ in range(len(idx)):
+            i = idx[a_]
+            bi = items[i][1]
+            for j in idx[a_ + 1:]:
+                bj = items[j][1]
+                if bi[0] - pad <= bj[2] and bj[0] - pad <= bi[2] and bi[1] - pad <= bj[3] and bj[1] - pad <= bi[3]:
+                    ri, rj = find(i), find(j)
+                    if ri != rj:
+                        parent[ri] = rj
+    out = {}
+    for i, (sh, b) in enumerate(items):
+        out.setdefault(find(i), []).append((sh, b))
+    res = []
+    half = doc.width * doc.height * 0.5
+    for members in out.values():
+        x0 = min(b[0] for _, b in members); y0 = min(b[1] for _, b in members)
+        x1 = max(b[2] for _, b in members); y1 = max(b[3] for _, b in members)
+        if (x1 - x0) * (y1 - y0) < half:
+            res.append(([sh for sh, _ in members], (x0, y0, x1, y1)))
+    return res
 
 
 def _bbox(sh):
@@ -325,37 +383,94 @@ def blink(doc, layers, times=2, period=5.0):
 
 
 def bob(doc, layers, amp=0.012, period=3.0):
-    """Floating things bob gently up and down, each at its own moment."""
+    """Floating things bob gently up and down, each object at its own moment (a whole object moves together)."""
     t = _A.t()
     A = doc.height * amp
+    for shs, b in _groups(doc, layers):
+        h = _hash(int(b[0]), int(b[1]))
+        dy = A * math.sin(math.tau * (_A.per_loop(period * (0.8 + 0.4 * (h % 100) / 100)) * t + (h >> 8) % 97 / 97))
+        for sh in shs:
+            sh.path = sh.path.map(lambda x, y: (x, y + dy))
+
+
+def spin(doc, layers, period=8.0, grouped=True, share=1.0):
+    """Each object turns round its own centre, one way (half of them clockwise): confetti, stars, daisies, snowflakes."""
+    t = _A.t()
+    if grouped:
+        objs = _groups(doc, layers)
+    else:
+        objs = [([sh], b) for shapes in _layers(doc, layers) for sh in shapes for b in (_bbox(sh),) if b]
+    for shs, b in objs:
+        h = _hash(int(b[0] * 7), int(b[1] * 3))
+        if (h % 1000) / 1000 >= share:
+            continue
+        cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+        k = _A.per_loop(period * (0.7 + 0.6 * ((h >> 10) % 100) / 100))
+        a = math.tau * (k * t + (h >> 4) % 97 / 97) * (1 if (h >> 2) % 2 else -1)
+        ca, sa = math.cos(a), math.sin(a)
+        for sh in shs:
+            sh.path = sh.path.map(lambda x, y: (cx + (x - cx) * ca - (y - cy) * sa, cy + (x - cx) * sa + (y - cy) * ca))
+
+
+def beat(doc, layers, amount=0.08, period=1.4, together=False):
+    """Hearts beat: each grows a little twice in quick succession (lub-dub), then rests."""
+    t = _A.t()
+    for shs, b in _groups(doc, layers):
+        h = 0 if together else _hash(int(b[0]), int(b[1]))
+        u = (_A.per_loop(period) * t + (h % 97) / 97) % 1.0
+        g = math.exp(-((u - 0.12) / 0.045) ** 2) + 0.6 * math.exp(-((u - 0.3) / 0.045) ** 2)
+        f = 1 + amount * g
+        if f < 1.002:
+            continue
+        cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+        for sh in shs:
+            sh.path = sh.path.map(lambda x, y: (cx + (x - cx) * f, cy + (y - cy) * f))
+
+
+def drift(doc, layers, period=24.0, direction=1, depth=True):
+    """Objects drift sideways one way and come back round from the other edge (bokeh, clouds). Bigger ones drift
+    faster, so they seem nearer."""
+    t = _A.t()
+    W = doc.width
+    objs = _groups(doc, layers)
+    if not objs:
+        return
+    big = max(b[2] - b[0] for _, b in objs) or 1
+    for shs, b in objs:
+        w = b[2] - b[0]
+        m = w + W * 0.02
+        laps = max(1, round(_A.per_loop(period) * (1 + (w / big if depth else 0))))
+        x0 = (b[0] + b[2]) / 2
+        span = W + 2 * m
+        x1 = ((x0 + m) / span + direction * laps * t) % 1.0 * span - m
+        dx = x1 - x0
+        for sh in shs:
+            sh.path = sh.path.map(lambda x, y: (x + dx, y))
+
+
+def glow(doc, layers, amount=0.35, period=3.0, dim=0.25):
+    """The whole layer swells brighter and settles, together (neon shapes breathing)."""
+    t = _A.t()
+    bg = doc.background or "#000000"
+    g = 0.5 + 0.5 * math.sin(math.tau * _A.per_loop(period) * t)
     for shapes in _layers(doc, layers):
-        groups = {}
-        for i, sh in enumerate(shapes):                 # shapes of one icon sit together: group them by position
-            b = _bbox(sh)
-            if b:
-                key = (round((b[0] + b[2]) / 2 / (doc.width * 0.06)), round((b[1] + b[3]) / 2 / (doc.height * 0.06)))
-                groups.setdefault(key, []).append(sh)
-        for key, shs in groups.items():
-            h = _hash(*key)
-            dy = A * math.sin(math.tau * (_A.per_loop(period * (0.8 + 0.4 * (h % 100) / 100)) * t + (h >> 8) % 97 / 97))
-            for sh in shs:
-                sh.path = sh.path.map(lambda x, y: (x, y + dy))
+        for sh in shapes:
+            _recolor(sh, lambda c: mix(mix(bg, c, 1 - dim * (1 - g)), "#FFFFFF", amount * g * g))
 
 
 def float_up(doc, layers, period=9.0):
-    """Sparkles rise slowly and come back round from the bottom."""
+    """Things rise slowly and come back round from the bottom (whole objects: a note keeps its stem)."""
     t = _A.t()
     H = doc.height
-    for shapes in _layers(doc, layers):
-        for i, sh in enumerate(shapes):
-            b = _bbox(sh)
-            if not b:
-                continue
-            h = _hash(i, 53)
-            k = _A.per_loop(period * (0.7 + 0.6 * (h % 100) / 100))
-            y0 = (b[1] + b[3]) / 2
-            y1 = ((y0 / H) - k * t) % 1.0 * H
-            dy = y1 - y0
+    for shs, b in _groups(doc, layers, join=0.0):
+        h = _hash(int(b[0] * 5), int(b[1] * 3), 53)
+        k = _A.per_loop(period * (0.7 + 0.6 * (h % 100) / 100))
+        m = (b[3] - b[1]) / 2 + H * 0.01
+        span = H + 2 * m
+        y0 = (b[1] + b[3]) / 2
+        y1 = ((y0 + m) / span - k * t) % 1.0 * span - m
+        dy = y1 - y0
+        for sh in shs:
             sh.path = sh.path.map(lambda x, y: (x, y + dy))
 
 
@@ -452,16 +567,158 @@ FX = {
 
 
 # style names used by more than one category: the recipe is for this one only
+# Recipes for styles outside tech and finance, by category (several categories share style names: a seamless pattern
+# called "waves" must not pick up the background's movement).
+D = ["Design"]
+FX_CAT = {
+    "Abstract backgrounds": {
+        "waves": {"ripple": [(ripple, ["Wave 1", "Wave 2", "Wave 3", "Wave 4"], dict(amp=0.014, wavelength=0.7, period=5.0))]},
+        "bokeh": {"drift": [(drift, ["Circles"], dict(period=30.0)), (twinkle, ["Circles"], dict(share=0.3, amount=0.25, sharp=2))],
+                  "rise": [(float_up, ["Circles"], dict(period=14.0)), (twinkle, ["Circles"], dict(share=0.3, amount=0.25, sharp=2))]},
+        "confetti": [(fall, ["Confetti"], dict(period=9.0)), (spin, ["Confetti"], dict(grouped=False, period=3.0)),
+                     (ripple, ["Streamers"], dict(amp=0.01, wavelength=0.5))],
+        "memphis": {"spin": [(spin, ["Confetti"], dict(period=10.0))], "float": [(bob, ["Confetti"], dict(amp=0.01))]},
+        "blobs": [(bob, ["Blobs"], dict(amp=0.008, period=5.0)), (twinkle, ["Accents"], dict(share=0.4, amount=0.4))],
+        "arcs": {"chase": [(wave, ["Arcs"], dict(mode="angular", bands=1, period=4.0, amount=0.35, dim=0.25))],
+                 "pulse": [(wave, ["Arcs"], dict(mode="radial", bands=1, period=3.0, amount=0.35, dim=0.25, reverse=True))]},
+        "topo": [(wave, ["Contours"], dict(mode="radial", bands=2, period=4.0, amount=0.4, dim=0.3))],
+        "lowpoly": {"shimmer": [(twinkle, ["Facets"], dict(share=0.25, amount=0.18, sharp=3, period=3.0))],
+                    "sweep": [(wave, ["Facets"], dict(mode="x", bands=1, period=4.0, amount=0.2, dim=0.1))]},
+        "stripes": [(wave, ["Stripes"], dict(mode="x", bands=1, period=4.0, amount=0.25, dim=0.12))],
+    },
+    "Modern abstract backgrounds": {
+        "fluid_waves": [(ripple, D, dict(amp=0.01, wavelength=0.7, period=5.0))],
+        "flow_lines": {"ripple": [(ripple, D, dict(amp=0.012, wavelength=0.6))],
+                       "glow": [(ripple, D, dict(amp=0.01, wavelength=0.6)), (wave, D, dict(mode="x", bands=1, amount=0.25, dim=0.15))]},
+        "grid_warp": [(ripple, D, dict(amp=0.012, wavelength=0.5))],
+        "aurora": [(ripple, D, dict(amp=0.012, wavelength=0.8, period=6.0)), (wave, D, dict(mode="x", bands=1, period=5.0, amount=0.22, dim=0.05))],
+        "hex_tech": {"twinkle": [(twinkle, D, dict(share=0.15, amount=0.4, sharp=5))],
+                     "pulse": [(wave, D, dict(mode="radial", bands=1.5, period=3.0, amount=0.4, dim=0.3))]},
+        "voronoi_cells": {"twinkle": [(twinkle, D, dict(share=0.2, amount=0.25, sharp=3))],
+                          "pulse": [(wave, D, dict(mode="radial", bands=1, period=4.0, amount=0.25, dim=0.15))]},
+        "liquid_blobs": [(bob, D, dict(amp=0.01, period=5.0))],
+        "pills": [(bob, D, dict(amp=0.012, period=4.0))],
+        "boho_shapes": [(bob, D, dict(amp=0.008, period=5.0))],
+        "neon_shapes": {"breathe": [(glow, D, dict(amount=0.3, period=3.0))],
+                        "spin": [(spin, D, dict(period=14.0)), (glow, D, dict(amount=0.2, period=3.0))]},
+        "spiral_swirl": [(rotate, D, dict(period=30.0))],
+        "tunnel": {"turn": [(rotate, D, dict(period=30.0))],
+                   "pulse": [(wave, D, dict(mode="radial", bands=2, period=2.5, amount=0.3, dim=0.25, reverse=True))]},
+        "wire_shape": [(rotate, D, dict(period=36.0))],
+        "glass": [(shine, D, dict(amount=0.25, period=5.0))],
+    },
+    "Medical & science": {
+        "dna": {"sweep": [(sweep, ["Rungs", "Beads"], dict(period=4.0)), (float_up, ["Particles"], {})],
+                "chase": [(wave, ["Rungs", "Beads", "Strands"], dict(mode="x", bands=3, period=3.0, dim=0.35)), (float_up, ["Particles"], {})]},
+        "molecules": [(bob, ["Rings"], dict(amp=0.01, period=4.0))],
+        "cells": [(bob, ["Cells", "Nuclei", "Organelles"], dict(amp=0.008, period=5.0))],
+        "lab": [(shine, ["Glass"], dict(amount=0.3))],
+    },
+    "World maps": {
+        "dotmap": {"sweep": [(wave, ["Map"], dict(mode="x", bands=1, period=4.0, amount=0.4, dim=0.25))],
+                   "twinkle": [(twinkle, ["Map"], dict(share=0.06, amount=0.6, sharp=6, period=2.0))]},
+        "hexmap": {"sweep": [(wave, ["Map"], dict(mode="x", bands=1, period=4.0, amount=0.35, dim=0.2))],
+                   "twinkle": [(twinkle, ["Map"], dict(share=0.06, amount=0.5, sharp=6, period=2.0))]},
+        "connections": [(pulses, ["Routes"], dict(share=1.0, size=1.4)), (twinkle, ["Hubs"], dict(share=0.5))],
+        "flights": [(pulses, ["Routes"], dict(share=1.0, size=1.3, period=4.0)), (twinkle, ["Hubs"], dict(share=0.8))],
+        "bubbles": {"twinkle": [(twinkle, ["Bubbles"], dict(share=0.5, amount=0.35, sharp=3))],
+                    "beat": [(beat, ["Bubbles"], dict(amount=0.12, period=2.0))]},
+        "pins3d": [(reveal, ["Bars"], dict(mode="order", grow=True))],
+    },
+    "Kids": {
+        "space": [(twinkle, ["Stars"], dict(share=0.5)), (bob, ["UFO", "Rockets", "Planets"], dict(amp=0.01))],
+        "ocean": [(float_up, ["Bubbles"], dict(period=7.0)), (bob, ["Fish", "Octopus", "Starfish"], dict(amp=0.01))],
+        "dinos": [(bob, ["Dinos"], dict(amp=0.006, period=2.5))],
+    },
+    "Retro & love": {
+        "hearts": {"beat": [(beat, ["Hearts"], dict(amount=0.1))], "rise": [(float_up, ["Hearts"], dict(period=12.0))]},
+        "raised_hands": [(bob, ["Hands"], dict(amp=0.008, period=3.0))],
+        "groovy": [(spin, ["Daisies"], dict(period=12.0)), (ripple, ["Waves"], dict(amp=0.01, wavelength=0.8))],
+    },
+    "Zodiac & astrology": {
+        "constellation_poster": [(twinkle, D, dict(share=0.35, amount=0.6))],
+        "zodiac_wheel": [(rotate, D, dict(period=60.0))],
+    },
+    "Mandalas & geometric": {
+        "mandala": {"turn": [(rotate, D, dict(period=40.0))],
+                    "pulse": [(wave, D, dict(mode="radial", bands=1.5, period=3.0, amount=0.3, dim=0.2))]},
+        "sacred_geometry": {"turn": [(rotate, D, dict(period=50.0))],
+                            "pulse": [(wave, D, dict(mode="radial", bands=1.5, period=3.0, amount=0.35, dim=0.25))]},
+        "islamic_pattern": [(wave, D, dict(mode="x", bands=1, period=5.0, amount=0.2, dim=0.1))],
+    },
+    "Badges, frames, dividers": {
+        "mandala": {"turn": [(rotate, ["Mandala"], dict(period=40.0))],
+                    "pulse": [(wave, ["Mandala"], dict(mode="radial", bands=1.5, period=3.0, amount=0.3, dim=0.2))]},
+    },
+    "Cards & invitations": {
+        "glossy_hearts": {"beat": [(beat, D, dict(amount=0.07))], "float": [(bob, D, dict(amp=0.01))]},
+        "flow_lines": [(ripple, D, dict(amp=0.01, wavelength=0.6))],
+    },
+    "3D icons & shapes": {
+        "icons_3d": [(bob, D, dict(amp=0.01, period=3.5))],
+        "hero_3d": [(bob, D, dict(amp=0.012, period=4.0))],
+    },
+    "Sale banners & tags": {
+        "blackfriday": [(twinkle, ["Light"], dict(share=0.6, amount=0.5)), (spin, ["Confetti"], dict(grouped=False, period=4.0))],
+        "cybermonday": [(glow, ["Neon glow 0", "Neon glow 1", "Neon glow 2", "Neon 2 glow 0", "Neon 2 glow 1", "Neon 2 glow 2"],
+                         dict(amount=0.25, period=2.5)), (twinkle, ["Grid"], dict(share=0.2, amount=0.3))],
+    },
+    "Music": {
+        "notes": [(bob, ["Notes"], dict(amp=0.012, period=2.5))],
+        "instruments": [(float_up, ["Notes"], dict(period=10.0))],
+        "iso_concert": [(wave, ["Beams"], dict(mode="x", bands=1.5, period=2.5, amount=0.3, dim=0.4)), (bob, ["Crowd"], dict(amp=0.005, period=1.2))],
+    },
+    "Video games": {
+        "pixels": [(twinkle, ["Pixels"], dict(share=0.2, amount=0.5, sharp=6))],
+        "controllers": [(twinkle, ["Pixels"], dict(share=0.3, amount=0.5, sharp=5)), (bob, ["Pads"], dict(amp=0.006))],
+        "arcade": [(twinkle, ["Level"], dict(share=0.15, amount=0.4, sharp=5)), (shine, ["Title"], dict(amount=0.35))],
+    },
+    "Emblems & certificates": {
+        "medals": [(shine, D, dict(amount=0.4))],
+        "trophies": [(shine, D, dict(amount=0.4))],
+        "winner_emblem": [(shine, D, dict(amount=0.35))],
+    },
+    "Kawaii": {
+        "tossed": [(bob, ["Characters"], dict(amp=0.008)), (twinkle, ["Sparkles"], dict(share=0.6))],
+        "emotions": [(bob, ["Characters"], dict(amp=0.008, period=2.5))],
+    },
+    "Food & drink": {
+        "coffee": [(ripple, ["Steam"], dict(amp=0.008, wavelength=0.2, period=3.0)), (wave, ["Steam"], dict(mode="y", bands=1, period=3.0, amount=0.3, dim=0.4))],
+    },
+    "Isometric": {
+        "iso_moon_base": [(twinkle, ["Sky"], dict(share=0.5))],
+        "city": [(drift, ["Clouds"], dict(period=40.0))],
+    },
+    "Retro posters": {
+        "y2k": [(twinkle, D, dict(share=0.12, amount=0.4, sharp=5))],
+    },
+}
+
+
+def recipe_for(style, category=None, module=None):
+    """This style's recipe in that category (or for the generator module a frame is drawn by), or None."""
+    if category is None and module:
+        from . import batch
+        category = next((c for c, (_k, m) in batch.CATEGORIES.items() if m.__name__ == module and style in m.STYLES), None)
+    if category in FX_CAT and style in FX_CAT[category]:
+        return FX_CAT[category][style]
+    if style in FX:
+        if style in ONLY and category and ONLY[style] != category:
+            return None
+        return FX[style]
+    return None
+
+
 ONLY = {"circuit": "Tech & digital", "globe": "Tech & digital", "growth": "Finance & business", "pixels": "Tech & digital"}
 # (chip is shared by Tech & digital and AI & futuristic: both are circuit-board chips, so the recipe fits both)
 _MODULE = {"Tech & digital": "vsg.tech", "Finance & business": "vsg.finance"}
 
 
-def pick(style):
+def pick(style, recipe=None):
     """Which of a style's movements a video uses, in recipe order. Calm: the first. Lively: the first and the last
     together (say, the torus turning while lights chase round it). Auto: one per design, and about two designs in five
     get a second one on top, so the same style moves in several ways across a batch."""
-    names = list(FX[style])
+    names = list(recipe if recipe is not None else FX[style])
     act = _A._ACT.get()
     if len(names) < 2 or act == "calm":
         return names[:1]
@@ -478,13 +735,13 @@ def pick(style):
 
 def apply(style, doc, module=None):
     """Add this style's video movement to a finished design (only while a video frame is drawn)."""
-    if _A.t() is None or style not in FX:
+    if _A.t() is None:
         return doc
-    if style in ONLY and module and _MODULE.get(ONLY[style]) and not module.startswith(_MODULE[ONLY[style]]):
+    recipe = recipe_for(style, module=module)
+    if recipe is None:
         return doc
-    recipe = FX[style]
     if isinstance(recipe, dict):
-        recipe = [op for name in pick(style) for op in recipe[name]]
+        recipe = [op for name in pick(style, recipe) for op in recipe[name]]
     for fn, layers, kw in recipe:
         fn(doc, layers, **kw)
     return doc

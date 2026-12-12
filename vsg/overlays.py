@@ -1,4 +1,4 @@
-"""Moving extras drawn over video frames: falling snow, fireworks and floating hearts.
+"""Moving extras drawn over video frames: snow, fireworks, hearts, confetti, autumn leaves, petals, sparkles, bubbles.
 
 They are drawn straight onto the finished frame pixels (OpenCV), so any design can have them, and they cost almost
 nothing next to drawing the design. Every particle repeats a whole number of times per loop (or lives inside the loop
@@ -6,10 +6,15 @@ and fades out), so the clip still loops seamlessly. Speeds are in real seconds, 
 import math
 import random
 
-EXTRAS = {"auto": "Auto (by holiday: snow, fireworks, hearts)", "none": "None", "snow": "Falling snow",
-          "fireworks": "Fireworks", "hearts": "Floating hearts"}
+EXTRAS = {"auto": "Auto (by holiday: snow, fireworks, hearts, leaves...)", "none": "None", "snow": "Falling snow",
+          "fireworks": "Fireworks", "hearts": "Floating hearts", "confetti": "Falling confetti", "leaves": "Falling autumn leaves",
+          "petals": "Drifting petals", "sparkles": "Twinkling sparkles", "bubbles": "Rising bubbles"}
 BY_SEASON = {"christmas": "snow", "winter": "snow", "hanukkah": "snow", "new_year": "fireworks", "independence": "fireworks",
-             "diwali": "fireworks", "lunar_new_year": "fireworks", "valentine": "hearts", "mothers_day": "hearts"}
+             "diwali": "fireworks", "lunar_new_year": "fireworks", "valentine": "hearts", "mothers_day": "hearts",
+             "graduation": "confetti", "pride": "confetti", "holi": "confetti", "juneteenth": "confetti",
+             "autumn": "leaves", "thanksgiving": "leaves", "oktoberfest": "leaves",
+             "spring": "petals", "easter": "petals", "ramadan": "sparkles", "eid_al_adha": "sparkles",
+             "high_holidays": "sparkles", "summer": "bubbles"}
 
 
 def pick(extra, season):
@@ -117,4 +122,134 @@ def apply(frame, kind, t, seed, secs, colors=None):
         glow = cv2.GaussianBlur(over, (0, 0), 6 * k)
         over = cv2.add(over, glow)
         return cv2.add(frame, over)                            # light adds up, like real fireworks
+    if kind in ("confetti", "leaves", "petals"):
+        return _tumble(frame, kind, t, r, secs, k, S, colors)
+    if kind == "sparkles":
+        return _sparkles(frame, t, r, secs, k, S)
+    if kind == "bubbles":
+        return _bubbles(frame, t, r, secs, k, S)
     return frame
+
+
+def _blend(frame, over, alpha):
+    import numpy as np
+    m = alpha.astype(np.float32)[..., None] / 255.0
+    return (frame.astype(np.float32) * (1 - m) + over.astype(np.float32) * m).astype(np.uint8)
+
+
+def _tumble(frame, kind, t, r, secs, k, S, colors=None):
+    """Confetti, leaves or petals falling and turning over as they go (they flip: seen edge-on, they get thin)."""
+    import cv2
+    import numpy as np
+    h, w = frame.shape[:2]
+    over = np.zeros_like(frame)
+    alpha = np.zeros((h, w), np.uint8)
+    if kind == "confetti":
+        cols = colors or [(255, 89, 94), (255, 202, 58), (138, 201, 38), (25, 130, 196), (106, 76, 147), (255, 146, 76), (255, 255, 255)]
+        n, size_k, fall_s = 150, 9, (4.5, 8.0)
+    elif kind == "leaves":
+        cols = [(214, 104, 35), (190, 68, 32), (232, 160, 48), (160, 82, 45), (204, 140, 40), (150, 40, 30)]
+        n, size_k, fall_s = 30, 34, (7.0, 12.0)
+    else:
+        cols = [(255, 192, 203), (255, 214, 224), (255, 240, 245), (248, 168, 190), (255, 255, 255)]
+        n, size_k, fall_s = 60, 12, (7.0, 12.0)
+    n = int(n * (h / w) / (1080 / 1920))
+    for _ in range(n):
+        z = r.random() ** 0.8
+        size = (0.5 + 0.7 * z) * size_k * k
+        passes = _loops(secs, fall_s[1] - (fall_s[1] - fall_s[0]) * z)
+        x0, y0, ph = r.random(), r.random(), r.random()
+        sway = _loops(secs, 2.5 + 2.5 * r.random())
+        spin = _loops(secs, 1.2 + 2.5 * r.random()) * (1 if r.random() < 0.5 else -1)
+        flip = _loops(secs, 0.8 + 1.6 * r.random())
+        col = cols[int(r.random() * len(cols))]
+        y = ((y0 + passes * t) % 1.0) * (h + 6 * size) - 3 * size
+        drift = (0.06 if kind != "confetti" else 0.02) * w
+        x = (x0 * w + math.sin(math.tau * (sway * t + ph)) * size * (3 if kind == "confetti" else 4) + drift * ((passes * t + y0) % 1.0)) % (w + 4 * size) - 2 * size
+        a = math.tau * (spin * t + ph)
+        sq = 0.15 + 0.85 * abs(math.cos(math.tau * (flip * t + ph * 0.7)))      # turning over
+        if kind == "confetti":
+            pts = [(-1, -0.45), (1, -0.45), (1, 0.45), (-1, 0.45)]
+        elif kind == "leaves":
+            pts = [(math.cos(q) * (1.0 if q < math.pi else 0.95), math.sin(q) * 0.5 * (1 - 0.6 * abs(math.cos(q)) ** 6))
+                   for q in [math.tau * i / 18 for i in range(18)]]
+            pts = [(px * (1 - 0.25 * (px > 0.6)), py) for px, py in pts]
+        else:
+            pts = [(math.cos(q) * 1.0, math.sin(q) * 0.62 * (1 - 0.35 * math.cos(q))) for q in [math.tau * i / 14 for i in range(14)]]
+        poly = []
+        ca, sa = math.cos(a), math.sin(a)
+        for px, py in pts:
+            px, py = px * size, py * size * sq
+            poly.append([int((x + px * ca - py * sa) * S), int((y + px * sa + py * ca) * S)])
+        shade = 0.7 + 0.3 * sq                               # the far side is a little darker
+        c = tuple(int(v * shade) for v in col)
+        cv2.fillPoly(over, [np.array(poly, np.int32)], c, cv2.LINE_AA, shift=4)
+        cv2.fillPoly(alpha, [np.array(poly, np.int32)], int(255 * (0.7 + 0.3 * z)), cv2.LINE_AA, shift=4)
+        if kind == "leaves":                                 # a vein down the middle
+            p0 = (int((x - size * 0.9 * ca) * S), int((y - size * 0.9 * sa) * S))
+            p1 = (int((x + size * 0.9 * ca) * S), int((y + size * 0.9 * sa) * S))
+            cv2.line(over, p0, p1, tuple(int(v * shade * 0.7) for v in col), max(1, int(1.2 * k)), cv2.LINE_AA, shift=4)
+    return _blend(frame, over, alpha)
+
+
+def _sparkles(frame, t, r, secs, k, S):
+    """Four-pointed sparkles that fade in, flash and fade out where they are, with a soft glow."""
+    import cv2
+    import numpy as np
+    h, w = frame.shape[:2]
+    over = np.zeros_like(frame)
+    light = float(frame[::8, ::8].mean()) > 165
+    col = (255, 214, 120) if light else (255, 246, 220)
+    n = int(70 * (h / w) / (1080 / 1920))
+    for _ in range(n):
+        x, y = r.random() * w, r.random() * h
+        size = (6 + 18 * r.random() ** 2) * k
+        per = _loops(secs, 1.6 + 2.4 * r.random())
+        ph = r.random()
+        u = (per * t + ph) % 1.0
+        g = max(0.0, math.sin(math.pi * min(1.0, u / 0.45))) if u < 0.45 else 0.0
+        if g < 0.03:
+            continue
+        L = size * g
+        c = tuple(int(v * g) for v in col)
+        star = []
+        for q in range(8):
+            ang = math.tau * q / 8
+            rr = L if q % 2 == 0 else L * 0.16
+            star.append([int((x + math.cos(ang) * rr) * S), int((y + math.sin(ang) * rr) * S)])
+        cv2.fillPoly(over, [np.array(star, np.int32)], c, cv2.LINE_AA, shift=4)
+    glow = cv2.GaussianBlur(over, (0, 0), 5 * k)
+    over = cv2.add(over, glow)
+    if light:                                                # golden glints on light designs: blend, don't add
+        m = cv2.cvtColor(over, cv2.COLOR_RGB2GRAY)
+        return _blend(frame, over, np.clip(m.astype(np.int32) * 2, 0, 255).astype(np.uint8))
+    return cv2.add(frame, over)
+
+
+def _bubbles(frame, t, r, secs, k, S):
+    """Soap bubbles rising with a little wobble: a thin rim and a bright highlight, see-through in the middle."""
+    import cv2
+    import numpy as np
+    h, w = frame.shape[:2]
+    over = np.zeros_like(frame)
+    alpha = np.zeros((h, w), np.uint8)
+    light = float(frame[::8, ::8].mean()) > 165
+    rim = (120, 170, 210) if light else (210, 235, 255)
+    n = int(40 * (h / w) / (1080 / 1920))
+    for _ in range(n):
+        z = r.random()
+        rad = (8 + 34 * z ** 1.5) * k
+        passes = _loops(secs, 9.0 - 3.0 * z)
+        x0, y0, ph = r.random(), r.random(), r.random()
+        sway = _loops(secs, 3.0 + 2.0 * r.random())
+        y = h + 2 * rad - ((y0 + passes * t) % 1.0) * (h + 4 * rad)
+        x = x0 * w + math.sin(math.tau * (sway * t + ph)) * rad * 1.2
+        c = (int(x * S), int(y * S))
+        cv2.circle(over, c, int(rad * S), rim, max(1, int(1.6 * k)), cv2.LINE_AA, shift=4)
+        cv2.circle(alpha, c, int(rad * S), int(150 + 80 * z), max(1, int(1.6 * k)), cv2.LINE_AA, shift=4)
+        cv2.circle(alpha, c, int(rad * S), 22, -1, cv2.LINE_AA, shift=4)
+        hc = (int((x - rad * 0.4) * S), int((y - rad * 0.4) * S))
+        cv2.circle(over, hc, int(rad * 0.18 * S), (255, 255, 255), -1, cv2.LINE_AA, shift=4)
+        cv2.circle(alpha, hc, int(rad * 0.18 * S), 220, -1, cv2.LINE_AA, shift=4)
+    over[alpha == 22] = rim
+    return _blend(frame, over, alpha)
