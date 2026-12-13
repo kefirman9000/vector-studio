@@ -12,6 +12,8 @@ GRAPHICS = ("news", "ticker")
 KINDS = GLOWS + GRAPHICS
 
 _CACHE = {}
+# scrolling speeds in frame widths per second, about what TV news crawls and tickers do (slow enough to read)
+NEWS_SPEED, TICKER_SPEED = 0.07, 0.09
 
 
 def _loops(secs, period):
@@ -244,10 +246,18 @@ def _tri(cx, cy, s, up, color):
 def _strip(items_fn, height, min_w):
     """A seamless scrolling strip: items laid end to end until it is at least min_w long. Returns (rgb, alpha)."""
     from .core import Doc
-    shapes, x = [], 0.0
+    parts, x = [], 0.0                    # parts: (shapes, end x) per item
     while x < min_w:
         sh, x = items_fn(x)
-        shapes += sh
+        parts.append((sh, x))
+    # stop at whichever item count lands nearest the length asked for (items are long: overshooting by a whole
+    # headline would make the loop scroll much faster than meant), but never shorter than half of it
+    if len(parts) > 1:
+        prev = parts[-2][1]
+        if prev >= min_w * 0.5 and min_w - prev < x - min_w:
+            parts = parts[:-1]
+            x = prev
+    shapes = [s_ for sh, _x in parts for s_ in sh]
     d = Doc(int(math.ceil(x)), int(height), "#000000")
     d.layers = [("Strip", shapes)]
     return _render_rgba(d)
@@ -263,8 +273,8 @@ def _scroll(strip, w, t):
     return rgb[:, idx], a[:, idx]
 
 
-def _news_parts(seed, w, h):
-    key = ("news", seed, w, h)
+def _news_parts(seed, w, h, secs=10.0):
+    key = ("news", seed, w, h, secs)
     if key in _CACHE:
         return _CACHE[key]
     from .core import Doc
@@ -312,7 +322,7 @@ def _news_parts(seed, w, h):
         sh, tw = _text_shapes("oswald", s, x + 30 * u, ch / 2, 25 * u, "#FFFFFF")
         dot = _rect(x + 30 * u + tw + 26 * u, ch / 2 - 5 * u, x + 30 * u + tw + 36 * u, ch / 2 + 5 * u, red)
         return sh + [dot], x + 30 * u + tw + 62 * u
-    crawl = _strip(item, ch, w * 2.2)
+    crawl = _strip(item, ch, max(w * 0.7, NEWS_SPEED * w * secs))   # it travels its own length once per loop
     out = dict(panel=panel, crawl=crawl, band=(x0, cy0, w - x0, cy1), dark=dark, red=red, u=u,
                dot=(int(x0 + 22 * u), int(live_y + 19 * u), max(2, int(7 * u))), news_box=int(150 * u))
     nb = Doc(out["news_box"], cy1 - cy0, "#000000")
@@ -331,8 +341,8 @@ def _hex(c):
     return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def _ticker_parts(seed, w, h):
-    key = ("ticker", seed, w, h)
+def _ticker_parts(seed, w, h, secs=10.0):
+    key = ("ticker", seed, w, h, secs)
     if key in _CACHE:
         return _CACHE[key]
     from .core import Doc
@@ -358,7 +368,7 @@ def _ticker_parts(seed, w, h):
         tri = _tri(x3, bar_h / 2, 8 * u, up, col)
         cs, cw = _text_shapes("montserrat_bold", f"{'+' if up else ''}{ch:.2f}%", x3 + 16 * u, bar_h / 2, 21 * u, col)
         return sh + ps + [tri] + cs, x3 + 16 * u + cw + 30 * u
-    strip = _strip(item, bar_h, w * 2.4)
+    strip = _strip(item, bar_h, max(w * 0.75, TICKER_SPEED * w * secs))
     lab = Doc(int(210 * u), bar_h, "#000000")
     acc = r.choice(["#F5B700", "#1E88FF", "#00C2A8"])
     ls, lw = _text_shapes("bebas", "MARKETS", 0, bar_h / 2, 30 * u, "#0A0F1C")
@@ -389,7 +399,7 @@ def layer(kind, t, seed, secs, w, h):
         a[y:y1, x:x1] = np.maximum(a[y:y1, x:x1], sa[:y1 - y, :x1 - x])
 
     if kind == "news":
-        p = _news_parts(seed, w, h)
+        p = _news_parts(seed, w, h, secs)
         x0, cy0, x1, cy1 = p["band"]
         band_rgb = np.empty((cy1 - cy0, x1 - x0, 3), np.uint8)
         band_rgb[:] = _hex(p["dark"])
@@ -406,7 +416,7 @@ def layer(kind, t, seed, secs, w, h):
             cv2.circle(a, (dx, dy), dr, 255, -1, cv2.LINE_AA)
         return rgb, a
     if kind == "ticker":
-        p = _ticker_parts(seed, w, h)
+        p = _ticker_parts(seed, w, h, secs)
         y0, y1 = p["y"]
         bar = np.empty((y1 - y0, w, 3), np.uint8)
         bar[:] = p["bg"]
