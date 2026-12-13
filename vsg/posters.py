@@ -667,3 +667,13 @@ from . import art3 as _a3     # noqa: E402  more art styles
 for _k, (_label, _fn) in _a3.POSTERS.items():
     STYLES[_k] = _label
     GENERATORS[_k] = _fn
+
+from . import art4 as _a4     # noqa: E402  even more art styles
+for _k, (_label, _fn) in _a4.POSTERS.items():
+    STYLES[_k] = _label
+    GENERATORS[_k] = _fn
+
+from . import art5 as _a5     # noqa: E402  psychedelic finance and tech posters
+for _k, (_label, _fn) in _a5.POSTERS.items():
+    STYLES[_k] = _label
+    GENERATORS[_k] = _fn

@@ -1305,3 +1305,7 @@ GENERATORS.update({k: _doodle_pattern(k) for k in STYLES if k.startswith("d_")})
 from . import patterns3 as _p3     # noqa: E402  roses, monstera, braided leaves, scribbles, butterflies
 STYLES.update(_p3.STYLES)
 GENERATORS.update(_p3.GENERATORS)
+
+from . import patterns4 as _p4     # noqa: E402  lemons, mushrooms, line faces, celestial
+STYLES.update(_p4.STYLES)
+GENERATORS.update(_p4.GENERATORS)

@@ -39,10 +39,16 @@ def rainbow_arches(rng, W, H, pal):
     sets = [["#F47B3A", "#D96C5F", "#F09B6B", "#E8E3D3", "#8FA3A3", "#C4776A", "#F2C9A5"],
             ["#E4572E", "#F3A65C", "#E9D8A6", "#94A89A", "#B05B3B", "#F5CBA7", "#6D8A96"],
             ["#D4A373", "#CCD5AE", "#E9EDC9", "#FAEDCD", "#B5838D", "#6B705C", "#E07A5F"],
-            ["#FF6B35", "#F7C59F", "#EFEFD0", "#004E89", "#1A659E", "#D1495B", "#EDAE49"]]
+            ["#FF6B35", "#F7C59F", "#EFEFD0", "#004E89", "#1A659E", "#D1495B", "#EDAE49"],
+            ["#5B8E7D", "#BC4B51", "#F4E285", "#F4A259", "#8CB369", "#3D5A80", "#E0FBFC"],      # garden
+            ["#F7AEF8", "#B388EB", "#8093F1", "#72DDF7", "#FDC5F5", "#F4F4F4", "#6A4C93"],      # pastel dream
+            ["#2A9D8F", "#264653", "#E9C46A", "#F4A261", "#E76F51", "#8AB17D", "#EDE0D4"],      # desert teal
+            ["#A44A3F", "#D4A373", "#C9ADA7", "#9A8C98", "#4A4E69", "#F2E9E4", "#22223B"]]      # dusty mauve
     cols = rng.choice(sets)
     dark = rng.random() < 0.6
-    bg0 = rng.choice(["#232323", "#1F1B1A", "#22262B"]) if dark else rng.choice(["#F6EFE4", "#FBF4EA", "#EFE6D8"])
+    bg0 = (rng.choice(["#232323", "#1F1B1A", "#22262B", "#1D2B35", "#2B1E2F"]) if dark
+           else rng.choice(["#F6EFE4", "#FBF4EA", "#EFE6D8", "#E8F0EC", "#F7E8E4"]))
+    mixed = rng.random() < 0.45                                 # some layouts flip arches and add ring cells
     line = "#FFDCC0" if dark else "#FFFFFF"
     doc = Doc(W, H, bg0)
     m = s * 0.08
@@ -53,13 +59,26 @@ def rainbow_arches(rng, W, H, pal):
         hole = R * hole_k
         bw = (R - hole) / bands
         palette = rng.sample(cols, min(bands, len(cols)))
+        mid = y + hh / 2
+        if mixed and hh <= R * 2.3 and rng.random() < 0.2:      # a ring cell: concentric circles
+            rr = min(R, hh / 2)
+            bw2 = rr * (1 - hole_k) / bands
+            for k in range(bands):
+                doc.add("Arches", Shape(circle(cx, mid, rr - bw2 * (k + 0.5)), stroke=palette[k % len(palette)], width=bw2))
+            for k in range(bands + 1):
+                doc.add("Lines", Shape(circle(cx, mid, rr - bw2 * k), stroke=line, width=s * 0.0018))
+            return
+        flip = mixed and rng.random() < 0.3                     # upside-down arch
+
+        def F(p_):
+            return p_.map(lambda px, py: (px, 2 * mid - py)) if flip else p_
         for k in range(bands):
             r = R - bw * (k + 0.5)
-            doc.add("Arches", Shape(_u(cx, y + (R - r), r, y + hh), stroke=palette[k % len(palette)], width=bw, cap="butt"))
+            doc.add("Arches", Shape(F(_u(cx, y + (R - r), r, y + hh)), stroke=palette[k % len(palette)], width=bw, cap="butt"))
         for k in range(bands + 1):                             # thin light lines between the stripes
             r = R - bw * k
             if r > 0:
-                doc.add("Lines", Shape(_u(cx, y + (R - r), r, y + hh), stroke=line, width=s * 0.0018, cap="butt"))
+                doc.add("Lines", Shape(F(_u(cx, y + (R - r), r, y + hh)), stroke=line, width=s * 0.0018, cap="butt"))
 
     start = [m] * ncol
     c = 0
@@ -124,7 +143,9 @@ def collage(rng, W, H, pal):
     s = min(W, H)
     inks = rng.choice([["#E5242C", "#F7941D", "#00A99D", "#2E3192", "#662D91", "#111111", "#FFFFFF", "#808080", "#3B0A2A"],
                        ["#FF5A5F", "#FFB400", "#007A87", "#1B1F3B", "#8CE071", "#FFFFFF", "#F2F2F2", "#E85D9F", "#111111"],
-                       ["#F94144", "#F3722C", "#F9C74F", "#43AA8B", "#277DA1", "#577590", "#111111", "#FFFFFF", "#4D194D"]])
+                       ["#F94144", "#F3722C", "#F9C74F", "#43AA8B", "#277DA1", "#577590", "#111111", "#FFFFFF", "#4D194D"],
+                       ["#F4ACB7", "#9D8189", "#FFE5D9", "#6D597A", "#B56576", "#E8E8E4", "#FFF8F0", "#355070", "#EAAC8B"],   # soft pastel
+                       ["#BC6C25", "#DDA15E", "#606C38", "#283618", "#FEFAE0", "#9B2226", "#F7F1E3", "#3D405B", "#81B29A"]])  # earthy
     doc = Doc(W, H, inks[6])
     polys = [[(0, 0), (W, 0), (W, H), (0, H)]]
     for _ in range(rng.randint(9, 13)):                        # cut the frame into a few big angular pieces
@@ -255,13 +276,17 @@ def _intersect(p, q):
 
 def riso_shapes(rng, W, H, pal):
     s = min(W, H)
-    bg0 = rng.choice(["#F9E6E0", "#FBF3E4", "#F3F0EA", "#FFF7EE"])
+    bg0 = rng.choice(["#F9E6E0", "#FBF3E4", "#F3F0EA", "#FFF7EE", "#E9F1EE", "#EFEAF6", "#1E1E24"])
     inks = rng.choice([["#E83FA5", "#3B8FE0", "#E2C319", "#3E8A2F"], ["#FF48B0", "#0078BF", "#FFE800", "#00A95C"],
-                       ["#F15060", "#3D5588", "#FFB511", "#00838A"], ["#FF665E", "#5EC8E5", "#FFE800", "#765BA7"]])
+                       ["#F15060", "#3D5588", "#FFB511", "#00838A"], ["#FF665E", "#5EC8E5", "#FFE800", "#765BA7"], ["#FF7477", "#00A95C", "#F7B500", "#2E3A87"],
+                       ["#D9A3C3", "#6CA0DC", "#F2C14E", "#F78154"]])
     doc = Doc(W, H, bg0)
     shapes = []
-    anchors = [(W * (0.22 + 0.56 * (i % 2)) + rng.uniform(-0.08, 0.08) * W, H * (0.32 + 0.38 * (i // 2)) + rng.uniform(-0.08, 0.08) * H)
-               for i in range(4)]
+    if rng.random() < 0.35:                                     # a frieze: anchors in one row across the middle
+        anchors = [(W * (0.14 + 0.24 * i) + rng.uniform(-0.04, 0.04) * W, H * 0.5 + rng.uniform(-0.12, 0.12) * H) for i in range(4)]
+    else:
+        anchors = [(W * (0.22 + 0.56 * (i % 2)) + rng.uniform(-0.08, 0.08) * W, H * (0.32 + 0.38 * (i // 2)) + rng.uniform(-0.08, 0.08) * H)
+                   for i in range(4)]
     rng.shuffle(anchors)
     for i, (ax, ay) in enumerate(anchors[:rng.randint(3, 4)]):   # big anchor shapes
         shapes.append((_convex(rng.choice(["circle", "circle", "tri", "right"]), ax, ay, s * rng.uniform(0.15, 0.24), rng), inks[i % 4]))
@@ -345,7 +370,9 @@ def psychedelic(rng, W, H, pal):
     s = min(W, H)
     ink = "#1B1530"
     lw = s * 0.004
-    cols = _PSY[:]
+    cols = rng.choice([_PSY, _PSY, ["#F7A8C4", "#FFE29A", "#A8E6CF", "#9AD0F5", "#FFB38A", "#C3A6FF", "#FFFFFF", "#D4F0A0"],
+                       ["#E07A2F", "#F2C14E", "#8A9A3B", "#C8553D", "#6B3E26", "#F4E1C1", "#FFFFFF", "#D98E73"],
+                       ["#FF4F79", "#FFB0CC", "#7B2CBF", "#3A86FF", "#FFBE0B", "#FB5607", "#FFFFFF", "#06D6A0"]])[:]
     rng.shuffle(cols)
     doc = Doc(W, H, cols[0])
     scene = rng.choice(["sun", "rainbow", "mushroom", "waves"])
@@ -364,20 +391,21 @@ def psychedelic(rng, W, H, pal):
             top = wavy(y0, amp, fr, ph + i * 0.25)
             bot = wavy(y0 + H * 1.2 / n + 2, amp, fr, ph + (i + 1) * 0.25)
             band(top, bot, cols[i % len(cols)])
-    if scene == "waves":                                       # a warped checkerboard patch
-        cx0, cy0, cs = W * rng.uniform(0.55, 0.75), H * rng.uniform(0.05, 0.25), s * 0.06
-        for i in range(7):
-            for j in range(5):
-                if (i + j) % 2:
-                    continue
-                pts = []
-                for (a, b) in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)):
-                    px, py = cx0 + a * cs, cy0 + b * cs
-                    pts.append((px + math.sin(py / s * 9) * cs * 0.4, py + math.sin(px / s * 7) * cs * 0.3))
-                doc.add("Checker", Shape(polygon(pts), fill="#111111"))
+    if scene == "waves":                                       # a big groovy orb: rainbow rings with an outlined sun core
+        ox, oy, orr = W * rng.choice([0.68, 0.72]), H * rng.uniform(0.2, 0.28), s * rng.uniform(0.17, 0.21)
+        ring_cols = rng.sample(cols, 5)
+        for k in range(14):                                     # pointed sun rays round the orb, two colours, outlined
+            a = math.tau * k / 14 + 0.1
+            da = math.tau / 14 * 0.3
+            ray = [(ox + math.cos(a - da) * orr * 0.95, oy + math.sin(a - da) * orr * 0.95),
+                   (ox + math.cos(a) * orr * 1.42, oy + math.sin(a) * orr * 1.42),
+                   (ox + math.cos(a + da) * orr * 0.95, oy + math.sin(a + da) * orr * 0.95)]
+            doc.add("Rays", Shape(polygon(ray), fill=ring_cols[k % 2], stroke=ink, width=lw))
+        for k in range(5):
+            doc.add("Orb", Shape(circle(ox, oy, orr * (1 - 0.15 * k)), fill=ring_cols[k], stroke=ink, width=lw))
         _flower(doc, W * 0.3, H * 0.6, s * 0.16, cols[1], cols[2], ink, lw, kind=rng.choice(["round", "daisy"]))
         _flower(doc, W * 0.72, H * 0.82, s * 0.11, cols[3], cols[4], ink, lw)
-        _cloud(doc, W * 0.25, H * 0.18, s * 0.07, ink, lw)
+        _cloud(doc, W * 0.22, H * 0.16, s * 0.07, ink, lw)
     if scene == "sun":                                         # rays, a big setting sun, clouds and a wavy road
         cx, cy = W * 0.5, H * 0.42
         n = 18
@@ -439,17 +467,23 @@ def psychedelic(rng, W, H, pal):
         _flower(doc, W * 0.85, H * 0.92, s * 0.08, cols[2], cols[4], ink, lw)
         for (dx, dy, r) in ((-0.1, -0.06, 0.03), (0.0, -0.13, 0.025), (0.1, -0.05, 0.028), (-0.03, -0.03, 0.02), (0.06, -0.12, 0.018)):
             doc.add("Mushroom", Shape(circle(mx + dx * s, my + dy * s, r * s), fill="#FFFFFF", stroke=ink, width=lw * 0.7))
+    from .art5 import sprinkle                                   # small groovy extras in the free spots
+    avoid = {"waves": [(W * 0.7, H * 0.24, s * 0.3), (W * 0.3, H * 0.6, s * 0.2), (W * 0.72, H * 0.82, s * 0.14), (W * 0.22, H * 0.16, s * 0.15)],
+             "sun": [(W * 0.5, H * 0.42, s * 0.3), (W * 0.5, H * 0.75, s * 0.25), (W * 0.2, H * 0.4, s * 0.12), (W * 0.8, H * 0.4, s * 0.12)],
+             "rainbow": [(W * 0.5, H * 0.45, s * 0.5), (W * 0.22, H * 0.86, s * 0.12), (W * 0.78, H * 0.92, s * 0.1)],
+             "mushroom": [(W * 0.5, H * 0.55, s * 0.45), (W * 0.15, H * 0.9, s * 0.11), (W * 0.85, H * 0.92, s * 0.1)]}[scene]
+    sprinkle(doc, rng, W, H, cols, lw, avoid, rng.randint(3, 5))
     for _ in range(rng.randint(6, 10)):
         x, y, r = rng.uniform(0.05, 0.95) * W, rng.uniform(0.05, 0.6) * H, s * rng.uniform(0.02, 0.04)
         doc.add("Sparkles", Shape(_sparkle4(x, y, r), fill="#FFFFFF", stroke=ink, width=lw * 0.8))
     info = {"kind": "calendar", "style": "psychedelic", "subject": "Psychedelic 70s Groovy Poster", "bg": cols[0],
             "colors": cols[:5], "size_class": "design_elements",
-            "motifs": ["rainbow", "flowers", "mushroom", "sun rays", "checkerboard", "sparkles", "wavy stripes"],
+            "motifs": ["rainbow", "flowers", "mushroom", "sun rays", "groovy sun", "sparkles", "wavy stripes", "hearts", "stars", "smiley faces"],
             "tags": ["psychedelic", "groovy", "70s", "hippie", "trippy", "retro", "poster", "colorful", "y2k", "wall art"],
             "title_parts": ({"sun": "Psychedelic 70s Poster with Sun Rays, Clouds, Flowers and Wavy Road, Groovy Retro Hippie Art",
                              "rainbow": "Psychedelic 70s Poster with Rainbow, Clouds and Striped Hills, Groovy Retro Hippie Art",
                              "mushroom": "Psychedelic Mushroom Poster with Rippling Rainbow Outlines, Groovy 70s Trippy Art",
-                             "waves": "Psychedelic Wavy Stripes Poster with Checkerboard and Flower, Groovy 70s Trippy Art"}[scene]
+                             "waves": "Psychedelic Wavy Stripes Poster with Rainbow Sun Orb and Flowers, Groovy 70s Trippy Art"}[scene]
                             + " with Sparkles, Bold Outlines and Bright Colors",
                             ["Psychedelic 70s Poster", "Groovy Psychedelic Poster", "Trippy Retro Poster"],
                             "Bright psychedelic 70s style poster with bold black outlines, rainbow colours and sparkles."),
@@ -469,9 +503,12 @@ _SWISS_VENUE = ["CITY GALLERY, MAIN STREET 1", "MUSEUM OF DESIGN, HALL 3", "ART 
 def swiss_grid(rng, W, H, pal):
     from . import fonts
     s = min(W, H)
-    doc = Doc(W, H, "#F7F6F2")
+    paper = rng.choice(["#F7F6F2", "#F2EFE6", "#EDEDED", "#F6F0DA"])
+    doc = Doc(W, H, paper)
     red, blue, black = rng.choice([("#E1251B", "#1F5AA6", "#111111"), ("#E63946", "#1D3557", "#0B0B0B"),
-                                   ("#F25C05", "#1B4F9C", "#141414")])
+                                   ("#F25C05", "#1B4F9C", "#141414"), ("#F2B705", "#0D7C66", "#141414"),
+                                   ("#FF6F91", "#2D3A8C", "#151515"), ("#D7263D", "#F4A300", "#1B1B1B")])
+    dots = rng.random() < 0.35                                  # circles in the cells instead of solid blocks
     m = s * 0.05
     gx0, gy0, gx1, gy1 = m, m, W - m, H - m
     rows = 4 if W > H else 6
@@ -492,7 +529,10 @@ def swiss_grid(rng, W, H, pal):
         cur = (min(cols_n - 1, max(0, cur[0] + dx)), min(rows_n - 1, max(0, cur[1] + dy)))
     for (c, r) in cells:
         col = rng.choice([red, red, blue, black])
-        doc.add("Blocks", Shape(rect(split + c * cw, gy0 + r * ch, cw, ch), fill=col))
+        if dots:
+            doc.add("Blocks", Shape(circle(split + (c + 0.5) * cw, gy0 + (r + 0.5) * ch, min(cw, ch) * 0.46), fill=col))
+        else:
+            doc.add("Blocks", Shape(rect(split + c * cw, gy0 + r * ch, cw, ch), fill=col))
     for c in range(1, cols_n):
         doc.add("Grid", Shape(polygon([(split + c * cw, gy0), (split + c * cw, gy1)], closed=False), stroke=black, width=lw * 0.6))
     # big number, headline, sub line and a vertical venue line
@@ -520,12 +560,12 @@ def swiss_grid(rng, W, H, pal):
     for g in sh:
         g.path = g.path.rotate(-math.pi / 2, 0, 0).translate(split - s * 0.03, gy1 - w / 2 - s * 0.01)
         doc.add("Type", g)
-    info = {"kind": "calendar", "style": "swiss_grid", "subject": "Swiss Style Grid Poster", "bg": "#F7F6F2",
+    info = {"kind": "calendar", "style": "swiss_grid", "subject": "Swiss Style Grid Poster", "bg": paper,
             "colors": [red, blue, black], "size_class": "design_elements",
             "motifs": ["grid", "color blocks", "large number", "sans serif headline"],
             "tags": ["swiss style", "international typographic style", "modernist", "poster", "bauhaus", "minimal",
-                     "typography", "grid layout", "exhibition", "red and blue"],
-            "title_parts": ("Swiss Style Poster with Large Number, Grid Lines and Red, Blue and Black Color Blocks, "
+                     "typography", "grid layout", "exhibition", "color blocks"],
+            "title_parts": ("Swiss Style Poster with Large Number, Grid Lines and Bold Color Blocks, "
                             "International Typographic Style Exhibition Poster Template",
                             ["Swiss Style Grid Poster", "Swiss Style Poster", "Modernist Poster"],
                             "Swiss style poster on a strict grid: a big number, a bold sans serif headline and color blocks."),

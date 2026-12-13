@@ -15,6 +15,16 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.68.0
+- **Psychedelic themes:** groovy bold-outline posters (and wide 16:9 versions) for finance, tech, crypto, gaming,
+  health & wellness, food & coffee, shopping & sales, eco & nature, and space & AI, with about 40 original icons
+  (no brands, logos or real coin marks). Classic psychedelic posters gain small extras and a rainbow sun orb.
+- **New styles:** 70s striped sunset, groovy smiley faces, mid-century atomic shapes, organic paper cut-outs,
+  vintage travel posters (lake, coast, desert, waterfall, northern lights; made-up places), seamless lemons,
+  retro mushrooms, one-line faces and celestial moons; Tech news face scan, satellite link and self-driving car.
+- **More variation:** extra palettes and layouts for rainbow arches, collage, riso shapes, psychedelic and Swiss grid.
+- **Video movement** for the new animated scenes.
+
 ## New in 1.67.0
 - **New styles:** retro rainbow arches (with wide arches across two columns), bold cut-paper collage, risograph
   shapes with overprint colours, psychedelic 70s posters, Swiss grid posters; seamless rose line art, monstera

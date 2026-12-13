@@ -631,6 +631,8 @@ FX_CAT = {
                    "pulse": [(wave, D, dict(mode="radial", bands=2, period=2.5, amount=0.3, dim=0.25, reverse=True))]},
         "wire_shape": [(rotate, D, dict(period=36.0))],
         "glass": [(shine, D, dict(amount=0.25, period=5.0))],
+        "mid_century": [(spin, ["Atomic"], dict(period=14.0)), (bob, ["Shapes"], dict(amp=0.006, period=5.0)), (twinkle, ["Dots"], dict(share=0.4))],
+        "organic_cutouts": [(bob, ["Cutouts"], dict(amp=0.008, period=4.5))],
         "collage": [(bob, ["Motifs"], dict(amp=0.008, period=4.0))],
     },
     "Medical & science": {
@@ -660,6 +662,10 @@ FX_CAT = {
         "hearts": {"beat": [(beat, ["Hearts"], dict(amount=0.1))], "rise": [(float_up, ["Hearts"], dict(period=12.0))]},
         "raised_hands": [(bob, ["Hands"], dict(amp=0.008, period=3.0))],
         "groovy": [(spin, ["Daisies"], dict(period=12.0)), (ripple, ["Waves"], dict(amp=0.01, wavelength=0.8))],
+        "groovy_smileys": {"beat": [(beat, ["Smileys"], dict(amount=0.05, period=2.0)), (spin, ["Flowers"], dict(period=10.0)),
+                                    (twinkle, ["Sparkles"], dict(share=0.7))],
+                           "groove": [(ripple, ["Waves"], dict(amp=0.01, wavelength=0.8, period=5.0)), (bob, ["Smileys"], dict(amp=0.008)),
+                                      (twinkle, ["Sparkles"], dict(share=0.7))]},
         "rainbow_arches": [(wave, ["Arches"], dict(mode="x", bands=1, period=5.0, amount=0.25, dim=0.12))],
     },
     "Zodiac & astrology": {
@@ -750,6 +756,21 @@ FX_CAT = {
                                     (bob, ["Coins"], dict(amp=0.012))],
                           "orbit": [(pulses, ["Orbits"], dict(share=1.0, period=4.0, size=1.3)), (bob, ["Coins"], dict(amp=0.012)),
                                     (twinkle, ["Sparkles"], dict(share=0.5))]},
+        "psy_finance": {"float": [(bob, ["Icons"], dict(amp=0.012, period=3.5)), (beat, ["Hero"], dict(amount=0.04, period=2.0)),
+                                  (twinkle, ["Sparkles"], dict(share=0.7))],
+                        "groove": [(ripple, ["Bands"], dict(amp=0.008, wavelength=0.8, period=5.0)), (bob, ["Icons", "Extras"], dict(amp=0.01)),
+                                   (twinkle, ["Sparkles"], dict(share=0.7))]},
+        "psy_tech": {"float": [(bob, ["Icons"], dict(amp=0.012, period=3.5)), (beat, ["Hero"], dict(amount=0.04, period=2.0)),
+                               (twinkle, ["Sparkles"], dict(share=0.7))],
+                     "groove": [(ripple, ["Bands"], dict(amp=0.008, wavelength=0.8, period=5.0)), (bob, ["Icons", "Extras"], dict(amp=0.01)),
+                                (twinkle, ["Sparkles"], dict(share=0.7))]},
+        "face_scan": {"scan": [(wave, ["Mesh", "Points"], dict(mode="y", bands=1, period=3.0, amount=0.5, dim=0.3)),
+                               (glow, ["Scan"], dict(amount=0.3, period=1.5)), (twinkle, ["Panels"], dict(share=0.3, amount=0.4))],
+                      "points": [(twinkle, ["Points"], dict(share=0.6, amount=0.7, period=1.6)), (glow, ["Brackets"], dict(amount=0.35, period=2.0))]},
+        "satellite_link": [(twinkle, ["Pulses"], dict(share=1.0, amount=0.7, period=1.2)), (glow, ["Stations"], dict(amount=0.35, period=1.8)),
+                           (bob, ["Satellite"], dict(amp=0.008, period=5.0)), (twinkle, ["Stars"], dict(share=0.3, amount=0.5))],
+        "self_driving": [(radial, ["Lidar"], dict(period=2.5)), (wave, ["Sensors"], dict(mode="x", bands=2, period=2.0, amount=0.5, dim=0.3)),
+                         (twinkle, ["Points"], dict(share=0.3, amount=0.6))],
         "hud_sphere": {"scan": [(wave, ["Particles"], dict(mode="x", bands=1, period=3.5, amount=0.45, dim=0.3)),
                                 (twinkle, ["Specks"], dict(share=0.4)), (pulses, ["Callouts"], dict(share=1.0, period=2.5))],
                        "pulse": [(wave, ["Particles", "Wire"], dict(mode="radial", bands=1.5, period=3.0, amount=0.4, dim=0.3)),
@@ -757,9 +778,17 @@ FX_CAT = {
     },
     "Retro posters": {
         "y2k": [(twinkle, D, dict(share=0.12, amount=0.4, sharp=5))],
+        "psy_finance": {"float": [(bob, ["Icons"], dict(amp=0.012, period=3.5)), (beat, ["Hero"], dict(amount=0.04, period=2.0)),
+                                  (twinkle, ["Sparkles"], dict(share=0.7))],
+                        "groove": [(ripple, ["Bands"], dict(amp=0.008, wavelength=0.8, period=5.0)), (bob, ["Icons", "Extras"], dict(amp=0.01)),
+                                   (twinkle, ["Sparkles"], dict(share=0.7))]},
+        "psy_tech": {"float": [(bob, ["Icons"], dict(amp=0.012, period=3.5)), (beat, ["Hero"], dict(amount=0.04, period=2.0)),
+                               (twinkle, ["Sparkles"], dict(share=0.7))],
+                     "groove": [(ripple, ["Bands"], dict(amp=0.008, wavelength=0.8, period=5.0)), (bob, ["Icons", "Extras"], dict(amp=0.01)),
+                                (twinkle, ["Sparkles"], dict(share=0.7))]},
         "psychedelic": {"groove": [(ripple, ["Bands", "Hills"], dict(amp=0.01, wavelength=0.8, period=5.0)), (spin, ["Flowers"], dict(period=12.0)),
                                    (twinkle, ["Sparkles"], dict(share=0.7))],
-                        "sparkle": [(beat, ["Flowers"], dict(amount=0.06, period=2.0)), (twinkle, ["Sparkles"], dict(share=0.8, amount=0.7)),
+                        "sparkle": [(spin, ["Rays"], dict(period=16.0)), (beat, ["Flowers"], dict(amount=0.06, period=2.0)), (twinkle, ["Sparkles"], dict(share=0.8, amount=0.7)),
                                     (bob, ["Clouds"], dict(amp=0.008, period=4.0))]},
     },
 }
@@ -815,3 +844,15 @@ def apply(style, doc, module=None):
     for fn, layers, kw in recipe:
         fn(doc, layers, **kw)
     return doc
+
+
+# psychedelic theme styles (crypto, gaming, health, food, shopping, eco, space): icons bob, the hero pulses, stripes ripple
+_PSY_THEME_FX = {"float": [(bob, ["Icons"], dict(amp=0.012, period=3.5)), (beat, ["Hero"], dict(amount=0.04, period=2.0)),
+                           (twinkle, ["Sparkles"], dict(share=0.7))],
+                 "groove": [(ripple, ["Bands"], dict(amp=0.008, wavelength=0.8, period=5.0)), (bob, ["Icons", "Extras"], dict(amp=0.01)),
+                            (twinkle, ["Sparkles"], dict(share=0.7))]}
+for _cat, _keys in (("Retro posters", ("crypto", "gaming", "health", "food", "shopping", "eco", "space")),
+                    ("Tech news", ("crypto", "space")),
+                    ("Retro & love", ("gaming", "health", "food", "shopping", "eco"))):
+    for _k in _keys:
+        FX_CAT.setdefault(_cat, {})["psy_" + _k] = _PSY_THEME_FX

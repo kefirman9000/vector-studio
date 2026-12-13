@@ -179,3 +179,13 @@ from . import art3 as _a3     # noqa: E402  more art styles
 for _k, (_label, _fn) in _a3.RETRO.items():
     STYLES[_k] = _label
     GENERATORS[_k] = _fn
+
+from . import art4 as _a4     # noqa: E402  even more art styles
+for _k, (_label, _fn) in _a4.RETRO.items():
+    STYLES[_k] = _label
+    GENERATORS[_k] = _fn
+
+from . import art5 as _a5r    # noqa: E402  psychedelic gaming, health, food, shopping and eco, wide versions
+for _k, (_label, _fn) in _a5r.WIDE_RETRO.items():
+    STYLES[_k] = _label
+    GENERATORS[_k] = _fn

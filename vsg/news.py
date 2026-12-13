@@ -1183,8 +1183,260 @@ def finance_globe(rng, W, H, pal):
                        "business growth", "market data", "international business"], [c1, up], bg0)
 
 
+# ============================================================================== face scan (biometrics, deepfakes)
+def _face_width(t):
+    """Half width of a generic head at height t (0 = chin, 1 = top of the head), as a fraction of its height."""
+    if t < 0.12:
+        return 0.08 + 0.9 * t
+    if t < 0.55:
+        return 0.19 + 0.17 * (t - 0.12) / 0.43
+    return 0.36 * math.sqrt(max(0.0, 1 - ((t - 0.55) / 0.47) ** 2))
+
+
+def face_scan(rng, W, H, pal):
+    from . import fonts
+    s = min(W, H)
+    bg0, bg1, cols = _scheme(rng, pal)
+    c1, c2 = cols[0], cols[1]
+    doc = Doc(W, H, bg0)
+    cx = W * rng.choice([0.5, 0.4, 0.6])
+    cy = H * 0.5
+    _radial(doc, W, H, cx, cy, mix(bg0, c1, 0.2), bg0, sq=0.9)
+    fh = s * 0.74
+    chin = cy + fh * 0.5
+    turn = rng.uniform(-0.25, 0.25)                             # a slight turn: the mesh's middle shifts
+    rows, colsn = 18, 13
+    grid = []
+    for i in range(rows + 1):
+        t = i / rows
+        y = chin - t * fh
+        hw = _face_width(t) * fh
+        row = []
+        for j in range(colsn + 1):
+            u = -1 + 2 * j / colsn
+            u2 = math.sin(math.asin(u * 0.999) + turn) if abs(u) < 1 else u
+            z = math.sqrt(max(0.0, 1 - u * u))
+            x = cx + u2 * hw
+            # features: push the nose ridge forward, sink the eyes, lift the cheeks
+            if 0.38 < t < 0.6 and abs(u) < 0.2:
+                x += turn * fh * 0.05 * (1 - abs(u) / 0.2)
+            if 0.56 < t < 0.68 and 0.25 < abs(u) < 0.62:
+                y += fh * 0.012
+            row.append((x, y, z))
+        grid.append(row)
+    lw = s * 0.0014
+    for i in range(rows + 1):
+        for j in range(colsn + 1):
+            x, y, z = grid[i][j]
+            col = mix(bg0, c1, 0.25 + 0.6 * z)
+            if j < colsn:
+                _poly(doc, "Mesh", [(x, y), grid[i][j + 1][:2]], stroke=col, width=lw, closed=False)
+            if i < rows:
+                _poly(doc, "Mesh", [(x, y), grid[i + 1][j][:2]], stroke=col, width=lw, closed=False)
+                if j < colsn and (i + j) % 2 == 0:
+                    _poly(doc, "Mesh", [(x, y), grid[i + 1][j + 1][:2]], stroke=mix(bg0, c1, 0.2 + 0.4 * z), width=lw * 0.7, closed=False)
+    # feature outlines: eyes, brows, nose and mouth, as bright lines
+    def P(u, t):
+        hw = _face_width(t) * fh
+        return (cx + math.sin(math.asin(max(-0.999, min(0.999, u))) + turn) * hw, chin - t * fh)
+    feat = mix(c1, "#FFFFFF", 0.4)
+    for side in (-1, 1):
+        eye = [P(side * u, 0.6 + 0.035 * math.sin((u - 0.18) / 0.34 * math.pi)) for u in [0.18 + 0.34 * k / 8 for k in range(9)]]
+        eye += [P(side * u, 0.6 - 0.02 * math.sin((u - 0.18) / 0.34 * math.pi)) for u in [0.52 - 0.34 * k / 8 for k in range(9)]]
+        doc.add("Features", Shape(smooth_closed(eye, 0.4), stroke=feat, width=s * 0.0028))
+        doc.add("Features", Shape(circle(*P(side * 0.35, 0.6), s * 0.008), fill=c2))
+        doc.add("Features", Shape(smooth_open([P(side * u, 0.68 + 0.025 * math.sin((u - 0.12) / 0.5 * math.pi)) for u in [0.12 + 0.5 * k / 6 for k in range(7)]]),
+                                  stroke=feat, width=s * 0.0028))
+    doc.add("Features", Shape(smooth_open([P(0.02, 0.6), P(0.05, 0.47), P(0.12, 0.4), P(0.0, 0.38), P(-0.12, 0.4)]), stroke=feat, width=s * 0.0028))
+    doc.add("Features", Shape(smooth_open([P(u, 0.27 + 0.02 * math.cos(u * 4)) for u in [-0.32 + 0.64 * k / 8 for k in range(9)]]), stroke=feat, width=s * 0.0028))
+    for i in range(0, rows + 1, 2):                             # landmark dots on the mesh
+        for j in range(0, colsn + 1, 3):
+            x, y, z = grid[i][j]
+            if z > 0.3:
+                doc.add("Points", Shape(circle(x, y, s * 0.0032), fill=mix(c1, "#FFFFFF", 0.5)))
+    # scan line, corner brackets and readouts
+    sy = chin - fh * rng.uniform(0.3, 0.7)
+    doc.add("Scan", Shape(rect(cx - fh * 0.55, sy - s * 0.02, fh * 1.1, s * 0.04), fill=mix(bg0, c2, 0.18)))
+    doc.add("Scan", Shape(rect(cx - fh * 0.55, sy - s * 0.0015, fh * 1.1, s * 0.003), fill=mix(c2, "#FFFFFF", 0.3)))
+    bx0, by0, bx1, by1 = cx - fh * 0.5, cy - fh * 0.58, cx + fh * 0.5, cy + fh * 0.58
+    L = fh * 0.1
+    for (x, y, dx, dy) in ((bx0, by0, 1, 1), (bx1, by0, -1, 1), (bx0, by1, 1, -1), (bx1, by1, -1, -1)):
+        _poly(doc, "Brackets", [(x, y + dy * L), (x, y), (x + dx * L, y)], stroke=c2, width=s * 0.005, closed=False)
+    side = 1 if cx <= W * 0.5 else -1
+    px = cx + side * fh * 0.78
+    if s * 0.02 < px < W - s * 0.3 or side < 0:
+        x0 = px if side > 0 else px - s * 0.34
+        doc.add("Panels", Shape(rounded_rect(x0, cy - s * 0.18, s * 0.34, s * 0.36, s * 0.012), fill=mix(bg0, c1, 0.07),
+                                stroke=mix(bg0, c1, 0.55), width=s * 0.002))
+        lines = ["FACE ID", "MATCH " + str(rng.randint(91, 99)) + "." + str(rng.randint(0, 9)) + "%", "POINTS " + str(rng.randint(64, 128)),
+                 "STATUS VERIFIED" if rng.random() < 0.6 else "LIVENESS CHECK"]
+        for k, line in enumerate(lines):
+            sh, w, _, _ = fonts.text("montserrat_bold", line, 0, 0, s * (0.022 if k == 0 else 0.016), None,
+                                     c2 if k == 0 else mix(c1, "#FFFFFF", 0.4), keep_case=True)
+            for g in sh:
+                g.path = g.path.translate(x0 + s * 0.03 + w / 2, cy - s * 0.12 + k * s * 0.06)
+                doc.add("Panels", g)
+        for k in range(3):
+            bw = s * 0.28 * rng.uniform(0.3, 1.0)
+            doc.add("Panels", Shape(rect(x0 + s * 0.03, cy + s * 0.1 + k * s * 0.02, bw, s * 0.008), fill=mix(c1, bg0, 0.3 + 0.15 * k)))
+        _poly(doc, "Panels", [(px, cy), (cx + side * fh * 0.42, cy - fh * 0.05)], stroke=mix(bg0, c1, 0.5), width=s * 0.0016, closed=False)
+    _sparkles(doc, rng, W, H, cols, bg0, 40)
+    return doc, _info("face_scan", "Facial Recognition: Wireframe Face Mesh Scan with Landmarks and ID Panel",
+                      ["face mesh", "wireframe head", "landmark points", "scan line", "id panel"],
+                      ["facial recognition", "biometrics", "face id", "identity verification", "deepfake", "ai", "security",
+                       "surveillance", "computer vision", "authentication"], [c1, c2], bg0)
+
+
+# ============================================================================== satellite link
+def satellite_link(rng, W, H, pal):
+    s = min(W, H)
+    bg0 = rng.choice(["#02040C", "#03060F", "#050814"])
+    c1 = rng.choice(["#3FA9FF", "#38E1FF", "#5C7CFF", "#2BD6C8"])
+    c2 = rng.choice(["#FFB347", "#FF6BD6", "#FFFFFF"])
+    doc = Doc(W, H, bg0)
+    for _ in range(180):
+        doc.add("Stars", Shape(circle(rng.uniform(0, W), rng.uniform(0, H), s * rng.uniform(0.0006, 0.002)),
+                               fill=mix(bg0, "#FFFFFF", rng.uniform(0.3, 0.9))))
+    # the earth fills a lower corner
+    left = rng.random() < 0.5
+    R = s * rng.uniform(0.95, 1.15)
+    ex, ey = (W * 0.18 if left else W * 0.82), H + R * 0.35
+    for k in range(14, 0, -1):
+        doc.add("Atmosphere", Shape(circle(ex, ey, R * (1 + 0.005 * k)), stroke=mix(bg0, c1, 0.05 + 0.45 * (1 - k / 14) ** 2), width=R * 0.005))
+    doc.add("Earth", Shape(circle(ex, ey, R), fill=mix(bg0, "#0A1A3A", 0.9)))
+    proj = _sphere_proj(ex, ey, R, rng.uniform(-60, 120), rng.uniform(25, 50))
+    _land_dots(doc, proj, W, H, R, 1.6, lambda lon, lat, z: (mix(bg0, c1, 0.25 + 0.55 * z), s * 0.0026))
+    doc.add("Rim", Shape(circle(ex, ey, R), stroke=mix(c1, "#FFFFFF", 0.3), width=s * 0.004))
+    # the satellite, up in the other corner
+    sx, sy = (W * 0.72 if left else W * 0.28), H * rng.uniform(0.22, 0.3)
+    k = s * 0.07
+    ang = rng.uniform(-0.35, 0.35)
+
+    def T(px, py):
+        return (sx + (px * math.cos(ang) - py * math.sin(ang)) * k, sy + (px * math.sin(ang) + py * math.cos(ang)) * k)
+    for side in (-1, 1):                                        # solar panel wings with cell grids
+        x0, x1 = side * 0.75, side * 3.2
+        doc.add("Satellite", Shape(polygon([T(side * 0.5, -0.06), T(x0, -0.06), T(x0, 0.06), T(side * 0.5, 0.06)]), fill="#9AA6B8"))
+        doc.add("Satellite", Shape(polygon([T(x0, -0.55), T(x1, -0.55), T(x1, 0.55), T(x0, 0.55)]), fill=mix(c1, bg0, 0.45),
+                                   stroke=mix(c1, "#FFFFFF", 0.2), width=s * 0.002))
+        for g in range(1, 5):
+            gx = x0 + (x1 - x0) * g / 5
+            _poly(doc, "Satellite", [T(gx, -0.55), T(gx, 0.55)], stroke=mix(c1, bg0, 0.2), width=s * 0.0012, closed=False)
+        _poly(doc, "Satellite", [T(x0, 0), T(x1, 0)], stroke=mix(c1, bg0, 0.2), width=s * 0.0012, closed=False)
+    doc.add("Satellite", Shape(polygon([T(-0.55, -0.7), T(0.55, -0.7), T(0.55, 0.7), T(-0.55, 0.7)]), fill="#D9DEE7", stroke="#8C96A8", width=s * 0.002))
+    doc.add("Satellite", Shape(polygon([T(-0.55, -0.1), T(0.55, -0.1), T(0.55, 0.1), T(-0.55, 0.1)]), fill="#C9A24A"))
+    dish = T(0, 0.95)
+    doc.add("Satellite", Shape(ellipse(dish[0], dish[1], k * 0.42, k * 0.16), fill="#E8ECF2", stroke="#8C96A8", width=s * 0.002))
+    # signal beams from the dish down to a few ground stations, with rings travelling along them
+    stations = []
+    for _ in range(rng.randint(3, 4)):
+        a = rng.uniform(-0.55, 0.55) + (0.35 if left else -0.35)
+        px, py = ex + math.sin(a) * R * 0.98, ey - math.cos(a) * R * 0.98
+        if 0 < px < W and py < H:
+            stations.append((px, py))
+    for (px, py) in stations:
+        doc.add("Beams", Shape(polygon([dish, (px - s * 0.015, py), (px + s * 0.015, py)]), fill=mix(bg0, c1, 0.12)))
+        _poly(doc, "Beams", [dish, (px, py)], stroke=mix(c1, "#FFFFFF", 0.2), width=s * 0.0022, closed=False)
+        for j in range(1, 4):
+            t = j / 4
+            qx, qy = dish[0] + (px - dish[0]) * t, dish[1] + (py - dish[1]) * t
+            doc.add("Pulses", Shape(circle(qx, qy, s * 0.006), fill=mix(c2, "#FFFFFF", 0.3)))
+        doc.add("Stations", Shape(circle(px, py, s * 0.012), fill=mix(bg0, c2, 0.35)))
+        doc.add("Stations", Shape(circle(px, py, s * 0.005), fill=c2))
+    for j in range(4):                                          # broadcast rings round the satellite
+        doc.add("Rings", Shape(arc(dish[0], dish[1], k * (1.6 + 0.8 * j), math.pi * 0.15, math.pi * 0.85),
+                               stroke=mix(bg0, c1, 0.6 - 0.12 * j), width=s * 0.003))
+    return doc, _info("satellite_link", "Communication Satellite Beaming Signals to Earth from Orbit",
+                      ["satellite", "solar panels", "dotted earth", "signal beams", "ground stations"],
+                      ["satellite", "space", "satellite internet", "telecommunications", "global network", "connectivity",
+                       "orbit", "broadband", "gps", "space technology"], [c1, c2], bg0)
+
+
+# ============================================================================== self-driving car
+def self_driving(rng, W, H, pal):
+    s = min(W, H)
+    bg0, bg1, cols = _scheme(rng, pal)
+    c1, c2 = cols[0], cols[1]
+    doc = Doc(W, H, bg0)
+    cx, ground = W * 0.5, H * 0.7
+    _radial(doc, W, H, cx, ground - s * 0.15, mix(bg0, c1, 0.2), bg0, sq=0.7)
+    # perspective road grid
+    vy = H * 0.42
+    for i in range(-14, 15):
+        x = cx + i * W * 0.09
+        _poly(doc, "Road", [(cx + (x - cx) * 0.08, vy + (ground - vy) * 0.3), (x, H)], stroke=mix(bg0, c1, 0.14), width=s * 0.0015, closed=False)
+    for j in range(10):
+        t = (j / 9) ** 1.8
+        y = vy + (ground - vy) * 0.3 + (H - vy - (ground - vy) * 0.3) * t
+        doc.add("Road", Shape(rect(0, y, W, s * 0.0015), fill=mix(bg0, c1, 0.14)))
+    # sensor sweeps: arcs spreading ahead of and behind the car
+    L = s * rng.uniform(0.85, 1.0)
+    front = cx + L * 0.5
+    for j in range(6):
+        r = L * (0.15 + 0.14 * j)
+        doc.add("Sensors", Shape(arc(front, ground - L * 0.1, r, -0.5, 0.5), stroke=mix(bg0, c2, 0.75 - 0.1 * j), width=s * 0.004))
+        doc.add("Sensors", Shape(arc(cx - L * 0.5, ground - L * 0.1, r * 0.8, math.pi - 0.4, math.pi + 0.4), stroke=mix(bg0, c1, 0.6 - 0.09 * j),
+                                 width=s * 0.003))
+    for j in range(5):                                          # lidar rings on the ground
+        doc.add("Lidar", Shape(ellipse(cx, ground + s * 0.01, L * (0.65 + 0.18 * j), s * (0.05 + 0.025 * j)),
+                               stroke=mix(bg0, c1, 0.55 - 0.08 * j), width=s * 0.0025))
+    for _ in range(220):                                        # point cloud scattered on the ground
+        a = rng.uniform(0, math.tau)
+        rr = rng.uniform(0.7, 1.6)
+        x, y = cx + math.cos(a) * L * rr, ground + s * 0.01 + math.sin(a) * s * 0.11 * rr
+        if 0 < x < W and y < H:
+            doc.add("Points", Shape(circle(x, y, s * 0.002), fill=mix(bg0, c1, rng.uniform(0.4, 0.9))))
+    # the car: a generic sleek side profile, glowing outline
+    def C(px, py):
+        return (cx + px * L, ground - py * L)
+    body = Path()
+    body.M(*C(-0.5, 0.06))
+    body.L(*C(-0.5, 0.15))
+    body.C(*C(-0.48, 0.2), *C(-0.42, 0.21), *C(-0.33, 0.215))
+    body.C(*C(-0.22, 0.33), *C(-0.05, 0.36), *C(0.08, 0.34))
+    body.C(*C(0.18, 0.3), *C(0.26, 0.22), *C(0.38, 0.2))
+    body.C(*C(0.47, 0.19), *C(0.5, 0.14), *C(0.5, 0.08))
+    body.L(*C(0.5, 0.06))
+    body.Z()
+    doc.add("Car", Shape(body, fill=mix(bg0, c1, 0.16), stroke=mix(c1, "#FFFFFF", 0.3), width=s * 0.004))
+    win = Path()
+    win.M(*C(-0.27, 0.22))
+    win.C(*C(-0.18, 0.31), *C(-0.05, 0.33), *C(0.06, 0.315))
+    win.C(*C(0.13, 0.29), *C(0.18, 0.25), *C(0.21, 0.22))
+    win.Z()
+    doc.add("Car", Shape(win, fill=mix(bg0, c1, 0.4), stroke=mix(c1, "#FFFFFF", 0.3), width=s * 0.0025))
+    _poly(doc, "Car", [C(-0.04, 0.22), C(-0.03, 0.325)], stroke=mix(c1, "#FFFFFF", 0.3), width=s * 0.0025, closed=False)
+    _poly(doc, "Car", [C(-0.42, 0.15), C(0.44, 0.15)], stroke=mix(bg0, c1, 0.55), width=s * 0.002, closed=False)
+    doc.add("Car", Shape(ellipse(*C(0.47, 0.155), L * 0.03, L * 0.012), fill="#FFFFFF"))     # headlight
+    doc.add("Car", Shape(ellipse(*C(-0.48, 0.17), L * 0.018, L * 0.01), fill="#FF4D5E"))     # tail light
+    doc.add("Car", Shape(rounded_rect(*C(-0.06, 0.368), L * 0.06, L * 0.018, L * 0.009), fill=c2))   # roof sensor
+    for wx in (-0.32, 0.3):
+        x, y = C(wx, 0.06)
+        doc.add("Wheels", Shape(circle(x, y, L * 0.075), fill=shade(bg0, -0.2), stroke=mix(c1, "#FFFFFF", 0.3), width=s * 0.004))
+        doc.add("Wheels", Shape(circle(x, y, L * 0.04), stroke=mix(bg0, c1, 0.7), width=s * 0.003))
+    # detection boxes on things ahead
+    for k_ in range(rng.randint(2, 3)):
+        bx = cx + L * rng.uniform(0.7, 1.0) * (1 if k_ % 2 == 0 else -1)
+        bw, bh = s * rng.uniform(0.07, 0.11), s * rng.uniform(0.09, 0.16)
+        if bx - bw > 0 and bx + bw < W:
+            y1 = ground - s * 0.01
+            for (x, y, dx, dy) in ((bx - bw / 2, y1 - bh, 1, 1), (bx + bw / 2, y1 - bh, -1, 1), (bx - bw / 2, y1, 1, -1), (bx + bw / 2, y1, -1, -1)):
+                _poly(doc, "Boxes", [(x, y + dy * bh * 0.25), (x, y), (x + dx * bw * 0.25, y)], stroke=c2, width=s * 0.003, closed=False)
+    _sparkles(doc, rng, W, H, cols, bg0, 40)
+    return doc, _info("self_driving", "Self Driving Car with Lidar and Sensor Waves on a Digital Road Grid",
+                      ["autonomous car", "lidar rings", "sensor waves", "point cloud", "detection boxes", "road grid"],
+                      ["self driving car", "autonomous vehicle", "lidar", "robotaxi", "electric vehicle", "transportation",
+                       "smart mobility", "sensors", "ai", "automotive"], [c1, c2], bg0)
+
+
 STYLES.update({"earth_horizon": "Earth horizon network", "cyber_city": "Cyber city shield", "ai_hologram": "AI brain hologram",
-               "finance_globe": "Global finance globe"})
+               "finance_globe": "Global finance globe", "face_scan": "Face scan mesh", "satellite_link": "Satellite link",
+               "self_driving": "Self-driving car sensors"})
 GENERATORS = {k: globals()[k] for k in STYLES}
 # editorial_people (flat / Corporate Memphis / outlined / geometric / silhouette people in five scenes) is kept here
 # but not offered yet: add it to STYLES to turn it on.
+
+from . import art5 as _a5     # noqa: E402  psychedelic finance, tech, crypto and space, wide versions
+for _k, (_label, _fn) in _a5.WIDE_TECH.items():
+    STYLES[_k] = _label
+    GENERATORS[_k] = _fn
