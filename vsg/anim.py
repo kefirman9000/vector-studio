@@ -81,6 +81,56 @@ def shape_dims(W, H, shape):
     return W, H
 
 
+def _interest(doc, side=240):
+    """Where the eye goes in a design: (centroid x, centroid y, share of interest touching the left/right edges,
+    share touching top/bottom), as fractions. Interest = detail and contrast against a blurred copy, so smooth
+    background gradients count for nothing and the subject (dots, lines, glowing parts, text) counts."""
+    from .export import render
+    np, cv2 = _np, _cv2
+    img = np.asarray(render(doc, side, supersample=1).convert("RGB"))
+    h, w = img.shape[:2]
+    blur = cv2.GaussianBlur(img, (0, 0), max(4, w / 18))
+    m = cv2.absdiff(img, blur).max(axis=2).astype(np.float32)
+    m = cv2.GaussianBlur(m, (0, 0), 2)
+    m = np.where(m > 12, m, 0)
+    tot = float(m.sum())
+    if tot <= 0:
+        return 0.5, 0.5, 0.0, 0.0
+    ys, xs = np.mgrid[0:h, 0:w]
+    cx, cy = float((m * xs).sum() / tot / w), float((m * ys).sum() / tot / h)
+    bx, by = max(1, int(w * 0.04)), max(1, int(h * 0.04))
+    ex_ = float((m[:, :bx].sum() + m[:, -bx:].sum()) / tot)
+    ey_ = float((m[:by, :].sum() + m[-by:, :].sum()) / tot)
+    return cx, cy, ex_, ey_
+
+
+def frame_for(mod, style, seed, W, H, mood, season, params, shape):
+    """How to make a vertical or square video of this design: (canvas W, canvas H, crop window or None).
+    The design laid out for the new shape is used when its subject sits near the middle and clear of the sides;
+    otherwise it is drawn on a roomier canvas and the window follows the subject (an off-centre torus gets centred)."""
+    w, h = shape_dims(W, H, shape)
+    if shape == "wide":
+        return w, h, None
+    _load_cv()
+    from . import batch
+    try:
+        d = batch.make_one(mod, style, seed, w, h, mood, season, params)[0]
+        cx, cy, ex_, _ey = _interest(d)
+        if abs(cx - 0.5) < 0.1 and ex_ < 0.06:
+            return w, h, None
+        gw = int(round(h * (3 / 4 if shape == "vertical" else 4 / 3)))     # roomier: 3:4 for vertical, 4:3 for square
+        g = batch.make_one(mod, style, seed, gw, h, mood, season, params)[0]
+        gx, gy, gex, _gey = _interest(g)
+        x0 = min(max(0, int(round(gx * gw - w / 2))), gw - w)
+        # keep the roomy version only if the subject ends up nearer the middle and less cut off than before
+        c2 = (x0 + w / 2) / gw
+        if abs(gx - c2) * gw / w + gex <= abs(cx - 0.5) + ex_:
+            return gw, h, (x0, 0, w, h)
+    except Exception:
+        pass
+    return w, h, None
+
+
 def _out_size(size, W, H):
     """Video frame size: the long side is the chosen size (3840 for 4K), even numbers."""
     S = SIZES.get(size, SIZES["4k"])[1]
@@ -169,8 +219,22 @@ def is_live(style, category=None):
     return style in LIVE or style in fx.FX or any(style in r for r in fx.FX_CAT.values())
 
 
-def draw(mod, style, seed, W, H, mood, season, params, tt, act=None, secs=10.0):
-    """The design at loop time tt (None = the still picture)."""
+def reframe(doc, frame):
+    """Crop a design drawn on a roomier canvas to the window (x0, y0, w, h): a vertical or square video framed on its
+    subject. Vector shapes just shift, so nothing loses sharpness."""
+    if not frame:
+        return doc
+    x0, y0, w, h = frame
+    if x0 or y0:
+        for _n, shapes in doc.layers:
+            for sh in shapes:
+                sh.path = sh.path.map(lambda x, y: (x - x0, y - y0))
+    doc.width, doc.height = w, h
+    return doc
+
+
+def draw(mod, style, seed, W, H, mood, season, params, tt, act=None, secs=10.0, frame=None):
+    """The design at loop time tt (None = the still picture). frame: a crop window, see reframe()."""
     from . import batch
     tok, tok2, tok3, tok4 = _T.set(tt), _SEED.set(seed), _ACT.set(act if act in ("calm", "lively") else None), _SECS.set(secs)
     try:
@@ -178,6 +242,7 @@ def draw(mod, style, seed, W, H, mood, season, params, tt, act=None, secs=10.0):
         if tt is not None:                                       # layer-based movement for styles with an fx recipe
             from . import fx
             fx.apply(style, doc, getattr(mod, "__name__", None))
+        reframe(doc, frame)
         return doc, info, meta
     finally:
         _T.reset(tok)
@@ -234,6 +299,8 @@ def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None
         if kind == "pattern":
             return "tile", True
         return None
+    if motion == "tile":                                         # (a remade draft of a sliding pattern)
+        return ("tile", True) if kind == "pattern" else ("none", True)
     if motion == "none" and extra:
         return "none", True
     if motion == "none":
@@ -355,14 +422,15 @@ def _still_prefix(a, b):
 
 def _frame_job(args):
     """Worker: draw one live frame and return its RGB bytes."""
-    category, style, seed, W, H, mood, season, params, tt, rw, out_w, out_h, motion, amp, margin, nstill, ct, gl, act, secs, ex = args
+    category, style, seed, W, H, mood, season, params, tt, rw, out_w, out_h, motion, amp, margin, nstill, ct, gl, act, secs, ex = args[:21]
+    frame = args[21] if len(args) > 21 else None
     from . import batch
     from .core import Doc
     from .export import render
     mod = batch.CATEGORIES[category][1]
-    doc, info, meta = draw(mod, style, seed, W, H, mood, season, params, tt, act, secs)
+    doc, info, meta = draw(mod, style, seed, W, H, mood, season, params, tt, act, secs, frame)
     if nstill:
-        key = (category, style, seed, W, H, mood, season, repr(sorted((params or {}).items())), rw, nstill)
+        key = (category, style, seed, W, H, mood, season, repr(sorted((params or {}).items())), rw, nstill, frame)
         if key not in _BASE:
             _BASE.clear()
             still = Doc(doc.width, doc.height, doc.background)
@@ -469,15 +537,19 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     from . import batch
     from .export import render
     mod = batch.CATEGORIES[category][1]
-    W, H = shape_dims(W, H, shape)
+    if batch.CATEGORIES[category][0] == "pattern":
+        W, H, frame = W, H, None                                 # patterns tile to fill any shape
+    else:
+        W, H, frame = frame_for(mod, style, seed, W, H, mood, season, params, shape)
     doc0, info0, meta0 = batch.make_one(mod, style, seed, W, H, mood, season, params)
+    reframe(doc0, frame)
     from . import overlays
     ex = overlays.pick(extra, info0.get("season"), category, style)
     p = plan(style, info0.get("kind"), motion, ex, category, seed, action if action in ("calm", "lively") else None)
     if p is None:
         return None
     camera, loops = p
-    out_w, out_h = _out_size(size, W, H)                         # same shape as the design
+    out_w, out_h = _out_size(size, doc0.width, doc0.height)      # same shape as the design (after framing)
     if camera == "tile":                                         # patterns tile, so they fill the frame of the chosen shape
         out_w, out_h = _out_size(size, *{"vertical": (9, 16), "square": (1, 1)}.get(shape, (16, 9)))
     base = camera[:-5] if camera.endswith("_slow") else camera
@@ -520,11 +592,11 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
                 if progress and i % 10 == 0:
                     progress(None, done=i, total=n)
         else:
-            nstill = _still_prefix(draw(mod, style, seed, W, H, mood, season, params, 0.0, action, seconds)[0],
-                                   draw(mod, style, seed, W, H, mood, season, params, 0.37, action, seconds)[0])
+            nstill = _still_prefix(draw(mod, style, seed, W, H, mood, season, params, 0.0, action, seconds, frame)[0],
+                                   draw(mod, style, seed, W, H, mood, season, params, 0.37, action, seconds, frame)[0])
             # a looping clip samples 0 .. (n-1)/n; a camera move runs its full way over the clip
             jobs = [(category, style, seed, W, H, mood, season, params, i / n, rw, out_w, out_h, camera, amp, margin, nstill,
-                     i / max(1, n - 1), gl, action, seconds, ex) for i in range(n)]
+                     i / max(1, n - 1), gl, action, seconds, ex, frame) for i in range(n)]
             pool = None
             try:
                 from . import prefetch
@@ -623,10 +695,15 @@ _ADDITIVE = {"fireworks", "sparkles"}          # light that adds up: their alpha
 def overlay_frame(kind, t, seed, secs, w, h):
     """One frame of an extra on its own: (rgb, alpha) uint8. Blended extras are drawn over black and over grey and the
     difference gives their coverage; glowing ones (fireworks, sparkles) take their brightness as coverage."""
-    from . import overlays
+    from . import overlays, overlays2
     np = _np
-    black = overlays.apply(np.zeros((h, w, 3), np.uint8), kind, t, seed, secs)
-    if kind in _ADDITIVE:
+    if kind in overlays2.GRAPHICS:                    # panels and text: their own colours and coverage
+        return overlays2.layer(kind, t, seed, secs, w, h)
+    if kind in overlays2.GLOWS:
+        black = overlays2.light(kind, t, seed, secs, w, h)
+    else:
+        black = overlays.apply(np.zeros((h, w, 3), np.uint8), kind, t, seed, secs)
+    if kind in _ADDITIVE or kind in overlays2.GLOWS:
         a = black.max(axis=2)
         safe = np.maximum(a, 1).astype(np.float32)[..., None]
         rgb = np.clip(black.astype(np.float32) * 255.0 / safe, 0, 255).astype(np.uint8)
@@ -695,6 +772,16 @@ OVERLAY_WORDS = {
     "petals": ("Drifting Petals", "petals, flower, spring, wedding, romantic, blossom, sakura, falling, floral"),
     "sparkles": ("Twinkling Sparkles", "sparkles, glitter, magic, twinkle, shine, stars, glow, festive, glamour"),
     "bubbles": ("Rising Bubbles", "bubbles, soap bubbles, floating, rising, summer, water, playful, light"),
+    "light_leaks": ("Warm Light Leaks", "light leaks, light leak, film, analog, warm, glow, flare, vintage, transition, dreamy"),
+    "bokeh": ("Soft Bokeh Lights", "bokeh, lights, defocused, blur, glow, sparkle, festive, dreamy, background, circles"),
+    "dust": ("Floating Dust Particles", "dust, particles, specks, floating, air, light beam, atmosphere, cinematic, motes"),
+    "rain": ("Falling Rain", "rain, rainfall, raindrops, storm, weather, wet, drizzle, downpour, streaks"),
+    "starfield": ("Warp Speed Stars", "stars, starfield, space, warp, hyperspace, speed, flying, galaxy, travel, sci fi"),
+    "lens_flare": ("Lens Flare", "lens flare, flare, sun, light, glare, optical, anamorphic, cinematic, glow, ghosts"),
+    "news": ("Breaking News Lower Third", "breaking news, news, lower third, broadcast, tv, headline, live, news ticker, "
+             "crawl, television, report, banner, template"),
+    "ticker": ("Stock Market Ticker", "stock ticker, stock market, ticker, finance, trading, stocks, shares, prices, "
+               "market data, crawl, scrolling, broadcast, business news, wall street, exchange"),
 }
 
 
@@ -703,6 +790,8 @@ def overlay_meta(kind, bg, shape, size, fps):
     name, words = OVERLAY_WORDS.get(kind, (kind.title(), kind))
     where = {"alpha": "with Alpha Channel", "black": "on Black Background", "green": "on Green Screen"}[bg]
     title = f"{name} Overlay {where}, Seamless Loop"
+    if kind in ("news", "ticker"):
+        title = f"{name} {where}, Seamless Loop, Generic Text"
     if shape == "vertical":
         title += ", Vertical"
     extra = {"alpha": "alpha channel, transparent, transparent background, prores 4444",

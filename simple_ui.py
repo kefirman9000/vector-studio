@@ -773,7 +773,7 @@ class SimpleMode:
                     return k
             return next(iter(d))
 
-        def go():
+        def go(remake=False):
             motion = pick(anim.MOTIONS, boxes["vid_motion"].get())
             size = pick(anim.SIZES, boxes["vid_size"].get(), 0)
             fmt = pick(anim.FORMATS, boxes["vid_fmt"].get())
@@ -797,6 +797,16 @@ class SimpleMode:
             self.ui.update(vid_shapes=shapes, vid_ov_kind=ov_kind.get(), vid_ov_bg=ov_bg.get())
             from vsg import jobs
             jobs._save("ui.json", self.ui)
+            if remake:
+                from tkinter import filedialog
+                start = os.path.join(self.settings()["out"], "videos")
+                d = filedialog.askdirectory(parent=win, initialdir=start if os.path.isdir(start) else None,
+                                            title="Pick the folder of draft videos (delete the ones you don't want first)")
+                if not d:
+                    return
+                win.destroy()
+                return self._simple_remake_run(d, dict(seconds=secs, size=size, fps=fps, fmt=fmt, quality=quality,
+                                                       encoder=encoder, glow=glow_v.get(), dither=dith_v.get()))
             win.destroy()
             if src.get() == "overlay":
                 kinds = [k for k, v in overlays.EXTRAS.items() if k not in ("auto", "none") and (ov_kind.get() == "All extras" or v == ov_kind.get())]
@@ -821,6 +831,10 @@ class SimpleMode:
         br.grid(row=15, column=0, columnspan=2, sticky="e")
         ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right")
         ttk.Button(br, text="🎞  Make videos", style="Accent.TButton", command=go).pack(side="right", padx=(0, 8))
+        ttk.Button(br, text="Remake drafts…", command=lambda: go(True)).pack(side="left")
+        ttk.Label(fr, text="Tip: make a batch in HD at 30 fps (quick), delete the clips you don't like, then Remake drafts… "
+                  "rebuilds the rest exactly the same (same movement, camera, extra, colours) at the size above.",
+                  wraplength=560, style="Hint.TLabel").grid(row=16, column=0, columnspan=2, sticky="w", pady=(8, 0))
 
     def _simple_videos_run(self, opt, items):
         import csv
@@ -920,6 +934,60 @@ class SimpleMode:
         if self._run_bg(work, "Making overlay clips…"):
             self.s_status.configure(text=f"Making {len(jobs_)} overlay clip(s)…")
 
+    def _save_recipe(self, folder, name, rec):
+        """Everything needed to make this exact video again (bigger), kept beside the videos in _recipes.json."""
+        import json
+        p = os.path.join(folder, "_recipes.json")
+        try:
+            with open(p, encoding="utf-8") as fh:
+                allr = json.load(fh)
+        except Exception:
+            allr = {}
+        allr[name] = rec
+        try:
+            with open(p, "w", encoding="utf-8") as fh:
+                json.dump(allr, fh, default=str, indent=1)
+        except Exception as e:
+            self._log(f"Couldn't save the video recipe for {name}: {e}")
+
+    def _simple_remake_run(self, src_folder, opt):
+        """Remake the videos still in a drafts folder at the chosen size and frame rate, exactly as they were."""
+        import json
+        try:
+            with open(os.path.join(src_folder, "_recipes.json"), encoding="utf-8") as fh:
+                recipes = json.load(fh)
+        except Exception:
+            messagebox.showinfo("Remake drafts", "That folder has no video recipes. Pick a folder of videos made with "
+                                "version 1.62 or later.", parent=self)
+            return
+        todo = [(n, r) for n, r in recipes.items() if os.path.exists(os.path.join(src_folder, n))]
+        if not todo:
+            messagebox.showinfo("Remake drafts", "None of the draft videos are left in that folder.", parent=self)
+            return
+        tag = ("4K" if opt["size"] == "4k" else "HD") + f" {opt['fps']}fps"
+        folder = src_folder.rstrip("/\\") + f" - {tag}"
+
+        def work():
+            os.makedirs(folder, exist_ok=True)
+            rows, done = [], 0
+            for i, (nm, r) in enumerate(todo):
+                if self.stop_flag.is_set():
+                    break
+                c = {"style": r["style"], "seed": r["seed"], "season": r.get("season"),
+                     "s": {"category": r["category"], "W": r["W"], "H": r["H"], "mood": r["mood"], "season": r.get("season"),
+                           "params": r.get("params") or {}}}
+                o = dict(opt, motion=r.get("camera", "auto"), action=r.get("action", "auto"), extra=r.get("extra", "none"),
+                         seconds=r.get("seconds", opt["seconds"]))
+                try:
+                    if self._simple_one_video(o, c, c["s"], r.get("meta") or {}, r.get("info") or {}, i, len(todo), folder,
+                                              r.get("shape", "wide"), rows):
+                        done += 1
+                except Exception as e:
+                    self._log(f"Couldn't remake {nm}: {e}")
+            self._progress(f"✔ {done} video(s) remade in {folder}", folder=folder, done=1, total=1)
+        if self._run_bg(work, "Remaking videos…"):
+            self.s_status.configure(text=f"Remaking {len(todo)} video(s) at {tag}…")
+
     def _simple_one_video(self, opt, c, s, meta, info, i, total_n, folder, shape, rows):
         """One video of one design in one shape; adds its row to the CSVs. False when Auto skipped it."""
         import csv
@@ -957,6 +1025,10 @@ class SimpleMode:
         rows.append((name, title, kw, info, enc_used))
         with open(os.path.join(folder, name.rsplit(".", 1)[0] + ".txt"), "w", encoding="utf-8") as fh:
             fh.write(title + "\n\n" + ", ".join(kw) + "\n")
+        self._save_recipe(folder, name, dict(category=s["category"], style=c["style"], seed=c["seed"], W=s["W"], H=s["H"],
+                                             mood=s["mood"], season=c.get("season", s["season"]), params=s["params"],
+                                             camera=camera, action=opt.get("action", "auto"), extra=extra_used or "none",
+                                             shape=shape, seconds=opt["seconds"], meta=meta, info=info))
         with open(os.path.join(folder, "adobe_stock_videos.csv"), "w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)                   # rewritten after every video, so stopping early keeps it complete
             w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])

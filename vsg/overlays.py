@@ -8,7 +8,10 @@ import random
 
 EXTRAS = {"auto": "Auto (by holiday: snow, fireworks, hearts, leaves...)", "none": "None", "snow": "Falling snow",
           "fireworks": "Fireworks", "hearts": "Floating hearts", "confetti": "Falling confetti", "leaves": "Falling autumn leaves",
-          "petals": "Drifting petals", "sparkles": "Twinkling sparkles", "bubbles": "Rising bubbles"}
+          "petals": "Drifting petals", "sparkles": "Twinkling sparkles", "bubbles": "Rising bubbles",
+          "light_leaks": "Light leaks", "bokeh": "Soft bokeh lights", "dust": "Floating dust", "rain": "Rain",
+          "starfield": "Warp-speed stars", "lens_flare": "Lens flare", "news": "Breaking news lower third",
+          "ticker": "Stock market ticker"}
 BY_SEASON = {"christmas": "snow", "winter": "snow", "hanukkah": "snow", "new_year": "fireworks", "independence": "fireworks",
              "diwali": "fireworks", "lunar_new_year": "fireworks", "valentine": "hearts", "mothers_day": "hearts",
              "graduation": "confetti", "pride": "confetti", "holi": "confetti", "juneteenth": "confetti",
@@ -148,6 +151,9 @@ def apply(frame, kind, t, seed, secs, colors=None):
         glow = cv2.GaussianBlur(over, (0, 0), 6 * k)
         over = cv2.add(over, glow)
         return cv2.add(frame, over)                            # light adds up, like real fireworks
+    from . import overlays2
+    if kind in overlays2.KINDS:
+        return overlays2.apply(frame, kind, t, seed, secs)
     if kind == "confetti":
         return _confetti(frame, t, r, secs, k, S, colors)
     if kind in ("leaves", "petals"):
