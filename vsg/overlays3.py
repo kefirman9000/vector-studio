@@ -744,40 +744,59 @@ _CONVO = [("in", "Hey! Are you free later?"), ("out", "Yes! What's up?"), ("in",
 
 
 def _chat_bubbles(c, t, r, secs, w, h, u):
+    """A text conversation building up. The other person's replies start as typing dots that turn into the message
+    in place; your own messages just appear. Each new bubble grows in and gently pushes the older ones up."""
     import cv2
-    n, p = _cycle(t, secs, 9.0)
-    msgs = _CONVO
+    from . import fonts
+    k = _loops(secs, 10.0)
+    T = (t * k) % 1.0 * 10.0                                  # seconds into this 10 s cycle
     blue = r.choice([(0, 122, 255), (52, 199, 89), (124, 77, 255)])
+    grey = (229, 229, 234)
     pw = min(w * 0.8, 760 * u) if w >= h else w * 0.86
     x0 = (w - pw) / 2
     y_bottom = h * (0.82 if w >= h else 0.76)
-    fade = _fade(p, 0.03, 0.06)
-    shown = min(len(msgs), int(p * 9 / 1.3))
-    typing = (p * 9 / 1.3) % 1.0 < 0.45 and shown < len(msgs)
-    from . import fonts
+    fade = min(1.0, T / 0.3) * min(1.0, (10.0 - T) / 0.5)
+    cap, bh, th_, gap = 26 * u, 70 * u, 64 * u, 16 * u
+    # timeline: (side, text, slot start, message shown at)
+    slots, at = [], 0.4
+    for side, txt in _CONVO:
+        if side == "in":
+            slots.append((side, txt, at, at + 0.9))           # typing for 0.9 s first
+            at += 1.65
+        else:
+            slots.append((side, txt, at, at))
+            at += 1.15
     y = y_bottom
-    items = list(range(shown))[::-1]
-    if typing:
-        side = msgs[shown][0]
-        bw, bh = 110 * u, 64 * u
-        bx = x0 if side == "in" else x0 + pw - bw
-        c.rect(bx, y - bh, bx + bw, y, (229, 229, 234) if side == "in" else blue, fade, r=32 * u)
-        for j in range(3):
-            a = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(math.tau * (t * _loops(secs, 0.7) - j * 0.15)))
-            c.shape(lambda m, j=j: cv2.circle(m, (int(bx + 32 * u + j * 23 * u), int(y - bh / 2)), int(7 * u), 255, -1, cv2.LINE_AA),
-                    (120, 120, 128) if side == "in" else (255, 255, 255), a * fade)
-        y -= bh + 16 * u
-    for i in items:
-        side, txt = msgs[i]
-        tw = fonts.measure("montserrat", txt, 26 * u, keep_case=True)
-        bw, bh = tw + 56 * u, 70 * u
-        bx = x0 if side == "in" else x0 + pw - bw
-        age = (p * 9 / 1.3) - i - 1
-        pop = 1 + 0.08 * math.exp(-(max(0.0, age) / 0.12) ** 2) if age < 0.6 else 1.0
-        c.rect(bx, y - bh * pop, bx + bw, y, (229, 229, 234) if side == "in" else blue, fade, r=34 * u)
-        c.text("montserrat", txt, bx + 28 * u, y - bh * pop / 2, 26 * u, "#111111" if side == "in" else "#FFFFFF", alpha=fade)
-        y -= bh + 16 * u
-        if y < h * 0.1:
+    for side, txt, s0, s1 in reversed(slots):
+        if T < s0:
+            continue
+        grow = _ease((T - s0) / 0.28)                         # the slot opening up
+        shown = T >= s1
+        col = grey if side == "in" else blue
+        tw = fonts.measure("montserrat", txt, cap, keep_case=True)
+        full_w = tw + 56 * u
+        if shown:
+            q = _ease((T - s1) / 0.22)                        # typing dots widen into the message
+            bw = (110 * u) * (1 - q) + full_w * q if side == "in" and s1 > s0 else full_w
+            hh = th_ * (1 - q) + bh * q if side == "in" and s1 > s0 else bh
+        else:
+            q, bw, hh = 0.0, 110 * u, th_
+        sc = 0.6 + 0.4 * grow
+        bx = x0 if side == "in" else x0 + pw - bw * sc
+        top = y - hh * sc
+        c.rect(bx, top, bx + bw * sc, y, col, fade * grow, r=hh * sc / 2)
+        if not shown:
+            for j in range(3):
+                a = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(math.tau * (T / 0.7 - j * 0.15)))
+                cxj = bx + (32 + j * 23) * u * sc
+                c.shape(lambda m, cxj=cxj: cv2.circle(m, (int(cxj), int(y - hh * sc / 2)), max(1, int(7 * u * sc)), 255, -1,
+                                                      cv2.LINE_AA), (120, 120, 128), a * fade * grow)
+        else:
+            ta = _ease((q - 0.5) / 0.5) if side == "in" and s1 > s0 else 1.0
+            c.text("montserrat", txt, bx + 28 * u * sc, y - hh * sc / 2, cap * sc,
+                   "#111111" if side == "in" else "#FFFFFF", alpha=fade * grow * ta)
+        y -= (hh * sc + gap) * grow
+        if y < h * 0.08:
             break
 
 
