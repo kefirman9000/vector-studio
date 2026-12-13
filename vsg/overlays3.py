@@ -8,7 +8,8 @@ import random
 
 KINDS = ("viewfinder", "live_stream", "weather", "scoreboard", "subscribe", "market_widget", "crypto_ticker",
          "special_report", "weather_alert", "lower_third", "notifications", "like_button", "live_chat", "on_air",
-         "swipe_up", "loading")
+         "swipe_up", "loading", "countdown", "sale_badge", "rating_stars", "location_pin", "chat_bubbles",
+         "battery_charge", "audio_player", "kpi_ring", "speed_gauge")
 # these show a running clock or counter, so their clips are not sold as seamless loops
 NOLOOP = {"viewfinder", "scoreboard"}
 
@@ -609,6 +610,275 @@ def _loading(c, t, r, secs, w, h, u):
         c.rect(x0, y0, x0 + max(bh, bw * q), y0 + bh, acc, fade, r=bh / 2)
 
 
+def _ease(x):
+    x = max(0.0, min(1.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def _cycle(t, secs, period):
+    """(cycle number, position 0..1 in the cycle) for things that repeat every `period` seconds."""
+    k = _loops(secs, period)
+    return int(t * k), (t * k) % 1.0
+
+
+def _fade(p, a=0.05, b=0.06):
+    return min(1.0, p / a) * min(1.0, (1 - p) / b)
+
+
+def _countdown(c, t, r, secs, w, h, u):
+    import cv2
+    n, p = _cycle(t, secs, 5.0)                     # 5, 4, 3, 2, 1 — one a second — then again
+    sec = int(p * 5)
+    q = (p * 5) % 1.0
+    num = 5 - sec
+    cx, cy, R = w / 2, h / 2, 170 * u
+    acc = r.choice([(255, 70, 70), (0, 170, 255), (255, 190, 0), (0, 210, 140), (190, 90, 255)])
+    c.shape(lambda m: cv2.circle(m, (int(cx), int(cy)), int(R), 255, -1, cv2.LINE_AA), (14, 16, 24), 0.8)
+    c.shape(lambda m: cv2.circle(m, (int(cx), int(cy)), int(R), 255, max(2, int(12 * u)), cv2.LINE_AA), (255, 255, 255), 0.18)
+    ang = 360 * (1 - q)
+    c.shape(lambda m: cv2.ellipse(m, (int(cx), int(cy)), (int(R), int(R)), -90, 0, ang, 255, max(2, int(12 * u)), cv2.LINE_AA), acc)
+    pop = 1 + 0.25 * math.exp(-(q / 0.08) ** 2)
+    c.text("montserrat_bold", str(num), cx, cy, 150 * u * pop, "#FFFFFF", "c", alpha=min(1.0, (1 - q) / 0.12 + 0.2))
+
+
+def _starburst(cx, cy, r0, r1, n, rot):
+    import numpy as np
+    pts = []
+    for i in range(n * 2):
+        a = rot + math.pi * i / n
+        rr = r1 if i % 2 == 0 else r0
+        pts.append([int((cx + math.cos(a) * rr) * 16), int((cy + math.sin(a) * rr) * 16)])
+    return np.array(pts, np.int32)
+
+
+def _sale_badge(c, t, r, secs, w, h, u):
+    import cv2
+    col = r.choice([(230, 30, 50), (255, 120, 0), (240, 190, 0), (20, 20, 20), (0, 150, 255)])
+    pct = r.choice([10, 15, 20, 25, 30, 40, 50, 60, 70])
+    top = r.choice(["SALE", "SAVE", "DEAL", "OFFER"])
+    cx, cy = (w - 260 * u, 260 * u) if w >= h else (w / 2, h * 0.22)
+    rot = math.tau * _loops(secs, 20) * t / 16
+    beat = 1 + 0.05 * math.sin(math.tau * _loops(secs, 1.2) * t) ** 2
+    R = 190 * u * beat
+    poly = _starburst(cx, cy, R * 0.86, R, 16, rot)
+    c.shape(lambda m: cv2.fillPoly(m, [poly], 255, cv2.LINE_AA, shift=4), col)
+    c.shape(lambda m: cv2.circle(m, (int(cx), int(cy)), int(R * 0.72), 255, max(2, int(4 * u)), cv2.LINE_AA), (255, 255, 255), 0.85)
+    ink = "#111111" if col == (240, 190, 0) else "#FFFFFF"
+    c.text("bebas", top, cx, cy - 68 * u * beat, 32 * u * beat, ink, "c")
+    c.text("bebas", f"{pct}%", cx, cy + 2 * u * beat, 76 * u * beat, ink, "c")
+    c.text("bebas", "OFF", cx, cy + 72 * u * beat, 30 * u * beat, ink, "c")
+
+
+def _star(cx, cy, R):
+    import numpy as np
+    pts = []
+    for i in range(10):
+        a = -math.pi / 2 + math.pi * i / 5
+        rr = R if i % 2 == 0 else R * 0.42
+        pts.append([int((cx + math.cos(a) * rr) * 16), int((cy + math.sin(a) * rr) * 16)])
+    return np.array(pts, np.int32)
+
+
+def _rating_stars(c, t, r, secs, w, h, u):
+    import cv2
+    n, p = _cycle(t, secs, 5.0)
+    score = r.choice([4.5, 4.6, 4.7, 4.8, 4.9, 5.0])
+    reviews = r.randrange(120, 9800)
+    fade = _fade(p)
+    pw, ph = 620 * u, 190 * u
+    x0, y0 = (w - pw) / 2, h * (0.72 if w >= h else 0.7) - ph / 2
+    c.rect(x0, y0, x0 + pw, y0 + ph, (255, 255, 255), 0.96 * fade, r=24 * u)
+    gold, grey = (255, 184, 0), (220, 222, 228)
+    for i in range(5):
+        cx, cy = x0 + 70 * u + i * 82 * u, y0 + 70 * u
+        fill = max(0.0, min(1.0, score - i))
+        on = _ease((p - 0.1 - i * 0.07) / 0.06)               # stars fill one after another
+        pop = 1 + 0.22 * math.exp(-(((p - 0.13 - i * 0.07)) / 0.03) ** 2)
+        poly = _star(cx, cy, 34 * u * pop)
+        c.shape(lambda m, poly=poly: cv2.fillPoly(m, [poly], 255, cv2.LINE_AA, shift=4), grey, fade)
+        if on * fill > 0:
+            clip = int(cx - 34 * u * pop + 68 * u * pop * fill)
+            def d(m, poly=poly, clip=clip):
+                cv2.fillPoly(m, [poly], 255, cv2.LINE_AA, shift=4)
+                m[:, clip:] = 0
+            c.shape(d, gold, fade * on)
+    c.text("montserrat_bold", f"{score:.1f}", x0 + pw - 60 * u, y0 + 70 * u, 46 * u, "#111827", "r", fade)
+    c.text("montserrat", f"Based on {reviews:,} reviews", x0 + 36 * u, y0 + 145 * u, 22 * u, "#5B5E66", alpha=fade)
+
+
+def _location_pin(c, t, r, secs, w, h, u):
+    import cv2
+    import numpy as np
+    n, p = _cycle(t, secs, 4.0)
+    col = r.choice([(234, 67, 53), (0, 122, 255), (255, 45, 85), (52, 199, 89), (255, 149, 0)])
+    cx, cy = w / 2, h / 2 + 60 * u
+    for j in range(3):                                         # ripples spreading from where it lands
+        q = (p * 1.0 - 0.25 - j * 0.15)
+        if 0 < q < 0.6:
+            rr = q / 0.6
+            c.shape(lambda m, rr=rr: cv2.ellipse(m, (int(cx), int(cy)), (int(40 * u + rr * 160 * u), int(12 * u + rr * 48 * u)),
+                                                 0, 0, 360, 255, max(2, int(4 * u)), cv2.LINE_AA), col, (1 - rr) * 0.8)
+    drop = 1 - _ease(p / 0.22)
+    bounce = abs(math.sin(math.tau * min(1.0, max(0.0, (p - 0.22) / 0.18)) * 0.75)) * (1 - min(1.0, (p - 0.22) / 0.18)) if p > 0.22 else 0
+    py = cy - drop * h * 0.5 - bounce * 40 * u
+    fade = _fade(p, 0.02, 0.08)
+    c.shape(lambda m: cv2.ellipse(m, (int(cx), int(cy)), (int(26 * u * (1 - drop * 0.6)), int(8 * u)), 0, 0, 360, 255, -1, cv2.LINE_AA), (0, 0, 0), 0.35 * fade)
+    R = 46 * u
+    pts = [[int((cx + math.cos(a) * R) * 16), int((py - 82 * u + math.sin(a) * R) * 16)] for a in np.linspace(math.pi * 0.82, math.pi * 2.18, 30)]
+    pts.append([int(cx * 16), int(py * 16)])
+    poly = np.array(pts, np.int32)
+    c.shape(lambda m: cv2.fillPoly(m, [poly], 255, cv2.LINE_AA, shift=4), col, fade)
+    c.shape(lambda m: cv2.circle(m, (int(cx), int(py - 82 * u)), int(R * 0.42), 255, -1, cv2.LINE_AA), (255, 255, 255), fade)
+    lab = r.choice(["YOU ARE HERE", "LOCATION", "DESTINATION", "STORE", "MEETING POINT"])
+    la = _ease((p - 0.4) / 0.1) * fade
+    if la > 0:
+        from . import fonts
+        tw = fonts.measure("montserrat_bold", lab, 22 * u, keep_case=True)
+        lx, ly = cx + 70 * u, py - 100 * u
+        c.rect(lx, ly - 26 * u, lx + tw + 44 * u, ly + 26 * u, (255, 255, 255), 0.97 * la, r=26 * u)
+        c.text("montserrat_bold", lab, lx + 22 * u, ly, 22 * u, "#111111", alpha=la)
+
+
+_CONVO = [("in", "Hey! Are you free later?"), ("out", "Yes! What's up?"), ("in", "Want to grab coffee?"),
+          ("out", "Sounds great"), ("in", "See you at 5"), ("out", "Perfect, see you then!")]
+
+
+def _chat_bubbles(c, t, r, secs, w, h, u):
+    import cv2
+    n, p = _cycle(t, secs, 9.0)
+    msgs = _CONVO
+    blue = r.choice([(0, 122, 255), (52, 199, 89), (124, 77, 255)])
+    pw = min(w * 0.8, 760 * u) if w >= h else w * 0.86
+    x0 = (w - pw) / 2
+    y_bottom = h * (0.82 if w >= h else 0.76)
+    fade = _fade(p, 0.03, 0.06)
+    shown = min(len(msgs), int(p * 9 / 1.3))
+    typing = (p * 9 / 1.3) % 1.0 < 0.45 and shown < len(msgs)
+    from . import fonts
+    y = y_bottom
+    items = list(range(shown))[::-1]
+    if typing:
+        side = msgs[shown][0]
+        bw, bh = 110 * u, 64 * u
+        bx = x0 if side == "in" else x0 + pw - bw
+        c.rect(bx, y - bh, bx + bw, y, (229, 229, 234) if side == "in" else blue, fade, r=32 * u)
+        for j in range(3):
+            a = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(math.tau * (t * _loops(secs, 0.7) - j * 0.15)))
+            c.shape(lambda m, j=j: cv2.circle(m, (int(bx + 32 * u + j * 23 * u), int(y - bh / 2)), int(7 * u), 255, -1, cv2.LINE_AA),
+                    (120, 120, 128) if side == "in" else (255, 255, 255), a * fade)
+        y -= bh + 16 * u
+    for i in items:
+        side, txt = msgs[i]
+        tw = fonts.measure("montserrat", txt, 26 * u, keep_case=True)
+        bw, bh = tw + 56 * u, 70 * u
+        bx = x0 if side == "in" else x0 + pw - bw
+        age = (p * 9 / 1.3) - i - 1
+        pop = 1 + 0.08 * math.exp(-(max(0.0, age) / 0.12) ** 2) if age < 0.6 else 1.0
+        c.rect(bx, y - bh * pop, bx + bw, y, (229, 229, 234) if side == "in" else blue, fade, r=34 * u)
+        c.text("montserrat", txt, bx + 28 * u, y - bh * pop / 2, 26 * u, "#111111" if side == "in" else "#FFFFFF", alpha=fade)
+        y -= bh + 16 * u
+        if y < h * 0.1:
+            break
+
+
+def _battery_charge(c, t, r, secs, w, h, u):
+    import cv2
+    import numpy as np
+    n, p = _cycle(t, secs, 6.0)
+    q = _ease((p - 0.05) / 0.8)
+    pct = int(round(q * 100))
+    fade = _fade(p)
+    bw, bh = 520 * u, 240 * u
+    x0, y0 = w / 2 - bw / 2, h / 2 - bh / 2
+    col = (255, 59, 48) if pct < 20 else ((255, 204, 0) if pct < 50 else (52, 199, 89))
+    c.shape(lambda m: cv2.rectangle(m, (int(x0), int(y0)), (int(x0 + bw), int(y0 + bh)), 255, max(3, int(10 * u)), cv2.LINE_AA), (255, 255, 255), fade)
+    c.rect(x0 + bw + 8 * u, y0 + bh * 0.32, x0 + bw + 30 * u, y0 + bh * 0.68, (255, 255, 255), fade, r=6 * u)
+    pad = 20 * u
+    if q > 0.005:
+        c.rect(x0 + pad, y0 + pad, x0 + pad + (bw - 2 * pad) * q, y0 + bh - pad, col, fade, r=8 * u)
+    bolt = np.array([[int((w / 2 + dx * 40 * u) * 16), int((h / 2 + dy * 40 * u) * 16)] for dx, dy in
+                     ((0.25, -1.4), (-0.75, 0.2), (-0.05, 0.2), (-0.3, 1.4), (0.75, -0.2), (0.05, -0.2))], np.int32)
+    g = 0.8 + 0.2 * math.sin(math.tau * t * _loops(secs, 1.0))
+    c.shape(lambda m: cv2.fillPoly(m, [bolt], 255, cv2.LINE_AA, shift=4), (255, 255, 255), fade * g)
+    c.text("montserrat_bold", f"{pct}%", w / 2, y0 + bh + 70 * u, 48 * u, "#FFFFFF", "c", fade, shadow=True)
+
+
+def _audio_player(c, t, r, secs, w, h, u):
+    import cv2
+    pw, ph = min(w * 0.86, 860 * u), 170 * u
+    x0 = (w - pw) / 2
+    y0 = h - ph - (90 if w >= h else 300) * u
+    acc = r.choice([(30, 215, 96), (255, 85, 0), (124, 77, 255), (0, 170, 255), (255, 45, 85)])
+    c.rect(x0, y0, x0 + pw, y0 + ph, (16, 18, 26), 0.92, r=24 * u)
+    art = 122 * u
+    c.rect(x0 + 24 * u, y0 + 24 * u, x0 + 24 * u + art, y0 + 24 * u + art, acc, r=14 * u)
+    ax, ay = int(x0 + 24 * u + art / 2), int(y0 + 24 * u + art / 2)
+    c.shape(lambda m: cv2.circle(m, (ax, ay), int(art * 0.3), 255, max(2, int(6 * u)), cv2.LINE_AA), (255, 255, 255), 0.85)
+    c.shape(lambda m: cv2.circle(m, (ax, ay), int(art * 0.08), 255, -1, cv2.LINE_AA), (255, 255, 255), 0.85)
+    title = r.choice(["Morning Drive", "Deep Focus", "Weekend Vibes", "Episode 42: Big Ideas", "Night Lights", "The Daily Brief"])
+    who = r.choice(["Podcast", "Now playing", "Radio", "Audio"])
+    tx = x0 + 24 * u + art + 30 * u
+    c.text("montserrat_bold", title, tx, y0 + 50 * u, 28 * u, "#FFFFFF")
+    c.text("montserrat", who, tx, y0 + 88 * u, 20 * u, "#9AA0AE")
+    # waveform moving through, played part in colour
+    wx0, wx1, wy = tx, x0 + pw - 120 * u, y0 + 132 * u
+    bars = 48
+    prog = t                                                  # the playhead travels once per loop
+    for i in range(bars):
+        f = i / bars
+        v = 0.25 + 0.75 * abs(math.sin(i * 1.7 + 0.6) * math.sin(math.tau * (t * _loops(secs, 1.0) + i * 0.13)) * 0.6 +
+                              math.sin(i * 0.37 + 1.1) * 0.4)
+        bx = wx0 + f * (wx1 - wx0)
+        bh = max(3 * u, v * 34 * u)
+        c.rect(bx, wy - bh / 2, bx + (wx1 - wx0) / bars * 0.55, wy + bh / 2, acc if f < prog else (90, 96, 112), r=2 * u)
+    # play / pause button
+    px, py = int(x0 + pw - 62 * u), int(y0 + ph / 2)
+    c.shape(lambda m: cv2.circle(m, (px, py), int(40 * u), 255, -1, cv2.LINE_AA), (255, 255, 255))
+    c.rect(px - 13 * u, py - 15 * u, px - 4 * u, py + 15 * u, (16, 18, 26))
+    c.rect(px + 4 * u, py - 15 * u, px + 13 * u, py + 15 * u, (16, 18, 26))
+
+
+def _kpi_ring(c, t, r, secs, w, h, u):
+    import cv2
+    n, p = _cycle(t, secs, 5.0)
+    goal = r.randrange(62, 97)
+    q = _ease((p - 0.05) / 0.6) * goal / 100
+    fade = _fade(p)
+    acc = r.choice([(0, 170, 255), (52, 199, 89), (255, 149, 0), (175, 82, 222), (255, 59, 92)])
+    cx, cy, R = w / 2, h / 2, 190 * u
+    th = max(4, int(30 * u))
+    c.shape(lambda m: cv2.circle(m, (int(cx), int(cy)), int(R), 255, th, cv2.LINE_AA), (255, 255, 255), 0.18 * fade)
+    if q > 0.003:
+        c.shape(lambda m: cv2.ellipse(m, (int(cx), int(cy)), (int(R), int(R)), -90, 0, 360 * q, 255, th, cv2.LINE_AA), acc, fade)
+    c.text("montserrat_bold", f"{int(round(q * 100))}%", cx, cy - 6 * u, 84 * u, "#FFFFFF", "c", fade, shadow=True)
+    c.text("montserrat", r.choice(["Completed", "Goal reached", "Growth", "Satisfaction", "Progress", "Market share"]),
+           cx, cy + 66 * u, 24 * u, "#DDE3EE", "c", fade, shadow=True)
+
+
+def _speed_gauge(c, t, r, secs, w, h, u):
+    import cv2
+    cx, cy, R = w / 2, h / 2 + 90 * u, 240 * u
+    acc = r.choice([(255, 59, 48), (0, 170, 255), (255, 149, 0), (52, 199, 89)])
+    th = max(4, int(22 * u))
+    c.shape(lambda m: cv2.ellipse(m, (int(cx), int(cy)), (int(R), int(R)), 0, 150, 390, 255, th, cv2.LINE_AA), (255, 255, 255), 0.2)
+    v = 0.55 + 0.3 * math.sin(math.tau * _loops(secs, 5.0) * t) + 0.08 * math.sin(math.tau * _loops(secs, 1.3) * t)
+    v = max(0.02, min(0.98, v))
+    c.shape(lambda m: cv2.ellipse(m, (int(cx), int(cy)), (int(R), int(R)), 0, 150, 150 + 240 * v, 255, th, cv2.LINE_AA), acc)
+    for i in range(11):                                        # ticks
+        a = math.radians(150 + 24 * i)
+        r0, r1 = R - 40 * u, R - (62 if i % 5 == 0 else 52) * u
+        c.shape(lambda m, a=a, r0=r0, r1=r1: cv2.line(m, (int(cx + math.cos(a) * r0), int(cy + math.sin(a) * r0)),
+                                                     (int(cx + math.cos(a) * r1), int(cy + math.sin(a) * r1)), 255,
+                                                     max(1, int(4 * u)), cv2.LINE_AA), (255, 255, 255), 0.8)
+    a = math.radians(150 + 240 * v)
+    c.shape(lambda m: cv2.line(m, (int(cx), int(cy)), (int(cx + math.cos(a) * (R - 70 * u)), int(cy + math.sin(a) * (R - 70 * u))),
+                               255, max(2, int(8 * u)), cv2.LINE_AA), (255, 255, 255))
+    c.shape(lambda m: cv2.circle(m, (int(cx), int(cy)), int(18 * u), 255, -1, cv2.LINE_AA), acc)
+    unit = r.choice([("MBPS", 1000), ("KM/H", 240), ("MPH", 160), ("RPM x100", 80)])
+    c.text("montserrat_bold", str(int(v * unit[1])), cx, cy + 90 * u, 64 * u, "#FFFFFF", "c", shadow=True)
+    c.text("montserrat", unit[0], cx, cy + 146 * u, 22 * u, "#C9D2E3", "c", shadow=True)
+
+
 def layer(kind, t, seed, secs, w, h):
     r = random.Random(f"{kind}|{seed}")
     u = _unit(w, h)
@@ -622,5 +892,8 @@ def layer(kind, t, seed, secs, w, h):
     {"viewfinder": _viewfinder, "live_stream": _live_stream, "weather": _weather, "scoreboard": _scoreboard,
      "subscribe": _subscribe, "market_widget": _market_widget, "lower_third": _lower_third,
      "notifications": _notifications, "like_button": _like_button, "live_chat": _live_chat, "on_air": _on_air,
-     "swipe_up": _swipe_up, "loading": _loading}[kind](c, t, r, secs, w, h, u)
+     "swipe_up": _swipe_up, "loading": _loading, "countdown": _countdown, "sale_badge": _sale_badge,
+     "rating_stars": _rating_stars, "location_pin": _location_pin, "chat_bubbles": _chat_bubbles,
+     "battery_charge": _battery_charge, "audio_player": _audio_player, "kpi_ring": _kpi_ring,
+     "speed_gauge": _speed_gauge}[kind](c, t, r, secs, w, h, u)
     return c.out()

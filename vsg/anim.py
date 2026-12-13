@@ -815,6 +815,24 @@ OVERLAY_WORDS = {
                  "vertical, mobile, shop now, learn more"),
     "loading": ("Loading Progress Bar", "loading, progress bar, loading bar, percent, download, upload, installing, "
                 "progress, ui, interface, waiting"),
+    "countdown": ("Countdown Timer 5 to 1", "countdown, timer, numbers, five, start, launch, intro, clock, counting, "
+                  "ring, seconds, begin"),
+    "sale_badge": ("Sale Discount Badge", "sale, discount, percent off, badge, starburst, deal, offer, shopping, "
+                   "promo, black friday, price, retail"),
+    "rating_stars": ("Five Star Rating Reviews", "rating, stars, five stars, review, reviews, feedback, customer, "
+                     "quality, score, testimonial, satisfaction"),
+    "location_pin": ("Location Pin Drop", "location, pin, map pin, gps, marker, navigation, destination, map, "
+                     "here, place, travel, delivery"),
+    "chat_bubbles": ("Chat Message Bubbles with Typing", "chat, messages, text message, bubbles, typing, conversation, "
+                     "messaging, phone, sms, social media, communication"),
+    "battery_charge": ("Battery Charging", "battery, charging, charge, power, energy, percent, phone battery, "
+                       "electric, full, low battery, lightning"),
+    "audio_player": ("Audio Podcast Player", "audio player, podcast, music player, waveform, now playing, radio, "
+                     "streaming, play button, sound, episode"),
+    "kpi_ring": ("Percentage Ring Infographic", "percentage, progress ring, donut chart, infographic, kpi, statistics, "
+                 "data, growth, percent, chart, business"),
+    "speed_gauge": ("Speedometer Gauge", "speedometer, gauge, speed, meter, dashboard, needle, performance, "
+                    "internet speed, rpm, fast, measurement"),
 }
 
 

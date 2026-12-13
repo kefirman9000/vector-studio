@@ -16,7 +16,10 @@ EXTRAS = {"auto": "Auto (by holiday: snow, fireworks, hearts, leaves...)", "none
           "live_stream": "Live stream badge + hearts", "subscribe": "Subscribe button click", "scoreboard": "Sports score bug",
           "viewfinder": "Camera viewfinder (REC)", "lower_third": "Name and title lower third",
           "notifications": "Phone notifications", "like_button": "Like button click", "live_chat": "Live chat",
-          "on_air": "ON AIR sign + audio bars", "swipe_up": "Swipe up / call to action", "loading": "Loading bar"}
+          "on_air": "ON AIR sign + audio bars", "swipe_up": "Swipe up / call to action", "loading": "Loading bar",
+          "countdown": "Countdown 5 to 1", "sale_badge": "Spinning sale badge", "rating_stars": "Review stars",
+          "location_pin": "Location pin drop", "chat_bubbles": "Chat bubbles + typing", "battery_charge": "Battery charging",
+          "audio_player": "Audio / podcast player", "kpi_ring": "Percentage ring", "speed_gauge": "Speedometer gauge"}
 BY_SEASON = {"christmas": "snow", "winter": "snow", "hanukkah": "snow", "new_year": "fireworks", "independence": "fireworks",
              "diwali": "fireworks", "lunar_new_year": "fireworks", "valentine": "hearts", "mothers_day": "hearts",
              "graduation": "confetti", "pride": "confetti", "holi": "confetti", "juneteenth": "confetti",
