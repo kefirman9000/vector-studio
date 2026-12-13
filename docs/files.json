@@ -1,5 +1,5 @@
 {
-"build": "31d4b18d7b",
+"build": "1bab741429",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "6eaa3ec056",
@@ -96,7 +96,7 @@
 "vsg/outline.py": "b3dfed0ce3",
 "vsg/outline2.py": "bf49c04c11",
 "vsg/overlays.py": "bf0e8e330f",
-"vsg/overlays2.py": "a84bb152f1",
+"vsg/overlays2.py": "e483aec8f1",
 "vsg/packs.py": "053bb00f19",
 "vsg/palettes.py": "e71457a3ab",
 "vsg/params.py": "1031f216fa",
@@ -132,7 +132,7 @@
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "649777cede",
-"vsg/version.py": "16341c2708",
+"vsg/version.py": "27a23f1ad5",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
