@@ -697,13 +697,14 @@ def overlay_frame(kind, t, seed, secs, w, h):
     difference gives their coverage; glowing ones (fireworks, sparkles) take their brightness as coverage."""
     from . import overlays, overlays2
     np = _np
-    if kind in overlays2.GRAPHICS:                    # panels and text: their own colours and coverage
+    base = overlays2.split(kind)[0]
+    if base in overlays2.GRAPHICS:                    # panels and text: their own colours and coverage
         return overlays2.layer(kind, t, seed, secs, w, h)
-    if kind in overlays2.GLOWS:
-        black = overlays2.light(kind, t, seed, secs, w, h)
+    if base in overlays2.GLOWS:
+        black = overlays2.light(base, t, seed, secs, w, h)
     else:
         black = overlays.apply(np.zeros((h, w, 3), np.uint8), kind, t, seed, secs)
-    if kind in _ADDITIVE or kind in overlays2.GLOWS:
+    if kind in _ADDITIVE or base in overlays2.GLOWS:
         a = black.max(axis=2)
         safe = np.maximum(a, 1).astype(np.float32)[..., None]
         rgb = np.clip(black.astype(np.float32) * 255.0 / safe, 0, 255).astype(np.uint8)
@@ -800,12 +801,31 @@ OVERLAY_WORDS = {
                    "score bug, lower third, live sports"),
     "viewfinder": ("Camera Viewfinder REC", "viewfinder, camera, recording, rec, camcorder, frame, timecode, video, "
                    "battery, focus, record"),
+    "lower_third": ("Name and Title Lower Third", "lower third, name title, caption, interview, broadcast, tv, "
+                    "presenter, speaker, label, template, corporate"),
+    "notifications": ("Phone Notification Pop Ups", "notification, phone, smartphone, pop up, message, alert, app, "
+                      "mobile, banner, social media, payment, delivery"),
+    "like_button": ("Like Button Click", "like, like button, heart, click, cursor, social media, reaction, love, "
+                    "counter, engagement"),
+    "live_chat": ("Live Chat Stream", "live chat, chat, comments, messages, live stream, streaming, social media, "
+                  "viewers, scrolling, community"),
+    "on_air": ("On Air Sign with Audio Bars", "on air, podcast, radio, broadcast, live, studio, audio, sound bars, "
+               "equalizer, microphone, recording"),
+    "swipe_up": ("Swipe Up Call to Action", "swipe up, call to action, arrow, social media, story, link, button, "
+                 "vertical, mobile, shop now, learn more"),
+    "loading": ("Loading Progress Bar", "loading, progress bar, loading bar, percent, download, upload, installing, "
+                "progress, ui, interface, waiting"),
 }
 
 
 def overlay_meta(kind, bg, shape, size, fps):
     """Stock title and keywords for an overlay clip."""
+    from .overlays2 import split
+    kind, sc = split(kind)
     name, words = OVERLAY_WORDS.get(kind, (kind.title(), kind))
+    if sc != 1.0:
+        name = "Large " + name
+        words += ", large, big, bold"
     where = {"alpha": "with Alpha Channel", "black": "on Black Background", "green": "on Green Screen"}[bg]
     from .overlays3 import NOLOOP
     loop = kind not in NOLOOP

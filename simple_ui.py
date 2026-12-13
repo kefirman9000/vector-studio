@@ -725,6 +725,10 @@ class SimpleMode:
         ov_bg = ttk.Combobox(r3, state="readonly", values=ov_bgs, width=30)
         ov_bg.set(self.ui.get("vid_ov_bg", ov_bgs[0]))
         ov_bg.pack(side="left")
+        ov_sizes = ["Normal size", "Large", "Normal + Large"]
+        ov_size = ttk.Combobox(r3, state="readonly", values=ov_sizes, width=14)
+        ov_size.set(self.ui.get("vid_ov_size", ov_sizes[0]))
+        ov_size.pack(side="left", padx=(4, 0))
         ttk.Label(top, text="Overlay clips are the extras on their own (confetti, snow, sparkles...) for editors to lay over "
                   "their footage: transparent ProRes 4444, on black or on green screen. They sell as their own stock clips.",
                   wraplength=470, style="Hint.TLabel").pack(anchor="w", pady=(2, 0))
@@ -794,7 +798,7 @@ class SimpleMode:
             self.ui.update(vid_motion=motion, vid_seconds=secs, vid_size=size, vid_fps=fps, vid_fmt=fmt, vid_quality=quality,
                            vid_encoder=encoder, vid_glow=glow_v.get(), vid_dither=dith_v.get())
             shapes = [k for k, v in shape_vs.items() if v.get()] or ["wide"]
-            self.ui.update(vid_shapes=shapes, vid_ov_kind=ov_kind.get(), vid_ov_bg=ov_bg.get())
+            self.ui.update(vid_shapes=shapes, vid_ov_kind=ov_kind.get(), vid_ov_bg=ov_bg.get(), vid_ov_size=ov_size.get())
             from vsg import jobs
             jobs._save("ui.json", self.ui)
             if remake:
@@ -810,6 +814,9 @@ class SimpleMode:
             win.destroy()
             if src.get() == "overlay":
                 kinds = [k for k, v in overlays.EXTRAS.items() if k not in ("auto", "none") and (ov_kind.get() == "All extras" or v == ov_kind.get())]
+                from vsg import overlays2
+                big = [k + "_xl" for k in kinds if k in overlays2.GRAPHICS]   # graphics come Large too (glows don't need it)
+                kinds = (big or kinds) if ov_size.get() == "Large" else (kinds + big if ov_size.get() == "Normal + Large" else kinds)
                 bgs = list(anim.OVERLAY_BG) if ov_bg.get() == ov_bgs[0] else [pick(anim.OVERLAY_BG, ov_bg.get())]
                 return self._simple_overlays_run(dict(seconds=secs, size=size, fps=fps, quality=quality, encoder=encoder,
                                                       shapes=shapes), kinds, bgs)

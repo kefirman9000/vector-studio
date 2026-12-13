@@ -14,7 +14,9 @@ EXTRAS = {"auto": "Auto (by holiday: snow, fireworks, hearts, leaves...)", "none
           "ticker": "Stock market ticker", "crypto_ticker": "Crypto price ticker", "special_report": "Special report banner",
           "weather_alert": "Weather alert banner", "weather": "Weather forecast strip", "market_widget": "Market index widget",
           "live_stream": "Live stream badge + hearts", "subscribe": "Subscribe button click", "scoreboard": "Sports score bug",
-          "viewfinder": "Camera viewfinder (REC)"}
+          "viewfinder": "Camera viewfinder (REC)", "lower_third": "Name and title lower third",
+          "notifications": "Phone notifications", "like_button": "Like button click", "live_chat": "Live chat",
+          "on_air": "ON AIR sign + audio bars", "swipe_up": "Swipe up / call to action", "loading": "Loading bar"}
 BY_SEASON = {"christmas": "snow", "winter": "snow", "hanukkah": "snow", "new_year": "fireworks", "independence": "fireworks",
              "diwali": "fireworks", "lunar_new_year": "fireworks", "valentine": "hearts", "mothers_day": "hearts",
              "graduation": "confetti", "pride": "confetti", "holi": "confetti", "juneteenth": "confetti",
@@ -155,7 +157,7 @@ def apply(frame, kind, t, seed, secs, colors=None):
         over = cv2.add(over, glow)
         return cv2.add(frame, over)                            # light adds up, like real fireworks
     from . import overlays2
-    if kind in overlays2.KINDS:
+    if overlays2.split(kind)[0] in overlays2.KINDS:
         return overlays2.apply(frame, kind, t, seed, secs)
     if kind == "confetti":
         return _confetti(frame, t, r, secs, k, S, colors)

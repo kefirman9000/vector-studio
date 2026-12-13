@@ -291,12 +291,14 @@ def _scroll(strip, w, t):
 
 
 def _news_parts(seed, w, h, secs=10.0, variant=None):
-    key = ("news", seed, w, h, secs, variant)
+    from .overlays3 import _SCALE
+    key = ("news", seed, w, h, secs, variant, _SCALE.get())
     if key in _CACHE:
         return _CACHE[key]
     from .core import Doc
     r = random.Random(f"news|{seed}")
-    u = min(w, h * 16 / 9) / 1920.0 * (1.7 if h > w else (1.25 if h == w else 1.0))   # bigger on tall frames (phones)
+    from .overlays3 import _unit
+    u = _unit(w, h)                                              # bigger on tall frames (phones) and in Large
     red, dark, white, ink = r.choice([("#D0161E", "#0E1B33", "#FFFFFF", "#101828"), ("#C8102E", "#111111", "#F4F4F4", "#111111"),
                                      ("#E63312", "#0B2545", "#FFFFFF", "#0B2545")])
     if variant == "special_report":
@@ -363,12 +365,14 @@ def _hex(c):
 
 
 def _ticker_parts(seed, w, h, secs=10.0, crypto=False):
-    key = ("ticker", seed, w, h, secs, crypto)
+    from .overlays3 import _SCALE
+    key = ("ticker", seed, w, h, secs, crypto, _SCALE.get())
     if key in _CACHE:
         return _CACHE[key]
     from .core import Doc
     r = random.Random(f"ticker|{seed}")
-    u = min(w, h * 16 / 9) / 1920.0 * (1.7 if h > w else (1.25 if h == w else 1.0))
+    from .overlays3 import _unit
+    u = _unit(w, h)
     bar_h = int(64 * u)
     y1 = h - int(40 * u) if h <= w else h - int(160 * u)
     y0 = y1 - bar_h
@@ -403,8 +407,21 @@ def _ticker_parts(seed, w, h, secs=10.0, crypto=False):
     return out
 
 
+def split(kind):
+    """'weather_xl' -> ('weather', 1.7): the Large version of a graphic."""
+    return (kind[:-3], 1.7) if kind.endswith("_xl") else (kind, 1.0)
+
+
 def layer(kind, t, seed, secs, w, h, crypto=False, variant=None):
     """A graphic extra on its own: (rgb, alpha) uint8."""
+    base, sc = split(kind)
+    if sc != 1.0:
+        from .overlays3 import _SCALE
+        tok = _SCALE.set(sc)
+        try:
+            return layer(base, t, seed, secs, w, h, crypto, variant)
+        finally:
+            _SCALE.reset(tok)
     import cv2
     import numpy as np
     if kind not in ("news", "ticker"):
@@ -461,8 +478,8 @@ def apply(frame, kind, t, seed, secs):
     import cv2
     import numpy as np
     h, w = frame.shape[:2]
-    if kind in GLOWS:
-        return cv2.add(frame, light(kind, t, seed, secs, w, h))
+    if split(kind)[0] in GLOWS:
+        return cv2.add(frame, light(split(kind)[0], t, seed, secs, w, h))
     rgb, a = layer(kind, t, seed, secs, w, h)
     m = a.astype(np.float32)[..., None] / 255.0
     return (frame.astype(np.float32) * (1 - m) + rgb.astype(np.float32) * m).astype(np.uint8)

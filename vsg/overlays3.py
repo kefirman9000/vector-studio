@@ -7,11 +7,14 @@ import math
 import random
 
 KINDS = ("viewfinder", "live_stream", "weather", "scoreboard", "subscribe", "market_widget", "crypto_ticker",
-         "special_report", "weather_alert")
+         "special_report", "weather_alert", "lower_third", "notifications", "like_button", "live_chat", "on_air",
+         "swipe_up", "loading")
 # these show a running clock or counter, so their clips are not sold as seamless loops
 NOLOOP = {"viewfinder", "scoreboard"}
 
 _TEXT = {}
+import contextvars
+_SCALE = contextvars.ContextVar("overlay_scale", default=1.0)     # the Large versions draw everything bigger
 
 
 def _loops(secs, period):
@@ -31,9 +34,9 @@ def _text(key, s, cap, color):
     from . import fonts
     from .core import Doc
     from .overlays2 import _render_rgba
-    w = fonts.measure(key, s, cap)
+    w = fonts.measure(key, s, cap, keep_case=True)           # as written: messages read in normal case
     pad = cap * 0.35
-    shapes, w, _c, _s = fonts.text(key, s, pad + w / 2, cap * 0.9, cap, None, color)
+    shapes, w, _c, _s = fonts.text(key, s, pad + w / 2, cap * 0.9, cap, None, color, keep_case=True)
     d = Doc(max(2, int(math.ceil(w + 2 * pad))), max(2, int(math.ceil(cap * 1.8))), "#000000")
     d.layers = [("T", shapes)]
     out = _render_rgba(d)
@@ -126,7 +129,7 @@ class Canvas:
 
 
 def _unit(w, h):
-    return min(w, h * 16 / 9) / 1920.0 * (1.7 if h > w else (1.25 if h == w else 1.0))
+    return min(w, h * 16 / 9) / 1920.0 * (1.7 if h > w else (1.25 if h == w else 1.0)) * _SCALE.get()
 
 
 def _clock(sec):
@@ -359,6 +362,253 @@ def _market_widget(c, t, r, secs, w, h, u):
            "#2BD67B" if up else "#FF4D5E", "r")
 
 
+def _cursor(c, px, py, u, press=1.0):
+    import cv2
+    import numpy as np
+    arrow = [(0, 0), (0, 34), (9, 26), (16, 41), (22, 38), (15, 24), (27, 24)]
+    poly = np.array([[int((px + ax * u * press) * 16), int((py + ay * u * press) * 16)] for ax, ay in arrow], np.int32)
+    c.shape(lambda m: cv2.fillPoly(m, [poly], 255, cv2.LINE_AA, shift=4), (255, 255, 255))
+    c.shape(lambda m: cv2.polylines(m, [poly], True, 255, max(1, int(2 * u)), cv2.LINE_AA, shift=4), (20, 20, 20))
+
+
+def _heart_poly(cx, cy, size):
+    import numpy as np
+    pts = []
+    for j in range(32):
+        q = math.tau * j / 32
+        px = 16 * math.sin(q) ** 3
+        py = -(13 * math.cos(q) - 5 * math.cos(2 * q) - 2 * math.cos(3 * q) - math.cos(4 * q))
+        pts.append([int((cx + px * size / 16) * 16), int((cy + py * size / 16) * 16)])
+    return np.array(pts, np.int32)
+
+
+_FIRST = ["Jordan", "Alex", "Taylor", "Morgan", "Casey", "Riley", "Jamie", "Avery", "Quinn", "Drew", "Sam", "Robin"]
+_LAST = ["Ellison", "Marlow", "Hayes", "Bennett", "Calloway", "Reyes", "Whitaker", "Lindqvist", "Okafor", "Delgado"]
+_ROLES = ["Reporter", "Senior Correspondent", "Market Analyst", "Meteorologist", "Founder & CEO", "Head Chef",
+          "Travel Host", "Sports Editor", "Lead Designer", "Science Writer", "Fitness Coach", "Product Manager"]
+
+
+def _lower_third(c, t, r, secs, w, h, u):
+    acc = r.choice([(0, 132, 255), (230, 40, 70), (0, 170, 140), (250, 170, 0), (140, 80, 230)])
+    name = f"{r.choice(_FIRST)} {r.choice(_LAST)}".upper()
+    role = r.choice(_ROLES).upper()
+    x0 = 90 * u if w >= h else 50 * u
+    y0 = h - (230 if w >= h else 420) * u
+    from . import fonts
+    nw = fonts.measure("montserrat_bold", name, 38 * u, keep_case=True)
+    rw_ = fonts.measure("montserrat", role, 22 * u, keep_case=True)
+    W = max(nw, rw_) + 70 * u
+    c.rect(x0, y0, x0 + 12 * u, y0 + 132 * u, acc)
+    c.rect(x0 + 12 * u, y0, x0 + 12 * u + W, y0 + 80 * u, (255, 255, 255), 0.97)
+    c.text("montserrat_bold", name, x0 + 40 * u, y0 + 40 * u, 38 * u, "#111827")
+    c.rect(x0 + 12 * u, y0 + 80 * u, x0 + 12 * u + rw_ + 60 * u, y0 + 132 * u, acc)
+    c.text("montserrat", role, x0 + 40 * u, y0 + 106 * u, 22 * u, "#FFFFFF")
+    k = _loops(secs, 5.0)                                     # a light sweeps across now and then
+    p = (t * k) % 1.0
+    if p < 0.25:
+        sx = x0 + (W + 40 * u) * (p / 0.25)
+        import cv2
+        import numpy as np
+        poly = np.array([[int((sx) * 16), int(y0 * 16)], [int((sx + 40 * u) * 16), int(y0 * 16)],
+                         [int((sx + 10 * u) * 16), int((y0 + 80 * u) * 16)], [int((sx - 30 * u) * 16), int((y0 + 80 * u) * 16)]], np.int32)
+        clip_x1 = int(x0 + 12 * u + W)
+        def d(m):
+            cv2.fillPoly(m, [poly], 255, cv2.LINE_AA, shift=4)
+            m[:, clip_x1:] = 0
+            m[:, :int(x0 + 12 * u)] = 0
+        c.shape(d, acc, 0.25)
+
+
+_NOTES = [("Messages", "New message", "Are we still on for tonight?", (52, 199, 89), "chat"),
+          ("Bank", "Payment received", "$250.00 was added to your account", (0, 122, 255), "money"),
+          ("Delivery", "Your order has shipped", "Arriving tomorrow by 8 PM", (255, 149, 0), "box"),
+          ("Social", "New follower", "Someone started following you", (255, 45, 85), "heart"),
+          ("Calendar", "Meeting in 10 minutes", "Weekly team sync", (175, 82, 222), "cal"),
+          ("Fitness", "Goal reached", "You hit 10,000 steps today", (255, 59, 48), "bolt")]
+
+
+def _notifications(c, t, r, secs, w, h, u):
+    import cv2
+    notes = _NOTES[:]
+    r.shuffle(notes)
+    dark = r.random() < 0.5
+    k = _loops(secs, 2.5)
+    i = int(t * k) % len(notes)
+    p = (t * k) % 1.0
+    app, title, body, col, icon = notes[i]
+    cw, ch = min(w * 0.9, 760 * u), 132 * u
+    x0 = (w - cw) / 2 if h >= w else w - cw - 40 * u
+    slide = min(1.0, p / 0.12) if p < 0.5 else min(1.0, (1 - p) / 0.12)
+    slide = 0.5 - 0.5 * math.cos(math.pi * slide)
+    y0 = 40 * u - (1 - slide) * (ch + 60 * u)
+    bg = (38, 38, 42) if dark else (250, 250, 252)
+    c.rect(x0, y0, x0 + cw, y0 + ch, bg, 0.96 * slide + 0.04, r=26 * u)
+    ix, iy, isz = x0 + 26 * u, y0 + 28 * u, 76 * u
+    c.rect(ix, iy, ix + isz, iy + isz, col, r=18 * u)
+    gx, gy = int(ix + isz / 2), int(iy + isz / 2)
+    s_ = isz * 0.28
+    if icon == "chat":
+        c.shape(lambda m: cv2.ellipse(m, (gx, gy - 2), (int(s_ * 1.2), int(s_)), 0, 0, 360, 255, -1, cv2.LINE_AA), (255, 255, 255))
+    elif icon == "heart":
+        poly = _heart_poly(gx, gy + s_ * 0.1, s_ * 1.1)
+        c.shape(lambda m: cv2.fillPoly(m, [poly], 255, cv2.LINE_AA, shift=4), (255, 255, 255))
+    elif icon == "money":
+        c.text("montserrat_bold", "$", gx, gy, s_ * 1.8, "#FFFFFF", "c")
+    elif icon == "box":
+        c.shape(lambda m: cv2.rectangle(m, (int(gx - s_), int(gy - s_)), (int(gx + s_), int(gy + s_)), 255, max(1, int(4 * u)), cv2.LINE_AA), (255, 255, 255))
+        c.shape(lambda m: cv2.line(m, (int(gx - s_), int(gy - s_ * 0.2)), (int(gx + s_), int(gy - s_ * 0.2)), 255, max(1, int(4 * u)), cv2.LINE_AA), (255, 255, 255))
+    elif icon == "cal":
+        c.text("montserrat_bold", str(r.randrange(1, 29)), gx, gy + 3 * u, s_ * 1.4, "#FFFFFF", "c")
+    else:
+        import numpy as np
+        bolt = np.array([[int((gx + dx * s_) * 16), int((gy + dy * s_) * 16)] for dx, dy in
+                         ((0.2, -1.1), (-0.6, 0.15), (-0.05, 0.15), (-0.25, 1.1), (0.6, -0.15), (0.05, -0.15))], np.int32)
+        c.shape(lambda m: cv2.fillPoly(m, [bolt], 255, cv2.LINE_AA, shift=4), (255, 255, 255))
+    fg, sub = ("#FFFFFF", "#B9BCC6") if dark else ("#111111", "#5B5E66")
+    tx = ix + isz + 24 * u
+    c.text("montserrat", app.upper(), tx, y0 + 36 * u, 16 * u, sub)
+    c.text("montserrat", "now", x0 + cw - 30 * u, y0 + 36 * u, 16 * u, sub, "r")
+    c.text("montserrat_bold", title, tx, y0 + 70 * u, 24 * u, fg)
+    c.text("montserrat", body, tx, y0 + 104 * u, 20 * u, sub)
+
+
+def _like_button(c, t, r, secs, w, h, u):
+    import cv2
+    k = _loops(secs, 5.0)
+    p = (t * k) % 1.0
+    fade = min(1.0, p / 0.06) * min(1.0, (1 - p) / 0.06)
+    liked = p > 0.36
+    base = r.randrange(1200, 98000)
+    n = base + (1 if liked else 0)
+    def short(v):
+        return f"{v / 1000:.1f}K" if v >= 10000 else f"{v:,}"
+    bw, bh = 300 * u, 84 * u
+    cx, cy = w / 2, h * (0.78 if h > w else 0.75)
+    pop = 1 + 0.12 * math.exp(-((p - 0.37) / 0.035) ** 2)
+    c.rect(cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2, (255, 255, 255), 0.96 * fade, r=bh / 2)
+    hx, hy = cx - bw / 2 + 58 * u, cy + 2 * u
+    poly = _heart_poly(hx, hy, 26 * u * pop)
+    if liked:
+        c.shape(lambda m: cv2.fillPoly(m, [poly], 255, cv2.LINE_AA, shift=4), (240, 40, 70), fade)
+    else:
+        c.shape(lambda m: cv2.polylines(m, [poly], True, 255, max(2, int(4 * u)), cv2.LINE_AA, shift=4), (40, 40, 48), fade)
+    if 0.36 < p < 0.6:                                        # a little burst when it's liked
+        q = (p - 0.36) / 0.24
+        for j in range(10):
+            a = math.tau * j / 10
+            d0, d1 = 34 * u + q * 30 * u, 42 * u + q * 44 * u
+            c.shape(lambda m, a=a, d0=d0, d1=d1: cv2.line(m, (int(hx + math.cos(a) * d0), int(hy + math.sin(a) * d0)),
+                                                         (int(hx + math.cos(a) * d1), int(hy + math.sin(a) * d1)), 255,
+                                                         max(1, int(4 * u)), cv2.LINE_AA), (240, 40, 70), (1 - q) * fade)
+    c.text("montserrat_bold", "LIKED" if liked else "LIKE", hx + 50 * u, cy - 14 * u, 20 * u, "#E62846" if liked else "#282830", alpha=fade)
+    c.text("montserrat", short(n), hx + 50 * u, cy + 16 * u, 20 * u, "#55555F", alpha=fade)
+    if 0.15 < p < 0.85:
+        q = (p - 0.15) / 0.2 if p < 0.35 else (1.0 if p < 0.6 else 1 - (p - 0.6) / 0.25)
+        q = 0.5 - 0.5 * math.cos(math.pi * max(0.0, min(1.0, q)))
+        _cursor(c, hx + 6 * u + (1 - q) * w * 0.25, hy + 4 * u + (1 - q) * h * 0.18, u, 0.9 if 0.34 < p < 0.4 else 1.0)
+
+
+_CHAT = ["Hello everyone!", "This is amazing", "Great stream today", "Let's go!", "First time here", "Love this",
+         "So cool", "Can't wait for the next one", "Wow", "Hi from the coast", "Best part so far", "Agreed!",
+         "Turn it up", "Ha ha nice", "Where can I learn more?", "Incredible view", "Happy Friday!", "Thanks for sharing"]
+
+
+def _live_chat(c, t, r, secs, w, h, u):
+    import numpy as np
+    pw = min(w * 0.42 if w >= h else w * 0.84, 620 * u)
+    ph = min(h * 0.55, 520 * u)
+    x0 = 40 * u if w >= h else (w - pw) / 2
+    y1 = h - 60 * u if w >= h else h * 0.8
+    y0 = y1 - ph
+    c.rect(x0, y0 - 54 * u, x0 + pw, y1, (12, 14, 20), 0.72, r=16 * u)
+    c.text("montserrat_bold", "LIVE CHAT", x0 + 24 * u, y0 - 26 * u, 18 * u, "#FFFFFF")
+    c.rect(x0 + pw - 70 * u, y0 - 36 * u, x0 + pw - 24 * u, y0 - 16 * u, (230, 30, 50), r=5 * u)
+    c.text("montserrat_bold", "LIVE", x0 + pw - 47 * u, y0 - 26 * u, 11 * u, "#FFFFFF", "c")
+    lines = []
+    cols = ["#FF7A90", "#7AC8FF", "#9BE38A", "#FFD36B", "#C59BFF", "#FFA36B", "#6BE3D7"]
+    for i in range(14):
+        lines.append((f"{r.choice(['user', 'viewer', 'fan', 'guest'])}{r.randrange(10, 9999)}", r.choice(_CHAT), r.choice(cols)))
+    lh = 44 * u
+    L = lh * len(lines)
+    k = _loops(secs, 2.2 * len(lines))                         # one message scrolls in about every 2 s
+    off = (t * k * L) % L
+    # draw onto a sub canvas the size of the panel, fade the top
+    sub = Canvas(int(pw), int(ph))
+    for j in range(len(lines) * 2):
+        nm, msg, col = lines[j % len(lines)]
+        y = ph - 24 * u - (j * lh - off) if False else ph - 24 * u - j * lh + off
+        if y < -lh or y > ph + lh:
+            continue
+        tw = sub.text("montserrat_bold", nm, 22 * u, y, 18 * u, col)
+        sub.text("montserrat", msg, 22 * u + tw + 12 * u, y, 18 * u, "#FFFFFF")
+    rgb, a = sub.out()
+    fade = np.clip(np.linspace(0, 1, a.shape[0]) * 4, 0, 1)[:, None]
+    c._over((a * fade).astype(np.uint8), rgb.astype(np.float32), 1.0, int(x0), int(y0))
+
+
+def _on_air(c, t, r, secs, w, h, u):
+    import cv2
+    x0 = 60 * u if w >= h else (w - 360 * u) / 2
+    y0 = 60 * u if w >= h else h * 0.1
+    g = 0.75 + 0.25 * (0.5 + 0.5 * math.sin(math.tau * _loops(secs, 2.0) * t))
+    glow = Canvas(c.w, c.h)
+    glow.rect(x0 - 10 * u, y0 - 10 * u, x0 + 370 * u, y0 + 130 * u, (255, 40, 40), r=26 * u)
+    gr, ga = glow.out()
+    ga = cv2.GaussianBlur(ga, (0, 0), 18 * u)
+    c._over(ga, gr.astype("float32"), 0.55 * g)
+    c.rect(x0, y0, x0 + 360 * u, y0 + 120 * u, (int(200 * g + 30), 20, 28), r=22 * u)
+    c.rect(x0 + 8 * u, y0 + 8 * u, x0 + 352 * u, y0 + 112 * u, (int(235 * g + 20), 36, 44), r=16 * u)
+    c.text("montserrat_bold", "ON AIR", x0 + 180 * u, y0 + 60 * u, 50 * u, "#FFFFFF", "c")
+    # live audio bars under the sign
+    bars = 24
+    bw = 360 * u / bars
+    fs = [(r.randrange(1, 4), r.random()) for _ in range(bars)]
+    for i in range(bars):
+        f1, ph = fs[i]
+        v = 0.25 + 0.75 * abs(math.sin(math.tau * (_loops(secs, 0.9) * f1 * t + ph))) * (0.6 + 0.4 * math.sin(math.tau * (i / bars + t)))
+        bh = max(4 * u, v * 70 * u)
+        x = x0 + i * bw
+        c.rect(x + bw * 0.2, y0 + 210 * u - bh, x + bw * 0.8, y0 + 210 * u, (255, 255, 255), 0.92, r=bw * 0.3)
+
+
+def _swipe_up(c, t, r, secs, w, h, u):
+    import cv2
+    label = r.choice(["SWIPE UP", "LEARN MORE", "SHOP NOW", "LINK IN BIO", "WATCH NOW"])
+    cx = w / 2
+    yb = h - (200 if h > w else 120) * u
+    k = _loops(secs, 1.4)
+    p = (t * k) % 1.0
+    bounce = math.sin(math.pi * p) ** 2
+    for j in range(3):                                        # chevrons light up one after another, moving up
+        q = (p * 3 - j) % 3
+        a = max(0.25, 1 - abs(q - 0.5))
+        y = yb - 70 * u - j * 34 * u - bounce * 14 * u
+        c.shape(lambda m, y=y: cv2.polylines(m, [__import__("numpy").array([[int((cx - 34 * u) * 16), int((y + 16 * u) * 16)],
+                                                                             [int(cx * 16), int((y - 16 * u) * 16)],
+                                                                             [int((cx + 34 * u) * 16), int((y + 16 * u) * 16)]], "int32")],
+                                             False, 255, max(2, int(7 * u)), cv2.LINE_AA, shift=4), (255, 255, 255), a)
+    from . import fonts
+    tw = fonts.measure("montserrat_bold", label, 28 * u, keep_case=True)
+    c.rect(cx - tw / 2 - 34 * u, yb - 30 * u, cx + tw / 2 + 34 * u, yb + 30 * u, (255, 255, 255), 0.96, r=30 * u)
+    c.text("montserrat_bold", label, cx, yb, 28 * u, "#111111", "c")
+
+
+def _loading(c, t, r, secs, w, h, u):
+    k = _loops(secs, 5.0)
+    p = (t * k) % 1.0
+    q = min(1.0, max(0.0, (p - 0.05) / 0.75))
+    q = q * q * (3 - 2 * q)                                   # eases in and out
+    fade = min(1.0, p / 0.05) * min(1.0, (1 - p) / 0.08)
+    bw, bh = min(w * 0.6, 900 * u), 26 * u
+    x0, y0 = (w - bw) / 2, h / 2 + 20 * u
+    acc = r.choice([(0, 150, 255), (0, 200, 140), (255, 170, 0), (170, 90, 255)])
+    c.text("montserrat_bold", r.choice(["LOADING", "UPLOADING", "DOWNLOADING", "INSTALLING"]), x0, y0 - 34 * u, 24 * u, "#FFFFFF", alpha=fade)
+    c.text("montserrat_bold", f"{int(round(q * 100))}%", x0 + bw, y0 - 34 * u, 24 * u, "#FFFFFF", "r", fade)
+    c.rect(x0, y0, x0 + bw, y0 + bh, (255, 255, 255), 0.25 * fade, r=bh / 2)
+    if q > 0.01:
+        c.rect(x0, y0, x0 + max(bh, bw * q), y0 + bh, acc, fade, r=bh / 2)
+
+
 def layer(kind, t, seed, secs, w, h):
     r = random.Random(f"{kind}|{seed}")
     u = _unit(w, h)
@@ -370,5 +620,7 @@ def layer(kind, t, seed, secs, w, h):
         return overlays2.layer("news", t, seed, secs, w, h, variant=kind)
     c = Canvas(w, h)
     {"viewfinder": _viewfinder, "live_stream": _live_stream, "weather": _weather, "scoreboard": _scoreboard,
-     "subscribe": _subscribe, "market_widget": _market_widget}[kind](c, t, r, secs, w, h, u)
+     "subscribe": _subscribe, "market_widget": _market_widget, "lower_third": _lower_third,
+     "notifications": _notifications, "like_button": _like_button, "live_chat": _live_chat, "on_air": _on_air,
+     "swipe_up": _swipe_up, "loading": _loading}[kind](c, t, r, secs, w, h, u)
     return c.out()
