@@ -11,7 +11,10 @@ EXTRAS = {"auto": "Auto (by holiday: snow, fireworks, hearts, leaves...)", "none
           "petals": "Drifting petals", "sparkles": "Twinkling sparkles", "bubbles": "Rising bubbles",
           "light_leaks": "Light leaks", "bokeh": "Soft bokeh lights", "dust": "Floating dust", "rain": "Rain",
           "starfield": "Warp-speed stars", "lens_flare": "Lens flare", "news": "Breaking news lower third",
-          "ticker": "Stock market ticker"}
+          "ticker": "Stock market ticker", "crypto_ticker": "Crypto price ticker", "special_report": "Special report banner",
+          "weather_alert": "Weather alert banner", "weather": "Weather forecast strip", "market_widget": "Market index widget",
+          "live_stream": "Live stream badge + hearts", "subscribe": "Subscribe button click", "scoreboard": "Sports score bug",
+          "viewfinder": "Camera viewfinder (REC)"}
 BY_SEASON = {"christmas": "snow", "winter": "snow", "hanukkah": "snow", "new_year": "fireworks", "independence": "fireworks",
              "diwali": "fireworks", "lunar_new_year": "fireworks", "valentine": "hearts", "mothers_day": "hearts",
              "graduation": "confetti", "pride": "confetti", "holi": "confetti", "juneteenth": "confetti",

@@ -8,7 +8,8 @@ import math
 import random
 
 GLOWS = ("light_leaks", "bokeh", "dust", "rain", "starfield", "lens_flare")
-GRAPHICS = ("news", "ticker")
+from .overlays3 import KINDS as _K3
+GRAPHICS = ("news", "ticker") + _K3
 KINDS = GLOWS + GRAPHICS
 
 _CACHE = {}
@@ -183,6 +184,15 @@ _HEADLINES = [
     "Breakthrough announced in clean energy", "Schools prepare for the new year", "Severe weather warning issued",
     "Local team wins championship", "Housing market shows signs of change", "Crowds gather for annual festival",
 ]
+_WEATHER = [
+    "Severe thunderstorm warning in effect", "Flash flood watch until midnight", "Heavy snow expected overnight",
+    "Strong winds forecast through the weekend", "Heat advisory issued for the region", "Dense fog slowing morning traffic",
+    "Freezing rain possible after sunset", "Storm tracking toward the coast", "Temperatures drop sharply tonight",
+    "Hail possible with afternoon storms",
+]
+# made-up coin names for the crypto ticker (no real cryptocurrencies)
+_COINS = ["NOVA", "QBIT", "LUMA", "ZEPH", "KRYO", "ORBX", "VANT", "HELX", "SOLR", "MIRA", "AXON", "PLXR", "TERA", "VYNE",
+          "CRUX", "ONYX", "FLUX", "NEXA", "ARCX", "QORA"]
 _BIG = {"AAPL", "MSFT", "GOOG", "AMZN", "TSLA", "META", "NVDA", "NFLX", "INTC", "ORCL", "IBM", "DIS", "BABA", "UBER", "LYFT",
         "SHOP", "PYPL", "ADBE", "CSCO", "AMD", "QCOM", "SBUX", "NKE", "KO", "PEP", "WMT", "COST", "JPM", "BAC", "GS", "XOM"}
 
@@ -268,13 +278,20 @@ def _scroll(strip, w, t):
     import numpy as np
     rgb, a = strip
     L = rgb.shape[1]
-    off = int(round(t * L)) % L
+    pos = (t * L) % L                       # sub-pixel: blend the two nearest columns, so slow scrolling stays smooth
+    off = int(pos)
+    f = pos - off
     idx = (np.arange(w) + off) % L
-    return rgb[:, idx], a[:, idx]
+    idx2 = (idx + 1) % L
+    if f < 1e-3:
+        return rgb[:, idx], a[:, idx]
+    r_ = (rgb[:, idx].astype(np.float32) * (1 - f) + rgb[:, idx2].astype(np.float32) * f + 0.5).astype(np.uint8)
+    a_ = (a[:, idx].astype(np.float32) * (1 - f) + a[:, idx2].astype(np.float32) * f + 0.5).astype(np.uint8)
+    return r_, a_
 
 
-def _news_parts(seed, w, h, secs=10.0):
-    key = ("news", seed, w, h, secs)
+def _news_parts(seed, w, h, secs=10.0, variant=None):
+    key = ("news", seed, w, h, secs, variant)
     if key in _CACHE:
         return _CACHE[key]
     from .core import Doc
@@ -282,14 +299,18 @@ def _news_parts(seed, w, h, secs=10.0):
     u = min(w, h * 16 / 9) / 1920.0 * (1.7 if h > w else (1.25 if h == w else 1.0))   # bigger on tall frames (phones)
     red, dark, white, ink = r.choice([("#D0161E", "#0E1B33", "#FFFFFF", "#101828"), ("#C8102E", "#111111", "#F4F4F4", "#111111"),
                                      ("#E63312", "#0B2545", "#FFFFFF", "#0B2545")])
+    if variant == "special_report":
+        red, dark = r.choice([("#1652C8", "#0A1430"), ("#0B5FD7", "#101820")])
+    elif variant == "weather_alert":
+        red, dark = r.choice([("#F08A00", "#2A1A06"), ("#E8A400", "#1E1A10")])
     x0 = int(w * (0.04 if h > w else 0.06))
     y_bar = int(h * 0.7) if h > w else h - int(215 * u)          # on phones: above the captions / ticker area
     bh, ch = int(92 * u), int(52 * u)
     shapes = []
-    label = "BREAKING NEWS"
+    label = {"special_report": "SPECIAL REPORT", "weather_alert": "WEATHER ALERT"}.get(variant, "BREAKING NEWS")
     lab_sh, lab_w = _text_shapes("bebas", label, x0 + 28 * u, y_bar + bh / 2, 46 * u, "#FFFFFF")
     red_w = lab_w + 56 * u
-    head = r.choice(_HEADLINES).upper()
+    head = r.choice(_WEATHER if variant == "weather_alert" else _HEADLINES).upper()
     room = w - x0 * 2 - red_w - 48 * u
     from . import fonts
     hc = 40 * u
@@ -312,7 +333,7 @@ def _news_parts(seed, w, h, secs=10.0):
     panel = _render_rgba(d)
     # the crawl: a dark band under the bar with headlines scrolling by
     cy0, cy1 = int(y_bar + bh + 6 * u), int(y_bar + bh + 6 * u + ch)
-    heads = _HEADLINES[:]
+    heads = (_WEATHER if variant == "weather_alert" else _HEADLINES)[:]
     r.shuffle(heads)
     state = {"i": 0}
 
@@ -341,8 +362,8 @@ def _hex(c):
     return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def _ticker_parts(seed, w, h, secs=10.0):
-    key = ("ticker", seed, w, h, secs)
+def _ticker_parts(seed, w, h, secs=10.0, crypto=False):
+    key = ("ticker", seed, w, h, secs, crypto)
     if key in _CACHE:
         return _CACHE[key]
     from .core import Doc
@@ -351,27 +372,28 @@ def _ticker_parts(seed, w, h, secs=10.0):
     bar_h = int(64 * u)
     y1 = h - int(40 * u) if h <= w else h - int(160 * u)
     y0 = y1 - bar_h
-    syms = _symbols(r, 24)
+    syms = r.sample(_COINS, len(_COINS)) if crypto else _symbols(r, 24)
     green, red = "#2BD67B", "#FF4D5E"
 
     def item(x, state={"i": 0}):
         s = syms[state["i"] % len(syms)]
         state["i"] += 1
-        price = r.uniform(8, 640)
+        price = r.uniform(0.05, 4800) if crypto else r.uniform(8, 640)
         ch = r.uniform(-4.5, 5.5)
         up = ch >= 0
         col = green if up else red
         sh, sw_ = _text_shapes("montserrat_bold", s, x + 34 * u, bar_h / 2, 22 * u, "#FFFFFF")
         x2 = x + 34 * u + sw_ + 16 * u
-        ps, pw = _text_shapes("montserrat", f"{price:,.2f}", x2, bar_h / 2, 21 * u, "#C9D2E3")
+        ptxt = (f"${price:,.4f}" if price < 1 else f"${price:,.2f}") if crypto else f"{price:,.2f}"
+        ps, pw = _text_shapes("montserrat", ptxt, x2, bar_h / 2, 21 * u, "#C9D2E3")
         x3 = x2 + pw + 22 * u
         tri = _tri(x3, bar_h / 2, 8 * u, up, col)
         cs, cw = _text_shapes("montserrat_bold", f"{'+' if up else ''}{ch:.2f}%", x3 + 16 * u, bar_h / 2, 21 * u, col)
         return sh + ps + [tri] + cs, x3 + 16 * u + cw + 30 * u
     strip = _strip(item, bar_h, max(w * 0.75, TICKER_SPEED * w * secs))
     lab = Doc(int(210 * u), bar_h, "#000000")
-    acc = r.choice(["#F5B700", "#1E88FF", "#00C2A8"])
-    ls, lw = _text_shapes("bebas", "MARKETS", 0, bar_h / 2, 30 * u, "#0A0F1C")
+    acc = r.choice(["#F7931A", "#8C5CFF", "#00C2A8"]) if crypto else r.choice(["#F5B700", "#1E88FF", "#00C2A8"])
+    ls, lw = _text_shapes("bebas", "CRYPTO" if crypto else "MARKETS", 0, bar_h / 2, 30 * u, "#0A0F1C")
     for s_ in ls:
         s_.path = s_.path.map(lambda X, Y, dx=(210 * u - lw) / 2: (X + dx, Y))
     lab.layers = [("Label", [_rect(0, 0, 210 * u, bar_h, acc)] + ls)]
@@ -381,10 +403,13 @@ def _ticker_parts(seed, w, h, secs=10.0):
     return out
 
 
-def layer(kind, t, seed, secs, w, h):
+def layer(kind, t, seed, secs, w, h, crypto=False, variant=None):
     """A graphic extra on its own: (rgb, alpha) uint8."""
     import cv2
     import numpy as np
+    if kind not in ("news", "ticker"):
+        from . import overlays3
+        return overlays3.layer(kind, t, seed, secs, w, h)
     rgb = np.zeros((h, w, 3), np.uint8)
     a = np.zeros((h, w), np.uint8)
 
@@ -399,7 +424,7 @@ def layer(kind, t, seed, secs, w, h):
         a[y:y1, x:x1] = np.maximum(a[y:y1, x:x1], sa[:y1 - y, :x1 - x])
 
     if kind == "news":
-        p = _news_parts(seed, w, h, secs)
+        p = _news_parts(seed, w, h, secs, variant)
         x0, cy0, x1, cy1 = p["band"]
         band_rgb = np.empty((cy1 - cy0, x1 - x0, 3), np.uint8)
         band_rgb[:] = _hex(p["dark"])
@@ -416,7 +441,7 @@ def layer(kind, t, seed, secs, w, h):
             cv2.circle(a, (dx, dy), dr, 255, -1, cv2.LINE_AA)
         return rgb, a
     if kind == "ticker":
-        p = _ticker_parts(seed, w, h, secs)
+        p = _ticker_parts(seed, w, h, secs, crypto)
         y0, y1 = p["y"]
         bar = np.empty((y1 - y0, w, 3), np.uint8)
         bar[:] = p["bg"]

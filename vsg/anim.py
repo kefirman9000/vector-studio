@@ -782,6 +782,24 @@ OVERLAY_WORDS = {
              "crawl, television, report, banner, template"),
     "ticker": ("Stock Market Ticker", "stock ticker, stock market, ticker, finance, trading, stocks, shares, prices, "
                "market data, crawl, scrolling, broadcast, business news, wall street, exchange"),
+    "crypto_ticker": ("Crypto Price Ticker", "crypto, cryptocurrency, ticker, prices, coins, blockchain, trading, market, "
+                      "digital currency, crawl, scrolling, finance, exchange"),
+    "special_report": ("Special Report Lower Third", "special report, news, lower third, broadcast, tv, headline, live, "
+                       "crawl, television, report, banner, template"),
+    "weather_alert": ("Weather Alert Lower Third", "weather alert, weather warning, storm, news, lower third, broadcast, "
+                      "tv, severe weather, crawl, banner, template"),
+    "weather": ("Weather Forecast Lower Third", "weather forecast, weather, forecast, temperature, sun, rain, clouds, "
+                "broadcast, tv, lower third, five day forecast, meteorology, template"),
+    "market_widget": ("Stock Market Index Widget", "stock market, index, chart, line chart, finance, trading, broadcast, "
+                      "market data, stocks, business news, graph, widget"),
+    "live_stream": ("Live Stream Badge and Floating Hearts", "live, live stream, streaming, badge, viewers, hearts, "
+                    "reactions, social media, broadcast, likes, influencer"),
+    "subscribe": ("Subscribe Button Click", "subscribe, subscribe button, click, cursor, bell, notification, social media, "
+                  "channel, video, call to action, follow"),
+    "scoreboard": ("Sports Score Bug", "scoreboard, score, sports, game, broadcast, tv, clock, match, teams, "
+                   "score bug, lower third, live sports"),
+    "viewfinder": ("Camera Viewfinder REC", "viewfinder, camera, recording, rec, camcorder, frame, timecode, video, "
+                   "battery, focus, record"),
 }
 
 
@@ -789,15 +807,19 @@ def overlay_meta(kind, bg, shape, size, fps):
     """Stock title and keywords for an overlay clip."""
     name, words = OVERLAY_WORDS.get(kind, (kind.title(), kind))
     where = {"alpha": "with Alpha Channel", "black": "on Black Background", "green": "on Green Screen"}[bg]
-    title = f"{name} Overlay {where}, Seamless Loop"
-    if kind in ("news", "ticker"):
-        title = f"{name} {where}, Seamless Loop, Generic Text"
+    from .overlays3 import NOLOOP
+    loop = kind not in NOLOOP
+    title = f"{name} Overlay {where}" + (", Seamless Loop" if loop else "")
+    if kind not in ("snow", "fireworks", "hearts", "confetti", "leaves", "petals", "sparkles", "bubbles", "light_leaks",
+                    "bokeh", "dust", "rain", "starfield", "lens_flare"):
+        title = f"{name} {where}" + (", Seamless Loop" if loop else "") + ", Generic Text"
     if shape == "vertical":
         title += ", Vertical"
     extra = {"alpha": "alpha channel, transparent, transparent background, prores 4444",
              "black": "black background, screen blend, isolated on black",
              "green": "green screen, chroma key, keying, isolated"}[bg]
-    kws = [w.strip() for w in f"{words}, overlay, {extra}, seamless loop, loop, loopable, motion graphics, vfx, animation, "
+    loopw = "seamless loop, loop, loopable, " if loop else ""
+    kws = [w.strip() for w in f"{words}, overlay, {extra}, {loopw}motion graphics, vfx, animation, "
            f"particles, effect, compositing, {'4k' if size == '4k' else 'hd'}, {fps}fps".split(",") if w.strip()]
     if shape == "vertical":
         kws += ["vertical", "vertical video", "social media"]
