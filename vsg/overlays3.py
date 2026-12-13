@@ -294,7 +294,7 @@ def _subscribe(c, t, r, secs, w, h, u):
     bw, bh = 340 * u, 78 * u
     cx, cy = w / 2, h * (0.8 if h > w else 0.78)
     pop = 1 + 0.08 * math.exp(-((p - 0.37) / 0.04) ** 2)
-    done = 0.36 < p < 0.92
+    done = p > 0.36                       # stays SUBSCRIBED while it fades out; the next cycle fades in fresh
     col = (120, 120, 128) if done else (230, 32, 40)
     fade = min(1.0, p / 0.06) * min(1.0, (1 - p) / 0.06)
     x0, x1 = cx - bw * pop / 2, cx + bw * pop / 2
