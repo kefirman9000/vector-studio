@@ -8,7 +8,7 @@ import random
 import re
 import shutil
 
-from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, labels, zodiac, social, three_d, modern, elements, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, labels, zodiac, social, three_d, modern, elements, news, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render, EXPORT_SS
 from . import fonts as F
 
@@ -57,6 +57,7 @@ CATEGORIES = {
     "Social media highlights": ("ornament", social),
     "3D icons & shapes": ("ornament", three_d),
     "Modern abstract backgrounds": ("background", modern),
+    "Tech news": ("background", news),
     "Borders & design elements": ("ornament", elements),
 }
 
@@ -104,7 +105,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         season = None
     rp = rp if isinstance(rp, params.RenderParams) else params.RenderParams.from_dict(rp or {})
     if kind_mod not in (backgrounds, tech, finance, cyber, ai, science, maps, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools,
-                        gaming, cultures, kawaii, textures, retro, iso) and (rp.copy_space != "none" or rp.mix_style):
+                        gaming, cultures, kawaii, textures, retro, iso, news) and (rp.copy_space != "none" or rp.mix_style):
         rp = params.RenderParams.from_dict(dict(rp.to_dict(), copy_space="none", mix_style=""))  # backgrounds only
     token = params.use(rp)
     from . import fonts as _fonts

@@ -6,6 +6,10 @@ from . import seasons
 
 # name, why it sells, settings
 EVERGREEN = [
+    ("Tech news illustrations", "Pictures for this year's big tech stories: AI power demand, humanoid robots, quantum computing, "
+     "generative AI, the memory squeeze, data breaches, smart glasses and HUD spheres. News sites and blogs buy these every week.",
+     {"category": "Tech news", "styles": ["ai_power", "humanoid", "quantum", "ai_sparkle", "memory_chips", "data_breach",
+                                          "smart_glasses", "hud_sphere"]}),
     ("Borders and design elements", "Page borders, corner decorations, wreaths, garlands and dividers are steady sellers for cards, "
      "invitations and classroom printables. Pick a holiday too for seasonal versions.",
      {"category": "Borders & design elements", "styles": ["motif_border", "corner_set", "wreath_frame", "garland", "dividers"]}),

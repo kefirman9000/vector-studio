@@ -1,0 +1,935 @@
+"""Tech news illustrations: the subjects this year's tech headlines need pictures for, drawn as generic vectors
+(no logos, no real products): AI power grid, humanoid robot, quantum computer, AI sparkle, memory chips and wafer,
+data breach, smart glasses, flat editorial people, HUD particle sphere."""
+import math
+
+from .core import (Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon, smooth_open, smooth_closed, arc,
+                   shade, mix, luminance)
+from .tech5 import _scheme, _grad, _radial, _glow, _gline, _sparkles
+
+STYLES = {
+    "ai_power": "AI power grid and data center",
+    "humanoid": "Humanoid robot",
+    "quantum": "Quantum computer",
+    "ai_sparkle": "AI sparkle",
+    "memory_chips": "Memory chips and wafer",
+    "data_breach": "Data breach",
+    "smart_glasses": "Smart glasses",
+    "hud_sphere": "HUD particle sphere",
+}
+
+
+def _info(style, subject, motifs, tags, colors, bg):
+    return {"kind": "background", "style": style, "subject": subject, "motifs": motifs,
+            "tags": tags + ["technology", "tech news", "innovation", "digital", "concept"], "colors": colors,
+            "bg": bg, "size_class": "large_digital", "tech": True}
+
+
+def _qp(a, q, b, p=None, move=True):
+    """A quadratic curve from a to b bending towards q, as a cubic (Path has only cubic curves)."""
+    p = p or Path()
+    if move:
+        p.M(*a)
+    p.C(a[0] + 2 / 3 * (q[0] - a[0]), a[1] + 2 / 3 * (q[1] - a[1]), b[0] + 2 / 3 * (q[0] - b[0]), b[1] + 2 / 3 * (q[1] - b[1]), *b)
+    return p
+
+
+def _poly(doc, layer, pts, fill=None, stroke=None, width=0.0, closed=True):
+    doc.add(layer, Shape(polygon(pts, closed=closed), fill=fill, stroke=stroke, width=width))
+
+
+# ============================================================================== AI power grid
+def _pylon(doc, x, base, h, col, w):
+    """A lattice transmission tower: two tapering legs, cross bracing and arms. Returns the arm tips."""
+    top = base - h
+    lx0, lx1 = x - h * 0.16, x + h * 0.16
+    tx0, tx1 = x - h * 0.035, x + h * 0.035
+    for a, b in (((lx0, base), (tx0, top)), ((lx1, base), (tx1, top))):
+        _poly(doc, "Towers", [a, b], stroke=col, width=w, closed=False)
+    n = 6
+    for i in range(n):
+        f0, f1 = i / n, (i + 1) / n
+        y0, y1 = base - h * f0, base - h * f1
+        xa0, xb0 = lx0 + (tx0 - lx0) * f0, lx1 + (tx1 - lx1) * f0
+        xa1, xb1 = lx0 + (tx0 - lx0) * f1, lx1 + (tx1 - lx1) * f1
+        _poly(doc, "Towers", [(xa0, y0), (xb1, y1)], stroke=col, width=w * 0.6, closed=False)
+        _poly(doc, "Towers", [(xb0, y0), (xa1, y1)], stroke=col, width=w * 0.6, closed=False)
+        _poly(doc, "Towers", [(xa1, y1), (xb1, y1)], stroke=col, width=w * 0.6, closed=False)
+    tips = []
+    for k, (ay, span) in enumerate(((0.78, 0.36), (0.9, 0.28))):
+        yy = base - h * ay
+        _poly(doc, "Towers", [(x - h * span, yy), (x + h * span, yy)], stroke=col, width=w, closed=False)
+        _poly(doc, "Towers", [(x - h * span, yy), (x, yy - h * 0.06)], stroke=col, width=w * 0.6, closed=False)
+        _poly(doc, "Towers", [(x + h * span, yy), (x, yy - h * 0.06)], stroke=col, width=w * 0.6, closed=False)
+        tips += [(x - h * span, yy + h * 0.03), (x + h * span, yy + h * 0.03)]
+    _poly(doc, "Towers", [(tx0, top), (x, top - h * 0.05), (tx1, top)], stroke=col, width=w, closed=False)
+    return tips
+
+
+def ai_power(rng, W, H, pal):
+    s = min(W, H)
+    bg0, bg1, cols = _scheme(rng, pal)
+    doc = Doc(W, H, bg0)
+    glow_c, hot = cols[0], cols[1]
+    horizon = H * rng.uniform(0.7, 0.78)
+    doc.add("Ground", Shape(rect(0, horizon, W, H - horizon), fill=shade(bg0, -0.25)))
+    # the data center on the right: a long hall with rows of server lights and a chip on the roof
+    dx0, dx1 = W * rng.uniform(0.58, 0.64), W * 0.95
+    dtop = horizon - s * rng.uniform(0.22, 0.28)
+    _radial(doc, W, H, (dx0 + dx1) / 2, dtop - s * 0.08, mix(bg0, glow_c, 0.3), bg0, sq=0.7)   # the hall lights the sky
+    doc.add("Datacenter", Shape(rect(dx0, dtop, dx1 - dx0, horizon - dtop), fill=mix(bg0, glow_c, 0.14),
+                                stroke=mix(bg0, glow_c, 0.55), width=s * 0.003))
+    for k in range(1, 4):                                      # bays
+        xx = dx0 + (dx1 - dx0) * k / 4
+        doc.add("Datacenter", Shape(rect(xx - s * 0.001, dtop, s * 0.002, horizon - dtop), fill=mix(bg0, glow_c, 0.35)))
+    doc.add("Datacenter", Shape(rect(dx0, dtop, dx1 - dx0, s * 0.012), fill=mix(bg0, glow_c, 0.35)))
+    rows, colsn = 4, int((dx1 - dx0) / (s * 0.035))
+    for r_ in range(rows):
+        for c_ in range(colsn):
+            if rng.random() < 0.85:
+                x = dx0 + (c_ + 0.5) * (dx1 - dx0) / colsn
+                y = dtop + (horizon - dtop) * (0.22 + 0.18 * r_)
+                doc.add("Lights", Shape(rect(x - s * 0.008, y, s * 0.016, s * 0.006),
+                                        fill=mix(glow_c, "#FFFFFF", 0.3) if rng.random() < 0.8 else hot))
+    # a chip with a bolt above the hall
+    bx, by, br = (dx0 + dx1) / 2, dtop - s * 0.13, s * 0.07
+    doc.add("Bolt", Shape(rounded_rect(bx - br, by - br, 2 * br, 2 * br, br * 0.2), fill=mix(bg0, glow_c, 0.25), stroke=glow_c, width=s * 0.004))
+    for i in range(5):
+        for side in (-1, 1):
+            p = -br * 0.7 + i * br * 0.35
+            _poly(doc, "Bolt", [(bx + side * br, by + p), (bx + side * br * 1.3, by + p)], stroke=glow_c, width=s * 0.003, closed=False)
+            _poly(doc, "Bolt", [(bx + p, by + side * br), (bx + p, by + side * br * 1.3)], stroke=glow_c, width=s * 0.003, closed=False)
+    bolt = [(0.15, -0.75), (-0.4, 0.08), (-0.02, 0.08), (-0.18, 0.75), (0.42, -0.12), (0.04, -0.12)]
+    _poly(doc, "Bolt", [(bx + px * br, by + py * br) for px, py in bolt], fill=hot)
+    # pylons marching in from the left, getting nearer and taller
+    n = rng.randint(3, 4)
+    tips_prev = None
+    lc = mix(bg0, glow_c, 0.55)
+    for i in range(n):
+        f = i / max(1, n - 1)
+        x = W * (0.07 + 0.42 * f)
+        h = s * (0.2 + 0.22 * (1 - abs(f - 0.6)))
+        tips = _pylon(doc, x, horizon + s * 0.01, h, mix(bg0, glow_c, 0.45), s * 0.0035)
+        if tips_prev:
+            for a, b in zip(tips_prev, tips):
+                mx, my = (a[0] + b[0]) / 2, max(a[1], b[1]) + s * 0.04
+                p = _qp(a, (mx, my), b)
+                doc.add("Lines", Shape(p, stroke=mix(bg0, hot, 0.3), width=s * 0.008))
+                doc.add("Lines", Shape(p, stroke=hot, width=s * 0.0022))
+        tips_prev = tips
+    # the last pylon feeds the data center
+    for a in tips_prev[1::2]:
+        b = (dx0, dtop + s * 0.03)
+        p = _qp(a, ((a[0] + b[0]) / 2, max(a[1], b[1]) + s * 0.05), b)
+        doc.add("Lines", Shape(p, stroke=mix(bg0, hot, 0.3), width=s * 0.008))
+        doc.add("Lines", Shape(p, stroke=hot, width=s * 0.0022))
+    if rng.random() < 0.6:                                     # cooling towers of a power plant far back
+        for k in range(2):
+            cx, base, tw = W * (0.04 + 0.09 * k), horizon, s * 0.06
+            th = s * 0.15
+            pts = [(cx - tw, base), (cx - tw * 0.62, base - th * 0.6), (cx - tw * 0.7, base - th), (cx + tw * 0.7, base - th),
+                   (cx + tw * 0.62, base - th * 0.6), (cx + tw, base)]
+            doc.add("Plant", Shape(smooth_closed(pts, 0.4), fill=mix(bg0, glow_c, 0.18)))
+            for j in range(5):
+                doc.add("Plant", Shape(circle(cx + (j - 2) * tw * 0.25, base - th - tw * (0.3 + 0.25 * (j % 2)), tw * 0.45),
+                                       fill=mix(bg0, "#FFFFFF", 0.06)))
+    _sparkles(doc, rng, W, H * 0.6, cols, bg0, 40)
+    return doc, _info("ai_power", "AI Data Center Powered by the Electric Grid, Energy Demand Concept",
+                      ["power lines", "transmission towers", "data center", "lightning bolt", "ai chip"],
+                      ["ai power", "electricity", "energy demand", "power grid", "data center", "artificial intelligence",
+                       "infrastructure", "utilities", "server", "energy"], [glow_c, hot], bg0)
+
+
+# ============================================================================== humanoid robot
+def humanoid(rng, W, H, pal):
+    s = min(W, H)
+    dark = rng.random() < 0.55
+    if dark:
+        bg0, bg1, cols = _scheme(rng, pal)
+        body, joint, visor = "#E8ECF2", "#3A4252", "#0B1020"
+        eye = cols[0]
+    else:
+        bg0, bg1 = rng.choice([("#EEF3FA", "#DCE6F5"), ("#F6F1EA", "#EADFCF"), ("#EEF7F3", "#D7EDE3")])
+        cols = [rng.choice(["#2F80ED", "#00B3A4", "#FF6B3D", "#7B61FF"])]
+        body, joint, visor = "#FFFFFF", "#2A3140", "#121826"
+        eye = cols[0]
+    doc = Doc(W, H, bg0)
+    _radial(doc, W, H, W * 0.5, H * 0.45, bg1, bg0, sq=0.9)
+    u = H * rng.uniform(0.0086, 0.0092)                     # about 100 units tall: fits the frame with room
+    cx = W * 0.5
+    feet = H * 0.92
+    acc = eye
+    shadow = mix(bg0, "#000000", 0.25)
+    doc.add("Shadow", Shape(ellipse(cx, feet + u * 1.5, u * 13, u * 2.2), fill=shadow))
+    if dark:
+        for k in range(3):
+            doc.add("Rings", Shape(circle(cx, H * 0.42, s * (0.22 + 0.07 * k)), stroke=mix(bg0, acc, 0.35 - 0.08 * k), width=s * 0.002))
+
+    def seg(x0, y0, x1, y1, wd, col=body):
+        ang = math.atan2(y1 - y0, x1 - x0)
+        L = math.hypot(x1 - x0, y1 - y0)
+        nx, ny = -math.sin(ang) * wd / 2, math.cos(ang) * wd / 2
+        pts = [(x0 + nx, y0 + ny), (x1 + nx * 0.85, y1 + ny * 0.85), (x1 - nx * 0.85, y1 - ny * 0.85), (x0 - nx, y0 - ny)]
+        doc.add("Body", Shape(smooth_closed(pts, 0.25), fill=col))
+        doc.add("Body", Shape(circle(x1, y1, wd * 0.42), fill=joint))
+        return L
+
+    hip_y = feet - u * 40
+    pose = rng.choice(["stand", "wave", "walk"])
+    # legs
+    for side in (-1, 1):
+        hx = cx + side * u * 4.5
+        stride = (u * 5 * side) if pose == "walk" else 0
+        kx, ky = hx + stride * 0.5, hip_y + u * 19
+        fx, fy = hx + stride, feet - u * 2
+        seg(hx, hip_y, kx, ky, u * 6.4)
+        seg(kx, ky, fx, fy, u * 5.6)
+        doc.add("Body", Shape(rounded_rect(fx - u * 3.6, fy - u * 1.2, u * 8.4, u * 3.4, u * 1.4), fill=joint))
+    # pelvis and torso
+    doc.add("Body", Shape(rounded_rect(cx - u * 7.5, hip_y - u * 5, u * 15, u * 8, u * 3), fill=joint))
+    ty0, ty1 = hip_y - u * 31, hip_y - u * 4
+    torso = [(cx - u * 11, ty0), (cx + u * 11, ty0), (cx + u * 8, ty1), (cx - u * 8, ty1)]
+    doc.add("Body", Shape(smooth_closed(torso, 0.3), fill=body))
+    doc.add("Body", Shape(rounded_rect(cx - u * 6.5, ty0 + u * 5, u * 13, u * 9, u * 3), fill=mix(body, joint, 0.12)))
+    doc.add("Glow", Shape(circle(cx, ty0 + u * 9.5, u * 3.4), fill=mix(acc, bg0 if dark else "#FFFFFF", 0.45)))
+    doc.add("Glow", Shape(circle(cx, ty0 + u * 9.5, u * 2.1), fill=acc))
+    for k in range(3):
+        doc.add("Body", Shape(rect(cx - u * 5, ty0 + u * (17 + 2.6 * k), u * 10, u * 1.1), fill=mix(body, joint, 0.2)))
+    # arms
+    for side in (-1, 1):
+        sx, sy = cx + side * u * 12.5, ty0 + u * 3
+        doc.add("Body", Shape(circle(sx, sy, u * 4.4), fill=joint))
+        if pose == "wave" and side == 1:
+            ex, ey = sx + u * 9, sy - u * 9
+            hx_, hy_ = ex + u * 3, ey - u * 14
+        else:
+            swing = (u * 4 * -side) if pose == "walk" else 0
+            ex, ey = sx + side * u * 3 + swing * 0.4, sy + u * 15
+            hx_, hy_ = sx + side * u * 4 + swing, sy + u * 29
+        seg(sx, sy, ex, ey, u * 5.4)
+        seg(ex, ey, hx_, hy_, u * 4.8)
+        doc.add("Body", Shape(rounded_rect(hx_ - u * 2.6, hy_ - u * 1, u * 5.2, u * 6, u * 2.2), fill=joint))
+    # neck and head with a visor
+    doc.add("Body", Shape(rect(cx - u * 2.5, ty0 - u * 4, u * 5, u * 5), fill=joint))
+    hy0 = ty0 - u * 19
+    doc.add("Head", Shape(rounded_rect(cx - u * 8, hy0, u * 16, u * 15.5, u * 6.5), fill=body))
+    doc.add("Head", Shape(rounded_rect(cx - u * 6.6, hy0 + u * 3.6, u * 13.2, u * 6.6, u * 3.3), fill=visor))
+    style = rng.choice(["bar", "dots"])
+    if style == "bar":
+        doc.add("Eyes", Shape(rounded_rect(cx - u * 4.6, hy0 + u * 6, u * 9.2, u * 1.6, u * 0.8), fill=acc))
+    else:
+        for side in (-1, 1):
+            doc.add("Eyes", Shape(circle(cx + side * u * 2.8, hy0 + u * 6.9, u * 1.3), fill=acc))
+    for side in (-1, 1):
+        doc.add("Head", Shape(rounded_rect(cx + side * u * 8 - u * 1.2, hy0 + u * 5, u * 2.4, u * 5.5, u * 1), fill=joint))
+    return doc, _info("humanoid", "Humanoid Robot Standing, Robotics and Automation Concept",
+                      ["humanoid robot", "android", "robot", "visor", "mechanical joints"],
+                      ["robotics", "automation", "humanoid", "ai robot", "future of work", "artificial intelligence",
+                       "machine", "android", "engineering", "industry"], [acc, body], bg0)
+
+
+# ============================================================================== quantum computer
+def quantum(rng, W, H, pal):
+    s = min(W, H)
+    bg0, bg1, cols = _scheme(rng, pal)
+    doc = Doc(W, H, bg0)
+    gold = rng.choice(["#D9A441", "#E0B252", "#C98F3A", "#D6B46A"])
+    copper = rng.choice(["#C8743B", "#B86A3A", "#D08A4B"])
+    glow_c = cols[0]
+    cx = W * 0.5
+    top = H * 0.08
+    plates = rng.randint(4, 5)
+    widths = [s * w for w in (0.36, 0.31, 0.26, 0.2, 0.15)][:plates]
+    gap = H * 0.78 / plates
+    _radial(doc, W, H, cx, H * 0.84, mix(bg0, glow_c, 0.38), bg0, sq=0.8)       # the chip lights the room from below
+    # the hanging rods and cables between plates, drawn first so plates sit on them
+    for i in range(plates - 1):
+        y0 = top + gap * i + s * 0.03
+        y1 = top + gap * (i + 1)
+        w0, w1 = widths[i], widths[i + 1]
+        for k in range(-3, 4):
+            x0 = cx + k * w0 * 0.13
+            x1 = cx + k * w1 * 0.13
+            doc.add("Cables", Shape(polygon([(x0, y0), (x1, y1)], closed=False), stroke=shade(gold, -0.25), width=s * 0.004))
+        for k in range(rng.randint(4, 7)):                     # coiled coax loops
+            side = rng.choice((-1, 1))
+            xa = cx + side * w0 * rng.uniform(0.15, 0.45)
+            xb = cx + side * w1 * rng.uniform(0.1, 0.4)
+            bulge = side * s * rng.uniform(0.02, 0.06)
+            p = Path()
+            p.M(xa, y0).C(xa + bulge, y0 + (y1 - y0) * 0.35, xb + bulge, y0 + (y1 - y0) * 0.7, xb, y1)
+            doc.add("Cables", Shape(p, stroke=copper, width=s * 0.0035))
+            doc.add("Cables", Shape(p, stroke=mix(copper, "#FFFFFF", 0.35), width=s * 0.001))
+    # the plates: gold discs seen slightly from above, with a lit rim
+    for i, w in enumerate(widths):
+        y = top + gap * i
+        hgt = s * 0.03
+        ry = w * 0.16
+        doc.add("Plates", Shape(rect(cx - w, y, 2 * w, hgt), fill=shade(gold, -0.2)))
+        doc.add("Plates", Shape(ellipse(cx, y + hgt, w, ry), fill=shade(gold, -0.2)))
+        for k in range(6):
+            f = k / 6
+            doc.add("Plates", Shape(rect(cx - w + 2 * w * f, y, 2 * w / 6 + 1, hgt), fill=mix(shade(gold, -0.25), mix(gold, "#FFFFFF", 0.3),
+                                                                                      math.sin(math.pi * (f + 0.08)) ** 2)))
+        doc.add("Plates", Shape(ellipse(cx, y, w, ry), fill=mix(gold, "#FFFFFF", 0.15)))
+        doc.add("Plates", Shape(ellipse(cx, y, w * 0.82, ry * 0.82), fill=gold))
+        doc.add("Plates", Shape(ellipse(cx - w * 0.25, y - ry * 0.2, w * 0.35, ry * 0.3), fill=mix(gold, "#FFFFFF", 0.4)))
+    # the quantum chip at the bottom
+    cy_ = top + gap * (plates - 1) + s * 0.12
+    cw = widths[-1] * 0.55
+    doc.add("Chip", Shape(rect(cx - s * 0.006, cy_ - s * 0.09, s * 0.012, s * 0.09), fill=shade(gold, -0.2)))
+    doc.add("Chip", Shape(rounded_rect(cx - cw, cy_, 2 * cw, cw * 0.6, cw * 0.1), fill=mix(bg0, glow_c, 0.3), stroke=glow_c, width=s * 0.003))
+    for k in range(5):
+        doc.add("Chip", Shape(circle(cx - cw * 0.6 + k * cw * 0.3, cy_ + cw * 0.3, cw * 0.07), fill=mix(glow_c, "#FFFFFF", 0.5)))
+    # qubit orbits on the side
+    for side in (-1, 1):
+        ox, oy, orr = cx + side * s * 0.36, H * rng.uniform(0.3, 0.6), s * 0.06
+        if 0 < ox < W:
+            doc.add("Qubits", Shape(ellipse(ox, oy, orr, orr * 0.35), stroke=mix(bg0, glow_c, 0.6), width=s * 0.002))
+            doc.add("Qubits", Shape(ellipse(ox, oy, orr * 0.35, orr), stroke=mix(bg0, glow_c, 0.6), width=s * 0.002))
+            doc.add("Qubits", Shape(circle(ox, oy, orr * 0.14), fill=glow_c))
+    _sparkles(doc, rng, W, H, cols, bg0, 50)
+    return doc, _info("quantum", "Quantum Computer with Golden Cooling Chandelier and Quantum Chip",
+                      ["quantum computer", "dilution refrigerator", "gold plates", "coaxial cables", "qubit"],
+                      ["quantum computing", "qubit", "physics", "supercomputer", "science", "research", "future technology",
+                       "computation", "cryogenic", "breakthrough"], [gold, glow_c], bg0)
+
+
+# ============================================================================== AI sparkle
+def _sparkle(cx, cy, r, pinch=0.18):
+    """The four-pointed 'AI' sparkle: concave sides curving into sharp tips."""
+    p = Path()
+    tips = [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)]
+    p.M(*tips[0])
+    for i in range(4):
+        a, b = tips[i], tips[(i + 1) % 4]
+        q = (cx + (a[0] + b[0] - 2 * cx) * pinch, cy + (a[1] + b[1] - 2 * cy) * pinch)
+        _qp(a, q, b, p, move=False)
+    p.Z()
+    return p
+
+
+def ai_sparkle(rng, W, H, pal):
+    s = min(W, H)
+    dark = rng.random() < 0.6
+    sets = [["#7C3AED", "#EC4899", "#3B82F6"], ["#6366F1", "#22D3EE", "#A855F7"], ["#F97316", "#EC4899", "#8B5CF6"],
+            ["#2563EB", "#06B6D4", "#10B981"], ["#9333EA", "#F43F5E", "#FB923C"]]
+    c0, c1, c2 = rng.choice(sets)
+    bg0 = "#0B0A1A" if dark else "#F7F5FF"
+    doc = Doc(W, H, bg0)
+    # a soft colour wash from one side to the other, and one glow behind the sparkle (blended into the wash there)
+    cx, cy = W * rng.choice([0.5, 0.5, 0.68]), H * 0.5
+    k = 0.5 if dark else 0.3
+    _radial(doc, W, H, cx, cy, mix(bg0, c1, k), mix(bg0, c0, k * 0.45), n=44, sq=0.85)   # one glow filling the frame
+    R = s * rng.uniform(0.2, 0.26)
+    ink = "#FFFFFF" if dark else mix(c0, "#1E1B4B", 0.3)
+    # the big sparkle: layered so its colour runs from one corner to the other
+    for k in range(9, 0, -1):
+        f = k / 9
+        col = mix(mix(c0, c1, 1 - f), "#FFFFFF", 0.0 if k > 2 else 0.35)
+        doc.add("Sparkle", Shape(_sparkle(cx + R * 0.04 * (f - 0.5), cy - R * 0.04 * (f - 0.5), R * (0.55 + 0.45 * f)), fill=col))
+    doc.add("Sparkle", Shape(_sparkle(cx, cy, R * 0.32), fill=mix(c1, "#FFFFFF", 0.7)))
+    for (dx, dy, f) in ((0.95, -0.7, 0.38), (1.15, 0.35, 0.22), (-0.9, 0.75, 0.2)):
+        x, y = cx + R * dx, cy + R * dy
+        if 0 < x < W:
+            doc.add("Small", Shape(_sparkle(x, y, R * f), fill=mix(c2, "#FFFFFF", 0.15)))
+    for _ in range(rng.randint(14, 24)):
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        if math.hypot(x - cx, y - cy) > R * 1.4:
+            doc.add("Dust", Shape(_sparkle(x, y, s * rng.uniform(0.006, 0.016)), fill=mix(ink, bg0, rng.uniform(0.2, 0.6))))
+    return doc, _info("ai_sparkle", "AI Sparkle Icon on Soft Gradient Glow, Generative AI Concept",
+                      ["sparkle", "four pointed star", "gradient glow", "ai icon"],
+                      ["generative ai", "ai assistant", "magic", "artificial intelligence", "sparkle icon", "chatbot",
+                       "smart features", "innovation", "gradient", "modern"], [c0, c1, c2], bg0)
+
+
+# ============================================================================== memory chips and wafer
+def memory_chips(rng, W, H, pal):
+    s = min(W, H)
+    bg0, bg1, cols = _scheme(rng, pal)
+    doc = Doc(W, H, bg0)
+    glow_c = cols[0]
+    # a silicon wafer: a disc of chip dies, lit across the middle
+    wx, wy, wr = W * rng.uniform(0.62, 0.7), H * 0.45, s * rng.uniform(0.3, 0.36)
+    _glow(doc, wx, wy, wr * 1.5, wr * 1.5, glow_c, bg0, strength=0.45)
+    doc.add("Wafer", Shape(circle(wx, wy, wr), fill=mix("#9AA6B8", bg0, 0.55)))
+    die = wr / rng.choice([7, 8, 9])
+    n = int(wr / die) + 1
+    for i in range(-n, n + 1):
+        for j in range(-n, n + 1):
+            x, y = wx + i * die, wy + j * die
+            if math.hypot(max(abs(x - wx), abs(x + die - wx)), max(abs(y - wy), abs(y + die - wy))) < wr * 0.98:
+                d = math.hypot(x + die / 2 - (wx - wr * 0.3), y + die / 2 - (wy - wr * 0.3)) / (2 * wr)
+                c = mix(mix(glow_c, "#FFFFFF", 0.35), mix("#5B6B85", bg0, 0.3), min(1.0, d * 1.2))
+                doc.add("Dies", Shape(rect(x + die * 0.06, y + die * 0.06, die * 0.88, die * 0.88), fill=c))
+    doc.add("Wafer", Shape(circle(wx, wy, wr), stroke=mix("#DDE3EE", bg0, 0.2), width=s * 0.004))
+    # memory sticks in front, slightly fanned
+    pcb = rng.choice(["#0F5C3A", "#123A6B", "#1D1D24"])
+    gold = "#D9A441"
+    for k in range(rng.randint(2, 3)):
+        mw, mh = s * 0.62, s * 0.16
+        x0, y0 = W * 0.08 + k * s * 0.05, H * 0.56 + k * s * 0.09
+        doc.add("Sticks", Shape(rounded_rect(x0 + s * 0.01, y0 + s * 0.012, mw, mh, s * 0.008), fill=shade(bg0, -0.3)))
+        doc.add("Sticks", Shape(rounded_rect(x0, y0, mw, mh, s * 0.008), fill=pcb))
+        for c_ in range(8):
+            doc.add("Sticks", Shape(rect(x0 + mw * (0.04 + 0.12 * c_), y0 + mh * 0.14, mw * 0.1, mh * 0.5), fill="#15161B"))
+            doc.add("Sticks", Shape(rect(x0 + mw * (0.04 + 0.12 * c_), y0 + mh * 0.14, mw * 0.1, mh * 0.06), fill="#2A2C35"))
+        for p_ in range(40):
+            doc.add("Sticks", Shape(rect(x0 + mw * (0.03 + 0.0235 * p_), y0 + mh * 0.78, mw * 0.014, mh * 0.18), fill=gold))
+        doc.add("Sticks", Shape(rect(x0 + mw * 0.47, y0 + mh * 0.76, mw * 0.02, mh * 0.24), fill=bg0))
+    if rng.random() < 0.65:                                    # rising price arrow: the memory squeeze
+        hot = rng.choice(["#FF4D5E", "#FFB020", cols[1]])
+        pts = [(W * 0.08, H * 0.42), (W * 0.2, H * 0.34), (W * 0.27, H * 0.38), (W * 0.42, H * 0.18)]
+        _gline(doc, pts, hot, bg0, s * 0.008, layer="Arrow")
+        ax, ay = pts[-1]
+        _poly(doc, "Arrow", [(ax + s * 0.02, ay - s * 0.025), (ax - s * 0.045, ay - s * 0.005), (ax - s * 0.01, ay + s * 0.05)], fill=hot)
+    _sparkles(doc, rng, W, H, cols, bg0, 30)
+    return doc, _info("memory_chips", "Computer Memory Modules and Silicon Wafer, Semiconductor Industry Concept",
+                      ["ram stick", "memory module", "silicon wafer", "chip dies", "price arrow"],
+                      ["memory", "ram", "semiconductor", "chips", "dram", "chip shortage", "hardware", "manufacturing",
+                       "computer parts", "supply chain"], [glow_c, pcb], bg0)
+
+
+# ============================================================================== data breach
+def data_breach(rng, W, H, pal):
+    s = min(W, H)
+    bg0 = rng.choice(["#0B0F1A", "#120A12", "#0A1418"])
+    red = rng.choice(["#FF3B4E", "#FF5A3C", "#F43F5E"])
+    cyan = rng.choice(["#38BDF8", "#22D3EE", "#A78BFA"])
+    doc = Doc(W, H, bg0)
+    cx, cy, L = W * 0.36, H * 0.6, s * 0.17
+    _glow(doc, cx, cy, L * 3.2, L * 3.0, red, bg0, n=30, strength=0.55)
+    # an open padlock: the shackle lifted and turned out
+    p = Path()
+    sw = L * 0.22
+    p.M(cx - L * 0.55, cy - L * 0.3)
+    p.L(cx - L * 0.55, cy - L * 1.05)
+    arc(cx, cy - L * 1.05, L * 0.55, math.pi, 2 * math.pi, path=p, move=False)
+    p.L(cx + L * 0.55, cy - L * 1.35)
+    doc.add("Lock", Shape(p, stroke="#C9D2E3", width=sw, cap="butt"))
+    doc.add("Lock", Shape(rounded_rect(cx - L * 0.95, cy - L * 0.35, L * 1.9, L * 1.45, L * 0.22), fill=red))
+    doc.add("Lock", Shape(rounded_rect(cx - L * 0.95, cy - L * 0.35, L * 1.9, L * 0.25, L * 0.12), fill=mix(red, "#FFFFFF", 0.25)))
+    doc.add("Lock", Shape(circle(cx, cy + L * 0.25, L * 0.17), fill=shade(red, -0.55)))
+    doc.add("Lock", Shape(rect(cx - L * 0.06, cy + L * 0.25, L * 0.12, L * 0.38), fill=shade(red, -0.55)))
+    # records escaping: cards, envelopes and user icons flying out to the right, smaller as they go
+    for k in range(rng.randint(16, 24)):
+        f = rng.random()
+        x = cx + L * 0.9 + f * (W * 0.95 - cx - L * 0.9)
+        y = cy - L * 0.4 - f * H * rng.uniform(0.05, 0.45) + rng.uniform(-1, 1) * L * 0.6
+        sz = L * (0.42 - 0.24 * f)
+        col = mix(cyan, bg0, 0.15 + 0.5 * f)
+        kind = rng.choice(["card", "card", "mail", "user"])
+        if kind == "card":
+            doc.add("Records", Shape(rounded_rect(x - sz, y - sz * 0.6, sz * 2, sz * 1.2, sz * 0.15), stroke=col, width=s * 0.003))
+            doc.add("Records", Shape(circle(x - sz * 0.55, y - sz * 0.05, sz * 0.22), fill=col))
+            for j in range(3):
+                doc.add("Records", Shape(rect(x - sz * 0.15, y - sz * 0.3 + j * sz * 0.25, sz * (0.9 - 0.25 * j), sz * 0.08), fill=col))
+        elif kind == "mail":
+            doc.add("Records", Shape(rounded_rect(x - sz, y - sz * 0.65, sz * 2, sz * 1.3, sz * 0.1), stroke=col, width=s * 0.003))
+            _poly(doc, "Records", [(x - sz, y - sz * 0.6), (x, y + sz * 0.1), (x + sz, y - sz * 0.6)], stroke=col, width=s * 0.003, closed=False)
+        else:
+            doc.add("Records", Shape(circle(x, y - sz * 0.35, sz * 0.35), fill=col))
+            doc.add("Records", Shape(ellipse(x, y + sz * 0.55, sz * 0.7, sz * 0.5), fill=col))
+        if rng.random() < 0.5:
+            _poly(doc, "Trails", [(x - sz * 1.3, y), (x - sz * 4, y + sz * 0.8)], stroke=mix(bg0, cyan, 0.25), width=s * 0.002, closed=False)
+    # binary streaming out of the lock
+    for k in range(40):
+        x = cx + L * rng.uniform(0.8, 3.5)
+        y = cy + L * rng.uniform(-1.6, 1.0)
+        doc.add("Bits", Shape(rect(x, y, s * 0.006, s * 0.006 * rng.choice([1, 2.2])), fill=mix(bg0, cyan, rng.uniform(0.3, 0.7))))
+    # warning triangle
+    tx, ty, tr = W * 0.12, H * 0.2, s * 0.06
+    _poly(doc, "Warning", [(tx, ty - tr), (tx + tr * 1.1, ty + tr * 0.8), (tx - tr * 1.1, ty + tr * 0.8)], fill=mix(bg0, "#FFC02E", 0.9))
+    doc.add("Warning", Shape(rect(tx - tr * 0.08, ty - tr * 0.45, tr * 0.16, tr * 0.75), fill=bg0))
+    doc.add("Warning", Shape(circle(tx, ty + tr * 0.5, tr * 0.1), fill=bg0))
+    return doc, _info("data_breach", "Data Breach with Open Padlock and Leaking Personal Records, Cybersecurity Concept",
+                      ["open padlock", "user records", "envelopes", "binary data", "warning sign"],
+                      ["data breach", "data leak", "hacked", "privacy", "personal data", "cybersecurity", "cyber attack",
+                       "identity theft", "security breach", "stolen data"], [red, cyan], bg0)
+
+
+# ============================================================================== smart glasses
+def smart_glasses(rng, W, H, pal):
+    s = min(W, H)
+    bg0, bg1, cols = _scheme(rng, pal)
+    doc = Doc(W, H, bg0)
+    hud = cols[0]
+    frame_c = rng.choice(["#0E0F14", "#2B2D35", "#D9DDE5"])
+    cx, cy = W * 0.5, H * 0.5
+    lw, lh = s * 0.25, s * 0.18
+    gap = s * 0.05
+    _glow(doc, cx, cy, lw * 2.6, lh * 2.8, hud, bg0, n=30, strength=0.4)
+    for side in (-1, 1):
+        lx = cx + side * (gap / 2 + lw / 2)
+        doc.add("Lenses", Shape(rounded_rect(lx - lw / 2, cy - lh / 2, lw, lh, lh * 0.32), fill=mix(bg0, hud, 0.14)))
+        # HUD inside the lens
+        if side == 1:
+            for k, rr in enumerate((0.32, 0.22)):
+                doc.add("HUD", Shape(arc(lx, cy, lh * rr, -2.4 + k, 1.2 + k), stroke=hud, width=s * 0.003))
+            doc.add("HUD", Shape(circle(lx, cy, lh * 0.06), fill=hud))
+            for j in range(3):
+                doc.add("HUD", Shape(rect(lx + lw * 0.18, cy - lh * 0.22 + j * lh * 0.14, lw * (0.18 - 0.04 * j), lh * 0.05), fill=mix(hud, bg0, 0.2)))
+        else:
+            for j in range(4):
+                bh = lh * rng.uniform(0.12, 0.38)
+                doc.add("HUD", Shape(rect(lx - lw * 0.28 + j * lw * 0.12, cy + lh * 0.25 - bh, lw * 0.07, bh), fill=hud))
+            doc.add("HUD", Shape(rounded_rect(lx - lw * 0.3, cy - lh * 0.3, lw * 0.42, lh * 0.16, lh * 0.05), stroke=hud, width=s * 0.0025))
+        doc.add("Frame", Shape(rounded_rect(lx - lw / 2, cy - lh / 2, lw, lh, lh * 0.32), stroke=frame_c, width=s * 0.022))
+        doc.add("Frame", Shape(rect(lx - lw * 0.38, cy - lh * 0.42, lw * 0.16, lh * 0.04), fill=mix(bg0, "#FFFFFF", 0.35)))
+    br = _qp((cx - gap / 2 - s * 0.005, cy - lh * 0.2), (cx, cy - lh * 0.38), (cx + gap / 2 + s * 0.005, cy - lh * 0.2))
+    doc.add("Frame", Shape(br, stroke=frame_c, width=s * 0.018))
+    for side in (-1, 1):                                       # temples: going back from the hinges, a little down
+        x0 = cx + side * (gap / 2 + lw)
+        doc.add("Frame", Shape(rounded_rect(x0 - s * 0.012 if side > 0 else x0 - s * 0.006, cy - lh * 0.36, s * 0.018, lh * 0.18, s * 0.005),
+                               fill=frame_c))
+        _poly(doc, "Frame", [(x0 + side * s * 0.004, cy - lh * 0.3), (x0 + side * s * 0.08, cy - lh * 0.27),
+                             (x0 + side * s * 0.11, cy - lh * 0.12)], stroke=frame_c, width=s * 0.014, closed=False)
+    doc.add("Frame", Shape(circle(cx + gap / 2 + lw - s * 0.02, cy - lh * 0.38, s * 0.008), fill=cols[1]))   # camera dot
+    for side in (-1, 1):                                       # notification cards floating beside
+        px, py = cx + side * s * 0.62, cy - s * 0.14 * side
+        if 0 < px < W:
+            doc.add("Cards", Shape(rounded_rect(px - s * 0.09, py - s * 0.045, s * 0.18, s * 0.09, s * 0.02), fill=mix(bg0, hud, 0.18),
+                                   stroke=mix(bg0, hud, 0.6), width=s * 0.002))
+            doc.add("Cards", Shape(circle(px - s * 0.055, py, s * 0.017), fill=hud))
+            doc.add("Cards", Shape(rect(px - s * 0.025, py - s * 0.016, s * 0.09, s * 0.01), fill=mix(hud, "#FFFFFF", 0.4)))
+            doc.add("Cards", Shape(rect(px - s * 0.025, py + s * 0.006, s * 0.06, s * 0.008), fill=mix(hud, bg0, 0.4)))
+    _sparkles(doc, rng, W, H, cols, bg0, 40)
+    return doc, _info("smart_glasses", "Smart Glasses with Augmented Reality Display, AI Wearable Concept",
+                      ["smart glasses", "ar display", "hud", "wearable", "notifications"],
+                      ["augmented reality", "ar glasses", "wearable tech", "ai wearable", "mixed reality", "gadget",
+                       "future", "display", "eyewear", "innovation"], [hud, frame_c], bg0)
+
+
+# ============================================================================== flat editorial people
+# poses: joint positions in units of 1/100 of the person's height, x towards the way they face (d), y up (negative)
+_POSES = {
+    "stand":   dict(arms=[((-11, -62), (-12, -47)), ((11, -62), (12, -47))], legs=[((-4.5, -24), (-5, -3)), ((4.5, -24), (5, -3))]),
+    "point":   dict(arms=[((-13, -62), (-8, -51)), ((19, -83), (32, -92))], legs=[((-4.5, -24), (-6, -3)), ((5, -24), (7, -3))]),
+    "wave":    dict(arms=[((-11, -62), (-12, -47)), ((15, -83), (18, -101))], legs=[((-4.5, -24), (-5, -3)), ((4.5, -24), (5, -3))]),
+    "walk":    dict(arms=[((5, -63), (11, -50)), ((-6, -63), (-4, -49))], legs=[((-3, -25), (-10, -5)), ((7, -26), (11, -3))]),
+    "phone":   dict(arms=[((-11, -62), (-12, -47)), ((8, -60), (6, -71))], legs=[((-4.5, -24), (-5, -3)), ((4.5, -24), (6, -3))],
+                    prop="phone"),
+    "present": dict(arms=[((-11, -62), (-12, -47)), ((17, -70), (29, -69))], legs=[((-4.5, -24), (-6, -3)), ((5, -24), (6, -3))],
+                    prop="tablet"),
+    "sit":     dict(arms=[((5, -50), (16, -47)), ((8, -50), (19, -47))], legs=[((15, -38), (15, -3)), ((18, -38), (18, -3))],
+                    sit=True),
+}
+_HAIR = ["short", "short", "long", "bun", "curly", "ponytail", "bald", "side"]
+
+
+def person(doc, rng, x, foot, h, look=None, pose="stand", d=1, layer="People", style="flat", ink="#1E1E24", bg="#FFFFFF"):
+    """A faceless flat-style person with a real skeleton: elbows, knees, hands and shoes, clothes in flat colours.
+    look: dict(skin, hair, hair_style, top, top2, bottom, shoes, skirt, sleeves). d: 1 faces right, -1 left."""
+    u = h / 100
+    L = look or {}
+    acc = []
+
+    def add(sh):
+        acc.append(sh)
+    big = style == "memphis"                                   # tiny head, long chunky limbs, big hands and feet
+    hk, lk, hand = (0.5, 2.15, 2.1) if big else (1.0, 1.0, 1.0)
+    skin, hair, hstyle = L.get("skin", "#E0AC69"), L.get("hair", "#2C2C34"), L.get("hair_style", "short")
+    top, top2, bottom = L.get("top", "#4A90E2"), L.get("top2"), L.get("bottom", "#22223B")
+    shoes, skirt, sleeves = L.get("shoes", "#1E1E24"), L.get("skirt", False), L.get("sleeves", True)
+    P = _POSES[pose]
+    sit = P.get("sit", False)
+    dy = 10 if sit else 0                                      # a seated body sits lower
+    hip, sh, neck, head = (0, -48 + dy), (0, -78 + dy), (0, -82 + dy), (0, -89.5 + dy)
+
+    def at(px, py, use_d=True):
+        return x + (d if use_d else 1) * px * u, foot + py * u
+
+    def limb(a, b, c, w0, w1, col):
+        if big:                                               # one smooth, bendy limb
+            add(Shape(smooth_open([at(*a), at(*b), at(*c)]), stroke=col, width=w0 * u * lk, cap="round"))
+            return
+        add(Shape(polygon([at(*a), at(*b)], closed=False), stroke=col, width=w0 * u, cap="round"))
+        add(Shape(polygon([at(*b), at(*c)], closed=False), stroke=col, width=w1 * u, cap="round"))
+
+    (bk_e, bk_w), (fr_e, fr_w) = P["arms"]
+    (bk_k, bk_a), (fr_k, fr_a) = P["legs"]
+    hx = 4.2
+    # long hair falls behind the shoulders
+    if hstyle in ("long", "ponytail"):
+        hx0, hy0 = at(*head)
+        if hstyle == "long":
+            add(Shape(rounded_rect(hx0 - 7.2 * u, hy0 - 3 * u, 14.4 * u, 16 * u, 6 * u), fill=hair))
+        else:
+            add(Shape(ellipse(hx0 - d * 7 * u, hy0 + 3 * u, 3 * u, 7 * u), fill=hair))
+    # back limbs
+    limb((-hx * 0.6 if not sit else 0, hip[1]), bk_k, bk_a, 8, 6.6, bottom)
+    ax, ay = at(*bk_a)
+    add(Shape(ellipse(ax + d * 2.2 * u, ay + 0.8 * u, 4.4 * u * hand, 2.2 * u * hand), fill=shoes))
+    limb((-9, sh[1] + 2), bk_e, bk_w, 6, 5.2, mix(top, "#000000", 0.12) if sleeves else top)
+    if not sleeves:
+        add(Shape(polygon([at(*bk_e), at(*bk_w)], closed=False), stroke=skin, width=4.4 * u, cap="round"))
+    add(Shape(circle(*at(*bk_w), 2.6 * u * hand), fill=skin))
+    # torso: shoulders down to the hips, with an open jacket over a shirt sometimes
+    tp = [at(-10.5, sh[1] + 1.5), at(10.5, sh[1] + 1.5), at(8.5, hip[1] + 2), at(-8.5, hip[1] + 2)]
+    add(Shape(smooth_closed(tp, 0.25), fill=top))
+    if top2:
+        add(Shape(polygon([at(-3.2, sh[1] + 1.2), at(3.2, sh[1] + 1.2), at(2.2, hip[1]), at(-2.2, hip[1])]), fill=top2))
+    if skirt and not sit:
+        add(Shape(polygon([at(-8.5, hip[1]), at(8.5, hip[1]), at(12, -22), at(-12, -22)]), fill=bottom))
+    elif not sit:
+        add(Shape(rounded_rect(x - 8.7 * u, foot + (hip[1] - 1) * u, 17.4 * u, 8 * u, 2 * u), fill=bottom))
+    else:
+        add(Shape(polygon([at(-8.5, hip[1] - 1), at(8.5, hip[1] - 1), at(fr_k[0], fr_k[1] - 3.8), at(fr_k[0], fr_k[1] + 3.8),
+                                      at(-8.5, hip[1] + 6)]), fill=bottom))
+    # front limbs
+    limb((hx * 0.6 if not sit else 0, hip[1]), fr_k, fr_a, 8, 6.6, bottom)
+    ax, ay = at(*fr_a)
+    add(Shape(ellipse(ax + d * 2.2 * u, ay + 0.8 * u, 4.4 * u * hand, 2.2 * u * hand), fill=shoes))
+    # neck and head
+    nx, ny = at(*neck)
+    add(Shape(rect(nx - 2.4 * u, ny - 2 * u, 4.8 * u, 6 * u), fill=skin))
+    hx0, hy0 = at(*head)
+    hy0 += (1 - hk) * 7 * u                                  # a smaller head sits down on the neck
+    uh = u * hk
+    add(Shape(ellipse(hx0, hy0, 6.0 * uh, 7.0 * uh), fill=skin))
+    if not big:
+        add(Shape(ellipse(hx0 + d * 5.6 * u, hy0 + 0.8 * u, 1.3 * u, 2 * u), fill=mix(skin, "#000000", 0.08)))  # nose side
+    if hstyle != "bald":
+        cap = [(-6.6, 1.5), (-6.4, -4), (-3, -7.8), (2.5, -8), (6.2, -4.5), (6.4, -1)]
+        if hstyle == "side":
+            cap = [(-6.6, 2.5), (-6.4, -4), (-3, -8.4), (3.5, -8), (7.2, -3.5), (5.8, -2.2), (0, -4.8)]
+        pts = [(hx0 - d * px * uh, hy0 + py * uh) for px, py in cap]
+        add(Shape(smooth_closed(pts, 0.5), fill=hair))
+        if hstyle == "bun":
+            add(Shape(circle(hx0 - d * 1.5 * uh, hy0 - 9 * uh, 3.3 * uh), fill=hair))
+        if hstyle == "curly":
+            for k in range(7):
+                a = math.pi * (1.05 + 0.9 * k / 6)
+                add(Shape(circle(hx0 + math.cos(a) * 6.3 * uh, hy0 + math.sin(a) * 6.8 * uh, 2.6 * uh), fill=hair))
+    # front arm last, with the prop in the hand
+    limb((9, sh[1] + 2), fr_e, fr_w, 6, 5.2, top)
+    if not sleeves:
+        add(Shape(polygon([at(*fr_e), at(*fr_w)], closed=False), stroke=skin, width=4.4 * u, cap="round"))
+    wx, wy = at(*fr_w)
+    prop = P.get("prop")
+    if prop == "phone":
+        add(Shape(rounded_rect(wx - 2.4 * u, wy - 7 * u, 4.8 * u, 8.4 * u, 1 * u), fill="#22252E"))
+        add(Shape(rounded_rect(wx - 1.9 * u, wy - 6.4 * u, 3.8 * u, 7 * u, 0.8 * u), fill=L.get("accent", "#7FD1FF")))
+    elif prop == "tablet":
+        add(Shape(rounded_rect(wx - 1 * u, wy - 9 * u, 14 * u, 10 * u, 1.2 * u), fill="#22252E"))
+        add(Shape(rounded_rect(wx, wy - 8 * u, 12 * u, 8 * u, 0.8 * u), fill=L.get("accent", "#7FD1FF")))
+    add(Shape(circle(wx, wy, 2.6 * u * hand), fill=skin))
+    _finish_person(doc, acc, layer, style, ink, bg, L, u)
+
+
+def _finish_person(doc, acc, layer, style, ink, bg, L, u):
+    """Apply the drawing style to a finished person."""
+    if style == "silhouette":
+        col = L.get("solid", ink)
+        for sh in acc:
+            sh.fill = col if sh.fill else None
+            sh.stroke = col if sh.stroke else None
+            doc.add(layer, sh)
+        return
+    if style == "outline":                                    # colour with an ink outline round every part
+        t = 1.0 * u
+        for sh in acc:
+            if sh.fill:
+                doc.add(layer, Shape(sh.path, fill=sh.fill, stroke=ink, width=t))
+            elif sh.stroke:
+                doc.add(layer, Shape(sh.path, stroke=ink, width=sh.width + 2 * t, cap="round"))
+                doc.add(layer, Shape(sh.path, stroke=sh.stroke, width=sh.width, cap="round"))
+        return
+    for sh in acc:
+        doc.add(layer, sh)
+
+
+def geo_person(doc, rng, x, foot, h, look=None, pose="stand", d=1, layer="People"):
+    """An abstract geometric person: a circle head, a triangle, half-circle or block body and thin stick limbs."""
+    u = h / 100
+    L = look or {}
+    P = _POSES[pose]
+    sit = P.get("sit", False)
+    dy = 10 if sit else 0
+    c1, c2, ink = L.get("top", "#4A90E2"), L.get("accent", "#F25F5C"), L.get("bottom", "#22223B")
+
+    def at(px, py):
+        return x + d * px * u, foot + py * u
+    (bk_e, bk_w), (fr_e, fr_w) = P["arms"]
+    (bk_k, bk_a), (fr_k, fr_a) = P["legs"]
+    lw = 2.2 * u
+    for (k_, a_), hx in (((bk_k, bk_a), -3), ((fr_k, fr_a), 3)):
+        doc.add(layer, Shape(polygon([at(hx if not sit else 0, -48 + dy), at(*k_), at(*a_)], closed=False), stroke=ink, width=lw))
+    body = L.get("geo", "tri")
+    t0, t1 = -80 + dy, -46 + dy
+    if body == "tri":
+        doc.add(layer, Shape(polygon([at(0, t0 - 2), at(13, t1), at(-13, t1)]), fill=c1))
+    elif body == "semi":
+        p = Path()
+        cx_, cy_ = at(0, t1)
+        p.M(cx_ - 13 * u, cy_)
+        arc(cx_, cy_, 13 * u, math.pi, 2 * math.pi, path=p, move=False)
+        p.Z()
+        doc.add(layer, Shape(p, fill=c1))
+        doc.add(layer, Shape(rect(cx_ - 13 * u, cy_ - 22 * u, 26 * u, 9 * u), fill=c1))
+    else:
+        doc.add(layer, Shape(rounded_rect(x - 10 * u, foot + t0 * u, 20 * u, (t1 - t0) * u, 4 * u), fill=c1))
+    for e_, w_ in ((bk_e, bk_w), (fr_e, fr_w)):
+        doc.add(layer, Shape(polygon([at(0, -74 + dy), at(*e_), at(*w_)], closed=False), stroke=ink, width=lw))
+    hx_, hy_ = at(0, -89 + dy)
+    doc.add(layer, Shape(circle(hx_, hy_, 7.5 * u), fill=c2))
+    if rng.random() < 0.5:
+        doc.add(layer, Shape(arc(hx_, hy_, 7.5 * u, math.pi * 1.05, math.pi * 1.95), stroke=ink, width=3 * u, cap="butt"))
+
+
+
+_SKINS = ["#F1C6A6", "#E0AC69", "#C68B59", "#8D5524", "#FFDBAC", "#A86B3C", "#5C3A21"]
+_HAIRS = ["#1E1E24", "#3B2A20", "#6B4226", "#B5651D", "#2C2C34", "#E8C07D", "#9AA0A6", "#4A2C2A"]
+
+
+def _look(rng, cols, ink):
+    top = rng.choice(cols)
+    return dict(skin=rng.choice(_SKINS), hair=rng.choice(_HAIRS), hair_style=rng.choice(_HAIR), top=top,
+                top2=rng.choice([None, None, "#FFFFFF", mix(top, "#FFFFFF", 0.6)]), bottom=rng.choice([ink, mix(ink, "#FFFFFF", 0.25), "#3E4A61"]),
+                shoes=rng.choice(["#1E1E24", "#FFFFFF", ink]), skirt=rng.random() < 0.2, sleeves=rng.random() < 0.75,
+                accent=rng.choice(cols))
+
+
+def _screen(doc, rng, x0, y0, w, h, ink, c1, c2, s, stand=True):
+    doc.add("Screen", Shape(rounded_rect(x0, y0, w, h, s * 0.015), fill="#FFFFFF", stroke=ink, width=s * 0.004))
+    doc.add("Screen", Shape(rect(x0, y0, w, h * 0.1), fill=ink))
+    for k in range(3):
+        doc.add("Screen", Shape(circle(x0 + w * (0.04 + 0.03 * k), y0 + h * 0.05, h * 0.015), fill=[c2, c1, "#FFFFFF"][k]))
+    bars = rng.randint(5, 7)
+    for k in range(bars):
+        bh = h * rng.uniform(0.15, 0.5) * (0.6 + 0.4 * k / bars)
+        doc.add("Screen", Shape(rect(x0 + w * (0.08 + 0.075 * k), y0 + h * 0.88 - bh, w * 0.05, bh), fill=c1 if k % 3 else c2))
+    px, py, pr = x0 + w * 0.8, y0 + h * 0.45, h * 0.17
+    doc.add("Screen", Shape(circle(px, py, pr), fill=mix(c1, "#FFFFFF", 0.6)))
+    p = Path()
+    p.M(px, py)
+    p.L(px, py - pr)
+    arc(px, py, pr, -math.pi / 2, -math.pi / 2 + 2.2, path=p, move=False)
+    p.Z()
+    doc.add("Screen", Shape(p, fill=c2))
+    pts = [(x0 + w * (0.08 + 0.08 * k), y0 + h * (0.35 - 0.04 * k + rng.uniform(-0.03, 0.03))) for k in range(7)]
+    doc.add("Screen", Shape(smooth_open(pts), stroke=ink, width=s * 0.004))
+
+
+def _plant(doc, x, ground, s, pot, leaf):
+    doc.add("Plant", Shape(polygon([(x - s * 0.03, ground), (x + s * 0.03, ground), (x + s * 0.04, ground - s * 0.07),
+                                    (x - s * 0.04, ground - s * 0.07)]), fill=pot))
+    for k in range(6):
+        a = -math.pi / 2 + (k - 2.5) * 0.38
+        L = s * (0.15 - 0.02 * abs(k - 2.5))
+        base = (x, ground - s * 0.07)
+        tip = (x + math.cos(a) * L, ground - s * 0.07 + math.sin(a) * L)
+        mid = ((base[0] + tip[0]) / 2, (base[1] + tip[1]) / 2)
+        nx, ny = -math.sin(a) * s * 0.025, math.cos(a) * s * 0.025
+        doc.add("Plant", Shape(smooth_closed([base, (mid[0] + nx, mid[1] + ny), tip, (mid[0] - nx, mid[1] - ny)], 0.6), fill=leaf))
+
+
+def editorial_people(rng, W, H, pal):
+    s = min(W, H)
+    schemes = [("#F4EFE6", "#1F3A5F", "#F2A541", "#E4572E"), ("#EAF2F8", "#22223B", "#4A90E2", "#F25F5C"),
+               ("#F6F4FB", "#2D1E5F", "#7B61FF", "#FFB800"), ("#EEF6F1", "#163A30", "#2BB673", "#FF7A59"),
+               ("#FFF4EC", "#3A1C32", "#FF6B6B", "#4ECDC4"), ("#F2F5FF", "#1B2A4A", "#5B8DEF", "#F7B32B")]
+    bg0, ink, c1, c2 = rng.choice(schemes)
+    cols = [c1, c2, mix(c1, ink, 0.35), mix(c2, "#FFFFFF", 0.25), mix(c1, c2, 0.5)]
+    doc = Doc(W, H, bg0)
+    from .core import blob
+    for _ in range(rng.randint(2, 4)):                         # soft organic shapes behind, editorial style
+        doc.add("Blobs", Shape(blob(rng, rng.uniform(0, W), rng.uniform(0.1, 0.8) * H, s * rng.uniform(0.15, 0.3)),
+                               fill=mix(bg0, rng.choice([c1, c2]), 0.12)))
+    ground = H * 0.88
+    doc.add("Ground", Shape(rect(0, ground, W, H - ground), fill=mix(bg0, ink, 0.06)))
+    h = H * rng.uniform(0.52, 0.58)
+    scene = rng.choice(["dashboard", "desk", "growth", "team", "meeting"])
+    pstyle = rng.choice(["flat", "flat", "memphis", "memphis", "outline", "geometric", "silhouette"])
+    fantasy = ["#7B61FF", "#3D5AFE", "#FF8A65", "#26A69A", "#8E7CC3", "#5C6BC0", "#F06292"]
+    solid = rng.choice([ink, c1])
+
+    def P(x, foot, hh, pose, d):
+        lk = _look(rng, cols, ink)
+        if pstyle == "memphis":
+            lk.update(skin=rng.choice(fantasy + _SKINS[:3]), hair=rng.choice([ink, "#1E1E24", c2]),
+                      hair_style=rng.choice(["short", "bald", "bun", "curly"]), sleeves=rng.random() < 0.5)
+        if pstyle == "silhouette":
+            lk["solid"] = solid
+        if pstyle == "geometric":
+            lk.update(top=rng.choice(cols[:3]), accent=rng.choice([c2, c1, mix(c1, "#FFFFFF", 0.4)]), bottom=ink,
+                      geo=rng.choice(["tri", "semi", "block"]))
+            return geo_person(doc, rng, x, foot, hh, lk, pose, d)
+        return person(doc, rng, x, foot, hh, lk, pose, d, style=pstyle, ink=ink, bg=bg0)
+    if scene == "dashboard":
+        sx0, sy0, sw, sh_ = W * 0.31, H * 0.14, W * 0.38, H * 0.44
+        doc.add("Screen", Shape(rect(sx0 + sw * 0.46, sy0 + sh_, sw * 0.08, ground - sy0 - sh_), fill=ink))
+        _screen(doc, rng, sx0, sy0, sw, sh_, ink, c1, c2, s)
+        P(W * 0.2, ground, h, "point", 1)
+        stool_x = W * 0.82
+        doc.add("Props", Shape(rect(stool_x - s * 0.006, ground - h * 0.38, s * 0.012, h * 0.38), fill=ink))
+        doc.add("Props", Shape(rounded_rect(stool_x - s * 0.06, ground - h * 0.39, s * 0.12, h * 0.03, s * 0.01), fill=ink))
+        P(stool_x, ground, h, "sit", -1)
+        lx, ly = stool_x - h * 0.2, ground - h * 0.47
+        _poly(doc, "Props", [(lx - h * 0.1, ly), (lx + h * 0.02, ly), (lx - h * 0.0, ly - h * 0.09), (lx - h * 0.12, ly - h * 0.09)], fill="#C9D2E3")
+        _plant(doc, W * 0.06, ground, s, c2, mix(c1, ink, 0.3))
+    elif scene == "desk":
+        dx0, dx1, dtop = W * 0.36, W * 0.8, ground - h * 0.42
+        doc.add("Desk", Shape(rect(dx0, dtop, dx1 - dx0, h * 0.03), fill=ink))
+        for xx in (dx0 + s * 0.02, dx1 - s * 0.03):
+            doc.add("Desk", Shape(rect(xx, dtop, s * 0.012, ground - dtop), fill=ink))
+        mw, mh = (dx1 - dx0) * 0.5, h * 0.3
+        mx0 = dx0 + (dx1 - dx0) * 0.42
+        doc.add("Desk", Shape(rect(mx0 + mw * 0.45, dtop - h * 0.05, mw * 0.1, h * 0.05), fill=ink))
+        _screen(doc, rng, mx0, dtop - h * 0.05 - mh, mw, mh, ink, c1, c2, s)
+        doc.add("Desk", Shape(rounded_rect(dx0 + (dx1 - dx0) * 0.12, dtop - h * 0.06, h * 0.05, h * 0.06, h * 0.01), fill=c2))   # mug
+        lx = dx0 + (dx1 - dx0) * 0.06                          # lamp
+        _poly(doc, "Desk", [(lx, dtop), (lx + s * 0.02, dtop - h * 0.2), (lx + s * 0.07, dtop - h * 0.24)], stroke=ink, width=s * 0.006, closed=False)
+        _poly(doc, "Desk", [(lx + s * 0.05, dtop - h * 0.27), (lx + s * 0.11, dtop - h * 0.22), (lx + s * 0.06, dtop - h * 0.19)], fill=c1)
+        cx_ = mx0 - h * 0.12                                    # chair
+        doc.add("Props", Shape(rounded_rect(cx_ - h * 0.12, ground - h * 0.4, h * 0.2, h * 0.03, h * 0.01), fill=mix(ink, "#FFFFFF", 0.2)))
+        doc.add("Props", Shape(rounded_rect(cx_ - h * 0.13, ground - h * 0.72, h * 0.04, h * 0.34, h * 0.02), fill=mix(ink, "#FFFFFF", 0.2)))
+        doc.add("Props", Shape(rect(cx_ - s * 0.005, ground - h * 0.37, s * 0.01, h * 0.33), fill=ink))
+        doc.add("Props", Shape(rect(cx_ - h * 0.1, ground - h * 0.04, h * 0.2, h * 0.02), fill=ink))
+        P(cx_, ground, h, "sit", 1)
+        _plant(doc, W * 0.88, ground, s, c2, mix(c1, ink, 0.3))
+        _plant(doc, W * 0.14, ground, s * 0.8, ink, mix(c2, ink, 0.2))
+    elif scene == "growth":
+        n = 5
+        bw = W * 0.09
+        x0 = W * 0.3
+        for k in range(n):
+            bh = h * (0.12 + 0.17 * k)
+            doc.add("Chart", Shape(rect(x0 + k * bw * 1.1, ground - bh, bw, bh), fill=[c1, c2][k % 2] if k < n - 1 else c2))
+        tx, ty = x0 + (n - 1) * bw * 1.1 + bw / 2, ground - h * (0.12 + 0.17 * (n - 1))
+        P(tx - bw * 0.1, ty, h * 0.6, "wave", 1)
+        doc.add("Chart", Shape(rect(tx + bw * 0.28, ty - h * 0.42, s * 0.006, h * 0.42), fill=ink))
+        _poly(doc, "Chart", [(tx + bw * 0.28, ty - h * 0.42), (tx + bw * 0.28 + h * 0.13, ty - h * 0.37), (tx + bw * 0.28, ty - h * 0.32)], fill=c2)
+        P(x0 + 1.1 * bw * 1 + bw / 2, ground - h * (0.12 + 0.17), h * 0.6, "walk", 1)
+        P(W * 0.16, ground, h, "point", 1)
+        pts = [(x0 - bw * 0.5, ground - h * 0.3), (x0 + bw * 2, ground - h * 0.55), (x0 + bw * 3.2, ground - h * 0.5), (x0 + bw * 5.4, ground - h * 1.05)]
+        _gline(doc, pts, ink, bg0, s * 0.006, layer="Arrow", halo=False)
+        ax, ay = pts[-1]
+        _poly(doc, "Arrow", [(ax + s * 0.03, ay - s * 0.03), (ax - s * 0.045, ay - s * 0.012), (ax - s * 0.005, ay + s * 0.055)], fill=ink)
+    elif scene == "team":
+        big = (W * 0.5 - h * 0.17, ground - h * 1.0, h * 0.34, h * 0.62)
+        x, y, w_, hh = big
+        doc.add("Phone", Shape(rounded_rect(x, y, w_, hh, h * 0.04), fill=ink))
+        doc.add("Phone", Shape(rounded_rect(x + h * 0.015, y + h * 0.03, w_ - h * 0.03, hh - h * 0.06, h * 0.025), fill="#FFFFFF"))
+        for k in range(4):
+            yy = y + h * (0.08 + 0.12 * k)
+            side = k % 2
+            bw_ = w_ * rng.uniform(0.45, 0.65)
+            bx = x + h * 0.03 if side == 0 else x + w_ - h * 0.03 - bw_
+            doc.add("Phone", Shape(rounded_rect(bx, yy, bw_, h * 0.07, h * 0.03), fill=[mix(c1, "#FFFFFF", 0.55), c2][side]))
+        for k, (ix, iy, col) in enumerate(((0.28, 0.2, c2), (0.72, 0.16, c1), (0.82, 0.42, c2))):
+            cx, cy, r = W * ix, H * iy, s * 0.045
+            doc.add("Icons", Shape(circle(cx, cy, r), fill=col))
+            doc.add("Icons", Shape(polygon([(cx - r * 0.5, cy + r * 0.05), (cx, cy + r * 0.5), (cx + r * 0.5, cy + r * 0.05),
+                                            (cx + r * 0.25, cy - r * 0.35), (cx, cy - r * 0.1), (cx - r * 0.25, cy - r * 0.35)]), fill="#FFFFFF"))
+        P(W * 0.22, ground, h, "phone", 1)
+        P(W * 0.75, ground, h, "wave", -1)
+        _plant(doc, W * 0.92, ground, s, c2, mix(c1, ink, 0.3))
+    else:                                                       # meeting: three around a board with sticky notes
+        bx0, by0, bw, bh = W * 0.33, ground - h * 1.02, W * 0.34, h * 0.6
+        doc.add("Board", Shape(rect(bx0 + bw * 0.1, by0 + bh, s * 0.01, ground - by0 - bh), fill=ink))
+        doc.add("Board", Shape(rect(bx0 + bw * 0.9, by0 + bh, s * 0.01, ground - by0 - bh), fill=ink))
+        doc.add("Board", Shape(rounded_rect(bx0, by0, bw, bh, s * 0.01), fill="#FFFFFF", stroke=ink, width=s * 0.004))
+        notes = [c1, c2, mix(c2, "#FFFFFF", 0.4), mix(c1, "#FFFFFF", 0.45), "#FFD166"]
+        for r_ in range(3):
+            for c_ in range(4):
+                if rng.random() < 0.8:
+                    nx, ny = bx0 + bw * (0.07 + 0.23 * c_), by0 + bh * (0.1 + 0.29 * r_)
+                    doc.add("Board", Shape(rect(nx, ny, bw * 0.17, bh * 0.22), fill=rng.choice(notes)))
+                    doc.add("Board", Shape(rect(nx + bw * 0.03, ny + bh * 0.07, bw * 0.11, bh * 0.025), fill=mix(ink, "#FFFFFF", 0.5)))
+        P(W * 0.22, ground, h, "present", 1)
+        P(W * 0.79, ground, h, "point", -1)
+        P(W * 0.9, ground, h * 0.97, "stand", -1)
+    words = {"flat": "Flat Vector Illustration", "memphis": "Corporate Memphis Style Flat Illustration",
+             "outline": "Outlined Flat Illustration", "geometric": "Abstract Geometric People Illustration",
+             "silhouette": "Silhouette People Illustration"}[pstyle]
+    return doc, _info("editorial_people", f"Business People Working Together, {words}",
+                      ["people", "team", "office", "charts", "laptop"],
+                      ["teamwork", "business people", "office", "flat illustration", "collaboration", "data analysis",
+                       "presentation", "workplace", "strategy", "meeting", "diverse team"] + ({"memphis": ["corporate memphis", "abstract people"],
+                      "outline": ["outline", "line art", "cartoon"], "geometric": ["geometric", "abstract people", "minimal"],
+                      "silhouette": ["silhouette"]}.get(pstyle, [])), [c1, c2, ink], bg0)
+
+
+# ============================================================================== HUD particle sphere
+def hud_sphere(rng, W, H, pal):
+    s = min(W, H)
+    bg0 = rng.choice(["#06101F", "#040B18", "#071426", "#0A0F1E"])
+    cyan = rng.choice(["#2EE6F6", "#35D1FF", "#4FF0D2", "#5AB8FF"])
+    hot = rng.choice(["#FFB000", "#FF8A00", "#FF4D8D", "#FFD23F"])
+    doc = Doc(W, H, bg0)
+    _radial(doc, W, H, W * 0.6, H * 0.5, mix(bg0, cyan, 0.08), bg0)
+    for k in range(1, 8):                                      # faint grid
+        doc.add("Grid", Shape(rect(W * k / 8, 0, s * 0.0008, H), fill=mix(bg0, cyan, 0.1)))
+        doc.add("Grid", Shape(rect(0, H * k / 8, W, s * 0.0008), fill=mix(bg0, cyan, 0.1)))
+    cx, cy = W * rng.choice([0.5, 0.62, 0.7]), H * 0.5
+    R = s * rng.uniform(0.3, 0.38)
+    tilt = rng.uniform(0.15, 0.4)
+    # wireframe globe a little larger than the particle sphere
+    Rw = R * 1.18
+    lc = mix(bg0, cyan, 0.45)
+    for k in range(1, 6):
+        lat = -math.pi / 2 + math.pi * k / 6
+        doc.add("Wire", Shape(ellipse(cx, cy - Rw * math.sin(lat) * math.cos(tilt), Rw * math.cos(lat), Rw * math.cos(lat) * math.sin(tilt)),
+                              stroke=lc, width=s * 0.0016))
+    for k in range(6):
+        a = math.pi * k / 6
+        doc.add("Wire", Shape(ellipse(cx, cy, Rw * abs(math.cos(a)) + 1, Rw), stroke=lc, width=s * 0.0016))
+    # the particle sphere: points spread evenly, bigger and brighter on the near side
+    n = rng.randint(1400, 2200)
+    ga = math.pi * (3 - math.sqrt(5))
+    for i in range(n):
+        y = 1 - 2 * (i + 0.5) / n
+        r = math.sqrt(1 - y * y)
+        th = ga * i
+        x, z = math.cos(th) * r, math.sin(th) * r
+        yy = y * math.cos(tilt) - z * math.sin(tilt)
+        zz = y * math.sin(tilt) + z * math.cos(tilt)
+        f = (zz + 1) / 2
+        doc.add("Particles", Shape(circle(cx + x * R, cy - yy * R, s * (0.0008 + 0.0022 * f)), fill=mix(bg0, cyan, 0.25 + 0.75 * f)))
+    # orbit rings and a thick segmented ring with one accent segment
+    for k in range(rng.randint(2, 3)):
+        rr = R * rng.uniform(1.25, 1.5)
+        doc.add("Orbits", Shape(ellipse(cx, cy + R * 0.1 * k, rr, rr * rng.uniform(0.18, 0.32)), stroke=mix(bg0, cyan, 0.4), width=s * 0.0016))
+    rr, ry = R * 1.05, R * 0.38
+    segs = rng.randint(4, 6)
+    a0 = math.radians(rng.uniform(70, 110))
+    span = math.radians(rng.uniform(150, 220))
+    hot_i = rng.randrange(segs)
+    for k in range(segs):
+        s0 = a0 + span * k / segs
+        s1 = a0 + span * (k + 0.94) / segs
+        outer = [(cx + math.cos(a) * rr, cy + R * 0.25 + math.sin(a) * ry) for a in [s0 + (s1 - s0) * j / 12 for j in range(13)]]
+        inner = [(cx + math.cos(a) * rr * 0.9, cy + R * 0.25 + math.sin(a) * ry * 0.8) for a in [s1 - (s1 - s0) * j / 12 for j in range(13)]]
+        col = hot if k == hot_i else mix(bg0, cyan, 0.55 + 0.35 * (k % 2))
+        doc.add("Ring", Shape(polygon(outer + inner), fill=col))
+    dash = []
+    for k in range(60):
+        a = a0 - 0.5 + 0.11 * k
+        if k % 2 == 0:
+            doc.add("Ring", Shape(polygon([(cx + math.cos(a) * rr * 0.83, cy + R * 0.25 + math.sin(a) * ry * 0.72),
+                                           (cx + math.cos(a + 0.06) * rr * 0.83, cy + R * 0.25 + math.sin(a + 0.06) * ry * 0.72)], closed=False),
+                                  stroke=cyan, width=s * 0.004))
+    # callout lines with a ring at the end, pointing into the sphere
+    for k in range(rng.randint(3, 4)):
+        y = H * rng.uniform(0.12, 0.88)
+        x_end = cx - R * rng.uniform(0.3, 0.9)
+        x_start = rng.uniform(0, max(1.0, x_end - W * 0.15))
+        bend = rng.choice([-1, 1]) * s * rng.uniform(0.04, 0.1)
+        pts = [(x_start, y + bend), (x_start + abs(bend), y), (x_end, y)]
+        _poly(doc, "Callouts", pts, stroke=cyan, width=s * 0.0022, closed=False)
+        doc.add("Callouts", Shape(circle(x_end, y, s * 0.007), stroke=cyan, width=s * 0.002))
+        doc.add("Callouts", Shape(circle(x_end, y, s * 0.003), fill=cyan))
+    for _ in range(rng.randint(60, 110)):                      # scattered specks and tiny squares
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        sz = s * rng.uniform(0.001, 0.003)
+        doc.add("Specks", Shape(rect(x, y, sz, sz) if rng.random() < 0.3 else circle(x, y, sz), fill=mix(bg0, cyan, rng.uniform(0.2, 0.6))))
+    return doc, _info("hud_sphere", "Futuristic HUD Particle Sphere with Wireframe Globe and Interface Rings",
+                      ["particle sphere", "wireframe globe", "hud rings", "callout lines", "data points"],
+                      ["hud", "futuristic interface", "global data", "big data", "sci fi", "hologram", "network",
+                       "digital world", "cyber", "visualization"], [cyan, hot], bg0)
+
+
+GENERATORS = {k: globals()[k] for k in STYLES}
+# editorial_people (flat / Corporate Memphis / outlined / geometric / silhouette people in five scenes) is kept here
+# but not offered yet: add it to STYLES to turn it on.

@@ -455,7 +455,7 @@ def beat(doc, layers, amount=0.08, period=1.4, together=False):
             sh.path = sh.path.map(lambda x, y: (cx + (x - cx) * f, cy + (y - cy) * f))
 
 
-def drift(doc, layers, period=24.0, direction=1, depth=True):
+def drift(doc, layers, period=24.0, direction=1, depth=True, start=0.0):
     """Objects drift sideways one way and come back round from the other edge (bokeh, clouds). Bigger ones drift
     faster, so they seem nearer."""
     t = _A.t()
@@ -469,8 +469,9 @@ def drift(doc, layers, period=24.0, direction=1, depth=True):
         m = w + W * 0.02
         laps = max(1, round(_A.per_loop(period) * (1 + (w / big if depth else 0))))
         x0 = (b[0] + b[2]) / 2
-        span = W + 2 * m
-        x1 = ((x0 + m) / span + direction * laps * t) % 1.0 * span - m
+        lo = W * start - m                                    # objects loop between start and the far edge only
+        span = W + m - lo
+        x1 = ((x0 - lo) / span + direction * laps * t) % 1.0 * span + lo
         dx = x1 - x0
         for sh in shs:
             sh.path = sh.path.map(lambda x, y: (x + dx, y))
@@ -712,6 +713,29 @@ FX_CAT = {
     "Isometric": {
         "iso_moon_base": [(twinkle, ["Sky"], dict(share=0.5))],
         "city": [(drift, ["Clouds"], dict(period=40.0))],
+    },
+    "Tech news": {
+        "ai_power": {"current": [(pulses, ["Lines"], dict(share=0.8, period=2.5, size=1.4)), (twinkle, ["Lights"], dict(share=0.3, amount=0.5))],
+                     "surge": [(wave, ["Lines"], dict(mode="x", bands=2, period=2.0, amount=0.5, dim=0.3)),
+                               (twinkle, ["Lights"], dict(share=0.3, amount=0.5)), (glow, ["Bolt"], dict(amount=0.3, period=2.0))]},
+        "humanoid": [(glow, ["Glow", "Eyes"], dict(amount=0.4, period=2.5)), (radial, ["Rings"], dict(period=3.0))],
+        "quantum": {"pulse": [(wave, ["Cables"], dict(mode="y", bands=2, period=2.5, amount=0.35, dim=0.2, reverse=True)),
+                              (glow, ["Chip"], dict(amount=0.35, period=2.0)), (twinkle, ["Sparkles"], dict(share=0.6))],
+                    "shine": [(shine, ["Plates"], dict(amount=0.3, period=4.0)), (glow, ["Chip"], dict(amount=0.35, period=2.0)),
+                              (twinkle, ["Sparkles"], dict(share=0.6))]},
+        "ai_sparkle": {"twinkle": [(glow, ["Sparkle"], dict(amount=0.25, period=3.0)), (twinkle, ["Small", "Dust"], dict(share=0.8, amount=0.6))],
+                       "spin": [(beat, ["Sparkle"], dict(amount=0.05, period=2.5, together=True)), (spin, ["Small"], dict(period=6.0)),
+                                (twinkle, ["Dust"], dict(share=0.8, amount=0.6))]},
+        "memory_chips": [(wave, ["Dies"], dict(mode="x", bands=1, period=3.0, amount=0.45, dim=0.3)), (twinkle, ["Sparkles"], dict(share=0.6)),
+                         (pulses, ["Arrow"], dict(share=1.0, period=2.0, size=1.6))],
+        "data_breach": [(drift, ["Records", "Trails"], dict(period=16.0, depth=False, start=0.48)), (twinkle, ["Bits"], dict(share=0.5, amount=0.6)),
+                        (glow, ["Warning"], dict(amount=0.3, period=1.2))],
+        "smart_glasses": {"hud": [(twinkle, ["HUD"], dict(share=0.7, amount=0.5, period=1.6)), (bob, ["Cards"], dict(amp=0.012))],
+                          "scan": [(wave, ["HUD"], dict(mode="y", bands=1, period=2.0, amount=0.5, dim=0.35)), (bob, ["Cards"], dict(amp=0.012))]},
+        "hud_sphere": {"scan": [(wave, ["Particles"], dict(mode="x", bands=1, period=3.5, amount=0.45, dim=0.3)),
+                                (twinkle, ["Specks"], dict(share=0.4)), (pulses, ["Callouts"], dict(share=1.0, period=2.5))],
+                       "pulse": [(wave, ["Particles", "Wire"], dict(mode="radial", bands=1.5, period=3.0, amount=0.4, dim=0.3)),
+                                 (glow, ["Ring"], dict(amount=0.3, period=2.0)), (twinkle, ["Specks"], dict(share=0.4))]},
     },
     "Retro posters": {
         "y2k": [(twinkle, D, dict(share=0.12, amount=0.4, sharp=5))],
