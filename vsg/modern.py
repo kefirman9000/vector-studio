@@ -1151,3 +1151,8 @@ GENERATORS = {"fluid_waves": fluid_waves, "glass": glass, "aurora": aurora, "hex
 from . import waves2 as _w2      # noqa: E402
 STYLES["line_waves"] = _w2.STYLES["line_waves"]
 GENERATORS["line_waves"] = _w2.line_waves
+
+from . import art3 as _a3     # noqa: E402  more art styles
+for _k, (_label, _fn) in _a3.MODERN.items():
+    STYLES[_k] = _label
+    GENERATORS[_k] = _fn

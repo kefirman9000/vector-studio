@@ -15,6 +15,15 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.67.0
+- **New styles:** retro rainbow arches (with wide arches across two columns), bold cut-paper collage, risograph
+  shapes with overprint colours, psychedelic 70s posters, Swiss grid posters; seamless rose line art, monstera
+  leaves, leaf braid, scribble circles and butterflies; Tech news earth horizon, cyber city, AI hologram and
+  finance globe.
+- **Video movement** for the new scenes: network arcs and city lights on the earth, twinkling windows and a glowing
+  shield over the city, thinking links in the hologram brain, a trend line drawing across the finance globe,
+  grooving bands and spinning flowers on the psychedelic posters.
+
 ## New in 1.53.0
 - **Real digital rain** in videos (binary rain, and binary flags with the rain look): the characters stay in a fixed
   grid and the light falls, the way the classic effect works. Every column has its own speed, tail length and start

@@ -930,6 +930,261 @@ def hud_sphere(rng, W, H, pal):
                        "digital world", "cyber", "visualization"], [cyan, hot], bg0)
 
 
+# ============================================================================== global futuristic scenes
+def _sphere_proj(cx, cy, R, lon0, lat0):
+    lon0, lat0 = math.radians(lon0), math.radians(lat0)
+
+    def proj(lon, lat):
+        lo, la = math.radians(lon) - lon0, math.radians(lat)
+        x = math.cos(la) * math.sin(lo)
+        y = math.cos(lat0) * math.sin(la) - math.sin(lat0) * math.cos(la) * math.cos(lo)
+        z = math.sin(lat0) * math.sin(la) + math.cos(lat0) * math.cos(la) * math.cos(lo)
+        return cx + x * R, cy - y * R, z
+    return proj
+
+
+def _land_dots(doc, proj, W, H, R, step, col_fn, layer="Land"):
+    """Dots on the land, evenly spread on the sphere, only where they face us and fall in the frame."""
+    from .worldmask import land
+    lat = -84.0
+    while lat < 84:
+        n = max(1, int(360 * math.cos(math.radians(lat)) / step))
+        for i in range(n):
+            lon = -180 + 360 * i / n
+            x, y, z = proj(lon, lat)
+            if z > 0.05 and -R * 0.02 < x < W * 1.02 and -H * 0.02 < y < H * 1.02 and land(lon, lat):
+                c, r = col_fn(lon, lat, z)
+                doc.add(layer, Shape(circle(x, y, r), fill=c))
+        lat += step
+
+
+def earth_horizon(rng, W, H, pal):
+    s = min(W, H)
+    bg0 = rng.choice(["#02040C", "#03060F", "#050814"])
+    atm = rng.choice(["#3FA9FF", "#38E1FF", "#5C7CFF"])
+    warm = rng.choice(["#FFB347", "#FFD27A", "#FF9E4F"])
+    doc = Doc(W, H, bg0)
+    for _ in range(160):
+        doc.add("Stars", Shape(circle(rng.uniform(0, W), rng.uniform(0, H * 0.6), s * rng.uniform(0.0006, 0.0022)),
+                               fill=mix(bg0, "#FFFFFF", rng.uniform(0.3, 0.9))))
+    R = W * rng.uniform(0.85, 1.1)
+    cx, cy = W * 0.5, H * rng.uniform(0.62, 0.72) + R
+    sx = W * rng.uniform(0.25, 0.75)                            # sunrise on the rim: its glow goes behind everything
+    sy = cy - math.sqrt(max(0.0, R * R - (sx - cx) ** 2))
+    _glow(doc, sx, sy, s * 0.7, s * 0.16, warm, bg0, n=30, strength=0.8, layer="Sun glow")
+    for k in range(18, 0, -1):                                  # atmosphere: rings of soft light above the rim
+        doc.add("Atmosphere", Shape(circle(cx, cy, R * (1 + 0.004 * (k - 0.5))), stroke=mix(bg0, atm, 0.06 + 0.5 * (1 - k / 18) ** 2),
+                                    width=R * 0.0042))
+    doc.add("Earth", Shape(circle(cx, cy, R), fill=mix(bg0, "#0A1A3A", 0.9)))
+    proj = _sphere_proj(cx, cy, R, rng.uniform(-30, 120), rng.uniform(55, 70))
+    land_c = mix(bg0, atm, 0.6)
+
+    def col(lon, lat, z):
+        h = (int((lon + 400) * 7.3) * 31 + int((lat + 100) * 3.1) * 17) % 100
+        if h < 14:
+            return mix(warm, "#FFFFFF", 0.3), s * 0.0028
+        return mix(land_c, bg0, max(0.0, 0.4 - z)), s * 0.0021
+    _land_dots(doc, proj, W, H, R, 1.4, col)
+    for k in range(6):                                          # the bright rim
+        doc.add("Rim", Shape(circle(cx, cy, R), stroke=mix(atm, "#FFFFFF", 0.15 * k), width=s * (0.016 - 0.0024 * k)))
+    for k in range(12):                                         # the sun's flare along the rim, on top
+        f = k / 12
+        doc.add("Sun", Shape(arc(cx, cy, R, -math.pi / 2 + math.asin(max(-1.0, min(1.0, (sx - cx) / R))) - 0.25 * (1 - f),
+                                 -math.pi / 2 + math.asin(max(-1.0, min(1.0, (sx - cx) / R))) + 0.25 * (1 - f)),
+                             stroke=mix(warm, "#FFFFFF", f), width=s * (0.004 + 0.008 * f)))
+    doc.add("Sun", Shape(ellipse(sx, sy, s * 0.03, s * 0.012), fill="#FFFFFF"))
+    hubs = []                                                   # a few hub cities on the surface, arcs between them
+    for _ in range(rng.randint(6, 8)):
+        x = rng.uniform(0.08, 0.92) * W
+        hubs.append((x, cy - math.sqrt(max(0.0, R * R - (x - cx) ** 2)) + s * rng.uniform(0.05, 0.22)))
+    pairs = set()
+    for i in range(len(hubs)):
+        for j in sorted(range(len(hubs)), key=lambda j: abs(hubs[j][0] - hubs[i][0]))[1:3]:
+            pairs.add((min(i, j), max(i, j)))
+    for (i, j) in pairs:
+        (x0, y0), (x1, y1) = hubs[i], hubs[j]
+        lift = abs(x1 - x0) * 0.35 + s * 0.03
+        p = _qp((x0, y0), ((x0 + x1) / 2, min(y0, y1) - lift), (x1, y1))
+        c = rng.choice([atm, warm])
+        doc.add("Arcs", Shape(p, stroke=mix(bg0, c, 0.35), width=s * 0.005))
+        doc.add("Arcs", Shape(p, stroke=c, width=s * 0.0016))
+    for (px, py) in hubs:
+        doc.add("Hubs", Shape(circle(px, py, s * 0.012), fill=mix(bg0, atm, 0.35)))
+        doc.add("Hubs", Shape(circle(px, py, s * 0.005), fill=mix(atm, "#FFFFFF", 0.6)))
+    for _ in range(rng.randint(2, 3)):                          # satellites in orbit above
+        x, y = rng.uniform(0.1, 0.9) * W, rng.uniform(0.12, 0.4) * H
+        k = s * 0.022
+        doc.add("Satellites", Shape(rect(x - k * 0.5, y - k * 0.5, k, k), fill="#C9D2E3"))
+        for side in (-1, 1):
+            doc.add("Satellites", Shape(rect(x + side * k * 0.7 - (k * 1.6 if side < 0 else 0), y - k * 0.3, k * 1.6, k * 0.6), fill=mix(atm, bg0, 0.3)))
+    return doc, _info("earth_horizon", "Earth Horizon from Space with Global Network Connections and Sunrise",
+                      ["planet earth", "horizon", "city lights", "network arcs", "sunrise", "atmosphere"],
+                      ["global network", "connectivity", "worldwide", "space", "internet", "communication", "business",
+                       "futuristic", "satellite", "global economy"], [atm, warm], bg0)
+
+
+def _shield_path(cx, cy, r):
+    p = Path()
+    p.M(cx, cy - r)
+    p.C(cx + r * 0.45, cy - r * 0.78, cx + r * 0.8, cy - r * 0.8, cx + r * 0.85, cy - r * 0.75)
+    p.C(cx + r * 0.85, cy + r * 0.1, cx + r * 0.5, cy + r * 0.7, cx, cy + r)
+    p.C(cx - r * 0.5, cy + r * 0.7, cx - r * 0.85, cy + r * 0.1, cx - r * 0.85, cy - r * 0.75)
+    p.C(cx - r * 0.8, cy - r * 0.8, cx - r * 0.45, cy - r * 0.78, cx, cy - r)
+    p.Z()
+    return p
+
+
+def cyber_city(rng, W, H, pal):
+    s = min(W, H)
+    bg0, bg1, cols = _scheme(rng, pal)
+    neon, hot = cols[0], cols[1]
+    doc = Doc(W, H, bg0)
+    horizon = H * rng.uniform(0.62, 0.68)
+    shield_y = horizon - s * rng.uniform(0.42, 0.48)
+    _radial(doc, W, H, W * 0.5, shield_y + s * 0.1, mix(bg0, neon, 0.3), bg0, sq=0.75)
+    vx = W * 0.5                                                # neon floor grid running to the horizon
+    for k in range(-14, 15):
+        doc.add("Floor", Shape(polygon([(vx, horizon), (vx + k * W * 0.12, H)], closed=False), stroke=mix(bg0, neon, 0.35), width=s * 0.0016))
+    for k in range(1, 12):
+        y = horizon + (H - horizon) * (k / 11) ** 2
+        doc.add("Floor", Shape(polygon([(0, y), (W, y)], closed=False), stroke=mix(bg0, neon, 0.3), width=s * 0.0016))
+    x = -W * 0.02
+    tops = []
+    while x < W:                                                # the skyline
+        bw = s * rng.uniform(0.05, 0.11)
+        bh = s * rng.uniform(0.1, 0.42) * (0.65 if abs(x + bw / 2 - W / 2) < W * 0.12 else 1)
+        bx, by = x, horizon - bh
+        doc.add("City", Shape(rect(bx, by, bw, bh), fill=mix(bg0, "#000000", 0.25), stroke=mix(bg0, neon, 0.55), width=s * 0.002))
+        for wy in range(int(bh / (s * 0.018))):
+            for wx in range(int(bw / (s * 0.016))):
+                if rng.random() < 0.35:
+                    doc.add("Windows", Shape(rect(bx + s * 0.006 + wx * s * 0.016, by + s * 0.01 + wy * s * 0.018, s * 0.007, s * 0.006),
+                                             fill=mix(neon, "#FFFFFF", 0.3) if rng.random() < 0.8 else hot))
+        if rng.random() < 0.3:
+            doc.add("City", Shape(rect(bx + bw / 2 - s * 0.002, by - s * 0.04, s * 0.004, s * 0.04), fill=mix(bg0, neon, 0.6)))
+            doc.add("Windows", Shape(circle(bx + bw / 2, by - s * 0.042, s * 0.004), fill=hot))
+        tops.append((bx + bw / 2, by))
+        x += bw + s * rng.uniform(0.004, 0.015)
+    cx, cy, r = W * 0.5, shield_y, s * 0.17                    # holographic shield with a lock
+    for k in range(3):
+        doc.add("Rings", Shape(ellipse(cx, cy, r * (1.45 + 0.22 * k), r * (0.42 + 0.07 * k)), stroke=mix(bg0, neon, 0.5 - 0.12 * k), width=s * 0.002))
+    doc.add("Shield", Shape(_shield_path(cx, cy, r), fill=mix(bg0, neon, 0.18), stroke=neon, width=s * 0.006))
+    doc.add("Shield", Shape(_shield_path(cx, cy, r * 0.82), stroke=mix(neon, "#FFFFFF", 0.3), width=s * 0.002))
+    lp = Path()
+    lp.M(cx - r * 0.22, cy)
+    lp.L(cx - r * 0.22, cy - r * 0.18)
+    arc(cx, cy - r * 0.18, r * 0.22, math.pi, 2 * math.pi, path=lp, move=False)
+    lp.L(cx + r * 0.22, cy)
+    doc.add("Lock", Shape(lp, stroke=mix(neon, "#FFFFFF", 0.5), width=s * 0.012, cap="butt"))
+    doc.add("Lock", Shape(rounded_rect(cx - r * 0.34, cy - r * 0.02, r * 0.68, r * 0.5, r * 0.08), fill=mix(neon, "#FFFFFF", 0.5)))
+    doc.add("Lock", Shape(circle(cx, cy + r * 0.2, r * 0.07), fill=mix(bg0, neon, 0.4)))
+    for (tx, ty) in rng.sample(tops, min(len(tops), 7)):        # beams from rooftops up into the shield
+        p = _qp((tx, ty), (tx, cy + r * 1.2), (cx + (tx - cx) * 0.15, cy + r * 0.9))
+        doc.add("Beams", Shape(p, stroke=mix(bg0, neon, 0.35), width=s * 0.006))
+        doc.add("Beams", Shape(p, stroke=neon, width=s * 0.0018))
+    _sparkles(doc, rng, W, horizon, cols, bg0, 40)
+    return doc, _info("cyber_city", "Futuristic Smart City Protected by a Holographic Cyber Security Shield",
+                      ["city skyline", "holographic shield", "padlock", "neon grid", "data beams"],
+                      ["cybersecurity", "smart city", "data protection", "network security", "futuristic", "digital city",
+                       "infrastructure", "privacy", "cyber defense", "technology"], [neon, hot], bg0)
+
+
+def ai_hologram(rng, W, H, pal):
+    from .ai import _brain_outline, _inside
+    s = min(W, H)
+    bg0, bg1, cols = _scheme(rng, pal)
+    c1, c2 = cols[0], cols[1]
+    doc = Doc(W, H, bg0)
+    cx, base = W * 0.5, H * 0.84
+    _radial(doc, W, H, cx, H * 0.5, mix(bg0, c1, 0.22), bg0, sq=0.9)
+    R = s * 0.26
+    by = H * 0.42
+    beam = [(cx - s * 0.12, base), (cx + s * 0.12, base), (cx + R * 1.3, by + R * 0.3), (cx - R * 1.3, by + R * 0.3)]
+    doc.add("Beam", Shape(polygon(beam), fill=mix(bg0, c1, 0.14)))
+    doc.add("Beam", Shape(polygon([(cx - s * 0.06, base), (cx + s * 0.06, base), (cx + R * 0.8, by + R * 0.3), (cx - R * 0.8, by + R * 0.3)]),
+                          fill=mix(bg0, c1, 0.22)))
+    for k in range(5):                                          # platform rings
+        doc.add("Platform", Shape(ellipse(cx, base + k * s * 0.012, s * (0.16 + 0.05 * k), s * (0.035 + 0.011 * k)),
+                                  stroke=mix(bg0, c1, 0.9 - 0.15 * k), width=s * (0.004 - 0.0005 * k)))
+    doc.add("Platform", Shape(ellipse(cx, base, s * 0.14, s * 0.03), fill=mix(c1, "#FFFFFF", 0.4)))
+    outline = _brain_outline(cx, by, R)
+    doc.add("Brain", Shape(smooth_closed(outline, 0.5), fill=mix(bg0, c1, 0.12), stroke=c1, width=s * 0.004))
+    nodes = []
+    while len(nodes) < 42:
+        x, y = rng.uniform(cx - R * 1.2, cx + R * 1.2), rng.uniform(by - R * 0.9, by + R * 0.6)
+        if _inside(outline, x, y):
+            nodes.append((x, y))
+    for i, (x, y) in enumerate(nodes):                          # a wireframe of links between near nodes
+        near = sorted(nodes, key=lambda q: (q[0] - x) ** 2 + (q[1] - y) ** 2)[1:4]
+        for q in near:
+            doc.add("Links", Shape(polygon([(x, y), q], closed=False), stroke=mix(bg0, c1, 0.6), width=s * 0.0016))
+    for (x, y) in nodes:
+        doc.add("Nodes", Shape(circle(x, y, s * 0.0045), fill=mix(c1, "#FFFFFF", 0.5) if rng.random() < 0.8 else c2))
+    for side in (-1, 1):                                        # HUD panels either side
+        px, py = cx + side * s * 0.62, by
+        if 0 < px - s * 0.12 and px + s * 0.12 < W:
+            doc.add("Panels", Shape(rounded_rect(px - s * 0.12, py - s * 0.16, s * 0.24, s * 0.32, s * 0.015),
+                                    fill=mix(bg0, c1, 0.08), stroke=mix(bg0, c1, 0.6), width=s * 0.002))
+            for j in range(5):
+                bw = s * 0.18 * rng.uniform(0.3, 1.0)
+                doc.add("Panels", Shape(rect(px - s * 0.09, py - s * 0.11 + j * s * 0.045, bw, s * 0.014), fill=mix(c1, bg0, 0.2 + 0.1 * j)))
+            _poly(doc, "Panels", [(px - side * s * 0.12, py), (cx + side * R * 1.15, by - R * 0.1)], stroke=mix(bg0, c1, 0.5), width=s * 0.0016, closed=False)
+    _sparkles(doc, rng, W, H, cols, bg0, 50)
+    return doc, _info("ai_hologram", "Artificial Intelligence Brain Hologram Projected from a Glowing Platform",
+                      ["hologram brain", "neural network", "projector platform", "hud panels", "light beam"],
+                      ["artificial intelligence", "ai", "machine learning", "deep learning", "neural network", "futuristic",
+                       "data science", "innovation", "cognitive computing", "technology"], [c1, c2], bg0)
+
+
+def finance_globe(rng, W, H, pal):
+    from . import fonts
+    s = min(W, H)
+    bg0, bg1, cols = _scheme(rng, pal)
+    c1 = cols[0]
+    up, down = "#2BD67B", "#FF4D5E"
+    doc = Doc(W, H, bg0)
+    gx, gy, R = W * rng.choice([0.3, 0.5, 0.7]), H * 0.4, s * 0.3
+    _radial(doc, W, H, gx, gy, mix(bg0, c1, 0.2), bg0, sq=0.9)
+    doc.add("Globe", Shape(circle(gx, gy, R), fill=mix(bg0, c1, 0.08), stroke=mix(bg0, c1, 0.5), width=s * 0.003))
+    proj = _sphere_proj(gx, gy, R, rng.uniform(-100, 140), rng.uniform(5, 30))
+    _land_dots(doc, proj, W, H, R, 2.6, lambda lon, lat, z: (mix(bg0, c1, 0.3 + 0.6 * z), s * 0.0032))
+    for k in range(3):                                          # orbits
+        doc.add("Orbits", Shape(ellipse(gx, gy, R * (1.25 + 0.15 * k), R * (0.3 + 0.05 * k)), stroke=mix(bg0, c1, 0.45 - 0.1 * k), width=s * 0.002))
+    # candlesticks along the bottom and a rising line over everything
+    n = rng.randint(22, 30)
+    x0, x1 = W * 0.05, W * 0.95
+    level = H * 0.86
+    pts = []
+    for i in range(n):
+        x = x0 + (x1 - x0) * i / (n - 1)
+        level -= H * rng.uniform(-0.03, 0.045) * (0.6 + 0.6 * i / n)
+        level = min(H * 0.93, max(H * 0.62, level))
+        o, c_ = level + H * rng.uniform(-0.03, 0.03), level
+        col = up if c_ < o else down
+        hi, lo = min(o, c_) - H * rng.uniform(0.005, 0.03), max(o, c_) + H * rng.uniform(0.005, 0.03)
+        doc.add("Candles", Shape(rect(x - s * 0.0012, hi, s * 0.0024, lo - hi), fill=mix(bg0, col, 0.7)))
+        doc.add("Candles", Shape(rect(x - s * 0.006, min(o, c_), s * 0.012, max(s * 0.004, abs(o - c_))), fill=col))
+        pts.append((x, level - H * 0.06))
+    _gline(doc, pts, c1, bg0, s * 0.004, layer="Trend")
+    for (x, y) in pts[::4]:
+        doc.add("Trend", Shape(circle(x, y, s * 0.006), fill=mix(c1, "#FFFFFF", 0.5)))
+    for k in range(rng.randint(4, 6)):                          # coins circling the globe
+        a = math.tau * k / 5 + rng.uniform(-0.3, 0.3)
+        ox, oy = gx + math.cos(a) * R * 1.35, gy + math.sin(a) * R * 0.33
+        cr = s * 0.042
+        doc.add("Coins", Shape(circle(ox, oy, cr), fill="#E8B13A", stroke="#FFE08A", width=s * 0.003))
+        sh, w, _, _ = fonts.text("montserrat_bold", rng.choice(["$", "%", "$"]), ox, oy, cr * 0.9, None, "#7A4E00", keep_case=True)
+        for g in sh:
+            doc.add("Coins", g)
+    _sparkles(doc, rng, W, H, cols, bg0, 40)
+    return doc, _info("finance_globe", "Global Finance: Dotted World Globe with Stock Market Candlestick Chart and Coins",
+                      ["dotted globe", "candlestick chart", "trend line", "coins", "orbits"],
+                      ["global economy", "stock market", "finance", "investment", "trading", "world economy", "fintech",
+                       "business growth", "market data", "international business"], [c1, up], bg0)
+
+
+STYLES.update({"earth_horizon": "Earth horizon network", "cyber_city": "Cyber city shield", "ai_hologram": "AI brain hologram",
+               "finance_globe": "Global finance globe"})
 GENERATORS = {k: globals()[k] for k in STYLES}
 # editorial_people (flat / Corporate Memphis / outlined / geometric / silhouette people in five scenes) is kept here
 # but not offered yet: add it to STYLES to turn it on.

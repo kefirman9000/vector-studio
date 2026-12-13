@@ -662,3 +662,8 @@ def club(rng, W, H, pal):
 STYLES = {"halftone": "Halftone dot poster", "swiss": "Swiss grid poster", "y2k": "Y2K chrome stars", "vaporwave": "Vaporwave sunset",
           "grainy": "Grainy gradient", "lineup": "Festival lineup poster", "gig": "Concert gig poster", "club": "Club night DJ poster"}
 GENERATORS = {"halftone": halftone, "swiss": swiss, "y2k": y2k, "vaporwave": vaporwave, "grainy": grainy, "lineup": lineup, "gig": gig, "club": club}
+
+from . import art3 as _a3     # noqa: E402  more art styles
+for _k, (_label, _fn) in _a3.POSTERS.items():
+    STYLES[_k] = _label
+    GENERATORS[_k] = _fn

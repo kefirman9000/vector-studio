@@ -174,3 +174,8 @@ GENERATORS.update(_p2.GENERATORS)
 from . import cyber4 as _c4n     # noqa: E402  neon tube signs
 STYLES.update(_c4n.NEON_STYLES)
 GENERATORS.update(_c4n.NEON_GEN)
+
+from . import art3 as _a3     # noqa: E402  more art styles
+for _k, (_label, _fn) in _a3.RETRO.items():
+    STYLES[_k] = _label
+    GENERATORS[_k] = _fn

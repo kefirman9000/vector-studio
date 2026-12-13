@@ -1301,3 +1301,7 @@ GENERATORS.update({"checker": checker, "wavy_checker": wavy_checker, "houndstoot
                    "quatrefoil": quatrefoil, "truchet": truchet, "bauhaus": bauhaus, "retro_daisy": retro_daisy,
                    "leopard": leopard, "cow": cow, "zebra": zebra})
 GENERATORS.update({k: _doodle_pattern(k) for k in STYLES if k.startswith("d_")})
+
+from . import patterns3 as _p3     # noqa: E402  roses, monstera, braided leaves, scribbles, butterflies
+STYLES.update(_p3.STYLES)
+GENERATORS.update(_p3.GENERATORS)
