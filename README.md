@@ -15,6 +15,19 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.71.0
+- **Four new AI & futuristic styles** in the glowing-line look of current AI / fintech stock:
+  - **AI chip spire:** an "AI" (sometimes "ML") chip with circuit traces climbing into a pointed spire of glowing
+    tips, and lines running out across the floor in perspective.
+  - **AI emblem over charts:** a glowing AI circle with circuit rays over candlesticks, a line chart, volume bars
+    and dollar signs. The green variant adds a big rising arrow ("AI stocks rally").
+  - **Money stream:** coins riding a sweeping bundle of light lines, linked by nodes to floating dashboard panels
+    (bars, line chart, pie, text) above a planet horizon.
+  - **Data fan:** a few input codes fanning out into many lines that turn into rows of binary code (or dots), a
+    bright divider, then code scattering into the dark.
+- All flat color: glows are stacked rings and strokes, so they pass Adobe's no-transparency rule. Titles and
+  keywords lead with what they show ("ai chip", "ai stocks", "cash flow", "big data").
+
 ## New in 1.70.0
 - **iStock / Getty and Pond5** are sites 8 and 9.
   - **iStock:** each design gets an EPS plus a JPG with the same name, at least about 4075 x 4075 px' worth (wide

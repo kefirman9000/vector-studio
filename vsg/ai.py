@@ -305,3 +305,7 @@ GENERATORS["chip_ai"] = _chip_ai
 from . import cyber3 as _c3      # noqa: E402  hand-inked concept art with network nodes
 STYLES.update(_c3.AI_STYLES)
 GENERATORS.update(_c3.AI)
+
+from . import aiflow as _af      # noqa: E402  glowing AI chip spire, AI emblem over charts, money stream, data fan
+STYLES.update(_af.STYLES)
+GENERATORS.update(_af.GENERATORS)
