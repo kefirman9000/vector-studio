@@ -1440,3 +1440,11 @@ from . import art5 as _a5     # noqa: E402  psychedelic finance, tech, crypto an
 for _k, (_label, _fn) in _a5.WIDE_TECH.items():
     STYLES[_k] = _label
     GENERATORS[_k] = _fn
+
+from . import news2 as _n2    # noqa: E402  headline-image looks: wire globe, light burst, data map, chevrons, flat network
+STYLES.update(_n2.STYLES)
+GENERATORS.update(_n2.GENERATORS)
+
+from . import news3 as _n3    # noqa: E402  angled market screens, fintech scene, minimal tint shapes
+STYLES.update(_n3.STYLES)
+GENERATORS.update(_n3.GENERATORS)

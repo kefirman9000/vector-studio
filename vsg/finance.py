@@ -384,3 +384,8 @@ GENERATORS.update(_ni.GENERATORS)
 from . import cyber3 as _c3      # noqa: E402  digital chain links, gold crypto coin on a trading screen
 STYLES.update(_c3.FINANCE_STYLES)
 GENERATORS.update(_c3.FINANCE)
+
+from . import news as _news_f  # noqa: E402  angled market screens and the fintech dashboard scene
+for _k in ("market_board", "sector_screen", "index_screen", "fintech_scene"):
+    STYLES[_k] = _news_f._n3.STYLES[_k]
+    GENERATORS[_k] = _news_f._n3.GENERATORS[_k]

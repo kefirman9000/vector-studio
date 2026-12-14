@@ -293,18 +293,20 @@ def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None
         if live:
             import zlib
             h = zlib.crc32(f"{seed}|{style}|cam".encode())
+            if kind == "pattern":                                # patterns: colours glide, the frame stays put
+                return "none", True
             if act == "lively" or (act != "calm" and h % 100 < 35):
                 return SLOW_MOVES[(h >> 8) % len(SLOW_MOVES)], False
             return "none", True
-        if kind == "pattern":
-            return "tile", True
         return None
-    if motion == "tile":                                         # (a remade draft of a sliding pattern)
-        return ("tile", True) if kind == "pattern" else ("none", True)
+    if kind == "pattern":                                        # no sliding or scrolling patterns in video, whatever
+        return "none", True                                      # was asked for: they change colour in place instead
+    if motion == "tile":                                         # (an old draft of a sliding pattern)
+        return "none", True
     if motion == "none" and extra:
         return "none", True
     if motion == "none":
-        return ("none", True) if live else (("tile", True) if kind == "pattern" else None)
+        return ("none", True) if live else None
     return motion, False
 
 

@@ -1161,3 +1161,11 @@ from . import art4 as _a4     # noqa: E402  even more art styles
 for _k, (_label, _fn) in _a4.MODERN.items():
     STYLES[_k] = _label
     GENERATORS[_k] = _fn
+
+from . import news as _news_m  # noqa: E402  fading nested shapes and chevrons for business backgrounds
+_n2m = _news_m._n2
+for _k in ("chevrons", "fade_shapes"):
+    STYLES[_k] = _n2m.STYLES[_k]
+    GENERATORS[_k] = _n2m.GENERATORS[_k]
+STYLES["tint_shapes"] = _news_m._n3.STYLES["tint_shapes"]
+GENERATORS["tint_shapes"] = _news_m._n3.GENERATORS["tint_shapes"]

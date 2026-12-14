@@ -15,6 +15,17 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.69.0
+- **Market screens:** an angled LED market board close-up (green and red figures, area chart, runs past every edge,
+  text never overlaps), an angled sector-tile screen, an angled index chart screen and a fintech dashboard scene.
+  Plain sector words and made-up numbers only: no exchanges, logos or real tickers.
+- **Headline backgrounds:** wireframe globe with a copy-space band, light burst of data streams and flying squares,
+  dotted world map with data pins, bold chevron stripes, flat node network.
+- **Minimal shapes:** fading nested shapes (rings, diamonds, hexagons, triangles, squares, pills, arches, waves) and
+  minimal tint shapes (circles, corner waves, diagonal stripes, dot fade, quarter rings, tilted blocks).
+- **Pattern videos no longer scroll:** seamless patterns stay still and their colours glide round the wheel and back
+  (near-colourless ones get a soft tint), looping seamlessly.
+
 ## New in 1.68.0
 - **Psychedelic themes:** groovy bold-outline posters (and wide 16:9 versions) for finance, tech, crypto, gaming,
   health & wellness, food & coffee, shopping & sales, eco & nature, and space & AI, with about 40 original icons

@@ -38,7 +38,7 @@ def _layers(doc, names):
     full = doc.width * doc.height * 0.92
     out = []
     for n, shapes in doc.layers:
-        if n in want:
+        if n in want or "*" in want:                              # "*": every layer (seamless patterns)
             keep = []
             for sh in shapes:
                 b = _bbox(sh)
@@ -801,6 +801,8 @@ def recipe_for(style, category=None, module=None):
         category = next((c for c, (_k, m) in batch.CATEGORIES.items() if m.__name__ == module and style in m.STYLES), None)
     if category in FX_CAT and style in FX_CAT[category]:
         return FX_CAT[category][style]
+    if category == "Seamless patterns":                          # every pattern moves in place (no sliding tile)
+        return PATTERN_FX
     if style in FX:
         if style in ONLY and category and ONLY[style] != category:
             return None
@@ -832,6 +834,62 @@ def pick(style, recipe=None):
     return [one]
 
 
+ALL = ["*"]
+
+
+def _hue(col, deg):
+    import colorsys
+    if not isinstance(col, str) or not col.startswith("#") or len(col) != 7:
+        return col
+    r, g, b = (int(col[k:k + 2], 16) / 255 for k in (1, 3, 5))
+    h, l, s_ = colorsys.rgb_to_hls(r, g, b)
+    r, g, b = colorsys.hls_to_rgb((h + deg / 360) % 1.0, l, s_)
+    return "#%02X%02X%02X" % (round(r * 255), round(g * 255), round(b * 255))
+
+
+def hue_glide(doc, layers, swing=40.0, period=10.0):
+    """The whole palette glides round the colour wheel and back (background too), so a pattern changes colour in place
+    and the clip still loops seamlessly. Nothing moves or slides."""
+    t = _A.t()
+    deg = swing * math.sin(math.tau * _A.per_loop(period) * t)
+    if abs(deg) < 0.01:
+        return
+    doc.background = _hue(doc.background, deg)
+    for _n, shapes in doc.layers:
+        for sh in shapes:
+            if getattr(sh, "fill", None):
+                sh.fill = _hue(sh.fill, deg)
+            if getattr(sh, "stroke", None):
+                sh.stroke = _hue(sh.stroke, deg)
+
+
+def _sat(col):
+    import colorsys
+    if not isinstance(col, str) or not col.startswith("#") or len(col) != 7:
+        return 0.0
+    r, g, b = (int(col[k:k + 2], 16) / 255 for k in (1, 3, 5))
+    h, l, s_ = colorsys.rgb_to_hls(r, g, b)
+    return s_ * (1 - abs(2 * l - 1))                             # chroma: how much colour there really is
+
+
+def pattern_motion(doc, layers):
+    """Seamless patterns never slide or scroll in videos: their colours glide round the wheel instead. Nearly
+    colourless ones (black and cream, say) have nothing to turn, so their background breathes into a soft tint and back."""
+    cols = [c for c in [doc.background] + [getattr(sh, a) for _n, ss in doc.layers for sh in ss for a in ("fill", "stroke")] if c]
+    if max((_sat(c) for c in cols), default=0.0) >= 0.25:
+        hue_glide(doc, layers)
+        return
+    import zlib
+    from .core import mix
+    tint = ("#F6C8C8", "#C8E2F6", "#CDEFD4", "#F6E6B8", "#DCCFF6")[zlib.crc32(f"{_A._SEED.get()}|tint".encode()) % 5]
+    k = 0.45 * (1 - math.cos(math.tau * _A.per_loop(10.0) * _A.t())) / 2
+    if k > 0.001:
+        doc.background = mix(doc.background, tint, k)
+
+
+PATTERN_FX = [(pattern_motion, ALL, {})]
+
+
 def apply(style, doc, module=None):
     """Add this style's video movement to a finished design (only while a video frame is drawn)."""
     if _A.t() is None:
@@ -856,3 +914,42 @@ for _cat, _keys in (("Retro posters", ("crypto", "gaming", "health", "food", "sh
                     ("Retro & love", ("gaming", "health", "food", "shopping", "eco"))):
     for _k in _keys:
         FX_CAT.setdefault(_cat, {})["psy_" + _k] = _PSY_THEME_FX
+
+
+# headline-image tech backgrounds
+FX_CAT.setdefault("Tech news", {}).update({
+    "wire_globe": [(wave, ["Front"], dict(mode="x", bands=1, period=4.0, amount=0.5, dim=0.3))],
+    "light_burst": {"flow": [(drift, ["Blocks"], dict(period=20.0, direction=1, start=0.45)), (twinkle, ["Dots"], dict(share=0.4, amount=0.6)),
+                             (glow, ["Light"], dict(amount=0.3, period=2.0))],
+                    "twinkle": [(twinkle, ["Blocks"], dict(share=0.4, amount=0.6, period=2.0)), (glow, ["Light"], dict(amount=0.3, period=2.0)),
+                                (wave, ["Streams"], dict(mode="x", bands=2, period=2.5, amount=0.45, dim=0.25))]},
+    "data_map": [(twinkle, ["Land"], dict(share=0.06, amount=0.5, sharp=6, period=2.0)), (pulses, ["Rings"], dict(share=0.6, period=2.5, size=1.4)),
+                 (drift, ["Bokeh"], dict(period=30.0))],
+    "chevrons": [(wave, ["Chevrons"], dict(mode="y", bands=1, period=3.0, amount=0.35, dim=0.15, reverse=True))],
+    "plexus_flat": [(wave, ["Links", "Nodes"], dict(mode="x", bands=1, period=3.5, amount=0.6, dim=0.3)),
+                    (pulses, ["Hubs"], dict(share=1.0, period=3.0, size=1.4))],
+})
+
+
+_FADE_FX = [(wave, ["Shapes"], dict(mode="radial", bands=1, period=3.5, amount=0.35, dim=0.12))]
+FX_CAT.setdefault("Tech news", {})["fade_shapes"] = _FADE_FX
+FX_CAT.setdefault("Modern abstract backgrounds", {})["fade_shapes"] = _FADE_FX
+FX_CAT["Modern abstract backgrounds"]["chevrons"] = FX_CAT["Tech news"]["chevrons"]
+
+
+# angled market screens, fintech dashboard scene, minimal tint shapes
+_SCREEN_FX = {
+    "sector_screen": [(wave, ["Sparks"], dict(mode="x", bands=1, period=2.5, amount=0.6, dim=0.3)),
+                      (twinkle, ["Prices", "Changes"], dict(share=0.3, amount=0.35, period=1.8)), (glow, ["Arrows"], dict(amount=0.35, period=1.5))],
+    "index_screen": [(reveal, ["Charts"], dict(mode="x")), (twinkle, ["Rows"], dict(share=0.4, amount=0.35, period=1.8)),
+                     (glow, ["Arrows"], dict(amount=0.35, period=1.5))],
+    "fintech_scene": [(twinkle, ["Binary"], dict(share=0.65, amount=0.85, period=1.2)), (wave, ["Signal", "Arrows"], dict(mode="x", bands=1, period=3.0, amount=0.6, dim=0.3)),
+                      (twinkle, ["Dust", "Dots"], dict(share=0.3, amount=0.5)), (glow, ["Glow"], dict(amount=0.35, period=2.0))],
+    "tint_shapes": [(wave, ["Shapes"], dict(mode="radial", bands=1, period=4.0, amount=0.25, dim=0.1))],
+}
+FX_CAT.setdefault("Tech news", {}).update(_SCREEN_FX)
+_SCREEN_FX["market_board"] = [(twinkle, ["Figures"], dict(share=0.35, amount=0.45, period=1.6)), (reveal, ["Chart"], dict(mode="x"))]
+FX_CAT["Tech news"]["market_board"] = _SCREEN_FX["market_board"]
+for _k in ("market_board", "sector_screen", "index_screen", "fintech_scene"):
+    FX_CAT.setdefault("Finance & business", {})[_k] = _SCREEN_FX[_k]
+FX_CAT.setdefault("Modern abstract backgrounds", {})["tint_shapes"] = _SCREEN_FX["tint_shapes"]
