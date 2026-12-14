@@ -488,7 +488,7 @@ class App(SimpleMode, tk.Tk):
             "math practice, mazes easy to hard, a preschool mix, or a mandala coloring book, on Letter or A4, with a cover and a "
             "preview image for your listing. 🗓 Holiday packs: one click makes a batch for Valentine's Day, Lunar New Year, "
             "St Patrick's Day, Easter, Mother's Day or graduation.\n\n"
-            "📦 Sites & output: quick setups (Adobe only, all 7 sites, stock + Etsy files, just image files), extra PNG/JPG/SVG/PDF "
+            "📦 Sites & output: quick setups (Adobe only, all sites, stock + Etsy files, just image files), extra PNG/JPG/SVG/PDF "
             "sizes, file names (short code, from the title, or your own prefix), folders by batch, day or category, zipped site "
             "folders, short or long titles, keywords per design and JPG quality.\n\n"
             "✅ Review: click the ones to throw out (or tick \"Click the ones I want\" to start with none kept and click your keepers), double-click to inspect, then Export kept.\n\n"
@@ -981,7 +981,7 @@ class App(SimpleMode, tk.Tk):
         self._section(f, "Quick setups")
         qr = ttk.Frame(f)
         qr.pack(fill="x")
-        for lab, w in (("Adobe Stock only", "adobe"), ("All 7 stock sites", "all"), ("Stock + Etsy files", "etsy"), ("Just image files", "files")):
+        for lab, w in (("Adobe Stock only", "adobe"), (f"All {len(SITES.SITE_ORDER)} stock sites", "all"), ("Stock + Etsy files", "etsy"), ("Just image files", "files")):
             ttk.Button(qr, text=lab, command=lambda w=w: self._quick_setup(w)).pack(side="left", padx=(0, 6))
         ttk.Label(f, text="One click sets the sites and files below. 'Just image files' adds PNG, JPG, SVG and PDF in the "
                           "batch's 'files' folder (an Adobe Stock package is still made, so every design gets checked).",
@@ -989,7 +989,8 @@ class App(SimpleMode, tk.Tk):
         self._section(f, "Sell on")
         info = {"adobe": "EPS or SVG, 15-65 MP", "shutterstock": "EPS, 4-25 MP", "vecteezy": "EPS 10, 4-25 MP, trimmed",
                 "freepik": "EPS + JPG preview", "depositphotos": "ZIP of EPS + JPG", "123rf": "EPS + JPG pair",
-                "dreamstime": "JPG + EPS in additional/"}
+                "dreamstime": "JPG + EPS in additional/",
+                "istock": "EPS + big JPG, dragged into ESP", "pond5": "ZIP of EPS + JPG, no dashes"}
         for s in SITES.SITE_ORDER:
             r = ttk.Frame(f)
             r.pack(fill="x", pady=1)
@@ -1362,6 +1363,8 @@ class App(SimpleMode, tk.Tk):
         self.login_rows = {}
         logins = uploader.load_logins()
         for s in SITES.SITE_ORDER:
+            if SITES.SITES[s].get("manual"):           # iStock: no FTP, nothing to log in to
+                continue
             lf = ttk.LabelFrame(f, text=SITES.SITES[s]["label"], padding=8)
             lf.pack(fill="x", pady=4)
             lg = logins[s]
@@ -1457,7 +1460,7 @@ class App(SimpleMode, tk.Tk):
             self.f_pdf.set(True)
         self._save_formats()
         self._batch_summary()
-        self._log({"adobe": "Set up for Adobe Stock only.", "all": "Set up for all 7 stock sites.",
+        self._log({"adobe": "Set up for Adobe Stock only.", "all": f"Set up for all {len(SITES.SITE_ORDER)} stock sites.",
                    "etsy": "Set up for Adobe Stock and Shutterstock, plus full-size PNG, 2000 px JPG, PDF and editable-text SVG for Etsy.",
                    "files": "Set up for image files: PNG, JPG, SVG and PDF in the 'files' folder."}[which])
 

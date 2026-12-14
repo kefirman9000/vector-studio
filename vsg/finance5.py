@@ -261,7 +261,8 @@ def payslip(rng, W, H, pal):
     pen(rounded_rect(x0, y0, w, h, u * 2), fill=PAPER)
     pen(rounded_rect(x0, y0, w, h * 0.13, u * 2), fill=acc)
     pen(rect(x0, y0 + h * 0.08, w, h * 0.05), fill=acc)
-    pen.text(rng.choice(["PAYSLIP", "PAY STUB", "SALARY"]), x0 + w / 2, y0 + h * 0.065, h * 0.05, _ink_on(acc), w * 0.8, 1.7)
+    head = rng.choice(["PAYSLIP", "PAY STUB", "SALARY"])
+    pen.text(head, x0 + w / 2, y0 + h * 0.065, h * 0.05, _ink_on(acc), w * 0.8, 1.7)
     gross = rng.randint(3000, 9000)
     tax = int(gross * rng.uniform(0.15, 0.3))
     other = int(gross * rng.uniform(0.03, 0.08))
@@ -296,7 +297,7 @@ def payslip(rng, W, H, pal):
     _percent(doc, "Scene", px, py, pr * 0.45, INK)
     _coin(pen, px - u * 4, py + pr + u * 10, u * 5)
     _coin(pen, px + u * 7, py + pr + u * 12, u * 4)
-    return doc, _info("payslip", "Payslip with Gross Pay, Income Tax and Net Pay", ["pay stub", "salary breakdown", "bar chart", "pie chart"],
+    return doc, _info("payslip", {"PAYSLIP": "Payslip", "PAY STUB": "Pay Stub", "SALARY": "Salary Slip"}[head] + " with Gross Pay, Income Tax and Net Pay", ["pay stub", "salary breakdown", "bar chart", "pie chart"],
                       ["payroll", "salary", "income tax", "wages", "net pay", "deductions", "employment", "paycheck"], [acc, GREEN], bg)
 
 

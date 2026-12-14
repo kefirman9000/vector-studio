@@ -10,7 +10,7 @@ import re
 from .uploader import config_dir
 
 KINDS = {"bg": "background", "pat": "pattern", "ico": "icons", "orn": "ornament", "inf": "infographic", "cal": "calendar"}
-NAME_RE = re.compile(r"(?:^|[/\\_])(bg|pat|ico|orn|inf)-([a-z0-9]+)-(\d{6,8})(?:-(\d+))?", re.I)
+NAME_RE = re.compile(r"(?:^|[/\\_])(bg|pat|ico|orn|inf|cal)[-_]([a-z0-9]+)[-_](\d{6,8})(?:[-_](\d+))?", re.I)   # _ for Pond5
 COLUMNS = {
     "file": ("original filename", "original file name", "filename", "file name", "file", "media name", "image name",
              "original name", "name", "title"),
@@ -22,7 +22,8 @@ COLUMNS = {
 ACCEPTED = ("accept", "approv", "online", "active", "publish", "live")
 REJECTED = ("reject", "declin", "refus", "denied", "not accepted", "failed")
 SITE_HINTS = {"shutterstock": "shutterstock", "adobe": "adobe", "freepik": "freepik", "vecteezy": "vecteezy",
-              "depositphotos": "depositphotos", "123rf": "123rf", "dreamstime": "dreamstime"}
+              "depositphotos": "depositphotos", "123rf": "123rf", "dreamstime": "dreamstime",
+              "istock": "istock", "getty": "istock", "pond5": "pond5"}
 
 
 def _path():

@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import ssl
 import sys
 import threading
@@ -376,7 +377,8 @@ def spread_order(paths, seed):
     groups = {}
     for p in paths:
         stem = os.path.splitext(os.path.basename(p))[0]
-        style = stem.split("-")[1] if stem.count("-") >= 2 else ""
+        parts = re.split(r"[-_]", stem)            # Pond5 names use _ instead of -
+        style = parts[1] if len(parts) >= 3 else ""
         groups.setdefault(style, {}).setdefault(stem, []).append(p)
     rnd = random.Random(seed)
     pools = [list(g.values()) for g in groups.values()]

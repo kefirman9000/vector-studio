@@ -12,6 +12,22 @@ from .news import _info, _poly
 
 SECTORS = ["Technology", "Retail", "Energy", "Healthcare", "Banking", "Telecom", "Industrials", "Utilities", "Materials",
            "Insurance", "Transport", "Media", "Real Estate", "Consumer", "Semiconductors", "Software"]
+# what buyers search for each sector (the first goes near the front of the keywords)
+SECTOR_KW = {"Technology": ["tech stocks", "technology sector", "big tech"], "Retail": ["retail stocks", "retail sector", "consumer spending"],
+             "Energy": ["energy stocks", "energy sector", "oil and gas"], "Healthcare": ["healthcare stocks", "healthcare sector", "pharma"],
+             "Banking": ["bank stocks", "banking sector", "financial sector"], "Telecom": ["telecom stocks", "telecommunications", "telecom sector"],
+             "Industrials": ["industrial stocks", "industrial sector", "manufacturing"], "Utilities": ["utility stocks", "utilities sector", "power companies"],
+             "Materials": ["materials stocks", "materials sector", "commodities"], "Insurance": ["insurance stocks", "insurance sector", "insurers"],
+             "Transport": ["transport stocks", "transportation sector", "logistics"], "Media": ["media stocks", "media sector", "entertainment"],
+             "Real Estate": ["real estate stocks", "property market", "reits"], "Consumer": ["consumer stocks", "consumer sector", "consumer goods"],
+             "Semiconductors": ["chip stocks", "semiconductor sector", "semiconductors"], "Software": ["software stocks", "software sector", "saas"]}
+
+
+def _sector_kw(names):
+    """Keywords for the sectors on screen: the main one's three, then the first of each of the others."""
+    out = list(SECTOR_KW.get(names[0], [names[0].lower() + " sector"]))
+    out += [SECTOR_KW.get(n, [n.lower() + " sector"])[0] for n in names[1:]]
+    return out
 
 
 def _txt(doc, layer, s_, x, y, cap, col, font="oswald", anchor="c", maxw=None, occupied=None):
@@ -97,10 +113,17 @@ def sector_screen(rng, W, H, pal):
         doc.add("Sparks", Shape(smooth_open(sp), stroke=mix(col, bg0, 0.6), width=s * 0.012, cap="round"))
         doc.add("Sparks", Shape(smooth_open(sp), stroke=col, width=s * 0.004, cap="round"))
     _persp(doc, W, H, math.radians(rng.choice([-1, 1]) * rng.uniform(24, 34)), math.radians(rng.uniform(-10, -4)), rng.uniform(1.05, 1.25))
-    return doc, _info("sector_screen", "Stock Market Screen Close Up with Sector Prices, Percent Changes and Sparklines",
-                      ["market screen", "sector tiles", "prices", "percent changes", "arrows", "sparklines"],
-                      ["stock market", "stock exchange", "trading", "finance", "investing", "market data", "economy", "sectors",
-                       "ticker", "business news"], [frame, price_c], bg0)
+    main, side = names[2], [names[1], names[3]]          # the middle tile is the bright one; its neighbours show too
+    subject = rng.choice([f"{main} Sector Stock Market Screen Close Up with {side[0]} and {side[1]} Prices, Percent Changes and Sparklines",
+                          f"{main} Stocks on a Market Screen Close Up, {side[0]} and {side[1]} Sector Tiles with Prices and Sparklines",
+                          f"Stock Market Screen Close Up Showing {main}, {side[0]} and {side[1]} Sector Prices with Percent Changes"])
+    info = _info("sector_screen", subject,
+                 ["market screen", "sector tiles", "prices", "percent changes", "arrows", "sparklines"],
+                 ["stock market", "stock exchange", "trading", "finance", "investing", "market data", "economy", "sectors",
+                  "ticker", "business news"], [frame, price_c], bg0)
+    info["focus_kw"] = _sector_kw([main] + side)
+    info["short_subject"] = f"{main} Sector Stock Market Screen Close Up"
+    return doc, info
 
 
 # ============================================================================== angled index panel with an area chart
@@ -122,7 +145,8 @@ def index_screen(rng, W, H, pal):
         doc.add("Charts", Shape(polygon(sp + [(nx + pw * 0.95, py0 + ph * 0.65), (nx + pw * 0.05, py0 + ph * 0.65)]), fill=mix(area, bg0, 0.5)))
         _txt(doc, "Numbers", f"{rng.randint(10, 99)}{rng.choice(['', '.5', '.8'])}", nx + pw * 0.5, py0 + ph * 0.82, ph * 0.12, mix(white, bg0, 0.5))
     doc.add("Panels", Shape(rect(px0, py0, pw, ph), fill=mix(bg0, line, 0.07), stroke=mix(line, bg0, 0.3), width=s * 0.005))
-    _txt(doc, "Titles", rng.choice([n for n in SECTORS if len(n) <= 11]), px0 + pw * 0.06, py0 + ph * 0.1, ph * 0.065, white, font="montserrat_bold", anchor="l")
+    sector = rng.choice([n for n in SECTORS if len(n) <= 11])
+    _txt(doc, "Titles", sector, px0 + pw * 0.06, py0 + ph * 0.1, ph * 0.065, white, font="montserrat_bold", anchor="l")
     _txt(doc, "Titles", rng.choice(["IDX", "SECT", "INDEX"]) + str(rng.randint(10, 99)), px0 + pw * 0.94, py0 + ph * 0.1, ph * 0.035,
          mix(white, bg0, 0.2), font="montserrat", anchor="r")
     cx0, cy0, cw, ch = px0 + pw * 0.12, py0 + ph * 0.2, pw * 0.82, ph * 0.38
@@ -152,10 +176,16 @@ def index_screen(rng, W, H, pal):
         val = f"+{rng.uniform(1, 150):.2f}" if k == 0 else f"+{rng.uniform(0.5, 25):.2f}%"
         _txt(doc, "Rows", val, px0 + pw * 0.95, y, ph * 0.035, up_c, font="montserrat_bold", anchor="r")
     _persp(doc, W, H, math.radians(rng.choice([-1, 1]) * rng.uniform(18, 28)), math.radians(rng.uniform(-12, -5)), rng.uniform(1.0, 1.15))
-    return doc, _info("index_screen", "Stock Market Index Screen with Area Chart, Weekly Price and Percent Change",
-                      ["market screen", "area chart", "index price", "weekday axis", "change rows"],
-                      ["stock market", "index", "trading", "finance", "investing", "market data", "economy", "chart",
-                       "weekly performance", "business news"], [area, line], bg0)
+    subject = rng.choice([f"{sector} Sector Index Screen with Area Chart, Weekly Price and Percent Change",
+                          f"{sector} Stocks Index Chart on a Market Screen with Weekly Gain and Percent Change",
+                          f"Stock Market Screen with {sector} Sector Index Area Chart and Weekly Performance"])
+    info = _info("index_screen", subject,
+                 ["market screen", "area chart", "index price", "weekday axis", "change rows"],
+                 ["stock market", "index", "trading", "finance", "investing", "market data", "economy", "chart",
+                  "weekly performance", "business news"], [area, line], bg0)
+    info["focus_kw"] = _sector_kw([sector])
+    info["short_subject"] = f"{sector} Sector Index Chart on Market Screen"
+    return doc, info
 
 
 # ============================================================================== fintech dashboard scene

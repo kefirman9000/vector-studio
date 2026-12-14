@@ -109,8 +109,9 @@ def receipt(rng, W, H, pal):
             break
         doc.add("Receipt", Shape(polygon([T(bx, y), T(bx + bw, y), T(bx + bw, y + u * 6), T(bx, y + u * 6)]), fill=ink))
     _scatter_coins(doc, rng, (ax0, ay0 + (ay1 - ay0) * 0.6, ax0 + (ax1 - ax0) * 0.3, ay1), u, rng.randint(2, 4))
-    return doc, _info("receipt", "Shopping Receipt with Total and Barcode", ["receipt", "invoice", "barcode", "gold coins"],
-                      ["payment", "bill", "purchase", "shopping", "expenses", "accounting", "transaction", "cashier"], [c1, "#FFFFFF"], bg)
+    what = {"RECEIPT": "Shopping Receipt", "INVOICE": "Invoice Receipt", "BILL": "Bill Receipt", "THANK YOU": "Thank You Shopping Receipt"}[head]
+    return doc, dict(_info("receipt", f"{what} with Total and Barcode", ["receipt", "invoice", "barcode", "gold coins"],
+                      ["payment", "bill", "purchase", "shopping", "expenses", "accounting", "transaction", "cashier"], [c1, "#FFFFFF"], bg), focus_kw=["invoice", "billing"] if head == "INVOICE" else (["bill", "billing"] if head == "BILL" else ["receipt"]))
 
 
 def pos_terminal(rng, W, H, pal):
@@ -124,7 +125,8 @@ def pos_terminal(rng, W, H, pal):
     doc.add("Terminal", Shape(rounded_rect(tx, ty, tw, th, u * 4), fill=body))
     sx, sy, sw, sh = tx + u * 3, ty + u * 4, tw - u * 6, th * 0.36
     doc.add("Terminal", Shape(rounded_rect(sx, sy, sw, sh, u * 1.5), fill=mix(c1, "#FFFFFF", 0.82)))
-    _txt(doc, "Terminal", rng.choice(["PAID", "APPROVED", "TAP"]), sx + sw / 2, sy + sh * 0.35, u * 3.4, shade(c1, -0.3), sw * 0.8, 1.6)
+    word = rng.choice(["PAID", "APPROVED", "TAP"])
+    _txt(doc, "Terminal", word, sx + sw / 2, sy + sh * 0.35, u * 3.4, shade(c1, -0.3), sw * 0.8, 1.6)
     doc.add("Terminal", Shape(circle(sx + sw / 2, sy + sh * 0.72, u * 3.4), fill=GREEN))
     doc.add("Terminal", Shape(polygon([(sx + sw / 2 - u * 1.6, sy + sh * 0.72), (sx + sw / 2 - u * 0.4, sy + sh * 0.72 + u * 1.3),
                                        (sx + sw / 2 + u * 1.8, sy + sh * 0.72 - u * 1.3)], closed=False), stroke="#FFFFFF", width=u * 0.8, join="round", cap="round"))
@@ -149,7 +151,9 @@ def pos_terminal(rng, W, H, pal):
         r = u * (5 + k * 4)
         pts = [(cxx + cw_ + u * 2 + r * math.cos(math.radians(a)), cyy + ch_ / 2 + r * math.sin(math.radians(a))) for a in range(-40, 41, 5)]
         doc.add("Waves", Shape(polygon(pts, closed=False), stroke=wc, width=u * 1.2, cap="round"))
-    return doc, _info("pos_terminal", "Contactless Card Payment Terminal", ["payment terminal", "credit card", "contactless waves", "approved"],
+    what = {"PAID": "Contactless Card Payment Terminal Showing Paid", "APPROVED": "Card Payment Terminal with Payment Approved",
+            "TAP": "Tap to Pay Contactless Card Payment Terminal"}[word]
+    return doc, _info("pos_terminal", what, ["payment terminal", "credit card", "contactless waves", {"TAP": "tap to pay"}.get(word, word.lower())],
                       ["contactless payment", "card payment", "pos", "nfc", "cashless", "shopping", "checkout", "transaction"], [c1, body], bg, tech=True)
 
 
@@ -292,7 +296,8 @@ def savings_jar(rng, W, H, pal):
     doc.add("Plant", Shape(polygon([(topx, topy), (topx, topy - u * 12)], closed=False), stroke="#43A047", width=u * 1.2, cap="round"))
     for side in (-1, 1):
         doc.add("Plant", Shape(ellipse(topx + side * u * 4, topy - u * 10 + (side + 1) * u * 1.5, u * 4.5, u * 2.4), fill="#66BB6A" if side < 0 else "#43A047"))
-    return doc, _info("savings_jar", "Savings Jar Full of Coins with Growing Coin Stacks", ["savings jar", "gold coins", "coin stacks", "sprout"],
+    what = {"SAVINGS": "Savings Jar", "SAVE": "Save Money Jar", "FUND": "Savings Fund Jar", "GOALS": "Savings Goals Jar"}[lbl]
+    return doc, _info("savings_jar", f"{what} Full of Coins with Growing Coin Stacks", ["savings jar", "gold coins", "coin stacks", "sprout"],
                       ["savings", "saving money", "investment growth", "personal finance", "budget", "retirement", "piggy bank", "financial goals"],
                       [c1, "#F5B700"], bg)
 

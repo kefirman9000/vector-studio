@@ -16,6 +16,15 @@ Rules gathered from each agency's contributor help pages (Dec 2026):
   image spreadsheet (Filename, Image Name, Description, Category 1-3, keywords, Free, W-EL, P-EL, SR-EL,
   SR-Price, Editorial, MR doc Ids, Pr Docs), uploaded to the FTP root once the JPGs show in Unfinished.
   Category numbers are Dreamstime's own (186 = Illustrations & Clipart > Vector, 112 = Abstract > Backgrounds...).
+- iStock / Getty Images (ESP): an EPS (Illustrator CS6 or older compatible, shapes closed, no stray points) paired
+  with a high-quality JPG of the same name; files 3-256 MP. Raster illustrations start at 1900 x 2800 px, 4075 x
+  4075 recommended, so the JPG is made at least that big. No FTP: the pairs are dragged into ESP's upload page.
+  ESP reads the title, description and keywords embedded in the JPG and checks the keywords against Getty's
+  controlled vocabulary (ones it doesn't know are flagged to pick from its list).
+- Pond5: an EPS (Illustrator 10 compatible) and a JPG preview of at least 2000 x 2000 px with the same name, zipped
+  together. File names: no spaces, dashes, accents or other special characters. FTP ftp.pond5.com with the
+  separate FTP password from Dashboard > Account > FTP. Metadata: Uploads > Apply CSV with Pond5's template
+  columns (as IPTC Tagger writes them): title <= 80 characters, description <= 200, 10-50 keywords.
 Upload servers are the ones IPTC Tagger / StockUp use.
 """
 import csv
@@ -24,6 +33,7 @@ import os
 import re
 import unicodedata
 import zipfile
+from datetime import datetime
 
 ADOBE_CATEGORY = {"background": 8, "pattern": 8, "icons": 8, "ornament": 8, "infographic": 3, "calendar": 8}
 ADOBE_TECH_CATEGORY = 19
@@ -36,14 +46,14 @@ SITES = {
         "preview": None, "zip": False, "trim": False, "kw_max": 49,
         "ftp": {"protocol": "sftp", "host": "sftp.contributor.adobestock.com", "port": 22},
         "login_hint": "Copy the SFTP username and password from Adobe's Upload page (shown once you're eligible).",
-        "after": "In Adobe Stock › Uploaded Files › New, click Upload CSV and choose adobe_stock.csv.",
+        "after": "In Adobe Stock › Uploaded Files › New, click Upload CSV and choose the adobe_stock CSV (named with its date and time).",
     },
     "shutterstock": {
         "label": "Shutterstock", "short": "SS", "formats": ["eps"], "mp": (4, 25), "max_mb": 100,
         "preview": None, "zip": False, "trim": False, "kw_max": 50,
         "ftp": {"protocol": "ftps", "host": "ftps.shutterstock.com", "port": 21},
         "login_hint": "Your Shutterstock contributor email or username, and password.",
-        "after": "When the files show up on Shutterstock's Submit page (a few minutes), click CSV and choose shutterstock.csv.",
+        "after": "When the files show up on Shutterstock's Submit page (a few minutes), click CSV and choose the shutterstock CSV.",
     },
     "vecteezy": {
         "label": "Vecteezy", "short": "VZ", "formats": ["eps"], "mp": (4, 25), "max_mb": 50,
@@ -57,21 +67,21 @@ SITES = {
         "preview": 4000, "zip": False, "trim": False, "kw_max": 50, "needs_host": True, "min_mb": 0.5,
         "ftp": {"protocol": "ftp", "host": "", "port": 21},
         "login_hint": "Freepik contributor panel › Upload › FTP (FTP opens after 500 published files): host, user, password.",
-        "after": "In Freepik's Upload section, add metadata.csv or check the titles and keywords.",
+        "after": "In Freepik's Upload section, add the metadata CSV or check the titles and keywords.",
     },
     "depositphotos": {
         "label": "Depositphotos", "short": "DP", "formats": ["eps"], "mp": (4, 65), "max_mb": 50,
         "preview": 4000, "zip": True, "trim": False, "kw_max": 50,
         "ftp": {"protocol": "ftp", "host": "ftp.depositphotos.com", "port": 21},
         "login_hint": "Your Depositphotos username and password (the same as the website).",
-        "after": "Upload depositphotos.csv in Depositphotos' upload tool to set descriptions and keywords.",
+        "after": "Upload the depositphotos CSV in Depositphotos' upload tool to set descriptions and keywords.",
     },
     "123rf": {
         "label": "123RF", "short": "RF", "formats": ["eps"], "mp": (4, 65), "max_mb": 100,
         "preview": 4000, "zip": False, "trim": False, "kw_max": 50,
         "ftp": {"protocol": "ftp", "host": "ftp.123rf.com", "port": 21},
         "login_hint": "Your 123RF username and password.",
-        "after": "In 123RF's contributor area, upload 123rf.csv for the descriptions.",
+        "after": "In 123RF's contributor area, upload the 123rf CSV for the descriptions.",
     },
     "dreamstime": {
         "label": "Dreamstime", "short": "DT", "formats": ["eps"], "mp": (3, 80), "max_mb": 80,
@@ -79,10 +89,47 @@ SITES = {
         "ftp": {"protocol": "ftp", "host": "upload.dreamstime.com", "port": 21},
         "login_hint": "Your Dreamstime account ID (the number, not your username) and your password.",
         "after": "Dreamstime: the JPGs go to your FTP folder and the EPS files to its 'additional' subfolder. Once the JPGs show "
-                 "in Unfinished files, upload dreamstime.csv to the same FTP folder (or fill them in on the site).",
+                 "in Unfinished files, upload the dreamstime CSV to the same FTP folder (or fill them in on the site).",
+    },
+    "istock": {
+        "label": "iStock / Getty", "short": "IS", "formats": ["eps"], "mp": (3, 256), "max_mb": 50,
+        "preview": 5000, "preview_min_mp": 16.6, "zip": False, "trim": True, "kw_max": 50, "manual": True,
+        "ftp": {"protocol": "ftp", "host": "", "port": 21},
+        "login_hint": "iStock has no FTP: drag the iStock folder's files into ESP's upload page (esp.gettyimages.com).",
+        "after": "In ESP (esp.gettyimages.com), start an Illustration batch and drag in the whole iStock folder: each EPS "
+                 "pairs with its JPG by name. ESP reads the title and keywords from the JPGs; pick a match for any keyword "
+                 "it flags. The istock CSV lists them too (for DeepMeta or qHero, or to copy from).",
+    },
+    "pond5": {
+        "label": "Pond5", "short": "P5", "formats": ["eps"], "mp": (2, 170), "max_mb": 100,
+        "preview": 4000, "zip": True, "trim": False, "kw_max": 50, "kw_min": 10, "safe_names": True, "title_max": 80,
+        "ftp": {"protocol": "ftp", "host": "ftp.pond5.com", "port": 21},
+        "login_hint": "Your Pond5 FTP username and FTP password (Pond5 Dashboard › Account › FTP; it's not your login password).",
+        "after": "Once the ZIPs show in Pond5's Uploads, choose Apply CSV, pick Illustrations, and use the pond5 CSV. "
+                 "Check the first batch: Pond5 only documents its video CSV.",
     },
 }
 SITE_ORDER = list(SITES)
+POND5_DESCRIPTION_MAX = 200
+
+
+def site_stem(site, base):
+    """The file name stem a site gets. Pond5 refuses dashes and other special characters in names."""
+    if SITES[site].get("safe_names"):
+        return re.sub(r"[^A-Za-z0-9_]", "_", base)
+    return base
+
+
+def preview_side(site, w, h):
+    """Long side in px of the JPG preview a site gets: its usual size, made bigger where the site wants a minimum
+    total size (iStock: about 4075 x 4075, so a wide banner gets a longer JPG too). Never over 8000 px."""
+    rule = SITES[site]
+    side = rule["preview"]
+    need = rule.get("preview_min_mp")
+    if need:
+        ratio = max(w, h) / max(1, min(w, h))
+        side = max(side, int((need * 1e6 * ratio) ** 0.5) + 1)
+    return min(side, 8000)
 
 DT_VECTOR = 186
 DT_CATEGORIES = {"background": 112, "pattern": 199, "icons": 198, "ornament": 167, "infographic": 74, "calendar": 202}
@@ -282,6 +329,41 @@ def ss_clean_categories(value):
     return out[:2] or ["Abstract"]
 
 
+def fit_words(text, most):
+    """Text cut at a word so it's at most `most` characters (a sentence end kept where one fits)."""
+    t = " ".join((text or "").split())
+    if len(t) <= most:
+        return t
+    cut = t[:most + 1].rsplit(" ", 1)[0].rstrip(" ,;:-")
+    end = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+    return cut[:end + 1] if end > most // 2 else cut
+
+
+def stamped(folder, name, when=None):
+    """A CSV name with the date and time in it, never one already in the folder:
+    adobe_stock.csv -> adobe_stock_2026-12-14_15-52-07.csv (then ..._2.csv and so on), so no CSV is ever replaced."""
+    stem, ext = os.path.splitext(name)
+    t = (when or datetime.now()).strftime("%Y-%m-%d_%H-%M-%S")
+    cand, k = f"{stem}_{t}{ext}", 2
+    while os.path.exists(os.path.join(folder, cand)):
+        cand = f"{stem}_{t}_{k}{ext}"
+        k += 1
+    return cand
+
+
+class RunCsvs:
+    """CSV names for one run that rewrites its CSVs as it goes (the video makers do, so stopping early keeps them
+    complete): each name is chosen once, dated and unused, and then the same file is rewritten for the rest of the run."""
+
+    def __init__(self, folder):
+        self.folder, self.when, self.names = folder, datetime.now(), {}
+
+    def path(self, name):
+        if name not in self.names:
+            self.names[name] = stamped(self.folder, name, self.when)
+        return os.path.join(self.folder, self.names[name])
+
+
 def write_csv(path, header, rows):
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
@@ -320,6 +402,20 @@ def csv_for(site, records):
                          0, 1, 1, 0, "", 0, "", ""])
         return "dreamstime.csv", ["Filename", "Image Name", "Description", "Category 1", "Category 2", "Category 3", "keywords",
                                   "Free", "W-EL", "P-EL", "SR-EL", "SR-Price", "Editorial", "MR doc Ids", "Pr Docs"], rows
+    if site == "pond5":
+        # the columns of Pond5's own metadata template, as IPTC Tagger writes them (releases and prices are set on Pond5)
+        return "pond5.csv", ["originalfilename", "title", "description", "keywords", "city", "region", "country",
+                             "specifysource", "modelreleased", "propertyreleased", "release", "copyright", "price",
+                             "pricelarge", "editorial"], [
+            [r["files"]["pond5"], fit_words(plain(r.get("adobe_title") or r["title"]), 80),
+             fit_words(plain(r.get("description") or r["title"]), POND5_DESCRIPTION_MAX),
+             ",".join(r["keywords"][:50]), "", "", "", "", "", "", "", "", "", "", "no"]
+            for r in records if "pond5" in r["files"]]
+    if site == "istock":
+        # for DeepMeta / qHero, or to copy from: ESP itself reads what's embedded in the JPGs
+        return "istock.csv", ["file name", "title", "description", "keywords"], [
+            [os.path.splitext(r["files"]["istock"])[0] + ".eps", plain(r["title"]), plain(r.get("description") or r["title"]),
+             ",".join(r["keywords"][:50])] for r in records if "istock" in r["files"]]
     return "metadata.csv", ["Filename", "Title", "Description", "Keywords"], [
         [r["files"][site], plain(r["title"]), plain(r["description"]), ",".join(r["keywords"][:50])]
         for r in records if site in r["files"]]

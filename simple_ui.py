@@ -854,6 +854,8 @@ class SimpleMode:
         def work():
             os.makedirs(folder, exist_ok=True)
             rows, skipped, enc_used = [], 0, ""
+            from vsg import sites as S_
+            csvs = S_.RunCsvs(folder)
             for i, c in enumerate(kept):
                 if self.stop_flag.is_set():
                     break
@@ -870,7 +872,7 @@ class SimpleMode:
                 for shape in opt.get("shapes", ["wide"]):
                     if self.stop_flag.is_set():
                         break
-                    if not self._simple_one_video(opt, c, s, meta, info, i, len(kept), folder, shape, rows):
+                    if not self._simple_one_video(opt, c, s, meta, info, i, len(kept), folder, shape, rows, csvs):
                         skipped += 1
                     enc_used = rows[-1][4] if rows else enc_used
 
@@ -895,6 +897,8 @@ class SimpleMode:
         def work():
             os.makedirs(folder, exist_ok=True)
             rows = []
+            from vsg import sites as S_
+            csvs = S_.RunCsvs(folder)
             for i, (kind, bg, shape) in enumerate(jobs_):
                 if self.stop_flag.is_set():
                     break
@@ -925,14 +929,13 @@ class SimpleMode:
                 rows.append((name, title, kw))
                 with open(os.path.join(folder, name.rsplit(".", 1)[0] + ".txt"), "w", encoding="utf-8") as fh:
                     fh.write(title + "\n\n" + ", ".join(kw) + "\n")
-                with open(os.path.join(folder, "adobe_stock_videos.csv"), "w", newline="", encoding="utf-8") as fh:
+                with open(csvs.path("adobe_stock_videos.csv"), "w", newline="", encoding="utf-8") as fh:
                     w = csv.writer(fh)
                     w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])
                     for nm, tt_, kws in rows:
                         w.writerow([nm, tt_, ", ".join(kws), "8", ""])
-                from vsg import sites as S_
                 head = ["Filename", "Description", "Keywords", "Categories", "Editorial", "Mature Content"]
-                S_.write_csv(os.path.join(folder, "shutterstock_videos.csv"), head,
+                S_.write_csv(csvs.path("shutterstock_videos.csv"), head,
                              [[nm, S_.ss_description(tt_), ",".join(S_.ss_keywords(kws)), "Backgrounds/Textures,Holidays", "No", "No"]
                               for nm, tt_, kws in rows])
             if rows:
@@ -978,6 +981,8 @@ class SimpleMode:
         def work():
             os.makedirs(folder, exist_ok=True)
             rows, done = [], 0
+            from vsg import sites as S_
+            csvs = S_.RunCsvs(folder)
             for i, (nm, r) in enumerate(todo):
                 if self.stop_flag.is_set():
                     break
@@ -988,7 +993,7 @@ class SimpleMode:
                          seconds=r.get("seconds", opt["seconds"]))
                 try:
                     if self._simple_one_video(o, c, c["s"], r.get("meta") or {}, r.get("info") or {}, i, len(todo), folder,
-                                              r.get("shape", "wide"), rows):
+                                              r.get("shape", "wide"), rows, csvs):
                         done += 1
                 except Exception as e:
                     self._log(f"Couldn't remake {nm}: {e}")
@@ -996,8 +1001,9 @@ class SimpleMode:
         if self._run_bg(work, "Remaking videos…"):
             self.s_status.configure(text=f"Remaking {len(todo)} video(s) at {tag}…")
 
-    def _simple_one_video(self, opt, c, s, meta, info, i, total_n, folder, shape, rows):
-        """One video of one design in one shape; adds its row to the CSVs. False when Auto skipped it."""
+    def _simple_one_video(self, opt, c, s, meta, info, i, total_n, folder, shape, rows, csvs=None):
+        """One video of one design in one shape; adds its row to the CSVs. False when Auto skipped it.
+        csvs: the run's sites.RunCsvs, so every run writes its own dated CSVs and never replaces another run's."""
         import csv
         from vsg import anim
         kept = range(total_n)
@@ -1037,7 +1043,10 @@ class SimpleMode:
                                              mood=s["mood"], season=c.get("season", s["season"]), params=s["params"],
                                              camera=camera, action=opt.get("action", "auto"), extra=extra_used or "none",
                                              shape=shape, seconds=opt["seconds"], meta=meta, info=info))
-        with open(os.path.join(folder, "adobe_stock_videos.csv"), "w", newline="", encoding="utf-8") as fh:
+        from vsg import sites as S_
+        if csvs is None:
+            csvs = S_.RunCsvs(folder)
+        with open(csvs.path("adobe_stock_videos.csv"), "w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)                   # rewritten after every video, so stopping early keeps it complete
             w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])
             for nm, tt_, kws, _inf, *_e in rows:
@@ -1049,7 +1058,7 @@ class SimpleMode:
             cats = S_.ss_clean_categories(S_.ss_categories(inf))
             adult = any(k in ("xxx", "porn", "adult", "adult content", "18+") for k in kws)
             ss_rows.append([nm, S_.ss_description(tt_), ",".join(S_.ss_keywords(kws)), ",".join(cats), "No", "Yes" if adult else "No"])
-        S_.write_csv(os.path.join(folder, "shutterstock_videos.csv"), head, ss_rows)
+        S_.write_csv(csvs.path("shutterstock_videos.csv"), head, ss_rows)
         return True
 
     def _simple_import_picks(self):

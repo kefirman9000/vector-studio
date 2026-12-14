@@ -17,7 +17,7 @@ ON, OFF = "☑", "☐"
 STATE_WORDS = {"waiting": "Waiting", "connecting": "Connecting…", "uploading": "Uploading", "paused": "Paused",
                "stopped": "Stopped", "error": "Couldn't upload", "finished": "Done ✔",
                "finished with errors": "Done, with problems", "tidying up": "Removing a half-sent file…"}
-CSV_ON_WEBSITE = ("adobe", "shutterstock", "depositphotos", "123rf", "freepik", "vecteezy")
+CSV_ON_WEBSITE = ("adobe", "shutterstock", "depositphotos", "123rf", "freepik", "vecteezy", "pond5")
 
 
 class UploadPanel(ttk.Frame):
@@ -147,6 +147,8 @@ class UploadPanel(ttk.Frame):
     def _batch_status(self, folder, recs, hist):
         bits, unsent = [], False
         for s in SITES.SITE_ORDER:
+            if SITES.SITES[s].get("manual"):       # uploaded by hand: never counts as waiting to be sent
+                continue
             files = [p for r in recs for p in uploader.design_files(folder, s, r)]
             if not files:
                 continue
@@ -169,6 +171,16 @@ class UploadPanel(ttk.Frame):
         for c, h in enumerate(("", "Site", "Login", "What will happen", "Progress")):
             ttk.Label(self.sgrid, text=h, style="Hint.TLabel").grid(row=0, column=c, sticky="w", padx=4)
         for i, s in enumerate(SITES.SITE_ORDER, start=1):
+            if SITES.SITES[s].get("manual"):           # iStock: no FTP, the folder is dragged into ESP
+                ttk.Label(self.sgrid, text=SITES.SITES[s]["label"], width=14).grid(row=i, column=1, sticky="w", padx=4)
+                b = ttk.Button(self.sgrid, text="📂 Open folders", command=lambda s=s: self._open_site_folders(s))
+                b.grid(row=i, column=2, sticky="w", padx=4)
+                if s not in present:
+                    b.state(["disabled"])
+                ttk.Label(self.sgrid, text=("upload by hand: drag the files into ESP (no FTP)" if s in present
+                                            else "nothing made for this site"), style="Hint.TLabel", width=46
+                          ).grid(row=i, column=3, sticky="w", padx=4)
+                continue
             lg = logins.get(s, {})
             ok = bool(lg.get("username") and lg.get("password") and lg.get("host"))
             usable = ok and s in present
@@ -278,6 +290,19 @@ class UploadPanel(ttk.Frame):
             self.extra_folders.append(d)
             self.batch_on[d] = True
             self.refresh()
+
+    def _open_site_folders(self, site):
+        """Open each ticked batch's folder for a site that's uploaded by hand (iStock)."""
+        dirs = [os.path.join(f, "sites", site) for f, _r in self._chosen_batches() if os.path.isdir(os.path.join(f, "sites", site))]
+        if not dirs:
+            messagebox.showinfo(SITES.SITES[site]["label"], "None of the ticked batches has files for this site.")
+            return
+        opener = getattr(self.app, "_open_path", None)
+        for d in dirs[:5]:
+            if opener:
+                opener(d)
+        self.log.insert("end", f"{SITES.SITES[site]['label']}: {SITES.SITES[site]['after']}\n")
+        self.log.see("end")
 
     def _go_logins(self):
         go = getattr(self.app, "_go_logins", None)
@@ -409,7 +434,7 @@ class UploadPanel(ttk.Frame):
                              "the JPGs in (checked every 2 minutes; keep Vector Studio open until then).")
             elif s in CSV_ON_WEBSITE:
                 steps.append(f"{SITES.SITES[s]['label']}: {SITES.SITES[s]['after']}  (CSV with just these designs: "
-                             f"{os.path.join(csv_dir, SITES.csv_for(s, [])[0])})")
+                             f"{getattr(self, 'last_csv_files', {}).get(s, csv_dir)})")
             else:
                 steps.append(f"{SITES.SITES[s]['label']}: {SITES.SITES[s]['after']}")
         if sent:
@@ -420,8 +445,12 @@ class UploadPanel(ttk.Frame):
 
     # ------------------------------------------------------------------ CSVs
     def _csv_dir(self):
-        d = os.path.join(self._out_root() or os.path.expanduser("~"), "upload_csvs",
-                         datetime.datetime.now().strftime("%Y-%m-%d_%H-%M"))
+        root = os.path.join(self._out_root() or os.path.expanduser("~"), "upload_csvs")
+        d = base = os.path.join(root, datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
+        k = 2
+        while os.path.exists(d):
+            d = f"{base}_{k}"
+            k += 1
         os.makedirs(d, exist_ok=True)
         return d
 
@@ -434,11 +463,12 @@ class UploadPanel(ttk.Frame):
             return ""
         d = self._csv_dir()
         rows = getattr(self, "_chosen_at_start", None)
+        self.last_csv_files = {}
         for s in sent:
             name, head, csv_rows = SITES.csv_for(s, self._records_for(s, rows))
-            if s == "dreamstime":
-                name = f"dreamstime_{os.path.basename(d)}.csv"     # a new name each time, so none is replaced
-            SITES.write_csv(os.path.join(d, name), head, csv_rows)
+            path = os.path.join(d, SITES.stamped(d, name))      # dated: no CSV ever replaces another
+            SITES.write_csv(path, head, csv_rows)
+            self.last_csv_files[s] = path
         self.last_csv_dir = d
         return d
 
@@ -484,7 +514,7 @@ class UploadPanel(ttk.Frame):
             return
         d = self._csv_dir()
         name, head, rows = SITES.csv_for("dreamstime", recs)
-        path = os.path.join(d, f"dreamstime_{os.path.basename(d)}.csv")
+        path = os.path.join(d, SITES.stamped(d, name))
         SITES.write_csv(path, head, rows)
 
         def work():
@@ -498,7 +528,7 @@ class UploadPanel(ttk.Frame):
     def _open_csv_folder(self):
         d = getattr(self, "last_csv_dir", "") or os.path.join(self._out_root(), "upload_csvs")
         if not os.path.isdir(d):
-            sent = [s for s in SITES.SITE_ORDER if self._records_for(s)]
+            sent = [s for s in SITES.SITE_ORDER if self._records_for(s) and not SITES.SITES[s].get("manual")]
             d = self._write_csvs(sent) if sent else ""
         if d:
             open_folder = getattr(self.app, "_open_path", None)

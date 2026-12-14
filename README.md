@@ -15,6 +15,28 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.70.0
+- **iStock / Getty and Pond5** are sites 8 and 9.
+  - **iStock:** each design gets an EPS plus a JPG with the same name, at least about 4075 x 4075 px' worth (wide
+    designs get a longer JPG). The title, description and keywords are inside the JPG, where ESP reads them. iStock
+    has no FTP, so the Upload tab shows an **Open folders** button: drag the files into an Illustration batch in ESP.
+  - **Pond5:** EPS and JPG preview zipped together, with underscores instead of dashes in the file names (Pond5
+    refuses dashes). Sent by FTP to ftp.pond5.com with your Pond5 FTP password, plus a Pond5 CSV in Pond5's template
+    columns (titles up to 80 characters, descriptions up to 200, 10-50 keywords). Sales reports from both sites
+    match back to their designs.
+- **CSVs never overwrite each other:** every CSV the app writes has the date and time in its name
+  (`adobe_stock_2026-12-14_15-52-07.csv`), plus `_2`, `_3`… if that name is taken. This covers batch exports,
+  daily picks, the Upload tab and video runs. Video runs used to rewrite `adobe_stock_videos.csv`, so two runs in
+  the same minute, or a remake into the same folder, replaced the earlier list.
+- **More varied titles:** more lead words, several sentence shapes, different endings ("Ideal for…", "Great
+  for…") and more Adobe title options, so a batch of one style doesn't share one title. Over 532 styles x 4 seeds,
+  distinct Adobe titles went from 1,173 to 1,328. Long titles are cut at a comma or word and never end on "with",
+  "and" or "for".
+- **The specific subject goes in the title and keywords:** market screens name the sector on screen ("Energy
+  Sector Stock Market Screen Close Up…", keywords "energy stocks, energy sector, oil and gas…" first), the index
+  screen names its sector, and chips say CPU, GPU, AI or IoT. Receipts say invoice, bill or receipt, payment
+  terminals say paid, approved or tap to pay, and savings jars and payslips use the word printed on them.
+
 ## New in 1.69.0
 - **Market screens:** an angled LED market board close-up (green and red figures, area chart, runs past every edge,
   text never overlaps), an angled sector-tile screen, an angled index chart screen and a fintech dashboard scene.

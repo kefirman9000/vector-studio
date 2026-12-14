@@ -370,9 +370,13 @@ def chip(rng, W, H, pal):
     else:
         for k in range(4):
             doc.add("Chip", Shape(rect(cx - s * 0.2, cy - s * 0.15 + k * s * 0.1, s * 0.4, s * 0.03), fill=c1))
-    return doc, _info("chip", "Microchip Processor on Circuit Board", ["processor", "microchip", "circuit board", "pins"] + ([label.lower()] if label else []),
-                      ["cpu", "semiconductor", "hardware", "artificial intelligence", "computer chip", "electronics", "technology", "engineering"],
-                      [c1, c2], bg)
+    what = {"CPU": "CPU Processor", "AI": "AI Chip", "GPU": "GPU Graphics Processor", "IOT": "IoT Chip"}.get(label, "Microchip Processor")
+    info = _info("chip", f"{what} on Circuit Board", ["processor", "microchip", "circuit board", "pins"] + ([label.lower()] if label else []),
+                 ["cpu", "semiconductor", "hardware", "artificial intelligence", "computer chip", "electronics", "technology", "engineering"],
+                 [c1, c2], bg)
+    info["focus_kw"] = {"CPU": ["cpu", "central processing unit"], "AI": ["ai chip", "ai processor", "artificial intelligence"],
+                        "GPU": ["gpu", "graphics card", "graphics processor"], "IOT": ["iot", "internet of things", "iot chip"]}.get(label, [])
+    return doc, info
 
 
 def globe(rng, W, H, pal):

@@ -489,12 +489,13 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                "adobe_category": info.get("adobe_category") or (S_.ADOBE_TECH_CATEGORY if info.get("tech") else S_.ADOBE_CATEGORY.get(info.get("kind"), 8)),
                "ss_categories": S_.ss_categories(info), "dt_categories": S_.dt_categories(info), "files": {}, "problems": {}, "picked": None,
                "sig": [str(sig[0]), sig[1]]}
-        big_prev = None
+        prev_cache = {}
         for site in sites:
             rule = S_.SITES[site]
             sd = site_dirs[site]
             ext = fmt if (site == "adobe" and fmt in rule["formats"]) else "eps"
-            name = f"{base}.{ext}"
+            sbase = S_.site_stem(site, base)       # Pond5: no dashes in file names
+            name = f"{sbase}.{ext}"
             if ext == "svg":
                 d_used, data = doc, to_svg(doc, meta)
             else:
@@ -510,19 +511,20 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
             sent = name
             if rule.get("jpg_main"):
                 long_side = max(doc.width, doc.height)
-                S_.jpeg_with_xmp(render(doc, min(long_side, 6000), supersample=EXPORT_SS), os.path.join(sd, base + ".jpg"), meta)
-                sent = base + ".jpg"
+                S_.jpeg_with_xmp(render(doc, min(long_side, 6000), supersample=EXPORT_SS), os.path.join(sd, sbase + ".jpg"), meta)
+                sent = sbase + ".jpg"
             if rule["preview"]:
-                if big_prev is None:
-                    big_prev = render(doc, rule["preview"], supersample=EXPORT_SS)
-                jpg = os.path.join(sd, base + ".jpg")
-                S_.jpeg_with_xmp(big_prev, jpg, meta)
+                side = S_.preview_side(site, doc.width, doc.height)
+                if side not in prev_cache:              # sites wanting the same size share one render
+                    prev_cache[side] = render(doc, side, supersample=EXPORT_SS)
+                jpg = os.path.join(sd, sbase + ".jpg")
+                S_.jpeg_with_xmp(prev_cache[side], jpg, meta)
                 if rule["zip"]:
-                    zp = os.path.join(sd, base + ".zip")
+                    zp = os.path.join(sd, sbase + ".zip")
                     S_.zip_pair(zp, path, jpg)
                     os.remove(path)
                     os.remove(jpg)
-                    sent = base + ".zip"
+                    sent = sbase + ".zip"
             check_path = path if os.path.exists(path) else None
             probs = compliance.check_site(site, d_used, info, meta, check_path) if check_path else []
             if rule["zip"] and os.path.getsize(os.path.join(sd, sent)) > rule["max_mb"] * 1024 * 1024:
@@ -621,9 +623,10 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                           if rec.get("notes") else "")) if not rec["problems"] else "CHECK: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(p)}" for s, p in rec["problems"].items())
         log(f"[{i + 1}/{len(cands)}] {base}  ({rec['shapes']} shapes{f', +{made - 1} single icons' if made > 1 else ''})  {status}",
             preview=prev, meta=meta, done=i + 1, total=len(cands))
+    made_at = datetime.datetime.now()
     for site in sites:
         fname, head, rows = S_.csv_for(site, records)
-        S_.write_csv(os.path.join(site_dirs[site], fname), head, rows)
+        S_.write_csv(os.path.join(site_dirs[site], S_.stamped(site_dirs[site], fname, made_at)), head, rows)
     if fm.get("zip_sites"):
         import zipfile
         for site in sites:
@@ -738,7 +741,7 @@ def pick_today(batch_folder, k=20, progress=None):
                     if os.path.splitext(fn)[0] == stem:
                         shutil.copy2(os.path.join(src_dir, sub, fn), os.path.join(sd, sub))
         fname, head, rows = S_.csv_for(site, chosen)
-        S_.write_csv(os.path.join(sd, fname), head, rows)
+        S_.write_csv(os.path.join(sd, S_.stamped(sd, fname)), head, rows)
     for r in chosen:
         r["picked"] = today
     with open(meta_path, "w", encoding="utf-8") as f:

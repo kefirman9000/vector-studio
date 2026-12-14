@@ -136,6 +136,10 @@ def check_site(site, doc, info, meta, path):
     kws = adobe_keywords(meta["keywords"]) if site == "adobe" else meta["keywords"][:rule["kw_max"]]
     if site == "shutterstock" and len(kws) < 7:
         problems.append("fewer than 7 keywords")
+    if rule.get("kw_min") and len(kws) < rule["kw_min"]:
+        problems.append(f"fewer than {rule['kw_min']} keywords ({rule['label']} wants at least {rule['kw_min']})")
+    if rule.get("safe_names") and re.search(r"[^A-Za-z0-9_.]", os.path.basename(path)):
+        problems.append(f"file name has characters {rule['label']} refuses")
     if site == "adobe":
         t = adobe_title(meta.get("adobe_title") or meta["title"])
         if not t or len(t) > 70 or "," in t:
