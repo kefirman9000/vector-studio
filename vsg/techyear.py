@@ -416,14 +416,12 @@ Y2K_SCHEMES = [
     ("Chrome", "#4A5878", "#B8C6FF", "#E8ECF4", "#DDE3EE"),
     ("Aqua Pink", "#0A5D8C", "#FF8FC7", "#8FF0FF", "#8FF0FF"),
 ]
-Y2K_TEXT = [("Coming Soon", ["TO OWN ON", "DVD & VIDEO"]), ("Coming Soon", ["STAY", "TUNED"]),
-            ("Now Available", ["ON DVD", "& VIDEO"]), ("Coming Soon", ["ONLY IN", "THEATERS"]), ("Coming Soon", None)]
 
 
 def y2k_promo(rng, W, H, pal):
     """A late-90s / 2000s home-video promo card: deep blue with soft blobs, see-through pink bar, yellow band and
-    white glow block (their overlaps blended by hand, since vectors can't be see-through), thin yellow lines, a
-    light 'Coming Soon' and caps lettering on the band."""
+    white glow block (their overlaps blended by hand, since vectors can't be see-through), thin lines, and no
+    text: a blank title card the buyer writes on."""
     scheme, bg, pink, yellow, line_col = rng.choice(Y2K_SCHEMES) if rng.random() > 0.3 else Y2K_SCHEMES[0]
     white = "#FFFFFF"
     doc = Doc(W, H, bg)
@@ -480,46 +478,17 @@ def y2k_promo(rng, W, H, pal):
     for pts in lines:
         doc.add("Lines", Shape(polygon(pts, closed=False), stroke=mix(bg, line_col, 0.45), width=lw * 3))
         doc.add("Lines", Shape(polygon(pts, closed=False), stroke=line_col, width=lw))
-    if rng.random() < 0.35:                                    # a blank card: the buyer adds their own words
-        return doc, _info("y2k_promo", rng.choice([
-            "Retro Y2K Promo Screen Background with Copy Space, Late 90s Home Video Style Blue with Yellow Lines",
-            "Blank 2000s Style Promo Card Background, Nostalgic VHS and DVD Era Light Bars with Space for Text",
-            "Nostalgic 90s Video Promo Background with Pink and Yellow Light Panels and Copy Space"]),
-            ["promo screen", "copy space", "yellow lines", "light bars", "blank card"],
-            ["y2k", "2000s", "90s", "retro", "nostalgia", "vhs", "dvd", "home video", "promo", "trailer", "announcement",
-             "template", "blue", "vintage tv"], [bg, pink, yellow], bg,
-            focus_kw=["y2k", "retro promo background", "copy space"], short="Retro Y2K Promo Background with Copy Space", noun="")
-    head, sub = rng.choice(Y2K_TEXT)
-    if sub is None:
-        sub = ["IN", str(TD.future_year(rng))]
-    cap = m * rng.uniform(0.11, 0.14)
-    tx = X(0.12)
-    shapes, tw, _, _ = fonts.text("josefin", head, 0, 0, cap, W * 0.6, "#FFFFFF", keep_case=True)
-    hx = tx + tw / 2 if not fl else tx - tw / 2
-    for dx, col in ((lw * 1.5, mix(bg, "#9FB4FF", 0.6)), (0, "#E8EEFF")):
-        shapes, _w, _, _ = fonts.text("josefin", head, hx + dx, H * 0.25 + dx, cap, W * 0.6, col, keep_case=True)
-        for sh in shapes:
-            doc.add("Title", sh)
-    sc = (by[1] - by[0]) * 0.3
-    for k, line in enumerate(sub):
-        y = by[0] + (by[1] - by[0]) * (0.3 + 0.42 * k)
-        shapes, sw, _, _ = fonts.text("montserrat_bold", line, 0, 0, sc, W * 0.6, "#FFFFFF", keep_case=True)
-        lx = band[0] + (band[1] - band[0]) * 0.22 + sw / 2 + k * sc * 1.2 if not fl else band[1] - (band[1] - band[0]) * 0.22 - sw / 2 - k * sc * 1.2
-        for dx, col in ((lw * 2, mix(bg, "#000000", 0.4)), (0, "#FFFFFF")):
-            shapes, _w, _, _ = fonts.text("montserrat_bold", line, lx + dx, y + dx, sc, W * 0.6, col, keep_case=True)
-            for sh in shapes:
-                doc.add("Text", sh)
-    words = f"{head} {' '.join(sub)}".title()
+    name = scheme.lower()                                      # always a blank card: the buyer adds their own words
     return doc, _info("y2k_promo", rng.choice([
-        f"Retro Y2K {head} Promo Screen, Late 90s Home Video Style Blue Background with Yellow Lines",
-        f"2000s Style {head} Card, Nostalgic VHS and DVD Era Promo with Pink and Yellow Light Bars",
-        f"Nostalgic 90s Video Promo Background, {words} on Blue with Soft Light Panels"]),
-        ["coming soon" if head == "Coming Soon" else "now available", "promo screen", "yellow lines", "light bars"],
-        ["y2k", "2000s", "90s", "retro", "nostalgia", "vhs", "dvd", "home video", "promo", "trailer", "announcement",
-         "teaser", "blue", "vintage tv"], [bg, pink, yellow], bg,
-        focus_kw=["y2k", "coming soon" if head == "Coming Soon" else "now available", "retro promo"],
-        short=f"Retro Y2K {head} Promo Screen", noun="")
+        f"Retro Y2K Promo Screen Background with Copy Space, Late 90s Video Style Light Panels in {scheme}",
+        f"Blank 2000s Style Promo Card Background, Nostalgic Light Bars and Thin Lines in {scheme} with Space for Text",
+        f"Nostalgic 90s Video Promo Background with Glowing Light Panels and Copy Space, {scheme} Color Scheme",
+        f"Empty Retro Y2K Title Card Background, {scheme} Light Bars and Lines for Your Own Text"]),
+        ["promo screen", "copy space", "light bars", "thin lines", "blank card"],
+        ["y2k", "2000s", "90s", "retro", "nostalgia", "vhs", "home video", "promo", "title card", "announcement",
+         "template", "empty", "vintage tv", *name.split()], [bg, pink, yellow], bg,
+        focus_kw=["y2k", "retro promo background", "copy space"], short="Retro Y2K Promo Background with Copy Space", noun="")
 
 
-POSTER_STYLES = {"y2k_promo": "Y2K 'coming soon' home video promo screen"}
+POSTER_STYLES = {"y2k_promo": "Y2K retro promo screen (blank title card)"}
 POSTER_GENERATORS = {"y2k_promo": y2k_promo}

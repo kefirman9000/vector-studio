@@ -15,6 +15,10 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.77.1
+- **Y2K promo screens have no text now:** every one is a blank title card (light panels, bars and lines) for the
+  buyer to add their own words. Titles name the palette instead (e.g. "…in Midnight Neon").
+
 ## New in 1.77.0
 - **MAKE: Vectors / Videos / Both** (Simple mode, above the Save button). One run can make the vector files, the
   videos, or both of the same designs:
