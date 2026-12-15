@@ -1,0 +1,388 @@
+"""Styles from the 2026 trend picks: an AI HUD interface and glowing blockchain cubes (AI & futuristic), puffy
+inflated shapes (3D icons & shapes), a retro halftone sunset and a woodblock / linocut landscape (Retro posters).
+Flat colors only: glows, shading, halftone and carving are all separate solid shapes."""
+import math
+
+from .core import Doc, Shape, polygon, rect, circle, ellipse, arc, smooth_closed, smooth_open, mix, shade
+from .params import S, count, blocked
+from . import aiflow as AF
+
+
+def _bg_info(style, subject, motifs, tags, colors, bg, focus_kw=None, short=None, noun="", tech=False, size="large_digital"):
+    info = {"kind": "background", "style": style, "subject": subject, "motifs": motifs, "tags": tags, "colors": colors,
+            "bg": bg, "size_class": size, "themed": True, "noun": noun}
+    if tech:
+        info["tech"] = True
+    if focus_kw:
+        info["focus_kw"] = focus_kw
+    if short:
+        info["short_subject"] = short
+    return info
+
+
+# ================================================================== AI HUD interface
+def hud(rng, W, H, pal):
+    bg, (c1, c2) = AF._colors(rng, pal, 2)
+    doc = Doc(W, H, bg)
+    m = min(W, H)
+    cx, cy = AF._focus(W, H)
+    R = S(m * rng.uniform(0.33, 0.39))
+    lw = S(m * 0.003)
+    AF._halo(doc, "Glow", cx, cy, m * 0.78, c1, bg, 0.2, 10)
+    AF._dust(doc, rng, W, H, c1, bg, 60)
+    # rings of segmented arcs, each with its own rhythm
+    radii = sorted({round(rng.uniform(0.4, 1.0), 2) for _ in range(rng.randint(5, 7))} | {1.0, 0.44}, reverse=True)
+    for r_ in radii:
+        segs = rng.choice([3, 4, 6, 8, 24, 40])
+        wmul = 0.8 if segs >= 24 else rng.uniform(1.6, 4)
+        off = rng.uniform(0, math.tau)
+        for i in range(segs):
+            a0 = off + math.tau * i / segs
+            a1 = a0 + math.tau / segs * rng.uniform(0.45, 0.85)
+            col = c1 if rng.random() < 0.8 else mix(c1, "#FFFFFF", 0.6)
+            p = arc(cx, cy, R * r_, a0, a1)
+            doc.add("Rings", Shape(p, stroke=mix(bg, col, 0.25), width=lw * wmul * 3, cap="butt"))
+            doc.add("Rings", Shape(p, stroke=col, width=lw * wmul, cap="butt"))
+    for i in range(120):                                       # tick ring with a longer tick every ten
+        a = math.tau * i / 120
+        r0, r1 = R * 1.08, R * (1.15 if i % 10 == 0 else 1.11)
+        doc.add("Ticks", Shape(polygon([(cx + r0 * math.cos(a), cy + r0 * math.sin(a)), (cx + r1 * math.cos(a), cy + r1 * math.sin(a))],
+                                       closed=False), stroke=mix(bg, c1, 0.8 if i % 10 == 0 else 0.45), width=lw * 0.8))
+    a0 = rng.uniform(0, math.tau)                              # the scanning wedge, under the core
+    pts = [(cx, cy)] + [(cx + R * 0.86 * math.cos(a0 + t * 0.05), cy + R * 0.86 * math.sin(a0 + t * 0.05)) for t in range(12)]
+    doc.add("Scan", Shape(polygon(pts), fill=mix(bg, c1, 0.22)))
+    AF._halo(doc, "Core", cx, cy, R * 0.34, c1, mix(bg, c1, 0.15), 0.6, 7)
+    label = rng.choice(["AI", "AI", "AI", ""])
+    doc.add("Core", Shape(circle(cx, cy, R * 0.16), fill=mix(c1, "#FFFFFF", 0.6)))
+    if label:
+        AF._text(doc, "Core", label, cx, cy, R * 0.12, bg)
+    else:
+        doc.add("Core", Shape(circle(cx, cy, R * 0.07), fill=bg))
+    for sx in (-1, 1):                                         # readout bars and corner brackets either side
+        x = cx + sx * R * 1.55
+        if blocked(x, cy, W, H) or not (0 < x < W):
+            continue
+        for k in range(rng.randint(4, 6)):
+            y = cy - R * 0.5 + k * R * 0.25
+            L = R * rng.uniform(0.25, 0.6)
+            doc.add("Panels", Shape(rect(x - (L if sx < 0 else 0), y, L, R * 0.05), fill=mix(bg, c1 if k % 3 else c2, 0.6 if k % 2 else 0.9)))
+        bx = cx + sx * R * 1.35
+        for by, dy in ((cy - R * 0.85, 1), (cy + R * 0.85, -1)):
+            doc.add("Panels", Shape(polygon([(bx + sx * R * 0.25, by), (bx, by), (bx, by + dy * R * 0.25)], closed=False),
+                                    stroke=c1, width=lw * 1.4, cap="butt", join="miter"))
+    what = "AI" if label else "Futuristic"
+    return doc, _bg_info("hud_ai", rng.choice([
+        f"{what} HUD Interface with Glowing Circular Rings, Scanner and Data Readouts",
+        f"Futuristic Circular HUD Display with {'AI Core, ' if label else ''}Rotating Rings and Tick Marks",
+        f"Sci Fi Head Up Display Interface with Glowing Radar Rings{' and AI Core' if label else ''}"]),
+        ["hud", "circular interface", "rings", "scanner", "data readouts"],
+        ["head up display", "user interface", "sci fi", "hologram", "dashboard", "cyber", "radar", "technology", "digital",
+         "futuristic", "artificial intelligence"], [c1, c2], bg, tech=True, noun=" Background",
+        focus_kw=["hud", "ai interface", "futuristic interface"] if label else ["hud", "futuristic interface", "sci fi interface"],
+        short=f"{what} HUD Interface with Glowing Rings")
+
+
+# ================================================================== blockchain cubes
+def _cube(doc, x, y, s, top, left, right, edge, bg, lw, circuit=True):
+    h = s * 0.5
+    T = [(x, y - h), (x + s * 0.87, y), (x, y + h), (x - s * 0.87, y)]
+    L = [(x - s * 0.87, y), (x, y + h), (x, y + h + s), (x - s * 0.87, y + s)]
+    R_ = [(x + s * 0.87, y), (x, y + h), (x, y + h + s), (x + s * 0.87, y + s)]
+    for poly, col in ((L, left), (R_, right), (T, top)):
+        doc.add("Cubes", Shape(polygon(poly), fill=col))
+    for poly in (T, L, R_):
+        doc.add("Cubes", Shape(polygon(poly), stroke=mix(bg, edge, 0.35), width=lw * 3))
+        doc.add("Cubes", Shape(polygon(poly), stroke=edge, width=lw))
+    if circuit:
+        for k in range(3):
+            t = (k + 1) / 4
+            a = (T[3][0] + (T[0][0] - T[3][0]) * t, T[3][1] + (T[0][1] - T[3][1]) * t)
+            b = (a[0] + s * 0.87 * 0.55, a[1] + h * 0.55)
+            doc.add("Cubes", Shape(polygon([a, b], closed=False), stroke=mix(top, edge, 0.7), width=lw * 0.8))
+            doc.add("Cubes", Shape(circle(b[0], b[1], lw * 1.6), fill=edge))
+
+
+def blockchain(rng, W, H, pal):
+    bg, (c1, c2) = AF._colors(rng, pal, 2)
+    doc = Doc(W, H, bg)
+    m = min(W, H)
+    lw = S(m * 0.0025)
+    AF._halo(doc, "Glow", W * 0.5, H * 0.55, m * 0.9, c1, bg, 0.18, 9)
+    AF._dust(doc, rng, W, H, c1, bg, 50)
+    n = count(rng.randint(4, 7), 3, 10)
+    amp, freq, ph = rng.uniform(0.05, 0.14), rng.uniform(0.9, 1.6), rng.uniform(0, math.tau)
+    s0 = min(m * rng.uniform(0.11, 0.14), W * 0.7 / n / 1.9)
+    pts = [(W * (0.12 + 0.76 * i / (n - 1)), H * (0.52 + amp * math.sin(i * freq + ph))) for i in range(n)]
+    for a, b in zip(pts, pts[1:]):                             # chain links between the blocks
+        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + s0 * 0.6)
+        AF._glow_line(doc, "Links", [(a[0], a[1] + s0 * 0.6), mid, (b[0], b[1] + s0 * 0.6)], c1, lw, bg)
+        doc.add("Links", Shape(ellipse(mid[0], mid[1], s0 * 0.22, s0 * 0.12), stroke=mix(c1, "#FFFFFF", 0.4), width=lw * 1.6))
+    accent = rng.randrange(n) if rng.random() < 0.5 else -1    # sometimes one block lit up in the accent color
+    for i, (x, y) in enumerate(pts):
+        s = s0 * (0.85 if i % 2 else 1.0)
+        col = c2 if i == accent else c1
+        _cube(doc, x, y - s * 0.4, s, mix(bg, col, 0.45), mix(bg, col, 0.25), mix(bg, col, 0.12), mix(col, "#FFFFFF", 0.3), bg, lw)
+    for _ in range(rng.randint(5, 10)):                        # network nodes floating above, wired down to the blocks
+        x, y = rng.uniform(W * 0.08, W * 0.92), rng.uniform(H * 0.08, H * 0.3)
+        p = min(pts, key=lambda q: abs(q[0] - x))
+        doc.add("Nodes", Shape(polygon([(x, y), (p[0], p[1] - s0 * 0.9)], closed=False), stroke=mix(bg, c1, 0.35), width=lw * 0.6))
+        AF._spark(doc, "Nodes", x, y, lw * 1.8, c1, bg, glow=2.5)
+    return doc, _bg_info("blockchain_cubes", rng.choice([
+        "Blockchain Concept with Glowing Isometric Blocks Linked by Chain and Network Nodes",
+        "Glowing Blockchain Cubes Connected in a Chain with Circuit Lines and Data Nodes",
+        "Isometric Blockchain Blocks Chain on Dark Background with Glowing Network Connections"]),
+        ["blockchain", "isometric cubes", "chain links", "network nodes", "circuit lines"],
+        ["crypto", "cryptocurrency", "distributed ledger", "decentralized", "web3", "fintech", "data security", "network",
+         "technology", "digital"], [c1, c2], bg, tech=True, noun=" Background",
+        focus_kw=["blockchain", "blockchain technology", "crypto"], short="Glowing Blockchain Cubes Linked in a Chain")
+
+
+# ================================================================== puffy inflated shapes
+PUFFY_SCHEMES = [
+    ("pastel pink", "#FCE4EC", ["#FF6FA5", "#FFB347", "#7EC8FF", "#9B8CFF", "#62D6A6", "#FFD84D"]),
+    ("lavender", "#EDE7F6", ["#9B8CFF", "#FF8FB1", "#6FD3FF", "#FFC861", "#7CE0B5"]),
+    ("mint", "#E0F7F1", ["#3CCB9B", "#FF7A9A", "#FFB547", "#6EA8FF", "#B48CFF"]),
+    ("sky blue", "#E3F2FD", ["#4DA3FF", "#FF7AB6", "#FFD54F", "#7CDFA0", "#A88BFF"]),
+    ("cream", "#FFF6E5", ["#FF8A5C", "#FFC145", "#58C7A6", "#6C9BFF", "#E76FBF"]),
+]
+
+
+def _heart(cx, cy, r):
+    pts = []
+    for i in range(40):
+        t = math.tau * i / 40
+        x = 16 * math.sin(t) ** 3
+        y = -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
+        pts.append((cx + x * r / 17, cy + y * r / 17))
+    return pts
+
+
+def _p_heart(x, y, r):
+    return smooth_closed(_heart(x, y, r), 0.7)
+
+
+def _p_star(x, y, r):
+    return smooth_closed([(x + r * (0.95 if i % 2 == 0 else 0.5) * math.cos(-math.pi / 2 + i * math.pi / 5),
+                           y + r * (0.95 if i % 2 == 0 else 0.5) * math.sin(-math.pi / 2 + i * math.pi / 5)) for i in range(10)], 0.35)
+
+
+def _p_blob(x, y, r, k=2.1):
+    return smooth_closed([(x + r * (0.8 + 0.15 * math.sin(i * k)) * math.cos(i * math.tau / 9),
+                           y + r * (0.8 + 0.15 * math.sin(i * k)) * math.sin(i * math.tau / 9)) for i in range(9)], 1.0)
+
+
+def _p_ball(x, y, r):
+    return circle(x, y, r * 0.8)
+
+
+def _p_flower(x, y, r):
+    pts = []
+    for t in range(60):                                        # five round petals: a rounded wave, flat-topped lobes
+        a = t * math.tau / 60
+        k = abs(math.cos(2.5 * a)) ** 0.6
+        pts.append((x + r * (0.62 + 0.3 * k) * math.cos(a - math.pi / 2), y + r * (0.62 + 0.3 * k) * math.sin(a - math.pi / 2)))
+    return smooth_closed(pts, 1.0)
+
+
+PUFFY_SHAPES = {"hearts": _p_heart, "stars": _p_star, "blobs": _p_blob, "bubbles": _p_ball, "flowers": _p_flower}
+
+
+def _puff(doc, fn, x, y, r, col, bg):
+    doc.add("Shadow", Shape(fn(x + r * 0.06, y + r * 0.12, r), fill=mix(bg, "#000000", 0.12)))
+    doc.add("Puffy", Shape(fn(x, y, r), fill=shade(col, -0.18)))
+    doc.add("Puffy", Shape(fn(x - r * 0.03, y - r * 0.05, r * 0.9), fill=col))
+    doc.add("Puffy", Shape(fn(x - r * 0.08, y - r * 0.1, r * 0.62), fill=mix(col, "#FFFFFF", 0.22)))
+    doc.add("Puffy", Shape(ellipse(x - r * 0.35, y - r * 0.38, r * 0.16, r * 0.08, -0.6), fill=mix(col, "#FFFFFF", 0.75)))
+    doc.add("Puffy", Shape(circle(x - r * 0.12, y - r * 0.5, r * 0.04), fill=mix(col, "#FFFFFF", 0.75)))
+
+
+def puffy(rng, W, H, pal):
+    name, bg, cols = rng.choice(PUFFY_SCHEMES)
+    doc = Doc(W, H, bg)
+    m = min(W, H)
+    kinds = rng.sample(list(PUFFY_SHAPES), rng.choice([1, 2, 3, 3, 4]))
+    spots = []
+    want = count(14, 5, 40)
+    for _ in range(600):
+        r = S(m * rng.uniform(0.07, 0.17))
+        x, y = rng.uniform(r, W - r), rng.uniform(r, H - r)
+        if blocked(x, y, W, H, r):
+            continue
+        if all(math.hypot(x - a, y - b) > (r + c) * 0.95 for a, b, c in spots):
+            spots.append((x, y, r))
+        if len(spots) >= want:
+            break
+    for x, y, r in spots:
+        k = rng.choice(kinds)
+        col = rng.choice(cols)
+        _puff(doc, PUFFY_SHAPES[k], x, y, r, col, bg)
+        if k == "flowers":                                     # a puffy center in another color
+            c2 = rng.choice([c for c in cols if c != col])
+            _puff(doc, _p_ball, x - r * 0.03, y - r * 0.05, r * 0.32, c2, col)
+    words = {"hearts": "Hearts", "stars": "Stars", "blobs": "Blobs", "bubbles": "Bubbles", "flowers": "Flowers"}
+    names = [words[k] for k in kinds]
+    from .metadata import _join
+    return doc, _bg_info("puffy", rng.choice([
+        f"Puffy Inflated 3D {_join(names)} on {name.title()} Background",
+        f"Cute Glossy Inflated {_join(names)} with Soft Shadows, Trendy Puffy 3D Style",
+        f"Trendy Puffy {_join(names)}, Squishy Balloon Style Shapes on {name.title()}"]),
+        ["puffy shapes", "inflated", "glossy"] + [n.lower() for n in names],
+        ["3d style", "balloon", "squishy", "cute", "playful", "trendy", "kawaii", "y2k", "bubbly", "pastel", "fun"],
+        cols[:3], bg, noun="", size="large_digital",
+        focus_kw=["puffy", "inflated 3d", "puffy " + names[0].lower()], short=f"Puffy Inflated 3D {_join(names[:2])}")
+
+
+# ================================================================== retro halftone sunset poster
+RETRO_SCHEMES = [
+    ("Classic Seventies", "#F4E6C8", "#2E1F1A", ["#E4572E", "#F3A712", "#29335C", "#2A9D8F"]),
+    ("Desert Dusk", "#F6E3C6", "#3B2A2A", ["#D9480F", "#F2A541", "#6A3D7A", "#C1666B"]),
+    ("Ocean Retro", "#EFE7D3", "#1F2A36", ["#F25C54", "#F7B267", "#1D4E89", "#00A6A6"]),
+    ("Faded Pastel", "#FBEFE3", "#4A3B3B", ["#F28482", "#F6BD60", "#84A59D", "#5E6472"]),
+]
+
+
+def halftone_sunset(rng, W, H, pal):
+    sname, cream, ink, cols = rng.choice(RETRO_SCHEMES)
+    doc = Doc(W, H, cream)
+    m = min(W, H)
+    cx, cy = W * rng.uniform(0.35, 0.65), H * rng.uniform(0.58, 0.66)
+    n = rng.choice([20, 24, 28, 32, 36])
+    for i in range(0, n, 2):                                   # sunburst rays
+        a0, a1 = math.tau * i / n, math.tau * (i + 1) / n
+        Rr = W + H
+        doc.add("Rays", Shape(polygon([(cx, cy), (cx + Rr * math.cos(a0), cy + Rr * math.sin(a0)),
+                                       (cx + Rr * math.cos(a1), cy + Rr * math.sin(a1))]), fill=mix(cream, cols[1], 0.35)))
+    R = m * rng.uniform(0.26, 0.33)
+    doc.add("Sun", Shape(circle(cx, cy, R), fill=cols[0]))
+    stripes = rng.randint(4, 6)
+    for k in range(stripes):                                   # the striped lower half of the sun
+        y = cy + R * (0.08 + 0.85 * k / stripes)
+        doc.add("Sun", Shape(rect(cx - R, y, 2 * R, R * (0.03 + 0.025 * k)), fill=cream))
+    layers = rng.choice([2, 2, 3])
+    tops = [0.7, 0.8, 0.88][:layers] if layers == 3 else [0.72, 0.83]
+    for layer, top in enumerate(tops):                         # hills that dissolve upward into halftone dots
+        col = cols[2 + layer % 2] if layer < 2 else shade(cols[2], -0.25)
+        f = rng.uniform(1.1, 2.0)
+        ph = rng.uniform(0, math.tau)
+        def hy(x):
+            return H * top + H * 0.05 * math.sin(x / W * math.tau * f + ph)
+        pts = [(W * i / 60, hy(W * i / 60)) for i in range(61)]
+        doc.add("Hills", Shape(polygon(pts + [(W, H), (0, H)]), fill=col))
+        step = m * 0.022
+        y = H * top - H * 0.13
+        row = 0
+        while y < H * top + H * 0.06:
+            x = (row % 2) * step / 2
+            while x < W:
+                yy = hy(x)
+                if y < yy:
+                    t = 1 - (yy - y) / (H * 0.12)
+                    if t > 0.05:
+                        doc.add("Halftone", Shape(circle(x, y, step * 0.45 * min(1, t)), fill=col))
+                x += step
+            y += step * 0.87
+            row += 1
+    for _ in range(count(2200, 300, 8000)):                    # grain specks
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        doc.add("Grain", Shape(circle(x, y, m * rng.uniform(0.0008, 0.0018)), fill=mix(cream, ink, rng.uniform(0.25, 0.6))))
+    return doc, _bg_info("halftone_sunset", rng.choice([
+        f"Retro Sunset Poster with Sunburst Rays, Striped Sun and Halftone Hills in {sname} Colors",
+        "Vintage 70s Sunset Landscape with Halftone Dot Hills, Sunburst and Grain Texture",
+        "Retro Striped Sun over Halftone Hills, Grainy Vintage Sunburst Poster"]),
+        ["retro sunset", "sunburst", "striped sun", "halftone dots", "hills", "grain texture"],
+        ["retro", "vintage", "70s", "seventies", "groovy", "poster", "landscape", "sunrise", "nostalgic", "risograph", "print"],
+        cols[:3], cream, noun="", size="large_digital",
+        focus_kw=["retro sunset", "70s retro", "halftone"], short="Retro Sunset Poster with Halftone Hills")
+
+
+# ================================================================== woodblock / linocut landscape
+WOOD_SCHEMES = [
+    ("Indigo and Red", "#F1E9DA", "#1D2B3A", "#C8423B", "#3F6E8C"),
+    ("Forest", "#EFE8D8", "#1F3A2E", "#D96C3B", "#4F7A5C"),
+    ("Dusk", "#F3E6D3", "#2D2240", "#E0A23B", "#6B5B95"),
+    ("Mono Ink", "#F4EFE6", "#1A1A1A", "#B23A2E", "#5A5A5A"),
+]
+
+
+def _gouge(doc, layer, x0, y0, x1, y1, w, col):
+    """A carved sliver, thick in the middle and pointed at both ends, like a V-gouge cut."""
+    dx, dy = x1 - x0, y1 - y0
+    L = math.hypot(dx, dy) or 1
+    nx, ny = -dy / L * w / 2, dx / L * w / 2
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    doc.add(layer, Shape(smooth_closed([(x0, y0), (mx + nx, my + ny), (x1, y1), (mx - nx, my - ny)], 0.6), fill=col))
+
+
+def woodblock(rng, W, H, pal):
+    sname, paper, ink, red, blue = rng.choice(WOOD_SCHEMES)
+    doc = Doc(W, H, paper)
+    m = min(W, H)
+    sea = H * rng.uniform(0.74, 0.8)
+    moon = rng.random() < 0.3
+    sx, sy, sr = W * rng.uniform(0.62, 0.8), H * rng.uniform(0.22, 0.34), m * rng.uniform(0.13, 0.18)
+    doc.add("Sun", Shape(circle(sx, sy, sr), fill=paper if moon else red))
+    if moon:
+        doc.add("Sun", Shape(circle(sx, sy, sr), stroke=ink, width=m * 0.006))
+        for k in range(5):                                     # carved lines across the moon, inside its edge
+            dy = sr * (-0.5 + k * 0.25)
+            half = math.sqrt(max(0.0, sr * sr * 0.8 - dy * dy))
+            _gouge(doc, "Sun", sx - half, sy + dy, sx + half * 0.8, sy + dy, sr * 0.05, mix(paper, ink, 0.35))
+    else:
+        for k in range(18):
+            a = k * math.tau / 18
+            _gouge(doc, "Sun", sx + sr * 0.35 * math.cos(a), sy + sr * 0.35 * math.sin(a), sx + sr * 0.9 * math.cos(a),
+                   sy + sr * 0.9 * math.sin(a), sr * 0.07, paper)
+    peaks = rng.choice([2, 2, 3])
+    specs = [(0.3, 0.25, 0.55, ink), (0.62, 0.38, 0.5, blue), (0.85, 0.5, 0.4, mix(blue, ink, 0.5))][:peaks]
+    for px, top, wid, col in specs:                            # mountains with carved strata
+        px += rng.uniform(-0.05, 0.05)
+        peak = (W * px, H * (top + rng.uniform(-0.04, 0.04)))
+        bl, br = (W * (px - wid / 2) - W * 0.1, sea + H * 0.02), (W * (px + wid / 2) + W * 0.1, sea + H * 0.02)
+        doc.add("Mountains", Shape(polygon([bl, peak, br]), fill=col))
+        if rng.random() < 0.6 and col != paper:                # a snow cap
+            t = 0.22
+            doc.add("Mountains", Shape(polygon([peak, (peak[0] + (br[0] - peak[0]) * t, peak[1] + (br[1] - peak[1]) * t),
+                                                (peak[0] + (br[0] - peak[0]) * t * 0.5, peak[1] + (br[1] - peak[1]) * t * 0.8),
+                                                (peak[0], peak[1] + (bl[1] - peak[1]) * t),
+                                                (peak[0] + (bl[0] - peak[0]) * t * 0.6, peak[1] + (bl[1] - peak[1]) * t * 0.85),
+                                                (peak[0] + (bl[0] - peak[0]) * t, peak[1] + (bl[1] - peak[1]) * t)]), fill=mix(paper, col, 0.22)))
+        for k in range(count(14, 6, 30)):
+            t = 0.25 + 0.7 * k / 14
+            y = peak[1] + (sea - peak[1]) * t
+            xl = peak[0] + (bl[0] - peak[0]) * t
+            xr = peak[0] + (br[0] - peak[0]) * t
+            span = xr - xl
+            a = xl + span * rng.uniform(0.05, 0.3)
+            b = a + span * rng.uniform(0.2, 0.45)
+            _gouge(doc, "Mountains", a, y, b, y + H * rng.uniform(-0.01, 0.01), m * 0.012, paper)
+    doc.add("Sea", Shape(rect(0, sea, W, H - sea), fill=blue))
+    rows = int((H - sea) / (m * 0.055)) + 1
+    for row in range(rows):                                    # scalloped wave crests
+        y = sea + m * 0.04 + row * m * 0.055
+        r = m * 0.04
+        x = -W * 0.05 + (row % 2) * r * 1.15
+        while x < W + r:
+            pts = [(x + r * math.cos(math.pi + t * math.pi / 10), y + r * 0.8 * math.sin(math.pi + t * math.pi / 10)) for t in range(11)]
+            doc.add("Waves", Shape(smooth_open(pts), stroke=paper, width=m * 0.008))
+            x += r * 2.3
+    for _ in range(rng.randint(6, 11)):                        # carved cloud lines in the sky
+        y = H * rng.uniform(0.05, 0.2)
+        x = W * rng.uniform(0.02, 0.6)
+        _gouge(doc, "Sky", x, y, x + W * rng.uniform(0.1, 0.22), y, m * 0.008, mix(paper, ink, 0.25))
+    what = "Moon" if moon else "Red Sun"
+    return doc, _bg_info("woodblock", rng.choice([
+        f"Woodblock Print Style Mountains, {what} and Ocean Waves, Linocut Landscape in {sname}",
+        f"Linocut Mountain Landscape with Carved Lines, {what} and Scalloped Sea Waves",
+        f"Japanese Woodblock Inspired Landscape, Mountains and Waves under a {what}"]),
+        ["woodblock print", "mountains", "waves", "moon" if moon else "sun", "carved lines"],
+        ["linocut", "printmaking", "landscape", "japanese style", "ukiyo e", "block print", "hand carved", "ocean", "nature",
+         "vintage", "poster", "art print"], [ink, red, blue], paper, noun="", size="large_digital",
+        focus_kw=["woodblock print", "linocut", "block print"], short=f"Woodblock Print Mountains and Waves with {what}")
+
+
+AI_STYLES = {"hud_ai": "AI HUD interface with glowing rings", "blockchain_cubes": "Glowing blockchain cubes in a chain"}
+AI = {"hud_ai": hud, "blockchain_cubes": blockchain}
+THREE_D_STYLES = {"puffy": "Puffy inflated shapes (hearts, stars, bubbles)"}
+THREE_D = {"puffy": puffy}
+POSTER_STYLES = {"halftone_sunset": "Retro halftone sunset", "woodblock": "Woodblock / linocut landscape"}
+POSTERS = {"halftone_sunset": halftone_sunset, "woodblock": woodblock}

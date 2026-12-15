@@ -15,6 +15,20 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.72.0
+- **Five new styles from the 2026 trend picks:**
+  - **AI HUD interface** (AI & futuristic): glowing segmented rings, a tick ring, a scanning wedge, an AI core,
+    readout bars and corner brackets.
+  - **Blockchain cubes** (AI & futuristic): glowing isometric blocks with circuit tops, linked by chain loops, with
+    network nodes wired down to them.
+  - **Puffy shapes** (3D icons & shapes): glossy inflated hearts, stars, blobs, bubbles and flowers with soft
+    shadows, on pastel backgrounds.
+  - **Retro halftone sunset** (Retro posters): a sunburst and striped sun over hills that dissolve into halftone
+    dots, with grain, in four 70s color schemes.
+  - **Woodblock / linocut** (Retro posters): mountains with carved strata, a sun with carved rays or a moon,
+    snow caps, scalloped waves and carved cloud lines.
+- All flat color. Titles and keywords lead with what they show (hud, blockchain, puffy, retro sunset, woodblock print).
+
 ## New in 1.71.0
 - **Four new AI & futuristic styles** in the glowing-line look of current AI / fintech stock:
   - **AI chip spire:** an "AI" (sometimes "ML") chip with circuit traces climbing into a pointed spire of glowing

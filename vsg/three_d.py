@@ -538,3 +538,7 @@ def shapes_3d(rng, W, H, pal):
 STYLES = {"icons_3d": "3D icon sets (finance, tech, social, business)", "hero_3d": "3D hero illustration / banner",
           "shapes_3d": "3D geometric shapes"}
 GENERATORS = {"icons_3d": icons_3d, "hero_3d": hero_3d, "shapes_3d": shapes_3d}
+
+from . import trend26 as _t26      # noqa: E402  2026 trend picks
+STYLES.update(_t26.THREE_D_STYLES)
+GENERATORS.update(_t26.THREE_D)

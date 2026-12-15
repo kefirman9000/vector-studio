@@ -309,3 +309,7 @@ GENERATORS.update(_c3.AI)
 from . import aiflow as _af      # noqa: E402  glowing AI chip spire, AI emblem over charts, money stream, data fan
 STYLES.update(_af.STYLES)
 GENERATORS.update(_af.GENERATORS)
+
+from . import trend26 as _t26      # noqa: E402  2026 trend picks
+STYLES.update(_t26.AI_STYLES)
+GENERATORS.update(_t26.AI)

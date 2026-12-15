@@ -677,3 +677,7 @@ from . import art5 as _a5     # noqa: E402  psychedelic finance and tech posters
 for _k, (_label, _fn) in _a5.POSTERS.items():
     STYLES[_k] = _label
     GENERATORS[_k] = _fn
+
+from . import trend26 as _t26      # noqa: E402  2026 trend picks
+STYLES.update(_t26.POSTER_STYLES)
+GENERATORS.update(_t26.POSTERS)
