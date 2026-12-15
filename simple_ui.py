@@ -239,8 +239,16 @@ class SimpleMode:
         ttk.Checkbutton(fr, text="PNG", variable=self.f_png[2000], command=self._save_formats).pack(side="left", padx=(6, 0))
         ttk.Checkbutton(fr, text="SVG", variable=self.f_svg, command=self._save_formats).pack(side="left", padx=(6, 0))
         ttk.Checkbutton(fr, text="PDF", variable=self.f_pdf, command=self._save_formats).pack(side="left", padx=(6, 0))
+        mk = ttk.Frame(low)
+        mk.pack(fill="x", pady=(10, 0))
+        ttk.Label(mk, text="MAKE", style="Caps.TLabel").pack(side="left")
+        self.s_output = tk.StringVar(value=self.ui.get("output", "vector"))
+        for val, lab in (("vector", "Vectors"), ("video", "Videos"), ("both", "Both")):
+            ttk.Radiobutton(mk, text=lab, value=val, variable=self.s_output, command=self._simple_output_changed).pack(side="left", padx=(8, 0))
+        ttk.Button(mk, text="⚙", width=3, command=self._simple_videos).pack(side="right")      # video settings
         self.s_save_btn = ttk.Button(low, text="💾  Save kept designs", style="BigAccent.TButton", command=self._simple_save)
-        self.s_save_btn.pack(fill="x", pady=(10, 4))
+        self.s_save_btn.pack(fill="x", pady=(6, 4))
+        self.after_idle(self._simple_output_changed)
         ar = ttk.Frame(low)
         ar.pack(fill="x", pady=(2, 0))
         ttk.Label(ar, text="Or make").pack(side="left")
@@ -844,12 +852,62 @@ class SimpleMode:
                   "rebuilds the rest exactly the same (same movement, camera, extra, colours) at the size above.",
                   wraplength=560, style="Hint.TLabel").grid(row=16, column=0, columnspan=2, sticky="w", pady=(8, 0))
 
+    def _simple_output_changed(self):
+        """MAKE: Vectors / Videos / Both. Saves the choice and relabels the buttons to say what they'll make."""
+        out = self.s_output.get()
+        self.ui["output"] = out
+        from vsg import jobs
+        jobs._save("ui.json", self.ui)
+        self.s_save_btn.configure(text={"vector": "💾  Save kept designs", "video": "🎞  Make videos of kept designs",
+                                        "both": "💾🎞  Save kept + make their videos"}[out])
+        self.s_auto_btn.configure(text={"vector": "⚡ Straight to files", "video": "⚡ Straight to videos",
+                                        "both": "⚡ Files + videos"}[out])
+
+    def _video_opt(self):
+        """The video settings last used in 🎞 Videos… (or the defaults), for runs started from MAKE: Videos / Both."""
+        ui = self.ui
+        return dict(motion=ui.get("vid_motion", "auto"), seconds=float(ui.get("vid_seconds", 10)), size=ui.get("vid_size", "4k"),
+                    fps=int(ui.get("vid_fps", 60)), fmt=ui.get("vid_fmt", "mp4"), quality=ui.get("vid_quality", "high"),
+                    encoder=ui.get("vid_encoder", "auto"), glow=ui.get("vid_glow", True), dither=ui.get("vid_dither", True),
+                    action=ui.get("vid_action", "auto"), extra=ui.get("vid_extra", "auto"), shapes=ui.get("vid_shapes", ["wide"]))
+
+    @staticmethod
+    def _with_moves(items, opt):
+        """In a Videos/Both run nothing is skipped: designs that don't move on their own get a slow camera move
+        (only when the camera is on Auto; a camera move you picked is kept)."""
+        from vsg import anim
+        moves = ["drift", "push_in", "pan_left", "pan_right", "pull_out"]
+        for k, c in enumerate(items):
+            if opt.get("motion", "auto") == "auto" and not (anim.is_live(c["style"], c["s"]["category"]) or
+                                                            batch.CATEGORIES[c["s"]["category"]][0] == "pattern"):
+                c["motion"] = moves[(c["seed"] + k) % len(moves)]
+        return items
+
+    @staticmethod
+    def _items_from_records(records):
+        """Video items for the designs a batch just saved (same style, seed, colors, size and titles)."""
+        out = []
+        for r in records or []:
+            s = {"category": r["category"], "W": r["W"], "H": r["H"], "mood": r["mood"], "season": r.get("season"),
+                 "params": r["params"]}
+            out.append({"s": s, "style": r["style"], "seed": r["seed"], "season": r.get("season"),
+                        "meta": {"title": r.get("title", ""), "adobe_title": r.get("adobe_title", ""),
+                                 "description": r.get("description", ""), "keywords": r.get("keywords", [])}})
+        return out
+
     def _simple_videos_run(self, opt, items):
+        work, folder, n = self._video_job(opt, items)
+        if self._run_bg(work, "Making videos…"):
+            self.s_status.configure(text=f"Making video(s) of {n} design(s)… this takes a few minutes each.")
+
+    def _video_job(self, opt, items, base=None):
+        """The work of one video run (to run on its own, or after a vector save in a Both run): (work, folder, count).
+        Call it on the UI thread (it reads the output folder setting); the work itself runs in the background."""
         import csv
         from vsg import anim
-        kept = list(items)
-        base = self.settings()["out"]
-        folder = os.path.join(base, "videos", datetime.datetime.now().strftime("%Y-%m-%d %H%M"))
+        kept = items
+        base = base or self.settings()["out"]
+        folder = os.path.join(base, "videos", datetime.datetime.now().strftime("%Y-%m-%d %H%M%S"))
 
         def work():
             os.makedirs(folder, exist_ok=True)
@@ -883,8 +941,7 @@ class SimpleMode:
                 self._progress(f"✔ {len(rows)} video(s) saved in {folder}{note}", folder=folder, done=1, total=1)
             else:
                 self._progress(f"No videos made{note}", done=1, total=1)
-        if self._run_bg(work, "Making videos…"):
-            self.s_status.configure(text=f"Making video(s) of {len(kept)} design(s)… this takes a few minutes each.")
+        return work, folder, len(kept)
 
     def _simple_overlays_run(self, opt, kinds, bgs):
         """Overlay clips: each extra on its own, on each background chosen, in each shape, with CSVs like other videos."""
@@ -1020,7 +1077,7 @@ class SimpleMode:
                                "done": i * 1000 + int(1000 * done / max(1, total)), "total": len(kept) * 1000}))
         res = anim.make_video(s["category"], c["style"], c["seed"], s["W"], s["H"], s["mood"], c.get("season", s["season"]),
                               s["params"], os.path.join(folder, name), seconds=opt["seconds"], fps=opt["fps"], size=opt["size"],
-                              motion=opt["motion"], fmt=opt["fmt"], quality=opt["quality"], encoder=opt["encoder"],
+                              motion=c.get("motion") or opt["motion"], fmt=opt["fmt"], quality=opt["quality"], encoder=opt["encoder"],
                               glow=opt["glow"], dither=opt["dither"], action=opt.get("action", "auto"),
                               extra=opt.get("extra", "auto"), progress=prog, stop=self.stop_flag.is_set,
                               shape=shape)
@@ -1430,11 +1487,24 @@ class SimpleMode:
             cands.append({"category": s["category"], "style": c["style"], "seed": c["seed"], "season": c.get("season", s["season"]), "mood": s["mood"],
                           "params": s["params"], "W": s["W"], "H": s["H"], "palette": "", "meta": {}, "keep": True,
                           "sig": (compliance.dhash(th), compliance.color_sig(th)), "thumb": th, "meta_override": c.get("meta_override")})
+        out = self.s_output.get()
+        vopt = self._video_opt()
+        items = self._with_moves([dict(c) for c in self.s_kept], vopt)
+        if out == "video":                                     # videos only: nothing exported as vectors
+            return self._simple_videos_run(vopt, items)
         self.s_pb["maximum"], self.s_pb["value"] = len(cands), 0
         self._s_saving = len(cands)
-        if self._run_bg(lambda: batch.export(cands, cur["fmt"], cur["out"], True, self._progress, self.stop_flag.is_set,
-                                             cur["dedupe"], cur["sites"], cur["split_icons"], False, cur["formats"]), "Saving…"):
-            self.s_status.configure(text=f"Saving {len(cands)} designs…")
+
+        vwork = self._video_job(vopt, items, cur["out"])[0] if out == "both" else None      # set up here, on the UI thread
+
+        def job():
+            res = batch.export(cands, cur["fmt"], cur["out"], True, self._progress, self.stop_flag.is_set,
+                               cur["dedupe"], cur["sites"], cur["split_icons"], False, cur["formats"])
+            if vwork and not self.stop_flag.is_set():
+                vwork()
+            return res
+        if self._run_bg(job, "Saving…"):
+            self.s_status.configure(text=f"Saving {len(cands)} designs{' and making their videos' if out == 'both' else ''}…")
 
     def _video_pairs(self):
         if not hasattr(self, "_vpairs"):
@@ -1454,10 +1524,32 @@ class SimpleMode:
             messagebox.showinfo("Vector Studio", "Tick at least one site you sell on.")
             return
         os.makedirs(s["out"], exist_ok=True)
+        out = self.s_output.get()
+        if out == "video":                                     # new designs of this category, straight to video
+            return self._simple_videos_run(self._video_opt(), self._new_video_items(s["count"]))
         self.s_pb["maximum"], self.s_pb["value"] = s["count"], 0
         self._s_saving = -1
-        if self._run_bg(lambda: self._run_settings(s), "Making designs…"):
-            self.s_status.configure(text=f"Making {s['count']} {s['category'].lower()}… you can keep browsing meanwhile.")
+        vopt, base = self._video_opt(), s["out"]
+        if self._run_bg(lambda: self._then_videos(self._run_settings(s), out, vopt, base), "Making designs…"):
+            self.s_status.configure(text=f"Making {s['count']} {s['category'].lower()}{' and their videos' if out == 'both' else ''}… "
+                                         "you can keep browsing meanwhile.")
+
+    def _then_videos(self, res, out, vopt, base):
+        """After a batch of vectors (in the background): in a Both run, make the videos of the very same designs.
+        Reads no window settings: vopt and base were taken on the UI thread."""
+        if out == "both" and res and not self.stop_flag.is_set():
+            self._video_job(vopt, self._with_moves(self._items_from_records(res[1]), vopt), base)[0]()
+        return res
+
+    def _new_video_items(self, k, mixed=False):
+        """k new designs for a videos-only batch: from the chosen category (or random ones), each with a slow
+        camera move if it doesn't move on its own."""
+        items = []
+        cats = [c for c in batch.CATEGORIES if c != VIDEO] if mixed else None
+        for _ in range(k):
+            sv = self._simple_settings(cat=random.choice(cats)) if mixed else self._simple_settings()
+            items.append({"s": sv, "style": random.choice(sv["styles"]), "seed": random.randrange(10 ** 6, 10 ** 7)})
+        return self._with_moves(items, self._video_opt())
 
     def _s_n(self):
         try:
@@ -1497,14 +1589,19 @@ class SimpleMode:
             messagebox.showinfo("Vector Studio", "Tick at least one site you sell on.")
             return
         os.makedirs(s["out"], exist_ok=True)
+        out = self.s_output.get()
+        if out == "video":
+            return self._simple_videos_run(self._video_opt(), self._new_video_items(n, mixed=True))
         self.s_pb["maximum"], self.s_pb["value"] = n, 0
         self._s_saving = -1
         rp = params.RenderParams.from_dict(s["params"])
         rp.place = ""
         mix = self.s_mixit.get()
-        if self._run_bg(lambda: batch.run_mixed(n, s["mood"], s["fmt"], s["out"], True, None, self._progress, self.stop_flag.is_set,
-                                                s["dedupe"], s["season"], s["sites"], rp, s["split_icons"], False, s["formats"], mix,
-                                                cats=self._cat_mix(), rand_size=True),
+        vopt, cm = self._video_opt(), self._cat_mix()
+        if self._run_bg(lambda: self._then_videos(batch.run_mixed(n, s["mood"], s["fmt"], s["out"], True, None, self._progress,
+                                                                  self.stop_flag.is_set, s["dedupe"], s["season"], s["sites"], rp,
+                                                                  s["split_icons"], False, s["formats"], mix,
+                                                                  cats=cm, rand_size=True), out, vopt, s["out"]),
                         "Making designs…"):
             self.s_status.configure(text=f"Making {n} designs from random categories… you can keep browsing meanwhile.")
 

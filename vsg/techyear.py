@@ -403,6 +403,19 @@ STYLES["glitch_screen"] = "Glitch screen: corrupted text-mode pixel noise (after
 
 
 # ------------------------------------------------------------------ 5. Y2K "coming soon" promo screen
+# name, background, bar, band, lines: the classic blue first, then other late-90s / 2000s looks
+Y2K_SCHEMES = [
+    ("Classic Blue", "#2A2FB0", "#E0408C", "#F5C542", "#F5C542"),
+    ("Deep Violet", "#3A1C8C", "#FF5FA2", "#7FE7FF", "#7FE7FF"),
+    ("Teal Orange", "#0B5E6E", "#FF7A3D", "#FFD166", "#FFD166"),
+    ("Midnight Neon", "#12143A", "#FF2FB3", "#3FD0FF", "#3FD0FF"),
+    ("Lime Purple", "#4B1E8C", "#2EC4B6", "#C6FF4D", "#C6FF4D"),
+    ("Cherry Gold", "#7E1630", "#FF5C8A", "#FFC94D", "#FFC94D"),
+    ("Emerald", "#0E4D3A", "#7CFFB2", "#FFE14D", "#FFE14D"),
+    ("Sunset", "#3A1C71", "#FF6F61", "#FFB347", "#FFB347"),
+    ("Chrome", "#4A5878", "#B8C6FF", "#E8ECF4", "#DDE3EE"),
+    ("Aqua Pink", "#0A5D8C", "#FF8FC7", "#8FF0FF", "#8FF0FF"),
+]
 Y2K_TEXT = [("Coming Soon", ["TO OWN ON", "DVD & VIDEO"]), ("Coming Soon", ["STAY", "TUNED"]),
             ("Now Available", ["ON DVD", "& VIDEO"]), ("Coming Soon", ["ONLY IN", "THEATERS"]), ("Coming Soon", None)]
 
@@ -411,13 +424,13 @@ def y2k_promo(rng, W, H, pal):
     """A late-90s / 2000s home-video promo card: deep blue with soft blobs, see-through pink bar, yellow band and
     white glow block (their overlaps blended by hand, since vectors can't be see-through), thin yellow lines, a
     light 'Coming Soon' and caps lettering on the band."""
-    bg = rng.choice(["#2A2FB0", "#2536A8", "#3226A8"])
-    pink, yellow, white = rng.choice(["#E0408C", "#D23C9A", "#E8507A"]), rng.choice(["#F5C542", "#F2B83A"]), "#FFFFFF"
+    scheme, bg, pink, yellow, line_col = rng.choice(Y2K_SCHEMES) if rng.random() > 0.3 else Y2K_SCHEMES[0]
+    white = "#FFFFFF"
     doc = Doc(W, H, bg)
     m = min(W, H)
-    for _ in range(rng.randint(4, 7)):                         # soft lighter and darker blobs
+    for _ in range(rng.randint(4, 7)):                         # soft lighter and darker blobs of the background's own hue
         x, y = rng.uniform(0, W), rng.uniform(0, H)
-        col = rng.choice(["#4A5BE8", "#5A3FD0", "#1A1E80", "#6A7BFF"])
+        col = rng.choice([shade(bg, 0.25), shade(bg, 0.4), shade(bg, -0.35), mix(bg, pink, 0.25)])
         AF._halo(doc, "Blobs", x, y, m * rng.uniform(0.25, 0.5), col, bg, rng.uniform(0.5, 0.8), 10)
     fl = rng.random() < 0.5                                    # mirror the layout now and then
 
@@ -465,8 +478,8 @@ def y2k_promo(rng, W, H, pal):
     lines = [[(X(0.09), 0), (X(0.09), H)], [(bar[1] + W * 0.01, 0), (bar[1] + W * 0.01, H)],
              [(X(0.38), gy[1] + H * 0.02), (X(1.0), gy[1] + H * 0.02)], [(X(0.0), by[1] + H * 0.1), (X(0.72), by[1] + H * 0.1)]]
     for pts in lines:
-        doc.add("Lines", Shape(polygon(pts, closed=False), stroke=mix(bg, yellow, 0.45), width=lw * 3))
-        doc.add("Lines", Shape(polygon(pts, closed=False), stroke=yellow, width=lw))
+        doc.add("Lines", Shape(polygon(pts, closed=False), stroke=mix(bg, line_col, 0.45), width=lw * 3))
+        doc.add("Lines", Shape(polygon(pts, closed=False), stroke=line_col, width=lw))
     if rng.random() < 0.35:                                    # a blank card: the buyer adds their own words
         return doc, _info("y2k_promo", rng.choice([
             "Retro Y2K Promo Screen Background with Copy Space, Late 90s Home Video Style Blue with Yellow Lines",
