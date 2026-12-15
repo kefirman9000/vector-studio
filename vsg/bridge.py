@@ -273,7 +273,13 @@ class FillJob(threading.Thread):
         try:
             res = _state["maker"](self.make, cats, self.count, lambda: self.stopped)
         except Exception as e:
-            self.note(f"Couldn't make new designs: {e}")
+            self.note(f"Couldn't make new designs: {type(e).__name__}: {e}")
+            try:
+                import sys as _sys
+                from . import report
+                report.note_error(type(e), e, _sys.exc_info()[2], "making designs for the Dreamstime extension")
+            except Exception:
+                pass
             return
         folder = res[0] if isinstance(res, tuple) else None
         if self.stopped or not folder:

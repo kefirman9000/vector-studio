@@ -237,6 +237,7 @@ def wildflowers(rng, W, H, pal):
     cols = rng.choice(sets)
     if pal.colors and rng.random() < 0.3:
         cols = [c for c in pal.colors if contrast(c, bg) > 1.3][:4] or cols
+    cols = (list(cols) * 4)[:max(4, len(cols))]       # a palette with fewer colors repeats them (cols[3] is used)
     doc = Doc(W, H, bg)
     M = min(W, H)
     base = H * (1.02 if get().copy_space != "bottom" else 0.62)

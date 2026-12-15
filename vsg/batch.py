@@ -286,6 +286,17 @@ def _palette_pool(mood, season):
     return max(1, sum(1 for m, _, _ in palettes.CURATED if m == mood))
 
 
+
+def _design_failed(category, style, seed, W, H, e, log):
+    """Note a design that crashed (in the log and in the error report) so a batch can carry on without it."""
+    import sys as _sys
+    log(f"  skipped one {category} / {style} design (seed {seed}, {W}x{H}): {type(e).__name__}: {e}")
+    try:
+        from . import report
+        report.note_error(type(e), e, _sys.exc_info()[2] or e.__traceback__, f"design {category} / {style} seed {seed} {W}x{H}")
+    except Exception:
+        pass
+
 def plan(category, styles, count, W, H, mood="random", season=None, seed=None, spread=True,
          check_history=True, out_root="output", progress=None, should_stop=lambda: False, thumb=360, rp=None, mix=False,
          rand_size=False):
@@ -324,7 +335,12 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
         rp_c = mix_params(random.Random(s * 13 + 1), rp) if mix else rp
         if rand_size:
             W, H = random.Random(s * 17 + 9).choice(SIZES[kind])[1:]
-        doc, info, meta = make_one(mod, style, s, W, H, mood, season_c, rp_c)
+        try:
+            doc, info, meta = make_one(mod, style, s, W, H, mood, season_c, rp_c)
+        except Exception as e:           # one design that breaks is skipped (and noted), not the whole batch
+            _design_failed(category, style, s, W, H, e, log)
+            skipped['errors'] = skipped.get('errors', 0) + 1
+            continue
         pkey = info["palette"]
         if spread and not pkey.startswith("harmony") and pal_n.get(pkey, 0) >= pal_cap:
             skipped["variety"] += 1
@@ -544,85 +560,89 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         if should_stop():
             log("Stopped by user.")
             break
-        rp = params.RenderParams.from_dict(c.get("params") or {})
-        mod = CATEGORIES[c["category"]][1]
-        doc, info, meta = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp)
-        for k in range(1, 9):              # no two designs in a batch get the same title
-            if meta["title"] not in used_titles:
-                break
-            meta = metadata.build(info, random.Random(c["seed"] * 31 + k))
-        if meta["title"] in used_titles:   # titles a design writes itself don't vary: name its colors
-            from .palettes import color_names as _cn
-            names = [n.title() for n in _cn(info.get("colors", []) + [info.get("bg") or ""], 3) if n]
-            extra = " and ".join(dict.fromkeys(names)) if names else f"Variation {len(used_titles) + 1}"
-            head, _, tail = meta["title"].partition(", ")
-            meta = dict(meta, title=metadata.title_case(f"{head} in {extra}, {tail}" if tail else f"{head} in {extra}"))
-        used_titles.add(meta["title"])
-        if c.get("meta_override"):        # edited in the metadata editor
-            ov = {k: v for k, v in c["meta_override"].items() if v}
-            if "title" in ov and ov["title"] != meta.get("title") and "adobe_title" not in ov:
-                meta = dict(meta, adobe_title="")      # an edited title becomes the Adobe title too
-            meta = dict(meta, **ov)
-        if fm.get("titles") == "short" and meta.get("adobe_title"):
-            meta = dict(meta, title=meta["adobe_title"])
-        if kw_max and len(meta.get("keywords", [])) > kw_max:
-            meta = dict(meta, keywords=meta["keywords"][:kw_max])
-        base = base_name(info, meta, c, i + 1)
-        eps_cache = {}
+        try:
+            rp = params.RenderParams.from_dict(c.get("params") or {})
+            mod = CATEGORIES[c["category"]][1]
+            doc, info, meta = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp)
+            for k in range(1, 9):              # no two designs in a batch get the same title
+                if meta["title"] not in used_titles:
+                    break
+                meta = metadata.build(info, random.Random(c["seed"] * 31 + k))
+            if meta["title"] in used_titles:   # titles a design writes itself don't vary: name its colors
+                from .palettes import color_names as _cn
+                names = [n.title() for n in _cn(info.get("colors", []) + [info.get("bg") or ""], 3) if n]
+                extra = " and ".join(dict.fromkeys(names)) if names else f"Variation {len(used_titles) + 1}"
+                head, _, tail = meta["title"].partition(", ")
+                meta = dict(meta, title=metadata.title_case(f"{head} in {extra}, {tail}" if tail else f"{head} in {extra}"))
+            used_titles.add(meta["title"])
+            if c.get("meta_override"):        # edited in the metadata editor
+                ov = {k: v for k, v in c["meta_override"].items() if v}
+                if "title" in ov and ov["title"] != meta.get("title") and "adobe_title" not in ov:
+                    meta = dict(meta, adobe_title="")      # an edited title becomes the Adobe title too
+                meta = dict(meta, **ov)
+            if fm.get("titles") == "short" and meta.get("adobe_title"):
+                meta = dict(meta, title=meta["adobe_title"])
+            if kw_max and len(meta.get("keywords", [])) > kw_max:
+                meta = dict(meta, keywords=meta["keywords"][:kw_max])
+            base = base_name(info, meta, c, i + 1)
+            eps_cache = {}
 
-        def eps_for(trim, doc=doc, meta=meta, c=c, rp=rp, cache=eps_cache):
-            if trim not in cache:
-                d = doc
-                if trim:
-                    rp2 = params.RenderParams.from_dict(rp.to_dict())
-                    rp2.trim = True
-                    d, _, _ = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp2)
-                cache[trim] = (d, to_eps(d, meta, embed_xmp))
-            return cache[trim]
-        rec, prev = write_design(doc, info, meta, base, c, rp, eps_for, c["sig"])
-        write_files(doc, meta, base)
-        history.append(c["sig"])
-        made = 1
-        if split_icons and (info.get("kind") == "icons" or hasattr(mod, "singles")):
-            from .icons import single_icons
-            token = params.use(rp)
-            try:
-                singles = single_icons(info) if info.get("kind") == "icons" else mod.singles(info)
-            finally:
-                params.reset(token)
-            for k, (sdoc, sinfo) in enumerate(singles):
-                finish(sdoc, sinfo, rp)
-                sinfo["palette"] = info.get("palette", "")
-                smeta = metadata.build(sinfo, random.Random(c["seed"] + k))
-                if fm.get("titles") == "short" and smeta.get("adobe_title"):
-                    smeta = dict(smeta, title=smeta["adobe_title"])
-                if kw_max and len(smeta.get("keywords", [])) > kw_max:
-                    smeta = dict(smeta, keywords=smeta["keywords"][:kw_max])
-                sdata = {}
+            def eps_for(trim, doc=doc, meta=meta, c=c, rp=rp, cache=eps_cache):
+                if trim not in cache:
+                    d = doc
+                    if trim:
+                        rp2 = params.RenderParams.from_dict(rp.to_dict())
+                        rp2.trim = True
+                        d, _, _ = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp2)
+                    cache[trim] = (d, to_eps(d, meta, embed_xmp))
+                return cache[trim]
+            rec, prev = write_design(doc, info, meta, base, c, rp, eps_for, c["sig"])
+            write_files(doc, meta, base)
+            history.append(c["sig"])
+            made = 1
+            if split_icons and (info.get("kind") == "icons" or hasattr(mod, "singles")):
+                from .icons import single_icons
+                token = params.use(rp)
+                try:
+                    singles = single_icons(info) if info.get("kind") == "icons" else mod.singles(info)
+                finally:
+                    params.reset(token)
+                for k, (sdoc, sinfo) in enumerate(singles):
+                    finish(sdoc, sinfo, rp)
+                    sinfo["palette"] = info.get("palette", "")
+                    smeta = metadata.build(sinfo, random.Random(c["seed"] + k))
+                    if fm.get("titles") == "short" and smeta.get("adobe_title"):
+                        smeta = dict(smeta, title=smeta["adobe_title"])
+                    if kw_max and len(smeta.get("keywords", [])) > kw_max:
+                        smeta = dict(smeta, keywords=smeta["keywords"][:kw_max])
+                    sdata = {}
 
-                def s_eps(trim, d=sdoc, m=smeta, cache=sdata):
-                    if "e" not in cache:
-                        cache["e"] = (d, to_eps(d, m, embed_xmp))
-                    return cache["e"]
-                simg = render(sdoc, 240)
-                write_design(sdoc, sinfo, smeta, f"{base}-{k + 1}", c, rp, s_eps,
-                             (compliance.dhash(simg), compliance.color_sig(simg)))
-                write_files(sdoc, smeta, f"{base}-{k + 1}")
-                made += 1
-        if swatches and info.get("kind") == "pattern":
-            os.makedirs(extras_dir, exist_ok=True)
-            rp1 = params.RenderParams.from_dict(rp.to_dict())
-            rp1.repeats = 1
-            tdoc, tinfo, tmeta = make_one(mod, c["style"], c["seed"], min(c["W"], c["H"]), min(c["W"], c["H"]), c["mood"], c["season"], rp1)
-            with open(os.path.join(extras_dir, base + "-tile.svg"), "w", encoding="utf-8") as f:
-                f.write(to_svg(tdoc, tmeta))
-            with open(os.path.join(extras_dir, base + "-tile.eps"), "w", encoding="utf-8", newline="\n") as f:
-                f.write(to_eps(tdoc, tmeta, embed_xmp))
-            render(tdoc, 1200).save(os.path.join(extras_dir, base + "-tile.jpg"), quality=90)
-        status = ("OK" + (" (notes: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(n)}" for s, n in rec.get("notes", {}).items()) + ")"
-                          if rec.get("notes") else "")) if not rec["problems"] else "CHECK: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(p)}" for s, p in rec["problems"].items())
-        log(f"[{i + 1}/{len(cands)}] {base}  ({rec['shapes']} shapes{f', +{made - 1} single icons' if made > 1 else ''})  {status}",
-            preview=prev, meta=meta, done=i + 1, total=len(cands))
+                    def s_eps(trim, d=sdoc, m=smeta, cache=sdata):
+                        if "e" not in cache:
+                            cache["e"] = (d, to_eps(d, m, embed_xmp))
+                        return cache["e"]
+                    simg = render(sdoc, 240)
+                    write_design(sdoc, sinfo, smeta, f"{base}-{k + 1}", c, rp, s_eps,
+                                 (compliance.dhash(simg), compliance.color_sig(simg)))
+                    write_files(sdoc, smeta, f"{base}-{k + 1}")
+                    made += 1
+            if swatches and info.get("kind") == "pattern":
+                os.makedirs(extras_dir, exist_ok=True)
+                rp1 = params.RenderParams.from_dict(rp.to_dict())
+                rp1.repeats = 1
+                tdoc, tinfo, tmeta = make_one(mod, c["style"], c["seed"], min(c["W"], c["H"]), min(c["W"], c["H"]), c["mood"], c["season"], rp1)
+                with open(os.path.join(extras_dir, base + "-tile.svg"), "w", encoding="utf-8") as f:
+                    f.write(to_svg(tdoc, tmeta))
+                with open(os.path.join(extras_dir, base + "-tile.eps"), "w", encoding="utf-8", newline="\n") as f:
+                    f.write(to_eps(tdoc, tmeta, embed_xmp))
+                render(tdoc, 1200).save(os.path.join(extras_dir, base + "-tile.jpg"), quality=90)
+            status = ("OK" + (" (notes: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(n)}" for s, n in rec.get("notes", {}).items()) + ")"
+                              if rec.get("notes") else "")) if not rec["problems"] else "CHECK: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(p)}" for s, p in rec["problems"].items())
+            log(f"[{i + 1}/{len(cands)}] {base}  ({rec['shapes']} shapes{f', +{made - 1} single icons' if made > 1 else ''})  {status}",
+                preview=prev, meta=meta, done=i + 1, total=len(cands))
+        except Exception as e:           # skip a design whose files can't be made; the rest of the batch goes on
+            _design_failed(c.get('category'), c.get('style'), c.get('seed'), c.get('W'), c.get('H'), e, log)
+            continue
     made_at = datetime.datetime.now()
     for site in sites:
         fname, head, rows = S_.csv_for(site, records)
