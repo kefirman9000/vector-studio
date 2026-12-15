@@ -116,14 +116,11 @@ class UploadPanel(ttk.Frame):
         wrap.pack(fill="both", expand=True, pady=(2, 6))
 
     def _build_link_row(self):
-        """Pairing code for the Vector Studio Dreamstime extension, and what it's doing."""
-        from vsg import bridge
+        """A pointer to Upload › Dreamstime (the browser extension), and what it's doing."""
         row = ttk.Frame(self)
         row.pack(side="bottom", fill="x", pady=(0, 4))
-        ttk.Label(row, text="Dreamstime browser extension · pairing code:").pack(side="left")
-        code = bridge.token()
-        ttk.Label(row, text=code, font=("Consolas", 10, "bold")).pack(side="left", padx=6)
-        ttk.Button(row, text="Copy", command=lambda: (self.clipboard_clear(), self.clipboard_append(code))).pack(side="left")
+        ttk.Label(row, text="Dreamstime browser extension:").pack(side="left")
+        ttk.Button(row, text="Dreamstime tab ›", command=lambda: self.app._go_dreamstime()).pack(side="left", padx=6)
         self.link_bar = ttk.Progressbar(row, length=160, maximum=1000, mode="determinate")
         self.link_bar.pack(side="left", padx=(10, 0))
         self.link_state = ttk.Label(row, text="", style="Hint.TLabel")

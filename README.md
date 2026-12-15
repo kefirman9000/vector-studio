@@ -15,6 +15,21 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.82.0 (Dreamstime extension 1.3.0)
+- **It makes the designs, not just uploads them.** When "Fill my week" asks for more designs than you have unsent,
+  Vector Studio now makes the rest first (Create tab settings: size, mood, look, category mix, or the categories
+  picked in the extension; Dreamstime files always included), then uploads them all: JPGs, vectors, CSV, and the
+  extension submits. Before, it only sent designs you'd already made, so with none ready nothing happened.
+  Switch it off in the extension's "Choose what to upload" page or in Vector Studio's Dreamstime tab.
+- **New Upload › Dreamstime (extension) tab**, so everything for it is in one place:
+  1. Connection: is the link on, when the extension last connected, the pairing code, your Dreamstime login.
+  2. Your week: uploads left, ready to submit (as the extension last read them).
+  3. Designs: how many unsent Dreamstime designs are ready, the "make new ones" switch, and **Make Dreamstime
+     designs now** to build a stock ahead of time.
+  4. What it's doing: making → JPGs → Dreamstime takes them in → vectors → CSV, with a progress bar, the steps'
+     messages and Stop.
+  The old Upload page is now the **All sites** tab, unchanged.
+
 ## New in 1.81.0 (Dreamstime extension 1.2.0)
 - **One-click connect.** In the extension's popup press **Connect to Vector Studio**. Vector Studio pops up a window
   asking to allow it; click **Yes** and it's paired. No code to copy (typing the code still works, and now counts as

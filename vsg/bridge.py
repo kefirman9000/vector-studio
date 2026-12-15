@@ -10,7 +10,9 @@ Upload tab, and requests coming from a web page (an http/https Origin) are refus
   POST /dreamstime/fill     {"count": N, "filters": {...}}: send up to N unsent designs the proper way: every JPG,
                             then (once Dreamstime has taken the JPGs in) every EPS into additional/, then the CSV
   filters: categories [names] or null = all, batches [folder names] or null = all, order "newest" | "oldest" |
-           "mixed", singles true/false (single icons), seasonal "any" | "only" | "skip"
+           "mixed", singles true/false (single icons), seasonal "any" | "only" | "skip",
+           make true/false (default true): when there aren't N unsent designs, Vector Studio makes the rest first
+           (with its current Create settings, Dreamstime always ticked), then sends them
   GET  /dreamstime/job      progress of that
   POST /dreamstime/stop     stop the upload
   POST /dreamstime/report   the extension's view of the week (limit, left, submitted), shown in the Upload tab
@@ -41,7 +43,22 @@ PORT = 47823
 PORTS = range(47823, 47828)
 SITE = "dreamstime"
 _state = {"job": None, "report": None, "server": None, "out_root": lambda: "", "port": None, "pairs": {},
-          "start_error": ""}
+          "start_error": "", "maker": None, "seen": 0, "allow_make": lambda: True}
+
+
+def set_allow_make(fn):
+    """fn() -> bool: Vector Studio's own switch for letting the extension make new designs."""
+    _state["allow_make"] = fn
+
+
+def last_seen():
+    """When the extension last talked to Vector Studio with the right code (time.time(), 0 = never)."""
+    return _state["seen"]
+
+
+def set_maker(fn):
+    """fn(n, categories_or_None, progress, should_stop) -> (folder, records): makes n new designs with Dreamstime files."""
+    _state["maker"] = fn
 EXT_ORIGINS = ("moz-extension://", "chrome-extension://")
 _lock = threading.Lock()
 
@@ -176,9 +193,12 @@ def thumb(root, batch, base, size=220):
 class FillJob(threading.Thread):
     """Send N designs to Dreamstime, then the CSV once Dreamstime has taken the JPGs in."""
 
-    def __init__(self, picks, enc_only=False):
+    def __init__(self, picks, enc_only=False, make=0, filters=None):
         super().__init__(daemon=True, name="dreamstime-fill")
         self.picks = picks
+        self.make = make                 # how many new designs to make first
+        self.filters = filters or {}
+        self.made = 0
         self.enc_only = enc_only
         self.up = None
         self.watch = None
@@ -199,7 +219,44 @@ class FillJob(threading.Thread):
         if self.watch:
             self.watch.stop()
 
+    def _make_more(self):
+        """Make the designs that are missing, then add them to the picks."""
+        self.stage = "making"
+        cats = self.filters.get("categories")
+        self.note(f"Only {sum(1 for _, _, fs in self.picks if _is_main(fs))} unsent designs; making {self.make} new ones first"
+                  + (f" ({', '.join(cats)})" if cats else "") + ".")
+
+        def progress(msg="", **kw):
+            if kw.get("total") and kw.get("done") is not None and kw.get("candidate") is not None:
+                self.made = min(self.make, kw["done"])
+        try:
+            res = _state["maker"](self.make, cats, progress, lambda: self.stopped)
+        except Exception as e:
+            self.note(f"Couldn't make new designs: {e}")
+            return
+        folder = res[0] if isinstance(res, tuple) else None
+        if self.stopped or not folder:
+            return
+        self.made = self.make
+        have = {id(x[1]) for x in self.picks}
+        new = [x for x in unsent_designs(_state["out_root"](), None, {**self.filters, "batches": None})
+               if os.path.normpath(x[0]) == os.path.normpath(folder) and _is_main(x[2]) and id(x[1]) not in have]
+        new = new[:self.make]
+        if not new:
+            self.note("The new batch has no Dreamstime files (check the output folder in Vector Studio).")
+        self.picks = [x for x in self.picks if _is_main(x[2])] + new + [x for x in self.picks if not _is_main(x[2])]
+        self.note(f"Made {len(new)} new designs.")
+
     def run(self):
+        if self.make and _state["maker"]:
+            self._make_more()
+            if self.stopped:
+                self.stage = "stopped"
+                return
+        if not self.picks:
+            self.stage = "error"
+            self.note("Nothing to send.")
+            return
         files = [p for _, _, fs in self.picks for p in fs]
         self.up = uploader.Uploader(None, [SITE], self.enc_only, True, files_by_site={SITE: files})
         self.csv_stage = ""
@@ -251,7 +308,8 @@ class FillJob(threading.Thread):
 
     def status(self):
         """stage: starting, uploading (step: jpgs | intake | vectors), waiting_csv, csv_sent, error, stopped."""
-        s = {"stage": self.stage, "designs": sum(1 for _, _, fs in self.picks if _is_main(fs)), "started": self.started_at,
+        s = {"stage": self.stage, "designs": sum(1 for _, _, fs in self.picks if _is_main(fs)) + (self.make if self.stage == "making" else 0),
+             "make_total": self.make, "made": self.made, "started": self.started_at,
              "messages": self.messages[-12:], "csv": os.path.basename(self.csv_path)}
         if self.up:
             p = self.up.status()["sites"].get(SITE, {})
@@ -305,8 +363,9 @@ class Handler(BaseHTTPRequestHandler):
             self._send(403, {"error": "web pages can't use the Vector Studio link"})
             return False
         if not secrets.compare_digest(self.headers.get("X-VS-Code", ""), token()):
-            self._send(401, {"error": "wrong pairing code: copy it from Vector Studio's Upload tab"})
+            self._send(401, {"error": "wrong pairing code: copy it from Vector Studio's Upload › Dreamstime tab"})
             return False
+        _state["seen"] = time.time()
         return True
 
     def _body(self):
@@ -360,7 +419,7 @@ class Handler(BaseHTTPRequestHandler):
             login = uploader.load_logins().get(SITE) or {}
             self._send(200, {"app": "Vector Studio", "version": __version__,
                              "dreamstime_login": bool(login.get("username") and login.get("password")),
-                             "unsent": len(unsent_designs(_state["out_root"]())),
+                             "unsent": len(unsent_designs(_state["out_root"]())), "can_make": bool(_state["maker"] and _state["allow_make"]()),
                              "job": _state["job"].status() if _state["job"] else None})
         elif self.path == "/dreamstime/options":
             self._send(200, options(_state["out_root"]()))
@@ -415,13 +474,16 @@ class Handler(BaseHTTPRequestHandler):
                 if not count:
                     return self._send(200, {"started": False, "designs": 0, "message": "nothing to send"})
                 picks = unsent_designs(_state["out_root"](), count, filters)
-                if not picks:
+                have = sum(1 for _, _, fs in picks if _is_main(fs))
+                may_make = filters.get("make", True) is not False and _state["maker"] and _state["allow_make"]()
+                short = count - have if may_make else 0
+                if not picks and not short:
                     return self._send(200, {"started": False, "designs": 0,
                                             "message": "no unsent Dreamstime designs match your choices (or make a batch with Dreamstime ticked)"})
-                j = FillJob(picks, bool(_state.get("enc_only")))
+                j = FillJob(picks, bool(_state.get("enc_only")), make=short, filters=filters)
                 _state["job"] = j
                 j.start()
-            self._send(200, {"started": True, "designs": sum(1 for _, _, fs in picks if _is_main(fs))})
+            self._send(200, {"started": True, "designs": have + short, "making": short})
         elif self.path == "/dreamstime/stop":
             if _state["job"]:
                 _state["job"].stop()

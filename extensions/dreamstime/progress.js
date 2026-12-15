@@ -12,6 +12,9 @@
     }
     if (run.phase === "measure") return { step: 0, done: null, text: "Reading your week..." };
     if (!job || job.stage === "none" || job.stage === "starting") return { step: 0, done: null, text: "Starting..." };
+    if (job.stage === "making")
+      return { step: 0, done: job.make_total ? (job.made || 0) / job.make_total : null,
+        text: `Making new designs: ${job.made || 0} of ${job.make_total}` };
     if (job.stage === "uploading") {
       if (job.step === "intake") {
         const t = job.jpg_total || 0, left = job.intake_left ?? t;

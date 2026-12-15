@@ -18,7 +18,7 @@ const defaults = {
   autoWeekly: false,
   run: null,            // {mode: "fill"|"submit", phase, startedAt, submitted, designs, csvAt, target}
   // what to upload (the options page): categories/batches null = all
-  pick: { categories: null, batches: null, order: "newest", singles: true, seasonal: "any", maxPerRun: 0, reserve: 0 },
+  pick: { categories: null, batches: null, order: "newest", singles: true, seasonal: "any", maxPerRun: 0, reserve: 0, make: true },
   week: null,           // last numbers read on the page {limit, left, ready, unfinished, at}
   log: [],
   lastAutoWeek: ""
@@ -68,7 +68,7 @@ async function link(path, body) {
   const vs = await findVS();
   if (!vs.base) {
     throw new Error("Vector Studio isn't open (or its link is off). Start Vector Studio on this computer; " +
-      "its Upload tab shows a 'Dreamstime browser extension' line at the bottom saying whether the link is ready.");
+      "its Upload › Dreamstime tab says whether the link is on.");
   }
   if (!code) throw new Error("Not connected yet: press 'Connect to Vector Studio' in this extension's popup.");
   let r;
@@ -94,7 +94,7 @@ async function link(path, body) {
 async function pair() {
   const vs = await findVS();
   if (!vs.base) return { ok: false, error: "Vector Studio isn't open. Start it, then press Connect again." };
-  if (vs.hello.version === "older") return { ok: false, error: "This Vector Studio is too old for one-click connect: update it, or type the pairing code from its Upload tab." };
+  if (vs.hello.version === "older") return { ok: false, error: "This Vector Studio is too old for one-click connect: update it, or type the pairing code from its Upload › Dreamstime tab." };
   let r;
   try { r = await (await fetch(vs.base + "/pair", { method: "POST", cache: "no-store" })).json(); }
   catch (e) { return { ok: false, error: "Couldn't ask Vector Studio: " + e.message }; }
@@ -187,14 +187,17 @@ async function nextStep(week) {
       return { action: "submit" };
     }
     run.phase = "uploading"; run.designs = r.designs; await set({ run });
-    await log(`Vector Studio is sending ${r.designs} designs.`);
-    return { action: "wait", seconds: 600, message: `Vector Studio is sending ${r.designs} designs: JPGs, then vectors, then the CSV.` };
+    const making = r.making ? ` (making ${r.making} new ones first)` : "";
+    await log(`Vector Studio is sending ${r.designs} designs${making}.`);
+    return { action: "wait", seconds: 600, message: `Vector Studio is sending ${r.designs} designs${making}: JPGs, then vectors, then the CSV.` };
   }
 
   if (run.phase === "uploading" || run.phase === "waiting") {
     let j;
     try { j = await link("/dreamstime/job"); }
     catch (e) { return { action: "wait", seconds: 120, message: e.message + " (trying again)" }; }
+    if (j.stage === "making")
+      return { action: "wait", seconds: 600, message: `Vector Studio is making new designs (${j.made || 0} of ${j.make_total})...` };
     if (j.stage === "uploading" || j.stage === "starting")
       return { action: "wait", seconds: 600, message: "Vector Studio is uploading (JPGs, then vectors)..." };
     if (j.stage === "waiting_csv") {
@@ -232,7 +235,7 @@ async function nextStep(week) {
 
 function filtersOf(pick) {
   return { categories: pick.categories, batches: pick.batches, order: pick.order,
-    singles: pick.singles !== false, seasonal: pick.seasonal || "any" };
+    singles: pick.singles !== false, seasonal: pick.seasonal || "any", make: pick.make !== false };
 }
 
 async function thumb(f, b) {

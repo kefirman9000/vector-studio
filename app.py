@@ -7,6 +7,7 @@ a job queue, presets, per-site packages for Adobe Stock, Shutterstock, Vecteezy,
 """
 import datetime
 import os
+import time
 import queue
 import random
 import re
@@ -271,12 +272,35 @@ class App(SimpleMode, tk.Tk):
         try:
             from vsg import bridge
             bridge.start(lambda: self._out_cache, self.ui.get("upload_enc_only", False))
+            bridge.set_maker(self._link_make)
         except Exception:
             pass
+        self._link_s = None
         self.after(1000, self._poll_pairing)
 
+    def _link_make(self, n, cats, progress, should_stop):
+        """For the Dreamstime extension (runs on its thread): make n new designs with the Create settings,
+        Dreamstime always ticked, from the chosen categories or the saved category mix."""
+        s = self._link_s
+        if not s:
+            raise RuntimeError("Vector Studio's settings aren't ready yet; try again in a few seconds")
+        sites = list(dict.fromkeys(list(s["sites"]) + ["dreamstime"]))
+        mix = [c for c in (cats or []) if c in batch.CATEGORIES] or s.get("cat_mix")
+        os.makedirs(s["out"], exist_ok=True)
+        return batch.run_mixed(n, s["mood"], s["fmt"], s["out"], s["embed"], None, progress, should_stop, s["dedupe"],
+                               None, sites, params.RenderParams.from_dict(s["params"]), s.get("split_icons", True),
+                               s.get("swatches", False), s.get("formats"), s.get("mix_it_up", False), cats=mix,
+                               rand_size=s.get("rand_size", False))
+
     def _poll_pairing(self):
-        """The Dreamstime extension asked to connect: Allow / Deny (Allow hands it the pairing code)."""
+        """The Dreamstime extension asked to connect: Allow / Deny (Allow hands it the pairing code). Also keeps a
+        copy of the Create settings for designs the extension asks Vector Studio to make (read here, on the UI thread)."""
+        try:
+            if not getattr(self, "_link_s_at", 0) or time.time() - self._link_s_at > 5:
+                self._link_s = {**self.settings(), "cat_mix": self._cat_mix()}
+                self._link_s_at = time.time()
+        except Exception:
+            pass
         try:
             from vsg import bridge
             for rid, who in bridge.pair_requests():
@@ -1326,8 +1350,27 @@ class App(SimpleMode, tk.Tk):
         f = ttk.Frame(nb)
         nb.add(f, text="Upload")
         self.tab_upload = f
-        self.up_panel = UploadPanel(f, self)
+        sub = ttk.Notebook(f)            # All sites · Dreamstime (the browser extension)
+        sub.pack(fill="both", expand=True)
+        self.up_nb = sub
+        allf = ttk.Frame(sub)
+        sub.add(allf, text="All sites")
+        self.up_panel = UploadPanel(allf, self)
         self.up_panel.pack(fill="both", expand=True)
+        from dreamstime_ui import DreamstimePanel
+        dtf = ttk.Frame(sub)
+        sub.add(dtf, text="Dreamstime (extension)")
+        self.tab_dt = dtf
+        self.dt_panel = DreamstimePanel(dtf, self)
+        self.dt_panel.pack(fill="both", expand=True)
+
+    def _go_dreamstime(self):
+        """Upload › Dreamstime (extension)."""
+        try:
+            self.nb.select(self.tab_upload)
+        except Exception:
+            pass
+        self.up_nb.select(self.tab_dt)
 
     def _build_results(self, nb):
         f = ttk.Frame(nb, padding=8)

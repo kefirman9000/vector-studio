@@ -29,6 +29,7 @@ function readForm() {
     batches: chosen($("batches")),
     order: (document.querySelector("input[name=order]:checked") || {}).value || "newest",
     singles: $("singles").checked,
+    make: $("make").checked,
     seasonal: $("seasonal").value,
     maxPerRun: Math.max(0, parseInt($("maxPerRun").value, 10) || 0),
     reserve: Math.max(0, parseInt($("reserve").value, 10) || 0)
@@ -37,7 +38,7 @@ function readForm() {
 
 async function load() {
   const s = await send({ type: "status" });
-  pick = { categories: null, batches: null, order: "newest", singles: true, seasonal: "any", maxPerRun: 0, reserve: 0, ...(s.pick || {}) };
+  pick = { categories: null, batches: null, order: "newest", singles: true, seasonal: "any", maxPerRun: 0, reserve: 0, make: true, ...(s.pick || {}) };
   const o = await send({ type: "options" });
   if (!o || o.error) {
     $("summary").className = "warn";
@@ -48,6 +49,7 @@ async function load() {
   checklist($("batches"), o.batches.map((b) => ({ ...b, label: b.name + " (" + new Date(b.made * 1000).toLocaleDateString() + ")" })), pick.batches);
   (document.querySelector(`input[name=order][value=${pick.order}]`) || {}).checked = true;
   $("singles").checked = pick.singles !== false;
+  $("make").checked = pick.make !== false;
   $("seasonal").value = pick.seasonal || "any";
   $("maxPerRun").value = pick.maxPerRun || 0;
   $("reserve").value = pick.reserve || 0;
