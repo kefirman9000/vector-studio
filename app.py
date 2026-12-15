@@ -273,6 +273,29 @@ class App(SimpleMode, tk.Tk):
             bridge.start(lambda: self._out_cache, self.ui.get("upload_enc_only", False))
         except Exception:
             pass
+        self.after(1000, self._poll_pairing)
+
+    def _poll_pairing(self):
+        """The Dreamstime extension asked to connect: Allow / Deny (Allow hands it the pairing code)."""
+        try:
+            from vsg import bridge
+            for rid, who in bridge.pair_requests():
+                try:
+                    self.deiconify()
+                    self.lift()
+                    self.attributes("-topmost", True)
+                    self.after(400, lambda: self.attributes("-topmost", False))
+                except Exception:
+                    pass
+                ok = messagebox.askyesno(
+                    "Connect the Dreamstime extension?",
+                    "The Vector Studio for Dreamstime extension in your browser wants to connect to this app.\n\n"
+                    "Allow it to send your designs to Dreamstime and see your upload progress?\n\n"
+                    "Only say Yes if you just clicked 'Connect' in the extension.", parent=self)
+                bridge.answer_pair(rid, ok)
+        except Exception:
+            pass
+        self.after(1000, self._poll_pairing)
 
     # ================================================================ theme
     def _theme(self):

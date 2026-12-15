@@ -9,7 +9,8 @@
      4. the page presses Dreamstime's own "Submit completed" + Confirm, reloads, and repeats until the week is used
    "Submit ready now" starts at step 4. */
 
-const LINK = "http://127.0.0.1:47823";
+const PORTS = [47823, 47824, 47825, 47826, 47827];   // Vector Studio moves up if 47823 is taken
+let port = null;                                       // the one that answered last
 const UPLOAD_URL = "https://www.dreamstime.com/upload";
 
 const defaults = {
@@ -36,25 +37,79 @@ async function log(msg) {
   await set({ log: lg });
 }
 
+function timeout(ms) { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; }
+
+/* Finds Vector Studio: the last port that worked first, then the others. Returns the base URL or null, plus why. */
+async function findVS() {
+  const order = port ? [port, ...PORTS.filter((p) => p !== port)] : PORTS;
+  let sawOld = false;
+  for (const p of order) {
+    try {
+      const r = await fetch(`http://127.0.0.1:${p}/hello`, { cache: "no-store", signal: timeout(2500) });
+      if (r.ok) {
+        const j = await r.json().catch(() => ({}));
+        if (j.app === "Vector Studio") { port = p; return { base: `http://127.0.0.1:${p}`, hello: j }; }
+      } else if (r.status === 401) {
+        sawOld = true;       // Vector Studio 1.79-1.80: no /hello yet, but it's there
+        port = p; return { base: `http://127.0.0.1:${p}`, hello: { app: "Vector Studio", version: "older" } };
+      }
+    } catch (e) { /* nothing on this port */ }
+  }
+  return { base: null, old: sawOld };
+}
+
+async function permOk() {
+  try { return await browser.permissions.contains({ origins: ["http://127.0.0.1/*"] }) ||
+    await browser.permissions.contains({ origins: ["http://127.0.0.1:47823/*"] }); } catch (e) { return true; }
+}
+
 async function link(path, body) {
   const { code } = await get();
-  if (!code) throw new Error("Enter Vector Studio's pairing code (Upload tab) in this extension's popup.");
+  const vs = await findVS();
+  if (!vs.base) {
+    throw new Error("Vector Studio isn't open (or its link is off). Start Vector Studio on this computer; " +
+      "its Upload tab shows a 'Dreamstime browser extension' line at the bottom saying whether the link is ready.");
+  }
+  if (!code) throw new Error("Not connected yet: press 'Connect to Vector Studio' in this extension's popup.");
   let r;
   try {
-    r = await fetch(LINK + path, {
+    r = await fetch(vs.base + path, {
       method: body === undefined ? "GET" : "POST",
       headers: { "X-VS-Code": code, "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store"
     });
   } catch (e) {
-    throw new Error("Vector Studio isn't reachable. It needs Vector Studio 1.79 or newer running on this computer: " +
-      "its Upload tab shows a 'Dreamstime browser extension - pairing code' line at the bottom. No line there means " +
-      "an older Vector Studio; update it.");
+    port = null;
+    throw new Error((await permOk()) ? "Vector Studio stopped answering. Is it still open?"
+      : "Firefox is blocking the link: open the extension popup and press 'Allow access'.");
   }
   const j = await r.json().catch(() => ({}));
+  if (r.status === 401) throw new Error("The pairing code doesn't match this Vector Studio: press 'Connect to Vector Studio' in the popup again.");
   if (!r.ok && r.status !== 409) throw new Error(j.error || ("Vector Studio said " + r.status));
   return j;
+}
+
+/* One-click pairing: Vector Studio shows an Allow / Deny window; Allow hands back the code. */
+async function pair() {
+  const vs = await findVS();
+  if (!vs.base) return { ok: false, error: "Vector Studio isn't open. Start it, then press Connect again." };
+  if (vs.hello.version === "older") return { ok: false, error: "This Vector Studio is too old for one-click connect: update it, or type the pairing code from its Upload tab." };
+  let r;
+  try { r = await (await fetch(vs.base + "/pair", { method: "POST", cache: "no-store" })).json(); }
+  catch (e) { return { ok: false, error: "Couldn't ask Vector Studio: " + e.message }; }
+  if (!r.id) return { ok: false, error: r.error || "Vector Studio didn't answer the request." };
+  await log("Asked Vector Studio to connect: click Yes in its window.");
+  const end = Date.now() + 120000;
+  while (Date.now() < end) {
+    await new Promise((res) => setTimeout(res, 1000));
+    let a;
+    try { a = await (await fetch(`${vs.base}/pair?id=${r.id}`, { cache: "no-store" })).json(); } catch (e) { continue; }
+    if (a.state === "allowed" && a.code) { await set({ code: a.code }); await log("Connected to Vector Studio " + vs.hello.version + "."); return { ok: true }; }
+    if (a.state === "denied") return { ok: false, error: "Vector Studio said No." };
+    if (a.state === "unknown") return { ok: false, error: "Vector Studio was closed or restarted. Press Connect again." };
+  }
+  return { ok: false, error: "No answer in Vector Studio after 2 minutes. Press Connect again and click Yes there." };
 }
 
 // Dreamstime's week starts on Sunday.
@@ -182,7 +237,9 @@ function filtersOf(pick) {
 
 async function thumb(f, b) {
   const { code } = await get();
-  const r = await fetch(`${LINK}/thumb?f=${encodeURIComponent(f)}&b=${encodeURIComponent(b)}`, { headers: { "X-VS-Code": code } });
+  const vs = await findVS();
+  if (!vs.base) return null;
+  const r = await fetch(`${vs.base}/thumb?f=${encodeURIComponent(f)}&b=${encodeURIComponent(b)}`, { headers: { "X-VS-Code": code } });
   if (!r.ok) return null;
   const blob = await r.blob();
   return await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
@@ -205,6 +262,7 @@ browser.runtime.onMessage.addListener(async (m) => {
       return { ...s, vs, vsError: err };
     }
     case "saveSettings": await set(m.settings); return { ok: true };
+    case "pair": return pair();
     case "openOptions": await browser.runtime.openOptionsPage(); return { ok: true };
     case "job": try { return await link("/dreamstime/job"); } catch (e) { return { stage: "none", error: e.message }; }
     case "options": try { return await link("/dreamstime/options"); } catch (e) { return { error: e.message }; }

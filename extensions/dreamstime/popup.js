@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const send = (m) => browser.runtime.sendMessage(m);
 
-const ORIGINS = ["https://*.dreamstime.com/*", "http://127.0.0.1:47823/*"];
+const ORIGINS = ["https://*.dreamstime.com/*", "http://127.0.0.1/*"];
 async function checkPerm() {
   const ok = await browser.permissions.contains({ origins: ORIGINS });
   $("perm").style.display = ok ? "none" : "block";
@@ -15,6 +15,8 @@ checkPerm();
 async function refresh() {
   const s = await send({ type: "status" });
   if (document.activeElement !== $("code")) $("code").value = s.code || "";
+  $("connect").textContent = s.vs ? "Connected \u2713 (connect again)" : "Connect to Vector Studio";
+  $("connect").classList.toggle("go", !s.vs);
   $("auto").checked = !!s.autoWeekly;
   const vs = $("vs");
   if (s.vs) {
@@ -40,6 +42,22 @@ async function refresh() {
   $("log").textContent = (s.log || []).slice(-25).join("\n");
   $("log").scrollTop = 1e6;
 }
+
+$("connect").onclick = async () => {
+  $("connect").disabled = true;
+  $("pairmsg").className = "";
+  $("pairmsg").textContent = "Click Yes in the Vector Studio window...";
+  const r = await send({ type: "pair" });
+  $("connect").disabled = false;
+  $("pairmsg").className = r.ok ? "ok" : "warn";
+  $("pairmsg").textContent = r.ok ? "Connected." : r.error;
+  refresh();
+};
+// a typed or pasted code counts straight away (no Save needed)
+$("code").addEventListener("input", async () => {
+  const v = $("code").value.trim().toUpperCase();
+  if (/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(v)) { await send({ type: "saveSettings", settings: { code: v } }); refresh(); }
+});
 
 $("save").onclick = async () => {
   await send({ type: "saveSettings", settings: { code: $("code").value.trim().toUpperCase(), autoWeekly: $("auto").checked } });

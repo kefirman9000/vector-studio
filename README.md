@@ -15,6 +15,20 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.81.0 (Dreamstime extension 1.2.0)
+- **One-click connect.** In the extension's popup press **Connect to Vector Studio**. Vector Studio pops up a window
+  asking to allow it; click **Yes** and it's paired. No code to copy (typing the code still works, and now counts as
+  soon as it's pasted; no Save needed).
+- **Connects more reliably:**
+  - If something else on your PC already uses the link's port (47823), Vector Studio takes the next free one
+    (up to 47827) and the extension finds it by itself.
+  - It works even before you've pressed Firefox's "Allow access" (Vector Studio now answers the browser's
+    pre-check for extension pages; web pages are still refused).
+  - A second Vector Studio window no longer leaves the link off without saying why.
+- **Clear messages** instead of one "isn't reachable" for everything: Vector Studio isn't open · not connected yet
+  · the pairing code doesn't match · Firefox is blocking it (press Allow access). The Upload tab's bottom line
+  also says why the link is off, if it is.
+
 ## New in 1.80.0
 - **Choose what goes to Dreamstime.** The extension has a settings page ("Choose what to upload" in its popup or
   on the Dreamstime panel): pick categories and batches, newest / oldest / mixed (takes turns between styles),

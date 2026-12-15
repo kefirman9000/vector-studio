@@ -135,7 +135,7 @@ class UploadPanel(ttk.Frame):
         if not self.winfo_exists():
             return
         if not bridge.running():
-            txt = "link off (another Vector Studio may be open)"
+            txt = "link off: " + (bridge.start_error() or "not started")
         else:
             bits = []
             rep = bridge.last_report()
@@ -163,7 +163,9 @@ class UploadPanel(ttk.Frame):
                     frac = 1.0 if st["stage"] == "csv_sent" else None
                 bits.append(f"extension job ({st['designs']} designs): {what}")
             self.link_bar.configure(value=int(1000 * frac) if frac is not None else 0)
-            txt = " · ".join(bits) or "ready (waiting for the extension)"
+            if bridge.port() and bridge.port() != bridge.PORT:
+                bits.append(f"on port {bridge.port()}")
+            txt = " · ".join(bits) or "ready (waiting for the extension; press Connect in its popup)"
         self.link_state.configure(text=txt)
         self.after(1500, self._poll_link)
 

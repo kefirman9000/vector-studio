@@ -14,6 +14,15 @@ Upload tab, and requests coming from a web page (an http/https Origin) are refus
   GET  /dreamstime/job      progress of that
   POST /dreamstime/stop     stop the upload
   POST /dreamstime/report   the extension's view of the week (limit, left, submitted), shown in the Upload tab
+
+Without the code (extension origins only, never web pages):
+  GET  /hello               "Vector Studio is here" + version, so the extension can tell "not open" from "wrong code"
+  POST /pair                ask to connect: Vector Studio shows an Allow / Deny window
+  GET  /pair?id=            pending | allowed (with the code) | denied
+
+The port is 47823; if something else already holds it, the next free one up to 47827 is used (the extension tries
+them all). Browser pre-checks (CORS OPTIONS) from extension pages are answered, so the link works even before
+Firefox's "Allow access" has been clicked.
 """
 import json
 import os
@@ -29,8 +38,11 @@ from . import uploader
 from . import sites as SITES
 
 PORT = 47823
+PORTS = range(47823, 47828)
 SITE = "dreamstime"
-_state = {"job": None, "report": None, "server": None, "out_root": lambda: ""}
+_state = {"job": None, "report": None, "server": None, "out_root": lambda: "", "port": None, "pairs": {},
+          "start_error": ""}
+EXT_ORIGINS = ("moz-extension://", "chrome-extension://")
 _lock = threading.Lock()
 
 
@@ -265,9 +277,22 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def _origin(self):
+        return (self.headers.get("Origin") or "").lower()
+
+    def _cors(self):
+        o = self.headers.get("Origin") or ""
+        if o.lower().startswith(EXT_ORIGINS):
+            self.send_header("Access-Control-Allow-Origin", o)
+            self.send_header("Access-Control-Allow-Headers", "X-VS-Code, Content-Type")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Max-Age", "600")
+            self.send_header("Vary", "Origin")
+
     def _send(self, code, obj):
         body = json.dumps(obj).encode()
         self.send_response(code)
+        self._cors()
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
@@ -291,10 +316,46 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, OSError):
             return {}
 
+    def do_OPTIONS(self):
+        """The browser's pre-check for the X-VS-Code header: answered for extension pages only."""
+        if not self._origin().startswith(EXT_ORIGINS):
+            self.send_response(403)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.send_response(204)
+        self._cors()
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _open_call(self):
+        """/hello and /pair need no code, so only the extension (or a local tool with no Origin) may use them."""
+        o = self._origin()
+        if o and not o.startswith(EXT_ORIGINS):
+            self._send(403, {"error": "web pages can't use the Vector Studio link"})
+            return False
+        return True
+
     def do_GET(self):
+        from .version import __version__
+        if self.path == "/hello":
+            if self._open_call():
+                self._send(200, {"app": "Vector Studio", "version": __version__, "port": _state["port"]})
+            return
+        if self.path.startswith("/pair?"):
+            if self._open_call():
+                rid = (parse_qs(urlparse(self.path).query).get("id") or [""])[0]
+                p = _state["pairs"].get(rid)
+                if not p:
+                    return self._send(404, {"state": "unknown"})
+                out = {"state": p["state"]}
+                if p["state"] == "allowed":
+                    out["code"] = token()
+                    _state["pairs"].pop(rid, None)      # handed over once
+                self._send(200, out)
+            return
         if not self._allowed():
             return
-        from .version import __version__
         if self.path == "/status":
             login = uploader.load_logins().get(SITE) or {}
             self._send(200, {"app": "Vector Studio", "version": __version__,
@@ -309,6 +370,7 @@ class Handler(BaseHTTPRequestHandler):
             if not data:
                 return self._send(404, {"error": "no preview"})
             self.send_response(200)
+            self._cors()
             self.send_header("Content-Type", "image/jpeg")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "max-age=3600")
@@ -320,6 +382,19 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, {"error": "unknown"})
 
     def do_POST(self):
+        if self.path == "/pair":
+            if not self._open_call():
+                return
+            with _lock:
+                now = time.time()
+                for k in [k for k, v in _state["pairs"].items() if now - v["at"] > 300]:
+                    _state["pairs"].pop(k, None)
+                if sum(1 for v in _state["pairs"].values() if v["state"] == "pending") >= 3:
+                    return self._send(429, {"error": "already asking: answer the window in Vector Studio"})
+                rid = secrets.token_hex(8)
+                _state["pairs"][rid] = {"state": "pending", "at": now, "shown": False,
+                                        "who": (self.headers.get("Origin") or "a browser extension")}
+            return self._send(200, {"id": rid, "state": "pending"})
         if not self._allowed():
             return
         data = self._body()
@@ -360,16 +435,37 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, {"error": "unknown"})
 
 
+def _other_vector_studio(port):
+    """True if a Vector Studio link already answers on that port (then this copy shouldn't take another one)."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/hello", timeout=1.5) as r:
+            return json.loads(r.read() or b"{}").get("app") == "Vector Studio"
+    except Exception:
+        return False
+
+
 def start(out_root=lambda: "", enc_only=False):
-    """Start the link once (quietly does nothing if another Vector Studio already has the port)."""
+    """Start the link once. If the usual port is taken by something else, the next free one is used; if another
+    Vector Studio already runs the link, this copy leaves it to that one."""
     if _state["server"]:
         return True
     _state["out_root"] = out_root
     _state["enc_only"] = enc_only
-    try:
-        srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    except OSError:
+    srv = None
+    for port in PORTS:
+        try:
+            srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+            _state["port"] = port
+            break
+        except OSError:
+            if _other_vector_studio(port):
+                _state["start_error"] = "another Vector Studio window already runs the link"
+                return False
+    if not srv:
+        _state["start_error"] = f"ports {PORTS[0]}-{PORTS[-1]} are all taken by other programs"
         return False
+    _state["start_error"] = ""
     srv.daemon_threads = True
     _state["server"] = srv
     threading.Thread(target=srv.serve_forever, daemon=True, name="browser-link").start()
@@ -378,6 +474,33 @@ def start(out_root=lambda: "", enc_only=False):
 
 def running():
     return bool(_state["server"])
+
+
+def port():
+    return _state["port"]
+
+
+def start_error():
+    return _state["start_error"]
+
+
+def pair_requests():
+    """Connection requests not yet shown to the user (each is returned once)."""
+    out = []
+    with _lock:
+        for rid, p in _state["pairs"].items():
+            if p["state"] == "pending" and not p["shown"]:
+                p["shown"] = True
+                out.append((rid, p["who"]))
+    return out
+
+
+def answer_pair(rid, allow):
+    with _lock:
+        p = _state["pairs"].get(rid)
+        if p and p["state"] == "pending":
+            p["state"] = "allowed" if allow else "denied"
+            p["at"] = time.time()
 
 
 def last_report():
