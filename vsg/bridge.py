@@ -61,6 +61,11 @@ def set_allow_make(fn):
     _state["allow_make"] = fn
 
 
+def ext_version():
+    """The extension version that last connected ('' = none yet; 'older than 1.4' = it doesn't say)."""
+    return _state.get("ext_version", "")
+
+
 def last_seen():
     """When the extension last talked to Vector Studio with the right code (time.time(), 0 = never)."""
     return _state["seen"]
@@ -354,7 +359,7 @@ class Handler(BaseHTTPRequestHandler):
         o = self.headers.get("Origin") or ""
         if o.lower().startswith(EXT_ORIGINS):
             self.send_header("Access-Control-Allow-Origin", o)
-            self.send_header("Access-Control-Allow-Headers", "X-VS-Code, Content-Type")
+            self.send_header("Access-Control-Allow-Headers", "X-VS-Code, X-VS-Ext, Content-Type")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Max-Age", "600")
             self.send_header("Vary", "Origin")
@@ -378,6 +383,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(401, {"error": "wrong pairing code: copy it from Vector Studio's Upload › Dreamstime tab"})
             return False
         _state["seen"] = time.time()
+        _state["ext_version"] = self.headers.get("X-VS-Ext") or _state.get("ext_version") or "older than 1.4"
         return True
 
     def _body(self):

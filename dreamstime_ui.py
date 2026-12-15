@@ -67,7 +67,7 @@ class DreamstimePanel(ttk.Frame):
         ttk.Button(c, text="Copy", command=lambda: (self.clipboard_clear(), self.clipboard_append(code))).grid(row=2, column=2)
         b = ttk.Frame(c)
         b.grid(row=3, column=0, columnspan=4, sticky="w", pady=(6, 0))
-        ttk.Button(b, text="Get the extension (latest release)", command=lambda: webbrowser.open(RELEASES)).pack(side="left")
+        ttk.Button(b, text="Update / install the extension…", command=self._build_installer).pack(side="left")
         ttk.Button(b, text="Open Dreamstime's Upload page", command=lambda: webbrowser.open(DT_UPLOAD)).pack(side="left", padx=6)
         ttk.Button(b, text="Dreamstime login (FTP)…", command=self._logins).pack(side="left")
         self.l_login = ttk.Label(b, text="", style="Hint.TLabel")
@@ -133,6 +133,44 @@ class DreamstimePanel(ttk.Frame):
         except Exception:
             pass
 
+    def _build_installer(self):
+        """Build the extension installer from this copy of Vector Studio (always the newest extension it has) and
+        open it: double-click Install.bat."""
+        import os
+        import sys
+        import zipfile
+        here = os.path.dirname(os.path.abspath(__file__))
+        if not os.path.isdir(os.path.join(here, "extensions", "dreamstime")):
+            webbrowser.open(RELEASES)          # the .exe doesn't carry the extension's files
+            return
+        try:
+            sys.path.insert(0, os.path.join(here, "extensions"))
+            import make_installer
+            out = os.path.join(getattr(self.app, "_out_cache", "") or os.path.expanduser("~"), "dreamstime_extension")
+            z = make_installer.build(out)
+            with zipfile.ZipFile(z) as zf:
+                zf.extractall(out)
+            folder = os.path.join(out, make_installer.TOP)
+            if sys.platform.startswith("win"):
+                os.startfile(folder)
+            messagebox.showinfo("Dreamstime extension",
+                                f"The installer for extension {self._newest_ext()} is ready:\n{folder}\n\n"
+                                "Double-click Install.bat and pick the same option as last time. Your settings and "
+                                "pairing are kept.", parent=self)
+        except Exception as e:
+            messagebox.showerror("Dreamstime extension", f"Couldn't build the installer: {e}", parent=self)
+
+    @staticmethod
+    def _newest_ext():
+        import json
+        import os
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "extensions", "dreamstime",
+                                   "manifest.json"), encoding="utf-8") as fh:
+                return json.load(fh)["version"]
+        except (OSError, ValueError, KeyError):
+            return ""
+
     def _logins(self):
         try:
             self.app._go_logins()
@@ -192,8 +230,12 @@ class DreamstimePanel(ttk.Frame):
         else:
             self.l_link.configure(text="✗ Link is off: " + (bridge.start_error() or "not started"), foreground="#d9534f")
         seen = bridge.last_seen()
-        self.l_ext.configure(text=("Extension connected · last heard from " + _ago(seen)) if seen else
-                             "The extension hasn't connected since Vector Studio started.")
+        ev, newest = bridge.ext_version(), self._newest_ext()
+        old = bool(seen and newest and ev != newest)
+        self.l_ext.configure(text=(f"Extension {ev} connected · last heard from {_ago(seen)}" +
+                                   (f" · update it to {newest}: press 'Update / install the extension'" if old else ""))
+                             if seen else "The extension hasn't connected since Vector Studio started.",
+                             foreground="#d9534f" if old else "")
         login = uploader.load_logins().get("dreamstime") or {}
         ok = bool(login.get("username") and login.get("password"))
         self.l_login.configure(text="login saved ✓" if ok else "no Dreamstime login yet: uploads can't start without it",

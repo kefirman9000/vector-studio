@@ -4,7 +4,7 @@
 
    A run ("Fill my week"):
      1. the upload page reports the week: limit, left, ready-to-submit, unfinished
-     2. Vector Studio is asked to send (left - ready - unfinished) unsent designs by FTP, then the CSV
+     2. Vector Studio is asked for (left - kept free) designs: unsent ones, plus new ones it makes; FTP, then the CSV
      3. the page reloads every 2 minutes until Vector Studio says the CSV went in (+ a minute for Dreamstime to apply it)
      4. the page presses Dreamstime's own "Submit completed" + Confirm, reloads, and repeats until the week is used
    "Submit ready now" starts at step 4. */
@@ -75,7 +75,7 @@ async function link(path, body) {
   try {
     r = await fetch(vs.base + path, {
       method: body === undefined ? "GET" : "POST",
-      headers: { "X-VS-Code": code, "Content-Type": "application/json" },
+      headers: { "X-VS-Code": code, "X-VS-Ext": browser.runtime.getManifest().version, "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store"
     });
@@ -173,13 +173,13 @@ async function nextStep(week) {
       await endRun();
       return { action: "done", message: "Couldn't read your weekly limit on this page. Open Upload > Unfinished and try again." };
     }
-    // unfinished files (ready ones included) already wait on Dreamstime, so only the rest of the week is uploaded
-    const waiting = Math.max(week.ready || 0, week.unfinished || 0);
+    // Fill the whole week with new Vector Studio designs. Files already sitting in Dreamstime's Unfinished section
+    // (often your own untitled images) aren't counted: only submitting uses up the week, not uploading.
     const pick = { ...defaults.pick, ...(s.pick || {}) };
-    let need = Math.max(0, week.left - waiting - (Number(pick.reserve) || 0));
+    let need = Math.max(0, week.left - (Number(pick.reserve) || 0));
     if (Number(pick.maxPerRun) > 0) need = Math.min(need, Number(pick.maxPerRun));
-    await log(`Week: ${week.left} of ${week.limit ?? "?"} left, ${week.ready || 0} ready, ${week.unfinished || 0} unfinished` +
-      (pick.reserve ? `, ${pick.reserve} kept free` : "") + ` -> asking Vector Studio for ${need}.`);
+    await log(`Week: ${week.left} of ${week.limit ?? "?"} left` + (pick.reserve ? `, ${pick.reserve} kept free` : "") +
+      ` -> asking Vector Studio for ${need} new designs (files already in Unfinished are left alone).`);
     if (need === 0) {
       run.phase = "submit"; await set({ run });
       return { action: "submit" };
