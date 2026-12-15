@@ -48,7 +48,9 @@ async function link(path, body) {
       cache: "no-store"
     });
   } catch (e) {
-    throw new Error("Vector Studio isn't reachable. Open Vector Studio on this computer.");
+    throw new Error("Vector Studio isn't reachable. It needs Vector Studio 1.79 or newer running on this computer: " +
+      "its Upload tab shows a 'Dreamstime browser extension - pairing code' line at the bottom. No line there means " +
+      "an older Vector Studio; update it.");
   }
   const j = await r.json().catch(() => ({}));
   if (!r.ok && r.status !== 409) throw new Error(j.error || ("Vector Studio said " + r.status));
