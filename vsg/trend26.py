@@ -579,38 +579,88 @@ NEURO_SCHEMES = [
 ]
 
 
-def _brain(doc, rng, cx, cy, rx, ry, hot, cool, bg):
-    """A stylized glowing brain: a bumpy blob, then meandering folds in blue with hot orange and pale edges."""
-    AF._halo(doc, "Brain", cx, cy, rx * 1.5, hot, bg, 0.35, 7)
-    outline = [(cx + rx * (1 + 0.06 * math.sin(i * 1.7)) * math.cos(i * math.tau / 28),
-                cy + ry * (1 + 0.06 * math.sin(i * 2.3)) * math.sin(i * math.tau / 28) * (0.85 if math.sin(i * math.tau / 28) > 0 else 1))
-               for i in range(28)]
-    doc.add("Brain", Shape(smooth_closed(outline, 1.0), fill=mix(hot, cool, 0.35)))
-    doc.add("Brain", Shape(smooth_closed([(cx + (x - cx) * 0.8, cy + (y - cy) * 0.7 - ry * 0.12) for x, y in outline], 1.0), fill=mix(hot, "#FFFFFF", 0.15)))
-    rows = count(9, 5, 16)
-    w = ry * 1.6 / rows * 0.34
-    for k in range(rows):                                      # wavy folds stacked top to bottom, each its own rhythm
-        t = (k + 0.5) / rows
-        yk = cy - ry * 0.78 + ry * 1.5 * t
-        half = rx * 0.88 * math.sqrt(max(0.0, 1 - ((yk - cy) / (ry * 0.95)) ** 2))
-        if half < rx * 0.15:
+BRAIN_OUTLINE = [(0.42, 0.05), (0.5, -0.07), (0.48, -0.21), (0.39, -0.32), (0.25, -0.40), (0.07, -0.44), (-0.11, -0.42),
+                 (-0.27, -0.36), (-0.40, -0.25), (-0.48, -0.11), (-0.49, 0.03), (-0.44, 0.13), (-0.31, 0.12), (-0.19, 0.16),
+                 (-0.07, 0.23), (0.09, 0.25), (0.22, 0.21), (0.30, 0.13), (0.36, 0.07)]
+
+
+def _brain(doc, rng, cx, cy, size, hot, cool, bg, flip=False):
+    """A stylized glowing brain in side view, facing right (left when flip): cerebrum with the lateral and central
+    fissures and grooves curling in from the edge, cerebellum and brainstem below. size: its width."""
+    sx = -1 if flip else 1
+
+    def P(x, y):
+        return (cx + sx * x * size, cy + y * size)
+    w = size * 0.02
+    AF._halo(doc, "Brain", cx, cy - size * 0.05, size * 0.75, hot, bg, 0.3, 7)
+    # brainstem and cerebellum behind the cerebrum
+    doc.add("Brain", Shape(smooth_closed([P(-0.17, 0.15), P(-0.07, 0.16), P(-0.09, 0.42), P(-0.16, 0.42)], 0.6), fill=shade(cool, 0.1)))
+    cb = [P(-0.33 + 0.17 * math.cos(t * math.tau / 16), 0.2 + 0.1 * math.sin(t * math.tau / 16) * (0.6 if math.sin(t * math.tau / 16) < 0 else 1))
+          for t in range(16)]
+    doc.add("Brain", Shape(smooth_closed(cb, 1.0), fill=mix(hot, cool, 0.45)))
+    for k in range(4):                                         # cerebellum folds
+        y = 0.17 + 0.045 * k
+        doc.add("Brain", Shape(smooth_open([P(-0.46 + 0.02 * k, y), P(-0.33, y + 0.025), P(-0.2 - 0.02 * k, y)]), stroke=cool, width=w * 0.8))
+    # the cerebrum: a bumpy outline (the gyri show at the edge), then soft lighter layers toward the top
+    dense = _catmull(BRAIN_OUTLINE, 8, closed=True)
+    bumps = 24
+    bumpy = []
+    for k, (x, y) in enumerate(dense):                         # rounded lobes all round, not a saw edge
+        L = math.hypot(x, y + 0.08) or 1
+        r = 0.013 * abs(math.sin(math.pi * bumps * k / len(dense))) - 0.006
+        bumpy.append((x + x / L * r, y + (y + 0.08) / L * r))
+    out = [P(x, y) for x, y in bumpy]
+    doc.add("Brain", Shape(smooth_closed(out, 0.5), fill=hot))
+    doc.add("Brain", Shape(smooth_closed([P(x * 0.86 + 0.01, y * 0.78 - 0.07) for x, y in BRAIN_OUTLINE], 0.9), fill=mix(hot, "#FFFFFF", 0.15)))
+    doc.add("Brain", Shape(smooth_closed([P(x * 0.6 + 0.03, y * 0.5 - 0.17) for x, y in BRAIN_OUTLINE], 0.9), fill=mix(hot, "#FFFFFF", 0.28)))
+
+    def inside(x, y, k=0.9):
+        """Is (x, y) inside the outline shrunk by k? (ray casting on the plain outline)"""
+        x, y = x / k, (y + 0.08) / k - 0.08
+        c = False
+        for (ax, ay), (bx, by) in zip(BRAIN_OUTLINE, BRAIN_OUTLINE[1:] + BRAIN_OUTLINE[:1]):
+            if (ay > y) != (by > y) and x < ax + (bx - ax) * (y - ay) / (by - ay):
+                c = not c
+        return c
+    taken = []                                                 # every groove point so far: grooves never touch
+
+    def free(x, y, gap):
+        return all((x - a) ** 2 + (y - b) ** 2 > gap * gap for a, b in taken)
+
+    def draw(pts, width):
+        shown = [P(x, y) for x, y in pts]
+        doc.add("Folds", Shape(smooth_open(shown), stroke=cool, width=width))
+        if len(shown) >= 4:                                    # a pale glint along the ridge beside it
+            doc.add("Folds", Shape(smooth_open([(x + sx * width * 0.9, y - width) for x, y in shown[1:-1]]),
+                                   stroke=mix(hot, "#FFFFFF", 0.55), width=width * 0.35))
+    # the two main fissures first
+    for pts, wid in (([(0.31, 0.08), (0.18, 0.04), (0.04, 0.03), (-0.1, 0.0), (-0.2, -0.06)], 1.5),
+                     ([(0.02, -0.42), (-0.03, -0.31), (0.03, -0.2), (-0.02, -0.09), (0.02, -0.01)], 1.4)):
+        dense_f = _catmull(pts, 4)
+        draw(pts, w * wid)
+        taken.extend(dense_f)
+    # then winding grooves grown one step at a time, curling and switching direction like real folds
+    step, gap = 0.017, 0.037
+    for _ in range(2500):
+        x, y = rng.uniform(-0.46, 0.48), rng.uniform(-0.42, 0.22)
+        if not inside(x, y, 0.93) or not free(x, y, gap * 1.15):
             continue
-        f, ph, amp = rng.uniform(5, 9), rng.uniform(0, math.tau), ry * 1.5 / rows * 0.32
-        n = 40
-        pts = [(cx - half + 2 * half * q / n, yk + amp * math.sin(f * math.pi * q / n + ph) + amp * 0.5 * math.sin(2.3 * f * math.pi * q / n))
-               for q in range(n + 1)]
-        # break each row into a few folds with gaps, like separate gyri
-        cuts = sorted(rng.sample(range(6, n - 5), 2))
-        for a, b in ((0, cuts[0] - 1), (cuts[0] + 1, cuts[1] - 1), (cuts[1] + 1, n)):
-            seg = pts[a:b + 1]
-            if len(seg) < 3:
-                continue
-            doc.add("Folds", Shape(smooth_open([(x, y + w * 0.7) for x, y in seg]), stroke=cool, width=w * 1.5))
-            doc.add("Folds", Shape(smooth_open(seg), stroke=hot, width=w))
-            if len(seg) >= 6:                                  # a pale edge on folds long enough to carry one
-                doc.add("Folds", Shape(smooth_open([(x, y - w * 0.3) for x, y in seg[2:-2]]), stroke=mix(hot, "#FFFFFF", 0.65), width=w * 0.35))
-    doc.add("Folds", Shape(smooth_open([(cx + rx * 0.1 * math.sin(q), cy - ry * 0.9 + ry * 1.6 * q / 8) for q in range(9)]),
-                           stroke=cool, width=w * 0.8))
+        a = rng.uniform(0, math.tau)
+        turn = rng.choice([-1, 1]) * rng.uniform(0.3, 0.6)
+        flip_at = rng.randint(3, 6)
+        pts = [(x, y)]
+        for k in range(rng.randint(8, 24)):
+            if k and k % flip_at == 0:
+                turn = -turn                                   # switch the curl: winding, maze-like folds
+            a += turn
+            nx, ny = pts[-1][0] + step * math.cos(a), pts[-1][1] + step * math.sin(a)
+            if not inside(nx, ny, 0.9) or not free(nx, ny, gap):
+                break
+            pts.append((nx, ny))
+        if len(pts) >= 4:
+            draw(pts, w * rng.uniform(1.0, 1.3))
+            taken.extend(pts)
+    doc.add("Folds", Shape(smooth_closed(out, 0.5), stroke=shade(hot, -0.25), width=w * 0.8))
 
 
 def _sparkle(doc, x, y, r, col, core):
@@ -696,11 +746,11 @@ def neuro_wearables(rng, W, H, pal):
     for wmul, t in ((14, 0.12), (7, 0.25), (3, 0.5)):
         doc.add("Head", Shape(path, stroke=mix(bg, glow, t), width=lw * wmul))
     doc.add("Head", Shape(path, fill=head))
-    _brain(doc, rng, hx + (-0.02 if not flip else 0.02) * hs, hy - 0.22 * hs, 0.27 * hs, 0.16 * hs, hot, cool, head)
+    _brain(doc, rng, hx, hy - 0.2 * hs, 0.47 * hs, hot, cool, head, flip)
     doc.add("Outline", Shape(path, stroke=mix(glow, "#FFFFFF", 0.2), width=lw * 1.2))     # last, so the brain glow never hides it
     # floating wearables around the head, never over the face
     kinds = rng.sample(["watch", "ring", "glasses", "headband", "earbud"], rng.randint(3, 5))
-    taken = []
+    taken = [(hx, hy - 0.2 * hs, 0.3 * hs)]                    # the brain: no sparkle lands on it
     side = 0.5 - min(0.42, hs * 0.55 / W)                       # the gadgets sit just outside the head on each side
     spots = {"headband": (side, 0.28), "glasses": (1 - side, 0.3), "watch": (side + 0.02, 0.74), "ring": (1 - side, 0.72), "earbud": (0.42, 0.62)}
     for k in kinds:
@@ -709,6 +759,9 @@ def neuro_wearables(rng, W, H, pal):
             sx = 1 - sx
         size = m * {"headband": 0.3, "glasses": 0.2, "watch": 0.24, "ring": 0.18, "earbud": 0.14}[k] * rng.uniform(0.9, 1.1)
         x, y = W * sx + rng.uniform(-0.03, 0.03) * W, H * sy + rng.uniform(-0.04, 0.04) * H
+        bx, by, br = taken[0]                                  # keep clear of the brain: slide out sideways
+        while math.hypot(x - bx, y - by) < br + size * 0.7 and 0 < x < W:
+            x += size * 0.1 * (1 if x >= bx else -1)
         x = min(max(x, size * 0.75), W - size * 0.75)          # whole gadget inside the frame
         y = min(max(y, size * 0.8), H - size * 0.8)
         if blocked(x, y, W, H):
