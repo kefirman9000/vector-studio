@@ -15,6 +15,22 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.76.0
+- **Six year lettering styles**, all drawn by the app with no font files: techno (chamfered, sometimes a slashed
+  zero), seven-segment display, dot matrix, pixel blocks, neon tube (hollow double line) and rounded. The year
+  styles pick one at random.
+- **More years, always in the future:** futuristic styles use next year most of the time, otherwise a year up to
+  eight further on or a milestone (2030, 2035, 2040, 2050). Never this year or a past one.
+- **Glitch screen** (AI & futuristic): a graphics card stuck in a corrupted text mode, rebuilt from jwz's "nvidia"
+  hack in xscreensaver's bsod.c. A grid of character cells, 16 colors, five broken glyphs of 2x2 specks, and
+  bursts of runs, noise and copied stretches. Sometimes the future year breaks through on torn black bands. Each
+  color is one compound shape, so files stay small.
+- **Y2K "Coming Soon" promo** (Retro posters): late-90s home-video promo card. Deep blue with soft blobs, a pink
+  bar, a yellow band and a white glow block (their overlaps blended by hand, since vectors can't be see-through),
+  thin yellow lines, a light "Coming Soon" or "Now Available", and caps text such as "TO OWN ON DVD & VIDEO".
+- **Fix:** styles with no noun in the title no longer get the map keywords ("map, vector, illustration"). This
+  affected puffy shapes, halftone sunset, woodblock, ink doodles, tech banner and glitch screen.
+
 ## New in 1.75.0
 - **Three new AI & futuristic styles:**
   - **Year loading:** the coming year in glowing techno digits over a loading bar with "loading..." (or "coming

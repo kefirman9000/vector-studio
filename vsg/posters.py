@@ -681,3 +681,7 @@ for _k, (_label, _fn) in _a5.POSTERS.items():
 from . import trend26 as _t26      # noqa: E402  2026 trend picks
 STYLES.update(_t26.POSTER_STYLES)
 GENERATORS.update(_t26.POSTERS)
+
+from . import techyear as _ty      # noqa: E402  Y2K coming soon promo
+STYLES.update(_ty.POSTER_STYLES)
+GENERATORS.update(_ty.POSTER_GENERATORS)

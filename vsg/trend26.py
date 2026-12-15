@@ -17,6 +17,8 @@ def _bg_info(style, subject, motifs, tags, colors, bg, focus_kw=None, short=None
         info["focus_kw"] = focus_kw
     if short:
         info["short_subject"] = short
+    if noun == "":                                             # otherwise metadata files it as a map
+        info["must"] = ["vector", "illustration", "background"]
     return info
 
 
