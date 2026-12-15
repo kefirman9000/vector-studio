@@ -41,11 +41,11 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
   - When Dreamstime asks for a human check, it stops and waits for you to solve it.
   - It talks to Vector Studio on this computer only (127.0.0.1), with the pairing code shown at the bottom of
     the **Upload** tab; web pages can't use the link.
-  - Install it like ESP Helper: each release has `vector_studio_for_dreamstime-<version>.zip` (the Firefox
-    add-on package). In Firefox open `about:debugging` > This Firefox > Load Temporary Add-on and pick the zip
-    (lasts until Firefox closes), or, to keep it, set `xpinstall.signatures.required` to false in `about:config`
-    (Firefox Developer Edition or Nightly) and drag the zip onto Firefox. If the popup says it has no access
-    yet, click **Allow access**.
+  - Install it like ESP Helper: each release has `VectorStudio-Dreamstime-Installer-v<version>.zip`. Unzip it and
+    double-click `Install.bat`. It offers: [1] regular Firefox, permanent (signs it privately with Mozilla for free,
+    reusing the API keys you made for ESP Helper / Pond5 Edit Helper), [2] Developer Edition / Nightly / ESR without
+    signing, or [3] a quick test that lasts until Firefox restarts. Build it yourself with
+    `python extensions/make_installer.py`. If the popup says it has no access yet, click **Allow access**.
 - **Sales reports match today's file names.** Importing a report on the Results tab now also matches designs by
   their descriptive file names and titles (Dreamstime renames files, so titles count too). The styles that
   sell go to the top of the Ideas tab as "Your best sellers", so you can make more of them.
