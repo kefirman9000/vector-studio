@@ -467,6 +467,15 @@ def y2k_promo(rng, W, H, pal):
     for pts in lines:
         doc.add("Lines", Shape(polygon(pts, closed=False), stroke=mix(bg, yellow, 0.45), width=lw * 3))
         doc.add("Lines", Shape(polygon(pts, closed=False), stroke=yellow, width=lw))
+    if rng.random() < 0.35:                                    # a blank card: the buyer adds their own words
+        return doc, _info("y2k_promo", rng.choice([
+            "Retro Y2K Promo Screen Background with Copy Space, Late 90s Home Video Style Blue with Yellow Lines",
+            "Blank 2000s Style Promo Card Background, Nostalgic VHS and DVD Era Light Bars with Space for Text",
+            "Nostalgic 90s Video Promo Background with Pink and Yellow Light Panels and Copy Space"]),
+            ["promo screen", "copy space", "yellow lines", "light bars", "blank card"],
+            ["y2k", "2000s", "90s", "retro", "nostalgia", "vhs", "dvd", "home video", "promo", "trailer", "announcement",
+             "template", "blue", "vintage tv"], [bg, pink, yellow], bg,
+            focus_kw=["y2k", "retro promo background", "copy space"], short="Retro Y2K Promo Background with Copy Space", noun="")
     head, sub = rng.choice(Y2K_TEXT)
     if sub is None:
         sub = ["IN", str(TD.future_year(rng))]

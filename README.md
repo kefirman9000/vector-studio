@@ -15,6 +15,10 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.76.1
+- **Y2K promo without text:** about a third of the promo cards come out blank (bars, band, glow and lines with
+  empty space), titled and keyworded as a retro Y2K promo background with copy space.
+
 ## New in 1.76.0
 - **Six year lettering styles**, all drawn by the app with no font files: techno (chamfered, sometimes a slashed
   zero), seven-segment display, dot matrix, pixel blocks, neon tube (hollow double line) and rounded. The year
