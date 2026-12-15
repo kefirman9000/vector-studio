@@ -15,6 +15,12 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.74.0
+- **Neurotech wearables** (AI & futuristic): a glowing head in profile with a stylized brain of wavy folds, neon
+  brain waves crossing behind it, star sparkles, and three to five floating wearables (smartwatch with a fitness
+  ring, smart ring, smart glasses, sensor headband, earbud). Comes in Neon Purple, Midnight Blue or Magenta Teal,
+  facing either way. Keywords lead with wearable tech, neurotech and brain waves.
+
 ## New in 1.73.0
 - **Hand-drawn ink doodles** (Kids): hearts, stars, suns, clouds, swirls, leaves and flowers drawn with a real
   pen-like line. It wanders gently, thins at both ends, swells with pen pressure, and closed shapes overshoot

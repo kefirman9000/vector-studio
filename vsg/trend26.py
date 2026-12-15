@@ -3,7 +3,7 @@ inflated shapes (3D icons & shapes), a retro halftone sunset and a woodblock / l
 Flat colors only: glows, shading, halftone and carving are all separate solid shapes."""
 import math
 
-from .core import Doc, Shape, polygon, rect, circle, ellipse, arc, smooth_closed, smooth_open, mix, shade
+from .core import Doc, Shape, polygon, rect, rounded_rect, circle, ellipse, arc, star, smooth_closed, smooth_open, mix, shade
 from .params import S, count, blocked
 from . import aiflow as AF
 
@@ -568,3 +568,170 @@ def doodles(rng, W, H, pal):
 
 KIDS_STYLES = {"ink_doodles": "Hand-drawn ink doodles"}
 KIDS = {"ink_doodles": doodles}
+
+
+# ================================================================== neurotech: glowing head, brain, wearables
+NEURO_SCHEMES = [
+    # name, bg, head, head glow, waves, sparkles, brain hot, brain cool, gadget, gadget accent
+    ("Neon Purple", "#2A0845", "#3A0E7A", "#7B5CFF", "#FF3DD6", "#3FE0E0", "#FF9A5A", "#3B35E8", "#2B2FA8", "#F2A65A"),
+    ("Midnight Blue", "#071233", "#11245E", "#4F8BFF", "#38E1FF", "#FFD166", "#FF8A5B", "#2440C8", "#1F3A8A", "#FFB86B"),
+    ("Magenta Teal", "#1C0B2E", "#2D1356", "#B65CFF", "#00E5C3", "#FF5FD2", "#FFB347", "#5B3BF0", "#33237A", "#00D1B2"),
+]
+
+
+def _brain(doc, rng, cx, cy, rx, ry, hot, cool, bg):
+    """A stylized glowing brain: a bumpy blob, then meandering folds in blue with hot orange and pale edges."""
+    AF._halo(doc, "Brain", cx, cy, rx * 1.5, hot, bg, 0.35, 7)
+    outline = [(cx + rx * (1 + 0.06 * math.sin(i * 1.7)) * math.cos(i * math.tau / 28),
+                cy + ry * (1 + 0.06 * math.sin(i * 2.3)) * math.sin(i * math.tau / 28) * (0.85 if math.sin(i * math.tau / 28) > 0 else 1))
+               for i in range(28)]
+    doc.add("Brain", Shape(smooth_closed(outline, 1.0), fill=mix(hot, cool, 0.35)))
+    doc.add("Brain", Shape(smooth_closed([(cx + (x - cx) * 0.8, cy + (y - cy) * 0.7 - ry * 0.12) for x, y in outline], 1.0), fill=mix(hot, "#FFFFFF", 0.15)))
+    rows = count(9, 5, 16)
+    w = ry * 1.6 / rows * 0.34
+    for k in range(rows):                                      # wavy folds stacked top to bottom, each its own rhythm
+        t = (k + 0.5) / rows
+        yk = cy - ry * 0.78 + ry * 1.5 * t
+        half = rx * 0.88 * math.sqrt(max(0.0, 1 - ((yk - cy) / (ry * 0.95)) ** 2))
+        if half < rx * 0.15:
+            continue
+        f, ph, amp = rng.uniform(5, 9), rng.uniform(0, math.tau), ry * 1.5 / rows * 0.32
+        n = 40
+        pts = [(cx - half + 2 * half * q / n, yk + amp * math.sin(f * math.pi * q / n + ph) + amp * 0.5 * math.sin(2.3 * f * math.pi * q / n))
+               for q in range(n + 1)]
+        # break each row into a few folds with gaps, like separate gyri
+        cuts = sorted(rng.sample(range(6, n - 5), 2))
+        for a, b in ((0, cuts[0] - 1), (cuts[0] + 1, cuts[1] - 1), (cuts[1] + 1, n)):
+            seg = pts[a:b + 1]
+            if len(seg) < 3:
+                continue
+            doc.add("Folds", Shape(smooth_open([(x, y + w * 0.7) for x, y in seg]), stroke=cool, width=w * 1.5))
+            doc.add("Folds", Shape(smooth_open(seg), stroke=hot, width=w))
+            if len(seg) >= 6:                                  # a pale edge on folds long enough to carry one
+                doc.add("Folds", Shape(smooth_open([(x, y - w * 0.3) for x, y in seg[2:-2]]), stroke=mix(hot, "#FFFFFF", 0.65), width=w * 0.35))
+    doc.add("Folds", Shape(smooth_open([(cx + rx * 0.1 * math.sin(q), cy - ry * 0.9 + ry * 1.6 * q / 8) for q in range(9)]),
+                           stroke=cool, width=w * 0.8))
+
+
+def _sparkle(doc, x, y, r, col, core):
+    doc.add("Sparkles", Shape(star(x, y, r, r * 0.22, 8), fill=col))
+    doc.add("Sparkles", Shape(circle(x, y, r * 0.16), fill=core))
+
+
+def _gadget(doc, kind, x, y, s, ang, body, accent, screen, bg):
+    """One floating wearable, drawn around (x, y), size s, turned by ang."""
+    out = []
+    lw = s * 0.05
+
+    def add(path, **kw):
+        out.append(Shape(path.rotate(ang, x, y), **kw))
+    edge = mix(body, "#FFFFFF", 0.35)
+    if kind == "watch":
+        add(rounded_rect(x - s * 0.22, y - s * 0.75, s * 0.44, s * 1.5, s * 0.16), fill=shade(body, -0.15))
+        for k in range(4):                                     # band holes
+            add(rounded_rect(x - s * 0.06, y + s * (0.42 + 0.08 * k), s * 0.12, s * 0.035, s * 0.015), fill=mix(body, bg, 0.5))
+        add(rounded_rect(x - s * 0.38, y - s * 0.45, s * 0.76, s * 0.9, s * 0.18), fill=body)
+        add(rounded_rect(x - s * 0.38, y - s * 0.45, s * 0.76, s * 0.9, s * 0.18), stroke=edge, width=lw)
+        add(rounded_rect(x - s * 0.3, y - s * 0.37, s * 0.6, s * 0.74, s * 0.12), fill=screen)
+        add(circle(x, y - s * 0.06, s * 0.17), stroke=mix(screen, accent, 0.3), width=lw * 1.3)      # a fitness ring
+        add(arc(x, y - s * 0.06, s * 0.17, -math.pi / 2, math.pi * 0.9), stroke=accent, width=lw * 1.3, cap="round")
+        add(circle(x, y - s * 0.06, s * 0.05), fill=mix(accent, "#FFFFFF", 0.4))
+        add(rounded_rect(x - s * 0.18, y + s * 0.18, s * 0.36, s * 0.05, s * 0.025), fill=mix(screen, accent, 0.55))
+        add(rounded_rect(x - s * 0.18, y + s * 0.26, s * 0.22, s * 0.05, s * 0.025), fill=mix(screen, accent, 0.35))
+        add(rounded_rect(x + s * 0.36, y - s * 0.12, s * 0.07, s * 0.16, s * 0.03), fill=accent)
+    elif kind == "ring":
+        add(ellipse(x, y + s * 0.08, s * 0.42, s * 0.3), stroke=shade(accent, -0.3), width=s * 0.16)
+        add(ellipse(x, y, s * 0.42, s * 0.3), stroke=accent, width=s * 0.14)
+        add(arc(x, y, s * 0.42, math.pi * 1.1, math.pi * 1.7).scale(1, x, y, sy=0.3 / 0.42), stroke=mix(accent, "#FFFFFF", 0.6), width=s * 0.04)
+        for k in range(3):
+            a = math.pi * (0.25 + 0.2 * k)
+            add(rounded_rect(x + s * 0.42 * math.cos(a) - s * 0.03, y + s * 0.3 * math.sin(a) - s * 0.04, s * 0.06, s * 0.08, s * 0.02), fill=body)
+    elif kind == "glasses":
+        for dx in (-0.36, 0.36):
+            add(rounded_rect(x + s * dx - s * 0.3, y - s * 0.2, s * 0.6, s * 0.42, s * 0.1), fill=body)
+            add(rounded_rect(x + s * dx - s * 0.24, y - s * 0.15, s * 0.48, s * 0.32, s * 0.07), fill=mix(accent, "#FFFFFF", 0.1))
+            add(polygon([(x + s * dx - s * 0.24, y - s * 0.15), (x + s * dx + s * 0.05, y - s * 0.15), (x + s * dx - s * 0.24, y + s * 0.12)]), fill=mix(body, accent, 0.4))
+        add(rect(x - s * 0.08, y - s * 0.14, s * 0.16, s * 0.06), fill=body)
+        add(polygon([(x - s * 0.66, y - s * 0.12), (x - s * 0.98, y - s * 0.32), (x - s * 0.96, y - s * 0.26), (x - s * 0.66, y - s * 0.04)]), fill=shade(body, -0.15))
+    elif kind == "headband":
+        p = arc(x, y + s * 0.5, s * 0.85, math.pi * 1.08, math.pi * 1.92)
+        add(p, stroke=shade(body, -0.2), width=s * 0.2, cap="round")
+        add(p, stroke=body, width=s * 0.14, cap="round")
+        add(arc(x, y + s * 0.5, s * 0.85, math.pi * 1.2, math.pi * 1.8), stroke=edge, width=s * 0.025)
+        for k in range(4):                                     # sensor pads along the band
+            a = math.pi * (1.3 + 0.12 * k)
+            px, py = x + s * 0.85 * math.cos(a), y + s * 0.5 + s * 0.85 * math.sin(a)
+            add(circle(px, py, s * 0.05), fill=accent)
+    else:                                                      # earbud
+        add(smooth_closed([(x - s * 0.2, y - s * 0.4), (x + s * 0.18, y - s * 0.32), (x + s * 0.1, y + s * 0.02), (x + s * 0.24, y + s * 0.2),
+                           (x - s * 0.02, y + s * 0.36), (x - s * 0.24, y + s * 0.05)], 1.0), fill=body)
+        add(circle(x - s * 0.14, y + s * 0.18, s * 0.17), fill=shade(accent, -0.15))
+        add(circle(x - s * 0.16, y + s * 0.16, s * 0.14), fill=accent)
+    for sh in out:
+        doc.add("Gadgets", sh)
+
+
+def neuro_wearables(rng, W, H, pal):
+    name, bg, head, glow, wave, spark, hot, cool, gadget, accent = rng.choice(NEURO_SCHEMES)
+    doc = Doc(W, H, bg)
+    m = min(W, H)
+    lw = S(m * 0.003)
+    hs = min(H * 0.9, W * 1.05)                                # the head fills the height and runs off the bottom
+    hx, hy = W * 0.5, H * 0.1 + 0.47 * hs
+    flip = rng.random() < 0.5
+    AF._halo(doc, "Glow", hx, H * 0.45, max(W, H) * 0.6, glow, bg, 0.22, 10)
+    AF._dust(doc, rng, W, H, spark, bg, 70)
+    # neon waves crossing behind the head
+    for k in range(3):
+        amp, f, ph = H * rng.uniform(0.06, 0.11), rng.uniform(2.5, 3.6), rng.uniform(0, math.tau)
+        y0 = H * rng.uniform(0.32, 0.46)
+        pts = [(W * i / 120, y0 + amp * (0.6 + 0.4 * abs(i / 60 - 1)) * math.sin(f * math.tau * i / 120 + ph)) for i in range(121)]
+        AF._glow_curve(doc, "Waves", pts, wave, lw * 1.2, bg, core=0.35, glow=0.8)
+    # the head in profile
+    prof = [(-0.2, 0.9), (-0.22, 0.52), (-0.34, 0.3), (-0.4, 0.05), (-0.39, -0.2), (-0.27, -0.39), (-0.04, -0.47), (0.18, -0.42),
+            (0.31, -0.27), (0.35, -0.1), (0.36, -0.02), (0.44, 0.09), (0.44, 0.12), (0.37, 0.15), (0.39, 0.2), (0.36, 0.23),
+            (0.38, 0.27), (0.33, 0.35), (0.2, 0.4), (0.13, 0.48), (0.14, 0.9)]
+    pts = [(hx + (-px if flip else px) * hs, hy + py * hs) for px, py in prof]
+    path = smooth_closed(pts, 0.5)
+    for wmul, t in ((14, 0.12), (7, 0.25), (3, 0.5)):
+        doc.add("Head", Shape(path, stroke=mix(bg, glow, t), width=lw * wmul))
+    doc.add("Head", Shape(path, fill=head))
+    _brain(doc, rng, hx + (-0.02 if not flip else 0.02) * hs, hy - 0.22 * hs, 0.27 * hs, 0.16 * hs, hot, cool, head)
+    doc.add("Outline", Shape(path, stroke=mix(glow, "#FFFFFF", 0.2), width=lw * 1.2))     # last, so the brain glow never hides it
+    # floating wearables around the head, never over the face
+    kinds = rng.sample(["watch", "ring", "glasses", "headband", "earbud"], rng.randint(3, 5))
+    taken = []
+    side = 0.5 - min(0.42, hs * 0.55 / W)                       # the gadgets sit just outside the head on each side
+    spots = {"headband": (side, 0.28), "glasses": (1 - side, 0.3), "watch": (side + 0.02, 0.74), "ring": (1 - side, 0.72), "earbud": (0.42, 0.62)}
+    for k in kinds:
+        sx, sy = spots[k]
+        if flip:
+            sx = 1 - sx
+        size = m * {"headband": 0.3, "glasses": 0.2, "watch": 0.24, "ring": 0.18, "earbud": 0.14}[k] * rng.uniform(0.9, 1.1)
+        x, y = W * sx + rng.uniform(-0.03, 0.03) * W, H * sy + rng.uniform(-0.04, 0.04) * H
+        x = min(max(x, size * 0.75), W - size * 0.75)          # whole gadget inside the frame
+        y = min(max(y, size * 0.8), H - size * 0.8)
+        if blocked(x, y, W, H):
+            continue
+        _gadget(doc, k, x, y, size, rng.uniform(-0.5, 0.5), gadget, accent, mix(bg, "#000000", 0.4), bg)
+        taken.append((x, y, size))
+    for _ in range(rng.randint(6, 10)):                        # star sparkles
+        x, y = rng.uniform(0.05, 0.95) * W, rng.uniform(0.08, 0.9) * H
+        if any(math.hypot(x - a, y - b) < c * 0.9 for a, b, c in taken):     # never on a gadget
+            continue
+        _sparkle(doc, x, y, m * rng.uniform(0.02, 0.045), spark, mix(wave, "#FFFFFF", 0.2))
+    names = {"watch": "Smartwatch", "ring": "Smart Ring", "glasses": "Smart Glasses", "headband": "Headband", "earbud": "Earbud"}
+    from .metadata import _join
+    gear = _join([names[k] for k in kinds][:3])
+    return doc, _bg_info("neuro_wearables", rng.choice([
+        f"Wearable Tech Concept, Glowing Head with Brain and Floating {gear}",
+        f"Neurotech and Wearables, Human Head Silhouette with Glowing Brain, Neon Waves and {gear}",
+        "Brain Health Tracking Concept with Glowing Brain, Brain Waves and Wearable Devices"]),
+        ["head silhouette", "glowing brain", "brain waves", "wearables"] + [names[k].lower() for k in kinds],
+        ["wearable tech", "neurotechnology", "brain computer interface", "health tracking", "smart devices", "biometrics",
+         "neuroscience", "mind", "sleep tracking", "gadgets", "futuristic", "neon"], [glow, wave, hot], bg, tech=True,
+        noun=" Background", focus_kw=["wearable tech", "neurotech", "brain waves"], short="Glowing Head with Brain and Wearable Tech")
+
+
+AI_STYLES["neuro_wearables"] = "Glowing head with brain, neon waves and floating wearables"
+AI["neuro_wearables"] = neuro_wearables

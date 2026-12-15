@@ -1,5 +1,5 @@
 {
-"build": "e1e4071b0e",
+"build": "497d0fb842",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "c0b36c257f",
@@ -140,11 +140,11 @@
 "vsg/three_d.py": "9f8fed16b8",
 "vsg/tools.py": "078de96cdc",
 "vsg/travel.py": "1aa1eff2b2",
-"vsg/trend26.py": "d1967b1f7a",
+"vsg/trend26.py": "d2bea2075a",
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "dec2f32b2f",
-"vsg/version.py": "ba9f18860d",
+"vsg/version.py": "4957558ab8",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
