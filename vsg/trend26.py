@@ -664,7 +664,13 @@ def neuro_wearables(rng, W, H, pal):
     doc.add("Head", Shape(path, fill=head))
     # a glowing network of connected nodes where the brain would be: the mind as signals, no brain drawing
     ncx, ncy, nr = hx + (-0.02 if not flip else 0.02) * hs, hy - 0.2 * hs, 0.23 * hs
-    AF._halo(doc, "Network", ncx, ncy, nr * 1.5, hot, head, 0.28, 8)
+    glow_r, glow_s = nr * 1.5, 0.28
+    AF._halo(doc, "NetGlow", ncx, ncy, glow_r, hot, head, glow_s, 8)
+
+    def under(x, y):
+        """The color the big network glow leaves at (x, y), so a node's own glow fades into it seamlessly."""
+        t = min(1.0, max(0.0, (1 - math.hypot(x - ncx, y - ncy) / glow_r) / 0.85))
+        return mix(head, hot, glow_s * t * t * (3 - 2 * t))
     nodes = []
     for _ in range(400):
         a, d = rng.uniform(0, math.tau), nr * math.sqrt(rng.random())
@@ -673,14 +679,16 @@ def neuro_wearables(rng, W, H, pal):
             nodes.append((x, y))
         if len(nodes) >= count(30, 12, 60):
             break
-    for i, (x, y) in enumerate(nodes):                         # link each node to its nearest few
-        near = sorted(range(len(nodes)), key=lambda j: math.hypot(nodes[j][0] - x, nodes[j][1] - y))[1:rng.choice([2, 3, 3, 4])]
-        for j in near:
-            if j > i or i not in sorted(range(len(nodes)), key=lambda k: math.hypot(nodes[k][0] - nodes[j][0], nodes[k][1] - nodes[j][1]))[1:4]:
-                doc.add("Network", Shape(polygon([(x, y), nodes[j]], closed=False), stroke=mix(head, hot, 0.55), width=lw * 0.9))
-    for x, y in nodes:
-        r = lw * rng.uniform(1.8, 3.6)
-        AF._halo(doc, "Nodes", x, y, r * 3, hot, mix(head, hot, 0.2), 0.45, 3)
+    links = set()
+    for i, (x, y) in enumerate(nodes):                         # each node to its nearest two or three
+        near = sorted(range(len(nodes)), key=lambda j: math.hypot(nodes[j][0] - x, nodes[j][1] - y))[1:rng.choice([3, 3, 4])]
+        links.update((min(i, j), max(i, j)) for j in near)
+    sizes = [lw * rng.uniform(1.8, 3.6) for _ in nodes]
+    for (x, y), r in zip(nodes, sizes):                        # soft glows first, under everything else
+        AF._halo(doc, "NodeGlow", x, y, r * 2.6, hot, bg, 0.4, 6, base=under(x, y))
+    for i, j in sorted(links):
+        doc.add("Network", Shape(polygon([nodes[i], nodes[j]], closed=False), stroke=mix(head, hot, 0.55), width=lw * 0.9))
+    for (x, y), r in zip(nodes, sizes):
         doc.add("Nodes", Shape(circle(x, y, r), fill=mix(hot, "#FFFFFF", 0.55)))
     doc.add("Outline", Shape(path, stroke=mix(glow, "#FFFFFF", 0.2), width=lw * 1.2))     # last, so the brain glow never hides it
     # floating wearables around the head, never over the face

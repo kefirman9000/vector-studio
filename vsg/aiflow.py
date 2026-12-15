@@ -67,9 +67,12 @@ def _halo(doc, layer, cx, cy, r, col, bg, strength=0.35, steps=8, base=None):
     inside a bigger glow), so its outer ring blends in instead of showing as a dark disc. Draw halos under the art:
     they are opaque."""
     base = base or bg
+    # enough rings that neighbours differ by under ~1% of the color: no visible steps (min the caller's count, max 48)
+    steps = max(steps, min(48, int(strength * 110)))
     for i in range(steps):
         t = (i + 1) / steps
-        doc.add(layer, Shape(circle(cx, cy, r * (1 - 0.85 * i / steps)), fill=mix(base, col, strength * t * t)))
+        e = t * t * (3 - 2 * t)                                # smoothstep: soft at both the rim and the core
+        doc.add(layer, Shape(circle(cx, cy, r * (1 - 0.85 * i / steps)), fill=mix(base, col, strength * e)))
 
 
 def _spark(doc, layer, x, y, r, col, bg, base=None, glow=4):
