@@ -281,9 +281,7 @@ class App(SimpleMode, tk.Tk):
     def _link_make(self, n, cats, progress, should_stop):
         """For the Dreamstime extension (runs on its thread): make n new designs with the Create settings,
         Dreamstime always ticked, from the chosen categories or the saved category mix."""
-        s = self._link_s
-        if not s:
-            raise RuntimeError("Vector Studio's settings aren't ready yet; try again in a few seconds")
+        s = self._link_s or self._link_fallback()
         sites = list(dict.fromkeys(list(s["sites"]) + ["dreamstime"]))
         mix = [c for c in (cats or []) if c in batch.CATEGORIES] or s.get("cat_mix")
         os.makedirs(s["out"], exist_ok=True)
@@ -291,6 +289,11 @@ class App(SimpleMode, tk.Tk):
                                None, sites, params.RenderParams.from_dict(s["params"]), s.get("split_icons", True),
                                s.get("swatches", False), s.get("formats"), s.get("mix_it_up", False), cats=mix,
                                rand_size=s.get("rand_size", False))
+
+    def _link_fallback(self):
+        """Settings to make Dreamstime designs with when the Create tab's can't be read (no Tk calls: any thread)."""
+        return {"mood": "random", "fmt": "eps", "out": getattr(self, "_out_cache", "") or default_out(), "embed": True,
+                "dedupe": True, "sites": ["dreamstime"], "params": params.RenderParams().to_dict(), "cat_mix": None}
 
     def _poll_pairing(self):
         """The Dreamstime extension asked to connect: Allow / Deny (Allow hands it the pairing code). Also keeps a
@@ -300,7 +303,7 @@ class App(SimpleMode, tk.Tk):
                 self._link_s = {**self.settings(), "cat_mix": self._cat_mix()}
                 self._link_s_at = time.time()
         except Exception:
-            pass
+            self._link_s = self._link_s or self._link_fallback()
         try:
             from vsg import bridge
             for rid, who in bridge.pair_requests():

@@ -118,10 +118,10 @@ function weekKey(d = new Date()) {
   return s.toISOString().slice(0, 10);
 }
 
-async function startRun(mode) {
+async function startRun(mode, auto = false) {
   const s = await get();
   if (s.run) return { ok: false, error: "A run is already going. Stop it first." };
-  await set({ run: { mode, phase: mode === "fill" ? "measure" : "submit", startedAt: Date.now(), submitted: 0, designs: 0 } });
+  await set({ run: { mode, auto, phase: mode === "fill" ? "measure" : "submit", startedAt: Date.now(), submitted: 0, designs: 0 } });
   await log(mode === "fill" ? "Fill my week: started." : "Submit ready files: started.");
   await openUploadTab();
   return { ok: true };
@@ -148,6 +148,13 @@ async function openUploadTab(active = true) {
 }
 
 /* The page asks what to do after reading the week's numbers. Returns {action, ...}. */
+/* An automatic weekly run that sent and submitted nothing doesn't use up the week's turn: it tries again later. */
+async function endRun() {
+  const s = await get();
+  const r = s.run;
+  await set({ run: null, ...(r && r.auto && !r.designs && !r.submitted ? { lastAutoWeek: "" } : {}) });
+}
+
 async function nextStep(week) {
   let s = await get();
   await set({ week: { ...week, at: Date.now() } });
@@ -157,13 +164,13 @@ async function nextStep(week) {
   if (week.captcha) return { action: "captcha" };
   if (week.left !== null && week.left <= 0) {
     await log(`Week is full (${week.limit ?? "?"} per week). Done.`);
-    await set({ run: null });
+    await endRun();
     return { action: "done", message: "Your Dreamstime week is used up. It resets on Sunday." };
   }
 
   if (run.phase === "measure") {
     if (week.left === null) {
-      await set({ run: null });
+      await endRun();
       return { action: "done", message: "Couldn't read your weekly limit on this page. Open Upload > Unfinished and try again." };
     }
     // unfinished files (ready ones included) already wait on Dreamstime, so only the rest of the week is uploaded
@@ -179,7 +186,7 @@ async function nextStep(week) {
     }
     let r;
     try { r = await link("/dreamstime/fill", { count: need, filters: filtersOf(pick) }); }
-    catch (e) { await set({ run: null }); await log(e.message); return { action: "done", message: e.message }; }
+    catch (e) { await endRun(); await log(e.message); return { action: "done", message: e.message }; }
     if (r.error && r.job) { r = { started: true, designs: r.job.designs }; }   // already sending: follow that job
     if (!r.started) {
       await log("Vector Studio: " + (r.message || "nothing to send"));
@@ -196,7 +203,7 @@ async function nextStep(week) {
     let j;
     try { j = await link("/dreamstime/job"); }
     catch (e) { return { action: "wait", seconds: 120, message: e.message + " (trying again)" }; }
-    if (j.stage === "making")
+    if (j.step === "making" || j.stage === "making")
       return { action: "wait", seconds: 600, message: `Vector Studio is making new designs (${j.made || 0} of ${j.make_total})...` };
     if (j.stage === "uploading" || j.stage === "starting")
       return { action: "wait", seconds: 600, message: "Vector Studio is uploading (JPGs, then vectors)..." };
@@ -225,7 +232,7 @@ async function nextStep(week) {
       const waitedCsv = run.csvAt && Date.now() - run.csvAt < 10 * 60000;
       if (waitedCsv) return { action: "wait", seconds: 90, message: "Nothing ready yet; checking again shortly..." };
       await log(`Finished: ${run.submitted} submitted this run; nothing else is ready.`);
-      await set({ run: null });
+      await endRun();
       return { action: "done", message: `Finished: ${run.submitted} submitted. Nothing else is ready to submit.` };
     }
     return { action: "submit" };
@@ -296,5 +303,5 @@ browser.alarms.onAlarm.addListener(async (a) => {
   try { await link("/status"); } catch (e) { return; }     // only when Vector Studio is open
   await set({ lastAutoWeek: wk });
   await log("New Dreamstime week: filling it automatically.");
-  await startRun("fill");
+  await startRun("fill", true);
 });

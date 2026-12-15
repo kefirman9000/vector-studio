@@ -43,7 +43,17 @@ PORT = 47823
 PORTS = range(47823, 47828)
 SITE = "dreamstime"
 _state = {"job": None, "report": None, "server": None, "out_root": lambda: "", "port": None, "pairs": {},
-          "start_error": "", "maker": None, "seen": 0, "allow_make": lambda: True}
+          "start_error": "", "maker": None, "seen": 0, "allow_make": lambda: True, "last_fill": None}
+
+
+def last_fill():
+    """What the extension last asked for: {at, count, have, making, answer}."""
+    return _state["last_fill"]
+
+
+def _note_fill(count, have, making, answer):
+    _state["last_fill"] = {"at": datetime.now().strftime("%H:%M:%S"), "count": count, "have": have, "making": making,
+                           "answer": answer}
 
 
 def set_allow_make(fn):
@@ -311,6 +321,8 @@ class FillJob(threading.Thread):
         s = {"stage": self.stage, "designs": sum(1 for _, _, fs in self.picks if _is_main(fs)) + (self.make if self.stage == "making" else 0),
              "make_total": self.make, "made": self.made, "started": self.started_at,
              "messages": self.messages[-12:], "csv": os.path.basename(self.csv_path)}
+        if self.stage == "making":         # extensions before 1.3 only wait while "uploading", so say that
+            s.update(stage="uploading", step="making", making=True, jpg_done=0, jpg_total=0, files_done=0, files_total=0)
         if self.up:
             p = self.up.status()["sites"].get(SITE, {})
             s.update(files_done=p.get("done", 0), files_total=p.get("total", 0), skipped=p.get("skipped", 0),
@@ -470,13 +482,21 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/dreamstime/fill":
             with _lock:
                 if job_running():
+                    _note_fill(count, None, None, "already sending: following that run")
                     return self._send(409, {"error": "already sending", "job": _state["job"].status()})
                 if not count:
+                    _note_fill(0, None, 0, "asked for 0 designs: the extension thinks your week is already used "
+                                           "(files waiting in Unfinished count against it)")
                     return self._send(200, {"started": False, "designs": 0, "message": "nothing to send"})
                 picks = unsent_designs(_state["out_root"](), count, filters)
                 have = sum(1 for _, _, fs in picks if _is_main(fs))
                 may_make = filters.get("make", True) is not False and _state["maker"] and _state["allow_make"]()
                 short = count - have if may_make else 0
+                why = "" if short or have >= count else (
+                    " (making new ones is switched off in the Dreamstime tab)" if not _state["allow_make"]() else
+                    " (making new ones is switched off in the extension)" if filters.get("make") is False else "")
+                _note_fill(count, have, short, (f"sending {have + short}: {have} ready, making {short}" if short else
+                                                f"sending {have}") + why if picks or short else "nothing to send" + why)
                 if not picks and not short:
                     return self._send(200, {"started": False, "designs": 0,
                                             "message": "no unsent Dreamstime designs match your choices (or make a batch with Dreamstime ticked)"})

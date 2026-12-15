@@ -230,12 +230,14 @@ class DreamstimePanel(ttk.Frame):
         # ④ job
         j = bridge._state.get("job")
         st = j.status() if j else None
-        step, frac, what = None, None, "Nothing running. Start it from the extension: 'Fill my week'."
+        lf = bridge.last_fill()
+        step, frac, what = None, None, ("Nothing running. Start it from the extension: 'Fill my week'." if not lf else
+                                        f"Last request ({lf['at']}): the extension asked for {lf['count']} → {lf['answer']}")
         if mk and not mk.get("finished"):
             step, frac, what = 0, mk["done"] / max(1, mk["total"]), f"Making {mk['done']} of {mk['total']} (ahead of time)"
         elif st:
             stage = st["stage"]
-            if stage == "making":
+            if st.get("making") or stage == "making":
                 step, frac = 0, (st.get("made", 0) / max(1, st.get("make_total", 1)))
                 what = f"Making new designs: {st.get('made', 0)} of {st.get('make_total', 0)}"
             elif stage == "uploading":
