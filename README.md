@@ -15,6 +15,19 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.75.0
+- **Three new AI & futuristic styles:**
+  - **Year loading:** the coming year in glowing techno digits over a loading bar with "loading..." (or "coming
+    soon") and a percentage, surrounded by HUD panels (block rows, mini charts, waveforms, readouts). Cyan or
+    orange digits.
+  - **Year on a circuit board:** the coming year in big glowing digits over circuit traces with pads, chips and
+    resistor pills, with neon corner brackets.
+  - **Tech news banner:** copy space on the left, with either a glowing rounded-tile mosaic and light streaks, or
+    bold diagonal stripes that fade in.
+- The year is drawn by the app (chamfered techno strokes, sometimes with a slashed zero), not set in a font. It
+  is the coming year (next year from September on), so the styles stay current with no edits. Keywords lead with
+  the year and "new year <year>".
+
 ## New in 1.74.3
 - **Smoother glows:** every glow in the glowing AI styles (neurotech wearables, AI chip spire, AI emblem, HUD,
   blockchain cubes) is now built from enough rings that no steps show, with a soft smoothstep falloff.

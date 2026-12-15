@@ -313,3 +313,7 @@ GENERATORS.update(_af.GENERATORS)
 from . import trend26 as _t26      # noqa: E402  2026 trend picks
 STYLES.update(_t26.AI_STYLES)
 GENERATORS.update(_t26.AI)
+
+from . import techyear as _ty      # noqa: E402  the coming year loading / on a circuit board, tech news banners
+STYLES.update(_ty.STYLES)
+GENERATORS.update(_ty.GENERATORS)
