@@ -1,0 +1,205 @@
+/* Vector Studio for Dreamstime: background.
+   Talks to Vector Studio's local link (127.0.0.1:47823, pairing code) and keeps the run's state, so the upload
+   page can reload between steps and carry on.
+
+   A run ("Fill my week"):
+     1. the upload page reports the week: limit, left, ready-to-submit, unfinished
+     2. Vector Studio is asked to send (left - ready - unfinished) unsent designs by FTP, then the CSV
+     3. the page reloads every 2 minutes until Vector Studio says the CSV went in (+ a minute for Dreamstime to apply it)
+     4. the page presses Dreamstime's own "Submit completed" + Confirm, reloads, and repeats until the week is used
+   "Submit ready now" starts at step 4. */
+
+const LINK = "http://127.0.0.1:47823";
+const UPLOAD_URL = "https://www.dreamstime.com/upload";
+
+const defaults = {
+  code: "",
+  autoWeekly: false,
+  run: null,            // {mode: "fill"|"submit", phase, startedAt, submitted, designs, csvAt, note}
+  week: null,           // last numbers read on the page {limit, left, ready, unfinished, at}
+  log: [],
+  lastAutoWeek: ""
+};
+
+async function get() {
+  const s = await browser.storage.local.get(defaults);
+  return { ...defaults, ...s };
+}
+async function set(obj) { await browser.storage.local.set(obj); }
+
+async function log(msg) {
+  const s = await get();
+  const line = new Date().toLocaleTimeString() + "  " + msg;
+  const lg = [...s.log, line].slice(-60);
+  await set({ log: lg });
+}
+
+async function link(path, body) {
+  const { code } = await get();
+  if (!code) throw new Error("Enter Vector Studio's pairing code (Upload tab) in this extension's popup.");
+  let r;
+  try {
+    r = await fetch(LINK + path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { "X-VS-Code": code, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store"
+    });
+  } catch (e) {
+    throw new Error("Vector Studio isn't reachable. Open Vector Studio on this computer.");
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok && r.status !== 409) throw new Error(j.error || ("Vector Studio said " + r.status));
+  return j;
+}
+
+// Dreamstime's week starts on Sunday.
+function weekKey(d = new Date()) {
+  const s = new Date(d); s.setHours(0, 0, 0, 0); s.setDate(s.getDate() - s.getDay());
+  return s.toISOString().slice(0, 10);
+}
+
+async function startRun(mode) {
+  const s = await get();
+  if (s.run) return { ok: false, error: "A run is already going. Stop it first." };
+  await set({ run: { mode, phase: mode === "fill" ? "measure" : "submit", startedAt: Date.now(), submitted: 0, designs: 0 } });
+  await log(mode === "fill" ? "Fill my week: started." : "Submit ready files: started.");
+  await openUploadTab();
+  return { ok: true };
+}
+
+async function stopRun(reason) {
+  const s = await get();
+  if (s.run && s.run.mode === "fill" && ["uploading", "waiting"].includes(s.run.phase)) {
+    try { await link("/dreamstime/stop", {}); } catch (e) { /* not running */ }
+  }
+  await set({ run: null });
+  await log("Stopped" + (reason ? ": " + reason : "."));
+}
+
+async function openUploadTab(active = true) {
+  const tabs = await browser.tabs.query({ url: "*://*.dreamstime.com/upload*" });
+  if (tabs.length) {
+    await browser.tabs.reload(tabs[0].id);
+    if (active) await browser.tabs.update(tabs[0].id, { active: true });
+    return tabs[0].id;
+  }
+  const t = await browser.tabs.create({ url: UPLOAD_URL, active });
+  return t.id;
+}
+
+/* The page asks what to do after reading the week's numbers. Returns {action, ...}. */
+async function nextStep(week) {
+  let s = await get();
+  await set({ week: { ...week, at: Date.now() } });
+  link("/dreamstime/report", { limit: week.limit, left: week.left, ready: week.ready }).catch(() => {});
+  const run = s.run;
+  if (!run) return { action: "idle" };
+  if (week.captcha) return { action: "captcha" };
+  if (week.left !== null && week.left <= 0) {
+    await log(`Week is full (${week.limit ?? "?"} per week). Done.`);
+    await set({ run: null });
+    return { action: "done", message: "Your Dreamstime week is used up. It resets on Sunday." };
+  }
+
+  if (run.phase === "measure") {
+    if (week.left === null) {
+      await set({ run: null });
+      return { action: "done", message: "Couldn't read your weekly limit on this page. Open Upload > Unfinished and try again." };
+    }
+    // unfinished files (ready ones included) already wait on Dreamstime, so only the rest of the week is uploaded
+    const waiting = Math.max(week.ready || 0, week.unfinished || 0);
+    const need = Math.max(0, week.left - waiting);
+    await log(`Week: ${week.left} of ${week.limit ?? "?"} left, ${week.ready || 0} ready, ${week.unfinished || 0} unfinished -> asking Vector Studio for ${need}.`);
+    if (need === 0) {
+      run.phase = "submit"; await set({ run });
+      return { action: "submit" };
+    }
+    let r;
+    try { r = await link("/dreamstime/fill", { count: need }); }
+    catch (e) { await set({ run: null }); await log(e.message); return { action: "done", message: e.message }; }
+    if (r.error && r.job) { r = { started: true, designs: r.job.designs }; }   // already sending: follow that job
+    if (!r.started) {
+      await log("Vector Studio: " + (r.message || "nothing to send"));
+      run.phase = "submit"; await set({ run });
+      return { action: "submit" };
+    }
+    run.phase = "uploading"; run.designs = r.designs; await set({ run });
+    await log(`Vector Studio is sending ${r.designs} designs.`);
+    return { action: "wait", seconds: 120, message: `Vector Studio is sending ${r.designs} designs by FTP...` };
+  }
+
+  if (run.phase === "uploading" || run.phase === "waiting") {
+    let j;
+    try { j = await link("/dreamstime/job"); }
+    catch (e) { return { action: "wait", seconds: 120, message: e.message + " (trying again)" }; }
+    if (j.stage === "uploading" || j.stage === "starting")
+      return { action: "wait", seconds: 120, message: `Vector Studio: sending ${j.files_done || 0} of ${j.files_total || "?"} files...` };
+    if (j.stage === "waiting_csv") {
+      if (run.phase !== "waiting") { run.phase = "waiting"; await set({ run }); }
+      return { action: "wait", seconds: 120, message: `Waiting for Dreamstime to take the files in (${j.csv_left ?? "?"} left), then the CSV...` };
+    }
+    if (j.stage === "csv_sent") {
+      if (!run.csvAt) { run.csvAt = Date.now(); await set({ run }); await log("CSV sent. Giving Dreamstime a minute to fill the files in."); }
+      if (Date.now() - run.csvAt < 75000) return { action: "wait", seconds: 75, message: "CSV sent; Dreamstime is filling in titles and keywords..." };
+      run.phase = "submit"; await set({ run });
+      return { action: "submit" };
+    }
+    const msg = (j.messages || []).slice(-1)[0] || j.stage;
+    await log("Vector Studio: " + msg);
+    run.phase = "submit"; await set({ run });           // submit whatever is ready anyway
+    return { action: "submit" };
+  }
+
+  if (run.phase === "submit") {
+    if (!week.ready) {
+      const waitedCsv = run.csvAt && Date.now() - run.csvAt < 10 * 60000;
+      if (waitedCsv) return { action: "wait", seconds: 90, message: "Nothing ready yet; checking again shortly..." };
+      await log(`Finished: ${run.submitted} submitted this run; nothing else is ready.`);
+      await set({ run: null });
+      return { action: "done", message: `Finished: ${run.submitted} submitted. Nothing else is ready to submit.` };
+    }
+    return { action: "submit" };
+  }
+  return { action: "idle" };
+}
+
+async function submitted(n, message) {
+  const s = await get();
+  if (!s.run) return;
+  s.run.submitted += n;
+  await set({ run: s.run });
+  await log(`Submitted ${n}. ${message || ""}`.trim());
+}
+
+browser.runtime.onMessage.addListener(async (m) => {
+  switch (m.type) {
+    case "status": {
+      const s = await get();
+      let vs = null, err = "";
+      try { vs = await link("/status"); } catch (e) { err = e.message; }
+      return { ...s, vs, vsError: err };
+    }
+    case "saveSettings": await set(m.settings); return { ok: true };
+    case "start": return startRun(m.mode);
+    case "stop": await stopRun(m.reason); return { ok: true };
+    case "next": return nextStep(m.week);
+    case "submitted": await submitted(m.n, m.message); return { ok: true };
+    case "log": await log(m.msg); return { ok: true };
+    case "stopWithMessage": await set({ run: null }); await log(m.msg); return { ok: true };
+  }
+});
+
+// Weekly: once per Dreamstime week (it resets on Sunday), open the upload page and fill the week.
+browser.alarms.create("weekly", { periodInMinutes: 180, delayInMinutes: 2 });
+browser.alarms.onAlarm.addListener(async (a) => {
+  if (a.name !== "weekly") return;
+  const s = await get();
+  if (!s.autoWeekly || s.run) return;
+  const wk = weekKey();
+  if (s.lastAutoWeek === wk) return;
+  try { await link("/status"); } catch (e) { return; }     // only when Vector Studio is open
+  await set({ lastAutoWeek: wk });
+  await log("New Dreamstime week: filling it automatically.");
+  await startRun("fill");
+});

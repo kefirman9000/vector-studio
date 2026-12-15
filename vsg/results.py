@@ -70,8 +70,31 @@ def _money(t):
         return 0.0
 
 
-def import_report(path, site=None):
-    """Read one report CSV. Returns {"site", "rows", "matched"}."""
+def _norm(t):
+    return re.sub(r"[^a-z0-9]+", " ", os.path.splitext(os.path.basename(str(t or "")))[0].lower()).strip()
+
+
+def design_index(root, kind_of=None):
+    """{normalized file stem or title: (kind, style, category)} from every batch under the output folder, so reports
+    match today's descriptive file names and the titles the agencies show (Dreamstime renames files on its side).
+    kind_of(category) -> kind; without it the category name stands in for the kind."""
+    from .uploader import find_batches, batch_records
+    idx = {}
+    for folder in find_batches(root, depth=4):
+        for r in batch_records(folder):
+            cat, style = r.get("category", ""), str(r.get("style", "")).lower()
+            if not style:
+                continue
+            val = ((kind_of(cat) if kind_of else None) or cat or "design", style, cat)
+            for t in [r.get("base"), r.get("title"), r.get("adobe_title"), *(r.get("files") or {}).values()]:
+                k = _norm(t)
+                if len(k) >= 6:
+                    idx.setdefault(k, val)
+    return idx
+
+
+def import_report(path, site=None, index=None):
+    """Read one report CSV. Returns {"site", "rows", "matched"}. index: design_index() for newer file names/titles."""
     site = site or next((k for k, h in SITE_HINTS.items() if h in os.path.basename(path).lower()), "unknown")
     with open(path, newline="", encoding="utf-8-sig", errors="ignore") as f:
         sample = f.read(4096)
@@ -91,13 +114,27 @@ def import_report(path, site=None):
         cell = lambda k: (r[ci[k]] if ci[k] is not None and ci[k] < len(r) else "")
         text = cell("file") or " ".join(r)
         m = NAME_RE.search(text)
-        if not m:
+        hit = None
+        if not m and index:
+            for t in (cell("file"), *r):
+                hit = index.get(_norm(t))
+                if hit:
+                    break
+            if not hit:
+                continue
+        elif not m:
             continue
         matched += 1
-        key = f"{site}|{m.group(0).lstrip('/_').lower()}"
+        if m:
+            key = f"{site}|{m.group(0).lstrip('/_').lower()}"
+            new_row = {"site": site, "kind": KINDS[m.group(1).lower()], "style": m.group(2).lower(),
+                       "single": bool(m.group(4)), "accepted": None, "sales": 0, "earn": 0.0, "reason": ""}
+        else:
+            key = f"{site}|{_norm(cell('file') or text)[:120]}"
+            new_row = {"site": site, "kind": hit[0], "style": hit[1], "category": hit[2],
+                       "single": False, "accepted": None, "sales": 0, "earn": 0.0, "reason": ""}
         status = cell("status").lower()
-        e = data["rows"].setdefault(key, {"site": site, "kind": KINDS[m.group(1).lower()], "style": m.group(2).lower(),
-                                          "single": bool(m.group(4)), "accepted": None, "sales": 0, "earn": 0.0, "reason": ""})
+        e = data["rows"].setdefault(key, new_row)
         if any(w in status for w in ACCEPTED):
             e["accepted"] = True
         elif any(w in status for w in REJECTED):
@@ -118,7 +155,8 @@ def summary():
     agg = {}
     for e in load()["rows"].values():
         a = agg.setdefault((e["kind"], e["style"]), {"kind": e["kind"], "style": e["style"], "files": 0, "accepted": 0,
-                                                     "rejected": 0, "sales": 0, "earn": 0.0, "reasons": {}})
+                                                     "rejected": 0, "sales": 0, "earn": 0.0, "reasons": {},
+                                                     "category": e.get("category", "")})
         a["files"] += 1
         a["accepted"] += e["accepted"] is True
         a["rejected"] += e["accepted"] is False
@@ -138,6 +176,11 @@ def summary():
 def best_styles(n=6):
     """Styles that earn/sell best (needs some sales data)."""
     return [(a["kind"], a["style"]) for a in summary() if a["sales"] or a["earn"]][:n]
+
+
+def best_sellers(n=6):
+    """[(kind, style, category or "")] that earn/sell best; category is known for designs matched by name/title."""
+    return [(a["kind"], a["style"], a.get("category", "")) for a in summary() if a["sales"] or a["earn"]][:n]
 
 
 def clear():

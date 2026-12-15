@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { width: 340px; margin: 0; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; background: #15202b; color: #e8eef4; }
+  header { background: #1e6ec8; padding: 8px 12px; font-weight: 600; }
+  section { padding: 8px 12px; border-bottom: 1px solid #22313f; }
+  label { display: block; margin: 4px 0; }
+  input[type=text] { width: 140px; font: inherit; padding: 3px 5px; }
+  button { border: 0; border-radius: 6px; padding: 6px 8px; background: #2c3e50; color: #fff; cursor: pointer; font: inherit; }
+  .go { background: #2e9b57; }
+  .stop { background: #8a3434; }
+  .row { display: flex; gap: 6px; }
+  .row button { flex: 1; }
+  .warn { color: #ffcf6b; }
+  .ok { color: #7fe0a0; }
+  #log { max-height: 160px; overflow: auto; font-size: 12px; color: #b8c4cf; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>Vector Studio for Dreamstime</header>
+<section>
+  <div id="vs">Checking Vector Studio...</div>
+  <div id="week"></div>
+  <div id="run"></div>
+</section>
+<section class="row">
+  <button id="fill" class="go" title="Vector Studio uploads exactly what's left of your week, then they're submitted">Fill my week</button>
+  <button id="submit">Submit ready now</button>
+  <button id="stop" class="stop">Stop</button>
+</section>
+<section>
+  <label>Pairing code (Vector Studio > Upload tab): <input id="code" type="text" placeholder="XXXX-XXXX-XXXX"></label>
+  <label><input id="auto" type="checkbox"> Fill each new week by itself (Sundays, while Firefox and Vector Studio are open)</label>
+  <button id="save">Save</button> <span id="saved" class="ok"></span>
+</section>
+<section><div id="log"></div></section>
+<script src="popup.js"></script>
+</body>
+</html>

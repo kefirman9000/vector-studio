@@ -1,0 +1,15 @@
+#vsdt-panel { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; width: 330px; background: #15202b;
+  color: #e8eef4; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.35);
+  overflow: hidden; }
+#vsdt-panel .vsdt-head { background: #1e6ec8; padding: 7px 10px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+#vsdt-panel .vsdt-min { background: none; border: 0; color: #fff; font-size: 16px; cursor: pointer; padding: 0 4px; }
+#vsdt-panel.vsdt-small .vsdt-lines, #vsdt-panel.vsdt-small .vsdt-btns, #vsdt-panel.vsdt-small .vsdt-week { display: none; }
+#vsdt-panel .vsdt-week { padding: 7px 10px; background: #1b2a38; font-weight: 600; }
+#vsdt-panel .vsdt-lines { padding: 6px 10px; max-height: 170px; overflow: auto; }
+#vsdt-panel .vsdt-line { padding: 2px 0; border-bottom: 1px solid #22313f; }
+#vsdt-panel .vsdt-warn { color: #ffcf6b; }
+#vsdt-panel .vsdt-ok { color: #7fe0a0; }
+#vsdt-panel .vsdt-btns { display: flex; gap: 6px; padding: 8px 10px; }
+#vsdt-panel .vsdt-btns button { flex: 1; border: 0; border-radius: 6px; padding: 6px 4px; background: #2c3e50; color: #fff; cursor: pointer; font: inherit; }
+#vsdt-panel .vsdt-btns button.vsdt-go { background: #2e9b57; }
+#vsdt-panel .vsdt-btns button.vsdt-stop { background: #8a3434; flex: 0 0 60px; }

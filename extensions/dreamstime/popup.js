@@ -1,0 +1,36 @@
+const $ = (id) => document.getElementById(id);
+const send = (m) => browser.runtime.sendMessage(m);
+
+async function refresh() {
+  const s = await send({ type: "status" });
+  if (document.activeElement !== $("code")) $("code").value = s.code || "";
+  $("auto").checked = !!s.autoWeekly;
+  const vs = $("vs");
+  if (s.vs) {
+    vs.className = s.vs.dreamstime_login ? "ok" : "warn";
+    vs.textContent = `Vector Studio ${s.vs.version} connected | ${s.vs.unsent} unsent Dreamstime designs` +
+      (s.vs.dreamstime_login ? "" : " | add your Dreamstime FTP login in Vector Studio");
+  } else {
+    vs.className = "warn";
+    vs.textContent = s.vsError || "Vector Studio isn't connected.";
+  }
+  const w = s.week;
+  $("week").textContent = w ? `Week: ${w.left ?? "?"} of ${w.limit ?? "?"} left | ${w.ready ?? "?"} ready | ${w.unfinished ?? "?"} unfinished` +
+    ` (read ${new Date(w.at).toLocaleTimeString()})` : "Open Dreamstime's Upload page once to read your week.";
+  $("run").textContent = s.run ? `Running: ${s.run.mode === "fill" ? "Fill my week" : "Submit ready"} | ${s.run.phase} | ${s.run.submitted} submitted` : "";
+  $("log").textContent = (s.log || []).slice(-25).join("\n");
+  $("log").scrollTop = 1e6;
+}
+
+$("save").onclick = async () => {
+  await send({ type: "saveSettings", settings: { code: $("code").value.trim().toUpperCase(), autoWeekly: $("auto").checked } });
+  $("saved").textContent = "Saved";
+  setTimeout(() => ($("saved").textContent = ""), 1500);
+  refresh();
+};
+$("fill").onclick = async () => { const r = await send({ type: "start", mode: "fill" }); if (!r.ok) $("run").textContent = r.error; else refresh(); };
+$("submit").onclick = async () => { const r = await send({ type: "start", mode: "submit" }); if (!r.ok) $("run").textContent = r.error; else refresh(); };
+$("stop").onclick = async () => { await send({ type: "stop" }); refresh(); };
+
+refresh();
+setInterval(refresh, 3000);

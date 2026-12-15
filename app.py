@@ -24,6 +24,14 @@ from vsg.export import render
 from vsg.version import __version__
 from simple_ui import SimpleMode
 
+
+def _browser_link_busy():
+    try:
+        from vsg import bridge
+        return bridge.job_running()
+    except Exception:
+        return False
+
 APP_TITLE = f"Vector Studio {__version__}"
 NO_SEASON = "None (evergreen)"
 RANDOM_HOLIDAY = "🎲 Random holiday (a different one each design)"
@@ -254,6 +262,17 @@ class App(SimpleMode, tk.Tk):
         self.after(1500, lambda: self._check_updates(silent=True))
         self._go(self.ui.get("page", "Create") if self.ui.get("page") not in ("Review",) else "Create")
         self.protocol("WM_DELETE_WINDOW", self._close)
+        self._start_browser_link()
+
+    def _start_browser_link(self):
+        """The local link the Vector Studio Dreamstime extension talks to (this computer only, pairing code needed)."""
+        self._out_cache = self.out.get()
+        self.out.trace_add("write", lambda *a: setattr(self, "_out_cache", self.out.get()))
+        try:
+            from vsg import bridge
+            bridge.start(lambda: self._out_cache, self.ui.get("upload_enc_only", False))
+        except Exception:
+            pass
 
     # ================================================================ theme
     def _theme(self):
@@ -1129,8 +1148,9 @@ class App(SimpleMode, tk.Tk):
             lo, hi = seasons.LEAD_MONTHS
         self.idea_list = ideas.all_ideas(datetime.date.today().month, lo, hi)
         best = []
-        for kind, style in results.best_styles(4):
-            cat = next((c for c, (k, mod) in batch.CATEGORIES.items() if k == kind and style in mod.STYLES), None)
+        for kind, style, known in results.best_sellers(4):
+            cat = known if known in batch.CATEGORIES and style in batch.CATEGORIES[known][1].STYLES else \
+                next((c for c, (k, mod) in batch.CATEGORIES.items() if k == kind and style in mod.STYLES), None)
             if cat:
                 best.append(("Your best sellers", (f"More {batch.CATEGORIES[cat][1].STYLES[style]}",
                                                    "This style sells best in your imported reports.",
@@ -1322,9 +1342,15 @@ class App(SimpleMode, tk.Tk):
     def _import_results(self):
         paths = filedialog.askopenfilenames(title="Choose report CSV files", filetypes=[("CSV", "*.csv"), ("All files", "*.*")])
         msgs = []
+        index = None
+        if paths:
+            try:
+                index = results.design_index(self.out.get(), lambda c: batch.CATEGORIES.get(c, ("",))[0])
+            except Exception:
+                index = None
         for p in paths:
             try:
-                r = results.import_report(p)
+                r = results.import_report(p, index=index)
                 msgs.append(f"{os.path.basename(p)}: {r['matched']} of {r['rows']} rows are Vector Studio files ({r['site']})")
             except Exception as e:
                 msgs.append(f"{os.path.basename(p)}: couldn't read it ({e})")
@@ -2859,12 +2885,18 @@ class App(SimpleMode, tk.Tk):
     def _close(self):
         up = getattr(self, "up_panel", None)
         busy = (self.worker and self.worker.is_alive()) or bool(up and up.uploader_running()) or \
-            bool(getattr(self, "_up_win_panel", None) and self._up_win_panel.uploader_running())
+            bool(getattr(self, "_up_win_panel", None) and self._up_win_panel.uploader_running()) or \
+            _browser_link_busy()
         if busy and not messagebox.askyesno(APP_TITLE, "A job or upload is still running. Quit anyway?"):
             return
         for p in (up, getattr(self, "_up_win_panel", None)):
             if p and p.uploader:
                 p.uploader.stop()
+        try:
+            from vsg import bridge
+            bridge.stop()
+        except Exception:
+            pass
         self.ui["auto_preview"] = self.auto_prev.get()
         self.ui["out"] = self.out.get()
         jobs._save("ui.json", self.ui)

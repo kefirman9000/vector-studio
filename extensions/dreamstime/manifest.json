@@ -1,0 +1,57 @@
+{
+  "manifest_version": 2,
+  "name": "Vector Studio for Dreamstime",
+  "version": "1.0.0",
+  "description": "Fills your Dreamstime week: Vector Studio uploads exactly as many vectors as your weekly limit allows, then this submits them.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "dreamstime@vector-studio.kefirman9000",
+      "strict_min_version": "109.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "icons": {
+    "48": "icons/icon48.png",
+    "96": "icons/icon96.png"
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "tabs",
+    "http://127.0.0.1:47823/*",
+    "*://*.dreamstime.com/*"
+  ],
+  "background": {
+    "scripts": [
+      "background.js"
+    ],
+    "persistent": true
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.dreamstime.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "panel.css"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_action": {
+    "default_title": "Vector Studio for Dreamstime",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "48": "icons/icon48.png",
+      "96": "icons/icon96.png"
+    }
+  }
+}

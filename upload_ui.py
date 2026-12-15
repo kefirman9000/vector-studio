@@ -109,9 +109,46 @@ class UploadPanel(ttk.Frame):
         self.summary.pack(side="left", padx=12)
         self.log = tk.Text(self, height=6, wrap="word", font=("Segoe UI", 9), relief="flat")
         self.log.pack(side="bottom", fill="x")
+        self._build_link_row()
         bar.pack(side="bottom", fill="x", pady=8)
         opts.pack(side="bottom", fill="x")
         wrap.pack(fill="both", expand=True, pady=(2, 6))
+
+    def _build_link_row(self):
+        """Pairing code for the Vector Studio Dreamstime extension, and what it's doing."""
+        from vsg import bridge
+        row = ttk.Frame(self)
+        row.pack(side="bottom", fill="x", pady=(0, 4))
+        ttk.Label(row, text="Dreamstime browser extension · pairing code:").pack(side="left")
+        code = bridge.token()
+        ttk.Label(row, text=code, font=("Consolas", 10, "bold")).pack(side="left", padx=6)
+        ttk.Button(row, text="Copy", command=lambda: (self.clipboard_clear(), self.clipboard_append(code))).pack(side="left")
+        self.link_state = ttk.Label(row, text="", style="Hint.TLabel")
+        self.link_state.pack(side="left", padx=10)
+        self.after(1500, self._poll_link)
+
+    def _poll_link(self):
+        from vsg import bridge
+        if not self.winfo_exists():
+            return
+        if not bridge.running():
+            txt = "link off (another Vector Studio may be open)"
+        else:
+            bits = []
+            rep = bridge.last_report()
+            if rep and rep.get("limit") is not None:
+                bits.append(f"Dreamstime week: {rep.get('left')} of {rep.get('limit')} left")
+            j = bridge._state.get("job")
+            if j:
+                st = j.status()
+                words = {"uploading": f"sending {st.get('files_done', 0)}/{st.get('files_total', 0)} files",
+                         "waiting_csv": f"waiting for Dreamstime ({st.get('csv_left', '?')} left), then the CSV",
+                         "csv_sent": "CSV sent; the extension submits them", "error": "problem (see the extension)",
+                         "stopped": "stopped", "starting": "starting"}
+                bits.append(f"extension job ({st['designs']} designs): " + words.get(st["stage"], st["stage"]))
+            txt = " · ".join(bits) or "ready (waiting for the extension)"
+        self.link_state.configure(text=txt)
+        self.after(3000, self._poll_link)
 
     # ------------------------------------------------------------------ data
     def _out_root(self):

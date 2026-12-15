@@ -15,6 +15,28 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.79.0
+- **Dreamstime browser extension: fill your week and submit it.** A Firefox extension (in
+  `extensions/dreamstime`, and `VectorStudio-Dreamstime.xpi` on each release) that works with Vector Studio:
+  - It reads your week straight from Dreamstime's Upload page: your weekly maximum, what's left, how many
+    files are ready and how many are unfinished.
+  - **Fill my week:** Vector Studio uploads exactly what's left of the week (minus what's already waiting on
+    Dreamstime), JPG to your FTP folder and EPS to `additional/`, sends the Dreamstime CSV once Dreamstime has
+    taken the files in, and the extension then presses Dreamstime's own **Submit completed** and **Confirm**
+    (100 at most per press) until the week is used up.
+  - **Submit ready now** only submits what's already filled in.
+  - Optional: fill each new week by itself (it resets on Sunday) while Firefox and Vector Studio are open.
+  - When Dreamstime asks for a human check, it stops and waits for you to solve it.
+  - It talks to Vector Studio on this computer only (127.0.0.1), with the pairing code shown at the bottom of
+    the **Upload** tab; web pages can't use the link.
+  - Install: in Firefox open `about:debugging` > This Firefox > Load Temporary Add-on, and choose
+    `manifest.json` in `extensions/dreamstime` (this lasts until Firefox closes). To keep it installed, use
+    Firefox Developer Edition or Nightly with `xpinstall.signatures.required` set to false in `about:config`,
+    then open the `.xpi`.
+- **Sales reports match today's file names.** Importing a report on the Results tab now also matches designs by
+  their descriptive file names and titles (Dreamstime renames files, so titles count too). The styles that
+  sell go to the top of the Ideas tab as "Your best sellers", so you can make more of them.
+
 ## New in 1.78.0
 - **13 new styles inspired by xscreensaver** (only the ideas, redrawn as flat vectors; trademarked screensavers
   left out). Each has its own set of palettes and layouts:
