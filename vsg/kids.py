@@ -597,3 +597,7 @@ GENERATORS["ocean"] = _ocean
 from . import iso as _iso3      # noqa: E402  isometric scenes for this category
 STYLES["iso_playground"] = _iso3._i3.STYLES["iso_playground"]
 GENERATORS["iso_playground"] = _iso3._i3.playground
+
+from . import trend26 as _t26      # noqa: E402  hand-drawn doodles
+STYLES.update(_t26.KIDS_STYLES)
+GENERATORS.update(_t26.KIDS)

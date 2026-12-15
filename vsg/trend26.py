@@ -386,3 +386,185 @@ THREE_D_STYLES = {"puffy": "Puffy inflated shapes (hearts, stars, bubbles)"}
 THREE_D = {"puffy": puffy}
 POSTER_STYLES = {"halftone_sunset": "Retro halftone sunset", "woodblock": "Woodblock / linocut landscape"}
 POSTERS = {"halftone_sunset": halftone_sunset, "woodblock": woodblock}
+
+
+# ================================================================== hand-drawn doodles
+DOODLE_SCHEMES = [
+    ("cream", "#FFF8EE", "#2B2B2B", ["#FF8A65", "#FFD54F", "#81C784", "#64B5F6", "#BA68C8"]),
+    ("white", "#FFFFFF", "#222222", ["#FF7A90", "#FFC94D", "#6FD3A0", "#62A8FF", "#B28DFF"]),
+    ("blush", "#FDEDEE", "#3A2C2C", ["#F48FB1", "#FFCC80", "#A5D6A7", "#90CAF9", "#CE93D8"]),
+    ("chalkboard", "#263238", "#F5F5F5", ["#FF8A80", "#FFE57F", "#B9F6CA", "#80D8FF", "#EA80FC"]),
+]
+
+
+def _catmull(pts, n=10, closed=False):
+    """Points along a smooth curve through pts."""
+    if closed:
+        pts = pts + pts[:3]
+    out = []
+    for i in range(len(pts) - 3 if closed else len(pts) - 1):
+        if closed:
+            p0, p1, p2, p3 = pts[i], pts[i + 1], pts[i + 2], pts[i + 3]
+        else:
+            p0, p1, p2, p3 = pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(len(pts) - 1, i + 2)]
+        for k in range(n):
+            t = k / n
+            t2, t3 = t * t, t * t * t
+            out.append(tuple(0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 +
+                                    (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3) for j in (0, 1)))
+    if not closed:
+        out.append(pts[-1])
+    return out
+
+
+def _drift(rng, pts, amp):
+    """A slow, smooth wander along the line (a hand drifting), not per-point jitter."""
+    n = len(pts)
+    ph = [rng.uniform(0, math.tau) for _ in range(4)]
+    f = [rng.uniform(1.2, 2.2), rng.uniform(2.5, 4.0)]
+    out = []
+    for i, (x, y) in enumerate(pts):
+        t = i / max(1, n - 1)
+        out.append((x + amp * (math.sin(f[0] * math.tau * t + ph[0]) * 0.7 + math.sin(f[1] * math.tau * t + ph[1]) * 0.3),
+                    y + amp * (math.sin(f[0] * math.tau * t + ph[2]) * 0.7 + math.sin(f[1] * math.tau * t + ph[3]) * 0.3)))
+    return out
+
+
+def _brush(rng, pts, w):
+    """A filled pen stroke along pts: thin at both ends, swelling with a little pen pressure in between."""
+    n = len(pts)
+    ph = rng.uniform(0, math.tau)
+    left, right = [], []
+    for i, (x, y) in enumerate(pts):
+        a, b = pts[max(0, i - 1)], pts[min(n - 1, i + 1)]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        L = math.hypot(dx, dy) or 1
+        t = i / max(1, n - 1)
+        ww = w * (0.25 + 0.75 * math.sin(math.pi * t) ** 0.4) * (1 + 0.14 * math.sin(5 * math.pi * t + ph))
+        nx, ny = -dy / L * ww / 2, dx / L * ww / 2
+        left.append((x + nx, y + ny))
+        right.append((x - nx, y - ny))
+    return polygon(left + right[::-1])
+
+
+def _ink(doc, rng, ctrl, w, ink, closed=False, amp=None):
+    amp = w * 1.2 if amp is None else amp
+    if closed:                                                 # start anywhere, go round, overshoot past the start
+        k = rng.randrange(len(ctrl))
+        ctrl = ctrl[k:] + ctrl[:k]
+        ctrl = ctrl + ctrl[:2]
+        line = _catmull(ctrl, 10)
+        line = line[: int(len(line) * (len(ctrl) - 1.6) / (len(ctrl) - 1))]
+    else:
+        line = _catmull(ctrl, 10)
+    doc.add("Ink", Shape(_brush(rng, _drift(rng, line, amp), w), fill=ink))
+
+
+def doodles(rng, W, H, pal):
+    sname, bg, ink, accents = rng.choice(DOODLE_SCHEMES)
+    doc = Doc(W, H, bg)
+    m = min(W, H)
+    w = S(m * 0.0075)
+
+    def colour(pts, col):
+        off = w * rng.uniform(1.5, 3)
+        doc.add("Color", Shape(smooth_closed([(x + off, y + off) for x, y in pts], 1.0), fill=col))
+
+    def heart(x, y, r):
+        pts = _heart(x, y, r)[::3]
+        colour(pts, rng.choice(accents))
+        _ink(doc, rng, pts, w, ink, True)
+
+    def starf(x, y, r):
+        pts = [(x + r * (1 if i % 2 == 0 else 0.45) * math.cos(-math.pi / 2 + i * math.pi / 5),
+                y + r * (1 if i % 2 == 0 else 0.45) * math.sin(-math.pi / 2 + i * math.pi / 5)) for i in range(10)]
+        dense = []                                             # straight runs between the points keep them sharp
+        for a, b in zip(pts, pts[1:] + pts[:1]):
+            dense += [a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)]
+        colour(pts, rng.choice(accents))
+        _ink(doc, rng, dense, w, ink, True)
+
+    def sun(x, y, r):
+        pts = [(x + r * 0.5 * math.cos(t * math.tau / 10), y + r * 0.5 * math.sin(t * math.tau / 10)) for t in range(10)]
+        colour(pts, accents[1])
+        _ink(doc, rng, pts, w, ink, True)
+        for k in range(9):
+            a = k * math.tau / 9 + rng.uniform(-0.1, 0.1)
+            r0, r1 = r * rng.uniform(0.64, 0.7), r * rng.uniform(0.98, 1.1)
+            mid = (r0 + r1) / 2
+            _ink(doc, rng, [(x + r0 * math.cos(a), y + r0 * math.sin(a)), (x + mid * math.cos(a + 0.03), y + mid * math.sin(a + 0.03)),
+                            (x + r1 * math.cos(a), y + r1 * math.sin(a))], w * 1.1, ink, amp=w * 0.15)
+
+    def cloud(x, y, r):
+        bumps = [(-0.55, 0.3), (-0.15, 0.44), (0.28, 0.38), (0.62, 0.27)]
+        top = []
+        for i in range(41):                                    # the outline is the top edge of the overlapping bumps
+            px = -0.85 + 1.7 * i / 40
+            ys = [-(rr * rr - (px - bx) ** 2) ** 0.5 for bx, rr in bumps if abs(px - bx) < rr]
+            top.append((x + px * r, y + (min(ys) if ys else 0) * r))
+        pts = top + [(x + 0.7 * r, y + 0.08 * r), (x, y + 0.1 * r), (x - 0.7 * r, y + 0.08 * r)]
+        colour(pts, accents[3])
+        _ink(doc, rng, pts, w, ink, True, amp=w * 0.6)
+
+    def swirl(x, y, r):
+        _ink(doc, rng, [(x + r * (t / 14) * math.cos(t * 0.9), y + r * (t / 14) * math.sin(t * 0.9)) for t in range(15)], w, ink)
+
+    def leaf(x, y, r):
+        a = rng.uniform(0, math.tau)
+        ca, sa = math.cos(a), math.sin(a)
+        local = [(0.38 * math.sin(t / 6 * math.pi), -1 + t / 3) for t in range(7)] + [(-0.38 * math.sin(t / 6 * math.pi), 1 - t / 3) for t in range(1, 6)]
+        pts = [(x + r * (px * ca - py * sa), y + r * (px * sa + py * ca)) for px, py in local]
+        colour(pts, accents[2])
+        _ink(doc, rng, pts, w, ink, True)
+        _ink(doc, rng, [(x + r * 1.25 * sa, y - r * 1.25 * ca), (x, y), (x - r * 0.7 * sa, y + r * 0.7 * ca)], w * 0.8, ink, amp=w * 0.4)
+
+    def flower(x, y, r):
+        for k in range(5):                                     # five loopy petals around a dot
+            a = k * math.tau / 5 + rng.uniform(-0.1, 0.1)
+            px, py = x + r * 0.5 * math.cos(a), y + r * 0.5 * math.sin(a)
+            pts = [(px + r * 0.38 * math.cos(a) * math.cos(t) - r * 0.24 * math.sin(a) * math.sin(t),
+                    py + r * 0.38 * math.sin(a) * math.cos(t) + r * 0.24 * math.cos(a) * math.sin(t)) for t in [i * math.tau / 8 for i in range(8)]]
+            if k == 0:
+                colour(pts, accents[0])
+            _ink(doc, rng, pts, w * 0.9, ink, True, amp=w * 0.6)
+        colour([(x + r * 0.2 * math.cos(t * math.tau / 8), y + r * 0.2 * math.sin(t * math.tau / 8)) for t in range(8)], accents[1])
+        _ink(doc, rng, [(x + r * 0.18 * math.cos(t * math.tau / 8), y + r * 0.18 * math.sin(t * math.tau / 8)) for t in range(8)], w, ink, True, amp=w * 0.3)
+
+    themes = {"sky": [sun, cloud, starf, swirl], "love": [heart, starf, swirl, flower], "nature": [leaf, flower, sun, swirl],
+              "mix": [heart, starf, sun, cloud, swirl, leaf, flower]}
+    theme = rng.choice(list(themes))
+    makers = themes[theme]
+    spots = []
+    for _ in range(800):
+        r = S(m * rng.uniform(0.07, 0.11))
+        x, y = rng.uniform(r * 1.3, W - r * 1.3), rng.uniform(r * 1.3, H - r * 1.3)
+        if blocked(x, y, W, H, r):
+            continue
+        if all(math.hypot(x - a, y - b) > (r + c) * 1.25 for a, b, c in spots):
+            spots.append((x, y, r))
+    spots = spots[:count(24, 6, 80)]
+    used = []
+    for i, (x, y, r) in enumerate(spots):
+        f = makers[i % len(makers)]
+        f(x, y, r)
+        used.append(f.__name__)
+    for _ in range(count(40, 0, 200)):                         # dots between the doodles
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        if all(math.hypot(x - a, y - b) > c * 1.3 for a, b, c in spots):
+            doc.add("Ink", Shape(circle(x, y, w * 0.8), fill=ink))
+    words = {"heart": "Hearts", "starf": "Stars", "sun": "Suns", "cloud": "Clouds", "swirl": "Swirls", "leaf": "Leaves", "flower": "Flowers"}
+    names = [words[n] for n in dict.fromkeys(used)]
+    from .metadata import _join
+    where = "on Chalkboard" if sname == "chalkboard" else f"on {sname.title()} Background"
+    return doc, _bg_info("ink_doodles", rng.choice([
+        f"Hand Drawn Doodle {_join(names[:4])} {where}, Cute Ink Sketch Style",
+        f"Cute Hand Drawn Doodles of {_join(names[:4])} with Offset Color Fills",
+        f"Playful Ink Doodle Set, Sketchy {_join(names[:4])} {where}"]),
+        ["doodles", "hand drawn", "ink sketch"] + [n.lower() for n in names],
+        ["doodle", "sketch", "cute", "playful", "kids", "childish", "line art", "scribble", "whimsical", "fun", "marker"],
+        accents[:3], bg, noun="", size="large_digital",
+        focus_kw=["hand drawn doodles", "doodle", "doodle " + names[0].lower()], short=f"Hand Drawn Doodle {_join(names[:3])}")
+
+
+KIDS_STYLES = {"ink_doodles": "Hand-drawn ink doodles"}
+KIDS = {"ink_doodles": doodles}
