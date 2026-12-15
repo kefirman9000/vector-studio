@@ -2,6 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
+<link rel="stylesheet" href="progress.css">
 <style>
   body { width: 340px; margin: 0; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; background: #15202b; color: #e8eef4; }
   header { background: #1e6ec8; padding: 8px 12px; font-weight: 600; }
@@ -29,17 +30,20 @@
   <div id="week"></div>
   <div id="run"></div>
 </section>
+<div id="prog" class="vsp-box"></div>
 <section class="row">
   <button id="fill" class="go" title="Vector Studio uploads exactly what's left of your week, then they're submitted">Fill my week</button>
   <button id="submit">Submit ready now</button>
   <button id="stop" class="stop">Stop</button>
 </section>
+<section><a id="choose" href="#" style="color:#8cc4ff">Choose what to upload...</a> <span id="pickinfo" style="color:#8da2b5"></span></section>
 <section>
   <label>Pairing code (Vector Studio > Upload tab): <input id="code" type="text" placeholder="XXXX-XXXX-XXXX"></label>
   <label><input id="auto" type="checkbox"> Fill each new week by itself (Sundays, while Firefox and Vector Studio are open)</label>
   <button id="save">Save</button> <span id="saved" class="ok"></span>
 </section>
 <section><div id="log"></div></section>
+<script src="progress.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>

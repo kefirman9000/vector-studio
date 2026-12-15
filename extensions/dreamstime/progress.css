@@ -1,0 +1,10 @@
+.vsp-box { padding: 8px 10px; background: #1b2a38; border-bottom: 1px solid #22313f; display: none; }
+.vsp-steps { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 11px; color: #8da2b5; margin-bottom: 6px; }
+.vsp-step.vsp-done { color: #7fe0a0; }
+.vsp-step.vsp-now { color: #fff; font-weight: 600; }
+.vsp-bar { height: 10px; background: #0e1720; border-radius: 5px; overflow: hidden; position: relative; }
+.vsp-fill { height: 100%; background: linear-gradient(90deg, #2e9b57, #4cc47a); border-radius: 5px; transition: width .4s; }
+.vsp-busy .vsp-fill { position: absolute; animation: vsp-slide 1.4s ease-in-out infinite; }
+@keyframes vsp-slide { 0% { left: -35%; } 100% { left: 100%; } }
+.vsp-text { margin-top: 5px; font-size: 12px; color: #e8eef4; }
+.vsp-text.vsp-bad { color: #ffcf6b; }

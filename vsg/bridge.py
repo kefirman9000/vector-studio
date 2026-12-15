@@ -4,14 +4,21 @@ Listens on this computer only (127.0.0.1:47823). Every request needs the pairing
 Upload tab, and requests coming from a web page (an http/https Origin) are refused, so no website can start an upload.
 
   GET  /status              who we are, whether a Dreamstime login is set, how many unsent Dreamstime designs exist
-  POST /dreamstime/fill     {"count": N}: send up to N unsent designs (JPG to the FTP folder, EPS to additional/),
-                            then send the Dreamstime CSV once Dreamstime has taken the JPGs in (as the Upload tab does)
+  GET  /dreamstime/options  categories and batches with their unsent designs (for choosing what to upload)
+  POST /dreamstime/plan     {"count", "filters"}: which designs would go, without sending anything
+  GET  /thumb?f=&b=         a small preview of one design
+  POST /dreamstime/fill     {"count": N, "filters": {...}}: send up to N unsent designs the proper way: every JPG,
+                            then (once Dreamstime has taken the JPGs in) every EPS into additional/, then the CSV
+  filters: categories [names] or null = all, batches [folder names] or null = all, order "newest" | "oldest" |
+           "mixed", singles true/false (single icons), seasonal "any" | "only" | "skip"
   GET  /dreamstime/job      progress of that
   POST /dreamstime/stop     stop the upload
   POST /dreamstime/report   the extension's view of the week (limit, left, submitted), shown in the Upload tab
 """
 import json
 import os
+import random
+from urllib.parse import urlparse, parse_qs
 import secrets
 import threading
 import time
@@ -45,9 +52,9 @@ def token():
 
 
 # ---------------------------------------------------------------- choosing designs
-def unsent_designs(root, limit=None):
-    """[(folder, record, [files])] for Dreamstime designs never sent, newest batches first. Each design is its main
-    JPG plus its EPS (additional/); a design counts as sent once its JPG is in the upload history."""
+def _all_unsent(root):
+    """[(folder, record, [files])] for every Dreamstime design never sent, newest batches first. A design is sent once
+    its JPG is in the upload history; if only its EPS is missing, that EPS alone is listed (it joins its JPG)."""
     hist = uploader.load_history()
     out = []
     for folder in uploader.find_batches(root):
@@ -55,12 +62,103 @@ def unsent_designs(root, limit=None):
             files = uploader.design_files(folder, SITE, rec)
             if not files or not any(p.lower().endswith((".jpg", ".jpeg")) for p in files):
                 continue
-            if uploader.sent_before(files, SITE, hist):
-                continue
-            out.append((folder, rec, files))
-            if limit is not None and len(out) >= limit:
-                return out
+            done = set(uploader.sent_before(files, SITE, hist))
+            left = [p for p in files if p not in done]
+            if left:
+                out.append((folder, rec, left))
     return out
+
+
+def _is_main(files):
+    return any(p.lower().endswith((".jpg", ".jpeg")) for p in files)
+
+
+def _keep(folder, rec, f):
+    if not f:
+        return True
+    if f.get("categories") is not None and rec.get("category", "") not in f["categories"]:
+        return False
+    if f.get("batches") is not None and os.path.basename(folder) not in f["batches"]:
+        return False
+    if f.get("singles") is False and rec.get("single_icon"):
+        return False
+    seasonal = bool(rec.get("season"))
+    if f.get("seasonal") == "only" and not seasonal or f.get("seasonal") == "skip" and seasonal:
+        return False
+    return True
+
+
+def unsent_designs(root, limit=None, filters=None):
+    """The designs a fill would send, in order. Leftover EPS files (their JPG went before) always come along and
+    don't count toward the limit: they don't make new items on Dreamstime."""
+    filters = filters or {}
+    items = [x for x in _all_unsent(root) if _keep(*x[:2], filters)]
+    fresh = [x for x in items if _is_main(x[2])]
+    leftovers = [x for x in items if not _is_main(x[2])]
+    order = filters.get("order", "newest")
+    if order == "oldest":
+        fresh.reverse()
+    elif order == "mixed":            # take turns between styles so one style doesn't fill the week
+        rnd = random.Random()
+        groups = {}
+        for x in fresh:
+            groups.setdefault((x[1].get("category"), x[1].get("style")), []).append(x)
+        pools = list(groups.values())
+        for g in pools:
+            rnd.shuffle(g)
+        rnd.shuffle(pools)
+        fresh = []
+        while any(pools):
+            for g in pools:
+                if g:
+                    fresh.append(g.pop())
+    if limit is not None:
+        fresh = fresh[:limit]
+    return fresh + leftovers
+
+
+def options(root):
+    cats, batches = {}, {}
+    singles = seasonal = 0
+    for folder, rec, files in _all_unsent(root):
+        if not _is_main(files):
+            continue
+        c = rec.get("category") or "Other"
+        cats[c] = cats.get(c, 0) + 1
+        b = batches.setdefault(os.path.basename(folder), {"name": os.path.basename(folder), "unsent": 0,
+                                                          "made": os.path.getmtime(os.path.join(folder, "metadata.json"))})
+        b["unsent"] += 1
+        singles += bool(rec.get("single_icon"))
+        seasonal += bool(rec.get("season"))
+    return {"categories": [{"name": k, "unsent": v} for k, v in sorted(cats.items(), key=lambda kv: -kv[1])],
+            "batches": sorted(batches.values(), key=lambda b: -b["made"])[:40], "singles": singles, "seasonal": seasonal,
+            "total": sum(cats.values())}
+
+
+def _describe(x):
+    folder, rec, files = x
+    return {"title": rec.get("adobe_title") or rec.get("title", ""), "category": rec.get("category", ""),
+            "style": rec.get("style", ""), "season": rec.get("season") or "", "batch": os.path.basename(folder),
+            "base": rec.get("base", ""), "eps_only": not _is_main(files)}
+
+
+def thumb(root, batch, base, size=220):
+    """JPEG bytes of a small preview (from the batch's previews/ folder, else its Dreamstime JPG)."""
+    from PIL import Image
+    import io
+    for folder in uploader.find_batches(root):
+        if os.path.basename(folder) != batch:
+            continue
+        safe = os.path.basename(base)
+        for p in (os.path.join(folder, "previews", safe + ".jpg"),
+                  os.path.join(folder, "sites", SITE, safe + ".jpg"), os.path.join(folder, SITE, safe + ".jpg")):
+            if os.path.exists(p):
+                im = Image.open(p)
+                im.thumbnail((size, size))
+                buf = io.BytesIO()
+                im.convert("RGB").save(buf, "JPEG", quality=80)
+                return buf.getvalue()
+    return None
 
 
 class FillJob(threading.Thread):
@@ -92,12 +190,15 @@ class FillJob(threading.Thread):
     def run(self):
         files = [p for _, _, fs in self.picks for p in fs]
         self.up = uploader.Uploader(None, [SITE], self.enc_only, True, files_by_site={SITE: files})
+        self.csv_stage = ""
         if not self.up.start():
             self.stage = "error"
             self.note("Couldn't start: add your Dreamstime login in Vector Studio (Upload › Logins).")
             return
         self.stage = "uploading"
-        self.note(f"Sending {len(self.picks)} designs ({len(files)} files) to Dreamstime by FTP.")
+        n_new = sum(1 for _, _, fs in self.picks if _is_main(fs))
+        self.note(f"Sending {n_new} designs: every JPG first, then (once Dreamstime has taken them in) the vector "
+                  f"files into 'additional', then the CSV.")
         while self.up.status()["running"]:
             time.sleep(1)
         p = self.up.status()["sites"].get(SITE, {})
@@ -110,7 +211,11 @@ class FillJob(threading.Thread):
             self.stage = "error"
             self.note("Nothing reached Dreamstime.")
             return
-        sent = [rec for _, rec, _ in self.picks]
+        sent = [rec for _, rec, fs in self.picks if _is_main(fs)]
+        if not sent:
+            self.stage = "csv_sent"
+            self.note("Only leftover vector files went up; there's no new CSV to send.")
+            return
         name, head, rows = SITES.csv_for(SITE, sent)
         d = os.path.join(_state["out_root"]() or os.path.expanduser("~"), "upload_csvs",
                          datetime.now().strftime("%Y-%m-%d_%H-%M-%S") + "_browser")
@@ -119,9 +224,10 @@ class FillJob(threading.Thread):
         SITES.write_csv(self.csv_path, head, rows)
         login = uploader.load_logins().get(SITE)
         self.stage = "waiting_csv"
-        self.note("Files sent. Waiting for Dreamstime to take the JPGs in, then the CSV fills in titles and keywords.")
+        self.note("JPGs and vectors sent. Now the CSV, which fills in titles, descriptions, keywords and categories.")
+        # the JPGs were already taken in before the vectors went (the uploader waits for that), so this is quick
         self.watch = uploader.CsvAfterUpload(login, self.csv_path, [r["files"][SITE] for r in sent],
-                                             every=60, first_wait=45, encrypted_only=self.enc_only)
+                                             every=60, first_wait=5, encrypted_only=self.enc_only)
         self.watch.start()
         self.watch.join()
         st = self.watch.state
@@ -132,11 +238,16 @@ class FillJob(threading.Thread):
             self.stage = "csv_sent" if st["stage"] == "sent" else "error"
 
     def status(self):
-        s = {"stage": self.stage, "designs": len(self.picks), "started": self.started_at,
+        """stage: starting, uploading (step: jpgs | intake | vectors), waiting_csv, csv_sent, error, stopped."""
+        s = {"stage": self.stage, "designs": sum(1 for _, _, fs in self.picks if _is_main(fs)), "started": self.started_at,
              "messages": self.messages[-12:], "csv": os.path.basename(self.csv_path)}
         if self.up:
             p = self.up.status()["sites"].get(SITE, {})
-            s.update(files_done=p.get("done", 0), files_total=p.get("total", 0), skipped=p.get("skipped", 0))
+            s.update(files_done=p.get("done", 0), files_total=p.get("total", 0), skipped=p.get("skipped", 0),
+                     bytes=p.get("bytes", 0), total_bytes=p.get("total_bytes", 1), current=p.get("current", ""),
+                     jpg_done=p.get("main_done", 0), jpg_total=p.get("main_total", 0),
+                     eps_done=p.get("extra_done", 0), eps_total=p.get("extra_total", 0), intake_left=p.get("intake_left"),
+                     step={"main": "jpgs", "intake": "intake", "extra": "vectors"}.get(p.get("phase"), "jpgs"))
         if self.watch and self.stage == "waiting_csv":
             s["csv_left"] = self.watch.state.get("left")
         return s
@@ -190,6 +301,19 @@ class Handler(BaseHTTPRequestHandler):
                              "dreamstime_login": bool(login.get("username") and login.get("password")),
                              "unsent": len(unsent_designs(_state["out_root"]())),
                              "job": _state["job"].status() if _state["job"] else None})
+        elif self.path == "/dreamstime/options":
+            self._send(200, options(_state["out_root"]()))
+        elif self.path.startswith("/thumb?"):
+            q = parse_qs(urlparse(self.path).query)
+            data = thumb(_state["out_root"](), (q.get("f") or [""])[0], (q.get("b") or [""])[0])
+            if not data:
+                return self._send(404, {"error": "no preview"})
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "max-age=3600")
+            self.end_headers()
+            self.wfile.write(data)
         elif self.path == "/dreamstime/job":
             self._send(200, _state["job"].status() if _state["job"] else {"stage": "none"})
         else:
@@ -199,24 +323,30 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return
         data = self._body()
+        filters = data.get("filters") if isinstance(data.get("filters"), dict) else {}
+        try:
+            count = max(0, min(int(data.get("count", 0)), 5000))
+        except (TypeError, ValueError):
+            count = 0
+        if self.path == "/dreamstime/plan":
+            picks = unsent_designs(_state["out_root"](), count, filters)
+            return self._send(200, {"designs": [_describe(x) for x in picks],
+                                    "matching": sum(1 for x in unsent_designs(_state["out_root"](), None, filters)
+                                                    if _is_main(x[2]))})
         if self.path == "/dreamstime/fill":
-            try:
-                count = max(0, min(int(data.get("count", 0)), 5000))
-            except (TypeError, ValueError):
-                count = 0
             with _lock:
                 if job_running():
                     return self._send(409, {"error": "already sending", "job": _state["job"].status()})
                 if not count:
                     return self._send(200, {"started": False, "designs": 0, "message": "nothing to send"})
-                picks = unsent_designs(_state["out_root"](), count)
+                picks = unsent_designs(_state["out_root"](), count, filters)
                 if not picks:
                     return self._send(200, {"started": False, "designs": 0,
-                                            "message": "no unsent Dreamstime designs: make a batch with Dreamstime ticked"})
+                                            "message": "no unsent Dreamstime designs match your choices (or make a batch with Dreamstime ticked)"})
                 j = FillJob(picks, bool(_state.get("enc_only")))
                 _state["job"] = j
                 j.start()
-            self._send(200, {"started": True, "designs": len(picks)})
+            self._send(200, {"started": True, "designs": sum(1 for _, _, fs in picks if _is_main(fs))})
         elif self.path == "/dreamstime/stop":
             if _state["job"]:
                 _state["job"].stop()

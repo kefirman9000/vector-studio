@@ -15,6 +15,18 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.80.0
+- **Choose what goes to Dreamstime.** The extension has a settings page ("Choose what to upload" in its popup or
+  on the Dreamstime panel): pick categories and batches, newest / oldest / mixed (takes turns between styles),
+  single icons on or off, seasonal designs included / only / left out, at most N per run, and how many of the
+  week's slots to keep free (for photos). A preview shows thumbnails of exactly what the next "Fill my week" sends.
+- **Proper Dreamstime upload order, everywhere.** Every JPG goes first; Vector Studio then waits until Dreamstime
+  has taken them in (they leave the FTP folder for Unfinished), sends every vector EPS into `additional/` so each
+  finds its JPG, and only then the CSV. The Upload tab works the same way now, and shows "JPGs 3/3, then vectors
+  1/3" while it goes. A vector whose JPG went earlier but didn't arrive itself is sent on the next run.
+- **Progress bars.** The Dreamstime panel and the extension popup show the five steps (JPGs, Dreamstime takes them
+  in, vectors, CSV, submit) with a live bar; the Upload tab's extension line has one too.
+
 ## New in 1.79.0
 - **Dreamstime browser extension: fill your week and submit it.** A Firefox extension (in
   `extensions/dreamstime`, packaged on each release) that works with Vector Studio:

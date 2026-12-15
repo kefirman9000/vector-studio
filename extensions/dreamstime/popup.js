@@ -29,6 +29,14 @@ async function refresh() {
   $("week").textContent = w ? `Week: ${w.left ?? "?"} of ${w.limit ?? "?"} left | ${w.ready ?? "?"} ready | ${w.unfinished ?? "?"} unfinished` +
     ` (read ${new Date(w.at).toLocaleTimeString()})` : "Open Dreamstime's Upload page once to read your week.";
   $("run").textContent = s.run ? `Running: ${s.run.mode === "fill" ? "Fill my week" : "Submit ready"} | ${s.run.phase} | ${s.run.submitted} submitted` : "";
+  const job = s.run && s.run.mode === "fill" && s.run.phase !== "measure" ? await send({ type: "job" }) : null;
+  VSProgress.render($("prog"), s.run, job);
+  const p = s.pick || {};
+  const bits = [p.categories ? p.categories.length + " categories" : "all categories",
+    p.batches ? p.batches.length + " batches" : "all batches", p.order || "newest"];
+  if (Number(p.maxPerRun) > 0) bits.push("max " + p.maxPerRun + " per run");
+  if (Number(p.reserve) > 0) bits.push(p.reserve + " kept free");
+  $("pickinfo").textContent = "(" + bits.join(", ") + ")";
   $("log").textContent = (s.log || []).slice(-25).join("\n");
   $("log").scrollTop = 1e6;
 }
@@ -43,5 +51,6 @@ $("fill").onclick = async () => { const r = await send({ type: "start", mode: "f
 $("submit").onclick = async () => { const r = await send({ type: "start", mode: "submit" }); if (!r.ok) $("run").textContent = r.error; else refresh(); };
 $("stop").onclick = async () => { await send({ type: "stop" }); refresh(); };
 
+$("choose").onclick = (e) => { e.preventDefault(); browser.runtime.openOptionsPage(); window.close(); };
 refresh();
 setInterval(refresh, 3000);

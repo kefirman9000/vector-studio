@@ -471,9 +471,13 @@ class Uploader:
                 order = spread_order(todo, f"{s['name']}-{time.time()}")
                 order = upload_order(order, s["name"])
                 self._todo[s["name"]] = order
+                mains = [x for x in order if "/" not in remote_name(x, s["name"])]
                 self.progress[s["name"]] = {"label": s["label"], "state": "waiting", "done": 0, "total": len(todo),
                                             "bytes": 0, "total_bytes": sum(os.path.getsize(x) for x in todo) or 1,
-                                            "current": "", "errors": [], "notes": [], "skipped": len(sent), "encrypted": None}
+                                            "current": "", "errors": [], "notes": [], "skipped": len(sent), "encrypted": None,
+                                            # Dreamstime: JPGs, then (once Dreamstime has taken them in) the vectors
+                                            "phase": "main", "main_done": 0, "main_total": len(mains),
+                                            "extra_done": 0, "extra_total": len(order) - len(mains), "intake_left": None}
         threads = [threading.Thread(target=self._run_site, args=(s,), daemon=True) for s in self.sites]
         for t in threads:
             t.start()
@@ -514,9 +518,42 @@ class Uploader:
                 w.writerow([datetime.now().isoformat(timespec="seconds"), site["label"], path, os.path.getsize(path),
                             "yes" if encrypted else "no", sha])
 
+    def _wait_intake(self, site, names, longest=2700, every=15):
+        """Dreamstime: wait until it has taken the uploaded JPGs in (they leave the FTP folder for Unfinished), so
+        each vector in additional/ finds its JPG. Returns False if stopped. After `longest` seconds it carries on."""
+        name = site["name"]
+        start = time.monotonic()
+        self._set(name, state="taking in", phase="intake", current="", intake_left=len(names))
+        while True:
+            while self.paused and not self.stop_requested:
+                time.sleep(0.2)
+            if self.stop_requested:
+                return False
+            try:
+                c = connect(site, timeout=60, encrypted_only=self.encrypted_only)
+                try:
+                    left = len(names & set(c.listdir()))
+                finally:
+                    c.close()
+                self._set(name, intake_left=left)
+                if left == 0:
+                    self._note(name, "Dreamstime has taken all the JPGs in; now the vector files.")
+                    return True
+            except Exception as e:
+                self._note(name, f"couldn't look at the FTP folder ({e}); trying again")
+            if time.monotonic() - start >= longest:
+                self._note(name, "Dreamstime is still taking JPGs in after 45 minutes; sending the vector files anyway.")
+                return True
+            for _ in range(every * 5):
+                if self.stop_requested:
+                    return False
+                time.sleep(0.2)
+
     def _run_site(self, site):
         name = site["name"]
         conn, on_server, fails, last = None, set(), 0, ""
+        two_step = bool(SITES.get(name, {}).get("additional_dir"))
+        mains_here, waited = set(), False
 
         def hang_up():
             nonlocal conn
@@ -532,6 +569,14 @@ class Uploader:
                 self._set(name, state="stopped", current="")
                 return
             remote = remote_name(path, name)
+            if two_step and "/" in remote and not waited:
+                waited = True
+                if mains_here:
+                    hang_up()
+                    if not self._wait_intake(site, set(mains_here)):
+                        self._set(name, state="stopped", current="")
+                        return
+                self._set(name, phase="extra")
             sha = file_sha256(path)
             ok = skipped = False
             attempt = 0
@@ -587,12 +632,15 @@ class Uploader:
                         self._remove_partial(site, remote)
                     attempt += 1
                     time.sleep(min(2 * attempt, 4))
+            if (ok or skipped) and two_step and "/" not in remote:
+                mains_here.add(remote)
             if ok:
                 fails = 0
                 _record(name, sha, path)
                 self._receipt(site, path, sha, conn.encrypted if conn else False)
                 with self.lock:
                     self.progress[name]["done"] += 1
+                    self.progress[name]["extra_done" if "/" in remote else "main_done"] += 1
             elif skipped:
                 with self.lock:
                     self.progress[name]["skipped"] += 1

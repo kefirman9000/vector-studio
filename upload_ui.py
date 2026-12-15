@@ -16,7 +16,8 @@ from vsg import sites as SITES
 ON, OFF = "☑", "☐"
 STATE_WORDS = {"waiting": "Waiting", "connecting": "Connecting…", "uploading": "Uploading", "paused": "Paused",
                "stopped": "Stopped", "error": "Couldn't upload", "finished": "Done ✔",
-               "finished with errors": "Done, with problems", "tidying up": "Removing a half-sent file…"}
+               "finished with errors": "Done, with problems", "tidying up": "Removing a half-sent file…",
+               "taking in": "Waiting for Dreamstime to take the JPGs in…"}
 CSV_ON_WEBSITE = ("adobe", "shutterstock", "depositphotos", "123rf", "freepik", "vecteezy", "pond5")
 
 
@@ -123,6 +124,8 @@ class UploadPanel(ttk.Frame):
         code = bridge.token()
         ttk.Label(row, text=code, font=("Consolas", 10, "bold")).pack(side="left", padx=6)
         ttk.Button(row, text="Copy", command=lambda: (self.clipboard_clear(), self.clipboard_append(code))).pack(side="left")
+        self.link_bar = ttk.Progressbar(row, length=160, maximum=1000, mode="determinate")
+        self.link_bar.pack(side="left", padx=(10, 0))
         self.link_state = ttk.Label(row, text="", style="Hint.TLabel")
         self.link_state.pack(side="left", padx=10)
         self.after(1500, self._poll_link)
@@ -139,16 +142,30 @@ class UploadPanel(ttk.Frame):
             if rep and rep.get("limit") is not None:
                 bits.append(f"Dreamstime week: {rep.get('left')} of {rep.get('limit')} left")
             j = bridge._state.get("job")
+            frac = None
             if j:
                 st = j.status()
-                words = {"uploading": f"sending {st.get('files_done', 0)}/{st.get('files_total', 0)} files",
-                         "waiting_csv": f"waiting for Dreamstime ({st.get('csv_left', '?')} left), then the CSV",
-                         "csv_sent": "CSV sent; the extension submits them", "error": "problem (see the extension)",
-                         "stopped": "stopped", "starting": "starting"}
-                bits.append(f"extension job ({st['designs']} designs): " + words.get(st["stage"], st["stage"]))
+                if st["stage"] == "uploading":
+                    step = st.get("step")
+                    if step == "intake":
+                        t, left = st.get("jpg_total") or 0, st.get("intake_left") or 0
+                        what, frac = f"2/4 Dreamstime has taken in {t - left} of {t} JPGs", (t - left) / t if t else None
+                    elif step == "vectors":
+                        what, frac = f"3/4 vector {st.get('eps_done', 0)} of {st.get('eps_total', 0)}", \
+                            st.get("eps_done", 0) / max(1, st.get("eps_total", 0))
+                    else:
+                        what, frac = f"1/4 JPG {st.get('jpg_done', 0)} of {st.get('jpg_total', 0)}", \
+                            st.get("jpg_done", 0) / max(1, st.get("jpg_total", 0))
+                else:
+                    what = {"waiting_csv": "4/4 sending the CSV", "csv_sent": "done; the extension submits them",
+                            "error": "problem (see the extension)", "stopped": "stopped", "starting": "starting"
+                            }.get(st["stage"], st["stage"])
+                    frac = 1.0 if st["stage"] == "csv_sent" else None
+                bits.append(f"extension job ({st['designs']} designs): {what}")
+            self.link_bar.configure(value=int(1000 * frac) if frac is not None else 0)
             txt = " · ".join(bits) or "ready (waiting for the extension)"
         self.link_state.configure(text=txt)
-        self.after(3000, self._poll_link)
+        self.after(1500, self._poll_link)
 
     # ------------------------------------------------------------------ data
     def _out_root(self):
@@ -398,7 +415,7 @@ class UploadPanel(ttk.Frame):
             if before and self.skip_sent.get():
                 bits.append(f"{before} sent before (skipped)")
             if s == "dreamstime":
-                bits.append("JPGs first, EPS into 'additional'")
+                bits.append("JPGs first, then the EPS files into 'additional' once Dreamstime has the JPGs, then the CSV")
             if not self.uploader_running():
                 self.srow[s]["what"].configure(text=", ".join(bits))
             total += n
@@ -446,7 +463,11 @@ class UploadPanel(ttk.Frame):
             done_all = p["state"].startswith("finished") and not p["errors"]
             row["bar"]["value"] = 1000 if done_all else int(1000 * min(1.0, p["bytes"] / max(1, p["total_bytes"])))
             enc = {True: " · encrypted", False: " · not encrypted", None: ""}[p["encrypted"]]
-            row["state"].configure(text=f"{STATE_WORDS.get(p['state'], p['state'])}  {p['done']} of {p['total']}{enc}")
+            extra = ""
+            if p.get("extra_total"):
+                extra = (f"  (JPGs {p['main_done']}/{p['main_total']}, then vectors {p['extra_done']}/{p['extra_total']}"
+                         + (f"; {p['intake_left']} JPGs still being taken in" if p["state"] == "taking in" else "") + ")")
+            row["state"].configure(text=f"{STATE_WORDS.get(p['state'], p['state'])}  {p['done']} of {p['total']}{enc}{extra}")
             cur = p["current"] if p["state"] == "uploading" else ""
             row["what"].configure(text=cur or row["what"].cget("text"))
             lines += [f"{p['label']}: {m}" for m in p["notes"] + p["errors"]]

@@ -15,7 +15,9 @@ const UPLOAD_URL = "https://www.dreamstime.com/upload";
 const defaults = {
   code: "",
   autoWeekly: false,
-  run: null,            // {mode: "fill"|"submit", phase, startedAt, submitted, designs, csvAt, note}
+  run: null,            // {mode: "fill"|"submit", phase, startedAt, submitted, designs, csvAt, target}
+  // what to upload (the options page): categories/batches null = all
+  pick: { categories: null, batches: null, order: "newest", singles: true, seasonal: "any", maxPerRun: 0, reserve: 0 },
   week: null,           // last numbers read on the page {limit, left, ready, unfinished, at}
   log: [],
   lastAutoWeek: ""
@@ -109,14 +111,17 @@ async function nextStep(week) {
     }
     // unfinished files (ready ones included) already wait on Dreamstime, so only the rest of the week is uploaded
     const waiting = Math.max(week.ready || 0, week.unfinished || 0);
-    const need = Math.max(0, week.left - waiting);
-    await log(`Week: ${week.left} of ${week.limit ?? "?"} left, ${week.ready || 0} ready, ${week.unfinished || 0} unfinished -> asking Vector Studio for ${need}.`);
+    const pick = { ...defaults.pick, ...(s.pick || {}) };
+    let need = Math.max(0, week.left - waiting - (Number(pick.reserve) || 0));
+    if (Number(pick.maxPerRun) > 0) need = Math.min(need, Number(pick.maxPerRun));
+    await log(`Week: ${week.left} of ${week.limit ?? "?"} left, ${week.ready || 0} ready, ${week.unfinished || 0} unfinished` +
+      (pick.reserve ? `, ${pick.reserve} kept free` : "") + ` -> asking Vector Studio for ${need}.`);
     if (need === 0) {
       run.phase = "submit"; await set({ run });
       return { action: "submit" };
     }
     let r;
-    try { r = await link("/dreamstime/fill", { count: need }); }
+    try { r = await link("/dreamstime/fill", { count: need, filters: filtersOf(pick) }); }
     catch (e) { await set({ run: null }); await log(e.message); return { action: "done", message: e.message }; }
     if (r.error && r.job) { r = { started: true, designs: r.job.designs }; }   // already sending: follow that job
     if (!r.started) {
@@ -126,7 +131,7 @@ async function nextStep(week) {
     }
     run.phase = "uploading"; run.designs = r.designs; await set({ run });
     await log(`Vector Studio is sending ${r.designs} designs.`);
-    return { action: "wait", seconds: 120, message: `Vector Studio is sending ${r.designs} designs by FTP...` };
+    return { action: "wait", seconds: 600, message: `Vector Studio is sending ${r.designs} designs: JPGs, then vectors, then the CSV.` };
   }
 
   if (run.phase === "uploading" || run.phase === "waiting") {
@@ -134,10 +139,10 @@ async function nextStep(week) {
     try { j = await link("/dreamstime/job"); }
     catch (e) { return { action: "wait", seconds: 120, message: e.message + " (trying again)" }; }
     if (j.stage === "uploading" || j.stage === "starting")
-      return { action: "wait", seconds: 120, message: `Vector Studio: sending ${j.files_done || 0} of ${j.files_total || "?"} files...` };
+      return { action: "wait", seconds: 600, message: "Vector Studio is uploading (JPGs, then vectors)..." };
     if (j.stage === "waiting_csv") {
       if (run.phase !== "waiting") { run.phase = "waiting"; await set({ run }); }
-      return { action: "wait", seconds: 120, message: `Waiting for Dreamstime to take the files in (${j.csv_left ?? "?"} left), then the CSV...` };
+      return { action: "wait", seconds: 300, message: "Sending the CSV..." };
     }
     if (j.stage === "csv_sent") {
       if (!run.csvAt) { run.csvAt = Date.now(); await set({ run }); await log("CSV sent. Giving Dreamstime a minute to fill the files in."); }
@@ -152,6 +157,10 @@ async function nextStep(week) {
   }
 
   if (run.phase === "submit") {
+    if (!run.target && week.ready) {
+      run.target = (run.submitted || 0) + Math.min(week.ready, week.left ?? week.ready);
+      await set({ run });
+    }
     if (!week.ready) {
       const waitedCsv = run.csvAt && Date.now() - run.csvAt < 10 * 60000;
       if (waitedCsv) return { action: "wait", seconds: 90, message: "Nothing ready yet; checking again shortly..." };
@@ -162,6 +171,19 @@ async function nextStep(week) {
     return { action: "submit" };
   }
   return { action: "idle" };
+}
+
+function filtersOf(pick) {
+  return { categories: pick.categories, batches: pick.batches, order: pick.order,
+    singles: pick.singles !== false, seasonal: pick.seasonal || "any" };
+}
+
+async function thumb(f, b) {
+  const { code } = await get();
+  const r = await fetch(`${LINK}/thumb?f=${encodeURIComponent(f)}&b=${encodeURIComponent(b)}`, { headers: { "X-VS-Code": code } });
+  if (!r.ok) return null;
+  const blob = await r.blob();
+  return await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
 }
 
 async function submitted(n, message) {
@@ -181,6 +203,15 @@ browser.runtime.onMessage.addListener(async (m) => {
       return { ...s, vs, vsError: err };
     }
     case "saveSettings": await set(m.settings); return { ok: true };
+    case "openOptions": await browser.runtime.openOptionsPage(); return { ok: true };
+    case "job": try { return await link("/dreamstime/job"); } catch (e) { return { stage: "none", error: e.message }; }
+    case "options": try { return await link("/dreamstime/options"); } catch (e) { return { error: e.message }; }
+    case "plan": {
+      const s = await get();
+      const pick = { ...defaults.pick, ...(m.pick || s.pick || {}) };
+      try { return await link("/dreamstime/plan", { count: m.count, filters: filtersOf(pick) }); } catch (e) { return { error: e.message }; }
+    }
+    case "thumb": try { return await thumb(m.f, m.b); } catch (e) { return null; }
     case "start": return startRun(m.mode);
     case "stop": await stopRun(m.reason); return { ok: true };
     case "next": return nextStep(m.week);

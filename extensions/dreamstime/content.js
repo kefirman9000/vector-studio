@@ -53,7 +53,12 @@
     mk("Fill my week", "vsdt-go", async () => { const r = await send({ type: "start", mode: "fill" }); if (r && !r.ok) say(r.error); });
     mk("Submit ready now", "", async () => { const r = await send({ type: "start", mode: "submit" }); if (r && !r.ok) say(r.error); });
     mk("Stop", "vsdt-stop", async () => { stopped = true; await send({ type: "stop" }); say("Stopped."); });
-    panel.append(head, lines, btns);
+    const prog = document.createElement("div");
+    prog.className = "vsp-box";
+    const choose = document.createElement("a");
+    choose.className = "vsdt-choose"; choose.href = "#"; choose.textContent = "Choose what to upload";
+    choose.onclick = (e) => { e.preventDefault(); send({ type: "openOptions" }); };
+    panel.append(head, prog, lines, btns, choose);
     document.documentElement.appendChild(panel);
   }
   function say(text, cls = "") {
@@ -66,7 +71,7 @@
   }
   function showWeek(w) {
     let el = panel.querySelector(".vsdt-week");
-    if (!el) { el = document.createElement("div"); el.className = "vsdt-week"; panel.insertBefore(el, lines); }
+    if (!el) { el = document.createElement("div"); el.className = "vsdt-week"; panel.insertBefore(el, panel.querySelector(".vsp-box")); }
     const left = w.left === null ? "?" : w.left, lim = w.limit === null ? "?" : w.limit;
     el.textContent = `This week: ${left} of ${lim} left | ${w.ready ?? "?"} ready | ${w.unfinished ?? "?"} unfinished`;
   }
@@ -135,19 +140,32 @@
     await waitFor(() => !captchaOpen(), 30 * 60000, 2000);
   }
 
+  async function showProgress() {
+    const st = await send({ type: "status" }).catch(() => null);
+    const job = st && st.run && st.run.mode === "fill" && st.run.phase !== "measure" ? await send({ type: "job" }).catch(() => null) : null;
+    if (panel) VSProgress.render(panel.querySelector(".vsp-box"), st && st.run, job);
+    return { st, job };
+  }
+
+  // Waits, keeping the progress bar live; ends early when Vector Studio moves to the next stage.
   async function countdown(seconds, message) {
     say(message);
     const end = Date.now() + seconds * 1000;
+    let first = null;
     while (Date.now() < end) {
       if (stopped) return false;
-      const st = await send({ type: "status" }).catch(() => null);
+      const { st, job } = await showProgress();
       if (st && !st.run) return false;          // stopped from the popup
-      await sleep(5000);
+      const stage = job ? job.stage : null;
+      if (first === null) first = stage;
+      else if (stage !== first && ["waiting_csv", "csv_sent", "error", "stopped"].includes(stage)) return true;
+      await sleep(3000);
     }
     return true;
   }
 
   async function step() {
+    showProgress();
     await openUnfinished();
     const week = await readWeek();
     showWeek(week);
@@ -161,6 +179,7 @@
       return;
     }
     if (next.action === "submit") {
+      showProgress();
       if (!week.ready) return reload(5);
       const r = await submitOnce(week);
       if (r.captcha) { await waitCaptcha(); return reload(3); }
@@ -169,6 +188,7 @@
       if (r.error) { say(r.error + " Trying again in a minute.", "vsdt-warn"); await send({ type: "log", msg: r.error }); return reload(60); }
       await send({ type: "submitted", n: r.n, message: r.message });
       say(r.message, "vsdt-ok");
+      showProgress();
       return reload(8);       // fresh numbers for the next round
     }
   }

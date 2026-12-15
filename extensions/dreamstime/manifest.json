@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Vector Studio for Dreamstime",
   "short_name": "VS Dreamstime",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Unofficial Dreamstime contributor helper: Vector Studio uploads what's left of your weekly limit, then it submits them.",
   "author": "kefirman9000",
   "homepage_url": "https://github.com/kefirman9000/vector-studio",
@@ -26,10 +26,12 @@
         "https://*.dreamstime.com/*"
       ],
       "js": [
+        "progress.js",
         "content.js"
       ],
       "css": [
-        "panel.css"
+        "panel.css",
+        "progress.css"
       ],
       "all_frames": true,
       "run_at": "document_idle"
@@ -58,5 +60,9 @@
     "scripts": [
       "background.js"
     ]
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
   }
 }
