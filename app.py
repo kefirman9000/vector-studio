@@ -276,6 +276,11 @@ class App(SimpleMode, tk.Tk):
         except Exception:
             pass
         self._link_s = None
+        try:
+            from vsg import report
+            report.install(self)
+        except Exception:
+            pass
         self.after(1000, self._poll_pairing)
 
     def _link_make(self, n, cats, progress, should_stop):
@@ -289,6 +294,26 @@ class App(SimpleMode, tk.Tk):
                                None, sites, params.RenderParams.from_dict(s["params"]), s.get("split_icons", True),
                                s.get("swatches", False), s.get("formats"), s.get("mix_it_up", False), cats=mix,
                                rand_size=s.get("rand_size", False))
+
+    def _make_report(self):
+        """A summary of what Vector Studio is doing (no passwords or codes): saved as a .txt and copied to paste."""
+        from vsg import report
+        try:
+            path, text = report.save(self)
+        except Exception as e:
+            messagebox.showerror(APP_TITLE, f"Couldn't make the report: {e}")
+            return
+        try:
+            self.clipboard_clear()
+            self.clipboard_append(text)
+        except Exception:
+            pass
+        if messagebox.askyesno(APP_TITLE, "The report is copied: paste it into the chat (Ctrl+V).\n\nIt's also saved as\n"
+                                          f"{path}\n\nOpen its folder?"):
+            try:
+                os.startfile(os.path.dirname(path))
+            except Exception:
+                pass
 
     def _link_fallback(self):
         """Settings to make Dreamstime designs with when the Create tab's can't be read (no Tk calls: any thread)."""
@@ -540,6 +565,7 @@ class App(SimpleMode, tk.Tk):
         self.upd_btn.pack(side="right")                       # top-right corner, both modes
         ttk.Button(bar, text="◐", width=3, command=self._toggle_theme).pack(side="right", padx=6)
         ttk.Button(bar, text="❓ Help", command=self._help).pack(side="right")
+        ttk.Button(bar, text="📋 Report for Claude", command=self._make_report).pack(side="right", padx=6)
         self.banner = self.s_banner = ttk.Label(bar, text="", style="Good.TLabel", cursor="hand2", font=("Segoe UI Semibold", 10))
         self.banner.pack(side="right", padx=14)
         self.banner.bind("<Button-1>", lambda e: self._check_updates())

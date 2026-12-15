@@ -205,6 +205,33 @@ def thumb(root, batch, base, size=220):
     return None
 
 
+class MakeCount:
+    """One count for making designs that only goes up. A mixed batch designs one category at a time (its own count
+    restarts for each), then saves every design's files (EPS + full-size JPG): the slow part.
+    .made runs 0..n over both stages (half each); .step says which stage."""
+
+    def __init__(self, n):
+        self.n = max(1, n)
+        self.designed = 0
+        self.saved = 0
+        self.step = "designing"
+
+    def __call__(self, msg="", **kw):
+        if kw.get("candidate") is not None:
+            self.designed = min(self.n, self.designed + 1)
+        elif kw.get("done") is not None and kw.get("total") and str(msg).startswith("["):   # "[i/n] file  OK"
+            self.step = "saving"
+            self.saved = max(self.saved, min(self.n, int(kw["done"])))
+
+    @property
+    def made(self):
+        return (self.designed + self.saved) // 2
+
+    def text(self):
+        return (f"designing {self.designed} of {self.n}" if self.step == "designing" else
+                f"saving files {self.saved} of {self.n}")
+
+
 class FillJob(threading.Thread):
     """Send N designs to Dreamstime, then the CSV once Dreamstime has taken the JPGs in."""
 
@@ -214,6 +241,7 @@ class FillJob(threading.Thread):
         self.make = make                 # how many new designs to make first
         self.filters = filters or {}
         self.made = 0
+        self.count = None
         self.enc_only = enc_only
         self.up = None
         self.watch = None
@@ -241,11 +269,9 @@ class FillJob(threading.Thread):
         self.note(f"Only {sum(1 for _, _, fs in self.picks if _is_main(fs))} unsent designs; making {self.make} new ones first"
                   + (f" ({', '.join(cats)})" if cats else "") + ".")
 
-        def progress(msg="", **kw):
-            if kw.get("total") and kw.get("done") is not None and kw.get("candidate") is not None:
-                self.made = min(self.make, kw["done"])
+        self.count = MakeCount(self.make)
         try:
-            res = _state["maker"](self.make, cats, progress, lambda: self.stopped)
+            res = _state["maker"](self.make, cats, self.count, lambda: self.stopped)
         except Exception as e:
             self.note(f"Couldn't make new designs: {e}")
             return
@@ -324,7 +350,8 @@ class FillJob(threading.Thread):
     def status(self):
         """stage: starting, uploading (step: jpgs | intake | vectors), waiting_csv, csv_sent, error, stopped."""
         s = {"stage": self.stage, "designs": sum(1 for _, _, fs in self.picks if _is_main(fs)) + (self.make if self.stage == "making" else 0),
-             "make_total": self.make, "made": self.made, "started": self.started_at,
+             "make_total": self.make, "made": self.count.made if self.count and self.stage == "making" else self.made,
+             "make_step": self.count.text() if self.count else "", "started": self.started_at,
              "messages": self.messages[-12:], "csv": os.path.basename(self.csv_path)}
         if self.stage == "making":         # extensions before 1.3 only wait while "uploading", so say that
             s.update(stage="uploading", step="making", making=True, jpg_done=0, jpg_total=0, files_done=0, files_total=0)
@@ -515,9 +542,12 @@ class Handler(BaseHTTPRequestHandler):
                 _state["job"].stop()
             self._send(200, {"ok": True})
         elif self.path == "/dreamstime/report":
-            keep = {k: data.get(k) for k in ("limit", "left", "ready", "submitted_today", "message") if k in data}
-            keep["at"] = datetime.now().isoformat(timespec="seconds")
-            _state["report"] = keep
+            if isinstance(data.get("log"), list):
+                _state["ext_log"] = [str(x)[:300] for x in data["log"][-40:]]
+            keep = {k: data.get(k) for k in ("limit", "left", "ready", "unfinished", "submitted_today", "message") if k in data}
+            if "limit" in keep or "left" in keep:          # a log-only update keeps the week as it was
+                keep["at"] = datetime.now().isoformat(timespec="seconds")
+                _state["report"] = keep
             self._send(200, {"ok": True})
         else:
             self._send(404, {"error": "unknown"})

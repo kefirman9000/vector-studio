@@ -14,7 +14,7 @@
     if (!job || job.stage === "none" || job.stage === "starting") return { step: 0, done: null, text: "Starting..." };
     if (job.step === "making" || job.stage === "making")
       return { step: 0, done: job.make_total ? (job.made || 0) / job.make_total : null,
-        text: `Making new designs: ${job.made || 0} of ${job.make_total}` };
+        text: `Making ${job.make_total} new designs: ${job.make_step || (job.made || 0) + " done"}` };
     if (job.stage === "uploading") {
       if (job.step === "intake") {
         const t = job.jpg_total || 0, left = job.intake_left ?? t;

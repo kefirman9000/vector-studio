@@ -70,6 +70,7 @@ class DreamstimePanel(ttk.Frame):
         ttk.Button(b, text="Update / install the extension…", command=self._build_installer).pack(side="left")
         ttk.Button(b, text="Open Dreamstime's Upload page", command=lambda: webbrowser.open(DT_UPLOAD)).pack(side="left", padx=6)
         ttk.Button(b, text="Dreamstime login (FTP)…", command=self._logins).pack(side="left")
+        ttk.Button(b, text="📋 Report for Claude", command=lambda: self.app._make_report()).pack(side="left", padx=6)
         self.l_login = ttk.Label(b, text="", style="Hint.TLabel")
         self.l_login.pack(side="left", padx=8)
 
@@ -193,12 +194,11 @@ class DreamstimePanel(ttk.Frame):
         n = int(self.app.ui.get("dt_make_n", 20))
         if not getattr(self.app, "_link_s", None):
             self.app._link_s = {**self.app.settings(), "cat_mix": self.app._cat_mix()}
-        st = {"stop": False, "done": 0, "total": n, "result": None, "error": ""}
+        from vsg.bridge import MakeCount
+        count = MakeCount(n)
+        st = {"stop": False, "done": 0, "total": n, "result": None, "error": "", "count": count}
         self._making = st
-
-        def progress(msg="", **kw):
-            if kw.get("candidate") is not None and kw.get("done") is not None:
-                st["done"] = min(n, kw["done"])
+        progress = count
 
         def work():
             try:
@@ -268,7 +268,7 @@ class DreamstimePanel(ttk.Frame):
                 made = len(res[1]) if isinstance(res, tuple) and len(res) > 1 and res[1] else 0
                 self.l_make.configure(text=mk["error"] or (f"Made {made} designs." if made else "Stopped."))
             else:
-                self.l_make.configure(text=f"making {mk['done']} of {mk['total']}…")
+                self.l_make.configure(text=mk["count"].text() + "…")
         # ④ job
         j = bridge._state.get("job")
         st = j.status() if j else None
@@ -276,12 +276,13 @@ class DreamstimePanel(ttk.Frame):
         step, frac, what = None, None, ("Nothing running. Start it from the extension: 'Fill my week'." if not lf else
                                         f"Last request ({lf['at']}): the extension asked for {lf['count']} → {lf['answer']}")
         if mk and not mk.get("finished"):
-            step, frac, what = 0, mk["done"] / max(1, mk["total"]), f"Making {mk['done']} of {mk['total']} (ahead of time)"
+            c = mk["count"]
+            step, frac, what = 0, c.made / c.n, f"Making ahead of time: {c.text()}"
         elif st:
             stage = st["stage"]
             if st.get("making") or stage == "making":
                 step, frac = 0, (st.get("made", 0) / max(1, st.get("make_total", 1)))
-                what = f"Making new designs: {st.get('made', 0)} of {st.get('make_total', 0)}"
+                what = f"Making {st.get('make_total', 0)} new designs: {st.get('make_step') or st.get('made', 0)}"
             elif stage == "uploading":
                 sub = st.get("step")
                 if sub == "intake":

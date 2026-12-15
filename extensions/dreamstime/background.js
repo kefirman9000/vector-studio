@@ -35,6 +35,7 @@ async function log(msg) {
   const line = new Date().toLocaleTimeString() + "  " + msg;
   const lg = [...s.log, line].slice(-60);
   await set({ log: lg });
+  if (s.code) link("/dreamstime/report", { log: lg.slice(-40) }).catch(() => {});   // so Vector Studio's report has it
 }
 
 function timeout(ms) { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; }
@@ -158,7 +159,8 @@ async function endRun() {
 async function nextStep(week) {
   let s = await get();
   await set({ week: { ...week, at: Date.now() } });
-  link("/dreamstime/report", { limit: week.limit, left: week.left, ready: week.ready }).catch(() => {});
+  link("/dreamstime/report", { limit: week.limit, left: week.left, ready: week.ready, unfinished: week.unfinished,
+    log: (s.log || []).slice(-40) }).catch(() => {});
   const run = s.run;
   if (!run) return { action: "idle" };
   if (week.captcha) return { action: "captcha" };
@@ -204,7 +206,7 @@ async function nextStep(week) {
     try { j = await link("/dreamstime/job"); }
     catch (e) { return { action: "wait", seconds: 120, message: e.message + " (trying again)" }; }
     if (j.step === "making" || j.stage === "making")
-      return { action: "wait", seconds: 600, message: `Vector Studio is making new designs (${j.made || 0} of ${j.make_total})...` };
+      return { action: "wait", seconds: 600, message: `Vector Studio is making ${j.make_total} new designs: ${j.make_step || (j.made || 0) + " done"}...` };
     if (j.stage === "uploading" || j.stage === "starting")
       return { action: "wait", seconds: 600, message: "Vector Studio is uploading (JPGs, then vectors)..." };
     if (j.stage === "waiting_csv") {
