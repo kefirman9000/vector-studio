@@ -477,3 +477,7 @@ def islamic_pattern(rng, W, H, pal):
 STYLES = {"mandala": "Mandala (color or coloring page)", "sacred_geometry": "Sacred geometry symbols",
           "islamic_pattern": "Islamic star patterns"}
 GENERATORS = {"mandala": mandala, "sacred_geometry": sacred_geometry, "islamic_pattern": islamic_pattern}
+
+from . import xsaver as _xs      # noqa: E402  xscreensaver-inspired: guilloche, Celtic knots, Penrose, fractals, moire, harmonograph
+STYLES.update(_xs.GEOMETRIC_STYLES)
+GENERATORS.update(_xs.GEOMETRIC)

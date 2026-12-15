@@ -1169,3 +1169,7 @@ for _k in ("chevrons", "fade_shapes"):
     GENERATORS[_k] = _n2m.GENERATORS[_k]
 STYLES["tint_shapes"] = _news_m._n3.STYLES["tint_shapes"]
 GENERATORS["tint_shapes"] = _news_m._n3.GENERATORS["tint_shapes"]
+
+from . import xsaver as _xs      # noqa: E402  xscreensaver-inspired: marbling, crack lines, inkblot
+STYLES.update(_xs.MODERN_STYLES)
+GENERATORS.update(_xs.MODERN)

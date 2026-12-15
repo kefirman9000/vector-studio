@@ -532,3 +532,7 @@ for _k, _v in {"glow_circuits": "Circuit line bundles on a gradient", "swirl_arc
                "iso_pillars": "Isometric glowing pillars"}.items():
     STYLES[_k] = _v
     GENERATORS[_k] = _lazy_t5(_k)
+
+from . import xsaver as _xs      # noqa: E402  xscreensaver-inspired: digital code rain
+STYLES.update(_xs.TECH_STYLES)
+GENERATORS.update(_xs.TECH)

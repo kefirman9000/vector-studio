@@ -329,6 +329,31 @@ def ss_clean_categories(value):
     return out[:2] or ["Abstract"]
 
 
+# Shutterstock footage has its own, shorter category list: no "Abstract", "Arts" is "Art", and the image-only ones
+# (Science, Healthcare/Medical, Food and drink, Beauty/Fashion, ...) are refused with ERROR_MEDIA_CATEGORIES_INVALID.
+SS_VIDEO_CATEGORIES = ["Animals/Wildlife", "Art", "Backgrounds/Textures", "Buildings/Landmarks", "Business/Finance",
+                       "Education", "Holidays", "Industrial", "Nature", "Objects", "People", "Signs/Symbols",
+                       "Sports/Recreation", "Technology", "Transportation", "Vintage"]
+_SS_VIDEO_SWAP = {"abstract": "Art", "arts": "Art", "science": "Technology", "healthcaremedical": "Technology",
+                  "fooddrink": "Objects", "foodanddrink": "Objects", "beautyfashion": "People", "religion": "Holidays",
+                  "interiors": "Buildings/Landmarks", "parksoutdoor": "Nature", "miscellaneous": "Objects", "celebrities": "People"}
+
+
+def ss_video_categories(value):
+    """Up to two Shutterstock footage categories: image names swapped for their video equivalents, and always
+    "Backgrounds/Textures" when nothing else is left (our clips are animated backgrounds)."""
+    known = {re.sub(r"[^a-z]", "", c.casefold()): c for c in SS_VIDEO_CATEGORIES}
+    out = []
+    for v in value or []:
+        key = re.sub(r"[^a-z]", "", str(v).casefold())
+        c = known.get(key) or _SS_VIDEO_SWAP.get(key)
+        if c and c not in out:
+            out.append(c)
+    if "Backgrounds/Textures" not in out:
+        out = (out[:1] + ["Backgrounds/Textures"]) if out else ["Backgrounds/Textures"]
+    return out[:2]
+
+
 def fit_words(text, most):
     """Text cut at a word so it's at most `most` characters (a sentence end kept where one fits)."""
     t = " ".join((text or "").split())

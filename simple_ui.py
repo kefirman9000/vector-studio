@@ -1112,7 +1112,7 @@ class SimpleMode:
         head = ["Filename", "Description", "Keywords", "Categories", "Editorial", "Mature Content"]
         ss_rows = []
         for nm, tt_, kws, inf, *_e in rows:
-            cats = S_.ss_clean_categories(S_.ss_categories(inf))
+            cats = S_.ss_video_categories(S_.ss_categories(inf))   # footage has its own list
             adult = any(k in ("xxx", "porn", "adult", "adult content", "18+") for k in kws)
             ss_rows.append([nm, S_.ss_description(tt_), ",".join(S_.ss_keywords(kws)), ",".join(cats), "No", "Yes" if adult else "No"])
         S_.write_csv(csvs.path("shutterstock_videos.csv"), head, ss_rows)

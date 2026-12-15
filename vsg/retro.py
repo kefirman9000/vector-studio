@@ -189,3 +189,7 @@ from . import art5 as _a5r    # noqa: E402  psychedelic gaming, health, food, sh
 for _k, (_label, _fn) in _a5r.WIDE_RETRO.items():
     STYLES[_k] = _label
     GENERATORS[_k] = _fn
+
+from . import xsaver as _xs      # noqa: E402  xscreensaver-inspired: split-flap board, film leader, TV color bars
+STYLES.update(_xs.RETRO_STYLES)
+GENERATORS.update(_xs.RETRO)

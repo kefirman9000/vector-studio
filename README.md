@@ -15,6 +15,21 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.78.0
+- **13 new styles inspired by xscreensaver** (only the ideas, redrawn as flat vectors; trademarked screensavers
+  left out). Each has its own set of palettes and layouts:
+  - **Mandalas & geometric:** Guilloche spirograph rosettes (banknote / certificate, with or without frame),
+    Celtic knotwork, Penrose tiling, Fractals (Hilbert curve, Sierpinski triangle and carpet, Apollonian gasket,
+    fractal tree), Moire op art (rings, lines, spirals), Harmonograph / Lissajous / rose curves.
+  - **Modern abstract backgrounds:** Paper marbling, Branching crack lines (substrate), Symmetrical inkblot.
+  - **Retro & love:** Split-flap board (departures, short messages, the coming year, blank), Film leader
+    countdown, TV color bars / no signal (classic, pastel, neon, muted, glitched).
+  - **Tech & digital:** Digital code rain (7 colors, specks or digits).
+- **Shutterstock video CSV categories fixed.** Footage has its own category list: no "Abstract", and "Arts" is
+  "Art". Video rows now only use footage categories, which fixes ERROR_MEDIA_CATEGORIES_INVALID.
+  (ERROR_MEDIA_MISSING_ASSET just means the CSV went up before that video finished uploading: upload the CSV
+  again once the videos show in your portfolio.)
+
 ## New in 1.77.1
 - **Y2K promo screens have no text now:** every one is a blank title card (light panels, bars and lines) for the
   buyer to add their own words. Titles name the palette instead (e.g. "…in Midnight Neon").
