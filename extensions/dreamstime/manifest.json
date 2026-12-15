@@ -1,40 +1,29 @@
 {
-  "manifest_version": 2,
+  "manifest_version": 3,
   "name": "Vector Studio for Dreamstime",
+  "short_name": "VS Dreamstime",
   "version": "1.0.0",
-  "description": "Fills your Dreamstime week: Vector Studio uploads exactly as many vectors as your weekly limit allows, then this submits them.",
-  "browser_specific_settings": {
-    "gecko": {
-      "id": "dreamstime@vector-studio.kefirman9000",
-      "strict_min_version": "109.0",
-      "data_collection_permissions": {
-        "required": [
-          "none"
-        ]
-      }
-    }
-  },
+  "description": "Unofficial Dreamstime contributor helper: Vector Studio uploads what's left of your weekly limit, then it submits them.",
+  "author": "kefirman9000",
+  "homepage_url": "https://github.com/kefirman9000/vector-studio",
   "icons": {
-    "48": "icons/icon48.png",
-    "96": "icons/icon96.png"
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
   },
   "permissions": [
     "storage",
     "alarms",
-    "tabs",
-    "http://127.0.0.1:47823/*",
-    "*://*.dreamstime.com/*"
+    "tabs"
   ],
-  "background": {
-    "scripts": [
-      "background.js"
-    ],
-    "persistent": true
-  },
+  "host_permissions": [
+    "http://127.0.0.1:47823/*",
+    "https://*.dreamstime.com/*"
+  ],
   "content_scripts": [
     {
       "matches": [
-        "*://*.dreamstime.com/*"
+        "https://*.dreamstime.com/*"
       ],
       "js": [
         "content.js"
@@ -46,12 +35,28 @@
       "run_at": "document_idle"
     }
   ],
-  "browser_action": {
+  "action": {
     "default_title": "Vector Studio for Dreamstime",
     "default_popup": "popup.html",
     "default_icon": {
-      "48": "icons/icon48.png",
-      "96": "icons/icon96.png"
+      "48": "icons/icon-48.png",
+      "96": "icons/icon-96.png"
     }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "dreamstime@vector-studio.kefirman9000",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
   }
 }

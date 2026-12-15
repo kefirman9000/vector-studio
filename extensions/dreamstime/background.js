@@ -191,7 +191,8 @@ browser.runtime.onMessage.addListener(async (m) => {
 });
 
 // Weekly: once per Dreamstime week (it resets on Sunday), open the upload page and fill the week.
-browser.alarms.create("weekly", { periodInMinutes: 180, delayInMinutes: 2 });
+// The background sleeps between events (Manifest V3), so make the alarm only once.
+browser.alarms.get("weekly").then((a) => { if (!a) browser.alarms.create("weekly", { periodInMinutes: 180, delayInMinutes: 2 }); });
 browser.alarms.onAlarm.addListener(async (a) => {
   if (a.name !== "weekly") return;
   const s = await get();

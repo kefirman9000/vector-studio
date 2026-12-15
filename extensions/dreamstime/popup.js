@@ -1,6 +1,17 @@
 const $ = (id) => document.getElementById(id);
 const send = (m) => browser.runtime.sendMessage(m);
 
+const ORIGINS = ["https://*.dreamstime.com/*", "http://127.0.0.1:47823/*"];
+async function checkPerm() {
+  const ok = await browser.permissions.contains({ origins: ORIGINS });
+  $("perm").style.display = ok ? "none" : "block";
+}
+$("allow").onclick = async () => {
+  try { await browser.permissions.request({ origins: ORIGINS }); } catch (e) { $("run").textContent = "Firefox said: " + e.message; }
+  checkPerm(); refresh();
+};
+checkPerm();
+
 async function refresh() {
   const s = await send({ type: "status" });
   if (document.activeElement !== $("code")) $("code").value = s.code || "";
