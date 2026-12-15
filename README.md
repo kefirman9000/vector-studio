@@ -15,6 +15,11 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.74.2
+- **Neurotech wearables:** the brain is replaced by a glowing network of connected nodes inside the head (the mind
+  as signals). It's all original art, since Adobe Stock doesn't accept public-domain or free-licensed images, even
+  inside your own work. Titles and keywords now say neural network instead of brain.
+
 ## New in 1.74.1
 - **A better brain in Neurotech wearables:** a true side-view brain (rounded front lobe, temporal lobe, cerebellum
   and brainstem) with a softly lobed outline, the lateral and central fissures, and winding folds grown so they
