@@ -275,3 +275,7 @@ from . import sports3 as _s3      # noqa: E402  more sports vectors
 for _k in ['score_bug', 'gameday_poster', 'bracket', 'equipment_icons', 'jersey', 'sports_awards', 'stadium_bg', 'sport_pattern', 'field_closeup', 'big_game']:
     STYLES[_k] = _s3.STYLES[_k]
     GENERATORS[_k] = _s3.GENERATORS[_k]
+
+from . import arena as _ar      # noqa: E402  isometric stadium, spotlight hero
+STYLES.update(_ar.STYLES)
+GENERATORS.update(_ar.GENERATORS)
