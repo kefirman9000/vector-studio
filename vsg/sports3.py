@@ -431,6 +431,17 @@ def score_bug(rng, W, H, pal):
     period = rng.choice(["Q1", "Q2", "Q3", "Q4", "1ST", "2ND", "HT", "OT"])
     clock = f"{rng.randint(0, 14):02d}:{rng.randint(0, 59):02d}"
     names = rng.choice([("HOME", "AWAY"), ("HOME", "GUEST"), ("TEAM A", "TEAM B"), ("HOM", "AWY")])
+    # a soft night-arena backdrop so the overlay isn't floating in an empty frame: a glow from above, out-of-focus
+    # floodlight bokeh along the top, and a hint of the pitch along the bottom
+    glow = mix(bg, rng.choice([a[1], b[1], "#3B82F6", "#7C3AED"]), 0.5)
+    for k in range(72):
+        pen(rect(0, H * k / 72, W, H / 72 + 1), fill=mix(glow, bg, min(1.0, k / 48)))
+    pitch = rng.choice(["#14532D", "#1E3A8A", "#7C2D12", "#3F3F46"])
+    for k in range(8):
+        pen(rect(0, H * (0.82 + 0.0225 * k), W, H * 0.023 + 1), fill=mix(bg, pitch, 0.2 + 0.07 * k))
+    for _ in range(26):
+        x, y, r = rng.uniform(0, W), rng.uniform(0, H * 0.35), m * rng.uniform(0.02, 0.07)
+        pen(circle(x, y, r), fill=mix(mix(glow, bg, 0.4), "#FFFFFF", rng.uniform(0.03, 0.09)))
     if kind == "led":
         pw, ph = W * 0.84, H * 0.62
         x0, y0 = (W - pw) / 2, (H - ph) / 2
@@ -449,7 +460,7 @@ def score_bug(rng, W, H, pal):
         what = "LED Stadium Scoreboard"
     else:
         bw = W * (0.86 if kind == "bar" else 0.62)
-        bh = min(m * 0.16, bw * 0.1)
+        bh = min(m * 0.2, bw * 0.11)
         x0 = (W - bw) / 2 if kind == "bar" else W * 0.06
         y0 = H * (0.5 if kind == "bar" else 0.8) - bh / 2
         if kind == "lower_third":
@@ -465,9 +476,9 @@ def score_bug(rng, W, H, pal):
         pen.text(str(sb), x0 + bw * 0.55, y0 + bh / 2, bh * 0.5, "#111111", bw * 0.08, 1.9, role="heading")
         pen.text(period, x0 + bw * 0.45, y0 + bh * 0.34, bh * 0.22, "#6B7280", bw * 0.08, 1.6)
         mm, ss = clock.split(":")                                  # the colon drawn as two dots (fonts leave it blank)
-        cxk, cyk, hk = x0 + bw * 0.45, y0 + bh * 0.7, bh * 0.26
-        pen.text(mm, cxk - hk * 0.75, cyk, hk, "#111111", bw * 0.05, 1.6)
-        pen.text(ss, cxk + hk * 0.75, cyk, hk, "#111111", bw * 0.05, 1.6)
+        cxk, cyk, hk = x0 + bw * 0.45, y0 + bh * 0.7, bh * 0.22
+        pen.text(mm, cxk - hk * 0.95, cyk, hk, "#111111", bw * 0.05, 1.6)
+        pen.text(ss, cxk + hk * 0.95, cyk, hk, "#111111", bw * 0.05, 1.6)
         for dy in (-0.2, 0.2):
             pen(circle(cxk, cyk + dy * hk, hk * 0.08), fill="#111111")
         pen(rect(x0 + bw * 0.9, y0, bw * 0.1, bh), fill="#E11D48")

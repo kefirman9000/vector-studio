@@ -288,7 +288,9 @@ def _keys(doc, x, y, s, a, col):
 
 def instruments(rng, W, H, pal):
     bg = pal.bg if rng.random() < 0.6 else _dark_bg(pal)
-    cols = [c for c in pal.colors if contrast(c, bg) > 1.5] or ["#FF7043", "#26A69A", "#FFCA28"]
+    cols = [c for c in pal.colors if contrast(c, bg) > 2.6]
+    if len(cols) < 2:                                          # too few colours that stand out: use a bright set that does
+        cols = [c for c in ["#FF7043", "#26A69A", "#FFCA28", "#5C6BC0", "#EC407A", "#29B6F6", "#263238"] if contrast(c, bg) > 2.6]
     doc = Doc(W, H, bg)
     from .layout import points
     cell = S(min(W, H) * rng.uniform(0.15, 0.2))
@@ -299,7 +301,7 @@ def instruments(rng, W, H, pal):
         if f:
             f(doc, x, y, cell * 0.85, a, rng.choice(cols))
         else:
-            _note(doc, x, y, cell * 0.12, rng.choice(cols), rng.choice([0, 1]))
+            _note(doc, x, y, cell * 0.26, rng.choice(cols), rng.choice([0, 1]))
     return doc, _info("instruments", "Music Instruments Doodles", ["guitar", "headphones", "microphone", "piano keys", "music notes"],
                       ["band", "karaoke", "music school", "live music", "studio", "festival"], cols[:3], bg)
 

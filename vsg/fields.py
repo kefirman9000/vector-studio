@@ -309,3 +309,7 @@ from . import sports3 as _s3      # noqa: E402  more sports vectors
 for _k in ['playbook_card', 'coach_board', 'bball_halfcourt', 'soccer_formation', 'cone_drill']:
     STYLES[_k] = _s3.STYLES[_k]
     GENERATORS[_k] = _s3.GENERATORS[_k]
+
+from . import courts as _courts     # noqa: E402  a sheet of 10 to 15 courts seen from above
+STYLES.update(_courts.STYLES)
+GENERATORS.update(_courts.GENERATORS)

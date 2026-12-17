@@ -204,10 +204,12 @@ def rainbow(doc, L, x, y, s, col):
     for k, c in enumerate(["#FF6B6B", "#FFD93D", "#6BCB77", "#4D96FF"]):
         r = s * (0.48 - k * 0.08)
         _c(doc, L, smooth_open([(x + r * math.cos(t), y + s * 0.15 - r * math.sin(t)) for t in [math.pi * i / 20 for i in range(21)]]), stroke=c, w=s * 0.085)
+    ri = s * 0.2                                               # a pale face under the arch so the expression reads
+    _c(doc, L, smooth_closed([(x + ri * math.cos(t), y + s * 0.17 - ri * math.sin(t)) for t in [math.pi * i / 20 for i in range(21)]]), "#FFF6D6")
     for sx in (-1, 1):
         for dx, dy, r in ((-0.08, 0, 0.1), (0.05, -0.04, 0.12), (0.15, 0.02, 0.09)):
             _c(doc, L, circle(x + sx * s * 0.36 + dx * s, y + s * 0.2 + dy * s, r * s), "#FFFFFF")
-    return x, y + s * 0.08, s * 0.4
+    return x, y + s * 0.07, s * 0.2
 
 
 def mushroom(doc, L, x, y, s, col):

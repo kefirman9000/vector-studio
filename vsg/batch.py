@@ -99,6 +99,39 @@ def pick_season(season, seed):
     return season
 
 
+
+def _fill_iso(doc, W, H, core="Isometric scene"):
+    """Isometric scenes that came out small (well under the frame) are scaled up to fill it. Full-frame backdrop
+    layers (sky, gradients) stay put; everything else moves with the scene. Big scenes are left alone."""
+    names = [n for n, _ in doc.layers]
+    if core not in names:
+        return
+    def bb(shapes):
+        bs = [sh.bbox() for sh in shapes]
+        bs = [b for b in bs if b]
+        if not bs:
+            return None
+        return min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs)
+    sc = bb([sh for n, ss in doc.layers if n == core for sh in ss])
+    if not sc:
+        return
+    x0, y0, x1, y1 = sc
+    cover = max((x1 - x0) / W, (y1 - y0) / H)
+    if cover >= 0.62:
+        return
+    k = min(1.6, 0.84 * W / (x1 - x0), 0.84 * H / (y1 - y0))
+    if k <= 1.05:
+        return
+    ox, oy = W / 2 - (x0 + x1) / 2 * k, H / 2 - (y0 + y1) / 2 * k
+    for n, ss in doc.layers:
+        lb = bb(ss)
+        if lb is None or (lb[2] - lb[0] >= W * 0.95 and lb[3] - lb[1] >= H * 0.9):
+            continue                                            # a backdrop: leave it
+        for sh in ss:
+            sh.path = sh.path.map(lambda x, y: (x * k + ox, y * k + oy))
+            if getattr(sh, "width", None):
+                sh.width = sh.width * k
+
 def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
     """Build one design. rp: RenderParams (scale, density, stroke, colors...)."""
     season = pick_season(season, seed)
@@ -129,6 +162,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
             doc, info = kind_mod.GENERATORS[style](rng, W, H, pal)
         finally:
             iso.set_view(0.0, 1.0)
+        _fill_iso(doc, W, H)
         from . import recolor
         if style in recolor.NEVER:
             pass

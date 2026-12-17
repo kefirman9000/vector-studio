@@ -149,17 +149,35 @@ def arch(rng, W, H, pal):
         pts = [(cx - w / 2, cy + h / 2), (cx - w / 2, top)] + [(cx - math.cos(t) * w / 2, top - math.sin(t) * w / 2) for t in [k * math.pi / 16 for k in range(17)]] + \
               [(cx + w / 2, cy + h / 2)]
         return polygon(pts)
+    s_ = min(W, H)
+    sun_side = rng.choice([-1, 1])                                 # a boho sun or half rainbow peeking out behind the arch
+    sx_, sy_ = cx + sun_side * aw * 0.62, cy - ah * 0.34
+    if rng.random() < 0.6:
+        doc.add("Sun", Shape(circle(sx_, sy_, s_ * 0.11), fill=cols[3]))
+        for k in range(12):
+            a = math.tau * k / 12
+            doc.add("Sun", Shape(polygon([(sx_ + math.cos(a) * s_ * 0.14, sy_ + math.sin(a) * s_ * 0.14),
+                                          (sx_ + math.cos(a) * s_ * 0.18, sy_ + math.sin(a) * s_ * 0.18)], closed=False),
+                                 stroke=cols[3], width=s_ * 0.008, cap="round"))
+    else:
+        for k, col in enumerate([cols[0], cols[1], cols[3]]):
+            r = s_ * (0.2 - 0.045 * k)
+            doc.add("Sun", Shape(smooth_open([(sx_ + math.cos(t) * r, sy_ + s_ * 0.06 - math.sin(t) * r) for t in [math.pi * i / 24 for i in range(25)]]),
+                                 stroke=col, width=s_ * 0.035, cap="round"))
     for k, col in enumerate(cols[:3]):     # nested rainbow arches
         doc.add("Arches", Shape(arch_path(aw * (1.25 - 0.12 * k), ah * (1.08 - 0.06 * k)), fill=col))
     doc.add("Arches", Shape(arch_path(aw * 0.88, ah * 0.9), fill=mix(bg, "#FFFFFF", 0.4)))
     lw = min(W, H) * 0.003
     ink = shade(cols[2], -0.3)
-    for side in (-1, 1):   # botanical sprigs over the base corners
-        bx = cx + side * aw * 0.6
-        by = cy + ah * 0.48
-        for k in range(3):
-            branch(doc, rng, bx, by, min(W, H) * rng.uniform(0.25, 0.35), -math.pi / 2 + side * rng.uniform(0.2, 0.9), ink, lw,
-                   rng.choice([cols[2], shade(cols[2], 0.15), None]), "Sprigs")
+    for k, col in enumerate((mix(cols[1], bg, 0.35), mix(cols[0], bg, 0.25))):   # rolling ground in front
+        pts = [(x, H * (0.9 + 0.04 * k) - math.sin(x / W * math.pi * (1.3 + k * 0.6) + k) * H * 0.05) for x in [W * i / 40 for i in range(41)]]
+        doc.add("Ground", Shape(polygon(pts + [(W, H), (0, H)]), fill=col))
+    for side in (-1, 1):   # full leafy branches over the base corners
+        bx = cx + side * aw * 0.62
+        by = cy + ah * 0.46
+        for k in range(5):
+            branch(doc, rng, bx + side * k * s_ * 0.02, by, s_ * rng.uniform(0.3, 0.46), -math.pi / 2 + side * (0.1 + 0.22 * k + rng.uniform(-0.08, 0.08)),
+                   ink, lw, rng.choice([cols[2], shade(cols[2], 0.15), shade(cols[2], -0.1), None]), "Sprigs")
     for _ in range(count(18, 0, 200)):    # little boho dots and suns
         x, y = rng.uniform(0, W), rng.uniform(0, H)
         if abs(x - cx) < aw * 0.7:

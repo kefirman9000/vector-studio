@@ -183,8 +183,8 @@ NORDIC = {"Sweden": ("#1E6FD0", "#FECC00", None), "Finland": (WHITE, "#1E4FB8", 
           "Norway": (RED, WHITE, "#1E3F98"), "Iceland": ("#1E4FB8", WHITE, RED)}
 DISCS = {"Japan": (WHITE, "#E8243A", 0.5), "Bangladesh": ("#12A060", "#F0384A", 0.45), "Palau": ("#2AA8F0", "#FFDE00", 0.45)}
 FLAG_NAMES = (list(FLAGS_H) + list(FLAGS_V) + list(NORDIC) + ["Switzerland", "United Kingdom", "United States", "Greece",
-              "Czech Republic", "China", "Vietnam", "Turkey", "India", "Brazil"] + list(DISCS))
-POPULAR = ["United States", "United Kingdom", "China", "Germany", "France", "Russia", "Ukraine", "India", "Japan", "Brazil",
+              "Czech Republic", "China", "Vietnam", "Turkey"] + list(DISCS))
+POPULAR = ["United States", "United Kingdom", "China", "Germany", "France", "Russia", "Ukraine", "Japan",
            "Italy", "Turkey"]
 
 

@@ -996,3 +996,13 @@ FX_CAT.setdefault("Zodiac & astrology", {})["tarot_frames"] = _ART7_FX["tarot_fr
 FX_CAT.setdefault("Infographic elements", {})["roadmap"] = _ART7_FX["roadmap"]
 FX_CAT.setdefault("Botanical", {})["botanical_engraving"] = _ART7_FX["botanical_engraving"]
 FX_CAT.setdefault("Sports & fitness", {}).update({k: _ART7_FX[k] for k in ("racing_flags", "varsity_patches")})
+FX_CAT["Modern abstract backgrounds"]["neo_brutal_subjects"] = [(bob, ["Stickers"], dict(amp=0.01, period=3.0)),
+                                                                (twinkle, ["Sparkles"], dict(share=1.0, amount=0.7, period=1.4))]
+FX_CAT.setdefault("Retro & love", {})["hands_unity"] = [(bob, ["Hands"], dict(amp=0.008, period=3.0)), (twinkle, ["Spatter"], dict(share=0.6, amount=0.5, period=1.6)),
+                                                        (glow, ["Center", "Globe"], dict(amount=0.2, period=2.5))]
+FX_CAT.setdefault("Sports fields & plays", {})["court_sheet"] = [(wave, ["Courts"], dict(mode="x", bands=1, amount=0.25, period=4.0))]
+FX_CAT.setdefault("Retro & love", {})["heart_art"] = [(beat, ["Heart", "Balloons"], dict(amount=0.04, period=1.2, together=True)), (bob, ["Balloons", "Flowers"], dict(amp=0.01, period=3.0)),
+                                                      (glow, ["Line"], dict(amount=0.3, period=2.0))]
+FX_CAT.setdefault("World maps", {})["mosaic_map"] = [(wave, ["Map"], dict(mode="x", bands=1, amount=0.3, period=4.0)),
+                                                     (twinkle, ["Lights"], dict(share=0.5, amount=0.7, period=1.5)),
+                                                     (wave, ["Rings"], dict(mode="radial", bands=1.5, period=3.0))]

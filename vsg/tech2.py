@@ -385,10 +385,12 @@ def globe(rng, W, H, pal):
     doc = Doc(W, H, bg)
     ax0, ay0, ax1, ay1 = _area(W, H)
     cx, cy = (ax0 + ax1) / 2, (ay0 + ay1) / 2
-    R = min(ax1 - ax0, ay1 - ay0) * 0.36
+    R = min(ax1 - ax0, ay1 - ay0) * 0.39
     tilt = rng.uniform(0.25, 0.45)
     rot = rng.uniform(0, math.pi)
-    doc.add("Globe", Shape(circle(cx, cy, R * 1.08), fill=mix(c1, bg, 0.92)))
+    for k, f in enumerate((1.45, 1.3, 1.18)):                  # a soft glow halo
+        doc.add("Globe", Shape(circle(cx, cy, R * f), fill=mix(bg, c1, 0.04 + 0.03 * k)))
+    doc.add("Globe", Shape(circle(cx, cy, R * 1.04), fill=mix(c1, bg, 0.9)))
     lw = R * 0.006
 
     def proj(lat, lon):
@@ -405,9 +407,19 @@ def globe(rng, W, H, pal):
         lon = k * math.pi / 6
         pts = [proj(-math.pi / 2 + i * math.pi / 60, lon) for i in range(61)]
         _front_line(doc, pts, grid_col, lw)
+    from .worldmask import land as _land                      # dotted continents on the visible side
+    nlat, dlat = 70, math.pi / 70
+    for i in range(nlat):
+        lat = -math.pi / 2 + (i + 0.5) * dlat
+        nlon = max(6, int(140 * math.cos(lat)))
+        for j in range(nlon):
+            lon = j * math.tau / nlon
+            x, y, z = proj(lat, lon)
+            if z > 0.02 and _land(((math.degrees(lon) + 180) % 360) - 180, math.degrees(lat)):
+                doc.add("Land", Shape(circle(x, y, R * 0.009 * (0.6 + 0.4 * z)), fill=mix(c1, bg, 0.45 - 0.25 * z)))
     nodes = []
     tries = 0
-    while len(nodes) < int(12 * var(1)) and tries < 400:      # only points on the visible side
+    while len(nodes) < int(18 * var(1)) and tries < 600:      # only points on the visible side
         tries += 1
         lat, lon = rng.uniform(-1.1, 1.1), rng.uniform(0, 2 * math.pi)
         x, y, z = proj(lat, lon)

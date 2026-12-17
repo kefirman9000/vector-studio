@@ -649,3 +649,7 @@ GENERATORS = {"dotmap": dotmap, "hexmap": hexmap, "connections": connections, "g
               "flights": flights, "bubbles": bubbles, "stripes": stripes}
 GENERATORS.update(_mx.GENERATORS)
 GENERATORS.update(_ml.GENERATORS)
+
+from . import maps5 as _m5      # noqa: E402  mosaic world maps
+STYLES.update(_m5.STYLES)
+GENERATORS.update(_m5.GENERATORS)

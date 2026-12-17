@@ -1313,3 +1313,7 @@ GENERATORS.update(_p4.GENERATORS)
 from . import art7 as _a7p      # noqa: E402  coquette bows
 STYLES["coquette"] = "Coquette bows and pearls"
 GENERATORS["coquette"] = _a7p.coquette
+
+from . import heartpat as _hp   # noqa: E402  seamless heart patterns
+STYLES.update(_hp.STYLES)
+GENERATORS.update(_hp.GENERATORS)

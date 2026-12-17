@@ -190,38 +190,51 @@ def planet(rng, W, H, pal):
     cs = get().copy_space
     cx, cy = {"left": (0.7, 0.5), "right": (0.3, 0.5), "center": (0.75, 0.5), "top": (0.5, 0.64), "bottom": (0.5, 0.36)}.get(cs, (0.5, 0.5))
     cx, cy = cx * W, cy * H
-    R = S(min(W, H) * 0.27)
+    R = S(min(W, H) * 0.31)
     ocean, landc = rng.choice(["#4FC3F7", "#29B6F6", "#4DD0E1"]), greens[1]
+    doc.add("Halo", Shape(circle(cx, cy, R * 1.42), fill=mix(bg, ocean, 0.12)))
     doc.add("Planet", Shape(circle(cx, cy, R), fill=ocean))
     lon0, lat0 = rng.uniform(-150, 150), rng.uniform(0, 30)
-    n = 70
+    n = 150                                                    # land as rounded horizontal runs: smooth coasts, no square pixels
     sl, cl = math.sin(math.radians(lat0)), math.cos(math.radians(lat0))
+    cell = 2 * R / n
     for j in range(n):
-        for i in range(n):
-            x, y = (i + 0.5) / n * 2 - 1, (j + 0.5) / n * 2 - 1
-            rho = math.hypot(x, y)
-            if rho >= 0.99 or rho == 0:
-                continue
-            c = math.asin(rho)
-            lat = math.degrees(math.asin(math.cos(c) * sl - y * math.sin(c) * cl / rho))
-            lon = (lon0 + math.degrees(math.atan2(x * math.sin(c), rho * math.cos(c) * cl + y * math.sin(c) * sl)) + 180) % 360 - 180
-            if land(lon, lat):
-                doc.add("Land", Shape(rect(cx + x * R - R / n, cy + y * R - R / n, 2 * R / n + 1, 2 * R / n + 1), fill=landc))
+        run = None
+        for i in range(n + 1):
+            on = False
+            if i < n:
+                x, y = (i + 0.5) / n * 2 - 1, (j + 0.5) / n * 2 - 1
+                rho = math.hypot(x, y)
+                if 0 < rho < 0.985:
+                    c = math.asin(rho)
+                    lat = math.degrees(math.asin(math.cos(c) * sl - y * math.sin(c) * cl / rho))
+                    lon = (lon0 + math.degrees(math.atan2(x * math.sin(c), rho * math.cos(c) * cl + y * math.sin(c) * sl)) + 180) % 360 - 180
+                    on = land(lon, lat)
+            if on and run is None:
+                run = i
+            elif not on and run is not None:
+                x0 = cx - R + run * cell
+                doc.add("Land", Shape(rounded_rect(x0 - cell * 0.1, cy - R + j * cell - cell * 0.25, (i - run) * cell + cell * 0.2, cell * 1.5, cell * 0.6),
+                                      fill=landc))
+                run = None
     doc.add("Shine", Shape(ellipse(cx - R * 0.35, cy - R * 0.45, R * 0.25, R * 0.12, -0.6), fill=mix(ocean, "#FFFFFF", 0.5)))
-    # leafy branches around the planet
+    # two leafy branches sweeping up round the lower half of the planet
     for side in (-1, 1):
-        a0 = math.pi * (0.5 + side * 0.15)
-        stem = [(cx + math.cos(a0 + side * t * 0.9) * R * 1.18, cy + math.sin(a0 + side * t * 0.9) * R * 1.18) for t in [k / 10 for k in range(11)]]
-        doc.add("Branches", Shape(smooth_open(stem), stroke=greens[0], width=R * 0.03, cap="round"))
+        a0 = math.pi * 0.5 + side * 0.08
+        stem = [(cx + math.cos(a0 + side * t * 1.45) * R * 1.17, cy + math.sin(a0 + side * t * 1.45) * R * 1.17) for t in [k / 16 for k in range(17)]]
+        doc.add("Branches", Shape(smooth_open(stem), stroke=greens[0], width=R * 0.028, cap="round"))
         for k, (px, py) in enumerate(stem[1:]):
             out = math.atan2(py - cy, px - cx)
+            size = R * 0.3 * (1 - k * 0.035)
             for sgn in (-1, 1):
-                a = out + sgn * 0.7 + side * 0.4
-                doc.add("Leaves", Shape(leaf(px, py, R * 0.22 * (1 - k * 0.04), a), fill=greens[(k + (sgn > 0)) % 3]))
+                a = out + sgn * 0.75 + side * 0.55
+                doc.add("Leaves", Shape(leaf(px, py, size * (0.85 if sgn < 0 else 1.0), a), fill=greens[(k + (sgn > 0)) % 3]))
+        tx, ty = stem[-1]
+        doc.add("Leaves", Shape(leaf(tx, ty, R * 0.16, math.atan2(ty - stem[-2][1], tx - stem[-2][0])), fill=greens[0]))
     if rng.random() < 0.6:
         for _ in range(count(20, 0, 200)):
             x, y = rng.uniform(0, W), rng.uniform(0, H)
-            if blocked(x, y, W, H) or math.hypot(x - cx, y - cy) < R * 1.5:
+            if blocked(x, y, W, H) or math.hypot(x - cx, y - cy) < R * 1.6:
                 continue
             doc.add("Petals", Shape(leaf(x, y, R * rng.uniform(0.08, 0.14), rng.uniform(0, math.tau)), fill=mix(rng.choice(greens[:4]), bg, 0.3)))
     return doc, _info("planet", "Eco Planet Earth With Green Leaves", ["planet earth", "globe", "green leaves", "earth day", "save the planet"],

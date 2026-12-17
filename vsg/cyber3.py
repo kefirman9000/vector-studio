@@ -320,14 +320,14 @@ def password_screen(rng, W, H, pal):
         labels = rng.choice([["Username", "Password"], ["Email", "Password"], ["Password", "Confirm password"]])
         for k, lab in enumerate(labels):
             y = h * (0.28 + 0.36 * k)
-            for sh in _F.text("josefin", lab, w * 0.28, y, 46, 600, mix(ink, bg1, 0.15), keep_case=True)[0]:
-                ui.add("Text", sh)
-            n = rng.randint(8, 14)
+            # the tilted panel only shows about 16-78% of its width and 20-79% of its height: keep everything in there
+            tsh, tw_ = _F.text("josefin", lab, 0, 0, 46, 600, mix(ink, bg1, 0.15), keep_case=True)[:2]
+            for sh in tsh:
+                ui.add("Text", sh.moved(w * 0.27 + tw_ / 2, y))
+            n = rng.randint(8, 12)
             for i in range(n):
-                ui.add("Dots", Shape(circle(w * 0.2 + i * 62, y + 120, 20), fill=dot))
-            ui.add("Lines", Shape(Path().M(w * 0.16, y + 190).L(w * 0.9, y + 150), stroke=mix(ink, bg1, 0.3), width=6))
-        for sh in _F.text("josefin", "Forgot password?", w * 0.72, h * 0.95, 40, 500, mix(ink, bg1, 0.2), keep_case=True)[0]:
-            ui.add("Text", sh)
+                ui.add("Dots", Shape(circle(w * 0.28 + i * 62, y + 120, 20), fill=dot))
+            ui.add("Lines", Shape(Path().M(w * 0.25, y + 190).L(w * 0.76, y + 165), stroke=mix(ink, bg1, 0.3), width=6))
     elif layout == "card":                                     # a sign-in card with a padlock, two fields and a button
         cx = w / 2
         ui.add("Card", Shape(rounded_rect(cx - 420, 120, 840, 1080, 40), fill=mix(bg1, "#FFFFFF" if luminance(bg0) < 0.5 else bg1, 0.08),

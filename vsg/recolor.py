@@ -11,17 +11,17 @@ import colorsys
 FIXED = {'abc_chart', 'abc_flashcards', 'advent', 'arcade', 'asanoha', 'aurora', 'award_badges', 'blocks', 'blueprint', 'boho_shapes',
          'budget', 'candle_labels', 'card_christmas', 'card_graduation', 'card_lunar', 'card_mothers', 'card_set', 'card_spring',
          'card_stpatricks', 'card_valentine', 'certificate', 'chalkboard', 'cleaning', 'club', 'coffee_bag', 'constellation_poster',
-         'count_and_write', 'crest', 'd_beauty', 'd_fitness', 'd_food', 'd_gaming', 'd_hearts', 'd_kawaii', 'd_music', 'd_school',
-         'd_sports', 'd_sweets', 'd_tools', 'd_travel', 'daily', 'deco_frames', 'dither', 'diwali', 'emotions', 'festive', 'flow_lines',
+         'count_and_write', 'crest', 'd_beauty', 'd_fitness', 'd_gaming', 'd_hearts', 'd_kawaii', 'd_music', 'd_school',
+         'd_sports', 'd_tools', 'd_travel', 'daily', 'deco_frames', 'dither', 'diwali', 'emotions', 'festive', 'flow_lines',
          'fluid_waves', 'gig', 'glass', 'glossy_hearts', 'gradient_orbs', 'grid_warp', 'grocery', 'groovy', 'habit', 'halftone',
          'hanukkah', 'hearts', 'hero_3d', 'hex_tech', 'highlight_covers', 'icons_3d', 'islamic', 'iso_game_level', 'jar_labels',
          'kawaii_themes', 'laurels', 'lent', 'letter_tracing', 'lineup', 'liquid_blobs', 'logo_marks', 'loveletters', 'lunar_goat',
-         'lunar_new_year', 'luxury_invite', 'makeup', 'marble', 'math_practice', 'maze', 'meal', 'meal_prep', 'mesh_gradient', 'monogram',
+         'lunar_new_year', 'luxury_invite', 'marble', 'math_practice', 'maze', 'meal', 'meal_prep', 'mesh_gradient', 'monogram',
          'moon', 'neon_shapes', 'number_tracing', 'op_art', 'papel', 'paper_cut', 'pills', 'pixels', 'ramadan', 'rangoli', 'reading',
-         'recipe_cards', 'retro_bands', 'riso', 'sacred_geometry', 'save_the_date', 'shape_tracing', 'shapes_3d', 'soap_wraps', 'spa',
+         'recipe_cards', 'retro_bands', 'riso', 'sacred_geometry', 'save_the_date', 'shape_tracing', 'shapes_3d', 'soap_wraps', 
          'speckle', 'spiral_swirl', 'supplies', 'swiss', 'todo', 'tossed', 'truchet', 'tunnel', 'vaporwave', 'vintage_emblems',
          'voronoi_cells', 'water', 'wedding_invitation', 'wedding_suite', 'weekly', 'wire_shape', 'workout', 'y2k', 'zodiac_set',
-         'zodiac_wheel', 'tax_folder', 'warehouse', 'trophies', 'medals', 'winner_emblem', 'doodles', 'tools', 'sweets', 'fastfood', 'line_waves'}
+         'zodiac_wheel', 'tax_folder', 'warehouse', 'trophies', 'medals', 'winner_emblem', 'tools', 'line_waves'}
 
 
 # Styles that draw their own colours and so ignored 🎨 New colors and the Colors choice. They follow the palette too
@@ -36,7 +36,7 @@ _RG = "trading_app ticker_board candle_patterns chart_patterns heatmap depth_cha
 _NATURE = "branches arch monstera wildflowers leafframe planet energy coffee d_coffee vintage fantasy_map treasure_map " \
           "sports_field field_set farm money_rain d_money track"
 _GOLD = "crypto_coin chip_bitcoin d_crypto crypto_3d"
-_BG = "fruits d_fruit balls solar_system"
+_BG = "fruits d_fruit balls solar_system fastfood sweets doodles d_food d_sweets spa makeup"   # real objects: food keeps its colours
 _ALL = "cloud_datacenter laptop_code outline_tech data_city glow_circuits swirl_arcs flow_streams dot_helix hud_rings " \
        "particle_mesh dot_torus glow_globe iso_pillars blockchain_iso outline_finance glass_bank chip_finance digital_chain " \
        "alert_windows hacked_chip chip_secure binary_lock binary_shape password_screen malware_room cyber_globe key_grid " \

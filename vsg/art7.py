@@ -763,3 +763,339 @@ def neo_brutal(rng, W, H, pal):
 
 MODERN = {"neo_brutal": ("Neo-brutalism blocks", neo_brutal), "origami": ("Origami paper animal", origami)}
 SPORTS = {"racing_flags": ("Racing checkered flags", racing_flags), "varsity_patches": ("Varsity chenille patches", varsity_patches)}
+
+
+# ---------------------------------------------------------------- neo-brutalism subjects: themed sticker icons
+def _nbi(doc, kind, x, y, r, cols, ink, lw, rng, sh=None):
+    """One themed icon in neo-brutal style: outlined parts, one hard shadow under the whole thing.
+    Every icon fits roughly inside a circle of radius r around x, y."""
+    from . import fonts
+    sh = lw * 2.4 if sh is None else sh
+    c0, c1, c2 = cols[0], cols[1], cols[2]
+    parts = []                                                     # (path, fill) drawn in order; the first ones cast the shadow
+    def P(path, col):
+        parts.append((path, col))
+    def line(pts, w=1.0):
+        parts.append((("line", pts, w), None))
+    def label(txt, cx, cy, cap, col):
+        parts.append((("text", txt, cx, cy, cap, col), None))
+    shadow_n = 1
+    if kind == "coin":
+        P(circle(x, y, r * 0.9), c0); P(circle(x, y, r * 0.66), mix(c0, "#FFFFFF", 0.35)); label("$", x, y, r * 0.75, ink)
+    elif kind == "chart":
+        P(rounded_rect(x - r * 0.95, y - r * 0.8, r * 1.9, r * 1.6, r * 0.15), "#FFFFFF")
+        for i, hgt in enumerate((0.45, 0.8, 1.15)):
+            P(rect(x - r * 0.65 + i * r * 0.48, y + r * 0.55 - r * hgt, r * 0.34, r * hgt), (c0, c1, c2)[i])
+        line([(x - r * 0.7, y - r * 0.1), (x - r * 0.2, y - r * 0.35), (x + r * 0.15, y - r * 0.2), (x + r * 0.7, y - r * 0.65)], 1.2)
+    elif kind == "wallet":
+        P(rounded_rect(x - r * 0.95, y - r * 0.6, r * 1.9, r * 1.4, r * 0.18), c0)
+        P(rounded_rect(x - r * 0.85, y - r * 0.85, r * 1.5, r * 0.45, r * 0.1), c1)
+        P(rounded_rect(x + r * 0.35, y - r * 0.15, r * 0.7, r * 0.5, r * 0.15), mix(c0, "#FFFFFF", 0.4)); P(circle(x + r * 0.62, y + r * 0.1, r * 0.09), ink)
+    elif kind == "card":
+        P(rounded_rect(x - r, y - r * 0.62, r * 2, r * 1.24, r * 0.14), c0); P(rect(x - r, y - r * 0.32, r * 2, r * 0.25), ink)
+        P(rounded_rect(x - r * 0.75, y + r * 0.05, r * 0.38, r * 0.28, r * 0.05), c1)
+    elif kind == "laptop":
+        P(rounded_rect(x - r * 0.8, y - r * 0.75, r * 1.6, r * 1.1, r * 0.1), c0)
+        P(rounded_rect(x - r * 0.66, y - r * 0.62, r * 1.32, r * 0.84, r * 0.05), "#FFFFFF")
+        P(polygon([(x - r * 1.0, y + r * 0.42), (x + r * 1.0, y + r * 0.42), (x + r * 0.88, y + r * 0.62), (x - r * 0.88, y + r * 0.62)]), c1)
+        label("</>", x, y - r * 0.2, r * 0.38, ink)
+        shadow_n = 3
+    elif kind == "phone":
+        P(rounded_rect(x - r * 0.52, y - r * 0.95, r * 1.04, r * 1.9, r * 0.2), c0)
+        P(rounded_rect(x - r * 0.4, y - r * 0.78, r * 0.8, r * 1.4, r * 0.1), "#FFFFFF")
+        P(rounded_rect(x - r * 0.15, y - r * 0.9, r * 0.3, r * 0.07, r * 0.035), ink)
+        P(_nb_path("heart", x, y - r * 0.1, r * 0.25), c1)
+    elif kind == "cloud":
+        pts = []
+        for (cx, cy, cr) in ((-0.45, 0.15, 0.42), (0.0, -0.2, 0.55), (0.48, 0.1, 0.45)):
+            pass
+        p = Path()
+        p.M(x - r * 0.85, y + r * 0.5)
+        arc(x - r * 0.5, y + r * 0.15, r * 0.45, math.pi * 0.75, math.pi * 1.6, path=p, move=False)
+        arc(x, y - r * 0.15, r * 0.55, math.pi * 1.15, math.pi * 1.95, path=p, move=False)
+        arc(x + r * 0.5, y + r * 0.18, r * 0.42, math.pi * 1.45, math.pi * 2.3, path=p, move=False)
+        p.Z()
+        P(p, c0)
+        line([(x, y + r * 0.6), (x, y + r * 0.1)], 1.2); line([(x - r * 0.2, y + r * 0.3), (x, y + r * 0.1), (x + r * 0.2, y + r * 0.3)], 1.2)
+    elif kind == "wifi":
+        P(circle(x, y, r * 0.95), c0)
+        for k in (0.62, 0.42, 0.22):
+            parts.append((("arc", x, y + r * 0.35, r * k * 1.1), None))
+        P(circle(x, y + r * 0.35, r * 0.09), ink)
+    elif kind == "burger":
+        P(smooth_closed([(x - r * 0.9, y - r * 0.15), (x - r * 0.7, y - r * 0.7), (x, y - r * 0.9), (x + r * 0.7, y - r * 0.7), (x + r * 0.9, y - r * 0.15)], 0.9), c0)
+        P(rounded_rect(x - r * 0.95, y - r * 0.12, r * 1.9, r * 0.3, r * 0.12), "#7ED957")
+        P(rounded_rect(x - r * 0.9, y + r * 0.12, r * 1.8, r * 0.32, r * 0.16), "#7A4A2A")
+        P(rounded_rect(x - r * 0.88, y + r * 0.45, r * 1.76, r * 0.4, r * 0.18), c0)
+        for (u, v) in ((-0.4, -0.5), (0.0, -0.62), (0.35, -0.45)):
+            P(ellipse(x + u * r, y + v * r, r * 0.07, r * 0.04), "#FFF4D6")
+    elif kind == "coffee":
+        P(polygon([(x - r * 0.65, y - r * 0.4), (x + r * 0.55, y - r * 0.4), (x + r * 0.42, y + r * 0.85), (x - r * 0.52, y + r * 0.85)]), c0)
+        P(rounded_rect(x - r * 0.75, y - r * 0.6, r * 1.4, r * 0.25, r * 0.08), c1)
+        P(rect(x - r * 0.58, y + r * 0.0, r * 1.06, r * 0.35), "#FFFFFF")
+        for dx in (-0.25, 0.15):
+            parts.append((("wave", x + dx * r, y - r * 0.75, r), None))
+    elif kind == "pizza":
+        P(polygon([(x, y + r * 0.95), (x - r * 0.8, y - r * 0.6), (x + r * 0.8, y - r * 0.6)]), "#FFD166")
+        P(rounded_rect(x - r * 0.9, y - r * 0.85, r * 1.8, r * 0.32, r * 0.16), "#E39B53")
+        for (u, v) in ((-0.25, -0.25), (0.25, -0.2), (0.0, 0.3)):
+            P(circle(x + u * r, y + v * r, r * 0.13), "#E4572E")
+    elif kind == "donut":
+        P(circle(x, y, r * 0.9), "#E8B27A")
+        P(smooth_closed([(x + math.cos(t) * r * (0.72 + 0.06 * math.sin(7 * t)), y + math.sin(t) * r * (0.72 + 0.06 * math.sin(7 * t))) for t in [math.tau * i / 42 for i in range(42)]], 0.5), c0)
+        P(circle(x, y, r * 0.27), "#FFFFFF")
+        for i in range(8):
+            a = math.tau * i / 8 + 0.3
+            d = r * (0.45 if i % 2 else 0.55)
+            P(rounded_rect(x + math.cos(a) * d - r * 0.07, y + math.sin(a) * d - r * 0.025, r * 0.14, r * 0.05, r * 0.025).rotate(a + 1, x + math.cos(a) * d, y + math.sin(a) * d), (c1, c2)[i % 2])
+    elif kind == "vinyl":
+        P(circle(x, y, r * 0.95), "#1E1E1E")
+        for k in (0.75, 0.6):
+            parts.append((("ring", x, y, r * k), None))
+        P(circle(x, y, r * 0.35), c0); P(circle(x, y, r * 0.07), "#FFFFFF")
+    elif kind == "headphones":
+        parts.append((("band", x, y, r), None))
+        P(rounded_rect(x - r * 0.95, y - r * 0.05, r * 0.42, r * 0.85, r * 0.18), c0)
+        P(rounded_rect(x + r * 0.53, y - r * 0.05, r * 0.42, r * 0.85, r * 0.18), c0)
+        shadow_n = 2
+    elif kind == "note":
+        P(ellipse(x - r * 0.35, y + r * 0.55, r * 0.35, r * 0.27, -0.35), c0)
+        P(rect(x - r * 0.06, y - r * 0.85, r * 0.14, r * 1.4), ink)
+        P(polygon([(x + r * 0.06, y - r * 0.85), (x + r * 0.7, y - r * 0.55), (x + r * 0.7, y - r * 0.2), (x + r * 0.06, y - r * 0.5)]), c1)
+    elif kind == "mic":
+        P(rounded_rect(x - r * 0.35, y - r * 0.95, r * 0.7, r * 1.1, r * 0.35), c0)
+        for k in range(3):
+            line([(x - r * 0.35, y - r * 0.55 + k * r * 0.2), (x + r * 0.35, y - r * 0.55 + k * r * 0.2)], 0.6)
+        parts.append((("cup", x, y, r), None))
+        P(rect(x - r * 0.05, y + r * 0.45, r * 0.1, r * 0.3), ink); P(rounded_rect(x - r * 0.35, y + r * 0.72, r * 0.7, r * 0.14, r * 0.07), c1)
+    elif kind == "bag":
+        parts.append((("handle", x, y - r * 0.35, r * 0.32), None))
+        P(polygon([(x - r * 0.75, y - r * 0.35), (x + r * 0.75, y - r * 0.35), (x + r * 0.85, y + r * 0.9), (x - r * 0.85, y + r * 0.9)]), c0)
+        P(_nb_path("star", x, y + r * 0.25, r * 0.3), c1)
+    elif kind == "tag":
+        P(polygon([(x - r * 0.95, y - r * 0.45), (x + r * 0.45, y - r * 0.45), (x + r * 0.95, y), (x + r * 0.45, y + r * 0.45), (x - r * 0.95, y + r * 0.45)]).rotate(-0.5, x, y), c0)
+        P(circle(x + r * 0.45, y - r * 0.25, r * 0.1), "#FFFFFF"); label("%", x - r * 0.25, y + r * 0.12, r * 0.45, ink)
+    elif kind == "cart":
+        line([(x - r * 0.95, y - r * 0.75), (x - r * 0.65, y - r * 0.75), (x - r * 0.4, y + r * 0.35), (x + r * 0.7, y + r * 0.35)], 1.6)
+        P(polygon([(x - r * 0.6, y - r * 0.5), (x + r * 0.9, y - r * 0.5), (x + r * 0.72, y + r * 0.18), (x - r * 0.45, y + r * 0.18)]), c0)
+        P(circle(x - r * 0.25, y + r * 0.65, r * 0.15), c1); P(circle(x + r * 0.55, y + r * 0.65, r * 0.15), c1)
+        shadow_n = 2
+    elif kind == "gift":
+        P(rect(x - r * 0.8, y - r * 0.2, r * 1.6, r * 1.05), c0); P(rect(x - r * 0.9, y - r * 0.5, r * 1.8, r * 0.35), c0)
+        P(rect(x - r * 0.12, y - r * 0.5, r * 0.24, r * 1.35), c1)
+        for side in (-1, 1):
+            P(ellipse(x + side * r * 0.28, y - r * 0.7, r * 0.28, r * 0.17, side * 0.4), c1)
+        shadow_n = 2
+    elif kind == "plane":
+        body = polygon([(x - r * 0.95, y + r * 0.05), (x + r * 0.75, y - r * 0.12), (x + r * 0.98, y), (x + r * 0.75, y + r * 0.12), (x - r * 0.95, y + r * 0.15)])
+        P(polygon([(x - r * 0.05, y - r * 0.05), (x - r * 0.45, y - r * 0.85), (x - r * 0.2, y - r * 0.85), (x + r * 0.35, y - r * 0.05)]), c1)
+        P(polygon([(x - r * 0.05, y + r * 0.1), (x - r * 0.45, y + r * 0.85), (x - r * 0.2, y + r * 0.85), (x + r * 0.35, y + r * 0.1)]), c1)
+        P(body.rotate(0, x, y), c0)
+        P(polygon([(x - r * 0.9, y + r * 0.05), (x - r * 1.0, y - r * 0.4), (x - r * 0.78, y - r * 0.4), (x - r * 0.62, y + r * 0.0)]), c1)
+        shadow_n = 3
+    elif kind == "suitcase":
+        parts.append((("handle", x, y - r * 0.5, r * 0.25), None))
+        P(rounded_rect(x - r * 0.85, y - r * 0.5, r * 1.7, r * 1.3, r * 0.15), c0)
+        for u in (-0.4, 0.4):
+            P(rect(x + u * r - r * 0.08, y - r * 0.5, r * 0.16, r * 1.3), c1)
+    elif kind == "pin":
+        P(smooth_closed([(x, y + r * 0.95), (x - r * 0.45, y + r * 0.2), (x - r * 0.65, y - r * 0.3), (x - r * 0.45, y - r * 0.8), (x, y - r * 0.95),
+                         (x + r * 0.45, y - r * 0.8), (x + r * 0.65, y - r * 0.3), (x + r * 0.45, y + r * 0.2)], 0.3), c0)
+        P(circle(x, y - r * 0.3, r * 0.25), "#FFFFFF")
+    elif kind == "globe":
+        P(circle(x, y, r * 0.9), c0)
+        P(ellipse(x, y, r * 0.38, r * 0.9), None); line([(x - r * 0.9, y), (x + r * 0.9, y)])
+        line([(x - r * 0.75, y - r * 0.45), (x + r * 0.75, y - r * 0.45)]); line([(x - r * 0.75, y + r * 0.45), (x + r * 0.75, y + r * 0.45)])
+    elif kind == "camera":
+        P(rounded_rect(x - r * 0.95, y - r * 0.5, r * 1.9, r * 1.3, r * 0.2), c0); P(rounded_rect(x - r * 0.35, y - r * 0.75, r * 0.7, r * 0.3, r * 0.08), c0)
+        P(circle(x, y + r * 0.15, r * 0.45), "#FFFFFF"); P(circle(x, y + r * 0.15, r * 0.25), c1)
+        shadow_n = 2
+    elif kind == "dumbbell":
+        P(rounded_rect(x - r * 0.6, y - r * 0.1, r * 1.2, r * 0.2, r * 0.08), "#C9CED6")
+        for side in (-1, 1):
+            P(rounded_rect(x + side * r * 0.75 - r * 0.15, y - r * 0.55, r * 0.3, r * 1.1, r * 0.1), c0)
+            P(rounded_rect(x + side * r * 0.98 - r * 0.08, y - r * 0.32, r * 0.16, r * 0.64, r * 0.06), c0)
+        shadow_n = 5
+    elif kind == "kettlebell":
+        parts.append((("handle", x, y - r * 0.2, r * 0.42), None))
+        P(smooth_closed([(x - r * 0.8, y + r * 0.2), (x - r * 0.55, y - r * 0.35), (x, y - r * 0.45), (x + r * 0.55, y - r * 0.35), (x + r * 0.8, y + r * 0.2),
+                         (x + r * 0.6, y + r * 0.85), (x - r * 0.6, y + r * 0.85)], 0.9), c0)
+        label("16", x, y + r * 0.25, r * 0.4, ink)
+    elif kind == "bottle":
+        P(rounded_rect(x - r * 0.4, y - r * 0.55, r * 0.8, r * 1.5, r * 0.2), c0); P(rounded_rect(x - r * 0.22, y - r * 0.85, r * 0.44, r * 0.35, r * 0.08), c1)
+        P(rect(x - r * 0.4, y - r * 0.05, r * 0.8, r * 0.4), "#FFFFFF")
+    elif kind == "stopwatch":
+        P(rect(x - r * 0.12, y - r * 0.95, r * 0.24, r * 0.2), c1); P(circle(x, y + r * 0.1, r * 0.82), c0); P(circle(x, y + r * 0.1, r * 0.62), "#FFFFFF")
+        line([(x, y + r * 0.1), (x, y - r * 0.32)], 1.3); line([(x, y + r * 0.1), (x + r * 0.28, y + r * 0.25)], 1.3)
+    elif kind == "book":
+        P(polygon([(x, y - r * 0.6), (x - r * 0.95, y - r * 0.8), (x - r * 0.95, y + r * 0.7), (x, y + r * 0.9)]), c0)
+        P(polygon([(x, y - r * 0.6), (x + r * 0.95, y - r * 0.8), (x + r * 0.95, y + r * 0.7), (x, y + r * 0.9)]), c1)
+        for k in range(3):
+            line([(x - r * 0.75, y - r * (0.35 - 0.25 * k)), (x - r * 0.2, y - r * (0.25 - 0.25 * k))], 0.7)
+        shadow_n = 2
+    elif kind == "pencil":
+        P(polygon([(x - r * 0.95, y + r * 0.95), (x - r * 0.8, y + r * 0.5), (x + r * 0.55, y - r * 0.85), (x + r * 0.85, y - r * 0.55), (x - r * 0.5, y + r * 0.8)]), c0)
+        P(polygon([(x - r * 0.95, y + r * 0.95), (x - r * 0.8, y + r * 0.5), (x - r * 0.5, y + r * 0.8)]), "#F4D7A8")
+        P(polygon([(x + r * 0.55, y - r * 0.85), (x + r * 0.85, y - r * 0.55), (x + r * 0.95, y - r * 0.65), (x + r * 0.65, y - r * 0.95)]), c1)
+    elif kind == "gradcap":
+        P(polygon([(x - r * 0.55, y - r * 0.05), (x + r * 0.55, y - r * 0.05), (x + r * 0.5, y + r * 0.55), (x - r * 0.5, y + r * 0.55)]), c0)
+        P(polygon([(x, y - r * 0.75), (x + r, y - r * 0.25), (x, y + r * 0.2), (x - r, y - r * 0.25)]), c0)
+        line([(x + r * 0.55, y - r * 0.2), (x + r * 0.7, y + r * 0.55)], 1.1); P(circle(x + r * 0.7, y + r * 0.6, r * 0.1), c1)
+        shadow_n = 2
+    elif kind == "bulb":
+        P(smooth_closed([(x - r * 0.3, y + r * 0.35), (x - r * 0.65, y - r * 0.2), (x - r * 0.5, y - r * 0.75), (x, y - r * 0.95), (x + r * 0.5, y - r * 0.75),
+                         (x + r * 0.65, y - r * 0.2), (x + r * 0.3, y + r * 0.35)], 0.9), c0)
+        P(rounded_rect(x - r * 0.3, y + r * 0.35, r * 0.6, r * 0.45, r * 0.1), "#C9CED6")
+        for k in range(2):
+            line([(x - r * 0.3, y + r * (0.5 + 0.15 * k)), (x + r * 0.3, y + r * (0.5 + 0.15 * k))], 0.7)
+    elif kind == "bell":
+        P(smooth_closed([(x - r * 0.75, y + r * 0.45), (x - r * 0.55, y - r * 0.4), (x, y - r * 0.8), (x + r * 0.55, y - r * 0.4), (x + r * 0.75, y + r * 0.45)], 0.9), c0)
+        P(rounded_rect(x - r * 0.85, y + r * 0.4, r * 1.7, r * 0.2, r * 0.1), c0); P(circle(x, y + r * 0.75, r * 0.15), c1)
+        P(circle(x + r * 0.6, y - r * 0.6, r * 0.25), "#FF5A4E")
+    elif kind == "play":
+        P(rounded_rect(x - r * 0.95, y - r * 0.68, r * 1.9, r * 1.36, r * 0.35), c0)
+        P(smooth_closed([(x - r * 0.25, y - r * 0.38), (x + r * 0.42, y), (x - r * 0.25, y + r * 0.38)], 0.1), "#FFFFFF")
+    elif kind == "chat":
+        P(rounded_rect(x - r * 0.95, y - r * 0.75, r * 1.9, r * 1.2, r * 0.3), c0)
+        P(polygon([(x - r * 0.45, y + r * 0.4), (x - r * 0.1, y + r * 0.4), (x - r * 0.5, y + r * 0.85)]), c0)
+        for k in range(3):
+            P(circle(x - r * 0.4 + k * r * 0.4, y - r * 0.15, r * 0.1), ink)
+        shadow_n = 2
+    else:
+        P(_nb_path(kind if kind in _NB_KINDS else "circle", x, y, r * 0.9), c0)
+
+    def geom(item):
+        if isinstance(item, Path):
+            return item
+        return None
+    # shadow under the body parts
+    for path, col in parts[:shadow_n]:
+        if isinstance(path, Path):
+            doc.add("Stickers", Shape(path.translate(sh, sh), fill=ink))
+    for path, col in parts:
+        if isinstance(path, Path):
+            if col is None:
+                doc.add("Stickers", Shape(path, stroke=ink, width=lw))
+            else:
+                doc.add("Stickers", Shape(path, fill=col, stroke=ink, width=lw, join="round"))
+            continue
+        tag = path[0]
+        if tag == "line":
+            doc.add("Stickers", Shape(polygon(path[1], closed=False), stroke=ink, width=lw * path[2], cap="round", join="round"))
+        elif tag == "text":
+            _, txt, cx, cy, cap, col = path
+            for g in fonts.text("montserrat_bold", txt, cx, cy, cap, None, col, keep_case=True)[0]:
+                doc.add("Stickers", g)
+        elif tag == "arc":
+            _, cx, cy, rr = path
+            doc.add("Stickers", Shape(arc(cx, cy, rr, math.pi * 1.25, math.pi * 1.75), stroke=ink, width=lw * 1.3, cap="round"))
+        elif tag == "ring":
+            _, cx, cy, rr = path
+            doc.add("Stickers", Shape(circle(cx, cy, rr), stroke="#555555", width=lw * 0.5))
+        elif tag == "wave":
+            _, cx, cy, rr = path
+            doc.add("Stickers", Shape(smooth_open([(cx + math.sin(i) * rr * 0.06, cy - i * rr * 0.07) for i in range(5)]), stroke=ink, width=lw * 0.9, cap="round"))
+        elif tag == "band":
+            _, cx, cy, rr = path
+            doc.add("Stickers", Shape(arc(cx, cy + rr * 0.05, rr * 0.75, math.pi, math.tau), stroke=ink, width=lw * 3.2, cap="round"))
+            doc.add("Stickers", Shape(arc(cx, cy + rr * 0.05, rr * 0.75, math.pi, math.tau), stroke=cols[1], width=lw * 1.4, cap="round"))
+        elif tag == "handle":
+            _, cx, cy, rr = path
+            doc.add("Stickers", Shape(arc(cx, cy, rr, math.pi, math.tau), stroke=ink, width=lw * 2.4, cap="round"))
+        elif tag == "cup":
+            _, cx, cy, rr = path
+            doc.add("Stickers", Shape(arc(cx, cy - rr * 0.2, rr * 0.55, 0.15, math.pi - 0.15), stroke=ink, width=lw * 1.2, cap="round"))
+
+
+NB_THEMES = {
+    "finance": (["coin", "chart", "wallet", "card"], ["finance", "money", "fintech", "banking", "investment", "business"]),
+    "tech": (["laptop", "phone", "cloud", "wifi"], ["technology", "digital", "gadgets", "internet", "app", "software"]),
+    "food": (["burger", "coffee", "pizza", "donut"], ["food", "fast food", "cafe", "snacks", "restaurant", "menu"]),
+    "music": (["vinyl", "headphones", "note", "mic"], ["music", "audio", "podcast", "playlist", "sound", "party"]),
+    "shopping": (["bag", "tag", "cart", "gift"], ["shopping", "sale", "ecommerce", "discount", "retail", "store"]),
+    "travel": (["plane", "suitcase", "pin", "globe", "camera"], ["travel", "vacation", "tourism", "trip", "adventure", "holiday"]),
+    "fitness": (["dumbbell", "kettlebell", "bottle", "stopwatch"], ["fitness", "gym", "workout", "sport", "training", "health"]),
+    "school": (["book", "pencil", "gradcap", "bulb"], ["education", "school", "learning", "study", "back to school", "ideas"]),
+    "social": (["phone", "bell", "play", "chat", "camera"], ["social media", "influencer", "content", "notification", "video", "marketing"]),
+}
+
+
+def neo_brutal_subjects(rng, W, H, pal):
+    s = min(W, H)
+    theme = rng.choice(list(NB_THEMES))
+    icons, tags = NB_THEMES[theme]
+    bg0 = rng.choice(_NB_BGS)
+    palette = [c for c in _NB_BRIGHT if c.lower() != bg0.lower() and c != "#FFFFFF"]
+    ink = "#111111"
+    doc = Doc(W, H, bg0)
+    lw = s * 0.008
+    if rng.random() < 0.6:
+        step = s * 0.06
+        for j in range(int(H / step) + 1):
+            for i in range(int(W / step) + 1):
+                doc.add("Grid", Shape(circle(i * step, j * step, s * 0.0035), fill=mix(bg0, ink, 0.18)))
+    cols3 = lambda: rng.sample(palette, 3)
+    layout = rng.choice(["hero", "sheet", "frame", "row"])
+    if layout == "hero":                                           # one big icon, smaller icons and shapes around it, copy space on the other side
+        side = rng.choice([1, -1])
+        X = lambda u: W * u if side > 0 else W * (1 - u)
+        big = rng.choice(icons)
+        doc.add("Stickers", Shape(_nb_path("burst" if rng.random() < 0.5 else "circle", X(0.72), H * 0.5, s * 0.42), fill=mix(bg0, "#FFFFFF", 0.35),
+                                  stroke=ink, width=lw))
+        _nbi(doc, big, X(0.72), H * 0.5, s * 0.27, cols3(), ink, lw * 1.3, rng, sh=lw * 3.2)
+        others = [k for k in icons if k != big]
+        for (u, v, rr), k in zip(((0.5, 0.2, 0.085), (0.9, 0.18, 0.08), (0.91, 0.82, 0.09), (0.52, 0.82, 0.08)), others + others):
+            _nbi(doc, k, X(u), H * v, s * rr, cols3(), ink, lw, rng)
+        for (u, v) in ((0.6, 0.5), (0.86, 0.06), (0.83, 0.95)):
+            doc.add("Sparkles", Shape(star(X(u), H * v, s * 0.025, s * 0.007, 4), fill=ink))
+    elif layout == "sheet":                                        # grid of icons mixed with plain shapes
+        nx = rng.choice([5, 6])
+        ny = max(3, round(nx * H / W))
+        cw, ch = W / nx, H / ny
+        for j in range(ny):
+            for i in range(nx):
+                x = (i + 0.5) * cw + rng.uniform(-0.08, 0.08) * cw
+                y = (j + 0.5) * ch + rng.uniform(-0.08, 0.08) * ch
+                r = min(cw, ch) * 0.33
+                if (i + j) % 3 == 2:
+                    _nb_decor(doc, rng.choice(["star", "burst", "heart", "flower", "plus", "circle"]), x, y, r * 0.75, rng.choice(palette), ink, lw, rng)
+                else:
+                    _nbi(doc, icons[(i + j * nx) % len(icons)], x, y, r, cols3(), ink, lw, rng)
+    elif layout == "frame":                                        # icons around the edge, clear middle
+        placed = []
+        for _ in range(500):
+            if len(placed) >= 18:
+                break
+            t = rng.uniform(0, math.tau)
+            d = rng.uniform(0.72, 0.92)
+            x, y = W / 2 + math.cos(t) * W * 0.5 * d, H / 2 + math.sin(t) * H * 0.5 * d
+            r = s * rng.uniform(0.07, 0.1)
+            if all(math.hypot(x - a, y - b) > (r + c) * 1.15 for a, b, c in placed):
+                placed.append((x, y, r))
+        for i, (x, y, r) in enumerate(placed):
+            if i % 3 == 2:
+                _nb_decor(doc, rng.choice(["star", "burst", "heart", "flower", "plus"]), x, y, r * 0.75, rng.choice(palette), ink, lw, rng)
+            else:
+                _nbi(doc, icons[i % len(icons)], x, y, r, cols3(), ink, lw, rng)
+    else:                                                          # a row of icon cards along the bottom, banner space on top
+        n = len(icons)
+        cw = W * 0.82 / n
+        for i, k in enumerate(icons):
+            x = W * 0.09 + cw * (i + 0.5)
+            y = H * 0.62
+            col = rng.choice(palette)
+            doc.add("Blocks", Shape(rounded_rect(x - cw * 0.42 + lw * 3, y - cw * 0.42 + lw * 3, cw * 0.84, cw * 0.84, s * 0.03), fill=ink))
+            doc.add("Blocks", Shape(rounded_rect(x - cw * 0.42, y - cw * 0.42, cw * 0.84, cw * 0.84, s * 0.03), fill=col, stroke=ink, width=lw))
+            _nbi(doc, k, x, y, cw * 0.27, cols3(), ink, lw, rng)
+        bw = W * 0.5                                               # a blank title bar for copy
+        doc.add("Blocks", Shape(rounded_rect(W / 2 - bw / 2 + lw * 3, H * 0.12 + lw * 3, bw, H * 0.16, H * 0.08), fill=ink))
+        doc.add("Blocks", Shape(rounded_rect(W / 2 - bw / 2, H * 0.12, bw, H * 0.16, H * 0.08), fill="#FFFFFF", stroke=ink, width=lw))
+        for (u, v) in ((0.2, 0.18), (0.8, 0.22), (0.5, 0.95)):
+            doc.add("Sparkles", Shape(star(W * u, H * v, s * 0.025, s * 0.007, 4), fill=ink))
+    return doc, _bg("neo_brutal_subjects", f"Neo Brutalism {theme.title()} Background with Bold Outlined Icons and Hard Shadows",
+                    [f"{theme} icons", "neo brutalism stickers", "bold outlines", "hard shadows"],
+                    ["neo brutalism", "brutalist", "bold", "flat", "colorful", "outline", "stickers", "trendy", "icons", "banner"] + tags
+                    + (["copy space"] if layout in ("hero", "frame", "row") else []), palette[:4], bg0)
+
+
+MODERN["neo_brutal_subjects"] = ("Neo-brutalism subjects (finance, tech, food, music...)", neo_brutal_subjects)

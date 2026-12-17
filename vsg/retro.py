@@ -193,3 +193,11 @@ for _k, (_label, _fn) in _a5r.WIDE_RETRO.items():
 from . import xsaver as _xs      # noqa: E402  xscreensaver-inspired: split-flap board, film leader, TV color bars
 STYLES.update(_xs.RETRO_STYLES)
 GENERATORS.update(_xs.RETRO)
+
+from . import hands2 as _h2     # noqa: E402  unity hands: heart, cross, globe, tree, ring, crowd
+STYLES.update(_h2.STYLES)
+GENERATORS.update(_h2.GENERATORS)
+
+from . import hearts2 as _hr2   # noqa: E402  heart art: mosaic, stripes, world map, paper cut, confetti, wreath, one line, balloons
+STYLES.update(_hr2.STYLES)
+GENERATORS.update(_hr2.GENERATORS)

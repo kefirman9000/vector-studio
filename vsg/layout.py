@@ -51,26 +51,30 @@ def points(rng, W, H, cell, cap=400, mode=None):
         band = M * 0.24
         keep = lambda x, y: min(x, y, W - x, H - y) < band
         return _scatter(rng, W, H, cell * 0.9, cap, keep), 1.0, mode
-    if mode == "corners":
+    if mode == "corners":                                       # two generous corner areas sized to the frame, a clear diagonal band between
         flip = rng.random() < 0.5
         cs = [(0, 0), (W, H)] if not flip else [(W, 0), (0, H)]
-        R = M * 0.55
-        keep = lambda x, y: any(math.hypot(x - cx, y - cy) < R for cx, cy in cs)
-        return _scatter(rng, W, H, cell * 0.9, cap, keep), 1.0, mode
+        keep = lambda x, y: any(((x - cx) / (W * 0.5)) ** 2 + ((y - cy) / (H * 0.82)) ** 2 < 1 for cx, cy in cs)
+        return _scatter(rng, W, H, cell * 0.85, cap, keep), 1.0, mode
     if mode == "diagonal":
         anti = rng.random() < 0.5
         keep = lambda x, y: abs((x / W) - ((1 - y / H) if anti else (y / H))) < 0.22
         return _scatter(rng, W, H, cell * 0.9, cap, keep), 1.0, mode
-    if mode == "wreath":
+    if mode == "wreath":                                        # three rings in an oval fitted to the frame, a clear center
         cx, cy = W / 2, H / 2
         pts = []
-        for ring, r in enumerate((M * 0.34, M * 0.34 + cell * 0.95)):
-            n = max(6, int(math.tau * r / (cell * 1.05)))
+        rx0, ry0 = W / 2 - cell * 2.4, H / 2 - cell * 2.4
+        for ring in range(3):
+            rx, ry = rx0 + ring * cell * 0.9, ry0 + ring * cell * 0.9
+            if min(rx, ry) <= cell:
+                continue
+            per = math.pi * (3 * (rx + ry) - math.sqrt((3 * rx + ry) * (rx + 3 * ry)))
+            n = max(8, int(per / (cell * 0.95)))
             a0 = rng.uniform(0, math.tau) + ring * math.pi / n
             for k in range(n):
                 a = a0 + k * math.tau / n
-                x, y = cx + math.cos(a) * r * (W / M) ** 0.35, cy + math.sin(a) * r
-                if 0 <= x <= W and 0 <= y <= H and not blocked(x, y, W, H, cell * 0.4):
+                x, y = cx + math.cos(a) * rx, cy + math.sin(a) * ry
+                if -cell * 0.3 <= x <= W + cell * 0.3 and -cell * 0.3 <= y <= H + cell * 0.3 and not blocked(x, y, W, H, cell * 0.4):
                     pts.append((x, y))
         return pts, 0.6, mode
     return _scatter(rng, W, H, cell, cap), 1.0, "scatter"

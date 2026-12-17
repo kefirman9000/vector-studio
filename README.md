@@ -15,6 +15,20 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.72.0
+- **Neo-brutalism subjects:** nine themes (finance, tech, food, music, shopping, travel, fitness, school, social) with 36
+  bold outlined icons and hard shadows, in four layouts.
+- **Unity hands:** rainbow raised hands, hands filling a heart or a cross (cut to the shape's edge), hands round a heart,
+  hands holding up the globe, a tree of handprints, a handprint ring, hearts on palms.
+- **Heart art and heart patterns:** a heart as a mosaic, rainbow stripes, a dotted world map, paper cut, confetti, a
+  wreath, a one-line drawing, balloons; 15 seamless heart patterns in big to small sizes.
+- **Court sheet:** 15 sports courts from above, upright in a grid or sideways on dark tiles.
+- **Mosaic world maps:** pixels, low poly, plus signs, halftone hot spots, hearts, coast rings, city lights, dashes.
+- **Fixes from your ratings:** password text inside the frame, treasure-map title only in open sea, food keeps its real
+  colours, doodle corners and wreath layouts fill the frame, new marble veins, fuller eco planet, boho arch, radar,
+  globe and instruments, score bug backdrop, small isometric scenes scaled up, readable kawaii rainbow faces, corner
+  sets on all corners, no complex-emblem flags in binary flags.
+
 ## New in 1.71.0
 - **Neo-brutalism:** bold outlined shapes with hard black shadows in five layouts (UI window, sticker border, giant
   shapes, chat UI, full sticker sheet) on pastel or loud backgrounds.

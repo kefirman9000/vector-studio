@@ -306,7 +306,7 @@ def radar(rng, W, H, pal):
     doc = Doc(W, H, bg)
     cx, cy = _focus(W, H)
     R = S(min(W, H) * rng.uniform(0.3, 0.4))
-    lw = min(W, H) * 0.0022
+    lw = min(W, H) * 0.0034
     g = cells(20, 6, 80)
     step = max(W, H) / g
     gc = mix(c1, bg, 0.9)
@@ -314,6 +314,25 @@ def radar(rng, W, H, pal):
         doc.add("Grid", Shape(polygon([(i * step, 0), (i * step, H)], closed=False), stroke=gc, width=lw * 0.6, cap="butt"))
     for j in range(int(H / step) + 2):
         doc.add("Grid", Shape(polygon([(0, j * step), (W, j * step)], closed=False), stroke=gc, width=lw * 0.6, cap="butt"))
+    doc.add("Grid", Shape(circle(cx, cy, R * 1.02), fill=mix(bg, c1, 0.07)))   # the scope face
+    for k in range(120):                                       # a tick ring round the rim
+        a_ = math.tau * k / 120
+        L_ = R * (0.06 if k % 10 == 0 else 0.03)
+        doc.add("Grid", Shape(polygon([(cx + math.cos(a_) * R, cy + math.sin(a_) * R), (cx + math.cos(a_) * (R - L_), cy + math.sin(a_) * (R - L_))],
+                                      closed=False), stroke=mix(c1, bg, 0.3 if k % 10 == 0 else 0.55), width=lw * 0.8))
+    for side in (-1, 1):                                       # HUD readout bars in the gap between the rings and the frame edge
+        inner = cx + side * R * 1.68
+        outer = W * 0.04 if side < 0 else W * 0.96
+        gap = abs(outer - inner)
+        if gap < R * 0.45:
+            continue
+        pw = min(gap * 0.75, R * 0.8)
+        px = (inner + outer) / 2 - pw / 2
+        for k in range(7):
+            y_ = cy - R * 0.6 + k * R * 0.2
+            doc.add("Hud", Shape(rect(px, y_, pw, R * 0.05), fill=mix(bg, c1, 0.12)))
+            doc.add("Hud", Shape(rect(px, y_, pw * rng.uniform(0.25, 0.95), R * 0.05), fill=mix(c1 if k % 3 else c2, bg, 0.25)))
+        doc.add("Hud", Shape(rect(px - R * 0.06, cy - R * 0.72, pw + R * 0.12, R * 1.5), stroke=mix(c1, bg, 0.5), width=lw))
     a0 = rng.uniform(0, math.tau)
     live = _A.t() is not None
     act = _A.variant(["sweep", "ping"]) if live else None
@@ -325,9 +344,14 @@ def radar(rng, W, H, pal):
             doc.add("Sweep", Shape(polygon(wedge), fill=mix(c2, bg, 0.55 + 0.42 * k / 16)))
         doc.add("Sweep", Shape(polygon([(cx, cy), (cx + R * math.cos(lead), cy + R * math.sin(lead))], closed=False),
                                stroke=mix(c2, "#FFFFFF", 0.3), width=lw * 1.6))
-    else:
-        sweep = [(cx, cy)] + [(cx + R * math.cos(a0 + 0.9 * t / 20), cy + R * math.sin(a0 + 0.9 * t / 20)) for t in range(21)]
-        doc.add("Sweep", Shape(polygon(sweep), fill=mix(c2, bg, 0.75)))
+    else:                                                # stills: the same fading beam, caught at one angle
+        lead = a0 + 0.9
+        for k in range(16, 0, -1):
+            f0, f1 = lead - 1.6 * k / 16, lead - 1.6 * (k - 1) / 16
+            wedge = [(cx, cy)] + [(cx + R * math.cos(f0 + (f1 - f0) * q / 4), cy + R * math.sin(f0 + (f1 - f0) * q / 4)) for q in range(5)]
+            doc.add("Sweep", Shape(polygon(wedge), fill=mix(c2, bg, 0.5 + 0.47 * k / 16)))
+        doc.add("Sweep", Shape(polygon([(cx, cy), (cx + R * math.cos(lead), cy + R * math.sin(lead))], closed=False),
+                               stroke=mix(c2, "#FFFFFF", 0.3), width=lw * 1.6))
     if act == "ping":                                    # videos: rings of light travel out from the centre
         for q in range(3):
             f = _A.frac(1, q / 3)

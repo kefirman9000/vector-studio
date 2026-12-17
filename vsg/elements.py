@@ -146,7 +146,7 @@ def corner_set(rng, W, H, pal):
     p = _Painter(doc, pal, rng, motifs)
     s = min(W, H)
     m = s * 0.06
-    which = rng.choice(["all", "all", "diagonal", "top"])
+    which = rng.choice(["all", "all", "all", "diagonal"])
     corners = {"all": [0, 1, 2, 3], "diagonal": [0, 2], "top": [0, 1]}[which]
     col = rng.choice(p.cols)
     sz = s * rng.uniform(0.07, 0.1)

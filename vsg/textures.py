@@ -54,6 +54,21 @@ def marble(rng, W, H, pal):
             pts.append((x, y))
         return pts
 
+    def jag(x, y, L, n=70, wander=0.9):
+        """A crack-like vein: follows the grain loosely, drifts off it, and kinks now and then."""
+        pts = [(x, y)]
+        step = L / n
+        off = rng.uniform(-0.4, 0.4)
+        for _ in range(n):
+            off += rng.gauss(0, 0.16)
+            if rng.random() < 0.09:
+                off += rng.choice([-1, 1]) * rng.uniform(0.35, 0.8)
+            off = max(-wander, min(wander, off))
+            a = flow(x, y) + off
+            x, y = x + math.cos(a) * step, y + math.sin(a) * step
+            pts.append((x, y))
+        return pts
+
     def start():
         # start upstream of a random point so lines cross the whole picture
         x, y = rng.uniform(-0.2, 1.2) * W, rng.uniform(-0.2, 1.2) * H
@@ -64,14 +79,15 @@ def marble(rng, W, H, pal):
 
     # soft cloudy bands along the grain
     dark = luminance(bg) < 0.3
-    for _ in range(count(rng.randint(16, 24), 3, 80)):
+    for _ in range(count(rng.randint(10, 16), 3, 80)):
         c = trace(*start(), M * rng.uniform(1.2, 2.0), 50)
-        wmax = M * rng.uniform(0.03, 0.14)
+        wmax = M * rng.uniform(0.05, 0.18)
         ph = rng.uniform(0, math.tau)
         fr = rng.uniform(0.6, 1.2)
         ws = [wmax * (0.3 + 0.7 * abs(math.sin(i / 50 * math.pi * fr + ph))) for i in range(len(c))]
         tint = mix(bg, vein, rng.uniform(0.03, 0.1)) if rng.random() < 0.7 else mix(bg, "#000000" if not dark else "#FFFFFF", rng.uniform(0.02, 0.05))
-        doc.add("Clouds", Shape(_ribbon(c, ws), fill=tint))
+        for fw, k in ((1.0, 0.3), (0.72, 0.65), (0.45, 1.0)):   # three widths, fading out: a soft edge instead of a hard band
+            doc.add("Clouds", Shape(_ribbon(c, [w * fw for w in ws]), fill=mix(bg, tint, k)))
 
     def vein_line(c, wmax, col, depth=0):
         n = len(c)
@@ -93,19 +109,20 @@ def marble(rng, W, H, pal):
                     pts.append((x, y))
                 vein_line(pts, wmax * 0.5, mix(col, bg, 0.2), depth + 1)
 
-    for _ in range(count(rng.randint(3, 5), 1, 20)):           # main veins come in loose bundles
+    for _ in range(count(rng.randint(2, 4), 1, 20)):           # main veins: a few jagged cracks, loosely bundled
         x0, y0 = start()
         a = flow(x0, y0) + math.pi / 2
-        for j in range(rng.randint(2, 5)):
-            off = rng.gauss(0, M * 0.025)
-            vein_line(trace(x0 + math.cos(a) * off, y0 + math.sin(a) * off, M * rng.uniform(1.0, 1.8)),
-                      M * rng.uniform(0.0015, 0.007) * (1.0 if j == 0 else 0.6), mix(vein, bg, rng.uniform(0.0, 0.5)))
-    for _ in range(count(rng.randint(10, 18), 2, 80)):         # hairlines
-        c = trace(*start(), M * rng.uniform(0.4, 1.0), 40)
-        doc.add("Hairlines", Shape(smooth_open(c), stroke=mix(vein, bg, rng.uniform(0.35, 0.7)), width=M * 0.0007))
+        for j in range(rng.randint(1, 3)):
+            off = rng.gauss(0, M * 0.02)
+            vein_line(jag(x0 + math.cos(a) * off, y0 + math.sin(a) * off, M * rng.uniform(1.1, 1.8)),
+                      M * rng.uniform(0.002, 0.008) * (1.0 if j == 0 else 0.55), mix(vein, bg, rng.uniform(0.0, 0.4)))
+    for _ in range(count(rng.randint(18, 30), 2, 120)):        # hairline network: short kinked cracks at all angles
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        c = jag(x, y, M * rng.uniform(0.15, 0.5), 30, wander=1.6)
+        doc.add("Hairlines", Shape(polygon(c, closed=False), stroke=mix(vein, bg, rng.uniform(0.4, 0.75)), width=M * rng.uniform(0.0005, 0.0011)))
     if rng.random() < 0.7:                                     # gold veins
-        for _ in range(rng.randint(1, 3)):
-            vein_line(trace(*start(), M * rng.uniform(1.0, 1.6)), M * rng.uniform(0.003, 0.006), accent)
+        for _ in range(rng.randint(1, 2)):
+            vein_line(jag(*start(), M * rng.uniform(1.0, 1.6)), M * rng.uniform(0.0025, 0.005), accent)
     return doc, _info("marble", "Luxury Marble Texture", ["marble", "marble texture", "stone veins", "gold veins", "luxury"],
                       ["elegant", "interior", "granite", "wedding", "premium", "backdrop"], [vein, accent], bg)
 

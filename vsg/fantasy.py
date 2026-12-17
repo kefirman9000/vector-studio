@@ -549,11 +549,14 @@ def treasure_map(rng, W, H, pal):
     corners = [(X + s * 0.12, Y + s * 0.12), (X + Wm - s * 0.12, Y + s * 0.12), (X + s * 0.12, Y + Hm - s * 0.12), (X + Wm - s * 0.12, Y + Hm - s * 0.12)]
     best = max(corners, key=lambda c: sum(1 for dx in (-1, 0, 1) for dy in (-1, 0, 1) if h_at(c[0] + dx * s * 0.06, c[1] + dy * s * 0.06) < 0))
     _compass(pen, best[0], best[1], s * 0.075, look, fancy=False)
-    if rng.random() < 0.7:
-        other = [c for c in corners if c != best and c[1] == best[1]] or [c for c in corners if c != best]
-        c = other[0]
-        pen.text("TREASURE", c[0], c[1] - s * 0.012, s * 0.03, look["ink"], s * 0.22, 1.8)
-        pen.text("ISLAND", c[0], c[1] + s * 0.028, s * 0.022, look["ink"], s * 0.2, 1.6)
+    def sea(c):                                                # share of open sea under the whole title block
+        pts = [(c[0] + dx * s * 0.13, c[1] + dy * s * 0.05) for dx in (-1, -0.5, 0, 0.5, 1) for dy in (-1, -0.3, 0.4, 1)]
+        return sum(1 for p in pts if h_at(*p) < -0.02) / len(pts)
+    spots = sorted([c for c in corners if c != best], key=sea, reverse=True)
+    if rng.random() < 0.7 and spots and sea(spots[0]) > 0.95:
+        c = spots[0]
+        pen.text("TREASURE", c[0], c[1] - s * 0.024, s * 0.03, look["ink"], s * 0.22, 1.8)
+        pen.text("ISLAND", c[0], c[1] + s * 0.036, s * 0.022, look["ink"], s * 0.2, 1.6)
     paper_w = {"#EAD9B0": "Torn Parchment", "#DCC59A": "Aged Torn Paper", "#F3E9CF": "Colorful Torn Paper"}.get(look["paper"], "Torn Parchment")
     bits = ["Red X", "Palm Trees", "Skull", "Compass Rose", "Mountains", "Hidden Trail"]
     rng.shuffle(bits)
