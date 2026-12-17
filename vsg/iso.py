@@ -1447,7 +1447,6 @@ def crypto_mining(rng, W, H, pal):
     sc.flat.append(("Coin", Shape(circle(cx, cy, r), fill=coin)))
     sc.flat.append(("Coin", Shape(circle(cx, cy, r * 0.78), fill=shade(coin, -0.1))))
     sc.flat.append(("Coin", Shape(circle(cx - r * 0.06, cy - r * 0.06, r * 0.7), fill=coin)))
-    sc.flat.append(("Coin", Shape(ellipse(cx - r * 0.4, cy - r * 0.45, r * 0.18, r * 0.09, -0.7), fill=mix(coin, "#FFFFFF", 0.6))))
     for k in range(4):
         y = cy - r * 0.38 + k * r * 0.25
         sc.flat.append(("Coin", Shape(rect_(cx - r * 0.28, y, r * 0.56, r * 0.12), fill=shade(coin, -0.35))))

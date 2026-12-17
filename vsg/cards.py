@@ -376,7 +376,6 @@ def glossy_hearts(rng, W, H, pal):
         pen(_heart(x + s * 0.04, y + s * 0.06, s), fill=mix(col, "#000000", 0.25))
         pen(_heart(x, y, s), fill=col)
         pen(_heart(x - s * 0.05, y - s * 0.05, s * 0.82), fill=mix(col, "#FFFFFF", 0.18))
-        pen(ellipse(x - s * 0.2, y - s * 0.12, s * 0.1, s * 0.06), fill=mix(col, "#FFFFFF", 0.75))
     for _ in range(int(20 * var(1))):
         _sparkle(pen, rng.uniform(0, W), rng.uniform(0, H), u * rng.uniform(0.8, 1.8), "#FFFFFF")
     if word:

@@ -278,7 +278,6 @@ def garland(rng, W, H, pal):
                 for g in range(5):                     # glow
                     pen(circle(bx, by, bw * (2.4 - g * 0.3)), fill=mix(pal.bg, c, 0.04 + 0.05 * g))
                 pen(ellipse(bx, by, bw * 0.55, bw * 0.95, ang), fill=c)
-                pen(ellipse(bx - bw * 0.15, by - bw * 0.3, bw * 0.15, bw * 0.28, ang), fill=mix(c, "#FFFFFF", 0.6))
             elif flags:
                 c = p.cols[i % len(p.cols)]
                 fw = (x1 - x0) / n * 0.46

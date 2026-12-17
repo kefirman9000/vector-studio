@@ -129,7 +129,6 @@ def _globe(doc, cx, cy, R, ocean, landc, rng):
                 doc.add("Globe", Shape(rounded_rect(cx - R + run * cell - cell * 0.1, cy - R + j * cell - cell * 0.25, (i - run) * cell + cell * 0.2,
                                                     cell * 1.5, cell * 0.6), fill=landc))
                 run = None
-    doc.add("Globe", Shape(ellipse(cx - R * 0.38, cy - R * 0.45, R * 0.22, R * 0.1, -0.6), fill=mix(ocean, "#FFFFFF", 0.45)))
 
 
 def hands_unity(rng, W, H, pal):

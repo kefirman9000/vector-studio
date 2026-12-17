@@ -12,6 +12,26 @@ DARKS = ["#0B0221", "#120024", "#05051A", "#140A2E", "#0A1020", "#000000", "#1A0
 WORDS = ["GAME OVER", "LEVEL UP", "PRESS START", "PLAYER 1", "GAME ON", "NEXT LEVEL", "HIGH SCORE", "YOU WIN", "READY?",
          "BOSS FIGHT", "NEW RECORD", "CONTINUE?", "STAGE 1", "1UP", "LEVEL 99", "WINNER"]
 SUBS = ["INSERT COIN", "PRESS ANY KEY", "PLAYER ONE", "TRY AGAIN", "SCORE 000990", "LIVES x3", "LOADING...", "PRESS START"]
+# subtitles that make sense under each title
+SUB_FOR = {"GAME OVER": ["TRY AGAIN", "CONTINUE?", "INSERT COIN"], "LEVEL UP": ["SCORE 000990", "LIVES x3", "PRESS START"],
+           "PRESS START": ["INSERT COIN", "PLAYER ONE", "PRESS ANY KEY"], "PLAYER 1": ["PRESS START", "READY", "LIVES x3"],
+           "GAME ON": ["PRESS START", "PLAYER ONE", "LOADING..."], "NEXT LEVEL": ["LOADING...", "STAGE 2", "SCORE 000990"],
+           "HIGH SCORE": ["SCORE 999990", "NEW RECORD", "PLAYER ONE"], "YOU WIN": ["SCORE 999990", "PLAY AGAIN", "STAGE CLEAR"],
+           "READY?": ["PRESS START", "PLAYER ONE", "3 2 1 GO"], "BOSS FIGHT": ["LIVES x3", "READY", "STAGE 9"],
+           "NEW RECORD": ["SCORE 999990", "HIGH SCORE", "PLAYER ONE"], "CONTINUE?": ["INSERT COIN", "9 8 7 6", "PRESS START"],
+           "STAGE 1": ["READY", "PRESS START", "LIVES x3"], "1UP": ["LIVES x4", "EXTRA LIFE", "SCORE 000990"],
+           "LEVEL 99": ["MAX LEVEL", "SCORE 999990", "LIVES x9"], "WINNER": ["PLAYER ONE", "SCORE 999990", "PLAY AGAIN"]}
+INVADER = ["..1.....1..", "...1...1...", "..1111111..", ".11.111.11.", "11111111111", "1.1111111.1", "1.1.....1.1", "...11.11..."]
+SHIP = [".....1.....", "....111....", "....111....", ".111111111.", "11111111111", "11111111111"]
+
+
+def _pix(doc, layer, rows, x, y, px, col):
+    """A pixel sprite centred on x, y."""
+    h, w = len(rows), len(rows[0])
+    for j, row in enumerate(rows):
+        for i, ch in enumerate(row):
+            if ch == "1":
+                doc.add(layer, Shape(rect(x + (i - w / 2) * px, y + (j - h / 2) * px, px * 1.02, px * 1.02), fill=col))
 
 
 def _neon(rng, pal):
@@ -96,7 +116,7 @@ def game_screen(rng, W, H, pal):
         doc.add("TV", Shape(rect(0, 0, W, H), fill=doc.background))
         tw, th = min(W * 0.78, H * 1.15), min(H * 0.8, W * 0.62)
         tx, ty0 = W / 2 - tw / 2, H / 2 - th / 2 - H * 0.02
-        body = rng.choice(["#8D6E63", "#9E9E9E", "#5D4037", "#ECEFF1", "#37474F"])
+        body = rng.choice(["#8D6E63", "#C0392B", "#5D4037", "#ECEFF1", "#37474F", "#F2C14E", "#2E86AB"])
         doc.add("TV", Shape(rounded_rect(tx, ty0, tw, th, s * 0.05), fill=body))
         doc.add("TV", Shape(rounded_rect(tx + tw * 0.05, ty0 + th * 0.07, tw * 0.72, th * 0.84, s * 0.06), fill="#111111"))
         sx0, sy0, sw, sh = tx + tw * 0.07, ty0 + th * 0.1, tw * 0.68, th * 0.78
@@ -110,8 +130,20 @@ def game_screen(rng, W, H, pal):
             doc.add("TV", Shape(rect(tx + tw * 0.83, ty0 + th * (0.65 + k * 0.04), tw * 0.11, s * 0.006), fill=shade(body, -0.3)))
         for sxx in (0.2, 0.8):
             doc.add("TV", Shape(rect(tx + tw * sxx - s * 0.02, ty0 + th, s * 0.04, H * 0.06), fill=shade(body, -0.4)))
-        _title(doc, rng, word, sx0 + sw / 2, sy0 + sh * 0.42, sw * 0.85, c1, c2, bg)
-        PF.draw(doc, "Title", rng.choice(SUBS), sx0 + sw / 2, sy0 + sh * 0.68, s * 0.006, c2)
+        for k in range(5, 0, -1):                     # the screen glows onto the bezel
+            doc.add("TV", Shape(rounded_rect(sx0 - k * s * 0.006, sy0 - k * s * 0.006, sw + k * s * 0.012, sh + k * s * 0.012, s * 0.05),
+                                fill=mix("#111111", c2, 0.05 * (6 - k))))
+        doc.add("TV", Shape(rounded_rect(sx0, sy0, sw, sh, s * 0.05), fill=bg))
+        for k in range(int(sh / (s * 0.008))):        # scan lines
+            doc.add("TV", Shape(rect(sx0 + s * 0.01, sy0 + k * s * 0.008, sw - s * 0.02, s * 0.0025), fill=mix(c2, bg, 0.9)))
+        ipx = sw / 150                                # a row of invaders above, the player's ship below
+        inv = rng.choice(["#76FF03", "#FF4081", "#00E5FF", "#FFEA00"])
+        for i in range(5):
+            _pix(doc, "Sprites", INVADER, sx0 + sw * (0.22 + 0.14 * i), sy0 + sh * 0.14, ipx, inv if i % 2 else mix(inv, "#FFFFFF", 0.3))
+        _pix(doc, "Sprites", SHIP, sx0 + sw * rng.uniform(0.3, 0.7), sy0 + sh * 0.88, ipx, c2)
+        doc.add("Sprites", Shape(rect(sx0 + sw * 0.05, sy0 + sh * 0.94, sw * 0.9, ipx * 0.8), fill=mix(c2, bg, 0.4)))
+        _title(doc, rng, word, sx0 + sw / 2, sy0 + sh * 0.44, sw * 0.85, c1, c2, bg)
+        PF.draw(doc, "Title", rng.choice(SUB_FOR.get(word, SUBS)), sx0 + sw / 2, sy0 + sh * 0.68, s * 0.006, c2)
         return doc, _ginfo(word, "Retro CRT Television Screen", c1, c2, bg)
     elif look == "hud":
         _hud(doc, rng, W, H, c1, c2, bg)
@@ -154,7 +186,7 @@ def game_screen(rng, W, H, pal):
     if look in ("sunset", "hud"):
         ty = min(ty, H * (0.22 if look == "sunset" else 0.3))
     px = _title(doc, rng, word, W / 2, ty, W * 0.82, c1, c2, bg)
-    PF.draw(doc, "Title", rng.choice(SUBS), W / 2, ty + px * 5.5 + s * 0.04, s * 0.008, c2)
+    PF.draw(doc, "Title", rng.choice(SUB_FOR.get(word, SUBS)), W / 2, ty + px * 5.5 + s * 0.04, s * 0.008, c2)
     return doc, _ginfo(word, {"grid": "Neon Grid", "sunset": "Pixel Sunset", "hud": "Game Level", "space": "Pixel Space"}[look], c1, c2, bg)
 
 

@@ -46,7 +46,7 @@ class R3:
             self.pen(q, fill=mix(base, hi, t ** 1.6))
         if gloss:
             w, h = x1 - x0, y1 - y0
-            self.pen(ellipse(x0 + w * 0.3, y0 + h * 0.24, w * 0.12, h * 0.07, -0.6), fill=mix("#FFFFFF", base, 0.12))
+            pass                                 # no oval shine: it looked bad
 
     def tube(self, pts, width, base, size):
         """A thick rounded stroke with depth and shading (handles, shackles, arrows)."""
@@ -293,7 +293,6 @@ def o_search(r3, cx, cy, s, c, rng):
     pts = [(cx - 0.08 * s + 0.26 * s * math.cos(k * math.pi / 18), cy - 0.08 * s + 0.26 * s * math.sin(k * math.pi / 18)) for k in range(37)]
     r3.tube(pts, 0.09 * s, "#B8C0CC", s)
     r3.pen(circle(cx - 0.08 * s, cy - 0.08 * s, 0.21 * s), fill=mix("#BDE0FE", r3.bg, 0.3))
-    r3.pen(ellipse(cx - 0.15 * s, cy - 0.15 * s, 0.06 * s, 0.03 * s, -0.7), fill="#FFFFFF")
     return "magnifying glass"
 
 

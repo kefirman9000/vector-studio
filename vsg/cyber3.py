@@ -318,16 +318,29 @@ def password_screen(rng, W, H, pal):
     layout = rng.choice(["form", "form", "card", "pin"])
     if layout == "form":
         labels = rng.choice([["Username", "Password"], ["Email", "Password"], ["Password", "Confirm password"]])
+        acc = rng.choice(["#2F80ED", "#22C55E", "#7C3AED", "#F97316", "#EC4899"])
+        x0, x1 = w * 0.3, w * 0.72                         # the tilted panel shows about 16-78% x 20-79%: stay inside
         for k, lab in enumerate(labels):
-            y = h * (0.28 + 0.36 * k)
-            # the tilted panel only shows about 16-78% of its width and 20-79% of its height: keep everything in there
-            tsh, tw_ = _F.text("josefin", lab, 0, 0, 46, 600, mix(ink, bg1, 0.15), keep_case=True)[:2]
+            y = h * (0.24 + 0.2 * k)
+            tsh, tw_ = _F.text("josefin", lab, 0, 0, 38, 600, mix(ink, bg1, 0.15), keep_case=True)[:2]
             for sh in tsh:
-                ui.add("Text", sh.moved(w * 0.27 + tw_ / 2, y))
-            n = rng.randint(8, 12)
-            for i in range(n):
-                ui.add("Dots", Shape(circle(w * 0.28 + i * 62, y + 120, 20), fill=dot))
-            ui.add("Lines", Shape(Path().M(w * 0.25, y + 190).L(w * 0.76, y + 165), stroke=mix(ink, bg1, 0.3), width=6))
+                ui.add("Text", sh.moved(x0 + tw_ / 2, y))
+            ui.add("Fields", Shape(rounded_rect(x0, y + 34, x1 - x0, 104, 22), fill=mix(bg1, ink, 0.06), stroke=mix(ink, bg1, 0.45), width=5))
+            if "Password" in lab or "password" in lab:
+                n = rng.randint(8, 12)
+                for i in range(n):
+                    ui.add("Dots", Shape(circle(x0 + 50 + i * 44, y + 86, 13), fill=dot))
+                ui.add("Fields", Shape(rect(x0 + 50 + n * 44 - 10, y + 62, 5, 48), fill=acc))        # the text cursor
+                ex, ey = x1 - 60, y + 86                    # the show-password eye
+                ui.add("Fields", Shape(Path().M(ex - 30, ey).C(ex - 15, ey - 22, ex + 15, ey - 22, ex + 30, ey)
+                                       .C(ex + 15, ey + 22, ex - 15, ey + 22, ex - 30, ey).Z(), stroke=mix(ink, bg1, 0.3), width=5))
+                ui.add("Fields", Shape(circle(ex, ey, 9), fill=mix(ink, bg1, 0.3)))
+            else:
+                ui.add("Fields", Shape(rounded_rect(x0 + 40, y + 72, rng.randint(220, 380), 28, 8), fill=mix(ink, bg1, 0.55)))
+        by = h * 0.66
+        ui.add("Button", Shape(rounded_rect(x0, by, x1 - x0, 104, 52), fill=acc))
+        for sh in _F.text("montserrat_bold", rng.choice(["LOG IN", "SIGN IN"]), (x0 + x1) / 2, by + 52, 36, 400, "#FFFFFF", keep_case=True)[0]:
+            ui.add("Button text", sh)
     elif layout == "card":                                     # a sign-in card with a padlock, two fields and a button
         cx = w / 2
         ui.add("Card", Shape(rounded_rect(cx - 420, 120, 840, 1080, 40), fill=mix(bg1, "#FFFFFF" if luminance(bg0) < 0.5 else bg1, 0.08),

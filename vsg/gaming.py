@@ -94,7 +94,6 @@ def vr(doc, x, y, s, a, col):
     doc.add("Pads", Shape(polygon([(x - s * 0.45, y - s * 0.02), (x + s * 0.45, y - s * 0.02)], closed=False), stroke="#37474F", width=s * 0.05))
     doc.add("Pads", Shape(rounded_rect(x - s * 0.36, y - s * 0.17, s * 0.72, s * 0.34, s * 0.1), fill=col))
     doc.add("Pads", Shape(rounded_rect(x - s * 0.3, y - s * 0.11, s * 0.6, s * 0.18, s * 0.07), fill=shade(col, -0.45)))
-    doc.add("Pads", Shape(ellipse(x - s * 0.15, y - s * 0.05, s * 0.08, s * 0.025), fill=mix(col, "#FFFFFF", 0.6)))
 
 
 PADS = [gamepad, gamepad, joystick, headset, vr]

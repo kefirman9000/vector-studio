@@ -172,7 +172,6 @@ def _coin3d(doc, x, y, r, tilt, spin, col, rim, sym, glow, bg):
     else:
         doc.add("Coins", Shape(smooth_open([T(sc * 0.6, -sc * 0.6), T(0, -sc * 0.85), T(-sc * 0.7, 0), T(0, sc * 0.85), T(sc * 0.6, sc * 0.6)]),
                                stroke=ink, width=r * 0.11, cap="round"))
-    doc.add("Coins", Shape(ellipse(*T(-r * 0.35, -r * 0.45), r * 0.18 * rx / r, r * 0.09, rot=tilt - 0.6), fill=mix(col, "#FFFFFF", 0.55)))
 
 
 def crypto_3d(rng, W, H, pal):

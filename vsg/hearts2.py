@@ -160,7 +160,6 @@ def heart_art(rng, W, H, pal):
             doc.add("Balloons", Shape(heart(bx, by, r), fill=col))
             doc.add("Balloons", Shape(polygon([(bx - r * 0.05, by + r * 0.52), (bx + r * 0.05, by + r * 0.52), (bx + r * 0.07, by + r * 0.58), (bx - r * 0.07, by + r * 0.58)]),
                                       fill=shade(col, -0.2)))
-            doc.add("Balloons", Shape(ellipse(bx - r * 0.22, by - r * 0.2, r * 0.08, r * 0.13, 0.5), fill=mix(col, "#FFFFFF", 0.6)))
         what = "Heart Balloons"
     return doc, {"kind": "background", "style": "heart_art", "subject": what, "motifs": ["heart", what.lower()],
                  "tags": ["heart", "love", "valentine", "romantic", "valentines day", "wedding", "charity", "care", "colorful", "card",

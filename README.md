@@ -15,6 +15,14 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.96.1
+- **No more oval shine highlights** on sports balls, hot air balloons, heart balloons, globes, coins, candy hearts,
+  puffy shapes, game pads, the UFO and the octopus.
+- **Password screen:** proper input fields with small dots, a text cursor and a show-password eye, and a LOG IN /
+  SIGN IN button with its label showing.
+- **Arcade CRT screen:** the subtitle now fits the title (no more "NEXT LEVEL / TRY AGAIN"), a row of pixel invaders
+  and a player ship on the screen, and the screen glows onto the bezel.
+
 ## New in 1.96.0 (fixes from your ratings, part 1)
 - **Rangoli:** dense layered rings (scalloped colour bands, two-tone petals, chalk dots, a lotus centre), six real
   colour sets that the palette no longer turns green and blue, a marigold garland, oil lamps with glowing flames, and

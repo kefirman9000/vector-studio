@@ -69,7 +69,6 @@ def apple(doc, rng, x, y, s, a, col):
     doc.add("Items", Shape(polygon([(x, y - s * 0.25), (x + s * 0.03, y - s * 0.45)], closed=False), stroke="#6D4C41", width=s * 0.05, cap="round"))
     from .eco import leaf
     doc.add("Items", Shape(leaf(x + s * 0.02, y - s * 0.38, s * 0.25, -0.4, 0.4), fill="#43A047"))
-    doc.add("Items", Shape(ellipse(x - s * 0.18, y - s * 0.08, s * 0.06, s * 0.1, 0.3), fill=mix(col, "#FFFFFF", 0.45)))
 
 
 def paperplane(doc, rng, x, y, s, a, col):

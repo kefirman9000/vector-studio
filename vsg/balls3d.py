@@ -56,8 +56,7 @@ class Ball:
         x, y, r = self.x, self.y, self.r
         # a soft highlight: a few faint nested steps rather than one hard white spot
         cx, cy = x + LIGHT[0] * r * 0.42, y + LIGHT[1] * r * 0.42
-        for i, f in enumerate((1.0, 0.75, 0.5)):
-            self.add(Shape(ellipse(cx, cy, r * 0.26 * f, r * 0.17 * f, rot=-0.7), fill=mix("#FFFFFF", col, 1 - k * (0.25 + 0.2 * i))))
+        return                                   # no oval shine: it looked bad
 
     def curve(self, pts3, col, w, dark=0.55, cap="round", rim=0.0):
         """Draw a curve given on the unit sphere: only the near side, as one unbroken stroke per visible run, cut
@@ -277,7 +276,6 @@ def football(doc, x, y, r, rng, col=None):
     for k in range(5):
         u = -r * 0.26 + k * r * 0.13
         doc.add("Balls", Shape(Path().M(*T(u, -r * 0.14)).L(*T(u, r * 0.04)), stroke="#F5F5F5", width=r * 0.045, cap="round"))
-    doc.add("Balls", Shape(ellipse(*T(-r * 0.4, -r * 0.35), r * 0.25, r * 0.08, rot=a), fill=mix("#FFFFFF", col, 0.6)))
 
 
 def bowling(doc, x, y, r, rng, col=None):

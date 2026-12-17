@@ -219,8 +219,7 @@ def heart_patterns(rng, W, H, pal):
                 c = cols[(i + j) % len(cols)]
                 a = rng.uniform(-0.4, 0.4)
                 g = [Shape(heart(x % T, y + st * 0.03, st * 0.52, 60).rotate(a, x % T, y), fill=shade(c, -0.25)),
-                     Shape(heart(x % T, y, st * 0.5, 60).rotate(a, x % T, y), fill=c),
-                     Shape(ellipse(x % T - st * 0.1, y - st * 0.08, st * 0.06, st * 0.03, -0.6 + a), fill=mix(c, "#FFFFFF", 0.65))]
+                     Shape(heart(x % T, y, st * 0.5, 60).rotate(a, x % T, y), fill=c)]
                 groups.append(g)
         what = "Glossy Candy Hearts"
     if back:

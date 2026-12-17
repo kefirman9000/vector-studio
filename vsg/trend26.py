@@ -194,8 +194,6 @@ def _puff(doc, fn, x, y, r, col, bg):
     doc.add("Puffy", Shape(fn(x, y, r), fill=shade(col, -0.18)))
     doc.add("Puffy", Shape(fn(x - r * 0.03, y - r * 0.05, r * 0.9), fill=col))
     doc.add("Puffy", Shape(fn(x - r * 0.08, y - r * 0.1, r * 0.62), fill=mix(col, "#FFFFFF", 0.22)))
-    doc.add("Puffy", Shape(ellipse(x - r * 0.35, y - r * 0.38, r * 0.16, r * 0.08, -0.6), fill=mix(col, "#FFFFFF", 0.75)))
-    doc.add("Puffy", Shape(circle(x - r * 0.12, y - r * 0.5, r * 0.04), fill=mix(col, "#FFFFFF", 0.75)))
 
 
 def puffy(rng, W, H, pal):

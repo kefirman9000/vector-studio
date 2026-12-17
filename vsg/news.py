@@ -273,7 +273,6 @@ def quantum(rng, W, H, pal):
                                                                                       math.sin(math.pi * (f + 0.08)) ** 2)))
         doc.add("Plates", Shape(ellipse(cx, y, w, ry), fill=mix(gold, "#FFFFFF", 0.15)))
         doc.add("Plates", Shape(ellipse(cx, y, w * 0.82, ry * 0.82), fill=gold))
-        doc.add("Plates", Shape(ellipse(cx - w * 0.25, y - ry * 0.2, w * 0.35, ry * 0.3), fill=mix(gold, "#FFFFFF", 0.4)))
     # the quantum chip at the bottom
     cy_ = top + gap * (plates - 1) + s * 0.12
     cw = widths[-1] * 0.55

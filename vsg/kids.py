@@ -217,7 +217,6 @@ def space(rng, W, H, pal):
             doc.add("UFO", Shape(polygon([(x - s * 0.25, y + s * 0.2), (x + s * 0.25, y + s * 0.2), (x + s * 0.7, y + s * 1.4),
                                           (x - s * 0.7, y + s * 1.4)]), fill=mix("#FFF6B0", bg, 0.7)))
             doc.add("UFO", Shape(ellipse(x, y - s * 0.12, s * 0.48, s * 0.45), fill="#A0E7E5"))
-            doc.add("UFO", Shape(ellipse(x - s * 0.15, y - s * 0.3, s * 0.1, s * 0.07), fill="#FFFFFF"))
             doc.add("UFO", Shape(ellipse(x, y + s * 0.12, s * 1.0, s * 0.3), fill=col))
             doc.add("UFO", Shape(ellipse(x, y + s * 0.02, s * 0.8, s * 0.12), fill=shade(col, 0.2)))
             for k2 in (-0.6, -0.2, 0.2, 0.6):
@@ -483,7 +482,6 @@ def _octopus(doc, x, y, s, col):
         pts = [(bx, y)] + [(bx + math.sin(t * 1.8 + k) * s * 0.14, y + t * s * 0.26) for t in (1, 2, 3)]
         doc.add("Octopus", Shape(smooth_open(pts), stroke=col, width=s * 0.16, cap="round"))
     doc.add("Octopus", Shape(ellipse(x, y - s * 0.3, s * 0.62, s * 0.58), fill=col))
-    doc.add("Octopus", Shape(ellipse(x - s * 0.2, y - s * 0.6, s * 0.12, s * 0.08), fill=mix(col, "#FFFFFF", 0.4)))
     _eye(doc, "Octopus", x - s * 0.22, y - s * 0.3, s * 0.13)
     _eye(doc, "Octopus", x + s * 0.22, y - s * 0.3, s * 0.13)
     _smile(doc, "Octopus", x, y - s * 0.1, s * 0.2, s * 0.04)

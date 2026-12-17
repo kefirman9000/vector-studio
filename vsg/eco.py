@@ -217,7 +217,6 @@ def planet(rng, W, H, pal):
                 doc.add("Land", Shape(rounded_rect(x0 - cell * 0.1, cy - R + j * cell - cell * 0.25, (i - run) * cell + cell * 0.2, cell * 1.5, cell * 0.6),
                                       fill=landc))
                 run = None
-    doc.add("Shine", Shape(ellipse(cx - R * 0.35, cy - R * 0.45, R * 0.25, R * 0.12, -0.6), fill=mix(ocean, "#FFFFFF", 0.5)))
     # two leafy branches sweeping up round the lower half of the planet
     for side in (-1, 1):
         a0 = math.pi * 0.5 + side * 0.08

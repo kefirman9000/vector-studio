@@ -620,7 +620,6 @@ def _balloon(sc, u, v, z, size, cols, light, rng):
         rim = [(cx + side * r * 0.98, y) for y, r in prof[2:20]]
         it.add("Balloons", Shape(smooth_open(rim), stroke=mix(LIGHTS[light][4], "#FFFFFF", 0.3), width=R * 0.05, cap="round"))
     hx = cx - lx * R * 0.35
-    it.add("Balloons", Shape(ellipse(hx, cy - R * 0.55, R * 0.12, R * 0.22), fill=mix("#FFFFFF", cols[0], 0.5)))
     ny = prof[-1][0]
     nr = prof[-1][1]
     by = ny + R * 0.55
