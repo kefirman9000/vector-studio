@@ -8,7 +8,7 @@ import random
 import re
 import shutil
 
-from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, labels, zodiac, social, three_d, modern, elements, news, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, fantasyfb, labels, zodiac, social, three_d, modern, elements, news, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render, EXPORT_SS
 from . import fonts as F
 
@@ -52,6 +52,7 @@ CATEGORIES = {
     "Wedding stationery": ("ornament", wedding),
     "Retro posters": ("calendar", posters),
     "Sports fields & plays": ("infographic", fields),
+    "Fantasy football": ("background", fantasyfb),
     "Packaging labels": ("ornament", labels),
     "Zodiac & astrology": ("ornament", zodiac),
     "Social media highlights": ("ornament", social),
@@ -149,7 +150,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         if rp.trim:
             from .trim import trim_doc
             trim_doc(doc)
-        if rp.background != "palette" and kind_mod not in (icons, calendars, planners, maps, textures, cards, brand, fantasy, worksheets, wedding, posters, fields, labels, zodiac, social, three_d, modern) and doc.background \
+        if rp.background != "palette" and kind_mod not in (icons, calendars, planners, maps, textures, cards, brand, fantasy, worksheets, wedding, posters, fields, fantasyfb, labels, zodiac, social, three_d, modern) and doc.background \
                 and doc.background.upper() != pal.bg.upper():
             _force_background(doc, info, pal.bg)
         finish(doc, info, rp)

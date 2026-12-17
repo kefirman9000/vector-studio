@@ -60,6 +60,7 @@ PICKS = [
     ("💍", "Wedding", "Wedding stationery"),
     ("📻", "Posters", "Retro posters"),
     ("🏟", "Sports fields", "Sports fields & plays"),
+    ("🏈", "Fantasy football", "Fantasy football"),
     ("🏷", "Labels", "Packaging labels"),
     ("♈", "Zodiac", "Zodiac & astrology"),
     ("📱", "Highlights", "Social media highlights"),

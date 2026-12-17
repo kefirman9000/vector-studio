@@ -15,6 +15,15 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.90.0
+- **New category: 🏈 Fantasy football** (the draft board moved here from Sports & fitness), 10 styles:
+  draft boards, weekly matchup cards (scores, win probability, full lineup with points), league standings tables
+  (W-L, points for and against, streaks, playoff line), draft cheat sheets (rankings by position with tiers and
+  check boxes), champion trophies and championship belts, the last-place toilet bowl trophy, position badges and
+  league icons (QB, RB, WR, TE, K, DEF, FLEX, trade, waiver, injury, bench, money, draft pick), trade offer cards,
+  sticker sets ("League Champ", "Commissioner", "Draft Day", "Fantasy Football Widow"...), and draft party
+  invitations. Placeholder team and player names only.
+
 ## New in 1.89.2 (Dreamstime extension 1.4.3)
 - **Fixed: Fill my week sent only the few designs already made** ("asked for 965, sending 1"). The extension's options
   had a "make new ones" checkbox that was unticked, and Vector Studio obeyed it. Fill my week now always makes what's
