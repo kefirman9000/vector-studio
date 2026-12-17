@@ -48,12 +48,65 @@ def _p(name):
     return os.path.join(config_dir(), name)
 
 
+_sha_cache = None                 # {path|size|mtime_ns: sha}, kept in hash_cache.json between sessions
+_sha_dirty = [0, 0.0]             # unsaved count, last save time
+_sha_lock = threading.Lock()
+
+
+def _sha_load():
+    global _sha_cache
+    if _sha_cache is None:
+        try:
+            with open(_p("hash_cache.json"), encoding="utf-8") as fh:
+                d = json.load(fh)
+            _sha_cache = d if isinstance(d, dict) else {}
+        except (OSError, ValueError):
+            _sha_cache = {}
+    return _sha_cache
+
+
+def _sha_save(force=False):
+    import time as _t
+    if not _sha_dirty[0] or (not force and _t.time() - _sha_dirty[1] < 20):
+        return
+    try:
+        c = dict(_sha_cache)
+        if len(c) > 200_000:                     # keep it from growing without end
+            c = dict(list(c.items())[-150_000:])
+        os.makedirs(os.path.dirname(_p("hash_cache.json")), exist_ok=True)
+        tmp = _p("hash_cache.json") + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(c, fh)
+        os.replace(tmp, _p("hash_cache.json"))
+        _sha_dirty[0], _sha_dirty[1] = 0, _t.time()
+    except OSError:
+        pass
+
+
 def file_sha256(path):
+    """SHA-256 of a file. Remembered by path, size and modified time (also between sessions), so checking which
+    designs were already sent doesn't read gigabytes of JPGs and EPS files again and again."""
+    try:
+        st = os.stat(path)
+        key = f"{os.path.abspath(path)}|{st.st_size}|{st.st_mtime_ns}"
+    except OSError:
+        key = None
+    if key:
+        with _sha_lock:
+            got = _sha_load().get(key)
+        if got:
+            return got
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
             h.update(chunk)
-    return h.hexdigest()
+    sha = h.hexdigest()
+    if key:
+        with _sha_lock:
+            _sha_load()[key] = sha
+            _sha_dirty[0] += 1
+            _sha_save()
+    return sha
 
 
 # ---------------------------------------------------------------- keychain + logins
@@ -328,6 +381,21 @@ def test_login(site, encrypted_only=False):
 
 # ---------------------------------------------------------------- history + receipt
 _hist_lock = threading.Lock()
+
+
+_hist_cache = {"key": None, "data": {}}
+
+
+def history_readonly():
+    """The upload history, parsed only when the file changed. Don't change what it returns (use load_history)."""
+    try:
+        st = os.stat(_p("upload_history.json"))
+        key = (st.st_size, st.st_mtime_ns)
+    except OSError:
+        return {}
+    if _hist_cache["key"] != key:
+        _hist_cache["data"], _hist_cache["key"] = load_history(), key
+    return _hist_cache["data"]
 
 
 def load_history():

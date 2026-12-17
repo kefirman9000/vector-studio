@@ -214,6 +214,9 @@ class DreamstimePanel(ttk.Frame):
     def _poll(self):
         if not self.winfo_exists():
             return
+        if not self.winfo_ismapped():           # another tab is showing: nothing to update
+            self.after(1500, self._poll)
+            return
         try:
             self._refresh()
         except Exception as e:          # never let the view stop updating
@@ -236,8 +239,11 @@ class DreamstimePanel(ttk.Frame):
                                    (f" · update it to {newest}: press 'Update / install the extension'" if old else ""))
                              if seen else "The extension hasn't connected since Vector Studio started.",
                              foreground="#d9534f" if old else "")
-        login = uploader.load_logins().get("dreamstime") or {}
-        ok = bool(login.get("username") and login.get("password"))
+        if time.time() - getattr(self, "_login_at", 0) > 30:     # reading logins asks the keychain: not every poll
+            login = uploader.load_logins().get("dreamstime") or {}
+            self._login_ok = bool(login.get("username") and login.get("password"))
+            self._login_at = time.time()
+        ok = self._login_ok
         self.l_login.configure(text="login saved ✓" if ok else "no Dreamstime login yet: uploads can't start without it",
                                foreground="" if ok else "#d9534f")
         # ② week
@@ -249,13 +255,18 @@ class DreamstimePanel(ttk.Frame):
         else:
             self.l_week.configure(text="Not read yet: open Dreamstime's Upload page with the extension installed.")
         # ③ unsent (counting walks the output folder, so not every poll)
-        if time.time() - self._unsent_at > 20 or self._unsent is None:
-            try:
-                self._unsent = sum(1 for x in bridge.unsent_designs(self.app._out_cache if hasattr(self.app, "_out_cache")
-                                                                     else self.app.out.get()) if bridge._is_main(x[2]))
-            except Exception:
-                self._unsent = None
-            self._unsent_at = time.time()
+        if time.time() - self._unsent_at > 30 and not getattr(self, "_counting", False):
+            self._unsent_at = time.time()       # counted in the background: it reads every batch
+            self._counting = True
+            root = getattr(self.app, "_out_cache", "")
+
+            def count():
+                try:
+                    self._unsent = sum(1 for x in bridge.unsent_designs(root) if bridge._is_main(x[2]))
+                except Exception:
+                    self._unsent = None
+                self._counting = False
+            threading.Thread(target=count, daemon=True, name="dt-count").start()
         self.l_unsent.configure(text=f"{self._unsent if self._unsent is not None else '?'} unsent designs with Dreamstime "
                                      f"files in your output folder")
         mk = self._making

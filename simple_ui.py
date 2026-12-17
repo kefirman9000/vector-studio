@@ -246,6 +246,12 @@ class SimpleMode:
         for val, lab in (("vector", "Vectors"), ("video", "Videos"), ("both", "Both")):
             ttk.Radiobutton(mk, text=lab, value=val, variable=self.s_output, command=self._simple_output_changed).pack(side="left", padx=(8, 0))
         ttk.Button(mk, text="⚙", width=3, command=self._simple_videos).pack(side="right")      # video settings
+        self.s_motion_var = tk.BooleanVar(value=self.ui.get("motion_preview", True))
+        vp = ttk.Frame(low)
+        vp.pack(fill="x", pady=(4, 0))
+        ttk.Checkbutton(vp, text="Video preview on the card (V)", variable=self.s_motion_var,
+                        command=lambda: self._simple_motion_toggle(self.s_motion_var.get())).pack(side="left")
+        ttk.Label(vp, text="off = faster", style="Hint.TLabel").pack(side="left", padx=6)
         self.s_save_btn = ttk.Button(low, text="💾  Save kept designs", style="BigAccent.TButton", command=self._simple_save)
         self.s_save_btn.pack(fill="x", pady=(6, 4))
         self.after_idle(self._simple_output_changed)
@@ -1317,9 +1323,14 @@ class SimpleMode:
         cv.create_text(x + 8, y - 11, text="▶ movement  (V)", anchor="w", fill="white", font=("Segoe UI", 9), tags="motion")
         self.after(ms, lambda: self._simple_motion_tick(ms))
 
-    def _simple_motion_toggle(self):
-        on = not self.ui.get("motion_preview", True)
+    def _simple_motion_toggle(self, on=None):
+        """Video preview on the card: the checkbox, or V to flip it."""
+        on = (not self.ui.get("motion_preview", True)) if on is None else bool(on)
         self.ui["motion_preview"] = on
+        try:
+            self.s_motion_var.set(on)
+        except Exception:
+            pass
         try:
             from vsg import jobs
             jobs._save("ui.json", self.ui)

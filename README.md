@@ -15,6 +15,18 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.85.0
+- **Much less lag.** To tell which designs were already sent to Dreamstime, Vector Studio re-read every JPG and EPS
+  in every batch (gigabytes) every time it checked, and it checked often (the Dreamstime tab, the extension).
+  Now:
+  - each file's fingerprint is worked out once and remembered (by size and date, also between sessions):
+    checking takes a fraction of a second;
+  - the list of unsent designs and the upload history are cached until something changes;
+  - the Dreamstime tab only updates while it's on screen, counts in the background, and checks your login every
+    30 s instead of every 1.5 s.
+- **Video preview switch** in Simple mode, under MAKE: "Video preview on the card". Turn it off and cards show the
+  still design only, which is faster (V still flips it).
+
 ## New in 1.84.1
 - **Fixed: making a big batch stopped with "list index out of range".** The Botanical › wildflowers style crashed
   when it got a palette with fewer than 4 usable colors (about 1 in 1,000 designs), and that one design ended

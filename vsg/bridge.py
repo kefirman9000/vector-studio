@@ -96,12 +96,25 @@ def token():
 
 
 # ---------------------------------------------------------------- choosing designs
+_unsent_cache = {"key": None, "at": 0.0, "data": []}
+
+
 def _all_unsent(root):
     """[(folder, record, [files])] for every Dreamstime design never sent, newest batches first. A design is sent once
-    its JPG is in the upload history; if only its EPS is missing, that EPS alone is listed (it joins its JPG)."""
-    hist = uploader.load_history()
+    its JPG is in the upload history; if only its EPS is missing, that EPS alone is listed (it joins its JPG).
+    Cached until the history or the list of batches changes (or 60 s pass), since the extension asks often."""
+    hist = uploader.history_readonly()
+    batches = uploader.find_batches(root)
+    try:
+        hkey = os.path.getmtime(uploader._p("upload_history.json"))
+    except OSError:
+        hkey = 0
+    key = (root, hkey, tuple(batches[:3]), len(batches))
+    c = _unsent_cache
+    if c["key"] == key and time.time() - c["at"] < 60:
+        return list(c["data"])
     out = []
-    for folder in uploader.find_batches(root):
+    for folder in batches:
         for rec in uploader.batch_records(folder):
             files = uploader.design_files(folder, SITE, rec)
             if not files or not any(p.lower().endswith((".jpg", ".jpeg")) for p in files):
@@ -110,6 +123,8 @@ def _all_unsent(root):
             left = [p for p in files if p not in done]
             if left:
                 out.append((folder, rec, left))
+    uploader._sha_save(force=True)
+    c.update(key=key, at=time.time(), data=list(out))
     return out
 
 
