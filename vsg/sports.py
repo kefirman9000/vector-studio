@@ -270,3 +270,8 @@ GENERATORS["track"] = _track
 
 from . import balls3d as _b3      # noqa: E402  shaded 3D sports balls
 GENERATORS["balls"] = _b3.balls
+
+from . import sports3 as _s3      # noqa: E402  more sports vectors
+for _k in ['score_bug', 'gameday_poster', 'bracket', 'equipment_icons', 'jersey', 'sports_awards', 'stadium_bg', 'sport_pattern', 'field_closeup', 'big_game', 'draft_board']:
+    STYLES[_k] = _s3.STYLES[_k]
+    GENERATORS[_k] = _s3.GENERATORS[_k]

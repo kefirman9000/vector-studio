@@ -18,15 +18,15 @@ SPORTS = {
 NAMES = {"soccer": "Soccer Field", "basketball": "Basketball Court", "football": "American Football Field",
          "tennis": "Tennis Court", "volleyball": "Volleyball Court", "hockey": "Ice Hockey Rink"}
 LOOKS = {
-    "real": {"soccer": ("#3E8E41", "#358238"), "basketball": ("#D9A066", "#C98F55"), "football": ("#3E8E41", "#358238"),
+    "real": {"hot": "#FFD166", "soccer": ("#3E8E41", "#358238"), "basketball": ("#D9A066", "#C98F55"), "football": ("#3E8E41", "#358238"),
              "tennis": ("#3A6EA5", "#5B8F4E"), "volleyball": ("#E07A3F", "#3A6EA5"), "hockey": ("#F4F8FB", "#DDE7EE"),
              "line": "#FFFFFF", "bg": "#2B2B2B", "x": "#FFFFFF", "o": "#FFD166", "arrow": "#FFFFFF"},
-    "chalk": {"line": "#F2F2EE", "bg": "#2F4F3E", "field": "#2F4F3E", "x": "#F2F2EE", "o": "#FFE082", "arrow": "#F2F2EE"},
-    "minimal": {"line": "#1F2937", "bg": "#F3F4F6", "field": "#FFFFFF", "x": "#2563EB", "o": "#DC2626", "arrow": "#111827"},
-    "night": {"line": "#9AD1FF", "bg": "#0B1324", "field": "#0F1B33", "x": "#9AD1FF", "o": "#FFB86B", "arrow": "#E5F2FF"},
-    "pastel": {"line": "#FFFFFF", "bg": "#F6F1EA", "field": "#9CC5A1", "x": "#3D5A80", "o": "#E07A5F", "arrow": "#FFFFFF"},
-    "whiteboard": {"line": "#1E3A8A", "bg": "#E5E7EB", "field": "#FAFAFA", "x": "#DC2626", "o": "#1E3A8A", "arrow": "#111827"},
-    "retro": {"line": "#FDF0D5", "bg": "#3D2B1F", "field": "#C1642B", "x": "#FDF0D5", "o": "#F2CC8F", "arrow": "#FDF0D5"},
+    "chalk": {"hot": "#FFE082", "line": "#F2F2EE", "bg": "#2F4F3E", "field": "#2F4F3E", "x": "#F2F2EE", "o": "#FFE082", "arrow": "#F2F2EE"},
+    "minimal": {"hot": "#DC2626", "line": "#1F2937", "bg": "#F3F4F6", "field": "#FFFFFF", "x": "#2563EB", "o": "#DC2626", "arrow": "#111827"},
+    "night": {"hot": "#FFB86B", "line": "#9AD1FF", "bg": "#0B1324", "field": "#0F1B33", "x": "#9AD1FF", "o": "#FFB86B", "arrow": "#E5F2FF"},
+    "pastel": {"hot": "#3D5A80", "line": "#FFFFFF", "bg": "#F6F1EA", "field": "#9CC5A1", "x": "#3D5A80", "o": "#E07A5F", "arrow": "#FFFFFF"},
+    "whiteboard": {"hot": "#DC2626", "line": "#1E3A8A", "bg": "#E5E7EB", "field": "#FAFAFA", "x": "#DC2626", "o": "#1E3A8A", "arrow": "#111827"},
+    "retro": {"hot": "#F2CC8F", "line": "#FDF0D5", "bg": "#3D2B1F", "field": "#C1642B", "x": "#FDF0D5", "o": "#F2CC8F", "arrow": "#FDF0D5"},
 }
 
 
@@ -204,35 +204,9 @@ def _arrow(f, pts, col, dashed, lw, head):
 
 
 def _play(f, rng, sport, L, Wd, look, size):
-    """X attackers moving right, O defenders, a few run and pass arrows."""
-    hl, hw = L / 2, Wd / 2
-    n = {"soccer": 6, "basketball": 5, "football": 7, "tennis": 2, "volleyball": 4, "hockey": 5}[sport]
-    xs = []
-    for i in range(n):
-        u = rng.uniform(-hl * 0.55, hl * 0.25) if sport not in ("tennis", "volleyball") else rng.uniform(-hl * 0.85, -hl * 0.2)
-        v = -hw * 0.75 + 1.5 * hw * (i + 0.5) / n + rng.uniform(-hw * 0.08, hw * 0.08)
-        xs.append((u, v))
-    os_ = [(u + rng.uniform(hl * 0.12, hl * 0.3) if sport not in ("tennis", "volleyball") else -u * rng.uniform(0.6, 1.0),
-            v + rng.uniform(-hw * 0.12, hw * 0.12)) for u, v in xs[:max(1, n - 1)]]
-    lw = size * 0.11
-    head = size * 0.65
-    for k, (u, v) in enumerate(xs[:min(4, n)]):
-        tgt = (min(hl * 0.85, u + rng.uniform(hl * 0.25, hl * 0.55)), max(-hw * 0.9, min(hw * 0.9, v + rng.uniform(-hw * 0.4, hw * 0.4))))
-        mid = ((u + tgt[0]) / 2 + rng.uniform(-2, 2), (v + tgt[1]) / 2 + rng.uniform(-hw * 0.2, hw * 0.2))
-        _arrow(f, [(u + size / f.k * 0.9, v), mid, tgt], look["arrow"], False, lw, head)
-    a, b = rng.sample(range(n), 2) if n > 1 else (0, 0)
-    if a != b:
-        _arrow(f, [xs[a], ((xs[a][0] + xs[b][0]) / 2, (xs[a][1] + xs[b][1]) / 2), (xs[b][0] - size / f.k, xs[b][1])], look["arrow"], True, lw * 0.9, head)
-    for u, v in os_:
-        x, y = f.to(u, v)
-        f.pen(circle(x, y, size * 0.8), stroke=look["o"], width=lw * 1.3)
-    for u, v in xs:
-        x, y = f.to(u, v)
-        d = size * 0.7
-        f.pen(Path().M(x - d, y - d).L(x + d, y + d), stroke=look["x"], width=lw * 1.4)
-        f.pen(Path().M(x - d, y + d).L(x + d, y - d), stroke=look["x"], width=lw * 1.4)
-    bu, bv = xs[0]
-    f.dot(bu + 1.2 * size / f.k, bv - 1.2 * size / f.k, size * 0.35, "#FFFFFF" if look["arrow"] != "#111827" else "#111827")
+    """A real play (formation, named routes or actions, coaching symbols): see plays.py. Returns (name, detail)."""
+    from . import plays
+    return plays.draw(f, rng, sport, L, Wd, look, size)
 
 
 def _draw(pen, rng, sport, x, y, w, h, look, play):
@@ -243,8 +217,9 @@ def _draw(pen, rng, sport, x, y, w, h, look, play):
     f = F(pen, x + w / 2, y + h / 2, k, rot, max(1.0, min(w, h) * 0.0032), look["line"])
     _surface(f, sport, L, Wd, run, look)
     _markings(f, sport, L, Wd, look)
+    f.play = None
     if play:
-        _play(f, rng, sport, L, Wd, look, min(w, h) * 0.03)
+        f.play = _play(f, rng, sport, L, Wd, look, min(w, h) * (0.022 if sport in ("football", "soccer") else 0.03))
     return f
 
 
@@ -257,15 +232,18 @@ def sports_field(rng, W, H, pal):
     pen = Pen(doc)
     s = min(W, H)
     m = s * 0.06
-    _draw(pen, rng, sport, m, m, W - 2 * m, H - 2 * m, look, play)
+    fo = _draw(pen, rng, sport, m, m, W - 2 * m, H - 2 * m, look, play)
     nm = NAMES[sport]
+    pname, pdetail = fo.play or ("", "")
     lw_ = {"real": "Realistic", "chalk": "Chalkboard", "minimal": "Minimal Flat", "night": "Dark Blueprint", "pastel": "Pastel Flat",
            "whiteboard": "Whiteboard", "retro": "Retro Orange"}[lk]
     if play:
-        full = (f"{nm} Play Diagram, {lw_} Top View with Player Positions, Run and Pass Arrows, Coaching Tactics Board "
-                f"Vector Template for Team Strategy")
-        shorts = [f"{nm} Play Diagram with Tactics Arrows", f"{nm} Play Diagram", "Tactics Board"]
-        desc = f"{lw_.lower()} top view of a {nm.lower()} with X and O players, run arrows and a dashed pass arrow, for coaching."
+        frm = f" from {pdetail}" if pdetail and pdetail[0].isupper() else ""
+        full = (f"{nm} with {pname} Play Diagram{frm}, {lw_} Top View Coaching Board with Player Positions, Routes "
+                f"and Pass Arrows, Vector Playbook Template")
+        shorts = [f"{pname} Play on a {nm}", f"{nm} {pname} Play Diagram", f"{nm} Play Diagram"]
+        desc = (f"{lw_.lower()} top view of a {nm.lower()} with a {pname.lower()} play{frm.lower()}: offense as O, defense as X, "
+                f"solid arrows for runs and routes, dashed arrows for passes.")
     else:
         full = (f"{nm} Top View, {lw_} Diagram with Official Line Markings to Scale, Blank Vector Template for Coaching, "
                 f"Sports Apps and Infographics")
@@ -274,7 +252,8 @@ def sports_field(rng, W, H, pal):
     sp = sport if sport != "football" else "american football"
     return doc, {"kind": "infographic", "style": "sports_field", "subject": nm, "motifs": [nm.lower(), "top view", "line markings"],
                  "tags": [sp, nm.lower(), "top view", "court", "field", "diagram", "coaching", "tactics", "playbook", "sports",
-                          lk if lk != "real" else "realistic"] + (["play", "strategy", "arrows", "formation"] if play else ["blank", "template"]),
+                          lk if lk != "real" else "realistic"] + (["play", "strategy", "arrows", "formation", pname.lower()]
+                                                                    + ([pdetail.lower()] if pdetail else []) if play else ["blank", "template"]),
                  "colors": [look["bg"], look["line"]], "bg": look["bg"], "size_class": "design_elements",
                  "title_parts": (full, shorts, desc), "must": [sp, "diagram", "top view"], "generic_key": "sports_field"}
 
@@ -319,9 +298,14 @@ _flat_field = GENERATORS["sports_field"]
 
 def _sports_field(rng, W, H, pal):
     """Isometric stadium or court most of the time; the flat blank court template otherwise."""
-    if rng.random() < 0.65:
+    if rng.random() < 0.45:                       # the flat diagrams carry the real plays
         return _i2.court(rng, W, H, pal, "sports_field")
     return _flat_field(rng, W, H, pal)
 
 
 GENERATORS["sports_field"] = _sports_field
+
+from . import sports3 as _s3      # noqa: E402  more sports vectors
+for _k in ['playbook_card', 'coach_board', 'bball_halfcourt', 'soccer_formation', 'cone_drill']:
+    STYLES[_k] = _s3.STYLES[_k]
+    GENERATORS[_k] = _s3.GENERATORS[_k]

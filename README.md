@@ -15,7 +15,29 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
-## New in 1.87.0
+## New in 1.88.0
+- **Real plays on the sports diagrams** (they used to be random arrows). Offense is O, defense X, solid arrows are
+  runs, cuts and routes, dashed arrows passes, zig-zags dribbles, a bar at the end a block or screen:
+  - **American football:** 11 a side in real formations (Shotgun Spread, Shotgun Trips, Singleback, I-Formation,
+    Pistol) against a 4-3 or nickel defense with Cover 2 or Cover 1. Pass plays: Slant-Flat, Four Verticals, Smash,
+    Mesh, Flood, Curl-Flat, Post-Wheel, Y-Cross. Runs: Inside Zone, Power (pulling guard), Outside Zone Stretch,
+    Counter Trey, Toss Sweep, Play-Action Bootleg.
+  - **Basketball:** Pick and Roll, Pick and Pop, Give and Go, Horns, Backdoor Cut, Floppy, Ball Reversal.
+  - **Soccer:** 4-3-3, 4-4-2, 4-2-3-1 and 3-5-2 with Overlap and Cross, Through Ball, One-Two, Switch of Play,
+    Corner Kick, Build-Up from the Back.
+  - **Hockey:** Umbrella Power Play, Breakout, Cycle Low, Point Shot and Screen. **Volleyball:** Pass-Set-Spike,
+    Quick Middle, Back-Row Attack. **Tennis:** Serve and Volley, Wide Serve and Forehand Winner, Inside-Out
+    Forehand, Serve to the T.
+  - Titles and keywords name the play and the formation.
+- **16 new sports styles:**
+  - Sports fields & plays: Football playbook card, Coach's tactics board (chalk, whiteboard, blackboard),
+    Basketball half-court play, Soccer formation lineup (one team or two), Agility / cone drills (T-drill, slalom,
+    box, ladder, shuttle, figure eight).
+  - Sports & fitness: Score bugs and LED scoreboards, Game day posters, Tournament brackets (8 to 32 teams), Sports
+    equipment icon sets, Jersey templates front and back, Award ribbons, medals and badges, Night stadium
+    backgrounds, Sports balls patterns, Field close-ups (yard numbers, end zone, court paint, penalty arc), Big game
+    party designs, Fantasy football draft boards.
+  - All generic: no team, league or competition names.
 - **Fill my week makes a fresh batch.** By default the Dreamstime extension's "Fill my week" now has Vector Studio make
   a new batch of random vectors, exactly as many as your Dreamstime week has left (every category, random look, or
   the categories ticked in the extension). They're made with no review step, uploaded (JPGs, then vectors once
