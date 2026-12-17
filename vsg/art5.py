@@ -444,11 +444,14 @@ def _make(theme):
 
 psy_crypto, psy_gaming, psy_health, psy_food = _make("crypto"), _make("gaming"), _make("health"), _make("food")
 psy_shopping, psy_eco, psy_space = _make("shopping"), _make("eco"), _make("space")
+psy_music, psy_travel, psy_love = _make("music"), _make("travel"), _make("love")
 
 POSTERS = {"psy_finance": ("Psychedelic finance", psy_finance), "psy_tech": ("Psychedelic tech", psy_tech),
            "psy_crypto": ("Psychedelic crypto", psy_crypto), "psy_gaming": ("Psychedelic gaming", psy_gaming),
            "psy_health": ("Psychedelic health & wellness", psy_health), "psy_food": ("Psychedelic food & coffee", psy_food),
            "psy_shopping": ("Psychedelic shopping & sales", psy_shopping), "psy_eco": ("Psychedelic eco & nature", psy_eco),
-           "psy_space": ("Psychedelic space & AI", psy_space)}
+           "psy_space": ("Psychedelic space & AI", psy_space), "psy_music": ("Psychedelic music & vinyl", psy_music),
+           "psy_travel": ("Psychedelic travel", psy_travel), "psy_love": ("Psychedelic love", psy_love)}
 WIDE_TECH = {k: POSTERS[k] for k in ("psy_finance", "psy_tech", "psy_crypto", "psy_space")}
-WIDE_RETRO = {k: POSTERS[k] for k in ("psy_gaming", "psy_health", "psy_food", "psy_shopping", "psy_eco")}
+WIDE_RETRO = {k: POSTERS[k] for k in ("psy_gaming", "psy_health", "psy_food", "psy_shopping", "psy_eco", "psy_music", "psy_travel",
+                                       "psy_love")}

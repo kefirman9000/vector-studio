@@ -463,6 +463,105 @@ def dot_torus(rng, W, H, pal):
                       ["digital transformation", "technology", "futuristic", "science", "data", "abstract", "innovation", "cyber"], cols[:3], bg0)
 
 
+def _dot_cloud(doc, rng, W, H, pts3, cols, bg0, cxs, cys, f, camd, size=0.0028):
+    """Particles (x, y, z, colour index) seen from a camera at distance camd: far ones small and faded into the
+    background, near ones big and bright, drawn far to near."""
+    s = min(W, H)
+    pts = []
+    for x, y, z, k in pts3:
+        d = camd + y
+        if d > 0.2:
+            pts.append((d, cxs + x * f / d, cys - z * f / d, k))
+    pts.sort(reverse=True)
+    for d, x, y, k in pts:
+        if not (-s * 0.05 < x < W + s * 0.05 and -s * 0.05 < y < H + s * 0.05):
+            continue
+        c = cols[k % len(cols)] if rng.random() < 0.97 else "#FFFFFF"
+        near = max(0.0, min(1.0, (camd + 1.6 - d) / 3.2))
+        c = mix(mix(bg0, c, 0.25 + 0.75 * near), "#FFFFFF", 0.25 * near ** 3)
+        doc.add("Particles", Shape(circle(x, y, s * size * (camd / d) ** 1.5), fill=c))
+
+
+def _turn(x, y, z, yaw, tilt):
+    x, y = x * math.cos(yaw) - y * math.sin(yaw), x * math.sin(yaw) + y * math.cos(yaw)
+    y, z = y * math.cos(tilt) - z * math.sin(tilt), y * math.sin(tilt) + z * math.cos(tilt)
+    return x, y, z
+
+
+def dot_sphere(rng, W, H, pal):
+    """A sphere of particles in latitude rings, each ring its own colour, with a ring of particles orbiting it."""
+    s = min(W, H)
+    bg0, bg1, cols = _scheme(rng, pal)
+    doc = Doc(W, H, bg0)
+    _grad(doc, W, H, bg0, bg1, rng.uniform(0, math.tau), n=30)
+    yaw, tilt = rng.uniform(0, math.tau), rng.uniform(0.3, 0.8)
+    pts = []
+    nlat = 34
+    for k in range(1, nlat):
+        lat = math.pi * k / nlat - math.pi / 2
+        n = int(180 * math.cos(lat)) + 6
+        for i in range(n):
+            lon = math.tau * i / n + k * 0.1
+            pts.append(_turn(math.cos(lat) * math.cos(lon), math.cos(lat) * math.sin(lon), math.sin(lat), yaw, tilt) + (k // 4,))
+    if rng.random() < 0.7:                                  # an orbit ring of particles round the sphere
+        ring_tilt = rng.uniform(0.25, 0.5)
+        for i in range(360):
+            a = math.tau * i / 360
+            rr = 1.55 + rng.uniform(-0.04, 0.04)
+            pts.append(_turn(rr * math.cos(a), rr * math.sin(a), rng.uniform(-0.02, 0.02), yaw * 0.3, ring_tilt) + (i % len(cols),))
+    cxs, cys = W * rng.choice([0.5, 0.62, 0.38]), H * 0.5
+    _dot_cloud(doc, rng, W, H, pts, cols, bg0, cxs, cys, s * 1.3, 3.6)
+    return doc, _info("dot_sphere", "Abstract Glowing Particle Sphere Background", ["particle sphere", "dot globe", "particles", "orbit ring"],
+                      ["digital world", "technology", "futuristic", "global network", "data", "abstract", "innovation", "big data"],
+                      cols[:3], bg0)
+
+
+def dot_wave(rng, W, H, pal):
+    """A flowing sheet of particles, like a ribbon of data waving across the frame, near edge big and far edge faint."""
+    s = min(W, H)
+    bg0, bg1, cols = _scheme(rng, pal)
+    doc = Doc(W, H, bg0)
+    _grad(doc, W, H, bg0, bg1, rng.uniform(0, math.tau), n=30)
+    a1, a2, p1, p2 = rng.uniform(0.6, 1.2), rng.uniform(1.2, 2.2), rng.uniform(0, 6), rng.uniform(0, 6)
+    pts = []
+    nu, nv = 150, 26
+    for j in range(nv):
+        v = -1.4 + 2.8 * j / (nv - 1)
+        for i in range(nu):
+            u = -3.2 + 6.4 * i / (nu - 1)
+            z = 0.42 * math.sin(u * a1 + p1 + v * 0.8) + 0.22 * math.sin(u * a2 + p2 - v * 1.3)
+            pts.append(_turn(u, v, z, rng.uniform(-0.002, 0.002), 0.25) + (j // 5,))
+    _dot_cloud(doc, rng, W, H, pts, cols, bg0, W * 0.5, H * rng.uniform(0.5, 0.6), s * 1.05, 3.2, size=0.0024)
+    return doc, _info("dot_wave", "Abstract Flowing Particle Wave Background", ["particle wave", "dot wave", "flowing particles", "data stream"],
+                      ["technology", "futuristic", "big data", "digital", "abstract", "sound wave", "innovation", "network"], cols[:3], bg0)
+
+
+def dot_vortex(rng, W, H, pal):
+    """A spiral galaxy / vortex of particles: arms of dots winding into a bright core."""
+    s = min(W, H)
+    bg0, bg1, cols = _scheme(rng, pal)
+    doc = Doc(W, H, bg0)
+    _grad(doc, W, H, bg0, bg1, rng.uniform(0, math.tau), n=30)
+    arms = rng.choice([2, 3, 4])
+    wind = rng.uniform(2.2, 3.4)
+    yaw, tilt = rng.uniform(0, math.tau), rng.uniform(0.9, 1.25)
+    pts = []
+    for a in range(arms):
+        for i in range(1400):
+            t = (i / 1400) ** 0.8
+            r = 0.08 + 1.6 * t
+            ang = a * math.tau / arms + wind * math.log(1 + 3 * t) * 2 + rng.gauss(0, 0.12 * (1 - t * 0.5))
+            rr = r + rng.gauss(0, 0.05)
+            pts.append(_turn(rr * math.cos(ang), rr * math.sin(ang), rng.gauss(0, 0.03), yaw, tilt) + (int(t * 6),))
+    for i in range(500):                                    # a dense core
+        r = abs(rng.gauss(0, 0.18))
+        ang = rng.uniform(0, math.tau)
+        pts.append(_turn(r * math.cos(ang), r * math.sin(ang), rng.gauss(0, 0.05), yaw, tilt) + (0,))
+    _dot_cloud(doc, rng, W, H, pts, cols, bg0, W * rng.choice([0.5, 0.6, 0.4]), H * 0.5, s * 1.3, 3.4, size=0.0026)
+    return doc, _info("dot_vortex", "Abstract Glowing Particle Vortex Background", ["particle vortex", "spiral galaxy", "dot spiral", "particles"],
+                      ["technology", "futuristic", "space", "galaxy", "abstract", "energy", "data", "cosmic"], cols[:3], bg0)
+
+
 # ======================================================================== globe
 def glow_globe(rng, W, H, pal):
     from .worldshapes import countries
@@ -487,8 +586,12 @@ def glow_globe(rng, W, H, pal):
         return cx + x * R, cy - y * R, zz
 
     lc = mix(gc, "#FFFFFF", 0.4)
+    landf = mix(bg0, gc, 0.42)
     for _iso, _c, _n, rings in countries():
         for ring in rings:
+            pp = [proj(lon, lat) for lon, lat in ring]
+            if pp and all(z_ > 0.02 for _x, _y, z_ in pp):     # fully on this side of the globe: filled land
+                doc.add("Lands", Shape(polygon([(x_, y_) for x_, y_, _z in pp]), fill=landf))
             run = []
             for lon, lat in ring + ring[:1]:
                 x, y, zz = proj(lon, lat)
@@ -633,6 +736,9 @@ STYLES = {
     "hud_rings": "HUD dials with glowing streaks",
     "particle_mesh": "Particle wave mesh",
     "dot_torus": "Particle torus tunnel",
+    "dot_sphere": "Particle sphere with orbit ring",
+    "dot_wave": "Flowing particle wave",
+    "dot_vortex": "Particle vortex / spiral galaxy",
     "glow_globe": "Glowing globe with circuit lines",
     "iso_pillars": "Isometric glowing pillars",
 }

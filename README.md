@@ -15,6 +15,14 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.97.0 (more of what you liked)
+- **Psychedelic 70s, three new themes** (Retro & love and Retro posters): **Music** (vinyl record, headphones, cassette,
+  notes, microphone), **Travel** (suitcase, airplane, palm tree, camera) and **Love** (heart with arrow, love letter,
+  roses), all in the same bold-outline groovy look.
+- **Three new particle styles** next to the particle torus (Tech & digital): a **particle sphere** with an orbit ring,
+  a **flowing particle wave** and a **particle vortex / spiral galaxy**. They animate in videos too.
+- **Glowing globe:** the land is filled, not just outlined.
+
 ## New in 1.96.5
 - **DNA:** base pairs in real pair colours (A with T, C with G), a bigger helix, and a glow along it on dark backgrounds.
 - **Science formulas:** a few big formulas and the rest one size, no more odd ones, faint chalk wipes instead of dark

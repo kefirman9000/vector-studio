@@ -532,8 +532,135 @@ def draw(kind, doc, x, y, r, rng, bright, lw, layer="Icons"):
         a5.percent(doc, x, y, r * 0.8, c, lw, layer)
     elif kind == "coin":
         a5.coin(doc, x, y, r * 0.8, gold, lw, sym=rng.choice(["$", "%"]), layer=layer)
+    elif kind == "vinyl":
+        vinyl(doc, x, y, r, c, lw, layer)
+    elif kind == "cassette":
+        cassette(doc, x, y, r * 0.85, c, lw, layer)
+    elif kind == "headphones":
+        headphones(doc, x, y, r, c, lw, layer)
+    elif kind == "note":
+        note(doc, x, y, r * 0.85, c, lw, layer)
+    elif kind == "mic":
+        mic(doc, x, y, r * 0.85, c, lw, layer)
+    elif kind == "suitcase":
+        suitcase(doc, x, y, r, c, lw, layer)
+    elif kind == "plane":
+        plane(doc, x, y, r * 0.9, rng.choice(["#FFFFFF", c]), lw, layer, a=rng.uniform(-0.6, -0.2))
+    elif kind == "palm":
+        palm(doc, x, y, r, lw, layer)
+    elif kind == "camera":
+        camera(doc, x, y, r * 0.85, c, lw, layer)
+    elif kind == "envelope":
+        envelope(doc, x, y, r * 0.85, rng.choice(["#FFFFFF", "#FFF1D6", c]), lw, layer)
+    elif kind == "rose":
+        rose(doc, x, y, r * 0.9, rng.choice(["#FF4F79", "#E63946"]), lw, layer)
+    elif kind == "love_heart":
+        love_heart(doc, x, y, r, rng.choice(["#FF4F79", "#E63946", "#FF9EC4"]), lw, layer)
     else:
         raise KeyError(kind)
+
+
+# ------------------------------------------------------------------------------ music, travel, love
+def vinyl(doc, x, y, r, col, lw, layer="Hero"):
+    _o(doc, layer, circle(x, y, r), "#1E1E24", lw)
+    for k in (0.82, 0.68, 0.54):                                 # grooves
+        doc.add(layer, Shape(circle(x, y, r * k), stroke="#3A3A44", width=lw * 0.6))
+    _o(doc, layer, circle(x, y, r * 0.34), col, lw)
+    _o(doc, layer, circle(x, y, r * 0.06), "#FFFFFF", lw * 0.6)
+
+
+def cassette(doc, x, y, r, col, lw, layer="Icons"):
+    _o(doc, layer, rounded_rect(x - r, y - r * 0.62, r * 2, r * 1.24, r * 0.12), col, lw)
+    _o(doc, layer, rounded_rect(x - r * 0.72, y - r * 0.42, r * 1.44, r * 0.52, r * 0.08), "#FFFFFF", lw * 0.8)
+    for sx in (-1, 1):
+        _o(doc, layer, circle(x + sx * r * 0.36, y - r * 0.16, r * 0.15), "#1E1E24", lw * 0.7)
+    _o(doc, layer, polygon([(x - r * 0.55, y + r * 0.62), (x - r * 0.42, y + r * 0.3), (x + r * 0.42, y + r * 0.3), (x + r * 0.55, y + r * 0.62)]),
+       shade(col, -0.15), lw * 0.8)
+
+
+def headphones(doc, x, y, r, col, lw, layer="Icons"):
+    _thick(doc, layer, arc(x, y + r * 0.1, r * 0.78, math.pi * 1.08, math.pi * 1.92), col, r * 0.16, lw)
+    for sx in (-1, 1):
+        _o(doc, layer, rounded_rect(x + sx * r * 0.78 - r * 0.2, y - r * 0.05, r * 0.4, r * 0.7, r * 0.16), col, lw)
+        _o(doc, layer, rounded_rect(x + sx * r * 0.78 - r * 0.1 - (r * 0.1 if sx < 0 else -r * 0.1), y + r * 0.05, r * 0.2, r * 0.5, r * 0.08),
+           "#1E1E24", lw * 0.6)
+
+
+def note(doc, x, y, r, col, lw, layer="Icons"):
+    for sx in (-0.45, 0.45):
+        _o(doc, layer, ellipse(x + sx * r - r * 0.12, y + r * 0.55, r * 0.26, r * 0.19, -0.4), col, lw)
+    _thick(doc, layer, Path().M(x - r * 0.33, y + r * 0.5).L(x - r * 0.33, y - r * 0.55).L(x + r * 0.57, y - r * 0.75).L(x + r * 0.57, y + r * 0.5),
+           col, r * 0.1, lw)
+    _thick(doc, layer, Path().M(x - r * 0.33, y - r * 0.32).L(x + r * 0.57, y - r * 0.52), col, r * 0.1, lw)
+
+
+def mic(doc, x, y, r, col, lw, layer="Icons"):
+    _thick(doc, layer, Path().M(x, y + r * 0.2).L(x, y + r * 0.85), "#9E9E9E", r * 0.12, lw)
+    _o(doc, layer, rounded_rect(x - r * 0.3, y + r * 0.8, r * 0.6, r * 0.14, r * 0.06), "#9E9E9E", lw * 0.8)
+    _o(doc, layer, rounded_rect(x - r * 0.32, y - r * 0.85, r * 0.64, r * 1.1, r * 0.32), col, lw)
+    for k in range(3):
+        doc.add(layer, Shape(Path().M(x - r * 0.2, y - r * (0.6 - k * 0.2)).L(x + r * 0.2, y - r * (0.6 - k * 0.2)), stroke=INK, width=lw * 0.6))
+
+
+def suitcase(doc, x, y, r, col, lw, layer="Hero"):
+    _thick(doc, layer, Path().M(x - r * 0.3, y - r * 0.55).L(x - r * 0.3, y - r * 0.8).L(x + r * 0.3, y - r * 0.8).L(x + r * 0.3, y - r * 0.55),
+           "#6B3E26", r * 0.1, lw)
+    _o(doc, layer, rounded_rect(x - r * 0.9, y - r * 0.55, r * 1.8, r * 1.3, r * 0.16), col, lw)
+    for sx in (-0.5, 0.5):
+        doc.add(layer, Shape(rect(x + sx * r - r * 0.07, y - r * 0.55, r * 0.14, r * 1.3), fill=shade(col, -0.2)))
+    _o(doc, layer, circle(x - r * 0.15, y + r * 0.05, r * 0.2), "#FFD23F", lw * 0.7)          # travel stickers
+    _o(doc, layer, rounded_rect(x + r * 0.1, y - r * 0.3, r * 0.4, r * 0.28, r * 0.06), "#FF9EC4", lw * 0.7)
+    for sx in (-0.6, 0.6):
+        _o(doc, layer, circle(x + sx * r, y + r * 0.82, r * 0.09), "#1E1E24", lw * 0.6)
+
+
+def plane(doc, x, y, r, col, lw, layer="Icons", a=-0.35):
+    body = [(-1.0, 0.0), (-0.75, -0.12), (0.75, -0.12), (1.0, 0.0), (0.75, 0.12), (-0.75, 0.12)]
+    wing = [(-0.15, -0.1), (0.25, -0.1), (-0.25, -0.85), (-0.45, -0.85)]
+    wing2 = [(-0.15, 0.1), (0.25, 0.1), (-0.25, 0.85), (-0.45, 0.85)]
+    tail = [(-0.8, -0.08), (-0.6, -0.08), (-0.85, -0.45), (-0.98, -0.45)]
+    for pts, c in ((wing, shade(col, -0.15)), (tail, shade(col, -0.15)), (body, col), (wing2, col)):
+        _o(doc, layer, polygon(_rot([(px * r, py * r) for px, py in pts], x, y, a)), c, lw)
+
+
+def palm(doc, x, y, r, lw, layer="Icons"):
+    _thick(doc, layer, smooth_open([(x - r * 0.1, y + r * 0.9), (x + r * 0.05, y + r * 0.2), (x + r * 0.05, y - r * 0.35)]), "#A0522D", r * 0.14, lw)
+    for k in range(5):
+        a = -math.pi / 2 + (k - 2) * 0.62
+        tip = (x + math.cos(a) * r * 0.85, y - r * 0.35 + math.sin(a) * r * 0.6 + r * 0.25)
+        mid = (x + math.cos(a) * r * 0.45, y - r * 0.35 + math.sin(a) * r * 0.45 - r * 0.08)
+        _o(doc, layer, smooth_closed([(x, y - r * 0.35), mid, tip, (mid[0] + math.cos(a + 1.57) * r * 0.08, mid[1] + r * 0.15)], 0.5),
+           "#33C24D" if k % 2 else "#6FCF5B", lw * 0.8)
+
+
+def camera(doc, x, y, r, col, lw, layer="Icons"):
+    _o(doc, layer, rounded_rect(x - r * 0.35, y - r * 0.62, r * 0.4, r * 0.2, r * 0.05), "#1E1E24", lw * 0.7)
+    _o(doc, layer, rounded_rect(x - r * 0.85, y - r * 0.48, r * 1.7, r * 1.08, r * 0.16), col, lw)
+    _o(doc, layer, circle(x + r * 0.05, y + r * 0.05, r * 0.38), "#1E1E24", lw)
+    _o(doc, layer, circle(x + r * 0.05, y + r * 0.05, r * 0.2), "#72DDF7", lw * 0.6)
+    _o(doc, layer, circle(x + r * 0.6, y - r * 0.28, r * 0.07), "#FFD23F", lw * 0.5)
+
+
+def envelope(doc, x, y, r, col, lw, layer="Icons"):
+    _o(doc, layer, rounded_rect(x - r * 0.9, y - r * 0.6, r * 1.8, r * 1.2, r * 0.08), col, lw)
+    doc.add(layer, Shape(Path().M(x - r * 0.9, y - r * 0.55).L(x, y + r * 0.1).L(x + r * 0.9, y - r * 0.55), stroke=INK, width=lw, join="round"))
+    heart(doc, x, y + r * 0.05, r * 0.25, "#FF4F79", lw * 0.7, layer=layer)
+
+
+def rose(doc, x, y, r, col, lw, layer="Icons"):
+    _thick(doc, layer, smooth_open([(x, y + r * 0.95), (x - r * 0.05, y + r * 0.4), (x, y - r * 0.1)]), "#33C24D", r * 0.08, lw)
+    leaf(doc, x - r * 0.25, y + r * 0.45, r * 0.35, "#6FCF5B", lw * 0.8, layer, a=2.4)
+    _o(doc, layer, smooth_closed([(x - r * 0.45, y - r * 0.45), (x, y - r * 0.85), (x + r * 0.45, y - r * 0.45), (x + r * 0.3, y),
+                                  (x, y + r * 0.08), (x - r * 0.3, y)], 0.5), col, lw)
+    doc.add(layer, Shape(smooth_open([(x - r * 0.2, y - r * 0.4), (x, y - r * 0.2), (x + r * 0.22, y - r * 0.45), (x, y - r * 0.6)]),
+                         stroke=INK, width=lw * 0.7, cap="round"))
+
+
+def love_heart(doc, x, y, r, col, lw, layer="Hero"):
+    """A big heart pierced by an arrow."""
+    _thick(doc, layer, Path().M(x - r * 1.05, y + r * 0.55).L(x + r * 1.05, y - r * 0.55), "#F2C14E", r * 0.08, lw)
+    heart(doc, x, y, r * 0.85, col, lw, layer=layer)
+    _o(doc, layer, polygon(_rot([(0, 0), (-0.22, -0.12), (-0.22, 0.12)], x + r * 1.1, y - r * 0.58, -0.48)), "#F2C14E", lw)
 
 
 # theme: (label, heroes, side icons, motifs, tags)
@@ -556,6 +683,15 @@ THEMES = {
     "eco": ("Eco and Nature", ["earth", "plant"], ["recycle", "leaf", "turbine", "bee", "plant", "sun", "drop", "leaf"],
             ["earth", "recycling", "leaves", "wind turbine", "bee", "potted plant", "sun"],
             ["eco", "environment", "sustainability", "earth day", "green energy", "recycling", "nature", "climate", "save the planet"]),
+    "music": ("Music", ["vinyl", "headphones"], ["cassette", "note", "mic", "headphones", "star", "heart", "note", "vinyl"],
+              ["vinyl record", "headphones", "cassette tape", "music notes", "microphone"],
+              ["music", "vinyl", "retro music", "playlist", "dj", "party", "concert", "festival", "sound", "70s music"]),
+    "travel": ("Travel", ["suitcase", "plane"], ["plane", "palm", "camera", "sun", "suitcase", "heart", "planet", "star"],
+               ["suitcase", "airplane", "palm tree", "camera", "sun"],
+               ["travel", "vacation", "holiday", "adventure", "summer", "trip", "tourism", "wanderlust", "road trip"]),
+    "love": ("Love", ["love_heart", "envelope"], ["rose", "envelope", "heart", "star", "heart", "love_heart", "rose"],
+             ["heart with arrow", "love letter", "roses", "hearts"],
+             ["love", "valentines day", "romance", "heart", "valentine", "dating", "couple", "romantic", "groovy love"]),
     "space": ("Space and AI", ["ufo", "astronaut", "ai_spark"], ["planet", "rocket", "ufo", "moon", "ai_spark", "star", "brain"],
               ["ufo", "astronaut helmet", "planets", "rocket", "moon", "ai sparkles", "brain"],
               ["space", "ai", "artificial intelligence", "astronaut", "cosmic", "galaxy", "future", "sci fi", "outer space"]),

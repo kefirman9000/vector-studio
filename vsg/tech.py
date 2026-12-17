@@ -533,6 +533,8 @@ def _lazy_t5(name):
 for _k, _v in {"glow_circuits": "Circuit line bundles on a gradient", "swirl_arcs": "Swirling glowing arcs", "flow_streams": "Data flow streams",
                "dot_helix": "Glowing DNA helix of dots", "hud_rings": "HUD dials with glowing streaks", "particle_mesh": "Particle wave mesh",
                "dot_torus": "Particle torus tunnel", "glow_globe": "Glowing globe with circuit lines",
+               "dot_sphere": "Particle sphere with orbit ring", "dot_wave": "Flowing particle wave",
+               "dot_vortex": "Particle vortex / spiral galaxy",
                "iso_pillars": "Isometric glowing pillars"}.items():
     STYLES[_k] = _v
     GENERATORS[_k] = _lazy_t5(_k)
