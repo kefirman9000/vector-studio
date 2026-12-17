@@ -15,6 +15,18 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.89.0
+- **No more freezing while the Dreamstime extension works:**
+  - New designs for the extension are made in a separate background process at low priority (they used to be
+    made inside the app, which starved the window). The count and Stop work as before.
+  - The extension asks Vector Studio for its status every few seconds. Each answer used to re-read every batch,
+    and listed a batch folder once per design (about 3 seconds for a 1,100-design batch, every 3 seconds). Batch
+    files are now read once and only again when they change, and status answers come from results kept up to date
+    in the background: about 0.02 seconds.
+- **A strip across the top of every page while the extension has Vector Studio working:** what it's doing
+  (making designs, uploading JPGs, Dreamstime taking them in, uploading vectors, sending the CSV), a progress bar,
+  "runs in the background, keep using the app", and Show / Stop. It stays up for a few seconds when the run ends.
+
 ## New in 1.88.0
 - **Real plays on the sports diagrams** (they used to be random arrows). Offense is O, defense X, solid arrows are
   runs, cuts and routes, dashed arrows passes, zig-zags dribbles, a bar at the end a block or screen:

@@ -742,21 +742,47 @@ def find_batches(root, depth=3):
     return sorted(out, key=lambda p: os.path.getmtime(os.path.join(p, "metadata.json")), reverse=True)
 
 
+_rec_cache = {}
+
+
 def batch_records(folder):
+    """A batch's design records; read again only when its metadata.json changes (a batch can hold thousands)."""
+    p = os.path.join(folder, "metadata.json")
     try:
-        with open(os.path.join(folder, "metadata.json"), encoding="utf-8") as f:
-            return json.load(f).get("records", [])
+        st = os.stat(p)
+        key = (st.st_size, st.st_mtime_ns)
+        hit = _rec_cache.get(p)
+        if hit and hit[0] == key:
+            return hit[1]
+        with open(p, encoding="utf-8") as f:
+            recs = json.load(f).get("records", [])
+        _rec_cache[p] = (key, recs)
+        return recs
     except (OSError, ValueError):
         return []
 
 
+_pkg_index = {}
+
+
 def design_files(folder, site, rec):
-    """Every file of one design in a site package (EPS/JPG/ZIP, and Dreamstime's additional/ files)."""
+    """Every file of one design in a site package (EPS/JPG/ZIP, and Dreamstime's additional/ files).
+    The package folder is listed once and indexed by name (it used to be listed again for every design)."""
     name = rec.get("files", {}).get(site)
     if not name:
         return []
-    stem = os.path.splitext(name)[0]
-    return [p for p in package_files(folder, site) if os.path.splitext(os.path.basename(p))[0] == stem]
+    d = os.path.join(folder, "sites", site)
+    try:
+        key = (os.stat(d).st_mtime_ns, os.stat(os.path.join(d, SITES.get(site, {}).get("additional_dir") or ".")).st_mtime_ns)
+    except OSError:
+        key = None
+    hit = _pkg_index.get((folder, site))
+    if not hit or hit[0] != key or key is None:
+        idx = {}
+        for p in package_files(folder, site):
+            idx.setdefault(os.path.splitext(os.path.basename(p))[0], []).append(p)
+        hit = _pkg_index[(folder, site)] = (key, idx)
+    return list(hit[1].get(os.path.splitext(name)[0], []))
 
 
 def sent_before(paths, site, history=None):

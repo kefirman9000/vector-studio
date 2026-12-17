@@ -1,0 +1,77 @@
+"""Make a batch of designs in a separate process, so the window never freezes while hundreds or thousands are made
+(Python runs one thread at a time: a big batch on a thread inside the app starved the window).
+
+run(kwargs, progress, should_stop) behaves like batch.run_mixed(**kwargs, progress=progress, should_stop=should_stop): the same
+progress messages arrive (designs drawn, files saved), Stop works, and it returns the same (folder, records).
+If a separate process can't be started, the batch runs on the caller's thread as before.
+"""
+import queue as _queue
+import traceback
+
+
+def _child(kwargs, q, stop):
+    try:
+        from .prefetch import _lower_priority
+        _lower_priority()                       # the window always comes first
+    except Exception:
+        pass
+    try:
+        from . import batch, params
+
+        def log(msg="", **kw):
+            small = {k: kw[k] for k in ("done", "total") if k in kw and isinstance(kw[k], (int, float))}
+            if kw.get("candidate") is not None:
+                small["candidate"] = True       # the drawing itself stays here: only the fact that one was made
+            q.put(("log", str(msg)[:400], small))
+        kw = dict(kwargs)
+        kw["rp"] = params.RenderParams.from_dict(kw.pop("rp_dict"))
+        res = batch.run_mixed(progress=log, should_stop=stop.is_set, **kw)
+        q.put(("done", res, None))
+    except Exception:
+        q.put(("error", traceback.format_exc()[-3000:], None))
+
+
+def run(kwargs, progress, should_stop):
+    """kwargs: batch.run_mixed's keyword arguments, with the RenderParams as rp_dict (a plain dict)."""
+    try:
+        import multiprocessing as mp
+        ctx = mp.get_context("spawn")
+        q, stop = ctx.Queue(), ctx.Event()
+        p = ctx.Process(target=_child, args=(kwargs, q, stop), daemon=True, name="vs-make")
+        p.start()
+    except Exception:
+        from . import batch, params
+        kw = dict(kwargs)
+        kw["rp"] = params.RenderParams.from_dict(kw.pop("rp_dict"))
+        return batch.run_mixed(progress=progress, should_stop=should_stop, **kw)
+    result = None
+    try:
+        while True:
+            if should_stop():
+                stop.set()
+            try:
+                kind, a, b = q.get(timeout=0.3)
+            except _queue.Empty:
+                if not p.is_alive():
+                    try:                                  # anything it sent just before it ended
+                        kind, a, b = q.get(timeout=1.0)
+                    except _queue.Empty:
+                        raise RuntimeError(f"the design maker stopped unexpectedly (exit code {p.exitcode})")
+                else:
+                    continue
+            if kind == "log":
+                try:
+                    progress(a, **({**b, "candidate": object()} if b.get("candidate") else b))
+                except Exception:
+                    pass
+            elif kind == "done":
+                result = a
+                break
+            else:
+                raise RuntimeError("making designs failed:\n" + a)
+    finally:
+        if p.is_alive():
+            p.join(timeout=5)
+            if p.is_alive():
+                p.terminate()
+    return result

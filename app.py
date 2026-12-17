@@ -296,10 +296,12 @@ class App(SimpleMode, tk.Tk):
         else:
             mix = [c for c in (cats or []) if c in batch.CATEGORIES] or s.get("cat_mix")
         os.makedirs(s["out"], exist_ok=True)
-        return batch.run_mixed(n, mood, s["fmt"], s["out"], s["embed"], None, progress, should_stop, s["dedupe"],
-                               None, sites, params.RenderParams.from_dict(s["params"]), s.get("split_icons", True),
-                               s.get("swatches", False), s.get("formats"), s.get("mix_it_up", False), cats=mix,
-                               rand_size=s.get("rand_size", False))
+        from vsg import makeproc                  # in its own process: the window stays responsive
+        return makeproc.run(dict(count=n, mood=mood, fmt=s["fmt"], out_root=s["out"], embed_xmp=s["embed"], seed=None,
+                                 check_history=s["dedupe"], season=None, sites=sites, rp_dict=dict(s["params"]),
+                                 split_icons=s.get("split_icons", True), swatches=s.get("swatches", False),
+                                 formats=s.get("formats"), mix=s.get("mix_it_up", False), cats=mix,
+                                 rand_size=s.get("rand_size", False)), progress, should_stop)
 
     def _make_report(self):
         """A summary of what Vector Studio is doing (no passwords or codes): saved as a .txt and copied to paste."""
@@ -321,12 +323,85 @@ class App(SimpleMode, tk.Tk):
             except Exception:
                 pass
 
+    def _build_link_strip(self):
+        """A strip under the top bar, on every page, while the Dreamstime extension has Vector Studio working:
+        what it's doing, how far along, that the app stays usable, and Show / Stop."""
+        f = self.link_strip = tk.Frame(self, bg="#1E3A8A")
+        self.ls_text = tk.Label(f, text="", bg="#1E3A8A", fg="#FFFFFF", font=("Segoe UI Semibold", 10), anchor="w")
+        self.ls_text.pack(side="left", padx=(14, 8), pady=5)
+        self.ls_bar = ttk.Progressbar(f, mode="determinate", length=220, maximum=1000)
+        self.ls_bar.pack(side="left", padx=6)
+        self.ls_hint = tk.Label(f, text="", bg="#1E3A8A", fg="#BFD3FF", font=("Segoe UI", 9))
+        self.ls_hint.pack(side="left", padx=6)
+        tk.Button(f, text="Stop", command=self._link_stop, relief="flat", bg="#DC2626", fg="#FFFFFF",
+                  activebackground="#B91C1C", padx=10).pack(side="right", padx=(4, 14), pady=4)
+        tk.Button(f, text="Show", command=lambda: self._go_dreamstime(), relief="flat", bg="#3B5BDB", fg="#FFFFFF",
+                  activebackground="#364FC7", padx=10).pack(side="right", padx=4, pady=4)
+        self._ls_shown = False
+
+    def _link_stop(self):
+        from vsg import bridge
+        j = bridge._state.get("job")
+        if j:
+            j.stop()
+
+    def _link_strip_update(self):
+        """Called every second: show, fill in or hide the extension's strip."""
+        from vsg import bridge
+        j = bridge._state.get("job")
+        st = j.status() if j else None
+        busy = bool(st and st["stage"] in ("starting", "making", "uploading", "waiting_csv"))
+        if busy:
+            frac, what = None, "working"
+            if st.get("making") or st["stage"] == "making":
+                n = st.get("make_total") or 0
+                what = f"making {n} new designs: {st.get('make_step') or st.get('made', 0)}"
+                frac = (st.get("made") or 0) / n if n else None
+            elif st["stage"] == "uploading":
+                sub = st.get("step")
+                if sub == "intake":
+                    t, left = st.get("jpg_total") or 0, st.get("intake_left") or 0
+                    what, frac = f"Dreamstime is taking in the JPGs: {t - left} of {t}", (t - left) / t if t else None
+                elif sub == "vectors":
+                    what = f"uploading vector files: {st.get('eps_done', 0)} of {st.get('eps_total', 0)}"
+                    frac = st.get("eps_done", 0) / max(1, st.get("eps_total", 0))
+                else:
+                    what = f"uploading JPGs: {st.get('jpg_done', 0)} of {st.get('jpg_total', 0)}"
+                    frac = st.get("jpg_done", 0) / max(1, st.get("jpg_total", 0))
+            elif st["stage"] == "waiting_csv":
+                what = "sending the CSV (titles and keywords) once Dreamstime has the files"
+            elif st["stage"] == "starting":
+                what = "starting"
+            self.ls_text.configure(text=f"🔗 Dreamstime extension: {what}")
+            self.ls_bar.configure(value=int(frac * 1000) if frac is not None else 0)
+            self.ls_hint.configure(text="runs in the background, keep using the app")
+            if not self._ls_shown:
+                self.link_strip.pack(fill="x", after=self.appbar)
+                self._ls_shown = True
+        elif self._ls_shown:
+            done = st and st["stage"] == "csv_sent"
+            self.ls_text.configure(text="🔗 Dreamstime extension: done, the extension submits them now" if done else
+                                   "🔗 Dreamstime extension: stopped" if st and st["stage"] in ("stopped", "error") else "")
+            self.ls_bar.configure(value=1000 if done else 0)
+            if not getattr(self, "_ls_hide_at", 0):
+                self._ls_hide_at = time.time() + 8          # leave the result up for a few seconds
+            elif time.time() > self._ls_hide_at:
+                self.link_strip.pack_forget()
+                self._ls_shown, self._ls_hide_at = False, 0
+
     def _link_fallback(self):
         """Settings to make Dreamstime designs with when the Create tab's can't be read (no Tk calls: any thread)."""
         return {"mood": "random", "fmt": "eps", "out": getattr(self, "_out_cache", "") or default_out(), "embed": True,
                 "dedupe": True, "sites": ["dreamstime"], "params": params.RenderParams().to_dict(), "cat_mix": None}
 
     def _poll_pairing(self):
+        try:
+            self._link_strip_update()
+        except Exception:
+            pass
+        self._poll_pairing_inner()
+
+    def _poll_pairing_inner(self):
         """The Dreamstime extension asked to connect: Allow / Deny (Allow hands it the pairing code). Also keeps a
         copy of the Create settings for designs the extension asks Vector Studio to make (read here, on the UI thread)."""
         try:
@@ -436,6 +511,7 @@ class App(SimpleMode, tk.Tk):
     def _build(self):
         """One window: a navigation bar on the left and one page at a time on the right."""
         self._build_appbar()
+        self._build_link_strip()
         sb = ttk.Frame(self, padding=(14, 4, 14, 6))          # status bar along the bottom
         sb.pack(side="bottom", fill="x")
         self.pb = ttk.Progressbar(sb, mode="determinate", length=240)

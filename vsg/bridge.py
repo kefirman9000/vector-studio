@@ -80,6 +80,37 @@ def last_seen():
     return _state["seen"]
 
 
+_quick_cache = {}
+
+
+def _has_login():
+    login = uploader.load_logins().get(SITE) or {}
+    return bool(login.get("username") and login.get("password"))
+
+
+def _quick(name, ttl, fn):
+    """The last result of fn, worked out again in the background at most every ttl seconds, so frequent status
+    questions from the extension never make Vector Studio (or its window) wait."""
+    c = _quick_cache.setdefault(name, {"value": None, "at": 0.0, "busy": False})
+    if c["at"] == 0.0:                                    # the very first time: work it out now
+        try:
+            c["value"] = fn()
+        except Exception:
+            pass
+        c["at"] = time.time()
+    elif time.time() - c["at"] > ttl and not c["busy"]:
+        c["busy"] = True
+
+        def go():
+            try:
+                c["value"] = fn()
+            except Exception:
+                pass
+            c["at"], c["busy"] = time.time(), False
+        threading.Thread(target=go, daemon=True, name=f"status-{name}").start()
+    return c["value"]
+
+
 def set_maker(fn):
     """fn(n, categories_or_None, progress, should_stop) -> (folder, records): makes n new designs with Dreamstime files."""
     _state["maker"] = fn
@@ -513,11 +544,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not self._allowed():
             return
-        if self.path == "/status":
-            login = uploader.load_logins().get(SITE) or {}
+        if self.path == "/status":                    # asked every few seconds: answered from recent results
             self._send(200, {"app": "Vector Studio", "version": __version__,
-                             "dreamstime_login": bool(login.get("username") and login.get("password")),
-                             "unsent": len(unsent_designs(_state["out_root"]())), "can_make": bool(_state["maker"] and _state["allow_make"]()),
+                             "dreamstime_login": _quick("login", 30, lambda: _has_login()),
+                             "unsent": _quick("unsent", 30, lambda: len(unsent_designs(_state["out_root"]()))),
+                             "can_make": bool(_state["maker"] and _state["allow_make"]()),
                              "job": _state["job"].status() if _state["job"] else None})
         elif self.path == "/dreamstime/options":
             self._send(200, options(_state["out_root"]()))
