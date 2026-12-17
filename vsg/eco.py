@@ -190,11 +190,14 @@ def planet(rng, W, H, pal):
     cs = get().copy_space
     cx, cy = {"left": (0.7, 0.5), "right": (0.3, 0.5), "center": (0.75, 0.5), "top": (0.5, 0.64), "bottom": (0.5, 0.36)}.get(cs, (0.5, 0.5))
     cx, cy = cx * W, cy * H
-    R = S(min(W, H) * 0.31)
-    ocean, landc = rng.choice(["#4FC3F7", "#29B6F6", "#4DD0E1"]), greens[1]
+    look = rng.choice(["branches", "world", "icons", "world"])
+    R = S(min(W, H) * {"branches": 0.31, "world": 0.3, "icons": 0.25}[look])
+    if look == "world":
+        cy += R * 0.3
+    ocean, landc = rng.choice(["#4FC3F7", "#29B6F6", "#4DD0E1"]), min(greens[:3], key=luminance)
     doc.add("Halo", Shape(circle(cx, cy, R * 1.42), fill=mix(bg, ocean, 0.12)))
     doc.add("Planet", Shape(circle(cx, cy, R), fill=ocean))
-    lon0, lat0 = rng.uniform(-150, 150), rng.uniform(0, 30)
+    lon0, lat0 = rng.choice([-95, -60, 15, 30, 80, 110]) + rng.uniform(-15, 15), rng.uniform(5, 30)   # a side with land on it
     n = 150                                                    # land as rounded horizontal runs: smooth coasts, no square pixels
     sl, cl = math.sin(math.radians(lat0)), math.cos(math.radians(lat0))
     cell = 2 * R / n
@@ -217,8 +220,50 @@ def planet(rng, W, H, pal):
                 doc.add("Land", Shape(rounded_rect(x0 - cell * 0.1, cy - R + j * cell - cell * 0.25, (i - run) * cell + cell * 0.2, cell * 1.5, cell * 0.6),
                                       fill=landc))
                 run = None
+    if look == "world":                                         # a little world: trees, turbines and solar on top of the globe
+        ground = shade(landc, -0.1)
+        for k in range(19):
+            a = -math.pi / 2 + (k - 9) * 0.105 + rng.uniform(-0.02, 0.02)
+            px, py = cx + math.cos(a) * R * 0.99, cy + math.sin(a) * R * 0.99
+            ux, uy = math.cos(a), math.sin(a)
+            kind = "turbine" if k in (3, 9, 15) else ("solar" if k in (6, 12) else "tree")
+            if kind == "tree":
+                h = R * rng.uniform(0.16, 0.26)
+                doc.add("World", Shape(Path().M(px, py).L(px + ux * h * 0.6, py + uy * h * 0.6), stroke="#6D4C41", width=R * 0.02, cap="round"))
+                doc.add("World", Shape(ellipse(px + ux * h * 0.85, py + uy * h * 0.85, h * 0.32, h * 0.45, rot=a + math.pi / 2),
+                                       fill=greens[k % 3]))
+            elif kind == "turbine":
+                h = R * 0.6
+                tx, ty = px + ux * h, py + uy * h
+                doc.add("World", Shape(polygon([(px - uy * R * 0.02, py + ux * R * 0.02), (px + uy * R * 0.02, py - ux * R * 0.02),
+                                                (tx + uy * R * 0.008, ty - ux * R * 0.008), (tx - uy * R * 0.008, ty + ux * R * 0.008)]),
+                                       fill="#FFFFFF" if luminance(bg) < 0.5 else "#ECEFF1"))
+                rot = rng.uniform(0, math.tau)
+                for b in range(3):
+                    ba = rot + b * math.tau / 3
+                    doc.add("World", Shape(leaf(tx, ty, R * 0.3, ba, 0.2), fill="#FFFFFF" if luminance(bg) < 0.5 else "#CFD8DC"))
+                doc.add("World", Shape(circle(tx, ty, R * 0.03), fill="#90A4AE"))
+            else:
+                w_, h_ = R * 0.22, R * 0.11
+                c0 = (px + ux * R * 0.05, py + uy * R * 0.05)
+                pts = [(c0[0] - uy * w_ / 2, c0[1] + ux * w_ / 2), (c0[0] + uy * w_ / 2, c0[1] - ux * w_ / 2),
+                       (c0[0] + uy * w_ / 2 + ux * h_, c0[1] - ux * w_ / 2 + uy * h_), (c0[0] - uy * w_ / 2 + ux * h_, c0[1] + ux * w_ / 2 + uy * h_)]
+                doc.add("World", Shape(Path().M(px, py).L(*c0), stroke="#78909C", width=R * 0.012))
+                doc.add("World", Shape(polygon(pts), fill="#1E5AA8", stroke="#90CAF9", width=R * 0.006))
+        doc.add("World", Shape(circle(cx, cy, R), stroke=ground, width=R * 0.02))
+    elif look == "icons":                                       # a ring of eco icons on round badges
+        kinds = ["recycle", "leaf", "bulb", "drop", "plug", "battery", "sun", "sprout"]
+        rng.shuffle(kinds)
+        n = 8
+        for k in range(n):
+            a = -math.pi / 2 + k * math.tau / n
+            x, y = cx + math.cos(a) * R * 1.42, cy + math.sin(a) * R * 1.42
+            col = greens[k % 3]
+            doc.add("Icons", Shape(circle(x, y, R * 0.2), fill=col))
+            _eco_icon(doc, kinds[k], x, y, R * 0.24, "#FFFFFF", col)
+        doc.add("Ring", Shape(circle(cx, cy, R * 1.42), stroke=mix(greens[0], bg, 0.6), width=R * 0.012))
     # two leafy branches sweeping up round the lower half of the planet
-    for side in (-1, 1):
+    for side in (-1, 1) if look == "branches" else ():
         a0 = math.pi * 0.5 + side * 0.08
         stem = [(cx + math.cos(a0 + side * t * 1.45) * R * 1.17, cy + math.sin(a0 + side * t * 1.45) * R * 1.17) for t in [k / 16 for k in range(17)]]
         doc.add("Branches", Shape(smooth_open(stem), stroke=greens[0], width=R * 0.028, cap="round"))
@@ -233,7 +278,7 @@ def planet(rng, W, H, pal):
     if rng.random() < 0.6:
         for _ in range(count(20, 0, 200)):
             x, y = rng.uniform(0, W), rng.uniform(0, H)
-            if blocked(x, y, W, H) or math.hypot(x - cx, y - cy) < R * 1.6:
+            if blocked(x, y, W, H) or math.hypot(x - cx, y - cy) < R * 1.75:
                 continue
             doc.add("Petals", Shape(leaf(x, y, R * rng.uniform(0.08, 0.14), rng.uniform(0, math.tau)), fill=mix(rng.choice(greens[:4]), bg, 0.3)))
     return doc, _info("planet", "Eco Planet Earth With Green Leaves", ["planet earth", "globe", "green leaves", "earth day", "save the planet"],

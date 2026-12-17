@@ -3,7 +3,7 @@ report on a clipboard, and an isometric bank. All generic (no brands, no real lo
 """
 import math
 
-from .core import Doc, Shape, rect, rounded_rect, circle, ellipse, polygon, smooth_open, shade, mix, contrast, luminance
+from .core import Path, Doc, Shape, rect, rounded_rect, circle, ellipse, polygon, smooth_open, shade, mix, contrast, luminance
 from .params import S, cells, count, var, get
 from .tech import _dark_bg
 from .finance import _area, _info, _colors, _walk
@@ -136,33 +136,50 @@ def piggy_bank(rng, W, H, pal):
     pw, ph = ax1 - ax0, ay1 - ay0
     pink = rng.choice(["#F6A5B8", "#F48FB1", "#FFB4C2", "#F7B7C5"])
     dk = shade(pink, -0.22)
-    R = min(pw, ph) * 0.27
-    cx, cy = ax0 + pw * 0.46, ay0 + ph * 0.58
-    doc.add("Shadow", Shape(ellipse(cx, cy + R * 0.98, R * 1.1, R * 0.16), fill=mix(bg, "#000000", 0.15)))
-    for lx in (-0.55, -0.15, 0.25, 0.6):
-        doc.add("Pig", Shape(rounded_rect(cx + lx * R - R * 0.13, cy + R * 0.45, R * 0.26, R * 0.5, R * 0.08), fill=dk))
-    doc.add("Pig", Shape(polygon([(cx + R * 0.38, cy - R * 0.72), (cx + R * 0.52, cy - R * 1.08), (cx + R * 0.78, cy - R * 0.62)]), fill=dk))
-    doc.add("Pig", Shape(ellipse(cx, cy, R * 1.15, R * 0.88), fill=pink))
-    doc.add("Pig", Shape(ellipse(cx + R * 1.1, cy - R * 0.05, R * 0.25, R * 0.3), fill=dk))
-    for d in (-1, 1):
-        doc.add("Pig", Shape(ellipse(cx + R * 1.12, cy - R * 0.05 + d * R * 0.1, R * 0.05, R * 0.07), fill=shade(dk, -0.3)))
-    doc.add("Pig", Shape(circle(cx + R * 0.6, cy - R * 0.3, R * 0.08), fill="#2B2D42"))
-    doc.add("Pig", Shape(smooth_open([(cx - R * 1.12, cy - R * 0.1), (cx - R * 1.35, cy - R * 0.3), (cx - R * 1.3, cy - R * 0.05), (cx - R * 1.45, cy + R * 0.05)]),
-                         stroke=dk, width=R * 0.07, cap="round"))
-    doc.add("Pig", Shape(rounded_rect(cx - R * 0.3, cy - R * 0.84, R * 0.6, R * 0.08, R * 0.04), fill=shade(dk, -0.25)))
     face, edge = COIN_COLS[0]
-    _coin(doc, cx, cy - R * 1.25, R * 0.24, face, edge, "rings", 1.0)
-    for k in range(rng.randint(3, 6)):     # coin stacks beside
-        sx = ax0 + pw * rng.uniform(0.75, 0.92)
-        base = cy + R * 0.95
-        r = R * 0.2
-        for j in range(rng.randint(2, 7)):
-            yy = base - j * r * 0.28
+    R = min(pw, ph) * 0.235
+    flip = rng.choice([1, -1])                                  # the pig faces the coin stacks and the chart
+    cx, cy = ax0 + pw * (0.3 if flip > 0 else 0.7), ay0 + ph * 0.64
+    floor = cy + R * 0.95
+    # a faint rising bar chart and arrow behind the coin stacks: savings growing
+    gx0 = ax0 + pw * (0.55 if flip > 0 else 0.05)
+    for i in range(5):
+        bh = ph * (0.12 + 0.11 * i)
+        doc.add("Chart", Shape(rounded_rect(gx0 + i * pw * 0.085, floor - bh, pw * 0.06, bh, pw * 0.01), fill=mix(c1, bg, 0.82)))
+    doc.add("Chart", Shape(Path().M(gx0, floor - ph * 0.12).L(gx0 + pw * 0.15, floor - ph * 0.25).L(gx0 + pw * 0.24, floor - ph * 0.2)
+                           .L(gx0 + pw * 0.4, floor - ph * 0.62), stroke=mix(c2, bg, 0.45), width=R * 0.05, cap="round", join="round"))
+    ax, ay = gx0 + pw * 0.4, floor - ph * 0.62
+    doc.add("Chart", Shape(polygon([(ax + R * 0.12, ay - R * 0.1), (ax - R * 0.13, ay - R * 0.06), (ax + R * 0.03, ay + R * 0.15)]),
+                           fill=mix(c2, bg, 0.45)))
+    doc.add("Floor", Shape(rect(ax0 - pw, floor, pw * 3, R * 0.03), fill=mix(bg, "#000000", 0.1)))
+    doc.add("Shadow", Shape(ellipse(cx, floor, R * 1.1, R * 0.12), fill=mix(bg, "#000000", 0.15)))
+    for lx in (-0.55, -0.15, 0.25, 0.6):
+        doc.add("Pig", Shape(rounded_rect(cx + flip * lx * R - R * 0.13, cy + R * 0.45, R * 0.26, R * 0.5, R * 0.08), fill=dk))
+    for ex in (0.3, 0.62):                                      # two ears
+        doc.add("Pig", Shape(polygon([(cx + flip * R * (ex - 0.12), cy - R * 0.7), (cx + flip * R * (ex + 0.02), cy - R * 1.08),
+                                      (cx + flip * R * (ex + 0.18), cy - R * 0.62)]), fill=dk if ex > 0.5 else shade(dk, -0.12)))
+    doc.add("Pig", Shape(ellipse(cx, cy, R * 1.15, R * 0.88), fill=pink))
+    doc.add("Pig", Shape(ellipse(cx + flip * R * 0.55, cy + R * 0.05, R * 0.16, R * 0.1), fill=mix(pink, "#E91E63", 0.18)))   # cheek
+    doc.add("Pig", Shape(ellipse(cx + flip * R * 1.1, cy - R * 0.05, R * 0.25, R * 0.3), fill=dk))
+    for d in (-1, 1):
+        doc.add("Pig", Shape(ellipse(cx + flip * R * 1.12, cy - R * 0.05 + d * R * 0.1, R * 0.05, R * 0.07), fill=shade(dk, -0.3)))
+    doc.add("Pig", Shape(circle(cx + flip * R * 0.62, cy - R * 0.3, R * 0.08), fill="#2B2D42"))
+    doc.add("Pig", Shape(smooth_open([(cx - flip * R * 1.12, cy - R * 0.1), (cx - flip * R * 1.35, cy - R * 0.3), (cx - flip * R * 1.3, cy - R * 0.05),
+                                      (cx - flip * R * 1.45, cy + R * 0.05)]), stroke=dk, width=R * 0.07, cap="round"))
+    doc.add("Pig", Shape(rounded_rect(cx - R * 0.3, cy - R * 0.84, R * 0.6, R * 0.08, R * 0.04), fill=shade(dk, -0.25)))
+    _coin(doc, cx, cy - R * 1.28, R * 0.24, face, edge, "rings", 1.0)
+    for k in range(2):                                          # more coins on the way down
+        _coin(doc, cx + flip * R * (0.35 + k * 0.4), cy - R * (1.75 + k * 0.35), R * 0.17, face, edge, "rings", 1.0)
+    r = R * 0.24                                                # coin stacks growing beside the pig
+    for k, n in enumerate(rng.choice([(3, 5, 8), (2, 4, 7), (4, 6, 9)])):
+        sx = cx + flip * R * (1.75 + k * 0.62)
+        for j in range(n):
+            yy = floor - r * 0.2 - j * r * 0.3
             doc.add("Coins", Shape(ellipse(sx, yy, r, r * 0.32), fill=edge))
             doc.add("Coins", Shape(ellipse(sx, yy - r * 0.08, r, r * 0.32), fill=face))
-        break    # one stack is enough
-    return doc, _info("piggy_bank", "Piggy Bank Savings", ["piggy bank", "gold coin", "coin stack", "savings", "money box"],
-                      ["saving money", "finance", "investment", "budget", "banking", "economy", "deposit", "wealth"], [pink, face], bg)
+    return doc, _info("piggy_bank", "Piggy Bank Savings with Growing Coin Stacks", ["piggy bank", "gold coin", "coin stack", "savings", "money box",
+                                                                                    "growth chart"],
+                      ["saving money", "finance", "investment", "budget", "banking", "economy", "deposit", "wealth", "growth"], [pink, face], bg)
 
 
 def gold_bars(rng, W, H, pal):

@@ -15,6 +15,14 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.96.2 (fixes from your ratings, part 2)
+- **Robot:** bigger, waving, with a chest panel, chat bubbles (typing dots and messages) and a dot field behind.
+- **Piggy bank:** two ears and a cheek, coins dropping in, coin stacks growing beside it, and a rising chart and arrow
+  behind them.
+- **Eco planet:** the globe always shows land, in a stronger green, and two new looks: a little world with trees,
+  wind turbines and solar panels on top, and a ring of eco icons on round badges.
+- **3D wave grid:** dots are no longer cut in half, and lines and dots stay strong on light backgrounds.
+
 ## New in 1.96.1
 - **No more oval shine highlights** on sports balls, hot air balloons, heart balloons, globes, coins, candy hearts,
   puffy shapes, game pads, the UFO and the octopus.

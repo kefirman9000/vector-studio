@@ -278,9 +278,34 @@ def robot(rng, W, H, pal):
     bg, c1, c2 = _colors(rng, pal, 0.55)
     doc = Doc(W, H, bg)
     cx, cy = _focus(W, H)
-    s = S(min(W, H) * rng.uniform(0.17, 0.22))
+    s = S(min(W, H) * rng.uniform(0.2, 0.24))
+    cy -= s * 0.25
     body, face = c1, mix(bg, "#000000", 0.35) if luminance(bg) > 0.4 else shade(bg, 0.12)
     eye = c2
+    m = min(W, H)
+    for _ in range(90):                                      # a faint dot field behind
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        doc.add("Dots", Shape(circle(x, y, m * rng.uniform(0.002, 0.005)), fill=mix(c1, bg, rng.uniform(0.75, 0.9))))
+    # chat bubbles round the robot: one with typing dots, others with message lines
+    spots = [(-2.6, -1.0, 1), (2.5, -0.6, -1), (-2.3, 1.2, 1), (2.6, 1.4, -1)]
+    rng.shuffle(spots)
+    for k, (dx, dy, side) in enumerate(spots[:rng.randint(2, 4)]):
+        bx, by = cx + dx * s, cy + dy * s
+        bw, bh = s * rng.uniform(1.3, 1.7), s * 0.7
+        if bx - bw / 2 < m * 0.02 or bx + bw / 2 > W - m * 0.02:
+            continue
+        bcol = mix(c2, bg, 0.15) if k % 2 == 0 else mix(c1, bg, 0.3)
+        tail = polygon([(bx + side * bw * 0.25, by + bh * 0.4), (bx + side * bw * 0.48, by + bh * 0.85), (bx + side * bw * 0.05, by + bh * 0.4)])
+        doc.add("Bubbles", Shape(tail, fill=bcol))
+        doc.add("Bubbles", Shape(rounded_rect(bx - bw / 2, by - bh / 2, bw, bh, bh * 0.4), fill=bcol))
+        ink = bg if luminance(bcol) > 0.45 else "#FFFFFF"
+        if k == 0:
+            for i in range(3):
+                doc.add("Bubbles", Shape(circle(bx + (i - 1) * bw * 0.22, by, bh * 0.11), fill=ink))
+        else:
+            for i in range(2):
+                doc.add("Bubbles", Shape(rounded_rect(bx - bw * 0.36, by - bh * 0.18 + i * bh * 0.3, bw * (0.72 if i == 0 else 0.45), bh * 0.12,
+                                                      bh * 0.06), fill=ink))
     if rng.random() < 0.6:   # soft rings behind
         for k in range(3):
             doc.add("Rings", Shape(circle(cx, cy, s * (1.6 + 0.35 * k)), stroke=mix(c1, bg, 0.7 + 0.08 * k), width=s * 0.02))
@@ -304,8 +329,20 @@ def robot(rng, W, H, pal):
     doc.add("Mouth", Shape(smooth_open([(cx - s * 0.22, cy + s * 0.08), (cx, cy + s * 0.17), (cx + s * 0.22, cy + s * 0.08)]),
                            stroke=eye, width=s * 0.05, cap="round"))
     doc.add("Neck", Shape(rect(cx - s * 0.25, cy + s * 0.75, s * 0.5, s * 0.2), fill=shade(body, -0.25)))
-    doc.add("Body", Shape(rounded_rect(cx - s * 0.9, cy + s * 0.95, s * 1.8, s * 0.7, s * 0.3), fill=body))
-    doc.add("Body", Shape(circle(cx, cy + s * 1.28, s * 0.13), fill=eye))
+    wave = rng.choice([-1, 1])
+    for sx in (-1, 1):                                       # arms: one waving hello
+        x0, y0 = cx + sx * s * 0.85, cy + s * 1.15
+        if sx == wave:
+            pts = [(x0, y0), (x0 + sx * s * 0.45, y0 - s * 0.2), (x0 + sx * s * 0.55, y0 - s * 0.75)]
+        else:
+            pts = [(x0, y0), (x0 + sx * s * 0.3, y0 + s * 0.35), (x0 + sx * s * 0.2, y0 + s * 0.75)]
+        doc.add("Arms", Shape(smooth_open(pts), stroke=shade(body, -0.2), width=s * 0.18, cap="round"))
+        doc.add("Arms", Shape(circle(*pts[-1], s * 0.16), fill=body))
+    doc.add("Body", Shape(rounded_rect(cx - s * 0.9, cy + s * 0.95, s * 1.8, s * 1.15, s * 0.35), fill=body))
+    doc.add("Body", Shape(rounded_rect(cx - s * 0.55, cy + s * 1.15, s * 1.1, s * 0.6, s * 0.15), fill=face))
+    for i in range(3):                                       # a little chest panel
+        doc.add("Body", Shape(circle(cx - s * 0.28 + i * s * 0.28, cy + s * 1.32, s * 0.08), fill=[eye, mix(eye, "#FFFFFF", 0.4), c1][i]))
+    doc.add("Body", Shape(rounded_rect(cx - s * 0.38, cy + s * 1.52, s * 0.76, s * 0.08, s * 0.04), fill=mix(eye, face, 0.4)))
     return doc, _info("robot", "Friendly Robot Character", ["robot", "chatbot", "android", "robot head", "virtual assistant"],
                       ["chat bot", "automation", "cute robot", "technology", "customer support", "mascot"], [c1, c2], bg)
 

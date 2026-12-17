@@ -382,6 +382,10 @@ def wavegrid(rng, W, H, pal):
     zf = lambda x, d: flat * amp * z0(x, d)      # noqa: E731
     lw = min(W, H) * 0.0018 * rng.uniform(0.8, 1.3)
     fade = reach == "horizon" or rng.random() < 0.4     # lines melt into the background far away
+    if luminance(bg) > 0.55:                            # light backgrounds: strong, dark-enough lines and dots
+        c1 = c1 if luminance(c1) < 0.45 else shade(c1, -0.45)
+        c2 = c2 if luminance(c2) < 0.5 else shade(c2, -0.4)
+        lw *= 1.3
     dref = depth(d_near + span * 0.1)
     sub = 4
     def row_pts(d):
@@ -391,7 +395,7 @@ def wavegrid(rng, W, H, pal):
         t = (d - d_near) / span
         col = mix(c1, c2, min(1.0, t * 1.3))
         if fade:
-            col = mix(col, bg, max(0.0, (t - 0.35) / 0.65) ** 1.4 * 0.92)
+            col = mix(col, bg, max(0.0, (t - 0.35) / 0.65) ** 1.4 * (0.92 if luminance(bg) < 0.55 else 0.7))
         w = lw * max(0.3, min(1.4, (dref / depth(d)) ** 0.5))
         return col, w
     rows = [row_pts(d_near + j * cell) for j in range(nrows + 1)]
@@ -438,11 +442,11 @@ def wavegrid(rng, W, H, pal):
                 doc.add("Grid", Shape(seg, stroke=mix(col, c2, 0.3), width=w * 0.7, cap="round"))
         if look == "dots":
             dots = Path()
-            r = w * 1.5
-            for i in range(0, ncols * sub + 1, sub):
-                if not nr[i]:
+            r = w * 2.4
+            for i in range(0, ncols * sub + 1, sub):       # on the far edge of the strip: the next strip can't cover them
+                if not fr[i]:
                     continue
-                x, y = nr[i]
+                x, y = fr[i]
                 if -r < x < W + r and -r < y < H + r:
                     dots.extend(circle(x, y, r))
             if dots.cmds:
