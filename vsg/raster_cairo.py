@@ -107,11 +107,10 @@ def render(doc, max_side=1600, base=None, ss=1):
                         ctx.new_path()
                         _trace(ctx, sub[0])
                         ctx.fill()
-                    else:                                # each part on its own: overlaps add up instead of cancelling
-                        for sp in sub:
-                            ctx.new_path()
-                            _trace(ctx, sp)
-                            ctx.fill()
+                    else:                                # nonzero, like the EPS / SVG / PDF (the hole rule in core.guard_holes
+                        ctx.new_path()                   # has turned the parts so holes stay open and overlaps add up)
+                        _trace(ctx, sh.path.cmds)
+                        ctx.fill()
             if sh.stroke and sh.width > 0:
                 ctx.set_source_rgb(*_rgb(sh.stroke))
                 ctx.set_line_width(max(sh.width, min_w))

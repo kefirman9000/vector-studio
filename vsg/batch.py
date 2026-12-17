@@ -188,6 +188,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
                 and doc.background.upper() != pal.bg.upper():
             _force_background(doc, info, pal.bg)
         finish(doc, info, rp)
+        doc.guard_all()                # the hole rule: letters, rings and badges never get their holes filled
         kinds = _fonts.used_kinds()
         if kinds:                      # the lettering style is worth a keyword or two
             info["fonts"] = _fonts.used_fonts()

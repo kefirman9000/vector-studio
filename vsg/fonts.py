@@ -181,8 +181,77 @@ def _glyph(f, ch):
     for m in re.finditer(r"([MLCZ])([^MLCZ]*)", d):
         op, nums = m.group(1), [int(v) for v in m.group(2).split()] if m.group(2).strip() else []
         cmds.append((op, nums))
+    cmds = _wind(cmds)
     f._paths[ch] = cmds
     return cmds
+
+
+def _wind(cmds):
+    """Turns each contour of a glyph so that holes wind the opposite way to the shapes around them. Then the holes in
+    letters like A, B, O, R, 0, 6, 8 and 9 stay open under either fill rule (even-odd or nonzero), so a letter whose
+    fill rule gets lost on the way (copied, outlined, re-coloured or exported) still has its holes."""
+    subs, cur = [], None
+    for op, n in cmds:
+        if op == "M":
+            cur = [(op, n)]
+            subs.append(cur)
+        elif cur is not None:
+            cur.append((op, n))
+    if len(subs) < 2:
+        return cmds
+
+    def poly(sp):
+        pts = []
+        for op, n in sp:
+            if op in ("M", "L"):
+                pts.append((n[0], n[1]))
+            elif op == "C":
+                pts += [(n[0], n[1]), (n[2], n[3]), (n[4], n[5])]
+        return pts
+
+    def area(pts):
+        return sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1] for i in range(len(pts))) / 2
+
+    def inside(pt, pts):
+        x, y, c = pt[0], pt[1], False
+        for i in range(len(pts)):
+            (x0, y0), (x1, y1) = pts[i], pts[i - 1]
+            if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+                c = not c
+        return c
+
+    def reverse(sp):
+        start = sp[0][1][:2]
+        segs, prev = [], start
+        for op, n in sp[1:]:
+            if op == "L":
+                segs.append(("L", prev, n[:2]))
+                prev = n[:2]
+            elif op == "C":
+                segs.append(("C", prev, n))
+                prev = n[4:6]
+        out = [("M", list(prev))]
+        for kind, a, n in reversed(segs):
+            if kind == "L":
+                out.append(("L", list(a)))
+            else:
+                out.append(("C", [n[2], n[3], n[0], n[1], a[0], a[1]]))
+        if any(op == "Z" for op, _ in sp):
+            out.append(("Z", []))
+        return out
+    polys = [poly(sp) for sp in subs]
+    out = []
+    for i, sp in enumerate(subs):
+        pts = polys[i]
+        if len(pts) < 3:
+            out += sp
+            continue
+        # sample a point on this contour that is not on any other contour, and count the contours round it
+        depth = sum(1 for j, q in enumerate(polys) if j != i and len(q) > 2 and inside(pts[0], q))
+        want = 1 if depth % 2 == 0 else -1
+        a = area(pts)
+        out += sp if (a > 0) == (want > 0) or a == 0 else reverse(sp)
+    return out
 
 
 KEEP_UPPER = {"RSVP", "DIY", "USA", "UK", "OZ", "NET", "WT", "AM", "PM", "ABC", "BTS", "FAQ", "VIP", "SALE", "NO", "XOXO"}

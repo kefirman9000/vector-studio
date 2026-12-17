@@ -430,6 +430,28 @@ def _stroke_polys(pts, closed, w, cap, join):
     return quads, discs, hw
 
 
+def _fill_nonzero(img, pl, col):
+    """Fills polygons with the nonzero winding rule: each ring adds +1 or -1 (by the way it turns) to the pixels it
+    covers, and pixels whose sum is not 0 are painted. Holes in letters and rings stay open."""
+    import numpy as np
+    x0 = max(0, int(min(x for p in pl for x, _ in p)) - 1)
+    y0 = max(0, int(min(y for p in pl for _, y in p)) - 1)
+    x1 = min(img.size[0], int(max(x for p in pl for x, _ in p)) + 2)
+    y1 = min(img.size[1], int(max(y for p in pl for _, y in p)) + 2)
+    if x1 <= x0 or y1 <= y0:
+        return
+    wind = np.zeros((y1 - y0, x1 - x0), dtype=np.int16)
+    for p in pl:
+        a = sum(p[i][0] * p[i - 1][1] - p[i - 1][0] * p[i][1] for i in range(len(p)))
+        if a == 0:
+            continue
+        m = Image.new("1", (x1 - x0, y1 - y0), 0)
+        ImageDraw.Draw(m).polygon([(x - x0, y - y0) for x, y in p], fill=1)
+        wind += np.asarray(m, dtype=np.int16) * (1 if a > 0 else -1)
+    mask = Image.fromarray(((wind != 0) * 255).astype(np.uint8), "L").convert("1")
+    img.paste(col, (x0, y0, x1, y1), mask)
+
+
 def _draw_shape(img, dr, sh, polys, s):
     if sh.fill and sh.evenodd:
         from PIL import ImageChops
@@ -455,8 +477,11 @@ def _draw_shape(img, dr, sh, polys, s):
                 img.paste(hex_to_rgb(sh.fill), (x0, y0, x1, y1), mask)
     elif sh.fill:
         col = hex_to_rgb(sh.fill)
-        for pts, _closed in polys:
-            if len(pts) >= 3:
+        pl = [p for p, _c in polys if len(p) >= 3]
+        if len(pl) > 1:                                    # nonzero winding: a ring turning the other way is a hole
+            _fill_nonzero(img, pl, col)
+        else:
+            for pts in pl:
                 dr.polygon(pts, fill=col)
     if sh.stroke and sh.width > 0:
         col = hex_to_rgb(sh.stroke)

@@ -176,7 +176,16 @@ class Doc:
         self.layers.append((name, shapes))
         return shapes
 
+    def guard_all(self):
+        """Applies the hole rule (guard_holes) to every filled shape, including shapes put on a layer directly."""
+        for _, shapes in self.layers:
+            for sh in shapes:
+                if sh.fill and not sh.evenodd:
+                    guard_holes(sh)
+
     def add(self, layer_name, shape):
+        if shape.fill and not shape.evenodd:
+            guard_holes(shape)
         self.layer(layer_name).append(shape)
 
     @property
@@ -194,6 +203,103 @@ class Doc:
                     if c and c not in seen:
                         seen.append(c)
         return seen
+
+
+# ---------------------------------------------------------------- the hole rule
+def _contours(path):
+    """Each subpath as (its commands, a polygon through its points and control points)."""
+    subs, cur = [], None
+    for c in path.cmds:
+        if c[0] == "M":
+            cur = [c]
+            subs.append(cur)
+        elif cur is not None:
+            cur.append(c)
+    out = []
+    for sp in subs:
+        pts = []
+        for c in sp:
+            if c[0] != "Z":
+                pts += [(c[i], c[i + 1]) for i in range(1, len(c), 2)]
+        out.append((sp, pts))
+    return out
+
+
+def _area(pts):
+    n = len(pts)
+    return sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n)) / 2
+
+
+def _inside(x, y, pts):
+    c = False
+    for i in range(len(pts)):
+        (x0, y0), (x1, y1) = pts[i], pts[i - 1]
+        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+            c = not c
+    return c
+
+
+def _reverse_sub(sp):
+    segs, prev = [], (sp[0][1], sp[0][2])
+    closed = False
+    for c in sp[1:]:
+        if c[0] == "L":
+            segs.append(("L", prev, c))
+            prev = (c[1], c[2])
+        elif c[0] == "C":
+            segs.append(("C", prev, c))
+            prev = (c[5], c[6])
+        else:
+            closed = True
+    out = [("M", prev[0], prev[1])]
+    for kind, a, c in reversed(segs):
+        out.append(("L", a[0], a[1]) if kind == "L" else ("C", c[3], c[4], c[1], c[2], a[0], a[1]))
+    if closed:
+        out.append(("Z",))
+    return out
+
+
+HOLE_GUARD_MAX = 40          # shapes with more parts than this (dot fields, confetti in one path) are left alone
+
+
+def guard_holes(shape):
+    """THE HOLE RULE: a filled shape never loses its holes, and looks the same in the preview and in the vector files.
+    Every multi-part filled shape gets a fixed winding: parts that stand on their own (or sit on an island inside a
+    hole) turn one way, parts that sit inside another part (the holes in A, B, D, O, P, Q, R, 0, 4, 6, 8, 9, @, %, &,
+    in rings and badges) turn the other way. Under the nonzero fill rule used by EPS, SVG, PDF and the previews that
+    keeps every hole open and lets overlapping parts add up instead of cancelling. Shapes using the even-odd rule are
+    already right and are not touched. Very busy shapes (dot fields, confetti in one path) just get all their parts
+    turned the same way, so they always fill solid."""
+    p = shape.path
+    if sum(1 for c in p.cmds if c[0] == "M") < 2:
+        return
+    cs = _contours(p)
+    polys = [pts for _, pts in cs]
+    areas = [_area(pts) if len(pts) > 2 else 0.0 for pts in polys]
+    many = len(cs) > HOLE_GUARD_MAX
+    boxes = None if many else [(min(x for x, _ in q), min(y for _, y in q), max(x for x, _ in q), max(y for _, y in q)) if q else
+                               (0, 0, 0, 0) for q in polys]
+    changed = False
+    out = []
+    for i, (sp, pts) in enumerate(cs):
+        if len(pts) < 3 or areas[i] == 0:
+            out += sp
+            continue
+        depth = 0
+        if not many:
+            bx = boxes[i]
+            step = max(1, len(pts) // 8)
+            depth = sum(1 for j in range(len(cs)) if j != i and len(polys[j]) > 2 and abs(areas[j]) > abs(areas[i])
+                        and boxes[j][0] <= bx[0] and boxes[j][1] <= bx[1] and boxes[j][2] >= bx[2] and boxes[j][3] >= bx[3]
+                        and all(_inside(x, y, polys[j]) for x, y in pts[::step]))
+        want_pos = depth % 2 == 0
+        if (areas[i] > 0) != want_pos:
+            out += _reverse_sub(sp)
+            changed = True
+        else:
+            out += sp
+    if changed:
+        shape.path = Path(out)
 
 
 # ---------------------------------------------------------------- geometry

@@ -15,6 +15,16 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.95.1 (the hole rule)
+- **Letters never get their holes filled in again.** The JPG previews were filling each part of a shape on its own,
+  so the holes in A, B, D, O, P, Q, R, 0, 4, 6, 8, 9, @, % and & (and in rings and badges) came out solid even though
+  the EPS was right. Now there's one rule everywhere: every filled shape with more than one part gets a fixed
+  winding (outer parts one way, holes the other), and the previews, EPS, SVG and PDF all fill the same way. It's
+  applied when each shape is drawn and again to the finished design, so no style can get around it.
+- `tests/test_text_holes.py` draws every letter and digit in every font, including with the fill rule lost and
+  every outline turned the same way, and fails if any hole fills in. Checked against all 617 styles: no other
+  changes.
+
 ## New in 1.95.0
 - **Fixes from your ratings (sports):** low-poly rays now draw a real basketball (curved seams, bigger) or a volleyball;
   varsity patches fill the whole page around one big chenille letter (number, year, pennant and shield patches, stitching);
