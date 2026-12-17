@@ -953,3 +953,16 @@ FX_CAT["Tech news"]["market_board"] = _SCREEN_FX["market_board"]
 for _k in ("market_board", "sector_screen", "index_screen", "fintech_scene"):
     FX_CAT.setdefault("Finance & business", {})[_k] = _SCREEN_FX[_k]
 FX_CAT.setdefault("Modern abstract backgrounds", {})["tint_shapes"] = _SCREEN_FX["tint_shapes"]
+
+
+# neon fintech scenes: hexagon globe, isometric bank, isometric phone
+_NEON_FX = {
+    "hex_globe": [(twinkle, ["Land"], dict(share=0.08, amount=0.5, sharp=6, period=2.0)), (twinkle, ["Icons", "Nodes"], dict(share=0.3, amount=0.5, period=2.5)),
+                  (pulses, ["Links"], dict(share=0.6, period=2.5, size=1.3))],
+    "iso_bank": [(glow, ["Pins", "Glow"], dict(amount=0.35, period=2.0)), (twinkle, ["Paths"], dict(share=0.15, amount=0.6, period=1.5)),
+                 (bob, ["Card"], dict(amp=0.01, period=3.5))],
+    "iso_phone": [(glow, ["Rings", "Glow"], dict(amount=0.35, period=2.0)), (bob, ["Holo"], dict(amp=0.01, period=3.5)),
+                  (twinkle, ["Paths", "Sparks"], dict(share=0.15, amount=0.6, period=1.5))],
+}
+FX_CAT.setdefault("Tech news", {}).update(_NEON_FX)
+FX_CAT.setdefault("Finance & business", {}).update(_NEON_FX)

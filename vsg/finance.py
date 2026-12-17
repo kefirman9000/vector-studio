@@ -389,3 +389,6 @@ from . import news as _news_f  # noqa: E402  angled market screens and the finte
 for _k in ("market_board", "sector_screen", "index_screen", "fintech_scene"):
     STYLES[_k] = _news_f._n3.STYLES[_k]
     GENERATORS[_k] = _news_f._n3.GENERATORS[_k]
+for _k in ("hex_globe", "iso_bank", "iso_phone"):
+    STYLES[_k] = _news_f._n4.STYLES[_k]
+    GENERATORS[_k] = _news_f._n4.GENERATORS[_k]

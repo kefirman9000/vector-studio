@@ -1448,3 +1448,7 @@ GENERATORS.update(_n2.GENERATORS)
 from . import news3 as _n3    # noqa: E402  angled market screens, fintech scene, minimal tint shapes
 STYLES.update(_n3.STYLES)
 GENERATORS.update(_n3.GENERATORS)
+
+from . import news4 as _n4    # noqa: E402  neon fintech scenes: hexagon globe, isometric bank, isometric phone
+STYLES.update(_n4.STYLES)
+GENERATORS.update(_n4.GENERATORS)
