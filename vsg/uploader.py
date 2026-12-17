@@ -331,7 +331,7 @@ class SFTPConn:
             raise RuntimeError("SFTP (Adobe Stock, Vecteezy) needs paramiko: pip install paramiko")
         import socket
         sock = socket.create_connection((site["host"], site["port"]), timeout=timeout)
-        self.t = paramiko.Transport(sock)
+        self.t = paramiko.Transport(sock, default_window_size=32 * 1024 * 1024)
         self.t.banner_timeout = timeout
         self.t.auth_timeout = timeout
         self.t.connect(username=site["username"], password=site["password"])
@@ -407,15 +407,35 @@ def load_history():
         return {}
 
 
-def _record(site, sha, path):
+_hist_pending = {}                # {site: {sha: entry}} sent but not written to upload_history.json yet
+_hist_flushed = [0.0]
+
+
+def _record(site, sha, path, flush=False):
+    """Remember a sent file. The history is written every few seconds and at the end of a run, not after every
+    file: rewriting a big upload_history.json for each of thousands of files slowed uploads down."""
     with _hist_lock:
+        if site and sha:
+            _hist_pending.setdefault(site, {})[sha] = {"date": datetime.now().strftime("%Y-%m-%d"), "file": path}
+        if not _hist_pending or (not flush and time.time() - _hist_flushed[0] < 5):
+            return
         h = load_history()
-        h.setdefault(site, {})[sha] = {"date": datetime.now().strftime("%Y-%m-%d"), "file": path}
+        for st, got in _hist_pending.items():
+            h.setdefault(st, {}).update(got)
         os.makedirs(config_dir(), exist_ok=True)
         tmp = _p("upload_history.json") + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(h, fh)
         os.replace(tmp, _p("upload_history.json"))
+        _hist_pending.clear()
+        _hist_flushed[0] = time.time()
+
+
+def flush_history():
+    try:
+        _record(None, None, None, flush=True)
+    except OSError:
+        pass
 
 
 def package_files(folder, site):
@@ -586,142 +606,261 @@ class Uploader:
                 w.writerow([datetime.now().isoformat(timespec="seconds"), site["label"], path, os.path.getsize(path),
                             "yes" if encrypted else "no", sha])
 
-    def _wait_intake(self, site, names, longest=2700, every=15):
-        """Dreamstime: wait until it has taken the uploaded JPGs in (they leave the FTP folder for Unfinished), so
-        each vector in additional/ finds its JPG. Returns False if stopped. After `longest` seconds it carries on."""
+    def _add_bytes(self, site, n):
+        with self.lock:
+            self.progress[site]["bytes"] += n
+
+    def _send_many(self, site, st, paths):
+        """Send paths over up to st.conns connections at once. Returns False if the run was stopped or gave up."""
+        q = list(paths)
+        qlock = threading.Lock()
+        n = max(1, min(st.conns, len(q)))
+        workers = [threading.Thread(target=self._worker, args=(site, st, q, qlock, i), daemon=True,
+                                    name=f"upload-{site['name']}-{i}") for i in range(n)]
+        with st.lock:
+            st.live = n
+        for w in workers:
+            w.start()
+        for w in workers:
+            w.join()
+        return not st.abort
+
+    def _worker(self, site, st, q, qlock, idx):
+        name = site["name"]
+        box = [None]                     # this worker's own connection, kept open between files
+        try:
+            while not st.abort:
+                while self.paused and not self.stop_requested:
+                    self._set(name, state="paused", current="")
+                    time.sleep(0.2)
+                if self.stop_requested:
+                    st.abort = "stopped"
+                    return
+                with qlock:
+                    if not q:
+                        return
+                    path = q.pop(0)
+                res = self._send_one(site, st, path, box, idx)
+                if res == "fewer":       # the server turned an extra connection away: hand the file back, stop here
+                    with qlock:
+                        q.insert(0, path)
+                    with st.lock:
+                        st.conns = max(1, st.conns - 1)
+                        if not st.told_fewer:
+                            st.told_fewer = True
+                            self._note(name, f"{site['label']} turned away an extra connection, so fewer files go at once.")
+                    return
+        finally:
+            with st.lock:
+                st.live -= 1
+            if box[0]:
+                box[0].close()
+
+    def _send_one(self, site, st, path, box, idx):
+        """One file, up to 3 tries. Returns "ok", "skipped", "failed", "fewer" or "stopped"."""
+        name = site["name"]
+        remote = remote_name(path, name)
+        sha = file_sha256(path)
+        attempt, last = 0, ""
+
+        def hang_up():
+            if box[0]:
+                box[0].close()
+            box[0] = None
+        while attempt < 3:
+            counted = [0]
+            started = connecting = False
+            try:
+                self._check()
+                if box[0] is None:
+                    connecting = True
+                    if not st.connected:
+                        self._set(name, state="connecting")
+                    box[0] = connect(site, encrypted_only=self.encrypted_only)
+                    listing = set(box[0].listdir())
+                    connecting = False
+                    with st.lock:
+                        st.on_server |= listing
+                        st.connected = True
+                    self._set(name, encrypted=box[0].encrypted)
+                with st.lock:
+                    there = remote in st.on_server
+                if there:
+                    self._note(name, f"{remote} is already on the server, so it wasn't sent again or overwritten.")
+                    with self.lock:
+                        self.progress[name]["skipped"] += 1
+                    if "/" not in remote:
+                        with st.lock:
+                            st.mains.add(remote)
+                    return "skipped"
+                self._set(name, state="uploading", current=remote)
+
+                def prog(n, _n=name):
+                    with self.lock:
+                        self.progress[_n]["bytes"] += n
+                    counted[0] += n
+                    self._check()
+                started = True
+                box[0].put(path, remote, prog)
+                with st.lock:
+                    st.on_server.add(remote)
+                    st.fails = 0
+                    if "/" not in remote:
+                        st.mains.add(remote)
+                _record(name, sha, path)
+                self._receipt(site, path, sha, box[0].encrypted)
+                with self.lock:
+                    self.progress[name]["done"] += 1
+                    self.progress[name]["extra_done" if "/" in remote else "main_done"] += 1
+                return "ok"
+            except Interrupted:
+                self._add_bytes(name, -counted[0])
+                hang_up()
+                if started:
+                    self._set(name, state="tidying up", current=remote)
+                    if self._remove_partial(site, remote):
+                        self._note(name, f"{remote}: interrupted part-way; the half-sent file was removed.")
+                if self.stop_requested:
+                    st.abort = "stopped"
+                    return "stopped"
+                while self.paused and not self.stop_requested:
+                    self._set(name, state="paused", current="")
+                    time.sleep(0.2)
+                continue
+            except Exception as e:
+                self._add_bytes(name, -counted[0])
+                hang_up()
+                last = str(e) or e.__class__.__name__
+                low = last.lower()
+                if connecting and _too_many(last):
+                    with st.lock:
+                        others = st.live > 1
+                    if others:                   # another connection is sending: let it carry on alone
+                        return "fewer"
+                    attempt += 1
+                    time.sleep(3 * attempt)
+                    continue
+                if "530" in last or "login" in low or "auth" in low or "paramiko" in low or "encrypted connection" in low:
+                    if not st.abort:
+                        st.abort = "login"
+                        self._set(name, state="error", current="")
+                        self._err(name, f"Couldn't connect: {last}")
+                    return "failed"
+                if started:
+                    self._remove_partial(site, remote)
+                attempt += 1
+                time.sleep(min(2 * attempt, 4))
+        self._err(name, f"{remote}: {last}")
+        with st.lock:
+            st.fails += 1
+            give_up = st.fails >= 5 and not st.abort
+            if give_up:
+                st.abort = "failures"
+        if give_up:
+            self._set(name, state="error", current="")
+            self._err(name, "Stopped after 5 failures in a row.")
+        return "failed"
+
+    def _send_extras(self, site, st, extras, longest=2700, every=10):
+        """Dreamstime: each vector goes into additional/ as soon as Dreamstime has taken its JPG in (the JPG leaves
+        the FTP folder for Unfinished), so the vectors go up while Dreamstime is still taking the rest in, instead of
+        after it has taken in every JPG. After `longest` seconds the rest go anyway. Returns False if stopped."""
         name = site["name"]
         start = time.monotonic()
-        self._set(name, state="taking in", phase="intake", current="", intake_left=len(names))
-        while True:
-            while self.paused and not self.stop_requested:
-                time.sleep(0.2)
+        pending = list(extras)
+        told = give_all = False
+
+        def jpg_of(p):
+            return os.path.splitext(os.path.basename(remote_name(p, name)))[0] + ".jpg"
+        while pending:
             if self.stop_requested:
                 return False
-            try:
-                c = connect(site, timeout=60, encrypted_only=self.encrypted_only)
-                try:
-                    left = len(names & set(c.listdir()))
-                finally:
-                    c.close()
-                self._set(name, intake_left=left)
-                if left == 0:
-                    self._note(name, "Dreamstime has taken all the JPGs in; now the vector files.")
-                    return True
-            except Exception as e:
-                self._note(name, f"couldn't look at the FTP folder ({e}); trying again")
-            if time.monotonic() - start >= longest:
-                self._note(name, "Dreamstime is still taking JPGs in after 45 minutes; sending the vector files anyway.")
-                return True
+            while self.paused and not self.stop_requested:
+                self._set(name, state="paused", current="")
+                time.sleep(0.2)
+            with st.lock:
+                mains = set(st.mains)
+            waiting_for = {jpg_of(p) for p in pending} & mains
+            left = set()
+            if waiting_for and not give_all:
+                if time.monotonic() - start >= longest:
+                    self._note(name, "Dreamstime is still taking JPGs in after 45 minutes; sending the vector files anyway.")
+                    give_all = True
+                else:
+                    try:
+                        c = connect(site, timeout=60, encrypted_only=self.encrypted_only)
+                        try:
+                            listing = set(c.listdir())
+                        finally:
+                            c.close()
+                        left = waiting_for & listing
+                        self._set(name, intake_left=len(mains & listing))
+                    except Exception as e:
+                        self._note(name, f"couldn't look at the FTP folder ({e}); trying again")
+                        left = waiting_for
+            if not left and not told and mains:
+                told = True
+                self._set(name, intake_left=0)
+                self._note(name, "Dreamstime has taken all the JPGs in.")
+            ready = [p for p in pending if jpg_of(p) not in left]
+            if ready:
+                done = set(ready)
+                pending = [p for p in pending if p not in done]
+                self._set(name, phase="extra", state="uploading")
+                if not self._send_many(site, st, ready):
+                    return False
+                continue                 # more JPGs will have been taken in meanwhile: look again straight away
+            self._set(name, phase="intake", state="taking in", current="")
             for _ in range(every * 5):
                 if self.stop_requested:
                     return False
                 time.sleep(0.2)
+        return True
 
     def _run_site(self, site):
         name = site["name"]
-        conn, on_server, fails, last = None, set(), 0, ""
+        st = _SiteRun(CONNECTIONS.get(name, CONNECTIONS["*"]))
+        order = self._todo[name]
         two_step = bool(SITES.get(name, {}).get("additional_dir"))
-        mains_here, waited = set(), False
-
-        def hang_up():
-            nonlocal conn
-            if conn:
-                conn.close()
-            conn = None
-        for path in self._todo[name]:
-            while self.paused and not self.stop_requested:
-                self._set(name, state="paused", current="")
-                time.sleep(0.2)
-            if self.stop_requested:
-                hang_up()
-                self._set(name, state="stopped", current="")
-                return
-            remote = remote_name(path, name)
-            if two_step and "/" in remote and not waited:
-                waited = True
-                if mains_here:
-                    hang_up()
-                    if not self._wait_intake(site, set(mains_here)):
-                        self._set(name, state="stopped", current="")
-                        return
+        mains = [p for p in order if not two_step or "/" not in remote_name(p, name)]
+        extras = [p for p in order if two_step and "/" in remote_name(p, name)]
+        try:
+            ok = self._send_many(site, st, mains)
+            if ok and extras:
                 self._set(name, phase="extra")
-            sha = file_sha256(path)
-            ok = skipped = False
-            attempt = 0
-            while attempt < 3:
-                start_bytes = self.progress[name]["bytes"]
-                started = False
-                try:
-                    self._check()
-                    if conn is None:
-                        self._set(name, state="connecting")
-                        conn = connect(site, encrypted_only=self.encrypted_only)
-                        on_server = set(conn.listdir())
-                        self._set(name, encrypted=conn.encrypted)
-                    if remote in on_server:
-                        self._note(name, f"{remote} is already on the server, so it wasn't sent again or overwritten.")
-                        skipped = True
-                        break
-                    self._set(name, state="uploading", current=remote)
+                ok = self._send_extras(site, st, extras)
+        finally:
+            flush_history()
+        if self.stop_requested or st.abort == "stopped":
+            self._set(name, state="stopped", current="")
+        elif st.abort:
+            self._set(name, state="error", current="")
+        else:
+            self._set(name, state="finished with errors" if self.progress[name]["errors"] else "finished", current="")
 
-                    def prog(n, _n=name):
-                        with self.lock:
-                            self.progress[_n]["bytes"] += n
-                        self._check()
-                    started = True
-                    conn.put(path, remote, prog)
-                    on_server.add(remote)
-                    ok = True
-                    break
-                except Interrupted:
-                    self._set(name, bytes=start_bytes)
-                    hang_up()
-                    if started:
-                        self._set(name, state="tidying up", current=remote)
-                        if self._remove_partial(site, remote):
-                            self._note(name, f"{remote}: interrupted part-way; the half-sent file was removed.")
-                    if self.stop_requested:
-                        self._set(name, state="stopped", current="")
-                        return
-                    while self.paused and not self.stop_requested:
-                        self._set(name, state="paused", current="")
-                        time.sleep(0.2)
-                    continue
-                except Exception as e:
-                    self._set(name, bytes=start_bytes)
-                    hang_up()
-                    last = str(e) or e.__class__.__name__
-                    low = last.lower()
-                    if "530" in last or "login" in low or "auth" in low or "paramiko" in low or "encrypted connection" in low:
-                        self._set(name, state="error", current="")
-                        self._err(name, f"Couldn't connect: {last}")
-                        return
-                    if started:
-                        self._remove_partial(site, remote)
-                    attempt += 1
-                    time.sleep(min(2 * attempt, 4))
-            if (ok or skipped) and two_step and "/" not in remote:
-                mains_here.add(remote)
-            if ok:
-                fails = 0
-                _record(name, sha, path)
-                self._receipt(site, path, sha, conn.encrypted if conn else False)
-                with self.lock:
-                    self.progress[name]["done"] += 1
-                    self.progress[name]["extra_done" if "/" in remote else "main_done"] += 1
-            elif skipped:
-                with self.lock:
-                    self.progress[name]["skipped"] += 1
-            else:
-                fails += 1
-                self._err(name, f"{remote}: {last}")
-                if fails >= 5:
-                    self._set(name, state="error", current="")
-                    self._err(name, "Stopped after 5 failures in a row.")
-                    hang_up()
-                    return
-        hang_up()
-        self._set(name, state="finished with errors" if self.progress[name]["errors"] else "finished", current="")
+
+CONNECTIONS = {"*": 3}            # files sent at once to each site (fewer, by itself, if a server turns connections away)
+_TOO_MANY = ("421", "too many", "maximum number", "max connections", "connection limit", "max_per_ip", "max-per-ip")
+
+
+def _too_many(msg):
+    low = msg.lower()
+    return any(t in low for t in _TOO_MANY)
+
+
+class _SiteRun:
+    """What the connections sending to one site share."""
+
+    def __init__(self, conns):
+        self.conns = max(1, int(conns))
+        self.lock = threading.Lock()
+        self.on_server = set()
+        self.mains = set()            # Dreamstime JPGs sent (or already there) in this run
+        self.fails = 0
+        self.abort = None             # "stopped", "login" or "failures"
+        self.connected = False
+        self.told_fewer = False
+        self.live = 0                 # sending connections still at work
 
 
 # ---------- batches, per-design files, CSVs after an upload ----------------------------------------------------

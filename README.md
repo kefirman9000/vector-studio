@@ -15,6 +15,17 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.92.0
+
+- **Faster uploads, to every site.** Three files now go up at once over separate connections instead of one at a
+  time. If a site turns the extra connections away, Vector Studio uses fewer by itself and says so.
+- **Dreamstime runs finish much sooner.** Each vector file now goes into "additional" as soon as Dreamstime has
+  taken in its JPG, while Dreamstime is still taking in the rest. Before, every vector waited until Dreamstime
+  had taken in every JPG. In a test with 30 designs over a link with Dreamstime-like lag, a run took 16 seconds
+  instead of 50.
+- The upload history is saved every few seconds instead of being rewritten after every file, which slowed big
+  batches down. SFTP uploads (Adobe Stock, Vecteezy) use a bigger transfer window.
+
 ## New in 1.91.0
 
 - **Isometric stadium** (Sports & fitness): a two-tier stadium bowl packed with a colourful crowd, aisles, a concourse with tunnel entrances, stairs down the outside wall, a ring of real national flags on poles, and a soccer pitch, American football field or athletics track with players.
