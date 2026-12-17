@@ -1,5 +1,5 @@
 {
-"build": "531e7487d0",
+"build": "42a6c89b44",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "b11fa86d58",
@@ -18,7 +18,7 @@
 "vsg/botan.py": "4558d795b5",
 "vsg/botanical.py": "e23ada5a66",
 "vsg/brand.py": "06511c7ad1",
-"vsg/bridge.py": "f6e785790c",
+"vsg/bridge.py": "2eb8babd89",
 "vsg/calendars.py": "b697fee05f",
 "vsg/cards.py": "3592b3ecc9",
 "vsg/compliance.py": "ad99016a64",
@@ -148,7 +148,7 @@
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "24db5fa9ec",
-"vsg/version.py": "fc24351304",
+"vsg/version.py": "7b27ac2936",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
