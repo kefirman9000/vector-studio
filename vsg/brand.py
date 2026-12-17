@@ -68,25 +68,26 @@ class Pen:
 
     def arc_text(self, s, cx, cy, r, h, col, stroke=1.5, mid=-math.pi / 2, bottom=False, max_span=None):
         """Letters placed along a circle of radius r (r = middle of the letters). Top text reads clockwise,
-        bottom text reads left to right along the bottom."""
+        bottom text reads left to right along the bottom. Each letter is spaced by its real width in the font that
+        draws it, and keeps its fill rule (so the holes in B, R, A, D, O stay open)."""
         s = s.upper()
-        u = h / 6.0
-        gap = (stroke + 0.9) * u
-        advs = [L.glyph(c, stroke)[0] * u + stroke * u for c in s]
+        glyphs = [L.text(c, 0, 0, h, None, col, stroke) for c in s]      # (shapes, width, cap) per letter, at 0,0
+        fonted = F.last() is not None
+        gap = h * 0.14 if fonted else (stroke + 0.9) * h / 6.0
+        advs = [g[1] for g in glyphs]
         total = sum(advs) + gap * (len(s) - 1)
         span = total / r
         if max_span and span > max_span:                 # shrink the letters to fit the arc
-            k = max_span / span
-            return self.arc_text(s, cx, cy, r, h * k, col, stroke, mid, bottom)
+            return self.arc_text(s, cx, cy, r, h * max_span / span, col, stroke, mid, bottom)
         a = mid + (span / 2 if bottom else -span / 2)
-        for c, adv in zip(s, advs):
+        for (shapes, adv, _), c in zip(glyphs, s):
             step = (adv + gap) / r
             ac = a + (-1 if bottom else 1) * (adv / 2) / r
-            shapes, _, _ = L.text(c, 0, 0, h, None, col, stroke)
             rot = ac - math.pi / 2 if bottom else ac + math.pi / 2
             px, py = cx + r * math.cos(ac), cy + r * math.sin(ac)
             for sh in shapes:
-                self.add(Shape(sh.path.rotate(rot, 0, 0).translate(px, py), sh.fill, sh.stroke, sh.width, sh.cap, sh.join))
+                self.add(Shape(sh.path.rotate(rot, 0, 0).translate(px, py), sh.fill, sh.stroke, sh.width, sh.cap, sh.join,
+                               sh.evenodd))
             a += (-1 if bottom else 1) * step
 
 

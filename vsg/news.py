@@ -630,7 +630,7 @@ def _finish_person(doc, acc, layer, style, ink, bg, L, u):
         t = 1.0 * u
         for sh in acc:
             if sh.fill:
-                doc.add(layer, Shape(sh.path, fill=sh.fill, stroke=ink, width=t))
+                doc.add(layer, Shape(sh.path, fill=sh.fill, stroke=ink, width=t, evenodd=sh.evenodd))
             elif sh.stroke:
                 doc.add(layer, Shape(sh.path, stroke=ink, width=sh.width + 2 * t, cap="round"))
                 doc.add(layer, Shape(sh.path, stroke=sh.stroke, width=sh.width, cap="round"))

@@ -1157,7 +1157,7 @@ def zebra(rng, W, H, pal):
                 seg_b.append(pb)
         flush()
     if rng.random() < 0.5:     # vertical stripes
-        tile = [Shape(sh.path.map(lambda x, y: (y, x)), fill=sh.fill) for sh in tile]
+        tile = [Shape(sh.path.map(lambda x, y: (y, x)), fill=sh.fill, evenodd=sh.evenodd) for sh in tile]
     doc = Doc(W, H, bg)
     _repeat(doc, "Stripes", _wrap(tile, T), T, rx, ry)
     return doc, _info("zebra", "Zebra Stripes", ["zebra print", "zebra stripes", "animal print", "wavy stripes"],

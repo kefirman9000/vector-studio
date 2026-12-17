@@ -612,7 +612,7 @@ def draw(doc, layer, items, cx, cy, size, look, cols, lw_unit=1.0):
         halo = []
         for sh in shapes:
             w = 9.0 * s + (sh.width or 0)
-            halo.append(Shape(sh.path, fill="#FFFFFF", stroke="#FFFFFF", width=w * 2, join="round", cap="round"))
+            halo.append(Shape(sh.path, fill="#FFFFFF", stroke="#FFFFFF", width=w * 2, join="round", cap="round", evenodd=sh.evenodd))
         sh_col = mix(doc.background or "#FFFFFF", "#000000", 0.18)
         shadow = [Shape(h.path.translate(size * 0.012, size * 0.018), fill=sh_col, stroke=sh_col, width=h.width, join="round", cap="round")
                   for h in halo]
