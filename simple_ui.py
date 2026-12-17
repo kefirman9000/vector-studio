@@ -346,6 +346,32 @@ class SimpleMode:
                 self.bind(k, lambda e, fn=fn: None if isinstance(e.widget, (tk.Entry, ttk.Entry, ttk.Combobox, tk.Text, ttk.Spinbox)) else fn())
             else:
                 self.unbind(k)
+        if on:
+            self._simple_keys_win_over_buttons()
+
+    def _simple_keys_win_over_buttons(self):
+        """A button, checkbox or radio button that was clicked keeps keyboard focus, and Tk then lets Space (and Enter)
+        press it as well: Space made a new design AND flipped the checkbox (video preview on, off, on...). In Simple
+        mode those widgets don't take focus, and Space / Enter go only to 'new design' / 'keep'."""
+        tag = "VSSimpleKeys"
+        self.bind_class(tag, "<space>", lambda e: (self._simple_next(), "break")[1])
+        self.bind_class(tag, "<Return>", lambda e: (self._simple_keep(), "break")[1])
+        self.bind_class(tag, "<ButtonRelease-1>", lambda e: self.after_idle(self.focus_set), add="+")
+        kinds = (ttk.Button, ttk.Checkbutton, ttk.Radiobutton, tk.Button, tk.Checkbutton, tk.Radiobutton)
+        todo = [getattr(self, "simple_frame", None)]
+        while todo:
+            w = todo.pop()
+            if w is None:
+                continue
+            todo.extend(w.winfo_children())
+            if isinstance(w, kinds):
+                try:
+                    w.configure(takefocus=0)
+                except tk.TclError:
+                    pass
+                tags = w.bindtags()
+                if tag not in tags:
+                    w.bindtags((tag,) + tuple(tags))
 
     def _simple_on(self):
         return self.pages.current is getattr(self, "tab_create", None)
