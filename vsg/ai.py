@@ -4,7 +4,7 @@ import math
 
 from . import anim as _A
 
-from .core import Doc, Shape, polygon, rect, rounded_rect, circle, smooth_open, smooth_closed, shade, mix, luminance
+from .core import Doc, Shape, Path, polygon, rect, rounded_rect, circle, ellipse, smooth_open, smooth_closed, shade, mix, luminance
 from .params import S, cells, count, spacing, var, blocked, get
 from .tech import _dark_bg, _bright, circuit_shapes
 
@@ -134,6 +134,8 @@ def neural(rng, W, H, pal):
     lw = min(W, H) * 0.0016
     r = min(W, H) * S(0.022)
     live = _A.t() is not None
+    if not live:                                       # stills: the glowing look
+        return _neural_glow(rng, W, H, doc, nodes, bg, c1, c2, lw, r)
     nl = len(nodes)
     front = (_A.frac(_A.per_loop(3.0)) * (nl + 1.2) - 0.6) if live else None   # videos: a wave of signals runs through the layers
 
@@ -166,6 +168,74 @@ def neural(rng, W, H, pal):
             doc.add("Neurons", Shape(circle(x, y, r), fill=c2 if on else bg, stroke=c1, width=lw * 2.2))
     return doc, _info("neural", "Neural Network Diagram", ["neural network", "nodes", "layers", "deep learning", "connections"],
                       ["data science", "algorithm", "big data", "computing", "technology", "model"], [c1, c2], bg)
+
+
+def _neural_glow(rng, W, H, doc, nodes, bg, c1, c2, lw, r):
+    """The network with curved, colour-graded connections, a few strong paths lit up, glowing neurons, a soft glow
+    and drifting particles behind. Columns sometimes bow into arcs."""
+    m = min(W, H)
+    nl = len(nodes)
+    if luminance(bg) < 0.3 and rng.random() < 0.6:     # vivid signal colours on dark backgrounds
+        c1, c2 = rng.choice([("#00E5FF", "#D500F9"), ("#00B0FF", "#00E676"), ("#7C4DFF", "#FF4081"), ("#18FFFF", "#FFD740"),
+                             ("#40C4FF", "#7C4DFF")])
+    bow = rng.choice([0.0, 0.0, 0.06, -0.06])
+    if bow:                                            # bow the columns: middle nodes pushed sideways
+        nodes = [[(x + bow * W * math.sin(math.pi * (k + 0.5) / len(col)) * (1 - abs(li / (nl - 1) * 2 - 1)), y)
+                  for k, (x, y) in enumerate(col)] for li, col in enumerate(nodes)]
+    cx, cy = W / 2, H / 2
+    for k in range(9, 0, -1):
+        doc.add("Glow", Shape(ellipse(cx, cy, W * 0.06 * k, H * 0.07 * k), fill=mix(bg, c1, 0.012 * (10 - k))))
+    for _ in range(160):
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        doc.add("Particles", Shape(circle(x, y, m * rng.uniform(0.0007, 0.0028)), fill=mix(rng.choice([c1, c2]), bg, rng.uniform(0.3, 0.75))))
+    # a few strong paths from input to output
+    paths = []
+    for _ in range(rng.randint(2, 4)):
+        paths.append([rng.randrange(len(col)) for col in nodes])
+    strong = set()
+    for pth in paths:
+        for li in range(nl - 1):
+            strong.add((li, pth[li], pth[li + 1]))
+    lit_nodes = {(li, pth[li]) for pth in paths for li in range(nl)}
+
+    def link(p, q, col, w):
+        dx = (q[0] - p[0]) * 0.5
+        return Shape(Path().M(*p).C(p[0] + dx, p[1], q[0] - dx, q[1], *q), stroke=col, width=w, cap="round")
+    faint, bright = [], []
+    for li, (a, b) in enumerate(zip(nodes, nodes[1:])):
+        cl = mix(c1, c2, li / max(1, nl - 2))
+        for i, p in enumerate(a):
+            for j, q in enumerate(b):
+                if (li, i, j) in strong:
+                    bright.append((p, q, cl))
+                elif rng.random() < 0.85:
+                    faint.append(link(p, q, mix(cl, bg, rng.uniform(0.62, 0.85)), lw * rng.uniform(0.7, 1.3)))
+    for sh in faint:
+        doc.add("Weights", sh)
+    for p, q, cl in bright:                            # lit paths glow
+        doc.add("Signal", link(p, q, mix(cl, bg, 0.7), lw * 7))
+        doc.add("Signal", link(p, q, mix(cl, bg, 0.35), lw * 3.5))
+        doc.add("Signal", link(p, q, mix(cl, "#FFFFFF", 0.35), lw * 1.6))
+        t = rng.uniform(0.25, 0.75)                    # a pulse on the way
+        x_ = (1 - t) ** 3 * p[0] + 3 * (1 - t) ** 2 * t * (p[0] + (q[0] - p[0]) * 0.5) + 3 * (1 - t) * t * t * (q[0] - (q[0] - p[0]) * 0.5) + t ** 3 * q[0]
+        y_ = (1 - t) ** 3 * p[1] + 3 * (1 - t) ** 2 * t * p[1] + 3 * (1 - t) * t * t * q[1] + t ** 3 * q[1]
+        doc.add("Signal", Shape(circle(x_, y_, lw * 5), fill=mix(cl, bg, 0.5)))
+        doc.add("Signal", Shape(circle(x_, y_, lw * 2.6), fill="#FFFFFF"))
+    for li, col in enumerate(nodes):
+        cl = mix(c1, c2, li / max(1, nl - 1))
+        for k, (x, y) in enumerate(col):
+            on = (li, k) in lit_nodes
+            for g in range(3, 0, -1):
+                doc.add("Glow", Shape(circle(x, y, r * (1 + 0.35 * g) * (1.25 if on else 1)), fill=mix(bg, cl, (0.14 if on else 0.07) * (4 - g))))
+            doc.add("Neurons", Shape(circle(x, y, r), fill=mix(bg, cl, 0.25) if not on else mix(cl, "#FFFFFF", 0.15),
+                                     stroke=mix(cl, "#FFFFFF", 0.2), width=lw * 2.2))
+            if on:
+                doc.add("Neurons", Shape(circle(x, y, r * 0.42), fill="#FFFFFF"))
+            else:
+                doc.add("Neurons", Shape(circle(x, y, r * 0.3), fill=mix(cl, bg, 0.3)))
+    return doc, _info("neural", "Glowing Neural Network", ["neural network", "nodes", "layers", "deep learning", "connections"],
+                      ["data science", "algorithm", "big data", "computing", "technology", "model", "machine learning", "ai"],
+                      [c1, c2], bg)
 
 
 def chip(rng, W, H, pal):

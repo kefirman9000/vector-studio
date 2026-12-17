@@ -339,7 +339,7 @@ def _bg(pen, W, H, sch, rng):
     top = mix(bg, "#FFFFFF", 0.4) if luminance(bg) > 0.4 else mix(bg, sch["a"], 0.25)
     n = 30
     for k in range(n):
-        pen(rect(0, H * k / n, W, H / n + 1), fill=mix(top, bg, k / n))
+        pen(rect(0, H * k / n, W, H - H * k / n), fill=mix(top, bg, k / n))
 
 
 def icons_3d(rng, W, H, pal):

@@ -263,7 +263,7 @@ def vaporwave(rng, W, H, pal):
     n = 40
     for k in range(n):                                     # sky gradient bands
         y0 = hz * k / n
-        pen(rect(0, y0, W, hz / n + 1), fill=mix(top, bot, (k / n) ** 1.6))
+        pen(rect(0, y0, W, hz - y0 + 1), fill=mix(top, bot, (k / n) ** 1.6))
     for _ in range(90):
         x, y = rng.uniform(0, W), rng.uniform(0, hz * 0.6)
         pen(circle(x, y, s * rng.uniform(0.0008, 0.0025)), fill="#FFFFFF")

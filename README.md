@@ -15,6 +15,18 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.96.0 (fixes from your ratings, part 1)
+- **Rangoli:** dense layered rings (scalloped colour bands, two-tone petals, chalk dots, a lotus centre), six real
+  colour sets that the palette no longer turns green and blue, a marigold garland, oil lamps with glowing flames, and
+  three layouts (centre, corners, three in a row).
+- **Atom:** glowing orbits with electron trails, a bigger nucleus, a faint hexagon grid, drifting particles, a neon
+  look, and the atom sometimes off to one side to leave copy space.
+- **Neural network:** curved, colour-graded connections with a few lit signal paths and pulses, glowing neurons,
+  vivid colours on dark backgrounds, and columns that sometimes bow.
+- **Hot air balloons and beach** (Travel & summer) are the flat scenes again most of the time; the isometric balloons
+  fly lower so the scene fills the frame.
+- **No more stripes in sky gradients:** gradient bands overlap, so previews don't show thin lines between them.
+
 ## New in 1.95.1 (the hole rule)
 - **Letters never get their holes filled in again.** The JPG previews were filling each part of a shape on its own,
   so the holes in A, B, D, O, P, Q, R, 0, 4, 6, 8, 9, @, % and & (and in rings and badges) came out solid even though

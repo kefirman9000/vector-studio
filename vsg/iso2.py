@@ -30,7 +30,7 @@ def _sky(doc, W, H, light, rng, stars=True):
     top, bot, _, _, sunc, ang, body = LIGHTS[light]
     n = 60
     for i in range(n):
-        doc.add("Sky", Shape(rect(0, H * i / n, W, H / n + 1), fill=mix(top, bot, i / (n - 1))))
+        doc.add("Sky", Shape(rect(0, H * i / n, W, H - H * i / n), fill=mix(top, bot, i / (n - 1))))
     s = min(W, H)
     x, y = W * rng.uniform(0.12, 0.88), H * rng.uniform(0.1, 0.3)
     if body == "sun":
@@ -666,11 +666,11 @@ def balloons(rng, W, H, pal, style="iso_balloons"):
     if acc:
         cols_sets.append(acc[:3])
         cols_sets.append([acc[0], "#FFFFFF"])
-    n = rng.randint(4, 7)
-    for k in range(n):
+    n = rng.randint(5, 8)
+    for k in range(n):                        # kept low over the land, so the whole scene fills the frame
         u, v = rng.uniform(1, nu - 1), rng.uniform(1, nv - 1)
-        z = rng.uniform(3.0, 7.5)
-        size = rng.uniform(0.9, 1.5) * (1.15 if z > 6 else 1.0)
+        z = rng.uniform(2.2, 4.6)
+        size = rng.uniform(0.9, 1.4) * (1.1 if z > 4 else 1.0)
         _balloon(sc, u, v, z, size, rng.choice(cols_sets), light, rng)
     sc.render(doc, box, fill=0.95)
     _tint(doc, light)
@@ -723,7 +723,7 @@ def reef(rng, W, H, pal, style="iso_reef"):
     else:                                          # a plain backdrop from the palette, light to lighter
         b0 = bg if luminance(bg) > 0.5 else mix(bg, "#FFFFFF", 0.7)
         for i in range(60):
-            doc.add("Sky", Shape(rect(0, H * i / 60, W, H / 60 + 1), fill=mix(shade(b0, -0.08), mix(b0, "#FFFFFF", 0.5), i / 59)))
+            doc.add("Sky", Shape(rect(0, H * i / 60, W, H - H * i / 60), fill=mix(shade(b0, -0.08), mix(b0, "#FFFFFF", 0.5), i / 59)))
     sc = Scene()
     nu, nv, dz = 8.0, 8.0, 5.0
     sea = rng.choice(["#1E88E5", "#0288D1", "#00838F", "#1565C0", "#00ACC1"])

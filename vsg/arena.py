@@ -365,7 +365,7 @@ def sport_spotlight(rng, W, H, pal):
     hz = H * rng.uniform(0.52, 0.6)                              # horizon
     for i in range(30):                                          # sky: brighter toward the horizon
         y = hz * i / 30
-        pen(rect(0, y, W, hz / 30 + 1), fill=mix(deep, mid, (i / 30) ** 1.4))
+        pen(rect(0, y, W, hz - y + 1), fill=mix(deep, mid, (i / 30) ** 1.4))
     for k in range(8):                                           # a soft glow above the field
         f = (8 - k) / 8
         pen(ellipse(W / 2, hz, W * 0.6 * f, H * 0.18 * f), fill=mix(mid, glow, 0.08 + 0.05 * (1 - f) * 4))

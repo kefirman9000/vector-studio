@@ -57,7 +57,7 @@ def _bands(pen, x, y, w, h, c0, c1, n=48, vertical=True):
     for i in range(n):
         t = i / (n - 1)
         if vertical:
-            pen(rect(x, y + h * i / n, w, h / n + 1), fill=mix(c0, c1, t))
+            pen(rect(x, y + h * i / n, w, h - h * i / n), fill=mix(c0, c1, t))
         else:
             pen(rect(x + w * i / n, y, w / n + 1, h), fill=mix(c0, c1, t))
 

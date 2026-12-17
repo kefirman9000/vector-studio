@@ -269,8 +269,10 @@ GENERATORS = {"doodles": doodles, "beach": beach, "balloons": balloons}
 
 from . import iso as _iso      # noqa: E402  (loads iso2 through iso, avoiding a circular import)
 _i2 = _iso._i2
-GENERATORS["beach"] = lambda rng, W, H, pal: _i2.beach(rng, W, H, pal, "beach")
-GENERATORS["balloons"] = lambda rng, W, H, pal: _i2.balloons(rng, W, H, pal, "balloons")
+_flat_beach, _flat_balloons = beach, balloons      # the flat scenes most of the time, the isometric ones now and then
+GENERATORS["beach"] = lambda rng, W, H, pal: (_flat_beach(rng, W, H, pal) if rng.random() < 0.65 else _i2.beach(rng, W, H, pal, "beach"))
+GENERATORS["balloons"] = lambda rng, W, H, pal: (_flat_balloons(rng, W, H, pal) if rng.random() < 0.65
+                                                 else _i2.balloons(rng, W, H, pal, "balloons"))
 
 
 from . import iso as _iso3      # noqa: E402  isometric scenes for this category

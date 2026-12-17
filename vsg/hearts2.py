@@ -65,7 +65,7 @@ def heart_art(rng, W, H, pal):
         L = size * 1.6
         for i in range(n):
             a0 = -L / 2 + L * i / n
-            band = polygon([(-L, a0), (L, a0), (L, a0 + L / n + 1), (-L, a0 + L / n + 1)]).rotate(ang, 0, 0).translate(cx, cy)
+            band = polygon([(-L, a0), (L, a0), (L, a0 + L / n * 1.6), (-L, a0 + L / n * 1.6)]).rotate(ang, 0, 0).translate(cx, cy)
             tmp.append(Shape(band, fill=cols[i % len(cols)]))
         _cut(doc, "Heart", tmp, hp)
         what = "Rainbow Striped Heart"

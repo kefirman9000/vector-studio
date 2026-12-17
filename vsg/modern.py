@@ -30,7 +30,7 @@ def _grad(rng, pal):
 
 def _vgrad(pen, x, y, w, h, c0, c1, n=40):
     for k in range(n):
-        pen(rect(x, y + h * k / n, w, h / n + 1), fill=mix(c0, c1, k / (n - 1)))
+        pen(rect(x, y + h * k / n, w, h - h * k / n), fill=mix(c0, c1, k / (n - 1)))
 
 
 def _info(style, subj, full, shorts, desc, cols, bg, extra, must):

@@ -130,37 +130,65 @@ def periodic_table(rng, W, H, pal):
 
 
 def atom(rng, W, H, pal):
-    dark = rng.random() < 0.7
+    dark = rng.random() < 0.75
     bg = _dark_bg(pal) if dark else pal.bg
     c1, c2 = _bright(pal, bg, 2)
     doc = Doc(W, H, bg)
     s = min(W, H)
-    look = rng.choice(["classic", "classic", "shells", "pattern"])
-    def one(cx, cy, R, k=3, tilt=0.0):
-        lw = R * 0.02
+    look = rng.choice(["classic", "classic", "shells", "pattern", "neon"])
+
+    def glow_stroke(path, col, w):
+        """An orbit line that glows: a wide faint stroke, a middle one and a thin bright core."""
+        doc.add("Atom", Shape(path, stroke=mix(col, bg, 0.82), width=w * 5))
+        doc.add("Atom", Shape(path, stroke=mix(col, bg, 0.55), width=w * 2.4))
+        doc.add("Atom", Shape(path, stroke=mix(col, "#FFFFFF", 0.25 if dark else 0.0), width=w))
+
+    def electron(x, y, r, col):
+        for g in range(3, 0, -1):
+            doc.add("Atom", Shape(circle(x, y, r * (1 + g * 0.22)), fill=mix(col, bg, 0.25 + g * 0.18)))
+        doc.add("Atom", Shape(circle(x, y, r), fill=col))
+        doc.add("Atom", Shape(circle(x - r * 0.3, y - r * 0.3, r * 0.35), fill=mix(col, "#FFFFFF", 0.6)))
+
+    def one(cx, cy, R, k=3, tilt=0.0, fancy=True):
+        lw = R * (0.012 if fancy else 0.02)
         if look == "shells":
             for i in range(1, 4):
-                doc.add("Atom", Shape(circle(cx, cy, R * i / 3), stroke=mix(c1, bg, 0.35), width=lw))
+                p = circle(cx, cy, R * i / 3)
+                if fancy:
+                    glow_stroke(p, c1, lw)
+                else:
+                    doc.add("Atom", Shape(p, stroke=mix(c1, bg, 0.35), width=lw))
                 for j in range(i * 2 + 1):
                     a = j / (i * 2 + 1) * math.tau + tilt + (math.tau * _A.per_loop(3.0 * i) * _A.t() / (i * 2 + 1) if _A.t() is not None else 0.0)
-                    doc.add("Atom", Shape(circle(cx + R * i / 3 * math.cos(a), cy + R * i / 3 * math.sin(a), R * 0.05), fill=c2))
+                    electron(cx + R * i / 3 * math.cos(a), cy + R * i / 3 * math.sin(a), R * 0.035, c2)
         else:
             for i in range(k):
                 rot = tilt + math.pi * i / k
-                doc.add("Atom", Shape(ellipse(cx, cy, R, R * 0.36, rot=rot), stroke=mix(c1, bg, 0.2), width=lw))
+                p = ellipse(cx, cy, R, R * 0.36, rot=rot)
+                if fancy:
+                    glow_stroke(p, c1, lw)
+                else:
+                    doc.add("Atom", Shape(p, stroke=mix(c1, bg, 0.2), width=lw))
                 a = rng.uniform(0, math.tau)
                 if _A.t() is not None:                # videos: each electron goes round its orbit
                     a += math.tau * _A.per_loop(2.2 + i * 0.9) * _A.t()
-                ex, ey = R * math.cos(a), R * 0.36 * math.sin(a)
-                x, y = cx + ex * math.cos(rot) - ey * math.sin(rot), cy + ex * math.sin(rot) + ey * math.cos(rot)
-                doc.add("Atom", Shape(circle(x, y, R * 0.07), fill=mix(c2, bg, 0.6)))
-                doc.add("Atom", Shape(circle(x, y, R * 0.045), fill=c2))
-        nr = R * 0.18
-        for j in range(9):                        # nucleus of protons and neutrons
-            a, d = j * 2.4, nr * 0.55 * math.sqrt(j / 9)
+
+                def at(a_, rot=rot):
+                    ex, ey = R * math.cos(a_), R * 0.36 * math.sin(a_)
+                    return cx + ex * math.cos(rot) - ey * math.sin(rot), cy + ex * math.sin(rot) + ey * math.cos(rot)
+                if fancy:                             # a fading trail behind each electron
+                    for j in range(12):
+                        a0, a1 = a - 0.06 * (j + 1), a - 0.06 * j
+                        doc.add("Atom", Shape(Path().M(*at(a0)).L(*at(a1)), stroke=mix(c2, bg, 0.3 + j * 0.055), width=R * 0.03 * (1 - j / 14)))
+                electron(*at(a), R * (0.055 if fancy else 0.045), c2)
+        nr = R * (0.27 if fancy else 0.2)
+        n = 19 if fancy else 9
+        for j in range(n):                        # nucleus of protons and neutrons
+            a, d = j * 2.4, nr * 0.62 * math.sqrt(j / n)
             col = c1 if j % 2 else shade(c2, -0.1)
-            doc.add("Atom", Shape(circle(cx + d * math.cos(a), cy + d * math.sin(a), nr * 0.42), fill=col))
-            doc.add("Atom", Shape(circle(cx + d * math.cos(a) - nr * 0.1, cy + d * math.sin(a) - nr * 0.1, nr * 0.14), fill=mix(col, "#FFFFFF", 0.5)))
+            doc.add("Atom", Shape(circle(cx + d * math.cos(a), cy + d * math.sin(a), nr * 0.34), fill=shade(col, -0.15)))
+            doc.add("Atom", Shape(circle(cx + d * math.cos(a) - nr * 0.03, cy + d * math.sin(a) - nr * 0.03, nr * 0.3), fill=col))
+            doc.add("Atom", Shape(circle(cx + d * math.cos(a) - nr * 0.1, cy + d * math.sin(a) - nr * 0.1, nr * 0.1), fill=mix(col, "#FFFFFF", 0.55)))
     if look == "pattern":
         step = s * 0.2
         y = step * 0.5
@@ -168,18 +196,44 @@ def atom(rng, W, H, pal):
         while y < H + step:
             x = step * (0.5 if r % 2 == 0 else 1.0)
             while x < W + step:
-                one(x, y, step * 0.36, rng.choice([2, 3]), rng.uniform(0, 3))
+                one(x, y, step * 0.36, rng.choice([2, 3]), rng.uniform(0, 3), fancy=False)
                 x += step
             y += step * 0.86
             r += 1
         subject = "Atom Pattern"
     else:
-        for k in range(6, 0, -1):
-            doc.add("Glow", Shape(circle(W / 2, H / 2, s * 0.06 * k), fill=mix(c1, bg, 0.92 + k * 0.01)))
-        one(W / 2, H / 2, s * 0.38, rng.choice([3, 3, 4]), rng.uniform(0, 1))
-        subject = "Atom Model" if look == "classic" else "Bohr Atom Model with Electron Shells"
+        if W > H * 1.3 and rng.random() < 0.5:
+            cx = W * rng.choice([0.66, 0.34])
+        else:
+            cx = W / 2
+        cy, R = H / 2, s * 0.4
+        if rng.random() < 0.6:                    # a faint hexagon grid behind
+            hs = s * 0.06
+            from .core import regular_polygon
+            for j in range(int(H / (hs * 1.5)) + 2):
+                for i in range(int(W / (hs * 1.732)) + 2):
+                    x = i * hs * 1.732 + (hs * 0.866 if j % 2 else 0)
+                    y = j * hs * 1.5
+                    d = math.hypot(x - cx, y - cy) / (s * 0.9)
+                    if d < 1.3:
+                        doc.add("Grid", Shape(regular_polygon(x, y, hs * 0.95, 6, rot=math.pi / 6),
+                                              stroke=mix(c1, bg, 0.82 + 0.15 * min(1, d)), width=s * 0.0012))
+        for k in range(10, 0, -1):                # a wide soft glow
+            doc.add("Glow", Shape(circle(cx, cy, s * 0.06 * k), fill=mix(c1, bg, 0.9 + k * 0.009)))
+        for _ in range(140):                      # drifting particles
+            x, y = rng.uniform(0, W), rng.uniform(0, H)
+            doc.add("Particles", Shape(circle(x, y, s * rng.uniform(0.0008, 0.0035)), fill=mix(rng.choice([c1, c2, "#FFFFFF"]), bg,
+                                                                                               rng.uniform(0.2, 0.7))))
+        if look == "neon":
+            c1, c2 = rng.choice([("#00E5FF", "#FF4081"), ("#76FF03", "#00E5FF"), ("#E040FB", "#FFEA00")])
+            k = 4
+        else:
+            k = rng.choice([3, 3, 4])
+        one(cx, cy, R, k, rng.uniform(0, 1))
+        subject = {"classic": "Glowing Atom Model", "shells": "Bohr Atom Model with Electron Shells",
+                   "neon": "Neon Atom Model"}[look]
     return doc, _info("atom", subject, ["atom", "electrons", "nucleus", "orbits", "atomic model"],
-                      ["physics", "chemistry", "nuclear", "quantum", "molecule", "energy", "technology"], [c1, c2], bg)
+                      ["physics", "chemistry", "nuclear", "quantum", "molecule", "energy", "technology", "science", "particles"], [c1, c2], bg)
 
 
 PLANETS = [("Mercury", "#B0A89B", 0.25), ("Venus", "#E6C07B", 0.42), ("Earth", "#4D96FF", 0.45), ("Mars", "#E0663F", 0.32),

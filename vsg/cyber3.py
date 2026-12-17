@@ -309,7 +309,7 @@ def password_screen(rng, W, H, pal):
     w, h = 2000.0, 1300.0
     ui = Doc(int(w), int(h), bg0)
     for k in range(30):
-        ui.add("Screen", Shape(rect(0, h * k / 30, w, h / 30 + 1), fill=mix(bg1, bg0, k / 29)))
+        ui.add("Screen", Shape(rect(0, h * k / 30, w, h - h * k / 30), fill=mix(bg1, bg0, k / 29)))
     for k in range(4):                                         # soft folds of light across the screen
         y0 = h * rng.uniform(0, 1)
         ui.add("Screen", Shape(polygon([(0, y0), (w, y0 - h * 0.3), (w, y0 - h * 0.3 + h * 0.12), (0, y0 + h * 0.12)]),
