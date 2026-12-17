@@ -829,8 +829,8 @@ def lowpoly_rays(rng, W, H, pal):
         doc.add("Shards", Shape(polygon([(ox, oy), far0, far1]), fill=c))
         mid = (ox + math.cos((a0 + a1) / 2) * R * rng.uniform(0.2, 0.5), oy + math.sin((a0 + a1) / 2) * R * rng.uniform(0.2, 0.5))
         doc.add("Shards", Shape(polygon([(ox, oy), far0, mid]), fill=shade(c, rng.choice([-0.12, 0.1]))))
-    bx, by, br = W * rng.uniform(0.35, 0.6), H * rng.uniform(0.35, 0.55), s * 0.2   # a faceted ball
-    kind = "basket"
+    bx, by, br = W * rng.uniform(0.42, 0.58), H * rng.uniform(0.42, 0.55), s * 0.3   # a faceted ball
+    kind = rng.choice(["basket", "basket", "volley"])
     base = {"basket": "#F07A1A", "soccer": "#F4F4F4", "volley": "#F6E7B0"}[kind]
     ring = [(bx + math.cos(t) * br, by + math.sin(t) * br) for t in [math.tau * i / 12 for i in range(12)]]
     inner = [(bx + math.cos(t + 0.26) * br * 0.55, by + math.sin(t + 0.26) * br * 0.55) for t in [math.tau * i / 6 for i in range(6)]]
@@ -846,9 +846,14 @@ def lowpoly_rays(rng, W, H, pal):
         light = 0.5 + 0.5 * math.cos(math.tau * i / 6 + 2.3)
         doc.add("Ball", Shape(polygon([(bx, by), inner[i], inner[(i + 1) % 6]]), fill=mix(base, mix(base, "#FFFFFF", 0.4), light)))
     seam = "#3A1A0A" if kind == "basket" else "#222222" if kind == "soccer" else "#2E5DB8"
-    if kind == "basket":
+    if kind == "basket":                                          # the real seams: a cross and two curved side seams
+        lw = s * 0.009
         for p_ in ([(bx - br, by), (bx + br, by)], [(bx, by - br), (bx, by + br)]):
-            doc.add("Ball", Shape(polygon(p_, closed=False), stroke=seam, width=s * 0.006))
+            doc.add("Ball", Shape(polygon(p_, closed=False), stroke=seam, width=lw))
+        for sx in (-1, 1):
+            doc.add("Ball", Shape(smooth_open([(bx + sx * br * 0.62, by - br * 0.78), (bx + sx * br * 0.38, by), (bx + sx * br * 0.62, by + br * 0.78)]),
+                                  stroke=seam, width=lw))
+        doc.add("Ball", Shape(circle(bx, by, br), stroke=seam, width=lw))
     elif kind == "soccer":
         doc.add("Ball", Shape(polygon([inner[i] for i in range(0, 6, 1)][:5]), fill=seam))
     else:

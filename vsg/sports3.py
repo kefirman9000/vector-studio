@@ -932,20 +932,29 @@ def field_closeup(rng, W, H, pal):
                 pen(rect(i * step, 0, step, H), fill=shade(turf, -0.06))
         lw = m * 0.012
         n0 = rng.choice([10, 20, 30, 40])
+        side_y = H * 0.86                                         # the sideline along the bottom, the bench area beyond it
+        if kind == "yard_numbers":
+            pen(rect(0, side_y, W, H - side_y), fill=shade(turf, -0.18))
+            pen(rect(0, side_y - lw * 1.5, W, lw * 3), fill="#FFFFFF")
         for i in range(int(W / step) + 2):
             x = i * step
-            pen(rect(x - lw / 2, 0, lw, H), fill="#FFFFFF")
+            pen(rect(x - lw / 2, 0, lw, side_y if kind == "yard_numbers" else H), fill="#FFFFFF")
             if kind == "yard_numbers":
-                for k in range(1, 5):                              # the one-yard ticks
+                for k in range(1, 5):                              # one-yard ticks along the sideline and the hash marks
                     xx = x + step * k / 5
-                    pen(rect(xx - lw * 0.3, H * 0.02, lw * 0.6, H * 0.06), fill="#FFFFFF")
-                    pen(rect(xx - lw * 0.3, H * 0.92, lw * 0.6, H * 0.06), fill="#FFFFFF")
-                    pen(rect(xx - lw * 0.3, H * 0.47, lw * 0.6, H * 0.06), fill="#FFFFFF")
+                    pen(rect(xx - lw * 0.3, side_y - H * 0.07, lw * 0.6, H * 0.055), fill="#FFFFFF")
+                    pen(rect(xx - lw * 0.3, H * 0.06, lw * 0.6, H * 0.05), fill="#FFFFFF")
         if kind == "yard_numbers":
             x = step * (1 if W / step > 2.5 else 0.5)
             num = n0
-            pen.text(str(num), x, H * 0.7, H * 0.28, "#FFFFFF", step * 0.95, 2.0, role="heading")
-            pen(polygon([(x - step * 0.62, H * 0.7), (x - step * 0.52, H * 0.66), (x - step * 0.52, H * 0.74)]), fill="#FFFFFF")
+            ny = side_y - H * 0.27
+            pen.text(str(num), x, ny, H * 0.24, "#FFFFFF", step * 0.95, 2.0, role="heading")
+            pen(polygon([(x - step * 0.62, ny), (x - step * 0.52, ny - H * 0.035), (x - step * 0.52, ny + H * 0.035)]), fill="#FFFFFF")
+            if rng.random() < 0.65:                               # a football resting on the turf
+                bx, by, br = x + step * rng.choice([1.2, 1.6, 2.2]), H * 0.3, m * 0.09
+                bx = min(bx, W - br * 1.6)
+                pen(ellipse(bx + br * 0.15, by + br * 0.62, br * 1.3, br * 0.22), fill=shade(turf, -0.25))
+                SP.football(doc, bx, by, br, rng.uniform(-0.5, 0.5))
             words = ["yard line", f"{num} yard line", "yard numbers"]
             subj = f"American Football Field Close Up with the {num} Yard Line, Turf Stripes and Yard Numbers"
         else:

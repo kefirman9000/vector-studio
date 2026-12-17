@@ -15,6 +15,11 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.95.0
+- **Fixes from your ratings (sports):** low-poly rays now draw a real basketball (curved seams, bigger) or a volleyball;
+  varsity patches fill the whole page around one big chenille letter (number, year, pennant and shield patches, stitching);
+  the football field close-up has a real sideline, hash marks in the right place, and sometimes a football on the turf.
+
 ## New in 1.94.0
 - **Real region maps:** an actual country or US state from Natural Earth (public domain) with its neighbours, sea,
   state borders, real rivers and lakes, and its real cities in their true places. Looks: city names, pins on the main

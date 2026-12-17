@@ -515,44 +515,104 @@ def varsity_patches(rng, W, H, pal):
     doc = Doc(W, H, wool)
     for _ in range(600):                                           # wool speckle
         doc.add("Wool", Shape(circle(rng.uniform(0, W), rng.uniform(0, H), s * 0.0016), fill=mix(wool, "#FFFFFF", rng.uniform(0.04, 0.1))))
-    letters = rng.sample(list("ABCDEHKMRSTVW"), 2) + [str(rng.randint(1, 99))]
-    spots = [(W * 0.2, H * 0.32), (W * 0.42, H * 0.62), (W * 0.78, H * 0.3)]
-    rng.shuffle(spots)
-    for (txt, (x, y)) in zip(letters, spots):                     # chenille letters: felt fill, cream border, felt outer edge
-        cap = s * (0.32 if len(txt) == 1 else 0.24)
-        sh, w_, _, _ = fonts.text("oswald", txt, x, y, cap, None, felt, keep_case=True)
-        for g in sh:
-            doc.add("Letters", Shape(g.path, fill=trim, stroke=trim, width=cap * 0.22, join="round"))
-        for g in sh:
-            doc.add("Letters", Shape(g.path, fill=cream, stroke=cream, width=cap * 0.13, join="round"))
-        for g in sh:
-            doc.add("Letters", Shape(g.path, fill=felt))
-    patches = rng.sample(["star", "basketball", "baseball", "football", "lightning", "soccer"], 3)
-    pspots = [(W * 0.15, H * 0.75), (W * 0.62, H * 0.18), (W * 0.88, H * 0.72)]
-    for kind, (x, y) in zip(patches, pspots):                      # round felt patches with stitched rings
-        r = s * 0.12
-        doc.add("Patches", Shape(circle(x, y, r), fill=trim))
-        doc.add("Patches", Shape(circle(x, y, r * 0.88), fill=cream))
-        _stitch_ring(doc, x, y, r * 0.8, trim, s * 0.004)
-        if kind == "star":
-            doc.add("Patches", Shape(star(x, y, r * 0.55, r * 0.23, 5), fill=felt))
-        elif kind == "lightning":
-            doc.add("Patches", Shape(polygon([(x + r * 0.1, y - r * 0.6), (x - r * 0.35, y + r * 0.05), (x - r * 0.02, y + r * 0.05), (x - r * 0.15, y + r * 0.6),
-                                              (x + r * 0.35, y - r * 0.1), (x + r * 0.03, y - r * 0.1)]), fill=felt))
-        else:
-            from . import sports
-            fn = {"basketball": sports.basketball, "baseball": sports.baseball, "football": sports.football, "soccer": sports.soccer}[kind]
-            fn(doc, x, y, r * 0.55, rng.uniform(-0.3, 0.3))
-    taken = [(x, y, s * 0.22) for (x, y) in spots] + [(x, y, s * 0.17) for (x, y) in pspots]
-    for _ in range(rng.randint(3, 5)):                             # small felt stars in the gaps
-        for _try in range(40):
-            x, y = rng.uniform(0.05, 0.95) * W, rng.uniform(0.05, 0.95) * H
-            if all(math.hypot(x - a, y - b) > r for a, b, r in taken):
-                break
-        else:
-            continue
-        taken.append((x, y, s * 0.06))
-        doc.add("Patches", Shape(star(x, y, s * 0.035, s * 0.015, 5), fill=cream))
+    def chenille(txt, x, y, cap, ang=0.0):
+        """Chenille letters: felt fill, a cream border and a trim-coloured outer edge."""
+        sh, _w, _, _ = fonts.text("oswald", txt, x, y, cap, None, felt, keep_case=True)
+        for col, wk in ((trim, 0.22), (cream, 0.13), (None, 0)):
+            for g in sh:
+                path = g.path.rotate(ang, x, y) if ang else g.path
+                doc.add("Letters", Shape(path, fill=col or felt, stroke=col, width=cap * wk, join="round") if col else
+                        Shape(path, fill=felt))
+
+    def stitched_poly(pts, fill, edge, inset_pts=None):
+        doc.add("Patches", Shape(polygon(pts), fill=edge))
+        doc.add("Patches", Shape(polygon(inset_pts), fill=fill))
+        ip = inset_pts + inset_pts[:1]
+        for i in range(len(ip) - 1):                               # dashed stitching just inside the edge
+            (x0, y0), (x1, y1) = ip[i], ip[i + 1]
+            L = math.hypot(x1 - x0, y1 - y0)
+            n = max(2, int(L / (s * 0.018)))
+            for j in range(n):
+                t0, t1 = j / n + 0.15 / n, (j + 0.6) / n
+                cx_, cy_ = sum(p[0] for p in inset_pts) / len(inset_pts), sum(p[1] for p in inset_pts) / len(inset_pts)
+                f = 0.9
+                doc.add("Patches", Shape(polygon([(cx_ + (x0 + (x1 - x0) * t0 - cx_) * f, cy_ + (y0 + (y1 - y0) * t0 - cy_) * f),
+                                                  (cx_ + (x0 + (x1 - x0) * t1 - cx_) * f, cy_ + (y0 + (y1 - y0) * t1 - cy_) * f)], closed=False),
+                                         stroke=edge, width=s * 0.004, cap="round"))
+
+    def rot(pts, x, y, a):
+        ca, sa = math.cos(a), math.sin(a)
+        return [(x + (px - x) * ca - (py - y) * sa, y + (px - x) * sa + (py - y) * ca) for px, py in pts]
+    # one big monogram letter in the middle, then a ring of patches packed round it
+    big = rng.choice(list("ABCDEHKMRSTVW"))
+    cx, cy = W / 2, H / 2
+    chenille(big, cx, cy + s * 0.02, s * 0.5, rng.uniform(-0.08, 0.08))
+    words = rng.sample(["VARSITY", "CHAMPS", "MVP", "TEAM", "GO TEAM", "SPIRIT", "LEAGUE", "WIN"], 2)
+    year = str(rng.choice(range(1950, 2027)))
+    kinds = ["number", "pennant", "pennant2", "year", "star", "lightning", "basketball", "baseball", "football", "soccer", "shield"]
+    rng.shuffle(kinds)
+    cols_n = 7 if W > H * 1.3 else 5
+    rows_n = 4 if W > H * 1.3 else 6
+    cw, ch = W / cols_n, H / rows_n
+    r0 = min(cw, ch) * 0.4
+    bw_, bh_ = s * 0.17 + r0, s * 0.28 + r0 * 0.6           # keep the patches clear of the big letter
+    cells = [(i, j) for i in range(cols_n) for j in range(rows_n)
+             if not (abs(cw * (i + 0.5) - cx) < bw_ and abs(ch * (j + 0.5) - cy) < bh_)]
+    for (i, j), kind in zip(cells, kinds * 2):
+        x = cw * (i + 0.5) + rng.uniform(-0.08, 0.08) * cw
+        y = ch * (j + 0.5) + rng.uniform(-0.08, 0.08) * ch
+        a = rng.uniform(-0.25, 0.25)
+        r = r0 * rng.uniform(0.9, 1.1)
+        if kind == "number":
+            outer = rot([(x - r * 0.8, y - r), (x + r * 0.8, y - r), (x + r * 0.8, y + r), (x - r * 0.8, y + r)], x, y, a)
+            inner = rot([(x - r * 0.7, y - r * 0.9), (x + r * 0.7, y - r * 0.9), (x + r * 0.7, y + r * 0.9), (x - r * 0.7, y + r * 0.9)], x, y, a)
+            stitched_poly(outer, cream, trim, inner)
+            sh, _w, _, _ = fonts.text("oswald", str(rng.randint(1, 99)), x, y, r * 1.1, r * 1.3, felt, keep_case=True)
+            for g in sh:
+                doc.add("Patches", Shape(g.path.rotate(a, x, y), fill=felt))
+        elif kind in ("pennant", "pennant2"):
+            w_ = r * 2.4
+            outer = rot([(x - w_ / 2, y - r * 0.55), (x + w_ / 2, y), (x - w_ / 2, y + r * 0.55)], x, y, a)
+            inner = rot([(x - w_ / 2 + r * 0.08, y - r * 0.45), (x + w_ / 2 - r * 0.25, y), (x - w_ / 2 + r * 0.08, y + r * 0.45)], x, y, a)
+            stitched_poly(outer, felt, cream, inner)
+            doc.add("Patches", Shape(polygon(rot([(x - w_ / 2 - r * 0.12, y - r * 0.6), (x - w_ / 2, y - r * 0.6), (x - w_ / 2, y + r * 0.6),
+                                                  (x - w_ / 2 - r * 0.12, y + r * 0.6)], x, y, a)), fill=trim))
+            word = words[0 if kind == "pennant" else 1]
+            sh, _w, _, _ = fonts.text("oswald", word, x - w_ * 0.12, y, r * 0.26, w_ * 0.5, cream, keep_case=True)
+            for g in sh:
+                doc.add("Patches", Shape(g.path.rotate(a, x, y), fill=cream))
+        elif kind == "year":
+            doc.add("Patches", Shape(ellipse(x, y, r * 1.2, r * 0.75, a), fill=trim))
+            doc.add("Patches", Shape(ellipse(x, y, r * 1.08, r * 0.64, a), fill=felt))
+            sh, _w, _, _ = fonts.text("oswald", year, x, y, r * 0.55, r * 1.7, cream, keep_case=True)
+            for g in sh:
+                doc.add("Patches", Shape(g.path.rotate(a, x, y), fill=cream))
+        elif kind == "shield":
+            pts = [(x - r * 0.8, y - r * 0.9), (x + r * 0.8, y - r * 0.9), (x + r * 0.8, y + r * 0.1), (x, y + r), (x - r * 0.8, y + r * 0.1)]
+            inn = [(x + (px - x) * 0.86, y + (py - y) * 0.86) for px, py in pts]
+            stitched_poly(rot(pts, x, y, a), felt, trim, rot(inn, x, y, a))
+            sh, _w, _, _ = fonts.text("oswald", big, x, y - r * 0.05, r * 0.9, None, cream, keep_case=True)
+            for g in sh:
+                doc.add("Patches", Shape(g.path.rotate(a, x, y), fill=cream))
+        else:                                                      # round felt patches with stitched rings
+            doc.add("Patches", Shape(circle(x, y, r), fill=trim))
+            doc.add("Patches", Shape(circle(x, y, r * 0.88), fill=cream))
+            _stitch_ring(doc, x, y, r * 0.8, trim, s * 0.004)
+            if kind == "star":
+                doc.add("Patches", Shape(star(x, y, r * 0.55, r * 0.23, 5, rot=-math.pi / 2 + a), fill=felt))
+            elif kind == "lightning":
+                doc.add("Patches", Shape(polygon(rot([(x + r * 0.1, y - r * 0.6), (x - r * 0.35, y + r * 0.05), (x - r * 0.02, y + r * 0.05),
+                                                      (x - r * 0.15, y + r * 0.6), (x + r * 0.35, y - r * 0.1), (x + r * 0.03, y - r * 0.1)], x, y, a)),
+                                         fill=felt))
+            elif kind == "megaphone":
+                doc.add("Patches", Shape(polygon(rot([(x - r * 0.5, y - r * 0.15), (x + r * 0.45, y - r * 0.5), (x + r * 0.45, y + r * 0.5),
+                                                      (x - r * 0.5, y + r * 0.15)], x, y, a)), fill=felt))
+                doc.add("Patches", Shape(polygon(rot([(x - r * 0.62, y - r * 0.15), (x - r * 0.5, y - r * 0.15), (x - r * 0.5, y + r * 0.15),
+                                                      (x - r * 0.62, y + r * 0.15)], x, y, a)), fill=trim))
+            else:
+                from . import sports
+                fn = {"basketball": sports.basketball, "baseball": sports.baseball, "football": sports.football, "soccer": sports.soccer}[kind]
+                fn(doc, x, y, r * 0.58, rng.uniform(-0.3, 0.3))
     return doc, _info_sport("varsity_patches", "Varsity Chenille Letter Patches and Sport Ball Patches on Wool",
                             ["chenille letters", "felt patches", "stitched patches", "stars", "sport balls"],
                             ["varsity", "college", "letterman", "chenille", "patches", "retro", "athletic", "school spirit", "team", "vintage"],
