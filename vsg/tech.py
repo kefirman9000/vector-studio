@@ -535,7 +535,8 @@ for _k, _v in {"glow_circuits": "Circuit line bundles on a gradient", "swirl_arc
                "dot_torus": "Particle torus tunnel", "glow_globe": "Glowing globe with circuit lines",
                "dot_sphere": "Particle sphere with orbit ring", "dot_wave": "Flowing particle wave",
                "dot_vortex": "Particle vortex / spiral galaxy",
-               "iso_pillars": "Isometric glowing pillars"}.items():
+               "iso_pillars": "Isometric glowing pillars",
+               "iso_growth": "Isometric glowing growth pillars with coins and a leader"}.items():
     STYLES[_k] = _v
     GENERATORS[_k] = _lazy_t5(_k)
 

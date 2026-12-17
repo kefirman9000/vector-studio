@@ -728,6 +728,53 @@ def iso_pillars(rng, W, H, pal):
                       "futuristic"], [c], bg0)
 
 
+def iso_growth(rng, W, H, pal):
+    """Isometric glowing pillars rising like a bar chart, coin stacks and chips on their tops, and a person with a flag
+    standing on the tallest one: business growth in the glowing pillars look."""
+    from .iso import Scene, _frame
+    bg0 = rng.choice(["#041B33", "#05203A", "#071A3D", "#0A1640", "#0B132B"])
+    c = rng.choice(["#1BA3D6", "#1E88E5", "#26C6DA", "#5C6BC0", "#14B8A6", "#0EA5E9", "#7C3AED"])
+    gold = "#F5B82E"
+    doc, box = _frame(W, H, bg0)
+    _radial(doc, W, H, W * 0.6, H * 0.35, mix(bg0, c, 0.35), shade(bg0, -0.25), sq=0.8)
+    sc = Scene()
+    n = rng.choice([5, 6, 7])
+    rows = rng.choice([1, 2])
+    tops = []
+    for r_ in range(rows):
+        for i in range(n):
+            h = 0.3 + (1.9 * i) * (1 - 0.3 * r_) + rng.uniform(-0.1, 0.1)    # rises faster than the view drops: reads as growth
+            u, v = i * 2.15, r_ * 2.6
+            w = 1.8
+            it = sc.box(u, v, -3.0, w, w, 3.0 + h, c, "Pillars", top=mix(c, "#FFFFFF", 0.3), left=shade(c, -0.12), right=shade(c, -0.38))
+            for k in range(8):                                 # light falling off down the faces
+                z0, z1 = h - 0.12 * (k + 1), h - 0.12 * k
+                sc.on_left(it, v + w, u, z0, u + w, z1, mix(shade(c, -0.12), "#FFFFFF", 0.22 * (1 - k / 8)), "Pillars")
+                sc.on_right(it, u + w, v, z0, v + w, z1, mix(shade(c, -0.38), "#FFFFFF", 0.18 * (1 - k / 8)), "Pillars")
+            tops.append((u, v, w, h, it, i, r_))
+    skins = ["#F1C27D", "#C68642", "#8D5524", "#FFDBAC", "#E0AC69"]
+    best = max(tops, key=lambda t: t[3])
+    for (u, v, w, h, it, i, r_) in tops:
+        m = w * 0.18
+        if (u, v) == best[:2]:                                 # the winner: a person with a flag
+            _person(sc, u + w * 0.45, v + w * 0.55, h, rng.choice(["#0F172A", "#E2E8F0", shade(c, -0.5)]), rng.choice(skins))
+            sc.box(u + w * 0.75, v + w * 0.3, h, 0.06, 0.06, 1.6, "#CFD8DC", "Objects")
+            sc.box(u + w * 0.78, v + w * 0.3, h + 1.15, 0.04, 0.7, 0.42, gold, "Objects", top=gold, left=shade(gold, -0.1),
+                   right=shade(gold, -0.25))
+        elif r_ == 0 and i % 2 == 0:                           # coin stacks
+            for q in range(int(2 + i)):
+                sc.box(u + w * 0.3, v + w * 0.3, h + q * 0.14, w * 0.4, w * 0.4, 0.12, gold, "Objects", top=mix(gold, "#FFFFFF", 0.25),
+                       left=shade(gold, -0.15), right=shade(gold, -0.3))
+        else:
+            sc.on_top(it, h + 0.001, u + m, v + m, u + w - m, v + w - m, mix(c, "#FFFFFF", 0.7), "Pillars")
+            sc.on_top(it, h + 0.002, u + m * 1.7, v + m * 1.7, u + w - m * 1.7, v + w - m * 1.7, "#FFFFFF", "Pillars")
+    sc.render(doc, box, fill=1.1)
+    return doc, _info("iso_growth", "Isometric Business Growth Concept with Glowing Pillars, Coins and a Leader with a Flag",
+                      ["isometric pillars", "growth chart", "coins", "leader with flag", "glow"],
+                      ["business growth", "success", "finance", "investment", "profit", "leadership", "goal", "technology", "futuristic"],
+                      [c, gold], bg0)
+
+
 STYLES = {
     "glow_circuits": "Circuit line bundles on a gradient",
     "swirl_arcs": "Swirling glowing arcs",
@@ -741,5 +788,6 @@ STYLES = {
     "dot_vortex": "Particle vortex / spiral galaxy",
     "glow_globe": "Glowing globe with circuit lines",
     "iso_pillars": "Isometric glowing pillars",
+    "iso_growth": "Isometric glowing growth pillars with coins and a leader",
 }
 GENERATORS = {k: globals()[k] for k in STYLES}

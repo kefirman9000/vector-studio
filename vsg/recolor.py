@@ -38,7 +38,7 @@ _NATURE = "branches arch monstera wildflowers leafframe planet energy coffee d_c
 _GOLD = "crypto_coin chip_bitcoin d_crypto crypto_3d"
 _BG = "fruits d_fruit balls solar_system fastfood sweets doodles d_food d_sweets spa makeup"   # real objects: food keeps its colours
 _ALL = "cloud_datacenter laptop_code outline_tech data_city glow_circuits swirl_arcs flow_streams dot_helix hud_rings " \
-       "particle_mesh dot_torus dot_sphere dot_wave dot_vortex glow_globe iso_pillars blockchain_iso outline_finance glass_bank chip_finance digital_chain " \
+       "particle_mesh dot_torus dot_sphere dot_wave dot_vortex glow_globe iso_pillars iso_growth blockchain_iso outline_finance glass_bank chip_finance digital_chain " \
        "alert_windows hacked_chip chip_secure binary_lock binary_shape password_screen malware_room cyber_globe key_grid " \
        "adult_laptop chip_ai ink_concept formulas subway citymap locator locator3d blackfriday cybermonday vinyl " \
        "construction neon_sign hospital iso_track iso_construction iso_balloons iso_christmas iso_halloween tech_devices " \
