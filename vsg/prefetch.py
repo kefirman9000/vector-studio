@@ -8,6 +8,20 @@ _broken = False
 _lock = threading.Lock()
 
 
+def _lower_priority():
+    """Runs as each worker starts: drawing gets the CPU only when the window doesn't need it, so the window stays
+    quick even while every worker is busy (video preview frames, designs drawn ahead)."""
+    try:
+        if os.name == "nt":
+            import ctypes
+            BELOW_NORMAL = 0x00004000
+            ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), BELOW_NORMAL)
+        else:
+            os.nice(5)
+    except Exception:
+        pass
+
+
 def _warm_job():
     """Runs in each worker once: load the design code before the first real job needs it."""
     from . import batch, export        # noqa: F401
@@ -54,8 +68,8 @@ def _make_pool():
         try:
             import multiprocessing as mp
             from concurrent.futures import ProcessPoolExecutor
-            n = max(1, min(8, (os.cpu_count() or 2) - 1))       # every core but one
-            _pool = ProcessPoolExecutor(max_workers=n, mp_context=mp.get_context("spawn"))
+            n = max(1, min(6, (os.cpu_count() or 2) - 1))       # every core but one (at most 6)
+            _pool = ProcessPoolExecutor(max_workers=n, mp_context=mp.get_context("spawn"), initializer=_lower_priority)
         except Exception:
             _broken = True
             return None

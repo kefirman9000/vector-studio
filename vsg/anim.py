@@ -638,7 +638,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     return path, camera, loops, enc_name, ex
 
 
-PREVIEW_SECS, PREVIEW_FPS = 4.0, 12
+PREVIEW_SECS, PREVIEW_FPS = 4.0, 8          # 32 small frames per moving preview (was 48)
 
 
 def preview_frame(args):

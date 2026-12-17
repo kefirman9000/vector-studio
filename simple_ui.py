@@ -1270,8 +1270,20 @@ class SimpleMode:
     # ------------------------------------------------------------- moving preview
     def _simple_motion_start(self, gen):
         """Designs that move get a small looping preview of their video movement (and Auto extra) on the card, so the
-        movement can be judged before making a 4K video. V turns it off or on."""
+        movement can be judged before making a 4K video. V turns it off or on. It only starts once a card has been
+        on screen for a moment: swiping quickly doesn't queue up frames nobody sees."""
         self._s_motion = None
+        if getattr(self, "_s_motion_wait", None):
+            try:
+                self.after_cancel(self._s_motion_wait)
+            except Exception:
+                pass
+        self._s_motion_wait = self.after(600, lambda: self._simple_motion_go(gen))
+
+    def _simple_motion_go(self, gen):
+        self._s_motion_wait = None
+        if gen != self.s_gen:
+            return
         c = self.s_cur
         if not c or not self.ui.get("motion_preview", True):
             return
@@ -1325,11 +1337,9 @@ class SimpleMode:
         if gen != self.s_gen or not frames or not self.ui.get("motion_preview", True):
             return
         import sys
-        cv = self.s_canvas
-        cw, ch = max(50, cv.winfo_width()), max(50, cv.winfo_height())
-        fit = sys.modules[type(self).__module__].fit_photo
-        photos = [fit(im, cw - 24, ch - 24) for im in frames]
-        self._s_motion = {"gen": gen, "photos": photos, "i": 0}
+        # frames become Tk pictures one at a time as they're first played (all at once froze the window)
+        self._s_motion = {"gen": gen, "frames": frames, "photos": [None] * len(frames), "i": 0,
+                          "fit": sys.modules[type(self).__module__].fit_photo, "drawn": False}
         from vsg import anim
         self._simple_motion_tick(int(1000 / anim.PREVIEW_FPS))
 
@@ -1339,14 +1349,25 @@ class SimpleMode:
             return
         cv = self.s_canvas
         cw, ch = max(50, cv.winfo_width()), max(50, cv.winfo_height())
-        ph = m["photos"][m["i"] % len(m["photos"])]
+        k = m["i"] % len(m["frames"])
         m["i"] += 1
-        cv.delete("motion")
-        cv.create_image(cw // 2, ch // 2, image=ph, tags="motion")
-        iw, ih = ph.width(), ph.height()
-        x, y = cw // 2 - iw // 2 + 10, ch // 2 + ih // 2 - 10
-        cv.create_rectangle(x, y - 22, x + 128, y, fill="#000000", outline="", stipple="gray50", tags="motion")
-        cv.create_text(x + 8, y - 11, text="▶ movement  (V)", anchor="w", fill="white", font=("Segoe UI", 9), tags="motion")
+        if m.get("size") != (cw, ch):                   # window resized: make the pictures again at the new size
+            m["photos"], m["size"], m["drawn"] = [None] * len(m["frames"]), (cw, ch), False
+        if m["drawn"] and not cv.find_withtag("motion"):    # the card was redrawn underneath: put the preview back
+            m["drawn"] = False
+        ph = m["photos"][k]
+        if ph is None:
+            ph = m["photos"][k] = m["fit"](m["frames"][k], cw - 24, ch - 24)
+        if not m["drawn"]:                              # the picture and its label are made once; each tick swaps the image
+            cv.delete("motion")
+            m["img_id"] = cv.create_image(cw // 2, ch // 2, image=ph, tags="motion")
+            iw, ih = ph.width(), ph.height()
+            x, y = cw // 2 - iw // 2 + 10, ch // 2 + ih // 2 - 10
+            cv.create_rectangle(x, y - 22, x + 128, y, fill="#000000", outline="", tags="motion")
+            cv.create_text(x + 8, y - 11, text="▶ movement  (V)", anchor="w", fill="white", font=("Segoe UI", 9), tags="motion")
+            m["drawn"] = True
+        else:
+            cv.itemconfigure(m["img_id"], image=ph)
         self.after(ms, lambda: self._simple_motion_tick(ms))
 
     def _simple_motion_toggle(self, on=None):

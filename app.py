@@ -255,11 +255,13 @@ class App(SimpleMode, tk.Tk):
         for v in list(self.pv.values()) + [self.season, self.mood, self.W, self.H] + list(self.site_vars.values()):
             v.trace_add("write", lambda *a: self._changed())
         self.after(120, self._poll)
-        try:                                        # start the drawing processes in the background right away
-            from vsg import prefetch
-            prefetch.warm()
-        except Exception:
-            pass
+        def warm():                                 # start the drawing processes once the window is up, not while
+            try:                                    # it's still being built (that made start-up crawl)
+                from vsg import prefetch
+                prefetch.warm()
+            except Exception:
+                pass
+        self.after(1200, warm)
         self.after(1500, lambda: self._check_updates(silent=True))
         self._go(self.ui.get("page", "Create") if self.ui.get("page") not in ("Review",) else "Create")
         self.protocol("WM_DELETE_WINDOW", self._close)

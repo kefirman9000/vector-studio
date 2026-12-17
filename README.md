@@ -15,6 +15,19 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.86.0
+- **Faster and smoother all round:**
+  - The drawing processes run at lower priority, so the window always comes first, even while they're busy.
+  - They start once the window is up, not while it's being built (start-up drew word by word).
+  - The video preview on a card only starts after you've stayed on it for a moment: swiping fast no longer queues
+    up preview frames, so the next design is ready sooner.
+  - The preview uses 32 small frames instead of 48, turns them into pictures one at a time as they play (all at
+    once froze the window for a second or two per card), and no longer redraws its see-through label 12 times a
+    second (slow on Windows).
+- **Fixed: curved text on round badges and emblems.** Some letters came out filled in and bold (the holes in B, R, A,
+  D closed up, so "PREMIUM BRAND" looked like two fonts), and the spacing was uneven. The letters keep their shape
+  now and are spaced by their real widths in the font. The same fill fix in a few other places that copy letters.
+
 ## New in 1.85.1
 - **Fixed: Space turned the video preview on and off every other design.** After clicking the "Video preview"
   checkbox it kept keyboard focus, so Space made a new design and flipped the checkbox too. In Simple mode, Space and
