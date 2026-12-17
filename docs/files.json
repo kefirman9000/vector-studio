@@ -1,5 +1,5 @@
 {
-"build": "43eb750c03",
+"build": "cca7fa481b",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "ad95fb3968",
@@ -141,8 +141,8 @@
 "vsg/retro.py": "e7904ab58d",
 "vsg/sale.py": "6503078db7",
 "vsg/school.py": "0fb3cd8f9d",
-"vsg/science.py": "402a056505",
-"vsg/science2.py": "59716321d1",
+"vsg/science.py": "52ab4b93b7",
+"vsg/science2.py": "7fa8515416",
 "vsg/seasons.py": "a81e5d1b15",
 "vsg/sites.py": "4742c02c2c",
 "vsg/social.py": "6039164009",
@@ -164,7 +164,7 @@
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
-"vsg/version.py": "b5b5cb4aa6",
+"vsg/version.py": "2a21390bcc",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",

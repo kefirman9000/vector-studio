@@ -4,7 +4,7 @@ import math
 
 from . import anim as _A
 
-from .core import Doc, Shape, polygon, rect, rounded_rect, circle, ellipse, smooth_open, smooth_closed, regular_polygon, \
+from .core import Doc, Shape, Path, polygon, rect, rounded_rect, circle, ellipse, smooth_open, smooth_closed, regular_polygon, \
     blob, shade, mix, luminance, contrast
 from .params import S, cells, count, spacing, var, blocked, get
 from .tech import _bright, _dark_bg
@@ -44,7 +44,7 @@ def dna(rng, W, H, pal):
     L = math.hypot(W, H) * 1.1 if diag else W * (a1 - a0) * 1.05
     ang = math.atan2(-H, W) * rng.uniform(0.5, 0.9) if diag else 0
     cx, cy = (W * (a0 + a1) / 2, H / 2)
-    amp = S(min(W, H) * rng.uniform(0.09, 0.14))
+    amp = S(min(W, H) * rng.uniform(0.12, 0.17))
     turns = L / (amp * rng.uniform(4.5, 6.5))
     n = 240
     lw = amp * 0.09
@@ -56,14 +56,25 @@ def dna(rng, W, H, pal):
         ph = turns * math.tau * k / n
         s1.append((P(u, amp * math.sin(ph)), math.cos(ph)))
         s2.append((P(u, amp * math.sin(ph + math.pi)), -math.cos(ph)))
+    dark = luminance(bg) < 0.35
+    if dark:                                      # a soft glow along the helix
+        for g in range(6, 0, -1):
+            doc.add("Glow", Shape(Path().M(*P(-L / 2, 0)).L(*P(L / 2, 0)), stroke=mix(bg, c1, 0.02 * (7 - g)), width=amp * (1.2 + g * 0.5)))
+    bases = rng.choice([("#FF5C8A", "#FFC145", "#3DDC97", "#4CC9F0"), ("#F94144", "#F9C74F", "#90BE6D", "#577590"),
+                        ("#EF476F", "#FFD166", "#06D6A0", "#118AB2"), (c1, mix(c1, "#FFFFFF", 0.45), c2, mix(c2, "#FFFFFF", 0.45))])
     rungs = int(turns * 10)
-    for k in range(rungs):
+    for k in range(rungs):                        # base pairs: A with T, C with G, each half in its own colour
         t = k / rungs
         i = int(t * n)
         (p1, z1), (p2, z2) = s1[i], s2[i]
         mid = ((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2)
-        doc.add("Rungs", Shape(polygon([p1, mid], closed=False), stroke=mix(c1, bg, 0.3), width=lw * 0.7, cap="round"))
-        doc.add("Rungs", Shape(polygon([mid, p2], closed=False), stroke=mix(c2, bg, 0.3), width=lw * 0.7, cap="round"))
+        pair = rng.choice([(0, 1), (1, 0), (2, 3), (3, 2)])
+        far = (z1 + z2) / 2 < 0
+        ca_, cb_ = bases[pair[0]], bases[pair[1]]
+        if far:
+            ca_, cb_ = mix(ca_, bg, 0.35), mix(cb_, bg, 0.35)
+        doc.add("Rungs", Shape(polygon([p1, mid], closed=False), stroke=ca_, width=lw * 0.95, cap="round"))
+        doc.add("Rungs", Shape(polygon([mid, p2], closed=False), stroke=cb_, width=lw * 0.95, cap="round"))
 
     def strand(pts, col, front):
         seg = []

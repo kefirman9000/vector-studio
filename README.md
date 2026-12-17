@@ -15,6 +15,11 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.96.5
+- **DNA:** base pairs in real pair colours (A with T, C with G), a bigger helix, and a glow along it on dark backgrounds.
+- **Science formulas:** a few big formulas and the rest one size, no more odd ones, faint chalk wipes instead of dark
+  ovals, and sometimes a wooden frame with a chalk tray.
+
 ## New in 1.96.4
 - **Greeting card sets:** on pages near 4:3 the four cards are laid out as a fanned flat lay that fills the page (each
   card turned a little); on other sizes the cards are one centred group with even gaps.

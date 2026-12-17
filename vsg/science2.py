@@ -307,10 +307,10 @@ def _planet(doc, x, y, r, col, rings=False):
         del p
 
 
-FORMULAS = ["E = mc^2", "F = ma", "PV = nRT", "a^2 + b^2 = c^2", "V = IR", "E = hf", "p = mv", "F = Gm_1m_2 / r^2", "H_2O", "CO_2",
-            "C_6H_1_2O_6", "NaCl", "KE = mv^2 / 2", "W = Fd", "P = W / t", "pH = -log[H^+]", "c = 299 792 km/s", "sin^2x + cos^2x = 1",
+FORMULAS = ["E = mc^2", "F = ma", "PV = nRT", "a^2 + b^2 = c^2", "V = IR", "E = hf", "p = mv", "H_2O", "CO_2",
+            "C_6H_1_2O_6", "NaCl", "KE = mv^2 / 2", "W = Fd", "P = W / t", "pH = -log[H^+]", "sin^2x + cos^2x = 1",
             "a = dv / dt", "2H_2 + O_2 = 2H_2O", "Q = mcT", "R = V / I", "e = 2.71828", "NH_3", "CH_4", "F = kx",
-            "y = mx + b", "A = πr^2".replace("π", "3.14"), "v = d / t"]
+            "y = mx + b", "v = d / t"]
 
 
 def formulas(rng, W, H, pal):
@@ -331,15 +331,16 @@ def formulas(rng, W, H, pal):
             doc.add("Lines", Shape(rect(0, k * s * 0.05 + s * 0.04, W, s * 0.0015), fill="#BFD7EA"))
         doc.add("Lines", Shape(rect(s * 0.1, 0, s * 0.003, H), fill="#F28B82"))
     else:
-        for _ in range(50):                        # chalk dust smudges
-            doc.add("Dust", Shape(ellipse(rng.uniform(0, W), rng.uniform(0, H), s * rng.uniform(0.03, 0.12), s * rng.uniform(0.01, 0.04),
-                                          rot=rng.uniform(-0.3, 0.3)), fill=mix(ink, bg, 0.95)))
+        for _ in range(22):                        # faint chalk dust wipes
+            x, y, L_ = rng.uniform(0, W), rng.uniform(0, H), s * rng.uniform(0.1, 0.3)
+            doc.add("Dust", Shape(Path().M(x - L_ / 2, y).C(x - L_ / 4, y - L_ * 0.06, x + L_ / 4, y + L_ * 0.06, x + L_ / 2, y),
+                                  stroke=mix(ink, bg, 0.975), width=s * rng.uniform(0.02, 0.05), cap="round"))
     placed = []
     fkey = {"chalk": "caveat", "blueprint": "montserrat", "notebook": "special_elite"}[look]
     picks = rng.sample(FORMULAS, len(FORMULAS))
-    for f in picks:
+    for fi, f in enumerate(picks):
         for _ in range(40):
-            h = s * rng.uniform(0.025, 0.05)
+            h = s * (rng.uniform(0.055, 0.07) if fi < 4 else rng.uniform(0.03, 0.038))     # a few big ones, the rest one size
             x, y = rng.uniform(0.12, 0.88) * W, rng.uniform(0.08, 0.92) * H
             w = _F.measure(fkey, f.replace("^", "").replace("_", ""), h, keep_case=True) * 1.05
             x = min(max(x, W * 0.04 + w / 2 + (s * 0.1 if look == "notebook" else 0)), W * 0.96 - w / 2)
@@ -364,6 +365,15 @@ def formulas(rng, W, H, pal):
             doc.add("Sketch", Shape(Path().M(x - r, y + r).L(x - r, y - r).M(x - r, y + r).L(x + r * 1.3, y + r), stroke=ink, width=lw))
             doc.add("Sketch", Shape(smooth_open([(x - r, y + r), (x, y + r * 0.2), (x + r, y - r * 0.6)]), stroke=ink, width=lw))
         placed.append((x, y, r * 2, r * 2))
+    if look == "chalk" and rng.random() < 0.6:     # a wooden frame and a chalk tray
+        fw = s * 0.035
+        wood = rng.choice(["#8D6E63", "#A1887F", "#795548"])
+        for r_ in (rect(0, 0, W, fw), rect(0, H - fw, W, fw), rect(0, 0, fw, H), rect(W - fw, 0, fw, H)):
+            doc.add("Frame", Shape(r_, fill=wood))
+        doc.add("Frame", Shape(rect(fw, fw, W - 2 * fw, fw * 0.2), fill=shade(wood, -0.25)))
+        doc.add("Frame", Shape(rect(W * 0.15, H - fw * 1.6, W * 0.7, fw * 0.6), fill=shade(wood, -0.15)))
+        for k, col in enumerate(["#FFFFFF", "#FFF59D", "#F48FB1"]):
+            doc.add("Frame", Shape(rounded_rect(W * (0.22 + k * 0.06), H - fw * 1.95, s * 0.05, fw * 0.38, fw * 0.12), fill=col))
     nm = {"chalk": "Chalkboard", "blueprint": "Blueprint", "notebook": "Notebook Page"}[look]
     return doc, _info("formulas", f"Science Formulas on {nm}", ["formulas", "equations", "physics", "chemistry", look],
                       ["math", "school", "education", "science", "study", "back to school", "classroom", "university"], [ink], bg)
