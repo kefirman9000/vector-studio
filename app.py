@@ -279,8 +279,9 @@ class App(SimpleMode, tk.Tk):
             pass
         self._link_s = None
         try:
-            from vsg import report
+            from vsg import report, lagwatch
             report.install(self)
+            lagwatch.start(self)                    # notes what the window was busy with whenever it freezes
         except Exception:
             pass
         self.after(1000, self._poll_pairing)

@@ -15,6 +15,12 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.89.1
+- **Freeze recorder for "Report for Claude".** Whenever the window stops responding for more than 0.4 s,
+  Vector Studio notes how long it lasted and which part of the app it was busy in. The report now has a "Window
+  freezes" section (how many, how long, and where), plus the background threads and drawing processes at work,
+  so a report sent while it feels slow points straight at the cause.
+
 ## New in 1.89.0
 - **No more freezing while the Dreamstime extension works:**
   - New designs for the extension are made in a separate background process at low priority (they used to be

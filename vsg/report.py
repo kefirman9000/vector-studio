@@ -156,6 +156,13 @@ def build(app):
         add(" · ".join(f"{k}={s.get(k)}" for k in keep if k in s))
     safe(settings)
 
+    section("Window freezes")
+
+    def lag():
+        from . import lagwatch
+        out.extend(lagwatch.summary())
+    safe(lag)
+
     section("Recent errors")
     with _lock:
         errs = list(_errors)
