@@ -1,5 +1,5 @@
 {
-"build": "9671aa517a",
+"build": "208d50e1f9",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "b11fa86d58",
@@ -153,8 +153,8 @@
 "vsg/trend26.py": "985df38ef4",
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
-"vsg/uploader.py": "db413d1949",
-"vsg/version.py": "46e44145bd",
+"vsg/uploader.py": "9fbd10ebf0",
+"vsg/version.py": "6ac8f1567d",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
