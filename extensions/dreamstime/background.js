@@ -244,7 +244,7 @@ async function nextStep(week) {
 
 function filtersOf(pick) {
   return { categories: pick.categories, batches: pick.batches, order: pick.order,
-    singles: pick.singles !== false, seasonal: pick.seasonal || "any", make: pick.make !== false };
+    singles: pick.singles !== false, seasonal: pick.seasonal || "any", make: true };
 }
 
 async function thumb(f, b) {

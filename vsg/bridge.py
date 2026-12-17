@@ -592,7 +592,7 @@ class Handler(BaseHTTPRequestHandler):
         except (TypeError, ValueError):
             count = 0
         if self.path == "/dreamstime/plan":
-            fresh = bool(_state["maker"] and _state["allow_make"]() and _state["fresh"]() and filters.get("make", True) is not False)
+            fresh = bool(_state["maker"] and _state["allow_make"]() and _state["fresh"]())
             if fresh:
                 return self._send(200, {"designs": [], "matching": 0, "fresh": True, "count": count})
             picks = unsent_designs(_state["out_root"](), count, filters)
@@ -608,7 +608,9 @@ class Handler(BaseHTTPRequestHandler):
                     _note_fill(0, None, 0, "asked for 0 designs: the extension thinks your week is already used "
                                            "(files waiting in Unfinished count against it)")
                     return self._send(200, {"started": False, "designs": 0, "message": "nothing to send"})
-                may_make = bool(filters.get("make", True) is not False and _state["maker"] and _state["allow_make"]())
+                # Fill my week fills the week: Vector Studio's own switch (Dreamstime tab) decides; the old checkbox in
+                # the extension's options (often left unticked) no longer stops it
+                may_make = bool(_state["maker"] and _state["allow_make"]())
                 fresh = may_make and bool(_state["fresh"]())
                 if fresh:
                     # a new batch for exactly what's left; only vector files whose JPG went earlier come along
@@ -618,8 +620,7 @@ class Handler(BaseHTTPRequestHandler):
                 have = sum(1 for _, _, fs in picks if _is_main(fs))
                 short = count - have if may_make else 0
                 why = "" if short or have >= count else (
-                    " (making new ones is switched off in the Dreamstime tab)" if not _state["allow_make"]() else
-                    " (making new ones is switched off in the extension)" if filters.get("make") is False else "")
+                    " (making new ones is switched off in Vector Studio's Dreamstime tab)" if not _state["allow_make"]() else "")
                 _note_fill(count, have, short, (f"making a fresh batch of {short} random vectors, then sending them" if fresh else
                                                 f"sending {have + short}: {have} ready, making {short}" if short else
                                                 f"sending {have}") + why if picks or short else "nothing to send" + why)

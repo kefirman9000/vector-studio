@@ -29,7 +29,7 @@ function readForm() {
     batches: chosen($("batches")),
     order: (document.querySelector("input[name=order]:checked") || {}).value || "newest",
     singles: $("singles").checked,
-    make: $("make").checked,
+    make: true,
     seasonal: $("seasonal").value,
     maxPerRun: Math.max(0, parseInt($("maxPerRun").value, 10) || 0),
     reserve: Math.max(0, parseInt($("reserve").value, 10) || 0)
@@ -49,7 +49,6 @@ async function load() {
   checklist($("batches"), o.batches.map((b) => ({ ...b, label: b.name + " (" + new Date(b.made * 1000).toLocaleDateString() + ")" })), pick.batches);
   (document.querySelector(`input[name=order][value=${pick.order}]`) || {}).checked = true;
   $("singles").checked = pick.singles !== false;
-  $("make").checked = pick.make !== false;
   $("seasonal").value = pick.seasonal || "any";
   $("maxPerRun").value = pick.maxPerRun || 0;
   $("reserve").value = pick.reserve || 0;
