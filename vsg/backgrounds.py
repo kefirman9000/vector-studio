@@ -719,13 +719,40 @@ def gridpaper(rng, W, H, pal):
         doc.add("Grid", Shape(polygon([(0, y), (W, y)], closed=False), stroke=major if i % 5 == 0 else minor, width=lw * (2 if i % 5 == 0 else 1), cap="butt"))
         y += g
         i += 1
-    if rng.random() < 0.7:   # a few drafting marks
-        for _ in range(count(rng.randint(2, 5), 0, 30)):
-            cx, cy = rng.uniform(0.1, 0.9) * W, rng.uniform(0.1, 0.9) * H
-            r = g * rng.randint(2, 6)
-            doc.add("Marks", Shape(circle(cx, cy, r), stroke=ink, width=lw * 2.5))
-            doc.add("Marks", Shape(polygon([(cx - r * 1.3, cy), (cx + r * 1.3, cy)], closed=False), stroke=ink, width=lw * 1.5))
-            doc.add("Marks", Shape(polygon([(cx, cy - r * 1.3), (cx, cy + r * 1.3)], closed=False), stroke=ink, width=lw * 1.5))
+    if rng.random() < 0.7:   # drafting marks snapped to the grid: a part drawing, dimension lines and a title block
+        snap = lambda v: round(v / g) * g                   # noqa: E731
+        lwd = lw * 2.2
+
+        def arrow_line(x0, y0, x1, y1):
+            doc.add("Marks", Shape(polygon([(x0, y0), (x1, y1)], closed=False), stroke=ink, width=lw * 1.4))
+            a = math.atan2(y1 - y0, x1 - x0)
+            for (px, py, aa) in ((x0, y0, a), (x1, y1, a + math.pi)):
+                doc.add("Marks", Shape(polygon([(px, py), (px + math.cos(aa + 0.3) * g * 0.6, py + math.sin(aa + 0.3) * g * 0.6),
+                                                (px + math.cos(aa - 0.3) * g * 0.6, py + math.sin(aa - 0.3) * g * 0.6)]), fill=ink))
+        cx, cy = snap(W * rng.uniform(0.28, 0.45)), snap(H * rng.uniform(0.35, 0.6))
+        r = g * rng.randint(5, 8)
+        doc.add("Marks", Shape(circle(cx, cy, r), stroke=ink, width=lwd))
+        doc.add("Marks", Shape(circle(cx, cy, r * 0.45), stroke=ink, width=lwd))
+        for k in range(12):                                 # bolt holes round the part
+            a = k * math.tau / 12
+            doc.add("Marks", Shape(circle(cx + math.cos(a) * r * 0.75, cy + math.sin(a) * r * 0.75, g * 0.35), stroke=ink, width=lw * 1.4))
+        for d in range(-int(r * 1.3 / g), int(r * 1.3 / g) + 1, 2):     # dashed centre lines
+            doc.add("Marks", Shape(polygon([(cx + d * g, cy), (cx + (d + 1) * g, cy)], closed=False), stroke=ink, width=lw))
+            doc.add("Marks", Shape(polygon([(cx, cy + d * g), (cx, cy + (d + 1) * g)], closed=False), stroke=ink, width=lw))
+        arrow_line(cx - r, cy + r + g * 2, cx + r, cy + r + g * 2)
+        for x_ in (cx - r, cx + r):
+            doc.add("Marks", Shape(polygon([(x_, cy), (x_, cy + r + g * 2.6)], closed=False), stroke=ink, width=lw))
+        bx, by = snap(W * rng.uniform(0.58, 0.68)), snap(H * rng.uniform(0.25, 0.35))   # a rectangular part with a dimension
+        bw_, bh_ = g * rng.randint(8, 12), g * rng.randint(4, 7)
+        doc.add("Marks", Shape(rect(bx, by, bw_, bh_), stroke=ink, width=lwd))
+        doc.add("Marks", Shape(circle(bx + bw_ * 0.25, by + bh_ / 2, g), stroke=ink, width=lw * 1.4))
+        doc.add("Marks", Shape(circle(bx + bw_ * 0.75, by + bh_ / 2, g), stroke=ink, width=lw * 1.4))
+        arrow_line(bx, by - g * 2, bx + bw_, by - g * 2)
+        tx, ty = snap(W - g * 22), snap(H - g * 8)          # title block in the corner (no text)
+        doc.add("Marks", Shape(rect(tx, ty, g * 20, g * 6), stroke=ink, width=lwd))
+        for k in (2, 4):
+            doc.add("Marks", Shape(polygon([(tx, ty + g * k), (tx + g * 20, ty + g * k)], closed=False), stroke=ink, width=lw * 1.4))
+        doc.add("Marks", Shape(polygon([(tx + g * 8, ty), (tx + g * 8, ty + g * 6)], closed=False), stroke=ink, width=lw * 1.4))
     return doc, _info("gridpaper", "Blueprint Grid Paper" if dark else "Grid Paper", ["grid", "graph paper", "blueprint" if dark else "notebook paper", "squares", "lines"],
                       ["technical", "engineering", "school", "minimal", "texture"], [ink], bg)
 

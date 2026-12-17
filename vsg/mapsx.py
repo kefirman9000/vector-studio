@@ -848,8 +848,9 @@ def country(rng, W, H, pal):
         if rng.random() < 0.4:
             doc.add("Shadow", Shape(_ring_path(fit, rings).translate(lw * 3, lw * 3), fill=mix(bg, "#000000", 0.15), evenodd=True))
         doc.add("Country", Shape(_ring_path(fit, rings), fill=c1, evenodd=True))
-    elif mode == "outline":
-        doc.add("Country", Shape(_ring_path(fit, rings), stroke=c1, width=lw, join="round"))
+    elif mode == "outline":                     # a light tint inside and a clear outline
+        doc.add("Country", Shape(_ring_path(fit, rings), fill=mix(bg, c1, 0.14), evenodd=True))
+        doc.add("Country", Shape(_ring_path(fit, rings), stroke=c1, width=lw * 1.4, join="round"))
     else:
         import pyclipper as pc
         polys = [[(int(x * 10), int(y * 10)) for x, y in (fit(lo, la) for lo, la in r)] for r in rings]

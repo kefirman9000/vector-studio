@@ -391,7 +391,7 @@ def particle_mesh(rng, W, H, pal):
     _grad(doc, W, H, bg0, shade(bg1, -0.2), math.pi / 2, n=30)
     kind = rng.choice(["waves", "ridge", "bumps"])
     c0, c1 = cols[0], cols[1]
-    nx, nz = (150, 64) if kind != "bumps" else (120, 72)
+    nx, nz = (190, 64) if kind != "bumps" else (160, 72)
     ph = [rng.uniform(0, math.tau) for _ in range(4)]
     cam_h = rng.uniform(1.2, 2.0)
     horizon = H * rng.uniform(0.25, 0.45)
@@ -409,7 +409,7 @@ def particle_mesh(rng, W, H, pal):
     for j in range(nz):
         z = 1.2 + 6.5 * j / (nz - 1)
         for i in range(nx):
-            x = -4.5 + 9 * i / (nx - 1)
+            x = -6.5 + 13 * i / (nx - 1)                  # wide enough to reach both edges far away too
             y = height(x, z)
             sx = W / 2 + x * f / z
             sy = horizon + (cam_h - y) * f / z
@@ -420,10 +420,10 @@ def particle_mesh(rng, W, H, pal):
     hi = max(p[3] for p in pts)
     for z, sx, sy, y, x in pts:
         t = (y - lo) / (hi - lo + 1e-9)
-        c = mix(c0, c1, (x + 4.5) / 9)
-        c = mix(mix(bg0, c, 0.45 + 0.55 * t), "#FFFFFF", 0.45 * t ** 3)
-        r = s * 0.0036 * (1.8 / z) ** 0.9 * (0.7 + 0.5 * t)
-        doc.add("Particles", Shape(circle(sx, sy, r), fill=mix(c, bg0, min(0.7, (z - 1.2) / 10))))
+        c = mix(c0, c1, (x + 6.5) / 13)
+        c = mix(mix(bg0, c, 0.62 + 0.38 * t), "#FFFFFF", 0.45 * t ** 3)          # brighter, so the mesh reads
+        r = s * 0.0042 * (1.8 / z) ** 0.9 * (0.7 + 0.5 * t)
+        doc.add("Particles", Shape(circle(sx, sy, r), fill=mix(c, bg0, min(0.5, (z - 1.2) / 12))))
     return doc, _info("particle_mesh", "Abstract Particle Wave Mesh Background", ["particles", "dot mesh", "3d wave", "dots"],
                       ["big data", "technology", "digital", "science", "futuristic", "network", "sound wave", "abstract"], [c0, c1], bg0)
 
