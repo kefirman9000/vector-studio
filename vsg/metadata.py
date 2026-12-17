@@ -27,7 +27,7 @@ GENERIC = {
               "interface", "button", "website", "mobile", "minimal", "simple", "vector", "illustration",
               "isolated", "element", "graphic", "design", "pack", "set", "modern", "web icons", "app icons",
               "ui icons", "symbols", "signs", "user interface"],
-    "infographic": ["infographic", "template", "diagram", "business", "presentation", "chart", "data", "report", "layout",
+    "infographic": ["infographic", "template", "diagram", "options", "steps", "process", "business", "presentation", "chart", "data", "report", "layout",
                     "elements", "design", "graphic", "workflow", "strategy", "plan", "analysis", "concept", "corporate",
                     "marketing", "information", "modern", "flat", "icons", "web", "banner", "brochure", "annual report",
                     "data visualization", "management", "success", "growth", "steps"],
@@ -143,7 +143,7 @@ def title_case(s):
     Hyphenated words capitalize each part: 'Hand-Drawn'."""
     out = []
     for w in s.split():
-        out.append("-".join(p[:1].upper() + p[1:].lower() for p in w.split("-")))
+        out.append("-".join(p if (p.isupper() and len(p) <= 4) else p[:1].upper() + p[1:].lower() for p in w.split("-")))   # 4P, SEO, USA, 3D stay
     return " ".join(out)
 
 
@@ -343,7 +343,17 @@ def build(info, rng):
         diag = "Diagram" if "business" in core.lower() else rng.choice(["Business Diagram", "Process Diagram", "Business Chart"])
         body = rng.choice(["Infographic Template with Icons and Text Placeholders", "Infographic Design with Icons and Editable Text Areas",
                            "Infographic Layout with Icons and Placeholder Text"])
-        title = f"{core} {body}, {col_txt} Flat {diag} {_for(rng, use_txt)}"
+        n_opt = info.get("count")
+        if n_opt and style not in ("charts", "word_cloud"):       # the wording top sellers use: N options, steps or processes, and what it's for
+            import re as _re
+            what_ = _re.sub(r"^\d+\s+(Step|Part|Option|Stage|Piece|Point)?\s*", "", core) or core
+            what_ = {"Process": "Process", "List": "Option List"}.get(what_, what_)
+            title = (f"Infographic Template with {n_opt} Options, Steps or Processes, {what_} Design with Icons in {col_txt}, "
+                     + rng.choice(["Can Be Used for Workflow Layout, Diagram, Number Options and Web Design",
+                                   "for Workflow Layout, Diagram, Presentation and Web Design",
+                                   "for Business Presentation, Workflow Layout and Annual Report"]))
+        else:
+            title = f"{core} {body}, {col_txt} Flat {diag} {_for(rng, use_txt)}"
         short = _fit([f"{core} Infographic Template with Icons in {col_txt}", f"{core} Infographic Design with Icons in {col_txt}",
                       f"{core} Infographic Template with Icons", f"{core} Infographic Template"], rng=rng)
         desc = f"Editable {core.lower()} infographic template with line icons and placeholder text in {_join(cnames)}. Add your own text for {use_txt.lower()}."

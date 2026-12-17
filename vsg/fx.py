@@ -1014,3 +1014,10 @@ FX_CAT.setdefault("World maps", {})["mosaic_map"] = [(wave, ["Map"], dict(mode="
                                                      (wave, ["Rings"], dict(mode="radial", bands=1.5, period=3.0))]
 FX_CAT.setdefault("World maps", {})["region_map"] = [(twinkle, ["Lights"], dict(share=0.5, amount=0.7, period=1.5)), (bob, ["Pins"], dict(amp=0.006, period=2.4)),
                                                      (pulses, ["Cities"], dict(share=0.4, period=2.5)), (twinkle, ["Route"], dict(share=0.5, amount=0.4, period=1.6))]
+FX_CAT.setdefault("Infographic elements", {})["word_cloud"] = [(twinkle, ["Words"], dict(share=0.3, amount=0.35, period=2.0))]
+FX_CAT.setdefault("Music", {})["music_notes_pack"] = [(bob, ["Notes"], dict(amp=0.008, period=1.6)), (glow, ["Splash"], dict(amount=0.2, period=2.5))]
+FX_CAT.setdefault("Sale banners & tags", {})["announce"] = [(beat, ["Bubble", "Words"], dict(amount=0.04, period=1.4, together=True)),
+                                                            (pulses, ["Waves"], dict(share=1.0, period=1.2)), (glow, ["Rays"], dict(amount=0.15, period=2.0))]
+for _k in ("funnel", "mix4p", "puzzle", "arrow_timeline"):      # parts appear one after another, left to right
+    FX_CAT.setdefault("Infographic elements", {})[_k] = [(reveal, ["Funnel", "Steps", "Pieces", "Arrow", "Centre", "Icons", "Connectors",
+                                                                   "Text placeholders"], {})]

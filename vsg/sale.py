@@ -575,3 +575,7 @@ def cybermonday(rng, W, H, pal):
 
 
 GENERATORS = {"banner": banner, "stickers": stickers, "tags": tags, "blackfriday": blackfriday, "cybermonday": cybermonday}
+
+from . import announce as _an   # noqa: E402  megaphones and speech bubbles
+STYLES.update(_an.STYLES)
+GENERATORS.update(_an.GENERATORS)

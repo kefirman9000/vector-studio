@@ -312,3 +312,7 @@ GENERATORS = {"notes": notes, "equalizer": equalizer, "vinyl": vinyl, "instrumen
 from . import iso as _iso3      # noqa: E402  isometric scenes for this category
 STYLES["iso_concert"] = _iso3._i3.STYLES["iso_concert"]
 GENERATORS["iso_concert"] = _iso3._i3.concert
+
+from . import musicpack as _mp  # noqa: E402  music notes pack (set, heart, tree, borders, sheet, splashes)
+STYLES.update(_mp.STYLES)
+GENERATORS.update(_mp.GENERATORS)

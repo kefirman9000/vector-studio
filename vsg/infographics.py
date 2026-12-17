@@ -433,3 +433,11 @@ GENERATORS = {"steps": steps, "timeline": timeline, "circular": circular, "optio
 from . import art7 as _a7i      # noqa: E402  roadmap with milestones
 STYLES["roadmap"] = "Roadmap with milestones"
 GENERATORS["roadmap"] = _a7i.roadmap
+
+from . import wordcloud as _wc  # noqa: E402  themed word clouds in shapes
+STYLES.update(_wc.STYLES)
+GENERATORS.update(_wc.GENERATORS)
+
+from . import mktinfo as _mk    # noqa: E402  marketing funnel, 4P mix, jigsaw puzzle, arrow timeline
+STYLES.update(_mk.STYLES)
+GENERATORS.update(_mk.GENERATORS)

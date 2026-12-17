@@ -15,6 +15,19 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.98.0
+Ideas taken from Dreamstime's top listings in Marketing, Communication, Business, Design, Abstract, Education and Music.
+- **Word clouds:** marketing, business, education, music, technology, health, travel, Christmas and love words packed
+  round a big key word, in an oval, heart, cloud, Christmas tree or the whole frame. No two words overlap.
+- **Music notes pack:** a set of notes and signs, a heart of notes, a tree with notes for leaves, rainbow note borders,
+  sheet-music page borders, notes on a stave over paint splashes.
+- **Megaphones and speech bubbles:** megaphone with sound waves and a speech bubble, megaphone icon set, pop-art comic
+  bubbles on halftone, a set of chat bubbles, a pop-art megaphone with a comic burst.
+- **Marketing infographics:** marketing funnel, marketing mix 4P, jigsaw puzzle, arrow timeline.
+- **Infographic titles** now read the way Dreamstime's best sellers do: "Infographic Template with 5 Options, Steps or
+  Processes, ... Can Be Used for Workflow Layout, Diagram, Number Options and Web Design".
+- Short all-caps words (4P, SEO, USA, 3D) keep their capitals in titles.
+
 ## New in 1.97.2
 - **Particle mesh** is wider and brighter, so it fills the frame and reads.
 - **Country outline map:** a light tint inside and a thicker outline.
