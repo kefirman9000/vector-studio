@@ -290,9 +290,13 @@ class App(SimpleMode, tk.Tk):
         Dreamstime always ticked, from the chosen categories or the saved category mix."""
         s = self._link_s or self._link_fallback()
         sites = list(dict.fromkeys(list(s["sites"]) + ["dreamstime"]))
-        mix = [c for c in (cats or []) if c in batch.CATEGORIES] or s.get("cat_mix")
+        mood = s["mood"]
+        if cats == ["*"]:                  # a fresh weekly batch: every category, random look
+            mix, mood = list(batch.CATEGORIES), "random"
+        else:
+            mix = [c for c in (cats or []) if c in batch.CATEGORIES] or s.get("cat_mix")
         os.makedirs(s["out"], exist_ok=True)
-        return batch.run_mixed(n, s["mood"], s["fmt"], s["out"], s["embed"], None, progress, should_stop, s["dedupe"],
+        return batch.run_mixed(n, mood, s["fmt"], s["out"], s["embed"], None, progress, should_stop, s["dedupe"],
                                None, sites, params.RenderParams.from_dict(s["params"]), s.get("split_icons", True),
                                s.get("swatches", False), s.get("formats"), s.get("mix_it_up", False), cats=mix,
                                rand_size=s.get("rand_size", False))

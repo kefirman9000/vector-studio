@@ -74,6 +74,13 @@ async function preview() {
   const grid = $("grid");
   while (grid.firstChild) grid.removeChild(grid.firstChild);
   if (!r || r.error) { $("summary").textContent = (r && r.error) || "No answer from Vector Studio."; return; }
+  if (r.fresh) {
+    $("summary").className = "";
+    $("summary").textContent = `Fill my week makes a fresh batch of ${count} random vectors (${why})` +
+      (p.categories ? `, from the ${p.categories.length} categories ticked here` : ", from every category") +
+      ", then uploads and submits them. (Change this in Vector Studio > Upload > Dreamstime.)";
+    return;
+  }
   const fresh = r.designs.filter((d) => !d.eps_only);
   const extra = r.designs.length - fresh.length;
   $("summary").className = "";

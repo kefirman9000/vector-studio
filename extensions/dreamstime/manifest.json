@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Vector Studio for Dreamstime",
   "short_name": "VS Dreamstime",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Unofficial Dreamstime contributor helper: Vector Studio uploads what's left of your weekly limit, then it submits them.",
   "author": "kefirman9000",
   "homepage_url": "https://github.com/kefirman9000/vector-studio",

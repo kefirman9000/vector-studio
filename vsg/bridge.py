@@ -43,7 +43,10 @@ PORT = 47823
 PORTS = range(47823, 47828)
 SITE = "dreamstime"
 _state = {"job": None, "report": None, "server": None, "out_root": lambda: "", "port": None, "pairs": {},
-          "start_error": "", "maker": None, "seen": 0, "allow_make": lambda: True, "last_fill": None}
+          "start_error": "", "maker": None, "seen": 0, "allow_make": lambda: True, "last_fill": None,
+          "fresh": lambda: True}
+
+ALL_CATEGORIES = ["*"]        # tells the maker: every category, picked at random
 
 
 def last_fill():
@@ -59,6 +62,12 @@ def _note_fill(count, have, making, answer):
 def set_allow_make(fn):
     """fn() -> bool: Vector Studio's own switch for letting the extension make new designs."""
     _state["allow_make"] = fn
+
+
+def set_fresh(fn):
+    """fn() -> bool: True = every fill makes a fresh batch of random vectors, exactly as many as the week has left
+    (designs made earlier stay for later); False = send designs already made first, make only what's missing."""
+    _state["fresh"] = fn
 
 
 def ext_version():
@@ -250,8 +259,9 @@ class MakeCount:
 class FillJob(threading.Thread):
     """Send N designs to Dreamstime, then the CSV once Dreamstime has taken the JPGs in."""
 
-    def __init__(self, picks, enc_only=False, make=0, filters=None):
+    def __init__(self, picks, enc_only=False, make=0, filters=None, fresh=False):
         super().__init__(daemon=True, name="dreamstime-fill")
+        self.fresh = fresh
         self.picks = picks
         self.make = make                 # how many new designs to make first
         self.filters = filters or {}
@@ -281,12 +291,40 @@ class FillJob(threading.Thread):
         """Make the designs that are missing, then add them to the picks."""
         self.stage = "making"
         cats = self.filters.get("categories")
-        self.note(f"Only {sum(1 for _, _, fs in self.picks if _is_main(fs))} unsent designs; making {self.make} new ones first"
-                  + (f" ({', '.join(cats)})" if cats else "") + ".")
+        if self.fresh:
+            self.note(f"Making a fresh batch of {self.make} random vectors for this week"
+                      + (f" ({', '.join(cats)})" if cats else " (all categories)") + ".")
+        else:
+            self.note(f"Only {sum(1 for _, _, fs in self.picks if _is_main(fs))} unsent designs; making {self.make} new ones first"
+                      + (f" ({', '.join(cats)})" if cats else "") + ".")
 
         self.count = MakeCount(self.make)
+        maker_cats = cats or (ALL_CATEGORIES if self.fresh else None)
+        new_all = []
+        want = self.make
+        for attempt in range(3):           # a design can fail or turn out a repeat: make up the difference
+            got = self._make_round(want, maker_cats)
+            if got is None:
+                break
+            new_all += got
+            want = self.make - len(new_all)
+            if want <= 0 or self.stopped:
+                break
+            self.note(f"{len(new_all)} of {self.make} made; making {want} more to fill the week.")
+            self.count = MakeCount(want)
+        self.made = len(new_all)
+        if not new_all:
+            if not self.stopped:
+                self.note("The new batch has no Dreamstime files (check the output folder in Vector Studio).")
+            return
+        self.picks = [x for x in self.picks if _is_main(x[2])] + new_all[:self.make] + \
+            [x for x in self.picks if not _is_main(x[2])]
+        self.note(f"Made {len(new_all[:self.make])} new designs.")
+
+    def _make_round(self, n, cats):
+        """Make n designs; returns their (folder, record, files) or None if making failed or was stopped."""
         try:
-            res = _state["maker"](self.make, cats, self.count, lambda: self.stopped)
+            res = _state["maker"](n, cats, self.count, lambda: self.stopped)
         except Exception as e:
             self.note(f"Couldn't make new designs: {type(e).__name__}: {e}")
             try:
@@ -295,19 +333,13 @@ class FillJob(threading.Thread):
                 report.note_error(type(e), e, _sys.exc_info()[2], "making designs for the Dreamstime extension")
             except Exception:
                 pass
-            return
+            return None
         folder = res[0] if isinstance(res, tuple) else None
         if self.stopped or not folder:
-            return
-        self.made = self.make
-        have = {id(x[1]) for x in self.picks}
-        new = [x for x in unsent_designs(_state["out_root"](), None, {**self.filters, "batches": None})
-               if os.path.normpath(x[0]) == os.path.normpath(folder) and _is_main(x[2]) and id(x[1]) not in have]
-        new = new[:self.make]
-        if not new:
-            self.note("The new batch has no Dreamstime files (check the output folder in Vector Studio).")
-        self.picks = [x for x in self.picks if _is_main(x[2])] + new + [x for x in self.picks if not _is_main(x[2])]
-        self.note(f"Made {len(new)} new designs.")
+            return None
+        # every Dreamstime design in the new batch (no category/season filter: they were made for this run)
+        return [x for x in _all_unsent(_state["out_root"]())
+                if os.path.normpath(x[0]) == os.path.normpath(folder) and _is_main(x[2])][:n]
 
     def run(self):
         if self.make and _state["maker"]:
@@ -529,6 +561,9 @@ class Handler(BaseHTTPRequestHandler):
         except (TypeError, ValueError):
             count = 0
         if self.path == "/dreamstime/plan":
+            fresh = bool(_state["maker"] and _state["allow_make"]() and _state["fresh"]() and filters.get("make", True) is not False)
+            if fresh:
+                return self._send(200, {"designs": [], "matching": 0, "fresh": True, "count": count})
             picks = unsent_designs(_state["out_root"](), count, filters)
             return self._send(200, {"designs": [_describe(x) for x in picks],
                                     "matching": sum(1 for x in unsent_designs(_state["out_root"](), None, filters)
@@ -542,19 +577,25 @@ class Handler(BaseHTTPRequestHandler):
                     _note_fill(0, None, 0, "asked for 0 designs: the extension thinks your week is already used "
                                            "(files waiting in Unfinished count against it)")
                     return self._send(200, {"started": False, "designs": 0, "message": "nothing to send"})
-                picks = unsent_designs(_state["out_root"](), count, filters)
+                may_make = bool(filters.get("make", True) is not False and _state["maker"] and _state["allow_make"]())
+                fresh = may_make and bool(_state["fresh"]())
+                if fresh:
+                    # a new batch for exactly what's left; only vector files whose JPG went earlier come along
+                    picks = [x for x in unsent_designs(_state["out_root"](), 0, filters) if not _is_main(x[2])]
+                else:
+                    picks = unsent_designs(_state["out_root"](), count, filters)
                 have = sum(1 for _, _, fs in picks if _is_main(fs))
-                may_make = filters.get("make", True) is not False and _state["maker"] and _state["allow_make"]()
                 short = count - have if may_make else 0
                 why = "" if short or have >= count else (
                     " (making new ones is switched off in the Dreamstime tab)" if not _state["allow_make"]() else
                     " (making new ones is switched off in the extension)" if filters.get("make") is False else "")
-                _note_fill(count, have, short, (f"sending {have + short}: {have} ready, making {short}" if short else
+                _note_fill(count, have, short, (f"making a fresh batch of {short} random vectors, then sending them" if fresh else
+                                                f"sending {have + short}: {have} ready, making {short}" if short else
                                                 f"sending {have}") + why if picks or short else "nothing to send" + why)
                 if not picks and not short:
                     return self._send(200, {"started": False, "designs": 0,
                                             "message": "no unsent Dreamstime designs match your choices (or make a batch with Dreamstime ticked)"})
-                j = FillJob(picks, bool(_state.get("enc_only")), make=short, filters=filters)
+                j = FillJob(picks, bool(_state.get("enc_only")), make=short, filters=filters, fresh=fresh)
                 _state["job"] = j
                 j.start()
             self._send(200, {"started": True, "designs": have + short, "making": short})

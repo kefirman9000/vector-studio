@@ -34,6 +34,7 @@ class DreamstimePanel(ttk.Frame):
         self.app = app
         self.allow_make = tk.BooleanVar(value=app.ui.get("dt_allow_make", True))
         self.make_n = tk.IntVar(value=int(app.ui.get("dt_make_n", 20) or 20))
+        self.fresh = tk.BooleanVar(value=app.ui.get("dt_fresh", True))
         self._making = None
         self._unsent = None
         self._unsent_at = 0
@@ -41,6 +42,7 @@ class DreamstimePanel(ttk.Frame):
         try:
             from vsg import bridge
             bridge.set_allow_make(lambda: bool(self.app.ui.get("dt_allow_make", True)))
+            bridge.set_fresh(lambda: bool(self.app.ui.get("dt_fresh", True)))
         except Exception:
             pass
         self.after(800, self._poll)
@@ -49,7 +51,8 @@ class DreamstimePanel(ttk.Frame):
     def _build(self):
         from vsg import bridge
         ttk.Label(self, text="Dreamstime works through a Firefox extension: it reads your weekly limit on Dreamstime, asks "
-                             "Vector Studio for exactly that many designs (making new ones if needed), and submits them.",
+                             "Vector Studio for exactly that many designs (by default a fresh batch of random vectors), "
+                             "uploads them and submits them.",
                   style="Hint.TLabel", wraplength=900, justify="left").pack(anchor="w", pady=(0, 8))
 
         # ① connection
@@ -85,10 +88,18 @@ class DreamstimePanel(ttk.Frame):
         d.pack(fill="x", pady=(2, 10))
         self.l_unsent = ttk.Label(d, text="", font=("Segoe UI", 10))
         self.l_unsent.pack(anchor="w")
-        ttk.Checkbutton(d, text="When there aren't enough unsent designs, let the extension have Vector Studio make new "
-                                "ones (then upload them too)", variable=self.allow_make, command=self._save).pack(anchor="w", pady=(4, 0))
-        ttk.Label(d, text="New designs use the Create tab's settings: size, mood, look and your category mix (or the "
-                          "categories picked in the extension). Dreamstime files are always made, whatever sites are ticked.",
+        ttk.Checkbutton(d, text="Let the extension have Vector Studio make new designs (then upload them too)",
+                        variable=self.allow_make, command=self._save).pack(anchor="w", pady=(4, 0))
+        f = ttk.Frame(d)
+        f.pack(anchor="w", padx=(22, 0))
+        ttk.Radiobutton(f, text="Fill my week = a fresh batch of random vectors, exactly as many as the week has left "
+                                "(made, uploaded and submitted with no review step)",
+                        variable=self.fresh, value=True, command=self._save).pack(anchor="w")
+        ttk.Radiobutton(f, text="Fill my week = designs already made first; make only what's missing",
+                        variable=self.fresh, value=False, command=self._save).pack(anchor="w")
+        ttk.Label(d, text="Fresh batches use every category at random (or the categories picked in the extension) and the "
+                          "Create tab's size and look. Otherwise new designs follow the Create tab's mood and category mix. "
+                          "Dreamstime files are always made, whatever sites are ticked.",
                   style="Hint.TLabel", wraplength=900, justify="left").pack(anchor="w", padx=(22, 0))
         m = ttk.Frame(d)
         m.pack(anchor="w", pady=(6, 0))
@@ -127,7 +138,7 @@ class DreamstimePanel(ttk.Frame):
             n = max(1, min(500, int(self.make_n.get())))
         except (tk.TclError, ValueError):
             n = 20
-        self.app.ui.update(dt_allow_make=self.allow_make.get(), dt_make_n=n)
+        self.app.ui.update(dt_allow_make=self.allow_make.get(), dt_make_n=n, dt_fresh=self.fresh.get())
         try:
             from vsg import jobs
             jobs._save("ui.json", self.app.ui)
