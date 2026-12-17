@@ -15,6 +15,16 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.99.0
+- **Symbol sets** (Packaging labels), all drawn here, no trademark or certification marks:
+  packaging handling marks (fragile, this way up, keep dry, keep away from heat, do not stack, stacking limit, centre of
+  gravity, use no hooks, do not roll, keep frozen, temperature limits, do not use knife), recycling marks and plastic
+  codes 1 to 7, kitchenware marks (dishwasher, microwave, freezer, oven safe, food safe, hand wash), cosmetics marks
+  (period after opening, vegan, keep cool) and red-diamond hazard warnings. Flat, square, round or outline tiles, with or
+  without captions, laid out with a clear margin and the last row centred.
+- **Target with arrows:** a bullseye with curved arrows sweeping in (marketing goal concept).
+- **Numbered step boxes:** rounded outline boxes with a number on top and an arrow into the next one.
+
 ## New in 1.98.0
 Ideas taken from Dreamstime's top listings in Marketing, Communication, Business, Design, Abstract, Education and Music.
 - **Word clouds:** marketing, business, education, music, technology, health, travel, Christmas and love words packed

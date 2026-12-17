@@ -163,5 +163,82 @@ def arrow_timeline(rng, W, H, pal):
     return doc, _info("arrow_timeline", f"{n} Step Arrow Timeline", ["arrow timeline", "roadmap", "milestones", f"{n} steps", "progress"], n, seq, pal.bg)
 
 
-STYLES = {"funnel": "Marketing funnel", "mix4p": "Marketing mix 4P", "puzzle": "Jigsaw puzzle", "arrow_timeline": "Arrow timeline"}
-GENERATORS = {"funnel": funnel, "mix4p": mix4p, "puzzle": puzzle, "arrow_timeline": arrow_timeline}
+def target_arrows(rng, W, H, pal):
+    """A bullseye seen at an angle with curved arrows sweeping in to the centre (marketing goal / success concept)."""
+    seq, ph, names = _setup(rng, pal, 3)
+    doc = Doc(W, H, pal.bg)
+    from .core import luminance as lum
+    dark_bg = lum(pal.bg) < 0.4
+    ring = rng.choice(["#F2F2F2", "#FFD166", "#E63946"] if dark_bg else ["#0E3B43", "#1B2A49", "#B71C1C", "#222222"])
+    cx, cy = W * 0.33, H * 0.5
+    ry = H * 0.4
+    rx = ry * rng.uniform(0.62, 1.0)
+    nr = rng.choice([3, 4])
+    for k in range(nr * 2 + 1):                          # rings alternate, ending on a solid bullseye; nothing stacked twice
+        f = 1 - k / (nr * 2 + 1)
+        doc.add("Target", Shape(ellipse(cx, cy, rx * f, ry * f), fill=ring if k % 2 == 0 else pal.bg))
+    na = rng.choice([1, 3, 3, 4])
+    cols = seq if na <= 3 else seq + [rng.choice(pal.colors)]
+    upper = rng.random() < 0.7
+    for j in range(na):
+        ty = cy + (j - (na - 1) / 2) * H * 0.07
+        tx = cx + rx * 0.12
+        sx = W * rng.uniform(0.8, 0.92)
+        sx = W * (0.9 - 0.035 * j)
+        sy = H * (0.1 + 0.07 * j) if upper else H * (0.62 + 0.07 * j)
+        # quadratic sweep from (sx,sy) to the head at (tx,ty), tapering toward the tail
+        mx, my = (tx + sx) / 2 + W * 0.02, ty
+        pts = []
+        N = 40
+        for t in [i / N for i in range(N + 1)]:
+            x = (1 - t) ** 2 * sx + 2 * (1 - t) * t * mx + t * t * (tx + W * 0.06)
+            y = (1 - t) ** 2 * sy + 2 * (1 - t) * t * my + t * t * ty
+            pts.append((x, y))
+        wmax = H * 0.028
+        left, right = [], []
+        for i, (x, y) in enumerate(pts):
+            a = pts[min(i + 1, N)]; b = pts[max(i - 1, 0)]
+            dx, dy = a[0] - b[0], a[1] - b[1]
+            L = math.hypot(dx, dy) or 1
+            w = wmax * (0.15 + 0.85 * i / N)
+            left.append((x - dy / L * w, y + dx / L * w)); right.append((x + dy / L * w, y - dx / L * w))
+        col = cols[j % len(cols)]
+        doc.add("Arrows", Shape(polygon(left + right[::-1]), fill=col))
+        hx = tx + W * 0.06
+        doc.add("Arrows", Shape(polygon([(tx - W * 0.012, ty), (hx + W * 0.012, ty - H * 0.05), (hx + W * 0.012, ty + H * 0.05)]), fill=col))
+    return doc, _info("target_arrows", "Target with Arrows Marketing Success Concept",
+                      ["target", "bullseye", "arrows", "goal", "success", "aim", "marketing strategy", "achievement"], 3, seq, pal.bg)
+
+
+def step_boxes(rng, W, H, pal):
+    """Rounded outline boxes, each with a number disc on top and an arrow out of its right side into the next."""
+    n = items(rng.choice([3, 4, 4, 5]))
+    seq, ph, names = _setup(rng, pal, n)
+    doc = Doc(W, H, pal.bg)
+    gap = W * 0.05
+    bw = (W * 0.9 - gap * (n - 1)) / n
+    bh = min(H * 0.62, bw * 1.5)
+    y0 = H * 0.55 - bh / 2
+    lw = bw * 0.06
+    from . import fonts
+    for i in range(n):
+        x = W * 0.05 + i * (bw + gap)
+        col = seq[i]
+        doc.add("Boxes", Shape(rounded_rect(x, y0, bw, bh, bw * 0.14), stroke=col, width=lw))
+        r = bw * 0.2
+        doc.add("Steps", Shape(circle(x + bw / 2, y0 - r * 0.15, r), fill=col))
+        for g in fonts.text("montserrat_bold", str(i + 1), x + bw / 2, y0 - r * 0.15, r * 0.9, None, _light_on(col, pal.bg), keep_case=True)[0]:
+            doc.add("Steps", g)
+        if i < n - 1:
+            ay = y0 + bh * 0.55
+            doc.add("Arrows", Shape(polygon([(x + bw, ay), (x + bw + gap * 0.6, ay)], closed=False), stroke=col, width=lw * 0.8))
+            doc.add("Arrows", Shape(polygon([(x + bw + gap * 0.55, ay - lw * 1.6), (x + bw + gap * 0.95, ay), (x + bw + gap * 0.55, ay + lw * 1.6)]), fill=col))
+        if rng.random() < 0.6:
+            _icon(doc, names[i], x + bw / 2, y0 + bh * 0.32, bw * 0.32, col, pal.bg)
+            _bars(doc, x + bw * 0.18, y0 + bh * 0.58, bw * 0.64, H * 0.014, 3, ph)
+    return doc, _info("step_boxes", f"{n} Steps Boxes Work Progress Template", ["steps", "boxes", "progress", "workflow", "numbered", "template",
+                                                                             "marketing communication"], n, seq, pal.bg)
+
+
+STYLES = {"funnel": "Marketing funnel", "mix4p": "Marketing mix 4P", "puzzle": "Jigsaw puzzle", "arrow_timeline": "Arrow timeline", "target_arrows": "Target with arrows", "step_boxes": "Numbered step boxes"}
+GENERATORS = {"funnel": funnel, "mix4p": mix4p, "puzzle": puzzle, "arrow_timeline": arrow_timeline, "target_arrows": target_arrows, "step_boxes": step_boxes}

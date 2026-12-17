@@ -368,3 +368,8 @@ def _meta(style, subj, full, shorts, desc, cols, bg, extra, must):
 STYLES = {"jar_labels": "Jar labels (jam, honey, pickles)", "candle_labels": "Candle labels", "soap_wraps": "Soap band wraps",
           "coffee_bag": "Coffee bag front"}
 GENERATORS = {"jar_labels": jar_labels, "candle_labels": candle_labels, "soap_wraps": soap_wraps, "coffee_bag": coffee_bag}
+
+
+from . import symbols as _sym  # noqa: E402
+STYLES.update(_sym.STYLES)
+GENERATORS.update(_sym.GENERATORS)

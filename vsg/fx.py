@@ -1018,6 +1018,9 @@ FX_CAT.setdefault("Infographic elements", {})["word_cloud"] = [(twinkle, ["Words
 FX_CAT.setdefault("Music", {})["music_notes_pack"] = [(bob, ["Notes"], dict(amp=0.008, period=1.6)), (glow, ["Splash"], dict(amount=0.2, period=2.5))]
 FX_CAT.setdefault("Sale banners & tags", {})["announce"] = [(beat, ["Bubble", "Words"], dict(amount=0.04, period=1.4, together=True)),
                                                             (pulses, ["Waves"], dict(share=1.0, period=1.2)), (glow, ["Rays"], dict(amount=0.15, period=2.0))]
-for _k in ("funnel", "mix4p", "puzzle", "arrow_timeline"):      # parts appear one after another, left to right
+for _k in ("funnel", "mix4p", "puzzle", "arrow_timeline", "target_arrows", "step_boxes"):      # parts appear one after another, left to right
     FX_CAT.setdefault("Infographic elements", {})[_k] = [(reveal, ["Funnel", "Steps", "Pieces", "Arrow", "Centre", "Icons", "Connectors",
-                                                                   "Text placeholders"], {})]
+                                                                   "Text placeholders", "Target", "Boxes"], {})]
+
+# symbol sets: the symbols bob gently, their frames pulse in turn
+FX_CAT.setdefault("Packaging labels", {})["symbol_set"] = [(bob, ["Symbols", "Captions"], dict(amp=0.006, period=3.2)), (pulses, ["Frames"], dict(share=0.5, period=3.0))]
