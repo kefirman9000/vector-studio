@@ -653,3 +653,7 @@ GENERATORS.update(_ml.GENERATORS)
 from . import maps5 as _m5      # noqa: E402  mosaic world maps
 STYLES.update(_m5.STYLES)
 GENERATORS.update(_m5.GENERATORS)
+
+from . import realmap as _rm    # noqa: E402  real region maps (country or state, real cities, rivers)
+STYLES.update(_rm.STYLES)
+GENERATORS.update(_rm.GENERATORS)

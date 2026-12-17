@@ -1006,3 +1006,5 @@ FX_CAT.setdefault("Retro & love", {})["heart_art"] = [(beat, ["Heart", "Balloons
 FX_CAT.setdefault("World maps", {})["mosaic_map"] = [(wave, ["Map"], dict(mode="x", bands=1, amount=0.3, period=4.0)),
                                                      (twinkle, ["Lights"], dict(share=0.5, amount=0.7, period=1.5)),
                                                      (wave, ["Rings"], dict(mode="radial", bands=1.5, period=3.0))]
+FX_CAT.setdefault("World maps", {})["region_map"] = [(twinkle, ["Lights"], dict(share=0.5, amount=0.7, period=1.5)), (bob, ["Pins"], dict(amp=0.006, period=2.4)),
+                                                     (pulses, ["Cities"], dict(share=0.4, period=2.5)), (twinkle, ["Route"], dict(share=0.5, amount=0.4, period=1.6))]
