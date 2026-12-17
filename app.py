@@ -2280,7 +2280,7 @@ class App(SimpleMode, tk.Tk):
         groups = {"Business": ["Finance & business", "Tech & digital", "Tech news", "Cybersecurity", "AI & futuristic", "Infographic elements",
                                "Icon sets", "Isometric", "Emblems & certificates", "3D icons & shapes",
                                "Modern abstract backgrounds", "Borders & design elements"],
-                  "Print & seasonal": ["Calendars", "Planners & lists", "Cards & invitations", "Seamless patterns", "Wedding stationery",
+                  "Print & seasonal": ["Christmas", "Calendars", "Planners & lists", "Cards & invitations", "Seamless patterns", "Wedding stationery",
                                        "Kids worksheets", "Packaging labels", "Retro posters", "Mandalas & geometric", "Zodiac & astrology",
                                        "Social media highlights",
                                        "Collections & stickers", "Badges, frames, dividers"]}

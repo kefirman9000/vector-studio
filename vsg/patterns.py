@@ -1343,3 +1343,8 @@ GENERATORS["coquette"] = _a7p.coquette
 from . import heartpat as _hp   # noqa: E402  seamless heart patterns
 STYLES.update(_hp.STYLES)
 GENERATORS.update(_hp.GENERATORS)
+
+
+from . import xmas as _xmas  # noqa: E402
+STYLES["xmas_pattern"] = "Christmas seamless pattern"
+GENERATORS["xmas_pattern"] = _xmas.pattern

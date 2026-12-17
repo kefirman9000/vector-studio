@@ -15,6 +15,19 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.100.0
+A new **Christmas** category, with ideas from the Christmas top listings on Dreamstime and Creative Market. Everything is
+drawn by the app: fir branches with needles, baubles, holly, pine cones, gifts, candy canes, bells, stars, snowflakes,
+string lights, stockings, Santa hats and trees.
+- **Backgrounds:** hanging baubles under fir branches; a snowflake border with copy space; a gold glitter wave with bokeh;
+  a fir-branch frame with holly, cones and baubles; a snowy winter forest (night with moon and stars, or day);
+  string lights in loops; a "Merry Christmas" lettering banner with holly.
+- **Sets on white:** Christmas trees (up to 15 in eight looks: layered, scalloped, swirl, made of stars, dotted,
+  low-poly, line art, rounded) and Christmas design elements (up to 15).
+- **Seamless border:** a horizontal garland of fir branches, baubles, pine cones and holly that repeats left to right.
+- **Seamless pattern** (in Seamless patterns): baubles, gifts, candy canes, bells, holly, stars, stockings, hats and trees.
+- Every style moves in video: baubles sway, glitter and lights twinkle, snow drifts.
+
 ## New in 1.99.0
 - **Symbol sets** (Packaging labels), all drawn here, no trademark or certification marks:
   packaging handling marks (fragile, this way up, keep dry, keep away from heat, do not stack, stacking limit, centre of

@@ -1024,3 +1024,17 @@ for _k in ("funnel", "mix4p", "puzzle", "arrow_timeline", "target_arrows", "step
 
 # symbol sets: the symbols bob gently, their frames pulse in turn
 FX_CAT.setdefault("Packaging labels", {})["symbol_set"] = [(bob, ["Symbols", "Captions"], dict(amp=0.006, period=3.2)), (pulses, ["Frames"], dict(share=0.5, period=3.0))]
+
+# Christmas: baubles sway, sparkles and snow twinkle, lights and bokeh glow, branches and trees breathe
+FX_CAT.setdefault("Christmas", {}).update({
+    "xmas_baubles": [(bob, ["Baubles"], dict(amp=0.008, period=3.4)), (twinkle, ["Sparkles"], dict(share=0.4, period=2.4))],
+    "xmas_snow_border": [(bob, ["Snowflakes", "Snow"], dict(amp=0.006, period=3.6)), (pulses, ["Snow"], dict(share=0.4, period=3.0))],
+    "xmas_gold_glitter": [(twinkle, ["Glitter", "Sparkles"], dict(share=0.35, period=2.2)), (pulses, ["Bokeh"], dict(share=0.4, period=4.0))],
+    "xmas_branch_frame": [(bob, ["Baubles", "Holly", "Cones"], dict(amp=0.005, period=3.6))],
+    "xmas_forest": [(bob, ["Snow"], dict(amp=0.006, period=3.4)), (pulses, ["Stars"], dict(share=0.4, period=2.6))],
+    "xmas_lights": [(twinkle, ["Lights"], dict(share=0.4, period=1.8))],
+    "xmas_banner": [(twinkle, ["Sparkles"], dict(share=0.4, period=2.4)), (bob, ["Holly"], dict(amp=0.005, period=3.2))],
+    "xmas_trees": [(bob, ["Trees"], dict(amp=0.006, period=3.0))],
+    "xmas_elements": [(bob, ["Elements"], dict(amp=0.008, period=3.0))],
+    "xmas_border": [(bob, ["Border"], dict(amp=0.004, period=3.6))],
+})
