@@ -279,3 +279,12 @@ for _k in ['score_bug', 'gameday_poster', 'bracket', 'equipment_icons', 'jersey'
 from . import arena as _ar      # noqa: E402  isometric stadium, spotlight hero
 STYLES.update(_ar.STYLES)
 GENERATORS.update(_ar.GENERATORS)
+
+from . import sports4 as _s4    # noqa: E402  flat gear sets, cartoon and collage stadiums, bracket, low-poly rays, esports stage
+STYLES.update(_s4.STYLES)
+GENERATORS.update(_s4.GENERATORS)
+
+from . import art7 as _a7s      # noqa: E402  racing flags, varsity patches
+for _k, (_label, _fn) in _a7s.SPORTS.items():
+    STYLES[_k] = _label
+    GENERATORS[_k] = _fn

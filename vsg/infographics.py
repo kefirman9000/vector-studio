@@ -429,3 +429,7 @@ def charts(rng, W, H, pal):
 
 
 GENERATORS = {"steps": steps, "timeline": timeline, "circular": circular, "options": options, "charts": charts}
+
+from . import art7 as _a7i      # noqa: E402  roadmap with milestones
+STYLES["roadmap"] = "Roadmap with milestones"
+GENERATORS["roadmap"] = _a7i.roadmap

@@ -966,3 +966,33 @@ _NEON_FX = {
 }
 FX_CAT.setdefault("Tech news", {}).update(_NEON_FX)
 FX_CAT.setdefault("Finance & business", {}).update(_NEON_FX)
+
+
+# sports: flat gear, stadiums, bracket, low-poly ball, esports stage, collage poster (nothing scrolls)
+_SPORT4_FX = {
+    "gear_flatlay": [(bob, ["Gear"], dict(amp=0.008, period=3.5))],
+    "stadium_city": [(bob, ["Clouds"], dict(amp=0.006, period=5.0)), (glow, ["Signs"], dict(amount=0.3, period=2.0))],
+    "bracket_pitch": [(twinkle, ["Pills"], dict(share=0.35, amount=0.4, period=1.8)), (spin, ["Balls"], dict(period=8.0)), (glow, ["Rays"], dict(amount=0.25, period=3.0))],
+    "lowpoly_rays": [(bob, ["Ball"], dict(amp=0.012, period=2.5)), (twinkle, ["Trail"], dict(share=0.6, amount=0.6, period=1.2))],
+    "esports_stage": [(twinkle, ["Sparkles"], dict(share=1.0, amount=0.7, period=1.5)), (glow, ["Beams"], dict(amount=0.2, period=3.0)),
+                      (bob, ["Gear"], dict(amp=0.006, period=3.0))],
+    "stadium_collage": [(bob, ["Blobs"], dict(amp=0.008, period=4.0)), (twinkle, ["Scraps"], dict(share=0.4, amount=0.5, period=2.0))],
+}
+FX_CAT.setdefault("Sports & fitness", {}).update(_SPORT4_FX)
+FX_CAT.setdefault("Retro posters", {})["stadium_collage"] = _SPORT4_FX["stadium_collage"]
+
+# ---------------------------------------------------------------- new reference looks (art7)
+_ART7_FX = {
+    "neo_brutal": [(bob, ["Stickers"], dict(amp=0.01, period=3.0)), (twinkle, ["Sparkles"], dict(share=1.0, amount=0.7, period=1.4))],
+    "origami": [(bob, ["Origami"], dict(amp=0.008, period=4.0)), (bob, ["Planes"], dict(amp=0.012, period=2.6))],
+    "tarot_frames": [(glow, ["Motifs"], dict(amount=0.3, period=3.0)), (twinkle, ["Frames"], dict(share=0.25, amount=0.5, period=1.8))],
+    "roadmap": [(wave, ["Pins", "Links"], dict(mode="x", bands=1, amount=0.35, period=3.0)), (bob, ["Pins"], dict(amp=0.006, period=2.2))],
+    "botanical_engraving": [(bob, ["Engraving"], dict(amp=0.004, period=5.0))],
+    "racing_flags": [(wave, ["Flags"], dict(mode="x", bands=1.5, amount=0.25, period=1.6)), (bob, ["Flags"], dict(amp=0.006, period=1.6))],
+    "varsity_patches": [(bob, ["Patches"], dict(amp=0.008, period=3.0)), (twinkle, ["Letters"], dict(share=0.4, amount=0.25, period=2.5))],
+}
+FX_CAT.setdefault("Modern abstract backgrounds", {}).update({k: _ART7_FX[k] for k in ("neo_brutal", "origami")})
+FX_CAT.setdefault("Zodiac & astrology", {})["tarot_frames"] = _ART7_FX["tarot_frames"]
+FX_CAT.setdefault("Infographic elements", {})["roadmap"] = _ART7_FX["roadmap"]
+FX_CAT.setdefault("Botanical", {})["botanical_engraving"] = _ART7_FX["botanical_engraving"]
+FX_CAT.setdefault("Sports & fitness", {}).update({k: _ART7_FX[k] for k in ("racing_flags", "varsity_patches")})

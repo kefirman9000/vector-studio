@@ -295,3 +295,7 @@ def wildflowers(rng, W, H, pal):
 
 
 GENERATORS = {"branches": branches, "arch": arch, "monstera": monstera, "wildflowers": wildflowers}
+
+from . import art7 as _a7b      # noqa: E402  vintage botanical engraving
+STYLES["botanical_engraving"] = "Vintage botanical engraving"
+GENERATORS["botanical_engraving"] = _a7b.botanical_engraving

@@ -15,6 +15,16 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.71.0
+- **Neo-brutalism:** bold outlined shapes with hard black shadows in five layouts (UI window, sticker border, giant
+  shapes, chat UI, full sticker sheet) on pastel or loud backgrounds.
+- **More new looks:** mystic tarot-style card frames, coquette bows and pearls pattern, roadmap infographic with
+  milestones, vintage botanical engraving, origami paper animals.
+- **Sports:** flat gear sets, cartoon city stadium, paper-collage stadiums in true isometric (bowl, ballpark, dome,
+  track, tennis; varied backdrops, no lights), tournament bracket, low-poly rays, esports stage, Swiss sport poster,
+  waving checkered racing flags and varsity chenille patches. No people.
+- All of these move in video.
+
 ## New in 1.70.0
 - **Neon fintech scenes:** a dotted globe beside a honeycomb of hexagons holding thin line icons; an isometric digital
   bank (a columned building of dots, a phone with a fingerprint ring, a floating card, glowing pin rings, chart panels on

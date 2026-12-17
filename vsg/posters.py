@@ -685,3 +685,8 @@ GENERATORS.update(_t26.POSTERS)
 from . import techyear as _ty      # noqa: E402  Y2K coming soon promo
 STYLES.update(_ty.POSTER_STYLES)
 GENERATORS.update(_ty.POSTER_GENERATORS)
+
+from . import sports4 as _s4p  # noqa: E402  sport posters: collage stadium, Swiss modernist
+for _k, (_label, _fn) in _s4p.POSTERS.items():
+    STYLES[_k] = _label
+    GENERATORS[_k] = _fn

@@ -426,3 +426,7 @@ def zodiac_wheel(rng, W, H, pal):
 
 STYLES = {"zodiac_set": "Zodiac sign symbols (all 12)", "constellation_poster": "Constellation posters", "zodiac_wheel": "Zodiac wheel"}
 GENERATORS = {"zodiac_set": zodiac_set, "constellation_poster": constellation_poster, "zodiac_wheel": zodiac_wheel}
+
+from . import art7 as _a7z      # noqa: E402  mystic tarot-style card frames
+STYLES["tarot_frames"] = "Mystic tarot card frames"
+GENERATORS["tarot_frames"] = _a7z.tarot_frames

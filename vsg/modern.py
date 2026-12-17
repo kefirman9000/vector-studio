@@ -1173,3 +1173,8 @@ GENERATORS["tint_shapes"] = _news_m._n3.GENERATORS["tint_shapes"]
 from . import xsaver as _xs      # noqa: E402  xscreensaver-inspired: marbling, crack lines, inkblot
 STYLES.update(_xs.MODERN_STYLES)
 GENERATORS.update(_xs.MODERN)
+
+from . import art7 as _a7      # noqa: E402  neo-brutalism blocks, origami paper animal
+for _k, (_label, _fn) in _a7.MODERN.items():
+    STYLES[_k] = _label
+    GENERATORS[_k] = _fn
