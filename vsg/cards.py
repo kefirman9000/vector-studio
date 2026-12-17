@@ -6,7 +6,7 @@ Gradients are built from fine bands of flat color, since every export format her
 Each design is drawn into one layer in painting order."""
 import math
 
-from .core import Doc, Shape, rect, rounded_rect, circle, ellipse, polygon, smooth_open, shade, mix, contrast, luminance
+from .core import Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon, smooth_open, shade, mix, contrast, luminance
 from .params import var, get
 from . import lettering as L
 from . import seasons as SE
@@ -129,21 +129,32 @@ def card_set(rng, W, H, pal, theme=None):
     doc = Doc(W, H, backdrop)
     pen = Pen(doc)
     n = 4
-    cols = 4 if W >= H * 1.25 else 2
+    cols = 4 if W >= H * 1.6 else 2           # 2 x 2 unless the page is really wide (cards stay big)
     rows = math.ceil(n / cols)
     m = min(W, H) * 0.06
     gw, gh = (W - 2 * m) / cols, (H - 2 * m) / rows
-    ch = min(gh * 0.88, gw * 0.88 * 1.4)
+    ch = min(gh * 0.9, gw * 0.9 * 1.4)
     cw = ch / 1.4
     bgs = rng.sample(th["bgs"], min(len(th["bgs"]), n)) + th["bgs"]
+    main_pen = pen
+    flatlay = 1.1 < W / H < 1.6                    # near 4:3: a fanned flat lay fills the page better than a grid
+    fl_w = min(W * 0.25, H * 0.72 / 1.4)
     words = _theme_words(th, y)
     rng.shuffle(words)
     layouts = rng.sample(["center", "wreath", "top", "corners", "pattern"], n)
     used = []
     for i in range(n):
         c, r = i % cols, i // cols
-        x0 = m + c * gw + (gw - cw) / 2
-        y0 = m + r * gh + (gh - ch) / 2
+        if flatlay:                               # a fanned flat lay of four big cards across the page
+            cw, ch = fl_w, fl_w * 1.4
+            ccx = W * (0.5 + (i - 1.5) * 0.215)
+            ccy = H * (0.47 if i % 2 == 0 else 0.53)
+            x0, y0 = ccx - cw / 2, ccy - ch / 2
+            pen = Pen(Doc(W, H, None))
+        else:
+            gap = cw * 0.12                       # the cards as one centred group with even gaps
+            x0 = (W - (cols * cw + (cols - 1) * gap)) / 2 + c * (cw + gap)
+            y0 = (H - (rows * ch + (rows - 1) * gap)) / 2 + r * (ch + gap)
         bg = bgs[i]
         light = luminance(bg) > 0.45
         acc = rng.choice(th["acc"])
@@ -197,6 +208,13 @@ def card_set(rng, W, H, pal, theme=None):
                  role="heading")
         for k in range(rng.randint(2, 5)):
             _sparkle(pen, x0 + cw * rng.uniform(0.12, 0.88), y0 + ch * rng.uniform(0.66, 0.92), cw * 0.015, mix(acc, bg, 0.2))
+        if flatlay:                               # turn the finished card a little and lay it on the page
+            ang = [-0.07, 0.05, -0.04, 0.07][i]
+            for _ln, shapes in pen.doc.layers:
+                for sh in shapes:
+                    sh.path = sh.path.rotate(ang, x0 + cw / 2, y0 + ch / 2)
+                    doc.add("Cards", sh)
+            pen = main_pen
     words_used = []                     # distinct motif words, one per kind ("coins" and "lucky coins" count once)
     for w in used:
         if w and not any(w.rstrip("s").split()[-1] == x.rstrip("s").split()[-1] for x in words_used):
@@ -429,18 +447,28 @@ def _goat(pen, x0, y0, s, col, dark, light, lowpoly, rng):
     """A stylized goat in profile, facing right, on a 100-unit grid at (x0, y0) scaled by s."""
     P = lambda pts: [(x0 + px * s, y0 + py * s) for px, py in pts]
     for lx in (31, 38, 63, 69):                 # legs and hooves
-        pen(rect(x0 + lx * s, y0 + 62 * s, 4.5 * s, 22 * s), fill=shade(col, -0.18))
-        pen(rect(x0 + lx * s, y0 + 81 * s, 4.5 * s, 4 * s), fill=dark)
+        pen(rounded_rect(x0 + lx * s, y0 + 60 * s, 4.8 * s, 24 * s, 2.2 * s), fill=shade(col, -0.18))
+        pen(rounded_rect(x0 + (lx - 0.3) * s, y0 + 81 * s, 5.4 * s, 4.2 * s, 1.4 * s), fill=dark)
     body = [(25, 52), (29, 41), (44, 37), (60, 38), (70, 42), (73, 52), (70, 63), (60, 67), (38, 67), (27, 63)]
     if lowpoly:
         cxb, cyb = 49, 52
         for i in range(len(body)):
             a, b = body[i], body[(i + 1) % len(body)]
             pen(polygon(P([(cxb, cyb), a, b])), fill=shade(col, (-0.12, 0.05, -0.04, 0.1)[i % 4]))
-    else:
-        pen(polygon(P(body)), fill=col)
-        for k in range(9):                       # wool curls along the back
-            pen(circle(x0 + (30 + k * 5) * s, y0 + (41 - 3 * math.sin(k / 8 * math.pi)) * s, 4 * s), fill=light)
+    else:                                        # a soft woolly body: a fleece of overlapping puffs round a rounded body
+        from .core import smooth_closed
+        pen(smooth_closed(P(body), tension=0.6), fill=col)
+        for k in range(26):
+            a = k / 26 * math.tau
+            px, py = 49 + 23 * math.cos(a), 52 + 13.5 * math.sin(a)
+            if py > 62:
+                continue
+            pen(circle(x0 + px * s, y0 + py * s, 5.2 * s), fill=col)
+        for k in range(14):                      # little wool curls on the fleece
+            px, py = 32 + (k % 7) * 5.6 + (2.8 if k >= 7 else 0), 45 + (k // 7) * 8
+            pen(Path().M(x0 + (px - 1.8) * s, y0 + py * s).C(x0 + (px - 1.8) * s, y0 + (py - 2.4) * s, x0 + (px + 1.8) * s,
+                                                                y0 + (py - 2.4) * s, x0 + (px + 1.8) * s, y0 + py * s),
+                stroke=light, width=1.1 * s, cap="round")
     pen(polygon(P([(24, 50), (18, 45), (22, 54)])), fill=shade(col, -0.1))                 # tail
     head = [(64, 44), (70, 30), (78, 27), (87, 33), (88, 39), (82, 42), (74, 50)]
     if lowpoly:
@@ -448,12 +476,21 @@ def _goat(pen, x0, y0, s, col, dark, light, lowpoly, rng):
         pen(polygon(P([(70, 30), (78, 27), (87, 33), (74, 50)])), fill=shade(col, 0.08))
         pen(polygon(P([(87, 33), (88, 39), (82, 42), (74, 50)])), fill=col)
     else:
-        pen(polygon(P(head)), fill=col)
-    pen(polygon(P([(73, 31), (65, 27), (71, 35)])), fill=shade(col, -0.2))                 # ear
-    horn = [(76, 28), (74, 19), (67, 14), (60, 17), (61, 24)]
-    pen(smooth_open(P(horn)), stroke=dark, width=3.2 * s, cap="round")
+        from .core import smooth_closed
+        pen(smooth_closed(P(head), tension=0.55), fill=col)
+        pen(ellipse(x0 + 85 * s, y0 + 38 * s, 3.6 * s, 3 * s), fill=light)                 # muzzle
+    pen(polygon(P([(73, 31), (63, 29), (71, 36)])), fill=shade(col, -0.2))                 # ear
+    horn = [(76, 28), (75, 19), (69, 13), (61, 14), (58, 20), (61, 25), (65, 23)]          # a curled horn
+    pen(smooth_open(P(horn)), stroke=dark, width=3.4 * s, cap="round")
+    for k in range(4):                                                                      # ridges on the horn
+        hx, hy = P([horn[1 + k]])[0]
+        pen(circle(hx, hy, 1.0 * s), fill=mix(dark, light, 0.4))
     pen(polygon(P([(83, 41), (86, 50), (80, 43)])), fill=light)                             # beard
-    pen(circle(x0 + 80 * s, y0 + 33 * s, 1.4 * s), fill=dark)
+    if lowpoly:
+        pen(circle(x0 + 80 * s, y0 + 33 * s, 1.4 * s), fill=dark)
+    else:                                                                                   # a happy closed eye
+        pen(Path().M(x0 + 78 * s, y0 + 33 * s).C(x0 + 79 * s, y0 + 31.5 * s, x0 + 81 * s, y0 + 31.5 * s, x0 + 82 * s, y0 + 33 * s),
+            stroke=dark, width=1.1 * s, cap="round")
 
 
 def lunar_goat(rng, W, H, pal):

@@ -1,5 +1,5 @@
 {
-"build": "c409cb763e",
+"build": "43eb750c03",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "ad95fb3968",
@@ -22,7 +22,7 @@
 "vsg/brand.py": "06511c7ad1",
 "vsg/bridge.py": "96775eed25",
 "vsg/calendars.py": "b697fee05f",
-"vsg/cards.py": "f49e7fe926",
+"vsg/cards.py": "8a26d38641",
 "vsg/clipshape.py": "993dfdd2f8",
 "vsg/compliance.py": "ad99016a64",
 "vsg/core.py": "9a0f3925ae",
@@ -135,7 +135,7 @@
 "vsg/raster_cairo.py": "457e793529",
 "vsg/ratings.py": "2f537d54ae",
 "vsg/realmap.py": "e183fbb522",
-"vsg/recolor.py": "0f12d9e8d8",
+"vsg/recolor.py": "e090093af0",
 "vsg/report.py": "c78f97cf9d",
 "vsg/results.py": "5e3268bc61",
 "vsg/retro.py": "e7904ab58d",
@@ -164,7 +164,7 @@
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
-"vsg/version.py": "8f950994d1",
+"vsg/version.py": "b5b5cb4aa6",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
