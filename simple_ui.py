@@ -69,6 +69,7 @@ PICKS = [
     ("🌈", "Modern backgrounds", "Modern abstract backgrounds"),
     ("📰", "Tech news", "Tech news"),
     ("🎄", "Christmas", "Christmas"),
+    ("🏮", "Holidays", "Holidays (paper cut)"),
 ]
 NO_HOLIDAY = "No holiday"
 RANDOM_HOLIDAY = "🎲 Random holiday"

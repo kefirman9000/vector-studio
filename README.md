@@ -15,6 +15,21 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.101.0
+Ideas from GraphicRiver and Design Bundles best sellers and a top Adobe Stock seller's portfolio.
+- **Holidays (paper cut)**, a new category for the coming season, in a layered paper look (flat pieces with offset
+  shadows, no blur):
+  - **Chinese New Year 2027:** Year of the Goat, red lanterns, layered clouds, fireworks, gold 2027.
+  - **Valentine's Day:** layered hearts, as a greeting or a sale banner with a shop-now button.
+  - **8 March Women's Day:** a layered number 8 with paper tulips.
+  - **Ramadan Kareem / Eid Mubarak:** gold crescent, hanging lanterns, layered domes and minarets.
+- **Oil price crisis concepts** (Finance & business): pump jacks with barrels and a rising arrow, fuel pumps with a price
+  board going up, barrels with a candlestick chart, a supply-chain disruption scene. All prices are made up.
+- **Retro futuristic design elements** (Collections & stickers): sets of 12-24 Y2K shapes (sparkles, starbursts, orbits,
+  wire spheres, checker circles, arches, blobs, spirals) in black, acid green or retro colours.
+- **Landscape monogram letters** (Emblems & certificates): a pine forest, mountain lake, sunset, night sky or snowy scene
+  cut into every letter A-Z, or into one big letter.
+
 ## New in 1.100.0
 A new **Christmas** category, with ideas from the Christmas top listings on Dreamstime and Creative Market. Everything is
 drawn by the app: fir branches with needles, baubles, holly, pine cones, gifts, candy canes, bells, stars, snowflakes,

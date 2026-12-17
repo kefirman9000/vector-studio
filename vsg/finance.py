@@ -392,3 +392,8 @@ for _k in ("market_board", "sector_screen", "index_screen", "fintech_scene"):
 for _k in ("hex_globe", "iso_bank", "iso_phone"):
     STYLES[_k] = _news_f._n4.STYLES[_k]
     GENERATORS[_k] = _news_f._n4.GENERATORS[_k]
+
+
+from . import oil as _oil  # noqa: E402
+STYLES.update(_oil.STYLES)
+GENERATORS.update(_oil.GENERATORS)

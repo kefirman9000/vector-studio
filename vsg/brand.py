@@ -880,3 +880,8 @@ GENERATORS = {"logo_marks": logo_marks, "monogram": monogram, "crest": crest, "v
 from . import awards as _aw      # noqa: E402  more certificate layouts, trophies, medals, winner emblems
 STYLES.update(_aw.STYLES)
 GENERATORS.update(_aw.GENERATORS)
+
+
+from . import scenemono as _sm  # noqa: E402
+STYLES.update(_sm.STYLES)
+GENERATORS.update(_sm.GENERATORS)

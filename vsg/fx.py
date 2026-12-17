@@ -1038,3 +1038,14 @@ FX_CAT.setdefault("Christmas", {}).update({
     "xmas_elements": [(bob, ["Elements"], dict(amp=0.008, period=3.0))],
     "xmas_border": [(bob, ["Border"], dict(amp=0.004, period=3.6))],
 })
+
+# oil crisis: the price arrow draws itself; retro elements bob; scene letters reveal; paper cut holidays
+FX_CAT.setdefault("Finance & business", {})["oil_crisis"] = [(reveal, ["Chart", "Arrow"], {}), (bob, ["Pumps", "Barrels", "Ship"], dict(amp=0.004, period=3.4))]
+FX_CAT.setdefault("Collections & stickers", {})["retro_elements"] = [(bob, ["Elements"], dict(amp=0.008, period=3.0))]
+FX_CAT.setdefault("Emblems & certificates", {})["scene_letters"] = [(reveal, ["Scenes", "Outlines"], {})]
+FX_CAT.setdefault("Holidays (paper cut)", {}).update({
+    "pc_lunar": [(bob, ["Lanterns"], dict(amp=0.008, period=3.4)), (twinkle, ["Fireworks"], dict(share=0.5, period=2.0))],
+    "pc_valentine": [(beat, ["Hearts"], dict(amount=0.03, period=1.6, together=True)), (bob, ["Floating"], dict(amp=0.01, period=3.0))],
+    "pc_womens_day": [(bob, ["Flowers", "Petals"], dict(amp=0.006, period=3.2))],
+    "pc_ramadan": [(bob, ["Lanterns"], dict(amp=0.008, period=3.6)), (twinkle, ["Stars"], dict(share=0.4, period=2.4))],
+})

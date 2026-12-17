@@ -715,3 +715,8 @@ def _mk(pack):
 
 GENERATORS = {k: _mk(k) for k in PACKS}
 GENERATORS["stickers"] = lambda rng, W, H, pal: sheet(rng, W, H, pal, rng.choice(list(PACKS)), "sticker")
+
+
+from . import retroshapes as _rs  # noqa: E402
+STYLES.update(_rs.STYLES)
+GENERATORS.update(_rs.GENERATORS)
