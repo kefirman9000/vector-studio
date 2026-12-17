@@ -1,5 +1,5 @@
 {
-"build": "d03d8d0059",
+"build": "5666ad4697",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "ad95fb3968",
@@ -16,7 +16,7 @@
 "vsg/awards.py": "c67b53d7b7",
 "vsg/backgrounds.py": "5b06717ed9",
 "vsg/balls3d.py": "df110b16be",
-"vsg/batch.py": "0527431444",
+"vsg/batch.py": "65ead8bac9",
 "vsg/beauty.py": "ce4dab4008",
 "vsg/botan.py": "4558d795b5",
 "vsg/botanical.py": "02c584d2b6",
@@ -73,7 +73,7 @@
 "vsg/fontdata/special_elite.py": "e60b588eb1",
 "vsg/fonts.py": "3f8a16f382",
 "vsg/food.py": "099771843d",
-"vsg/fx.py": "5a70d43ca8",
+"vsg/fx.py": "e4ba72c069",
 "vsg/gaming.py": "fb00a88f2e",
 "vsg/gaming2.py": "164aceb8c6",
 "vsg/geo10.py": "140983c02f",
@@ -125,7 +125,7 @@
 "vsg/packs.py": "053bb00f19",
 "vsg/palettes.py": "e71457a3ab",
 "vsg/params.py": "1031f216fa",
-"vsg/patterns.py": "cc2828544b",
+"vsg/patterns.py": "9fe2cb189a",
 "vsg/patterns3.py": "c0e0c725b5",
 "vsg/patterns4.py": "1e1bd8903d",
 "vsg/people2.py": "003fbae004",
@@ -168,7 +168,7 @@
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
-"vsg/version.py": "5a194a829e",
+"vsg/version.py": "ae2ea02658",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
@@ -176,6 +176,7 @@
 "vsg/worksheets.py": "ca448b9cb5",
 "vsg/worldmask.py": "bf724e78b2",
 "vsg/worldshapes.py": "4a59fe4a0a",
+"vsg/xmas.py": "11ef683555",
 "vsg/xsaver.py": "c45de4f1fc",
 "vsg/zodiac.py": "24e10572d2"
 }
