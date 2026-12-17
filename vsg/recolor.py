@@ -48,7 +48,7 @@ for _mode, _names in (("", _ALL), ("rg", _RG), ("nature", _NATURE), ("gold", _GO
     for _n in _names.split():
         AUTO[_n] = _mode
 # real flags: their colours are the point, so they never change
-NEVER = {"flag_code", "rangoli"}   # rangoli: marigold, diya flames and its six real colour sets
+NEVER = {"flag_code", "rangoli", "retro_bands"}   # rangoli: marigold, diya flames and its six real colour sets
 
 
 def _kept(hsv, mode):

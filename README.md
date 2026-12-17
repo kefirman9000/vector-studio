@@ -15,6 +15,21 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.96.3 (fixes from your ratings, part 3)
+- **Phone wallet and payment terminal:** a soft backdrop with rings, dots and plus signs; money-in and money-out
+  notifications beside the phone; a receipt printing out of the terminal; a card with a sheen band, card number dots,
+  a contactless mark and a plain hologram (no card-brand circles).
+- **Molecules:** one big hero molecule with a glow and the rest round it, atoms that never pile up, double bonds, and
+  flat two-tone spheres.
+- **Corner decorations** are bigger, with longer flourishes and sometimes a thin frame line; **garland** strands hang one
+  under another instead of crossing.
+- **Polka dots:** five looks (classic, two colour, confetti, rings, bullseye); **doodle patterns** (coffee and the rest)
+  have bigger motifs.
+- **Retro 70s stripes** keep their warm colours (the palette no longer turns them cyan) and the zigzag and wave
+  layouts repeat down the page.
+- **Grainy gradient poster:** vivid aura colour sets, blobs that blend into each other without hard edges, and the
+  headline turns white or black depending on what's behind it.
+
 ## New in 1.96.2 (fixes from your ratings, part 2)
 - **Robot:** bigger, waving, with a chest panel, chat bubbles (typing dots and messages) and a dot field behind.
 - **Piggy bank:** two ears and a cheek, coins dropping in, coin stacks growing beside it, and a rising chart and arrow

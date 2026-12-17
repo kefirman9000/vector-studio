@@ -34,6 +34,24 @@ def _percent(doc, layer, x, y, s, col):
     doc.add(layer, Shape(circle(x + s * 0.24, y + s * 0.28, s * 0.15), stroke=col, width=s * 0.1))
 
 
+def _backdrop(doc, rng, cx, cy, R, c1, c2, bg, layer="Backdrop"):
+    """A soft blob behind the main object, with rings, dots and plus signs around it, so it doesn't float on flat colour."""
+    from .core import smooth_closed
+    pts = [(cx + math.cos(a) * R * rng.uniform(0.85, 1.12), cy + math.sin(a) * R * rng.uniform(0.85, 1.12)) for a in [i * math.tau / 9 for i in range(9)]]
+    doc.add(layer, Shape(smooth_closed(pts), fill=mix(bg, c1, 0.14)))
+    doc.add(layer, Shape(circle(cx, cy, R * 1.35), stroke=mix(bg, c1, 0.2), width=R * 0.012))
+    for _ in range(18):
+        a, d = rng.uniform(0, math.tau), R * rng.uniform(1.15, 1.9)
+        x, y = cx + math.cos(a) * d, cy + math.sin(a) * d
+        col = mix(bg, rng.choice([c1, c2]), 0.45)
+        if rng.random() < 0.5:
+            doc.add(layer, Shape(circle(x, y, R * rng.uniform(0.012, 0.025)), fill=col))
+        else:
+            k = R * rng.uniform(0.025, 0.04)
+            doc.add(layer, Shape(rect(x - k, y - k * 0.28, 2 * k, k * 0.56), fill=col))
+            doc.add(layer, Shape(rect(x - k * 0.28, y - k, k * 0.56, 2 * k), fill=col))
+
+
 def _box(W, H):
     ax0, ay0, ax1, ay1 = _area(W, H)
     u = min(ax1 - ax0, ay1 - ay0) / 100
@@ -120,7 +138,17 @@ def pos_terminal(rng, W, H, pal):
     ax0, ay0, ax1, ay1, u, cx, cy = _box(W, H)
     body = rng.choice(["#263238", "#37474F", "#1F2937"])
     tw, th = u * 34, u * 62
-    tx, ty = cx - tw / 2 - u * 8, cy - th / 2 + u * 4
+    tx, ty = cx - tw / 2 - u * 8, cy - th / 2 + u * 10
+    _backdrop(doc, rng, cx + u * 6, cy, u * 52, c1, c2, bg)
+    # a receipt coming out of the top of the terminal
+    rw, rh = tw * 0.7, u * 22
+    rx, ry = tx + (tw - rw) / 2, ty - rh + u * 2
+    zig = [(rx + rw * i / 10, ry - (u * 1.2 if i % 2 else 0)) for i in range(11)]
+    doc.add("Receipt", Shape(polygon(zig + [(rx + rw, ty + u * 2), (rx, ty + u * 2)]), fill="#FFFFFF", stroke=mix(body, "#FFFFFF", 0.7),
+                             width=u * 0.3))
+    for k in range(4):
+        doc.add("Receipt", Shape(rect(rx + u * 2.5, ry + u * (3.5 + k * 3.6), rw * (0.55 if k % 2 else 0.7), u * 1.1), fill="#B0BEC5"))
+        doc.add("Receipt", Shape(rect(rx + rw - u * 7, ry + u * (3.5 + k * 3.6), u * 4.5, u * 1.1), fill="#90A4AE"))
     doc.add("Terminal", Shape(rounded_rect(tx + u * 1.5, ty + u * 2, tw, th, u * 4), fill=mix(bg, "#000000", 0.25)))
     doc.add("Terminal", Shape(rounded_rect(tx, ty, tw, th, u * 4), fill=body))
     sx, sy, sw, sh = tx + u * 3, ty + u * 4, tw - u * 6, th * 0.36
@@ -143,9 +171,21 @@ def pos_terminal(rng, W, H, pal):
     doc.add("Card", Shape(rounded_rect(cxx + u * 1.2, cyy + u * 1.6, cw_, ch_, u * 2.5), fill=mix(bg, "#000000", 0.25)))
     doc.add("Card", Shape(rounded_rect(cxx, cyy, cw_, ch_, u * 2.5), fill=c1))
     doc.add("Card", Shape(rounded_rect(cxx + u * 4, cyy + u * 7, u * 7, u * 5.4, u * 1), fill="#F5C451"))
-    doc.add("Card", Shape(rect(cxx, cyy + ch_ * 0.7, cw_, u * 0.01), fill=c1))
-    for k in range(4):
-        doc.add("Card", Shape(rect(cxx + u * 4 + k * u * 8, cyy + ch_ * 0.72, u * 6, u * 1.6), fill=mix(c1, "#FFFFFF", 0.6)))
+    doc.add("Card", Shape(polygon([(cxx + cw_ * 0.45, cyy), (cxx + cw_ * 0.75, cyy), (cxx + cw_ * 0.4, cyy + ch_), (cxx + cw_ * 0.1, cyy + ch_)]),
+                          fill=mix(c1, "#FFFFFF", 0.12)))           # a diagonal sheen band across the card
+    ink = "#FFFFFF" if luminance(c1) < 0.55 else "#263238"
+    for k in range(4):                                             # card number as four groups of dots
+        for j in range(4):
+            doc.add("Card", Shape(circle(cxx + u * 4.5 + k * u * 8.6 + j * u * 1.8, cyy + ch_ * 0.72, u * 0.6), fill=mix(ink, c1, 0.25)))
+    doc.add("Card", Shape(rect(cxx + u * 4, cyy + ch_ * 0.84, u * 12, u * 1.2), fill=mix(ink, c1, 0.45)))
+    hx, hy = cxx + cw_ - u * 10, cyy + ch_ * 0.74                    # a plain silver hologram square (no card brand)
+    doc.add("Card", Shape(rounded_rect(hx, hy, u * 6.5, u * 4.5, u * 0.8), fill="#C9CED6"))
+    doc.add("Card", Shape(polygon([(hx + u * 1.5, hy), (hx + u * 3.5, hy), (hx + u * 1.8, hy + u * 4.5), (hx, hy + u * 4.5), (hx, hy + u * 3)]),
+                          fill="#E6E9EE"))
+    for k in range(3):                                             # contactless mark next to the chip
+        r = u * (1.6 + k * 1.3)
+        pts = [(cxx + u * 14 + r * math.cos(math.radians(a)), cyy + u * 9.7 + r * math.sin(math.radians(a))) for a in range(-45, 46, 9)]
+        doc.add("Card", Shape(polygon(pts, closed=False), stroke=mix(ink, c1, 0.3), width=u * 0.5, cap="round"))
     wc = c2 if contrast(c2, bg) > 1.6 else mix(c1, "#FFFFFF", 0.5)
     for k in range(3):          # contactless waves on the far side of the card
         r = u * (5 + k * 4)

@@ -991,16 +991,21 @@ def retro_bands(rng, W, H, pal):
                 pts.append((ox + r * math.cos(a), oy + r * math.sin(a)))
             pts.append((-bw * 2 if sx > 0 else W + bw * 2, oy + sy * r))
             pen(polygon(pts, closed=False), stroke=cols[k], width=bw * 1.02, cap="butt", join="round")
-    elif look == "s":
-        for k in range(n):
-            off = (k - (n - 1) / 2) * bw
-            pts = []
-            for q in range(81):
-                u = q / 80
-                x = -W * 0.05 + W * 1.1 * u
-                y = H / 2 + math.sin(u * math.pi * 2 + 0.4) * H * 0.22 + off
-                pts.append((x, y))
-            pen(smooth_open(pts), stroke=cols[k], width=bw * 1.02, cap="butt")
+    elif look == "s":                                   # one, two or three wavy groups down the page
+        groups = rng.choice([1, 2, 3])
+        ph = rng.uniform(0, 1)
+        for g in range(groups):
+            yc = H * (g + 0.5) / groups
+            amp = H * (0.22 if groups == 1 else 0.12)
+            for k in range(n):
+                off = (k - (n - 1) / 2) * bw
+                pts = []
+                for q in range(81):
+                    u = q / 80
+                    x = -W * 0.05 + W * 1.1 * u
+                    y = yc + math.sin(u * math.pi * 2 + 0.4 + ph) * amp + off
+                    pts.append((x, y))
+                pen(smooth_open(pts), stroke=cols[k], width=bw * 1.02, cap="butt")
     elif look == "rainbow":
         cx, cy = W * rng.choice([0.3, 0.5, 0.7]), H * 1.02
         for rep in range(2 if rng.random() < 0.5 else 1):
@@ -1009,15 +1014,20 @@ def retro_bands(rng, W, H, pal):
                 r = s * 0.25 + (n - 1 - k) * bw
                 pts = [(ox + r * math.cos(math.pi + t / 40 * math.pi), cy + r * math.sin(math.pi + t / 40 * math.pi)) for t in range(41)]
                 pen(polygon(pts, closed=False), stroke=cols[k], width=bw * 1.02, cap="butt")
-    else:   # zigzag with rounded turns
-        for k in range(n):
-            off = (k - (n - 1) / 2) * bw
-            pts = []
-            for q in range(7):
-                x = -W * 0.1 + W * 1.2 * q / 6
-                y = H * (0.35 if q % 2 else 0.65) + off
-                pts.append((x, y))
-            pen(polygon(pts, closed=False), stroke=cols[k], width=bw * 1.02, cap="butt", join="round")
+    else:   # zigzags with rounded turns, repeated down the page
+        groups = rng.choice([2, 3])
+        zig = rng.choice([4, 6, 8])
+        for g in range(groups):
+            yc = H * (g + 0.5) / groups
+            amp = H / groups * 0.28
+            for k in range(n):
+                off = (k - (n - 1) / 2) * bw
+                pts = []
+                for q in range(zig + 1):
+                    x = -W * 0.1 + W * 1.2 * q / zig
+                    y = yc + (amp if q % 2 else -amp) + off
+                    pts.append((x, y))
+                pen(polygon(pts, closed=False), stroke=cols[k], width=bw * 1.02, cap="butt", join="round")
     full = (f"Retro 70s Stripes Background, Groovy {look.title() if look != 's' else 'Wavy'} Bands in Warm Vintage Colors, "
             f"Seventies Vector Design for Posters, Covers and Social Media")
     shorts = ["Retro 70s Stripes Background", "Groovy Retro Stripes", "70s Stripes"]

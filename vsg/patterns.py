@@ -349,21 +349,47 @@ def floral(rng, W, H, pal):
 
 def polka(rng, W, H, pal):
     T, rx, ry, reps = _setup(rng, W, H)
+    look = rng.choice(["classic", "classic", "two", "multi", "rings", "centre"])
     n = cells(rng.choice([4, 5, 6, 8]), 1, 40)
     step = T / n
     c1, c2 = pal.pick(rng, 2)
-    r1 = step * rng.uniform(0.16, 0.26)
-    two = rng.random() < 0.5
+    cols = pal.pick(rng, 4) if hasattr(pal, "pick") else [c1, c2]
+    r1 = step * rng.uniform(0.18, 0.28)
     tile = []
-    for j in range(n):
-        for i in range(n):
-            tile.append(Shape(circle(i * step + step / 2, j * step + step / 2, r1), fill=c1))
-            if two:
-                tile.append(Shape(circle(i * step, j * step, r1 * 0.5), fill=c2))
+    if look == "multi":                                  # confetti dots: many sizes and colours, tossed
+        pts = []
+        for _ in range(n * n * 12):
+            if len(pts) >= n * n * 2:
+                break
+            x, y, r = rng.uniform(0, T), rng.uniform(0, T), step * rng.uniform(0.08, 0.3)
+            if all(min(abs(x - a), T - abs(x - a)) ** 2 + min(abs(y - b), T - abs(y - b)) ** 2 > (r + rb + step * 0.06) ** 2
+                   for a, b, rb in pts):
+                pts.append((x, y, r))
+                tile.append(Shape(circle(x, y, r), fill=rng.choice(cols)))
+    else:
+        for j in range(n):
+            for i in range(n):
+                x, y = i * step + step / 2 + (step / 2 if (look != "classic" and j % 2) else 0), j * step + step / 2
+                if look == "rings":
+                    p = circle(x, y, r1)
+                    p.extend(circle(x, y, r1 * 0.62))
+                    tile.append(Shape(p, fill=c1, evenodd=True))
+                    tile.append(Shape(circle(x, y, r1 * 0.3), fill=c2))
+                elif look == "centre":
+                    tile.append(Shape(circle(x, y, r1), fill=c1))
+                    tile.append(Shape(circle(x, y, r1 * 0.45), fill=c2))
+                else:
+                    tile.append(Shape(circle(x, y, r1), fill=c1 if look == "classic" or (i + j) % 2 else c2))
+        if look == "classic" and rng.random() < 0.5:
+            for j in range(n):
+                for i in range(n):
+                    tile.append(Shape(circle(i * step, j * step, r1 * 0.5), fill=c2))
     doc = Doc(W, H, pal.bg)
     _repeat(doc, "Dots", _wrap(tile, T), T, rx, ry)
-    return doc, _info("polka", "Polka Dot", ["polka dots", "dots", "spots", "circles", "dotted"],
-                      ["classic", "retro", "simple", "minimal"], [c1, c2] if two else [c1], pal.bg, reps)
+    what = {"classic": "Polka Dot", "two": "Two Colour Polka Dot", "multi": "Colorful Confetti Polka Dot", "rings": "Ring Polka Dot",
+            "centre": "Bullseye Polka Dot"}[look]
+    return doc, _info("polka", what, ["polka dots", "dots", "spots", "circles", "dotted"],
+                      ["classic", "retro", "simple", "minimal", "confetti" if look == "multi" else "geometric"], cols[:3], pal.bg, reps)
 
 
 def chevron(rng, W, H, pal):
@@ -1277,7 +1303,7 @@ def _doodle_pattern(name):
         draw, subject, motifs, tags, bgs = _doodle_themes()[name]
         T, rx, ry, reps = _setup(rng, W, H)
         bg = rng.choice(bgs)
-        size = S(T * rng.uniform(0.15, 0.22))
+        size = S(T * rng.uniform(0.19, 0.26))              # motifs big enough to read when the tile repeats
         mode = _pick_layout(rng)
         pts = _place(rng, T, spacing(size * 1.15), count(200, 3, 1000), mode)
         tmp = Doc(T, T, bg)

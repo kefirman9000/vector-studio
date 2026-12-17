@@ -333,23 +333,57 @@ def vaporwave(rng, W, H, pal):
                       ["vaporwave", "synthwave", "poster"])
 
 
+GRAINY_SETS = [  # background, three blob colours: vivid aura gradients
+    ("#FDE7E4", ["#FF6B6B", "#FFB347", "#C77DFF"]), ("#E8ECFF", ["#5B7CFA", "#B388FF", "#FF9AA2"]),
+    ("#FFF1E6", ["#FF7B54", "#FFB26B", "#FFD56F"]), ("#E9FFF7", ["#2EC4B6", "#A0E7E5", "#B4A7F5"]),
+    ("#1A1033", ["#7B2CBF", "#FF4D6D", "#4CC9F0"]), ("#0E1726", ["#3A86FF", "#8338EC", "#FF006E"]),
+    ("#FFF5F9", ["#FF8FAB", "#FFC2D1", "#A2D2FF"]), ("#F4F0FF", ["#9D4EDD", "#F72585", "#FFBE0B"]),
+]
+
+
 def grainy(rng, W, H, pal):
-    cols = pal.pick(rng, 3)
-    bg = mix(pal.bg, cols[0], 0.2)
+    if rng.random() < 0.75:                                # curated vivid aura colours most of the time
+        bg, cols = rng.choice(GRAINY_SETS)
+        cols = cols[:]
+        rng.shuffle(cols)
+    else:
+        cols = pal.pick(rng, 3)
+        bg = mix(pal.bg, cols[0], 0.2)
     doc = Doc(W, H, bg)
     pen = Pen(doc)
     s = min(W, H)
-    blobs = [(rng.uniform(0.1, 0.9) * W, rng.uniform(0.1, 0.8) * H, s * rng.uniform(0.35, 0.6), cols[k % len(cols)]) for k in range(4)]
-    for x, y, r, c in blobs:                               # soft blobs: stacked circles fading out
+    blobs = [(rng.uniform(0.1, 0.9) * W, rng.uniform(0.1, 0.8) * H, s * rng.uniform(0.45, 0.75), cols[k % len(cols)]) for k in range(4)]
+    drawn = []
+
+    def colour_at(px, py):
+        """The colour already painted at a point (background, then each blob drawn so far)."""
+        col = bg
+        for (x0, y0, r0, rings) in drawn:
+            d = math.hypot(px - x0, py - y0)
+            if d < r0:
+                col = rings[min(len(rings) - 1, int((1 - d / r0) * len(rings)))]
+        return col
+    for x, y, r, c in blobs:                               # soft blobs: stacked circles fading into what is under them
+        rings = []
         for k in range(44):
             f = 1 - k / 44
-            pen(circle(x, y, r * f), fill=mix(c, bg, 0.985 - 0.95 * (k / 44) ** 0.6))
+            ra = r * (f - 0.5 / 44)
+            under = [colour_at(x + math.cos(a) * ra, y + math.sin(a) * ra) for a in [i * math.tau / 12 for i in range(12)]]
+            from .core import hex_to_rgb, rgb_to_hex
+            rgb = [sum(hex_to_rgb(u)[i] for u in under) / len(under) for i in range(3)]
+            u_avg = rgb_to_hex(tuple(int(round(v)) for v in rgb))
+            col = mix(c, u_avg, 0.985 - 0.95 * (k / 44) ** 0.6)
+            rings.append(col)
+        for k, col in enumerate(rings):
+            pen(circle(x, y, r * (1 - k / 44)), fill=col)
+        drawn.append((x, y, r, rings))
     for _ in range(int(3200 * (W * H) / (4800 * 3400))):
         x, y = rng.uniform(0, W), rng.uniform(0, H)
         light = rng.random() < 0.5
         pen(circle(x, y, s * rng.uniform(0.0005, 0.0014)), fill="#FFFFFF" if light else "#000000")
     word = rng.choice(WORDS)
-    tc = "#FFFFFF" if luminance(bg) < 0.45 else "#151515"
+    behind = [colour_at(W * fx, H * fy) for fx in (0.3, 0.5, 0.7) for fy in (0.48, 0.52, 0.58)]   # what is behind the text
+    tc = "#FFFFFF" if sum(luminance(c) for c in behind) / len(behind) < 0.5 else "#151515"
     pen.text(word, W / 2, H * 0.5, s * 0.11, tc, W * 0.8, 1.6)
     pen.text(rng.choice(SUBS), W / 2, H * 0.58, s * 0.026, tc, W * 0.6, 1.3)
     cn = _cols_txt(cols[:2])

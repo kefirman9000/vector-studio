@@ -149,13 +149,16 @@ def corner_set(rng, W, H, pal):
     which = rng.choice(["all", "all", "all", "diagonal"])
     corners = {"all": [0, 1, 2, 3], "diagonal": [0, 2], "top": [0, 1]}[which]
     col = rng.choice(p.cols)
-    sz = s * rng.uniform(0.07, 0.1)
+    sz = s * rng.uniform(0.11, 0.14)
+    if rng.random() < 0.6:                                   # a thin frame line linking the corners
+        fm = m + sz * 0.15
+        pen(rect(fm, fm, W - 2 * fm, H - 2 * fm), stroke=mix(col, pal.bg, 0.45), width=s * 0.003)
     flour = rng.random() < 0.75
     for ci in corners:
         x, y = [(m, m), (W - m, m), (W - m, H - m), (m, H - m)][ci]
         sx, sy = [(1, 1), (-1, 1), (-1, -1), (1, -1)][ci]
         if flour:
-            _flourish(pen, x, y, sx, sy, s * rng.uniform(0.28, 0.38), col, s * 0.004)
+            _flourish(pen, x, y, sx, sy, s * rng.uniform(0.4, 0.5), col, s * 0.005)
         p(x + sx * sz * 0.45, y + sy * sz * 0.45, sz * 1.3, None, rng.uniform(-0.3, 0.3))
         for k, f in enumerate((1.3, 2.25, 3.1, 3.85)):    # smaller motifs running out along both edges
             r = sz * (0.85 - 0.15 * k)
@@ -252,8 +255,10 @@ def garland(rng, W, H, pal):
     kind_word = "String Lights" if lights else "Bunting Flags" if flags else "Hanging Garland"
     for k in range(strands):
         x0, x1 = -W * 0.02, W * 1.02                   # every strand runs edge to edge, the lower ones sag more
-        y0 = H * (0.03 + 0.04 * k) + rng.uniform(0, H * 0.015)
-        sag = H * (rng.uniform(0.12, 0.18) + 0.1 * k)
+        if k == 0:
+            sag0 = H * rng.uniform(0.1, 0.16)
+        y0 = H * (0.03 + (0.15 if (lights or flags) else 0.1) * k)   # strands hang one under another, never crossing
+        sag = sag0 * (1 + 0.15 * k)
         pts = [(x0 + (x1 - x0) * i / 40, y0 + sag * math.sin(math.pi * i / 40)) for i in range(41)]
         pen(smooth_open(pts), stroke=wire, width=s * 0.004)
         if not lights and not flags:                    # a leafy vine wound along the cord

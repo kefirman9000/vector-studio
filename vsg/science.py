@@ -100,18 +100,30 @@ def _molecule(doc, rng, x, y, s, cols, bond, lw):
     atoms = [(x, y, s)]
     bonds = []
     for _ in range(rng.randint(4, 9)):
-        px, py, pr = atoms[rng.randrange(len(atoms))]
-        a = rng.uniform(0, math.tau)
-        d = s * rng.uniform(2.0, 2.8)
-        r = s * rng.uniform(0.55, 1.0)
-        atoms.append((px + d * math.cos(a), py + d * math.sin(a), r))
-        bonds.append(((px, py), atoms[-1][:2]))
+        for _try in range(30):                   # atoms never pile on top of each other
+            px, py, pr = atoms[rng.randrange(len(atoms))]
+            a = rng.uniform(0, math.tau)
+            d = s * rng.uniform(2.2, 2.9)
+            r = s * rng.uniform(0.55, 1.0)
+            nx, ny = px + d * math.cos(a), py + d * math.sin(a)
+            if all(math.hypot(nx - qx, ny - qy) > (r + qr) * 1.35 for qx, qy, qr in atoms):
+                atoms.append((nx, ny, r))
+                bonds.append(((px, py), (nx, ny)))
+                break
     for a, b in bonds:
-        doc.add("Bonds", Shape(polygon([a, b], closed=False), stroke=bond, width=lw, cap="round"))
-    for (ax, ay, r) in atoms:
+        if rng.random() < 0.3:                   # a double bond: two thin lines side by side
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            L_ = math.hypot(dx, dy) or 1
+            ox, oy = -dy / L_ * lw * 1.4, dx / L_ * lw * 1.4
+            for sg in (-1, 1):
+                doc.add("Bonds", Shape(polygon([(a[0] + ox * sg, a[1] + oy * sg), (b[0] + ox * sg, b[1] + oy * sg)], closed=False),
+                                       stroke=bond, width=lw * 0.7, cap="round"))
+        else:
+            doc.add("Bonds", Shape(polygon([a, b], closed=False), stroke=bond, width=lw, cap="round"))
+    for (ax, ay, r) in atoms:                    # flat two-tone spheres: a darker crescent on the shadow side
         col = rng.choice(cols)
-        doc.add("Atoms", Shape(circle(ax, ay, r), fill=col))
-        doc.add("Atoms", Shape(circle(ax - r * 0.32, ay - r * 0.32, r * 0.3), fill=mix(col, "#FFFFFF", 0.45)))
+        doc.add("Atoms", Shape(circle(ax, ay, r), fill=shade(col, -0.22)))
+        doc.add("Atoms", Shape(circle(ax - r * 0.1, ay - r * 0.1, r * 0.88), fill=col))
 
 
 def _hexring(doc, x, y, s, col, lw, rot):
@@ -130,11 +142,18 @@ def molecules(rng, W, H, pal):
     mode = rng.choice(["balls", "hex", "mix"])
     s = S(min(W, H) * rng.uniform(0.022, 0.035))
     placed = []
+    if mode != "hex":                            # one big hero molecule, the rest smaller round it
+        hx, hy = W * rng.choice([0.5, 0.64, 0.36]), H * 0.5
+        for _k in range(3):
+            doc.add("Glow", Shape(circle(hx, hy, min(W, H) * (0.42 - _k * 0.09)), fill=mix(bg, c1, 0.05 + _k * 0.03)))
+        _molecule(doc, rng, hx, hy, min(W, H) * 0.08, cols, mix(c1, bg, 0.3), lw * 3.5)
+        placed.append((hx, hy))
     for _ in range(count(rng.randint(6, 12), 1, 120) * 20):
         if len(placed) >= count(rng.randint(6, 12), 1, 120):
             break
         x, y = rng.uniform(0.05, 0.95) * W, rng.uniform(0.05, 0.95) * H
-        if blocked(x, y, W, H, s * 6) or any(math.hypot(x - a, y - b) < spacing(s * 9) for a, b in placed):
+        if blocked(x, y, W, H, s * 6) or any(math.hypot(x - a, y - b) < spacing(s * 9) * (2.6 if i_ == 0 and mode != "hex" else 1)
+                                              for i_, (a, b) in enumerate(placed)):
             continue
         placed.append((x, y))
         if mode == "balls" or (mode == "mix" and rng.random() < 0.5):

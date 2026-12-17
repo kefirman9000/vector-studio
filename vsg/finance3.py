@@ -31,6 +31,8 @@ def phone_wallet(rng, W, H, pal):
     screen = "#0F172A" if dark else "#F8FAFC"
     ink = "#E2E8F0" if dark else "#334155"
     faint = shade(screen, 0.12) if dark else shade(screen, -0.07)
+    from .finance4 import _backdrop
+    _backdrop(doc, rng, x + w / 2, y + h / 2, h * 0.5, c1, c2, bg)
     doc.add("Shadow", Shape(rounded_rect(x + w * 0.06, y + w * 0.08, w, h, w * 0.13), fill=mix(bg, "#000000", 0.18)))
     sx, sy, sw, sh = _phone(doc, x, y, w, h, "#1F2937", screen)
     p = sw * 0.07
@@ -57,6 +59,25 @@ def phone_wallet(rng, W, H, pal):
         doc.add("UI", Shape(rounded_rect(sx + p * 2.8, ry + sh * 0.033, sw * 0.22, sh * 0.01, sh * 0.005), fill=faint))
         col = "#22C55E" if rng.random() < 0.6 else "#EF4444"
         doc.add("UI", Shape(rounded_rect(sx + sw - p - sw * 0.2, ry + sh * 0.015, sw * 0.2, sh * 0.016, sh * 0.008), fill=col))
+    # two notification cards sticking out of the phone: money in, money out
+    for k, (dy, sign) in enumerate(((0.3, 1), (0.62, -1))):
+        side = 1 if k == 0 else -1
+        nw, nh = w * 0.95, h * 0.11
+        nx = x + w / 2 + side * w * 0.42 - nw / 2
+        ny = y + h * dy
+        if not (ax0 < nx and nx + nw < ax1):
+            continue
+        doc.add("Notes", Shape(rounded_rect(nx + w * 0.02, ny + w * 0.03, nw, nh, nh * 0.3), fill=mix(bg, "#000000", 0.15)))
+        doc.add("Notes", Shape(rounded_rect(nx, ny, nw, nh, nh * 0.3), fill="#FFFFFF"))
+        col = "#22C55E" if sign > 0 else "#EF4444"
+        doc.add("Notes", Shape(circle(nx + nh * 0.55, ny + nh / 2, nh * 0.3), fill=col))
+        ax_, ay_ = nx + nh * 0.55, ny + nh / 2
+        d_ = nh * 0.14 * sign
+        doc.add("Notes", Shape(polygon([(ax_, ay_ - d_ * 1.2), (ax_ - nh * 0.13, ay_ + d_ * 0.2), (ax_ + nh * 0.13, ay_ + d_ * 0.2)]), fill="#FFFFFF"))
+        doc.add("Notes", Shape(rect(ax_ - nh * 0.04, ay_ - d_ * 0.1, nh * 0.08, d_ * 1.1 if sign > 0 else d_ * 1.1), fill="#FFFFFF"))
+        doc.add("Notes", Shape(rounded_rect(nx + nh * 1.05, ny + nh * 0.28, nw * 0.42, nh * 0.16, nh * 0.08), fill="#334155"))
+        doc.add("Notes", Shape(rounded_rect(nx + nh * 1.05, ny + nh * 0.56, nw * 0.28, nh * 0.12, nh * 0.06), fill="#CBD5E1"))
+        doc.add("Notes", Shape(rounded_rect(nx + nw - nw * 0.25, ny + nh * 0.38, nw * 0.18, nh * 0.22, nh * 0.1), fill=col))
     # coins floating around
     placed = []
     for k in range(rng.randint(3, 6) * 6):
