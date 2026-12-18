@@ -1971,16 +1971,17 @@ def flag_closeup(rng, W, H, pal, code=None):
     t = (-math.sin(a), math.cos(a))                   # along the folds
     ox, oy = W * rng.uniform(0.3, 0.7), H * rng.uniform(0.3, 0.7)
     lam = m * rng.uniform(0.26, 0.6)                  # fold spacing: many small or few big folds
-    B = lam * rng.choice([rng.uniform(0.05, 0.15), rng.uniform(0.2, 0.45)])   # straight or curving folds
-    mu = m * rng.uniform(0.7, 1.6)
+    B = lam * rng.choice([rng.uniform(0.04, 0.12), rng.uniform(0.15, 0.3)])   # straight or gently curving folds
+    mu = m * rng.uniform(1.1, 1.9)
     psi = rng.uniform(0, math.tau)
     phi = rng.uniform(0, math.tau)
     c2, p2 = rng.uniform(0, 0.45), rng.uniform(0, math.tau)    # fold shape: soft, sharp, doubled
     c3, p3 = rng.uniform(0, 0.2), rng.uniform(0, math.tau)
-    A = lam * rng.uniform(0.05, 0.1)                  # how far the cloth rises and falls
+    A = None                                          # set below, once the fold shape is known
     dvec = (g[0] * 0.35, 0.94 * rng.choice([1, -1]))  # mostly up and down, like a real flag
     strength = rng.uniform(0.3, 0.55)
     norm = 1 + 2 * c2 + 3 * c3
+    A = lam * rng.uniform(0.55, 0.8) * 0.09 / norm    # tall enough to read, never so tall the cloth folds over itself
 
     def phase(x, y):
         s_ = (x - ox) * g[0] + (y - oy) * g[1]
@@ -2002,25 +2003,35 @@ def flag_closeup(rng, W, H, pal, code=None):
         return mix(col, "#FFFFFF", min(0.85, k * 0.9)) if k > 0 else mix(col, "#000000", -k)
 
     D = m * 1.3
-    N = 40                                           # bands per fold: smooth light
-    s_lo = -D - B
-    nb = int((2 * D + 2 * B) / lam * N) + 2
+    s_lo, s_hi = -D - B, D + B
 
-    def band(i):
-        c0 = s_lo + i * lam / N - lam / N * 0.2
-        c1 = s_lo + (i + 1) * lam / N
-        pts0, pts1 = [], []
+    def curve(c):
+        out = []
         for j in range(33):
             q = -D + 2 * D * j / 32
-            w0 = c0 - B * math.sin(math.tau * q / mu + psi)
-            w1 = c1 - B * math.sin(math.tau * q / mu + psi)
-            pts0.append((ox + g[0] * w0 + t[0] * q, oy + g[1] * w0 + t[1] * q))
-            pts1.append((ox + g[0] * w1 + t[0] * q, oy + g[1] * w1 + t[1] * q))
-        th = math.tau * (s_lo + (i + 0.5) * lam / N) / lam + phi
-        p = polygon(pts0 + pts1[::-1])
+            w_ = c - B * math.sin(math.tau * q / mu + psi)
+            out.append((ox + g[0] * w_ + t[0] * q, oy + g[1] * w_ + t[1] * q))
+        return out
+
+    # band edges: closer together where the light changes fast, so no step in tone is visible
+    fine = lam / 240
+    cuts = [s_lo]
+    last = light(math.tau * s_lo / lam + phi)
+    sv = s_lo
+    while sv < s_hi:
+        sv += fine
+        lv = light(math.tau * sv / lam + phi)
+        if abs(lv - last) * strength >= 0.011 or sv - cuts[-1] >= lam / 12:
+            cuts.append(sv)
+            last = lv
+    cuts.append(s_hi)
+
+    def band(c0, c1):
+        th = math.tau * ((c0 + c1) / 2) / lam + phi
+        p = polygon(curve(c0 - (c1 - c0) * 0.25 - lam * 0.002) + curve(c1)[::-1])
         return p, th, p.bbox()
 
-    bands = [band(i) for i in range(nb)]
+    bands = [band(c0, c1) for c0, c1 in zip(cuts, cuts[1:])]
     view = (-m * 0.08, -m * 0.08, W + m * 0.08, H + m * 0.08)
     bands = [b_ for b_ in bands if not (b_[2][2] < view[0] or b_[2][0] > view[2] or b_[2][3] < view[1] or b_[2][1] > view[3])]
     step = m / 110
