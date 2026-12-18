@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.110.0": [("Flags of the world", k) for k in ("state_flag", "state_map", "state_flags_set", "us_historic")],
     "1.109.0": [("Flags of the world", k) for k in ("flag_exact", "flag_waving", "flag_round", "flag_heart", "flag_map", "flag_grunge",
                                                   "flag_set", "flag_round_set", "flag_bunting", "us_historic", "us_evolution", "signal_flags")],
     "1.108.0": [("Badges, frames, dividers", "gothic_frames"), ("Badges, frames, dividers", "lace_hearts"), ("Tech & digital", "y2k_windows"),

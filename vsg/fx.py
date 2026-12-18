@@ -1164,4 +1164,7 @@ FX_CAT.setdefault("Flags of the world", {}).update({
     "us_historic": [(flag_flutter, ["Flag"], dict(amp=0.02, period=2.2))],
     "us_evolution": [(reveal, ["Flags", "Names"], {})],
     "signal_flags": [(reveal, ["Flags", "Letters"], {})],
+    "state_flag": [(flag_flutter, ["Flag", "Wear"], dict(amp=0.018, period=2.2)), (hover, ["Shadow", "Flag", "Rim", "Wear"], dict(amp=0.012, period=3.0))],
+    "state_map": [(hover, ["Shadow", "Map", "Label"], dict(amp=0.01, period=3.2)), (shine, ["Map"], dict(period=4.5, amount=0.3))],
+    "state_flags_set": [(reveal, ["Flags", "Names"], {})],
 })

@@ -42,7 +42,12 @@ def _parse(s):
 
 
 def codes():
-    return sorted(flagdata.table())
+    """Countries and territories (not the US state or historical flags)."""
+    return sorted(c for c in flagdata.table() if not c.startswith(("US-", "H-")))
+
+
+def state_codes():
+    return sorted(c for c in flagdata.table() if c.startswith("US-"))
 
 
 def info(code):
@@ -141,7 +146,7 @@ REGIONS = {"Europe": "Europe", "Africa": "Africa", "Asia": "Asia", "Americas": "
 
 def _region_set(rng, n):
     """(label, codes) for a flag set: a region or sub-region, or the world's popular flags."""
-    t = flagdata.table()
+    t = codes()
     roll = rng.random()
     if roll < 0.2:
         pool = [c for c in POPULAR if c in t and not c.startswith("GB-") and c != "EU"]
@@ -235,19 +240,24 @@ def _country_tags(code):
     return [t for t in tags if t != "antarctica" or code == "AQ"]
 
 
+NON_RECT = {"NP", "US-OH"}     # pennant-shaped flags get no rectangular border
+
+
 def _flag_box(doc, layer, code, x, y, w, border=None):
     """A flag at (x, y), w wide, with a hairline border when it is light at the edge."""
     for s in flag_shapes(code, x, y, w):
         doc.add(layer, s)
     h = w * ratio(code)
+    if code in NON_RECT:
+        return h
     if border or (border is None and _light_edge(code)):
         doc.add(layer, Shape(rect(x, y, w, h), stroke=border or "#C9CDD2", width=max(1.0, w * 0.004), join="miter"))
     return h
 
 
 # ------------------------------------------------------------------ single flags
-def flag_exact(rng, W, H, pal):
-    code = _pick(rng)
+def flag_exact(rng, W, H, pal, code=None):
+    code = code or _pick(rng)
     name = info(code)[0]
     doc = Doc(W, H, "#FFFFFF")
     r = ratio(code)
@@ -303,8 +313,8 @@ def _wave_shapes(shapes, x0, y0, w, h, amp, waves, phase, pole):
     return out
 
 
-def flag_waving(rng, W, H, pal):
-    code = _pick(rng)
+def flag_waving(rng, W, H, pal, code=None):
+    code = code or _pick(rng)
     name = info(code)[0]
     nm = name.split(" (")[0]
     doc = Doc(W, H, "#FFFFFF")
@@ -352,8 +362,8 @@ def _heart_path(cx, cy, s):
     return polygon(pts)
 
 
-def flag_round(rng, W, H, pal):
-    code = _pick(rng)
+def flag_round(rng, W, H, pal, code=None):
+    code = code or _pick(rng)
     name = info(code)[0]
     nm = name.split(" (")[0]
     doc = Doc(W, H, "#FFFFFF")
@@ -381,8 +391,8 @@ def flag_round(rng, W, H, pal):
                       cols, title, [f"Round {nm} Flag", f"{nm} Flag Icon"], f"A round flag button of {name}.", key="icons")
 
 
-def flag_heart(rng, W, H, pal):
-    code = _pick(rng)
+def flag_heart(rng, W, H, pal, code=None):
+    code = code or _pick(rng)
     name = info(code)[0]
     nm = name.split(" (")[0]
     doc = Doc(W, H, "#FFFFFF")
@@ -489,6 +499,7 @@ def flag_map(rng, W, H, pal):
     bx0, by0, bx1, by1 = p.bbox()
     shadow = p.map(lambda x, y: (x + W * 0.006, y + W * 0.009))
     doc.add("Shadow", Shape(shadow, fill="#E1E3E7"))
+    doc.add("Map", Shape(p, fill="#FFFFFF"))
     for sh in clip(_cover(code, (bx0 + bx1) / 2, (by0 + by1) / 2, bx1 - bx0, by1 - by0), p):
         doc.add("Map", sh)
     doc.add("Map", Shape(p, stroke="#3A3F47", width=min(W, H) * 0.0025))
@@ -503,8 +514,8 @@ def flag_map(rng, W, H, pal):
 
 
 # ------------------------------------------------------------------ grunge
-def flag_grunge(rng, W, H, pal):
-    code = _pick(rng, maxc=400)
+def flag_grunge(rng, W, H, pal, code=None):
+    code = code or _pick(rng, maxc=400)
     name = info(code)[0]
     nm = name.split(" (")[0]
     bg = rng.choice(["#FFFFFF", "#FFFFFF", "#F4EFE6"])
@@ -1054,7 +1065,29 @@ def draw_historic(doc, layer, key, x, y, w, rng):
     return h
 
 
+DATA_HISTORIC = {"H-TXR": ["republic of texas", "burnet flag", "lone star", "texas history", "1836"],
+                 "H-TXN": ["texas navy", "texas naval ensign", "lone star", "republic of texas", "1836"],
+                 "H-BEAR": ["bear flag", "bear flag revolt", "california republic", "1846", "california history"],
+                 "H-CALS": ["california lone star flag", "1836", "california history", "lone star"],
+                 "H-VTR": ["vermont republic", "green mountain boys", "vermont history", "revolution", "1777"]}
+
+
+def _data_historic(rng, W, H, code):
+    n = info(code)[0]
+    doc = Doc(W, H, "#FFFFFF")
+    r = ratio(code)
+    w = min(W * 0.86, H * 0.86 / r)
+    _flag_box(doc, "Flag", code, (W - w) / 2, (H - w * r) / 2, w)
+    title = rng.choice([f"{n} Flag, Historical American Flag Vector Illustration Isolated on White",
+                        f"Historic {n} Flag, Flat Vector Reproduction"])
+    return doc, _info("us_historic", n.lower(), ["historical flag", "american flag"],
+                      DATA_HISTORIC[code] + ["historical flag", "history", "america", "usa", "vintage", "state history"],
+                      _colours(code), title, [n, f"Historic {n}"], f"The {n}, a historical American flag.")
+
+
 def us_historic(rng, W, H, pal):
+    if rng.random() < 0.25:
+        return _data_historic(rng, W, H, rng.choice(sorted(DATA_HISTORIC)))
     key = rng.choice(list(HISTORIC))
     name, r, fn, extra, tags, yr = HISTORIC[key]
     doc = Doc(W, H, "#FFFFFF")
@@ -1223,11 +1256,136 @@ def signal_flags(rng, W, H, pal):
                       "The 26 international maritime signal flags from A to Z with their letters.", key="icons")
 
 
+# ------------------------------------------------------------------ US state flags
+STATE_LOOKS = {"flat": flag_exact, "waving": flag_waving, "round": flag_round, "heart": flag_heart, "grunge": flag_grunge}
+
+
+def _state_tags(code):
+    n = info(code)[0]
+    nl = n.lower()
+    return [f"{nl} flag", f"{nl} state flag", f"flag of {nl}", nl, "state flag", "us state", "united states", "usa", "america",
+            "american", "patriotic", "state pride", "travel", "geography"]
+
+
+def state_flag(rng, W, H, pal):
+    code = rng.choice(state_codes())
+    n = info(code)[0]
+    look = rng.choice(["flat", "flat", "waving", "waving", "round", "heart", "grunge"])
+    doc, inf = STATE_LOOKS[look](rng, W, H, pal, code=code)
+    state = "" if code == "US-DC" else " State"
+    titles = {"flat": [f"{n}{state} Flag, Official Colors and Proportions, Vector Illustration Isolated on White",
+                       f"Flag of {n}, US{state} Flag Flat Vector With Accurate Proportions"],
+              "waving": [f"Waving {n}{state} Flag, Fabric Folds Vector Illustration",
+                         f"{n} Flag Waving in the Wind, United States{state} Flag Vector"],
+              "round": [f"Round {n}{state} Flag Icon, Circle Button Vector",
+                        f"{n} Flag Circle Badge, US{state} Icon for Web and Apps"],
+              "heart": [f"Heart Shaped {n} Flag, Love {n} Vector Icon",
+                        f"I Love {n}, Heart With the {n}{state} Flag Vector"],
+              "grunge": [f"Grunge {n}{state} Flag, Distressed Vintage Texture Vector",
+                         f"Worn {n} Flag With Scratches, Retro Grunge Vector"]}[look]
+    extra = {"waving": ["waving flag", "waving", "wind", "fabric"], "round": ["round", "circle", "button", "badge", "icon"],
+             "heart": ["heart", "love", "pride"], "grunge": ["grunge", "distressed", "vintage", "worn", "retro"]}.get(look, [])
+    inf.update(style="state_flag", subject=f"{n} state flag", motifs=["state flag", f"{n.lower()} flag"],
+               tags=_state_tags(code) + extra + ["flag", "banner", "symbol", "emblem"], must=[f"{n.lower()} flag", "flag"],
+               title_parts=(rng.choice(titles), [f"{n} Flag", f"{n}{state} Flag"], f"The state flag of {n}."))
+    return doc, inf
+
+
+_STATE_RINGS = {}
+
+
+def _state_rings(name):
+    if name not in _STATE_RINGS:
+        from . import geo10
+        nm = "District of Columbia" if name.startswith("Washington") else name
+        hit = next((x for x in geo10.states() if x[0] == "USA" and x[1] == nm), None)
+        _STATE_RINGS[name] = None
+        if hit:
+            rings = hit[2]
+            area = lambda r: abs(sum(r[i][0] * r[i - 1][1] - r[i - 1][0] * r[i][1] for i in range(len(r)))) / 2
+            A = max(area(r) for r in rings)
+            _STATE_RINGS[name] = [r for r in rings if len(r) > 3 and area(r) >= A * 0.01]
+    return _STATE_RINGS[name]
+
+
+def state_map(rng, W, H, pal):
+    code = rng.choice([c for c in state_codes() if c not in ("US-DC", "US-RI")])
+    n = info(code)[0]
+    rings = _state_rings(n)
+    if code == "US-HI":                          # the main islands only
+        rings = [r for r in rings if min(p[0] for p in r) > -161]
+    lat0 = sum(p[1] for r in rings for p in r) / sum(len(r) for r in rings)
+    k = math.cos(math.radians(lat0))
+    if code == "US-AK":                          # the Aleutians cross the date line
+        rings = [r for r in rings if min(p[0] for p in r) > -170 and max(p[0] for p in r) < 0]
+    pts = [[(x * k, -y) for x, y in r] for r in rings]
+    x0 = min(p[0] for r in pts for p in r); x1 = max(p[0] for r in pts for p in r)
+    y0 = min(p[1] for r in pts for p in r); y1 = max(p[1] for r in pts for p in r)
+    doc = Doc(W, H, "#FFFFFF")
+    label = rng.random() < 0.55
+    sc = min(W * 0.84 / (x1 - x0), H * (0.72 if label else 0.84) / (y1 - y0))
+    ox = W / 2 - (x0 + x1) / 2 * sc
+    oy = (H * 0.45 if label else H / 2) - (y0 + y1) / 2 * sc
+    p = Path()
+    for r in pts:
+        p.extend(polygon([(ox + x * sc, oy + y * sc) for x, y in r]))
+    bx0, by0, bx1, by1 = p.bbox()
+    doc.add("Shadow", Shape(p.map(lambda x, y: (x + W * 0.006, y + W * 0.009)), fill="#E1E3E7"))
+    doc.add("Map", Shape(p, fill="#FFFFFF"))
+    for sh in clip(_cover(code, (bx0 + bx1) / 2, (by0 + by1) / 2, bx1 - bx0, by1 - by0), p):
+        doc.add("Map", sh)
+    doc.add("Map", Shape(p, stroke="#3A3F47", width=min(W, H) * 0.0025))
+    if label:
+        _text(doc, "Label", n.upper(), W / 2, min(H * 0.93, by1 + (H - by1) / 2), min(W, H) * 0.045, W * 0.8, "#2A2E35", "bebas")
+    title = rng.choice([f"Map of {n} Filled With the State Flag, US State Silhouette Vector",
+                        f"{n} State Map With Flag Texture, Outline Vector Illustration",
+                        f"{n} Flag Map, State Shape in Flag Colors Isolated on White"])
+    return doc, _info("state_map", f"{n} flag map", ["map", "state flag"], _state_tags(code) + ["map", "state map", "silhouette", "outline", "border"],
+                      _colours(code), title, [f"{n} Flag Map", f"Map of {n}"], f"The map of {n} filled with its state flag.")
+
+
+def state_flags_set(rng, W, H, pal):
+    cs = state_codes()
+    if rng.random() < 0.4:
+        rng.shuffle(cs)
+        cs = cs[:rng.choice([9, 12])]
+    cs = sorted(cs, key=lambda c: info(c)[0])
+    n = len(cs)
+    doc = Doc(W, H, "#FFFFFF")
+    m = min(W, H)
+    head = rng.random() < 0.5
+    top = m * (0.13 if head else 0.05)
+    if head:
+        _text(doc, "Title", "US STATE FLAGS", W / 2, m * 0.07, m * 0.04, W * 0.86, "#1E2430", "bebas")
+    cells = _cells(n, W, H, top, m * 0.04, m * 0.05, 0.92)
+    cap = None
+    for i, (cx, cy, cw, ch) in enumerate(cells):
+        code = cs[i]
+        box_w = min(cw * 0.78, ch * 0.62 / 0.6667)
+        box_h = box_w * 0.6667
+        cap = cap or ch * 0.075
+        r = ratio(code)
+        fw = box_w if box_w * r <= box_h else box_h / r
+        fx, fy = cx + (cw - fw) / 2, cy + ch * 0.06 + (box_h - fw * r) / 2
+        _flag_box(doc, "Flags", code, fx, fy, fw, border="#D3D6DB")
+        _label(doc, "Names", info(code)[0], cx + cw / 2, cy + ch * 0.06 + box_h + cap * 1.1, cap, cw * 0.92, "#2A2E35")
+    title = rng.choice([f"US State Flags Vector Set, {n} American State Flags With Names",
+                        f"Set of {n} United States State Flags, Official Colors With State Names",
+                        f"American State Flags Collection, {n} Flat Vector Flags of US States"])
+    tags = ["state flags", "us states", "united states", "american states", "flags", "collection", "usa", "america", "geography",
+            "education"] + [info(c)[0].lower() for c in cs[:12]]
+    return doc, _info("state_flags_set", "us state flags", ["state flags", "set"], tags, [], title,
+                      ["US State Flags", "American State Flags"], f"A set of {n} US state flags with names.", key="icons")
+
+
 STYLES = {"flag_exact": "Country flag (official proportions)", "flag_waving": "Waving flag", "flag_round": "Round flag button",
           "flag_heart": "Flag heart", "flag_map": "Country map filled with flag", "flag_grunge": "Grunge distressed flag",
           "flag_set": "Flags set with names (region or world)", "flag_round_set": "Round flag icons set",
           "flag_bunting": "Flag bunting garland", "us_historic": "Historical American flags (Gadsden, Betsy Ross...)",
-          "us_evolution": "Evolution of the American flag", "signal_flags": "Nautical signal flags A-Z"}
+          "us_evolution": "Evolution of the American flag", "signal_flags": "Nautical signal flags A-Z",
+          "state_flag": "US state flag (Texas, Alaska, Colorado...)", "state_map": "US state map filled with its flag",
+          "state_flags_set": "US state flags set with names"}
 GENERATORS = {"flag_exact": flag_exact, "flag_waving": flag_waving, "flag_round": flag_round, "flag_heart": flag_heart,
               "flag_map": flag_map, "flag_grunge": flag_grunge, "flag_set": flag_set, "flag_round_set": flag_round_set,
-              "flag_bunting": flag_bunting, "us_historic": us_historic, "us_evolution": us_evolution, "signal_flags": signal_flags}
+              "flag_bunting": flag_bunting, "us_historic": us_historic, "us_evolution": us_evolution, "signal_flags": signal_flags,
+              "state_flag": state_flag, "state_map": state_map, "state_flags_set": state_flags_set}

@@ -15,6 +15,17 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.110.0
+**US state flags** in Flags of the world, converted from the public-domain Wikipedia flag files and checked pixel by
+pixel against them: Alabama, Alaska, Arizona, Arkansas, California, Colorado, Hawaii, Indiana, Iowa, Louisiana,
+Maryland, North Carolina, Ohio, Rhode Island, South Carolina, Tennessee, Texas and Washington, D.C. (the state flags
+without a state seal).
+- **US state flag**: one state's flag, flat, waving, round, heart or grunge, with state titles and keywords.
+- **US state map filled with its flag**: the state's real outline (Ohio, Texas, Alaska, Tennessee...).
+- **US state flags set** with names (all of them, or 9 or 12).
+- More **historical American flags**: Republic of Texas (Burnet flag), Texas Navy ensign, the original 1846 Bear
+  Flag, the California Lone Star flag (1836) and the Vermont Republic (Green Mountain Boys).
+
 ## New in 1.109.0
 New category **Flags of the world** (also under Flags in the simple view):
 - **Accurate flags of 255 countries and territories** at their official proportions and colours, including Scotland,
