@@ -209,6 +209,18 @@ def complexity(code):
     return len(flagdata.table()[code][5])
 
 
+def _has_canton(code):
+    """True when the flag has a canton: a panel in the top hoist corner (US, Australia, Malaysia, Greece...)."""
+    h = info(code)[4]
+    rows = _rows(code)
+    for f, s_, wd, eo, cap, join, p in rows[1:]:
+        if f:
+            x0, y0, x1, y1 = p.bbox()
+            if x0 < 3 and y0 < 3 and 150 < x1 < 620 and h * 0.3 < y1 < h * 0.75:
+                return True
+    return False
+
+
 def _light_edge(code):
     """True when a light colour touches the flag's edge (white flags need a thin border on white)."""
     h = info(code)[4]
@@ -2140,15 +2152,18 @@ def flag_closeup(rng, W, H, pal, code=None):
     m = max(W, H)
     frame_kind = rng.choice(["whole", "whole", "hoist", "hoist"] + (["middle"] if complexity(code) > 40 else []))
     zoom = 1.0 if frame_kind == "whole" else rng.uniform(1.12, 1.4)
-    fw = W * 1.1 * zoom                             # the whole width of the flag stays in view (all three stripes)
-    sy = max(1.0, H * 1.1 * zoom / (fw * r))        # a short flag is stretched a little in height to fill the frame
-    fh = fw * r * sy
+    base = max(W * 1.1, H * 1.1 / r)                # never stretched: a short flag is scaled up evenly and cropped,
+    if base > W * 1.2:                              # like a photo taken closer in; already cropped a lot, so no zoom:
+        zoom = 1.0                                  # the canton corner for flags that have one, the middle otherwise
+        frame_kind = "hoist" if _has_canton(code) else "whole"
+    fw = base * zoom
+    fh = fw * r
     pad = m * 0.05
     if frame_kind == "hoist":                       # the top hoist corner (canton, stars) in view
         fx, fy = -pad, -pad
     else:
         fx, fy = (W - fw) / 2, (H - fh) / 2
-    shapes = [_restyle(q, path=q.path.map(lambda X, Y: (X, fy + (Y - fy) * sy))) for q in flag_shapes(code, fx, fy, fw)]
+    shapes = flag_shapes(code, fx, fy, fw)
     doc = Doc(W, H, _colours(code)[0])
     # fold geometry
     beta = math.radians(rng.choice([rng.uniform(25, 70), rng.uniform(-70, -25), rng.uniform(75, 105)]))   # fold lines
@@ -2685,20 +2700,20 @@ def national_day(rng, W, H, pal):
         doc.add("Card", Shape(rounded_rect(x0 + m * 0.01, y0 + m * 0.015, cw, ch, m * 0.03), fill=mix(cols[0], "#000000", 0.45)))
         doc.add("Card", Shape(rounded_rect(x0, y0, cw, ch, m * 0.03), fill="#FFFFFF"))
         _stack(doc, "Words", ls, W / 2, y0 + (ch - th) / 2, cw * 0.84)
-    elif layout == "swoosh":
+    elif layout == "swoosh":                         # the words above a big waving flag, at its true proportions
         doc = Doc(W, H, "#FFFFFF")
         r = ratio(code)
-        fw = W * 1.3
-        fh = H * 0.34
-        sy = fh / (fw * r)
-        x0, y0 = -W * 0.15, H - fh * 0.92
-        shapes = [_restyle(q, path=q.path.map(lambda X, Y: (X, y0 + (Y - y0) * sy))) for q in flag_shapes(code, x0, y0, fw)]
+        fh = H * 0.4
+        fw = min(W * 0.86, fh / r)
+        fh = fw * r
+        x0, y0 = (W - fw) / 2, H * 0.94 - fh
+        shapes = flag_shapes(code, x0, y0, fw)
         if _light_edge(code):
-            shapes.insert(0, Shape(rect(x0, y0 - fw * 0.002, fw, fh + fw * 0.004), fill="#C9CDD2"))
-        for q in _wave_shapes(shapes, x0, y0, fw, fh, 0.16, 1.1, rng.uniform(0, math.tau), False):
+            shapes.insert(0, Shape(rect(x0 - fw * 0.002, y0 - fw * 0.002, fw * 1.004, fh + fw * 0.004), fill="#C9CDD2"))
+        for q in _wave_shapes(shapes, x0, y0, fw, fh, 0.07, 1.4, rng.uniform(0, math.tau), False):
             doc.add("Flag", q)
         ls = lines_for(min(W * 0.9, H * 0.9), ink, accent)
-        area_h = H * 0.56
+        area_h = y0 - H * 0.14
         th = _stack_height(ls, W * 0.82)
         if th > area_h:
             ls = lines_for(min(W * 0.9, H * 0.9) * area_h / th, ink, accent)
@@ -2726,7 +2741,7 @@ def national_day(rng, W, H, pal):
     greet = (h[4] + " " if h[4] else "") + hname
     where = "" if hname.lower().find(n.lower()) >= 0 else f" {n}"
     dt = f", {date_text(h, d)}" if show_date else ""
-    look = {"side": "Banner With Waving Flag", "closeup": "Card on a Waving Flag Background", "swoosh": "Banner With Flag Wave"}[layout]
+    look = {"side": "Banner With Waving Flag", "closeup": "Card on a Waving Flag Background", "swoosh": "Banner With Waving Flag"}[layout]
     title = rng.choice([f"{greet}{where}{dt} {look} Vector Illustration",
                         f"{hname}{where} Greeting{dt}, {look}"])
     tags = [hname.lower(), f"{n.lower()} {hname.lower()}", f"{n.lower()} flag", n.lower(), "national day", "holiday", "celebration",

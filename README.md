@@ -15,6 +15,12 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.120.0
+- **Flags are never stretched**: the national day banner with the flag at the bottom now shows a waving flag at its
+  true proportions under the words, and waving close-ups scale short flags (like the US flag) evenly and crop them
+  instead of stretching them taller. When a flag has to be cropped a lot, flags with a canton keep the canton in view
+  and the rest stay centred, so tricolours keep all their stripes in sight.
+
 ## New in 1.119.0
 - **National day banners** (Flags of the world): "Happy Independence Day", "Happy Australia Day", "Happy Bastille
   Day" and about 120 more national holidays of around 100 countries, plus US holidays (Flag Day, Memorial Day,
