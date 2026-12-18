@@ -8,7 +8,6 @@ Styles:
 - flag_round: a round flag button / badge
 - flag_heart: a flag in a heart
 - flag_map: a country's outline filled with its flag
-- flag_grunge: a distressed, worn flag with rough edges
 - flag_set: a set of flags (a region, or the world) with country names
 - flag_round_set: a set of round flag icons with names
 - flag_bunting: a bunting garland of flag pennants
@@ -298,8 +297,9 @@ def _wave_shapes(shapes, x0, y0, w, h, amp, waves, phase, pole):
     if nslice:
         bands = []
         for i in range(nslice):
-            sx = x0 + w * i / nslice - (w * 0.002 if i else 0)
-            sw = w / nslice + (w * 0.002 if i else 0) + w * 0.0005
+            ov = w * 0.008 if i else 0
+            sx = x0 + w * i / nslice - ov
+            sw = w / nslice + ov + w * 0.0005
             k = 0.16 * slope((i + 0.5) / nslice)
             bands.append((rect(sx, y0 - h, sw, h * 3), k))
         for src in shapes:                       # shape by shape, so a lower colour never peeks through a seam
@@ -514,56 +514,379 @@ def flag_map(rng, W, H, pal):
 
 
 # ------------------------------------------------------------------ grunge
-def flag_grunge(rng, W, H, pal, code=None):
-    code = code or _pick(rng, maxc=400)
-    name = info(code)[0]
-    nm = name.split(" (")[0]
-    bg = rng.choice(["#FFFFFF", "#FFFFFF", "#F4EFE6"])
-    doc = Doc(W, H, bg)
+# ------------------------------------------------------------------ effects
+def _name(code):
+    return info(code)[0].split(" (")[0]
+
+
+def _is_state(code):
+    return code.startswith("US-")
+
+
+def _sampler(code, cols):
+    """fn(u, v) -> the flag's colour at (u, v) in 0..1, snapped to the flag's own colours (no blended edge pixels)."""
+    from .export import render
     r = ratio(code)
-    w = min(W * 0.84, H * 0.8 / r)
+    W = 1000
+    doc = Doc(W, max(1, int(W * r)), "#FFFFFF")
+    for s in flag_shapes(code, 0, 0, W):
+        doc.add("F", s)
+    px = max(60, cols * 4)
+    img = render(doc, px).convert("RGB")
+    iw, ih = img.size
+    data = img.load()
+    fills = sorted({f for f, *_rest in [(row[0],) for row in flagdata.table()[code][5]] if f})
+    pal_rgb = [(c, tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))) for c in fills] or [("#FFFFFF", (255, 255, 255))]
+    cache = {}
+
+    def at(u, v):
+        x = min(iw - 1, max(0, int(u * iw)))
+        y = min(ih - 1, max(0, int(v * ih)))
+        p = data[x, y]
+        if p not in cache:
+            cache[p] = min(pal_rgb, key=lambda c: sum((a - b) ** 2 for a, b in zip(c[1], p)))[0]
+        return cache[p]
+    return at
+
+
+def _pick_fx(rng, maxc=None):
+    """Effect styles: a country, or now and then a US state."""
+    if rng.random() < 0.18:
+        return rng.choice([c for c in state_codes() if not maxc or complexity(c) <= maxc])
+    return _pick(rng, maxc)
+
+
+def _effect_box(code, W, H, fill=0.82):
+    r = ratio(code)
+    w = min(W * fill, H * fill / r)
     h = w * r
-    x, y = (W - w) / 2, (H - h) / 2
-    # rough, torn edge
-    edge = []
-    n = 90
-    for side in range(4):
-        for i in range(n):
-            u = i / n
-            jit = rng.uniform(0, 1) ** 2 * w * 0.012
-            if side == 0:
-                edge.append((x + w * u, y + jit))
-            elif side == 1:
-                edge.append((x + w - jit, y + h * u))
-            elif side == 2:
-                edge.append((x + w * (1 - u), y + h - jit))
-            else:
-                edge.append((x + jit, y + h * (1 - u)))
-    outline = polygon(edge)
-    for s in clip(flag_shapes(code, x, y, w), outline):
-        doc.add("Flag", s)
-    # wear: specks, scuffs and scratches in the background colour
+    return (W - w) / 2, (H - h) / 2, w, h
+
+
+def _effect_info(code, effect, words, title_opts, extra_tags, key="object"):
+    n = _name(code)
+    st = _is_state(code)
+    kind = "State Flag" if st else "Flag"
+    titles = [t.format(n=n, kind=kind) for t in title_opts]
+    tags = (_state_tags(code) if st else _country_tags(code)) + extra_tags
+    return n, titles, tags
+
+
+def _finish(code, style, rng, effect_word, title_opts, extra_tags, desc, key="object"):
+    n, titles, tags = _effect_info(code, effect_word, None, title_opts, extra_tags, key)
+    return _info(style, f"{n} flag {effect_word}", [effect_word, "flag"], tags, _colours(code), rng.choice(titles),
+                 [f"{n} Flag {effect_word.title()}", f"{effect_word.title()} {n} Flag"], desc.format(n=n), key=key)
+
+
+def _brush_band(rng, x0, x1, ya, yb, m):
+    """A ragged horizontal brush stroke from x0 to x1 between ya and yb, with long dry-brush bristles at both ends."""
+    polys = []
+    h = yb - ya
+    k = 48
+    def edge(y0, sgn):
+        out, v = [], 0.0
+        for i in range(k + 1):
+            v = v * 0.7 + rng.uniform(-1, 1) * 0.3
+            out.append((x0 + (x1 - x0) * i / k, y0 + sgn * (abs(v) * 0.08 + rng.uniform(0, 0.025)) * h))
+        return out
+    top, bot = edge(ya, 1), edge(yb, -1)
+    polys.append(top + bot[::-1])
+    for side in (-1, 1):
+        n = rng.randint(14, 22)
+        base = x0 if side < 0 else x1
+        for j in range(n):
+            ty = ya + h * (j + rng.uniform(0.0, 0.25)) / n
+            th = h / n * rng.uniform(0.5, 1.0)
+            L = h * (0.15 + rng.expovariate(1 / 0.7))
+            L = min(L, h * 2.6)
+            tip = base + side * L
+            back = base - side * h * 0.08
+            mid = ty + th * rng.uniform(0.35, 0.65)
+            polys.append([(back, ty), (base + side * L * 0.6, ty + th * 0.1), (tip, mid), (base + side * L * 0.55, ty + th * 0.9), (back, ty + th)])
+    out = []
+    for p in polys:
+        a = sum(p[i][0] * p[i - 1][1] - p[i - 1][0] * p[i][1] for i in range(len(p)))
+        out.append(p if a > 0 else p[::-1])
+    return out
+
+
+def flag_grunge(rng, W, H, pal, code=None):
+    """Brush-stroke flag: the flag painted in a few ragged horizontal strokes with dry-brush ends."""
+    code = code or _pick_fx(rng, maxc=400)
+    doc = Doc(W, H, rng.choice(["#1E2127", "#2B2F36", "#E9E4DA", "#DCE1E7"] if _light_edge(code) or any(luminance(c) > 0.85 for c in _colours(code, 6))
+                               else ["#FFFFFF", "#F4EFE6", "#1E2127", "#E9E4DA"]))
+    x, y, w, h = _effect_box(code, W, H, 0.66)
     m = min(w, h)
-    for _ in range(rng.randint(260, 420)):
-        cx, cy = rng.uniform(x, x + w), rng.uniform(y, y + h)
-        rr = m * rng.uniform(0.002, 0.012) * (2.2 if rng.random() < 0.08 else 1)
-        k = rng.randint(5, 8)
-        pts = [(cx + rr * rng.uniform(0.5, 1.2) * math.cos(math.tau * j / k), cy + rr * rng.uniform(0.5, 1.2) * math.sin(math.tau * j / k)) for j in range(k)]
-        doc.add("Wear", Shape(polygon(pts), fill=bg))
-    for _ in range(rng.randint(14, 26)):
-        cx, cy = rng.uniform(x, x + w), rng.uniform(y, y + h)
-        a = rng.uniform(-0.5, 0.5) + (math.pi / 2 if rng.random() < 0.3 else 0)
-        L = m * rng.uniform(0.06, 0.25)
-        t = m * rng.uniform(0.002, 0.005)
-        pts = [(cx - L / 2 * math.cos(a), cy - L / 2 * math.sin(a)), (cx + t * math.sin(a), cy - t * math.cos(a)),
-               (cx + L / 2 * math.cos(a), cy + L / 2 * math.sin(a)), (cx - t * math.sin(a), cy + t * math.cos(a))]
-        doc.add("Wear", Shape(polygon(pts), fill=bg))
-    cols = _colours(code)
-    title = rng.choice([f"Grunge Flag of {name}, Distressed Vintage Texture Vector Illustration",
-                        f"Worn {nm} Flag With Scratches, Rough Grunge Style Vector Background",
-                        f"Old Distressed {nm} National Flag, Weathered Retro Grunge Vector"])
-    return doc, _info("flag_grunge", f"grunge {nm} flag", ["grunge flag", "distressed"], _country_tags(code) + ["grunge", "distressed", "vintage", "retro", "worn", "old", "texture", "scratched", "weathered"],
-                      cols, title, [f"Grunge {nm} Flag", f"Distressed {nm} Flag"], f"A worn, distressed flag of {name}.")
+    n = rng.choice([3, 4, 5, 6])
+    outline = Path()
+    for i in range(n):
+        ya = y + h * i / n - h * 0.02
+        yb = y + h * (i + 1) / n + h * 0.02
+        dx = rng.uniform(-0.03, 0.03) * w
+        for p in _brush_band(rng, x + dx + w * rng.uniform(0, 0.03), x + w + dx - w * rng.uniform(0, 0.03), ya, yb, m):
+            outline.extend(polygon(p))
+    bg = doc.background
+    streaks = []                                   # dry-brush gaps in the paint near the stroke ends
+    for _ in range(rng.randint(30, 50)):
+        sx = x + w * (rng.uniform(0.0, 0.16) if rng.random() < 0.5 else rng.uniform(0.84, 1.0))
+        sy = y + rng.uniform(0, h)
+        L = w * rng.uniform(0.02, 0.09)
+        t = h * rng.uniform(0.002, 0.007)
+        streaks.append(polygon([(sx - L / 2, sy), (sx, sy - t), (sx + L / 2, sy), (sx, sy + t)]))
+    bx0, by0, bx1, by1 = outline.bbox()
+    cxm = x + w / 2
+    wide = [_restyle(q, path=q.path.map(lambda X, Y: (cxm + (X - cxm) * 1.3, Y))) for q in flag_shapes(code, x, y, w)]
+    for s in clip(wide, outline):
+        doc.add("Flag", s)
+    for p in streaks:
+        doc.add("Flag", Shape(p, fill=bg))
+    return doc, _finish(code, "flag_grunge", rng, "brush stroke",
+                        ["{n} {kind} Painted With Brush Strokes, Grunge Vector Illustration",
+                         "Brush Stroke {n} {kind}, Hand Painted Grunge Style Vector",
+                         "Grunge Paint Brush {n} {kind} Isolated on White Background"],
+                        ["brush stroke", "brush", "paint", "painted", "grunge", "hand drawn", "artistic", "ink", "rough"],
+                        "The flag of {n} painted with ragged brush strokes.")
+
+
+def flag_halftone(rng, W, H, pal, code=None):
+    code = code or _pick_fx(rng)
+    doc = Doc(W, H, "#FFFFFF")
+    x, y, w, h = _effect_box(code, W, H, 0.84)
+    cols = rng.choice([36, 44, 52])
+    step = w / cols
+    rows = int(h / step)
+    at = _sampler(code, cols)
+    fade = rng.choice(["right", "radial", "none"])
+    for i in range(rows):
+        for j in range(cols):
+            off = step / 2 if (i % 2 and rng is not None and fade != "none") else 0
+            cx = x + (j + 0.5) * step + off
+            if cx > x + w:
+                continue
+            cy = y + (i + 0.5) * (h / rows)
+            u, v = (cx - x) / w, (cy - y) / h
+            if fade == "right":
+                k = 1 - 0.82 * u ** 1.4
+            elif fade == "radial":
+                k = 1 - 0.85 * min(1, math.hypot(u - 0.5, (v - 0.5) * h / w) / 0.6) ** 1.6
+            else:
+                k = 1.0
+            r = step * 0.48 * k
+            if r < step * 0.06:
+                continue
+            col = at(u, v)
+            if luminance(col) > 0.9:
+                col = "#E3E6EA"
+            doc.add("Dots", Shape(circle(cx, cy, r), fill=col))
+    return doc, _finish(code, "flag_halftone", rng, "halftone",
+                        ["Halftone Dots {n} {kind}, Modern Dotted Vector Design", "{n} {kind} Made of Halftone Dots, Pop Art Vector",
+                         "Dotted Halftone {n} {kind} Background, Abstract Vector Illustration"],
+                        ["halftone", "dots", "dotted", "pop art", "abstract", "modern", "pattern"], "The flag of {n} made of halftone dots.")
+
+
+def flag_pixel(rng, W, H, pal, code=None):
+    code = code or _pick_fx(rng)
+    doc = Doc(W, H, "#FFFFFF")
+    x, y, w, h = _effect_box(code, W, H, 0.84)
+    cols = rng.choice([24, 32, 40])
+    step = w / cols
+    rows = max(1, int(round(h / step)))
+    sh = h / rows
+    at = _sampler(code, cols)
+    gap = step * rng.choice([0.0, 0.1, 0.14])
+    rnd = rng.random() < 0.4
+    for i in range(rows):
+        for j in range(cols):
+            col = at((j + 0.5) / cols, (i + 0.5) / rows)
+            if gap and luminance(col) > 0.9:
+                col = "#E6E9ED"
+            px, py = x + j * step + gap / 2, y + i * sh + gap / 2
+            p = rounded_rect(px, py, step - gap, sh - gap, (step - gap) * 0.25) if rnd and gap else rect(px, py, step - gap + (0 if gap else 0.6), sh - gap + (0 if gap else 0.6))
+            doc.add("Pixels", Shape(p, fill=col))
+    if not gap and _light_edge(code):
+        doc.add("Pixels", Shape(rect(x, y, w, h), stroke="#C9CDD2", width=w * 0.002))
+    return doc, _finish(code, "flag_pixel", rng, "pixel art",
+                        ["Pixel Art {n} {kind}, 8-Bit Retro Game Style Vector", "{n} {kind} in Pixel Mosaic Style, Square Tiles Vector",
+                         "Pixelated {n} {kind}, Retro Digital Vector Illustration"],
+                        ["pixel art", "pixel", "8 bit", "retro", "game", "mosaic", "squares", "digital"], "The flag of {n} as pixel art.")
+
+
+def flag_lowpoly(rng, W, H, pal, code=None):
+    code = code or _pick_fx(rng)
+    doc = Doc(W, H, "#FFFFFF")
+    x, y, w, h = _effect_box(code, W, H, 0.84)
+    cols = rng.choice([30, 36, 44])
+    rows = max(2, int(round(cols * h / w)))
+    at = _sampler(code, cols * 3)
+    pts = {}
+    for i in range(rows + 1):
+        for j in range(cols + 1):
+            jx = 0 if j in (0, cols) else rng.uniform(-0.35, 0.35)
+            jy = 0 if i in (0, rows) else rng.uniform(-0.35, 0.35)
+            pts[i, j] = (x + (j + jx) * w / cols, y + (i + jy) * h / rows)
+    for i in range(rows):
+        for j in range(cols):
+            a, b, c, d = pts[i, j], pts[i, j + 1], pts[i + 1, j + 1], pts[i + 1, j]
+            tris = [(a, b, c), (a, c, d)] if (i + j) % 2 else [(a, b, d), (b, c, d)]
+            for t in tris:
+                u = (sum(p[0] for p in t) / 3 - x) / w
+                v = (sum(p[1] for p in t) / 3 - y) / h
+                col = shade(at(u, v), rng.uniform(-0.09, 0.09))
+                doc.add("Facets", Shape(polygon(list(t)), fill=col, stroke=col, width=w * 0.0006, join="round"))
+    return doc, _finish(code, "flag_lowpoly", rng, "low poly",
+                        ["Low Poly {n} {kind}, Geometric Triangle Mosaic Vector", "{n} {kind} in Low Poly Style, Faceted Polygonal Vector",
+                         "Polygonal {n} {kind} Background, Abstract Triangles Vector Illustration"],
+                        ["low poly", "polygonal", "triangles", "geometric", "mosaic", "faceted", "abstract", "crystal"], "The flag of {n} in low poly triangles.")
+
+
+def _torn(rng, x, y, w, h, amp, n=46):
+    pts = []
+    for side in range(4):
+        L = w if side % 2 == 0 else h
+        k = max(8, int(n * L / max(w, h)))
+        for i in range(k):
+            u = i / k
+            j = rng.uniform(0, 1) ** 1.5 * amp * (1.6 if rng.random() < 0.15 else 1)
+            if side == 0:
+                pts.append((x + w * u, y + j))
+            elif side == 1:
+                pts.append((x + w - j, y + h * u))
+            elif side == 2:
+                pts.append((x + w * (1 - u), y + h - j))
+            else:
+                pts.append((x + j, y + h * (1 - u)))
+    return pts
+
+
+def flag_torn(rng, W, H, pal, code=None):
+    code = code or _pick_fx(rng)
+    doc = Doc(W, H, rng.choice(["#FFFFFF", "#F2F0EC", "#E9EDF2"]))
+    x, y, w, h = _effect_box(code, W, H, 0.78)
+    m = min(w, h)
+    paper = _torn(rng, x - m * 0.04, y - m * 0.04, w + m * 0.08, h + m * 0.08, m * 0.035)
+    doc.add("Paper", Shape(polygon([(px + m * 0.015, py + m * 0.025) for px, py in paper]), fill="#D5D8DD"))
+    doc.add("Paper", Shape(polygon(paper), fill="#FFFFFF"))
+    inner = polygon(_torn(rng, x, y, w, h, m * 0.03, 60))
+    for s in clip(flag_shapes(code, x, y, w), inner):
+        doc.add("Flag", s)
+    return doc, _finish(code, "flag_torn", rng, "torn paper",
+                        ["{n} {kind} on Torn Paper, Ripped Edges Vector Illustration", "Torn Paper {n} {kind}, Ripped Paper Effect Vector",
+                         "{n} {kind} Paper Cut Out With Torn Edges, Vector Design"],
+                        ["torn paper", "ripped", "paper", "cut out", "collage", "scrapbook", "texture"], "The flag of {n} on a torn piece of paper.")
+
+
+def flag_stamp(rng, W, H, pal, code=None):
+    code = code or _pick_fx(rng)
+    n = _name(code)
+    back = rng.choice(["#E4EAF1", "#EFE6D6", "#E6EEE8", "#F1E4E4"])
+    doc = Doc(W, H, back)
+    m = min(W, H)
+    r = ratio(code)
+    fw = min(W * 0.62, H * 0.5 / r)
+    fh = fw * r
+    pad = m * 0.04
+    sw, shh = fw + pad * 2, fh + pad * 2 + m * 0.12
+    sx, sy = (W - sw) / 2, (H - shh) / 2
+    hole = m * 0.012
+    nx, ny = max(6, int(sw / (hole * 3.2))), max(6, int(shh / (hole * 3.2)))
+    body = rect(sx, sy, sw, shh)
+    doc.add("Stamp", Shape(rect(sx + m * 0.008, sy + m * 0.012, sw, shh), fill=shade(back, -0.12)))
+    doc.add("Stamp", Shape(body, fill="#FFFDF7"))
+    for i in range(nx + 1):
+        for yy in (sy, sy + shh):
+            doc.add("Stamp", Shape(circle(sx + sw * i / nx, yy, hole), fill=back))
+    for i in range(ny + 1):
+        for xx in (sx, sx + sw):
+            doc.add("Stamp", Shape(circle(xx, sy + shh * i / ny, hole), fill=back))
+    fx, fy = sx + pad, sy + pad
+    _flag_box(doc, "Flag", code, fx, fy, fw, border="#C9CDD2")
+    ink = "#2A2E35"
+    _text(doc, "Text", n.upper(), W / 2, fy + fh + (shh - pad * 2 - fh) * 0.5 + m * 0.005, m * 0.04, sw * 0.8, ink, "bebas")
+    doc.add("Text", Shape(rect(sx + pad, sy + pad - m * 0.0, sw - pad * 2, shh - pad * 2), stroke="#C9CDD2", width=m * 0.002))
+    return doc, _finish(code, "flag_stamp", rng, "postage stamp",
+                        ["{n} {kind} Postage Stamp Design, Vintage Mail Stamp Vector", "Postage Stamp With the {n} {kind}, Perforated Edge Vector",
+                         "{n} Stamp With {kind}, Retro Post Stamp Vector Illustration"],
+                        ["postage stamp", "stamp", "mail", "post", "perforated", "vintage", "philately", "letter"], "A postage stamp design with the flag of {n}.")
+
+
+def flag_pin(rng, W, H, pal, code=None):
+    code = code or _pick_fx(rng)
+    doc = Doc(W, H, "#FFFFFF")
+    m = min(W, H)
+    R = m * 0.24
+    cx, cy = W / 2, H * 0.42
+    tip = (cx, cy + R * 2.15)
+    ang = math.asin(R / (tip[1] - cy))
+    pts = []
+    for i in range(61):
+        a = math.pi / 2 + ang + (2 * math.pi - 2 * ang) * i / 60
+        pts.append((cx + R * math.cos(a), cy + R * math.sin(a)))
+    pin = smooth_closed(pts[::3] + [tip]) if False else polygon(pts + [tip])
+    doc.add("Shadow", Shape(ellipse(cx, tip[1] + R * 0.02, R * 0.55, R * 0.12), fill="#E1E3E7"))
+    col = rng.choice(["#E63946", "#1F2937", "#2563EB", "#FFFFFF"])
+    doc.add("Pin", Shape(pin, fill=col, stroke="#C9CDD2" if col == "#FFFFFF" else None, width=R * 0.02))
+    doc.add("Pin", Shape(circle(cx, cy, R * 0.8), fill="#FFFFFF"))
+    for s in clip(_cover(code, cx, cy, R * 1.44, R * 1.44), circle(cx, cy, R * 0.72)):
+        doc.add("Flag", s)
+    return doc, _finish(code, "flag_pin", rng, "map pin",
+                        ["{n} {kind} Map Pin, Location Marker Icon Vector", "Location Pin With the {n} {kind}, Travel Destination Icon",
+                         "{n} {kind} in a Map Marker, GPS Pointer Vector Illustration"],
+                        ["map pin", "location", "marker", "pointer", "gps", "travel", "destination", "navigation", "icon"],
+                        "A map location pin with the flag of {n}.", key="icons")
+
+
+def _shield_path(cx, top, w, h):
+    pts = [(cx - w / 2, top), (cx + w / 2, top)]
+    for i in range(1, 25):
+        t = i / 24
+        pts.append((cx + w / 2 * (1 - t ** 2.2), top + h * 0.45 + h * 0.55 * t))
+    pts += [(cx - w / 2 * (1 - t ** 2.2), top + h * 0.45 + h * 0.55 * t) for t in (i / 24 for i in range(24, 0, -1))]
+    return polygon(pts)
+
+
+def flag_shield(rng, W, H, pal, code=None):
+    code = code or _pick_fx(rng)
+    doc = Doc(W, H, "#FFFFFF")
+    m = min(W, H)
+    w, h = m * 0.62, m * 0.76
+    cx, top = W / 2, (H - h) / 2
+    rim = rng.choice(["#C9A227", "#9AA0A8", "#1F2937", "#FFFFFF"])
+    doc.add("Shadow", Shape(_shield_path(cx + m * 0.01, top + m * 0.015, w * 1.08, h * 1.06), fill="#E1E3E7"))
+    doc.add("Rim", Shape(_shield_path(cx, top - h * 0.03, w * 1.08, h * 1.06), fill=rim, stroke="#C9CDD2" if rim == "#FFFFFF" else None, width=m * 0.003))
+    sp = _shield_path(cx, top, w, h)
+    for s in clip(_cover(code, cx, top + h / 2, w, h), sp):
+        doc.add("Flag", s)
+    return doc, _finish(code, "flag_shield", rng, "shield",
+                        ["{n} {kind} Shield, Patriotic Badge Emblem Vector", "Shield With the {n} {kind}, Protection Badge Icon Vector",
+                         "{n} {kind} in a Shield Shape, Coat of Arms Style Emblem Vector"],
+                        ["shield", "badge", "emblem", "protection", "defense", "security", "crest"], "A shield with the flag of {n}.", key="icons")
+
+
+def flag_icon(rng, W, H, pal, code=None):
+    code = code or _pick_fx(rng)
+    doc = Doc(W, H, "#FFFFFF")
+    m = min(W, H)
+    s = m * 0.66
+    x, y = (W - s) / 2, (H - s) / 2
+    shape = rng.choice(["rounded", "square", "star"])
+    if shape == "star":
+        p = star(W / 2, H / 2, s * 0.56, s * 0.56 * 0.48, 5)
+        doc.add("Shadow", Shape(star(W / 2 + m * 0.01, H / 2 + m * 0.015, s * 0.56, s * 0.56 * 0.48, 5), fill="#E1E3E7"))
+    else:
+        rr = s * (0.22 if shape == "rounded" else 0.04)
+        p = rounded_rect(x, y, s, s, rr)
+        doc.add("Shadow", Shape(rounded_rect(x + m * 0.01, y + m * 0.015, s, s, rr), fill="#E1E3E7"))
+    bx0, by0, bx1, by1 = p.bbox()
+    for sh in clip(_cover(code, (bx0 + bx1) / 2, (by0 + by1) / 2, bx1 - bx0, by1 - by0), p):
+        doc.add("Flag", sh)
+    doc.add("Flag", Shape(p, stroke="#C9CDD2", width=m * 0.003))
+    word = "star" if shape == "star" else "square icon"
+    return doc, _finish(code, "flag_icon", rng, word,
+                        (["{n} {kind} in a Star Shape, Patriotic Star Icon Vector", "Star Shaped {n} {kind}, Vector Emblem Isolated on White"]
+                         if shape == "star" else
+                         ["{n} {kind} Square Icon, Rounded App Button Vector", "Square {n} {kind} Button, Flat Country Icon for Web and Apps"]),
+                        (["star", "star shape", "emblem"] if shape == "star" else ["square", "rounded square", "app icon", "button", "web", "ui"]),
+                        "The flag of {n} in a " + ("star." if shape == "star" else "square icon."), key="icons")
 
 
 # ------------------------------------------------------------------ sets
@@ -1257,7 +1580,9 @@ def signal_flags(rng, W, H, pal):
 
 
 # ------------------------------------------------------------------ US state flags
-STATE_LOOKS = {"flat": flag_exact, "waving": flag_waving, "round": flag_round, "heart": flag_heart, "grunge": flag_grunge}
+STATE_LOOKS = {"flat": flag_exact, "waving": flag_waving, "round": flag_round, "heart": flag_heart,
+               "halftone": flag_halftone, "pixel": flag_pixel, "lowpoly": flag_lowpoly, "torn": flag_torn, "stamp": flag_stamp,
+               "pin": flag_pin, "shield": flag_shield, "icon": flag_icon}
 
 
 def _state_tags(code):
@@ -1270,8 +1595,11 @@ def _state_tags(code):
 def state_flag(rng, W, H, pal):
     code = rng.choice(state_codes())
     n = info(code)[0]
-    look = rng.choice(["flat", "flat", "waving", "waving", "round", "heart", "grunge"])
+    look = rng.choice(["flat", "flat", "waving", "waving", "round", "heart"])
     doc, inf = STATE_LOOKS[look](rng, W, H, pal, code=code)
+    if look not in ("flat", "waving", "round", "heart"):          # effect styles already write state titles
+        inf["style"] = "state_flag"
+        return doc, inf
     state = "" if code == "US-DC" else " State"
     titles = {"flat": [f"{n}{state} Flag, Official Colors and Proportions, Vector Illustration Isolated on White",
                        f"Flag of {n}, US{state} Flag Flat Vector With Accurate Proportions"],
@@ -1378,14 +1706,258 @@ def state_flags_set(rng, W, H, pal):
                       ["US State Flags", "American State Flags"], f"A set of {n} US state flags with names.", key="icons")
 
 
+# ------------------------------------------------------------------ sets in other looks, black and white, pairs
+def _set_codes(rng, n):
+    """(label, codes, is_states) for a set: usually countries by region, sometimes US states."""
+    if rng.random() < 0.2:
+        cs = state_codes()
+        rng.shuffle(cs)
+        return "US States", sorted(cs[:n], key=lambda c: info(c)[0]), True
+    label, cs = _region_set(rng, n)
+    return label, cs, False
+
+
+def _set_title(label, states):
+    return ("US State" if states else f"{label.replace('the ', '').title() if label.startswith('the ') else label}")
+
+
+def flag_waving_set(rng, W, H, pal):
+    n = rng.choice([6, 9, 12, 16, 20])
+    label, cs, st = _set_codes(rng, n)
+    n = len(cs)
+    doc = Doc(W, H, "#FFFFFF")
+    m = min(W, H)
+    cells = _cells(n, W, H, m * 0.05, m * 0.04, m * 0.05, 0.9)
+    cap = None
+    for i, (cx, cy, cw, ch) in enumerate(cells):
+        code = cs[i]
+        r = ratio(code)
+        fw = min(cw * 0.78, ch * 0.6 / max(r, 0.5))
+        fh = fw * r
+        fx, fy = cx + (cw - fw) / 2, cy + ch * 0.08 + (ch * 0.6 - fh) / 2
+        for s in _wave_shapes(flag_shapes(code, fx, fy, fw), fx, fy, fw, fh, 0.07, rng.choice([1.25, 1.5]), rng.uniform(0, math.tau), False):
+            doc.add("Flags", s)
+        cap = cap or ch * 0.075
+        _label(doc, "Names", info(code)[0].split(" (")[0], cx + cw / 2, cy + ch * 0.08 + ch * 0.6 + cap * 1.2, cap, cw * 0.92, "#2A2E35")
+    what = "US State Flags" if st else f"Flags of {label}"
+    title = rng.choice([f"Waving {what} Vector Set, {n} Fluttering Flags With Names",
+                        f"Set of {n} Waving {('US State' if st else 'Country')} Flags{'' if st else ' of ' + label}, Realistic Folds Vector"])
+    tags = ["waving flags", "flags", "flag set", "fluttering", "wind", "collection", "names"] + (["us states", "state flags", "usa"] if st else
+           ["country flags", label.replace("the ", "").lower()]) + [info(c)[0].split(" (")[0].lower() for c in cs[:10]]
+    return doc, _info("flag_waving_set", f"waving {what.lower()}", ["waving flags", "set"], tags, [], title,
+                      [f"Waving {what}", "Waving Flags Set"], f"A set of {n} waving flags with names.", key="icons")
+
+
+def _badge(doc, layer, look, code, cx, cy, s, pin_col="#1F2937"):
+    """One flag in a badge shape, about s across, centred at (cx, cy)."""
+    if look == "heart":
+        p = _heart_path(cx, cy, s * 0.95)
+    elif look == "shield":
+        p = _shield_path(cx, cy - s * 0.48, s * 0.8, s * 0.96)
+    elif look == "square":
+        p = rounded_rect(cx - s * 0.45, cy - s * 0.45, s * 0.9, s * 0.9, s * 0.18)
+    elif look == "star":
+        p = star(cx, cy + s * 0.04, s * 0.52, s * 0.25, 5)
+    else:                                           # map pin
+        R = s * 0.3
+        py = cy - s * 0.14
+        tip = (cx, py + R * 2.1)
+        ang = math.asin(R / (tip[1] - py))
+        pts = [(cx + R * math.cos(a), py + R * math.sin(a)) for a in
+               (math.pi / 2 + ang + (2 * math.pi - 2 * ang) * i / 48 for i in range(49))]
+        doc.add(layer, Shape(polygon(pts + [tip]), fill=pin_col))
+        doc.add(layer, Shape(circle(cx, py, R * 0.8), fill="#FFFFFF"))
+        for q in clip(_cover(code, cx, py, R * 1.44, R * 1.44), circle(cx, py, R * 0.72)):
+            doc.add(layer, q)
+        return
+    x0, y0, x1, y1 = p.bbox()
+    for q in clip(_cover(code, (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0), p):
+        doc.add(layer, q)
+    doc.add(layer, Shape(p, stroke="#C9CDD2", width=s * 0.012))
+
+
+BADGE_WORDS = {"heart": ("Heart", "heart"), "shield": ("Shield", "shield"), "square": ("Square Icon", "square icon"),
+               "pin": ("Map Pin", "map pin")}
+
+
+def flag_badge_set(rng, W, H, pal):
+    look = rng.choice(list(BADGE_WORDS))
+    n = rng.choice([9, 12, 16, 20, 24])
+    label, cs, st = _set_codes(rng, n)
+    cs = [c for c in cs if complexity(c) <= 500] or cs
+    n = len(cs)
+    doc = Doc(W, H, "#FFFFFF")
+    m = min(W, H)
+    cells = _cells(n, W, H, m * 0.05, m * 0.04, m * 0.05, 1.25)
+    cap = None
+    pin_col = rng.choice(["#1F2937", "#E63946", "#2563EB"])
+    for i, (cx, cy, cw, ch) in enumerate(cells):
+        s = min(cw, ch / 1.25) * 0.78
+        cap = cap or s * 0.12
+        code = cs[i]
+        _badge(doc, "Flags", look, code, cx + cw / 2, cy + s * 0.58, s, pin_col)
+        _label(doc, "Names", info(code)[0].split(" (")[0], cx + cw / 2, cy + s * 1.2, cap, cw * 0.92, "#2A2E35")
+    W1, w1 = BADGE_WORDS[look]
+    what = "US State Flags" if st else f"Flags of {label}"
+    title = rng.choice([f"{W1} {what} Icon Set, {n} Vector Badges With Names",
+                        f"Set of {n} {('US State' if st else 'Country')} Flag {W1}s{'' if st else ' of ' + label}, Flat Vector Icons"])
+    tags = [w1, f"{w1} icons", "flag icons", "flags", "badges", "icon set", "collection"] + (["us states", "state flags", "usa"] if st else
+           ["country flags", label.replace("the ", "").lower()]) + [info(c)[0].split(" (")[0].lower() for c in cs[:10]]
+    return doc, _info("flag_badge_set", f"{w1} {what.lower()}", [w1, "flags"], tags, [], title,
+                      [f"{W1} {what}", f"Flag {W1}s Set"], f"A set of {n} flags as {w1}s with names.", key="icons")
+
+
+GRAYS = ["#141414", "#4D4D4D", "#8C8C8C", "#C6C6C6", "#FFFFFF"]
+
+
+def _gray(col):
+    l = luminance(col) ** 0.5                        # perceptual-ish lightness
+    return GRAYS[min(4, int(l * 5))]
+
+
+def bw_shapes(code, x, y, w, mode):
+    """The flag with no colour: 'gray' maps each colour to a grey tone; 'outline' is black line art on white (a
+    colouring page). Stroked parts become filled outlines first so every line has an edge."""
+    shapes = flag_shapes(code, x, y, w)
+    h = w * ratio(code)
+    if any(s.stroke for s in shapes):
+        big = rect(x - w, y - h, w * 3, h * 3)
+        shapes = [s if not s.stroke else None for s in shapes]
+        fixed = []
+        for s, orig in zip(shapes, flag_shapes(code, x, y, w)):
+            fixed += [s] if s else clip([orig], big)
+        shapes = fixed
+    out = []
+    lw = w * 0.0022
+    for s in shapes:
+        if not s.fill:
+            continue
+        if mode == "gray":
+            out.append(Shape(s.path, fill=_gray(s.fill), evenodd=s.evenodd))
+        else:
+            out.append(Shape(s.path, fill="#FFFFFF", stroke="#111111", width=lw, join="round", evenodd=s.evenodd))
+    if code not in NON_RECT:
+        out.append(Shape(rect(x, y, w, h), stroke="#111111" if mode == "outline" else "#8C8C8C", width=lw * (1.6 if mode == "outline" else 0.8)))
+    return out
+
+
+def flag_bw(rng, W, H, pal):
+    mode = rng.choice(["gray", "gray", "outline"])
+    code = _pick_fx(rng, maxc=500 if mode == "outline" else None)
+    n = _name(code)
+    st = _is_state(code)
+    kind = "State Flag" if st else "Flag"
+    doc = Doc(W, H, "#FFFFFF")
+    x, y, w, h = _effect_box(code, W, H, 0.82)
+    for s in bw_shapes(code, x, y, w, mode):
+        doc.add("Flag", s)
+    if mode == "gray":
+        titles = [f"Black and White {n} {kind}, Monochrome Grayscale Vector", f"{n} {kind} in Black and White, No Color Vector Illustration",
+                  f"Monochrome {n} {kind} Icon, Grayscale Flat Vector"]
+        extra = ["black and white", "monochrome", "grayscale", "no color", "gray", "minimal"]
+        word = "black and white"
+    else:
+        titles = [f"{n} {kind} Coloring Page, Black Outline Line Art Vector", f"{n} {kind} Outline for Coloring, Kids Activity Vector",
+                  f"Line Art {n} {kind}, Black and White Outline Vector Illustration"]
+        extra = ["coloring page", "outline", "line art", "black and white", "kids activity", "education", "printable", "coloring book"]
+        word = "outline"
+    tags = (_state_tags(code) if st else _country_tags(code)) + extra
+    return doc, _info("flag_bw", f"{n} flag {word}", [word, "flag"], tags, ["#111111", "#FFFFFF"], rng.choice(titles),
+                      [f"{n} Flag {word.title()}", f"{word.title()} {n} Flag"], f"The flag of {n} in {word}.")
+
+
+def flag_bw_set(rng, W, H, pal):
+    mode = rng.choice(["gray", "outline"])
+    n = rng.choice([12, 16, 20, 24])
+    label, cs, st = _set_codes(rng, n)
+    if mode == "outline":
+        cs = [c for c in cs if complexity(c) <= 500] or cs
+    n = len(cs)
+    doc = Doc(W, H, "#FFFFFF")
+    m = min(W, H)
+    cells = _cells(n, W, H, m * 0.05, m * 0.04, m * 0.05, 0.92)
+    cap = None
+    for i, (cx, cy, cw, ch) in enumerate(cells):
+        code = cs[i]
+        box_w = min(cw * 0.78, ch * 0.62 / 0.6667)
+        box_h = box_w * 0.6667
+        cap = cap or ch * 0.075
+        r = ratio(code)
+        fw = box_w if box_w * r <= box_h else box_h / r
+        for s in bw_shapes(code, cx + (cw - fw) / 2, cy + ch * 0.06 + (box_h - fw * r) / 2, fw, mode):
+            doc.add("Flags", s)
+        _label(doc, "Names", info(code)[0].split(" (")[0], cx + cw / 2, cy + ch * 0.06 + box_h + cap * 1.1, cap, cw * 0.92, "#111111")
+    what = "US State Flags" if st else f"Flags of {label}"
+    if mode == "gray":
+        title = rng.choice([f"Black and White {what} Set, {n} Monochrome Flags With Names",
+                            f"{n} Grayscale {what}, No Color Vector Collection"])
+        extra = ["black and white", "monochrome", "grayscale", "no color"]
+    else:
+        title = rng.choice([f"{what} Coloring Pages, {n} Outline Flags for Kids With Names",
+                            f"Outline {what} Set for Coloring, {n} Line Art Vector Flags"])
+        extra = ["coloring page", "outline", "line art", "kids activity", "education", "printable", "worksheet"]
+    tags = extra + ["flags", "flag set", "collection", "names"] + (["us states", "usa"] if st else ["country flags", label.replace("the ", "").lower()])
+    return doc, _info("flag_bw_set", f"{mode} {what.lower()}", [extra[0], "flags"], tags, ["#111111", "#FFFFFF"], title,
+                      [what, f"{extra[0].title()} Flags"], f"A set of {n} {what.lower()} in {extra[0]}.", key="icons")
+
+
+PAIRS = [("US", "MX"), ("US", "CA"), ("US", "GB"), ("US", "IL"), ("US", "UA"), ("US", "JP"), ("US", "CN"), ("US", "IN"), ("US", "DE"),
+         ("US", "FR"), ("US", "KR"), ("GB", "FR"), ("DE", "FR"), ("CN", "JP"), ("IN", "PK"), ("UA", "PL"), ("BR", "AR"), ("EU", "GB"),
+         ("EU", "UA"), ("AU", "NZ"), ("CA", "MX"), ("ES", "PT"), ("IT", "FR"), ("KR", "JP"), ("SA", "AE"), ("TR", "GR"), ("US", "PH"),
+         ("GB", "IE"), ("NO", "SE"), ("FI", "SE"), ("CO", "VE"), ("EG", "SA"), ("US", "VN"), ("JP", "US")]
+
+
+def flag_pair(rng, W, H, pal):
+    a, b = rng.choice(PAIRS)
+    if rng.random() < 0.5:
+        a, b = b, a
+    na, nb = _name(a), _name(b)
+    doc = Doc(W, H, "#FFFFFF")
+    m = min(W, H)
+    phase = rng.uniform(0, math.tau)
+    fwm = W * 0.36
+    for k, code in enumerate((a, b)):
+        r = ratio(code)
+        fw = min(fwm, H * 0.42 / r)
+        fh = fw * r
+        x0 = W * (0.1 if k == 0 else 0.55)
+        y0 = H * 0.18
+        px = x0 - m * 0.012
+        pw = m * 0.016
+        doc.add("Poles", Shape(rounded_rect(px - pw, y0 - m * 0.03, pw, H * 0.9 - y0, pw / 2), fill="#8A8F98"))
+        doc.add("Poles", Shape(circle(px - pw / 2, y0 - m * 0.04, pw * 0.9), fill="#C9A227"))
+        shapes = flag_shapes(code, x0, y0, fw)
+        if _light_edge(code):
+            shapes.insert(0, Shape(rect(x0 - fw * 0.003, y0 - fw * 0.003, fw * 1.006, fh + fw * 0.006), fill="#C9CDD2"))
+        for s in _wave_shapes(shapes, x0, y0, fw, fh, 0.06, 1.5, phase + k * 0.6, True):
+            doc.add("Flags", s)
+    title = rng.choice([f"{na} and {nb} Flags Next to Each Other, Bilateral Relations Vector Illustration",
+                        f"Flags of {na} and {nb} Waving Together, Diplomacy and Partnership Vector",
+                        f"{na} vs {nb} Flags on Poles, International Relations Vector Concept"])
+    tags = [f"{na.lower()} flag", f"{nb.lower()} flag", na.lower(), nb.lower(), "bilateral relations", "diplomacy", "partnership",
+            "international relations", "cooperation", "trade", "summit", "alliance", "flags", "waving flags", "flagpole", "politics"]
+    return doc, _info("flag_pair", f"{na} and {nb} flags", ["two flags", "diplomacy"], tags, _colours(a)[:2] + _colours(b)[:2], title,
+                      [f"{na} and {nb} Flags", f"{na} {nb} Flags"], f"The flags of {na} and {nb} waving side by side.")
+
+
 STYLES = {"flag_exact": "Country flag (official proportions)", "flag_waving": "Waving flag", "flag_round": "Round flag button",
-          "flag_heart": "Flag heart", "flag_map": "Country map filled with flag", "flag_grunge": "Grunge distressed flag",
+          "flag_heart": "Flag heart", "flag_map": "Country map filled with flag",
           "flag_set": "Flags set with names (region or world)", "flag_round_set": "Round flag icons set",
           "flag_bunting": "Flag bunting garland", "us_historic": "Historical American flags (Gadsden, Betsy Ross...)",
           "us_evolution": "Evolution of the American flag", "signal_flags": "Nautical signal flags A-Z",
+          "flag_halftone": "Halftone dots flag", "flag_pixel": "Pixel art flag", "flag_lowpoly": "Low poly flag",
+          "flag_torn": "Torn paper flag", "flag_stamp": "Postage stamp flag", "flag_pin": "Map pin flag",
+          "flag_shield": "Shield flag", "flag_icon": "Square icon / star flag",
+          "flag_waving_set": "Waving flags set", "flag_badge_set": "Flag hearts / shields / pins / icons set",
+          "flag_bw": "Black and white flag / coloring page outline", "flag_bw_set": "Black and white flags set",
+          "flag_pair": "Two flags side by side (diplomacy)",
           "state_flag": "US state flag (Texas, Alaska, Colorado...)", "state_map": "US state map filled with its flag",
           "state_flags_set": "US state flags set with names"}
 GENERATORS = {"flag_exact": flag_exact, "flag_waving": flag_waving, "flag_round": flag_round, "flag_heart": flag_heart,
-              "flag_map": flag_map, "flag_grunge": flag_grunge, "flag_set": flag_set, "flag_round_set": flag_round_set,
+              "flag_map": flag_map, "flag_set": flag_set, "flag_round_set": flag_round_set,
               "flag_bunting": flag_bunting, "us_historic": us_historic, "us_evolution": us_evolution, "signal_flags": signal_flags,
+              "flag_halftone": flag_halftone, "flag_pixel": flag_pixel, "flag_lowpoly": flag_lowpoly, "flag_torn": flag_torn,
+              "flag_stamp": flag_stamp, "flag_pin": flag_pin, "flag_shield": flag_shield, "flag_icon": flag_icon,
+              "flag_waving_set": flag_waving_set, "flag_badge_set": flag_badge_set, "flag_bw": flag_bw, "flag_bw_set": flag_bw_set,
+              "flag_pair": flag_pair,
               "state_flag": state_flag, "state_map": state_map, "state_flags_set": state_flags_set}

@@ -1,7 +1,10 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.111.0": [("Flags of the world", k) for k in ("flag_waving_set", "flag_badge_set", "flag_bw", "flag_bw_set", "flag_pair",
+                                                  "flag_halftone", "flag_pixel", "flag_lowpoly", "flag_torn", "flag_stamp",
+                                                  "flag_pin", "flag_shield", "flag_icon")],
     "1.110.0": [("Flags of the world", k) for k in ("state_flag", "state_map", "state_flags_set", "us_historic")],
-    "1.109.0": [("Flags of the world", k) for k in ("flag_exact", "flag_waving", "flag_round", "flag_heart", "flag_map", "flag_grunge",
+    "1.109.0": [("Flags of the world", k) for k in ("flag_exact", "flag_waving", "flag_round", "flag_heart", "flag_map",
                                                   "flag_set", "flag_round_set", "flag_bunting", "us_historic", "us_evolution", "signal_flags")],
     "1.108.0": [("Badges, frames, dividers", "gothic_frames"), ("Badges, frames, dividers", "lace_hearts"), ("Tech & digital", "y2k_windows"),
                 ("Tech & digital", "mech_drawing"), ("Collections & stickers", "torn_paper"), ("Collections & stickers", "marker_boxes"),

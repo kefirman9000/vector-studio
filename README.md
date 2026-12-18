@@ -15,6 +15,16 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.111.0
+More flag looks in Flags of the world (countries, and US states now and then):
+- **Waving flags sets** and **badge sets** (hearts, shields, square icons or map pins), with names, by region, the
+  world or US states.
+- **Black and white flags**: grayscale with no colour, or black outline line art for colouring pages, single or as
+  sets.
+- **Two flags side by side** on poles (USA and Mexico, UK and France...), for diplomacy and trade topics.
+- Halftone dots, pixel art and low poly flags, torn paper, postage stamp, map pin, shield, and square or star icons.
+- The scratched grunge flag is gone.
+
 ## New in 1.110.0
 **US state flags** in Flags of the world, converted from the public-domain Wikipedia flag files and checked pixel by
 pixel against them: Alabama, Alaska, Arizona, Arkansas, California, Colorado, Hawaii, Indiana, Iowa, Louisiana,
@@ -33,7 +43,7 @@ New category **Flags of the world** (also under Flags in the simple view):
   Commons flag SVGs and checked pixel by pixel against the originals, so emblems, coats of arms and scripts are exact.
   Titles and keywords name the country and its region.
 - Styles: a flag isolated on white, a waving flag (with or without a flagpole), a round flag button, a flag heart, the
-  country map filled with its flag, a grunge/distressed flag, sets of flags with names (by region or the world), round
+  country map filled with its flag, sets of flags with names (by region or the world), round
   flag icon sets, and flag bunting garlands.
 - **Historical American flags**: Gadsden ("Dont Tread on Me", with a coiled rattlesnake, 13 rattles and grass),
   Culpeper Minutemen, First Navy Jack, Betsy Ross, Francis Hopkinson, Cowpens, Grand Union, Bennington '76,
