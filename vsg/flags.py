@@ -2178,38 +2178,86 @@ def _racing_shapes(code, h):
     return []
 
 
-def _bone(cx, cy, L, wd, ang):
-    """One bone: a shaft with two round knobs at each end."""
-    c, s_ = math.cos(ang), math.sin(ang)
-    P = lambda u, v: (cx + c * u - s_ * v, cy + s_ * u + c * v)
-    out = [polygon([P(-L / 2, -wd / 2), P(L / 2, -wd / 2), P(L / 2, wd / 2), P(-L / 2, wd / 2)])]
+def _bone(cx, cy, L, wd, ang, ink, sh, line):
+    c, s = math.cos(ang), math.sin(ang)
+    P = lambda u, v: (cx + c * u - s * v, cy + s * u + c * v)
+    out = []
+    # shaft: slightly waisted
+    top = [P(-L / 2 + wd * 0.3, -wd * 0.42), P(-L * 0.2, -wd * 0.36), P(0, -wd * 0.33), P(L * 0.2, -wd * 0.36), P(L / 2 - wd * 0.3, -wd * 0.42)]
+    bot = [P(L / 2 - wd * 0.3, wd * 0.42), P(L * 0.2, wd * 0.36), P(0, wd * 0.33), P(-L * 0.2, wd * 0.36), P(-L / 2 + wd * 0.3, wd * 0.42)]
+    knobs = []
     for e in (-1, 1):
         for side in (-1, 1):
-            out.append(circle(*P(e * L / 2, side * wd * 0.55), wd * 0.62))
+            knobs.append((P(e * (L / 2 - wd * 0.05), side * wd * 0.5), wd * 0.52))
+    # outline layer (slightly bigger, line colour), then fills
+    for (x, y), r in knobs:
+        out.append(Shape(circle(x, y, r + wd * 0.08), fill=line))
+    out.append(Shape(smooth_closed(top + bot, 0.5), fill=line, stroke=line, width=wd * 0.16))
+    for (x, y), r in knobs:
+        out.append(Shape(circle(x, y, r), fill=ink))
+    out.append(Shape(smooth_closed(top + bot, 0.5), fill=ink))
+    # shading along the lower edge
+    sh_pts = [P(-L / 2 + wd * 0.4, wd * 0.18), P(0, wd * 0.12), P(L / 2 - wd * 0.4, wd * 0.18), P(L / 2 - wd * 0.4, wd * 0.38), P(0, wd * 0.31), P(-L / 2 + wd * 0.4, wd * 0.38)]
+    out.append(Shape(smooth_closed(sh_pts, 0.5), fill=sh))
     return out
 
+def _skull(cx, cy, R, ink="#F2EEE3", bg="#111111"):
+    sh = mix(ink, "#000000", 0.18)
+    out = []
+    P = lambda x, y: (cx + x * R, cy + y * R)
+    cran = [P(0, -1.12), P(0.62, -1.0), P(0.98, -0.55), P(1.02, -0.05), P(0.88, 0.32), P(0.8, 0.5), P(0.66, 0.58),
+            P(0.6, 0.78), P(0.42, 0.86), P(0, 0.9), P(-0.42, 0.86), P(-0.6, 0.78), P(-0.66, 0.58), P(-0.8, 0.5), P(-0.88, 0.32),
+            P(-1.02, -0.05), P(-0.98, -0.55), P(-0.62, -1.0)]
+    jaw0 = [P(-0.62, 0.84), P(0, 0.9), P(0.62, 0.84), P(0.58, 1.02), P(0.32, 1.14), P(0, 1.17), P(-0.32, 1.14), P(-0.58, 1.02)]
+    out.append(Shape(smooth_closed(cran, 0.55), fill=bg, stroke=bg, width=R * 0.12))     # dark edge against the bones
+    out.append(Shape(smooth_closed(jaw0, 0.5), fill=bg, stroke=bg, width=R * 0.12))
+    out.append(Shape(smooth_closed(cran, 0.55), fill=ink))
+    # side shading
+    out.append(Shape(smooth_closed([P(0.55, -0.92), P(0.92, -0.5), P(0.97, -0.05), P(0.84, 0.3), P(0.74, 0.2), P(0.82, -0.2), P(0.75, -0.6)], 0.5), fill=sh))
+    # temple hollows
+    for sx in (-1, 1):
+        out.append(Shape(smooth_closed([P(sx * 0.98, 0.0), P(sx * 0.9, 0.3), P(sx * 0.72, 0.42), P(sx * 0.8, 0.15)], 0.5), fill=sh))
+    # eye sockets: rounded, slightly slanted
+    for sx in (-1, 1):
+        eye = [P(sx * 0.1, -0.12), P(sx * 0.22, -0.3), P(sx * 0.48, -0.34), P(sx * 0.66, -0.2), P(sx * 0.66, 0.02), P(sx * 0.52, 0.2),
+               P(sx * 0.3, 0.22), P(sx * 0.14, 0.1)]
+        out.append(Shape(smooth_closed(eye, 0.6), fill=bg))
+        out.append(Shape(smooth_open([P(sx * 0.16, -0.38), P(sx * 0.42, -0.46), P(sx * 0.66, -0.36)]), stroke=sh, width=R * 0.05, cap="round"))
+    # nasal cavity: pear shaped, narrow at the top with a notch at the bottom
+    nose = [P(0, 0.2), P(0.07, 0.3), P(0.12, 0.42), P(0.08, 0.5), P(0, 0.46), P(-0.08, 0.5), P(-0.12, 0.42), P(-0.07, 0.3)]
+    out.append(Shape(smooth_closed(nose, 0.5), fill=bg))
+    # cheekbone line under the eyes
+    for sx in (-1, 1):
+        out.append(Shape(smooth_open([P(sx * 0.6, 0.3), P(sx * 0.44, 0.44), P(sx * 0.32, 0.52)]), stroke=sh, width=R * 0.04, cap="round"))
+    # mouth: a dark gap, the lower jaw, then two rows of square teeth
+    out.append(Shape(smooth_closed([P(-0.5, 0.6), P(0, 0.57), P(0.5, 0.6), P(0.5, 0.86), P(0, 0.9), P(-0.5, 0.86)], 0.4), fill=bg))
+    jaw = [P(-0.62, 0.84), P(0, 0.9), P(0.62, 0.84), P(0.58, 1.02), P(0.32, 1.14), P(0, 1.17), P(-0.32, 1.14), P(-0.58, 1.02)]
+    out.append(Shape(smooth_closed(jaw, 0.5), fill=ink))
+    out.append(Shape(smooth_closed([P(0.34, 0.98), P(0.58, 0.9), P(0.55, 1.02), P(0.3, 1.12)], 0.5), fill=sh))
+    n = 6
+    gap = 0.03
+    for i in range(n):
+        x0 = -0.45 + 0.9 * i / n + gap / 2
+        x1 = -0.45 + 0.9 * (i + 1) / n - gap / 2
+        k = 1 - abs((i + 0.5) / n - 0.5) * 0.35          # middle teeth a bit longer
+        ut = 0.6 - 0.02 * k
+        out.append(Shape(smooth_closed([P(x0, ut), P(x1, ut), P(x1, 0.6 + 0.13 * k), P((x0 + x1) / 2, 0.61 + 0.14 * k), P(x0, 0.6 + 0.13 * k)], 0.3), fill=ink))
+        out.append(Shape(smooth_closed([P(x0, 0.9 - 0.12 * k), P((x0 + x1) / 2, 0.89 - 0.13 * k), P(x1, 0.9 - 0.12 * k), P(x1, 0.92), P(x0, 0.92)], 0.3), fill=ink))
+        if i:
+            xg = -0.45 + 0.9 * i / n
+            out.append(Shape(polygon([P(xg - gap / 2, 0.86), P(xg + gap / 2, 0.86), P(xg + 0.006, 0.96), P(xg - 0.006, 0.96)]), fill=sh))
+    return out
 
-def _skull_shapes(h, bg="#111111", ink="#F4F1EA"):
-    """A classic Jolly Roger: a skull above crossed bones, drawn here (not a copy of any real artwork)."""
+def _skull_shapes(h, bg="#111111", ink="#F2EEE3"):
+    """A classic Jolly Roger drawn here from scratch: a shaded skull with teeth above crossed bones."""
     out = [Shape(rect(0, 0, 1000, h), fill=bg)]
-    cx, cy = 500, h * 0.4
     R = h * 0.2
-    for a in (0.42, -0.42):                            # crossbones beneath the skull
-        for p in _bone(cx, cy + R * 1.55, R * 3.3, R * 0.32, a):
-            out.append(Shape(p, fill=ink))
-    cran = smooth_closed([(cx, cy - R * 1.08), (cx + R * 0.78, cy - R * 0.8), (cx + R * 1.02, cy - R * 0.05), (cx + R * 0.86, cy + R * 0.5),
-                          (cx + R * 0.55, cy + R * 0.72), (cx + R * 0.5, cy + R * 1.05), (cx - R * 0.5, cy + R * 1.05), (cx - R * 0.55, cy + R * 0.72),
-                          (cx - R * 0.86, cy + R * 0.5), (cx - R * 1.02, cy - R * 0.05), (cx - R * 0.78, cy - R * 0.8)])
-    out.append(Shape(cran, fill=ink))
-    for sx in (-1, 1):                                 # eye sockets
-        out.append(Shape(smooth_closed([(cx + sx * R * 0.12, cy + R * 0.05), (cx + sx * R * 0.3, cy - R * 0.18), (cx + sx * R * 0.6, cy - R * 0.12),
-                                        (cx + sx * R * 0.66, cy + R * 0.12), (cx + sx * R * 0.45, cy + R * 0.38), (cx + sx * R * 0.2, cy + R * 0.32)]),
-                         fill=bg))
-    out.append(Shape(polygon([(cx, cy + R * 0.38), (cx + R * 0.13, cy + R * 0.62), (cx, cy + R * 0.58), (cx - R * 0.13, cy + R * 0.62)]), fill=bg))
-    for i in range(5):                                 # teeth gaps
-        x = cx - R * 0.36 + R * 0.18 * i
-        out.append(Shape(rect(x - R * 0.025, cy + R * 0.78, R * 0.05, R * 0.27), fill=bg))
-    out.append(Shape(rect(cx - R * 0.46, cy + R * 0.9, R * 0.92, R * 0.035), fill=bg))
+    cx, cy = 500, h * 0.36
+    line = bg
+    sh = mix(ink, "#000000", 0.18)
+    for a in (0.5, -0.5):
+        out += _bone(cx, cy + R * 1.62, R * 3.5, R * 0.36, a, ink, sh, line)
+    out += _skull(cx, cy, R, ink, bg)
     return out
 
 
