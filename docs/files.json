@@ -1,5 +1,5 @@
 {
-"build": "3f36c3b493",
+"build": "687c0c6169",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "ad95fb3968",
@@ -115,7 +115,7 @@
 "vsg/musicpack.py": "5864edf45f",
 "vsg/neon_iso.py": "d8fdeea4ad",
 "vsg/news.py": "aa4b1903ba",
-"vsg/news2.py": "7287d563c4",
+"vsg/news2.py": "b9a6ac022b",
 "vsg/news3.py": "571639cbae",
 "vsg/news4.py": "12e89b864d",
 "vsg/objects.py": "e855baf363",
@@ -152,7 +152,7 @@
 "vsg/scenemono.py": "0b239dffa3",
 "vsg/school.py": "0fb3cd8f9d",
 "vsg/science.py": "52ab4b93b7",
-"vsg/science2.py": "9815b9ae4c",
+"vsg/science2.py": "7fa8515416",
 "vsg/seasons.py": "a81e5d1b15",
 "vsg/sites.py": "4742c02c2c",
 "vsg/social.py": "6039164009",
@@ -180,7 +180,7 @@
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
-"vsg/version.py": "0e6a686eb0",
+"vsg/version.py": "5f6379deeb",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
