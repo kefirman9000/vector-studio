@@ -177,8 +177,8 @@ def chevrons(rng, W, H, pal):
     s = min(W, H)
     base = rng.choice(["#1E5BE6", "#5B2EE6", "#0F9D8A", "#E5322D", "#F2701D", "#1B1F3B", "#0B7BD6"])
     doc = Doc(W, H, base)
-    card = rng.random() < 0.4
-    if card:                                                      # a light outer frame round a rounded colour card
+    card = False                                                  # (the framed card look was dropped: full bleed reads better)
+    if card:
         doc.add("Frame", Shape(rect(0, 0, W, H), fill=mix(base, "#FFFFFF", 0.88)))
         m = s * 0.04
         doc.add("Card", Shape(rounded_rect(m, m, W - 2 * m, H - 2 * m, s * 0.05), fill=base))
@@ -287,7 +287,7 @@ def fade_shapes(rng, W, H, pal):
     light = "#FFFFFF"
     doc = Doc(W, H, base)
     m = s * 0.04
-    card = rng.random() < 0.3
+    card = False                                                  # full bleed, no frame
     if card:
         doc.add("Frame", Shape(rect(0, 0, W, H), fill=mix(base, light, 0.88)))
         doc.add("Card", Shape(rounded_rect(m, m, W - 2 * m, H - 2 * m, s * 0.05), fill=base))

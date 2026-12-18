@@ -15,10 +15,14 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.118.0
+- **No more light frames** on the Tech news fade-shape and chevron backgrounds: they always run full bleed now,
+  without the light border and rounded inner card.
+
 ## New in 1.117.0
 - **No more typewriter font by surprise**: Special Elite is out of every automatic font pairing (Auto and Random), so
   calendars, labels, maps and documents no longer come out in it. It is still in the font menu if you pick it
-  yourself. The science notebook look uses a handwriting font instead.
+  yourself, and the science notebook look keeps it.
 
 ## New in 1.116.0
 - **New pirate flag skull**: a rounder, more anatomical skull with flaring cheekbones, a brow ridge, big round eye
