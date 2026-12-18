@@ -366,6 +366,38 @@ def wave(doc, layers, mode="x", bands=1, period=3.5, amount=0.6, dim=0.35, sharp
             _recolor(sh, lambda c: mix(mix(bg, c, 1 - dim * (1 - g)), "#FFFFFF", amount * g))
 
 
+def flag_flutter(doc, layers, amp=0.018, waves=1.4, period=2.2):
+    """A flag flutters in the wind: folds travel from the hoist (left edge, held still) to the fly. Long straight
+    edges are cut into short ones first so they can bend."""
+    t = _A.t()
+    from .flags import _subdiv
+    bbs = [b for shapes in _layers(doc, layers) for b in (_bbox(sh) for sh in shapes) if b]
+    if not bbs:
+        return
+    x0, x1 = min(b[0] for b in bbs), max(b[2] for b in bbs)
+    w = max(1.0, x1 - x0)
+    A = doc.height * amp
+    k = _A.per_loop(period)
+    step = w / 50
+
+    def fn(x, y):
+        u = (x - x0) / w
+        return x, y + A * u * math.sin(math.tau * (waves * u - k * t))
+
+    for shapes in _layers(doc, layers):
+        for sh in shapes:
+            sh.path = _subdiv(sh.path, step).map(fn)
+
+
+def hover(doc, layers, amp=0.012, period=3.0):
+    """One big object (a badge, a map) floats gently up and down as a whole."""
+    t = _A.t()
+    dy = doc.height * amp * math.sin(math.tau * _A.per_loop(period) * t)
+    for shapes in _layers(doc, layers):
+        for sh in shapes:
+            sh.path = sh.path.map(lambda x, y: (x, y + dy))
+
+
 def blink(doc, layers, times=2, period=5.0):
     """Eyes blink: the shapes squash flat for a moment, a couple of times per loop."""
     t = _A.t()
@@ -1116,4 +1148,20 @@ FX_CAT.setdefault("Collections & stickers", {}).update({
 FX_CAT.setdefault("Textures", {}).update({
     "cmyk_halftone": [(wave, ["Ink 1", "Ink 2", "Ink 3", "Ink 4", "Dots"], dict(mode="x", bands=2, period=3.0, amount=0.3))],
     "geo_swatches": [(reveal, ["Swatches"], {})],
+})
+
+# Flags of the world
+FX_CAT.setdefault("Flags of the world", {}).update({
+    "flag_exact": [(flag_flutter, ["Flag"], dict(amp=0.02, period=2.2))],
+    "flag_waving": [(flag_flutter, ["Flag"], dict(amp=0.014, period=2.0))],
+    "flag_round": [(hover, ["Shadow", "Flag", "Rim"], dict(amp=0.012, period=3.0)), (shine, ["Flag"], dict(period=4.0, amount=0.35))],
+    "flag_heart": [(beat, ["Flag"], dict(amount=0.05, period=1.2, together=True))],
+    "flag_map": [(hover, ["Shadow", "Map", "Label"], dict(amp=0.01, period=3.2)), (shine, ["Map"], dict(period=4.5, amount=0.3))],
+    "flag_grunge": [(flag_flutter, ["Flag", "Wear"], dict(amp=0.018, period=2.4))],
+    "flag_set": [(reveal, ["Flags", "Names"], {})],
+    "flag_round_set": [(reveal, ["Flags", "Names"], {})],
+    "flag_bunting": [(ripple, ["String", "Pennants"], dict(amp=0.008, wavelength=0.6, period=3.0))],
+    "us_historic": [(flag_flutter, ["Flag"], dict(amp=0.02, period=2.2))],
+    "us_evolution": [(reveal, ["Flags", "Names"], {})],
+    "signal_flags": [(reveal, ["Flags", "Letters"], {})],
 })

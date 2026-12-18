@@ -71,6 +71,7 @@ PICKS = [
     ("🎄", "Christmas", "Christmas"),
     ("🏮", "Holidays", "Holidays (paper cut)"),
     ("🎍", "Japan", "Japanese New Year & seasons"),
+    ("🏳", "Flags", "Flags of the world"),
 ]
 NO_HOLIDAY = "No holiday"
 RANDOM_HOLIDAY = "🎲 Random holiday"

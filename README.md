@@ -15,6 +15,24 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.109.0
+New category **Flags of the world** (also under Flags in the simple view):
+- **Accurate flags of 255 countries and territories** at their official proportions and colours, including Scotland,
+  England, Wales, Northern Ireland, Kosovo and the EU. They were converted once from the public-domain Wikimedia
+  Commons flag SVGs and checked pixel by pixel against the originals, so emblems, coats of arms and scripts are exact.
+  Titles and keywords name the country and its region.
+- Styles: a flag isolated on white, a waving flag (with or without a flagpole), a round flag button, a flag heart, the
+  country map filled with its flag, a grunge/distressed flag, sets of flags with names (by region or the world), round
+  flag icon sets, and flag bunting garlands.
+- **Historical American flags**: Gadsden ("Dont Tread on Me", with a coiled rattlesnake, 13 rattles and grass),
+  Culpeper Minutemen, First Navy Jack, Betsy Ross, Francis Hopkinson, Cowpens, Grand Union, Bennington '76,
+  Star-Spangled Banner (15 stars and stripes), 48-star, 49-star, Pine Tree "An Appeal to Heaven", Moultrie Liberty,
+  "Dont Give Up the Ship" and Sons of Liberty. Plus an **Evolution of the American flag** sheet with years.
+- **Nautical signal flags A to Z**, with letters and optionally the phonetic alphabet.
+- In videos, flags flutter from the hoist, badges and maps float, and sets appear one by one.
+- Note: flag designs are public domain, but a few countries restrict commercial use of their flag or coat of arms, and
+  some stock sites treat flags with state emblems as editorial. Check a site's rules before uploading those.
+
 ## New in 1.108.0
 From the Freepik (Upklyak, Macrovector) and Shutterstock (Sylverarts) top portfolios.
 - **Gothic arch window frames** (Badges, frames, dividers): pointed arches with rose windows, trefoils and lancets, in
