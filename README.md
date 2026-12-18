@@ -15,6 +15,11 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.116.0
+- **New pirate flag skull**: a rounder, more anatomical skull with flaring cheekbones, a brow ridge, big round eye
+  sockets, a heart shaped nasal opening, a dark mouth with upper and lower teeth and canines, a narrower jaw and
+  two-tone shading, over crossed bones with double knobs.
+
 ## New in 1.115.0
 - **Better pirate flag skull**: a shaded skull with a domed cranium, cheekbones, deep eye sockets, a nasal cavity,
   upper and lower teeth and a separate jaw, above crossed bones with knobbed ends, all drawn from scratch.
