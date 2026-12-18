@@ -65,6 +65,121 @@ GROUPS = {"US": dict(adj="US State", plural="US States", country="United States"
                      tags=["canadian province", "canada", "canadian", "north america"])}
 
 
+# ------------------------------------------------------------------ national days
+# (code, holiday, month, day or rule, first line, second line). Rules: ("last_mon", m) / ("first_mon", m).
+# Only fixed, well established national holidays; moveable or disputed ones are left out.
+HOLIDAYS = [
+    ("US", "Independence Day", 7, 4, "Happy", None), ("US", "Flag Day", 6, 14, "Happy", None),
+    ("US", "Memorial Day", 5, ("last_mon", 5), None, "Remember and Honor"), ("US", "Veterans Day", 11, 11, None, "Thank You for Your Service"),
+    ("US", "Labor Day", 9, ("first_mon", 9), "Happy", None),
+    ("CA", "Canada Day", 7, 1, "Happy", None), ("MX", "Independence Day", 9, 16, "Happy", None),
+    ("BR", "Independence Day", 9, 7, "Happy", None), ("AR", "Independence Day", 7, 9, "Happy", None),
+    ("AR", "May Revolution Day", 5, 25, "Happy", None), ("CL", "Independence Day", 9, 18, "Happy", None),
+    ("CO", "Independence Day", 7, 20, "Happy", None), ("PE", "Independence Day", 7, 28, "Happy", None),
+    ("VE", "Independence Day", 7, 5, "Happy", None), ("EC", "Independence Day", 8, 10, "Happy", None),
+    ("UY", "Independence Day", 8, 25, "Happy", None), ("PY", "Independence Day", 5, 15, "Happy", None),
+    ("BO", "Independence Day", 8, 6, "Happy", None), ("CR", "Independence Day", 9, 15, "Happy", None),
+    ("GT", "Independence Day", 9, 15, "Happy", None), ("HN", "Independence Day", 9, 15, "Happy", None),
+    ("SV", "Independence Day", 9, 15, "Happy", None), ("NI", "Independence Day", 9, 15, "Happy", None),
+    ("PA", "Independence Day", 11, 3, "Happy", None), ("DO", "Independence Day", 2, 27, "Happy", None),
+    ("JM", "Independence Day", 8, 6, "Happy", None), ("HT", "Independence Day", 1, 1, "Happy", None),
+    ("TT", "Independence Day", 8, 31, "Happy", None), ("BB", "Independence Day", 11, 30, "Happy", None),
+    ("BS", "Independence Day", 7, 10, "Happy", None),
+    ("AU", "Australia Day", 1, 26, "Happy", None), ("NZ", "Waitangi Day", 2, 6, "Happy", None),
+    ("FJ", "Fiji Day", 10, 10, "Happy", None), ("PG", "Independence Day", 9, 16, "Happy", None),
+    ("IE", "St. Patrick's Day", 3, 17, "Happy", None), ("FR", "Bastille Day", 7, 14, "Happy", None),
+    ("DE", "German Unity Day", 10, 3, "Happy", None), ("IT", "Republic Day", 6, 2, "Happy", None),
+    ("ES", "National Day of Spain", 10, 12, "Happy", None), ("PT", "Portugal Day", 6, 10, "Happy", None),
+    ("NL", "King's Day", 4, 27, "Happy", None), ("BE", "Belgian National Day", 7, 21, "Happy", None),
+    ("CH", "Swiss National Day", 8, 1, "Happy", None), ("AT", "Austrian National Day", 10, 26, "Happy", None),
+    ("PL", "Independence Day", 11, 11, "Happy", None), ("PL", "Constitution Day", 5, 3, "Happy", None),
+    ("UA", "Independence Day", 8, 24, "Happy", None), ("RU", "Russia Day", 6, 12, "Happy", None),
+    ("SE", "National Day of Sweden", 6, 6, "Happy", None), ("NO", "Constitution Day", 5, 17, "Happy", None),
+    ("DK", "Constitution Day", 6, 5, "Happy", None), ("FI", "Independence Day", 12, 6, "Happy", None),
+    ("IS", "National Day", 6, 17, "Happy", None), ("GR", "Independence Day", 3, 25, "Happy", None),
+    ("TR", "Republic Day", 10, 29, "Happy", None), ("CZ", "Independence Day", 10, 28, "Happy", None),
+    ("SK", "Constitution Day", 9, 1, "Happy", None), ("HU", "Saint Stephen's Day", 8, 20, "Happy", None),
+    ("RO", "Great Union Day", 12, 1, "Happy", None), ("BG", "Liberation Day", 3, 3, "Happy", None),
+    ("HR", "Statehood Day", 5, 30, "Happy", None), ("RS", "Statehood Day", 2, 15, "Happy", None),
+    ("SI", "Statehood Day", 6, 25, "Happy", None), ("LT", "Independence Day", 2, 16, "Happy", None),
+    ("LV", "Independence Day", 11, 18, "Happy", None), ("EE", "Independence Day", 2, 24, "Happy", None),
+    ("MT", "Independence Day", 9, 21, "Happy", None), ("CY", "Independence Day", 10, 1, "Happy", None),
+    ("LU", "National Day", 6, 23, "Happy", None), ("MC", "National Day", 11, 19, "Happy", None),
+    ("MK", "Independence Day", 9, 8, "Happy", None), ("AL", "Independence Day", 11, 28, "Happy", None),
+    ("MD", "Independence Day", 8, 27, "Happy", None), ("BY", "Independence Day", 7, 3, "Happy", None),
+    ("GE", "Independence Day", 5, 26, "Happy", None), ("AM", "Independence Day", 9, 21, "Happy", None),
+    ("UZ", "Independence Day", 9, 1, "Happy", None), ("EU", "Europe Day", 5, 9, "Happy", None),
+    ("GB-SCT", "St. Andrew's Day", 11, 30, "Happy", None), ("GB-WLS", "St. David's Day", 3, 1, "Happy", None),
+    ("GB-ENG", "St. George's Day", 4, 23, "Happy", None),
+    ("IN", "Independence Day", 8, 15, "Happy", None), ("IN", "Republic Day", 1, 26, "Happy", None),
+    ("PK", "Independence Day", 8, 14, "Happy", None), ("BD", "Independence Day", 3, 26, "Happy", None),
+    ("LK", "Independence Day", 2, 4, "Happy", None), ("CN", "National Day", 10, 1, "Happy", None),
+    ("JP", "National Foundation Day", 2, 11, None, None), ("KR", "Liberation Day", 8, 15, "Happy", None),
+    ("PH", "Independence Day", 6, 12, "Happy", None), ("VN", "National Day", 9, 2, "Happy", None),
+    ("ID", "Independence Day", 8, 17, "Happy", None), ("MY", "Merdeka Day", 8, 31, "Happy", None),
+    ("SG", "National Day", 8, 9, "Happy", None),
+    ("SA", "Saudi National Day", 9, 23, "Happy", None), ("AE", "UAE National Day", 12, 2, "Happy", None),
+    ("QA", "Qatar National Day", 12, 18, "Happy", None), ("KW", "Kuwait National Day", 2, 25, "Happy", None),
+    ("BH", "Bahrain National Day", 12, 16, "Happy", None), ("JO", "Independence Day", 5, 25, "Happy", None),
+    ("LB", "Independence Day", 11, 22, "Happy", None), ("IQ", "National Day", 10, 3, "Happy", None),
+    ("EG", "Revolution Day", 7, 23, "Happy", None), ("MA", "Throne Day", 7, 30, "Happy", None),
+    ("DZ", "Independence Day", 7, 5, "Happy", None), ("TN", "Independence Day", 3, 20, "Happy", None),
+    ("NG", "Independence Day", 10, 1, "Happy", None), ("GH", "Independence Day", 3, 6, "Happy", None),
+    ("KE", "Jamhuri Day", 12, 12, "Happy", None), ("ZA", "Freedom Day", 4, 27, "Happy", None),
+    ("UG", "Independence Day", 10, 9, "Happy", None), ("SN", "Independence Day", 4, 4, "Happy", None),
+    ("CI", "Independence Day", 8, 7, "Happy", None), ("CM", "National Day", 5, 20, "Happy", None),
+    ("ZW", "Independence Day", 4, 18, "Happy", None), ("ZM", "Independence Day", 10, 24, "Happy", None),
+    ("US-TX", "Texas Independence Day", 3, 2, "Happy", None), ("CA-QC", "Quebec National Holiday", 6, 24, "Happy", None),
+]
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+
+def holiday_date(h, year):
+    import datetime
+    code, name, mo, rule = h[:4]
+    if isinstance(rule, int):
+        return datetime.date(year, mo, rule)
+    kind, m = rule
+    if kind == "first_mon":
+        d = datetime.date(year, m, 1)
+        return d + datetime.timedelta(days=(0 - d.weekday()) % 7)
+    d = datetime.date(year, m, 31 if m in (1, 3, 5, 7, 8, 10, 12) else 30)
+    return d - datetime.timedelta(days=(d.weekday() - 0) % 7)
+
+
+_TODAY = []
+
+
+def _today():
+    import datetime
+    if not _TODAY:                                   # fixed for the whole run, so a seed draws the same design all day
+        _TODAY.append(datetime.date.today())
+    return _TODAY[0]
+
+
+def next_date(h):
+    t = _today()
+    d = holiday_date(h, t.year)
+    return d if d >= t else holiday_date(h, t.year + 1)
+
+
+def upcoming(lo=12, hi=80):
+    """Holidays coming up in lo..hi days: the window stock buyers shop in."""
+    t = _today()
+    return [h for h in HOLIDAYS if lo <= (next_date(h) - t).days <= hi and h[0] in flagdata.table()]
+
+
+def holidays_of(code):
+    return [h for h in HOLIDAYS if h[0] == code]
+
+
+def date_text(h, d):
+    """US style for the US and a few others, day first elsewhere."""
+    if h[0] in ("US", "CA", "PH", "US-TX", "FM"):
+        return f"{MONTHS[d.month - 1]} {d.day}"
+    return f"{d.day} {MONTHS[d.month - 1]}"
+
+
 def info(code):
     """(name, region, sub_region, iso3, height for a width of 1000)"""
     v = flagdata.table()[code]
@@ -149,8 +264,16 @@ POPULAR = ["US", "GB", "CA", "AU", "DE", "FR", "IT", "ES", "MX", "BR", "JP", "CN
 
 
 def _pick(rng, maxc=None):
-    """A country: popular ones more often, but every flag turns up."""
-    pool = codes() if rng.random() < 0.55 else [c for c in POPULAR if c in flagdata.table()]
+    """A country: one whose national day is coming up (buyers shop weeks ahead) a good part of the time, popular ones
+    more often, but every flag turns up."""
+    roll = rng.random()
+    soon = sorted({h[0] for h in upcoming()} & set(codes()))
+    if soon and roll < 0.4:
+        pool = soon
+    elif roll < 0.72:
+        pool = codes()
+    else:
+        pool = [c for c in POPULAR if c in flagdata.table()]
     if maxc:
         pool = [c for c in pool if complexity(c) <= maxc] or [c for c in codes() if complexity(c) <= maxc]
     return rng.choice(pool)
@@ -253,6 +376,8 @@ def _country_tags(code):
     n = name.split(" (")[0].lower()
     tags = [f"{n} flag", f"flag of {n}", n, f"{n} national flag", reg.lower(), sub.lower(), "official colors",
             "official proportions", "independence day", "national day", "patriotism", "travel", "geography"]
+    for h in holidays_of(code):
+        tags += [h[1].lower(), f"{n} {h[1].lower()}", f"{MONTHS[h[2] - 1].lower()} {h[3]}" if isinstance(h[3], int) else MONTHS[h[2] - 1].lower()]
     return [t for t in tags if t != "antarctica" or code == "AQ"]
 
 
@@ -295,8 +420,9 @@ def flag_exact(rng, W, H, pal, code=None):
 
 
 def _wave_shapes(shapes, x0, y0, w, h, amp, waves, phase, pole):
-    """Bend the flag into soft folds; shading follows the slope of each fold (flags of few shapes are cut into
-    vertical slices so the light can change across them)."""
+    """Bend the flag into soft folds and light it: the light follows the slope of each fold, darker in the troughs and
+    bright on the crests. Big areas are cut into thin vertical bands, closer together where the light changes fast,
+    so the shading is smooth; small details take the light of where they sit. Every flag gets shaded, emblems too."""
     A = amp * h
     f = (lambda u: u) if pole else (lambda u: 0.35 + 0.65 * u)
 
@@ -305,28 +431,49 @@ def _wave_shapes(shapes, x0, y0, w, h, amp, waves, phase, pole):
         return (x - w * 0.012 * f(u) * (1 - math.cos(math.tau * (waves * u) + phase)), y + A * f(u) * math.sin(math.tau * waves * u + phase)
                 + A * 0.25 * f(u) * (y - y0) / h * math.sin(math.tau * waves * u * 0.5 + phase))
 
-    def slope(u):
-        return math.cos(math.tau * waves * u + phase) * f(u)
+    def light(u):
+        th = math.tau * waves * u + phase
+        return (math.cos(th) * f(u) + 0.25 * math.cos(2 * th + 0.8) * f(u)) / 1.25
 
-    out, shade_out = [], []
-    nslice = 28 if len(shapes) <= 90 else 0
-    step = w / 60
-    if nslice:
-        bands = []
-        for i in range(nslice):
-            ov = w * 0.008 if i else 0
-            sx = x0 + w * i / nslice - ov
-            sw = w / nslice + ov + w * 0.0005
-            k = 0.16 * slope((i + 0.5) / nslice)
-            bands.append((rect(sx, y0 - h, sw, h * 3), k))
-        for src in shapes:                       # shape by shape, so a lower colour never peeks through a seam
-            for band, k in bands:
-                for s in clip([src], band):
-                    p = _subdiv(s.path, step).map(disp)
-                    out.append(Shape(p, fill=shade(s.fill, k * 0.6 if k > 0 else k), evenodd=s.evenodd))
-    else:
-        for s in shapes:
-            out.append(_restyle(s, path=_subdiv(s.path, step).map(disp)))
+    strength = 0.34
+
+    def tone(col, u):
+        k = light(u) * strength
+        return mix(col, "#FFFFFF", min(0.8, k * 0.95)) if k > 0 else mix(col, "#000000", min(0.6, -k * 1.1))
+
+    cuts = [0.0]
+    last = light(0.0)
+    u = 0.0
+    while u < 1.0:
+        u += 1 / 900
+        lv = light(min(u, 1.0))
+        if abs(lv - last) * strength >= 0.012 or u - cuts[-1] >= 1 / 30:
+            cuts.append(min(u, 1.0))
+            last = lv
+    if cuts[-1] < 1.0:
+        cuts.append(1.0)
+    bands = []
+    for i, (u0, u1) in enumerate(zip(cuts, cuts[1:])):
+        ov = w * 0.004 if i else w * 0.02                  # a little overlap so no seam shows
+        bands.append((rect(x0 + w * u0 - ov, y0 - h, w * (u1 - u0) + ov + (w * 0.02 if u1 >= 1.0 else w * 0.0005), h * 3), (u0 + u1) / 2))
+    step = w / 70
+    big = w * h * 0.01
+    out = []
+    for src in shapes:
+        if not src.fill:
+            out.append(_restyle(src, path=_subdiv(src.path, step).map(disp)))
+            continue
+        bx0, by0, bx1, by1 = src.path.bbox()
+        if (bx1 - bx0) * (by1 - by0) < big:
+            out.append(Shape(_subdiv(src.path, step).map(disp), fill=tone(src.fill, ((bx0 + bx1) / 2 - x0) / w), evenodd=src.evenodd))
+            continue
+        for band, um in bands:
+            rx0 = band.cmds[0][1]
+            rx1 = band.cmds[1][1]
+            if rx1 < bx0 or rx0 > bx1:
+                continue
+            for piece in clip([src], band):
+                out.append(Shape(_subdiv(piece.path, step).map(disp), fill=tone(src.fill, um), evenodd=piece.evenodd))
     return out
 
 
@@ -2442,6 +2589,154 @@ def pirate_flag(rng, W, H, pal):
                             "halloween", "adventure", "black flag", "treasure"], "A black Jolly Roger pirate flag with a skull and crossbones.")
 
 
+# ------------------------------------------------------------------ national day banners
+SCRIPT_FONTS_ = ("great_vibes", "dancing_script", "pacifico", "lobster", "kaushan")
+
+
+def _fit_lines(lines, maxw):
+    """Each (text, cap, colour, font) line fitted to maxw: a long line wraps onto two balanced lines before it would
+    shrink much. Returns [(text, cap actually used, colour, font, space after)]."""
+    from . import fonts
+    out = []
+    for txt, cap, col, font in lines:
+        w = fonts.measure(font, txt, cap, keep_case=True)
+        parts = [txt]
+        if w > maxw * 1.25 and " " in txt:
+            words = txt.split()
+            best = None
+            for i in range(1, len(words)):
+                a_, b_ = " ".join(words[:i]), " ".join(words[i:])
+                ww = max(fonts.measure(font, a_, cap, keep_case=True), fonts.measure(font, b_, cap, keep_case=True))
+                if best is None or ww < best[0]:
+                    best = (ww, [a_, b_])
+            w, parts = best
+        c2 = cap * min(1.0, maxw / max(w, 1))
+        gap = 0.75 if font in SCRIPT_FONTS_ else 0.38      # script letters reach well past their cap height
+        for k, p in enumerate(parts):
+            out.append((p, c2, col, font, gap if k == len(parts) - 1 else 0.3))
+    return out
+
+
+def _stack(doc, layer, lines, cx, top, maxw):
+    """Lines of lettering stacked under one another; returns the bottom."""
+    y = top
+    fitted = _fit_lines(lines, maxw)
+    for i, (txt, c2, col, font, gap) in enumerate(fitted):
+        if font in SCRIPT_FONTS_:
+            y += c2 * 0.25
+        _text(doc, layer, txt, cx, y + c2 / 2, c2, maxw, col, font)
+        y += c2 * (1 + (gap if i < len(fitted) - 1 else 0))
+    return y
+
+
+def _stack_height(lines, maxw):
+    fitted = _fit_lines(lines, maxw)
+    tot = 0.0
+    for i, (txt, c2, col, font, gap) in enumerate(fitted):
+        tot += c2 * (1 + (gap if i < len(fitted) - 1 else 0)) + (c2 * 0.25 if font in SCRIPT_FONTS_ else 0)
+    return tot
+
+
+def national_day(rng, W, H, pal):
+    """A national day banner: 'Happy Independence Day' style lettering with the country's flag, three layouts (a
+    waving flag beside the words, a waving flag close-up behind a card, or a flag swoosh along the bottom), with the
+    date or without. Holidays coming up in the next weeks are chosen most of the time."""
+    soon = upcoming()
+    pool = [h for h in HOLIDAYS if h[0] in flagdata.table()]
+    h = rng.choice(soon) if soon and rng.random() < 0.7 else rng.choice(pool)
+    code, hname = h[0], h[1]
+    n = _name(code)
+    d = next_date(h)
+    show_date = rng.random() < 0.5
+    show_country = hname in ("Independence Day", "Republic Day", "National Day", "Constitution Day", "Statehood Day",
+                             "Liberation Day", "Revolution Day") or rng.random() < 0.4
+    cols = _colours(code, 6)
+    darks = [c for c in cols if luminance(c) < 0.35]
+    ink = darks[0] if darks else "#1E2430"
+    accent = next((c for c in cols if 0.05 < luminance(c) < 0.6 and c != ink), ink)
+    m = min(W, H)
+    layout = rng.choice(["side", "side", "closeup", "swoosh"])
+
+    def lines_for(scale, ink_, acc_):
+        out = []
+        if h[4]:
+            out.append((h[4].upper() if rng_case else h[4], scale * 0.1, acc_, "bebas" if rng_case else "great_vibes"))
+        out.append((hname.upper(), scale * 0.16, ink_, title_font))
+        if show_country and hname.lower().find(n.lower()) < 0:
+            out.append((n.upper(), scale * 0.075, acc_, "montserrat_bold"))
+        if h[5]:
+            out.append((h[5], scale * 0.07, acc_, "great_vibes"))
+        if show_date:
+            out.append((date_text(h, d).upper(), scale * 0.06, ink_, "montserrat"))
+        return out
+
+    rng_case = rng.random() < 0.5
+    title_font = rng.choice(["bebas", "abril", "montserrat_bold", "oswald"])
+    if layout == "closeup":
+        doc, _inf = flag_closeup(rng, W, H, pal, code=code)
+        cw = W * 0.6
+        ls = lines_for(min(cw * 1.15, H * 0.8), "#1E2430", accent)
+        th = _stack_height(ls, cw * 0.84)
+        if th > H * 0.62:
+            ls = lines_for(min(cw * 1.15, H * 0.8) * H * 0.62 / th, "#1E2430", accent)
+            th = _stack_height(ls, cw * 0.84)
+        ch = th + m * 0.16
+        x0, y0 = (W - cw) / 2, (H - ch) / 2
+        doc.add("Card", Shape(rounded_rect(x0 + m * 0.01, y0 + m * 0.015, cw, ch, m * 0.03), fill=mix(cols[0], "#000000", 0.45)))
+        doc.add("Card", Shape(rounded_rect(x0, y0, cw, ch, m * 0.03), fill="#FFFFFF"))
+        _stack(doc, "Words", ls, W / 2, y0 + (ch - th) / 2, cw * 0.84)
+    elif layout == "swoosh":
+        doc = Doc(W, H, "#FFFFFF")
+        r = ratio(code)
+        fw = W * 1.3
+        fh = H * 0.34
+        sy = fh / (fw * r)
+        x0, y0 = -W * 0.15, H - fh * 0.92
+        shapes = [_restyle(q, path=q.path.map(lambda X, Y: (X, y0 + (Y - y0) * sy))) for q in flag_shapes(code, x0, y0, fw)]
+        if _light_edge(code):
+            shapes.insert(0, Shape(rect(x0, y0 - fw * 0.002, fw, fh + fw * 0.004), fill="#C9CDD2"))
+        for q in _wave_shapes(shapes, x0, y0, fw, fh, 0.16, 1.1, rng.uniform(0, math.tau), False):
+            doc.add("Flag", q)
+        ls = lines_for(min(W * 0.9, H * 0.9), ink, accent)
+        area_h = H * 0.56
+        th = _stack_height(ls, W * 0.82)
+        if th > area_h:
+            ls = lines_for(min(W * 0.9, H * 0.9) * area_h / th, ink, accent)
+            th = _stack_height(ls, W * 0.82)
+        _stack(doc, "Words", ls, W / 2, H * 0.06 + (area_h - th) / 2, W * 0.82)
+    else:                                            # waving flag on the left, words on the right
+        doc = Doc(W, H, rng.choice(["#FFFFFF", "#FFFFFF", mix(cols[0], "#FFFFFF", 0.92)]))
+        r = ratio(code)
+        fw = min(W * 0.46, H * 0.62 / r)
+        fh = fw * r
+        x0, y0 = W * 0.05, (H - fh) / 2
+        shapes = flag_shapes(code, x0, y0, fw)
+        if _light_edge(code):
+            shapes.insert(0, Shape(rect(x0 - fw * 0.002, y0 - fw * 0.002, fw * 1.004, fh + fw * 0.004), fill="#C9CDD2"))
+        for q in _wave_shapes(shapes, x0, y0, fw, fh, 0.07, 1.4, rng.uniform(0, math.tau), False):
+            doc.add("Flag", q)
+        tx0 = x0 + fw + W * 0.05
+        tw = W - tx0 - W * 0.05
+        ls = lines_for(min(tw * 1.25, H * 0.8), ink, accent)
+        th = _stack_height(ls, tw)
+        if th > H * 0.8:
+            ls = lines_for(min(tw * 1.25, H * 0.8) * H * 0.8 / th, ink, accent)
+            th = _stack_height(ls, tw)
+        _stack(doc, "Words", ls, tx0 + tw / 2, (H - th) / 2, tw)
+    greet = (h[4] + " " if h[4] else "") + hname
+    where = "" if hname.lower().find(n.lower()) >= 0 else f" {n}"
+    dt = f", {date_text(h, d)}" if show_date else ""
+    look = {"side": "Banner With Waving Flag", "closeup": "Card on a Waving Flag Background", "swoosh": "Banner With Flag Wave"}[layout]
+    title = rng.choice([f"{greet}{where}{dt} {look} Vector Illustration",
+                        f"{hname}{where} Greeting{dt}, {look}"])
+    tags = [hname.lower(), f"{n.lower()} {hname.lower()}", f"{n.lower()} flag", n.lower(), "national day", "holiday", "celebration",
+            "greeting", "banner", "card", "patriotic", "flag", "festive", MONTHS[d.month - 1].lower(), "poster", "social media"]
+    if h[4]:
+        tags.append(f"happy {hname.lower()}")
+    return doc, _info("national_day", f"{hname} {n}", [hname.lower(), "flag"], tags, cols[:3], title,
+                      [f"{greet}{where}", f"{hname} {n}"], f"A {hname} greeting for {n} with its flag.", key="card", bg="#FFFFFF")
+
+
 STYLES = {"flag_exact": "Country flag (official proportions)", "flag_waving": "Waving flag", "flag_round": "Round flag button",
           "flag_heart": "Flag heart", "flag_map": "Country map filled with flag",
           "flag_set": "Flags set with names (region or world)", "flag_round_set": "Round flag icons set",
@@ -2454,6 +2749,7 @@ STYLES = {"flag_exact": "Country flag (official proportions)", "flag_waving": "W
           "flag_bw": "Black and white flag / coloring page outline", "flag_bw_set": "Black and white flags set",
           "flag_pair": "Two flags side by side (diplomacy)",
           "flag_closeup": "Waving flag close-up (full frame, silk folds)",
+          "national_day": "National day banner (Happy Independence Day...)",
           "pride_flag": "Pride flag (rainbow, trans, bi...)", "pride_flags_set": "Pride flags set",
           "racing_flags": "Motor racing flags and meanings", "pirate_flag": "Pirate flag (Jolly Roger)",
           "state_flag": "US state / Canadian province flag", "state_map": "US state / Canadian province map filled with its flag",
@@ -2466,5 +2762,6 @@ GENERATORS = {"flag_exact": flag_exact, "flag_waving": flag_waving, "flag_round"
               "flag_waving_set": flag_waving_set, "flag_badge_set": flag_badge_set, "flag_bw": flag_bw, "flag_bw_set": flag_bw_set,
               "flag_pair": flag_pair,
               "flag_closeup": flag_closeup,
+              "national_day": national_day,
               "pride_flag": pride_flag, "pride_flags_set": pride_flags_set, "racing_flags": racing_flags, "pirate_flag": pirate_flag,
               "state_flag": state_flag, "state_map": state_map, "state_flags_set": state_flags_set}

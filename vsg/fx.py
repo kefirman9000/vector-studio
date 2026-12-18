@@ -1177,6 +1177,7 @@ FX_CAT.setdefault("Flags of the world", {}).update({
     "flag_bw_set": [(reveal, ["Flags", "Names"], {})],
     "flag_pair": [(flag_flutter, ["Flags"], dict(amp=0.016, waves=2.6, period=2.0))],
     "flag_closeup": [(wave, ["Flag"], dict(mode="x", bands=1, period=3.5, amount=0.18, dim=0.0, sharp=4))],
+    "national_day": [(flag_flutter, ["Flag"], dict(amp=0.012, period=2.2)), (bob, ["Words"], dict(amp=0.004, period=3.0))],
     "pride_flag": [(flag_flutter, ["Flag"], dict(amp=0.018, period=2.2)), (hover, ["Shadow", "Flag", "Rim", "Pin"], dict(amp=0.012, period=3.0))],
     "pride_flags_set": [(reveal, ["Flags", "Names"], {})],
     "racing_flags": [(reveal, ["Flags", "Names"], {}), (flag_flutter, ["Flags"], dict(amp=0.012, waves=2.0, period=1.6))],

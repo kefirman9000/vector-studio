@@ -15,6 +15,17 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.119.0
+- **National day banners** (Flags of the world): "Happy Independence Day", "Happy Australia Day", "Happy Bastille
+  Day" and about 120 more national holidays of around 100 countries, plus US holidays (Flag Day, Memorial Day,
+  Veterans Day, Labor Day) and St. Andrew's, St. David's and St. George's Day. Three layouts: a waving flag beside the
+  words, a card on a waving flag close-up, or a flag wave along the bottom; with the date or without.
+- **Make-ahead flags**: flag styles now pick countries whose national day is 2 to 11 weeks away much more often, and
+  the banners pick upcoming holidays most of the time, since buyers shop ahead.
+- **Holiday keywords**: every country flag now carries its national holidays and their dates as keywords.
+- **Better shading on waving flags**: smooth light and shadow across the folds, deeper in the troughs and brighter on
+  the crests, with no visible bands, and flags with emblems are now shaded too.
+
 ## New in 1.118.0
 - **No more light frames** on the Tech news fade-shape and chevron backgrounds: they always run full bleed now,
   without the light border and rounded inner card.
