@@ -1087,3 +1087,13 @@ FX_CAT.setdefault("World cultures", {}).update({
 FX_CAT.setdefault("Modern abstract backgrounds", {})["pop_frame"] = [(twinkle, ["Sparkles"], dict(share=0.5, period=1.8)), (glow, ["Bands"], dict(amount=0.15, period=3.0))]
 FX_CAT.setdefault("Sale banners & tags", {})["speed_lines"] = [(beat, ["Burst", "Words"], dict(amount=0.04, period=1.2, together=True)), (wave, ["Lines"], dict(mode="x", bands=3, period=2.0, amount=0.4))]
 FX_CAT.setdefault("Badges, frames, dividers", {})["scallop_frames"] = [(bob, ["Frames", "Pattern", "Inner"], dict(amp=0.005, period=3.2))]
+
+# more Christmas
+FX_CAT.setdefault("Christmas", {}).update({
+    "xmas_card_set": [(bob, ["Art"], dict(amp=0.006, period=3.2)), (twinkle, ["Words"], dict(share=0.3, period=2.4))],
+    "xmas_village": [(bob, ["Baubles"], dict(amp=0.008, period=3.4)), (bob, ["Snow"], dict(amp=0.01, period=4.0))],
+    "candy_border": [(wave, ["Border"], dict(mode="x", bands=3, period=2.4, amount=0.3)), (bob, ["Canes"], dict(amp=0.008, period=3.0))],
+    "xmas_stamps": [(beat, ["Stamp 1", "Stamp 2", "Stamp 3", "Stamp 4", "Stamp 5", "Stamp 6", "Stamp 7", "Stamp 8", "Stamp 9"], dict(amount=0.04, period=1.6))],
+    "xmas_lux_card": [(twinkle, ["Sparkles"], dict(share=0.4, period=2.2)), (glow, ["Tree", "Lace"], dict(amount=0.2, period=3.0))],
+    "xmas_cutouts": [(bob, ["Paper", "Fill", "Halftone"], dict(amp=0.006, period=3.0))],
+})

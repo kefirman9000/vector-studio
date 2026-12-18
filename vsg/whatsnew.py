@@ -1,5 +1,7 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.107.0": [("Seamless patterns", "xmas_quilt")] + [("Christmas", k) for k in ("xmas_card_set", "xmas_village", "candy_border", "xmas_stamps",
+                                                                                 "xmas_lux_card", "xmas_cutouts")],
     "1.106.0": [("World cultures", "ramadan_cards"), ("World cultures", "cny_modern"), ("Seamless patterns", "islamic_pattern"),
                 ("Modern abstract backgrounds", "pop_frame"), ("Sale banners & tags", "speed_lines"), ("Badges, frames, dividers", "scallop_frames")],
     "1.105.0": [("World cultures", "cny_elements"), ("World cultures", "sankranti"), ("Badges, frames, dividers", "number_2027"),

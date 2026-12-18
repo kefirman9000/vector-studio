@@ -15,6 +15,20 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.107.0
+More Christmas, from the top sellers (Liliya, Ardea-studio, bokmok, ugguggu, Neo, ink drop, PureSolution) and Adobe
+Stock's newest pages.
+- **Mid-century Christmas patchwork** (Seamless patterns): squares of stripes, stars, sparkles, trees, baubles,
+  diamonds, checks and snowflakes.
+- **Christmas card templates, set of four** (Christmas): mid-century trees, baubles, stars and patchwork with greetings.
+- **Paper-art snowy village banner** (Christmas): layered snowy hills with houses, pine trees, falling snow and hanging
+  ornaments; sometimes with a product display podium.
+- **Candy cane line borders** (Christmas): red-and-white striped dividers, some with candy canes.
+- **Christmas rubber stamps** (Christmas): "Nice List Approved", "North Pole Special Delivery", "Do Not Open Until Dec 25"
+  and more, distressed.
+- **Luxury gold or retro lace card** (Christmas): a gold line-art tree on navy or green, or a white paper doily on red.
+- **Vintage halftone cut-out ornaments** (Christmas): baubles, stars, trees, bells, stockings, gifts, mittens and hearts.
+
 ## New in 1.106.0
 From Adobe Stock's newest and featured pages.
 - **Ramadan and Eid card set** (World cultures): four card templates with Islamic geometric star patterns, an arch window,

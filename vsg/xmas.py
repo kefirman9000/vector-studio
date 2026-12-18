@@ -867,3 +867,17 @@ STYLES = {"xmas_baubles": "Hanging baubles background", "xmas_snow_border": "Sno
 GENERATORS = {"xmas_baubles": baubles_bg, "xmas_snow_border": snow_border_bg, "xmas_gold_glitter": gold_glitter_bg,
               "xmas_branch_frame": branch_frame_bg, "xmas_forest": winter_forest, "xmas_lights": lights_bg, "xmas_banner": banner,
               "xmas_trees": trees_set, "xmas_elements": elements_set, "xmas_border": border}
+
+
+def _x2(name):
+    def gen(rng, W, H, pal):
+        from . import xmas2
+        return getattr(xmas2, name)(rng, W, H, pal)
+    return gen
+
+
+for _k, _label in (("xmas_card_set", "Christmas card templates (set of four)"), ("xmas_village", "Paper-art snowy village banner (podium option)"),
+                   ("candy_border", "Candy cane line borders"), ("xmas_stamps", "Christmas rubber stamps (Nice List...)"),
+                   ("xmas_lux_card", "Luxury gold or retro lace Christmas card"), ("xmas_cutouts", "Vintage halftone paper cut-out ornaments")):
+    STYLES[_k] = _label
+    GENERATORS[_k] = _x2(_k)

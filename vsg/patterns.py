@@ -1362,3 +1362,12 @@ GENERATORS["harlequin"] = _t2.harlequin
 from . import trends4 as _t4  # noqa: E402
 STYLES["islamic_pattern"] = "Islamic geometric star pattern"
 GENERATORS["islamic_pattern"] = _t4.islamic_pattern
+
+
+def _xmas_quilt(rng, W, H, pal):
+    from .xmas2 import xmas_quilt
+    return xmas_quilt(rng, W, H, pal)
+
+
+STYLES["xmas_quilt"] = "Mid-century Christmas geometric patchwork"
+GENERATORS["xmas_quilt"] = _xmas_quilt
