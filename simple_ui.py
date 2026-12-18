@@ -70,6 +70,7 @@ PICKS = [
     ("📰", "Tech news", "Tech news"),
     ("🎄", "Christmas", "Christmas"),
     ("🏮", "Holidays", "Holidays (paper cut)"),
+    ("🎍", "Japan", "Japanese New Year & seasons"),
 ]
 NO_HOLIDAY = "No holiday"
 RANDOM_HOLIDAY = "🎲 Random holiday"

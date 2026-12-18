@@ -140,6 +140,8 @@ ICONS = {
     "laptop": ["laptop", "computer"], "monitor": ["monitor", "screen"], "link": ["link", "chain"],
     "cloudup": ["cloud upload", "cloud storage"], "code": ["code", "programming"], "car": ["car", "vehicle"],
     "chip": ["microchip", "processor"], "server": ["server", "data center"], "database": ["database", "storage"],
+    "sparkle": ["sparkle", "ai magic"], "wand": ["magic wand", "automation"], "brain": ["brain", "mind"],
+    "mitten": ["mitten", "glove"], "passport": ["passport", "travel document"], "recycle": ["recycle", "recycling"],
     "robot": ["robot", "artificial intelligence"], "trophy": ["trophy", "winner"], "medal": ["medal", "award"],
     "ball": ["ball", "sport"], "stopwatch": ["stopwatch", "timer"], "building": ["building", "office"],
     "sofa": ["sofa", "living room"], "bed": ["bed", "bedroom"], "door": ["door", "entrance"],
@@ -342,11 +344,35 @@ def icon(name):
                      L("M5.5 15 H9.5 C10.6 15 11.5 15.9 11.5 17 H8.5"), L("M11.5 17 H15 L19.5 14.5 C20.3 14.1 21.2 14.5 21.3 15.4 L15.5 19.5 H5.5")],
         "car": [L("M3 16.5 V12 L5 7 C5.3 6.4 5.9 6 6.6 6 H17.4 C18.1 6 18.7 6.4 19 7 L21 12 V16.5 Z"), L("M3 12 H21"),
                 C(7, 16.5, 2, True), C(17, 16.5, 2, True)],
+        "sparkle": [L("M11 3 C11.6 7.6 13.4 9.4 18 10 C13.4 10.6 11.6 12.4 11 17 C10.4 12.4 8.6 10.6 4 10 C8.6 9.4 10.4 7.6 11 3 Z"),
+                    L("M18.5 15 C18.8 17 19.5 17.7 21.5 18 C19.5 18.3 18.8 19 18.5 21 C18.2 19 17.5 18.3 15.5 18 C17.5 17.7 18.2 17 18.5 15 Z")],
+        "wand": [L("M4 20 L15 9"), L("M13.5 7.5 L16.5 10.5"), L("M18 3 V6"), L("M16.5 4.5 H19.5"), L("M20 9 V11"), L("M19 10 H21"),
+                 L("M9 3.5 V5.5"), L("M8 4.5 H10")],
+        "brain": [L("M12 5 C10.5 3.3 7.5 3.6 7 6 C4.8 6.2 3.6 8.6 4.8 10.4 C3.4 11.8 3.8 14.6 6 15.2 C6.2 17.8 9 19 12 17.6 Z"),
+                  L("M12 5 C13.5 3.3 16.5 3.6 17 6 C19.2 6.2 20.4 8.6 19.2 10.4 C20.6 11.8 20.2 14.6 18 15.2 C17.8 17.8 15 19 12 17.6"),
+                  L("M12 5 V20.5"), L("M7.5 10 C8.8 10 9.6 10.8 9.6 12"), L("M16.5 10 C15.2 10 14.4 10.8 14.4 12")],
+        "mitten": [L("M7 20.5 V12 C7 8 8.5 4 12.5 4 C16 4 17 7 17 10 V20.5 Z"), L("M7 13 C4.8 12.6 3.6 10.4 4.6 8.6 C5.4 7.4 6.8 7.8 7.4 9"),
+                   L("M7 17 H17"), L("M9.5 17 V20.5"), L("M12 17 V20.5"), L("M14.5 17 V20.5")],
+        "passport": [R(5.5, 2.5, 13, 19, 1.8), C(12, 10, 3.2), L("M8.8 10 H15.2"), L("M12 6.8 C10.8 8.4 10.8 11.6 12 13.2"),
+                     L("M12 6.8 C13.2 8.4 13.2 11.6 12 13.2"), L("M9 17 H15")],
+        "recycle": [L("M9.5 5 L12 3 L14.5 5"), L("M12 3 L16.6 10.8"), L("M18.5 13 L19.8 16 L16.6 16.6"), L("M19.8 16 H11"),
+                    L("M7.6 19.2 L4.6 18.6 L5.8 15.6"), L("M4.6 18.6 L8.6 11.2"), L("M10.6 9.6 L12 3"), L("M8.6 11.2 L10.6 9.6")],
     }
     return d[name]
 
 
 THEMES = {
+    "ai agents": ["robot", "sparkle", "wand", "chip", "nodes", "chat", "gear", "brain", "cursor", "code", "database", "target",
+                  "refresh", "check", "sliders", "server"],
+    "air travel": ["plane", "ticket", "passport", "suitcase", "globe", "map", "pin", "compass", "clock", "camera", "sun", "bed"],
+    "winter": ["snow", "mitten", "thermo", "tree", "coffee", "mountain", "gift", "star", "moon", "cloud", "wind", "home"],
+    "insurance": ["shield", "umbrella", "home", "car", "heart", "pulse", "file", "handcoin", "medcross", "lock", "check", "user"],
+    "mental health": ["brain", "heart", "chat", "moon", "sun", "leaf", "flower", "bulb", "user", "pulse", "headphones", "book"],
+    "esg and sustainability": ["leaf", "recycle", "tree", "globe", "drop", "sun", "wind", "bolt", "building", "user", "chart", "shield"],
+    "procurement": ["truck", "cart", "file", "receipt", "handcoin", "briefcase", "chart", "building", "check", "calendar", "tag", "exchange"],
+    "business intelligence": ["chart", "trend", "database", "monitor", "target", "filter", "sliders", "file", "search", "server",
+                              "percent", "candles"],
+    "facility management": ["building", "gear", "thermo", "bolt", "wind", "lock", "shield", "key", "door", "wifi", "drop", "clock"],
     "crypto": ["token", "nodes", "wallet", "mining", "exchange", "candles", "key", "vault", "qr", "rocket", "nft", "ledger",
                "lock", "shield", "trend", "coins"],
     "investing": ["candles", "trend", "chart", "bank", "percent", "vault", "coins", "briefcase", "target", "exchange",
@@ -527,6 +553,19 @@ def icon_sheet(rng, W, H, pal, style=None):
             "tags": ["line icons", "outline", "outlined icons" if ready else "editable stroke", "ui icons", "web icons"]
                     + STYLE_TAGS.get(style, []),
             "colors": [ink] + acc[:2], "bg": bg, "size_class": "design_elements", "icon_ready": ready}
+    if rng.random() < 0.6:            # the top sellers' wording: "<Theme> Icon Set Containing a, b, c... Line Style Editable Stroke"
+        words = []
+        for m_ in motifs:
+            w_ = _singular(m_).title() if m_ else ""
+            if w_ and w_ not in words:
+                words.append(w_)
+        look = {"fill": "Filled Outline", "offset": "Flat Color", "color": "Colorful Line", "twotone": "Two Color Line", "duotone": "Duotone",
+                "bold": "Bold Line", "thin": "Thin Line"}.get(style, "Line")
+        tail = "Outlined Vector Icons Collection" if ready else "Editable Stroke Vector Icons Collection"
+        tn = " ".join(w.upper() if w in ("ai", "esg", "ui", "seo", "crm") else (w if w == "and" else w.capitalize()) for w in theme.split())
+        title = f"{tn} Icon Set Containing {', '.join(words[:5])} and More. {look} Style {tail}"
+        info["title_parts"] = (title, [f"{tn} Icon Set", f"{tn} Line Icons"],
+                               f"{tn} icon set of {len(names)} icons: {', '.join(w.lower() for w in words[:6])} and more.")
     return doc, info
 
 

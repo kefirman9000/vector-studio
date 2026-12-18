@@ -1348,3 +1348,12 @@ GENERATORS.update(_hp.GENERATORS)
 from . import xmas as _xmas  # noqa: E402
 STYLES["xmas_pattern"] = "Christmas seamless pattern"
 GENERATORS["xmas_pattern"] = _xmas.pattern
+
+from . import japan as _japan  # noqa: E402
+STYLES["wagara"] = "Traditional Japanese patterns (asanoha, shippo, kikko, yagasuri...)"
+GENERATORS["wagara"] = _japan.wagara
+
+
+from . import trends2 as _t2  # noqa: E402
+STYLES["harlequin"] = "Harlequin and argyle diamonds"
+GENERATORS["harlequin"] = _t2.harlequin

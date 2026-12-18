@@ -113,7 +113,7 @@ def lunar(rng, W, H, pal):
     title = (f"Chinese New Year {year} Paper Cut Banner for the Lunar Year of the Goat with Hanging Red Lanterns, Layered Clouds and Gold "
              "Numbers on Crimson Background")
     return doc, _info("pc_lunar", f"Chinese New Year {year} Paper Cut Banner", ["chinese new year", "year of the goat", "lanterns"],
-                      ["chinese new year", "lunar new year", str(year), "year of the goat", "goat", "ram", "sheep", "zodiac", "lantern",
+                      ["chinese new year", "lunar new year", str(year), "year of the goat", "fire goat", "year of the fire goat", "goat", "ram", "sheep", "zodiac", "lantern",
                        "paper cut", "papercut", "red", "gold", "asian", "festival", "spring festival", "fireworks", "clouds", "greeting",
                        "banner", "card", "traditional", "holiday"], [bg, gold], bg, title,
                       [f"Chinese New Year {year} Banner", f"Year of the Goat {year}"],

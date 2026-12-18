@@ -720,3 +720,10 @@ GENERATORS["stickers"] = lambda rng, W, H, pal: sheet(rng, W, H, pal, rng.choice
 from . import retroshapes as _rs  # noqa: E402
 STYLES.update(_rs.STYLES)
 GENERATORS.update(_rs.GENERATORS)
+
+
+from . import trends2 as _t2  # noqa: E402
+STYLES["gems"] = "Rhinestones and gems (Y2K crystals)"
+GENERATORS["gems"] = _t2.gems
+STYLES["grunge_stars"] = "Grunge stars and starbursts"
+GENERATORS["grunge_stars"] = _t2.grunge_stars

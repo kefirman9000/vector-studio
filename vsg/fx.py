@@ -1049,3 +1049,16 @@ FX_CAT.setdefault("Holidays (paper cut)", {}).update({
     "pc_womens_day": [(bob, ["Flowers", "Petals"], dict(amp=0.006, period=3.2))],
     "pc_ramadan": [(bob, ["Lanterns"], dict(amp=0.008, period=3.6)), (twinkle, ["Stars"], dict(share=0.4, period=2.4))],
 })
+
+# top sellers round 2
+FX_CAT.setdefault("Japanese New Year & seasons", {}).update({
+    "nengajo": [(bob, ["Sheep"], dict(amp=0.006, period=3.0)), (bob, ["Plum"], dict(amp=0.004, period=3.8)), (glow, ["Clouds"], dict(amount=0.15, period=4.0))],
+    "setsubun": [(bob, ["Oni"], dict(amp=0.008, period=2.6)), (twinkle, ["Beans", "Plum"], dict(share=0.4, period=2.4))],
+})
+FX_CAT.setdefault("Collections & stickers", {}).update({
+    "gems": [(twinkle, ["Glints"], dict(share=0.5, period=1.8)), (bob, ["Gems"], dict(amp=0.004, period=3.2))],
+    "grunge_stars": [(bob, ["Stars", "Specks"], dict(amp=0.006, period=3.0))],
+})
+FX_CAT.setdefault("Textures", {})["star_confetti"] = [(twinkle, ["Stars", "Glitter", "Sparkles"], dict(share=0.4, period=2.0))]
+FX_CAT.setdefault("Modern abstract backgrounds", {})["topo_lines"] = [(reveal, ["Contours"], {})]
+FX_CAT.setdefault("Tech & digital", {})["hud_set"] = [(glow, ["HUD"], dict(amount=0.3, period=2.4))]

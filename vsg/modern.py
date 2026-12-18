@@ -1188,3 +1188,8 @@ from . import art7 as _a7      # noqa: E402  neo-brutalism blocks, origami paper
 for _k, (_label, _fn) in _a7.MODERN.items():
     STYLES[_k] = _label
     GENERATORS[_k] = _fn
+
+
+from . import trends2 as _t2  # noqa: E402
+STYLES["topo_lines"] = "Topographic contour lines"
+GENERATORS["topo_lines"] = _t2.topo_lines

@@ -543,3 +543,8 @@ for _k, _v in {"glow_circuits": "Circuit line bundles on a gradient", "swirl_arc
 from . import xsaver as _xs      # noqa: E402  xscreensaver-inspired: digital code rain
 STYLES.update(_xs.TECH_STYLES)
 GENERATORS.update(_xs.TECH)
+
+
+from . import trends2 as _t2  # noqa: E402
+STYLES["hud_set"] = "HUD elements (crosshairs, radar, gauges)"
+GENERATORS["hud_set"] = _t2.hud_set

@@ -176,3 +176,8 @@ def speckle(rng, W, H, pal):
 
 
 GENERATORS = {"marble": marble, "speckle": speckle}
+
+
+from . import trends2 as _t2  # noqa: E402
+STYLES["star_confetti"] = "Star confetti overlay (gold, silver, holographic)"
+GENERATORS["star_confetti"] = _t2.star_confetti

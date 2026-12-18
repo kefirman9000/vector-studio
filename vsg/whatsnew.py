@@ -1,5 +1,8 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.104.0": [("Japanese New Year & seasons", "nengajo"), ("Japanese New Year & seasons", "setsubun"), ("Seamless patterns", "wagara"),
+                ("Seamless patterns", "harlequin"), ("Collections & stickers", "gems"), ("Collections & stickers", "grunge_stars"),
+                ("Textures", "star_confetti"), ("Modern abstract backgrounds", "topo_lines"), ("Tech & digital", "hud_set")],
     "1.101.0": [("Holidays (paper cut)", "pc_lunar"), ("Holidays (paper cut)", "pc_valentine"), ("Holidays (paper cut)", "pc_womens_day"),
                 ("Holidays (paper cut)", "pc_ramadan"), ("Finance & business", "oil_crisis"), ("Collections & stickers", "retro_elements"),
                 ("Emblems & certificates", "scene_letters")],

@@ -15,6 +15,31 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.104.0
+More from the Adobe Stock top sellers' portfolios (maruha, nyaramero, Honyojima, ugguggu, Helga, Icons-Studio, PureIcon,
+Ardea-studio, Art_Stars, jr graphics).
+- **Japanese New Year & seasons** (new category):
+  - **Japanese New Year card 2027, Year of the Sheep:** a cute sheep, gold clouds and plum blossoms, sometimes Mt Fuji
+    with the first sunrise, in red and gold, cream, navy or pastel. Portrait postcard size first.
+  - **Setsubun** (February 3): a cute oni, a wooden box of roasted beans and plum blossoms.
+- **Traditional Japanese patterns** (Seamless patterns): asanoha, shippo, kikko, yagasuri, ichimatsu, uroko and
+  kanoko, each an exact seamless tile.
+- **Harlequin and argyle diamond patterns** (Seamless patterns).
+- **Rhinestones and gems** (Collections & stickers): faceted crystal stars, hearts, rounds, pears and flowers in
+  rainbow, silver, pink or gold.
+- **Grunge stars and starbursts** (Collections & stickers): rough ink shapes with distressed specks.
+- **Star confetti overlays** (Textures): gold, silver or holographic stars, falling, as a border, in the corners or
+  scattered, on black for screen overlays, on white or on navy.
+- **Topographic contour lines** (Modern abstract backgrounds).
+- **HUD elements** (Tech & digital): crosshairs, radar screens, segmented rings, gauges and loading rings.
+- **Icon sets:**
+  - **Nine new themes:** AI agents, air travel, winter, insurance, mental health, ESG and sustainability,
+    procurement, business intelligence and facility management.
+  - **Six new icons:** sparkle, magic wand, brain, mitten, passport and recycle.
+  - **New title wording:** many titles now read like the top sellers' ("AI Agents Icon Set Containing Robot, Sparkle,
+    Magic Wand... Line Style Editable Stroke Vector Icons Collection").
+- Chinese New Year 2027 designs are also tagged "fire goat", as several top sellers do.
+
 ## New in 1.103.0
 - **"Anything" is truly random now.** Before, it shared a batch out evenly across categories and then took the
   first style or two in each, so the same ~50 styles kept coming up (50 test batches of 20 used only 49 of the 654
