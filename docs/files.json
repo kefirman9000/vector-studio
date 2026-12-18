@@ -1,5 +1,5 @@
 {
-"build": "6b331221b7",
+"build": "17c7370549",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/ai.py": "ad95fb3968",
@@ -16,7 +16,7 @@
 "vsg/awards.py": "c67b53d7b7",
 "vsg/backgrounds.py": "5b06717ed9",
 "vsg/balls3d.py": "df110b16be",
-"vsg/batch.py": "b33a76d3e2",
+"vsg/batch.py": "5cb9255bf9",
 "vsg/beauty.py": "ce4dab4008",
 "vsg/botan.py": "4558d795b5",
 "vsg/botanical.py": "02c584d2b6",
@@ -173,7 +173,7 @@
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
-"vsg/version.py": "4c6115e19a",
+"vsg/version.py": "b46fbf2b8c",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
