@@ -181,3 +181,10 @@ GENERATORS = {"marble": marble, "speckle": speckle}
 from . import trends2 as _t2  # noqa: E402
 STYLES["star_confetti"] = "Star confetti overlay (gold, silver, holographic)"
 GENERATORS["star_confetti"] = _t2.star_confetti
+
+
+from . import trends5 as _t5  # noqa: E402
+STYLES["cmyk_halftone"] = "CMYK / rainbow halftone dots"
+GENERATORS["cmyk_halftone"] = _t5.cmyk_halftone
+STYLES["geo_swatches"] = "Black and white geometric pattern swatches (set)"
+GENERATORS["geo_swatches"] = _t5.geo_swatches

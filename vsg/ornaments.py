@@ -467,3 +467,10 @@ GENERATORS["label_kit"] = _t3.label_kit
 from . import trends4 as _t4  # noqa: E402
 STYLES["scallop_frames"] = "Retro scalloped frames"
 GENERATORS["scallop_frames"] = _t4.scallop_frames
+
+
+from . import trends5 as _t5  # noqa: E402
+STYLES["gothic_frames"] = "Gothic arch window frames"
+GENERATORS["gothic_frames"] = _t5.gothic_frames
+STYLES["lace_hearts"] = "Lace heart frames"
+GENERATORS["lace_hearts"] = _t5.lace_hearts

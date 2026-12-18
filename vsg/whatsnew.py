@@ -1,5 +1,8 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.108.0": [("Badges, frames, dividers", "gothic_frames"), ("Badges, frames, dividers", "lace_hearts"), ("Tech & digital", "y2k_windows"),
+                ("Tech & digital", "mech_drawing"), ("Collections & stickers", "torn_paper"), ("Collections & stickers", "marker_boxes"),
+                ("Collections & stickers", "flame_stickers"), ("Textures", "cmyk_halftone"), ("Textures", "geo_swatches")],
     "1.107.0": [("Seamless patterns", "xmas_quilt")] + [("Christmas", k) for k in ("xmas_card_set", "xmas_village", "candy_border", "xmas_stamps",
                                                                                  "xmas_lux_card", "xmas_cutouts")],
     "1.106.0": [("World cultures", "ramadan_cards"), ("World cultures", "cny_modern"), ("Seamless patterns", "islamic_pattern"),

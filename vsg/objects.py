@@ -736,3 +736,12 @@ STYLES["rhinestone_frame"] = "Rhinestone frames"
 GENERATORS["rhinestone_frame"] = _t3.rhinestone_frame
 STYLES["scrapbook_kit"] = "Scrapbook elements kit"
 GENERATORS["scrapbook_kit"] = _t3.scrapbook_kit
+
+
+from . import trends5 as _t5  # noqa: E402
+STYLES["torn_paper"] = "Torn paper pieces"
+GENERATORS["torn_paper"] = _t5.torn_paper
+STYLES["marker_boxes"] = "Marker text boxes and doodles"
+GENERATORS["marker_boxes"] = _t5.marker_boxes
+STYLES["flame_stickers"] = "Racing flame stickers"
+GENERATORS["flame_stickers"] = _t5.flame_stickers

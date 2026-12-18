@@ -15,6 +15,21 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.108.0
+From the Freepik (Upklyak, Macrovector) and Shutterstock (Sylverarts) top portfolios.
+- **Gothic arch window frames** (Badges, frames, dividers): pointed arches with rose windows, trefoils and lancets, in
+  black, gold or silver.
+- **Lace heart frames** (Badges, frames, dividers): scalloped doily hearts with eyelet holes.
+- **Y2K retro computer windows** (Tech & digital): pop-ups, an "ERROR: too much love" window, loading bars, Yes/No
+  buttons and pixel sparkles. The windows never overlap each other's text.
+- **Mechanical engineering drawing** (Tech & digital): gears, flanges, centre lines and dimension marks on a grid.
+- **Torn paper pieces** (Collections & stickers): bright, pastel or kraft, with ripped edges.
+- **Marker text boxes and doodles** (Collections & stickers): hand-drawn boxes, circles, speech bubbles, arrows,
+  underlines and checkmarks.
+- **Racing flame stickers** (Collections & stickers): hot-rod flame decals in several colourways.
+- **CMYK and rainbow halftone dots** (Textures).
+- **Black and white geometric pattern swatches** (Textures): sets of 9-16.
+
 ## New in 1.107.0
 More Christmas, from the top sellers (Liliya, Ardea-studio, bokmok, ugguggu, Neo, ink drop, PureSolution) and Adobe
 Stock's newest pages.

@@ -548,3 +548,10 @@ GENERATORS.update(_xs.TECH)
 from . import trends2 as _t2  # noqa: E402
 STYLES["hud_set"] = "HUD elements (crosshairs, radar, gauges)"
 GENERATORS["hud_set"] = _t2.hud_set
+
+
+from . import trends5 as _t5  # noqa: E402
+STYLES["y2k_windows"] = "Y2K retro computer windows"
+GENERATORS["y2k_windows"] = _t5.y2k_windows
+STYLES["mech_drawing"] = "Mechanical engineering drawing"
+GENERATORS["mech_drawing"] = _t5.mech_drawing

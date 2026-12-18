@@ -1097,3 +1097,23 @@ FX_CAT.setdefault("Christmas", {}).update({
     "xmas_lux_card": [(twinkle, ["Sparkles"], dict(share=0.4, period=2.2)), (glow, ["Tree", "Lace"], dict(amount=0.2, period=3.0))],
     "xmas_cutouts": [(bob, ["Paper", "Fill", "Halftone"], dict(amp=0.006, period=3.0))],
 })
+
+# Freepik / Shutterstock top portfolios
+FX_CAT.setdefault("Badges, frames, dividers", {}).update({
+    "gothic_frames": [(reveal, ["Frames", "Tracery"], {})],
+    "lace_hearts": [(beat, ["Lace", "Inner"], dict(amount=0.03, period=1.6, together=True))],
+})
+FX_CAT.setdefault("Tech & digital", {}).update({
+    "y2k_windows": [(bob, ["Window 1", "Window 2", "Window 3", "Window 4", "Window 5", "Window 6"], dict(amp=0.006, period=3.0)),
+                    (twinkle, ["Pixels"], dict(share=0.5, period=1.6))],
+    "mech_drawing": [(reveal, ["Parts", "Lines", "Labels"], {})],
+})
+FX_CAT.setdefault("Collections & stickers", {}).update({
+    "torn_paper": [(bob, ["Paper"], dict(amp=0.006, period=3.2))],
+    "marker_boxes": [(reveal, ["Marks"], {})],
+    "flame_stickers": [(wave, ["Flames"], dict(mode="x", bands=3, period=1.6, amount=0.3))],
+})
+FX_CAT.setdefault("Textures", {}).update({
+    "cmyk_halftone": [(wave, ["Ink 1", "Ink 2", "Ink 3", "Ink 4", "Dots"], dict(mode="x", bands=2, period=3.0, amount=0.3))],
+    "geo_swatches": [(reveal, ["Swatches"], {})],
+})
