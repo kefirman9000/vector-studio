@@ -15,6 +15,15 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.103.0
+- **"Anything" is truly random now.** Before, it shared a batch out evenly across categories and then took the
+  first style or two in each, so the same ~50 styles kept coming up (50 test batches of 20 used only 49 of the 654
+  styles). Now every style in the app is equally likely, and nothing repeats within a batch.
+  50 test batches of 20 now use 517 different styles. Browsing cards one by one doesn't show a style again until
+  about 80 others have come up. Your ratings still tilt the odds a little, and your own category mix still works
+  (the category is drawn by your weights, then any of its styles).
+- Batches of a single category also start from a random style instead of always the first one.
+
 ## New in 1.102.0
 - **Find a style** (🔍 in the top bar, on the Batch page, or Ctrl+F): type a few letters ("valentine", "oil", "map",
   "icons") to search all 655 styles in every category, each with a small picture. Related words count too, so

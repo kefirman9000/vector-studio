@@ -361,6 +361,7 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
     cands, skipped, attempts = [], {"similar": 0, "variety": 0}, 0
     log = progress or (lambda *a, **k: None)
     order = styles[:]
+    master.shuffle(order)        # rotate from a random style: a batch asking a category for 1-2 designs must not always get its first styles
     while len(cands) < count and attempts < count * 12:
         if should_stop():
             log("Stopped by user.")
@@ -870,20 +871,71 @@ def mix_summary(cats, top=4):
     return ", ".join(parts)
 
 
+def eligible_styles(cat, season=None):
+    """The styles of a category that suit a batch: holiday-only styles only for their holiday, 'festive' only with one."""
+    mod = CATEGORIES[cat][1]
+    sts = [st for st in mod.STYLES if st in mod.GENERATORS and (st != "festive" or season)]
+    tied = getattr(mod, "SEASON_STYLES", {})
+    if tied and season and season not in ("random", "some"):
+        sts = [st for st in sts if st not in tied or season in tied[st]] or sts
+    return sts
+
+
+def random_picks(count, cats=None, season=None, seed=None, weights=None, avoid=()):
+    """[(category, style)] for "Anything": every style in the app is equally likely (so a category with 60 styles
+    comes up 20 times as often as one with 3), no style twice until every style has had a turn. cats: a list of
+    categories to draw from, or {category: weight} for the user's own category mix (the category is drawn by weight,
+    then a style in it evenly). weights: {(cat, style): factor} from ratings. avoid: recent picks to skip if possible."""
+    r = random.Random(seed)
+    weights = weights or {}
+    avoid = set(avoid)
+    if isinstance(cats, dict):
+        w = {c: float(v) for c, v in cats.items() if c in CATEGORIES and v and float(v) > 0}
+        if w:
+            out, used = [], set()
+            cs = list(w)
+            for _ in range(count):
+                for _try in range(12):
+                    c = r.choices(cs, [w[x] for x in cs])[0]
+                    sts = eligible_styles(c, season)
+                    st = r.choices(sts, [weights.get((c, x), 1.0) for x in sts])[0]
+                    if (c, st) not in used and (c, st) not in avoid:
+                        break
+                used.add((c, st))
+                out.append((c, st))
+            return out
+    pool = [(c, st) for c in (cats or CATEGORIES) if c in CATEGORIES for st in eligible_styles(c, season)]
+    out = []
+    while len(out) < count and pool:
+        fresh = [p for p in pool if p not in avoid] if len(out) == 0 else pool
+        fresh = fresh or pool
+        # weighted sampling without replacement (Efraimidis-Spirakis keys): ratings tilt the odds, nothing repeats
+        keyed = sorted(fresh, key=lambda p: -r.random() ** (1.0 / max(1e-6, weights.get(p, 1.0))))
+        out += keyed[:count - len(out)]
+    return out
+
+
 def plan_mixed(count, mood="random", season=None, seed=None, check_history=True, out_root="output", progress=None,
                should_stop=lambda: False, rp=None, mix=False, cats=None, rand_size=False):
     """Candidates from random categories (each in its first size preset), for "Anything" batches.
-    cats: a list of categories (even mix) or {category: weight} for a weighted mix."""
+    cats: a list of categories (even mix) or {category: weight} for a weighted mix. Every style is equally likely."""
     r = random.Random(seed)
-    picks = allocate(count, cats, r.randrange(10 ** 9))
+    try:
+        from . import ratings
+        rw = ratings.style_weights()
+    except Exception:
+        rw = {}
+    by_cat = {}
+    for c, st in random_picks(count, cats, season, r.randrange(10 ** 9), rw):
+        by_cat.setdefault(c, []).append(st)
     cands = []
-    for cat, k in picks.items():
+    for cat, sts in by_cat.items():
         if should_stop():
             break
         kind = CATEGORIES[cat][0]
         W, H = SIZES[kind][0][1:]
-        cands += plan(cat, None, k, W, H, mood, season, r.randrange(10 ** 9), True, check_history, out_root, progress,
-                      should_stop, rp=rp, mix=mix, rand_size=rand_size)
+        cands += plan(cat, list(dict.fromkeys(sts)), len(sts), W, H, mood, season, r.randrange(10 ** 9), True, check_history,
+                      out_root, progress, should_stop, rp=rp, mix=mix, rand_size=rand_size)
     r.shuffle(cands)
     return cands
 

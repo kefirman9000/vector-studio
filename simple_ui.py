@@ -505,14 +505,23 @@ class SimpleMode:
             except Exception:
                 rw = {}
             cat, video_style, _w = random.choices(pairs, [w * rw.get((c, st), 1.0) for c, st, w in pairs])[0]
-        if cat == ANYTHING:
-            w = self._cat_mix() if hasattr(self, "_cat_mix") else None
-            cs = list(w or batch.CATEGORIES)
-            cat = random.choices(cs, [float(w[c]) for c in cs] if w else None)[0]
-        kind, mod = batch.CATEGORIES[cat]
         hol = self.s_holiday.get()
         season = "random" if hol == RANDOM_HOLIDAY else next((k for k, s in seasons.SEASONS.items() if s["label"] == hol), None)
-        styles = [k for k in mod.STYLES if k != "festive" or season]
+        any_style = None
+        if cat == ANYTHING:              # every style in the app equally likely, none again until ~80 others have shown
+            w = self._cat_mix() if hasattr(self, "_cat_mix") else None
+            try:
+                rw = ratings.style_weights()
+            except Exception:
+                rw = {}
+            recent = getattr(self, "_any_recent", None)
+            if recent is None:
+                import collections
+                recent = self._any_recent = collections.deque(maxlen=80)
+            cat, any_style = batch.random_picks(1, w, season, random.randrange(10 ** 9), rw, recent)[0]
+            recent.append((cat, any_style))
+        kind, mod = batch.CATEGORIES[cat]
+        styles = [any_style] if any_style else [k for k in mod.STYLES if k != "festive" or season]
         pick = getattr(self, "_s_style_keys", {}).get(self.s_style.get())
         if video_style:
             styles = [video_style]
@@ -1606,9 +1615,8 @@ class SimpleMode:
         """k new designs for a videos-only batch: from the chosen category (or random ones), each with a slow
         camera move if it doesn't move on its own."""
         items = []
-        cats = [c for c in batch.CATEGORIES if c != VIDEO] if mixed else None
         for _ in range(k):
-            sv = self._simple_settings(cat=random.choice(cats)) if mixed else self._simple_settings()
+            sv = self._simple_settings(cat=ANYTHING) if mixed else self._simple_settings()
             items.append({"s": sv, "style": random.choice(sv["styles"]), "seed": random.randrange(10 ** 6, 10 ** 7)})
         return self._with_moves(items, self._video_opt())
 
