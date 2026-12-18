@@ -1940,6 +1940,121 @@ def flag_pair(rng, W, H, pal):
                       [f"{na} and {nb} Flags", f"{na} {nb} Flags"], f"The flags of {na} and {nb} waving side by side.")
 
 
+# ------------------------------------------------------------------ artsy waving close-up
+def flag_closeup(rng, W, H, pal, code=None):
+    """Full-frame close-up of a flag waving in silk, like a photo of a flag in the wind: the stripes and fields rise and
+    fall across curving folds, lit from one side. Every one is different: fold angle and direction, how many folds,
+    how much they curve, the shape of each fold (sharp or soft, single or doubled), the light, and the framing (the
+    whole flag, the corner with the canton, or the middle with the emblem). Big areas are cut into thin bands along
+    the folds so the light changes smoothly; small details take the light of where they sit."""
+    code = code or _pick_fx(rng)
+    n = _name(code)
+    st = _is_state(code)
+    r = ratio(code)
+    m = max(W, H)
+    frame_kind = rng.choice(["whole", "whole", "hoist", "hoist"] + (["middle"] if complexity(code) > 40 else []))
+    zoom = 1.0 if frame_kind == "whole" else rng.uniform(1.12, 1.4)
+    fw = W * 1.1 * zoom                             # the whole width of the flag stays in view (all three stripes)
+    sy = max(1.0, H * 1.1 * zoom / (fw * r))        # a short flag is stretched a little in height to fill the frame
+    fh = fw * r * sy
+    pad = m * 0.05
+    if frame_kind == "hoist":                       # the top hoist corner (canton, stars) in view
+        fx, fy = -pad, -pad
+    else:
+        fx, fy = (W - fw) / 2, (H - fh) / 2
+    shapes = [_restyle(q, path=q.path.map(lambda X, Y: (X, fy + (Y - fy) * sy))) for q in flag_shapes(code, fx, fy, fw)]
+    doc = Doc(W, H, _colours(code)[0])
+    # fold geometry
+    beta = math.radians(rng.choice([rng.uniform(25, 70), rng.uniform(-70, -25), rng.uniform(75, 105)]))   # fold lines
+    a = beta - math.pi / 2
+    g = (math.cos(a), math.sin(a))                    # across the folds
+    t = (-math.sin(a), math.cos(a))                   # along the folds
+    ox, oy = W * rng.uniform(0.3, 0.7), H * rng.uniform(0.3, 0.7)
+    lam = m * rng.uniform(0.26, 0.6)                  # fold spacing: many small or few big folds
+    B = lam * rng.choice([rng.uniform(0.05, 0.15), rng.uniform(0.2, 0.45)])   # straight or curving folds
+    mu = m * rng.uniform(0.7, 1.6)
+    psi = rng.uniform(0, math.tau)
+    phi = rng.uniform(0, math.tau)
+    c2, p2 = rng.uniform(0, 0.45), rng.uniform(0, math.tau)    # fold shape: soft, sharp, doubled
+    c3, p3 = rng.uniform(0, 0.2), rng.uniform(0, math.tau)
+    A = lam * rng.uniform(0.05, 0.1)                  # how far the cloth rises and falls
+    dvec = (g[0] * 0.35, 0.94 * rng.choice([1, -1]))  # mostly up and down, like a real flag
+    strength = rng.uniform(0.3, 0.55)
+    norm = 1 + 2 * c2 + 3 * c3
+
+    def phase(x, y):
+        s_ = (x - ox) * g[0] + (y - oy) * g[1]
+        q = (x - ox) * t[0] + (y - oy) * t[1]
+        return (s_ + B * math.sin(math.tau * q / mu + psi)) / lam
+
+    def height(th):
+        return math.sin(th) + c2 * math.sin(2 * th + p2) + c3 * math.sin(3 * th + p3)
+
+    def light(th):
+        return (math.cos(th) + 2 * c2 * math.cos(2 * th + p2) + 3 * c3 * math.cos(3 * th + p3)) / norm
+
+    def disp(x, y):
+        d = A * height(math.tau * phase(x, y) + phi)
+        return x + dvec[0] * d, y + dvec[1] * d
+
+    def tone(col, th):
+        k = light(th) * strength
+        return mix(col, "#FFFFFF", min(0.85, k * 0.9)) if k > 0 else mix(col, "#000000", -k)
+
+    D = m * 1.3
+    N = 40                                           # bands per fold: smooth light
+    s_lo = -D - B
+    nb = int((2 * D + 2 * B) / lam * N) + 2
+
+    def band(i):
+        c0 = s_lo + i * lam / N - lam / N * 0.2
+        c1 = s_lo + (i + 1) * lam / N
+        pts0, pts1 = [], []
+        for j in range(33):
+            q = -D + 2 * D * j / 32
+            w0 = c0 - B * math.sin(math.tau * q / mu + psi)
+            w1 = c1 - B * math.sin(math.tau * q / mu + psi)
+            pts0.append((ox + g[0] * w0 + t[0] * q, oy + g[1] * w0 + t[1] * q))
+            pts1.append((ox + g[0] * w1 + t[0] * q, oy + g[1] * w1 + t[1] * q))
+        th = math.tau * (s_lo + (i + 0.5) * lam / N) / lam + phi
+        p = polygon(pts0 + pts1[::-1])
+        return p, th, p.bbox()
+
+    bands = [band(i) for i in range(nb)]
+    view = (-m * 0.08, -m * 0.08, W + m * 0.08, H + m * 0.08)
+    bands = [b_ for b_ in bands if not (b_[2][2] < view[0] or b_[2][0] > view[2] or b_[2][3] < view[1] or b_[2][1] > view[3])]
+    step = m / 110
+    big_area = fw * fh * 0.01
+    frame = rect(*view[:2], view[2] - view[0], view[3] - view[1])
+    for sh in shapes:
+        if not sh.fill:
+            got = clip([sh], frame)
+            if not got:
+                continue
+            sh = got[0]
+        x0, y0, x1, y1 = sh.path.bbox()
+        if x1 < view[0] or y1 < view[1] or x0 > view[2] or y0 > view[3]:
+            continue
+        if (x1 - x0) * (y1 - y0) >= big_area:
+            for bp, th, bb in bands:
+                if bb[2] < x0 or bb[0] > x1 or bb[3] < y0 or bb[1] > y1:
+                    continue
+                for piece in clip([sh], bp):
+                    doc.add("Flag", Shape(_subdiv(piece.path, step).map(disp), fill=tone(sh.fill, th), evenodd=piece.evenodd))
+        else:
+            th = math.tau * phase((x0 + x1) / 2, (y0 + y1) / 2) + phi
+            doc.add("Flag", Shape(_subdiv(sh.path, step).map(disp), fill=tone(sh.fill, th), evenodd=sh.evenodd))
+    kind = "State Flag" if st else "Flag"
+    title = rng.choice([f"Close Up of the Waving {n} {kind}, Silk Fabric Folds Background",
+                        f"{n} {kind} Waving in the Wind Close-Up, Full Frame Satin Texture Background",
+                        f"Waving {n} {kind} Background, Dramatic Light on Rippled Fabric Vector"])
+    tags = (_state_tags(code) if st else _country_tags(code)) + ["waving flag", "close up", "full frame", "background", "fabric", "silk",
+                                                                 "satin", "folds", "ripple", "wind", "texture", "wallpaper"]
+    return doc, _info("flag_closeup", f"{n} flag close-up", ["waving flag", "close up"], tags, _colours(code), title,
+                      [f"Waving {n} Flag Close-Up", f"{n} Flag Background"], f"A full-frame close-up of the flag of {n} waving in silk.",
+                      key="background", bg=_colours(code)[0])
+
+
 STYLES = {"flag_exact": "Country flag (official proportions)", "flag_waving": "Waving flag", "flag_round": "Round flag button",
           "flag_heart": "Flag heart", "flag_map": "Country map filled with flag",
           "flag_set": "Flags set with names (region or world)", "flag_round_set": "Round flag icons set",
@@ -1951,6 +2066,7 @@ STYLES = {"flag_exact": "Country flag (official proportions)", "flag_waving": "W
           "flag_waving_set": "Waving flags set", "flag_badge_set": "Flag hearts / shields / pins / icons set",
           "flag_bw": "Black and white flag / coloring page outline", "flag_bw_set": "Black and white flags set",
           "flag_pair": "Two flags side by side (diplomacy)",
+          "flag_closeup": "Waving flag close-up (full frame, silk folds)",
           "state_flag": "US state flag (Texas, Alaska, Colorado...)", "state_map": "US state map filled with its flag",
           "state_flags_set": "US state flags set with names"}
 GENERATORS = {"flag_exact": flag_exact, "flag_waving": flag_waving, "flag_round": flag_round, "flag_heart": flag_heart,
@@ -1960,4 +2076,5 @@ GENERATORS = {"flag_exact": flag_exact, "flag_waving": flag_waving, "flag_round"
               "flag_stamp": flag_stamp, "flag_pin": flag_pin, "flag_shield": flag_shield, "flag_icon": flag_icon,
               "flag_waving_set": flag_waving_set, "flag_badge_set": flag_badge_set, "flag_bw": flag_bw, "flag_bw_set": flag_bw_set,
               "flag_pair": flag_pair,
+              "flag_closeup": flag_closeup,
               "state_flag": state_flag, "state_map": state_map, "state_flags_set": state_flags_set}

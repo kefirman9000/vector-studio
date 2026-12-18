@@ -15,6 +15,12 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.112.0
+- **Waving flag close-up** (Flags of the world): the flag fills the whole frame like a photo of silk in the wind, with
+  deep folds lit from one side. Every image is different: fold angle and direction, how many folds, how much they curve,
+  soft or sharp folds, the light, and the framing (the whole flag, the corner with the canton, or the emblem). Countries
+  and US states. In videos a soft light moves across the cloth.
+
 ## New in 1.111.0
 More flag looks in Flags of the world (countries, and US states now and then):
 - **Waving flags sets** and **badge sets** (hearts, shields, square icons or map pins), with names, by region, the

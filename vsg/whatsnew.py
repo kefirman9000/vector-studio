@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.112.0": [("Flags of the world", "flag_closeup")],
     "1.111.0": [("Flags of the world", k) for k in ("flag_waving_set", "flag_badge_set", "flag_bw", "flag_bw_set", "flag_pair",
                                                   "flag_halftone", "flag_pixel", "flag_lowpoly", "flag_torn", "flag_stamp",
                                                   "flag_pin", "flag_shield", "flag_icon")],
