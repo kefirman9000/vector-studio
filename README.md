@@ -15,6 +15,19 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.114.0
+More flags in Flags of the world:
+- **Canadian provinces and territories**: all 13 (Alberta, British Columbia, Manitoba, New Brunswick, Newfoundland and
+  Labrador, Nova Scotia, Northwest Territories, Nunavut, Ontario, Prince Edward Island, Quebec, Saskatchewan, Yukon),
+  converted from the public-domain Wikipedia files and checked against them. They work in the state flag, state map
+  and state flag set styles, and turn up in the effect styles and sets.
+- **Pride flags**: rainbow, the original 8-stripe rainbow, transgender, bisexual, pansexual, lesbian, asexual,
+  nonbinary, genderfluid, agender and aromantic, single (flat, waving, round, heart, close-up, pin, icon) or as a set.
+- **Motor racing flags** with their meanings (chequered, green, yellow, red, blue, white, black, mechanical, warning,
+  slippery surface), and crossed chequered flags.
+- **Pirate flag**: a Jolly Roger skull and crossbones, flat, waving, round, icon or close-up.
+- Waving flags with white edges get a hairline edge so they don't fade into the background.
+
 ## New in 1.113.0
 - **Smoother waving flag close-ups**: the light now changes in steps too small to see, with finer bands where folds
   turn sharply, and the folds can no longer fold the cloth over itself (no more kinks or pinched stripes).

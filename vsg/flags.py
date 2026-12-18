@@ -41,12 +41,28 @@ def _parse(s):
 
 
 def codes():
-    """Countries and territories (not the US state or historical flags)."""
-    return sorted(c for c in flagdata.table() if not c.startswith(("US-", "H-")))
+    """Countries and territories (not the US state, Canadian province or historical flags)."""
+    return sorted(c for c in flagdata.table() if not c.startswith(("US-", "CA-", "H-", "X-")))
 
 
-def state_codes():
-    return sorted(c for c in flagdata.table() if c.startswith("US-"))
+def state_codes(group="US"):
+    """US states (group "US") or Canadian provinces and territories (group "CA")."""
+    return sorted(c for c in flagdata.table() if c.startswith(group + "-"))
+
+
+CA_TERRITORIES = {"CA-NT", "CA-NU", "CA-YT"}
+
+
+def sub_word(code):
+    """'State', 'Province' or 'Territory' for a subdivision flag."""
+    if code.startswith("CA-"):
+        return "Territory" if code in CA_TERRITORIES else "Province"
+    return "State"
+
+
+GROUPS = {"US": dict(adj="US State", plural="US States", country="United States", tags=["us state", "united states", "usa", "america", "american"]),
+          "CA": dict(adj="Canadian Provincial", plural="Canadian Provinces and Territories", country="Canada",
+                     tags=["canadian province", "canada", "canadian", "north america"])}
 
 
 def info(code):
@@ -191,8 +207,9 @@ def _label(doc, layer, s, cx, top, cap, maxw, col, font="montserrat_bold"):
         c2 = cap * min(1.0, maxw / max(_wd, 1)) if _wd > maxw else cap
         _text(doc, layer, a, cx, top + c2 / 2, c2, maxw, col, font)
         _text(doc, layer, b, cx, top + c2 * 2.05, c2, maxw, col, font)
-        return
+        return top + c2 * 2.55
     _text(doc, layer, s, cx, top + cap / 2, cap, maxw, col, font)
+    return top + cap
 
 
 def _subdiv(path, step):
@@ -334,6 +351,8 @@ def flag_waving(rng, W, H, pal, code=None):
         doc.add("Pole", Shape(circle(px - pw / 2, top - pw * 0.4, pw * 0.95), fill="#C9A227"))
         doc.add("Pole", Shape(circle(px - pw * 0.75, top - pw * 0.65, pw * 0.3), fill="#EBD27A"))
     shapes = flag_shapes(code, x0, y0, w)
+    if _light_edge(code):                            # a hairline edge so white parts don't vanish on white
+        shapes.insert(0, Shape(rect(x0 - w * 0.002, y0 - w * 0.002, w * 1.004, h + w * 0.004), fill="#C9CDD2"))
     for s in _wave_shapes(shapes, x0, y0, w, h, rng.uniform(0.045, 0.075), rng.choice([1.25, 1.5, 1.75]), rng.uniform(0, math.tau), pole):
         doc.add("Flag", s)
     cols = _colours(code)
@@ -520,7 +539,7 @@ def _name(code):
 
 
 def _is_state(code):
-    return code.startswith("US-")
+    return code.startswith(("US-", "CA-"))
 
 
 def _sampler(code, cols):
@@ -550,9 +569,10 @@ def _sampler(code, cols):
 
 
 def _pick_fx(rng, maxc=None):
-    """Effect styles: a country, or now and then a US state."""
-    if rng.random() < 0.18:
-        return rng.choice([c for c in state_codes() if not maxc or complexity(c) <= maxc])
+    """Effect styles: a country, or now and then a US state or Canadian province."""
+    if rng.random() < 0.22:
+        grp = "US" if rng.random() < 0.65 else "CA"
+        return rng.choice([c for c in state_codes(grp) if not maxc or complexity(c) <= maxc] or state_codes(grp))
     return _pick(rng, maxc)
 
 
@@ -566,7 +586,7 @@ def _effect_box(code, W, H, fill=0.82):
 def _effect_info(code, effect, words, title_opts, extra_tags, key="object"):
     n = _name(code)
     st = _is_state(code)
-    kind = "State Flag" if st else "Flag"
+    kind = f"{sub_word(code)} Flag" if st else "Flag"
     titles = [t.format(n=n, kind=kind) for t in title_opts]
     tags = (_state_tags(code) if st else _country_tags(code)) + extra_tags
     return n, titles, tags
@@ -1588,45 +1608,48 @@ STATE_LOOKS = {"flat": flag_exact, "waving": flag_waving, "round": flag_round, "
 def _state_tags(code):
     n = info(code)[0]
     nl = n.lower()
-    return [f"{nl} flag", f"{nl} state flag", f"flag of {nl}", nl, "state flag", "us state", "united states", "usa", "america",
-            "american", "patriotic", "state pride", "travel", "geography"]
+    w = sub_word(code).lower()
+    return [f"{nl} flag", f"{nl} {w} flag", f"flag of {nl}", nl, f"{w} flag"] + GROUPS[code[:2]]["tags"] + [
+        "patriotic", f"{w} pride", "travel", "geography"]
 
 
 def state_flag(rng, W, H, pal):
-    code = rng.choice(state_codes())
+    code = rng.choice(state_codes("US" if rng.random() < 0.6 else "CA"))
     n = info(code)[0]
     look = rng.choice(["flat", "flat", "waving", "waving", "round", "heart"])
     doc, inf = STATE_LOOKS[look](rng, W, H, pal, code=code)
     if look not in ("flat", "waving", "round", "heart"):          # effect styles already write state titles
         inf["style"] = "state_flag"
         return doc, inf
-    state = "" if code == "US-DC" else " State"
+    word = sub_word(code)
+    state = "" if code == "US-DC" else " " + word
+    ctry = "US" if code.startswith("US-") else "Canadian"
     titles = {"flat": [f"{n}{state} Flag, Official Colors and Proportions, Vector Illustration Isolated on White",
-                       f"Flag of {n}, US{state} Flag Flat Vector With Accurate Proportions"],
+                       f"Flag of {n}, {ctry}{state} Flag Flat Vector With Accurate Proportions"],
               "waving": [f"Waving {n}{state} Flag, Fabric Folds Vector Illustration",
-                         f"{n} Flag Waving in the Wind, United States{state} Flag Vector"],
+                         f"{n} Flag Waving in the Wind, {GROUPS[code[:2]]['country']}{state} Flag Vector"],
               "round": [f"Round {n}{state} Flag Icon, Circle Button Vector",
-                        f"{n} Flag Circle Badge, US{state} Icon for Web and Apps"],
+                        f"{n} Flag Circle Badge, {ctry}{state} Icon for Web and Apps"],
               "heart": [f"Heart Shaped {n} Flag, Love {n} Vector Icon",
                         f"I Love {n}, Heart With the {n}{state} Flag Vector"],
               "grunge": [f"Grunge {n}{state} Flag, Distressed Vintage Texture Vector",
                          f"Worn {n} Flag With Scratches, Retro Grunge Vector"]}[look]
     extra = {"waving": ["waving flag", "waving", "wind", "fabric"], "round": ["round", "circle", "button", "badge", "icon"],
              "heart": ["heart", "love", "pride"], "grunge": ["grunge", "distressed", "vintage", "worn", "retro"]}.get(look, [])
-    inf.update(style="state_flag", subject=f"{n} state flag", motifs=["state flag", f"{n.lower()} flag"],
+    inf.update(style="state_flag", subject=f"{n} {word.lower()} flag", motifs=[f"{word.lower()} flag", f"{n.lower()} flag"],
                tags=_state_tags(code) + extra + ["flag", "banner", "symbol", "emblem"], must=[f"{n.lower()} flag", "flag"],
-               title_parts=(rng.choice(titles), [f"{n} Flag", f"{n}{state} Flag"], f"The state flag of {n}."))
+               title_parts=(rng.choice(titles), [f"{n} Flag", f"{n}{state} Flag"], f"The {word.lower()} flag of {n}."))
     return doc, inf
 
 
 _STATE_RINGS = {}
 
 
-def _state_rings(name):
+def _state_rings(name, iso3="USA"):
     if name not in _STATE_RINGS:
         from . import geo10
         nm = "District of Columbia" if name.startswith("Washington") else name
-        hit = next((x for x in geo10.states() if x[0] == "USA" and x[1] == nm), None)
+        hit = next((x for x in geo10.states() if x[0] == iso3 and x[1] == nm), None)
         _STATE_RINGS[name] = None
         if hit:
             rings = hit[2]
@@ -1637,9 +1660,12 @@ def _state_rings(name):
 
 
 def state_map(rng, W, H, pal):
-    code = rng.choice([c for c in state_codes() if c not in ("US-DC", "US-RI")])
+    code = rng.choice([c for c in state_codes("US" if rng.random() < 0.6 else "CA") if c not in ("US-DC", "US-RI", "CA-NU", "CA-PE")])
     n = info(code)[0]
-    rings = _state_rings(n)
+    word = sub_word(code)
+    rings = _state_rings(n, "USA" if code.startswith("US-") else "CAN")
+    if code.startswith("CA-"):                   # leave out the many tiny Arctic islands
+        rings = [r for r in rings if max(p[1] for p in r) < 84]
     if code == "US-HI":                          # the main islands only
         rings = [r for r in rings if min(p[0] for p in r) > -161]
     lat0 = sum(p[1] for r in rings for p in r) / sum(len(r) for r in rings)
@@ -1665,16 +1691,20 @@ def state_map(rng, W, H, pal):
     doc.add("Map", Shape(p, stroke="#3A3F47", width=min(W, H) * 0.0025))
     if label:
         _text(doc, "Label", n.upper(), W / 2, min(H * 0.93, by1 + (H - by1) / 2), min(W, H) * 0.045, W * 0.8, "#2A2E35", "bebas")
-    title = rng.choice([f"Map of {n} Filled With the State Flag, US State Silhouette Vector",
-                        f"{n} State Map With Flag Texture, Outline Vector Illustration",
-                        f"{n} Flag Map, State Shape in Flag Colors Isolated on White"])
-    return doc, _info("state_map", f"{n} flag map", ["map", "state flag"], _state_tags(code) + ["map", "state map", "silhouette", "outline", "border"],
-                      _colours(code), title, [f"{n} Flag Map", f"Map of {n}"], f"The map of {n} filled with its state flag.")
+    ctry = "US" if code.startswith("US-") else "Canadian"
+    title = rng.choice([f"Map of {n} Filled With the {word} Flag, {ctry} {word} Silhouette Vector",
+                        f"{n} {word} Map With Flag Texture, Outline Vector Illustration",
+                        f"{n} Flag Map, {word} Shape in Flag Colors Isolated on White"])
+    wl = word.lower()
+    return doc, _info("state_map", f"{n} flag map", ["map", f"{wl} flag"], _state_tags(code) + ["map", f"{wl} map", "silhouette", "outline", "border"],
+                      _colours(code), title, [f"{n} Flag Map", f"Map of {n}"], f"The map of {n} filled with its {wl} flag.")
 
 
 def state_flags_set(rng, W, H, pal):
-    cs = state_codes()
-    if rng.random() < 0.4:
+    grp = "US" if rng.random() < 0.6 else "CA"
+    G = GROUPS[grp]
+    cs = state_codes(grp)
+    if grp == "US" and rng.random() < 0.4:
         rng.shuffle(cs)
         cs = cs[:rng.choice([9, 12])]
     cs = sorted(cs, key=lambda c: info(c)[0])
@@ -1684,7 +1714,7 @@ def state_flags_set(rng, W, H, pal):
     head = rng.random() < 0.5
     top = m * (0.13 if head else 0.05)
     if head:
-        _text(doc, "Title", "US STATE FLAGS", W / 2, m * 0.07, m * 0.04, W * 0.86, "#1E2430", "bebas")
+        _text(doc, "Title", "US STATE FLAGS" if grp == "US" else "FLAGS OF CANADA'S PROVINCES AND TERRITORIES", W / 2, m * 0.07, m * 0.04, W * 0.86, "#1E2430", "bebas")
     cells = _cells(n, W, H, top, m * 0.04, m * 0.05, 0.92)
     cap = None
     for i, (cx, cy, cw, ch) in enumerate(cells):
@@ -1697,22 +1727,31 @@ def state_flags_set(rng, W, H, pal):
         fx, fy = cx + (cw - fw) / 2, cy + ch * 0.06 + (box_h - fw * r) / 2
         _flag_box(doc, "Flags", code, fx, fy, fw, border="#D3D6DB")
         _label(doc, "Names", info(code)[0], cx + cw / 2, cy + ch * 0.06 + box_h + cap * 1.1, cap, cw * 0.92, "#2A2E35")
-    title = rng.choice([f"US State Flags Vector Set, {n} American State Flags With Names",
-                        f"Set of {n} United States State Flags, Official Colors With State Names",
-                        f"American State Flags Collection, {n} Flat Vector Flags of US States"])
-    tags = ["state flags", "us states", "united states", "american states", "flags", "collection", "usa", "america", "geography",
-            "education"] + [info(c)[0].lower() for c in cs[:12]]
-    return doc, _info("state_flags_set", "us state flags", ["state flags", "set"], tags, [], title,
-                      ["US State Flags", "American State Flags"], f"A set of {n} US state flags with names.", key="icons")
+    if grp == "US":
+        title = rng.choice([f"US State Flags Vector Set, {n} American State Flags With Names",
+                            f"Set of {n} United States State Flags, Official Colors With State Names",
+                            f"American State Flags Collection, {n} Flat Vector Flags of US States"])
+        tags = ["state flags", "us states", "united states", "american states", "usa", "america"]
+        what = "US State Flags"
+    else:
+        title = rng.choice(["Flags of Canadian Provinces and Territories Vector Set, 13 Flags With Names",
+                            "Canada Provincial and Territorial Flags, Official Colors Vector Collection",
+                            "Set of 13 Canadian Province and Territory Flags, Flat Vector With Names"])
+        tags = ["provincial flags", "canadian provinces", "territories", "canada", "canadian"]
+        what = "Canadian Provincial Flags"
+    tags += ["flags", "collection", "geography", "education"] + [info(c)[0].lower() for c in cs[:12]]
+    return doc, _info("state_flags_set", what.lower(), ["flags", "set"], tags, [], title,
+                      [what, what + " Set"], f"A set of {n} {what.lower()} with names.", key="icons")
 
 
 # ------------------------------------------------------------------ sets in other looks, black and white, pairs
 def _set_codes(rng, n):
     """(label, codes, is_states) for a set: usually countries by region, sometimes US states."""
-    if rng.random() < 0.2:
-        cs = state_codes()
+    if rng.random() < 0.25:
+        grp = "US" if rng.random() < 0.6 else "CA"
+        cs = state_codes(grp)
         rng.shuffle(cs)
-        return "US States", sorted(cs[:n], key=lambda c: info(c)[0]), True
+        return GROUPS[grp]["plural"], sorted(cs[:n], key=lambda c: info(c)[0]), grp
     label, cs = _region_set(rng, n)
     return label, cs, False
 
@@ -1739,10 +1778,10 @@ def flag_waving_set(rng, W, H, pal):
             doc.add("Flags", s)
         cap = cap or ch * 0.075
         _label(doc, "Names", info(code)[0].split(" (")[0], cx + cw / 2, cy + ch * 0.08 + ch * 0.6 + cap * 1.2, cap, cw * 0.92, "#2A2E35")
-    what = "US State Flags" if st else f"Flags of {label}"
+    what = f"{GROUPS[st]['adj']} Flags" if st else f"Flags of {label}"
     title = rng.choice([f"Waving {what} Vector Set, {n} Fluttering Flags With Names",
-                        f"Set of {n} Waving {('US State' if st else 'Country')} Flags{'' if st else ' of ' + label}, Realistic Folds Vector"])
-    tags = ["waving flags", "flags", "flag set", "fluttering", "wind", "collection", "names"] + (["us states", "state flags", "usa"] if st else
+                        f"Set of {n} Waving {(GROUPS[st]['adj'] if st else 'Country')} Flags{'' if st else ' of ' + label}, Realistic Folds Vector"])
+    tags = ["waving flags", "flags", "flag set", "fluttering", "wind", "collection", "names"] + (GROUPS[st]["tags"] + [GROUPS[st]["plural"].lower()] if st else
            ["country flags", label.replace("the ", "").lower()]) + [info(c)[0].split(" (")[0].lower() for c in cs[:10]]
     return doc, _info("flag_waving_set", f"waving {what.lower()}", ["waving flags", "set"], tags, [], title,
                       [f"Waving {what}", "Waving Flags Set"], f"A set of {n} waving flags with names.", key="icons")
@@ -1798,10 +1837,10 @@ def flag_badge_set(rng, W, H, pal):
         _badge(doc, "Flags", look, code, cx + cw / 2, cy + s * 0.58, s, pin_col)
         _label(doc, "Names", info(code)[0].split(" (")[0], cx + cw / 2, cy + s * 1.2, cap, cw * 0.92, "#2A2E35")
     W1, w1 = BADGE_WORDS[look]
-    what = "US State Flags" if st else f"Flags of {label}"
+    what = f"{GROUPS[st]['adj']} Flags" if st else f"Flags of {label}"
     title = rng.choice([f"{W1} {what} Icon Set, {n} Vector Badges With Names",
-                        f"Set of {n} {('US State' if st else 'Country')} Flag {W1}s{'' if st else ' of ' + label}, Flat Vector Icons"])
-    tags = [w1, f"{w1} icons", "flag icons", "flags", "badges", "icon set", "collection"] + (["us states", "state flags", "usa"] if st else
+                        f"Set of {n} {(GROUPS[st]['adj'] if st else 'Country')} Flag {W1}s{'' if st else ' of ' + label}, Flat Vector Icons"])
+    tags = [w1, f"{w1} icons", "flag icons", "flags", "badges", "icon set", "collection"] + (GROUPS[st]["tags"] + [GROUPS[st]["plural"].lower()] if st else
            ["country flags", label.replace("the ", "").lower()]) + [info(c)[0].split(" (")[0].lower() for c in cs[:10]]
     return doc, _info("flag_badge_set", f"{w1} {what.lower()}", [w1, "flags"], tags, [], title,
                       [f"{W1} {what}", f"Flag {W1}s Set"], f"A set of {n} flags as {w1}s with names.", key="icons")
@@ -1846,7 +1885,7 @@ def flag_bw(rng, W, H, pal):
     code = _pick_fx(rng, maxc=500 if mode == "outline" else None)
     n = _name(code)
     st = _is_state(code)
-    kind = "State Flag" if st else "Flag"
+    kind = f"{sub_word(code)} Flag" if st else "Flag"
     doc = Doc(W, H, "#FFFFFF")
     x, y, w, h = _effect_box(code, W, H, 0.82)
     for s in bw_shapes(code, x, y, w, mode):
@@ -1887,7 +1926,7 @@ def flag_bw_set(rng, W, H, pal):
         for s in bw_shapes(code, cx + (cw - fw) / 2, cy + ch * 0.06 + (box_h - fw * r) / 2, fw, mode):
             doc.add("Flags", s)
         _label(doc, "Names", info(code)[0].split(" (")[0], cx + cw / 2, cy + ch * 0.06 + box_h + cap * 1.1, cap, cw * 0.92, "#111111")
-    what = "US State Flags" if st else f"Flags of {label}"
+    what = f"{GROUPS[st]['adj']} Flags" if st else f"Flags of {label}"
     if mode == "gray":
         title = rng.choice([f"Black and White {what} Set, {n} Monochrome Flags With Names",
                             f"{n} Grayscale {what}, No Color Vector Collection"])
@@ -1896,7 +1935,7 @@ def flag_bw_set(rng, W, H, pal):
         title = rng.choice([f"{what} Coloring Pages, {n} Outline Flags for Kids With Names",
                             f"Outline {what} Set for Coloring, {n} Line Art Vector Flags"])
         extra = ["coloring page", "outline", "line art", "kids activity", "education", "printable", "worksheet"]
-    tags = extra + ["flags", "flag set", "collection", "names"] + (["us states", "usa"] if st else ["country flags", label.replace("the ", "").lower()])
+    tags = extra + ["flags", "flag set", "collection", "names"] + (GROUPS[st]["tags"] if st else ["country flags", label.replace("the ", "").lower()])
     return doc, _info("flag_bw_set", f"{mode} {what.lower()}", [extra[0], "flags"], tags, ["#111111", "#FFFFFF"], title,
                       [what, f"{extra[0].title()} Flags"], f"A set of {n} {what.lower()} in {extra[0]}.", key="icons")
 
@@ -2055,7 +2094,7 @@ def flag_closeup(rng, W, H, pal, code=None):
         else:
             th = math.tau * phase((x0 + x1) / 2, (y0 + y1) / 2) + phi
             doc.add("Flag", Shape(_subdiv(sh.path, step).map(disp), fill=tone(sh.fill, th), evenodd=sh.evenodd))
-    kind = "State Flag" if st else "Flag"
+    kind = f"{sub_word(code)} Flag" if st else "Flag"
     title = rng.choice([f"Close Up of the Waving {n} {kind}, Silk Fabric Folds Background",
                         f"{n} {kind} Waving in the Wind Close-Up, Full Frame Satin Texture Background",
                         f"Waving {n} {kind} Background, Dramatic Light on Rippled Fabric Vector"])
@@ -2064,6 +2103,284 @@ def flag_closeup(rng, W, H, pal, code=None):
     return doc, _info("flag_closeup", f"{n} flag close-up", ["waving flag", "close up"], tags, _colours(code), title,
                       [f"Waving {n} Flag Close-Up", f"{n} Flag Background"], f"A full-frame close-up of the flag of {n} waving in silk.",
                       key="background", bg=_colours(code)[0])
+
+
+# ------------------------------------------------------------------ drawn flags: pride, motor racing, pirate
+def _pack_rows(shapes):
+    f = lambda v: f"{v:.2f}".rstrip("0").rstrip(".")
+    rows = []
+    for s in shapes:
+        cmds = " ".join("Z" if c[0] == "Z" else c[0] + " " + " ".join(f(v) for v in c[1:]) for c in s.path.cmds)
+        rows.append([s.fill, s.stroke, s.width, 1 if s.evenodd else 0, s.cap if s.stroke else "", s.join if s.stroke else "", cmds])
+    return rows
+
+
+def _stripe_rows(cols, h, parts=None):
+    parts = parts or [1] * len(cols)
+    tot = sum(parts)
+    out, y = [], 0.0
+    for c, p in zip(cols, parts):
+        hh = h * p / tot
+        out.append(Shape(rect(0, y, 1000, hh + (0.6 if y + hh < h - 0.1 else 0)), fill=c))
+        y += hh
+    return out
+
+
+PRIDE = [("X-PR-RAINBOW", "Rainbow Pride", 2 / 3, ["#E40303", "#FF8C00", "#FFED00", "#008026", "#24408E", "#732982"], None),
+         ("X-PR-BAKER", "Original Rainbow Pride (8 Stripes)", 2 / 3, ["#FF69B4", "#FF0000", "#FF8E00", "#FFFF00", "#008E00", "#00C0C0", "#400098", "#8E008E"], None),
+         ("X-PR-TRANS", "Transgender Pride", 3 / 5, ["#5BCEFA", "#F5A9B8", "#FFFFFF", "#F5A9B8", "#5BCEFA"], None),
+         ("X-PR-BI", "Bisexual Pride", 3 / 5, ["#D60270", "#9B4F96", "#0038A8"], [2, 1, 2]),
+         ("X-PR-PAN", "Pansexual Pride", 3 / 5, ["#FF218C", "#FFD800", "#21B1FF"], None),
+         ("X-PR-ACE", "Asexual Pride", 3 / 5, ["#000000", "#A3A3A3", "#FFFFFF", "#800080"], None),
+         ("X-PR-NB", "Nonbinary Pride", 3 / 5, ["#FCF434", "#FFFFFF", "#9C59D1", "#2C2C2C"], None),
+         ("X-PR-LES", "Lesbian Pride", 3 / 5, ["#D52D00", "#FF9A56", "#FFFFFF", "#D362A4", "#A30262"], None),
+         ("X-PR-GF", "Genderfluid Pride", 3 / 5, ["#FF76A4", "#FFFFFF", "#C011D7", "#000000", "#2F3CBE"], None),
+         ("X-PR-AGENDER", "Agender Pride", 3 / 5, ["#000000", "#BCC4C7", "#FFFFFF", "#B7F684", "#FFFFFF", "#BCC4C7", "#000000"], None),
+         ("X-PR-ARO", "Aromantic Pride", 3 / 5, ["#3DA542", "#A7D379", "#FFFFFF", "#A9A9A9", "#000000"], None)]
+
+RACING = {"X-RC-CHECK": ("Chequered Flag", "End of the race or session"),
+          "X-RC-GREEN": ("Green Flag", "Track clear, start"),
+          "X-RC-YELLOW": ("Yellow Flag", "Danger, slow down, no overtaking"),
+          "X-RC-RED": ("Red Flag", "Session stopped"),
+          "X-RC-BLUE": ("Blue Flag", "Let a faster car pass"),
+          "X-RC-WHITE": ("White Flag", "Slow vehicle on track"),
+          "X-RC-BLACK": ("Black Flag", "Return to the pits"),
+          "X-RC-MEATBALL": ("Black and Orange Flag", "Mechanical problem"),
+          "X-RC-BW": ("Black and White Flag", "Warning for unsportsmanlike driving"),
+          "X-RC-SURFACE": ("Red and Yellow Striped Flag", "Slippery track surface")}
+
+
+def _racing_shapes(code, h):
+    W_ = 1000
+    if code == "X-RC-CHECK":
+        out = [Shape(rect(0, 0, W_, h), fill="#FFFFFF")]
+        cols, rows = 9, 6
+        for i in range(rows):
+            for j in range(cols):
+                if (i + j) % 2 == 0:
+                    out.append(Shape(rect(W_ * j / cols, h * i / rows, W_ / cols + 0.5, h / rows + 0.5), fill="#111111"))
+        return out
+    solid = {"X-RC-GREEN": "#00933C", "X-RC-YELLOW": "#FFD100", "X-RC-RED": "#D7141A", "X-RC-WHITE": "#FFFFFF", "X-RC-BLACK": "#111111"}
+    if code in solid:
+        return [Shape(rect(0, 0, W_, h), fill=solid[code])]
+    if code == "X-RC-BLUE":
+        return [Shape(rect(0, 0, W_, h), fill="#1E5BC6"),
+                Shape(polygon([(0, h * 0.86), (0, h), (W_ * 0.12, h), (W_, h * 0.14), (W_, 0), (W_ * 0.88, 0)]), fill="#FFD100")]
+    if code == "X-RC-MEATBALL":
+        return [Shape(rect(0, 0, W_, h), fill="#111111"), Shape(circle(W_ / 2, h / 2, h * 0.3), fill="#FF7A00")]
+    if code == "X-RC-BW":
+        return [Shape(rect(0, 0, W_, h), fill="#FFFFFF"), Shape(polygon([(0, 0), (W_, 0), (0, h)]), fill="#111111")]
+    if code == "X-RC-SURFACE":
+        out = []
+        for i in range(10):
+            out.append(Shape(rect(W_ * i / 10, 0, W_ / 10 + 0.6, h), fill="#FFD100" if i % 2 == 0 else "#D7141A"))
+        return out
+    return []
+
+
+def _bone(cx, cy, L, wd, ang):
+    """One bone: a shaft with two round knobs at each end."""
+    c, s_ = math.cos(ang), math.sin(ang)
+    P = lambda u, v: (cx + c * u - s_ * v, cy + s_ * u + c * v)
+    out = [polygon([P(-L / 2, -wd / 2), P(L / 2, -wd / 2), P(L / 2, wd / 2), P(-L / 2, wd / 2)])]
+    for e in (-1, 1):
+        for side in (-1, 1):
+            out.append(circle(*P(e * L / 2, side * wd * 0.55), wd * 0.62))
+    return out
+
+
+def _skull_shapes(h, bg="#111111", ink="#F4F1EA"):
+    """A classic Jolly Roger: a skull above crossed bones, drawn here (not a copy of any real artwork)."""
+    out = [Shape(rect(0, 0, 1000, h), fill=bg)]
+    cx, cy = 500, h * 0.4
+    R = h * 0.2
+    for a in (0.42, -0.42):                            # crossbones beneath the skull
+        for p in _bone(cx, cy + R * 1.55, R * 3.3, R * 0.32, a):
+            out.append(Shape(p, fill=ink))
+    cran = smooth_closed([(cx, cy - R * 1.08), (cx + R * 0.78, cy - R * 0.8), (cx + R * 1.02, cy - R * 0.05), (cx + R * 0.86, cy + R * 0.5),
+                          (cx + R * 0.55, cy + R * 0.72), (cx + R * 0.5, cy + R * 1.05), (cx - R * 0.5, cy + R * 1.05), (cx - R * 0.55, cy + R * 0.72),
+                          (cx - R * 0.86, cy + R * 0.5), (cx - R * 1.02, cy - R * 0.05), (cx - R * 0.78, cy - R * 0.8)])
+    out.append(Shape(cran, fill=ink))
+    for sx in (-1, 1):                                 # eye sockets
+        out.append(Shape(smooth_closed([(cx + sx * R * 0.12, cy + R * 0.05), (cx + sx * R * 0.3, cy - R * 0.18), (cx + sx * R * 0.6, cy - R * 0.12),
+                                        (cx + sx * R * 0.66, cy + R * 0.12), (cx + sx * R * 0.45, cy + R * 0.38), (cx + sx * R * 0.2, cy + R * 0.32)]),
+                         fill=bg))
+    out.append(Shape(polygon([(cx, cy + R * 0.38), (cx + R * 0.13, cy + R * 0.62), (cx, cy + R * 0.58), (cx - R * 0.13, cy + R * 0.62)]), fill=bg))
+    for i in range(5):                                 # teeth gaps
+        x = cx - R * 0.36 + R * 0.18 * i
+        out.append(Shape(rect(x - R * 0.025, cy + R * 0.78, R * 0.05, R * 0.27), fill=bg))
+    out.append(Shape(rect(cx - R * 0.46, cy + R * 0.9, R * 0.92, R * 0.035), fill=bg))
+    return out
+
+
+_SPECIAL_DONE = []
+
+
+def _add_special():
+    """Put the drawn flags into the flag table (codes starting X-), so every look can use them."""
+    if _SPECIAL_DONE:
+        return
+    t = flagdata.table()
+    for code, name, r, cols, parts in PRIDE:
+        h = 1000 * r
+        t[code] = [name + " Flag", "Pride", "Pride", "", round(h, 2), _pack_rows(_stripe_rows(cols, h, parts))]
+    for code, (name, _m) in RACING.items():
+        h = 1000 * 2 / 3
+        t[code] = [name, "Racing", "Racing", "", round(h, 2), _pack_rows(_racing_shapes(code, h))]
+    t["X-JR"] = ["Jolly Roger Pirate Flag", "Pirate", "Pirate", "", 600.0, _pack_rows(_skull_shapes(600.0))]
+    _SPECIAL_DONE.append(1)
+
+
+def special_codes(kind):
+    _add_special()
+    pre = {"pride": "X-PR-", "racing": "X-RC-", "pirate": "X-JR"}[kind]
+    return sorted(c for c in flagdata.table() if c.startswith(pre))
+
+
+SPECIAL_LOOKS = ["flat", "flat", "waving", "waving", "round", "heart", "closeup", "pin", "icon"]
+
+
+def _special_single(rng, W, H, pal, code, style, word, tags, desc):
+    look = rng.choice(SPECIAL_LOOKS if code.startswith("X-PR") else ["flat", "flat", "waving", "waving", "closeup", "round", "icon"])
+    fn = {"flat": flag_exact, "waving": flag_waving, "round": flag_round, "heart": flag_heart, "closeup": flag_closeup,
+          "pin": flag_pin, "icon": flag_icon}[look]
+    doc, inf = fn(rng, W, H, pal, code=code)
+    n = info(code)[0]
+    lw = {"flat": "", "waving": "Waving ", "round": "Round ", "heart": "Heart Shaped ", "closeup": "Close-Up of a Waving ",
+          "pin": "Map Pin With ", "icon": ""}[look]
+    tail = {"flat": "Flat Vector Illustration Isolated on White", "waving": "Fabric Folds Vector Illustration",
+            "round": "Circle Button Icon Vector", "heart": "Love Symbol Vector Icon", "closeup": "Full Frame Silk Background",
+            "pin": "Location Marker Icon", "icon": "Square Icon Vector"}[look]
+    title = f"{lw}{n}, {word} {tail}"
+    look_tags = {"waving": ["waving flag", "wind", "fabric"], "round": ["round", "button", "badge"], "heart": ["heart", "love"],
+                 "closeup": ["close up", "background", "silk", "fabric"], "pin": ["map pin", "location"], "icon": ["icon", "square"]}.get(look, [])
+    inf.update(style=style, subject=n.lower(), motifs=[word.lower(), "flag"], tags=tags + look_tags + ["flag", "banner", "symbol"],
+               must=[tags[0], "flag"], title_parts=(title, [n, f"{n} {word}"], desc), generic_key="object" if look != "closeup" else "background")
+    return doc, inf
+
+
+PRIDE_TAGS = ["pride flag", "lgbtq", "lgbt", "pride", "pride month", "equality", "diversity", "inclusion", "love", "rainbow", "queer",
+              "community", "june"]
+
+
+def pride_flag(rng, W, H, pal):
+    code = rng.choice(special_codes("pride") + ["X-PR-RAINBOW"] * 3)
+    n = info(code)[0]
+    extra = [n.lower(), n.lower().replace(" flag", "")]
+    return _special_single(rng, W, H, pal, code, "pride_flag", "Pride Symbol", extra + PRIDE_TAGS,
+                           f"The {n.lower()}, an LGBTQ pride symbol.")
+
+
+def pride_flags_set(rng, W, H, pal):
+    _add_special()
+    cs = special_codes("pride")
+    order = ["X-PR-RAINBOW", "X-PR-BAKER", "X-PR-TRANS", "X-PR-BI", "X-PR-PAN", "X-PR-LES", "X-PR-ACE", "X-PR-NB", "X-PR-GF", "X-PR-AGENDER", "X-PR-ARO"]
+    cs = [c for c in order if c in cs]
+    look = rng.choice(["flat", "waving", "heart", "round"])
+    n = len(cs)
+    doc = Doc(W, H, "#FFFFFF")
+    m = min(W, H)
+    head = rng.random() < 0.5
+    top = m * (0.13 if head else 0.05)
+    if head:
+        _text(doc, "Title", "PRIDE FLAGS", W / 2, m * 0.07, m * 0.045, W * 0.86, "#1E2430", "bebas")
+    cells = _cells(n, W, H, top, m * 0.04, m * 0.05, 0.95 if look in ("flat", "waving") else 1.25)
+    cap = None
+    for i, (cx, cy, cw, ch) in enumerate(cells):
+        code = cs[i]
+        name = info(code)[0].replace(" Pride Flag", "").replace(" Flag", "")
+        if look in ("flat", "waving"):
+            box_w = min(cw * 0.8, ch * 0.62 / 0.6667)
+            r = ratio(code)
+            fw, fh = box_w, box_w * r
+            fx, fy = cx + (cw - fw) / 2, cy + ch * 0.06
+            shapes = flag_shapes(code, fx, fy, fw)
+            if look == "waving":
+                shapes = _wave_shapes(shapes, fx, fy, fw, fh, 0.07, 1.4, rng.uniform(0, math.tau), False)
+            elif _light_edge(code):
+                shapes.append(Shape(rect(fx, fy, fw, fh), stroke="#D3D6DB", width=fw * 0.004))
+            for s in shapes:
+                doc.add("Flags", s)
+            cap = cap or ch * 0.075
+            _label(doc, "Names", name, cx + cw / 2, fy + box_w * 0.6667 + cap * 1.1, cap, cw * 0.92, "#2A2E35")
+        else:
+            s = min(cw, ch / 1.25) * 0.78
+            cap = cap or s * 0.12
+            _badge(doc, "Flags", "heart" if look == "heart" else "square", code, cx + cw / 2, cy + s * 0.58, s)
+            if look == "round":
+                pass
+            _label(doc, "Names", name, cx + cw / 2, cy + s * 1.2, cap, cw * 0.92, "#2A2E35")
+    lw = {"flat": "", "waving": "Waving ", "heart": "Heart Shaped ", "round": "Square "}[look]
+    title = rng.choice([f"{lw}Pride Flags Vector Set, {n} Pride Flags With Names",
+                        f"Set of {n} {lw}Pride Flags, Rainbow, Transgender, Bisexual and More, Vector"])
+    return doc, _info("pride_flags_set", "lgbtq pride flags", ["pride flags", "set"],
+                      ["pride flags", "lgbtq flags", "flag set", "rainbow flag", "transgender flag", "bisexual flag", "pansexual flag",
+                       "nonbinary flag", "lesbian flag", "asexual flag"] + PRIDE_TAGS, [], title,
+                      ["Pride Flags Set", "LGBTQ Pride Flags"], f"A set of {n} LGBTQ pride flags with names.", key="icons")
+
+
+def racing_flags(rng, W, H, pal):
+    _add_special()
+    look = rng.choice(["set", "set", "crossed"])
+    m = min(W, H)
+    doc = Doc(W, H, "#FFFFFF")
+    if look == "crossed":                              # two chequered flags crossed on poles
+        code = "X-RC-CHECK"
+        r = ratio(code)
+        fw = W * 0.3
+        fh = fw * r
+        cx, cy = W / 2, H * 0.62
+        L = H * 0.75
+        for side in (-1, 1):
+            ang = math.radians(-90 + side * 28)
+            tx, ty = cx + math.cos(ang) * L * 0.55, cy + math.sin(ang) * L * 0.55
+            bx, by = cx - math.cos(ang) * L * 0.4, cy - math.sin(ang) * L * 0.4
+            doc.add("Poles", Shape(polygon([(bx, by), (tx, ty)], closed=False), stroke="#55595F", width=m * 0.014, cap="round"))
+            doc.add("Poles", Shape(circle(tx, ty, m * 0.014), fill="#C9A227"))
+            x0 = tx if side > 0 else tx - fw
+            sh = flag_shapes(code, 0, 0, fw)
+            if side < 0:                               # the left flag flies to the left
+                sh = [_restyle(q, path=q.path.map(lambda X, Y: (fw - X, Y))) for q in sh]
+            sh = [_restyle(q, path=q.path.translate(x0, ty)) for q in sh]
+            for q in _wave_shapes(sh, x0, ty, fw, fh, 0.08, 1.3, 1.0 + side, False):
+                doc.add("Flags", q)
+        title = rng.choice(["Crossed Chequered Racing Flags, Finish Line Motorsport Vector Icon",
+                            "Two Waving Checkered Flags on Poles, Race Finish Symbol Vector Illustration"])
+        return doc, _info("racing_flags", "crossed checkered flags", ["checkered flag", "racing"],
+                          ["checkered flag", "chequered flag", "racing flag", "finish", "motorsport", "race", "winner", "speed", "rally",
+                           "formula", "car racing", "competition", "victory", "black and white"], ["#111111", "#FFFFFF"], title,
+                          ["Crossed Checkered Flags", "Racing Flags"], "Two crossed chequered racing flags.")
+    cs = list(RACING)
+    n = len(cs)
+    meanings = rng.random() < 0.7
+    cells = _cells(n, W, H, m * 0.05, m * 0.04, m * 0.05, 1.05 if meanings else 0.9)
+    cap = None
+    for i, (cx, cy, cw, ch) in enumerate(cells):
+        code = cs[i]
+        fw = min(cw * 0.72, ch * 0.5 / 0.6667)
+        fh = fw * 2 / 3
+        fx, fy = cx + (cw - fw) / 2, cy + ch * 0.05
+        for s in flag_shapes(code, fx, fy, fw):
+            doc.add("Flags", s)
+        doc.add("Flags", Shape(rect(fx, fy, fw, fh), stroke="#C9CDD2", width=fw * 0.006))
+        cap = cap or ch * 0.07
+        nm, mean = RACING[code]
+        bottom = _label(doc, "Names", nm, cx + cw / 2, fy + fh + cap * 1.0, cap, cw * 0.92, "#1E2430")
+        if meanings:
+            _label(doc, "Names", mean, cx + cw / 2, bottom + cap * 0.55, cap * 0.75, cw * 0.92, "#6B7280", "montserrat")
+    title = rng.choice(["Motor Racing Flags and Their Meanings, Motorsport Signal Flags Vector Set",
+                        "Set of 10 Racing Flags, Chequered, Yellow, Blue and More, Motorsport Vector Infographic"])
+    return doc, _info("racing_flags", "motor racing flags", ["racing flags", "set"],
+                      ["racing flags", "motorsport", "flag meanings", "checkered flag", "yellow flag", "blue flag", "red flag", "race",
+                       "formula", "car racing", "track", "marshal", "signals", "infographic", "education"], [], title,
+                      ["Racing Flags", "Motorsport Flags"], "The ten motor racing signal flags with their meanings.", key="infographic")
+
+
+def pirate_flag(rng, W, H, pal):
+    _add_special()
+    return _special_single(rng, W, H, pal, "X-JR", "pirate_flag", "Skull and Crossbones",
+                           ["jolly roger", "pirate flag", "skull and crossbones", "pirate", "skull", "crossbones", "danger", "sea", "ship",
+                            "halloween", "adventure", "black flag", "treasure"], "A black Jolly Roger pirate flag with a skull and crossbones.")
 
 
 STYLES = {"flag_exact": "Country flag (official proportions)", "flag_waving": "Waving flag", "flag_round": "Round flag button",
@@ -2078,8 +2395,10 @@ STYLES = {"flag_exact": "Country flag (official proportions)", "flag_waving": "W
           "flag_bw": "Black and white flag / coloring page outline", "flag_bw_set": "Black and white flags set",
           "flag_pair": "Two flags side by side (diplomacy)",
           "flag_closeup": "Waving flag close-up (full frame, silk folds)",
-          "state_flag": "US state flag (Texas, Alaska, Colorado...)", "state_map": "US state map filled with its flag",
-          "state_flags_set": "US state flags set with names"}
+          "pride_flag": "Pride flag (rainbow, trans, bi...)", "pride_flags_set": "Pride flags set",
+          "racing_flags": "Motor racing flags and meanings", "pirate_flag": "Pirate flag (Jolly Roger)",
+          "state_flag": "US state / Canadian province flag", "state_map": "US state / Canadian province map filled with its flag",
+          "state_flags_set": "US state / Canadian province flags set"}
 GENERATORS = {"flag_exact": flag_exact, "flag_waving": flag_waving, "flag_round": flag_round, "flag_heart": flag_heart,
               "flag_map": flag_map, "flag_set": flag_set, "flag_round_set": flag_round_set,
               "flag_bunting": flag_bunting, "us_historic": us_historic, "us_evolution": us_evolution, "signal_flags": signal_flags,
@@ -2088,4 +2407,5 @@ GENERATORS = {"flag_exact": flag_exact, "flag_waving": flag_waving, "flag_round"
               "flag_waving_set": flag_waving_set, "flag_badge_set": flag_badge_set, "flag_bw": flag_bw, "flag_bw_set": flag_bw_set,
               "flag_pair": flag_pair,
               "flag_closeup": flag_closeup,
+              "pride_flag": pride_flag, "pride_flags_set": pride_flags_set, "racing_flags": racing_flags, "pirate_flag": pirate_flag,
               "state_flag": state_flag, "state_map": state_map, "state_flags_set": state_flags_set}
