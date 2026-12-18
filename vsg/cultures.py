@@ -303,3 +303,10 @@ def asanoha(rng, W, H, pal):
 
 
 GENERATORS = {"islamic": islamic, "papel": papel, "rangoli": rangoli, "asanoha": asanoha}
+
+
+from . import trends3 as _t3  # noqa: E402
+STYLES["cny_elements"] = "Chinese New Year 2027 elements set"
+GENERATORS["cny_elements"] = _t3.cny_elements
+STYLES["sankranti"] = "Makar Sankranti / Pongal kite festival"
+GENERATORS["sankranti"] = _t3.sankranti

@@ -455,3 +455,10 @@ def floralframe(rng, W, H, pal):
 
 
 GENERATORS = {"mandala": mandala, "floralframe": floralframe, "labels": labels, "badges": badges, "badge": badge, "frame": frame, "dividers": dividers}
+
+
+from . import trends3 as _t3  # noqa: E402
+STYLES["number_2027"] = "2027 number designs set"
+GENERATORS["number_2027"] = _t3.number_2027
+STYLES["label_kit"] = "Heading labels and text frames kit"
+GENERATORS["label_kit"] = _t3.label_kit

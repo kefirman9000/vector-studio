@@ -15,6 +15,26 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.105.0
+More from the Adobe Stock top sellers (Liliya, Ardea-studio, Honyojima, ka_lou, ugguggu, maruha, nyaramero, Corri Seizinger,
+creativestock).
+- **Coming soon:**
+  - **Chinese New Year 2027 elements set** (World cultures): lanterns, the goat, gold ingots, coins, firecrackers,
+    red envelopes, clouds, a Chinese knot, mandarin oranges, a fan, plum blossom and fireworks, in a flat style.
+  - **Makar Sankranti / Pongal / Lohri** (World cultures, January 14): flying kites, a pongal pot with rice and
+    sugarcane.
+  - **Japanese New Year sale banner** (Japanese New Year & seasons): "New Year Sale", a lucky bag and the sheep.
+  - **2027 number designs** (Badges, frames, dividers): 6 or 9 treatments with badges, ribbons, stars, underlines and
+    two-colour splits.
+- **Evergreen:**
+  - **Heading labels kit** (Badges, frames, dividers): ribbons, flags, speech bubbles, cloud and wavy labels, zigzag
+    badges, numbered headings, tabs and brush underlines.
+  - **Halftone collage stickers** (Collections & stickers): cut-out paper stickers with halftone dots and doodle
+    sparkles.
+  - **Rhinestone frames** (Collections & stickers): oval, round, heart or rectangle frames of crystal stars and gems.
+  - **Scrapbook kit** (Collections & stickers): washi tape, sticky notes, paper clips, torn notebook paper, photo
+    frames and doodles.
+
 ## New in 1.104.0
 More from the Adobe Stock top sellers' portfolios (maruha, nyaramero, Honyojima, ugguggu, Helga, Icons-Studio, PureIcon,
 Ardea-studio, Art_Stars, jr graphics).

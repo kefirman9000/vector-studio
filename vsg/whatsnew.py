@@ -1,5 +1,9 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.105.0": [("World cultures", "cny_elements"), ("World cultures", "sankranti"), ("Badges, frames, dividers", "number_2027"),
+                ("Badges, frames, dividers", "label_kit"), ("Collections & stickers", "halftone_collage"),
+                ("Collections & stickers", "rhinestone_frame"), ("Collections & stickers", "scrapbook_kit"),
+                ("Japanese New Year & seasons", "jp_sale")],
     "1.104.0": [("Japanese New Year & seasons", "nengajo"), ("Japanese New Year & seasons", "setsubun"), ("Seamless patterns", "wagara"),
                 ("Seamless patterns", "harlequin"), ("Collections & stickers", "gems"), ("Collections & stickers", "grunge_stars"),
                 ("Textures", "star_confetti"), ("Modern abstract backgrounds", "topo_lines"), ("Tech & digital", "hud_set")],

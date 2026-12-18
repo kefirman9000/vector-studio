@@ -330,5 +330,14 @@ def setsubun(rng, W, H, pal):
                  "must": ["setsubun", "oni"], "generic_key": "card"}
 
 
-STYLES = {"nengajo": "Japanese New Year card 2027 (Year of the Sheep)", "setsubun": "Setsubun (oni, beans, February 3)"}
+STYLES = {"nengajo": "Japanese New Year card 2027 (Year of the Sheep)", "setsubun": "Setsubun (oni, beans, February 3)",
+          "jp_sale": "Japanese New Year sale banner (lucky bag)"}
 GENERATORS = {"nengajo": nengajo, "setsubun": setsubun}
+
+
+def _jp_sale(rng, W, H, pal):
+    from .trends3 import jp_sale
+    return jp_sale(rng, W, H, pal)
+
+
+GENERATORS["jp_sale"] = _jp_sale

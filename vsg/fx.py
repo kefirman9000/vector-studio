@@ -1062,3 +1062,19 @@ FX_CAT.setdefault("Collections & stickers", {}).update({
 FX_CAT.setdefault("Textures", {})["star_confetti"] = [(twinkle, ["Stars", "Glitter", "Sparkles"], dict(share=0.4, period=2.0))]
 FX_CAT.setdefault("Modern abstract backgrounds", {})["topo_lines"] = [(reveal, ["Contours"], {})]
 FX_CAT.setdefault("Tech & digital", {})["hud_set"] = [(glow, ["HUD"], dict(amount=0.3, period=2.4))]
+
+# top sellers round 3
+FX_CAT.setdefault("World cultures", {}).update({
+    "cny_elements": [(bob, ["Elements"], dict(amp=0.006, period=3.0))],
+    "sankranti": [(bob, ["Kites"], dict(amp=0.012, period=3.4)), (glow, ["Sun"], dict(amount=0.2, period=4.0))],
+})
+FX_CAT.setdefault("Badges, frames, dividers", {}).update({
+    "number_2027": [(bob, ["Numbers"], dict(amp=0.006, period=3.0))],
+    "label_kit": [(bob, ["Labels", "Words"], dict(amp=0.005, period=3.2))],
+})
+FX_CAT.setdefault("Collections & stickers", {}).update({
+    "halftone_collage": [(bob, ["Paper", "Fill", "Halftone"], dict(amp=0.006, period=3.0)), (twinkle, ["Doodles"], dict(share=0.5, period=2.0))],
+    "rhinestone_frame": [(pulses, ["Glints"], dict(share=0.5, period=1.8)), (bob, ["Gems"], dict(amp=0.004, period=3.2))],
+    "scrapbook_kit": [(bob, ["Tape", "Notes", "Clips", "Paper", "Doodles", "Photos"], dict(amp=0.005, period=3.4))],
+})
+FX_CAT.setdefault("Japanese New Year & seasons", {})["jp_sale"] = [(bob, ["Bag", "Sheep"], dict(amp=0.008, period=2.8)), (beat, ["Words"], dict(amount=0.03, period=1.6, together=True))]

@@ -727,3 +727,12 @@ STYLES["gems"] = "Rhinestones and gems (Y2K crystals)"
 GENERATORS["gems"] = _t2.gems
 STYLES["grunge_stars"] = "Grunge stars and starbursts"
 GENERATORS["grunge_stars"] = _t2.grunge_stars
+
+
+from . import trends3 as _t3  # noqa: E402
+STYLES["halftone_collage"] = "Halftone collage stickers"
+GENERATORS["halftone_collage"] = _t3.halftone_collage
+STYLES["rhinestone_frame"] = "Rhinestone frames"
+GENERATORS["rhinestone_frame"] = _t3.rhinestone_frame
+STYLES["scrapbook_kit"] = "Scrapbook elements kit"
+GENERATORS["scrapbook_kit"] = _t3.scrapbook_kit
