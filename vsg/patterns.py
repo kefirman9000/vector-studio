@@ -1357,3 +1357,8 @@ GENERATORS["wagara"] = _japan.wagara
 from . import trends2 as _t2  # noqa: E402
 STYLES["harlequin"] = "Harlequin and argyle diamonds"
 GENERATORS["harlequin"] = _t2.harlequin
+
+
+from . import trends4 as _t4  # noqa: E402
+STYLES["islamic_pattern"] = "Islamic geometric star pattern"
+GENERATORS["islamic_pattern"] = _t4.islamic_pattern

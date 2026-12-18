@@ -579,3 +579,8 @@ GENERATORS = {"banner": banner, "stickers": stickers, "tags": tags, "blackfriday
 from . import announce as _an   # noqa: E402  megaphones and speech bubbles
 STYLES.update(_an.STYLES)
 GENERATORS.update(_an.GENERATORS)
+
+
+from . import trends4 as _t4  # noqa: E402
+STYLES["speed_lines"] = "Manga speed lines (sale burst)"
+GENERATORS["speed_lines"] = _t4.speed_lines

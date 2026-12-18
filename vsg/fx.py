@@ -1078,3 +1078,12 @@ FX_CAT.setdefault("Collections & stickers", {}).update({
     "scrapbook_kit": [(bob, ["Tape", "Notes", "Clips", "Paper", "Doodles", "Photos"], dict(amp=0.005, period=3.4))],
 })
 FX_CAT.setdefault("Japanese New Year & seasons", {})["jp_sale"] = [(bob, ["Bag", "Sheep"], dict(amp=0.008, period=2.8)), (beat, ["Words"], dict(amount=0.03, period=1.6, together=True))]
+
+# Adobe Stock newest and featured
+FX_CAT.setdefault("World cultures", {}).update({
+    "ramadan_cards": [(bob, ["Lanterns"], dict(amp=0.006, period=3.4)), (glow, ["Moon"], dict(amount=0.25, period=4.0))],
+    "cny_modern": [(bob, ["Forms"], dict(amp=0.01, period=4.0)), (glow, ["Goat"], dict(amount=0.2, period=3.0))],
+})
+FX_CAT.setdefault("Modern abstract backgrounds", {})["pop_frame"] = [(twinkle, ["Sparkles"], dict(share=0.5, period=1.8)), (glow, ["Bands"], dict(amount=0.15, period=3.0))]
+FX_CAT.setdefault("Sale banners & tags", {})["speed_lines"] = [(beat, ["Burst", "Words"], dict(amount=0.04, period=1.2, together=True)), (wave, ["Lines"], dict(mode="x", bands=3, period=2.0, amount=0.4))]
+FX_CAT.setdefault("Badges, frames, dividers", {})["scallop_frames"] = [(bob, ["Frames", "Pattern", "Inner"], dict(amp=0.005, period=3.2))]

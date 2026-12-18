@@ -462,3 +462,8 @@ STYLES["number_2027"] = "2027 number designs set"
 GENERATORS["number_2027"] = _t3.number_2027
 STYLES["label_kit"] = "Heading labels and text frames kit"
 GENERATORS["label_kit"] = _t3.label_kit
+
+
+from . import trends4 as _t4  # noqa: E402
+STYLES["scallop_frames"] = "Retro scalloped frames"
+GENERATORS["scallop_frames"] = _t4.scallop_frames

@@ -15,6 +15,18 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.106.0
+From Adobe Stock's newest and featured pages.
+- **Ramadan and Eid card set** (World cultures): four card templates with Islamic geometric star patterns, an arch window,
+  crescent moon and lanterns, in teal, blue, green, pink or beige with gold. Ramadan starts around February 8, 2027.
+- **Islamic geometric star pattern** (Seamless patterns).
+- **Chinese New Year 2027 modern card** (World cultures): abstract geometric shapes with a line-art ram head.
+- **Pop wavy frames** (Modern abstract backgrounds): bright 16:9 backgrounds with a wavy white frame for text, a popular
+  look in Japanese stock.
+- **Manga speed lines** (Sale banners & tags): comic concentration lines, plain or with a SALE starburst.
+- **Retro scalloped frames** (Badges, frames, dividers): scalloped rectangles, ovals, arches and circles with dots,
+  diamonds or stripes.
+
 ## New in 1.105.0
 More from the Adobe Stock top sellers (Liliya, Ardea-studio, Honyojima, ka_lou, ugguggu, maruha, nyaramero, Corri Seizinger,
 creativestock).

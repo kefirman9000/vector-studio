@@ -310,3 +310,10 @@ STYLES["cny_elements"] = "Chinese New Year 2027 elements set"
 GENERATORS["cny_elements"] = _t3.cny_elements
 STYLES["sankranti"] = "Makar Sankranti / Pongal kite festival"
 GENERATORS["sankranti"] = _t3.sankranti
+
+
+from . import trends4 as _t4  # noqa: E402
+STYLES["ramadan_cards"] = "Ramadan and Eid cards (set of four)"
+GENERATORS["ramadan_cards"] = _t4.ramadan_cards
+STYLES["cny_modern"] = "Chinese New Year 2027 modern geometric card"
+GENERATORS["cny_modern"] = _t4.cny_modern

@@ -1193,3 +1193,8 @@ for _k, (_label, _fn) in _a7.MODERN.items():
 from . import trends2 as _t2  # noqa: E402
 STYLES["topo_lines"] = "Topographic contour lines"
 GENERATORS["topo_lines"] = _t2.topo_lines
+
+
+from . import trends4 as _t4  # noqa: E402
+STYLES["pop_frame"] = "Pop wavy frame (16:9, copy space)"
+GENERATORS["pop_frame"] = _t4.pop_frame
