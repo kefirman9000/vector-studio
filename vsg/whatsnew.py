@@ -1,0 +1,12 @@
+"""Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
+NEW = {
+    "1.101.0": [("Holidays (paper cut)", "pc_lunar"), ("Holidays (paper cut)", "pc_valentine"), ("Holidays (paper cut)", "pc_womens_day"),
+                ("Holidays (paper cut)", "pc_ramadan"), ("Finance & business", "oil_crisis"), ("Collections & stickers", "retro_elements"),
+                ("Emblems & certificates", "scene_letters")],
+    "1.100.0": [("Christmas", k) for k in ("xmas_baubles", "xmas_snow_border", "xmas_gold_glitter", "xmas_branch_frame", "xmas_forest",
+                                          "xmas_lights", "xmas_banner", "xmas_trees", "xmas_elements", "xmas_border")]
+               + [("Seamless patterns", "xmas_pattern")],
+    "1.99.0": [("Packaging labels", "symbol_set"), ("Infographic elements", "target_arrows"), ("Infographic elements", "step_boxes")],
+    "1.98.0": [("Infographic elements", k) for k in ("word_cloud", "funnel", "mix4p", "puzzle", "arrow_timeline")]
+              + [("Music", "music_notes_pack"), ("Sale banners & tags", "announce")],
+}

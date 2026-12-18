@@ -649,6 +649,7 @@ class App(SimpleMode, tk.Tk):
         ttk.Button(bar, text="◐", width=3, command=self._toggle_theme).pack(side="right", padx=6)
         ttk.Button(bar, text="❓ Help", command=self._help).pack(side="right")
         ttk.Button(bar, text="📋 Report for Claude", command=self._make_report).pack(side="right", padx=6)
+        ttk.Button(bar, text="🔍 Find a style", command=self._find_style).pack(side="right", padx=6)
         self.banner = self.s_banner = ttk.Label(bar, text="", style="Good.TLabel", cursor="hand2", font=("Segoe UI Semibold", 10))
         self.banner.pack(side="right", padx=14)
         self.banner.bind("<Button-1>", lambda e: self._check_updates())
@@ -672,7 +673,7 @@ class App(SimpleMode, tk.Tk):
             "✅ Review: click the ones to throw out (or tick \"Click the ones I want\" to start with none kept and click your keepers), double-click to inspect, then Export kept.\n\n"
             "🎛 Customize fine-tunes size, detail, colors and layout. 🌐 Sites & output picks the sites, folder and extra files.\n\n"
             "⬆ Upload sends finished batches to the sites. 📈 Results imports your sales. 🗂 Queue runs saved jobs.\n\n"
-            "Shortcuts: F5 re-roll · Ctrl+B variations · Ctrl+G generate · Ctrl+K add to queue"))
+            "Shortcuts: F5 re-roll · Ctrl+B variations · Ctrl+G generate · Ctrl+K add to queue · Ctrl+F find a style"))
 
     def _section(self, parent, text):
         ttk.Label(parent, text=text, style="Head.TLabel").pack(anchor="w", pady=(12, 4))
@@ -699,6 +700,10 @@ class App(SimpleMode, tk.Tk):
         self.cat_cb = cb = ttk.Combobox(f, textvariable=self.cat, values=list(batch.CATEGORIES), state="readonly")
         cb.pack(fill="x", pady=(4, 0))
         cb.bind("<<ComboboxSelected>>", lambda e: self._on_category())
+        fr = ttk.Frame(f)
+        fr.pack(fill="x", pady=(4, 0), before=cb)
+        ttk.Button(fr, text="🔍 Find a style…", command=self._find_style).pack(side="left")
+        ttk.Label(fr, text="search all styles with pictures (Ctrl+F)", style="Hint.TLabel").pack(side="left", padx=6)
         self.mixrow = mr = ttk.Frame(f)
         ttk.Button(mr, text="⚖ Choose the mix…", command=self._edit_cat_mix).pack(side="left")
         self.mix_lbl = ttk.Label(mr, text="", style="Hint.TLabel", wraplength=250)
@@ -2206,6 +2211,7 @@ class App(SimpleMode, tk.Tk):
         self.bind_all("<Control-b>", guard(self._variations))
         self.bind_all("<Control-g>", guard(self._start))
         self.bind_all("<Control-k>", guard(self._add_job))
+        self.bind_all("<Control-f>", lambda e: (self._find_style(), "break")[1])
 
     def _make_candidates(self):
         s = self.settings()
@@ -3060,7 +3066,38 @@ class App(SimpleMode, tk.Tk):
         else:
             subprocess.Popen(["xdg-open", path])
 
+    def _find_style(self):
+        """Search every style by name, with pictures; picking one opens it on the Batch page, ticked and previewed."""
+        from style_finder import StyleFinder
+        if getattr(self, "_finder", None) is not None and self._finder.winfo_exists():
+            self._finder.lift()
+            return
+        self._finder = StyleFinder(self, self._use_style)
+
+    def _use_style(self, cat, key):
+        try:
+            if self.random_cats.get():
+                self.random_cats.set(False)
+                self._what_mode()
+            self.cat.set(cat)
+            self._on_category()
+            for k, v in self.style_vars.items():
+                v.set(k == key)
+            if not self._styles_open:
+                self._toggle_styles()
+            self._go("Batch")
+            self._batch_summary()
+            self._preview()
+        except Exception as e:
+            messagebox.showinfo(APP_TITLE, f"Couldn't open that style: {e}")
+
     def _close(self):
+        try:
+            from style_finder import remember_seen
+            remember_seen(self.ui)                 # next time, "New lately" shows only styles added after today
+            jobs._save("ui.json", self.ui)
+        except Exception:
+            pass
         up = getattr(self, "up_panel", None)
         busy = (self.worker and self.worker.is_alive()) or bool(up and up.uploader_running()) or \
             bool(getattr(self, "_up_win_panel", None) and self._up_win_panel.uploader_running()) or \

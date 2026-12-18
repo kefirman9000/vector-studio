@@ -233,12 +233,64 @@ def reframe(doc, frame):
     return doc
 
 
+# Most moving styles draw the same picture at every moment and only move it afterwards (the fx recipes). Those are drawn
+# once per process and copied for each frame, instead of running the whole design again 600 times per video.
+_DRAWN = {}        # key -> pickled (doc, info, meta) for designs whose drawing doesn't depend on time
+_TIMED = {}        # key -> True when the drawing itself changes with time
+
+
+def _doc_sig(doc):
+    import hashlib
+    h = hashlib.md5()
+    h.update(repr((doc.width, doc.height, doc.background)).encode())
+    for name, shapes in doc.layers:
+        h.update(str(name).encode())
+        for sh in shapes:
+            h.update(repr((sh.fill, sh.stroke, round(sh.width or 0, 3), sh.path.cmds)).encode())
+    return h.digest()
+
+
+def _base_design(mod, style, seed, W, H, mood, season, params, act, secs):
+    """(doc, info, meta) before any movement, from the per-process cache when the drawing ignores time; else None."""
+    import pickle
+    from . import batch
+    key = (getattr(mod, "__name__", str(mod)), style, seed, W, H, mood, season, repr(params), act, secs)
+    if key in _TIMED:
+        return None
+    if key not in _DRAWN:
+        sigs, first = set(), None
+        for probe in (0.0, 0.37, 0.71):                          # draw at three moments: identical means time plays no part
+            tok = _T.set(probe)
+            try:
+                d = batch.make_one(mod, style, seed, W, H, mood, season, params)
+            finally:
+                _T.reset(tok)
+            sigs.add(_doc_sig(d[0]))
+            if first is None:
+                first = d
+            if len(sigs) > 1:
+                break
+        if len(sigs) > 1:
+            _TIMED[key] = True
+            return None
+        if len(_DRAWN) > 4:
+            _DRAWN.clear()
+        _DRAWN[key] = pickle.dumps(first, protocol=pickle.HIGHEST_PROTOCOL)
+    return pickle.loads(_DRAWN[key])
+
+
 def draw(mod, style, seed, W, H, mood, season, params, tt, act=None, secs=10.0, frame=None):
     """The design at loop time tt (None = the still picture). frame: a crop window, see reframe()."""
     from . import batch
     tok, tok2, tok3, tok4 = _T.set(tt), _SEED.set(seed), _ACT.set(act if act in ("calm", "lively") else None), _SECS.set(secs)
     try:
-        doc, info, meta = batch.make_one(mod, style, seed, W, H, mood, season, params)
+        base = None
+        if tt is not None:
+            try:
+                base = _base_design(mod, style, seed, W, H, mood, season, params, act, secs)
+            except Exception:
+                base = None
+        doc, info, meta = base if base is not None else batch.make_one(mod, style, seed, W, H, mood, season, params)
         if tt is not None:                                       # layer-based movement for styles with an fx recipe
             from . import fx
             fx.apply(style, doc, getattr(mod, "__name__", None))

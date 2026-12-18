@@ -15,6 +15,17 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.102.0
+- **Find a style** (🔍 in the top bar, on the Batch page, or Ctrl+F): type a few letters ("valentine", "oil", "map",
+  "icons") to search all 655 styles in every category, each with a small picture. Related words count too, so
+  "valentine" also finds heart and love designs. Click a picture and it opens on the Batch page, ticked and previewed.
+  Pictures are drawn in the background and kept, so each is drawn only once per version.
+- **✨ New lately:** a tick box in Find a style that shows the styles added in the last few updates, newest first, plus
+  any style this PC hasn't seen before.
+- **Faster videos:** most moving styles draw the same picture at every moment and only move it afterwards. They are now
+  drawn once per video instead of once per frame. A word cloud video drops from about 16 minutes of drawing to about
+  a minute, and every other moving style saves time too. Styles whose drawing really changes over time work as before.
+
 ## New in 1.101.0
 Ideas from GraphicRiver and Design Bundles best sellers and a top Adobe Stock seller's portfolio.
 - **Holidays (paper cut)**, a new category for the coming season, in a layered paper look (flat pieces with offset
