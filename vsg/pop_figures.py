@@ -573,6 +573,11 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
     sil = [_chaikin(r, 2) for r in outer + holes]
     fill = None if line_only else col
     doc.add("Figures", Shape(P._rings_path(sil), fill=fill, stroke=k.ink, width=2.6 * u, join="round"))
+    if fill == "#111111":                           # solid black figures: one clean cut-out shape, no inner lines
+        J["_anchors"] = dict(head_top=(hd[0], hd[1] - hr), ground=(x, gy))
+        J["_energy"] = ENERGY.get(pose, 0.7) if isinstance(pose, str) else 0.8
+        J["_hr"], J["_sil"] = hr, sil
+        return J
     # A limb that passes in front of the body keeps its own edge, drawn as a plain line just where it lies over
     # the body - the armpit line of an arm down at the side, both edges of an arm across the chest, the round end
     # of a hand on a hip. Nothing is drawn round the joint where the limb grows out of the body, so the shoulder
@@ -862,13 +867,24 @@ def duo(rng, W, H, pal=None):
     sp = k.u * rng.uniform(28, 30)
     a = _fig(doc, k, rng, mx - sp, gy, "lean_in", 1, col=k.fig[0], reach={"f": (mx - k.u * 1.5, gy - k.u * 99)})
     b = _fig(doc, k, rng, mx + sp, gy, "lean_in", -1, col=k.fig[1 % len(k.fig)], reach={"f": (mx + k.u * 1.5, gy - k.u * 99)})
-    my = min(a["f_hand"][1], b["f_hand"][1]) - k.u * 3
+    # a burst fanning up from where the hands meet, clear of both hands; drawn before the other marks so
+    # they keep out of its way
+    U_ = a["_u"]
+    top = min(a["f_hand"][1], b["f_hand"][1]) - AR * U_
+    cx_ = (a["f_hand"][0] + b["f_hand"][0]) / 2
+    items = [(_bbox(F["_sil"]), P._offset(F["_sil"], 2.0 * U_) or F["_sil"]) for F in (a, b)]
+    pts_all = []
+    for i in range(7):
+        ang = -math.pi / 2 + (i - 3) * 0.36
+        r0, r1 = 6 * k.u, 12 * k.u
+        seg = [(cx_ + math.cos(ang) * r0, top + math.sin(ang) * r0), (cx_ + math.cos(ang) * r1, top + math.sin(ang) * r1)]
+        if any(_inside_any(q, [(_bbox(it[1]), it[1]) for it in items]) for q in _samples(seg)):
+            continue
+        pts_all += _samples(seg)
+        doc.add("Marks", Shape(polygon(seg, closed=False), stroke=(getattr(k, "mark", None) or ("#111111" if luminance(k.bg) > 0.3 else "#FFFFFF")),
+                               width=k.u * 1.6, cap="round"))
+    doc.__dict__.setdefault("_mark_pts", []).extend(pts_all)
     _marks(doc, k, rng, [a, b], density=0.4)
-    for i in range(7):                               # a burst where the hands meet
-        ang = -math.pi / 2 + (i - 3) * 0.42
-        r0, r1 = 7 * k.u, 13 * k.u
-        doc.add("Marks", Shape(polygon([(mx + math.cos(ang) * r0, my + math.sin(ang) * r0), (mx + math.cos(ang) * r1, my + math.sin(ang) * r1)],
-                                       closed=False), stroke=(getattr(k, "mark", None) or ("#111111" if luminance(k.bg) > 0.3 else "#FFFFFF")), width=k.u * 1.6, cap="round"))
     _finish(doc, k, rng)
     return doc, _info("duo", k.cols, k.bg)
 
@@ -1260,18 +1276,18 @@ def chain(rng, W, H, pal=None):
     doc, k = _new(rng, W, H)
     gy = H * 0.9
     n = rng.choice([3, 4, 5])
-    sc = min(0.9, W * 0.82 / n / (k.u * 50))
+    sc = min(0.9, W * 0.84 / n / (k.u * 60))
     U = k.u * sc
-    step = 47 * U
+    step = 58 * U                                         # far enough apart that no one overlaps a neighbour
     x0 = W / 2 - step * (n - 1) / 2
     probe = _joints("lean_in", 0, gy, U, 1)
-    hy = probe["shoulder"][1] + 14 * U                    # hands meet a little below the shoulders
+    hy = probe["shoulder"][1] + 21 * U                    # low enough that the joined arms hang nearly straight                    # hands meet a little below the shoulders
     figs = []
     for i in range(n):
         x = x0 + i * step
         reach = {}
         d = 1 if i % 2 == 0 else -1
-        left, right = (x - step / 2, hy), (x + step / 2, hy)
+        left, right = (x - step / 2 + AR * U * 0.35, hy), (x + step / 2 - AR * U * 0.35, hy)   # hands clasp in the middle
         # "f" is the arm on the side the figure faces
         if i > 0:
             reach["f" if d == -1 else "b"] = left
