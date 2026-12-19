@@ -1,5 +1,7 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.121.0": [("People & concept scenes", k) for k in ("dashboard", "shopping", "remote_work", "presentation", "teamwork",
+                                                       "success", "support", "search", "coding", "social")],
     "1.119.0": [("Flags of the world", "national_day")],
     "1.114.0": [("Flags of the world", k) for k in ("pride_flag", "pride_flags_set", "racing_flags", "pirate_flag", "state_flag",
                                                   "state_map", "state_flags_set")],

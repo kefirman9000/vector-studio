@@ -1,0 +1,1030 @@
+"""Flat cartoon people (the Storyset / Freepik concept illustration look), drawn from a real skeleton.
+
+A person is posed by joint angles (shoulders, elbows, hips, knees, torso lean, head tilt), so any pose works, and drawn
+in flat colours: rounded limbs, a torso with clothing, hands, shoes, a head with hair and an optional simple face.
+
+Angles are in degrees in the picture plane: 0 points straight down, 90 points forward (the way the person faces),
+180 points up, negative points backward. Elbows bend forward (positive), knees bend backward (positive = bent).
+
+person(doc, x, ground, height, pose, look, facing) draws one; POSES holds the named poses, random_pose() makes new
+ones within joint limits, and check() tells whether a drawn pose is sound (used by the stress test)."""
+import math
+
+from .core import Shape, Path, subpaths, polygon, circle, ellipse, rounded_rect, rect, smooth_closed, smooth_open, mix, luminance
+
+# body proportions in units of 1/100 of standing height
+HEAD_R = 5.3
+NECK = 2.8
+TORSO = 29.5          # shoulder line to hip line
+SHOULDER_W = 8.6      # half width
+HIP_W = 6.2
+UPPER_ARM = 16.5
+FOREARM = 15.0
+HAND = 3.2
+THIGH = 25.0
+SHIN = 24.0
+FOOT = 6.8
+
+# body types: multipliers on head, torso, arm and leg lengths and on width (build)
+ARCHETYPES = {
+    "standard": dict(head=1.0, torso=1.0, arm=1.0, leg=1.0, build=1.0),
+    "tall":     dict(head=0.95, torso=1.05, arm=1.05, leg=1.09, build=0.95),
+    "petite":   dict(head=1.04, torso=0.95, arm=0.95, leg=0.93, build=0.92),
+    "stocky":   dict(head=1.0, torso=1.0, arm=0.98, leg=0.95, build=1.22),
+    "athletic": dict(head=0.97, torso=1.04, arm=1.03, leg=1.03, build=1.1),
+    # the "corporate Memphis" look: tiny head, long limbs, big hands and feet (used for a whole scene, not mixed in)
+    "memphis":  dict(head=0.74, torso=1.0, arm=1.16, leg=1.18, build=1.12, hands=1.35, feet=1.45),
+}
+BODY_TYPES = ["standard", "tall", "petite", "stocky", "athletic"]      # the ones mixed in a crowd
+
+
+def dims_for(arch="standard"):
+    """Bone lengths and widths for a body type (in 1/100 of the standard height)."""
+    a = ARCHETYPES.get(arch, ARCHETYPES["standard"])
+    return dict(head_r=HEAD_R * a["head"], neck=NECK * a["torso"], torso=TORSO * a["torso"], shoulder_w=SHOULDER_W * a["build"],
+                hip_w=HIP_W * a["build"], upper_arm=UPPER_ARM * a["arm"], forearm=FOREARM * a["arm"], hand=HAND * a.get("hands", 1.0),
+                thigh=THIGH * a["leg"], shin=SHIN * a["leg"], foot=FOOT * a.get("feet", 1.0), build=a["build"],
+                hands=a.get("hands", 1.0), feet=a.get("feet", 1.0))
+
+
+# joint limits used by random_pose
+LIMITS = {"lean": (-12, 25), "tilt": (-20, 20), "shoulder": (-60, 200), "elbow": (0, 150), "hip": (-40, 110), "knee": (0, 140)}
+
+# name: (lean, tilt, back arm (shoulder, elbow), front arm, back leg (hip, knee), front leg, extras)
+POSES = {
+    "stand":        (0, 0, (-8, 10), (8, 12), (-3, 0), (4, 0), {}),
+    "relaxed":      (2, 5, (-5, 25), (12, 35), (-6, 4), (8, 8), {}),
+    "walk":         (4, 0, (25, 20), (-25, 15), (-22, 12), (22, 6), {}),
+    "run":          (14, -5, (55, 95), (-45, 70), (-35, 75), (50, 40), {"air": 6}),
+    "wave":         (0, 6, (-8, 12), (150, 40), (-3, 0), (5, 0), {}),
+    "point_up":     (0, -10, (-6, 10), (165, 5), (-4, 0), (6, 4), {}),
+    "point":        (-2, 0, (-8, 12), (92, 0), (-6, 0), (8, 4), {}),
+    "present":      (-4, 6, (-10, 15), (70, 15), (-8, 0), (10, 4), {}),
+    "phone_call":   (0, 10, (-8, 12), (40, 145), (-3, 0), (5, 4), {"hold": "phone_ear"}),
+    "phone_look":   (6, 18, (-6, 14), (25, 120), (-3, 0), (5, 4), {"hold": "phone"}),
+    "tablet":       (4, 15, (20, 95), (30, 100), (-4, 0), (6, 4), {"hold": "tablet"}),
+    "think":        (0, 12, (15, 110), (35, 150), (-3, 0), (6, 6), {}),
+    "celebrate":    (-6, -12, (160, 30), (165, 25), (-8, 0), (10, 6), {}),
+    "jump":         (-4, -10, (150, 40), (170, 30), (15, 110), (55, 115), {"air": 16}),
+    "shrug":        (0, 8, (40, 120), (45, 120), (-4, 0), (6, 0), {}),
+    "carry":        (6, 4, (55, 50), (62, 55), (-10, 6), (12, 8), {"hold": "box"}),
+    "reach":        (-8, -15, (-6, 15), (175, 0), (-2, 0), (4, 0), {"tiptoe": True}),
+    "hands_hips":   (0, 0, (-35, 120), (35, 120), (-6, 0), (8, 0), {}),
+    "sit":          (6, 4, (20, 60), (40, 70), (90, 90), (92, 92), {"sit": True}),
+    "sit_type":     (12, 12, (55, 60), (62, 55), (88, 92), (92, 88), {"sit": True}),
+    "sit_relax":    (-10, -4, (-20, 20), (25, 50), (80, 70), (95, 95), {"sit": True}),
+    "sit_laptop":   (8, 18, (45, 80), (52, 75), (90, 90), (90, 95), {"sit": True, "hold": "laptop_lap"}),
+    "kneel":        (2, 6, (-6, 20), (60, 70), (-10, 95), (85, 95), {"kneel": True}),
+    "thumbs_up":    (0, 6, (-8, 12), (40, 120), (-4, 0), (6, 4), {"hold": "thumb"}),
+    "coffee":       (2, 6, (-8, 14), (40, 125), (-4, 0), (6, 4), {"hold": "cup"}),
+    "read":         (8, 18, (35, 85), (42, 88), (-3, 0), (5, 2), {"hold": "book"}),
+}
+
+
+def _pt(o, ang, length, d):
+    """The point length away from o in direction ang (picture-plane degrees, see above)."""
+    a = math.radians(ang)
+    return (o[0] + d * math.sin(a) * length, o[1] + math.cos(a) * length)
+
+
+def _ik(s0, target, l1, l2, elbow_down=True):
+    """Two-bone reach from s0 towards target: (elbow, end). Out of reach: the arm points straight at it."""
+    dx, dy = target[0] - s0[0], target[1] - s0[1]
+    dist = math.hypot(dx, dy) or 1e-6
+    r = min(max(dist, abs(l1 - l2) + 1e-3), (l1 + l2) * 0.999)
+    base = math.atan2(dy, dx)
+    off = math.acos(max(-1.0, min(1.0, (l1 * l1 + r * r - l2 * l2) / (2 * l1 * r))))
+    sols = [(s0[0] + math.cos(base + sg * off) * l1, s0[1] + math.sin(base + sg * off) * l1) for sg in (1, -1)]
+    e = max(sols, key=lambda q: q[1]) if elbow_down else min(sols, key=lambda q: q[1])   # elbows hang down
+    end = (s0[0] + dx / dist * r, s0[1] + dy / dist * r)
+    if dist <= (l1 + l2) * 0.999:
+        end = target
+    return e, end
+
+
+def skeleton(pose, x, ground, h, d=1, arch="standard", reach=None):
+    """Joint positions for a pose, in canvas units, the lowest foot on the ground.
+    arch: a body type from ARCHETYPES. reach: {"f": (x, y), "b": (x, y)} canvas points the hands should touch
+    (a laptop key, a chart, a phone): those arms are solved to reach them instead of using the pose angles."""
+    lean, tilt, bk_arm, fr_arm, bk_leg, fr_leg, ex = pose
+    Dm = dims_for(arch)
+    u = h / 100.0
+    J = {"hip": (0.0, 0.0)}
+    for side, (hp, knee), sgn in (("b", bk_leg, -1), ("f", fr_leg, 1)):
+        h0 = (sgn * d * Dm["hip_w"] * 0.42, 1.0)
+        k = _pt(h0, hp, Dm["thigh"], d)
+        an = _pt(k, hp - knee, Dm["shin"], d)
+        J[side + "_hp"], J[side + "_kn"], J[side + "_an"] = h0, k, an
+    # feet: an ankle with limits. relax = the foot square to the shin; it can tip up (dorsiflex) about 25 degrees and
+    # point down about 50. A foot on the floor stays flat as long as the ankle allows, then the heel lifts and it
+    # rolls onto the toes; a foot in the air relaxes into a slight point.
+    floor = max(J["b_an"][1], J["f_an"][1]) + 2.2
+    if ex.get("kneel"):
+        floor = max(J["b_kn"][1] + 3.0, J["f_an"][1] + 2.2)
+    for side, (hp, knee) in (("b", bk_leg), ("f", fr_leg)):
+        an = J[side + "_an"]
+        relax = (hp - knee) + 90
+        lo, hi = relax - 50, relax + 25
+        if ex.get("kneel") and side == "b":
+            ang = 12                                    # toes tucked under, on the floor
+        elif ex.get("tiptoe"):
+            ang = max(lo, min(hi, 55))                  # up on the toes
+        elif floor - an[1] < 3.0 or ex.get("sit"):
+            ang = max(lo, min(hi, 90))                  # flat on the floor if the ankle allows
+        else:
+            ang = relax - 18                            # in the air: a relaxed point
+        J[side + "_ang"] = (ang, 0.0)
+        J[side + "_toe"] = _pt(an, ang, Dm["foot"], d)
+    # the lowest point goes on the ground line: an ankle (sole under it), a toe (on the toes), or the knee when kneeling
+    lowest = max(J["b_an"][1] + 2.2, J["f_an"][1] + 2.2, J["b_toe"][1] + 1.3, J["f_toe"][1] + 1.3)
+    if ex.get("kneel"):
+        lowest = max(J["b_kn"][1] + 3.0, J["f_an"][1] + 2.2, J["f_toe"][1] + 1.3)
+    lift = ex.get("air", 0)
+    to_local = lambda q: ((q[0] - x) / u, (q[1] - ground) / u + lowest + lift)
+    a = math.radians(lean)
+    sh = (d * math.sin(a) * Dm["torso"], -math.cos(a) * Dm["torso"])
+    J["shoulder"] = sh
+    J["neck"] = (sh[0] + d * math.sin(a) * Dm["neck"], sh[1] - math.cos(a) * Dm["neck"])
+    ht = math.radians(lean + tilt)
+    J["head"] = (J["neck"][0] + d * math.sin(ht) * Dm["head_r"], J["neck"][1] - math.cos(ht) * Dm["head_r"])
+    perp = (d * math.cos(a), math.sin(a))            # across the shoulders, towards the front side (mirrors with d)
+    reach = reach or {}
+    for side, (shoulder, elbow), sgn in (("b", bk_arm, -1), ("f", fr_arm, 1)):
+        s0 = (sh[0] + sgn * perp[0] * Dm["shoulder_w"] * 0.62, sh[1] + 3.4 + sgn * perp[1] * Dm["shoulder_w"] * 0.62)
+        if side in reach:                            # the hand (not the wrist) lands on the target
+            hl = Dm["hand"] * 0.7
+            e, end = _ik(s0, to_local(reach[side]), Dm["upper_arm"], Dm["forearm"] + hl)
+            fx, fy = _dir(e, end)
+            w = (e[0] + fx * Dm["forearm"], e[1] + fy * Dm["forearm"])
+            J[side + "_sh"], J[side + "_el"], J[side + "_wr"], J[side + "_hand"] = s0, e, w, end
+        else:
+            for _ in range(10):
+                e = _pt(s0, shoulder, Dm["upper_arm"], d)
+                w = _pt(e, shoulder + elbow, Dm["forearm"], d)
+                hd = _pt(w, shoulder + elbow, Dm["hand"] * 0.7, d)
+                # a hanging back hand that would sit half-hidden on the hip swings a little further back, so it shows
+                # cleanly behind the body instead of as a sliver on the trousers
+                if side != "b" or ex.get("sit") or ex.get("kneel") or not (-6 < hd[1] < Dm["thigh"] * 0.75) \
+                        or abs(hd[0]) > Dm["hip_w"] * 1.55 or shoulder < -40:
+                    break
+                shoulder -= 4
+            J[side + "_sh"], J[side + "_el"], J[side + "_wr"] = s0, e, w
+            J[side + "_hand"] = hd
+    out = {}
+    for k_, (px, py) in J.items():
+        if k_.endswith("_ang"):
+            continue
+        out[k_] = (x + px * u, ground + (py - lowest - lift) * u)
+    out["_u"] = u
+    out["_d"] = d
+    out["_dims"] = Dm
+    return out
+
+
+SKINS = ["#F6D2B5", "#EBB892", "#D49A6A", "#B8784A", "#8C5A36", "#6B4226", "#4E3020"]
+HAIRS = ["#1E1A1C", "#2E2421", "#4A3022", "#6E4630", "#A0632F", "#C9A26B", "#E3C48D", "#8E8E93", "#B0412E", "#3B2B4F"]
+HAIR_STYLES = ["short", "short", "crop", "long", "long", "bob", "bun", "ponytail", "curly", "afro", "bald", "side", "wavy", "fringe"]
+TOPS = ["shirt", "tee", "jacket", "cardigan", "sweater", "dress", "hoodie"]
+
+
+def random_look(rng, cols, style="line", ink=None):
+    """A random but coherent outfit. style "line": black outlines with white, black and one accent colour (the
+    Vectorjuice / Visual Generation look). style "color": outlines with flat colours and skin tones (the Storyset look).
+    cols: the scene's colours (the first is the accent)."""
+    import random as _r
+    rng = rng or _r.Random(0)
+    top = rng.choice(["shirt", "tee", "tee", "jacket", "cardigan", "sweater", "hoodie", "dress"])
+    hs = rng.choice(HAIR_STYLES)
+    if style == "line":
+        ink = ink or "#141414"
+        W_, A = "#FFFFFF", cols[0]
+        tint = mix(A, "#FFFFFF", 0.82)
+        c_top = rng.choice([W_, W_, A, A, ink])
+        c_bot = rng.choice([ink, ink, W_, A] if c_top != ink else [W_, A])
+        if c_bot == c_top:
+            c_bot = ink if c_top != ink else W_
+        return dict(style="line", ink=ink, skin=W_, hair=ink, hair_style=hs, top=top, c_top=c_top,
+                    c_inner=W_ if c_top != W_ else rng.choice([A, ink]), c_bottom=c_bot,
+                    bottom=rng.choice(["pants", "pants", "pants", "shorts", "skirt"]) if top != "dress" else "none",
+                    shoes=rng.choice([W_, W_, ink]), sleeves=rng.choice(["long", "long", "short"]) if top in ("shirt", "tee", "dress") else "long",
+                    face="none", hold=ink, screen=tint, back=lambda c: c,
+                **dict(_extras(rng, hs, [A, ink]), hat_col=rng.choice([A, ink, W_]), bag_col=rng.choice([A, ink, W_])))
+    if style == "mono":                               # every colour a tone of one hue (the duotone / brand-colour look)
+        A = cols[0]
+        tone = lambda t: mix(A, "#FFFFFF", t) if t >= 0 else mix(A, "#000000", -t)
+        ink = ink or tone(-0.72)
+        c_top = rng.choice([tone(0), tone(0.35), tone(-0.35), "#FFFFFF"])
+        opts = [t for t in (tone(-0.5), tone(-0.2), tone(0), tone(0.55), "#FFFFFF") if t != c_top]
+        c_bot = rng.choice(opts)
+        return dict(style="mono", ink=ink, skin=tone(0.84), hair=rng.choice([tone(-0.6), tone(-0.3), ink]), hair_style=hs, top=top,
+                    c_top=c_top, c_inner=rng.choice([t for t in ("#FFFFFF", tone(0.7), tone(-0.4)) if t != c_top]), c_bottom=c_bot,
+                    bottom=rng.choice(["pants", "pants", "pants", "shorts", "skirt"]) if top != "dress" else "none",
+                    shoes=rng.choice(["#FFFFFF", ink, tone(-0.3)]),
+                    sleeves=rng.choice(["long", "long", "short"]) if top in ("shirt", "tee", "dress") else "long",
+                    face="none", hold=ink, screen=tone(0.75), back=lambda c: mix(c, "#000000", 0.1),
+                    **dict(_extras(rng, hs, [tone(0), tone(-0.4), tone(0.5)])))
+    ink = ink or STYLES_PEOPLE["color"]["ink"]
+    c_top = rng.choice(cols)
+    return dict(style="color", ink=ink, skin=rng.choice(SKINS), hair=rng.choice(HAIRS), hair_style=hs, top=top, c_top=c_top,
+                c_inner=rng.choice(["#FFFFFF", mix(c_top, "#FFFFFF", 0.65), rng.choice(cols)]),
+                c_bottom=rng.choice(["#2F3A56", "#3D4A6B", "#5B4636", "#FFFFFF", mix(rng.choice(cols), ink, 0.35)]),
+                bottom=rng.choice(["pants", "pants", "pants", "shorts", "skirt"]) if top != "dress" else "none",
+                shoes=rng.choice(["#FFFFFF", "#FFFFFF", ink, mix(c_top, ink, 0.3)]),
+                sleeves=rng.choice(["long", "long", "short"]) if top in ("shirt", "tee", "dress") else "long",
+                face="none",
+                hold=ink, screen=mix(cols[0], "#FFFFFF", 0.7), back=lambda c: mix(c, "#000000", 0.12), **_extras(rng, hs, cols))
+
+
+def _extras(rng, hs, cols=None):
+    """Body type, shoes, bags, patterns and hats, plus the (switched off) face details."""
+    beardy = hs in ("short", "crop", "side", "bald", "curly", "afro")
+    cols = cols or ["#4F6BED"]
+    hat_ok = hs not in ("afro", "bun", "curly")
+    return dict(arch=rng.choices(BODY_TYPES, weights=[0.48, 0.14, 0.14, 0.1, 0.14])[0],
+                shoe_kind=rng.choice(["sneakers", "sneakers", "sneakers", "boots", "loafers"]),
+                bag=rng.choices(["none", "backpack", "tote"], weights=[0.72, 0.16, 0.12])[0],
+                pattern=rng.choices(["none", "stripes", "dots", "check"], weights=[0.76, 0.1, 0.07, 0.07])[0], hat=rng.choices(["none", "cap", "beanie", "headphones"], weights=[0.8, 0.07, 0.07, 0.06])[0]
+                if hat_ok else rng.choice(["none"] * 9 + ["headphones"]), hat_col=rng.choice(cols),
+                bag_col=rng.choice(cols), eyes=rng.choice(["dot", "dot", "dot", "happy"]), mouth=rng.choice(["smile", "smile", "open", "small"]),
+                glasses=rng.random() < 0.18, beard=beardy and rng.random() < 0.22, blush=rng.random() < 0.5)
+
+
+def _circle_pts(cx, cy, r, n=28):
+    return [(cx + r * math.cos(math.tau * k / n), cy + r * math.sin(math.tau * k / n)) for k in range(n)]
+
+
+def _tube_pts(p0, p1, w0, w1):
+    """A tapered segment: the quad between the two end circles (the circles are added separately)."""
+    dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+    L = math.hypot(dx, dy) or 1e-6
+    nx, ny = -dy / L, dx / L
+    return [(p0[0] + nx * w0 / 2, p0[1] + ny * w0 / 2), (p1[0] + nx * w1 / 2, p1[1] + ny * w1 / 2),
+            (p1[0] - nx * w1 / 2, p1[1] - ny * w1 / 2), (p0[0] - nx * w0 / 2, p0[1] - ny * w0 / 2)]
+
+
+def _union(rings):
+    """One clean outline from overlapping rings (so a bent elbow or knee is a single rounded shape)."""
+    import pyclipper as pc
+    SC = 1000.0
+    p = pc.Pyclipper()
+    for r in rings:
+        if len(r) >= 3:
+            ri = [(int(x * SC), int(y * SC)) for x, y in r]
+            if pc.Orientation(ri) is False:
+                ri = ri[::-1]
+            try:
+                p.AddPath(ri, pc.PT_SUBJECT, True)
+            except pc.ClipperException:
+                pass
+    try:
+        res = p.Execute(pc.CT_UNION, pc.PFT_NONZERO, pc.PFT_NONZERO)
+    except pc.ClipperException:
+        res = []
+    path = Path()
+    for poly in res:
+        if len(poly) < 3:
+            continue
+        path.M(poly[0][0] / SC, poly[0][1] / SC)
+        for x, y in poly[1:]:
+            path.L(x / SC, y / SC)
+        path.Z()
+    return path
+
+
+def limb_shape(pts, widths):
+    """A smooth limb through joints with the given widths at each joint: tapered segments joined by round joints."""
+    rings = []
+    for (a, b), (w0, w1) in zip(zip(pts, pts[1:]), zip(widths, widths[1:])):
+        rings.append(_tube_pts(a, b, w0, w1))
+    for p_, w_ in zip(pts, widths):
+        rings.append(_circle_pts(p_[0], p_[1], w_ / 2))
+    return _union(rings)
+
+
+def _dir(a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L = math.hypot(dx, dy) or 1e-6
+    return dx / L, dy / L
+
+
+def hand_shape(w, toward, u, d, size=1.0):
+    """A hand at the wrist w pointing along `toward` (a unit vector): palm and fingers as one rounded block with the
+    thumb on the side facing the viewer. Returns (outline, finger lines)."""
+    fx, fy = toward
+    nx, ny = -fy * d, fx * d
+    k = u * size
+    P = lambda a, b: (w[0] + fx * a * k + nx * b * k, w[1] + fy * a * k + ny * b * k)
+    rings = [_tube_pts(P(0.2, 0), P(2.6, 0), 2.8 * k, 3.3 * k), _circle_pts(*P(0.2, 0), 1.4 * k, 16),        # palm
+             _tube_pts(P(2.6, 0), P(4.5, 0.1), 3.3 * k, 2.7 * k), _circle_pts(*P(4.5, 0.1), 1.35 * k, 18),     # fingers, rounded
+             _circle_pts(*P(2.6, 0), 1.65 * k, 16),
+             _tube_pts(P(1.0, -0.9), P(2.4, -1.75), 1.2 * k, 1.0 * k), _circle_pts(*P(2.4, -1.75), 0.5 * k, 12)]   # short thumb
+    lines = [[P(3.9, 0.55), P(5.4, 0.62)], [P(3.9, -0.45), P(5.3, -0.42)]]
+    return _union(rings), lines
+
+
+def shoe_shape(an, toe, u, kind="sneakers", knee=None):
+    """A shoe from the ankle to the toe. Returns (outline, sole band rings or None). The sole faces away from the knee."""
+    ux, uy = _dir(an, toe)
+    nx, ny = -uy, ux
+    if knee is not None:                             # the sole faces away from the knee
+        if nx * (knee[0] - an[0]) + ny * (knee[1] - an[1]) > 0:
+            nx, ny = -nx, -ny
+    elif ny < 0:
+        nx, ny = -nx, -ny
+    Q = lambda a, b: (an[0] + ux * a * u + nx * b * u, an[1] + uy * a * u + ny * b * u)    # a: along the foot, b: towards the sole
+    L_ = math.hypot(toe[0] - an[0], toe[1] - an[1]) / u
+    if kind == "loafers":                            # low and slim
+        pts = [Q(-2.2, -1.6), Q(1.0, -1.5), Q(L_ - 0.4, -1.0), Q(L_ + 1.4, 0.4), Q(L_ + 0.6, 1.5), Q(-2.0, 1.5)]
+        return smooth_closed(pts), None
+    # sneaker / boot foot: collar round the ankle, a tongue rise, a rounded toe cap
+    pts = [Q(-2.4, -2.6), Q(-0.6, -3.2), Q(1.6, -2.4), Q(L_ - 0.8, -1.4), Q(L_ + 1.5, -0.2), Q(L_ + 1.2, 1.6),
+           Q(-2.6, 1.7), Q(-2.9, -0.4)]
+    sole = [Q(-4, 0.55), Q(L_ + 3, 0.55), Q(L_ + 3, 4), Q(-4, 4)]
+    return smooth_closed(pts), sole
+
+
+STYLES_PEOPLE = {"line": dict(lw=0.5, ink="#141414", outline="ink"), "color": dict(lw=0.55, ink="#2A1E36", outline="clean"),
+                 "mono": dict(lw=0.55, ink="#1C1B22", outline="clean")}
+
+
+def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold_col=None, screen_col=None, reach=None, shadow=None):
+    """Draw one person in the outlined style. pose: a POSES name or a pose tuple. look: from random_look.
+    d: 1 faces right, -1 left. reach: {"f"/"b": (x, y)} points the hands should touch.
+    Returns the skeleton (joint positions) with J["_anchors"] (head_top, collar, seat, f_grip, b_grip, ground)
+    so scenes can put things in the hands, chairs under the seat and so on."""
+    P = POSES[pose] if isinstance(pose, str) else pose
+    ex = P[6]
+    L = look or random_look(None, ["#4F6BED"])
+    st = STYLES_PEOPLE[L.get("style", "line")]
+    J = skeleton(P, x, ground, h, d, L.get("arch", "standard"), reach)
+    u = J["_u"]
+    Dm = J["_dims"]
+    bw = Dm["build"]
+    lw, ink = st["lw"] * u, L.get("ink", st["ink"])
+    olw = lw * 1.25                                   # silhouettes get a slightly heavier line than inner details
+    skin, hair, hs = L["skin"], L["hair"], L["hair_style"]
+    top, c_top, c_in = L["top"], L["c_top"], L["c_inner"]
+    c_bot, bottom, shoes = L["c_bottom"], L["bottom"], L["shoes"]
+    sleeves = L["sleeves"]
+    back = L.get("back", lambda c: c)                 # far-side colour (a little darker in the colour style)
+    hold_col = hold_col or L.get("hold", ink)
+    screen_col = screen_col or L.get("screen", "#FFFFFF")
+    out = []
+    part_ids = set()
+    edge_of = {}
+    flat_ids = set()                                  # parts that take cast shadows but no crescent (the face)
+
+    def add(path, fill, stroke=True, w=None, edge=None, crescent=True):
+        """edge: None (no inner edge), [] (a thin toned edge all round) or [(x, y, r), ...] circles to leave the edge
+        out (where a limb joins the body, so no line rings the shoulder or the hip)."""
+        sh_ = Shape(path, fill=fill, stroke=ink if stroke else None, width=(w or olw) if stroke else 0, join="round", cap="round")
+        if fill and stroke:                            # a body or clothing part (cel shaded in the clean look)
+            part_ids.add(id(sh_))
+            if edge is not None:
+                edge_of[id(sh_)] = edge
+            if not crescent:
+                flat_ids.add(id(sh_))
+        out.append(sh_)
+
+    def line(pts, w=None, col=None):
+        out.append(Shape(smooth_open(pts) if len(pts) > 2 else polygon(pts, closed=False), stroke=col or ink, width=w or lw, cap="round", join="round"))
+
+    sit = ex.get("sit")
+    hx, hy = J["head"]
+    R = Dm["head_r"] * u
+    shoe_kind = L.get("shoe_kind", "sneakers")
+
+    if shadow:                                        # a soft oval on the floor under the feet
+        fx_ = [J["b_an"][0], J["f_an"][0], J["b_toe"][0], J["f_toe"][0]]
+        cxs, wsh = (min(fx_) + max(fx_)) / 2, (max(fx_) - min(fx_)) / 2 + 9 * u
+        out.append(Shape(ellipse(cxs, ground - 0.4 * u, wsh, 2.6 * u), fill=shadow))
+    # --- back leg, back shoe
+    hp = J["hip"]
+    lean = math.radians(P[0])
+    px, py = d * math.cos(lean), math.sin(lean)
+    hw = Dm["hip_w"] * u * 1.2
+    waist = None
+    if not sit and bottom in ("pants", "shorts"):     # the seat of the trousers, merged into the front leg's outline
+        waist = [(hp[0] - px * hw, hp[1] - py * hw - 4 * u), (hp[0] + px * hw, hp[1] + py * hw - 4 * u),
+                 (hp[0] + px * hw * 0.98, hp[1] + py * hw + 2.5 * u), (hp[0], hp[1] + 6 * u), (hp[0] - px * hw * 0.98, hp[1] - py * hw + 2.5 * u)]
+
+    def rings(pts, widths, hem=False):
+        out_ = [_tube_pts(a, b, w0, w1) for (a, b), (w0, w1) in zip(zip(pts, pts[1:]), zip(widths, widths[1:]))]
+        caps = list(zip(pts, widths))[:-1] if hem else list(zip(pts, widths))
+        return out_ + [_circle_pts(p_[0], p_[1], w_ / 2) for p_, w_ in caps]
+
+    def leg(side, colr):
+        hp_, kn, an = J[side + "_hp"], J[side + "_kn"], J[side + "_an"]
+        hem = _lerp(kn, an, 0.9)                         # trousers stop just above the ankle; the shoe covers the rest
+        extra = [waist] if (side == "f" and waist) else []
+        hip_skip = [(hp_[0], hp_[1], 6.5 * u * bw), (hp[0], hp[1] - 1 * u, 7.5 * u * bw)]
+        if bottom == "pants":
+            add(_union(rings([hp_, kn, hem], [9.8 * u * bw, 8.0 * u * bw, 7.6 * u * bw], hem=True) + extra), colr, edge=hip_skip)
+        elif bottom == "shorts":
+            add(_union(rings([hp_, kn, an], [6.6 * u * bw, 5.0 * u * bw, 3.9 * u], hem=True)), skin if side == "f" else back(skin), edge=hip_skip)
+            add(_union(rings([hp_, _lerp(hp_, kn, 0.5)], [9.8 * u * bw, 8.6 * u * bw], hem=True) + extra), colr, edge=hip_skip)
+        else:
+            add(_union(rings([hp_, kn, an], [6.6 * u * bw, 5.0 * u * bw, 3.9 * u], hem=True)), skin if side == "f" else back(skin), edge=hip_skip)
+        if shoe_kind == "boots":                     # a short shaft up the shin
+            add(limb_shape([an, _lerp(an, kn, 0.3)], [6.2 * u, 6.0 * u]), shoes if side == "f" else back(shoes), edge=[])
+        su = u * (1.28 if shoe_kind != "loafers" else 1.12) * (1 + (Dm["feet"] - 1) * 0.6)
+        sh_, sole = shoe_shape(an, J[side + "_toe"], su, shoe_kind, knee=kn)
+        sc = shoes if side == "f" else back(shoes)
+        add(sh_, sc, edge=[])
+        if sole:                                      # the sole band: white, or light grey under a white shoe
+            band = _clip(_rings_of(sh_), [sole], "and")
+            if band:
+                add(_rings_path(band), "#FFFFFF" if luminance(sc) < 0.85 else "#D9DCE4", edge=[])
+
+    leg("b", back(c_bot))
+    # --- back arm
+    def arm(side, colr, skc):
+        s0, e, w = J[side + "_sh"], J[side + "_el"], J[side + "_wr"]
+        tw = _dir(e, w)
+        if ex.get("hold") == "thumb" and side == "f":
+            pass
+        if sleeves == "short":
+            sk_ = [(s0[0], s0[1], 5.2 * u * bw)]
+            add(limb_shape([s0, e, w], [5.2 * u, 4.2 * u, 3.6 * u]), skc, edge=sk_)
+            add(limb_shape([s0, _lerp(s0, e, 0.55)], [7.0 * u * bw, 6.2 * u * bw]), colr, edge=sk_)
+        else:
+            add(limb_shape([s0, e, w], [6.8 * u * bw, 5.6 * u * min(bw, 1.1), 4.8 * u]), colr, edge=[(s0[0], s0[1], 5.0 * u * bw)])
+        hp_shape, flines = hand_shape(w, tw, u, d, 1.22 * Dm["hands"])
+        add(hp_shape, skc, edge=[])
+        if L.get("outline", "clean") == "full":       # finger lines only in the fully outlined look
+            for fl in flines:
+                line(fl, lw * 0.7)
+
+    arm("b", back(c_top), back(skin))
+    if ex.get("hold") in ("tablet", "laptop_lap"):
+        _held(out, J, ex["hold"], u, d, hold_col, screen_col, ink, lw, behind=True)
+    # --- front leg (sitting: the lap reaches forward from the hips)
+    leg("f", c_bot)
+    # --- waist and hips: covers the top of both legs
+    sh = J["shoulder"]
+    if top == "dress" or bottom == "skirt":
+        sk = c_top if top == "dress" else c_bot
+        kb, kf = J["b_kn"], J["f_kn"]
+        aw = abs(px) * hw
+        if sit or ex.get("kneel"):                    # the skirt follows the thighs
+            rr = [_circle_pts(hp[0], hp[1] - 1 * u, aw * 1.05)]
+            for side_ in ("b", "f"):
+                kn_ = J[side_ + "_kn"]
+                rr += rings([J[side_ + "_hp"], _lerp(J[side_ + "_hp"], kn_, 0.92)], [11.5 * u, 10.5 * u])
+            add(_union(rr), sk)
+        else:
+            # an A-line skirt whose hem follows the thighs: on a long stride it hangs between them instead of
+            # stretching into a cone out to the back knee
+            hemb = _lerp(J["b_hp"], kb, 0.88)
+            hemf = _lerp(J["f_hp"], kf, 0.88)
+            lo = max(hemb[1], hemf[1], hp[1] + 0.55 * Dm["thigh"] * u)
+            spread = abs(hemf[0] - hemb[0])
+            half = min(max(spread / 2 + 3.2 * u, aw + 3.0 * u), aw + 9.0 * u)
+            mid = (hemb[0] + hemf[0]) / 2 * 0.6 + hp[0] * 0.4
+            xl, xr = mid - half, mid + half
+            add(smooth_closed([(hp[0] - aw, hp[1] - 3 * u), (hp[0] + aw, hp[1] - 3 * u), (xr, lo - 2 * u), (xr - 1 * u, lo),
+                               ((xl + xr) / 2, lo + 0.8 * u), (xl + 1 * u, lo), (xl, lo - 2 * u)]), sk)
+    # --- long hair behind the body
+    if hs in ("long", "ponytail", "wavy"):
+        if hs == "wavy":
+            add(smooth_closed([(hx - d * R * 0.9, hy - R * 0.6), (hx - d * R * 1.45, hy + R * 0.5), (hx - d * R * 1.25, hy + R * 1.3),
+                               (hx - d * R * 1.45, hy + R * 2.1), (hx - d * R * 0.8, hy + R * 2.7), (hx - d * R * 0.05, hy + R * 2.4),
+                               (hx + d * R * 0.4, hy + R * 1.2), (hx + d * R * 0.8, hy)]), hair)
+        elif hs == "long":
+            add(smooth_closed([(hx - d * R * 0.9, hy - R * 0.6), (hx - d * R * 1.35, hy + R * 0.9), (hx - d * R * 1.1, hy + R * 2.6),
+                               (hx - d * R * 0.1, hy + R * 2.8), (hx + d * R * 0.5, hy + R * 1.3), (hx + d * R * 0.8, hy)]), hair)
+        else:
+            add(smooth_closed([(hx - d * R * 0.6, hy - R * 0.6), (hx - d * R * 1.9, hy - R * 0.2), (hx - d * R * 2.0, hy + R * 1.6),
+                               (hx - d * R * 1.3, hy + R * 0.9), (hx - d * R * 0.8, hy + R * 0.1)]), hair)
+    # --- backpack on the back
+    bag = L.get("bag", "none")
+    bag_col = L.get("bag_col", c_in)
+    if bag == "backpack" and not sit:
+        c0 = _lerp(sh, hp, 0.42)
+        bx, by = c0[0] - px * Dm["shoulder_w"] * u * 1.05, c0[1] - py * Dm["shoulder_w"] * u * 1.05
+        add(smooth_closed([(bx - px * 4.5 * u, by - 9 * u), (bx + px * 2 * u, by - 10 * u), (bx + px * 3 * u, by + 9 * u),
+                           (bx - px * 5.5 * u, by + 9.5 * u)]), back(bag_col))
+    # --- neck
+    nk = J["neck"]
+    add(limb_shape([(nk[0], nk[1] + 3 * u), (hx - d * R * 0.12, hy + R * 0.35)], [4.6 * u, 4.3 * u]), back(skin))
+    # --- torso
+    sw = Dm["shoulder_w"] * u
+    ww = Dm["hip_w"] * u * 1.08
+    tp = [(sh[0] - px * sw, sh[1] - py * sw + 2.6 * u), (sh[0] - px * sw * 0.6, sh[1] - py * sw * 0.6 - 0.2 * u),
+          (sh[0], sh[1] - 0.6 * u), (sh[0] + px * sw * 0.6, sh[1] + py * sw * 0.6 - 0.2 * u), (sh[0] + px * sw, sh[1] + py * sw + 2.6 * u),
+          (_lerp(sh, hp, 0.55)[0] + px * ww * 0.98, _lerp(sh, hp, 0.55)[1] + py * ww),
+          (hp[0] + px * ww * 1.04, hp[1] + py * ww + (0.5 if top in ("jacket", "cardigan", "hoodie", "sweater") else -2.5) * u),
+          (hp[0] - px * ww * 1.04, hp[1] - py * ww + (0.5 if top in ("jacket", "cardigan", "hoodie", "sweater") else -2.5) * u),
+          (_lerp(sh, hp, 0.55)[0] - px * ww * 0.98, _lerp(sh, hp, 0.55)[1] - py * ww)]
+    if top == "dress":
+        tp[6] = (hp[0] + px * ww, hp[1] - 1 * u)
+        tp[7] = (hp[0] - px * ww, hp[1] - 1 * u)
+    body = smooth_closed(tp)
+    add(body, c_top)
+    torso_ring = _cr(tp)
+    # patterns on tees, sweaters, shirts and dresses, clipped to the body so they never stick out
+    pat = L.get("pattern") or ("stripes" if L.get("stripes") else "none")
+    if pat != "none" and top in ("tee", "sweater", "shirt", "dress"):
+        sc_ = c_in if (c_in != c_top and pat == "stripes") else (mix(c_top, "#FFFFFF", 0.45) if luminance(c_top) < 0.7 else mix(c_top, "#000000", 0.18))
+        ax_, ay_ = _dir(sh, hp)
+        nx_, ny_ = -ay_, ax_
+        Q = lambda m_, a_, b_: (m_[0] + nx_ * a_ + ax_ * b_, m_[1] + ny_ * a_ + ay_ * b_)
+        bands = []
+        if pat == "stripes":
+            for f_ in (0.36, 0.52, 0.68):
+                m_ = _lerp(sh, hp, f_)
+                bands.append([Q(m_, 20 * u, -1.6 * u), Q(m_, -20 * u, -1.6 * u), Q(m_, -20 * u, 1.6 * u), Q(m_, 20 * u, 1.6 * u)])
+        elif pat == "dots":
+            m0 = _lerp(sh, hp, 0.5)
+            for i_ in range(-5, 6):
+                for j_ in range(-6, 7):
+                    c_ = Q(m0, i_ * 3.6 * u + (1.8 * u if j_ % 2 else 0), j_ * 3.4 * u)
+                    bands.append(_circle_pts(c_[0], c_[1], 0.75 * u, 10))
+        else:                                          # gingham: crossing bands, darker where they cross
+            m0 = _lerp(sh, hp, 0.5)
+            vb = [[Q(m0, k_ * 4.4 * u - 1.1 * u, -30 * u), Q(m0, k_ * 4.4 * u + 1.1 * u, -30 * u), Q(m0, k_ * 4.4 * u + 1.1 * u, 30 * u),
+                   Q(m0, k_ * 4.4 * u - 1.1 * u, 30 * u)] for k_ in range(-5, 6)]
+            hb = [[Q(m0, -30 * u, k_ * 4.4 * u - 1.1 * u), Q(m0, 30 * u, k_ * 4.4 * u - 1.1 * u), Q(m0, 30 * u, k_ * 4.4 * u + 1.1 * u),
+                   Q(m0, -30 * u, k_ * 4.4 * u + 1.1 * u)] for k_ in range(-7, 8)]
+            both = _clip(_clip(vb, [], "or"), _clip(hb, [], "or"), "and")
+            bands = vb + hb
+            rr_ = _clip(_clip(bands, [], "or"), [torso_ring], "and")
+            if rr_:
+                add(_rings_path(rr_), sc_, stroke=False)
+            bands = []
+            rr_ = _clip(both, [torso_ring], "and")
+            if rr_:
+                add(_rings_path(rr_), mix(sc_, c_top, 0.5) if luminance(c_top) > 0.7 else mix(sc_, "#FFFFFF", 0.4), stroke=False)
+        if bands:
+            rr_ = _clip(_clip(bands, [], "or"), [torso_ring], "and")
+            if rr_:
+                add(_rings_path(rr_), sc_, stroke=False)
+    # a soft shadow down the far side (colour style only), clipped to the body
+    if L.get("style") == "color" and L.get("outline", "clean") == "full":
+        far = [(sh[0] - px * sw * 0.45, sh[1] - 4 * u), (sh[0] - px * sw * 3, sh[1] - 4 * u),
+               (hp[0] - px * ww * 3, hp[1] + 6 * u), (hp[0] - px * ww * 0.55, hp[1] + 6 * u), (_lerp(sh, hp, 0.5)[0] - px * sw * 0.62, _lerp(sh, hp, 0.5)[1])]
+        rr_ = _clip([_cr(far)], [torso_ring], "and")
+        if rr_:
+            add(_rings_path(rr_), mix(c_top, "#000000", 0.1), stroke=False)
+        add(body, None)                               # redraw the outline over the shadow edge
+    # clothing details
+    if top in ("jacket", "cardigan"):                # an open front: a clean V of the shirt underneath
+        v_bot = _lerp(nk, hp, 0.62)
+        add(smooth_closed([(nk[0] - px * 3.0 * u, nk[1] + 1.6 * u), (nk[0] + px * 3.0 * u, nk[1] + 1.6 * u),
+                           (v_bot[0] + px * 0.4 * u, v_bot[1]), (v_bot[0] - px * 0.4 * u, v_bot[1])], tension=0.35), c_in, edge=[])
+    elif top == "shirt":
+        col_c = mix(c_top, "#FFFFFF", 0.55) if luminance(c_top) < 0.75 else mix(c_top, "#000000", 0.12)
+        for sg in (-1, 1):                             # two collar wings either side of the neck
+            add(polygon([(nk[0] + sg * px * 3.2 * u, nk[1] + 1.2 * u), (nk[0] + sg * px * 0.3 * u, nk[1] + 3.6 * u),
+                         (nk[0] + sg * px * 2.4 * u, nk[1] + 5.0 * u)]), col_c, edge=[])
+    elif top == "hoodie":
+        add(smooth_closed([(nk[0] - px * 4.6 * u, nk[1] + 0.5 * u), (nk[0] - d * 2 * u, nk[1] - 3.5 * u), (nk[0] + px * 4.6 * u, nk[1] + 0.5 * u),
+                           (nk[0], nk[1] + 3.4 * u)]), c_top)
+        pass
+    elif top in ("tee", "sweater", "dress"):
+        line([(nk[0] - px * 2.6 * u, nk[1] + 1.6 * u), (nk[0], nk[1] + 3.4 * u), (nk[0] + px * 2.6 * u, nk[1] + 1.6 * u)], lw * 0.9)
+        pass
+    else:
+        pass
+
+    # --- head
+    _head(add, line, J, u, d, skin, hair, hs, L, ink, lw)
+    # --- front arm and what it holds
+    if ex.get("hold") in ("phone", "phone_ear"):
+        _held(out, J, ex["hold"], u, d, hold_col, screen_col, ink, lw, behind=False)
+    arm("f", c_top, skin)
+    if ex.get("hold") == "thumb":
+        w = J["f_hand"]
+        add(limb_shape([(w[0], w[1] - 0.5 * u), (w[0] + d * 0.4 * u, w[1] - 4.2 * u)], [2.0 * u, 1.8 * u]), skin)
+    if ex.get("hold") in ("tablet", "box", "laptop_lap", "cup", "book"):
+        _held(out, J, ex["hold"], u, d, hold_col, screen_col, ink, lw, behind=False)
+    # a tote hangs from the front hand, only when that hand is down by the hip and holds nothing
+    fh = J["f_hand"]
+    if bag == "tote" and not sit and not ex.get("hold") and fh[1] > hp[1] - 2 * u:
+        add(polygon([(fh[0] - 2.2 * u, fh[1] + 1.5 * u), (fh[0] - 2.2 * u, fh[1] - 1.2 * u), (fh[0] + 2.2 * u, fh[1] - 1.2 * u),
+                     (fh[0] + 2.2 * u, fh[1] + 1.5 * u)], closed=False), None)
+        add(rounded_rect(fh[0] - 5 * u, fh[1] + 1.5 * u, 10 * u, 11 * u, 1.2 * u), bag_col)
+    # "clean": cel shading and one outline round the figure; "none": flat colour and shading, no outline;
+    # "ink": a thin even ink line on every part (no line ringing shoulders and hips) and no shading - the line-art look;
+    # "full": every part fully outlined (the old look)
+    mode = L.get("outline", st.get("outline", "clean"))
+    if mode in ("clean", "none", "ink"):
+        out = _cel(out, d, u, ink, olw, part_ids, outline=mode == "clean", edge_of=edge_of, lw=lw, flat_ids=flat_ids,
+                   ink_lines=mode == "ink")
+    for s_ in out:
+        doc.add(layer, s_)
+    J["_anchors"] = dict(head_top=(hx, hy - R * 1.15), collar=J["neck"], seat=(hp[0], hp[1] + 2 * u),
+                         f_grip=J["f_hand"], b_grip=J["b_hand"], ground=(x, ground))
+    return J
+
+
+def _rings_of(path):
+    return [r for r in subpaths(path, 8) if len(r) >= 3]
+
+
+def _signed_area(r):
+    return sum(r[i][0] * r[(i + 1) % len(r)][1] - r[(i + 1) % len(r)][0] * r[i][1] for i in range(len(r))) / 2
+
+
+def _offset(rings, delta):
+    import pyclipper as pc
+    SC = 1000.0
+    o = pc.PyclipperOffset()
+    o.AddPaths([[(int(x * SC), int(y * SC)) for x, y in r] for r in rings], pc.JT_ROUND, pc.ET_CLOSEDPOLYGON)
+    try:
+        res = o.Execute(delta * SC)
+    except pc.ClipperException:
+        return []
+    return [[(x / SC, y / SC) for x, y in r] for r in res if len(r) >= 3]
+
+
+def _inside_rings(pt, rings):
+    x, y = pt
+    c = False
+    for r in rings:
+        n = len(r)
+        for i in range(n):
+            x1, y1 = r[i]
+            x2, y2 = r[(i + 1) % n]
+            if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                c = not c
+    return c
+
+
+def _cel(out, d, u, ink, olw, part_ids, outline=True, edge_of=None, lw=None, flat_ids=(), ink_lines=False):
+    """The clean look: parts lose their own outlines and are told apart by cel shading instead - a darker crescent on
+    each part's shadow side (light from the front and above) and a soft shadow each part casts on the parts behind it.
+    One outline goes round the whole figure; detail lines become darker tones of the fabric under them."""
+    dark = lambda c: mix(c, "#1B1530", 0.11) if luminance(c) > 0.12 else mix(c, "#FFFFFF", 0.16)   # near-black: shade lighter
+    shade_on = not ink_lines
+    res = []
+    below = []                                       # (rings, fill) of the parts drawn so far, bottom first
+    props_after = []                                 # props drawn over the figure: the outline must not cross them
+    seen_part = False
+    lx, ly = d * 1.3 * u, -1.3 * u                   # towards the light
+    cx_, cy_ = -d * 0.9 * u, 1.0 * u                  # cast shadow offset (away from the light)
+    for s_ in out:
+        if id(s_) in part_ids:
+            rings = _rings_of(s_.path)
+            if not rings:
+                continue
+            # shadow cast on the parts below, given to whichever part is on top at each spot
+            cast = _clip([[(x + cx_, y + cy_) for x, y in r] for r in rings], rings, "minus") if shade_on else []
+            for rj, fj in reversed(below):
+                if not cast:
+                    break
+                piece = _clip(cast, rj, "and")
+                if piece:
+                    cast = _clip(cast, rj, "minus")
+                    small_part = sum(abs(_signed_area(r)) for r in rj) < 40 * u * u      # hands, shoes: no shadows on them
+                    piece = [r for r in piece if abs(_signed_area(r)) > 2.5 * u * u]      # specks are dropped
+                    if piece and not small_part:
+                        res.append(Shape(_rings_path(piece), fill=dark(fj)))
+            res.append(Shape(s_.path, fill=s_.fill))
+            area = sum(abs(_signed_area(r)) for r in rings)
+            crescent = [] if (not shade_on or id(s_) in flat_ids or area < 40 * u * u) else _clip(rings, [[(x + lx, y + ly) for x, y in r] for r in rings], "minus")
+            if crescent:
+                res.append(Shape(_rings_path(crescent), fill=dark(s_.fill)))
+            if ink_lines or (edge_of and id(s_) in edge_of):   # a thin edge (toned; ink in the line-art look)
+                ew = (lw or olw * 0.8) * (1.0 if ink_lines else 0.85)
+                band = _clip(_offset(rings, ew / 2), _offset(rings, -ew / 2), "minus")
+                skip = [_circle_pts(cx, cy, r, 20) for cx, cy, r in (edge_of or {}).get(id(s_), [])]
+                if skip and band:
+                    band = _clip(band, skip, "minus")
+                if band:
+                    ec = ink if ink_lines else (mix(s_.fill, "#1B1530", 0.55) if luminance(s_.fill) > 0.12 else mix(s_.fill, "#FFFFFF", 0.38))
+                    if ink_lines and luminance(s_.fill) < 0.08:
+                        ec = "#FFFFFF"                        # black parts are parted by a thin white gap
+                    res.append(Shape(_rings_path(band), fill=ec))
+            below.append((rings, s_.fill))
+            seen_part = True
+        elif s_.fill is None and s_.stroke and seen_part and not ink_lines:   # a detail line: tone of the part under it
+            pts = [q for r in subpaths(s_.path, 4) for q in r]
+            mid = pts[len(pts) // 2] if pts else None
+            col = None
+            if mid:
+                for rj, fj in reversed(below):
+                    if _inside_rings(mid, rj):
+                        col = mix(fj, "#1B1530", 0.32) if luminance(fj) > 0.12 else mix(fj, "#FFFFFF", 0.35)
+                        break
+            res.append(Shape(s_.path, stroke=col or s_.stroke, width=s_.width * 0.9, cap="round", join="round"))
+        else:
+            if seen_part and s_.fill:
+                props_after += _rings_of(s_.path)
+            if not outline and not ink_lines and s_.fill and s_.stroke:   # flat look: props lose their outlines too
+                res.append(Shape(s_.path, fill=s_.fill))
+                below.append((_rings_of(s_.path), s_.fill))
+            else:
+                res.append(s_)
+    allr = [r for rj, _ in below for r in rj]
+    if allr and outline:
+        sil = _clip([r if _signed_area(r) > 0 else r[::-1] for r in allr], [], "or")
+        band = _clip(_offset(sil, olw / 2), _offset(sil, -olw / 2), "minus")
+        if props_after:
+            band = _clip(band, props_after, "minus")
+        if band:
+            res.append(Shape(_rings_path(band), fill=ink))
+    return res
+
+
+def _lerp(a, b, t):
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+
+def _cr(pts, closed=True, n=8):
+    """Points along a Catmull-Rom curve through pts (for clipping smooth shapes)."""
+    out = []
+    m = len(pts)
+    segs = m if closed else m - 1
+    for i in range(segs):
+        p0 = pts[(i - 1) % m] if closed or i > 0 else pts[0]
+        p1, p2 = pts[i], pts[(i + 1) % m]
+        p3 = pts[(i + 2) % m] if closed or i + 2 < m else pts[-1]
+        for k in range(n):
+            t = k / n
+            t2, t3 = t * t, t * t * t
+            out.append(tuple(0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2
+                                    + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3) for j in (0, 1)))
+    if not closed:
+        out.append(pts[-1])
+    return out
+
+
+def _clip(subj, clips, op):
+    """pyclipper boolean on lists of rings; op is 'and', 'or' or 'minus'. Returns rings."""
+    import pyclipper as pc
+    SC = 1000.0
+    p = pc.Pyclipper()
+    def ints(r):
+        return [(int(x * SC), int(y * SC)) for x, y in r]
+    for kind, group in ((pc.PT_SUBJECT, subj), (pc.PT_CLIP, clips)):
+        for r in group:
+            if len(r) >= 3:
+                try:                                   # a sliver with no area is skipped, not an error
+                    p.AddPath(ints(r), kind, True)
+                except pc.ClipperException:
+                    pass
+    ct = {"and": pc.CT_INTERSECTION, "or": pc.CT_UNION, "minus": pc.CT_DIFFERENCE}[op]
+    try:
+        res = p.Execute(ct, pc.PFT_NONZERO, pc.PFT_NONZERO)
+    except pc.ClipperException:
+        return []
+    return [[(x / SC, y / SC) for x, y in r] for r in res if len(r) >= 3]
+
+
+def _rings_path(rings):
+    path = Path()
+    for r in rings:
+        path.M(*r[0])
+        for q in r[1:]:
+            path.L(*q)
+        path.Z()
+    return path
+
+
+# head outline in head units (facing right, x forward, y down): a round skull with the chin a little forward
+FACE = [(-0.02, -1.06), (0.5, -0.95), (0.84, -0.62), (0.95, -0.16), (0.98, 0.02), (1.07, 0.2), (0.96, 0.3), (0.9, 0.6), (0.6, 0.9), (0.24, 1.04),
+        (-0.16, 0.98), (-0.55, 0.72), (-0.84, 0.3), (-0.95, -0.24), (-0.8, -0.72), (-0.45, -0.98)]
+# hair per style: volume around the skull, the hairline (back to front), how low the hair hangs at the back,
+# whether it frames the face (falls beside the cheeks) and whether the ear shows
+HAIR = {
+    "short":    dict(vol=0.14, bottom=0.18, line=[(-0.78, 0.3), (-0.62, -0.18), (-0.3, -0.5), (0.2, -0.62), (0.6, -0.6), (0.92, -0.66)], ear=True),
+    "crop":     dict(vol=0.08, bottom=0.05, line=[(-0.8, 0.12), (-0.64, -0.3), (-0.3, -0.62), (0.25, -0.72), (0.65, -0.7), (0.9, -0.76)], ear=True),
+    "side":     dict(vol=0.2, bottom=0.2, line=[(-0.78, 0.3), (-0.62, -0.18), (-0.3, -0.46), (0.2, -0.56), (0.56, -0.48), (0.84, -0.34), (0.98, -0.28)], ear=True),
+    "fringe":   dict(vol=0.16, bottom=0.3, line=[(-0.78, 0.36), (-0.62, -0.12), (-0.3, -0.3), (0.05, -0.3), (0.3, -0.36), (0.55, -0.3), (0.78, -0.36), (0.98, -0.3)], ear=True),
+    "bun":      dict(vol=0.09, bottom=0.12, line=[(-0.8, 0.2), (-0.64, -0.24), (-0.3, -0.56), (0.25, -0.66), (0.66, -0.62), (0.9, -0.7)], ear=True, bun=True),
+    "ponytail": dict(vol=0.09, bottom=0.12, line=[(-0.8, 0.2), (-0.64, -0.24), (-0.3, -0.56), (0.25, -0.66), (0.66, -0.62), (0.9, -0.7)], ear=True),
+    "long":     dict(vol=0.12, bottom=0.75, line=[(-0.8, 0.85), (-0.66, 0.05), (-0.4, -0.42), (0.1, -0.58), (0.5, -0.56), (0.85, -0.5)], frame=True),
+    "wavy":     dict(vol=0.2, bottom=0.85, line=[(-0.82, 0.85), (-0.68, 0.05), (-0.38, -0.42), (0.15, -0.55), (0.55, -0.48), (0.85, -0.36)], frame=True),
+    "bob":      dict(vol=0.15, bottom=0.62, line=[(-0.8, 0.75), (-0.66, 0.0), (-0.38, -0.36), (0.1, -0.4), (0.45, -0.44), (0.8, -0.38)], frame=True),
+    "curly":    dict(vol=0.16, bottom=0.25, line=[(-0.8, 0.3), (-0.64, -0.2), (-0.3, -0.5), (0.25, -0.6), (0.66, -0.56), (0.92, -0.6)], ear=True, bumps=(9, 0.26)),
+    "afro":     dict(vol=0.5, bottom=0.45, ear=False, line=[(-0.8, 0.5), (-0.66, -0.1), (-0.32, -0.5), (0.25, -0.62), (0.65, -0.56), (0.92, -0.5)], bumps=(15, 0.3)),
+}
+STRANDS = {"short": [[(-0.25, -0.98), (0.15, -0.86), (0.5, -0.78)]],
+           "side": [[(-0.3, -1.02), (0.25, -0.9), (0.72, -0.6)], [(0.05, -0.72), (0.5, -0.6)]],
+           "fringe": [[(0.0, -0.95), (0.15, -0.5)], [(0.4, -0.95), (0.5, -0.52)], [(-0.4, -0.9), (-0.3, -0.45)]],
+           "long": [[(-0.3, -0.95), (-0.72, -0.3), (-0.8, 0.5)], [(0.2, -1.0), (0.62, -0.75)]],
+           "wavy": [[(-0.3, -1.0), (-0.75, -0.3), (-0.88, 0.6)], [(0.2, -1.02), (0.7, -0.72)]],
+           "bob": [[(-0.2, -1.0), (0.3, -0.85), (0.72, -0.55)], [(-0.85, -0.2), (-0.82, 0.45)]],
+           "bun": [[(-0.3, -0.95), (0.2, -0.85), (0.6, -0.74)]], "ponytail": [[(-0.3, -0.95), (0.2, -0.85), (0.6, -0.74)]]}
+
+
+def head_rings(hs, beard=False, faceless=True):
+    """The head as clean rings in head units: face, hair (beard merged into it), ear, and whether the ear goes on top."""
+    face = _cr(FACE)
+    spec = HAIR.get(hs)
+    hair_r = []
+    if spec:
+        cx, cy = -0.06, -0.12
+        k = 1 + spec["vol"]
+        mass = [[(cx + (x - cx) * k, cy + (y - cy) * k - spec["vol"] * 0.35) for x, y in face]]
+        if "bumps" in spec:                            # a rounder cloud: no extra volume over the brow
+            mass = [[(cx + (x - cx) * (k if x < 0.3 else 1 + (k - 1) * max(0.25, 1 - (x - 0.3) * 1.2)),
+                      cy + (y - cy) * k - spec["vol"] * 0.35) for x, y in face]]
+        if "bumps" in spec:
+            n, r = spec["bumps"]
+            rad = 1.02 + spec["vol"] * 0.85
+            for i in range(n):
+                a = math.pi * (0.85 + 1.08 * i / (n - 1))
+                mass.append(_circle_pts(cx + math.cos(a) * rad, cy - spec["vol"] * 0.35 + math.sin(a) * rad * 0.97, r, 18))
+            mass = _clip(mass, [], "or")
+        if spec.get("bun"):
+            mass = _clip(mass, [_circle_pts(-0.5, -1.2, 0.42, 24)], "or")
+        b = spec["bottom"]
+        lim = [(-3, -3), (3, -3)] + _cr([(3, b - 0.6), (0.4, b - 0.25), (-0.4, b), (-0.9, b - 0.08)] + ([(-1.4, b - 0.5), (-3, b - 1.2)] if "bumps" not in spec else [(-1.35, b - 0.35), (-1.6, b - 1.0), (-3, b - 1.2)]), closed=False)
+        mass = _clip(mass, [lim], "and")
+        hl = _cr(spec["line"], closed=False, n=8)
+        win = hl + [(1.25, hl[-1][1] - 0.2), (1.6, hl[-1][1] - 0.7), (2.5, -3), (2.5, 3.0), (hl[0][0], 3.0)]
+        if spec.get("frame"):
+            win = _clip([win], [face, [(0.8, -3), (3, -3), (3, 3), (0.8, 3)]], "and")
+        else:
+            win = [win]
+        hair_r = _clip(mass, win, "minus")
+    beard_r = []
+    if beard:
+        zone = _cr([(-0.72, -0.2), (-0.5, -0.12), (-0.36, 0.25), (-0.05, 0.42), (0.3, 0.36), (0.55, 0.3), (0.8, 0.34), (1.0, 0.3)], closed=False)
+        zone = zone + [(2.5, 0.3), (2.5, 3), (-0.72, 3)]
+        big = [(-0.04 + (x + 0.04) * 1.06, 0.0 + y * 1.06) for x, y in face]
+        beard_r = _clip([big], [zone], "and")
+        if not faceless:
+            beard_r = _clip(beard_r, [_cr([(0.4, 0.52), (0.72, 0.5), (0.64, 0.66), (0.46, 0.68)])], "minus")
+        beard_r = _clip(beard_r, [_circle_pts(-0.42, 0.06, 0.2, 16)], "minus") if not spec else beard_r
+        if hair_r:
+            hair_r = _clip(hair_r, beard_r, "or")
+            beard_r = []
+    ear = _cr([(-0.42, -0.12), (-0.56, -0.14), (-0.63, 0.02), (-0.58, 0.2), (-0.46, 0.24), (-0.38, 0.14), (-0.36, 0.0)])
+    show_ear = False                               # faceless heads read cleaner without ears (as in the references)
+    return face, hair_r, beard_r, ear, show_ear
+
+
+def _head(add, line, J, u, d, skin, hair, hs, L, ink, lw):
+    hx, hy = J["head"]
+    R = J.get("_dims", {}).get("head_r", HEAD_R) * u
+    D = lambda px, py: (hx + d * px * R, hy + py * R)
+    T = lambda rings: _rings_path([[D(x, y) for x, y in r] for r in rings])
+    face, hair_r, beard_r, ear, show_ear = head_rings(hs, bool(L.get("beard")), L.get("face") == "none")
+    line_style = L.get("style") == "line"
+    add(T([face]), skin, crescent=False)            # faces take the hair's shadow but no crescent (it reads as a mask)
+    # face
+    faceless = L.get("face") == "none"
+    eyes = L.get("eyes", "dot")
+    for ex, sc in (((0.3, 1.0), (0.72, 0.9)) if not faceless else ()):
+        c = D(ex, -0.02)
+        if eyes == "happy":
+            line([(c[0] - R * 0.09 * sc, c[1] + R * 0.03), (c[0], c[1] - R * 0.07), (c[0] + R * 0.09 * sc, c[1] + R * 0.03)], lw * 0.9)
+        else:
+            add(ellipse(c[0], c[1], R * 0.07 * sc, R * 0.1), ink, stroke=False)
+    bc = hair if not line_style and luminance(hair) < 0.5 else ink
+    if faceless:
+        L = dict(L, mouth="none", blush=False)
+    if not faceless:
+        line([D(0.19, -0.25), D(0.3, -0.3), D(0.41, -0.27)], lw * 0.85, col=bc)
+        line([D(0.63, -0.29), D(0.73, -0.31), D(0.83, -0.27)], lw * 0.85, col=bc)
+    if L.get("blush") and not line_style:
+        for bx, br in ((0.2, 0.13), (0.82, 0.08)):
+            c = D(bx, 0.3)
+            add(ellipse(c[0], c[1], R * br, R * 0.07), mix(skin, "#E8505B", 0.3), stroke=False)
+    mouth = L.get("mouth", "smile") if not L.get("beard") else "beard"
+    if mouth == "open":
+        add(smooth_closed([D(0.4, 0.5), D(0.7, 0.48), D(0.62, 0.64), D(0.48, 0.66)]), "#FFFFFF" if line_style else "#8A3B3B")
+    elif mouth == "none":
+        pass
+    elif mouth == "beard":
+        line([D(0.46, 0.58), D(0.56, 0.62), D(0.66, 0.57)], lw * 0.8)
+    elif mouth == "small":
+        line([D(0.48, 0.56), D(0.6, 0.55)], lw * 0.85)
+    else:
+        line([D(0.38, 0.5), D(0.52, 0.6), D(0.68, 0.52)], lw * 0.85)
+    if beard_r:
+        add(T(beard_r), hair)
+    if not show_ear and hair_r:
+        add(T(hair_r), hair)
+    if show_ear:
+        if hair_r:
+            add(T(hair_r), hair)
+        add(T([ear]), skin, stroke=False)               # a small C: only the back edge is drawn, it joins the cheek
+        line([D(-0.43, -0.12), D(-0.56, -0.14), D(-0.63, 0.02), D(-0.58, 0.2), D(-0.45, 0.24)], lw * 0.9)
+        if L.get("earring"):
+            c = D(-0.5, 0.36)
+            add(circle(c[0], c[1], R * 0.07), L.get("earring"), stroke=False)
+    if hs == "ponytail":                               # the hair tie
+        c = D(-0.92, -0.42)
+        add(ellipse(c[0], c[1], R * 0.12, R * 0.16), L.get("tie", ink) if not line_style else ink)
+    lc = "#FFFFFF" if line_style or luminance(hair) < 0.25 else mix(hair, "#000000", 0.45)
+    lc = mix(hair, lc, 0.5)
+    for st_ in (STRANDS.get(hs, []) if L.get("strands") else []):
+        line([D(px, py) for px, py in st_], lw * 0.7, col=lc)
+    if L.get("glasses") and not faceless:
+        for ex, w_ in ((0.3, 0.36), (0.72, 0.3)):
+            c = D(ex, -0.02)
+            add(rounded_rect(c[0] - R * w_ / 2, c[1] - R * 0.14, R * w_, R * 0.28, R * 0.1), None)
+        line([D(0.48, -0.04), D(0.57, -0.04)], lw * 0.9)
+        line([D(0.12, -0.04), D(-0.3, -0.08)], lw * 0.9)
+    hat = L.get("hat", "none")
+    hc = L.get("hat_col", ink)
+    if hat == "beanie":                                # covers the crown down to the brow, with a folded cuff
+        crown = [(-0.06 + (x_ + 0.06) * 1.12, -0.12 + (y_ + 0.12) * 1.12 - 0.04) for x_, y_ in _cr(FACE)]
+        top_ = _clip([crown], [[(-3, -3), (3, -3), (3, -0.42), (-3, -0.3)]], "and")
+        add(T(top_), hc)
+        cuff = _clip([crown], [[(-3, -0.62), (3, -0.74), (3, -0.42), (-3, -0.3)]], "and")
+        add(T(cuff), mix(hc, "#000000", 0.12) if not line_style else hc)
+    elif hat == "cap":                                 # a crown and a brim pointing forward
+        crown = [(-0.06 + (x_ + 0.06) * 1.1, -0.12 + (y_ + 0.12) * 1.1 - 0.02) for x_, y_ in _cr(FACE)]
+        add(T(_clip([crown], [[(-3, -3), (3, -3), (3, -0.5), (-3, -0.38)]], "and")), hc)
+        add(T([_cr([(0.45, -0.62), (1.05, -0.62), (1.45, -0.5), (1.1, -0.42), (0.5, -0.46)])]), mix(hc, "#000000", 0.15) if not line_style else hc)
+    elif hat == "headphones":                          # a band over the head and a cup over the ear
+        band = _cr([(-0.5, 0.0), (-0.75, -0.9), (-0.2, -1.32), (0.45, -1.2), (0.32, -1.08), (-0.15, -1.18), (-0.6, -0.85), (-0.38, 0.0)])
+        add(T([band]), ink if not line_style else "#FFFFFF")
+        add(T([_cr([(-0.72, -0.25), (-0.3, -0.3), (-0.22, 0.25), (-0.66, 0.32)])]), hc)
+
+
+
+def _held(out, J, kind, u, d, col, screen, ink, lw, behind):
+    def add(path, fill):
+        out.append(Shape(path, fill=fill, stroke=ink, width=lw, join="round"))
+    w = J["f_hand"]
+    if kind == "phone":
+        add(rounded_rect(w[0] - 2.3 * u, w[1] - 8 * u, 4.6 * u, 8.4 * u, 1 * u), col)
+        add(rounded_rect(w[0] - 1.6 * u, w[1] - 7.2 * u, 3.2 * u, 6.6 * u, 0.6 * u), screen)
+    elif kind == "phone_ear":
+        add(rounded_rect(w[0] - 2.1 * u, w[1] - 7 * u, 4.2 * u, 8.4 * u, 1 * u), col)
+    elif kind == "tablet" and behind:
+        bw = J["b_hand"]
+        cx, cy = (w[0] + bw[0]) / 2, (w[1] + bw[1]) / 2 - 3.5 * u
+        add(rounded_rect(cx - 8.5 * u, cy - 6.5 * u, 17 * u, 12 * u, 1.4 * u), col)
+        add(rounded_rect(cx - 7.2 * u, cy - 5.2 * u, 14.4 * u, 9.4 * u, 0.8 * u), screen)
+    elif kind == "box" and not behind:
+        bw = J["b_hand"]
+        cx, cy = (w[0] + bw[0]) / 2 + d * 2 * u, (w[1] + bw[1]) / 2 - 5 * u
+        add(rect(cx - 9 * u, cy - 8 * u, 18 * u, 13 * u), "#E9C893")
+        add(rect(cx - 9 * u, cy - 8 * u, 18 * u, 3.2 * u), "#D8AF6C")
+        add(rect(cx - 2 * u, cy - 8 * u, 4 * u, 13 * u), "#F6E2BC")
+    elif kind == "cup" and not behind:              # a takeaway cup in the front hand
+        cx, cy = w[0] + d * 0.6 * u, w[1] - 1.4 * u
+        add(polygon([(cx - 2.3 * u, cy - 3.6 * u), (cx + 2.3 * u, cy - 3.6 * u), (cx + 1.7 * u, cy + 3.4 * u), (cx - 1.7 * u, cy + 3.4 * u)]), "#FFFFFF")
+        add(rounded_rect(cx - 2.7 * u, cy - 4.8 * u, 5.4 * u, 1.4 * u, 0.6 * u), col)
+        add(polygon([(cx - 2.05 * u, cy - 0.8 * u), (cx + 2.05 * u, cy - 0.8 * u), (cx + 1.85 * u, cy + 1.6 * u), (cx - 1.85 * u, cy + 1.6 * u)]), screen)
+    elif kind == "book" and not behind:             # an open book between the hands
+        bw_ = J["b_hand"]
+        cx, cy = (w[0] + bw_[0]) / 2, (w[1] + bw_[1]) / 2 - 2.5 * u
+        add(polygon([(cx, cy + 1 * u), (cx - 7.5 * u, cy - 0.5 * u), (cx - 7.5 * u, cy - 9 * u), (cx, cy - 7.5 * u)]), "#FFFFFF")
+        add(polygon([(cx, cy + 1 * u), (cx + 7.5 * u, cy - 0.5 * u), (cx + 7.5 * u, cy - 9 * u), (cx, cy - 7.5 * u)]), "#FFFFFF")
+        add(polygon([(cx - 8.3 * u, cy + 0.2 * u), (cx, cy + 1.8 * u), (cx + 8.3 * u, cy + 0.2 * u), (cx + 8.3 * u, cy + 1.2 * u),
+                     (cx, cy + 2.8 * u), (cx - 8.3 * u, cy + 1.2 * u)]), col)
+    elif kind == "laptop_lap" and behind:
+        k = J["f_kn"]
+        hp = J["hip"]
+        bx, by = _lerp(hp, k, 0.6)
+        add(polygon([(bx - d * 8 * u, by - 1.6 * u), (bx + d * 7 * u, by - 1.6 * u), (bx + d * 9.5 * u, by - 14 * u), (bx - d * 5.5 * u, by - 14 * u)]), col)
+        add(rounded_rect(bx - 10 * u, by - 2.2 * u, 20 * u, 2.4 * u, 1 * u), mix(col, "#FFFFFF", 0.35))
+
+
+def random_pose(rng, sit=False, tries=40, arch="standard"):
+    """A new pose inside the joint limits that passes check() for that body type (no hand inside the head and so on)."""
+    for _ in range(tries):
+        p = _random_pose(rng, sit)
+        if not check(skeleton(p, 0, 0, 100, 1, arch), 100, p) and not check(skeleton(p, 0, 0, 100, -1, arch), 100, p):
+            return p
+    return POSES["sit" if sit else "stand"]
+
+
+def _random_pose(rng, sit=False):
+    lo = LIMITS
+    r = lambda k, a=None, b=None: rng.uniform(a if a is not None else lo[k][0], b if b is not None else lo[k][1])
+    if sit:
+        legs = ((r("hip", 70, 100), r("knee", 70, 110)), (r("hip", 70, 100), r("knee", 70, 110)))
+    else:
+        legs = ((r("hip", -35, 35), r("knee", 0, 60)), (r("hip", -35, 45), r("knee", 0, 60)))
+    return (r("lean"), r("tilt"), (r("shoulder"), r("elbow")), (r("shoulder"), r("elbow")), legs[0], legs[1],
+            {"sit": True} if sit else {})
+
+
+def check(J, h, pose):
+    """Problems with a drawn pose, as a list of strings (empty: fine). Used by the stress test."""
+    probs = []
+    u = J["_u"]
+    vals = [v for k, v in J.items() if not k.startswith("_")]
+    if any(not (math.isfinite(px) and math.isfinite(py)) for px, py in vals):
+        return ["not finite"]
+    hx, hy = J["head"]
+    feet_y = max(J["b_an"][1], J["f_an"][1])
+    if hy > J["shoulder"][1]:
+        probs.append("head below shoulders")
+    if hy > J["hip"][1]:
+        probs.append("head below hips")
+    for side in ("b", "f"):                          # bones keep their lengths
+        Dm = J.get("_dims") or dims_for()
+        for a, b, L in ((side + "_sh", side + "_el", Dm["upper_arm"]), (side + "_el", side + "_wr", Dm["forearm"]),
+                        (side + "_hp", side + "_kn", Dm["thigh"]), (side + "_kn", side + "_an", Dm["shin"])):
+            got = math.hypot(J[a][0] - J[b][0], J[a][1] - J[b][1]) / u
+            if abs(got - L) > 0.5:
+                probs.append(f"{a}-{b} length {got:.1f}")
+        if J[side + "_kn"][1] > feet_y + 3.5 * u and not pose[6].get("kneel"):
+            probs.append(f"{side} knee below the feet")
+        hand = J[side + "_hand"]
+        if math.hypot(hand[0] - hx, hand[1] - hy) < Dm["head_r"] * u * 0.6:
+            probs.append(f"{side} hand inside the head")
+    span = feet_y - min(p[1] for p in vals)
+    if not pose[6].get("sit") and not pose[6].get("kneel") and not (60 * u < span < 125 * u):
+        probs.append(f"standing height {span / u:.0f}")
+    return probs

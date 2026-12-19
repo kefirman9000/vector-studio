@@ -1,0 +1,578 @@
+"""People & concept scenes: flat concept illustrations in the style of the big stock "concept illustration" sellers -
+people working with a big prop (a dashboard, a shopping app, a laptop at a desk, a presentation board, puzzle pieces,
+a growth chart, chat bubbles, a magnifier, code, a social feed) on a soft background shape with a few small
+decorations. No text, no logos, no faces.
+
+Every image takes one of the people looks from people.py (colour with one outline, flat, a single hue, or line-art
+with one accent), and the props follow that look so the picture reads as one piece."""
+import math
+
+from . import people as P
+from .core import Doc, Shape, Path, polygon, rect, rounded_rect, circle, ellipse, smooth_closed, smooth_open, mix, luminance, blob
+
+STYLES = {
+    "dashboard": "Data analytics dashboard",
+    "shopping": "Online shopping on a big phone",
+    "remote_work": "Working from home at a desk",
+    "presentation": "Business presentation",
+    "teamwork": "Teamwork puzzle",
+    "success": "Growth chart success",
+    "support": "Customer support chat",
+    "search": "Search with a magnifier",
+    "coding": "Software development",
+    "social": "Social media",
+}
+
+SUBJECTS = {
+    "dashboard": ("Data Analytics Dashboard Concept With People Working On Charts",
+                  ["data analytics", "dashboard", "business analysis", "charts", "statistics", "big data", "teamwork"]),
+    "shopping": ("Online Shopping Concept With People And A Big Smartphone",
+                 ["online shopping", "e-commerce", "mobile app", "smartphone", "delivery", "shopping cart", "customer"]),
+    "remote_work": ("Remote Work Concept With A Person Working On A Laptop At Home",
+                    ["remote work", "work from home", "freelancer", "home office", "laptop", "workspace", "productivity"]),
+    "presentation": ("Business Presentation Concept With A Speaker And Audience",
+                     ["business presentation", "meeting", "speaker", "training", "conference", "seminar", "strategy"]),
+    "teamwork": ("Teamwork Concept With People Putting Puzzle Pieces Together",
+                 ["teamwork", "collaboration", "partnership", "puzzle", "cooperation", "team building", "solution"]),
+    "success": ("Business Growth Concept With A Rising Chart And Happy People",
+                ["business growth", "success", "growth chart", "achievement", "progress", "career", "goal"]),
+    "support": ("Customer Support Concept With Chat Bubbles And People",
+                ["customer support", "customer service", "chat", "help desk", "communication", "call center", "feedback"]),
+    "search": ("Search Concept With A Person Holding A Big Magnifying Glass",
+               ["search", "magnifying glass", "research", "analysis", "seo", "investigation", "finding information"]),
+    "coding": ("Software Development Concept With Programmers And Code Window",
+               ["software development", "programming", "coding", "web development", "developer", "technology", "it"]),
+    "social": ("Social Media Concept With People And A Big Phone With Likes",
+               ["social media", "likes", "followers", "smartphone", "online community", "marketing", "notifications"]),
+}
+
+
+# ---------------------------------------------------------------- the look of one picture
+class Kit:
+    """Colours and line for the props, matching the people's look."""
+
+    def __init__(self, rng, pal, H):
+        cols = [c for c in pal.colors if 0.08 < luminance(c) < 0.85] or pal.colors[:] or ["#4F6BED"]
+        rng.shuffle(cols)
+        self.style = rng.choices(["color", "line", "mono"], weights=[0.6, 0.22, 0.18])[0]
+        self.outline = {"color": rng.choices(["clean", "none"], weights=[0.75, 0.25])[0], "line": "ink",
+                        "mono": rng.choice(["clean", "none"])}[self.style]
+        self.accent = cols[0]
+        self.cols = cols if self.style == "color" else [cols[0]]
+        st = P.STYLES_PEOPLE[self.style]
+        self.ink = st["ink"]
+        if self.style == "mono":
+            self.ink = mix(self.accent, "#000000", 0.72)
+        self.u = H * 0.5 / 100                       # people are about half the picture's height
+        self.lw = st["lw"] * self.u * (1.0 if self.style == "line" else 1.15)
+        self.flat = self.outline == "none"
+        a = self.accent
+        if self.style == "line":
+            self.bg = "#FFFFFF"
+            self.blob = mix(a, "#FFFFFF", 0.88)
+            self.fill = ["#FFFFFF", mix(a, "#FFFFFF", 0.75), a]
+            self.dark = self.ink
+        elif self.style == "mono":
+            self.bg = mix(a, "#FFFFFF", 0.94)
+            self.blob = mix(a, "#FFFFFF", 0.8)
+            self.fill = ["#FFFFFF", mix(a, "#FFFFFF", 0.6), a, mix(a, "#000000", 0.35)]
+            self.dark = mix(a, "#000000", 0.55)
+        else:
+            self.bg = "#FFFFFF" if rng.random() < 0.5 else mix(cols[-1], "#FFFFFF", 0.93)
+            self.blob = mix(cols[min(1, len(cols) - 1)], "#FFFFFF", 0.82)
+            self.fill = ["#FFFFFF"] + cols[:4]
+            self.dark = "#2A1E36"
+        self.screen = mix(a, "#FFFFFF", 0.9) if self.style != "line" else "#FFFFFF"
+
+    def c(self, i):
+        """The i-th prop colour (0 = white/paper)."""
+        return self.fill[i % len(self.fill)]
+
+    def add(self, doc, layer, path, fill, w=None, stroke=True):
+        flat = self.flat or not stroke
+        doc.add(layer, Shape(path, fill=fill, stroke=None if flat else self.ink, width=0 if flat else (w or self.lw),
+                             join="round", cap="round"))
+
+    def line(self, doc, layer, pts, col=None, w=None):
+        path = smooth_open(pts) if len(pts) > 2 else polygon(pts, closed=False)
+        doc.add(layer, Shape(path, stroke=col or (self.ink if not self.flat else mix(self.accent, "#000000", 0.3)),
+                             width=w or self.lw, cap="round", join="round"))
+
+    def look(self, rng):
+        lk = P.random_look(rng, self.cols if self.style != "line" else [self.accent], self.style, ink=self.ink if self.style == "mono" else None)
+        lk["outline"] = self.outline
+        lk["hat"] = "none" if rng.random() < 0.8 else lk.get("hat", "none")
+        if lk.get("arch") not in P.BODY_TYPES:
+            lk["arch"] = "standard"
+        return lk
+
+
+def _new(rng, W, H, pal):
+    k = Kit(rng, pal, H)
+    doc = Doc(W, H, k.bg)
+    for name in ("Background", "Decor", "Props", "People", "Front", "Sparkles"):
+        doc.layer(name)
+    return doc, k
+
+
+def _backdrop(doc, k, rng, W, H, cx=None, cy=None, r=None):
+    """A soft blob behind everything and a floor line."""
+    cx = W * 0.5 if cx is None else cx
+    cy = H * 0.48 if cy is None else cy
+    r = min(W, H) * 0.42 if r is None else r
+    doc.add("Background", Shape(blob(rng, cx, cy, r, n=9, wobble=0.18).scale(1.0, cx, cy, sy=0.86) if hasattr(Path, "scale") else
+                                blob(rng, cx, cy, r, n=9, wobble=0.18), fill=k.blob))
+    if rng.random() < 0.6:
+        doc.add("Background", Shape(ellipse(cx + r * 0.75, cy - r * 0.55, r * 0.09, r * 0.09), fill=mix(k.blob, k.bg, 0.4)))
+    return cx, cy, r
+
+
+def _sparkles(doc, k, rng, W, H, n=None, avoid=None):
+    """Small 4-point stars, dots and rings around the scene."""
+    n = n or rng.randint(5, 9)
+    s = min(W, H)
+    for i in range(n):
+        for _try in range(20):
+            x, y = rng.uniform(W * 0.06, W * 0.94), rng.uniform(H * 0.06, H * 0.7)
+            if not avoid or not any(a[0] < x < a[2] and a[1] < y < a[3] for a in avoid):
+                break
+        kind = rng.choice(["star", "star", "dot", "ring", "plus"])
+        r = s * rng.uniform(0.008, 0.016)
+        col = rng.choice(k.fill[1:] or [k.accent])
+        if kind == "star":
+            pts = []
+            for j in range(8):
+                a = math.pi / 4 * j
+                rr = r * (1.6 if j % 2 == 0 else 0.42)
+                pts.append((x + math.cos(a) * rr, y + math.sin(a) * rr))
+            doc.add("Sparkles", Shape(smooth_closed(pts, 0.25), fill=col))
+        elif kind == "dot":
+            doc.add("Sparkles", Shape(circle(x, y, r * 0.6), fill=col))
+        elif kind == "ring":
+            doc.add("Sparkles", Shape(circle(x, y, r * 0.8), stroke=col, width=r * 0.35))
+        else:
+            doc.add("Sparkles", Shape(polygon([(x - r, y), (x + r, y)], closed=False), stroke=col, width=r * 0.4, cap="round"))
+            doc.add("Sparkles", Shape(polygon([(x, y - r), (x, y + r)], closed=False), stroke=col, width=r * 0.4, cap="round"))
+
+
+def _plant(doc, k, rng, x, gy, h, layer="Decor"):
+    """A potted plant standing on gy, h tall."""
+    pw = h * 0.36
+    green = "#5FB37A" if k.style == "color" else (k.c(2) if k.style == "mono" else "#FFFFFF")
+    leaf2 = mix(green, "#000000", 0.18) if k.style != "line" else k.c(1)
+    for j in range(rng.randint(4, 6)):
+        a = math.radians(-90 + rng.uniform(-48, 48))
+        L = h * rng.uniform(0.45, 0.75)
+        tip = (x + math.cos(a) * L, gy - h * 0.38 + math.sin(a) * L)
+        base = (x, gy - h * 0.38)
+        nx, ny = -math.sin(a), math.cos(a)
+        w = L * 0.22
+        mid = ((base[0] + tip[0]) / 2, (base[1] + tip[1]) / 2)
+        k.add(doc, layer, smooth_closed([base, (mid[0] + nx * w, mid[1] + ny * w), tip, (mid[0] - nx * w, mid[1] - ny * w)], 0.8),
+              green if j % 2 else leaf2)
+    k.add(doc, layer, polygon([(x - pw / 2, gy - h * 0.42), (x + pw / 2, gy - h * 0.42), (x + pw * 0.38, gy), (x - pw * 0.38, gy)]),
+          k.c(3) if k.style != "line" else k.c(2))
+
+
+def _bars(doc, k, x0, y0, w, h, vals, layer="Props", cols=None):
+    """A bar chart inside the box (x0, y0, w, h)."""
+    n = len(vals)
+    gap = w / (n * 3 + 1)
+    bw = gap * 2
+    for i, v in enumerate(vals):
+        bx = x0 + gap + i * (bw + gap)
+        bh = h * v
+        k.add(doc, layer, rounded_rect(bx, y0 + h - bh, bw, bh, min(bw * 0.18, bh / 2)), (cols or k.fill[1:])[i % len(cols or k.fill[1:])])
+
+
+def _line_chart(doc, k, x0, y0, w, h, vals, layer="Props", col=None):
+    pts = [(x0 + w * i / (len(vals) - 1), y0 + h * (1 - v)) for i, v in enumerate(vals)]
+    k.line(doc, layer, pts, col=col or k.accent if not k.flat else col or k.accent, w=k.lw * 1.8)
+    for p in pts:
+        k.add(doc, layer, circle(p[0], p[1], k.lw * 2.2), "#FFFFFF")
+
+
+def _donut(doc, k, cx, cy, r, layer="Props"):
+    k.add(doc, layer, circle(cx, cy, r), k.c(1))
+    a0 = -math.pi / 2
+    for j, frac in enumerate((0.42, 0.33)):
+        a1 = a0 + math.tau * frac
+        pts = [(cx, cy)] + [(cx + math.cos(a0 + (a1 - a0) * t / 16) * r, cy + math.sin(a0 + (a1 - a0) * t / 16) * r) for t in range(17)]
+        k.add(doc, layer, polygon(pts), k.c(2 + j))
+        a0 = a1
+    k.add(doc, layer, circle(cx, cy, r * 0.5), k.screen if k.style != "line" else "#FFFFFF")
+
+
+def _window(doc, k, x, y, w, h, layer="Props", dots=True):
+    """An app window: rounded panel with a top bar. Returns the content box."""
+    r = min(w, h) * 0.05
+    k.add(doc, layer, rounded_rect(x, y, w, h, r), "#FFFFFF")
+    bar = h * 0.09
+    k.add(doc, layer, rounded_rect(x, y, w, bar, r), k.c(1) if k.style != "color" else mix(k.accent, "#FFFFFF", 0.55))
+    if dots:
+        for j in range(3):
+            doc.add(layer, Shape(circle(x + bar * (0.6 + 0.55 * j), y + bar / 2, bar * 0.16),
+                                 fill=k.dark if k.style != "color" else ["#F2685B", "#F7C548", "#5FB37A"][j]))
+    return x + w * 0.06, y + bar + h * 0.06, w * 0.88, h - bar - h * 0.12
+
+
+def _text_lines(doc, k, x, y, w, n, gap, layer="Props", col=None):
+    """Placeholder lines (no real words)."""
+    for i in range(n):
+        ww = w * (0.55 + 0.45 * ((i * 37) % 7) / 7)
+        k.add(doc, layer, rounded_rect(x, y + i * gap, ww, gap * 0.42, gap * 0.21), col or (k.c(1) if k.style != "line" else "#DDE1EA"),
+              stroke=False)
+
+
+def _seat(doc, k, J, layer="Props", kind="chair"):
+    """A chair or cube under a seated person (from the skeleton's seat anchor)."""
+    sx, sy = J["_anchors"]["seat"]
+    gy = J["_anchors"]["ground"][1]
+    u = J["_u"]
+    d = J["_d"]
+    if kind == "cube":
+        w = 26 * u
+        k.add(doc, layer, rounded_rect(sx - w / 2, sy, w, gy - sy, 2 * u), k.c(2))
+        return
+    w = 22 * u
+    k.add(doc, layer, rounded_rect(sx - w * 0.55, sy, w, 3.2 * u, 1.4 * u), k.c(3) if k.style != "line" else k.c(1))
+    bx = sx - d * w * 0.5
+    k.add(doc, layer, rounded_rect(bx - 1.6 * u, sy - 26 * u, 3.4 * u, 28 * u, 1.6 * u), k.c(3) if k.style != "line" else k.c(1))
+    k.line(doc, layer, [(sx, sy + 3 * u), (sx, gy - 4 * u)], w=k.lw * 2.2)
+    k.line(doc, layer, [(sx - 9 * u, gy - 1 * u), (sx + 9 * u, gy - 1 * u)], w=k.lw * 2.2)
+
+
+def _people(doc, k, rng, specs):
+    """specs: [(x, ground, pose, facing, reach or None)] -> skeletons."""
+    out = []
+    for x, gy, pose, d, reach in specs:
+        lk = k.look(rng)
+        if isinstance(pose, str) and pose.startswith("sit"):
+            lk["bag"] = "none"
+        out.append(P.person(doc, x, gy, k.u * 100, pose, lk, d, layer="People", reach=reach,
+                            hold_col=k.dark, screen_col=k.screen))
+    return out
+
+
+def _info(style, colors, bg):
+    title, tags = SUBJECTS[style]
+    return {"kind": "background", "style": style, "subject": title, "motifs": tags[:5],
+            "tags": tags + ["people", "concept illustration", "flat illustration", "vector illustration", "characters",
+                            "business", "modern", "web banner", "landing page"],
+            "colors": colors, "bg": bg, "size_class": "large_digital", "adobe_category": 3,
+            "ss_categories": ["People", "Business/Finance"] if style not in ("coding", "social", "search") else ["People", "Technology"]}
+
+
+# ---------------------------------------------------------------- the scenes
+def dashboard(rng, W, H, pal):
+    doc, k = _new(rng, W, H, pal)
+    gy = H * 0.9
+    _backdrop(doc, k, rng, W, H)
+    flip = rng.random() < 0.5
+    sw, sh = W * 0.44, H * 0.5
+    sx = W * 0.5 - sw * 0.35 if not flip else W * 0.5 - sw * 0.65
+    sy = H * 0.12
+    cx, cy, cw, ch = _window(doc, k, sx, sy, sw, sh)
+    _bars(doc, k, cx, cy + ch * 0.45, cw * 0.48, ch * 0.55, [rng.uniform(0.3, 1) for _ in range(5)])
+    _donut(doc, k, cx + cw * 0.78, cy + ch * 0.28, ch * 0.26)
+    _line_chart(doc, k, cx + cw * 0.56, cy + ch * 0.62, cw * 0.42, ch * 0.32, [rng.uniform(0.1, 0.9) for _ in range(5)])
+    _text_lines(doc, k, cx, cy, cw * 0.4, 3, ch * 0.11)
+    # stand: one points at the screen, one holds a tablet
+    left = sx - W * 0.08 if not flip else sx + sw + W * 0.08
+    tgt = (sx + sw * 0.08, cy + ch * 0.62) if not flip else (sx + sw * 0.92, cy + ch * 0.5)
+    other = sx + sw + W * 0.1 if not flip else sx - W * 0.1
+    _people(doc, k, rng, [(left, gy, "stand", 1 if not flip else -1, {"f": tgt}),
+                          (other, gy, "tablet", -1 if not flip else 1, None)])
+    _sparkles(doc, k, rng, W, H, avoid=[(sx, sy, sx + sw, sy + sh)])
+    return doc, _info("dashboard", k.fill, k.bg)
+
+
+def shopping(rng, W, H, pal):
+    doc, k = _new(rng, W, H, pal)
+    gy = H * 0.9
+    _backdrop(doc, k, rng, W, H)
+    pw, ph = H * 0.38, H * 0.72
+    px = W * 0.5 - pw / 2
+    py = gy - ph - H * 0.02
+    k.add(doc, "Props", rounded_rect(px, py, pw, ph, pw * 0.14), k.dark)
+    ix, iy, iw, ih = px + pw * 0.06, py + pw * 0.08, pw * 0.88, ph - pw * 0.16
+    k.add(doc, "Props", rounded_rect(ix, iy, iw, ih, pw * 0.1), "#FFFFFF")
+    for j in range(2):                               # two product cards and a buy button
+        by = iy + ih * (0.08 + 0.4 * j)
+        k.add(doc, "Props", rounded_rect(ix + iw * 0.08, by, iw * 0.84, ih * 0.34, iw * 0.05), k.c(1 + j))
+        k.add(doc, "Props", rounded_rect(ix + iw * 0.14, by + ih * 0.05, iw * 0.3, ih * 0.22, iw * 0.04), "#FFFFFF")
+        _text_lines(doc, k, ix + iw * 0.5, by + ih * 0.07, iw * 0.34, 3, ih * 0.06, col="#FFFFFF")
+    btn = (ix + iw * 0.2, iy + ih * 0.86, iw * 0.6, ih * 0.08)
+    k.add(doc, "Props", rounded_rect(*btn, btn[3] / 2), k.c(3))
+    # someone taps the phone, someone carries a parcel, bags float around
+    _people(doc, k, rng, [(px - W * 0.12, gy, "stand", 1, {"f": (px + pw * 0.2, btn[1] + btn[3] / 2)}),
+                          (px + pw + W * 0.2, gy, "carry", -1, None)])
+    for j in range(rng.randint(2, 3)):                # shopping bags
+        bx = W * rng.uniform(0.05, 0.15) if j < 2 else W * rng.uniform(0.78, 0.86)
+        by = H * (rng.uniform(0.12, 0.42) if j < 2 else rng.uniform(0.08, 0.16))
+        bw = H * 0.08
+        k.add(doc, "Decor", rounded_rect(bx, by, bw, bw * 1.1, bw * 0.08), k.c(1 + j))
+        k.line(doc, "Decor", [(bx + bw * 0.28, by), (bx + bw * 0.3, by - bw * 0.32), (bx + bw * 0.7, by - bw * 0.32), (bx + bw * 0.72, by)])
+    _sparkles(doc, k, rng, W, H, avoid=[(px, py, px + pw, py + ph)])
+    return doc, _info("shopping", k.fill, k.bg)
+
+
+def remote_work(rng, W, H, pal):
+    doc, k = _new(rng, W, H, pal)
+    gy = H * 0.9
+    _backdrop(doc, k, rng, W, H)
+    d = rng.choice((1, -1))
+    u = k.u
+    # window on the wall
+    wx, wy, ww, wh = (W * 0.58 if d == 1 else W * 0.12), H * 0.12, W * 0.28, H * 0.3
+    k.add(doc, "Background", rounded_rect(wx, wy, ww, wh, H * 0.01), k.screen if k.style != "line" else "#FFFFFF")
+    k.line(doc, "Background", [(wx + ww / 2, wy), (wx + ww / 2, wy + wh)])
+    k.line(doc, "Background", [(wx, wy + wh / 2), (wx + ww, wy + wh / 2)])
+    # desk
+    dx = W * 0.5 + d * W * 0.08
+    top = gy - 40 * u
+    dw = W * 0.36
+    k.add(doc, "Props", rounded_rect(dx - dw / 2, top, dw, 3.2 * u, 1.2 * u), k.c(3) if k.style != "line" else k.c(1))
+    for sx in (dx - dw * 0.44, dx + dw * 0.44):
+        k.line(doc, "Props", [(sx, top + 3 * u), (sx, gy)], w=k.lw * 2.4)
+    # laptop on the desk, facing the person
+    lx = dx + d * dw * 0.12
+    lw_ = 26 * u
+    k.add(doc, "Front", polygon([(lx - lw_ / 2, top), (lx + lw_ / 2, top), (lx + lw_ / 2 + d * 0 - d * 4 * u, top - 18 * u),
+                                 (lx - lw_ / 2 - d * 4 * u, top - 18 * u)]), k.dark)
+    k.add(doc, "Front", rounded_rect(lx - lw_ * 0.62, top - 1.6 * u, lw_ * 1.24, 1.8 * u, 0.8 * u), k.c(1))
+    # the person sits on a chair in front of the desk, hands on the keyboard
+    px = dx - d * dw * 0.36
+    keys = (lx - d * lw_ * 0.45, top - 2.4 * u)
+    J = _people(doc, k, rng, [(px, gy, "sit_type", d, {"f": keys, "b": (keys[0] - d * 3 * u, keys[1] + 0.5 * u)})])[0]
+    _seat(doc, k, J, layer="Background")
+    _plant(doc, k, rng, dx + d * dw * 0.36, top, H * 0.16, layer="Props")
+    # a desk lamp
+    lpx = dx + d * dw * 0.3
+    k.line(doc, "Props", [(lpx, top), (lpx - d * 6 * u, top - 16 * u), (lpx + d * 2 * u, top - 26 * u)], w=k.lw * 1.8)
+    k.add(doc, "Props", polygon([(lpx + d * 2 * u, top - 30 * u), (lpx + d * 10 * u, top - 24 * u), (lpx + d * 3 * u, top - 20 * u)]), k.c(2))
+    k.add(doc, "Props", rounded_rect(lpx - 4 * u, top - 1.5 * u, 8 * u, 1.5 * u, 0.7 * u), k.c(2))
+    _sparkles(doc, k, rng, W, H, n=4, avoid=[(wx, wy, wx + ww, wy + wh)])
+    return doc, _info("remote_work", k.fill, k.bg)
+
+
+def presentation(rng, W, H, pal):
+    doc, k = _new(rng, W, H, pal)
+    gy = H * 0.9
+    _backdrop(doc, k, rng, W, H)
+    d = rng.choice((1, -1))
+    bw, bh = W * 0.36, H * 0.42
+    bx = W * 0.5 - bw / 2 + d * W * 0.12
+    by = H * 0.12
+    k.add(doc, "Props", rounded_rect(bx, by, bw, bh, H * 0.012), "#FFFFFF")
+    for sx in (bx + bw * 0.25, bx + bw * 0.75):        # easel legs
+        k.line(doc, "Background", [(sx, by + bh), (sx - (bw * 0.06 if sx < bx + bw / 2 else -bw * 0.06), gy)], w=k.lw * 2.2)
+    cx, cy, cw, ch = bx + bw * 0.08, by + bh * 0.12, bw * 0.84, bh * 0.76
+    if rng.random() < 0.5:
+        _bars(doc, k, cx, cy + ch * 0.3, cw * 0.55, ch * 0.7, [0.35, 0.55, 0.45, 0.8])
+        _donut(doc, k, cx + cw * 0.8, cy + ch * 0.55, ch * 0.28)
+    else:
+        _line_chart(doc, k, cx, cy + ch * 0.25, cw, ch * 0.7, [0.2, 0.45, 0.35, 0.7, 0.9])
+    _text_lines(doc, k, cx, cy, cw * 0.4, 2, ch * 0.12)
+    # the speaker points at the board from beside it; two listeners sit facing it
+    sx = bx + (bw + W * 0.07 if d == 1 else -W * 0.07)
+    tgt = (bx + bw * (0.85 if d == 1 else 0.15), cy + ch * 0.4)
+    au = [W * 0.5 - d * W * 0.2, W * 0.5 - d * W * 0.39]
+    J = _people(doc, k, rng, [(sx, gy, "stand", -d, {"f": tgt}),
+                              (au[0], gy, "sit", d, None), (au[1], gy, "sit_relax", d, None)])
+    for j in J[1:]:
+        _seat(doc, k, j, layer="Background")
+    _sparkles(doc, k, rng, W, H, n=5, avoid=[(bx, by, bx + bw, by + bh)])
+    return doc, _info("presentation", k.fill, k.bg)
+
+
+def _piece(cx, cy, s, knobs):
+    """A puzzle piece (square with round knobs/holes): knobs = (top, right, bottom, left), 1 out, -1 in, 0 flat."""
+    pts = []
+    h = s / 2
+    corners = [(-h, -h), (h, -h), (h, h), (-h, h)]
+    for e in range(4):
+        (x0, y0), (x1, y1) = corners[e], corners[(e + 1) % 4]
+        nx, ny = (y1 - y0) / s, -(x1 - x0) / s
+        for t in (0.0, 0.36):
+            pts.append((cx + x0 + (x1 - x0) * t, cy + y0 + (y1 - y0) * t))
+        if knobs[e]:
+            mx, my = x0 + (x1 - x0) * 0.5, y0 + (y1 - y0) * 0.5
+            o = knobs[e] * s * 0.2
+            for a in range(9):
+                aa = math.pi * a / 8
+                tx, ty = (x1 - x0) / s, (y1 - y0) / s
+                px = mx - tx * math.cos(aa) * s * 0.14 + nx * (o * 0.5 + math.sin(aa) * o)
+                py = my - ty * math.cos(aa) * s * 0.14 + ny * (o * 0.5 + math.sin(aa) * o)
+                pts.append((cx + px, cy + py))
+        pts.append((cx + x0 + (x1 - x0) * 0.64, cy + y0 + (y1 - y0) * 0.64))
+    return polygon(pts)
+
+
+def teamwork(rng, W, H, pal):
+    doc, k = _new(rng, W, H, pal)
+    gy = H * 0.9
+    _backdrop(doc, k, rng, W, H)
+    s = H * 0.2
+    cx, cy = W * 0.5, H * 0.36
+    knobs = [(0, 1, -1, 0), (0, 0, 1, -1), (1, 1, 0, 0), (-1, 0, 0, -1)]
+    offs = [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.62, 0.62)]   # the last piece is still being placed
+    for j, ((ox, oy), kn) in enumerate(zip(offs, knobs)):
+        k.add(doc, "Props", _piece(cx + ox * s, cy + oy * s, s, kn), k.c(1 + j))
+    # three people: two reach up to hold the pieces, one carries the last one in
+    _people(doc, k, rng, [(cx - s * 1.65, gy, "stand", 1, {"f": (cx - s * 0.95, cy + s * 0.2)}),
+                          (cx + s * 1.75, gy, "stand", -1, {"f": (cx + s * 1.05, cy + s * 0.55)}),
+                          (cx - s * 0.1, gy, "point_up", rng.choice((1, -1)), None)])
+    _sparkles(doc, k, rng, W, H, avoid=[(cx - s * 1.2, cy - s * 1.2, cx + s * 1.3, cy + s * 1.3)])
+    return doc, _info("teamwork", k.fill, k.bg)
+
+
+def success(rng, W, H, pal):
+    doc, k = _new(rng, W, H, pal)
+    gy = H * 0.9
+    _backdrop(doc, k, rng, W, H)
+    n = 4
+    bw = W * 0.08
+    x0 = W * 0.5 - (n * bw + (n - 1) * bw * 0.45) / 2
+    tops = []
+    for i in range(n):
+        h = H * (0.14 + 0.1 * i)
+        x = x0 + i * bw * 1.45
+        k.add(doc, "Props", rounded_rect(x, gy - h, bw, h, bw * 0.12), k.c(1 + i))
+        tops.append((x + bw / 2, gy - h))
+    # an arrow sweeping up past the tallest bar
+    pts = [(x0 - bw * 0.4, gy - H * 0.12), (tops[1][0], tops[1][1] - H * 0.08), (tops[2][0], tops[2][1] - H * 0.04),
+           (tops[3][0] + bw * 0.9, tops[3][1] - H * 0.2)]
+    k.line(doc, "Front", pts, col=k.dark if k.style != "color" else k.accent, w=k.lw * 3.2)
+    ax, ay = pts[-1]
+    k.add(doc, "Front", polygon([(ax + H * 0.03, ay - H * 0.03), (ax - H * 0.04, ay - H * 0.005), (ax + H * 0.005, ay + H * 0.04)]),
+          k.dark if k.style != "color" else k.accent)
+    # someone celebrates on top of the tallest bar, someone cheers from the floor
+    k.u *= 0.62
+    _people(doc, k, rng, [(tops[3][0], tops[3][1], "celebrate", -1, None)])
+    k.u /= 0.62
+    _people(doc, k, rng, [(x0 - W * 0.12, gy, rng.choice(["thumbs_up", "wave", "point_up"]), 1, None)])
+    _sparkles(doc, k, rng, W, H, avoid=[(x0, tops[3][1] - H * 0.3, x0 + n * bw * 1.45, gy)])
+    return doc, _info("success", k.fill, k.bg)
+
+
+def _bubble(doc, k, x, y, w, h, tail, col, layer="Decor", dots=False):
+    path = smooth_closed([(x, y + h * 0.5), (x + w * 0.08, y), (x + w * 0.92, y), (x + w, y + h * 0.5), (x + w * 0.92, y + h),
+                          (x + w * (0.3 if tail < 0 else 0.78), y + h), (x + w * (0.18 if tail < 0 else 0.9), y + h * 1.35),
+                          (x + w * (0.2 if tail < 0 else 0.66), y + h), (x + w * 0.08, y + h)], 0.35)
+    k.add(doc, layer, path, col)
+    if dots:
+        for j in range(3):
+            doc.add(layer, Shape(circle(x + w * (0.32 + 0.18 * j), y + h * 0.5, h * 0.09), fill=k.dark if luminance(col) > 0.5 else "#FFFFFF"))
+    else:
+        _text_lines(doc, k, x + w * 0.14, y + h * 0.28, w * 0.66, 2, h * 0.26, layer=layer,
+                    col=mix(col, "#000000", 0.2) if luminance(col) > 0.4 else mix(col, "#FFFFFF", 0.5))
+
+
+def support(rng, W, H, pal):
+    doc, k = _new(rng, W, H, pal)
+    gy = H * 0.9
+    _backdrop(doc, k, rng, W, H)
+    J = _people(doc, k, rng, [(W * 0.3, gy, "phone_call", 1, None), (W * 0.7, gy, "sit_laptop", -1, None)])
+    _seat(doc, k, J[1], layer="Background", kind="cube")
+    _bubble(doc, k, W * 0.34, H * 0.12, W * 0.18, H * 0.11, -1, k.c(1), dots=True)
+    _bubble(doc, k, W * 0.5, H * 0.26, W * 0.2, H * 0.12, 1, k.c(2))
+    _bubble(doc, k, W * 0.38, H * 0.42, W * 0.14, H * 0.09, -1, k.c(3) if len(k.fill) > 3 else k.c(1), dots=True)
+    _sparkles(doc, k, rng, W, H, n=5, avoid=[(W * 0.32, H * 0.1, W * 0.72, H * 0.55)])
+    return doc, _info("support", k.fill, k.bg)
+
+
+def search(rng, W, H, pal):
+    doc, k = _new(rng, W, H, pal)
+    gy = H * 0.9
+    _backdrop(doc, k, rng, W, H)
+    d = rng.choice((1, -1))
+    # documents / browser cards behind
+    for j in range(3):
+        x = W * 0.5 - d * W * (0.02 + 0.08 * j) - W * 0.11
+        y = H * (0.14 + 0.06 * j)
+        cx, cy, cw, ch = _window(doc, k, x, y, W * 0.22, H * 0.28, layer="Background", dots=j == 2)
+        _text_lines(doc, k, cx, cy, cw, 4, ch * 0.2, layer="Background")
+    # a big magnifier held up by one person
+    mx, my, mr = W * 0.5 + d * W * 0.06, H * 0.36, H * 0.12
+    hx = mx + d * mr * 1.5
+    hy = my + mr * 1.5
+    k.add(doc, "Front", polygon([(mx + d * mr * 0.66, my + mr * 0.66), (mx + d * mr * 0.8, my + mr * 0.52),
+                                 (hx + d * mr * 0.12, hy - mr * 0.12), (hx - d * mr * 0.12, hy + mr * 0.12)]), k.dark)
+    k.add(doc, "Front", circle(mx, my, mr * 1.12), k.c(2) if k.style != "line" else k.c(1))
+    k.add(doc, "Front", circle(mx, my, mr * 0.9), mix(k.screen, "#FFFFFF", 0.4))
+    k.line(doc, "Front", [(mx - mr * 0.5, my - mr * 0.2), (mx - mr * 0.2, my - mr * 0.52)], col="#FFFFFF", w=k.lw * 2.5)
+    J = _people(doc, k, rng, [(hx + d * W * 0.1, gy, "stand", -d, {"f": (hx, hy), "b": (hx + d * mr * 0.12, hy + mr * 0.2)}),
+                              (W * 0.5 - d * W * 0.3, gy, "read", d, None)])
+    _plant(doc, k, rng, W * 0.5 - d * W * 0.42, gy, H * 0.18)
+    _sparkles(doc, k, rng, W, H, n=5)
+    return doc, _info("search", k.fill, k.bg)
+
+
+def coding(rng, W, H, pal):
+    doc, k = _new(rng, W, H, pal)
+    gy = H * 0.9
+    _backdrop(doc, k, rng, W, H)
+    d = rng.choice((1, -1))
+    wx, wy, ww, wh = W * 0.5 - W * 0.2 + d * W * 0.08, H * 0.1, W * 0.4, H * 0.46
+    cx, cy, cw, ch = _window(doc, k, wx, wy, ww, wh)
+    cols = k.fill[1:] or [k.accent]
+    for i in range(7):                                  # coloured code lines with indents
+        ind = [0, 1, 2, 2, 1, 2, 0][i]
+        x = cx + cw * 0.08 * ind
+        y = cy + i * ch * 0.13
+        for j, frac in enumerate((0.18, 0.32, 0.14)[: 1 + (i * 7 + j if False else i) % 3]):
+            k.add(doc, "Props", rounded_rect(x, y, cw * frac, ch * 0.06, ch * 0.03), cols[(i + j) % len(cols)], stroke=False)
+            x += cw * (frac + 0.03)
+    # </> badge
+    bx, by = wx + (ww if d == -1 else 0) - W * 0.03, wy + wh * 0.7
+    k.add(doc, "Front", circle(bx, by, H * 0.06), k.c(2))
+    for sgn in (-1, 1):
+        k.line(doc, "Front", [(bx + sgn * H * 0.012, by - H * 0.022), (bx + sgn * H * 0.032, by), (bx + sgn * H * 0.012, by + H * 0.022)],
+               col="#FFFFFF", w=k.lw * 2)
+    J = _people(doc, k, rng, [(W * 0.5 - d * W * 0.32, gy, "sit_laptop", d, None),
+                              (wx + (ww + W * 0.055 if d == 1 else -W * 0.055), gy, "stand", -d,
+                               {"f": (wx + (ww * 0.9 if d == 1 else ww * 0.1), cy + ch * 0.35)})])
+    _seat(doc, k, J[0], layer="Background", kind="cube")
+    _sparkles(doc, k, rng, W, H, n=5, avoid=[(wx, wy, wx + ww, wy + wh)])
+    return doc, _info("coding", k.fill, k.bg)
+
+
+def _heart(cx, cy, r):
+    pts = []
+    for i in range(40):
+        t = math.tau * i / 40
+        x = 16 * math.sin(t) ** 3
+        y = -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
+        pts.append((cx + x * r / 16, cy + y * r / 16))
+    return polygon(pts)
+
+
+def social(rng, W, H, pal):
+    doc, k = _new(rng, W, H, pal)
+    gy = H * 0.9
+    _backdrop(doc, k, rng, W, H)
+    pw, ph = H * 0.36, H * 0.68
+    px, py = W * 0.5 - pw / 2, gy - ph - H * 0.03
+    k.add(doc, "Props", rounded_rect(px, py, pw, ph, pw * 0.14), k.dark)
+    ix, iy, iw, ih = px + pw * 0.06, py + pw * 0.08, pw * 0.88, ph - pw * 0.16
+    k.add(doc, "Props", rounded_rect(ix, iy, iw, ih, pw * 0.1), "#FFFFFF")
+    k.add(doc, "Props", circle(ix + iw * 0.18, iy + ih * 0.08, iw * 0.08), k.c(2))
+    _text_lines(doc, k, ix + iw * 0.32, iy + ih * 0.05, iw * 0.5, 2, ih * 0.035)
+    k.add(doc, "Props", rounded_rect(ix + iw * 0.08, iy + ih * 0.16, iw * 0.84, ih * 0.42, iw * 0.05), k.c(1))
+    k.add(doc, "Props", polygon([(ix + iw * 0.12, iy + ih * 0.55), (ix + iw * 0.4, iy + ih * 0.3), (ix + iw * 0.6, iy + ih * 0.46),
+                                 (ix + iw * 0.72, iy + ih * 0.38), (ix + iw * 0.88, iy + ih * 0.55)]), k.c(3) if len(k.fill) > 3 else k.c(2))
+    _text_lines(doc, k, ix + iw * 0.08, iy + ih * 0.64, iw * 0.84, 3, ih * 0.06)
+    # floating likes
+    hearts = [(px - W * 0.05, py + ph * 0.2, H * 0.05), (px + pw + W * 0.06, py + ph * 0.1, H * 0.06), (px + pw + W * 0.02, py + ph * 0.45, H * 0.035)]
+    for j, (x, y, r) in enumerate(hearts):
+        k.add(doc, "Decor", rounded_rect(x - r * 1.3, y - r * 1.2, r * 2.6, r * 2.4, r * 0.6), k.c(1 + j))
+        k.add(doc, "Decor", _heart(x, y, r * 0.8), "#FFFFFF" if k.style != "line" else k.accent, stroke=False)
+    _people(doc, k, rng, [(px - W * 0.15, gy, rng.choice(["phone_look", "wave"]), 1, None),
+                          (px + pw + W * 0.15, gy, "stand", -1, {"f": (px + pw * 0.85, py + ph * 0.6)})])
+    _sparkles(doc, k, rng, W, H, avoid=[(px, py, px + pw, py + ph)])
+    return doc, _info("social", k.fill, k.bg)
+
+
+GENERATORS = {"dashboard": dashboard, "shopping": shopping, "remote_work": remote_work, "presentation": presentation,
+              "teamwork": teamwork, "success": success, "support": support, "search": search, "coding": coding, "social": social}

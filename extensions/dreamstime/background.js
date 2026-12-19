@@ -21,8 +21,11 @@ const defaults = {
   pick: { categories: null, batches: null, order: "newest", singles: true, seasonal: "any", maxPerRun: 0, reserve: 0, make: true },
   week: null,           // last numbers read on the page {limit, left, ready, unfinished, at}
   log: [],
-  lastAutoWeek: ""
+  lastAutoWeek: "",
+  ssAuto: true,         // apply Vector Studio's Shutterstock CSV on the Submit page by itself
+  ssOpen: true          // and open the Submit page (in the background) when one is due
 };
+const SS_SUBMIT_URL = "https://submit.shutterstock.com/portfolio/not_submitted/photo";
 
 async function get() {
   const s = await browser.storage.local.get(defaults);
@@ -290,7 +293,30 @@ browser.runtime.onMessage.addListener(async (m) => {
     case "submitted": await submitted(m.n, m.message); return { ok: true };
     case "log": await log(m.msg); return { ok: true };
     case "stopWithMessage": await set({ run: null }); await log(m.msg); return { ok: true };
+    case "ssState": { const s = await get(); return { ssAuto: s.ssAuto, ssOpen: s.ssOpen }; }
+    case "ssPending": try { return await link("/shutterstock/pending" + (m.force ? "?force=1" : "")); } catch (e) { return { error: e.message }; }
+    case "ssApplied":
+      try { await link("/shutterstock/applied", { id: m.id, ok: m.ok, result: m.result, missing: m.missing }); } catch (e) { /* offline */ }
+      await log(`Shutterstock CSV: ${m.result || (m.ok ? "applied" : "not applied")}.`);
+      return { ok: true };
+    case "ssSkip": try { await link("/shutterstock/skip", { id: m.id }); } catch (e) { /* offline */ } return { ok: true };
   }
+});
+
+// Shutterstock: when a queued CSV is due and no Submit page is open, open one in the background; its page script
+// applies the CSV. Checked every 5 minutes while Firefox runs.
+browser.alarms.get("sscsv").then((a) => { if (!a) browser.alarms.create("sscsv", { periodInMinutes: 5, delayInMinutes: 1 }); });
+browser.alarms.onAlarm.addListener(async (a) => {
+  if (a.name !== "sscsv") return;
+  const s = await get();
+  if (!s.ssAuto || !s.ssOpen || !s.code) return;
+  let p;
+  try { p = await link("/shutterstock/pending"); } catch (e) { return; }
+  if (!p || !p.item) return;
+  const tabs = await browser.tabs.query({ url: "https://submit.shutterstock.com/portfolio/not_submitted*" });
+  if (tabs.length) { await browser.tabs.reload(tabs[0].id); return; }
+  await browser.tabs.create({ url: SS_SUBMIT_URL, active: false });
+  await log(`Shutterstock: opened the Submit page to apply ${p.item.name}.`);
 });
 
 // Weekly: once per Dreamstime week (it resets on Sunday), open the upload page and fill the week.

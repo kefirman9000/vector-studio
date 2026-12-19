@@ -15,6 +15,28 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.121.0
+- **People & concept scenes** (new category, 10 styles): flat concept illustrations of people at work, the look of the
+  big "concept illustration" sellers. Scenes: an analytics dashboard, shopping on a big phone, working from home, a
+  presentation, a teamwork puzzle, a growth chart, customer support chat, search with a magnifier, coding and social
+  media. People point at, tap and hold the props; soft background shapes, plants and sparkles; no text, no faces.
+  Each picture takes one people look: colour with one outline, flat, a single hue, or line-art with one accent.
+- **New people engine** (vsg/people.py): faceless characters built on a real skeleton, with 26 poses, 5 body types,
+  hands that reach exact points, feet with a working ankle, cel shading with one outline round the figure, 11 hair
+  styles, beards, hats, bags, patterns and shoes. Stress-tested on thousands of random poses.
+- **Ready-made category mixes**: on the Batch page (and in Simple mode's Anything) pick ⭐ Top sellers, 💰 My best
+  sellers, 📅 In season now, 🌲 Evergreen, ✨ Least made first, or a theme (business & tech, backgrounds & textures,
+  print & stationery, icons & UI, kids & education, world & travel, nature & lifestyle). Top sellers starts from
+  steady sellers on the big agencies, lifts what's in season 2-6 months ahead and leans towards your own best sellers
+  once sales reports are imported. A chosen mix is worked out again at every batch, so it follows the calendar.
+- **More batch options** (More options): prefer the styles you've made least, leave out styles you rated down, and
+  no style more than N times per batch.
+- **Shutterstock CSV applied for you**: after an upload to Shutterstock, the browser extension (now *Vector Studio
+  for Dreamstime & Shutterstock*, 1.5.0) presses Shutterstock's own Upload CSV button on the Submit page with the CSV
+  of just those designs, once the files have shown up (about 5 minutes), and retries files that weren't there yet.
+  IPTC Tagger (2026.12.18.1) hands its Shutterstock CSV over the same way. Submitting for review stays your click.
+  Rebuild and reinstall the extension from Upload › Dreamstime to get it.
+
 ## New in 1.120.0
 - **Flags are never stretched**: the national day banner with the flag at the bottom now shows a waving flag at its
   true proportions under the words, and waving close-ups scale short flags (like the US flag) evenly and crop them

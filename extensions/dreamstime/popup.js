@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const send = (m) => browser.runtime.sendMessage(m);
 
-const ORIGINS = ["https://*.dreamstime.com/*", "http://127.0.0.1/*"];
+const ORIGINS = ["https://*.dreamstime.com/*", "http://127.0.0.1/*", "https://submit.shutterstock.com/*"];
 async function checkPerm() {
   const ok = await browser.permissions.contains({ origins: ORIGINS });
   $("perm").style.display = ok ? "none" : "block";
@@ -18,6 +18,10 @@ async function refresh() {
   $("connect").textContent = s.vs ? "Connected \u2713 (connect again)" : "Connect to Vector Studio";
   $("connect").classList.toggle("go", !s.vs);
   $("auto").checked = !!s.autoWeekly;
+  $("ssauto").checked = s.ssAuto !== false;
+  $("ssopen").checked = s.ssOpen !== false;
+  $("ss").textContent = s.vs ? (s.vs.ss_queued ? `Shutterstock: ${s.vs.ss_queued} CSV waiting to be applied` :
+    "Shutterstock: no CSV waiting") + (s.vs.ss_last ? ` | last: ${s.vs.ss_last.result} (${s.vs.ss_last.at})` : "") : "";
   const vs = $("vs");
   if (s.vs) {
     vs.className = s.vs.dreamstime_login ? "ok" : "warn";
@@ -60,7 +64,8 @@ $("code").addEventListener("input", async () => {
 });
 
 $("save").onclick = async () => {
-  await send({ type: "saveSettings", settings: { code: $("code").value.trim().toUpperCase(), autoWeekly: $("auto").checked } });
+  await send({ type: "saveSettings", settings: { code: $("code").value.trim().toUpperCase(), autoWeekly: $("auto").checked,
+    ssAuto: $("ssauto").checked, ssOpen: $("ssopen").checked } });
   $("saved").textContent = "Saved";
   setTimeout(() => ($("saved").textContent = ""), 1500);
   refresh();

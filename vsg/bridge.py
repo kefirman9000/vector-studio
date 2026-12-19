@@ -16,6 +16,10 @@ Upload tab, and requests coming from a web page (an http/https Origin) are refus
   GET  /dreamstime/job      progress of that
   POST /dreamstime/stop     stop the upload
   POST /dreamstime/report   the extension's view of the week (limit, left, submitted), shown in the Upload tab
+  GET  /shutterstock/pending the oldest Shutterstock CSV that is due (queued after an upload to Shutterstock), with
+                            its text, for the extension to put through Shutterstock's own "Upload CSV" button
+  POST /shutterstock/applied {"id", "ok", "result", "missing"}: how it went (missing > 0: offered again later)
+  POST /shutterstock/skip   {"id"}: drop one from the queue
 
 Without the code (extension origins only, never web pages):
   GET  /hello               "Vector Studio is here" + version, so the extension can tell "not open" from "wrong code"
@@ -81,6 +85,14 @@ def last_seen():
 
 
 _quick_cache = {}
+
+
+def _ss_queued():
+    try:
+        from . import sscsv
+        return sum(1 for x in sscsv.queue() if not x.get("done"))
+    except Exception:
+        return 0
 
 
 def _has_login():
@@ -549,7 +561,8 @@ class Handler(BaseHTTPRequestHandler):
                              "dreamstime_login": _quick("login", 30, lambda: _has_login()),
                              "unsent": _quick("unsent", 30, lambda: len(unsent_designs(_state["out_root"]()))),
                              "can_make": bool(_state["maker"] and _state["allow_make"]()),
-                             "job": _state["job"].status() if _state["job"] else None})
+                             "job": _state["job"].status() if _state["job"] else None,
+                             "ss_queued": _quick("ssq", 20, lambda: _ss_queued()), "ss_last": _state.get("ss_last")})
         elif self.path == "/dreamstime/options":
             self._send(200, options(_state["out_root"]()))
         elif self.path.startswith("/thumb?"):
@@ -566,6 +579,9 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(data)
         elif self.path == "/dreamstime/job":
             self._send(200, _state["job"].status() if _state["job"] else {"stage": "none"})
+        elif self.path.startswith("/shutterstock/pending"):
+            from . import sscsv
+            self._send(200, sscsv.pending(force="force=1" in self.path))
         else:
             self._send(404, {"error": "unknown"})
 
@@ -631,6 +647,21 @@ class Handler(BaseHTTPRequestHandler):
                 _state["job"] = j
                 j.start()
             self._send(200, {"started": True, "designs": have + short, "making": short})
+        elif self.path in ("/shutterstock/applied", "/shutterstock/skip"):
+            from . import sscsv
+            iid = str(data.get("id") or "")
+            if not iid:
+                return self._send(400, {"error": "no id"})
+            if self.path.endswith("skip"):
+                sscsv.skip(iid)
+            else:
+                try:
+                    missing = max(0, int(data.get("missing") or 0))
+                except (TypeError, ValueError):
+                    missing = 0
+                sscsv.applied(iid, bool(data.get("ok")), str(data.get("result") or ""), missing)
+            _state["ss_last"] = {"at": datetime.now().strftime("%H:%M:%S"), "result": str(data.get("result") or "")[:200]}
+            self._send(200, {"ok": True})
         elif self.path == "/dreamstime/stop":
             if _state["job"]:
                 _state["job"].stop()

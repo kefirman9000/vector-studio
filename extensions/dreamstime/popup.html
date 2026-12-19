@@ -20,7 +20,7 @@
 </style>
 </head>
 <body>
-<header>Vector Studio for Dreamstime</header>
+<header>Vector Studio for Dreamstime &amp; Shutterstock</header>
 <section id="perm" style="display:none">
   <div class="warn">Firefox hasn't given this extension access to Dreamstime and Vector Studio yet.</div>
   <button id="allow" class="go">Allow access</button>
@@ -29,6 +29,7 @@
   <div id="vs">Checking Vector Studio...</div>
   <div id="week"></div>
   <div id="run"></div>
+  <div id="ss" style="color:#8da2b5"></div>
 </section>
 <div id="prog" class="vsp-box"></div>
 <section class="row">
@@ -44,6 +45,8 @@
   <label>Pairing code (Vector Studio › Upload › Dreamstime): <input id="code" type="text" placeholder="XXXX-XXXX-XXXX"></label>
   </details>
   <label><input id="auto" type="checkbox"> Fill each new week by itself (Sundays, while Firefox and Vector Studio are open)</label>
+  <label><input id="ssauto" type="checkbox"> Shutterstock: apply Vector Studio's CSV on the Submit page by itself</label>
+  <label><input id="ssopen" type="checkbox"> ...and open the Submit page in the background when a CSV is due</label>
   <button id="save">Save</button> <span id="saved" class="ok"></span>
 </section>
 <section><div id="log"></div></section>

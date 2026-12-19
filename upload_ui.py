@@ -489,6 +489,10 @@ class UploadPanel(ttk.Frame):
             if s == "dreamstime" and self.dt_auto.get() and self._dt_watch(csv_dir):
                 steps.append("Dreamstime: the CSV is sent to your Dreamstime FTP folder by itself once Dreamstime has taken "
                              "the JPGs in (checked every 2 minutes; keep Vector Studio open until then).")
+            elif s == "shutterstock" and self._ss_queue():
+                steps.append("Shutterstock: the browser extension applies the CSV on Shutterstock's Submit page by itself in "
+                             "about 5 minutes, once the files show up there (keep Firefox open; the CSV is also at "
+                             f"{getattr(self, 'last_csv_files', {}).get(s, csv_dir)}).")
             elif s in CSV_ON_WEBSITE:
                 steps.append(f"{SITES.SITES[s]['label']}: {SITES.SITES[s]['after']}  (CSV with just these designs: "
                              f"{getattr(self, 'last_csv_files', {}).get(s, csv_dir)})")
@@ -528,6 +532,18 @@ class UploadPanel(ttk.Frame):
             self.last_csv_files[s] = path
         self.last_csv_dir = d
         return d
+
+    def _ss_queue(self):
+        """Queues the Shutterstock CSV for the extension to apply. False when there's nothing to queue."""
+        path = getattr(self, "last_csv_files", {}).get("shutterstock")
+        if not path:
+            return False
+        try:
+            from vsg import sscsv
+            names = [r["files"]["shutterstock"] for r in self._records_for("shutterstock", getattr(self, "_chosen_at_start", None))]
+            return bool(sscsv.add(path, names))
+        except Exception:
+            return False
 
     def _dt_csv(self, d):
         return next((os.path.join(d, n) for n in os.listdir(d) if n.startswith("dreamstime_")), None) if d else None

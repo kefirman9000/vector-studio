@@ -72,6 +72,7 @@ PICKS = [
     ("🏮", "Holidays", "Holidays (paper cut)"),
     ("🎍", "Japan", "Japanese New Year & seasons"),
     ("🏳", "Flags", "Flags of the world"),
+    ("🧑‍💼", "People", "People & concept scenes"),
 ]
 NO_HOLIDAY = "No holiday"
 RANDOM_HOLIDAY = "🎲 Random holiday"
@@ -388,8 +389,10 @@ class SimpleMode:
     def _s_show_mix(self):
         if getattr(self, "s_cat", None) is None or self.s_cat.get() != ANYTHING:
             return
-        m = batch.mix_summary(self.ui.get("cat_weights"))
-        self.s_head_hint.configure(text=f"your mix: {m}" if m else f"a random one of {len(batch.CATEGORIES)} categories each time")
+        m = batch.mix_summary(self._cat_mix() or {}) if hasattr(self, "_cat_mix") else batch.mix_summary(self.ui.get("cat_weights"))
+        nm = self.ui.get("mix_preset") or ""
+        self.s_head_hint.configure(text=(f"{nm}: {m}" if nm else f"your mix: {m}") if m else
+                                   f"a random one of {len(batch.CATEGORIES)} categories each time")
 
     def _simple_cat_options(self):
         """Refill the style and shape lists and show the options that only some categories have."""
@@ -416,7 +419,12 @@ class SimpleMode:
             for w in self.s_extra.winfo_children():
                 w.destroy()
             if cat == ANYTHING:
-                ttk.Button(self.s_extra, text="⚖ Category mix…", command=self._edit_cat_mix).pack(side="left", pady=2)
+                from vsg import mixes
+                qv = tk.StringVar(value=self.ui.get("mix_preset") if self.ui.get("mix_preset") in mixes.PRESETS else "Custom mix")
+                qcb = ttk.Combobox(self.s_extra, textvariable=qv, values=list(mixes.PRESETS), state="readonly", width=22)
+                qcb.pack(side="left", pady=2)
+                qcb.bind("<<ComboboxSelected>>", lambda e: self._use_mix_preset(qv.get()))
+                ttk.Button(self.s_extra, text="⚖ Adjust…", command=self._edit_cat_mix).pack(side="left", padx=(6, 0), pady=2)
             return
         kind, mod = self._simple_mod()
         n = len([k for k in mod.STYLES if k != "festive"])

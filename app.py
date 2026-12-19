@@ -21,6 +21,7 @@ from PIL import Image, ImageTk
 
 from vsg import batch, palettes, updater, seasons, params, uploader, jobs, ideas, icons, results, meta_check, backgrounds, tech, finance, cyber, ai
 from vsg import sites as SITES
+from vsg import mixes
 from vsg.export import render
 from vsg.version import __version__
 from simple_ui import SimpleMode
@@ -178,6 +179,7 @@ class App(SimpleMode, tk.Tk):
         # Designs are made in background threads; switching between threads more often keeps the window responsive while they work.
         sys.setswitchinterval(0.001)
         self.ui = jobs._load("ui.json", {})
+        batch.PICK.update({k: self.ui.get("pick_" + k, v) for k, v in batch.PICK.items()})
         self.dark = self.ui.get("theme", "dark") == "dark"
         self._theme()
         self.q = queue.Queue()
@@ -705,7 +707,11 @@ class App(SimpleMode, tk.Tk):
         ttk.Button(fr, text="🔍 Find a style…", command=self._find_style).pack(side="left")
         ttk.Label(fr, text="search all styles with pictures (Ctrl+F)", style="Hint.TLabel").pack(side="left", padx=6)
         self.mixrow = mr = ttk.Frame(f)
-        ttk.Button(mr, text="⚖ Choose the mix…", command=self._edit_cat_mix).pack(side="left")
+        self.quick_mix = tk.StringVar(value=self.ui.get("mix_preset") if self.ui.get("mix_preset") in mixes.PRESETS else "Custom")
+        qm = ttk.Combobox(mr, textvariable=self.quick_mix, values=list(mixes.PRESETS), state="readonly", width=22)
+        qm.pack(side="left")
+        qm.bind("<<ComboboxSelected>>", lambda e: self._use_mix_preset(self.quick_mix.get()))
+        ttk.Button(mr, text="⚖ Adjust…", command=self._edit_cat_mix).pack(side="left", padx=(6, 0))
         self.mix_lbl = ttk.Label(mr, text="", style="Hint.TLabel", wraplength=250)
         self.mix_lbl.pack(side="left", padx=8)
         self.style_row = sh = ttk.Frame(f)
@@ -809,6 +815,26 @@ class App(SimpleMode, tk.Tk):
         self.cal_lbl.pack(anchor="w", pady=(4, 0))
         self.cal_lbl.bind("<Button-1>", lambda e: self._use_calendar())
         self._cal()
+        # style variety for batches with a mix of categories
+        ttk.Label(mb, text="Mixed batches", style="Caps.TLabel").pack(anchor="w", pady=(10, 0))
+        self.pick_vars = {}
+
+        def set_pick(k, v):
+            batch.PICK[k] = v
+            self.ui["pick_" + k] = v
+            jobs._save("ui.json", self.ui)
+            self._batch_summary()
+        for k, text in (("fresh", "✨ Prefer styles I've made least"), ("skip_down", "👎 Leave out styles I rated down")):
+            v = tk.BooleanVar(value=bool(batch.PICK.get(k)))
+            self.pick_vars[k] = v
+            ttk.Checkbutton(mb, text=text, variable=v, command=lambda k=k, v=v: set_pick(k, v.get())).pack(anchor="w")
+        cr = ttk.Frame(mb)
+        cr.pack(fill="x", pady=(2, 0))
+        ttk.Label(cr, text="No style more than").pack(side="left")
+        self.pick_cap = tk.IntVar(value=int(batch.PICK.get("max_style") or 0))
+        ttk.Spinbox(cr, from_=0, to=50, textvariable=self.pick_cap, width=4,
+                    command=lambda: set_pick("max_style", max(0, int(self.pick_cap.get() or 0)))).pack(side="left", padx=4)
+        ttk.Label(cr, text="times per batch (0 = no limit)", style="Hint.TLabel").pack(side="left")
         self._more_open = False
         for v in (self.count, self.mood, self.season, self.random_cats, self.rand_size, self.mix_it_up, self.fmt, self.out,
                   *self.site_vars.values()):
@@ -887,8 +913,15 @@ class App(SimpleMode, tk.Tk):
         except (tk.TclError, ValueError):
             n = 0
         if self.random_cats.get():
-            m = batch.mix_summary(self.ui.get("cat_weights"))
-            what = f"from a mix of categories ({m})" if m else f"from a mix of all {len(batch.CATEGORIES)} categories"
+            m = batch.mix_summary(self._cat_mix() or {})
+            nm = self.ui.get("mix_preset") if self.ui.get("mix_preset") in mixes.PRESETS else ""
+            what = (f"from the {nm} mix ({m})" if nm else f"from a mix of categories ({m})") if m else \
+                f"from a mix of all {len(batch.CATEGORIES)} categories"
+            notes = [t for k, t in (("fresh", "styles made least first"), ("skip_down", "no down-rated styles")) if batch.PICK.get(k)]
+            if batch.PICK.get("max_style"):
+                notes.append(f"at most {batch.PICK['max_style']} per style")
+            if notes:
+                what += " - " + ", ".join(notes)
         else:
             on = [k for k, v in self.style_vars.items() if v.get()]
             tot = len(self.style_vars)
@@ -2237,13 +2270,44 @@ class App(SimpleMode, tk.Tk):
 
     # ---------------------------------------------------------------- weighted category mix
     def _cat_mix(self):
-        """The saved {category: weight} mix, or None when it is unset or even (every category alike)."""
+        """The saved {category: weight} mix, or None when it is unset or even (every category alike). A ready-made
+        mix (Top sellers, In season now...) is worked out again each time, so it follows the calendar and new sales."""
+        name = self.ui.get("mix_preset")
+        if name in mixes.PRESETS:
+            w = mixes.weights(name, self.out.get() if hasattr(self, "out") else "output")
+            if w:
+                return w if batch.mix_summary(w) else None
         w = self.ui.get("cat_weights")
         return w if batch.mix_summary(w) else None
 
+    def _mix_text(self):
+        name = self.ui.get("mix_preset")
+        m = batch.mix_summary(self._cat_mix() or {}) or "Even mix of every category"
+        return f"{name}: {m}" if name in mixes.PRESETS else m
+
     def _show_cat_mix(self):
         if getattr(self, "mix_lbl", None):
-            self.mix_lbl.configure(text=batch.mix_summary(self.ui.get("cat_weights")) or "Even mix of every category")
+            self.mix_lbl.configure(text=self._mix_text())
+        if getattr(self, "quick_mix", None) is not None:
+            self.quick_mix.set(self.ui.get("mix_preset") if self.ui.get("mix_preset") in mixes.PRESETS else "Custom")
+
+    def _use_mix_preset(self, name):
+        """Picks a ready-made mix from the batch page."""
+        if name not in mixes.PRESETS:
+            return
+        w = mixes.weights(name, self.out.get() if hasattr(self, "out") else "output")
+        if not w:
+            messagebox.showinfo(APP_TITLE, "No sales data yet: import a sales or earnings report on the Results tab first, "
+                                           "then 'My best sellers' follows what earns for you.")
+            self._show_cat_mix()
+            return
+        self.ui["mix_preset"] = name
+        self.ui["cat_weights"] = w
+        jobs._save("ui.json", self.ui)
+        self._show_cat_mix()
+        self._batch_summary()
+        if hasattr(self, "_s_show_mix"):
+            self._s_show_mix()
 
     def _edit_cat_mix(self, after=None, parent=None):
         """Sliders 0-10 per category; the batch is shared out by these weights."""
@@ -2283,17 +2347,34 @@ class App(SimpleMode, tk.Tk):
             for c, v in vars_.items():
                 v.set(x if only is None or c in only else 0)
             refresh()
-        groups = {"Business": ["Finance & business", "Tech & digital", "Tech news", "Cybersecurity", "AI & futuristic", "Infographic elements",
-                               "Icon sets", "Isometric", "Emblems & certificates", "3D icons & shapes",
-                               "Modern abstract backgrounds", "Borders & design elements"],
-                  "Print & seasonal": ["Christmas", "Holidays (paper cut)", "Japanese New Year & seasons", "Flags of the world", "Calendars", "Planners & lists", "Cards & invitations", "Seamless patterns", "Wedding stationery",
-                                       "Kids worksheets", "Packaging labels", "Retro posters", "Mandalas & geometric", "Zodiac & astrology",
-                                       "Social media highlights",
-                                       "Collections & stickers", "Badges, frames, dividers"]}
-        ttk.Button(pr, text="Even", command=lambda: set_all(1)).pack(side="left")
-        ttk.Button(pr, text="None", command=lambda: set_all(0)).pack(side="left", padx=4)
-        for name, cs in groups.items():
-            ttk.Button(pr, text=name + " only", command=lambda cs=cs: set_all(5, cs)).pack(side="left", padx=4)
+        picked = {"name": self.ui.get("mix_preset") if self.ui.get("mix_preset") in mixes.PRESETS else None}
+        ttk.Label(pr, text="Start from").pack(side="left")
+        pv = tk.StringVar(value=picked["name"] or "Custom")
+        pcb = ttk.Combobox(pr, textvariable=pv, values=list(mixes.PRESETS), state="readonly", width=24)
+        pcb.pack(side="left", padx=6)
+        ttk.Button(pr, text="None", command=lambda: (set_all(0), pv.set("Custom"), picked.update(name=None))).pack(side="left", padx=4)
+        pdesc = ttk.Label(top, text=mixes.describe(picked["name"]) if picked["name"] else "", style="Hint.TLabel", wraplength=520)
+        pdesc.pack(anchor="w", pady=(4, 0))
+
+        def use_preset(_e=None):
+            name = pv.get()
+            w = mixes.weights(name, self.out.get() if hasattr(self, "out") else "output")
+            if not w:
+                messagebox.showinfo(APP_TITLE, "No sales data yet: import a sales or earnings report on the Results tab first.", parent=win)
+                pv.set(picked["name"] or "Custom")
+                return
+            for c, v in vars_.items():
+                v.set(float(w.get(c, 0)))
+            picked["name"] = name
+            picked["w"] = {c: int(round(float(v.get()))) for c, v in vars_.items()}
+            pdesc.configure(text=mixes.describe(name))
+            refresh()
+        pcb.bind("<<ComboboxSelected>>", use_preset)
+        if picked["name"]:                             # show the ready-made mix as it works out today
+            w0 = mixes.weights(picked["name"], self.out.get() if hasattr(self, "out") else "output")
+            for c, v in vars_.items():
+                v.set(float(w0.get(c, 0)))
+            picked["w"] = {c: int(round(float(v.get()))) for c, v in vars_.items()}
         refresh()
         br = ttk.Frame(win, padding=(14, 8))
         br.pack(fill="x")
@@ -2304,6 +2385,8 @@ class App(SimpleMode, tk.Tk):
                 messagebox.showinfo(APP_TITLE, "Give at least one category a weight above 0.", parent=win)
                 return
             self.ui["cat_weights"] = vals
+            # a ready-made mix stays "live" (worked out again each batch) unless the sliders were changed by hand
+            self.ui["mix_preset"] = picked["name"] if picked["name"] and picked.get("w") in (None, vals) else None
             jobs._save("ui.json", self.ui)
             self._show_cat_mix()
             self._batch_summary()
@@ -2471,11 +2554,11 @@ class App(SimpleMode, tk.Tk):
         mrow = ttk.Frame(f)
         mrow.pack(anchor="w", pady=(4, 0))
         ttk.Checkbutton(mrow, text="Use my category mix", variable=use_mix).pack(side="left")
-        mlbl = ttk.Label(f, text=batch.mix_summary(self.ui.get("cat_weights")) or "Even mix of every category",
+        mlbl = ttk.Label(f, text=self._mix_text(),
                          style="Hint.TLabel", wraplength=420)
 
         def edit_mix():
-            self._edit_cat_mix(after=lambda: (mlbl.configure(text=batch.mix_summary(self.ui.get("cat_weights")) or "Even mix of every category"),
+            self._edit_cat_mix(after=lambda: (mlbl.configure(text=self._mix_text()),
                                               use_mix.set(bool(self._cat_mix()))), parent=win)
         ttk.Button(mrow, text="⚖ Edit…", command=edit_mix).pack(side="left", padx=8)
         mlbl.pack(anchor="w")

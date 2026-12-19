@@ -8,7 +8,7 @@ import random
 import re
 import shutil
 
-from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, fantasyfb, labels, zodiac, social, three_d, modern, elements, news, xmas, papercut, japan, flags, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, fantasyfb, labels, zodiac, social, three_d, modern, elements, news, xmas, papercut, japan, flags, people_scenes, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render, EXPORT_SS
 from . import fonts as F
 
@@ -64,6 +64,7 @@ CATEGORIES = {
     "Holidays (paper cut)": ("background", papercut),
     "Japanese New Year & seasons": ("calendar", japan),
     "Flags of the world": ("ornament", flags),
+    "People & concept scenes": ("background", people_scenes),
 }
 
 # Every preset is 15-65 MP and inside Adobe's per-category side limits.
@@ -883,7 +884,46 @@ def eligible_styles(cat, season=None):
     return sts
 
 
-def random_picks(count, cats=None, season=None, seed=None, weights=None, avoid=()):
+# Batch options for mixed batches (set by the app from its More options box):
+#   fresh: styles made least so far (in the output folder) come up more; skip_down: styles rated down are left out;
+#   max_style: no style more than this many times in one batch (0 = no limit)
+PICK = {"fresh": False, "skip_down": False, "max_style": 0}
+
+
+def style_counts(out_root):
+    """{(category, style): designs made} from the batches in the output folder."""
+    n = {}
+    try:
+        from . import uploader
+        for b in uploader.find_batches(out_root):
+            for r in uploader.batch_records(b):
+                if r.get("category") and r.get("style"):
+                    k = (r["category"], r["style"])
+                    n[k] = n.get(k, 0) + 1
+    except Exception:
+        pass
+    return n
+
+
+def pick_weights(out_root, opts=None):
+    """{(category, style): factor} for random_picks: ratings, then the batch options (a factor of 0 leaves a style out)."""
+    opts = {**PICK, **(opts or {})}
+    try:
+        from . import ratings
+        w = dict(ratings.style_weights())
+    except Exception:
+        w = {}
+    if opts.get("skip_down"):
+        w = {k: (0.0 if v < 0.6 else v) for k, v in w.items()}
+    if opts.get("fresh"):
+        made = style_counts(out_root)
+        for k, n in made.items():
+            if w.get(k, 1.0) > 0:
+                w[k] = w.get(k, 1.0) / (1.0 + n) ** 0.6
+    return w
+
+
+def random_picks(count, cats=None, season=None, seed=None, weights=None, avoid=(), max_style=None):
     """[(category, style)] for "Anything": every style in the app is equally likely (so a category with 60 styles
     comes up 20 times as often as one with 3), no style twice until every style has had a turn. cats: a list of
     categories to draw from, or {category: weight} for the user's own category mix (the category is drawn by weight,
@@ -891,24 +931,35 @@ def random_picks(count, cats=None, season=None, seed=None, weights=None, avoid=(
     r = random.Random(seed)
     weights = weights or {}
     avoid = set(avoid)
+    cap = PICK.get("max_style", 0) if max_style is None else max_style
     if isinstance(cats, dict):
         w = {c: float(v) for c, v in cats.items() if c in CATEGORIES and v and float(v) > 0}
         if w:
-            out, used = [], set()
-            cs = list(w)
+            out, used, n_of = [], set(), {}
+            cs = [c for c in w if any(weights.get((c, x), 1.0) > 0 for x in eligible_styles(c, season))] or list(w)
             for _ in range(count):
-                for _try in range(12):
+                pick = None
+                for _try in range(24):
                     c = r.choices(cs, [w[x] for x in cs])[0]
-                    sts = eligible_styles(c, season)
-                    st = r.choices(sts, [weights.get((c, x), 1.0) for x in sts])[0]
+                    sts = [x for x in eligible_styles(c, season) if weights.get((c, x), 1.0) > 0] or eligible_styles(c, season)
+                    st = r.choices(sts, [max(1e-6, weights.get((c, x), 1.0)) for x in sts])[0]
+                    if cap and n_of.get((c, st), 0) >= cap:
+                        continue
+                    pick = (c, st)
                     if (c, st) not in used and (c, st) not in avoid:
                         break
-                used.add((c, st))
-                out.append((c, st))
+                if pick is None:              # every style that could come up is at its cap
+                    break
+                used.add(pick)
+                n_of[pick] = n_of.get(pick, 0) + 1
+                out.append(pick)
             return out
     pool = [(c, st) for c in (cats or CATEGORIES) if c in CATEGORIES for st in eligible_styles(c, season)]
+    pool = [p for p in pool if weights.get(p, 1.0) > 0] or pool          # styles rated down are left out (option)
     out = []
-    while len(out) < count and pool:
+    rounds = 0
+    while len(out) < count and pool and (not cap or rounds < cap):
+        rounds += 1
         fresh = [p for p in pool if p not in avoid] if len(out) == 0 else pool
         fresh = fresh or pool
         # weighted sampling without replacement (Efraimidis-Spirakis keys): ratings tilt the odds, nothing repeats
@@ -922,11 +973,7 @@ def plan_mixed(count, mood="random", season=None, seed=None, check_history=True,
     """Candidates from random categories (each in its first size preset), for "Anything" batches.
     cats: a list of categories (even mix) or {category: weight} for a weighted mix. Every style is equally likely."""
     r = random.Random(seed)
-    try:
-        from . import ratings
-        rw = ratings.style_weights()
-    except Exception:
-        rw = {}
+    rw = pick_weights(out_root)
     by_cat = {}
     for c, st in random_picks(count, cats, season, r.randrange(10 ** 9), rw):
         by_cat.setdefault(c, []).append(st)

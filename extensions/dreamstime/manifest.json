@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Vector Studio for Dreamstime",
-  "short_name": "VS Dreamstime",
-  "version": "1.4.3",
-  "description": "Unofficial Dreamstime contributor helper: Vector Studio uploads what's left of your weekly limit, then it submits them.",
+  "name": "Vector Studio for Dreamstime & Shutterstock",
+  "short_name": "VS Uploader",
+  "version": "1.5.0",
+  "description": "Unofficial contributor helper: fills your Dreamstime week from Vector Studio and submits it, and applies Vector Studio's metadata CSV on Shutterstock's Submit page after an upload.",
   "author": "kefirman9000",
   "homepage_url": "https://github.com/kefirman9000/vector-studio",
   "icons": {
@@ -18,7 +18,8 @@
   ],
   "host_permissions": [
     "http://127.0.0.1/*",
-    "https://*.dreamstime.com/*"
+    "https://*.dreamstime.com/*",
+    "https://submit.shutterstock.com/*"
   ],
   "content_scripts": [
     {
@@ -35,10 +36,25 @@
       ],
       "all_frames": true,
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://submit.shutterstock.com/*"
+      ],
+      "js": [
+        "progress.js",
+        "shutterstock.js"
+      ],
+      "css": [
+        "panel.css",
+        "progress.css"
+      ],
+      "all_frames": false,
+      "run_at": "document_idle"
     }
   ],
   "action": {
-    "default_title": "Vector Studio for Dreamstime",
+    "default_title": "Vector Studio for Dreamstime & Shutterstock",
     "default_popup": "popup.html",
     "default_icon": {
       "48": "icons/icon-48.png",
