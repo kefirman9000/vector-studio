@@ -33,7 +33,7 @@ ARCHETYPES = {
     "stocky":   dict(head=1.0, torso=1.0, arm=0.98, leg=0.95, build=1.22),
     "athletic": dict(head=0.97, torso=1.04, arm=1.03, leg=1.03, build=1.1),
     # the "corporate Memphis" look: tiny head, long limbs, big hands and feet (used for a whole scene, not mixed in)
-    "chunky":   dict(head=1.3, torso=0.92, arm=0.9, leg=0.84, build=1.6, hands=0.85, feet=0.7),   # pop graffiti figures
+    "chunky":   dict(head=1.3, torso=0.95, arm=0.88, leg=0.8, build=1.6, hands=0.85, feet=0.7),   # pop graffiti figures
     "memphis":  dict(head=0.64, torso=1.04, arm=1.22, leg=1.28, build=1.16, hands=1.55, feet=1.65),   # tiny head, long limbs
 }
 BODY_TYPES = ["standard", "tall", "petite", "stocky", "athletic"]      # the ones mixed in a crowd
@@ -91,6 +91,13 @@ POSES = {
     "stride":       (8, 0, (-35, 20), (35, 35), (-35, 15), (42, 12), {}),                   # a long confident step
     "dance":        (-6, -8, (155, 30), (120, 45), (-4, 0), (60, 85), {}),                  # arms up, one knee up
     "hop":          (4, -4, (-30, 60), (140, 40), (-20, 95), (30, 20), {"air": 8}),
+    # bouncy, bent-limbed dance poses for the pop graffiti figures (they work for everyone)
+    "pop_bounce":   (0, 0, (140, 55), (140, 55), (-20, 45), (35, 60), {}),
+    "pop_shimmy":   (4, 6, (60, 95), (-35, 85), (-30, 35), (50, 80), {}),
+    "pop_kick":     (-6, 0, (160, 25), (105, 60), (-5, 15), (85, 25), {}),
+    "pop_lift":     (0, -6, (168, 25), (172, 25), (-15, 35), (25, 40), {}),
+    "pop_step":     (8, 4, (-45, 70), (75, 85), (-35, 40), (40, 55), {}),
+    "pop_jump":     (0, -4, (150, 40), (120, 70), (-45, 90), (55, 95), {"air": 14}),
     "sit_floor":    (-8, 4, (-40, 15), (55, 35), (112, 46), (120, 62), {"sit": True, "floor": True}),
 }
 

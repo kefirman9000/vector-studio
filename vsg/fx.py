@@ -1199,7 +1199,7 @@ FX_CAT.setdefault("People & concept scenes", {}).update({st: _SCENE_FX for st in
 # drift a little and the dots twinkle while the face stays still
 FX_CAT.setdefault("Pop graffiti figures", {}).update({st: [(bob, ["Figures"], dict(amp=0.012, period=1.2)),
                                                             (twinkle, ["Marks"], dict(share=0.7, amount=0.8, period=1.2))]
-                                                       for st in ("dance", "solo", "heart", "line_up", "duo")})
+                                                       for st in ("dance", "solo", "heart", "line_up", "duo", "tower", "hug")})
 FX_CAT.setdefault("Abstract face art", {}).update({st: [(bob, ["Shapes"], dict(amp=0.008, period=5.0)),
                                                          (twinkle, ["Decor"], dict(share=0.6, amount=0.5, period=3.0))]
-                                                    for st in ("cubist", "oneline", "collage", "kiss")})
+                                                    for st in ("cubist", "oneline", "collage", "kiss", "geometric", "floral", "celestial", "double")})

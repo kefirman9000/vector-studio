@@ -8,6 +8,8 @@ from . import people as P
 from .core import Doc, Shape, polygon, rect, circle, smooth_closed, smooth_open, mix, luminance
 
 STYLES = {
+    "tower": "One figure lifting another",
+    "hug": "Two figures hugging",
     "dance": "Dancing crowd",
     "solo": "One big figure",
     "heart": "Two figures and a heart",
@@ -21,6 +23,8 @@ PALETTES = [["#E63946", "#F4C20D", "#1D70B8", "#2BA84A", "#F28C28", "#E85AA8"],
             ["#EF476F", "#FFD166", "#06D6A0", "#118AB2", "#073B4C"]]
 
 SUBJECTS = {
+    "tower": ("Pop Art Doodle Figure Lifting Another Above Its Head", ["support", "teamwork", "strength", "together", "help"]),
+    "hug": ("Pop Art Doodle People Hugging With Action Lines", ["hug", "love", "friendship", "embrace", "together"]),
     "dance": ("Pop Art Doodle People Dancing With Action Lines", ["dancing people", "party", "celebration", "crowd", "happy"]),
     "solo": ("Pop Art Doodle Figure Jumping With Action Lines", ["jumping", "energy", "happy person", "joy", "movement"]),
     "heart": ("Pop Art Doodle People Holding A Big Heart", ["love", "heart", "couple", "valentine", "friendship"]),
@@ -109,7 +113,7 @@ def _strokes(lines, arc=0.25):
     return out
 
 
-def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0):
+def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, at=None):
     """One chunky figure: the skeleton from the people engine, drawn as a single smooth silhouette - a round head,
     a short neck, an oval body and thick round-ended limbs, no hands, feet or clothes - in one flat colour with a
     heavy black line. The pieces are fat strokes merged and then rounded off, so joints, armpits and the crotch
@@ -117,12 +121,20 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0):
     col = col or rng.choice(k.fig)
     J = P.skeleton(P.POSES[pose], x, gy, k.u * 100 * scale, d, "chunky", reach)
     u = J["_u"]
+    if rot or at:                                    # turn the whole figure (someone held up flying) about its middle
+        c0 = _toward(J["shoulder"], J["hip"], 0.5)
+        tx, ty = at if at else c0
+        ca, sa = math.cos(rot), math.sin(rot)
+        for key, v in list(J.items()):
+            if not key.startswith("_") and isinstance(v, tuple) and len(v) == 2 and all(isinstance(q, (int, float)) for q in v):
+                dx, dy = v[0] - c0[0], v[1] - c0[1]
+                J[key] = (tx + dx * ca - dy * sa, ty + dx * sa + dy * ca)
     Dm = J["_dims"]
-    lr = 4.1 * u                                     # limb radius
+    lr = 4.7 * u                                     # limb radius: thick, as wide as the neck
     nk, sh, hp, hd = J["neck"], J["shoulder"], J["hip"], J["head"]
-    hr = Dm["head_r"] * u * 1.12
+    hr = Dm["head_r"] * u * 1.05
     body_top = _toward(sh, hp, 0.08)
-    lines = [([hd], hr), ([_toward(hd, sh, 0.55), sh], 4.0 * u), ([body_top, _toward(sh, hp, 0.92)], 8.0 * u)]
+    lines = [([hd], hr), ([_toward(hd, sh, 0.55), sh], 4.6 * u), ([body_top, _toward(sh, hp, 0.9)], 9.0 * u)]
     for side in ("b", "f"):
         lines.append(([_toward(sh, J[side + "_sh"], 0.6), J[side + "_el"], J[side + "_hand"]], lr))
         lines.append(([_toward(hp, J[side + "_hp"], 0.5), J[side + "_kn"], _toward(J[side + "_an"], J[side + "_toe"], 0.3)], lr * 1.12))
@@ -159,7 +171,7 @@ def dance(rng, W, H, pal=None):
     gy = H * 0.9
     _ground(doc, k, gy, W)
     n = rng.randint(3, 5)
-    poses = ["dance", "leap", "celebrate", "stride", "wave", "dance", "point_up", "leap"]
+    poses = ["pop_bounce", "pop_shimmy", "pop_kick", "pop_step", "pop_jump", "pop_bounce", "dance", "pop_shimmy"]
     rng.shuffle(poses)
     for i in range(n):
         x = W * (0.12 + 0.76 * (i + 0.5) / n)
@@ -172,7 +184,7 @@ def solo(rng, W, H, pal=None):
     doc, k = _new(rng, W, H)
     gy = H * 0.92
     _ground(doc, k, gy, W)
-    J = _fig(doc, k, rng, W * 0.5, gy, rng.choice(["leap", "dance", "celebrate", "point_up", "stride"]), rng.choice((1, -1)),
+    J = _fig(doc, k, rng, W * 0.5, gy, rng.choice(["pop_jump", "pop_kick", "pop_bounce", "leap"]), rng.choice((1, -1)),
              scale=1.2)
     _marks(doc, k, rng, J)
     return doc, _info("solo", k.cols, k.bg)
@@ -211,10 +223,10 @@ def line_up(rng, W, H, pal=None):
     doc, k = _new(rng, W, H)
     gy = H * 0.94
     _ground(doc, k, gy, W)
-    n = rng.randint(5, 7)
+    n = rng.randint(4, 6)
     for i in range(n):
         x = W * (0.08 + 0.84 * (i + 0.5) / n)
-        J = _fig(doc, k, rng, x, gy, rng.choice(["celebrate", "wave", "point_up", "celebrate"]), 1 if i % 2 else -1,
+        J = _fig(doc, k, rng, x, gy, rng.choice(["pop_bounce", "pop_lift", "pop_bounce", "celebrate"]), 1 if i % 2 else -1,
                  col=k.fig[i % len(k.fig)], scale=0.82)
         if i % 2 == 0:
             _marks(doc, k, rng, J, sides=False)
@@ -226,8 +238,8 @@ def duo(rng, W, H, pal=None):
     gy = H * 0.9
     _ground(doc, k, gy, W)
     mx, my = W * 0.5, H * 0.3
-    a = _fig(doc, k, rng, mx - W * 0.11, gy, rng.choice(["stride", "stand"]), 1, col=k.fig[0], reach={"f": (mx - k.u * 2, my + H * 0.06), "stay": True})
-    b = _fig(doc, k, rng, mx + W * 0.11, gy, rng.choice(["stride", "stand"]), -1, col=k.fig[1 % len(k.fig)], reach={"f": (mx + k.u * 2, my + H * 0.06), "stay": True})
+    a = _fig(doc, k, rng, mx - W * 0.11, gy, rng.choice(["pop_step", "stand"]), 1, col=k.fig[0], reach={"f": (mx - k.u * 2, my + H * 0.06), "stay": True})
+    b = _fig(doc, k, rng, mx + W * 0.11, gy, rng.choice(["pop_step", "stand"]), -1, col=k.fig[1 % len(k.fig)], reach={"f": (mx + k.u * 2, my + H * 0.06), "stay": True})
     for i in range(7):                               # a burst where the hands meet
         ang = -math.pi / 2 + (i - 3) * 0.42
         r0, r1 = 7 * k.u, 13 * k.u
@@ -236,4 +248,40 @@ def duo(rng, W, H, pal=None):
     return doc, _info("duo", k.cols, k.bg)
 
 
-GENERATORS = {"dance": dance, "solo": solo, "heart": heart, "line_up": line_up, "duo": duo}
+def tower(rng, W, H, pal=None):
+    """A figure holding another up above its head; marks round both."""
+    doc, k = _new(rng, W, H)
+    gy = H * 0.97
+    d = rng.choice((1, -1))
+    a = _fig(doc, k, rng, W * 0.5, gy, "pop_lift", d, col=k.fig[0], scale=0.98)
+    hx = (a["f_hand"][0] + a["b_hand"][0]) / 2
+    hy = min(a["f_hand"][1], a["b_hand"][1]) - a["_u"] * 9
+    # the one held up flies flat across the lifter's hands, arms out ahead
+    b = _fig(doc, k, rng, hx, hy, rng.choice(["pop_kick", "leap", "pop_jump"]), 1, col=k.fig[1 % len(k.fig)], scale=0.86,
+             rot=-d * math.pi / 2 * rng.uniform(0.85, 1.0), at=(hx, hy))
+    _marks(doc, k, rng, b)
+    _marks(doc, k, rng, a, sides=True)
+    return doc, _info("tower", k.cols, k.bg)
+
+
+def hug(rng, W, H, pal=None):
+    """Two figures in a hug, arms round each other."""
+    doc, k = _new(rng, W, H)
+    gy = H * 0.92
+    cx = W * 0.5
+    sc = 1.3
+    u = k.u * sc
+    # the one behind is drawn first; the one in front wraps both arms round its back, across its body
+    b = _fig(doc, k, rng, cx + 10 * u, gy, "stand", -1, col=k.fig[1 % len(k.fig)], reach={"f": (cx - 6 * u, gy - 50 * u), "stay": True}, scale=sc)
+    a = _fig(doc, k, rng, cx - 10 * u, gy, "stand", 1, col=k.fig[0],
+             reach={"f": (cx + 19 * u, gy - 62 * u), "b": (cx + 17 * u, gy - 50 * u), "stay": True}, scale=sc)
+    for J in (a, b):
+        _marks(doc, k, rng, J, sides=False)
+    for i in range(3):                               # a little heart pop above
+        pass
+    hx, hy = cx, gy - 98 * u
+    doc.add("Front", Shape(_heart_path(hx, hy, 7 * u), fill=[c for c in k.cols if c != k.bg][-1], stroke=k.ink, width=2.0 * u, join="round"))
+    return doc, _info("hug", k.cols, k.bg)
+
+
+GENERATORS = {"tower": tower, "hug": hug, "dance": dance, "solo": solo, "heart": heart, "line_up": line_up, "duo": duo}

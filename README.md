@@ -15,6 +15,18 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.127.0
+
+- **Abstract face art: 4 new styles**, for 8 in total:
+  - **Geometric:** a face built from Bauhaus-style blocks, with a half-disc forehead, a side bob, a circle eye and block lips.
+  - **Floral:** a calm line face with a crown of leaves and flowers.
+  - **Celestial:** a serene face inside a sun, with a crescent moon and stars.
+  - **Double:** two overlapping faces sharing one eye, with the overlap in its own colour.
+- **Pop graffiti figures: closer to the 80s street-art look.**
+  - Six new bouncy, bent-limbed dance poses, plus a bigger head, thicker limbs and a rounder body.
+  - Two new scenes: one figure lifting another flat over its head, and two figures hugging. That makes 7 styles.
+  - Crowds dance in the new poses, and single figures leap and kick.
+
 ## New in 1.126.1
 
 - **Pop graffiti figures redone.** Each figure is now one smooth silhouette built from fat round-ended strokes: a round head, a short neck, an oval body and thick limbs. The armpits, crotch and joints curve smoothly instead of notching. Limbs that cross the body no longer leave little outlined holes. Busy crowds get marks only off the raised hands and head, while single figures also get marks off both sides of the body. The darker ground band is gone, and the heart is smooth.

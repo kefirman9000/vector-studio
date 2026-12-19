@@ -11,6 +11,10 @@ STYLES = {
     "oneline": "Line face over soft shapes",
     "collage": "Paper collage face",
     "kiss": "Two profiles meeting",
+    "geometric": "Face built from geometric shapes",
+    "floral": "Line face with a crown of leaves and flowers",
+    "celestial": "Face with sun, moon and stars",
+    "double": "Two overlapping faces sharing an eye",
 }
 
 PALETTES = [  # (background, shapes..., line)
@@ -31,6 +35,14 @@ SUBJECTS = {
                 ["collage", "abstract face", "paper cut", "portrait", "contemporary art"]),
     "kiss": ("Two Abstract Profiles Facing Each Other Line Art",
              ["two faces", "profiles", "love", "couple", "line art"]),
+    "geometric": ("Geometric Abstract Face Made Of Circles Arches And Blocks",
+                  ["geometric face", "bauhaus", "mid century", "abstract portrait", "shapes"]),
+    "floral": ("Line Art Face With Leaves And Flowers In The Hair",
+               ["floral face", "botanical", "flowers", "line art face", "nature"]),
+    "celestial": ("Boho Celestial Face With Sun Moon And Stars",
+                  ["celestial", "sun and moon", "stars", "mystic", "boho"]),
+    "double": ("Two Overlapping Abstract Faces Sharing One Eye",
+               ["double face", "two faces", "duality", "abstract portrait", "surreal"]),
 }
 
 
@@ -314,4 +326,164 @@ def kiss(rng, W, H, pal=None):
     return doc, _info("kiss", k.cols, k.bg)
 
 
-GENERATORS = {"cubist": cubist, "oneline": oneline, "collage": collage, "kiss": kiss}
+def geometric(rng, W, H, pal=None):
+    """A face assembled from flat geometric blocks: a half-disc forehead, a block cheek, an arch, a circle eye."""
+    doc, k = _new(rng, W, H)
+    cx, cy, s = W * 0.5, H * 0.5, k.s * 0.62
+    c = list(k.cols)
+    rng.shuffle(c)
+    # head: left half a tall rounded block, right half a half-disc on a rectangle
+    k.fill(doc, "Shapes", circle(cx, cy - s * 0.08, s * 0.5), mix(c[0], k.bg, 0.55))
+    k.fill(doc, "Face", polygon([(cx - s * 0.3, cy - s * 0.42), (cx, cy - s * 0.42), (cx, cy + s * 0.42), (cx - s * 0.18, cy + s * 0.42),
+                                 (cx - s * 0.3, cy + s * 0.25)]), c[1])
+    pts = [(cx + math.cos(a) * s * 0.3, cy - s * 0.12 - math.sin(a) * s * 0.3) for a in [math.pi * j / 24 for j in range(25)]]
+    k.fill(doc, "Face", polygon(pts[::-1] + [(cx - s * 0.0, cy + s * 0.2), (cx + s * 0.3, cy + s * 0.2)][::-1]), c[2])
+    k.fill(doc, "Face", polygon([(cx, cy - s * 0.12), (cx + s * 0.3, cy - s * 0.12), (cx + s * 0.3, cy + s * 0.25), (cx + s * 0.12, cy + s * 0.42),
+                                 (cx, cy + s * 0.42)]), c[2])
+    # a quarter-circle hair piece and an arch on top
+    qp = [(cx - s * 0.3, cy - s * 0.12)] + [(cx - s * 0.3 + math.cos(a) * s * 0.3, cy - s * 0.12 + math.sin(a) * s * 0.3)
+                                              for a in [math.pi + math.pi / 2 * j / 16 for j in range(17)]]   # a side bob
+    k.fill(doc, "Face", polygon(qp), c[3 % len(c)])
+    # neck block
+    k.fill(doc, "Face", rect(cx - s * 0.1, cy + s * 0.42, s * 0.2, s * 0.28), c[4 % len(c)])
+    # features: a circle eye on one side, an almond eye on the other, a straight nose line, block lips
+    k.fill(doc, "Lines", circle(cx - s * 0.15, cy - s * 0.12, s * 0.07), "#FFFFFF" if not k.dark else k.bg)
+    k.fill(doc, "Lines", circle(cx - s * 0.15, cy - s * 0.12, s * 0.035), k.ink)
+    eye(doc, k, cx + s * 0.15, cy - s * 0.1, s * 0.17, rng.choice(["almond", "closed", "sleepy"]))
+    k.line(doc, "Lines", [(cx, cy - s * 0.2), (cx, cy + s * 0.06), (cx + s * 0.06, cy + s * 0.06)], w=k.lw * 1.3)
+    k.fill(doc, "Face", rect(cx - s * 0.09, cy + s * 0.16, s * 0.18, s * 0.06), c[0])
+    k.line(doc, "Lines", [(cx - s * 0.09, cy + s * 0.19), (cx + s * 0.09, cy + s * 0.19)], w=k.lw)
+    _dots(doc, k, rng, W, H, n=rng.randint(4, 8))
+    return doc, _info("geometric", k.cols, k.bg)
+
+
+def _flower(doc, k, x, y, r, col, layer="Decor", petals=5, rot=0.0):
+    for i in range(petals):
+        a = rot + math.tau * i / petals
+        px_, py_ = x + math.cos(a) * r * 0.6, y + math.sin(a) * r * 0.6
+        doc.add(layer, Shape(ellipse(px_, py_, r * 0.5, r * 0.32, rot=math.degrees(a)), fill=col, stroke=k.ink, width=k.lw * 0.8))
+    doc.add(layer, Shape(circle(x, y, r * 0.25), fill=k.cols[3 % len(k.cols)], stroke=k.ink, width=k.lw * 0.8))
+
+
+def _leaf(doc, k, x, y, ln, ang, col, layer="Decor"):
+    ca, sa = math.cos(ang), math.sin(ang)
+    P_ = lambda a, b: (x + a * ca - b * sa, y + a * sa + b * ca)
+    pts = [P_(0, 0), P_(ln * 0.35, -ln * 0.22), P_(ln, 0), P_(ln * 0.35, ln * 0.22)]
+    doc.add(layer, Shape(smooth_closed(pts, 0.6), fill=col, stroke=k.ink, width=k.lw * 0.8))
+    k.line(doc, layer, [P_(0, 0), P_(ln * 0.8, 0)], w=k.lw * 0.6)
+
+
+def floral(rng, W, H, pal=None):
+    """A calm line face with closed eyes, the hair replaced by leaves and flowers."""
+    doc, k = _new(rng, W, H)
+    cx, cy, s = W * 0.5, H * 0.56, k.s * 0.56
+    k.fill(doc, "Shapes", blob(rng, cx, cy - s * 0.1, s * 0.5, n=8, wobble=0.12), mix(k.cols[0], k.bg, 0.25 if k.dark else 0.5))
+    flip = rng.choice((1, -1))
+    lw = k.lw * 1.2
+    k.line(doc, "Lines", [(cx - flip * s * 0.3, cy - s * 0.3), (cx - flip * s * 0.33, cy + s * 0.05), (cx - flip * s * 0.2, cy + s * 0.3),
+                          (cx, cy + s * 0.38), (cx + flip * s * 0.18, cy + s * 0.3), (cx + flip * s * 0.3, cy + s * 0.05),
+                          (cx + flip * s * 0.3, cy - s * 0.3)], w=lw)
+    k.line(doc, "Lines", [(cx - s * 0.12, cy + s * 0.36), (cx - s * 0.13, cy + s * 0.7)], w=lw)
+    k.line(doc, "Lines", [(cx + s * 0.12, cy + s * 0.36), (cx + s * 0.13, cy + s * 0.7)], w=lw)
+    brow_nose(doc, k, cx - flip * s * 0.02, cy - s * 0.12, s * 0.2, flip=flip)
+    eye(doc, k, cx - flip * s * 0.13, cy - s * 0.02, s * 0.18, "closed")
+    eye(doc, k, cx + flip * s * 0.13, cy - s * 0.02, s * 0.18, "closed")
+    lips(doc, k, cx + flip * s * 0.01, cy + s * 0.2, s * 0.2, rng.choice(["full", "small"]), col=k.cols[1])
+    # the crown: leaves fanning round the top of the head, flowers among them
+    n = 14
+    for i in range(n):
+        a = math.pi + math.pi * (i + 0.5) / n + rng.uniform(-0.06, 0.06)
+        x0, y0 = cx + math.cos(a) * s * 0.3, cy - s * 0.25 + math.sin(a) * s * 0.3
+        _leaf(doc, k, x0, y0, s * rng.uniform(0.2, 0.3), a + rng.uniform(-0.25, 0.25), rng.choice([k.cols[2 % len(k.cols)], k.cols[4 % len(k.cols)]]))
+    for i in range(rng.randint(3, 5)):
+        a = math.pi + math.pi * rng.uniform(0.12, 0.88)
+        _flower(doc, k, cx + math.cos(a) * s * 0.4, cy - s * 0.25 + math.sin(a) * s * 0.42, s * rng.uniform(0.07, 0.1),
+                rng.choice([k.cols[0], k.cols[1], k.cols[3 % len(k.cols)]]), rot=rng.uniform(0, 1))
+    _dots(doc, k, rng, W, H, n=rng.randint(4, 7))
+    return doc, _info("floral", k.cols, k.bg)
+
+
+def _star4(x, y, r):
+    pts = []
+    for i in range(8):
+        a = -math.pi / 2 + math.pi * i / 4
+        rr = r if i % 2 == 0 else r * 0.28
+        pts.append((x + math.cos(a) * rr, y + math.sin(a) * rr))
+    return polygon(pts)
+
+
+def celestial(rng, W, H, pal=None):
+    """A serene face inside a sun, with a crescent moon and stars round it - the boho celestial look."""
+    doc, k = _new(rng, W, H)
+    cx, cy, s = W * 0.5, H * 0.5, k.s * 0.5
+    gold = k.cols[0] if luminance(k.cols[0]) > 0.35 else "#E9B44C"
+    # sun rays
+    n = rng.choice([12, 16, 20])
+    for i in range(n):
+        a = math.tau * i / n
+        long = 1.0 if i % 2 == 0 else 0.78
+        tip = (cx + math.cos(a) * s * 0.95 * long, cy + math.sin(a) * s * 0.95 * long)
+        b1 = (cx + math.cos(a - 0.13) * s * 0.55, cy + math.sin(a - 0.13) * s * 0.55)
+        b2 = (cx + math.cos(a + 0.13) * s * 0.55, cy + math.sin(a + 0.13) * s * 0.55)
+        doc.add("Shapes", Shape(polygon([b1, tip, b2]), fill=gold, stroke=k.ink, width=k.lw))
+    doc.add("Face", Shape(circle(cx, cy, s * 0.6), fill=mix(gold, "#FFFFFF", 0.2), stroke=k.ink, width=k.lw * 1.2))
+    # face
+    brow_nose(doc, k, cx - s * 0.02, cy - s * 0.2, s * 0.26, flip=1)
+    eye(doc, k, cx - s * 0.2, cy - s * 0.06, s * 0.22, rng.choice(["closed", "almond", "lashes"]))
+    eye(doc, k, cx + s * 0.2, cy - s * 0.06, s * 0.22, "closed")
+    k.line(doc, "Lines", [(cx - s * 0.34, cy - s * 0.28), (cx - s * 0.2, cy - s * 0.34), (cx - s * 0.06, cy - s * 0.27)], w=k.lw * 1.1)
+    lips(doc, k, cx, cy + s * 0.26, s * 0.22, rng.choice(["full", "small"]), col=k.cols[1])
+    for sx in (-1, 1):                                    # rosy cheeks as dot rings
+        for j in range(5):
+            a = math.tau * j / 5
+            k.fill(doc, "Face", circle(cx + sx * s * 0.33 + math.cos(a) * s * 0.035, cy + s * 0.12 + math.sin(a) * s * 0.035, s * 0.008), k.ink)
+    # crescent moon and stars around
+    mx, my, mr = rng.choice([(W * 0.15, H * 0.2), (W * 0.85, H * 0.2), (W * 0.15, H * 0.8), (W * 0.85, H * 0.8)]) + (k.s * 0.09,)
+    moon = [(mx + math.cos(a) * mr, my + math.sin(a) * mr) for a in [math.tau * j / 40 for j in range(40)]]
+    cut = [(mx + mr * 0.45 + math.cos(a) * mr * 0.85, my - mr * 0.2 + math.sin(a) * mr * 0.85) for a in [math.tau * j / 40 for j in range(40)]]
+    from . import people as P_
+    mp = P_._clip([moon], [cut], "minus")
+    if mp:
+        doc.add("Decor", Shape(P_._rings_path(mp), fill=k.cols[2 % len(k.cols)], stroke=k.ink, width=k.lw))
+    for _ in range(rng.randint(5, 9)):
+        x, y = rng.uniform(W * 0.05, W * 0.95), rng.uniform(H * 0.05, H * 0.95)
+        if math.hypot(x - cx, y - cy) < s * 1.05:
+            continue
+        doc.add("Decor", Shape(_star4(x, y, k.s * rng.uniform(0.02, 0.04)), fill=gold, stroke=k.ink, width=k.lw * 0.7))
+    _dots(doc, k, rng, W, H, n=rng.randint(4, 8))
+    return doc, _info("celestial", k.cols, k.bg)
+
+
+def double(rng, W, H, pal=None):
+    """Two front faces overlapping so they share one eye in the middle - each its own colour, the overlap a third."""
+    doc, k = _new(rng, W, H)
+    _shapes(doc, k, rng, W, H, n=2)
+    cx, cy, s = W * 0.5, H * 0.5, k.s * 0.52
+    off = s * 0.2
+    from . import people as P_
+    ovals = []
+    for sx in (-1, 1):
+        ox = cx + sx * off
+        ovals.append([(ox + math.cos(a) * s * 0.32, cy + math.sin(a) * s * 0.45) for a in [math.tau * j / 60 for j in range(60)]])
+    k.fill(doc, "Face", polygon(ovals[0]), k.cols[0])
+    k.fill(doc, "Face", polygon(ovals[1]), k.cols[1])
+    ov = P_._clip([ovals[0]], [ovals[1]], "and")
+    if ov:
+        doc.add("Face", Shape(P_._rings_path(ov), fill=k.cols[2 % len(k.cols)]))
+    for o in ovals:
+        k.line(doc, "Lines", o + [o[0]], w=k.lw * 1.2)
+    # the shared eye in the middle, each face's own eye on its outer side
+    eye(doc, k, cx, cy - s * 0.08, s * 0.2, rng.choice(["almond", "lashes"]))
+    eye(doc, k, cx - off - s * 0.14, cy - s * 0.08, s * 0.18, rng.choice(["closed", "almond", "round"]))
+    eye(doc, k, cx + off + s * 0.14, cy - s * 0.08, s * 0.18, rng.choice(["closed", "almond", "sleepy"]))
+    brow_nose(doc, k, cx - off - s * 0.04, cy - s * 0.15, s * 0.2, flip=1)
+    brow_nose(doc, k, cx + off + s * 0.04, cy - s * 0.15, s * 0.2, flip=-1)
+    lips(doc, k, cx - off, cy + s * 0.24, s * 0.18, "full", col=k.cols[3 % len(k.cols)])
+    lips(doc, k, cx + off, cy + s * 0.24, s * 0.18, "small", col=k.cols[3 % len(k.cols)])
+    k.line(doc, "Lines", [(cx - s * 0.1, cy + s * 0.43), (cx - s * 0.12, cy + s * 0.75)], w=k.lw * 1.2)
+    k.line(doc, "Lines", [(cx + s * 0.1, cy + s * 0.43), (cx + s * 0.12, cy + s * 0.75)], w=k.lw * 1.2)
+    _dots(doc, k, rng, W, H)
+    return doc, _info("double", k.cols, k.bg)
+
+
+GENERATORS = {"cubist": cubist, "oneline": oneline, "collage": collage, "kiss": kiss, "geometric": geometric, "floral": floral, "celestial": celestial, "double": double}
