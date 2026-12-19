@@ -353,9 +353,28 @@ def _joints(pose, x, gy, U, d, reach=None, bld=None, rng=None):
             a2 = a1 - 4
         s_ = sides[sd]
         S = J[sd + "_sh"]
-        v1, v2 = vec(a1, s_), vec(a2, s_)
-        J[sd + "_el"] = (S[0] + v1[0] * UP, S[1] + v1[1] * UP)
-        J[sd + "_hand"] = (J[sd + "_el"][0] + v2[0] * FO, J[sd + "_el"][1] + v2[1] * FO)
+        lt_ = b_.get("lt", 1)
+        def seg_d(p, a, b):
+            vx, vy = b[0] - a[0], b[1] - a[1]
+            t = max(0.0, min(1.0, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy or 1e-9)))
+            return math.hypot(p[0] - a[0] - vx * t, p[1] - a[1] - vy * t)
+        for _swing in range(12):
+            v1, v2 = vec(a1, s_), vec(a2, s_)
+            el = (S[0] + v1[0] * UP, S[1] + v1[1] * UP)
+            hd_ = (el[0] + v2[0] * FO, el[1] + v2[1] * FO)
+            if reach or a1 >= 60 or a1 < -30:
+                break
+            # a hand down by the side keeps a clear gap from the hip and the leg, never melting into them
+            need = (AR + LR) * lt_ + 3.0
+            near_leg = min(seg_d(hd_, J[q + "_hp"], J[q + "_kn"]) for q in ("b", "f"))
+            near_leg = min(near_leg, min(seg_d(hd_, J[q + "_kn"], J[q + "_an"]) for q in ("b", "f")))
+            side_gap = abs(hd_[0]) - (7.2 * b_["bw"] + 5.4) if -TL < hd_[1] < 4 else 99
+            if near_leg >= need and side_gap >= AR * lt_ + 3.0:
+                break
+            a1 += 4
+            a2 += 5
+        J[sd + "_el"] = el
+        J[sd + "_hand"] = hd_
     feet_y = [max(feet_y)] + [v[1] + 2 for kk, v in J.items() if kk.endswith(("_hand", "_kn")) and sp.get("air", 0) == 0 and False]
     # stand on the ground (or hang in the air), then scale and place
     base = max(feet_y) + sp.get("air", 0)
