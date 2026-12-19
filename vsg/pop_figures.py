@@ -264,12 +264,12 @@ FIG_POSES = {
     "pop_lift":   dict(arms=((108, 172), (108, 172)), legs=((38, -8), (38, -8))),
     "pop_bounce": dict(arms=((105, 160), (75, 20)), legs=((32, -6), (28, 8)), lean=4),
     "pop_shimmy": dict(arms=((95, 150), (95, 30)), legs=((22, -14), (40, 12)), lean=8, side=True),
-    "pop_kick":   dict(arms=((115, 160), (70, 110)), legs=((6, -4), (82, 70)), lean=-10, side=True),
-    "pop_step":   dict(arms=((40, 80), (35, -5)), legs=((26, 8), (30, -8)), lean=5),
+    "pop_kick":   dict(arms=((125, 165), (80, 40)), legs=((4, -2), (68, 15)), lean=4, side=True),
+    "pop_step":   dict(arms=((40, 80), (38, 30)), legs=((26, 8), (30, -8)), lean=5),
     "pop_jump":   dict(arms=((118, 170), (118, 170)), legs=((45, -25), (45, -25)), air=14),
     "leap":       dict(arms=((120, 150), (65, 95)), legs=((70, 110), (45, -20)), lean=12, air=10, side=True),
     "dance":      dict(arms=((135, 178), (85, 10)), legs=((18, -10), (55, 20)), lean=-6),
-    "stride":     dict(arms=((35, 70), (30, -10)), legs=((28, 10), (28, -6)), lean=4),
+    "stride":     dict(arms=((35, 70), (34, 26)), legs=((28, 10), (28, -6)), lean=4),
     "hop":        dict(arms=((105, 150), (105, 150)), legs=((8, 0), (70, -15)), air=6),
     "squat":      dict(arms=((100, 150), (100, 150)), legs=((48, -20), (48, -20))),
     "handstand":  dict(arms=((150, 172), (150, 172)), legs=((28, 60), (28, 60))),
@@ -277,7 +277,7 @@ FIG_POSES = {
     "crouch":     dict(arms=((70, 130), (70, 130)), legs=((72, -30), (72, -30))),
     "lunge":      dict(arms=((150, 170), (60, 100)), legs=((55, 5), (40, -40)), lean=10, side=True),
     "cartwheel":  dict(arms=((135, 160), (135, 160)), legs=((55, 60), (55, 60)), air=8),
-    "run":        dict(arms=((-50, 20), (60, 120)), legs=((40, 95), (35, -15)), lean=14, air=4, side=True),
+    "run":        dict(arms=((55, 15), (75, 135)), legs=((38, 75), (42, -12)), lean=12, air=4, side=True),
     "reach_up":   dict(arms=((165, 178), (40, 10)), legs=((10, 0), (25, -10)), lean=-6),
     "point":      dict(arms=((20, 5), (95, 100)), legs=((8, 0), (20, -5))),
     # the poster crowd: arms straight out from the shoulders with the forearms dropped or raised, knees bowed
@@ -285,7 +285,6 @@ FIG_POSES = {
     "arms_out":   dict(arms=((95, 95), (95, 95)), legs=((10, 0), (10, 0))),
     "bow_dance":  dict(arms=((92, 170), (92, 15)), legs=((40, -5), (35, 10)), lean=10, side=True),
     "goal":       dict(arms=((95, 175), (95, 175)), legs=((40, -12), (40, -12))),
-    "tilt_up":    dict(arms=((165, 172), (160, 178)), legs=((30, -10), (45, 15)), lean=-18, side=True),
 }
 
 
@@ -340,6 +339,11 @@ def _joints(pose, x, gy, U, d, reach=None, bld=None, rng=None):
     for i, sd in enumerate(("b", "f")):
         a1, a2 = sp["arms"][i]
         a1, a2 = jit(a1), jit(a2)
+        if -30 < a1 < 20 and not reach:              # an arm down by the side hangs a little clear of the body,
+            a1 = 20                                  # never buried in it
+            a2 = max(a2, 12)
+        if 0 <= a1 < 60 and a2 < a1 - 12 and not reach:   # a forearm folding back in would bury the hand in the body
+            a2 = a1 - 4
         s_ = sides[sd]
         S = J[sd + "_sh"]
         v1, v2 = vec(a1, s_), vec(a2, s_)
@@ -440,8 +444,9 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
         return P._offset(P._offset(m, g), -g) or m
     pieces = close(parts["torso"] + parts["neck"] + parts["head"], 3.0 * u)
     for nm in ("arm_b", "arm_f"):
-        pieces += close(parts["torso"] + parts[nm], 1.8 * u)
-    pieces += close(parts["torso"] + parts["leg_b"] + parts["leg_f"], 2.2 * u)
+        pieces += close(parts["torso"] + parts[nm], 1.4 * u)
+    for nm in ("leg_b", "leg_f"):                   # each leg on its own, so the gap between the legs stays open
+        pieces += close(parts["torso"] + parts[nm], 2.2 * u)
     sil = P._clip(pieces, [], "or")
     outer = [r for r in sil if P._signed_area(r) > 0]
     holes = [r for r in sil if P._signed_area(r) <= 0 and abs(P._signed_area(r)) > 120 * u * u]
@@ -468,12 +473,76 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
     # never when it swings across, where the body hides it
     own = (J["b_hand"][0] - J["b_sh"][0]) * (J["b_sh"][0] - J["f_sh"][0]) >= 0 and \
           (J["b_el"][0] - J["b_sh"][0]) * (J["b_sh"][0] - J["f_sh"][0]) >= -2 * u
-    if own:
+    def hanging(sd, other):
+        """An arm down by the side: its inside edge is drawn from the armpit down, so it reads as an arm the
+        whole way and not as a bump that only splits off at the hand."""
+        h, S, O = J[sd + "_hand"], J[sd + "_sh"], J[other + "_sh"]
+        down = (h[0] - S[0]) * (hp[0] - sh[0]) + (h[1] - S[1]) * (hp[1] - sh[1]) > ar_ * 2.5 * math.hypot(hp[0] - sh[0], hp[1] - sh[1]) / max(1e-6, math.hypot(hp[0] - sh[0], hp[1] - sh[1]))
+        out_side = (h[0] - S[0]) * (S[0] - O[0]) + (h[1] - S[1]) * (S[1] - O[1]) >= -ar_ * math.hypot(S[0] - O[0], S[1] - O[1])
+        return down and out_side
+    def inner_line(sd, over):
+        """The straight inside edge of a hanging arm, from the armpit down to where it leaves the body."""
+        S, E, Hn = J[sd + "_sh"], J[sd + "_el"], J[sd + "_hand"]
+        pts = []
+        for a, b in ((S, E), (E, Hn)):
+            vx, vy = b[0] - a[0], b[1] - a[1]
+            L = math.hypot(vx, vy) or 1.0
+            nx, ny = -vy / L, vx / L
+            if nx * (hp[0] - a[0]) + ny * (hp[1] - a[1]) < 0:
+                nx, ny = -nx, -ny
+            pts += [(a[0] + nx * ar_, a[1] + ny * ar_), (b[0] + nx * ar_, b[1] + ny * ar_)]
+        # start at the armpit, a little way down the upper arm
+        st = _toward(pts[0], pts[1], min(0.9, 2.2 * ar_ / max(1e-6, math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]))))
+        d1 = math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0])
+        d2 = math.atan2(pts[3][1] - pts[2][1], pts[3][0] - pts[2][0])
+        bend_ = abs((d2 - d1 + math.pi) % math.tau - math.pi)
+        path = [st, pts[1], pts[2], pts[3]] if bend_ < math.radians(15) else [st, pts[1]]
+        # one unbroken line: from the armpit down to the first place it meets the outline
+        pieces_ = _open_clip([path], P._offset(sil, -0.3 * u) or [])
+        pieces_ = [ln for ln in pieces_ if len(ln) >= 2]
+        if not pieces_:
+            return
+        first = min(pieces_, key=lambda ln: min(math.hypot(q[0] - st[0], q[1] - st[1]) for q in (ln[0], ln[-1])))
+        if math.hypot(first[-1][0] - st[0], first[-1][1] - st[1]) < math.hypot(first[0][0] - st[0], first[0][1] - st[1]):
+            first = first[::-1]
+        if min(math.hypot(first[0][0] - st[0], first[0][1] - st[1]), 99 * u) > 2 * u:
+            return
+        if sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(first, first[1:])) > 5.0 * u:
+            doc.add("Figures", Shape(polygon(first, closed=False), stroke=k.ink,
+                                     width=2.3 * u, cap="round", join="round"))
+    if own and hanging("b", "f"):
+        inner_line("b", P._clip(trunk + parts["leg_b"] + parts["leg_f"], [], "or"))
+    elif own:
         edges(parts["arm_b"], P._clip(trunk + parts["leg_b"] + parts["leg_f"], [], "or"), J["b_sh"], ar_ * 2.3)
     else:                                            # the body (and head) in front of it: draw their edge over the arm
         edges(P._clip(trunk, [], "or"), parts["arm_b"], J["b_sh"], ar_ * 2.3, deep=False)
-    edges(parts["arm_f"], P._clip(trunk + parts["leg_b"] + parts["leg_f"] + parts["arm_b"], [], "or"), J["f_sh"], ar_ * 2.3)
+    hf = hanging("f", "b")
+    if hf:
+        inner_line("f", P._clip(trunk + parts["leg_b"] + parts["leg_f"], [], "or"))
+    else:
+        edges(parts["arm_f"], P._clip(trunk + parts["leg_b"] + parts["leg_f"] + parts["arm_b"], [], "or"), J["f_sh"], ar_ * 2.3)
     edges(parts["leg_f"], P._clip(parts["leg_b"], [], "or"), J["f_hp"], lr_ * 2.2)
+    # the head's outline runs on a little way past where it meets the shoulders, as two short curved strokes
+    # into the body - the hand-drawn poster look, a head set on the shoulders rather than grown out of them
+    body_only = P._offset(sil, -0.7 * u) or []        # the head's rim is buried exactly where the outline leaves it
+    n_ = 72
+    ins = [_inside_any((hd[0] + math.cos(math.tau * i / n_) * hr, hd[1] + math.sin(math.tau * i / n_) * hr),
+                       [(_bbox(body_only), body_only)]) if body_only else False for i in range(n_)]
+    if 7 <= sum(ins) < n_:                          # only where the head really sits into the shoulders
+        for i in range(n_):
+            # an end of the buried run: step into it a few samples (about 25 degrees)
+            for step in (1, -1):
+                if ins[i] and not ins[(i - step) % n_]:
+                    pts_ = []
+                    for j in range(0, max(2, min(4, sum(ins) // 3))):
+                        q = (i + step * j) % n_
+                        if not ins[q]:
+                            break
+                        pts_.append((hd[0] + math.cos(math.tau * q / n_) * hr, hd[1] + math.sin(math.tau * q / n_) * hr))
+                    a0 = (i - step) % n_
+                    pts_ = [(hd[0] + math.cos(math.tau * a0 / n_) * hr, hd[1] + math.sin(math.tau * a0 / n_) * hr)] + pts_
+                    if len(pts_) >= 3:
+                        doc.add("Figures", Shape(smooth_open(pts_), stroke=k.ink, width=2.3 * u, cap="round"))
     # the head always keeps its whole round outline: where a hand or arm goes past it, the head's edge is drawn
     # over the arm (never a line round the shoulder instead)
     arms_all = P._clip(parts["arm_b"] + parts["arm_f"], [], "or")
