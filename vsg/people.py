@@ -354,9 +354,9 @@ def shoe_shape(an, toe, u, kind="sneakers", knee=None):
         pts = [Q(-2.2, -1.6), Q(1.0, -1.5), Q(L_ - 0.4, -1.0), Q(L_ + 1.4, 0.4), Q(L_ + 0.6, 1.5), Q(-2.0, 1.5)]
         return smooth_closed(pts), None
     # sneaker / boot foot: collar round the ankle, a tongue rise, a rounded toe cap
-    pts = [Q(-2.4, -2.6), Q(-0.6, -3.2), Q(1.6, -2.4), Q(L_ - 0.8, -1.4), Q(L_ + 1.5, -0.2), Q(L_ + 1.2, 1.6),
-           Q(-2.6, 1.7), Q(-2.9, -0.4)]
-    sole = [Q(-4, 0.55), Q(L_ + 3, 0.55), Q(L_ + 3, 4), Q(-4, 4)]
+    pts = [Q(-2.5, -2.0), Q(-0.5, -2.5), Q(1.8, -2.0), Q(L_ - 0.8, -1.1), Q(L_ + 1.6, 0.0), Q(L_ + 1.5, 1.5),
+           Q(-2.5, 1.6), Q(-2.8, -0.3)]
+    sole = [Q(-4, 0.95), Q(L_ + 3, 0.95), Q(L_ + 3, 4), Q(-4, 4)]   # a slim sole, not a slab
     return smooth_closed(pts), sole
 
 
@@ -420,10 +420,13 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
     lean = math.radians(P[0])
     px, py = d * math.cos(lean), math.sin(lean)
     hw = Dm["hip_w"] * u * 1.2
+    hem_w = max(Dm["hip_w"] * u * 1.08 * 1.04, (Dm["hip_w"] * 0.42 + 4.9 * bw + 0.7) * u)   # half width of the top's hem
+    seat_w = min(hw, hem_w - 0.6 * u)
     waist = None
     if not sit and bottom in ("pants", "shorts"):     # the seat of the trousers, merged into the front leg's outline
-        waist = [(hp[0] - px * hw, hp[1] - py * hw - 4 * u), (hp[0] + px * hw, hp[1] + py * hw - 4 * u),
-                 (hp[0] + px * hw * 0.98, hp[1] + py * hw + 2.5 * u), (hp[0], hp[1] + 6 * u), (hp[0] - px * hw * 0.98, hp[1] - py * hw + 2.5 * u)]
+        waist = [(hp[0] - px * seat_w, hp[1] - py * seat_w - 4 * u), (hp[0] + px * seat_w, hp[1] + py * seat_w - 4 * u),
+                 (hp[0] + px * seat_w * 0.98, hp[1] + py * seat_w + 2.5 * u), (hp[0], hp[1] + 6 * u),
+                 (hp[0] - px * seat_w * 0.98, hp[1] - py * seat_w + 2.5 * u)]
 
     def rings(pts, widths, hem=False):
         out_ = [_tube_pts(a, b, w0, w1) for (a, b), (w0, w1) in zip(zip(pts, pts[1:]), zip(widths, widths[1:]))]
@@ -458,14 +461,16 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
     def arm(side, colr, skc):
         s0, e, w = J[side + "_sh"], J[side + "_el"], J[side + "_wr"]
         tw = _dir(e, w)
+        sj = _lerp(s0, J["shoulder"], 0.45)          # the line skip sits on the body side of the joint: the arm's
+                                                     # round top keeps its outline where it shows past the torso
         if ex.get("hold") == "thumb" and side == "f":
             pass
         if sleeves == "short":
-            sk_ = [(s0[0], s0[1], 5.2 * u * bw)]
+            sk_ = [(sj[0], sj[1], 4.4 * u * bw)]
             add(limb_shape([s0, e, w], [5.2 * u, 4.2 * u, 3.6 * u]), skc, edge=sk_)
             add(limb_shape([s0, _lerp(s0, e, 0.55)], [7.0 * u * bw, 6.2 * u * bw]), colr, edge=sk_)
         else:
-            add(limb_shape([s0, e, w], [6.8 * u * bw, 5.6 * u * min(bw, 1.1), 4.8 * u]), colr, edge=[(s0[0], s0[1], 5.0 * u * bw)])
+            add(limb_shape([s0, e, w], [6.8 * u * bw, 5.6 * u * min(bw, 1.1), 4.8 * u]), colr, edge=[(sj[0], sj[1], 4.4 * u * bw)])
         if ex.get("pockets"):                          # hands in the pockets: none showing
             return
         hp_shape, flines = hand_shape(w, tw, u, d, 1.12 * Dm["hands"])
@@ -543,11 +548,11 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
     # --- torso
     sw = Dm["shoulder_w"] * u
     ww = Dm["hip_w"] * u * 1.08
-    tp = [(sh[0] - px * sw, sh[1] - py * sw + 2.6 * u), (sh[0] - px * sw * 0.6, sh[1] - py * sw * 0.6 - 0.2 * u),
-          (sh[0], sh[1] - 0.6 * u), (sh[0] + px * sw * 0.6, sh[1] + py * sw * 0.6 - 0.2 * u), (sh[0] + px * sw, sh[1] + py * sw + 2.6 * u),
+    tp = [(sh[0] - px * sw * 0.9, sh[1] - py * sw * 0.9 + 3.4 * u), (sh[0] - px * sw * 0.6, sh[1] - py * sw * 0.6 + 0.2 * u),
+          (sh[0], sh[1] - 0.6 * u), (sh[0] + px * sw * 0.6, sh[1] + py * sw * 0.6 + 0.2 * u), (sh[0] + px * sw * 0.9, sh[1] + py * sw * 0.9 + 3.4 * u),
           (_lerp(sh, hp, 0.55)[0] + px * ww * 0.93, _lerp(sh, hp, 0.55)[1] + py * ww),
-          (hp[0] + px * ww * 1.04, hp[1] + py * ww + (0.5 if top in ("jacket", "cardigan", "hoodie", "sweater") else -2.5) * u),
-          (hp[0] - px * ww * 1.04, hp[1] - py * ww + (0.5 if top in ("jacket", "cardigan", "hoodie", "sweater") else -2.5) * u),
+          (hp[0] + px * hem_w, hp[1] + py * hem_w + (0.5 if top in ("jacket", "cardigan", "hoodie", "sweater") else -2.5) * u),
+          (hp[0] - px * hem_w, hp[1] - py * hem_w + (0.5 if top in ("jacket", "cardigan", "hoodie", "sweater") else -2.5) * u),
           (_lerp(sh, hp, 0.55)[0] - px * ww * 0.93, _lerp(sh, hp, 0.55)[1] - py * ww)]
     if top == "dress":
         tp[6] = (hp[0] + px * ww, hp[1] - 1 * u)
@@ -611,8 +616,8 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
             add(polygon([(nk[0] + sg * px * 3.2 * u, nk[1] + 1.2 * u), (nk[0] + sg * px * 0.3 * u, nk[1] + 3.6 * u),
                          (nk[0] + sg * px * 2.4 * u, nk[1] + 5.0 * u)]), col_c, edge=[])
     elif top == "hoodie":
-        add(smooth_closed([(nk[0] - px * 4.6 * u, nk[1] + 0.5 * u), (nk[0] - d * 2 * u, nk[1] - 3.5 * u), (nk[0] + px * 4.6 * u, nk[1] + 0.5 * u),
-                           (nk[0], nk[1] + 3.4 * u)]), c_top)
+        add(smooth_closed([(nk[0] - px * 4.4 * u, nk[1] + 3.0 * u), (nk[0] - d * 3.4 * u, nk[1] + 0.6 * u), (nk[0] - d * 0.6 * u, nk[1] + 2.2 * u),
+                           (nk[0] + px * 3.4 * u, nk[1] + 3.0 * u), (nk[0], nk[1] + 5.0 * u)]), back(c_top))
         pass
     elif top in ("tee", "sweater", "dress"):
         line([(nk[0] - px * 2.6 * u, nk[1] + 1.6 * u), (nk[0], nk[1] + 3.4 * u), (nk[0] + px * 2.6 * u, nk[1] + 1.6 * u)], lw * 0.9)
@@ -878,8 +883,8 @@ def head_rings(hs, beard=False, faceless=True):
         hair_r = _clip(mass, win, "minus")
     beard_r = []
     if beard:
-        zone = _cr([(-0.72, -0.2), (-0.5, -0.12), (-0.36, 0.25), (-0.05, 0.42), (0.3, 0.36), (0.55, 0.3), (0.8, 0.34), (1.0, 0.3)], closed=False)
-        zone = zone + [(2.5, 0.3), (2.5, 3), (-0.72, 3)]
+        zone = _cr([(-0.6, 0.0), (-0.45, 0.1), (-0.3, 0.42), (-0.05, 0.56), (0.3, 0.52), (0.55, 0.48), (0.8, 0.5), (1.0, 0.48)], closed=False)
+        zone = zone + [(2.5, 0.48), (2.5, 3), (-0.6, 3)]
         big = [(-0.04 + (x + 0.04) * 1.06, 0.0 + y * 1.06) for x, y in face]
         beard_r = _clip([big], [zone], "and")
         if not faceless:
@@ -898,7 +903,7 @@ def _head(add, line, J, u, d, skin, hair, hs, L, ink, lw):
     R = J.get("_dims", {}).get("head_r", HEAD_R) * u
     D = lambda px, py: (hx + d * px * R, hy + py * R)
     T = lambda rings: _rings_path([[D(x, y) for x, y in r] for r in rings])
-    face, hair_r, beard_r, ear, show_ear = head_rings(hs, bool(L.get("beard")), L.get("face") == "none")
+    face, hair_r, beard_r, ear, show_ear = head_rings(hs, bool(L.get("beard")) and L.get("top") != "hoodie", L.get("face") == "none")
     line_style = L.get("style") == "line"
     add(T([face]), skin, crescent=False)            # faces take the hair's shadow but no crescent (it reads as a mask)
     # face

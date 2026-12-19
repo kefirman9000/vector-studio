@@ -15,6 +15,12 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.122.1
+
+- **People: cleaner shoulders and waist.** Shoulders no longer have a notch where the arm meets the body. The shirt hem now covers the top of the trousers, so the waistband doesn't stick out at the sides.
+- **People: hoodies and beards.** The hood sits low behind the neck instead of rising over the chin. Beards are trimmed to the jaw and never appear with a hood, so faceless heads no longer look covered.
+- **People: slimmer sneakers.** A lower collar and a thinner sole, so shoes look less like slippers.
+
 ## New in 1.122.0
 
 - **Smoother flag shading.** Waving flags, flag sets and close-ups get much finer shading bands, so the folds blend instead of stepping. Small flags in sets are shaded too, without seams, and complex flags still render fast.
