@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.128.0": [("Pop graffiti figures", k) for k in ("crowd", "stack", "doodle")],
     "1.127.0": [("Abstract face art", k) for k in ("geometric", "floral", "celestial", "double")]
                + [("Pop graffiti figures", k) for k in ("tower", "hug")],
     "1.126.0": [("Pop graffiti figures", k) for k in ("dance", "solo", "heart", "line_up", "duo")]
