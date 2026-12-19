@@ -372,7 +372,8 @@ def _joints(pose, x, gy, U, d, reach=None, bld=None, rng=None):
         base_ang = math.atan2(ty - S[1], tx - S[0])
         cands = [(S[0] + math.cos(base_ang + sg * a) * L1, S[1] + math.sin(base_ang + sg * a) * L1) for sg in (1, -1)]
         s_ = sides[sd]
-        el = max(cands, key=lambda p: (p[0] - x) * s_ + 0.5 * (p[1] - S[1]))
+        hh = out["head"]                             # the elbow goes the way that keeps the arm clear of the head
+        el = max(cands, key=lambda p: math.hypot(p[0] - hh[0], p[1] - hh[1]) + 0.3 * ((p[0] - x) * s_ + 0.5 * (p[1] - S[1])))
         out[sd + "_el"], out[sd + "_hand"] = el, (tx, ty)
     return out
 
@@ -656,15 +657,23 @@ def heart(rng, W, H, pal=None):
     gy = H * 0.9
     _ground(doc, k, gy, W)
     hc = [c for c in k.cols if c != k.bg]
-    hx, hy, hr = W * 0.5, H * 0.38, H * 0.2
-    doc.add("Front", Shape(_heart_path(hx, hy, hr), fill=hc[0] if hc[0] not in k.fig[:1] else hc[-1], stroke=k.ink, width=k.u * 2.2,
-                           join="round"))
-    a = _fig(doc, k, rng, hx - hr * 1.6, gy, "stand", 1, col=k.fig[0], reach={"f": (hx - hr * 0.95, hy - hr * 0.1), "b": (hx - hr * 0.8, hy + hr * 0.45)})
-    b = _fig(doc, k, rng, hx + hr * 1.6, gy, "stand", -1, col=k.fig[1 % len(k.fig)], reach={"f": (hx + hr * 0.95, hy - hr * 0.1), "b": (hx + hr * 0.8, hy + hr * 0.45)})
+    # the heart is held out in front at chest height between two friends, hands on its sides (drawn over it)
+    u = k.u
+    hr = u * rng.uniform(20, 24)
+    hx = W * 0.5
+    probe = _joints("stand", 0, gy, u, 1)
+    hy = probe["shoulder"][1] + 2 * u
+    off = hr * 1.15 + 17 * u
+    doc.add("Figures", Shape(_heart_path(hx, hy, hr), fill=hc[0] if hc[0] not in k.fig[:2] else hc[-1], stroke=k.ink,
+                             width=k.u * 2.4, join="round"))
+    a = _fig(doc, k, rng, hx - off, gy, "stand", 1, col=k.fig[0],
+             reach={"f": (hx - hr * 0.88, hy - hr * 0.15), "b": (hx - hr * 0.6, hy + hr * 0.55)})
+    b = _fig(doc, k, rng, hx + off, gy, "stand", -1, col=k.fig[1 % len(k.fig)],
+             reach={"f": (hx + hr * 0.88, hy - hr * 0.15), "b": (hx + hr * 0.6, hy + hr * 0.55)})
     _marks(doc, k, rng, [a, b], density=0.35)
     for i in range(10):                              # marks round the heart
         ang = math.tau * i / 10 - math.pi / 2
-        r0, r1 = hr * 1.25, hr * 1.5
+        r0, r1 = hr * 1.3, hr * 1.55
         doc.add("Marks", Shape(polygon([(hx + math.cos(ang) * r0, hy + math.sin(ang) * r0 * 0.95),
                                         (hx + math.cos(ang) * r1, hy + math.sin(ang) * r1 * 0.95)], closed=False),
                                stroke=k.ink if luminance(k.bg) > 0.3 else "#FFFFFF", width=k.u * 1.6, cap="round"))
