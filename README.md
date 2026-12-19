@@ -15,6 +15,18 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.129.0
+
+- **Pop graffiti figures, rebuilt from scratch.** The figures now follow a rule sheet taken from 80s street-art posters, part by part:
+  - a round head on a short neck that always keeps its whole outline;
+  - a box-shaped body with square shoulders;
+  - arms that leave the top corners of the body and bend at a clear angle;
+  - legs with a gap between them that bow out in squats, and short rounded feet.
+- **Arms and joins fixed.** An arm across the body shows its edges over it, and an arm swinging behind is hidden by the body. Joins at the shoulders, armpits, hips and feet are rounded, with no bumps or jags. Hands no longer touch feet or faces.
+- **Every figure is different.** Each one gets its own width, body length, head size and limb thickness, and its pose wobbles a little. There are 27 poses, including shrugs, goal-post arms, bow-legged squats, lunges, cartwheels and handstands.
+- **Better scenes.** Stack now builds columns where figures hold each other up, some upside down. Hug is two friends with arms over shoulders. Two new scenes: *tumble* (figures packed at every angle) and *lines* (black outline figures over colour blobs).
+- Vibration marks never overlap each other, the figures or the floor. Busy scenes draw about 8× faster.
+
 ## New in 1.128.0
 
 - **Pop graffiti figures, reworked.** The heads now sit low on short, thick necks, the feet are rounded, and curved motion arcs join the vibration marks round hands, kicking feet and heads. Some pictures stand on a dotted floor band or sit in a thick poster frame.
