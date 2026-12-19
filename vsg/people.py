@@ -33,7 +33,7 @@ ARCHETYPES = {
     "stocky":   dict(head=1.0, torso=1.0, arm=0.98, leg=0.95, build=1.22),
     "athletic": dict(head=0.97, torso=1.04, arm=1.03, leg=1.03, build=1.1),
     # the "corporate Memphis" look: tiny head, long limbs, big hands and feet (used for a whole scene, not mixed in)
-    "memphis":  dict(head=0.74, torso=1.0, arm=1.16, leg=1.18, build=1.12, hands=1.35, feet=1.45),
+    "memphis":  dict(head=0.64, torso=1.04, arm=1.22, leg=1.28, build=1.16, hands=1.55, feet=1.65),   # tiny head, long limbs
 }
 BODY_TYPES = ["standard", "tall", "petite", "stocky", "athletic"]      # the ones mixed in a crowd
 
@@ -86,6 +86,10 @@ POSES = {
     "wheelchair":   (0, 2, (10, 25), (14, 30), (86, 62), (90, 66), {"sit": True, "wheelchair": True,
                                                                          "targets": {"f": (-1.0, 27.5), "b": (0.0, 27.0)}}),
     "cane":         (3, 6, (-8, 8), (10, 30), (-4, 0), (5, 2), {"hold": "cane", "targets": {"f": (8.0, 25.5)}}),
+    "leap":         (10, -6, (-70, 30), (150, 35), (-55, 80), (75, 70), {"air": 12}),     # a joyful jump forward
+    "stride":       (8, 0, (-35, 20), (35, 35), (-35, 15), (42, 12), {}),                   # a long confident step
+    "dance":        (-6, -8, (155, 30), (120, 45), (-4, 0), (60, 85), {}),                  # arms up, one knee up
+    "hop":          (4, -4, (-30, 60), (140, 40), (-20, 95), (30, 20), {"air": 8}),
     "sit_floor":    (-8, 4, (-40, 15), (55, 35), (112, 46), (120, 62), {"sit": True, "floor": True}),
 }
 
@@ -455,7 +459,7 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
         if reach["f"][1] < top_y:
             reach = dict(reach, f=(reach["f"][0], top_y))
     J = skeleton(P, x, ground, h, d, L.get("arch", "standard"), reach)
-    if reach and not ex.get("sit") and not ex.get("kneel"):
+    if reach and not ex.get("sit") and not ex.get("kneel") and not reach.get("stay"):
         # too far to touch with a relaxed arm: step towards it (up to a short step) instead of locking the arm straight
         Dm0, u0 = J["_dims"], J["_u"]
         arm_len = (Dm0["upper_arm"] + Dm0["forearm"] + Dm0["hand"] * 0.7) * u0
@@ -484,7 +488,7 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
     u = J["_u"]
     Dm = J["_dims"]
     bw = Dm["build"]
-    lw, ink = st["lw"] * u, L.get("ink", st["ink"])
+    lw, ink = st["lw"] * u * L.get("lw_scale", 1.0), L.get("ink", st["ink"])
     olw = lw * 1.25                                   # silhouettes get a slightly heavier line than inner details
     skin, hair, hs = L["skin"], L["hair"], L["hair_style"]
     top, c_top, c_in = L["top"], L["c_top"], L["c_inner"]
@@ -552,12 +556,40 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
             rr = _clip(_rings_of(_union(rs)), cut, "minus")
             return _rings_path(rr)
         if bottom == "pants":
-            add(legp(rings([hp_, kn, hem], [9.8 * u * bw, 8.0 * u * bw, 7.6 * u * bw], hem=True) + extra), colr, edge=hip_skip)
+            lp_ = legp(rings([hp_, kn, hem], [9.8 * u * bw, 8.0 * u * bw, 7.6 * u * bw], hem=True) + extra)
+            add(lp_, colr, edge=hip_skip)
+            if L.get("pat_bottom"):                  # patterned trousers: big dots or stripes down the leg
+                lr_ = _rings_of(lp_)
+                xs_ = [q[0] for r_ in lr_ for q in r_]
+                ys_ = [q[1] for r_ in lr_ for q in r_]
+                dots_ = []
+                if L["pat_bottom"] == "bigdots":
+                    for i_ in range(int((max(xs_) - min(xs_)) / (6.4 * u)) + 2):
+                        for j_ in range(int((max(ys_) - min(ys_)) / (6.0 * u)) + 2):
+                            cx_ = min(xs_) + i_ * 6.4 * u + (3.2 * u if j_ % 2 else 0)
+                            cy_ = min(ys_) + j_ * 6.0 * u
+                            dots_.append(_circle_pts(cx_, cy_, 1.9 * u, 14))
+                else:                                # stripes along the leg
+                    ax_, ay_ = _dir(hp_, kn)
+                    nx_, ny_ = -ay_, ax_
+                    for k_ in (-2, 0, 2):
+                        a0 = (hp_[0] + nx_ * k_ * 1.6 * u, hp_[1] + ny_ * k_ * 1.6 * u)
+                        dots_.append([(a0[0] - ax_ * 10 * u + nx_ * 0.6 * u, a0[1] - ay_ * 10 * u + ny_ * 0.6 * u),
+                                      (a0[0] + ax_ * 60 * u + nx_ * 0.6 * u, a0[1] + ay_ * 60 * u + ny_ * 0.6 * u),
+                                      (a0[0] + ax_ * 60 * u - nx_ * 0.6 * u, a0[1] + ay_ * 60 * u - ny_ * 0.6 * u),
+                                      (a0[0] - ax_ * 10 * u - nx_ * 0.6 * u, a0[1] - ay_ * 10 * u - ny_ * 0.6 * u)])
+                rr_ = _clip(_clip(dots_, [], "or"), lr_, "and")
+                if rr_:
+                    add(_rings_path(rr_), L.get("pat_bcol", "#FFFFFF") if side == "f" else back(L.get("pat_bcol", "#FFFFFF")), stroke=False)
         elif bottom == "shorts":
             add(legp(rings([hp_, kn, an], [6.6 * u * bw, 5.0 * u * bw, 3.9 * u], hem=True)), skin if side == "f" else back(skin), edge=hip_skip)
             add(legp(rings([hp_, _lerp(hp_, kn, 0.5)], [9.8 * u * bw, 8.6 * u * bw], hem=True) + extra), colr, edge=hip_skip)
         else:
             add(legp(rings([hp_, kn, an], [6.6 * u * bw, 5.0 * u * bw, 3.9 * u], hem=True)), skin if side == "f" else back(skin), edge=hip_skip)
+        if L.get("socks") and shoe_kind != "boots":  # a band of colourful sock between the hem and the shoe
+            wd = (7.7 * u * bw) if bottom == "pants" else 4.2 * u
+            add(legp([_tube_pts(an, _lerp(an, kn, 0.17), wd, wd), _circle_pts(an[0], an[1], wd / 2)]),
+                L["socks"] if side == "f" else back(L["socks"]), edge=[])
         if shoe_kind == "boots":                     # a short shaft up the shin
             add(legp([_tube_pts(an, _lerp(an, kn, 0.3), 6.2 * u, 6.0 * u), _circle_pts(an[0], an[1], 3.1 * u),
                       _circle_pts(*_lerp(an, kn, 0.3), 3.0 * u)]), shoes if side == "f" else back(shoes), edge=[])
@@ -690,6 +722,13 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
             for f_ in (0.36, 0.52, 0.68):
                 m_ = _lerp(sh, hp, f_)
                 bands.append([Q(m_, 20 * u, -1.6 * u), Q(m_, -20 * u, -1.6 * u), Q(m_, -20 * u, 1.6 * u), Q(m_, 20 * u, 1.6 * u)])
+        elif pat == "bigdots":                         # big bold polka dots in a contrasting colour
+            sc_ = L.get("pat_col", sc_)
+            m0 = _lerp(sh, hp, 0.5)
+            for i_ in range(-3, 4):
+                for j_ in range(-4, 5):
+                    c_ = Q(m0, i_ * 7.4 * u + (3.7 * u if j_ % 2 else 0), j_ * 6.6 * u)
+                    bands.append(_circle_pts(c_[0], c_[1], 2.1 * u, 16))
         elif pat == "dots":
             m0 = _lerp(sh, hp, 0.5)
             for i_ in range(-5, 6):
@@ -1213,6 +1252,6 @@ def check(J, h, pose):
         if math.hypot(hand[0] - hx, hand[1] - hy) < Dm["head_r"] * u * 0.6:
             probs.append(f"{side} hand inside the head")
     span = feet_y - min(p[1] for p in vals)
-    if not pose[6].get("sit") and not pose[6].get("kneel") and not (60 * u < span < 125 * u):
+    if not pose[6].get("sit") and not pose[6].get("kneel") and not (60 * u < span < 125 * u * max(1.0, (Dm["thigh"] + Dm["shin"]) / (THIGH + SHIN) * 0.55 + Dm["upper_arm"] / UPPER_ARM * 0.5)):   # long-limbed looks reach higher
         probs.append(f"standing height {span / u:.0f}")
     return probs

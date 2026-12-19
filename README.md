@@ -15,6 +15,19 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.125.0
+
+- **People scenes: 7 new scenes.** A team meeting at a table, travel with a suitcase, a data security shield, cloud upload, customer reviews, parcel delivery, and **spot**: one lively person surrounded by small self-drawn icons (coin, gear, check, chart, bulb, heart, star, percent).
+- **5 new people looks**, generic takes on popular illustration styles:
+  - **Long-limbed flat:** tiny heads, long limbs, big hands and feet, bold flat colour with no outline, and colourful socks.
+  - **Silhouette:** each person is one deep tone, for an elegant, abstract feel.
+  - **Monoline:** an even line on white with almost no fill.
+  - **Sketch:** a black line, black and white clothes, and two bright accents.
+  - **Bold:** a firm black line, bright primary colours, big polka dots and stripes on tops and trousers, and line-drawn plants.
+- **New dynamic poses:** a leap, a long stride, a dance, and a hop.
+- **Remote work:** the window now shows a view with a sun and hills.
+- **Search:** the person holding the magnifier no longer steps under it.
+
 ## New in 1.124.2
 
 - **People: skirts when sitting.** A seated skirt now fits snugly over the lap and ends just above the knee, instead of ballooning into a big round shape around the seat.
