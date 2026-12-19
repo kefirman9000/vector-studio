@@ -282,7 +282,7 @@ def dashboard(rng, W, H, pal):
     tgt = (sx + sw * 0.08, cy + ch * 0.62) if not flip else (sx + sw * 0.92, cy + ch * 0.5)
     other = sx + sw + W * 0.1 if not flip else sx - W * 0.1
     _people(doc, k, rng, [(left, gy, "stand", 1 if not flip else -1, {"f": tgt}),
-                          (other, gy, "tablet", -1 if not flip else 1, None)])
+                          (other, gy, rng.choice(["tablet", "laptop_stand", "cross_arms"]), -1 if not flip else 1, None)])
     _sparkles(doc, k, rng, W, H, avoid=[(sx, sy, sx + sw, sy + sh)])
     return doc, _info("dashboard", k.fill, k.bg)
 
@@ -473,8 +473,10 @@ def support(rng, W, H, pal):
     doc, k = _new(rng, W, H, pal)
     gy = H * 0.9
     _backdrop(doc, k, rng, W, H)
-    J = _people(doc, k, rng, [(W * 0.3, gy, "phone_call", 1, None), (W * 0.7, gy, "sit_laptop", -1, None)])
-    _seat(doc, k, J[1], layer="Background", kind="cube")
+    floor = rng.random() < 0.35
+    J = _people(doc, k, rng, [(W * 0.3, gy, "phone_call", 1, None), (W * 0.7, gy, "sit_floor" if floor else "sit_laptop", -1, None)])
+    if not floor:
+        _seat(doc, k, J[1], layer="Background", kind="cube")
     _bubble(doc, k, W * 0.34, H * 0.12, W * 0.18, H * 0.11, -1, k.c(1), dots=True)
     _bubble(doc, k, W * 0.5, H * 0.26, W * 0.2, H * 0.12, 1, k.c(2))
     _bubble(doc, k, W * 0.38, H * 0.42, W * 0.14, H * 0.09, -1, k.c(3) if len(k.fill) > 3 else k.c(1), dots=True)
@@ -568,7 +570,7 @@ def social(rng, W, H, pal):
     for j, (x, y, r) in enumerate(hearts):
         k.add(doc, "Decor", rounded_rect(x - r * 1.3, y - r * 1.2, r * 2.6, r * 2.4, r * 0.6), k.c(1 + j))
         k.add(doc, "Decor", _heart(x, y, r * 0.8), "#FFFFFF" if k.style != "line" else k.accent, stroke=False)
-    _people(doc, k, rng, [(px - W * 0.15, gy, rng.choice(["phone_look", "wave"]), 1, None),
+    _people(doc, k, rng, [(px - W * 0.15, gy, rng.choice(["phone_look", "wave", "walk_phone"]), 1, None),
                           (px + pw + W * 0.15, gy, "stand", -1, {"f": (px + pw * 0.85, py + ph * 0.6)})])
     _sparkles(doc, k, rng, W, H, avoid=[(px, py, px + pw, py + ph)])
     return doc, _info("social", k.fill, k.bg)

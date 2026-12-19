@@ -13,7 +13,7 @@ import math
 from .core import Shape, Path, subpaths, polygon, circle, ellipse, rounded_rect, rect, smooth_closed, smooth_open, mix, luminance
 
 # body proportions in units of 1/100 of standing height
-HEAD_R = 5.3
+HEAD_R = 4.95
 NECK = 2.8
 TORSO = 29.5          # shoulder line to hip line
 SHOULDER_W = 8.6      # half width
@@ -78,6 +78,11 @@ POSES = {
     "thumbs_up":    (0, 6, (-8, 12), (40, 120), (-4, 0), (6, 4), {"hold": "thumb"}),
     "coffee":       (2, 6, (-8, 14), (40, 125), (-4, 0), (6, 4), {"hold": "cup"}),
     "read":         (8, 18, (35, 85), (42, 88), (-3, 0), (5, 2), {"hold": "book"}),
+    "walk_phone":   (5, 20, (22, 18), (28, 118), (-20, 10), (20, 5), {"hold": "phone"}),
+    "cross_arms":   (-2, 2, (12, 112), (20, 104), (-5, 0), (7, 2), {"targets": {"f": (4.0, 13.0), "b": (8.5, 11.0)}}),
+    "pockets":      (-3, 4, (-12, 38), (8, 40), (-6, 0), (9, 3), {"pockets": True, "targets": {"f": (2.5, 31.5, "back"), "b": (-3.0, 31.0, "back")}}),
+    "laptop_stand": (6, 20, (35, 78), (30, 100), (-4, 0), (6, 3), {"hold": "laptop_hand"}),
+    "sit_floor":    (-8, 4, (-40, 15), (55, 35), (112, 46), (120, 62), {"sit": True, "floor": True}),
 }
 
 
@@ -87,7 +92,7 @@ def _pt(o, ang, length, d):
     return (o[0] + d * math.sin(a) * length, o[1] + math.cos(a) * length)
 
 
-def _ik(s0, target, l1, l2, elbow_down=True):
+def _ik(s0, target, l1, l2, elbow_down=True, back=None):
     """Two-bone reach from s0 towards target: (elbow, end). Out of reach: the arm points straight at it."""
     dx, dy = target[0] - s0[0], target[1] - s0[1]
     dist = math.hypot(dx, dy) or 1e-6
@@ -95,7 +100,10 @@ def _ik(s0, target, l1, l2, elbow_down=True):
     base = math.atan2(dy, dx)
     off = math.acos(max(-1.0, min(1.0, (l1 * l1 + r * r - l2 * l2) / (2 * l1 * r))))
     sols = [(s0[0] + math.cos(base + sg * off) * l1, s0[1] + math.sin(base + sg * off) * l1) for sg in (1, -1)]
-    e = max(sols, key=lambda q: q[1]) if elbow_down else min(sols, key=lambda q: q[1])   # elbows hang down
+    if back is not None:                             # back = the facing direction: the elbow goes behind
+        e = min(sols, key=lambda q: back * q[0])
+    else:
+        e = max(sols, key=lambda q: q[1]) if elbow_down else min(sols, key=lambda q: q[1])   # elbows hang down
     end = (s0[0] + dx / dist * r, s0[1] + dy / dist * r)
     if dist <= (l1 + l2) * 0.999:
         end = target
@@ -139,6 +147,8 @@ def skeleton(pose, x, ground, h, d=1, arch="standard", reach=None):
     lowest = max(J["b_an"][1] + 2.2, J["f_an"][1] + 2.2, J["b_toe"][1] + 1.3, J["f_toe"][1] + 1.3)
     if ex.get("kneel"):
         lowest = max(J["b_kn"][1] + 3.0, J["f_an"][1] + 2.2, J["f_toe"][1] + 1.3)
+    if ex.get("floor"):                              # sitting on the floor: the hips rest on it
+        lowest = max(lowest, 3.2)
     lift = ex.get("air", 0)
     to_local = lambda q: ((q[0] - x) / u, (q[1] - ground) / u + lowest + lift)
     a = math.radians(lean)
@@ -151,9 +161,15 @@ def skeleton(pose, x, ground, h, d=1, arch="standard", reach=None):
     reach = reach or {}
     for side, (shoulder, elbow), sgn in (("b", bk_arm, -1), ("f", fr_arm, 1)):
         s0 = (sh[0] + sgn * perp[0] * Dm["shoulder_w"] * 0.62, sh[1] + 3.4 + sgn * perp[1] * Dm["shoulder_w"] * 0.62)
-        if side in reach:                            # the hand (not the wrist) lands on the target
+        body_t = ex.get("targets", {}).get(side)       # a pose's own hand target on the body (pockets, crossed arms)
+        if side in reach or body_t:                  # the hand (not the wrist) lands on the target
             hl = Dm["hand"] * 0.7
-            e, end = _ik(s0, to_local(reach[side]), Dm["upper_arm"], Dm["forearm"] + hl)
+            if side in reach:
+                tgt = to_local(reach[side])
+            else:                                    # (forward, down) from the shoulder, in body units, follows the facing
+                tgt = (s0[0] + d * body_t[0], s0[1] + body_t[1])
+            e, end = _ik(s0, tgt, Dm["upper_arm"], Dm["forearm"] + hl,
+                         back=d if (body_t and len(body_t) > 2 and body_t[2] == "back") else None)
             fx, fy = _dir(e, end)
             w = (e[0] + fx * Dm["forearm"], e[1] + fy * Dm["forearm"])
             J[side + "_sh"], J[side + "_el"], J[side + "_wr"], J[side + "_hand"] = s0, e, w, end
@@ -183,7 +199,8 @@ def skeleton(pose, x, ground, h, d=1, arch="standard", reach=None):
 
 SKINS = ["#F6D2B5", "#EBB892", "#D49A6A", "#B8784A", "#8C5A36", "#6B4226", "#4E3020"]
 HAIRS = ["#1E1A1C", "#2E2421", "#4A3022", "#6E4630", "#A0632F", "#C9A26B", "#E3C48D", "#8E8E93", "#B0412E", "#3B2B4F"]
-HAIR_STYLES = ["short", "short", "crop", "long", "long", "bob", "bun", "ponytail", "curly", "afro", "bald", "side", "wavy", "fringe"]
+HAIR_STYLES = ["short", "short", "crop", "long", "long", "bob", "bun", "ponytail", "curly", "afro", "bald", "side", "wavy", "fringe",
+               "locs", "braid", "buzz"]
 TOPS = ["shirt", "tee", "jacket", "cardigan", "sweater", "dress", "hoodie"]
 
 
@@ -449,14 +466,16 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
             add(limb_shape([s0, _lerp(s0, e, 0.55)], [7.0 * u * bw, 6.2 * u * bw]), colr, edge=sk_)
         else:
             add(limb_shape([s0, e, w], [6.8 * u * bw, 5.6 * u * min(bw, 1.1), 4.8 * u]), colr, edge=[(s0[0], s0[1], 5.0 * u * bw)])
-        hp_shape, flines = hand_shape(w, tw, u, d, 1.22 * Dm["hands"])
+        if ex.get("pockets"):                          # hands in the pockets: none showing
+            return
+        hp_shape, flines = hand_shape(w, tw, u, d, 1.12 * Dm["hands"])
         add(hp_shape, skc, edge=[])
         if L.get("outline", "clean") == "full":       # finger lines only in the fully outlined look
             for fl in flines:
                 line(fl, lw * 0.7)
 
     arm("b", back(c_top), back(skin))
-    if ex.get("hold") in ("tablet", "laptop_lap"):
+    if ex.get("hold") in ("tablet", "laptop_lap", "laptop_hand"):
         _held(out, J, ex["hold"], u, d, hold_col, screen_col, ink, lw, behind=True)
     # --- front leg (sitting: the lap reaches forward from the hips)
     leg("f", c_bot)
@@ -485,6 +504,20 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
             add(smooth_closed([(hp[0] - aw, hp[1] - 3 * u), (hp[0] + aw, hp[1] - 3 * u), (xr, lo - 2 * u), (xr - 1 * u, lo),
                                ((xl + xr) / 2, lo + 0.8 * u), (xl + 1 * u, lo), (xl, lo - 2 * u)]), sk)
     # --- long hair behind the body
+    if hs == "locs":                                  # rope-like locs falling behind the shoulders
+        for k_ in range(6):
+            sx_ = -0.95 + 0.28 * k_
+            top_ = (hx + d * R * sx_, hy - R * (0.35 - 0.05 * k_))
+            bot_ = (hx + d * R * (sx_ - 0.25), hy + R * (2.2 + 0.25 * ((k_ * 7) % 3)))
+            mid_ = ((top_[0] + bot_[0]) / 2 - d * R * 0.12, (top_[1] + bot_[1]) / 2)
+            add(limb_shape([top_, mid_, bot_], [R * 0.42, R * 0.36, R * 0.3]), hair)
+    if hs == "braid":                                 # one long braid down the back
+        k0 = (hx - d * R * 0.85, hy - R * 0.1)
+        for k_ in range(7):
+            cx_, cy_ = k0[0] - d * R * 0.1 * k_ ** 0.8, k0[1] + R * 0.42 * k_
+            add(ellipse(cx_, cy_, R * (0.3 - 0.015 * k_), R * 0.28), hair)
+        tip = (k0[0] - d * R * 0.55, k0[1] + R * 3.05)
+        add(circle(tip[0], tip[1], R * 0.14), L.get("hat_col", hair))
     if hs in ("long", "ponytail", "wavy"):
         if hs == "wavy":
             add(smooth_closed([(hx - d * R * 0.9, hy - R * 0.6), (hx - d * R * 1.45, hy + R * 0.5), (hx - d * R * 1.25, hy + R * 1.3),
@@ -512,10 +545,10 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
     ww = Dm["hip_w"] * u * 1.08
     tp = [(sh[0] - px * sw, sh[1] - py * sw + 2.6 * u), (sh[0] - px * sw * 0.6, sh[1] - py * sw * 0.6 - 0.2 * u),
           (sh[0], sh[1] - 0.6 * u), (sh[0] + px * sw * 0.6, sh[1] + py * sw * 0.6 - 0.2 * u), (sh[0] + px * sw, sh[1] + py * sw + 2.6 * u),
-          (_lerp(sh, hp, 0.55)[0] + px * ww * 0.98, _lerp(sh, hp, 0.55)[1] + py * ww),
+          (_lerp(sh, hp, 0.55)[0] + px * ww * 0.93, _lerp(sh, hp, 0.55)[1] + py * ww),
           (hp[0] + px * ww * 1.04, hp[1] + py * ww + (0.5 if top in ("jacket", "cardigan", "hoodie", "sweater") else -2.5) * u),
           (hp[0] - px * ww * 1.04, hp[1] - py * ww + (0.5 if top in ("jacket", "cardigan", "hoodie", "sweater") else -2.5) * u),
-          (_lerp(sh, hp, 0.55)[0] - px * ww * 0.98, _lerp(sh, hp, 0.55)[1] - py * ww)]
+          (_lerp(sh, hp, 0.55)[0] - px * ww * 0.93, _lerp(sh, hp, 0.55)[1] - py * ww)]
     if top == "dress":
         tp[6] = (hp[0] + px * ww, hp[1] - 1 * u)
         tp[7] = (hp[0] - px * ww, hp[1] - 1 * u)
@@ -569,7 +602,7 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
         add(body, None)                               # redraw the outline over the shadow edge
     # clothing details
     if top in ("jacket", "cardigan"):                # an open front: a clean V of the shirt underneath
-        v_bot = _lerp(nk, hp, 0.62)
+        v_bot = _lerp(nk, hp, 0.42)
         add(smooth_closed([(nk[0] - px * 3.0 * u, nk[1] + 1.6 * u), (nk[0] + px * 3.0 * u, nk[1] + 1.6 * u),
                            (v_bot[0] + px * 0.4 * u, v_bot[1]), (v_bot[0] - px * 0.4 * u, v_bot[1])], tension=0.35), c_in, edge=[])
     elif top == "shirt":
@@ -795,6 +828,9 @@ HAIR = {
     "bun":      dict(vol=0.09, bottom=0.12, line=[(-0.8, 0.2), (-0.64, -0.24), (-0.3, -0.56), (0.25, -0.66), (0.66, -0.62), (0.9, -0.7)], ear=True, bun=True),
     "ponytail": dict(vol=0.09, bottom=0.12, line=[(-0.8, 0.2), (-0.64, -0.24), (-0.3, -0.56), (0.25, -0.66), (0.66, -0.62), (0.9, -0.7)], ear=True),
     "long":     dict(vol=0.12, bottom=0.75, line=[(-0.8, 0.85), (-0.66, 0.05), (-0.4, -0.42), (0.1, -0.58), (0.5, -0.56), (0.85, -0.5)], frame=True),
+    "locs":     dict(vol=0.16, bottom=0.7, line=[(-0.8, 0.8), (-0.66, 0.0), (-0.36, -0.4), (0.12, -0.52), (0.5, -0.5), (0.85, -0.44)], frame=True),
+    "braid":    dict(vol=0.07, bottom=0.14, line=[(-0.8, 0.2), (-0.64, -0.24), (-0.3, -0.56), (0.25, -0.66), (0.66, -0.62), (0.9, -0.7)], ear=True),
+    "buzz":     dict(vol=0.025, bottom=0.0, line=[(-0.8, 0.1), (-0.62, -0.32), (-0.28, -0.66), (0.25, -0.76), (0.62, -0.74), (0.88, -0.8)], ear=True),
     "wavy":     dict(vol=0.2, bottom=0.85, line=[(-0.82, 0.85), (-0.68, 0.05), (-0.38, -0.42), (0.15, -0.55), (0.55, -0.48), (0.85, -0.36)], frame=True),
     "bob":      dict(vol=0.15, bottom=0.62, line=[(-0.8, 0.75), (-0.66, 0.0), (-0.38, -0.36), (0.1, -0.4), (0.45, -0.44), (0.8, -0.38)], frame=True),
     "curly":    dict(vol=0.16, bottom=0.25, line=[(-0.8, 0.3), (-0.64, -0.2), (-0.3, -0.5), (0.25, -0.6), (0.66, -0.56), (0.92, -0.6)], ear=True, bumps=(9, 0.26)),
@@ -971,6 +1007,12 @@ def _held(out, J, kind, u, d, col, screen, ink, lw, behind):
         add(polygon([(cx, cy + 1 * u), (cx + 7.5 * u, cy - 0.5 * u), (cx + 7.5 * u, cy - 9 * u), (cx, cy - 7.5 * u)]), "#FFFFFF")
         add(polygon([(cx - 8.3 * u, cy + 0.2 * u), (cx, cy + 1.8 * u), (cx + 8.3 * u, cy + 0.2 * u), (cx + 8.3 * u, cy + 1.2 * u),
                      (cx, cy + 2.8 * u), (cx - 8.3 * u, cy + 1.2 * u)]), col)
+    elif kind == "laptop_hand" and behind:          # open laptop resting on the back hand and forearm
+        bw_ = J["b_hand"]
+        bx, by = bw_[0] + d * 2 * u, bw_[1] - 1.2 * u
+        add(polygon([(bx - d * 9 * u, by - 1.4 * u), (bx + d * 8 * u, by - 1.4 * u), (bx + d * 11 * u, by - 15 * u),
+                     (bx - d * 6 * u, by - 15 * u)]), col)
+        add(rounded_rect(bx - 11 * u, by - 2.2 * u, 22 * u, 2.4 * u, 1 * u), mix(col, "#FFFFFF", 0.35))
     elif kind == "laptop_lap" and behind:
         k = J["f_kn"]
         hp = J["hip"]

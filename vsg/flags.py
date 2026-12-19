@@ -17,7 +17,7 @@ Styles:
 - signal_flags: the international maritime signal flags alphabet A to Z"""
 import math
 
-from .core import Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon, smooth_closed, smooth_open, star, mix, shade, luminance
+from .core import subpaths, Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon, smooth_closed, smooth_open, star, mix, shade, luminance
 from .clipshape import clip
 from . import flagdata
 
@@ -431,10 +431,12 @@ def flag_exact(rng, W, H, pal, code=None):
                       [f"Flag of {nm}", f"{nm} Flag"], f"The national flag of {name} in its official colors and proportions.")
 
 
-def _wave_shapes(shapes, x0, y0, w, h, amp, waves, phase, pole):
+def _wave_shapes(shapes, x0, y0, w, h, amp, waves, phase, pole, size=1.0):
     """Bend the flag into soft folds and light it: the light follows the slope of each fold, darker in the troughs and
     bright on the crests. Big areas are cut into thin vertical bands, closer together where the light changes fast,
-    so the shading is smooth; small details take the light of where they sit. Every flag gets shaded, emblems too."""
+    so the shading is smooth; small details take the light of where they sit. Every flag gets shaded, emblems too.
+    size: the flag's width as a share of the picture's; small flags in a set get coarser bands (each band is only a
+    few pixels wide there anyway), so a set of many flags stays a reasonable file."""
     A = amp * h
     f = (lambda u: u) if pole else (lambda u: 0.35 + 0.65 * u)
 
@@ -453,33 +455,36 @@ def _wave_shapes(shapes, x0, y0, w, h, amp, waves, phase, pole):
         k = light(u) * strength
         return mix(col, "#FFFFFF", min(0.8, k * 0.95)) if k > 0 else mix(col, "#000000", min(0.6, -k * 1.1))
 
+    small = max(1.0, 0.55 / max(0.05, size))
+    thr, max_w = min(0.012, 0.0035 * small), min(1 / 30, small / 90)
     cuts = [0.0]
     last = light(0.0)
     u = 0.0
     while u < 1.0:
-        u += 1 / 900
+        u += 1 / 2400
         lv = light(min(u, 1.0))
-        if abs(lv - last) * strength >= 0.012 or u - cuts[-1] >= 1 / 30:
+        if abs(lv - last) * strength >= thr or u - cuts[-1] >= max_w:
             cuts.append(min(u, 1.0))
             last = lv
     if cuts[-1] < 1.0:
         cuts.append(1.0)
     bands = []
     for i, (u0, u1) in enumerate(zip(cuts, cuts[1:])):
-        ov = w * 0.004 if i else w * 0.02                  # a little overlap so no seam shows
+        ov = max(w * 0.004, w / max(0.05, size) * 0.0015) if i else w * 0.02   # overlap: no seam shows, even small
         bands.append((rect(x0 + w * u0 - ov, y0 - h, w * (u1 - u0) + ov + (w * 0.02 if u1 >= 1.0 else w * 0.0005), h * 3), (u0 + u1) / 2))
     step = w / 70
-    big = w * h * 0.01
+    min_part = 0.0015 if len(shapes) < 120 else 0.01      # a detailed coat of arms: only its big areas get bands
     out = []
     for src in shapes:
         if not src.fill:
             out.append(_restyle(src, path=_subdiv(src.path, step).map(disp)))
             continue
         bx0, by0, bx1, by1 = src.path.bbox()
-        if (bx1 - bx0) * (by1 - by0) < big:
+        over = [b for b in bands if not (b[0].cmds[1][1] < bx0 or b[0].cmds[0][1] > bx1)]
+        if len(over) < 2 or (bx1 - bx0) * (by1 - by0) < w * h * min_part:  # tiny emblem parts: one tone is enough                              # one tone fits it: the light doesn't change across it
             out.append(Shape(_subdiv(src.path, step).map(disp), fill=tone(src.fill, ((bx0 + bx1) / 2 - x0) / w), evenodd=src.evenodd))
             continue
-        for band, um in bands:
+        for band, um in over:
             rx0 = band.cmds[0][1]
             rx1 = band.cmds[1][1]
             if rx1 < bx0 or rx0 > bx1:
@@ -1933,7 +1938,7 @@ def flag_waving_set(rng, W, H, pal):
         fw = min(cw * 0.78, ch * 0.6 / max(r, 0.5))
         fh = fw * r
         fx, fy = cx + (cw - fw) / 2, cy + ch * 0.08 + (ch * 0.6 - fh) / 2
-        for s in _wave_shapes(flag_shapes(code, fx, fy, fw), fx, fy, fw, fh, 0.07, rng.choice([1.25, 1.5]), rng.uniform(0, math.tau), False):
+        for s in _wave_shapes(flag_shapes(code, fx, fy, fw), fx, fy, fw, fh, 0.07, rng.choice([1.25, 1.5]), rng.uniform(0, math.tau), False, size=fw / W):
             doc.add("Flags", s)
         cap = cap or ch * 0.075
         _label(doc, "Names", info(code)[0].split(" (")[0], cx + cw / 2, cy + ch * 0.08 + ch * 0.6 + cap * 1.2, cap, cw * 0.92, "#2A2E35")
@@ -2127,7 +2132,7 @@ def flag_pair(rng, W, H, pal):
         shapes = flag_shapes(code, x0, y0, fw)
         if _light_edge(code):
             shapes.insert(0, Shape(rect(x0 - fw * 0.003, y0 - fw * 0.003, fw * 1.006, fh + fw * 0.006), fill="#C9CDD2"))
-        for s in _wave_shapes(shapes, x0, y0, fw, fh, 0.06, 1.5, phase + k * 0.6, True):
+        for s in _wave_shapes(shapes, x0, y0, fw, fh, 0.06, 1.5, phase + k * 0.6, True, size=fw / W):
             doc.add("Flags", s)
     title = rng.choice([f"{na} and {nb} Flags Next to Each Other, Bilateral Relations Vector Illustration",
                         f"Flags of {na} and {nb} Waving Together, Diplomacy and Partnership Vector",
@@ -2215,28 +2220,34 @@ def flag_closeup(rng, W, H, pal, code=None):
         return out
 
     # band edges: closer together where the light changes fast, so no step in tone is visible
-    fine = lam / 240
-    cuts = [s_lo]
-    last = light(math.tau * s_lo / lam + phi)
-    sv = s_lo
-    while sv < s_hi:
-        sv += fine
-        lv = light(math.tau * sv / lam + phi)
-        if abs(lv - last) * strength >= 0.011 or sv - cuts[-1] >= lam / 12:
-            cuts.append(sv)
-            last = lv
-    cuts.append(s_hi)
+    fine = lam / 600
+
+    def make_cuts(thr, widest):
+        cs = [s_lo]
+        last = light(math.tau * s_lo / lam + phi)
+        sv = s_lo
+        while sv < s_hi:
+            sv += fine
+            lv = light(math.tau * sv / lam + phi)
+            if abs(lv - last) * strength >= thr or sv - cs[-1] >= widest:
+                cs.append(sv)
+                last = lv
+        cs.append(s_hi)
+        return cs
+    cuts = make_cuts(0.0035, lam / 36)
 
     def band(c0, c1):
         th = math.tau * ((c0 + c1) / 2) / lam + phi
         p = polygon(curve(c0 - (c1 - c0) * 0.25 - lam * 0.002) + curve(c1)[::-1])
-        return p, th, p.bbox()
+        return p, th, p.bbox(), c0 - (c1 - c0) * 0.25 - lam * 0.002, c1
 
-    bands = [band(c0, c1) for c0, c1 in zip(cuts, cuts[1:])]
     view = (-m * 0.08, -m * 0.08, W + m * 0.08, H + m * 0.08)
-    bands = [b_ for b_ in bands if not (b_[2][2] < view[0] or b_[2][0] > view[2] or b_[2][3] < view[1] or b_[2][1] > view[3])]
+    seen = lambda bl: [b_ for b_ in bl if not (b_[2][2] < view[0] or b_[2][0] > view[2] or b_[2][3] < view[1] or b_[2][1] > view[3])]
+    bands = seen([band(c0, c1) for c0, c1 in zip(cuts, cuts[1:])])
+    cc = make_cuts(0.009, lam / 14)
+    coarse = seen([band(c0, c1) for c0, c1 in zip(cc, cc[1:])])     # for very complex paths (a detailed lion, a crest)
     step = m / 110
-    big_area = fw * fh * 0.01
+    min_part = 0.0015 if len(shapes) < 120 else 0.01      # a detailed coat of arms: only its big areas get bands
     frame = rect(*view[:2], view[2] - view[0], view[3] - view[1])
     for sh in shapes:
         if not sh.fill:
@@ -2247,10 +2258,13 @@ def flag_closeup(rng, W, H, pal, code=None):
         x0, y0, x1, y1 = sh.path.bbox()
         if x1 < view[0] or y1 < view[1] or x0 > view[2] or y0 > view[3]:
             continue
-        if (x1 - x0) * (y1 - y0) >= big_area:
-            for bp, th, bb in bands:
-                if bb[2] < x0 or bb[0] > x1 or bb[3] < y0 or bb[1] > y1:
-                    continue
+        bl = coarse if len(sh.path.cmds) > 400 else bands
+        # the bands this shape crosses: by its spread across the folds (a band's box is no use, they run diagonally)
+        sv_ = [phase(px_, py_) * lam for sp in subpaths(sh.path, 3) for px_, py_ in sp]
+        smin, smax = (min(sv_), max(sv_)) if sv_ else (s_lo, s_hi)
+        over = [b_ for b_ in bl if b_[4] >= smin and b_[3] <= smax]
+        if len(over) >= 2 and (x1 - x0) * (y1 - y0) >= fw * fh * min_part:  # stars and big emblem parts shade across
+            for bp, th, bb, _c0, _c1 in over:
                 for piece in clip([sh], bp):
                     doc.add("Flag", Shape(_subdiv(piece.path, step).map(disp), fill=tone(sh.fill, th), evenodd=piece.evenodd))
         else:
@@ -2517,7 +2531,7 @@ def pride_flags_set(rng, W, H, pal):
             fx, fy = cx + (cw - fw) / 2, cy + ch * 0.06
             shapes = flag_shapes(code, fx, fy, fw)
             if look == "waving":
-                shapes = _wave_shapes(shapes, fx, fy, fw, fh, 0.07, 1.4, rng.uniform(0, math.tau), False)
+                shapes = _wave_shapes(shapes, fx, fy, fw, fh, 0.07, 1.4, rng.uniform(0, math.tau), False, size=fw / W)
             elif _light_edge(code):
                 shapes.append(Shape(rect(fx, fy, fw, fh), stroke="#D3D6DB", width=fw * 0.004))
             for s in shapes:
@@ -2563,7 +2577,7 @@ def racing_flags(rng, W, H, pal):
             if side < 0:                               # the left flag flies to the left
                 sh = [_restyle(q, path=q.path.map(lambda X, Y: (fw - X, Y))) for q in sh]
             sh = [_restyle(q, path=q.path.translate(x0, ty)) for q in sh]
-            for q in _wave_shapes(sh, x0, ty, fw, fh, 0.08, 1.3, 1.0 + side, False):
+            for q in _wave_shapes(sh, x0, ty, fw, fh, 0.08, 1.3, 1.0 + side, False, size=fw / W):
                 doc.add("Flags", q)
         title = rng.choice(["Crossed Chequered Racing Flags, Finish Line Motorsport Vector Icon",
                             "Two Waving Checkered Flags on Poles, Race Finish Symbol Vector Illustration"])
@@ -2710,7 +2724,7 @@ def national_day(rng, W, H, pal):
         shapes = flag_shapes(code, x0, y0, fw)
         if _light_edge(code):
             shapes.insert(0, Shape(rect(x0 - fw * 0.002, y0 - fw * 0.002, fw * 1.004, fh + fw * 0.004), fill="#C9CDD2"))
-        for q in _wave_shapes(shapes, x0, y0, fw, fh, 0.07, 1.4, rng.uniform(0, math.tau), False):
+        for q in _wave_shapes(shapes, x0, y0, fw, fh, 0.07, 1.4, rng.uniform(0, math.tau), False, size=fw / W):
             doc.add("Flag", q)
         ls = lines_for(min(W * 0.9, H * 0.9), ink, accent)
         area_h = y0 - H * 0.14
@@ -2728,7 +2742,7 @@ def national_day(rng, W, H, pal):
         shapes = flag_shapes(code, x0, y0, fw)
         if _light_edge(code):
             shapes.insert(0, Shape(rect(x0 - fw * 0.002, y0 - fw * 0.002, fw * 1.004, fh + fw * 0.004), fill="#C9CDD2"))
-        for q in _wave_shapes(shapes, x0, y0, fw, fh, 0.07, 1.4, rng.uniform(0, math.tau), False):
+        for q in _wave_shapes(shapes, x0, y0, fw, fh, 0.07, 1.4, rng.uniform(0, math.tau), False, size=fw / W):
             doc.add("Flag", q)
         tx0 = x0 + fw + W * 0.05
         tw = W - tx0 - W * 0.05
