@@ -608,10 +608,11 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
         kb, kf = J["b_kn"], J["f_kn"]
         aw = abs(px) * hw
         if sit or ex.get("kneel"):                    # the skirt follows the thighs
-            rr = [_circle_pts(hp[0], hp[1] - 1 * u, aw * 1.05)]
+            # a snug skirt over the lap: just wider than the thighs, ending flat above the knee (no balloon round the seat)
+            rr = rings([J["b_hp"], J["f_hp"]], [10.8 * u * bw, 10.8 * u * bw])
             for side_ in ("b", "f"):
                 kn_ = J[side_ + "_kn"]
-                rr += rings([J[side_ + "_hp"], _lerp(J[side_ + "_hp"], kn_, 0.92)], [11.5 * u, 10.5 * u])
+                rr += rings([J[side_ + "_hp"], _lerp(J[side_ + "_hp"], kn_, 0.86)], [10.8 * u * bw, 9.6 * u * bw], hem=True)
             add(_union(rr), sk)
         else:
             # an A-line skirt whose hem follows the thighs: on a long stride it hangs between them instead of
