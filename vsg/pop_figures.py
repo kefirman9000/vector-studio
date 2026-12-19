@@ -282,6 +282,9 @@ FIG_POSES = {
     # two-figure scenes: knees bent and leaning in toward the other one, never standing stiff
     "lean_in":    dict(arms=((100, 45), (100, 45)), legs=((34, -6), (24, 14)), lean=0),
     "hug_lean":   dict(arms=((40, 75), (40, 75)), legs=((22, -6), (14, 8)), lean=3),
+    # an arm round a friend's shoulders: up and over from the shoulder, the elbow riding high, the forearm
+    # draped down onto the friend's far shoulder (the near arm), the other arm free
+    "hug_arm":    dict(arms=((40, 75), (104, 76)), legs=((22, -6), (14, 8)), lean=3),
     "lift_lean":  dict(arms=((125, 160), (120, 170)), legs=((36, -10), (26, 12)), lean=0),
     "point":      dict(arms=((20, 5), (95, 100)), legs=((8, 0), (20, -5))),
     # the poster crowd: arms straight out from the shoulders with the forearms dropped or raised, knees bowed
@@ -745,13 +748,13 @@ def hug(rng, W, H, pal=None):
     u = k.u * sc
     # the one behind is drawn first; the one in front wraps both arms round its back, across its body
     # side by side, each with an arm over the other's shoulders and the other hand free
-    sp = rng.uniform(15.5, 17) * u
+    sp = rng.uniform(15.5, 16.5) * u
     ja = _joints("stand", cx - sp, gy, u, 1)
     jb = _joints("stand", cx + sp, gy, u, -1)
-    b = _fig(doc, k, rng, cx + sp, gy, "hug_lean", -1, col=k.fig[1 % len(k.fig)], scale=sc,
-             reach={"f": (ja["b_sh"][0] + 2 * u, ja["b_sh"][1] + 4 * u)})
-    a = _fig(doc, k, rng, cx - sp, gy, "hug_lean", 1, col=k.fig[0], scale=sc,
-             reach={"f": (jb["b_sh"][0] - 2 * u, jb["b_sh"][1] + 4 * u)})
+    pair = _build(rng)
+    pair["jit"] = 2
+    b = _fig(doc, k, rng, cx + sp, gy, "hug_arm", -1, col=k.fig[1 % len(k.fig)], scale=sc, bld=pair)
+    a = _fig(doc, k, rng, cx - sp, gy, "hug_arm", 1, col=k.fig[0], scale=sc, bld=pair)
     hx, hy = cx, gy - 98 * u
     doc.add("Front", Shape(_heart_path(hx, hy, 7 * u), fill=[c for c in k.cols if c != k.bg][-1], stroke=k.ink, width=2.0 * u, join="round"))
     _marks(doc, k, rng, [a, b], density=0.5)
