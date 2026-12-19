@@ -57,7 +57,7 @@ class _Kit:
             self.bg = self.cols[0]
             self.fig = ["#FFFFFF"]
         self.ink = "#111111"
-        self.u = H * 0.62 / 100
+        self.u = H * 0.7 / 100
 
     def look(self, rng, col=None):
         c = col or rng.choice(self.fig)
@@ -78,26 +78,67 @@ def _new(rng, W, H):
     return doc, k
 
 
-def _marks(doc, k, rng, J, n=None, sides=True):
-    """Short thick action marks round a figure: pairs of dashes off the head and the raised hands."""
-    u = J["_u"]
-    spots = [(J["_anchors"]["head_top"], -90)]
-    for side in ("f", "b"):
-        hd = J[side + "_hand"]
-        if hd[1] < J["shoulder"][1]:
-            spots.append((hd, -90 + (35 if hd[0] > J["shoulder"][0] else -35)))
-    if sides:
-        mid = _toward(J["shoulder"], J["hip"], 0.45)
-        spots.append(((mid[0] - 9 * u, mid[1]), 180))   # off both sides of the body
-        spots.append(((mid[0] + 9 * u, mid[1]), 0))
-    for (cx, cy), base in spots:
-        for off in (-38, 0, 38):
-            a = math.radians(base + off + rng.uniform(-6, 6))
-            r0, r1 = 7.5 * u, 13 * u
-            doc.add("Marks", Shape(polygon([(cx + math.cos(a) * r0, cy + math.sin(a) * r0),
-                                            (cx + math.cos(a) * r1, cy + math.sin(a) * r1)], closed=False),
-                                   stroke=k.ink if luminance(k.bg) > 0.3 else "#FFFFFF", width=2.0 * u, cap="round"))
-
+def _marks(doc, k, rng, figs, density=0.6):
+    """Vibration marks round each figure, the signature of the style: little groups of two or three short thick
+    strokes standing straight out from the outline, all the way round (thicker round the head and hands, sparser
+    round the legs), never landing on another figure."""
+    if isinstance(figs, dict):
+        figs = [figs]
+    allsil = [r for J in figs for r in J.get("_sil", [])]
+    col = k.ink if luminance(k.bg) > 0.3 else "#FFFFFF"
+    for J in figs:
+        u = J["_u"]
+        hip_y = J["hip"][1]
+        for ring in J.get("_sil", []):
+            if P._signed_area(ring) <= 0:
+                continue
+            # walk the outline in even steps
+            pts = ring + [ring[0]]
+            seg = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:])]
+            total = sum(seg)
+            step = 11 * u
+            t, idx, acc = rng.uniform(0, step), 0, 0.0
+            skip = False
+            while t < total:
+                while idx < len(seg) - 1 and acc + seg[idx] < t:
+                    acc += seg[idx]
+                    idx += 1
+                a, b = pts[idx], pts[idx + 1]
+                f = (t - acc) / max(1e-9, seg[idx])
+                px_, py_ = a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f
+                tx, ty = (b[0] - a[0]) / max(1e-9, seg[idx]), (b[1] - a[1]) / max(1e-9, seg[idx])
+                t += step
+                if skip:
+                    skip = False
+                    continue
+                p_here = density * (0.45 if py_ > hip_y + 8 * u else 1.0)
+                if rng.random() > p_here:
+                    continue
+                nx, ny = -ty, tx
+                if P._inside_rings((px_ + nx * 1.5 * u, py_ + ny * 1.5 * u), allsil):
+                    nx, ny = -nx, -ny
+                if P._inside_rings((px_ + nx * 1.5 * u, py_ + ny * 1.5 * u), allsil):
+                    continue                             # a crease between two figures
+                n_ = rng.choice([2, 3, 3])
+                strokes = []
+                ok = True
+                for m in range(n_):
+                    o = (m - (n_ - 1) / 2) * 2.6 * u
+                    bx, by = px_ + nx * 3.6 * u + tx * o, py_ + ny * 3.6 * u + ty * o
+                    ln = rng.uniform(4.0, 5.5) * u
+                    ex, ey = bx + nx * ln + tx * o * 0.25, by + ny * ln + ty * o * 0.25
+                    if P._inside_rings((ex, ey), allsil) or P._inside_rings((bx, by), allsil):
+                        ok = False
+                        break
+                    if not (0 < ex < doc.width and 0 < ey < doc.height):
+                        ok = False
+                        break
+                    strokes.append([(bx, by), (ex, ey)])
+                if not ok:
+                    continue
+                for st_ in strokes:
+                    doc.add("Marks", Shape(polygon(st_, closed=False), stroke=col, width=1.7 * u, cap="round"))
+                skip = True
 
 def _strokes(lines, arc=0.25):
     """Fat round-ended strokes along polylines (pyclipper offset of open paths): smooth limbs with round joints."""
@@ -170,13 +211,15 @@ def dance(rng, W, H, pal=None):
     doc, k = _new(rng, W, H)
     gy = H * 0.9
     _ground(doc, k, gy, W)
-    n = rng.randint(3, 5)
+    n = rng.randint(3, 4)
+    figs = []
     poses = ["pop_bounce", "pop_shimmy", "pop_kick", "pop_step", "pop_jump", "pop_bounce", "dance", "pop_shimmy"]
     rng.shuffle(poses)
     for i in range(n):
         x = W * (0.12 + 0.76 * (i + 0.5) / n)
-        J = _fig(doc, k, rng, x, gy, poses[i], 1 if i % 2 == 0 else -1, col=k.fig[i % len(k.fig)], scale=0.95)
-        _marks(doc, k, rng, J, sides=n <= 3)
+        figs.append(_fig(doc, k, rng, x, gy, poses[i], 1 if i % 2 == 0 else -1, col=k.fig[i % len(k.fig)], scale=1.0))
+    _marks(doc, k, rng, figs, density=0.55)
+    _fit(doc)
     return doc, _info("dance", k.cols, k.bg)
 
 
@@ -185,8 +228,9 @@ def solo(rng, W, H, pal=None):
     gy = H * 0.92
     _ground(doc, k, gy, W)
     J = _fig(doc, k, rng, W * 0.5, gy, rng.choice(["pop_jump", "pop_kick", "pop_bounce", "leap"]), rng.choice((1, -1)),
-             scale=1.2)
-    _marks(doc, k, rng, J)
+             scale=1.15)
+    _marks(doc, k, rng, J, density=0.75)
+    _fit(doc)
     return doc, _info("solo", k.cols, k.bg)
 
 
@@ -210,12 +254,14 @@ def heart(rng, W, H, pal=None):
                            join="round"))
     a = _fig(doc, k, rng, hx - hr * 1.6, gy, "stand", 1, col=k.fig[0], reach={"f": (hx - hr * 0.95, hy - hr * 0.1), "b": (hx - hr * 0.8, hy + hr * 0.45)})
     b = _fig(doc, k, rng, hx + hr * 1.6, gy, "stand", -1, col=k.fig[1 % len(k.fig)], reach={"f": (hx + hr * 0.95, hy - hr * 0.1), "b": (hx + hr * 0.8, hy + hr * 0.45)})
+    _marks(doc, k, rng, [a, b], density=0.35)
     for i in range(10):                              # marks round the heart
         ang = math.tau * i / 10 - math.pi / 2
         r0, r1 = hr * 1.25, hr * 1.5
         doc.add("Marks", Shape(polygon([(hx + math.cos(ang) * r0, hy + math.sin(ang) * r0 * 0.95),
                                         (hx + math.cos(ang) * r1, hy + math.sin(ang) * r1 * 0.95)], closed=False),
                                stroke=k.ink if luminance(k.bg) > 0.3 else "#FFFFFF", width=k.u * 1.6, cap="round"))
+    _fit(doc)
     return doc, _info("heart", k.cols, k.bg)
 
 
@@ -223,13 +269,14 @@ def line_up(rng, W, H, pal=None):
     doc, k = _new(rng, W, H)
     gy = H * 0.94
     _ground(doc, k, gy, W)
-    n = rng.randint(4, 6)
+    n = rng.randint(4, 5)
+    figs = []
     for i in range(n):
         x = W * (0.08 + 0.84 * (i + 0.5) / n)
-        J = _fig(doc, k, rng, x, gy, rng.choice(["pop_bounce", "pop_lift", "pop_bounce", "celebrate"]), 1 if i % 2 else -1,
-                 col=k.fig[i % len(k.fig)], scale=0.82)
-        if i % 2 == 0:
-            _marks(doc, k, rng, J, sides=False)
+        figs.append(_fig(doc, k, rng, x, gy, rng.choice(["pop_bounce", "pop_lift", "pop_bounce", "celebrate"]), 1 if i % 2 else -1,
+                         col=k.fig[i % len(k.fig)], scale=0.85))
+    _marks(doc, k, rng, figs, density=0.4)
+    _fit(doc)
     return doc, _info("line_up", k.cols, k.bg)
 
 
@@ -240,11 +287,13 @@ def duo(rng, W, H, pal=None):
     mx, my = W * 0.5, H * 0.3
     a = _fig(doc, k, rng, mx - W * 0.11, gy, rng.choice(["pop_step", "stand"]), 1, col=k.fig[0], reach={"f": (mx - k.u * 2, my + H * 0.06), "stay": True})
     b = _fig(doc, k, rng, mx + W * 0.11, gy, rng.choice(["pop_step", "stand"]), -1, col=k.fig[1 % len(k.fig)], reach={"f": (mx + k.u * 2, my + H * 0.06), "stay": True})
+    _marks(doc, k, rng, [a, b], density=0.4)
     for i in range(7):                               # a burst where the hands meet
         ang = -math.pi / 2 + (i - 3) * 0.42
         r0, r1 = 7 * k.u, 13 * k.u
         doc.add("Marks", Shape(polygon([(mx + math.cos(ang) * r0, my + math.sin(ang) * r0), (mx + math.cos(ang) * r1, my + math.sin(ang) * r1)],
                                        closed=False), stroke=k.ink if luminance(k.bg) > 0.3 else "#FFFFFF", width=k.u * 1.6, cap="round"))
+    _fit(doc)
     return doc, _info("duo", k.cols, k.bg)
 
 
@@ -255,12 +304,12 @@ def tower(rng, W, H, pal=None):
     d = rng.choice((1, -1))
     a = _fig(doc, k, rng, W * 0.5, gy, "pop_lift", d, col=k.fig[0], scale=0.98)
     hx = (a["f_hand"][0] + a["b_hand"][0]) / 2
-    hy = min(a["f_hand"][1], a["b_hand"][1]) - a["_u"] * 9
+    hy = min(a["f_hand"][1], a["b_hand"][1]) - a["_u"] * 14
     # the one held up flies flat across the lifter's hands, arms out ahead
     b = _fig(doc, k, rng, hx, hy, rng.choice(["pop_kick", "leap", "pop_jump"]), 1, col=k.fig[1 % len(k.fig)], scale=0.86,
              rot=-d * math.pi / 2 * rng.uniform(0.85, 1.0), at=(hx, hy))
-    _marks(doc, k, rng, b)
-    _marks(doc, k, rng, a, sides=True)
+    _marks(doc, k, rng, [a, b], density=0.55)
+    _fit(doc)
     return doc, _info("tower", k.cols, k.bg)
 
 
@@ -269,19 +318,36 @@ def hug(rng, W, H, pal=None):
     doc, k = _new(rng, W, H)
     gy = H * 0.92
     cx = W * 0.5
-    sc = 1.3
+    sc = 1.15
     u = k.u * sc
     # the one behind is drawn first; the one in front wraps both arms round its back, across its body
     b = _fig(doc, k, rng, cx + 10 * u, gy, "stand", -1, col=k.fig[1 % len(k.fig)], reach={"f": (cx - 6 * u, gy - 50 * u), "stay": True}, scale=sc)
     a = _fig(doc, k, rng, cx - 10 * u, gy, "stand", 1, col=k.fig[0],
              reach={"f": (cx + 19 * u, gy - 62 * u), "b": (cx + 17 * u, gy - 50 * u), "stay": True}, scale=sc)
-    for J in (a, b):
-        _marks(doc, k, rng, J, sides=False)
-    for i in range(3):                               # a little heart pop above
-        pass
+    _marks(doc, k, rng, [a, b], density=0.5)
     hx, hy = cx, gy - 98 * u
     doc.add("Front", Shape(_heart_path(hx, hy, 7 * u), fill=[c for c in k.cols if c != k.bg][-1], stroke=k.ink, width=2.0 * u, join="round"))
+    _fit(doc)
     return doc, _info("hug", k.cols, k.bg)
+
+
+def _fit(doc, margin=0.05):
+    """Scale and centre everything (but the background) so the whole picture sits inside the frame with a margin."""
+    boxes = [sh.bbox() for name, shapes in doc.layers if name != "Background" for sh in shapes]
+    if not boxes:
+        return
+    x0, y0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
+    x1, y1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
+    W, H = doc.width, doc.height
+    s = min(1.0, W * (1 - 2 * margin) / max(1e-6, x1 - x0), H * (1 - 2 * margin) / max(1e-6, y1 - y0))
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    dx, dy = W / 2 - cx, H / 2 - cy
+    for i, (name, shapes) in enumerate(doc.layers):
+        if name == "Background":
+            continue
+        for j, sh in enumerate(shapes):
+            shapes[j] = Shape(sh.path.scale(s, cx, cy).translate(dx, dy), sh.fill, sh.stroke, sh.width * s, sh.cap, sh.join,
+                              sh.evenodd)
 
 
 GENERATORS = {"tower": tower, "hug": hug, "dance": dance, "solo": solo, "heart": heart, "line_up": line_up, "duo": duo}
