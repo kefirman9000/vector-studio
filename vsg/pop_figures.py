@@ -74,7 +74,7 @@ def _new(rng, W, H):
     return doc, k
 
 
-def _marks(doc, k, rng, J, n=None):
+def _marks(doc, k, rng, J, n=None, sides=True):
     """Short thick action marks round a figure: pairs of dashes off the head and the raised hands."""
     u = J["_u"]
     spots = [(J["_anchors"]["head_top"], -90)]
@@ -82,8 +82,10 @@ def _marks(doc, k, rng, J, n=None):
         hd = J[side + "_hand"]
         if hd[1] < J["shoulder"][1]:
             spots.append((hd, -90 + (35 if hd[0] > J["shoulder"][0] else -35)))
-    if len(spots) < 2:
-        spots.append((J["hip"], 0 if J["_d"] > 0 else 180))
+    if sides:
+        mid = _toward(J["shoulder"], J["hip"], 0.45)
+        spots.append(((mid[0] - 9 * u, mid[1]), 180))   # off both sides of the body
+        spots.append(((mid[0] + 9 * u, mid[1]), 0))
     for (cx, cy), base in spots:
         for off in (-38, 0, 38):
             a = math.radians(base + off + rng.uniform(-6, 6))
@@ -93,30 +95,49 @@ def _marks(doc, k, rng, J, n=None):
                                    stroke=k.ink if luminance(k.bg) > 0.3 else "#FFFFFF", width=2.0 * u, cap="round"))
 
 
+def _strokes(lines, arc=0.25):
+    """Fat round-ended strokes along polylines (pyclipper offset of open paths): smooth limbs with round joints."""
+    import pyclipper as pc
+    SC = 100.0
+    out = []
+    for pts, rr in lines:
+        o = pc.PyclipperOffset(arc_tolerance=arc * SC)
+        if len(pts) == 1:
+            pts = [pts[0], (pts[0][0] + 0.01, pts[0][1])]
+        o.AddPath([(int(x * SC), int(y * SC)) for x, y in pts], pc.JT_ROUND, pc.ET_OPENROUND)
+        out += [[(x / SC, y / SC) for x, y in q] for q in o.Execute(rr * SC)]
+    return out
+
+
 def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0):
-    """One chunky figure: the skeleton from the people engine, drawn as a single rounded silhouette - round head,
-    thick tube limbs with round ends, no hands, feet or clothes - in one flat colour with a heavy black line."""
+    """One chunky figure: the skeleton from the people engine, drawn as a single smooth silhouette - a round head,
+    a short neck, an oval body and thick round-ended limbs, no hands, feet or clothes - in one flat colour with a
+    heavy black line. The pieces are fat strokes merged and then rounded off, so joints, armpits and the crotch
+    curve smoothly instead of notching."""
     col = col or rng.choice(k.fig)
     J = P.skeleton(P.POSES[pose], x, gy, k.u * 100 * scale, d, "chunky", reach)
     u = J["_u"]
     Dm = J["_dims"]
-    T, C = P._tube_pts, P._circle_pts
-    lw_ = 7.6 * u                                    # limb thickness: chunky
-    rings = [C(J["head"][0], J["head"][1], Dm["head_r"] * u * 1.12, 40)]
-    nk, sh, hp = J["neck"], J["shoulder"], J["hip"]
-    rings.append(T(_mid(J["head"], nk), sh, 5.0 * u, 6.0 * u))
-    rings += [T(sh, hp, 17.0 * u, 14.0 * u), C(sh[0], sh[1] + 3.0 * u, 8.4 * u, 28), C(hp[0], hp[1], 7.0 * u, 28)]
+    lr = 4.1 * u                                     # limb radius
+    nk, sh, hp, hd = J["neck"], J["shoulder"], J["hip"], J["head"]
+    hr = Dm["head_r"] * u * 1.12
+    body_top = _toward(sh, hp, 0.08)
+    lines = [([hd], hr), ([_toward(hd, sh, 0.55), sh], 4.0 * u), ([body_top, _toward(sh, hp, 0.92)], 8.0 * u)]
     for side in ("b", "f"):
-        chain = [J[side + "_sh"], J[side + "_el"], J[side + "_hand"]]
-        legc = [J[side + "_hp"], J[side + "_kn"], _toward(J[side + "_an"], J[side + "_toe"], 0.35)]
-        for ch, w in ((chain, lw_), (legc, lw_ * 1.15)):
-            for a_, b_ in zip(ch, ch[1:]):
-                rings.append(T(a_, b_, w, w))
-            for q in ch:
-                rings.append(C(q[0], q[1], w / 2, 20))
-    path = P._union(rings)
-    doc.add("Figures", Shape(path, fill=col, stroke=k.ink, width=2.4 * u, join="round"))
-    J["_anchors"] = dict(head_top=(J["head"][0], J["head"][1] - Dm["head_r"] * u * 1.2), ground=(x, gy))
+        lines.append(([_toward(sh, J[side + "_sh"], 0.6), J[side + "_el"], J[side + "_hand"]], lr))
+        lines.append(([_toward(hp, J[side + "_hp"], 0.5), J[side + "_kn"], _toward(J[side + "_an"], J[side + "_toe"], 0.3)], lr * 1.12))
+    rings = _strokes(lines)
+    rings = [r if P._signed_area(r) > 0 else r[::-1] for r in rings]
+    sil = P._clip(rings, [], "or")
+    g = 1.6 * u                                      # round off the inner corners (armpits, crotch, neck)
+    sil = P._offset(P._offset(sil, g), -g) or sil
+    # one solid silhouette: fill the little holes left where a limb crosses the body
+    outer = [r for r in sil if P._signed_area(r) > 0]
+    holes = [r for r in sil if P._signed_area(r) <= 0 and abs(P._signed_area(r)) > 260 * u * u]
+    sil = outer + holes
+    doc.add("Figures", Shape(P._rings_path(sil), fill=col, stroke=k.ink, width=2.6 * u, join="round"))
+    J["_anchors"] = dict(head_top=(hd[0], hd[1] - hr), ground=(x, gy))
+    J["_sil"] = sil
     return J
 
 
@@ -129,8 +150,7 @@ def _toward(a, b, t):
 
 
 def _ground(doc, k, gy, W):
-    if k.bg == "#FFFFFF":
-        return
+    return
     doc.add("Background", Shape(rect(0, gy - 0.5, W, doc.height - gy + 1), fill=mix(k.bg, "#000000", 0.12)))
 
 
@@ -144,7 +164,7 @@ def dance(rng, W, H, pal=None):
     for i in range(n):
         x = W * (0.12 + 0.76 * (i + 0.5) / n)
         J = _fig(doc, k, rng, x, gy, poses[i], 1 if i % 2 == 0 else -1, col=k.fig[i % len(k.fig)], scale=0.95)
-        _marks(doc, k, rng, J)
+        _marks(doc, k, rng, J, sides=n <= 3)
     return doc, _info("dance", k.cols, k.bg)
 
 
@@ -165,7 +185,7 @@ def _heart_path(cx, cy, r):
         x = 16 * math.sin(t) ** 3
         y = -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
         pts.append((cx + x * r / 16, cy + y * r / 16))
-    return polygon(pts)
+    return polygon(pts + [pts[0]])
 
 
 def heart(rng, W, H, pal=None):
@@ -197,7 +217,7 @@ def line_up(rng, W, H, pal=None):
         J = _fig(doc, k, rng, x, gy, rng.choice(["celebrate", "wave", "point_up", "celebrate"]), 1 if i % 2 else -1,
                  col=k.fig[i % len(k.fig)], scale=0.82)
         if i % 2 == 0:
-            _marks(doc, k, rng, J)
+            _marks(doc, k, rng, J, sides=False)
     return doc, _info("line_up", k.cols, k.bg)
 
 
