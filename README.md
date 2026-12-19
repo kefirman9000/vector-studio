@@ -15,6 +15,11 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.125.2
+
+- **People: skirts redone.** A standing or walking skirt now hangs from the hips, with a level hem at about knee height and two soft folds. When a knee comes up, the cloth tents over it and drops straight down. People doing big moves (leaps, jumps, dancing, running) wear trousers or shorts instead, as the popular illustration packs do. A dress becomes a top with matching trousers.
+- **People: open hands.** A hand held up high (waving, cheering, dancing) now opens, with the fingers fanned.
+
 ## New in 1.125.1
 
 - **People: skirts and dresses on moving legs.** When a knee comes up (dancing, leaping, running, jumping), the skirt now drapes across both thighs as one piece of cloth, so legs no longer poke out of its sides.

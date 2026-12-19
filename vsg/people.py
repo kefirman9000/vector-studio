@@ -390,6 +390,16 @@ def hand_shape(w, toward, u, d, size=1.0, kind="open"):
     nx, ny = -fy * d, fx * d
     k = u * size
     P = lambda a, b: (w[0] + fx * a * k + nx * b * k, w[1] + fy * a * k + ny * b * k)
+    if kind == "spread":                             # an open hand, fingers fanned: waving, cheering
+        rings = [_tube_pts(P(0.2, 0), P(2.3, 0), 2.9 * k, 3.4 * k), _circle_pts(*P(0.2, 0), 1.45 * k, 16),
+                 _circle_pts(*P(2.3, 0), 1.7 * k, 16)]
+        for ang, ln in ((-0.42, 2.6), (-0.14, 3.1), (0.14, 3.0), (0.42, 2.5)):
+            ca, sa = math.cos(ang), math.sin(ang)
+            a0, b0 = 2.6, ang * 2.2
+            a1, b1 = a0 + ca * ln, b0 + sa * ln
+            rings += [_tube_pts(P(a0, b0), P(a1, b1), 0.95 * k, 0.85 * k), _circle_pts(*P(a1, b1), 0.43 * k, 10)]
+        rings += [_tube_pts(P(1.0, -1.0), P(2.2, -2.6), 1.0 * k, 0.9 * k), _circle_pts(*P(2.2, -2.6), 0.45 * k, 10)]
+        return _union(rings), []
     if kind == "point":
         rings = [_tube_pts(P(0.2, 0), P(2.4, 0.1), 2.8 * k, 3.2 * k), _circle_pts(*P(0.2, 0), 1.4 * k, 16),
                  _circle_pts(*P(2.4, 0.1), 1.6 * k, 16),                                                         # fist
@@ -510,6 +520,17 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
     lw, ink = st["lw"] * u * L.get("lw_scale", 1.0), L.get("ink", st["ink"])
     olw = lw * 1.25                                   # silhouettes get a slightly heavier line than inner details
     skin, hair, hs = L["skin"], L["hair"], L["hair_style"]
+    if (L.get("top") == "dress" or L.get("bottom") == "skirt") and not ex.get("sit") and not ex.get("kneel"):
+        # a high knee or a leap in a skirt looks wrong however the cloth is drawn: like the illustration packs do,
+        # people in big moves wear trousers or shorts instead (a dress becomes a top with matching trousers)
+        Dm_ = J["_dims"]
+        if any(J[s_ + "_kn"][1] < J[s_ + "_hp"][1] + 0.62 * Dm_["thigh"] * J["_u"] for s_ in ("b", "f")) or ex.get("air"):
+            L = dict(L)
+            if L["top"] == "dress":
+                L["top"], L["bottom"] = "tee", "pants"
+                L["c_bottom"] = L.get("c_bottom") if L.get("c_bottom") not in (None, L["c_top"]) else mix(L["c_top"], "#000000", 0.35)
+            else:
+                L["bottom"] = "shorts" if (sum(map(ord, L.get("hair", "a"))) % 2) else "pants"
     top, c_top, c_in = L["top"], L["c_top"], L["c_inner"]
     c_bot, bottom, shoes = L["c_bottom"], L["bottom"], L["shoes"]
     sleeves = L["sleeves"]
@@ -639,6 +660,8 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
         if ex.get("pockets"):                          # hands in the pockets: none showing
             return
         kind = ex.get("hand", "open") if side == "f" else "open"
+        if kind == "open" and tw[1] < -0.55 and not ex.get("hold") and not (reach and side in reach):
+            kind = "spread"                          # a hand held up high opens up: waving, cheering, dancing
         if side == "f" and reach and "f" in reach and "b" not in reach and not ex.get("hold"):
             kind = "point"                           # one hand reaching out to a chart or a screen points at it
         hp_shape, flines = hand_shape(w, tw, u, d, 1.12 * Dm["hands"], kind=kind)
@@ -658,33 +681,38 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
         sk = c_top if top == "dress" else c_bot
         kb, kf = J["b_kn"], J["f_kn"]
         aw = abs(px) * hw
-        lifted = any(J[s_ + "_kn"][1] < J[s_ + "_hp"][1] + 0.8 * Dm["thigh"] * u for s_ in ("b", "f"))
-        if sit or ex.get("kneel") or lifted:          # the skirt follows the thighs (also when a knee comes up)
-            # a snug skirt over the lap: just wider than the thighs, ending flat above the knee (no balloon round the seat)
+        if sit or ex.get("kneel"):                    # sitting or kneeling: a snug skirt over the lap
             rr = rings([J["b_hp"], J["f_hp"]], [10.8 * u * bw, 10.8 * u * bw])
             for side_ in ("b", "f"):
                 kn_ = J[side_ + "_kn"]
-                rr += rings([J[side_ + "_hp"], _lerp(J[side_ + "_hp"], kn_, 0.86 if not lifted or sit else 0.78)],
-                            [10.8 * u * bw, 9.6 * u * bw], hem=True)
-            if lifted and not sit and not ex.get("kneel"):
-                # moving legs: the skirt is one piece of cloth draped across both thighs, not two trouser legs
-                pts_ = [q for r_ in rr for q in r_]
-                hull = _hull(pts_)
-                add(smooth_closed(hull, 0.12) if len(hull) > 3 else polygon(hull), sk)
-            else:
-                add(_union(rr), sk)
+                rr += rings([J[side_ + "_hp"], _lerp(J[side_ + "_hp"], kn_, 0.86)], [10.8 * u * bw, 9.6 * u * bw], hem=True)
+            add(_union(rr), sk)
         else:
-            # an A-line skirt whose hem follows the thighs: on a long stride it hangs between them instead of
-            # stretching into a cone out to the back knee
-            hemb = _lerp(J["b_hp"], kb, 0.88)
-            hemf = _lerp(J["f_hp"], kf, 0.88)
-            lo = max(hemb[1], hemf[1], hp[1] + 0.55 * Dm["thigh"] * u)
-            spread = abs(hemf[0] - hemb[0])
-            half = min(max(spread / 2 + 3.2 * u, aw + 3.0 * u), aw + 9.0 * u)
-            mid = (hemb[0] + hemf[0]) / 2 * 0.6 + hp[0] * 0.4
-            xl, xr = mid - half, mid + half
-            add(smooth_closed([(hp[0] - aw, hp[1] - 3 * u), (hp[0] + aw, hp[1] - 3 * u), (xr, lo - 2 * u), (xr - 1 * u, lo),
-                               ((xl + xr) / 2, lo + 0.8 * u), (xl + 1 * u, lo), (xl, lo - 2 * u)]), sk)
+            # standing, walking, dancing: cloth that hangs. The waistband sits on the hips, the hem hangs level at
+            # about knee height, and a knee that comes up lifts the cloth into a tent that drops straight down from
+            # it - legs come out below the hem, never through the sides.
+            hem_y = hp[1] + L.get("skirt_len", 0.74) * Dm["thigh"] * u
+            pts = [(hp[0] - aw * 1.02, hp[1] - 3 * u), (hp[0] + aw * 1.02, hp[1] - 3 * u),
+                   (hp[0] - aw * 1.22, hem_y), (hp[0] + aw * 1.22, hem_y)]
+            folds = []
+            for side_ in ("b", "f"):
+                H_, K_ = J[side_ + "_hp"], J[side_ + "_kn"]
+                out_ = 1 if K_[0] > hp[0] else -1
+                if K_[1] < hem_y - 2 * u:              # this knee is up inside the skirt
+                    drop = K_[1] + max(4.5 * u, (hem_y - K_[1]) * 0.55)
+                    pts += [(K_[0] + out_ * 3.2 * u, K_[1] - 2.6 * u), (K_[0] + out_ * 3.6 * u, drop), (K_[0] - out_ * 1.0 * u, drop)]
+                    folds.append([(hp[0] + out_ * aw * 0.3, hp[1] + 1 * u), _lerp((hp[0], hp[1]), (K_[0], drop), 0.75)])
+                else:                                  # the thigh at hem height, with room round it
+                    t_ = max(0.0, min(1.0, (hem_y - H_[1]) / max(1e-6, K_[1] - H_[1])))
+                    X_ = H_[0] + (K_[0] - H_[0]) * t_
+                    pts += [(X_ - 3.6 * u, hem_y + 0.6 * u), (X_ + 3.6 * u, hem_y + 0.6 * u)]
+            hull = _hull(pts)
+            add(smooth_closed(hull, 0.14) if len(hull) > 3 else polygon(hull), sk)
+            if not folds:                              # two soft folds in a hanging skirt
+                folds = [[(hp[0] - aw * 0.35, hp[1] + 2 * u), (hp[0] - aw * 0.6, hem_y - 1.5 * u)],
+                         [(hp[0] + aw * 0.4, hp[1] + 2 * u), (hp[0] + aw * 0.7, hem_y - 1.5 * u)]]
+            for f_ in folds:
+                line(f_, lw * 0.6, mix(sk, "#000000", 0.22) if luminance(sk) > 0.15 else mix(sk, "#FFFFFF", 0.25))
     # --- long hair behind the body
     if hs == "locs":                                  # rope-like locs falling behind the shoulders
         for k_ in range(6):
