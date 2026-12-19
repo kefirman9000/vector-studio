@@ -56,10 +56,10 @@ POSES = {
     "relaxed":      (2, 5, (-5, 25), (12, 35), (-6, 4), (8, 8), {}),
     "walk":         (4, 0, (25, 20), (-25, 15), (-22, 12), (22, 6), {}),
     "run":          (14, -5, (55, 95), (-45, 70), (-35, 75), (50, 40), {"air": 6}),
-    "wave":         (0, 6, (-8, 12), (150, 40), (-3, 0), (5, 0), {}),
-    "point_up":     (0, -10, (-6, 10), (165, 5), (-4, 0), (6, 4), {}),
-    "point":        (-2, 0, (-8, 12), (92, 0), (-6, 0), (8, 4), {}),
-    "present":      (-4, 6, (-10, 15), (70, 15), (-8, 0), (10, 4), {}),
+    "wave":         (0, 6, (-8, 12), (105, 75), (-3, 0), (5, 0), {}),               # elbow out, forearm up: a friendly wave
+    "point_up":     (0, -10, (-6, 10), (122, 38), (-4, 0), (6, 4), {"hand": "point"}),     # up and out, not straight up
+    "point":        (-2, 0, (-8, 12), (70, 30), (-6, 0), (8, 4), {"hand": "point"}),
+    "present":      (-4, 6, (-10, 15), (55, 40), (-8, 0), (10, 4), {}),          # an open hand, elbow soft
     "phone_call":   (0, 10, (-8, 12), (40, 145), (-3, 0), (5, 4), {"hold": "phone_ear"}),
     "phone_look":   (6, 18, (-6, 14), (25, 120), (-3, 0), (5, 4), {"hold": "phone"}),
     "tablet":       (4, 15, (20, 95), (30, 100), (-4, 0), (6, 4), {"hold": "tablet"}),
@@ -68,12 +68,13 @@ POSES = {
     "jump":         (-4, -10, (150, 40), (170, 30), (15, 110), (55, 115), {"air": 16}),
     "shrug":        (0, 8, (40, 120), (45, 120), (-4, 0), (6, 0), {}),
     "carry":        (6, 4, (55, 50), (62, 55), (-10, 6), (12, 8), {"hold": "box"}),
-    "reach":        (-8, -15, (-6, 15), (175, 0), (-2, 0), (4, 0), {"tiptoe": True}),
+    "reach":        (-8, -15, (-6, 15), (168, 28), (-2, 0), (4, 0), {"tiptoe": True}),
     "hands_hips":   (0, 0, (-35, 120), (35, 120), (-6, 0), (8, 0), {}),
     "sit":          (6, 4, (20, 60), (40, 70), (90, 90), (92, 92), {"sit": True}),
     "sit_type":     (12, 12, (55, 60), (62, 55), (88, 92), (92, 88), {"sit": True}),
     "sit_relax":    (-10, -4, (-20, 20), (25, 50), (80, 70), (95, 95), {"sit": True}),
-    "sit_laptop":   (8, 18, (45, 80), (52, 75), (90, 90), (90, 95), {"sit": True, "hold": "laptop_lap"}),
+    "sit_laptop":   (8, 18, (45, 80), (52, 75), (90, 90), (90, 95), {"sit": True, "hold": "laptop_lap",
+                                                                         "targets": {"f": (13.0, 25.0), "b": (14.5, 24.0)}}),
     "kneel":        (2, 6, (-6, 20), (60, 70), (-10, 95), (85, 95), {"kneel": True}),
     "thumbs_up":    (0, 6, (-8, 12), (40, 120), (-4, 0), (6, 4), {"hold": "thumb"}),
     "coffee":       (2, 6, (-8, 14), (40, 125), (-4, 0), (6, 4), {"hold": "cup"}),
@@ -99,7 +100,7 @@ def _ik(s0, target, l1, l2, elbow_down=True, back=None):
     """Two-bone reach from s0 towards target: (elbow, end). Out of reach: the arm points straight at it."""
     dx, dy = target[0] - s0[0], target[1] - s0[1]
     dist = math.hypot(dx, dy) or 1e-6
-    r = min(max(dist, abs(l1 - l2) + 1e-3), (l1 + l2) * 0.999)
+    r = min(max(dist, abs(l1 - l2) + 1e-3), (l1 + l2) * 0.9)   # never locked straight: an arm always keeps a bend
     base = math.atan2(dy, dx)
     off = math.acos(max(-1.0, min(1.0, (l1 * l1 + r * r - l2 * l2) / (2 * l1 * r))))
     sols = [(s0[0] + math.cos(base + sg * off) * l1, s0[1] + math.sin(base + sg * off) * l1) for sg in (1, -1)]
@@ -108,7 +109,7 @@ def _ik(s0, target, l1, l2, elbow_down=True, back=None):
     else:
         e = max(sols, key=lambda q: q[1]) if elbow_down else min(sols, key=lambda q: q[1])   # elbows hang down
     end = (s0[0] + dx / dist * r, s0[1] + dy / dist * r)
-    if dist <= (l1 + l2) * 0.999:
+    if dist <= (l1 + l2) * 0.9:
         end = target
     return e, end
 
@@ -177,6 +178,10 @@ def skeleton(pose, x, ground, h, d=1, arch="standard", reach=None):
             w = (e[0] + fx * Dm["forearm"], e[1] + fy * Dm["forearm"])
             J[side + "_sh"], J[side + "_el"], J[side + "_wr"], J[side + "_hand"] = s0, e, w, end
         else:
+            if 80 < shoulder < 178 and elbow < 28:     # a raised arm always bends at the elbow (no stiff salute)
+                elbow = 28
+            elif 50 < shoulder <= 80 and elbow < 22:   # an arm held out in front keeps a soft bend too
+                elbow = 22
             for _ in range(10):
                 e = _pt(s0, shoulder, Dm["upper_arm"], d)
                 w = _pt(e, shoulder + elbow, Dm["forearm"], d)
@@ -355,13 +360,19 @@ def _dir(a, b):
     return dx / L, dy / L
 
 
-def hand_shape(w, toward, u, d, size=1.0):
+def hand_shape(w, toward, u, d, size=1.0, kind="open"):
     """A hand at the wrist w pointing along `toward` (a unit vector): palm and fingers as one rounded block with the
-    thumb on the side facing the viewer. Returns (outline, finger lines)."""
+    thumb on the side facing the viewer. kind "point": a loose fist with the index finger out. Returns (outline, finger lines)."""
     fx, fy = toward
     nx, ny = -fy * d, fx * d
     k = u * size
     P = lambda a, b: (w[0] + fx * a * k + nx * b * k, w[1] + fy * a * k + ny * b * k)
+    if kind == "point":
+        rings = [_tube_pts(P(0.2, 0), P(2.4, 0.1), 2.8 * k, 3.2 * k), _circle_pts(*P(0.2, 0), 1.4 * k, 16),
+                 _circle_pts(*P(2.4, 0.1), 1.6 * k, 16),                                                         # fist
+                 _tube_pts(P(2.6, -0.7), P(5.6, -0.8), 1.15 * k, 1.0 * k), _circle_pts(*P(5.6, -0.8), 0.52 * k, 12),  # index finger
+                 _tube_pts(P(1.0, -1.0), P(2.2, -1.6), 1.1 * k, 0.95 * k), _circle_pts(*P(2.2, -1.6), 0.48 * k, 12)]  # thumb
+        return _union(rings), [[P(3.0, 0.6), P(3.6, 0.65)]]
     rings = [_tube_pts(P(0.2, 0), P(2.6, 0), 2.8 * k, 3.3 * k), _circle_pts(*P(0.2, 0), 1.4 * k, 16),        # palm
              _tube_pts(P(2.6, 0), P(4.5, 0.1), 3.3 * k, 2.7 * k), _circle_pts(*P(4.5, 0.1), 1.35 * k, 18),     # fingers, rounded
              _circle_pts(*P(2.6, 0), 1.65 * k, 16),
@@ -435,7 +446,41 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
     ex = P[6]
     L = look or random_look(None, ["#4F6BED"])
     st = STYLES_PEOPLE[L.get("style", "line")]
+    if reach and "f" in reach and "b" not in reach and not ex.get("hold") and not ex.get("sit"):
+        # a pointing hand stays a little above the shoulder at most: aiming at a high spot from below reads naturally,
+        # a hand thrust straight up does not
+        J0 = skeleton(P, x, ground, h, d, L.get("arch", "standard"), None)
+        Dm0, u0 = J0["_dims"], J0["_u"]
+        top_y = J0["f_sh"][1] - (Dm0["upper_arm"] + Dm0["forearm"]) * u0 * 0.42
+        if reach["f"][1] < top_y:
+            reach = dict(reach, f=(reach["f"][0], top_y))
     J = skeleton(P, x, ground, h, d, L.get("arch", "standard"), reach)
+    if reach and not ex.get("sit") and not ex.get("kneel"):
+        # too far to touch with a relaxed arm: step towards it (up to a short step) instead of locking the arm straight
+        Dm0, u0 = J["_dims"], J["_u"]
+        arm_len = (Dm0["upper_arm"] + Dm0["forearm"] + Dm0["hand"] * 0.7) * u0
+        shift = 0.0
+        for side in ("f", "b"):
+            if side in reach:
+                s0 = J[side + "_sh"]
+                dx, dy = reach[side][0] - s0[0], reach[side][1] - s0[1]
+                want = arm_len * 0.82
+                if math.hypot(dx, dy) > want and abs(dy) < want:
+                    need = abs(dx) - math.sqrt(want * want - dy * dy)
+                    step = min(need, 22 * u0) * (1 if dx > 0 else -1)
+                    if abs(step) > abs(shift):
+                        shift = step
+                elif dy < 0 and abs(dx) < arm_len * 0.55 and side == "f":
+                    # a hand raised high right overhead points straight up: step back so the arm reaches out at a slant
+                    away = -1 if dx > 0 else 1
+                    if dx * d < 0:                       # the target is behind: don't walk backwards into it
+                        continue
+                    step = min(arm_len * 0.55 - abs(dx), 15 * u0) * away
+                    if abs(step) > abs(shift):
+                        shift = step
+        if shift:
+            x += shift
+            J = skeleton(P, x, ground, h, d, L.get("arch", "standard"), reach)
     u = J["_u"]
     Dm = J["_dims"]
     bw = Dm["build"]
@@ -542,7 +587,10 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
             add(limb_shape([s0, e, w], [6.8 * u * bw, 5.6 * u * min(bw, 1.1), 4.8 * u]), colr, edge=[(sj[0], sj[1], 4.4 * u * bw)])
         if ex.get("pockets"):                          # hands in the pockets: none showing
             return
-        hp_shape, flines = hand_shape(w, tw, u, d, 1.12 * Dm["hands"])
+        kind = ex.get("hand", "open") if side == "f" else "open"
+        if side == "f" and reach and "f" in reach and "b" not in reach and not ex.get("hold"):
+            kind = "point"                           # one hand reaching out to a chart or a screen points at it
+        hp_shape, flines = hand_shape(w, tw, u, d, 1.12 * Dm["hands"], kind=kind)
         add(hp_shape, skc, edge=[])
         if L.get("outline", "clean") == "full":       # finger lines only in the fully outlined look
             for fl in flines:
@@ -838,6 +886,17 @@ def _cel(out, d, u, ink, olw, part_ids, outline=True, edge_of=None, lw=None, fla
     allr = [r for rj, _ in below for r in rj]
     if allr and outline:
         sil = _clip([r if _signed_area(r) > 0 else r[::-1] for r in allr], [], "or")
+        # close thin slivers of background between an arm and the body (or at the waist): outlined, they show as broken
+        # little lines at the shoulder and the hip. Gaps narrower than ~2.4 units are filled in ink and the outline
+        # runs round the closed shape instead.
+        g = 1.2 * u
+        closed = _offset(_offset(sil, g), -g)
+        if closed:
+            gaps = _clip(closed, sil, "minus")
+            gaps = [r for r in gaps if abs(_signed_area(r)) > 0.05 * u * u]
+            if gaps:
+                res.append(Shape(_rings_path(gaps), fill=ink))
+            sil = closed
         band = _clip(_offset(sil, olw / 2), _offset(sil, -olw / 2), "minus")
         if props_after:
             band = _clip(band, props_after, "minus")

@@ -15,6 +15,12 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.124.1
+
+- **People: natural arms.** Arms never lock straight anymore. A pointing hand now has an index finger and stays at shoulder height or a little above, so people point up and out at charts and screens instead of straight up. People step closer to what they reach for, so the elbow stays bent. Waves are elbow-out with the forearm up.
+- **People: laptop on the lap.** Seated laptop users now rest their hands on the keyboard instead of holding them up in the air.
+- **People: unbroken outline.** Thin slivers of background between an arm and the body, or at the waist, are filled in, so the outline no longer breaks into little pieces at the shoulders and hips.
+
 ## New in 1.124.0
 
 - **People: wheelchair users.** A new seated pose with a self-drawn wheelchair: frame, backrest, far wheel behind, and the near wheel in front with the hands on the rim. It sometimes appears in presentation scenes.
