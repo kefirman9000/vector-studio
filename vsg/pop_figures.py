@@ -481,7 +481,7 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
         lines = _open_clip([r + r[:1] for r in limb], region)
         for ln in lines:
             if len(ln) >= 2 and sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(ln, ln[1:])) > 6.0 * u:
-                doc.add("Figures", Shape(polygon(ln, closed=False), stroke=k.ink, width=2.3 * u, cap="round", join="round"))
+                doc.add("Figures", Shape(polygon(_snap_ends(ln, sil, 7 * u), closed=False), stroke=k.ink, width=2.3 * u, cap="round", join="round"))
     trunk = parts["torso"] + parts["head"] + parts["neck"]
     # the back arm is behind the body: it only shows its edge while it stays on its own side (hanging or held out),
     # never when it swings across, where the body hides it
@@ -522,7 +522,7 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
         if math.hypot(first[0][0] - st[0], first[0][1] - st[1]) > 8 * u:
             return
         if sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(first, first[1:])) > 5.0 * u:
-            doc.add("Figures", Shape(polygon(first, closed=False), stroke=k.ink,
+            doc.add("Figures", Shape(polygon(_snap_ends(first, sil, 7 * u), closed=False), stroke=k.ink,
                                      width=2.3 * u, cap="round", join="round"))
     if own and hanging("b", "f"):
         inner_line("b", P._clip(trunk + parts["leg_b"] + parts["leg_f"], [], "or"))
@@ -565,6 +565,36 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
     J["_hr"] = hr
     J["_sil"] = sil
     return J
+
+
+def _snap_ends(line, rings, maxd):
+    """Run a line's loose ends on, straight ahead, to the outline when it stops short of it, so inner lines
+    always meet the edge they come from instead of floating a little way off."""
+    def hit(p, d):
+        best = None
+        for r in rings:
+            for a, b in zip(r, r[1:] + r[:1]):
+                ex, ey = b[0] - a[0], b[1] - a[1]
+                den = d[0] * ey - d[1] * ex
+                if abs(den) < 1e-9:
+                    continue
+                t = ((a[0] - p[0]) * ey - (a[1] - p[1]) * ex) / den
+                w = ((a[0] - p[0]) * d[1] - (a[1] - p[1]) * d[0]) / den
+                if 0 < t <= maxd and 0 <= w <= 1 and (best is None or t < best):
+                    best = t
+        return None if best is None else (p[0] + d[0] * best, p[1] + d[1] * best)
+    out = list(line)
+    for end in (0, -1):
+        p = out[end]
+        nb = out[1] if end == 0 else out[-2]
+        L = math.hypot(p[0] - nb[0], p[1] - nb[1]) or 1.0
+        q = hit(p, ((p[0] - nb[0]) / L, (p[1] - nb[1]) / L))
+        if q:
+            if end == 0:
+                out.insert(0, q)
+            else:
+                out.append(q)
+    return out
 
 
 def _open_clip(paths, region):
