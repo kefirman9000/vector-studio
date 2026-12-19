@@ -437,7 +437,10 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
     def bp(a, b):
         return (hp[0] + px_ * a + ax_x * b, hp[1] + py_ * a + ax_y * b)
     bw = bld["bw"]
-    core = [bp(-9.0 * bw, TL - 2.8), bp(9.0 * bw, TL - 2.8), bp(7.2 * bw, 2.0), bp(-7.2 * bw, 2.0)]
+    # the hips are exactly as wide as the tops of the legs, so the side of the body runs straight on into the
+    # outside of each leg with no corner sticking out at the hip
+    hipx = max(6.2 * bw, LR * bld["lt"] + 1.6) + LR * bld["lt"] - 5.4
+    core = [bp(-9.0 * bw, TL - 2.8), bp(9.0 * bw, TL - 2.8), bp(hipx, 2.0), bp(-hipx, 2.0)]
     torso = P._offset([core if P._signed_area(core) > 0 else core[::-1]], 5.4 * u)
     fs = 1 if (J["f_sh"][0] - J["b_sh"][0]) * (px_ if abs(px_) > 1e-9 else 1) >= 0 else -1   # which way across is the front
     if bld["butt"]:                                  # a round seat at the back of the hips
@@ -514,34 +517,37 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
         out_side = (h[0] - S[0]) * (S[0] - O[0]) + (h[1] - S[1]) * (S[1] - O[1]) >= -ar_ * math.hypot(S[0] - O[0], S[1] - O[1])
         return down and out_side
     def inner_line(sd, over):
-        """The straight inside edge of a hanging arm, from the armpit down to where it leaves the body."""
+        """The inside edge of a hanging arm: exactly the edge of the arm's own stroke (offset by the arm's radius,
+        meeting in a sharp corner at the elbow, as the stroke does), from the shoulder down until it opens into
+        the gap beside the body - so it runs straight into that gap's edge with no jog, and its top runs on up
+        to meet the shoulder outline."""
         S, E, Hn = J[sd + "_sh"], J[sd + "_el"], J[sd + "_hand"]
-        pts = []
-        for a, b in ((S, E), (E, Hn)):
+        def off_line(a, b):
             vx, vy = b[0] - a[0], b[1] - a[1]
             L = math.hypot(vx, vy) or 1.0
             nx, ny = -vy / L, vx / L
             if nx * (hp[0] - a[0]) + ny * (hp[1] - a[1]) < 0:
                 nx, ny = -nx, -ny
-            pts += [(a[0] + nx * ar_, a[1] + ny * ar_), (b[0] + nx * ar_, b[1] + ny * ar_)]
-        # start at the armpit, a little way down the upper arm
-        st = _toward(pts[0], pts[1], min(0.9, 1.6 * ar_ / max(1e-6, math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]))))
-        d1 = math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0])
-        d2 = math.atan2(pts[3][1] - pts[2][1], pts[3][0] - pts[2][0])
-        bend_ = abs((d2 - d1 + math.pi) % math.tau - math.pi)
-        path = [st, _toward(pts[1], pts[2], 0.5), pts[3]]       # down the inside of the arm, round the elbow, to the hand
-        # one unbroken line: from the armpit down to the first place it meets the outline
-        pieces_ = _open_clip([path], P._offset(sil, -0.3 * u) or [])
-        pieces_ = [ln for ln in pieces_ if len(ln) >= 2]
+            return (a[0] + nx * ar_, a[1] + ny * ar_), (b[0] + nx * ar_, b[1] + ny * ar_)
+        (a1_, b1_), (a2_, b2_) = off_line(S, E), off_line(E, Hn)
+        # the inner corner at the elbow: where the two offset edges cross
+        d1 = (b1_[0] - a1_[0], b1_[1] - a1_[1])
+        d2 = (b2_[0] - a2_[0], b2_[1] - a2_[1])
+        den = d1[0] * d2[1] - d1[1] * d2[0]
+        if abs(den) > 1e-9:
+            t = ((a2_[0] - a1_[0]) * d2[1] - (a2_[1] - a1_[1]) * d2[0]) / den
+            corner = (a1_[0] + d1[0] * t, a1_[1] + d1[1] * t)
+        else:
+            corner = b1_
+        path = [a1_, corner, b2_]
+        pieces_ = [ln for ln in _open_clip([path], P._offset(sil, -0.3 * u) or []) if len(ln) >= 2]
         if not pieces_:
             return
-        first = min(pieces_, key=lambda ln: min(math.hypot(q[0] - st[0], q[1] - st[1]) for q in (ln[0], ln[-1])))
-        if math.hypot(first[-1][0] - st[0], first[-1][1] - st[1]) < math.hypot(first[0][0] - st[0], first[0][1] - st[1]):
+        first = min(pieces_, key=lambda ln: min(math.hypot(q[0] - a1_[0], q[1] - a1_[1]) for q in (ln[0], ln[-1])))
+        if math.hypot(first[-1][0] - a1_[0], first[-1][1] - a1_[1]) < math.hypot(first[0][0] - a1_[0], first[0][1] - a1_[1]):
             first = first[::-1]
-        if math.hypot(first[0][0] - st[0], first[0][1] - st[1]) > 8 * u:
-            return
         if sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(first, first[1:])) > 5.0 * u:
-            doc.add("Figures", Shape(polygon(_snap_ends(first, sil, 7 * u), closed=False), stroke=k.ink,
+            doc.add("Figures", Shape(polygon(_snap_ends(first, sil, 3.2 * ar_), closed=False), stroke=k.ink,
                                      width=2.3 * u, cap="round", join="round"))
     if own and hanging("b", "f"):
         inner_line("b", P._clip(trunk + parts["leg_b"] + parts["leg_f"], [], "or"))
