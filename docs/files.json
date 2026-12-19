@@ -1,5 +1,5 @@
 {
-"build": "8e493dfd60",
+"build": "152d2048df",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -141,7 +141,7 @@
 "vsg/pixelfont.py": "43c2976a7b",
 "vsg/planners.py": "540dbc9484",
 "vsg/plays.py": "5309f3fb1c",
-"vsg/pop_figures.py": "baf61841e5",
+"vsg/pop_figures.py": "5798ae6c31",
 "vsg/posters.py": "fcb418d877",
 "vsg/prefetch.py": "ef5bec4d44",
 "vsg/rain.py": "268548eca1",
@@ -186,7 +186,7 @@
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
-"vsg/version.py": "da3c1f1e51",
+"vsg/version.py": "16cc19a90a",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
