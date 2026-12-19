@@ -100,6 +100,25 @@ def _pt(o, ang, length, d):
     return (o[0] + d * math.sin(a) * length, o[1] + math.cos(a) * length)
 
 
+def _hull(pts):
+    """Convex hull (monotone chain)."""
+    pts = sorted(set((round(x, 3), round(y, 3)) for x, y in pts))
+    if len(pts) < 3:
+        return pts
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lo, hi = [], []
+    for p_ in pts:
+        while len(lo) >= 2 and cross(lo[-2], lo[-1], p_) <= 0:
+            lo.pop()
+        lo.append(p_)
+    for p_ in reversed(pts):
+        while len(hi) >= 2 and cross(hi[-2], hi[-1], p_) <= 0:
+            hi.pop()
+        hi.append(p_)
+    return lo[:-1] + hi[:-1]
+
+
 def _ik(s0, target, l1, l2, elbow_down=True, back=None):
     """Two-bone reach from s0 towards target: (elbow, end). Out of reach: the arm points straight at it."""
     dx, dy = target[0] - s0[0], target[1] - s0[1]
@@ -639,13 +658,21 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
         sk = c_top if top == "dress" else c_bot
         kb, kf = J["b_kn"], J["f_kn"]
         aw = abs(px) * hw
-        if sit or ex.get("kneel"):                    # the skirt follows the thighs
+        lifted = any(J[s_ + "_kn"][1] < J[s_ + "_hp"][1] + 0.8 * Dm["thigh"] * u for s_ in ("b", "f"))
+        if sit or ex.get("kneel") or lifted:          # the skirt follows the thighs (also when a knee comes up)
             # a snug skirt over the lap: just wider than the thighs, ending flat above the knee (no balloon round the seat)
             rr = rings([J["b_hp"], J["f_hp"]], [10.8 * u * bw, 10.8 * u * bw])
             for side_ in ("b", "f"):
                 kn_ = J[side_ + "_kn"]
-                rr += rings([J[side_ + "_hp"], _lerp(J[side_ + "_hp"], kn_, 0.86)], [10.8 * u * bw, 9.6 * u * bw], hem=True)
-            add(_union(rr), sk)
+                rr += rings([J[side_ + "_hp"], _lerp(J[side_ + "_hp"], kn_, 0.86 if not lifted or sit else 0.78)],
+                            [10.8 * u * bw, 9.6 * u * bw], hem=True)
+            if lifted and not sit and not ex.get("kneel"):
+                # moving legs: the skirt is one piece of cloth draped across both thighs, not two trouser legs
+                pts_ = [q for r_ in rr for q in r_]
+                hull = _hull(pts_)
+                add(smooth_closed(hull, 0.12) if len(hull) > 3 else polygon(hull), sk)
+            else:
+                add(_union(rr), sk)
         else:
             # an A-line skirt whose hem follows the thighs: on a long stride it hangs between them instead of
             # stretching into a cone out to the back knee
