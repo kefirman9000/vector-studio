@@ -297,7 +297,7 @@ def _build(rng):
 
 UPPER, FORE, THIGH, SHIN = 15.5, 14.5, 17.0, 16.5      # limb lengths, in figure units (a standing figure is ~100)
 AR, LR = 5.0, 5.8                                      # arm and leg radius
-HEAD_R = 9.6
+HEAD_R = 10.6
 
 
 def _joints(pose, x, gy, U, d, reach=None, bld=None, rng=None):
@@ -339,8 +339,8 @@ def _joints(pose, x, gy, U, d, reach=None, bld=None, rng=None):
     for i, sd in enumerate(("b", "f")):
         a1, a2 = sp["arms"][i]
         a1, a2 = jit(a1), jit(a2)
-        if -30 < a1 < 20 and not reach:              # an arm down by the side hangs a little clear of the body,
-            a1 = 20                                  # never buried in it
+        if -30 < a1 < 24 and not reach:              # an arm down by the side hangs a little clear of the body,
+            a1 = 24                                  # never buried in it
             a2 = max(a2, 12)
         if 0 <= a1 < 60 and a2 < a1 - 12 and not reach:   # a forearm folding back in would bury the hand in the body
             a2 = a1 - 4
@@ -430,7 +430,12 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
         L = math.hypot(*inward) or 1.0
         return (S[0] + inward[0] / L * ar_ * 0.9, S[1] + inward[1] / L * ar_ * 0.9)
     arms = {sd: _strokes([([tuck(sd), J[sd + "_sh"], J[sd + "_el"], J[sd + "_hand"]], ar_)]) for sd in ("b", "f")}
-    legs = {sd: _strokes([([J[sd + "_hp"], J[sd + "_kn"], J[sd + "_an"]], lr_)]) for sd in ("b", "f")}
+    # each leg starts from a point tucked up inside the hips, so a leg swung out or lifted grows out of the body
+    # in one smooth curve instead of leaving a step at the hip corner
+    def tuck_leg(sd):
+        H_ = J[sd + "_hp"]
+        return (H_[0] + (sh[0] - hp[0]) / TL * lr_ * 1.3 / u * 1.0, H_[1] + (sh[1] - hp[1]) / TL * lr_ * 1.3 / u * 1.0)
+    legs = {sd: _strokes([([tuck_leg(sd), J[sd + "_hp"], J[sd + "_kn"], J[sd + "_an"]], lr_)]) for sd in ("b", "f")}
     for sd in ("b", "f"):                            # a short rounded foot, a little flattened, pointing out
         an, toe = J[sd + "_an"], J[sd + "_toe"]
         legs[sd] = P._clip(norm(legs[sd]) + norm(_strokes([([an, _toward(an, toe, 0.7)], lr_ * 1.02)])), [], "or")
@@ -442,11 +447,12 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
     def close(rs, g):
         m = P._clip(rs, [], "or")
         return P._offset(P._offset(m, g), -g) or m
-    pieces = close(parts["torso"] + parts["neck"] + parts["head"], 3.0 * u)
+    # only a small rounding at the neck: the shoulders stay low and square and the head sits clearly on top
+    pieces = close(parts["torso"] + parts["neck"] + parts["head"], 1.2 * u)
     for nm in ("arm_b", "arm_f"):
         pieces += close(parts["torso"] + parts[nm], 1.4 * u)
     for nm in ("leg_b", "leg_f"):                   # each leg on its own, so the gap between the legs stays open
-        pieces += close(parts["torso"] + parts[nm], 2.2 * u)
+        pieces += close(parts["torso"] + parts[nm], 3.2 * u)
     sil = P._clip(pieces, [], "or")
     outer = [r for r in sil if P._signed_area(r) > 0]
     holes = [r for r in sil if P._signed_area(r) <= 0 and abs(P._signed_area(r)) > 120 * u * u]
@@ -492,11 +498,11 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
                 nx, ny = -nx, -ny
             pts += [(a[0] + nx * ar_, a[1] + ny * ar_), (b[0] + nx * ar_, b[1] + ny * ar_)]
         # start at the armpit, a little way down the upper arm
-        st = _toward(pts[0], pts[1], min(0.9, 2.2 * ar_ / max(1e-6, math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]))))
+        st = _toward(pts[0], pts[1], min(0.9, 1.6 * ar_ / max(1e-6, math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]))))
         d1 = math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0])
         d2 = math.atan2(pts[3][1] - pts[2][1], pts[3][0] - pts[2][0])
         bend_ = abs((d2 - d1 + math.pi) % math.tau - math.pi)
-        path = [st, pts[1], pts[2], pts[3]] if bend_ < math.radians(15) else [st, pts[1]]
+        path = [st, _toward(pts[1], pts[2], 0.5), pts[3]]       # down the inside of the arm, round the elbow, to the hand
         # one unbroken line: from the armpit down to the first place it meets the outline
         pieces_ = _open_clip([path], P._offset(sil, -0.3 * u) or [])
         pieces_ = [ln for ln in pieces_ if len(ln) >= 2]
@@ -505,7 +511,7 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
         first = min(pieces_, key=lambda ln: min(math.hypot(q[0] - st[0], q[1] - st[1]) for q in (ln[0], ln[-1])))
         if math.hypot(first[-1][0] - st[0], first[-1][1] - st[1]) < math.hypot(first[0][0] - st[0], first[0][1] - st[1]):
             first = first[::-1]
-        if min(math.hypot(first[0][0] - st[0], first[0][1] - st[1]), 99 * u) > 2 * u:
+        if math.hypot(first[0][0] - st[0], first[0][1] - st[1]) > 8 * u:
             return
         if sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(first, first[1:])) > 5.0 * u:
             doc.add("Figures", Shape(polygon(first, closed=False), stroke=k.ink,
@@ -513,14 +519,14 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
     if own and hanging("b", "f"):
         inner_line("b", P._clip(trunk + parts["leg_b"] + parts["leg_f"], [], "or"))
     elif own:
-        edges(parts["arm_b"], P._clip(trunk + parts["leg_b"] + parts["leg_f"], [], "or"), J["b_sh"], ar_ * 2.3)
+        edges(parts["arm_b"], P._clip(trunk + parts["leg_b"] + parts["leg_f"], [], "or"), J["b_sh"], ar_ * 3.0)
     else:                                            # the body (and head) in front of it: draw their edge over the arm
         edges(P._clip(trunk, [], "or"), parts["arm_b"], J["b_sh"], ar_ * 2.3, deep=False)
     hf = hanging("f", "b")
     if hf:
         inner_line("f", P._clip(trunk + parts["leg_b"] + parts["leg_f"], [], "or"))
     else:
-        edges(parts["arm_f"], P._clip(trunk + parts["leg_b"] + parts["leg_f"] + parts["arm_b"], [], "or"), J["f_sh"], ar_ * 2.3)
+        edges(parts["arm_f"], P._clip(trunk + parts["leg_b"] + parts["leg_f"] + parts["arm_b"], [], "or"), J["f_sh"], ar_ * 3.0)
     edges(parts["leg_f"], P._clip(parts["leg_b"], [], "or"), J["f_hp"], lr_ * 2.2)
     # the head's outline runs on a little way past where it meets the shoulders, as two short curved strokes
     # into the body - the hand-drawn poster look, a head set on the shoulders rather than grown out of them
@@ -616,11 +622,9 @@ def dance(rng, W, H, pal=None):
     _ground(doc, k, gy, W)
     n = rng.randint(3, 4)
     figs = []
-    poses = ["pop_bounce", "pop_shimmy", "pop_kick", "shrug", "pop_jump", "bow_dance", "goal", "tilt_up", "dance", "crouch"]
+    poses = ["pop_bounce", "pop_shimmy", "pop_kick", "shrug", "pop_jump", "bow_dance", "goal", "dance", "crouch"]
     rng.shuffle(poses)
-    for i in range(n):
-        x = W * (0.12 + 0.76 * (i + 0.5) / n)
-        figs.append(_fig(doc, k, rng, x, gy, poses[i], 1 if i % 2 == 0 else -1, col=k.fig[i % len(k.fig)], scale=min(1.0, W * 0.76 / n / (k.u * 66))))
+    figs = _row(doc, k, rng, gy, [(poses[i], 1 if i % 2 == 0 else -1) for i in range(n)], 1.0, gap=rng.uniform(7, 10))
     _marks(doc, k, rng, figs, density=0.55)
     _finish(doc, k, rng)
     return doc, _info("dance", k.cols, k.bg)
@@ -672,12 +676,10 @@ def line_up(rng, W, H, pal=None):
     doc, k = _new(rng, W, H)
     gy = H * 0.94
     _ground(doc, k, gy, W)
-    n = rng.randint(4, 5)
+    n = rng.randint(3, 4)
     figs = []
-    for i in range(n):
-        x = W * (0.08 + 0.84 * (i + 0.5) / n)
-        figs.append(_fig(doc, k, rng, x, gy, rng.choice(["pop_bounce", "pop_lift", "pop_bounce", "celebrate"]), 1 if i % 2 else -1,
-                         col=k.fig[i % len(k.fig)], scale=min(0.85, W * 0.84 / n / (k.u * 62)), alts=["pop_lift", "celebrate", "pop_bounce"]))
+    figs = _row(doc, k, rng, gy, [(rng.choice(["pop_bounce", "pop_lift", "goal", "celebrate", "shrug"]), 1 if i % 2 else -1)
+                                  for i in range(n)], 0.85, gap=rng.uniform(7, 10))
     _marks(doc, k, rng, figs, density=0.4)
     _finish(doc, k, rng)
     return doc, _info("line_up", k.cols, k.bg)
@@ -928,28 +930,115 @@ def _frame_doodle(doc, col):
     doc.add("Front", Shape(rect(m, m, W - 2 * m, H - 2 * m), stroke=col, width=m * 0.9))
 
 
+def _row(doc, k, rng, gy, specs, sc, gap=5.0):
+    """Stand figures side by side with one even gap between each pair (measured on their real outlines, arms
+    and all), like a composed frieze rather than figures dropped at equal steps; _fit centres the row after."""
+    import random as _r
+    U = k.u * sc
+    figs, prev, x = [], None, 0.0
+    for i, (pose, d) in enumerate(specs):
+        bld = _build(rng)
+        seed = rng.randrange(1 << 30)
+        x_ = x
+        for _ in range(80):
+            J = _joints(pose, x_, gy, U, d, None, bld, _r.Random(seed))
+            qs = _quick_sil(J, U, bld)
+            if prev is None or sum(P._signed_area(r) for r in P._clip(P._offset(qs, gap * U) or qs, prev, "and")) <= 0:
+                break
+            x_ += 1.5 * U
+        F = _fig(doc, k, _r.Random(seed), x_, gy, pose, d, col=k.fig[i % len(k.fig)], scale=sc, bld=bld)
+        figs.append(F)
+        prev, x = qs, x_ + 20 * U
+    return figs
+
+
 def crowd(rng, W, H, pal=None):
-    """An all-over picture packed with small figures in mixed moves, rows offset like bricks, some upside down."""
+    """An all-over crowd of small upright figures in mixed moves, fitted together like the poster crowds: every
+    gap about the same width, and the gaps filled with action marks."""
     doc, k = _new(rng, W, H)
-    rows = rng.choice([3, 3, 4])
-    sc = {3: 0.4, 4: 0.31}[rows]
-    rh = H / rows
-    cols = max(4, int(W / (rh * 0.62)))
-    poses = ["pop_bounce", "pop_shimmy", "pop_kick", "pop_step", "pop_jump", "leap", "dance", "stride", "hop", "wave"]
-    figs = []
-    for r in range(rows):
-        for c in range(cols + 1):
-            x = (c + (0.5 if r % 2 else 0.0) + rng.uniform(-0.12, 0.12)) * W / cols
-            gy = (r + 0.92) * rh
-            flip = rng.random() < 0.1
-            col = k.fig[(c * 2 + r) % len(k.fig)]          # neighbours never share a colour, so they never melt together
-            J = _fig(doc, k, rng, x, gy, rng.choice(poses), rng.choice((1, -1)), scale=sc, col=col,
-                     rot=(math.pi if flip else rng.uniform(-0.25, 0.25)), at=(x, gy - rh * 0.42))
-            figs.append(J)
-    _marks(doc, k, rng, figs, density=0.18)
+    poses = ["pop_bounce", "pop_shimmy", "pop_kick", "pop_step", "pop_jump", "leap", "dance", "stride", "hop", "wave",
+             "shrug", "goal", "bow_dance", "celebrate", "crouch"]
+    figs = _pack(doc, k, rng, W, H, rng.uniform(0.3, 0.36), poses, lambda: rng.uniform(-0.22, 0.22) if rng.random() > 0.08 else math.pi)
+    _marks(doc, k, rng, figs, density=0.35)
     if rng.random() < 0.3:
         _frame(doc, k, rng)
     return doc, _info("crowd", k.cols, k.bg)
+
+
+def _quick_sil(J, U, bld):
+    """A cheap stand-in for a figure's silhouette (fat strokes, no rounding), for fitting figures together."""
+    hd, sh, hp = J["head"], J["shoulder"], J["hip"]
+    lines_ = [([hd], HEAD_R * U * bld["hs"]), ([sh, hp], 12.0 * U * bld["bw"])]
+    for sd in ("b", "f"):
+        lines_.append(([J[sd + "_sh"], J[sd + "_el"], J[sd + "_hand"]], AR * U * bld["lt"]))
+        lines_.append(([J[sd + "_hp"], J[sd + "_kn"], J[sd + "_an"], J[sd + "_toe"]], LR * U * bld["lt"]))
+    rs = [r if P._signed_area(r) > 0 else r[::-1] for r in _strokes(lines_, arc=1.0)]
+    return P._clip(rs, [], "or")
+
+
+def _turn(J, rot, at):
+    c0 = _toward(J["shoulder"], J["hip"], 0.5)
+    tx, ty = at
+    ca, sa = math.cos(rot), math.sin(rot)
+    out = dict(J)
+    for key, v in J.items():
+        if not key.startswith("_"):
+            dx, dy = v[0] - c0[0], v[1] - c0[1]
+            out[key] = (tx + dx * ca - dy * sa, ty + dx * sa + dy * ca)
+    return out
+
+
+def _pack(doc, k, rng, W, H, sc, poses, rot_fn, gap=5.5):
+    """Fit figures together over the whole canvas with an even gap between them, the way the all-over posters
+    are composed: walk a fine grid, and at each free spot try a few moves and turns until one fits snugly;
+    then a second pass drops smaller figures into the holes left. Figures may run off the edges."""
+    import random as _r
+    U0 = k.u * sc
+    gp = gap * U0
+    placed = []                                       # (bbox, padded quick silhouette)
+    figs = []
+    def fits(qs):
+        pad = P._offset(qs, gp) or qs
+        bb = _bbox(pad)
+        near = [r for b, rs in placed if _hit(bb, b) for r in rs]
+        if near and sum(P._signed_area(r) for r in P._clip(pad, near, "and")) > (gp * gp * 0.2):
+            return None
+        return (_bbox(qs), qs)
+    def attempt(x, y, s_, tries):
+        for _ in range(tries):
+            pose = rng.choice(poses)
+            d = rng.choice((1, -1))
+            bld = _build(rng)
+            seed = rng.randrange(1 << 30)
+            U = U0 * s_
+            J = _joints(pose, x, y, U, d, None, bld, _r.Random(seed))
+            rot = rot_fn()
+            J = _turn(J, rot, (x, y))
+            qs = _quick_sil(J, U, bld)
+            got = fits(qs)
+            if got:
+                # a colour none of its close neighbours has, so touching figures never melt together
+                bb = _bbox(P._offset(qs, gp * 2.5) or qs)
+                used = {F_["_col"] for (b_, _), F_ in zip(placed, figs) if _hit(bb, b_)}
+                free = [c for c in k.fig if c not in used] or k.fig
+                col = rng.choice(free)
+                placed.append(got)
+                F = _fig(doc, k, _r.Random(seed), x, y, pose, d, col=col,
+                         scale=sc * s_, rot=rot, at=(x, y), bld=bld)
+                F["_col"] = col
+                figs.append(F)
+                return True
+        return False
+    step = U0 * 22
+    ny, nx = int(H / step) + 2, int(W / step) + 2
+    order = [(i, j) for j in range(ny) for i in range(nx)]
+    for i, j in order:
+        x = (i + (0.5 if j % 2 else 0.0)) * step + rng.uniform(-0.2, 0.2) * step
+        y = j * step + rng.uniform(-0.2, 0.2) * step
+        attempt(x, y, rng.uniform(0.92, 1.08), 4)
+    for _ in range(110):                              # fill the holes with smaller figures
+        attempt(rng.uniform(0, W), rng.uniform(0, H), rng.uniform(0.6, 0.85), 2)
+    return figs
 
 
 _MOVES = ["pop_bounce", "pop_shimmy", "pop_kick", "pop_step", "pop_jump", "leap", "dance", "stride", "hop", "shrug", "bow_dance",
@@ -957,32 +1046,11 @@ _MOVES = ["pop_bounce", "pop_shimmy", "pop_kick", "pop_step", "pop_jump", "leap"
 
 
 def tumble(rng, W, H, pal=None):
-    """A packed all-over picture of bigger figures tumbling at every angle, cartwheeling and upside down,
-    with short action strokes in the gaps between them."""
+    """A packed all-over picture of bigger figures tumbling at every angle, fitted together with even gaps and
+    short action strokes in the gaps between them."""
     doc, k = _new(rng, W, H)
-    sc = rng.uniform(0.38, 0.46)
-    cell = k.u * 100 * sc * 0.95
-    nx, ny = int(W / cell) + 1, int(H / cell) + 1
-    figs, taken = [], []
-    lay = [i for i, (nm, _) in enumerate(doc.layers) if nm == "Figures"][0]
-    for j in range(ny):
-        for i in range(nx):
-            for _try in range(5):                     # turn it until it only just touches its neighbours
-                x = (i + 0.5 + rng.uniform(-0.15, 0.15)) * W / nx
-                y = (j + 0.5 + rng.uniform(-0.15, 0.15)) * H / ny
-                n0 = len(doc.layers[lay][1])
-                J = _fig(doc, k, rng, x, y + cell * 0.5, rng.choice(_MOVES), rng.choice((1, -1)), scale=sc,
-                         col=k.fig[(i * 2 + j * 3) % len(k.fig)], rot=rng.uniform(-math.pi, math.pi), at=(x, y))
-                own = sum(abs(P._signed_area(r)) for r in J["_sil"] if P._signed_area(r) > 0)
-                bx = _bbox(J["_sil"])
-                near = [r for F in figs if _hit(bx, F["_bb"]) for r in F["_sil"]]   # only neighbours can overlap
-                ov = sum(P._signed_area(r) for r in P._clip(J["_sil"], near, "and")) if near else 0.0
-                if ov < own * 0.04:
-                    J["_bb"] = bx
-                    figs.append(J)
-                    break
-                del doc.layers[lay][1][n0:]
-    _marks(doc, k, rng, figs, density=0.25)
+    figs = _pack(doc, k, rng, W, H, rng.uniform(0.4, 0.48), _MOVES, lambda: rng.uniform(-math.pi, math.pi))
+    _marks(doc, k, rng, figs, density=0.35)
     if rng.random() < 0.25:
         _frame(doc, k, rng)
     return doc, _info("tumble", k.cols, k.bg)

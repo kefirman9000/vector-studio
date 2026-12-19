@@ -15,6 +15,14 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.130.0
+
+- **Pop graffiti figures, composed like the posters.**
+  - The all-over pictures (*tumble*, *crowd*) now fit figures together over the whole canvas with an even gap between neighbours. Smaller figures fill the holes, the gaps fill with action marks, and touching figures never share a colour.
+  - The dance and line-up rows space figures by their real outlines, arms and all, so every gap in a row is the same width.
+- **Bigger heads and square, low shoulders.** The head's outline runs a little way past where it meets the shoulders.
+- **Joints fixed.** Lifted or swung-out legs grow out of the hip in one smooth curve. Hanging arms stand clear of the hip, with a line from the armpit down.
+
 ## New in 1.129.1
 
 - **Pop graffiti figures, more like the posters.** The head's outline now runs a little way past where it meets the shoulders, the hand-drawn poster look.
