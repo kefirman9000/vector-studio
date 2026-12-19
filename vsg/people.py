@@ -33,6 +33,7 @@ ARCHETYPES = {
     "stocky":   dict(head=1.0, torso=1.0, arm=0.98, leg=0.95, build=1.22),
     "athletic": dict(head=0.97, torso=1.04, arm=1.03, leg=1.03, build=1.1),
     # the "corporate Memphis" look: tiny head, long limbs, big hands and feet (used for a whole scene, not mixed in)
+    "chunky":   dict(head=1.3, torso=0.92, arm=0.9, leg=0.84, build=1.6, hands=0.85, feet=0.7),   # pop graffiti figures
     "memphis":  dict(head=0.64, torso=1.04, arm=1.22, leg=1.28, build=1.16, hands=1.55, feet=1.65),   # tiny head, long limbs
 }
 BODY_TYPES = ["standard", "tall", "petite", "stocky", "athletic"]      # the ones mixed in a crowd
@@ -872,7 +873,7 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
     mode = L.get("outline", st.get("outline", "clean"))
     if mode in ("clean", "none", "ink"):
         out = _cel(out, d, u, ink, olw, part_ids, outline=mode == "clean", edge_of=edge_of, lw=lw, flat_ids=flat_ids,
-                   ink_lines=mode == "ink")
+                   ink_lines=mode == "ink", shade=not L.get("noshade"), edges=not L.get("noedges"))
     for s_ in out:
         doc.add(layer, s_)
     J["_anchors"] = dict(head_top=(hx, hy - R * 1.15), collar=J["neck"], seat=(hp[0], hp[1] + 2 * u),
@@ -913,12 +914,12 @@ def _inside_rings(pt, rings):
     return c
 
 
-def _cel(out, d, u, ink, olw, part_ids, outline=True, edge_of=None, lw=None, flat_ids=(), ink_lines=False):
+def _cel(out, d, u, ink, olw, part_ids, outline=True, edge_of=None, lw=None, flat_ids=(), ink_lines=False, shade=True, edges=True):
     """The clean look: parts lose their own outlines and are told apart by cel shading instead - a darker crescent on
     each part's shadow side (light from the front and above) and a soft shadow each part casts on the parts behind it.
     One outline goes round the whole figure; detail lines become darker tones of the fabric under them."""
     dark = lambda c: mix(c, "#1B1530", 0.11) if luminance(c) > 0.12 else mix(c, "#FFFFFF", 0.16)   # near-black: shade lighter
-    shade_on = not ink_lines
+    shade_on = shade and not ink_lines
     res = []
     below = []                                       # (rings, fill) of the parts drawn so far, bottom first
     props_after = []                                 # props drawn over the figure: the outline must not cross them
@@ -947,7 +948,7 @@ def _cel(out, d, u, ink, olw, part_ids, outline=True, edge_of=None, lw=None, fla
             crescent = [] if (not shade_on or id(s_) in flat_ids or area < 40 * u * u) else _clip(rings, [[(x + lx, y + ly) for x, y in r] for r in rings], "minus")
             if crescent:
                 res.append(Shape(_rings_path(crescent), fill=dark(s_.fill)))
-            if ink_lines or (edge_of and id(s_) in edge_of):   # a thin edge (toned; ink in the line-art look)
+            if edges and (ink_lines or (edge_of and id(s_) in edge_of)):   # a thin edge (toned; ink in the line-art look)
                 ew = (lw or olw * 0.8) * (1.0 if ink_lines else 0.85)
                 band = _clip(_offset(rings, ew / 2), _offset(rings, -ew / 2), "minus")
                 skip = [_circle_pts(cx, cy, r, 20) for cx, cy, r in (edge_of or {}).get(id(s_), [])]

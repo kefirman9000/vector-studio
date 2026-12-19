@@ -73,6 +73,8 @@ PICKS = [
     ("🎍", "Japan", "Japanese New Year & seasons"),
     ("🏳", "Flags", "Flags of the world"),
     ("🧑‍💼", "People", "People & concept scenes"),
+    ("🕺", "Pop figures", "Pop graffiti figures"),
+    ("🎨", "Face art", "Abstract face art"),
 ]
 NO_HOLIDAY = "No holiday"
 RANDOM_HOLIDAY = "🎲 Random holiday"

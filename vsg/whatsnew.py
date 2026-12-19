@@ -1,5 +1,7 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.126.0": [("Pop graffiti figures", k) for k in ("dance", "solo", "heart", "line_up", "duo")]
+               + [("Abstract face art", k) for k in ("cubist", "oneline", "collage", "kiss")],
     "1.125.0": [("People & concept scenes", k) for k in ("meeting", "travel", "security", "cloud", "review", "delivery", "spot")],
     "1.123.0": [("People & concept scenes", k) for k in ("learning", "calendar", "email", "finance")],
     "1.121.0": [("People & concept scenes", k) for k in ("dashboard", "shopping", "remote_work", "presentation", "teamwork",

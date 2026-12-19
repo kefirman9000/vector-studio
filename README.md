@@ -15,6 +15,11 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.126.0
+
+- **New category: Pop graffiti figures.** Chunky, faceless figures, each drawn as one rounded silhouette in a flat bright colour with a heavy black line and flashing action marks. It's the bold street-art doodle look of 1980s pop art. Five styles: a dancing crowd, one big figure, two figures holding a heart, a cheering line-up, and a high five. In video the figures bounce to a beat and the marks flash. The titles and keywords are generic (pop art, doodle, street art) and name no artist.
+- **New category: Abstract face art.** Modern wall-art portraits pieced together from a kit of self-drawn face parts: eyes (almond, lashes, round, sleepy, closed), brows, a brow-to-nose line, lips and profile lines. Four styles: a cubist split face (a profile on one side, a front-facing eye on the other), a minimal line face over soft shapes, a paper collage of slid strips, and two profiles meeting. Earthy boho palettes plus one dark palette. In video the shapes drift gently and the dots twinkle.
+
 ## New in 1.125.2
 
 - **People: skirts redone.** A standing or walking skirt now hangs from the hips, with a level hem at about knee height and two soft folds. When a knee comes up, the cloth tents over it and drops straight down. People doing big moves (leaps, jumps, dancing, running) wear trousers or shorts instead, as the popular illustration packs do. A dress becomes a top with matching trousers.

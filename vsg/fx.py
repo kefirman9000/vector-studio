@@ -1193,3 +1193,13 @@ _SCENE_FX = [(bob, ["Decor"], dict(amp=0.01, period=3.4)), (twinkle, ["Sparkles"
 FX_CAT.setdefault("People & concept scenes", {}).update({st: _SCENE_FX for st in (
     "dashboard", "shopping", "remote_work", "presentation", "teamwork", "success", "support", "search", "coding", "social",
     "learning", "calendar", "email", "finance", "meeting", "travel", "security", "cloud", "review", "delivery", "spot")})
+
+
+# Pop graffiti figures: the figures bounce to a beat and the action marks flash; Abstract face art: the soft shapes
+# drift a little and the dots twinkle while the face stays still
+FX_CAT.setdefault("Pop graffiti figures", {}).update({st: [(bob, ["Figures"], dict(amp=0.012, period=1.2)),
+                                                            (twinkle, ["Marks"], dict(share=0.7, amount=0.8, period=1.2))]
+                                                       for st in ("dance", "solo", "heart", "line_up", "duo")})
+FX_CAT.setdefault("Abstract face art", {}).update({st: [(bob, ["Shapes"], dict(amp=0.008, period=5.0)),
+                                                         (twinkle, ["Decor"], dict(share=0.6, amount=0.5, period=3.0))]
+                                                    for st in ("cubist", "oneline", "collage", "kiss")})
