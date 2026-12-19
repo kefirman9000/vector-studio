@@ -18,6 +18,8 @@ STYLES = {
     "line_up": "A row of cheering figures",
     "duo": "Two figures high five",
     "crowd": "All-over crowd of busy figures",
+    "chain": "Friends holding hands in a chain",
+    "carry": "One friend carrying another on the shoulders",
     "tumble": "Figures tumbling at every angle",
     "lines": "Black line figures over colour blobs",
 }
@@ -38,6 +40,8 @@ SUBJECTS = {
     "heart": ("Pop Art Doodle People Holding A Big Heart", ["love", "heart", "couple", "valentine", "friendship"]),
     "line_up": ("Pop Art Doodle People Cheering In A Row", ["crowd", "cheering", "community", "unity", "teamwork"]),
     "duo": ("Pop Art Doodle People Giving A High Five", ["high five", "friends", "teamwork", "success", "together"]),
+    "chain": ("Pop Art Doodle People Holding Hands In A Row", ["holding hands", "unity", "friendship", "community", "together"]),
+    "carry": ("Pop Art Doodle Person Carrying A Friend On Shoulders", ["friendship", "support", "fun", "celebration", "together"]),
     "crowd": ("Pop Art Doodle Crowd Of Busy Dancing People All Over", ["crowd", "busy", "party", "community", "dancing people"]),
     "tumble": ("Pop Art Doodle People Tumbling And Dancing All Over", ["tumbling", "dancing people", "chaos", "fun", "energy"]),
     "lines": ("Line Art Doodle People Dancing Over Colour Shapes", ["line art", "dancing people", "abstract", "party", "joy"]),
@@ -64,10 +68,17 @@ class _Kit:
         elif r < 0.8:                                   # a bold colour ground with figures in the other colours
             self.bg = self.cols[0]
             self.fig = [c for c in self.cols[1:] if abs(luminance(c) - luminance(self.bg)) > 0.08] or ["#FFFFFF"]
-        else:                                           # white figures on a colour ground
+        elif r < 0.9:                                   # white figures on a colour ground
             self.bg = self.cols[0]
             self.fig = ["#FFFFFF"]
-        self.ink = "#111111"
+        else:                                           # black figures on a bright ground, the marks in a colour
+            bright = [c for c in self.cols if luminance(c) > 0.45] or [self.cols[0]]
+            self.bg = bright[0]
+            self.fig = ["#111111"]
+            others = [c for c in self.cols if c != self.bg and abs(luminance(c) - luminance(self.bg)) > 0.15]
+            self.mark = others[0] if others else "#111111"
+            self.ink = self.bg                         # each black figure is cut out of the ground by its outline
+        self.ink = self.bg if self.fig == ["#111111"] else "#111111"   # black figures: cut out by a ground-coloured line
         self.u = H * 0.7 / 100
 
     def look(self, rng, col=None):
@@ -129,8 +140,10 @@ def _marks(doc, k, rng, figs, density=0.6):
         pr = P._offset(rs, 2.2 * uu) or rs
         pad_sil.append((_bbox(pr), pr))
     doc.__dict__["_avoid_boxes"] = [sh.bbox() for name, shapes in doc.layers if name == "Front" for sh in shapes]
-    col = k.ink if luminance(k.bg) > 0.3 else "#FFFFFF"
+    col = getattr(k, "mark", None) or (k.ink if luminance(k.bg) > 0.3 else "#FFFFFF")
+    mcol = col
     for J in figs:
+        dens = density * (0.45 + 0.9 * J.get("_energy", 0.6))     # busier round lively moves, quiet round calm ones
         u = J["_u"]
         hip_y = J["hip"][1]
         for ring in J.get("_sil", []):
@@ -155,7 +168,7 @@ def _marks(doc, k, rng, figs, density=0.6):
                 if skip:
                     skip = False
                     continue
-                p_here = density * (0.45 if py_ > hip_y + 8 * u else 1.0)
+                p_here = dens * (0.45 if py_ > hip_y + 8 * u else 1.0)
                 if rng.random() > p_here:
                     continue
                 nx, ny = -ty, tx
@@ -189,7 +202,7 @@ def _marks(doc, k, rng, figs, density=0.6):
         ends += [(J[sd + "_an"], J[sd + "_kn"]) for sd in ("f", "b") if J[sd + "_an"][1] < J["_anchors"]["ground"][1] - 6 * u]
         ends.append((J["head"], J["hip"]))
         for end, base in ends:
-            if rng.random() > density * 0.6:
+            if rng.random() > dens * 0.6:
                 continue
             dx, dy = end[0] - base[0], end[1] - base[1]
             L_ = math.hypot(dx, dy) or 1.0
@@ -208,6 +221,48 @@ def _marks(doc, k, rng, figs, density=0.6):
                 doc._mark_pts += [q for a_ in arcs for q in a_]
                 for a_ in arcs:
                     doc.add("Marks", Shape(smooth_open(a_), stroke=col, width=1.7 * u, cap="round"))
+
+        # radiating lines: a fan of short straight rays off the head (and sometimes a raised hand) of a lively figure
+        if J.get("_energy", 0.6) >= 0.75 and rng.random() < dens * 0.9:
+            for cen, rad in [(J["head"], J.get("_hr", 9 * u))] + [(J[sd + "_hand"], 5 * u) for sd in ("f", "b")
+                                                               if J[sd + "_hand"][1] < J["head"][1] and rng.random() < 0.4]:
+                up = math.atan2(cen[1] - J["hip"][1], cen[0] - J["hip"][0])
+                n_r = rng.choice([5, 7])
+                rays = []
+                for i_ in range(n_r):
+                    a_ = up + (i_ - (n_r - 1) / 2) * 0.34
+                    r0, r1 = rad + 4.5 * u, rad + 4.5 * u + rng.uniform(4.5, 6.5) * u
+                    rays.append([(cen[0] + math.cos(a_) * r0, cen[1] + math.sin(a_) * r0), (cen[0] + math.cos(a_) * r1, cen[1] + math.sin(a_) * r1)])
+                good = [r_ for r_ in rays if _clear(doc, _samples(r_), pad_sil, u)]
+                if len(good) >= n_r - 1:
+                    for r_ in good:
+                        doc._mark_pts += _samples(r_)
+                        doc.add("Marks", Shape(polygon(r_, closed=False), stroke=mcol, width=1.7 * u, cap="round"))
+        # a small spark (a little four-point star) by a hand or foot now and then
+        if J.get("_energy", 0.6) >= 0.8 and rng.random() < dens * 0.5:
+            sd = rng.choice(("f", "b"))
+            end, base = rng.choice([(J[sd + "_hand"], J[sd + "_el"]), (J[sd + "_toe"], J[sd + "_an"])])
+            dx, dy = end[0] - base[0], end[1] - base[1]
+            L_ = math.hypot(dx, dy) or 1.0
+            c_ = (end[0] + dx / L_ * 11 * u, end[1] + dy / L_ * 11 * u)
+            arms_ = [[(c_[0] + math.cos(a_) * 1.2 * u, c_[1] + math.sin(a_) * 1.2 * u), (c_[0] + math.cos(a_) * 4.2 * u, c_[1] + math.sin(a_) * 4.2 * u)]
+                     for a_ in [math.pi / 4 * i_ for i_ in range(0, 8, 2)]]
+            if _clear(doc, [q for a_ in arms_ for q in _samples(a_)], pad_sil, u):
+                doc._mark_pts += [q for a_ in arms_ for q in _samples(a_)]
+                for a_ in arms_:
+                    doc.add("Marks", Shape(polygon(a_, closed=False), stroke=mcol, width=1.7 * u, cap="round"))
+        # a long curved whoosh trailing behind a figure in the air or diving
+        if J.get("_energy", 0.6) >= 0.95 and rng.random() < 0.6:
+            hip, head = J["hip"], J["head"]
+            back = (hip[0] - (head[0] - hip[0]) * 0.2, hip[1] - (head[1] - hip[1]) * 0.2)
+            side_ = -1 if (J["f_hand"][0] - hip[0]) > 0 else 1
+            for m in range(2):
+                pts_ = [(back[0] + side_ * (18 + 7 * t_ + m * 3) * u, back[1] + (-10 + 22 * t_) * u + m * 4 * u - 6 * u * math.sin(t_ * math.pi))
+                        for t_ in [j_ / 8 for j_ in range(9)]]
+                if _clear(doc, pts_, pad_sil, u):
+                    doc._mark_pts += pts_
+                    doc.add("Marks", Shape(smooth_open(pts_), stroke=mcol, width=1.7 * u, cap="round"))
+
 
 def _strokes(lines, arc=0.25):
     """Fat round-ended strokes along polylines (pyclipper offset of open paths): smooth limbs with round joints."""
@@ -286,6 +341,11 @@ FIG_POSES = {
     # draped down onto the friend's far shoulder (the near arm), the other arm free
     "hug_arm":    dict(arms=((40, 75), (104, 76)), legs=((22, -6), (14, 8)), lean=3),
     "lift_lean":  dict(arms=((125, 160), (120, 170)), legs=((36, -10), (26, 12)), lean=0),
+    # bigger moves: arched back with both arms flung overhead, a high kick, a near-horizontal dive, a one-arm freeze
+    "arch":       dict(arms=((135, 168), (135, 172)), legs=((18, -10), (30, 20)), lean=-9),
+    "high_kick":  dict(arms=((120, 160), (80, 45)), legs=((6, 0), (98, 88)), lean=-6, side=True),
+    "straddle":   dict(arms=((135, 168), (135, 168)), legs=((80, 5), (80, 5))),
+    "hold_up":    dict(arms=((150, 170), (150, 170)), legs=((24, -6), (24, -6))),
     "point":      dict(arms=((20, 5), (95, 100)), legs=((8, 0), (20, -5))),
     # the poster crowd: arms straight out from the shoulders with the forearms dropped or raised, knees bowed
     "shrug":      dict(arms=((92, 12), (92, 12)), legs=((30, -8), (30, -8))),
@@ -295,11 +355,35 @@ FIG_POSES = {
 }
 
 
+# how much energy each move has: it sets how many action marks gather round the figure
+ENERGY = {"stand": 0.25, "hug_lean": 0.35, "hug_arm": 0.35, "wave": 0.5, "point": 0.45, "arms_out": 0.5, "stride": 0.55,
+          "pop_step": 0.6, "lean_in": 0.55, "lift_lean": 0.7, "celebrate": 0.8, "pop_lift": 0.7, "goal": 0.75,
+          "shrug": 0.6, "squat": 0.6, "crouch": 0.7, "pop_bounce": 0.8, "pop_shimmy": 0.85, "bow_dance": 0.85,
+          "dance": 0.85, "lunge": 0.85, "run": 0.9, "hop": 0.9, "pop_kick": 0.95, "pop_jump": 1.0, "leap": 1.0,
+          "high_kick": 1.0, "arch": 1.0, "cartwheel": 1.0, "handstand": 0.9}
+
+
+def blend_pose(a, b, t):
+    """A pose part-way between two poses (t from 0 to 1): for in-between crowds and animation."""
+    pa, pb = FIG_POSES[a], FIG_POSES[b]
+    mix_ = lambda x, y: tuple(tuple(p * (1 - t) + q * t for p, q in zip(u_, v_)) for u_, v_ in zip(x, y))
+    out = dict(arms=mix_(pa["arms"], pb["arms"]), legs=mix_(pa["legs"], pb["legs"]),
+               lean=pa.get("lean", 0) * (1 - t) + pb.get("lean", 0) * t, air=pa.get("air", 0) * (1 - t) + pb.get("air", 0) * t)
+    if pa.get("side") or pb.get("side"):
+        out["side"] = True
+    return out
+
+
+def _pose(pose):
+    return pose if isinstance(pose, dict) else (FIG_POSES.get(pose) or FIG_POSES["stand"])
+
+
 def _build(rng):
     """Each figure gets its own build, the way a hand-drawn crowd never repeats one body: wide or narrow, long
     or short in the body, a bigger or smaller head, thick or thin limbs, sometimes a round seat or a belly."""
-    return dict(bw=rng.uniform(0.85, 1.2), bl=rng.uniform(0.85, 1.12), hs=rng.uniform(0.85, 1.12),
-                lt=rng.uniform(0.85, 1.15), ll=rng.uniform(0.9, 1.12),
+    # a narrow range, so the figures read as one consistent visual alphabet with only a little variety
+    return dict(bw=rng.uniform(0.93, 1.1), bl=rng.uniform(0.93, 1.06), hs=rng.uniform(0.96, 1.1),
+                lt=rng.uniform(0.95, 1.06), ll=rng.uniform(0.95, 1.06),
                 butt=0, belly=0, jit=rng.uniform(4, 12))
 
 UPPER, FORE, THIGH, SHIN = 15.5, 14.5, 17.0, 16.5      # limb lengths, in figure units (a standing figure is ~100)
@@ -309,7 +393,7 @@ HEAD_R = 10.6
 
 def _joints(pose, x, gy, U, d, reach=None, bld=None, rng=None):
     """Joint positions for a pose. d = 1 faces right, -1 left. reach: {"f"/"b": target point} for hands."""
-    sp = FIG_POSES.get(pose) or FIG_POSES["stand"]
+    sp = _pose(pose)
     b_ = bld or dict(bw=1, bl=1, hs=1, lt=1, ll=1, jit=0)
     jit = (lambda a: a + rng.uniform(-1, 1) * b_["jit"]) if rng else (lambda a: a)
     TL = 27.0 * b_["bl"]
@@ -411,7 +495,7 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
     col = col or rng.choice(k.fig)
     U = k.u * scale
     bld = dict(bld or _build(rng))
-    if not FIG_POSES.get(pose, {}).get("side"):        # a round seat or belly only shows on a figure seen side-on
+    if not _pose(pose).get("side"):        # a round seat or belly only shows on a figure seen side-on
         bld["butt"] = bld["belly"] = 0
     J = _joints(pose, x, gy, U, d, reach, bld, rng)
     if rot or at:                                    # turn the whole figure (someone held up, or tumbling)
@@ -597,6 +681,7 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
     arms_all = P._clip(parts["arm_b"] + parts["arm_f"], [], "or")
     edges(parts["head"], arms_all, (hd[0], hd[1] + hr * 3), 0.1 * u, deep=False)
     J["_anchors"] = dict(head_top=(hd[0], hd[1] - hr), ground=(x, gy))
+    J["_energy"] = ENERGY.get(pose, 0.7) if isinstance(pose, str) else 0.8
     J["_hr"] = hr
     J["_sil"] = sil
     return J
@@ -738,7 +823,7 @@ def heart(rng, W, H, pal=None):
     hy = gy - 84 * u - hr * 0.35                      # low enough that the reaching hands really touch it
     off = hr * 0.8 + 25 * u
     pair = _build(rng)                                # a matched pair, so the heart sits level between them
-    doc.add("Figures", Shape(_heart_path(hx, hy, hr), fill=hc[0] if hc[0] not in k.fig[:2] else hc[-1], stroke=k.ink,
+    doc.add("Figures", Shape(_heart_path(hx, hy, hr), fill=hc[0] if hc[0] not in k.fig[:2] else hc[-1], stroke="#111111",
                              width=k.u * 2.4, join="round"))
     a = _fig(doc, k, rng, hx - off, gy, "lift_lean", 1, col=k.fig[0], bld=pair,
              reach={"f": (hx - hr * 0.78, hy + hr * 0.35)})
@@ -750,7 +835,7 @@ def heart(rng, W, H, pal=None):
         r0, r1 = hr * 1.3, hr * 1.55
         doc.add("Marks", Shape(polygon([(hx + math.cos(ang) * r0, hy + math.sin(ang) * r0 * 0.95),
                                         (hx + math.cos(ang) * r1, hy + math.sin(ang) * r1 * 0.95)], closed=False),
-                               stroke=k.ink if luminance(k.bg) > 0.3 else "#FFFFFF", width=k.u * 1.6, cap="round"))
+                               stroke=(getattr(k, "mark", None) or ("#111111" if luminance(k.bg) > 0.3 else "#FFFFFF")), width=k.u * 1.6, cap="round"))
     _finish(doc, k, rng)
     return doc, _info("heart", k.cols, k.bg)
 
@@ -783,7 +868,7 @@ def duo(rng, W, H, pal=None):
         ang = -math.pi / 2 + (i - 3) * 0.42
         r0, r1 = 7 * k.u, 13 * k.u
         doc.add("Marks", Shape(polygon([(mx + math.cos(ang) * r0, my + math.sin(ang) * r0), (mx + math.cos(ang) * r1, my + math.sin(ang) * r1)],
-                                       closed=False), stroke=k.ink if luminance(k.bg) > 0.3 else "#FFFFFF", width=k.u * 1.6, cap="round"))
+                                       closed=False), stroke=(getattr(k, "mark", None) or ("#111111" if luminance(k.bg) > 0.3 else "#FFFFFF")), width=k.u * 1.6, cap="round"))
     _finish(doc, k, rng)
     return doc, _info("duo", k.cols, k.bg)
 
@@ -821,7 +906,7 @@ def hug(rng, W, H, pal=None):
     b = _fig(doc, k, rng, cx + sp, gy, "hug_arm", -1, col=k.fig[1 % len(k.fig)], scale=sc, bld=pair)
     a = _fig(doc, k, rng, cx - sp, gy, "hug_arm", 1, col=k.fig[0], scale=sc, bld=pair)
     hx, hy = cx, gy - 98 * u
-    doc.add("Front", Shape(_heart_path(hx, hy, 7 * u), fill=[c for c in k.cols if c != k.bg][-1], stroke=k.ink, width=2.0 * u, join="round"))
+    doc.add("Front", Shape(_heart_path(hx, hy, 7 * u), fill=[c for c in k.cols if c != k.bg][-1], stroke="#111111", width=2.0 * u, join="round"))
     _marks(doc, k, rng, [a, b], density=0.5)
     _finish(doc, k, rng)
     return doc, _info("hug", k.cols, k.bg)
@@ -1090,6 +1175,10 @@ def _pack(doc, k, rng, W, H, sc, poses, rot_fn, gap=5.5):
     def attempt(x, y, s_, tries):
         for _ in range(tries):
             pose = rng.choice(poses)
+            if rng.random() < 0.35:                    # an in-between of two moves, so no two crowds repeat
+                other = rng.choice(poses)
+                if other in FIG_POSES and pose in FIG_POSES:
+                    pose = blend_pose(pose, other, rng.uniform(0.3, 0.7))
             d = rng.choice((1, -1))
             bld = _build(rng)
             seed = rng.randrange(1 << 30)
@@ -1125,7 +1214,7 @@ def _pack(doc, k, rng, W, H, sc, poses, rot_fn, gap=5.5):
 
 
 _MOVES = ["pop_bounce", "pop_shimmy", "pop_kick", "pop_step", "pop_jump", "leap", "dance", "stride", "hop", "shrug", "bow_dance",
-          "goal", "crouch", "lunge", "run", "cartwheel"]
+          "goal", "crouch", "lunge", "run", "cartwheel", "arch", "high_kick"]
 
 
 def tumble(rng, W, H, pal=None):
@@ -1145,6 +1234,7 @@ def lines(rng, W, H, pal=None):
     doc, k = _new(rng, W, H)
     bright = [c for c in k.cols if luminance(c) > 0.45] or ["#FFD23F"]
     k.bg = rng.choice(bright)
+    k.ink, k.mark = "#111111", None
     doc.layers[0] = ("Background", [Shape(rect(0, 0, W, H), fill=k.bg)])
     others = [c for c in k.cols if c != k.bg and abs(luminance(c) - luminance(k.bg)) > 0.12] or ["#1D70B8", "#E63946"]
     n = rng.choice([3, 4, 5])
@@ -1165,4 +1255,57 @@ def lines(rng, W, H, pal=None):
     return doc, _info("lines", k.cols, k.bg)
 
 
-GENERATORS = {"tumble": tumble, "lines": lines, "crowd": crowd, "stack": stack, "doodle": doodle, "tower": tower, "hug": hug, "dance": dance, "solo": solo, "heart": heart, "line_up": line_up, "duo": duo}
+def chain(rng, W, H, pal=None):
+    """A row of friends holding hands in a chain, the ones at the ends throwing their free arm up."""
+    doc, k = _new(rng, W, H)
+    gy = H * 0.9
+    n = rng.choice([3, 4, 5])
+    sc = min(0.9, W * 0.82 / n / (k.u * 50))
+    U = k.u * sc
+    step = 47 * U
+    x0 = W / 2 - step * (n - 1) / 2
+    probe = _joints("lean_in", 0, gy, U, 1)
+    hy = probe["shoulder"][1] + 14 * U                    # hands meet a little below the shoulders
+    figs = []
+    for i in range(n):
+        x = x0 + i * step
+        reach = {}
+        d = 1 if i % 2 == 0 else -1
+        left, right = (x - step / 2, hy), (x + step / 2, hy)
+        # "f" is the arm on the side the figure faces
+        if i > 0:
+            reach["f" if d == -1 else "b"] = left
+        if i < n - 1:
+            reach["f" if d == 1 else "b"] = right
+        pose = rng.choice(["lean_in", "pop_step", "pop_bounce"]) if 0 < i < n - 1 else "celebrate"
+        figs.append(_fig(doc, k, rng, x, gy, pose, d, col=k.fig[i % len(k.fig)], scale=sc, reach=reach))
+    _marks(doc, k, rng, figs, density=0.45)
+    _finish(doc, k, rng)
+    return doc, _info("chain", k.cols, k.bg)
+
+
+def carry(rng, W, H, pal=None):
+    """One friend carrying another on the shoulders, the one on top cheering with both arms up."""
+    doc, k = _new(rng, W, H)
+    gy = H * 0.95
+    sc = 0.78
+    U = k.u * sc
+    x = W / 2
+    pair = _build(rng)
+    pair["jit"] = 3
+    base = _joints("hold_up", x, gy, U, 1, None, pair)
+    # the top figure sits with its hips just above the lower one's shoulders, legs down either side of the head
+    top_probe = _joints("straddle", 0, 0, U, 1, None, pair)
+    head_top = base["head"][1] - HEAD_R * U * pair["hs"]
+    dy = (head_top - 4 * U) - top_probe["hip"][1]     # the seat sits just above the lower one's head
+    top_knees = [(x + top_probe[sd + "_kn"][0], top_probe[sd + "_kn"][1] + dy) for sd in ("b", "f")]
+    # the rider is drawn first, so the lower one's head and hands sit in front of the rider's legs
+    b = _fig(doc, k, rng, x, dy, "straddle", 1, col=k.fig[1 % len(k.fig)], scale=sc, bld=pair)
+    a = _fig(doc, k, rng, x, gy, "hold_up", 1, col=k.fig[0], scale=sc, bld=pair,
+             reach={"b": top_knees[0], "f": top_knees[1]})
+    _marks(doc, k, rng, [a, b], density=0.55)
+    _finish(doc, k, rng)
+    return doc, _info("carry", k.cols, k.bg)
+
+
+GENERATORS = {"chain": chain, "carry": carry, "tumble": tumble, "lines": lines, "crowd": crowd, "stack": stack, "doodle": doodle, "tower": tower, "hug": hug, "dance": dance, "solo": solo, "heart": heart, "line_up": line_up, "duo": duo}
