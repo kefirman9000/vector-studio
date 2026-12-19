@@ -279,6 +279,10 @@ FIG_POSES = {
     "cartwheel":  dict(arms=((135, 160), (135, 160)), legs=((55, 60), (55, 60)), air=8),
     "run":        dict(arms=((55, 15), (75, 135)), legs=((38, 75), (42, -12)), lean=12, air=4, side=True),
     "reach_up":   dict(arms=((165, 178), (40, 10)), legs=((10, 0), (25, -10)), lean=-6),
+    # two-figure scenes: knees bent and leaning in toward the other one, never standing stiff
+    "lean_in":    dict(arms=((100, 45), (100, 45)), legs=((34, -6), (24, 14)), lean=0),
+    "hug_lean":   dict(arms=((40, 75), (40, 75)), legs=((22, -6), (14, 8)), lean=3),
+    "lift_lean":  dict(arms=((120, 170), (120, 170)), legs=((36, -10), (26, 12)), lean=0),
     "point":      dict(arms=((20, 5), (95, 100)), legs=((8, 0), (20, -5))),
     # the poster crowd: arms straight out from the shoulders with the forearms dropped or raised, knees bowed
     "shrug":      dict(arms=((92, 12), (92, 12)), legs=((30, -8), (30, -8))),
@@ -657,19 +661,19 @@ def heart(rng, W, H, pal=None):
     gy = H * 0.9
     _ground(doc, k, gy, W)
     hc = [c for c in k.cols if c != k.bg]
-    # the heart is held out in front at chest height between two friends, hands on its sides (drawn over it)
+    # the heart is lifted up between two friends who lean in under it, arms raised, hands on its sides
     u = k.u
-    hr = u * rng.uniform(20, 24)
+    hr = u * rng.uniform(17, 20)
     hx = W * 0.5
-    probe = _joints("stand", 0, gy, u, 1)
-    hy = probe["shoulder"][1] + 2 * u
-    off = hr * 1.15 + 17 * u
+    probe = _joints("lift_lean", 0, gy, u, 1)
+    hy = probe["shoulder"][1] - hr * 0.2
+    off = hr * 1.05 + 21 * u
     doc.add("Figures", Shape(_heart_path(hx, hy, hr), fill=hc[0] if hc[0] not in k.fig[:2] else hc[-1], stroke=k.ink,
                              width=k.u * 2.4, join="round"))
-    a = _fig(doc, k, rng, hx - off, gy, "stand", 1, col=k.fig[0],
-             reach={"f": (hx - hr * 0.88, hy - hr * 0.15), "b": (hx - hr * 0.6, hy + hr * 0.55)})
-    b = _fig(doc, k, rng, hx + off, gy, "stand", -1, col=k.fig[1 % len(k.fig)],
-             reach={"f": (hx + hr * 0.88, hy - hr * 0.15), "b": (hx + hr * 0.6, hy + hr * 0.55)})
+    a = _fig(doc, k, rng, hx - off, gy, "lift_lean", 1, col=k.fig[0],
+             reach={"f": (hx - hr * 0.95, hy - hr * 0.1), "b": (hx - hr * 0.6, hy + hr * 0.62)})
+    b = _fig(doc, k, rng, hx + off, gy, "lift_lean", -1, col=k.fig[1 % len(k.fig)],
+             reach={"f": (hx + hr * 0.95, hy - hr * 0.1), "b": (hx + hr * 0.6, hy + hr * 0.62)})
     _marks(doc, k, rng, [a, b], density=0.35)
     for i in range(10):                              # marks round the heart
         ang = math.tau * i / 10 - math.pi / 2
@@ -700,9 +704,9 @@ def duo(rng, W, H, pal=None):
     _ground(doc, k, gy, W)
     # a high five: the two stand well apart, so their heads never clash, and lean in with one hand up high
     mx = W * 0.5
-    sp = k.u * rng.uniform(27, 32)
-    a = _fig(doc, k, rng, mx - sp, gy, rng.choice(["pop_step", "stand"]), 1, col=k.fig[0], reach={"f": (mx - k.u * 1.5, gy - k.u * 92), "stay": True})
-    b = _fig(doc, k, rng, mx + sp, gy, rng.choice(["pop_step", "stand"]), -1, col=k.fig[1 % len(k.fig)], reach={"f": (mx + k.u * 1.5, gy - k.u * 92), "stay": True})
+    sp = k.u * rng.uniform(28, 30)
+    a = _fig(doc, k, rng, mx - sp, gy, "lean_in", 1, col=k.fig[0], reach={"f": (mx - k.u * 1.5, gy - k.u * 99)})
+    b = _fig(doc, k, rng, mx + sp, gy, "lean_in", -1, col=k.fig[1 % len(k.fig)], reach={"f": (mx + k.u * 1.5, gy - k.u * 99)})
     my = min(a["f_hand"][1], b["f_hand"][1]) - k.u * 3
     _marks(doc, k, rng, [a, b], density=0.4)
     for i in range(7):                               # a burst where the hands meet
@@ -739,12 +743,12 @@ def hug(rng, W, H, pal=None):
     u = k.u * sc
     # the one behind is drawn first; the one in front wraps both arms round its back, across its body
     # side by side, each with an arm over the other's shoulders and the other hand free
-    sp = rng.uniform(13, 15) * u
+    sp = rng.uniform(15.5, 17) * u
     ja = _joints("stand", cx - sp, gy, u, 1)
     jb = _joints("stand", cx + sp, gy, u, -1)
-    b = _fig(doc, k, rng, cx + sp, gy, rng.choice(["stand", "wave", "pop_step"]), -1, col=k.fig[1 % len(k.fig)], scale=sc,
+    b = _fig(doc, k, rng, cx + sp, gy, "hug_lean", -1, col=k.fig[1 % len(k.fig)], scale=sc,
              reach={"f": (ja["b_sh"][0] + 2 * u, ja["b_sh"][1] - 1 * u)})
-    a = _fig(doc, k, rng, cx - sp, gy, rng.choice(["stand", "wave", "pop_step"]), 1, col=k.fig[0], scale=sc,
+    a = _fig(doc, k, rng, cx - sp, gy, "hug_lean", 1, col=k.fig[0], scale=sc,
              reach={"f": (jb["b_sh"][0] - 2 * u, jb["b_sh"][1] - 1 * u)})
     hx, hy = cx, gy - 98 * u
     doc.add("Front", Shape(_heart_path(hx, hy, 7 * u), fill=[c for c in k.cols if c != k.bg][-1], stroke=k.ink, width=2.0 * u, join="round"))
