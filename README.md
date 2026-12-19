@@ -15,6 +15,10 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.130.8
+
+- **Pop graffiti figures:** an arm hanging against the body is now outlined the whole way. The line starts on the shoulder's edge, curves round the top of the arm, runs down its inside and meets the gap beside the body, so the arm reads as one piece laid against the body, as in the posters.
+
 ## New in 1.130.7
 
 - **Pop graffiti figures:**

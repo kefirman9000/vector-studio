@@ -547,8 +547,26 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
         if math.hypot(first[-1][0] - a1_[0], first[-1][1] - a1_[1]) < math.hypot(first[0][0] - a1_[0], first[0][1] - a1_[1]):
             first = first[::-1]
         if sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(first, first[1:])) > 5.0 * u:
-            doc.add("Figures", Shape(polygon(_snap_ends(first, sil, 3.2 * ar_), closed=False), stroke=k.ink,
-                                     width=2.3 * u, cap="round", join="round"))
+            line = _snap_ends(first, sil, 3.2 * ar_)
+            # the top runs on round the shoulder joint up to the outline at the top of the shoulder, the way the
+            # posters draw an arm laid against the body: the line starts on the shoulder's edge, not in mid-chest
+            top = line[0]
+            best, bd = None, 1e9
+            for r in sil:
+                for q in r:
+                    dd = math.hypot(q[0] - S[0], q[1] - S[1])
+                    if dd < bd:
+                        best, bd = q, dd
+            if best is not None and bd < ar_ * 2.2 and math.hypot(best[0] - top[0], best[1] - top[1]) < ar_ * 4.5:
+                mid_ = (S[0] + (top[0] - S[0]) * 0.35 + (best[0] - S[0]) * 0.35, S[1] + (top[1] - S[1]) * 0.35 + (best[1] - S[1]) * 0.35)
+                # one smooth curve from the shoulder's edge into the arm line, heading the way the line goes
+                nxt = line[1] if len(line) > 1 else top
+                L_ = math.hypot(top[0] - nxt[0], top[1] - nxt[1]) or 1.0
+                ctrl = (top[0] + (top[0] - nxt[0]) / L_ * bd * 0.9, top[1] + (top[1] - nxt[1]) / L_ * bd * 0.9)
+                curve = [((1 - t) ** 2 * best[0] + 2 * (1 - t) * t * ctrl[0] + t * t * top[0],
+                          (1 - t) ** 2 * best[1] + 2 * (1 - t) * t * ctrl[1] + t * t * top[1]) for t in [i / 10 for i in range(10)]]
+                line = curve + line
+            doc.add("Figures", Shape(polygon(line, closed=False), stroke=k.ink, width=2.3 * u, cap="round", join="round"))
     if own and hanging("b", "f"):
         inner_line("b", P._clip(trunk + parts["leg_b"] + parts["leg_f"], [], "or"))
     elif own:
