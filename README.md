@@ -15,6 +15,12 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.124.0
+
+- **People: wheelchair users.** A new seated pose with a self-drawn wheelchair: frame, backrest, far wheel behind, and the near wheel in front with the hands on the rim. It sometimes appears in presentation scenes.
+- **People: older people.** About one person in seven gets grey or white hair in a neat style, and some stand with a walking stick.
+- **People: crossed arms fixed.** The forearms now cross over the chest, with each hand tucked by the other elbow. Before, the hands stuck out in front of the body.
+
 ## New in 1.123.0
 
 - **People scenes: more looks and colours.** Two new looks: **retro** (muted mid-century colours with a warm brown line on cream) and **pastel** (soft colours, no outline). The line-art look is no longer always black plus one blue: it now uses navy, plum, forest or brown lines, a second accent colour, and sometimes a cream or tinted background.

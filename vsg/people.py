@@ -79,9 +79,12 @@ POSES = {
     "coffee":       (2, 6, (-8, 14), (40, 125), (-4, 0), (6, 4), {"hold": "cup"}),
     "read":         (8, 18, (35, 85), (42, 88), (-3, 0), (5, 2), {"hold": "book"}),
     "walk_phone":   (5, 20, (22, 18), (28, 118), (-20, 10), (20, 5), {"hold": "phone"}),
-    "cross_arms":   (-2, 2, (12, 112), (20, 104), (-5, 0), (7, 2), {"targets": {"f": (4.0, 13.0), "b": (8.5, 11.0)}}),
+    "cross_arms":   (-2, 2, (12, 112), (20, 104), (-5, 0), (7, 2), {"targets": {"f": (-10.0, 12.5), "b": (10.0, 11.5)}}),
     "pockets":      (-3, 4, (-12, 38), (8, 40), (-6, 0), (9, 3), {"pockets": True, "targets": {"f": (2.5, 31.5, "back"), "b": (-3.0, 31.0, "back")}}),
     "laptop_stand": (6, 20, (35, 78), (30, 100), (-4, 0), (6, 3), {"hold": "laptop_hand"}),
+    "wheelchair":   (0, 2, (10, 25), (14, 30), (86, 62), (90, 66), {"sit": True, "wheelchair": True,
+                                                                         "targets": {"f": (-1.0, 27.5), "b": (0.0, 27.0)}}),
+    "cane":         (3, 6, (-8, 8), (10, 30), (-4, 0), (5, 2), {"hold": "cane", "targets": {"f": (8.0, 25.5)}}),
     "sit_floor":    (-8, 4, (-40, 15), (55, 35), (112, 46), (120, 62), {"sit": True, "floor": True}),
 }
 
@@ -199,6 +202,18 @@ def skeleton(pose, x, ground, h, d=1, arch="standard", reach=None):
 
 SKINS = ["#F6D2B5", "#EBB892", "#D49A6A", "#B8784A", "#8C5A36", "#6B4226", "#4E3020"]
 HAIRS = ["#1E1A1C", "#2E2421", "#4A3022", "#6E4630", "#A0632F", "#C9A26B", "#E3C48D", "#8E8E93", "#B0412E", "#3B2B4F"]
+GREY_HAIRS = ["#D9D9DE", "#C4C5CC", "#A9AAB2", "#E8E6E1"]
+
+
+def make_elder(rng, lk):
+    """Turn a look into an older person: grey or white hair in a short, neat style."""
+    lk["hair"] = rng.choice(GREY_HAIRS)
+    lk["hair_style"] = rng.choice(["short", "bob", "bun", "bald", "buzz", "side", "crop"])
+    if lk.get("beard") and rng.random() < 0.5:
+        lk["beard"] = False
+    return lk
+
+
 HAIR_STYLES = ["short", "short", "crop", "long", "long", "bob", "bun", "ponytail", "curly", "afro", "bald", "side", "wavy", "fringe",
                "locs", "braid", "buzz"]
 TOPS = ["shirt", "tee", "jacket", "cardigan", "sweater", "dress", "hoodie"]
@@ -684,6 +699,18 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
     # --- front arm and what it holds
     if ex.get("hold") in ("phone", "phone_ear"):
         _held(out, J, ex["hold"], u, d, hold_col, screen_col, ink, lw, behind=False)
+    if ex.get("hold") == "cane":                       # a walking stick from the front hand to the floor, under the hand (the arm is drawn over it)
+        w = J["f_hand"]
+        cw = 0.75 * u
+        foot = (w[0] + d * 1.5 * u, ground - 0.2 * u)
+        add(polygon([(w[0] - cw, w[1]), (w[0] + cw, w[1]), (foot[0] + cw, foot[1]), (foot[0] - cw, foot[1])]), hold_col)
+        arc_o, arc_i = [], []
+        for i in range(13):                            # the crook: a half ring opening forward-down
+            a = math.pi * i / 12
+            cx_, cy_ = w[0] + d * 2.2 * u, w[1] - 1.2 * u
+            arc_o.append((cx_ - d * math.cos(a) * 2.2 * u - d * 0 * u, cy_ - math.sin(a) * 2.2 * u - 0 * u))
+            arc_i.append((cx_ - d * math.cos(a) * 0.8 * u, cy_ - math.sin(a) * 0.8 * u))
+        add(polygon(arc_o + arc_i[::-1]), hold_col)
     arm("f", c_top, skin)
     if ex.get("hold") == "thumb":
         w = J["f_hand"]

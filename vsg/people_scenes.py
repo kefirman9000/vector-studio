@@ -273,6 +273,48 @@ def _seat(doc, k, J, layer="Props", kind="chair"):
     k.line(doc, layer, [(sx - 9 * u, gy - 1 * u), (sx + 9 * u, gy - 1 * u)], w=k.lw * 2.2)
 
 
+def _wheelchair(doc, k, J):
+    """A wheelchair under a person in the "wheelchair" pose: frame and far wheel behind, near wheel in front."""
+    u, d = J["_u"], J["_d"]
+    hp, gy, hand = J["hip"], J["_anchors"]["ground"][1], J["f_hand"]
+    top = hp[1] - 1.5 * u                              # the wheel's top comes up to the hip, where the hands rest
+    R = (gy - top) / 2
+    cx, cy = hp[0] - d * 2.0 * u, gy - R
+    frame = k.dark if k.style != "pastel" else mix(k.dark, "#FFFFFF", 0.25)
+    seat_c = k.c(2) if k.style != "line" else k.c(1)
+    tyre = mix(k.dark, "#000000", 0.2) if k.style != "pastel" else "#5A566B"
+    def ring(layer, x, y, r, col, w):
+        doc.add(layer, Shape(circle(x, y, r), stroke=col, width=w))
+    # far wheel, push handle, backrest and seat (behind the person)
+    fx, fy = cx + d * 4.5 * u, cy - 0.6 * u
+    ring("Background", fx, fy, R - 1.1 * u, mix(tyre, k.bg, 0.35), 2.2 * u)
+    bx = hp[0] - d * 7.5 * u
+    sh_y = J["shoulder"][1]
+    k.add(doc, "Background", rounded_rect(bx - 2.2 * u, sh_y + 2 * u, 4.4 * u, hp[1] - sh_y, 1.6 * u), seat_c)
+    k.line(doc, "Background", [(bx, hp[1] + 2 * u), (bx, sh_y - 1 * u), (bx - d * 4.5 * u, sh_y - 1.5 * u)], col=frame, w=1.2 * u)
+    sx0 = hp[0] - d * 8 * u
+    k.add(doc, "Background", rounded_rect(min(sx0, sx0 + d * 18 * u), hp[1] + 3.5 * u, 18 * u, 3.0 * u, 1.4 * u), seat_c)
+    # leg frame to a footrest under the front foot, and a small front caster
+    an, toe = J["f_an"], J["f_toe"]
+    fr_x = hp[0] + d * 11 * u
+    foot_y = max(an[1], toe[1]) + 2.0 * u
+    k.line(doc, "Background", [(fr_x, hp[1] + 4 * u), (an[0] - d * 1 * u, foot_y)], col=frame, w=1.2 * u)
+    k.line(doc, "Background", [(an[0] - d * 2 * u, foot_y), (toe[0] + d * 2 * u, foot_y)], col=frame, w=1.3 * u)
+    cs_x = an[0] - d * 2.5 * u
+    k.line(doc, "Background", [(fr_x, hp[1] + 5 * u), (cs_x, gy - 5.5 * u), (cs_x, gy - 3.2 * u)], col=frame, w=1.1 * u)
+    k.add(doc, "Background", circle(cs_x, gy - 3.2 * u, 3.2 * u), tyre)
+    k.add(doc, "Background", circle(cs_x, gy - 3.2 * u, 1.0 * u), "#FFFFFF", stroke=False)
+    # near wheel: tyre, hand rim, spokes and hub, over the person (the hand rests on the rim)
+    for i in range(6):
+        a = math.pi / 6 * i
+        doc.add("Front", Shape(polygon([(cx - math.cos(a) * (R - 2.5 * u), cy - math.sin(a) * (R - 2.5 * u)),
+                                        (cx + math.cos(a) * (R - 2.5 * u), cy + math.sin(a) * (R - 2.5 * u))], closed=False),
+                               stroke=mix(frame, k.bg, 0.45), width=0.45 * u))
+    ring("Front", cx, cy, R - 1.1 * u, tyre, 2.2 * u)
+    ring("Front", cx, cy, R - 3.4 * u, frame, 0.8 * u)
+    k.add(doc, "Front", circle(cx, cy, 2.2 * u), seat_c)
+
+
 def _people(doc, k, rng, specs):
     """specs: [(x, ground, pose, facing, reach or None)] -> skeletons."""
     out = []
@@ -280,8 +322,16 @@ def _people(doc, k, rng, specs):
         lk = k.look(rng)
         if isinstance(pose, str) and pose.startswith("sit"):
             lk["bag"] = "none"
-        out.append(P.person(doc, x, gy, k.u * 100, pose, lk, d, layer="People", reach=reach,
-                            hold_col=k.dark, screen_col=k.screen))
+        if rng.random() < 0.14:                        # older people too: grey hair, sometimes a walking stick
+            P.make_elder(rng, lk)
+            if pose in ("stand", "phone_look", "think") and reach is None and rng.random() < 0.5:
+                pose = "cane"
+        if pose == "wheelchair":
+            lk["bag"] = "none"
+        J = P.person(doc, x, gy, k.u * 100, pose, lk, d, layer="People", reach=reach, hold_col=k.dark, screen_col=k.screen)
+        if pose == "wheelchair":
+            _wheelchair(doc, k, J)
+        out.append(J)
     return out
 
 
@@ -409,9 +459,10 @@ def presentation(rng, W, H, pal):
     sx = bx + (bw + W * 0.07 if d == 1 else -W * 0.07)
     tgt = (bx + bw * (0.85 if d == 1 else 0.15), cy + ch * 0.4)
     au = [W * 0.5 - d * W * 0.2, W * 0.5 - d * W * 0.39]
+    wc = rng.random() < 0.35                          # sometimes one listener uses a wheelchair
     J = _people(doc, k, rng, [(sx, gy, "stand", -d, {"f": tgt}),
-                              (au[0], gy, "sit", d, None), (au[1], gy, "sit_relax", d, None)])
-    for j in J[1:]:
+                              (au[0], gy, "sit", d, None), (au[1], gy, "wheelchair" if wc else "sit_relax", d, None)])
+    for j in J[1:3 if not wc else 2]:
         _seat(doc, k, j, layer="Background")
     _sparkles(doc, k, rng, W, H, n=5, avoid=[(bx, by, bx + bw, by + bh)])
     return doc, _info("presentation", k.fill, k.bg)
