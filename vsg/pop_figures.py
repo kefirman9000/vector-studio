@@ -282,7 +282,7 @@ FIG_POSES = {
     # two-figure scenes: knees bent and leaning in toward the other one, never standing stiff
     "lean_in":    dict(arms=((100, 45), (100, 45)), legs=((34, -6), (24, 14)), lean=0),
     "hug_lean":   dict(arms=((40, 75), (40, 75)), legs=((22, -6), (14, 8)), lean=3),
-    "lift_lean":  dict(arms=((120, 170), (120, 170)), legs=((36, -10), (26, 12)), lean=0),
+    "lift_lean":  dict(arms=((125, 160), (120, 170)), legs=((36, -10), (26, 12)), lean=0),
     "point":      dict(arms=((20, 5), (95, 100)), legs=((8, 0), (20, -5))),
     # the poster crowd: arms straight out from the shoulders with the forearms dropped or raised, knees bowed
     "shrug":      dict(arms=((92, 12), (92, 12)), legs=((30, -8), (30, -8))),
@@ -663,17 +663,19 @@ def heart(rng, W, H, pal=None):
     hc = [c for c in k.cols if c != k.bg]
     # the heart is lifted up between two friends who lean in under it, arms raised, hands on its sides
     u = k.u
-    hr = u * rng.uniform(17, 20)
+    hr = u * rng.uniform(19, 22)
     hx = W * 0.5
-    probe = _joints("lift_lean", 0, gy, u, 1)
-    hy = probe["shoulder"][1] - hr * 0.2
-    off = hr * 1.05 + 21 * u
+    probe = None
+    # the heart rides above their heads; each reaches up to it with the near arm, the far arm thrown up in joy
+    hy = gy - 84 * u - hr * 0.35                      # low enough that the reaching hands really touch it
+    off = hr * 0.8 + 25 * u
+    pair = _build(rng)                                # a matched pair, so the heart sits level between them
     doc.add("Figures", Shape(_heart_path(hx, hy, hr), fill=hc[0] if hc[0] not in k.fig[:2] else hc[-1], stroke=k.ink,
                              width=k.u * 2.4, join="round"))
-    a = _fig(doc, k, rng, hx - off, gy, "lift_lean", 1, col=k.fig[0],
-             reach={"f": (hx - hr * 0.95, hy - hr * 0.1), "b": (hx - hr * 0.6, hy + hr * 0.62)})
-    b = _fig(doc, k, rng, hx + off, gy, "lift_lean", -1, col=k.fig[1 % len(k.fig)],
-             reach={"f": (hx + hr * 0.95, hy - hr * 0.1), "b": (hx + hr * 0.6, hy + hr * 0.62)})
+    a = _fig(doc, k, rng, hx - off, gy, "lift_lean", 1, col=k.fig[0], bld=pair,
+             reach={"f": (hx - hr * 0.78, hy + hr * 0.35)})
+    b = _fig(doc, k, rng, hx + off, gy, "lift_lean", -1, col=k.fig[1 % len(k.fig)], bld=pair,
+             reach={"f": (hx + hr * 0.78, hy + hr * 0.35)})
     _marks(doc, k, rng, [a, b], density=0.35)
     for i in range(10):                              # marks round the heart
         ang = math.tau * i / 10 - math.pi / 2
@@ -747,9 +749,9 @@ def hug(rng, W, H, pal=None):
     ja = _joints("stand", cx - sp, gy, u, 1)
     jb = _joints("stand", cx + sp, gy, u, -1)
     b = _fig(doc, k, rng, cx + sp, gy, "hug_lean", -1, col=k.fig[1 % len(k.fig)], scale=sc,
-             reach={"f": (ja["b_sh"][0] + 2 * u, ja["b_sh"][1] - 1 * u)})
+             reach={"f": (ja["b_sh"][0] + 2 * u, ja["b_sh"][1] + 4 * u)})
     a = _fig(doc, k, rng, cx - sp, gy, "hug_lean", 1, col=k.fig[0], scale=sc,
-             reach={"f": (jb["b_sh"][0] - 2 * u, jb["b_sh"][1] - 1 * u)})
+             reach={"f": (jb["b_sh"][0] - 2 * u, jb["b_sh"][1] + 4 * u)})
     hx, hy = cx, gy - 98 * u
     doc.add("Front", Shape(_heart_path(hx, hy, 7 * u), fill=[c for c in k.cols if c != k.bg][-1], stroke=k.ink, width=2.0 * u, join="round"))
     _marks(doc, k, rng, [a, b], density=0.5)
