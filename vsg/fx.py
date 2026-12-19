@@ -1191,4 +1191,5 @@ FX_CAT.setdefault("Flags of the world", {}).update({
 # People & concept scenes: small things float and twinkle around the people; props and people stay put
 _SCENE_FX = [(bob, ["Decor"], dict(amp=0.01, period=3.4)), (twinkle, ["Sparkles"], dict(share=0.6, amount=0.5, period=2.4))]
 FX_CAT.setdefault("People & concept scenes", {}).update({st: _SCENE_FX for st in (
-    "dashboard", "shopping", "remote_work", "presentation", "teamwork", "success", "support", "search", "coding", "social")})
+    "dashboard", "shopping", "remote_work", "presentation", "teamwork", "success", "support", "search", "coding", "social",
+    "learning", "calendar", "email", "finance")})

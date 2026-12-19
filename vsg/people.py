@@ -215,9 +215,10 @@ def random_look(rng, cols, style="line", ink=None):
     if style == "line":
         ink = ink or "#141414"
         W_, A = "#FFFFFF", cols[0]
+        B = cols[1] if len(cols) > 1 else A          # a second accent when the picture has one
         tint = mix(A, "#FFFFFF", 0.82)
-        c_top = rng.choice([W_, W_, A, A, ink])
-        c_bot = rng.choice([ink, ink, W_, A] if c_top != ink else [W_, A])
+        c_top = rng.choice([W_, W_, A, A, B, ink])
+        c_bot = rng.choice([ink, ink, W_, A, B] if c_top != ink else [W_, A, B])
         if c_bot == c_top:
             c_bot = ink if c_top != ink else W_
         return dict(style="line", ink=ink, skin=W_, hair=ink, hair_style=hs, top=top, c_top=c_top,
@@ -225,7 +226,7 @@ def random_look(rng, cols, style="line", ink=None):
                     bottom=rng.choice(["pants", "pants", "pants", "shorts", "skirt"]) if top != "dress" else "none",
                     shoes=rng.choice([W_, W_, ink]), sleeves=rng.choice(["long", "long", "short"]) if top in ("shirt", "tee", "dress") else "long",
                     face="none", hold=ink, screen=tint, back=lambda c: c,
-                **dict(_extras(rng, hs, [A, ink]), hat_col=rng.choice([A, ink, W_]), bag_col=rng.choice([A, ink, W_])))
+                **dict(_extras(rng, hs, [A, B, ink]), hat_col=rng.choice([A, B, ink, W_]), bag_col=rng.choice([A, B, ink, W_])))
     if style == "mono":                               # every colour a tone of one hue (the duotone / brand-colour look)
         A = cols[0]
         tone = lambda t: mix(A, "#FFFFFF", t) if t >= 0 else mix(A, "#000000", -t)
@@ -240,11 +241,26 @@ def random_look(rng, cols, style="line", ink=None):
                     sleeves=rng.choice(["long", "long", "short"]) if top in ("shirt", "tee", "dress") else "long",
                     face="none", hold=ink, screen=tone(0.75), back=lambda c: mix(c, "#000000", 0.1),
                     **dict(_extras(rng, hs, [tone(0), tone(-0.4), tone(0.5)])))
-    ink = ink or STYLES_PEOPLE["color"]["ink"]
+    look_style = style if style in ("retro", "pastel") else "color"
+    if style == "retro":                              # muted mid-century colours, a warm brown line
+        cols = list(cols) if cols and cols[0] in sum(RETRO_PALETTES, []) else rng.choice(RETRO_PALETTES)
+    elif style == "pastel":                           # soft, light colours with no outline
+        cols = [mix(c, "#FFFFFF", 0.42) if luminance(c) < 0.72 else c for c in cols]
+    ink = ink or STYLES_PEOPLE[look_style]["ink"]
     c_top = rng.choice(cols)
-    return dict(style="color", ink=ink, skin=rng.choice(SKINS), hair=rng.choice(HAIRS), hair_style=hs, top=top, c_top=c_top,
+    if style == "pastel":
+        return dict(style="pastel", ink=ink, skin=rng.choice(SKINS), hair=rng.choice(HAIRS), hair_style=hs, top=top, c_top=c_top,
+                    c_inner=rng.choice(["#FFFFFF", mix(c_top, "#FFFFFF", 0.6), rng.choice(cols)]),
+                    c_bottom=rng.choice([mix(rng.choice(cols), "#3A3550", 0.45), "#6A6F8C", "#FFFFFF", rng.choice(cols)]),
+                    bottom=rng.choice(["pants", "pants", "pants", "shorts", "skirt"]) if top != "dress" else "none",
+                    shoes=rng.choice(["#FFFFFF", "#FFFFFF", mix(c_top, "#3A3550", 0.4)]),
+                    sleeves=rng.choice(["long", "long", "short"]) if top in ("shirt", "tee", "dress") else "long",
+                    face="none", outline="none",
+                    hold="#4A4458", screen=mix(cols[0], "#FFFFFF", 0.7), back=lambda c: mix(c, "#000000", 0.08), **_extras(rng, hs, cols))
+    return dict(style=look_style, ink=ink, skin=rng.choice(SKINS), hair=rng.choice(HAIRS), hair_style=hs, top=top, c_top=c_top,
                 c_inner=rng.choice(["#FFFFFF", mix(c_top, "#FFFFFF", 0.65), rng.choice(cols)]),
-                c_bottom=rng.choice(["#2F3A56", "#3D4A6B", "#5B4636", "#FFFFFF", mix(rng.choice(cols), ink, 0.35)]),
+                c_bottom=rng.choice(["#2F3A56", "#3D4A6B", "#5B4636", "#FFFFFF", mix(rng.choice(cols), ink, 0.35)] if style != "retro"
+                                    else ["#4A3B33", "#F2E8D8", mix(rng.choice(cols), ink, 0.3), rng.choice(cols)]),
                 bottom=rng.choice(["pants", "pants", "pants", "shorts", "skirt"]) if top != "dress" else "none",
                 shoes=rng.choice(["#FFFFFF", "#FFFFFF", ink, mix(c_top, ink, 0.3)]),
                 sleeves=rng.choice(["long", "long", "short"]) if top in ("shirt", "tee", "dress") else "long",
@@ -339,6 +355,29 @@ def hand_shape(w, toward, u, d, size=1.0):
     return _union(rings), lines
 
 
+def foot_cut(an, toe, u, knee=None, ground=None):
+    """Where no leg may ever show: past the sole, out behind the heel, and below the ground line. The legs are cut by
+    these rings, so a trouser hem or a shin can never poke out under or behind a shoe whatever the foot angle."""
+    ux, uy = _dir(an, toe)
+    nx, ny = -uy, ux
+    if knee is not None:
+        if nx * (knee[0] - an[0]) + ny * (knee[1] - an[1]) > 0:
+            nx, ny = -nx, -ny
+    elif ny < 0:
+        nx, ny = -nx, -ny
+    Q = lambda a, b: (an[0] + ux * a * u + nx * b * u, an[1] + uy * a * u + ny * b * u)
+    L_ = math.hypot(toe[0] - an[0], toe[1] - an[1]) / u
+    big = 80.0
+    out = [[Q(-big, 1.2), Q(L_ + big, 1.2), Q(L_ + big, big), Q(-big, big)]]          # past the sole
+    shin_back = knee is not None and ((knee[0] - an[0]) * ux + (knee[1] - an[1]) * uy) / max(1e-6, math.hypot(knee[0] - an[0], knee[1] - an[1])) < -0.45
+    if not shin_back:
+        out.append([Q(-2.3, -0.6), Q(-2.3, big), Q(-big, big), Q(-big, -0.6)])      # behind and below the heel
+    if ground is not None:
+        out.append([(an[0] - big * u, ground + 0.15 * u), (an[0] + big * u, ground + 0.15 * u),
+                    (an[0] + big * u, ground + big * u), (an[0] - big * u, ground + big * u)])
+    return out
+
+
 def shoe_shape(an, toe, u, kind="sneakers", knee=None):
     """A shoe from the ankle to the toe. Returns (outline, sole band rings or None). The sole faces away from the knee."""
     ux, uy = _dir(an, toe)
@@ -361,7 +400,15 @@ def shoe_shape(an, toe, u, kind="sneakers", knee=None):
 
 
 STYLES_PEOPLE = {"line": dict(lw=0.5, ink="#141414", outline="ink"), "color": dict(lw=0.55, ink="#2A1E36", outline="clean"),
-                 "mono": dict(lw=0.55, ink="#1C1B22", outline="clean")}
+                 "mono": dict(lw=0.55, ink="#1C1B22", outline="clean"),
+                 "retro": dict(lw=0.7, ink="#3B2A20", outline="clean"),
+                 "pastel": dict(lw=0.5, ink="#4A4458", outline="none")}
+# muted mid-century sets for the retro look
+RETRO_PALETTES = [["#E07A5F", "#3D405B", "#81B29A", "#F2CC8F"], ["#D1495B", "#EDAE49", "#00798C", "#30638E"],
+                  ["#BC6C25", "#DDA15E", "#606C38", "#283618"], ["#E76F51", "#F4A261", "#2A9D8F", "#264653"],
+                  ["#C8553D", "#F28F3B", "#588B8B", "#FFD5C2"], ["#9C6644", "#E6B8A2", "#5C6F68", "#D9A441"]]
+# dark line colours for the line-art look, so it is not always black and blue
+LINE_INKS = ["#141414", "#141414", "#1F2A44", "#2B1D3A", "#1E3A34", "#3A241B", "#2C2C54"]
 
 
 def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold_col=None, screen_col=None, reach=None, shadow=None):
@@ -438,15 +485,22 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
         hem = _lerp(kn, an, 0.9)                         # trousers stop just above the ankle; the shoe covers the rest
         extra = [waist] if (side == "f" and waist) else []
         hip_skip = [(hp_[0], hp_[1], 6.5 * u * bw), (hp[0], hp[1] - 1 * u, 7.5 * u * bw)]
+        su_ = u * (1.28 if shoe_kind != "loafers" else 1.12) * (1 + (Dm["feet"] - 1) * 0.6)
+        cut = _rings_of(_union(foot_cut(an, J[side + "_toe"], su_, knee=kn, ground=ground)))   # one region (mixed windings cancel)
+
+        def legp(rs):                                # the rule: nothing of a leg below or behind its shoe
+            rr = _clip(_rings_of(_union(rs)), cut, "minus")
+            return _rings_path(rr)
         if bottom == "pants":
-            add(_union(rings([hp_, kn, hem], [9.8 * u * bw, 8.0 * u * bw, 7.6 * u * bw], hem=True) + extra), colr, edge=hip_skip)
+            add(legp(rings([hp_, kn, hem], [9.8 * u * bw, 8.0 * u * bw, 7.6 * u * bw], hem=True) + extra), colr, edge=hip_skip)
         elif bottom == "shorts":
-            add(_union(rings([hp_, kn, an], [6.6 * u * bw, 5.0 * u * bw, 3.9 * u], hem=True)), skin if side == "f" else back(skin), edge=hip_skip)
-            add(_union(rings([hp_, _lerp(hp_, kn, 0.5)], [9.8 * u * bw, 8.6 * u * bw], hem=True) + extra), colr, edge=hip_skip)
+            add(legp(rings([hp_, kn, an], [6.6 * u * bw, 5.0 * u * bw, 3.9 * u], hem=True)), skin if side == "f" else back(skin), edge=hip_skip)
+            add(legp(rings([hp_, _lerp(hp_, kn, 0.5)], [9.8 * u * bw, 8.6 * u * bw], hem=True) + extra), colr, edge=hip_skip)
         else:
-            add(_union(rings([hp_, kn, an], [6.6 * u * bw, 5.0 * u * bw, 3.9 * u], hem=True)), skin if side == "f" else back(skin), edge=hip_skip)
+            add(legp(rings([hp_, kn, an], [6.6 * u * bw, 5.0 * u * bw, 3.9 * u], hem=True)), skin if side == "f" else back(skin), edge=hip_skip)
         if shoe_kind == "boots":                     # a short shaft up the shin
-            add(limb_shape([an, _lerp(an, kn, 0.3)], [6.2 * u, 6.0 * u]), shoes if side == "f" else back(shoes), edge=[])
+            add(legp([_tube_pts(an, _lerp(an, kn, 0.3), 6.2 * u, 6.0 * u), _circle_pts(an[0], an[1], 3.1 * u),
+                      _circle_pts(*_lerp(an, kn, 0.3), 3.0 * u)]), shoes if side == "f" else back(shoes), edge=[])
         su = u * (1.28 if shoe_kind != "loafers" else 1.12) * (1 + (Dm["feet"] - 1) * 0.6)
         sh_, sole = shoe_shape(an, J[side + "_toe"], su, shoe_kind, knee=kn)
         sc = shoes if side == "f" else back(shoes)

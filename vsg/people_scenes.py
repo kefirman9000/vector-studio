@@ -21,6 +21,10 @@ STYLES = {
     "search": "Search with a magnifier",
     "coding": "Software development",
     "social": "Social media",
+    "learning": "Online learning",
+    "calendar": "Planning with a calendar",
+    "email": "Email and messages",
+    "finance": "Saving money",
 }
 
 SUBJECTS = {
@@ -44,6 +48,14 @@ SUBJECTS = {
                ["software development", "programming", "coding", "web development", "developer", "technology", "it"]),
     "social": ("Social Media Concept With People And A Big Phone With Likes",
                ["social media", "likes", "followers", "smartphone", "online community", "marketing", "notifications"]),
+    "learning": ("Online Learning Concept With Students And A Video Lesson Screen",
+                 ["online learning", "e-learning", "education", "online course", "video lesson", "study", "distance learning"]),
+    "calendar": ("Planning Concept With People And A Big Calendar",
+                 ["planning", "calendar", "schedule", "time management", "deadline", "organization", "appointment"]),
+    "email": ("Email Marketing Concept With A Big Envelope And People",
+              ["email", "email marketing", "newsletter", "inbox", "message", "communication", "mail"]),
+    "finance": ("Saving Money Concept With Coins A Piggy Bank And People",
+                ["saving money", "finance", "budget", "piggy bank", "coins", "investment", "personal finance"]),
 }
 
 
@@ -54,24 +66,43 @@ class Kit:
     def __init__(self, rng, pal, H):
         cols = [c for c in pal.colors if 0.08 < luminance(c) < 0.85] or pal.colors[:] or ["#4F6BED"]
         rng.shuffle(cols)
-        self.style = rng.choices(["color", "line", "mono"], weights=[0.6, 0.22, 0.18])[0]
+        self.style = rng.choices(["color", "line", "mono", "retro", "pastel"], weights=[0.34, 0.2, 0.14, 0.16, 0.16])[0]
         self.outline = {"color": rng.choices(["clean", "none"], weights=[0.75, 0.25])[0], "line": "ink",
-                        "mono": rng.choice(["clean", "none"])}[self.style]
+                        "mono": rng.choice(["clean", "none"]), "retro": "clean", "pastel": "none"}[self.style]
+        if self.style == "retro":
+            cols = list(rng.choice(P.RETRO_PALETTES))
+            rng.shuffle(cols)
+        elif self.style == "pastel":
+            cols = [mix(c, "#FFFFFF", 0.42) if luminance(c) < 0.72 else c for c in cols]
         self.accent = cols[0]
-        self.cols = cols if self.style == "color" else [cols[0]]
+        self.cols = cols if self.style in ("color", "retro", "pastel") else [cols[0]]
         st = P.STYLES_PEOPLE[self.style]
         self.ink = st["ink"]
         if self.style == "mono":
             self.ink = mix(self.accent, "#000000", 0.72)
+        if self.style == "line":                      # any dark ink and a second accent, not only black and one colour
+            self.ink = rng.choice(P.LINE_INKS)
+            if len(cols) > 1 and rng.random() < 0.6:
+                self.cols = [cols[0], cols[1]]
         self.u = H * 0.5 / 100                       # people are about half the picture's height
         self.lw = st["lw"] * self.u * (1.0 if self.style == "line" else 1.15)
         self.flat = self.outline == "none"
         a = self.accent
         if self.style == "line":
-            self.bg = "#FFFFFF"
-            self.blob = mix(a, "#FFFFFF", 0.88)
-            self.fill = ["#FFFFFF", mix(a, "#FFFFFF", 0.75), a]
+            self.bg = rng.choice(["#FFFFFF", "#FFFFFF", "#FBF7F0", mix(a, "#FFFFFF", 0.95)])
+            self.blob = mix(self.cols[-1], "#FFFFFF", 0.86)
+            self.fill = ["#FFFFFF", mix(a, "#FFFFFF", 0.75), a] + self.cols[1:]
             self.dark = self.ink
+        elif self.style == "retro":
+            self.bg = rng.choice(["#F4EBDD", "#F7F0E3", "#EFE6D6"])
+            self.blob = mix(cols[1], "#F4EBDD", 0.75)
+            self.fill = ["#FBF6EC"] + cols[:4]
+            self.dark = self.ink
+        elif self.style == "pastel":
+            self.bg = rng.choice(["#FFFFFF", mix(cols[-1], "#FFFFFF", 0.9)])
+            self.blob = mix(cols[min(1, len(cols) - 1)], "#FFFFFF", 0.6)
+            self.fill = ["#FFFFFF"] + cols[:4]
+            self.dark = "#4A4458"
         elif self.style == "mono":
             self.bg = mix(a, "#FFFFFF", 0.94)
             self.blob = mix(a, "#FFFFFF", 0.8)
@@ -99,7 +130,7 @@ class Kit:
                              width=w or self.lw, cap="round", join="round"))
 
     def look(self, rng):
-        lk = P.random_look(rng, self.cols if self.style != "line" else [self.accent], self.style, ink=self.ink if self.style == "mono" else None)
+        lk = P.random_look(rng, self.cols, self.style, ink=self.ink if self.style in ("mono", "line") else None)
         lk["outline"] = self.outline
         lk["hat"] = "none" if rng.random() < 0.8 else lk.get("hat", "none")
         if lk.get("arch") not in P.BODY_TYPES:
@@ -158,7 +189,7 @@ def _sparkles(doc, k, rng, W, H, n=None, avoid=None):
 def _plant(doc, k, rng, x, gy, h, layer="Decor"):
     """A potted plant standing on gy, h tall."""
     pw = h * 0.36
-    green = "#5FB37A" if k.style == "color" else (k.c(2) if k.style == "mono" else "#FFFFFF")
+    green = ("#5FB37A" if k.style == "color" else "#81B29A" if k.style == "retro" else "#A8DDB5") if k.style in ("color", "retro", "pastel") else (k.c(2) if k.style == "mono" else "#FFFFFF")
     leaf2 = mix(green, "#000000", 0.18) if k.style != "line" else k.c(1)
     for j in range(rng.randint(4, 6)):
         a = math.radians(-90 + rng.uniform(-48, 48))
@@ -576,5 +607,121 @@ def social(rng, W, H, pal):
     return doc, _info("social", k.fill, k.bg)
 
 
+def learning(rng, W, H, pal):
+    doc, k = _new(rng, W, H, pal)
+    gy = H * 0.9
+    _backdrop(doc, k, rng, W, H)
+    d = rng.choice((1, -1))
+    wx, wy, ww, wh = W * 0.5 - W * 0.21 + d * W * 0.06, H * 0.1, W * 0.42, H * 0.44
+    cx, cy, cw, ch = _window(doc, k, wx, wy, ww, wh)
+    k.add(doc, "Props", rounded_rect(cx, cy, cw, ch * 0.7, ch * 0.04), k.c(1))
+    px_, py_, pr = cx + cw / 2, cy + ch * 0.35, ch * 0.16                  # a play button
+    k.add(doc, "Props", circle(px_, py_, pr), k.c(2))
+    k.add(doc, "Props", polygon([(px_ - pr * 0.3, py_ - pr * 0.45), (px_ + pr * 0.5, py_), (px_ - pr * 0.3, py_ + pr * 0.45)]), "#FFFFFF", stroke=False)
+    k.add(doc, "Props", rounded_rect(cx, cy + ch * 0.8, cw, ch * 0.06, ch * 0.03), k.c(1), stroke=False)
+    k.add(doc, "Props", rounded_rect(cx, cy + ch * 0.8, cw * rng.uniform(0.3, 0.7), ch * 0.06, ch * 0.03), k.c(2), stroke=False)
+    # a few books stacked on the floor
+    bx = wx + ww / 2                                   # under the screen, clear of both people
+    for i in range(3):
+        bw_, bh_ = W * (0.1 - 0.012 * i), H * 0.035
+        k.add(doc, "Props", rounded_rect(bx - bw_ / 2 + (i % 2) * W * 0.006, gy - bh_ * (i + 1), bw_, bh_, bh_ * 0.2), k.c(1 + i % 3))
+    J = _people(doc, k, rng, [(W * 0.5 - d * W * 0.33, gy, "sit_laptop", d, None),
+                              (wx + (ww + W * 0.05 if d == 1 else -W * 0.05), gy, rng.choice(["point", "present"]), -d, None)])
+    _seat(doc, k, J[0], layer="Background", kind=rng.choice(["chair", "cube"]))
+    _sparkles(doc, k, rng, W, H, n=5, avoid=[(wx, wy, wx + ww, wy + wh)])
+    return doc, _info("learning", k.fill, k.bg)
+
+
+def calendar(rng, W, H, pal):
+    doc, k = _new(rng, W, H, pal)
+    gy = H * 0.9
+    _backdrop(doc, k, rng, W, H)
+    d = rng.choice((1, -1))
+    cw_, chh = W * 0.38, H * 0.5
+    x0, y0 = W * 0.5 - cw_ / 2 + d * W * 0.05, H * 0.08
+    k.add(doc, "Props", rounded_rect(x0, y0, cw_, chh, cw_ * 0.04), "#FFFFFF")
+    k.add(doc, "Props", rounded_rect(x0, y0, cw_, chh * 0.16, cw_ * 0.04), k.c(2))
+    for j in (0.25, 0.75):                              # binder rings
+        k.add(doc, "Props", rounded_rect(x0 + cw_ * j - cw_ * 0.015, y0 - chh * 0.05, cw_ * 0.03, chh * 0.1, cw_ * 0.015), k.dark)
+    gx, gy0 = x0 + cw_ * 0.07, y0 + chh * 0.24
+    cell = (cw_ * 0.86) / 7
+    marks = rng.sample(range(28), 4)
+    for i in range(28):
+        r_, c_ = divmod(i, 7)
+        cx_, cy_ = gx + c_ * cell + cell / 2, gy0 + r_ * cell * 1.05 + cell / 2
+        if i in marks:
+            k.add(doc, "Props", circle(cx_, cy_, cell * 0.36), k.c(1 + marks.index(i) % 3), stroke=False)
+        else:
+            k.add(doc, "Props", rounded_rect(cx_ - cell * 0.18, cy_ - cell * 0.06, cell * 0.36, cell * 0.12, cell * 0.06),
+                  mix(k.dark, "#FFFFFF", 0.75), stroke=False)
+    # a check mark badge
+    bx, by = x0 + (cw_ if d == 1 else 0), y0 + chh * 0.9
+    k.add(doc, "Front", circle(bx, by, H * 0.055), k.c(3) if len(k.fill) > 3 else k.c(2))
+    k.line(doc, "Front", [(bx - H * 0.022, by), (bx - H * 0.005, by + H * 0.018), (bx + H * 0.025, by - H * 0.017)], col="#FFFFFF", w=k.lw * 2.2)
+    _people(doc, k, rng, [(x0 - W * 0.06 if d == 1 else x0 + cw_ + W * 0.06, gy, "stand", d,
+                           {"f": (x0 + cw_ * (0.2 if d == 1 else 0.8), gy0 + cell * 1.5)}),
+                          (W * 0.5 + d * W * 0.36, gy, rng.choice(["tablet", "cross_arms", "think"]), -d, None)])
+    _plant(doc, k, rng, W * 0.5 - d * W * 0.44, gy, H * 0.16)
+    _sparkles(doc, k, rng, W, H, n=5, avoid=[(x0, y0, x0 + cw_, y0 + chh)])
+    return doc, _info("calendar", k.fill, k.bg)
+
+
+def email(rng, W, H, pal):
+    doc, k = _new(rng, W, H, pal)
+    gy = H * 0.9
+    _backdrop(doc, k, rng, W, H)
+    ew, eh = W * 0.34, H * 0.36
+    ex_, ey_ = W * 0.5 - ew / 2, H * 0.18
+    k.add(doc, "Props", rounded_rect(ex_, ey_, ew, eh, ew * 0.04), k.c(1))
+    # the letter sticking out
+    k.add(doc, "Props", rounded_rect(ex_ + ew * 0.1, ey_ - eh * 0.28, ew * 0.8, eh * 0.75, ew * 0.03), "#FFFFFF")
+    _text_lines(doc, k, ex_ + ew * 0.18, ey_ - eh * 0.18, ew * 0.64, 3, eh * 0.11)
+    k.add(doc, "Props", polygon([(ex_, ey_ + eh * 0.12), (ex_ + ew / 2, ey_ + eh * 0.58), (ex_ + ew, ey_ + eh * 0.12),
+                                 (ex_ + ew, ey_ + eh), (ex_, ey_ + eh)]), k.c(2))
+    k.add(doc, "Props", polygon([(ex_, ey_ + eh), (ex_ + ew / 2, ey_ + eh * 0.52), (ex_ + ew, ey_ + eh)]),
+          mix(k.c(2), "#000000", 0.1) if k.style != "line" else k.c(1))
+    # notification badge and flying envelopes
+    k.add(doc, "Front", circle(ex_ + ew, ey_ + eh * 0.12, H * 0.045), k.c(3) if len(k.fill) > 3 else k.dark)
+    for j, (x, y, sc) in enumerate([(W * 0.2, H * 0.16, 0.5), (W * 0.82, H * 0.3, 0.42)]):
+        w_, h_ = ew * sc * 0.5, eh * sc * 0.5
+        k.add(doc, "Decor", rounded_rect(x - w_ / 2, y - h_ / 2, w_, h_, w_ * 0.06), "#FFFFFF")
+        k.line(doc, "Decor", [(x - w_ / 2, y - h_ / 2), (x, y + h_ * 0.08), (x + w_ / 2, y - h_ / 2)], w=k.lw)
+    _people(doc, k, rng, [(W * 0.18, gy, rng.choice(["phone_look", "walk_phone", "tablet"]), 1, None),
+                          (W * 0.82, gy, "stand", -1, {"f": (ex_ + ew * 0.95, ey_ + eh * 0.8)})])
+    _sparkles(doc, k, rng, W, H, n=5, avoid=[(ex_, ey_ - eh * 0.3, ex_ + ew, ey_ + eh)])
+    return doc, _info("email", k.fill, k.bg)
+
+
+def finance(rng, W, H, pal):
+    doc, k = _new(rng, W, H, pal)
+    gy = H * 0.9
+    _backdrop(doc, k, rng, W, H)
+    d = rng.choice((1, -1))
+    gold, gold2 = ("#F2C94C", "#D9A92E") if k.style not in ("line", "mono") else (k.c(1), k.c(2))
+    # coin stacks rising
+    base_x = W * 0.5 - d * W * 0.02
+    for j, n in enumerate((3, 5, 7)):
+        x = base_x + d * (j - 1) * W * 0.09
+        for i in range(n):
+            y = gy - H * 0.035 * (i + 1)
+            k.add(doc, "Props", ellipse(x, y + H * 0.012, W * 0.04, H * 0.016), gold2)
+            k.add(doc, "Props", ellipse(x, y, W * 0.04, H * 0.016), gold)
+    # a piggy bank (self-drawn: round body, snout, ear, legs, coin slot)
+    pxb, pyb, pr = W * 0.5 + d * W * 0.24, gy - H * 0.17, H * 0.13
+    pig = k.c(1) if k.style != "line" else "#FFFFFF"
+    for sx in (-0.5, 0.45):
+        k.add(doc, "Props", rounded_rect(pxb + sx * pr - pr * 0.12, pyb + pr * 0.55, pr * 0.24, pr * 0.55, pr * 0.08), pig)
+    k.add(doc, "Props", ellipse(pxb, pyb, pr * 1.2, pr), pig)
+    k.add(doc, "Props", ellipse(pxb + d * pr * 1.15, pyb + pr * 0.05, pr * 0.22, pr * 0.28), mix(pig, "#000000", 0.08))
+    k.add(doc, "Props", polygon([(pxb + d * pr * 0.3, pyb - pr * 0.85), (pxb + d * pr * 0.65, pyb - pr * 1.15), (pxb + d * pr * 0.7, pyb - pr * 0.7)]), pig)
+    k.add(doc, "Props", rounded_rect(pxb - pr * 0.3, pyb - pr * 0.78, pr * 0.6, pr * 0.1, pr * 0.05), k.dark, stroke=False)
+    # a coin dropping in
+    k.add(doc, "Front", circle(pxb, pyb - pr * 1.35, pr * 0.22), gold)
+    _people(doc, k, rng, [(W * 0.5 - d * W * 0.34, gy, rng.choice(["thumbs_up", "celebrate", "point"]), d, None)])
+    _sparkles(doc, k, rng, W, H, n=6)
+    return doc, _info("finance", k.fill, k.bg)
+
+
 GENERATORS = {"dashboard": dashboard, "shopping": shopping, "remote_work": remote_work, "presentation": presentation,
-              "teamwork": teamwork, "success": success, "support": support, "search": search, "coding": coding, "social": social}
+              "teamwork": teamwork, "success": success, "support": support, "search": search, "coding": coding, "social": social,
+              "learning": learning, "calendar": calendar, "email": email, "finance": finance}

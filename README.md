@@ -15,6 +15,12 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.123.0
+
+- **People scenes: more looks and colours.** Two new looks: **retro** (muted mid-century colours with a warm brown line on cream) and **pastel** (soft colours, no outline). The line-art look is no longer always black plus one blue: it now uses navy, plum, forest or brown lines, a second accent colour, and sometimes a cream or tinted background.
+- **4 new scenes:** online learning, planning with a calendar, email, and saving money.
+- **Legs never show below the shoes.** Every leg, trouser hem and boot is now cut so nothing can appear under the sole, behind the heel or below the floor, whatever the pose.
+
 ## New in 1.122.1
 
 - **People: cleaner shoulders and waist.** Shoulders no longer have a notch where the arm meets the body. The shirt hem now covers the top of the trousers, so the waistband doesn't stick out at the sides.
