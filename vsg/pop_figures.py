@@ -2,6 +2,7 @@
 with short action marks round them - the bold street-art doodle look of 1980s pop art and subway chalk drawings.
 Generic: no artist's own figures, symbols or name, no text. Built on the people engine (people.py) with one flat
 colour per figure, no hair, no clothes detail and no shading."""
+import contextvars
 import math
 
 from . import people as P
@@ -29,6 +30,44 @@ PALETTES = [["#E63946", "#F4C20D", "#1D70B8", "#2BA84A", "#F28C28", "#E85AA8"],
             ["#D7263D", "#F46036", "#2E294E", "#1B998B", "#C5D86D"],
             ["#EF476F", "#FFD166", "#06D6A0", "#118AB2", "#073B4C"]]
 
+# "Distinct look": optional changes that move the figures further from any one artist's hand. Off by default, so
+# the classic figures are unchanged. Each key can be switched on its own:
+#   face     - simple dot eyes and a smile (classic figures are faceless)
+#   head     - a hair tuft, beanie, cap or headphones on each figure
+#   outfit   - a shirt in a second colour, with a waistband line
+#   riso     - the colour fill printed slightly out of register with the outline, like a risograph print
+#   marks    - "confetti": dots, rings, plus signs and dotted arcs instead of the dash marks and rays
+#   palette  - "soft": modern muted colours and a deep navy line instead of primaries and black
+#   bighead  - bigger, rounder heads (a friendlier, character-like build)
+#   head_weights - how often each headwear comes up: tuft, beanie, cap, headphones, none
+_look = contextvars.ContextVar("pop_figures_look", default={})
+
+
+class _Look:
+    """The look in force for the design being drawn (per thread, like the render params)."""
+    def get(self, key, default=None):
+        return _look.get().get(key, default)
+
+
+LOOK = _Look()
+DISTINCT = dict(face=True, head=True, outfit=True, riso=True, marks="confetti", palette="soft", bighead=True)
+LOOKS = {"classic": {}, "light": dict(face=True, head=True, marks="confetti"), "full": DISTINCT}
+
+SOFT_PALETTES = [["#F2A65A", "#7FB7BE", "#D3A5C9", "#B5C99A", "#F6D58E", "#6C8EAD"],
+                 ["#E07A5F", "#81B29A", "#F2CC8F", "#3D5A80", "#EAB6C4"],
+                 ["#FF8C61", "#5DA9A6", "#FAD35C", "#9B8AC4", "#F4A6A6"],
+                 ["#E9806E", "#A3C4BC", "#F7C873", "#5B7DB1", "#C98BB9"]]
+SOFT_INK = "#24264A"
+
+
+def set_look(look):
+    """Switch the look: a LOOKS name, True (full), a dict of the keys above, or False/None (classic).
+    Returns a token for _look.reset."""
+    if isinstance(look, str):
+        look = LOOKS.get(look, {})
+    return _look.set(dict(DISTINCT) if look is True else dict(look or {}))
+
+
 SUBJECTS = {
     "stack": ("Pop Art Doodle People Climbing On Each Other", ["teamwork", "acrobats", "support", "community", "together"]),
     "doodle": ("Doodle Art Poster With Outline Figures And Hand Drawn Patterns",
@@ -50,6 +89,14 @@ SUBJECTS = {
 
 def _info(style, colors, bg):
     title, tags = SUBJECTS[style]
+    extra = []
+    if LOOK.get("face"):
+        extra += ["cute characters", "smiling people", "cartoon people", "happy faces"]
+    if LOOK.get("palette") == "soft":
+        extra += ["pastel colors", "modern illustration"]
+    if LOOK.get("riso"):
+        extra += ["risograph", "print texture"]
+    tags = tags + extra
     return {"kind": "background", "style": style, "subject": title, "motifs": tags[:5],
             "tags": tags + ["pop art", "doodle", "street art", "graffiti style", "bold outline", "figures", "people",
                             "vector illustration", "fun", "retro 80s", "flat colour", "abstract people"],
@@ -59,7 +106,7 @@ def _info(style, colors, bg):
 
 class _Kit:
     def __init__(self, rng, H):
-        self.cols = list(rng.choice(PALETTES))
+        self.cols = list(rng.choice(SOFT_PALETTES if LOOK.get("palette") == "soft" else PALETTES))
         rng.shuffle(self.cols)
         r = rng.random()
         if r < 0.45:
@@ -79,6 +126,11 @@ class _Kit:
             self.mark = others[0] if others else "#111111"
             self.ink = self.bg                         # each black figure is cut out of the ground by its outline
         self.ink = self.bg if self.fig == ["#111111"] else "#111111"   # black figures: cut out by a ground-coloured line
+        if LOOK.get("palette") == "soft":               # a deep navy line instead of black, figures included
+            if self.fig == ["#111111"]:
+                self.fig = [SOFT_INK]
+            else:
+                self.ink = SOFT_INK
         self.u = H * 0.7 / 100
 
     def look(self, rng, col=None):
@@ -176,6 +228,13 @@ def _marks(doc, k, rng, figs, density=0.6):
                     nx, ny = -nx, -ny
                 if _inside_any((px_ + nx * 1.5 * u, py_ + ny * 1.5 * u), allsil):
                     continue                             # a crease between two figures
+                if LOOK.get("marks") == "confetti":      # one confetti mark a little way out, instead of dashes
+                    if rng.random() < 0.6:
+                        d_ = rng.uniform(5.0, 8.0) * u
+                        c_ = (px_ + nx * d_ + tx * rng.uniform(-2, 2) * u, py_ + ny * d_ + ty * rng.uniform(-2, 2) * u)
+                        if not _inside_any(c_, allsil) and _confetti(doc, k, rng, c_, u, pad_sil):
+                            skip = True
+                    continue
                 n_ = rng.choice([2, 3, 3])
                 strokes = []
                 ok = True
@@ -219,11 +278,15 @@ def _marks(doc, k, rng, figs, density=0.6):
                 arcs.append(pts_)
             if ok and _clear(doc, [q for a_ in arcs for q in a_], pad_sil, u):
                 doc._mark_pts += [q for a_ in arcs for q in a_]
-                for a_ in arcs:
-                    doc.add("Marks", Shape(smooth_open(a_), stroke=col, width=1.7 * u, cap="round"))
+                for a_ in arcs[:1] if LOOK.get("marks") == "confetti" else arcs:
+                    if LOOK.get("marks") == "confetti":  # a dotted arc instead of solid ripples
+                        for q in a_[::2]:
+                            doc.add("Marks", Shape(circle(q[0], q[1], 0.95 * u), fill=col))
+                    else:
+                        doc.add("Marks", Shape(smooth_open(a_), stroke=col, width=1.7 * u, cap="round"))
 
         # radiating lines: a fan of short straight rays off the head (and sometimes a raised hand) of a lively figure
-        if J.get("_energy", 0.6) >= 0.75 and rng.random() < dens * 0.9:
+        if J.get("_energy", 0.6) >= 0.75 and rng.random() < dens * 0.9 and LOOK.get("marks") != "confetti":
             for cen, rad in [(J["head"], J.get("_hr", 9 * u))] + [(J[sd + "_hand"], 5 * u) for sd in ("f", "b")
                                                                if J[sd + "_hand"][1] < J["head"][1] and rng.random() < 0.4]:
                 up = math.atan2(cen[1] - J["hip"][1], cen[0] - J["hip"][0])
@@ -252,7 +315,7 @@ def _marks(doc, k, rng, figs, density=0.6):
                 for a_ in arms_:
                     doc.add("Marks", Shape(polygon(a_, closed=False), stroke=mcol, width=1.7 * u, cap="round"))
         # a long curved whoosh trailing behind a figure in the air or diving
-        if J.get("_energy", 0.6) >= 0.95 and rng.random() < 0.6:
+        if J.get("_energy", 0.6) >= 0.95 and rng.random() < 0.6 and LOOK.get("marks") != "confetti":
             hip, head = J["hip"], J["head"]
             back = (hip[0] - (head[0] - hip[0]) * 0.2, hip[1] - (head[1] - hip[1]) * 0.2)
             side_ = -1 if (J["f_hand"][0] - hip[0]) > 0 else 1
@@ -382,7 +445,8 @@ def _build(rng):
     """Each figure gets its own build, the way a hand-drawn crowd never repeats one body: wide or narrow, long
     or short in the body, a bigger or smaller head, thick or thin limbs, sometimes a round seat or a belly."""
     # a narrow range, so the figures read as one consistent visual alphabet with only a little variety
-    return dict(bw=rng.uniform(0.93, 1.1), bl=rng.uniform(0.93, 1.06), hs=rng.uniform(0.96, 1.1),
+    return dict(bw=rng.uniform(0.93, 1.1), bl=rng.uniform(0.93, 1.06),
+                hs=rng.uniform(0.96, 1.1) * (1.12 if LOOK.get("bighead") else 1.0),
                 lt=rng.uniform(0.95, 1.06), ll=rng.uniform(0.95, 1.06),
                 butt=0, belly=0, jit=rng.uniform(4, 12))
 
@@ -572,8 +636,28 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
     holes = [r for r in sil if P._signed_area(r) <= 0 and abs(P._signed_area(r)) > 120 * u * u]
     sil = [_chaikin(r, 2) for r in outer + holes]
     fill = None if line_only else col
-    doc.add("Figures", Shape(P._rings_path(sil), fill=fill, stroke=k.ink, width=2.6 * u, join="round"))
-    if fill == "#111111":                           # solid black figures: one clean cut-out shape, no inner lines
+    if fill and LOOK.get("riso"):                   # the colour printed a little out of register with the line
+        a_ = rng.uniform(0, math.tau)
+        dx_, dy_ = math.cos(a_) * 2.4 * u, math.sin(a_) * 2.4 * u
+        doc.add("Figures", Shape(P._rings_path([[(q[0] + dx_, q[1] + dy_) for q in r] for r in sil]), fill=fill))
+        doc.add("Figures", Shape(P._rings_path(sil), stroke=k.ink, width=2.6 * u, join="round"))
+    else:
+        doc.add("Figures", Shape(P._rings_path(sil), fill=fill, stroke=k.ink, width=2.6 * u, join="round"))
+    if fill and LOOK.get("outfit") and fill not in ("#111111", SOFT_INK):
+        others = [c for c in k.cols if c != fill and c != k.bg and abs(luminance(c) - luminance(fill)) > 0.06] or ["#FFFFFF"]
+        shirt_c = rng.choice(others)
+        shirt = P._clip(P._clip(sil, P._offset(parts["torso"], 0.6 * u) or parts["torso"], "and"),
+                        parts["head"] + [_circle(hd, hr + 1.2 * u)], "minus")
+        shirt = [r for r in shirt if abs(P._signed_area(r)) > 30 * u * u]
+        if shirt:
+            if LOOK.get("riso"):
+                doc.add("Figures", Shape(P._rings_path([[(q[0] + dx_, q[1] + dy_) for q in r] for r in shirt]), fill=shirt_c))
+                doc.add("Figures", Shape(P._rings_path(shirt), stroke=k.ink, width=2.3 * u, join="round"))
+            else:
+                doc.add("Figures", Shape(P._rings_path(shirt), fill=shirt_c, stroke=k.ink, width=2.3 * u, join="round"))
+            doc.add("Figures", Shape(P._rings_path(sil), stroke=k.ink, width=2.6 * u, join="round"))
+    if fill in ("#111111", SOFT_INK):               # solid dark figures: one clean cut-out shape, no inner lines
+        _extras(doc, k, rng, J, hd, hr, u, fs, px_, py_, fill)
         J["_anchors"] = dict(head_top=(hd[0], hd[1] - hr), ground=(x, gy))
         J["_energy"] = ENERGY.get(pose, 0.7) if isinstance(pose, str) else 0.8
         J["_hr"], J["_sil"] = hr, sil
@@ -685,11 +769,100 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
     # over the arm (never a line round the shoulder instead)
     arms_all = P._clip(parts["arm_b"] + parts["arm_f"], [], "or")
     edges(parts["head"], arms_all, (hd[0], hd[1] + hr * 3), 0.1 * u, deep=False)
+    _extras(doc, k, rng, J, hd, hr, u, fs, px_, py_, fill)
     J["_anchors"] = dict(head_top=(hd[0], hd[1] - hr), ground=(x, gy))
     J["_energy"] = ENERGY.get(pose, 0.7) if isinstance(pose, str) else 0.8
     J["_hr"] = hr
     J["_sil"] = sil
     return J
+
+
+def _extras(doc, k, rng, J, hd, hr, u, fs, px_, py_, fill):
+    """The distinct look's face and headwear, drawn on top of a finished figure."""
+    if not (LOOK.get("face") or LOOK.get("head")):
+        return
+    nk = J["neck"]
+    L = math.hypot(hd[0] - nk[0], hd[1] - nk[1]) or 1.0
+    up = ((hd[0] - nk[0]) / L, (hd[1] - nk[1]) / L)
+    m_ = math.hypot(px_, py_) or 1.0
+    ac = (px_ * fs / m_, py_ * fs / m_)                # across the head, toward the way the figure faces
+    def at(a, b):                                       # a point a across and b up from the head's centre, in head radii
+        return (hd[0] + (ac[0] * a + up[0] * b) * hr, hd[1] + (ac[1] * a + up[1] * b) * hr)
+    ink = k.ink
+    if fill in ("#111111", SOFT_INK):
+        ink = k.bg                                      # a dark head gets its face in the ground colour
+    accents = [c for c in k.cols if c != fill and c != k.bg] or ["#FFFFFF"]
+    if LOOK.get("head"):
+        kinds, weights = ["tuft", "beanie", "cap", "phones", "none"], LOOK.get("head_weights") or [1, 1, 1, 1, 1]
+        kind = rng.choices(kinds, weights=weights)[0]
+        lw = 2.3 * u
+        if kind == "tuft":
+            for a in (-0.28, 0.0, 0.28):
+                b0 = at(a, 0.93)
+                pts = [b0, at(a + 0.12 + a * 0.4, 1.28), at(a + 0.3 + a * 0.6, 1.36)]
+                doc.add("Front", Shape(smooth_open(pts), stroke=k.ink if fill not in ("#111111", SOFT_INK) else k.ink, width=lw, cap="round"))
+        elif kind in ("beanie", "cap"):
+            c = rng.choice(accents)
+            dome = [at(1.08, 0.34)] + [at(math.cos(t) * 1.08, 0.34 + math.sin(t) * 0.86) for t in [math.pi * i / 24 for i in range(25)]] + [at(-1.08, 0.34)]
+            if kind == "beanie":
+                doc.add("Front", Shape(polygon(dome), fill=c, stroke=k.ink, width=lw, join="round"))
+                band = [at(-1.12, 0.3), at(1.12, 0.3), at(1.1, 0.58), at(-1.1, 0.58)]
+                doc.add("Front", Shape(polygon(band), fill=c, stroke=k.ink, width=lw, join="round"))
+                pc = at(0, 1.32)
+                doc.add("Front", Shape(circle(pc[0], pc[1], 0.24 * hr), fill=rng.choice(accents), stroke=k.ink, width=lw))
+            else:
+                doc.add("Front", Shape(polygon(dome), fill=c, stroke=k.ink, width=lw, join="round"))
+                brim = [at(0.55, 0.3), at(1.7, 0.24), at(1.7, 0.42), at(0.55, 0.5)]
+                doc.add("Front", Shape(smooth_closed(brim), fill=c, stroke=k.ink, width=lw, join="round"))
+        elif kind == "phones":
+            band = [at(math.cos(t) * 1.12, math.sin(t) * 1.12) for t in [math.pi * (0.08 + 0.84 * i / 20) for i in range(21)]]
+            doc.add("Front", Shape(smooth_open(band), stroke=k.ink, width=2.6 * u, cap="round"))
+            c = rng.choice(accents)
+            for a in (-1.02, 1.02):
+                e = at(a, 0.0)
+                doc.add("Front", Shape(circle(e[0], e[1], 0.36 * hr), fill=c, stroke=k.ink, width=lw))
+    if LOOK.get("face"):
+        for a in (-0.05, 0.42):                         # two dot eyes, set toward the front
+            e = at(a, 0.02)
+            doc.add("Front", Shape(circle(e[0], e[1], 0.11 * hr), fill=ink))
+        sm = [at(-0.1 + 0.55 * t, -0.36 - 0.16 * math.sin(math.pi * t)) for t in [i / 8 for i in range(9)]]
+        doc.add("Front", Shape(smooth_open(sm), stroke=ink, width=1.6 * u, cap="round"))
+
+
+def _sparkle(doc, c, r, col):
+    """A four-point sparkle star (the distinct look's stand-in for ray bursts)."""
+    pts = []
+    for i in range(8):
+        a = math.pi / 4 * i - math.pi / 2
+        rr = r if i % 2 == 0 else r * 0.28
+        pts.append((c[0] + math.cos(a) * rr, c[1] + math.sin(a) * rr))
+    doc.add("Marks", Shape(polygon(pts), fill=col))
+    doc.__dict__.setdefault("_mark_pts", []).extend([(c[0] + dx * r, c[1] + dy * r) for dx in (-1, 0, 1) for dy in (-1, 0, 1)])
+
+
+def _spark_col(k):
+    cols = [c for c in k.cols if c != k.bg and abs(luminance(c) - luminance(k.bg)) > 0.12]
+    return cols[0] if cols else k.ink
+
+
+def _confetti(doc, k, rng, c, u, pad_sil):
+    """One confetti mark (dot, ring or plus) at c, if it keeps clear; True when drawn."""
+    box = [(c[0] + dx * u, c[1] + dy * u) for dx in (-2.2, 0, 2.2) for dy in (-2.2, 0, 2.2)]
+    if not _clear(doc, box, pad_sil, u):
+        return False
+    doc._mark_pts += box
+    cols = [x for x in k.cols if x != k.bg and abs(luminance(x) - luminance(k.bg)) > 0.08] or [k.ink]
+    col = rng.choice(cols + [k.ink])
+    kind = rng.choice(["dot", "dot", "ring", "plus"])
+    if kind == "dot":
+        doc.add("Marks", Shape(circle(c[0], c[1], 1.5 * u), fill=col))
+    elif kind == "ring":
+        doc.add("Marks", Shape(circle(c[0], c[1], 1.6 * u), stroke=col, width=1.1 * u))
+    else:
+        for a, b in (((-1.8, 0), (1.8, 0)), ((0, -1.8), (0, 1.8))):
+            doc.add("Marks", Shape(polygon([(c[0] + a[0] * u, c[1] + a[1] * u), (c[0] + b[0] * u, c[1] + b[1] * u)], closed=False),
+                                   stroke=col, width=1.2 * u, cap="round"))
+    return True
 
 
 def _snap_ends(line, rings, maxd):
@@ -835,7 +1008,10 @@ def heart(rng, W, H, pal=None):
     b = _fig(doc, k, rng, hx + off, gy, "lift_lean", -1, col=k.fig[1 % len(k.fig)], bld=pair,
              reach={"f": (hx + hr * 0.78, hy + hr * 0.35)})
     _marks(doc, k, rng, [a, b], density=0.35)
-    for i in range(10):                              # marks round the heart
+    if LOOK.get("marks") == "confetti":               # sparkles round the heart instead of rays
+        for dx, dy, r in ((-1.45, -1.1, 0.42), (1.5, -0.9, 0.3), (0.2, -1.7, 0.24)):
+            _sparkle(doc, (hx + dx * hr, hy + dy * hr), r * hr, _spark_col(k) if r > 0.35 else k.ink)
+    for i in range(0 if LOOK.get("marks") == "confetti" else 10):     # marks round the heart
         ang = math.tau * i / 10 - math.pi / 2
         r0, r1 = hr * 1.3, hr * 1.55
         doc.add("Marks", Shape(polygon([(hx + math.cos(ang) * r0, hy + math.sin(ang) * r0 * 0.95),
@@ -874,7 +1050,11 @@ def duo(rng, W, H, pal=None):
     cx_ = (a["f_hand"][0] + b["f_hand"][0]) / 2
     items = [(_bbox(F["_sil"]), P._offset(F["_sil"], 2.0 * U_) or F["_sil"]) for F in (a, b)]
     pts_all = []
-    for i in range(7):
+    if LOOK.get("marks") == "confetti":               # a sparkle over the high five instead of a ray burst
+        _sparkle(doc, (cx_, top - 10 * k.u), 6.5 * k.u, _spark_col(k))
+        _sparkle(doc, (cx_ - 9 * k.u, top - 4 * k.u), 3.0 * k.u, k.ink)
+        _sparkle(doc, (cx_ + 9 * k.u, top - 5 * k.u), 3.0 * k.u, k.ink)
+    for i in range(0 if LOOK.get("marks") == "confetti" else 7):
         ang = -math.pi / 2 + (i - 3) * 0.36
         r0, r1 = 6 * k.u, 12 * k.u
         seg = [(cx_ + math.cos(ang) * r0, top + math.sin(ang) * r0), (cx_ + math.cos(ang) * r1, top + math.sin(ang) * r1)]
@@ -960,7 +1140,11 @@ def _floor(doc, k, rng, frac):
     """A floor band in a contrasting colour, scattered with little black dots."""
     W, H = doc.width, doc.height
     y0 = H * (1 - frac)
-    fc = rng.choice(["#7B5BC4", "#5B4FCF", "#3A86D8", "#2BA84A", "#E85AA8"] if luminance(k.bg) > 0.3 else ["#FFD23F", "#FFFFFF"])
+    soft = LOOK.get("palette") == "soft"
+    if soft:                                         # a floor from the figures' own soft colours, with round dots
+        fc = rng.choice([c for c in k.cols if c != k.bg and abs(luminance(c) - luminance(k.bg)) > 0.08] or ["#FFFFFF"])
+    else:
+        fc = rng.choice(["#7B5BC4", "#5B4FCF", "#3A86D8", "#2BA84A", "#E85AA8"] if luminance(k.bg) > 0.3 else ["#FFD23F", "#FFFFFF"])
     if abs(luminance(fc) - luminance(k.bg)) < 0.08:
         fc = mix(fc, "#000000", 0.3)
     doc.add("Background", Shape(rect(0, y0, W, H - y0 + 1), fill=fc))
@@ -971,6 +1155,10 @@ def _floor(doc, k, rng, frac):
         x = (step * 0.5 if row % 2 else 0) + rng.uniform(0, step * 0.3)
         while x < W:
             w_ = step * rng.uniform(0.28, 0.4)
+            if soft:
+                doc.add("Background", Shape(circle(x + w_ / 2, y + w_ / 2, w_ * 0.42), fill=k.ink if k.ink != k.bg else SOFT_INK))
+                x += step * rng.uniform(0.85, 1.15)
+                continue
             doc.add("Background", Shape(polygon([(x, y), (x + w_, y + rng.uniform(-0.5, 0.5)), (x + w_, y + w_ * 0.8), (x, y + w_ * 0.8)]),
                                         fill="#111111"))
             x += step * rng.uniform(0.85, 1.15)
@@ -984,8 +1172,9 @@ def _frame(doc, k, rng):
     m = min(W, H) * 0.035
     band = [c for c in k.cols if c != k.bg]
     doc.add("Front", Shape(rect(m * 0.5, m * 0.5, W - m, H - m), stroke=rng.choice(band), width=m))
-    doc.add("Front", Shape(rect(m * 1.05, m * 1.05, W - m * 2.1, H - m * 2.1), stroke="#111111", width=m * 0.28))
-    doc.add("Front", Shape(rect(m * 0.08, m * 0.08, W - m * 0.16, H - m * 0.16), stroke="#111111", width=m * 0.16))
+    line = SOFT_INK if LOOK.get("palette") == "soft" else "#111111"
+    doc.add("Front", Shape(rect(m * 1.05, m * 1.05, W - m * 2.1, H - m * 2.1), stroke=line, width=m * 0.28))
+    doc.add("Front", Shape(rect(m * 0.08, m * 0.08, W - m * 0.16, H - m * 0.16), stroke=line, width=m * 0.16))
 
 
 def _finish(doc, k, rng, floor_ok=True):
@@ -1325,3 +1514,19 @@ def carry(rng, W, H, pal=None):
 
 
 GENERATORS = {"chain": chain, "carry": carry, "tumble": tumble, "lines": lines, "crowd": crowd, "stack": stack, "doodle": doodle, "tower": tower, "hug": hug, "dance": dance, "solo": solo, "heart": heart, "line_up": line_up, "duo": duo}
+
+
+def _with_look(gen):
+    """Each generator draws in the look chosen in the render params (Customize > Pop figures look)."""
+    def run(rng, W, H, pal=None):
+        from . import params
+        tok = set_look(getattr(params.get(), "pop_look", "classic") or "classic")
+        try:
+            return gen(rng, W, H, pal)
+        finally:
+            _look.reset(tok)
+    run.__name__ = gen.__name__
+    return run
+
+
+GENERATORS = {name: _with_look(g) for name, g in GENERATORS.items()}

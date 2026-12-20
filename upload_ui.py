@@ -223,7 +223,14 @@ class UploadPanel(ttk.Frame):
         present = {s for f, recs in self._chosen_batches() for r in recs for s in r.get("files", {})}
         for c, h in enumerate(("", "Site", "Login", "What will happen", "Progress")):
             ttk.Label(self.sgrid, text=h, style="Hint.TLabel").grid(row=0, column=c, sticky="w", padx=4)
-        for i, s in enumerate(SITES.SITE_ORDER, start=1):
+        # only the sites that matter now: ones you sell on, have a login for, or have files for; the rest behind a toggle
+        sell = getattr(self.app, "site_vars", {})
+        if not hasattr(self, "show_all_sites"):
+            self.show_all_sites = tk.BooleanVar(value=False)
+        hidden = [s for s in SITES.SITE_ORDER if s not in present and not (sell.get(s) and sell[s].get())
+                  and not all(logins.get(s, {}).get(k) for k in ("username", "password", "host"))]
+        order = [s for s in SITES.SITE_ORDER if s not in hidden or self.show_all_sites.get()]
+        for i, s in enumerate(order, start=1):
             if SITES.SITES[s].get("manual"):           # iStock: no FTP, the folder is dragged into ESP
                 ttk.Label(self.sgrid, text=SITES.SITES[s]["label"], width=14).grid(row=i, column=1, sticky="w", padx=4)
                 b = ttk.Button(self.sgrid, text="📂 Open folders", command=lambda s=s: self._open_site_folders(s))
@@ -246,7 +253,7 @@ class UploadPanel(ttk.Frame):
             if ok:
                 ttk.Label(self.sgrid, text="✔ saved", style="Good.TLabel").grid(row=i, column=2, sticky="w", padx=4)
             else:
-                b = ttk.Button(self.sgrid, text="Add login…", command=self._go_logins)
+                b = ttk.Button(self.sgrid, text="Add login…", command=lambda s=s: self._go_logins(s))
                 b.grid(row=i, column=2, sticky="w", padx=4)
             what = ttk.Label(self.sgrid, text="" if s in present else "nothing made for this site", style="Hint.TLabel", width=46)
             what.grid(row=i, column=3, sticky="w", padx=4)
@@ -255,6 +262,10 @@ class UploadPanel(ttk.Frame):
             st = ttk.Label(self.sgrid, text="", style="Hint.TLabel")
             st.grid(row=i, column=5, sticky="w", padx=4)
             self.srow[s] = {"ok": ok and s in present, "what": what, "bar": pb, "state": st}
+        if hidden:
+            ttk.Checkbutton(self.sgrid, text=(f"Show all sites ({len(hidden)} hidden: not ticked, no login, nothing made)"),
+                            variable=self.show_all_sites, command=self._fill_sites).grid(row=len(order) + 1, column=1, columnspan=4,
+                                                                                          sticky="w", padx=4, pady=(4, 0))
         self.sgrid.columnconfigure(3, weight=1)
 
     def _thumb(self, folder, base):
@@ -357,10 +368,10 @@ class UploadPanel(ttk.Frame):
         self.log.insert("end", f"{SITES.SITES[site]['label']}: {SITES.SITES[site]['after']}\n")
         self.log.see("end")
 
-    def _go_logins(self):
+    def _go_logins(self, site=None):
         go = getattr(self.app, "_go_logins", None)
         if go:
-            go()
+            go(site)
 
     def _save_opts(self):
         self.app.ui.update(upload_sites=[s for s, v in self.site_on.items() if v.get()], upload_skip_sent=self.skip_sent.get(),

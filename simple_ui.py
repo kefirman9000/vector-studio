@@ -96,6 +96,17 @@ def _fmt_secs(sec):
         return f"{sec // 60} min {sec % 60:02d} s"
     return f"{sec // 3600} h {sec % 3600 // 60:02d} min"
 
+class _MenuEntry:
+    """Lets code that set a button's text set a menu entry's label instead."""
+    def __init__(self, menu, index):
+        self.menu, self.index = menu, index
+
+    def configure(self, text=None, **kw):
+        if text is not None:
+            self.menu.entryconfigure(self.index, label=text)
+    config = configure
+
+
 class SimpleMode:
     """Mixed into App. Uses App's shared settings (sites, output folder) and worker thread."""
 
@@ -167,17 +178,17 @@ class SimpleMode:
 
         opts = self.s_opts = ttk.Frame(mid)
         opts.grid(row=1, column=0, sticky="ew", pady=(8, 0))
-        self.s_style_cb = self._s_opt(opts, 0, "Style", self.s_style, 21)
+        self.s_style_cb = self._s_opt(opts, 0, "Style", self.s_style, 19)
         self._s_opt(opts, 1, "Colors", self.s_mood, 11, [ANY_COLORS] + [m for m in palettes.MOODS if m != "random"])
-        self.s_size_cb = self._s_opt(opts, 2, "Shape", self.s_size, 16)
+        self.s_size_cb = self._s_opt(opts, 2, "Shape", self.s_size, 15)
         self._s_opt(opts, 3, "Holiday", self.s_holiday, 13, [NO_HOLIDAY, RANDOM_HOLIDAY] + [x["label"] for x in seasons.SEASONS.values()])
         opts.columnconfigure(4, weight=1)
         o2 = ttk.Frame(opts)
         o2.grid(row=1, column=0, columnspan=5, sticky="w", pady=(6, 0))
         for i, (lab, var, vals, w) in enumerate((("Background", self.s_bg, list(BG_OPTS), 8), ("Detail", self.s_detail, list(DETAIL_OPTS), 8),
                                                  ("Shape size", self.s_scale, list(SCALE_OPTS), 8),
-                                                 ("Font", self.s_font, list(fonts.OPTIONS), 18),
-                                                 ("After 👍 Keep", self.s_after, AFTER_KEEP, 15))):
+                                                 ("Font", self.s_font, list(fonts.OPTIONS), 15),
+                                                 ("After 👍 Keep", self.s_after, AFTER_KEEP, 12))):
             self._s_opt(o2, i, lab, var, w, vals)
         self.s_font.trace_add("write", lambda *a: self.ui.__setitem__("simple_font", self.s_font.get()))
         mx = ttk.Checkbutton(o2, text="🎲 Mix it up", variable=self.s_mixit,
@@ -234,19 +245,19 @@ class SimpleMode:
         clr.bind("<Button-1>", lambda e: self._simple_clear_kept())
         low = ttk.Frame(side)
         low.pack(side="bottom", fill="x")
-        ttk.Label(low, text="SELL ON", style="Caps.TLabel").pack(anchor="w")
-        sg = ttk.Frame(low)
-        sg.pack(fill="x", pady=(4, 0))
-        for i, s in enumerate(SITES.SITE_ORDER):
-            ttk.Checkbutton(sg, text=SITES.SITES[s]["label"], variable=self.site_vars[s],
-                            command=self._simple_save_sites).grid(row=i // 2, column=i % 2, sticky="w", pady=1)
-        sg.columnconfigure((0, 1), weight=1)
-        fr = ttk.Frame(low)
-        fr.pack(fill="x", pady=(6, 0))
-        ttk.Label(fr, text="Extra files:").pack(side="left")
-        ttk.Checkbutton(fr, text="PNG", variable=self.f_png[2000], command=self._save_formats).pack(side="left", padx=(6, 0))
-        ttk.Checkbutton(fr, text="SVG", variable=self.f_svg, command=self._save_formats).pack(side="left", padx=(6, 0))
-        ttk.Checkbutton(fr, text="PDF", variable=self.f_pdf, command=self._save_formats).pack(side="left", padx=(6, 0))
+        sh_ = ttk.Frame(low)
+        sh_.pack(fill="x")
+        ttk.Label(sh_, text="SELL ON", style="Caps.TLabel").pack(side="left")
+        chg = ttk.Label(sh_, text="Change…", style="Link.TLabel", cursor="hand2")
+        chg.pack(side="right")
+        chg.bind("<Button-1>", lambda e: self._go("Sites & output"))
+        self.s_sites_lbl = ttk.Label(low, text="", wraplength=290, justify="left")
+        self.s_sites_lbl.pack(anchor="w", pady=(4, 0))
+        for v_ in list(self.site_vars.values()) + [self.f_png[2000], self.f_svg, self.f_pdf]:
+            v_.trace_add("write", lambda *a: self._simple_sites_summary())
+        for v_ in self.site_vars.values():
+            v_.trace_add("write", lambda *a: self._simple_save_sites())
+        self._simple_sites_summary()
         mk = ttk.Frame(low)
         mk.pack(fill="x", pady=(10, 0))
         ttk.Label(mk, text="MAKE", style="Caps.TLabel").pack(side="left")
@@ -259,7 +270,6 @@ class SimpleMode:
         vp.pack(fill="x", pady=(4, 0))
         ttk.Checkbutton(vp, text="Video preview on the card (V)", variable=self.s_motion_var,
                         command=lambda: self._simple_motion_toggle(self.s_motion_var.get())).pack(side="left")
-        ttk.Label(vp, text="off = faster", style="Hint.TLabel").pack(side="left", padx=6)
         self.s_save_btn = ttk.Button(low, text="💾  Save kept designs", style="BigAccent.TButton", command=self._simple_save)
         self.s_save_btn.pack(fill="x", pady=(6, 4))
         self.after_idle(self._simple_output_changed)
@@ -267,13 +277,17 @@ class SimpleMode:
         ar.pack(fill="x", pady=(2, 0))
         ttk.Label(ar, text="Or make").pack(side="left")
         ttk.Combobox(ar, textvariable=self.s_auto_n, values=["10", "20", "50", "100", "200"], width=4).pack(side="left", padx=4)
-        ttk.Label(ar, text="at once:").pack(side="left")
-        ar2 = ttk.Frame(low)
-        ar2.pack(fill="x", pady=(4, 0))
-        ar2.columnconfigure((0, 1), weight=1, uniform="a")
-        self.s_auto_btn = ttk.Button(ar2, text="⚡ Straight to files", command=self._simple_auto)
-        self.s_auto_btn.grid(row=0, column=0, sticky="ew", padx=(0, 3))
-        ttk.Button(ar2, text="✅ Review first", command=self._simple_review).grid(row=0, column=1, sticky="ew", padx=(3, 0))
+        ttk.Label(ar, text="like this:").pack(side="left")
+        bm = ttk.Menubutton(low, text="⚡ Make a batch ▾")
+        bmm = tk.Menu(bm, tearoff=0)
+        bmm.add_command(label="✅ Review first (pick the keepers)", command=self._simple_review)
+        bmm.add_command(label="⚡ Straight to files", command=self._simple_auto)
+        bmm.add_separator()
+        bmm.add_command(label="🧪 Open in Batch for more options…", command=self._simple_to_batch)
+        bm["menu"] = bmm
+        bm.pack(fill="x", pady=(4, 0))
+        self._s_batch_menu = bmm
+        self.s_auto_btn = _MenuEntry(bmm, 1)          # old name: its label follows Vectors / Videos
         lr = ttk.Frame(low)
         lr.pack(fill="x", pady=(6, 0))
         lr.columnconfigure((0, 1), weight=1, uniform="l")
@@ -307,7 +321,7 @@ class SimpleMode:
 
     def _s_opt(self, parent, col, label, var, width, values=None):
         box = ttk.Frame(parent)
-        box.grid(row=0, column=col, sticky="w", padx=(0, 12))
+        box.grid(row=0, column=col, sticky="w", padx=(0, 8))
         ttk.Label(box, text=label, style="Hint.TLabel").pack(anchor="w")
         cb = ttk.Combobox(box, textvariable=var, state="readonly", width=width, values=values or [])
         cb.pack(anchor="w")
@@ -1548,6 +1562,27 @@ class SimpleMode:
             self._simple_meta_text()
 
     # ------------------------------------------------------------- save / auto / upload
+    def _simple_sites_summary(self):
+        if not hasattr(self, "s_sites_lbl"):
+            return
+        on = [SITES.SITES[s]["label"] for s, v in self.site_vars.items() if v.get()]
+        extra = [n for n, v in (("PNG", self.f_png[2000]), ("SVG", self.f_svg), ("PDF", self.f_pdf)) if v.get()]
+        txt = ", ".join(on) if on else "No site ticked yet"
+        if extra:
+            txt += "  ·  plus " + ", ".join(extra)
+        self.s_sites_lbl.configure(text=txt)
+
+    def _simple_to_batch(self):
+        """Carry the Create settings over to the Batch page, for its extra options."""
+        if self.s_cat.get() in (ANYTHING, VIDEO):
+            self._go("Batch")
+            return
+        s = self._simple_settings()
+        s["count"] = self._s_n()
+        s["mix_it_up"] = self.s_mixit.get()
+        self.apply_settings(s)
+        self._go("Batch")
+
     def _simple_save_sites(self):
         self.ui["sites"] = [s for s, v in self.site_vars.items() if v.get()]
         from vsg import jobs

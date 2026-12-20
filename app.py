@@ -440,8 +440,8 @@ class App(SimpleMode, tk.Tk):
         except Exception:
             self._fallback_theme()
         st = ttk.Style()
-        fg2 = "#9aa0a6" if self.dark else "#5f6368"
-        st.configure("Hint.TLabel", foreground=fg2, font=("Segoe UI", 8))
+        fg2 = "#b4b9bf" if self.dark else "#5f6368"
+        st.configure("Hint.TLabel", foreground=fg2, font=("Segoe UI", 9))
         st.configure("Head.TLabel", font=("Segoe UI Semibold", 11))
         st.configure("Big.TLabel", font=("Segoe UI Semibold", 14))
         st.configure("Accent.TLabel", foreground="#f5a524")
@@ -505,8 +505,8 @@ class App(SimpleMode, tk.Tk):
         jobs._save("ui.json", self.ui)
 
     # ================================================================ layout
-    NAV = [("MAKE", ["Create", "Batch", "Review"]), ("FINE-TUNE", ["Customize", "Sites & output"]),
-           ("SELL", ["Upload", "Results", "Queue"]), ("MORE", ["Logins"])]
+    NAV = [("MAKE", ["Create", "Batch", "Review"]), ("SETTINGS", ["Customize", "Sites & output", "Logins"]),
+           ("SELL", ["Upload", "Results", "Queue"])]
     NAV_ICONS = {"Create": "✨", "Batch": "🧪", "Review": "✅", "Customize": "🎛", "Sites & output": "🌐", "Upload": "⬆",
                  "Results": "📈", "Queue": "🗂", "Logins": "🔑"}
 
@@ -516,23 +516,14 @@ class App(SimpleMode, tk.Tk):
         self._build_link_strip()
         sb = ttk.Frame(self, padding=(14, 4, 14, 6))          # status bar along the bottom
         sb.pack(side="bottom", fill="x")
-        self.pb = ttk.Progressbar(sb, mode="determinate", length=240)
-        self.pb.pack(side="left")
+        self.pb = ttk.Progressbar(sb, mode="determinate", length=240)   # shown only while something runs
         self.status = ttk.Label(sb, text="Ready", style="Hint.TLabel")
         self.status.pack(side="left", padx=8)
         ttk.Button(sb, text="📂 Output folder", command=self._open_folder).pack(side="right", padx=2)
         self.log_btn = ttk.Button(sb, text="Show log", command=self._toggle_log)
         self.log_btn.pack(side="right", padx=2)
-        self.stop_btn = ttk.Button(sb, text="■ Stop", command=self._stop, state="disabled")
-        self.stop_btn.pack(side="right", padx=2)
+        self.stop_btn = ttk.Button(sb, text="■ Stop", command=self._stop, state="disabled")   # shown only while working
         self.log_frame = ttk.Frame(self, padding=(14, 0, 14, 0))
-        rbar = ttk.Frame(self.log_frame)
-        rbar.pack(fill="x", pady=(0, 4))
-        ttk.Label(rbar, text="RATINGS", style="Caps.TLabel").pack(side="left", padx=(0, 8))
-        ttk.Button(rbar, text="💾 Export ratings (CSV)…", command=self._ratings_export).pack(side="left", padx=2)
-        ttk.Button(rbar, text="📋 Copy ratings summary", command=self._ratings_copy).pack(side="left", padx=2)
-        ttk.Button(rbar, text="↶ Undo last rating", command=self._ratings_undo).pack(side="left", padx=2)
-        ttk.Button(rbar, text="🗑 Clear ratings", command=self._ratings_clear).pack(side="left", padx=2)
         self.log = tk.Text(self.log_frame, height=8, wrap="none", font=("Consolas", 9), relief="flat")
         self.log.pack(fill="both", expand=True)
 
@@ -571,11 +562,16 @@ class App(SimpleMode, tk.Tk):
         ttk.Radiobutton(pm, text="none kept (I click the ones I want)", variable=self.pick_mode, value="keep").pack(side="left", padx=(6, 0))
         ttk.Label(acts, text="Pick = you choose the keepers in Review before anything is saved. Save all = straight to your folder.",
                   style="Hint.TLabel", wraplength=420).grid(row=3, column=0, columnspan=2, sticky="w", padx=2)
-        ttk.Button(acts, text="🗂 Do it later (queue)", command=self._add_job).grid(row=4, column=0, sticky="ew", padx=2, pady=2)
-        ttk.Button(acts, text="🎲 Totally random batch…", command=self._random_batch).grid(row=4, column=1, sticky="ew", padx=2, pady=2)
-        ttk.Button(acts, text="📚 Printable PDF pack…", command=self._pdf_pack).grid(row=5, column=0, columnspan=2, sticky="ew", padx=2, pady=2)
+        ttk.Button(acts, text="🗂 Add to queue", command=self._add_job).grid(row=4, column=0, sticky="ew", padx=2, pady=2)
+        mb_ = ttk.Menubutton(acts, text="More ▾")
+        mm_ = tk.Menu(mb_, tearoff=0)
+        mm_.add_command(label="🎲 Totally random batch…", command=self._random_batch)
+        mm_.add_command(label="📚 Printable PDF pack…", command=self._pdf_pack)
+        mm_.add_command(label="🗓 Holiday packs…", command=self._holiday_pack)
+        mb_["menu"] = mm_
+        mb_.grid(row=4, column=1, sticky="ew", padx=2, pady=2)
         pr = ttk.Frame(acts)
-        pr.grid(row=6, column=0, columnspan=2, sticky="w", padx=2)
+        pr.grid(row=5, column=0, columnspan=2, sticky="w", padx=2)
         ttk.Button(pr, text="Preview", command=self._preview).pack(side="left")
         ttk.Checkbutton(pr, text="Live", variable=self.auto_prev).pack(side="left", padx=6)
         lslot = Slot(left, width=440)
@@ -642,11 +638,18 @@ class App(SimpleMode, tk.Tk):
         ttk.Label(bar, text="◆", style="Logo.TLabel").pack(side="left")
         ttk.Label(bar, text="Vector Studio", style="Big.TLabel").pack(side="left", padx=(6, 0))
         ttk.Label(bar, text=f"v{__version__}", style="Hint.TLabel").pack(side="left", padx=(6, 18), pady=(6, 0))
-        self.upd_btn = ttk.Button(bar, text="⟳ Check for updates", command=self._check_updates)
-        self.upd_btn.pack(side="right")                       # top-right corner, both modes
+        more = ttk.Menubutton(bar, text="⋯", width=3)
+        mm = tk.Menu(more, tearoff=0)
+        mm.add_command(label="❓ Help", command=self._help)
+        mm.add_command(label="⟳ Check for updates", command=self._check_updates)
+        mm.add_separator()
+        mm.add_command(label="📋 Report for Claude", command=self._make_report)
+        more["menu"] = mm
+        more.pack(side="right")
         ttk.Button(bar, text="◐", width=3, command=self._toggle_theme).pack(side="right", padx=6)
-        ttk.Button(bar, text="❓ Help", command=self._help).pack(side="right")
-        ttk.Button(bar, text="📋 Report for Claude", command=self._make_report).pack(side="right", padx=6)
+        # only shown once a newer version is out (the app checks by itself); "Check for updates" is in the ⋯ menu
+        self.upd_btn = ttk.Button(bar, text="⟳ Check for updates", command=self._check_updates)
+        self._upd_before = more
         ttk.Button(bar, text="🔍 Find a style", command=self._find_style).pack(side="right", padx=6)
         self.banner = self.s_banner = ttk.Label(bar, text="", style="Good.TLabel", cursor="hand2", font=("Segoe UI Semibold", 10))
         self.banner.pack(side="right", padx=14)
@@ -660,7 +663,7 @@ class App(SimpleMode, tk.Tk):
             "✨ Create: browse designs one at a time and keep the ones you like, or make a batch or candidates to review.\n\n"
             "🧪 Batch: go through steps 1 to 5 (what, how many, size, look, where it's saved). The box at the top says in plain "
             "words what will happen. Then press 'Make, then let me pick' (you choose the keepers in Review), 'Make and save "
-            "them all now' (straight to your folder) or 'Do it later' (queue). 🎲 Totally random batch randomizes everything.\n\n"
+            "them all now' (straight to your folder) or 'Add to queue' (do it later). 🎲 Totally random batch randomizes everything.\n\n"
             "📚 Printable PDF pack (Batch page): one PDF with many matching pages: alphabet tracing A to Z, numbers and counting, "
             "math practice, mazes easy to hard, a preschool mix, or a mandala coloring book, on Letter or A4, with a cover and a "
             "preview image for your listing. 🗓 Holiday packs: one click makes a batch for Valentine's Day, Lunar New Year, "
@@ -672,6 +675,16 @@ class App(SimpleMode, tk.Tk):
             "🎛 Customize fine-tunes size, detail, colors and layout. 🌐 Sites & output picks the sites, folder and extra files.\n\n"
             "⬆ Upload sends finished batches to the sites. 📈 Results imports your sales. 🗂 Queue runs saved jobs.\n\n"
             "Shortcuts: F5 re-roll · Ctrl+B variations · Ctrl+G generate · Ctrl+K add to queue · Ctrl+F find a style"))
+
+    def _empty_state(self, parent, title, text, btn=None, cmd=None):
+        """A centred message with one button, laid over an empty list; show/hide with .show(True/False)."""
+        box = ttk.Frame(parent, padding=24)
+        ttk.Label(box, text=title, style="Head.TLabel").pack()
+        ttk.Label(box, text=text, style="Hint.TLabel", wraplength=420, justify="center").pack(pady=(4, 12))
+        if btn:
+            ttk.Button(box, text=btn, command=cmd, style="Accent.TButton").pack()
+        box.show = lambda on: box.place(relx=0.5, rely=0.42, anchor="center") if on else box.place_forget()
+        return box
 
     def _section(self, parent, text):
         ttk.Label(parent, text=text, style="Head.TLabel").pack(anchor="w", pady=(12, 4))
@@ -1026,8 +1039,11 @@ class App(SimpleMode, tk.Tk):
     def _build_customize(self, nb):
         sf = ScrollFrame(nb)
         nb.add(sf, text="Customize")
-        f = ttk.Frame(sf.body, padding=8)
-        f.pack(fill="both", expand=True)
+        outer = ttk.Frame(sf.body)
+        outer.pack(fill="both", expand=True)
+        f = ttk.Frame(outer, padding=8, width=640)         # sliders stay a comfortable length on wide windows
+        f.pack(anchor="nw", fill="y", expand=True)
+        f.pack_propagate(True)
         top = ttk.Frame(f)
         top.pack(fill="x")
         ttk.Button(top, text="🎲 Surprise me", command=self._surprise, style="Accent.TButton").pack(side="left")
@@ -1071,6 +1087,11 @@ class App(SimpleMode, tk.Tk):
         ttk.Label(g, text="Pattern layout").grid(row=10, column=0, sticky="w", pady=2)
         ttk.Combobox(g, textvariable=self.pv["pattern_layout"], values=["auto", "tossed", "grid", "brick", "halfdrop", "rows", "tilted", "ditsy"],
                      state="readonly", width=10).grid(row=10, column=1, sticky="w", padx=8)
+        ttk.Label(g, text="Pop figures look").grid(row=11, column=0, sticky="w", pady=2)
+        ttk.Combobox(g, textvariable=self.pv["pop_look"], values=["classic", "light", "full"], state="readonly",
+                     width=10).grid(row=11, column=1, sticky="w", padx=8)
+        ttk.Label(g, text="light = faces, hats and confetti marks; full = also soft colours, shirts and an offset print",
+                  style="Hint.TLabel").grid(row=12, column=0, columnspan=2, sticky="w")
         ttk.Label(g, text="Icon theme").grid(row=3, column=0, sticky="w", pady=2)
         self.theme_ui = tk.StringVar(value="(random)")
         tcb = ttk.Combobox(g, textvariable=self.theme_ui, values=["(random)"] + sorted(icons.THEMES), state="readonly", width=16)
@@ -1189,7 +1210,7 @@ class App(SimpleMode, tk.Tk):
         sf = ScrollFrame(nb)
         nb.add(sf, text="Sites & output")
         f = ttk.Frame(sf.body, padding=8)
-        f.pack(fill="both", expand=True)
+        f.pack(anchor="nw", fill="y", expand=True)          # a readable column, not stretched across a wide window
         self._section(f, "Quick setups")
         qr = ttk.Frame(f)
         qr.pack(fill="x")
@@ -1206,8 +1227,8 @@ class App(SimpleMode, tk.Tk):
         for s in SITES.SITE_ORDER:
             r = ttk.Frame(f)
             r.pack(fill="x", pady=1)
-            ttk.Checkbutton(r, text=SITES.SITES[s]["label"], variable=self.site_vars[s]).pack(side="left")
-            ttk.Label(r, text=info.get(s, ""), style="Hint.TLabel").pack(side="right")
+            ttk.Checkbutton(r, text=SITES.SITES[s]["label"], variable=self.site_vars[s], width=16).pack(side="left")
+            ttk.Label(r, text=info.get(s, ""), style="Hint.TLabel").pack(side="left", padx=(8, 0))
         ttk.Label(f, text="Each site gets its own folder with exactly the files and spreadsheet it asks for.",
                   style="Hint.TLabel", wraplength=340).pack(anchor="w", pady=(4, 0))
         self._section(f, "Also save (for your own use or other shops)")
@@ -1302,11 +1323,17 @@ class App(SimpleMode, tk.Tk):
         ttk.Button(bar, text="🧩 Layout", command=lambda: self._reroll("layout")).pack(side="left", padx=4)
         self.font_btn = ttk.Button(bar, text="🔤 Font ▾", command=self._font_menu)
         self.font_btn.pack(side="left", padx=4)
-        ttk.Button(bar, text="▦ Variations", command=self._variations).pack(side="left", padx=4)
-        ttk.Button(bar, text="🔒 Lock seed", command=self._lock_seed).pack(side="left", padx=4)
-        ttk.Button(bar, text="Unlock", command=lambda: self.seed.set("")).pack(side="left", padx=4)
-        ttk.Button(bar, text="✎ Metadata", command=self._edit_current_meta).pack(side="left", padx=4)
-        ttk.Button(bar, text="⬇ Export this", command=self._export_current, style="Accent.TButton").pack(side="left", padx=4)
+        # the main action stays in view on the right however narrow the panel; the rarer ones sit in a menu
+        ttk.Button(bar, text="⬇ Export this", command=self._export_current, style="Accent.TButton").pack(side="right", padx=(4, 0))
+        pm_ = ttk.Menubutton(bar, text="⋯", width=3)
+        pmm = tk.Menu(pm_, tearoff=0)
+        pmm.add_command(label="▦ Variations (Ctrl+B)", command=self._variations)
+        pmm.add_command(label="✎ Edit title and keywords…", command=self._edit_current_meta)
+        pmm.add_separator()
+        pmm.add_command(label="🔒 Lock seed (keep this layout)", command=self._lock_seed)
+        pmm.add_command(label="🔓 Unlock seed", command=lambda: self.seed.set(""))
+        pm_["menu"] = pmm
+        pm_.pack(side="right", padx=4)
         self.canvas = tk.Canvas(f, bg=self.canvas_bg, highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Configure>", lambda e: self._redraw_preview_soon())
@@ -1347,6 +1374,10 @@ class App(SimpleMode, tk.Tk):
         self.grid_cv.bind("<Button-1>", self._grid_click)
         self.grid_cv.bind("<Double-Button-1>", self._grid_inspect)
         self.grid_cv.bind("<Button-3>", self._grid_meta)
+        self.review_empty = self._empty_state(holder, "Nothing to review yet",
+                                              "Make a batch of candidates and pick the keepers here before anything is saved.",
+                                              "✅ Set up candidates…", lambda: self._go("Batch"))
+        self.review_empty.show(True)
 
     def _build_queue(self, nb):
         f = ttk.Frame(nb, padding=6)
@@ -1369,8 +1400,11 @@ class App(SimpleMode, tk.Tk):
             self.qtree.heading(c, text=c.title())
             self.qtree.column(c, width=w, anchor="w")
         self.qtree.pack(fill="both", expand=True)
-        ttk.Label(f, text="Add jobs with 'Add to queue' (left). The queue runs them one after another and is saved between sessions.",
+        ttk.Label(f, text="Add jobs with '🗂 Add to queue' on the Batch page. The queue runs them one after another and is saved between sessions.",
                   style="Hint.TLabel").pack(anchor="w", pady=(6, 0))
+        self.queue_empty = self._empty_state(self.qtree, "The queue is empty",
+                                             "Set up a batch, then choose 🗂 Add to queue to run it later, one job after another.",
+                                             "Set up a batch…", lambda: self._go("Batch"))
 
     def _build_upload(self, nb):
         from upload_ui import UploadPanel
@@ -1407,6 +1441,15 @@ class App(SimpleMode, tk.Tk):
         bar.pack(fill="x")
         ttk.Button(bar, text="Import report CSV...", command=self._import_results, style="Accent.TButton").pack(side="left")
         ttk.Button(bar, text="Clear results", command=self._clear_results).pack(side="left", padx=6)
+        rb = ttk.Menubutton(bar, text="👍 Your ratings ▾")
+        rm = tk.Menu(rb, tearoff=0)
+        rm.add_command(label="💾 Export ratings (CSV)…", command=self._ratings_export)
+        rm.add_command(label="📋 Copy ratings summary", command=self._ratings_copy)
+        rm.add_command(label="↶ Undo last rating", command=self._ratings_undo)
+        rm.add_separator()
+        rm.add_command(label="🗑 Clear ratings", command=self._ratings_clear)
+        rb["menu"] = rm
+        rb.pack(side="right")
         ttk.Label(bar, text="Download accepted / rejected / sales / earnings reports from each site and import them here.",
                   style="Hint.TLabel").pack(side="left", padx=8)
         cols = ("kind", "style", "files", "accepted", "rejected", "rate", "sales", "earnings", "reason")
@@ -1417,11 +1460,16 @@ class App(SimpleMode, tk.Tk):
         self.rtree.pack(fill="both", expand=True, pady=8)
         self.rsum = ttk.Label(f, text="", style="Hint.TLabel")
         self.rsum.pack(anchor="w")
+        self.results_empty = self._empty_state(self.rtree, "No results yet",
+                                               "Download your accepted, rejected and sales reports from each site and import them "
+                                               "to see which styles sell.", "Import report CSV…", self._import_results)
         self._refresh_results()
 
     def _refresh_results(self):
         self.rtree.delete(*self.rtree.get_children())
         rows = results.summary()
+        if hasattr(self, "results_empty"):
+            self.results_empty.show(not rows)
         for a in rows:
             self.rtree.insert("", "end", values=(a["kind"], a["style"], a["files"], a["accepted"], a["rejected"],
                                                  "" if a["rate"] is None else f"{a['rate']}%", a["sales"], f"{a['earn']:.2f}", a["top_reason"]))
@@ -1456,9 +1504,27 @@ class App(SimpleMode, tk.Tk):
             results.clear()
             self._refresh_results()
 
-    def _go_logins(self):
-        """Show the Logins page (from the Upload panel)."""
+    def _go_logins(self, site=None):
+        """Show the Logins page (from the Upload panel), opened at that site's form."""
         self.nb.select(self.tab_logins)
+        lf = getattr(self, "_login_frames", {}).get(site)
+        if lf is None:
+            return
+        if not lf.winfo_ismapped():                    # under "Other sites": unfold it
+            for w in lf.master.master.winfo_children():
+                if isinstance(w, ttk.Button) and str(w.cget("text")).startswith("Other sites"):
+                    w.invoke()
+                    break
+        def focus():
+            try:
+                lf.winfo_children()[2].focus_set()     # the User box
+                self.tab_logins.update_idletasks()
+                y = lf.winfo_rooty() - self.tab_logins.body.winfo_rooty()
+                h = max(1, self.tab_logins.body.winfo_height())
+                self.tab_logins.cv.yview_moveto(max(0.0, y / h - 0.02))
+            except Exception:
+                pass
+        self.after(80, focus)
 
     def _open_path(self, path):
         if sys.platform == "win32":
@@ -1479,11 +1545,32 @@ class App(SimpleMode, tk.Tk):
                   style="Hint.TLabel", wraplength=900).pack(anchor="w", pady=(0, 8))
         self.login_rows = {}
         logins = uploader.load_logins()
-        for s in SITES.SITE_ORDER:
-            if SITES.SITES[s].get("manual"):           # iStock: no FTP, nothing to log in to
-                continue
-            lf = ttk.LabelFrame(f, text=SITES.SITES[s]["label"], padding=8)
+        sites_ = [s for s in SITES.SITE_ORDER if not SITES.SITES[s].get("manual")]     # iStock: no FTP, nothing to log in to
+        used = [s for s in sites_ if self.site_vars[s].get() or logins[s]["source"]]
+        rest = [s for s in sites_ if s not in used]
+        if used:
+            ttk.Label(f, text="SITES YOU SELL ON", style="Caps.TLabel").pack(anchor="w", pady=(4, 0))
+        main_box = ttk.Frame(f)
+        main_box.pack(fill="x")
+        other_btn = ttk.Button(f, text=f"Other sites ({len(rest)}) ▸")
+        other_box = ttk.Frame(f)
+        if rest:
+            other_btn.pack(anchor="w", pady=(10, 0))
+        def toggle_other():
+            if other_box.winfo_ismapped():
+                other_box.pack_forget()
+                other_btn.configure(text=f"Other sites ({len(rest)}) ▸")
+            else:
+                other_box.pack(fill="x", after=other_btn)
+                other_btn.configure(text=f"Other sites ({len(rest)}) ▴")
+        other_btn.configure(command=toggle_other)
+        if not used:
+            toggle_other()
+        self._login_frames = {}
+        for s in used + rest:
+            lf = ttk.LabelFrame(main_box if s in used else other_box, text=SITES.SITES[s]["label"], padding=8)
             lf.pack(fill="x", pady=4)
+            self._login_frames[s] = lf
             lg = logins[s]
             u, p, h = tk.StringVar(value=lg["username"]), tk.StringVar(), tk.StringVar(value=lg["host"])
             ttk.Label(lf, text=SITES.SITES[s]["login_hint"], style="Hint.TLabel", wraplength=900).grid(row=0, column=0, columnspan=8, sticky="w")
@@ -1767,6 +1854,14 @@ class App(SimpleMode, tk.Tk):
         for b in (self.gen_btn, self.review_btn, self.run_q_btn):
             b["state"] = st
         self.stop_btn["state"] = "normal" if on else "disabled"
+        if on:
+            if not self.pb.winfo_ismapped():
+                self.pb.pack(side="left", before=self.status)
+            if not self.stop_btn.winfo_ismapped():
+                self.stop_btn.pack(side="right", padx=2)
+        else:
+            self.pb.pack_forget()
+            self.stop_btn.pack_forget()
         if not on:
             self._draw_grid()
         self.status.configure(text=label or ("Working..." if on else "Ready"))
@@ -2531,6 +2626,8 @@ class App(SimpleMode, tk.Tk):
 
     def _refresh_queue(self):
         self.qtree.delete(*self.qtree.get_children())
+        if hasattr(self, "queue_empty"):
+            self.queue_empty.show(not self.job_list)
         for j in self.job_list:
             d = jobs.describe(j["settings"])
             self.qtree.insert("", "end", iid=j["id"], values=(d["what"], d["styles"], d["season"], d["count"], d["size"],
@@ -2785,6 +2882,8 @@ class App(SimpleMode, tk.Tk):
         self._grid_after = None
         cv = self.grid_cv
         cv.delete("all")
+        if hasattr(self, "review_empty"):
+            self.review_empty.show(not getattr(self, "cands", None))
         self._grid_cols = self._cols()
         self._grid_n = 0
         self._grid_add_new()
@@ -3086,6 +3185,8 @@ class App(SimpleMode, tk.Tk):
             return
         self.banner.configure(text=f"New version {info['latest']} is out")
         self.upd_btn.configure(text=f"⬆ Update to {info['latest']}", style="Accent.TButton")
+        if not self.upd_btn.winfo_ismapped():
+            self.upd_btn.pack(side="right", padx=6, before=self._upd_before)
         if silent:
             return
         notes = (info["notes"] or "").strip()[:800]

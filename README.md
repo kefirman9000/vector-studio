@@ -15,9 +15,19 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
-## New in 1.131.2
+## New in 1.132.0
 
-- **The Ideas tab is gone.** The navigation now ends with 🔑 Logins. Start-up is lighter because the idea thumbnails are no longer drawn, and if the app was last left on Ideas it now opens on Create. Best sellers still show on the Results tab.
+- **Pop figures look** (Customize › Layout): *classic* is unchanged. *Light* adds simple faces, headwear (beanies, caps, headphones, a hair tuft) and confetti marks (dots, rings, plus signs, dotted arcs, sparkles) in place of the dash marks and ray bursts. *Full* also uses soft modern colours with a navy line, shirts in a second colour, slightly bigger heads, an offset "risograph" print and round-dot floors. The new looks set the figures well apart from any one artist's hand, and their keywords say so (cute characters, pastel colors, risograph).
+- **Tidier window:**
+  - The Ideas tab is gone. The menu is now Make, Settings (Customize, Sites & output, Logins) and Sell.
+  - The top bar keeps Find a style and the theme switch; Help, Check for updates and Report for Claude are in the ⋯ menu. An Update button appears by itself when a new version is out.
+  - Review, Results and Queue show a short message and a button when they're empty.
+  - The progress bar and Stop only show while something is running. Your ratings (export, copy, undo, clear) moved from the log panel to Results.
+  - Create: the site checkboxes are a one-line summary with a Change… link (set them on Sites & output), and one "⚡ Make a batch ▾" menu holds Review first, Straight to files and the new *Open in Batch* (carries your Create settings over). The option boxes no longer run off the right edge.
+  - Batch: "Do it later" is now "🗂 Add to queue", and Random batch, PDF pack and Holiday packs sit under More ▾. On the preview, Export this always stays in view; Variations, metadata and the seed lock are in its ⋯ menu.
+  - Sites & output and Customize keep a readable column instead of stretching across a wide window.
+  - Upload lists only the sites you sell on, have a login for or have files for (Show all sites shows the rest), and Add login… opens that site's form. Logins shows your sites first, the rest under Other sites.
+  - Hint text is a little bigger and easier to read.
 
 ## New in 1.131.1
 
