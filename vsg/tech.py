@@ -555,3 +555,8 @@ STYLES["y2k_windows"] = "Y2K retro computer windows"
 GENERATORS["y2k_windows"] = _t5.y2k_windows
 STYLES["mech_drawing"] = "Mechanical engineering drawing"
 GENERATORS["mech_drawing"] = _t5.mech_drawing
+
+
+from . import retro_os as _ros  # noqa: E402  classic grey 90s desktop windows, frames and kits
+STYLES.update(_ros.STYLES)
+GENERATORS.update(_ros.GENERATORS)
