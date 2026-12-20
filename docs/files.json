@@ -1,5 +1,5 @@
 {
-"build": "7372472770",
+"build": "179c846a75",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -36,7 +36,7 @@
 "vsg/cyber3.py": "90b8edf2c9",
 "vsg/cyber4.py": "b62c4ca3a2",
 "vsg/eco.py": "a4abd50dec",
-"vsg/element_sets.py": "83aed2e537",
+"vsg/element_sets.py": "8f33abf540",
 "vsg/elements.py": "8cda53ec7f",
 "vsg/export.py": "fc76a14f36",
 "vsg/fantasy.py": "ec75c51dd7",
@@ -190,7 +190,7 @@
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
-"vsg/version.py": "d0c60d271b",
+"vsg/version.py": "8765b1fd9e",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
