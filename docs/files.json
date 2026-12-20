@@ -1,5 +1,5 @@
 {
-"build": "6bb1fbb122",
+"build": "7d99c8757b",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -131,7 +131,7 @@
 "vsg/packs.py": "053bb00f19",
 "vsg/palettes.py": "e71457a3ab",
 "vsg/papercut.py": "6d57741bcf",
-"vsg/params.py": "1031f216fa",
+"vsg/params.py": "b769081e06",
 "vsg/patterns.py": "e3f6bb3e4f",
 "vsg/patterns3.py": "c0e0c725b5",
 "vsg/patterns4.py": "1e1bd8903d",
@@ -141,7 +141,7 @@
 "vsg/pixelfont.py": "43c2976a7b",
 "vsg/planners.py": "540dbc9484",
 "vsg/plays.py": "5309f3fb1c",
-"vsg/pop_figures.py": "333c38e4d3",
+"vsg/pop_figures.py": "28a8da1173",
 "vsg/posters.py": "fcb418d877",
 "vsg/prefetch.py": "ef5bec4d44",
 "vsg/rain.py": "268548eca1",
@@ -186,7 +186,7 @@
 "vsg/trim.py": "5f74bb67f4",
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
-"vsg/version.py": "c51ecc8af4",
+"vsg/version.py": "2d2e22d994",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
