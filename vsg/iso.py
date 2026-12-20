@@ -1380,9 +1380,9 @@ def trading_desk(rng, W, H, pal):
     doc, box = _frame(W, H, bg)
     sc = Scene()
     dark = luminance(bg) < 0.25
-    floor = "#2B3442" if dark else "#E3E7EC"
+    floor, wall = rng.choice([("#2B3442", "#37474F"), ("#2A2438", "#3B3350"), ("#1F3A35", "#2C4F48")] if dark else
+                             [("#E3E7EC", WALL), ("#E9E2D6", "#F7F1E6"), ("#DCE7E3", "#F1F6F3"), ("#E6E1EE", "#F5F2FA")])
     sc.box(0, 0, -0.25, 6, 5, 0.25, floor, "Floor")
-    wall = "#37474F" if dark else WALL
     sc.box(-0.2, 0, 0, 0.2, 5, 3.2, wall, "Walls")
     wl = sc.box(0, -0.2, 0, 6, 0.2, 3.2, wall, "Walls")
     # ticker board on the back wall
@@ -1422,12 +1422,13 @@ def crypto_mining(rng, W, H, pal):
     doc, box = _frame(W, H, bg)
     sc = Scene()
     dark = luminance(bg) < 0.25
-    floor = "#263040" if dark else "#D5DBE1"
+    floor = rng.choice(["#263040", "#2A2438", "#1F3A35"] if dark else ["#D5DBE1", "#E2DBCF", "#D3E2DC", "#DED7EA"])
     sc.box(0, 0, -0.3, 6.5, 5.5, 0.3, floor, "Floor")
     led = [acc[0], "#22D3EE", "#A78BFA", "#22C55E"]
+    frame_c = rng.choice(["#90A4AE", "#B08968", "#7D8597", "#A3B18A"])
     for row in range(2):
         v = 0.6 + row * 2.3
-        frame = "#90A4AE"
+        frame = frame_c
         for lvl in range(3):                                   # open shelf with GPU rigs
             z = lvl * 0.75
             sc.box(0.5, v, z, 4.6, 1.1, 0.06, frame, "Rigs")

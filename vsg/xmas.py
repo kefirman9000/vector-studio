@@ -22,7 +22,19 @@ SCHEMES = {
                    extra=["#1B3A6B", "#6C9BD2", "#FFFFFF", "#C9A66B"]),
     "white": dict(bg="#FFFFFF", red="#C8102E", green="#1F6B3A", dark="#0F3D24", gold="#D4A84B", white="#FFFFFF", ink="#0F3D24",
                   extra=["#C8102E", "#D4A84B", "#1F6B3A", "#2E5E8C"]),
+    # 1.134: more schemes
+    "burgundy": dict(bg="#4A0E1C", red="#C8102E", green="#2F6F4F", dark="#2B0710", gold="#E2B857", white="#FBF3E6", ink="#FBF3E6",
+                     extra=["#E2B857", "#FBF3E6", "#7FA88A", "#D98E8E"]),
+    "midnight": dict(bg="#0F2A33", red="#D7263D", green="#3C8D7A", dark="#081A20", gold="#E0B65A", white="#F4F1EA", ink="#F4F1EA",
+                     extra=["#E0B65A", "#F4F1EA", "#D7263D", "#8FB8C9"]),
+    "nordic": dict(bg="#F4F2EE", red="#B3202A", green="#4F6F5A", dark="#2B2B2B", gold="#BFA06A", white="#FFFFFF", ink="#2B2B2B",
+                   extra=["#B3202A", "#2B2B2B", "#BFA06A", "#C8CED3"]),
+    "blush": dict(bg="#FBF1EE", red="#D98E8E", green="#8DAA91", dark="#5A3A3A", gold="#C9A227", white="#FFFFFF", ink="#5A3A3A",
+                  extra=["#E8B4B0", "#C9A227", "#8DAA91", "#F3D6C6"]),
 }
+# _scheme() with no list picks from every scheme; these are the light and the dark ones, for styles that need one kind
+LIGHT_SCHEMES = ["classic", "pastel", "winter", "white", "nordic", "blush"]
+DARK_SCHEMES = ["red", "navy", "green", "burgundy", "midnight"]
 
 
 def _scheme(rng, keys=None):
@@ -467,7 +479,7 @@ def baubles_bg(rng, W, H, pal):
 
 
 def snow_border_bg(rng, W, H, pal):
-    sk, P = _scheme(rng, ["red", "navy", "green", "red", "navy"])
+    sk, P = _scheme(rng, ["red", "navy", "green", "red", "navy", "burgundy", "midnight"])
     if rng.random() < 0.25:
         sk, P["bg"] = "blue", "#1E4D8C"
     doc = Doc(W, H, P["bg"])
@@ -529,7 +541,7 @@ def gold_glitter_bg(rng, W, H, pal):
 
 
 def branch_frame_bg(rng, W, H, pal):
-    sk, P = _scheme(rng, ["white", "classic", "pastel", "winter"])
+    sk, P = _scheme(rng, ["white", "classic", "pastel", "winter", "nordic", "blush"])
     doc = Doc(W, H, P["bg"])
     m = min(W, H)
     layout = rng.choice(["corners", "top_bottom", "left_right"])

@@ -711,7 +711,7 @@ _COLLAGE_STADIUMS = {"colonnade": _col_colonnade, "ballpark": _col_ballpark, "ar
 # ============================================================================== tournament bracket over a pitch
 def bracket_pitch(rng, W, H, pal):
     s = min(W, H)
-    sky = rng.choice(["#3559A8", "#2A4D9B", "#4A3A9B"])
+    sky = rng.choice(["#3559A8", "#2A4D9B", "#4A3A9B", "#1F6F8B", "#7A2E5A", "#14213D"])
     doc = Doc(W, H, sky)
     for k in range(9):                                            # light rays from the centre top
         a0 = math.pi * (0.05 + 0.9 * k / 9)
@@ -876,8 +876,10 @@ def lowpoly_rays(rng, W, H, pal):
 def esports_stage(rng, W, H, pal):
     s = min(W, H)
     bg0 = "#FFFFFF" if rng.random() < 0.5 else "#0E1A33"
-    navy, mid, light = "#1F3157", "#3B5A9A", "#6FA0D6"
-    team = rng.sample([("#A3002E", "#E04A3A"), ("#E8A32A", "#F2C14E"), ("#1E9C8A", "#3FD1B8"), ("#7B3FBF", "#B88CF2")], 2)
+    navy, mid, light = rng.choice([("#1F3157", "#3B5A9A", "#6FA0D6"), ("#2B1645", "#5B2A86", "#A77BD9"), ("#123A2E", "#1F6F54", "#5FC29A"),
+                                   ("#3A1212", "#7A2424", "#D96A6A"), ("#1A1A1A", "#3D3D3D", "#8A8A8A")])
+    team = rng.sample([("#A3002E", "#E04A3A"), ("#E8A32A", "#F2C14E"), ("#1E9C8A", "#3FD1B8"), ("#7B3FBF", "#B88CF2"),
+                       ("#0077B6", "#48CAE4"), ("#D81159", "#FF7AA2"), ("#2B9348", "#80ED99"), ("#F3722C", "#F9C74F")], 2)
     doc = Doc(W, H, bg0)
     doc.add("Base", Shape(ellipse(W / 2, H * 0.62, W * 0.47, H * 0.36), fill=mix(light, bg0, 0.2)))
     doc.add("Wall", Shape(rect(W * 0.1, H * 0.18, W * 0.8, H * 0.55), fill=mid))

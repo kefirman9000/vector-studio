@@ -630,7 +630,8 @@ def cyber_globe(rng, W, H, pal):
     from .worldmask import land
     s = min(W, H)
     sky0, sky1, neb = rng.choice([("#04051A", "#241452", "#5B2A9A"), ("#02060F", "#0E2450", "#2A4FA0"),
-                                  ("#060310", "#2E0E3E", "#8A2A7A"), ("#01070C", "#08303E", "#1F6F8A")])
+                                  ("#060310", "#2E0E3E", "#8A2A7A"), ("#01070C", "#08303E", "#1F6F8A"),
+                                 ("#0A0A0A", "#1E1E2E", "#4A4A6A"), ("#03120C", "#0B3B2A", "#1F8A5C"), ("#120404", "#3E0E14", "#9A2A3A")])
     doc = Doc(W, H, sky0)
     theme = rng.choice(["breach", "breach", "secure", "mixed", "warn", "bug", "network"])
     net = {"breach": "#FF2E4A", "secure": "#3AE6FF", "mixed": "#FF2E4A", "warn": "#FFB020", "bug": "#FF3A6A",

@@ -155,7 +155,7 @@ def piggy_bank(rng, W, H, pal):
     doc = Doc(W, H, bg)
     ax0, ay0, ax1, ay1 = _area(W, H)
     pw, ph = ax1 - ax0, ay1 - ay0
-    pink = rng.choice(["#F6A5B8", "#F48FB1", "#FFB4C2", "#F7B7C5"])
+    pink = rng.choice(["#F6A5B8", "#F48FB1", "#FFB4C2", "#F7B7C5", "#F6A5B8", "#F2C14E", "#8FD3C1", "#A0C4FF", "#C8B6E2"])   # pink mostly
     dk = shade(pink, -0.22)
     face, edge = COIN_COLS[0]
     R = min(pw, ph) * 0.235
@@ -299,7 +299,8 @@ def bank_building(rng, W, H, pal):
     ax0, ay0, ax1, ay1 = _area(W, H)
     pw, ph = ax1 - ax0, ay1 - ay0
     s = min(pw, ph) * 0.07
-    stone, dk = "#ECEFF1", "#B0BEC5"
+    stone, dk = rng.choice([("#ECEFF1", "#B0BEC5"), ("#F3EBDD", "#C8B79A"), ("#E9E4DA", "#A89F91"), ("#DDE6EE", "#8FA3B8"),
+                            ("#F1E3D3", "#C9A27E")])
     raw = lambda u, v, z: ((u - v) * 0.87, (u + v) * 0.5 - z)
     pts = [raw(u, v, z) for u in (-2, 8) for v in (-2, 6) for z in (0, 7.6)]
     xs, ys = [q[0] for q in pts], [q[1] for q in pts]

@@ -106,7 +106,7 @@ def _heart(cx, cy, r, n=200):
 
 
 def lace_hearts(rng, W, H, pal):
-    bg = rng.choice(["#F7C6D0", "#C9184A", "#FADADD", "#A4133C", "#FFFFFF"])
+    bg = rng.choice(["#F7C6D0", "#C9184A", "#FADADD", "#A4133C", "#FFFFFF", "#E0C3FC", "#FFD6C2", "#6D2E46"])
     lace = "#FFFFFF" if bg != "#FFFFFF" else "#F48FB1"
     doc = Doc(W, H, bg)
     n = rng.choice([1, 4, 6])
@@ -143,7 +143,9 @@ def lace_hearts(rng, W, H, pal):
 # ---------------------------------------------------------------- Y2K windows
 def y2k_windows(rng, W, H, pal):
     look = rng.choice([("#F9D5E5", "#FF6FB5", "#B5EAD7", "#6C63FF"), ("#C9E4FF", "#3A86FF", "#FFD6E8", "#FF5DA2"), ("#EDE7F6", "#8E5CFF", "#FFF3B0", "#FF6FB5"),
-                       ("#111111", "#C6FF3D", "#FF5DA2", "#6C63FF")])
+                       ("#111111", "#C6FF3D", "#FF5DA2", "#6C63FF"),
+                       ("#FFE8D6", "#FF7A5C", "#9AD1D4", "#5B5F97"), ("#E3F6F5", "#2EC4B6", "#FFBF69", "#FF5DA2"),
+                       ("#F1E3FF", "#B15EFF", "#C6FF3D", "#3A86FF"), ("#1B1035", "#FF5DA2", "#7CF6FF", "#FFE45C")])
     bg, a1, a2, a3 = look
     ink = "#111111"
     doc = Doc(W, H, bg)
@@ -403,7 +405,8 @@ def _gear(cx, cy, r, teeth):
 
 
 def mech_drawing(rng, W, H, pal):
-    look = rng.choice([("#FFFFFF", "#111111"), ("#0F3057", "#E8F1FF"), ("#F3EEE3", "#2B2B2B"), ("#0B0B0B", "#3DE6FF")])
+    look = rng.choice([("#FFFFFF", "#111111"), ("#0F3057", "#E8F1FF"), ("#F3EEE3", "#2B2B2B"), ("#0B0B0B", "#3DE6FF"),
+                       ("#1B3B2F", "#E6F2E8"), ("#F6F1E7", "#7A2E1F"), ("#20232A", "#F2C14E")])
     bg, ink = look
     doc = Doc(W, H, bg)
     m = min(W, H)
@@ -475,8 +478,12 @@ def _flame_strip(x0, y0, w, h, n, rng):
 def flame_stickers(rng, W, H, pal):
     bg = rng.choice(["#FFFFFF", "#111111"])
     doc = Doc(W, H, bg)
-    sets = [("#FF3B00", "#FF9F1C", "#FFE45C"), ("#3A86FF", "#5EE6EB", "#FFFFFF"), ("#8E5CFF", "#FF5DA2", "#FFE45C"), ("#111111", "#555555", "#AAAAAA"),
+    pool = [("#FF3B00", "#FF9F1C", "#FFE45C"), ("#3A86FF", "#5EE6EB", "#FFFFFF"), ("#8E5CFF", "#FF5DA2", "#FFE45C"), ("#111111", "#555555", "#AAAAAA"),
+            ("#E40046", "#FF7A00", "#FFD000"), ("#00B37E", "#9CFF57", "#F4FFB0"), ("#FF2E93", "#FF9BD2", "#FFFFFF"), ("#0057FF", "#8A5BFF", "#E6F0FF"),
+            ("#B8860B", "#F2C14E", "#FFF1B8"),
             ("#2ED3B7", "#C6FF3D", "#FFFFFF")]
+    others = rng.sample([p for k_, p in enumerate(pool) if k_ != 3], 4)
+    sets = others[:3] + [pool[3]] + others[3:]          # the black set stays fourth: on a black ground it's swapped out below
     n = rng.choice([4, 6])
     for i, (cx, cy, t) in enumerate(_grid(n, W, H)):
         c1, c2, c3 = sets[i % len(sets)] if not (bg == "#111111" and i % len(sets) == 3) else sets[0]

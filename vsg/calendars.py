@@ -154,6 +154,9 @@ def _year(rng, W, H, pal, variant):
     cols_n, rows_n = _grid(W, H, pad, top)
     cw, chh = (W - 2 * pad) / cols_n, (H - top - pad) / rows_n
     gx, gy = cw * 0.08, chh * 0.06
+    # floral and kids years: one colour set per design, every month uses it (other variants draw nothing extra)
+    floral_set = rng.choice(FLORAL_SETS) if variant == "year_floral" else None
+    kids_set = rng.choice(KIDS_SETS) if variant == "year_kids" else None
     for m in range(12):
         c, r = m % cols_n, m // cols_n
         x, y = pad + c * cw + gx / 2, top + r * chh + gy / 2
@@ -169,10 +172,10 @@ def _year(rng, W, H, pal, variant):
             _motif(doc, "Motifs", MONTH_MOTIF[m], x + w * 0.08, y + h * 0.1, h * 0.11, col, mix(col, "#FFD166", 0.5), _ctx(bg, ink))
             motifs.append(_motif_word(MONTH_MOTIF[m]))
         elif variant == "year_floral":
-            col = ["#D9798B", "#7FB77E", "#E0A458", "#8E7DBE"][m % 4]
+            col = floral_set[m % 4]
             month_block(doc, x, y, w, h, year, m, ws, ink, col, col, None, "plain")
         elif variant == "year_kids":
-            col = ["#FFB3C1", "#A0E7E5", "#FFD166", "#B4F8C8", "#CDB4DB", "#FFCBA4"][m % 6]
+            col = kids_set[m % 6]
             doc.add("Cards", Shape(rounded_rect(x, y, w, h, min(w, h) * 0.1), fill=col))
             month_block(doc, x + w * 0.05, y + h * 0.03, w * 0.9, h * 0.95, year, m, ws, "#3D3D3D", "#E63946", shade(col, -0.45), None, "plain")
             _motif(doc, "Motifs", rng.choice(["star", "heart", "sun", "rainbow"]), x + w * 0.1, y + h * 0.09, h * 0.07, shade(col, -0.3), "#FFD166", _ctx(col, ink))
@@ -484,6 +487,15 @@ def _info(style, subject, year, ws, label, motifs, colors, bg, tags, month=None,
             "colors": colors, "bg": bg, "size_class": "design_elements", "themed": True}
 
 
+# year calendars: each design picks one of these colour sets (once, then every month uses it)
+FLORAL_SETS = [["#D9798B", "#7FB77E", "#E0A458", "#8E7DBE"], ["#C96C8E", "#6E9F7A", "#D9A05B", "#6F8FC9"],
+               ["#E07A5F", "#81B29A", "#F2CC8F", "#3D405B"], ["#B5838D", "#8DAA91", "#E5989B", "#6D6875"],
+               ["#E76F51", "#2A9D8F", "#E9C46A", "#264653"]]
+KIDS_SETS = [["#FFB3C1", "#A0E7E5", "#FFD166", "#B4F8C8", "#CDB4DB", "#FFCBA4"],
+             ["#FF8FA3", "#7BDFF2", "#FFE66D", "#95E1A4", "#B39DDB", "#FFB570"],
+             ["#F7A1C4", "#9AD1F5", "#FDE68A", "#A7F3D0", "#C4B5FD", "#FDBA74"],
+             ["#FF9AA2", "#B5EAD7", "#FFDAC1", "#C7CEEA", "#E2F0CB", "#FFB7B2"],
+             ["#EF476F", "#06D6A0", "#FFD166", "#118AB2", "#F78C6B", "#9B5DE5"]]
 def _mk(v):
     return lambda rng, W, H, pal: _year(rng, W, H, pal, v)
 

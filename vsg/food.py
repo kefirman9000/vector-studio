@@ -206,9 +206,9 @@ def doodles(rng, W, H, pal):
 
 
 def coffee(rng, W, H, pal):
-    bg = rng.choice(["#F3E5D8", "#EFE3D3", "#3E2723", "#F8F1E7"])
+    bg = rng.choice(["#F3E5D8", "#EFE3D3", "#3E2723", "#F8F1E7", "#E8F0EA", "#F6E6E1", "#2B2522", "#EAE4F2"])
     doc = Doc(W, H, bg)
-    dark = bg == "#3E2723"
+    dark = bg in ("#3E2723", "#2B2522")
     cell = S(min(W, H) * rng.uniform(0.12, 0.16))
     bean = "#8D6E63" if not dark else "#A1887F"
     for (x, y, tilt) in _toss(rng, W, H, cell * 0.8, 500):

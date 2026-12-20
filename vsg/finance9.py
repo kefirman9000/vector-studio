@@ -101,10 +101,10 @@ def money_iso(rng, W, H, pal):
     bg, acc = _colors(rng, pal, 0.3)
     doc, box = _frame(W, H, bg)
     sc = Scene()
-    pl = rng.choice(["#ECEFF1", "#E8EAF6", "#FFF8E1", mix(acc[0], "#FFFFFF", 0.8)])
+    pl = rng.choice(["#ECEFF1", "#E8EAF6", "#FFF8E1", mix(acc[0], "#FFFFFF", 0.8), "#E8F5E9", "#FCE4EC", mix(acc[0], "#FFFFFF", 0.6)])
     sc.box(0, 0, -0.35, 7, 6, 0.35, pl, "Base")
     # chart board standing at the back
-    bd = sc.box(0.8, 0.4, 0, 3.4, 0.15, 2.6, "#37474F", "Board")
+    bd = sc.box(0.8, 0.4, 0, 3.4, 0.15, 2.6, rng.choice(["#37474F", "#1F3157", "#2E3A2F", "#4A2E3A", mix(acc[0], "#000000", 0.45)]), "Board")
     sc.on_left(bd, 0.55, 0.95, 0.15, 4.05, 2.45, "#FFFFFF")
     v = _walk(rng, 10, 0.35)
     lo, hi = min(v), max(v)

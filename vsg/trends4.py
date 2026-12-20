@@ -159,7 +159,9 @@ def goat_head(doc, layer, cx, cy, s, col, w):
 
 def cny_modern(rng, W, H, pal):
     looks = [("#B3202A", "#E85D3F", "#F2C14E", "#FFF1D6"), ("#1D3557", "#E63946", "#F2C14E", "#F1FAEE"), ("#2B2D42", "#D7263D", "#E9C46A", "#F8EFE0"),
-             ("#7A1F3D", "#E07A5F", "#F2CC8F", "#FFF4E0")]
+             ("#7A1F3D", "#E07A5F", "#F2CC8F", "#FFF4E0"),
+             ("#5C0A12", "#C8102E", "#E2B25B", "#FCE8D0"), ("#0F3D3E", "#E63946", "#F2C14E", "#F6F1E7"), ("#3A0D5E", "#E85D75", "#F6C343", "#FFF0E0"),
+             ("#C8102E", "#F28C28", "#FFE7A3", "#FFF8EC")]
     dark, mid, gold, cream = rng.choice(looks)
     doc = Doc(W, H, cream)
     m = min(W, H)

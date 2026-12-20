@@ -304,9 +304,9 @@ def xmas_stamps(rng, W, H, pal):
 
 # ---------------------------------------------------------------- luxury gold / retro lace card
 def xmas_lux_card(rng, W, H, pal):
-    look = rng.choice(["navy", "navy", "green", "lace"])
-    bgc = {"navy": "#0E2240", "green": "#12372A", "lace": "#B3202A"}[look]
-    gold = "#D9B25F"
+    look = rng.choice(["navy", "navy", "green", "lace", "burgundy", "plum", "forest"])
+    bgc = {"navy": "#0E2240", "green": "#12372A", "lace": "#B3202A", "burgundy": "#4A0E1C", "plum": "#2E1A3A", "forest": "#0F2E22"}[look]
+    gold = "#D9B25F" if rng.random() < 0.75 else "#C9CED6"            # now and then silver instead of gold
     doc = Doc(W, H, bgc)
     m = min(W, H)
     cx, cy = W / 2, H / 2
@@ -363,10 +363,14 @@ def xmas_lux_card(rng, W, H, pal):
 def xmas_cutouts(rng, W, H, pal):
     from .trends3 import _halftone_fill
     from .trends2 import _grid
-    bg = rng.choice(["#EDE6DA", "#F3EEE3", "#FFFFFF"])
+    bg = rng.choice(["#EDE6DA", "#F3EEE3", "#FFFFFF", "#F6EFE8", "#EEF3F6", "#FBF1EE"])
     doc = Doc(W, H, bg)
     P = dict(SCHEMES["classic"])
-    cols = ["#C8102E", "#1F6B3A", "#D4A84B", "#2E5E8C", "#E07A5F"]
+    cols = list(rng.choice([["#C8102E", "#1F6B3A", "#D4A84B", "#2E5E8C", "#E07A5F"],
+                            ["#B3202A", "#4F6F5A", "#BFA06A", "#2B2B2B", "#C8CED3"],
+                            ["#D98E8E", "#8DAA91", "#C9A227", "#A7C4D9", "#E8B4B0"],
+                            ["#4A0E1C", "#2F6F4F", "#E2B857", "#7FA88A", "#D98E8E"],
+                            ["#1B3A6B", "#6C9BD2", "#C9A66B", "#C8102E", "#8FB8C9"]]))
     kinds = ["bauble", "star", "tree", "bell", "stocking", "gift", "bauble", "mitten", "heart"]
     n = rng.choice([6, 9])
     for i, ((cx, cy, t), k) in enumerate(zip(_grid(n, W, H), rng.sample(kinds, n))):

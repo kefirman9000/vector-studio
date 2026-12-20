@@ -343,7 +343,8 @@ def _eng_flower(doc, x, y, r, ink, lw, rng, petals=6):
 
 def botanical_engraving(rng, W, H, pal):
     s = min(W, H)
-    bg0, ink = rng.choice([("#F4ECD8", "#3B2A1A"), ("#F2EEE3", "#2F4A35"), ("#EFE6D2", "#4A3426"), ("#1E2420", "#D9CBA8")])
+    bg0, ink = rng.choice([("#F4ECD8", "#3B2A1A"), ("#F2EEE3", "#2F4A35"), ("#EFE6D2", "#4A3426"), ("#1E2420", "#D9CBA8"),
+                           ("#F3EFE7", "#1F3A5F"), ("#F6EDE3", "#7A2E1F"), ("#E8EFE7", "#26432F"), ("#16202B", "#E3D7B8")])
     doc = Doc(W, H, bg0)
     lw = s * 0.0028
     layout = rng.choice(["corners", "sides", "spray"])
