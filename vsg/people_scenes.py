@@ -267,7 +267,22 @@ class Kit:
         lk["hat"] = "none" if rng.random() < 0.8 else lk.get("hat", "none")
         if lk.get("arch") not in P.BODY_TYPES and lk.get("arch") != "memphis":
             lk["arch"] = "standard"
-        return lk
+        return apply_faces(lk, rng)
+
+
+def apply_faces(lk, rng, default=False):
+    """Faces on or off for one person, from the People faces setting (auto = `default`): simple dot or happy eyes
+    and a smile. Off (or auto with no faces) leaves the look exactly as it was, so older designs don't change."""
+    from . import params
+    mode = getattr(params.get(), "people_faces", "auto") or "auto"
+    on = default if mode == "auto" else mode == "on"
+    if on:
+        lk["face"] = "simple"
+        lk["eyes"] = rng.choice(["dot", "dot", "happy"])
+        lk["mouth"] = rng.choice(["smile", "smile", "small", "open"])
+    else:
+        lk["face"] = "none"
+    return lk
 
 
 def _new(rng, W, H, pal):

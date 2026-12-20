@@ -1087,6 +1087,11 @@ class App(SimpleMode, tk.Tk):
         ttk.Label(g, text="Pattern layout").grid(row=10, column=0, sticky="w", pady=2)
         ttk.Combobox(g, textvariable=self.pv["pattern_layout"], values=["auto", "tossed", "grid", "brick", "halfdrop", "rows", "tilted", "ditsy"],
                      state="readonly", width=10).grid(row=10, column=1, sticky="w", padx=8)
+        ttk.Label(g, text="People faces").grid(row=13, column=0, sticky="w", pady=2)
+        ttk.Combobox(g, textvariable=self.pv["people_faces"], values=["auto", "on", "off"], state="readonly",
+                     width=10).grid(row=13, column=1, sticky="w", padx=8)
+        ttk.Label(g, text="auto = faceless people, but avatars and portraits get faces; on = simple faces on everyone",
+                  style="Hint.TLabel").grid(row=14, column=0, columnspan=2, sticky="w")
         ttk.Label(g, text="Pop figures look").grid(row=11, column=0, sticky="w", pady=2)
         ttk.Combobox(g, textvariable=self.pv["pop_look"], values=["classic", "light", "full"], state="readonly",
                      width=10).grid(row=11, column=1, sticky="w", padx=8)

@@ -38,6 +38,7 @@ class RenderParams:
     pattern_layout: str = "auto"  # seamless patterns: auto | tossed | grid | brick | halfdrop | rows | tilted | ditsy
     trim: bool = False          # cut every shape to the artboard (Vecteezy rejects objects outside it)
     font: str = "auto"          # lettering: auto (a pairing that suits the design) | classic | random | a font key
+    people_faces: str = "auto"  # people styles: auto (faceless, but avatars and portraits get faces) | on | off
     pop_look: str = "classic"   # pop graffiti figures: classic | light (faces, headwear, confetti) | full (own look)
 
     def to_dict(self):

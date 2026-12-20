@@ -9,6 +9,7 @@ built on the people engine (people.py) and the scene kit (people_scenes.py). Gen
   people_pattern - a seamless pattern of small characters (nothing crosses the tile's edge, so it repeats cleanly)
   onboarding  - three matching app onboarding screens side by side, page dots under each
   doodle_kit  - a sheet of hand-drawn elements: arrows, underlines, scribble circles, stars, hearts, bubbles
+  office_set  - four small office-life scenes on one sheet (desk work, coffee break, presenting, celebrating...)
 """
 import math
 
@@ -27,6 +28,7 @@ STYLES = {
     "people_pattern": "Seamless pattern of small characters",
     "onboarding": "Three app onboarding screens",
     "doodle_kit": "Hand-drawn doodle elements kit",
+    "office_set": "Office life scene set (four scenes)",
 }
 
 VIVID = [["#F2545B", "#22B5C8", "#F9A826", "#2FBF71", "#5B3758"],
@@ -56,6 +58,8 @@ SUBJECTS = {
                    ["onboarding", "mobile app", "ui design", "screens", "welcome"]),
     "doodle_kit": ("Hand Drawn Doodle Elements Set Arrows Underlines And Sparkles",
                    ["doodle", "hand drawn", "arrows", "design elements", "scribble"]),
+    "office_set": ("Set Of Office Life Scenes With Flat Characters Working, Meeting And Celebrating",
+                   ["office life", "working people", "teamwork", "workplace", "scene set"]),
 }
 
 
@@ -123,16 +127,7 @@ def _kit(rng, pal, W, H, look, faces=False):
         look_ = base_look
     else:
         look_ = base_look
-    if faces:
-        def look_f(r, f=look_):
-            lk = f(r)
-            lk["face"] = "simple"
-            lk["eyes"] = r.choice(["dot", "dot", "happy"])
-            lk["mouth"] = r.choice(["smile", "smile", "small", "open"])
-            return lk
-        k.look = look_f
-    else:
-        k.look = look_
+    k.look = lambda r, f=look_: PS.apply_faces(f(r), r, faces)      # the People faces setting decides, `faces` is its auto
     if look in ("vivid", "trio"):
         k.lw = P.STYLES_PEOPLE["color"]["lw"] * k.u * 1.15
     doc = Doc(W, H, k.bg)
@@ -154,6 +149,21 @@ def _clip_new(doc, name, start, outline):
     cut = clipshape.clip(shapes[start:], outline)
     del shapes[start:]
     shapes.extend(cut)
+
+
+def _keep_inside(doc, name, start, W, H, m):
+    """Move the shapes added to a layer since `start` back inside the picture (m from each edge), so a seamless tile
+    never has a figure crossing its edge."""
+    shapes = _layer(doc, name)
+    if len(shapes) <= start:
+        return
+    boxes = [sh.bbox() for sh in shapes[start:]]
+    x0, y0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
+    x1, y1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
+    dx = (m - x0) if x0 < m else (W - m - x1) if x1 > W - m else 0.0
+    dy = (m - y0) if y0 < m else (H - m - y1) if y1 > H - m else 0.0
+    if dx or dy:
+        shapes[start:] = [sh.moved(dx, dy) for sh in shapes[start:]]
 
 
 # ---------------------------------------------------------------- the ideas
@@ -235,6 +245,9 @@ def ink_bust(rng, W, H, pal):
     # every portrait framed the same: the top of the head near the top, cut at the waist, whatever the build or pose
     dy = H * 0.13 - J["_anchors"]["head_top"][1]
     shapes = _layer(doc, "People")
+    top = min(sh.bbox()[1] for sh in shapes[n0:]) + dy
+    if top < H * 0.04:                                 # a hand raised high: bring the whole figure down so it stays in
+        dy += H * 0.04 - top
     shapes[n0:] = [sh.moved(0, dy) for sh in shapes[n0:]]
     frame = rect(0, 0, W, H * 0.97)
     _clip_new(doc, "People", n0, frame)
@@ -351,10 +364,11 @@ def people_pattern(rng, W, H, pal):
     for i in range(n):
         for j in range(n):
             x0, y0 = i * cw, j * ch
-            off = cw * 0.25 if j % 2 else 0.0               # a half-drop feel without crossing the edge
-            cx = x0 + cw * 0.5 + (off if x0 + cw * 0.5 + off < W - cw * 0.3 else -off)
+            cx = x0 + cw * 0.5 + rng.uniform(-0.06, 0.06) * cw     # a little jitter; neighbours never touch
             gy = y0 + ch * 0.9
+            n0 = len(_layer(doc, "People"))
             PS._people(doc, k, rng, [(cx, gy, rng.choice(poses), rng.choice((1, -1)), None)])
+            _keep_inside(doc, "People", n0, W, H, ch * 0.03)
             for _ in range(2):
                 dx, dy = rng.uniform(0.08, 0.92) * cw, rng.uniform(0.08, 0.35) * ch
                 col = rng.choice(k.cols)
@@ -479,5 +493,68 @@ def doodle_kit(rng, W, H, pal):
     return doc, info
 
 
+def _desk_scene(doc, k, rng, x0, y0, w, h):
+    """One person at a desk with a laptop, a lamp or a plant on it."""
+    u = k.u
+    gy = y0 + h * 0.9
+    d = rng.choice((1, -1))
+    tx = x0 + w * 0.5 + d * w * 0.08                       # the desk's middle
+    ty = gy - 38 * u
+    px = tx - d * 22 * u
+    J = PS._people(doc, k, rng, [(px, gy, "sit_type", d, {"f": (tx - d * 4 * u, ty - 1 * u), "b": (tx - d * 1 * u, ty - 0.5 * u)})])[0]
+    PS._seat(doc, k, J, layer="Background")
+    k.add(doc, "Front", rounded_rect(tx - 22 * u, ty, 44 * u, 3.4 * u, 1.4 * u), k.c(3) if len(k.fill) > 3 else k.c(1))
+    for lx in (tx - 18 * u, tx + 18 * u):
+        k.add(doc, "Front", rect(lx - 1.2 * u, ty + 3.4 * u, 2.4 * u, gy - ty - 3.4 * u), k.dark, stroke=False)
+    x_ = tx + d * 2 * u
+    k.add(doc, "Front", polygon([(x_ - d * 6 * u, ty), (x_ + d * 4 * u, ty), (x_ + d * 1 * u, ty - 11 * u), (x_ - d * 9 * u, ty - 11 * u)]), k.dark)
+    if rng.random() < 0.5:
+        PS._plant(doc, k, rng, tx + d * 15 * u, ty, 14 * u, layer="Front")
+    else:
+        k.add(doc, "Front", rounded_rect(tx + d * 14 * u - 2.5 * u, ty - 6 * u, 5 * u, 6 * u, 1 * u), k.c(2))
+
+
+def office_set(rng, W, H, pal):
+    """Four small scenes of one working day, each on a soft rounded panel, all in the same look."""
+    look = rng.choice(["vivid", "trio", "bold", "ink"])
+    doc, k = _kit(rng, pal, W, H, look)
+    scenes = ["desk", "coffee", "present", "celebrate", "phone", "high_five"]
+    rng.shuffle(scenes)
+    pw, ph = W * 0.44, H * 0.42
+    tints = [mix(c, "#FFFFFF", 0.82) for c in (k.cols + k.cols)[:4]]
+    for i in range(4):
+        x0 = W * (0.04 + 0.48 * (i % 2))
+        y0 = H * (0.05 + 0.48 * (i // 2))
+        doc.add("Background", Shape(rounded_rect(x0, y0, pw, ph, ph * 0.08), fill=tints[i],
+                                    stroke=None if k.flat else k.ink, width=0 if k.flat else k.lw * 0.6))
+        k.u = ph * 0.74 / 100
+        gy = y0 + ph * 0.9
+        cx = x0 + pw / 2
+        kind = scenes[i]
+        if kind == "desk":
+            _desk_scene(doc, k, rng, x0, y0, pw, ph)
+        elif kind == "coffee":
+            PS._people(doc, k, rng, [(cx - pw * 0.16, gy, "coffee", 1, None), (cx + pw * 0.16, gy, rng.choice(["coffee", "phone_look", "wave"]), -1, None)])
+        elif kind == "present":
+            bx, by, bw, bh = x0 + pw * 0.45, y0 + ph * 0.12, pw * 0.42, ph * 0.42
+            k.add(doc, "Background", rect(bx, by, bw, bh), "#FFFFFF")
+            PS._bars(doc, k, bx + bw * 0.12, by + bh * 0.15, bw * 0.76, bh * 0.7, [0.35, 0.6, 0.45, 0.85], layer="Background")
+            PS._people(doc, k, rng, [(x0 + pw * 0.28, gy, "point_up", 1, {"f": (bx + bw * 0.1, by + bh * 0.5)})])
+        elif kind == "celebrate":
+            PS._people(doc, k, rng, [(cx - pw * 0.15, gy, "celebrate", 1, None), (cx + pw * 0.16, gy, rng.choice(["jump", "dance", "celebrate"]), -1, None)])
+            for _ in range(8):
+                fx, fy = x0 + pw * rng.uniform(0.1, 0.9), y0 + ph * rng.uniform(0.08, 0.35)
+                doc.add("Decor", Shape(rect(fx, fy, ph * 0.02, ph * 0.035), fill=rng.choice(k.cols)))
+        elif kind == "phone":
+            PS._people(doc, k, rng, [(cx - pw * 0.05, gy, rng.choice(["phone_call", "walk_phone"]), 1, None)])
+            PS._icon(doc, k, rng.choice(["heart", "check", "star"]), cx + pw * 0.22, y0 + ph * 0.25, ph * 0.07)
+        else:
+            PS._people(doc, k, rng, [(cx - pw * 0.14, gy, "point_up", 1, {"f": (cx, y0 + ph * 0.22)}),
+                                     (cx + pw * 0.14, gy, "point_up", -1, {"f": (cx, y0 + ph * 0.22)})])
+        if kind not in ("desk",) and rng.random() < 0.5:
+            PS._plant(doc, k, rng, x0 + pw * (0.1 if rng.random() < 0.5 else 0.9), gy, ph * 0.22)
+    return doc, _info("office_set", k.cols, k.bg)
+
+
 GENERATORS = {"vivid_set": vivid_set, "trio": trio, "ink_bust": ink_bust, "big_prop": big_prop, "avatars": avatars,
-              "empty_state": empty_state, "people_pattern": people_pattern, "onboarding": onboarding, "doodle_kit": doodle_kit}
+              "empty_state": empty_state, "people_pattern": people_pattern, "onboarding": onboarding, "doodle_kit": doodle_kit, "office_set": office_set}
