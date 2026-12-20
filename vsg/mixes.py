@@ -15,7 +15,7 @@ from . import batch, seasons
 # Steady sellers for vector contributors on Adobe Stock / Shutterstock (0-10). Categories not listed count 1.
 MARKET = {
     "Seamless patterns": 9, "Modern abstract backgrounds": 8, "Abstract backgrounds": 7, "Finance & business": 7,
-    "Icon sets": 7, "Infographic elements": 7, "People & concept scenes": 7, "Abstract face art": 5, "Pop graffiti figures": 3, "Tech & digital": 6, "AI & futuristic": 6,
+    "Icon sets": 7, "Infographic elements": 7, "People & concept scenes": 7, "Character styles": 7, "Abstract face art": 5, "Pop graffiti figures": 3, "Tech & digital": 6, "AI & futuristic": 6,
     "Borders & design elements": 5, "Badges, frames, dividers": 5, "Cards & invitations": 5, "Textures": 5,
     "Medical & science": 5, "Eco & green energy": 5, "Isometric": 5, "Sale banners & tags": 5, "Botanical": 5,
     "Collections & stickers": 4, "Social media highlights": 4, "Cybersecurity": 4, "World maps": 4,

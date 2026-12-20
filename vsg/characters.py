@@ -1,0 +1,483 @@
+"""Character styles: people illustration formats that sell well on the stock sites,
+built on the people engine (people.py) and the scene kit (people_scenes.py). Generic, not copies of any pack:
+  vivid_set   - a sheet of six lively flat characters, no outline, saturated colours, each with a floating icon
+  trio        - long-limbed characters in a tight three-colour palette, big hands and feet, bright socks
+  ink_bust    - a waist-up character in an even black line with two spot colours and little sparkles
+  big_prop    - a small character with a giant object (bulb, coin, tick, chart, gear), bold line and patterns
+  avatars     - a 3 x 3 set of round profile avatars, each a different person
+  empty_state - a UI empty-state scene: 404, no results or offline, a character and a big simple sign
+  people_pattern - a seamless pattern of small characters (nothing crosses the tile's edge, so it repeats cleanly)
+  onboarding  - three matching app onboarding screens side by side, page dots under each
+  doodle_kit  - a sheet of hand-drawn elements: arrows, underlines, scribble circles, stars, hearts, bubbles
+"""
+import math
+
+from . import people as P
+from . import people_scenes as PS
+from . import clipshape
+from .core import Doc, Shape, circle, rect, rounded_rect, mix, polygon, smooth_open, star
+
+STYLES = {
+    "vivid_set": "Set of six lively flat characters",
+    "trio": "Long-limbed characters in three colours",
+    "ink_bust": "Waist-up line character with spot colours",
+    "big_prop": "Small character with a giant object",
+    "avatars": "Set of round profile avatars",
+    "empty_state": "UI empty state: 404, no results, offline",
+    "people_pattern": "Seamless pattern of small characters",
+    "onboarding": "Three app onboarding screens",
+    "doodle_kit": "Hand-drawn doodle elements kit",
+}
+
+VIVID = [["#F2545B", "#22B5C8", "#F9A826", "#2FBF71", "#5B3758"],
+         ["#FF5A5F", "#1FB6C9", "#FFB400", "#7B61FF", "#3B2A4A"],
+         ["#EF476F", "#118AB2", "#FFD166", "#06D6A0", "#46324F"]]
+VIVID_PANTS = ["#4A2C4F", "#3B2A4A", "#2F3A56", "#46324F"]
+TRIOS = [["#6A0DAD", "#F9E21B", "#8FA8E0"], ["#1F3C88", "#FF8A5B", "#9BD3E5"], ["#0B6E4F", "#F4D35E", "#F5A3B7"],
+         ["#5B2A86", "#FFB627", "#7FD1B9"]]
+TRIO_SKINS = ["#F4B89A", "#C98A63", "#8D5A3B", "#FFD7BF"]
+
+SUBJECTS = {
+    "vivid_set": ("Set Of Happy Flat Characters Jumping And Celebrating With Business Icons",
+                  ["character set", "people set", "happy people", "celebration", "business icons"]),
+    "trio": ("Modern Flat Characters With Long Limbs In A Bold Three Color Palette",
+             ["modern people", "trendy characters", "long legs", "flat design", "business people"]),
+    "ink_bust": ("Hand Drawn Line Art Character Portrait With Spot Colors",
+                 ["line art", "portrait", "hand drawn", "character", "doodle"]),
+    "big_prop": ("Tiny Character With Giant Object Concept Illustration",
+                 ["concept", "big idea", "scale", "creative", "business concept"]),
+    "avatars": ("Set Of Diverse People Avatars For Profile Pictures",
+                ["avatar", "profile picture", "user", "diverse people", "set"]),
+    "empty_state": ("Empty State Illustration For Website And App",
+                    ["empty state", "404 error", "no results", "ui illustration", "website"]),
+    "people_pattern": ("Happy Flat Characters",
+                       ["seamless pattern", "people pattern", "characters", "repeat", "textile"]),
+    "onboarding": ("Set Of Three App Onboarding Screens With Flat Characters",
+                   ["onboarding", "mobile app", "ui design", "screens", "welcome"]),
+    "doodle_kit": ("Hand Drawn Doodle Elements Set Arrows Underlines And Sparkles",
+                   ["doodle", "hand drawn", "arrows", "design elements", "scribble"]),
+}
+
+
+def _info(style, colors, bg):
+    title, tags = SUBJECTS[style]
+    return {"kind": "background", "style": style, "subject": title, "motifs": tags[:5],
+            "tags": tags + ["people", "characters", "flat illustration", "vector illustration", "modern", "web design"],
+            "colors": colors, "bg": bg, "size_class": "large_digital", "adobe_category": 3,
+            "ss_categories": ["People", "Business/Finance"]}
+
+
+# ---------------------------------------------------------------- forcing one look on the scene kit
+def _kit(rng, pal, W, H, look, faces=False):
+    """A scene kit (people_scenes.Kit) set to one look, whatever it would have picked by chance.
+    faces: give everyone simple eyes and a smile (the engine's people are faceless by default)."""
+    k = PS.Kit(rng, pal, H)
+    base_look = k.look
+    if look == "vivid":
+        cols = list(rng.choice(VIVID))
+        k.style, k.variant, k.outline, k.flat = "color", "vivid", "none", True
+        k.cols, k.accent, k.bg = cols, cols[0], "#FFFFFF"
+        k.fill = ["#FFFFFF"] + cols
+        k.dark, k.ink = cols[-1], cols[-1]
+
+        def look_(r):
+            lk = P.random_look(r, k.cols, "color")
+            lk.update(outline="none", arch=r.choice(["memphis", "tall", "tall"]), pattern="none", hat="none")
+            lk["c_top"] = r.choice(k.cols[:4])
+            lk["c_bottom"] = r.choice(VIVID_PANTS + [c for c in k.cols[:4] if c != lk["c_top"]])
+            lk["c_inner"] = r.choice(["#FFFFFF", mix(lk["c_top"], "#FFFFFF", 0.5)])
+            lk["shoes"] = r.choice(["#2B2233", "#FFFFFF", k.cols[-1]])
+            lk["hair"] = r.choice(["#2B2233", "#3B2A2A", "#5A3A2A"])
+            return lk
+    elif look == "trio":
+        cols = list(rng.choice(TRIOS))
+        k.style, k.variant, k.outline, k.flat = "color", "trio", "none", True
+        k.cols, k.accent, k.bg = cols, cols[0], "#FFFFFF"
+        k.fill = ["#FFFFFF", cols[2], cols[1], cols[0]]
+        k.dark, k.ink = cols[0], mix(cols[0], "#000000", 0.3)
+
+        def look_(r):
+            a, b, c = k.cols
+            lk = P.random_look(r, k.cols, "color")
+            lk.update(outline="none", arch="memphis", pattern="none", hat="none", bag="none")
+            lk["c_top"], lk["c_bottom"] = r.choice([(a, c), (b, a), (c, a), (a, b), (b, c)])
+            lk["c_inner"] = r.choice(["#FFFFFF", b if lk["c_top"] != b else c])
+            lk["shoes"] = r.choice([a, c, "#FFFFFF"])
+            lk["socks"] = r.choice([b, c, "#7FD1B9"])
+            lk["skin"] = r.choice(TRIO_SKINS)
+            lk["hair"] = r.choice(["#24183A", mix(a, "#000000", 0.4), "#3B2A2A"])
+            return lk
+    elif look == "ink":
+        k.variant, k.style, k.outline, k.flat = "sketch", "line", "ink", False
+        k.cols = list(rng.choice(PS.SKETCH_PALETTES))
+        k.ink, k.bg, k.blob, k.dark, k.accent = "#161616", "#FFFFFF", "#FFFFFF", "#161616", k.cols[0]
+        k.fill = ["#FFFFFF", k.cols[0], k.cols[1], "#161616"]
+        look_ = base_look
+    elif look == "bold":
+        k.variant, k.style, k.outline, k.flat = "bold", "line", "ink", False
+        k.cols = list(rng.choice(PS.BOLD_PALETTES))
+        rng.shuffle(k.cols)
+        k.ink, k.bg, k.blob, k.dark, k.accent = "#111111", "#FFFFFF", "#FFFFFF", "#111111", k.cols[0]
+        k.fill = ["#FFFFFF"] + k.cols[:5]
+        k.lw = P.STYLES_PEOPLE["line"]["lw"] * k.u * 1.25
+        look_ = base_look
+    else:
+        look_ = base_look
+    if faces:
+        def look_f(r, f=look_):
+            lk = f(r)
+            lk["face"] = "simple"
+            lk["eyes"] = r.choice(["dot", "dot", "happy"])
+            lk["mouth"] = r.choice(["smile", "smile", "small", "open"])
+            return lk
+        k.look = look_f
+    else:
+        k.look = look_
+    if look in ("vivid", "trio"):
+        k.lw = P.STYLES_PEOPLE["color"]["lw"] * k.u * 1.15
+    doc = Doc(W, H, k.bg)
+    for name in ("Background", "Decor", "Props", "People", "Front", "Sparkles"):
+        doc.layer(name)
+    return doc, k
+
+
+def _layer(doc, name):
+    for n, shapes in doc.layers:
+        if n == name:
+            return shapes
+    return []
+
+
+def _clip_new(doc, name, start, outline):
+    """Cut the shapes added to a layer since `start` to an outline (real geometry, no clipping mask)."""
+    shapes = _layer(doc, name)
+    cut = clipshape.clip(shapes[start:], outline)
+    del shapes[start:]
+    shapes.extend(cut)
+
+
+# ---------------------------------------------------------------- the ideas
+LIVELY = ["leap", "jump", "celebrate", "dance", "run", "point_up", "hop", "thumbs_up", "wave", "stride"]
+
+
+def vivid_set(rng, W, H, pal):
+    """Six lively characters on white, two rows of three, each with one icon over a raised hand."""
+    doc, k = _kit(rng, pal, W, H, "vivid")
+    poses = rng.sample(LIVELY, 6)
+    kinds = ["coin", "gear", "check", "chart", "bulb", "heart", "star", "percent"]
+    rng.shuffle(kinds)
+    for i, pose in enumerate(poses):
+        cx = W * (0.18 + 0.32 * (i % 3))
+        gy = H * (0.47 if i < 3 else 0.94)
+        k.u = H * 0.33 / 100
+        d = rng.choice((1, -1))
+        J = PS._people(doc, k, rng, [(cx, gy, pose, d, None)])[0]
+        ht = J["_anchors"]["head_top"]
+        PS._icon(doc, k, kinds[i % len(kinds)], cx + d * W * 0.09, ht[1] + H * 0.02, H * 0.028)
+        if rng.random() < 0.5:
+            PS._plant(doc, k, rng, cx - d * W * 0.1, gy, H * 0.07)
+    return doc, _info("vivid_set", k.cols, k.bg)
+
+
+def trio(rng, W, H, pal):
+    """Two long-limbed characters in a tight palette doing something together (a laptop, a chart, a high step)."""
+    doc, k = _kit(rng, pal, W, H, "trio")
+    gy = H * 0.92
+    k.u = H * 0.62 / 100
+    a, b, c = k.cols
+    scene = rng.choice(["chart", "laptop", "walk"])
+    if scene == "chart":
+        bx, by, bw, bh = W * 0.4, H * 0.16, W * 0.22, H * 0.4
+        doc.add("Props", Shape(rect(bx, by, bw, bh), fill=mix(c, "#FFFFFF", 0.55)))
+        for i, v in enumerate([0.35, 0.55, 0.8]):
+            doc.add("Props", Shape(rect(bx + bw * (0.14 + 0.27 * i), by + bh * (0.9 - v * 0.75), bw * 0.18, bh * v * 0.75), fill=[a, b, a][i]))
+        PS._people(doc, k, rng, [(W * 0.27, gy, "point_up", 1, {"f": (bx + bw * 0.1, by + bh * 0.4)}),
+                                 (W * 0.76, gy, rng.choice(["laptop_stand", "tablet", "think"]), -1, None)])
+    elif scene == "laptop":
+        PS._people(doc, k, rng, [(W * 0.32, gy, "laptop_stand", 1, None), (W * 0.68, gy, rng.choice(["wave", "point", "phone_look"]), -1, None)])
+    else:
+        PS._people(doc, k, rng, [(W * 0.33, gy, "stride", 1, None), (W * 0.67, gy, rng.choice(["walk_phone", "coffee", "stride"]), 1, None)])
+    for _ in range(rng.randint(3, 5)):                 # a few flat shapes in the palette, no outlines
+        x, y, r = rng.uniform(W * 0.08, W * 0.92), rng.uniform(H * 0.06, H * 0.3), H * rng.uniform(0.012, 0.025)
+        doc.add("Decor", Shape(circle(x, y, r), fill=rng.choice([b, c])))
+    return doc, _info("trio", k.cols, k.bg)
+
+
+def ink_bust(rng, W, H, pal):
+    """A big character cut off at the waist, holding something, with spot-colour shapes and sparkles behind."""
+    doc, k = _kit(rng, pal, W, H, "ink", faces=True)
+    k.u = H * 1.65 / 100                               # a big figure: only the top half fits
+    gy = H * 1.62
+    pose = rng.choice(["coffee", "phone_look", "tablet", "thumbs_up", "wave", "think", "present", "read", "point_up"])
+    d = rng.choice((1, -1))
+    a_, b_ = k.cols[0], k.cols[1]
+    # spot-colour shapes behind: a panel, a leaf pair or a few confetti strips
+    kind = rng.choice(["panel", "leaves", "confetti"])
+    if kind == "panel":
+        px = W * (0.5 + d * 0.12)
+        doc.add("Background", Shape(rect(px - W * 0.2, H * 0.1, W * 0.4, H * 0.5), fill="#FFFFFF", stroke=k.ink, width=k.lw * 0.8))
+        for i in range(3):
+            doc.add("Background", Shape(rect(px - W * 0.16, H * (0.17 + 0.1 * i), W * (0.32 - 0.08 * i), H * 0.035), fill=[a_, b_, a_][i]))
+    elif kind == "leaves":
+        for sx in (-1, 1):
+            cx_, cy_ = W * (0.5 + sx * 0.3), H * 0.75
+            pts = [(cx_, cy_), (cx_ + sx * W * 0.08, cy_ - H * 0.22), (cx_ + sx * W * 0.02, cy_ - H * 0.3), (cx_ - sx * W * 0.03, cy_ - H * 0.12)]
+            doc.add("Background", Shape(polygon(pts), fill=rng.choice([a_, b_]), stroke=k.ink, width=k.lw * 0.8))
+    else:
+        for _ in range(7):
+            x, y = rng.uniform(W * 0.1, W * 0.9), rng.uniform(H * 0.08, H * 0.45)
+            ang = rng.uniform(0, math.pi)
+            L = H * 0.03
+            doc.add("Background", Shape(polygon([(x - math.cos(ang) * L, y - math.sin(ang) * L), (x + math.cos(ang) * L, y + math.sin(ang) * L)], closed=False),
+                                        stroke=rng.choice([a_, b_]), width=k.lw * 2.2, cap="round"))
+    n0 = len(_layer(doc, "People"))
+    J = PS._people(doc, k, rng, [(W * 0.5, gy, pose, d, None)])[0]
+    # every portrait framed the same: the top of the head near the top, cut at the waist, whatever the build or pose
+    dy = H * 0.13 - J["_anchors"]["head_top"][1]
+    shapes = _layer(doc, "People")
+    shapes[n0:] = [sh.moved(0, dy) for sh in shapes[n0:]]
+    frame = rect(0, 0, W, H * 0.97)
+    _clip_new(doc, "People", n0, frame)
+    PS._sparkles(doc, k, rng, W, H, n=rng.randint(3, 5))
+    return doc, _info("ink_bust", k.cols, k.bg)
+
+
+def big_prop(rng, W, H, pal):
+    """A small person next to a giant icon, reaching up to it, leaning on it or pushing it."""
+    doc, k = _kit(rng, pal, W, H, "bold")
+    gy = H * 0.9
+    k.u = H * 0.42 / 100
+    kind = rng.choice(["bulb", "coin", "check", "chart", "gear", "heart", "star", "percent"])
+    side = rng.choice((1, -1))
+    r = H * 0.27
+    ix, iy = W * 0.5 + side * W * 0.12, gy - r * 1.15
+    doc.add("Background", Shape(rect(W * 0.08, gy, W * 0.84, k.lw * 1.0), fill=k.ink))
+    PS._icon(doc, k, kind, ix, iy, r, layer="Props")
+    px = ix - side * (r + W * 0.1)
+    act = rng.choice(["reach", "push", "point"])
+    if act == "reach":
+        PS._people(doc, k, rng, [(px, gy, "reach", side, {"f": (ix - side * r * 0.9, iy - r * 0.2)})])
+    elif act == "push":
+        PS._people(doc, k, rng, [(px + side * W * 0.03, gy, "stride", side, {"f": (ix - side * r * 0.95, iy + r * 0.3), "b": (ix - side * r * 0.95, iy + r * 0.45)})])
+    else:
+        PS._people(doc, k, rng, [(px, gy, "point_up", side, {"f": (ix - side * r * 0.7, iy - r * 0.5)})])
+    PS._sparkles(doc, k, rng, W, H, n=rng.randint(4, 6), avoid=[(ix - r, iy - r, ix + r, iy + r)])
+    if rng.random() < 0.6:
+        PS._plant(doc, k, rng, ix + side * (r + W * 0.06), gy, H * 0.16)
+    return doc, _info("big_prop", k.cols, k.bg)
+
+
+def avatars(rng, W, H, pal):
+    """Nine round avatars: head and shoulders of nine different people, each on a tinted disc."""
+    look = rng.choice(["vivid", "bold", "ink"])
+    doc, k = _kit(rng, pal, W, H, look, faces=True)
+    s = min(W, H)
+    rad = s * 0.135
+    tints = [mix(c, "#FFFFFF", 0.7) for c in (k.cols if len(k.cols) > 2 else k.cols + ["#E9EEF5"])]
+    for i in range(9):
+        cx, cy = W * 0.5 + (i % 3 - 1) * s * 0.31, H * 0.5 + (i // 3 - 1) * s * 0.31
+        disc = circle(cx, cy, rad)
+        doc.add("Background", Shape(disc, fill=tints[i % len(tints)], stroke=None if k.flat else k.ink, width=k.lw * 0.8))
+        k.u = rad * 5.6 / 100                         # head and shoulders fill the disc
+        n0 = len(_layer(doc, "People"))
+        PS._people(doc, k, rng, [(cx, cy + rad * 5.05, rng.choice(["stand", "relaxed", "pockets", "cross_arms"]), rng.choice((1, -1)), None)])
+        _clip_new(doc, "People", n0, circle(cx, cy, rad - (0 if k.flat else k.lw * 0.4)))
+        if not k.flat:
+            doc.add("Front", Shape(circle(cx, cy, rad), stroke=k.ink, width=k.lw * 0.8))
+    return doc, _info("avatars", k.cols, k.bg)
+
+
+def empty_state(rng, W, H, pal):
+    """An app or website empty state: a big simple sign (404, an empty magnifier, a cloud with a slash) and a person."""
+    look = rng.choice(["vivid", "trio", "ink", "bold"])
+    doc, k = _kit(rng, pal, W, H, look)
+    gy = H * 0.88
+    k.u = H * 0.5 / 100
+    kind = rng.choice(["404", "search", "offline"])
+    side = rng.choice((1, -1))
+    a = k.cols[0]
+    b = k.cols[1] if len(k.cols) > 1 else mix(a, "#FFFFFF", 0.5)
+    soft = mix(b, "#FFFFFF", 0.75)
+    cx, cy = W * 0.5 + side * W * 0.1, H * 0.42
+    doc.add("Background", Shape(circle(cx, cy, H * 0.3), fill=soft))
+    stroke = None if k.flat else k.ink
+    lw = k.lw * 1.2
+    if kind == "404":
+        from . import fonts
+        try:
+            sh, _w, _c, _s = fonts.text(rng.choice(["fredoka", "montserrat_bold", "shrikhand"]), "404", cx, cy, H * 0.24, W * 0.38, a)
+        except Exception:
+            sh = []
+        for g in sh:
+            g.stroke, g.width = stroke, lw if stroke else 0
+            doc.add("Props", g)
+        pose = rng.choice(["shrug", "think", "phone_look"])
+    elif kind == "search":
+        r = H * 0.15
+        doc.add("Props", Shape(polygon([(cx + r * 0.65, cy + r * 0.65), (cx + r * 1.5, cy + r * 1.5)], closed=False), stroke=k.ink if stroke else mix(a, "#000000", 0.3),
+                               width=r * 0.28, cap="round"))
+        doc.add("Props", Shape(circle(cx, cy, r), fill="#FFFFFF", stroke=k.ink if stroke else a, width=r * 0.16))
+        doc.add("Props", Shape(polygon([(cx - r * 0.35, cy - r * 0.05), (cx - r * 0.1, cy - r * 0.05)], closed=False), stroke=b, width=r * 0.1, cap="round"))
+        doc.add("Props", Shape(polygon([(cx + r * 0.1, cy - r * 0.05), (cx + r * 0.35, cy - r * 0.05)], closed=False), stroke=b, width=r * 0.1, cap="round"))
+        doc.add("Props", Shape(smooth_open([(cx - r * 0.3, cy + r * 0.38), (cx, cy + r * 0.22), (cx + r * 0.3, cy + r * 0.38)]), stroke=b, width=r * 0.1, cap="round"))
+        pose = rng.choice(["shrug", "think"])
+    else:
+        r = H * 0.1
+        pts = [(cx - r * 2.0, cy + r * 0.8), (cx + r * 2.0, cy + r * 0.8)]
+        cloud = [circle(cx - r * 1.1, cy + r * 0.2, r * 0.8), circle(cx, cy - r * 0.3, r * 1.1), circle(cx + r * 1.1, cy + r * 0.15, r * 0.85)]
+        for c_ in cloud:
+            doc.add("Props", Shape(c_, fill="#FFFFFF", stroke=stroke, width=lw if stroke else 0))
+        doc.add("Props", Shape(rect(cx - r * 1.9, cy + r * 0.1, r * 3.8, r * 0.95), fill="#FFFFFF"))
+        doc.add("Props", Shape(polygon(pts, closed=False), stroke=k.ink if stroke else a, width=lw))
+        doc.add("Front", Shape(polygon([(cx - r * 1.4, cy - r * 1.2), (cx + r * 1.4, cy + r * 1.2)], closed=False), stroke=a, width=r * 0.22, cap="round"))
+        pose = rng.choice(["phone_look", "shrug", "laptop_stand"])
+    PS._people(doc, k, rng, [(W * 0.5 - side * W * 0.27, gy, pose, side, None)])
+    PS._plant(doc, k, rng, W * 0.5 + side * W * 0.36, gy, H * 0.15)
+    doc.add("Background", Shape(rect(W * 0.1, gy, W * 0.8, H * 0.006), fill=mix(b, "#000000", 0.15) if k.flat else k.ink))
+    return doc, _info("empty_state", k.cols, k.bg)
+
+
+def people_pattern(rng, W, H, pal):
+    """Small characters on a jittered grid, each kept inside its own cell, with dots in the gaps: a seamless tile."""
+    look = rng.choice(["vivid", "trio", "bold", "ink"])
+    doc, k = _kit(rng, pal, W, H, look)
+    if rng.random() < 0.5:                             # a soft tinted ground now and then
+        k.bg = mix(k.cols[min(2, len(k.cols) - 1)], "#FFFFFF", 0.85)
+        doc.background = k.bg
+    n = rng.choice([3, 4])
+    cw, ch = W / n, H / n
+    k.u = ch * 0.72 / 100
+    poses = LIVELY + ["walk", "phone_look", "coffee", "laptop_stand", "read"]
+    for i in range(n):
+        for j in range(n):
+            x0, y0 = i * cw, j * ch
+            off = cw * 0.25 if j % 2 else 0.0               # a half-drop feel without crossing the edge
+            cx = x0 + cw * 0.5 + (off if x0 + cw * 0.5 + off < W - cw * 0.3 else -off)
+            gy = y0 + ch * 0.9
+            PS._people(doc, k, rng, [(cx, gy, rng.choice(poses), rng.choice((1, -1)), None)])
+            for _ in range(2):
+                dx, dy = rng.uniform(0.08, 0.92) * cw, rng.uniform(0.08, 0.35) * ch
+                col = rng.choice(k.cols)
+                doc.add("Decor", Shape(circle(x0 + dx, y0 + dy, ch * 0.018), fill=col))
+    info = _info("people_pattern", k.cols, k.bg)
+    info["kind"] = "pattern"
+    return doc, info
+
+
+def onboarding(rng, W, H, pal):
+    """Three phone screens in a row, each a step of an app's welcome: a person, a big icon and page dots."""
+    look = rng.choice(["vivid", "trio", "bold", "ink"])
+    doc, k = _kit(rng, pal, W, H, look)
+    doc.background = k.bg = mix(k.cols[0], "#FFFFFF", 0.92)
+    ph, pw = H * 0.84, H * 0.84 * 0.5
+    gap = (W - 3 * pw) / 4
+    kinds = rng.sample(["bulb", "chart", "check", "coin", "gear", "heart", "star", "percent"], 3)
+    poses = rng.sample(["wave", "point_up", "laptop_stand", "thumbs_up", "celebrate", "phone_look", "tablet"], 3)
+    stroke = None if k.flat else k.ink
+    for i in range(3):
+        x0, y0 = gap + i * (pw + gap), (H - ph) / 2
+        doc.add("Background", Shape(rounded_rect(x0, y0, pw, ph, pw * 0.12), fill="#FFFFFF", stroke=stroke or mix(k.cols[0], "#000000", 0.2),
+                                    width=k.lw * (1.0 if stroke else 0.8)))
+        cx = x0 + pw / 2
+        doc.add("Background", Shape(circle(cx, y0 + ph * 0.42, pw * 0.36), fill=mix(k.cols[i % len(k.cols)], "#FFFFFF", 0.75)))
+        k.u = ph * 0.42 / 100
+        PS._people(doc, k, rng, [(cx - pw * 0.1, y0 + ph * 0.66, poses[i], 1, None)])
+        PS._icon(doc, k, kinds[i], cx + pw * 0.22, y0 + ph * 0.24, pw * 0.1)
+        for t in range(3):                              # text placeholder bars, then the page dots
+            w_ = pw * (0.6 if t == 0 else 0.45 if t == 1 else 0.5)
+            doc.add("Props", Shape(rounded_rect(cx - w_ / 2, y0 + ph * (0.72 + 0.045 * t), w_, ph * 0.022, ph * 0.011),
+                                   fill=k.cols[0] if t == 0 else mix(k.cols[0], "#FFFFFF", 0.6)))
+        for t in range(3):
+            doc.add("Props", Shape(circle(cx + (t - 1) * pw * 0.07, y0 + ph * 0.9, pw * 0.022 if t == i else pw * 0.016),
+                                   fill=k.cols[0] if t == i else mix(k.cols[0], "#FFFFFF", 0.6)))
+    return doc, _info("onboarding", k.cols, k.bg)
+
+
+def _wobble(rng, pts, amt):
+    return [(x + rng.uniform(-amt, amt), y + rng.uniform(-amt, amt)) for x, y in pts]
+
+
+def doodle_kit(rng, W, H, pal):
+    """A 4 x 4 sheet of hand-drawn elements in an ink and one or two accents."""
+    doc, k = _kit(rng, pal, W, H, rng.choice(["ink", "bold"]))
+    ink = k.ink
+    acc = [c for c in k.cols[:3]]
+    cw, ch = W / 4, H / 4
+    lw = min(cw, ch) * 0.035
+    kinds = ["arrow_curve", "arrow_loop", "underline", "circle", "star", "sparkle", "heart", "bubble", "burst", "swirl",
+             "zigzag", "arrow_straight", "highlight", "tick", "lines3", "dots"]
+    rng.shuffle(kinds)
+    for idx, kind in enumerate(kinds):
+        cx, cy = (idx % 4 + 0.5) * cw, (idx // 4 + 0.5) * ch
+        s = min(cw, ch) * 0.36
+        col = ink if rng.random() < 0.55 else rng.choice(acc)
+        w = lw * rng.uniform(0.8, 1.2)
+        def line(pts, c=col, ww=w):
+            doc.add("Props", Shape(smooth_open(_wobble(rng, pts, s * 0.02)), stroke=c, width=ww, cap="round", join="round"))
+        if kind == "arrow_curve":
+            pts = [(cx - s, cy + s * 0.5), (cx - s * 0.2, cy - s * 0.4), (cx + s * 0.7, cy - s * 0.2)]
+            line(pts)
+            line([(cx + s * 0.4, cy - s * 0.5), (cx + s * 0.7, cy - s * 0.2), (cx + s * 0.35, cy + s * 0.05)])
+        elif kind == "arrow_loop":
+            pts = [(cx - s, cy), (cx - s * 0.3, cy - s * 0.3), (cx - s * 0.1, cy + s * 0.3), (cx - s * 0.45, cy + s * 0.25),
+                   (cx - s * 0.2, cy - s * 0.1), (cx + s * 0.8, cy - s * 0.1)]
+            line(pts)
+            line([(cx + s * 0.5, cy - s * 0.35), (cx + s * 0.8, cy - s * 0.1), (cx + s * 0.5, cy + s * 0.15)])
+        elif kind == "arrow_straight":
+            line([(cx - s, cy + s * 0.3), (cx + s * 0.8, cy - s * 0.2)])
+            line([(cx + s * 0.45, cy - s * 0.35), (cx + s * 0.8, cy - s * 0.2), (cx + s * 0.5, cy + s * 0.08)])
+        elif kind == "underline":
+            line([(cx - s, cy), (cx, cy - s * 0.08), (cx + s, cy + s * 0.02)], ww=w * 1.4)
+            line([(cx - s * 0.8, cy + s * 0.22), (cx + s * 0.7, cy + s * 0.16)], ww=w * 1.1)
+        elif kind == "circle":
+            pts = [(cx + math.cos(a) * s * 1.05, cy + math.sin(a) * s * 0.6) for a in [math.tau * t / 14 - 0.4 for t in range(17)]]
+            line(pts)
+        elif kind == "star":
+            doc.add("Props", Shape(star(cx, cy, s * 0.8, s * 0.36, 5), fill=rng.choice(acc), stroke=ink, width=w, join="round"))
+        elif kind == "sparkle":
+            for (ox, oy, r_) in ((0, 0, 0.7), (s * 0.7, -s * 0.5, 0.3), (-s * 0.6, s * 0.5, 0.25)):
+                pts = []
+                for i in range(8):
+                    a = math.pi / 4 * i - math.pi / 2
+                    rr = s * r_ * (1.0 if i % 2 == 0 else 0.22)
+                    pts.append((cx + ox + math.cos(a) * rr, cy + oy + math.sin(a) * rr))
+                doc.add("Props", Shape(polygon(pts), fill=rng.choice(acc + [ink])))
+        elif kind == "heart":
+            pts = [(cx, cy + s * 0.7), (cx - s * 0.8, cy - s * 0.05), (cx - s * 0.5, cy - s * 0.6), (cx, cy - s * 0.3),
+                   (cx + s * 0.5, cy - s * 0.6), (cx + s * 0.8, cy - s * 0.05)]
+            from .core import smooth_closed
+            doc.add("Props", Shape(smooth_closed(pts), fill=rng.choice(acc), stroke=ink, width=w))
+        elif kind == "bubble":
+            doc.add("Props", Shape(rounded_rect(cx - s, cy - s * 0.55, s * 2, s * 0.95, s * 0.3), fill="#FFFFFF", stroke=ink, width=w))
+            doc.add("Props", Shape(polygon([(cx - s * 0.5, cy + s * 0.38), (cx - s * 0.7, cy + s * 0.8), (cx - s * 0.15, cy + s * 0.38)]),
+                                   fill="#FFFFFF", stroke=ink, width=w, join="round"))
+            for t in range(3):
+                doc.add("Props", Shape(circle(cx + (t - 1) * s * 0.4, cy - s * 0.08, s * 0.09), fill=rng.choice(acc)))
+        elif kind == "burst":
+            for i in range(9):
+                a = math.tau * i / 9
+                line([(cx + math.cos(a) * s * 0.35, cy + math.sin(a) * s * 0.35), (cx + math.cos(a) * s * 0.9, cy + math.sin(a) * s * 0.9)])
+        elif kind == "swirl":
+            pts = [(cx + math.cos(t) * s * 0.09 * t, cy + math.sin(t) * s * 0.09 * t) for t in [i * 0.45 for i in range(24)]]
+            line(pts)
+        elif kind == "zigzag":
+            line([(cx - s + i * s * 0.25, cy + (s * 0.2 if i % 2 else -s * 0.2)) for i in range(9)])
+        elif kind == "highlight":
+            doc.add("Props", Shape(rounded_rect(cx - s, cy - s * 0.18, s * 2, s * 0.36, s * 0.1), fill=mix(rng.choice(acc), "#FFFFFF", 0.35)))
+            line([(cx - s * 0.85, cy), (cx + s * 0.85, cy - s * 0.03)], c=ink, ww=w * 0.8)
+        elif kind == "tick":
+            line([(cx - s * 0.7, cy), (cx - s * 0.2, cy + s * 0.5), (cx + s * 0.8, cy - s * 0.6)], ww=w * 1.5)
+        elif kind == "lines3":
+            for t in range(3):
+                a = -0.6 + t * 0.6
+                line([(cx + math.sin(a) * s * 0.3, cy - math.cos(a) * s * 0.3), (cx + math.sin(a) * s * 0.85, cy - math.cos(a) * s * 0.85)])
+        else:
+            for t in range(9):
+                doc.add("Props", Shape(circle(cx + (t % 3 - 1) * s * 0.5, cy + (t // 3 - 1) * s * 0.5, s * 0.08), fill=rng.choice(acc + [ink])))
+    info = _info("doodle_kit", k.cols, k.bg)
+    info["kind"] = "ornament"
+    return doc, info
+
+
+GENERATORS = {"vivid_set": vivid_set, "trio": trio, "ink_bust": ink_bust, "big_prop": big_prop, "avatars": avatars,
+              "empty_state": empty_state, "people_pattern": people_pattern, "onboarding": onboarding, "doodle_kit": doodle_kit}

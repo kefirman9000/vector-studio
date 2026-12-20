@@ -1,5 +1,7 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.133.0": [("Character styles", k) for k in ("vivid_set", "trio", "ink_bust", "big_prop", "avatars", "empty_state",
+                                                  "people_pattern", "onboarding", "doodle_kit")],
     "1.131.0": [("Pop graffiti figures", k) for k in ("chain", "carry")],
     "1.129.0": [("Pop graffiti figures", k) for k in ("tumble", "lines")],
     "1.128.0": [("Pop graffiti figures", k) for k in ("crowd", "stack", "doodle")],

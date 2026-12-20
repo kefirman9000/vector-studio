@@ -75,6 +75,7 @@ PICKS = [
     ("🧑‍💼", "People", "People & concept scenes"),
     ("🕺", "Pop figures", "Pop graffiti figures"),
     ("🎨", "Face art", "Abstract face art"),
+    ("🙋", "Characters", "Character styles"),
 ]
 NO_HOLIDAY = "No holiday"
 RANDOM_HOLIDAY = "🎲 Random holiday"

@@ -15,6 +15,19 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.133.0
+
+- **New category: Character styles** (🙋 Characters on Create). Nine people illustration formats that sell well, each in its own look:
+  - *Vivid character set*: six lively flat characters on one sheet, no outlines, saturated colours, each with a floating icon.
+  - *Three-colour characters*: long limbs, big hands and feet, bright socks, a tight three-colour palette, in small scenes (a chart, a laptop, walking together).
+  - *Waist-up line portraits*: a black line with two spot colours, simple faces, confetti and sparkles, always framed the same.
+  - *Tiny person, giant object*: a small character reaching for, pushing or pointing at a giant bulb, star, gear, coin or tick.
+  - *Avatar sets*: nine round head-and-shoulders profile pictures with faces, cut to the circle as real shapes (no clipping masks).
+  - *Empty states*: 404, no results and offline scenes for websites and apps.
+  - *People pattern*: a seamless tile of small characters.
+  - *Onboarding screens*: three matching app welcome screens with page dots.
+  - *Doodle kit*: sixteen hand-drawn elements (arrows, underlines, scribble circles, sparkles, hearts, bubbles, ticks).
+
 ## New in 1.132.0
 
 - **Pop figures look** (Customize › Layout): *classic* is unchanged. *Light* adds simple faces, headwear (beanies, caps, headphones, a hair tuft) and confetti marks (dots, rings, plus signs, dotted arcs, sparkles) in place of the dash marks and ray bursts. *Full* also uses soft modern colours with a navy line, shirts in a second colour, slightly bigger heads, an offset "risograph" print and round-dot floors. The new looks set the figures well apart from any one artist's hand, and their keywords say so (cute characters, pastel colors, risograph).
