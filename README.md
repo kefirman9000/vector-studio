@@ -17,7 +17,7 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 ## New in 1.136.0
 
-- New category, Trending element sets: boho wall art prints (set of three: moon phases, sun, rainbow, arches, organic shapes), doodle sparkles and twinkling stars, flat ribbon banners, firework bursts, and a seamless art deco fan pattern.
+- New category, Trending element sets: boho wall art prints (set of three: moon phases, sun, rainbow, arches, organic shapes), doodle sparkles and twinkling stars, flat ribbon banners, firework bursts, and a seamless art deco fan pattern, cat and dog paw prints, boho mystic line doodles, bubble / cloud / rainbow alphabets A to Z, cartoon hands counting 0 to 5, and continuous line flowers on organic shapes.
 - Pop figures standing with arms down: the line along the inside of each arm now runs down until it meets the hip outline, instead of stopping short of it.
 
 ## New in 1.135.0

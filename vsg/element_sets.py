@@ -447,3 +447,533 @@ def deco_fans(rng, W, H, pal=None):
 
 GENERATORS = {"boho_prints": boho_prints, "sparkles": sparkles, "ribbons": ribbons, "fireworks": fireworks,
               "deco_fans": deco_fans}
+
+
+# ================================================================ second batch (from the stock portfolio references)
+from . import fonts as _F
+from . import people as _P
+
+
+def _capsule(a, b, r, n=10):
+    """A rounded bar from a to b, radius r, as one ring."""
+    ang = math.atan2(b[1] - a[1], b[0] - a[0])
+    pts = []
+    for i in range(n + 1):
+        t = ang + math.pi / 2 + math.pi * i / n
+        pts.append((b[0] + math.cos(t - math.pi) * r, b[1] + math.sin(t - math.pi) * r))
+    for i in range(n + 1):
+        t = ang + math.pi / 2 + math.pi * i / n
+        pts.append((a[0] + math.cos(t) * r, a[1] + math.sin(t) * r))
+    return pts
+
+
+def _ellipse(cx, cy, rx, ry, rot=0.0, n=48):
+    c, s = math.cos(rot), math.sin(rot)
+    return [(cx + math.cos(t) * rx * c - math.sin(t) * ry * s, cy + math.cos(t) * rx * s + math.sin(t) * ry * c)
+            for t in [math.tau * i / n for i in range(n)]]
+
+
+def _rp(rings):
+    return _P._rings_path(rings)
+
+
+# ---------------------------------------------------------------- paw prints
+PAW = [  # bg, pad colours..., ink
+    ["#FFF6EE", "#F4A7B9", "#8D6E63", "#F6C177", "#2B2B2B"],
+    ["#F3F7F5", "#3A3A3A", "#B5838D", "#6D6875", "#3A3A3A"],
+    ["#FFFFFF", "#111111", "#111111", "#FF6F91", "#111111"],
+    ["#FDF0E3", "#C07A5A", "#7A8B6F", "#E9B872", "#3E2C23"],
+]
+
+
+def _paw(cx, cy, s, kind="cat", tilt=0.0):
+    """Rings of one paw print: a main pad and four toe beans. kind cat = round beans, dog = oval beans, set wider."""
+    c, sn = math.cos(tilt), math.sin(tilt)
+    R = lambda x, y: (cx + x * c - y * sn, cy + x * sn + y * c)
+    rings = []
+    # the main pad: a rounded triangle with three soft lobes along the bottom
+    pad = []
+    for i in range(72):
+        t = math.tau * i / 72
+        r = 1 + 0.08 * math.cos(3 * t + math.pi / 2) if kind == "cat" else 1 + 0.05 * math.cos(3 * t + math.pi / 2)
+        pad.append(R(math.cos(t) * s * 0.42 * r, s * 0.22 + math.sin(t) * s * 0.33 * r))
+    rings.append(pad)
+    toes = [(-0.47, -0.2, 0.15, 0.17, -0.35), (-0.18, -0.48, 0.15, 0.18, -0.1),
+            (0.18, -0.48, 0.15, 0.18, 0.1), (0.47, -0.2, 0.15, 0.17, 0.35)]
+    for x, y, rx, ry, rot in toes:
+        if kind == "dog":
+            ry *= 1.25
+        pts = _ellipse(0, 0, rx * s, ry * s, rot)
+        rings.append([R(x * s + p[0], y * s + p[1]) for p in pts])
+    return rings
+
+
+def paw_prints(rng, W, H, pal=None):
+    bg, c1, c2, c3, ink = rng.choice(PAW)
+    doc = Doc(W, H, bg)
+    nx, ny = 4, 3
+    cw, ch = W / nx, H / ny
+    kinds = ["cat", "dog", "heart", "outline", "trail", "badge", "cat_tilt", "bean_pad", "dog_outline", "duo", "spots",
+             "stamp"]
+    rng.shuffle(kinds)
+    for i in range(nx * ny):
+        cx, cy = (i % nx + 0.5) * cw, (i // nx + 0.5) * ch
+        s = min(cw, ch) * 0.62
+        kind = kinds[i]
+        col = rng.choice([c1, c2, c3]) if c1 != c2 else c1
+        lw = s * 0.035
+        if kind in ("cat", "dog", "cat_tilt"):
+            doc.add("Art", Shape(_rp(_paw(cx, cy, s, "dog" if kind == "dog" else "cat", 0.35 if kind == "cat_tilt" else 0)), fill=col))
+        elif kind == "heart":
+            rings = _paw(cx, cy, s, "cat")
+            doc.add("Art", Shape(_rp(rings[1:]), fill=col))
+            hx, hy, hs = cx, cy + s * 0.22, s * 0.36
+            heart = [(hx + hs * 16 * math.sin(t) ** 3 / 17, hy - hs * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 17)
+                     for t in [math.tau * j / 80 for j in range(80)]]
+            doc.add("Art", Shape(polygon(heart), fill=c3 if col != c3 else c1))
+        elif kind in ("outline", "dog_outline"):
+            rings = _paw(cx, cy, s, "dog" if kind == "dog_outline" else "cat")
+            doc.add("Art", Shape(_rp(rings), stroke=ink, width=lw, join="round"))
+        elif kind == "trail":
+            for j in range(4):
+                px = cx - s * 0.6 + j * s * 0.4
+                py = cy + (s * 0.22 if j % 2 else -s * 0.22)
+                doc.add("Art", Shape(_rp(_paw(px, py, s * 0.33, "cat", 1.25)), fill=col))
+        elif kind == "badge":
+            doc.add("Art", Shape(circle(cx, cy, s * 0.62), fill=col))
+            doc.add("Art", Shape(_rp(_paw(cx, cy + s * 0.02, s * 0.7, "cat")), fill=bg))
+        elif kind == "bean_pad":
+            rings = _paw(cx, cy, s, "cat")
+            doc.add("Art", Shape(_rp(rings), fill=c1, stroke=ink, width=lw * 0.8, join="round"))
+            for r_ in rings[1:]:
+                xs = [p[0] for p in r_]; ys = [p[1] for p in r_]
+                doc.add("Art", Shape(circle(sum(xs) / len(xs) - s * 0.03, sum(ys) / len(ys) - s * 0.05, s * 0.035), fill="#FFFFFF"))
+        elif kind == "duo":
+            doc.add("Art", Shape(_rp(_paw(cx - s * 0.25, cy + s * 0.15, s * 0.55, "dog", -0.2)), fill=c2))
+            doc.add("Art", Shape(_rp(_paw(cx + s * 0.28, cy - s * 0.2, s * 0.45, "cat", 0.25)), fill=c3))
+        elif kind == "spots":
+            doc.add("Art", Shape(_rp(_paw(cx, cy, s * 0.8, "cat")), fill=col))
+            for j in range(6):
+                a = math.tau * j / 6 + 0.3
+                doc.add("Art", Shape(circle(cx + math.cos(a) * s * 0.62, cy + math.sin(a) * s * 0.62, s * 0.035), fill=c3))
+        elif kind == "stamp":
+            doc.add("Art", Shape(circle(cx, cy, s * 0.6), stroke=col, width=lw * 1.2))
+            doc.add("Art", Shape(circle(cx, cy, s * 0.5), stroke=col, width=lw * 0.6))
+            doc.add("Art", Shape(_rp(_paw(cx, cy, s * 0.55, "dog")), fill=col))
+    return doc, _info("paw_prints", [c1, c2, c3], bg)
+
+
+# ---------------------------------------------------------------- mystic boho line doodles
+MYSTIC = [  # bg, ink, accent
+    ["#F4EBDD", "#2E2A27", "#C9893B"],
+    ["#111111", "#E9D8B4", "#D4AF37"],
+    ["#1E2A3A", "#EADBC8", "#E0B96A"],
+    ["#FFFFFF", "#1A1A1A", "#1A1A1A"],
+]
+
+
+def mystic_doodles(rng, W, H, pal=None):
+    bg, ink, acc = rng.choice(MYSTIC)
+    doc = Doc(W, H, bg)
+    nx, ny = 4, 3
+    cw, ch = W / nx, H / ny
+    kinds = ["moon_face", "eye", "crystal", "hand_moon", "sun_face", "constellation", "cactus", "mushroom", "planet",
+             "candle", "snake_moon", "phases"]
+    rng.shuffle(kinds)
+    for i in range(nx * ny):
+        cx, cy = (i % nx + 0.5) * cw, (i // nx + 0.5) * ch
+        s = min(cw, ch) * 0.34
+        lw = s * 0.045
+        L = lambda pts, c=ink, w=lw: doc.add("Art", Shape(smooth_open(pts), stroke=c, width=w, cap="round", join="round"))
+        P_ = lambda pts, c=ink, w=lw: doc.add("Art", Shape(polygon(pts), stroke=c, width=w, join="round"))
+        F_ = lambda pts, c=acc: doc.add("Art", Shape(polygon(pts), fill=c))
+        sp = lambda x, y, r, c=acc: doc.add("Art", Shape(_sparkle(x, y, r, 0.14), fill=c))
+        kind = kinds[i]
+        if kind == "moon_face":
+            outer = _arc(cx, cy, s, s, math.pi * 0.35, math.pi * 1.65, 40)
+            inner = _arc(cx + s * 0.45, cy, s * 0.75, s * 0.8, math.pi * 1.55, math.pi * 0.45, 40)
+            P_(outer + inner)
+            L([(cx - s * 0.55, cy - s * 0.15), (cx - s * 0.42, cy - s * 0.1), (cx - s * 0.3, cy - s * 0.15)], w=lw * 0.8)
+            L([(cx - s * 0.6, cy + s * 0.25), (cx - s * 0.45, cy + s * 0.33), (cx - s * 0.32, cy + s * 0.28)], w=lw * 0.8)
+            sp(cx + s * 0.75, cy - s * 0.6, s * 0.18); sp(cx + s * 0.5, cy + s * 0.75, s * 0.12)
+        elif kind == "eye":
+            top = [(cx - s, cy), (cx, cy - s * 0.55), (cx + s, cy)]
+            bot = [(cx - s, cy), (cx, cy + s * 0.55), (cx + s, cy)]
+            L(top); L(bot)
+            doc.add("Art", Shape(circle(cx, cy, s * 0.3), stroke=ink, width=lw))
+            doc.add("Art", Shape(circle(cx, cy, s * 0.13), fill=acc))
+            for j in range(7):
+                a = math.pi * (1.15 + 0.7 * j / 6)
+                L([(cx + math.cos(a) * s * 0.72, cy + math.sin(a) * s * 0.62), (cx + math.cos(a) * s * 0.98, cy + math.sin(a) * s * 0.86)], w=lw * 0.8)
+        elif kind == "crystal":
+            pts = [(cx, cy - s), (cx + s * 0.4, cy - s * 0.45), (cx + s * 0.3, cy + s * 0.8), (cx - s * 0.3, cy + s * 0.8),
+                   (cx - s * 0.4, cy - s * 0.45)]
+            P_(pts)
+            L([(cx - s * 0.4, cy - s * 0.45), (cx - s * 0.08, cy - s * 0.3), (cx + s * 0.4, cy - s * 0.45)])
+            L([(cx - s * 0.08, cy - s * 0.3), (cx, cy - s)], w=lw * 0.8)
+            L([(cx - s * 0.08, cy - s * 0.3), (cx - s * 0.05, cy + s * 0.8)], w=lw * 0.8)
+            sp(cx + s * 0.7, cy - s * 0.5, s * 0.16); sp(cx - s * 0.7, cy + s * 0.2, s * 0.11)
+        elif kind == "hand_moon":
+            # an open palm: palm and five fingers as one outline
+            rings = [_ellipse(cx, cy + s * 0.35, s * 0.42, s * 0.48)]
+            for j, (dx, ln) in enumerate([(-0.3, 0.55), (-0.1, 0.68), (0.1, 0.7), (0.3, 0.58)]):
+                rings.append(_capsule((cx + dx * s, cy + s * 0.05), (cx + dx * s * 1.15, cy - ln * s), s * 0.1))
+            rings.append(_capsule((cx - s * 0.32, cy + s * 0.45), (cx - s * 0.72, cy + s * 0.05), s * 0.1))
+            hand = _P._clip(rings, [], "or")
+            doc.add("Art", Shape(_rp(hand), stroke=ink, width=lw, join="round"))
+            mo = _arc(cx, cy + s * 0.35, s * 0.2, s * 0.2, math.pi * 0.3, math.pi * 1.7, 24)
+            mi = _arc(cx + s * 0.09, cy + s * 0.35, s * 0.15, s * 0.16, math.pi * 1.55, math.pi * 0.45, 24)
+            F_(mo + mi)
+        elif kind == "sun_face":
+            doc.add("Art", Shape(circle(cx, cy, s * 0.5), stroke=ink, width=lw))
+            for j in range(16):
+                a = math.tau * j / 16
+                r1 = s * (0.95 if j % 2 == 0 else 0.78)
+                if j % 2 == 0:
+                    P_([(cx + math.cos(a - 0.12) * s * 0.6, cy + math.sin(a - 0.12) * s * 0.6), (cx + math.cos(a) * r1, cy + math.sin(a) * r1),
+                        (cx + math.cos(a + 0.12) * s * 0.6, cy + math.sin(a + 0.12) * s * 0.6)])
+                else:
+                    L([(cx + math.cos(a) * s * 0.62, cy + math.sin(a) * s * 0.62), (cx + math.cos(a) * r1, cy + math.sin(a) * r1)], w=lw * 0.8)
+            L([(cx - s * 0.26, cy - s * 0.05), (cx - s * 0.17, cy), (cx - s * 0.08, cy - s * 0.05)], w=lw * 0.8)
+            L([(cx + s * 0.08, cy - s * 0.05), (cx + s * 0.17, cy), (cx + s * 0.26, cy - s * 0.05)], w=lw * 0.8)
+            L([(cx - s * 0.12, cy + s * 0.2), (cx, cy + s * 0.26), (cx + s * 0.12, cy + s * 0.2)], w=lw * 0.8)
+        elif kind == "constellation":
+            pts = [(cx - s * 0.9, cy + s * 0.4), (cx - s * 0.4, cy + s * 0.1), (cx, cy + s * 0.3), (cx + s * 0.35, cy - s * 0.25),
+                   (cx + s * 0.85, cy - s * 0.1), (cx + s * 0.2, cy - s * 0.8)]
+            for a, b in [(0, 1), (1, 2), (2, 3), (3, 4), (3, 5)]:
+                doc.add("Art", Shape(polygon([pts[a], pts[b]], closed=False), stroke=ink, width=lw * 0.6, cap="round"))
+            for j, p in enumerate(pts):
+                sp(p[0], p[1], s * (0.16 if j in (1, 3) else 0.1), acc if j % 2 else ink)
+        elif kind == "cactus":
+            body = _P._clip([_capsule((cx, cy + s * 0.75), (cx, cy - s * 0.65), s * 0.24),
+                             _capsule((cx - s * 0.2, cy + s * 0.1), (cx - s * 0.55, cy + s * 0.1), s * 0.13),
+                             _capsule((cx - s * 0.55, cy + s * 0.1), (cx - s * 0.55, cy - s * 0.35), s * 0.13),
+                             _capsule((cx + s * 0.2, cy + s * 0.3), (cx + s * 0.5, cy + s * 0.3), s * 0.13),
+                             _capsule((cx + s * 0.5, cy + s * 0.3), (cx + s * 0.5, cy - s * 0.1), s * 0.13)], [], "or")
+            doc.add("Art", Shape(_rp(body), stroke=ink, width=lw, join="round"))
+            L([(cx, cy - s * 0.5), (cx, cy + s * 0.6)], w=lw * 0.6)
+            L([(cx - s * 0.7, cy + s * 0.88), (cx + s * 0.7, cy + s * 0.88)])
+            sp(cx + s * 0.65, cy - s * 0.65, s * 0.15)
+        elif kind == "mushroom":
+            cap_ = _arc(cx, cy, s * 0.8, s * 0.7, math.pi, math.tau, 32)
+            P_(cap_)
+            L([(cx - s * 0.25, cy), (cx - s * 0.3, cy + s * 0.8), (cx + s * 0.3, cy + s * 0.8), (cx + s * 0.25, cy)])
+            for (dx, dy, r) in [(-0.4, -0.25, 0.1), (0.1, -0.45, 0.12), (0.45, -0.18, 0.08)]:
+                doc.add("Art", Shape(circle(cx + dx * s, cy + dy * s, r * s), fill=acc))
+        elif kind == "planet":
+            rot = -0.35
+            doc.add("Art", Shape(polygon(_ellipse(cx, cy, s * 0.95, s * 0.25, rot, 72)), stroke=ink, width=lw))
+            doc.add("Art", Shape(circle(cx, cy, s * 0.48), fill=bg, stroke=ink, width=lw))
+            c_, s_ = math.cos(rot), math.sin(rot)
+            front = [(cx + math.cos(t) * s * 0.95 * c_ - math.sin(t) * s * 0.25 * s_,
+                      cy + math.cos(t) * s * 0.95 * s_ + math.sin(t) * s * 0.25 * c_) for t in [math.pi * j / 36 for j in range(37)]]
+            doc.add("Art", Shape(polygon(front, closed=False), stroke=ink, width=lw, cap="round"))
+            L([(cx - s * 0.3, cy - s * 0.15), (cx + s * 0.25, cy - s * 0.32)], c=acc, w=lw * 0.8)
+            sp(cx - s * 0.8, cy - s * 0.6, s * 0.14)
+        elif kind == "candle":
+            P_([(cx - s * 0.3, cy - s * 0.2), (cx + s * 0.3, cy - s * 0.2), (cx + s * 0.3, cy + s * 0.85), (cx - s * 0.3, cy + s * 0.85)])
+            L([(cx - s * 0.3, cy - s * 0.05), (cx - s * 0.15, cy + s * 0.05), (cx - s * 0.15, cy + s * 0.3)], w=lw * 0.8)
+            fl = [(cx + math.sin(t) * s * 0.17 * (1 - t / math.tau * 0.2), cy - s * 0.4 - (1 - math.cos(t)) * s * 0.0 + math.cos(t) * s * 0.17)
+                  for t in [math.tau * j / 40 for j in range(40)]]
+            fl = [(cx, cy - s * 0.85)] + [(cx + s * 0.18 * math.sin(t), cy - s * 0.42 + s * 0.15 * math.cos(t)) for t in [math.pi * (0.5 + j / 20) for j in range(21)]] + [(cx, cy - s * 0.85)]
+            fl = [(cx, cy - s * 0.88)] + [(cx + s * 0.17 * math.cos(t), cy - s * 0.42 + s * 0.17 * math.sin(t)) for t in [math.pi * (j / 20) for j in range(21)]]
+            F_(fl)
+            L([(cx, cy - s * 0.2), (cx, cy - s * 0.3)], w=lw * 0.8)
+        elif kind == "snake_moon":
+            P_(_arc(cx, cy, s * 0.75, s * 0.75, math.pi * 0.35, math.pi * 1.65, 40) + _arc(cx + s * 0.35, cy, s * 0.55, s * 0.6, math.pi * 1.55, math.pi * 0.45, 40))
+            for j in range(3):
+                sp(cx + s * (0.5 + j * 0.2), cy + s * (-0.5 + j * 0.45), s * (0.18 - j * 0.04))
+        elif kind == "phases":
+            for j in range(5):
+                ph = -0.9 + 1.8 * j / 4
+                x = cx - s * 0.96 + j * s * 0.48
+                _moon(doc, x, cy, s * 0.2, ph, acc, bg, outline=ink)
+            L([(cx - s, cy + s * 0.5), (cx + s, cy + s * 0.5)], w=lw * 0.6)
+            L([(cx - s, cy - s * 0.5), (cx + s, cy - s * 0.5)], w=lw * 0.6)
+    return doc, _info("mystic_doodles", [ink, acc], bg)
+
+
+# ---------------------------------------------------------------- bubble, cloud and rainbow alphabets
+def _glyph_rings(key, ch, x, base, k, steps=10):
+    f = _F.font(key)
+    cmds = _F._glyph(f, ch)
+    if not cmds:
+        return []
+    rings, cur, prev = [], None, None
+    for op, n in cmds:
+        if op == "M":
+            cur = [(x + n[0] * k, base - n[1] * k)]
+            rings.append(cur)
+            prev = n[:2]
+        elif op == "L":
+            cur.append((x + n[0] * k, base - n[1] * k))
+            prev = n[:2]
+        elif op == "C":
+            p0 = prev
+            for i in range(1, steps + 1):
+                t = i / steps
+                mt = 1 - t
+                px = mt ** 3 * p0[0] + 3 * mt * mt * t * n[0] + 3 * mt * t * t * n[2] + t ** 3 * n[4]
+                py = mt ** 3 * p0[1] + 3 * mt * mt * t * n[1] + 3 * mt * t * t * n[3] + t ** 3 * n[5]
+                cur.append((x + px * k, base - py * k))
+            prev = n[4:6]
+    return [r for r in rings if len(r) >= 3]
+
+
+ALPHA_PALS = [
+    ["#FF6B6B", "#FFD93D", "#6BCB77", "#4D96FF", "#B983FF"],
+    ["#F7A1C4", "#FFD6A5", "#CAFFBF", "#9BF6FF", "#BDB2FF"],
+    ["#E63946", "#F4A261", "#E9C46A", "#2A9D8F", "#264653"],
+    ["#FF595E", "#FFCA3A", "#8AC926", "#1982C4", "#6A4C93"],
+]
+
+
+_FORCE_LOOK = None     # for testing one look
+
+
+def bubble_alphabet(rng, W, H, pal=None):
+    """A to Z in chubby letters. Looks: bubble (puffed, outlined, with a shine), cloud (white puffs on sky blue),
+    rainbow (letters striped in rainbow bands)."""
+    look = rng.choice(["bubble", "cloud", "rainbow"])
+    look = _FORCE_LOOK or look
+    cols = rng.choice(ALPHA_PALS)
+    if look == "cloud":
+        bg = rng.choice(["#8EC5FF", "#7FB7EA", "#A0D2EB"])
+    else:
+        bg = rng.choice(["#FFFFFF", "#FFF8EE", "#F4F1FA"])
+    ink = "#2B2B3A"
+    doc = Doc(W, H, bg)
+    letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    nx = 7
+    ny = 4
+    cw, ch = W / (nx + 0.6), H / (ny + 0.5)
+    f = _F.font("fredoka")
+    cap = min(cw, ch) * 0.6
+    k = cap / f.CAP
+    for i, L_ in enumerate(letters):
+        row, col_ = i // nx, i % nx
+        if row == 3:                                  # centre the short last row
+            col_ += (nx - (len(letters) - 3 * nx)) / 2
+        cx = (col_ + 0.8) * cw
+        cy = (row + 0.75) * ch
+        adv = f.ADV.get(L_, f.UPM * 0.6) * k
+        rings = _glyph_rings("fredoka", L_, cx - adv / 2, cy + cap / 2, k)
+        if not rings:
+            continue
+        g = _P._clip(rings, [], "or")
+        c = cols[i % len(cols)]
+        if look == "bubble":
+            puff = _P._offset(g, cap * 0.07)
+            doc.add("Art", Shape(_rp([[(p[0] + cap * 0.04, p[1] + cap * 0.05) for p in r] for r in puff]), fill=_shade(c, 0.7)))
+            doc.add("Art", Shape(_rp(puff), fill=c, stroke=ink, width=cap * 0.035, join="round"))
+            hi = _P._clip(_P._offset(g, -cap * 0.02), [[(p[0] + cap * 0.06, p[1] + cap * 0.07) for p in r] for r in _P._offset(g, -cap * 0.02)], "minus")
+            doc.add("Art", Shape(_rp(hi), fill=_mix(c, "#FFFFFF", 0.55)))
+        elif look == "cloud":
+            puff = _P._offset(g, cap * 0.02)
+            # soft scallops all round: big round puffs set just inside the letter's edge
+            bumps = []
+            for r in (_P._offset(g, -cap * 0.035) or g):
+                per, last = cap, r[0]
+                for p in r[1:] + r[:1]:
+                    per += math.hypot(p[0] - last[0], p[1] - last[1])
+                    if per >= cap * 0.16:
+                        bumps.append(_ellipse(p[0], p[1], cap * 0.1, cap * 0.1, 0, 24))
+                        per = 0.0
+                    last = p
+            cloud = _P._clip(puff + bumps, [], "or")
+            # keep the letter's holes open
+            gs = sum(_P._signed_area(r) for r in g)
+            holes = [r for r in g if (_P._signed_area(r) > 0) != (gs > 0)]
+            if holes:                                 # counters (A, B, O...) shrunk a little, then cut back out
+                cut = _P._offset([list(reversed(h)) for h in holes], -cap * 0.01) or [list(reversed(h)) for h in holes]
+                cloud = _P._clip(cloud, cut, "minus")
+            doc.add("Art", Shape(_rp([[(p[0], p[1] + cap * 0.04) for p in r] for r in cloud]), fill="#D5E6F5"))
+            doc.add("Art", Shape(_rp(cloud), fill="#FFFFFF"))
+        else:  # rainbow stripes clipped to the letter
+            puff = _P._offset(g, cap * 0.04)
+            band = cap * 1.2 / len(cols)
+            top = cy - cap * 0.62
+            for j, cc in enumerate(cols):
+                strip = [[(cx - cap, top + j * band), (cx + cap, top + j * band), (cx + cap, top + (j + 1) * band + 0.5), (cx - cap, top + (j + 1) * band + 0.5)]]
+                piece = _P._clip(puff, strip, "and")
+                if piece:
+                    doc.add("Art", Shape(_rp(piece), fill=cc))
+            doc.add("Art", Shape(_rp(puff), stroke=ink, width=cap * 0.03, join="round"))
+    return doc, _info("bubble_alphabet", cols, bg, extra={"subject": {"bubble": "Bubble Alphabet Set, Chubby Colorful Letters A To Z",
+                                                                     "cloud": "Cloud Font Alphabet, Fluffy White Letters In The Blue Sky",
+                                                                     "rainbow": "Rainbow Alphabet, Letters A To Z With Colorful Stripes"}[look]})
+
+
+# ---------------------------------------------------------------- hands counting
+SKINS = ["#F6D0B1", "#E0AC69", "#C68642", "#8D5524", "#FFDBAC"]
+
+
+def _hand(doc, cx, cy, s, n, skin, ink, cuff):
+    """A cartoon hand, palm towards us, showing n fingers (0 = fist, 5 = open hand)."""
+    rings = [P_rr(cx - s * 0.36, cy - s * 0.15, s * 0.72, s * 0.75, s * 0.28)]
+    # which fingers are up: index, middle, ring, little, then the thumb for 5
+    up = {0: [], 1: [0], 2: [0, 1], 3: [0, 1, 2], 4: [0, 1, 2, 3], 5: [0, 1, 2, 3]}[n]
+    xs = [-0.25, -0.08, 0.09, 0.25]
+    lens = [0.62, 0.7, 0.64, 0.5]
+    fw = s * 0.085
+    for j in range(4):
+        x = cx + xs[j] * s
+        if j in up:
+            top = (x + xs[j] * s * 0.25, cy - s * 0.15 - lens[j] * s)
+            rings.append(_capsule((x, cy - s * 0.05), top, fw))
+        else:
+            rings.append(_capsule((x, cy - s * 0.12), (x, cy - s * 0.22), fw))
+    thumb_up = n == 5
+    if thumb_up:
+        rings.append(_capsule((cx - s * 0.3, cy + s * 0.25), (cx - s * 0.62, cy - s * 0.12), fw * 1.1))
+    hand = _P._clip(rings, [], "or")
+    # the sleeve cuff
+    doc.add("Art", Shape(rect(cx - s * 0.33, cy + s * 0.55, s * 0.66, s * 0.3), fill=cuff, stroke=ink, width=s * 0.03))
+    doc.add("Art", Shape(_rp(hand), fill=skin, stroke=ink, width=s * 0.03, join="round"))
+    # folded fingers: little knuckle lines; thumb across the palm gets its own edge
+    for j in range(4):
+        if j not in up:
+            x = cx + xs[j] * s
+            doc.add("Art", Shape(polygon([(x - fw * 0.6, cy - s * 0.02), (x + fw * 0.6, cy - s * 0.02)], closed=False), stroke=ink, width=s * 0.02, cap="round"))
+    if not thumb_up:
+        # the thumb folded across the front of the palm: a short rounded bar with its own outline
+        doc.add("Art", Shape(_rp([_capsule((cx - s * 0.34, cy + s * 0.2), (cx - s * 0.08, cy + s * 0.12), fw * 1.05)]),
+                             fill=skin, stroke=ink, width=s * 0.025, join="round"))
+
+
+def P_rr(x, y, w, h, r):
+    pts = []
+    for (ccx, ccy, a0) in [(x + w - r, y + r, -math.pi / 2), (x + w - r, y + h - r, 0), (x + r, y + h - r, math.pi / 2), (x + r, y + r, math.pi)]:
+        pts += _arc(ccx, ccy, r, r, a0, a0 + math.pi / 2, 8)
+    return pts
+
+
+def hands_counting(rng, W, H, pal=None):
+    bg = rng.choice(["#FFFFFF", "#FFF8EC", "#EEF6FB"])
+    cols = rng.choice(ALPHA_PALS)
+    ink = "#2B2B3A"
+    doc = Doc(W, H, bg)
+    skin = rng.choice(SKINS)
+    n_ = 6 if rng.random() < 0.5 else 5
+    start = 0 if n_ == 6 else 1
+    cw = W / n_
+    s = min(cw * 0.72, H * 0.4)
+    for i in range(n_):
+        n = start + i
+        cx = (i + 0.5) * cw
+        cy = H / 2 - s * 0.2
+        _hand(doc, cx, cy, s, n, skin if rng.random() < 0.7 else rng.choice(SKINS), ink, cols[i % len(cols)])
+        sh, w, cap_used, _ = _F.text("fredoka", str(n), cx, cy + s * 1.15, s * 0.36, cw * 0.8, cols[i % len(cols)], keep_case=True)
+        for x in sh:
+            doc.add("Numbers", x)
+    return doc, _info("hands_counting", cols, bg)
+
+
+# ---------------------------------------------------------------- continuous line florals
+def _leaf(x, y, ln, ang, w=0.32):
+    """An almond leaf from (x, y), pointing at angle ang: two arcs meeting at both tips."""
+    pts = []
+    for side in (1, -1):
+        for j in range(17):
+            t = j / 16 if side == 1 else 1 - j / 16
+            off = math.sin(math.pi * t) * ln * w * side
+            px, py = t * ln, off
+            pts.append((x + px * math.cos(ang) - py * math.sin(ang), y + px * math.sin(ang) + py * math.cos(ang)))
+    return pts
+
+
+def _flower_line(doc, rng, cx, cy, s, ink, lw):
+    """One flower in a single flowing line: a stem with a leaf, ending in looping petals."""
+    kind = rng.choice(["rose", "tulip", "branch", "bud"])
+    base = (cx + s * rng.uniform(-0.1, 0.1), cy + s)
+    head = (cx + s * rng.uniform(-0.15, 0.15), cy - s * 0.35)
+    stem = [base, (cx - s * 0.12, cy + s * 0.45), (cx + s * 0.08, cy), head]
+    pts = list(stem)
+    # a leaf loop half way up
+    lx, ly = cx - s * 0.02, cy + s * 0.4
+    side = rng.choice([-1, 1])
+    doc.add("Art", Shape(polygon(_leaf(lx, ly, s * 0.42, -math.pi / 2 + side * 0.9)), stroke=ink, width=lw, join="round"))
+    hx, hy = head
+    if kind == "rose":
+        # a spiral rose head: the stem runs on into a widening spiral, then an outer cup underneath
+        for j in range(1, 34):
+            t = j / 33
+            a = math.pi / 2 + t * math.tau * 2.1
+            r = s * 0.06 + s * 0.28 * t
+            pts.append((hx + math.cos(a) * r, hy - s * 0.12 + math.sin(a) * r * 0.85))
+        doc.add("Art", Shape(smooth_open(_arc(hx, hy - s * 0.12, s * 0.38, s * 0.3, math.pi * 0.05, math.pi * 0.95, 20)), stroke=ink, width=lw, cap="round"))
+    elif kind == "tulip":
+        pts += [(hx - s * 0.3, hy - s * 0.1), (hx - s * 0.28, hy - s * 0.45), (hx - s * 0.1, hy - s * 0.25), (hx, hy - s * 0.5),
+                (hx + s * 0.1, hy - s * 0.25), (hx + s * 0.28, hy - s * 0.45), (hx + s * 0.3, hy - s * 0.1), (hx, hy + s * 0.05)]
+    elif kind == "branch":
+        # leaves in pairs up the stem instead of a flower
+        for j in range(4):
+            t = 0.2 + j * 0.22
+            bx = base[0] + (hx - base[0]) * t + math.sin(t * 3) * s * 0.05
+            by = base[1] + (hy - base[1]) * t
+            for sd in (-1, 1):
+                doc.add("Art", Shape(polygon(_leaf(bx, by, s * (0.3 - j * 0.03), -math.pi / 2 + sd * 0.75)), stroke=ink, width=lw, join="round"))
+        doc.add("Art", Shape(polygon(_leaf(hx, hy, s * 0.26, -math.pi / 2)), stroke=ink, width=lw, join="round"))
+    elif kind == "bell":
+        pts += [(hx + s * 0.2, hy + s * 0.1)]
+        doc.add("Art", Shape(smooth_open([(hx + s * 0.2, hy + s * 0.1), (hx + s * 0.05, hy + s * 0.3), (hx - s * 0.2, hy + s * 0.3),
+                                          (hx - s * 0.3, hy + s * 0.55), (hx - s * 0.12, hy + s * 0.48), (hx, hy + s * 0.6),
+                                          (hx + s * 0.08, hy + s * 0.42), (hx + s * 0.22, hy + s * 0.45), (hx + s * 0.2, hy + s * 0.1)]),
+                             stroke=ink, width=lw, cap="round", join="round"))
+    else:
+        pts += [(hx - s * 0.18, hy - s * 0.15), (hx, hy - s * 0.42), (hx + s * 0.18, hy - s * 0.15), (hx, hy), (hx - s * 0.05, hy - s * 0.2)]
+    doc.add("Art", Shape(smooth_open(pts), stroke=ink, width=lw, cap="round", join="round"))
+
+
+def line_florals(rng, W, H, pal=None):
+    p = rng.choice(BOHO)
+    bg, c1, c2, c3, ink = p
+    doc = Doc(W, H, bg)
+    nx, ny = 3, 2
+    cw, ch = W / nx, H / ny
+    for i in range(nx * ny):
+        cx, cy = (i % nx + 0.5) * cw, (i // nx + 0.5) * ch
+        s = min(cw, ch) * 0.36
+        # an organic shape or arch behind, slightly off centre
+        ph = rng.uniform(0, 6)
+        c = [c1, c2, c3][i % 3]
+        kind = rng.choice(["blob", "arch", "circle"])
+        ox, oy = cx + s * rng.uniform(-0.3, 0.3), cy + s * rng.uniform(-0.2, 0.2)
+        if kind == "blob":
+            shape = [(ox + math.cos(t) * s * 0.75 * (1 + 0.15 * math.sin(2 * t + ph)), oy + math.sin(t) * s * 0.7 * (1 + 0.12 * math.cos(3 * t + ph)))
+                     for t in [math.tau * j / 72 for j in range(72)]]
+        elif kind == "arch":
+            shape = _arc(ox, oy - s * 0.2, s * 0.55, s * 0.55, math.pi, math.tau, 24) + [(ox + s * 0.55, oy + s * 0.9), (ox - s * 0.55, oy + s * 0.9)]
+        else:
+            shape = _ellipse(ox, oy, s * 0.62, s * 0.62)
+        doc.add("Art", Shape(polygon(shape), fill=c))
+        _flower_line(doc, rng, cx, cy, s, ink, s * 0.03)
+        for j in range(rng.choice([0, 3, 5])):
+            doc.add("Art", Shape(circle(cx + s * (0.6 + 0.1 * (j % 2)), cy - s * (0.7 - j * 0.12), s * 0.025), fill=ink))
+    return doc, _info("line_florals", [c1, c2, c3, ink], bg)
+
+
+STYLES.update({
+    "paw_prints": "Cat and dog paw prints set",
+    "mystic_doodles": "Boho mystic line art doodles (moon, eye, crystal, hand)",
+    "bubble_alphabet": "Bubble, cloud or rainbow alphabet A to Z",
+    "hands_counting": "Cartoon hands counting fingers",
+    "line_florals": "Continuous line flowers with organic shapes",
+})
+SUBJECTS.update({
+    "paw_prints": ("Set Of Cat And Dog Paw Prints", ["paw", "paw print", "cat", "dog", "pet", "animal", "footprint",
+                                                     "cute", "veterinary", "pet shop"]),
+    "mystic_doodles": ("Boho Mystic Line Art Doodles With Moon, Eye, Crystal And Stars",
+                       ["mystic", "boho", "esoteric", "magic", "line art", "moon", "crystal", "celestial", "witchy", "tarot"]),
+    "bubble_alphabet": ("Bubble Alphabet Set, Chubby Colorful Letters A To Z",
+                        ["alphabet", "font", "letters", "abc", "typography", "bubble letters", "kids", "cartoon",
+                         "type", "lettering"]),
+    "hands_counting": ("Cartoon Hands Counting Fingers From One To Five",
+                       ["counting", "fingers", "hands", "numbers", "math", "kids", "education", "gesture",
+                        "preschool", "learning"]),
+    "line_florals": ("Continuous Line Art Flowers With Organic Boho Shapes",
+                     ["line art", "flowers", "one line", "boho", "minimalist", "botanical", "floral", "aesthetic",
+                      "wall art", "organic shapes"]),
+})
+GENERATORS.update({"paw_prints": paw_prints, "mystic_doodles": mystic_doodles, "bubble_alphabet": bubble_alphabet,
+                   "hands_counting": hands_counting, "line_florals": line_florals})
