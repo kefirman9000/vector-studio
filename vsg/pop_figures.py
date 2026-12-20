@@ -695,6 +695,7 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
         down = (h[0] - S[0]) * (hp[0] - sh[0]) + (h[1] - S[1]) * (hp[1] - sh[1]) > ar_ * 2.5 * math.hypot(hp[0] - sh[0], hp[1] - sh[1]) / max(1e-6, math.hypot(hp[0] - sh[0], hp[1] - sh[1]))
         out_side = (h[0] - S[0]) * (S[0] - O[0]) + (h[1] - S[1]) * (S[1] - O[1]) >= -ar_ * math.hypot(S[0] - O[0], S[1] - O[1])
         return down and out_side
+    ARMPIT = _ARMPIT
     def inner_line(sd, over):
         """The inside edge of a hanging arm: exactly the edge of the arm's own stroke (offset by the arm's radius,
         meeting in a sharp corner at the elbow, as the stroke does), from the shoulder down until it opens into
@@ -736,8 +737,24 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
                 first += list(nxt)
             else:
                 break
+        # start at the armpit, not up in the shoulder: above it the arm's edge cuts across the shoulder at a slant,
+        # and two of those make the chest an A-shaped dress. Drop the part above ARMPIT of the upper arm.
+        top_ = (S[0] + (E[0] - S[0]) * ARMPIT + (a1_[0] - S[0]), S[1] + (E[1] - S[1]) * ARMPIT + (a1_[1] - S[1]))
+        cut_ = math.hypot(top_[0] - a1_[0], top_[1] - a1_[1])
+        trimmed = []
+        for a, b in zip(first, first[1:]):
+            da, db = along(a), along(b)
+            if db <= cut_:
+                continue
+            if da < cut_:
+                f_ = (cut_ - da) / ((db - da) or 1e-9)
+                a = (a[0] + (b[0] - a[0]) * f_, a[1] + (b[1] - a[1]) * f_)
+            if not trimmed:
+                trimmed.append(a)
+            trimmed.append(b)
+        first = trimmed if len(trimmed) >= 2 else first
         if sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(first, first[1:])) > 5.0 * u:
-            line = _snap_ends(first, sil, 3.2 * ar_)
+            line = _snap_ends(first, sil, 3.2 * ar_) if ARMPIT <= 0 else list(first)
             # the bottom runs on through the tip of the gap and into the hip's edge below it, so the two lines
             # merge into one, like the posters, instead of stopping short beside a rounded hook
             end, prev = line[-1], line[-2]
@@ -889,6 +906,9 @@ def _layer_shapes(doc, name):
             return shapes
     doc.layer(name)
     return _layer_shapes(doc, name)
+
+
+_ARMPIT = 0.5      # how far down the upper arm a hanging arm's inside line starts (0 = up at the shoulder)
 
 
 def _tidy_lines(doc, start, sil, hd, hr, u):
