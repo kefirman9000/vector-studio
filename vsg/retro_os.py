@@ -22,7 +22,7 @@ MESSAGES = [("ERROR", "Something went wrong.", "warn"), ("WARNING", "Are you sur
 
 def _text(doc, layer, s, cx, cy, cap, maxw, col, left=None):
     from . import fonts
-    key = "special_elite"
+    key = "pixel"
     sh, w, _c, _t = fonts.text(key, s, cx, cy, cap, maxw, col, keep_case=True)
     if left is not None:                              # left-aligned: move the line so it starts at `left`
         dx = left - (cx - w / 2)
@@ -45,7 +45,7 @@ def _bevel(doc, layer, x, y, w, h, t, up=True, face=GREY):
 def _button(doc, layer, x, y, w, h, t, label=None, cap=None):
     _bevel(doc, layer, x, y, w, h, t)
     if label:
-        _text(doc, layer, label, x + w / 2, y + h / 2, cap or min(h * 0.3, w * 0.11), w * 0.8, DARK)
+        _text(doc, layer, label, x + w / 2, y + h / 2, cap or min(h * 0.34, w * 0.12), w * 0.84, DARK)
 
 
 def _glyph(doc, layer, kind, cx, cy, s):
@@ -68,12 +68,12 @@ def window(doc, layer, x, y, w, h, title, bar, t=None, shadow=False):
     if shadow:
         doc.add(layer, Shape(rect(x + t * 5, y + t * 5, w, h), fill=mix(DARK, "#000000", 0.0)))
     _bevel(doc, layer, x, y, w, h, t)
-    tb = max(t * 9, min(h * 0.1, w * 0.06))
+    tb = max(t * 9, min(h * 0.1, w * 0.06, max(h, w) * 0.05 + t * 12))
     bx, by, bw = x + t * 3, y + t * 3, w - t * 6
     steps = 12                                          # a stepped gradient, as the old screens drew it
     for i in range(steps):
         doc.add(layer, Shape(rect(bx + bw * i / steps, by, bw / steps + 0.5, tb), fill=mix(bar[0], bar[1], i / (steps - 1))))
-    _text(doc, layer, title, bx + bw * 0.3, by + tb / 2 + tb * 0.04, tb * 0.36, bw * 0.55, LIGHT, left=bx + tb * 0.35)
+    _text(doc, layer, title, bx + bw * 0.3, by + tb / 2 + tb * 0.02, tb * 0.46, bw * 0.6, LIGHT, left=bx + tb * 0.35)
     s = tb * 0.74
     for k, kind in enumerate(("close", "max", "min")):
         cx = bx + bw - tb * 0.2 - s / 2 - k * (s + tb * 0.08) - (tb * 0.12 if k else 0)
@@ -141,7 +141,7 @@ def notes(doc, layer, x, y, w, h, bar, name, rng):
                         "Call mom on Sunday", "Remember the password?", "It's not a bug, it's a feature."], 3)
     from . import fonts
     cap = min(ch * 0.08, cw * 0.035)                  # one size for every line: the longest must fit
-    longest = max(fonts.measure("special_elite", ln, cap, keep_case=True) for ln in lines)
+    longest = max(fonts.measure("pixel", ln, cap, keep_case=True) for ln in lines)
     if longest > cw * 0.86:
         cap *= cw * 0.86 / longest
     for i, ln in enumerate(lines):
@@ -191,7 +191,7 @@ def desktop_icon(doc, layer, kind, cx, cy, s, label, bar, label_col):
         screen_icon(doc, layer, cx, cy, s, bar)
     else:
         bin_icon(doc, layer, cx, cy, s)
-    _text(doc, layer, label, cx, cy + s * 1.55, s * 0.32, s * 3.2, label_col)
+    _text(doc, layer, label, cx, cy + s * 1.6, s * 0.4, s * 3.6, label_col)
 
 
 def _ground(rng):

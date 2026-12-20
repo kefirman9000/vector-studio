@@ -29,7 +29,7 @@ FONTS = {   # key: (label, kind)
     "kaushan": ("Kaushan Script (brush)", "script"),
     "shrikhand": ("Shrikhand (groovy 70s)", "display"),
     "arvo": ("Arvo (slab serif)", "serif"),
-    "special_elite": ("Special Elite (typewriter)", "typewriter"),
+    "pixel": ("Pixel (retro computer)", "pixel"),
     "permanent_marker": ("Permanent Marker (marker)", "hand"),
     "blackletter": ("UnifrakturMaguntia (blackletter)", "blackletter"),
 }
@@ -40,7 +40,7 @@ OPTIONS = {"Auto (suits the design)": "auto", "🎲 Random font": "random", "Cla
 STYLE_WORDS = {"script": ["script lettering", "calligraphy", "hand lettering"], "hand": ["handwritten", "hand lettering"],
                "serif": ["serif typography", "elegant typography"], "display": ["bold typography", "display font"],
                "sans": ["modern typography"], "rounded": ["rounded font", "playful typography"],
-               "typewriter": ["typewriter font", "vintage typography"], "blackletter": ["blackletter", "gothic lettering"]}
+               "pixel": ["pixel font", "retro computer font", "8 bit"], "blackletter": ["blackletter", "gothic lettering"]}
 # heading fonts that read best in Title Case rather than all capitals
 TITLE_CASE = {"great_vibes", "dancing_script", "pacifico", "lobster", "caveat", "kaushan", "shrikhand", "blackletter"}
 SMALL_WORDS = {"and", "of", "the", "a", "to", "in", "on", "for", "with", "at", "by"}
@@ -112,7 +112,7 @@ def choose(module_name, style, choice, rng):
         return rng.choice([p for ps in PAIRS.values() for p in ps])
     if choice in FONTS:
         kind = FONTS[choice][1]
-        body = choice if kind in ("sans", "rounded", "typewriter") else ("josefin" if choice == "cinzel" else "montserrat")
+        body = choice if kind in ("sans", "rounded", "pixel") else ("josefin" if choice == "cinzel" else "montserrat")
         return (choice, body)
     group = STYLE_PAIRS.get(style) or MODULE_PAIRS.get(module_name.rsplit(".", 1)[-1])
     if not group:
@@ -275,7 +275,7 @@ def case_for(key, s):
 
 def tracking(key, s):
     """Extra letter spacing (in em) for all-capital small text in sans and serif fonts."""
-    if key in TITLE_CASE or key in ("bebas", "oswald", "abril", "amatic", "special_elite", "permanent_marker"):
+    if key in TITLE_CASE or key in ("bebas", "oswald", "abril", "amatic", "pixel", "permanent_marker"):
         return 0.0
     return 0.06 if s.isupper() else 0.0
 

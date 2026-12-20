@@ -336,7 +336,7 @@ def formulas(rng, W, H, pal):
             doc.add("Dust", Shape(Path().M(x - L_ / 2, y).C(x - L_ / 4, y - L_ * 0.06, x + L_ / 4, y + L_ * 0.06, x + L_ / 2, y),
                                   stroke=mix(ink, bg, 0.975), width=s * rng.uniform(0.02, 0.05), cap="round"))
     placed = []
-    fkey = {"chalk": "caveat", "blueprint": "montserrat", "notebook": "special_elite"}[look]
+    fkey = {"chalk": "caveat", "blueprint": "montserrat", "notebook": "caveat"}[look]
     picks = rng.sample(FORMULAS, len(FORMULAS))
     for fi, f in enumerate(picks):
         for _ in range(40):
