@@ -582,6 +582,11 @@ def office_set(rng, W, H, pal):
 STILL = ["stand", "relaxed", "pockets", "cross_arms", "hands_hips", "wave", "think", "thumbs_up", "phone_look", "coffee"]
 
 
+def _scaled(sh, f, ox, oy):
+    """A shape scaled by f about (ox, oy), stroke width too."""
+    return Shape(sh.path.scale(f, ox, oy), sh.fill, sh.stroke, sh.width * f, sh.cap, sh.join, sh.evenodd)
+
+
 def _ellipse(cx, cy, rx, ry):
     from .core import ellipse
     return ellipse(cx, cy, rx, ry)
@@ -595,13 +600,20 @@ def pose_sheet(rng, W, H, pal):
     lk["bag"] = "none"
     poses = rng.sample(["stand", "wave", "point_up", "thumbs_up", "walk", "run", "celebrate", "think", "phone_look",
                         "cross_arms", "laptop_stand", "jump", "coffee", "shrug"], 6)
-    k.u = H * 0.36 / 100
+    k.u = H * (0.3 if look in ("vivid", "trio") else 0.36) / 100     # the long-limbed looks stand taller
     floor = mix(k.cols[0], "#FFFFFF", 0.8)
     for i, pose in enumerate(poses):
         cx = W * (0.18 + 0.32 * (i % 3))
         gy = H * (0.45 if i < 3 else 0.93)
         doc.add("Background", Shape(_ellipse(cx, gy, W * 0.08, H * 0.012), fill=floor))
+        n0 = len(_layer(doc, "People"))
         P.person(doc, cx, gy, k.u * 100, pose, dict(lk), rng.choice((1, -1)), layer="People", hold_col=k.dark, screen_col=k.screen)
+        shapes = _layer(doc, "People")                 # a raised arm too high for its row: the whole pose a little smaller
+        top = min(sh.bbox()[1] for sh in shapes[n0:])
+        lim = H * (0.03 if i < 3 else 0.52)
+        if top < lim:
+            f = (gy - lim) / (gy - top)
+            shapes[n0:] = [_scaled(sh, f, cx, gy) for sh in shapes[n0:]]
     return doc, _info("pose_sheet", k.cols, k.bg)
 
 
