@@ -10,7 +10,7 @@ from . import people as _P
 from .retro import _info, _daisy
 
 WORDS = ["BE MINE", "XOXO", "LOVE YOU", "HUG ME", "CUTIE", "SWEET", "MY LOVE", "KISS ME", "TRUE LOVE", "BFF", "LOVE",
-         "UR CUTE", "SOUL MATE", "HELLO", "YOU & ME", "BE TRUE"]
+         "UR CUTE", "SOUL MATE", "HELLO", "YOU&ME", "BE TRUE"]
 CANDY = [["#F8C8DC", "#FBE0A3", "#C8E7D3", "#D7C4F0", "#FFFFFF", "#FFC9B9"],
          ["#FFB3C6", "#FFE5A0", "#B9F3E4", "#CDB4DB", "#FDF7F2", "#FFCFD2"]]
 INK = ["#D6336C", "#C2255C", "#E8590C", "#7048E8"]
@@ -34,11 +34,21 @@ def _candy(doc, rng, cx, cy, s, col, ink, word, ang):
         hi = _P._clip(inner, [[(p[0] + s * 0.05, p[1] + s * 0.06) for p in r] for r in inner], "minus")
         if hi:
             doc.add("Hearts", Shape(_P._rings_path(hi), fill=mix(col, "#FFFFFF", 0.5)))
-    lines = word.split(" ") if " " in word else [word]      # two words go on two lines, so they print big enough
-    cap = s * (0.28 if len(lines) == 1 else 0.22)
+    lines = word.split(" ", 1) if " " in word else [word]   # two words go on two lines, so they print big enough
+    cap = s * (0.26 if len(lines) == 1 else 0.21)
+    # centre the words on the heart's middle of mass (its centroid), not on the drawing origin, which sits up near
+    # the dip between the lobes
+    flat = _heart(cx, cy, s)
+    a2 = gx = gy = 0.0
+    for (x1, y1), (x2, y2) in zip(flat, flat[1:] + flat[:1]):
+        k = x1 * y2 - x2 * y1
+        a2 += k
+        gx += (x1 + x2) * k
+        gy += (y1 + y2) * k
+    mx, my = gx / (3 * a2), gy / (3 * a2) - s * 0.04
     for li, ln in enumerate(lines):
-        ty = cy - s * 0.02 + (li - (len(lines) - 1) / 2) * cap * 1.35
-        shapes, w, _, _ = _F.text("montserrat_bold", ln, cx, ty, cap, s * 1.05, ink, keep_case=True)
+        ty = my + (li - (len(lines) - 1) / 2) * cap * 1.3
+        shapes, w, _, _ = _F.text("montserrat_bold", ln, mx, ty, cap, s * 0.95, ink, keep_case=True)
         for sh in shapes:
             sh.path = sh.path.rotate(ang, cx, cy)
             doc.add("Words", sh)
