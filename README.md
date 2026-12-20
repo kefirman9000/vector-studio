@@ -15,6 +15,10 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.137.0
+
+- Trending element sets: boarding pass ticket templates, birthday number candles 0 to 9, a street of colorful townhouses, a pile of wrapped gift boxes, and web buttons (Click here, Buy now...) with a hand cursor.
+
 ## New in 1.136.0
 
 - New category, Trending element sets: boho wall art prints (set of three: moon phases, sun, rainbow, arches, organic shapes), doodle sparkles and twinkling stars, flat ribbon banners, firework bursts, and a seamless art deco fan pattern, cat and dog paw prints, boho mystic line doodles, bubble / cloud / rainbow alphabets A to Z, cartoon hands counting 0 to 5, continuous line flowers on organic shapes, photo booth props, a disco ball with light rays, and a black and gold triangle mosaic.

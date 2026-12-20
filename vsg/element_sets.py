@@ -1214,3 +1214,339 @@ SUBJECTS.update({
                                                        "elegant", "premium", "abstract"]),
 })
 GENERATORS.update({"photo_booth": photo_booth, "disco_ball": disco_ball, "gold_mosaic": gold_mosaic})
+
+
+# ================================================================ fourth batch
+def _txt(doc, layer, font, s, cx, cy, cap, maxw, col, align="center"):
+    shapes, w, c, _ = _F.text(font, s, cx, cy, cap, maxw, col, keep_case=True)
+    dx = 0.0 if align == "center" else (w / 2 if align == "left" else -w / 2)
+    for sh in shapes:
+        if dx:
+            sh.path = sh.path.translate(dx, 0)
+        doc.add(layer, sh)
+    return w
+
+
+def _rr(x, y, w, h, r, n=8):
+    pts = []
+    for (ccx, ccy, a0) in [(x + w - r, y + r, -math.pi / 2), (x + w - r, y + h - r, 0), (x + r, y + h - r, math.pi / 2), (x + r, y + r, math.pi)]:
+        pts += _arc(ccx, ccy, r, r, a0, a0 + math.pi / 2, n)
+    return pts
+
+
+def _plane(cx, cy, s, ang=0.0):
+    """A small airliner silhouette pointing right."""
+    body = [(-1.0, -0.09), (0.75, -0.09), (1.0, 0.0), (0.75, 0.09), (-1.0, 0.09)]
+    wing = [(0.1, 0.0), (-0.35, 0.85), (-0.5, 0.85), (-0.25, 0.0), (-0.5, -0.85), (-0.35, -0.85)]
+    tail = [(-0.75, 0.0), (-1.0, 0.35), (-1.1, 0.35), (-0.95, 0.0), (-1.1, -0.35), (-1.0, -0.35)]
+    c, sn = math.cos(ang), math.sin(ang)
+    T = lambda pts: [(cx + (x * c - y * sn) * s, cy + (x * sn + y * c) * s) for x, y in pts]
+    return _P._clip([T(body), T(wing), T(tail)], [], "or")
+
+
+# ---------------------------------------------------------------- boarding pass
+TICKET = [["#1D3557", "#E63946", "#F1FAEE"], ["#0B6E4F", "#F4A259", "#FFFFFF"], ["#2B2D42", "#EF233C", "#FFFFFF"],
+          ["#264653", "#E9C46A", "#FFFFFF"], ["#5B2A86", "#FF8FAB", "#FFFFFF"]]
+ROUTES = [("JFK", "NEW YORK", "LHR", "LONDON"), ("CDG", "PARIS", "HND", "TOKYO"), ("LAX", "LOS ANGELES", "SYD", "SYDNEY"),
+          ("FCO", "ROME", "BCN", "BARCELONA"), ("DXB", "DUBAI", "SIN", "SINGAPORE"), ("YYZ", "TORONTO", "MIA", "MIAMI")]
+
+
+def boarding_pass(rng, W, H, pal=None):
+    head, acc, paper = rng.choice(TICKET)
+    bg = rng.choice(["#E9EEF3", "#F4EFE8", "#DDE7F0"])
+    ink, grey = "#1F2430", "#8A93A3"
+    doc = Doc(W, H, bg)
+    n = 2
+    tw, th = W * 0.84, H * 0.36
+    for i in range(n):
+        x0, y0 = (W - tw) / 2, H * (0.1 + i * 0.44)
+        frm, fcity, to, tcity = rng.choice(ROUTES)
+        stub = tw * 0.27
+        sx = x0 + tw - stub
+        body = _rr(x0, y0, tw, th, th * 0.08)
+        notches = [_ellipse(sx, y0, th * 0.06, th * 0.06), _ellipse(sx, y0 + th, th * 0.06, th * 0.06)]
+        ticket = _P._clip([body], notches, "minus")
+        doc.add("Ticket", Shape(_rp([[(p[0] + th * 0.02, p[1] + th * 0.03) for p in r] for r in ticket]), fill=_shade(bg, 0.86)))
+        doc.add("Ticket", Shape(_rp(ticket), fill=paper))
+        band = _P._clip(ticket, [[(x0 - 1, y0 - 1), (x0 + tw + 1, y0 - 1), (x0 + tw + 1, y0 + th * 0.24), (x0 - 1, y0 + th * 0.24)]], "and")
+        doc.add("Ticket", Shape(_rp(band), fill=head))
+        _txt(doc, "Text", "montserrat_bold", "BOARDING PASS", x0 + th * 0.12, y0 + th * 0.12, th * 0.07, 0, "#FFFFFF", "left")
+        doc.add("Text", Shape(_rp(_plane(x0 + tw * 0.62, y0 + th * 0.12, th * 0.07)), fill="#FFFFFF"))
+        _txt(doc, "Text", "montserrat_bold", "ECONOMY", sx + stub / 2, y0 + th * 0.12, th * 0.055, 0, "#FFFFFF")
+        # the perforation
+        for j in range(14):
+            yy = y0 + th * 0.1 + j * th * 0.06
+            if yy < y0 + th * 0.92:
+                doc.add("Ticket", Shape(rect(sx - th * 0.006, yy, th * 0.012, th * 0.03), fill="#C9CED8"))
+        # route
+        lx = x0 + th * 0.12
+        _txt(doc, "Text", "montserrat_bold", frm, lx, y0 + th * 0.46, th * 0.16, 0, ink, "left")
+        _txt(doc, "Text", "montserrat", fcity, lx, y0 + th * 0.62, th * 0.045, 0, grey, "left")
+        rx = x0 + tw * 0.53
+        _txt(doc, "Text", "montserrat_bold", to, rx, y0 + th * 0.46, th * 0.16, 0, ink, "left")
+        _txt(doc, "Text", "montserrat", tcity, rx, y0 + th * 0.62, th * 0.045, 0, grey, "left")
+        mx = (lx + th * 0.62 + rx) / 2
+        for j in range(5):
+            doc.add("Text", Shape(circle(mx - th * 0.3 + j * th * 0.07, y0 + th * 0.46, th * 0.012), fill=grey))
+        doc.add("Text", Shape(_rp(_plane(mx + th * 0.12, y0 + th * 0.46, th * 0.07)), fill=acc))
+        # fields
+        fields = [("PASSENGER", "PASSENGER NAME"), ("FLIGHT", f"{rng.choice('ABCDEFGHJKLMNPRSTUVWXYZ')}{rng.choice('ABCDEFGHJKLMNPRSTUVWXYZ')} {rng.randint(100, 989)}"),
+                  ("GATE", f"{rng.choice('ABCDE')}{rng.randint(1, 40)}"), ("SEAT", f"{rng.randint(2, 38)}{rng.choice('ABCDEF')}"),
+                  ("BOARDING", f"{rng.randint(6, 22):02d}:{rng.choice(['05', '15', '25', '35', '45', '55'])}")]
+        fx = lx
+        for j, (lab, val) in enumerate(fields):
+            wcol = (tw - stub - th * 0.24) * ([0.34, 0.18, 0.14, 0.14, 0.2][j])
+            _txt(doc, "Text", "montserrat", lab, fx, y0 + th * 0.76, th * 0.035, 0, grey, "left")
+            _txt(doc, "Text", "montserrat_bold", val, fx, y0 + th * 0.86, th * 0.05, wcol * 0.95, ink, "left")
+            fx += wcol
+        # stub: seat, gate and a barcode
+        _txt(doc, "Text", "montserrat", "SEAT", sx + stub * 0.18, y0 + th * 0.36, th * 0.035, 0, grey, "left")
+        _txt(doc, "Text", "montserrat_bold", fields[3][1], sx + stub * 0.18, y0 + th * 0.46, th * 0.09, 0, acc, "left")
+        _txt(doc, "Text", "montserrat", "GATE", sx + stub * 0.6, y0 + th * 0.36, th * 0.035, 0, grey, "left")
+        _txt(doc, "Text", "montserrat_bold", fields[2][1], sx + stub * 0.6, y0 + th * 0.46, th * 0.09, 0, ink, "left")
+        bx = sx + stub * 0.14
+        while bx < sx + stub * 0.86:
+            w_ = th * rng.choice([0.006, 0.01, 0.016, 0.022])
+            doc.add("Barcode", Shape(rect(bx, y0 + th * 0.62, w_, th * 0.26), fill=ink))
+            bx += w_ + th * rng.choice([0.006, 0.01, 0.014])
+    return doc, _info("boarding_pass", [head, acc, paper], bg)
+
+
+# ---------------------------------------------------------------- birthday number candles
+CANDLE = [["#FF8FAB", "#FFD166", "#8BD3C7", "#A0C4FF", "#CDB4DB"], ["#E63946", "#F4A261", "#2A9D8F", "#457B9D", "#9B5DE5"],
+          ["#F7B2BD", "#F9DCC4", "#B5E2FA", "#C3F0CA", "#FBE7A1"]]
+
+
+def number_candles(rng, W, H, pal=None):
+    cols = rng.choice(CANDLE)
+    bg = rng.choice(["#FFFFFF", "#FFF8F0", "#F6F1FB"])
+    ink = "#3A3042"
+    doc = Doc(W, H, bg)
+    f = _F.font("fredoka")
+    nx, ny = 5, 2
+    cw, ch = W / nx, H / ny
+    cap = min(cw, ch) * 0.5
+    k = cap / f.CAP
+    for i, dch in enumerate("0123456789"):
+        cx, cy = (i % nx + 0.5) * cw, (i // nx + 0.58) * ch
+        adv = f.ADV.get(dch, f.UPM * 0.6) * k
+        g = _P._clip(_glyph_rings("fredoka", dch, cx - adv / 2, cy + cap / 2, k), [], "or")
+        if not g:
+            continue
+        g = _P._offset(g, cap * 0.03) or g
+        c = cols[i % len(cols)]
+        doc.add("Candles", Shape(_rp(g), fill=c))
+        # white stripes running diagonally across the digit, as on real number candles
+        stripes = []
+        for j in range(-8, 9):
+            x = cx + j * cap * 0.2
+            stripes.append([(x, cy - cap), (x + cap * 0.07, cy - cap), (x + cap * 0.07 - cap * 0.6, cy + cap), (x - cap * 0.6, cy + cap)])
+        cut = _P._clip(g, stripes, "and")
+        if cut:
+            doc.add("Candles", Shape(_rp(cut), fill=_mix(c, "#FFFFFF", 0.65)))
+        doc.add("Candles", Shape(_rp(g), stroke=ink, width=cap * 0.025, join="round"))
+        # wick and flame on top
+        top = min(p[1] for r in g for p in r)
+        doc.add("Flame", Shape(rect(cx - cap * 0.012, top - cap * 0.12, cap * 0.024, cap * 0.13), fill=ink))
+        fl = [(cx, top - cap * 0.42)] + [(cx + cap * 0.08 * math.cos(t), top - cap * 0.2 + cap * 0.08 * math.sin(t)) for t in [math.pi * j / 20 for j in range(21)]]
+        doc.add("Flame", Shape(_smooth_closed(fl[::3] + [fl[-1]], 0.6), fill="#FFB703"))
+        fl2 = [(cx, top - cap * 0.33)] + [(cx + cap * 0.04 * math.cos(t), top - cap * 0.19 + cap * 0.04 * math.sin(t)) for t in [math.pi * j / 20 for j in range(21)]]
+        doc.add("Flame", Shape(_smooth_closed(fl2[::3] + [fl2[-1]], 0.6), fill="#FB5607"))
+    return doc, _info("number_candles", cols, bg)
+
+
+# ---------------------------------------------------------------- street of townhouses
+STREET = [["#F4A261", "#E76F51", "#2A9D8F", "#E9C46A", "#8AB17D", "#B56576"], ["#F7B2BD", "#A0C4FF", "#FFD6A5", "#CAFFBF", "#BDB2FF", "#FFADAD"],
+          ["#D62828", "#F77F00", "#FCBF49", "#003049", "#669BBC", "#8D99AE"]]
+
+
+def street_houses(rng, W, H, pal=None):
+    cols = list(rng.choice(STREET))
+    sky = rng.choice(["#CDEBF7", "#FDF0D5", "#E4E9F2"])
+    doc = Doc(W, H, sky)
+    ground = H * 0.82
+    win = "#FFF3C4" if rng.random() < 0.5 else "#DFF1FF"
+    x = W * 0.02
+    rng.shuffle(cols)
+    i = 0
+    while x < W * 0.98:
+        w = W * rng.uniform(0.1, 0.15)
+        w = min(w, W * 0.98 - x)
+        if w < W * 0.06:
+            break
+        h = H * rng.uniform(0.38, 0.6)
+        c = cols[i % len(cols)]
+        top = ground - h
+        roof = rng.choice(["gable", "flat", "step", "round"])
+        doc.add("Houses", Shape(rect(x, top, w, h), fill=c))
+        if roof == "gable":
+            doc.add("Houses", Shape(polygon([(x - w * 0.04, top), (x + w / 2, top - w * 0.45), (x + w * 1.04, top)]), fill=_shade(c, 0.75)))
+            doc.add("Houses", Shape(circle(x + w / 2, top - w * 0.16, w * 0.07), fill=win))
+        elif roof == "flat":
+            doc.add("Houses", Shape(rect(x - w * 0.03, top - h * 0.04, w * 1.06, h * 0.05), fill=_shade(c, 0.75)))
+        elif roof == "step":
+            st = []
+            for j in range(4):
+                sw = w * (1 - j * 0.22)
+                st.append(rect(x + (w - sw) / 2, top - (j + 1) * w * 0.09, sw, w * 0.1))
+            for r_ in st:
+                doc.add("Houses", Shape(r_, fill=c))
+        else:
+            doc.add("Houses", Shape(polygon(_arc(x + w / 2, top, w / 2, w * 0.3, math.pi, math.tau, 24)), fill=c))
+            doc.add("Houses", Shape(circle(x + w / 2, top - w * 0.12, w * 0.08), fill=win))
+        # windows: a grid, then the door
+        floors = max(2, int(h / (w * 0.42)))
+        wc = 2 if w < W * 0.12 else 3
+        fh = (h - w * 0.45) / floors
+        for fl in range(floors):
+            for cc in range(wc):
+                ww, wh = w * 0.16, fh * 0.55
+                wx = x + w * (cc + 0.5) / wc - ww / 2
+                wy = top + fh * 0.25 + fl * fh
+                doc.add("Windows", Shape(rect(wx, wy, ww, wh), fill=win, stroke=_shade(c, 0.6), width=w * 0.012))
+                doc.add("Windows", Shape(polygon([(wx + ww / 2, wy), (wx + ww / 2, wy + wh)], closed=False), stroke=_shade(c, 0.6), width=w * 0.01))
+        dw, dh = w * 0.22, w * 0.38
+        dx = x + w * rng.choice([0.25, 0.5, 0.75]) - dw / 2
+        doc.add("Doors", Shape(polygon(_arc(dx + dw / 2, ground - dh + dw / 2, dw / 2, dw / 2, math.pi, math.tau, 16) + [(dx + dw, ground), (dx, ground)]), fill=_shade(c, 0.55)))
+        doc.add("Doors", Shape(circle(dx + dw * 0.78, ground - dh * 0.45, w * 0.012), fill=win))
+        x += w
+        i += 1
+    doc.add("Street", Shape(rect(0, ground, W, H * 0.05), fill="#C9CCD5"))
+    doc.add("Street", Shape(rect(0, ground + H * 0.05, W, H), fill="#5C6270"))
+    for j in range(12):
+        doc.add("Street", Shape(rect(j * W / 12 + W * 0.02, ground + H * 0.11, W / 24, H * 0.012), fill="#F1F1F1"))
+    return doc, _info("street_houses", cols[:4], sky, "large_digital")
+
+
+# ---------------------------------------------------------------- pile of gifts
+GIFTS = [["#E63946", "#F1FAEE", "#A8DADC", "#457B9D", "#1D3557", "#FFB703"], ["#FF8FAB", "#FFC2D1", "#CDB4DB", "#A2D2FF", "#FFE5A3", "#B8F2E6"],
+         ["#C1121F", "#2D6A4F", "#D4A84B", "#F2E8D5", "#40916C", "#9D0208"]]
+
+
+def _gift(doc, x, base, w, h, paper, rib, pattern):
+    top = base - h
+    doc.add("Gifts", Shape(rect(x, top + h * 0.18, w, h * 0.82), fill=paper))
+    if pattern == "dots":
+        for j in range(14):
+            px = x + w * (0.12 + (j % 4) * 0.25 + (0.12 if (j // 4) % 2 else 0))
+            py = top + h * (0.32 + (j // 4) * 0.2)
+            if px < x + w * 0.95 and py < base - h * 0.05:
+                doc.add("Gifts", Shape(circle(px, py, w * 0.035), fill=_mix(paper, "#FFFFFF", 0.5)))
+    elif pattern == "stripes":
+        st = []
+        for j in range(-6, 12):
+            sx = x + j * w * 0.16
+            st.append([(sx, top + h * 0.18), (sx + w * 0.06, top + h * 0.18), (sx + w * 0.06 + h * 0.4, base), (sx + h * 0.4, base)])
+        cut = _P._clip([[(x, top + h * 0.18), (x + w, top + h * 0.18), (x + w, base), (x, base)]], st, "and")
+        if cut:
+            doc.add("Gifts", Shape(_rp(cut), fill=_mix(paper, "#FFFFFF", 0.4)))
+    doc.add("Gifts", Shape(rect(x - w * 0.04, top + h * 0.08, w * 1.08, h * 0.16), fill=_shade(paper, 0.85)))      # lid
+    doc.add("Gifts", Shape(rect(x + w * 0.44, top + h * 0.08, w * 0.12, h * 0.92), fill=rib))
+    doc.add("Gifts", Shape(rect(x - w * 0.04, top + h * 0.5, w * 1.08, h * 0.1), fill=rib)) if h > w * 0.9 else None
+    for sd in (-1, 1):
+        loop = _ellipse(x + w / 2 + sd * w * 0.14, top + h * 0.02, w * 0.16, w * 0.09, sd * -0.45, 32)
+        doc.add("Gifts", Shape(polygon(loop), fill=rib))
+        doc.add("Gifts", Shape(polygon(_ellipse(x + w / 2 + sd * w * 0.14, top + h * 0.02, w * 0.07, w * 0.035, sd * -0.45, 24)), fill=_shade(rib, 0.75)))
+    doc.add("Gifts", Shape(circle(x + w / 2, top + h * 0.06, w * 0.06), fill=_shade(rib, 0.85)))
+
+
+def gift_pile(rng, W, H, pal=None):
+    cols = rng.choice(GIFTS)
+    bg = rng.choice(["#FFFFFF", "#FDF6EC", "#EAF4F4"])
+    doc = Doc(W, H, bg)
+    base = H * 0.9
+    doc.add("Floor", Shape(polygon(_ellipse(W / 2, base, W * 0.38, H * 0.035)), fill=_shade(bg, 0.9)))
+    rows = [4, 3, 2, 1]
+    unit = W * 0.15
+    y = base
+    for ri, n in enumerate(rows):
+        ws = [unit * rng.uniform(0.75, 1.05) for _ in range(n)]
+        hrow = unit * rng.uniform(0.62, 0.9) * (1 - ri * 0.08)
+        hs = [hrow] * n                               # one height per row, so each row sits flat on the one below
+        total = sum(ws) + unit * 0.04 * (n - 1)
+        x = W / 2 - total / 2
+        for j in range(n):
+            paper = cols[(ri * 3 + j) % len(cols)]
+            rib = cols[(ri * 3 + j + 2) % len(cols)]
+            if rib == paper:
+                rib = cols[(ri * 3 + j + 3) % len(cols)]
+            _gift(doc, x, y, ws[j], hs[j], paper, rib, rng.choice(["plain", "dots", "stripes"]))
+            x += ws[j] + unit * 0.04
+        y -= hrow * 0.97
+        unit *= 0.92
+    return doc, _info("gift_pile", cols[:4], bg)
+
+
+# ---------------------------------------------------------------- web buttons with a hand cursor
+def _hand_cursor(cx, cy, s):
+    """The pointing-hand cursor, as rings: index finger up, three folded fingers, thumb, cuff."""
+    parts = [_capsule((cx, cy - s * 0.1), (cx, cy - s * 0.95), s * 0.13)]
+    for j, dx in enumerate((0.26, 0.5, 0.72)):
+        parts.append(_capsule((cx + dx * s, cy - s * 0.05), (cx + dx * s, cy - s * (0.38 - j * 0.04)), s * 0.12))
+    parts.append(P_rr(cx - s * 0.14, cy - s * 0.3, s * 1.0, s * 0.85, s * 0.28))
+    parts.append(_capsule((cx - s * 0.1, cy + s * 0.15), (cx - s * 0.42, cy - s * 0.12), s * 0.12))
+    return _P._clip(parts, [], "or")
+
+
+def web_buttons(rng, W, H, pal=None):
+    cols = rng.choice([["#2563EB", "#16A34A", "#F97316", "#DC2626", "#7C3AED", "#0EA5E9"],
+                       ["#FF5A5F", "#00A699", "#FC642D", "#484848", "#8E44AD", "#F7B731"]])
+    bg = rng.choice(["#FFFFFF", "#F3F4F6"])
+    ink = "#111827"
+    doc = Doc(W, H, bg)
+    labels = rng.sample(["CLICK HERE", "BUY NOW", "DOWNLOAD", "SUBSCRIBE", "LEARN MORE", "SIGN UP", "ORDER NOW", "GET STARTED",
+                         "BOOK NOW", "JOIN NOW"], 6)
+    nx, ny = 2, 3
+    cw, ch = W / nx, H / ny
+    for i, lab in enumerate(labels):
+        cx, cy = (i % nx + 0.5) * cw, (i // nx + 0.5) * ch
+        bw, bh = cw * 0.62, ch * 0.36
+        c = cols[i % len(cols)]
+        style = ["solid", "solid", "outline", "shadow", "solid", "gradient"][i]
+        x0, y0 = cx - bw / 2, cy - bh / 2
+        if style == "shadow":
+            doc.add("Buttons", Shape(polygon(_rr(x0 + bh * 0.08, y0 + bh * 0.12, bw, bh, bh / 2)), fill=_shade(c, 0.6)))
+        if style == "outline":
+            doc.add("Buttons", Shape(polygon(_rr(x0, y0, bw, bh, bh / 2)), fill=bg, stroke=c, width=bh * 0.08))
+            tc = c
+        else:
+            doc.add("Buttons", Shape(polygon(_rr(x0, y0, bw, bh, bh / 2)), fill=c))
+            if style == "gradient":
+                doc.add("Buttons", Shape(polygon(_rr(x0, y0, bw, bh * 0.5, bh * 0.25)), fill=_mix(c, "#FFFFFF", 0.18)))
+            tc = "#FFFFFF"
+        _txt(doc, "Text", "montserrat_bold", lab, cx - bh * 0.15, cy, bh * 0.28, bw * 0.7, tc)
+        # a small arrow at the right end
+        ax = x0 + bw - bh * 0.42
+        doc.add("Text", Shape(polygon([(ax - bh * 0.08, cy - bh * 0.14), (ax + bh * 0.08, cy), (ax - bh * 0.08, cy + bh * 0.14)], closed=False),
+                              stroke=tc, width=bh * 0.07, cap="round", join="round"))
+        if i in (0, 3):                               # the hand cursor clicking, with little click lines
+            hx, hy = x0 + bw - bh * 0.42, y0 + bh * 1.35   # finger tip on the arrow, clear of the label
+            hs = bh * 0.75
+            hand = _hand_cursor(hx, hy, hs)
+            doc.add("Cursor", Shape(_rp(hand), fill="#FFFFFF", stroke=ink, width=hs * 0.07, join="round"))
+            tx, ty = hx, hy - hs * 1.08                # the fingertip
+            for a in (-1.25, -0.6, 0.05):               # click lines fanning out to the right, clear of the label
+                doc.add("Cursor", Shape(polygon([(tx + math.cos(a) * hs * 0.32, ty + math.sin(a) * hs * 0.32),
+                                                 (tx + math.cos(a) * hs * 0.6, ty + math.sin(a) * hs * 0.6)], closed=False),
+                                        stroke=ink, width=hs * 0.07, cap="round"))
+    return doc, _info("web_buttons", cols[:4], bg)
+
+
+STYLES.update({"boarding_pass": "Boarding pass ticket templates", "number_candles": "Birthday number candles 0 to 9",
+               "street_houses": "Street of colorful townhouses", "gift_pile": "Pile of wrapped gift boxes",
+               "web_buttons": "Web buttons with a hand cursor (Click here, Buy now...)"})
+SUBJECTS.update({
+    "boarding_pass": ("Boarding Pass Ticket Templates", ["boarding pass", "airline ticket", "flight", "travel", "airplane",
+                                                         "ticket template", "airport", "vacation", "trip", "barcode"]),
+    "number_candles": ("Birthday Number Candles Set From 0 To 9", ["birthday candles", "numbers", "birthday", "anniversary", "party",
+                                                                   "cake", "celebration", "candle", "age", "flame"]),
+    "street_houses": ("Street With Row Of Colorful Townhouses", ["houses", "street", "townhouses", "city", "town", "architecture",
+                                                                 "building", "neighborhood", "real estate", "facade"]),
+    "gift_pile": ("Pile Of Wrapped Gift Boxes With Bows", ["gift", "present", "gift box", "birthday", "christmas", "surprise",
+                                                           "bow", "ribbon", "holiday", "celebration"]),
+    "web_buttons": ("Web Buttons Set With Hand Cursor Click Here And Buy Now", ["button", "click here", "buy now", "web button",
+                                                                                "call to action", "cursor", "ui", "website",
+                                                                                "download", "subscribe"]),
+})
+GENERATORS.update({"boarding_pass": boarding_pass, "number_candles": number_candles, "street_houses": street_houses,
+                   "gift_pile": gift_pile, "web_buttons": web_buttons})
