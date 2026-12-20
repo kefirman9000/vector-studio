@@ -2,7 +2,7 @@
 NEW = {
     "1.136.0": [("Trending element sets", k) for k in ("boho_prints", "sparkles", "ribbons", "fireworks", "deco_fans",
                                                                     "paw_prints", "mystic_doodles", "bubble_alphabet", "hands_counting", "line_florals")]
-               + [("Christmas", k) for k in ("nordic_folk", "gingerbread", "snow_globes", "knit_sweater", "snowflake_set", "gingerbread_dance")],
+               + [("Christmas", k) for k in ("gingerbread", "knit_sweater", "snowflake_set", "gingerbread_dance")],
     "1.134.0": [("Character styles", k) for k in ("pose_sheet", "team_group", "conversation")],
     "1.133.0": [("Character styles", k) for k in ("vivid_set", "trio", "ink_bust", "big_prop", "avatars", "empty_state",
                                                   "people_pattern", "onboarding", "doodle_kit", "office_set")]

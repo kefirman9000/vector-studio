@@ -902,8 +902,7 @@ def _x3(name):
     return gen
 
 
-for _k, _label in (("nordic_folk", "Scandinavian folk art Christmas icons"), ("gingerbread", "Iced gingerbread cookies set"),
-                   ("snow_globes", "Snow globes with winter scenes"), ("knit_sweater", "Ugly sweater knitted pattern (seamless)"),
+for _k, _label in (("gingerbread", "Iced gingerbread cookies set"), ("knit_sweater", "Ugly sweater knitted pattern (seamless)"),
                    ("snowflake_set", "Snowflake collection (twelve designs)"),
                    ("gingerbread_dance", "Dancing gingerbread men pattern (pop art, seamless)")):
     STYLES[_k] = _label

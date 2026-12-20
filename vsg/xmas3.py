@@ -1,7 +1,5 @@
 """More Christmas element sets, from the formats that fill the stock sites' Christmas pages each December:
-  nordic_folk    - Scandinavian folk-art icons: tomte gnome, folk tree, eight-point star, bird, mitten, reindeer...
   gingerbread    - a set of iced gingerbread cookies: man, star, heart, tree, mitten, house, snowflake...
-  snow_globes    - a set of snow globes with little winter scenes inside
   knit_sweater   - a seamless ugly-sweater knit pattern: V stitches in bands of trees, snowflakes, hearts and zigzags
   snowflake_set  - a collection of twelve different geometric snowflakes
 All drawn from scratch with simple geometry.
@@ -11,15 +9,6 @@ import math
 from .core import Doc, Shape, rect, circle, polygon, smooth_open, star
 from .xmas2 import _info
 from . import people as _P
-
-NORDIC = [  # bg, main, second, light
-    ("#F6EFE3", "#C8102E", "#1F6B3A", "#FFFFFF"),
-    ("#B3121F", "#FFFFFF", "#1F6B3A", "#B3121F"),      # light = ground: the details then come out in green
-    ("#FFFFFF", "#C1121F", "#2D6A4F", "#F6EFE3"),
-    ("#1F3B2D", "#F2E8D5", "#C8102E", "#1F3B2D"),
-    ("#EFE6D8", "#2E4A62", "#B23A48", "#FFFFFF"),
-]
-
 
 def _rp(rings):
     return _P._rings_path(rings)
@@ -46,156 +35,6 @@ def _cap(a, b, r, n=10):
 def _heart(cx, cy, s, n=80):
     return [(cx + s * 16 * math.sin(t) ** 3 / 17, cy - s * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 17)
             for t in [math.tau * j / n for j in range(n)]]
-
-
-def _star8(cx, cy, r):
-    """A Nordic eight-point star made of eight diamonds."""
-    out = []
-    for i in range(8):
-        a = math.tau * i / 8 - math.pi / 2
-        a1, a2 = a - math.pi / 8, a + math.pi / 8
-        out.append([(cx, cy), (cx + math.cos(a1) * r * 0.55, cy + math.sin(a1) * r * 0.55),
-                    (cx + math.cos(a) * r, cy + math.sin(a) * r), (cx + math.cos(a2) * r * 0.55, cy + math.sin(a2) * r * 0.55)])
-    return out
-
-
-# ---------------------------------------------------------------- nordic folk icons
-def nordic_folk(rng, W, H, pal=None):
-    bg, c1, c2, lt = rng.choice(NORDIC)
-    doc = Doc(W, H, bg)
-    nx, ny = 4, 3
-    cw, ch = W / nx, H / ny
-    kinds = ["gnome", "tree", "star8", "bird", "mitten", "reindeer", "heart", "bauble", "house", "snowflake", "candle", "wreath"]
-    rng.shuffle(kinds)
-    for i in range(nx * ny):
-        cx, cy = (i % nx + 0.5) * cw, (i // nx + 0.5) * ch
-        s = min(cw, ch) * 0.36
-        k = kinds[i]
-        def A(rings, c):
-            if hasattr(rings, "cmds"):
-                rings = _pts(rings)
-            doc.add("Art", Shape(_rp(rings) if isinstance(rings[0], list) else polygon(rings), fill=c))
-        dot = lambda x, y, r, c: doc.add("Art", Shape(circle(x, y, r), fill=c))
-        if k == "gnome":
-            dark_bg = sum(int(bg[j:j + 2], 16) for j in (1, 3, 5)) < 450
-            hat = c2 if c1 == "#FFFFFF" or c1 == "#F2E8D5" else c1
-            beard_c = "#FFFFFF"
-            beard = [(cx - s * 0.6, cy - s * 0.05)] + \
-                    [(cx + math.cos(t) * s * 0.6, cy - s * 0.05 + math.sin(t) * s * 0.95) for t in [math.pi * j / 30 for j in range(31)]][::-1]
-            if dark_bg:
-                A(beard, beard_c)
-            else:                                     # a white beard needs an outline on a pale ground
-                doc.add("Art", Shape(polygon(beard), fill=beard_c, stroke=hat, width=s * 0.05, join="round"))
-            A([(cx, cy - s * 1.05), (cx + s * 0.62, cy - s * 0.02), (cx - s * 0.62, cy - s * 0.02)], hat)            # hat down over the eyes
-            doc.add("Art", Shape(_rp([_cap((cx - s * 0.62, cy - s * 0.02), (cx + s * 0.62, cy - s * 0.02), s * 0.08)]), fill=beard_c))
-            A(_ell(cx, cy + s * 0.12, s * 0.17, s * 0.15), "#E8A08A")                                            # round nose
-            dot(cx, cy - s * 1.05, s * 0.09, beard_c)
-        elif k == "tree":
-            for j, (w, y0) in enumerate([(0.75, 0.45), (0.58, 0.0), (0.4, -0.45)]):
-                A([(cx, cy + s * (y0 - 0.6)), (cx + s * w, cy + s * (y0 + 0.35)), (cx - s * w, cy + s * (y0 + 0.35))], c2)
-            doc.add("Art", Shape(rect(cx - s * 0.1, cy + s * 0.8, s * 0.2, s * 0.2), fill=c1))
-            for (dx, dy) in [(-0.3, 0.6), (0.25, 0.55), (0, 0.15), (-0.2, -0.2), (0.18, -0.25), (0, -0.6)]:
-                dot(cx + dx * s, cy + dy * s, s * 0.06, c1 if c1 != c2 else lt)
-            A(star(cx, cy - s * 1.0, s * 0.16, s * 0.07, 5), c1)
-        elif k == "star8":
-            A(_star8(cx, cy, s * 0.95), c1)
-            A(_star8(cx, cy, s * 0.45), lt if lt != bg else c2)
-            dot(cx, cy, s * 0.1, c2)
-        elif k == "bird":
-            # a round folk bird: one plump body with the head, a fanned tail, a heart wing and a beak
-            body = _P._clip([_ell(cx + s * 0.05, cy + s * 0.12, s * 0.58, s * 0.42), _ell(cx - s * 0.42, cy - s * 0.2, s * 0.26, s * 0.26)], [], "or")
-            body = _P._offset(_P._offset(body, s * 0.1) or body, -s * 0.1) or body
-            fan = []
-            for j in range(3):
-                a_ = -0.55 + j * 0.45
-                fan.append(_ell(cx + s * 0.6 + math.cos(a_) * s * 0.28, cy - s * 0.05 + math.sin(a_) * s * 0.28, s * 0.22, s * 0.09, rot=a_))
-            A(_P._clip(body + fan, [], "or"), c1)
-            A([(cx - s * 0.66, cy - s * 0.27), (cx - s * 0.88, cy - s * 0.17), (cx - s * 0.66, cy - s * 0.1)], c2)
-            dot(cx - s * 0.46, cy - s * 0.25, s * 0.05, c2)
-            A(_heart(cx + s * 0.08, cy + s * 0.12, s * 0.3), c2)
-        elif k == "mitten":
-            hand = _P._clip([_cap((cx + s * 0.05, cy + s * 0.25), (cx + s * 0.05, cy - s * 0.45), s * 0.42),
-                             _cap((cx - s * 0.35, cy + s * 0.05), (cx - s * 0.55, cy - s * 0.3), s * 0.16)], [], "or")
-            A(hand, c1)
-            doc.add("Art", Shape(rect(cx - s * 0.4, cy + s * 0.55, s * 0.9, s * 0.35), fill=lt if lt != bg else c2))
-            for j in range(4):
-                A(star(cx - s * 0.25 + j * s * 0.2, cy + s * 0.72, s * 0.07, s * 0.03, 4), c1)
-            A(_heart(cx + s * 0.05, cy - s * 0.1, s * 0.25), lt if lt != bg else c2)
-        elif k == "reindeer":
-            # head, ears and antlers as one silhouette in one colour, with a contrasting nose and eyes
-            parts = [_ell(cx, cy + s * 0.3, s * 0.3, s * 0.45)]
-            for sd in (-1, 1):
-                parts.append(_ell(cx + sd * s * 0.36, cy + s * 0.0, s * 0.17, s * 0.08, rot=sd * 0.45))
-                for a_, b_ in [((cx + sd * s * 0.12, cy - s * 0.05), (cx + sd * s * 0.38, cy - s * 0.85)),
-                               ((cx + sd * s * 0.25, cy - s * 0.42), (cx + sd * s * 0.68, cy - s * 0.62)),
-                               ((cx + sd * s * 0.33, cy - s * 0.66), (cx + sd * s * 0.12, cy - s * 0.92))]:
-                    parts.append(_cap(a_, b_, s * 0.055))
-            A(_P._clip(parts, [], "or"), c1)
-            dot(cx, cy + s * 0.68, s * 0.11, c2)
-            for sd in (-1, 1):
-                dot(cx + sd * s * 0.12, cy + s * 0.2, s * 0.045, c2)
-        elif k == "heart":
-            A(_heart(cx, cy, s * 0.95), c1)
-            # a folk tulip inside: three petals on a short stem with two leaves
-            dc = c2
-            A(_ell(cx, cy - s * 0.12, s * 0.1, s * 0.22), dc)
-            for sd in (-1, 1):
-                A(_ell(cx + sd * s * 0.14, cy - s * 0.08, s * 0.08, s * 0.2, rot=sd * 0.5), dc)
-                A(_ell(cx + sd * s * 0.14, cy + s * 0.3, s * 0.13, s * 0.05, rot=-sd * 0.5), dc)
-            doc.add("Art", Shape(polygon([(cx, cy + s * 0.05), (cx, cy + s * 0.48)], closed=False), stroke=dc, width=s * 0.05, cap="round"))
-        elif k == "bauble":
-            A(_ell(cx, cy + s * 0.1, s * 0.75, s * 0.75), c1)
-            doc.add("Art", Shape(rect(cx - s * 0.18, cy - s * 0.8, s * 0.36, s * 0.18), fill=c2))
-            for yy in (-0.15, 0.4):
-                pts = [(cx - s * 0.72 + t * s * 1.44 / 12, cy + yy * s + (s * 0.08 if t % 2 else -s * 0.08)) for t in range(13)]
-                doc.add("Art", Shape(polygon(pts, closed=False), stroke=lt if lt != bg else c2, width=s * 0.07, join="miter"))
-            A(_star8(cx, cy + s * 0.12, s * 0.18), lt if lt != bg else c2)
-        elif k == "house":
-            A([(cx - s * 0.6, cy - s * 0.1), (cx, cy - s * 0.75), (cx + s * 0.6, cy - s * 0.1), (cx + s * 0.6, cy + s * 0.85),
-               (cx - s * 0.6, cy + s * 0.85)], c1)
-            doc.add("Art", Shape(rect(cx - s * 0.12, cy + s * 0.4, s * 0.24, s * 0.45), fill=c2))
-            for sd in (-1, 1):
-                doc.add("Art", Shape(rect(cx + sd * s * 0.35 - s * 0.1, cy + s * 0.05, s * 0.2, s * 0.2), fill=lt if lt != bg else c2))
-            A(_heart(cx, cy - s * 0.3, s * 0.15), lt if lt != bg else c2)
-        elif k == "snowflake":
-            for j in range(6):
-                a = math.tau * j / 6
-                e = (cx + math.cos(a) * s * 0.9, cy + math.sin(a) * s * 0.9)
-                doc.add("Art", Shape(polygon([(cx, cy), e], closed=False), stroke=c1, width=s * 0.09, cap="round"))
-                for t, ln in ((0.5, 0.3), (0.75, 0.2)):
-                    m = (cx + math.cos(a) * s * 0.9 * t, cy + math.sin(a) * s * 0.9 * t)
-                    for sd in (-1, 1):
-                        b = a + sd * math.pi / 3
-                        doc.add("Art", Shape(polygon([m, (m[0] + math.cos(b) * s * ln, m[1] + math.sin(b) * s * ln)], closed=False),
-                                             stroke=c1, width=s * 0.07, cap="round"))
-            A(_star8(cx, cy, s * 0.25), c2)
-        elif k == "candle":
-            doc.add("Art", Shape(rect(cx - s * 0.25, cy - s * 0.25, s * 0.5, s * 1.05), fill=c1))
-            A([(cx, cy - s * 0.85)] + [(cx + s * 0.15 * math.cos(t), cy - s * 0.48 + s * 0.15 * math.sin(t)) for t in [math.pi * j / 20 for j in range(21)]], c2 if c2 != bg else lt)
-            for j in range(3):
-                A(_heart(cx, cy + s * (0.0 + j * 0.3), s * 0.12), lt if lt != bg else c2)
-            A(_ell(cx, cy + s * 0.85, s * 0.55, s * 0.12), c2)
-        elif k == "wreath":
-            # a neat ring of leaves all pointing the same way round, berries in threes, a bow at the bottom
-            for j in range(16):
-                a_ = math.tau * j / 16
-                for off in (-0.12, 0.12):
-                    rr = s * (0.62 + off)
-                    p = (cx + math.cos(a_) * rr, cy + math.sin(a_) * rr)
-                    A(_ell(p[0], p[1], s * 0.15, s * 0.06, rot=a_ + math.pi / 2 + (0.6 if off > 0 else -0.6)), c2)
-            for j in range(4):
-                a_ = math.tau * j / 4 - math.pi / 4 - math.pi / 2
-                for q in range(3):
-                    dot(cx + math.cos(a_ + (q - 1) * 0.12) * s * 0.62, cy + math.sin(a_ + (q - 1) * 0.12) * s * 0.62, s * 0.055, c1)
-            for sd in (-1, 1):
-                A(_ell(cx + sd * s * 0.16, cy + s * 0.62, s * 0.16, s * 0.09, rot=sd * -0.35), c1)
-            dot(cx, cy + s * 0.64, s * 0.075, c1)
-    title = "Scandinavian Christmas Folk Art Icons Set: Gnome, Folk Tree, Nordic Star, Bird, Mitten and Reindeer"
-    return doc, _info("nordic_folk", "Scandinavian Christmas Folk Art Icons", ["scandinavian christmas", "folk art", "nordic"],
-                      ["scandinavian", "nordic", "folk art", "gnome", "tomte", "hygge", "mitten", "reindeer", "star", "bird",
-                       "heart", "set", "icons"], [c1, c2, lt], bg, title,
-                      ["Scandinavian Christmas Folk Art Icons", "Nordic Christmas Icons Set"],
-                      "A set of twelve Scandinavian folk art Christmas icons.", kind="ornament")
 
 
 # ---------------------------------------------------------------- gingerbread cookies
@@ -402,86 +241,6 @@ def _shade(hx, f):
     return "#%02X%02X%02X" % (int(r * f), int(g * f), int(b * f))
 
 
-# ---------------------------------------------------------------- snow globes
-GLOBE = [("#FFFFFF", "#C8102E", "#D4A84B", "#2D6A4F", "#DCEFF7"), ("#0F2A44", "#B23A48", "#E0B157", "#2F6F73", "#CFE6F2"),
-         ("#F4EDE4", "#8C5A3C", "#C9A227", "#386641", "#E3F1F7"), ("#FCE8EC", "#D1495B", "#E9B949", "#00798C", "#E6F4F8")]
-
-
-def snow_globes(rng, W, H, pal=None):
-    bg, base_c, gold, green, glass = rng.choice(GLOBE)
-    doc = Doc(W, H, bg)
-    n = rng.choice([3, 4])
-    cw = W / n
-    scenes = ["tree", "house", "snowman", "trees", "deer", "gift"]
-    rng.shuffle(scenes)
-    for i in range(n):
-        cx = (i + 0.5) * cw
-        r = min(cw * 0.38, H * 0.3)
-        cy = H / 2 - r * 0.22                         # globe and base centred together
-        # the base
-        doc.add("Globe", Shape(polygon([(cx - r * 0.75, cy + r * 0.82), (cx + r * 0.75, cy + r * 0.82), (cx + r * 0.95, cy + r * 1.35),
-                                        (cx - r * 0.95, cy + r * 1.35)]), fill=base_c))
-        doc.add("Globe", Shape(rect(cx - r * 1.0, cy + r * 1.3, r * 2.0, r * 0.14), fill=_shade(base_c, 0.75)))
-        doc.add("Globe", Shape(rect(cx - r * 0.8, cy + r * 0.98, r * 1.6, r * 0.1), fill=gold))
-        # the glass ball
-        doc.add("Globe", Shape(circle(cx, cy, r), fill=glass))
-        # a snowy mound inside the glass
-        clip_ = [(cx + math.cos(t) * r * 0.995, cy + math.sin(t) * r * 0.995) for t in [math.tau * j / 96 for j in range(96)]]
-        mound = [(cx - r * 1.2 + r * 2.4 * j / 24, cy + r * 0.32 - math.sin(math.pi * j / 24) * r * 0.1) for j in range(25)]
-        gr = _P._clip([mound + [(cx + r * 1.2, cy + r * 1.2), (cx - r * 1.2, cy + r * 1.2)]], [clip_], "and")
-        doc.add("Scene", Shape(_rp(gr), fill="#FFFFFF"))
-        sc = scenes[i]
-        gy = cy + r * 0.28
-        if sc in ("tree", "trees"):
-            for (dx, hh) in ([(0, 0.85)] if sc == "tree" else [(-0.35, 0.6), (0.05, 0.85), (0.42, 0.55)]):
-                x = cx + dx * r
-                h = hh * r
-                for j in range(3):
-                    w = h * (0.42 - j * 0.1)
-                    y0 = gy - h * (j * 0.28)
-                    doc.add("Scene", Shape(polygon([(x, y0 - h * 0.45), (x + w, y0), (x - w, y0)]), fill=green))
-                doc.add("Scene", Shape(star(x, gy - h * 1.02, h * 0.1, h * 0.04, 5), fill=gold))
-        elif sc == "house":
-            doc.add("Scene", Shape(rect(cx - r * 0.35, gy - r * 0.45, r * 0.7, r * 0.45), fill=base_c))
-            doc.add("Scene", Shape(polygon([(cx - r * 0.45, gy - r * 0.42), (cx, gy - r * 0.8), (cx + r * 0.45, gy - r * 0.42)]), fill="#FFFFFF"))
-            doc.add("Scene", Shape(rect(cx - r * 0.08, gy - r * 0.25, r * 0.16, r * 0.25), fill=gold))
-            doc.add("Scene", Shape(rect(cx + r * 0.15, gy - r * 0.35, r * 0.12, r * 0.12), fill=gold))
-        elif sc == "snowman":
-            for (yy, rr) in [(0.22, 0.3), (0.58, 0.22), (0.88, 0.16)]:
-                doc.add("Scene", Shape(circle(cx, gy - r * yy, r * rr), fill="#FFFFFF", stroke=_shade(glass, 0.85), width=r * 0.015))
-            doc.add("Scene", Shape(polygon([(cx, gy - r * 0.88), (cx + r * 0.22, gy - r * 0.85), (cx, gy - r * 0.82)]), fill="#F18F01"))
-            doc.add("Scene", Shape(rect(cx - r * 0.2, gy - r * 0.78, r * 0.4, r * 0.07), fill=base_c))
-            doc.add("Scene", Shape(rect(cx - r * 0.12, gy - r * 1.15, r * 0.24, r * 0.15), fill="#2B2B2B"))
-            doc.add("Scene", Shape(rect(cx - r * 0.18, gy - r * 1.02, r * 0.36, r * 0.04), fill="#2B2B2B"))
-        elif sc == "deer":
-            body = _P._clip([_ell(cx, gy - r * 0.42, r * 0.32, r * 0.16), _cap((cx + r * 0.25, gy - r * 0.48), (cx + r * 0.35, gy - r * 0.82), r * 0.07),
-                             _ell(cx + r * 0.38, gy - r * 0.86, r * 0.1, r * 0.07)] +
-                            [_cap((cx + dx * r, gy - r * 0.4), (cx + dx * r, gy), r * 0.04) for dx in (-0.22, -0.1, 0.12, 0.24)], [], "or")
-            doc.add("Scene", Shape(_rp(body), fill=_shade(base_c, 0.8)))
-            for seg in [((cx + r * 0.33, gy - r * 0.9), (cx + r * 0.25, gy - r * 1.12)), ((cx + r * 0.28, gy - r * 1.02), (cx + r * 0.16, gy - r * 1.06))]:
-                doc.add("Scene", Shape(polygon(list(seg), closed=False), stroke=_shade(base_c, 0.6), width=r * 0.03, cap="round"))
-        else:  # gift
-            doc.add("Scene", Shape(rect(cx - r * 0.3, gy - r * 0.5, r * 0.6, r * 0.5), fill=base_c))
-            doc.add("Scene", Shape(rect(cx - r * 0.05, gy - r * 0.5, r * 0.1, r * 0.5), fill=gold))
-            for sd in (-1, 1):
-                doc.add("Scene", Shape(polygon(_ell(cx + sd * r * 0.12, gy - r * 0.58, r * 0.12, r * 0.07, rot=sd * 0.5)), fill=gold))
-        # snow
-        for j in range(40):
-            a = rng.uniform(0, math.tau)
-            d = r * math.sqrt(rng.random()) * 0.92
-            x, y = cx + math.cos(a) * d, cy + math.sin(a) * d
-            if y < gy - r * 0.02:
-                doc.add("Snow", Shape(circle(x, y, r * rng.uniform(0.012, 0.03)), fill="#FFFFFF"))
-        doc.add("Glass", Shape(circle(cx, cy, r), stroke=_shade(glass, 0.8), width=r * 0.03))
-        hl = [(cx + math.cos(t) * r * 0.82, cy + math.sin(t) * r * 0.82) for t in [math.pi * (1.1 + 0.35 * j / 12) for j in range(13)]]
-        doc.add("Glass", Shape(polygon(hl, closed=False), stroke="#FFFFFF", width=r * 0.06, cap="round"))
-    title = f"Set of {n} Christmas Snow Globes with Winter Scenes: Christmas Tree, Snowman, House, Reindeer and Gifts"
-    return doc, _info("snow_globes", "Christmas Snow Globes Set", ["snow globe", "christmas", "winter scene"],
-                      ["snow globe", "snowglobe", "snowman", "christmas tree", "winter", "snow", "souvenir", "glass", "gift",
-                       "set", "cute"], [base_c, gold, green, glass], bg, title, ["Christmas Snow Globes Set", "Snow Globes with Winter Scenes"],
-                      f"A set of {n} Christmas snow globes with little winter scenes inside.", kind="ornament")
-
-
 # ---------------------------------------------------------------- ugly sweater knit pattern (seamless)
 KNIT = [("#B3121F", "#FFFFFF", "#1F6B3A"), ("#1F3B2D", "#F2E8D5", "#C8102E"), ("#1D3557", "#FFFFFF", "#E63946"),
         ("#F2E8D5", "#C8102E", "#1F6B3A"), ("#2E4A62", "#F6EFE3", "#D4A84B")]
@@ -593,11 +352,9 @@ def snowflake_set(rng, W, H, pal=None):
                       "A collection of twelve different geometric snowflakes.", kind="ornament")
 
 
-STYLES = {"nordic_folk": "Scandinavian folk art Christmas icons", "gingerbread": "Iced gingerbread cookies set",
-          "snow_globes": "Snow globes with winter scenes", "knit_sweater": "Ugly sweater knitted pattern (seamless)",
+STYLES = {"gingerbread": "Iced gingerbread cookies set", "knit_sweater": "Ugly sweater knitted pattern (seamless)",
           "snowflake_set": "Snowflake collection (twelve designs)"}
-GENERATORS = {"nordic_folk": nordic_folk, "gingerbread": gingerbread, "snow_globes": snow_globes,
-              "knit_sweater": knit_sweater, "snowflake_set": snowflake_set}
+GENERATORS = {"gingerbread": gingerbread, "knit_sweater": knit_sweater, "snowflake_set": snowflake_set}
 
 
 # ---------------------------------------------------------------- dancing gingerbread crowd (seamless, pop-art style)
