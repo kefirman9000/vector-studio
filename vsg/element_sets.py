@@ -1360,62 +1360,241 @@ STREET = [["#F4A261", "#E76F51", "#2A9D8F", "#E9C46A", "#8AB17D", "#B56576"], ["
           ["#D62828", "#F77F00", "#FCBF49", "#003049", "#669BBC", "#8D99AE"]]
 
 
+def _cloud(cx, cy, s):
+    return _P._clip([_ellipse(cx - s * 0.5, cy + s * 0.1, s * 0.45, s * 0.32), _ellipse(cx, cy - s * 0.12, s * 0.55, s * 0.45),
+                     _ellipse(cx + s * 0.55, cy + s * 0.08, s * 0.42, s * 0.33),
+                     [(cx - s * 0.9, cy + s * 0.15), (cx + s * 0.95, cy + s * 0.15), (cx + s * 0.95, cy + s * 0.42), (cx - s * 0.9, cy + s * 0.42)]], [], "or")
+
+
+def _tree(doc, x, base, h, leaf, trunk, kind):
+    doc.add("Trees", Shape(rect(x - h * 0.05, base - h * 0.45, h * 0.1, h * 0.45), fill=trunk))
+    if kind == "round":
+        crown = _P._clip([_ellipse(x, base - h * 0.72, h * 0.32, h * 0.3), _ellipse(x - h * 0.2, base - h * 0.55, h * 0.22, h * 0.2),
+                          _ellipse(x + h * 0.2, base - h * 0.56, h * 0.22, h * 0.2)], [], "or")
+        doc.add("Trees", Shape(_rp(crown), fill=leaf))
+        doc.add("Trees", Shape(polygon(_ellipse(x - h * 0.1, base - h * 0.8, h * 0.1, h * 0.08)), fill=_mix(leaf, "#FFFFFF", 0.25)))
+    else:                                             # a tall cone
+        doc.add("Trees", Shape(polygon([(x, base - h * 1.05), (x + h * 0.24, base - h * 0.38), (x - h * 0.24, base - h * 0.38)]), fill=leaf))
+
+
+def _lamp(doc, x, base, h, ink, glow):
+    doc.add("Street", Shape(rect(x - h * 0.02, base - h, h * 0.04, h), fill=ink))
+    doc.add("Street", Shape(rect(x - h * 0.05, base - h * 0.04, h * 0.1, h * 0.04), fill=ink))
+    doc.add("Street", Shape(polygon([(x - h * 0.08, base - h), (x + h * 0.08, base - h), (x + h * 0.05, base - h * 1.12), (x - h * 0.05, base - h * 1.12)]), fill=glow, stroke=ink, width=h * 0.015))
+    doc.add("Street", Shape(polygon([(x - h * 0.09, base - h * 1.12), (x + h * 0.09, base - h * 1.12), (x, base - h * 1.2)]), fill=ink))
+
+
+def _window(doc, wx, wy, ww, wh, style, frame, glass, shut, box):
+    if style == "arch":
+        pts = _arc(wx + ww / 2, wy + ww / 2, ww / 2, ww / 2, math.pi, math.tau, 16) + [(wx + ww, wy + wh), (wx, wy + wh)]
+        doc.add("Windows", Shape(polygon(pts), fill=glass, stroke=frame, width=ww * 0.1))
+    elif style == "round":
+        r = min(ww, wh) / 2
+        doc.add("Windows", Shape(circle(wx + ww / 2, wy + wh / 2, r), fill=glass, stroke=frame, width=ww * 0.1))
+        doc.add("Windows", Shape(polygon([(wx + ww / 2 - r, wy + wh / 2), (wx + ww / 2 + r, wy + wh / 2)], closed=False), stroke=frame, width=ww * 0.07))
+        return
+    else:
+        doc.add("Windows", Shape(rect(wx, wy, ww, wh), fill=glass, stroke=frame, width=ww * 0.1))
+    doc.add("Windows", Shape(polygon([(wx + ww / 2, wy + (ww / 2 if style == "arch" else 0)), (wx + ww / 2, wy + wh)], closed=False), stroke=frame, width=ww * 0.07))
+    doc.add("Windows", Shape(polygon([(wx, wy + wh * 0.55), (wx + ww, wy + wh * 0.55)], closed=False), stroke=frame, width=ww * 0.07))
+    if shut:
+        for sd in (-1, 1):
+            sx = wx - ww * 0.42 if sd < 0 else wx + ww * 1.02
+            doc.add("Windows", Shape(rect(sx, wy, ww * 0.4, wh), fill=shut))
+            for q in range(4):
+                doc.add("Windows", Shape(polygon([(sx + ww * 0.06, wy + wh * (0.2 + q * 0.2)), (sx + ww * 0.34, wy + wh * (0.2 + q * 0.2))], closed=False),
+                                         stroke=_shade(shut, 0.75), width=ww * 0.04))
+    if box:
+        doc.add("Windows", Shape(rect(wx - ww * 0.12, wy + wh, ww * 1.24, wh * 0.16), fill=_shade(frame, 0.85)))
+        for q in range(5):
+            doc.add("Windows", Shape(circle(wx + ww * (0.0 + q * 0.25), wy + wh * 0.98, ww * 0.1), fill=box[q % len(box)]))
+
+
+def _townhouse(doc, rng, x, w, h, ground, c, glass, ink, flowers):
+    top = ground - h
+    dark = _shade(c, 0.72)
+    trim = _mix(c, "#FFFFFF", 0.55)
+    roof = rng.choice(["gable", "flat", "step", "round", "mansard"])
+    doc.add("Houses", Shape(rect(x, top, w, h), fill=c))
+    if roof == "gable":
+        if rng.random() < 0.6:
+            doc.add("Houses", Shape(rect(x + w * 0.65, top - w * 0.5, w * 0.12, w * 0.3), fill=dark))      # chimney
+        doc.add("Houses", Shape(polygon([(x - w * 0.04, top + 1), (x + w / 2, top - w * 0.45), (x + w * 1.04, top + 1)]), fill=dark))
+        doc.add("Houses", Shape(polygon([(x + w * 0.08, top), (x + w / 2, top - w * 0.33), (x + w * 0.92, top)]), fill=c))
+        doc.add("Houses", Shape(circle(x + w / 2, top - w * 0.12, w * 0.07), fill=glass, stroke=trim, width=w * 0.02))
+    elif roof == "flat":
+        doc.add("Houses", Shape(rect(x - w * 0.03, top - h * 0.03, w * 1.06, h * 0.045), fill=trim))
+        for q in range(6):
+            doc.add("Houses", Shape(rect(x + w * (0.05 + q * 0.16), top + h * 0.015, w * 0.06, h * 0.025), fill=trim))
+    elif roof == "step":
+        for j in range(4):
+            sw = w * (1 - j * 0.22)
+            doc.add("Houses", Shape(rect(x + (w - sw) / 2, top - (j + 1) * w * 0.09, sw, w * 0.1), fill=c))
+        doc.add("Houses", Shape(rect(x + w * 0.4, top - w * 0.36, w * 0.2, w * 0.08), fill=trim))
+    elif roof == "round":
+        doc.add("Houses", Shape(polygon(_arc(x + w / 2, top, w / 2, w * 0.3, math.pi, math.tau, 24)), fill=c))
+        doc.add("Houses", Shape(polygon(_arc(x + w / 2, top, w / 2, w * 0.3, math.pi, math.tau, 24), closed=False), stroke=trim, width=w * 0.03))
+        doc.add("Houses", Shape(circle(x + w / 2, top - w * 0.12, w * 0.08), fill=glass, stroke=trim, width=w * 0.02))
+    else:  # mansard roof with dormers
+        doc.add("Houses", Shape(polygon([(x - w * 0.03, top + 1), (x + w * 0.1, top - w * 0.32), (x + w * 0.9, top - w * 0.32), (x + w * 1.03, top + 1)]), fill=dark))
+        for q in (0.3, 0.7):
+            doc.add("Houses", Shape(rect(x + w * q - w * 0.08, top - w * 0.26, w * 0.16, w * 0.2), fill=glass, stroke=trim, width=w * 0.025))
+    # floors: a cornice line between, one window style per house
+    shop = rng.random() < 0.35
+    style = rng.choice(["plain", "arch", "plain", "arch", "round"])
+    shut = _shade(c, 0.6) if (style != "round" and rng.random() < 0.4) else None
+    box = flowers if rng.random() < 0.45 else None
+    base_h = h * (0.28 if shop else 0.22)
+    floors = max(2, int((h - base_h) / (w * 0.5)))
+    fh = (h - base_h) / floors
+    wc = 2 if shut or w < doc.width * 0.12 else 3
+    for fl in range(floors):
+        fy = top + fl * fh
+        if fl:
+            doc.add("Houses", Shape(rect(x, fy - h * 0.006, w, h * 0.012), fill=trim))
+        for cc in range(wc):
+            ww = w * (0.15 if shut else 0.19)
+            wh = fh * 0.58
+            wx = x + w * (cc + 0.5) / wc - ww / 2
+            _window(doc, wx, fy + fh * 0.2, ww, wh, style, trim, glass, shut, box if fl == floors - 1 else None)
+    doc.add("Houses", Shape(rect(x - w * 0.02, ground - base_h - h * 0.012, w * 1.04, h * 0.024), fill=trim))
+    if shop:
+        # a shop front: a big window, a door and a striped awning
+        sw_ = w * 0.84
+        sx = x + w * 0.08
+        sy = ground - base_h + base_h * 0.32
+        doc.add("Shop", Shape(rect(sx, sy, sw_ * 0.62, base_h * 0.55), fill=glass, stroke=trim, width=w * 0.02))
+        doc.add("Shop", Shape(rect(sx + sw_ * 0.7, sy, sw_ * 0.3, base_h * 0.68), fill=dark, stroke=trim, width=w * 0.02))
+        aw_y = ground - base_h + base_h * 0.05
+        stripes = 7
+        awning = rng.choice(["#E63946", "#2A9D8F", "#264653", "#F4A261"])
+        for q in range(stripes):
+            ax = x + w * 0.02 + q * w * 0.96 / stripes
+            col = "#FFFFFF" if q % 2 else awning
+            doc.add("Shop", Shape(polygon([(ax, aw_y), (ax + w * 0.96 / stripes, aw_y), (ax + w * 0.96 / stripes, aw_y + base_h * 0.2),
+                                           (ax + w * 0.48 / stripes, aw_y + base_h * 0.26), (ax, aw_y + base_h * 0.2)]), fill=col))
+    else:
+        dw, dh = w * 0.2, base_h * 0.8
+        dx = x + w * rng.choice([0.3, 0.5, 0.7]) - dw / 2
+        doc.add("Doors", Shape(rect(dx - w * 0.05, ground - h * 0.02, dw + w * 0.1, h * 0.02), fill=_shade(trim, 0.85)))     # step
+        doc.add("Doors", Shape(polygon(_arc(dx + dw / 2, ground - dh + dw / 2, dw / 2, dw / 2, math.pi, math.tau, 16) + [(dx + dw, ground - h * 0.02), (dx, ground - h * 0.02)]),
+                               fill=_shade(c, 0.5), stroke=trim, width=w * 0.02))
+        doc.add("Doors", Shape(circle(dx + dw * 0.78, ground - dh * 0.45, w * 0.014), fill="#F2C14E"))
+        wx2 = dx + dw + w * 0.08 if dx + dw / 2 < x + w * 0.6 else dx - w * 0.28
+        _window(doc, wx2, ground - base_h + base_h * 0.2, w * 0.2, base_h * 0.5, "plain", trim, glass, None, None)
+
+
+def _suburban(doc, rng, x, w, ground, c, roof_c, glass, ink):
+    """A detached family house: pitched roof, a porch or garage, windows, a door."""
+    h = w * rng.uniform(0.45, 0.6)
+    two = rng.random() < 0.5
+    if two:
+        h *= 1.45
+    top = ground - h
+    trim = "#FFFFFF"
+    doc.add("Houses", Shape(rect(x, top, w, h), fill=c))
+    if rng.random() < 0.5:
+        doc.add("Houses", Shape(rect(x + w * 0.7, top - w * 0.32, w * 0.1, w * 0.25), fill=_shade(roof_c, 0.85)))
+    doc.add("Houses", Shape(polygon([(x - w * 0.07, top + 2), (x + w / 2, top - w * 0.36), (x + w * 1.07, top + 2)]), fill=roof_c))
+    doc.add("Houses", Shape(circle(x + w / 2, top - w * 0.13, w * 0.05), fill=glass, stroke=trim, width=w * 0.015))
+    garage = rng.random() < 0.5
+    door_x = x + w * (0.22 if garage else 0.45)
+    dw, dh = w * 0.13, min(h * 0.45, w * 0.24)
+    doc.add("Doors", Shape(rect(door_x, ground - dh, dw, dh), fill=_shade(c, 0.5), stroke=trim, width=w * 0.012))
+    doc.add("Doors", Shape(circle(door_x + dw * 0.8, ground - dh * 0.45, w * 0.01), fill="#F2C14E"))
+    # porch roof over the door
+    doc.add("Houses", Shape(polygon([(door_x - w * 0.06, ground - dh - w * 0.01), (door_x + dw / 2, ground - dh - w * 0.09),
+                                     (door_x + dw + w * 0.06, ground - dh - w * 0.01)]), fill=roof_c))
+    if garage:
+        gx, gw, gh = x + w * 0.5, w * 0.42, min(h * 0.5, w * 0.27)
+        doc.add("Doors", Shape(rect(gx, ground - gh, gw, gh), fill="#E9ECEF", stroke=trim, width=w * 0.012))
+        for q in range(4):
+            doc.add("Doors", Shape(polygon([(gx, ground - gh + gh * (q + 1) / 5), (gx + gw, ground - gh + gh * (q + 1) / 5)], closed=False),
+                                   stroke="#C9CED6", width=w * 0.008))
+    else:
+        for q in (0.18, 0.76):
+            _window(doc, x + w * q - w * 0.07, ground - h * (0.4 if not two else 0.27), w * 0.14, w * 0.13, "plain", trim, glass, None, None)
+    if two:
+        for q in (0.25, 0.5, 0.75):
+            _window(doc, x + w * q - w * 0.06, top + h * 0.12, w * 0.12, w * 0.13, "plain", trim, glass,
+                    _shade(c, 0.65) if q != 0.5 else None, None)
+    return door_x + dw / 2                            # the door's centre, for the front path
+
+
+_FORCE_STREET = None     # for testing one look
+
+
 def street_houses(rng, W, H, pal=None):
+    look = _FORCE_STREET or rng.choice(["town", "town", "suburb"])
     cols = list(rng.choice(STREET))
-    sky = rng.choice(["#CDEBF7", "#FDF0D5", "#E4E9F2"])
-    doc = Doc(W, H, sky)
-    ground = H * 0.82
-    win = "#FFF3C4" if rng.random() < 0.5 else "#DFF1FF"
-    x = W * 0.02
     rng.shuffle(cols)
-    i = 0
-    while x < W * 0.98:
-        w = W * rng.uniform(0.1, 0.15)
-        w = min(w, W * 0.98 - x)
-        if w < W * 0.06:
-            break
-        h = H * rng.uniform(0.38, 0.6)
-        c = cols[i % len(cols)]
-        top = ground - h
-        roof = rng.choice(["gable", "flat", "step", "round"])
-        doc.add("Houses", Shape(rect(x, top, w, h), fill=c))
-        if roof == "gable":
-            doc.add("Houses", Shape(polygon([(x - w * 0.04, top), (x + w / 2, top - w * 0.45), (x + w * 1.04, top)]), fill=_shade(c, 0.75)))
-            doc.add("Houses", Shape(circle(x + w / 2, top - w * 0.16, w * 0.07), fill=win))
-        elif roof == "flat":
-            doc.add("Houses", Shape(rect(x - w * 0.03, top - h * 0.04, w * 1.06, h * 0.05), fill=_shade(c, 0.75)))
-        elif roof == "step":
-            st = []
-            for j in range(4):
-                sw = w * (1 - j * 0.22)
-                st.append(rect(x + (w - sw) / 2, top - (j + 1) * w * 0.09, sw, w * 0.1))
-            for r_ in st:
-                doc.add("Houses", Shape(r_, fill=c))
-        else:
-            doc.add("Houses", Shape(polygon(_arc(x + w / 2, top, w / 2, w * 0.3, math.pi, math.tau, 24)), fill=c))
-            doc.add("Houses", Shape(circle(x + w / 2, top - w * 0.12, w * 0.08), fill=win))
-        # windows: a grid, then the door
-        floors = max(2, int(h / (w * 0.42)))
-        wc = 2 if w < W * 0.12 else 3
-        fh = (h - w * 0.45) / floors
-        for fl in range(floors):
-            for cc in range(wc):
-                ww, wh = w * 0.16, fh * 0.55
-                wx = x + w * (cc + 0.5) / wc - ww / 2
-                wy = top + fh * 0.25 + fl * fh
-                doc.add("Windows", Shape(rect(wx, wy, ww, wh), fill=win, stroke=_shade(c, 0.6), width=w * 0.012))
-                doc.add("Windows", Shape(polygon([(wx + ww / 2, wy), (wx + ww / 2, wy + wh)], closed=False), stroke=_shade(c, 0.6), width=w * 0.01))
-        dw, dh = w * 0.22, w * 0.38
-        dx = x + w * rng.choice([0.25, 0.5, 0.75]) - dw / 2
-        doc.add("Doors", Shape(polygon(_arc(dx + dw / 2, ground - dh + dw / 2, dw / 2, dw / 2, math.pi, math.tau, 16) + [(dx + dw, ground), (dx, ground)]), fill=_shade(c, 0.55)))
-        doc.add("Doors", Shape(circle(dx + dw * 0.78, ground - dh * 0.45, w * 0.012), fill=win))
-        x += w
-        i += 1
-    doc.add("Street", Shape(rect(0, ground, W, H * 0.05), fill="#C9CCD5"))
-    doc.add("Street", Shape(rect(0, ground + H * 0.05, W, H), fill="#5C6270"))
-    for j in range(12):
-        doc.add("Street", Shape(rect(j * W / 12 + W * 0.02, ground + H * 0.11, W / 24, H * 0.012), fill="#F1F1F1"))
-    return doc, _info("street_houses", cols[:4], sky, "large_digital")
+    sky = rng.choice(["#CDEBF7", "#FDF0D5", "#E4E9F2", "#D7F0F5"])
+    doc = Doc(W, H, sky)
+    ink = "#2B2D42"
+    glass = rng.choice(["#FFF3C4", "#DFF1FF", "#CFE8F7"])
+    leaf = rng.choice(["#5C9E6E", "#7CB07F", "#4F8A5B"])
+    trunk = "#7A5236"
+    flowers = ["#E63946", "#F4A261", "#FFB4C2", "#FFFFFF"]
+    # sky: a sun and a few clouds
+    doc.add("Sky", Shape(circle(W * rng.uniform(0.7, 0.9), H * 0.14, H * 0.06), fill="#FFD166"))
+    for j in range(rng.randint(2, 4)):
+        doc.add("Sky", Shape(_rp(_cloud(W * rng.uniform(0.05, 0.95), H * rng.uniform(0.07, 0.25), H * rng.uniform(0.04, 0.07))), fill="#FFFFFF"))
+    if look == "town":
+        ground = H * 0.8
+        x = 0.0
+        i = 0
+        while x < W:
+            w = W * rng.uniform(0.11, 0.15)
+            if W - x - w < W * 0.07:
+                w = W - x
+            h = H * rng.uniform(0.32, 0.5)
+            _townhouse(doc, rng, x, w, h, ground, cols[i % len(cols)], glass, ink, flowers)
+            x += w
+            i += 1
+        doc.add("Street", Shape(rect(0, ground, W, H * 0.045), fill="#D3D6DD"))
+        doc.add("Street", Shape(rect(0, ground + H * 0.045, W, H * 0.01), fill="#A9AEB8"))
+        doc.add("Street", Shape(rect(0, ground + H * 0.055, W, H), fill="#5C6270"))
+        for j in range(12):
+            doc.add("Street", Shape(rect(j * W / 12 + W * 0.02, ground + H * 0.12, W / 24, H * 0.012), fill="#F1F1F1"))
+        # trees and lamps on the pavement
+        for j in range(rng.randint(3, 5)):
+            tx = W * (0.1 + j * 0.8 / 4) + rng.uniform(-0.03, 0.03) * W
+            if j % 2:
+                _lamp(doc, tx, ground + H * 0.03, H * 0.2, ink, "#FFE8A3")
+            else:
+                _tree(doc, tx, ground + H * 0.035, H * 0.15, leaf, trunk, "round")
+    else:
+        ground = H * 0.66
+        doc.add("Lawn", Shape(rect(0, ground, W, H), fill="#9BCB7D"))
+        n = 3 if W / H < 1.7 else 4
+        gap = W * 0.05
+        hw = (W - gap * (n + 1)) / n
+        for i in range(n):
+            x = gap + i * (hw + gap)
+            hx0, hww = x + hw * 0.08, hw * 0.84
+            dxc = _suburban(doc, rng, hx0, hww, ground, cols[i % len(cols)], _shade(cols[(i + 2) % len(cols)], 0.7), glass, ink)
+            # a path from the front door down to the gate
+            doc.add("Lawn", Shape(polygon([(dxc - hww * 0.06, ground), (dxc + hww * 0.06, ground), (dxc + hww * 0.1, ground + H * 0.13),
+                                           (dxc - hww * 0.1, ground + H * 0.13)]), fill="#E6DCC8"))
+            # bushes in front of each house, a tree between houses
+            for q in range(3):
+                doc.add("Lawn", Shape(polygon(_ellipse(x + hw * (0.15 + q * 0.32), ground + H * 0.005, hw * 0.08, hw * 0.06)), fill=leaf))
+            if i < n - 1 and rng.random() < 0.75:
+                _tree(doc, x + hw + gap / 2, ground + H * 0.03, H * 0.3, leaf, trunk, rng.choice(["round", "cone"]))
+        # picket fence along the front, then the pavement and the street
+        fy = ground + H * 0.13
+        doc.add("Fence", Shape(rect(0, fy - H * 0.035, W, H * 0.008), fill="#FFFFFF"))
+        doc.add("Fence", Shape(rect(0, fy - H * 0.015, W, H * 0.008), fill="#FFFFFF"))
+        px_ = 0.0
+        while px_ < W:
+            doc.add("Fence", Shape(polygon([(px_, fy), (px_, fy - H * 0.05), (px_ + H * 0.007, fy - H * 0.058), (px_ + H * 0.014, fy - H * 0.05), (px_ + H * 0.014, fy)]), fill="#FFFFFF"))
+            px_ += H * 0.026
+        doc.add("Street", Shape(rect(0, fy, W, H * 0.04), fill="#D3D6DD"))
+        doc.add("Street", Shape(rect(0, fy + H * 0.04, W, H), fill="#5C6270"))
+        for j in range(12):
+            doc.add("Street", Shape(rect(j * W / 12 + W * 0.02, fy + H * 0.12, W / 24, H * 0.012), fill="#F1F1F1"))
+    return doc, _info("street_houses", cols[:4], sky, "large_digital",
+                      extra={"subject": "Street With Row Of Colorful Townhouses" if look == "town" else "Suburban Street With Family Houses"})
 
 
 # ---------------------------------------------------------------- pile of gifts

@@ -17,7 +17,7 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 ## New in 1.137.0
 
-- Trending element sets: boarding pass ticket templates, birthday number candles 0 to 9, a street of colorful townhouses, a pile of wrapped gift boxes, and web buttons (Click here, Buy now...) with a hand cursor.
+- Trending element sets: boarding pass ticket templates, birthday number candles 0 to 9, a street of colorful townhouses (shops with awnings, shutters, flower boxes, lamps and trees) or a suburban street of family houses with lawns and a picket fence, a pile of wrapped gift boxes, and web buttons (Click here, Buy now...) with a hand cursor.
 
 ## New in 1.136.0
 
