@@ -18,6 +18,7 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 ## New in 1.136.0
 
 - New category, Trending element sets: boho wall art prints (set of three: moon phases, sun, rainbow, arches, organic shapes), doodle sparkles and twinkling stars, flat ribbon banners, firework bursts, and a seamless art deco fan pattern, cat and dog paw prints, boho mystic line doodles, bubble / cloud / rainbow alphabets A to Z, cartoon hands counting 0 to 5, and continuous line flowers on organic shapes.
+- Christmas: Scandinavian folk art icons (tomte gnome, folk tree, Nordic star, bird, mitten...), iced gingerbread cookies, snow globes with little winter scenes, a seamless ugly-sweater knit pattern, a collection of twelve snowflakes, and a seamless pop-art pattern of dancing gingerbread men.
 - Pop figures standing with arms down: the line along the inside of each arm now runs down until it meets the hip outline, instead of stopping short of it.
 
 ## New in 1.135.0

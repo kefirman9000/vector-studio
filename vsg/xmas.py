@@ -893,3 +893,18 @@ for _k, _label in (("xmas_card_set", "Christmas card templates (set of four)"), 
                    ("xmas_lux_card", "Luxury gold or retro lace Christmas card"), ("xmas_cutouts", "Vintage halftone paper cut-out ornaments")):
     STYLES[_k] = _label
     GENERATORS[_k] = _x2(_k)
+
+
+def _x3(name):
+    def gen(rng, W, H, pal):
+        from . import xmas3
+        return xmas3.GENERATORS[name](rng, W, H, pal)
+    return gen
+
+
+for _k, _label in (("nordic_folk", "Scandinavian folk art Christmas icons"), ("gingerbread", "Iced gingerbread cookies set"),
+                   ("snow_globes", "Snow globes with winter scenes"), ("knit_sweater", "Ugly sweater knitted pattern (seamless)"),
+                   ("snowflake_set", "Snowflake collection (twelve designs)"),
+                   ("gingerbread_dance", "Dancing gingerbread men pattern (pop art, seamless)")):
+    STYLES[_k] = _label
+    GENERATORS[_k] = _x3(_k)
