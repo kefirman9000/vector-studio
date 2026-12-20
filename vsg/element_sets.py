@@ -1886,14 +1886,15 @@ def food_truck(rng, W, H, pal=None):
     for wxp in (x0 + s * 0.55, x0 + s * 2.4):
         doc.add("Truck", Shape(circle(wxp, gy - s * 0.12, s * 0.2), fill=ink))
         doc.add("Truck", Shape(circle(wxp, gy - s * 0.12, s * 0.09), fill="#D6D6D6"))
-    return doc, _info("food_truck", [body, white, acc], bg, extra={"subject": f"Food Truck Selling {kind.title()}"})
+    sold = {"burger": "Burgers", "ice cream": "Ice Cream", "coffee": "Coffee", "tacos": "Tacos", "pizza": "Pizza"}[kind]
+    return doc, _info("food_truck", [body, white, acc], bg, extra={"subject": f"{sold} Food Truck"})
 
 
 STYLES.update({"eco_badges": "Vegan, organic and eco badges (round)", "food_truck": "Food truck (burgers, ice cream, coffee, tacos, pizza)"})
 SUBJECTS.update({
-    "eco_badges": ("Set Of Vegan, Organic And Eco Friendly Badges", ["vegan", "organic", "eco friendly", "badge", "label", "natural",
-                                                                    "gluten free", "plant based", "healthy", "leaf"]),
-    "food_truck": ("Food Truck", ["food truck", "street food", "fast food", "truck", "van", "business", "festival", "takeaway",
-                                  "summer", "kiosk"]),
+    "eco_badges": ("Set Of Vegan, Organic And Eco Friendly Badges", ["vegan", "organic", "eco friendly", "green leaves", "natural",
+                                                                    "badge", "label", "gluten free", "plant based", "healthy"]),
+    "food_truck": ("Food Truck", ["food truck", "street food", "string lights", "fast food", "festival", "truck", "van", "business",
+                                  "takeaway", "kiosk"]),
 })
 GENERATORS.update({"eco_badges": eco_badges, "food_truck": food_truck})
