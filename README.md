@@ -18,7 +18,7 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 ## New in 1.136.0
 
 - New category, Trending element sets: boho wall art prints (set of three: moon phases, sun, rainbow, arches, organic shapes), doodle sparkles and twinkling stars, flat ribbon banners, firework bursts, and a seamless art deco fan pattern.
-- Pop figures standing with arms down: the body's side line now runs straight from the armpit into the hip and leg, as one line, instead of stopping short at the waist.
+- Pop figures standing with arms down: the line along the inside of each arm now runs down until it meets the hip outline, instead of stopping short of it.
 
 ## New in 1.135.0
 

@@ -793,8 +793,7 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
                             if best is None or sd > best[0]:
                                 best = (sd, q)
                 q0 = best[1] if best else q0
-                # through the top of the gap (its highest outline point between arm and hip), then down the hip
-                # edge, so the line follows the outline instead of cutting across the notch
+                # the top of the gap: its highest outline point between arm and hip
                 apex = None
                 for ring in sil:
                     for q in ring:
@@ -804,37 +803,9 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
                                 and math.hypot(q[0] - end[0], q[1] - end[1]) < 2.5 * ar_:
                             if apex is None or dn < apex[0]:
                                 apex = (dn, q)
-                # the body's side edge: the hip edge below the gap, carried straight on up to the armpit, so armpit,
-                # waist and hip are one straight line (as on the standing poster figures) and it meets the outline
-                # exactly where the gap opens
-                q1 = None                                      # a second hip-edge point lower down, for its direction
-                for ring in sil:
-                    for q in ring:
-                        dn = (q[0] - sh[0]) * ax_ + (q[1] - sh[1]) * ay_ - e_down
-                        sd = ((q[0] - sh[0]) * nx_ + (q[1] - sh[1]) * ny_) * sgn
-                        if abs(dn - target[3] - 1.4 * ar_) < 0.35 * ar_ and 0 < sd < e_side + 0.2 * ar_:
-                            if q1 is None or sd > q1[0]:
-                                q1 = (sd, q)
-                top = line[0]
-                if q1 is not None:
-                    vx, vy = q0[0] - q1[1][0], q0[1] - q1[1][1]          # up the hip edge
-                    Lv = math.hypot(vx, vy) or 1.0
-                    vx, vy = vx / Lv, vy / Lv
-                    t_dn = (top[0] - sh[0]) * ax_ + (top[1] - sh[1]) * ay_     # armpit height down the body
-                    q_dn = (q0[0] - sh[0]) * ax_ + (q0[1] - sh[1]) * ay_
-                    step = (q_dn - t_dn) / max(0.2, vx * -ax_ + vy * -ay_)
-                    along_body = vx * -ax_ + vy * -ay_                 # 1 = straight up the body
-                    new_top = (q0[0] + vx * step, q0[1] + vy * step)
-                    if 0 < step < 12 * ar_ and along_body > 0.9 and _inside_any(new_top, [(_bbox(sil), sil)]):
-                        line = [(q0[0] + vx * step, q0[1] + vy * step), q0]
-                    else:
-                        # legs apart, so the hip edge slants: run straight up the body from the top of the gap
-                        # instead (a slight bend where the gap opens, as the posters have with legs apart)
-                        g_dn = (end[0] - sh[0]) * ax_ + (end[1] - sh[1]) * ay_
-                        up = g_dn - t_dn
-                        cand = (end[0] - ax_ * up, end[1] - ay_ * up)
-                        if 0 < up < 12 * ar_ and _inside_any(cand, [(_bbox(sil), sil)]):
-                            line = [cand, end]
+                # end exactly where the hip outline starts, so arm line and hip line meet with no hook or gap
+                if apex and math.hypot(apex[1][0] - end[0], apex[1][1] - end[1]) > 0.5 * u:
+                    line = line + [apex[1]]
             else:
                 L_ = math.hypot(end[0] - prev[0], end[1] - prev[1]) or 1.0
                 dx_, dy_ = (end[0] - prev[0]) / L_, (end[1] - prev[1]) / L_
