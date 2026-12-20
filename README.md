@@ -29,7 +29,7 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
   - *Doodle kit*: sixteen hand-drawn elements (arrows, underlines, scribble circles, sparkles, hearts, bubbles, ticks).
 - **New font: Pixel**, Vector Studio's own 5 × 7 bitmap lettering (drawn for the app, so no outside font or licence). It's in the Font list and the retro computer windows use it.
 - **Special Elite (the typewriter font) is gone** from the app entirely: the Font list, the pairings and the science notebook style (which now uses Caveat).
-- **Retro computer desktop** (Tech & digital): the classic grey 90s interface look, apart from the pastel Y2K windows. Bevelled grey windows with a gradient title bar and file names (IMAGE.PNG, NOTES.TXT), error and help dialogs, progress bars, desktop icons and a pixel cursor. Three layouts: a *desktop* collage, a big *window frame* with blank copy space for a photo or text, and an *interface kit* sheet of parts.
+- **Retro computer desktop** (Tech & digital): the classic grey 90s interface look, apart from the pastel Y2K windows. Bevelled grey windows with a gradient title bar and file names (IMAGE.PNG, NOTES.TXT), error and help dialogs, progress bars, desktop icons and a pixel cursor. Picture windows show a small dithered image (a lit sphere, a gradient or bands, in two or three colours, like old screens) or stay empty. Three layouts: a *desktop* collage, a big *window frame* with blank copy space for a photo or text, and an *interface kit* sheet of parts.
 
 ## New in 1.132.0
 

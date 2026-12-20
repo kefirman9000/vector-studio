@@ -119,19 +119,61 @@ def progress(doc, layer, x, y, w, h, bar, rng):
 
 
 def picture(doc, layer, x, y, w, h, bar, name, rng, plain=False):
-    """An image window: a simple landscape (hills and a sun) or, plain, an empty sunken area for your own photo."""
+    """An image window: a small dithered picture (or nothing), or, plain, an empty sunken area for your own photo."""
     cx_, cy_, cw, ch, t, tb = window(doc, layer, x, y, w, h, name, bar)
-    _bevel(doc, layer, cx_ + t * 2, cy_ + t * 2, cw - t * 4, ch - t * 4, t, up=False, face="#FFFFFF" if plain else "#9AD0F5")
+    _bevel(doc, layer, cx_ + t * 2, cy_ + t * 2, cw - t * 4, ch - t * 4, t, up=False, face="#FFFFFF")
     ix, iy, iw, ih = cx_ + t * 4, cy_ + t * 4, cw - t * 8, ch - t * 8
     if plain:
         return (ix, iy, iw, ih)
-    sky = rng.choice(["#9AD0F5", "#F9C6A8", "#C8B6F2"])
-    doc.add(layer, Shape(rect(ix, iy, iw, ih), fill=sky))
-    doc.add(layer, Shape(circle(ix + iw * rng.uniform(0.6, 0.8), iy + ih * 0.3, ih * 0.12), fill="#FFD84A"))
-    for k, col in enumerate(("#5DAA68", "#3E8A55")):
-        pts = [(ix, iy + ih)] + [(ix + iw * j / 8, iy + ih * (0.62 + 0.12 * k) - ih * 0.12 * math.sin(j / 8 * math.pi * (1.2 + k) + k)) for j in range(9)] + [(ix + iw, iy + ih)]
-        doc.add(layer, Shape(polygon(pts), fill=col))
+    kind = rng.choice(["gradient", "sphere", "sphere", "waves", "none"])
+    if kind != "none":
+        dither(doc, layer, ix, iy, iw, ih, kind, rng)
     return (ix, iy, iw, ih)
+
+
+BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+DITHER_PALS = [("#1B1B3A", "#6C63FF", "#F5F0FF"), ("#0E2A47", "#2E86AB", "#F6F5AE"), ("#2B0F3A", "#D7263D", "#FCE38A"),
+               ("#101010", "#808080", "#FFFFFF"), ("#1F3B2D", "#4CAF6A", "#E8F5C8"), ("#3A1F0E", "#F46036", "#FFE8C2")]
+
+
+def dither(doc, layer, x, y, w, h, kind, rng):
+    """A small ordered-dither picture (4 x 4 Bayer), the way old screens faked shading with two or three colours:
+    a gradient, a lit sphere or rolling bands. Each row's runs of one colour are drawn as one rectangle."""
+    dark, mid, light = rng.choice(DITHER_PALS)
+    cols = max(24, int(w / max(w, h) * 64))
+    rows = max(16, int(h / max(w, h) * 64))
+    pw, ph = w / cols, h / rows
+    sx, sy, sr = rng.uniform(0.35, 0.65), rng.uniform(0.35, 0.6), rng.uniform(0.28, 0.38)
+    ph_ = rng.uniform(0, math.tau)
+
+    def tone(cx, cy):                                         # 0 = dark ... 1 = light, for a pixel's centre (0-1 coords)
+        if kind == "gradient":
+            return 1 - cy
+        if kind == "waves":
+            return 0.5 + 0.5 * math.sin(cy * 9 + math.sin(cx * 5 + ph_) * 1.4)
+        dx, dy = (cx - sx) * w / min(w, h), (cy - sy) * h / min(w, h)
+        d = math.hypot(dx, dy) / sr
+        if d > 1:                                           # a light ground behind, darker towards the bottom
+            return 0.92 - 0.3 * cy
+        nx, ny = dx / sr, dy / sr
+        nz = math.sqrt(max(0.0, 1 - nx * nx - ny * ny))
+        L = (-0.5, -0.6, 0.62)                              # light from the top left, towards the viewer
+        lit = (nx * L[0] + ny * L[1] + nz * L[2]) / math.sqrt(sum(v * v for v in L))
+        return max(0.0, min(1.0, 0.08 + 0.95 * max(0.0, lit)))
+
+    for r in range(rows):
+        run_c, run_x = None, 0
+        for c in range(cols + 1):
+            if c < cols:
+                t = tone((c + 0.5) / cols, (r + 0.5) / rows) * 2          # two steps: dark->mid, mid->light
+                th = (BAYER[r % 4][c % 4] + 0.5) / 16
+                col = (dark if t < th else mid) if t < 1 else (mid if t - 1 < th else light)
+            else:
+                col = None
+            if col != run_c:
+                if run_c is not None:
+                    doc.add(layer, Shape(rect(x + run_x * pw, y + r * ph, (c - run_x) * pw + 0.3, ph + 0.3), fill=run_c))
+                run_c, run_x = col, c
 
 
 def notes(doc, layer, x, y, w, h, bar, name, rng):
