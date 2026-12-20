@@ -15,6 +15,17 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.134.0
+
+- **Three more Character styles:** *pose sheets* (one character in six poses, with faces), *team portraits* (two rows of different people standing together) and *conversations* (two or three people with speech bubbles holding an icon, typing dots or text lines).
+- **Hair keeps contrast with skin:** dark hair on dark skin goes deeper (never grey) and blonde or grey hair on light skin a shade deeper, so a faceless head no longer reads as the back of someone's head while the neckline shows. Skin tones never change.
+- **Many more palettes:**
+  - Holidays: three more for each of the 27 (4-6 each now, from 1-3).
+  - The shared colour moods: 8-9 each.
+  - Christmas: four new schemes (burgundy, midnight, Nordic, blush).
+  - More colours in thin styles: flame stickers, floral and kids year calendars, luxury Christmas card, Christmas cut-outs, esports stage, football bracket, Chinese New Year modern, Y2K windows, mechanical drawing, cyber globe, botanical engraving, lace hearts, piggy bank (sometimes gold, mint, blue or lilac), bank building, coffee pattern, the isometric trading desk, crypto mining room and money scene, the people and character looks, the full pop look, groovy, mid-century, paper cut-out, travel poster, Christmas card and announcement styles.
+  - Left as they are on purpose: flags, CMYK halftone, lemons, marker boxes, black-and-white swatches, stock tickers and the classic pop figures.
+
 ## New in 1.133.0
 
 - **New category: Character styles** (🙋 Characters on Create). Ten people illustration formats that sell well, each in its own look:
