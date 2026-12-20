@@ -76,6 +76,7 @@ def candy_hearts(rng, W, H, pal=None):
                      ["valentines day", "candy hearts", "conversation hearts", "seamless pattern", "be mine", "love", "sweet",
                       "pastel", "romantic", "february", "wrapping paper", "xoxo"], cols[:4], bg)
         info["repeats"] = (1, 1)
+        info["noun"] = ""
     else:
         placed = []
         for _ in range(400):
@@ -89,9 +90,10 @@ def candy_hearts(rng, W, H, pal=None):
         for j, (x, y, s) in enumerate(placed):
             doc.add("Hearts", Shape(polygon(_heart(x + s * 0.06, y + s * 0.1, s)), fill=shade(bg, -0.12)))
             _candy(doc, rng, x, y, s, cols[j % len(cols)], ink, words[j % len(words)], rng.uniform(-0.45, 0.45))
-        info = _info("candy_hearts", "Conversation Candy Hearts For Valentines Day", ["candy hearts", "conversation hearts", "be mine"],
+        info = _info("candy_hearts", "Scattered Conversation Candy Hearts For Valentines Day", ["pastel colors", "sweet messages", "be mine"],
                      ["valentines day", "candy hearts", "conversation hearts", "be mine", "love", "sweet", "pastel", "romantic",
                       "february", "xoxo", "candy", "background"], cols[:4], bg)
+    info["noun"] = ""
     return doc, info
 
 
@@ -146,9 +148,9 @@ def groovy_valentine(rng, W, H, pal=None):
             if col == yellow:
                 sh.stroke, sh.width = ink, H * 0.006
             doc.add("Text", sh)
-    return doc, _info("groovy_valentine", f"Groovy Retro Valentine Poster {word}", ["groovy", "valentine", "retro"],
+    return doc, _info("groovy_valentine", f"Groovy Retro Valentine Poster", ["smiling heart", "daisies", "checkerboard"],
                       ["valentines day", "groovy", "retro", "70s", "hippie", "love", "heart", "smiley", "daisy", "checkerboard",
-                       "trendy", "poster", word.lower()], [pink, red, yellow], bg)
+                       "trendy", "poster", word.lower()], [pink, red, yellow], bg) | {"noun": "", "short_subject": f"Groovy {word} Valentine Poster"}
 
 
 STYLES = {"candy_hearts": "Conversation candy hearts (pattern or pile)", "groovy_valentine": "Groovy retro Valentine poster"}
