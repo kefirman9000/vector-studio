@@ -60,7 +60,7 @@ SUBJECTS = {
     "fireworks": ("Set Of Colorful Firework Bursts For Celebration And New Year",
                   ["fireworks", "celebration", "new year", "festive", "party", "burst", "holiday", "4th of july"]),
     "deco_fans": ("Art Deco Fan Seamless Pattern In Gold Line",
-                  ["art deco", "seamless pattern", "gatsby", "gold", "luxury", "1920s", "fan", "geometric",
+                  ["art deco", "seamless pattern", "fan", "gold", "geometric", "luxury", "1920s", "gatsby",
                    "wallpaper", "elegant"]),
 }
 
