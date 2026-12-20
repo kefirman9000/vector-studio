@@ -15,6 +15,11 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.136.0
+
+- New category, Trending element sets: boho wall art prints (set of three: moon phases, sun, rainbow, arches, organic shapes), doodle sparkles and twinkling stars, flat ribbon banners, firework bursts, and a seamless art deco fan pattern.
+- Pop figures standing with arms down: the body's side line now runs straight from the armpit into the hip and leg, as one line, instead of stopping short at the waist.
+
 ## New in 1.135.0
 
 - Faster: the app opens sooner (the Logins page is built the first time you open it, the keychain warms up in the background, and Upload no longer scans twice when it opens). Pop figure and people styles draw 3–6× faster (a pop crowd went from about 18 s to 4 s).

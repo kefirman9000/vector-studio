@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.136.0": [("Trending element sets", k) for k in ("boho_prints", "sparkles", "ribbons", "fireworks", "deco_fans")],
     "1.134.0": [("Character styles", k) for k in ("pose_sheet", "team_group", "conversation")],
     "1.133.0": [("Character styles", k) for k in ("vivid_set", "trio", "ink_bust", "big_prop", "avatars", "empty_state",
                                                   "people_pattern", "onboarding", "doodle_kit", "office_set")]
