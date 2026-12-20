@@ -978,3 +978,239 @@ SUBJECTS.update({
 })
 GENERATORS.update({"paw_prints": paw_prints, "mystic_doodles": mystic_doodles, "bubble_alphabet": bubble_alphabet,
                    "hands_counting": hands_counting, "line_florals": line_florals})
+
+
+# ================================================================ third batch (VectorStock references)
+from .core import smooth_closed as _smooth_closed
+
+
+def _arc_text(doc, layer, text, cx, cy, r, mid_ang, cap, col, font="montserrat_bold", inside=False):
+    """Text set along a circle, centred on angle mid_ang (radians, 0 = right, -pi/2 = top). inside=True reads
+    along the bottom of the circle (letters upright, running left to right)."""
+    f = _F.font(font)
+    k = cap / f.CAP
+    widths = [f.ADV.get(ch, f.UPM * 0.3) * k * 1.08 for ch in text]
+    total = sum(widths)
+    span = total / r
+    a = mid_ang - span / 2 if not inside else mid_ang + span / 2
+    for ch, w in zip(text, widths):
+        step = w / r
+        ac = a + step / 2 if not inside else a - step / 2
+        x, y = cx + math.cos(ac) * r, cy + math.sin(ac) * r
+        shapes, _, _, _ = _F.text(font, ch, x, y, cap, 0, col, keep_case=True)
+        rot = ac + math.pi / 2 if not inside else ac - math.pi / 2
+        for sh in shapes:
+            sh.path = sh.path.rotate(rot, x, y)
+            doc.add(layer, sh)
+        a = a + step if not inside else a - step
+
+
+# ---------------------------------------------------------------- photo booth props
+BOOTH = [["#111111", "#F2C14E", "#F25F8E", "#E63946", "#FFFFFF"], ["#1B1B1B", "#D4AF37", "#FF8FAB", "#C1121F", "#FFFFFF"],
+         ["#2B2D42", "#FFB703", "#FB6F92", "#E5383B", "#FFFFFF"]]
+
+
+def photo_booth(rng, W, H, pal=None):
+    ink, gold, pink, red, white = rng.choice(BOOTH)
+    bg = rng.choice(["#FFFFFF", "#FFF6E9", "#F3EFFA"])
+    doc = Doc(W, H, bg)
+    nx, ny = 4, 3
+    cw, ch = W / nx, H / ny
+    words = rng.sample(["LOL", "PARTY!", "CHEERS", "WOW!", "OMG", "SELFIE", "YAY!", "BESTIES", "HAPPY"], 3)
+    kinds = ["mustache", "glasses", "lips", "bowtie", "tophat", "crown", "heart_glasses", "party_hat", "bubble", "bubble2",
+             "star_glasses", "bubble3"]
+    rng.shuffle(kinds)
+    wi = 0
+    for i in range(nx * ny):
+        cx, cy = (i % nx + 0.5) * cw, (i // nx + 0.42) * ch
+        s = min(cw, ch) * 0.3
+        k = kinds[i]
+        top_y = cy + s * 0.35                        # where the stick starts
+        if k == "mustache":
+            half = [(0, -0.1), (0.18, -0.2), (0.42, -0.14), (0.6, -0.02), (0.8, -0.06), (0.95, -0.25), (1.0, -0.12), (0.88, 0.1),
+                    (0.62, 0.2), (0.35, 0.16), (0.12, 0.08), (0, 0.06)]
+            pts = [(cx + x * s * 1.1, cy + y * s * 1.1) for x, y in half] + [(cx - x * s * 1.1, cy + y * s * 1.1) for x, y in reversed(half)]
+            doc.add("Props", Shape(_smooth_closed(pts, 0.8), fill=ink))
+            top_y = cy + s * 0.15
+        elif k in ("glasses", "heart_glasses", "star_glasses"):
+            frame = {"glasses": ink, "heart_glasses": red, "star_glasses": gold}[k]
+            lens = {"glasses": "#9AD1F5", "heart_glasses": pink, "star_glasses": "#FFE8A3"}[k]
+            for sd in (-1, 1):
+                ex = cx + sd * s * 0.55
+                if k == "glasses":
+                    ring = _ellipse(ex, cy, s * 0.4, s * 0.36)
+                elif k == "heart_glasses":
+                    ring = [(ex + s * 0.45 * 16 * math.sin(t) ** 3 / 17, cy + s * 0.05 - s * 0.45 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 17)
+                            for t in [math.tau * j / 80 for j in range(80)]]
+                else:
+                    ring = [(ex + math.cos(-math.pi / 2 + j * math.pi / 5) * s * (0.5 if j % 2 == 0 else 0.22), cy + math.sin(-math.pi / 2 + j * math.pi / 5) * s * (0.5 if j % 2 == 0 else 0.22)) for j in range(10)]
+                doc.add("Props", Shape(polygon(ring), fill=lens, stroke=frame, width=s * 0.12, join="round"))
+            doc.add("Props", Shape(smooth_open([(cx - s * 0.18, cy - s * 0.05), (cx, cy - s * 0.15), (cx + s * 0.18, cy - s * 0.05)]),
+                                   stroke=frame, width=s * 0.1, cap="round"))
+            top_y = cy + s * 0.4
+            cx_stick = cx + s * 0.55
+            doc.add("Sticks", Shape(rect(cx_stick - s * 0.035, top_y, s * 0.07, ch * 0.42), fill=gold))
+            continue
+        elif k == "lips":
+            top = [(cx - s * 0.9, cy), (cx - s * 0.45, cy - s * 0.4), (cx - s * 0.12, cy - s * 0.32), (cx, cy - s * 0.2),
+                   (cx + s * 0.12, cy - s * 0.32), (cx + s * 0.45, cy - s * 0.4), (cx + s * 0.9, cy), (cx + s * 0.45, cy + s * 0.38),
+                   (cx, cy + s * 0.45), (cx - s * 0.45, cy + s * 0.38)]
+            doc.add("Props", Shape(_smooth_closed(top, 0.6), fill=red))
+            doc.add("Props", Shape(smooth_open([(cx - s * 0.85, cy + s * 0.0), (cx - s * 0.4, cy + s * 0.08), (cx, cy + s * 0.04),
+                                                (cx + s * 0.4, cy + s * 0.08), (cx + s * 0.85, cy + s * 0.0)]), stroke=_shade(red, 0.6), width=s * 0.06, cap="round"))
+            doc.add("Props", Shape(_smooth_closed([(cx - s * 0.35, cy + s * 0.2), (cx - s * 0.1, cy + s * 0.15), (cx - s * 0.2, cy + s * 0.28)], 0.6), fill=_mix(red, "#FFFFFF", 0.45)))
+            top_y = cy + s * 0.42
+        elif k == "bowtie":
+            for sd in (-1, 1):
+                doc.add("Props", Shape(_smooth_closed([(cx, cy), (cx + sd * s * 0.85, cy - s * 0.48), (cx + sd * s * 0.95, cy),
+                                                       (cx + sd * s * 0.85, cy + s * 0.48)], 0.25), fill=pink))
+            doc.add("Props", Shape(_smooth_closed([(cx - s * 0.17, cy - s * 0.2), (cx + s * 0.17, cy - s * 0.2), (cx + s * 0.17, cy + s * 0.2), (cx - s * 0.17, cy + s * 0.2)], 0.3), fill=_shade(pink, 0.8)))
+            for j in range(6):
+                doc.add("Props", Shape(circle(cx + (-0.6 + (j % 3) * 0.12 + (0.0 if j < 3 else 1.08)) * s, cy + (-0.15 + (j % 2) * 0.3) * s, s * 0.05), fill=white))
+            top_y = cy + s * 0.3
+        elif k == "tophat":
+            doc.add("Props", Shape(rect(cx - s * 0.5, cy - s * 0.95, s * 1.0, s * 1.0), fill=ink))
+            doc.add("Props", Shape(rect(cx - s * 0.5, cy - s * 0.2, s * 1.0, s * 0.2), fill=red))
+            doc.add("Props", Shape(_smooth_closed([(cx - s * 0.95, cy + s * 0.05), (cx, cy - s * 0.02), (cx + s * 0.95, cy + s * 0.05), (cx, cy + s * 0.18)], 0.4), fill=ink))
+            top_y = cy + s * 0.15
+        elif k == "crown":
+            pts = [(cx - s * 0.85, cy + s * 0.35), (cx - s * 0.95, cy - s * 0.55), (cx - s * 0.45, cy - s * 0.1), (cx, cy - s * 0.75),
+                   (cx + s * 0.45, cy - s * 0.1), (cx + s * 0.95, cy - s * 0.55), (cx + s * 0.85, cy + s * 0.35)]
+            doc.add("Props", Shape(polygon(pts), fill=gold))
+            for (x_, y_) in [(-0.95, -0.55), (0, -0.75), (0.95, -0.55)]:
+                doc.add("Props", Shape(circle(cx + x_ * s, cy + y_ * s, s * 0.1), fill=gold))
+            for j, c_ in enumerate([red, pink, red]):
+                doc.add("Props", Shape(circle(cx + (j - 1) * s * 0.45, cy + s * 0.12, s * 0.09), fill=c_))
+            top_y = cy + s * 0.35
+        elif k == "party_hat":
+            doc.add("Props", Shape(polygon([(cx, cy - s * 0.95), (cx + s * 0.55, cy + s * 0.35), (cx - s * 0.55, cy + s * 0.35)]), fill=pink))
+            for j in range(3):
+                y_ = cy - s * 0.45 + j * s * 0.3
+                w_ = (y_ - (cy - s * 0.95)) / (s * 1.3) * s * 0.55
+                doc.add("Props", Shape(polygon([(cx - w_, y_), (cx + w_, y_)], closed=False), stroke=gold, width=s * 0.09))
+            doc.add("Props", Shape(circle(cx, cy - s * 0.95, s * 0.14), fill=gold))
+            top_y = cy + s * 0.35
+        else:  # speech bubbles
+            word = words[wi % len(words)]
+            wi += 1
+            bw, bh = s * 1.9, s * 1.05
+            col = {"bubble": white, "bubble2": gold, "bubble3": pink}[k]
+            pts = [(cx - bw / 2, cy - bh / 2), (cx + bw / 2, cy - bh / 2), (cx + bw / 2, cy + bh / 2), (cx + s * 0.1, cy + bh / 2),
+                   (cx - s * 0.25, cy + bh / 2 + s * 0.35), (cx - s * 0.25, cy + bh / 2), (cx - bw / 2, cy + bh / 2)]
+            doc.add("Props", Shape(polygon(pts), fill=col, stroke=ink, width=s * 0.07, join="round"))
+            shp, _, _, _ = _F.text("fredoka", word, cx, cy, bh * 0.42, bw * 0.82, ink, keep_case=True)
+            for x in shp:
+                doc.add("Props", x)
+            top_y = cy + bh / 2 + s * 0.3
+        doc.add("Sticks", Shape(rect(cx - s * 0.035, top_y, s * 0.07, (i // nx + 1) * ch - top_y - ch * 0.06), fill=gold))
+    return doc, _info("photo_booth", [ink, gold, pink, red], bg)
+
+
+# ---------------------------------------------------------------- disco ball
+def disco_ball(rng, W, H, pal=None):
+    look = rng.choice(["night", "rainbow", "pink"])
+    bg = {"night": "#140B2E", "rainbow": "#1B1035", "pink": "#FFD6E8"}[look]
+    doc = Doc(W, H, bg)
+    cx, cy = W * rng.choice([0.5, 0.35, 0.65]), H * 0.52
+    R = min(W, H) * 0.32
+    # light rays behind
+    ray_cols = {"night": ["#3A2A6B", "#2A1E52"], "rainbow": ["#FF595E", "#FFCA3A", "#8AC926", "#1982C4", "#6A4C93"], "pink": ["#FFC2DC", "#FFB0D2"]}[look]
+    n = 24
+    for j in range(n):
+        a0, a1 = math.tau * j / n, math.tau * (j + 0.5) / n
+        L = max(W, H) * 1.2
+        doc.add("Rays", Shape(polygon([(cx, cy), (cx + math.cos(a0) * L, cy + math.sin(a0) * L), (cx + math.cos(a1) * L, cy + math.sin(a1) * L)]),
+                              fill=ray_cols[j % len(ray_cols)]))
+    # the string
+    doc.add("Ball", Shape(rect(cx - R * 0.015, 0, R * 0.03, cy - R), fill="#BBBBBB"))
+    doc.add("Ball", Shape(rect(cx - R * 0.08, cy - R * 1.06, R * 0.16, R * 0.1), fill="#9A9A9A"))
+    # mirror tiles: a latitude/longitude grid on the sphere, each tile shaded by how it faces the light
+    base = {"night": (200, 205, 220), "rainbow": (210, 210, 225), "pink": (235, 215, 230)}[look]
+    lx, ly, lz = -0.5, -0.6, 0.62
+    rows = 18
+    for r in range(rows):
+        t0 = -math.pi / 2 + math.pi * r / rows
+        t1 = -math.pi / 2 + math.pi * (r + 1) / rows
+        tm = (t0 + t1) / 2
+        cols = max(3, int(round(rows * math.cos(tm))))          # square-ish tiles: fewer towards the poles
+        for c in range(cols):
+            p0 = -math.pi / 2 + math.pi * c / cols
+            p1 = -math.pi / 2 + math.pi * (c + 1) / cols
+            pm = (p0 + p1) / 2
+            g = 0.06
+            quad = []
+            for (tt, pp) in [(t0 + g * (t1 - t0), p0 + g * (p1 - p0)), (t0 + g * (t1 - t0), p1 - g * (p1 - p0)),
+                             (t1 - g * (t1 - t0), p1 - g * (p1 - p0)), (t1 - g * (t1 - t0), p0 + g * (p1 - p0))]:
+                quad.append((cx + R * math.cos(tt) * math.sin(pp), cy + R * math.sin(tt)))
+            nx_, ny_, nz_ = math.cos(tm) * math.sin(pm), math.sin(tm), math.cos(tm) * math.cos(pm)
+            d = max(0.0, nx_ * lx + ny_ * ly + nz_ * lz)
+            v = 0.35 + 0.6 * d + rng.uniform(-0.12, 0.12)
+            if look == "rainbow" and rng.random() < 0.25:
+                c_ = rng.choice(["#FF8FA3", "#FFD166", "#80ED99", "#7FC8F8", "#C77DFF"])
+            else:
+                c_ = "#%02X%02X%02X" % tuple(max(0, min(255, int(b * v))) for b in base)
+            if rng.random() < 0.05 and d > 0.5:
+                c_ = "#FFFFFF"
+            doc.add("Ball", Shape(polygon(quad), fill=c_))
+    doc.add("Ball", Shape(circle(cx, cy, R), stroke=_shade(bg, 0.7) if look != "pink" else "#C9A0B8", width=R * 0.012))
+    # sparkles
+    for j in range(rng.randint(6, 10)):
+        a = rng.uniform(0, math.tau)
+        d = R * rng.uniform(1.15, 1.9)
+        doc.add("Sparkles", Shape(_sparkle(cx + math.cos(a) * d, cy + math.sin(a) * d, R * rng.uniform(0.05, 0.12), 0.14), fill="#FFFFFF"))
+    doc.add("Sparkles", Shape(_sparkle(cx - R * 0.38, cy - R * 0.42, R * 0.16, 0.14), fill="#FFFFFF"))
+    return doc, _info("disco_ball", ray_cols[:3], bg, "large_digital")
+
+
+# ---------------------------------------------------------------- black and gold triangle mosaic
+def gold_mosaic(rng, W, H, pal=None):
+    dark = rng.choice([["#0E0E0E", "#161616", "#1F1F1F", "#262626"], ["#0B1320", "#101B2D", "#16243A", "#1C2C45"],
+                       ["#0F1F17", "#14281E", "#1A3226", "#203C2E"]])
+    gold = ["#B8892B", "#D4AF37", "#E8C766", "#F3DC8B", "#9C7420"]
+    doc = Doc(W, H, dark[0])
+    n = rng.choice([22, 28, 34])
+    cs = W / n
+    rows = int(math.ceil(H / (cs * 0.866))) + 1
+    # a soft diagonal band where gold tiles gather
+    ang = rng.uniform(-0.6, 0.6)
+    band_c = rng.uniform(0.3, 0.7)
+    jit = cs * 0.18
+    pts = {}
+    for r in range(rows + 1):
+        for c in range(n + 2):
+            x = (c - 0.5 + (0.5 if r % 2 else 0)) * cs
+            y = r * cs * 0.866
+            pts[(r, c)] = (x + rng.uniform(-jit, jit), y + rng.uniform(-jit, jit))
+    for r in range(rows):
+        for c in range(n + 1):
+            if r % 2 == 0:
+                tris = [((r, c), (r, c + 1), (r + 1, c)), ((r, c + 1), (r + 1, c + 1), (r + 1, c))]
+            else:
+                tris = [((r, c), (r, c + 1), (r + 1, c + 1)), ((r, c), (r + 1, c + 1), (r + 1, c))]
+            for t in tris:
+                q = [pts[k_] for k_ in t if k_ in pts]
+                if len(q) < 3:
+                    continue
+                mx = sum(p[0] for p in q) / 3 / W
+                my = sum(p[1] for p in q) / 3 / H
+                d = abs((my - band_c) * math.cos(ang) - (mx - 0.5) * math.sin(ang))
+                pg = max(0.0, 0.85 - d * 3.2)
+                if rng.random() < pg:
+                    col = rng.choice(gold)
+                else:
+                    col = rng.choice(dark)
+                doc.add("Mosaic", Shape(polygon(q), fill=col, stroke=col, width=cs * 0.01))
+    return doc, _info("gold_mosaic", gold[:3], dark[0], "large_digital", extra={"themed": False, "noun": " Background"})
+
+
+STYLES.update({"photo_booth": "Photo booth props (mustache, glasses, lips, bubbles)",
+               "disco_ball": "Disco ball with light rays", "gold_mosaic": "Black and gold triangle mosaic background"})
+SUBJECTS.update({
+    "photo_booth": ("Set Of Photo Booth Props: Mustache, Glasses, Lips, Hats And Speech Bubbles",
+                    ["photo booth", "props", "party", "mustache", "glasses", "lips", "speech bubble", "birthday", "wedding", "selfie"]),
+    "disco_ball": ("Disco Ball With Light Rays And Sparkles", ["disco ball", "disco", "party", "retro", "70s", "dance", "night club",
+                                                               "mirror ball", "music", "celebration"]),
+    "gold_mosaic": ("Black And Gold Triangle Mosaic", ["mosaic", "gold", "black", "luxury", "triangles", "geometric", "low poly",
+                                                       "elegant", "premium", "abstract"]),
+})
+GENERATORS.update({"photo_booth": photo_booth, "disco_ball": disco_ball, "gold_mosaic": gold_mosaic})
