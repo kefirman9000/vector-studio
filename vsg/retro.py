@@ -201,3 +201,7 @@ GENERATORS.update(_h2.GENERATORS)
 from . import hearts2 as _hr2   # noqa: E402  heart art: mosaic, stripes, world map, paper cut, confetti, wreath, one line, balloons
 STYLES.update(_hr2.STYLES)
 GENERATORS.update(_hr2.GENERATORS)
+
+from . import valentine2 as _v2  # noqa: E402  conversation candy hearts, groovy Valentine poster
+STYLES.update(_v2.STYLES)
+GENERATORS.update(_v2.GENERATORS)
