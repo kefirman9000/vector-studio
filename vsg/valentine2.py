@@ -148,7 +148,7 @@ def groovy_valentine(rng, W, H, pal=None):
             if col == yellow:
                 sh.stroke, sh.width = ink, H * 0.006
             doc.add("Text", sh)
-    return doc, _info("groovy_valentine", f"Groovy Retro Valentine Poster", ["smiling heart", "daisies", "checkerboard"],
+    return doc, _info("groovy_valentine", "Groovy Retro Valentine Poster", ["smiling heart", "daisies", "checkerboard"],
                       ["valentines day", "groovy", "retro", "70s", "hippie", "love", "heart", "smiley", "daisy", "checkerboard",
                        "trendy", "poster", word.lower()], [pink, red, yellow], bg) | {"noun": "", "short_subject": f"Groovy {word} Valentine Poster"}
 
