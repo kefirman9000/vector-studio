@@ -23,6 +23,8 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 ## New in 1.135.0
 
+- The app shows a small Vector Studio picture the moment you open it, while it gets ready, so you can see it is starting.
+- Switching between light and dark no longer makes the window flash.
 - Faster: the app opens sooner (the Logins page is built the first time you open it, the keychain warms up in the background, and Upload no longer scans twice when it opens). Pop figure and people styles draw 3–6× faster (a pop crowd went from about 18 s to 4 s).
 - The mouse wheel and touchpad now scroll any panel the pointer is over (Batch, Customize, the genre list), not just the scrollbar, and scroll smoothly. The wheel no longer changes a dropdown's value by accident.
 - Pop figures: arms hanging down no longer have lines cutting across the shoulders (the chest looked like an A-shaped dress); the inner lines on arms run the length of the arm, lines meet cleanly at elbows (no little cross or L stubs), and short loose stubs are gone.

@@ -3292,8 +3292,22 @@ class App(SimpleMode, tk.Tk):
 
 if __name__ == "__main__":
     import multiprocessing
+    # the splash picture is already up by now; the drawing processes this app starts re-run its exe, and must not
+    # each show it again
+    os.environ["PYINSTALLER_SUPPRESS_SPLASH_SCREEN"] = "1"
     multiprocessing.freeze_support()          # the packaged app starts its background drawing processes through itself
-    App().mainloop()
+    app_ = App()
+
+    def _close_splash():
+        """The packaged app shows a splash picture the moment it is opened, while it unpacks itself (it is one big
+        file); close it as soon as the window is up. Running from source there is no splash, and nothing to do."""
+        try:
+            import pyi_splash
+            pyi_splash.close()
+        except Exception:
+            pass
+    app_.after(50, _close_splash)
+    app_.mainloop()
     try:
         from vsg import prefetch
         prefetch.shutdown()
