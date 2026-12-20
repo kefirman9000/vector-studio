@@ -15,6 +15,11 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.138.0
+
+- Isometric: a set (or a stacked pile) of gift boxes with ribbons and bows, a Christmas tree with presents on a snowy platform, and a birthday cake with candles, presents and balloons.
+- Street houses: the townhouse row has more variety (window styles, shutters, flower boxes, shops with awnings, lamps and trees), and there is a new suburban street look with family houses, lawns and a picket fence.
+
 ## New in 1.137.0
 
 - Trending element sets: boarding pass ticket templates, birthday number candles 0 to 9, a street of colorful townhouses (shops with awnings, shutters, flower boxes, lamps and trees) or a suburban street of family houses with lawns and a picket fence, a pile of wrapped gift boxes, and web buttons (Click here, Buy now...) with a hand cursor.

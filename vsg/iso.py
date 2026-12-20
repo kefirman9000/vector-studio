@@ -1740,3 +1740,7 @@ GENERATORS.update(_i4.GENERATORS)
 from . import iso5 as _i5      # noqa: E402  glossy tech devices set, bright city district
 STYLES.update(_i5.STYLES)
 GENERATORS.update(_i5.GENERATORS)
+
+from . import iso6 as _i6      # noqa: E402  gift boxes, Christmas tree with presents, birthday cake
+STYLES.update(_i6.STYLES)
+GENERATORS.update(_i6.GENERATORS)
