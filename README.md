@@ -15,6 +15,12 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.135.0
+
+- Faster: the app opens sooner (the Logins page is built the first time you open it, the keychain warms up in the background, and Upload no longer scans twice when it opens). Pop figure and people styles draw 3–6× faster (a pop crowd went from about 18 s to 4 s).
+- The mouse wheel and touchpad now scroll any panel the pointer is over (Batch, Customize, the genre list), not just the scrollbar, and scroll smoothly. The wheel no longer changes a dropdown's value by accident.
+- Pop figures: the inner lines on arms run the full length, lines meet cleanly at elbows (no little cross or L stubs), and short loose stubs are gone.
+
 ## New in 1.134.0
 
 - **Three more Character styles:** *pose sheets* (one character in six poses, with faces), *team portraits* (two rows of different people standing together) and *conversations* (two or three people with speech bubbles holding an icon, typing dots or text lines).

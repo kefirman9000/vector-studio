@@ -106,8 +106,7 @@ class StyleFinder(tk.Toplevel):
         self.grid_f = ttk.Frame(self.cv)
         self.cv.create_window((0, 0), window=self.grid_f, anchor="nw")
         self.grid_f.bind("<Configure>", lambda ev: self.cv.configure(scrollregion=self.cv.bbox("all")))
-        self.cv.bind("<Enter>", lambda ev: self.cv.bind_all("<MouseWheel>", self._wheel))
-        self.cv.bind("<Leave>", lambda ev: self.cv.unbind_all("<MouseWheel>"))
+        self.cv.configure(yscrollincrement=1)      # the app's one wheel handler (install_wheel) scrolls this list
 
         self.qv.trace_add("write", lambda *a: self._refresh_soon())
         self.bind("<Escape>", lambda ev: self.destroy())
@@ -116,9 +115,6 @@ class StyleFinder(tk.Toplevel):
         self._refresh()
         e.focus_set()
         self.after(60, self._poll)
-
-    def _wheel(self, ev):
-        self.cv.yview_scroll(int(-ev.delta / 120), "units")
 
     def _refresh_soon(self):
         if self._after:

@@ -926,6 +926,10 @@ def _offset(rings, delta):
     import pyclipper as pc
     SC = 1000.0
     o = pc.PyclipperOffset()
+    # how closely round joins follow a true circle: 0.05 px is invisible. The default (0.25 of a scaled unit, so
+    # a thousandth of a pixel here) put thousands of points on every rounded corner, which made every later
+    # step on the outline slow (pop crowds took 20 s) and the saved files heavy
+    o.ArcTolerance = 0.05 * SC
     o.AddPaths([[(int(x * SC), int(y * SC)) for x, y in r] for r in rings], pc.JT_ROUND, pc.ET_CLOSEDPOLYGON)
     try:
         res = o.Execute(delta * SC)

@@ -83,6 +83,7 @@ class Pages(ttk.Frame):
     def __init__(self, master, on_show=None, **kw):
         super().__init__(master, **kw)
         self.pages, self.titles, self.current, self.on_show = [], {}, None, on_show
+        self.first_show = {}         # page -> builds its contents the first time it is shown (keeps start-up quick)
 
     def add(self, w, text=""):
         self.pages.append(w)
@@ -103,6 +104,9 @@ class Pages(ttk.Frame):
         w = self.page_of(w)
         if w is None or w is self.current:
             return
+        build = self.first_show.pop(str(w), None)
+        if build:
+            build()
         if self.current is not None:
             self.current.pack_forget()
         w.pack(fill="both", expand=True)
@@ -132,21 +136,63 @@ class ScrollFrame(ttk.Frame):
         self.body.bind("<Configure>", lambda e: self.cv.configure(scrollregion=self.cv.bbox("all")))
         self._win = self.cv.create_window((0, 0), window=self.body, anchor="nw")
         self.cv.bind("<Configure>", lambda e: self.cv.itemconfigure(self._win, width=e.width))
-        self.cv.configure(yscrollcommand=self.sb.set)
+        self.cv.configure(yscrollcommand=self.sb.set, yscrollincrement=1)
         self.cv.pack(side="left", fill="both", expand=True)
         self.sb.pack(side="right", fill="y")
-        for w in (self.cv, self.body):
-            w.bind("<Enter>", lambda e: self._wheel(True))
-            w.bind("<Leave>", lambda e: self._wheel(False))
+        # the mouse wheel is handled once for the whole window (install_wheel), wherever the pointer is inside
 
-    def _wheel(self, on):
-        if on:
-            self.cv.bind_all("<MouseWheel>", lambda e: self.cv.yview_scroll(int(-e.delta / 120), "units"))
-            self.cv.bind_all("<Button-4>", lambda e: self.cv.yview_scroll(-3, "units"))
-            self.cv.bind_all("<Button-5>", lambda e: self.cv.yview_scroll(3, "units"))
-        else:
-            for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-                self.cv.unbind_all(ev)
+
+WHEEL_PX = 64          # how far one wheel notch scrolls, in pixels (touchpads send smaller steps, added up smoothly)
+
+
+def install_wheel(root):
+    """One mouse-wheel handler for the whole app: it scrolls the scrollable area under the pointer, even over the
+    labels, buttons and dropdowns inside it (before, a panel only scrolled with the pointer on its bare background
+    or scrollbar). Small touchpad steps add up instead of being rounded away. Lists and text boxes keep their own
+    scrolling. Dropdowns and spin boxes no longer change their value when the wheel passes over them."""
+    acc = {}
+
+    def target(w):
+        if w is None:
+            return None
+        if w.winfo_class() in ("Treeview", "Text", "Listbox"):
+            return None                                   # these scroll themselves
+        c = w
+        while c is not None:
+            if isinstance(c, tk.Canvas) and c.cget("yscrollcommand"):
+                top, bot = c.yview()
+                if bot - top < 0.999:                     # only when there is something to scroll
+                    return c
+            c = c.master
+        return None
+
+    def wheel(e, delta=None):
+        try:
+            under = root.winfo_containing(e.x_root, e.y_root)
+        except (KeyError, tk.TclError):                   # pointer over a menu or a closing window
+            under = None
+        try:
+            c = target(under if under is not None else (e.widget if isinstance(e.widget, tk.Misc) else None))
+        except (KeyError, tk.TclError):
+            return
+        if c is None:
+            return
+        if str(c.cget("yscrollincrement")) != "1":
+            c.configure(yscrollincrement=1)
+        d = e.delta if delta is None else delta
+        acc[c] = acc.get(c, 0.0) - d / 120.0 * WHEEL_PX
+        n = int(acc[c])
+        if n:
+            acc[c] -= n
+            c.yview_scroll(n, "units")
+        return "break"
+
+    root.bind_all("<MouseWheel>", wheel)
+    root.bind_all("<Button-4>", lambda e: wheel(e, 120))     # Linux
+    root.bind_all("<Button-5>", lambda e: wheel(e, -120))
+    for cls in ("TCombobox", "TSpinbox"):
+        for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            root.unbind_class(cls, ev)
 
 
 class Slider(ttk.Frame):
@@ -172,6 +218,9 @@ class Slider(ttk.Frame):
 
 class App(SimpleMode, tk.Tk):
     def __init__(self):
+        # start the system keychain (for saved upload passwords) in the background right away: it can take a
+        # second, and by the time the Upload page wants the logins it is usually ready
+        threading.Thread(target=uploader._keyring, daemon=True, name="keychain-warmup").start()
         super().__init__()
         self.title(APP_TITLE)
         self.geometry("1440x920")
@@ -285,6 +334,7 @@ class App(SimpleMode, tk.Tk):
             lagwatch.start(self)                    # notes what the window was busy with whenever it freezes
         except Exception:
             pass
+        install_wheel(self)                         # one mouse-wheel handler: scrolls whatever is under the pointer
         self.after(1000, self._poll_pairing)
 
     def _link_make(self, n, cats, progress, should_stop):
@@ -1511,6 +1561,7 @@ class App(SimpleMode, tk.Tk):
 
     def _go_logins(self, site=None):
         """Show the Logins page (from the Upload panel), opened at that site's form."""
+        self._ensure_logins()
         self.nb.select(self.tab_logins)
         lf = getattr(self, "_login_frames", {}).get(site)
         if lf is None:
@@ -1540,9 +1591,24 @@ class App(SimpleMode, tk.Tk):
             subprocess.Popen(["xdg-open", path])
 
     def _build_logins(self, nb):
+        """The Logins page itself; its contents are built the first time it is opened, because reading saved
+        passwords means starting up the system keychain, which can take a second."""
         sf = ScrollFrame(nb)
         nb.add(sf, text="Logins")
         self.tab_logins = sf
+        self._login_frames = {}
+        self.login_rows = {}
+        if isinstance(nb, Pages):
+            nb.first_show[str(sf)] = lambda: self._build_logins_body(sf)
+        else:
+            self._build_logins_body(sf)
+
+    def _ensure_logins(self):
+        build = self.pages.first_show.pop(str(self.tab_logins), None) if isinstance(self.pages, Pages) else None
+        if build:
+            build()
+
+    def _build_logins_body(self, sf):
         f = ttk.Frame(sf.body, padding=8)
         f.pack(fill="both", expand=True)
         ttk.Label(f, text=("Logins saved in IPTC Tagger or StockUp are used automatically (read only). Passwords go in "

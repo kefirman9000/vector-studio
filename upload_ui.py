@@ -41,7 +41,8 @@ class UploadPanel(ttk.Frame):
         self.dt_auto = tk.BooleanVar(value=app.ui.get("upload_dt_auto", True))
         self.only_new = tk.BooleanVar(value=app.ui.get("upload_only_new", True))
         self._build()
-        self.refresh()
+        # no scan of the output folder here: the app refreshes this panel each time the Upload page is shown, so
+        # start-up doesn't read every batch's metadata (that can be thousands of records) for a page not yet open
 
     # ------------------------------------------------------------------ layout
     def _build(self):

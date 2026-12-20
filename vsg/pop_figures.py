@@ -640,6 +640,7 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
     outer = [r for r in sil if P._signed_area(r) > 0]
     holes = [r for r in sil if P._signed_area(r) <= 0 and abs(P._signed_area(r)) > 120 * u * u]
     sil = [_chaikin(r, 2) for r in outer + holes]
+    fig_start = len(_layer_shapes(doc, "Figures"))      # this figure's own shapes start here (for _tidy_lines)
     fill = None if line_only else col
     if fill and LOOK.get("riso"):                   # the colour printed a little out of register with the line
         a_ = rng.uniform(0, math.tau)
@@ -721,9 +722,20 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
         pieces_ = [ln for ln in _open_clip([path], P._offset(sil, -0.3 * u) or []) if len(ln) >= 2]
         if not pieces_:
             return
-        first = min(pieces_, key=lambda ln: min(math.hypot(q[0] - a1_[0], q[1] - a1_[1]) for q in (ln[0], ln[-1])))
-        if math.hypot(first[-1][0] - a1_[0], first[-1][1] - a1_[1]) < math.hypot(first[0][0] - a1_[0], first[0][1] - a1_[1]):
-            first = first[::-1]
+        # the pieces in order down the arm, each running from the shoulder end
+        def along(q):
+            return math.hypot(q[0] - a1_[0], q[1] - a1_[1])
+        pieces_ = [ln if along(ln[0]) <= along(ln[-1]) else ln[::-1] for ln in pieces_]
+        pieces_.sort(key=lambda ln: along(ln[0]))
+        first = list(pieces_[0])
+        # arm and body often part by a hairline just above the real gap: too thin to see under the outline, but
+        # it split the line, and the line then stopped partway down with the arm still merged into the body.
+        # Join across any break the outline covers (under 1.6 outline widths); stop only at a gap you can see.
+        for nxt in pieces_[1:]:
+            if math.hypot(nxt[0][0] - first[-1][0], nxt[0][1] - first[-1][1]) < 2.6 * u * 1.6:
+                first += list(nxt)
+            else:
+                break
         if sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(first, first[1:])) > 5.0 * u:
             line = _snap_ends(first, sil, 3.2 * ar_)
             # the bottom runs on through the tip of the gap and into the hip's edge below it, so the two lines
@@ -774,6 +786,7 @@ def _fig(doc, k, rng, x, gy, pose, d, col=None, reach=None, scale=1.0, rot=0.0, 
     # over the arm (never a line round the shoulder instead)
     arms_all = P._clip(parts["arm_b"] + parts["arm_f"], [], "or")
     edges(parts["head"], arms_all, (hd[0], hd[1] + hr * 3), 0.1 * u, deep=False)
+    _tidy_lines(doc, fig_start, sil, hd, hr, u)
     _extras(doc, k, rng, J, hd, hr, u, fs, px_, py_, fill)
     J["_anchors"] = dict(head_top=(hd[0], hd[1] - hr), ground=(x, gy))
     J["_energy"] = ENERGY.get(pose, 0.7) if isinstance(pose, str) else 0.8
@@ -868,6 +881,138 @@ def _confetti(doc, k, rng, c, u, pad_sil):
             doc.add("Marks", Shape(polygon([(c[0] + a[0] * u, c[1] + a[1] * u), (c[0] + b[0] * u, c[1] + b[1] * u)], closed=False),
                                    stroke=col, width=1.2 * u, cap="round"))
     return True
+
+
+def _layer_shapes(doc, name):
+    for n, shapes in doc.layers:
+        if n == name:
+            return shapes
+    doc.layer(name)
+    return _layer_shapes(doc, name)
+
+
+def _tidy_lines(doc, start, sil, hd, hr, u):
+    """A last pass over one figure's inner lines:
+      - a line that runs a little past another one it meets is trimmed back to the crossing, so an elbow reads as
+        a clean corner instead of a cross or an L with a stub; one that stops just short of another is carried on
+        to meet it; a loose end poking a little way past the outline into the body is trimmed back to the outline;
+      - a short stub that touches nothing (neither the outline, another line nor the head's rim) is dropped."""
+    from .core import subpaths
+    shapes = _layer_shapes(doc, "Figures")
+    idx, lines = [], []
+    for i in range(start, len(shapes)):
+        sh = shapes[i]
+        # only open strokes: one subpath, never closed (the figure's own outline is closed and stays as it is)
+        if sh.fill is None and sh.stroke and not any(c[0] == "Z" for c in sh.path.cmds) and \
+                sum(1 for c in sh.path.cmds if c[0] == "M") == 1:
+            pts = []
+            for r in subpaths(sh.path, 8):
+                pts += r
+            if len(pts) >= 2:
+                idx.append(i)
+                lines.append(pts)
+    if not lines:
+        return
+
+    def segs_of(rings, closed=True):
+        for r in rings:
+            pairs = zip(r, r[1:] + r[:1]) if closed else zip(r, r[1:])
+            for a, b in pairs:
+                yield a, b
+
+    def seg_d(p, a, b):
+        vx, vy = b[0] - a[0], b[1] - a[1]
+        L2 = vx * vx + vy * vy or 1e-12
+        t = max(0.0, min(1.0, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / L2))
+        return math.hypot(p[0] - a[0] - t * vx, p[1] - a[1] - t * vy)
+
+    def cross(p, q, a, b, slack=0.0):
+        """Where segment p->q crosses a->b (a->b counted as `slack` longer at each end): (t along p->q, point)."""
+        rx, ry, sx, sy = q[0] - p[0], q[1] - p[1], b[0] - a[0], b[1] - a[1]
+        den = rx * sy - ry * sx
+        if abs(den) < 1e-12:
+            return None
+        t = ((a[0] - p[0]) * sy - (a[1] - p[1]) * sx) / den
+        w = ((a[0] - p[0]) * ry - (a[1] - p[1]) * rx) / den
+        e = slack / (math.hypot(sx, sy) or 1e-9)
+        if -e <= w <= 1 + e:
+            return t, (p[0] + rx * t, p[1] + ry * t)
+        return None
+
+    def end_segs(o):
+        """A line's two end segments, for letting a line that stops just short still count as reached."""
+        return [(o[0], o[1]), (o[-2], o[-1])] if len(o) >= 2 else []
+
+    touch = 1.3 * u                                     # within the stroke: counts as meeting
+    over = 0.6 * hr                                     # trim an overshoot up to this long
+    gap = 0.32 * hr                                     # a line stopping this short of another still meets it
+    out = [list(l) for l in lines]
+    for li in range(len(out)):
+        for end in (0, -1):
+            ln = out[li]
+            if len(ln) < 2:
+                continue
+            E = ln[end]
+            N = ln[1] if end == 0 else ln[-2]
+            others = [o for oi, o in enumerate(out) if oi != li and len(o) >= 2]
+            # 1. overshoot: the last stretch crosses another line just before the end
+            best = None
+            for o in others:
+                for a, b in segs_of([o], closed=False):
+                    on_end = (a, b) in end_segs(o)
+                    c = cross(N, E, a, b, slack=gap if on_end else 0.0)
+                    if c and 0.0 < c[0] < 1.0 and math.hypot(E[0] - c[1][0], E[1] - c[1][1]) < over:
+                        if best is None or c[0] < best[0]:
+                            best = c
+            if best is None:
+                # an end poking a short way past the figure's own outline into the body, touching no other line:
+                # trim it back to the outline (the stub left where an arm's edge runs on into the body)
+                loose = min((seg_d(E, a, b) for o in others for a, b in segs_of([o], closed=False)), default=1e9) > touch
+                if loose:
+                    for a, b in segs_of(sil):
+                        c = cross(N, E, a, b)
+                        if c and 0.0 < c[0] < 1.0 and math.hypot(E[0] - c[1][0], E[1] - c[1][1]) < over:
+                            if best is None or c[0] < best[0]:
+                                best = c
+            if best:
+                ln[end] = best[1]
+                continue
+            # 2. an end that stops just short of another line: carry it on to meet it (a short reach only, so
+            #    arm lines never get pulled up into the neck)
+            near_out = min((seg_d(E, a, b) for a, b in segs_of(sil)), default=1e9)
+            near_line = min((seg_d(E, a, b) for o in others for a, b in segs_of([o], closed=False)), default=1e9)
+            if near_out <= touch or near_line <= touch:
+                continue
+            L_ = math.hypot(E[0] - N[0], E[1] - N[1]) or 1.0
+            far = (E[0] + (E[0] - N[0]) / L_ * gap, E[1] + (E[1] - N[1]) / L_ * gap)
+            hit = None
+            for o in others:
+                for a, b in segs_of([o], closed=False):
+                    c = cross(E, far, a, b)
+                    if c and 0.0 < c[0] <= 1.0 and (hit is None or c[0] < hit[0]):
+                        hit = c
+            if hit:
+                if end == 0:
+                    ln.insert(0, hit[1])
+                else:
+                    ln.append(hit[1])
+    for li, i in zip(range(len(out)), idx):
+        sh = shapes[i]
+        ln = out[li]
+        length = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(ln, ln[1:]))
+        ends_ok = 0
+        for E in (ln[0], ln[-1]):
+            others = [o for oi, o in enumerate(out) if oi != li]
+            if min((seg_d(E, a, b) for a, b in segs_of(sil)), default=1e9) <= touch or \
+               min((seg_d(E, a, b) for o in others for a, b in segs_of([o], closed=False)), default=1e9) <= touch or \
+               abs(math.hypot(E[0] - hd[0], E[1] - hd[1]) - hr) <= touch:
+                ends_ok += 1
+        if ends_ok == 0 and length < 0.6 * hr:          # a stub floating free: drop it
+            shapes[i] = None
+            continue
+        if ln != lines[li]:
+            shapes[i] = Shape(polygon(ln, closed=False), stroke=sh.stroke, width=sh.width, cap=sh.cap or "round", join="round")
+    shapes[start:] = [sh for sh in shapes[start:] if sh is not None]
 
 
 def _snap_ends(line, rings, maxd):
