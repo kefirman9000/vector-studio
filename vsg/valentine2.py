@@ -35,20 +35,14 @@ def _candy(doc, rng, cx, cy, s, col, ink, word, ang):
         if hi:
             doc.add("Hearts", Shape(_P._rings_path(hi), fill=mix(col, "#FFFFFF", 0.5)))
     lines = word.split(" ", 1) if " " in word else [word]   # two words go on two lines, so they print big enough
-    cap = s * (0.26 if len(lines) == 1 else 0.21)
-    # centre the words on the heart's middle of mass (its centroid), not on the drawing origin, which sits up near
-    # the dip between the lobes
-    flat = _heart(cx, cy, s)
-    a2 = gx = gy = 0.0
-    for (x1, y1), (x2, y2) in zip(flat, flat[1:] + flat[:1]):
-        k = x1 * y2 - x2 * y1
-        a2 += k
-        gx += (x1 + x2) * k
-        gy += (y1 + y2) * k
-    mx, my = gx / (3 * a2), gy / (3 * a2) - s * 0.04
+    cap = s * (0.25 if len(lines) == 1 else 0.18)
+    # The heart runs from 0.70 s above its origin (the tops of the lobes) to 1.0 s below (the tip), with the dip
+    # between the lobes 0.35 s above. One line sits centred 0.08 s below the origin, two lines 0.15 s: clear of the dip, and still
+    # where the heart is wide (about 1.6 s across).
+    mx, my = cx, cy + s * (0.08 if len(lines) == 1 else 0.15)
     for li, ln in enumerate(lines):
         ty = my + (li - (len(lines) - 1) / 2) * cap * 1.3
-        shapes, w, _, _ = _F.text("montserrat_bold", ln, mx, ty, cap, s * 0.95, ink, keep_case=True)
+        shapes, w, _, _ = _F.text("montserrat_bold", ln, mx, ty, cap, s * (1.15 if li == 0 or len(lines) == 1 else 1.0), ink, keep_case=True)
         for sh in shapes:
             sh.path = sh.path.rotate(ang, cx, cy)
             doc.add("Words", sh)
