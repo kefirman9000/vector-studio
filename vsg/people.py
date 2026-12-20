@@ -241,6 +241,31 @@ HAIRS = ["#1E1A1C", "#2E2421", "#4A3022", "#6E4630", "#A0632F", "#C9A26B", "#E3C
 GREY_HAIRS = ["#D9D9DE", "#C4C5CC", "#A9AAB2", "#E8E6E1"]
 
 
+def hair_contrast(skin, hair, need=0.14):
+    """Keep hair clearly a different shade from the skin. Without it a faceless head with dark hair on dark skin (or
+    blonde or grey hair on light skin) reads as one blob, like the back of someone's head, while the neckline still
+    shows. Only the hair changes, never the skin: dark hair goes darker (to near black, never grey), light hair
+    goes a deeper shade of itself, or lighter if that fails."""
+    ls, lh = luminance(skin), luminance(hair)
+    if abs(ls - lh) >= need:
+        return hair
+    if lh < 0.3:                                       # dark hair: deepen it, as far as near black
+        for t in (0.25, 0.45, 0.65, 0.85):
+            darker = mix(hair, "#000000", t)
+            if ls - luminance(darker) >= need:
+                return darker
+        return mix(hair, "#000000", 0.85)
+    for t in (0.2, 0.35, 0.5):                         # light hair (blonde, grey) on light skin: a deeper shade first
+        darker = mix(hair, "#000000", t)
+        if ls - luminance(darker) >= need:
+            return darker
+    for t in (0.3, 0.55):
+        lighter = mix(hair, "#FFFFFF", t)
+        if luminance(lighter) - ls >= need:
+            return lighter
+    return mix(hair, "#000000", 0.5)
+
+
 def make_elder(rng, lk):
     """Turn a look into an older person: grey or white hair in a short, neat style."""
     lk["hair"] = rng.choice(GREY_HAIRS)
@@ -528,6 +553,7 @@ def person(doc, x, ground, h, pose="stand", look=None, d=1, layer="People", hold
     lw, ink = st["lw"] * u * L.get("lw_scale", 1.0), L.get("ink", st["ink"])
     olw = lw * 1.25                                   # silhouettes get a slightly heavier line than inner details
     skin, hair, hs = L["skin"], L["hair"], L["hair_style"]
+    hair = hair_contrast(skin, hair)
     if (L.get("top") == "dress" or L.get("bottom") == "skirt") and not ex.get("sit") and not ex.get("kneel"):
         # a high knee or a leap in a skirt looks wrong however the cloth is drawn: like the illustration packs do,
         # people in big moves wear trousers or shorts instead (a dress becomes a top with matching trousers)

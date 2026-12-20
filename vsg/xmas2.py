@@ -15,7 +15,12 @@ def _info(style, subject, motifs, tags, colors, bg, title, short, desc, kind="ba
     return _xinfo(style, subject, motifs, tags, colors, bg, key, title, short, desc, kind=kind)
 
 MID = [("#C8102E", "#1F6B3A", "#F2E8D5", "#D4A84B", "#0F3D24"), ("#B23A48", "#2F6F73", "#F6EFE3", "#E0B157", "#1D3B53"),
-       ("#D1495B", "#00798C", "#F4EBDC", "#EDAE49", "#30638E")]
+       ("#D1495B", "#00798C", "#F4EBDC", "#EDAE49", "#30638E"),
+    ("#A4161A", "#2D6A4F", "#F8F1E5", "#C9A227", "#081C15"),
+    ("#C1121F", "#386641", "#FDF0D5", "#E9B949", "#14213D"),
+    ("#9D0208", "#40916C", "#F5EBE0", "#D4A373", "#1B4332"),
+    ("#BC4749", "#6A994E", "#F2E8CF", "#E5B25D", "#283618")
+]
 
 
 # ---------------------------------------------------------------- mid-century geometric quilt (seamless)

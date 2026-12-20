@@ -8,7 +8,12 @@ from .core import Doc, Shape, Path, rect, rounded_rect, polygon, circle, ellipse
 WORDS_ANN = ["ANNOUNCEMENT", "BIG NEWS", "ATTENTION", "COMING SOON", "SALE", "NEW", "WE ARE HIRING", "DID YOU KNOW?", "JOIN US", "HELLO!"]
 WORDS_COMIC = ["WOW!", "BOOM!", "OMG!", "POW!", "ZAP!", "YES!", "COOL!", "BANG!", "OOPS!", "HI!"]
 PALS = [["#FF4E50", "#FC913A", "#F9D423", "#1FDDFF", "#4568DC"], ["#E63946", "#F1FAEE", "#A8DADC", "#457B9D", "#1D3557"],
-        ["#FF006E", "#FB5607", "#FFBE0B", "#3A86FF", "#8338EC"], ["#2EC4B6", "#FF9F1C", "#E71D36", "#011627", "#FDFFFC"]]
+        ["#FF006E", "#FB5607", "#FFBE0B", "#3A86FF", "#8338EC"], ["#2EC4B6", "#FF9F1C", "#E71D36", "#011627", "#FDFFFC"],
+    ["#F72585", "#7209B7", "#4CC9F0", "#FFD60A", "#3A0CA3"],
+    ["#FF5400", "#FF8500", "#FFBD00", "#00B4D8", "#0077B6"],
+    ["#06D6A0", "#118AB2", "#EF476F", "#FFD166", "#073B4C"],
+    ["#D00000", "#FFBA08", "#3F88C5", "#032B43", "#F8F9FA"]
+]
 
 
 def _rot(pts, x, y, a):

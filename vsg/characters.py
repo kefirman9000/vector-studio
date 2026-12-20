@@ -13,14 +13,13 @@ built on the people engine (people.py) and the scene kit (people_scenes.py). Gen
   pose_sheet  - one character in six poses (a character design sheet buyers can animate or reuse)
   team_group  - a diverse group portrait: two rows of people standing together
   conversation - two or three people talking, with big speech bubbles holding icons, dots or text lines
-  shape_people - geometric people: round heads, bodies made of one bold shape, thick rounded limbs
 """
 import math
 
 from . import people as P
 from . import people_scenes as PS
 from . import clipshape
-from .core import Doc, Shape, circle, rect, rounded_rect, mix, polygon, smooth_open, star, luminance
+from .core import Doc, Shape, circle, rect, rounded_rect, mix, polygon, smooth_open, star
 
 STYLES = {
     "vivid_set": "Set of six lively flat characters",
@@ -36,15 +35,25 @@ STYLES = {
     "pose_sheet": "One character in six poses",
     "team_group": "Diverse team group portrait",
     "conversation": "People talking with speech bubbles",
-    "shape_people": "Geometric shape people",
 }
 
 VIVID = [["#F2545B", "#22B5C8", "#F9A826", "#2FBF71", "#5B3758"],
          ["#FF5A5F", "#1FB6C9", "#FFB400", "#7B61FF", "#3B2A4A"],
-         ["#EF476F", "#118AB2", "#FFD166", "#06D6A0", "#46324F"]]
+         ["#EF476F", "#118AB2", "#FFD166", "#06D6A0", "#46324F"],
+    ["#FF7F51", "#00A6A6", "#FFC145", "#B95CF4", "#2D1E2F"],
+    ["#F25F5C", "#247BA0", "#FFE066", "#70C1B3", "#1B1B3A"],
+    ["#FF595E", "#1982C4", "#FFCA3A", "#8AC926", "#3D2C3E"],
+    ["#E85D75", "#3BB5C9", "#F7B32B", "#6A4C93", "#2E2836"],
+    ["#FF6B35", "#2EC4B6", "#F9C80E", "#EA3788", "#26213B"]
+]
 VIVID_PANTS = ["#4A2C4F", "#3B2A4A", "#2F3A56", "#46324F"]
 TRIOS = [["#6A0DAD", "#F9E21B", "#8FA8E0"], ["#1F3C88", "#FF8A5B", "#9BD3E5"], ["#0B6E4F", "#F4D35E", "#F5A3B7"],
-         ["#5B2A86", "#FFB627", "#7FD1B9"]]
+         ["#5B2A86", "#FFB627", "#7FD1B9"],
+    ["#22577A", "#FFB703", "#B7E4C7"],
+    ["#7B2D26", "#F2CC8F", "#A8DADC"],
+    ["#3A0CA3", "#FF9F1C", "#CDB4DB"],
+    ["#264653", "#E76F51", "#E9C46A"]
+]
 TRIO_SKINS = ["#F4B89A", "#C98A63", "#8D5A3B", "#FFD7BF"]
 
 SUBJECTS = {
@@ -74,8 +83,6 @@ SUBJECTS = {
                    ["diverse people", "team", "group", "community", "diversity"]),
     "conversation": ("People Talking With Speech Bubbles Communication Concept",
                      ["conversation", "speech bubble", "communication", "chat", "talking"]),
-    "shape_people": ("Geometric Abstract People Made Of Simple Shapes",
-                     ["geometric people", "abstract characters", "simple shapes", "minimal", "modern"]),
 }
 
 
@@ -660,98 +667,6 @@ def conversation(rng, W, H, pal):
     return doc, _info("conversation", k.cols, k.bg)
 
 
-SHAPE_PALS = [["#FF6B6B", "#4ECDC4", "#FFD166", "#5D5FEF", "#2B2D42"], ["#F28482", "#84A59D", "#F6BD60", "#3D405B", "#F5CAC3"],
-              ["#EF476F", "#118AB2", "#FFD166", "#06D6A0", "#073B4C"], ["#E76F51", "#2A9D8F", "#E9C46A", "#264653", "#F4A261"]]
-# arm and leg angles in degrees from straight down: left arm, right arm, left leg, right leg
-SHAPE_POSES = {"stand": (8, 8, 4, 4), "wave": (10, 150, 4, 4), "cheer": (145, 145, 10, 10), "point": (12, 88, 4, 4),
-               "walk": (28, -28, -18, 18), "jump": (130, 135, 28, 32), "hips": (40, 40, 6, 6), "shrug": (60, 60, 4, 4)}
-
-
-def _shape_person(doc, x, gy, s, rng, cols, skin, face, layer="People"):
-    """A geometric person about s tall: legs, a body made of one shape, arms and a round head with a hair shape."""
-    def arc_points(cx, cy, r, a0, a1, n=24):            # plain points round a circle, from a0 to a1
-        return [(cx + math.cos(a0 + (a1 - a0) * i / n) * r, cy + math.sin(a0 + (a1 - a0) * i / n) * r) for i in range(n + 1)]
-    body_c = rng.choice(cols[:4])
-    leg_c = min(cols, key=luminance)                     # legs in the palette's darkest colour, never skin-like
-    la, ra, ll, rl = SHAPE_POSES[rng.choice(list(SHAPE_POSES))]
-    lw = s * 0.075
-    hip_y, sh_y = gy - s * 0.42, gy - s * 0.74
-    for ang, sx in ((ll, -1), (rl, 1)):
-        a = math.radians(ang) * sx
-        hx = x + sx * s * 0.06
-        doc.add(layer, Shape(polygon([(hx, hip_y), (hx + math.sin(a) * s * 0.4, hip_y + math.cos(a) * s * 0.4)], closed=False),
-                             stroke=leg_c, width=lw, cap="round"))
-    kind = rng.choice(["rect", "triangle", "circle", "pill", "semi", "trap"])
-    bw = s * 0.3
-    top, bot = sh_y, hip_y + s * 0.04
-    if kind == "rect":
-        path = rounded_rect(x - bw / 2, top, bw, bot - top, s * 0.05)
-    elif kind == "triangle":
-        path = polygon([(x, top - s * 0.02), (x + bw * 0.75, bot), (x - bw * 0.75, bot)])
-    elif kind == "circle":
-        path = circle(x, (top + bot) / 2, (bot - top) * 0.58)
-    elif kind == "pill":
-        path = rounded_rect(x - bw * 0.42, top, bw * 0.84, bot - top, bw * 0.42)
-    elif kind == "semi":
-        path = polygon(arc_points(x, bot, bw * 0.62, math.pi, math.tau))
-    else:
-        path = polygon([(x - bw * 0.35, top), (x + bw * 0.35, top), (x + bw * 0.6, bot), (x - bw * 0.6, bot)])
-    for ang, sx in ((la, -1), (ra, 1)):
-        a = math.radians(ang) * sx
-        shx = x + sx * bw * 0.36
-        y0 = sh_y + s * 0.04
-        doc.add(layer, Shape(polygon([(shx, y0), (shx + math.sin(a) * s * 0.25, y0 + math.cos(a) * s * 0.25)], closed=False),
-                             stroke=skin, width=lw * 0.85, cap="round"))
-    doc.add(layer, Shape(path, fill=body_c))
-    hr = s * 0.11
-    hy = sh_y - hr * 1.25
-    hair = rng.choice(["cap", "bun", "none", "long", "cap"])
-    hair_c = rng.choice(["#2B2D42", "#4A3022", "#1E1A1C", "#A0632F", cols[3] if len(cols) > 3 else "#2B2D42"])
-    if hair == "long":
-        doc.add(layer, Shape(rounded_rect(x - hr * 1.12, hy - hr * 1.0, hr * 2.24, hr * 2.4, hr), fill=hair_c))
-    doc.add(layer, Shape(circle(x, hy, hr), fill=skin))
-    if hair in ("cap", "bun", "long"):
-        doc.add(layer, Shape(polygon(arc_points(x, hy - hr * 0.05, hr * 1.06, math.pi, math.tau)), fill=hair_c))
-    if hair == "bun":
-        doc.add(layer, Shape(circle(x, hy - hr * 1.25, hr * 0.45), fill=hair_c))
-    if face:
-        for ex in (-0.36, 0.36):
-            doc.add(layer, Shape(circle(x + ex * hr, hy + hr * 0.15, hr * 0.11), fill="#2B2D42"))
-        doc.add(layer, Shape(smooth_open([(x - hr * 0.3, hy + hr * 0.45), (x, hy + hr * 0.62), (x + hr * 0.3, hy + hr * 0.45)]),
-                             stroke="#2B2D42", width=hr * 0.09, cap="round"))
-
-
-def shape_people(rng, W, H, pal):
-    """A row (or two) of geometric people on white or a soft tint, no outlines."""
-    from . import params
-    cols = list(rng.choice(SHAPE_PALS))
-    bg = rng.choice(["#FFFFFF", "#FFFFFF", mix(cols[2], "#FFFFFF", 0.85), "#F6F1EA"])
-    doc = Doc(W, H, bg)
-    for name in ("Background", "People", "Decor"):
-        doc.layer(name)
-    mode = getattr(params.get(), "people_faces", "auto") or "auto"
-    face = mode != "off" and (mode == "on" or rng.random() < 0.5)
-    skins = ["#F6D2B5", "#EBB892", "#D49A6A", "#B8784A", "#8C5A36", "#6B4226"]
-    rows = rng.choice([1, 2])
-    n = rng.choice([3, 4, 4]) if rows == 1 else rng.choice([4, 5])
-    gap = W * 0.86 / n
-    s_ = min(H * (0.62 if rows == 1 else 0.36), gap * 1.25)      # as big as fits without arms touching
-    tops = []
-    for r in range(rows):
-        if rows == 1:
-            gy = H * 0.5 + s_ * 0.52                   # the figure (feet to hair, about s tall) centred
-        else:
-            gy = H * (0.47 if r == 0 else 0.94)
-        tops.append(gy - s_ * 1.05)
-        for i in range(n):
-            x = W * 0.5 + (i - (n - 1) / 2) * gap
-            _shape_person(doc, x, gy, s_, rng, cols, rng.choice(skins), face)
-    for _ in range(rng.randint(4, 8)):                  # confetti dots in the space above the heads
-        x, y = rng.uniform(W * 0.05, W * 0.95), rng.uniform(H * 0.04, max(H * 0.06, tops[0] - H * 0.03))
-        doc.add("Decor", Shape(circle(x, y, H * 0.012), fill=rng.choice(cols[:4])))
-    return doc, _info("shape_people", cols, bg)
-
-
 GENERATORS = {"vivid_set": vivid_set, "trio": trio, "ink_bust": ink_bust, "big_prop": big_prop, "avatars": avatars,
               "empty_state": empty_state, "people_pattern": people_pattern, "onboarding": onboarding, "doodle_kit": doodle_kit, "office_set": office_set,
-              "pose_sheet": pose_sheet, "team_group": team_group, "conversation": conversation, "shape_people": shape_people}
+              "pose_sheet": pose_sheet, "team_group": team_group, "conversation": conversation}

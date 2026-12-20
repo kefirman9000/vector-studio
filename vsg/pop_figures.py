@@ -56,7 +56,12 @@ LOOKS = {"classic": {}, "light": dict(face=True, head=True, marks="confetti"), "
 SOFT_PALETTES = [["#F2A65A", "#7FB7BE", "#D3A5C9", "#B5C99A", "#F6D58E", "#6C8EAD"],
                  ["#E07A5F", "#81B29A", "#F2CC8F", "#3D5A80", "#EAB6C4"],
                  ["#FF8C61", "#5DA9A6", "#FAD35C", "#9B8AC4", "#F4A6A6"],
-                 ["#E9806E", "#A3C4BC", "#F7C873", "#5B7DB1", "#C98BB9"]]
+                 ["#E9806E", "#A3C4BC", "#F7C873", "#5B7DB1", "#C98BB9"],
+    ["#E9A6A6", "#9CC5A1", "#F3D9A4", "#8FA7D6", "#C9A7D9"],
+    ["#F4B183", "#7DB9B6", "#F6E3A1", "#B08FC7", "#F29CA3"],
+    ["#D8A48F", "#A3C4BC", "#E6C79C", "#6E8BB2", "#E8A0BF"],
+    ["#F0997D", "#8DB596", "#F7D488", "#7E9CC6", "#D7B9E8"]
+]
 SOFT_INK = "#24264A"
 
 

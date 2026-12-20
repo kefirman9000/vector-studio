@@ -178,7 +178,11 @@ def _cactus(doc, x, foot, h, ink, rng=None):
 # ============================================================================== groovy smiley faces
 _GROOVY = [["#FFC93C", "#FF6F3C", "#FF9A3C", "#F06292", "#5DB7A8", "#7A4B94"],
            ["#F9D74C", "#F28C28", "#E94F37", "#A0C55F", "#3E8EDE", "#F5A6C8"],
-           ["#FFD166", "#EF476F", "#06D6A0", "#118AB2", "#F78C6B", "#B388EB"]]
+           ["#FFD166", "#EF476F", "#06D6A0", "#118AB2", "#F78C6B", "#B388EB"],
+    ["#F4A259", "#BC4B51", "#8CB369", "#F4E285", "#5B8E7D", "#E07A9F"],
+    ["#FFB4A2", "#E5989B", "#B5838D", "#FFCB77", "#17C3B2", "#FE6D73"],
+    ["#F7B801", "#F18701", "#F35B04", "#7678ED", "#3D348B", "#A1C181"]
+]
 
 
 def _smiley(doc, x, y, r, face, ink, kind, layer="Smileys"):
@@ -247,7 +251,11 @@ def groovy_smileys(rng, W, H, pal):
 # ============================================================================== mid-century atomic shapes
 _MCM = [["#F4EBD9", "#E07A3F", "#2F8F83", "#E9B44C", "#1F2421", "#C8553D"],
         ["#F2E8CF", "#BC4749", "#386641", "#F2A541", "#262626", "#6A994E"],
-        ["#EFE6D2", "#D1603D", "#4C9A9A", "#E6B655", "#22223B", "#8E9AAF"]]
+        ["#EFE6D2", "#D1603D", "#4C9A9A", "#E6B655", "#22223B", "#8E9AAF"],
+    ["#F6EEDF", "#D97B29", "#3E7C6E", "#EDC15A", "#1E1E24", "#B5473A"],
+    ["#F3EAD8", "#C1666B", "#48A9A6", "#E4C48A", "#2D2A32", "#D4B483"],
+    ["#F1E7D4", "#A44200", "#69995D", "#D58936", "#242424", "#3C6E71"]
+]
 
 
 def _starburst(doc, x, y, r, col, w, rays=8):
@@ -332,7 +340,11 @@ def blob_kidney(x, y, r, a):
 # ============================================================================== organic paper cut-outs
 _CUT = [["#F5F0E6", "#1D3A8A", "#E94F2E", "#F2C230", "#2E8B57", "#111111", "#F28AB2"],
         ["#FAF3E3", "#0B4F6C", "#F25F5C", "#FFE066", "#247BA0", "#70C1B3", "#1B1B1E"],
-        ["#F2EDE4", "#C0392B", "#2C3E50", "#F1C40F", "#16A085", "#E67E22", "#8E44AD"]]
+        ["#F2EDE4", "#C0392B", "#2C3E50", "#F1C40F", "#16A085", "#E67E22", "#8E44AD"],
+    ["#F7F3EC", "#264653", "#E76F51", "#E9C46A", "#2A9D8F", "#1D1D1D", "#F4A261"],
+    ["#FBF5EF", "#5F0F40", "#FB8B24", "#FFD449", "#0F4C5C", "#E36414", "#9A031E"],
+    ["#F4F1EA", "#3A5A40", "#DDA15E", "#F2C14E", "#6B9080", "#1F1F1F", "#E5989B"]
+]
 
 
 def _seaweed(doc, x, y, L, a, rng, col, layer="Cutouts"):
@@ -419,7 +431,11 @@ _TOP = ["VISIT", "EXPLORE", "DISCOVER", "ADVENTURE AWAITS IN", "SEE"]
 _BOTTOM = ["NATIONAL PARK", "STATE FOREST", "WILDERNESS AREA", "LAKE DISTRICT", "MOUNTAIN TRAIL", "VALLEY PRESERVE"]
 _POSTER_COLS = [["#F3E6C9", "#E8A33D", "#C8553D", "#2F6E62", "#1E3D3A", "#8FB8B0", "#F2C57C"],
                 ["#F4E9D8", "#F2B134", "#ED553B", "#20639B", "#173F5F", "#3CAEA3", "#F7D08A"],
-                ["#EFE3C8", "#D9A441", "#A23E48", "#4A6C6F", "#2B2D42", "#8D99AE", "#EDB98A"]]
+                ["#EFE3C8", "#D9A441", "#A23E48", "#4A6C6F", "#2B2D42", "#8D99AE", "#EDB98A"],
+    ["#F2E8D5", "#F4B942", "#D1495B", "#4A7C59", "#1D3B2A", "#A3C4A8", "#F5C98B"],
+    ["#F5EBDD", "#FFB347", "#E4572E", "#2E86AB", "#1B3B5A", "#A9D3E8", "#F9CB8F"],
+    ["#F0E6D2", "#E9B44C", "#9B2915", "#50A2A7", "#24384A", "#A6CFD5", "#E4C590"]
+]
 
 
 def travel_poster(rng, W, H, pal):

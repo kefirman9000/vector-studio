@@ -84,15 +84,31 @@ SUBJECTS = {
 BOLD_PALETTES = [["#F2C12E", "#E8423B", "#3E86C8", "#2E9E55", "#F28A2E"],
                  ["#FFC93C", "#F25C54", "#2B7BD6", "#25A55F", "#F78FB3"],
                  ["#F9C80E", "#EA3546", "#2E86AB", "#43BC6A", "#F86624"],
-                 ["#FFD23F", "#EE4266", "#3BCEAC", "#540D6E", "#0EAD69"]]
+                 ["#FFD23F", "#EE4266", "#3BCEAC", "#540D6E", "#0EAD69"],
+    ["#FFBE0B", "#FB5607", "#3A86FF", "#06D6A0", "#FF006E"],
+    ["#F6AE2D", "#F26419", "#33658A", "#86BBD8", "#E84855"],
+    ["#FFD000", "#D7263D", "#1B998B", "#2E86AB", "#F46036"],
+    ["#FFC300", "#C70039", "#00A8E8", "#4CB944", "#FF5733"]
+]
 
 
 # flat sets for the long-limbed look: violet and lemon, or teal and coral with plum
 FLAT_PALETTES = [["#6A0DAD", "#F9E21B", "#8FA8E0", "#7FD1B9", "#FFB38A"],
                  ["#22B5C8", "#F2545B", "#F9A826", "#5B3758", "#2FBF71"],
-                 ["#3D348B", "#F7B801", "#F18701", "#7678ED", "#F35B04"]]
+                 ["#3D348B", "#F7B801", "#F18701", "#7678ED", "#F35B04"],
+    ["#5A189A", "#FFBA08", "#90E0EF", "#F48C06", "#9D4EDD"],
+    ["#1D3557", "#E63946", "#F1FAEE", "#A8DADC", "#FFB703"],
+    ["#2B9348", "#F9C74F", "#90BE6D", "#F94144", "#577590"],
+    ["#7209B7", "#4CC9F0", "#F72585", "#FFD60A", "#3A0CA3"],
+    ["#E07A5F", "#3D405B", "#81B29A", "#F2CC8F", "#F4F1DE"]
+]
 # the sketch look: black line, black and white clothes, two accents
-SKETCH_PALETTES = [["#F26B5E", "#14A5A5"], ["#FF7A59", "#2D9CDB"], ["#EF476F", "#06A77D"], ["#F4A259", "#5B8E7D"]]
+SKETCH_PALETTES = [["#F26B5E", "#14A5A5"], ["#FF7A59", "#2D9CDB"], ["#EF476F", "#06A77D"], ["#F4A259", "#5B8E7D"],
+    ["#E4572E", "#29335C"],
+    ["#F7B32B", "#2D7DD2"],
+    ["#D81159", "#218380"],
+    ["#8F2D56", "#73D2DE"]
+]
 
 
 # ---------------------------------------------------------------- the look of one picture
