@@ -15,6 +15,14 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.142.0
+
+- Fewer "too similar" rejections (Sites & output > Avoiding "too similar" rejections):
+  - **Sets:** each design can be a set of 4, 6 or 9 variations of one style on one sheet ("Set of 4 Leopard Print Seamless Patterns"). One submission instead of several look-alikes; every tile gets its own layout and detail. Icon and element sheets stay single.
+  - **Style history:** the app remembers which styles you've exported. Styles you've sent least come first, and a style sent 4+ times in the last 30 days waits its turn (the number is a setting; 0 turns it off).
+  - A style used twice in one batch always gets a different layout and look the second time, not just new colours.
+- Candy hearts: the words sit in the middle of each heart.
+
 ## New in 1.141.0
 
 - Valentine's Day (in Retro & love): conversation candy hearts (BE MINE, XOXO, LOVE YOU...) as a seamless pattern or a scattered pile, and a groovy retro Valentine poster with a warped checkerboard, daisies, a smiling heart and chunky lettering.

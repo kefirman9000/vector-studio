@@ -268,6 +268,12 @@ class App(SimpleMode, tk.Tk):
         self.random_cats = tk.BooleanVar(value=False)
         self.rand_size = tk.BooleanVar(value=False)
         self.dedupe = tk.BooleanVar(value=True)
+        _ui = getattr(self, "ui", None) or {}
+        self.set_n = tk.StringVar(value=_ui.get("set_n", "One design"))      # or "Set of 4" / "Set of 6" / "Set of 9"
+        self.style_limit = tk.IntVar(value=_ui.get("style_limit", batch.STYLE_LIMIT))
+        for _v in (self.set_n, self.style_limit):
+            _v.trace_add("write", lambda *a: self._similar_opts())
+        self._similar_opts()
         self.split_icons = tk.BooleanVar(value=True)
         self.swatches = tk.BooleanVar(value=False)
         f0 = self.ui.get("formats", {})
@@ -1368,6 +1374,23 @@ class App(SimpleMode, tk.Tk):
         ttk.Label(f, text="Single icons are sold separately (more files from each sheet).", style="Hint.TLabel").pack(anchor="w")
         ttk.Checkbutton(f, text="Patterns: save a single repeat tile in 'extras'", variable=self.swatches).pack(anchor="w")
         ttk.Label(f, text="For Etsy / Creative Market or your swatch library - not for the stock sites.", style="Hint.TLabel").pack(anchor="w")
+        self._section(f, "Avoiding \u201ctoo similar\u201d rejections")
+        r = ttk.Frame(f)
+        r.pack(anchor="w", pady=(0, 2))
+        ttk.Label(r, text="Each design is").pack(side="left")
+        ttk.Combobox(r, textvariable=self.set_n, state="readonly", width=12,
+                     values=["One design", "Set of 4", "Set of 6", "Set of 9"]).pack(side="left", padx=6)
+        ttk.Label(f, text="A set puts 4, 6 or 9 variations of one style on one sheet (\u201cSet of 4 ... patterns\u201d): "
+                          "one submission instead of several look-alikes. Icon and element sheets stay single.",
+                  style="Hint.TLabel", wraplength=560).pack(anchor="w")
+        r = ttk.Frame(f)
+        r.pack(anchor="w", pady=(6, 2))
+        ttk.Label(r, text="Hold back a style after").pack(side="left")
+        ttk.Spinbox(r, from_=0, to=50, textvariable=self.style_limit, width=4).pack(side="left", padx=6)
+        ttk.Label(r, text=f"exports in {batch.STYLE_DAYS} days  (0 = off)").pack(side="left")
+        ttk.Label(f, text="Adobe turns down many designs of one idea from one contributor, even when each is different. "
+                          "Styles you've sent least come first; ones you've sent a lot lately wait their turn.",
+                  style="Hint.TLabel", wraplength=560).pack(anchor="w")
         self._section(f, "Output folder")
         r = ttk.Frame(f)
         r.pack(fill="x")
@@ -1690,9 +1713,25 @@ class App(SimpleMode, tk.Tk):
                 "season": SEASON_LABELS.get(self.season.get()), "season_label": self.season.get() if self.season.get() != NO_SEASON else "",
                 "mood": self.mood.get(), "count": n, "W": W, "H": H, "params": self._rp().to_dict(),
                 "sites": [s for s, v in self.site_vars.items() if v.get()] or ["adobe"], "fmt": self.fmt.get(),
+                "set_n": self.set_n.get(), "style_limit": self._style_limit(),
                 "embed": self.embed.get(), "spread": self.spread.get(), "dedupe": self.dedupe.get(), "mix_it_up": self.mix_it_up.get(), "random_cats": self.random_cats.get(), "rand_size": self.rand_size.get(),
                 "split_icons": self.split_icons.get(), "swatches": self.swatches.get(), "formats": self.formats(),
                 "out": self.out.get().strip() or default_out(), "seed": int(seed) if seed.isdigit() else None}
+
+    def _style_limit(self):
+        try:
+            return max(0, int(self.style_limit.get()))
+        except (tk.TclError, ValueError):
+            return batch.STYLE_LIMIT
+
+    def _similar_opts(self):
+        """The two "too similar" settings go to the batch module, so every way of making a batch (Batch page,
+        Create, mixes, daily jobs) follows them."""
+        v = self.set_n.get() if hasattr(self, "set_n") else "One design"
+        batch.SET_N = int(v.split()[-1]) if v.startswith("Set of") else 0
+        batch.STYLE_LIMIT = self._style_limit()
+        if isinstance(getattr(self, "ui", None), dict):       # remembered with the app's other preferences
+            self.ui["set_n"], self.ui["style_limit"] = v, batch.STYLE_LIMIT
 
     def formats(self):
         def key(d, label, default):
@@ -1775,6 +1814,9 @@ class App(SimpleMode, tk.Tk):
         self.random_cats.set(s.get("random_cats", False))
         self.rand_size.set(s.get("rand_size", False))
         self.dedupe.set(s.get("dedupe", True))
+        self.set_n.set(s.get("set_n", "One design"))
+        self.style_limit.set(s.get("style_limit", batch.STYLE_LIMIT))
+        self._similar_opts()
         self.split_icons.set(s.get("split_icons", True))
         self.swatches.set(s.get("swatches", False))
         fm = s.get("formats") or {}

@@ -10,6 +10,7 @@ import shutil
 
 from . import params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, fantasyfb, labels, zodiac, social, three_d, modern, elements, news, xmas, papercut, japan, flags, people_scenes, pop_figures, abstract_faces, characters, element_sets, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render, EXPORT_SS
+from .core import Doc, Shape
 from . import fonts as F
 
 CATEGORIES = {
@@ -212,6 +213,118 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         params.reset(token)
 
 
+# ---------------------------------------------------------------- avoiding "too similar" rejections
+# Adobe Stock turns down designs it finds too close to what a contributor has already sent, even when the pixels
+# differ: ten sports-ball patterns over a month read as one idea sent ten times. Two answers, both settings:
+SET_N = 0           # 4, 6 or 9: put that many variations of one style on one sheet ("Set of 4 ..."), one submission
+STYLE_LIMIT = 4     # skip a style already exported this many times in the last STYLE_DAYS days (0 = off)
+STYLE_DAYS = 30
+_SET_GRID = {4: (2, 2), 6: (3, 2), 9: (3, 3)}
+
+
+def make_set(kind_mod, style, seed, W, H, mood, season=None, rp=None, n=4):
+    """n variations of one style, each made at tile size, trimmed to its tile, and laid out on one light sheet with
+    even gaps. Each tile gets its own mixed-up look (layout, scale, detail), so the sheet shows real variety."""
+    from .core import rect as _rect
+    cols, rows = _SET_GRID.get(n, (2, 2))
+    if n == 6 and H > W:
+        cols, rows = 2, 3
+    g = min(W, H) * 0.03
+    tw, th = int((W - g * (cols + 1)) / cols), int((H - g * (rows + 1)) / rows)
+    base = rp.to_dict() if isinstance(rp, params.RenderParams) else dict(rp or {})
+    sheet = Doc(W, H, "#F4F4F2")
+    sheet.layer("Tiles")
+    infos = []
+    for k in range(n):
+        sk = 10 ** 6 + (seed * 7 + k * 104729) % (9 * 10 ** 6)
+        rp_k = params.RenderParams.from_dict(dict(mix_params(random.Random(sk * 13 + 1), base), trim=True))
+        d, info, _m = make_one(kind_mod, style, sk, tw, th, mood, season, rp_k)
+        if k == 0 and _is_collection(info):
+            # already a sheet of many things (icons, element sets, ornaments): a set of sheets makes no sense,
+            # so this style stays a single design
+            return make_one(kind_mod, style, seed, W, H, mood, season, rp)
+        x0 = g + (k % cols) * (tw + g)
+        y0 = g + (k // cols) * (th + g)
+        if d.background:
+            sheet.add("Tiles", Shape(_rect(x0, y0, tw, th), fill=d.background))
+        for name, shapes in d.layers:
+            for sh in shapes:
+                sh.path = sh.path.translate(x0, y0)
+                sheet.add(name, sh)
+        infos.append(info)
+    info = dict(infos[0])
+    kind = info.get("kind")
+    plural = {"background": "Backgrounds", "pattern": "Seamless Patterns"}.get(kind, "Designs")
+    subject = info.get("subject", style.replace("_", " ").title())
+    subject = re.sub(r"\b(Seamless )?(Background|Pattern)s?\b", "", subject, flags=re.I)     # the plural goes on the end
+    subject = re.sub(r"\s{2,}", " ", subject).strip(" ,")
+    info.update(subject=f"Set of {n} {subject} {plural}", short_subject=f"Set of {n} {subject} {plural}", noun="", themed=True,
+                kind="background" if kind in ("background", "pattern") else kind, set_n=n)
+    info.pop("repeats", None)                 # a sheet of swatches is not itself a repeating tile
+    tp = info.pop("title_parts", None)        # a design that writes its own title: make that title a set's
+    if tp:
+        t0, shorts, desc = tp
+        head, _, tail = t0.partition(", ")
+        head = re.sub(r"\b(Seamless )?(Background|Pattern)s?\b", "", head, flags=re.I).strip(" ,")
+        info["title_parts"] = (f"Set of {n} {head} {plural}" + (f", {tail}" if tail else ""),
+                               [f"Set of {n} {re.sub(r'(Background|Pattern)s?$', '', x).strip()} {plural}" for x in shorts],
+                               f"A set of {n} variations. " + desc)
+    info["colors"] = list(dict.fromkeys(c for i_ in infos for c in i_.get("colors", [])))[:8]
+    info["tags"] = ["set", "collection", "bundle"] + [t for t in info.get("tags", []) if t not in ("set", "collection", "bundle")]
+    meta = metadata.build(info, random.Random(seed))
+    return sheet, info, meta
+
+
+def _is_collection(info):
+    subj = (info.get("subject") or "").lower()
+    return (info.get("kind") in ("icons", "ornament")
+            or (info.get("size_class") == "design_elements" and info.get("kind") != "pattern")
+            or subj.startswith("set of") or " set" in subj or "collection" in subj)
+
+
+def build(kind_mod, c, rp=None):
+    """Make the design a candidate stands for: one design, or a set sheet when it was planned as one."""
+    rp = rp if rp is not None else c.get("params")
+    if c.get("set_n"):
+        return make_set(kind_mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp, c["set_n"])
+    return make_one(kind_mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp)
+
+
+def _style_hist_path(root):
+    return os.path.join(root, "style_history.json")
+
+
+def load_style_history(root):
+    try:
+        with open(_style_hist_path(root)) as f:
+            return [tuple(x) for x in json.load(f)]
+    except Exception:
+        return []
+
+
+def note_styles(root, items):
+    """Remember exported (category, style) pairs with the time, for the style limit."""
+    import time as _t
+    hist = load_style_history(root) + [(c, st, int(_t.time())) for c, st in items]
+    cut = _t.time() - 120 * 86400
+    hist = [h for h in hist if h[2] >= cut][-20000:]
+    try:
+        with open(_style_hist_path(root), "w") as f:
+            json.dump(hist, f)
+    except OSError:
+        pass
+
+
+def recent_style_counts(root, days=None):
+    import time as _t
+    cut = _t.time() - (days or STYLE_DAYS) * 86400
+    out = {}
+    for c, st, t in load_style_history(root):
+        if t >= cut:
+            out[(c, st)] = out.get((c, st), 0) + 1
+    return out
+
+
 def _force_background(doc, info, bg):
     """A style that picks its own background color gets the one the user asked for; colors that would
     disappear against it are pushed away from it."""
@@ -344,7 +457,7 @@ def _design_failed(category, style, seed, W, H, e, log):
 
 def plan(category, styles, count, W, H, mood="random", season=None, seed=None, spread=True,
          check_history=True, out_root="output", progress=None, should_stop=lambda: False, thumb=360, rp=None, mix=False,
-         rand_size=False):
+         rand_size=False, set_n=None, style_limit=None):
     """Make `count` distinct candidates (in memory, nothing written). rand_size: every design gets a random
     size preset of its kind (landscape, square or portrait).
 
@@ -360,15 +473,31 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
         if tied and season and season not in ("random", "some"):
             styles = [st for st in styles if st not in tied or season in tied[st]] or styles
     master = random.Random(seed)
+    set_n = SET_N if set_n is None else set_n
+    style_limit = STYLE_LIMIT if style_limit is None else style_limit
+    log = progress or (lambda *a, **k: None)
+    recent = recent_style_counts(out_root) if check_history else {}
+    if style_limit and recent and check_history:
+        # styles already sent a lot lately are held back (Adobe turns down repeats of one idea), unless that would
+        # leave nothing: then only the least-sent ones are kept
+        ok = [st for st in styles if recent.get((category, st), 0) < style_limit]
+        if not ok:
+            low = min(recent.get((category, st), 0) for st in styles)
+            ok = [st for st in styles if recent.get((category, st), 0) == low]
+        held = [st for st in styles if st not in ok]
+        if held:
+            log(f"  held back {len(held)} style(s) you've sent {style_limit}+ times in the last {STYLE_DAYS} days: "
+                f"{', '.join(mod.STYLES.get(st, st) for st in held[:6])}{'...' if len(held) > 6 else ''}")
+        styles = ok
     history = load_history(out_root) if check_history else []
     sigs = []
     style_cap = math.ceil(count / len(styles)) if spread else count
     pal_cap = max(1, math.ceil(count / _palette_pool(mood, season))) if spread else count
     style_n, pal_n = {}, {}
     cands, skipped, attempts = [], {"similar": 0, "variety": 0}, 0
-    log = progress or (lambda *a, **k: None)
     order = styles[:]
     master.shuffle(order)        # rotate from a random style: a batch asking a category for 1-2 designs must not always get its first styles
+    order.sort(key=lambda st: recent.get((category, st), 0))     # styles sent least lately come first
     while len(cands) < count and attempts < count * 12:
         if should_stop():
             log("Stopped by user.")
@@ -378,11 +507,15 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
         style = avail[(attempts - 1) % len(avail)]
         s = master.randrange(10 ** 6, 10 ** 7)
         season_c = pick_season(season, s)
-        rp_c = mix_params(random.Random(s * 13 + 1), rp) if mix else rp
+        # a style used again in this batch always gets a mixed-up look, so repeats differ in layout, not just colour
+        rp_c = mix_params(random.Random(s * 13 + 1), rp) if (mix or style_n.get(style, 0) >= 1) else rp
         if rand_size:
             W, H = random.Random(s * 17 + 9).choice(SIZES[kind])[1:]
         try:
-            doc, info, meta = make_one(mod, style, s, W, H, mood, season_c, rp_c)
+            if set_n and set_n > 1:
+                doc, info, meta = make_set(mod, style, s, W, H, mood, season_c, rp_c, set_n)
+            else:
+                doc, info, meta = make_one(mod, style, s, W, H, mood, season_c, rp_c)
         except Exception as e:           # one design that breaks is skipped (and noted), not the whole batch
             _design_failed(category, style, s, W, H, e, log)
             skipped['errors'] = skipped.get('errors', 0) + 1
@@ -406,7 +539,8 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
         pal_n[pkey] = pal_n.get(pkey, 0) + 1
         cand = {"category": category, "style": style, "seed": s, "season": season_c, "mood": mood,
                 "params": (rp_c.to_dict() if isinstance(rp_c, params.RenderParams) else (rp_c or {})),
-                "W": W, "H": H, "palette": pkey, "meta": meta, "sig": sig, "thumb": img, "keep": True}
+                "W": W, "H": H, "palette": pkey, "meta": meta, "sig": sig, "thumb": img, "keep": True,
+                "set_n": set_n if set_n and set_n > 1 else 0}
         cands.append(cand)
         log(f"  candidate {len(cands)}/{count}: {style}, {pkey}", candidate=cand, done=len(cands), total=count)
     log(f"Made {len(cands)} candidates ({skipped['similar']} too similar, {skipped['variety']} skipped for variety, "
@@ -602,6 +736,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         return rec, prev
 
     used_titles = set()
+    sent_styles = []
     for i, c in enumerate(cands):
         if should_stop():
             log("Stopped by user.")
@@ -609,7 +744,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         try:
             rp = params.RenderParams.from_dict(c.get("params") or {})
             mod = CATEGORIES[c["category"]][1]
-            doc, info, meta = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp)
+            doc, info, meta = build(mod, c, rp)
             for k in range(1, 9):              # no two designs in a batch get the same title
                 if meta["title"] not in used_titles:
                     break
@@ -639,12 +774,13 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                     if trim:
                         rp2 = params.RenderParams.from_dict(rp.to_dict())
                         rp2.trim = True
-                        d, _, _ = make_one(mod, c["style"], c["seed"], c["W"], c["H"], c["mood"], c["season"], rp2)
+                        d, _, _ = build(mod, c, rp2)
                     cache[trim] = (d, to_eps(d, meta, embed_xmp))
                 return cache[trim]
             rec, prev = write_design(doc, info, meta, base, c, rp, eps_for, c["sig"])
             write_files(doc, meta, base)
             history.append(c["sig"])
+            sent_styles.append((c["category"], c["style"]))
             made = 1
             if split_icons and (info.get("kind") == "icons" or hasattr(mod, "singles")):
                 from .icons import single_icons
@@ -725,6 +861,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
             f.write("OK\n" if not r["problems"] else "; ".join(f"{S_.SITES[s]['label']}: {', '.join(p)}" for s, p in r["problems"].items()) + "\n")
     if check_history:
         save_history(out_root, history)
+    note_styles(out_root, sent_styles)       # for the style limit: styles sent a lot lately are held back next time
     log(f"Done: {len(records)} designs for {len(sites)} site(s) in {out}  ({len(bad)} need attention)",
         done=len(records), total=len(cands), folder=out)
     return out, records
