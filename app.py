@@ -19,7 +19,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog, colorchooser
 
 from PIL import Image, ImageTk
 
-from vsg import batch, palettes, updater, seasons, params, uploader, jobs, ideas, icons, results, meta_check, backgrounds, tech, finance, cyber, ai
+from vsg import batch, palettes, updater, seasons, params, uploader, jobs, icons, results, meta_check, backgrounds, tech, finance, cyber, ai
 from vsg import sites as SITES
 from vsg import mixes
 from vsg.export import render
@@ -253,7 +253,6 @@ class App(SimpleMode, tk.Tk):
         self._refresh_queue()
         self.after(50, self._dark_titlebar)
         self._shortcuts()
-        self.after(900, self._render_idea_thumbs)
         for v in list(self.pv.values()) + [self.season, self.mood, self.W, self.H] + list(self.site_vars.values()):
             v.trace_add("write", lambda *a: self._changed())
         self.after(120, self._poll)
@@ -265,7 +264,7 @@ class App(SimpleMode, tk.Tk):
                 pass
         self.after(1200, warm)
         self.after(1500, lambda: self._check_updates(silent=True))
-        self._go(self.ui.get("page", "Create") if self.ui.get("page") not in ("Review",) else "Create")
+        self._go(self.ui.get("page", "Create") if self.ui.get("page") not in ("Review", "Ideas") else "Create")
         self.protocol("WM_DELETE_WINDOW", self._close)
         self._start_browser_link()
 
@@ -507,9 +506,9 @@ class App(SimpleMode, tk.Tk):
 
     # ================================================================ layout
     NAV = [("MAKE", ["Create", "Batch", "Review"]), ("FINE-TUNE", ["Customize", "Sites & output"]),
-           ("SELL", ["Upload", "Results", "Queue"]), ("MORE", ["Ideas", "Logins"])]
+           ("SELL", ["Upload", "Results", "Queue"]), ("MORE", ["Logins"])]
     NAV_ICONS = {"Create": "✨", "Batch": "🧪", "Review": "✅", "Customize": "🎛", "Sites & output": "🌐", "Upload": "⬆",
-                 "Results": "📈", "Queue": "🗂", "Ideas": "💡", "Logins": "🔑"}
+                 "Results": "📈", "Queue": "🗂", "Logins": "🔑"}
 
     def _build(self):
         """One window: a navigation bar on the left and one page at a time on the right."""
@@ -593,7 +592,6 @@ class App(SimpleMode, tk.Tk):
         self._build_upload(self.pages)
         self._build_results(self.pages)
         self._build_queue(self.pages)
-        self._build_ideas(self.pages)
         self._build_logins(self.pages)
         self._build_nav()
 
@@ -630,8 +628,6 @@ class App(SimpleMode, tk.Tk):
             self.after(50, self._preview)
         if page is getattr(self, "tab_upload", None) and hasattr(self, "up_panel"):
             self.up_panel.refresh()
-        if self.ui["page"] == "Ideas" and getattr(self, "_ideas_pending", True):
-            self.after(30, self._render_idea_thumbs)
 
     def _go(self, title):
         for p in self.pages.pages:
@@ -1327,125 +1323,6 @@ class App(SimpleMode, tk.Tk):
         self.var_cells = []
         self.mode = "single"
 
-    def _build_ideas(self, nb):
-        sf = ScrollFrame(nb)
-        self.tab_ideas = sf
-        nb.add(sf, text="Ideas")
-        self.ideas_body = ttk.Frame(sf.body, padding=8)
-        self.ideas_body.pack(fill="both", expand=True)
-        self.idea_imgs = {}
-        self._fill_ideas()
-
-    def _fill_ideas(self):
-        for w in self.ideas_body.winfo_children():
-            w.destroy()
-        try:
-            lo, hi = int(self.lead_lo.get()), int(self.lead_hi.get())
-        except (tk.TclError, ValueError):
-            lo, hi = seasons.LEAD_MONTHS
-        self.idea_list = ideas.all_ideas(datetime.date.today().month, lo, hi)
-        best = []
-        for kind, style, known in results.best_sellers(4):
-            cat = known if known in batch.CATEGORIES and style in batch.CATEGORIES[known][1].STYLES else \
-                next((c for c, (k, mod) in batch.CATEGORIES.items() if k == kind and style in mod.STYLES), None)
-            if cat:
-                best.append(("Your best sellers", (f"More {batch.CATEGORIES[cat][1].STYLES[style]}",
-                                                   "This style sells best in your imported reports.",
-                                                   {"category": cat, "styles": [style]})))
-        self.idea_list = best + self.idea_list
-        ttk.Label(self.ideas_body, text="Ideas: one click loads the settings; tune them, then Generate or Queue.",
-                  style="Hint.TLabel").grid(row=0, column=0, columnspan=4, sticky="w")
-        self.idea_labels = {}
-        row, col, last = 1, 0, None
-        for i, (group, (name, why, s)) in enumerate(self.idea_list):
-            if group != last:
-                if col:
-                    row += 1
-                ttk.Label(self.ideas_body, text=group, style="Head.TLabel").grid(row=row, column=0, columnspan=4, sticky="w", pady=(12, 4))
-                row, col, last = row + 1, 0, group
-            card = ttk.Frame(self.ideas_body, padding=6, relief="groove")
-            card.grid(row=row, column=col, sticky="nsew", padx=4, pady=4)
-            lbl = tk.Label(card, bg=self.canvas_bg, width=30, height=8)
-            lbl.pack(fill="x")
-            if i in self.idea_imgs:
-                lbl.configure(image=self.idea_imgs[i], width=0, height=0)
-            self.idea_labels[i] = lbl
-            ttk.Label(card, text=name, font=("Segoe UI Semibold", 10), wraplength=230).pack(anchor="w", pady=(4, 0))
-            ttk.Label(card, text=why, style="Hint.TLabel", wraplength=230).pack(anchor="w")
-            b = ttk.Frame(card)
-            b.pack(fill="x", pady=(4, 0))
-            ttk.Button(b, text="Use", command=lambda s=s: self._use_idea(s), style="Accent.TButton").pack(side="left")
-            ttk.Button(b, text="+ Queue", command=lambda s=s: self._queue_idea(s)).pack(side="left", padx=4)
-            col += 1
-            if col == 4:
-                row, col = row + 1, 0
-        for c in range(4):
-            self.ideas_body.columnconfigure(c, weight=1)
-
-    def _idea_settings(self, s):
-        base = self.settings()
-        rp = params.RenderParams().to_dict()
-        rp.update(s.get("params", {}))
-        base.update(category=s["category"], styles=s["styles"], mood=s.get("mood", "random"), params=rp,
-                    season=s.get("season"), season_label=seasons.SEASONS[s["season"]]["label"] if s.get("season") else "")
-        kind, _ = batch.CATEGORIES[s["category"]]
-        base["W"], base["H"] = batch.SIZES[kind][0][1:]
-        return base
-
-    def _use_idea(self, s):
-        self.apply_settings(self._idea_settings(s))
-        self.nb.select(self.tab_preview)
-        self._preview()
-
-    def _queue_idea(self, s):
-        self.job_list.append(jobs.new_job(self._idea_settings(s)))
-        jobs.save_queue(self.job_list)
-        self._refresh_queue()
-        self.status.configure(text="Idea added to the queue.")
-
-    def _render_idea_thumbs(self):
-        """Draw the Ideas thumbnails, but only once the Ideas page is opened (137 small pictures drawn at start-up
-        made the whole app sluggish for its first half minute), and in the background processes when possible."""
-        if self.pages.titles.get(str(self.pages.current), "") != "Ideas":
-            self._ideas_pending = True
-            return
-        self._ideas_pending = False
-        todo = list(enumerate(self.idea_list))
-        from vsg import prefetch
-        pool = prefetch.pool()
-        if pool is not None:
-            for i, (group, (name, why, s)) in todo:
-                try:
-                    full = self._idea_settings(s)
-                    fut = pool.submit(prefetch.draw, full["category"], full["styles"][0], 1000 + i * 7919, full["W"], full["H"],
-                                      full["mood"], full["season"], full["params"], 460)
-                except Exception:
-                    break
-
-                def done(f, i=i, name=name):
-                    try:
-                        img = f.result()[0]
-                        img.thumbnail((232, 150))
-                        self.q.put((None, {"idea_thumb": (i, img)}))
-                    except Exception as e:
-                        self.q.put((f"Idea thumbnail failed ({name}): {e}", {}))
-                fut.add_done_callback(done)
-            return
-
-        def work():
-            for i, (group, (name, why, s)) in todo:
-                try:
-                    full = self._idea_settings(s)
-                    mod = batch.CATEGORIES[full["category"]][1]
-                    doc, info, meta = batch.make_one(mod, full["styles"][0], 1000 + i * 7919, full["W"], full["H"], full["mood"],
-                                                     full["season"], full["params"])
-                    img = render(doc, 460, supersample=2)
-                    img.thumbnail((232, 150))
-                    self.q.put((None, {"idea_thumb": (i, img)}))
-                except Exception as e:
-                    self.q.put((f"Idea thumbnail failed ({name}): {e}", {}))
-        threading.Thread(target=work, daemon=True).start()
-
     def _build_review(self, nb):
         f = ttk.Frame(nb)
         self.tab_review = f
@@ -1550,7 +1427,7 @@ class App(SimpleMode, tk.Tk):
                                                  "" if a["rate"] is None else f"{a['rate']}%", a["sales"], f"{a['earn']:.2f}", a["top_reason"]))
         if rows:
             best = results.best_styles(3)
-            self.rsum.configure(text=("Best sellers: " + ", ".join(f"{s} ({k})" for k, s in best) + ". They're at the top of the Ideas tab.")
+            self.rsum.configure(text=("Best sellers: " + ", ".join(f"{s} ({k})" for k, s in best) + ".")
                                 if best else "No sales data yet - import a sales/earnings report.")
         else:
             self.rsum.configure(text="No results yet.")
@@ -1572,8 +1449,6 @@ class App(SimpleMode, tk.Tk):
                 msgs.append(f"{os.path.basename(p)}: couldn't read it ({e})")
         if msgs:
             self._refresh_results()
-            self._fill_ideas()
-            self._render_idea_thumbs()
             messagebox.showinfo(APP_TITLE, "\n".join(msgs))
 
     def _clear_results(self):
@@ -1815,9 +1690,6 @@ class App(SimpleMode, tk.Tk):
         except (tk.TclError, ValueError):
             lo, hi = seasons.LEAD_MONTHS
         self.cal_lbl.configure(text=seasons.calendar_hint(datetime.date.today().month, lo, max(lo, hi)) + "  (click to use the first)")
-        if hasattr(self, "ideas_body"):
-            self._fill_ideas()
-            self._render_idea_thumbs()
 
     def _use_calendar(self):
         try:
@@ -2814,13 +2686,6 @@ class App(SimpleMode, tk.Tk):
                         self._draw_variations()
                         if len(self.var_cells) == 6:
                             self.status.configure(text="6 variations ready - click one to pick it.")
-                    continue
-                if "idea_thumb" in kw:
-                    i, img = kw["idea_thumb"]
-                    ph = ImageTk.PhotoImage(img)
-                    self.idea_imgs[i] = ph
-                    if i in self.idea_labels and self.idea_labels[i].winfo_exists():
-                        self.idea_labels[i].configure(image=ph, width=0, height=0)
                     continue
                 if "vstatus" in kw:                         # a progress line that updates in place (not logged)
                     self.status.configure(text=kw["vstatus"][:110])
