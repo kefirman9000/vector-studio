@@ -904,6 +904,7 @@ def _x3(name):
 
 for _k, _label in (("gingerbread", "Iced gingerbread cookies set"), ("knit_sweater", "Ugly sweater knitted pattern (seamless)"),
                    ("snowflake_set", "Snowflake collection (twelve designs)"),
-                   ("gingerbread_dance", "Dancing gingerbread men pattern (pop art, seamless)")):
+                   ("gingerbread_dance", "Dancing gingerbread men pattern (pop art, seamless)"),
+                   ("nye_cheers", "New Year 2027: champagne glasses toast"), ("nye_balloons", "New Year 2027: foil balloon numbers")):
     STYLES[_k] = _label
     GENERATORS[_k] = _x3(_k)

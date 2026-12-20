@@ -1729,3 +1729,171 @@ SUBJECTS.update({
 })
 GENERATORS.update({"boarding_pass": boarding_pass, "number_candles": number_candles, "street_houses": street_houses,
                    "gift_pile": gift_pile, "web_buttons": web_buttons})
+
+
+# ================================================================ fifth batch
+def _leaf_shape(cx, cy, s, ang=0.0):
+    """A leaf with a centre vein, as (outline ring, vein line)."""
+    pts = []
+    for side in (1, -1):
+        for j in range(21):
+            t = j / 20 if side == 1 else 1 - j / 20
+            off = math.sin(math.pi * t) ** 0.9 * s * 0.38 * side
+            px, py = -s + 2 * s * t, off
+            pts.append((cx + px * math.cos(ang) - py * math.sin(ang), cy + px * math.sin(ang) + py * math.cos(ang)))
+    vein = [(cx + (-s * 0.85) * math.cos(ang), cy + (-s * 0.85) * math.sin(ang)), (cx + s * 0.8 * math.cos(ang), cy + s * 0.8 * math.sin(ang))]
+    return pts, vein
+
+
+ECO = [["#2D6A4F", "#95D5B2", "#F1FAEE"], ["#386641", "#A7C957", "#F2E8CF"], ["#1B4332", "#74C69D", "#FFFFFF"],
+       ["#3A5A40", "#DAD7CD", "#FAF9F6"]]
+
+
+def eco_badges(rng, W, H, pal=None):
+    dark, light, paper = rng.choice(ECO)
+    bg = rng.choice([paper, "#FFFFFF"])
+    doc = Doc(W, H, bg)
+    words = [("100% VEGAN", "PLANT BASED"), ("ORGANIC", "NATURAL PRODUCT"), ("GLUTEN FREE", "HEALTHY FOOD"),
+             ("ECO FRIENDLY", "SAVE THE PLANET"), ("NON GMO", "NATURAL"), ("FRESH", "FARM PRODUCT")]
+    nx, ny = 3, 2
+    cw, ch = W / nx, H / ny
+    for i, (top, bottom) in enumerate(words):
+        cx, cy = (i % nx + 0.5) * cw, (i // nx + 0.5) * ch
+        r = min(cw, ch) * 0.4
+        filled = i % 2 == 0
+        ring_c = dark
+        if filled:
+            doc.add("Badges", Shape(circle(cx, cy, r), fill=dark))
+            doc.add("Badges", Shape(circle(cx, cy, r * 0.93), stroke=paper, width=r * 0.02))
+            doc.add("Badges", Shape(circle(cx, cy, r * 0.62), fill=paper))
+            tc, inner = paper, dark
+        else:
+            doc.add("Badges", Shape(circle(cx, cy, r), stroke=ring_c, width=r * 0.05))
+            doc.add("Badges", Shape(circle(cx, cy, r * 0.62), stroke=ring_c, width=r * 0.025))
+            tc, inner = dark, dark
+        _arc_text(doc, "Text", top, cx, cy, r * 0.8, -math.pi / 2, r * 0.13, tc)
+        _arc_text(doc, "Text", bottom, cx, cy, r * 0.8, math.pi / 2, r * 0.1, tc, font="montserrat", inside=True)
+        for sd in (-1, 1):                            # small stars between the two lines of text
+            doc.add("Badges", Shape(star(cx + sd * r * 0.8, cy, r * 0.05, r * 0.02, 5), fill=tc))
+        # the middle: one or two leaves
+        if i % 3 == 0:
+            for sd in (-1, 1):
+                leaf, vein = _leaf_shape(cx + sd * r * 0.16, cy - r * 0.05, r * 0.26, -math.pi / 2 + sd * 0.6)
+                doc.add("Badges", Shape(polygon(leaf), fill=light if not filled else dark))
+                doc.add("Badges", Shape(polygon(vein, closed=False), stroke=paper if not filled else light, width=r * 0.02, cap="round"))
+            doc.add("Badges", Shape(polygon([(cx, cy + r * 0.12), (cx, cy + r * 0.32)], closed=False), stroke=inner, width=r * 0.035, cap="round"))
+        else:
+            leaf, vein = _leaf_shape(cx, cy, r * 0.38, -math.pi / 4)
+            doc.add("Badges", Shape(polygon(leaf), fill=light if not filled else dark))
+            doc.add("Badges", Shape(polygon(vein, closed=False), stroke=paper if not filled else light, width=r * 0.025, cap="round"))
+    return doc, _info("eco_badges", [dark, light], bg)
+
+
+# ---------------------------------------------------------------- food truck
+def _food_icon(doc, kind, x, y, r, acc, body, ink):
+    if kind == "burger":
+        doc.add("Text", Shape(polygon(_arc(x, y - r * 0.05, r * 0.9, r * 0.75, math.pi, math.tau, 20)), fill="#E9A23B"))
+        doc.add("Text", Shape(rect(x - r * 0.95, y + r * 0.05, r * 1.9, r * 0.18), fill="#6BBF59"))
+        doc.add("Text", Shape(polygon(_rr(x - r * 0.9, y + r * 0.23, r * 1.8, r * 0.28, r * 0.12)), fill="#7B3F1E"))
+        doc.add("Text", Shape(polygon(_rr(x - r * 0.9, y + r * 0.5, r * 1.8, r * 0.3, r * 0.14)), fill="#E9A23B"))
+    elif kind == "ice cream":
+        doc.add("Text", Shape(polygon([(x - r * 0.45, y), (x + r * 0.45, y), (x, y + r * 1.0)]), fill="#E9B872"))
+        doc.add("Text", Shape(circle(x, y - r * 0.25, r * 0.5), fill="#F7A1C4"))
+        doc.add("Text", Shape(circle(x, y - r * 0.8, r * 0.12), fill="#E63946"))
+    elif kind == "coffee":
+        doc.add("Text", Shape(polygon([(x - r * 0.55, y - r * 0.55), (x + r * 0.55, y - r * 0.55), (x + r * 0.42, y + r * 0.8), (x - r * 0.42, y + r * 0.8)]), fill="#FFFFFF", stroke=ink, width=r * 0.08))
+        doc.add("Text", Shape(rect(x - r * 0.62, y - r * 0.75, r * 1.24, r * 0.22), fill="#6F4E37"))
+        doc.add("Text", Shape(rect(x - r * 0.5, y - r * 0.05, r * 1.0, r * 0.3), fill=body))
+    elif kind == "tacos":
+        doc.add("Text", Shape(polygon(_arc(x, y + r * 0.45, r, r, math.pi, math.tau, 20)), fill="#F4C95D"))
+        for q in range(5):
+            doc.add("Text", Shape(circle(x - r * 0.7 + q * r * 0.35, y + r * 0.0 - (0.15 if q % 2 else 0) * r, r * 0.16), fill=["#6BBF59", "#E63946"][q % 2]))
+    else:  # pizza slice
+        doc.add("Text", Shape(polygon([(x - r * 0.8, y - r * 0.7), (x + r * 0.8, y - r * 0.7), (x, y + r * 0.95)]), fill="#F6C453"))
+        doc.add("Text", Shape(rect(x - r * 0.85, y - r * 0.85, r * 1.7, r * 0.2), fill="#C8814A"))
+        for (dx, dy) in [(-0.3, -0.35), (0.25, -0.3), (0.0, 0.15)]:
+            doc.add("Text", Shape(circle(x + dx * r, y + dy * r, r * 0.13), fill="#D62828"))
+
+
+
+TRUCK = [("#E63946", "#F1FAEE", "#FFB703"), ("#2A9D8F", "#FFFFFF", "#F4A261"), ("#FFB703", "#FFFFFF", "#E63946"),
+         ("#264653", "#F1FAEE", "#E9C46A"), ("#F28482", "#FFFFFF", "#84A59D")]
+
+
+def food_truck(rng, W, H, pal=None):
+    body, white, acc = rng.choice(TRUCK)
+    kind = rng.choice(["burger", "ice cream", "coffee", "tacos", "pizza"])
+    bg = rng.choice(["#EAF4F4", "#FDF6EC", "#E8F1FB"])
+    ink = "#2B2D42"
+    doc = Doc(W, H, bg)
+    s = min(W / 3.4, H / 2.0)
+    x0, gy = W / 2 - s * 1.45, H / 2 + s * 0.62
+    # ground shadow
+    doc.add("Truck", Shape(polygon(_ellipse(W / 2, gy + s * 0.04, s * 1.6, s * 0.06)), fill=_shade(bg, 0.85)))
+    # body: the box at the back, the cab at the front
+    doc.add("Truck", Shape(polygon(_rr(x0, gy - s * 1.15, s * 2.1, s * 1.0, s * 0.08)), fill=body))
+    cab = [(x0 + s * 2.05, gy - s * 0.95), (x0 + s * 2.55, gy - s * 0.95), (x0 + s * 2.85, gy - s * 0.55), (x0 + s * 2.9, gy - s * 0.15),
+           (x0 + s * 2.9, gy - s * 0.15), (x0 + s * 2.05, gy - s * 0.15)]
+    doc.add("Truck", Shape(polygon(cab), fill=body))
+    doc.add("Truck", Shape(polygon([(x0 + s * 2.15, gy - s * 0.88), (x0 + s * 2.5, gy - s * 0.88), (x0 + s * 2.74, gy - s * 0.56), (x0 + s * 2.15, gy - s * 0.56)]), fill="#BFE3F2"))
+    doc.add("Truck", Shape(rect(x0, gy - s * 0.3, s * 2.9, s * 0.14), fill=_shade(body, 0.75)))
+    doc.add("Truck", Shape(rect(x0 + s * 2.82, gy - s * 0.38, s * 0.1, s * 0.08), fill="#FFE8A3"))
+    # serving window with an awning and a counter
+    wx, wy, ww, wh = x0 + s * 0.25, gy - s * 0.98, s * 1.45, s * 0.5
+    doc.add("Truck", Shape(rect(wx, wy, ww, wh), fill="#3D3B4E"))
+    doc.add("Truck", Shape(rect(wx, wy + wh * 0.55, ww, wh * 0.04), fill="#55536A"))           # a shelf
+    for j in range(4):                                # cups and a plate stack on the shelf
+        cxp = wx + ww * (0.14 + j * 0.24)
+        if j % 2 == 0:
+            doc.add("Truck", Shape(polygon([(cxp - ww * 0.04, wy + wh * 0.3), (cxp + ww * 0.04, wy + wh * 0.3), (cxp + ww * 0.03, wy + wh * 0.55),
+                                            (cxp - ww * 0.03, wy + wh * 0.55)]), fill=white if j else acc))
+        else:
+            for q in range(3):
+                doc.add("Truck", Shape(rect(cxp - ww * 0.06, wy + wh * (0.5 - q * 0.05), ww * 0.12, wh * 0.035), fill=white))
+    doc.add("Truck", Shape(rect(wx - s * 0.05, wy + wh, ww + s * 0.1, s * 0.06), fill=white))
+    stripes = 8
+    for j in range(stripes):
+        ax = wx - s * 0.1 + j * (ww + s * 0.2) / stripes
+        sw = (ww + s * 0.2) / stripes
+        doc.add("Truck", Shape(polygon([(ax, wy - s * 0.18), (ax + sw, wy - s * 0.18), (ax + sw, wy - s * 0.02), (ax + sw / 2, wy + s * 0.04),
+                                        (ax, wy - s * 0.02)]), fill=white if j % 2 else acc))
+    # string lights along the awning
+    for j in range(11):
+        lx = wx - s * 0.05 + j * (ww + s * 0.1) / 10
+        ly = wy - s * 0.2 - math.sin(math.pi * (j % 5) / 5) * s * 0.02
+        doc.add("Truck", Shape(circle(lx, ly, s * 0.022), fill=["#FFD166", "#EF476F", "#06D6A0", "#FFFFFF"][j % 4]))
+    # cab details: door, handle, mirror, bumper, wheel arches
+    doc.add("Truck", Shape(polygon([(x0 + s * 2.1, gy - s * 0.9), (x0 + s * 2.1, gy - s * 0.32), (x0 + s * 2.62, gy - s * 0.32)], closed=False),
+                           stroke=_shade(body, 0.7), width=s * 0.015))
+    doc.add("Truck", Shape(rect(x0 + s * 2.18, gy - s * 0.5, s * 0.1, s * 0.03), fill=_shade(body, 0.6)))
+    doc.add("Truck", Shape(rect(x0 + s * 2.76, gy - s * 0.78, s * 0.05, s * 0.14), fill=ink))
+    doc.add("Truck", Shape(polygon(_rr(x0 + s * 2.75, gy - s * 0.2, s * 0.22, s * 0.1, s * 0.04)), fill="#9AA0A6"))
+    for wxp in (x0 + s * 0.55, x0 + s * 2.4):
+        doc.add("Truck", Shape(polygon(_arc(wxp, gy - s * 0.12, s * 0.27, s * 0.27, math.pi, math.tau, 20)), fill=_shade(body, 0.55)))
+    # the sign on the roof
+    sx, sw_, sh_ = x0 + s * 0.35, s * 1.25, s * 0.32
+    doc.add("Truck", Shape(polygon(_rr(sx, gy - s * 1.55, sw_, sh_, sh_ * 0.2)), fill=white, stroke=ink, width=s * 0.02))
+    word = {"burger": "BURGERS", "ice cream": "ICE CREAM", "coffee": "COFFEE", "tacos": "TACOS", "pizza": "PIZZA"}[kind]
+    _txt(doc, "Text", "fredoka", word, sx + sw_ * 0.58, gy - s * 1.55 + sh_ / 2, sh_ * 0.5, sw_ * 0.66, body)
+    _food_icon(doc, kind, sx + sw_ * 0.13, gy - s * 1.55 + sh_ / 2, sh_ * 0.36, acc, body, ink)
+    for q in (0.2, 0.8):
+        doc.add("Truck", Shape(rect(sx + sw_ * q - s * 0.015, gy - s * 1.23, s * 0.03, s * 0.08), fill=ink))
+    # the menu board on the side
+    doc.add("Truck", Shape(rect(x0 + s * 1.78, gy - s * 0.98, s * 0.22, s * 0.5), fill="#2F3E46"))
+    for j in range(4):
+        doc.add("Truck", Shape(rect(x0 + s * 1.82, gy - s * (0.9 - j * 0.1), s * 0.14, s * 0.02), fill="#FFFFFF"))
+    # wheels
+    for wxp in (x0 + s * 0.55, x0 + s * 2.4):
+        doc.add("Truck", Shape(circle(wxp, gy - s * 0.12, s * 0.2), fill=ink))
+        doc.add("Truck", Shape(circle(wxp, gy - s * 0.12, s * 0.09), fill="#D6D6D6"))
+    return doc, _info("food_truck", [body, white, acc], bg, extra={"subject": f"Food Truck Selling {kind.title()}"})
+
+
+STYLES.update({"eco_badges": "Vegan, organic and eco badges (round)", "food_truck": "Food truck (burgers, ice cream, coffee, tacos, pizza)"})
+SUBJECTS.update({
+    "eco_badges": ("Set Of Vegan, Organic And Eco Friendly Badges", ["vegan", "organic", "eco friendly", "badge", "label", "natural",
+                                                                    "gluten free", "plant based", "healthy", "leaf"]),
+    "food_truck": ("Food Truck", ["food truck", "street food", "fast food", "truck", "van", "business", "festival", "takeaway",
+                                  "summer", "kiosk"]),
+})
+GENERATORS.update({"eco_badges": eco_badges, "food_truck": food_truck})

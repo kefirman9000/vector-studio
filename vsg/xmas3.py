@@ -431,3 +431,162 @@ def gingerbread_dance(rng, W, H, pal=None):
 
 STYLES["gingerbread_dance"] = "Dancing gingerbread men pattern (pop art, seamless)"
 GENERATORS["gingerbread_dance"] = gingerbread_dance
+
+
+# ================================================================ New Year's Eve
+from . import fonts as _F
+from .element_sets import _glyph_rings, _sparkle, _mix
+
+NYE = [  # bg, gold, light gold, accent
+    ("#0B1B33", "#D4AF37", "#F6E27F", "#E8E8E8"),
+    ("#111111", "#C9A227", "#F3DC8B", "#B76E79"),
+    ("#2B0F1E", "#D8A657", "#F5D9A3", "#F2B8C6"),
+    ("#0F2A2A", "#D4AF37", "#F6E27F", "#9FD3C7"),
+]
+NEW_YEAR = 2027
+
+
+def _place(doc, layer, shapes, dx=0.0):
+    for sh in shapes:
+        if dx:
+            sh.path = sh.path.translate(dx, 0)
+        doc.add(layer, sh)
+
+
+def _confetti(doc, rng, W, H, cols, n, avoid=None):
+    for _ in range(n):
+        x, y = rng.uniform(0, W), rng.uniform(0, H)
+        if avoid and avoid[0] < x < avoid[2] and avoid[1] < y < avoid[3]:
+            continue
+        s = min(W, H) * rng.uniform(0.006, 0.014)
+        c = rng.choice(cols)
+        k = rng.random()
+        a = rng.uniform(0, math.pi)
+        if k < 0.4:
+            pts = [(-s, -s * 0.4), (s, -s * 0.4), (s, s * 0.4), (-s, s * 0.4)]
+            doc.add("Confetti", Shape(polygon([(x + px * math.cos(a) - py * math.sin(a), y + px * math.sin(a) + py * math.cos(a)) for px, py in pts]), fill=c))
+        else:
+            doc.add("Confetti", Shape(circle(x, y, s * 0.55), fill=c))
+
+
+def _flute(cx, cy, s, ang):
+    """A champagne flute (bowl, liquid, stem, foot) as (rings, liquid rings), standing on (cx, cy), rotated by ang."""
+    c, sn = math.cos(ang), math.sin(ang)
+    T = lambda pts: [(cx + x * c - y * sn, cy + x * sn + y * c) for x, y in pts]
+    bowl = [(-0.22, -2.0), (0.22, -2.0)] + [(0.22 - 0.06 * t, -2.0 + t * 1.25) for t in (0.3, 0.6, 0.85)] + \
+           [(0.12 * math.cos(t), -0.75 + 0.18 * math.sin(t)) for t in [math.pi * j / 12 for j in range(13)]] + \
+           [(-0.22 + 0.06 * t, -2.0 + t * 1.25) for t in (0.85, 0.6, 0.3)]
+    stem = [(-0.03, -0.6), (0.03, -0.6), (0.035, -0.08), (-0.035, -0.08)]
+    foot = [(0.3 * math.cos(t), -0.05 + 0.07 * math.sin(t)) for t in [math.tau * j / 32 for j in range(32)]]
+    liquid = [(-0.205, -1.55), (0.205, -1.55)] + [(0.2 - 0.06 * t, -1.55 + t * 0.8) for t in (0.3, 0.6, 0.9)] + \
+             [(0.105 * math.cos(t), -0.78 + 0.15 * math.sin(t)) for t in [math.pi * j / 12 for j in range(13)]] + \
+             [(-0.2 + 0.06 * t, -1.55 + t * 0.8) for t in (0.9, 0.6, 0.3)]
+    S_ = lambda pts: [(x * s, y * s) for x, y in pts]
+    glass = _P._clip([T(S_(bowl)), T(S_(stem)), T(S_(foot))], [], "or")
+    return glass, [T(S_(liquid))], T
+
+
+def nye_cheers(rng, W, H, pal=None):
+    bg, gold, light, acc = rng.choice(NYE)
+    doc = Doc(W, H, bg)
+    s = H * 0.28
+    cx = W * 0.5
+    base = H * 0.96
+    tilt = 0.32
+    glass_c = _mix(bg, "#FFFFFF", 0.82)
+    for sd in (-1, 1):
+        ang = -sd * tilt                              # both lean in, so the rims meet in the middle
+        gx = cx + sd * s * (2 * math.sin(tilt) + 0.2)
+        glass, liquid, T = _flute(gx, base, s, ang)
+        doc.add("Glasses", Shape(_P._rings_path(glass), fill=_mix(bg, "#FFFFFF", 0.18), stroke=glass_c, width=s * 0.018, join="round"))
+        doc.add("Glasses", Shape(_P._rings_path(liquid), fill=gold))
+        doc.add("Glasses", Shape(_P._rings_path(_P._clip(liquid, [T([(x * s, y * s) for x, y in [(-0.3, -1.6), (0.3, -1.6), (0.3, -1.45), (-0.3, -1.45)]])], "and")), fill=light))
+        for j in range(9):                            # bubbles rising in the wine
+            bx, by = T([(rng.uniform(-0.12, 0.12) * s, rng.uniform(-1.4, -0.85) * s)])[0]
+            doc.add("Glasses", Shape(circle(bx, by, s * rng.uniform(0.008, 0.016)), fill=light))
+        hx = T([(-0.15 * s, -1.9 * s), (-0.12 * s, -1.0 * s)])
+        doc.add("Glasses", Shape(polygon(hx, closed=False), stroke="#FFFFFF", width=s * 0.025, cap="round"))
+    # the splash where the rims meet
+    tx, ty = cx, base - s * 2.0 * math.cos(tilt)
+    for j in range(16):
+        a = -math.pi / 2 + (j / 15 - 0.5) * 2.4
+        d = s * rng.uniform(0.14, 0.32)
+        doc.add("Splash", Shape(circle(tx + math.cos(a) * d, ty + math.sin(a) * d, s * rng.uniform(0.012, 0.03)), fill=light))
+    for j in range(5):
+        a = -math.pi / 2 + (j / 4 - 0.5) * 1.8
+        doc.add("Splash", Shape(_sparkle(tx + math.cos(a) * s * 0.42, ty + math.sin(a) * s * 0.42, s * rng.uniform(0.05, 0.09), 0.14), fill=light))
+    # the greeting
+    sh, w, _, _ = _F.text("great_vibes", "Happy New Year", W / 2, H * 0.1, H * 0.085, W * 0.8, gold, keep_case=True)
+    _place(doc, "Text", sh)
+    sh, w, _, _ = _F.text("montserrat_bold", str(NEW_YEAR), W / 2, H * 0.22, H * 0.085, W * 0.5, light, keep_case=True)
+    _place(doc, "Text", sh)
+    _confetti(doc, rng, W, H, [gold, light, acc], 140, avoid=(W * 0.2, H * 0.05, W * 0.8, H * 0.36))
+    title = f"Happy New Year {NEW_YEAR} Greeting Card with Champagne Glasses Clinking, Golden Confetti and Sparkles"
+    return doc, _info("nye_cheers", f"Happy New Year {NEW_YEAR} Champagne Toast", ["champagne", "new year", "cheers"],
+                      ["happy new year", str(NEW_YEAR), "champagne", "cheers", "toast", "celebration", "party", "glasses",
+                       "confetti", "gold", "new years eve", "greeting card"], [gold, light, acc], bg, title,
+                      [f"Happy New Year {NEW_YEAR} Champagne Toast", "New Year Champagne Cheers"],
+                      f"Two champagne glasses clinking for a happy new year {NEW_YEAR}, with golden confetti and sparkles.")
+
+
+def _foil(doc, rings, cap, base, light, dark):
+    """A shiny foil balloon look for a filled outline: puffed edge, darker rim, light streaks on the upper left."""
+    puff = _P._offset(rings, cap * 0.06) or rings
+    doc.add("Balloons", Shape(_P._rings_path(puff), fill=dark))
+    inner = _P._offset(puff, -cap * 0.035) or puff
+    doc.add("Balloons", Shape(_P._rings_path(inner), fill=base))
+    core = _P._offset(puff, -cap * 0.1)
+    if core:
+        hi = _P._clip(core, [[(p[0] + cap * 0.06, p[1] + cap * 0.07) for p in r] for r in core], "minus")
+        if hi:
+            doc.add("Balloons", Shape(_P._rings_path(hi), fill=light))
+    return puff
+
+
+def nye_balloons(rng, W, H, pal=None):
+    bg, gold, light, acc = rng.choice(NYE)
+    look = rng.choice(["gold", "silver", "rose"])
+    base, hi, dark = {"gold": (gold, light, _mix(gold, "#000000", 0.35)),
+                      "silver": ("#C9CCD3", "#F4F5F8", "#8B9099"),
+                      "rose": ("#E0A899", "#F8DCD3", "#A86A5C")}[look]
+    doc = Doc(W, H, bg)
+    f = _F.font("fredoka")
+    text = str(NEW_YEAR)
+    cap = min(H * 0.42, W * 0.19)
+    k = cap / f.CAP
+    widths = [f.ADV.get(ch, f.UPM * 0.6) * k for ch in text]
+    gap = cap * 0.08
+    total = sum(widths) + gap * (len(text) - 1)
+    x = W / 2 - total / 2
+    cy = H * 0.52
+    for j, ch in enumerate(text):
+        rings = _P._clip(_glyph_rings("fredoka", ch, x, cy + cap / 2 + (cap * 0.04 if j % 2 else -cap * 0.04), k), [], "or")
+        if rings:
+            puff = _foil(doc, rings, cap, base, hi, dark)
+            # a ribbon string hanging from the bottom of each number
+            by = max(p[1] for r in puff for p in r)
+            bx = x + widths[j] / 2
+            pts = [(bx + math.sin(t * 1.5) * cap * 0.05, by + t * cap * 0.12) for t in range(5)]
+            doc.add("Strings", Shape(smooth_open(pts), stroke=hi, width=cap * 0.012, cap="round"))
+        x += widths[j] + gap
+    sh, w, _, _ = _F.text("great_vibes", "Happy New Year", W / 2, H * 0.14, H * 0.085, W * 0.8, hi, keep_case=True)
+    _place(doc, "Text", sh)
+    # streamers and confetti
+    for j in range(5):                                # gentle streamers across the bottom
+        sx = W * (j / 5) + rng.uniform(-0.03, 0.03) * W
+        sy = H * rng.uniform(0.86, 0.95)
+        pts = [(sx + t * W * 0.035, sy + math.sin(t * 0.9 + j) * H * 0.02) for t in range(7)]
+        doc.add("Confetti", Shape(smooth_open(pts), stroke=rng.choice([base, acc, hi]), width=H * 0.007, cap="round"))
+    _confetti(doc, rng, W, H, [base, hi, acc], 160, avoid=(W * 0.1, H * 0.22, W * 0.9, H * 0.8))
+    title = f"Happy New Year {NEW_YEAR}, Shiny {look.title()} Foil Balloon Numbers with Confetti and Streamers"
+    return doc, _info("nye_balloons", f"Happy New Year {NEW_YEAR} Foil Balloons", ["foil balloons", "new year", str(NEW_YEAR)],
+                      ["happy new year", str(NEW_YEAR), "balloons", "foil balloon", look, "numbers", "party", "celebration",
+                       "confetti", "new years eve", "banner", "greeting"], [base, hi, acc], bg, title,
+                      [f"Happy New Year {NEW_YEAR} Balloons", f"{NEW_YEAR} Foil Balloon Numbers"],
+                      f"Shiny {look} foil balloon numbers {NEW_YEAR} with confetti and streamers for a happy new year.")
+
+
+STYLES["nye_cheers"] = f"New Year {NEW_YEAR}: champagne glasses toast"
+STYLES["nye_balloons"] = f"New Year {NEW_YEAR}: foil balloon numbers"
+GENERATORS["nye_cheers"] = nye_cheers
+GENERATORS["nye_balloons"] = nye_balloons
