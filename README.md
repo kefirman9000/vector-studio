@@ -15,6 +15,10 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.140.0
+
+- Photo booth props now also come in a Christmas set (Santa hat and beard, reindeer antlers, elf hat, red nose, mistletoe, candy cane, HO HO HO bubbles) and a New Year set (2027 glasses and crown, clock at midnight, gold party hat, CHEERS bubbles).
+
 ## New in 1.139.0
 
 - New Year 2027 (in Christmas): a champagne toast card (two flutes clinking, splash, confetti, "Happy New Year 2027") and shiny foil balloon numbers 2027 in gold, silver or rose gold.

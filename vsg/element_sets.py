@@ -1010,15 +1010,31 @@ BOOTH = [["#111111", "#F2C14E", "#F25F8E", "#E63946", "#FFFFFF"], ["#1B1B1B", "#
          ["#2B2D42", "#FFB703", "#FB6F92", "#E5383B", "#FFFFFF"]]
 
 
+_BOOTH_THEME = None      # for testing one theme
+
+
 def photo_booth(rng, W, H, pal=None):
     ink, gold, pink, red, white = rng.choice(BOOTH)
-    bg = rng.choice(["#FFFFFF", "#FFF6E9", "#F3EFFA"])
+    theme = _BOOTH_THEME or rng.choice(["party", "party", "christmas", "newyear"])
+    bg = rng.choice(["#FFFFFF", "#FFF6E9", "#F3EFFA"]) if theme != "newyear" else rng.choice(["#FFFFFF", "#F6F1E7"])
     doc = Doc(W, H, bg)
     nx, ny = 4, 3
     cw, ch = W / nx, H / ny
-    words = rng.sample(["LOL", "PARTY!", "CHEERS", "WOW!", "OMG", "SELFIE", "YAY!", "BESTIES", "HAPPY"], 3)
-    kinds = ["mustache", "glasses", "lips", "bowtie", "tophat", "crown", "heart_glasses", "party_hat", "bubble", "bubble2",
-             "star_glasses", "bubble3"]
+    green = "#1F6B3A"
+    if theme == "christmas":
+        red, pink = "#C8102E", "#C8102E"
+        words = rng.sample(["HO HO HO", "MERRY XMAS", "NICE LIST", "JOY", "NAUGHTY"], 3)
+        kinds = ["santa_hat", "beard", "antlers", "elf_hat", "red_nose", "mistletoe", "candy_cane", "glasses", "bowtie",
+                 "bubble", "bubble2", "bubble3"]
+    elif theme == "newyear":
+        gold = "#D4AF37"
+        words = rng.sample(["CHEERS!", "HELLO 2027", "NEW YEAR", "BYE 2026", "PARTY!"], 3)
+        kinds = ["year_glasses", "year_crown", "party_hat", "bowtie", "mustache", "lips", "clock", "star_glasses", "tophat",
+                 "bubble", "bubble2", "bubble3"]
+    else:
+        words = rng.sample(["LOL", "PARTY!", "CHEERS", "WOW!", "OMG", "SELFIE", "YAY!", "BESTIES", "HAPPY"], 3)
+        kinds = ["mustache", "glasses", "lips", "bowtie", "tophat", "crown", "heart_glasses", "party_hat", "bubble", "bubble2",
+                 "star_glasses", "bubble3"]
     rng.shuffle(kinds)
     wi = 0
     for i in range(nx * ny):
@@ -1090,6 +1106,89 @@ def photo_booth(rng, W, H, pal=None):
                 doc.add("Props", Shape(polygon([(cx - w_, y_), (cx + w_, y_)], closed=False), stroke=gold, width=s * 0.09))
             doc.add("Props", Shape(circle(cx, cy - s * 0.95, s * 0.14), fill=gold))
             top_y = cy + s * 0.35
+        elif k == "santa_hat":
+            hat = [(cx - s * 0.85, cy + s * 0.2), (cx - s * 0.6, cy - s * 0.4), (cx - s * 0.1, cy - s * 0.75), (cx + s * 0.55, cy - s * 0.7),
+                   (cx + s * 0.9, cy - s * 0.35), (cx + s * 0.6, cy - s * 0.45), (cx + s * 0.3, cy - s * 0.3), (cx + s * 0.75, cy + s * 0.2)]
+            doc.add("Props", Shape(_smooth_closed(hat, 0.5), fill=red))
+            doc.add("Props", Shape(polygon(_rr(cx - s * 0.95, cy + s * 0.08, s * 1.9, s * 0.32, s * 0.16)), fill="#FFFFFF", stroke="#E3E3E3", width=s * 0.03))
+            doc.add("Props", Shape(circle(cx + s * 0.92, cy - s * 0.32, s * 0.17), fill="#FFFFFF", stroke="#E3E3E3", width=s * 0.03))
+            top_y = cy + s * 0.4
+        elif k == "beard":
+            # a big fluffy Santa beard: puffs round a U, with a mouth hole and a curly moustache on top
+            puffs = [_ellipse(cx + math.cos(t) * s * 0.7, cy + s * 0.1 + math.sin(t) * s * 0.7, s * 0.3, s * 0.3, 0, 28)
+                     for t in [math.pi * (-0.05 + 1.1 * j / 8) for j in range(9)]]
+            body_ = _ellipse(cx, cy + s * 0.25, s * 0.72, s * 0.55)
+            beard = _P._clip(puffs + [body_], [_ellipse(cx, cy + s * 0.05, s * 0.26, s * 0.14)], "minus")
+            doc.add("Props", Shape(_rp(beard), fill="#FFFFFF", stroke="#D0D0D0", width=s * 0.035, join="round"))
+            for sd in (-1, 1):
+                doc.add("Props", Shape(polygon(_ellipse(cx + sd * s * 0.3, cy - s * 0.12, s * 0.36, s * 0.15, sd * 0.3)), fill="#FFFFFF", stroke="#D0D0D0", width=s * 0.035))
+            top_y = cy + s * 0.95
+        elif k == "antlers":
+            brown = "#8B5A3C"
+            doc.add("Props", Shape(polygon(_arc(cx, cy + s * 0.45, s * 0.75, s * 0.55, math.pi * 1.08, math.pi * 1.92, 24), closed=False), stroke=brown, width=s * 0.08, cap="round"))
+            for sd in (-1, 1):
+                for a, b in [((sd * 0.45, -0.0), (sd * 0.7, -0.85)), ((sd * 0.58, -0.4), (sd * 0.95, -0.55)), ((sd * 0.66, -0.65), (sd * 0.45, -0.95))]:
+                    doc.add("Props", Shape(_rp([_capsule((cx + a[0] * s, cy + a[1] * s), (cx + b[0] * s, cy + b[1] * s), s * 0.06)]), fill=brown))
+                doc.add("Props", Shape(polygon(_ellipse(cx + sd * s * 0.42, cy + s * 0.08, s * 0.16, s * 0.07, sd * 0.4)), fill="#C99A78"))
+            top_y = cy - s * 0.1                       # the stick runs up to the headband
+        elif k == "elf_hat":
+            doc.add("Props", Shape(_smooth_closed([(cx - s * 0.65, cy + s * 0.2), (cx - s * 0.15, cy - s * 0.6), (cx + s * 0.7, cy - s * 0.95),
+                                                   (cx + s * 0.25, cy - s * 0.35), (cx + s * 0.65, cy + s * 0.2)], 0.4), fill=green))
+            for j in range(6):
+                doc.add("Props", Shape(polygon([(cx - s * 0.7 + j * s * 0.24, cy + s * 0.1), (cx - s * 0.58 + j * s * 0.24, cy + s * 0.38),
+                                                (cx - s * 0.46 + j * s * 0.24, cy + s * 0.1)]), fill=red if j % 2 else "#FFFFFF"))
+            doc.add("Props", Shape(circle(cx + s * 0.72, cy - s * 0.95, s * 0.12), fill=gold))
+            top_y = cy + s * 0.38
+        elif k == "red_nose":
+            doc.add("Props", Shape(circle(cx, cy, s * 0.42), fill=red))
+            doc.add("Props", Shape(polygon(_ellipse(cx - s * 0.14, cy - s * 0.15, s * 0.12, s * 0.08, -0.5)), fill=_mix(red, "#FFFFFF", 0.6)))
+            top_y = cy + s * 0.4
+        elif k == "mistletoe":
+            for j, a in enumerate((-0.9, -0.3, 0.3, 0.9)):
+                doc.add("Props", Shape(polygon(_leaf(cx, cy - s * 0.15, s * 0.75, math.pi / 2 + a * 1.2 - math.pi, 0.38)), fill=green if j % 2 else _shade(green, 1.25)))
+            for (dx, dy) in [(-0.1, -0.15), (0.1, -0.18), (0.0, -0.02)]:
+                doc.add("Props", Shape(circle(cx + dx * s, cy + dy * s, s * 0.1), fill="#FFFFFF", stroke="#D9D9D9", width=s * 0.02))
+            top_y = cy + s * 0.05
+        elif k == "candy_cane":
+            # a white cane with red stripes: the path resampled evenly, then red dashes every other step
+            path = [(cx + s * 0.15, cy + s * 0.55), (cx + s * 0.15, cy - s * 0.25)] + _arc(cx - s * 0.15, cy - s * 0.25, s * 0.3, s * 0.3, 0, -math.pi, 24)[1:]
+            even, step, acc_ = [path[0]], s * 0.09, 0.0
+            for a_, b_ in zip(path, path[1:]):
+                seg = math.hypot(b_[0] - a_[0], b_[1] - a_[1])
+                t = step - acc_
+                while t <= seg:
+                    even.append((a_[0] + (b_[0] - a_[0]) * t / seg, a_[1] + (b_[1] - a_[1]) * t / seg))
+                    t += step
+                acc_ = seg - (t - step)
+            doc.add("Props", Shape(polygon(path, closed=False), stroke="#D0D0D0", width=s * 0.25, cap="round", join="round"))
+            doc.add("Props", Shape(polygon(path, closed=False), stroke="#FFFFFF", width=s * 0.21, cap="round", join="round"))
+            for j in range(0, len(even) - 1, 2):
+                doc.add("Props", Shape(polygon([even[j], even[j + 1]], closed=False), stroke=red, width=s * 0.21, cap="butt"))
+            top_y = cy + s * 0.55
+        elif k == "year_glasses":
+            for sd in (-1, 1):
+                doc.add("Props", Shape(circle(cx + sd * s * 0.5, cy, s * 0.34), fill="#2B2B2B", stroke=gold, width=s * 0.1))
+            doc.add("Props", Shape(smooth_open([(cx - s * 0.16, cy - s * 0.05), (cx, cy - s * 0.13), (cx + s * 0.16, cy - s * 0.05)]), stroke=gold, width=s * 0.09, cap="round"))
+            _txt(doc, "Props", "montserrat_bold", "2027", cx, cy - s * 0.6, s * 0.36, s * 1.6, gold)
+            top_y = cy + s * 0.34
+            doc.add("Sticks", Shape(rect(cx + s * 0.5 - s * 0.035, top_y, s * 0.07, ch * 0.42), fill=gold))
+            continue
+        elif k == "year_crown":
+            pts = [(cx - s * 0.85, cy + s * 0.35), (cx - s * 0.95, cy - s * 0.55), (cx - s * 0.45, cy - s * 0.1), (cx, cy - s * 0.75),
+                   (cx + s * 0.45, cy - s * 0.1), (cx + s * 0.95, cy - s * 0.55), (cx + s * 0.85, cy + s * 0.35)]
+            doc.add("Props", Shape(polygon(pts), fill=gold))
+            _txt(doc, "Props", "montserrat_bold", "2027", cx, cy + s * 0.12, s * 0.3, s * 1.3, "#2B2B2B")
+            top_y = cy + s * 0.35
+        elif k == "clock":
+            doc.add("Props", Shape(circle(cx, cy, s * 0.62), fill="#FFFFFF", stroke=gold, width=s * 0.1))
+            for j in range(12):
+                a = math.tau * j / 12
+                doc.add("Props", Shape(polygon([(cx + math.cos(a) * s * 0.44, cy + math.sin(a) * s * 0.44), (cx + math.cos(a) * s * 0.52, cy + math.sin(a) * s * 0.52)], closed=False),
+                                       stroke="#2B2B2B", width=s * 0.04, cap="round"))
+            doc.add("Props", Shape(polygon([(cx, cy), (cx, cy - s * 0.42)], closed=False), stroke="#2B2B2B", width=s * 0.06, cap="round"))
+            doc.add("Props", Shape(polygon([(cx, cy), (cx - s * 0.08, cy - s * 0.3)], closed=False), stroke="#2B2B2B", width=s * 0.08, cap="round"))
+            doc.add("Props", Shape(circle(cx, cy, s * 0.05), fill=red))
+            top_y = cy + s * 0.62
         else:  # speech bubbles
             word = words[wi % len(words)]
             wi += 1
