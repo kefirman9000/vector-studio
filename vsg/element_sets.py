@@ -70,7 +70,8 @@ def _info(style, colors, bg, size_class="design_elements", extra=None):
     d = {"kind": "background", "style": style, "subject": title, "motifs": tags[:5],
          "tags": tags + ["vector illustration", "set", "isolated", "trendy", "graphic design"],
          "colors": colors, "bg": bg, "size_class": size_class, "adobe_category": 8,
-         "ss_categories": ["Backgrounds/Textures", "Objects"]}
+         "ss_categories": ["Backgrounds/Textures", "Objects"],
+         "themed": True, "noun": ""}            # an element set, not a background: no "Background" on the title
     if extra:
         d.update(extra)
     return d
