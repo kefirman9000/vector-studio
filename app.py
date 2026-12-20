@@ -541,16 +541,28 @@ class App(SimpleMode, tk.Tk):
             for attr in (20, 19):
                 if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(val), ctypes.sizeof(val)) == 0:
                     break
-            self.withdraw()
-            self.deiconify()
+            # repaint just the title bar. Hiding and re-showing the window did the same but redrew every widget
+            # in it, with a visible flash, which made switching the theme feel slow
+            SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE, SWP_FRAMECHANGED = 0x1, 0x2, 0x4, 0x10, 0x20
+            ctypes.windll.user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0,
+                                              SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)
         except Exception:
             pass
 
     def _toggle_theme(self):
         self.dark = not self.dark
+        try:
+            self.configure(cursor="watch")              # restyling every widget takes a moment: say so
+            self.update_idletasks()
+        except tk.TclError:
+            pass
         self._theme()
         self._style_texts()
         self._dark_titlebar()
+        try:
+            self.configure(cursor="")
+        except tk.TclError:
+            pass
         self.ui["theme"] = "dark" if self.dark else "light"
         jobs._save("ui.json", self.ui)
 
