@@ -1018,6 +1018,7 @@ def photo_booth(rng, W, H, pal=None):
     theme = _BOOTH_THEME or rng.choice(["party", "party", "christmas", "newyear"])
     bg = rng.choice(["#FFFFFF", "#FFF6E9", "#F3EFFA"]) if theme != "newyear" else rng.choice(["#FFFFFF", "#F6F1E7"])
     doc = Doc(W, H, bg)
+    doc.layer("Sticks")                               # created first, so every stick draws under its prop or sign
     nx, ny = 4, 3
     cw, ch = W / nx, H / ny
     green = "#1F6B3A"
