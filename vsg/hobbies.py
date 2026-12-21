@@ -284,5 +284,287 @@ def bowling_darts(rng, W, H, pal=None):
                       element=theme == "mixed", extra=None if theme == "mixed" else {"themed": True, "noun": ""})
 
 
-STYLES = {"western_set": "Wild West icons", "bowling_darts": "Bowling and darts"}
+# ---------------------------------------------------------------- fishing
+def _treble(doc, L, x, y, s, col="#8A9099"):
+    """A treble hook hanging from (x, y)."""
+    doc.add(L, Shape(circle(x, y, s * 0.05), fill=None, stroke=col, width=s * 0.025))
+    doc.add(L, Shape(polygon([(x, y + s * 0.05), (x, y + s * 0.4)], closed=False), stroke=col, width=s * 0.03))
+    for d in (-1, 0, 1):
+        pts = [(x, y + s * 0.4), (x + d * s * 0.12, y + s * 0.48), (x + d * s * 0.2 + (0.02 if d == 0 else 0) * s, y + s * 0.4),
+               (x + d * s * 0.2, y + s * 0.28)]
+        if d == 0:
+            pts = [(x, y + s * 0.4), (x + s * 0.07, y + s * 0.5), (x + s * 0.15, y + s * 0.42), (x + s * 0.15, y + s * 0.3)]
+        doc.add(L, Shape(smooth_open(pts), stroke=col, width=s * 0.03, cap="round"))
+        tip = pts[-1]
+        doc.add(L, Shape(polygon([tip, (tip[0] - s * 0.04 * (1 if d >= 0 else -1), tip[1] + s * 0.06), (tip[0], tip[1] + s * 0.03)]), fill=col))
+
+
+def _fish_body(cx, cy, s, ang=0.0):
+    pts = [(cx - s * 0.75, cy), (cx - s * 0.55, cy - s * 0.28), (cx - s * 0.1, cy - s * 0.36), (cx + s * 0.35, cy - s * 0.22), (cx + s * 0.5, cy - s * 0.08),
+           (cx + s * 0.85, cy - s * 0.3), (cx + s * 0.78, cy), (cx + s * 0.85, cy + s * 0.3), (cx + s * 0.5, cy + s * 0.08), (cx + s * 0.35, cy + s * 0.2),
+           (cx - s * 0.1, cy + s * 0.3), (cx - s * 0.55, cy + s * 0.22)]
+    p = smooth_closed(pts, 0.3)
+    return p.rotate(ang, cx, cy) if ang else p
+
+
+def _fishing_item(doc, it, cx, cy, s, rng):
+    L = "Icons"
+    if it == "spoon":
+        body = smooth_closed([(cx, cy - s * 0.55), (cx + s * 0.25, cy - s * 0.2), (cx + s * 0.28, cy + s * 0.25), (cx, cy + s * 0.5), (cx - s * 0.28, cy + s * 0.25),
+                              (cx - s * 0.25, cy - s * 0.2)], 0.45)
+        from .clipshape import clip
+        doc.add(L, Shape(body, fill="#C9CED6"))
+        for sh in clip([Shape(rect(cx - s, cy - s * 0.05, s * 2, s * 0.12), fill="#D62839"), Shape(rect(cx + s * 0.02, cy - s, s, s * 2), fill="#A7AEB8")], body):
+            doc.add(L, sh)
+        doc.add(L, Shape(body, fill=None, stroke="#6E747C", width=s * 0.02))
+        doc.add(L, Shape(circle(cx, cy - s * 0.62, s * 0.06), fill=None, stroke="#8A9099", width=s * 0.025))
+        _treble(doc, L, cx, cy + s * 0.5, s * 0.8)
+    elif it == "crankbait":
+        body = _fish_body(cx, cy - s * 0.15, s * 0.8)
+        doc.add(L, Shape(body, fill="#B7D84B"))
+        from .clipshape import clip
+        bars = [Shape(rect(cx - s * 0.4 + k * s * 0.22, cy - s, s * 0.08, s * 2), fill="#1E3B23") for k in range(4)] + \
+               [Shape(rect(cx - s, cy - s * 0.05, s * 2, s), fill="#F28C28")]
+        for sh in clip(bars, body):
+            doc.add(L, sh)
+        doc.add(L, Shape(body, fill=None, stroke="#2B3A1E", width=s * 0.03))
+        doc.add(L, Shape(polygon([(cx - s * 0.58, cy - s * 0.05), (cx - s * 0.95, cy + s * 0.12), (cx - s * 0.9, cy + s * 0.2), (cx - s * 0.5, cy + s * 0.05)]),
+                         fill="#E8F1F6", stroke="#9DB3C2", width=s * 0.015))
+        doc.add(L, Shape(circle(cx - s * 0.42, cy - s * 0.22, s * 0.07), fill="#F2C14E"))
+        doc.add(L, Shape(circle(cx - s * 0.42, cy - s * 0.22, s * 0.035), fill=INK))
+        _treble(doc, L, cx - s * 0.2, cy + s * 0.08, s * 0.7)
+        _treble(doc, L, cx + s * 0.3, cy + s * 0.05, s * 0.7)
+    elif it == "fly":
+        doc.add(L, Shape(smooth_open([(cx - s * 0.5, cy - s * 0.1), (cx + s * 0.35, cy - s * 0.1), (cx + s * 0.5, cy + s * 0.25), (cx + s * 0.2, cy + s * 0.42),
+                                      (cx, cy + s * 0.25)]), stroke="#8A9099", width=s * 0.035, cap="round"))
+        doc.add(L, Shape(circle(cx - s * 0.55, cy - s * 0.1, s * 0.05), fill=None, stroke="#8A9099", width=s * 0.025))
+        for k, col in enumerate(("#F2C14E", "#D62839", "#1D6FD1", "#1E9E4A", "#F28C28")):
+            a = math.pi + 0.5 - k * 0.22
+            from .refs7 import _lens
+            doc.add(L, Shape(_lens(cx - s * 0.2, cy - s * 0.15, a + math.pi, s * 0.75, s * 0.08), fill=col))
+        doc.add(L, Shape(ellipse(cx - s * 0.1, cy - s * 0.1, s * 0.3, s * 0.1), fill="#4A2E1A"))
+        for k in range(4):
+            doc.add(L, Shape(polygon([(cx - s * 0.3 + k * s * 0.13, cy - s * 0.18), (cx - s * 0.3 + k * s * 0.13, cy - s * 0.02)], closed=False), stroke="#F2C14E",
+                             width=s * 0.02))
+    elif it == "bobber":
+        doc.add(L, Shape(polygon([(cx, cy - s * 0.85), (cx, cy + s * 0.8)], closed=False), stroke="#4A4A50", width=s * 0.04))
+        doc.add(L, Shape(circle(cx, cy, s * 0.45), fill="#FFFFFF", stroke=INK, width=s * 0.03))
+        from .clipshape import clip
+        for sh in clip([Shape(rect(cx - s, cy - s, s * 2, s), fill="#D62839")], circle(cx, cy, s * 0.45)):
+            doc.add(L, sh)
+        doc.add(L, Shape(circle(cx, cy, s * 0.45), fill=None, stroke=INK, width=s * 0.03))
+        doc.add(L, Shape(rect(cx - s * 0.45, cy - s * 0.02, s * 0.9, s * 0.04), fill=INK))
+        doc.add(L, Shape(ellipse(cx - s * 0.2, cy - s * 0.22, s * 0.1, s * 0.06, -0.6), fill="#FFFFFF"))
+    elif it == "hook":
+        pts = [(cx + s * 0.1, cy - s * 0.75), (cx + s * 0.1, cy + s * 0.3), (cx - s * 0.05, cy + s * 0.65), (cx - s * 0.35, cy + s * 0.6), (cx - s * 0.42, cy + s * 0.3),
+               (cx - s * 0.4, cy + s * 0.05)]
+        doc.add(L, Shape(smooth_open(pts), stroke="#6E747C", width=s * 0.08, cap="round"))
+        doc.add(L, Shape(polygon([(cx - s * 0.4, cy + s * 0.02), (cx - s * 0.48, cy + s * 0.2), (cx - s * 0.36, cy + s * 0.14)]), fill="#6E747C"))
+        doc.add(L, Shape(circle(cx + s * 0.1, cy - s * 0.82, s * 0.09), fill=None, stroke="#6E747C", width=s * 0.05))
+        doc.add(L, Shape(smooth_open([(cx + s * 0.1, cy - s * 0.9), (cx + s * 0.2, cy - s * 1.05), (cx + s * 0.4, cy - s * 1.1)]), stroke="#4A4A50", width=s * 0.015))
+    elif it == "reel":
+        doc.add(L, Shape(rounded_rect(cx - s * 0.55, cy - s * 0.35, s * 0.55, s * 0.7, s * 0.12), fill="#2E3440"))
+        doc.add(L, Shape(rounded_rect(cx - s * 0.85, cy - s * 0.25, s * 0.35, s * 0.5, s * 0.06), fill="#B9BEC5"))
+        for k in range(6):
+            doc.add(L, Shape(rect(cx - s * 0.84, cy - s * 0.2 + k * s * 0.07, s * 0.33, s * 0.03), fill="#D9DDE2"))
+        doc.add(L, Shape(smooth_open([(cx - s * 0.85, cy - s * 0.3), (cx - s * 0.95, cy), (cx - s * 0.85, cy + s * 0.3)]), stroke="#8A9099", width=s * 0.035))
+        doc.add(L, Shape(polygon([(cx - s * 0.28, cy - s * 0.35), (cx - s * 0.2, cy - s * 0.75), (cx + s * 0.25, cy - s * 0.75)], closed=False), stroke="#2E3440",
+                         width=s * 0.1, cap="round"))
+        doc.add(L, Shape(rounded_rect(cx - s * 0.05, cy - s * 0.85, s * 0.6, s * 0.12, s * 0.06), fill="#2E3440"))
+        doc.add(L, Shape(polygon([(cx, cy), (cx + s * 0.45, cy + s * 0.35)], closed=False), stroke="#B9BEC5", width=s * 0.06, cap="round"))
+        doc.add(L, Shape(ellipse(cx + s * 0.5, cy + s * 0.42, s * 0.08, s * 0.14, -0.6), fill="#D62839"))
+        doc.add(L, Shape(circle(cx - s * 0.02, cy, s * 0.1), fill="#B9BEC5"))
+    elif it == "rod":
+        a = -0.75
+        x0, y0 = cx - s * 0.65, cy + s * 0.75
+        x1, y1 = x0 + math.cos(a) * s * 1.7, y0 + math.sin(a) * s * 1.7
+        doc.add(L, Shape(_taper_line(x0, y0, x1, y1, s * 0.07, s * 0.015), fill="#2E3440"))
+        doc.add(L, Shape(_taper_line(x0, y0, x0 + math.cos(a) * s * 0.4, y0 + math.sin(a) * s * 0.4, s * 0.09, s * 0.08), fill="#8A5A2B"))
+        for t in (0.45, 0.62, 0.78, 0.92):
+            gx, gy = x0 + math.cos(a) * s * 1.7 * t, y0 + math.sin(a) * s * 1.7 * t
+            doc.add(L, Shape(circle(gx + s * 0.03, gy + s * 0.04, s * 0.03), fill=None, stroke="#B9BEC5", width=s * 0.012))
+        doc.add(L, Shape(circle(x0 + math.cos(a) * s * 0.5 + s * 0.08, y0 + math.sin(a) * s * 0.5 + s * 0.1, s * 0.12), fill="#B9BEC5"))
+        doc.add(L, Shape(smooth_open([(x1, y1), (x1 + s * 0.12, y1 + s * 0.5), (x1 + s * 0.05, y1 + s * 0.95)]), stroke="#4A4A50", width=s * 0.012))
+        doc.add(L, Shape(smooth_open([(x1 + s * 0.05, y1 + s * 0.95), (x1 + s * 0.05, y1 + s * 1.1), (x1 - s * 0.05, y1 + s * 1.15), (x1 - s * 0.08, y1 + s * 1.05)]),
+                         stroke="#6E747C", width=s * 0.025))
+    elif it == "fish":
+        body = _fish_body(cx, cy, s, 0.0)
+        col = rng.choice(["#6E8B3D", "#3F7F8C", "#8C6B3F"])
+        from .clipshape import clip
+        doc.add(L, Shape(body, fill=col))
+        for sh in clip([Shape(rect(cx - s, cy + s * 0.02, s * 2, s), fill=mix(col, "#FFFFFF", 0.55))] +
+                       [Shape(ellipse(cx - s * 0.2 + k * s * 0.2, cy - s * 0.05, s * 0.05, s * 0.12), fill=shade(col, -0.25)) for k in range(4)], body):
+            doc.add(L, sh)
+        doc.add(L, Shape(smooth_closed([(cx - s * 0.25, cy - s * 0.32), (cx - s * 0.05, cy - s * 0.55), (cx + s * 0.3, cy - s * 0.25)], 0.4), fill=shade(col, -0.2)))
+        doc.add(L, Shape(body, fill=None, stroke=shade(col, -0.45), width=s * 0.025))
+        doc.add(L, Shape(circle(cx - s * 0.5, cy - s * 0.08, s * 0.06), fill="#FFFFFF"))
+        doc.add(L, Shape(circle(cx - s * 0.5, cy - s * 0.08, s * 0.03), fill=INK))
+        doc.add(L, Shape(smooth_open([(cx - s * 0.35, cy - s * 0.2), (cx - s * 0.3, cy), (cx - s * 0.35, cy + s * 0.15)]), stroke=shade(col, -0.45), width=s * 0.02))
+    else:  # soft plastic worm
+        pts = [(cx - s * 0.7 + s * 1.4 * t, cy + math.sin(t * math.tau * 1.3) * s * 0.25) for t in [i / 30 for i in range(31)]]
+        doc.add(L, Shape(_taper_pts(pts, s * 0.16, s * 0.05), fill="#7B2CBF"))
+        for k in range(4):
+            x, y = pts[6 + k]
+            doc.add(L, Shape(circle(x, y, s * 0.085), fill=None, stroke="#9D5BD8", width=s * 0.015))
+
+
+def _taper_pts(pts, w0, w1):
+    from .refs8 import _taper
+    return _taper(pts, w0, w1)
+
+
+def _taper_line(x0, y0, x1, y1, w0, w1):
+    return _taper_pts([(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) for t in [i / 10 for i in range(11)]], w0, w1)
+
+
+def fishing_set(rng, W, H, pal=None):
+    bg = rng.choice(["#FFFFFF", "#F3F6F4", "#E8F1F2", "#F6F1E7"])
+    doc = Doc(W, H, bg)
+    doc.layer("Tiles")
+    doc.layer("Icons")
+    items = ["spoon", "crankbait", "fly", "bobber", "hook", "reel", "rod", "fish", "worm"]
+    rng.shuffle(items)
+    tiles = rng.random() < 0.4
+    for i, (cx, cy, cw, ch) in enumerate(_grid(9, W, H, 0.05)):
+        s = min(cw, ch) * 0.36
+        if tiles:
+            doc.add("Tiles", Shape(circle(cx, cy, s * 1.3), fill=mix("#3F7F8C", bg, 0.88)))
+        _fishing_item(doc, items[i], cx, cy, s, rng)
+    title = ("Set of Fishing Tackle Icons, Spoon Lure, Crankbait, Fly, Bobber, Hook, Reel, Rod, Bass Fish and Soft Plastic Worm, Angling "
+             "Vector Elements")
+    return doc, _info("fishing_set", "Fishing Tackle Set", title, ["Set of Fishing Tackle", "Fishing Lures and Tackle", "Fishing Icons Set"],
+                      "Nine pieces of fishing tackle and a fish.",
+                      ["fishing", "fishing lure", "tackle", "bait", "hook", "bobber", "fishing rod", "reel", "fly fishing", "bass", "angling",
+                       "fisherman", "outdoor", "set", "icons"], ["#3F7F8C", "#D62839", "#B7D84B"], bg)
+
+
+# ---------------------------------------------------------------- tattoo flash
+TAT = {"red": "#C8322B", "green": "#2E7D4F", "yellow": "#E8B83A", "teal": "#2A8C8C", "navy": "#1F3A5F", "skin": "#F3E9D2"}
+
+
+def _tat_item(doc, F, it, cx, cy, s, word):
+    L = "Flash"
+    lw = s * 0.055
+    T = TAT
+    if it == "swallow":
+        wing_l = smooth_closed([(cx - s * 0.05, cy - s * 0.1), (cx - s * 0.5, cy - s * 0.55), (cx - s * 0.95, cy - s * 0.62), (cx - s * 0.75, cy - s * 0.4),
+                                (cx - s * 0.85, cy - s * 0.3), (cx - s * 0.5, cy - s * 0.15), (cx - s * 0.2, cy + s * 0.05)], 0.3)
+        wing_r = smooth_closed([(cx + s * 0.05, cy - s * 0.05), (cx + s * 0.45, cy - s * 0.6), (cx + s * 0.9, cy - s * 0.75), (cx + s * 0.72, cy - s * 0.5),
+                                (cx + s * 0.8, cy - s * 0.38), (cx + s * 0.45, cy - s * 0.2), (cx + s * 0.15, cy + s * 0.08)], 0.3)
+        body = smooth_closed([(cx - s * 0.32, cy - s * 0.05), (cx - s * 0.12, cy - s * 0.2), (cx + s * 0.25, cy - s * 0.05), (cx + s * 0.45, cy + s * 0.3),
+                              (cx + s * 0.7, cy + s * 0.75), (cx + s * 0.4, cy + s * 0.5), (cx + s * 0.35, cy + s * 0.78), (cx + s * 0.15, cy + s * 0.35),
+                              (cx - s * 0.2, cy + s * 0.15)], 0.25)
+        for p, c in ((wing_l, T["navy"]), (wing_r, T["navy"]), (body, T["navy"])):
+            doc.add(L, Shape(p, fill=c, stroke=INK, width=lw, join="round"))
+        doc.add(L, Shape(smooth_closed([(cx - s * 0.3, cy - s * 0.02), (cx - s * 0.05, cy + s * 0.05), (cx - s * 0.12, cy + s * 0.16)], 0.4), fill=T["red"]))
+        doc.add(L, Shape(smooth_closed([(cx - s * 0.05, cy + s * 0.05), (cx + s * 0.3, cy + s * 0.2), (cx + s * 0.15, cy + s * 0.3), (cx - s * 0.1, cy + s * 0.18)], 0.4),
+                         fill=T["skin"]))
+        doc.add(L, Shape(polygon([(cx - s * 0.32, cy - s * 0.06), (cx - s * 0.45, cy - s * 0.02), (cx - s * 0.32, cy + s * 0.02)]), fill=INK))
+        doc.add(L, Shape(circle(cx - s * 0.18, cy - s * 0.08, s * 0.035), fill=INK))
+        for k in range(3):
+            doc.add(L, Shape(smooth_open([(cx - s * (0.35 + k * 0.15), cy - s * (0.3 + k * 0.08)), (cx - s * (0.55 + k * 0.12), cy - s * (0.42 + k * 0.05))]),
+                             stroke=T["teal"], width=lw * 0.6, cap="round"))
+            doc.add(L, Shape(smooth_open([(cx + s * (0.3 + k * 0.15), cy - s * (0.3 + k * 0.1)), (cx + s * (0.5 + k * 0.12), cy - s * (0.45 + k * 0.07))]),
+                             stroke=T["teal"], width=lw * 0.6, cap="round"))
+    elif it == "anchor":
+        parts = [rect(cx - s * 0.07, cy - s * 0.55, s * 0.14, s * 1.2), rect(cx - s * 0.4, cy - s * 0.42, s * 0.8, s * 0.11)]
+        ring = _difference(circle(cx, cy - s * 0.7, s * 0.17), [circle(cx, cy - s * 0.7, s * 0.09)])
+        from .outline import _stroke_polys, _to_path
+        arc = [(cx + math.cos(a) * s * 0.6, cy + s * 0.05 + math.sin(a) * s * 0.6) for a in [math.pi * 0.1 + i * math.pi * 0.8 / 30 for i in range(31)]]
+        arm = _to_path(_stroke_polys(Shape(polygon(arc, closed=False), stroke="#000", width=s * 0.13, cap="butt"), 1.0))
+        flukes = [polygon([(x, y - s * 0.02), (x + d * s * 0.05, y - s * 0.3), (x - d * s * 0.22, y + s * 0.02)]) for x, y, d in
+                  ((arc[0][0], arc[0][1], 1), (arc[-1][0], arc[-1][1], -1))]
+        shape = _union_paths(parts + [ring, arm] + flukes + [circle(cx + d * s * 0.42, cy - s * 0.365, s * 0.08) for d in (-1, 1)])
+        doc.add(L, Shape(shape, fill=T["teal"], stroke=INK, width=lw, evenodd=True, join="round"))
+        rope = [(cx + math.sin(t * 9) * s * 0.18, cy - s * 0.5 + t * s * 0.95) for t in [i / 40 for i in range(41)]]
+        doc.add(L, Shape(smooth_open(rope), stroke=INK, width=s * 0.07, cap="round"))
+        doc.add(L, Shape(smooth_open(rope), stroke=T["yellow"], width=s * 0.04, cap="round"))
+    elif it == "rose":
+        for d in (-1, 1):
+            from .refs7 import _lens
+            leaf = _lens(cx + d * s * 0.3, cy + s * 0.35, math.pi / 2 - d * 0.9, s * 0.6, s * 0.16)
+            doc.add(L, Shape(leaf, fill=T["green"], stroke=INK, width=lw))
+            doc.add(L, Shape(polygon([(cx + d * s * 0.3, cy + s * 0.35), (cx + d * s * 0.3 + math.cos(math.pi / 2 - d * 0.9) * s * 0.5,
+                                                                           cy + s * 0.35 + math.sin(math.pi / 2 - d * 0.9) * s * 0.5)], closed=False),
+                             stroke=INK, width=lw * 0.5))
+        doc.add(L, Shape(smooth_closed([(cx - s * 0.6, cy - s * 0.1), (cx - s * 0.45, cy - s * 0.55), (cx, cy - s * 0.62), (cx + s * 0.45, cy - s * 0.55),
+                                        (cx + s * 0.6, cy - s * 0.1), (cx + s * 0.45, cy + s * 0.35), (cx, cy + s * 0.45), (cx - s * 0.45, cy + s * 0.35)], 0.35),
+                         fill=T["red"], stroke=INK, width=lw))
+        for k, (a0, r0) in enumerate(((0.3, 0.45), (2.4, 0.38), (4.3, 0.3), (0.9, 0.22))):
+            pts = [(cx + math.cos(a0 + t * 2.2) * s * r0 * (1 - 0.25 * t), cy - s * 0.08 + math.sin(a0 + t * 2.2) * s * r0 * 0.85 * (1 - 0.25 * t))
+                   for t in [i / 14 for i in range(15)]]
+            doc.add(L, Shape(smooth_open(pts), stroke=INK, width=lw * 0.7, cap="round"))
+        doc.add(L, Shape(smooth_open([(cx - s * 0.12, cy - s * 0.1), (cx, cy - s * 0.22), (cx + s * 0.1, cy - s * 0.06), (cx, cy + s * 0.02)]), stroke=INK,
+                         width=lw * 0.7))
+        doc.add(L, Shape(smooth_open([(cx - s * 0.3, cy - s * 0.4), (cx - s * 0.15, cy - s * 0.48)]), stroke="#FFFFFF", width=lw * 0.6, cap="round"))
+    elif it == "heart":
+        hp = [(cx + s * 0.75 * 16 * math.sin(t) ** 3 / 17, cy - s * 0.1 - s * 0.75 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 17)
+              for t in [math.tau * q / 80 for q in range(80)]]
+        doc.add(L, Shape(polygon(hp), fill=T["red"], stroke=INK, width=lw))
+        doc.add(L, Shape(smooth_open([(cx - s * 0.45, cy - s * 0.45), (cx - s * 0.3, cy - s * 0.58)]), stroke="#FFFFFF", width=lw * 0.8, cap="round"))
+        y = cy + s * 0.05
+        for d in (-1, 1):
+            doc.add(L, Shape(polygon([(cx + d * s * 0.7, y - s * 0.05), (cx + d * s * 1.0, y - s * 0.05), (cx + d * s * 0.88, y + s * 0.1), (cx + d * s * 1.0, y + s * 0.25),
+                                      (cx + d * s * 0.7, y + s * 0.25)]), fill=shade(T["skin"], -0.12), stroke=INK, width=lw * 0.8))
+        band = smooth_closed([(cx - s * 0.8, y - s * 0.15), (cx, y - s * 0.22), (cx + s * 0.8, y - s * 0.15), (cx + s * 0.8, y + s * 0.15), (cx, y + s * 0.08),
+                              (cx - s * 0.8, y + s * 0.15)], 0.3)
+        doc.add(L, Shape(band, fill=T["skin"], stroke=INK, width=lw * 0.8))
+        for sh in F.text("bebas", word, cx, y - s * 0.03, s * 0.2, s * 1.3, INK, keep_case=True)[0]:
+            doc.add(L, sh)
+    elif it == "star":
+        for k in range(5):
+            a = -math.pi / 2 + k * math.tau / 5
+            tip = (cx + math.cos(a) * s * 0.85, cy + s * 0.05 + math.sin(a) * s * 0.85)
+            for side, col in ((-1, T["red"]), (1, T["navy"])):
+                b = a + side * math.pi / 5
+                inner = (cx + math.cos(b) * s * 0.34, cy + s * 0.05 + math.sin(b) * s * 0.34)
+                doc.add(L, Shape(polygon([(cx, cy + s * 0.05), tip, inner]), fill=col, stroke=INK, width=lw * 0.8, join="round"))
+    elif it == "dagger":
+        blade = polygon([(cx - s * 0.1, cy - s * 0.3), (cx + s * 0.1, cy - s * 0.3), (cx + s * 0.08, cy + s * 0.55), (cx, cy + s * 0.9), (cx - s * 0.08, cy + s * 0.55)])
+        doc.add(L, Shape(blade, fill="#D9DDE2", stroke=INK, width=lw))
+        doc.add(L, Shape(polygon([(cx, cy - s * 0.25), (cx, cy + s * 0.7)], closed=False), stroke="#9AA3AE", width=lw * 0.6))
+        doc.add(L, Shape(smooth_closed([(cx - s * 0.45, cy - s * 0.35), (cx, cy - s * 0.28), (cx + s * 0.45, cy - s * 0.35), (cx + s * 0.4, cy - s * 0.25),
+                                        (cx, cy - s * 0.2), (cx - s * 0.4, cy - s * 0.25)], 0.3), fill=T["yellow"], stroke=INK, width=lw))
+        doc.add(L, Shape(rounded_rect(cx - s * 0.08, cy - s * 0.75, s * 0.16, s * 0.42, s * 0.05), fill=T["red"], stroke=INK, width=lw))
+        doc.add(L, Shape(circle(cx, cy - s * 0.82, s * 0.1), fill=T["yellow"], stroke=INK, width=lw))
+        for k in range(3):
+            doc.add(L, Shape(polygon([(cx - s * 0.08, cy - s * (0.68 - k * 0.11)), (cx + s * 0.08, cy - s * (0.64 - k * 0.11))], closed=False), stroke=INK,
+                             width=lw * 0.5))
+        for d, ln in ((-1, 0.35), (1, 0.25)):                       # drops
+            x, y = cx + d * s * 0.04, cy + s * 0.9 + ln * s
+            doc.add(L, Shape(smooth_closed([(x, y - s * 0.12), (x + s * 0.06, y), (x, y + s * 0.06), (x - s * 0.06, y)], 0.5), fill=T["red"], stroke=INK, width=lw * 0.6))
+    else:  # ship's wheel
+        for k in range(8):
+            a = math.tau * k / 8
+            ex, ey = cx + math.cos(a) * s * 0.85, cy + math.sin(a) * s * 0.85
+            doc.add(L, Shape(polygon([(cx, cy), (ex, ey)], closed=False), stroke=INK, width=s * 0.12, cap="round"))
+            doc.add(L, Shape(polygon([(cx, cy), (ex, ey)], closed=False), stroke="#A86A32", width=s * 0.07, cap="round"))
+        ring = _difference(circle(cx, cy, s * 0.62), [circle(cx, cy, s * 0.48)])
+        doc.add(L, Shape(ring, fill="#A86A32", stroke=INK, width=lw, evenodd=True))
+        doc.add(L, Shape(circle(cx, cy, s * 0.16), fill=T["yellow"], stroke=INK, width=lw))
+
+
+def tattoo_flash(rng, W, H, pal=None):
+    from . import fonts as F
+    bg = rng.choice([TAT["skin"], "#FFFFFF", "#EFE6D2"])
+    doc = Doc(W, H, bg)
+    doc.layer("Flash")
+    items = ["swallow", "anchor", "rose", "heart", "star", "dagger", "wheel"]
+    rng.shuffle(items)
+    items = items[:6]
+    word = rng.choice(["MOM", "TRUE LOVE", "FOREVER", "LUCKY", "HOME"])
+    for i, (cx, cy, cw, ch) in enumerate(_grid(6, W, H, 0.06)):
+        s = min(cw, ch) * 0.36
+        _tat_item(doc, F, items[i], cx, cy - s * 0.05, s, word)
+    title = ("Old School Tattoo Flash Set, Swallow, Anchor, Rose, Heart with Banner, Nautical Star, Dagger and Ship's Wheel, Traditional "
+             "Sailor Tattoo Vector Designs")
+    return doc, _info("tattoo_flash", "Old School Tattoo Flash Set", title, ["Old School Tattoo Flash", "Traditional Tattoo Set",
+                                                                            "Sailor Tattoo Designs"],
+                      "Old-school tattoo flash: swallow, anchor, rose, heart with a banner, nautical star, dagger and ship's wheel.",
+                      ["tattoo", "old school", "traditional tattoo", "tattoo flash", "swallow", "anchor", "rose", "heart", "nautical star",
+                       "dagger", "sailor", "vintage", "retro", "set", "design"], [TAT["red"], TAT["teal"], TAT["yellow"]], bg)
+
+
+STYLES = {"western_set": "Wild West icons", "bowling_darts": "Bowling and darts", "fishing_set": "Fishing tackle set",
+          "tattoo_flash": "Old-school tattoo flash"}
 GENERATORS = {k: globals()[k] for k in STYLES}
