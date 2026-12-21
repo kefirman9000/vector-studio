@@ -5,7 +5,7 @@
                    stepped grey cylinder"""
 import math
 
-from .core import Doc, Shape, Path, polygon
+from .core import Doc, Shape, polygon
 from .refs7 import _info
 from .retro3d import seal
 from .overprint import _union, _polys, _clip, _to_path
@@ -124,28 +124,9 @@ def zigzag_lines(rng, W, H, pal=None):
                        "geometric", "abstract", "background", "pattern", "modern"], [fg, bg], bg, element=False, extra={"themed": True, "noun": ""})
 
 
-def split_canvas(rng, W, H, pal=None):
+def _paint_areas(rng, doc, areas, spec, m, kinds=None):
     import pyclipper as pc
-    name = _vivid_spec(rng)
-    spec = SPECTRA[name]
-    doc = Doc(W, H, INK)
-    for ln in ("Areas", "Cylinder"):
-        doc.layer(ln)
-    m = min(W, H)
-    # cut the page with a few straight lines into convex areas
-    areas = [[(0, 0), (W, 0), (W, H), (0, H)]]
-    for _ in range(rng.choice([3, 4, 5])):
-        ang = rng.uniform(0, math.pi)
-        px, py = rng.uniform(0.2, 0.8) * W, rng.uniform(0.2, 0.8) * H
-        nx, ny = math.cos(ang), math.sin(ang)
-        new = []
-        for a in areas:
-            side = lambda p: (p[0] - px) * nx + (p[1] - py) * ny       # noqa: E731
-            A = _cut(a, side, 1)
-            B = _cut(a, side, -1)
-            new += [q for q in (A, B) if len(q) >= 3]
-        areas = new
-    kinds = ["stripes", "stripes", "zigzag", "grid", "stairs", "stairs", "fine", "solid"]
+    kinds = kinds or ["stripes", "stripes", "zigzag", "grid", "stairs", "stairs", "fine", "solid"]
     pitch = m / rng.choice([50, 70])
     for a in areas:
         clip = _polys([a])
@@ -185,6 +166,42 @@ def split_canvas(rng, W, H, pal=None):
                 _put(doc, "Areas", sq, clip, col)
         else:
             doc.add("Areas", Shape(evenodd=True, path=_to_path(clip), fill=rng.choice([INK, PAPER])))
+    _ = pc
+
+
+def _split(rng, W, H, n):
+    areas = [[(0, 0), (W, 0), (W, H), (0, H)]]
+    for _ in range(n):
+        ang = rng.uniform(0, math.pi)
+        px, py = rng.uniform(0.2, 0.8) * W, rng.uniform(0.2, 0.8) * H
+        nx, ny = math.cos(ang), math.sin(ang)
+        side = lambda p, px=px, py=py, nx=nx, ny=ny: (p[0] - px) * nx + (p[1] - py) * ny      # noqa: E731
+        areas = [q for a in areas for q in (_cut(a, side, 1), _cut(a, side, -1)) if len(q) >= 3]
+    return areas
+
+
+def split_canvas(rng, W, H, pal=None):
+    import pyclipper as pc
+    name = _vivid_spec(rng)
+    spec = SPECTRA[name]
+    doc = Doc(W, H, INK)
+    for ln in ("Areas", "Cylinder"):
+        doc.layer(ln)
+    m = min(W, H)
+    # cut the page with a few straight lines into convex areas
+    areas = [[(0, 0), (W, 0), (W, H), (0, H)]]
+    for _ in range(rng.choice([3, 4, 5])):
+        ang = rng.uniform(0, math.pi)
+        px, py = rng.uniform(0.2, 0.8) * W, rng.uniform(0.2, 0.8) * H
+        nx, ny = math.cos(ang), math.sin(ang)
+        new = []
+        for a in areas:
+            side = lambda p: (p[0] - px) * nx + (p[1] - py) * ny       # noqa: E731
+            A = _cut(a, side, 1)
+            B = _cut(a, side, -1)
+            new += [q for q in (A, B) if len(q) >= 3]
+        areas = new
+    _paint_areas(rng, doc, areas, spec, m)
     if rng.random() < 0.6:                                   # a stepped grey cylinder standing in front
         cw, ch = m * rng.uniform(0.22, 0.32), m * rng.uniform(0.25, 0.4)
         cx, cy = W * rng.uniform(0.35, 0.65), H * rng.uniform(0.3, 0.6)
@@ -204,224 +221,161 @@ def split_canvas(rng, W, H, pal=None):
                       element=False, extra={"themed": True, "noun": ""})
 
 
-def _ring_bands(cx, cy, r0, r1, pitch, lw, phase=0.0):
-    out = []
-    r = r0 + (phase % pitch)
-    while r < r1:
-        seg = max(90, min(720, int(r / max(1.0, lw))))
-        o = [(cx + (r + lw) * math.cos(q * 2 * math.pi / seg), cy + (r + lw) * math.sin(q * 2 * math.pi / seg)) for q in range(seg + 1)]
-        i = [(cx + r * math.cos(q * 2 * math.pi / seg), cy + r * math.sin(q * 2 * math.pi / seg)) for q in range(seg + 1)][::-1]
-        out.append(o + i)
-        r += pitch
-    return out
+def _band(cx, cy, ang, half, D):
+    c, s_ = math.cos(ang), math.sin(ang)
+    return [(cx + u * c - v * s_, cy + u * s_ + v * c) for u, v in ((-D, -half), (D, -half), (D, half), (-D, half))]
 
 
-def ring_glitch(rng, W, H, pal=None):
-    """Concentric rings cut into wedges that do not line up: some shifted half a ring, some from an offset centre, some in
-    stepped spectrum colour, some switched to straight stripes. Rings tighten toward the middle for depth."""
-    import pyclipper as pc
-    dark = rng.random() < 0.5
-    bg, fg = (INK, PAPER) if dark else (PAPER, INK)
-    doc = Doc(W, H, bg)
-    doc.layer("Rings")
-    m = min(W, H)
-    cx, cy = W * rng.uniform(0.38, 0.62), H * rng.uniform(0.38, 0.62)
-    base = m / rng.choice([16, 20, 26])
-    D = math.hypot(W, H) * 1.2
-    spec = SPECTRA[_vivid_spec(rng)]
-    nw = rng.choice([4, 5, 6, 7])
-    cuts = sorted(rng.uniform(0, 2 * math.pi) for _ in range(nw))
-    page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
-    n_colour = rng.choice([0, 1, 1, 2])
-    colour_at = set(rng.sample(range(nw), n_colour))
-
-    def rings(ccx, ccy, phase, colour):
-        out = []                                             # (ring polygon, colour)
-        r = base * 0.4 + phase
-        k = 0
-        while r < D:
-            pitch = base * (0.55 + 0.45 * min(1.0, r / (m * 0.6)))    # tighter near the middle
-            lw = pitch * 0.5
-            seg = max(90, min(720, int(r / max(1.0, lw))))
-            o = [(ccx + (r + lw) * math.cos(q * 2 * math.pi / seg), ccy + (r + lw) * math.sin(q * 2 * math.pi / seg)) for q in range(seg + 1)]
-            i = [(ccx + r * math.cos(q * 2 * math.pi / seg), ccy + r * math.sin(q * 2 * math.pi / seg)) for q in range(seg + 1)][::-1]
-            col = _ramp(spec, 14)[1 + k % 12] if colour else fg
-            out.append((o + i, col))
-            r += pitch
-            k += 1
-        return out
-    for k in range(nw):
-        a0, a1 = cuts[k], cuts[(k + 1) % nw] + (2 * math.pi if k == nw - 1 else 0)
-        wedge = [(cx, cy)] + [(cx + D * math.cos(a0 + (a1 - a0) * q / 32), cy + D * math.sin(a0 + (a1 - a0) * q / 32)) for q in range(33)]
-        clip = _clip(_polys([wedge]), page, pc.CT_INTERSECTION)
-        if not clip:
-            continue
-        kind = rng.choice(["shift", "shift", "offset", "offset", "stripes"])
-        if kind == "stripes":
-            ang = (a0 + a1) / 2 + math.pi / 2
-            c, s_ = math.cos(ang), math.sin(ang)
-            rs, t, p_ = [], -D, base * 0.6
-            while t < D:
-                rs.append([(cx + u * c - v * s_, cy + u * s_ + v * c) for u, v in ((-D, t), (D, t), (D, t + p_ * 0.5), (-D, t + p_ * 0.5))])
-                t += p_
-            _put(doc, "Rings", rs, clip, fg)
-            continue
-        if kind == "offset":
-            d = base * rng.uniform(0.8, 2.0)
-            mid = (a0 + a1) / 2
-            ccx, ccy = cx + d * math.cos(mid), cy + d * math.sin(mid)
-        else:
-            ccx, ccy = cx, cy
-        phase = (k % 2) * base * 0.27 + rng.uniform(0, base * 0.2)
-        by = {}
-        for ring, col in rings(ccx, ccy, phase, k in colour_at):
-            by.setdefault(col, []).append(ring)
-        for col, rs in by.items():
-            _put(doc, "Rings", rs, clip, col)
-    seal(doc, W, H)
-    title = ("Glitched Concentric Rings Op Art, Circles Cut into Wedges That Shift and Break, with Spectrum Ring Sections, "
-             "Hypnotic Geometric Abstract Background")
-    return doc, _info("ring_glitch", "Glitched Concentric Rings", title, ["Glitched Concentric Rings", "Shifted Ring Wedges", "Op Art Ring Glitch"],
-                      "Concentric rings cut into wedges that shift, break off centre or turn to spectrum colour.",
-                      ["op art", "concentric", "rings", "circles", "glitch", "black and white", "stripes", "hypnotic", "optical illusion",
-                       "geometric", "abstract", "background", "modern", "spectrum"], [fg, bg], bg, element=False, extra={"themed": True, "noun": ""})
+def _stripes_in(doc, layer, clip, ang, pitch, col, W, H):
+    D = math.hypot(W, H)
+    c, s_ = math.cos(ang), math.sin(ang)
+    rs, t = [], -D
+    while t < D:
+        rs.append([(W / 2 + u * c - v * s_, H / 2 + u * s_ + v * c) for u, v in ((-D, t), (D, t), (D, t + pitch * 0.5), (-D, t + pitch * 0.5))])
+        t += pitch
+    _put(doc, layer, rs, clip, col)
 
 
-def noise_collage(rng, W, H, pal=None):
-    """A field of pixel static with a big clean window cut into it: inside, a pixelated spectrum glow; round the window,
-    a few rings or stripes."""
-    import pyclipper as pc
-    from .spectrum import _pixel_glow
-    doc = Doc(W, H, PAPER)
-    for ln in ("Static", "Window", "Frame"):
-        doc.layer(ln)
-    m = min(W, H)
-    spec = SPECTRA[_vivid_spec(rng)]
-    cell = m / rng.choice([70, 90, 110])
+def _pixel_band(doc, layer, clip, spec, cell, ang, W, H, cx, cy, half):
+    """Big pixels whose colour steps across the band (perpendicular to its run), clipped to clip."""
     nx, ny = int(W / cell) + 1, int(H / cell) + 1
-    dens = rng.uniform(0.4, 0.55)
-    p = Path()
-    for j in range(ny):                                      # static, merged into runs
-        i = 0
-        while i < nx:
-            if rng.random() < dens:
-                run = 1
-                while i + run < nx and rng.random() < dens:
-                    run += 1
-                x, y = i * cell, j * cell
-                p.M(x, y)
-                p.L(x + run * cell, y)
-                p.L(x + run * cell, y + cell)
-                p.L(x, y + cell)
-                p.Z()
-                i += run
-            i += 1
-    doc.add("Static", Shape(p, fill=INK, evenodd=True))
-    shape = rng.choice(["circle", "circle", "arch", "square", "diamond"])
-    cx, cy = W * rng.uniform(0.35, 0.65), H * rng.uniform(0.38, 0.62)
-    R = m * rng.uniform(0.26, 0.36)
-    if shape == "circle":
-        win = [(cx + R * math.cos(q * math.pi / 90), cy + R * math.sin(q * math.pi / 90)) for q in range(180)]
-    elif shape == "arch":
-        win = [(cx - R, cy + R)] + [(cx + R * math.cos(math.pi + q * math.pi / 60), cy + R * math.sin(math.pi + q * math.pi / 60)) for q in range(61)] + [(cx + R, cy + R)]
-    elif shape == "square":
-        win = [(cx - R, cy - R), (cx + R, cy - R), (cx + R, cy + R), (cx - R, cy + R)]
-    else:
-        win = [(cx, cy - R * 1.25), (cx + R * 1.25, cy), (cx, cy + R * 1.25), (cx - R * 1.25, cy)]
-    Wn = _polys([win])
-    frame = rng.choice(["rings", "rings", "stripes", "none"])
-    if frame != "none":
-        band = m * rng.uniform(0.06, 0.1)
-        import pyclipper as pc2
-        co = pc2.PyclipperOffset()
-        co.AddPaths(Wn, pc2.JT_ROUND, pc2.ET_CLOSEDPOLYGON)
-        outer = co.Execute(band * 100)
-        ring_area = _clip(outer, Wn, pc.CT_DIFFERENCE)
-        doc.add("Frame", Shape(evenodd=True, path=_to_path(ring_area), fill=PAPER))
-        if frame == "rings":
-            n = rng.choice([4, 5, 6])
-            rs = []
-            for k in range(n):
-                co = pc2.PyclipperOffset()
-                co.AddPaths(Wn, pc2.JT_ROUND, pc2.ET_CLOSEDPOLYGON)
-                a = co.Execute(band * 100 * (k + 0.5) / n)
-                co = pc2.PyclipperOffset()
-                co.AddPaths(Wn, pc2.JT_ROUND, pc2.ET_CLOSEDPOLYGON)
-                b_ = co.Execute(band * 100 * (k + 1) / n)
-                rs += _clip(b_, a, pc.CT_DIFFERENCE)
-            R_ = _clip(_union(rs), ring_area, pc.CT_INTERSECTION)
-        else:
-            sp, rs, t = band / 4, [], -math.hypot(W, H)
-            while t < math.hypot(W, H):
-                rs.append([(cx - W, cy + t), (cx + W, cy + t - W * 0.5), (cx + W, cy + t - W * 0.5 + sp * 0.5), (cx - W, cy + t + sp * 0.5)])
-                t += sp
-            R_ = _clip(_union(_polys(rs)), ring_area, pc.CT_INTERSECTION)
-        if R_:
-            doc.add("Frame", Shape(evenodd=True, path=_to_path(R_), fill=INK))
-    xs, ys = [q[0] for q in win], [q[1] for q in win]
-    x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
-    doc.add("Window", Shape(evenodd=True, path=_to_path(Wn), fill=_ramp(spec, 9)[1]))
-    for col, rs in _pixel_glow(rng, spec, x0, y0, x1 - x0, y1 - y0, cells=rng.choice([10, 14, 18])):
-        R_ = _clip(_union(_polys(rs)), Wn, pc.CT_INTERSECTION)
-        if R_:
-            doc.add("Window", Shape(evenodd=True, path=_to_path(R_), fill=col))
-    seal(doc, W, H)
-    title = (f"Pixel Static with a Spectrum Window, Black and White Digital Noise Field with a {shape.title()} of Pixelated "
-             f"Gradient Glow, Glitch Abstract Background")
-    return doc, _info("noise_collage", "Static Spectrum Window", title, ["Static Spectrum Window", "Pixel Noise with Glow", "Glitch Static Portal"],
-                      "A field of pixel static with a clean window of pixelated spectrum glow, ringed by lines.",
-                      ["glitch", "noise", "static", "pixel", "pixelated", "black and white", "spectrum", "glow", "gradient", "digital",
-                       "portal", "abstract", "background", "tv"], [INK, PAPER] + _ramp(spec, 5)[2:3], PAPER, element=False,
-                      extra={"themed": True, "noun": ""})
+    cols = _ramp(spec, 16)[1:-1]
+    c, s_ = math.cos(ang), math.sin(ang)
+    by = {}
+    for j in range(ny):
+        for i in range(nx):
+            x, y = (i + 0.5) * cell, (j + 0.5) * cell
+            v = -(x - cx) * s_ + (y - cy) * c                  # across the band
+            if abs(v) > half + cell:
+                continue
+            k = int((v + half) / (2 * half) * len(cols))
+            k = min(len(cols) - 1, max(0, k))
+            e = cell * 0.03
+            by.setdefault(cols[k], []).append([(i * cell - e, j * cell - e), ((i + 1) * cell + e, j * cell - e),
+                                               ((i + 1) * cell + e, (j + 1) * cell + e), (i * cell - e, (j + 1) * cell + e)])
+    for col, sq in by.items():
+        _put(doc, layer, sq, clip, col)
 
 
-def spectrum_columns(rng, W, H, pal=None):
-    """An isometric 3D equaliser: a grid of bars whose heights roll like a wave, each side stepped through a spectrum."""
+def layered_canvas(rng, W, H, pal=None):
+    """Split-canvas op art base, a big diagonal pixel spectrum band across it, and an isometric block in front."""
+    import pyclipper as pc
     from .core import shade
     name = _vivid_spec(rng)
     spec = SPECTRA[name]
-    dark = rng.random() < 0.7
-    bg = INK if dark else PAPER
-    doc = Doc(W, H, bg)
-    doc.layer("Bars")
-    nx, ny = rng.choice([(10, 10), (12, 12), (14, 8), (16, 6)])
-    f1, f2, ph = rng.uniform(0.3, 0.7), rng.uniform(0.3, 0.7), rng.uniform(0, 6)
-    hmax = rng.uniform(5, 8)
+    doc = Doc(W, H, INK)
+    for ln in ("Areas", "Band", "Block"):
+        doc.layer(ln)
+    m = min(W, H)
+    _paint_areas(rng, doc, _split(rng, W, H, rng.choice([3, 4])), spec, m,
+                 kinds=["stripes", "stripes", "zigzag", "grid", "fine", "fine", "solid"])
+    page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
+    # the hero band: a wide diagonal of big pixels stepping through the spectrum, edged by thin black lines
+    ang = rng.choice([-1, 1]) * rng.uniform(0.35, 0.75)
+    half = m * rng.uniform(0.12, 0.2)
+    bx, by = W * rng.uniform(0.35, 0.65), H * rng.uniform(0.4, 0.65)
+    D = math.hypot(W, H)
+    edge = _clip(_polys([_band(bx, by, ang, half + m * 0.012, D)]), page, pc.CT_INTERSECTION)
+    doc.add("Band", Shape(evenodd=True, path=_to_path(edge), fill=INK))
+    core = _clip(_polys([_band(bx, by, ang, half, D)]), page, pc.CT_INTERSECTION)
+    _pixel_band(doc, "Band", core, spec if rng.random() < 0.5 else spec[::-1], m / rng.choice([28, 36]), ang, W, H, bx, by, half)
+    # an isometric block standing on the band
     c30 = math.cos(math.pi / 6)
-    heights = {(i, j): 0.6 + hmax * (0.5 + 0.5 * math.sin(i * f1 + ph) * math.cos(j * f2 + ph * 0.5)) ** 1.5 for i in range(nx) for j in range(ny)}
-    w = rng.choice([0.7, 0.8, 0.9])                          # bar width in cells (the rest is gap)
-    def iso(x, y, z):                                        # noqa: E306
-        return ((x - y) * c30, (x + y) * 0.5 - z)
-    pts = [iso(x, y, z) for x in (0, nx) for y in (0, ny) for z in (0, hmax + 1)]
-    minx, maxx = min(p[0] for p in pts), max(p[0] for p in pts)
-    miny, maxy = min(p[1] for p in pts), max(p[1] for p in pts)
-    fit = 0.86 * min(W / (maxx - minx), H / (maxy - miny))
-    ox, oy = W / 2 - (minx + maxx) / 2 * fit, H / 2 - (miny + maxy) / 2 * fit
+    s = m * rng.uniform(0.17, 0.24)
+    sx, sy, sz = s * rng.uniform(0.8, 1.3), s * rng.uniform(0.8, 1.3), s * rng.uniform(0.9, 1.5)
+    ox, oy = W * rng.uniform(0.3, 0.7), H * rng.uniform(0.55, 0.75)
 
     def P(x, y, z):
-        a, b = iso(x, y, z)
-        return (ox + a * fit, oy + b * fit)
-    step = rng.choice([0.5, 0.75])
-    cols = _ramp(spec, 20)[2:-1]
-    for i, j in sorted(heights, key=lambda c: c[0] + c[1]):
-        h = heights[(i, j)]
-        x0, y0, x1, y1 = i + (1 - w) / 2, j + (1 - w) / 2, i + (1 + w) / 2, j + (1 + w) / 2
-        n = max(1, int(h / step))
-        for k in range(n):                                   # side faces, stepped by height
-            za, zb = k * step, min(h, (k + 1) * step)
-            col = cols[min(len(cols) - 1, int(za / (hmax + 0.6) * len(cols)))]
-            doc.add("Bars", Shape(polygon([P(x1, y0, za), P(x1, y1, za), P(x1, y1, zb), P(x1, y0, zb)]), fill=shade(col, -0.18)))
-            doc.add("Bars", Shape(polygon([P(x0, y1, za), P(x1, y1, za), P(x1, y1, zb), P(x0, y1, zb)]), fill=shade(col, -0.36)))
-        top = cols[min(len(cols) - 1, int(h / (hmax + 0.6) * len(cols)))]
-        doc.add("Bars", Shape(polygon([P(x0, y0, h), P(x1, y0, h), P(x1, y1, h), P(x0, y1, h)]), fill=shade(top, 0.15)))
+        return (ox + (x - y) * c30, oy + (x + y) * 0.5 - z)
+    top = [P(0, 0, sz), P(sx, 0, sz), P(sx, sy, sz), P(0, sy, sz)]
+    right = [P(sx, 0, 0), P(sx, sy, 0), P(sx, sy, sz), P(sx, 0, sz)]
+    left = [P(0, sy, 0), P(sx, sy, 0), P(sx, sy, sz), P(0, sy, sz)]
+    fills = ["stripes", "pixels", "greys"]
+    rng.shuffle(fills)
+    for face, kind, tone in ((left, fills[0], -0.25), (right, fills[1], -0.1), (top, fills[2], 0.0)):
+        F = _polys([face])
+        doc.add("Block", Shape(evenodd=True, path=_to_path(F), fill=INK if kind != "greys" else PAPER))
+        xs, ys = [q[0] for q in face], [q[1] for q in face]
+        if kind == "stripes":
+            _stripes_in(doc, "Block", F, rng.choice([0.0, math.pi / 2, math.pi / 6, -math.pi / 6]), m / 60, PAPER, W, H)
+        elif kind == "pixels":
+            fcx, fcy = sum(xs) / 4, sum(ys) / 4
+            _pixel_band(doc, "Block", F, spec, m / 40, rng.choice([0.0, math.pi / 2]), W, H, fcx, fcy, max(max(xs) - min(xs), max(ys) - min(ys)) / 2)
+        else:
+            n = 10
+            greys = _ramp(["#0B0B0E", "#9A9A9E", "#F7F7F5", "#6E6E73", "#0B0B0E"], n)
+            x0, x1 = min(xs), max(xs)
+            for k in range(n):
+                strip = [(x0 + (x1 - x0) * k / n, -10), (x0 + (x1 - x0) * (k + 1) / n + 1, -10),
+                         (x0 + (x1 - x0) * (k + 1) / n + 1, H + 10), (x0 + (x1 - x0) * k / n, H + 10)]
+                R = _clip(_polys([strip]), F, pc.CT_INTERSECTION)
+                if R:
+                    doc.add("Block", Shape(evenodd=True, path=_to_path(R), fill=shade(greys[k], tone)))
     seal(doc, W, H)
-    title = (f"Isometric 3D Spectrum Equalizer, Grid of Bars Rolling Like a Wave with Stepped {name.title()} Gradient Sides, "
-             f"Retro Digital Data Visualization Abstract")
-    return doc, _info("spectrum_columns", "Isometric Spectrum Equalizer", title, ["Isometric Spectrum Equalizer", "3D Gradient Bar Wave",
-                                                                                  "Isometric Data Bars"],
-                      "An isometric grid of bars rolling like a wave, each side stepped through a spectrum.",
-                      ["isometric", "3d", "equalizer", "bars", "columns", "spectrum", "gradient", "wave", "data", "music", "retro",
-                       "digital", "abstract", "background"], cols[3:6], bg, element=False, extra={"themed": True, "noun": ""})
+    title = (f"Layered Op Art Canvas, Black and White Stripes, Zigzags and Grids Crossed by a Pixel {name.title()} Spectrum Band "
+             f"with an Isometric Block, Contemporary Geometric Abstract Art")
+    return doc, _info("layered_canvas", "Layered Op Art Canvas", title, ["Layered Op Art Canvas", "Op Art with Pixel Spectrum Band",
+                                                                         "Black White Spectrum Isometric"],
+                      "Op art areas of stripes, zigzags and grids, crossed by a pixel spectrum band, with an isometric block in front.",
+                      ["op art", "black and white", "stripes", "zigzag", "grid", "pixel", "spectrum", "gradient", "isometric", "3d",
+                       "geometric", "abstract", "contemporary", "art"], [INK, PAPER] + _ramp(spec, 5)[2:3], INK, element=False,
+                      extra={"themed": True, "noun": ""})
+
+
+def zigzag_river(rng, W, H, pal=None):
+    """A zigzag line field with a wide zigzag river of stepped pixel spectrum running through it, edged in fine stripes."""
+    import pyclipper as pc
+    name = _vivid_spec(rng)
+    spec = SPECTRA[name]
+    dark = rng.random() < 0.5
+    bg, fg = (INK, PAPER) if dark else (PAPER, INK)
+    doc = Doc(W, H, bg)
+    for ln in ("Field", "River"):
+        doc.layer(ln)
+    m = min(W, H)
+    pitch = m / rng.choice([36, 46])
+    _put(doc, "Field", _zigzag(-W * 0.1, -H * 0.1, W * 1.1, H * 1.1, pitch, pitch * 1.8, m / rng.choice([5, 7]), pitch * 0.5), None, fg)
+    vertical = rng.random() < 0.5
+    L, T = (H, W) if vertical else (W, H)
+    half = T * rng.uniform(0.12, 0.18)
+    amp = T * rng.uniform(0.12, 0.22)
+    per = L / rng.choice([2, 3, 4])
+    c0 = T * rng.uniform(0.4, 0.6)
+
+    def centre(u):
+        ph = (u / per) % 1
+        return c0 + amp * (4 * ph - 1 if ph < 0.5 else 3 - 4 * ph)
+    us = [L * q / 240 for q in range(241)]
+    edge_w = m * 0.035
+
+    def strip(lo, hi):
+        top = [(u, centre(u) + lo) for u in us]
+        bot = [(u, centre(u) + hi) for u in us[::-1]]
+        pts = top + bot
+        return [(y, x) for x, y in pts] if vertical else pts
+    outer = _polys([strip(-half - edge_w, half + edge_w)])
+    doc.add("River", Shape(evenodd=True, path=_to_path(outer), fill=bg))
+    ang = 0.0 if not vertical else math.pi / 2                # stripes on the banks run along the river
+    banks = _clip(outer, _polys([strip(-half, half)]), pc.CT_DIFFERENCE)
+    _stripes_in(doc, "River", banks, ang + math.pi / 2, m / 90, fg, W, H)
+    n = rng.choice([10, 14, 18])
+    cols = _ramp(spec, n + 2)[1:-1]
+    if rng.random() < 0.5:
+        cols = cols[::-1]
+    cell = m / rng.choice([60, 80])
+    for k in range(n):                                       # bands across the river, stepped in big pixels at the edges
+        lo, hi = -half + 2 * half * k / n, -half + 2 * half * (k + 1) / n + 1
+        P = _polys([strip(lo, hi)])
+        doc.add("River", Shape(evenodd=True, path=_to_path(P), fill=cols[k]))
+    seal(doc, W, H)
+    _ = cell
+    title = (f"Zigzag Spectrum River Op Art, Wide Zigzag Band of Stepped {name.title()} Colors Running Through a Field of Zigzag Lines, "
+             f"Retro Geometric Abstract Background")
+    return doc, _info("zigzag_river", "Zigzag Spectrum River", title, ["Zigzag Spectrum River", "Spectrum Zigzag Band", "Op Art Zigzag River"],
+                      "A zigzag line field with a wide zigzag river of stepped spectrum colour running through it.",
+                      ["zigzag", "chevron", "spectrum", "rainbow", "gradient", "op art", "lines", "stripes", "black and white",
+                       "geometric", "abstract", "background", "retro", "bold"], [fg, bg] + _ramp(spec, 5)[2:3], bg, element=False,
+                      extra={"themed": True, "noun": ""})
 
 
 def _cut(poly, side, sign):
@@ -438,5 +392,5 @@ def _cut(poly, side, sign):
 
 
 STYLES = {"pixel_stairs": "Pixel spectrum stairs", "zigzag_lines": "Zigzag line field", "split_canvas": "Op art split canvas",
-          "ring_glitch": "Glitched concentric rings", "noise_collage": "Static spectrum window", "spectrum_columns": "Isometric spectrum equalizer"}
+          "layered_canvas": "Layered op art canvas", "zigzag_river": "Zigzag spectrum river"}
 GENERATORS = {k: globals()[k] for k in STYLES}
