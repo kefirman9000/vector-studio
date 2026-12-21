@@ -700,3 +700,6 @@ GENERATORS = {k: globals()[k] for k in STYLES}
 from . import overprint as _overprint  # noqa: E402  (overprint uses helpers from this module)
 STYLES.update(_overprint.STYLES)
 GENERATORS.update(_overprint.GENERATORS)
+from . import spectrum as _spectrum  # noqa: E402
+STYLES.update(_spectrum.STYLES)
+GENERATORS.update(_spectrum.GENERATORS)
