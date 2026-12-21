@@ -1198,6 +1198,3 @@ GENERATORS["topo_lines"] = _t2.topo_lines
 from . import trends4 as _t4  # noqa: E402
 STYLES["pop_frame"] = "Pop wavy frame (16:9, copy space)"
 GENERATORS["pop_frame"] = _t4.pop_frame
-
-from . import refs7 as _r7   # noqa: E402
-_r7.register(STYLES, GENERATORS, ('light_trails',))

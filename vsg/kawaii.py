@@ -201,6 +201,3 @@ def _emotions(rng, W, H, pal):
 GENERATORS["emotions"] = _emotions
 _tossed_classic = tossed
 GENERATORS["tossed"] = lambda rng, W, H, pal: (_tossed_classic if rng.random() < 0.35 else _k2.themed_tossed)(rng, W, H, pal)
-
-from . import refs7 as _r7   # noqa: E402
-_r7.register(STYLES, GENERATORS, ('llama_faces',))

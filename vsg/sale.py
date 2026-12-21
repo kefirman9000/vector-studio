@@ -584,6 +584,3 @@ GENERATORS.update(_an.GENERATORS)
 from . import trends4 as _t4  # noqa: E402
 STYLES["speed_lines"] = "Manga speed lines (sale burst)"
 GENERATORS["speed_lines"] = _t4.speed_lines
-
-from . import refs7 as _r7   # noqa: E402
-_r7.register(STYLES, GENERATORS, ('grand_opening',))

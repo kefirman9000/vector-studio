@@ -17,7 +17,7 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 ## New in 1.145.0
 
-- Eight new styles from the reference pages: Christmas wreath sets (in colour or as a line sketch) and snowy icicle borders (Christmas), satin gift bow sets and doodle rainbow sets (Trending element sets), cute llama faces (Kawaii), a grand opening ribbon-cutting banner (Sale banners & tags), light trails at night (Modern abstract backgrounds) and seamless riveted or diamond-plate metal (Textures).
+- Five new styles from the reference pages: Christmas wreath sets (in colour or as a line sketch) and snowy icicle borders (Christmas), satin gift bow sets and doodle rainbow sets (Trending element sets), and seamless riveted or diamond-plate metal (Textures).
 
 ## New in 1.144.0
 
