@@ -6,7 +6,7 @@
 """
 import math
 
-from .core import Doc, Shape, circle, ellipse, polygon, rounded_rect, smooth_closed, smooth_open, mix, shade
+from .core import Doc, Shape, circle, ellipse, polygon, rect, rounded_rect, smooth_closed, smooth_open, mix, shade
 from .refs7 import _info, _grid, _rot, _bow
 
 
@@ -121,7 +121,7 @@ def _peppermint(doc, cx, cy, r, red, white, wrapped=False):
 
 def _lollipop(doc, cx, cy, r, cols, bow=None):
     L = "Candy"
-    doc.add(L, Shape(rounded_rect(cx - r * 0.07, cy + r * 0.8, r * 0.14, r * 1.5, r * 0.07), fill="#F2EDE4", stroke="#D8CFC0", width=r * 0.02))
+    doc.add(L, Shape(rounded_rect(cx - r * 0.07, cy + r * 0.8, r * 0.14, r * 1.5, r * 0.07), fill="#F2EDE4", stroke="#B9AC98", width=r * 0.03))
     doc.add(L, Shape(circle(cx, cy, r), fill=cols[1], stroke=shade(cols[0], -0.2), width=r * 0.035))
     pts = []
     for i in range(160):
@@ -159,34 +159,87 @@ def _gumdrop(doc, cx, cy, r, col):
     doc.add(L, Shape(smooth_open([(cx - r * 0.55, cy - r * 0.1), (cx - r * 0.35, cy - r * 0.5)]), stroke="#FFFFFF", width=r * 0.1, cap="round"))
 
 
+def _candy_item(doc, it, cx, cy, s, red, white, acc, bow, rng):
+    """Draw one candy centred on (cx, cy) at size s; returns the y of its foot (for a shadow)."""
+    if it == "crossed":
+        _crossed(doc, cx, cy, s, red, white, bow)
+        return cy + s * 0.8
+    if it.startswith("cane"):
+        _cane(doc, cx, cy, s, red, white, bow=bow if it == "cane_bow" else None, flip=it == "cane_flip",
+              wrap=bow if it == "cane_wrap" else None)
+        return cy + s * 0.86
+    if it.startswith("mint"):
+        r = s * (0.42 if it == "mint_wrapped" else 0.55)
+        _peppermint(doc, cx, cy, r, red, white, it == "mint_wrapped")
+        return cy + r * 1.08
+    if it.startswith("lolly"):
+        _lollipop(doc, cx, cy - s * 0.3, s * 0.48, (red, white), bow if it == "lolly_bow" else None)
+        return cy - s * 0.3 + s * 0.48 * 2.32
+    if it == "gumdrop":
+        for k, c in enumerate([red, acc if acc != red else "#2E7D4F", "#F2C14E"]):
+            _gumdrop(doc, cx + (k - 1) * s * 0.42, cy + (0 if k == 1 else s * 0.12) - (s * 0.12 if k == 1 else 0), s * 0.24, c)
+        return cy + s * 0.28
+    _wrapped(doc, cx, cy, s * 0.42, rng.choice([red, acc, "#D4A537"]))
+    return cy + s * 0.32
+
+
 def candy_canes(rng, W, H, pal=None):
     red, white, acc = rng.choice(CANDY)
-    bg = rng.choice(["#FFFFFF", "#FBF7EF", "#EAF4EF", "#FDF0F2"])
+    layout = rng.choice(["set", "set", "pattern"])
+    dark = rng.random() < (0.5 if layout == "pattern" else 0.25)
+    bg = rng.choice(["#14452F", "#7A1626", "#1C2A44"] if dark else ["#FFFFFF", "#FBF7EF", "#EAF4EF", "#FDF0F2"])
+    if dark and red == "#2E8B57" and bg == "#14452F":
+        bg = "#7A1626"
     doc = Doc(W, H, bg)
-    for name in ("Candy", "Bows"):
+    for name in ("Shadows", "Candy", "Bows"):
         doc.layer(name)
     bow = acc if acc != red else "#D4A537"
     items = ["cane", "cane_bow", "crossed", "cane_wrap", "mint", "mint_wrapped", "lolly", "wrapped", "gumdrop"]
     if rng.random() < 0.5:
         items[rng.choice([4, 6, 7, 8])] = rng.choice(["cane_flip", "lolly_bow"])
     rng.shuffle(items)
-    for i, (cx, cy, cw, ch) in enumerate(_grid(9, W, H, 0.04)):
-        s = min(cw, ch) * 0.5
-        it = items[i]
-        if it == "crossed":
-            _crossed(doc, cx, cy, s, red, white, bow)
-        elif it.startswith("cane"):
-            _cane(doc, cx, cy, s, red, white, bow=bow if it == "cane_bow" else None, flip=it == "cane_flip",
-                  wrap=bow if it == "cane_wrap" else None)
-        elif it.startswith("mint"):
-            _peppermint(doc, cx, cy, s * (0.42 if it == "mint_wrapped" else 0.55), red, white, it == "mint_wrapped")
-        elif it.startswith("lolly"):
-            _lollipop(doc, cx, cy - s * 0.3, s * 0.48, (red, white), bow if it == "lolly_bow" else None)
-        elif it == "gumdrop":
-            for k, c in enumerate([red, acc if acc != red else "#2E7D4F", "#F2C14E"]):
-                _gumdrop(doc, cx + (k - 1) * s * 0.42, cy + (0 if k == 1 else s * 0.12) - (s * 0.12 if k == 1 else 0), s * 0.24, c)
-        else:
-            _wrapped(doc, cx, cy, s * 0.42, rng.choice([red, acc, "#D4A537"]))
+    shadow = mix(bg, "#000000", 0.1 if not dark else 0.3)
+    if layout == "set":
+        for i, (cx, cy, cw, ch) in enumerate(_grid(9, W, H, 0.04)):
+            s = min(cw, ch) * 0.5
+            foot = _candy_item(doc, items[i], cx, cy, s, red, white, acc, bow, rng)
+            doc.add("Shadows", Shape(ellipse(cx, foot + s * 0.03, s * (0.5 if items[i] in ("gumdrop", "crossed") else 0.32), s * 0.05), fill=shadow))
+    else:
+        cols = rng.choice([5, 6])
+        rows = max(2, round(cols * H / W))
+        rows += rows % 2
+        dx, dy = W / cols, H / rows
+        s = min(dx, dy) * 0.42
+        pool = [it for it in items if it not in ("gumdrop", "crossed")] + ["mint", "cane_flip", "lolly"]
+        k = 0
+        for j in range(rows):
+            for i in range(cols):
+                cx = (i + 0.5 * (j % 2) + 0.25) * dx
+                cy = (j + 0.5) * dy
+                it = rng.choice(pool)
+                k += 1
+                tmp = Doc(10, 10, None)               # draw once, turned at a jaunty angle, then repeat across the edges
+                for name in ("Candy", "Bows"):
+                    tmp.layer(name)
+                _candy_item(tmp, it, cx, cy, s * rng.uniform(0.85, 1.05), red, white, acc, bow, rng)
+                ang = rng.uniform(-0.6, 0.6)
+                for ox in (-W, 0, W):
+                    for oy in (-H, 0, H):
+                        x, y = cx + ox, cy + oy
+                        if -s * 1.2 < x < W + s * 1.2 and -s * 1.2 < y < H + s * 1.2:
+                            for name in ("Candy", "Bows"):
+                                for sh in tmp.layer(name):
+                                    sh2 = sh.moved(ox, oy)
+                                    sh2.path = sh2.path.rotate(ang, x, y)
+                                    doc.add(name, sh2)
+        title = ("Christmas Candy Seamless Pattern, Candy Canes, Peppermint Swirls, Lollipops and Wrapped Sweets, Festive Holiday "
+                 "Wrapping Paper Vector Background")
+        return doc, _info("candy_canes", "Christmas Candy Seamless Pattern", title,
+                          ["Christmas Candy Seamless Pattern", "Candy Cane Seamless Pattern", "Holiday Candy Pattern"],
+                          "A seamless repeat of candy canes, peppermints, lollipops and wrapped sweets.",
+                          ["candy cane", "peppermint", "lollipop", "candy", "seamless", "pattern", "christmas", "holiday", "xmas",
+                           "wrapping paper", "repeat", "textile", "winter", "festive", "background"], [red, white, acc], bg,
+                          element=False, extra={"repeats": (1, 1)})
     title = ("Set of Christmas Candy Canes, Peppermint Swirl Candies, Lollipops, Gumdrops and Wrapped Sweets, Striped Holiday Candy "
              "Collection with Bows, Isolated Vector Clipart")
     return doc, _info("candy_canes", "Christmas Candy Cane Collection", title,
@@ -311,7 +364,7 @@ def card_suits(rng, W, H, pal=None):
         doc.layer(name)
     kinds = ["heart", "diamond", "club", "spade"]
     chips = ["#D62839", "#1B1B1F", "#2E86DE", "#2E8B57"] if look == "classic" else ["#C9A227", "#2A2A2A", "#8C6A1E", "#3A3A3A"]
-    layout = rng.choice(["grid", "grid", "fan"])
+    layout = rng.choice(["grid", "grid", "fan", "pattern"])
     edge = "#D9D9D9" if look == "classic" else gold
 
     def ink(kind, on_card=False):
@@ -321,6 +374,47 @@ def card_suits(rng, W, H, pal=None):
             return red
         return black if (on_card or not dark_bg) else "#F5F1E8"
 
+    if layout == "pattern":
+        cols = rng.choice([6, 8])
+        rows = max(2, round(cols * H / W))
+        rows += rows % 2
+        dx, dy = W / cols, H / rows
+        sz = min(dx, dy) * rng.uniform(0.22, 0.3)
+        outline = rng.random() < 0.35
+        for j in range(rows):
+            for i in range(cols):
+                kind = kinds[(i + j * 3 + (j // 2)) % 4]
+                cx, cy = (i + 0.5 * (j % 2) + 0.25) * dx, (j + 0.5) * dy
+                ang = rng.choice([0.0, 0.0, rng.uniform(-0.5, 0.5)])
+                tmp = Doc(10, 10, None)
+                tmp.layer("Suits")
+                if outline and (i + j) % 3 == 0:
+                    _add_suit(tmp, "Suits", kind, cx, cy, sz, None, ink(kind), sz * 0.1)
+                else:
+                    _add_suit(tmp, "Suits", kind, cx, cy, sz, ink(kind))
+                for ox in (-W, 0, W):
+                    for oy in (-H, 0, H):
+                        x, y = cx + ox, cy + oy
+                        if -sz * 2 < x < W + sz * 2 and -sz * 2 < y < H + sz * 2:
+                            for sh in tmp.layer("Suits"):
+                                sh2 = sh.moved(ox, oy)
+                                if ang:
+                                    sh2.path = sh2.path.rotate(ang, x, y)
+                                doc.add("Suits", sh2)
+                for ox in (-W, 0, W):                         # a small dot between the suits
+                    for oy in (-H, 0, H):
+                        x, y = cx + dx * 0.5 + ox, cy + dy * 0.5 + oy
+                        if -sz < x < W + sz and -sz < y < H + sz:
+                            doc.add("Cards", Shape(circle(x, y, sz * 0.1), fill=mix(gold, bg, 0.3)))
+        lux = "Gold " if look == "luxury" else ""
+        title = (f"{lux}Playing Card Suits Seamless Pattern, Hearts, Diamonds, Clubs and Spades, Casino and Poker Background, Vector "
+                 f"Repeat Wallpaper")
+        return doc, _info("card_suits", f"{lux}Card Suits Seamless Pattern", title,
+                          [f"{lux}Card Suits Seamless Pattern", "Poker Seamless Pattern", "Casino Card Suits Pattern"],
+                          "A seamless repeat of hearts, diamonds, clubs and spades.",
+                          ["playing cards", "card suits", "hearts", "diamonds", "clubs", "spades", "poker", "casino", "seamless",
+                           "pattern", "repeat", "wallpaper", "gambling", "game", "background"], [red, black, gold], bg,
+                          element=False, extra={"repeats": (1, 1)})
     if layout == "fan":
         cw_, ch_ = min(W * 0.2, H * 0.5 * 0.7), min(H * 0.5, W * 0.2 / 0.7)
         px, py = W / 2, H * 0.6
@@ -436,6 +530,12 @@ def _foam(doc, rng, cx, cy, R, bg):
 def soap_bubbles(rng, W, H, pal=None):
     bg = rng.choice(["#0E2A47", "#1B1F3B", "#11463F", "#2A1B3D", "#3E7CB1", "#5AA7A7", "#101418"])
     doc = Doc(W, H, bg)
+    if rng.random() < 0.6:                                       # a soft vertical glow behind the bubbles
+        top = mix(bg, "#FFFFFF", 0.18)
+        for k in range(30):
+            t = k / 29
+            doc.add("Backdrop", Shape(rect(0, H * k / 30, W, H / 30 + 1), fill=mix(top, bg, t ** 0.8)))
+        bg = mix(top, bg, 0.5)
     doc.layer("Bubbles")
     look = rng.choice(["set", "set", "float"])
     if look == "set":
@@ -537,7 +637,7 @@ def _splat(doc, rng, cx, cy, r, col, kind):
         edge = [(x0 + (x1 - x0) * i / 40, top - r * 0.05 * math.sin(i * 0.22 + ph) - r * 0.03 * math.sin(i * 0.5 + 2 * ph) - r * 0.1) for i in range(41)]
         bottom = []
         x = x1
-        while x > x0 + r * 0.05:
+        while x > x0 + r * 0.35:
             dw = r * rng.uniform(0.1, 0.22)
             gap = r * rng.uniform(0.08, 0.3)
             dl = r * rng.choice([0.25, 0.4, 0.6, 0.9, 1.3]) * rng.uniform(0.8, 1.1)
