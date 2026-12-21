@@ -703,3 +703,6 @@ GENERATORS.update(_overprint.GENERATORS)
 from . import spectrum as _spectrum  # noqa: E402
 STYLES.update(_spectrum.STYLES)
 GENERATORS.update(_spectrum.GENERATORS)
+from . import opart as _opart  # noqa: E402
+STYLES.update(_opart.STYLES)
+GENERATORS.update(_opart.GENERATORS)
