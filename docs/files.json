@@ -1,5 +1,5 @@
 {
-"build": "7b97dd873c",
+"build": "a651a745b7",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -17,7 +17,7 @@
 "vsg/awards.py": "c67b53d7b7",
 "vsg/backgrounds.py": "5b06717ed9",
 "vsg/balls3d.py": "df110b16be",
-"vsg/batch.py": "11c47f64c4",
+"vsg/batch.py": "1f4f3e1adb",
 "vsg/beauty.py": "ce4dab4008",
 "vsg/botan.py": "4558d795b5",
 "vsg/botanical.py": "02c584d2b6",
@@ -106,7 +106,7 @@
 "vsg/lagwatch.py": "c756fc63eb",
 "vsg/layout.py": "52d28fb80c",
 "vsg/lettering.py": "1b12bf4dea",
-"vsg/makeproc.py": "535bfcda3c",
+"vsg/makeproc.py": "81e382248b",
 "vsg/maploc.py": "4fc5b84475",
 "vsg/maps.py": "c29441e8cb",
 "vsg/maps5.py": "a7e97745d7",
@@ -192,7 +192,7 @@
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
 "vsg/valentine2.py": "69f738f687",
-"vsg/version.py": "6ee40d53e1",
+"vsg/version.py": "4cd890bd83",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
