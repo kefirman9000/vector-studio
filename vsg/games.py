@@ -117,7 +117,7 @@ def _piece(doc, L, kind, cx, by, s, look, side, ink):
 
 def chess_pieces(rng, W, H, pal=None):
     look = rng.choice(["solid", "solid", "wood", "line"])
-    bg = rng.choice(["#FFFFFF", "#F4F1EA", "#E8E2D6"]) if look != "solid" or rng.random() < 0.6 else rng.choice(["#2B4B3C", "#5E6B75"])
+    bg = rng.choice(["#FFFFFF", "#F4F1EA", "#E8E2D6"]) if look != "solid" or rng.random() < 0.6 else rng.choice(["#2B4B3C", "#5E6B75", "#B58863"])
     ink = "#1C1C1F"
     doc = Doc(W, H, bg)
     doc.layer("Pieces")
@@ -128,7 +128,8 @@ def chess_pieces(rng, W, H, pal=None):
             cx = W * 0.05 + cw * (i + 0.5)
             s = min(cw * 1.2, H * 0.38)
             by = H * 0.5 - s * 0.08 if row == 0 else H * 0.93
-            _piece(doc, "Pieces", kind, cx, by, s, look, side, ink)
+            dark_bg = bg in ("#2B4B3C", "#5E6B75")
+            _piece(doc, "Pieces", kind, cx, by, s, look, side, "#F7F4EC" if dark_bg and side == "black" else ink)
     word = {"solid": "Black and White", "wood": "Wooden", "line": "Outline"}[look]
     title = (f"Set of {word} Chess Pieces, King, Queen, Rook, Bishop, Knight and Pawn in White and Black, Chess Game Icons, Isolated "
              f"Vector Silhouettes")
