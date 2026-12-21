@@ -10,7 +10,6 @@ import math
 from .core import Doc, Shape, Path, polygon, smooth_open, smooth_closed, circle, rect, mix, luminance
 
 STYLES = {
-    "ink_people": "Hand-drawn ink people portraits",
     "riso_people": "Risograph printed people portraits",
 }
 
@@ -537,4 +536,4 @@ def riso_people(rng, W, H, pal):
     return doc, _info("riso_people", inks, paper, layout)
 
 
-GENERATORS = {"ink_people": ink_people, "riso_people": riso_people}
+GENERATORS = {"riso_people": riso_people}
