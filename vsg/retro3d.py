@@ -769,3 +769,6 @@ GENERATORS.update(_posterart.GENERATORS)
 from . import isoprint as _isoprint  # noqa: E402
 STYLES.update(_isoprint.STYLES)
 GENERATORS.update(_isoprint.GENERATORS)
+from . import colorabstract as _colorabstract  # noqa: E402
+STYLES.update(_colorabstract.STYLES)
+GENERATORS.update(_colorabstract.GENERATORS)
