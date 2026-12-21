@@ -2001,3 +2001,6 @@ GENERATORS.update({"eco_badges": eco_badges, "food_truck": food_truck})
 
 from . import refs7 as _r7   # noqa: E402
 _r7.register(STYLES, GENERATORS, ('gift_bows', 'rainbow_doodles'))
+
+from . import refs8 as _r8   # noqa: E402
+_r8.register(STYLES, GENERATORS, ('soap_bubbles', 'ink_splatters'))

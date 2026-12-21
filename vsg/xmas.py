@@ -911,3 +911,6 @@ for _k, _label in (("gingerbread", "Iced gingerbread cookies set"), ("knit_sweat
 
 from . import refs7 as _r7   # noqa: E402
 _r7.register(STYLES, GENERATORS, ('xmas_wreaths', 'icicle_borders'))
+
+from . import refs8 as _r8   # noqa: E402
+_r8.register(STYLES, GENERATORS, ('candy_canes',))

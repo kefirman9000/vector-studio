@@ -15,6 +15,10 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.146.0
+
+- Four more styles from the reference pages: a Christmas candy collection (striped canes, peppermint swirls, lollipops, wrapped sweets), playing card symbols (the four suits as solid, outline, round badge and ace card), realistic soap bubbles with a rainbow sheen (a set or floating), and ink splashes, drops, drips and spatters.
+
 ## New in 1.145.0
 
 - Five new styles from the reference pages: Christmas wreath sets (in colour or as a line sketch) and snowy icicle borders (Christmas), satin gift bow sets and doodle rainbow sets (Trending element sets), and seamless riveted or diamond-plate metal (Textures).

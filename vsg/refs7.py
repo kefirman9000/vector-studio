@@ -42,7 +42,7 @@ def _arcpts(cx, cy, rx, ry, a0, a1, n=48):
 
 
 def _grid(n, W, H, margin=0.06):
-    cols = {4: 2, 6: 3, 8: 4, 9: 3, 12: 4}[n]
+    cols = {4: 2, 6: 3, 8: 4, 9: 3, 12: 4, 16: 4}[n]
     rows = math.ceil(n / cols)
     mx, my = W * margin, H * margin
     cw, ch = (W - 2 * mx) / cols, (H - 2 * my) / rows

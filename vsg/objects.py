@@ -745,3 +745,6 @@ STYLES["marker_boxes"] = "Marker text boxes and doodles"
 GENERATORS["marker_boxes"] = _t5.marker_boxes
 STYLES["flame_stickers"] = "Racing flame stickers"
 GENERATORS["flame_stickers"] = _t5.flame_stickers
+
+from . import refs8 as _r8   # noqa: E402
+_r8.register(STYLES, GENERATORS, ('card_suits',))
