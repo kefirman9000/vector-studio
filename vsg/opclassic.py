@@ -92,10 +92,14 @@ def op_bulge_grid(rng, W, H, pal=None):
     cs = W / n
     rows_n = int(math.ceil(H / cs))
     m = min(W, H)
-    nsph = rng.choice([1, 1, 1, 2, 3])
+    nsph = rng.choice([1, 1, 1, 1, 2, 3])
+    if nsph > 1:                                             # smaller spheres need a finer grid to read as round
+        n = rng.choice([18, 20, 24])
+        cs = W / n
+        rows_n = int(math.ceil(H / cs))
     spheres = []
     for _ in range(nsph):
-        R = m * (rng.uniform(0.3, 0.44) if nsph == 1 else rng.uniform(0.18, 0.28))
+        R = m * (rng.uniform(0.34, 0.46) if nsph == 1 else rng.uniform(0.2, 0.3))
         for _try in range(40):
             cx = W / 2 if nsph == 1 else rng.uniform(R, W - R)
             cy = H / 2 if nsph == 1 else rng.uniform(R, H - R)
@@ -103,7 +107,7 @@ def op_bulge_grid(rng, W, H, pal=None):
                 cx += rng.uniform(-0.12, 0.12) * W
                 cy += rng.uniform(-0.1, 0.1) * H
             if all(math.hypot(cx - x, cy - y) > R + r + cs for x, y, r, _d in spheres):
-                spheres.append((cx, cy, R, rng.random() < 0.25))  # True = dent
+                spheres.append((cx, cy, R, rng.random() < 0.2))  # True = dent
                 break
     bg = INK if look in ("mono", "multi", "rainbow") and rng.random() < 0.3 else PAPER
     doc = Doc(W, H, bg)
@@ -115,7 +119,8 @@ def op_bulge_grid(rng, W, H, pal=None):
         if look == "mono":
             return (INK, PAPER) if (i + j) % 2 else (PAPER, INK)
         if look == "multi":
-            return VIVID[(i * 7 + j * 3 + (i * j) % 5) % len(VIVID)], dark
+            c = VIVID[(i * 7 + j * 3 + (i * j) % 5) % len(VIVID)]
+            return (mix(c, "#FFFFFF", 0.25 * t) if ring >= 0 else c), dark
         if look == "rainbow":
             return (RAINBOW_RING[ring % len(RAINBOW_RING)] if ring >= 0 else VIVID[(i * 7 + j * 3) % len(VIVID)]), dark
         if ring < 0:                                         # flat grid: plain checker of the two colours
@@ -135,40 +140,38 @@ def op_bulge_grid(rng, W, H, pal=None):
                 [(ccx - s, ccy - s), (ccx + s, ccy - s), (ccx + s, ccy + s), (ccx - s, ccy + s)]
             ins = [(p[0] + (q[0] - p[0]) * f / 6, p[1] + (q[1] - p[1]) * f / 6) for p, q in zip(c4, c4[1:] + c4[:1]) for f in range(6)]
         return [mapf(x, y) for x, y in edge], [mapf(x, y) for x, y in ins]
-    holes = _union([q for cx, cy, R, _d in spheres for q in _polys([[(cx + R * math.cos(q2 * math.pi / 90), cy + R * math.sin(q2 * math.pi / 90))
-                                                                       for q2 in range(180)]])])
+    def g(x, dent):
+        """Screen radius for flat radius x (both 0..1 of the sphere): a sphere magnifies the middle and squeezes the rim;
+        a dent shrinks the middle. Both meet the flat grid at x = 1."""
+        return math.sin(x * math.pi / 2) if not dent else x * (0.45 + 0.55 * x)
+
+    def mapf(x, y):
+        for cx, cy, R, dent in spheres:
+            dx, dy = x - cx, y - cy
+            d = math.hypot(dx, dy)
+            if 0 < d < R:
+                r = R * g(d / R, dent)
+                return cx + dx / d * r, cy + dy / d * r
+        return x, y
+
+    def inside(x, y):
+        for cx, cy, R, _dent in spheres:
+            d = math.hypot(x - cx, y - cy)
+            if d < R:
+                return 1 - d / R, int(d / cs)
+        return 0.0, -1
     page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
-    outside = _clip(page, holes, pc.CT_DIFFERENCE)
-    for j in range(rows_n):                                  # the flat grid, cut away where the spheres sit
+    for j in range(rows_n):                                  # one continuous grid: it swells into each sphere and out again
         for i in range(n):
-            c_cell, c_in = colours(i, j, 0.0, -1)
-            e, ins = cell_shapes(i * cs, j * cs, cs, cs, lambda x, y: (x, y), 1)
+            x0, y0 = i * cs, j * cs
+            near = any(abs(x0 + cs / 2 - cx) < R + cs and abs(y0 + cs / 2 - cy) < R + cs for cx, cy, R, _d in spheres)
+            t, ring = inside(x0 + cs / 2, y0 + cs / 2)
+            c_cell, c_in = colours(i, j, t, ring)
+            e, ins = cell_shapes(x0, y0, cs, cs, mapf, 14 if near else 1)
             for pts, col in ((e, c_cell), (ins, c_in)):
-                R_ = _clip(_polys([pts]), outside, pc.CT_INTERSECTION)
+                R_ = _clip(_polys([pts]), page, pc.CT_INTERSECTION)
                 if R_:
                     doc.add("Grid", Shape(evenodd=True, path=_to_path(R_), fill=col))
-    for cx, cy, R, dent in spheres:
-        k = rng.choice([7, 9, 11])                           # cells across the sphere
-        def mapf(u, v, cx=cx, cy=cy, R=R, dent=dent):        # noqa: E306
-            du, dv = u / k * 2 - 1, v / k * 2 - 1            # -1..1 on the flat disc
-            rho = math.hypot(du, dv)
-            if rho == 0:
-                return cx, cy
-            r = math.sin(min(rho, 1.0) * math.pi / 2) if not dent else 1 - math.cos(min(rho, 1.0) * math.pi / 2)
-            r = r if rho <= 1 else 1 + (rho - 1)
-            return cx + du / rho * r * R, cy + dv / rho * r * R
-        disc = _polys([[(cx + R * math.cos(q * math.pi / 90), cy + R * math.sin(q * math.pi / 90)) for q in range(180)]])
-        doc.add("Spheres", Shape(evenodd=True, path=_to_path(disc), fill=bg))
-        for j in range(k):
-            for i in range(k):
-                t = 1 - min(1.0, math.hypot((i + 0.5) / k * 2 - 1, (j + 0.5) / k * 2 - 1))
-                ring = int(max(abs(i + 0.5 - k / 2), abs(j + 0.5 - k / 2)))
-                c_cell, c_in = colours(i + 3, j + 5, t, ring)
-                e, ins = cell_shapes(i, j, 1, 1, mapf)
-                for pts, col in ((e, c_cell), (ins, c_in)):
-                    R_ = _clip(_polys([pts]), disc, pc.CT_INTERSECTION)
-                    if R_:
-                        doc.add("Spheres", Shape(evenodd=True, path=_to_path(R_), fill=col))
     seal(doc, W, H)
     dents = sum(1 for *_x, d in spheres if d)
     form = "Spheres" if nsph > 1 else ("Dent" if dents else "Sphere")
