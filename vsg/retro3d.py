@@ -26,17 +26,34 @@ RAMPS = {"mac": ["#101010", "#F2F0E6"], "gameboy": ["#0F380F", "#306230", "#8BAC
          "ice": ["#0B1320", "#1C3F6E", "#5FA8E6", "#DFF2FF"], "gold": ["#120E06", "#5C3D0A", "#C9962B", "#FFE7A1"],
          "lilac_peach": ["#FFF4EC", "#5B3A7A", "#C78BD6", "#FFC9A8"], "ocean": ["#0E1B2C", "#1E5F74", "#F28C6B", "#FFE29A"],
          "red": ["#F5F0E8", "#5E0B15", "#C21E2E", "#F4A4A4"], "grey": ["#E9E9E9", "#202020", "#7D7D7D", "#FFFFFF"],
-         "riso": ["#F4EFE6", "#2B3A8C", "#FF5C8A", "#FFD6E2"], "forest": ["#F1EEE2", "#1F3D2B", "#6E9C4F", "#D8E6A6"]}
+         "riso": ["#F4EFE6", "#2B3A8C", "#FF5C8A", "#FFD6E2"], "forest": ["#F1EEE2", "#1F3D2B", "#6E9C4F", "#D8E6A6"],
+         "spec_fire": ["#05050A", "#3A0A28", "#B0123C", "#FF5A1E", "#FFB21E", "#FFF2A6", "#FFFFFF"],
+         "spec_ice": ["#05050A", "#101A55", "#1C5BFF", "#38C8FF", "#BFF6FF", "#FFFFFF"],
+         "spec_holo": ["#0A0A14", "#3A2A7A", "#6A5AFF", "#3FD6FF", "#7DFFC8", "#FFF07A", "#FFFFFF"],
+         "spec_full": ["#05050A", "#1A1AD8", "#0090FF", "#2EE6FF", "#FFE84A", "#FF9A1A", "#FF2E2E"],
+         "spec_candy": ["#FFFFFF", "#2A1A6E", "#8A3AFF", "#FF5AC8", "#FFB4E6", "#FFE6F6"],
+         "spec_greys": ["#F7F7F5", "#0B0B0E", "#2A2A2E", "#6E6E73", "#9A9A9E", "#E4E4E3"]}
 RAMP_NAMES = {"mac": "1-Bit Black and White", "gameboy": "Green Game Boy Style", "cga": "CGA Magenta and Cyan", "amber": "Amber Monitor",
               "vapor": "Pink and Purple", "blueprint": "Blue", "sunset": "Sunset", "mono_green": "Green Phosphor", "ink": "Black Ink on Cream",
               "navy": "Navy on Cream", "terracotta": "Terracotta", "mint": "Mint Green", "lime": "Neon Lime", "hot_pink": "Hot Pink",
               "ice": "Icy Blue", "gold": "Gold on Black", "lilac_peach": "Lilac and Peach", "ocean": "Teal and Coral", "red": "Red on Cream",
-              "grey": "Grey", "riso": "Risograph Blue and Pink", "forest": "Forest Green"}
+              "grey": "Grey", "riso": "Risograph Blue and Pink", "forest": "Forest Green",
+              "spec_fire": "Fire Spectrum", "spec_ice": "Ice Spectrum", "spec_holo": "Holographic Spectrum", "spec_full": "Full Spectrum",
+              "spec_candy": "Candy Spectrum", "spec_greys": "Stepped Grey"}
 # multicolour sets: a background and one ramp (shadow, mid, light) per object
 MULTI = {"dark": ("#14121F", [["#5C1A3A", "#FF4F8B", "#FFC2D6"], ["#0E4A5C", "#27C7E8", "#C8F4FF"], ["#5C4400", "#FFC21A", "#FFF0B3"],
                               ["#1F5200", "#7CDB2B", "#DDFFB8"], ["#5C2300", "#FF7A2E", "#FFD5B8"], ["#35206B", "#9A6BFF", "#E2D6FF"]]),
          "light": ("#F4EFE6", [["#7A1236", "#F2557F", "#FFD0DD"], ["#0B4D63", "#1EA5C9", "#BFEFFF"], ["#6B4C00", "#F2B705", "#FFF1B8"],
                                ["#1E4D2B", "#3FA34D", "#CDEFC6"], ["#6B2A00", "#F06A1D", "#FFD2B8"], ["#2E1F66", "#7B5CF0", "#DCD3FF"]])}
+
+
+def seal(doc, W, H):
+    """Give every filled shape a hairline stroke in its own colour, so shapes that only touch never show a seam between them."""
+    w = min(W, H) * 0.0006
+    for _, shapes in doc.layers:
+        for sh in shapes:
+            if sh.fill and not sh.stroke:
+                sh.stroke, sh.width, sh.join = sh.fill, w, "miter"
 
 
 def _emit(doc, layer, idx, px, ramp, skip=0):
@@ -53,7 +70,7 @@ def _emit(doc, layer, idx, px, ramp, skip=0):
             d = np.diff(np.concatenate(([0], row.astype(np.int8), [0])))
             starts, ends = np.where(d == 1)[0], np.where(d == -1)[0]
             for a, b in zip(starts, ends):
-                doc.add(layer, Shape(rect(a * px, j * px, (b - a) * px + 0.5, px + 0.5), fill=col))
+                doc.add(layer, Shape(rect(a * px, j * px, (b - a) * px + px * 0.05, px * 1.05), fill=col))   # overlap: no seams
 
 
 def _dither(v, n):
@@ -294,6 +311,11 @@ def _layout(rng, kind_pool, aspect, can_seam):
     return layout, objs, keys, edge
 
 
+def luminance_dark(c):
+    r, g, b = (int(c[i:i + 2], 16) for i in (1, 3, 5))
+    return (0.299 * r + 0.587 * g + 0.114 * b) < 128
+
+
 def _hue_ramps(rng, n, dark_bg):
     """n colour ramps (shadow, mid, light) at evenly spread hues, for one-colour-per-shape sheets."""
     import colorsys
@@ -326,7 +348,8 @@ def dither_objects(rng, W, H, pal=None):
         ramps = [[bg] + h for h in hues]
         rn = "Multicolor"
     else:
-        ramp_name = rng.choice(list(RAMPS))
+        spec = [k for k in RAMPS if k.startswith("spec_")]
+        ramp_name = rng.choice(spec if rng.random() < 0.4 else list(RAMPS))
         ramps = [RAMPS[ramp_name]]
         bg = ramps[0][0]
         rn = RAMP_NAMES[ramp_name]
@@ -339,6 +362,14 @@ def dither_objects(rng, W, H, pal=None):
     val, oid = _render(objs, cols, rows, aspect, light, ortho=layout in ("same", "grid", "spread"))
     dots = rng.random() < 0.3
     doc = Doc(W, H, bg)
+    backdrop = edge != "seamless" and rng.random() < 0.22     # an op-art pattern behind, in a quiet tone of the background
+    if backdrop:
+        from .spectrum import _fill_rings
+        from .overprint import _union, _polys, _to_path
+        kind = rng.choice(["stripes", "rings", "sunburst", "chevrons", "squares", "checks"])
+        R = _union(_polys(_fill_rings(rng, kind, 0, 0, W, H)))
+        if R:
+            doc.add("Backdrop", Shape(evenodd=True, path=_to_path(R), fill=shade(bg, 0.12) if luminance_dark(bg) else shade(bg, -0.07)))
     doc.layer("Pixels")
     nr_ = len(ramps)
     if nr_ > 1 and layout == "same":                        # colours run diagonally across the grid, along rows, or at random
@@ -394,6 +425,7 @@ def dither_objects(rng, W, H, pal=None):
     subj = f"Dithered 3D {names[kinds[0]]}" if len(kinds) == 1 else "Dithered 3D Shapes"
     if seamless:
         subj = "Dithered 3D Shapes Seamless Pattern"
+    seal(doc, W, H)
     return doc, _info("dither_objects", subj, title, [f"Retro Dithered 3D {names[kinds[0]]}" if len(kinds) == 1 else "Retro Dithered 3D Shapes",
                                                      "Dithered 3D Shapes", "Pixel Dither 3D"],
                       "Lit 3D shapes rendered in pixels with an ordered dither in a few retro colours.",
@@ -488,6 +520,7 @@ def dither_overprint(rng, W, H, pal=None):
     look = "Halftone Dot" if dots else "Pixel"
     title = (f"{what} Overprinted in {name} {'Light' if mode == 'screen' else 'Inks'}, {look} Dither with Mixed Colors Where Shapes Overlap, "
              f"Retro Abstract Art Background")
+    seal(doc, W, H)
     return doc, _info("dither_overprint", "Overprinted Dithered 3D Shapes", title,
                       [f"{name} Overprint 3D Shapes", "Overlapping Dithered Shapes", "Dither Overprint Art"],
                       f"A few big lit 3D shapes, each dithered in one {name} {'light' if mode == 'screen' else 'ink'}, mixing where they overlap.",

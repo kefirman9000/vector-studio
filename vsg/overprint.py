@@ -9,6 +9,7 @@ import numpy as np
 
 from .core import Doc, Shape, circle
 from .refs7 import _info
+from .retro3d import seal
 from .retro3d import BAYER, _blend, _emit
 
 SC = 100.0
@@ -212,7 +213,7 @@ def _draw_regions(doc, W, H, plates, inks, bg, mode, layer="Ink"):
     doc.layer(layer)
     for m, R in sorted(_regions(W, H, plates).items()):
         if m:
-            doc.add(layer, Shape(_to_path(R), fill=_blend(bg, inks, m, mode)))
+            doc.add(layer, Shape(evenodd=True, path=_to_path(R), fill=_blend(bg, inks, m, mode)))
 
 
 # ---------------------------------------------------------------- styles
@@ -225,6 +226,7 @@ def overprint_flat(rng, W, H, pal=None):
     what = _what(parts)
     title = (f"Overprinted Geometric {what} in {name} {'Light' if mode == 'screen' else 'Inks'}, Overlapping Flat Shapes with Mixed Colors, "
              f"Bauhaus Mid Century Abstract Art Background")
+    seal(doc, W, H)
     return doc, _info("overprint_flat", "Overprinted Geometric Shapes", title,
                       [f"{name} Overprint Shapes", "Overlapping Geometric Shapes", "Bauhaus Overprint Art"],
                       f"Big flat shapes in {len(inks)} {name} {'lights' if mode == 'screen' else 'inks'} that mix where they overlap.",
@@ -282,6 +284,7 @@ def overprint_halftone(rng, W, H, pal=None):
     what = _what(parts)
     title = (f"Halftone Overprint {what} in {name} {'Light' if mode == 'screen' else 'Inks'}, Overlapping Dot Screens at Different Angles "
              f"with Mixed Colors, Retro Print Abstract Background")
+    seal(doc, W, H)
     return doc, _info("overprint_halftone", "Halftone Overprint Shapes", title,
                       [f"{name} Halftone Overprint", "Halftone Overlapping Shapes", "Halftone Print Art"],
                       "Big shapes in halftone dots, each ink screened at its own angle, mixing where they overlap.",
@@ -336,6 +339,7 @@ def overprint_grain(rng, W, H, pal=None):
     grain = "Grainy Stipple" if noise else "Ordered Dither"
     title = (f"Grainy {name} Overprint {what}, {grain} Gradients in {'Light' if mode == 'screen' else 'Inks'} with Mixed Colors Where They Overlap, "
              f"Retro Textured Abstract Background")
+    seal(doc, W, H)
     return doc, _info("overprint_grain", "Grainy Overprint Shapes", title,
                       [f"Grainy {name} Shapes", "Grainy Gradient Overprint", "Stipple Overprint Art"],
                       "Big shapes filled with grainy fading ink, mixing where they overlap.",

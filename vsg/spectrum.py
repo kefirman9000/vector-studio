@@ -8,6 +8,7 @@ import math
 
 from .core import Doc, Shape, rect
 from .refs7 import _info
+from .retro3d import seal
 from .retro3d import _blend
 from .overprint import _regions, _to_path, _union, _polys, _dot_ring, _clip, SC
 
@@ -44,7 +45,7 @@ def _draw(doc, W, H, plates, inks, bg, mode):
     doc.layer("Ink")
     for m, R in sorted(_regions(W, H, plates).items()):
         if m:
-            doc.add("Ink", Shape(_to_path(R), fill=_blend(bg, inks, m, mode)))
+            doc.add("Ink", Shape(evenodd=True, path=_to_path(R), fill=_blend(bg, inks, m, mode)))
 
 
 def _scheme(rng, allow_two=True):
@@ -95,6 +96,7 @@ def cmy_dots(rng, W, H, pal=None):
     fname = {"even": "", "wave": "Wavy ", "rings": "Ripple ", "fade": "Fading ", "diagonal": "Gradient "}[field]
     title = (f"{fname}{name} Halftone Dot Pattern, Overlapping {'Cyan Magenta Yellow' if name == 'CMY' else 'Red Green Blue'} Dots Out of Register "
              f"with Mixed Colors, Pop Art Print Background")
+    seal(doc, W, H)
     return doc, _info("cmy_dots", f"{name} Halftone Dots", title, [f"{name} Halftone Dots", "Overlapping Color Dots", "Halftone Dot Background"],
                       f"Three dot screens in {name} colours, shifted so the dots overlap and mix.",
                       ["halftone", "dots", "cmyk", "cmy", "rgb", "pop art", "print", "overprint", "misregistration", "pattern", "background",
@@ -160,6 +162,7 @@ def rgb_split(rng, W, H, pal=None):
     what = {"rings": "Concentric Circles", "waves": "Wavy Lines", "sunburst": "Sunburst", "chevrons": "Zigzag Lines"}[kind]
     title = (f"{what} with {name} Color Split, Chromatic Aberration Op Art Pattern with Shifted {'Light' if mode == 'screen' else 'Ink'} Layers, "
              f"Retro Psychedelic Background")
+    seal(doc, W, H)
     return doc, _info("rgb_split", f"{what} Color Split", title, [f"{name} Split {what}", "Chromatic Aberration Op Art", "Color Shift Pattern"],
                       f"Op-art {what.lower()} printed in {len(inks)} colours, each shifted so the edges split into colour.",
                       ["chromatic aberration", "rgb", "color split", "glitch", "op art", "optical illusion", "psychedelic", "retro", "3d",
@@ -181,6 +184,8 @@ def glitch_bands(rng, W, H, pal=None):
     doc.layer("Bars")
 
     def box(a, b, s, t, col):                              # a..b along, s..t across
+        e = cell * 0.03                                      # a hair of overlap so neighbouring blocks meet without a seam
+        a, b, s, t = a - e, b + e, s - e, t + e
         if vertical:
             doc.add("Bars", Shape(rect(s, a, t - s, b - a), fill=col))
         else:
@@ -234,6 +239,7 @@ def glitch_bands(rng, W, H, pal=None):
         y += h
     title = (f"Glitch Art Background with Pixelated {spec_name.title()} Gradient Bars, Shifted Data Bands, Stripes and Checks, "
              f"Digital Error Retro Tech Abstract Vector")
+    seal(doc, W, H)
     return doc, _info("glitch_bands", "Glitch Gradient Bands", title, ["Glitch Gradient Bars", "Pixel Glitch Bands", "Digital Glitch Background"],
                       "Stacked glitch bars: stepped pixel gradients, fine stripes, checks and pixel noise, shifted sideways.",
                       ["glitch", "glitch art", "pixel", "pixelated", "gradient", "spectrum", "digital", "error", "data", "tech", "cyber",
@@ -313,7 +319,92 @@ def _fill_rings(rng, kind, x0, y0, x1, y1):
                 if r > sp * 0.06:
                     out.append([(x + r * math.cos(k * math.pi / 9), y + r * math.sin(k * math.pi / 9)) for k in range(18)])
         return out
+    if kind == "warp_checks":                                # a checkerboard bent by a wave or a bulge
+        n = rng.choice([8, 10, 12, 14])
+        cs = m / n
+        bulge = rng.random() < 0.5
+        A, f = cs * rng.uniform(0.4, 0.9), rng.uniform(1.0, 2.2) * math.pi / m * 2
+        R0 = math.hypot(w, h) / 2
+
+        def warp(x, y):
+            if bulge:
+                dx, dy = x - cx, y - cy
+                r = math.hypot(dx, dy) / R0
+                k = 1 - 0.35 * math.exp(-r * r * 3)
+                return cx + dx * k, cy + dy * k
+            return x + A * math.sin(y * f), y + A * math.sin(x * f * 0.7)
+        nx, ny = int(w / cs) + 4, int(h / cs) + 4
+        for j in range(-2, ny):
+            for i in range(-2, nx):
+                if (i + j) % 2:
+                    continue
+                a, b = x0 + i * cs, y0 + j * cs
+                edge = [(a + cs * t / 4, b) for t in range(4)] + [(a + cs, b + cs * t / 4) for t in range(4)] + \
+                       [(a + cs - cs * t / 4, b + cs) for t in range(4)] + [(a, b + cs - cs * t / 4) for t in range(4)]
+                out.append([warp(x, y) for x, y in edge])
+        return out
+    if kind == "moire":                                      # very fine rays: they shimmer into moire
+        n = rng.choice([180, 220, 260])
+        for k in range(0, n, 2):
+            a, b = k * 2 * math.pi / n, (k + 1) * 2 * math.pi / n
+            out.append([(cx, cy), (cx + D * math.cos(a), cy + D * math.sin(a)), (cx + D * math.cos(b), cy + D * math.sin(b))])
+        return out
+    if kind == "grid3d":                                     # a perspective floor grid running to a vanishing point
+        vx, vy = x0 + w * rng.uniform(0.3, 0.7), y0 + h * rng.uniform(-0.1, 0.2)
+        lw = m * 0.012
+        far = y1 + h                                         # lines run from the horizon down past the bottom edge
+        t0 = 0.14                                            # start a little below the horizon, where the lines would merge
+        for k in range(-16, 17):
+            bx = vx + k * w * 0.14
+            sx, sy = vx + (bx - vx) * t0, vy + (far - vy) * t0
+            out.append([(sx - lw * t0, sy), (sx + lw * t0, sy), (bx + lw, far), (bx - lw, far)])
+        y, step = vy + m * 0.03, m * 0.03
+        while y < y1 + step:
+            t = lw * (0.3 + 0.7 * (y - vy) / max(1e-6, far - vy))
+            out.append([(x0 - w, y), (x1 + w, y), (x1 + w, y + t), (x0 - w, y + t)])
+            step *= 1.3
+            y += step
+        return out
+    if kind == "noise":                                      # blocks of pixel data
+        cs = m / rng.choice([12, 16, 20])
+        for j in range(int(h / cs) + 1):
+            i = 0
+            while i < int(w / cs) + 1:
+                if rng.random() < 0.45:
+                    run = rng.randint(1, 3)
+                    a, b = x0 + i * cs, y0 + j * cs
+                    out.append([(a, b), (a + cs * run, b), (a + cs * run, b + cs), (a, b + cs)])
+                    i += run
+                i += 1
+        return out
     raise ValueError(kind)
+
+
+def _pixel_glow(rng, stops, x0, y0, w, h, cells=None):
+    """A soft glow (one to three blobs) seen through big pixels: [(colour, [rings])], one entry per colour."""
+    m = min(w, h)
+    cs = m / (cells or rng.choice([8, 10, 12, 16]))
+    blobs = [(x0 + w * rng.uniform(0.25, 0.75), y0 + h * rng.uniform(0.25, 0.75), m * rng.uniform(0.25, 0.5),
+              rng.uniform(1.0, 2.2), rng.uniform(0, math.pi)) for _ in range(rng.choice([1, 1, 2, 3]))]
+    n = rng.choice([8, 10, 12])
+    if stops[0] == stops[-1]:                                # a ramp that comes back to its start would make a ring, not a glow
+        stops = stops[:-2]
+    cols = _ramp(stops, n)
+    by = {}
+    for j in range(int(math.ceil(h / cs))):
+        for i in range(int(math.ceil(w / cs))):
+            x, y = x0 + (i + 0.5) * cs, y0 + (j + 0.5) * cs
+            v = 0.0
+            for bx, bY, r, el, a in blobs:
+                dx, dy = x - bx, y - bY
+                u = (dx * math.cos(a) + dy * math.sin(a)) / (r * el)
+                t = (-dx * math.sin(a) + dy * math.cos(a)) / r
+                v = max(v, math.exp(-(u * u + t * t) * 1.6))
+            k = min(n - 1, int(v * n))
+            a_, b_ = x0 + i * cs, y0 + j * cs
+            e = cs * 0.04                                    # pixels overlap a hair, so no seams show between them
+            by.setdefault(cols[k], []).append([(a_ - e, b_ - e), (a_ + cs + e, b_ - e), (a_ + cs + e, b_ + cs + e), (a_ - e, b_ + cs + e)])
+    return list(by.items())
 
 
 def _panel_poly(rng, cx, cy, w, h):
@@ -345,7 +436,7 @@ def op_collage(rng, W, H, pal=None):
     doc = Doc(W, H, bg)
     doc.layer("Shadows")
     doc.layer("Panels")
-    fills = ["stripes", "fine", "chevrons", "rings", "squares", "sunburst", "checks", "dots"]
+    fills = ["stripes", "fine", "chevrons", "rings", "squares", "sunburst", "checks", "dots", "warp_checks", "moire", "grid3d", "noise"]
     rng.shuffle(fills)
     n_spec = rng.choice([1, 2, 2, 3])
     spec_at = set(rng.sample(range(1, n), n_spec))
@@ -363,36 +454,43 @@ def op_collage(rng, W, H, pal=None):
             poly = _panel_poly(rng, cx, cy, w, h)
         P = _polys([poly])
         if wall:
-            doc.add("Shadows" if k == 0 else "Panels", Shape(_to_path([[(int(x + sh_dx * SC), int(y + sh_dy * SC)) for x, y in q] for q in P]),
+            doc.add("Shadows" if k == 0 else "Panels", Shape(evenodd=True, path=_to_path([[(int(x + sh_dx * SC), int(y + sh_dy * SC)) for x, y in q] for q in P]),
                                                               fill="#C9C9C6"))
         xs, ys = [p[0] for p in poly], [p[1] for p in poly]
         x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+        if k in spec_at and rng.random() < 0.3:              # a pixelated glow
+            for col, rings in _pixel_glow(rng, stops if rng.random() < 0.6 else stops[::-1], x0, y0, x1 - x0, y1 - y0):
+                R = _clip(_union(_polys(rings)), P, pc.CT_INTERSECTION)
+                if R:
+                    doc.add("Panels", Shape(evenodd=True, path=_to_path(R), fill=col))
+            continue
         if k in spec_at:                                     # stepped spectrum: bands across the panel
             nb = rng.choice([10, 14, 18, 24])
             cols = _ramp(stops if rng.random() < 0.5 else stops[::-1], nb)
             vert = rng.random() < 0.5
             for i in range(nb):
                 if vert:
-                    band = [(x0 + (x1 - x0) * i / nb, y0), (x0 + (x1 - x0) * (i + 1) / nb + 1, y0), (x0 + (x1 - x0) * (i + 1) / nb + 1, y1),
+                    band = [(x0 + (x1 - x0) * i / nb, y0), (x0 + (x1 - x0) * (i + 1) / nb + (x1 - x0) * 0.004, y0), (x0 + (x1 - x0) * (i + 1) / nb + (x1 - x0) * 0.004, y1),
                             (x0 + (x1 - x0) * i / nb, y1)]
                 else:
-                    band = [(x0, y0 + (y1 - y0) * i / nb), (x1, y0 + (y1 - y0) * i / nb), (x1, y0 + (y1 - y0) * (i + 1) / nb + 1),
-                            (x0, y0 + (y1 - y0) * (i + 1) / nb + 1)]
+                    band = [(x0, y0 + (y1 - y0) * i / nb), (x1, y0 + (y1 - y0) * i / nb), (x1, y0 + (y1 - y0) * (i + 1) / nb + (y1 - y0) * 0.004),
+                            (x0, y0 + (y1 - y0) * (i + 1) / nb + (y1 - y0) * 0.004)]
                 R = _clip(_polys([band]), P, pc.CT_INTERSECTION)
                 if R:
-                    doc.add("Panels", Shape(_to_path(R), fill=cols[i]))
+                    doc.add("Panels", Shape(evenodd=True, path=_to_path(R), fill=cols[i]))
             continue
         kind = fills[k % len(fills)]
         inv = rng.random() < 0.3
-        doc.add("Panels", Shape(_to_path(P), fill=ink if inv else paper))
+        doc.add("Panels", Shape(evenodd=True, path=_to_path(P), fill=ink if inv else paper))
         R = _clip(_union(_polys(_fill_rings(rng, kind, x0, y0, x1, y1))), P, pc.CT_INTERSECTION)
         if R:
             col = paper if inv else ink
             if rng.random() < 0.12:
                 col = _ramp(stops, 7)[rng.randrange(1, 6)]
-            doc.add("Panels", Shape(_to_path(R), fill=col))
+            doc.add("Panels", Shape(evenodd=True, path=_to_path(R), fill=col))
     title = (f"Op Art Collage of Layered Panels, Black and White Optical Illusion Patterns with Pixelated {spec_name.title()} Gradient, "
              f"Stripes, Chevrons, Circles and Checks, Abstract Geometric {'Wall Art' if wall else 'Background'}")
+    seal(doc, W, H)
     return doc, _info("op_collage", "Op Art Panel Collage", title, ["Op Art Collage", "Layered Op Art Panels", "Optical Pattern Collage"],
                       "Overlapping cut panels, each with its own black and white optical pattern, with stepped spectrum panels between.",
                       ["op art", "optical illusion", "collage", "layered", "black and white", "stripes", "chevron", "concentric", "checkered",
@@ -400,6 +498,80 @@ def op_collage(rng, W, H, pal=None):
                       ["#0B0B0E", "#F7F7F5"] + _ramp(stops, 5)[2:3], bg, element=False, extra={"themed": True, "noun": ""})
 
 
+# ---------------------------------------------------------------- full-page glow and warped op art
+def pixel_glow(rng, W, H, pal=None):
+    spec_name = rng.choice(list(SPECTRA))
+    stops = SPECTRA[spec_name] if rng.random() < 0.6 else SPECTRA[spec_name][::-1]
+    bg = _ramp(stops, 10)[0]
+    doc = Doc(W, H, bg)
+    doc.layer("Pixels")
+    for col, rings in _pixel_glow(rng, stops, 0, 0, W, H, cells=rng.choice([12, 16, 20, 26])):
+        if col != bg:
+            doc.add("Pixels", Shape(evenodd=True, path=_to_path(_union(_polys(rings))), fill=col))
+    title = (f"Pixelated Gradient Glow, Soft {spec_name.title()} Color Blur in Big Square Pixels, Mosaic Gradient Blob, "
+             f"Abstract Digital Background")
+    seal(doc, W, H)
+    return doc, _info("pixel_glow", "Pixelated Gradient Glow", title, ["Pixelated Gradient Glow", "Pixel Gradient Blur", "Mosaic Color Glow"],
+                      "A soft glow of colour seen through big square pixels.",
+                      ["pixel", "pixelated", "gradient", "blur", "glow", "mosaic", "spectrum", "digital", "abstract", "background",
+                       "colorful", "retro", "8 bit", "low resolution", "aura"], _ramp(stops, 5)[1:4], bg, element=False,
+                      extra={"themed": True, "noun": ""})
+
+
+def op_warp(rng, W, H, pal=None):
+    """Full-page warped op art: a bent checkerboard, or stripes swelling around a bulge, in black and white or spectrum."""
+    import pyclipper as pc
+    kind = rng.choice(["checks", "stripes", "stripes"])
+    spec_name = rng.choice(list(SPECTRA))
+    stops = SPECTRA[spec_name]
+    colour = rng.random() < 0.5
+    doc = Doc(W, H, INK_DARK if colour else rng.choice(["#F7F7F5", "#FFFFFF"]))
+    doc.layer("Pattern")
+    page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
+    if kind == "checks":
+        R = _clip(_union(_polys(_fill_rings(rng, "warp_checks", 0, 0, W, H))), page, pc.CT_INTERSECTION)
+        doc.add("Pattern", Shape(evenodd=True, path=_to_path(R), fill="#0B0B0E" if not colour else _ramp(stops, 7)[rng.randrange(2, 6)]))
+    else:
+        n = rng.choice([24, 32, 40, 52])
+        bw = H / n
+        cx, cy = W * rng.uniform(0.3, 0.7), H * rng.uniform(0.3, 0.7)
+        R0 = min(W, H) * rng.uniform(0.25, 0.45)
+        amp = bw * rng.uniform(2, 5)
+        vertical = rng.random() < 0.4
+        cols = _ramp(stops, n // 2 + 1)
+
+        def yshift(x, y):                                   # stripes bend around a swelling
+            d = math.hypot(x - cx, y - cy) / R0
+            return amp * math.exp(-d * d) * (1 if y > cy else -1) * min(1, abs(y - cy) / (bw * 3))
+        for k in range(-2, n + 2, 2):
+            top, bot = [], []
+            for t in range(121):
+                x = -W * 0.05 + W * 1.1 * t / 120
+                y0_, y1_ = k * bw, (k + 1) * bw
+                top.append((x, y0_ + yshift(x, y0_)))
+                bot.append((x, y1_ + yshift(x, y1_)))
+            ring = top + bot[::-1]
+            if vertical:
+                ring = [(y * W / H, x * H / W) for x, y in ring]
+            R = _clip(_polys([ring]), page, pc.CT_INTERSECTION)
+            if R:
+                doc.add("Pattern", Shape(evenodd=True, path=_to_path(R), fill=cols[(k // 2) % len(cols)] if colour else "#0B0B0E"))
+    what = "Warped Checkerboard" if kind == "checks" else "Bulging Stripes"
+    title = (f"{what} Op Art, {'Pixelated ' + spec_name.title() + ' Spectrum' if colour else 'Black and White'} Optical Illusion with a 3D Swell, "
+             f"Psychedelic Distorted Pattern Background")
+    seal(doc, W, H)
+    return doc, _info("op_warp", f"{what} Op Art", title, [f"{what} Op Art", "Warped Optical Illusion", "Distorted Op Art Pattern"],
+                      f"A {what.lower()} bent into a 3D swell.",
+                      ["op art", "optical illusion", "warped", "distorted", "bulge", "3d", "psychedelic", "stripes", "checkered", "pattern",
+                       "background", "abstract", "retro", "hypnotic"] + (["spectrum", "gradient", "colorful"] if colour else ["black and white"]),
+                      ["#0B0B0E", "#F7F7F5"], doc.background, element=False,
+                      extra={"themed": True, "noun": ""})
+
+
+INK_DARK = "#08080B"
+
+
 STYLES = {"cmy_dots": "CMY / RGB halftone dots", "rgb_split": "Colour split op art (chromatic aberration)",
-          "glitch_bands": "Glitch gradient bands", "op_collage": "Op art panel collage"}
+          "glitch_bands": "Glitch gradient bands", "op_collage": "Op art panel collage",
+          "pixel_glow": "Pixelated gradient glow", "op_warp": "Warped op art"}
 GENERATORS = {k: globals()[k] for k in STYLES}

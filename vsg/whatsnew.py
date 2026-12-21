@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.160.0": [("Retro 3D & dither", k) for k in ("op_iso_room", "op_iso_field", "pixel_glow", "op_warp")],
     "1.159.0": [("Retro 3D & dither", k) for k in ("op_iso", "op_mosaic")],
     "1.158.0": [("Retro 3D & dither", "op_collage")],
     "1.157.0": [("Retro 3D & dither", k) for k in ("cmy_dots", "rgb_split", "glitch_bands")],
