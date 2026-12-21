@@ -9,7 +9,7 @@ import math
 from .core import Doc, Shape, rect
 from .refs7 import _info
 from .retro3d import _blend
-from .overprint import _regions, _to_path, _union, _polys, _dot_ring, SC
+from .overprint import _regions, _to_path, _union, _polys, _dot_ring, _clip, SC
 
 PROCESS = ("CMY", "multiply", ["#FFFFFF", "#FBF8F2"], ["#00AEEF", "#EC008C", "#FFE600"])
 LIGHT = ("RGB", "screen", ["#000000", "#07070A"], ["#FF1E1E", "#1EFF3C", "#1E50FF"])
@@ -241,6 +241,165 @@ def glitch_bands(rng, W, H, pal=None):
                       extra={"themed": True, "noun": ""})
 
 
+# ---------------------------------------------------------------- op-art panel collage
+def _fill_rings(rng, kind, x0, y0, x1, y1):
+    """Pattern polygons covering the box (to be clipped to a panel)."""
+    w, h = x1 - x0, y1 - y0
+    cx, cy = x0 + w * rng.uniform(0.2, 0.8), y0 + h * rng.uniform(0.2, 0.8)
+    D = math.hypot(w, h) * 1.2
+    m = min(w, h)
+    out = []
+    if kind in ("stripes", "fine"):
+        bw = m / (rng.choice([10, 14, 18]) if kind == "stripes" else rng.choice([30, 40]))
+        ang = rng.choice([0, math.pi / 2, math.pi / 4, -math.pi / 4, rng.uniform(-1, 1)])
+        c, s_ = math.cos(ang), math.sin(ang)
+        mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+        t = -D
+        while t < D:
+            pts = [(-D, t), (D, t), (D, t + bw), (-D, t + bw)]
+            out.append([(mx + a * c - b * s_, my + a * s_ + b * c) for a, b in pts])
+            t += 2 * bw
+        return out
+    if kind == "chevrons":
+        bw = m / rng.choice([10, 14])
+        flip = rng.choice([1, -1])
+        vert = rng.random() < 0.5
+        t = -D
+        while t < D:
+            top = [(-D, t + D * flip), (0, t), (D, t + D * flip)]
+            pts = top + [(x, y + bw) for x, y in top[::-1]]
+            out.append([(cx + (b if vert else a), cy + (a if vert else b)) for a, b in pts])
+            t += 2 * bw
+        return out
+    if kind == "rings":
+        bw = m / rng.choice([12, 16, 22])
+        r = bw * 0.5
+        while r < D:
+            out += [[(cx + (r + bw) * math.cos(k * math.pi / 80), cy + (r + bw) * math.sin(k * math.pi / 80)) for k in range(160)], None,
+                    [(cx + r * math.cos(k * math.pi / 80), cy + r * math.sin(k * math.pi / 80)) for k in range(160)][::-1]]
+            r += 2 * bw
+        return out
+    if kind == "squares":                                    # concentric squares
+        bw = m / rng.choice([14, 18])
+        r = bw * 0.5
+        while r < D:
+            o = [(cx - r - bw, cy - r - bw), (cx + r + bw, cy - r - bw), (cx + r + bw, cy + r + bw), (cx - r - bw, cy + r + bw)]
+            i = [(cx - r, cy - r), (cx - r, cy + r), (cx + r, cy + r), (cx + r, cy - r)]
+            out += [o, None, i]
+            r += 2 * bw
+        return out
+    if kind == "sunburst":
+        n = rng.choice([48, 64, 80])
+        for k in range(0, n, 2):
+            a, b = k * 2 * math.pi / n, (k + 1) * 2 * math.pi / n
+            out.append([(cx, cy), (cx + D * math.cos(a), cy + D * math.sin(a)), (cx + D * math.cos(b), cy + D * math.sin(b))])
+        return out
+    if kind == "checks":
+        cs = m / rng.choice([6, 8, 10])
+        for j in range(int(h / cs) + 2):
+            for i in range(int(w / cs) + 2):
+                if (i + j) % 2:
+                    a, b = x0 + i * cs, y0 + j * cs
+                    out.append([(a, b), (a + cs, b), (a + cs, b + cs), (a, b + cs)])
+        return out
+    if kind == "dots":                                       # dots growing across the panel
+        sp = m / rng.choice([10, 14])
+        g = rng.uniform(0, 2 * math.pi)
+        for j in range(int(h / sp) + 2):
+            for i in range(int(w / sp) + 2):
+                x, y = x0 + (i + 0.5) * sp, y0 + (j + 0.5) * sp
+                t = 0.5 + 0.5 * (((x - cx) * math.cos(g) + (y - cy) * math.sin(g)) / (D / 2))
+                r = sp * 0.48 * max(0.0, min(1.0, t))
+                if r > sp * 0.06:
+                    out.append([(x + r * math.cos(k * math.pi / 9), y + r * math.sin(k * math.pi / 9)) for k in range(18)])
+        return out
+    raise ValueError(kind)
+
+
+def _panel_poly(rng, cx, cy, w, h):
+    """A rectangle, sometimes with a corner cut on the diagonal, turned a little."""
+    pts = [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
+    if rng.random() < 0.45:
+        k = rng.randrange(4)
+        a, b = pts[k], pts[(k + 1) % 4]
+        cut = rng.uniform(0.25, 0.6)
+        c_ = pts[(k + 3) % 4]
+        pts[k] = (a[0] + (b[0] - a[0]) * cut, a[1] + (b[1] - a[1]) * cut)
+        pts.insert(k, (a[0] + (c_[0] - a[0]) * cut, a[1] + (c_[1] - a[1]) * cut))
+    ang = rng.choice([0, 0, 0, rng.uniform(-0.12, 0.12), rng.uniform(-0.35, 0.35)])
+    c, s_ = math.cos(ang), math.sin(ang)
+    return [(cx + x * c - y * s_, cy + x * s_ + y * c) for x, y in pts]
+
+
+def op_collage(rng, W, H, pal=None):
+    import pyclipper as pc
+    wall = rng.random() < 0.55                               # a layered piece on a light wall, or panels filling the page
+    bg = rng.choice(["#F4F4F2", "#FFFFFF", "#EDEDEB"]) if wall else "#0A0A0C"
+    ink, paper = "#0B0B0E", "#F7F7F5"
+    spec_name = rng.choice(list(SPECTRA))
+    stops = SPECTRA[spec_name]
+    m = min(W, H)
+    n = rng.randint(6, 9)
+    box = (W * 0.1, H * 0.08, W * 0.9, H * 0.92) if wall else (-W * 0.02, -H * 0.02, W * 1.02, H * 1.02)
+    bx0, by0, bx1, by1 = box
+    doc = Doc(W, H, bg)
+    doc.layer("Shadows")
+    doc.layer("Panels")
+    fills = ["stripes", "fine", "chevrons", "rings", "squares", "sunburst", "checks", "dots"]
+    rng.shuffle(fills)
+    n_spec = rng.choice([1, 2, 2, 3])
+    spec_at = set(rng.sample(range(1, n), n_spec))
+    sh_dx, sh_dy = m * 0.012, m * 0.016
+    for k in range(n):
+        if k == 0:                                           # a big base panel anchors the piece (fills the page when not on a wall)
+            w, h = (bx1 - bx0) * (rng.uniform(0.7, 0.85) if wall else 1.0), (by1 - by0) * (rng.uniform(0.7, 0.85) if wall else 1.0)
+            cx, cy = (bx0 + bx1) / 2 + (rng.uniform(-0.06, 0.06) * W if wall else 0), (by0 + by1) / 2
+            poly = [(cx - w / 2, cy - h / 2), (cx + w / 2, cy - h / 2), (cx + w / 2, cy + h / 2), (cx - w / 2, cy + h / 2)]
+        else:
+            w = (bx1 - bx0) * rng.uniform(0.35, 0.65)
+            h = (by1 - by0) * rng.uniform(0.3, 0.6)
+            cx = rng.uniform(bx0 + w / 2, bx1 - w / 2)
+            cy = rng.uniform(by0 + h / 2, by1 - h / 2)
+            poly = _panel_poly(rng, cx, cy, w, h)
+        P = _polys([poly])
+        if wall:
+            doc.add("Shadows" if k == 0 else "Panels", Shape(_to_path([[(int(x + sh_dx * SC), int(y + sh_dy * SC)) for x, y in q] for q in P]),
+                                                              fill="#C9C9C6"))
+        xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+        x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+        if k in spec_at:                                     # stepped spectrum: bands across the panel
+            nb = rng.choice([10, 14, 18, 24])
+            cols = _ramp(stops if rng.random() < 0.5 else stops[::-1], nb)
+            vert = rng.random() < 0.5
+            for i in range(nb):
+                if vert:
+                    band = [(x0 + (x1 - x0) * i / nb, y0), (x0 + (x1 - x0) * (i + 1) / nb + 1, y0), (x0 + (x1 - x0) * (i + 1) / nb + 1, y1),
+                            (x0 + (x1 - x0) * i / nb, y1)]
+                else:
+                    band = [(x0, y0 + (y1 - y0) * i / nb), (x1, y0 + (y1 - y0) * i / nb), (x1, y0 + (y1 - y0) * (i + 1) / nb + 1),
+                            (x0, y0 + (y1 - y0) * (i + 1) / nb + 1)]
+                R = _clip(_polys([band]), P, pc.CT_INTERSECTION)
+                if R:
+                    doc.add("Panels", Shape(_to_path(R), fill=cols[i]))
+            continue
+        kind = fills[k % len(fills)]
+        inv = rng.random() < 0.3
+        doc.add("Panels", Shape(_to_path(P), fill=ink if inv else paper))
+        R = _clip(_union(_polys(_fill_rings(rng, kind, x0, y0, x1, y1))), P, pc.CT_INTERSECTION)
+        if R:
+            col = paper if inv else ink
+            if rng.random() < 0.12:
+                col = _ramp(stops, 7)[rng.randrange(1, 6)]
+            doc.add("Panels", Shape(_to_path(R), fill=col))
+    title = (f"Op Art Collage of Layered Panels, Black and White Optical Illusion Patterns with Pixelated {spec_name.title()} Gradient, "
+             f"Stripes, Chevrons, Circles and Checks, Abstract Geometric {'Wall Art' if wall else 'Background'}")
+    return doc, _info("op_collage", "Op Art Panel Collage", title, ["Op Art Collage", "Layered Op Art Panels", "Optical Pattern Collage"],
+                      "Overlapping cut panels, each with its own black and white optical pattern, with stepped spectrum panels between.",
+                      ["op art", "optical illusion", "collage", "layered", "black and white", "stripes", "chevron", "concentric", "checkered",
+                       "gradient", "spectrum", "pixel", "geometric", "abstract", "modern", "contemporary"],
+                      ["#0B0B0E", "#F7F7F5"] + _ramp(stops, 5)[2:3], bg, element=False, extra={"themed": True, "noun": ""})
+
+
 STYLES = {"cmy_dots": "CMY / RGB halftone dots", "rgb_split": "Colour split op art (chromatic aberration)",
-          "glitch_bands": "Glitch gradient bands"}
+          "glitch_bands": "Glitch gradient bands", "op_collage": "Op art panel collage"}
 GENERATORS = {k: globals()[k] for k in STYLES}
