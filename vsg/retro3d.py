@@ -97,8 +97,44 @@ def _sdf(kind, p, size, ax, ay):
         k = 0.8 * size / h
         d1 = (r - (h - yy) * k) / math.sqrt(1 + k * k)
         return np.maximum(np.maximum(d1, -yy), yy - h)
+    if kind == "capsule":
+        h = size * 0.55
+        return np.sqrt(x * x + np.maximum(np.abs(y) - h, 0) ** 2 + z * z) - size * 0.45
+    if kind == "rbox":                                       # a soft, rounded cube
+        return _box(x, y, z, size * 0.55, size * 0.55, size * 0.55) - size * 0.22
+    if kind == "hexprism":
+        qx, qy, qz = np.abs(x), np.abs(z), np.abs(y)
+        kx, ky, kz = -0.8660254, 0.5, 0.57735
+        dot = np.minimum(kx * qx + ky * qy, 0)
+        qx, qy = qx - 2 * dot * kx, qy - 2 * dot * ky
+        hx, hy = size * 0.8, size * 0.55
+        dx = np.sqrt((qx - np.clip(qx, -kz * hx, kz * hx)) ** 2 + (qy - hx) ** 2) * np.sign(qy - hx)
+        dy = qz - hy
+        return np.minimum(np.maximum(dx, dy), 0) + np.sqrt(np.maximum(dx, 0) ** 2 + np.maximum(dy, 0) ** 2)
+    if kind == "triprism":
+        qz = np.abs(z)
+        return np.maximum(qz - size * 0.6, np.maximum(np.abs(x) * 0.866 + y * 0.5, -y) - size * 0.55)
+    if kind == "pyramid":
+        top, bot, b = size * 0.85, -size * 0.6, size * 0.8
+        hh = top - bot
+        nrm = math.sqrt(hh * hh + b * b)
+        sx = (np.abs(x) * hh + (y - bot) * b - b * hh) / nrm
+        sz = (np.abs(z) * hh + (y - bot) * b - b * hh) / nrm
+        return np.maximum(bot - y, np.maximum(sx, sz))
+    if kind == "cross":
+        a, b = size * 0.9, size * 0.3
+        return np.minimum(np.minimum(_box(x, y, z, a, b, b), _box(x, y, z, b, a, b)), _box(x, y, z, b, b, a)) - size * 0.03
+    if kind == "dome":
+        yy = y + size * 0.4
+        return np.maximum(np.sqrt(x * x + yy * yy + z * z) - size, -yy)
     # octahedron
     return (np.abs(x) + np.abs(y) + np.abs(z) - size * 1.15) * 0.577
+
+
+def _box(x, y, z, bx, by, bz):
+    qx, qy, qz = np.abs(x) - bx, np.abs(y) - by, np.abs(z) - bz
+    out = np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qy, 0) ** 2 + np.maximum(qz, 0) ** 2)
+    return out + np.minimum(np.maximum(qx, np.maximum(qy, qz)), 0)
 
 
 def _scene(objs, X, Y, Z):
@@ -109,14 +145,19 @@ def _scene(objs, X, Y, Z):
     return d
 
 
-def _render(objs, cols, rows, aspect, light, floor=None):
+def _render(objs, cols, rows, aspect, light, floor=None, ortho=False):
     """Brightness 0..1 per pixel, or -1 where a ray hits nothing."""
     u = (np.arange(cols) + 0.5) / cols * 2 - 1
     v = (np.arange(rows) + 0.5) / rows * 2 - 1
     U, V = np.meshgrid(u * aspect, -v)
-    ro = np.array([0.0, 0.0, -4.2])
-    dirs = np.stack([U, V, np.full_like(U, 1.9)], axis=-1)
-    dirs /= np.linalg.norm(dirs, axis=-1, keepdims=True)
+    if ortho:                                                # parallel rays: every shape in a grid seen at exactly the same angle
+        ro = np.stack([U * 2.2, V * 2.2, np.full_like(U, -4.2)], axis=-1)
+        dirs = np.zeros(U.shape + (3,))
+        dirs[..., 2] = 1.0
+    else:
+        ro = np.array([0.0, 0.0, -4.2])
+        dirs = np.stack([U, V, np.full_like(U, 1.9)], axis=-1)
+        dirs /= np.linalg.norm(dirs, axis=-1, keepdims=True)
     t = np.zeros(U.shape)
     hit = np.zeros(U.shape, bool)
     for _ in range(90):
@@ -151,54 +192,133 @@ def _render(objs, cols, rows, aspect, light, floor=None):
     return out, oid
 
 
-KINDS = ["sphere", "torus", "box", "cylinder", "cone", "octa"]
+KINDS = ["sphere", "torus", "box", "cylinder", "cone", "octa", "capsule", "rbox", "hexprism", "triprism", "pyramid", "cross", "dome"]
+SHAPE_NAMES = {"sphere": "Sphere", "torus": "Torus", "box": "Cube", "cylinder": "Cylinder", "cone": "Cone", "octa": "Octahedron",
+               "capsule": "Capsule", "rbox": "Rounded Cube", "hexprism": "Hexagonal Prism", "triprism": "Triangular Prism",
+               "pyramid": "Pyramid", "cross": "Cross", "dome": "Dome"}
 
 
-def _layout(rng, kind_pool, aspect):
-    layout = rng.choice(["single", "trio", "set", "scatter", "grid", "grid", "grid"])
+def _layout(rng, kind_pool, aspect, can_seam):
+    """-> layout, objects, a colour key per object, and how shapes meet the edge: inside, bleed (cropped by the page edge)
+    or seamless (the page tiles; shapes crossing one edge come back on the other)."""
+    layout = rng.choice(["single", "trio", "set", "scatter", "grid", "grid", "same", "same", "spread", "spread"])
     rnd = lambda: (rng.uniform(-0.7, 0.7), rng.uniform(-0.9, 0.9))      # noqa: E731
     if layout == "single":
         k = rng.choice(kind_pool)
-        return layout, [(k, (0, 0, 0), 1.05) + rnd()]
+        return layout, [(k, (0, 0, 0), 1.05) + rnd()], [0], "inside"
     if layout == "trio":
         ks = rng.sample(kind_pool, 3)
-        return layout, [(k, (x * aspect * 1.25, rng.uniform(-0.15, 0.15), 0.0), 0.62) + rnd() for k, x in zip(ks, (-1.0, 0.0, 1.0))]
+        return layout, [(k, (x * aspect * 1.25, rng.uniform(-0.15, 0.15), 0.0), 0.62) + rnd() for k, x in zip(ks, (-1.0, 0.0, 1.0))], [0, 1, 2], "inside"
     if layout == "set":
         ks = rng.sample(kind_pool, 6)
-        return layout, [(k, (((i % 3) - 1) * aspect * 0.95, (0.5 - i // 3) * 1.55, 0.0), 0.48) + rnd() for i, k in enumerate(ks)]
-    if layout == "grid":                                   # a dense, evenly spaced screen of shapes
-        nc = rng.choice([4, 5, 6, 7])
+        return layout, [(k, (((i % 3) - 1) * aspect * 0.95, (0.5 - i // 3) * 1.55, 0.0), 0.48) + rnd() for i, k in enumerate(ks)], list(range(6)), "inside"
+    if layout == "scatter":                                  # floating shapes of different sizes at different depths
+        objs, placed = [], []
+        for _ in range(200):
+            if len(objs) >= rng.randint(7, 10):
+                break
+            size = rng.choice([0.25, 0.32, 0.4, 0.5, 0.62])
+            z = rng.uniform(-0.6, 1.4)
+            sc = 4.2 / (4.2 + z)
+            x = rng.uniform(-1.8, 1.8) * aspect / sc * 0.9
+            y = rng.uniform(-1.6, 1.6) / sc * 0.85
+            sx, sy, sr = x * sc, y * sc, size * sc
+            if all(math.hypot(sx - a, sy - b) > (sr + r) * 1.15 for a, b, r in placed):
+                placed.append((sx, sy, sr))
+                objs.append((rng.choice(kind_pool), (x, y, z), size) + rnd())
+        return layout, objs, list(range(len(objs))), "inside"
+    edge = rng.choice(["inside", "bleed", "bleed", "seamless", "seamless"])
+    if edge == "seamless" and not can_seam:
+        edge = "bleed"
+    PW, PH = 4.4 * aspect, 4.4                               # the page in world units (orthographic view)
+    if layout in ("grid", "same"):
+        nc = rng.choice([4, 5, 6, 7] if layout == "grid" else [4, 5, 6, 7, 8])
         nr = max(2, round(nc / aspect))
-        hw, hh = 2.0 * aspect, 2.0
-        cw, ch = 2 * hw / nc, 2 * hh / nr
+        if edge == "inside":
+            hw, hh = 2.0 * aspect, 2.0
+            cw, ch = 2 * hw / nc, 2 * hh / nr
+            ox, oy, ext = 0.5, 0.5, 0
+        else:
+            hw, hh = PW / 2, PH / 2
+            cw, ch = PW / nc, PH / nr
+            ox, oy = (rng.uniform(0, 1), rng.uniform(0, 1)) if edge == "bleed" else (rng.choice([0.0, 0.5]), rng.choice([0.0, 0.5]))
+            ext = 1                                          # one more row and column all round, cut by the page edge
         size = min(cw, ch) * rng.uniform(0.3, 0.36)
-        same_turn = rng.random() < 0.5                      # all turned the same way reads as a pattern
-        turn = rnd()
-        objs = []
-        for j in range(nr):
-            for i in range(nc):
-                k = kind_pool[(i + j * 2) % len(kind_pool)] if rng.random() < 0.6 else rng.choice(kind_pool)
-                objs.append((k, (-hw + cw * (i + 0.5), hh - ch * (j + 0.5), 0.0), size) + (turn if same_turn else rnd()))
-        return layout, objs
-    objs, placed = [], []                                   # floating shapes of different sizes at different depths
-    for _ in range(200):
-        if len(objs) >= rng.randint(7, 10):
+        k0 = rng.choice(kind_pool)
+        same_turn = layout == "same" or rng.random() < 0.5
+        t0 = rnd()
+        cell_kind = {(i, j): (k0 if layout == "same" else (kind_pool[(i + j * 2) % len(kind_pool)] if rng.random() < 0.6 else rng.choice(kind_pool)))
+                     for i in range(nc) for j in range(nr)}
+        cell_turn = {(i, j): t0 if same_turn else rnd() for i in range(nc) for j in range(nr)}
+        objs, keys = [], []
+        for j in range(-ext, nr + ext):
+            for i in range(-ext, nc + ext):
+                key = (i % nc, j % nr) if edge == "seamless" else (i, j)
+                kind = cell_kind.get(key) or cell_kind[(i % nc, j % nr)]
+                turn = cell_turn.get(key) or cell_turn[(i % nc, j % nr)]
+                objs.append((kind, (-hw + cw * (i + ox), hh - ch * (j + oy), 0.0), size) + turn)
+                keys.append(key)
+        return layout, objs, keys, edge
+    # spread: random but evenly spaced (dart throwing with a minimum gap; wrapped around for a seamless page)
+    hw, hh = (2.0 * aspect, 2.0) if edge == "inside" else (PW / 2, PH / 2)
+    n_target = rng.choice([14, 20, 28, 36])
+    size = math.sqrt(hw * hh * 4 / n_target) * 0.3
+    gap = size * 2.7
+    pad = size * 1.2 if edge == "inside" else 0.0
+    pts = []
+
+    def dist2(a, b):
+        dx, dy = a[0] - b[0], a[1] - b[1]
+        if edge == "seamless":
+            dx = (dx + PW / 2) % PW - PW / 2
+            dy = (dy + PH / 2) % PH - PH / 2
+        return dx * dx + dy * dy
+    for _ in range(12000):
+        if len(pts) >= n_target:
             break
-        size = rng.choice([0.25, 0.32, 0.4, 0.5, 0.62])
-        z = rng.uniform(-0.6, 1.4)
-        sc = 4.2 / (4.2 + z)
-        x = rng.uniform(-1.8, 1.8) * aspect / sc * 0.9
-        y = rng.uniform(-1.6, 1.6) / sc * 0.85
-        sx, sy, sr = x * sc, y * sc, size * sc
-        if all(math.hypot(sx - a, sy - b) > (sr + r) * 1.15 for a, b, r in placed):
-            placed.append((sx, sy, sr))
-            objs.append((rng.choice(kind_pool), (x, y, z), size) + rnd())
-    return layout, objs
+        p = (rng.uniform(-hw + pad, hw - pad), rng.uniform(-hh + pad, hh - pad))
+        if all(dist2(p, q) > gap * gap for q in pts):
+            pts.append(p)
+    same = rng.random() < 0.35
+    k0, t0 = rng.choice(kind_pool), rnd()
+    attrs = [((k0 if same else rng.choice(kind_pool)), t0 if same else rnd()) for _ in pts]
+    objs, keys = [], []
+    for n, ((x, y), (kind, turn)) in enumerate(zip(pts, attrs)):
+        shifts = [(0, 0)]
+        if edge == "seamless":                               # copies across the edges it touches
+            shifts = [(dx, dy) for dx in (-PW, 0, PW) for dy in (-PH, 0, PH)
+                      if abs(x + dx) < hw + size * 1.6 and abs(y + dy) < hh + size * 1.6]
+        for dx, dy in shifts:
+            objs.append((kind, (x + dx, y + dy, 0.0), size) + turn)
+            keys.append(n)
+    return layout, objs, keys, edge
+
+
+def _hue_ramps(rng, n, dark_bg):
+    """n colour ramps (shadow, mid, light) at evenly spread hues, for one-colour-per-shape sheets."""
+    import colorsys
+    h0 = rng.random()
+    sat = rng.uniform(0.55, 0.85)
+    out = []
+    for k in range(n):
+        h = (h0 + k / n) % 1.0
+        c = lambda hh, s_, v_: "#%02X%02X%02X" % tuple(int(round(255 * q)) for q in colorsys.hsv_to_rgb(hh, s_, v_))   # noqa: E731
+        out.append([c(h, sat, 0.32 if dark_bg else 0.38), c(h, sat, 0.88), c(h, sat * 0.35, 1.0)])
+    return out
 
 
 def dither_objects(rng, W, H, pal=None):
-    multi = rng.random() < 0.35
-    if multi:
+    aspect = W / H
+    g = math.gcd(int(W), int(H))
+    step = int(W) // g                                       # columns must be a multiple of this for the page to tile exactly
+    layout, objs, keys, edge = _layout(rng, KINDS, aspect, step <= 40 and float(W).is_integer() and float(H).is_integer())
+    multi = rng.random() < (0.85 if layout == "same" else 0.35)
+    if multi and (layout in ("same", "spread", "grid") and rng.random() < 0.6):
+        dark_bg = rng.random() < 0.5
+        bg = rng.choice(["#14121F", "#0E1116", "#1B1530"] if dark_bg else ["#F4EFE6", "#FFFFFF", "#F1F4F2", "#FBF3EC"])
+        ramps = [[bg] + h for h in _hue_ramps(rng, rng.choice([4, 5, 6, 7, 8]), dark_bg)]
+        rn = "Multicolor"
+    elif multi:
         mode = rng.choice(list(MULTI))
         bg, hues = MULTI[mode]
         hues = list(hues)
@@ -210,19 +330,35 @@ def dither_objects(rng, W, H, pal=None):
         ramps = [RAMPS[ramp_name]]
         bg = ramps[0][0]
         rn = RAMP_NAMES[ramp_name]
-    aspect = W / H
-    layout, objs = _layout(rng, KINDS, aspect)
-    cols = rng.choice([110, 140, 170, 200]) if layout != "grid" else rng.choice([200, 240, 280])
+    cols = rng.choice([110, 140, 170, 200]) if layout not in ("grid", "same", "spread") else rng.choice([200, 240, 280])
+    if edge == "seamless":
+        cols = max(step, round(cols / step) * step)
     px = W / cols
-    rows = int(math.ceil(H / px))
+    rows = int(round(H / px)) if edge == "seamless" else int(math.ceil(H / px))
     light = (rng.uniform(-1, -0.3), rng.uniform(0.5, 1), -0.8)
-    val, oid = _render(objs, cols, rows, aspect, light)
+    val, oid = _render(objs, cols, rows, aspect, light, ortho=layout in ("same", "grid", "spread"))
     dots = rng.random() < 0.3
     doc = Doc(W, H, bg)
     doc.layer("Pixels")
+    nr_ = len(ramps)
+    if nr_ > 1 and layout == "same":                        # colours run diagonally across the grid, along rows, or at random
+        order = rng.choice(["diag", "random", "rows"])
+        pick = {}
+        def colour(key):
+            if order == "diag":
+                return (key[0] + key[1]) % nr_
+            if order == "rows":
+                return key[1] % nr_
+            if key not in pick:
+                pick[key] = rng.randrange(nr_)
+            return pick[key]
+        ramp_of = np.array([colour(k) for k in keys])
+    else:
+        pick = {}
+        ramp_of = np.array([pick.setdefault(k, rng.randrange(nr_)) if nr_ > 1 else 0 for k in keys])
     for i, ramp in enumerate(ramps):
         n = len(ramp)
-        mine = (val >= 0) & ((oid % len(ramps)) == i)
+        mine = (val >= 0) & (ramp_of[oid] == i)
         if not mine.any():
             continue
         idx = _dither(np.where(mine, val, 0), n)
@@ -234,22 +370,37 @@ def dither_objects(rng, W, H, pal=None):
                     doc.add("Pixels", Shape(circle((x + 0.5) * px, (y + 0.5) * px, px * 0.46), fill=ramp[k]))
         else:
             _emit(doc, "Pixels", idx, px, ramp, skip=0)
-    names = {"sphere": "Sphere", "torus": "Torus", "box": "Cube", "cylinder": "Cylinder", "cone": "Cone", "octa": "Octahedron"}
+    names = SHAPE_NAMES
     kinds = list(dict.fromkeys(o[0] for o in objs))
     what = names[kinds[0]] if len(kinds) == 1 else ", ".join(names[k] for k in kinds[:-1]) + " and " + names[kinds[-1]]
+    if len(kinds) > 5:
+        what = ", ".join(names[k] for k in kinds[:4]) + " and More Shapes"
     look = "Halftone Dot" if dots else "Pixel Art"
     title = (f"Retro Dithered 3D {what}, {rn} {look} Shading with Ordered Bayer Dither, Lo-Fi 90s Computer Graphics Vector Illustration")
+    seamless = edge == "seamless"
+    if layout == "same":
+        plural = names[kinds[0]] + ("es" if names[kinds[0]].endswith(("s", "x")) else "s")
+        title = (f"Grid of Dithered 3D {plural} in {rn if rn != 'Multicolor' else 'Many'} Colors, Repeated Retro {look} Shapes at the Same Angle, "
+                 f"Lo-Fi Geometric Pattern Background")
+    if layout == "spread":
+        title = (f"Evenly Scattered Dithered 3D {what if len(kinds) < 4 else 'Shapes'}, {rn} {look} Retro Geometric Objects with Ordered Dither, "
+                 f"Lo-Fi Abstract Vector Background")
     if layout == "grid":
         title = (f"Grid of Dithered 3D Shapes, Evenly Spaced {what} in {rn} {look} Style with Ordered Dither, Retro Lo-Fi Geometric Pattern Background")
     if layout == "scatter":
         title = (f"Floating Dithered 3D Shapes, {what} in {rn} {look} Style with Ordered Dither, Retro Lo-Fi Abstract Vector Background")
+    if seamless:
+        title = (f"Seamless Pattern of Dithered 3D {what}, {rn} {look} Retro Shapes with Ordered Bayer Dither, Lo-Fi Geometric Repeat Background")
     subj = f"Dithered 3D {names[kinds[0]]}" if len(kinds) == 1 else "Dithered 3D Shapes"
+    if seamless:
+        subj = "Dithered 3D Shapes Seamless Pattern"
     return doc, _info("dither_objects", subj, title, [f"Retro Dithered 3D {names[kinds[0]]}" if len(kinds) == 1 else "Retro Dithered 3D Shapes",
                                                      "Dithered 3D Shapes", "Pixel Dither 3D"],
                       "Lit 3D shapes rendered in pixels with an ordered dither in a few retro colours.",
                       ["dither", "dithered", "pixel art", "retro", "3d", "lo-fi", "bitmap", "8 bit", "vintage computer", "bayer",
                        "geometric", "90s", "y2k", "abstract", "graphic"] + (["halftone", "dots"] if dots else []),
-                      [r[-2] for r in ramps[:3]], bg, element=False, extra={"themed": True, "noun": ""})
+                      [r[-2] for r in ramps[:3]], bg, element=False,
+                      extra=({"repeats": (1, 1)} if seamless else {"themed": True, "noun": ""}))
 
 
 # ---------------------------------------------------------------- wireframes
