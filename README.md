@@ -15,6 +15,10 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.148.0
+
+- New category, **Casino & games**: 3D dice sets (white, red, black, gold, ivory, blue; singles and pairs with true pips), a top-down European roulette wheel with numbered pockets (alone or with chip stacks), a set of nine casino icons (dice, slot machine with JACKPOT 777, roulette, chips, cards, money bag, coins, gem, crown) and a seamless casino pattern.
+
 ## New in 1.147.3
 
 - Playing card symbols: the club is now the classic shape you picked (option B): bigger overlapping leaves with crisp joins and a slim stem with a curved flare.
