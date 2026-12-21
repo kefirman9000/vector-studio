@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.150.0": [("Casino & games", k) for k in ("bingo_set", "lottery_tickets", "dominoes")],
     "1.149.0": [("Casino & games", k) for k in ("chess_pieces", "chess_board", "chess_pattern", "pool_balls", "pool_table")],
     "1.148.0": [("Casino & games", k) for k in ("dice_set", "roulette_wheel", "casino_icons", "casino_pattern")],
     "1.146.0": [("Christmas", "candy_canes"), ("Collections & stickers", "card_suits"), ("Trending element sets", "soap_bubbles"),

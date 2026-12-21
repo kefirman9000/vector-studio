@@ -544,3 +544,6 @@ GENERATORS = {k: globals()[k] for k in STYLES}
 from . import games as _games   # noqa: E402
 STYLES.update(_games.STYLES)
 GENERATORS.update(_games.GENERATORS)
+from . import games2 as _games2   # noqa: E402
+STYLES.update(_games2.STYLES)
+GENERATORS.update(_games2.GENERATORS)
