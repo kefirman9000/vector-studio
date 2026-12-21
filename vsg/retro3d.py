@@ -155,7 +155,7 @@ KINDS = ["sphere", "torus", "box", "cylinder", "cone", "octa"]
 
 
 def _layout(rng, kind_pool, aspect):
-    layout = rng.choice(["single", "trio", "set", "scatter", "scatter"])
+    layout = rng.choice(["single", "trio", "set", "scatter", "grid", "grid", "grid"])
     rnd = lambda: (rng.uniform(-0.7, 0.7), rng.uniform(-0.9, 0.9))      # noqa: E731
     if layout == "single":
         k = rng.choice(kind_pool)
@@ -166,6 +166,20 @@ def _layout(rng, kind_pool, aspect):
     if layout == "set":
         ks = rng.sample(kind_pool, 6)
         return layout, [(k, (((i % 3) - 1) * aspect * 0.95, (0.5 - i // 3) * 1.55, 0.0), 0.48) + rnd() for i, k in enumerate(ks)]
+    if layout == "grid":                                   # a dense, evenly spaced screen of shapes
+        nc = rng.choice([4, 5, 6, 7])
+        nr = max(2, round(nc / aspect))
+        hw, hh = 2.0 * aspect, 2.0
+        cw, ch = 2 * hw / nc, 2 * hh / nr
+        size = min(cw, ch) * rng.uniform(0.3, 0.36)
+        same_turn = rng.random() < 0.5                      # all turned the same way reads as a pattern
+        turn = rnd()
+        objs = []
+        for j in range(nr):
+            for i in range(nc):
+                k = kind_pool[(i + j * 2) % len(kind_pool)] if rng.random() < 0.6 else rng.choice(kind_pool)
+                objs.append((k, (-hw + cw * (i + 0.5), hh - ch * (j + 0.5), 0.0), size) + (turn if same_turn else rnd()))
+        return layout, objs
     objs, placed = [], []                                   # floating shapes of different sizes at different depths
     for _ in range(200):
         if len(objs) >= rng.randint(7, 10):
@@ -196,11 +210,11 @@ def dither_objects(rng, W, H, pal=None):
         ramps = [RAMPS[ramp_name]]
         bg = ramps[0][0]
         rn = RAMP_NAMES[ramp_name]
-    cols = rng.choice([110, 140, 170, 200])
-    px = W / cols
-    rows = int(math.ceil(H / px))
     aspect = W / H
     layout, objs = _layout(rng, KINDS, aspect)
+    cols = rng.choice([110, 140, 170, 200]) if layout != "grid" else rng.choice([200, 240, 280])
+    px = W / cols
+    rows = int(math.ceil(H / px))
     light = (rng.uniform(-1, -0.3), rng.uniform(0.5, 1), -0.8)
     val, oid = _render(objs, cols, rows, aspect, light)
     dots = rng.random() < 0.3
@@ -225,6 +239,8 @@ def dither_objects(rng, W, H, pal=None):
     what = names[kinds[0]] if len(kinds) == 1 else ", ".join(names[k] for k in kinds[:-1]) + " and " + names[kinds[-1]]
     look = "Halftone Dot" if dots else "Pixel Art"
     title = (f"Retro Dithered 3D {what}, {rn} {look} Shading with Ordered Bayer Dither, Lo-Fi 90s Computer Graphics Vector Illustration")
+    if layout == "grid":
+        title = (f"Grid of Dithered 3D Shapes, Evenly Spaced {what} in {rn} {look} Style with Ordered Dither, Retro Lo-Fi Geometric Pattern Background")
     if layout == "scatter":
         title = (f"Floating Dithered 3D Shapes, {what} in {rn} {look} Style with Ordered Dither, Retro Lo-Fi Abstract Vector Background")
     subj = f"Dithered 3D {names[kinds[0]]}" if len(kinds) == 1 else "Dithered 3D Shapes"
