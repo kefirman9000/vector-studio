@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.154.0": [("Retro 3D & dither", k) for k in ("dither_objects", "dither_landscape", "wireframe_3d", "retro_primitives")],
     "1.153.0": [("Hobbies & lifestyle", k) for k in ("fishing_set", "tattoo_flash")],
     "1.152.0": [("Hobbies & lifestyle", k) for k in ("western_set", "bowling_darts")],
     "1.151.0": [("Family & baby", k) for k in ("fathers_day_icons", "fathers_day_badges", "baby_icons", "baby_pattern")],

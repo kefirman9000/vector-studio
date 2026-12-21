@@ -1,0 +1,447 @@
+"""Retro 3D & dither: early-computer graphics as stock art.
+  dither_objects    - 3D primitives (sphere, torus, box, cylinder, cone) ray-marched, lit, and Bayer-dithered into square
+                      pixels in a few-colour retro palette (1-bit Mac, Game Boy, CGA, amber, vapor)
+  dither_landscape  - a dithered retro landscape: banded sun, fractal mountains and a perspective grid floor
+  wireframe_3d      - 80s vector wireframes: torus, globe, terrain, cube, in neon with a glow
+  retro_primitives  - 90s clip-art 3D: spheres, cylinders, cones and rings with stepped (posterized) shading
+Every pixel run becomes one rectangle, so the EPS stays light and every square is a real vector shape."""
+import math
+
+import numpy as np
+
+from .core import Doc, Shape, circle, ellipse, polygon, rect, mix, shade
+from .refs7 import _info
+
+BAYER = np.array([[0, 32, 8, 40, 2, 34, 10, 42], [48, 16, 56, 24, 50, 18, 58, 26], [12, 44, 4, 36, 14, 46, 6, 38],
+                  [60, 28, 52, 20, 62, 30, 54, 22], [3, 35, 11, 43, 1, 33, 9, 41], [51, 19, 59, 27, 49, 17, 57, 25],
+                  [15, 47, 7, 39, 13, 45, 5, 37], [63, 31, 55, 23, 61, 29, 53, 21]], dtype=float) / 64.0
+
+RAMPS = {"mac": ["#101010", "#F2F0E6"], "gameboy": ["#0F380F", "#306230", "#8BAC0F", "#9BBC0F"],
+         "cga": ["#000000", "#AA00AA", "#00AAAA", "#FFFFFF"], "amber": ["#140A00", "#6B3A00", "#D98C1A", "#FFC966"],
+         "vapor": ["#1A1040", "#6B2FA0", "#FF5FA2", "#FFD1E8"], "blueprint": ["#0B2545", "#1F5FA0", "#8EC5FF", "#EAF4FF"],
+         "sunset": ["#2B0F3A", "#A3245E", "#F26A4B", "#FFD27D"], "mono_green": ["#020A04", "#0F7A2A", "#58FF7A"]}
+RAMP_NAMES = {"mac": "1-Bit Black and White", "gameboy": "Green Game Boy Style", "cga": "CGA Magenta and Cyan", "amber": "Amber Monitor",
+              "vapor": "Vaporwave Pink and Purple", "blueprint": "Blue", "sunset": "Sunset", "mono_green": "Green Phosphor"}
+
+
+def _emit(doc, layer, idx, px, ramp, skip=0):
+    """Draw an index image (rows x cols of ramp indices) as merged horizontal runs of square pixels."""
+    rows, cols = idx.shape
+    for k, col in enumerate(ramp):
+        if k == skip:
+            continue
+        m = idx == k
+        for j in range(rows):
+            row = m[j]
+            if not row.any():
+                continue
+            d = np.diff(np.concatenate(([0], row.astype(np.int8), [0])))
+            starts, ends = np.where(d == 1)[0], np.where(d == -1)[0]
+            for a, b in zip(starts, ends):
+                doc.add(layer, Shape(rect(a * px, j * px, (b - a) * px + 0.5, px + 0.5), fill=col))
+
+
+def _dither(v, n):
+    """Values 0..1 to ramp indices 0..n-1 with an 8x8 ordered dither."""
+    rows, cols = v.shape
+    th = np.tile(BAYER, (rows // 8 + 1, cols // 8 + 1))[:rows, :cols]
+    return np.clip(np.floor(v * (n - 1) + th), 0, n - 1).astype(int)
+
+
+# ---------------------------------------------------------------- ray marching
+def _rot(p, ax, ay):
+    x, y, z = p
+    c, s = math.cos(ay), math.sin(ay)
+    x, z = x * c + z * s, -x * s + z * c
+    c, s = math.cos(ax), math.sin(ax)
+    y, z = y * c - z * s, y * s + z * c
+    return x, y, z
+
+
+def _sdf(kind, p, size, ax, ay):
+    x, y, z = _rot(p, ax, ay)
+    if kind == "sphere":
+        return np.sqrt(x * x + y * y + z * z) - size
+    if kind == "torus":
+        q = np.sqrt(x * x + z * z) - size
+        return np.sqrt(q * q + y * y) - size * 0.38
+    if kind == "box":
+        b = size * 0.75
+        qx, qy, qz = np.abs(x) - b, np.abs(y) - b, np.abs(z) - b
+        out = np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qy, 0) ** 2 + np.maximum(qz, 0) ** 2)
+        return out + np.minimum(np.maximum(qx, np.maximum(qy, qz)), 0) - size * 0.05
+    if kind == "cylinder":
+        dx = np.sqrt(x * x + z * z) - size * 0.6
+        dy = np.abs(y) - size
+        return np.minimum(np.maximum(dx, dy), 0) + np.sqrt(np.maximum(dx, 0) ** 2 + np.maximum(dy, 0) ** 2)
+    if kind == "cone":
+        # a cone pointing up, base radius 0.8 size, height 1.6 size
+        h = size * 1.6
+        yy = y + size * 0.8
+        r = np.sqrt(x * x + z * z)
+        k = 0.8 * size / h
+        d1 = (r - (h - yy) * k) / math.sqrt(1 + k * k)
+        return np.maximum(np.maximum(d1, -yy), yy - h)
+    # octahedron
+    return (np.abs(x) + np.abs(y) + np.abs(z) - size * 1.15) * 0.577
+
+
+def _scene(objs, X, Y, Z):
+    d = None
+    for kind, (ox, oy, oz), size, ax, ay in objs:
+        dd = _sdf(kind, (X - ox, Y - oy, Z - oz), size, ax, ay)
+        d = dd if d is None else np.minimum(d, dd)
+    return d
+
+
+def _render(objs, cols, rows, aspect, light, floor=None):
+    """Brightness 0..1 per pixel, or -1 where a ray hits nothing."""
+    u = (np.arange(cols) + 0.5) / cols * 2 - 1
+    v = (np.arange(rows) + 0.5) / rows * 2 - 1
+    U, V = np.meshgrid(u * aspect, -v)
+    ro = np.array([0.0, 0.0, -4.2])
+    dirs = np.stack([U, V, np.full_like(U, 1.9)], axis=-1)
+    dirs /= np.linalg.norm(dirs, axis=-1, keepdims=True)
+    t = np.zeros(U.shape)
+    hit = np.zeros(U.shape, bool)
+    for _ in range(90):
+        P = ro + dirs * t[..., None]
+        d = _scene(objs, P[..., 0], P[..., 1], P[..., 2])
+        hit |= d < 0.002
+        t = np.where(hit, t, t + d * 0.9)
+        if (t > 12).all():
+            break
+    P = ro + dirs * t[..., None]
+    e = 0.002
+    nx = _scene(objs, P[..., 0] + e, P[..., 1], P[..., 2]) - _scene(objs, P[..., 0] - e, P[..., 1], P[..., 2])
+    ny = _scene(objs, P[..., 0], P[..., 1] + e, P[..., 2]) - _scene(objs, P[..., 0], P[..., 1] - e, P[..., 2])
+    nz = _scene(objs, P[..., 0], P[..., 1], P[..., 2] + e) - _scene(objs, P[..., 0], P[..., 1], P[..., 2] - e)
+    N = np.stack([nx, ny, nz], -1)
+    N /= np.linalg.norm(N, axis=-1, keepdims=True) + 1e-9
+    Ld = np.array(light) / np.linalg.norm(light)
+    diff = np.clip((N * Ld).sum(-1), 0, 1)
+    R = 2 * (N * Ld).sum(-1, keepdims=True) * N - Ld
+    spec = np.clip((R * -dirs).sum(-1), 0, 1) ** 24
+    val = 0.12 + 0.75 * diff + 0.45 * spec
+    val = np.clip(val, 0, 1)
+    out = np.where(hit & (t < 12), val, -1.0)
+    return out
+
+
+KINDS = ["sphere", "torus", "box", "cylinder", "cone", "octa"]
+
+
+def dither_objects(rng, W, H, pal=None):
+    ramp_name = rng.choice(list(RAMPS))
+    ramp = RAMPS[ramp_name]
+    n = len(ramp)
+    cols = rng.choice([120, 150, 180])
+    px = W / cols
+    rows = int(math.ceil(H / px))
+    aspect = W / H
+    layout = rng.choice(["single", "trio", "set"])
+    if layout == "single":
+        kind = rng.choice(KINDS)
+        objs = [(kind, (0, 0, 0), 1.05, rng.uniform(-0.7, 0.7), rng.uniform(-0.9, 0.9))]
+        kinds = [kind]
+    elif layout == "trio":
+        kinds = rng.sample(KINDS, 3)
+        objs = [(k, (x * aspect * 1.25, rng.uniform(-0.15, 0.15), 0.0), 0.62, rng.uniform(-0.7, 0.7), rng.uniform(-0.9, 0.9))
+                for k, x in zip(kinds, (-1.0, 0.0, 1.0))]
+    else:
+        kinds = rng.sample(KINDS, 6)
+        objs = []
+        for i, k in enumerate(kinds):
+            gx, gy = i % 3, i // 3
+            objs.append((k, ((gx - 1) * aspect * 0.95, (0.5 - gy) * 1.55, 0.0), 0.48, rng.uniform(-0.7, 0.7), rng.uniform(-0.9, 0.9)))
+    light = (rng.uniform(-1, -0.3), rng.uniform(0.5, 1), -0.8)
+    val = _render(objs, cols, rows, aspect, light)
+    bgmode = rng.choice(["flat", "gradient"]) if n > 2 else "flat"
+    if bgmode == "gradient":
+        yy = np.linspace(0, 1, rows)[:, None] * np.ones((1, cols))
+        bgv = 0.05 + 0.3 * yy
+    else:
+        bgv = np.zeros((rows, cols))
+    v = np.where(val < 0, bgv, val)
+    idx = _dither(v, n)
+    if bgmode == "flat":
+        idx = np.where(val < 0, 0, np.maximum(idx, 1) if n > 2 else idx)
+    doc = Doc(W, H, ramp[0])
+    doc.layer("Pixels")
+    _emit(doc, "Pixels", idx, px, ramp, skip=0)
+    rn = RAMP_NAMES[ramp_name]
+    names = {"sphere": "Sphere", "torus": "Torus", "box": "Cube", "cylinder": "Cylinder", "cone": "Cone", "octa": "Octahedron"}
+    what = ", ".join(names[k] for k in kinds[:-1]) + (" and " if len(kinds) > 1 else "") + names[kinds[-1]] if len(kinds) > 1 else names[kinds[0]]
+    title = (f"Retro Dithered 3D {what}, {rn} Pixel Art Shading with Ordered Bayer Dither, Lo-Fi 90s Computer Graphics Vector Illustration")
+    subj = f"Dithered 3D {names[kinds[0]]}" if len(kinds) == 1 else "Dithered 3D Shapes"
+    return doc, _info("dither_objects", subj, title, [f"Retro Dithered 3D {names[kinds[0]]}" if len(kinds) == 1 else "Retro Dithered 3D Shapes",
+                                                     "Dithered 3D Shapes", "Pixel Dither 3D"],
+                      "Lit 3D shapes rendered in square pixels with an ordered dither in a few retro colours.",
+                      ["dither", "dithered", "pixel art", "retro", "3d", "lo-fi", "bitmap", "8 bit", "vintage computer", "bayer",
+                       "geometric", "90s", "y2k", "abstract", "graphic"], ramp[1:], ramp[0], element=False,
+                      extra={"themed": True, "noun": ""})
+
+
+def _ridge(rng, n, rough=0.55):
+    h = np.zeros(n)
+    pts = {0: rng.uniform(0.2, 0.6), n - 1: rng.uniform(0.2, 0.6)}
+    seg = [(0, n - 1)]
+    while seg:
+        a, b = seg.pop()
+        if b - a < 2:
+            continue
+        m = (a + b) // 2
+        pts[m] = (pts[a] + pts[b]) / 2 + rng.uniform(-1, 1) * rough * (b - a) / n
+        seg += [(a, m), (m, b)]
+    for i in range(n):
+        if i in pts:
+            h[i] = pts[i]
+        else:
+            lo = max(k for k in pts if k < i)
+            hi = min(k for k in pts if k > i)
+            h[i] = pts[lo] + (pts[hi] - pts[lo]) * (i - lo) / (hi - lo)
+    return h
+
+
+def dither_landscape(rng, W, H, pal=None):
+    ramp_name = rng.choice(["vapor", "sunset", "amber", "gameboy", "cga", "blueprint"])
+    ramp = RAMPS[ramp_name]
+    n = len(ramp)
+    cols = rng.choice([140, 180, 220])
+    px = W / cols
+    rows = int(math.ceil(H / px))
+    y = (np.arange(rows) + 0.5)[:, None] / rows * np.ones((1, cols))
+    x = (np.arange(cols) + 0.5)[None, :] / cols * np.ones((rows, 1))
+    hz = rng.uniform(0.58, 0.66)
+    v = np.clip(0.15 + 0.7 * (y / hz) ** 1.4, 0, 1) * (y < hz)          # sky, brighter towards the horizon
+    sr = rng.uniform(0.17, 0.24)
+    sx, sy = rng.uniform(0.3, 0.7), hz - sr * 0.45
+    d = np.sqrt(((x - sx) * W / H) ** 2 + (y - sy) ** 2)
+    band = ((y - (sy - sr)) / (sr * 2))
+    gaps = (band > 0.55) & (np.mod(np.floor((y - sy + sr) * rows / 2.2), 3) == 0)
+    sun = (d < sr) & (y < hz) & ~gaps
+    v = np.where(sun, 0.75 + 0.25 * (1 - band), v)
+    for k, (base, amp, bright) in enumerate(((0.05, 0.13, 0.32), (0.015, 0.07, 0.18))):   # two mountain ranges
+        ridge = _ridge(rng, cols, 0.9)
+        top = hz - base - amp * ridge[None, :]
+        mtn = (y > top) & (y < hz)
+        v = np.where(mtn, bright + 0.12 * (hz - y) / (amp + base) * (k == 0), v)
+    floor = y >= hz
+    fy = (y - hz) / (1 - hz)
+    depth = 1 / (fy + 0.06)
+    gx = (x - 0.5) * depth
+    lines = (np.abs(np.mod(gx * 3.0, 1.0) - 0.5) > 0.45) | (np.abs(np.mod(depth * 0.6, 1.0) - 0.5) > 0.42)
+    v = np.where(floor, np.where(lines, 0.55 + 0.4 * fy, 0.05 + 0.1 * fy), v)
+    idx = _dither(v, n)
+    doc = Doc(W, H, ramp[0])
+    doc.layer("Pixels")
+    _emit(doc, "Pixels", idx, px, ramp, skip=0)
+    rn = RAMP_NAMES[ramp_name]
+    title = (f"Retro Dithered Landscape, Striped Sunset Sun, Pixel Mountains and Perspective Grid Floor, {rn} Lo-Fi 80s Synthwave Pixel "
+             f"Art Background")
+    return doc, _info("dither_landscape", "Dithered Retro Landscape", title, ["Dithered Retro Landscape", "Pixel Synthwave Landscape",
+                                                                              "Dithered Sunset Background"],
+                      "A dithered retro landscape: a striped sun, mountains and a grid floor in square pixels.",
+                      ["dither", "pixel art", "retro", "synthwave", "sunset", "mountains", "grid", "80s", "lo-fi", "landscape", "vaporwave",
+                       "8 bit", "background", "outrun", "wallpaper"], ramp[1:], ramp[0], element=False)
+
+
+# ---------------------------------------------------------------- wireframes
+NEON = [("#05030D", ["#FF2BD6", "#2BF3FF"]), ("#020807", ["#39FF88"]), ("#0B0618", ["#FFB000", "#FF4D6D"]), ("#00040F", ["#4DA3FF", "#B388FF"]),
+        ("#F3F0E8", ["#1B1B1F"])]
+
+
+def _proj(p, W, H, f, cx, cy):
+    x, y, z = p
+    z = z + 5.0
+    return (cx + x * f / z, cy - y * f / z)
+
+
+def _wire_mesh(kind, rng):
+    """Lines (lists of 3D points) for a wireframe shape about the origin."""
+    lines = []
+    if kind == "torus":
+        R, r = 1.2, 0.45
+        for i in range(28):
+            u = math.tau * i / 28
+            lines.append([((R + r * math.cos(v)) * math.cos(u), r * math.sin(v), (R + r * math.cos(v)) * math.sin(u)) for v in
+                          [math.tau * k / 24 for k in range(25)]])
+        for k in range(12):
+            v = math.tau * k / 12
+            lines.append([((R + r * math.cos(v)) * math.cos(u), r * math.sin(v), (R + r * math.cos(v)) * math.sin(u)) for u in
+                          [math.tau * i / 48 for i in range(49)]])
+    elif kind == "globe":
+        for k in range(1, 12):
+            lat = -math.pi / 2 + math.pi * k / 12
+            lines.append([(1.4 * math.cos(lat) * math.cos(u), 1.4 * math.sin(lat), 1.4 * math.cos(lat) * math.sin(u)) for u in
+                          [math.tau * i / 48 for i in range(49)]])
+        for i in range(16):
+            u = math.tau * i / 16
+            lines.append([(1.4 * math.cos(lat) * math.cos(u), 1.4 * math.sin(lat), 1.4 * math.cos(lat) * math.sin(u)) for lat in
+                          [-math.pi / 2 + math.pi * k / 24 for k in range(25)]])
+    elif kind == "cube":
+        c = [(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
+        for a in c:
+            for b in c:
+                if a < b and sum(abs(p - q) for p, q in zip(a, b)) == 2:
+                    lines.append([a, b])
+        for t in (-0.5, 0.0, 0.5):
+            for axis in range(3):
+                for s_ in (-1, 1):
+                    pts = []
+                    for u in (-1, 1):
+                        p = [0, 0, 0]
+                        p[axis] = s_
+                        p[(axis + 1) % 3] = t
+                        p[(axis + 2) % 3] = u
+                        pts.append(tuple(p))
+                    lines.append(pts)
+    else:  # terrain
+        n = 22
+        hgt = [[0.0] * n for _ in range(n)]
+        ph = [rng.uniform(0, 6) for _ in range(4)]
+        for i in range(n):
+            for j in range(n):
+                x, z = i / (n - 1) * 2 - 1, j / (n - 1) * 2 - 1
+                hgt[i][j] = 0.35 * (math.sin(x * 3 + ph[0]) * math.cos(z * 2.4 + ph[1]) + 0.5 * math.sin(x * 6 + ph[2]) * math.sin(z * 5 + ph[3])) * \
+                    (0.4 + abs(x))
+        for i in range(n):
+            lines.append([((i / (n - 1) * 2 - 1) * 2.2, hgt[i][j] - 0.6, (j / (n - 1) * 2 - 1) * 2.2) for j in range(n)])
+            lines.append([((j / (n - 1) * 2 - 1) * 2.2, hgt[j][i] - 0.6, (i / (n - 1) * 2 - 1) * 2.2) for j in range(n)])
+    return lines
+
+
+def wireframe_3d(rng, W, H, pal=None):
+    bg, cols = rng.choice(NEON)
+    doc = Doc(W, H, bg)
+    for name in ("Glow", "Lines"):
+        doc.layer(name)
+    kind = rng.choice(["torus", "globe", "cube", "terrain"])
+    ax, ay = (rng.uniform(0.3, 0.7), rng.uniform(-0.6, 0.6)) if kind != "terrain" else (rng.uniform(0.25, 0.45), rng.uniform(-0.4, 0.4))
+    f = min(W, H) * {"terrain": 1.45, "cube": 1.05}.get(kind, 1.55)
+    cx, cy = W / 2, H / 2 if kind != "terrain" else H * 0.55
+    lw = min(W, H) * 0.0028
+    light_bg = bg == "#F3F0E8"
+    for li, line in enumerate(_wire_mesh(kind, rng)):
+        pts3 = [_rot(p, ax, ay) for p in line]
+        pts = [_proj(p, W, H, f, cx, cy) for p in pts3]
+        depth = sum(p[2] for p in pts3) / len(pts3)
+        c = cols[li % len(cols)] if len(cols) > 1 and kind != "terrain" else cols[0]
+        if kind == "terrain" and len(cols) > 1:
+            c = mix(cols[0], cols[1], min(1, max(0, (depth + 2) / 4)))
+        fade = min(0.7, max(0.0, (depth + 1.5) / 4)) if not light_bg else 0.0
+        col = mix(c, bg, fade)
+        if not light_bg:
+            doc.add("Glow", Shape(polygon(pts, closed=False), stroke=mix(col, bg, 0.75), width=lw * 4, cap="round", join="round"))
+        doc.add("Lines", Shape(polygon(pts, closed=False), stroke=col, width=lw, cap="round", join="round"))
+    if not light_bg and rng.random() < 0.6:
+        for _ in range(60):
+            doc.add("Glow", Shape(circle(rng.uniform(0, W), rng.uniform(0, H), lw * rng.uniform(0.6, 1.6)), fill=mix(cols[0], bg, 0.5)))
+    names = {"torus": "Torus", "globe": "Sphere Globe", "cube": "Cube", "terrain": "Terrain Landscape"}
+    title = (f"Retro Wireframe 3D {names[kind]}, 80s Vector Computer Graphics with Neon Glowing Lines, Synthwave Sci-Fi Abstract Background"
+             if not light_bg else f"Wireframe 3D {names[kind]}, Black Line Art Mesh, Technical Retro Computer Graphics Vector Illustration")
+    return doc, _info("wireframe_3d", f"Retro Wireframe {names[kind]}", title, [f"Retro Wireframe {names[kind]}", "3D Wireframe Mesh",
+                                                                               "Neon Wireframe"],
+                      f"A 3D wireframe {names[kind].lower()} in glowing neon lines.",
+                      ["wireframe", "3d", "mesh", "retro", "80s", "neon", "synthwave", "vector graphics", "grid", "sci-fi", "geometry",
+                       "abstract", "computer graphics", "glow", "background"], cols + [bg], bg, element=False)
+
+
+# ---------------------------------------------------------------- 90s clip-art primitives
+PASTEL3D = [("#FFD6E8", ["#FF5FA2", "#5FD3FF", "#FFD24D", "#8C7CFF", "#4DDBA0"]), ("#F2EFE9", ["#E85D3F", "#2E86AB", "#F6AE2D", "#33673B", "#86626E"]),
+            ("#1B1036", ["#FF5FA2", "#5FD3FF", "#FFD24D", "#B388FF", "#4DDBA0"]), ("#E8F4F8", ["#0081A7", "#F07167", "#FED9B7", "#00AFB9", "#7B2CBF"])]
+
+
+def _steps(base, n=6):
+    return [mix(shade(base, -0.45), mix(base, "#FFFFFF", 0.65), k / (n - 1)) for k in range(n)]
+
+
+def _p_sphere(doc, cx, cy, r, col):
+    st = _steps(col)
+    for k, c in enumerate(st):                                    # each step a smaller disc pulled towards the highlight
+        t = k / (len(st) - 1)
+        doc.add("Shapes", Shape(circle(cx - r * 0.35 * t, cy - r * 0.38 * t, r * (1 - 0.82 * t)), fill=c))
+    doc.add("Shapes", Shape(circle(cx - r * 0.38, cy - r * 0.42, r * 0.1), fill="#FFFFFF"))
+
+
+def _p_cylinder(doc, cx, cy, r, h, col):
+    st = _steps(col, 7)
+    from .clipshape import clip
+    body = polygon([(cx - r, cy - h / 2)] + [(cx + math.cos(a) * r, cy + h / 2 + math.sin(a) * r * 0.3) for a in [math.pi - math.pi * i / 24 for i in range(25)]]
+                   + [(cx + r, cy - h / 2)])
+    bands = []
+    order = [3, 4, 5, 6, 5, 4, 3, 2, 1, 0]
+    for k, si in enumerate(order):                                # vertical bands, lit from the left
+        x0 = cx - r + 2 * r * k / len(order)
+        bands.append(Shape(rect(x0, cy - h, 2 * r / len(order) + 1, h * 2 + r), fill=st[si]))
+    for sh in clip(bands, body):
+        doc.add("Shapes", sh)
+    doc.add("Shapes", Shape(ellipse(cx, cy - h / 2, r, r * 0.3), fill=st[5]))
+    doc.add("Shapes", Shape(ellipse(cx - r * 0.1, cy - h / 2, r * 0.7, r * 0.18), fill=st[6]))
+
+
+def _p_cone(doc, cx, cy, r, h, col):
+    st = _steps(col, 7)
+    from .clipshape import clip
+    body = polygon([(cx, cy - h / 2)] + [(cx + math.cos(a) * r, cy + h / 2 + math.sin(a) * r * 0.3) for a in [-0.15 + (math.pi + 0.3) * i / 24 for i in range(25)]][::-1])
+    bands = []
+    order = [3, 4, 5, 6, 5, 4, 3, 2, 1, 0]
+    for k, si in enumerate(order):
+        a0 = cx - r + 2 * r * k / len(order)
+        a1 = a0 + 2 * r / len(order)
+        bands.append(Shape(polygon([(cx, cy - h / 2), (a0, cy + h / 2 + r), (a1 + 1, cy + h / 2 + r)]), fill=st[si]))
+    for sh in clip(bands, body):
+        doc.add("Shapes", sh)
+
+
+def _p_ring(doc, cx, cy, r, col):
+    st = _steps(col, 6)
+    from .games import _difference
+    for k, c in enumerate(st):
+        t = k / (len(st) - 1)
+        rr = r * (1 - 0.06 * t)
+        ring = _difference(ellipse(cx - r * 0.04 * t, cy - r * 0.05 * t, rr, rr * 0.55), [ellipse(cx + r * 0.03 * t, cy + r * 0.02 * t, r * (0.58 + 0.08 * t), r * (0.3 + 0.04 * t))])
+        doc.add("Shapes", Shape(ring, fill=c, evenodd=True))
+
+
+def retro_primitives(rng, W, H, pal=None):
+    bg, cols = rng.choice(PASTEL3D)
+    doc = Doc(W, H, bg)
+    for name in ("Grid", "Shadows", "Shapes"):
+        doc.layer(name)
+    s = min(W, H)
+    if rng.random() < 0.6:                                        # a 90s perspective floor grid
+        hz = H * 0.55
+        gc = mix(cols[0], bg, 0.55)
+        for k in range(-12, 13):
+            doc.add("Grid", Shape(polygon([(W / 2 + k * W * 0.02, hz), (W / 2 + k * W * 0.18, H)], closed=False), stroke=gc, width=s * 0.003))
+        for k in range(1, 12):
+            y = hz + (H - hz) * (k / 11) ** 2
+            doc.add("Grid", Shape(polygon([(0, y), (W, y)], closed=False), stroke=gc, width=s * 0.003))
+    kinds = ["sphere", "cylinder", "cone", "ring", "sphere"]
+    rng.shuffle(kinds)
+    slots = [(0.18, 0.62), (0.38, 0.38), (0.55, 0.68), (0.74, 0.4), (0.88, 0.7)] if W >= H else [(0.3, 0.2), (0.7, 0.3), (0.35, 0.52), (0.68, 0.66), (0.4, 0.84)]
+    for i, (k, (fx, fy)) in enumerate(zip(kinds, slots)):
+        cx, cy = W * fx, H * fy
+        col = cols[i % len(cols)]
+        r = s * rng.uniform(0.09, 0.13)
+        doc.add("Shadows", Shape(ellipse(cx + r * 0.3, cy + r * 1.15, r * 0.95, r * 0.22), fill=mix(bg, "#000000", 0.18)))
+        if k == "sphere":
+            _p_sphere(doc, cx, cy, r, col)
+        elif k == "cylinder":
+            _p_cylinder(doc, cx, cy, r * 0.75, r * 1.6, col)
+        elif k == "cone":
+            _p_cone(doc, cx, cy, r * 0.8, r * 1.9, col)
+        else:
+            _p_ring(doc, cx, cy, r * 1.2, col)
+    title = ("Retro 3D Geometric Primitives, Spheres, Cylinder, Cone and Ring with Stepped 90s Shading on a Perspective Grid, Y2K Abstract "
+             "Vector Composition")
+    return doc, _info("retro_primitives", "Retro 3D Primitives", title, ["Retro 3D Primitives", "90s 3D Shapes", "Retro 3D Geometric Shapes"],
+                      "Spheres, a cylinder, a cone and a ring with stepped 90s shading on a perspective grid.",
+                      ["retro", "3d", "90s", "y2k", "geometric", "sphere", "cylinder", "cone", "torus", "shapes", "grid", "memphis", "abstract",
+                       "composition", "vector"], cols[:3], bg, element=False)
+
+
+STYLES = {"dither_objects": "Dithered 3D objects", "dither_landscape": "Dithered retro landscape", "wireframe_3d": "Retro wireframe 3D",
+          "retro_primitives": "90s 3D primitives (stepped shading)"}
+GENERATORS = {k: globals()[k] for k in STYLES}
