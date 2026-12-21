@@ -164,10 +164,16 @@ def line_vibration(rng, W, H, pal=None):
     cols = _ramp(spec, 64) if colour else None
     page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
 
-    def colour_at(x, y):
+    def colour_at(x, y, axis="xy"):
+        """Colour by position across the lines, so a line cut by a shape keeps its colour on both sides."""
         if not colour:
             return fg
-        return cols[min(63, max(0, int((x / W * 0.7 + y / H * 0.3) * 64)))]
+        if isinstance(axis, tuple):                            # rings: by distance from their centre
+            _r, rcx, rcy, rmax = axis
+            t = math.hypot(x - rcx, y - rcy) / rmax
+        else:
+            t = x / W if axis == "x" else y / H if axis == "y" else (x / W * 0.7 + y / H * 0.3)
+        return cols[min(63, max(0, int(t * 64)))]
     field = rng.choice(["straight", "straight", "waves", "rings"])
     vertical = rng.random() < 0.5
 
@@ -199,19 +205,38 @@ def line_vibration(rng, W, H, pal=None):
         out = []
         r = step * 0.5
         rmax = rmax or math.hypot(W, H)
-        while r < rmax:
-            o = [(cx + (r + width) * math.cos(q * math.pi / 90), cy + (r + width) * math.sin(q * math.pi / 90)) for q in range(180)]
-            i = [(cx + r * math.cos(q * math.pi / 90), cy + r * math.sin(q * math.pi / 90)) for q in range(180)][::-1]
-            out += [o, None, i]
+        while r < rmax:                                      # each ring one closed outline (out round, back in): no hole rule needed
+            seg = max(90, int(r / max(1.0, width) * 2))
+            seg = min(seg, 720)
+            o = [(cx + (r + width) * math.cos(q * 2 * math.pi / seg), cy + (r + width) * math.sin(q * 2 * math.pi / seg)) for q in range(seg + 1)]
+            i = [(cx + r * math.cos(q * 2 * math.pi / seg), cy + r * math.sin(q * 2 * math.pi / seg)) for q in range(seg + 1)][::-1]
+            out.append(o + i)
             r += step
         return out
 
-    def put(layer, rings_, clip):
-        R = _clip(_union(_polys(rings_)), clip, pc.CT_INTERSECTION)
-        for poly in R:                                         # colour each piece by where it sits
+    def put(layer, rings_, clip, axis="xy"):
+        c = pc.Pyclipper()
+        c.AddPaths(_union(_polys(rings_)), pc.PT_SUBJECT, True)
+        c.AddPaths(clip, pc.PT_CLIP, True)
+        tree = c.Execute2(pc.CT_INTERSECTION, pc.PFT_NONZERO, pc.PFT_NONZERO)
+        stack = list(tree.Childs)
+        while stack:                                           # each piece with its own holes, coloured by where it sits
+            node = stack.pop()
+            if node.IsHole:
+                stack += node.Childs
+                continue
+            poly = node.Contour
+            holes = [h.Contour for h in node.Childs]
+            for h in node.Childs:
+                stack += h.Childs
             xs = [p_[0] / SC for p_ in poly]
             ys = [p_[1] / SC for p_ in poly]
-            doc.add(layer, Shape(evenodd=True, path=_to_path([poly]), fill=colour_at(sum(xs) / len(xs), sum(ys) / len(ys))))
+            if isinstance(axis, tuple):                        # a ring's centroid is its centre: use its outer edge instead
+                far = max(poly, key=lambda p_: math.hypot(p_[0] / SC - axis[1], p_[1] / SC - axis[2]))
+                px_, py_ = far[0] / SC, far[1] / SC
+            else:
+                px_, py_ = sum(xs) / len(xs), sum(ys) / len(ys)
+            doc.add(layer, Shape(evenodd=True, path=_to_path([poly] + holes), fill=colour_at(px_, py_, axis)))
     # the shapes first (so the field can leave room for them)
     shapes = []
     for _ in range(rng.choice([1, 2, 2, 3])):
@@ -241,16 +266,28 @@ def line_vibration(rng, W, H, pal=None):
         if kind == "ring":
             S = _clip(S, _offset(S, -r * 0.45 * SC), pc.CT_DIFFERENCE)
         holes.append((S, cx, cy, r, kind))
-    gap = pitch * 1.2 * SC
+    gap = 0 if colour else pitch * 1.2 * SC                  # coloured scenes read without the gap; black and white need it
     field_clip = page
     for S, *_rest in holes:
-        field_clip = _clip(field_clip, _offset(S, gap), pc.CT_DIFFERENCE)
+        field_clip = _clip(field_clip, _offset(S, gap) if gap else S, pc.CT_DIFFERENCE)
     if field == "straight":
-        put("Field", straight(None), field_clip)
+        put("Field", straight(None), field_clip, "x" if vertical else "y")
     elif field == "waves":
-        put("Field", waves(None), field_clip)
+        put("Field", waves(None), field_clip, "y")
     else:
-        put("Field", rings(W * rng.uniform(0.3, 0.7), H * rng.uniform(0.3, 0.7)), field_clip)
+        rcx, rcy = W * rng.uniform(0.3, 0.7), H * rng.uniform(0.3, 0.7)
+        rmax = max(math.hypot(rcx - X, rcy - Y) for X in (0, W) for Y in (0, H))
+        put("Field", rings(rcx, rcy, rmax=rmax), field_clip, ("r", rcx, rcy, rmax))
+    def contour(S, r, width=None, step=None):
+        width, step = width or lw, step or pitch
+        band, d = [], 0.0
+        while d <= r * 1.3:
+            outer = _offset(S, -d * SC)
+            if not outer:
+                break
+            band += _clip(outer, _offset(S, -(d + width) * SC), pc.CT_DIFFERENCE)
+            d += step
+        return _union(band) if band else []
     fills_used = []
     for S, cx, cy, r, kind in holes:
         fill = rng.choice(["turned", "contour", "contour", "bold", "inverted"])
@@ -258,31 +295,22 @@ def line_vibration(rng, W, H, pal=None):
             fill = "contour"
         fills_used.append(fill)
         if fill == "turned":
-            put("Shapes", straight(None, turn=True), S)
+            put("Shapes", straight(None, turn=True), S, "y" if vertical else "x")
         elif fill == "bold":
-            put("Shapes", straight(None, turn=True, width=pitch * 0.75, step=pitch * 1.5) if field == "straight"
-                else rings(cx, cy, width=pitch * 0.75, step=pitch * 1.5), S)
+            if field == "straight":
+                put("Shapes", straight(None, turn=True, width=pitch * 0.75, step=pitch * 1.5), S, "y" if vertical else "x")
+            else:
+                R = contour(S, r, pitch * 0.75, pitch * 1.5)
+                if R:
+                    doc.add("Shapes", Shape(evenodd=True, path=_to_path(R), fill=colour_at(cx, cy)))
         elif fill == "inverted":
             doc.add("Shapes", Shape(evenodd=True, path=_to_path(S), fill=fg if not colour else colour_at(cx, cy)))
-            inner = straight(None, turn=field == "straight") if field == "straight" else rings(cx, cy)
-            R = _clip(_union(_polys(inner)), S, pc.CT_INTERSECTION)
+            R = _clip(_union(_polys(straight(None, turn=True))), S, pc.CT_INTERSECTION) if field == "straight" else contour(S, r)
             if R:
                 doc.add("Shapes", Shape(evenodd=True, path=_to_path(R), fill=bg))
         else:                                                # contour lines following the outline, inward
-            band = []
-            d = 0.0
-            while True:
-                outer = _offset(S, -d * SC)
-                inner_ = _offset(S, -(d + lw) * SC)
-                if not outer:
-                    break
-                ringp = _clip(outer, inner_, pc.CT_DIFFERENCE)
-                band += ringp
-                d += pitch
-                if d > r * 1.3:
-                    break
-            if band:
-                R = _union(band)
+            R = contour(S, r)
+            if R:
                 doc.add("Shapes", Shape(evenodd=True, path=_to_path(R), fill=colour_at(cx, cy)))
     seal(doc, W, H)
     what = " and ".join(sorted({k.title() for *_a, k in shapes})) or "Shapes"
