@@ -760,3 +760,6 @@ GENERATORS.update(_opiso2.GENERATORS)
 from . import refstyles as _refstyles  # noqa: E402
 STYLES.update(_refstyles.STYLES)
 GENERATORS.update(_refstyles.GENERATORS)
+from . import opclassic as _opclassic  # noqa: E402
+STYLES.update(_opclassic.STYLES)
+GENERATORS.update(_opclassic.GENERATORS)
