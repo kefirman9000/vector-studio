@@ -216,6 +216,9 @@ class Slider(ttk.Frame):
             self.var.set(round(v, 4))
 
 
+BG_SETS = "Backgrounds as sets (4\u20139)"
+
+
 class App(SimpleMode, tk.Tk):
     def __init__(self):
         # start the system keychain (for saved upload passwords) in the background right away: it can take a
@@ -269,7 +272,12 @@ class App(SimpleMode, tk.Tk):
         self.rand_size = tk.BooleanVar(value=False)
         self.dedupe = tk.BooleanVar(value=True)
         _ui = getattr(self, "ui", None) or {}
-        self.set_n = tk.StringVar(value=_ui.get("set_n", "One design"))      # or "Set of 4" / "Set of 6" / "Set of 9"
+        # "Backgrounds as sets" is what the owner asked for; switch it on once for anyone still on "One design"
+        if not _ui.get("set_mode_v2") and _ui.get("set_n", "One design") == "One design":
+            _ui["set_n"] = BG_SETS
+        if isinstance(getattr(self, "ui", None), dict):
+            self.ui["set_mode_v2"] = True
+        self.set_n = tk.StringVar(value=_ui.get("set_n", BG_SETS))      # or "Set of 4" / "Set of 6" / "Set of 9"
         self.style_limit = tk.IntVar(value=_ui.get("style_limit", batch.STYLE_LIMIT))
         for _v in (self.set_n, self.style_limit):
             _v.trace_add("write", lambda *a: self._similar_opts())
@@ -1378,10 +1386,12 @@ class App(SimpleMode, tk.Tk):
         r = ttk.Frame(f)
         r.pack(anchor="w", pady=(0, 2))
         ttk.Label(r, text="Each design is").pack(side="left")
-        ttk.Combobox(r, textvariable=self.set_n, state="readonly", width=12,
-                     values=["One design", "Set of 4", "Set of 6", "Set of 9"]).pack(side="left", padx=6)
+        ttk.Combobox(r, textvariable=self.set_n, state="readonly", width=26,
+                     values=["One design", BG_SETS, "Set of 4", "Set of 6", "Set of 9"]).pack(side="left", padx=6)
         ttk.Label(f, text="A set puts 4, 6 or 9 variations of one style on one sheet (\u201cSet of 4 ... patterns\u201d): "
-                          "one submission instead of several look-alikes. Icon and element sheets stay single.",
+                          "one submission instead of several look-alikes, each tile in its own colours. Icon and element "
+                          "sheets stay single. \u201cBackgrounds as sets\u201d does this only for the plain background "
+                          "categories (abstract, modern abstract, textures, seamless patterns); everything else stays single.",
                   style="Hint.TLabel", wraplength=560).pack(anchor="w")
         r = ttk.Frame(f)
         r.pack(anchor="w", pady=(6, 2))
@@ -1729,6 +1739,7 @@ class App(SimpleMode, tk.Tk):
         Create, mixes, daily jobs) follows them."""
         v = self.set_n.get() if hasattr(self, "set_n") else "One design"
         batch.SET_N = int(v.split()[-1]) if v.startswith("Set of") else 0
+        batch.SET_BACKGROUNDS = v == BG_SETS
         batch.STYLE_LIMIT = self._style_limit()
         if isinstance(getattr(self, "ui", None), dict):       # remembered with the app's other preferences
             self.ui["set_n"], self.ui["style_limit"] = v, batch.STYLE_LIMIT

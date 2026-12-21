@@ -9,6 +9,9 @@ import queue as _queue
 import traceback
 
 
+BATCH_SETTINGS = ("SET_N", "SET_BACKGROUNDS", "STYLE_LIMIT")
+
+
 def _child(kwargs, q, stop):
     try:
         from .prefetch import _lower_priority
@@ -24,6 +27,8 @@ def _child(kwargs, q, stop):
                 small["candidate"] = True       # the drawing itself stays here: only the fact that one was made
             q.put(("log", str(msg)[:400], small))
         kw = dict(kwargs)
+        for name, val in kw.pop("_batch_settings", {}).items():      # the app's "too similar" settings
+            setattr(batch, name, val)
         kw["rp"] = params.RenderParams.from_dict(kw.pop("rp_dict"))
         res = batch.run_mixed(progress=log, should_stop=stop.is_set, **kw)
         q.put(("done", res, None))
@@ -33,6 +38,9 @@ def _child(kwargs, q, stop):
 
 def run(kwargs, progress, should_stop):
     """kwargs: batch.run_mixed's keyword arguments, with the RenderParams as rp_dict (a plain dict)."""
+    from . import batch as _b
+    # settings kept on the batch module (sets, style limit) don't cross into a new process by themselves
+    kwargs = dict(kwargs, _batch_settings={k: getattr(_b, k) for k in BATCH_SETTINGS})
     try:
         import multiprocessing as mp
         ctx = mp.get_context("spawn")
@@ -42,6 +50,7 @@ def run(kwargs, progress, should_stop):
     except Exception:
         from . import batch, params
         kw = dict(kwargs)
+        kw.pop("_batch_settings", None)
         kw["rp"] = params.RenderParams.from_dict(kw.pop("rp_dict"))
         return batch.run_mixed(progress=progress, should_stop=should_stop, **kw)
     result = None

@@ -218,6 +218,8 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
 # Adobe Stock turns down designs it finds too close to what a contributor has already sent, even when the pixels
 # differ: ten sports-ball patterns over a month read as one idea sent ten times. Two answers, both settings:
 SET_N = 0           # 4, 6 or 9: put that many variations of one style on one sheet ("Set of 4 ..."), one submission
+SET_BACKGROUNDS = False   # the generic background categories below come as sets of 4-9 (each tile its own colours)
+GENERIC_BG = {"Abstract backgrounds", "Modern abstract backgrounds", "Textures", "Seamless patterns"}
 STYLE_LIMIT = 4     # skip a style already exported this many times in the last STYLE_DAYS days (0 = off)
 STYLE_DAYS = 30
 _SET_GRID = {4: (2, 2), 6: (3, 2), 9: (3, 3)}
@@ -236,9 +238,27 @@ def make_set(kind_mod, style, seed, W, H, mood, season=None, rp=None, n=4):
     sheet = Doc(W, H, "#F4F4F2")
     sheet.layer("Tiles")
     infos = []
+    # every tile its own colours: a palette whose name, ground and lead colour all differ from the tiles before
+    used, crng = [], random.Random(seed * 31 + 7)
+
+    def far(a, b, d=70):
+        ra, rb = palettes.hex_to_rgb(a), palettes.hex_to_rgb(b)
+        return sum((x - y) ** 2 for x, y in zip(ra, rb)) ** 0.5 > d
+    color_seeds = []
+    for k in range(n):
+        cs = None
+        for _ in range(60):
+            c_ = crng.randrange(1, 10 ** 9)
+            p_ = palettes.choose(random.Random(c_), mood, season=season)
+            lead = p_.colors[0] if p_.colors else p_.bg
+            if all(p_.name != q.name and (far(p_.bg, q.bg) or far(lead, q.colors[0] if q.colors else q.bg)) for q in used):
+                cs = c_
+                used.append(p_)
+                break
+        color_seeds.append(cs or crng.randrange(1, 10 ** 9))
     for k in range(n):
         sk = 10 ** 6 + (seed * 7 + k * 104729) % (9 * 10 ** 6)
-        rp_k = params.RenderParams.from_dict(dict(mix_params(random.Random(sk * 13 + 1), base), trim=True))
+        rp_k = params.RenderParams.from_dict(dict(mix_params(random.Random(sk * 13 + 1), base), trim=True, color_seed=color_seeds[k]))
         d, info, _m = make_one(kind_mod, style, sk, tw, th, mood, season, rp_k)
         if k == 0 and _is_collection(info):
             # already a sheet of many things (icons, element sets, ornaments): a set of sheets makes no sense,
@@ -258,29 +278,71 @@ def make_set(kind_mod, style, seed, W, H, mood, season=None, rp=None, n=4):
     plural = {"background": "Backgrounds", "pattern": "Seamless Patterns"}.get(kind, "Designs")
     subject = info.get("subject", style.replace("_", " ").title())
     subject = re.sub(r"\b(Seamless )?(Background|Pattern)s?\b", "", subject, flags=re.I)     # the plural goes on the end
+    if "Seamless" in plural:
+        subject = re.sub(r"\bSeamless\b", "", subject, flags=re.I)
     subject = re.sub(r"\s{2,}", " ", subject).strip(" ,")
-    info.update(subject=f"Set of {n} {subject} {plural}", short_subject=f"Set of {n} {subject} {plural}", noun="", themed=True,
+    subject = _decolor(subject)
+    info.update(subject=f"Set of {n} {subject} {plural} In {n} Colorways", short_subject=f"Set of {n} {subject} {plural}", noun="", themed=True,
                 kind="background" if kind in ("background", "pattern") else kind, set_n=n)
+    info["tags"] = list(dict.fromkeys(list(info.get("tags") or []) + ["colorways", "color variations"]))
     info.pop("repeats", None)                 # a sheet of swatches is not itself a repeating tile
     tp = info.pop("title_parts", None)        # a design that writes its own title: make that title a set's
     if tp:
         t0, shorts, desc = tp
         head, _, tail = t0.partition(", ")
         head = re.sub(r"\b(Seamless )?(Background|Pattern)s?\b", "", head, flags=re.I).strip(" ,")
-        info["title_parts"] = (f"Set of {n} {head} {plural}" + (f", {tail}" if tail else ""),
-                               [f"Set of {n} {re.sub(r'(Background|Pattern)s?$', '', x).strip()} {plural}" for x in shorts],
-                               f"A set of {n} variations. " + desc)
-    info["colors"] = list(dict.fromkeys(c for i_ in infos for c in i_.get("colors", [])))[:8]
+        if "Seamless" in plural:
+            head = re.sub(r"\s{2,}", " ", re.sub(r"\bSeamless\b", "", head, flags=re.I)).strip(" ,")
+        head, tail = _decolor(head), _decolor(tail)
+        info["title_parts"] = (f"Set of {n} {head} {plural} In {n} Colorways" + (f", {tail}" if tail else ""),
+                               [f"Set of {n} {_decolor(re.sub(r'(Background|Pattern)s?$', '', x)).strip()} {plural}" for x in shorts],
+                               f"A set of {n} variations, each in its own colours. " + desc)
     info["tags"] = ["set", "collection", "bundle"] + [t for t in info.get("tags", []) if t not in ("set", "collection", "bundle")]
     meta = metadata.build(info, random.Random(seed))
+    for key in ("title", "adobe_title"):                    # each tile has its own colours: name none of them
+        if meta.get(key):
+            t = _decolor(meta[key])
+            t = re.sub(r"\b(On|With|And)\s+(Background|Backdrop)\b", "", t, flags=re.I)
+            meta[key] = re.sub(r"\s{2,}", " ", re.sub(r"\s+([,.])", r"\1", t)).strip(" ,")
+    if meta.get("description"):
+        meta["description"] = re.sub(r"\bin ([a-z ]+, )*[a-z ]+ and [a-z ]+(?=[ .,])", f"in {n} colorways", meta["description"], count=1)
+    info["colors"] = list(dict.fromkeys(c for i_ in infos for c in i_.get("colors", [])))[:8]
+    extra = [w for w in palettes.color_names(info["colors"], 8) if w and w not in meta["keywords"]]
+    if extra and isinstance(meta.get("keywords"), list):  # every tile's colours still help people find it
+        keep = max(0, 49 - len(extra[:6]))
+        meta["keywords"] = meta["keywords"][:keep] + extra[:6]
     return sheet, info, meta
+
+
+_COLOR_WORDS = None
+
+
+def _decolor(text):
+    """Take colour words out of a title (a set's tiles each have their own colours, so 'In Blue And Orange' or
+    'Teal And Navy' would describe only the first tile)."""
+    global _COLOR_WORDS
+    if _COLOR_WORDS is None:
+        words = {n for n, _ in palettes.COLOR_NAMES} | {"blue", "green", "orange", "purple", "pink", "yellow", "brown", "teal",
+                                                         "navy", "gold", "golden", "silver", "lime", "mint", "lavender", "lilac",
+                                                         "turquoise", "magenta", "peach", "sage", "mustard", "olive", "indigo",
+                                                         "violet", "rose", "crimson", "emerald", "pastel", "neon", "warm", "cool",
+                                                         "light", "dark", "bright", "soft", "vibrant", "muted", "vintage",
+                                                         "detailed", "fresh", "stylish", "bold", "deep", "rich", "sand", "rust"}
+        alt = "|".join(sorted((re.escape(w) for w in words), key=len, reverse=True))
+        _COLOR_WORDS = re.compile(rf"(?:\bIn\s+)?(?:\b(?:{alt})\b[\s-]*)+(?:(?:And|&)\s+(?:\b(?:{alt})\b[\s-]*)+)?(?:Colou?rs?\b)?", re.I)
+    out = _COLOR_WORDS.sub(" ", text)
+    out = re.sub(r"\s+([,.])", r"\1", re.sub(r"\s{2,}", " ", out)).strip(" ,")
+    return re.sub(r",\s*,", ",", out)
 
 
 def _is_collection(info):
     subj = (info.get("subject") or "").lower()
+    tp = info.get("title_parts")
+    if tp and str(tp[0]).lower().startswith("set of"):
+        return True
     return (info.get("kind") in ("icons", "ornament")
             or (info.get("size_class") == "design_elements" and info.get("kind") != "pattern")
-            or subj.startswith("set of") or " set" in subj or "collection" in subj)
+            or subj.startswith("set of") or " set" in subj or "collection" in subj or "swatches" in subj)
 
 
 def build(kind_mod, c, rp=None):
@@ -512,9 +574,12 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
         rp_c = mix_params(random.Random(s * 13 + 1), rp) if (mix or style_n.get(style, 0) >= 1) else rp
         if rand_size:
             W, H = random.Random(s * 17 + 9).choice(SIZES[kind])[1:]
+        n_set = set_n if set_n and set_n > 1 else 0
+        if not n_set and SET_BACKGROUNDS and category in GENERIC_BG:
+            n_set = random.Random(s * 3 + 5).choice([4, 4, 4, 6, 9])
         try:
-            if set_n and set_n > 1:
-                doc, info, meta = make_set(mod, style, s, W, H, mood, season_c, rp_c, set_n)
+            if n_set:
+                doc, info, meta = make_set(mod, style, s, W, H, mood, season_c, rp_c, n_set)
             else:
                 doc, info, meta = make_one(mod, style, s, W, H, mood, season_c, rp_c)
         except Exception as e:           # one design that breaks is skipped (and noted), not the whole batch
@@ -541,7 +606,7 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
         cand = {"category": category, "style": style, "seed": s, "season": season_c, "mood": mood,
                 "params": (rp_c.to_dict() if isinstance(rp_c, params.RenderParams) else (rp_c or {})),
                 "W": W, "H": H, "palette": pkey, "meta": meta, "sig": sig, "thumb": img, "keep": True,
-                "set_n": set_n if set_n and set_n > 1 else 0}
+                "set_n": n_set}
         cands.append(cand)
         log(f"  candidate {len(cands)}/{count}: {style}, {pkey}", candidate=cand, done=len(cands), total=count)
     log(f"Made {len(cands)} candidates ({skipped['similar']} too similar, {skipped['variety']} skipped for variety, "
