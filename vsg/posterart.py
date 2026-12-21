@@ -122,6 +122,80 @@ def _rings(doc, layer, cx, cy, r, n, col, lw):
         doc.add(layer, Shape(polygon(o + i), fill=col))
 
 
+MARKS = ["rings", "sparkle", "dots", "target", "plus", "moon", "squiggle", "spiral", "star", "flower", "burst"]
+
+
+def _mark(doc, layer, kind, cx, cy, r, col, lw):
+    """A small ornament for empty space."""
+    circ = lambda R, n=72: [(cx + R * math.cos(q * 2 * math.pi / n), cy + R * math.sin(q * 2 * math.pi / n)) for q in range(n + 1)]  # noqa: E731
+    ring = lambda R: circ(R) + circ(R - lw * 1.6)[::-1]                                                                                  # noqa: E731
+    if kind == "burst":
+        _star(doc, layer, cx, cy, r, 14, col, lw)
+    elif kind == "rings":
+        _rings(doc, layer, cx, cy, r, 4, col, lw * 2)
+    elif kind == "sparkle":                                  # a four point sparkle with curved sides
+        pts = []
+        for k in range(4):
+            a = k * math.pi / 2
+            for q in range(13):
+                t = q / 12
+                ang = a + t * math.pi / 2
+                rr = r * (1 - math.sin(t * math.pi) * 0.82)
+                pts.append((cx + rr * math.cos(ang), cy + rr * math.sin(ang)))
+        doc.add(layer, Shape(polygon(pts), fill=col))
+    elif kind == "dots":                                     # a small grid of dots
+        for i in range(-2, 3):
+            for j in range(-2, 3):
+                if i * i + j * j <= 5:
+                    d = r * 0.12
+                    doc.add(layer, Shape(polygon([(cx + i * r * 0.42 + d * math.cos(q * math.pi / 9), cy + j * r * 0.42 + d * math.sin(q * math.pi / 9))
+                                                  for q in range(18)]), fill=col))
+    elif kind == "target":
+        doc.add(layer, Shape(polygon(ring(r)), fill=col))
+        doc.add(layer, Shape(polygon(circ(r * 0.32, 36)), fill=col))
+    elif kind == "plus":
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                if (i + j) % 2 == 0:
+                    x, y, a = cx + i * r * 0.62, cy + j * r * 0.62, r * 0.24
+                    for qx, qy in ((a, lw * 1.3), (lw * 1.3, a)):
+                        doc.add(layer, Shape(polygon([(x - qx, y - qy), (x + qx, y - qy), (x + qx, y + qy), (x - qx, y + qy)]), fill=col))
+    elif kind == "moon":
+        import pyclipper as pc
+        R = _clip(_poly_int(circ(r)), _poly_int([(x + r * 0.45, y - r * 0.25) for x, y in circ(r * 0.85)]), pc.CT_DIFFERENCE)
+        if R:
+            doc.add(layer, Shape(evenodd=True, path=_to_path(R), fill=col))
+    elif kind == "squiggle":
+        top = [(cx - r + 2 * r * q / 60, cy + r * 0.35 * math.sin(q / 60 * 3 * 2 * math.pi)) for q in range(61)]
+        doc.add(layer, Shape(polygon(top + [(x, y + lw * 2.4) for x, y in top[::-1]]), fill=col))
+    elif kind == "spiral":
+        pts_o, pts_i = [], []
+        for q in range(200):
+            t = q / 199
+            a = t * 3 * 2 * math.pi
+            rr = r * t
+            pts_o.append((cx + (rr + lw) * math.cos(a), cy + (rr + lw) * math.sin(a)))
+            pts_i.append((cx + max(0, rr - lw) * math.cos(a), cy + max(0, rr - lw) * math.sin(a)))
+        doc.add(layer, Shape(polygon(pts_o + pts_i[::-1]), fill=col))
+    elif kind == "star":                                     # a solid five point star
+        doc.add(layer, Shape(polygon([(cx + (r if k % 2 == 0 else r * 0.42) * math.cos(-math.pi / 2 + k * math.pi / 5),
+                                       cy + (r if k % 2 == 0 else r * 0.42) * math.sin(-math.pi / 2 + k * math.pi / 5)) for k in range(10)]),
+                             fill=col))
+    else:                                                    # flower: petals round a centre
+        for k in range(8):
+            a = k * math.pi / 4
+            px, py = cx + r * 0.55 * math.cos(a), cy + r * 0.55 * math.sin(a)
+            doc.add(layer, Shape(polygon([(px + r * 0.32 * math.cos(q * math.pi / 9), py + r * 0.32 * math.sin(q * math.pi / 9))
+                                          for q in range(18)]), fill=col))
+        doc.add(layer, Shape(polygon(circ(r * 0.22, 36)), fill=col))
+
+
+def _pick_marks(rng, cols):
+    kinds = rng.sample(MARKS, rng.choice([1, 1, 2]))
+    col = "#111111" if rng.random() < 0.5 else rng.choice(cols)
+    return kinds, col
+
+
 # ---------------------------------------------------------------- grainy ray burst
 def grain_burst(rng, W, H, pal=None):
     import pyclipper as pc
@@ -189,9 +263,10 @@ def grain_burst(rng, W, H, pal=None):
                 items.append((cell, colour.get((i, z - 1)) or rng.choice(cols), tf))
     _dither_layer(doc, "Grain", W, H, items, rng, rng.choice([260, 320, 380]))
     if bowtie:
-        ink = "#111111"
-        _star(doc, "Marks", cx, cy - m * 0.32, m * 0.06, 9, ink, m * 0.0018)
-        _rings(doc, "Marks", cx, cy + m * 0.32, m * 0.06, 5, ink, m * 0.0036)
+        kinds, col = _pick_marks(rng, cols)
+        k2 = rng.choice(MARKS)
+        _mark(doc, "Marks", kinds[0], cx, cy - m * 0.32, m * 0.06, col, m * 0.0018)
+        _mark(doc, "Marks", k2, cx, cy + m * 0.32, m * 0.06, col, m * 0.0018)
     seal(doc, W, H)
     title = ("Grainy Retro Ray Burst Poster, Radiating Wedges Receding Like a 3D Tunnel, Bold Poster Colors with Dithered Grain Gradients, "
              "Mid Century Geometric Abstract Background")
@@ -246,19 +321,17 @@ def grain_chevrons(rng, W, H, pal=None):
             k += 1
         base += s * shift
     _dither_layer(doc, "Grain", W, H, grains, rng, rng.choice([380, 460]))
-    ink = "#111111"
+    kinds, ink = _pick_marks(rng, cols)
     for j in range(rows + 1):                                 # starbursts in the gaps the zigzag leaves
         if rng.random() < 0.25:
             continue
         r_ = inset * rng.uniform(0.18, 0.28)
         y = y0 + j * rh
         y = min(max(y, y0 + r_ * 1.2), y1 - r_ * 1.2)
-        if j % 2 == 1:
-            _star(doc, "Marks", x0 + inset * 0.45, y, r_, 14, ink, m * 0.0016)
-        else:
-            _star(doc, "Marks", x1 - inset * 0.45, y, r_, 14, ink, m * 0.0016)
+        kind = kinds[j % len(kinds)]
+        _mark(doc, "Marks", kind, x0 + inset * 0.45 if j % 2 == 1 else x1 - inset * 0.45, y, r_, ink, m * 0.0018)
     seal(doc, W, H)
-    title = ("Grainy Zigzag Chevron Stripes Poster, Bold Retro Colors with Dithered Grain Gradients and Line Starbursts, "
+    title = ("Grainy Zigzag Chevron Stripes Poster, Bold Retro Colors with Dithered Grain Gradients and Little Retro Symbols, "
              "Screen Print Style Geometric Abstract Art")
     return doc, _info("grain_chevrons", "Grainy Chevron Stripes", title, ["Grainy Chevron Stripes", "Zigzag Stripe Poster", "Retro Chevron Grain"],
                       "Zigzag rows of diagonal colour stripes meeting as chevrons, with sprayed grain and starbursts.",
