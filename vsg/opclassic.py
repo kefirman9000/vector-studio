@@ -5,7 +5,7 @@
   line_vibration  - a field of fine lines; shapes appear only because their lines run another way or sit half a line over"""
 import math
 
-from .core import Doc, Shape, rect, polygon
+from .core import Doc, Shape, rect, polygon, mix
 from .refs7 import _info
 from .retro3d import seal
 from .overprint import _union, _polys, _clip, _to_path
@@ -75,65 +75,111 @@ def chroma_lines(rng, W, H, pal=None):
 
 
 # ---------------------------------------------------------------- bulging grid
+VIVID = ["#E8312F", "#F5A623", "#F7E03C", "#3FB34F", "#1E8F5C", "#2D6BE0", "#6A3FC9", "#F27BB0", "#8FD3F4", "#C9F27B"]
+RAINBOW_RING = ["#F7E03C", "#F5A623", "#E8312F", "#F27BB0", "#6A3FC9", "#2D6BE0", "#8FD3F4", "#3FB34F", "#C9F27B"]
+
+
 def op_bulge_grid(rng, W, H, pal=None):
+    """A flat grid of cells with a sphere (or a dent) set into it. The sphere carries its own grid, mapped so the cells are
+    big in the middle and squashed at the rim, cut cleanly at its edge."""
+    import pyclipper as pc
+    look = rng.choice(["mono", "multi", "multi", "rainbow", "twotone"])
     a, b = rng.choice(PAIRS)
     if rng.random() < 0.5:
         a, b = b, a
-    mono = rng.random() < 0.25
-    multi = not mono and rng.random() < 0.45                 # every cell its own bright colour, dark dots
-    VIVID = ["#E8312F", "#F5A623", "#F7E03C", "#3FB34F", "#1E8F5C", "#2D6BE0", "#6A3FC9", "#F27BB0", "#8FD3F4", "#C9F27B"]
-    cols_n = rng.choice([12, 14, 16, 20])
-    cs = W / cols_n
-    rows_n = int(math.ceil(H / cs))
-    doc = Doc(W, H, a)
-    doc.layer("Grid")
-    cx, cy = W * rng.uniform(0.35, 0.65), H * rng.uniform(0.35, 0.65)
-    R = min(W, H) * rng.uniform(0.32, 0.45)
-    power = rng.uniform(0.55, 0.75)
-    pinch = False
-
-    def warp(x, y):
-        dx, dy = x - cx, y - cy
-        r = math.hypot(dx, dy)
-        if r >= R or r == 0:
-            return x, y
-        rr = R * (r / R) ** (1 / power if pinch else power)
-        return cx + dx / r * rr, cy + dy / r * rr
-
-    def closeness(x, y):
-        return max(0.0, 1 - math.hypot(x - cx, y - cy) / R)
-    ramp_cell = _ramp([a, b], 9)
-    ramp_in = _ramp([b, a], 9)
     inner = rng.choice(["circle", "circle", "diamond", "square"])
-    for j in range(rows_n):
-        for i in range(cols_n):
-            x0, y0 = i * cs, j * cs
-            t = closeness(x0 + cs / 2, y0 + cs / 2)
-            k = min(8, int(t * 9))
-            m = 12
-            edge = [(x0 + cs * q / m, y0) for q in range(m)] + [(x0 + cs, y0 + cs * q / m) for q in range(m)] + \
-                   [(x0 + cs - cs * q / m, y0 + cs) for q in range(m)] + [(x0, y0 + cs - cs * q / m) for q in range(m)]
-            cell_col = (INK if (i + j) % 2 else PAPER) if mono else rng.choice(VIVID) if multi else ramp_cell[k]
-            in_col = (PAPER if (i + j) % 2 else INK) if mono else "#141414" if multi else ramp_in[k]
-            doc.add("Grid", Shape(polygon([warp(x, y) for x, y in edge]), fill=cell_col))
-            s = cs * (0.32 + 0.12 * t if not mono else 0.36)
-            ccx, ccy = x0 + cs / 2, y0 + cs / 2
-            if inner == "circle":
-                pts = [(ccx + s * math.cos(q * math.pi / 24), ccy + s * math.sin(q * math.pi / 24)) for q in range(48)]
-            elif inner == "diamond":
-                pts = [(ccx, ccy - s * 1.2), (ccx + s * 1.2, ccy), (ccx, ccy + s * 1.2), (ccx - s * 1.2, ccy)]
-                pts = [(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f) for p, q in zip(pts, pts[1:] + pts[:1]) for f in (0, 0.25, 0.5, 0.75)]
-            else:
-                pts = [(ccx - s, ccy - s), (ccx + s, ccy - s), (ccx + s, ccy + s), (ccx - s, ccy + s)]
-                pts = [(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f) for p, q in zip(pts, pts[1:] + pts[:1]) for f in (0, 0.25, 0.5, 0.75)]
-            doc.add("Grid", Shape(polygon([warp(x, y) for x, y in pts]), fill=in_col))
+    n = rng.choice([12, 14, 16, 20])
+    cs = W / n
+    rows_n = int(math.ceil(H / cs))
+    m = min(W, H)
+    nsph = rng.choice([1, 1, 1, 2, 3])
+    spheres = []
+    for _ in range(nsph):
+        R = m * (rng.uniform(0.3, 0.44) if nsph == 1 else rng.uniform(0.18, 0.28))
+        for _try in range(40):
+            cx = W / 2 if nsph == 1 else rng.uniform(R, W - R)
+            cy = H / 2 if nsph == 1 else rng.uniform(R, H - R)
+            if nsph == 1:
+                cx += rng.uniform(-0.12, 0.12) * W
+                cy += rng.uniform(-0.1, 0.1) * H
+            if all(math.hypot(cx - x, cy - y) > R + r + cs for x, y, r, _d in spheres):
+                spheres.append((cx, cy, R, rng.random() < 0.25))  # True = dent
+                break
+    bg = INK if look in ("mono", "multi", "rainbow") and rng.random() < 0.3 else PAPER
+    doc = Doc(W, H, bg)
+    doc.layer("Grid")
+    doc.layer("Spheres")
+    dark = "#141414"
+
+    def colours(i, j, t, ring):
+        if look == "mono":
+            return (INK, PAPER) if (i + j) % 2 else (PAPER, INK)
+        if look == "multi":
+            return VIVID[(i * 7 + j * 3 + (i * j) % 5) % len(VIVID)], dark
+        if look == "rainbow":
+            return (RAINBOW_RING[ring % len(RAINBOW_RING)] if ring >= 0 else VIVID[(i * 7 + j * 3) % len(VIVID)]), dark
+        if ring < 0:                                         # flat grid: plain checker of the two colours
+            return (a, b) if (i + j) % 2 else (b, a)
+        light = mix(a if (i + j) % 2 else b, "#FFFFFF", 0.4 * t)   # the sphere catches the light toward its middle
+        return light, (b if (i + j) % 2 else a)
+
+    def cell_shapes(x0, y0, w, h, mapf, k=10):
+        """Cell outline and inner shape for a cell, both mapped by mapf (densely sampled so curves stay smooth)."""
+        edge = [(x0 + w * q / k, y0) for q in range(k)] + [(x0 + w, y0 + h * q / k) for q in range(k)] + \
+               [(x0 + w - w * q / k, y0 + h) for q in range(k)] + [(x0, y0 + h - h * q / k) for q in range(k)]
+        ccx, ccy, s = x0 + w / 2, y0 + h / 2, min(w, h) * 0.36
+        if inner == "circle":
+            ins = [(ccx + s * math.cos(q * math.pi / 24), ccy + s * math.sin(q * math.pi / 24)) for q in range(48)]
+        else:
+            c4 = [(ccx, ccy - s * 1.25), (ccx + s * 1.25, ccy), (ccx, ccy + s * 1.25), (ccx - s * 1.25, ccy)] if inner == "diamond" else \
+                [(ccx - s, ccy - s), (ccx + s, ccy - s), (ccx + s, ccy + s), (ccx - s, ccy + s)]
+            ins = [(p[0] + (q[0] - p[0]) * f / 6, p[1] + (q[1] - p[1]) * f / 6) for p, q in zip(c4, c4[1:] + c4[:1]) for f in range(6)]
+        return [mapf(x, y) for x, y in edge], [mapf(x, y) for x, y in ins]
+    holes = _union([q for cx, cy, R, _d in spheres for q in _polys([[(cx + R * math.cos(q2 * math.pi / 90), cy + R * math.sin(q2 * math.pi / 90))
+                                                                       for q2 in range(180)]])])
+    page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
+    outside = _clip(page, holes, pc.CT_DIFFERENCE)
+    for j in range(rows_n):                                  # the flat grid, cut away where the spheres sit
+        for i in range(n):
+            c_cell, c_in = colours(i, j, 0.0, -1)
+            e, ins = cell_shapes(i * cs, j * cs, cs, cs, lambda x, y: (x, y), 1)
+            for pts, col in ((e, c_cell), (ins, c_in)):
+                R_ = _clip(_polys([pts]), outside, pc.CT_INTERSECTION)
+                if R_:
+                    doc.add("Grid", Shape(evenodd=True, path=_to_path(R_), fill=col))
+    for cx, cy, R, dent in spheres:
+        k = rng.choice([7, 9, 11])                           # cells across the sphere
+        def mapf(u, v, cx=cx, cy=cy, R=R, dent=dent):        # noqa: E306
+            du, dv = u / k * 2 - 1, v / k * 2 - 1            # -1..1 on the flat disc
+            rho = math.hypot(du, dv)
+            if rho == 0:
+                return cx, cy
+            r = math.sin(min(rho, 1.0) * math.pi / 2) if not dent else 1 - math.cos(min(rho, 1.0) * math.pi / 2)
+            r = r if rho <= 1 else 1 + (rho - 1)
+            return cx + du / rho * r * R, cy + dv / rho * r * R
+        disc = _polys([[(cx + R * math.cos(q * math.pi / 90), cy + R * math.sin(q * math.pi / 90)) for q in range(180)]])
+        doc.add("Spheres", Shape(evenodd=True, path=_to_path(disc), fill=bg))
+        for j in range(k):
+            for i in range(k):
+                t = 1 - min(1.0, math.hypot((i + 0.5) / k * 2 - 1, (j + 0.5) / k * 2 - 1))
+                ring = int(max(abs(i + 0.5 - k / 2), abs(j + 0.5 - k / 2)))
+                c_cell, c_in = colours(i + 3, j + 5, t, ring)
+                e, ins = cell_shapes(i, j, 1, 1, mapf)
+                for pts, col in ((e, c_cell), (ins, c_in)):
+                    R_ = _clip(_polys([pts]), disc, pc.CT_INTERSECTION)
+                    if R_:
+                        doc.add("Spheres", Shape(evenodd=True, path=_to_path(R_), fill=col))
     seal(doc, W, H)
-    title = (f"Bulging Op Art Grid, Squares with {inner.title()}s Swelling into a 3D {'Dent' if pinch else 'Sphere'}, "
-             f"{'Black and White' if mono else 'Two Tone Gradient'} Optical Illusion, Retro Geometric Background")
-    return doc, _info("op_bulge_grid", "Bulging Op Art Grid", title, ["Bulging Op Art Grid", "3D Swelling Grid", "Optical Illusion Grid"],
-                      f"A grid of squares holding {inner}s that swells into a 3D bulge.",
+    dents = sum(1 for *_x, d in spheres if d)
+    form = "Spheres" if nsph > 1 else ("Dent" if dents else "Sphere")
+    lookw = {"mono": "Black and White", "multi": "Multicolor", "rainbow": "Rainbow Ring", "twotone": "Two Tone"}[look]
+    title = (f"Op Art Grid with a 3D {form}, {lookw} Squares with {inner.title()}s Swelling over a Flat Grid, "
+             f"Retro Optical Illusion Geometric Background")
+    return doc, _info("op_bulge_grid", "Bulging Op Art Grid", title, ["Bulging Op Art Grid", "3D Sphere Grid Illusion", "Optical Illusion Grid"],
+                      f"A flat grid of {inner}s with a 3D {form.lower()} set into it.",
                       ["op art", "optical illusion", "grid", "bulge", "3d", "sphere", "warped", "retro", "60s", "geometric", "pattern",
-                       "background", "abstract", "circles", "squares"], [a, b], a, element=False, extra={"themed": True, "noun": ""})
+                       "background", "abstract", "circles", "squares", "colorful"], [a, b], bg, element=False,
+                      extra={"themed": True, "noun": ""})
 
 
 # ---------------------------------------------------------------- line vibration

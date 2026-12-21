@@ -610,16 +610,28 @@ def band_loop(rng, W, H, pal=None):
             pts = [(x0 + a, y0), (x0 + a + pitch * 0.5, y0), (x0 + a + pitch * 0.5, y1), (x0 + a, y1)] if kind == "v" else \
                 [(x0, y0 + a), (x1, y0 + a), (x1, y0 + a + pitch * 0.5), (x0, y0 + a + pitch * 0.5)]
             doc.add("Fields", Shape(polygon(pts), fill=c))
-    # the band: a centreline running in from one side, then a loop and a bit more
-    R = m * rng.uniform(0.2, 0.28)
+    # the band: a centreline that runs in and loops, bends in an S, or loops twice
+    side = rng.choice([-1, 1])
+    path = rng.choice(["loop", "loop", "s_bend", "double", "u_turn"])
+    R = m * (rng.uniform(0.2, 0.28) if path in ("loop", "u_turn") else rng.uniform(0.14, 0.2))
     y0 = qy + R * rng.uniform(0.6, 1.0)
     cx = qx
-    side = rng.choice([-1, 1])
-    line = [(-10 if side < 0 else W + 10, y0), (cx, y0)]
-    turns = rng.uniform(1.05, 1.3)
-    for q in range(1, 241):
-        a = math.pi / 2 + side * -1 * 2 * math.pi * turns * q / 240
-        line.append((cx + R * math.cos(a), y0 - R + R * math.sin(a)))
+    start_x = -10 if side < 0 else W + 10
+
+    def arc(cx_, cy_, r_, a0_, a1_, k=160):
+        return [(cx_ + r_ * math.cos(a0_ + (a1_ - a0_) * q / k), cy_ + r_ * math.sin(a0_ + (a1_ - a0_) * q / k)) for q in range(1, k + 1)]
+    if path == "loop":
+        line = [(start_x, y0), (cx, y0)] + arc(cx, y0 - R, R, math.pi / 2, math.pi / 2 + side * 2 * math.pi * rng.uniform(1.05, 1.3))
+    elif path == "double":
+        line = [(start_x, y0), (cx - side * R * 1.2, y0)] + arc(cx - side * R * 1.2, y0 - R, R, math.pi / 2, math.pi / 2 + side * 2 * math.pi)
+        line += [(cx + side * R * 1.2, y0)] + arc(cx + side * R * 1.2, y0 - R, R, math.pi / 2, math.pi / 2 + side * 2 * math.pi * 1.15)
+    elif path == "u_turn":                                   # in, round a half circle, and back out the way it came
+        line = [(start_x, y0), (cx, y0)] + arc(cx, y0 - R, R, math.pi / 2, math.pi / 2 + side * math.pi) + [(start_x, y0 - 2 * R)]
+    else:                                                    # s_bend: across, down round a curve, and on across
+        y0 = H * rng.uniform(0.3, 0.4)
+        line = [(start_x, y0), (cx, y0)] + arc(cx, y0 + R, R, -math.pi / 2, -math.pi / 2 - side * math.pi)
+        line += [(cx - side * 0.0, y0 + 2 * R)] + arc(cx, y0 + 3 * R, R, -math.pi / 2, -math.pi / 2 + side * math.pi)[::1]
+        line += [(W + 10 if side < 0 else -10, y0 + 4 * R)]
     nl = rng.choice([9, 11, 13])
     bw = R * rng.uniform(0.55, 0.75)
     lw = bw / nl * 0.6
@@ -649,7 +661,7 @@ def band_loop(rng, W, H, pal=None):
             B = [(dense[i][0] + norms[i][0] * o1, dense[i][1] + norms[i][1] * o1) for i in range(a0, a1)]
             doc.add("Band", Shape(polygon(A + B[::-1]), fill=ramp[j]))
     seal(doc, W, H)
-    title = ("Looping Line Band Op Art, Wide Band of Parallel Lines Curling into a Loop over Quadrants of Fine Stripes, "
+    title = ("Curving Line Band Op Art, Wide Band of Parallel Lines Looping and Bending over Quadrants of Fine Stripes, "
              "Retro Geometric Abstract Art")
     return doc, _info("band_loop", "Looping Line Band", title, ["Looping Line Band", "Op Art Line Loop", "Striped Loop Over Stripes"],
                       "A wide band of parallel lines looping over quadrants of fine stripes and grids.",
@@ -670,14 +682,18 @@ def frame_overlap(rng, W, H, pal=None):
     inks = rng.sample(FRAME_INKS, n)
     cx, cy = W / 2, H / 2
     plates = []
+    shape = rng.choice(["square", "square", "circle", "diamond"])
     for i in range(n):
-        s = m * rng.uniform(0.5, 0.78)
+        s = m * rng.uniform(0.5, 0.78) * (0.85 if shape == "diamond" else 1.0)
         th = s * rng.uniform(0.1, 0.2)
         ang = math.radians(rng.uniform(-14, 14))
         ox, oy = cx + rng.uniform(-0.06, 0.06) * m, cy + rng.uniform(-0.06, 0.06) * m
         def sq(h):                                           # noqa: E306
-            return [(ox + h * math.cos(ang + math.pi / 4 + k * math.pi / 2) * math.sqrt(2),
-                     oy + h * math.sin(ang + math.pi / 4 + k * math.pi / 2) * math.sqrt(2)) for k in range(4)]
+            if shape == "circle":
+                return [(ox + h * math.cos(k * math.pi / 60), oy + h * math.sin(k * math.pi / 60)) for k in range(120)]
+            off = math.pi / 4 if shape == "square" else 0.0
+            return [(ox + h * math.cos(ang + off + k * math.pi / 2) * (math.sqrt(2) if shape == "square" else 1.3),
+                     oy + h * math.sin(ang + off + k * math.pi / 2) * (math.sqrt(2) if shape == "square" else 1.3)) for k in range(4)]
         import pyclipper as pc
         P = _clip(_poly_int(sq(s / 2)), _poly_int(sq(s / 2 - th)), pc.CT_DIFFERENCE)
         if rng.random() < 0.3:                               # a solid panel now and then
@@ -694,7 +710,7 @@ def frame_overlap(rng, W, H, pal=None):
                 c = mix(c, avg, 0.45 if len(used) == 2 else 0.6)
             doc.add("Frames", Shape(evenodd=True, path=_to_path(R), fill=c))
     seal(doc, W, H)
-    title = ("Overlapping Color Frames, Turned Square Frames and Panels in Translucent Inks Mixing Where They Cross, "
+    title = (f"Overlapping Color Frames, Turned {shape.title()} Frames and Panels in Translucent Inks Mixing Where They Cross, "
              "Minimal Modern Geometric Art")
     return doc, _info("frame_overlap", "Overlapping Color Frames", title, ["Overlapping Color Frames", "Translucent Square Frames",
                                                                          "Layered Frame Art"],
