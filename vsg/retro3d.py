@@ -745,3 +745,6 @@ GENERATORS.update(_pipes.GENERATORS)
 from . import opiso2 as _opiso2  # noqa: E402
 STYLES.update(_opiso2.STYLES)
 GENERATORS.update(_opiso2.GENERATORS)
+from . import refstyles as _refstyles  # noqa: E402
+STYLES.update(_refstyles.STYLES)
+GENERATORS.update(_refstyles.GENERATORS)
