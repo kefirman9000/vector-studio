@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.167.0": [("Retro 3D & dither", k) for k in ("color_steps", "wave_cycles", "moire_circles", "twist_grid")],
     "1.166.0": [("Retro 3D & dither", k) for k in ("chroma_lines", "op_bulge_grid", "line_vibration")],
     "1.165.0": [("Retro 3D & dither", k) for k in ("holo_lines", "rib_shell")],
     "1.164.0": [("Retro 3D & dither", k) for k in ("op_strata", "rod_field", "spectrum_burst", "type_overprint")],

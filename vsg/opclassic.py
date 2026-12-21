@@ -324,6 +324,172 @@ def line_vibration(rng, W, H, pal=None):
                       [fg, bg], bg, element=False, extra={"themed": True, "noun": ""})
 
 
-STYLES = {"chroma_lines": "Chromatic line field", "op_bulge_grid": "Bulging op art grid", "line_vibration": "Op art line vibration"}
+# ---------------------------------------------------------------- colour-step squares
+def color_steps(rng, W, H, pal=None):
+    """Tiles of concentric squares (or circles) stepping from one colour to another; neighbouring tiles step the other way,
+    so the edges seem to glow."""
+    a, b = rng.choice(PAIRS)
+    if rng.random() < 0.4:                                   # or two ends of a spectrum
+        spec = SPECTRA[spec_pick(rng)]
+        a, b = spec[1], spec[-2]
+    n_t = rng.choice([1, 2, 3, 4])
+    cs = min(W, H) / n_t if n_t > 1 else min(W, H) * 0.86
+    nx, ny = (max(1, round(W / cs)), max(1, round(H / cs))) if n_t > 1 else (1, 1)
+    tw, th = (W / nx, H / ny) if n_t > 1 else (cs, cs)
+    ox, oy = (0, 0) if n_t > 1 else ((W - cs) / 2, (H - cs) / 2)
+    steps = rng.choice([8, 10, 12, 16])
+    shape = rng.choice(["square", "square", "circle", "diamond"])
+    doc = Doc(W, H, rng.choice([INK, PAPER, a]) if n_t == 1 else a)
+    doc.layer("Steps")
+    ramp = _ramp([a, b], steps)
+    for j in range(ny):
+        for i in range(nx):
+            x0, y0 = ox + i * tw, oy + j * th
+            cx, cy = x0 + tw / 2, y0 + th / 2
+            flip = (i + j) % 2 == 1
+            for k in range(steps):
+                f = 1 - k / steps
+                hw, hh = tw / 2 * f, th / 2 * f
+                col = ramp[steps - 1 - k] if flip else ramp[k]
+                if shape == "square":
+                    pts = [(cx - hw, cy - hh), (cx + hw, cy - hh), (cx + hw, cy + hh), (cx - hw, cy + hh)]
+                elif shape == "diamond":
+                    pts = [(cx, cy - hh), (cx + hw, cy), (cx, cy + hh), (cx - hw, cy)]
+                else:
+                    pts = [(cx + hw * math.cos(q * math.pi / 45), cy + hh * math.sin(q * math.pi / 45)) for q in range(90)]
+                doc.add("Steps", Shape(polygon(pts), fill=col))
+    seal(doc, W, H)
+    title = (f"Color Step {shape.title()}s, Concentric {shape.title()}s Stepping Between Two Colors, Glowing Edge Op Art Vibration, "
+             f"Geometric Abstract {'Pattern' if n_t > 1 else 'Art'}")
+    return doc, _info("color_steps", f"Color Step {shape.title()}s", title, [f"Color Step {shape.title()}s", "Concentric Color Steps",
+                                                                             "Stepped Gradient Op Art"],
+                      "Concentric shapes stepping from one colour to another, neighbours stepping the other way.",
+                      ["op art", "concentric", "squares", "color steps", "gradient", "vibration", "geometric", "abstract", "pattern",
+                       "retro", "60s", "modern", "glow"], [a, b], doc.background, element=False, extra={"themed": True, "noun": ""})
+
+
+# ---------------------------------------------------------------- colour-cycle waves
+def wave_cycles(rng, W, H, pal=None):
+    """Curved stripes that repeat a short sequence of colours (three to five), with the curve swelling across the page."""
+    spec = SPECTRA[spec_pick(rng)]
+    k = rng.choice([3, 4, 5])
+    base = _ramp(spec, 12)
+    seq = [base[int(i * 11 / (k - 1))] for i in range(k)] if rng.random() < 0.6 else rng.sample(base, k)
+    if rng.random() < 0.4:
+        seq = [INK, PAPER] + seq[:k - 2]
+    n = rng.choice([30, 40, 56, 72])
+    vertical = rng.random() < 0.5
+    L, T = (H, W) if vertical else (W, H)
+    amp0 = T / n * rng.uniform(1.5, 4)
+    lam = L / rng.choice([1.5, 2, 3])
+    doc = Doc(W, H, seq[0])
+    doc.layer("Waves")
+    bw = T / n
+    for i in range(-4, n + 5):
+        top, bot = [], []
+        for q in range(161):
+            u = L * q / 160
+            t = i / n
+            amp = amp0 * (0.4 + 0.6 * math.sin(math.pi * t) ** 2)          # the swell grows toward the middle stripes
+            off = amp * math.sin(u / lam * 2 * math.pi + t * rng.uniform(0, 0) + t * 3)
+            top.append((u, i * bw + off))
+            bot.append((u, (i + 1) * bw + off + bw * 0.02))
+        ring = top + bot[::-1]
+        if vertical:
+            ring = [(y, x) for x, y in ring]
+        doc.add("Waves", Shape(polygon(ring), fill=seq[i % k]))
+    seal(doc, W, H)
+    title = (f"Color Cycle Wave Stripes, Curved Bands Repeating {k} Colors in Sequence, Rippling Op Art Rhythm, Abstract Background")
+    return doc, _info("wave_cycles", "Color Cycle Wave Stripes", title, ["Color Cycle Wave Stripes", "Rhythmic Color Waves", "Op Art Wave Bands"],
+                      f"Curved stripes repeating a sequence of {k} colours, swelling across the page.",
+                      ["waves", "stripes", "curved", "op art", "rhythm", "color sequence", "ripple", "abstract", "background", "retro",
+                       "60s", "groovy", "pattern", "lines"], seq[:3], seq[0], element=False, extra={"themed": True, "noun": ""})
+
+
+# ---------------------------------------------------------------- moire circles
+def moire_circles(rng, W, H, pal=None):
+    """Two sets of fine concentric rings with centres apart: where they cross, interference fringes bloom."""
+    colour = rng.random() < 0.5
+    spec_name = spec_pick(rng)
+    spec = SPECTRA[spec_name]
+    if spec_name == "mono":
+        colour = False
+    bg = INK if colour else (PAPER if rng.random() < 0.6 else INK)    # coloured rings glow on black
+    fg = INK if bg == PAPER else PAPER
+    doc = Doc(W, H, bg)
+    m = min(W, H)
+    pitch = m / rng.choice([60, 80, 100])
+    lw = pitch * rng.uniform(0.4, 0.55)
+    d = m * rng.uniform(0.08, 0.22)
+    ang = rng.uniform(0, math.pi)
+    centres = [(W / 2 - d / 2 * math.cos(ang), H / 2 - d / 2 * math.sin(ang)), (W / 2 + d / 2 * math.cos(ang), H / 2 + d / 2 * math.sin(ang))]
+    rmax = math.hypot(W, H) * 0.75
+    vivid = sorted(_ramp(spec, 9)[1:8], key=lambda c: -sum(int(c[i:i + 2], 16) for i in (1, 3, 5)))   # the brightest, not near black
+    def dist(c1, c2):
+        return sum((int(c1[i:i + 2], 16) - int(c2[i:i + 2], 16)) ** 2 for i in (1, 3, 5))
+    second = max(vivid[1:5], key=lambda c: dist(c, vivid[0]))                  # the most different of the bright ones
+    cols = [vivid[0], second] if colour else [fg, fg]
+    for li, (cx, cy) in enumerate(centres):
+        doc.layer(f"Rings {li + 1}")
+        r = pitch * 0.5
+        while r < rmax:
+            seg = min(720, max(90, int(r / lw * 2)))
+            o = [(cx + (r + lw) * math.cos(q * 2 * math.pi / seg), cy + (r + lw) * math.sin(q * 2 * math.pi / seg)) for q in range(seg + 1)]
+            i_ = [(cx + r * math.cos(q * 2 * math.pi / seg), cy + r * math.sin(q * 2 * math.pi / seg)) for q in range(seg + 1)][::-1]
+            col = cols[li]
+            doc.add(f"Rings {li + 1}", Shape(polygon(o + i_), fill=col))
+            r += pitch
+    seal(doc, W, H)
+    title = (f"Moire Circles, Two Sets of Fine Concentric Rings Interfering, {'Colorful' if colour else 'Black and White'} Optical "
+             f"Interference Pattern, Hypnotic Abstract Background")
+    return doc, _info("moire_circles", "Moire Circles", title, ["Moire Circles", "Concentric Ring Interference", "Moire Ring Pattern"],
+                      "Two sets of fine concentric rings, centres apart, blooming into interference fringes.",
+                      ["moire", "circles", "concentric", "rings", "interference", "op art", "optical illusion", "hypnotic", "abstract",
+                       "background", "lines", "pattern", "modern"], cols, bg, element=False, extra={"themed": True, "noun": ""})
+
+
+# ---------------------------------------------------------------- twisting grid
+def twist_grid(rng, W, H, pal=None):
+    """A grid of squares, each turned a little more than the last, so the surface seems to twist and swirl."""
+    a, b = rng.choice(PAIRS)
+    mono = rng.random() < 0.35
+    n = rng.choice([10, 12, 16, 20])
+    cs = W / n
+    rows = int(math.ceil(H / cs))
+    doc = Doc(W, H, a if not mono else PAPER)
+    doc.layer("Squares")
+    mode = rng.choice(["swirl", "wave", "diagonal"])
+    cx, cy = W / 2, H / 2
+    maxturn = rng.uniform(0.6, 1.2)
+    ramp = _ramp([b, _ramp([a, b], 3)[1]], 8)
+    for j in range(rows):
+        for i in range(n):
+            x, y = (i + 0.5) * cs, (j + 0.5) * cs
+            if mode == "swirl":
+                t = 1 - min(1, math.hypot(x - cx, y - cy) / (min(W, H) * 0.6))
+            elif mode == "wave":
+                t = 0.5 + 0.5 * math.sin(i / n * 2 * math.pi + j / rows * math.pi)
+            else:
+                t = (i / n + j / rows) / 2
+            rot = t * maxturn * math.pi / 2
+            sz = cs * (0.42 - 0.08 * t)
+            pts = [(x + sz * math.cos(rot + q * math.pi / 2 + math.pi / 4) * math.sqrt(2) / math.sqrt(2),
+                    y + sz * math.sin(rot + q * math.pi / 2 + math.pi / 4)) for q in range(4)]
+            pts = [(x + sz * math.cos(rot + math.pi / 4 + q * math.pi / 2), y + sz * math.sin(rot + math.pi / 4 + q * math.pi / 2)) for q in range(4)]
+            col = (INK if (i + j) % 2 == 0 else "#3A3A40") if mono else ramp[min(7, int(t * 8))]
+            doc.add("Squares", Shape(polygon(pts), fill=col))
+    seal(doc, W, H)
+    what = {"swirl": "Swirling", "wave": "Waving", "diagonal": "Twisting"}[mode]
+    title = (f"{what} Op Art Grid, Squares Turning Step by Step Across the Page, {'Black and White' if mono else 'Two Tone'} Kinetic Illusion, "
+             f"Geometric Abstract Background")
+    return doc, _info("twist_grid", f"{what} Op Art Grid", title, [f"{what} Op Art Grid", "Rotating Squares Grid", "Kinetic Square Pattern"],
+                      "A grid of squares, each turned a little more than the last.",
+                      ["op art", "kinetic", "grid", "squares", "rotation", "twist", "swirl", "geometric", "abstract", "pattern",
+                       "background", "illusion", "modern", "retro"], [a, b], doc.background, element=False, extra={"themed": True, "noun": ""})
+
+
+STYLES = {"chroma_lines": "Chromatic line field", "op_bulge_grid": "Bulging op art grid", "line_vibration": "Op art line vibration",
+          "color_steps": "Colour step squares", "wave_cycles": "Colour cycle waves", "moire_circles": "Moire circles",
+          "twist_grid": "Twisting op art grid"}
 GENERATORS = {k: globals()[k] for k in STYLES}
 _keep = (rect,)
