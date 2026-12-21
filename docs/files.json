@@ -1,5 +1,5 @@
 {
-"build": "93f9be238b",
+"build": "5db9035863",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -24,7 +24,7 @@
 "vsg/brand.py": "6acd891ed3",
 "vsg/bridge.py": "74c5a1109f",
 "vsg/calendars.py": "4bf6949c52",
-"vsg/canvasop.py": "62fbe96838",
+"vsg/canvasop.py": "3001d1089a",
 "vsg/cards.py": "8a26d38641",
 "vsg/casino.py": "2cdf3aa3e2",
 "vsg/characters.py": "4c000c1ae5",
@@ -211,7 +211,7 @@
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
 "vsg/valentine2.py": "69f738f687",
-"vsg/version.py": "d7e9f4cd10",
+"vsg/version.py": "0516032d8c",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
