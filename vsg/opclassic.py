@@ -135,8 +135,18 @@ def op_bulge_grid(rng, W, H, pal=None):
 
 
 # ---------------------------------------------------------------- line vibration
-def line_vibration(rng, W, H, pal=None):
+def _offset(polys, d):
     import pyclipper as pc
+    co = pc.PyclipperOffset(arc_tolerance=max(1.0, abs(d) * 0.01))
+    co.AddPaths(polys, pc.JT_ROUND, pc.ET_CLOSEDPOLYGON)
+    return co.Execute(d)
+
+
+def line_vibration(rng, W, H, pal=None):
+    """A field of lines with a few bold shapes in it. Each shape is set apart by a clean gap and filled another way:
+    lines turned square to the field, contour lines that follow its outline, bold lines, or inverted colours."""
+    import pyclipper as pc
+    from .overprint import SC
     colour = rng.random() < 0.4
     spec_name = spec_pick(rng)
     if spec_name == "mono":
@@ -147,67 +157,142 @@ def line_vibration(rng, W, H, pal=None):
     doc = Doc(W, H, bg)
     doc.layer("Field")
     doc.layer("Shapes")
-    n = rng.choice([90, 120, 160])
+    m = min(W, H)
+    n = rng.choice([70, 90, 110])
     pitch = W / n
     lw = pitch * 0.5
-    cols = _ramp(spec, n) if colour else [fg] * n
-
-    def lines(angle, shift, clip):
-        D = math.hypot(W, H)
-        c, s_ = math.cos(angle), math.sin(angle)
-        out = []
-        k = -int(D / pitch)
-        while k * pitch < D:
-            t = k * pitch + shift
-            q = [(-D, t), (D, t), (D, t + lw), (-D, t + lw)]
-            out.append((k, [(W / 2 + u * c - v * s_, H / 2 + u * s_ + v * c) for u, v in q]))
-            k += 1
-        res = []
-        for k, q in out:
-            R = _clip(_polys([q]), clip, pc.CT_INTERSECTION)
-            if R:
-                res.append((k, R))
-        return res
+    cols = _ramp(spec, 64) if colour else None
     page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
-    base_ang = rng.choice([math.pi / 2, 0.0, math.pi / 4])
-    for k, R in lines(base_ang, 0.0, page):
-        doc.add("Field", Shape(evenodd=True, path=_to_path(R), fill=cols[k % n] if colour else fg))
-    # shapes cut in: same lines, but turned or shifted half a line
-    m = min(W, H)
+
+    def colour_at(x, y):
+        if not colour:
+            return fg
+        return cols[min(63, max(0, int((x / W * 0.7 + y / H * 0.3) * 64)))]
+    field = rng.choice(["straight", "straight", "waves", "rings"])
+    vertical = rng.random() < 0.5
+
+    def straight(clip, turn=False, width=lw, step=pitch):
+        vert = vertical != turn
+        out = []
+        L = W if vert else H
+        k = 0
+        while k * step < L + step:
+            t = k * step
+            q = [(t, -10), (t + width, -10), (t + width, H + 10), (t, H + 10)] if vert else \
+                [(-10, t), (W + 10, t), (W + 10, t + width), (-10, t + width)]
+            out.append(q)
+            k += 1
+        return out
+
+    def waves(clip, width=lw, step=pitch):
+        amp, lam = pitch * rng.uniform(2, 5), W / rng.choice([3, 4, 6])
+        out = []
+        k = -3
+        while k * step < H + step * 3:
+            y0 = k * step
+            top = [(x, y0 + amp * math.sin(x / lam * 2 * math.pi)) for x in [W * i / 120 for i in range(121)]]
+            out.append(top + [(x, y + width) for x, y in top[::-1]])
+            k += 1
+        return out
+
+    def rings(cx, cy, width=lw, step=pitch, rmax=None):
+        out = []
+        r = step * 0.5
+        rmax = rmax or math.hypot(W, H)
+        while r < rmax:
+            o = [(cx + (r + width) * math.cos(q * math.pi / 90), cy + (r + width) * math.sin(q * math.pi / 90)) for q in range(180)]
+            i = [(cx + r * math.cos(q * math.pi / 90), cy + r * math.sin(q * math.pi / 90)) for q in range(180)][::-1]
+            out += [o, None, i]
+            r += step
+        return out
+
+    def put(layer, rings_, clip):
+        R = _clip(_union(_polys(rings_)), clip, pc.CT_INTERSECTION)
+        for poly in R:                                         # colour each piece by where it sits
+            xs = [p_[0] / SC for p_ in poly]
+            ys = [p_[1] / SC for p_ in poly]
+            doc.add(layer, Shape(evenodd=True, path=_to_path([poly]), fill=colour_at(sum(xs) / len(xs), sum(ys) / len(ys))))
+    # the shapes first (so the field can leave room for them)
     shapes = []
-    for _ in range(rng.choice([1, 2, 3])):
-        kind = rng.choice(["circle", "square", "ring", "triangle", "band"])
-        cx, cy, r = W * rng.uniform(0.25, 0.75), H * rng.uniform(0.25, 0.75), m * rng.uniform(0.18, 0.32)
-        if kind == "circle":
-            pts = [[(cx + r * math.cos(q * math.pi / 60), cy + r * math.sin(q * math.pi / 60)) for q in range(120)]]
-        elif kind == "ring":
-            pts = [[(cx + r * math.cos(q * math.pi / 60), cy + r * math.sin(q * math.pi / 60)) for q in range(120)], None,
-                   [(cx + r * 0.6 * math.cos(q * math.pi / 60), cy + r * 0.6 * math.sin(q * math.pi / 60)) for q in range(120)][::-1]]
-        elif kind == "square":
-            ang = rng.choice([0, math.pi / 4])
-            pts = [[(cx + r * math.cos(ang + q * math.pi / 2), cy + r * math.sin(ang + q * math.pi / 2)) for q in range(4)]]
-        elif kind == "triangle":
-            pts = [[(cx + r * math.cos(-math.pi / 2 + q * 2 * math.pi / 3), cy + r * math.sin(-math.pi / 2 + q * 2 * math.pi / 3)) for q in range(3)]]
+    for _ in range(rng.choice([1, 2, 2, 3])):
+        kind = rng.choice(["circle", "square", "ring", "triangle", "diamond", "hexagon"])
+        for _try in range(30):
+            r = m * rng.uniform(0.16, 0.28)
+            cx, cy = W * rng.uniform(0.2, 0.8), H * rng.uniform(0.22, 0.78)
+            if all(math.hypot(cx - a_, cy - b_) > r + r_ + m * 0.04 for a_, b_, r_, _k in shapes):
+                break
         else:
-            pts = [[(-W, cy - r * 0.4), (2 * W, cy - r * 0.4 + W * 0.3), (2 * W, cy + r * 0.4 + W * 0.3), (-W, cy + r * 0.4)]]
-        shapes.append((kind, pts))
-        S = _clip(_union(_polys(pts)), page, pc.CT_INTERSECTION)
-        if not S:
             continue
-        doc.add("Shapes", Shape(evenodd=True, path=_to_path(S), fill=bg))
-        how = rng.choice(["turn", "turn", "shift"])
-        ang = base_ang + (math.pi / 2 if how == "turn" else 0.0)
-        for k, R in lines(ang, lw if how == "shift" else 0.0, S):
-            doc.add("Shapes", Shape(evenodd=True, path=_to_path(R), fill=cols[(k + n // 3) % n] if colour else fg))
+        shapes.append((cx, cy, r, kind))
+    holes = []
+    for cx, cy, r, kind in shapes:
+        if kind in ("circle", "ring"):
+            pts = [[(cx + r * math.cos(q * math.pi / 60), cy + r * math.sin(q * math.pi / 60)) for q in range(120)]]
+        elif kind == "square":
+            pts = [[(cx - r, cy - r), (cx + r, cy - r), (cx + r, cy + r), (cx - r, cy + r)]]
+        elif kind == "diamond":
+            pts = [[(cx, cy - r * 1.2), (cx + r * 1.2, cy), (cx, cy + r * 1.2), (cx - r * 1.2, cy)]]
+        elif kind == "hexagon":
+            pts = [[(cx + r * math.cos(q * math.pi / 3), cy + r * math.sin(q * math.pi / 3)) for q in range(6)]]
+        else:
+            pts = [[(cx + r * 1.15 * math.cos(-math.pi / 2 + q * 2 * math.pi / 3), cy + r * 1.15 * math.sin(-math.pi / 2 + q * 2 * math.pi / 3))
+                    for q in range(3)]]
+        S = _polys(pts)
+        if kind == "ring":
+            S = _clip(S, _offset(S, -r * 0.45 * SC), pc.CT_DIFFERENCE)
+        holes.append((S, cx, cy, r, kind))
+    gap = pitch * 1.2 * SC
+    field_clip = page
+    for S, *_rest in holes:
+        field_clip = _clip(field_clip, _offset(S, gap), pc.CT_DIFFERENCE)
+    if field == "straight":
+        put("Field", straight(None), field_clip)
+    elif field == "waves":
+        put("Field", waves(None), field_clip)
+    else:
+        put("Field", rings(W * rng.uniform(0.3, 0.7), H * rng.uniform(0.3, 0.7)), field_clip)
+    fills_used = []
+    for S, cx, cy, r, kind in holes:
+        fill = rng.choice(["turned", "contour", "contour", "bold", "inverted"])
+        if field != "straight" and fill == "turned":
+            fill = "contour"
+        fills_used.append(fill)
+        if fill == "turned":
+            put("Shapes", straight(None, turn=True), S)
+        elif fill == "bold":
+            put("Shapes", straight(None, turn=True, width=pitch * 0.75, step=pitch * 1.5) if field == "straight"
+                else rings(cx, cy, width=pitch * 0.75, step=pitch * 1.5), S)
+        elif fill == "inverted":
+            doc.add("Shapes", Shape(evenodd=True, path=_to_path(S), fill=fg if not colour else colour_at(cx, cy)))
+            inner = straight(None, turn=field == "straight") if field == "straight" else rings(cx, cy)
+            R = _clip(_union(_polys(inner)), S, pc.CT_INTERSECTION)
+            if R:
+                doc.add("Shapes", Shape(evenodd=True, path=_to_path(R), fill=bg))
+        else:                                                # contour lines following the outline, inward
+            band = []
+            d = 0.0
+            while True:
+                outer = _offset(S, -d * SC)
+                inner_ = _offset(S, -(d + lw) * SC)
+                if not outer:
+                    break
+                ringp = _clip(outer, inner_, pc.CT_DIFFERENCE)
+                band += ringp
+                d += pitch
+                if d > r * 1.3:
+                    break
+            if band:
+                R = _union(band)
+                doc.add("Shapes", Shape(evenodd=True, path=_to_path(R), fill=colour_at(cx, cy)))
     seal(doc, W, H)
-    what = " and ".join(sorted({k.title() for k, _p in shapes}))
-    title = (f"Op Art Line Vibration, {what} Hidden in a Field of Fine {spec_name.title() + ' ' if colour else 'Black and White '}Lines, "
-             f"Optical Illusion Interference Pattern, Abstract Background")
-    return doc, _info("line_vibration", "Op Art Line Vibration", title, ["Op Art Line Vibration", "Hidden Shape Line Illusion",
-                                                                         "Line Interference Art"],
-                      "A field of fine lines with shapes that appear only because their lines run another way.",
-                      ["op art", "optical illusion", "lines", "stripes", "vibration", "interference", "hidden shapes", "geometric",
-                       "abstract", "background", "minimal", "modern", "kinetic"] + (["spectrum", "gradient"] if colour else ["black and white"]),
+    what = " and ".join(sorted({k.title() for *_a, k in shapes})) or "Shapes"
+    fieldw = {"straight": "Fine Lines", "waves": "Wavy Lines", "rings": "Concentric Rings"}[field]
+    title = (f"Op Art Line Illusion, {what} Standing Out from a Field of {spec_name.title() + ' ' if colour else 'Black and White '}{fieldw}, "
+             f"Optical Interference Pattern, Abstract Background")
+    return doc, _info("line_vibration", "Op Art Line Illusion", title, ["Op Art Line Illusion", "Line Field Op Art", "Optical Line Shapes"],
+                      "A field of lines with bold shapes set apart by a gap and filled with turned, contour, bold or inverted lines.",
+                      ["op art", "optical illusion", "lines", "stripes", "vibration", "interference", "geometric", "abstract",
+                       "background", "minimal", "modern", "kinetic"] + (["spectrum", "gradient"] if colour else ["black and white"]),
                       [fg, bg], bg, element=False, extra={"themed": True, "noun": ""})
 
 
