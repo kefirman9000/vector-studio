@@ -739,3 +739,6 @@ GENERATORS.update(_spectrum.GENERATORS)
 from . import opart as _opart  # noqa: E402
 STYLES.update(_opart.STYLES)
 GENERATORS.update(_opart.GENERATORS)
+from . import pipes as _pipes  # noqa: E402
+STYLES.update(_pipes.STYLES)
+GENERATORS.update(_pipes.GENERATORS)
