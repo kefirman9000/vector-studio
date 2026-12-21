@@ -122,83 +122,202 @@ def _sector(cx, cy, r0, r1, a0, a1, n=6):
 
 def _wheel(doc, F, cx, cy, R, rng, numbers=True, layer="Wheel", shadow=None):
     L = layer
-    wood, wood_d = rng.choice([("#7A4A26", "#4A2A14"), ("#5B3A23", "#2E1B0E"), ("#8C5A2B", "#5A3517")])
-    doc.add(L, Shape(circle(cx + R * 0.03, cy + R * 0.05, R), fill=shadow or "#000000"))
-    for k in range(10):                                          # the wooden bowl, lighter towards its lip
-        doc.add(L, Shape(circle(cx, cy, R * (1 - k * 0.012)), fill=mix(wood_d, wood, k / 9)))
-    doc.add(L, Shape(circle(cx, cy, R * 0.86), fill=wood_d))
-    doc.add(L, Shape(circle(cx, cy, R * 0.86), fill=None, stroke=GOLD, width=R * 0.012))
+    wood, wood_d = rng.choice([("#7A4A26", "#3E2412"), ("#6B4226", "#2E1B0E"), ("#8C5A2B", "#4A2C12")])
+    if shadow:                                                   # a soft shadow straight below, in a few steps
+        for k in range(6):
+            doc.add(L, Shape(circle(cx, cy + R * 0.04, R * (1.05 - k * 0.012)), fill=mix(shadow, doc.background or "#FFFFFF", 0.85 - k * 0.15)))
+    for k in range(14):                                          # the wooden rim, lit from the top
+        t = k / 13
+        doc.add(L, Shape(circle(cx, cy, R * (1 - t * 0.1)), fill=mix(wood_d, wood, 0.25 + 0.75 * math.sin(t * math.pi * 0.5))))
+    doc.add(L, Shape(circle(cx, cy, R), fill=None, stroke=GOLD_D, width=R * 0.012))
+    for k in range(8):                                           # the polished ball track
+        t = k / 7
+        doc.add(L, Shape(circle(cx, cy, R * (0.9 - t * 0.05)), fill=mix(shade(wood, 0.25), wood_d, t * 0.8)))
+    for k in range(8):                                           # gold deflectors on the track
+        a = math.tau * k / 8 + math.pi / 8
+        x, y = cx + math.cos(a) * R * 0.875, cy + math.sin(a) * R * 0.875
+        long_ = R * (0.035 if k % 2 else 0.022)
+        ca, sa = math.cos(a), math.sin(a)
+        doc.add(L, Shape(polygon([(x + ca * long_, y + sa * long_), (x - sa * R * 0.012, y + ca * R * 0.012), (x - ca * long_, y - sa * long_),
+                                  (x + sa * R * 0.012, y - ca * R * 0.012)]), fill=GOLD_L, stroke=GOLD_D, width=R * 0.003))
+    doc.add(L, Shape(circle(cx, cy, R * 0.85), fill="#151515"))
     seg = math.tau / 37
     off = -math.pi / 2 - seg / 2
     for i, n in enumerate(EURO):
         a0, a1 = off + i * seg, off + (i + 1) * seg
-        col = "#1E9E4A" if n == 0 else (SUIT_RED if n in REDS else "#151515")
-        doc.add(L, Shape(_sector(cx, cy, R * 0.66, R * 0.84, a0, a1), fill=col))
-        doc.add(L, Shape(_sector(cx, cy, R * 0.55, R * 0.66, a0, a1), fill=shade(col, -0.25)))
+        col = "#1E9E4A" if n == 0 else (SUIT_RED if n in REDS else "#161616")
+        doc.add(L, Shape(_sector(cx, cy, R * 0.7, R * 0.84, a0, a1), fill=col))
+        doc.add(L, Shape(_sector(cx, cy, R * 0.56, R * 0.7, a0, a1), fill=shade(col, -0.3) if n else shade(col, -0.2)))
+        doc.add(L, Shape(_sector(cx, cy, R * 0.56, R * 0.6, a0, a1), fill=shade(col, -0.5)))     # the pocket's floor in shadow
         if numbers:
             am = (a0 + a1) / 2
-            tx, ty = cx + math.cos(am) * R * 0.755, cy + math.sin(am) * R * 0.755
-            shapes, *_ = F.text("montserrat_bold", str(n), tx, ty, R * 0.045, R * 0.11, "#FFFFFF", keep_case=True)
+            tx, ty = cx + math.cos(am) * R * 0.77, cy + math.sin(am) * R * 0.77
+            shapes, *_ = F.text("montserrat_bold", str(n), tx, ty, R * 0.042, R * 0.1, "#FFFFFF", keep_case=True)
             for sh in shapes:
                 sh.path = sh.path.rotate(am + math.pi / 2, tx, ty)
                 doc.add(L, sh)
-    for i in range(37):                                          # frets between the pockets
+    for i in range(37):                                          # frets
         a = off + i * seg
-        doc.add(L, Shape(polygon([(cx + math.cos(a) * R * 0.55, cy + math.sin(a) * R * 0.55), (cx + math.cos(a) * R * 0.84, cy + math.sin(a) * R * 0.84)],
-                                 closed=False), stroke=GOLD_L, width=R * 0.006))
-    for r_ in (0.66, 0.55):
-        doc.add(L, Shape(circle(cx, cy, R * r_), fill=None, stroke=GOLD, width=R * 0.008))
-    for k in range(8):                                           # the cone, with gold diamonds
-        doc.add(L, Shape(circle(cx, cy, R * (0.54 - k * 0.035)), fill=mix(wood_d, wood, 0.3 + k * 0.07)))
-    for k in range(8):
+        for r0, r1, w in ((0.56, 0.7, 0.007), (0.7, 0.84, 0.004)):
+            doc.add(L, Shape(polygon([(cx + math.cos(a) * R * r0, cy + math.sin(a) * R * r0), (cx + math.cos(a) * R * r1, cy + math.sin(a) * R * r1)],
+                                     closed=False), stroke=GOLD_L if w > 0.005 else GOLD, width=R * w))
+    for r_, w in ((0.84, 0.01), (0.7, 0.008), (0.56, 0.01)):
+        doc.add(L, Shape(circle(cx, cy, R * r_), fill=None, stroke=GOLD, width=R * w))
+    for k in range(12):                                          # the cone, darker at its foot, lighter near the top
+        t = k / 11
+        doc.add(L, Shape(circle(cx, cy, R * (0.55 - t * 0.33)), fill=mix(wood_d, shade(wood, 0.15), t)))
+    for k in range(8):                                           # inlaid gold lines on the cone
         a = math.tau * k / 8
-        x, y = cx + math.cos(a) * R * 0.43, cy + math.sin(a) * R * 0.43
-        doc.add(L, Shape(polygon([(x + math.cos(a) * R * 0.05, y + math.sin(a) * R * 0.05), (x + math.cos(a + 1.5708) * R * 0.018, y + math.sin(a + 1.5708) * R * 0.018),
-                                  (x - math.cos(a) * R * 0.05, y - math.sin(a) * R * 0.05), (x - math.cos(a + 1.5708) * R * 0.018, y - math.sin(a + 1.5708) * R * 0.018)]),
-                         fill=GOLD_L))
-    doc.add(L, Shape(circle(cx, cy, R * 0.16), fill=GOLD_D))
-    doc.add(L, Shape(circle(cx, cy, R * 0.13), fill=GOLD))
-    for k in range(4):                                           # the turret's cross handle
+        doc.add(L, Shape(polygon([(cx + math.cos(a) * R * 0.24, cy + math.sin(a) * R * 0.24), (cx + math.cos(a) * R * 0.53, cy + math.sin(a) * R * 0.53)],
+                                 closed=False), stroke=mix(GOLD, wood_d, 0.4), width=R * 0.006))
+    # the turret, all centred: a stepped gold base, four arms with round finials, and a domed knob
+    for r_, c in ((0.17, GOLD_D), (0.15, GOLD), (0.12, GOLD_D), (0.105, GOLD)):
+        doc.add(L, Shape(circle(cx, cy, R * r_), fill=c))
+    for k in range(4):
         a = math.tau * k / 4 + math.pi / 4
-        ex, ey = cx + math.cos(a) * R * 0.3, cy + math.sin(a) * R * 0.3
-        doc.add(L, Shape(polygon([(cx, cy), (ex, ey)], closed=False), stroke=GOLD_D, width=R * 0.04, cap="round"))
-        doc.add(L, Shape(polygon([(cx, cy), (ex, ey)], closed=False), stroke=GOLD, width=R * 0.025, cap="round"))
-        doc.add(L, Shape(circle(ex, ey, R * 0.035), fill=GOLD_L))
-    doc.add(L, Shape(circle(cx - R * 0.03, cy - R * 0.03, R * 0.05), fill=GOLD_L))
+        ca, sa = math.cos(a), math.sin(a)
+        arm = [(cx - sa * R * 0.022, cy + ca * R * 0.022), (cx + ca * R * 0.3 - sa * R * 0.012, cy + sa * R * 0.3 + ca * R * 0.012),
+               (cx + ca * R * 0.3 + sa * R * 0.012, cy + sa * R * 0.3 - ca * R * 0.012), (cx + sa * R * 0.022, cy - ca * R * 0.022)]
+        doc.add(L, Shape(polygon(arm), fill=GOLD, stroke=GOLD_D, width=R * 0.004))
+        ex, ey = cx + ca * R * 0.32, cy + sa * R * 0.32
+        doc.add(L, Shape(circle(ex, ey, R * 0.03), fill=GOLD_D))
+        doc.add(L, Shape(circle(ex, ey, R * 0.022), fill=GOLD))
+        doc.add(L, Shape(circle(ex, ey, R * 0.01), fill=GOLD_L))
+    for r_, c in ((0.075, GOLD_D), (0.065, GOLD), (0.045, mix(GOLD, GOLD_L, 0.5)), (0.025, GOLD_L)):
+        doc.add(L, Shape(circle(cx, cy, R * r_), fill=c))
     k = rng.randrange(37)                                        # the ball, resting in a pocket
     am = off + (k + 0.5) * seg
-    bx, by = cx + math.cos(am) * R * 0.605, cy + math.sin(am) * R * 0.605
-    doc.add(L, Shape(circle(bx, by, R * 0.03), fill="#F4F4F4"))
-    doc.add(L, Shape(circle(bx - R * 0.008, by - R * 0.008, R * 0.01), fill="#FFFFFF"))
+    bx, by = cx + math.cos(am) * R * 0.63, cy + math.sin(am) * R * 0.63
+    doc.add(L, Shape(circle(bx + R * 0.006, by + R * 0.008, R * 0.03), fill="#000000"))
+    doc.add(L, Shape(circle(bx, by, R * 0.03), fill="#ECECEC"))
+    doc.add(L, Shape(circle(bx - R * 0.009, by - R * 0.009, R * 0.012), fill="#FFFFFF"))
+
+
+def _table(doc, F, x0, y0, w, h, rng, chips=True):
+    """A roulette betting layout: zero, the 3 x 12 number grid, 2 to 1 columns, dozens and the even-money bets."""
+    L = "Table"
+    line = "#F4F1E8"
+    lw = min(w, h) * 0.006
+    cw = w / 14
+    ch = h / 4.8
+    felt = mix(doc.background or "#0F5132", "#000000", 0.0)
+    # zero, a pointed cell across the three rows
+    zx = x0 + cw
+    doc.add(L, Shape(polygon([(x0, y0 + ch * 1.5), (x0 + cw * 0.35, y0), (zx, y0), (zx, y0 + ch * 3), (x0 + cw * 0.35, y0 + ch * 3)]),
+                     fill="#1E9E4A", stroke=line, width=lw))
+    for sh in F.text("montserrat_bold", "0", x0 + cw * 0.58, y0 + ch * 1.5, ch * 0.38, cw * 0.6, "#FFFFFF", keep_case=True)[0]:
+        doc.add("Text", sh)
+    centres = {}
+    for col in range(12):
+        for row in range(3):
+            n = col * 3 + (3 - row)
+            x, y = zx + col * cw, y0 + row * ch
+            doc.add(L, Shape(rect(x, y, cw, ch), fill=felt, stroke=line, width=lw))
+            doc.add(L, Shape(ellipse(x + cw / 2, y + ch / 2, cw * 0.36, ch * 0.36), fill=SUIT_RED if n in REDS else "#161616"))
+            for sh in F.text("montserrat_bold", str(n), x + cw / 2, y + ch / 2, ch * 0.26, cw * 0.55, "#FFFFFF", keep_case=True)[0]:
+                doc.add("Text", sh)
+            centres[n] = (x + cw / 2, y + ch / 2)
+    for row in range(3):
+        x, y = zx + 12 * cw, y0 + row * ch
+        doc.add(L, Shape(rect(x, y, cw, ch), fill=felt, stroke=line, width=lw))
+        for sh in F.text("montserrat_bold", "2 TO 1", x + cw / 2, y + ch / 2, min(ch * 0.17, cw * 0.32), ch * 0.72, line, keep_case=True)[0]:
+            sh.path = sh.path.rotate(-math.pi / 2, x + cw / 2, y + ch / 2)
+            doc.add("Text", sh)
+    yd = y0 + 3 * ch
+    for k, lab in enumerate(("1st 12", "2nd 12", "3rd 12")):
+        x = zx + k * 4 * cw
+        doc.add(L, Shape(rect(x, yd, cw * 4, ch * 0.9), fill=felt, stroke=line, width=lw))
+        for sh in F.text("montserrat_bold", lab.upper(), x + cw * 2, yd + ch * 0.45, ch * 0.24, cw * 3, line, keep_case=True)[0]:
+            doc.add("Text", sh)
+    yo = yd + ch * 0.9
+    for k, lab in enumerate(("1-18", "EVEN", "RED", "BLACK", "ODD", "19-36")):
+        x = zx + k * 2 * cw
+        doc.add(L, Shape(rect(x, yo, cw * 2, ch * 0.9), fill=felt, stroke=line, width=lw))
+        mx, my = x + cw, yo + ch * 0.45
+        if lab in ("RED", "BLACK"):
+            c = SUIT_RED if lab == "RED" else "#161616"
+            doc.add(L, Shape(polygon([(mx - cw * 0.6, my), (mx, my - ch * 0.3), (mx + cw * 0.6, my), (mx, my + ch * 0.3)]), fill=c, stroke=line, width=lw * 0.6))
+        else:
+            for sh in F.text("montserrat_bold", lab, mx, my, ch * 0.24, cw * 1.6, line, keep_case=True)[0]:
+                doc.add("Text", sh)
+    if chips:
+        cols = ["#D62839", "#1B1B1F", "#2E86DE", "#2E8B57", GOLD]
+        kinds = ["heart", "spade", "club", "diamond"]
+        for k, n in enumerate(rng.sample(range(1, 37), rng.randint(4, 6))):
+            x, y = centres[n]
+            if k % 2:                                            # some bets sit on a line between two numbers
+                x += cw / 2 if n <= 33 else -cw / 2
+            _chip(doc, kinds[k % 4], x, y, ch * 0.4, cols[k % len(cols)])
 
 
 def roulette_wheel(rng, W, H, pal=None):
     from . import fonts as F
-    bg = rng.choice(FELT + ["#FFFFFF"])
+    bg = rng.choice(FELT[:3] + ["#7A1626", "#14213D", "#101010", "#FFFFFF"])
     doc = Doc(W, H, bg)
-    for name in ("Felt", "Wheel", "Cards", "Suits"):
+    for name in ("Felt", "Wheel", "Table", "Text", "Cards", "Suits"):
         doc.layer(name)
-    layout = rng.choice(["center", "side"])
+    layout = rng.choice(["center", "side", "table", "both"])
+    if layout == "table" and W < H * 1.3:                         # the betting layout is long: on a tall or square page, pair it with the wheel
+        layout = "both"
     s = min(W, H)
+    shadow = mix(bg, "#000000", 0.5)
+    if layout in ("table", "both") and bg in ("#FFFFFF", "#101010", "#14213D"):
+        bg = doc.background = rng.choice(FELT[:3])
+        shadow = mix(bg, "#000000", 0.5)
     if layout == "center":
-        _wheel(doc, F, W / 2, H / 2, s * 0.44, rng, shadow=mix(bg, "#000000", 0.35))
-        extras = "Top View"
-    else:
-        R = s * 0.42
-        _wheel(doc, F, W * 0.36, H / 2, R, rng, shadow=mix(bg, "#000000", 0.35))
+        _wheel(doc, F, W / 2, H / 2, s * 0.44, rng, shadow=shadow)
+        extras, sub = "Top View", "Casino Roulette Wheel"
+    elif layout == "side":
         cols = ["#D62839", "#1B1B1F", "#2E86DE", "#2E8B57"]
-        for j in range(3):                                        # stacks of chips beside the wheel, and one chip lying flat
-            _chip_stack(doc, W * (0.7 + 0.12 * j), H * (0.4 + 0.08 * (j % 2)), s * 0.15, [cols[j], cols[(j + 1) % 4]], L="Cards",
-                        n=rng.randint(4, 7))
-        _chip(doc, "spade", W * 0.78, H * 0.76, s * 0.1, cols[3])
-        extras = "with Poker Chips"
+        if W >= H * 1.15:                                         # wheel on the left, chips in the space to its right
+            R = min(H * 0.42, W * 0.3)
+            wx = W * 0.05 + R
+            _wheel(doc, F, wx, H / 2, R, rng, shadow=shadow)
+            x0, x1 = wx + R + W * 0.04, W * 0.95
+            cs = min((x1 - x0) / 3.4, H * 0.14)
+            for j in range(3):
+                _chip_stack(doc, x0 + (x1 - x0) * (j + 0.5) / 3, H * (0.45 + 0.07 * (j % 2)), cs, [cols[j], cols[(j + 1) % 4]], L="Cards",
+                            n=rng.randint(4, 7))
+            _chip(doc, "spade", x0 + (x1 - x0) * 0.4, H * 0.8, cs * 0.75, cols[3])
+        else:                                                     # wheel on top, chips along the bottom
+            R = min(W * 0.42, H * 0.3)
+            wy = H * 0.05 + R
+            _wheel(doc, F, W / 2, wy, R, rng, shadow=shadow)
+            y0 = wy + R + H * 0.05
+            cs = min(W * 0.14, (H * 0.95 - y0) * 0.4)
+            for j in range(3):
+                _chip_stack(doc, W * (0.22 + 0.28 * j), y0 + cs * 0.9 + (j % 2) * cs * 0.3, cs, [cols[j], cols[(j + 1) % 4]], L="Cards",
+                            n=rng.randint(3, 5))
+        extras, sub = "with Poker Chips", "Casino Roulette Wheel"
+    elif layout == "table":
+        tw = W * 0.9
+        th = min(H * 0.8, tw / 14 * 4.8 * 1.25)
+        _table(doc, F, (W - tw) / 2, (H - th) / 2, tw, th, rng)
+        extras, sub = "Betting Table Layout", "Roulette Betting Table"
+    else:
+        if W >= H * 1.3:
+            R = min(H * 0.4, W * 0.2)
+            _wheel(doc, F, W * 0.04 + R, H / 2, R, rng, shadow=shadow)
+            tx = W * 0.08 + 2 * R
+            tw = W * 0.96 - tx
+            th = min(H * 0.7, tw / 14 * 4.8 * 1.3)
+            _table(doc, F, tx, (H - th) / 2, tw, th, rng)
+        else:
+            tw = W * 0.92
+            th = min(H * 0.4, tw / 14 * 4.8 * 1.4)
+            R = min(W * 0.4, (H * 0.9 - th) * 0.46)
+            gap = (H - 2 * R - th) / 3
+            _wheel(doc, F, W / 2, gap + R, R, rng, shadow=shadow)
+            _table(doc, F, W * 0.04, gap * 2 + 2 * R, tw, th, rng)
+        extras, sub = "and Betting Table", "Roulette Wheel and Betting Table"
     title = (f"European Roulette Wheel {extras}, Realistic Casino Roulette with Numbered Red, Black and Green Pockets, Gold Turret and "
-             f"Ball, Gambling Vector Illustration")
-    return doc, _info("roulette_wheel", "Casino Roulette Wheel", title, ["Casino Roulette Wheel", "European Roulette Wheel",
-                                                                          "Roulette Wheel Top View"],
-                      "A top-down European roulette wheel with numbered pockets, a wooden bowl, a gold turret and the ball.",
+             f"Ball, Gambling Vector Illustration") if layout != "table" else \
+            ("Roulette Betting Table Layout on Green Felt with Numbers 0 to 36, Dozens, Red, Black, Odd and Even Bets and Poker Chips, "
+             "Casino Gambling Vector Illustration")
+    return doc, _info("roulette_wheel", sub, title, [sub, "European Roulette Wheel", "Casino Roulette"],
+                      "A European roulette wheel with numbered pockets, a gold turret and the ball, and the betting layout.",
                       ["roulette", "roulette wheel", "casino", "gambling", "bet", "luck", "las vegas", "jackpot", "game", "wheel",
-                       "poker chips", "red and black", "win", "illustration"], [SUIT_RED, "#151515", GOLD], bg,
+                       "poker chips", "red and black", "win", "betting table", "felt"], [SUIT_RED, "#151515", GOLD], bg,
                       element=False, extra={"themed": True, "noun": ""})
 
 
