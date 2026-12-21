@@ -766,3 +766,6 @@ GENERATORS.update(_opclassic.GENERATORS)
 from . import posterart as _posterart  # noqa: E402
 STYLES.update(_posterart.STYLES)
 GENERATORS.update(_posterart.GENERATORS)
+from . import isoprint as _isoprint  # noqa: E402
+STYLES.update(_isoprint.STYLES)
+GENERATORS.update(_isoprint.GENERATORS)
