@@ -403,6 +403,100 @@ def dither_objects(rng, W, H, pal=None):
                       extra=({"repeats": (1, 1)} if seamless else {"themed": True, "noun": ""}))
 
 
+# ---------------------------------------------------------------- overprint: big overlapping shapes, one ink each, inks mix where they cross
+INKSETS = {
+    "cmyk": ("CMYK", "multiply", ["#F6F2E9", "#FFFFFF"], ["#00AEEF", "#EC008C", "#FFE600"]),
+    "riso": ("Risograph", "multiply", ["#F5EFE3", "#F2EDE4"], ["#FF48B0", "#0078BF", "#FFE800", "#00A95C", "#FF6C2F"]),
+    "riso2": ("Risograph", "multiply", ["#F4EEE2"], ["#FF665E", "#3255A4", "#FFE800", "#00838A"]),
+    "rgb": ("RGB", "screen", ["#08080B", "#0B0A12"], ["#FF2D3A", "#25F25A", "#2F6BFF"]),
+    "rgb2": ("RGB Neon", "screen", ["#07060D"], ["#FF2BD6", "#2BF3FF", "#FFE14D"]),
+}
+
+
+def _hex(c):
+    return np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], float) / 255.0
+
+
+def _blend(bg, inks, combo, mode):
+    if mode == "multiply":
+        c = _hex(bg)
+        for i, ink in enumerate(inks):
+            if combo >> i & 1:
+                c = c * _hex(ink)
+    else:
+        c = _hex(bg)
+        for i, ink in enumerate(inks):
+            if combo >> i & 1:
+                c = 1 - (1 - c) * (1 - _hex(ink))
+    return "#%02X%02X%02X" % tuple(int(round(v * 255)) for v in np.clip(c, 0, 1))
+
+
+def dither_overprint(rng, W, H, pal=None):
+    aspect = W / H
+    key = rng.choice(list(INKSETS))
+    name, mode, bgs, all_inks = INKSETS[key]
+    n = rng.choice([2, 3, 3]) if len(all_inks) < 4 else rng.choice([2, 3, 3, 4])
+    n = min(n, len(all_inks))
+    inks = rng.sample(all_inks, n) if key.startswith("riso") else all_inks[:n]
+    bg = rng.choice(bgs)
+    same_kind = rng.random() < 0.4
+    k0 = rng.choice(KINDS)
+    # big, zoomed-in shapes clustered so they overlap, free to run off the page
+    objs = []
+    cx, cy = rng.uniform(-0.5, 0.5) * aspect, rng.uniform(-0.4, 0.4)
+    base = rng.uniform(1.35, 1.85) * (min(aspect, 1.0) ** 0.5)
+    a0 = rng.uniform(0, 2 * math.pi)
+    for i in range(n):
+        a = a0 + 2 * math.pi * i / n + rng.uniform(-0.3, 0.3)
+        r = base * rng.uniform(0.4, 0.6) * (0.85 if n == 2 else 1.0)
+        x, y = cx + math.cos(a) * r * aspect ** 0.5, cy + math.sin(a) * r
+        objs.append((k0 if same_kind else rng.choice(KINDS), (x, y, rng.uniform(-0.3, 0.3)), base * rng.uniform(0.8, 1.1),
+                     rng.uniform(-0.8, 0.8), rng.uniform(-1.0, 1.0)))
+    cols = rng.choice([90, 110, 130, 160])
+    px = W / cols
+    rows = int(math.ceil(H / px))
+    light = (rng.uniform(-1, -0.3), rng.uniform(0.5, 1), -0.8)
+    th = np.tile(BAYER, (rows // 8 + 2, cols // 8 + 2))
+    idx = np.zeros((rows, cols), int)
+    for i, o in enumerate(objs):
+        val, _ = _render([o], cols, rows, aspect, light)
+        hit = val >= 0
+        if mode == "multiply":                              # ink: dense in shadow, thin in the light
+            amt = np.clip(0.2 + 0.95 * (1 - val), 0, 1)
+        else:                                               # light: bright where lit
+            amt = np.clip(0.08 + 0.95 * val, 0, 1)
+        oy, ox = (i * 3) % 8, (i * 5) % 8                   # each plate screened at its own offset, like separate passes
+        t = th[oy:oy + rows, ox:ox + cols]
+        idx |= ((hit & (amt > t)).astype(int) << i)
+    colours = [_blend(bg, inks, c, mode) for c in range(1 << n)]
+    dots = rng.random() < 0.3
+    doc = Doc(W, H, bg)
+    doc.layer("Pixels")
+    if dots:
+        for y in range(rows):
+            for x in range(cols):
+                if idx[y, x]:
+                    doc.add("Pixels", Shape(circle((x + 0.5) * px, (y + 0.5) * px, px * 0.5), fill=colours[idx[y, x]]))
+    else:
+        _emit(doc, "Pixels", idx, px, colours, skip=0)
+    names = SHAPE_NAMES
+    kinds = list(dict.fromkeys(o[0] for o in objs))
+    if len(kinds) == 1:
+        what = f"{'Two' if n == 2 else 'Three' if n == 3 else 'Four'} Overlapping 3D " + names[kinds[0]] + ("es" if names[kinds[0]].endswith(("s", "x")) else "s")
+    else:
+        what = "Overlapping 3D " + ", ".join(names[k] for k in kinds[:-1]) + " and " + names[kinds[-1]]
+    look = "Halftone Dot" if dots else "Pixel"
+    title = (f"{what} Overprinted in {name} {'Light' if mode == 'screen' else 'Inks'}, {look} Dither with Mixed Colors Where Shapes Overlap, "
+             f"Retro Abstract Art Background")
+    return doc, _info("dither_overprint", "Overprinted Dithered 3D Shapes", title,
+                      [f"{name} Overprint 3D Shapes", "Overlapping Dithered Shapes", "Dither Overprint Art"],
+                      f"A few big lit 3D shapes, each dithered in one {name} {'light' if mode == 'screen' else 'ink'}, mixing where they overlap.",
+                      ["dither", "dithered", "overprint", "overlap", "pixel art", "retro", "3d", "abstract", "lo-fi", "bayer", "geometric",
+                       "print", "colorful", "art"] + (["cmyk", "process color"] if key == "cmyk" else ["risograph", "riso", "print"] if mode == "multiply"
+                                                     else ["rgb", "additive", "light", "neon"]) + (["halftone", "dots"] if dots else []),
+                      inks[:3], bg, element=False, extra={"themed": True, "noun": ""})
+
+
 # ---------------------------------------------------------------- wireframes
 NEON = [("#05030D", ["#FF2BD6", "#2BF3FF"]), ("#020807", ["#39FF88"]), ("#0B0618", ["#FFB000", "#FF4D6D"]), ("#00040F", ["#4DA3FF", "#B388FF"]),
         ("#F3F0E8", ["#1B1B1F"])]
@@ -599,6 +693,6 @@ def retro_primitives(rng, W, H, pal=None):
                        "composition", "vector"], cols[:3], bg, element=False)
 
 
-STYLES = {"dither_objects": "Dithered 3D objects", "wireframe_3d": "Retro wireframe 3D",
+STYLES = {"dither_objects": "Dithered 3D objects", "dither_overprint": "Dithered overprint (CMYK / RGB)", "wireframe_3d": "Retro wireframe 3D",
           "retro_primitives": "90s 3D primitives (stepped shading)"}
 GENERATORS = {k: globals()[k] for k in STYLES}
