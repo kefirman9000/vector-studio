@@ -772,3 +772,6 @@ GENERATORS.update(_isoprint.GENERATORS)
 from . import colorabstract as _colorabstract  # noqa: E402
 STYLES.update(_colorabstract.STYLES)
 GENERATORS.update(_colorabstract.GENERATORS)
+from . import canvasop as _canvasop  # noqa: E402
+STYLES.update(_canvasop.STYLES)
+GENERATORS.update(_canvasop.GENERATORS)
