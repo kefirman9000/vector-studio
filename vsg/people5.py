@@ -11,11 +11,14 @@ from .core import Doc, Shape, Path, polygon, smooth_open, smooth_closed, circle,
 
 STYLES = {
     "riso_people": "Risograph printed people portraits",
+    "halftone_people": "CMYK halftone print people portraits",
 }
 
 SUBJECTS = {
     "ink_people": ("Hand Drawn Ink People Portraits With Colorful Offset Fills",
                    ["hand drawn people", "ink sketch", "doodle portraits", "avatars", "diverse people", "line art", "sketchy"]),
+    "halftone_people": ("CMYK Halftone Print People Portraits Retro Comic Style",
+                        ["halftone", "cmyk", "pop art", "comic", "retro print", "portraits", "diverse people"]),
     "riso_people": ("Risograph Print People Portraits In Overlapping Inks",
                     ["risograph", "riso print", "overprint", "portraits", "diverse people", "grainy", "retro print"]),
 }
@@ -371,7 +374,7 @@ def _poly(pts):
     return [p]
 
 
-def _riso_bust(rng, g, plates, dark, light, mid, dx, dy, avoid=None):
+def _riso_bust(rng, g, plates, dark, light, mid, dx, dy, avoid=None, feat=None):
     """Add one portrait's parts to the ink plates (lists of clipper polygons), each plate shifted by its own offset."""
     import pyclipper as pc
     r = g["r"]
@@ -411,26 +414,28 @@ def _riso_bust(rng, g, plates, dark, light, mid, dx, dy, avoid=None):
         if g.get("moustache"):
             put(g["moustache"], hair)
     lw = r * 0.08
+    fd = dark if feat is None else feat
+    fm = mid if feat is None else feat
     if g["eye_kind"] == "dot":
         for (x, y) in g["eyes"]:
-            put(_ell(x, y, r * 0.085, r * 0.095, n=16), dark)
+            put(_ell(x, y, r * 0.085, r * 0.095, n=16), fd)
     else:
         for a_ in g["eye_arcs"][g["eye_kind"]]:
-            line(a_, dark, lw)
+            line(a_, fd, lw)
     for b in g["brows"]:
-        line(b, dark, lw * 0.85)
+        line(b, fd, lw * 0.85)
     if g["nose_kind"] == "dot":
         for s_ in (-1, 1):
-            put(_ell(g["cx"] + s_ * r * 0.05, g["eyes"][0][1] + r * 0.3, r * 0.025, r * 0.025, n=10), mid)
+            put(_ell(g["cx"] + s_ * r * 0.05, g["eyes"][0][1] + r * 0.3, r * 0.025, r * 0.025, n=10), fm)
     else:
-        line(g["nose"], mid, lw * 0.8)
+        line(g["nose"], fm, lw * 0.8)
     if g["mouth_kind"] in ("open", "grin"):
-        put(g["mouth"], mid)
+        put(g["mouth"], fm)
     else:
-        line(g["mouth"], mid, lw)
+        line(g["mouth"], fm, lw)
     if g["glasses"]:
         for ring in g["glass_rings"]:
-            line(ring, dark, lw * 0.8)
+            line(ring, fd, lw * 0.8)
     # cheeks: a little round blush in the mid ink
     if rng.random() < 0.6:
         for s in (-1, 1):
@@ -458,19 +463,20 @@ def _shift(polys, dx, dy):
     return [[(x + int(dx * SC), y + int(dy * SC)) for x, y in p] for p in polys]
 
 
-def riso_people(rng, W, H, pal):
+def riso_people(rng, W, H, pal, halftone=False):
     from .overprint import _union, _draw_regions, SC
     from .retro3d import seal
-    inks = list(rng.choice(RISO))
+    inks = list(rng.choice(RISO)) if not halftone else ["#EC008C", "#00AEEF", "#FFE600"]
     paper = rng.choice(PAPERS)
     doc = Doc(W, H, paper)
-    plates = [[], [], []]
+    plates = [[], [], []] + ([[]] if halftone else [])
+    feat = 3 if halftone else None
     dark, mid, light = 1, 0, 2                          # ink order: (mid, dark, light) in each set
-    if luminance(inks[0]) < luminance(inks[1]):
+    if luminance(inks[0]) < luminance(inks[1]) and not halftone:   # halftone: magenta stays the mid ink (pink cheeks)
         dark, mid = 0, 1
     m = min(W, H)
-    dx = [rng.uniform(-1, 1) * m * 0.006 for _ in range(3)]   # each plate a touch off register
-    dy = [rng.uniform(-1, 1) * m * 0.006 for _ in range(3)]
+    dx = [rng.uniform(-1, 1) * m * 0.006 for _ in range(4)]   # each plate a touch off register
+    dy = [rng.uniform(-1, 1) * m * 0.006 for _ in range(4)]
     layout = rng.choice(["row", "single", "sheet", "sheet"])
     if layout == "single":
         r = H * 0.2
@@ -478,7 +484,7 @@ def riso_people(rng, W, H, pal):
         sun = rng.choice([mid, dark])
         g = _bust(rng, cx, H * 0.36, r)
         g["body"] = [(x, H * 1.05 if y > g["ys"] + r else y) for x, y in g["body"]]
-        sil = _riso_bust(rng, g, plates, dark, light, mid, dx, dy, avoid=sun)
+        sil = _riso_bust(rng, g, plates, dark, light, mid, dx, dy, avoid=sun, feat=feat)
         plates[sun].extend(_shift(_knock(_poly(_ell(cx + r * 0.6, H * 0.42, r * 2.1, r * 2.1)), sil), dx[sun], dy[sun]))
     elif layout == "row":
         n = rng.randint(3, 4)
@@ -489,7 +495,7 @@ def riso_people(rng, W, H, pal):
             hy = H - r * 2.75
             g = _bust(rng, cx, hy, r)
             g["body"] = [(x, H * 1.05 if y > g["ys"] + r else y) for x, y in g["body"]]
-            sil = _riso_bust(rng, g, plates, dark, light, mid, dx, dy, avoid=disc)
+            sil = _riso_bust(rng, g, plates, dark, light, mid, dx, dy, avoid=disc, feat=feat)
             if disc is not None:
                 plates[disc].extend(_shift(_knock(_poly(_ell(cx, hy, r * 1.7, r * 1.7)), sil), dx[disc], dy[disc]))
     elif layout == "sheet":
@@ -502,12 +508,12 @@ def riso_people(rng, W, H, pal):
                 cx, cy = cw * (i + 0.5), ch * (j + 0.5)
                 rad = min(cw, ch) * 0.42
                 disc = _poly(_ell(cx, cy, rad, rad, n=48))
-                sub = [[], [], []]
+                sub = [[] for _ in plates]
                 bgk = rng.choice([mid, dark])
                 g = _bust(rng, cx, cy - r * 0.7, r)
-                sil = _riso_bust(rng, g, sub, dark, light, mid, [0, 0, 0], [0, 0, 0], avoid=bgk)
+                sil = _riso_bust(rng, g, sub, dark, light, mid, [0] * 4, [0] * 4, avoid=bgk, feat=feat)
                 sub[bgk].extend(_knock(disc, sil))
-                for k in range(3):                       # each portrait cut to its disc
+                for k in range(len(plates)):             # each portrait cut to its disc
                     if sub[k]:
                         c = pc.Pyclipper()
                         c.AddPaths(_union(sub[k]), pc.PT_SUBJECT, True)
@@ -526,6 +532,16 @@ def riso_people(rng, W, H, pal):
                 g["body"] = [(x, H * 1.2 if y > g["ys"] + r else y) for x, y in g["body"]]
                 _riso_bust(rng, g, plates, dark, light, mid, dx, dy)
     plates = [_union(p) for p in plates]
+    if halftone:
+        key = plates.pop()
+        plates = [_halftone_plate(rng, W, H, P, ang) for P, ang in zip(plates, (75, 15, 0))]
+        _draw_regions(doc, W, H, plates, inks, paper, "multiply")
+        doc.layer("Key")
+        if key:
+            from .overprint import _to_path
+            doc.add("Key", Shape(evenodd=False, path=_to_path(key), fill="#231F20"))
+        seal(doc, W, H)
+        return doc, _info("halftone_people", inks, paper, layout)
     _draw_regions(doc, W, H, plates, inks, paper, "multiply")
     # paper grain: tiny specks of paper over the ink
     doc.layer("Grain")
@@ -536,4 +552,47 @@ def riso_people(rng, W, H, pal):
     return doc, _info("riso_people", inks, paper, layout)
 
 
-GENERATORS = {"riso_people": riso_people}
+def _halftone_plate(rng, W, H, polys, ang_deg):
+    """A solid plate turned into round halftone dots on a screen at the given angle. The dots grow towards one side
+    of the page, so each colour shades from light to full, like an old print."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+    import pyclipper as pc
+    from .overprint import SC, _union
+    if not polys:
+        return []
+    sp = min(W, H) / 105
+    sc = 4.0 / sp                                       # mask resolution: four pixels per screen step
+    mw, mh = int(W * sc) + 2, int(H * sc) + 2
+    img = Image.new("1", (mw, mh), 0)
+    dr = ImageDraw.Draw(img)
+    for p in sorted(polys, key=lambda q: -abs(pc.Area(q))):
+        dr.polygon([(x / SC * sc, y / SC * sc) for x, y in p], fill=1 if pc.Orientation(p) else 0)
+    mask = np.array(img, bool)
+    a = math.radians(ang_deg)
+    ca, sa = math.cos(a), math.sin(a)
+    g = rng.uniform(0, 2 * math.pi)
+    gx, gy = math.cos(g), math.sin(g)
+    n = int(math.hypot(W, H) / sp / 2) + 3
+    dots = []
+    for i in range(-n, n + 1):
+        for j in range(-n, n + 1):
+            x = W / 2 + (i * ca - j * sa) * sp
+            y = H / 2 + (i * sa + j * ca) * sp
+            if not (-sp < x < W + sp and -sp < y < H + sp):
+                continue
+            px, py = int(x * sc), int(y * sc)
+            if not (0 <= px < mw and 0 <= py < mh) or not mask[py, px]:
+                continue
+            t = ((x - W / 2) * gx + (y - H / 2) * gy) / math.hypot(W, H) + 0.5
+            dens = 0.22 + 0.78 * min(1.0, max(0.0, t)) ** 0.8
+            rad = sp * 0.5 * math.sqrt(dens) * 1.18
+            dots.append([(int((x + rad * math.cos(2 * math.pi * k / 14)) * SC), int((y + rad * math.sin(2 * math.pi * k / 14)) * SC)) for k in range(14)])
+    return _union(dots)
+
+
+def halftone_people(rng, W, H, pal):
+    return riso_people(rng, W, H, pal, halftone=True)
+
+
+GENERATORS = {"riso_people": riso_people, "halftone_people": halftone_people}
