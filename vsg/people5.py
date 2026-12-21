@@ -567,7 +567,7 @@ def _abstract_bust(rng, cx, hy, r, plates, dark, mid, light, feat):
     """One portrait reduced to a few big flat shapes, each printed slightly out of place, so it reads as a collage:
     a two-tone split face, a hair shape, an echo of the head in another ink, and a handful of bold features."""
     fd = dark if feat is None else feat
-    j = lambda: (rng.uniform(-0.12, 0.12) * r, rng.uniform(-0.1, 0.1) * r)    # every shape its own slip
+    j = lambda: (rng.uniform(-0.2, 0.2) * r, rng.uniform(-0.16, 0.16) * r)    # every shape its own slip
 
     def put(pts, i, slip=True):
         ox, oy = j() if slip else (0, 0)
@@ -626,46 +626,30 @@ def _abstract_bust(rng, cx, hy, r, plates, dark, mid, light, feat):
         s_ = rng.choice((-1, 1))
         put([(cx - s_ * rx * 1.1, hy + r * 0.3)] + _ell(cx, hy - r * 0.1, rx * 1.12, r * 1.02, math.pi * (1.0 if s_ > 0 else 0.5), math.pi * (1.5 if s_ > 0 else 1.0) + math.pi * 0.5, 20)
             + [(cx + s_ * rx * 0.2, hy - r * 0.3)], hair_ink)
-    if rng.random() < 0.6:                             # an echo of the head outline, off to one side
-        ox, oy = rng.choice((-1, 1)) * r * rng.uniform(0.2, 0.4), -r * rng.uniform(0.05, 0.3)
-        line([(x + ox, y + oy) for x, y in _ell(cx, hy, rx, r, n=48)], rng.choice([dark, mid]), r * 0.07)
-    # features: bold and few
-    fs = rng.choice(["dots", "almond", "closed", "bars", "one"])
-    ey = hy + r * 0.05
+    if rng.random() < 0.45:                            # an echo of the head in another ink, off to one side
+        ox, oy = rng.choice((-1, 1)) * r * rng.uniform(0.25, 0.5), -r * rng.uniform(0.05, 0.3)
+        plates[rng.choice([dark, mid])].extend(_poly([(x + ox, y + oy) for x, y in _ell(cx, hy, rx * 0.9, r * 0.9, n=48)]))
+    # no drawn features: at most one simple shape in a colour, or nothing at all
+    fk = rng.choice(["none", "none", "dot", "dots", "moon", "oval", "bar", "cheek"])
+    ink = rng.choice([dark, mid])
+    ey = hy + r * rng.uniform(-0.05, 0.15)
     sp = rx * 0.42
-    lw = r * 0.09
-    if fs == "dots":
-        for s_ in (-1, 1):
-            put(_ell(cx + s_ * sp, ey, r * 0.12, r * 0.12, n=18), fd, slip=False)
-    elif fs == "almond":
-        for s_ in (-1, 1):
-            x = cx + s_ * sp
-            line(_ell(x, ey, r * 0.2, r * 0.09, n=24), fd, lw * 0.7)
-            put(_ell(x, ey, r * 0.07, r * 0.07, n=14), fd, slip=False)
-    elif fs == "closed":
-        for s_ in (-1, 1):
-            x = cx + s_ * sp
-            line([(x - r * 0.15 + r * 0.3 * i / 8, ey + r * 0.08 * math.sin(math.pi * i / 8)) for i in range(9)], fd, lw)
-    elif fs == "bars":
-        for s_ in (-1, 1):
-            line([(cx + s_ * sp - r * 0.14, ey), (cx + s_ * sp + r * 0.14, ey)], fd, lw * 1.2)
-    else:                                              # one big eye: the other side left to the split
+    if fk == "dot":
         x = cx + rng.choice((-1, 1)) * sp
-        line(_ell(x, ey, r * 0.24, r * 0.12, n=24), fd, lw * 0.7)
-        put(_ell(x, ey, r * 0.1, r * 0.1, n=16), fd, slip=False)
-    if rng.random() < 0.7:                             # a long nose line from the brow
-        nd = rng.choice((-1, 1))
-        line([(cx + nd * sp * 0.6, ey - r * 0.22), (cx + nd * r * 0.02, ey + r * 0.35), (cx - nd * r * 0.12, ey + r * 0.38)], fd, lw * 0.8)
-    mk = rng.choice(["line", "dot", "lips", "smile"])
-    my = hy + r * 0.62
-    if mk == "line":
-        line([(cx - r * 0.18, my), (cx + r * 0.18, my)], fd, lw)
-    elif mk == "dot":
-        put(_ell(cx, my, r * 0.09, r * 0.07, n=14), mid if feat is None else feat, slip=False)
-    elif mk == "lips":
-        put(_ell(cx, my, r * 0.2, r * 0.08, n=20), mid, slip=False)
-    else:
-        line([(cx - r * 0.16 + r * 0.32 * i / 8, my + r * 0.08 * math.sin(math.pi * i / 8)) for i in range(9)], fd, lw)
+        put(_ell(x, ey, r * 0.17, r * 0.17, n=24), ink)
+    elif fk == "dots":
+        for s_ in (-1, 1):
+            put(_ell(cx + s_ * sp, ey, r * 0.11, r * 0.11, n=20), ink)
+    elif fk == "moon":
+        a0 = rng.choice([0.0, math.pi])
+        put(_ell(cx + rng.choice((-1, 1)) * sp * 0.8, ey, r * 0.3, r * 0.3, a0, a0 + math.pi, 20), ink)
+    elif fk == "oval":
+        put(_ell(cx + rng.uniform(-0.15, 0.15) * r, hy + r * 0.58, r * 0.26, r * 0.11, n=24), ink)
+    elif fk == "bar":
+        x = cx + rng.uniform(-0.2, 0.2) * r
+        put([(x - r * 0.06, hy - r * 0.45), (x + r * 0.06, hy - r * 0.45), (x + r * 0.06, hy + r * 0.4), (x - r * 0.06, hy + r * 0.4)], ink)
+    elif fk == "cheek":
+        put(_ell(cx + rng.choice((-1, 1)) * rx * 0.5, hy + r * 0.35, r * 0.22, r * 0.22, n=24), mid)
     return sil
 
 
@@ -735,7 +719,36 @@ def _abstract_page(rng, W, H, plates, dark, mid, light, feat, layout):
                     c.AddPaths(box, pc.PT_CLIP, True)
                     plates[k].extend(c.Execute(pc.CT_INTERSECTION, pc.PFT_NONZERO, pc.PFT_NONZERO))
         else:
-            _abstract_bust(rng, cx, hy, r, plates, dark, mid, light, feat)
+            sub = [[] for _ in plates]
+            _abstract_bust(rng, cx, hy, r, sub, dark, mid, light, feat)
+            if rng.random() < 0.5:                       # sliced into strips, each nudged along
+                import pyclipper as pc
+                from .overprint import _union, SC
+                n = rng.choice([2, 3, 4])
+                vert = rng.random() < 0.6
+                x0, x1, y0, y1 = cx - r * 3, cx + r * 3, hy - r * 2.5, H * 1.2
+                for i in range(n):
+                    if vert:
+                        a_, b_ = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
+                        box = _poly([(a_, -H), (b_, -H), (b_, H * 2), (a_, H * 2)])
+                        if i == 0:
+                            box = _poly([(-W, -H), (b_, -H), (b_, H * 2), (-W, H * 2)])
+                        if i == n - 1:
+                            box = _poly([(a_, -H), (W * 2, -H), (W * 2, H * 2), (a_, H * 2)])
+                        sx, sy = 0, rng.uniform(-0.25, 0.25) * r
+                    else:
+                        a_, b_ = y0 + (r * 4) * i / n, y0 + (r * 4) * (i + 1) / n
+                        box = _poly([(-W, a_ if i else -H), (W * 2, a_ if i else -H), (W * 2, b_ if i < n - 1 else H * 2), (-W, b_ if i < n - 1 else H * 2)])
+                        sx, sy = rng.uniform(-0.3, 0.3) * r, 0
+                    for k in range(len(plates)):
+                        if sub[k]:
+                            c = pc.Pyclipper()
+                            c.AddPaths(_union(sub[k]), pc.PT_SUBJECT, True)
+                            c.AddPaths(box, pc.PT_CLIP, True)
+                            plates[k].extend(_shift(c.Execute(pc.CT_INTERSECTION, pc.PFT_NONZERO, pc.PFT_NONZERO), sx, sy))
+            else:
+                for k in range(len(plates)):
+                    plates[k].extend(sub[k])
 
 
 def _halftone_plate(rng, W, H, polys, ang_deg):
