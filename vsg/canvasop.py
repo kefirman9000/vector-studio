@@ -124,13 +124,14 @@ def zigzag_lines(rng, W, H, pal=None):
                        "geometric", "abstract", "background", "pattern", "modern"], [fg, bg], bg, element=False, extra={"themed": True, "noun": ""})
 
 
-def _paint_areas(rng, doc, areas, spec, m, kinds=None):
+def _paint_areas(rng, doc, areas, spec, m, kinds=None, line_cols=None):
     import pyclipper as pc
     kinds = kinds or ["stripes", "stripes", "zigzag", "grid", "stairs", "stairs", "fine", "solid"]
     pitch = m / rng.choice([50, 70])
     for a in areas:
         clip = _polys([a])
         kind = rng.choice(kinds)
+        lc = rng.choice(line_cols) if line_cols else PAPER          # line colour for this area
         xs, ys = [p[0] for p in a], [p[1] for p in a]
         x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
         if kind in ("stripes", "fine"):
@@ -144,10 +145,10 @@ def _paint_areas(rng, doc, areas, spec, m, kinds=None):
                 rings.append([(mx + u * c - v * s, my + u * s + v * c) for u, v in ((-D, t), (D, t), (D, t + p_ * 0.5), (-D, t + p_ * 0.5))])
                 t += p_
             doc.add("Areas", Shape(evenodd=True, path=_to_path(clip), fill=INK))
-            _put(doc, "Areas", rings, clip, PAPER)
+            _put(doc, "Areas", rings, clip, lc)
         elif kind == "zigzag":
             doc.add("Areas", Shape(evenodd=True, path=_to_path(clip), fill=INK))
-            _put(doc, "Areas", _zigzag(x0, y0, x1, y1, pitch, pitch * 2.5, m / 6, pitch * 0.45), clip, PAPER)
+            _put(doc, "Areas", _zigzag(x0, y0, x1, y1, pitch, pitch * 2.5, m / 6, pitch * 0.45), clip, lc)
         elif kind == "grid":
             doc.add("Areas", Shape(evenodd=True, path=_to_path(clip), fill=INK))
             g, lw, rings = m / rng.choice([14, 20]), m * 0.003, []
@@ -159,13 +160,13 @@ def _paint_areas(rng, doc, areas, spec, m, kinds=None):
             while y < y1:
                 rings.append([(x0, y), (x1, y), (x1, y + lw), (x0, y + lw)])
                 y += g
-            _put(doc, "Areas", rings, clip, PAPER)
+            _put(doc, "Areas", rings, clip, lc)
         elif kind == "stairs":
             doc.add("Areas", Shape(evenodd=True, path=_to_path(clip), fill=INK))
             for col, sq in _stairs(rng, x0, y0, x1, y1, spec, m / rng.choice([24, 32])).items():
                 _put(doc, "Areas", sq, clip, col)
         else:
-            doc.add("Areas", Shape(evenodd=True, path=_to_path(clip), fill=rng.choice([INK, PAPER])))
+            doc.add("Areas", Shape(evenodd=True, path=_to_path(clip), fill=rng.choice([INK, lc])))
     _ = pc
 
 
@@ -267,8 +268,13 @@ def layered_canvas(rng, W, H, pal=None):
     for ln in ("Areas", "Band", "Block"):
         doc.layer(ln)
     m = min(W, H)
+    colourful = rng.random() < 0.65
+    line_cols = None
+    if colourful:                                            # the op art areas drawn in vivid colours from a second set
+        other = SPECTRA[rng.choice([k for k in ("spectrum", "fire", "holo", "rainbow", "candy", "ice") if k != name])]
+        line_cols = _ramp(other, 9)[2:-1]
     _paint_areas(rng, doc, _split(rng, W, H, rng.choice([3, 4])), spec, m,
-                 kinds=["stripes", "stripes", "zigzag", "grid", "fine", "fine", "solid"])
+                 kinds=["stripes", "stripes", "zigzag", "grid", "fine", "fine", "solid"], line_cols=line_cols)
     page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
     # the hero band: a wide diagonal of big pixels stepping through the spectrum, edged by thin black lines
     ang = rng.choice([-1, 1]) * rng.uniform(0.35, 0.75)
@@ -279,6 +285,13 @@ def layered_canvas(rng, W, H, pal=None):
     doc.add("Band", Shape(evenodd=True, path=_to_path(edge), fill=INK))
     core = _clip(_polys([_band(bx, by, ang, half, D)]), page, pc.CT_INTERSECTION)
     _pixel_band(doc, "Band", core, spec if rng.random() < 0.5 else spec[::-1], m / rng.choice([28, 36]), ang, W, H, bx, by, half)
+    if colourful and rng.random() < 0.5:                     # a thinner crossing band in the other colours
+        ang2, half2 = -ang * rng.uniform(0.8, 1.3), half * rng.uniform(0.45, 0.65)
+        bx2, by2 = W * rng.uniform(0.3, 0.7), H * rng.uniform(0.3, 0.6)
+        e2 = _clip(_polys([_band(bx2, by2, ang2, half2 + m * 0.01, D)]), page, pc.CT_INTERSECTION)
+        doc.add("Band", Shape(evenodd=True, path=_to_path(e2), fill=INK))
+        c2 = _clip(_polys([_band(bx2, by2, ang2, half2, D)]), page, pc.CT_INTERSECTION)
+        _pixel_band(doc, "Band", c2, other, m / rng.choice([36, 44]), ang2, W, H, bx2, by2, half2)
     # an isometric block standing on the band
     c30 = math.cos(math.pi / 6)
     s = m * rng.uniform(0.17, 0.24)
@@ -297,7 +310,8 @@ def layered_canvas(rng, W, H, pal=None):
         doc.add("Block", Shape(evenodd=True, path=_to_path(F), fill=INK if kind != "greys" else PAPER))
         xs, ys = [q[0] for q in face], [q[1] for q in face]
         if kind == "stripes":
-            _stripes_in(doc, "Block", F, rng.choice([0.0, math.pi / 2, math.pi / 6, -math.pi / 6]), m / 60, PAPER, W, H)
+            _stripes_in(doc, "Block", F, rng.choice([0.0, math.pi / 2, math.pi / 6, -math.pi / 6]), m / 60,
+                        rng.choice(line_cols) if line_cols else PAPER, W, H)
         elif kind == "pixels":
             fcx, fcy = sum(xs) / 4, sum(ys) / 4
             _pixel_band(doc, "Block", F, spec, m / 40, rng.choice([0.0, math.pi / 2]), W, H, fcx, fcy, max(max(xs) - min(xs), max(ys) - min(ys)) / 2)
@@ -334,7 +348,19 @@ def zigzag_river(rng, W, H, pal=None):
         doc.layer(ln)
     m = min(W, H)
     pitch = m / rng.choice([36, 46])
-    _put(doc, "Field", _zigzag(-W * 0.1, -H * 0.1, W * 1.1, H * 1.1, pitch, pitch * 1.8, m / rng.choice([5, 7]), pitch * 0.5), None, fg)
+    colourful = rng.random() < 0.65
+    zz = _zigzag(-W * 0.1, -H * 0.1, W * 1.1, H * 1.1, pitch, pitch * 1.8, m / rng.choice([5, 7]), pitch * 0.5)
+    if colourful:                                            # field lines in bands of colour down the page, on black
+        bg, fg = INK, PAPER
+        doc.background = INK
+        other = SPECTRA[rng.choice([k for k in ("spectrum", "fire", "holo", "rainbow", "candy", "ice") if k != name])]
+        fcols = _ramp(other, 12)[2:-1]
+        nb = len(fcols)
+        for k, col in enumerate(fcols):
+            y0b, y1b = H * k / nb - 1, H * (k + 1) / nb + 1
+            _put(doc, "Field", zz, _polys([[(-10, y0b), (W + 10, y0b), (W + 10, y1b), (-10, y1b)]]), col)
+    else:
+        _put(doc, "Field", zz, None, fg)
     vertical = rng.random() < 0.5
     L, T = (H, W) if vertical else (W, H)
     half = T * rng.uniform(0.12, 0.18)
