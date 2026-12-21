@@ -70,14 +70,17 @@ def iso_cmyk(rng, W, H, pal=None):
                      [rng.uniform(.1, .35), rng.uniform(.6, .95), rng.uniform(0, .3), rng.uniform(.1, .35)]])
     perm = rng.sample(range(3), 3)                           # which ink plays which role
     base[:, :3] = base[:, perm]
-    if rng.random() < 0.35:                                  # a faint halftone wash on the paper
+    for f in (1, 2, 3):                                      # every face keeps one strong ink, so the shape always reads
+        k = int(np.argmax(base[f, :3]))
+        base[f, k] = max(base[f, k], 0.8)
+    noise = rng.random() < 0.4
+    if rng.random() < 0.35 and not noise:                    # a faint halftone wash on the paper (ordered dither only)
         base[0, rng.randrange(3)] = rng.uniform(0.06, 0.14)
     yy, xx = np.mgrid[0:rows_n, 0:cols_n]
     g_ang = rng.uniform(0, 2 * math.pi)
     grad = ((xx / cols_n - 0.5) * math.cos(g_ang) + (yy / rows_n - 0.5) * math.sin(g_ang)) * 1.4 + 0.5
     grad = np.clip(grad, 0, 1)
-    lo = rng.uniform(0.15, 0.45)
-    noise = rng.random() < 0.4
+    lo = rng.uniform(0.55, 0.75) if noise else rng.uniform(0.3, 0.5)
     nrs = np.random.default_rng(rng.randrange(1 << 30))
     idx = np.zeros((rows_n, cols_n), int)
     shift = rng.choice([0, 1, 2, 2, 3])
