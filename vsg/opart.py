@@ -169,11 +169,20 @@ def op_iso_room(rng, W, H, pal=None):
     return _iso(rng, W, H, mode="room", style="op_iso_room")
 
 
+def op_iso_stripes(rng, W, H, pal=None):
+    """Isometric blocks with every face striped, the stripes turning from face to face, like a black and white mural."""
+    doc, info = _iso(rng, W, H, mode=rng.choice(["stack", "beams", "frames", "stairs", "cross"]), style="op_iso_stripes",
+                     pool=["stripes", "stripes", "stripes", "fine", "chevrons"])
+    info["title_parts"] = ["Isometric Striped Blocks, 3D Geometric Structure with Bold Stripes Turning from Face to Face, "
+                           "Op Art Mural Style Abstract Graphic"] + list(info["title_parts"][1:])
+    return doc, info
+
+
 def op_iso_field(rng, W, H, pal=None):
     return _iso(rng, W, H, mode="field", style="op_iso_field")
 
 
-def _iso(rng, W, H, mode=None, style="op_iso"):
+def _iso(rng, W, H, mode=None, style="op_iso", pool=None):
     import pyclipper as pc
     spec_name, spec, ink = _scheme(rng)
     mode, boxes = _boxes(rng, mode)
@@ -200,12 +209,12 @@ def _iso(rng, W, H, mode=None, style="op_iso"):
         a, b = iso(x, y, z)
         return (ox + a * fit, oy + b * fit)
     # what each box face is painted with: (kind, along_u); a beam's long faces often share one spectrum running along it
-    pool = PATTERNS + ["spectrum", "spectrum", "greys", "solid", "glow"]
+    pool = pool or PATTERNS + ["spectrum", "spectrum", "greys", "solid", "glow"]
     face_kind = {}
     for bi, (x0, y0, z0, sx, sy, sz) in enumerate(boxes):
         long_ax = max((sx, "x"), (sy, "y"), (sz, "z"))[1]
         run = rng.random() < 0.45
-        shared = rng.choice(["spectrum", "greys"])
+        shared = rng.choice(["spectrum", "greys"]) if "spectrum" in pool else rng.choice(pool)
         for f in "xyz":
             kind = shared if run and f != long_ax else rng.choice(pool)
             face_kind[(bi, f)] = kind
@@ -344,5 +353,5 @@ def op_mosaic(rng, W, H, pal=None):
 
 
 STYLES = {"op_iso": "Isometric op art structures", "op_iso_room": "Isometric op art room (mosaic walls)",
-          "op_iso_field": "Isometric op art block city", "op_mosaic": "Op art panel mosaic"}
+          "op_iso_field": "Isometric op art block city", "op_iso_stripes": "Isometric striped blocks", "op_mosaic": "Op art panel mosaic"}
 GENERATORS = {k: globals()[k] for k in STYLES}

@@ -575,6 +575,136 @@ def folded_ribbons(rng, W, H, pal=None):
                        "modern", "paper", "art", "vibrant"], RAINBOW[2:5], bgs[0], element=False, extra={"themed": True, "noun": ""})
 
 
+# ---------------------------------------------------------------- looping band over line fields
+def band_loop(rng, W, H, pal=None):
+    """Quadrants of fine stripes and grids in stepped tones, with a wide band of parallel lines running in and looping round."""
+    looks = [("#3C3A36", ["#2E2C29", "#6B5A3A", "#B08A4F", "#E4C383"], ["#2A3A7A", "#5B72C8", "#B9C6F2", "#FFFFFF"]),
+             ("#0B0B12", ["#1A1A26", "#3A3A55", "#8A8AB0", "#E0E0F0"], ["#7A0A2E", "#FF2E2E", "#FF9A1A", "#FFE84A"]),
+             ("#F4F1EA", ["#E6DFD0", "#B8A98A", "#6E6250", "#2E2A24"], ["#0B5C4A", "#1FBF8F", "#C9FFE8", "#FFFFFF"]),
+             ("#101830", ["#16213F", "#2E4A8A", "#5BA0E0", "#CDEBFF"], ["#3A0A5A", "#C2185B", "#FF6F91", "#FFE3EE"])]
+    bg, field, band_cols = rng.choice(looks)
+    doc = Doc(W, H, bg)
+    doc.layer("Fields")
+    doc.layer("Band")
+    m = min(W, H)
+    qx, qy = W * rng.uniform(0.4, 0.6), H * rng.uniform(0.4, 0.6)
+    quads = [(0, 0, qx, qy), (qx, 0, W, qy), (0, qy, qx, H), (qx, qy, W, H)]
+    pitch = m / rng.choice([60, 80, 100])
+    for qi, (x0, y0, x1, y1) in enumerate(quads):
+        kind = ["v", "h", "h", "v"][qi] if rng.random() < 0.7 else rng.choice(["v", "h", "grid"])
+        ramp = _ramp(field if rng.random() < 0.5 else field[::-1], 12)
+        if kind == "grid":
+            n = int((x1 - x0) / (pitch * 2)) + 1
+            for i in range(n):
+                for j in range(int((y1 - y0) / (pitch * 2)) + 1):
+                    c = ramp[min(11, int((i / max(1, n - 1)) * 11))]
+                    xa, ya = x0 + i * pitch * 2, y0 + j * pitch * 2
+                    doc.add("Fields", Shape(polygon([(xa, ya), (min(x1, xa + pitch * 1.3), ya), (min(x1, xa + pitch * 1.3), min(y1, ya + pitch * 1.3)),
+                                                     (xa, min(y1, ya + pitch * 1.3))]), fill=c))
+            continue
+        L = (x1 - x0) if kind == "v" else (y1 - y0)
+        n = int(L / pitch)
+        for i in range(n):
+            c = ramp[min(11, int(i / max(1, n - 1) * 11))]
+            a = i * pitch
+            pts = [(x0 + a, y0), (x0 + a + pitch * 0.5, y0), (x0 + a + pitch * 0.5, y1), (x0 + a, y1)] if kind == "v" else \
+                [(x0, y0 + a), (x1, y0 + a), (x1, y0 + a + pitch * 0.5), (x0, y0 + a + pitch * 0.5)]
+            doc.add("Fields", Shape(polygon(pts), fill=c))
+    # the band: a centreline running in from one side, then a loop and a bit more
+    R = m * rng.uniform(0.2, 0.28)
+    y0 = qy + R * rng.uniform(0.6, 1.0)
+    cx = qx
+    side = rng.choice([-1, 1])
+    line = [(-10 if side < 0 else W + 10, y0), (cx, y0)]
+    turns = rng.uniform(1.05, 1.3)
+    for q in range(1, 241):
+        a = math.pi / 2 + side * -1 * 2 * math.pi * turns * q / 240
+        line.append((cx + R * math.cos(a), y0 - R + R * math.sin(a)))
+    nl = rng.choice([9, 11, 13])
+    bw = R * rng.uniform(0.55, 0.75)
+    lw = bw / nl * 0.6
+    ramp = _ramp(band_cols + band_cols[-2::-1], nl)
+    # densify the straight part so the offsets stay smooth
+    dense = []
+    for p, q in zip(line, line[1:]):
+        k = max(1, int(math.hypot(q[0] - p[0], q[1] - p[1]) / (R * 0.05)))
+        dense += [(p[0] + (q[0] - p[0]) * t / k, p[1] + (q[1] - p[1]) * t / k) for t in range(k)]
+    dense.append(line[-1])
+    norms = []
+    for i in range(len(dense)):
+        p, q = dense[max(0, i - 1)], dense[min(len(dense) - 1, i + 1)]
+        L = math.hypot(q[0] - p[0], q[1] - p[1]) or 1
+        norms.append((-(q[1] - p[1]) / L, (q[0] - p[0]) / L))
+    # draw in pieces along the path so the loop crosses over its own start
+    seg = 40
+    for a0 in range(0, len(dense) - 1, seg):
+        a1 = min(len(dense), a0 + seg + 1)
+        back = [(dense[i][0] + norms[i][0] * bw / 2, dense[i][1] + norms[i][1] * bw / 2) for i in range(a0, a1)]
+        front = [(dense[i][0] - norms[i][0] * bw / 2, dense[i][1] - norms[i][1] * bw / 2) for i in range(a0, a1)]
+        doc.add("Band", Shape(polygon(back + front[::-1]), fill=bg))
+        for j in range(nl):
+            o0 = -bw / 2 + bw * j / nl + (bw / nl - lw) / 2
+            o1 = o0 + lw
+            A = [(dense[i][0] + norms[i][0] * o0, dense[i][1] + norms[i][1] * o0) for i in range(a0, a1)]
+            B = [(dense[i][0] + norms[i][0] * o1, dense[i][1] + norms[i][1] * o1) for i in range(a0, a1)]
+            doc.add("Band", Shape(polygon(A + B[::-1]), fill=ramp[j]))
+    seal(doc, W, H)
+    title = ("Looping Line Band Op Art, Wide Band of Parallel Lines Curling into a Loop over Quadrants of Fine Stripes, "
+             "Retro Geometric Abstract Art")
+    return doc, _info("band_loop", "Looping Line Band", title, ["Looping Line Band", "Op Art Line Loop", "Striped Loop Over Stripes"],
+                      "A wide band of parallel lines looping over quadrants of fine stripes and grids.",
+                      ["op art", "lines", "stripes", "loop", "band", "curve", "retro", "70s", "geometric", "abstract", "optical",
+                       "pattern", "modern", "art"], band_cols[1:3], bg, element=False, extra={"themed": True, "noun": ""})
+
+
+# ---------------------------------------------------------------- overlapping frames
+FRAME_INKS = ["#F05A8C", "#F26A2E", "#F4E24A", "#7CC24E", "#4FB3E0", "#B794E0", "#E8433A", "#2F6FD6"]
+
+
+def frame_overlap(rng, W, H, pal=None):
+    paper = rng.choice(["#FFFFFF", "#F4F4F2"])
+    doc = Doc(W, H, paper)
+    doc.layer("Frames")
+    m = min(W, H)
+    n = rng.choice([3, 4, 5])
+    inks = rng.sample(FRAME_INKS, n)
+    cx, cy = W / 2, H / 2
+    plates = []
+    for i in range(n):
+        s = m * rng.uniform(0.5, 0.78)
+        th = s * rng.uniform(0.1, 0.2)
+        ang = math.radians(rng.uniform(-14, 14))
+        ox, oy = cx + rng.uniform(-0.06, 0.06) * m, cy + rng.uniform(-0.06, 0.06) * m
+        def sq(h):                                           # noqa: E306
+            return [(ox + h * math.cos(ang + math.pi / 4 + k * math.pi / 2) * math.sqrt(2),
+                     oy + h * math.sin(ang + math.pi / 4 + k * math.pi / 2) * math.sqrt(2)) for k in range(4)]
+        import pyclipper as pc
+        P = _clip(_poly_int(sq(s / 2)), _poly_int(sq(s / 2 - th)), pc.CT_DIFFERENCE)
+        if rng.random() < 0.3:                               # a solid panel now and then
+            P = _poly_int(sq(s / 2 * rng.uniform(0.5, 0.8)))
+        plates.append(P)
+    for msk, R in sorted(_regions(W, H, plates).items()):
+        if msk:
+            used = [inks[i] for i in range(n) if msk >> i & 1]
+            c = _blend(paper, inks, msk, "multiply")
+            if len(used) > 1:                                # deep stacks stay coloured: pulled toward the lightest ink's tone
+                avg = used[0]
+                for u in used[1:]:
+                    avg = mix(avg, u, 0.5)
+                c = mix(c, avg, 0.45 if len(used) == 2 else 0.6)
+            doc.add("Frames", Shape(evenodd=True, path=_to_path(R), fill=c))
+    seal(doc, W, H)
+    title = ("Overlapping Color Frames, Turned Square Frames and Panels in Translucent Inks Mixing Where They Cross, "
+             "Minimal Modern Geometric Art")
+    return doc, _info("frame_overlap", "Overlapping Color Frames", title, ["Overlapping Color Frames", "Translucent Square Frames",
+                                                                         "Layered Frame Art"],
+                      "Square frames turned a little, in see-through inks that mix where they overlap.",
+                      ["frames", "squares", "overlap", "translucent", "layered", "minimal", "modern", "geometric", "abstract",
+                       "colorful", "wall art", "contemporary", "transparent", "shapes"], inks[:3], paper, element=False,
+                      extra={"themed": True, "noun": ""})
+
+
 STYLES = {"grain_burst": "Grainy ray burst poster", "grain_chevrons": "Grainy chevron stripes", "gradient_mosaic": "Gradient block mosaic",
-          "nested_bands": "Nested retro colour bands", "veil_bars": "Translucent colour bars", "folded_ribbons": "Folded rainbow ribbons"}
+          "nested_bands": "Nested retro colour bands", "veil_bars": "Translucent colour bars", "folded_ribbons": "Folded rainbow ribbons",
+          "band_loop": "Looping line band", "frame_overlap": "Overlapping colour frames"}
 GENERATORS = {k: globals()[k] for k in STYLES}

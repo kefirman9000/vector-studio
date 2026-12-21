@@ -80,6 +80,8 @@ def op_bulge_grid(rng, W, H, pal=None):
     if rng.random() < 0.5:
         a, b = b, a
     mono = rng.random() < 0.25
+    multi = not mono and rng.random() < 0.45                 # every cell its own bright colour, dark dots
+    VIVID = ["#E8312F", "#F5A623", "#F7E03C", "#3FB34F", "#1E8F5C", "#2D6BE0", "#6A3FC9", "#F27BB0", "#8FD3F4", "#C9F27B"]
     cols_n = rng.choice([12, 14, 16, 20])
     cs = W / cols_n
     rows_n = int(math.ceil(H / cs))
@@ -108,22 +110,22 @@ def op_bulge_grid(rng, W, H, pal=None):
             x0, y0 = i * cs, j * cs
             t = closeness(x0 + cs / 2, y0 + cs / 2)
             k = min(8, int(t * 9))
-            m = 4
+            m = 12
             edge = [(x0 + cs * q / m, y0) for q in range(m)] + [(x0 + cs, y0 + cs * q / m) for q in range(m)] + \
                    [(x0 + cs - cs * q / m, y0 + cs) for q in range(m)] + [(x0, y0 + cs - cs * q / m) for q in range(m)]
-            cell_col = (INK if (i + j) % 2 else PAPER) if mono else ramp_cell[k]
-            in_col = (PAPER if (i + j) % 2 else INK) if mono else ramp_in[k]
+            cell_col = (INK if (i + j) % 2 else PAPER) if mono else rng.choice(VIVID) if multi else ramp_cell[k]
+            in_col = (PAPER if (i + j) % 2 else INK) if mono else "#141414" if multi else ramp_in[k]
             doc.add("Grid", Shape(polygon([warp(x, y) for x, y in edge]), fill=cell_col))
             s = cs * (0.32 + 0.12 * t if not mono else 0.36)
             ccx, ccy = x0 + cs / 2, y0 + cs / 2
             if inner == "circle":
-                pts = [(ccx + s * math.cos(q * math.pi / 12), ccy + s * math.sin(q * math.pi / 12)) for q in range(24)]
+                pts = [(ccx + s * math.cos(q * math.pi / 24), ccy + s * math.sin(q * math.pi / 24)) for q in range(48)]
             elif inner == "diamond":
                 pts = [(ccx, ccy - s * 1.2), (ccx + s * 1.2, ccy), (ccx, ccy + s * 1.2), (ccx - s * 1.2, ccy)]
-                pts = [(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f) for p, q in zip(pts, pts[1:] + pts[:1]) for f in (0, 0.5)]
+                pts = [(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f) for p, q in zip(pts, pts[1:] + pts[:1]) for f in (0, 0.25, 0.5, 0.75)]
             else:
                 pts = [(ccx - s, ccy - s), (ccx + s, ccy - s), (ccx + s, ccy + s), (ccx - s, ccy + s)]
-                pts = [(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f) for p, q in zip(pts, pts[1:] + pts[:1]) for f in (0, 0.5)]
+                pts = [(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f) for p, q in zip(pts, pts[1:] + pts[:1]) for f in (0, 0.25, 0.5, 0.75)]
             doc.add("Grid", Shape(polygon([warp(x, y) for x, y in pts]), fill=in_col))
     seal(doc, W, H)
     title = (f"Bulging Op Art Grid, Squares with {inner.title()}s Swelling into a 3D {'Dent' if pinch else 'Sphere'}, "
