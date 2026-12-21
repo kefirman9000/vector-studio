@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.180.0": [("Character styles", k) for k in ("pixel_people", "chibi_people")],
     "1.179.0": [("Character styles", k) for k in ("walking_crowd", "concert_crowd", "crowd_busts", "people_frames")],
     "1.177.0": [("Retro 3D & dither", k) for k in ("metal_conic", "pixel_flames", "line_strata", "tri_grid")],
     "1.176.0": [("Retro 3D & dither", k) for k in ("layered_canvas", "zigzag_river")],

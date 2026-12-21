@@ -686,3 +686,6 @@ GENERATORS = {"vivid_set": vivid_set, "trio": trio, "ink_bust": ink_bust, "big_p
 from . import people3 as _p3     # more people formats
 STYLES.update(_p3.STYLES)
 GENERATORS.update(_p3.GENERATORS)
+from . import people4 as _p4     # people in their own drawing styles
+STYLES.update(_p4.STYLES)
+GENERATORS.update(_p4.GENERATORS)

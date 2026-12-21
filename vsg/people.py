@@ -1167,7 +1167,9 @@ def head_rings(hs, beard=False, faceless=True):
             hair_r = _clip(hair_r, beard_r, "or")
             beard_r = []
     ear = _cr([(-0.42, -0.12), (-0.56, -0.14), (-0.63, 0.02), (-0.58, 0.2), (-0.46, 0.24), (-0.38, 0.14), (-0.36, 0.0)])
-    show_ear = False                               # faceless heads read cleaner without ears (as in the references)
+    # a faceless head shows its ear (unless long hair covers it): without it the head can read as the back of
+    # someone's head while the shirt's neckline still faces us
+    show_ear = faceless and bool(spec) and spec.get("ear", False)
     return face, hair_r, beard_r, ear, show_ear
 
 
