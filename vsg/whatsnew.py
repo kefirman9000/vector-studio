@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.172.0": [("Retro 3D & dither", "cmyk_forms")],
     "1.171.0": [("Retro 3D & dither", "iso_cmyk")],
     "1.170.0": [("Retro 3D & dither", k) for k in ("twist_stripes", "melt_waves", "prism_shards")],
     "1.169.0": [("Retro 3D & dither", k) for k in ("band_loop", "frame_overlap", "op_iso_stripes")],
