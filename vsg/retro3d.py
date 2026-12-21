@@ -778,3 +778,6 @@ GENERATORS.update(_canvasop.GENERATORS)
 from . import opart3 as _opart3  # noqa: E402
 STYLES.update(_opart3.STYLES)
 GENERATORS.update(_opart3.GENERATORS)
+from . import pantone2 as _pantone2  # noqa: E402
+STYLES.update(_pantone2.STYLES)
+GENERATORS.update(_pantone2.GENERATORS)
