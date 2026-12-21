@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.143.0": [("Spring holidays", k) for k in ("mardi_gras", "holi", "easter_eggs", "shamrocks", "game_day")],
     "1.141.0": [("Retro & love", k) for k in ("candy_hearts", "groovy_valentine")],
     "1.139.0": [("Christmas", k) for k in ("nye_cheers", "nye_balloons")] + [("Trending element sets", k) for k in ("eco_badges", "food_truck")],
     "1.138.0": [("Isometric", k) for k in ("iso_gifts", "iso_xmas_tree", "iso_birthday")],

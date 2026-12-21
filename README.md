@@ -15,6 +15,10 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.143.0
+
+- New category, Spring holidays, for the seasons from February to April: a Mardi Gras poster (masquerade mask with feathers, bead strands, fleur-de-lis), Happy Holi colour powder bursts, a set of decorated Easter eggs, a seamless St Patrick's Day pattern (shamrocks, gold coins, little rainbows), and a Game Day football poster.
+
 ## New in 1.142.0
 
 - Fewer "too similar" rejections (Sites & output > Avoiding "too similar" rejections):
