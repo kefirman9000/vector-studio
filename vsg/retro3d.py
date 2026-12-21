@@ -1,7 +1,6 @@
 """Retro 3D & dither: early-computer graphics as stock art.
   dither_objects    - 3D primitives (sphere, torus, box, cylinder, cone) ray-marched, lit, and Bayer-dithered into square
                       pixels in a few-colour retro palette (1-bit Mac, Game Boy, CGA, amber, vapor)
-  dither_landscape  - a dithered retro landscape: banded sun, fractal mountains and a perspective grid floor
   wireframe_3d      - 80s vector wireframes: torus, globe, terrain, cube, in neon with a glow
   retro_primitives  - 90s clip-art 3D: spheres, cylinders, cones and rings with stepped (posterized) shading
 Every pixel run becomes one rectangle, so the EPS stays light and every square is a real vector shape."""
@@ -16,12 +15,28 @@ BAYER = np.array([[0, 32, 8, 40, 2, 34, 10, 42], [48, 16, 56, 24, 50, 18, 58, 26
                   [60, 28, 52, 20, 62, 30, 54, 22], [3, 35, 11, 43, 1, 33, 9, 41], [51, 19, 59, 27, 49, 17, 57, 25],
                   [15, 47, 7, 39, 13, 45, 5, 37], [63, 31, 55, 23, 61, 29, 53, 21]], dtype=float) / 64.0
 
+# each ramp: background, then shading from shadow to highlight
 RAMPS = {"mac": ["#101010", "#F2F0E6"], "gameboy": ["#0F380F", "#306230", "#8BAC0F", "#9BBC0F"],
          "cga": ["#000000", "#AA00AA", "#00AAAA", "#FFFFFF"], "amber": ["#140A00", "#6B3A00", "#D98C1A", "#FFC966"],
          "vapor": ["#1A1040", "#6B2FA0", "#FF5FA2", "#FFD1E8"], "blueprint": ["#0B2545", "#1F5FA0", "#8EC5FF", "#EAF4FF"],
-         "sunset": ["#2B0F3A", "#A3245E", "#F26A4B", "#FFD27D"], "mono_green": ["#020A04", "#0F7A2A", "#58FF7A"]}
+         "sunset": ["#2B0F3A", "#A3245E", "#F26A4B", "#FFD27D"], "mono_green": ["#020A04", "#0F7A2A", "#58FF7A"],
+         "ink": ["#F2ECDD", "#1B1B1F", "#6B6B70", "#D8D2C4"], "navy": ["#F4EEDF", "#1D2B53", "#4C6EB1", "#C9D6F0"],
+         "terracotta": ["#F3E7D6", "#5A2A1A", "#C2583A", "#F2B38E"], "mint": ["#EAF7F1", "#14503F", "#2FB386", "#A8E9CF"],
+         "lime": ["#0A0A0A", "#1F4D00", "#7CFF00", "#E6FFB3"], "hot_pink": ["#0D0221", "#7A0050", "#FF2E97", "#FFC2E2"],
+         "ice": ["#0B1320", "#1C3F6E", "#5FA8E6", "#DFF2FF"], "gold": ["#120E06", "#5C3D0A", "#C9962B", "#FFE7A1"],
+         "lilac_peach": ["#FFF4EC", "#5B3A7A", "#C78BD6", "#FFC9A8"], "ocean": ["#0E1B2C", "#1E5F74", "#F28C6B", "#FFE29A"],
+         "red": ["#F5F0E8", "#5E0B15", "#C21E2E", "#F4A4A4"], "grey": ["#E9E9E9", "#202020", "#7D7D7D", "#FFFFFF"],
+         "riso": ["#F4EFE6", "#2B3A8C", "#FF5C8A", "#FFD6E2"], "forest": ["#F1EEE2", "#1F3D2B", "#6E9C4F", "#D8E6A6"]}
 RAMP_NAMES = {"mac": "1-Bit Black and White", "gameboy": "Green Game Boy Style", "cga": "CGA Magenta and Cyan", "amber": "Amber Monitor",
-              "vapor": "Vaporwave Pink and Purple", "blueprint": "Blue", "sunset": "Sunset", "mono_green": "Green Phosphor"}
+              "vapor": "Pink and Purple", "blueprint": "Blue", "sunset": "Sunset", "mono_green": "Green Phosphor", "ink": "Black Ink on Cream",
+              "navy": "Navy on Cream", "terracotta": "Terracotta", "mint": "Mint Green", "lime": "Neon Lime", "hot_pink": "Hot Pink",
+              "ice": "Icy Blue", "gold": "Gold on Black", "lilac_peach": "Lilac and Peach", "ocean": "Teal and Coral", "red": "Red on Cream",
+              "grey": "Grey", "riso": "Risograph Blue and Pink", "forest": "Forest Green"}
+# multicolour sets: a background and one ramp (shadow, mid, light) per object
+MULTI = {"dark": ("#14121F", [["#5C1A3A", "#FF4F8B", "#FFC2D6"], ["#0E4A5C", "#27C7E8", "#C8F4FF"], ["#5C4400", "#FFC21A", "#FFF0B3"],
+                              ["#1F5200", "#7CDB2B", "#DDFFB8"], ["#5C2300", "#FF7A2E", "#FFD5B8"], ["#35206B", "#9A6BFF", "#E2D6FF"]]),
+         "light": ("#F4EFE6", [["#7A1236", "#F2557F", "#FFD0DD"], ["#0B4D63", "#1EA5C9", "#BFEFFF"], ["#6B4C00", "#F2B705", "#FFF1B8"],
+                               ["#1E4D2B", "#3FA34D", "#CDEFC6"], ["#6B2A00", "#F06A1D", "#FFD2B8"], ["#2E1F66", "#7B5CF0", "#DCD3FF"]])}
 
 
 def _emit(doc, layer, idx, px, ramp, skip=0):
@@ -125,125 +140,100 @@ def _render(objs, cols, rows, aspect, light, floor=None):
     val = 0.12 + 0.75 * diff + 0.45 * spec
     val = np.clip(val, 0, 1)
     out = np.where(hit & (t < 12), val, -1.0)
-    return out
+    best, oid = None, np.zeros(U.shape, int)
+    for i, (kind, (ox, oy, oz), size, ax, ay) in enumerate(objs):
+        dd = _sdf(kind, (P[..., 0] - ox, P[..., 1] - oy, P[..., 2] - oz), size, ax, ay)
+        if best is None:
+            best = dd
+        else:
+            oid = np.where(dd < best, i, oid)
+            best = np.minimum(best, dd)
+    return out, oid
 
 
 KINDS = ["sphere", "torus", "box", "cylinder", "cone", "octa"]
 
 
+def _layout(rng, kind_pool, aspect):
+    layout = rng.choice(["single", "trio", "set", "scatter", "scatter"])
+    rnd = lambda: (rng.uniform(-0.7, 0.7), rng.uniform(-0.9, 0.9))      # noqa: E731
+    if layout == "single":
+        k = rng.choice(kind_pool)
+        return layout, [(k, (0, 0, 0), 1.05) + rnd()]
+    if layout == "trio":
+        ks = rng.sample(kind_pool, 3)
+        return layout, [(k, (x * aspect * 1.25, rng.uniform(-0.15, 0.15), 0.0), 0.62) + rnd() for k, x in zip(ks, (-1.0, 0.0, 1.0))]
+    if layout == "set":
+        ks = rng.sample(kind_pool, 6)
+        return layout, [(k, (((i % 3) - 1) * aspect * 0.95, (0.5 - i // 3) * 1.55, 0.0), 0.48) + rnd() for i, k in enumerate(ks)]
+    objs, placed = [], []                                   # floating shapes of different sizes at different depths
+    for _ in range(200):
+        if len(objs) >= rng.randint(7, 10):
+            break
+        size = rng.choice([0.25, 0.32, 0.4, 0.5, 0.62])
+        z = rng.uniform(-0.6, 1.4)
+        sc = 4.2 / (4.2 + z)
+        x = rng.uniform(-1.8, 1.8) * aspect / sc * 0.9
+        y = rng.uniform(-1.6, 1.6) / sc * 0.85
+        sx, sy, sr = x * sc, y * sc, size * sc
+        if all(math.hypot(sx - a, sy - b) > (sr + r) * 1.15 for a, b, r in placed):
+            placed.append((sx, sy, sr))
+            objs.append((rng.choice(kind_pool), (x, y, z), size) + rnd())
+    return layout, objs
+
+
 def dither_objects(rng, W, H, pal=None):
-    ramp_name = rng.choice(list(RAMPS))
-    ramp = RAMPS[ramp_name]
-    n = len(ramp)
-    cols = rng.choice([120, 150, 180])
+    multi = rng.random() < 0.35
+    if multi:
+        mode = rng.choice(list(MULTI))
+        bg, hues = MULTI[mode]
+        hues = list(hues)
+        rng.shuffle(hues)
+        ramps = [[bg] + h for h in hues]
+        rn = "Multicolor"
+    else:
+        ramp_name = rng.choice(list(RAMPS))
+        ramps = [RAMPS[ramp_name]]
+        bg = ramps[0][0]
+        rn = RAMP_NAMES[ramp_name]
+    cols = rng.choice([110, 140, 170, 200])
     px = W / cols
     rows = int(math.ceil(H / px))
     aspect = W / H
-    layout = rng.choice(["single", "trio", "set"])
-    if layout == "single":
-        kind = rng.choice(KINDS)
-        objs = [(kind, (0, 0, 0), 1.05, rng.uniform(-0.7, 0.7), rng.uniform(-0.9, 0.9))]
-        kinds = [kind]
-    elif layout == "trio":
-        kinds = rng.sample(KINDS, 3)
-        objs = [(k, (x * aspect * 1.25, rng.uniform(-0.15, 0.15), 0.0), 0.62, rng.uniform(-0.7, 0.7), rng.uniform(-0.9, 0.9))
-                for k, x in zip(kinds, (-1.0, 0.0, 1.0))]
-    else:
-        kinds = rng.sample(KINDS, 6)
-        objs = []
-        for i, k in enumerate(kinds):
-            gx, gy = i % 3, i // 3
-            objs.append((k, ((gx - 1) * aspect * 0.95, (0.5 - gy) * 1.55, 0.0), 0.48, rng.uniform(-0.7, 0.7), rng.uniform(-0.9, 0.9)))
+    layout, objs = _layout(rng, KINDS, aspect)
     light = (rng.uniform(-1, -0.3), rng.uniform(0.5, 1), -0.8)
-    val = _render(objs, cols, rows, aspect, light)
-    bgmode = rng.choice(["flat", "gradient"]) if n > 2 else "flat"
-    if bgmode == "gradient":
-        yy = np.linspace(0, 1, rows)[:, None] * np.ones((1, cols))
-        bgv = 0.05 + 0.3 * yy
-    else:
-        bgv = np.zeros((rows, cols))
-    v = np.where(val < 0, bgv, val)
-    idx = _dither(v, n)
-    if bgmode == "flat":
-        idx = np.where(val < 0, 0, np.maximum(idx, 1) if n > 2 else idx)
-    doc = Doc(W, H, ramp[0])
+    val, oid = _render(objs, cols, rows, aspect, light)
+    dots = rng.random() < 0.3
+    doc = Doc(W, H, bg)
     doc.layer("Pixels")
-    _emit(doc, "Pixels", idx, px, ramp, skip=0)
-    rn = RAMP_NAMES[ramp_name]
+    for i, ramp in enumerate(ramps):
+        n = len(ramp)
+        mine = (val >= 0) & ((oid % len(ramps)) == i)
+        if not mine.any():
+            continue
+        idx = _dither(np.where(mine, val, 0), n)
+        idx = np.where(mine, np.maximum(idx, 1) if n > 2 else idx, 0)
+        if dots:                                              # round halftone-style dots instead of square pixels
+            for k in range(1, n):
+                ys, xs = np.where(idx == k)
+                for y, x in zip(ys, xs):
+                    doc.add("Pixels", Shape(circle((x + 0.5) * px, (y + 0.5) * px, px * 0.46), fill=ramp[k]))
+        else:
+            _emit(doc, "Pixels", idx, px, ramp, skip=0)
     names = {"sphere": "Sphere", "torus": "Torus", "box": "Cube", "cylinder": "Cylinder", "cone": "Cone", "octa": "Octahedron"}
-    what = ", ".join(names[k] for k in kinds[:-1]) + (" and " if len(kinds) > 1 else "") + names[kinds[-1]] if len(kinds) > 1 else names[kinds[0]]
-    title = (f"Retro Dithered 3D {what}, {rn} Pixel Art Shading with Ordered Bayer Dither, Lo-Fi 90s Computer Graphics Vector Illustration")
+    kinds = list(dict.fromkeys(o[0] for o in objs))
+    what = names[kinds[0]] if len(kinds) == 1 else ", ".join(names[k] for k in kinds[:-1]) + " and " + names[kinds[-1]]
+    look = "Halftone Dot" if dots else "Pixel Art"
+    title = (f"Retro Dithered 3D {what}, {rn} {look} Shading with Ordered Bayer Dither, Lo-Fi 90s Computer Graphics Vector Illustration")
+    if layout == "scatter":
+        title = (f"Floating Dithered 3D Shapes, {what} in {rn} {look} Style with Ordered Dither, Retro Lo-Fi Abstract Vector Background")
     subj = f"Dithered 3D {names[kinds[0]]}" if len(kinds) == 1 else "Dithered 3D Shapes"
     return doc, _info("dither_objects", subj, title, [f"Retro Dithered 3D {names[kinds[0]]}" if len(kinds) == 1 else "Retro Dithered 3D Shapes",
                                                      "Dithered 3D Shapes", "Pixel Dither 3D"],
-                      "Lit 3D shapes rendered in square pixels with an ordered dither in a few retro colours.",
+                      "Lit 3D shapes rendered in pixels with an ordered dither in a few retro colours.",
                       ["dither", "dithered", "pixel art", "retro", "3d", "lo-fi", "bitmap", "8 bit", "vintage computer", "bayer",
-                       "geometric", "90s", "y2k", "abstract", "graphic"], ramp[1:], ramp[0], element=False,
-                      extra={"themed": True, "noun": ""})
-
-
-def _ridge(rng, n, rough=0.55):
-    h = np.zeros(n)
-    pts = {0: rng.uniform(0.2, 0.6), n - 1: rng.uniform(0.2, 0.6)}
-    seg = [(0, n - 1)]
-    while seg:
-        a, b = seg.pop()
-        if b - a < 2:
-            continue
-        m = (a + b) // 2
-        pts[m] = (pts[a] + pts[b]) / 2 + rng.uniform(-1, 1) * rough * (b - a) / n
-        seg += [(a, m), (m, b)]
-    for i in range(n):
-        if i in pts:
-            h[i] = pts[i]
-        else:
-            lo = max(k for k in pts if k < i)
-            hi = min(k for k in pts if k > i)
-            h[i] = pts[lo] + (pts[hi] - pts[lo]) * (i - lo) / (hi - lo)
-    return h
-
-
-def dither_landscape(rng, W, H, pal=None):
-    ramp_name = rng.choice(["vapor", "sunset", "amber", "gameboy", "cga", "blueprint"])
-    ramp = RAMPS[ramp_name]
-    n = len(ramp)
-    cols = rng.choice([140, 180, 220])
-    px = W / cols
-    rows = int(math.ceil(H / px))
-    y = (np.arange(rows) + 0.5)[:, None] / rows * np.ones((1, cols))
-    x = (np.arange(cols) + 0.5)[None, :] / cols * np.ones((rows, 1))
-    hz = rng.uniform(0.58, 0.66)
-    v = np.clip(0.15 + 0.7 * (y / hz) ** 1.4, 0, 1) * (y < hz)          # sky, brighter towards the horizon
-    sr = rng.uniform(0.17, 0.24)
-    sx, sy = rng.uniform(0.3, 0.7), hz - sr * 0.45
-    d = np.sqrt(((x - sx) * W / H) ** 2 + (y - sy) ** 2)
-    band = ((y - (sy - sr)) / (sr * 2))
-    gaps = (band > 0.55) & (np.mod(np.floor((y - sy + sr) * rows / 2.2), 3) == 0)
-    sun = (d < sr) & (y < hz) & ~gaps
-    v = np.where(sun, 0.75 + 0.25 * (1 - band), v)
-    for k, (base, amp, bright) in enumerate(((0.05, 0.13, 0.32), (0.015, 0.07, 0.18))):   # two mountain ranges
-        ridge = _ridge(rng, cols, 0.9)
-        top = hz - base - amp * ridge[None, :]
-        mtn = (y > top) & (y < hz)
-        v = np.where(mtn, bright + 0.12 * (hz - y) / (amp + base) * (k == 0), v)
-    floor = y >= hz
-    fy = (y - hz) / (1 - hz)
-    depth = 1 / (fy + 0.06)
-    gx = (x - 0.5) * depth
-    lines = (np.abs(np.mod(gx * 3.0, 1.0) - 0.5) > 0.45) | (np.abs(np.mod(depth * 0.6, 1.0) - 0.5) > 0.42)
-    v = np.where(floor, np.where(lines, 0.55 + 0.4 * fy, 0.05 + 0.1 * fy), v)
-    idx = _dither(v, n)
-    doc = Doc(W, H, ramp[0])
-    doc.layer("Pixels")
-    _emit(doc, "Pixels", idx, px, ramp, skip=0)
-    rn = RAMP_NAMES[ramp_name]
-    title = (f"Retro Dithered Landscape, Striped Sunset Sun, Pixel Mountains and Perspective Grid Floor, {rn} Lo-Fi 80s Synthwave Pixel "
-             f"Art Background")
-    return doc, _info("dither_landscape", "Dithered Retro Landscape", title, ["Dithered Retro Landscape", "Pixel Synthwave Landscape",
-                                                                              "Dithered Sunset Background"],
-                      "A dithered retro landscape: a striped sun, mountains and a grid floor in square pixels.",
-                      ["dither", "pixel art", "retro", "synthwave", "sunset", "mountains", "grid", "80s", "lo-fi", "landscape", "vaporwave",
-                       "8 bit", "background", "outrun", "wallpaper"], ramp[1:], ramp[0], element=False)
+                       "geometric", "90s", "y2k", "abstract", "graphic"] + (["halftone", "dots"] if dots else []),
+                      [r[-2] for r in ramps[:3]], bg, element=False, extra={"themed": True, "noun": ""})
 
 
 # ---------------------------------------------------------------- wireframes
@@ -442,6 +432,6 @@ def retro_primitives(rng, W, H, pal=None):
                        "composition", "vector"], cols[:3], bg, element=False)
 
 
-STYLES = {"dither_objects": "Dithered 3D objects", "dither_landscape": "Dithered retro landscape", "wireframe_3d": "Retro wireframe 3D",
+STYLES = {"dither_objects": "Dithered 3D objects", "wireframe_3d": "Retro wireframe 3D",
           "retro_primitives": "90s 3D primitives (stepped shading)"}
 GENERATORS = {k: globals()[k] for k in STYLES}
