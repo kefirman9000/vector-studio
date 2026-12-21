@@ -720,7 +720,142 @@ def frame_overlap(rng, W, H, pal=None):
                       extra={"themed": True, "noun": ""})
 
 
+# ---------------------------------------------------------------- twisting stripe waves
+TWIST_SETS = [["#2E8B57", "#E8665A", "#6F8FD8", "#F4F1EA", "#B9C4E8"], ["#111111", "#F4F1EA", "#E63946", "#F4F1EA"],
+              ["#0A5CFF", "#FF4A1C", "#FFD60A", "#F7F3EC"], ["#7A3B8F", "#F2B134", "#2BB3A3", "#F6EFE6", "#EC6F66"]]
+
+
+def twist_stripes(rng, W, H, pal=None):
+    """Thin vertical stripes that wave; the wave's phase shifts a little from stripe to stripe, so the field seems to twist."""
+    seq = rng.choice(TWIST_SETS)
+    doc = Doc(W, H, seq[-1])
+    doc.layer("Stripes")
+    n = rng.choice([48, 64, 80])
+    w = W / n
+    amp = w * rng.uniform(1.0, 2.4)
+    lam = H / rng.choice([4, 5, 6, 8])
+    drift = rng.uniform(0.03, 0.12) * rng.choice([1, -1])
+    for i in range(-3, n + 4):
+        ph = i * drift * 2 * math.pi
+        left, right = [], []
+        for q in range(161):
+            y = -H * 0.02 + H * 1.04 * q / 160
+            off = amp * math.sin(y / lam * 2 * math.pi + ph)
+            sw = w * (0.75 + 0.25 * math.cos(y / lam * 2 * math.pi + ph))    # width swells with the turn
+            left.append((i * w + off, y))
+            right.append((i * w + off + sw, y))
+        doc.add("Stripes", Shape(polygon(left + right[::-1]), fill=seq[i % len(seq)]))
+    seal(doc, W, H)
+    title = ("Twisting Wavy Stripes Op Art, Thin Colored Lines Rippling in Shifting Waves, Kinetic Optical Illusion Pattern, "
+             "Retro Abstract Background")
+    return doc, _info("twist_stripes", "Twisting Wavy Stripes", title, ["Twisting Wavy Stripes", "Rippling Line Op Art", "Kinetic Wave Lines"],
+                      "Thin wavy stripes whose waves shift from line to line so the field seems to twist.",
+                      ["op art", "waves", "stripes", "lines", "wavy", "kinetic", "optical illusion", "twist", "ripple", "pattern",
+                       "background", "retro", "60s", "abstract"], seq[:3], seq[-1], element=False, extra={"themed": True, "noun": ""})
+
+
+# ---------------------------------------------------------------- melting rainbow waves
+MELT = ["#5A2BD8", "#2D6BE0", "#18B7C9", "#3FB34F", "#C9E83F", "#FFE14D", "#FFB12E", "#FF6A1E", "#E5262A", "#FF3D9A"]
+
+
+def melt_waves(rng, W, H, pal=None):
+    """Stacked wavy rainbow bands flowing across the page, each band fading into the next with dithered grain."""
+    doc = Doc(W, H, "#FBF6EC")
+    doc.layer("Bands")
+    doc.layer("Grain")
+    n = rng.choice([8, 10, 12, 14])
+    cols = MELT[rng.randrange(len(MELT)):] + MELT
+    cols = cols[:n] if rng.random() < 0.5 else (cols[:n])[::-1]
+    vertical = False
+    L, T = W, H
+    lam = L / rng.uniform(1.2, 2.5)
+    amp = T / n * rng.uniform(0.6, 1.6)
+    grow = rng.uniform(0.0, 0.7)
+    bh = T / n
+    items = []
+    for k in range(-4, n + 4):
+        def edge(j):
+            pts = []
+            for q in range(121):
+                u = -L * 0.02 + L * 1.04 * q / 120
+                a = amp * (1 + grow * j / n)
+                v = j * bh + a * math.sin(u / lam * 2 * math.pi + j * 0.08) + a * 0.3 * math.sin(u / lam * 5 * math.pi + j * 0.15)
+                pts.append((u, v))
+            return pts
+        top, bot = edge(k), edge(k + 1)
+        ring = top + bot[::-1]
+        if vertical:
+            ring = [(y, x) for x, y in ring]
+        c = cols[k % len(cols)]
+        P = _poly_int(ring)
+        doc.add("Bands", Shape(evenodd=True, path=_to_path(P), fill=c))
+        nxt = cols[(k - 1) % len(cols)]
+        # the band above fades down into this one: dithered, strongest at the top edge
+        if vertical:
+            items.append((P, nxt, lambda X, Y, k=k: 1 - (X - (k * bh - amp * 1.2)) / (bh * 1.6)))
+        else:
+            items.append((P, nxt, lambda X, Y, k=k: 1 - (Y - (k * bh - amp * 1.2)) / (bh * 1.6)))
+    _dither_layer(doc, "Grain", W, H, items, rng, rng.choice([320, 400]))
+    seal(doc, W, H)
+    title = ("Melting Rainbow Waves, Flowing Wavy Bands of Spectrum Color with Dithered Grain Gradients, "
+             "Psychedelic Retro Groovy Abstract Background")
+    return doc, _info("melt_waves", "Melting Rainbow Waves", title, ["Melting Rainbow Waves", "Grainy Rainbow Wave Bands", "Groovy Spectrum Waves"],
+                      "Wavy rainbow bands flowing across the page, each fading into the next with dithered grain.",
+                      ["rainbow", "waves", "wavy", "groovy", "psychedelic", "retro", "70s", "grain", "dither", "gradient", "spectrum",
+                       "abstract", "background", "colorful", "flow"], cols[:3], "#FBF6EC", element=False, extra={"themed": True, "noun": ""})
+
+
+# ---------------------------------------------------------------- prism shards
+def prism_shards(rng, W, H, pal=None):
+    """Overlapping triangular shards in rows, each a stepped gradient from a spectrum colour to white."""
+    bgs = rng.choice([("#D6C8EC", "#B4C2EE"), ("#F6EFE6", "#EADFD2"), ("#14132A", "#0D1A33"), ("#E8F3EE", "#D3E3F2")])
+    doc = Doc(W, H, bgs[0])
+    doc.layer("Background")
+    doc.layer("Shards")
+    nb = 20
+    for k, c in enumerate(_ramp(list(bgs), nb)):
+        doc.add("Background", Shape(polygon([(0, H * k / nb), (W, H * k / nb), (W, H * (k + 1) / nb + 1), (0, H * (k + 1) / nb + 1)]), fill=c))
+    rows = rng.choice([3, 4, 5])
+    x0, x1, y0, y1 = W * 0.06, W * 0.94, H * 0.05, H * 0.95
+    rh = (y1 - y0) / rows
+    steps = 16
+
+    def lerp(p, q, t):
+        return (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+
+    def shard(tri, ramp):
+        (bx0, by0), (bx1, by1), apex = tri
+        for k in range(steps):                               # bands from the base to the tip
+            t0, t1 = k / steps, min(1.0, (k + 1) / steps + 0.004)
+            doc.add("Shards", Shape(polygon([lerp((bx0, by0), apex, t0), lerp((bx1, by1), apex, t0), lerp((bx1, by1), apex, t1),
+                                             lerp((bx0, by0), apex, t1)]), fill=ramp[k]))
+    for r in range(rows):
+        ya, yb = y0 + r * rh, y0 + (r + 1) * rh
+        for layer_ in range(rng.choice([1, 2, 2])):          # a strip of triangles pointing up and down, sometimes two offset
+            nt = rng.choice([3, 4, 5])
+            w = (x1 - x0) / nt
+            off = 0.0 if layer_ == 0 else w * rng.uniform(0.3, 0.7)
+            for k in range(-1, nt * 2 + 1):
+                xa = x0 + off + k * w / 2
+                up = (k + r + layer_) % 2 == 0
+                tri = [(xa - w / 2, yb), (xa + w / 2, yb), (xa, ya)] if up else [(xa - w / 2, ya), (xa + w / 2, ya), (xa, yb)]
+                if max(p[0] for p in tri) < x0 or min(p[0] for p in tri) > x1 or (layer_ and rng.random() < 0.35):
+                    continue
+                tri = [(min(max(x, x0), x1), y) for x, y in tri]
+                st = rng.randrange(len(RAINBOW) - 2)
+                seg = RAINBOW[st:st + 3]
+                shard(tri, _ramp(seg + ["#FFFFFF"] if rng.random() < 0.6 else ["#FFFFFF"] + seg, steps))
+    seal(doc, W, H)
+    title = ("Rainbow Prism Shards, Overlapping Triangles in Stepped Spectrum Gradients Fading to White, "
+             "Colorful Geometric Abstract Poster Art")
+    return doc, _info("prism_shards", "Rainbow Prism Shards", title, ["Rainbow Prism Shards", "Gradient Triangle Shards", "Spectrum Prism Art"],
+                      "Rows of overlapping triangular shards, each a stepped gradient fading to white.",
+                      ["prism", "triangles", "shards", "rainbow", "gradient", "spectrum", "geometric", "abstract", "poster", "colorful",
+                       "modern", "crystal", "art", "vibrant"], RAINBOW[2:5], bgs[0], element=False, extra={"themed": True, "noun": ""})
+
+
 STYLES = {"grain_burst": "Grainy ray burst poster", "grain_chevrons": "Grainy chevron stripes", "gradient_mosaic": "Gradient block mosaic",
           "nested_bands": "Nested retro colour bands", "veil_bars": "Translucent colour bars", "folded_ribbons": "Folded rainbow ribbons",
-          "band_loop": "Looping line band", "frame_overlap": "Overlapping colour frames"}
+          "band_loop": "Looping line band", "frame_overlap": "Overlapping colour frames",
+          "twist_stripes": "Twisting wavy stripes", "melt_waves": "Melting rainbow waves", "prism_shards": "Rainbow prism shards"}
 GENERATORS = {k: globals()[k] for k in STYLES}
