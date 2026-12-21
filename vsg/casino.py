@@ -540,3 +540,7 @@ def casino_pattern(rng, W, H, pal=None):
 STYLES = {"dice_set": "3D dice set", "roulette_wheel": "Roulette wheel (top view)", "casino_icons": "Casino icons set",
           "casino_pattern": "Casino seamless pattern"}
 GENERATORS = {k: globals()[k] for k in STYLES}
+
+from . import games as _games   # noqa: E402
+STYLES.update(_games.STYLES)
+GENERATORS.update(_games.GENERATORS)
