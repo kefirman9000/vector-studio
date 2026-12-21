@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.156.0": [("Retro 3D & dither", k) for k in ("overprint_flat", "overprint_halftone", "overprint_grain")],
     "1.155.0": [("Retro 3D & dither", "dither_overprint")],
     "1.154.0": [("Retro 3D & dither", k) for k in ("dither_objects", "wireframe_3d", "retro_primitives")],
     "1.153.0": [("Hobbies & lifestyle", k) for k in ("fishing_set", "tattoo_flash")],

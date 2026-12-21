@@ -696,3 +696,7 @@ def retro_primitives(rng, W, H, pal=None):
 STYLES = {"dither_objects": "Dithered 3D objects", "dither_overprint": "Dithered overprint (CMYK / RGB)", "wireframe_3d": "Retro wireframe 3D",
           "retro_primitives": "90s 3D primitives (stepped shading)"}
 GENERATORS = {k: globals()[k] for k in STYLES}
+
+from . import overprint as _overprint  # noqa: E402  (overprint uses helpers from this module)
+STYLES.update(_overprint.STYLES)
+GENERATORS.update(_overprint.GENERATORS)
