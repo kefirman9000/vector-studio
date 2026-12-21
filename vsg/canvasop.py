@@ -204,6 +204,185 @@ def split_canvas(rng, W, H, pal=None):
                       element=False, extra={"themed": True, "noun": ""})
 
 
+def _ring_bands(cx, cy, r0, r1, pitch, lw, phase=0.0):
+    out = []
+    r = r0 + (phase % pitch)
+    while r < r1:
+        seg = max(90, min(720, int(r / max(1.0, lw))))
+        o = [(cx + (r + lw) * math.cos(q * 2 * math.pi / seg), cy + (r + lw) * math.sin(q * 2 * math.pi / seg)) for q in range(seg + 1)]
+        i = [(cx + r * math.cos(q * 2 * math.pi / seg), cy + r * math.sin(q * 2 * math.pi / seg)) for q in range(seg + 1)][::-1]
+        out.append(o + i)
+        r += pitch
+    return out
+
+
+def ring_glitch(rng, W, H, pal=None):
+    """Concentric black and white rings cut into wedges that are shifted against each other, with stripe sections and a
+    pixel spectrum bar breaking through."""
+    import pyclipper as pc
+    dark = rng.random() < 0.4
+    bg, fg = (INK, PAPER) if dark else (PAPER, INK)
+    doc = Doc(W, H, bg)
+    doc.layer("Rings")
+    doc.layer("Accents")
+    m = min(W, H)
+    cx, cy = W * rng.uniform(0.35, 0.65), H * rng.uniform(0.35, 0.65)
+    pitch = m / rng.choice([22, 30, 38])
+    lw = pitch * 0.5
+    D = math.hypot(W, H)
+    nw = rng.choice([3, 4, 5, 6])
+    cuts = sorted(rng.uniform(0, 2 * math.pi) for _ in range(nw))
+    page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
+    for k in range(nw):
+        a0, a1 = cuts[k], cuts[(k + 1) % nw] + (2 * math.pi if k == nw - 1 else 0)
+        wedge = [(cx, cy)] + [(cx + D * math.cos(a0 + (a1 - a0) * q / 24), cy + D * math.sin(a0 + (a1 - a0) * q / 24)) for q in range(25)]
+        clip = _clip(_polys([wedge]), page, pc.CT_INTERSECTION)
+        kind = rng.choice(["rings", "rings", "rings", "stripes"])
+        if kind == "rings":
+            _put(doc, "Rings", _ring_bands(cx, cy, 0, D, pitch, lw, phase=(k % 2) * pitch / 2 + rng.uniform(0, pitch * 0.3)), clip, fg)
+        else:
+            ang = (a0 + a1) / 2 + rng.choice([0, math.pi / 2])
+            c, s_ = math.cos(ang), math.sin(ang)
+            rings, t = [], -D
+            p_ = pitch * rng.choice([0.5, 0.75])
+            while t < D:
+                rings.append([(cx + u * c - v * s_, cy + u * s_ + v * c) for u, v in ((-D, t), (D, t), (D, t + p_ * 0.5), (-D, t + p_ * 0.5))])
+                t += p_
+            _put(doc, "Rings", rings, clip, fg)
+    if rng.random() < 0.7:                                   # a short stepped spectrum bar
+        spec = SPECTRA[_vivid_spec(rng)]
+        n = rng.choice([4, 5, 6])
+        bw, bh = m * rng.uniform(0.18, 0.3), m * rng.uniform(0.012, 0.02)
+        x0, y0 = rng.uniform(0.05, 0.7) * W, rng.uniform(0.1, 0.85) * H
+        for i, col in enumerate(_ramp(spec, n + 2)[1:-1]):
+            doc.add("Accents", Shape(polygon([(x0, y0 + i * bh), (x0 + bw, y0 + i * bh), (x0 + bw, y0 + (i + 1) * bh + 1), (x0, y0 + (i + 1) * bh + 1)]), fill=col))
+    seal(doc, W, H)
+    title = ("Glitched Concentric Rings Op Art, Black and White Circles Cut into Shifted Wedges with Stripe Sections and a "
+             "Spectrum Bar, Hypnotic Geometric Abstract Background")
+    return doc, _info("ring_glitch", "Glitched Concentric Rings", title, ["Glitched Concentric Rings", "Shifted Ring Wedges", "Op Art Ring Glitch"],
+                      "Concentric rings cut into wedges shifted against each other, with stripe sections and a spectrum bar.",
+                      ["op art", "concentric", "rings", "circles", "glitch", "black and white", "stripes", "hypnotic", "optical illusion",
+                       "geometric", "abstract", "background", "modern", "spectrum"], [fg, bg], bg, element=False, extra={"themed": True, "noun": ""})
+
+
+def noise_collage(rng, W, H, pal=None):
+    """A glitch collage: pixel static patches, blurry grey pixel blocks, stepped spectrum bars and stripe areas."""
+    import pyclipper as pc
+    doc = Doc(W, H, rng.choice([INK, PAPER]))
+    for ln in ("Areas", "Pixels", "Bars"):
+        doc.layer(ln)
+    m = min(W, H)
+    spec = SPECTRA[_vivid_spec(rng)]
+    # large stripe areas as a base, cut by two or three lines
+    areas = [[(0, 0), (W, 0), (W, H), (0, H)]]
+    for _ in range(rng.choice([2, 3])):
+        ang = rng.uniform(0, math.pi)
+        px, py = rng.uniform(0.25, 0.75) * W, rng.uniform(0.25, 0.75) * H
+        nx, ny = math.cos(ang), math.sin(ang)
+        side = lambda p, px=px, py=py, nx=nx, ny=ny: (p[0] - px) * nx + (p[1] - py) * ny      # noqa: E731
+        areas = [q for a in areas for q in (_cut(a, side, 1), _cut(a, side, -1)) if len(q) >= 3]
+    pitch = m / rng.choice([40, 55])
+    for a in areas:
+        clip = _polys([a])
+        flip = rng.random() < 0.5
+        doc.add("Areas", Shape(evenodd=True, path=_to_path(clip), fill=PAPER if flip else INK))
+        ang = rng.uniform(0, math.pi)
+        c, s_ = math.cos(ang), math.sin(ang)
+        D = math.hypot(W, H)
+        rings, t = [], -D
+        while t < D:
+            rings.append([(W / 2 + u * c - v * s_, H / 2 + u * s_ + v * c) for u, v in ((-D, t), (D, t), (D, t + pitch * 0.5), (-D, t + pitch * 0.5))])
+            t += pitch
+        _put(doc, "Areas", rings, clip, INK if flip else PAPER)
+    cell = m / rng.choice([48, 64])
+    by = {}
+    for _ in range(rng.choice([2, 3])):                      # static patches
+        w, h = int(rng.uniform(6, 14)), int(rng.uniform(5, 10))
+        x0, y0 = rng.uniform(0, W - w * cell * 1.5), rng.uniform(0, H - h * cell * 1.5)
+        k = rng.choice([1.5, 2.2])
+        doc.add("Pixels", Shape(polygon([(x0, y0), (x0 + w * cell * k, y0), (x0 + w * cell * k, y0 + h * cell * k), (x0, y0 + h * cell * k)]), fill=PAPER))
+        for j in range(int(h * k)):
+            for i in range(int(w * k)):
+                if rng.random() < 0.5:
+                    x, y = x0 + i * cell, y0 + j * cell
+                    by.setdefault(INK, []).append([(x, y), (x + cell, y), (x + cell, y + cell), (x, y + cell)])
+    for _ in range(rng.choice([1, 2])):                      # blurry grey pixel blocks
+        g = cell * rng.choice([3, 4, 5])
+        nx_, ny_ = rng.randint(4, 8), rng.randint(3, 6)
+        x0, y0 = rng.uniform(0, W - nx_ * g), rng.uniform(0, H - ny_ * g)
+        bx, by_ = rng.uniform(0, nx_), rng.uniform(0, ny_)
+        greys = _ramp(["#0B0B0E", "#F7F7F5"], 8)
+        for j in range(ny_):
+            for i in range(nx_):
+                t = math.exp(-((i - bx) ** 2 + (j - by_) ** 2) / (nx_ * 0.6) ** 2)
+                col = greys[min(7, int(t * 8 + rng.uniform(-0.6, 0.6)) if t * 8 > 0.6 else 0)]
+                x, y = x0 + i * g, y0 + j * g
+                by.setdefault(col, []).append([(x, y), (x + g + 1, y), (x + g + 1, y + g + 1), (x, y + g + 1)])
+    for col, sq in by.items():
+        _put(doc, "Pixels", sq, None, col)
+    for _ in range(rng.choice([1, 2, 3])):                   # stepped spectrum bars
+        n = rng.choice([4, 5, 6])
+        vert = rng.random() < 0.4
+        bw, bh = m * rng.uniform(0.15, 0.3), m * rng.uniform(0.01, 0.018)
+        x0, y0 = rng.uniform(0.02, 0.75) * W, rng.uniform(0.05, 0.85) * H
+        for i, col in enumerate(_ramp(spec, n + 2)[1:-1]):
+            q = [(x0 + i * bh, y0), (x0 + (i + 1) * bh + 1, y0), (x0 + (i + 1) * bh + 1, y0 + bw), (x0 + i * bh, y0 + bw)] if vert else \
+                [(x0, y0 + i * bh), (x0 + bw, y0 + i * bh), (x0 + bw, y0 + (i + 1) * bh + 1), (x0, y0 + (i + 1) * bh + 1)]
+            doc.add("Bars", Shape(polygon(q), fill=col))
+    seal(doc, W, H)
+    _ = pc
+    title = ("Glitch Noise Collage, Black and White Stripe Areas with Pixel Static, Blurry Grey Pixel Blocks and Stepped Spectrum Bars, "
+             "Digital Abstract Background")
+    return doc, _info("noise_collage", "Glitch Noise Collage", title, ["Glitch Noise Collage", "Pixel Static Op Art", "Digital Noise Composition"],
+                      "Stripe areas with pixel static patches, blurry grey pixel blocks and stepped spectrum bars.",
+                      ["glitch", "noise", "static", "pixel", "pixelated", "op art", "stripes", "black and white", "spectrum", "digital",
+                       "data", "abstract", "background", "collage"], [INK, PAPER] + _ramp(spec, 5)[2:3], doc.background, element=False,
+                      extra={"themed": True, "noun": ""})
+
+
+def spectrum_columns(rng, W, H, pal=None):
+    """Columns rising like an equaliser, each a stepped pixel gradient through a spectrum."""
+    name = _vivid_spec(rng)
+    spec = SPECTRA[name]
+    dark = rng.random() < 0.7
+    bg = INK if dark else PAPER
+    doc = Doc(W, H, bg)
+    doc.layer("Columns")
+    n = rng.choice([16, 24, 32, 40])
+    cw = W / n
+    step = min(cw * rng.choice([0.5, 1.0]), H / 28)
+    gap = cw * rng.choice([0.1, 0.18, 0.25])
+    ph = [rng.uniform(0, 6) for _ in range(3)]
+    shape = rng.choice(["wave", "ramp", "peak", "random"])
+    cols = _ramp(spec, 24)[2:-1]
+    rng_seg = rng.random() < 0.5
+    for i in range(n):
+        t = i / max(1, n - 1)
+        if shape == "wave":
+            h = 0.5 + 0.4 * math.sin(t * 2 * math.pi * rng.uniform(0.9, 1.1) + 0.5)
+        elif shape == "ramp":
+            h = 0.15 + 0.8 * t
+        elif shape == "peak":
+            h = 0.15 + 0.8 * (1 - abs(2 * t - 1))
+        else:
+            h = 0.55 + 0.2 * math.sin(t * 7 + ph[0]) + 0.15 * math.sin(t * 13 + ph[1]) + 0.08 * math.sin(t * 29 + ph[2])
+        hh = H * h
+        k = max(1, int(hh / step))
+        x0 = i * cw + gap / 2
+        for j in range(k):
+            y1 = H - j * step
+            col = cols[min(len(cols) - 1, int(j / max(1, H / step) * len(cols)))]
+            sg = step * 0.12 if rng_seg else 0                # a thin gap between segments, like LED bars
+            doc.add("Columns", Shape(polygon([(x0, y1 - step + sg), (x0 + cw - gap, y1 - step + sg), (x0 + cw - gap, y1 + 0.5), (x0, y1 + 0.5)]), fill=col))
+    seal(doc, W, H)
+    title = (f"Pixel Spectrum Equalizer Columns, Stepped {name.title()} Gradient Bars Rising in a {shape.title()} Shape, "
+             f"Retro Digital Sound Wave Abstract Background")
+    return doc, _info("spectrum_columns", "Pixel Spectrum Columns", title, ["Pixel Spectrum Columns", "Equalizer Gradient Bars", "Stepped Spectrum Bars"],
+                      "Columns rising like an equaliser, each a stepped pixel gradient through a spectrum.",
+                      ["equalizer", "sound wave", "bars", "columns", "pixel", "spectrum", "gradient", "music", "audio", "retro", "digital",
+                       "8 bit", "abstract", "background"], cols[3:6], bg, element=False, extra={"themed": True, "noun": ""})
+
+
 def _cut(poly, side, sign):
     out = []
     for i in range(len(poly)):
@@ -217,5 +396,6 @@ def _cut(poly, side, sign):
     return out
 
 
-STYLES = {"pixel_stairs": "Pixel spectrum stairs", "zigzag_lines": "Zigzag line field", "split_canvas": "Op art split canvas"}
+STYLES = {"pixel_stairs": "Pixel spectrum stairs", "zigzag_lines": "Zigzag line field", "split_canvas": "Op art split canvas",
+          "ring_glitch": "Glitched concentric rings", "noise_collage": "Glitch noise collage", "spectrum_columns": "Pixel spectrum columns"}
 GENERATORS = {k: globals()[k] for k in STYLES}
