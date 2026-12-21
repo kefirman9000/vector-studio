@@ -775,3 +775,6 @@ GENERATORS.update(_colorabstract.GENERATORS)
 from . import canvasop as _canvasop  # noqa: E402
 STYLES.update(_canvasop.STYLES)
 GENERATORS.update(_canvasop.GENERATORS)
+from . import opart3 as _opart3  # noqa: E402
+STYLES.update(_opart3.STYLES)
+GENERATORS.update(_opart3.GENERATORS)
