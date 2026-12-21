@@ -15,6 +15,10 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.145.0
+
+- Eight new styles from the reference pages: Christmas wreath sets (in colour or as a line sketch) and snowy icicle borders (Christmas), satin gift bow sets and doodle rainbow sets (Trending element sets), cute llama faces (Kawaii), a grand opening ribbon-cutting banner (Sale banners & tags), light trails at night (Modern abstract backgrounds) and seamless riveted or diamond-plate metal (Textures).
+
 ## New in 1.144.0
 
 - Backgrounds as sets: under Sites & output → Avoiding “too similar” rejections, choose **Backgrounds as sets (4–9)**. Abstract backgrounds, modern abstract backgrounds, textures and seamless patterns then come out as one sheet of 4, 6 or 9 tiles, each tile in its own colour scheme (palettes picked to be clearly different from each other). Titles read “Set of 4 … Backgrounds In 4 Colorways” and don't name one tile's colours; every tile's colours go in the keywords. Styles that are already a sheet of many things (swatch sets, confetti corners) stay single. This is switched on once for you; pick “One design” to go back.

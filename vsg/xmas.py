@@ -908,3 +908,6 @@ for _k, _label in (("gingerbread", "Iced gingerbread cookies set"), ("knit_sweat
                    ("nye_cheers", "New Year 2027: champagne glasses toast"), ("nye_balloons", "New Year 2027: foil balloon numbers")):
     STYLES[_k] = _label
     GENERATORS[_k] = _x3(_k)
+
+from . import refs7 as _r7   # noqa: E402
+_r7.register(STYLES, GENERATORS, ('xmas_wreaths', 'icicle_borders'))

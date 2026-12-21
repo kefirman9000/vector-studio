@@ -188,3 +188,6 @@ STYLES["cmyk_halftone"] = "CMYK / rainbow halftone dots"
 GENERATORS["cmyk_halftone"] = _t5.cmyk_halftone
 STYLES["geo_swatches"] = "Black and white geometric pattern swatches (set)"
 GENERATORS["geo_swatches"] = _t5.geo_swatches
+
+from . import refs7 as _r7   # noqa: E402
+_r7.register(STYLES, GENERATORS, ('metal_plates',))

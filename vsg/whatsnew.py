@@ -1,5 +1,8 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.145.0": [("Christmas", "xmas_wreaths"), ("Christmas", "icicle_borders"), ("Trending element sets", "gift_bows"),
+                ("Trending element sets", "rainbow_doodles"), ("Kawaii", "llama_faces"), ("Sale banners & tags", "grand_opening"),
+                ("Modern abstract backgrounds", "light_trails"), ("Textures", "metal_plates")],
     "1.143.0": [("Spring holidays", k) for k in ("mardi_gras", "holi", "easter_eggs", "shamrocks", "game_day")],
     "1.141.0": [("Retro & love", k) for k in ("candy_hearts", "groovy_valentine")],
     "1.139.0": [("Christmas", k) for k in ("nye_cheers", "nye_balloons")] + [("Trending element sets", k) for k in ("eco_badges", "food_truck")],
