@@ -205,7 +205,7 @@ def spectrum_burst(rng, W, H, pal=None):
 # ---------------------------------------------------------------- overprint letters
 INKS_T = {"CMYK": ("multiply", ["#FFFFFF", "#FBF8F2"], ["#00AEEF", "#EC008C", "#FFE600", "#231F20"], "CMYK"),
           "CMY": ("multiply", ["#FFFFFF", "#FBF8F2"], ["#00AEEF", "#EC008C", "#FFE600"], "CMY"),
-          "RGB": ("screen", ["#000000", "#07070A"], ["#FF1E1E", "#1EFF3C", "#1E50FF"], "RGB"),
+          "RGB": ("screen", ["#000000", "#07070A", "#0B0B1A"], ["#FF3355", "#2EE87A", "#3D6BFF"], "RGB"),
           "RISO": ("multiply", ["#F5EFE3"], ["#FF48B0", "#0078BF", "#FFE800"], "PBY")}
 
 

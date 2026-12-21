@@ -449,17 +449,29 @@ def _hex(c):
     return np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], float) / 255.0
 
 
+PROCESS_INKS = {"#00AEEF", "#EC008C", "#FFE600", "#231F20"}
+
+
 def _blend(bg, inks, combo, mode):
-    if mode == "multiply":
-        c = _hex(bg)
-        for i, ink in enumerate(inks):
-            if combo >> i & 1:
-                c = c * _hex(ink)
-    else:
-        c = _hex(bg)
-        for i, ink in enumerate(inks):
-            if combo >> i & 1:
-                c = 1 - (1 - c) * (1 - _hex(ink))
+    """The colour where the inks in combo (a bit mask) overlap. Multiply for inks on paper, screen for light on black.
+    Where exactly two RGB lights or two riso inks cross, the result is pulled a little toward their average: pure
+    additive or subtractive mixing reads as harsh blown-out or muddy slivers there. Process CMY(K) stays exact."""
+    import colorsys
+    used = [_hex(ink) for i, ink in enumerate(inks) if combo >> i & 1]
+    c = _hex(bg)
+    for ink in used:
+        c = c * ink if mode == "multiply" else 1 - (1 - c) * (1 - ink)
+    soft = len(used) == 2 and (mode != "multiply" or not set(i.upper() for i in inks) <= PROCESS_INKS)
+    if soft:
+        avg = sum(used) / 2
+        c = 0.6 * c + 0.4 * avg
+        h, l_, s_ = colorsys.rgb_to_hls(*np.clip(c, 0, 1))
+        if mode != "multiply":
+            l_ = min(l_, 0.66)                               # light mixes stay coloured, not white-hot
+        else:
+            l_ = max(l_, 0.22)                               # ink mixes stay rich, not mud
+        s_ = max(s_, 0.7 if mode != "multiply" else 0.55)
+        c = np.array(colorsys.hls_to_rgb(h, l_, s_))
     return "#%02X%02X%02X" % tuple(int(round(v * 255)) for v in np.clip(c, 0, 1))
 
 
