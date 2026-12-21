@@ -117,7 +117,7 @@ def _setup(rng):
 
 def pipe_lattice(rng, W, H, pal=None):
     name, ramps, depth, plan = _setup(rng)
-    n = rng.choice([2, 3, 4]) if depth == 3 else rng.choice([3, 4, 5])
+    n = rng.choice([2, 3]) if depth == 3 else rng.choice([3, 4, 5])
     nx = max(1, round(W / (min(W, H) / n)))
     ny = max(1, round(H / (min(W, H) / n)))
     cw, ch = W / nx, H / ny
