@@ -454,14 +454,14 @@ PROCESS_INKS = {"#00AEEF", "#EC008C", "#FFE600", "#231F20"}
 
 def _blend(bg, inks, combo, mode):
     """The colour where the inks in combo (a bit mask) overlap. Multiply for inks on paper, screen for light on black.
-    Where exactly two RGB lights or two riso inks cross, the result is pulled a little toward their average: pure
-    additive or subtractive mixing reads as harsh blown-out or muddy slivers there. Process CMY(K) stays exact."""
+    Where exactly two RGB lights cross, the result is pulled a little toward their average: pure additive mixing reads
+    as harsh blown-out slivers there. All inks on paper (CMYK, riso) mix exactly."""
     import colorsys
     used = [_hex(ink) for i, ink in enumerate(inks) if combo >> i & 1]
     c = _hex(bg)
     for ink in used:
         c = c * ink if mode == "multiply" else 1 - (1 - c) * (1 - ink)
-    soft = len(used) == 2 and (mode != "multiply" or not set(i.upper() for i in inks) <= PROCESS_INKS)
+    soft = len(used) == 2 and mode != "multiply"            # only RGB light gets the softer mix; inks on paper stay exact
     if soft:
         avg = sum(used) / 2
         c = 0.6 * c + 0.4 * avg
