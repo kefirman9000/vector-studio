@@ -266,7 +266,108 @@ def type_overprint(rng, W, H, pal=None):
                        "type", "bold", "graphic design", "pop"], inks[:3], bg, element=False, extra={"themed": True, "noun": ""})
 
 
+# ---------------------------------------------------------------- iridescent moire lines
+def holo_lines(rng, W, H, pal=None):
+    """Two layers of fine lines, a few degrees apart, each line a step along an iridescent ramp: they shimmer into moire."""
+    import pyclipper as pc
+    spec_name = rng.choice(["holo", "candy", "ice", "spectrum", "rainbow"]) if rng.random() < 0.7 else spec_pick(rng)
+    spec = SPECTRA[spec_name]
+    dark = rng.random() < 0.5
+    bg = INK if dark else PAPER
+    doc = Doc(W, H, bg)
+    page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
+    D = math.hypot(W, H)
+    n = rng.choice([90, 120, 160])
+    pitch = D / n
+    base = rng.uniform(0, math.pi)
+    for layer_i, (ang, lw) in enumerate(((base, 0.42), (base + rng.uniform(0.04, 0.12) * rng.choice([1, -1]), 0.28))):
+        doc.layer(f"Lines {layer_i + 1}")
+        c, s_ = math.cos(ang), math.sin(ang)
+        cols = _ramp(spec if layer_i == 0 else spec[::-1], n)
+        for k in range(n):
+            t = -D / 2 + k * pitch
+            w = pitch * lw
+            quad = [(-D, t), (D, t), (D, t + w), (-D, t + w)]
+            q = [(W / 2 + a * c - b * s_, H / 2 + a * s_ + b * c) for a, b in quad]
+            R = _clip(_polys([q]), page, pc.CT_INTERSECTION)
+            if R:
+                doc.add(f"Lines {layer_i + 1}", Shape(evenodd=True, path=_to_path(R), fill=cols[k]))
+    seal(doc, W, H)
+    title = (f"Iridescent Moire Line Pattern, Fine {spec_name.title()} Lines in Two Layers Shimmering into Interference, "
+             f"Holographic Abstract Background")
+    return doc, _info("holo_lines", "Iridescent Moire Lines", title, ["Iridescent Moire Lines", "Holographic Line Pattern", "Moire Gradient Lines"],
+                      "Two layers of fine lines in iridescent colours, slightly turned, shimmering into moire.",
+                      ["moire", "iridescent", "holographic", "lines", "stripes", "gradient", "interference", "optical", "abstract",
+                       "background", "shimmer", "spectrum", "modern", "texture"], _ramp(spec, 5)[1:4], bg, element=False,
+                      extra={"themed": True, "noun": ""})
+
+
+# ---------------------------------------------------------------- ribbed spectrum shell
+def rib_shell(rng, W, H, pal=None):
+    """Spectrum ribs: a dome of half-circle ribs turning round a vertical axis, or nested arches stepping forward."""
+    spec_name = spec_pick(rng)
+    spec = SPECTRA[spec_name]
+    dark = rng.random() < 0.45
+    bg = INK if dark else rng.choice([PAPER, "#FFFFFF"])
+    doc = Doc(W, H, bg)
+    doc.layer("Ribs")
+    m = min(W, H)
+    form = rng.choice(["dome", "dome", "arches", "fan"])
+    steps = rng.choice([16, 24, 32])
+    if form == "dome":
+        n = rng.choice([7, 9, 12])
+        R = m * 0.4
+        tilt = rng.uniform(0.25, 0.4)
+        cx, base = W / 2, H / 2 + R * 0.45
+        bw = R * rng.uniform(0.07, 0.11)
+        segs = []
+        for i in range(n):
+            phi = math.pi * i / n
+            cols = _ramp(spec if i % 2 == 0 else spec[::-1], steps)
+            for k in range(steps):
+                t0_, t1_ = math.pi * k / steps, math.pi * (k + 1) / steps
+                def P(t):                                    # noqa: E306
+                    X, Y, Z = R * math.cos(t) * math.cos(phi), R * math.sin(t), R * math.cos(t) * math.sin(phi)
+                    return (cx + X, base - Y + Z * tilt), Z
+                (p0, z0), (p1, z1) = P(t0_), P(t1_)
+                dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+                L = math.hypot(dx, dy) or 1
+                nx, ny = -dy / L * bw / 2, dx / L * bw / 2
+                ex, ey = dx / L * bw * 0.05, dy / L * bw * 0.05
+                quad = [(p0[0] - ex + nx, p0[1] - ey + ny), (p1[0] + ex + nx, p1[1] + ey + ny), (p1[0] + ex - nx, p1[1] + ey - ny),
+                        (p0[0] - ex - nx, p0[1] - ey - ny)]
+                segs.append(((z0 + z1) / 2, quad, cols[k]))
+        for _z, quad, col in sorted(segs, key=lambda q: q[0]):   # back of the dome first
+            doc.add("Ribs", Shape(polygon(quad), fill=col))
+    else:
+        n = rng.choice([7, 9, 11])
+        R0 = m * 0.4
+        base = H * 0.72
+        bw = R0 * rng.uniform(0.12, 0.2)
+        for i in range(n):
+            f = i / max(1, n - 1)
+            if form == "arches":                             # growing, nested
+                R, dx = R0 * (0.4 + 0.6 * f), 0.0
+            else:                                            # fanned sideways
+                R, dx = R0 * 0.7, (f - 0.5) * min(W - 2.1 * R0 * 0.7, m * 0.7)
+            cols = _ramp(spec if i % 2 == 0 else spec[::-1], steps)
+            cxi = W / 2 + dx
+            for k in range(steps):
+                a, b = math.pi + math.pi * k / steps, math.pi + math.pi * (k + 1) / steps + 0.002
+                seg = 6
+                outer = [(cxi + R * math.cos(a + (b - a) * j / seg), base + R * math.sin(a + (b - a) * j / seg)) for j in range(seg + 1)]
+                inner = [(cxi + (R - bw) * math.cos(b - (b - a) * j / seg), base + (R - bw) * math.sin(b - (b - a) * j / seg))
+                         for j in range(seg + 1)]
+                doc.add("Ribs", Shape(polygon(outer + inner), fill=cols[k]))
+    seal(doc, W, H)
+    what = {"dome": "Ribbed Dome", "arches": "Nested Arches", "fan": "Fanned Arches"}[form]
+    title = (f"Spectrum {what}, Arch Ribs in Stepped {spec_name.title()} Gradients, 3D Abstract Geometric Art")
+    return doc, _info("rib_shell", f"Spectrum {what}", title, [f"Spectrum {what}", "Gradient Arch Ribs", "Rainbow Rib Dome"],
+                      "Ribs of stepped spectrum colour: a dome of turning half circles, or nested or fanned arches.",
+                      ["arches", "ribs", "dome", "spectrum", "rainbow", "gradient", "3d", "geometric", "abstract",
+                       "modern", "art", "colorful", "sculpture"], _ramp(spec, 5)[1:4], bg, element=False, extra={"themed": True, "noun": ""})
+
 STYLES = {"op_strata": "Glitch op art strata", "rod_field": "Kinetic rod curtain", "spectrum_burst": "Spectrum colour wheel",
-          "type_overprint": "Overprint letters (CMYK / RGB)"}
+          "type_overprint": "Overprint letters (CMYK / RGB)", "holo_lines": "Iridescent moire lines", "rib_shell": "Spectrum arch ribs"}
 GENERATORS = {k: globals()[k] for k in STYLES}
 _keep = (polygon,)
