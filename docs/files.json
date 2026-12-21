@@ -1,5 +1,5 @@
 {
-"build": "1a5a901eb9",
+"build": "aba7f0632b",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -131,7 +131,7 @@
 "vsg/objects.py": "fe7cde2798",
 "vsg/oil.py": "75d37a51af",
 "vsg/opart.py": "5b5f4fc95b",
-"vsg/opclassic.py": "7358890da4",
+"vsg/opclassic.py": "80a2567b05",
 "vsg/opiso2.py": "818377acc7",
 "vsg/ornaments.py": "3fca97c92f",
 "vsg/outline.py": "b3dfed0ce3",
@@ -208,7 +208,7 @@
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
 "vsg/valentine2.py": "69f738f687",
-"vsg/version.py": "b5d0e69e28",
+"vsg/version.py": "b19f7a7afd",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
