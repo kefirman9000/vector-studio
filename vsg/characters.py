@@ -682,3 +682,7 @@ def conversation(rng, W, H, pal):
 GENERATORS = {"vivid_set": vivid_set, "trio": trio, "ink_bust": ink_bust, "big_prop": big_prop, "avatars": avatars,
               "empty_state": empty_state, "people_pattern": people_pattern, "onboarding": onboarding, "doodle_kit": doodle_kit, "office_set": office_set,
               "pose_sheet": pose_sheet, "team_group": team_group, "conversation": conversation}
+
+from . import people3 as _p3     # more people formats
+STYLES.update(_p3.STYLES)
+GENERATORS.update(_p3.GENERATORS)
