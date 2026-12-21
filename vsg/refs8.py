@@ -292,9 +292,11 @@ def _add_suit(doc, L, kind, cx, cy, s, fill, stroke=None, lw=0.0):
 
 def _union_paths(paths):
     from .outline import _fill_polys, _union, _to_path
+    import pyclipper as pc
     polys = []
     for p in paths:
-        polys += _fill_polys(p, 1.0)
+        for q in _fill_polys(p, 1.0):
+            polys.append(q if pc.Orientation(q) else q[::-1])   # same winding, so overlaps merge instead of cancelling
     return _to_path(_union(polys))
 
 
