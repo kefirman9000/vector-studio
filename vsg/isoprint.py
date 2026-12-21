@@ -41,7 +41,8 @@ def iso_cmyk(rng, W, H, pal=None):
     pts = [iso(i + a, j + b, k + c) for (i, j, k) in cells for a in (0, 1) for b in (0, 1) for c in (0, 1)]
     minx, maxx = min(p[0] for p in pts), max(p[0] for p in pts)
     miny, maxy = min(p[1] for p in pts), max(p[1] for p in pts)
-    cols_n = rng.choice([180, 220, 260, 300])
+    dots = rng.random() < 0.25                               # round halftone dots (a coarser grid keeps the file light)
+    cols_n = rng.choice([120, 140, 160]) if dots else rng.choice([180, 220, 260, 300])
     px = W / cols_n
     rows_n = int(math.ceil(H / px))
     zoom = 1.6 if kind == "field" else rng.choice([0.8, 0.8, 1.15])
@@ -95,7 +96,6 @@ def iso_cmyk(rng, W, H, pal=None):
     colours = [_blend(paper, inks[:n_ink], c, mode) for c in range(1 << n_ink)]
     doc = Doc(W, H, paper)
     doc.layer("Ink")
-    dots = rng.random() < 0.25
     if dots:
         for y, x in zip(*np.nonzero(idx)):
             doc.add("Ink", Shape(circle((x + 0.5) * px, (y + 0.5) * px, px * 0.5), fill=colours[idx[y, x]]))
