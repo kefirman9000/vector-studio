@@ -81,7 +81,7 @@ def _dither_layer(doc, layer, W, H, items, rng, cols_n):
         d = ImageDraw.Draw(img)
         for q in sorted(polys, key=lambda q: not pc.Orientation(q)):
             d.polygon([(x / SC / px, y / SC / px) for x, y in q], fill=255 if pc.Orientation(q) else 0)
-        t = np.clip(tf(X, Y), 0, 1) ** 1.2
+        t = np.clip(tf(X, Y), 0, 1)
         hit = (np.array(img) > 0) & (t > th)
         if col not in colours:
             colours.append(col)
@@ -148,7 +148,7 @@ def grain_burst(rng, W, H, pal=None):
         zones = []
         for z in range(nz):
             a_, b_ = bounds[z], bounds[z + 1]
-            fw = (b_ - a_) * rng.uniform(0.55, 0.95)
+            fw = (b_ - a_) * rng.uniform(0.9, 1.25)
             zones.append((z, _poly_int([(cx + a_, -10), (cx + b_, -10), (cx + b_, H + 10), (cx + a_, H + 10)]) +
                           _poly_int([(cx - b_, -10), (cx - a_, -10), (cx - a_, H + 10), (cx - b_, H + 10)]),
                           (lambda a2, f2: (lambda X, Y: 1 - (abs(X - cx) - a2) / f2))(a_, fw)))
@@ -166,7 +166,7 @@ def grain_burst(rng, W, H, pal=None):
             if r0 > 0:
                 S = _clip(S, _poly_int([(cx + r0 * math.cos(q * math.pi / 90), cy + r0 * math.sin(q * math.pi / 90)) for q in range(180)]),
                           pc.CT_DIFFERENCE)
-            fw = (min(r1, m) - r0) * rng.uniform(0.55, 0.95) + 1
+            fw = (min(r1, m) - r0) * rng.uniform(0.9, 1.25) + 1
             zones.append((z, S, (lambda r2, f2: (lambda X, Y: 1 - (((X - cx) ** 2 + (Y - cy) ** 2) ** 0.5 - r2) / f2))(r0, fw)))
     page = _poly_int([(0, 0), (W, 0), (W, H), (0, H)])
     colour = {}
@@ -223,6 +223,7 @@ def grain_chevrons(rng, W, H, pal=None):
     right = [x1 - inset * ((j + 1) % 2) for j in range(rows + 1)]
     base = -shift - w * 4
     grains = []
+    fade_p = rng.uniform(0.55, 0.8)
     for r in range(rows):
         ya, yb = y0 + r * rh, y0 + (r + 1) * rh
         row = _poly_int([(left[r], ya), (right[r], ya), (right[r + 1], yb), (left[r + 1], yb)])
@@ -235,11 +236,13 @@ def grain_chevrons(rng, W, H, pal=None):
             if st:
                 c = seq[k % len(seq)]
                 doc.add("Stripes", Shape(evenodd=True, path=_to_path(st), fill=c))
-                if rng.random() < 0.4:                       # a neighbouring stripe's colour fades in and out along this one
-                    other = seq[(k + rng.choice([-1, 1])) % len(seq)]
-                    py = ya + rh * rng.uniform(0.15, 0.85)
-                    sig = rh * rng.uniform(0.25, 0.45)
-                    grains.append((st, other, lambda X, Y, py=py, sig=sig: 1 - abs(Y - py) / sig))
+                if rng.random() < fade_p:                    # a long dithered fade into a neighbouring colour along the stripe
+                    other = seq[(k + rng.choice([-1, 1, 2])) % len(seq)]
+                    span = rh * rng.uniform(0.75, 1.1)
+                    if rng.random() < 0.5:
+                        grains.append((st, other, lambda X, Y, ya=ya, span=span: 1 - (Y - ya) / span))
+                    else:
+                        grains.append((st, other, lambda X, Y, yb=yb, span=span: 1 - (yb - Y) / span))
             k += 1
         base += s * shift
     _dither_layer(doc, "Grain", W, H, grains, rng, rng.choice([380, 460]))
