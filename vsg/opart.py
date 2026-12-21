@@ -10,7 +10,7 @@ from .core import Doc, Shape, shade
 from .refs7 import _info
 from .retro3d import seal
 from .overprint import _union, _polys, _clip, _to_path, SC
-from .spectrum import SPECTRA, _ramp, _fill_rings, _pixel_glow
+from .spectrum import SPECTRA, _ramp, _fill_rings, _pixel_glow, spec_pick
 
 INK, PAPER = "#0B0B0E", "#F7F7F5"
 PATTERNS = ["stripes", "fine", "chevrons", "rings", "squares", "sunburst", "checks", "dots", "warp_checks", "moire", "grid3d", "noise"]
@@ -18,7 +18,7 @@ GREYS = ["#0B0B0E", "#2A2A2E", "#4A4A4F", "#6E6E73", "#9A9A9E", "#C4C4C6", "#E4E
 
 
 def _scheme(rng):
-    name = rng.choice(list(SPECTRA))
+    name = spec_pick(rng)
     accent = rng.random() < 0.25                              # sometimes the patterns are printed in a colour instead of black
     ink = rng.choice(["#1A2BD8", "#E0115F", "#0A7A5A", "#5A2BD8"]) if accent else INK
     return name, SPECTRA[name], ink

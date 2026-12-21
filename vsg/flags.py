@@ -275,10 +275,34 @@ POPULAR = ["US", "GB", "CA", "AU", "DE", "FR", "IT", "ES", "MX", "BR", "JP", "CN
            "GB-ENG", "GB-WLS", "EU", "IS", "HR", "RS", "QA", "KW", "TW", "RU", "IR", "IQ", "GH", "ET"]
 
 
+def chosen():
+    """The countries picked under Customize (codes or names, comma separated), as flag codes; [] = any."""
+    from . import params
+    raw = (params.get().countries or "").strip()
+    if not raw:
+        return []
+    table = flagdata.table()
+    by_name = {info(c)[0].split(" (")[0].lower(): c for c in table}
+    by_name.update({info(c)[0].lower(): c for c in table})
+    out = []
+    for tok in raw.replace(";", ",").split(","):
+        t = tok.strip()
+        if not t:
+            continue
+        c = t.upper() if t.upper() in table else by_name.get(t.lower())
+        if c and c not in out:
+            out.append(c)
+    return out
+
+
 def _pick(rng, maxc=None):
     """A country: one whose national day is coming up (buyers shop weeks ahead) a good part of the time, popular ones
-    more often, but every flag turns up."""
+    more often, but every flag turns up. Countries picked under Customize win."""
     roll = rng.random()
+    mine = chosen()
+    if mine:
+        ok = [c for c in mine if not maxc or complexity(c) <= maxc] or mine
+        return rng.choice(ok)
     soon = sorted({h[0] for h in upcoming()} & set(codes()))
     if soon and roll < 0.4:
         pool = soon
@@ -298,6 +322,11 @@ def _region_set(rng, n):
     """(label, codes) for a flag set: a region or sub-region, or the world's popular flags."""
     t = codes()
     roll = rng.random()
+    mine = chosen()
+    if len(mine) >= 2:
+        regs = {info(c)[1] for c in mine}
+        label = REGIONS.get(next(iter(regs)), "the World") if len(regs) == 1 else "the World"
+        return label, sorted(mine[:max(n, 2)], key=lambda c: info(c)[0])
     if roll < 0.2:
         pool = [c for c in POPULAR if c in t and not c.startswith("GB-") and c != "EU"]
         rng.shuffle(pool)
@@ -661,7 +690,7 @@ def flag_map(rng, W, H, pal):
         if code in _mappable() and _map_area(info(code)[3]) >= 0.8:
             break
     else:
-        code = "US"
+        code = next((c for c in chosen() if c in _mappable()), "US")
     name, reg, sub, a3, _h = info(code)
     nm = name.split(" (")[0]
     rings = _map_rings(a3)
@@ -734,6 +763,8 @@ def _sampler(code, cols):
 
 def _pick_fx(rng, maxc=None):
     """Effect styles: a country, or now and then a US state or Canadian province."""
+    if chosen():
+        return _pick(rng, maxc)
     if rng.random() < 0.22:
         grp = "US" if rng.random() < 0.65 else "CA"
         return rng.choice([c for c in state_codes(grp) if not maxc or complexity(c) <= maxc] or state_codes(grp))

@@ -1069,6 +1069,52 @@ class App(SimpleMode, tk.Tk):
             pass
 
     # ---------------------------------------------------------------- Customize tab
+    def _country_pick(self, var):
+        """Pick flag countries from a searchable list (several at once with Ctrl or Shift)."""
+        from vsg import flags as _flags
+        win = tk.Toplevel(self)
+        win.title("Flag countries")
+        win.transient(self)
+        rows = sorted(((_flags.info(c)[0].split(" (")[0], c) for c in _flags.codes()))
+        rows += sorted(((_flags.info(c)[0].split(" (")[0] + " (state)", c) for c in _flags.state_codes("US")))
+        rows += sorted(((_flags.info(c)[0].split(" (")[0] + " (province)", c) for c in _flags.state_codes("CA")))
+        have = set(_flags.chosen()) if var.get().strip() else set()
+        q = tk.StringVar()
+        ttk.Entry(win, textvariable=q, width=34).pack(fill="x", padx=10, pady=(10, 4))
+        lb = tk.Listbox(win, selectmode="extended", height=16, width=40, exportselection=False)
+        lb.pack(fill="both", expand=True, padx=10)
+        shown = []
+
+        def fill(*_a):
+            keep = {shown[i][1] for i in lb.curselection()} | have
+            lb.delete(0, "end")
+            shown.clear()
+            t = q.get().strip().lower()
+            for name, code in rows:
+                if not t or t in name.lower() or t == code.lower():
+                    shown.append((name, code))
+                    lb.insert("end", f"{name}  ({code})")
+                    if code in keep:
+                        lb.selection_set("end")
+
+        def remember(*_a):
+            vis = {c for _n, c in shown}
+            have.difference_update(vis)
+            have.update(shown[i][1] for i in lb.curselection())
+        lb.bind("<<ListboxSelect>>", remember)
+        q.trace_add("write", fill)
+        fill()
+        br = ttk.Frame(win)
+        br.pack(fill="x", padx=10, pady=10)
+
+        def use():
+            remember()
+            var.set(", ".join(sorted(have)))
+            win.destroy()
+        ttk.Label(br, text="Ctrl-click to pick several", style="Hint.TLabel").pack(side="left")
+        ttk.Button(br, text="Use these", style="Accent.TButton", command=use).pack(side="right")
+        ttk.Button(br, text="Any country", command=lambda: (var.set(""), win.destroy())).pack(side="right", padx=6)
+
     def _place_search(self, var, on_pick=None):
         """Search the built-in gazetteer and put the chosen place into var."""
         from vsg import maploc
@@ -1199,6 +1245,23 @@ class App(SimpleMode, tk.Tk):
         ttk.Label(f, text="Map place: search any city, country, state, sea, strait, island or region (e.g. Strait of Hormuz) "
                           "for the Local map styles under World maps; empty = a well-known place at random. "
                           "Calendar year 0 = next year.", style="Hint.TLabel", wraplength=340).pack(anchor="w")
+
+        self._section(f, "Subjects and colours")
+        g = ttk.Frame(f)
+        g.pack(fill="x")
+        g.columnconfigure(1, weight=1)
+        ttk.Label(g, text="Flag countries").grid(row=0, column=0, sticky="w", pady=2)
+        ce = ttk.Frame(g)
+        ce.grid(row=0, column=1, sticky="ew", padx=8)
+        ttk.Entry(ce, textvariable=self.pv["countries"], width=22).pack(side="left", fill="x", expand=True)
+        ttk.Button(ce, text="🔍", width=3, command=lambda: self._country_pick(self.pv["countries"])).pack(side="left", padx=(4, 0))
+        ttk.Button(ce, text="✕", width=3, command=lambda: self.pv["countries"].set("")).pack(side="left", padx=(2, 0))
+        ttk.Label(g, text="Spectrum colours").grid(row=1, column=0, sticky="w", pady=2)
+        ttk.Combobox(g, textvariable=self.pv["spectrum"], values=["auto", "spectrum", "ice", "fire", "holo", "candy", "rainbow", "mono"],
+                     state="readonly", width=10).grid(row=1, column=1, sticky="w", padx=8)
+        ttk.Label(f, text="Flag countries: every flag style uses only these (e.g. US, or US, Canada, Mexico); empty = any country. "
+                          "Spectrum colours: the colour set for the op art, glitch, pipe and dither styles under Retro 3D & dither; auto = mixed.",
+                  style="Hint.TLabel", wraplength=340).pack(anchor="w")
 
         self._section(f, "Mix and copy space (backgrounds)")
         g = ttk.Frame(f)

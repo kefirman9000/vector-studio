@@ -23,7 +23,17 @@ SPECTRA = {
     "fire": ["#05050A", "#4A0A28", "#C2123C", "#FF5A1E", "#FFB21E", "#FFF2A6", "#FFFFFF"],
     "holo": ["#2A2A4A", "#6A5AFF", "#3FD6FF", "#7DFFC8", "#FFF07A", "#FF8AD8", "#9A6AFF", "#2A2A4A"],
     "candy": ["#FFFFFF", "#FFD1F0", "#FF5AC8", "#8A3AFF", "#2A8AFF", "#7AF0FF", "#FFFFFF"],
+    "rainbow": ["#1D3BFF", "#2EA6FF", "#2FB37A", "#BFE36A", "#FFE14D", "#FFB12E", "#FF6A1E", "#FF2E1F"],
+    "mono": ["#0B0B0E", "#2A2A2E", "#4A4A4F", "#6E6E73", "#9A9A9E", "#C4C4C6", "#E4E4E3", "#F7F7F5"],
 }
+
+
+def spec_pick(rng):
+    """A spectrum name: the one chosen under Customize, or one at random (the roll is made either way, so layouts stay put)."""
+    from . import params
+    name = rng.choice(list(SPECTRA))
+    want = params.get().spectrum
+    return want if want in SPECTRA else name
 
 
 def _hex(c):
@@ -175,7 +185,7 @@ def glitch_bands(rng, W, H, pal=None):
     dark = rng.random() < 0.6
     bg = "#060608" if dark else "#F7F6F2"
     fg = "#F7F6F2" if dark else "#0C0C10"
-    spec_name = rng.choice(list(SPECTRA))
+    spec_name = spec_pick(rng)
     stops = SPECTRA[spec_name]
     vertical = rng.random() < 0.35
     L, T = (H, W) if vertical else (W, H)                  # L along the bars, T across them
@@ -427,7 +437,7 @@ def op_collage(rng, W, H, pal=None):
     wall = rng.random() < 0.55                               # a layered piece on a light wall, or panels filling the page
     bg = rng.choice(["#F4F4F2", "#FFFFFF", "#EDEDEB"]) if wall else "#0A0A0C"
     ink, paper = "#0B0B0E", "#F7F7F5"
-    spec_name = rng.choice(list(SPECTRA))
+    spec_name = spec_pick(rng)
     stops = SPECTRA[spec_name]
     m = min(W, H)
     n = rng.randint(6, 9)
@@ -500,7 +510,7 @@ def op_collage(rng, W, H, pal=None):
 
 # ---------------------------------------------------------------- full-page glow and warped op art
 def pixel_glow(rng, W, H, pal=None):
-    spec_name = rng.choice(list(SPECTRA))
+    spec_name = spec_pick(rng)
     stops = SPECTRA[spec_name] if rng.random() < 0.6 else SPECTRA[spec_name][::-1]
     bg = _ramp(stops, 10)[0]
     doc = Doc(W, H, bg)
@@ -522,7 +532,7 @@ def op_warp(rng, W, H, pal=None):
     """Full-page warped op art: a bent checkerboard, or stripes swelling around a bulge, in black and white or spectrum."""
     import pyclipper as pc
     kind = rng.choice(["checks", "stripes", "stripes"])
-    spec_name = rng.choice(list(SPECTRA))
+    spec_name = spec_pick(rng)
     stops = SPECTRA[spec_name]
     colour = rng.random() < 0.5
     doc = Doc(W, H, INK_DARK if colour else rng.choice(["#F7F7F5", "#FFFFFF"]))
