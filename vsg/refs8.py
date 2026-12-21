@@ -273,13 +273,27 @@ def _suit(kind, cx, cy, s):
 def _add_suit(doc, L, kind, cx, cy, s, fill, stroke=None, lw=0.0):
     """Clubs and spades have stems; clubs are three circles."""
     if kind == "club":
-        parts = [circle(cx, cy - s * 0.42, s * 0.36), circle(cx - s * 0.42, cy + s * 0.12, s * 0.36), circle(cx + s * 0.42, cy + s * 0.12, s * 0.36),
-                 circle(cx, cy, s * 0.2)]
+        # three round leaves with a filled heart between them; the outline is smoothed where they meet
+        parts = [circle(cx, cy - s * 0.47, s * 0.37), circle(cx - s * 0.43, cy + s * 0.13, s * 0.37), circle(cx + s * 0.43, cy + s * 0.13, s * 0.37),
+                 circle(cx, cy - s * 0.04, s * 0.26)]
     else:
         parts = [_suit(kind, cx, cy, s)]
     if kind in ("club", "spade"):
-        parts.append(smooth_closed([(cx - s * 0.06, cy + s * 0.2), (cx + s * 0.06, cy + s * 0.2), (cx + s * 0.18, cy + s * 0.88),
-                                    (cx + s * 0.32, cy + s * 0.98), (cx - s * 0.32, cy + s * 0.98), (cx - s * 0.18, cy + s * 0.88)], 0.4))
+        # a slim stem that flares out in a smooth curve to a flat foot
+        top = cy + (s * 0.02 if kind == "club" else s * 0.25)
+        stem = [(cx - s * 0.05, top), (cx + s * 0.05, top)]
+        stem += [(cx + s * (0.05 + 0.3 * t ** 2.2), top + (cy + s * 0.98 - top) * t) for t in [i / 10 for i in range(1, 11)]]
+        stem += [(cx - s * (0.05 + 0.3 * t ** 2.2), top + (cy + s * 0.98 - top) * t) for t in [i / 10 for i in range(10, 0, -1)]]
+        parts.append(polygon(stem))
+        try:
+            path = _union_paths(parts, round_in=s * 0.07)
+            if stroke:
+                doc.add(L, Shape(path, fill=fill, stroke=stroke, width=lw, evenodd=True))
+            else:
+                doc.add(L, Shape(path, fill=fill, evenodd=True))
+            return
+        except Exception:
+            pass
     if stroke:
         try:
             doc.add(L, Shape(_union_paths(parts), fill=fill, stroke=stroke, width=lw, evenodd=True))
@@ -290,14 +304,24 @@ def _add_suit(doc, L, kind, cx, cy, s, fill, stroke=None, lw=0.0):
         doc.add(L, Shape(p, fill=fill, stroke=stroke, width=lw))
 
 
-def _union_paths(paths):
-    from .outline import _fill_polys, _union, _to_path
+def _union_paths(paths, round_in=0.0):
+    """One outline for several overlapping shapes. round_in rounds the inner corners where they meet by that radius."""
+    from .outline import _fill_polys, _union, _to_path, SC
     import pyclipper as pc
     polys = []
     for p in paths:
         for q in _fill_polys(p, 1.0):
             polys.append(q if pc.Orientation(q) else q[::-1])   # same winding, so overlaps merge instead of cancelling
-    return _to_path(_union(polys))
+    res = _union(polys)
+    if round_in > 0:
+        d = round_in * SC
+        co = pc.PyclipperOffset(arc_tolerance=max(1.0, d * 0.01))
+        co.AddPaths(res, pc.JT_ROUND, pc.ET_CLOSEDPOLYGON)
+        grown = co.Execute(d)
+        co = pc.PyclipperOffset(arc_tolerance=max(1.0, d * 0.01))
+        co.AddPaths(grown, pc.JT_ROUND, pc.ET_CLOSEDPOLYGON)
+        res = co.Execute(-d)
+    return _to_path(res)
 
 
 SUIT_RED, SUIT_BLACK = "#D62839", "#1B1B1F"
