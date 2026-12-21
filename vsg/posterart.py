@@ -1,0 +1,504 @@
+"""Poster-style op art (general techniques from screen-print and riso posters, no particular works):
+  grain_burst     - rays from a centre cut into blocks of poster colours, each block grained into its neighbour; line marks
+  grain_chevrons  - stacked zigzag rows of diagonal colour stripes meeting as chevrons, sprayed grain, starbursts in the gaps
+  gradient_mosaic - the page split into many cells and thin strips, each a soft stepped gradient between two colours
+  nested_bands    - two sets of nested rounded bands (teardrop squares) overlapping, the overlaps printed darker
+  veil_bars       - tall overlapping bars of see-through ink, mixing where they cross, fading to paper at the foot
+  folded_ribbons  - ribbons folding back and forth down the page, each fold a stepped rainbow gradient"""
+import math
+
+from .core import Doc, Shape, Path, polygon, mix
+from .refs7 import _info
+from .retro3d import seal, _blend
+from .overprint import _union, _polys, _clip, _to_path, _regions, SC
+from .spectrum import _ramp
+
+CREAM = "#FBF6EC"
+POSTER_SETS = [["#FF4A1C", "#FFD60A", "#0A5CFF", "#F7A1D4", "#9BD7F2", "#111111"],
+               ["#E63946", "#F1C453", "#2A9D8F", "#264653", "#F4A3A8", "#A8DADC"],
+               ["#FF5D8F", "#FFB703", "#3A86FF", "#8338EC", "#06D6A0", "#1B1B1E"],
+               ["#D7263D", "#F46036", "#2E294E", "#1B998B", "#C5D86D", "#F2E3BC"]]
+
+
+def _poly_int(pts):
+    return _polys([pts])
+
+
+def _inside(pt, polys):
+    import pyclipper as pc
+    p = (int(pt[0] * SC), int(pt[1] * SC))
+    return any(pc.PointInPolygon(p, q) != 0 for q in polys)
+
+
+def _dots(points, s):
+    p = Path()
+    for x, y in points:
+        p.M(x - s, y - s)
+        p.L(x + s, y - s)
+        p.L(x + s, y + s)
+        p.L(x - s, y + s)
+        p.Z()
+    return p
+
+
+def _grain(rng, polys, bbox, density, n):
+    """Up to n points inside polys, kept with probability density(x, y)."""
+    x0, y0, x1, y1 = bbox
+    out = []
+    for _ in range(n):
+        x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+        if rng.random() < density(x, y) and _inside((x, y), polys):
+            out.append((x, y))
+    return out
+
+
+def _bbox(polys):
+    xs = [p[0] / SC for q in polys for p in q]
+    ys = [p[1] / SC for q in polys for p in q]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _dither_layer(doc, layer, W, H, items, rng, cols_n):
+    """Dithered gradients: items are (cell polygons, colour, t(X, Y)) with t 1 where the colour is solid and 0 where it is gone.
+    Each cell is laid on a fine pixel grid; a pixel takes the colour where t beats a threshold (grain noise or ordered Bayer),
+    so the colour fades across the cell as a real dithered gradient. Pixels in a row are merged into runs."""
+    import numpy as np
+    import pyclipper as pc
+    from PIL import Image, ImageDraw
+    from .retro3d import BAYER
+    px = W / cols_n
+    rows = int(math.ceil(H / px))
+    yy, xx = np.mgrid[0:rows, 0:cols_n]
+    X, Y = (xx + 0.5) * px, (yy + 0.5) * px
+    if rng.random() < 0.3:
+        th = np.tile(BAYER, (rows // 8 + 1, cols_n // 8 + 1))[:rows, :cols_n]
+    else:
+        th = np.random.default_rng(rng.randrange(1 << 30)).random((rows, cols_n))
+    out = np.full((rows, cols_n), -1, int)
+    colours = []
+    for polys, col, tf in items:
+        img = Image.new("L", (cols_n, rows), 0)
+        d = ImageDraw.Draw(img)
+        for q in sorted(polys, key=lambda q: not pc.Orientation(q)):
+            d.polygon([(x / SC / px, y / SC / px) for x, y in q], fill=255 if pc.Orientation(q) else 0)
+        t = np.clip(tf(X, Y), 0, 1) ** 1.2
+        hit = (np.array(img) > 0) & (t > th)
+        if col not in colours:
+            colours.append(col)
+        out[hit] = colours.index(col)
+    for ci, col in enumerate(colours):
+        p = Path()
+        n = 0
+        for r in range(rows):
+            row = (out[r] == ci).astype(np.int8)
+            if not row.any():
+                continue
+            idx = np.flatnonzero(np.diff(np.concatenate(([0], row, [0]))))
+            for a, b in zip(idx[::2], idx[1::2]):
+                x0, x1, y0 = a * px, b * px, r * px
+                p.M(x0, y0)
+                p.L(x1, y0)
+                p.L(x1, y0 + px)
+                p.L(x0, y0 + px)
+                p.Z()
+                n += 1
+        if n:
+            doc.add(layer, Shape(p, fill=col, evenodd=True))
+
+
+def _star(doc, layer, cx, cy, r, n, col, lw):
+    for k in range(n):
+        a = math.pi * k / n
+        c, s = math.cos(a), math.sin(a)
+        doc.add(layer, Shape(polygon([(cx - c * r - s * lw, cy - s * r + c * lw), (cx + c * r - s * lw, cy + s * r + c * lw),
+                                      (cx + c * r + s * lw, cy + s * r - c * lw), (cx - c * r + s * lw, cy - s * r - c * lw)]), fill=col))
+
+
+def _rings(doc, layer, cx, cy, r, n, col, lw):
+    for k in range(n):
+        rr = r * (1 - k / n)
+        o = [(cx + rr * math.cos(q * math.pi / 60), cy + rr * math.sin(q * math.pi / 60)) for q in range(121)]
+        i = [(cx + (rr - lw) * math.cos(q * math.pi / 60), cy + (rr - lw) * math.sin(q * math.pi / 60)) for q in range(121)][::-1]
+        doc.add(layer, Shape(polygon(o + i), fill=col))
+
+
+# ---------------------------------------------------------------- grainy ray burst
+def grain_burst(rng, W, H, pal=None):
+    import pyclipper as pc
+    cols = rng.choice(POSTER_SETS)
+    doc = Doc(W, H, CREAM)
+    for ln in ("Rays", "Grain", "Marks"):
+        doc.layer(ln)
+    m = min(W, H)
+    cx, cy = W / 2, H / 2
+    D = math.hypot(W, H)
+    n = rng.choice([20, 24, 28, 32])
+    a0 = rng.uniform(0, 2 * math.pi / n)
+    bowtie = rng.random() < 0.6
+    gap = math.radians(rng.uniform(14, 22))
+    zoning = rng.choice(["columns", "columns", "columns", "rings"])
+    nz = rng.choice([3, 4])
+    if zoning == "columns":                                  # cuts spaced like receding walls: the blocks read as a 3D tunnel
+        g = rng.uniform(1.2, 1.5)
+        first = W / 2 * (g - 1) / (g ** nz - 1)
+        bounds = [0.0]
+        for k in range(nz):
+            bounds.append(bounds[-1] + first * g ** k)
+        bounds[-1] = W
+        zones = []
+        for z in range(nz):
+            a_, b_ = bounds[z], bounds[z + 1]
+            fw = (b_ - a_) * rng.uniform(0.55, 0.95)
+            zones.append((z, _poly_int([(cx + a_, -10), (cx + b_, -10), (cx + b_, H + 10), (cx + a_, H + 10)]) +
+                          _poly_int([(cx - b_, -10), (cx - a_, -10), (cx - a_, H + 10), (cx - b_, H + 10)]),
+                          (lambda a2, f2: (lambda X, Y: 1 - (abs(X - cx) - a2) / f2))(a_, fw)))
+    else:
+        g = rng.uniform(1.4, 1.7)
+        first = D / 2 * (g - 1) / (g ** nz - 1)
+        radii = [0.0]
+        for k in range(nz):
+            radii.append(radii[-1] + first * g ** k)
+        radii[-1] = D
+        zones = []
+        for z in range(nz):
+            r0, r1 = radii[z], radii[z + 1]
+            S = _poly_int([(cx + r1 * math.cos(q * math.pi / 90), cy + r1 * math.sin(q * math.pi / 90)) for q in range(180)])
+            if r0 > 0:
+                S = _clip(S, _poly_int([(cx + r0 * math.cos(q * math.pi / 90), cy + r0 * math.sin(q * math.pi / 90)) for q in range(180)]),
+                          pc.CT_DIFFERENCE)
+            fw = (min(r1, m) - r0) * rng.uniform(0.55, 0.95) + 1
+            zones.append((z, S, (lambda r2, f2: (lambda X, Y: 1 - (((X - cx) ** 2 + (Y - cy) ** 2) ** 0.5 - r2) / f2))(r0, fw)))
+    page = _poly_int([(0, 0), (W, 0), (W, H), (0, H)])
+    colour = {}
+    items = []
+    for i in range(n):
+        a, b = a0 + 2 * math.pi * i / n, a0 + 2 * math.pi * (i + 1) / n
+        mid = (a + b) / 2
+        if bowtie and abs(math.cos(mid)) < math.sin(gap):
+            continue                                         # the empty wedges above and below the centre
+        wedge = _poly_int([(cx, cy), (cx + D * math.cos(a), cy + D * math.sin(a)), (cx + D * math.cos(b), cy + D * math.sin(b))])
+        for z, Z, tf in zones:
+            cell = _clip(_clip(wedge, Z, pc.CT_INTERSECTION), page, pc.CT_INTERSECTION)
+            if not cell:
+                continue
+            avoid = {colour.get((i, z - 1)), colour.get((i - 1, z))}
+            c = rng.choice([q for q in cols if q not in avoid] or cols)
+            colour[(i, z)] = c
+            doc.add("Rays", Shape(evenodd=True, path=_to_path(cell), fill=c))
+            if z > 0 and rng.random() < 0.8:                  # the inner neighbour's colour fades out across this block
+                items.append((cell, colour.get((i, z - 1)) or rng.choice(cols), tf))
+    _dither_layer(doc, "Grain", W, H, items, rng, rng.choice([260, 320, 380]))
+    if bowtie:
+        ink = "#111111"
+        _star(doc, "Marks", cx, cy - m * 0.32, m * 0.06, 9, ink, m * 0.0018)
+        _rings(doc, "Marks", cx, cy + m * 0.32, m * 0.06, 5, ink, m * 0.0036)
+    seal(doc, W, H)
+    title = ("Grainy Retro Ray Burst Poster, Radiating Wedges Receding Like a 3D Tunnel, Bold Poster Colors with Dithered Grain Gradients, "
+             "Mid Century Geometric Abstract Background")
+    return doc, _info("grain_burst", "Grainy Ray Burst", title, ["Grainy Ray Burst", "Retro Sunburst Poster", "Grain Texture Rays"],
+                      "Rays from a centre cut into blocks of poster colours, each block grained into its neighbour.",
+                      ["sunburst", "rays", "radial", "grain", "grainy", "texture", "retro", "poster", "mid century", "geometric",
+                       "abstract", "colorful", "screen print", "risograph", "background"], cols[:3], CREAM, element=False,
+                      extra={"themed": True, "noun": ""})
+
+
+# ---------------------------------------------------------------- grainy chevrons
+def grain_chevrons(rng, W, H, pal=None):
+    import pyclipper as pc
+    cols = rng.choice(POSTER_SETS)
+    seq = cols[:]
+    rng.shuffle(seq)
+    doc = Doc(W, H, CREAM)
+    for ln in ("Stripes", "Grain", "Marks"):
+        doc.layer(ln)
+    m = min(W, H)
+    rows = rng.choice([4, 5, 6])
+    x0, x1 = W * 0.05, W * 0.95
+    y0, y1 = H * 0.04, H * 0.96
+    rh = (y1 - y0) / rows
+    inset = (x1 - x0) * rng.uniform(0.2, 0.3)
+    w = (x1 - x0) / rng.choice([14, 18, 22])
+    shift = rh * rng.uniform(0.7, 1.3)
+    left = [x0 + inset * (j % 2) for j in range(rows + 1)]
+    right = [x1 - inset * ((j + 1) % 2) for j in range(rows + 1)]
+    base = -shift - w * 4
+    grains = []
+    for r in range(rows):
+        ya, yb = y0 + r * rh, y0 + (r + 1) * rh
+        row = _poly_int([(left[r], ya), (right[r], ya), (right[r + 1], yb), (left[r + 1], yb)])
+        s = 1 if r % 2 == 0 else -1
+        k = 0
+        while base + k * w < W + shift + w * 4:
+            xt = base + k * w
+            xb = xt + s * shift
+            st = _clip(_poly_int([(xt, ya), (xt + w, ya), (xb + w, yb), (xb, yb)]), row, pc.CT_INTERSECTION)
+            if st:
+                c = seq[k % len(seq)]
+                doc.add("Stripes", Shape(evenodd=True, path=_to_path(st), fill=c))
+                if rng.random() < 0.4:                       # a neighbouring stripe's colour fades in and out along this one
+                    other = seq[(k + rng.choice([-1, 1])) % len(seq)]
+                    py = ya + rh * rng.uniform(0.15, 0.85)
+                    sig = rh * rng.uniform(0.25, 0.45)
+                    grains.append((st, other, lambda X, Y, py=py, sig=sig: 1 - abs(Y - py) / sig))
+            k += 1
+        base += s * shift
+    _dither_layer(doc, "Grain", W, H, grains, rng, rng.choice([380, 460]))
+    ink = "#111111"
+    for j in range(rows + 1):                                 # starbursts in the gaps the zigzag leaves
+        if rng.random() < 0.25:
+            continue
+        r_ = inset * rng.uniform(0.18, 0.28)
+        y = y0 + j * rh
+        y = min(max(y, y0 + r_ * 1.2), y1 - r_ * 1.2)
+        if j % 2 == 1:
+            _star(doc, "Marks", x0 + inset * 0.45, y, r_, 14, ink, m * 0.0016)
+        else:
+            _star(doc, "Marks", x1 - inset * 0.45, y, r_, 14, ink, m * 0.0016)
+    seal(doc, W, H)
+    title = ("Grainy Zigzag Chevron Stripes Poster, Bold Retro Colors with Dithered Grain Gradients and Line Starbursts, "
+             "Screen Print Style Geometric Abstract Art")
+    return doc, _info("grain_chevrons", "Grainy Chevron Stripes", title, ["Grainy Chevron Stripes", "Zigzag Stripe Poster", "Retro Chevron Grain"],
+                      "Zigzag rows of diagonal colour stripes meeting as chevrons, with sprayed grain and starbursts.",
+                      ["chevron", "zigzag", "stripes", "grain", "grainy", "texture", "retro", "poster", "geometric", "abstract",
+                       "colorful", "screen print", "starburst", "70s", "art"], cols[:3], CREAM, element=False, extra={"themed": True, "noun": ""})
+
+
+# ---------------------------------------------------------------- gradient mosaic
+GRAD_COLS = ["#FF3D7F", "#FF9E1B", "#FFE14D", "#C6F24E", "#36D6E7", "#3B5BFF", "#8E5CFF", "#F4F4FF", "#FF6B4A", "#B8E1FF",
+             "#E9D5FF", "#FFFFFF", "#D61F6A", "#1E2BD8"]
+
+
+def gradient_mosaic(rng, W, H, pal=None):
+    doc = Doc(W, H, "#FFFFFF")
+    doc.layer("Cells")
+    cells = [(0.0, 0.0, float(W), float(H))]
+    target = rng.randint(28, 60)
+    minside = min(W, H) * 0.05
+    while len(cells) < target:
+        cells.sort(key=lambda r: (r[2] - r[0]) * (r[3] - r[1]))
+        x0, y0, x1, y1 = cells.pop()
+        f = rng.choice([0.5, 1 / 3, 2 / 3, 0.25, 0.75, 0.4, 0.6])
+        if (x1 - x0) > (y1 - y0) * rng.uniform(0.7, 1.4) and (x1 - x0) * min(f, 1 - f) > minside:
+            xm = x0 + (x1 - x0) * f
+            cells += [(x0, y0, xm, y1), (xm, y0, x1, y1)]
+        elif (y1 - y0) * min(f, 1 - f) > minside:
+            ym = y0 + (y1 - y0) * f
+            cells += [(x0, y0, x1, ym), (x0, ym, x1, y1)]
+        else:
+            cells.insert(0, (x0, y0, x1, y1))
+            break
+    steps = rng.choice([14, 18, 24])
+
+    def grad(x0, y0, x1, y1, vertical):
+        stops = rng.sample(GRAD_COLS, rng.choice([2, 2, 3]))
+        ramp = _ramp(stops, steps)
+        L = (y1 - y0) if vertical else (x1 - x0)
+        e = L / steps * 0.04
+        for k in range(steps):
+            a, b = L * k / steps, L * (k + 1) / steps + e
+            pts = [(x0, y0 + a), (x1, y0 + a), (x1, y0 + b), (x0, y0 + b)] if vertical else \
+                [(x0 + a, y0), (x0 + b, y0), (x0 + b, y1), (x0 + a, y1)]
+            doc.add("Cells", Shape(polygon(pts), fill=ramp[k]))
+    for x0, y0, x1, y1 in cells:
+        if rng.random() < 0.25 and (x1 - x0) > minside * 1.5:   # thin strips, each its own gradient
+            ns = rng.randint(3, 7)
+            cuts = sorted(rng.uniform(x0, x1) for _ in range(ns - 1))
+            xs = [x0] + cuts + [x1]
+            for a, b in zip(xs, xs[1:]):
+                grad(a, y0, b, y1, True)
+        else:
+            grad(x0, y0, x1, y1, rng.random() < 0.65)
+    seal(doc, W, H)
+    title = ("Gradient Mosaic of Soft Color Blocks, Rectangles and Thin Strips in Iridescent Stepped Gradients, "
+             "Modern Abstract Geometric Background")
+    return doc, _info("gradient_mosaic", "Gradient Block Mosaic", title, ["Gradient Block Mosaic", "Iridescent Gradient Grid", "Color Block Gradients"],
+                      "The page split into many cells and strips, each a soft stepped gradient.",
+                      ["gradient", "mosaic", "color blocks", "rectangles", "iridescent", "holographic", "abstract", "geometric",
+                       "modern", "colorful", "background", "pastel", "vibrant", "grid"], GRAD_COLS[:3], "#FFFFFF", element=False,
+                      extra={"themed": True, "noun": ""})
+
+
+# ---------------------------------------------------------------- nested bands
+RETRO = ["#E85D8A", "#EDB3A0", "#F24C1B", "#6B7F78", "#5A2148", "#8ECBC8", "#ECC94B", "#EFDCA0", "#9AACB5", "#1D5D86", "#B8A04F",
+         "#2E6F57", "#F7A440"]
+
+
+def _offset(polys, d):
+    import pyclipper as pc
+    co = pc.PyclipperOffset(arc_tolerance=max(1.0, abs(d) * 0.005))
+    co.AddPaths(polys, pc.JT_ROUND, pc.ET_CLOSEDPOLYGON)
+    return co.Execute(d)
+
+
+def _rounded(cx, cy, s, sharp, r):
+    """A square of side s with three corners rounded (radius r) and one left sharp: a teardrop square."""
+    h = s / 2
+    corners = [(cx - h, cy - h, math.pi), (cx + h, cy - h, 1.5 * math.pi), (cx + h, cy + h, 0.0), (cx - h, cy + h, 0.5 * math.pi)]
+    pts = []
+    for k, (x, y, a0) in enumerate(corners):
+        if k == sharp:
+            pts.append((x, y))
+            continue
+        ox = x + (r if k in (0, 3) else -r)
+        oy = y + (r if k in (0, 1) else -r)
+        for q in range(19):
+            a = a0 + (math.pi / 2) * q / 18
+            pts.append((ox + r * math.cos(a), oy + r * math.sin(a)))
+    return pts
+
+
+def nested_bands(rng, W, H, pal=None):
+    import pyclipper as pc
+    doc = Doc(W, H, rng.choice(["#FFFFFF", CREAM, "#F2EEE6"]))
+    doc.layer("Bands")
+    m = min(W, H)
+    pal_ = RETRO[:]
+    rng.shuffle(pal_)
+    sA = m * rng.uniform(0.78, 0.88)
+    cxA, cyA = W / 2 - m * 0.06, H / 2 + m * 0.04
+    sharpA = rng.randrange(4)
+    A = _poly_int(_rounded(cxA, cyA, sA, sharpA, sA * rng.uniform(0.4, 0.5)))
+    nA = rng.choice([5, 6, 7])
+    wA = sA * 0.5 / (nA + 1.6)
+    ringsA = []
+    for k in range(nA):
+        R = _clip(_offset(A, -k * wA * SC), _offset(A, -(k + 1) * wA * SC), pc.CT_DIFFERENCE)
+        ringsA.append((R, pal_[k % len(pal_)]))
+        doc.add("Bands", Shape(evenodd=True, path=_to_path(R), fill=pal_[k % len(pal_)]))
+    unionA = _union([q for R, _c in ringsA for q in R])
+    sB = sA * rng.uniform(0.5, 0.65)
+    ang = rng.uniform(0, 2 * math.pi)
+    cxB, cyB = cxA + math.cos(ang) * sA * 0.25, cyA + math.sin(ang) * sA * 0.25
+    B = _poly_int(_rounded(cxB, cyB, sB, rng.randrange(4), sB * rng.uniform(0.4, 0.5)))
+    nB = rng.choice([3, 4, 5])
+    wB = sB * 0.5 / (nB + 1.3)
+    for k in range(nB):
+        cB = pal_[(nA + k) % len(pal_)]
+        R = _clip(_offset(B, -k * wB * SC), _offset(B, -(k + 1) * wB * SC), pc.CT_DIFFERENCE)
+        out = _clip(R, unionA, pc.CT_DIFFERENCE)
+        if out:
+            doc.add("Bands", Shape(evenodd=True, path=_to_path(out), fill=cB))
+        for RA, cA in ringsA:
+            both = _clip(R, RA, pc.CT_INTERSECTION)
+            if both:
+                mult = _blend("#FFFFFF", [cA, cB], 3, "multiply")
+                doc.add("Bands", Shape(evenodd=True, path=_to_path(both), fill=mix(mult, mix(cA, cB, 0.5), 0.45)))
+    seal(doc, W, H)
+    title = ("Nested Retro Color Bands, Two Overlapping Sets of Rounded Teardrop Square Rings with Darker Overprint Where They Cross, "
+             "Mid Century Modern Geometric Art")
+    return doc, _info("nested_bands", "Nested Retro Color Bands", title, ["Nested Retro Color Bands", "Overlapping Rounded Rings",
+                                                                          "Mid Century Band Art"],
+                      "Two sets of nested rounded bands overlapping, the overlaps printed darker.",
+                      ["retro", "bands", "rings", "nested", "concentric", "rounded", "overlap", "mid century", "70s", "geometric",
+                       "abstract", "modern", "colorful", "wall art"], pal_[:3], doc.background, element=False, extra={"themed": True, "noun": ""})
+
+
+# ---------------------------------------------------------------- see-through bars
+BAR_INKS = ["#FF48B0", "#FF6C2F", "#FFE800", "#00A95C", "#00B7E6", "#3255A4", "#F15060", "#765BA7"]
+
+
+def veil_bars(rng, W, H, pal=None):
+    import pyclipper as pc
+    paper = rng.choice(["#FFFFFF", "#F7F3EC"])
+    doc = Doc(W, H, paper)
+    doc.layer("Ink")
+    n = rng.choice([3, 4, 5])
+    inks = rng.sample(BAR_INKS, n)
+    vertical = rng.random() < 0.75
+    L, T = (W, H) if vertical else (H, W)                     # L across the bars, T along them
+    plates = []
+    for i in range(n):
+        wdt = L * rng.uniform(0.15, 0.32)
+        a = L * 0.05 + (L * 0.9 - wdt) * (i + rng.uniform(-0.3, 0.3)) / max(1, n - 1)
+        a = min(max(a, L * 0.04), L * 0.96 - wdt)
+        top = T * rng.uniform(0.02, 0.3)
+        rect_ = [(a, top), (a + wdt, top), (a + wdt, T * 0.98), (a, T * 0.98)]
+        if not vertical:
+            rect_ = [(y, x) for x, y in rect_]
+        plates.append(_poly_int(rect_))
+    fade0 = rng.uniform(0.5, 0.72)
+    K = 24
+    for msk, R in sorted(_regions(W, H, plates).items()):
+        if not msk:
+            continue
+        c = _blend(paper, inks, msk, "multiply")
+        for k in range(K + 1):                                # solid above the fade, then stepping toward the paper
+            if k == 0:
+                a, b = 0.0, fade0
+                col = c
+            else:
+                a = fade0 + (1 - fade0) * (k - 1) / K
+                b = fade0 + (1 - fade0) * k / K + 0.002
+                col = mix(c, paper, 0.92 * k / K)
+            band = [(0, a * H), (W, a * H), (W, b * H), (0, b * H)] if vertical else [(a * W, 0), (b * W, 0), (b * W, H), (a * W, H)]
+            P = _clip(R, _poly_int(band), pc.CT_INTERSECTION)
+            if P:
+                doc.add("Ink", Shape(evenodd=True, path=_to_path(P), fill=col))
+    seal(doc, W, H)
+    title = ("See Through Color Bars, Overlapping Translucent Ink Panels Mixing Where They Cross and Fading to Paper, "
+             "Risograph Style Minimal Abstract Art")
+    return doc, _info("veil_bars", "Translucent Color Bars", title, ["Translucent Color Bars", "Overlapping Ink Panels", "Riso Fade Bars"],
+                      "Tall overlapping bars of see-through ink that mix where they cross and fade to paper.",
+                      ["translucent", "overlap", "bars", "panels", "risograph", "ink", "gradient", "fade", "minimal", "abstract",
+                       "modern", "colorful", "print", "wall art"], inks[:3], paper, element=False, extra={"themed": True, "noun": ""})
+
+
+# ---------------------------------------------------------------- folded ribbons
+RAINBOW = ["#FFFFFF", "#F7A8D0", "#FFD23F", "#2FB34A", "#1E5BFF", "#E5262A", "#FF8A1E", "#8A4FD8"]
+
+
+def folded_ribbons(rng, W, H, pal=None):
+    bgs = rng.choice([("#CDBBE6", "#A9B8EC"), ("#F6EFE6", "#EADFD2"), ("#1B1530", "#0E1830"), ("#E4F1EC", "#C9DCEB")])
+    doc = Doc(W, H, bgs[0])
+    doc.layer("Background")
+    doc.layer("Ribbons")
+    nb = 20
+    for k, c in enumerate(_ramp(list(bgs), nb)):
+        doc.add("Background", Shape(polygon([(0, H * k / nb), (W, H * k / nb), (W, H * (k + 1) / nb + 1), (0, H * (k + 1) / nb + 1)]), fill=c))
+    rows = rng.choice([3, 4, 4, 5])
+    x0, x1 = W * 0.06, W * 0.94
+    y0, y1 = H * 0.05, H * 0.95
+    rh = (y1 - y0) / rows
+    nr = rng.choice([2, 3, 3])
+    steps = 18
+    ribbons = []
+    for i in range(nr):
+        w = (x1 - x0) * rng.uniform(0.24, 0.34)
+        L, R = x0 + w / 2, x1 - w / 2
+        stops_x = [L, R] if rng.random() < 0.7 else [L, (L + R) / 2, R]
+        phase = rng.randrange(2)
+        xs = []
+        for j in range(rows + 1):
+            if len(stops_x) == 2:
+                xs.append(stops_x[(j + phase) % 2])
+            else:
+                xs.append(stops_x[[0, 1, 2, 1][(j + phase) % 4]])
+        ribbons.append((w, xs))
+    for j in range(rows):
+        order = list(range(nr)) if j % 2 == 0 else list(range(nr))[::-1]
+        for i in order:
+            w, xs = ribbons[i]
+            ya = y0 + j * rh
+            xa, xb = xs[j], xs[j + 1]
+            st = rng.randrange(len(RAINBOW) - 1)
+            seg = RAINBOW[st:st + rng.choice([2, 3, 4])]
+            if len(seg) < 2:
+                seg = RAINBOW[-2:]
+            ramp = _ramp(seg if rng.random() < 0.5 else seg[::-1], steps)
+            for k in range(steps):
+                ta, tb = k / steps, min(1.0, (k + 1) / steps + 0.004)
+                ca, cb = xa + (xb - xa) * ta, xa + (xb - xa) * tb
+                pa, pb = ya + rh * ta, ya + rh * tb
+                doc.add("Ribbons", Shape(polygon([(ca - w / 2, pa), (ca + w / 2, pa), (cb + w / 2, pb), (cb - w / 2, pb)]), fill=ramp[k]))
+    seal(doc, W, H)
+    title = ("Folded Rainbow Ribbons, Paper Bands Zigzagging Down the Page in Stepped Spectrum Gradients, "
+             "Colorful Geometric Abstract Poster Art")
+    return doc, _info("folded_ribbons", "Folded Rainbow Ribbons", title, ["Folded Rainbow Ribbons", "Zigzag Gradient Ribbons", "Rainbow Fold Art"],
+                      "Ribbons folding back and forth down the page, each fold a stepped rainbow gradient.",
+                      ["ribbons", "folded", "zigzag", "rainbow", "gradient", "spectrum", "geometric", "abstract", "poster", "colorful",
+                       "modern", "paper", "art", "vibrant"], RAINBOW[2:5], bgs[0], element=False, extra={"themed": True, "noun": ""})
+
+
+STYLES = {"grain_burst": "Grainy ray burst poster", "grain_chevrons": "Grainy chevron stripes", "gradient_mosaic": "Gradient block mosaic",
+          "nested_bands": "Nested retro colour bands", "veil_bars": "Translucent colour bars", "folded_ribbons": "Folded rainbow ribbons"}
+GENERATORS = {k: globals()[k] for k in STYLES}

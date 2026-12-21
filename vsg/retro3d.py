@@ -763,3 +763,6 @@ GENERATORS.update(_refstyles.GENERATORS)
 from . import opclassic as _opclassic  # noqa: E402
 STYLES.update(_opclassic.STYLES)
 GENERATORS.update(_opclassic.GENERATORS)
+from . import posterart as _posterart  # noqa: E402
+STYLES.update(_posterart.STYLES)
+GENERATORS.update(_posterart.GENERATORS)
