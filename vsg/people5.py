@@ -55,7 +55,7 @@ def _wob(rng, pts, amt, closed=False):
 
 def _bust(rng, cx, hy, r):
     """A portrait as named point lists (closed rings unless noted). r: head height half."""
-    rx = r * rng.uniform(0.76, 0.88)
+    rx = r * rng.uniform(0.84, 0.94)
     build = rng.uniform(1.35, 1.75)
     hs = rng.choice(HAIRS)
     g = {"hs": hs, "behind": [], "hair": [], "extra": []}
@@ -105,23 +105,33 @@ def _bust(rng, cx, hy, r):
         g["hat"] = _ell(cx, hy - r * 0.1, rx * 1.12, r * 1.1, math.pi, 2 * math.pi, 24) + [(cx + rx * 1.12, hy - r * 0.32), (cx - rx * 1.12, hy - r * 0.32)]
         g["hat_band"] = [(cx - rx * 1.16, hy - r * 0.55), (cx + rx * 1.16, hy - r * 0.55), (cx + rx * 1.16, hy - r * 0.25), (cx - rx * 1.16, hy - r * 0.25)]
         g["pom"] = _ell(cx, hy - r * 1.28, r * 0.22, r * 0.22, n=16)
-    # features (open lines unless noted)
-    ey = hy + r * 0.02
-    sp = rx * 0.42
+    # features (open lines unless noted), all smooth curves
+    ey = hy + r * 0.1
+    sp = rx * 0.4
+    arc = lambda x0, x1, y, h, n=8: [(x0 + (x1 - x0) * i / n, y - h * math.sin(math.pi * i / n)) for i in range(n + 1)]
     g["eyes"] = [(cx - sp, ey), (cx + sp, ey)]
-    g["eye_kind"] = rng.choice(["dot", "dot", "closed", "line"])
-    g["brows"] = [[(cx + s * sp - r * 0.15, ey - r * 0.24 - (0.03 * r if s > 0 else 0)), (cx + s * sp, ey - r * 0.3), (cx + s * sp + r * 0.15, ey - r * 0.25)] for s in (-1, 1)]
+    g["eye_kind"] = rng.choice(["dot", "dot", "dot", "happy", "calm"])
+    g["eye_arcs"] = {"happy": [arc(x - r * 0.11, x + r * 0.11, ey + r * 0.03, r * 0.09) for x, _ in g["eyes"]],
+                     "calm": [arc(x - r * 0.11, x + r * 0.11, ey - r * 0.01, -r * 0.06) for x, _ in g["eyes"]]}
+    lift = rng.uniform(-0.03, 0.04) * r                # brows a touch raised or level
+    g["brows"] = [arc(x - r * 0.12, x + r * 0.12, ey - r * 0.21 - lift, r * 0.045, 6) for x, _ in g["eyes"]]
     nd = rng.choice((-1, 1))
-    g["nose"] = [(cx + nd * r * 0.02, ey + r * 0.02), (cx - nd * r * 0.08, ey + r * 0.34), (cx + nd * r * 0.08, ey + r * 0.38)]
-    mk = rng.choice(["smile", "smile", "flat", "open", "grin"])
-    my = hy + r * 0.6
+    nk = rng.choice(["hook", "hook", "dot"])
+    g["nose_kind"] = nk
+    g["nose"] = [(cx + nd * r * 0.02, ey + r * 0.12), (cx + nd * r * 0.0, ey + r * 0.24), (cx - nd * r * 0.03, ey + r * 0.31),
+                 (cx + nd * r * 0.02, ey + r * 0.35), (cx + nd * r * 0.08, ey + r * 0.33)]
+    mk = rng.choice(["smile", "smile", "smile", "small", "open", "grin"])
+    my = hy + r * 0.56
     g["mouth_kind"] = mk
-    if mk == "flat":
-        g["mouth"] = [(cx - r * 0.14, my), (cx + r * 0.14, my)]
-    elif mk == "open":
-        g["mouth"] = [(cx - r * 0.18, my - r * 0.02), (cx - r * 0.1, my + r * 0.13), (cx + r * 0.1, my + r * 0.13), (cx + r * 0.18, my - r * 0.02)]
+    if mk == "small":
+        g["mouth"] = arc(cx - r * 0.09, cx + r * 0.09, my, -r * 0.035, 6)
+    elif mk in ("open", "grin"):
+        w_ = r * (0.13 if mk == "open" else 0.18)
+        d_ = r * (0.15 if mk == "open" else 0.12)
+        g["mouth"] = [(cx - w_, my)] + [(cx + math.cos(math.pi * i / 10) * -w_, my + math.sin(math.pi * i / 10) * d_) for i in range(1, 10)] + [(cx + w_, my)]
     else:
-        g["mouth"] = [(cx - r * 0.2, my - r * 0.04), (cx, my + r * 0.08), (cx + r * 0.2, my - r * 0.04)]
+        g["mouth"] = arc(cx - r * 0.16, cx + r * 0.16, my - r * 0.02, -r * 0.08)
+    g["freckles"] = rng.random() < 0.15
     g["glasses"] = rng.random() < 0.25
     g["glass_rings"] = [_ell(cx + s * sp, ey, r * 0.22, r * 0.18, n=20) for s in (-1, 1)]
     g["beard"] = None
@@ -203,26 +213,35 @@ def _ink_bust(doc, rng, g, ink, lw, cols, fill_layer="Fills", line_layer="Lines"
         if g.get("moustache"):
             Solid(g["moustache"]) if hair_solid else Lc(g["moustache"])
     # face
-    for (x, y) in g["eyes"]:
-        if g["eye_kind"] == "dot":
-            doc.add(line_layer, Shape(circle(x, y, r * 0.075), fill=ink))
-        elif g["eye_kind"] == "closed":
-            Lo([(x - r * 0.12, y), (x, y + r * 0.08), (x + r * 0.12, y)], lw * 0.9)
-        else:
-            Lo([(x - r * 0.1, y), (x + r * 0.1, y)], lw * 1.1)
-    for b in g["brows"]:
-        Lo(b, lw * 0.9)
-    Lo(g["nose"], lw * 0.85)
-    m = g["mouth"]
-    if g["mouth_kind"] == "open":
-        doc.add(line_layer, Shape(smooth_closed(m, 0.2), fill=ink))
-    elif g["mouth_kind"] == "grin":
-        doc.add(line_layer, Shape(smooth_closed(m, 0.2), fill="#FFFFFF", stroke=ink, width=lw * 0.9))
+    Ln = lambda pts, w: doc.add(line_layer, Shape(smooth_open(pts), stroke=ink, width=w, cap="round", join="round"))
+    if g["eye_kind"] == "dot":
+        for (x, y) in g["eyes"]:
+            doc.add(line_layer, Shape(circle(x, y, r * 0.085), fill=ink))
+            doc.add(line_layer, Shape(circle(x + r * 0.03, y - r * 0.03, r * 0.025), fill="#FFFFFF"))
     else:
-        Lo(m, lw * 0.9)
+        for a_ in g["eye_arcs"][g["eye_kind"]]:
+            Ln(a_, lw * 1.1)
+    for b in g["brows"]:
+        Ln(b, lw * 0.9)
+    if g["nose_kind"] == "dot":
+        for s_ in (-1, 1):
+            doc.add(line_layer, Shape(circle(g["cx"] + s_ * r * 0.05, g["eyes"][0][1] + r * 0.3, r * 0.022), fill=ink))
+    else:
+        Ln(g["nose"], lw * 0.8)
+    m = g["mouth"]
+    if g["mouth_kind"] in ("open", "grin"):
+        doc.add(line_layer, Shape(polygon(m), fill="#7A1F2B" if g["mouth_kind"] == "open" else "#FFFFFF", stroke=ink, width=lw * 0.9, join="round"))
+        if g["mouth_kind"] == "open":
+            doc.add(line_layer, Shape(circle(g["cx"], m[0][1] + r * 0.1, r * 0.05), fill="#F28B9B"))
+    else:
+        Ln(m, lw * 0.9)
+    if g["freckles"]:
+        for s_ in (-1, 1):
+            for k_ in range(3):
+                doc.add(line_layer, Shape(circle(g["cx"] + s_ * (r * 0.42 + k_ * r * 0.07), g["eyes"][0][1] + r * (0.22 + (k_ % 2) * 0.05), r * 0.014), fill=ink))
     if g["glasses"]:
         for ring in g["glass_rings"]:
-            Lc(ring, lw * 0.9)
+            doc.add(line_layer, Shape(smooth_closed(ring, 0.2), stroke=ink, width=lw * 0.9))
         e0, e1 = g["eyes"]
         Lo([(e0[0] + r * 0.22, e0[1]), (e1[0] - r * 0.22, e1[1])], lw * 0.8)
     # clothes details
@@ -393,18 +412,23 @@ def _riso_bust(rng, g, plates, dark, light, mid, dx, dy, avoid=None):
         if g.get("moustache"):
             put(g["moustache"], hair)
     lw = r * 0.08
-    for (x, y) in g["eyes"]:
-        if g["eye_kind"] == "dot":
-            put(_ell(x, y, r * 0.08, r * 0.09, n=14), dark)
-        else:
-            line([(x - r * 0.11, y), (x, y + r * 0.06), (x + r * 0.11, y)], dark, lw)
-    for b in g["brows"]:
-        line(b, dark, lw * 0.9)
-    line(g["nose"], mid if skin != mid else dark, lw * 0.9)
-    if g["mouth_kind"] in ("open", "grin"):
-        put(g["mouth"] + [g["mouth"][0]], mid if skin != mid else dark)
+    if g["eye_kind"] == "dot":
+        for (x, y) in g["eyes"]:
+            put(_ell(x, y, r * 0.085, r * 0.095, n=16), dark)
     else:
-        line(g["mouth"], dark, lw)
+        for a_ in g["eye_arcs"][g["eye_kind"]]:
+            line(a_, dark, lw)
+    for b in g["brows"]:
+        line(b, dark, lw * 0.85)
+    if g["nose_kind"] == "dot":
+        for s_ in (-1, 1):
+            put(_ell(g["cx"] + s_ * r * 0.05, g["eyes"][0][1] + r * 0.3, r * 0.025, r * 0.025, n=10), mid)
+    else:
+        line(g["nose"], mid, lw * 0.8)
+    if g["mouth_kind"] in ("open", "grin"):
+        put(g["mouth"], mid)
+    else:
+        line(g["mouth"], mid, lw)
     if g["glasses"]:
         for ring in g["glass_rings"]:
             line(ring, dark, lw * 0.8)
