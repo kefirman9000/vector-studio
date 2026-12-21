@@ -15,6 +15,10 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.147.3
+
+- Playing card symbols: the club is now the classic shape you picked (option B): bigger overlapping leaves with crisp joins and a slim stem with a curved flare.
+
 ## New in 1.147.2
 
 - Playing card symbols: the club is redrawn: fuller round leaves with smooth joins and a stem that flares to a flat foot (the spade shares the new stem).

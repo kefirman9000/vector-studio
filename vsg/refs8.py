@@ -274,19 +274,21 @@ def _add_suit(doc, L, kind, cx, cy, s, fill, stroke=None, lw=0.0):
     """Clubs and spades have stems; clubs are three circles."""
     if kind == "club":
         # three round leaves with a filled heart between them; the outline is smoothed where they meet
-        parts = [circle(cx, cy - s * 0.47, s * 0.37), circle(cx - s * 0.43, cy + s * 0.13, s * 0.37), circle(cx + s * 0.43, cy + s * 0.13, s * 0.37),
-                 circle(cx, cy - s * 0.04, s * 0.26)]
+        parts = [circle(cx, cy - s * 0.42, s * 0.42), circle(cx - s * 0.46, cy + s * 0.2, s * 0.42), circle(cx + s * 0.46, cy + s * 0.2, s * 0.42),
+                 circle(cx, cy + s * 0.05, s * 0.3)]
     else:
         parts = [_suit(kind, cx, cy, s)]
     if kind in ("club", "spade"):
         # a slim stem that flares out in a smooth curve to a flat foot
-        top = cy + (s * 0.02 if kind == "club" else s * 0.25)
-        stem = [(cx - s * 0.05, top), (cx + s * 0.05, top)]
-        stem += [(cx + s * (0.05 + 0.3 * t ** 2.2), top + (cy + s * 0.98 - top) * t) for t in [i / 10 for i in range(1, 11)]]
-        stem += [(cx - s * (0.05 + 0.3 * t ** 2.2), top + (cy + s * 0.98 - top) * t) for t in [i / 10 for i in range(10, 0, -1)]]
+        club = kind == "club"
+        top, foot = (cy + s * 0.1, cy + s * 1.0) if club else (cy + s * 0.25, cy + s * 0.98)
+        hw, hf, pw = (0.045, 0.3, 3.0) if club else (0.05, 0.35, 2.2)     # the club's slim stem with a curved flare
+        stem = [(cx - s * hw, top), (cx + s * hw, top)]
+        stem += [(cx + s * (hw + (hf - hw) * t ** pw), top + (foot - top) * t) for t in [i / 12 for i in range(1, 13)]]
+        stem += [(cx - s * (hw + (hf - hw) * t ** pw), top + (foot - top) * t) for t in [i / 12 for i in range(12, 0, -1)]]
         parts.append(polygon(stem))
         try:
-            path = _union_paths(parts, round_in=s * 0.07)
+            path = _union_paths(parts, round_in=s * (0.02 if club else 0.07))
             if stroke:
                 doc.add(L, Shape(path, fill=fill, stroke=stroke, width=lw, evenodd=True))
             else:
