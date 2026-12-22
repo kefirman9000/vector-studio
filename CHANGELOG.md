@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.198.0
+
+- **Four new styles in Retro 3D & dither:** two patterned faces, gradient rays and waves, shapes hidden in squares, color space tiles.
+
 ## 1.197.0
 
 - **Six new styles in Retro 3D & dither:** geometric mask faces, flowing pool stripes, winding bands with grain, playful paper cutouts, overlapping ink petals, folded neon cloth.

@@ -173,7 +173,7 @@ def mask_faces(rng, W, H, pal=None):
             _put(doc, "Faces", _off(P, m * 0.0004), c)
         layer.clear()
     seal(doc, W, H)
-    title = f"{'Symmetric Geometric Face' if n == 1 else 'Set of Symmetric Geometric Faces'} Built from Arches and Quarter Circles, Modern Tribal Mask Portrait, Bold Cubist Pop Art Background"
+    title = f"{'Symmetric Geometric Face' if n == 1 else 'Set of Symmetric Geometric Faces'} Built from Arches and Quarter Circles, Modern Mask Portrait, Bold Cubist Pop Art Background"
     return doc, _out("mask_faces", "Geometric Mask Faces", title, ["Abstract Mask Portrait", "Bauhaus Style Faces", "Cubist Face Tiles"],
                      "Faces cut from a handful of arches, pills and quarter ellipses, mirrored down the middle.",
                      ["face", "mask", "portrait", "symmetry", "bauhaus", "cubist", "mid century", "eyes", "bold"], [dark, pale] + acc, pale)
