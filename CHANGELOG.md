@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.203.3
+
+- **Striped spheres and riso shapes are drawn with smooth curves too.**
+
 ## 1.203.2
 
-- **Smoother curves.** Striped wavy tubes no longer fold over themselves in tight bends, and their stripes are drawn as smooth curves. Striped spheres and riso shapes are smoother too.
+- **Smoother curves.** Striped wavy tubes no longer fold over themselves in tight bends, and their stripes are drawn as smooth curves.
 
 ## 1.203.1
 

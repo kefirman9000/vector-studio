@@ -1,5 +1,5 @@
 {
-"build": "da405d48d0",
+"build": "03f656f649",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -94,7 +94,7 @@
 "vsg/geoart11.py": "6632084dd7",
 "vsg/geoart12.py": "b26486a4e6",
 "vsg/geoart13.py": "56727db9a4",
-"vsg/geoart2.py": "43b059ddd5",
+"vsg/geoart2.py": "36f2c710a3",
 "vsg/geoart3.py": "4925455d25",
 "vsg/geoart4.py": "1df096dee5",
 "vsg/geoart5.py": "906eab9c62",
@@ -139,7 +139,7 @@
 "vsg/metadata.py": "6509103d2b",
 "vsg/mixes.py": "b13f026f2a",
 "vsg/mktinfo.py": "3e5c11c80d",
-"vsg/modern.py": "060df07d0b",
+"vsg/modern.py": "3c9abf47cc",
 "vsg/music.py": "d5e75f1ca5",
 "vsg/musicpack.py": "5864edf45f",
 "vsg/neon_iso.py": "d8fdeea4ad",
@@ -236,7 +236,7 @@
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
 "vsg/valentine2.py": "69f738f687",
-"vsg/version.py": "f4b31dcce9",
+"vsg/version.py": "75391724ae",
 "vsg/wallpaper.py": "2cd24cba73",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "26cfd071e2",

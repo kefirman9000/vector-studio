@@ -852,16 +852,16 @@ def riso(rng, W, H, pal):
         cx, cy = rng.uniform(0.05, 0.95) * W, rng.uniform(0.05, 0.95) * H
         r = s * rng.uniform(0.15, 0.38)
         if kind == "circle":
-            pts = [(cx + r * math.cos(t / 48 * math.tau), cy + r * math.sin(t / 48 * math.tau)) for t in range(48)]
+            pts = [(cx + r * math.cos(t / 160 * math.tau), cy + r * math.sin(t / 160 * math.tau)) for t in range(160)]
         elif kind == "half":
             a0 = rng.choice([0, 0.5, 1, 1.5]) * math.pi
-            pts = [(cx + r * math.cos(a0 + t / 32 * math.pi), cy + r * math.sin(a0 + t / 32 * math.pi)) for t in range(33)]
+            pts = [(cx + r * math.cos(a0 + t / 90 * math.pi), cy + r * math.sin(a0 + t / 90 * math.pi)) for t in range(91)]
         elif kind == "quarter":
             a0 = rng.choice([0, 0.5, 1, 1.5]) * math.pi
-            pts = [(cx, cy)] + [(cx + r * 1.3 * math.cos(a0 + t / 24 * math.pi / 2), cy + r * 1.3 * math.sin(a0 + t / 24 * math.pi / 2)) for t in range(25)]
+            pts = [(cx, cy)] + [(cx + r * 1.3 * math.cos(a0 + t / 80 * math.pi / 2), cy + r * 1.3 * math.sin(a0 + t / 80 * math.pi / 2)) for t in range(81)]
         elif kind == "arch":
             w2 = r * 0.7
-            pts = [(cx - w2, cy + r)] + [(cx + w2 * math.cos(math.pi + t / 24 * math.pi), cy - r * 0.2 + w2 * math.sin(math.pi + t / 24 * math.pi)) for t in range(25)] + [(cx + w2, cy + r)]
+            pts = [(cx - w2, cy + r)] + [(cx + w2 * math.cos(math.pi + t / 80 * math.pi), cy - r * 0.2 + w2 * math.sin(math.pi + t / 80 * math.pi)) for t in range(81)] + [(cx + w2, cy + r)]
         elif kind == "tri":
             rot = rng.uniform(0, math.tau)
             pts = [(cx + r * math.cos(rot + i * math.tau / 3), cy + r * math.sin(rot + i * math.tau / 3)) for i in range(3)]
@@ -871,8 +871,8 @@ def riso(rng, W, H, pal):
             ca, sa = math.cos(ang), math.sin(ang)
             pts = [(cx + x * ca - y * sa, cy + x * sa + y * ca) for x, y in ((-L, -T), (L, -T), (L, T), (-L, T))]
         else:
-            pts = [(cx + r * (1 + 0.25 * math.sin(3 * t / 40 * math.tau + k)) * math.cos(t / 40 * math.tau),
-                    cy + r * (1 + 0.25 * math.sin(3 * t / 40 * math.tau + k)) * math.sin(t / 40 * math.tau)) for t in range(40)]
+            pts = [(cx + r * (1 + 0.25 * math.sin(3 * t / 160 * math.tau + k)) * math.cos(t / 160 * math.tau),
+                    cy + r * (1 + 0.25 * math.sin(3 * t / 160 * math.tau + k)) * math.sin(t / 160 * math.tau)) for t in range(160)]
         shapes.append((pts, inks[k % (2 if rng.random() < 0.4 else 3)]))
     SC = 16.0
     def ip(pts):

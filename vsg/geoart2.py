@@ -534,16 +534,16 @@ def striped_spheres(rng, W, H, pal=None):
         """The visible part of the ball above latitude phi; the pole leans tau towards us along direction ax."""
         k = math.sin(phi) / math.cos(tau)
         if k <= -1:
-            return _ell(x, y, r, r, n=60)
+            return _ell(x, y, r, r, n=160)
         q = -math.tan(phi) * math.tan(tau)
         if q >= 1:
             return None
         t0 = math.pi if q <= -1 else math.acos(q)
-        lat = [(math.sin(phi) * math.cos(tau) - math.cos(phi) * math.cos(t) * math.sin(tau), math.cos(phi) * math.sin(t)) for t in [t0 - 2 * t0 * z / 40 for z in range(41)]]
+        lat = [(math.sin(phi) * math.cos(tau) - math.cos(phi) * math.cos(t) * math.sin(tau), math.cos(phi) * math.sin(t)) for t in [t0 - 2 * t0 * z / 110 for z in range(111)]]
         limb = []
         if k < 1:
             th = math.acos(k)
-            limb = [(math.cos(a), math.sin(a)) for a in [-th + 2 * th * z / 40 for z in range(41)]]
+            limb = [(math.cos(a), math.sin(a)) for a in [-th + 2 * th * z / 110 for z in range(111)]]
         c, s = math.cos(ax), math.sin(ax)
         return [(x + r * (a * c - b * s), y + r * (a * s + b * c)) for a, b in limb + lat]
     for i, (x, y, r) in enumerate(balls):
@@ -551,8 +551,8 @@ def striped_spheres(rng, W, H, pal=None):
         n = max(5, min(17, int(r / st * 2.6))) | 1
         c = other if look == "mono" else cols[(i * 5) % len(cols)]
         c2 = base if look != "color" else mix(c, "#0A0414", 0.72) if dark else mix(c, "#FFFFFF", 0.82)
-        _put(doc, "Balls", _clip(_polys([_ell(x + r * 0.07, y + r * 0.1, r * 1.03, r * 1.03)]), page, AND), "#000000" if dark else mix(base, INK, 0.75 if camo and look == "mono" else 0.25))
-        _put(doc, "Balls", _clip(_polys([_ell(x, y, r, r, n=120)]), page, AND), c)
+        _put(doc, "Balls", _clip(_polys([_ell(x + r * 0.07, y + r * 0.1, r * 1.03, r * 1.03, n=160)]), page, AND), "#000000" if dark else mix(base, INK, 0.75 if camo and look == "mono" else 0.25))
+        _put(doc, "Balls", _clip(_polys([_ell(x, y, r, r, n=160)]), page, AND), c)
         for z in range(1, n):
             q = cap(x, y, r, ax, tau, -math.pi / 2 + math.pi * z / n)
             if q:
