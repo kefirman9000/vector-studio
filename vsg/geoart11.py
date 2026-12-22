@@ -499,7 +499,7 @@ def face_duet(rng, W, H, pal=None):
     for f, cc in ((0.055, cols[6]), (0.034, pale), (0.016, ink)):
         put(disc(cx, cy - U * 0.4, U * f), cc)
     seal(doc, W, H)
-    title = "Two Abstract Faces Nose To Nose With Patterned Hair, Beads And Raised Hands, Colorful Modern Cubist Couple, Geometric Mosaic Art Background"
+    title = f"Two Abstract Faces In Profile With Patterned Hair{', Raised Hands' if any(hands) else ''} And Beads, Colorful Modern Cubist Couple, Geometric Mosaic Art Background"
     return doc, _out("face_duet", "Two Patterned Faces", title, ["Cubist Couple Portrait", "Two Faces Mosaic", "Patterned Face Collage"],
                      "Two flat faces meet in the middle, built from round forms filled with scales, loops and stripes.",
                      ["faces", "couple", "portrait", "cubist", "pattern", "mosaic", "love", "hands", "colorful", "eyes", "collage"], cols, bg)

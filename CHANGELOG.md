@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.198.1
+
+- Two patterned faces: titles read properly.
+
 ## 1.198.0
 
 - **Four new styles in Retro 3D & dither:** two patterned faces, gradient rays and waves, shapes hidden in squares, color space tiles.
