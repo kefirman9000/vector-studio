@@ -24,6 +24,7 @@ from vsg import sites as SITES
 from vsg import mixes
 from vsg.export import render
 from vsg.version import __version__
+from browse_ui import BrowseMode
 from simple_ui import SimpleMode
 
 
@@ -219,7 +220,7 @@ class Slider(ttk.Frame):
 BG_SETS = "Backgrounds as sets (4\u20139)"
 
 
-class App(SimpleMode, tk.Tk):
+class App(BrowseMode, SimpleMode, tk.Tk):
     def __init__(self):
         # start the system keychain (for saved upload passwords) in the background right away: it can take a
         # second, and by the time the Upload page wants the logins it is usually ready
@@ -327,7 +328,7 @@ class App(SimpleMode, tk.Tk):
                 pass
         self.after(1200, warm)
         self.after(1500, lambda: self._check_updates(silent=True))
-        self._go(self.ui.get("page", "Create") if self.ui.get("page") not in ("Review", "Ideas") else "Create")
+        self._go("Create")                          # always open on the scrolling designs
         self.protocol("WM_DELETE_WINDOW", self._close)
         self._start_browser_link()
 
@@ -539,7 +540,7 @@ class App(SimpleMode, tk.Tk):
         for w in (getattr(self, n, None) for n in ("meta_txt", "log", "up_txt")):
             if w:
                 w.configure(bg=bg, fg=fg, insertbackground=fg, selectbackground="#3b82f6", padx=8, pady=6, borderwidth=0)
-        for cv in (getattr(self, n, None) for n in ("canvas", "grid_cv", "hist_cv", "pal_strip", "s_canvas", "s_kept_cv")):
+        for cv in (getattr(self, n, None) for n in ("canvas", "grid_cv", "hist_cv", "pal_strip", "s_canvas", "s_kept_cv", "b_cv")):
             if cv:
                 cv.configure(bg=self.canvas_bg)
 
@@ -693,7 +694,9 @@ class App(SimpleMode, tk.Tk):
         on_create = page is getattr(self, "tab_create", None)
         self._simple_bind(on_create)
         self.ui["page"] = self.pages.titles.get(str(page), "Create")
-        if on_create and not self.s_cur:
+        if on_create and self._b_many():
+            self.after(30, self._b_start)
+        elif on_create and not self.s_cur:
             self._simple_next()
         if page is getattr(self, "tab_batch", None) and not getattr(self, "_batch_seen", False):
             self._batch_seen = True
@@ -736,7 +739,7 @@ class App(SimpleMode, tk.Tk):
         if self.pages.current is self.tab_create:
             return self._simple_help()
         messagebox.showinfo("How it works", (
-            "✨ Create: browse designs one at a time and keep the ones you like, or make a batch or candidates to review.\n\n"
+            "✨ Create: scroll through endless new designs (or see them one at a time) and keep the ones you like, or make a batch or candidates to review.\n\n"
             "🧪 Batch: go through steps 1 to 5 (what, how many, size, look, where it's saved). The box at the top says in plain "
             "words what will happen. Then press 'Make, then let me pick' (you choose the keepers in Review), 'Make and save "
             "them all now' (straight to your folder) or 'Add to queue' (do it later). 🎲 Totally random batch randomizes everything.\n\n"
@@ -3142,6 +3145,9 @@ class App(SimpleMode, tk.Tk):
         try:
             while True:
                 msg, kw = self.q.get_nowait()
+                if "btile" in kw:
+                    self._b_got(*kw["btile"])
+                    continue
                 if "sprev" in kw:
                     self._simple_got(*kw["sprev"])
                 if "smotion" in kw:
@@ -3554,6 +3560,8 @@ class App(SimpleMode, tk.Tk):
         self.ui["auto_preview"] = self.auto_prev.get()
         self.ui["out"] = self.out.get()
         jobs._save("ui.json", self.ui)
+        self._kept_write()                         # kept designs are remembered; everything else on the wall is not
+        self.b_gen += 1
         self.destroy()
 
     # ================================================================ updates

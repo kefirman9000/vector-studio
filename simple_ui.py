@@ -126,9 +126,9 @@ class SimpleMode:
         self.s_cur = None
         self.s_gen = 0
         self.s_hist = []           # designs shown, for ◀ Back
-        self.s_cat = tk.StringVar(value=self.ui.get("simple_cat", "Abstract backgrounds"))
+        self.s_cat = tk.StringVar(value=self.ui.get("simple_cat", ANYTHING))
         if self.s_cat.get() not in batch.CATEGORIES and self.s_cat.get() not in (ANYTHING, VIDEO):
-            self.s_cat.set("Abstract backgrounds")
+            self.s_cat.set(ANYTHING)
         self.s_holiday = tk.StringVar(value=NO_HOLIDAY)
         self.s_auto_n = tk.StringVar(value="20")
         self.s_style = tk.StringVar(value=ANY_STYLE)
@@ -144,6 +144,7 @@ class SimpleMode:
         self.s_detail = tk.StringVar(value="Normal")
         self.s_scale = tk.StringVar(value="Normal")
         self.s_mixit = tk.BooleanVar(value=self.ui.get("simple_mix", True))
+        self.s_custom = tk.BooleanVar(value=self.ui.get("simple_custom", False))
         self.s_after = tk.StringVar(value=self.ui.get("simple_after", "Smart"))
         self._s_saving = False
 
@@ -171,6 +172,7 @@ class SimpleMode:
         mid.grid(row=0, column=1, sticky="nsew")
         mid.columnconfigure(0, weight=1)
         mid.rowconfigure(3, weight=1)
+        self.s_soon = None
         hd = ttk.Frame(mid)
         hd.grid(row=0, column=0, sticky="ew")
         self.s_head = ttk.Label(hd, text="", style="Title.TLabel")
@@ -180,31 +182,51 @@ class SimpleMode:
         up = seasons.make_now(datetime.date.today().month, *seasons.LEAD_MONTHS)
         if up:
             lab = seasons.SEASONS[up[0]]["label"]
-            b = ttk.Label(hd, text=f"💡 Sells soon: {lab} - use it", style="Accent.TLabel", cursor="hand2")
-            b.pack(side="right")
+            b = ttk.Label(hd, text=f"💡 Sells soon: {lab}", style="Accent.TLabel", cursor="hand2")
+            self.s_soon = b
             b.bind("<Button-1>", lambda e, l=lab: (self.s_holiday.set(l), self._simple_next()))
 
         opts = self.s_opts = ttk.Frame(mid)
         opts.grid(row=1, column=0, sticky="ew", pady=(8, 0))
-        self.s_style_cb = self._s_opt(opts, 0, "Style", self.s_style, 19)
-        self._s_opt(opts, 1, "Colors", self.s_mood, 11, [ANY_COLORS] + [m for m in palettes.MOODS if m != "random"])
-        self.s_size_cb = self._s_opt(opts, 2, "Shape", self.s_size, 15)
-        self._s_opt(opts, 3, "Holiday", self.s_holiday, 13, [NO_HOLIDAY, RANDOM_HOLIDAY] + [x["label"] for x in seasons.SEASONS.values()])
-        opts.columnconfigure(4, weight=1)
+        opts.columnconfigure(0, weight=1)
+        o1 = ttk.Frame(opts)
+        o1.grid(row=0, column=0, sticky="ew")
+        self.s_style_cb = self._s_opt(o1, 0, "Style", self.s_style, 17)
+        self._s_opt(o1, 1, "Colors", self.s_mood, 11, [ANY_COLORS] + [m for m in palettes.MOODS if m != "random"])
+        self.s_size_cb = self._s_opt(o1, 2, "Shape", self.s_size, 14)
+        self._s_opt(o1, 3, "Holiday", self.s_holiday, 12, [NO_HOLIDAY, RANDOM_HOLIDAY] + [x["label"] for x in seasons.SEASONS.values()])
         o2 = ttk.Frame(opts)
-        o2.grid(row=1, column=0, columnspan=5, sticky="w", pady=(6, 0))
+        o2.grid(row=1, column=0, sticky="ew", pady=(6, 0))
+        more = ttk.Button(hd, text="")
+        more.pack(side="right", padx=(4, 0))
+
+        def more_opts(flip=True):
+            on = self.ui["simple_more"] = bool(self.ui.get("simple_more", False)) != flip
+            (o2.grid if on else o2.grid_remove)()
+            more.configure(text="Fewer options ▴" if on else "More options ▾")
+        more.configure(command=more_opts)
+        more_opts(False)
         for i, (lab, var, vals, w) in enumerate((("Background", self.s_bg, list(BG_OPTS), 8), ("Detail", self.s_detail, list(DETAIL_OPTS), 8),
                                                  ("Shape size", self.s_scale, list(SCALE_OPTS), 8),
                                                  ("Font", self.s_font, list(fonts.OPTIONS), 15),
                                                  ("After 👍 Keep", self.s_after, AFTER_KEEP, 12))):
             self._s_opt(o2, i, lab, var, w, vals)
         self.s_font.trace_add("write", lambda *a: self.ui.__setitem__("simple_font", self.s_font.get()))
-        mx = ttk.Checkbutton(o2, text="🎲 Mix it up", variable=self.s_mixit,
+        cf = ttk.Frame(o2)
+        mx = ttk.Checkbutton(cf, text="🎲 Mix it up", variable=self.s_mixit,
                              command=lambda: self.ui.__setitem__("simple_mix", self.s_mixit.get()))
-        mx.grid(row=0, column=5, sticky="sw", padx=(4, 0), pady=(0, 3))
+        mx.pack(side="left", padx=(0, 14))
+
+        def custom():
+            self.ui["simple_custom"] = self.s_custom.get()
+            self._simple_opt_changed("same")
+        ttk.Checkbutton(cf, text="Use my Customize settings", variable=self.s_custom, command=custom).pack(side="left")
+        ttk.Button(cf, text="🎛 Customize…", command=lambda: self._go("Customize")).pack(side="left", padx=8)
         self.s_after.trace_add("write", lambda *a: self.ui.__setitem__("simple_after", self.s_after.get()))
-        ex = self.s_extra = ttk.Frame(mid)        # options that only apply to some categories
+        ex = self.s_extra = ttk.Frame(opts)       # options that only apply to some categories
         ex.grid(row=2, column=0, sticky="ew")
+        self._s_flow(o1)
+        self._s_flow(o2)
 
         card = ttk.Frame(mid, style="Card.TFrame", padding=1)
         card.grid(row=3, column=0, sticky="nsew", pady=(10, 8))
@@ -218,7 +240,8 @@ class SimpleMode:
         btns.columnconfigure(0, weight=0)
         btns.columnconfigure((1, 2, 3), weight=1, uniform="b")
         ttk.Button(btns, text="◀", width=4, style="Big.TButton", command=self._simple_back).grid(row=0, column=0, sticky="ns", padx=(0, 4))
-        ttk.Button(btns, text="⏭  Another   Space", style="Big.TButton", command=self._simple_next).grid(row=0, column=1, sticky="ew", padx=4)
+        self.s_next_btn = ttk.Button(btns, text="", style="Big.TButton", command=self._simple_next)
+        self.s_next_btn.grid(row=0, column=1, sticky="ew", padx=4)
         ttk.Button(btns, text="🎨  New colors   C", style="Big.TButton", command=self._simple_colors).grid(row=0, column=2, sticky="ew", padx=4)
         ttk.Button(btns, text="👍  Keep   Enter", style="BigAccent.TButton", command=self._simple_keep).grid(row=0, column=3, sticky="ew", padx=(4, 0))
 
@@ -250,6 +273,9 @@ class SimpleMode:
         self.s_kw.grid(row=1, column=0, sticky="ew")
         ttk.Button(tr, text="✎ Edit title & keywords", command=self._simple_edit_meta).grid(row=0, column=1, rowspan=2, sticky="ne", padx=(10, 0))
         tr.bind("<Configure>", lambda e: self.s_info.configure(wraplength=max(200, e.width - 200)))
+
+        self.b_one = (card, btns, rr, tr)         # what only the one-at-a-time view shows
+        self._build_browse(mid, hd)
 
         # ---- right: kept, sites, save
         side = ttk.Frame(f, padding=(6, 10, 14, 10), width=318)
@@ -334,9 +360,37 @@ class SimpleMode:
         self.s_mood.trace_add("write", lambda *a: self._simple_opt_changed("colors"))
         for v in (self.s_size, self.s_holiday, self.s_bg, self.s_detail, self.s_scale):
             v.trace_add("write", lambda *a: self._simple_opt_changed("same"))
+        self.s_font.trace_add("write", lambda *a: self._b_many() and self._simple_opt_changed("same"))
         self._simple_mark()
         self._simple_cat_options()
+        self._kept_load()
         self._simple_draw_kept()
+        self._b_show()
+
+    @staticmethod
+    def _s_flow(frame):
+        """Lay a row of options out so that it wraps onto another line when the window is narrow."""
+        boxes = frame.winfo_children()
+        for b in boxes:
+            b.grid_forget()
+
+        def lay(_e=None):
+            w = frame.winfo_width()
+            if w < 50:
+                w = 10 ** 6
+            x = y = high = 0
+            for b in boxes:
+                bw, bh = b.winfo_reqwidth(), b.winfo_reqheight()
+                if x and x + bw > w:
+                    x, y, high = 0, y + high + 6, 0
+                b.place(x=x, y=y)
+                x, high = x + bw + 8, max(high, bh)
+            if frame.winfo_reqheight() != y + high:
+                frame.configure(height=max(1, y + high))
+        for b in boxes:
+            b.bind("<Configure>", lay, add="+")
+        frame.bind("<Configure>", lay, add="+")
+        frame.after_idle(lay)
 
     def _s_opt(self, parent, col, label, var, width, values=None):
         box = ttk.Frame(parent)
@@ -378,10 +432,14 @@ class SimpleMode:
 
     # ------------------------------------------------------------- mode switch
     def _simple_bind(self, on):
-        keys = {"<space>": self._simple_next, "<Return>": self._simple_keep, "c": self._simple_colors, "C": self._simple_colors,
+        many = self._b_many
+        keys = {"<space>": self._simple_space, "<Return>": self._simple_enter, "c": self._simple_colors, "C": self._simple_colors,
+                "<Escape>": self._b_close, "<Down>": lambda: many() and self._b_scroll(0.25),
+                "<Next>": lambda: many() and self._b_scroll(0.9), "<Prior>": lambda: many() and self._b_scroll(-0.9),
+                "<Home>": lambda: many() and self.b_cv.yview_moveto(0),
                 "v": self._simple_motion_toggle, "V": self._simple_motion_toggle,
-                "<BackSpace>": self._simple_back, "<Left>": lambda: self._simple_rate(-1), "<Up>": lambda: self._simple_rate(0),
-                "<Right>": lambda: self._simple_rate(1)}
+                "<BackSpace>": self._simple_back, "<Left>": lambda: many() or self._simple_rate(-1), "<Up>": lambda: self._b_scroll(-0.25) if many() else self._simple_rate(0),
+                "<Right>": lambda: many() or self._simple_rate(1)}
         for k, fn in keys.items():
             if on:
                 self.bind(k, lambda e, fn=fn: None if isinstance(e.widget, (tk.Entry, ttk.Entry, ttk.Combobox, tk.Text, ttk.Spinbox)) else fn())
@@ -395,8 +453,8 @@ class SimpleMode:
         press it as well: Space made a new design AND flipped the checkbox (video preview on, off, on...). In Simple
         mode those widgets don't take focus, and Space / Enter go only to 'new design' / 'keep'."""
         tag = "VSSimpleKeys"
-        self.bind_class(tag, "<space>", lambda e: (self._simple_next(), "break")[1])
-        self.bind_class(tag, "<Return>", lambda e: (self._simple_keep(), "break")[1])
+        self.bind_class(tag, "<space>", lambda e: (self._simple_space(), "break")[1])
+        self.bind_class(tag, "<Return>", lambda e: (self._simple_enter(), "break")[1])
         self.bind_class(tag, "<ButtonRelease-1>", lambda e: self.after_idle(self.focus_set), add="+")
         kinds = (ttk.Button, ttk.Checkbutton, ttk.Radiobutton, tk.Button, tk.Checkbutton, tk.Radiobutton)
         todo = [getattr(self, "simple_frame", None)]
@@ -413,6 +471,12 @@ class SimpleMode:
                 tags = w.bindtags()
                 if tag not in tags:
                     w.bindtags((tag,) + tuple(tags))
+
+    def _simple_space(self):
+        self._b_scroll(0.9) if self._b_many() else self._simple_next()
+
+    def _simple_enter(self):
+        self._b_key("keep") if self._b_many() else self._simple_keep()
 
     def _simple_on(self):
         return self.pages.current is getattr(self, "tab_create", None)
@@ -453,13 +517,14 @@ class SimpleMode:
             self._s_busy_opts = False
             for w in self.s_extra.winfo_children():
                 w.destroy()
+            self.s_extra.configure(height=1)          # an emptied frame keeps its old height otherwise
             if cat == ANYTHING:
                 from vsg import mixes
                 qv = tk.StringVar(value=self.ui.get("mix_preset") if self.ui.get("mix_preset") in mixes.PRESETS else "Custom mix")
                 qcb = ttk.Combobox(self.s_extra, textvariable=qv, values=list(mixes.PRESETS), state="readonly", width=22)
                 qcb.pack(side="left", pady=2)
-                qcb.bind("<<ComboboxSelected>>", lambda e: self._use_mix_preset(qv.get()))
-                ttk.Button(self.s_extra, text="⚖ Adjust…", command=self._edit_cat_mix).pack(side="left", padx=(6, 0), pady=2)
+                qcb.bind("<<ComboboxSelected>>", lambda e: (self._use_mix_preset(qv.get()), self._simple_next()))
+                ttk.Button(self.s_extra, text="⚖ Choose categories…", command=lambda: self._edit_cat_mix(after=self._simple_next)).pack(side="left", padx=(6, 0), pady=2)
             return
         kind, mod = self._simple_mod()
         n = len([k for k in mod.STYLES if k != "festive"])
@@ -478,6 +543,7 @@ class SimpleMode:
         self._s_busy_opts = False
         for w in self.s_extra.winfo_children():
             w.destroy()
+        self.s_extra.configure(height=1)
         row = ttk.Frame(self.s_extra)
         row.pack(fill="x", pady=(8, 0))
 
@@ -518,7 +584,11 @@ class SimpleMode:
     def _simple_opt_changed(self, what="same"):
         """Style picks a new design. Everything else (colors, shape, holiday, background, detail, size) redraws
         the SAME design, so a look you like isn't lost by changing its colors."""
-        if getattr(self, "_s_busy_opts", False) or self.s_cur is None:
+        if getattr(self, "_s_busy_opts", False):
+            return
+        if self._b_many():               # the scrolling view: new designs from the new options
+            return self._b_later("_b_restart", 150)
+        if self.s_cur is None:
             return
         c = self.s_cur
         if what == "style":
@@ -574,7 +644,8 @@ class SimpleMode:
             styles = [pick]
         W, H = (getattr(self, "_s_sizes", {}).get(self.s_size.get()) if self.s_cat.get() not in (ANYTHING, VIDEO) and not video_style else None) or batch.SIZES[kind][0][1:]
         base = self.settings()
-        rp = params.RenderParams()
+        rp = self._b_base_params()
+        plain = params.RenderParams()
         place = self.s_place.get()
         if place and cat == "World maps":
             styles = ["locator", "locator3d"]
@@ -590,14 +661,17 @@ class SimpleMode:
             for k, v in mix.items():
                 if k == "pattern_layout" and cat == "Seamless patterns" and self.s_layout.get() != "auto":
                     continue
-                setattr(rp, k, v)
+                if getattr(rp, k) == getattr(plain, k):      # not over something set on the Customize page
+                    setattr(rp, k, v)
         if self.s_bg.get() != "Auto":
             rp.background = BG_OPTS[self.s_bg.get()]
         if self.s_detail.get() != "Normal":
             rp.density = DETAIL_OPTS[self.s_detail.get()]
         if self.s_scale.get() != "Normal":
             rp.scale = SCALE_OPTS[self.s_scale.get()]
-        rp.font = fonts.OPTIONS.get(self.s_font.get(), "auto")
+        font = fonts.OPTIONS.get(self.s_font.get(), "auto")
+        if font != "auto" or not self.s_custom.get():
+            rp.font = font
         mood = self.s_mood.get()
         mood = "random" if mood == ANY_COLORS else mood
         return dict(base, category=cat, styles=styles, season=season, season_label=hol if season else "", mood=mood,
@@ -618,6 +692,9 @@ class SimpleMode:
             b.configure(style="NavOn.TButton" if on else "Nav.Toolbutton")
 
     def _simple_pick(self):
+        if self.b_focus:                 # a design was open: go on with the newly picked category
+            self._b_unfocus(self.s_cat.get())
+            self._b_show()
         self._simple_mark()
         self.ui["simple_cat"] = self.s_cat.get()
         self._simple_cat_options()
@@ -629,7 +706,7 @@ class SimpleMode:
 
     def _pf_sig(self):
         vals = [v.get() for v in (self.s_cat, self.s_style, self.s_mood, self.s_size, self.s_holiday, self.s_bg, self.s_detail,
-                                  self.s_scale, self.s_font, self.s_mixit, self.s_place, self.s_year, self.s_week, self.s_layout, self.s_theme)]
+                                  self.s_scale, self.s_font, self.s_mixit, self.s_custom, self.s_place, self.s_year, self.s_week, self.s_layout, self.s_theme)]
         try:
             vals.append(repr(self.settings()))
         except Exception:
@@ -656,7 +733,7 @@ class SimpleMode:
         if getattr(self, "_pf_key", None) != sig:
             self._pf_key, self._pf_buf, self._pf_inflight = sig, [], 0
         inflight = getattr(self, "_pf_inflight", 0)
-        need = self.PREFETCH - len(self._pf_buf) - inflight
+        need = (2 if self.b_focus else self.PREFETCH) - len(self._pf_buf) - inflight
         if need <= 0 or getattr(self, "_pf_running", False):
             return
         buf = self._pf_buf
@@ -746,6 +823,8 @@ class SimpleMode:
                 return
 
     def _simple_next(self):
+        if self._b_many():
+            return self._b_later("_b_restart", 60)
         sig = self._pf_sig()
         if getattr(self, "_pf_key", None) == sig and self._pf_buf:
             cur = self._pf_buf.pop(0)
@@ -756,14 +835,18 @@ class SimpleMode:
         self._simple_render(s, style, seed, 0)
 
     def _simple_colors(self):
+        if self._b_many():
+            return self._b_key("colors")
         if not self.s_cur:
             return self._simple_next()
         c = self.s_cur
         self._simple_render(c["s"], c["style"], c["seed"], random.randrange(1, 10 ** 7))
 
     def _simple_back(self):
-        if len(self.s_hist) < 2:
+        if self._b_many():
             return
+        if len(self.s_hist) < 2:
+            return self._b_close()           # nothing earlier: back to the wall, if it was opened from there
         self.s_hist.pop()
         self.s_gen += 1
         self._simple_got(self.s_gen, self.s_hist.pop())
@@ -783,6 +866,8 @@ class SimpleMode:
         except OSError as e:
             self._log(f"Could not save rating: {e}")
         self._simple_rate_count()
+        if self.b_focus:
+            return self._b_close()
         self._simple_next()
 
     def _simple_videos(self, new_n=None):
@@ -1310,6 +1395,9 @@ class SimpleMode:
     def _simple_got(self, gen, cur):
         if gen != self.s_gen:
             return
+        was = self.s_cur
+        if was and was.get("meta_override") and "meta_override" not in cur and self._same(was, cur):
+            cur["meta_override"] = was["meta_override"]      # the same design drawn again keeps its edited words
         if cur.pop("rough", False):                  # the quick small version: show it, the sharp one follows
             self.s_cur = cur
             self._simple_show()
@@ -1444,7 +1532,8 @@ class SimpleMode:
             self._simple_motion_start(self.s_gen)
         else:
             self._s_motion = None
-            self._simple_show()
+            if not self._b_many():
+                self._simple_show()
         self.s_status.configure(text="Movement preview on: designs that move play a short loop (V)" if on else
                                 "Movement preview off (V turns it back on)")
 
@@ -1486,7 +1575,7 @@ class SimpleMode:
         self._s_show_after = None
         cv = self.s_canvas
         cv.delete("all")
-        if not self.s_cur:
+        if not self.s_cur or self._b_many():
             return
         self._simple_logo_row()
         cw, ch = max(50, cv.winfo_width()), max(50, cv.winfo_height())
@@ -1548,7 +1637,9 @@ class SimpleMode:
 
     @staticmethod
     def _same(a, b):
-        return (a["style"], a["seed"], a["s"]["params"].get("color_seed")) == (b["style"], b["seed"], b["s"]["params"].get("color_seed"))
+        key = lambda c: (c["style"], c["seed"], c["s"]["category"], c["s"]["W"], c["s"]["H"], c["s"]["mood"], c["s"]["season"],
+                         {k: v for k, v in c["s"]["params"].items() if k != "color_seed" or v})
+        return key(a) == key(b)
 
     def _simple_keep(self):
         c = self.s_cur
@@ -1558,6 +1649,11 @@ class SimpleMode:
             self.s_kept.append(c)
             self._simple_draw_kept()
             self.s_kept_cv.yview_moveto(1.0)
+        if self.b_focus:                     # opened from the wall: stay on it, or go on as "After Keep" says
+            if self.s_after.get() == "Same design, new colors":
+                return self._simple_colors()
+            self._simple_show()
+            return self._simple_meta_text()
         after = self.s_after.get()
         recolored = bool(c["s"]["params"].get("color_seed"))
         if after == "Same design, new colors" or (after == "Smart" and recolored):
@@ -1574,11 +1670,12 @@ class SimpleMode:
     def _simple_draw_kept(self):
         cv = self.s_kept_cv
         cv.delete("all")
+        self._kept_store()
         self._s_thumbs = []
         n = len(self.s_kept)
         self.s_kept_lbl.configure(text=f"KEPT  ·  {n}")
         if not n:
-            cv.create_text(max(cv.winfo_width(), 300) // 2, 90, text="Nothing kept yet.\n\nPress 👍 Keep (or Enter)\non designs you like.",
+            cv.create_text(max(cv.winfo_width(), 300) // 2, 90, text="Nothing kept yet.\n\nPress 👍 Keep on the\ndesigns you like.\n\nThey stay here until you\nsave or remove them.",
                            fill="#888888", font=("Segoe UI", 10), justify="center")
             cv.configure(scrollregion=(0, 0, 0, 0))
             return
@@ -1610,24 +1707,32 @@ class SimpleMode:
         if i is None:
             return
         x, y = self._simple_kept_pos(i)
-        cv.create_rectangle(x, y, x + self.KEPT_TW, y + self.KEPT_TH, outline="#e5484d", width=2, tags="hover")
+        cv.configure(cursor="hand2")
+        cv.create_rectangle(x, y, x + self.KEPT_TW, y + self.KEPT_TH, outline="#57c8ff", width=2, tags="hover")
         cv.create_oval(x + self.KEPT_TW - 24, y + 4, x + self.KEPT_TW - 4, y + 24, fill="#e5484d", outline="", tags="hover")
         cv.create_text(x + self.KEPT_TW - 14, y + 14, text="✕", fill="white", font=("Segoe UI Semibold", 9), tags="hover")
 
     def _simple_unkeep(self, e):
         i = self._simple_kept_index(e)
-        if i is not None:
-            del self.s_kept[i]
-            self._simple_draw_kept()
-            self._simple_show()
-            self._simple_meta_text()
+        if i is None:
+            return
+        x, y = self._simple_kept_pos(i)
+        ex, ey = self.s_kept_cv.canvasx(e.x), self.s_kept_cv.canvasy(e.y)
+        if ex < x + self.KEPT_TW - 30 or ey > y + 30:        # the ✕ removes it, anywhere else opens it
+            return self._b_open(None, self.s_kept[i])
+        del self.s_kept[i]
+        self._kept_changed()
+
+    def _kept_changed(self):
+        self._simple_draw_kept()
+        self._b_repaint()
+        self._simple_show()
+        self._simple_meta_text()
 
     def _simple_clear_kept(self):
         if self.s_kept and messagebox.askyesno("Vector Studio", f"Remove all {len(self.s_kept)} kept designs?"):
             self.s_kept = []
-            self._simple_draw_kept()
-            self._simple_show()
-            self._simple_meta_text()
+            self._kept_changed()
 
     # ------------------------------------------------------------- save / auto / upload
     def _simple_sites_summary(self):
@@ -1679,6 +1784,7 @@ class SimpleMode:
             return self._simple_videos_run(vopt, items)
         self.s_pb["maximum"], self.s_pb["value"] = len(cands), 0
         self._s_saving = len(cands)
+        self._s_saved = list(self.s_kept)          # more can be kept while these are being saved
 
         vwork = self._video_job(vopt, items, cur["out"])[0] if out == "both" else None      # set up here, on the UI thread
 
@@ -1805,8 +1911,9 @@ class SimpleMode:
             return
         folder = self.last_folder or self.out.get()
         if n > 0:
-            self.s_kept = []
-            self._simple_draw_kept()
+            gone = {id(c) for c in getattr(self, "_s_saved", [])}
+            self.s_kept = [c for c in self.s_kept if id(c) not in gone]
+            self._kept_changed()
         self.s_status.configure(text="✔ Done!")
         ans = messagebox.askyesnocancel("Vector Studio", ("Saved!" if n > 0 else "Batch made!") +
                                         f"\n\nYour files are in:\n{folder}\n\nEach site has its own folder with the spreadsheet it needs."
@@ -1829,6 +1936,10 @@ class SimpleMode:
 
     def _simple_help(self):
         messagebox.showinfo("How it works", (
+            "▦ Scroll shows an endless wall of new designs. Point at one for 👍 Keep, 🎨 Colors and 🔄 Redo (another design in "
+            "that style), right-click for more, or click it to open it with every option. Designs you don't keep are never "
+            "saved: old ones are cleared as you scroll on, and the rest when you close the app. Kept ones stay until you save "
+            "or remove them. ▭ One by one shows single designs, as described here:\n\n"
             "1. Pick what you want to make on the left. The bar above the picture narrows it down: one style, "
             "a color mood, the shape, a holiday, and for maps, calendars, patterns and icons a few extra choices.\n\n"
             "2. A design appears. Like it? Press 👍 Keep (or Enter). Don't? Press ⏭ Another (or Space). "

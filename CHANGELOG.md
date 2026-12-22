@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.204.0
+
+- **The PC app opens on an endless wall of designs.** Scroll and it keeps drawing more, from Anything, your own mix of categories, one category or one style. Point at a design for Keep, Colors and Redo, right-click for more, or click it to open it with every option. "One by one" is the old view.
+- **Only kept designs are saved.** Designs you don't keep are never written to disk: old ones are cleared as you scroll on (after 60, 150 or 400, or only on close), and the rest when the app closes.
+- **Kept designs stay until you save or remove them**, also after closing the app. Click one to open it again, or its ✕ to remove it. You can keep more while a save is running.
+- **More options** folds the extra options away, and "Use my Customize settings" applies all the fine-tuning from the Customize page. Options wrap onto another line in a narrow window.
+
 ## 1.203.3
 
 - **Striped spheres and riso shapes are drawn with smooth curves too.**
