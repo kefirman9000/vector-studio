@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.204.1 (December 22, 2026)
+
+- Smoother curves everywhere: wavy bands, marbling, ribbons, hearts, circles and hills that were drawn with too few points now get real curves, on the PC and on the phone. True corners, pixels and straight edges stay as they are.
+- Paper marbling: no more thin lines between bands of the same color.
+- The hearts in the groovy love letters are proper hearts.
+
 ## 1.204.0
 
 - **The PC app opens on an endless wall of designs.** Scroll and it keeps drawing more, from Anything, your own mix of categories, one category or one style. Point at a design for Keep, Colors and Redo, right-click for more, or click it to open it with every option. "One by one" is the old view.

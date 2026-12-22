@@ -223,7 +223,7 @@ def flow_stripes(rng, W, H, pal=None):
     R = math.hypot(W, H) / 2 + m * 0.75
     step = m / rng.choice([15, 18, 22, 27])
     share = rng.uniform(0.46, 0.6)
-    du = m / 110
+    du = m / 440
     nu = int(2 * R / du)
     polys = []
     for i in range(int(-R / step), int(R / step) + 1):

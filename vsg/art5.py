@@ -39,9 +39,8 @@ def _text(doc, layer, txt, x, y, cap, col):
 
 # ------------------------------------------------------------------------------ small groovy extras
 def heart(doc, x, y, r, col, lw, layer="Extras"):
-    pts = [(0, 0.95), (-0.55, 0.45), (-0.95, -0.05), (-0.8, -0.65), (-0.35, -0.8), (0, -0.4), (0.35, -0.8), (0.8, -0.65),
-           (0.95, -0.05), (0.55, 0.45)]
-    _o(doc, layer, smooth_closed([(x + px * r, y + py * r) for px, py in pts], 0.35), col, lw)
+    pts = [(0.0589 * 16 * math.sin(q) ** 3, 0.03 - 0.0589 * (13 * math.cos(q) - 5 * math.cos(2 * q) - 2 * math.cos(3 * q) - math.cos(4 * q))) for q in (math.tau * i / 60 for i in range(60))]
+    _o(doc, layer, smooth_closed([(x + px * r, y + py * r) for px, py in pts]), col, lw)
 
 
 def mini_rainbow(doc, x, y, r, cols, lw, layer="Extras"):

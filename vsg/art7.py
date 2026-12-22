@@ -224,8 +224,8 @@ def coquette(rng, W, H, pal):
             groups.append(g)
         else:
             hr = size * 0.35
-            pts = [(0, 0.95), (-0.55, 0.45), (-0.95, -0.05), (-0.8, -0.65), (-0.35, -0.8), (0, -0.4), (0.35, -0.8), (0.8, -0.65), (0.95, -0.05), (0.55, 0.45)]
-            groups.append([Shape(smooth_closed([(x + px * hr, y + py * hr) for px, py in pts], 0.35), fill=accent if accent != "#FFFFFF" or stripes else dark)])
+            pts = [(0.0589 * 16 * math.sin(q) ** 3, 0.03 - 0.0589 * (13 * math.cos(q) - 5 * math.cos(2 * q) - 2 * math.cos(3 * q) - math.cos(4 * q))) for q in (math.tau * i / 60 for i in range(60))]
+            groups.append([Shape(smooth_closed([(x + px * hr, y + py * hr) for px, py in pts]), fill=accent if accent != "#FFFFFF" or stripes else dark)])
     doc = Doc(W, H, bg0)
     if stripes:                                                    # soft vertical stripes behind, repeating with the tile
         n = rng.choice([8, 10, 12])

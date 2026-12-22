@@ -143,9 +143,9 @@ def string_flow(rng, W, H, pal=None):
             tx, ty = -math.sin(ang) * tw / abs(tw), math.cos(ang) * tw / abs(tw)       # leave the ring along its edge, then swing out
             x1, y1 = x0 + tx * d * 0.45, y0 + ty * d * 0.45
             x2, y2 = x3 + (hx - x3) * 0.3, y3 + (hy - y3) * 0.3
-            pts = [((1 - t) ** 3 * x0 + 3 * (1 - t) ** 2 * t * x1 + 3 * (1 - t) * t * t * x2 + t ** 3 * x3, (1 - t) ** 3 * y0 + 3 * (1 - t) ** 2 * t * y1 + 3 * (1 - t) * t * t * y2 + t ** 3 * y3) for t in (z / 22 for z in range(23))]
+            pts = [((1 - t) ** 3 * x0 + 3 * (1 - t) ** 2 * t * x1 + 3 * (1 - t) * t * t * x2 + t ** 3 * x3, (1 - t) ** 3 * y0 + 3 * (1 - t) ** 2 * t * y1 + 3 * (1 - t) * t * t * y2 + t ** 3 * y3) for t in (z / 44 for z in range(45))]
             for z in range(3):                                             # brighter by the ring, fading on the way out
-                seg = pts[z * 7:(z + 1) * 7 + 2]
+                seg = pts[z * 14:(z + 1) * 14 + 3]
                 c = mix(col, "#FFFFFF" if dark else bg, 0.12) if z == 0 else mix(col, bg, 0.16 * z + 0.02)
                 if dash and z:
                     p = Path()

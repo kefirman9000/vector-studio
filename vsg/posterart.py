@@ -776,8 +776,8 @@ def melt_waves(rng, W, H, pal=None):
     for k in range(-4, n + 4):
         def edge(j):
             pts = []
-            for q in range(121):
-                u = -L * 0.02 + L * 1.04 * q / 120
+            for q in range(401):
+                u = -L * 0.02 + L * 1.04 * q / 400
                 a = amp * (1 + grow * j / n)
                 v = j * bh + a * math.sin(u / lam * 2 * math.pi + j * 0.08) + a * 0.3 * math.sin(u / lam * 5 * math.pi + j * 0.15)
                 pts.append((u, v))

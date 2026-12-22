@@ -6,7 +6,7 @@ Every style picks from its own palettes, so a batch comes out in many color sche
 import cmath
 import math
 
-from .core import Doc, Shape, Path, polygon, rect, rounded_rect, circle, smooth_closed, smooth_open, mix, luminance
+from .core import Doc, Shape, Path, polygon, rect, rounded_rect, circle, smooth_closed, smooth_area, smooth_open, mix, luminance
 from .params import S, count
 from . import fonts, techdigits as TD
 
@@ -229,16 +229,23 @@ def marbling(rng, W, H, pal):
     if rng.random() < 0.5:
         seq = [palette[1 + rng.randrange(len(palette) - 1)] for _ in seq]
     L = max(W, H)
+    bands = []                                                                # neighbours of one colour are one band
     for i in range(-6, n + 6):
-        a, b = L * i / n, L * (i + 1) / n
-        if vertical:
-            e1 = [warp(a, -0.2 * H + 1.4 * H * k / 240) for k in range(241)]
-            e2 = [warp(b, -0.2 * H + 1.4 * H * k / 240) for k in range(241)]
-        else:
-            e1 = [warp(-0.2 * W + 1.4 * W * k / 240, a) for k in range(241)]
-            e2 = [warp(-0.2 * W + 1.4 * W * k / 240, b) for k in range(241)]
         c = seq[(i + 6) % len(seq)]
-        doc.add("Bands", Shape(smooth_closed(e1 + e2[::-1], 0.3), fill=c))
+        if bands and bands[-1][2] == c:
+            bands[-1][1] = i + 1
+        else:
+            bands.append([i, i + 1, c])
+    K = 520
+    for i, j, c in bands:
+        a, b = L * i / n, L * (j + 0.35) / n                                  # each runs on a little under the next, so no seam shows
+        if vertical:
+            e1 = [warp(a, -0.2 * H + 1.4 * H * k / K) for k in range(K + 1)]
+            e2 = [warp(b, -0.2 * H + 1.4 * H * k / K) for k in range(K + 1)]
+        else:
+            e1 = [warp(-0.2 * W + 1.4 * W * k / K, a) for k in range(K + 1)]
+            e2 = [warp(-0.2 * W + 1.4 * W * k / K, b) for k in range(K + 1)]
+        doc.add("Bands", Shape(smooth_area(e1, curve2=e2[::-1]), fill=c))
     return doc, _info("marbling", rng.choice(["Paper Marbling Background with Swirling Ink Bands",
                                               "Ebru Style Marbled Paper Texture with Fluid Swirls",
                                               "Abstract Liquid Marble Swirl Background, Marbled Ink Pattern",

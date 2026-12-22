@@ -1,0 +1,159 @@
+"""Rounds off curves that were drawn with too few points: a wavy band made of short straight pieces shows little corners
+when it is seen large. Runs of points that bend gently and steadily become real curves through the same points;
+true corners, straight edges, pixels and hand-cut zigzags stay exactly as they are."""
+import math
+
+from .core import Path
+
+TURN = math.radians(34)          # a sharper bend than this is a corner that belongs there
+SKIP = {"gems", "subway"}        # cut stones and transit maps: their angles are meant
+
+
+def _runs(P, closed, lim):
+    """For every point: does the outline pass through it as one steady curve?"""
+    n = len(P)
+    L = [math.hypot(P[(i + 1) % n][0] - P[i][0], P[(i + 1) % n][1] - P[i][1]) for i in range(n)]
+    T = [0.0] * n
+    ok = [False] * n
+    for i in range(n):
+        if not closed and i in (0, n - 1):
+            continue
+        a, b = L[i - 1], L[i]
+        if a < 1e-6 or b < 1e-6 or max(a, b) > 4.5 * min(a, b):
+            continue
+        (x0, y0), (x1, y1), (x2, y2) = P[i - 1], P[i], P[(i + 1) % n]
+        T[i] = math.atan2((x1 - x0) * (y2 - y1) - (y1 - y0) * (x2 - x1), (x1 - x0) * (x2 - x1) + (y1 - y0) * (y2 - y1))
+        ok[i] = abs(T[i]) < TURN
+    good = [False] * n
+    for i in range(n):
+        if not ok[i]:
+            continue
+        for j in (i - 1, i + 1):                                              # the bend changes little from point to point
+            j %= n
+            if ok[j] and abs(T[i] - T[j]) <= 0.6 * max(abs(T[i]), abs(T[j])) + 0.055:
+                good[i] = True
+    # runs of at least four such points, one of them bent enough to be seen as a corner
+    keep = [False] * n
+    start = next((i for i in range(n) if not good[i]), None)
+    if start is None:
+        idx = [list(range(n))]
+    else:
+        idx, cur = [], []
+        for q in range(n + 1):
+            i = (start + q) % n
+            if good[i] and q < n:
+                cur.append(i)
+            else:
+                if cur:
+                    idx.append(cur)
+                cur = []
+    for R in idx:
+        if len(R) >= 4 and max(min(L[i - 1], L[i]) * abs(T[i]) / 8 for i in R) > lim:
+            for i in R:
+                keep[i] = True
+    return keep, L
+
+
+def _fix(sub, closed, lim, eps):
+    """sub: [(kind, end point, handles)], the first entry is the start. Returns new commands or None."""
+    P = [q[1] for q in sub]
+    wrap = closed and len(P) > 2 and math.hypot(P[0][0] - P[-1][0], P[0][1] - P[-1][1]) < eps
+    pts = P[:-1] if wrap else P
+    n = len(pts)
+    if n < 6:
+        return None
+    keep, L = _runs(pts, closed, lim)
+    if not any(keep):
+        return None
+
+    def tangent(i):
+        (x0, y0), (x1, y1), (x2, y2) = pts[i - 1], pts[i], pts[(i + 1) % n]
+        a, b = L[i - 1], L[i]
+        x, y = (x1 - x0) / a * b + (x2 - x1) / b * a, (y1 - y0) / a * b + (y2 - y1) / b * a
+        d = math.hypot(x, y) or 1.0
+        return x / d, y / d
+    tan = {i: tangent(i) for i in range(n) if keep[i]}
+    out = [("M", *pts[0])]
+    for i in range(1, n + (1 if closed else 0)):
+        a, b = i - 1, i % n
+        q = sub[i] if i < len(sub) else None
+        if (a in tan or b in tan) and L[a] > eps and (q is None or _flat(sub[i - 1], q)):
+            (x1, y1), (x2, y2) = pts[a], pts[b]
+            d = L[a]
+            cx, cy = (x2 - x1) / d, (y2 - y1) / d
+            mirror = lambda t: (2 * (cx * t[0] + cy * t[1]) * cx - t[0], 2 * (cx * t[0] + cy * t[1]) * cy - t[1])
+            t1 = tan.get(a) or mirror(tan[b])
+            t2 = tan.get(b) or mirror(tan[a])
+            out.append(("C", x1 + t1[0] * d / 3, y1 + t1[1] * d / 3, x2 - t2[0] * d / 3, y2 - t2[1] * d / 3, x2, y2))
+        elif q is None:                                                       # the closing side
+            pass
+        elif q[0] == "C":
+            out.append(("C", *q[2], *q[1]))
+        else:
+            out.append(("L", *q[1]))
+    if closed:
+        out.append(("Z",))
+    return out
+
+
+def _flat(a, b):
+    """A straight side, or a curve piece whose handles are so short that it looks like one."""
+    if b[0] != "C":
+        return True
+    (x0, y0), (x1, y1), h = a[1], b[1], b[2]
+    d = math.hypot(x1 - x0, y1 - y0) * 0.19
+    return math.hypot(h[0] - x0, h[1] - y0) < d and math.hypot(h[2] - x1, h[3] - y1) < d
+
+
+def refine(doc, style=""):
+    """Smooth every outline of a finished design that needs it."""
+    if style in SKIP:
+        return
+    m = min(doc.width, doc.height)
+    lim, eps, least = m * 0.00022, m * 1e-5, m * 0.0035
+    done = {}
+    for _name, shapes in doc.layers:
+        for sh in shapes:
+            c = sh.path.cmds
+            if len(c) < 6:
+                continue
+            key = id(sh.path)
+            if key in done:
+                sh.path = done[key][1]
+                continue
+            new, sub, touched = [], [], False
+
+            def flush(closed):
+                nonlocal touched, sub
+                if not sub:
+                    return
+                r = None
+                if len(sub) >= 6:
+                    # nothing to do where the points already lie close together
+                    x = [q[1][0] for q in sub]
+                    y = [q[1][1] for q in sub]
+                    if any(abs(a - b) + abs(e - f) > least for a, b, e, f in zip(x, x[1:], y, y[1:])) and any(_flat(a, b) for a, b in zip(sub, sub[1:])):
+                        r = _fix(sub, closed, lim, eps)
+                if r:
+                    new.extend(r)
+                    touched = True
+                else:
+                    new.append(("M", *sub[0][1]))
+                    new.extend(("C", *q[2], *q[1]) if q[0] == "C" else ("L", *q[1]) for q in sub[1:])
+                    if closed:
+                        new.append(("Z",))
+                sub = []
+            for q in c:
+                if q[0] == "M":
+                    flush(False)
+                    sub = [("M", (q[1], q[2]), None)]
+                elif q[0] == "L":
+                    sub.append(("L", (q[1], q[2]), None))
+                elif q[0] == "C":
+                    sub.append(("C", (q[5], q[6]), (q[1], q[2], q[3], q[4])))
+                else:
+                    flush(True)
+            flush(False)
+            p = Path(new) if touched else sh.path
+            done[key] = (sh.path, p)
+            sh.path = p
