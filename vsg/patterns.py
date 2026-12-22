@@ -281,7 +281,8 @@ def _setup(rng, W, H):
     if get().repeats:
         reps = max(1, min(8, int(get().repeats)))
     T = min(W, H) / reps
-    return T, int(round(W / T)), int(round(H / T)), reps
+    # round up, so a page that isn't a whole number of tiles tall (a phone wallpaper) is covered to its edge
+    return T, max(1, math.ceil(W / T - 0.02)), max(1, math.ceil(H / T - 0.02)), reps
 
 
 # ---------------------------------------------------------------- generators

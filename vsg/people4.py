@@ -75,7 +75,6 @@ def _sprite(rng):
         put([(5, 5), (5, 6), (8, 5), (8, 6)], eye)
     elif eyes == "happy":
         put([(5, 5), (8, 5)], eye)
-        put([(4, 6), (6, 6)], mix(eye, skin, 0.35)) if False else None
     else:
         put([(5, 5), (8, 5)], eye)
     if rng.random() < 0.6:
@@ -120,7 +119,7 @@ def _sprite(rng):
     put(box(9, 9, 11, 15), dark(shirt, 0.15))           # a shaded side
     neck = rng.choice(["v", "round", "collar", "stripe"])
     if neck == "v":
-        put([(6, 10), (7, 10), (6, 11) if False else (6, 10)], "#FFFFFF")
+        put([(6, 10), (7, 10)], "#FFFFFF")
     elif neck == "collar":
         put([(5, 10), (8, 10)], "#FFFFFF")
     elif neck == "stripe":
@@ -156,7 +155,7 @@ def _sprite(rng):
             put([(10, 12), (12, 12), (10, 13), (11, 13), (12, 13), (11, 14)], "#F2545B")
         else:
             bc = rng.choice(["#F2545B", "#FFD43B", "#22B5C8", "#7B5CE0"])
-            put(box(11, 12, 4, 6) + [(11, 3), (12, 3) if False else (11, 3)], bc)
+            put(box(11, 12, 4, 6) + [(11, 3)], bc)
             put([(11, 7), (11, 8), (11, 9), (11, 10), (11, 11), (11, 12)], "#8A8A99")
             put([(11, 13)], skin)
     # legs
@@ -355,269 +354,8 @@ def _chibi(doc, rng, x, gy, R, ink, lw, cols, layer="People"):
     # legs and shoes
     for s in (-1, 1):
         lx = x + s * R * 0.24
-        add(rounded_rect(lx - R * 0.15, hip_y - R * 0.1, R * 0.3, leg_h + R * 0.05, R * 0.12), skin if outfit == "dress" or rng.random() < 0.0 else bottom)
+        add(rounded_rect(lx - R * 0.15, hip_y - R * 0.1, R * 0.3, leg_h + R * 0.05, R * 0.12), skin if outfit == "dress" else bottom)
         add(ellipse(lx + s * R * 0.05, gy - R * 0.02, R * 0.24, R * 0.13), shoes)
-    # body
-    dress = rng.random() < 0.2
-    put(box(4, 9, 10, 15) + [(3, 10), (10, 10)], shirt)
-    put(box(9, 9, 11, 15), dark(shirt, 0.15))           # a shaded side
-    neck = rng.choice(["v", "round", "collar", "stripe"])
-    if neck == "v":
-        put([(6, 10), (7, 10), (6, 11) if False else (6, 10)], "#FFFFFF")
-    elif neck == "collar":
-        put([(5, 10), (8, 10)], "#FFFFFF")
-    elif neck == "stripe":
-        put([(c, 12) for c in range(4, 10)] + [(c, 14) for c in range(4, 10)], mix(shirt, "#FFFFFF", 0.55))
-    if rng.random() < 0.35:                          # a logo or heart on the chest
-        put([(6, 12), (7, 12)], rng.choice(["#FFFFFF", "#FFD43B", "#F2545B"]))
-    sleeve = rng.choice(["long", "short"])
-    pose = rng.choice(["stand", "stand", "wave", "cheer", "hold"])
-    holdc = None
-
-    def arm(side, up):
-        x = 3 if side < 0 else 10
-        if not up:
-            put([(x, 11), (x, 12)], shirt)
-            put([(x, 13), (x, 14)], shirt if sleeve == "long" else skin)
-            put([(x, 15)], skin)
-        else:
-            xo = x + side
-            put([(x, 10), (xo, 9), (xo, 8)], shirt)
-            put([(xo, 7), (xo, 6)], shirt if sleeve == "long" else skin)
-            put([(xo, 5)], skin)
-    arm(-1, pose == "cheer")
-    arm(1, pose in ("wave", "cheer"))
-    if pose == "hold":                                 # something held in front: a phone, a cup, a heart, a balloon
-        holdc = rng.choice(["phone", "cup", "heart", "balloon"])
-        if holdc == "phone":
-            put([(10, 13), (11, 13), (11, 14), (10, 14)], "#2B2233")
-            put([(11, 13)], "#7FD1F0")
-        elif holdc == "cup":
-            put([(11, 13), (11, 14), (12, 13), (12, 14)], "#FFFFFF")
-            put([(11, 12), (12, 12)], "#8A5236")
-        elif holdc == "heart":
-            put([(10, 12), (12, 12), (10, 13), (11, 13), (12, 13), (11, 14)], "#F2545B")
-        else:
-            bc = rng.choice(["#F2545B", "#FFD43B", "#22B5C8", "#7B5CE0"])
-            put(box(11, 12, 4, 6) + [(11, 3), (12, 3) if False else (11, 3)], bc)
-            put([(11, 7), (11, 8), (11, 9), (11, 10), (11, 11), (11, 12)], "#8A8A99")
-            put([(11, 13)], skin)
-    # legs
-    if dress:
-        put(box(3, 10, 16, 17) + box(4, 9, 15, 15), shirt)
-        put([(c, 17) for c in range(3, 11)], dark(shirt, 0.15))
-        put(box(5, 5, 18, 19) + box(8, 8, 18, 19), skin)
-        put([(4, 20), (5, 20), (8, 20), (9, 20)], shoes)
-    else:
-        shorts = rng.random() < 0.25
-        put(box(4, 9, 16, 16) + box(4, 5, 17, 17) + box(8, 9, 17, 17), pants)
-        put(box(4, 5, 18, 19) + box(8, 9, 18, 19), skin if shorts else pants)
-        put([(3, 20), (4, 20), (5, 20), (8, 20), (9, 20), (10, 20)], shoes)
-    return g
-
-
-def _outline(g, col):
-    out = {}
-    for (c, r) in g:
-        for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            k = (c + dc, r + dr)
-            if k not in g:
-                out[k] = col
-    return out
-
-
-def _draw_cells(doc, layer, cells, x0, y0, px):
-    """Merge each row's same-coloured runs into one rectangle; a hair of overlap so no seam shows."""
-    rows = {}
-    for (c, r), col in cells.items():
-        rows.setdefault(r, []).append((c, col))
-    for r, items in rows.items():
-        items.sort()
-        i = 0
-        while i < len(items):
-            c0, col = items[i]
-            j = i
-            while j + 1 < len(items) and items[j + 1][0] == items[j][0] + 1 and items[j + 1][1] == col:
-                j += 1
-            c1 = items[j][0]
-            doc.add(layer, Shape(rect(x0 + c0 * px, y0 + r * px, (c1 - c0 + 1) * px + px * 0.03, px * 1.03), fill=col))
-            i = j + 1
-
-
-def _pixel_char(doc, rng, x, gy, px, ink, layer="People", flip=False):
-    """One sprite standing with its feet on gy, centred on x (14 columns wide)."""
-    g = _sprite(rng)
-    if flip:
-        g = {(13 - c, r): v for (c, r), v in g.items()}
-    cells = dict(_outline(g, ink))
-    cells.update(g)
-    _draw_cells(doc, layer, cells, x - 7 * px, gy - 21 * px, px)
-
-
-def _pixel_star(doc, layer, x, y, px, col):
-    for c, r in ((0, -1), (-1, 0), (0, 0), (1, 0), (0, 1)):
-        doc.add(layer, Shape(rect(x + c * px, y + r * px, px * 1.03, px * 1.03), fill=col))
-
-
-def _pixel_heart(doc, layer, x, y, px, col):
-    cells = [(0, 0), (1, 0), (3, 0), (4, 0), (0, 1), (1, 1), (2, 1), (3, 1), (4, 1), (1, 2), (2, 2), (3, 2), (2, 3)]
-    for c, r in cells:
-        doc.add(layer, Shape(rect(x + (c - 2) * px, y + (r - 1.5) * px, px * 1.03, px * 1.03), fill=col))
-
-
-PIX_BGS = [("#2B1F4A", ["#FFD43B", "#FF7AB6", "#7FD1F0"]), ("#1B2A3A", ["#94D82D", "#FFD43B", "#22B5C8"]),
-           ("#FFF3D6", ["#F2545B", "#22B5C8", "#7B5CE0"]), ("#E8F6FF", ["#5C7CFA", "#FF8A3D", "#F2545B"]),
-           ("#FFE3EE", ["#E64980", "#845EF7", "#16A39A"]), ("#101418", ["#FF5A7A", "#4DD4FF", "#FFE066"])]
-
-
-def pixel_people(rng, W, H, pal):
-    layout = rng.choice(["sheet", "sheet", "scene", "pattern"])
-    bg, deco = rng.choice(PIX_BGS)
-    ink = "#141022" if luminance(bg) > 0.4 else "#05040A"
-    doc = Doc(W, H, bg)
-    for n in ("Background", "Decor", "People", "Front"):
-        doc.layer(n)
-    if layout == "sheet":
-        cols, rows = rng.choice([(4, 2), (5, 2), (4, 3), (6, 3)])
-        cw, ch = W / cols, H / rows
-        px = min(cw / 18, ch / 26)
-        tile = rng.random() < 0.5
-        for j in range(rows):
-            for i in range(cols):
-                cx, gy = cw * (i + 0.5), ch * j + ch * 0.5 + 11 * px
-                if tile:                                 # a rounded tile behind each character
-                    tc = mix(rng.choice(deco), bg, 0.7)
-                    doc.add("Background", Shape(rounded_rect(cx - 8.5 * px, gy - 23.5 * px, 17 * px, 25 * px, px * 1.5), fill=tc))
-                else:                                    # a pixel shadow under the feet
-                    sc = mix(bg, "#000000", 0.15) if luminance(bg) > 0.4 else mix(bg, "#FFFFFF", 0.12)
-                    doc.add("Background", Shape(rect(cx - 5 * px, gy, 10 * px, px), fill=sc))
-                    doc.add("Background", Shape(rect(cx - 3 * px, gy + px, 6 * px, px), fill=sc))
-                _pixel_char(doc, rng, cx, gy, px, ink, flip=rng.random() < 0.5)
-        _seal(doc, px * 0.02)
-        return doc, _info("pixel_people", deco, bg, "sheet")
-    if layout == "scene":
-        px = H / 70
-        # a stepped sky, pixel clouds, a skyline and a pavement
-        sky = rng.choice([["#6EC6FF", "#8FD4FF", "#B5E3FF", "#D9F1FF"], ["#2B1F4A", "#4A2C6B", "#7A3B7E", "#C2557E"],
-                          ["#FF9F68", "#FFB98A", "#FFD3AE", "#FFE9D6"]])
-        bg = sky[0]
-        doc.background = bg
-        for i, c in enumerate(sky):
-            doc.add("Background", Shape(rect(0, H * (0.18 * i), W, H), fill=c))
-        for _ in range(rng.randint(3, 5)):
-            cx, cy = rng.uniform(0, W), rng.uniform(H * 0.05, H * 0.3)
-            for (c0, c1, r) in ((-3, 3, 0), (-5, 5, 1), (-6, 6, 2)):
-                doc.add("Decor", Shape(rect(cx + c0 * px * 1.5, cy + r * px * 1.5, (c1 - c0) * px * 1.5, px * 1.55), fill="#FFFFFF"))
-        bc = mix(sky[0], "#1E1A2E", 0.45)
-        x = 0.0
-        base = H * 0.72
-        while x < W:
-            w = px * rng.randint(8, 16)
-            h = px * rng.randint(10, 26)
-            doc.add("Decor", Shape(rect(x, base - h, w + px * 0.05, h), fill=bc))
-            for wy in range(int(h / (px * 3)) - 1):
-                for wx in range(int(w / (px * 3))):
-                    if rng.random() < 0.5:
-                        doc.add("Decor", Shape(rect(x + px + wx * 3 * px, base - h + px * 2 + wy * 3 * px, px, px * 1.5), fill="#FFE066"))
-            x += w
-        doc.add("Background", Shape(rect(0, base, W, H), fill="#8A8FA3"))
-        doc.add("Background", Shape(rect(0, base, W, px * 1.03), fill="#B5BACB"))
-        for i in range(0, int(W / px) + 1, 6):
-            doc.add("Background", Shape(rect(i * px, base + px * 7, px * 3, px), fill="#B5BACB"))
-        gy = H * 0.95
-        x = rng.uniform(px * 6, px * 12)
-        while x < W - px * 7:
-            _pixel_char(doc, rng, x, gy - rng.choice([0, 0, px * 2]), px, ink, flip=rng.random() < 0.5)
-            x += px * rng.uniform(15, 22)
-        _seal(doc, px * 0.02)
-        return doc, _info("pixel_people", sky, bg, "scene")
-    # a seamless pattern: an offset grid of characters with stars and hearts between, nothing over the edge
-    cols, rows = rng.choice([(4, 3), (5, 3), (6, 4)])
-    cw, ch = W / cols, H / rows
-    px = min(cw / 22, ch / 30)
-    for j in range(rows):
-        for i in range(cols):
-            off = cw * 0.5 if j % 2 else 0.0
-            cx = cw * (i + 0.5) + off
-            if cx + 8 * px > W:
-                continue
-            gy = ch * (j + 0.5) + 11 * px
-            _pixel_char(doc, rng, cx, gy, px, ink, flip=rng.random() < 0.5)
-            dx, dy = cx + cw * 0.5, ch * j + ch * 0.1
-            if px * 3 < dx < W - px * 3 and dy > px * 3:
-                (_pixel_heart if rng.random() < 0.5 else _pixel_star)(doc, "Decor", dx, dy, px * 0.9, rng.choice(deco))
-    _seal(doc, px * 0.02)
-    return doc, _info("pixel_people", deco, bg, "pattern")
-
-
-# ================================================================ chibi people
-def _capsule(x0, y0, x1, y1, r, n=10):
-    a = math.atan2(y1 - y0, x1 - x0)
-    pts = []
-    for i in range(n + 1):
-        t = a + math.pi / 2 + math.pi * i / n
-        pts.append((x0 + math.cos(t) * r, y0 + math.sin(t) * r))
-    for i in range(n + 1):
-        t = a - math.pi / 2 + math.pi * i / n
-        pts.append((x1 + math.cos(t) * r, y1 + math.sin(t) * r))
-    return polygon(pts)
-
-
-def _ell_pts(cx, cy, rx, ry, a0, a1, n=24):
-    return [(cx + math.cos(a0 + (a1 - a0) * i / n) * rx, cy + math.sin(a0 + (a1 - a0) * i / n) * ry) for i in range(n + 1)]
-
-
-def _chibi(doc, rng, x, gy, R, ink, lw, cols, layer="People"):
-    """One chibi standing on gy. R: head radius. Body about 1.5 R tall under a big head."""
-    skin = rng.choice(SKINS)
-    hair = rng.choice(HAIRS)
-    if abs(luminance(hair) - luminance(skin)) < 0.15:
-        hair = mix(hair, "#000000", 0.5)
-    top = rng.choice(cols)
-    bottom = rng.choice(PANTS + [c for c in cols if c != top])
-    shoes = rng.choice(["#FFFFFF", "#2B2233", rng.choice(cols)])
-    outfit = rng.choice(["tee", "tee", "dress", "hoodie", "overalls"])
-    pose = rng.choice(["down", "wave", "cheer", "hold", "hips"])
-    S = lambda path, fill, w=lw: Shape(path, fill=fill, stroke=ink, width=w, join="round")
-    add = lambda path, fill, w=lw: doc.add(layer, S(path, fill, w))
-    leg_h, body_h = R * 0.55, R * 1.0
-    hip_y = gy - leg_h
-    sh_y = hip_y - body_h
-    hy = sh_y - R * 0.78
-    hs = rng.choice(["bangs", "bangs", "side", "spiky", "curly", "long", "buns", "pigtails", "bald_cap"])
-    # long hair and pigtails hang behind the body
-    if hs == "long":
-        add(rounded_rect(x - R * 1.02, hy - R * 0.3, R * 2.04, R * 1.95, R * 0.6), hair)
-    if hs == "pigtails":
-        for s in (-1, 1):
-            add(smooth_closed([(x + s * R * 0.85, hy - R * 0.2), (x + s * R * 1.45, hy + R * 0.1), (x + s * R * 1.35, hy + R * 0.85),
-                               (x + s * R * 1.0, hy + R * 0.7)], 0.4), hair)
-    if hs == "buns":
-        for s in (-1, 1):
-            add(circle(x + s * R * 0.72, hy - R * 0.82, R * 0.36), hair)
-    # legs and shoes
-    for s in (-1, 1):
-        lx = x + s * R * 0.24
-        add(rounded_rect(lx - R * 0.15, hip_y - R * 0.1, R * 0.3, leg_h + R * 0.05, R * 0.12), skin if outfit == "dress" or rng.random() < 0.0 else bottom)
-        add(ellipse(lx + s * R * 0.05, gy - R * 0.02, R * 0.24, R * 0.13), shoes)
-    # arms (behind the body when down at the sides)
-    hand = []
-    arms = {"down": (200, 200), "wave": (200, 330), "cheer": (305, 235), "hold": (150, 30), "hips": (160, 20)}[pose]
-    for s, ang in ((-1, arms[0]), (1, arms[1])):
-        sx, sy = x + s * R * 0.42, sh_y + R * 0.18
-        a = math.radians(ang) if s > 0 else math.radians(180 - ang)
-        L = R * 0.62
-        if pose == "hold":
-            ex, ey = x + s * R * 0.12, sh_y + R * 0.55
-        elif pose == "hips":
-            ex, ey = x + s * R * 0.55, hip_y - R * 0.05
-        else:
-            ex, ey = sx + math.cos(a) * L * (1 if ang in (305, 235, 330) else 0.3) + (s * R * 0.18 if ang == 200 else 0), \
-                sy + (math.sin(a) * L if ang in (305, 235, 330) else L * 0.9)
-        hand.append((ex, ey))
-        add(_capsule(sx, sy, ex, ey, R * 0.13), top if outfit != "dress" or True else skin)
-    for ex, ey in hand:
-        add(circle(ex, ey, R * 0.14), skin)
     # body
     if outfit == "dress":
         add(smooth_closed([(x - R * 0.42, sh_y), (x + R * 0.42, sh_y), (x + R * 0.78, hip_y + R * 0.12), (x - R * 0.78, hip_y + R * 0.12)], 0.12), top)
@@ -652,7 +390,7 @@ def _chibi(doc, rng, x, gy, R, ink, lw, cols, layer="People"):
         else:
             pts = [(sx, sy), (x + s_ * R * 0.7, sh_y + R * 0.78)]
         for p0, p1 in zip(pts, pts[1:]):
-            add(_capsule(p0[0], p0[1], p1[0], p1[1], R * 0.13), top if outfit != "dress" else mix(top, "#FFFFFF", 0.0))
+            add(_capsule(p0[0], p0[1], p1[0], p1[1], R * 0.13), top)
         for p0, p1 in zip(pts, pts[1:]):             # joins without inner outlines
             doc.add(layer, Shape(_capsule(p0[0], p0[1], p1[0], p1[1], R * 0.13 - lw * 0.5), fill=top))
         hand.append(pts[-1])

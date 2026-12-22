@@ -46,14 +46,14 @@
   #sheet.open { transform:none; }
   #sheet h3 { margin:0 0 6px; } #sheet p { color:var(--dim); margin:6px 0 12px; font-size:13px; }
   .row { display:flex; gap:10px; flex-wrap:wrap; }
-  .btn { flex:1; min-width:140px; background:var(--card); color:var(--ink); border:1px solid #2a2f3a; border-radius:12px; padding:12px; font-size:15px; }
+  .btn { flex:1; min-width:96px; background:var(--card); color:var(--ink); border:1px solid #2a2f3a; border-radius:12px; padding:12px; font-size:15px; }
   .btn.pri { background:var(--acc); color:#05121a; border:none; font-weight:700; }
   .badge3d { position:absolute; top:12px; right:12px; background:rgba(87,200,255,.16); color:var(--acc); border:1px solid var(--acc);
              border-radius:20px; padding:6px 12px; font-weight:700; font-size:14px; z-index:2; }
   #editor { position:fixed; inset:0; background:var(--bg); z-index:8; display:none; flex-direction:column;
             padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   #editor.open { display:flex; }
-  #edPic { flex:1; display:flex; align-items:center; justify-content:center; padding:12px; touch-action:none; position:relative; min-height:0; }
+  #edPic { flex:1; display:flex; align-items:center; justify-content:center; padding:12px; touch-action:none; position:relative; min-height:0; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
   #edPic img { max-width:100%; max-height:100%; border-radius:8px; pointer-events:none; transition:opacity .15s; }
   #edPic .spinner { position:absolute; width:28px; height:28px; top:16px; right:16px; display:none; }
   #edHelp { text-align:center; color:var(--dim); font-size:12px; padding:2px 12px; }
@@ -74,6 +74,49 @@
   #toast button { background:none; border:none; color:var(--acc); font-weight:700; font-size:13px; margin-left:8px; padding:0; }
   #toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%); background:#2a2f3a; padding:8px 14px; border-radius:20px; font-size:13px; opacity:0; transition:opacity .2s; z-index:20; pointer-events:none; white-space:nowrap; }
   #toast.act { pointer-events:auto; }
+  #shade.on ~ #toast { bottom:auto; top:calc(14px + env(safe-area-inset-top)); }
+  .sheet { position:fixed; left:0; right:0; bottom:0; max-height:88vh; overflow-y:auto; background:#161920; border-radius:18px 18px 0 0;
+           padding:16px 16px calc(18px + env(safe-area-inset-bottom)); transform:translateY(105%); visibility:hidden; transition:transform .25s, visibility .25s;
+           z-index:9; box-shadow:0 -10px 30px rgba(0,0,0,.5); }
+  .sheet.open { transform:none; visibility:visible; }
+  .sheet h3 { margin:0 0 6px; display:flex; justify-content:space-between; align-items:center; }
+  .sheet .x { background:none; border:none; color:var(--dim); font-size:22px; padding:2px 6px; }
+  .sheet select { width:100%; margin:6px 0 4px; }
+  #shade { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:7; display:none; } #shade.on { display:block; }
+  .hint { color:var(--dim); font-size:12.5px; margin:8px 0; }
+  /* wallpaper mode: the design fills the screen, the controls float over it, a tap hides them */
+  .walls-only { display:none; }
+  body.wall .walls-only { display:block; }
+  body.wall .stock-only { display:none; }
+  body.wall #deck { position:fixed; inset:0; margin:0; }
+  body.wall .card { border-radius:0; box-shadow:none; }
+  body.wall .card .pic { padding:0; overflow:hidden; }
+  body.wall .card img { width:100%; height:100%; max-width:none; max-height:none; object-fit:cover; border-radius:0; }
+  body.wall.land .card img { object-fit:contain; }
+  body.wall .card .cap, body.wall .badges { display:none; }
+  body.wall .card.back { transform:none; filter:brightness(.6); }
+  body.wall .stamp { top:22%; text-shadow:0 2px 8px #000; background:rgba(0,0,0,.35); }
+  body.wall > header, body.wall #bottom { position:fixed; left:0; right:0; z-index:4; transition:opacity .2s; }
+  body.wall > header { top:0; padding-top:calc(10px + env(safe-area-inset-top)); }
+  body.wall > header .logo { display:none; }
+  body.wall > header select, body.wall > header .iconbtn { background:rgba(15,17,21,.72); border-color:rgba(255,255,255,.18); backdrop-filter:blur(10px); }
+  body.wall #bottom { bottom:0; padding:26px 0 env(safe-area-inset-bottom); background:linear-gradient(transparent, rgba(0,0,0,.6)); }
+  body.wall #controls { gap:10px; align-items:center; }
+  body.wall .round { width:54px; height:54px; background:rgba(15,17,21,.78); backdrop-filter:blur(10px); }
+  body.wall .round.small { width:46px; height:46px; }
+  body.wall #status { color:#e4e7ee; text-shadow:0 1px 3px #000; padding:6px 14px 12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pill { display:none; border:none; border-radius:28px; height:54px; padding:0 20px; font-size:16px; font-weight:700; background:var(--acc); color:#05121a; box-shadow:0 4px 14px rgba(0,0,0,.4); }
+  body.wall .pill { display:block; }
+  body.clean > header, body.clean #bottom { opacity:0; pointer-events:none; }
+  #clock { display:none; position:fixed; top:13vh; left:0; right:0; text-align:center; color:#fff; z-index:4; pointer-events:none; text-shadow:0 2px 12px rgba(0,0,0,.45); }
+  #clock b { display:block; font-size:76px; line-height:1; font-weight:600; } #clock span { font-size:17px; }
+  body.wall.clean #clock { display:block; }
+  #edFrame { overflow:hidden; border-radius:12px; max-width:100%; max-height:100%; display:flex; }
+  #edFrame img { border-radius:0; width:100%; height:100%; max-width:none; max-height:none; }
+  .pal { display:flex; gap:8px; padding:6px 0; } .pal input { flex:1; min-width:0; height:38px; border:1px solid #2a2f3a; border-radius:10px; background:var(--card); padding:3px; }
+  #savePic { display:block; height:34vh; margin:4px auto 10px; border-radius:12px; background:var(--card); }
+  #wallGrid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:10px; }
+  #wallGrid button { border:none; padding:0; background:var(--card); border-radius:10px; overflow:hidden; aspect-ratio:9/19; } #wallGrid img { width:100%; height:100%; object-fit:cover; display:block; }
 </style>
 </head>
 <body>
@@ -133,17 +176,61 @@
   <span class="logo">VS</span>
   <select id="cat"></select>
   <select id="style" style="max-width:34%"></select>
-  <button class="iconbtn" id="menu" aria-label="Menu">☰</button>
+  <button class="iconbtn walls-only" id="bWalls" aria-label="My wallpapers">▦</button>
+  <button class="iconbtn" id="menu" aria-label="Settings">⚙</button>
 </header>
 <div id="deck"></div>
+<div id="clock"><b></b><span></span></div>
+<div id="bottom">
 <div id="controls">
   <button class="round small" id="undo" title="Undo">↶</button>
   <button class="round bad" id="bBad" title="Bad (swipe left)">✕</button>
-  <button class="round meh" id="bMeh" title="Neutral (swipe up)">↑</button>
+  <button class="pill" id="bSave">⬇ Save</button>
+  <button class="round meh stock-only" id="bMeh" title="Neutral (swipe up)">↑</button>
   <button class="round good" id="bGood" title="Good (swipe right)">★</button>
-  <button class="round small" id="share" title="Export picks">⇪</button>
+  <button class="round small stock-only" id="share" title="Export picks">⇪</button>
+  <button class="round small walls-only" id="bEdit" title="Customize">✎</button>
 </div>
 <div id="status"></div>
+</div>
+<div id="shade"></div>
+<div class="sheet" id="saveSheet">
+  <h3>Save wallpaper <button class="x" data-close>✕</button></h3>
+  <canvas id="savePic" width="1" height="1"></canvas>
+  <select id="saveSize"></select>
+  <div class="chips" id="saveFmt"></div>
+  <div class="row">
+    <button class="btn pri" id="saveShare">Share / Set wallpaper</button>
+    <button class="btn" id="saveFile">⬇ Save to phone</button>
+  </div>
+  <p class="hint" id="saveHint"></p>
+  <div class="row">
+    <button class="btn" id="saveEdit">✎ Customize</button>
+    <button class="btn" id="saveSvg">Vector file (SVG)</button>
+    <button class="btn" id="saveDrop" style="display:none;color:var(--bad)">Remove from my wallpapers</button>
+  </div>
+</div>
+<div class="sheet" id="wallSheet">
+  <h3>My wallpapers <button class="x" data-close>✕</button></h3>
+  <div class="hint" id="wallNote"></div>
+  <div id="wallGrid"></div>
+</div>
+<div class="sheet" id="setSheet">
+  <h3>Settings <button class="x" data-close>✕</button></h3>
+  <div class="lab">Mode</div><div class="chips" id="s_mode"></div>
+  <div class="walls-only"><div class="lab">Screen size</div><select id="s_size"></select></div>
+  <div class="lab">Colors for new designs</div><div class="chips" id="s_mood"></div>
+  <div class="lab">Background for new designs</div><div class="chips" id="s_bg"></div>
+  <div class="lab">Shape size</div><div class="chips" id="s_scale"></div>
+  <div class="lab">Op art and glitch colors</div><div class="chips" id="s_spec"></div>
+  <div class="lab">Save pictures as</div><div class="chips" id="s_fmt"></div>
+  <div class="row" style="margin-top:8px">
+    <button class="btn" id="setPicks">⇪ Export picks to the PC app</button>
+    <button class="btn" id="setForget">Reset settings</button>
+    <button class="btn" onclick="vsReport()">🐞 Report a problem</button>
+    <button class="btn" onclick="vsFresh()">↻ Reload fresh</button>
+  </div>
+</div>
 <div id="sheet">
   <h3>Export to the PC app</h3>
   <p id="sheetInfo"></p>
@@ -154,17 +241,17 @@
   <p>On the PC: Create page → <b>📱 Import phone picks…</b>. Your ⭐ designs land in KEPT at full detail, with any edits you made (scale, colors, 3D angle); all your swipes count as ratings.</p>
   <div class="row">
     <button class="btn" id="clearBtn">Clear after export…</button>
-    <button class="btn" onclick="vsReport()">🐞 Report a problem</button>
     <button class="btn" id="closeSheet">Close</button>
   </div>
 </div>
 <div id="editor">
   <header><span class="logo">✎</span><b style="flex:1">Customize</b><button class="iconbtn" id="edReset">Reset</button></header>
-  <div id="edPic"><img alt=""><div class="spinner"></div></div>
+  <div id="edPic"><div id="edFrame"><img alt=""></div><div class="spinner"></div></div>
   <div id="edHelp"></div>
   <div class="tabs">
     <button class="tab on" data-p="pShape">Shape</button>
     <button class="tab" data-p="pColor">Colors</button>
+    <button class="tab" data-p="pAdjust">Adjust</button>
     <button class="tab" data-p="pAngle" id="tabAngle">3D angle</button>
   </div>
   <div id="edPanel">
@@ -180,6 +267,19 @@
       <div class="chips"><button class="chip" id="e_shuffle">🎲 Shuffle colors</button></div>
       <div class="lab">Background</div><div class="chips" id="e_bg"></div>
       <div class="lab">Accent colors</div><div class="chips" id="e_maxc"></div>
+      <div class="lab">My own colors (first is the background)</div><div class="pal" id="e_pal"></div>
+      <div class="chips"><button class="chip" id="e_palOn">Use my colors</button></div>
+      <div class="lab">Op art and glitch colors</div><div class="chips" id="e_spec"></div>
+      <div class="hint">A few designs have fixed colors. For those, use Hue under Adjust.</div>
+    </div>
+    <div class="pane" id="pAdjust">
+      <div class="sl"><span>Zoom</span><input type="range" id="f_z" min="1" max="4" step="0.02"><output></output></div>
+      <div class="sl"><span>Brightness</span><input type="range" id="f_br" min="0.3" max="1.6" step="0.02"><output></output></div>
+      <div class="sl"><span>Contrast</span><input type="range" id="f_ct" min="0.4" max="1.8" step="0.02"><output></output></div>
+      <div class="sl"><span>Saturation</span><input type="range" id="f_sa" min="0" max="2" step="0.02"><output></output></div>
+      <div class="sl"><span>Hue</span><input type="range" id="f_hu" min="-180" max="180" step="2"><output></output></div>
+      <div class="sl"><span>Blur</span><input type="range" id="f_bl" min="0" max="4" step="0.05"><output></output></div>
+      <div class="chips"><button class="chip" id="f_flip">⇋ Mirror</button><button class="chip" id="f_reset">Reset adjustments</button></div>
     </div>
     <div class="pane" id="pAngle">
       <div class="sl"><span>Turn</span><input type="range" id="e_turn" min="-1" max="1" step="0.02"><output></output></div>
@@ -189,10 +289,12 @@
   </div>
   <div class="row" style="padding:8px 12px 12px">
     <button class="btn" id="edCancel">Cancel</button>
-    <button class="btn pri" id="edOk">★ Keep this version</button>
+    <button class="btn" id="edOk">★ Keep</button>
+    <button class="btn pri walls-only" id="edSave">⬇ Save</button>
   </div>
 </div>
 <div id="toast"></div>
+<svg width="0" height="0" style="position:absolute" id="fxDefs"></svg>
 <script>
 "use strict";
 const AHEAD = 4;
@@ -201,6 +303,67 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
+const SIZES = [["iPhone 15 / 16 / 17", 1179, 2556], ["iPhone Pro Max", 1320, 2868], ["iPhone SE", 750, 1334], ["Android Full HD+", 1080, 2400],
+               ["Android QHD+", 1440, 3120], ["Pixel", 1080, 2424], ["iPad", 2048, 2732], ["Android tablet", 1600, 2560],
+               ["Desktop Full HD", 1920, 1080], ["Desktop 4K", 3840, 2160], ["Square", 2048, 2048]];
+function phoneSize() {
+  const r = window.devicePixelRatio || 1;
+  let w = Math.round(screen.width * r), h = Math.round(screen.height * r);
+  if (w > h && matchMedia("(pointer:coarse)").matches) [w, h] = [h, w];       // a phone held sideways
+  return [w, h];
+}
+function sizeOf(name) { const z = SIZES.find((x) => x[0] === name); return z ? [z[1], z[2]] : phoneSize(); }
+function sizeOptions(sel, value) {
+  const [w, h] = phoneSize();
+  sel.innerHTML = "";
+  sel.add(new Option(`This screen  (${w} × ${h})`, ""));
+  for (const z of SIZES) sel.add(new Option(`${z[0]}  (${z[1]} × ${z[2]})`, z[0]));
+  sel.value = value;
+}
+// designs are drawn at 16 megapixels in the screen's shape, so picks sent to the PC are big enough for the stock sites too
+function artboard(w, h) { const k = Math.sqrt(16e6 / (w * h)); return [Math.round(w * k), Math.round(h * k)]; }
+const SET0 = { mode: "wall", size: "", mood: "random", bg: "palette", scale: 1, spec: "auto", fmt: "png" };
+let set = Object.assign({}, SET0, store.get("vs_set", {}));
+const wall = () => set.mode === "wall";
+function setParams() {
+  const p = {};
+  if (set.scale !== 1) p.scale = set.scale;
+  if (set.bg === "black") { p.background = "custom"; p.bg_color = "#000000"; } else if (set.bg !== "palette") p.background = set.bg;
+  if (set.spec !== "auto") p.spectrum = set.spec;
+  return p;
+}
+function applyMode() {
+  document.body.classList.toggle("wall", wall());
+  const [w, h] = sizeOf(set.size);
+  document.body.classList.toggle("land", w > h * 0.8);
+  if (!wall()) document.body.classList.remove("clean");
+}
+const FX0 = { z: 1, x: 0, y: 0, flip: false, br: 1, ct: 1, sa: 1, hu: 0, bl: 0 };
+const plainFx = (f) => !f || Object.keys(FX0).every((k) => (f[k] ?? FX0[k]) === FX0[k]);
+// brightness, contrast, saturation and hue as one colour matrix, used by the preview and the saved file alike
+function fxMatrix(f) {
+  const s = f.sa, a = f.hu * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), L = [0.213, 0.715, 0.072];
+  const sat = [0, 1, 2].map((i) => [0, 1, 2].map((j) => L[j] * (1 - s) + (i === j ? s : 0)));
+  const N = [[-0.213, -0.715, 0.928], [0.143, 0.140, -0.283], [-0.787, 0.715, 0.072]];
+  const hue = [0, 1, 2].map((i) => [0, 1, 2].map((j) => L[j] + c * ((i === j ? 1 : 0) - L[j]) + n * N[i][j]));
+  const k = f.br * f.ct, off = (0.5 - 0.5 * f.ct).toFixed(4);
+  return hue.map((h) => [0, 1, 2].map((j) => (k * (h[0] * sat[0][j] + h[1] * sat[1][j] + h[2] * sat[2][j])).toFixed(4)).join(" ") + " 0 " + off).join(" ") + " 0 0 0 1 0";
+}
+let fxN = 0;
+function styleFx(img, f, width) {
+  if (plainFx(f)) { img.style.transform = img.style.filter = ""; return; }
+  const z = fxZoom(f);
+  img.style.transform = `translate(${f.x * 100}%, ${f.y * 100}%) scale(${f.flip ? -z : z}, ${z})`;
+  const id = "live" + (++fxN % 8);                       // a fresh name each time, or the browser keeps showing the old one
+  const old = document.getElementById(id); if (old) old.remove();
+  const box = document.createElement("div");
+  box.innerHTML = `<svg width="0" height="0"><filter id="${id}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${fxMatrix(f)}"/>` +
+    (f.bl ? `<feGaussianBlur stdDeviation="${(f.bl / 100 * width / z).toFixed(3)}"/>` : "") + "</filter></svg>";
+  $("fxDefs").appendChild(box.querySelector("filter"));
+  img.style.filter = `url(#${id})`;
+}
+const fxZoom = (f) => f.z * (1 + 0.07 * f.bl);          // blurring softens the edges inwards: a little extra zoom keeps them off the screen
+function clampFx(f) { const m = (f.z - 1) / 2; f.x = Math.max(-m, Math.min(m, f.x)); f.y = Math.max(-m, Math.min(m, f.y)); }
 let editing = false, edBusy = false, edWant = null, edHave = null, edUrl = null, edStart = null;
 let catalog = [], ratings = store.get("vs_ratings", []), queue = [], pending = 0, nextId = 1, wanted = {}, gen = 0, current = null;
 
@@ -228,6 +391,20 @@ function weights() {
   return w;
 }
 
+const jobs = {};
+function made(data) {
+  const url = URL.createObjectURL(new Blob([data.svg], { type: "image/svg+xml" }));
+  delete data.svg;
+  return Object.assign(data, { url });
+}
+function remake(d, W, H) {                               // draw a design again from its recipe, at another shape if asked
+  return new Promise((ok, no) => {
+    const id = nextId++;
+    jobs[id] = [(x) => { x.fx = d.fx; ok(x); }, no];
+    worker.postMessage({ type: "make", id, category: d.category, style: d.style, seed: d.seed, turn: d.iso_turn || 0, tilt: d.iso_tilt || 1,
+                         params: Object.assign({}, d.params, d.color_seed ? { color_seed: d.color_seed } : {}), mood: d.mood, w: W || d.W, h: H || d.H, wall: wall() });
+  });
+}
 const worker = new Worker("worker.js");
 worker.onmessage = (e) => {
   const m = e.data;
@@ -238,6 +415,7 @@ worker.onmessage = (e) => {
   if (m.type === "progress") { $("ltext").textContent = m.text; $("bar").firstChild.style.width = m.pct + "%"; }
   else if (m.type === "ready") { catalog = m.catalog; setupPickers(); $("loading").style.display = "none"; refill(); }
   else if (m.type === "fatal") { $("ltext").textContent = "Couldn't start: " + m.error; $("bar").style.display = "none"; }
+  else if (jobs[m.id]) { const j = jobs[m.id]; delete jobs[m.id]; if (m.type === "made") j[0](made(m.data)); else j[1](new Error(m.error)); }
   else if ((m.type === "made" || m.type === "failed") && m.id < 0) {
     edBusy = false;
     if (m.type === "failed" && editing) { edHave = edPending; toast("That setting didn't work for this design"); }
@@ -252,9 +430,7 @@ worker.onmessage = (e) => {
   else if (m.type === "made" || m.type === "failed") {
     pending--;
     if (wanted[m.id] === gen && m.type === "made") {
-      const url = URL.createObjectURL(new Blob([m.data.svg], { type: "image/svg+xml" }));
-      delete m.data.svg;
-      queue.push(Object.assign(m.data, { url }));
+      queue.push(made(m.data));
       if (!current) show();
     }
     delete wanted[m.id];
@@ -269,7 +445,13 @@ function setupPickers() {
   cat.innerHTML = "";
   const any = new Option("🎲 Anything", "");
   cat.add(any);
-  for (const c of catalog) cat.add(new Option(c.name, c.name));
+  if (wall()) {
+    for (const [label, list] of [["Made for wallpapers", catalog.filter((c) => c.wall)], ["Everything else", catalog.filter((c) => !c.wall)]]) {
+      const g = document.createElement("optgroup"); g.label = label;
+      for (const c of list) g.appendChild(new Option(c.name, c.name));
+      cat.appendChild(g);
+    }
+  } else for (const c of catalog) cat.add(new Option(c.name, c.name));
   cat.value = store.get("vs_cat", "");
   fillStyles();
   $("style").value = store.get("vs_style", "");
@@ -297,7 +479,8 @@ function refill() {
     const id = nextId++;
     wanted[id] = gen;
     pending++;
-    worker.postMessage({ type: "make", id, category: $("cat").value, style: $("style").value, seed: 1000000 + Math.floor(Math.random() * 9000000), weights: weights() });
+    worker.postMessage({ type: "make", id, category: $("cat").value, style: $("style").value, seed: 1000000 + Math.floor(Math.random() * 9000000), weights: weights(),
+                         params: setParams(), mood: set.mood, wall: wall(), w: wall() ? artboard(...sizeOf(set.size))[0] : 0, h: wall() ? artboard(...sizeOf(set.size))[1] : 0 });
   }
 }
 
@@ -307,6 +490,7 @@ function cardEl(d) {
   el.innerHTML = `<div class="pic"><img alt=""></div><div class="cap"><b></b><span></span></div>
     <div class="stamp good">GOOD</div><div class="stamp bad">NOPE</div><div class="stamp meh">MEH</div>`;
   el.querySelector("img").src = d.url;
+  if (d.fx) styleFx(el.querySelector("img"), d.fx, $("deck").clientWidth);
   el.querySelector("b").textContent = d.label + "  ·  " + d.category;
   el.querySelector("span").textContent = d.title;
   const bx = document.createElement("div");
@@ -334,12 +518,13 @@ function show() {
   deck.appendChild(el);
   drag(el);
   refill();
+  updateStatus();
 }
 
 function drag(el) {
   let sx = 0, sy = 0, dx = 0, dy = 0, on = false;
   const stamps = { good: el.querySelector(".good"), bad: el.querySelector(".bad"), meh: el.querySelector(".meh") };
-  el.addEventListener("pointerdown", (e) => { on = true; sx = e.clientX; sy = e.clientY; el.setPointerCapture(e.pointerId); el.style.transition = "none"; });
+  el.addEventListener("pointerdown", (e) => { on = true; sx = e.clientX; sy = e.clientY; el.setPointerCapture(e.pointerId); el.style.transition = "none"; dx = dy = 0; });
   el.addEventListener("pointermove", (e) => {
     if (!on) return;
     dx = e.clientX - sx; dy = e.clientY - sy;
@@ -352,6 +537,7 @@ function drag(el) {
     if (!on) return;
     on = false;
     const W = window.innerWidth;
+    if (wall() && Math.abs(dx) < 8 && Math.abs(dy) < 8) { el.style.transform = ""; dx = dy = 0; return toggleClean(); }
     if (dx > W * 0.25) return rate("positive", el, dx, dy);
     if (dx < -W * 0.25) return rate("negative", el, dx, dy);
     if (dy < -120 && Math.abs(dx) < 90) return rate("neutral", el, dx, dy);
@@ -367,7 +553,8 @@ function rate(kind, el, dx, dy) {
   const d = current;
   ratings.push({ rating: kind, category: d.category, style: d.style, label: d.label, seed: d.seed, color_seed: d.color_seed, W: d.W, H: d.H,
                  mood: d.mood, title: d.title, iso_turn: d.iso_turn || 0, iso_tilt: d.iso_tilt || 1,
-                 params: d.params || {}, time: new Date().toISOString() });
+                 params: d.params || {}, fx: plainFx(d.fx) ? undefined : d.fx, time: new Date().toISOString() });
+  if (kind === "positive" && wall()) keepWall(d);
   store.set("vs_ratings", ratings);
   const out = { positive: [1, 0], negative: [-1, 0], neutral: [0, -1] }[kind];
   if (el) {
@@ -381,23 +568,27 @@ function rate(kind, el, dx, dy) {
   if (kind === "positive" && !quietRate) {
     if (lastKept && lastKept !== d) URL.revokeObjectURL(lastKept.url);
     lastKept = d;
-    toast("Kept", "✎ Edit it", () => editLastKept());
+    toast(wall() ? "Added to My wallpapers" : "Kept", wall() ? "⬇ Save it" : "✎ Edit it", () => { if (wall()) { adopt(lastKept); lastKept = null; openSave(); } else editLastKept(); });
   }
   current = null;
   setTimeout(show, 120);
   updateStatus();
 }
 
-const DEF = { scale: 1, density: 1, stroke: 1, variation: 1, mood: "random", color_seed: 0, background: "palette", max_colors: 0, turn: 0, tilt: 1 };
+const DEF = { scale: 1, density: 1, stroke: 1, variation: 1, mood: "random", color_seed: 0, background: "palette", max_colors: 0, spectrum: "auto", pal: "", repeats: 0, turn: 0, tilt: 1 };
 const MOODS = ["random", "bold", "pastel", "warm", "cool", "earthy", "ocean", "vintage", "luxury", "monochrome", "dark"];
-const BGS = [["palette", "Design's own"], ["light", "Light"], ["white", "White"], ["dark", "Dark"]];
+const BGS = [["palette", "Design's own"], ["light", "Light"], ["white", "White"], ["dark", "Dark"], ["black", "Black"]];
+const SPECS = ["auto", "spectrum", "rainbow", "holo", "candy", "ice", "fire", "mono"];
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+let edFx = { ...FX0 };
 const MAXC = [[0, "Auto"], [1, "1"], [2, "2"], [3, "3"], [4, "4"], [6, "6"]];
 let lastKept = null, quietRate = false, edTarget = null;
 
 function edFrom(d) {
   const p = d.params || {};
   return { scale: p.scale ?? 1, density: p.density ?? 1, stroke: p.stroke ?? 1, variation: p.variation ?? 1, mood: d.mood || "random",
-           color_seed: p.color_seed || d.color_seed || 0, background: p.background || "palette", max_colors: p.max_colors || 0,
+           color_seed: p.color_seed || d.color_seed || 0, background: p.background === "custom" ? "black" : (p.background || "palette"), max_colors: p.max_colors || 0,
+           spectrum: p.spectrum || "auto", pal: p.custom_palette || "", repeats: p.repeats || 0,
            turn: d.iso_turn || 0, tilt: d.iso_tilt || 1, seed: d.seed };
 }
 function openEditor(tab) {
@@ -408,10 +599,14 @@ function openEditor(tab) {
   edHave = { ...edWant };
   edUrl = null; edData = null;
   $("edPic").querySelector("img").src = current.url;
+  edFx = Object.assign({}, FX0, current.fx);
+  $("edFrame").style.aspectRatio = current.W + "/" + current.H;
+  setPalette(edWant.pal ? edWant.pal.split(",") : current.colors);
   $("tabAngle").style.display = current.is3d ? "" : "none";
   pickTab(tab === "pAngle" && current.is3d ? "pAngle" : (tab || "pShape"));
   $("editor").classList.add("open");
-  syncControls();
+  sizeFrame();
+  syncControls(); syncFx();
 }
 function editLastKept() {
   // pull the design just kept back out of the ratings and edit it
@@ -428,7 +623,7 @@ function closeEditor() { editing = false; edTarget = null; $("editor").classList
 function pickTab(id) {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.p === id));
   document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === id));
-  $("edHelp").textContent = id === "pAngle" ? "Drag the picture to turn it" : "Changes redraw the picture";
+  $("edHelp").textContent = id === "pAngle" ? "Drag the picture to turn it" : "Drag to move, pinch to zoom";
 }
 document.querySelectorAll(".tab").forEach((t) => t.onclick = () => pickTab(t.dataset.p));
 function chipRow(id, items, key) {
@@ -443,6 +638,39 @@ function chipRow(id, items, key) {
 chipRow("e_mood", MOODS.map((m) => [m, m === "random" ? "Original" : m[0].toUpperCase() + m.slice(1)]), "mood");
 chipRow("e_bg", BGS, "background");
 chipRow("e_maxc", MAXC, "max_colors");
+chipRow("e_spec", SPECS.map((x) => [x, cap(x)]), "spectrum");
+function setPalette(cols) {
+  const c = (cols || []).filter((x) => /^#[0-9a-f]{6}$/i.test(x.trim())).map((x) => x.trim());
+  const base = ["#101418", "#F25F5C", "#FFE066", "#247BA0", "#70C1B3"];
+  $("e_pal").innerHTML = "";
+  for (let i = 0; i < 5; i++) {
+    const n = document.createElement("input"); n.type = "color"; n.value = c[i] || base[i];
+    n.oninput = () => { clearTimeout(setPalette.t); setPalette.t = setTimeout(usePalette, 250); };
+    $("e_pal").appendChild(n);
+  }
+}
+const usePalette = () => { edWant.pal = [...$("e_pal").children].map((n) => n.value).join(","); edWant.background = "palette"; syncControls(); edRender(); };
+$("e_palOn").onclick = () => { if (edWant.pal) { edWant.pal = ""; syncControls(); edRender(); } else usePalette(); };
+function sizeFrame() {                                   // the largest box of the design's shape that fits the editor
+  if (!edTarget) return;
+  const box = $("edPic"), a = edTarget.W / edTarget.H, w = box.clientWidth - 24, h = box.clientHeight - 24;
+  const fw = Math.min(w, h * a);
+  $("edFrame").style.width = fw + "px"; $("edFrame").style.height = fw / a + "px";
+}
+new ResizeObserver(() => { if (editing) { sizeFrame(); syncFx(); } }).observe($("edPic"));   // tabs of different heights, turning the phone
+const FXS = ["z", "br", "ct", "sa", "hu", "bl"];
+function syncFx() {
+  clampFx(edFx);
+  for (const k of FXS) {
+    $("f_" + k).value = edFx[k];
+    $("f_" + k).nextElementSibling.textContent = k === "hu" ? edFx[k] + "°" : k === "bl" ? (edFx[k] ? edFx[k].toFixed(1) : "off") : k === "z" ? edFx[k].toFixed(1) + "×" : Math.round(edFx[k] * 100) + "%";
+  }
+  $("f_flip").classList.toggle("on", edFx.flip);
+  styleFx($("edPic").querySelector("img"), edFx, $("edFrame").clientWidth);
+}
+for (const k of FXS) $("f_" + k).addEventListener("input", (e) => { edFx[k] = parseFloat(e.target.value); syncFx(); });
+$("f_flip").onclick = () => { edFx.flip = !edFx.flip; syncFx(); };
+$("f_reset").onclick = () => { edFx = { ...FX0 }; syncFx(); };
 const SL = { scale: "e_scale", density: "e_density", stroke: "e_stroke", variation: "e_variation", turn: "e_turn", tilt: "e_tilt" };
 for (const [k, id] of Object.entries(SL)) {
   $(id).addEventListener("input", (e) => { edWant[k] = parseFloat(e.target.value); syncControls(); edRender(); });
@@ -454,8 +682,9 @@ function syncControls() {
     $(id).nextElementSibling.textContent = k === "turn" ? (v > 0 ? "R " : v < 0 ? "L " : "") + Math.round(Math.abs(v) * 100) + "%"
       : k === "tilt" ? (v > 1.02 ? "high" : v < 0.98 ? "low" : "classic") : Math.round(v * 100) + "%";
   }
-  for (const [id, key] of [["e_mood", "mood"], ["e_bg", "background"], ["e_maxc", "max_colors"]])
+  for (const [id, key] of [["e_mood", "mood"], ["e_bg", "background"], ["e_maxc", "max_colors"], ["e_spec", "spectrum"]])
     $(id).querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", String(edWant[key]) === c.dataset.v));
+  $("e_palOn").classList.toggle("on", !!edWant.pal);
 }
 $("e_shuffle").onclick = () => { edWant.color_seed = 1 + Math.floor(Math.random() * 2e9); edRender(); };
 $("e_layout").onclick = () => { edWant.seed = 1000000 + Math.floor(Math.random() * 9000000); edRender(); };
@@ -463,7 +692,10 @@ function edParams(w) {
   const p = {};
   for (const k of ["scale", "density", "stroke", "variation"]) if (Math.abs(w[k] - 1) > 0.001) p[k] = w[k];
   if (w.color_seed) p.color_seed = w.color_seed;
-  if (w.background !== "palette") p.background = w.background;
+  if (w.background === "black") { p.background = "custom"; p.bg_color = "#000000"; } else if (w.background !== "palette") p.background = w.background;
+  if (w.spectrum !== "auto") p.spectrum = w.spectrum;
+  if (w.pal) p.custom_palette = w.pal;
+  if (w.repeats) p.repeats = w.repeats;
   if (w.max_colors) p.max_colors = w.max_colors;
   return p;
 }
@@ -477,22 +709,36 @@ function edRender() {
   const w = { ...edWant };
   edPending = w;
   worker.postMessage({ type: "make", id: -(nextId++), category: edTarget.category, style: edTarget.style, seed: w.seed,
-                       turn: w.turn, tilt: w.tilt, params: edParams(w), mood: w.mood });
+                       turn: w.turn, tilt: w.tilt, params: edParams(w), mood: w.mood, w: edTarget.W, h: edTarget.H, wall: wall() });
 }
 let edPending = null, edData = null;
 (function () {
-  const pic = $("edPic");
-  let on = false, sx = 0, sy = 0;
-  pic.addEventListener("pointerdown", (e) => { if (!edTarget || !edTarget.is3d) return; on = true; sx = e.clientX; sy = e.clientY; edStart = { ...edWant }; pic.setPointerCapture(e.pointerId); });
+  // on the 3D tab a drag turns the scene; on the others one finger moves the picture and two pinch it
+  const pic = $("edPic"), pts = new Map();
+  let start = null;
+  const angle = () => edTarget && edTarget.is3d && $("pAngle").classList.contains("on");
+  const begin = () => {
+    const p = [...pts.values()];
+    start = { x: p.reduce((a, q) => a + q.x, 0) / p.length, y: p.reduce((a, q) => a + q.y, 0) / p.length,
+              d: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0, fx: { ...edFx }, want: { ...edWant } };
+  };
+  pic.addEventListener("pointerdown", (e) => { if (!edTarget) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); pic.setPointerCapture(e.pointerId); begin(); });
   pic.addEventListener("pointermove", (e) => {
-    if (!on) return;
-    const dx = (e.clientX - sx) / (window.innerWidth * 0.7), dy = (e.clientY - sy) / (window.innerHeight * 0.6);
-    edWant.turn = Math.max(-1, Math.min(1, edStart.turn + dx * 2));
-    edWant.tilt = Math.max(0.6, Math.min(1.4, edStart.tilt + dy * 0.8));
-    syncControls();
-    edRender();
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = [...pts.values()];
+    const dx = p.reduce((a, q) => a + q.x, 0) / p.length - start.x, dy = p.reduce((a, q) => a + q.y, 0) / p.length - start.y;
+    if (angle()) {
+      edWant.turn = Math.max(-1, Math.min(1, start.want.turn + dx / (window.innerWidth * 0.7) * 2));
+      edWant.tilt = Math.max(0.6, Math.min(1.4, start.want.tilt + dy / (window.innerHeight * 0.6) * 0.8));
+      syncControls(); edRender();
+      return;
+    }
+    if (p.length > 1 && start.d) edFx.z = Math.max(1, Math.min(4, start.fx.z * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / start.d));
+    edFx.x = start.fx.x + dx / $("edFrame").clientWidth; edFx.y = start.fx.y + dy / $("edFrame").clientHeight;
+    syncFx();
   });
-  const end = () => { on = false; };
+  const end = (e) => { pts.delete(e.pointerId); if (pts.size) begin(); };
   pic.addEventListener("pointerup", end);
   pic.addEventListener("pointercancel", end);
 })();
@@ -502,12 +748,13 @@ function undo() {
   if (!r) return;
   store.set("vs_ratings", ratings);
   updateStatus();
+  walls = walls.filter((w) => !(w.seed === r.seed && w.style === r.style)); store.set("vs_walls", walls);
   toast("Removed: " + r.label);
 }
 
 function updateStatus() {
   const g = ratings.filter((r) => r.rating === "positive").length;
-  $("status").textContent = `${ratings.length} rated · ⭐ ${g} picks  —  swipe → good, ← bad, ↑ neutral`;
+  $("status").textContent = wall() ? (current ? current.label + " · " + current.category : "Drawing…") : `${ratings.length} rated · ⭐ ${g} picks  —  swipe → good, ← bad, ↑ neutral`;
   $("sheetInfo").textContent = `${g} picks (⭐) and ${ratings.length} ratings in total.`;
 }
 
@@ -530,27 +777,172 @@ $("bBad").onclick = () => rate("negative");
 $("bMeh").onclick = () => rate("neutral");
 $("undo").onclick = undo;
 $("edCancel").onclick = () => { if (edUrl) URL.revokeObjectURL(edUrl); edUrl = null; edData = null; closeEditor(); };
-$("edReset").onclick = () => { edWant = { ...DEF, seed: edTarget.seed }; syncControls(); edRender(); };
-$("edOk").onclick = () => {
-  if (!current || !edTarget) return closeEditor();
+$("edReset").onclick = () => { edWant = { ...DEF, seed: edTarget.seed, repeats: (edTarget.params || {}).repeats || 0 }; edFx = { ...FX0 }; syncControls(); syncFx(); edRender(); };
+function applyEdit() {                                    // put the editor's result on the current design
+  if (!current || !edTarget) return false;
   if (edData && edUrl) {
     const h = edHave;
     Object.assign(current, { seed: h.seed, iso_turn: h.turn, iso_tilt: h.tilt, mood: h.mood, params: edParams(h),
-                             color_seed: h.color_seed || 0, title: edData.title || current.title });
+                             color_seed: h.color_seed || 0, title: edData.title || current.title, colors: edData.colors || current.colors });
     URL.revokeObjectURL(current.url); current.url = edUrl; edUrl = null;
   }
+  current.fx = plainFx(edFx) ? undefined : { ...edFx };
   edData = null;
   closeEditor();
+  return true;
+}
+$("edOk").onclick = () => {
+  if (!applyEdit()) return closeEditor();
   quietRate = true; rate("positive"); quietRate = false;
-  toast("Kept your version");
+  toast(wall() ? "Added to My wallpapers" : "Kept your version");
 };
-$("share").onclick = $("menu").onclick = () => $("sheet").classList.add("open");
+$("edSave").onclick = () => { if (edBusy) return toast("Still drawing, one moment"); if (applyEdit()) { redraw(); openSave(); } };
+
+// ---------------------------------------------------------------- wallpapers
+let walls = store.get("vs_walls", []), saveD = null, saveBlob = null, saveGen = 0, saveOwn = false;
+function redraw() { const deck = $("deck"); deck.innerHTML = ""; const el = cardEl(current); deck.appendChild(el); drag(el); updateStatus(); }
+function adopt(d) { if (current && current !== d) queue.unshift(current); current = d; redraw(); }
+function toggleClean() {
+  const t = new Date();
+  $("clock").querySelector("b").textContent = t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M/i, "");
+  $("clock").querySelector("span").textContent = t.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+  document.body.classList.toggle("clean");
+}
+// The design as one SVG at w x h, filling it edge to edge, with the Adjust settings built in
+async function finalSvg(d, w, h) {
+  const text = await (await fetch(d.url)).text();
+  const i = text.indexOf("<svg"), j = text.indexOf(">", i), inner = text.slice(j + 1, text.lastIndexOf("</svg>"));
+  const ns = (text.slice(i, j).match(/xmlns(:\w+)?="[^"]*"/g) || []).join(" ");
+  const f = Object.assign({}, FX0, d.fx), W = d.W, H = d.H, z = fxZoom(f), plain = plainFx(d.fx);
+  const filt = plain ? "" : `<filter id="vsfx" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}" color-interpolation-filters="sRGB">` +
+    `<feColorMatrix type="matrix" values="${fxMatrix(f)}"/>` +
+    (f.bl ? `<feGaussianBlur stdDeviation="${f.bl / 100 * W / z}"/>` : "") + `</filter>`;
+  const move = plain ? "" : ` transform="translate(${W / 2 + f.x * W} ${H / 2 + f.y * H}) scale(${f.flip ? -z : z} ${z}) translate(${-W / 2} ${-H / 2})"`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg ${ns} version="1.1" width="${w}" height="${h}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">` +
+    `<defs>${filt}</defs><g${move}><g${plain ? "" : ' filter="url(#vsfx)"'}>${inner}</g></g></svg>`;
+}
+async function paint(d, w, h) {
+  const url = URL.createObjectURL(new Blob([await finalSvg(d, w, h)], { type: "image/svg+xml" }));
+  try {
+    const im = new Image();
+    await new Promise((ok, no) => { im.onload = ok; im.onerror = () => no(new Error("the picture didn't draw")); im.src = url; });
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    c.getContext("2d").drawImage(im, 0, 0, w, h);
+    return c;
+  } finally { URL.revokeObjectURL(url); }
+}
+const sameWall = (a, b) => a.seed === b.seed && a.style === b.style && JSON.stringify(a.params || {}) === JSON.stringify(b.params || {}) && JSON.stringify(a.fx || {}) === JSON.stringify(b.fx || {});
+async function keepWall(d) {
+  if (walls.some((w) => sameWall(w, d))) return;
+  const item = {};
+  for (const k of ["category", "style", "label", "seed", "color_seed", "mood", "params", "iso_turn", "iso_tilt", "W", "H", "title", "is3d", "colors", "fx"]) item[k] = d[k];
+  try { const h = 230, w = Math.round(h * d.W / d.H); item.thumb = (await paint(d, w, h)).toDataURL("image/jpeg", 0.7); } catch (e) { vsLog("thumbnail: " + e.message); }
+  walls.unshift(item); walls = walls.slice(0, 80);
+  store.set("vs_walls", walls);
+}
+function openWalls() {
+  $("wallNote").textContent = walls.length ? "Tap one to save it again or change it." : "Nothing here yet. Swipe right or save a design and it shows up here.";
+  const g = $("wallGrid"); g.innerHTML = "";
+  for (const w of walls) {
+    const b = document.createElement("button");
+    b.innerHTML = '<img alt="">'; b.firstChild.src = w.thumb || ""; b.title = w.label;
+    b.onclick = async () => {
+      toast("Drawing " + w.label + "…");
+      try { const d = await remake(w); closeSheets(); adopt(d); openSave(true); } catch (e) { toast("Couldn't draw that one again"); vsLog("remake: " + e.message); }
+    };
+    g.appendChild(b);
+  }
+  openSheet("wallSheet");
+}
+function openSave(own) {
+  if (!current) return;
+  saveD = current; saveOwn = !!own;
+  sizeOptions($("saveSize"), set.size);
+  $("saveDrop").style.display = own ? "" : "none";
+  openSheet("saveSheet");
+  prepare();
+}
+async function prepare() {                                // draw the file as soon as the sheet opens: sharing has to start right on the tap
+  const g = ++saveGen, [w, h] = sizeOf($("saveSize").value);
+  saveBlob = null;
+  $("saveShare").disabled = $("saveFile").disabled = true;
+  $("saveHint").textContent = `Drawing ${w} × ${h}…`;
+  try {
+    if (Math.abs(saveD.W / saveD.H / (w / h) - 1) > 0.02) {                    // another shape of screen: lay the design out again for it
+      const d = await remake(saveD, ...artboard(w, h));
+      if (g !== saveGen) return;
+      saveD = d;
+    }
+    const c = await paint(saveD, w, h), type = set.fmt === "jpg" ? "image/jpeg" : "image/png";
+    const blob = await new Promise((ok) => c.toBlob(ok, type, 0.95));
+    if (g !== saveGen) return;
+    if (!blob) throw new Error("the picture is too big for this phone");
+    const pv = $("savePic"); pv.height = 700; pv.width = Math.round(700 * w / h); pv.getContext("2d").drawImage(c, 0, 0, pv.width, pv.height);
+    saveBlob = new File([blob], `wallpaper-${saveD.style}-${saveD.seed}-${w}x${h}.${set.fmt}`, { type });
+    const can = navigator.canShare && navigator.canShare({ files: [saveBlob] });
+    $("saveShare").disabled = false; $("saveFile").disabled = false;
+    $("saveShare").style.display = can ? "" : "none";
+    $("saveHint").textContent = `${w} × ${h}, ${(blob.size / 1e6).toFixed(1)} MB. ` + (/iPhone|iPad/.test(navigator.userAgent)
+      ? "Share, then Save Image. In Photos: Share, then Use as Wallpaper." : "Web pages can't change the wallpaper themselves: save it, open it in Photos or Gallery, then ⋮ and Use as or Set as wallpaper.");
+  } catch (e) { if (g === saveGen) { $("saveHint").textContent = "Couldn't draw it: " + e.message; vsLog("save: " + e.message); } }
+}
+function download(file) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+$("saveShare").onclick = async () => {
+  if (!saveBlob) return;
+  try { await navigator.share({ files: [saveBlob] }); keepWall(saveD); }
+  catch (e) { if (e.name !== "AbortError") { vsLog("share: " + e.message); download(saveBlob); toast("Saved to Downloads"); } }
+};
+$("saveFile").onclick = () => { if (saveBlob) { download(saveBlob); keepWall(saveD); toast("Saved to Downloads"); } };
+$("saveSvg").onclick = async () => { const [w, h] = sizeOf($("saveSize").value); download(new File([await finalSvg(saveD, w, h)], `wallpaper-${saveD.style}-${saveD.seed}.svg`, { type: "image/svg+xml" })); toast("Saved the SVG"); };
+$("saveEdit").onclick = () => { closeSheets(); openEditor("pShape"); };
+$("saveDrop").onclick = () => { walls = walls.filter((w) => !sameWall(w, current)); store.set("vs_walls", walls); closeSheets(); toast("Removed"); };
+$("saveSize").onchange = prepare;
+
+// ---------------------------------------------------------------- sheets and settings
+function openSheet(id) { closeSheets(); $(id).classList.add("open"); $("shade").classList.add("on"); }
+function closeSheets() { document.querySelectorAll(".sheet, #sheet").forEach((x) => x.classList.remove("open")); $("shade").classList.remove("on"); saveGen++; }
+$("shade").onclick = closeSheets;
+document.querySelectorAll("[data-close]").forEach((b) => b.onclick = closeSheets);
+function setRow(id, items, key, after) {
+  const box = $(id); box.innerHTML = "";
+  for (const [v, label] of items) {
+    const c = document.createElement("button");
+    c.className = "chip" + (set[key] === v ? " on" : ""); c.textContent = label;
+    c.onclick = () => { if (set[key] === v) return; set[key] = v; store.set("vs_set", set); setRow(id, items, key, after); after(); };
+    box.appendChild(c);
+  }
+}
+const FMTS = [["png", "PNG (sharpest)"], ["jpg", "JPG (smaller)"]];
+function fillSettings() {
+  setRow("s_mode", [["wall", "📱 Wallpapers"], ["stock", "🖼 Stock art"]], "mode", () => { applyMode(); if (catalog.length) setupPickers(); restart(); });
+  setRow("s_mood", MOODS.map((m) => [m, m === "random" ? "Any" : cap(m)]), "mood", restart);
+  setRow("s_bg", BGS, "bg", restart);
+  setRow("s_scale", [[0.65, "Small"], [1, "Normal"], [1.5, "Big"], [2.1, "Huge"]], "scale", restart);
+  setRow("s_spec", SPECS.map((x) => [x, x === "auto" ? "Any" : cap(x)]), "spec", restart);
+  setRow("s_fmt", FMTS, "fmt", () => {});
+  setRow("saveFmt", FMTS, "fmt", () => { if ($("saveSheet").classList.contains("open")) prepare(); });
+  sizeOptions($("s_size"), set.size);
+}
+$("s_size").onchange = () => { set.size = $("s_size").value; store.set("vs_set", set); applyMode(); restart(); };
+$("menu").onclick = () => { fillSettings(); openSheet("setSheet"); };
+$("setPicks").onclick = () => { closeSheets(); updateStatus(); $("sheet").classList.add("open"); };
+$("setForget").onclick = () => { set = { ...SET0 }; store.set("vs_set", set); applyMode(); fillSettings(); if (catalog.length) setupPickers(); restart(); };
+$("bSave").onclick = () => { fillSettings(); openSave(); };
+$("bEdit").onclick = () => openEditor("pShape");
+$("bWalls").onclick = openWalls;
+applyMode();
+fillSettings();
+
+$("share").onclick = () => $("sheet").classList.add("open");
 $("closeSheet").onclick = () => $("sheet").classList.remove("open");
 $("exportBtn").onclick = exportPicks;
 $("copyBtn").onclick = async () => { try { await navigator.clipboard.writeText(picksJSON()); toast("Copied"); } catch (e) { toast("Couldn't copy"); } };
 $("clearBtn").onclick = () => { if (confirm("Clear all ratings on this phone? Export them first.")) { ratings = []; store.set("vs_ratings", ratings); updateStatus(); toast("Cleared"); } };
 document.addEventListener("keydown", (e) => {
-  if (e.target.tagName === "SELECT") return;
+  if (e.target.tagName !== "BODY" || editing) return;
   if (e.key === "ArrowRight") rate("positive"); else if (e.key === "ArrowLeft") rate("negative");
   else if (e.key === "ArrowUp") rate("neutral"); else if (e.key === "Backspace") undo();
 });

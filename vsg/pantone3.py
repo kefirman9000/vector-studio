@@ -260,11 +260,6 @@ def _offset_poly(pts, d):
     return out
 
 
-def _rings_from(sh):
-    from .core import subpaths
-    return [list(r) for r in subpaths(sh.path)]
-
-
 def chrome_bolt(rng, W, H, pal=None):
     bg = rng.choice(PAPERS)
     doc = Doc(W, H, bg)
