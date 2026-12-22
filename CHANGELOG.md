@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.194.0
+
+- **Long-limbed figures redrawn:** 18 poses instead of 6, real joints, proper hands, shoes and clothes (wide, flared, cropped or short trousers, tees, stripes, dots), eight hairstyles, and scenes with plants, windows, pets and props.
+- **Big type and dots poster redrawn:** letters keep their proportions, panels come in different sizes, and dots stand in for the O instead of covering words.
+- **Fine line lettering redrawn:** curved letters woven from braids, tubes, beads or lace, with an engraved border and medallion.
+
 ## 1.193.0
 
 - **Three new styles in Retro 3D & dither:** big type and dots poster, fine line lettering, garden of eyes.

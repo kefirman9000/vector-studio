@@ -698,3 +698,6 @@ GENERATORS.update(_pr.GENERATORS)
 from . import people6 as _p6     # giant banded hair, long-limbed figures
 STYLES.update(_p6.STYLES)
 GENERATORS.update(_p6.GENERATORS)
+from . import people7 as _p7     # long-limbed figures in motion
+STYLES.update(_p7.STYLES)
+GENERATORS.update(_p7.GENERATORS)
