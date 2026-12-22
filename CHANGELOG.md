@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.203.1
+
+- **Phone page: the back button works screen by screen.** It closes the open design, editor or sheet and takes you back to the page of designs, at the spot where you were, instead of leaving the page.
+
 ## 1.203.0
 
 - **Phone page: browse many designs at once.** Designs fill two columns and keep loading as you scroll. Tap one to open it full size, or tap its star to keep it. The button next to the style list switches back to one at a time.
