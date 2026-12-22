@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.192.0
+
+- **Fourteen new styles in Retro 3D & dither:** overprinted retro tracks, diagonal arrow ribbons, smeared glitch pixels, fading transparent diamonds, layered gradient edges, bold outlined tiles, thick line color blocks, chevron quilt, floor of numbers, sliced letter poster, two color line panel, funky pop tiles, electric shape playground, painted block city.
+
 ## 1.191.0
 
 - **Sixteen new styles in Retro 3D & dither:** neon stripe weave, kinetic line diamond, liquid gradient stripes, glitch color room, looping racing stripe ribbon, iridescent ribbon scribble, striped circle patchwork, morphing ring tunnel, interleaved color discs, woven color plaid, curved color band tiles, bold blob panels, pastel gradient stage, minimal gradient city, isometric gradient castle, dissolving block tower.

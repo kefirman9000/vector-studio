@@ -1,5 +1,8 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.192.0": [("Retro 3D & dither", k) for k in (
+        "retro_tracks", "arrow_ribbons", "glitch_pixels", "fade_shards", "edge_layers", "outline_tiles", "leaded_glass", "chevron_quilt",
+        "number_floor", "letter_slices", "line_panel", "pop_tiles", "bold_play", "block_relief")],
     "1.191.0": [("Retro 3D & dither", k) for k in (
         "neon_weave", "kinetic_diamond", "flow_stripes", "glitch_room", "racing_ribbon", "scribble_ribbon", "stripe_patch", "morph_tunnel",
         "strip_discs", "color_plaid", "band_tiles", "blob_panels", "pastel_stage", "minimal_city", "iso_castle", "dissolve_tower")],
