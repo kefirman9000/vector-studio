@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.203.2
+
+- **Smoother curves.** Striped wavy tubes no longer fold over themselves in tight bends, and their stripes are drawn as smooth curves. Striped spheres and riso shapes are smoother too.
+
 ## 1.203.1
 
 - **Phone page: the back button works screen by screen.** It closes the open design, editor or sheet and takes you back to the page of designs, at the spot where you were, instead of leaving the page.

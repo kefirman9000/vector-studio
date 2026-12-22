@@ -598,6 +598,7 @@ def coil_tubes(rng, W, H, pal=None):
     amp, wl = gap * rng.uniform(0.35, 0.8), diag / rng.choice([1.3, 1.8, 2.4])
     pitch = gap * rng.uniform(0.2, 0.3)
     bulge = r * rng.uniform(0.75, 1.1)
+    wl = max(wl, 2 * math.pi * math.sqrt(amp * r / 0.55))                     # never bend tighter than the tube is wide: the stripes would fold over each other
     cols = _ramp(stops, n + 1)
     ph = rng.uniform(0, 6.28)
     drift = rng.uniform(0.0, 0.5)
@@ -612,17 +613,18 @@ def coil_tubes(rng, W, H, pal=None):
             d = math.hypot(x2 - x, y2 - y)
             tx, ty = (x2 - x) / d, (y2 - y) / d
             pts = []
-            for i in range(17):
-                a = math.pi * i / 16
+            for i in range(49):
+                a = math.pi * i / 48
                 u, v = -math.cos(a) * r, math.sin(a) * bulge
                 pts.append((x - ty * u + tx * v, y + tx * u + ty * v))
             return _rot([(W / 2 + p, H / 2 + q) for p, q in pts], ang, W / 2, H / 2)
         s, e = -diag * 0.75, diag * 0.65
-        edge = [arc(s + (e - s) * i / 90) for i in range(91)]
+        edge = [arc(s + (e - s) * i / 400) for i in range(401)]
         tube = [a[0] for a in edge] + [a[-1] for a in edge][::-1]
         _put(doc, "Tubes", _clip(_union(_polys([tube])), page, AND), body)
         while s < e:
-            q = arc(s) + arc(s + pitch * 0.5)[::-1]
+            rib = [arc(s + pitch * 0.5 * i / 4) for i in range(5)]
+            q = rib[0] + [z[-1] for z in rib[1:-1]] + rib[-1][::-1] + [z[0] for z in rib[-2:0:-1]]
             if any(-r < x < W + r and -r < y < H + r for x, y in q):
                 _put(doc, "Tubes", _clip(_polys([q]), page, AND), col)
             s += pitch
