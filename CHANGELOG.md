@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.198.2
+
+- Titles keep phrases such as "corner to corner", "side by side" and "head to head" whole.
+
 ## 1.198.1
 
 - Two patterned faces: titles read properly.

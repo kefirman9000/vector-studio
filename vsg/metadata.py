@@ -164,7 +164,7 @@ def _fix_case(t):
 
 
 def _dedupe_words(title):
-    return re.sub(r"\b(\w+) (\w+ )?\1\b", lambda mm: mm.group(0) if mm.group(1).lower() in ("and", "of") else mm.group(1) + " " + (mm.group(2) or ""), title).replace("  ", " ")
+    return re.sub(r"\b(\w+) (\w+ )?\1\b", lambda mm: mm.group(0) if mm.group(1).lower() in ("and", "of") or (mm.group(2) or "").strip().lower() in ("to", "by", "after") else mm.group(1) + " " + (mm.group(2) or ""), title).replace("  ", " ")
 
 
 def _article(word):

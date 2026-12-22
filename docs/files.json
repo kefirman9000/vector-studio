@@ -1,5 +1,5 @@
 {
-"build": "9b7d8afda9",
+"build": "1282cf16b3",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -131,7 +131,7 @@
 "vsg/maps5.py": "a7e97745d7",
 "vsg/mapsx.py": "688a8c4aa3",
 "vsg/meta_check.py": "d72bc16d4e",
-"vsg/metadata.py": "9fb9f3aacd",
+"vsg/metadata.py": "6509103d2b",
 "vsg/mixes.py": "f897308e15",
 "vsg/mktinfo.py": "3e5c11c80d",
 "vsg/modern.py": "060df07d0b",
@@ -231,7 +231,7 @@
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
 "vsg/valentine2.py": "69f738f687",
-"vsg/version.py": "95e90b25e2",
+"vsg/version.py": "2c71a9a4c6",
 "vsg/wallpaper.py": "2cd24cba73",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "26cfd071e2",
