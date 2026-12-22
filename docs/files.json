@@ -1,5 +1,5 @@
 {
-"build": "74d0955a7e",
+"build": "a22964d8dc",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -146,7 +146,7 @@
 "vsg/overprint.py": "ccd6647aad",
 "vsg/packs.py": "053bb00f19",
 "vsg/palettes.py": "56e7dac36c",
-"vsg/pantone2.py": "cd43153671",
+"vsg/pantone2.py": "2a99e64695",
 "vsg/papercut.py": "6d57741bcf",
 "vsg/params.py": "cd797f6c44",
 "vsg/patterns.py": "e3f6bb3e4f",
@@ -216,7 +216,7 @@
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
 "vsg/valentine2.py": "69f738f687",
-"vsg/version.py": "32c757d07d",
+"vsg/version.py": "f4c6126c9d",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",
 "vsg/wedding.py": "33cf488d20",
