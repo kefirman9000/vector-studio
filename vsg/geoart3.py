@@ -4,7 +4,7 @@
   flow_stripes    - stripes folding like liquid through one long colour gradient
   glitch_room     - the corner of a room covered in colour bars that shrink towards the corner
   racing_ribbon   - a looping band: coloured stripes on one side, fine lines on the other
-  scribble_ribbon - a glossy zigzag scribble of iridescent ribbon
+  scribble_ribbon - a glossy coil of iridescent ribbon
   stripe_patch    - circles and lines cutting the page into pieces, each with its own stripes
 """
 import math
@@ -311,9 +311,9 @@ def glitch_room(rng, W, H, pal=None):
 
 
 # ---------------------------------------------------------------- ribbons
-def _extrude(pts, V, closed=False):
+def _extrude(pts, V, closed=False, depth=None):
     """Pieces of the band swept from a curve along V, back to front: [(point, next point, faces us?, how flat to V, place on the curve)].
-    Where two pieces overlap the one further along V lies in front, exactly as with a real standing band."""
+    depth: how near each point is to us; the nearer piece lies in front."""
     n = len(pts)
     out = []
     L = math.hypot(*V)
@@ -323,8 +323,27 @@ def _extrude(pts, V, closed=False):
         d = math.hypot(dx, dy) or 1
         c = (dx * V[1] - dy * V[0]) / d / L
         out.append((p, q, c > 0, abs(c), i / n))
-    out.sort(key=lambda r: (r[0][0] + r[1][0]) * V[0] + (r[0][1] + r[1][1]) * V[1])
+    if depth:
+        out.sort(key=lambda r: depth[round(r[4] * n)] + depth[(round(r[4] * n) + 1) % n])
     return out
+
+
+def _coil(cx, cy, ang, length, turns, R, view, share, n, env=None, start=0.0):
+    """A real coil in space, seen at an angle: points on the page, their depth, and the band's width along the axis.
+    The band is narrower than the gap between two turns, so no turn can ever run into another."""
+    cv, sv = math.cos(view), math.sin(view)
+    ux, uy, vx, vy = math.cos(ang), math.sin(ang), -math.sin(ang), math.cos(ang)
+    w = length / turns * share
+    pts, dep = [], []
+    for i in range(n + 1):
+        t = i / n
+        a = start + t * turns * 2 * math.pi
+        rr = R * (env(t) if env else 1)
+        sx, z = (t - 0.5) * length - w / 2, rr * math.sin(a)
+        x, y = sx * cv + z * sv, rr * math.cos(a)
+        pts.append((cx + ux * x + vx * y, cy + uy * x + vy * y))
+        dep.append(z * cv - sx * sv)
+    return pts, dep, (ux * w * cv, uy * w * cv)
 
 
 RACE = [("Retro", ["#D9345B", "#FFFFFF", "#2FA84F", "#F0441E", "#3A2A8C", "#C81E2E", "#6CC5B0", "#F0441E", "#111111", "#E8331E", "#FFD21E"]),
@@ -340,42 +359,34 @@ def racing_ribbon(rng, W, H, pal=None):
     doc = Doc(W, H, bg)
     doc.layer("Ribbon")
     m = min(W, H)
-    look = rng.choice(["loops", "knot", "eight", "loops"])
+    look = rng.choice(["loops", "eight", "loops", "knot"])
     N = 1500
-    pts = []
-    if look == "loops":                                         # a line writing loops across the page
-        k = max(2, round(W / m * rng.choice([2, 2.6, 3.2])))
-        r = rng.uniform(0.2, 0.27) * m
-        r = min(r, W / k * 0.62)
-        amp = [rng.uniform(0.72, 1.12) for _ in range(k + 4)]
-        x0, x1 = -W * 0.12, W * 1.12
-        for i in range(N):
-            t = i / (N - 1) * (k + 1.0)
-            j = int(t)
-            f = t - j
-            f = f * f * (3 - 2 * f)
-            rr = r * (amp[j] * (1 - f) + amp[j + 1] * f)
-            a = t * 2 * math.pi
-            pts.append((x0 + (x1 - x0) * i / (N - 1) - rr * 1.15 * math.sin(a), H * 0.44 + rr * 1.1 * math.cos(a)))
+    if look == "loops":                                         # a coil running right across the page
+        R = m * rng.uniform(0.27, 0.36)
+        tilt = math.radians(rng.uniform(-14, 14))
+        L = (W * 1.3 + R) / math.cos(tilt)
+        gap = R * rng.uniform(1.0, 1.35)
+        pts, dep, V = _coil(W / 2, H / 2, tilt, L, max(3, round(L / gap)), R, math.radians(rng.uniform(24, 36)), rng.uniform(0.5, 0.62), 2400, start=rng.uniform(0, 6.3))
         closed = False
-    else:
-        a, b = (3, 2) if look == "knot" else (1, 2)
-        if W < H:
-            a, b = b, a
-        ph = rng.uniform(0.35, 0.9) if look == "knot" else 0.0
-        S = m if max(W, H) < m * 1.6 else m * 1.25
+    else:                                                       # one strand passing clearly over and under itself
+        pts, dep = [], []
         for i in range(N):
             t = i / N * 2 * math.pi
-            x, y = 0.36 * S * math.sin(a * t + ph), 0.3 * m * math.sin(b * t)
+            if look == "eight":
+                x, y, z = 0.4 * m * math.sin(t), 0.27 * m * math.sin(2 * t), math.cos(t)
+                if W < H:
+                    x, y = y, x
+            else:
+                x, y, z = 0.135 * m * (math.sin(t) + 2 * math.sin(2 * t)), 0.135 * m * (math.cos(t) - 2 * math.cos(2 * t)), -math.sin(3 * t)
             q = _rot([(x, y)], -0.35)[0]
             pts.append((W / 2 + q[0], H / 2 + q[1]))
+            dep.append(z)
         closed = True
-    va = math.radians(rng.choice([62, 75, 105, 118]))
-    vl = m * rng.uniform(0.15, 0.21)
-    V = (math.cos(va) * vl, math.sin(va) * vl)
-    if closed:
+        va = math.radians(rng.choice([62, 75, 105, 118]))
+        vl = m * (rng.uniform(0.15, 0.2) if look == "eight" else rng.uniform(0.1, 0.13))
+        V = (math.cos(va) * vl, math.sin(va) * vl)
         pts = [(x - V[0] / 2, y - V[1] / 2) for x, y in pts]
-    pieces = _extrude(pts, V, closed)
+    pieces = _extrude(pts, V, closed, dep)
     n = len(cols)
     lines = 17
     e = 0.012
@@ -395,7 +406,7 @@ def racing_ribbon(rng, W, H, pal=None):
             if w > 0.002:
                 for i in range(1, lines):
                     doc.add("Ribbon", Shape(strip(i / lines - w / 2, i / lines + w / 2), fill=fine))
-    title = f"{name} Striped 3D Ribbon in {'a Row of Loops' if look == 'loops' else 'an Endless Loop'}, Racing Stripes with Fine Line Sides, Geometric Abstract Background"
+    title = f"{name} Striped 3D Ribbon in {'a Long Coil' if look == 'loops' else 'an Endless Loop'}, Racing Stripes with Fine Line Sides, Geometric Abstract Background"
     return doc, _out("racing_ribbon", "Looping Racing Stripe Ribbon", title, ["Striped 3D Ribbon Loop", "Retro Racing Stripes", "Looping Rainbow Band"],
                      "A standing band looping over itself: bold colour stripes on one face, fine white lines on the other.",
                      ["ribbon", "stripes", "loop", "3d", "retro", "racing stripes", "line art", "swirl", "bold"], cols[:5], bg)
@@ -426,47 +437,34 @@ def scribble_ribbon(rng, W, H, pal=None):
     for sx, sy, r in ((0.3, 0.62, 0.42), (0.68, 0.42, 0.42)) if wide else ((0.35, 0.34, 0.4), (0.62, 0.64, 0.4)):
         d = _clip(_polys([_ell(W * sx, H * sy, m * r, m * r, n=160)]), page, AND)
         _grad(doc, "Back", d, (W * sx - m * r, H * sy + m * r * 0.6), (W * sx + m * r, H * sy - m * r * 0.4), [mix(mix(base, "#FFFFFF", 0.1), far, i / 21) for i in range(22)])
-    k = rng.choice([8, 9, 11, 13])
-    ax = math.atan2(H * 0.62, W * 0.62) if wide else math.atan2(H * 0.7, W * 0.5)      # the scribble travels along the diagonal
-    cr = ax - math.radians(rng.uniform(78, 100))
-    A = m * rng.uniform(0.36, 0.42)
-    L = math.hypot(W, H) * 0.33
-    N = k * 150
-    wob = rng.uniform(0, 6)
-    rng_open = rng.uniform(0.62, 0.95)
-    pts = []
-    for i in range(N + 1):
-        t = i / N
-        env = 0.22 + 0.78 * math.sin(math.pi * min(1, max(0, t))) ** 0.8
-        a = t * k * 2 * math.pi
-        s = (t - 0.5) * 2 * L
-        osc = math.sin(a) * A * env * (1 + 0.07 * math.sin(3.1 * a / 2 + wob))
-        lat = math.cos(a) * 2 * L / k * rng_open
-        pts.append((W / 2 + math.cos(ax) * (s + lat) + math.cos(cr) * osc, H / 2 + math.sin(ax) * (s + lat) + math.sin(cr) * osc))
-    va = ax + math.radians(rng.choice([-1, 1]) * rng.uniform(16, 40))
-    vl = 2 * L / k * rng.uniform(0.5, 0.68)
-    V = (math.cos(va) * vl, math.sin(va) * vl)
+    k = rng.choice([6, 7, 8, 9])
+    ax = math.atan2(H * 0.62, W * 0.62) if wide else math.atan2(H * 0.7, W * 0.5)      # the coil travels along the diagonal
+    ax += rng.uniform(-0.12, 0.12)
+    fat = rng.uniform(0.7, 0.9)
+    pts, dep, V = _coil(W / 2, H / 2, ax, math.hypot(W, H) * rng.uniform(0.6, 0.66), k, m * rng.uniform(0.28, 0.32), math.radians(rng.uniform(20, 32)), rng.uniform(0.56, 0.7), k * 170,
+                        env=lambda t: 0.42 + 0.58 * math.sin(math.pi * t) ** fat, start=-math.pi / 2 + rng.uniform(-0.3, 0.3))      # both ends sit at the back
     ramp = _ramp(cols + cols[::-1][1:-1] + cols[:1], 160)
     n = 9
     streak = [rng.uniform(-0.05, 0.05) for _ in range(n)]
     f1 = rng.choice([1.5, 2.5]) * k / 9
-    for p, q, front, flat, t in _extrude(pts, V):
+    near = max(zip(dep, _extrude(pts, V)), key=lambda q: q[0])[1][2]           # which side of the band is its outside
+    for p, q, front, flat, t in _extrude(pts, V, False, dep):
         dx, dy = (q[0] - p[0]) * 0.4, (q[1] - p[1]) * 0.4
         bend = 1 - min(1, flat * 1.25)                           # at the turns the colours bunch up into streaks
         for i in range(n):
             s0, s1 = i / n, min(1, (i + 1) / n + 0.02)
-            f = t * f1 + (0.0 if front else 0.42) + streak[i] * (0.6 + 3.2 * bend) + 0.12 * i / n
+            f = t * f1 + streak[i] * (0.6 + 2.2 * bend) + 0.12 * i / n           # one colour run along the whole band, inside and out
             c = ramp[int(f * 160) % 160]
             gl = math.sin((i + 0.5) / n * math.pi)
-            c = mix(c, "#FFFFFF", 0.2 * gl * (1 - bend)) if front else mix(c, "#1A0850", 0.16 + 0.12 * (1 - gl))
+            c = mix(c, "#FFFFFF", 0.22 * gl * (1 - bend)) if front == near else mix(c, "#12063A", 0.42 + 0.14 * (1 - gl) - 0.12 * bend)
             doc.add("Ribbon", Shape(polygon([(p[0] - dx + V[0] * s0, p[1] - dy + V[1] * s0), (q[0] + dx + V[0] * s0, q[1] + dy + V[1] * s0),
                                              (q[0] + dx + V[0] * s1, q[1] + dy + V[1] * s1), (p[0] - dx + V[0] * s1, p[1] - dy + V[1] * s1)]), fill=c))
-    title = f"{name} Ribbon Scribble Zigzagging over Dark Circles, Glossy 3D Holographic Swirl, Modern Poster Style Abstract Background"
+    title = f"{name} Ribbon Coil Spiraling over Dark Circles, Glossy 3D Holographic Swirl, Modern Poster Style Abstract Background"
     if luminance(base) > 0.3:
         title = title.replace("Dark Circles", "Soft Circles")
-    return doc, _out("scribble_ribbon", "Iridescent Ribbon Scribble", title, ["Holographic Ribbon Swirl", "Iridescent Zigzag Ribbon", "Glossy Gradient Scribble"],
-                     "One long glossy ribbon scribbled back and forth, its colours sliding as it turns.",
-                     ["ribbon", "iridescent", "holographic", "3d", "swirl", "zigzag", "gradient", "poster", "vibrant"], cols[:5], base)
+    return doc, _out("scribble_ribbon", "Iridescent Ribbon Coil", title, ["Holographic Ribbon Swirl", "Iridescent Spiral Ribbon", "Glossy Gradient Coil"],
+                     "One long glossy ribbon wound into an open coil, its colours sliding as it turns.",
+                     ["ribbon", "iridescent", "holographic", "3d", "swirl", "spiral", "gradient", "poster", "vibrant"], cols[:5], base)
 
 
 # ---------------------------------------------------------------- patchwork of stripes
@@ -525,5 +523,5 @@ def stripe_patch(rng, W, H, pal=None):
 
 
 STYLES = {"neon_weave": "Neon stripe weave", "kinetic_diamond": "Kinetic line diamond", "flow_stripes": "Liquid gradient stripes", "glitch_room": "Glitch color room",
-          "racing_ribbon": "Looping racing stripe ribbon", "scribble_ribbon": "Iridescent ribbon scribble", "stripe_patch": "Striped circle patchwork"}
+          "racing_ribbon": "Looping racing stripe ribbon", "scribble_ribbon": "Iridescent ribbon coil", "stripe_patch": "Striped circle patchwork"}
 GENERATORS = {k: globals()[k] for k in STYLES}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.192.1
+
+- **Ribbon coil and racing stripe ribbon** are now real 3D bands: every turn passes in front of or behind the next instead of cutting through it.
+
 ## 1.192.0
 
 - **Fourteen new styles in Retro 3D & dither:** overprinted retro tracks, diagonal arrow ribbons, smeared glitch pixels, fading transparent diamonds, layered gradient edges, bold outlined tiles, thick line color blocks, chevron quilt, floor of numbers, sliced letter poster, two color line panel, funky pop tiles, electric shape playground, painted block city.
