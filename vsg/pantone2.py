@@ -4,7 +4,7 @@
   spectrum_totems - tall columns of square pixels stepping through a spectrum, dissolving into the page at both ends"""
 import math
 
-from .core import Doc, Shape, polygon, rect, mix
+from .core import Doc, Shape, polygon, rect, mix, luminance
 from .refs7 import _info
 from .retro3d import seal
 from .spectrum import SPECTRA, _ramp, spec_pick
@@ -21,177 +21,243 @@ def _vivid(rng):
     return name
 
 
+def _fan(doc, ax, ay, R, a0, span, n, cols, pleat=0.9, layer="Fans"):
+    """One pleated fan: n folds from angle a0 over span, each fold a lit half and a shaded half.
+    cols: one colour per fold."""
+    for i in range(n):
+        t0, t1 = a0 + span * i / n, a0 + span * (i + 1) / n
+        tm = (t0 + t1) / 2
+        p0 = (ax + math.cos(t0) * R * pleat, ay + math.sin(t0) * R * pleat)
+        pm = (ax + math.cos(tm) * R, ay + math.sin(tm) * R)
+        p1 = (ax + math.cos(t1) * R * pleat, ay + math.sin(t1) * R * pleat)
+        doc.add(layer, Shape(polygon([(ax, ay), p0, pm]), fill=mix(cols[i], "#FFFFFF", 0.16)))
+        doc.add(layer, Shape(polygon([(ax, ay), pm, p1]), fill=mix(cols[i], "#000000", 0.18)))
+
+
+def _fan_cols(rng, n, mode, spec_name, base):
+    if mode == "spectrum":
+        return _ramp(SPECTRA[spec_name], n)
+    if mode == "tone":                                 # one colour, lightening fold by fold
+        return [mix(base, "#FFFFFF", 0.5 * i / max(1, n - 1)) for i in range(n)]
+    b2 = rng.choice([c for c in FAN_COLS if c != base])  # two colours blending fold by fold
+    return [mix(base, b2, i / max(1, n - 1)) for i in range(n)]
+
+
 def fold_fan(rng, W, H, pal=None):
-    dark = rng.random() < 0.25
+    dark = rng.random() < 0.3
     bg = "#0B0B0E" if dark else rng.choice(PAPERS)
     doc = Doc(W, H, bg)
     doc.layer("Fans")
-    m = max(W, H)
-    n_fans = rng.choice([1, 2, 2, 3])
+    m = min(W, H)
     spec_name = _vivid(rng)
+    mode = rng.choice(["spectrum", "spectrum", "tone", "blend"])
+    base = rng.choice(FAN_COLS)
+    layout = rng.choice(["rosette", "half", "mirror", "row"])
     used = []
-    anchors = rng.sample([(0, H), (W, H), (0, 0), (W, 0), (W * 0.5, H), (W * rng.uniform(0.3, 0.7), H * 1.02)], n_fans)
-    for f, (ax, ay) in enumerate(anchors):
-        # aim the fan into the page
-        to_c = math.atan2(H * 0.5 - ay, W * 0.5 - ax)
-        span = math.radians(rng.uniform(45, 110))
-        a0 = to_c - span / 2 + math.radians(rng.uniform(-20, 20))
-        n = rng.randint(5, 11)
-        R = m * rng.uniform(0.55, 1.3)
-        pleat = rng.uniform(0.86, 0.95)               # the edge zigzags in at each fold
-        spectral = rng.random() < 0.35
-        base = rng.choice([c for c in FAN_COLS if c not in used] or FAN_COLS)
-        used.append(base)
-        ramp = _ramp(SPECTRA[spec_name], n * 2) if spectral else None
-        for i in range(n):
-            t0, t1 = a0 + span * i / n, a0 + span * (i + 1) / n
-            tm = (t0 + t1) / 2
-            p0 = (ax + math.cos(t0) * R * pleat, ay + math.sin(t0) * R * pleat)
-            pm = (ax + math.cos(tm) * R, ay + math.sin(tm) * R)
-            p1 = (ax + math.cos(t1) * R * pleat, ay + math.sin(t1) * R * pleat)
-            if spectral:
-                c_lit, c_shade = ramp[2 * i], mix(ramp[2 * i + 1], "#000000", 0.18)
-            else:
-                g = i / max(1, n - 1)                  # the fan grows lighter towards one side
-                tone = mix(base, "#FFFFFF", 0.45 * g) if not dark else mix(base, "#000000", 0.4 * (1 - g))
-                c_lit, c_shade = mix(tone, "#FFFFFF", 0.18), mix(tone, "#000000", 0.16)
-            doc.add("Fans", Shape(polygon([(ax, ay), p0, pm]), fill=c_lit))
-            doc.add("Fans", Shape(polygon([(ax, ay), pm, p1]), fill=c_shade))
-        if rng.random() < 0.5:                         # a thin shadow under the pleated edge
-            pts = []
-            for i in range(n + 1):
-                t = a0 + span * i / n
-                pts.append((ax + math.cos(t) * R * pleat, ay + math.sin(t) * R * pleat))
-                if i < n:
-                    tm = a0 + span * (i + 0.5) / n
-                    pts.append((ax + math.cos(tm) * R, ay + math.sin(tm) * R))
-            sh = [(x + m * 0.006, y + m * 0.008) for x, y in pts]
-            doc.layers[0][1].insert(len(doc.layers[0][1]) - 2 * n,
-                                    Shape(polygon([(ax, ay)] + sh), fill=mix(bg, "#000000", 0.12 if not dark else 0.0)))
+    if layout == "rosette":                            # a full pleated disc in the middle
+        n = rng.choice([16, 20, 24, 28])
+        cols = _fan_cols(rng, n, mode, spec_name, base)
+        _fan(doc, W / 2, H / 2, m * 0.44, -math.pi / 2, 2 * math.pi, n, cols, pleat=rng.uniform(0.86, 0.93))
+        doc.add("Fans", Shape(_circle(W / 2, H / 2, m * 0.035), fill=bg))
+        used = cols
+    elif layout == "half":                             # a half disc rising from the bottom edge
+        n = rng.choice([12, 14, 16, 18])
+        cols = _fan_cols(rng, n, mode, spec_name, base)
+        _fan(doc, W / 2, H * 0.92, min(W * 0.46, H * 0.8), math.pi, math.pi, n, cols, pleat=rng.uniform(0.86, 0.93))
+        used = cols
+    elif layout == "mirror":                           # two fans opening out of the bottom corners, meeting in the middle
+        n = rng.choice([8, 10, 12])
+        cols = _fan_cols(rng, n, mode, spec_name, base)
+        R = math.hypot(W / 2, H) * 0.98
+        _fan(doc, 0, H, R, -math.pi / 2, math.pi / 2, n, cols)
+        _fan(doc, W, H, R, -math.pi, math.pi / 2, n, cols[::-1])
+        used = cols
+    elif layout == "row":                              # a row of small half fans, colours stepping along
+        k = rng.choice([2, 3, 3])
+        n = rng.choice([9, 11, 13])
+        R = min(W / k * 0.48, H * 0.62)
+        spec = _ramp(SPECTRA[spec_name], k * n)
+        for j in range(k):
+            cx = W * (j + 0.5) / k
+            cols = spec[j * n:(j + 1) * n] if mode == "spectrum" else _fan_cols(rng, n, "tone", spec_name, FAN_COLS[(FAN_COLS.index(base) + j) % len(FAN_COLS)])
+            _fan(doc, cx, H * 0.5 + R * 0.5, R, math.pi, math.pi, n, cols)
+            used += cols[:1]
+    else:                                              # nested fans from one corner, each smaller and a new colour
+        corner = rng.choice([(0, H), (W, H)])
+        a0 = -math.pi / 2 if corner[0] == 0 else -math.pi
+        k = rng.choice([3, 4, 5])
+        n = rng.choice([8, 10])
+        spec = _ramp(SPECTRA[spec_name], k)
+        for j in range(k):
+            R = math.hypot(W, H) * (0.95 - 0.8 * j / k)
+            colr = spec[j] if mode == "spectrum" else FAN_COLS[(FAN_COLS.index(base) + j) % len(FAN_COLS)]
+            _fan(doc, corner[0], corner[1], R, a0, math.pi / 2, n, _fan_cols(rng, n, "tone", spec_name, colr))
+            used.append(colr)
     seal(doc, W, H)
-    title = ("Folded Paper Fans, Pleated Triangular Planes in Light and Shadow, Minimal Geometric Abstract "
-             f"{'Dark ' if dark else ''}Background")
+    what = {"rosette": "Pleated Rosette", "half": "Half Fan", "mirror": "Mirrored Fans", "row": "Row of Paper Fans", "nested": "Nested Fans"}[layout]
+    title = (f"Folded Paper {what}, Pleated Planes in Light and Shadow{', ' + spec_name.title() + ' Spectrum' if mode == 'spectrum' else ''}, "
+             f"Geometric Abstract {'Dark ' if dark else ''}Background")
     return doc, _info("fold_fan", "Folded Paper Fans", title, ["Folded Paper Fan Abstract", "Pleated Geometric Planes", "Origami Fan Shapes"],
-                      "Folded paper fans opening from the edges of the page, each fold half in light and half in shadow.",
+                      "Pleated paper fans, each fold half in light and half in shadow.",
                       ["folded paper", "fan", "origami", "pleats", "geometric", "triangles", "minimal", "abstract", "paper art",
-                       "shadow", "planes", "modern art"], used[:4], bg, element=False, extra={"themed": True, "noun": ""})
+                       "shadow", "rosette", "modern art"], used[::max(1, len(used) // 4)][:5], bg, element=False, extra={"themed": True, "noun": ""})
+
+
+def _circle(cx, cy, r, n=48):
+    return polygon([(cx + math.cos(2 * math.pi * i / n) * r, cy + math.sin(2 * math.pi * i / n) * r) for i in range(n)])
 
 
 def hanging_fringe(rng, W, H, pal=None):
-    dark = rng.random() < 0.4
+    dark = rng.random() < 0.45
     bg = "#0B0B0E" if dark else rng.choice(PAPERS)
-    line_col = "#9A9AA2" if dark else "#6A6A72"
+    line_col = "#8C8C94" if dark else "#7A7A82"
     doc = Doc(W, H, bg)
     doc.layer("Lines")
     doc.layer("Tips")
-    n = rng.choice([140, 180, 220, 260])
-    x0, x1 = W * rng.uniform(0.04, 0.12), W * rng.uniform(0.88, 0.96)
+    from . import params
+    spec_name = spec_pick(rng)
+    if params.get().spectrum not in SPECTRA and spec_name in ("mono", "candy", "ice") and not dark:
+        spec_name = rng.choice(["spectrum", "fire", "rainbow"])
+    ramp = _ramp(SPECTRA[spec_name], 64)
+    if not dark:                                       # pale colours vanish on paper
+        ramp = [c for c in ramp if luminance(c) < 0.72] or ramp
+    else:
+        ramp = [c for c in ramp if luminance(c) > 0.12] or ramp
+    n = rng.choice([120, 150, 180])
+    x0, x1 = W * 0.08, W * 0.92
     step = (x1 - x0) / (n - 1)
-    lw = step * rng.uniform(0.22, 0.34)
-    shape = rng.choice(["arc", "arc", "wave", "slope", "vee", "double"])
-    top = H * rng.uniform(0.0, 0.08)
-    tip_mode = rng.choice(["gold", "spectrum", "spectrum", "fade"])
-    spec_name = _vivid(rng)
-    ramp = _ramp(SPECTRA[spec_name], 48)
-    gold = rng.choice(["#E8B321", "#F2C230", "#E5A623", "#F25F3A", "#2FB3B0"])
-    L = H * rng.uniform(0.12, 0.26)
-    ph = rng.uniform(0, 2 * math.pi)
-    for i in range(n):
-        t = i / (n - 1)
-        if shape == "arc":
-            y = H * (0.42 + 0.42 * math.sin(math.pi * t))
-        elif shape == "wave":
-            y = H * (0.58 + 0.22 * math.sin(2 * math.pi * t * rng.choice([1]) + ph))
-        elif shape == "slope":
-            y = H * (0.35 + 0.55 * t)
-        elif shape == "vee":
-            y = H * (0.9 - 0.55 * abs(t - 0.5) * 2)
+    lw = step * 0.3
+    L = H * rng.uniform(0.07, 0.11)
+    tip = rng.choice(["spectrum", "fade"]) if not dark else "spectrum"
+    layout = rng.choice(["circle", "circle", "tiers", "wave"])
+
+    def strand(x, y_from, y_to, col):
+        """A line from y_from to y_to whose last L (towards y_to) is coloured."""
+        up = y_to < y_from
+        a, b = sorted((y_from, y_to))
+        if b - a < L * 1.05:                          # too short for a grey part: all tip
+            doc.add("Tips", Shape(rect(x, a, lw, b - a), fill=col))
+            return
+        if not up:
+            doc.add("Lines", Shape(rect(x, a, lw, b - L - a + lw * 0.5), fill=line_col))
+            t0 = b - L
         else:
-            y = H * (0.5 + 0.38 * abs(math.sin(2 * math.pi * t)))
-        y = min(y, H * 0.96)
-        x = x0 + i * step - lw / 2
-        doc.add("Lines", Shape(rect(x, top, lw, y - L - top + lw), fill=line_col))
-        if tip_mode == "gold":
-            cols = [gold]
-        elif tip_mode == "spectrum":
-            cols = [ramp[int(t * (len(ramp) - 1))]]
-        else:                                          # each tip a short stepped fade from the line colour to a spectrum colour
-            c = ramp[int(t * (len(ramp) - 1))]
-            cols = [mix(line_col, c, k / 4) for k in range(1, 5)]
+            doc.add("Lines", Shape(rect(x, a + L - lw * 0.5, lw, b - a - L + lw * 0.5), fill=line_col))
+            t0 = a
+        cols = [col] if tip == "spectrum" else [mix(line_col, col, k / 4) for k in (range(1, 5) if not up else range(4, 0, -1))]
         seg = L / len(cols)
         for k, c in enumerate(cols):
-            doc.add("Tips", Shape(rect(x, y - L + k * seg, lw, seg * 1.02), fill=c))
-    if rng.random() < 0.5:                             # a rod along the top
-        doc.add("Lines", Shape(rect(x0 - step * 2, top - H * 0.008, x1 - x0 + step * 4, H * 0.012), fill="#2A2A30" if not dark else "#C8C8CE"))
+            doc.add("Tips", Shape(rect(x, t0 + k * seg, lw, seg * 1.03), fill=c))
+    top, bot = H * 0.06, H * 0.94
+    if layout == "circle":                             # lines from the top and bottom stop at a circle: a round window
+        cx, cy, R = W / 2, H / 2, min(W * 0.3, H * 0.28)
+        for i in range(n):
+            x = x0 + i * step
+            t = i / (n - 1)
+            col = ramp[int(t * (len(ramp) - 1))]
+            dx = x - cx
+            if abs(dx) < R:
+                h = math.sqrt(R * R - dx * dx)
+                strand(x, top, cy - h, col)
+                strand(x, bot, cy + h, ramp[int((1 - t) * (len(ramp) - 1))])
+            else:                                      # beside the circle: plain lines top to bottom
+                doc.add("Lines", Shape(rect(x, top, lw, bot - top), fill=line_col))
+        for y in (top, bot):
+            doc.add("Lines", Shape(rect(x0 - step * 2, y - H * 0.012 if y == top else y, x1 - x0 + step * 4, H * 0.012), fill="#C8C8CE" if dark else "#2A2A30"))
+    elif layout == "tiers":                            # two or three curtains one under another, each a shallower arc
+        k = rng.choice([2, 3])
+        sub = [ramp[int(i / (k * 2 - 1) * (len(ramp) - 1))] for i in range(k * 2)]
+        for j in range(k):
+            yt = top + j * H * 0.26
+            depth = H * (0.18 + 0.04 * j)
+            bar = "#C8C8CE" if dark else "#2A2A30"
+            doc.add("Lines", Shape(rect(x0 - step * 2, yt - H * 0.008, x1 - x0 + step * 4, H * 0.008), fill=bar))
+            for i in range(0, n, 2 if j else 1):
+                x = x0 + i * step
+                t = i / (n - 1)
+                yb = yt + L * 1.3 + depth * math.sin(math.pi * t)
+                col = mix(sub[2 * j], sub[2 * j + 1], abs(t - 0.5) * 2)
+                strand(x, yt, yb, col)
+    else:                                              # lines from top and bottom meeting along a wave, tips facing
+        ph = rng.uniform(0, 2 * math.pi)
+        for i in range(n):
+            x = x0 + i * step
+            t = i / (n - 1)
+            y = H / 2 + H * 0.16 * math.sin(2 * math.pi * t + ph)
+            strand(x, top, y - lw * 2, ramp[int(t * (len(ramp) - 1))])
+            strand(x, bot, y + lw * 2, ramp[int((1 - t) * (len(ramp) - 1))])
+        for y in (top, bot):
+            doc.add("Lines", Shape(rect(x0 - step * 2, y - H * 0.012 if y == top else y, x1 - x0 + step * 4, H * 0.012), fill="#C8C8CE" if dark else "#2A2A30"))
     seal(doc, W, H)
-    tip = {"gold": "Golden", "spectrum": "Spectrum", "fade": "Gradient"}[tip_mode]
-    title = (f"Hanging Fringe Lines with {tip} Tips Tracing a {shape.title() if shape != 'vee' else 'V'} Curve, Minimal Kinetic Line Art "
+    what = {"circle": "a Round Window", "tiers": "Layered Arcs", "wave": "a Wave"}[layout]
+    title = (f"Hanging Fringe Lines with {spec_name.title()} Spectrum Tips Forming {what}, Minimal Kinetic Line Art "
              f"{'on Black ' if dark else ''}Abstract Background")
     return doc, _info("hanging_fringe", "Hanging Fringe Lines", title, ["Hanging Line Fringe", "Kinetic Line Curtain", "Minimal Thread Art"],
-                      "Hundreds of thin hanging lines whose coloured tips trace a curve across the page.",
-                      ["lines", "fringe", "threads", "curtain", "kinetic art", "minimal", "curve", "gradient", "spectrum",
-                       "abstract", "modern art", "installation"], [gold] + ramp[::12], bg, element=False, extra={"themed": True, "noun": ""})
+                      "Hundreds of thin lines whose coloured tips draw a shape across the page.",
+                      ["lines", "fringe", "threads", "curtain", "kinetic art", "minimal", "circle", "gradient", "spectrum",
+                       "abstract", "modern art", "installation"], ramp[::13], bg, element=False, extra={"themed": True, "noun": ""})
 
 
 def spectrum_totems(rng, W, H, pal=None):
-    dark = rng.random() < 0.4
+    dark = rng.random() < 0.45
     bg = "#0B0B0E" if dark else rng.choice(PAPERS)
     doc = Doc(W, H, bg)
     doc.layer("Pixels")
     spec_name = _vivid(rng)
-    stops = SPECTRA[spec_name]
-    ramp = _ramp(stops, 28)
-    n = rng.randint(3, 7)
-    widths = [rng.randint(3, 7) for _ in range(n)]
-    gcells = rng.choice([2, 3, 4, 6])
-    cells = sum(widths) + gcells * (n - 1)
-    c = min(W * rng.uniform(0.55, 0.82) / cells, H / 34)
-    gap = gcells * c
-    total = sum(widths) * c + gap * (n - 1)
-    x = (W - total) / 2
+    ramp = _ramp(SPECTRA[spec_name], 32)
+    n = rng.choice([5, 7, 9, 11, 13])
+    gc = rng.choice([1, 2, 3])                          # gap in cells
+    c = H / rng.choice([26, 32, 40])
+    wc = max(1, min(10, int((W * 0.78 / c + gc) / n) - gc))   # columns wide enough to fill most of the page
+    cells_x = n * wc + (n - 1) * gc
+    if cells_x * c > W * 0.9:
+        c = W * 0.9 / cells_x
+    total_rows = int(H * 0.86 / c)
+    x0 = (W - cells_x * c) / 2
+    env = rng.choice(["arch", "valley", "wave", "even", "steps"])
+    flow = rng.choice([0.08, 0.12, 0.18]) * rng.choice((1, -1))   # how far the colour shifts from column to column
+    dissolve = rng.choice([3, 4, 6])
     for k in range(n):
-        wcells = widths[k]
-        h_cells = int(H / c * rng.uniform(0.6, 0.95))
-        y0 = (H - h_cells * c) / 2 + rng.uniform(-0.08, 0.08) * H
-        phase = rng.uniform(0, 1)
-        drift = rng.uniform(0.3, 1.0)
-        amp = rng.choice([0, 0, 1])
-        rev = rng.random() < 0.5
-        for j in range(h_cells):
-            t = j / max(1, h_cells - 1)
-            off = round(amp * math.sin(t * math.pi * drift * 2 + phase * 6))   # the column jogs left and right a cell at a time
-            edge = min(t, 1 - t)                       # dissolve at both ends
-            keep = min(1.0, edge / 0.14)
-            run = []
-            for i in range(wcells):
-                if rng.random() > keep:
-                    run.append(None)
-                    continue
-                q = ((t if not rev else 1 - t) * 1.6 + phase + i * 0.02) % 1.0
-                col = ramp[int(q * (len(ramp) - 1))]
-                if keep < 1:
-                    col = mix(col, bg, (1 - keep) * 0.55)
-                run.append(col)
-            i = 0
-            while i < wcells:                           # merge same-coloured neighbours into one rectangle
-                if run[i] is None:
-                    i += 1
-                    continue
-                j2 = i
-                while j2 + 1 < wcells and run[j2 + 1] == run[i]:
-                    j2 += 1
-                yy = y0 + j * c
-                if 0 <= yy < H:
-                    doc.add("Pixels", Shape(rect(x + (i + off) * c, yy, (j2 - i + 1) * c + c * 0.03, c * 1.03), fill=run[i]))
-                i = j2 + 1
-        x += wcells * c + gap
+        u = k / max(1, n - 1)
+        if env == "arch":
+            hf = 0.35 + 0.65 * math.sin(math.pi * u)
+        elif env == "valley":
+            hf = 1.0 - 0.6 * math.sin(math.pi * u)
+        elif env == "wave":
+            hf = 0.6 + 0.35 * math.sin(2 * math.pi * u)
+        elif env == "steps":
+            hf = 0.4 + 0.6 * u
+        else:
+            hf = 1.0
+        rows = max(dissolve * 2 + 3, int(total_rows * hf))
+        y0 = (H - rows * c) / 2
+        x = x0 + k * (wc + gc) * c
+        for j in range(rows):
+            edge = min(j, rows - 1 - j)
+            if edge < dissolve:                        # the ends break up into scattered pixels
+                keep = (edge + 1) / (dissolve + 1)
+                cells = [i for i in range(wc) if rng.random() < keep]
+            else:
+                cells = list(range(wc))
+            if not cells:
+                continue
+            q = (j / rows * 1.4 + k * flow) % 1.0
+            col = ramp[int(q * (len(ramp) - 1))]
+            # runs of neighbouring cells
+            runs, start = [], cells[0]
+            for a_, b_ in zip(cells, cells[1:] + [None]):
+                if b_ != a_ + 1:
+                    runs.append((start, a_))
+                    start = b_
+            for i0, i1 in runs:
+                doc.add("Pixels", Shape(rect(x + i0 * c, y0 + j * c, (i1 - i0 + 1) * c + c * 0.03, c * 1.03), fill=col))
     seal(doc, W, H)
-    title = (f"Pixel Spectrum Totems, Tall Columns of Square Pixels Stepping Through {spec_name.title()} Colors and Dissolving at the Ends, "
+    title = (f"Pixel Spectrum Totems, Columns of Square Pixels in Flowing {spec_name.title()} Colors Dissolving at the Ends, "
              f"Digital Glitch Art {'on Black ' if dark else ''}Abstract Background")
     return doc, _info("spectrum_totems", "Pixel Spectrum Totems", title, ["Pixel Spectrum Columns", "Dissolving Pixel Totems", "Digital Spectrum Bars"],
-                      "Tall columns of square pixels stepping through a spectrum, dissolving into the page at both ends.",
+                      "Columns of square pixels whose spectrum flows from one column to the next, dissolving into the page at both ends.",
                       ["pixel", "pixel art", "spectrum", "gradient", "columns", "glitch", "digital art", "dither", "rainbow",
-                       "abstract", "modern art", "colorful"], stops[1:6], bg, element=False, extra={"themed": True, "noun": ""})
+                       "abstract", "modern art", "colorful"], ramp[::7], bg, element=False, extra={"themed": True, "noun": ""})
 
 
 STYLES = {"fold_fan": "Folded paper fans", "hanging_fringe": "Hanging fringe lines", "spectrum_totems": "Pixel spectrum totems"}
