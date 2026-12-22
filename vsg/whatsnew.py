@@ -1,5 +1,9 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.196.0": [("Retro 3D & dither", k) for k in (
+        "paper_canyon", "pixel_medallion", "whirl_panels", "zoom_frames", "glossy_blobs", "vapor_crystal", "stripe_burst",
+        "sunray_collage", "facet_tiles", "arc_lattice", "woven_rings", "rainbow_fans",
+        "shadow_forms", "string_flow", "pixel_shadows", "quad_lines", "disc_sweep", "iso_maze", "poly_blocks", "aura_smile", "ray_words", "zig_blocks")],
     "1.195.0": [("Retro 3D & dither", k) for k in ("cartoon_word", "chrome_echo", "globe_echo", "arrow_map", "warp_letters", "slant_type")],
     "1.193.0": [("Retro 3D & dither", k) for k in ("type_dots", "line_letters", "eye_garden")] + [("Character styles", k) for k in ("arc_hair", "long_limbs")],
     "1.192.0": [("Retro 3D & dither", k) for k in (

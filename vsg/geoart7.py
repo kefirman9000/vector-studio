@@ -476,8 +476,8 @@ def arrow_map(rng, W, H, pal=None):
                     _put(doc, "Mix", _clip(_polys([R]), S, AND), mix(ink, bg, (s + 1) / 9))
     seal(doc, W, H)
     seq = ", ".join(w.title() for w in words[:3])
-    title = f"{seq} Word Map with Striped Arrows and Connected Circles, Bold Modern Typography Diagram, Network Style Motivational Background"
-    return doc, _out("arrow_map", "Word and Arrow Map", title, ["Typography Arrow Diagram", "Connected Words Poster", "Bold Network Lettering"],
+    title = f"{seq} Word Diagram with Striped Arrows and Connected Circles, Bold Modern Typography Diagram, Network Style Motivational Background"
+    return doc, _out("arrow_map", "Word and Arrow Diagram", title, ["Typography Arrow Diagram", "Connected Words Poster", "Bold Network Lettering"],
                      "Big plain words with fat striped arrows leading from one to the next, wires and discs crossing behind.",
                      ["typography", "arrows", "network", "connection", "diagram", "process", "poster", "motivation", "modern"], [bg, ink, pop], bg)
 
@@ -570,5 +570,5 @@ def slant_type(rng, W, H, pal=None):
                      ["typography", "slanted", "poster", "screen print", "bold", "lettering", "statement", "motivation", "neon"], [bg, ink, edge], bg)
 
 
-STYLES = {"slant_type": "Giant slanted lettering", "cartoon_word": "Rainbow cartoon lettering", "chrome_echo": "Chrome echo lettering", "globe_echo": "Echo type and wire globe", "arrow_map": "Word and arrow map", "warp_letters": "Swelling letter block"}
+STYLES = {"slant_type": "Giant slanted lettering", "cartoon_word": "Rainbow cartoon lettering", "chrome_echo": "Chrome echo lettering", "globe_echo": "Echo type and wire globe", "arrow_map": "Word and arrow diagram", "warp_letters": "Swelling letter block"}
 GENERATORS = {k: globals()[k] for k in STYLES}

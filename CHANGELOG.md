@@ -1,8 +1,12 @@
 # Changelog
 
+## 1.196.0
+
+- **Twenty-two new styles in Retro 3D & dither:** paper cut canyon, pixel block medallion, whirling polygon panels, infinite frame kaleidoscope, interlocking glossy blobs, vaporwave crystal room, mirrored stripe burst, sun wheel collage, faceted triangle tiles, arc and bar lattice, interwoven color rings, folded fan rosette, letters in the dark, flowing thread sculpture, pixels with long shadows, nested line tiles, rolling gradient ribbon, isometric maze fields, rounded puzzle blocks, glowing aura marks, rainbow ray lettering, zigzag block tumble.
+
 ## 1.195.0
 
-- **Six new lettering styles in Retro 3D & dither:** rainbow cartoon lettering, chrome echo lettering, echo type and wire globe, word and arrow map, swelling letter block, giant slanted lettering.
+- **Six new lettering styles in Retro 3D & dither:** rainbow cartoon lettering, chrome echo lettering, echo type and wire globe, word and arrow diagram, swelling letter block, giant slanted lettering.
 
 ## 1.194.0
 
