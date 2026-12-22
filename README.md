@@ -1,6 +1,6 @@
 # Vector Studio
 
-Makes original vector art by the batch: 1019 styles in 61 categories, with titles, keywords and the upload CSV ready for **Adobe Stock** and other stock sites. It also makes wallpapers for your desktop and phone.
+Makes original vector art by the batch: 1023 styles in 61 categories, with titles, keywords and the upload CSV ready for **Adobe Stock** and other stock sites. It also makes wallpapers for your desktop and phone.
 
 - **Windows app**: preview, customize, generate batches, review, export and upload.
 - **[Phone page](https://kefirman9000.github.io/vector-studio/)**: runs in the browser, nothing to install. Swipe through wallpapers made for your screen, customize them and save them, or switch to stock art and send your picks to the PC app.

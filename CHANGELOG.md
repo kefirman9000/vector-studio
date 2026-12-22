@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.199.0
+
+- **Four new styles in Retro 3D & dither:** patterned portraits in tiles, patterned animals, patterned hills and trees, stacked toy block town.
+
 ## 1.198.2
 
 - Titles keep phrases such as "corner to corner", "side by side" and "head to head" whole.
