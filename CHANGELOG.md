@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.201.0
+
+- **Ten new kinds of logo symbols:** people, animals, arrows, contour lines, gems and stars, homes and towers, tech, suns and sparkles, food and drink, hearts and care.
+- **Gradient logo symbols**, **one logo in many versions** and a **color board** (full color, dark, black, white, app icon, small sizes).
+- Create page: click any logo in a set to open it on its own, then More like this, Color board or On a grid.
+- Smoother outlines on all logo symbols.
+
 ## 1.200.2
 
 - New colors no longer lands on an all-grey palette by chance. Striped logo symbols keep a clean outline.

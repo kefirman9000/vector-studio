@@ -7,6 +7,7 @@ well-known company sign, or to a hate symbol, are left out on purpose - see the 
 A mark is a list of pieces (polygons in a unit box, tone number). Pieces are painted in order and each one cuts a clean
 gap into those below it, which keeps a mark readable in a single colour."""
 import math
+import random
 
 import pyclipper as pc
 
@@ -48,7 +49,7 @@ def join(*many):
 def grow(a, d, sharp=False):
     if not a:
         return []
-    o = pc.PyclipperOffset(3.0, K * 0.00025)
+    o = pc.PyclipperOffset(3.0, K * 0.00004)
     o.AddPaths(a, pc.JT_MITER if sharp else pc.JT_ROUND, pc.ET_CLOSEDPOLYGON)
     return o.Execute(d * K)
 
@@ -59,14 +60,14 @@ def soft(a, r):
 
 
 def line(pts, w, cap=True):
-    o = pc.PyclipperOffset(3.0, K * 0.00025)
+    o = pc.PyclipperOffset(3.0, K * 0.00004)
     o.AddPath([(int(x * K), int(y * K)) for x, y in pts], pc.JT_ROUND, pc.ET_OPENROUND if cap else pc.ET_OPENBUTT)
     return o.Execute(w / 2 * K)
 
 
 def ell(x, y, rx, ry=None, a0=0.0, a1=TAU, rot=0.0):
     ry = rx if ry is None else ry
-    n = max(12, int(140 * abs(a1 - a0) / TAU))
+    n = max(12, int(140 * min(1.0, 0.3 + 2.2 * max(rx, ry)) * abs(a1 - a0) / TAU))
     full = abs(a1 - a0) > TAU - 1e-6
     pts = [(rx * math.cos(a0 + (a1 - a0) * i / n), ry * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n if full else n + 1)]
     c, s = math.cos(rot), math.sin(rot)
@@ -332,7 +333,7 @@ def weave(rng):
     """One endless band that passes over and under itself."""
     k = rng.choice(["trefoil", "knot", "knot", "wave", "wave"])
     n = {"trefoil": 3, "knot": rng.choice([5, 7, 9]), "wave": rng.choice([3, 4, 5, 6, 8])}[k]
-    N = 720
+    N = 400
     pts, lev = [], []
     for i in range(N):
         t = TAU * i / N
@@ -656,6 +657,30 @@ def fold(rng):
 
 
 FAMILIES = {"spin": spin, "grid": grid, "stripes": stripes, "cutout": cutout, "weave": weave, "overlap": overlap, "cubes": cubes, "dots": dots, "nature": nature, "arcs": arcs, "crest": crest, "fold": fold}
+TABLE = []                                                                    # the order never changes: a mark's code holds its place in here
+
+
+def code_for(rng, fam=None, look=None):
+    """A mark's code: a number that always gives the same mark in the same colours (kind, colours and shape in one). It is
+    also the seed of the one-logo styles, so a mark seen on a sheet can be opened, varied and exported on its own."""
+    f = TABLE.index(fam) if fam else rng.randrange(len(TABLE))
+    return f + 64 * ((look if look is not None else rng.randrange(len(PALS) * 6)) + 90 * rng.randrange(1, 90000))
+
+
+def read_code(code):
+    """-> family, its three colours, and the random stream for its shape."""
+    f = code % 64
+    fam = TABLE[f] if f < len(TABLE) else TABLE[(code // 64) % len(TABLE)]
+    q = (code // 64) % (len(PALS) * 6)
+    p = PALS[q // 6]
+    a, b, c = ((0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0))[q % 6]
+    return fam, [p[a], p[b], p[c]], random.Random(code)
+
+
+def _seed(rng):
+    return getattr(rng, "seed_no", None) or rng.randrange(1, 10 ** 8)
+
+
 
 
 def _box(pieces):
@@ -678,7 +703,7 @@ def make_mark(rng, fam):
         for p, t in got[0]:
             p = grow(grow(p, -0.004), 0.004, True)                           # opens the shape: hair-thin bits vanish
             p = [r for r in p if abs(pc.Area(r)) / K / K > 0.00035]
-            p = pc.CleanPolygons(p, K * 0.0002) if p else p
+            p = pc.CleanPolygons(p, K * 0.00003) if p else p
             p = [r for r in p if len(r) > 2]
             if p:
                 pieces.append((p, t))
@@ -709,7 +734,8 @@ def _fit(pts, t1, t2, tol, depth=0):
     u = [0.0]
     for p, q in zip(pts, pts[1:]):
         u.append(u[-1] + math.dist(p, q))
-    u = [x / u[-1] for x in u]
+    run = u[-1]
+    u = [x / run for x in u]
     worst = best = None
     for _ in range(4):
         c00 = c01 = c11 = x0 = x1 = 0.0
@@ -726,8 +752,8 @@ def _fit(pts, t1, t2, tol, depth=0):
         det = c00 * c11 - c01 * c01
         L = math.dist(a, b)
         l1, l2 = ((x0 * c11 - x1 * c01) / det, (c00 * x1 - c01 * x0) / det) if abs(det) > 1e-14 else (L / 3, L / 3)
-        if l1 < L * 0.01 or l2 < L * 0.01:
-            l1 = l2 = L / 3
+        if l1 < L * 0.01 or l2 < L * 0.01 or max(l1, l2) > run * 0.75:       # handles longer than the piece itself would shoot past a tip
+            l1 = l2 = run / 3
         cv = (a, (a[0] + t1[0] * l1, a[1] + t1[1] * l1), (b[0] + t2[0] * l2, b[1] + t2[1] * l2), b)
         errs = [math.dist(_bez(cv, t), p) for p, t in zip(pts, u)]
         worst = max(range(len(errs)), key=errs.__getitem__)
@@ -753,9 +779,22 @@ def _fit(pts, t1, t2, tol, depth=0):
 def clean_path(ring, path, f):
     """Adds a ring to a path: straight sides stay lines, round parts become a few smooth curves."""
     n = len(ring)
+    if n > 11:                                                                # a circle: four exact arcs
+        mx, my = (min(x for x, _ in ring) + max(x for x, _ in ring)) / 2, (min(y for _, y in ring) + max(y for _, y in ring)) / 2
+        ds = [math.hypot(x - mx, y - my) for x, y in ring]
+        R = sum(ds) / n
+        if max(ds) - min(ds) < 0.0004 + R * 0.004 and max(math.dist(ring[z - 1], ring[z]) for z in range(n)) < R * 0.5:
+            q = R * 0.5522847498
+            path.M(*f(mx + R, my))
+            path.C(*f(mx + R, my + q), *f(mx + q, my + R), *f(mx, my + R))
+            path.C(*f(mx - q, my + R), *f(mx - R, my + q), *f(mx - R, my))
+            path.C(*f(mx - R, my - q), *f(mx - q, my - R), *f(mx, my - R))
+            path.C(*f(mx + q, my - R), *f(mx + R, my - q), *f(mx + R, my))
+            path.Z()
+            return
     unit = lambda p, q: ((q[0] - p[0]) / (math.dist(p, q) or 1), (q[1] - p[1]) / (math.dist(p, q) or 1))
     dirs = [unit(ring[i], ring[(i + 1) % n]) for i in range(n)]
-    long_ = [math.dist(ring[i], ring[(i + 1) % n]) > 0.06 for i in range(n)]
+    long_ = [math.dist(ring[i], ring[(i + 1) % n]) > 0.03 for i in range(n)]
     cut = []
     for i in range(n):
         a, b = dirs[i - 1], dirs[i]
@@ -788,7 +827,7 @@ def clean_path(ring, path, f):
             t1, t2 = unit(run[0], run[1]), unit(run[2], run[1])
         else:
             t1, t2 = end(*run[:3]), end(run[-1], run[-2], run[-3])
-        for a, b, c, d in _fit(run, t1, t2, 0.0009):
+        for a, b, c, d in _fit(run, t1, t2, 0.0003):
             path.C(*f(*b), *f(*c), *f(*d))
     path.Z()
 
@@ -802,8 +841,10 @@ def _union(ps, d):
     return c.Execute(UNI, pc.PFT_NONZERO, pc.PFT_NONZERO)
 
 
-def draw(doc, layer, pieces, cx, cy, size, tones):
+def draw(doc, layer, pieces, cx, cy, size, tones, fade=None):
     f = lambda x, y: (cx + x * size, cy + y * size)
+    if fade:
+        return _draw_fade(doc, layer, pieces, f, tones, fade)
     by = {}
     for p, t in pieces:                                                       # pieces of one colour that touch become one shape, so no hairline is left between them
         by.setdefault(tones[t], []).append(P(*p))
@@ -814,6 +855,71 @@ def draw(doc, layer, pieces, cx, cy, size, tones):
             clean_path([(x / K, y / K) for x, y in r], path, f)
         if path.cmds:
             doc.add(layer, Shape(path, fill=c, evenodd=True))
+
+
+def _blend(a, b, t):
+    """From one colour to another round the colour wheel, so the middle stays bright instead of turning grey."""
+    from .recolor import _from_lch, _lch
+    (l0, c0, h0), (l1, c1, h1) = _lch(a), _lch(b)
+    if min(c0, c1) < 0.04:
+        return mix(a, b, t)
+    d = (h1 - h0 + math.pi) % TAU - math.pi
+    return _from_lch(l0 + (l1 - l0) * t, c0 + (c1 - c0) * t, (h0 + d * t) % TAU)
+
+
+def _cut(a, b):
+    """a inside b, for outlines whose holes run the other way round."""
+    c = pc.Pyclipper()
+    c.AddPaths(a, pc.PT_SUBJECT, True)
+    c.AddPaths(b, pc.PT_CLIP, True)
+    return c.Execute(AND, pc.PFT_EVENODD, pc.PFT_NONZERO)
+
+
+def _draw_fade(doc, layer, pieces, f, tones, ang):
+    """Every piece runs from its own colour to the next one, in flat steps (stock sites don't take real gradients)."""
+    c, s = math.cos(ang), math.sin(ang)
+    N = max(22, min(64, int(math.dist(f(0, 0), f(1, 0)) / 32)))
+    order = {0: (0, 1), 1: (1, 2), 2: (2, 0), "a": ("a", "b"), "b": ("b", "c"), "c": ("c", "b")}
+    whole = {}
+    for p, t in pieces:
+        whole.setdefault(t, []).append(P(*p))
+    for t, ps in whole.items():
+        a = grow(_union(ps, 0.0014), -0.0008, True)
+        if not a:
+            continue
+        curve = []                                                            # the outline as smooth curves, then as many points along them
+        for r in a:
+            q = Path()
+            clean_path([(x / K, y / K) for x, y in r], q, lambda x, y: (x, y))
+            pts = []
+            for cmd in q.cmds:
+                if cmd[0] in "ML":
+                    pts.append(cmd[1:])
+                elif cmd[0] == "C":
+                    b = (pts[-1], cmd[1:3], cmd[3:5], cmd[5:7])
+                    m = max(16, min(48, int(math.dist(b[0], b[3]) * 90)))
+                    pts += [_bez(b, z / m) for z in range(1, m + 1)]
+            curve.append(pts)
+        a = [[(int(round(x * K)), int(round(y * K))) for x, y in r] for r in curve]
+        ts = [(x * c + y * s) / K for r in a for x, y in r]
+        lo, hi = min(ts), max(ts)
+        c0, c1 = tones[order[t][0]], tones[order[t][1]]
+        if c0 == c1:
+            c1 = mix(c0, "#FFFFFF", 0.45)
+        for i in range(N):
+            u = lo + (hi - lo) * i / N if i else lo - 1
+            band = P([(u * c - 3 * s, u * s + 3 * c), (u * c + 3 * s, u * s - 3 * c), ((hi + 1) * c + 3 * s, (hi + 1) * s - 3 * c), ((hi + 1) * c - 3 * s, (hi + 1) * s + 3 * c)])
+            if i < N - 1:                                                    # runs on a little under the next step, so no line can show
+                v = lo + (hi - lo) * (i + 1.08) / N
+                band = P([(u * c - 3 * s, u * s + 3 * c), (u * c + 3 * s, u * s - 3 * c), (v * c + 3 * s, v * s - 3 * c), (v * c - 3 * s, v * s + 3 * c)])
+            path = Path()
+            for r in _cut(a, band):                                      # exact points here: curves fitted step by step wouldn't meet cleanly
+                path.M(*f(r[0][0] / K, r[0][1] / K))
+                for x, y in r[1:]:
+                    path.L(*f(x / K, y / K))
+                path.Z()
+            if path.cmds:
+                doc.add(layer, Shape(path, fill=_blend(c0, c1, i / (N - 1)), evenodd=True))
 
 
 # ---------------------------------------------------------------- colour
@@ -864,7 +970,7 @@ def _sheet(style, fams, name):
         elif H > 1.7 * W:
             cols, rows = {4: (1, 4), 6: (2, 3), 9: (2, 5), 12: (3, 4), 16: (3, 6), 20: (3, 7)}[n]
         n = cols * rows
-        look = rng.choice(["mono", "color", "color", "color", "tint", "tiles", "dark"])
+        look = "fade" if style == "marks_fade" else rng.choice(["mono", "color", "color", "color", "tint", "tiles", "dark"])
         bg = rng.choice(["#FFFFFF", "#FFFFFF", "#F7F5F0", "#F3F5F8"]) if look != "dark" else rng.choice(["#101421", "#16161A", "#0E2230"])
         doc = Doc(W, H, bg)
         layer = "Symbols"
@@ -875,27 +981,28 @@ def _sheet(style, fams, name):
         cell = min(gw, gh)
         ink = rng.choice(ONE)
         shared = rng.random() < 0.5
-        mode = rng.choice(["color", "tint"]) if look == "dark" else look
-        base = rng.choice(PALS)[:]
-        rng.shuffle(base)
-        pool = list(FAMILIES)
+        mode = rng.choice(["color", "tint"]) if look == "dark" else "color" if look == "fade" else look
+        fade = rng.choice([0.0, 0.785, math.pi / 2, 2.36]) if look == "fade" else None
+        one_look = rng.randrange(len(PALS) * 6)
         order = []
         while len(order) < n:
-            q = pool[:]
+            q = TABLE[:]
             rng.shuffle(q)
             order += q
-        seen, words, used = set(), [], []
+        seen, words, used, cells = set(), [], [], []
         for i in range(n):
             fam = fams or order[i]
-            for _ in range(12):                                               # no two alike on one sheet
-                pieces, word = make_mark(rng, fam)
-                key = tuple(sorted((len(p), t if isinstance(t, int) else 9, round(sum(abs(pc.Area([(int(x * 60), int(y * 60)) for x, y in r])) for r in p) / 60)) for p, t in pieces))
-                if key not in seen:
+            for _ in range(24):                                               # no two alike on one sheet
+                code = code_for(rng, fam, one_look if shared else None)
+                _f, p, mr = read_code(code)
+                pieces, word = make_mark(mr, fam)
+                key = tuple(sorted((len(p_), t if isinstance(t, int) else 9, round(sum(abs(pc.Area([(int(x * 60), int(y * 60)) for x, y in r])) for r in p_) / 60)) for p_, t in pieces))
+                if key not in seen and (words.count(word) == 0 or _ > (10 if len(set(words)) > len(words) * 0.85 else 1)):
                     break
             seen.add(key)
             words.append(word)
             cx, cy = ox + gw * (i % cols + 0.5), oy + gh * (i // cols + 0.5)
-            p = base if shared else rng.sample(rng.choice(PALS), 3)
+            cells.append((cx, cy, cell * 0.42, code))
             if look == "tiles":
                 c = p[0] if luminance(p[0]) < 0.5 else p[1]
                 s = cell * 0.82
@@ -908,7 +1015,7 @@ def _sheet(style, fams, name):
             else:
                 q = p if mode == "color" else [("#FFFFFF" if look == "dark" and mode == "tint" else ink)]
                 t = _tones(rng, mode, bg, q)
-                draw(doc, layer, pieces, cx, cy, cell * 0.6, t)
+                draw(doc, layer, pieces, cx, cy, cell * 0.6, t, fade)
                 used += [t[0], t[1]]
         u = list(dict.fromkeys(words))
         what = ABOUT[fams] if fams else ("Abstract", "Abstract Business Symbols", ["variety", "collection", "startup", "technology"])
@@ -916,7 +1023,12 @@ def _sheet(style, fams, name):
         full = f"Set Of {n} {what[1]}, {many} Emblems, Simple Geometric Vector Icons For Company Identity, Apps And Startups"
         shorts = [f"Set Of {n} {what[1]}", what[1] + " Set", what[1]]
         desc = f"Set of {n} original {what[1].lower()} without text, drawn as clean flat shapes for company identity, apps and packaging."
-        return doc, _info(style, "Symbols", u, what[2], full, shorts, desc, used, bg)
+        if look == "fade":
+            full = full.replace("Simple Geometric Vector Icons", "Bright Gradient Vector Icons")
+            desc = desc.replace("clean flat shapes", "smooth colour blends")
+        info = _info(style, "Symbols", u, what[2] + (["gradient", "colorful"] if look == "fade" else []), full, shorts, desc, used, bg)
+        info["cells"] = cells                                                 # where each mark sits, and its code
+        return doc, info
     return make
 
 
@@ -928,23 +1040,147 @@ def _info(style, subject, motifs, tags, full, shorts, desc, cols, bg):
 
 def symbol_one(rng, W, H, pal=None):
     """One large symbol in the middle of a plain page."""
-    fam = rng.choice(list(FAMILIES))
-    pieces, word = make_mark(rng, fam)
-    look = rng.choice(["color", "color", "color", "tint", "mono", "bold"])
-    p = rng.sample(rng.choice(PALS), 3)
-    bg = rng.choice(["#FFFFFF", "#FFFFFF", "#F7F5F0", "#F3F5F8"]) if look != "bold" else (p[0] if luminance(p[0]) < 0.45 else "#14213D")
+    code = _seed(rng)
+    fam, p, mr = read_code(code)
+    pieces, word = make_mark(mr, fam)
+    look = mr.choice(["color", "color", "color", "color", "bold", "fade"])
+    bg = mr.choice(["#FFFFFF", "#FFFFFF", "#F7F5F0", "#F3F5F8"]) if look != "bold" else (p[0] if luminance(p[0]) < 0.45 else "#14213D")
     doc = Doc(W, H, bg)
-    t = _tones(rng, "tint", bg, ["#FFFFFF"]) if look == "bold" else _tones(rng, look, bg, p if look == "color" else [rng.choice(ONE)])
-    draw(doc, "Symbol", pieces, W / 2, H / 2, min(W, H) * 0.58, t)
+    t = _tones(mr, "tint", bg, ["#FFFFFF"]) if look == "bold" else _tones(mr, "color", bg, p)
+    draw(doc, "Symbol", pieces, W / 2, H / 2, min(W, H) * 0.58, t, 0.785 if look == "fade" else None)
     a = ABOUT[fam]
-    full = f"{word} Symbol, {a[0]} Abstract Emblem In Flat Colors, Simple Geometric Vector Icon For Company Identity, App Or Startup"
+    full = f"{word} Symbol, {a[0]} Abstract Emblem In {'Bright Gradient' if look == 'fade' else 'Flat'} Colors, Simple Geometric Vector Icon For Company Identity, App Or Startup"
     return doc, _info("symbol_one", word + " Symbol", [word], a[2], full, [f"{word} Symbol", f"Abstract {word} Emblem", "Abstract Symbol"],
-                      f"A single original {word.lower()} symbol without text, drawn as clean flat shapes.", [t[0], t[1]], bg)
+                      f"A single original {word.lower()} symbol without text, drawn as clean shapes.", [t[0], t[1]], bg)
+
+
+def _tile(doc, layer, x, y, w, h, r, c):
+    """A rounded panel."""
+    q = Path()
+    m = max(w, h)
+    for ring in soft(rect(-w / m / 2, -h / m / 2, w / m / 2, h / m / 2), min(r / m, w / m / 2.01, h / m / 2.01)) if r else rect(-w / m / 2, -h / m / 2, w / m / 2, h / m / 2):
+        clean_path([(u / K, v / K) for u, v in ring], q, lambda u, v: (x + w / 2 + u * m, y + h / 2 + v * m))
+    doc.add(layer, Shape(q, fill=c, evenodd=True))
+
+
+def symbol_board(rng, W, H, pal=None):
+    """One symbol shown the way a company would use it: full colour, black, white, one colour, app icon and small sizes."""
+    code = _seed(rng)
+    fam, p, mr = read_code(code)
+    pieces, word = make_mark(mr, fam)
+    paper = "#FFFFFF"
+    dark = min(p, key=luminance)
+    dark = mix(dark, "#0B0F1A", 0.45) if luminance(dark) > 0.08 else dark
+    main = p[0] if luminance(p[0]) < 0.5 else p[1] if luminance(p[1]) < 0.5 else dark
+    doc = Doc(W, H, "#E9EBEF")
+    doc.layer("Panels")
+    m = min(W, H)
+    g, R = m * 0.022, m * 0.03
+    wide = W >= H
+    L, S = (W, H) if wide else (H, W)
+    big = min(L * 0.56, S * 1.05)
+    boxes = [(g, g, big - g, S - 2 * g)]
+    x0 = big + g
+    rw = L - x0 - g
+    rows = 3
+    ch = (S - g * (rows + 1)) / rows
+    for j in range(rows):
+        for i in range(2):
+            boxes.append((x0 + i * (rw + g) / 2, g + j * (ch + g), (rw - g) / 2, ch))
+    if not wide:
+        boxes = [(y, x, h, w) for x, y, w, h in boxes]
+    col = _tones(mr, "color", paper, p)
+    light = mix(main, "#FFFFFF", 0.86)
+    looks = [(paper, col, 0.62, None), (dark, _tones(mr, "color", dark, [q if luminance(q) > 0.16 else mix(q, "#FFFFFF", 0.55) for q in p]), 0.6, None), (paper, _tones(mr, "tint", paper, ["#111111"]), 0.6, None),
+             (main, _tones(mr, "tint", main, ["#FFFFFF"]), 0.6, None), (light, _tones(mr, "tint", light, [main]), 0.6, None), ("app", _tones(mr, "tint", main, ["#FFFFFF"]), 0.34, None), ("sizes", col, 0.0, None)]
+    for (x, y, w, h), (bg, t, sc, _z) in zip(boxes, looks):
+        s, cx, cy = min(w, h), x + w / 2, y + h / 2
+        _tile(doc, "Panels", x, y, w, h, R, bg if bg.startswith("#") else paper if bg == "sizes" else mix(main, "#FFFFFF", 0.7))
+        if bg == "app":
+            a = s * 0.6
+            _tile(doc, "Panels", cx - a / 2, cy - a / 2, a, a, a * 0.23, main)
+        if bg == "sizes":
+            flat = w > h * 0.8
+            at = -0.445
+            for z in (0.4, 0.22, 0.12):
+                q = (at + z / 2) * s * 0.95
+                draw(doc, "Symbol", pieces, cx + (q if flat else 0), cy + (0 if flat else q), s * z * 0.9, t)
+                at += z + 0.075
+        else:
+            draw(doc, "Symbol", pieces, cx, cy, s * sc, t)
+    a = ABOUT[fam]
+    full = f"{word} Symbol Identity Board, {a[0]} Emblem In Full Color, Black, White And App Icon Versions, Company Identity Presentation Template"
+    return doc, _info("symbol_board", word + " Symbol Board", [word], ["identity board", "presentation", "app icon", "color versions"] + a[2], full, [f"{word} Symbol Board", "Identity Board", "Emblem Color Versions"],
+                      f"One original {word.lower()} symbol in full colour, black, white, a single colour, as an app icon and at small sizes.", p, "#E9EBEF")
+
+
+def symbol_like(rng, W, H, pal=None):
+    """The symbol of this code in the first place, and eight relatives: other colours, a badge, an outline, a blend, and new marks of the same kind."""
+    code = _seed(rng)
+    fam, p, mr = read_code(code)
+    pieces, word = make_mark(mr, fam)
+    bg = "#FFFFFF"
+    doc = Doc(W, H, bg)
+    doc.layer("Badges")
+    doc.layer("Symbols")
+    cols, rows = (3, 3) if max(W, H) < 1.5 * min(W, H) else (4, 2) if W > H else (2, 4)
+    if max(W, H) > 1.9 * min(W, H):
+        cols, rows = (5, 2) if W > H else (2, 5)
+    n = cols * rows
+    gw, gh = W / (cols + 0.35), H / (rows + 0.35)
+    ox, oy = (W - gw * cols) / 2, (H - gh * rows) / 2
+    cell = min(gw, gh)
+    look = (code // 64) % (len(PALS) * 6)
+    shape = code // 64 // 90
+    fresh = []
+    own = (word, round(sum(_area(P(*z)) for z, _t in pieces), 2), len(pieces))
+    rr = random.Random(code ^ 0x51AE)
+    for want in (True, False):                                                # the same subject first, then the same kind
+        for _ in range(60):
+            if len(fresh) >= n:
+                break
+            c = TABLE.index(fam) + 64 * (look + 90 * rr.randrange(1, 90000))
+            q, w = make_mark(read_code(c)[2], fam)
+            key = (w, round(sum(_area(P(*z)) for z, _t in q), 2), len(q))
+            if key != own and key not in [z[2] for z in fresh] and (w == word or not want):
+                fresh.append((c, q, key))
+    recol = [(look // 6 * 6 + z) for z in range(6) if z != look % 6]
+    far = [z for z in range(len(PALS) * 6) if z // 6 != look // 6]
+    slots = ["self", "swap", "badge", "new", "new", "new", "other", "fade", "new", "new"][:n]
+    if n == 8:
+        slots = ["self", "swap", "badge", "new", "new", "other", "fade", "new"]
+    cells, used, k = [], [], 0
+    for i, what in enumerate(slots):
+        cx, cy = ox + gw * (i % cols + 0.5), oy + gh * (i // cols + 0.5)
+        c, q = code, pieces
+        if what in ("swap", "other"):
+            c = code % 64 + 64 * ((rr.choice(recol) if what == "swap" else rr.choice(far)) + 90 * shape)
+        elif what == "new" and k < len(fresh):
+            c, q = fresh[k][0], fresh[k][1]
+            k += 1
+        if code // 64 // 90 < 1 or code % 64 >= len(TABLE):                   # an ordinary seed that isn't a full code: colours can't be swapped by number
+            c = code if what != "new" else c
+        cl = read_code(c)[1] if what not in ("swap", "other") else (lambda z: [PALS[z // 6][y] for y in ((0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0))[z % 6]])((c // 64) % (len(PALS) * 6))
+        if what == "badge":
+            m_ = cl[0] if luminance(cl[0]) < 0.5 else cl[1] if luminance(cl[1]) < 0.5 else "#14213D"
+            a = cell * 0.74
+            _tile(doc, "Badges", cx - a / 2, cy - a / 2, a, a, a * (0.5 if code % 2 else 0.23), m_)
+            draw(doc, "Symbols", q, cx, cy, cell * 0.4, _tones(mr, "tint", m_, ["#FFFFFF"]))
+        else:
+            draw(doc, "Symbols", q, cx, cy, cell * 0.6, _tones(mr, "color", bg, cl), 0.785 if what == "fade" else None)
+        cells.append((cx, cy, cell * 0.42, c))
+        used += cl[:2]
+    a = ABOUT[fam]
+    full = f"{word} Symbol In {n} Versions, {a[0]} Emblem Ideas With Color, Badge And Gradient Options, Geometric Vector Icons For Company Identity"
+    info = _info("symbol_like", word + " Symbols", [word], ["versions", "options", "ideas"] + a[2], full, [f"{word} Symbol Versions", a[1] + " Set", a[1]],
+                 f"{n} versions of one original {word.lower()} symbol: colours, badge, blend and close relatives.", used, bg)
+    info["cells"] = cells
+    return doc, info
 
 
 def symbol_plan(rng, W, H, pal=None):
     """One symbol with its drawing lines: grid, circles and centre lines."""
-    fam = rng.choice(["spin", "grid", "overlap", "arcs", "fold", "cubes", "nature", "cutout"])
+    fam, _p, rng = read_code(_seed(rng))
     pieces, word = make_mark(rng, fam)
     bg, c, g = rng.choice([("#FFFFFF", "#1F4FE0", "#B9C6E6"), ("#0F2A5C", "#FFFFFF", "#4A6AA8"), ("#F7F5F0", "#E5383B", "#D8CDBB"), ("#12151C", "#FFB23E", "#3F4656"), ("#0B5D4B", "#FFFFFF", "#4C9684")])
     doc = Doc(W, H, bg)
@@ -987,8 +1223,16 @@ def symbol_plan(rng, W, H, pal=None):
                       f"An original {word.lower()} symbol shown with its grid, circles and centre lines.", [c, g], bg)
 
 
-STYLES = {"symbol_one": "One logo symbol (no text)", "mixed_marks": "Mixed logo symbols (set)", "symbol_plan": "Logo symbol with construction grid", "marks_cutout": "Cut-out symbols (negative space)", "marks_spin": "Turning petals and blades",
+from . import logos2 as _more  # noqa: E402
+FAMILIES.update(_more.NEW)
+ABOUT.update(_more.ABOUT)
+TABLE.extend(["spin", "grid", "stripes", "cutout", "weave", "overlap", "cubes", "dots", "nature", "arcs", "crest", "fold", "people", "animals", "arrows", "contour", "facets", "homes", "tech", "stars", "food", "care"])   # add new ones at the end only
+
+STYLES = {"symbol_one": "One logo symbol (no text)", "mixed_marks": "Mixed logo symbols (set)", "symbol_like": "One logo in many versions", "symbol_board": "Logo color board (black, white, app icon)", "symbol_plan": "Logo symbol with construction grid",
+          "marks_fade": "Gradient logo symbols", "marks_cutout": "Cut-out symbols (negative space)", "marks_spin": "Turning petals and blades",
           "marks_grid": "Quarter circle and tile symbols", "marks_stripes": "Striped shapes", "marks_weave": "Knots and braided rings", "marks_overlap": "Overlapping clear shapes", "marks_cubes": "Isometric cube symbols", "marks_fold": "Folded polygon symbols",
-          "marks_dots": "Dot symbols", "marks_nature": "Leaf, water and animal symbols", "marks_arcs": "Orbit ring symbols", "marks_crest": "Modern shields"}
-GENERATORS = {"symbol_one": symbol_one, "symbol_plan": symbol_plan, "mixed_marks": _sheet("mixed_marks", None, "Mixed")}
+          "marks_dots": "Dot symbols", "marks_nature": "Leaf, water and flower symbols", "marks_arcs": "Orbit ring symbols", "marks_crest": "Modern shields"}
+STYLES.update({"marks_" + k: v for k, v in _more.LABELS.items()})
+GENERATORS = {"symbol_one": symbol_one, "symbol_plan": symbol_plan, "symbol_board": symbol_board, "symbol_like": symbol_like, "mixed_marks": _sheet("mixed_marks", None, "Mixed"), "marks_fade": _sheet("marks_fade", None, "Gradient")}
 GENERATORS.update({"marks_" + k: _sheet("marks_" + k, k, k) for k in FAMILIES})
+BY_CODE = ("symbol_one", "symbol_like", "symbol_board", "symbol_plan")       # styles whose seed is the code of one mark

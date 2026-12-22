@@ -130,13 +130,19 @@ def _lch(c):
 
 def _from_lch(L, C, h):
     L = max(0.0, min(1.0, L))
-    for k in range(24):                                                       # weaker until the screen can show it
+
+    def rgb(C):
         a, b = C * math.cos(h), C * math.sin(h)
         l, m, s = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, (L - 0.0894841775 * a - 1.2914855480 * b) ** 3
-        v = (4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)
-        if all(-0.002 <= x <= 1.002 for x in v):
-            break
-        C *= 0.93
+        return 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+    ok = lambda v: all(-0.002 <= x <= 1.002 for x in v)
+    v = rgb(C)
+    if not ok(v):                                                             # as strong as the screen can show it
+        lo, hi = 0.0, C
+        for _ in range(14):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if ok(rgb(mid)) else (lo, mid)
+        v = rgb(lo)
     v = [max(0.0, min(1.0, x)) for x in v]
     return "#%02X%02X%02X" % tuple(round(255 * (12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055)) for x in v)
 

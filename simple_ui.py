@@ -211,6 +211,7 @@ class SimpleMode:
         self.s_canvas = tk.Canvas(card, highlightthickness=0, bg=self.canvas_bg)
         self.s_canvas.pack(fill="both", expand=True)
         self.s_canvas.bind("<Configure>", lambda e: self._simple_show_soon())
+        self.s_canvas.bind("<Button-1>", self._simple_logo_click)
 
         btns = ttk.Frame(mid)
         btns.grid(row=4, column=0, sticky="ew")
@@ -220,6 +221,16 @@ class SimpleMode:
         ttk.Button(btns, text="⏭  Another   Space", style="Big.TButton", command=self._simple_next).grid(row=0, column=1, sticky="ew", padx=4)
         ttk.Button(btns, text="🎨  New colors   C", style="Big.TButton", command=self._simple_colors).grid(row=0, column=2, sticky="ew", padx=4)
         ttk.Button(btns, text="👍  Keep   Enter", style="BigAccent.TButton", command=self._simple_keep).grid(row=0, column=3, sticky="ew", padx=(4, 0))
+
+        lg = self.s_logo_row = ttk.Frame(mid)     # only for logos: work on with the one on screen
+        lg.grid(row=7, column=0, sticky="ew", pady=(6, 0))
+        self.s_logo_btns = []
+        for txt, st in (("✨ More like this", "symbol_like"), ("🎨 Color board", "symbol_board"), ("📐 On a grid", "symbol_plan"), ("⬛ Just this logo", "symbol_one")):
+            b = ttk.Button(lg, text=txt, command=lambda v=st: self._simple_logo(v))
+            b.pack(side="left", padx=(0, 6))
+            self.s_logo_btns.append(b)
+        self.s_logo_hint = ttk.Label(lg, text="Click any logo in a set to open it on its own.", style="Hint.TLabel")
+        lg.grid_remove()
 
         rr = ttk.Frame(mid)                       # rating: arrow keys, saved to the log's ratings export
         rr.grid(row=6, column=0, sticky="ew", pady=(6, 0))
@@ -1477,6 +1488,7 @@ class SimpleMode:
         cv.delete("all")
         if not self.s_cur:
             return
+        self._simple_logo_row()
         cw, ch = max(50, cv.winfo_width()), max(50, cv.winfo_height())
         self._s_photo = sys.modules[type(self).__module__].fit_photo(self.s_cur["img"], cw - 24, ch - 24)
         cv.create_image(cw // 2, ch // 2, image=self._s_photo)
@@ -1485,6 +1497,54 @@ class SimpleMode:
             x, y = cw // 2 + iw // 2 - 14, ch // 2 - ih // 2 + 14
             cv.create_oval(x - 26, y - 4, x + 4, y + 26, fill="#2fbf71", outline="")
             cv.create_text(x - 11, y + 11, text="✔", fill="white", font=("Segoe UI Semibold", 12))
+
+    # ------------------------------------------------------------- logos: open one, see it in other versions
+    def _simple_logo_row(self):
+        """The logo buttons, or for a set of logos the hint that one can be clicked."""
+        from vsg import logos
+        c = self.s_cur
+        if not c or c["s"]["category"] != "Logo symbols":
+            self.s_logo_row.grid_remove()
+            return
+        self.s_logo_row.grid()
+        one = c["style"] in logos.BY_CODE
+        sheet = c["style"] == "symbol_like" or not one
+        self.s_logo_hint.pack_forget()
+        for b in self.s_logo_btns:
+            b.pack_forget()
+        if one:
+            for b in self.s_logo_btns:
+                b.pack(side="left", padx=(0, 6))
+        if sheet:
+            self.s_logo_hint.configure(text="Click one to open it." if one else "Click any logo in the set to open it on its own.")
+            self.s_logo_hint.pack(side="left", padx=(4, 0))
+
+    def _simple_logo(self, style):
+        from vsg import logos
+        c = self.s_cur
+        if c and c["s"]["category"] == "Logo symbols" and c["style"] in logos.BY_CODE:
+            self._simple_render(c["s"], style, c["seed"], 0)
+
+    def _simple_logo_click(self, e):
+        from vsg import logos
+        c = self.s_cur
+        if not c or c["s"]["category"] != "Logo symbols" or (c["style"] in logos.BY_CODE and c["style"] != "symbol_like"):
+            return
+        cv, ph = self.s_canvas, getattr(self, "_s_photo", None)
+        if not ph:
+            return
+        s = c["s"]
+        u = (e.x - (cv.winfo_width() - ph.width()) / 2) / max(1, ph.width()) * s["W"]
+        v = (e.y - (cv.winfo_height() - ph.height()) / 2) / max(1, ph.height()) * s["H"]
+        try:
+            info = batch.make_one(logos, c["style"], c["seed"], s["W"], s["H"], s["mood"], s["season"], s["params"])[1]
+        except Exception as x:
+            self._log(f"Couldn't open that logo: {x}")
+            return
+        for x, y, h, code in info.get("cells", ()):
+            if abs(u - x) < h and abs(v - y) < h:
+                self._simple_render(dict(s, params={k: q for k, q in s["params"].items() if k != "color_seed"}), "symbol_one", code, 0)
+                return
 
     @staticmethod
     def _same(a, b):
@@ -1776,7 +1836,8 @@ class SimpleMode:
             "✎ Edit title & keywords changes the words it will be uploaded with.\n\n"
             "Changing Colors, Shape, Holiday, Background, Detail or Size redraws the SAME design; only Style picks a new one. "
             "After 👍 Keep: Smart shows a new design, but if you had recolored the one you kept, it stays on it with new "
-            "colors so you can keep more color versions. 🎲 Mix it up varies size, detail and layout on every new design. "
+            "colors so you can keep more color versions. "
+            "Logos: click one in a set to open it, then ✨ More like this, 🎨 Color board or 📐 On a grid. 🎲 Mix it up varies size, detail and layout on every new design. "
             "🎲 Random holiday gives each design a different holiday.\n\n"
             "3. Tick the sites you sell on and press 💾 Save. Titles, keywords, sizes and the spreadsheets for each "
             "site are done for you, following each site's rules.\n\n"

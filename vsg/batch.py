@@ -162,6 +162,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
     ftoken = _fonts.activate(_fonts.choose(kind_mod.__name__, style, rp.font, random.Random(seed ^ 0x5F3759)), min(W, H))
     try:
         rng = random.Random(seed)
+        rng.seed_no = seed                           # logo symbols: the seed is the mark's own code
         if style == "festive" and not season:
             from .seasons import SEASONS
             season = rng.choice(list(SEASONS))
