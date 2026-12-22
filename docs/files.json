@@ -1,5 +1,5 @@
 {
-"build": "d52f496a06",
+"build": "98a1286d26",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -127,7 +127,7 @@
 "vsg/lagwatch.py": "c756fc63eb",
 "vsg/layout.py": "52d28fb80c",
 "vsg/lettering.py": "1b12bf4dea",
-"vsg/logos.py": "3e51341bdd",
+"vsg/logos.py": "d1fd55be5c",
 "vsg/logos2.py": "b30be5b8fc",
 "vsg/makeproc.py": "81e382248b",
 "vsg/maploc.py": "4fc5b84475",
@@ -235,7 +235,7 @@
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
 "vsg/valentine2.py": "69f738f687",
-"vsg/version.py": "d4360646af",
+"vsg/version.py": "fccb0cf146",
 "vsg/wallpaper.py": "2cd24cba73",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "26cfd071e2",

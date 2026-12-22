@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.201.1
+
+- Gradient logo symbols: no more faint lines between the color steps.
+
 ## 1.201.0
 
 - **Ten new kinds of logo symbols:** people, animals, arrows, contour lines, gems and stars, homes and towers, tech, suns and sparkles, food and drink, hearts and care.

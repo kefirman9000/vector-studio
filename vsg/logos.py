@@ -909,8 +909,8 @@ def _draw_fade(doc, layer, pieces, f, tones, ang):
         for i in range(N):
             u = lo + (hi - lo) * i / N if i else lo - 1
             band = P([(u * c - 3 * s, u * s + 3 * c), (u * c + 3 * s, u * s - 3 * c), ((hi + 1) * c + 3 * s, (hi + 1) * s - 3 * c), ((hi + 1) * c - 3 * s, (hi + 1) * s + 3 * c)])
-            if i < N - 1:                                                    # runs on a little under the next step, so no line can show
-                v = lo + (hi - lo) * (i + 1.08) / N
+            if i < N - 1:                                                    # runs on under exactly one more step: no line can show, and the outer edge stays even
+                v = lo + (hi - lo) * (i + 2) / N + (1 if i > N - 3 else 0)
                 band = P([(u * c - 3 * s, u * s + 3 * c), (u * c + 3 * s, u * s - 3 * c), (v * c + 3 * s, v * s - 3 * c), (v * c - 3 * s, v * s + 3 * c)])
             path = Path()
             for r in _cut(a, band):                                      # exact points here: curves fitted step by step wouldn't meet cleanly
