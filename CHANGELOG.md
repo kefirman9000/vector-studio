@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.195.0
+
+- **Six new lettering styles in Retro 3D & dither:** rainbow cartoon lettering, chrome echo lettering, echo type and wire globe, word and arrow map, swelling letter block, giant slanted lettering.
+
 ## 1.194.0
 
 - **Long-limbed figures redrawn:** 18 poses instead of 6, real joints, proper hands, shoes and clothes (wide, flared, cropped or short trousers, tees, stripes, dots), eight hairstyles, and scenes with plants, windows, pets and props.
