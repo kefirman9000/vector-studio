@@ -8,7 +8,7 @@ async function init() {
   postMessage({ type: "progress", text: "Starting Python…", pct: 10 });
   py = await loadPyodide({ indexURL: PYODIDE });
   postMessage({ type: "progress", text: "Loading drawing tools…", pct: 40 });
-  await py.loadPackage(["pillow", "pyclipper"]);
+  await py.loadPackage(["pillow", "pyclipper", "numpy"]);
   postMessage({ type: "progress", text: "Loading designs…", pct: 60 });
   const lr = await fetch("files.json?t=" + Date.now(), { cache: "no-store" }).catch(() => null);
   if (!lr || !lr.ok) throw new Error("Couldn't load files.json");
