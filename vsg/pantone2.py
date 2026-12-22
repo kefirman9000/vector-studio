@@ -94,7 +94,7 @@ def fold_fan(rng, W, H, pal=None):
             _fan(doc, corner[0], corner[1], R, a0, math.pi / 2, n, _fan_cols(rng, n, "tone", spec_name, colr))
             used.append(colr)
     seal(doc, W, H)
-    what = {"rosette": "Pleated Rosette", "half": "Half Fan", "mirror": "Mirrored Fans", "row": "Row of Paper Fans", "nested": "Nested Fans"}[layout]
+    what = {"rosette": "Pleated Rosette", "half": "Half Fan", "mirror": "Mirrored Fans", "row": "Fan Row", "nested": "Nested Fans"}[layout]
     title = (f"Folded Paper {what}, Pleated Planes in Light and Shadow{', ' + spec_name.title() + ' Spectrum' if mode == 'spectrum' else ''}, "
              f"Geometric Abstract {'Dark ' if dark else ''}Background")
     return doc, _info("fold_fan", "Folded Paper Fans", title, ["Folded Paper Fan Abstract", "Pleated Geometric Planes", "Origami Fan Shapes"],
