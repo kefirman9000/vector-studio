@@ -108,6 +108,24 @@
   .pill { display:none; border:none; border-radius:28px; height:54px; padding:0 20px; font-size:16px; font-weight:700; background:var(--acc); color:#05121a; box-shadow:0 4px 14px rgba(0,0,0,.4); }
   body.wall .pill { display:block; }
   body.clean > header, body.clean #bottom { opacity:0; pointer-events:none; }
+  /* browse: designs in columns that keep going as you scroll */
+  #browse { display:none; position:fixed; inset:0; z-index:3; background:var(--bg); overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y;
+            padding:calc(62px + env(safe-area-inset-top)) 8px calc(90px + env(safe-area-inset-bottom)); }
+  body.browse #browse { display:block; }
+  body.browse > header { position:fixed; top:0; left:0; right:0; z-index:4; background:rgba(15,17,21,.92); padding-top:calc(10px + env(safe-area-inset-top)); padding-bottom:8px; }
+  body.browse #bottom, body.browse #deck { visibility:hidden; }
+  #cols { display:flex; gap:8px; align-items:flex-start; }
+  .col { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; }
+  .tile { position:relative; border-radius:12px; overflow:hidden; background:var(--card); }
+  .tile img { display:block; width:100%; height:100%; object-fit:cover; }
+  .tile.wait { background:linear-gradient(100deg, var(--card) 40%, #262b36 50%, var(--card) 60%); background-size:200% 100%; animation:shine 1.3s linear infinite; }
+  @keyframes shine { from { background-position:150% 0; } to { background-position:-50% 0; } }
+  .tile .open { position:absolute; inset:0; border:none; background:none; padding:0; width:100%; }
+  .tile .star { position:absolute; right:6px; bottom:6px; width:42px; height:42px; border-radius:50%; border:none; font-size:20px; line-height:1; color:#fff; background:rgba(15,17,21,.6); }
+  .tile.kept { outline:3px solid var(--good); outline-offset:-3px; } .tile.kept .star { background:var(--good); color:#05221a; }
+  #pageNo { display:none; position:fixed; left:50%; transform:translateX(-50%); bottom:calc(18px + env(safe-area-inset-bottom)); z-index:4; border:none; border-radius:22px;
+            padding:11px 18px; font-size:14px; font-weight:700; background:var(--acc); color:#05121a; box-shadow:0 4px 14px rgba(0,0,0,.5); white-space:nowrap; }
+  body.browse #pageNo { display:block; }
   #clock { display:none; position:fixed; top:13vh; left:0; right:0; text-align:center; color:#fff; z-index:4; pointer-events:none; text-shadow:0 2px 12px rgba(0,0,0,.45); }
   #clock b { display:block; font-size:76px; line-height:1; font-weight:600; } #clock span { font-size:17px; }
   body.wall.clean #clock { display:block; }
@@ -176,10 +194,13 @@
   <span class="logo">VS</span>
   <select id="cat"></select>
   <select id="style" style="max-width:34%"></select>
-  <button class="iconbtn walls-only" id="bWalls" aria-label="My wallpapers">▦</button>
+  <button class="iconbtn" id="bBrowse" aria-label="Browse many designs"></button>
+  <button class="iconbtn walls-only" id="bWalls" aria-label="My wallpapers">♥</button>
   <button class="iconbtn" id="menu" aria-label="Settings">⚙</button>
 </header>
 <div id="deck"></div>
+<div id="browse"><div id="cols"></div></div>
+<button id="pageNo"></button>
 <div id="clock"><b></b><span></span></div>
 <div id="bottom">
 <div id="controls">
@@ -218,6 +239,7 @@
 <div class="sheet" id="setSheet">
   <h3>Settings <button class="x" data-close>✕</button></h3>
   <div class="lab">Mode</div><div class="chips" id="s_mode"></div>
+  <div class="hint">The button next to the style list switches between many designs to scroll through and one at a time to swipe.</div>
   <div class="walls-only"><div class="lab">Screen size</div><select id="s_size"></select></div>
   <div class="lab">Colors for new designs</div><div class="chips" id="s_mood"></div>
   <div class="lab">Background for new designs</div><div class="chips" id="s_bg"></div>
@@ -325,6 +347,7 @@ function artboard(w, h) { const k = Math.sqrt(16e6 / (w * h)); return [Math.roun
 const SET0 = { mode: "wall", size: "", mood: "random", bg: "palette", scale: 1, spec: "auto", fmt: "png" };
 let set = Object.assign({}, SET0, store.get("vs_set", {}));
 const wall = () => set.mode === "wall";
+let browsing = store.get("vs_browse", true);             // many designs to scroll through, or one at a time to swipe
 function setParams() {
   const p = {};
   if (set.scale !== 1) p.scale = set.scale;
@@ -413,7 +436,7 @@ worker.onmessage = (e) => {
   if (m.type === "fatal" || m.type === "failed") vsLog(m.type + ": " + m.error);
   if (m.type === "ready") vsLog("ready");
   if (m.type === "progress") { $("ltext").textContent = m.text; $("bar").firstChild.style.width = m.pct + "%"; }
-  else if (m.type === "ready") { catalog = m.catalog; setupPickers(); $("loading").style.display = "none"; refill(); }
+  else if (m.type === "ready") { catalog = m.catalog; setupPickers(); $("loading").style.display = "none"; if (browsing) setBrowse(true); else refill(); }
   else if (m.type === "fatal") { $("ltext").textContent = "Couldn't start: " + m.error; $("bar").style.display = "none"; }
   else if (jobs[m.id]) { const j = jobs[m.id]; delete jobs[m.id]; if (m.type === "made") j[0](made(m.data)); else j[1](new Error(m.error)); }
   else if ((m.type === "made" || m.type === "failed") && m.id < 0) {
@@ -431,7 +454,7 @@ worker.onmessage = (e) => {
     pending--;
     if (wanted[m.id] === gen && m.type === "made") {
       queue.push(made(m.data));
-      if (!current) show();
+      if (!current && !browsing) show();
     }
     delete wanted[m.id];
     refill();
@@ -471,16 +494,20 @@ function restart() {
   queue = [];
   current = null;
   $("deck").innerHTML = "";
+  if (browsing) { clearTiles(); moreTiles(); return; }
   refill();
   show();
 }
+function askNew(id) {                                     // a new design by the pickers and settings on screen
+    worker.postMessage({ type: "make", id, category: $("cat").value, style: $("style").value, seed: 1000000 + Math.floor(Math.random() * 9000000), weights: weights(),
+                         params: setParams(), mood: set.mood, wall: wall(), w: wall() ? artboard(...sizeOf(set.size))[0] : 0, h: wall() ? artboard(...sizeOf(set.size))[1] : 0 });
+}
 function refill() {
-  while (!editing && queue.length + pending < AHEAD) {
+  while (!editing && !browsing && queue.length + pending < AHEAD) {
     const id = nextId++;
     wanted[id] = gen;
     pending++;
-    worker.postMessage({ type: "make", id, category: $("cat").value, style: $("style").value, seed: 1000000 + Math.floor(Math.random() * 9000000), weights: weights(),
-                         params: setParams(), mood: set.mood, wall: wall(), w: wall() ? artboard(...sizeOf(set.size))[0] : 0, h: wall() ? artboard(...sizeOf(set.size))[1] : 0 });
+    askNew(id);
   }
 }
 
@@ -547,15 +574,18 @@ function drag(el) {
   el.addEventListener("pointercancel", end);
 }
 
-function rate(kind, el, dx, dy) {
-  if (!current) return;
-  el = el || $("deck").lastChild;
-  const d = current;
+function record(kind, d) {
   ratings.push({ rating: kind, category: d.category, style: d.style, label: d.label, seed: d.seed, color_seed: d.color_seed, W: d.W, H: d.H,
                  mood: d.mood, title: d.title, iso_turn: d.iso_turn || 0, iso_tilt: d.iso_tilt || 1,
                  params: d.params || {}, fx: plainFx(d.fx) ? undefined : d.fx, time: new Date().toISOString() });
   if (kind === "positive" && wall()) keepWall(d);
   store.set("vs_ratings", ratings);
+}
+function rate(kind, el, dx, dy) {
+  if (!current) return;
+  el = el || $("deck").lastChild;
+  const d = current;
+  record(kind, d);
   const out = { positive: [1, 0], negative: [-1, 0], neutral: [0, -1] }[kind];
   if (el) {
     el.style.transition = "transform .25s ease-in, opacity .25s";
@@ -619,7 +649,7 @@ function editLastKept() {
   const el = cardEl(current); deck.appendChild(el); drag(el);
   openEditor("pShape");
 }
-function closeEditor() { editing = false; edTarget = null; $("editor").classList.remove("open"); $("edPic").querySelector(".spinner").style.display = "none"; refill(); }
+function closeEditor() { editing = false; edTarget = null; $("editor").classList.remove("open"); $("edPic").querySelector(".spinner").style.display = "none"; if (browsing) moreTiles(); else refill(); }
 function pickTab(id) {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.p === id));
   document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === id));
@@ -798,6 +828,116 @@ $("edOk").onclick = () => {
 };
 $("edSave").onclick = () => { if (edBusy) return toast("Still drawing, one moment"); if (applyEdit()) { redraw(); openSave(); } };
 
+// ---------------------------------------------------------------- browse: scroll through many designs
+const PAGE = 12, tiles = [];
+const icon = (inner) => `<svg width="17" height="17" viewBox="0 0 18 18" fill="currentColor" style="display:block">${inner}</svg>`;
+const ICON_GRID = icon('<rect x="1" y="1" width="7" height="9" rx="1.5"/><rect x="10" y="1" width="7" height="6" rx="1.5"/><rect x="1" y="12" width="7" height="5" rx="1.5"/><rect x="10" y="9" width="7" height="8" rx="1.5"/>');
+const ICON_ONE = icon('<rect x="4" y="1" width="10" height="16" rx="2"/>');
+let tileGen = 0, drawing = 0;
+const nCols = () => innerWidth < 560 ? 2 : innerWidth < 900 ? 3 : innerWidth < 1300 ? 4 : 5;
+function layCols() {
+  const n = nCols(), box = $("cols");
+  if (box.children.length === n) return;
+  box.innerHTML = "";
+  for (let i = 0; i < n; i++) { const c = document.createElement("div"); c.className = "col"; c.h = 0; box.appendChild(c); }
+  for (const t of tiles) place(t);
+}
+function place(t) {                                       // always into the shortest column, so they end about level
+  const c = [...$("cols").children].reduce((a, b) => (b.h < a.h ? b : a));
+  c.appendChild(t.el); c.h += t.ratio + 0.05;
+}
+function clearTiles() {
+  tileGen++;
+  for (const t of tiles) if (t.d) URL.revokeObjectURL(t.d.url);
+  tiles.length = 0; drawing = 0;
+  $("cols").innerHTML = ""; layCols();
+  $("browse").scrollTop = 0; pageLabel();
+}
+function moreTiles() {                                    // one design at a time, always about two screens ahead of the finger
+  const b = $("browse");
+  if (!browsing || editing || !catalog.length || drawing) return;
+  if (tiles.length && b.scrollHeight > b.scrollTop + b.clientHeight * 3) return;
+  layCols();
+  const g = tileGen, id = nextId++, el = document.createElement("div");
+  el.className = "tile wait";
+  const [sw, sh] = sizeOf(set.size), t = { el, d: null, ratio: wall() ? sh / sw : 0.75 };
+  el.style.aspectRatio = 1 / t.ratio;
+  tiles.push(t); place(t);
+  drawing++;
+  const done = () => { if (g === tileGen) { drawing--; moreTiles(); } };
+  jobs[id] = [async (d) => {
+    if (g !== tileGen) { URL.revokeObjectURL(d.url); return; }
+    t.d = d;
+    try {                                                 // a light picture for the page: a hundred full drawings would be too much for a phone
+      const w = Math.min(520, Math.round(innerWidth / nCols() * Math.min(2, devicePixelRatio || 1)));
+      const c = await paint(d, w, Math.round(w * d.H / d.W));
+      if (g !== tileGen) return;
+      const k = document.createElement("canvas"); k.height = 230; k.width = Math.round(230 * d.W / d.H); k.getContext("2d").drawImage(c, 0, 0, k.width, k.height);
+      d.small = k.toDataURL("image/jpeg", 0.7);
+      const im = document.createElement("img"); im.alt = d.title; im.src = c.toDataURL("image/jpeg", 0.85);
+      el.appendChild(im);
+    } catch (e) { vsLog("tile: " + e.message); el.innerHTML = '<img alt="" src="' + d.url + '">'; }
+    el.style.aspectRatio = d.W + " / " + d.H;
+    el.classList.remove("wait");
+    const o = document.createElement("button"), s = document.createElement("button");
+    o.className = "open"; o.setAttribute("aria-label", "Open " + d.label); o.onclick = () => openTile(t);
+    s.className = "star"; s.textContent = "★"; s.setAttribute("aria-label", "Keep"); s.onclick = () => starTile(t);
+    el.append(o, s);
+    const old = tiles[tiles.length - 40];                  // far above: the drawing itself goes, its recipe stays
+    if (old && old.d && old.d.url) { URL.revokeObjectURL(old.d.url); old.d.url = null; }
+    pageLabel();
+    done();
+  }, () => {                                              // that one didn't work: take the empty tile away and go on
+    if (g === tileGen) { el.remove(); tiles.splice(tiles.indexOf(t), 1); }
+    done();
+  }];
+  askNew(id);
+}
+function pageLabel() {
+  const ready = tiles.filter((t) => t.d), top = $("browse").scrollTop + $("browse").clientHeight * 0.6;
+  let seen = 0;
+  for (const t of ready) if (t.el.offsetTop < top) seen++;
+  const page = Math.max(1, Math.ceil(seen / PAGE));
+  $("pageNo").textContent = ready.length ? `Page ${page}` + ($("browse").scrollTop > 300 ? "  ·  ↑ Top" : "") : "Drawing…";
+}
+function starTile(t) {
+  const i = ratings.findLastIndex ? ratings.findLastIndex((r) => r.rating === "positive" && r.seed === t.d.seed && r.style === t.d.style) : -1;
+  if (t.el.classList.contains("kept")) {
+    if (i >= 0) ratings.splice(i, 1);
+    store.set("vs_ratings", ratings);
+    walls = walls.filter((w) => !(w.seed === t.d.seed && w.style === t.d.style)); store.set("vs_walls", walls);
+    t.el.classList.remove("kept"); toast("Removed");
+  } else {
+    record("positive", t.d);
+    t.el.classList.add("kept"); toast(wall() ? "Added to My wallpapers" : "Kept");
+    if (navigator.vibrate) navigator.vibrate(12);
+  }
+  updateStatus();
+}
+async function openTile(t) {
+  let d = t.d;
+  toast("Opening…");
+  if (d.url) d = Object.assign({}, d, { url: URL.createObjectURL(await (await fetch(d.url)).blob()) });
+  else try { d = await remake(d); } catch (e) { vsLog("open: " + e.message); return toast("Couldn't open that one"); }
+  setBrowse(false, true);
+  adopt(d);
+  refill();
+}
+function setBrowse(on, keep) {
+  browsing = on;
+  if (!keep) store.set("vs_browse", on);
+  document.body.classList.toggle("browse", on);
+  document.body.classList.remove("clean");
+  $("bBrowse").innerHTML = on ? ICON_ONE : ICON_GRID;
+  $("bBrowse").setAttribute("aria-label", on ? "One design at a time" : "Browse many designs");
+  if (on) { layCols(); moreTiles(); pageLabel(); } else { refill(); if (!current) show(); }
+}
+$("bBrowse").onclick = () => setBrowse(!browsing);
+$("bBrowse").innerHTML = browsing ? ICON_ONE : ICON_GRID;
+$("pageNo").onclick = () => $("browse").scrollTo({ top: 0, behavior: "smooth" });
+$("browse").addEventListener("scroll", () => { pageLabel(); moreTiles(); }, { passive: true });
+addEventListener("resize", () => { if (browsing) layCols(); });
+
 // ---------------------------------------------------------------- wallpapers
 let walls = store.get("vs_walls", []), saveD = null, saveBlob = null, saveGen = 0, saveOwn = false;
 function redraw() { const deck = $("deck"); deck.innerHTML = ""; const el = cardEl(current); deck.appendChild(el); drag(el); updateStatus(); }
@@ -836,7 +976,8 @@ async function keepWall(d) {
   if (walls.some((w) => sameWall(w, d))) return;
   const item = {};
   for (const k of ["category", "style", "label", "seed", "color_seed", "mood", "params", "iso_turn", "iso_tilt", "W", "H", "title", "is3d", "colors", "fx"]) item[k] = d[k];
-  try { const h = 230, w = Math.round(h * d.W / d.H); item.thumb = (await paint(d, w, h)).toDataURL("image/jpeg", 0.7); } catch (e) { vsLog("thumbnail: " + e.message); }
+  if (d.small) item.thumb = d.small;
+  else try { const h = 230, w = Math.round(h * d.W / d.H); item.thumb = (await paint(d, w, h)).toDataURL("image/jpeg", 0.7); } catch (e) { vsLog("thumbnail: " + e.message); }
   walls.unshift(item); walls = walls.slice(0, 80);
   store.set("vs_walls", walls);
 }
@@ -942,7 +1083,7 @@ $("exportBtn").onclick = exportPicks;
 $("copyBtn").onclick = async () => { try { await navigator.clipboard.writeText(picksJSON()); toast("Copied"); } catch (e) { toast("Couldn't copy"); } };
 $("clearBtn").onclick = () => { if (confirm("Clear all ratings on this phone? Export them first.")) { ratings = []; store.set("vs_ratings", ratings); updateStatus(); toast("Cleared"); } };
 document.addEventListener("keydown", (e) => {
-  if (e.target.tagName !== "BODY" || editing) return;
+  if (e.target.tagName !== "BODY" || editing || browsing) return;
   if (e.key === "ArrowRight") rate("positive"); else if (e.key === "ArrowLeft") rate("negative");
   else if (e.key === "ArrowUp") rate("neutral"); else if (e.key === "Backspace") undo();
 });

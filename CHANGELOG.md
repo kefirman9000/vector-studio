@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.203.0
+
+- **Phone page: browse many designs at once.** Designs fill two columns and keep loading as you scroll. Tap one to open it full size, or tap its star to keep it. The button next to the style list switches back to one at a time.
+
 ## 1.202.0
 
 - **Fourteen looks for logo symbols:** 70s sunset, rainbow outline, vintage stamp, engraving, retro 3D block, sticker, neon, two-ink print, pop art, 8-bit pixels, Y2K chrome, modern app icon, offset line and sun ray badge.
