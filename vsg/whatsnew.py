@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.193.0": [("Retro 3D & dither", k) for k in ("type_dots", "line_letters", "eye_garden")] + [("Character styles", k) for k in ("arc_hair", "long_limbs")],
     "1.192.0": [("Retro 3D & dither", k) for k in (
         "retro_tracks", "arrow_ribbons", "glitch_pixels", "fade_shards", "edge_layers", "outline_tiles", "leaded_glass", "chevron_quilt",
         "number_floor", "letter_slices", "line_panel", "pop_tiles", "bold_play", "block_relief")],

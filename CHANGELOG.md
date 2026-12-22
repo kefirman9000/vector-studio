@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.193.0
+
+- **Three new styles in Retro 3D & dither:** big type and dots poster, fine line lettering, garden of eyes.
+- **Two new Character styles:** portraits with giant banded hair, long-limbed bendy figures.
+
 ## 1.192.1
 
 - **Ribbon coil and racing stripe ribbon** are now real 3D bands: every turn passes in front of or behind the next instead of cutting through it.

@@ -695,3 +695,6 @@ GENERATORS.update(_p5.GENERATORS)
 from . import profiles as _pr     # flat fashion profiles
 STYLES.update(_pr.STYLES)
 GENERATORS.update(_pr.GENERATORS)
+from . import people6 as _p6     # giant banded hair, long-limbed figures
+STYLES.update(_p6.STYLES)
+GENERATORS.update(_p6.GENERATORS)
