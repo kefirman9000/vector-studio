@@ -74,7 +74,7 @@ def shadow_forms(rng, W, H, pal=None):
                 vis = (nx * dx + ny * dy) / D
                 if vis <= 0.01:
                     continue
-                lit = max(0.12, min(1, 0.18 + 0.95 * max(0, -ny) * 0.75 + 0.45 * max(0, -nx * 0.7)))
+                lit = max(0.3, min(1, 0.34 + 0.95 * max(0, -ny) * 0.75 + 0.45 * max(0, -nx * 0.7)))
                 for s in range(steps):                                    # bright by the letter, gone into the dark at the back
                     f0, f1 = depth * s / steps, depth * (s + 1.25) / steps
                     tone = round(lit * (1 - s / steps) ** 1.25 * 48)
@@ -83,7 +83,7 @@ def shadow_forms(rng, W, H, pal=None):
             _put(doc, "Letters", _clip(_union(_polys(Q)), page, AND), mix(dark, k0, tone / 48))
         g = rng.choice(["left", "low", "right"])                              # the face itself: nearly black, a glow creeping in from one side
         A, B = {"left": ((a, 0), (c, 0)), "right": ((c, 0), (a, 0)), "low": ((0, d), (0, b))}[g]
-        face = [mix(dark, k0, 0.62 * max(0, 1 - q / 13) ** 1.7) for q in range(24)]
+        face = [mix(dark, k0, 0.8 * max(0, 1 - q / 14) ** 1.6) for q in range(24)]
         _grad(doc, "Letters", _clip(P, page, AND), A, B, face)
     seal(doc, W, H)
     tx = " ".join(words).title() if W >= H * 0.8 else "Midnight Type"

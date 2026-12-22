@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.197.0
+
+- **Six new styles in Retro 3D & dither:** geometric mask faces, flowing pool stripes, winding bands with grain, playful paper cutouts, overlapping ink petals, folded neon cloth.
+- Letters in the dark: long words are brighter and easier to read.
+
 ## 1.196.1
 
 - Glowing aura marks: smooth round edges again.

@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.197.0": [("Retro 3D & dither", k) for k in ("mask_faces", "pool_stripes", "grain_twist", "cutout_forms", "petal_inks", "neon_folds")],
     "1.196.0": [("Retro 3D & dither", k) for k in (
         "paper_canyon", "pixel_medallion", "whirl_panels", "zoom_frames", "glossy_blobs", "vapor_crystal", "stripe_burst",
         "sunray_collage", "facet_tiles", "arc_lattice", "woven_rings", "rainbow_fans",
