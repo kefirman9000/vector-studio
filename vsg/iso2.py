@@ -13,8 +13,8 @@ LIGHTS = {
     "day": ("#8EC9F0", "#D9F0FB", "#FFFFFF", 0.0, "#FFE27A", -2.4, "sun"),
     "golden": ("#F6B26B", "#FDE3B5", "#FF9F43", 0.16, "#FFD166", -2.8, "sun"),
     "sunset": ("#6A4C93", "#FF8E72", "#FF6B6B", 0.22, "#FFB26B", -3.0, "sun"),
-    "dusk": ("#2B2D5B", "#8E6CB5", "#5B4B9A", 0.3, "#F8D8A8", -0.6, "moon"),
-    "night": ("#0B1230", "#1E2B5C", "#13204A", 0.42, "#F4F1DE", -0.8, "moon"),
+    "dusk": ("#2B2D5B", "#8E6CB5", "#6A5AC0", 0.2, "#F8D8A8", -0.6, "moon"),
+    "night": ("#121C4E", "#34489A", "#24398A", 0.25, "#F4F1DE", -0.8, "moon"),
     "dawn": ("#A7C5EB", "#FFD6C2", "#FFB4A2", 0.12, "#FFE0B2", -0.3, "sun"),
 }
 LIGHT_NAMES = {"day": "Sunny Day", "golden": "Golden Hour", "sunset": "Sunset", "dusk": "Dusk", "night": "Night", "dawn": "Dawn"}
@@ -61,7 +61,7 @@ def _tint(doc, light, skip=("Sky",)):
             if sh.fill:
                 sh.fill = mix(sh.fill, tint, amt) if luminance(sh.fill) < 0.9 or amt < 0.3 else mix(sh.fill, tint, amt * 0.8)
                 if light in ("night", "dusk"):
-                    sh.fill = shade(sh.fill, -amt * 0.5)
+                    sh.fill = shade(sh.fill, -amt * 0.4)
             if sh.stroke:
                 sh.stroke = mix(sh.stroke, tint, amt * 0.7)
 
@@ -98,11 +98,48 @@ def _stadium_pts(cu, cv, L, R, n=24):
     return pts
 
 
-def _people(sc, rng, spots, z=0.0, cols=None):
+def _people(sc, rng, spots, z=0.0, cols=None, size=1.0):
+    """Small figures: legs, a coloured top and a round head."""
     cols = cols or ["#EF5350", "#42A5F5", "#FFCA28", "#66BB6A", "#AB47BC", "#FF7043", "#26C6DA"]
     for (u, v) in spots:
-        it = sc.box(u - 0.05, v - 0.05, z, 0.1, 0.1, 0.2, rng.choice(cols), "People")
-        sc.box(u - 0.035, v - 0.035, z + 0.2, 0.07, 0.07, 0.07, rng.choice(["#F1C27D", "#C68642", "#8D5524", "#FFDBAC"]), "People", it=it)
+        e = size * rng.uniform(0.92, 1.08)
+        w = 0.075 * e
+        it = sc.box(u - w * 0.8, v - w * 0.7, z, 1.6 * w, 1.4 * w, 0.17 * e, rng.choice(["#37474F", "#3E5BA9", "#6D4C41", "#F5F0E1"]), "People")
+        sc.box(u - w, v - w * 0.85, z + 0.17 * e, 2 * w, 1.7 * w, 0.2 * e, rng.choice(cols), "People", it=it)
+        x, y = P(u, v, z + 0.45 * e)
+        skin = rng.choice(["#F1C27D", "#C68642", "#8D5524", "#FFDBAC"])
+        it.grow(u - w, v - w, z, u + w, v + w, z + 0.55 * e)
+        it.add("People", Shape(circle(x, y, 0.082 * e), fill=skin))
+        it.add("People", Shape(ellipse(x, y - 0.035 * e, 0.088 * e, 0.058 * e), fill=rng.choice(["#2B1B14", "#5A3A22", "#C98B3C", "#1F1F28", "#8C4A2F"])))
+
+
+def _greens(sc, rng, nu, nv, free, n=40, kinds=("round", "round", "pine", "bush"), tall=(1.0, 1.7)):
+    """Trees, bushes and flowers on the free parts of the ground. free(u, v) -> is there room?"""
+    put = []
+    for _ in range(n * 12):
+        if len(put) >= n:
+            break
+        u, v = rng.uniform(0.25, nu - 0.25), rng.uniform(0.25, nv - 0.25)
+        if not free(u, v) or any(abs(u - a) + abs(v - b) < 0.75 for a, b in put):
+            continue
+        put.append((u, v))
+        kind = rng.choice(kinds)
+        front = (u + v) / (nu + nv)                                           # low plants in front, so that nothing is hidden
+        if kind != "bush" and front > 0.78:
+            kind = "bush"
+        if kind == "bush":
+            sc.tree(u, v, 0, rng.uniform(0.35, 0.55), rng.choice(GRASS + ["#2E7D32", "#4E9F4B"]), "bush")
+        else:
+            sc.tree(u, v, 0, rng.uniform(*tall), rng.choice(GRASS + ["#2E7D32", "#3E8E41"]), kind)
+
+
+def _flowers(sc, ground, rng, nu, nv, free, n=60):
+    for _ in range(n):
+        u, v = rng.uniform(0.2, nu - 0.2), rng.uniform(0.2, nv - 0.2)
+        if free(u, v):
+            x, y = P(u, v, 0.01)
+            c = rng.choice(["#FFFFFF", "#FFE066", "#FF8FB1", "#FFB347"])
+            ground.add("Ground", Shape(ellipse(x, y, 0.045, 0.03), fill=c))
 
 
 def _light_tower(sc, u, v, h, night):
@@ -181,10 +218,35 @@ def track(rng, W, H, pal, style="track"):
     night = light in ("night", "dusk")
     for (u, v) in ((0.8, 0.8), (nu - 0.8, 0.8), (0.8, nv - 0.8), (nu - 0.8, nv - 0.8)):
         _light_tower(sc, u, v, 3.2, night)
-    _people(sc, rng, [(cu + rng.uniform(-3, 3), cv + R + lw * (k + 0.5)) for k in range(rng.randint(2, 5))])
-    for (u, v) in [(0.5, nv - 2.0), (nu - 0.5, nv - 2.5), (0.5, 3.0), (nu - 0.5, 4.0)]:
-        sc.tree(u, v, 0, rng.uniform(0.9, 1.3), rng.choice(GRASS + ["#2E7D32"]), rng.choice(["round", "pine"]))
-    sc.render(doc, box, fill=0.92)
+    _people(sc, rng, [(cu + rng.uniform(-3, 3), cv + R + lw * (k + 0.5)) for k in range(rng.randint(3, 6))], size=1.5)
+    _people(sc, rng, [(cu + rng.uniform(-3.5, 3.5), cv + rng.uniform(-1.6, 1.6)) for _ in range(rng.randint(5, 9))], size=1.5)
+    if infield == "plain":                                                    # field events on the grass
+        mat = sc.box(cu + 1.2, cv - 1.4, 0, 1.5, 1.0, 0.28, rng.choice(["#1E88E5", "#8E24AA", "#E53935"]), "Field")
+        _flat_stroke(mat, [(cu + 1.15, cv - 1.5, 0), (cu + 1.15, cv - 1.5, 0.75), (cu + 1.15, cv - 0.3, 0.75), (cu + 1.15, cv - 0.3, 0)], "#FFFFFF", 0.05, "Field")
+        sc.quad(ground, [(cu - 4.2, cv + 0.6, 0.005), (cu - 0.4, cv + 0.6, 0.005), (cu - 0.4, cv + 1.1, 0.005), (cu - 4.2, cv + 1.1, 0.005)], tcol, "Track")
+        sc.quad(ground, [(cu - 0.4, cv + 0.45, 0.005), (cu + 1.5, cv + 0.45, 0.005), (cu + 1.5, cv + 1.25, 0.005), (cu - 0.4, cv + 1.25, 0.005)], "#F0D9A0", "Track")
+        sc.quad(ground, [(cu - 3.6 + 0.9 * math.cos(math.tau * q / 40), cv - 0.9 + 0.9 * math.sin(math.tau * q / 40), 0.005) for q in range(40)], shade(grass, 0.14), "Track")
+        _flat_stroke(ground, [(cu - 3.6 + 0.45 * math.cos(math.tau * q / 40), cv - 0.9 + 0.45 * math.sin(math.tau * q / 40), 0.006) for q in range(41)], "#FFFFFF", 0.04, "Track")
+    for q in range(3):                                                        # hurdles on the near straight
+        hu = cu - 2.2 + q * 1.6
+        for z in range(0, lanes, 2):
+            v0 = cv + R + z * lw + 0.02
+            hd = sc.item(hu, v0, 0, hu + 0.03, v0 + lw, 0.26)
+            _flat_stroke(hd, [(hu, v0, 0), (hu, v0, 0.24), (hu, v0 + lw * 0.8, 0.24), (hu, v0 + lw * 0.8, 0)], "#ECEFF1", 0.035, "Field")
+            _flat_stroke(hd, [(hu, v0, 0.24), (hu, v0 + lw * 0.8, 0.24)], "#E53935", 0.05, "Field")
+    for q in range(9):                                                        # flags over the stand
+        u = 2.3 + q * (nu - 4.6) / 8
+        z0 = 0.33 + rows * 0.22
+        fl = sc.item(u, 0.05, z0, u + 0.4, 0.1, z0 + 0.9)
+        _flat_stroke(fl, [(u, 0.08, z0), (u, 0.08, z0 + 0.85)], "#CFD8DC", 0.03, "Stand")
+        fl.add("Stand", Shape(polygon([P(u, 0.08, z0 + 0.85), P(u + 0.42, 0.08, z0 + 0.72), P(u, 0.08, z0 + 0.58)]), fill=["#E53935", "#FDD835", "#1E88E5", "#43A047"][q % 4]))
+    out = R + lanes * lw + 0.45
+
+    def free(u, v):
+        du = max(abs(u - cu) - L / 2, 0)
+        return math.hypot(du, v - cv) > out and not (1.6 < u < nu - 1.6 and v < 2.6) and min(abs(u - 0.8) + abs(v - a) for a in (0.8, nv - 0.8)) > 0.5
+    _greens(sc, rng, nu, nv, free, rng.randint(26, 36), tall=(0.8, 1.4))
+    sc.render(doc, box, fill=rng.choice([0.98, 1.22, 1.3]))
     _tint(doc, light)
     ln = LIGHT_NAMES[light]
     sub = "Isometric Running Track Stadium"
@@ -335,7 +397,7 @@ def court(rng, W, H, pal, style="iso_court"):
     for (u, v) in [(nu + 0.4, 1.0), (nu + 0.4, nv - 1.5), (1.5, nv + 0.4), (nu - 2.5, nv + 0.4)]:
         if rng.random() < 0.6:
             sc.tree(min(u, nu - 0.3), min(v, nv - 0.3), 0, rng.uniform(0.8, 1.2), rng.choice(GRASS + ["#2E7D32"]), rng.choice(["round", "pine", "bush"]))
-    sc.render(doc, box, fill=0.92)
+    sc.render(doc, box, fill=rng.choice([1.0, 1.0, 1.16]))
     _tint(doc, light)
     ln = LIGHT_NAMES[light]
     return doc, _iinfo(style, f"Isometric {what} at {ln}", [what.lower(), "stands", "floodlights", "players", "field markings"],
@@ -450,7 +512,7 @@ def construction(rng, W, H, pal, style="iso_construction"):
         for j in range(2):
             sc.box(9.2 + i * 0.45, 3.2 + j * 0.3, 0, 0.42, 0.28, 0.3 - 0.1 * j, "#C0603E", "Bricks")
     _people(sc, rng, [(rng.uniform(5.5, 9), rng.uniform(2.5, 6)) for _ in range(rng.randint(3, 5))], cols=["#FF6D00", "#FFD600"])
-    sc.render(doc, box, fill=0.92)
+    sc.render(doc, box, fill=rng.choice([1.0, 1.0, 1.16]))
     _tint(doc, light)
     ln = LIGHT_NAMES[light]
     return doc, _iinfo(style, f"Isometric Construction Site at {ln}", ["construction site", "tower crane", "excavator", "dump truck",
@@ -570,7 +632,7 @@ def beach(rng, W, H, pal, style="iso_beach"):
         ball.add("Ball", Shape(polygon([(x, y)] + [(x + 0.17 * math.cos(a0 + (a1 - a0) * i / 6), y + 0.17 * math.sin(a0 + (a1 - a0) * i / 6)) for i in range(7)]), fill=c))
     _people(sc, rng, [(rng.uniform(2, 10), rng.uniform(5.8, 7.5)) for _ in range(rng.randint(2, 4))], z=-0.1)
     _people(sc, rng, [(rng.uniform(3, 9), rng.uniform(2.5, 4.8)) for _ in range(rng.randint(1, 3))])
-    sc.render(doc, box, fill=0.92)
+    sc.render(doc, box, fill=rng.choice([1.0, 1.0, 1.16]))
     _tint(doc, light)
     ln = LIGHT_NAMES[light]
     return doc, _iinfo(style, f"Isometric Tropical Beach at {ln}", ["beach", "palm trees", "beach umbrellas", "sea", "sailboat",
@@ -671,7 +733,7 @@ def balloons(rng, W, H, pal, style="iso_balloons"):
         z = rng.uniform(2.2, 4.6)
         size = rng.uniform(0.9, 1.4) * (1.1 if z > 4 else 1.0)
         _balloon(sc, u, v, z, size, rng.choice(cols_sets), light, rng)
-    sc.render(doc, box, fill=0.95)
+    sc.render(doc, box, fill=rng.choice([1.0, 1.0, 1.16]))
     _tint(doc, light)
     ln = LIGHT_NAMES[light]
     return doc, _iinfo(style, f"Isometric Hot Air Balloons at {ln}", ["hot air balloons", "countryside", "fields", "river", "village"],
@@ -824,7 +886,7 @@ def reef(rng, W, H, pal, style="iso_reef"):
     edge = sc.item(nu, nv, -1, nu + 0.01, nv + 0.01, dz)
     for a, b in ((P(nu, nv, 0), P(nu, nv, dz)), (P(0, nv, 0), P(0, nv, dz)), (P(nu, 0, 0), P(nu, 0, dz))):
         edge.add("Surface", Shape(Path().M(*a).L(*b), stroke=mix("#FFFFFF", sea, 0.4), width=0.04))
-    sc.render(doc, box, fill=0.9)
+    sc.render(doc, box, fill=0.98)
     _tint(doc, light)
     ln = LIGHT_NAMES[light]
     return doc, _iinfo(style, "Isometric Coral Reef Cutaway with Tropical Fish", ["coral reef", "tropical fish", "seaweed", "underwater",

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.205.0
+
+- **193 new styles and three new categories:** Valentine's Day, Holiday scenes and Metal band logos.
+- **Metal band logos** draw any word or name you type.
+- **Big isometric scenes:** robots, aliens, a frog, clown, cat, dinosaur, shark and more opened up by tiny crews; giant snacks, a toy factory, a rocket, a record player and a tiny city.
+- **Clowns and melting clowns** in pop, CMYK, dithered, wax, neon and toon versions.
+- **Tube letters and patterns, arch halls, bent letters, glass blobs, TV walls** and other new Retro 3D & dither styles.
+- **Holiday scenes:** the city, hills, still life and animals for ten holidays and seasons.
+- Fuller isometric scenes with people, plants and color; larger art in the family, casino, spring and people scenes.
+- Smoother curves throughout.
+
 ## 1.204.1 (December 22, 2026)
 
 - Smoother curves everywhere: wavy bands, marbling, ribbons, hearts, circles and hills that were drawn with too few points now get real curves, on the PC and on the phone. True corners, pixels and straight edges stay as they are.

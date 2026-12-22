@@ -158,14 +158,39 @@ def splitflap(rng, W, H, pal):
         top = (nrows - len(words)) // 2
         for k, w in enumerate(words):
             rows[top + k] = w.center(cols)
-    elif mode == "year":
-        rows[nrows // 2] = str(TD.future_year(rng)).center(cols)
+    colour = {}                                                               # flaps that show a colour in place of a letter
+    if mode == "year":
+        year = str(TD.future_year(rng))
+        dots = {"0": "75557", "1": "26227", "2": "71747", "3": "71717", "4": "55711", "5": "74717", "6": "74757", "7": "71111", "8": "75757", "9": "75717"}
+        if cols >= 15 and nrows >= 5:                                         # large numbers made of flaps
+            c0, r0 = (cols - 15) // 2, (nrows - 5) // 2
+            for q, d in enumerate(year):
+                for r in range(5):
+                    for c in range(3):
+                        if int(dots[d][r]) >> (2 - c) & 1:
+                            colour[r0 + r, c0 + q * 4 + c] = acc if q >= 2 else ink
+        elif cols >= 9 and nrows >= 12:                                       # on tall pages two and two
+            c0, r0 = (cols - 7) // 2, (nrows - 11) // 2
+            for q, d in enumerate(year):
+                for r in range(5):
+                    for c in range(3):
+                        if int(dots[d][r]) >> (2 - c) & 1:
+                            colour[r0 + r + 6 * (q // 2), c0 + (q % 2) * 4 + c] = acc if q >= 2 else ink
+        else:
+            rows[nrows // 2] = year.center(cols)
+    elif mode == "blank" and rng.random() < 0.7:                              # a board that plays with its colours
+        wheel = [acc, ink, mix(acc, tile, 0.45), mix(ink, tile, 0.6), tile]
+        t = rng.choice(["slant", "waves", "sun"])
+        for r in range(nrows):
+            for c in range(cols):
+                v = {"slant": (c + r) // 2, "waves": round(r + 1.4 * math.sin(c * 0.75)), "sun": round(math.hypot((c - cols / 2 + 0.5) * 0.69, (r - nrows / 2 + 0.5)) * 0.9)}[t]
+                colour[r, c] = wheel[v % len(wheel)]
     batch = _Batch()
     for r in range(nrows):
         for c in range(cols):
             x = W * 0.05 + c * tw
             y = y0 + r * th * 1.12
-            batch.add(tile, rounded_rect(x + tw * 0.05, y, tw * 0.9, th, tw * 0.08))
+            batch.add(colour.get((r, c), tile), rounded_rect(x + tw * 0.05, y, tw * 0.9, th, tw * 0.08))
     batch.flush(doc, "Tiles")
     for r in range(nrows):                                      # the split across each row of flaps
         y = y0 + r * th * 1.12
@@ -178,7 +203,7 @@ def splitflap(rng, W, H, pal):
             x = W * 0.05 + c * tw
             y = y0 + r * th * 1.12
             col = acc if (mode == "departures" and (r == 0 or ch.isdigit() or ch == ":")) or (mode == "year") else ink
-            _txt(doc, "Letters", ch, x + tw / 2, y + th / 2, th * 0.55, col, maxw=tw * 0.8)
+            _txt(doc, "Letters", ch, x + tw / 2, y + th / 2, th * 0.5, col)
     subj = {"departures": rng.choice(["Split Flap Departure Board with Cities and Times, Retro Airport and Train Station Display",
                                       "Mechanical Flip Board Showing Departures, Vintage Travel Timetable Background"]),
             "message": rng.choice([f"Split Flap Display Spelling {' '.join(' '.join(rows).split()).title()}",

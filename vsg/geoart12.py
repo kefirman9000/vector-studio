@@ -450,14 +450,23 @@ def pattern_beasts(rng, W, H, pal=None):
                      ["animals"] + [q.lower() for q in names[:5]] + ["wildlife", "folk art", "pattern", "geometric", "kids", "tiles", "nature"], cols, bg)
 
 
+def _heart_at(k, x, y, s):
+    pts = []
+    for i in range(110):
+        t = 2 * math.pi * i / 110
+        pts.append((x + s * 0.0305 * 16 * math.sin(t) ** 3, y - s * 0.0305 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) - 0.03 * s))
+    return k.poly(pts)
+
+
 # ---------------------------------------------------------------- hills
 LAND = [("#141018", ["#FFE3C2", "#FF9E8A"], "#FF4F6E", ["#7A1EC8", "#1E9CFF", "#12B8A6", "#FFB43A", "#C864FF", "#FF2E8A"]), ("#17122B", ["#BFE8E4", "#FFF3E0"], "#FF5A3C", ["#0E8C8C", "#2A4CC8", "#FFC23A", "#7A1E3C", "#6AC8B0", "#E8743C"]),
         ("#0A0618", ["#2A1C5C", "#A83C9C"], "#FFD84A", ["#5C4CFF", "#14C8C0", "#FF5CA8", "#A81E8C", "#FF7A3C", "#3C8CFF"]), ("#1E1A18", ["#F7E9D7", "#F0C8A0"], "#C8452E", ["#2F5D62", "#E8A33C", "#8FB39A", "#5A2A3A", "#E88F6B", "#4E7F5A"]),
         ("#0E1A20", ["#FFF2B8", "#FFC27A"], "#E0405E", ["#127A6A", "#4AB8E8", "#3C2A7A", "#F08A3C", "#8AC84A", "#F2B51E"])]
 
 
-def pattern_hills(rng, W, H, pal=None):
-    ink, sky, sun, cols = rng.choice(LAND)
+def pattern_hills(rng, W, H, pal=None, love=None, hol=None):
+    """love: a list like LAND in Valentine colours; hearts then take the place of the round trees and balloons fly."""
+    ink, sky, sun, cols = rng.choice(hol.land if hol else love or LAND)
     cols = cols[:]
     rng.shuffle(cols)
     night = luminance(sky[0]) < 0.15
@@ -474,31 +483,42 @@ def pattern_hills(rng, W, H, pal=None):
     k.put(k.poly(_rect(0, 0, X, Y)), sky)
     # the sun with its rings or rays
     sx, sy, sr = X * rng.choice([0.3, 0.5, 0.68]), hz - rng.uniform(0.1, 0.16), rng.uniform(0.13, 0.17)
-    if rng.random() < 0.5:
+    if love:
+        sy, sr = max(0.24, hz - 0.29), 0.125
+    if rng.random() < 0.5 or (hol and night):
         for q in range(5, 0, -1):
-            k.put(k.ell(sx, sy, sr + q * 0.05), mix(sky[1], sun, 0.62 - q * 0.1))
+            k.put(_heart_at(k, sx, sy + sr * 0.08, (sr + q * 0.04) * 2.35) if love else k.ell(sx, sy, sr + q * 0.05), mix(sky[1], sun, 0.62 - q * 0.1))
     else:
         n = 24
         for q in range(n):
             t0, t1 = 2 * math.pi * (q - 0.3) / n, 2 * math.pi * (q + 0.3) / n
             r = sr + (0.2 if q % 2 else 0.13)
             k.put(k.poly([(sx + (sr + 0.025) * math.cos(t0), sy + (sr + 0.025) * math.sin(t0)), (sx + r * math.cos(t0), sy + r * math.sin(t0)), (sx + r * math.cos(t1), sy + r * math.sin(t1)), (sx + (sr + 0.025) * math.cos(t1), sy + (sr + 0.025) * math.sin(t1))]), mix(sun, sky[1], 0.25 if q % 2 else 0.5))
-    k.put(k.ell(sx, sy, sr), [mix(sun, pale, 0.3), sun])
-    if night:
+    if not hol:
+        k.put(_heart_at(k, sx, sy + sr * 0.08, sr * 2.35) if love else k.ell(sx, sy, sr), [mix(sun, pale, 0.3), sun])
+    if hol:
+        hol.disc(k, sx, sy, sr)
+        hol.air(k, X, hz, (sx, sy, sr))
+    if night and not hol:
         for _ in range(int(40 * X * Y)):
             x, y = rng.uniform(0, X), rng.uniform(0, hz)
             if math.hypot(x - sx, y - sy) > sr + 0.28:
                 k.put(k.ell(x, y, rng.choice([0.0025, 0.004])), pale)
-    for _ in range(max(2, round(X * 1.6 * (1.6 if tall else 1)))):          # clouds of flat pills
+    for _ in range(max(2, round(X * 1.6 * (1.6 if tall else 1))) if not hol else 0):          # clouds of flat pills
         x, y, s = rng.uniform(0, X), rng.uniform(0.06, max(0.1, hz - 0.3)), rng.uniform(0.7, 1.2)
         cc = mix(sky[1], pale, 0.65 if not night else 0.25)
         k.put(_join(k.box(x - 0.13 * s, y, x + 0.13 * s, y + 0.045 * s) + k.box(x - 0.06 * s, y - 0.032 * s, x + 0.17 * s, y + 0.013 * s) + k.box(x - 0.17 * s, y + 0.032 * s, x + 0.05 * s, y + 0.075 * s)), cc)
 
     def tree(x, y, s, c, far):
         kind = rng.choice(["ball", "leaf", "fir", "ball", "cypress"])
+        if love and kind in ("ball", "fir"):
+            kind = "heart"
         c2 = mix(c, ink, 0.28)
         k.put(k.box(x - 0.007 * s, y - 0.12 * s, x + 0.007 * s, y + 0.012 * s, 0.002), ink)
-        if kind == "ball":
+        if kind == "heart":
+            B = _heart_at(k, x, y - 0.15 * s, 0.17 * s)
+            k.put(B, c, rng.choice(["scales", "dots", "lines", None]), s=0.03 * s)
+        elif kind == "ball":
             B = k.ell(x, y - 0.15 * s, 0.062 * s)
             k.put(B, c, rng.choice(["scales", "dots", "lines"]), s=0.034 * s)
         elif kind == "leaf":
@@ -519,7 +539,28 @@ def pattern_hills(rng, W, H, pal=None):
         k.put(k.poly(_rect(x - w, y - h, x + w, y + 0.03 * s)), mix(pale, sun, 0.12))
         k.put(k.poly([(x - w * 1.25, y - h), (x + w * 1.25, y - h), (x, y - h * 2)]), c)
         k.put(_join(k.box(x - w * 0.25, y - h * 0.55, x + w * 0.25, y + 0.03 * s, w * 0.25) + k.poly(_rect(x - w * 0.25, y, x + w * 0.25, y + 0.03 * s))), ink)
+        if hol:
+            hol.roof(k, [(x - w * 1.25, y - h), (x, y - h * 2), (x + w * 1.25, y - h)], False, 0.03 * s)
         k.two(lambda t: k.put(k.poly(_rect(x + t * w * 0.62 - w * 0.17, y - h * 0.7, x + t * w * 0.62 + w * 0.17, y - h * 0.3)), sun))
+    def balloon(x, y, s):                                                    # a heart-shaped hot-air balloon in stripes
+        a, b = rng.sample(cols, 2)
+        B = _heart_at(k, x, y, s)
+        k.put(B, a)
+        for q in (-0.3, 0.0, 0.3):
+            k.put(_clip(B, k.poly(_rect(x + (q - 0.075) * s, y - s, x + (q + 0.075) * s, y + s)), AND), b)
+        for t in (-1, 1):
+            k.put(k.poly([(x + t * s * 0.1, y + s * 0.36), (x + t * s * 0.125, y + s * 0.36), (x + t * s * 0.075, y + s * 0.66), (x + t * s * 0.05, y + s * 0.66)]), ink)
+        k.put(k.box(x - s * 0.095, y + s * 0.64, x + s * 0.095, y + s * 0.78, s * 0.03), sun)
+        k.put(k.poly(_rect(x - s * 0.095, y + s * 0.68, x + s * 0.095, y + s * 0.7)), ink)
+    if love:
+        spots = []
+        for _ in range(60):
+            s = rng.uniform(0.1, 0.17)
+            x, y = rng.uniform(0.12, X - 0.12), rng.uniform(0.13, max(0.15, hz - 0.24))
+            if math.hypot(x - sx, y - sy) > sr * 1.3 + s and all(math.hypot(x - a, y - b) > c + s + 0.07 for a, b, c in spots) and len(spots) < 4:
+                spots.append((x, y, s))
+        for q in spots:
+            balloon(*q)
     # far peaks
     if rng.random() < 0.6:
         x = -0.1
@@ -538,11 +579,15 @@ def pattern_hills(rng, W, H, pal=None):
         hs = [((q + rng.uniform(0.25, 0.75)) * X / n, y, X / n * rng.uniform(0.75, 1.0) + 0.1, rng.uniform(0.12, 0.2) * near) for q in range(-1 if n > 1 else 0, n + 1)]
         rng.shuffle(hs)
         c0 = cols[r % len(cols)]
+        if hol and hol.key in ("christmas", "winter"):
+            c0 = mix(hol.snow, c0, 0.25)
         k.put(k.poly(_rect(0, y - 0.01, X, Y)), c0)
         for q, (hx, hy, hw, hh) in enumerate(hs):
             c = cols[(r + q * 2) % len(cols)]
             hill = k.poly(_ell(hx, hy + 0.02, hw, hh, math.pi, 2 * math.pi, 80) + [(hx + hw, Y + 0.1), (hx - hw, Y + 0.1)])
             pat = PATS[(r * 2 + q + rng.randrange(2)) % 6]
+            if hol and hol.key in ("christmas", "winter"):                   # snowed-in hills keep a breath of their colour
+                c = mix(hol.snow, c, 0.1 + 0.13 * ((r + q) % 3))
             if rng.random() < 0.3:                                           # furrows that follow the hill
                 for z in range(9):
                     f = 1 - z / 9
@@ -554,10 +599,16 @@ def pattern_hills(rng, W, H, pal=None):
                 return hy + 0.02 - hh * math.sqrt(max(0, 1 - ((x - hx) / hw) ** 2))
             spots = sorted(rng.uniform(hx - hw * 0.6, hx + hw * 0.6) for _ in range(rng.choice([1, 2, 3])))
             for x in spots:
-                if rng.random() < 0.16:
+                if hol and near > 0.8 and rng.random() < 0.3:
+                    hol.thing(k, x, top(x) + 0.015, 0.1 * near)
+                elif hol and rng.random() < 0.75:
+                    hol.tree(k, x, top(x) + 0.01, 0.19 * near * rng.uniform(0.85, 1.25), r < 2)
+                elif rng.random() < (0.16 if not hol else 1.0):
                     house(x, top(x) + 0.012, near * 1.1, cols[(r + q * 2 + 2) % len(cols)])
                 else:
                     tree(x, top(x) + 0.008, near * rng.uniform(0.85, 1.25), cols[(r + q * 2 + rng.choice([1, 2, 3])) % len(cols)], r)
+    if hol:
+        hol.air(k, X, Y, front=True)
     seal(doc, W, H)
     title = f"Rolling Hills In Bright Patterns With Trees And A Big {'Moon' if night else 'Sun'}, Colorful Geometric Landscape, Modern Folk Art Nature Background"
     return doc, _out("pattern_hills", "Patterned Hills", title, ["Patterned Hill Landscape", "Folk Art Countryside", "Geometric Hills And Trees"],

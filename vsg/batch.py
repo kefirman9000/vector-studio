@@ -8,7 +8,7 @@ import random
 import re
 import shutil
 
-from . import logos, params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, fantasyfb, labels, zodiac, social, three_d, modern, elements, news, xmas, papercut, japan, flags, people_scenes, pop_figures, abstract_faces, characters, element_sets, spring_hol, casino, family, hobbies, retro3d, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import logos, valentines, holidays, params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, fantasyfb, labels, zodiac, social, three_d, modern, elements, news, xmas, papercut, japan, flags, people_scenes, pop_figures, abstract_faces, characters, element_sets, spring_hol, casino, family, hobbies, retro3d, metal, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render, EXPORT_SS
 from .core import Doc, Shape
 from . import fonts as F
@@ -76,6 +76,9 @@ CATEGORIES = {
     "Hobbies & lifestyle": ("ornament", hobbies),
     "Retro 3D & dither": ("background", retro3d),
     "Logo symbols": ("ornament", logos),
+    "Metal band logos": ("ornament", metal),
+    "Valentine's Day": ("background", valentines),
+    "Holiday scenes": ("background", holidays),
 }
 
 # Every preset is 15-65 MP and inside Adobe's per-category side limits.
@@ -185,6 +188,8 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
             recolor._late()
         if style in recolor.NEVER:
             pass
+        elif mood == "valentine" and (style in recolor.FIXED or style in recolor.AUTO or style in recolor.LOVE_TOO):
+            recolor.remap(doc, info, pal, seed=rp.color_seed or seed, mode=recolor.AUTO.get(style, ""))       # each main colour goes to a pink, red, cream or gold
         elif style in recolor.FIXED and (rp.color_seed or mood not in (None, "", "random") or random.Random(seed ^ 0xC010).random() < 0.4):
             recolor.apply(doc, info, pal, seed=rp.color_seed or seed)       # designs with their own colour scheme still follow the chosen palette
         elif style in recolor.AUTO and (rp.color_seed or mood not in (None, "", "random")):

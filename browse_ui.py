@@ -515,7 +515,7 @@ class BrowseMode:
 
     # ------------------------------------------------------------- open one, edit it, go back
     def _b_vars(self):
-        return (self.s_style, self.s_size, self.s_mood, self.s_holiday, self.s_bg, self.s_detail, self.s_scale, self.s_font, self.s_place, self.s_year,
+        return (self.s_style, self.s_size, self.s_mood, self.s_holiday, self.s_bg, self.s_detail, self.s_scale, self.s_font, self.s_place, self.s_word, self.s_year,
                 self.s_week, self.s_layout, self.s_theme)
 
     def _b_open(self, it, cur):

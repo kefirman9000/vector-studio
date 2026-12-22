@@ -481,11 +481,11 @@ def casino_pattern(rng, W, H, pal=None):
     dark = bg not in ("#FFFFFF", "#F6F2EA")
     doc = Doc(W, H, bg)
     doc.layer("Pattern")
-    cols = rng.choice([6, 8])
+    cols = rng.choice([5, 6, 8])
     rows = max(2, round(cols * H / W))
     rows += rows % 2
     dx, dy = W / cols, H / rows
-    s = min(dx, dy) * 0.3
+    s = min(dx, dy) * 0.47
     kinds = ["heart", "diamond", "club", "spade"]
     items = ["chip", "die", "suit", "coin", "seven", "suit", "chip", "die"]
     chip_cols = ["#D62839", "#1B1B1F", "#2E86DE", "#2E8B57"] if not dark else ["#D62839", GOLD, "#2E86DE", "#F2F2F2"]

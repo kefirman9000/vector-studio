@@ -1346,6 +1346,17 @@ STYLES.update(_hp.STYLES)
 GENERATORS.update(_hp.GENERATORS)
 
 
+def _valentine(k):
+    def gen(rng, W, H, pal=None):
+        from .valentines import PATTERN_GEN
+        return PATTERN_GEN[k](rng, W, H, pal)
+    return gen
+
+
+for _k, _label in (("cherry_bows", "Cherries and ribbon bows"), ("love_mail", "Love letters and kisses"), ("berry_hearts", "Heart strawberries"), ("rose_birds", "Roses and love birds"), ("folk_print", "Block print folk hearts")):
+    STYLES[_k], GENERATORS[_k] = _label, _valentine(_k)
+
+
 from . import xmas as _xmas  # noqa: E402
 STYLES["xmas_pattern"] = "Christmas seamless pattern"
 GENERATORS["xmas_pattern"] = _xmas.pattern

@@ -301,8 +301,12 @@ def apply_faces(lk, rng, default=False):
     return lk
 
 
+_KIT = [None]                                         # the kit of the scene that was drawn last
+
+
 def _new(rng, W, H, pal):
     k = Kit(rng, pal, H)
+    _KIT[0] = k
     doc = Doc(W, H, k.bg)
     for name in ("Background", "Decor", "Props", "People", "Front", "Sparkles"):
         doc.layer(name)
@@ -318,6 +322,7 @@ def _backdrop(doc, k, rng, W, H, cx=None, cy=None, r=None):
                                 blob(rng, cx, cy, r, n=9, wobble=0.18), fill=k.blob))
     if rng.random() < 0.6:
         doc.add("Background", Shape(ellipse(cx + r * 0.75, cy - r * 0.55, r * 0.09, r * 0.09), fill=mix(k.blob, k.bg, 0.4)))
+    k.back = set(id(sh) for sh in doc.layer("Background"))                    # people_stage.py puts a place here instead
     return cx, cy, r
 
 
@@ -1208,3 +1213,22 @@ GENERATORS = {"dashboard": dashboard, "shopping": shopping, "remote_work": remot
               "teamwork": teamwork, "success": success, "support": support, "search": search, "coding": coding, "social": social,
               "learning": learning, "calendar": calendar, "email": email, "finance": finance,
               "meeting": meeting, "travel": travel, "security": security, "cloud": cloud, "review": review, "delivery": delivery, "spot": spot}
+
+
+def _placed(style, fn):
+    """The scene in a place of its own; now and then on plain white, for those who cut the group out."""
+    def make(rng, W, H, pal):
+        from . import params
+        from .people_stage import stage
+        free = (params.get().copy_space or "none") == "none"
+        slim = free and W < H * 1.2                                           # on narrow pages the group is drawn wide and then set in
+        doc, info = fn(rng, W, int(W / 1.4) if slim else H, pal)
+        doc.height = int(H)
+        if free and (slim or rng.random() > 0.12):
+            stage(doc, _KIT[0], rng, style, W, H)
+            info["bg"] = doc.background
+        return doc, info
+    return make
+
+
+GENERATORS = {name: _placed(name, fn) for name, fn in GENERATORS.items()}

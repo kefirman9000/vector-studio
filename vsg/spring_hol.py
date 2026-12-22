@@ -290,12 +290,12 @@ def shamrocks(rng, W, H, pal=None):
     bg, g1, g2, gold = rng.choice([("#F3F9F1", "#2E8B57", "#5DBB63", "#E5B33B"), ("#1B4332", "#52B788", "#95D5B2", "#F2C14E"),
                                    ("#FFFFFF", "#1E7B3F", "#7BC47F", "#D4AF37"), ("#0B6E4F", "#FFFFFF", "#A7E8BD", "#F6C343")])
     doc = Doc(W, H, bg)
-    n = rng.choice([6, 7, 8])
+    n = rng.choice([5, 6, 7])
     cw = W / n
     rows = max(2, round(H / cw))
     rows += rows % 2
     ch = H / rows
-    s = min(cw, ch) * 0.32
+    s = min(cw, ch) * 0.47
     items = []
     for r in range(rows):
         for c in range(n):
@@ -311,16 +311,16 @@ def shamrocks(rng, W, H, pal=None):
             if k in (0, 2, 3, 5):
                 doc.add("Shamrocks", Shape(_rp(_shamrock(X, y, s, ang)), fill=g1 if k % 2 == 0 else g2))
             elif k == 1:                              # a gold coin
-                doc.add("Coins", Shape(circle(X, y, s * 0.38), fill=gold))
-                doc.add("Coins", Shape(circle(X, y, s * 0.29), stroke=_shade(gold, 0.8), width=s * 0.04))
-                doc.add("Coins", Shape(star(X, y, s * 0.17, s * 0.08, 5), fill=_shade(gold, 0.85)))
+                doc.add("Coins", Shape(circle(X, y, s * 0.55), fill=gold))
+                doc.add("Coins", Shape(circle(X, y, s * 0.43), stroke=_shade(gold, 0.8), width=s * 0.04))
+                doc.add("Coins", Shape(star(X, y, s * 0.26, s * 0.12, 5), fill=_shade(gold, 0.85)))
             elif k == 4:                              # a little rainbow
                 for q, col in enumerate(["#E63946", "#F4A261", "#E9C46A", "#2A9D8F", "#457B9D"]):
-                    rr = s * (0.55 - q * 0.08)
-                    pts = [(X + math.cos(t) * rr, y + s * 0.2 + math.sin(t) * rr) for t in [math.pi + math.pi * j / 20 for j in range(21)]]
-                    doc.add("Rainbows", Shape(polygon(pts, closed=False), stroke=col, width=s * 0.08, cap="butt"))
+                    rr = s * (0.82 - q * 0.115)
+                    pts = [(X + math.cos(t) * rr, y + s * 0.4 + math.sin(t) * rr) for t in [math.pi + math.pi * j / 20 for j in range(21)]]
+                    doc.add("Rainbows", Shape(polygon(pts, closed=False), stroke=col, width=s * 0.119, cap="butt"))
             else:
-                doc.add("Sparkles", Shape(_sparkle(X, y, s * 0.25, 0.14), fill=gold))
+                doc.add("Sparkles", Shape(_sparkle(X, y, s * 0.42, 0.16), fill=gold))
     info = _info("shamrocks", "St Patricks Day Shamrocks And Gold Coins", ["shamrocks", "gold coins", "rainbows"],
                  ["st patricks day", "shamrock", "clover", "seamless pattern", "irish", "lucky", "gold coins", "rainbow", "green", "march",
                   "luck", "wrapping paper"], [g1, g2, gold], bg, "design_elements", repeats=(1, 1))

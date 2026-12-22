@@ -823,3 +823,42 @@ GENERATORS.update(_geoart12.GENERATORS)
 from . import geoart13 as _geoart13  # noqa: E402
 STYLES.update(_geoart13.STYLES)
 GENERATORS.update(_geoart13.GENERATORS)
+from . import geoart14 as _geoart14  # noqa: E402
+STYLES.update(_geoart14.STYLES)
+GENERATORS.update(_geoart14.GENERATORS)
+from . import geoart15 as _geoart15  # noqa: E402
+STYLES.update(_geoart15.STYLES)
+GENERATORS.update(_geoart15.GENERATORS)
+from . import geoart16 as _geoart16  # noqa: E402
+STYLES.update(_geoart16.STYLES)
+GENERATORS.update(_geoart16.GENERATORS)
+from . import geoart17 as _geoart17  # noqa: E402
+STYLES.update(_geoart17.STYLES)
+GENERATORS.update(_geoart17.GENERATORS)
+from . import geoart18 as _geoart18  # noqa: E402
+STYLES.update(_geoart18.STYLES)
+GENERATORS.update(_geoart18.GENERATORS)
+from . import geoart19 as _geoart19  # noqa: E402
+STYLES.update(_geoart19.STYLES)
+GENERATORS.update(_geoart19.GENERATORS)
+from . import geoart20 as _geoart20  # noqa: E402
+STYLES.update(_geoart20.STYLES)
+GENERATORS.update(_geoart20.GENERATORS)
+from . import geoart21 as _geoart21  # noqa: E402
+STYLES.update(_geoart21.STYLES)
+GENERATORS.update(_geoart21.GENERATORS)
+from . import geoart22 as _geoart22  # noqa: E402
+STYLES.update(_geoart22.STYLES)
+GENERATORS.update(_geoart22.GENERATORS)
+from . import geoart23 as _geoart23  # noqa: E402
+STYLES.update(_geoart23.STYLES)
+GENERATORS.update(_geoart23.GENERATORS)
+from . import geoart24 as _geoart24  # noqa: E402
+STYLES.update(_geoart24.STYLES)
+GENERATORS.update(_geoart24.GENERATORS)
+from . import geoart25 as _geoart25  # noqa: E402
+STYLES.update(_geoart25.STYLES)
+GENERATORS.update(_geoart25.GENERATORS)
+from . import geoart26 as _geoart26  # noqa: E402
+STYLES.update(_geoart26.STYLES)
+GENERATORS.update(_geoart26.GENERATORS)

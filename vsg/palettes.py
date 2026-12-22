@@ -96,7 +96,23 @@ CURATED = [
     ("luxury", "onyx silver", ["#121212", "#C0C0C0", "#E5E5E5", "#8C8C8C", "#F5F5F5", "#5E5E5E"]),
 ]
 
-MOODS = sorted({m for m, _, _ in CURATED} | {"random"})
+# Valentine colours: only used when asked for by name, so "random" keeps giving the same colours as before
+VALENTINE = [
+    ("valentine", "rose and burgundy", ["#FBE9EA", "#C2183C", "#F28BA0", "#E9B3B8", "#8E1F35", "#4F1319"]),
+    ("valentine", "candy hearts", ["#FFF1F4", "#FF4F7B", "#FF9DB5", "#FFC83D", "#D7263D", "#7A1238"]),
+    ("valentine", "chocolate box", ["#F7E9D7", "#D8434E", "#F2A0A4", "#B5715A", "#8A3B32", "#3B1D16"]),
+    ("valentine", "love letter", ["#FFF6EC", "#D62839", "#F4A6A0", "#E8B04A", "#A4243B", "#5A0F24"]),
+    ("valentine", "pink and red", ["#FFD3DE", "#E5173F", "#FF6F91", "#FFF3EE", "#B80C3A", "#6A0A26"]),
+    ("valentine", "berry night", ["#3A0A20", "#FF4D7E", "#FFB0BF", "#C2185B", "#FFD9C7", "#8A1240"]),
+    ("valentine", "velvet", ["#5C1022", "#F0567A", "#FFB9C0", "#E0A04A", "#FBEBDD", "#A31B3A"]),
+    ("valentine", "retro diner", ["#FFF4E2", "#D7263D", "#FF8FA8", "#9CD3E3", "#F5B83D", "#6A1230"]),
+    ("valentine", "rose garden", ["#FCEBE8", "#C91F45", "#F497A8", "#A9BF96", "#FFD9CF", "#4A1326"]),
+    ("valentine", "sunset love", ["#FFE3CF", "#FF3F72", "#FF8A5C", "#A05BC0", "#FFC2CF", "#4A124A"]),
+    ("valentine", "orange crush", ["#FFF0E4", "#F2453D", "#FF9EB8", "#FF9A3D", "#C2185B", "#5A0E2A"]),
+    ("valentine", "lilac kiss", ["#FFF0F6", "#E0368C", "#F7A1C4", "#B784D6", "#C81D4E", "#5B1247"]),
+]
+
+MOODS = sorted({m for m, _, _ in CURATED} | {"random", "valentine"})
 
 COLOR_NAMES = [
     ("white", "#FFFFFF"), ("cream", "#F8F1E0"), ("beige", "#E3D3B5"), ("ivory", "#FBF7EE"),
@@ -175,7 +191,7 @@ def choose(rng, mood="random", allow_dark=True, season=None):
         p = Palette(season, f"{season} palette {SEASONS[season]['palettes'].index(cs) + 1}", cs)
         p.season = season
         return p
-    pool = [p for p in CURATED if (mood == "random" or p[0] == mood)]
+    pool = [p for p in (VALENTINE if mood == "valentine" else CURATED) if (mood == "random" or p[0] == mood)]
     if not allow_dark:
         pool = [p for p in pool if p[0] not in ("dark", "luxury")] or pool
     if mood == "random" and rng.random() < 0.3:

@@ -41,6 +41,7 @@ class RenderParams:
     people_faces: str = "auto"  # people styles: auto (faceless, but avatars and portraits get faces) | on | off
     pop_look: str = "classic"   # pop graffiti figures: classic | light (faces, headwear, confetti) | full (own look)
     countries: str = ""         # flags: country codes or names, comma separated ("US" or "US, Canada"); "" = any
+    word: str = ""                # metal band logos: the word or name to draw ("" = an abstract emblem)
     spectrum: str = "auto"      # op art, glitch, pipes: auto | spectrum | ice | fire | holo | candy | rainbow | mono
 
     def to_dict(self):

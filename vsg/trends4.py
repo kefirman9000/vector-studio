@@ -7,7 +7,7 @@
 - scallop_frames: retro scalloped frames with geometric pattern fills"""
 import math
 
-from .core import Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon, smooth_closed, smooth_open, star, arc, mix, shade
+from .core import Doc, Shape, Path, rect, rounded_rect, circle, ellipse, polygon, smooth_closed, smooth_open, star, arc, mix, shade, luminance
 from .trends2 import _grid, _info
 
 
@@ -163,45 +163,75 @@ def cny_modern(rng, W, H, pal):
              ("#5C0A12", "#C8102E", "#E2B25B", "#FCE8D0"), ("#0F3D3E", "#E63946", "#F2C14E", "#F6F1E7"), ("#3A0D5E", "#E85D75", "#F6C343", "#FFF0E0"),
              ("#C8102E", "#F28C28", "#FFE7A3", "#FFF8EC")]
     dark, mid, gold, cream = rng.choice(looks)
-    doc = Doc(W, H, cream)
+    ground = rng.choice([dark, mid, cream, dark, gold])
+    light = ground in (cream, gold)
+    doc = Doc(W, H, ground)
     m = min(W, H)
     portrait = H > W
-    # geometric abstract forms: overlapping circles, arches and half discs
-    shapes = rng.randint(9, 13)
-    for k in range(shapes):
-        kind = rng.choice(["circle", "half", "arch", "quarter"])
-        x, y = W * rng.uniform(0.0, 1.0), H * rng.uniform(0.0, 1.0)
-        r = m * rng.uniform(0.15, 0.38)
-        col = rng.choice([dark, mid, gold, shade(mid, 0.2)])
-        if kind == "circle":
-            doc.add("Forms", Shape(circle(x, y, r), fill=col))
-        elif kind == "half":
-            p = Path()
-            p.M(x - r, y)
-            arc(x, y, r, math.pi, math.tau, path=p, move=False)
-            p.Z()
-            doc.add("Forms", Shape(p, fill=col))
-        elif kind == "arch":
-            doc.add("Forms", Shape(arc(x, y, r, math.pi, math.tau), stroke=col, width=r * 0.25, cap="butt"))
-        else:
-            p = Path()
-            p.M(x, y)
-            arc(x, y, r, 0, math.pi / 2, path=p, move=False)
-            p.Z()
-            doc.add("Forms", Shape(p, fill=col))
-    # a clear disc in the middle for the goat and the words
-    cx, cy = W / 2, H * (0.42 if portrait else 0.45)
-    R = m * 0.3
+    cx, cy = W / 2, H * (0.4 if portrait else 0.43)
+    R = m * (0.33 if portrait else 0.29)
+    soft = mix(ground, gold if ground != gold else cream, 0.16 if not light else 0.35)
+    t = rng.choice(["rays", "rings", "lattice"])                              # behind the disc
+    far = math.hypot(W, H)
+    if t == "rays":
+        n = rng.choice([16, 20, 24])
+        for k in range(n):
+            a0, a1 = math.tau * k / n, math.tau * (k + 0.5) / n
+            doc.add("Back", Shape(polygon([(cx, cy), (cx + far * math.cos(a0), cy + far * math.sin(a0)), (cx + far * math.cos(a1), cy + far * math.sin(a1))]), fill=soft))
+    elif t == "rings":
+        k = int(far / (m * 0.09))
+        for q in range(k, 3, -1):
+            doc.add("Back", Shape(circle(cx, cy, m * 0.09 * q), fill=soft if q % 2 else ground))
+    else:                                                                     # a window lattice of squares in squares
+        c = m / 7
+        for a in range(int(W / c) + 2):
+            for b in range(int(H / c) + 2):
+                for e, w in ((0.42, 0.05), (0.2, 0.05)):
+                    x, y = cx + (a - int(W / c / 2) - 1) * c, cy + (b - int(H / c / 2) - 1) * c
+                    doc.add("Back", Shape(polygon([(x, y - c * e), (x + c * e, y), (x, y + c * e), (x - c * e, y)]), stroke=soft, width=c * w, join="miter"))
+    # rows of scallops along the bottom, like waves
+    cols = [c for c in (dark, mid, gold, cream) if c != ground]
+    r = W / (2 * rng.choice([4, 5, 6] if not portrait else [3, 4]))
+    top = H * (0.8 if portrait else 0.76)
+    row = 0
+    y = top
+    while y < H + r:
+        k0 = -1 if row % 2 else 0
+        for k in range(k0, int(W / (2 * r)) + 2):
+            x = (2 * k + (1 if row % 2 == 0 else 2)) * r
+            for q, e in enumerate((1.0, 0.76, 0.52, 0.28)):
+                doc.add("Waves", Shape(circle(x, y + r * 0.35, r * e), fill=[cols[row % len(cols)], cream if cols[row % len(cols)] != cream else gold][q % 2]))
+        y += r * 0.55
+        row += 1
+    # lanterns that hang in from above on both sides
+    spots = [(0.09, 0.3, 1.0), (0.2, 0.14, 0.72), (0.91, 0.3, 1.0), (0.8, 0.14, 0.72)] if not portrait else [(0.12, 0.13, 0.8), (0.88, 0.13, 0.8)]
+    lamp, trim = (mid, gold) if ground != mid else (dark, gold)
+    if ground == gold:
+        trim = cream
+    for fx, fy, z in spots:
+        x, y, s = W * fx, H * fy, m * 0.085 * z
+        doc.add("Lanterns", Shape(polygon([(x, 0), (x, y - s)], closed=False), stroke=trim, width=m * 0.004))
+        doc.add("Lanterns", Shape(ellipse(x, y, s * 1.2, s * 0.9), fill=lamp))
+        for e in (0.78, 0.32):
+            doc.add("Lanterns", Shape(ellipse(x, y, s * 1.2 * e, s * 0.9), stroke=trim, width=m * 0.0035))
+        for q in (-1, 1):
+            doc.add("Lanterns", Shape(rounded_rect(x - s * 0.5, y + q * s * 0.88 - s * 0.1, s, s * 0.2, s * 0.08), fill=trim))
+        for q in range(-2, 3):
+            doc.add("Lanterns", Shape(polygon([(x + q * s * 0.13, y + s * 0.95), (x + q * s * 0.15, y + s * 1.75)], closed=False), stroke=trim, width=s * 0.06))
+    # the goat in a clear disc
+    doc.add("Disc", Shape(circle(cx, cy, R * 1.06), fill=gold if ground != gold else dark))
     doc.add("Disc", Shape(circle(cx, cy, R), fill=cream))
-    doc.add("Disc", Shape(circle(cx, cy, R * 0.94), stroke=gold, width=m * 0.006))
-    goat_head(doc, "Goat", cx, cy - R * 0.02, R * 0.58, dark, m * 0.009)
-    bx, by = W / 2, H * (0.78 if portrait else 0.85)
-    bw, bh = W * (0.7 if portrait else 0.5), m * 0.2
-    doc.add("Words", Shape(rounded_rect(bx - bw / 2, by - bh / 2, bw, bh, m * 0.02), fill=cream))
-    _w, cap = _text(doc, "Words", "HAPPY NEW YEAR 2027", bx, by - bh * 0.15, m * 0.06, bw * 0.9, dark, rng.choice(["abril", "montserrat_bold", "bebas"]))
-    _text(doc, "Words", "YEAR OF THE GOAT", bx, by + bh * 0.25, m * 0.03, bw * 0.8, mid, "montserrat_bold")
+    doc.add("Disc", Shape(circle(cx, cy, R * 0.93), stroke=mid, width=m * 0.005))
+    goat_head(doc, "Goat", cx, cy - R * 0.02, R * 0.6, dark, m * 0.011)
+    bx, by = W / 2, H * (0.76 if portrait else 0.86)
+    bw, bh = W * (0.8 if portrait else 0.46), m * 0.17
+    ban = dark if ground != dark else mid
+    doc.add("Words", Shape(rounded_rect(bx - bw / 2 - m * 0.012, by - bh / 2 - m * 0.012, bw + m * 0.024, bh + m * 0.024, bh * 0.5 + m * 0.012), fill=gold if ground != gold else cream))
+    doc.add("Words", Shape(rounded_rect(bx - bw / 2, by - bh / 2, bw, bh, bh * 0.5), fill=ban))
+    _text(doc, "Words", "HAPPY NEW YEAR 2027", bx, by - bh * 0.13, m * 0.05, bw * 0.82, cream, rng.choice(["abril", "montserrat_bold", "bebas"]))
+    _text(doc, "Words", "YEAR OF THE GOAT", bx, by + bh * 0.25, m * 0.026, bw * 0.7, gold if luminance(gold) - luminance(ban) > 0.2 else cream, "montserrat_bold")
     title = (f"Chinese New Year 2027 {'Vertical' if portrait else 'Horizontal'} Card with a Line Art Zodiac Goat Head in Modern Geometric "
-             "Style with Abstract Shapes, Lunar Festival Greeting Design")
+             "Style with Lanterns And Waves, Lunar Festival Greeting Design")
     return doc, _info("cny_modern", "Chinese New Year 2027 Modern Geometric Card", ["chinese new year", "year of the goat", "geometric"],
                       ["chinese new year", "lunar new year", "2027", "year of the goat", "fire goat", "goat", "ram", "zodiac", "geometric",
                        "modern", "abstract", "line art", "greeting card", "poster", "banner", "red", "gold", "festival"],

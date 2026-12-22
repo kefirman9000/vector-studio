@@ -23,6 +23,9 @@ PICKS = [
     ("🎞", "Video scenes", VIDEO),
     ("🎨", "Retro & abstract", "Retro 3D & dither"),
     ("🔷", "Logos", "Logo symbols"),
+    ("🤘", "Metal logos", "Metal band logos"),
+    ("💘", "Valentine's", "Valentine's Day"),
+    ("🎄", "Holidays", "Holiday scenes"),
     ("🌈", "Backgrounds", "Abstract backgrounds"),
     ("💻", "Tech", "Tech & digital"),
     ("💰", "Finance", "Finance & business"),
@@ -135,6 +138,8 @@ class SimpleMode:
         self.s_mood = tk.StringVar(value=ANY_COLORS)
         self.s_size = tk.StringVar(value="")
         self.s_place = tk.StringVar(value="")
+        self.s_word = tk.StringVar(value="")
+        self._s_word_job = None
         self.s_year = tk.StringVar(value=NEXT_YEAR)
         self.s_week = tk.StringVar(value="auto")
         self.s_layout = tk.StringVar(value="auto")
@@ -563,6 +568,17 @@ class SimpleMode:
             ttk.Entry(pr, textvariable=self.s_place, width=28, state="readonly").pack(side="left")
             ttk.Button(pr, text="🔍 Find a place", command=lambda: self._place_search(self.s_place, self._simple_place_picked)).pack(side="left", padx=4)
             ttk.Button(pr, text="✕", width=3, command=lambda: (self.s_place.set(""), self._simple_next())).pack(side="left")
+        elif cat == "Metal band logos":
+            box = ttk.Frame(row)
+            box.pack(side="left")
+            ttk.Label(box, text="Word or name (optional) - empty = an emblem nobody can read", style="Hint.TLabel").pack(anchor="w")
+            pr = ttk.Frame(box)
+            pr.pack(anchor="w")
+            en = ttk.Entry(pr, textvariable=self.s_word, width=28)
+            en.pack(side="left")
+            en.bind("<KeyRelease>", self._simple_word_typed)
+            ttk.Button(pr, text="✕", width=3, command=lambda: (self.s_word.set(""), self._simple_word_go())).pack(side="left", padx=4)
+            ttk.Label(box, text="Letters and numbers, up to 4 words. For designs you sell, don't use the name of a real band.", style="Hint.TLabel").pack(anchor="w")
         elif cat == "Calendars":
             y = datetime.date.today().year
             opt("Year", self.s_year, [NEXT_YEAR] + [str(v) for v in range(y, y + 4)], 10)
@@ -650,6 +666,8 @@ class SimpleMode:
         if place and cat == "World maps":
             styles = ["locator", "locator3d"]
             rp.place = place
+        if cat == "Metal band logos":
+            rp.word = self.s_word.get().strip()[:40]
         if cat == "Calendars":
             rp.cal_year = int(self.s_year.get()) if self.s_year.get().isdigit() else 0
             rp.week_start = self.s_week.get()
@@ -685,6 +703,19 @@ class SimpleMode:
         else:
             self._simple_next()
 
+    def _simple_word_typed(self, e=None):
+        """New logos appear a moment after typing stops, or at once with Enter."""
+        if self._s_word_job:
+            self.after_cancel(self._s_word_job)
+        self._s_word_job = self.after(1 if e is not None and e.keysym == "Return" else 700, self._simple_word_go)
+
+    def _simple_word_go(self):
+        self._s_word_job = None
+        w = self.s_word.get().strip()
+        if w != getattr(self, "_s_word_was", ""):
+            self._s_word_was = w
+            self._simple_next()
+
     def _simple_mark(self):
         """Make the chosen category obvious."""
         for cat, (b, emo, name) in self.s_pick_btns.items():
@@ -706,7 +737,7 @@ class SimpleMode:
 
     def _pf_sig(self):
         vals = [v.get() for v in (self.s_cat, self.s_style, self.s_mood, self.s_size, self.s_holiday, self.s_bg, self.s_detail,
-                                  self.s_scale, self.s_font, self.s_mixit, self.s_custom, self.s_place, self.s_year, self.s_week, self.s_layout, self.s_theme)]
+                                  self.s_scale, self.s_font, self.s_mixit, self.s_custom, self.s_place, self.s_word, self.s_year, self.s_week, self.s_layout, self.s_theme)]
         try:
             vals.append(repr(self.settings()))
         except Exception:

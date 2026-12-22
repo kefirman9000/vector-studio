@@ -6,6 +6,10 @@ from . import seasons
 
 # name, why it sells, settings
 EVERGREEN = [
+    ("Inside the giant robot", "Big isometric scenes with tiny crews opening up robots, aliens, burgers, rockets and record players. Eye-catching covers for tech, science and design articles.",
+     {"category": "Retro 3D & dither", "styles": ["robot_giant", "robot_teardown", "alien_lab", "giant_snack", "rocket_stages", "giant_turntable", "tiny_city", "toy_factory", "exploded_gadget"]}),
+    ("Valentine's Day art", "Hearts, tins, chocolate boxes and love posters in pinks and reds. Upload from December for February sales.",
+     {"category": "Valentine's Day", "styles": ["love_poster", "tin_hearts", "choco_box", "love_set", "heart_tunnel", "iso_hearts", "love_print"]}),
     ("Tech news illustrations", "Pictures for this year's big tech stories: AI power demand, humanoid robots, quantum computing, "
      "generative AI, the memory squeeze, data breaches, smart glasses and HUD spheres. News sites and blogs buy these every week.",
      {"category": "Tech news", "styles": ["ai_power", "humanoid", "quantum", "ai_sparkle", "memory_chips", "data_breach",

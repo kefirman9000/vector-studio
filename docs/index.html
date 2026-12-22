@@ -833,7 +833,7 @@ const PAGE = 12, tiles = [];
 const icon = (inner) => `<svg width="17" height="17" viewBox="0 0 18 18" fill="currentColor" style="display:block">${inner}</svg>`;
 const ICON_GRID = icon('<rect x="1" y="1" width="7" height="9" rx="1.5"/><rect x="10" y="1" width="7" height="6" rx="1.5"/><rect x="1" y="12" width="7" height="5" rx="1.5"/><rect x="10" y="9" width="7" height="8" rx="1.5"/>');
 const ICON_ONE = icon('<rect x="4" y="1" width="10" height="16" rx="2"/>');
-let tileGen = 0, drawing = 0, fromGrid = false;            // fromGrid: one design is open and the page of many lies behind it
+let tileGen = 0, drawing = 0;
 const nCols = () => innerWidth < 560 ? 2 : innerWidth < 900 ? 3 : innerWidth < 1300 ? 4 : 5;
 function layCols() {
   const n = nCols(), box = $("cols");
@@ -924,7 +924,6 @@ async function openTile(t) {
   refill();
 }
 function setBrowse(on, keep) {
-  fromGrid = !on && (browsing || fromGrid);
   browsing = on;
   if (!keep) store.set("vs_browse", on);
   document.body.classList.toggle("browse", on);
@@ -1088,34 +1087,6 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") rate("positive"); else if (e.key === "ArrowLeft") rate("negative");
   else if (e.key === "ArrowUp") rate("neutral"); else if (e.key === "Backspace") undo();
 });
-// ---------------------------------------------------------------- the phone's back button closes what is open, one screen at a time
-(function () {
-  const report = $("report"), panels = [...document.querySelectorAll(".sheet, #sheet")];
-  const open = () => [                                    // from the bottom up: what lies over the first screen, and how to close it
-    fromGrid && !browsing && (() => setBrowse(true)),
-    $("editor").classList.contains("open") && (() => $("edCancel").onclick()),
-    panels.some((p) => p.classList.contains("open")) && closeSheets,
-    report.style.display === "block" && (() => { report.style.display = "none"; }),
-  ].filter(Boolean);
-  let steps = 0, own = false;                             // history steps we added; own: a step back that we asked for ourselves
-  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-  function sync() {
-    if (own) return;
-    const n = open().length;
-    while (steps < n) { history.pushState({ vs: ++steps }, ""); }
-    if (steps > n) { own = true; const d = steps - n; steps = n; history.go(-d); }
-  }
-  addEventListener("popstate", () => {
-    if (own) { own = false; sync(); return; }
-    if (!steps) return;
-    steps--;
-    const o = open();
-    if (o.length > steps) o[o.length - 1]();
-    sync();
-  });
-  const watch = new MutationObserver(sync);
-  for (const el of [document.body, $("editor"), report, ...panels]) watch.observe(el, { attributes: true, attributeFilter: ["class", "style"] });
-})();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>

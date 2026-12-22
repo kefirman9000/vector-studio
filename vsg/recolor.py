@@ -47,7 +47,7 @@ _ALL = "cloud_datacenter laptop_code outline_tech data_city glow_circuits swirl_
        "adult_laptop chip_ai ink_concept formulas subway citymap locator locator3d blackfriday cybermonday vinyl " \
        "construction neon_sign hospital iso_track iso_construction iso_balloons iso_christmas iso_halloween tech_devices " \
        "town_blocks month houndstooth leopard cow zebra certificate_plus mandala balloons"
-_SKIN = "face_duet portrait_tiles vivid_set ink_bust big_prop avatars empty_state people_pattern office_set conversation people_frames " \
+_SKIN = "clown_robot robot_teardown pool_day robe_figure pop_lounge face_duet portrait_tiles vivid_set ink_bust big_prop avatars empty_state people_pattern office_set conversation people_frames " \
         "pixel_people chibi_people hat_profile shades_portrait arc_hair long_limbs geometric cubist double floral"
 _ALL += " coderain y2k_windows mech_drawing neuro_wearables year_loading year_circuit tech_banner glitch_screen guilloche celtic penrose " \
         "fractal moire harmonograph grainy psychedelic swiss_grid travel_poster halftone_sunset y2k_promo collage riso_shapes mid_century " \
@@ -56,7 +56,7 @@ _ALL += " coderain y2k_windows mech_drawing neuro_wearables year_loading year_ci
 AUTO = {}
 REMAP = set((_SKIN + " " + _ALL[_ALL.index(" coderain"):]).split())      # coloured by remap(), not by turning the hues
 # mixes of exact inks or light (CMYK, RGB) and full rainbows: turned round they'd stop being what they are
-INKS = {"dither_overprint", "overprint_flat", "overprint_halftone", "overprint_grain", "cmy_dots", "rgb_split", "type_overprint", "iso_cmyk", "cmyk_forms", "petal_inks",
+INKS = {"ink_grid", "tube_inks", "clown_cmyk", "melt_cmyk", "dither_overprint", "overprint_flat", "overprint_halftone", "overprint_grain", "cmy_dots", "rgb_split", "type_overprint", "iso_cmyk", "cmyk_forms", "petal_inks",
         "spectrum_burst", "op_warp", "op_iso", "op_iso_room", "op_iso_field", "op_mosaic", "op_iso_tumble", "op_iso_columns", "op_collage"}
 
 
@@ -152,6 +152,79 @@ def lively(pal):
     return sum(_lch(c)[1] > 0.07 for c in pal.colors) >= 2
 
 
+# designs that never followed the Colors choice but look good in Valentine colours
+LOVE_TOO = set("psy_love psy_food groovy_smileys rainbow_arches retro_sunset hands_unity harlequin celestial mushrooms ribbons gift_bows gift_pile street_houses bubble_alphabet "
+               "line_florals boho_prints deco_fans disco_ball iso_gifts iso_birthday kiss oneline op_strata boho".split())
+
+
+def _warm(c):
+    """The near-greys and leftovers of a design in Valentine colours: cold greys turn blush, olive turns red."""
+    if not (isinstance(c, str) and len(c) == 7):
+        return c
+    L, C, h = _lch(c)
+    d = math.degrees(h)
+    if C < 0.006:
+        return c
+    if C < 0.035:
+        return _from_lch(L + (0.95 - L) * 0.4, 0.045, math.radians(12)) if 0.4 < L < 0.9 else _from_lch(L, C, math.radians(12))
+    if 62 < d < 300 and L < 0.72:
+        return _from_lch(L, C, math.radians(24))
+    if 100 < d < 330:
+        return _from_lch(L, C, math.radians(82 if d < 140 else 355))
+    return c
+
+
+def _valentine(use, lch, keep, hist, pal, rng):
+    """Every hue of a design becomes one real colour of the palette, with that colour's own lightness: deep burgundy, red, pink,
+    blush, cream or gold. Shades inside a hue stay lighter or darker than each other, so gradients and shading still read."""
+    lab = lambda q: (q[0] * 1.5, q[1] * math.cos(q[2]), q[1] * math.sin(q[2]))
+    goal = [_lch(c) for c in dict.fromkeys([pal.bg] + list(pal.colors))]
+    gap = lambda a, b: abs((a - b + 18) % 36 - 18)
+    tops = []
+    for i in sorted(range(36), key=lambda q: -hist[q]):
+        if hist[i] > 0.03 * sum(hist) and all(gap(i, t) >= 2 for t in tops) and len(tops) < 6:
+            tops.append(i)
+    first = [g for g in goal if g[1] > 0.1] or goal
+    picked = [rng.choice(first)]
+    while len(picked) < min(len(tops), len(goal)):
+        picked.append(max((g for g in goal if g not in picked), key=lambda g: min(math.dist(lab(g), lab(q)) for q in picked)))
+    mids = []
+    for t in tops:
+        near = [(lch[c][0], n ** 0.6) for c, n in use.items() if c not in keep and min(tops, key=lambda q: gap(int(lch[c][2] / math.tau * 36) % 36, q)) == t]
+        mids.append(sum(a * n for a, n in near) / max(1e-6, sum(n for _, n in near)))
+    deal = sorted((picked[i % len(picked)] for i in range(len(tops))), key=lambda g: g[0])       # light hues take light colours, dark ones dark: faces and outlines stay readable
+    ends = []
+    for g, i in zip(deal, sorted(range(len(tops)), key=lambda q: mids[q])):
+        a = (tops[i] + 0.5) * 10
+        if len(tops) > 1 and (a < 45 or a > 350):                             # hearts, lips and roses stay red
+            g = max(goal, key=lambda q: q[1] - abs(q[0] - 0.56))
+        ends.append((math.radians(a), mids[i], g[0], g[1], (math.degrees(g[2]) + 180) % 360 - 180))
+    ends.sort()
+
+    def f(c):
+        if not (isinstance(c, str) and len(c) == 7):
+            return c
+        L, C, h = lch.get(c) or _lch(c)
+        if C < 0.035 or c in keep:
+            return c
+        n = len(ends)
+        k = next((i for i in range(n) if h < ends[i][0]), 0)
+        a, b = ends[k - 1], ends[k]
+        t = ((h - a[0]) % math.tau) / ((b[0] - a[0]) % math.tau or math.tau) if n > 1 else 0.0
+        t = t * t * (3 - 2 * t)
+        mid, Lg, Cg, d = (a[q] * (1 - t) + b[q] * t for q in (1, 2, 3, 4))
+        if abs(a[4] - b[4]) > 75:                                             # sage or sky blue next to red: blend through a pale tone, not through every hue between
+            u, v = (sum(w * e[3] * fn(math.radians(e[4])) for w, e in ((1 - t, a), (t, b))) for fn in (math.cos, math.sin))
+            Cg, d = math.hypot(u, v), math.degrees(math.atan2(v, u))
+        soft = max(0.0, min(1.0, (L - 0.12) / 0.16)) * max(0.0, min(1.0, (0.985 - L) / 0.06))        # near black and near white stay
+        Ln = L * (1 - soft) + (Lg + (L - mid) * 0.8) * soft
+        Ln = max(0.14, min(0.975, Ln)) if soft else L
+        if 50 < d < 100 and Ln < 0.74:                                              # shaded gold goes through orange to brick, never olive
+            d = max(26.0, 50 - (0.74 - Ln) * 110)
+        return _from_lch(Ln, max(Cg, min(0.17, (0.93 - Ln) * 0.5)) if -50 < d < 75 else min(Cg, 0.1), math.radians(d % 360))
+    return f
+
+
 def remap(doc, info, pal, seed=0, mode=""):
     """New colours for designs with a scheme of their own: every main hue of the design goes to one colour of the palette,
     hues in between slide along with them (so gradients stay smooth), and light and dark stay where they were."""
@@ -172,9 +245,12 @@ def remap(doc, info, pal, seed=0, mode=""):
         if c not in keep:
             hist[int(lch[c][2] / math.tau * 36) % 36] += lch[c][1] * n ** 0.6
     rng = random.Random(zlib.crc32(f"{pal.name}|{seed}|map".encode()))
+    love = getattr(pal, "mood", "") == "valentine"
     goal = [_lch(c) for c in dict.fromkeys(pal.colors)]
     goal = [g for g in goal if g[1] > 0.03] or goal
-    if not sum(hist):                                                         # only blacks and greys: they take one palette colour
+    if love and sum(hist):
+        f = _valentine(use, lch, keep, hist, pal, rng)
+    elif not sum(hist):                                                         # only blacks and greys: they take one palette colour
         if not goal:
             return False
         g = rng.choice(goal)
@@ -221,7 +297,7 @@ def remap(doc, info, pal, seed=0, mode=""):
 
     def g_(c):
         if c not in memo:
-            memo[c] = f(c)
+            memo[c] = _warm(c) if love and c in keep and not _kept(_hsv(c), mode) else f(c)
         return memo[c]
     for _, shapes in doc.layers:
         for sh in shapes:

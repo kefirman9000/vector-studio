@@ -66,6 +66,38 @@ class Item:
         self.key = (b[0] + b[3]) / 2 + (b[1] + b[4]) / 2 + (b[2] + b[5]) / 2
 
 
+_LIVE = [None]                                          # (rng, size of people, how many, plants) while an older scene is drawn
+
+
+def _behind(doc, rng, b, at):
+    """A clear colour, something quiet and a shadow behind a scene."""
+    W, H = doc.width, doc.height
+    bg = doc.background
+    dark = luminance(bg) < 0.3
+    c = mix(bg, "#FFFFFF" if dark else "#000000", 0.055)
+    c2 = mix(bg, "#FFFFFF", 0.16)
+    m = min(W, H)
+    t = rng.choice(["disc", "rings", "rays", "dots"])
+    if t == "disc":
+        doc.add("Backdrop", Shape(circle(W / 2, H / 2, m * 0.46), fill=c2))
+    elif t == "rings":
+        for q in range(int(math.hypot(W, H) / m / 0.26) + 1, 0, -1):
+            doc.add("Backdrop", Shape(circle(W / 2, H / 2, m * 0.13 * q), fill=c if q % 2 else bg))
+    elif t == "rays":
+        far = math.hypot(W, H)
+        for q in range(18):
+            a0, a1 = math.tau * q / 18, math.tau * (q + 0.5) / 18
+            doc.add("Backdrop", Shape(polygon([(W / 2, H / 2), (W / 2 + far * math.cos(a0), H / 2 + far * math.sin(a0)), (W / 2 + far * math.cos(a1), H / 2 + far * math.sin(a1))]), fill=c))
+    else:
+        p = m * 0.055
+        for j in range(int(H / p) + 2):
+            for i in range(int(W / p) + 2):
+                doc.add("Backdrop", Shape(circle((i + 0.5 * (j % 2)) * p, j * p, m * 0.006), fill=c))
+    e, z = 0.055 * (b[3] - b[0]), b[2] - 0.05 * (b[3] - b[0])
+    if b[5] - b[2] < 1.6 or b[2] > -0.8:
+        doc.add("Backdrop", Shape(polygon([at(*P(u, v, z)) for u, v in ((b[0] - e, b[1] - e), (b[3] + e, b[1] - e), (b[3] + e, b[4] + e), (b[0] - e, b[4] + e))]), fill=mix(bg, "#000000", 0.2)))
+
+
 class Scene:
     def __init__(self):
         SCENES[0] += 1
@@ -255,7 +287,42 @@ class Scene:
                     heapq.heappush(heap, (its[j].key, j))
         return out
 
+    def _enliven(self, live):
+        """People, and plants outdoors, on the free parts of the ground."""
+        rng, size, n, green = live
+        if not self.items:
+            return None
+        g = max(self.items, key=lambda it: (it.b[3] - it.b[0]) * (it.b[4] - it.b[1]))
+        u0, v0, _z, u1, v1, z1 = g.b
+        walls = [it.b for it in self.items if it is not g]
+        if z1 > 1.5:                                                          # a room: its floor lies at 0
+            z1 = 0
+        put = []
+
+        def spot(m):
+            for _ in range(60):
+                u, v = rng.uniform(u0 + 0.3, u1 - 0.3), rng.uniform(v0 + 0.3, v1 - 0.3)
+                if any(b[0] - m < u < b[3] + m and b[1] - m < v < b[4] + m and b[2] < z1 + 1.2 for b in walls) or any(abs(u - a) + abs(v - b) < 0.55 * size * 0.5 + 0.25 for a, b in put):
+                    continue
+                put.append((u, v))
+                return u, v
+        from . import iso2
+        iso2._people(self, rng, [q for q in (spot(0.1 * size + 0.05) for _ in range(n)) if q], z=z1, size=size)
+        for _ in range(green):
+            q = spot(0.3)
+            if q:
+                t = rng.random()
+                if t < 0.45 and (q[0] - u0) / (u1 - u0) + (q[1] - v0) / (v1 - v0) < 1.1:
+                    self.tree(*q, z1, rng.uniform(0.9, 1.5), rng.choice(GRASS + ["#2E7D32"]), rng.choice(["round", "pine"]))
+                else:
+                    self.tree(*q, z1, rng.uniform(0.35, 0.55), rng.choice(GRASS + ["#4E9F4B"]), "bush")
+        return g.b
+
     def render(self, doc, box, fill=0.9, back_layer="Background"):
+        live = _LIVE[0]
+        ground = self._enliven(live) if live else None
+        if ground:
+            fill = min(1.0, fill + 0.09)
         # The sorted scene goes into ONE layer: a document draws layer by layer, so splitting the
         # scene into named layers (trees, boxes...) would undo the back-to-front order.
         shapes = [(l, s) for l, s in self.back]
@@ -270,6 +337,8 @@ class Scene:
         k = min((bx1 - bx0) / (x1 - x0), (by1 - by0) / (y1 - y0)) * fill
         tx = (bx0 + bx1) / 2 - (x0 + x1) / 2 * k
         ty = (by0 + by1) / 2 - (y0 + y1) / 2 * k
+        if ground:
+            _behind(doc, live[0], ground, lambda x, y: (x * k + tx, y * k + ty))
         if self.clouds:
             rng, n, col = self.clouds
             for l, s in _cloud_shapes(rng, n, col, box):
@@ -1744,3 +1813,30 @@ GENERATORS.update(_i5.GENERATORS)
 from . import iso6 as _i6      # noqa: E402  gift boxes, Christmas tree with presents, birthday cake
 STYLES.update(_i6.STYLES)
 GENERATORS.update(_i6.GENERATORS)
+
+# the older scenes: more colour behind them, people in them
+_LIFE = {"house": (1.7, 3, 6), "office": (2.6, 1, 0), "server_room": (2.3, 3, 0), "factory": (1.1, 8, 0), "living_room": (2.5, 2, 0), "shop": (2.0, 5, 0), "warehouse": (1.9, 5, 0),
+         "cafe": (2.5, 5, 0), "farm": (1.4, 5, 8), "hospital": (1.3, 7, 4), "school": (1.4, 9, 6), "island": (1.5, 3, 4), "crypto_mining": (1.7, 4, 0), "iso_lab": (2.0, 4, 0), "cloud_network": (1.4, 5, 0)}
+
+
+def _lively(style, fn):
+    def make(rng, W, H, pal):
+        import copy
+        pal = copy.copy(pal)
+        if (luminance(pal.bg) > 0.72 or (luminance(pal.bg) < 0.03 and style not in ("server_room", "crypto_mining"))) and rng.random() > 0.12:                  # a clear colour in place of off-white
+            sat = lambda c: max(int(c[i:i + 2], 16) for i in (1, 3, 5)) - min(int(c[i:i + 2], 16) for i in (1, 3, 5))
+            pool = [mix(c, "#FFFFFF", 0.3 if luminance(c) < 0.35 else 0.12) for c in pal.colors if sat(c) > 95 and luminance(c) < 0.75]
+            pool = [c for c in pool if sat(c) > 110]                          # no muddy browns
+            pal.bg = rng.choice(pool + ["#F4B942", "#7CC6BE", "#F28B8B", "#8FB8F0", "#C6B3F2", "#F7A072", "#2F6F8F", "#A8DCC0"][:max(4, 8 - 2 * len(pool))])
+        size, n, green = _LIFE[style]
+        _LIVE[0] = (rng, size, n + rng.randint(0, 2), green)
+        try:
+            return fn(rng, W, H, pal)
+        finally:
+            _LIVE[0] = None
+    return make
+
+
+for _k in _LIFE:
+    if _k in GENERATORS:
+        GENERATORS[_k] = _lively(_k, GENERATORS[_k])

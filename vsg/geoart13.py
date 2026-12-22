@@ -19,8 +19,9 @@ def _other(rng, cols, *no):
 
 
 # ---------------------------------------------------------------- city
-def pattern_city(rng, W, H, pal=None):
-    ink, sky, sun, cols = rng.choice(LAND)
+def pattern_city(rng, W, H, pal=None, hol=None):
+    """hol: a holidays.Theme that brings its colours and dresses the roofs, trees, sky and ground."""
+    ink, sky, sun, cols = rng.choice(hol.land if hol else LAND)
     night = luminance(sky[0]) < 0.15
     doc = Doc(W, H, sky[0])
     doc.layer("City")
@@ -29,15 +30,21 @@ def pattern_city(rng, W, H, pal=None):
     k.frame(0, 0, m, _page(W, H))
     X, Y = W / m, H / m
     water = rng.random() < 0.65
-    base = Y * (0.8 if water else 0.93)
+    if hol:
+        water = hol.water
+    base = Y * (0.8 if water or hol else 0.93)
     R = lambda x0, y0, x1, y1: k.poly(_rect(x0, y0, x1, y1))
     k.put(R(0, 0, X, Y), sky)
     sx, sr = X * rng.choice([0.25, 0.5, 0.72]), 0.17
     sy = base - rng.uniform(0.44, 0.52) * (1 if Y < 1.2 else 1.35)
     for q in range(4, 0, -1):
         k.put(k.ell(sx, sy, sr + q * 0.055), mix(sky[1], sun, 0.55 - q * 0.1))
-    k.put(k.ell(sx, sy, sr), [mix(sun, PALE, 0.3), sun])
-    if night:
+    if hol:
+        hol.disc(k, sx, sy, sr)
+        hol.air(k, X, base * 0.8, (sx, sy, sr))
+    else:
+        k.put(k.ell(sx, sy, sr), [mix(sun, PALE, 0.3), sun])
+    if night and not hol:
         for _ in range(int(50 * X * Y)):
             x, y = rng.uniform(0, X), rng.uniform(0, base)
             if math.hypot(x - sx, y - sy) > sr + 0.25:
@@ -107,6 +114,14 @@ def pattern_city(rng, W, H, pal=None):
             n = max(3, int(h / 0.07))
             for q in range(0, n, 2):
                 k.put(R(x0, t + h * q / n, x1, t + h * (q + 1) / n), c3, rng.choice(["dots", "zig", None, "bars"]), s=0.045)
+        if hol:
+            arc = lambda r, h_: [(x + r * math.cos(math.pi + math.pi * i / 16), t + h_ * math.sin(math.pi + math.pi * i / 16)) for i in range(17)]
+            sharp = 0.75                                                     # steep roofs keep their snow only near the top
+            line = {"dome": arc(w * 0.42, w * 0.46)[2:-2], "round": arc(w / 2, w / 2)[1:-1], "spire": [(x - w * 0.3 * sharp, t - w * (1.7 - 1.3 * sharp)), (x, t - w * 1.7), (x + w * 0.3 * sharp, t - w * (1.7 - 1.3 * sharp))], "slope": [(x0, t), (x1, t - w * 0.6)],
+                    "gable": [(x0 - 0.012, t), (x, t - w * 0.55), (x1 + 0.012, t)], "step": [(x - w * 0.18, t - w * 0.55), (x + w * 0.18, t - w * 0.55)], "tank": [(x - w * 0.28, t - w * 0.55), (x, t - w * 0.78), (x + w * 0.28, t - w * 0.55)]}.get(kind, [(x0 - 0.01, t - 0.022), (x1 + 0.01, t - 0.022)])
+            hol.roof(k, line, far, 0.026 if kind not in ("spire", "gable", "tank") else 0.036)
+            if kind == "step":
+                hol.roof(k, [(x0, t), (x1, t)], far)
         if not far:                                                          # door
             k.put(k.poly([(x - 0.018, y), (x - 0.018, y - 0.035)] + _ell(x, y - 0.035, 0.018, 0.018, math.pi, 2 * math.pi, 16) + [(x + 0.018, y)]), ink)
     hi = 1.0 if Y < 1.2 else 1.5
@@ -121,6 +136,10 @@ def pattern_city(rng, W, H, pal=None):
     x = rng.uniform(0, 0.08)                                                  # street trees
     while x < X:
         c, r = _other(rng, cols), rng.uniform(0.026, 0.04)
+        if hol:
+            hol.tree(k, x, base + 0.004, rng.uniform(0.13, 0.2))
+            x += rng.uniform(0.14, 0.34)
+            continue
         k.put(R(x - 0.004, base - 0.07, x + 0.004, base), ink)
         k.put(k.ell(x, base - 0.06 - r, r, r * rng.choice([1, 1.5])), c, rng.choice(["scales", "dots", "lines"]), s=0.026)
         x += rng.uniform(0.12, 0.34)
@@ -142,12 +161,30 @@ def pattern_city(rng, W, H, pal=None):
             k.put(k.poly([(x + 0.007, y - 0.1 * s), (x + 0.055 * s, y - 0.018), (x + 0.007, y - 0.018)]), c, "bars", s=0.03)
             k.put(k.poly([(x - 0.007, y - 0.08 * s), (x - 0.04 * s, y - 0.018), (x - 0.007, y - 0.018)]), PALE)
             k.put(k.poly([(x - 0.065 * s, y - 0.008), (x + 0.065 * s, y - 0.008), (x + 0.045 * s, y + 0.018), (x - 0.045 * s, y + 0.018)]), _other(rng, cols, sea, c))
+    elif hol:                                                                # a square in front of the houses with the occasion's things on it
+        g = hol.ground
+        k.put(R(0, base, X, Y), g)
+        for q in range(3):
+            y = base + (Y - base) * (0.02 + 0.33 * q)
+            up = [(X * i / 160, y + 0.012 * math.sin(i / 160 * X * 5 + q * 2.1)) for i in range(161)]
+            k.put(k.poly(up + [(X, Y), (0, Y)]), mix(g, cols[q], 0.07 * q + 0.03), PATS[(q * 2 + 1) % 6] if q else None, s=0.07, pc_=mix(g, cols[q], 0.24))
+        n = max(4, round(X / 0.21))
+        for q in range(n):
+            hol.thing(k, X * (q + 0.5) / n + rng.uniform(-0.03, 0.03), base + (Y - base) * rng.uniform(0.5, 0.82), rng.uniform(0.1, 0.145))
     else:
         k.put(R(0, base, X, Y), mix(ink, cols[0], 0.2))
         x = 0.03
         while x < X:
             k.put(R(x, (base + Y) / 2 - 0.004, x + 0.06, (base + Y) / 2 + 0.004), light)
             x += 0.12
+    if hol:
+        n = max(2, round(X / 0.62))                                          # lights, lanterns or flags strung from house to house
+        if not water:
+            n = 0
+        for q in range(max(2, round(X / 0.62))):
+            a = X / max(2, round(X / 0.62))
+            hol.swag(k, q * a, base - 0.2, (q + 1) * a, base - 0.2, 0.045)
+        hol.air(k, X, Y, front=True)
     seal(doc, W, H)
     title = f"Patterned City Skyline{' By The Water' if water else ''} {'At Night' if night else 'At Sunset'}, Colorful Geometric Towers, Domes And Houses, Modern Folk Art Cityscape Background"
     return doc, _out("pattern_city", "Patterned City", title, ["Patterned City Skyline", "Geometric Cityscape", "Folk Art City"],
@@ -281,8 +318,8 @@ def pattern_blooms(rng, W, H, pal=None):
 
 
 # ---------------------------------------------------------------- still life
-def pattern_still(rng, W, H, pal=None):
-    bg, ink, cols = rng.choice(SETS)
+def pattern_still(rng, W, H, pal=None, hol=None):
+    bg, ink, cols = rng.choice(SETS) if not hol else (hol.sky[1], hol.ink, hol.cols)
     cols = cols[:]
     doc = Doc(W, H, bg)
     doc.layer("Still life")
@@ -296,7 +333,7 @@ def pattern_still(rng, W, H, pal=None):
     wx = X * rng.choice([0.3, 0.5, 0.7])                                     # a window or a round picture behind
     fc = _other(rng, cols, wall)
     top = ty - 0.6
-    if rng.random() < 0.6:
+    if hol or rng.random() < 0.6:
         k.put(k.box(wx - 0.25, top - 0.04, wx + 0.25, ty - 0.12, 0.25), fc)
         inner = k.box(wx - 0.215, top - 0.005, wx + 0.215, ty - 0.155, 0.215)
         sky = _other(rng, cols, wall, fc)
@@ -304,6 +341,18 @@ def pattern_still(rng, W, H, pal=None):
         k.put(_clip(inner, k.ell(wx + 0.07, top + 0.16, 0.075), AND), _other(rng, cols, sky, fc))
         for q in range(3):
             k.put(_clip(inner, k.ell(wx - 0.18 + q * 0.18, ty - 0.1 + 0.03 * (q % 2), 0.2, 0.16), AND), cols[(q * 2 + 1) % len(cols)], PATS[q], s=0.05)
+        if hol:                                                              # the view: the occasion's sky and trees
+            k.put(inner, hol.sky)
+            keep = k.clip
+            k.clip = inner
+            hx, hy, hu = k.cx, k.cy, k.U
+            k.cx, k.cy = hx + (wx - 0.23) * hu, hy + top * hu
+            hol.air(k, 0.46, 0.5)
+            k.put(k.ell(0.1, 0.62, 0.32, 0.22), hol.ground)
+            k.put(k.ell(0.42, 0.62, 0.3, 0.18), mix(hol.ground, cols[0], 0.15))
+            for a, b, s_ in ((0.1, 0.43, 0.17), (0.34, 0.46, 0.2)):
+                hol.tree(k, a, b, s_)
+            k.cx, k.cy, k.clip = hx, hy, keep
         k.put(k.poly(_rect(wx - 0.008, top, wx + 0.008, ty - 0.13)), fc)
         k.put(k.poly(_rect(wx - 0.22, ty - 0.36, wx + 0.22, ty - 0.344)), fc)
     else:
@@ -407,6 +456,10 @@ def pattern_still(rng, W, H, pal=None):
             k.put(k.ell(x + d * 0.036 * s, y - 0.285 * s, 0.012 * s), ink)
         k.put(k.poly([(x - 0.012 * s, y - 0.258 * s), (x + 0.012 * s, y - 0.258 * s), (x, y - 0.243 * s)]), e)
         k.put(k.box(x - 0.055 * s, y - 0.212 * s, x + 0.055 * s, y - 0.195 * s), e)
+    if hol:
+        n = max(2, round(X / 0.7))
+        for q in range(n):
+            hol.swag(k, X * q / n, 0.015, X * (q + 1) / n, 0.015, 0.075, 1.5)
     # things stand in a row: tall ones first, then small ones in front
     big = [vase, jug, vase, cat]
     rng.shuffle(big)
@@ -423,6 +476,9 @@ def pattern_still(rng, W, H, pal=None):
     rng.shuffle(small)
     for q in range(nb + 1):
         x = X * q / nb if 0 < q < nb else (0.13 if q == 0 else X - 0.13)
+        if hol and q % 4 != 1:
+            hol.thing(k, x + rng.uniform(-0.02, 0.02), ty + rng.uniform(0.11, 0.15), s0 * rng.uniform(0.17, 0.21))
+            continue
         small[q % len(small)](x + rng.uniform(-0.02, 0.02), ty + rng.uniform(0.1, 0.13), s0 * rng.uniform(0.95, 1.1))
     seal(doc, W, H)
     title = "Still Life With Vases, Flowers, Fruit And Patterned Tablecloth, Colorful Modern Folk Art Interior, Flat Geometric Kitchen Illustration"

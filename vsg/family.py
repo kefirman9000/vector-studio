@@ -336,11 +336,11 @@ def baby_pattern(rng, W, H, pal=None):
     bg = rng.choice(["#FFFFFF", "#FFFBF5", mix(cols[0], "#FFFFFF", 0.6), mix(cols[1], "#FFFFFF", 0.6)])
     doc = Doc(W, H, bg)
     doc.layer("Pattern")
-    ncol = rng.choice([5, 6])
+    ncol = rng.choice([4, 5, 6])
     rows = max(2, round(ncol * H / W))
     rows += rows % 2
     dx, dy = W / ncol, H / rows
-    s = min(dx, dy) * 0.26
+    s = min(dx, dy) * 0.42
     for j in range(rows):
         for i in range(ncol):
             it = BABY_ITEMS[(i * 2 + j * 5) % len(BABY_ITEMS)]
@@ -361,7 +361,7 @@ def baby_pattern(rng, W, H, pal=None):
                 for oy in (-H, 0, H):
                     x, y = cx + dx * 0.5 + ox, cy + dy * 0.5 + oy
                     if -s < x < W + s and -s < y < H + s:
-                        doc.add("Pattern", Shape(star(x, y, s * 0.12, s * 0.055, 5, -math.pi / 2), fill=mix(cols[2], INK, 0.1)))
+                        doc.add("Pattern", Shape(star(x, y, s * 0.13, s * 0.06, 5, -math.pi / 2), fill=mix(cols[2], INK, 0.1)))
     title = "Baby Shower Seamless Pattern, Cute Pastel Rattles, Onesies, Prams, Bottles, Rubber Ducks and Stars, Newborn Nursery Vector Background"
     return doc, _info("baby_pattern", "Baby Shower Seamless Pattern", title, ["Baby Shower Seamless Pattern", "Baby Seamless Pattern",
                                                                              "Nursery Pattern"],
