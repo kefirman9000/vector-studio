@@ -784,3 +784,6 @@ GENERATORS.update(_pantone2.GENERATORS)
 from . import pantone3 as _pantone3  # noqa: E402
 STYLES.update(_pantone3.STYLES)
 GENERATORS.update(_pantone3.GENERATORS)
+from . import geoart as _geoart  # noqa: E402
+STYLES.update(_geoart.STYLES)
+GENERATORS.update(_geoart.GENERATORS)

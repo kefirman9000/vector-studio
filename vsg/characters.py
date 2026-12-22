@@ -692,3 +692,6 @@ GENERATORS.update(_p4.GENERATORS)
 from . import people5 as _p5     # hand-drawn ink and risograph portraits
 STYLES.update(_p5.STYLES)
 GENERATORS.update(_p5.GENERATORS)
+from . import profiles as _pr     # flat fashion profiles
+STYLES.update(_pr.STYLES)
+GENERATORS.update(_pr.GENERATORS)

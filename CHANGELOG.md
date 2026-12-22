@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.189.0
+
+- **Eleven new styles in Retro 3D & dither:** tumbling cubes in a lens, 45 degree block patchwork, neon glass shards, line-built facets, rings and crossed bars, wall of window frames, striped wavy tubes, city of slabs, sliding colour steps, pinched glowing grid, tower of gradient solids.
+- **Character styles:** flat fashion profile portraits with hats, headscarves, sunglasses and patterned tops.
+
 ## 1.188.0
 
 - **Phone page: wallpaper mode is the default.** Designs are drawn in your screen's shape and fill it edge to edge. Tap to hide the buttons and see a lock-screen clock over the design.
