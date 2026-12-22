@@ -32,7 +32,7 @@ def _out(style, name, title, shorts, desc, tags, colors, bg):
                  element=False, extra={"themed": True, "noun": ""})
 
 
-def _ell(cx, cy, rx, ry, a0=0.0, a1=2 * math.pi, n=48):
+def _ell(cx, cy, rx, ry, a0=0.0, a1=2 * math.pi, n=96):
     return [(cx + rx * math.cos(a0 + (a1 - a0) * i / n), cy + ry * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
 
 
@@ -71,8 +71,7 @@ def _grad(doc, layer, polys, a, b, cols):
     dx, dy = dx / L, dy / L
     far, n = L * 20 + 9000, len(cols)
     for i, c in enumerate(cols):
-        s = -far if i == 0 else L * i / n
-        e = far if i == n - 1 else L * (i + 1) / n
+        s, e = (-far if i == 0 else L * i / n), far           # each band runs on under the next ones, so no seam can show between them
         band = [(a[0] + dx * s - dy * far, a[1] + dy * s + dx * far), (a[0] + dx * e - dy * far, a[1] + dy * e + dx * far),
                 (a[0] + dx * e + dy * far, a[1] + dy * e - dx * far), (a[0] + dx * s + dy * far, a[1] + dy * s - dx * far)]
         _put(doc, layer, _clip(_polys([band]), polys, AND), c)
@@ -418,7 +417,7 @@ def line_facets(rng, W, H, pal=None):
                         doc.add("Lines", Shape(polygon([(xa, Y + s * cell), (xb, Y + s * cell), (xb, Y + e * cell), (xa, Y + e * cell)]), fill=c))
     what = {"repeat": "Triangles", "diamond": "Diamonds", "pinwheel": "Pinwheels", "waves": "Waves", "circles": "Circles"}[look]
     title = f"{name} Op Art {what} Built from Fine Vertical Lines, Minimal Color Field Optical Abstract Background"
-    return doc, _out("line_facets", "Line-Built Facets", title, [f"Op Art Line {what}", "Vertical Line Facets", "Minimal Line Color Field"],
+    return doc, _out("line_facets", "Line Art Facets", title, [f"Op Art Line {what}", "Vertical Line Facets", "Minimal Line Color Field"],
                      "Shapes that appear only because fine vertical lines crowd together and change colour.",
                      ["op art", "lines", "vertical lines", "minimal", "triangles", "color field", "optical illusion", "stripes"], [c1, c2, bg], bg)
 
@@ -761,7 +760,7 @@ def shear_columns(rng, W, H, pal=None):
             off += step * move
     seal(doc, W, H)
     title = f"Stepped Color Bands Sliding Between {'Columns' if look == 'slant' else 'Diagonal Rows'}, Spectrum Gradient Screen Print, Contemporary Geometric Abstract Background"
-    return doc, _out("shear_columns", "Sliding Colour Steps", title, ["Stepped Spectrum Columns", "Sliding Color Bands", "Shifted Gradient Blocks"],
+    return doc, _out("shear_columns", "Sliding Color Steps", title, ["Stepped Spectrum Columns", "Sliding Color Bands", "Shifted Gradient Blocks"],
                      "A stepped gradient from dark through white to hot colours, sliced into columns that slide past each other.",
                      ["gradient", "steps", "columns", "spectrum", "screen print", "stripes", "pixel", "contemporary", "color blocks"], cols[1:9:2], bg)
 

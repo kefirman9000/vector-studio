@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.190.0
+
+- **Eight new styles in Retro 3D & dither:** glossy 3D rings and rods, impossible triangles, isometric field of steps, checkered vortex, woven tubes, arcade of arches, deep color wells, striped spheres.
+- **Character styles:** flat portraits in big sunglasses, with different hair, head wraps, lenses and earrings.
+- **Keywords fixed:** 131 styles that are not maps (most of Retro 3D & dither, element sets, casino, some holidays) no longer get the keyword "map".
+- **Six variations** on the Batch page now picks any six of the ticked styles instead of always the first six.
+- Smoother curves and no hairlines between the color bands in the geometric styles.
+
 ## 1.189.0
 
 - **Eleven new styles in Retro 3D & dither:** tumbling cubes in a lens, 45 degree block patchwork, neon glass shards, line-built facets, rings and crossed bars, wall of window frames, striped wavy tubes, city of slabs, sliding colour steps, pinched glowing grid, tower of gradient solids.

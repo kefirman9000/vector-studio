@@ -2357,6 +2357,9 @@ class App(SimpleMode, tk.Tk):
         s = self.settings()
         if not s["styles"]:
             return
+        if self._prev_after:                                       # a waiting live preview would throw the six away
+            self.after_cancel(self._prev_after)
+            self._prev_after = None
         self._prev_gen += 1
         gen = self._prev_gen
         mod = batch.CATEGORIES[s["category"]][1]
@@ -2365,9 +2368,11 @@ class App(SimpleMode, tk.Tk):
         self.nb.select(self.tab_preview)
         self.status.configure(text="Rendering 6 variations...")
 
+        picks = random.sample(s["styles"], len(s["styles"]))       # any six of the ticked styles, not always the first ones
+
         def work():
             for k in range(6):
-                style = s["styles"][k % len(s["styles"])] if len(s["styles"]) > 1 else s["styles"][0]
+                style = picks[k % len(picks)]
                 seed = random.randrange(10 ** 6, 10 ** 7)
                 try:
                     doc, info, meta = batch.make_one(mod, style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"])

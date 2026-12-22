@@ -510,8 +510,13 @@ def build(info, rng):
             "calendar": [f"{info.get('year')} calendar" if info.get("style") != "advent" else "advent calendar", "calendar", "planner"]}[kind]
     if style == "festive" and skw:
         must = ["background", "vector", f"{skw[0]} background"]
-    if kind == "background" and info.get("noun") == "":       # maps: not "background", not "flat" (3D ones aren't)
-        must = ["map", "vector", "illustration"]
+    if kind == "background" and info.get("noun") == "":       # titled without "Background": maps, sets, posters, 3D art; not "flat"
+        words = set(re.findall(r"[a-z]+", " ".join([str(info.get("subject", ""))] + list(info.get("tags", []))).lower()))
+        must = ["vector", "illustration"]
+        if words & {"map", "maps", "atlas", "cartography"}:    # only real maps are called one
+            must = ["map"] + must
+        elif "background" in info.get("tags", []):
+            must = ["abstract background"] + must
     if info.get("must"):
         must = list(info["must"])
     ordered += must
