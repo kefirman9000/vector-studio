@@ -64,7 +64,7 @@ EVERGREEN = [
     ("Business symbols and monograms", "Abstract business symbols, monograms, crests and vintage emblems sell to small businesses and for stationery and packaging.",
      {"category": "Emblems & certificates", "styles": ["logo_marks", "monogram", "crest", "vintage_emblems"]}),
     ("Logo symbols without text", "Sets of simple abstract symbols sell all year to small businesses, app makers and designers.",
-     {"category": "Logo symbols", "styles": ["symbol_set", "marks_cutout", "marks_spin", "marks_grid"]}),
+     {"category": "Logo symbols", "styles": ["mixed_marks", "marks_cutout", "marks_spin", "marks_grid"]}),
     ("Certificates and awards", "Certificate templates, award rosettes and laurel wreaths sell all year for schools, sports and offices, and peak at graduation season.",
      {"category": "Emblems & certificates", "styles": ["certificate", "award_badges", "laurels"]}),
     ("Year of the Goat 2027", "Lunar New Year starts February 6, 2027: upload goat posters and red and gold cards by early January.",

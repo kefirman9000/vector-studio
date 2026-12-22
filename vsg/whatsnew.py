@@ -1,6 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
-    "1.200.0": [("Logo symbols", k) for k in ("symbol_one", "symbol_set", "symbol_plan", "marks_cutout", "marks_spin", "marks_grid", "marks_stripes", "marks_weave", "marks_overlap", "marks_cubes", "marks_fold", "marks_dots", "marks_nature", "marks_arcs", "marks_crest")] +
+    "1.200.0": [("Logo symbols", k) for k in ("symbol_one", "mixed_marks", "symbol_plan", "marks_cutout", "marks_spin", "marks_grid", "marks_stripes", "marks_weave", "marks_overlap", "marks_cubes", "marks_fold", "marks_dots", "marks_nature", "marks_arcs", "marks_crest")] +
                [("Retro 3D & dither", k) for k in ("pattern_city", "pattern_blooms", "pattern_still")],
     "1.199.0": [("Retro 3D & dither", k) for k in ("portrait_tiles", "pattern_beasts", "pattern_hills", "toy_stack")],
     "1.198.0": [("Retro 3D & dither", k) for k in ("face_duet", "ray_flow", "hidden_grid", "hue_tiles")],

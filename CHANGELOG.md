@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.200.1
+
+- **New colors and the Colors choice now work** on Retro 3D & dither, Logo symbols and about 50 more styles that ignored them: each main colour moves to a colour of the chosen palette, light and dark stay in place. Skin tones stay natural; CMYK / RGB overprints keep their exact inks.
+
 ## 1.200.0
 
 - **New category, Logo symbols:** original logo marks without any text. One big symbol, a mixed set, a symbol with its construction grid, or sets of one kind (cut-outs, petals, tiles, stripes, knots, overlaps, cubes, folds, dots, nature, rings, shields). Clean curves with few points.

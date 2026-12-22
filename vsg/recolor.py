@@ -7,6 +7,9 @@ pulled a little toward the palette's. Greys, whites and blacks are left alone.
 It runs always when the user picked a mood or re-rolled colours, and on some designs otherwise, for variety. Styles
 whose colours carry meaning (real objects, maps, up/down trading colours, nature) are never recoloured."""
 import colorsys
+import math
+
+from .core import luminance
 
 FIXED = {'abc_chart', 'abc_flashcards', 'advent', 'arcade', 'asanoha', 'aurora', 'award_badges', 'blocks', 'blueprint', 'boho_shapes',
          'budget', 'candle_labels', 'card_christmas', 'card_graduation', 'card_lunar', 'card_mothers', 'card_set', 'card_spring',
@@ -30,6 +33,7 @@ FIXED = {'abc_chart', 'abc_flashcards', 'advent', 'arcade', 'asanoha', 'aurora',
 #   "rg"      reds and greens stay (up / down in trading)
 #   "nature"  greens and browns stay (leaves, grass, wood, coffee, parchment)
 #   "gold"    oranges and golds stay (bitcoin, gold coins)
+#   "skin"    skin tones stay
 #   "bg"      only the background and the greys / whites turn (fruit, sports balls, planets keep their real colours)
 _RG = "trading_app ticker_board candle_patterns chart_patterns heatmap depth_chart trading_desk bull_bear screen_chart " \
       "holo_trading ai_trading_iso"
@@ -43,8 +47,30 @@ _ALL = "cloud_datacenter laptop_code outline_tech data_city glow_circuits swirl_
        "adult_laptop chip_ai ink_concept formulas subway citymap locator locator3d blackfriday cybermonday vinyl " \
        "construction neon_sign hospital iso_track iso_construction iso_balloons iso_christmas iso_halloween tech_devices " \
        "town_blocks month houndstooth leopard cow zebra certificate_plus mandala balloons"
+_SKIN = "face_duet portrait_tiles vivid_set ink_bust big_prop avatars empty_state people_pattern office_set conversation people_frames " \
+        "pixel_people chibi_people hat_profile shades_portrait arc_hair long_limbs geometric cubist double floral"
+_ALL += " coderain y2k_windows mech_drawing neuro_wearables year_loading year_circuit tech_banner glitch_screen guilloche celtic penrose " \
+        "fractal moire harmonograph grainy psychedelic swiss_grid travel_poster halftone_sunset y2k_promo collage riso_shapes mid_century " \
+        "organic_cutouts chevrons fade_shapes tint_shapes marbling substrate inkblot neo_brutal origami neo_brutal_subjects topo_lines pop_frame " \
+        "hud_sphere wire_globe light_burst plexus_flat hex_globe humanoid"
 AUTO = {}
-for _mode, _names in (("", _ALL), ("rg", _RG), ("nature", _NATURE), ("gold", _GOLD), ("bg", _BG)):
+REMAP = set((_SKIN + " " + _ALL[_ALL.index(" coderain"):]).split())      # coloured by remap(), not by turning the hues
+# mixes of exact inks or light (CMYK, RGB) and full rainbows: turned round they'd stop being what they are
+INKS = {"dither_overprint", "overprint_flat", "overprint_halftone", "overprint_grain", "cmy_dots", "rgb_split", "type_overprint", "iso_cmyk", "cmyk_forms", "petal_inks",
+        "spectrum_burst", "op_warp", "op_iso", "op_iso_room", "op_iso_field", "op_mosaic", "op_iso_tumble", "op_iso_columns", "op_collage"}
+
+
+def _late():
+    """Whole categories that draw their own colours (asked for on first use, once every module is loaded)."""
+    from . import logos, retro3d
+    for mod in (retro3d, logos):
+        for n in mod.STYLES:
+            if n not in INKS and n not in FIXED:
+                AUTO.setdefault(n, "")
+                REMAP.add(n)
+
+
+for _mode, _names in (("", _ALL), ("rg", _RG), ("nature", _NATURE), ("gold", _GOLD), ("skin", _SKIN), ("bg", _BG)):
     for _n in _names.split():
         AUTO[_n] = _mode
 # real flags: their colours are the point, so they never change
@@ -57,6 +83,8 @@ def _kept(hsv, mode):
         return h < 0.04 or h > 0.93 or 0.22 < h < 0.48
     if mode == "nature":
         return 0.17 < h < 0.48 or (0.02 < h < 0.13 and v < 0.75)
+    if mode == "skin":
+        return 0.025 < h < 0.09 and 0.12 < s < 0.67
     if mode == "gold":
         return 0.04 < h < 0.16
     return False
@@ -86,6 +114,113 @@ def _target(pal, seed=0):
     # zlib.crc32, not hash(): Python's string hash changes every run, so the same design came out in different colours
     r = random.Random(zlib.crc32(f"{pal.name}|{seed}".encode()))
     return r.choice(cands)
+
+
+def _lch(c):
+    """Lightness, strength and hue the way the eye sees them (OKLCH)."""
+    v = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    v = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+    l = (0.4122214708 * v[0] + 0.5363325363 * v[1] + 0.0514459929 * v[2]) ** (1 / 3)
+    m = (0.2119034982 * v[0] + 0.6806995451 * v[1] + 0.1073969566 * v[2]) ** (1 / 3)
+    s = (0.0883024619 * v[0] + 0.2817188376 * v[1] + 0.6299787005 * v[2]) ** (1 / 3)
+    a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
+    b = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+    return 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, math.hypot(a, b), math.atan2(b, a) % math.tau
+
+
+def _from_lch(L, C, h):
+    L = max(0.0, min(1.0, L))
+    for k in range(24):                                                       # weaker until the screen can show it
+        a, b = C * math.cos(h), C * math.sin(h)
+        l, m, s = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, (L - 0.0894841775 * a - 1.2914855480 * b) ** 3
+        v = (4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)
+        if all(-0.002 <= x <= 1.002 for x in v):
+            break
+        C *= 0.93
+    v = [max(0.0, min(1.0, x)) for x in v]
+    return "#%02X%02X%02X" % tuple(round(255 * (12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055)) for x in v)
+
+
+def remap(doc, info, pal, seed=0, mode=""):
+    """New colours for designs with a scheme of their own: every main hue of the design goes to one colour of the palette,
+    hues in between slide along with them (so gradients stay smooth), and light and dark stay where they were."""
+    import random
+    import zlib
+    use = {}
+    for _, shapes in doc.layers:
+        for sh in shapes:
+            for c in (sh.fill, sh.stroke):
+                if isinstance(c, str) and len(c) == 7:
+                    use[c] = use.get(c, 0) + 1
+    if isinstance(doc.background, str) and len(doc.background) == 7:
+        use[doc.background] = use.get(doc.background, 0) + max(1, sum(use.values()) // 12)
+    lch = {c: _lch(c) for c in use}
+    keep = {c for c in use if lch[c][1] < 0.035 or _kept(_hsv(c), mode)}
+    hist = [0.0] * 36
+    for c, n in use.items():
+        if c not in keep:
+            hist[int(lch[c][2] / math.tau * 36) % 36] += lch[c][1] * n ** 0.6
+    rng = random.Random(zlib.crc32(f"{pal.name}|{seed}|map".encode()))
+    goal = [_lch(c) for c in dict.fromkeys(pal.colors)]
+    goal = [g for g in goal if g[1] > 0.03] or goal
+    if not sum(hist):                                                         # only blacks and greys: they take one palette colour
+        if not goal:
+            return False
+        g = rng.choice(goal)
+
+        def f(c):
+            if not (isinstance(c, str) and len(c) == 7):
+                return c
+            L, C, h = _lch(c)
+            if L > 0.93 or (L < 0.3 and luminance(pal.bg) > 0.9):
+                return c if L > 0.93 else _from_lch(min(0.55, max(0.32, g[0])), g[1], g[2])
+            return _from_lch(L, min(g[1], 0.12 if L > 0.25 else 0.05), g[2])
+    else:
+        gap = lambda a, b: abs((a - b + 18) % 36 - 18)
+        tops = []
+        for i in sorted(range(36), key=lambda q: -hist[q]):
+            if hist[i] > 0.04 * sum(hist) and all(gap(i, t) >= 3 for t in tops) and len(tops) < 6:
+                tops.append(i)
+        tops = tops or [max(range(36), key=hist.__getitem__)]
+        rng.shuffle(goal)
+        picked = [goal[0]] if goal else []                                    # palette colours as far apart as possible
+        while len(picked) < min(len(tops), len(goal)):
+            picked.append(max((g for g in goal if g not in picked), key=lambda g: min(math.hypot(g[1] * math.cos(g[2]) - q[1] * math.cos(q[2]), g[1] * math.sin(g[2]) - q[1] * math.sin(q[2])) for q in picked)))
+        ends = sorted((((t + 0.5) / 36 * math.tau), picked[i % len(picked)]) for i, t in enumerate(tops))
+        mean = sum(lch[c][1] for c in use if c not in keep) / max(1, len(use) - len(keep))
+
+        def f(c):
+            if not (isinstance(c, str) and len(c) == 7):
+                return c
+            L, C, h = lch.get(c) or _lch(c)
+            if C < 0.035 or _kept(_hsv(c), mode):
+                return c
+            n = len(ends)
+            k = next((i for i in range(n) if h < ends[i][0]), 0)
+            (h0, g0), (h1, g1) = ends[k - 1], ends[k]
+            span = (h1 - h0) % math.tau or math.tau
+            t = ((h - h0) % math.tau) / span if n > 1 else 0.0
+            t = t * t * (3 - 2 * t)
+            a = g0[1] * math.cos(g0[2]) * (1 - t) + g1[1] * math.cos(g1[2]) * t
+            b = g0[1] * math.sin(g0[2]) * (1 - t) + g1[1] * math.sin(g1[2]) * t
+            Lg = g0[0] * (1 - t) + g1[0] * t
+            Cg = math.hypot(a, b)
+            return _from_lch(L * 0.78 + Lg * 0.22 if 0.25 < L < 0.93 else L, Cg * min(1.15, C / max(0.05, mean)) ** 0.7, math.atan2(b, a) % math.tau)
+    memo = {}
+
+    def g_(c):
+        if c not in memo:
+            memo[c] = f(c)
+        return memo[c]
+    for _, shapes in doc.layers:
+        for sh in shapes:
+            sh.fill, sh.stroke = g_(sh.fill), g_(sh.stroke)
+    doc.background = g_(doc.background)
+    if info.get("colors"):
+        info["colors"] = [g_(c) for c in info["colors"]]
+    if info.get("bg"):
+        info["bg"] = g_(info["bg"])
+    return True
 
 
 def apply(doc, info, pal, strength=1.0, seed=0, mode="", auto=False):

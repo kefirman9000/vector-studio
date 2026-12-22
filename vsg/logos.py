@@ -987,8 +987,8 @@ def symbol_plan(rng, W, H, pal=None):
                       f"An original {word.lower()} symbol shown with its grid, circles and centre lines.", [c, g], bg)
 
 
-STYLES = {"symbol_one": "One logo symbol (no text)", "symbol_set": "Mixed logo symbols (set)", "symbol_plan": "Logo symbol with construction grid", "marks_cutout": "Cut-out symbols (negative space)", "marks_spin": "Turning petals and blades",
+STYLES = {"symbol_one": "One logo symbol (no text)", "mixed_marks": "Mixed logo symbols (set)", "symbol_plan": "Logo symbol with construction grid", "marks_cutout": "Cut-out symbols (negative space)", "marks_spin": "Turning petals and blades",
           "marks_grid": "Quarter circle and tile symbols", "marks_stripes": "Striped shapes", "marks_weave": "Knots and braided rings", "marks_overlap": "Overlapping clear shapes", "marks_cubes": "Isometric cube symbols", "marks_fold": "Folded polygon symbols",
           "marks_dots": "Dot symbols", "marks_nature": "Leaf, water and animal symbols", "marks_arcs": "Orbit ring symbols", "marks_crest": "Modern shields"}
-GENERATORS = {"symbol_one": symbol_one, "symbol_plan": symbol_plan, "symbol_set": _sheet("symbol_set", None, "Mixed")}
+GENERATORS = {"symbol_one": symbol_one, "symbol_plan": symbol_plan, "mixed_marks": _sheet("mixed_marks", None, "Mixed")}
 GENERATORS.update({"marks_" + k: _sheet("marks_" + k, k, k) for k in FAMILIES})
