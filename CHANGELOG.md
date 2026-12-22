@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.200.2
+
+- New colors no longer lands on an all-grey palette by chance. Striped logo symbols keep a clean outline.
+
 ## 1.200.1
 
 - **New colors and the Colors choice now work** on Retro 3D & dither, Logo symbols and about 50 more styles that ignored them: each main colour moves to a colour of the chosen palette, light and dark stay in place. Skin tones stay natural; CMYK / RGB overprints keep their exact inks.

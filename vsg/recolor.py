@@ -141,6 +141,11 @@ def _from_lch(L, C, h):
     return "#%02X%02X%02X" % tuple(round(255 * (12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055)) for x in v)
 
 
+def lively(pal):
+    """At least two clearly coloured colours."""
+    return sum(_lch(c)[1] > 0.07 for c in pal.colors) >= 2
+
+
 def remap(doc, info, pal, seed=0, mode=""):
     """New colours for designs with a scheme of their own: every main hue of the design goes to one colour of the palette,
     hues in between slide along with them (so gradients stay smooth), and light and dark stay where they were."""

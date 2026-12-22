@@ -287,7 +287,7 @@ def stripes(rng):
 
         def edge(v):
             return [(x, v + (bend * math.sin(TAU * x * 0.9) if bend else 0)) for x in (-0.8 + 1.6 * i / 70 for i in range(71))]
-        band = turn(P(edge(y) + edge(y + h)[::-1]), lean)
+        band = turn(P(edge(y if q else -2) + edge(y + h if q < n - 1 else 2)[::-1]), lean)     # the outer two run on past the edge
         got = clip(B, band, AND)
         if _area(got) < 0.012:
             return None                                                       # a crumb at the edge: draw another one

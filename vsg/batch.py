@@ -188,6 +188,10 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
             recolor.apply(doc, info, pal, seed=rp.color_seed or seed)       # designs with their own colour scheme still follow the chosen palette
         elif style in recolor.AUTO and (rp.color_seed or mood not in (None, "", "random")):
             if style in recolor.REMAP:
+                k = 0
+                while rp.color_seed and mood in (None, "", "random") and k < 12 and not recolor.lively(pal):      # a grey palette only when asked for
+                    k += 1
+                    pal = palettes.choose(random.Random(rp.color_seed + k * 7919), mood, allow_dark=allow_dark, season=season)
                 recolor.remap(doc, info, pal, seed=rp.color_seed or seed, mode=recolor.AUTO[style])
             else:
                 recolor.apply(doc, info, pal, seed=rp.color_seed or seed, mode=recolor.AUTO[style], auto=True)
