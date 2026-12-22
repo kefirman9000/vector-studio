@@ -534,6 +534,13 @@ AURA = [("#F21A10", [["#FFB81E", "#8AD01E", "#5AD08A", "#8AD0E8"], ["#D83AA8", "
         ("#FFD21E", [["#FFFFFF", "#8AE0F0", "#3A8AF0", "#4A3AC8"], ["#FFE0D0", "#FF8A6A", "#F03A5A", "#C01E6A"], ["#F0FFB0", "#7AD84A", "#1EA86A", "#0A6A6A"]], "#16121E", "#FFFFFF"), ("#0E5A4A", [["#FFF4C0", "#FFC83A", "#FF7A2A", "#E03A3A"], ["#FFE0F4", "#FF9AD0", "#D85AC0", "#7A3AB0"], ["#E8FFD0", "#9AE86A", "#3AC08A", "#1E8AA0"]], "#1A1030", "#C8F0D8")]
 
 
+def _round(polys, d):
+    """Grow shapes with truly round corners, using no more points than the eye needs."""
+    o = pc.PyclipperOffset(2.0, max(20.0, d * SC * 0.0008))
+    o.AddPaths(polys, pc.JT_ROUND, pc.ET_CLOSEDPOLYGON)
+    return o.Execute(d * SC)
+
+
 def aura_smile(rng, W, H, pal=None):
     bg, sets, ink, blush = rng.choice(AURA)
     doc = Doc(W, H, bg)
@@ -565,12 +572,12 @@ def aura_smile(rng, W, H, pal=None):
         n = 44
         g = _ramp(cols, n)
         for z in range(n - 1, -1, -1):
-            Q = _off(P, reach * ((z + 1) / n), pc.JT_ROUND)
-            Q = pc.CleanPolygons(_clip(Q, page, AND), m * 0.0006 * SC)
+            Q = _round(P, reach * ((z + 1) / n))
+            Q = _clip(Q, page, AND)
             if cut:
                 Q = _clip(Q, cut, SUB)
             _put(doc, "Glow", Q, g[z])
-        out = pc.CleanPolygons(_off(P, reach, pc.JT_ROUND), m * 0.0006 * SC)
+        out = _round(P, reach)
         _put(doc, "Lines", _clip(P, page, AND), ink)
         return out
     mode = rng.choice(["face", "face", "field", "field"])
@@ -586,7 +593,7 @@ def aura_smile(rng, W, H, pal=None):
             E = _clip(E, glow(shp, s * 0.165, sets[k], E), pc.CT_UNION)
         P = _polys([_ell(cx + s * 0.02, cy - s * 0.045, s * 0.04, s * 0.02, n=50)])
         for z in range(18, 0, -1):
-            _put(doc, "Glow", _clip(_off(P, s * 0.05 * z / 18, pc.JT_ROUND), E, SUB), mix(blush, bg, (z / 18) ** 0.8))
+            _put(doc, "Glow", _clip(_round(P, s * 0.05 * z / 18), E, SUB), mix(blush, bg, (z / 18) ** 0.8))
         if W > H * 1.25 or H > W * 1.25:                                     # more marks where the page is longer than the face
             for _ in range(40):
                 x, y = rng.uniform(0, W), rng.uniform(0, H)

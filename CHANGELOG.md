@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.196.1
+
+- Glowing aura marks: smooth round edges again.
+
 ## 1.196.0
 
 - **Twenty-two new styles in Retro 3D & dither:** paper cut canyon, pixel block medallion, whirling polygon panels, infinite frame kaleidoscope, interlocking glossy blobs, vaporwave crystal room, mirrored stripe burst, sun wheel collage, faceted triangle tiles, arc and bar lattice, interwoven color rings, folded fan rosette, letters in the dark, flowing thread sculpture, pixels with long shadows, nested line tiles, rolling gradient ribbon, isometric maze fields, rounded puzzle blocks, glowing aura marks, rainbow ray lettering, zigzag block tumble.
