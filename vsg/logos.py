@@ -667,8 +667,31 @@ def code_for(rng, fam=None, look=None):
     return f + 64 * ((look if look is not None else rng.randrange(len(PALS) * 6)) + 90 * rng.randrange(1, 90000))
 
 
+LOOK = 64 * 90 * 90000                                                        # a look (see logos3) sits above the mark's own code
+
+
+def with_look(code, k):
+    return code % LOOK + LOOK * (k + 1)
+
+
+def look_of(code):
+    k = code // LOOK - 1
+    return k if 0 <= k < 60 else None
+
+
+def layout(n, W, H):
+    """Columns and rows for n marks on this page."""
+    a, b = SPREAD[n]
+    if W > 1.7 * H:
+        return {4: (4, 1), 6: (3, 2), 9: (5, 2), 12: (4, 3), 16: (6, 3), 20: (7, 3)}[n]
+    if H > 1.7 * W:
+        return {4: (1, 4), 6: (2, 3), 9: (2, 5), 12: (3, 4), 16: (3, 6), 20: (3, 7)}[n]
+    return (a, b) if W >= H else (b, a)
+
+
 def read_code(code):
     """-> family, its three colours, and the random stream for its shape."""
+    code %= LOOK
     f = code % 64
     fam = TABLE[f] if f < len(TABLE) else TABLE[(code // 64) % len(TABLE)]
     q = (code // 64) % (len(PALS) * 6)
@@ -875,6 +898,26 @@ def _cut(a, b):
     return c.Execute(AND, pc.PFT_EVENODD, pc.PFT_NONZERO)
 
 
+def dense(a):
+    """The outline as smooth curves, then as many points along them (for areas that are cut into steps afterwards)."""
+    out = []
+    for r in a:
+        if len(r) < 3:
+            continue
+        q = Path()
+        clean_path([(x / K, y / K) for x, y in r], q, lambda x, y: (x, y))
+        pts = []
+        for cmd in q.cmds:
+            if cmd[0] in "ML":
+                pts.append(cmd[1:])
+            elif cmd[0] == "C":
+                b = (pts[-1], cmd[1:3], cmd[3:5], cmd[5:7])
+                m = max(16, min(48, int(math.dist(b[0], b[3]) * 90)))
+                pts += [_bez(b, z / m) for z in range(1, m + 1)]
+        out.append([(int(round(x * K)), int(round(y * K))) for x, y in pts])
+    return out
+
+
 def _draw_fade(doc, layer, pieces, f, tones, ang):
     """Every piece runs from its own colour to the next one, in flat steps (stock sites don't take real gradients)."""
     c, s = math.cos(ang), math.sin(ang)
@@ -887,20 +930,7 @@ def _draw_fade(doc, layer, pieces, f, tones, ang):
         a = grow(_union(ps, 0.0014), -0.0008, True)
         if not a:
             continue
-        curve = []                                                            # the outline as smooth curves, then as many points along them
-        for r in a:
-            q = Path()
-            clean_path([(x / K, y / K) for x, y in r], q, lambda x, y: (x, y))
-            pts = []
-            for cmd in q.cmds:
-                if cmd[0] in "ML":
-                    pts.append(cmd[1:])
-                elif cmd[0] == "C":
-                    b = (pts[-1], cmd[1:3], cmd[3:5], cmd[5:7])
-                    m = max(16, min(48, int(math.dist(b[0], b[3]) * 90)))
-                    pts += [_bez(b, z / m) for z in range(1, m + 1)]
-            curve.append(pts)
-        a = [[(int(round(x * K)), int(round(y * K))) for x, y in r] for r in curve]
+        a = dense(a)
         ts = [(x * c + y * s) / K for r in a for x, y in r]
         lo, hi = min(ts), max(ts)
         c0, c1 = tones[order[t][0]], tones[order[t][1]]
@@ -963,12 +993,7 @@ ABOUT = {"spin": ("Rotating Petals", "Rotating Abstract Symbols", ["rotation", "
 def _sheet(style, fams, name):
     def make(rng, W, H, pal=None):
         n = rng.choice([4, 6, 9, 9, 12, 12, 16] if fams else [9, 12, 12, 16, 20])
-        a, b = SPREAD[n]
-        cols, rows = (a, b) if W >= H else (b, a)
-        if W > 1.7 * H:
-            cols, rows = {4: (4, 1), 6: (3, 2), 9: (5, 2), 12: (4, 3), 16: (6, 3), 20: (7, 3)}[n]
-        elif H > 1.7 * W:
-            cols, rows = {4: (1, 4), 6: (2, 3), 9: (2, 5), 12: (3, 4), 16: (3, 6), 20: (3, 7)}[n]
+        cols, rows = layout(n, W, H)
         n = cols * rows
         look = "fade" if style == "marks_fade" else rng.choice(["mono", "color", "color", "color", "tint", "tiles", "dark"])
         bg = rng.choice(["#FFFFFF", "#FFFFFF", "#F7F5F0", "#F3F5F8"]) if look != "dark" else rng.choice(["#101421", "#16161A", "#0E2230"])
@@ -1116,7 +1141,7 @@ def symbol_board(rng, W, H, pal=None):
 
 def symbol_like(rng, W, H, pal=None):
     """The symbol of this code in the first place, and eight relatives: other colours, a badge, an outline, a blend, and new marks of the same kind."""
-    code = _seed(rng)
+    code = _seed(rng) % LOOK
     fam, p, mr = read_code(code)
     pieces, word = make_mark(mr, fam)
     bg = "#FFFFFF"
@@ -1235,4 +1260,10 @@ STYLES = {"symbol_one": "One logo symbol (no text)", "mixed_marks": "Mixed logo 
 STYLES.update({"marks_" + k: v for k, v in _more.LABELS.items()})
 GENERATORS = {"symbol_one": symbol_one, "symbol_plan": symbol_plan, "symbol_board": symbol_board, "symbol_like": symbol_like, "mixed_marks": _sheet("mixed_marks", None, "Mixed"), "marks_fade": _sheet("marks_fade", None, "Gradient")}
 GENERATORS.update({"marks_" + k: _sheet("marks_" + k, k, k) for k in FAMILIES})
-BY_CODE = ("symbol_one", "symbol_like", "symbol_board", "symbol_plan")       # styles whose seed is the code of one mark
+from . import logos3 as _looks  # noqa: E402
+STYLES.update({"symbol_styled": "One logo in a retro or modern look", "symbol_looks": "One logo in 12 looks"})
+GENERATORS.update({"symbol_styled": _looks.symbol_styled, "symbol_looks": _looks.symbol_looks})
+for _k, _row in enumerate(_looks.LOOKS):
+    STYLES["looks_" + _row[0]] = _looks.NAMES[_row[0]][1]
+    GENERATORS["looks_" + _row[0]] = _looks.look_sheet(_k)
+BY_CODE = ("symbol_one", "symbol_like", "symbol_board", "symbol_plan", "symbol_styled", "symbol_looks")       # styles whose seed is the code of one mark

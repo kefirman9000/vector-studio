@@ -225,7 +225,7 @@ class SimpleMode:
         lg = self.s_logo_row = ttk.Frame(mid)     # only for logos: work on with the one on screen
         lg.grid(row=7, column=0, sticky="ew", pady=(6, 0))
         self.s_logo_btns = []
-        for txt, st in (("✨ More like this", "symbol_like"), ("🎨 Color board", "symbol_board"), ("📐 On a grid", "symbol_plan"), ("⬛ Just this logo", "symbol_one")):
+        for txt, st in (("✨ More like this", "symbol_like"), ("🎭 12 looks", "symbol_looks"), ("🎨 Color board", "symbol_board"), ("📐 On a grid", "symbol_plan"), ("⬛ Just this logo", "symbol_one")):
             b = ttk.Button(lg, text=txt, command=lambda v=st: self._simple_logo(v))
             b.pack(side="left", padx=(0, 6))
             self.s_logo_btns.append(b)
@@ -1508,7 +1508,7 @@ class SimpleMode:
             return
         self.s_logo_row.grid()
         one = c["style"] in logos.BY_CODE
-        sheet = c["style"] == "symbol_like" or not one
+        sheet = c["style"] in ("symbol_like", "symbol_looks") or not one
         self.s_logo_hint.pack_forget()
         for b in self.s_logo_btns:
             b.pack_forget()
@@ -1528,7 +1528,7 @@ class SimpleMode:
     def _simple_logo_click(self, e):
         from vsg import logos
         c = self.s_cur
-        if not c or c["s"]["category"] != "Logo symbols" or (c["style"] in logos.BY_CODE and c["style"] != "symbol_like"):
+        if not c or c["s"]["category"] != "Logo symbols" or (c["style"] in logos.BY_CODE and c["style"] not in ("symbol_like", "symbol_looks")):
             return
         cv, ph = self.s_canvas, getattr(self, "_s_photo", None)
         if not ph:
@@ -1543,7 +1543,7 @@ class SimpleMode:
             return
         for x, y, h, code in info.get("cells", ()):
             if abs(u - x) < h and abs(v - y) < h:
-                self._simple_render(dict(s, params={k: q for k, q in s["params"].items() if k != "color_seed"}), "symbol_one", code, 0)
+                self._simple_render(dict(s, params={k: q for k, q in s["params"].items() if k != "color_seed"}), info.get("open", "symbol_one"), code, 0)
                 return
 
     @staticmethod
@@ -1837,7 +1837,7 @@ class SimpleMode:
             "Changing Colors, Shape, Holiday, Background, Detail or Size redraws the SAME design; only Style picks a new one. "
             "After 👍 Keep: Smart shows a new design, but if you had recolored the one you kept, it stays on it with new "
             "colors so you can keep more color versions. "
-            "Logos: click one in a set to open it, then ✨ More like this, 🎨 Color board or 📐 On a grid. 🎲 Mix it up varies size, detail and layout on every new design. "
+            "Logos: click one in a set to open it, then ✨ More like this, 🎭 12 looks, 🎨 Color board or 📐 On a grid. 🎲 Mix it up varies size, detail and layout on every new design. "
             "🎲 Random holiday gives each design a different holiday.\n\n"
             "3. Tick the sites you sell on and press 💾 Save. Titles, keywords, sizes and the spreadsheets for each "
             "site are done for you, following each site's rules.\n\n"

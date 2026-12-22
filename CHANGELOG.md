@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.202.0
+
+- **Fourteen looks for logo symbols:** 70s sunset, rainbow outline, vintage stamp, engraving, retro 3D block, sticker, neon, two-ink print, pop art, 8-bit pixels, Y2K chrome, modern app icon, offset line and sun ray badge.
+- **12 looks** button on the Create page: one logo in twelve looks at once; click one to open it large.
+
 ## 1.201.1
 
 - Gradient logo symbols: no more faint lines between the color steps.
