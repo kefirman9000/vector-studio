@@ -28,8 +28,8 @@ def _rot(pts, a, cx, cy):
     return [(cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c) for x, y in pts]
 
 
-def _stripes_bg(doc, W, H, rng, ink, step, ang):
-    """Fine parallel stripes over the whole page."""
+def _stripes_bg(doc, W, H, rng, ink, step, ang, region=None):
+    """Fine parallel stripes over the whole page (or only inside `region`, a list of points)."""
     import pyclipper as pc
     L = math.hypot(W, H)
     rings = []
@@ -40,6 +40,8 @@ def _stripes_bg(doc, W, H, rng, ink, step, ang):
         rings.append(_rot([(x + W / 2, y + H / 2) for x, y in pts], ang, W / 2, H / 2))
     page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
     R = _clip(_union(_polys(rings)), page, pc.CT_INTERSECTION)
+    if region is not None:
+        R = _clip(R, _polys([region]), pc.CT_INTERSECTION)
     doc.add("Background", Shape(evenodd=True, path=_to_path(R), fill=ink))
 
 
@@ -95,7 +97,7 @@ def peel_sheet(rng, W, H, pal=None):
         _stripes_bg(doc, W, H, rng, INK, m / rng.choice([40, 55, 70]), math.radians(rng.choice([45, -45, 30, -60, 0, 90])))
     spec_name = _vivid(rng)
     ramp = _ramp(SPECTRA[spec_name], 18)
-    dark = [mix(INK, "#9DA2B5", t) for t in [i / 13 for i in range(14)]]     # a stepped graphite gradient
+    dark = [mix(INK, "#D2D5E0", t ** 1.1) for t in [i / 15 for i in range(16)]]   # a stepped graphite-to-silver gradient
     if rng.random() < 0.5:
         dark = dark[::-1]
     nsheets = rng.choice([1, 1, 2])
@@ -130,10 +132,34 @@ def peel_sheet(rng, W, H, pal=None):
         doc.add("Shadow", Shape(polygon(sh), fill=mix(bg, "#000000", 0.18)))
         gdir = (math.cos(ang + 0.4), math.sin(ang + 0.4))
         _fill_bands(doc, "Sheet", sheet, (cx - w * 0.6, cy - h * 0.6), gdir, math.hypot(w, h) * 1.1, dark)
+        if rng.random() < 0.4:                         # fine stripes printed over half the sheet
+            import pyclipper as pc
+            st = []
+            step = m / 90
+            sa = ang + math.radians(rng.choice([0, 90, 45]))
+            for i in range(-200, 200):
+                o = i * step
+                st.append(_rot([(cx - 2 * m, cy + o), (cx + 2 * m, cy + o), (cx + 2 * m, cy + o + step * 0.45), (cx - 2 * m, cy + o + step * 0.45)],
+                               sa, cx, cy))
+            half = _rot([(cx - w, cy - h), (cx + w * 0.1, cy - h), (cx - w * 0.2, cy + h), (cx - w, cy + h)], ang, cx, cy)
+            R = _clip(_clip(_union(_polys(st)), _polys([sheet]), pc.CT_INTERSECTION), _polys([half]), pc.CT_INTERSECTION)
+            if R:
+                doc.add("Sheet", Shape(evenodd=True, path=_to_path(R), fill=mix(INK, "#FFFFFF", 0.08)))
         doc.add("Flap", Shape(polygon([(x + m * 0.008, y + m * 0.012) for x, y in flap]), fill=mix(INK, bg, 0.35)))
         L = math.hypot(C2[0] - foot[0], C2[1] - foot[1]) or 1.0
         d = ((C2[0] - foot[0]) / L, (C2[1] - foot[1]) / L)
-        _pixel_fill(doc, "Flap", flap, foot, d, L, ramp, m / rng.choice([45, 60, 75]), rng)
+        cell = m / rng.choice([45, 60, 75])
+        _pixel_fill(doc, "Flap", flap, foot, d, L, ramp, cell, rng)
+        # a bright edge along the fold
+        Pp, Qq = flap[0], flap[2]
+        doc.add("Flap", Shape(polygon([Pp, Qq, (Qq[0] + d[0] * m * 0.008, Qq[1] + d[1] * m * 0.008), (Pp[0] + d[0] * m * 0.008, Pp[1] + d[1] * m * 0.008)]),
+                              fill="#FFFFFF"))
+        if rng.random() < 0.6:                         # a few pixels trailing off the tip
+            for k in range(rng.randint(5, 10)):
+                dist = L * (1.05 + 0.08 * k) + rng.uniform(-1, 1) * cell
+                side = rng.uniform(-1, 1) * cell * (1 + k * 0.4)
+                px_, py_ = foot[0] + d[0] * dist - d[1] * side, foot[1] + d[1] * dist + d[0] * side
+                doc.add("Flap", Shape(rect(px_, py_, cell, cell), fill=ramp[min(len(ramp) - 1, int(len(ramp) * (0.85 + rng.uniform(-0.1, 0.14))))]))
     seal(doc, W, H)
     title = (f"Folded Dark Gradient Sheet with a Peeled Corner Revealing a Pixelated {'' if spec_name == 'spectrum' else spec_name.title() + ' '}Spectrum, "
              f"{'Op Art Stripes, ' if stripes else ''}Contemporary Abstract Art Background")
@@ -151,9 +177,10 @@ def slice_sphere(rng, W, H, pal=None):
     doc.layer("Plates")
     m = min(W, H)
     spec_name = _vivid(rng)
-    form = rng.choice(["sphere", "sphere", "dome", "vertical"])
+    form = rng.choice(["sphere", "sphere", "vertical"])
+    spread = rng.uniform(1.15, 1.4)                     # plates pulled apart so they float
     k = rng.choice([9, 11, 13, 15])
-    R = m * (0.36 if form != "dome" else 0.44)
+    R = m * 0.3
     cx, cy = W / 2, H / 2 + (R * 0.35 if form == "dome" else 0)
     tilt = rng.uniform(0.16, 0.24)
     gap = rng.uniform(0.5, 0.62)                        # share of each slice left as a gap
@@ -162,7 +189,12 @@ def slice_sphere(rng, W, H, pal=None):
         ramp = ramp[::-1]
     lo = 0 if form != "dome" else k // 2
     if form != "vertical":
-        doc.add("Floor", Shape(polygon([(cx + math.cos(a) * R * 0.9, cy + R * 1.08 + math.sin(a) * R * 0.12)
+        if rng.random() < 0.5:                          # a thin ring behind
+            rr = R * spread * 1.25
+            ring = [(cx + math.cos(a) * rr, cy + math.sin(a) * rr) for a in [i / 90 * 2 * math.pi for i in range(90)]]
+            inner = [(cx + math.cos(a) * rr * 0.97, cy + math.sin(a) * rr * 0.97) for a in [i / 90 * 2 * math.pi for i in range(90)]][::-1]
+            doc.add("Floor", Shape(evenodd=True, path=_to_path(_polys([ring, None, inner])), fill=mix(bg, ramp[len(ramp) // 2], 0.6)))
+        doc.add("Floor", Shape(polygon([(cx + math.cos(a) * R * 0.9, cy + R * spread * 1.12 + math.sin(a) * R * 0.12)
                                         for a in [i / 40 * 2 * math.pi for i in range(40)]]),
                                fill=mix(bg, "#000000" if not dark else "#FFFFFF", 0.08)))
     order = range(lo, k)
@@ -176,7 +208,7 @@ def slice_sphere(rng, W, H, pal=None):
         col = ramp[idx]
         top_c, side_c = mix(col, "#FFFFFF", 0.18), mix(col, "#000000", 0.3)
         if form != "vertical":
-            y = cy + u * R
+            y = cy + u * R * spread
             # side: the lower half of the rim, then the top face
             side = [(cx + math.cos(a) * r, y + math.sin(a) * r * tilt) for a in [math.pi * j / 30 for j in range(31)]]
             side += [(cx + math.cos(a) * r, y + th + math.sin(a) * r * tilt) for a in [math.pi * (30 - j) / 30 for j in range(31)]]
@@ -186,7 +218,7 @@ def slice_sphere(rng, W, H, pal=None):
             inner = [(cx + math.cos(a) * r * 0.62, y + math.sin(a) * r * 0.62 * tilt) for a in [2 * math.pi * j / 60 for j in range(60)]]
             doc.add("Plates", Shape(polygon(inner), fill=mix(top_c, col, 0.5)))
         else:
-            x = cx + u * R
+            x = cx + u * R * spread
             side = [(x + math.sin(a) * r * tilt, cy - math.cos(a) * r) for a in [math.pi * j / 30 for j in range(31)]]
             side += [(x + th + math.sin(a) * r * tilt, cy - math.cos(a) * r) for a in [math.pi * (30 - j) / 30 for j in range(31)]]
             doc.add("Plates", Shape(polygon(side), fill=side_c))
@@ -228,13 +260,20 @@ def _offset_poly(pts, d):
     return out
 
 
+def _rings_from(sh):
+    from .core import subpaths
+    return [list(r) for r in subpaths(sh.path)]
+
+
 def chrome_bolt(rng, W, H, pal=None):
     bg = rng.choice(PAPERS)
     doc = Doc(W, H, bg)
     doc.layer("Background")
     doc.layer("Ribbon")
     m = min(W, H)
-    _stripes_bg(doc, W, H, rng, INK, m / rng.choice([30, 42, 56]), math.radians(rng.choice([0, 90, 45, -45])))
+    stripe_step = m / rng.choice([30, 42, 56])
+    angs = rng.sample([0, 90, 45, -45], 2)
+    split = rng.random() < 0.65                       # the stripes turn where the ribbon crosses
     look = rng.choice(["metal", "metal", "spectrum"])
     spec_name = _vivid(rng)
     cols = _ramp(METAL, 14) if look == "metal" else _ramp(SPECTRA[spec_name], 14)
@@ -254,6 +293,16 @@ def chrome_bolt(rng, W, H, pal=None):
             else:
                 pts.append((base + off, -H * 0.05 + t * H * 1.1))
         width = m * rng.uniform(0.16, 0.24)
+        if r_ == 0:
+            if split:
+                import pyclipper as pc
+                horiz_ = W >= H
+                above = pts + ([(W * 1.2, -H), (-W * 0.2, -H)] if horiz_ else [(W * 2, H * 1.2), (W * 2, -H * 0.2)])
+                below = pts + ([(W * 1.2, H * 2), (-W * 0.2, H * 2)] if horiz_ else [(-W, H * 1.2), (-W, -H * 0.2)])
+                for region, a_ in ((above, angs[0]), (below, angs[1])):
+                    _stripes_bg(doc, W, H, rng, INK, stripe_step, math.radians(a_), region=region)
+            else:
+                _stripes_bg(doc, W, H, rng, INK, stripe_step, math.radians(angs[0]))
         edges = [_offset_poly(pts, -width / 2 + width * j / nb) for j in range(nb + 1)]
         # shadow
         outer = edges[0] + edges[-1][::-1]

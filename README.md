@@ -15,6 +15,20 @@ A Windows desktop app that batch-generates original vector art for **Adobe Stock
 
 **Seasons and holidays:** Christmas, Winter, Valentine's Day, Easter, Spring, Summer, Autumn, Halloween, Lunar New Year, Diwali, Ramadan & Eid, Hanukkah, Holi, St. Patrick's Day, Thanksgiving, New Year, Independence Day, Earth Day and Mother's Day, each with its own motifs, palettes, icons and keywords. A calendar shows what to make now; agencies suggest uploading holiday content months ahead, and you can set the window.
 
+## New in 1.187.0
+- **Wallpapers.** Preview tab → 🖼 Wallpaper renders the current design at an exact screen size: this screen, desktop
+  (Full HD, QHD, 4K, ultrawide, MacBook, dual monitor), phone (iPhone, Pro Max, SE, Android, Pixel) or tablet.
+  - **Set as desktop wallpaper** puts it on your desktop straight away (Windows; macOS and GNOME/KDE too).
+  - **Send to phone** shares it over your Wi-Fi: scan the QR code with the phone's camera, save the picture, set it as
+    your wallpaper. The phone must be on the same network; allow private networks if Windows asks about the firewall.
+    Sharing stops when you close the window. (QR codes need the `qrcode` package, now in requirements.txt.)
+  - **Save…** writes a PNG or JPEG. 🎲 tries another design at the same size.
+- **Wallpaper mode.** Artboard size now lists every wallpaper size ("Wallpaper · …"): pick one and previews are drawn
+  in that screen's shape, ready for the Wallpaper button.
+- Peeled sheets, sliced spheres and zigzag ribbons refined: silver-to-graphite sheets with a bright fold edge, stripes
+  on half the sheet and pixels trailing off the flap; spheres pulled apart into floating plates with an optional ring;
+  stripes that turn direction where the ribbon crosses.
+
 ## New in 1.149.0
 
 - Casino & games: chess and billiards. Chess pieces sets (solid, wooden or outline), a chess board with coordinates in the opening or a mid-game position (with captured pieces beside it on wide pages), a seamless chess pattern, the sixteen billiard balls as a set or racked, and a top-down pool table with racked balls, the cue ball and a cue.

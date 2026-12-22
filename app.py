@@ -1488,10 +1488,12 @@ class App(SimpleMode, tk.Tk):
         self.font_btn.pack(side="left", padx=4)
         # the main action stays in view on the right however narrow the panel; the rarer ones sit in a menu
         ttk.Button(bar, text="⬇ Export this", command=self._export_current, style="Accent.TButton").pack(side="right", padx=(4, 0))
+        ttk.Button(bar, text="🖼 Wallpaper", command=self._wallpaper_dialog).pack(side="right", padx=4)
         pm_ = ttk.Menubutton(bar, text="⋯", width=3)
         pmm = tk.Menu(pm_, tearoff=0)
         pmm.add_command(label="▦ Variations (Ctrl+B)", command=self._variations)
         pmm.add_command(label="✎ Edit title and keywords…", command=self._edit_current_meta)
+        pmm.add_command(label="🖼 Wallpaper: set on desktop or send to phone…", command=self._wallpaper_dialog)
         pmm.add_separator()
         pmm.add_command(label="🔒 Lock seed (keep this layout)", command=self._lock_seed)
         pmm.add_command(label="🔓 Unlock seed", command=lambda: self.seed.set(""))
@@ -1921,7 +1923,7 @@ class App(SimpleMode, tk.Tk):
             self.style_vars[key] = v
             ncol = 1 if max(len(x) for x in mod.STYLES.values()) > 20 else 2
             ttk.Checkbutton(self.styles_box, text=label, variable=v).grid(row=i // ncol, column=i % ncol, sticky="w", padx=(0, 8), pady=1)
-        names = [s[0] for s in batch.SIZES[kind]] + ["Custom"]
+        names = [s[0] for s in batch.SIZES[kind]] + ["Custom"] + self._wall_size_names()
         self.size_cb["values"] = names
         self.size_preset.set(names[0])
         self._apply_size_preset()
@@ -1939,7 +1941,193 @@ class App(SimpleMode, tk.Tk):
             if n == self.size_preset.get():
                 self.W.set(w)
                 self.H.set(h)
+        from vsg import wallpaper
+        for d in self._wall_devices():                 # wallpaper mode: the design drawn in the screen's shape
+            if "Wallpaper · " + wallpaper.label(d) == self.size_preset.get():
+                w, h = wallpaper.design_size(d[2], d[3])
+                self.W.set(w)
+                self.H.set(h)
+                self.wall_device = d
         self._validate_size()
+
+    # ---------------------------------------------------------------- wallpapers
+    def _wall_devices(self):
+        if not getattr(self, "_wall_dev_cache", None):
+            from vsg import wallpaper
+            self._wall_dev_cache = wallpaper.devices()
+        return self._wall_dev_cache
+
+    def _wall_size_names(self):
+        from vsg import wallpaper
+        return ["Wallpaper · " + wallpaper.label(d) for d in self._wall_devices()]
+
+    def _wallpaper_dialog(self):
+        """The current design as a wallpaper: pick a screen size, then set it on this desktop, save it, or send it
+        to a phone on the same Wi-Fi with a QR code."""
+        if not self.cur:
+            messagebox.showinfo(APP_TITLE, "Preview a design first.")
+            return
+        from vsg import wallpaper
+        style, seed, cs = self.cur
+        h = self._cur_history()
+        s = h[5] if h else self.settings()
+        mod = batch.CATEGORIES[s["category"]][1]
+        devs = self._wall_devices()
+        names = [wallpaper.label(d) for d in devs]
+        win = tk.Toplevel(self)
+        win.title("Wallpaper")
+        win.geometry("560x720")
+        win.transient(self)
+        f = ttk.Frame(win, padding=12)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text="Screen size").pack(anchor="w")
+        dv = tk.StringVar()
+        cur_dev = getattr(self, "wall_device", None)
+        dv.set(wallpaper.label(cur_dev) if cur_dev and wallpaper.label(cur_dev) in names else names[0])
+        cb = ttk.Combobox(f, textvariable=dv, values=names, state="readonly")
+        cb.pack(fill="x")
+        cv = tk.Canvas(f, width=520, height=480, bg=self.canvas_bg, highlightthickness=0)
+        cv.pack(pady=8)
+        info = ttk.Label(f, text="", style="Hint.TLabel", wraplength=520)
+        info.pack(anchor="w")
+        row = ttk.Frame(f)
+        row.pack(fill="x", pady=(8, 0))
+        state = {"img": None, "gen": 0, "style": style, "seed": seed, "share": None}
+
+        def dev():
+            return devs[names.index(dv.get())]
+
+        def draw():
+            cv.delete("all")
+            im = state["img"]
+            if im is None:
+                cv.create_text(260, 240, text="Rendering…", fill="#888")
+                return
+            t = im.copy()
+            t.thumbnail((500, 470))
+            state["tk"] = ImageTk.PhotoImage(t)
+            cv.create_image(260, 240, image=state["tk"])
+
+        def build():
+            state["gen"] += 1
+            g = state["gen"]
+            state["img"] = None
+            draw()
+            d = dev()
+            info.configure(text=f"Rendering {d[2]} x {d[3]}…")
+            box = {}
+
+            def work():
+                try:
+                    box["img"], _ = wallpaper.make(mod, state["style"], state["seed"], d[2], d[3], s["mood"], s["season"], s["params"])
+                except Exception as e:
+                    box["err"] = str(e)
+
+            def check():
+                if g != state["gen"]:
+                    return
+                if t.is_alive():
+                    win.after(120, check)
+                    return
+                if "err" in box:
+                    info.configure(text=f"Couldn't render: {box['err']}")
+                    return
+                state["img"] = box["img"]
+                draw()
+                info.configure(text=f"{d[2]} x {d[3]} px · {state['style']} · seed {state['seed']}")
+            t = threading.Thread(target=work, daemon=True)
+            t.start()
+            win.after(120, check)
+
+        def save_path(ext="png"):
+            d = dev()
+            return os.path.join(wallpaper.wallpaper_dir(), f"vector_studio_{state['style']}_{state['seed']}_{d[2]}x{d[3]}.{ext}")
+
+        def ready():
+            if state["img"] is None:
+                messagebox.showinfo(APP_TITLE, "Still rendering, one moment.", parent=win)
+                return False
+            return True
+
+        def set_desk():
+            if not ready():
+                return
+            p_ = save_path()
+            state["img"].save(p_)
+            ok, msg = wallpaper.set_desktop(p_)
+            info.configure(text=msg + ("" if ok else f" Saved at {p_}"))
+
+        def save_as():
+            if not ready():
+                return
+            d = dev()
+            p_ = filedialog.asksaveasfilename(parent=win, defaultextension=".png", filetypes=[("PNG", "*.png"), ("JPEG", "*.jpg")],
+                                              initialfile=f"wallpaper_{state['style']}_{d[2]}x{d[3]}.png")
+            if p_:
+                im = state["img"]
+                (im.save(p_, quality=95) if p_.lower().endswith((".jpg", ".jpeg")) else im.save(p_))
+                info.configure(text=f"Saved {p_}")
+
+        def to_phone():
+            if not ready():
+                return
+            p_ = save_path()
+            state["img"].save(p_)
+            if state["share"]:
+                state["share"].stop()
+            try:
+                state["share"] = wallpaper.PhoneShare(p_)
+            except OSError as e:
+                messagebox.showerror(APP_TITLE, f"Couldn't start sharing: {e}", parent=win)
+                return
+            url = state["share"].url
+            qw = tk.Toplevel(win)
+            qw.title("Send to phone")
+            qw.transient(win)
+            qf = ttk.Frame(qw, padding=14)
+            qf.pack(fill="both", expand=True)
+            ttk.Label(qf, text="Scan with your phone's camera", font=("Segoe UI", 12, "bold")).pack()
+            q = wallpaper.qr_image(url)
+            if q is not None:
+                q.thumbnail((300, 300))
+                qw._qr = ImageTk.PhotoImage(q)
+                ttk.Label(qf, image=qw._qr).pack(pady=8)
+            else:
+                ttk.Label(qf, text="(Install the qrcode package for a QR code: pip install qrcode)", style="Hint.TLabel").pack(pady=4)
+            e = ttk.Entry(qf, width=34, justify="center")
+            e.insert(0, url)
+            e.configure(state="readonly")
+            e.pack(pady=4)
+            ttk.Label(qf, text="The phone must be on the same Wi-Fi as this computer. It opens a page with the picture: save it, "
+                               "then set it as your wallpaper from Photos or Settings. If Windows asks about the firewall, allow "
+                               "private networks. Sharing stops when you close this window.", wraplength=320, style="Hint.TLabel").pack(pady=6)
+
+            def stop():
+                if state["share"]:
+                    state["share"].stop()
+                    state["share"] = None
+                qw.destroy()
+            ttk.Button(qf, text="Done", command=stop, style="Accent.TButton").pack(pady=(4, 0))
+            qw.protocol("WM_DELETE_WINDOW", stop)
+
+        def reroll():
+            ss = s.get("styles") or [state["style"]]
+            state["style"] = random.choice(ss)
+            state["seed"] = random.randrange(10 ** 6, 10 ** 7)
+            build()
+
+        ttk.Button(row, text="🖥 Set as desktop wallpaper", command=set_desk, style="Accent.TButton").pack(side="left")
+        ttk.Button(row, text="📱 Send to phone", command=to_phone).pack(side="left", padx=6)
+        ttk.Button(row, text="Save…", command=save_as).pack(side="left")
+        ttk.Button(row, text="🎲", width=3, command=reroll).pack(side="right")
+
+        def close():
+            if state["share"]:
+                state["share"].stop()
+            win.destroy()
+        win.protocol("WM_DELETE_WINDOW", close)
+        cb.bind("<<ComboboxSelected>>", lambda e: build())
+        build()
 
     def _validate_size(self):
         try:
