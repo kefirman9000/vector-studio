@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.191.0
+
+- **Sixteen new styles in Retro 3D & dither:** neon stripe weave, kinetic line diamond, liquid gradient stripes, glitch color room, looping racing stripe ribbon, iridescent ribbon scribble, striped circle patchwork, morphing ring tunnel, interleaved color discs, woven color plaid, curved color band tiles, bold blob panels, pastel gradient stage, minimal gradient city, isometric gradient castle, dissolving block tower.
+
 ## 1.190.0
 
 - **Eight new styles in Retro 3D & dither:** glossy 3D rings and rods, impossible triangles, isometric field of steps, checkered vortex, woven tubes, arcade of arches, deep color wells, striped spheres.

@@ -71,7 +71,7 @@ def _grad(doc, layer, polys, a, b, cols):
     dx, dy = dx / L, dy / L
     far, n = L * 20 + 9000, len(cols)
     for i, c in enumerate(cols):
-        s, e = (-far if i == 0 else L * i / n), far           # each band runs on under the next ones, so no seam can show between them
+        s, e = (-far if i == 0 else L * i / n), (far if i == n - 1 else L * (i + 2) / n)      # each band runs on under the next one, so no seam can show
         band = [(a[0] + dx * s - dy * far, a[1] + dy * s + dx * far), (a[0] + dx * e - dy * far, a[1] + dy * e + dx * far),
                 (a[0] + dx * e + dy * far, a[1] + dy * e - dx * far), (a[0] + dx * s + dy * far, a[1] + dy * s - dx * far)]
         _put(doc, layer, _clip(_polys([band]), polys, AND), c)
