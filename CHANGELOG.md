@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.200.0
+
+- **New category, Logo symbols:** original logo marks without any text. One big symbol, a mixed set, a symbol with its construction grid, or sets of one kind (cut-outs, petals, tiles, stripes, knots, overlaps, cubes, folds, dots, nature, rings, shields). Clean curves with few points.
+- **Three new styles in Retro 3D & dither:** patterned city skyline, patterned folk flowers, patterned still life.
+- Create page: Logos, Retro & abstract and five more categories that were missing from the list can now be picked there.
+
 ## 1.199.0
 
 - **Four new styles in Retro 3D & dither:** patterned portraits in tiles, patterned animals, patterned hills and trees, stacked toy block town.

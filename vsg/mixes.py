@@ -19,7 +19,7 @@ MARKET = {
     "Borders & design elements": 5, "Badges, frames, dividers": 5, "Cards & invitations": 5, "Textures": 5,
     "Medical & science": 5, "Eco & green energy": 5, "Isometric": 5, "Sale banners & tags": 5, "Botanical": 5,
     "Collections & stickers": 4, "Social media highlights": 4, "Cybersecurity": 4, "World maps": 4,
-    "Emblems & certificates": 4, "3D icons & shapes": 4, "Food & drink": 4, "Mandalas & geometric": 3,
+    "Emblems & certificates": 4, "Logo symbols": 4, "3D icons & shapes": 4, "Food & drink": 4, "Mandalas & geometric": 3,
     "Flags of the world": 3, "Calendars": 3, "Travel & summer": 3, "Christmas": 3, "Holidays (paper cut)": 3,
     "Retro posters": 3, "Kids": 3, "Kids worksheets": 3, "Packaging labels": 3, "Beauty & spa": 3,
     "Wedding stationery": 2, "Planners & lists": 2, "Zodiac & astrology": 2, "Retro & love": 2, "Music": 2,

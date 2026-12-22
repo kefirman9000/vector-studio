@@ -21,6 +21,8 @@ VIDEO = "Video scenes"          # only designs that make a real video (they move
 PICKS = [
     ("🎲", "Anything", ANYTHING),
     ("🎞", "Video scenes", VIDEO),
+    ("🎨", "Retro & abstract", "Retro 3D & dither"),
+    ("🔷", "Logos", "Logo symbols"),
     ("🌈", "Backgrounds", "Abstract backgrounds"),
     ("💻", "Tech", "Tech & digital"),
     ("💰", "Finance", "Finance & business"),
@@ -74,8 +76,13 @@ PICKS = [
     ("🏳", "Flags", "Flags of the world"),
     ("🧑‍💼", "People", "People & concept scenes"),
     ("🕺", "Pop figures", "Pop graffiti figures"),
-    ("🎨", "Face art", "Abstract face art"),
+    ("🎭", "Face art", "Abstract face art"),
     ("🙋", "Characters", "Character styles"),
+    ("🔥", "Trending sets", "Trending element sets"),
+    ("🐣", "Spring", "Spring holidays"),
+    ("🎰", "Casino", "Casino & games"),
+    ("👶", "Family", "Family & baby"),
+    ("🎣", "Hobbies", "Hobbies & lifestyle"),
 ]
 NO_HOLIDAY = "No holiday"
 RANDOM_HOLIDAY = "🎲 Random holiday"
