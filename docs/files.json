@@ -1,5 +1,5 @@
 {
-"build": "bc74f9795c",
+"build": "42504db031",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -217,7 +217,7 @@
 "vsg/updater.py": "bb92bb1d99",
 "vsg/uploader.py": "9fbd10ebf0",
 "vsg/valentine2.py": "69f738f687",
-"vsg/version.py": "e7fd7b7fcd",
+"vsg/version.py": "850a8753aa",
 "vsg/wallpaper.py": "2cd24cba73",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "a2e3006ff4",

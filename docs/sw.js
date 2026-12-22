@@ -27,8 +27,10 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (url.origin === self.location.origin) {
-    e.respondWith(fetch(e.request).then((r) => {
-      if (r.ok) caches.open(CACHE).then((c) => c.put(e.request, r.clone()));
+    // "no-cache": always ask the server whether the page changed, never trust the browser's own 10-minute copy
+    const ask = e.request.mode === "navigate" ? new Request(e.request.url, { cache: "no-cache" }) : new Request(e.request, { cache: "no-cache" });
+    e.respondWith(fetch(ask).then((r) => {
+      if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }   // copied before the page reads it
       return r;
     }).catch(() => caches.match(e.request, { ignoreSearch: url.pathname.endsWith("files.json") })));
   }

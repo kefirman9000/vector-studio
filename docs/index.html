@@ -82,7 +82,53 @@
   <div id="ltext">Loading Vector Studio…</div>
   <div id="bar"><i></i></div>
   <div style="color:var(--dim);font-size:12px;max-width:320px">The first visit downloads about 25 MB. After that it opens fast and works offline.</div>
+  <div class="row" style="margin-top:14px;justify-content:center">
+    <button class="btn" onclick="vsReport()">🐞 Report a problem</button>
+    <button class="btn" onclick="vsFresh()">↻ Reload fresh</button>
+  </div>
 </div>
+<div id="report" style="display:none;position:fixed;inset:0;z-index:60;background:#0f1115;color:#e8eaf0;padding:18px;overflow:auto">
+  <h3 style="margin:4px 0 8px">Report a problem</h3>
+  <textarea id="rWhat" rows="3" placeholder="What went wrong? (optional)" style="width:100%;box-sizing:border-box;background:#1a1e27;color:inherit;border:1px solid #2a2f3a;border-radius:10px;padding:10px;font:inherit"></textarea>
+  <pre id="rLog" style="white-space:pre-wrap;word-break:break-word;font-size:12px;color:#9aa3b2;background:#1a1e27;border-radius:10px;padding:10px;max-height:42vh;overflow:auto"></pre>
+  <div class="row" style="flex-wrap:wrap">
+    <button class="btn pri" id="rSend">Open as GitHub issue</button>
+    <button class="btn" id="rCopy">Copy report</button>
+    <button class="btn" id="rClose">Close</button>
+  </div>
+  <p style="font-size:12px;color:#9aa3b2">GitHub issues on this project are public. Nothing is sent until you press Submit there.</p>
+</div>
+<script>
+// Problem reports: plain page code that runs before anything is downloaded, so it works even when the app can't start.
+(function () {
+  const t0 = Date.now(), lines = [], REPO = "https://github.com/kefirman9000/vector-studio";
+  const el = (id) => document.getElementById(id);
+  window.vsLog = (t) => { lines.push(((Date.now() - t0) / 1000).toFixed(1) + "s " + t); if (lines.length > 60) lines.splice(5, 1); };
+  addEventListener("error", (e) => vsLog("page error: " + (e.message || "a file failed to load") + (e.lineno ? " (line " + e.lineno + ")" : "")));
+  addEventListener("unhandledrejection", (e) => vsLog("page error: " + (e.reason && e.reason.message || e.reason)));
+  const report = () => "Browser: " + navigator.userAgent + "\nScreen: " + innerWidth + "x" + innerHeight + ", online: " + navigator.onLine +
+    "\nOn screen: " + (el("loading").style.display === "none" ? "app running" : el("ltext").textContent) + "\n\nLog:\n" + lines.join("\n");
+  window.vsReport = () => { el("rLog").textContent = report(); el("report").style.display = "block"; };
+  el("rClose").onclick = () => { el("report").style.display = "none"; };
+  el("rCopy").onclick = async () => {
+    const text = el("rWhat").value + "\n\n" + report();
+    try { await navigator.clipboard.writeText(text); }
+    catch (err) { const a = document.createElement("textarea"); a.value = text; el("report").append(a); a.select(); document.execCommand("copy"); a.remove(); }
+    el("rCopy").textContent = "Copied ✓"; setTimeout(() => { el("rCopy").textContent = "Copy report"; }, 1500);
+  };
+  el("rSend").onclick = () => {
+    const what = el("rWhat").value.trim();
+    const body = (what || "(no description)") + "\n\n```\n" + report().slice(-4000) + "\n```";
+    open(REPO + "/issues/new?title=" + encodeURIComponent("Phone page: " + (what.split("\n")[0].slice(0, 70) || "problem")) + "&body=" + encodeURIComponent(body), "_blank");
+  };
+  // throw away the saved copies of the app (not the picks or ratings) and load it again
+  window.vsFresh = async () => {
+    try { for (const k of await caches.keys()) await caches.delete(k); } catch (err) {}
+    try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (err) {}
+    location.replace(location.pathname + "?r=" + Date.now());
+  };
+})();
+</script>
 <header>
   <span class="logo">VS</span>
   <select id="cat"></select>
@@ -108,6 +154,7 @@
   <p>On the PC: Create page → <b>📱 Import phone picks…</b>. Your ⭐ designs land in KEPT at full detail, with any edits you made (scale, colors, 3D angle); all your swipes count as ratings.</p>
   <div class="row">
     <button class="btn" id="clearBtn">Clear after export…</button>
+    <button class="btn" onclick="vsReport()">🐞 Report a problem</button>
     <button class="btn" id="closeSheet">Close</button>
   </div>
 </div>
@@ -184,6 +231,10 @@ function weights() {
 const worker = new Worker("worker.js");
 worker.onmessage = (e) => {
   const m = e.data;
+  if (m.type === "log") { vsLog(m.text); return; }
+  if (m.type === "progress") vsLog(m.text);
+  if (m.type === "fatal" || m.type === "failed") vsLog(m.type + ": " + m.error);
+  if (m.type === "ready") vsLog("ready");
   if (m.type === "progress") { $("ltext").textContent = m.text; $("bar").firstChild.style.width = m.pct + "%"; }
   else if (m.type === "ready") { catalog = m.catalog; setupPickers(); $("loading").style.display = "none"; refill(); }
   else if (m.type === "fatal") { $("ltext").textContent = "Couldn't start: " + m.error; $("bar").style.display = "none"; }
@@ -210,6 +261,7 @@ worker.onmessage = (e) => {
     refill();
   }
 };
+worker.onerror = (e) => { vsLog("worker error: " + (e.message || "worker.js failed to load")); $("ltext").textContent = "Couldn't start: " + (e.message || "worker.js failed to load"); };
 worker.postMessage({ type: "init" });
 
 function setupPickers() {
