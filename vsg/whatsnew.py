@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.212.0": [("Retro 3D & dither", k) for k in ("bowling_alley", "record_store", "retro_diner", "facet_melt", "crystal_cave")],
     "1.211.0": [("Retro 3D & dither", k) for k in ("gradient_isles", "gradient_spire", "facet_clown", "facet_wild", "roller_disco", "deep_reef")],
     "1.210.0": [("Retro 3D & dither", k) for k in ("facet_pets", "lounge_pets", "gradient_pile", "pop_burst")],
     "1.209.0": [("Retro 3D & dither", k) for k in ("astro_ride", "groove_gang", "arcade_hall", "forest_light", "stripe_poster")],

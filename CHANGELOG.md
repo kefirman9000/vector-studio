@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.212.0
+
+- Five new styles in Retro 3D & dither: an isometric bowling alley, record store and fifties diner, melting clowns in bright facets, and a layered crystal cave with an underground lake.
+
 ## 1.211.0
 
 - Six new styles in Retro 3D & dither: floating gradient islands, gradient towers with winding stairs, clowns in bright facets, birds and wild animals in bright facets, an isometric roller disco, and a coral reef in many layers.
