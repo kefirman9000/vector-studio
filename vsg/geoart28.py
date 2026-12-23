@@ -586,7 +586,7 @@ def sunset_strip(rng, W, H, pal=None):
     def shop(x, y, w, d, h, z=0.1, name=None):
         c, trim = wall_colour()
         aw = rng.choice([a for a in (coral, blue, yel, dteal) if a != c])
-        n_ = name or names.pop() if names else ""
+        n_ = name if name is not None else names.pop() if names else ""
         base = rng.choice(["awning", "glass", "arch"])
 
         def f():
@@ -778,7 +778,16 @@ def sunset_strip(rng, W, H, pal=None):
 
     def fuel(x, y):
         z = 0.1
-        shop(x, y, 3.0, 2.3, 2.0, name="SNACKS")
+        shop(x, y, 3.0, 2.3, 2.0, name="")
+
+        def snacks():                                                         # the sign stands on the roof, clear of the canopy
+            hh = 0.62
+            for a in (-0.75, 0.75):
+                I.line([(x + 1.5 + a, y + 2.1, z + 2.0), (x + 1.5 + a, y + 2.1, z + 2.35)], 2)
+            b = _wide("SNACKS", hh) / 2 + 0.16
+            I.box(x + 1.5 - b, y + 2.05, z + 2.3, 2 * b, 0.1, hh + 0.24, ink)
+            _sign(I, "SNACKS", "y", y + 2.152, x + 1.5, z + 2.42, hh, yel)
+        I.add((x + 0.3, y + 2.04, z + 2.01, x + 2.7, y + 2.16, z + 3.2), snacks)
 
         def can():
             for a in (0.4, 3.9):
@@ -815,7 +824,7 @@ def sunset_strip(rng, W, H, pal=None):
             else:
                 tree(u, y + 5.0)
             _worker(I, rng, u + 0.7, y + 4.6 + rng.uniform(-0.2, 0.6), z, 0.85, look)
-        _palm(I, rng, x + rng.uniform(0.6, 5.6), y + 5.95, 3.3, (ink, pcoral, green, mix(green, ink, 0.25)), z)
+        _palm(I, rng, x + rng.uniform(0.6, 5.6), y + 5.95, 2.15, (ink, pcoral, green, mix(green, ink, 0.25)), z)
 
     def corner(x, y):
         z = 0.1
@@ -844,7 +853,7 @@ def sunset_strip(rng, W, H, pal=None):
         I.add((cx - 0.55, cy - 0.55, z + 0.005, cx + 0.55, cy + 0.55, z + 1.8), shroom)
         for u, v in ((3.6, 5.9), (5.9, 3.7), (5.8, 5.9), (3.5, 4.2)):
             _worker(I, rng, x + u, y + v, z, 0.85, look)
-        _palm(I, rng, x + 6.05, y + 3.5, 2.9, (ink, pcoral, green, mix(green, ink, 0.25)), z)
+        _palm(I, rng, x + 3.35, y + 6.1, 2.4, (ink, pcoral, green, mix(green, ink, 0.25)), z)
 
     kinds = [pool_yard, diner, corner, fuel, row, row, corner, row]
     first = rng.sample([pool_yard, diner, corner, fuel], 4)                   # the middle blocks are the special ones

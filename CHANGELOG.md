@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.214.0
+- **Busy city, a story on every block (isometric):** sixteen little stories to find (a concert, a wedding, a film set, a bank robbery, a cat in a tree, a flying saucer, a parade, a skate park, an open air cinema and more) among shops, roof terraces, traffic and hundreds of different people.
+- **Tunnel of light with a lone figure** and **Town road map from above**.
+- Sunny boulevard: the SNACKS sign now stands on the roof, clear of the gas station canopy, and palms no longer stand in front of shop signs.
+- Phone page: a box to type your own word for the giant word town and the metal band logos.
+
 ## 1.213.0
 
 - Five new styles in Retro 3D & dither: a mirrored landscape that is a face, portraits with rainbow hair, a giant word as an isometric town, a carnival with a clown gate, and a tall ship with waves and a lighthouse.

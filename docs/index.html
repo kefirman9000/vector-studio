@@ -18,6 +18,11 @@
   body { display:flex; flex-direction:column; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   header { display:flex; gap:8px; align-items:center; padding:10px 12px 6px; }
   header .logo { font-weight:700; color:var(--acc); white-space:nowrap; }
+  header { flex-wrap:wrap; }
+  #wordBar { display:flex; gap:8px; flex:0 0 100%; }
+  #wordBar[hidden] { display:none; }
+  #wordGo { flex:0 0 auto; width:auto; margin:0; padding:9px 18px; }
+  #word { flex:1; min-width:0; background:var(--card); color:var(--ink); border:1px solid #2a2f3a; border-radius:10px; padding:9px 12px; font-size:16px; }
   select { flex:1; min-width:0; background:var(--card); color:var(--ink); border:1px solid #2a2f3a; border-radius:10px; padding:8px 10px; font-size:14px; }
   .iconbtn { background:var(--card); border:1px solid #2a2f3a; color:var(--ink); border-radius:10px; padding:8px 11px; font-size:16px; }
   #deck { position:relative; flex:1; margin:6px 12px; min-height:200px; }
@@ -112,6 +117,7 @@
   #browse { display:none; position:fixed; inset:0; z-index:3; background:var(--bg); overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y;
             padding:calc(62px + env(safe-area-inset-top)) 8px calc(90px + env(safe-area-inset-bottom)); }
   body.browse #browse { display:block; }
+  body:has(#wordBar:not([hidden])) #browse { padding-top:calc(112px + env(safe-area-inset-top)); }
   body.browse > header { position:fixed; top:0; left:0; right:0; z-index:4; background:rgba(15,17,21,.92); padding-top:calc(10px + env(safe-area-inset-top)); padding-bottom:8px; }
   body.browse #bottom, body.browse #deck { visibility:hidden; }
   #cols { display:flex; gap:8px; align-items:flex-start; }
@@ -197,6 +203,7 @@
   <button class="iconbtn" id="bBrowse" aria-label="Browse many designs"></button>
   <button class="iconbtn walls-only" id="bWalls" aria-label="My wallpapers">♥</button>
   <button class="iconbtn" id="menu" aria-label="Settings">⚙</button>
+  <div id="wordBar" hidden><input id="word" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="Type your own word (or leave empty)" aria-label="Word to draw"><button class="btn" id="wordGo">Draw</button></div>
 </header>
 <div id="deck"></div>
 <div id="browse"><div id="cols"></div></div>
@@ -348,11 +355,13 @@ const SET0 = { mode: "wall", size: "", mood: "random", bg: "palette", scale: 1, 
 let set = Object.assign({}, SET0, store.get("vs_set", {}));
 const wall = () => set.mode === "wall";
 let browsing = store.get("vs_browse", true);             // many designs to scroll through, or one at a time to swipe
+const wantsWord = () => $("cat").value === "Metal band logos" || $("style").value === "word_town";      // styles that draw a typed word
 function setParams() {
   const p = {};
   if (set.scale !== 1) p.scale = set.scale;
   if (set.bg === "black") { p.background = "custom"; p.bg_color = "#000000"; } else if (set.bg !== "palette") p.background = set.bg;
   if (set.spec !== "auto") p.spectrum = set.spec;
+  if (wantsWord() && $("word").value.trim()) p.word = $("word").value.trim();
   return p;
 }
 function applyMode() {
@@ -480,6 +489,7 @@ function setupPickers() {
   $("style").value = store.get("vs_style", "");
   cat.onchange = () => { store.set("vs_cat", cat.value); fillStyles(); $("style").value = ""; store.set("vs_style", ""); restart(); };
   $("style").onchange = () => { store.set("vs_style", $("style").value); restart(); };
+  $("wordBar").hidden = !wantsWord();
   updateStatus();
 }
 function fillStyles() {
@@ -489,6 +499,7 @@ function fillStyles() {
   if (c) for (const [k, label] of c.styles) st.add(new Option(label, k));
 }
 function restart() {
+  $("wordBar").hidden = !wantsWord();
   gen++;
   for (const q of queue) URL.revokeObjectURL(q.url);
   queue = [];
@@ -498,6 +509,10 @@ function restart() {
   refill();
   show();
 }
+$("word").value = store.get("vs_word", "");
+const newWord = () => { $("word").blur(); if (store.get("vs_word", "") === $("word").value) return; store.set("vs_word", $("word").value); restart(); };
+$("wordGo").onclick = newWord;
+$("word").onkeydown = (e) => { if (e.key === "Enter") newWord(); };
 function askNew(id) {                                     // a new design by the pickers and settings on screen
     worker.postMessage({ type: "make", id, category: $("cat").value, style: $("style").value, seed: 1000000 + Math.floor(Math.random() * 9000000), weights: weights(),
                          params: setParams(), mood: set.mood, wall: wall(), w: wall() ? artboard(...sizeOf(set.size))[0] : 0, h: wall() ? artboard(...sizeOf(set.size))[1] : 0 });
@@ -618,7 +633,7 @@ function edFrom(d) {
   const p = d.params || {};
   return { scale: p.scale ?? 1, density: p.density ?? 1, stroke: p.stroke ?? 1, variation: p.variation ?? 1, mood: d.mood || "random",
            color_seed: p.color_seed || d.color_seed || 0, background: p.background === "custom" ? "black" : (p.background || "palette"), max_colors: p.max_colors || 0,
-           spectrum: p.spectrum || "auto", pal: p.custom_palette || "", repeats: p.repeats || 0,
+           spectrum: p.spectrum || "auto", pal: p.custom_palette || "", repeats: p.repeats || 0, word: p.word || "",
            turn: d.iso_turn || 0, tilt: d.iso_tilt || 1, seed: d.seed };
 }
 function openEditor(tab) {
@@ -727,6 +742,7 @@ function edParams(w) {
   if (w.pal) p.custom_palette = w.pal;
   if (w.repeats) p.repeats = w.repeats;
   if (w.max_colors) p.max_colors = w.max_colors;
+  if (w.word) p.word = w.word;
   return p;
 }
 function edRender() {
@@ -807,7 +823,7 @@ $("bBad").onclick = () => rate("negative");
 $("bMeh").onclick = () => rate("neutral");
 $("undo").onclick = undo;
 $("edCancel").onclick = () => { if (edUrl) URL.revokeObjectURL(edUrl); edUrl = null; edData = null; closeEditor(); };
-$("edReset").onclick = () => { edWant = { ...DEF, seed: edTarget.seed, repeats: (edTarget.params || {}).repeats || 0 }; edFx = { ...FX0 }; syncControls(); syncFx(); edRender(); };
+$("edReset").onclick = () => { edWant = { ...DEF, seed: edTarget.seed, repeats: (edTarget.params || {}).repeats || 0, word: (edTarget.params || {}).word || "" }; edFx = { ...FX0 }; syncControls(); syncFx(); edRender(); };
 function applyEdit() {                                    // put the editor's result on the current design
   if (!current || !edTarget) return false;
   if (edData && edUrl) {

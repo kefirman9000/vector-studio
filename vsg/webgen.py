@@ -26,7 +26,7 @@ def catalog():
 
 
 EDITABLE = {"scale", "density", "stroke", "variation", "color_seed", "background", "bg_color", "custom_palette", "max_colors", "spectrum", "repeats",
-            "people_faces"}
+            "people_faces", "word"}
 
 
 def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_json="{}", mood="random", W=0, H=0, wall=False):
@@ -58,6 +58,10 @@ def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_js
     W, H = int(W), int(H)
     before = iso.SCENES[0]
     edits = {k: v for k, v in json.loads(params_json or "{}").items() if k in EDITABLE}
+    if cat != "Metal band logos" and st != "word_town":
+        edits.pop("word", None)
+    if "word" in edits:
+        edits["word"] = str(edits["word"]).strip()[:40]
     if wall and kind == "pattern":
         edits.setdefault("repeats", 1)               # one tile across: motifs big enough to see on a phone
     rp = dict(edits)
