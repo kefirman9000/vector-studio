@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.227.2
+- Pixel aliens that wave hold their arms clear of their heads.
+
 ## 1.227.1
 - Every alien has its own proportions: skull, chin, eyes, mouth and neck.
 - Pixel towns: street lamps no longer cut through awnings or cover shop signs, and cars driving away show tail lights.

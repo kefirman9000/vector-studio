@@ -109,7 +109,12 @@ def person(p, rng, x, y, look=0, pose="stand", z=0.0, o=None, hold=None):
     A.box(5, 3, 10.5 + B, 5.6, 10, 11, top, shirt)
     up = {"wave": (0, 1), "dance": (1, 1)}.get(pose, (0, 0))
     for i, b in enumerate((0.4, 13.0)):                                       # arms
-        if up[i]:
+        if up[i] and o["alien"]:                                              # a wide head: the arm goes out before it goes up
+            q = b - 3.6 if i == 0 else b + 3.6
+            A.box(6, min(b, q), 17 + B, 3.4, 6.4, 3, top)
+            A.box(6, q, 19 + B, 3.4, 2.8, 5, o["skin"])
+            A.box(5.6, q - 0.4, 24 + B, 4, 3.6, 3, o["skin"])
+        elif up[i]:
             A.box(6, b, 19 + B, 3.4, 2.8, 3, top)
             A.box(6, b, 22 + B, 3.4, 2.8, 7, sk)
         elif pose in ("sit",) or (hold and i == 1):
@@ -189,9 +194,11 @@ def _head(p, A, o, z, rng):
             e = np.where(d >= 0, d, -d - 1)
             w = np.floor(Z - z).astype(int)
             on = fr > -1
+            m_ = w == 2
+            w = w - 2                                                         # the eyes a little over the middle
             col = np.where(on & (e >= 1) & (e <= 4) & (w >= 4 + e // 2) & (w <= 7 + e // 2), s.col("#17101E"), col)
             col = np.where(on & (e == 3) & (w == 8), s.col("#FFFFFF"), col)
-            return np.where(on & (w == 2) & (e <= 0), s.col(shade(sk, -0.5)), col)
+            return np.where(on & m_ & (e <= 0), s.col(shade(sk, -0.5)), col)
         a_, b_, c_ = o.get("egg", (6.9, 7.2, 4.2))                            # how wide, how tall, how broad the chin
         p.ball(x, y, z + 1.2 + b_, a_, a_, b_, sk, tex=look, tones=(0.55, -0.25))
         p.ball(x, y, z + 4.2, c_, c_, 5, sk, tex=look, tones=(0.55, -0.25))
