@@ -883,3 +883,6 @@ GENERATORS.update(_geoart32.GENERATORS)
 from . import geoart33 as _geoart33  # noqa: E402
 STYLES.update(_geoart33.STYLES)
 GENERATORS.update(_geoart33.GENERATORS)
+from . import geoart34 as _geoart34  # noqa: E402
+STYLES.update(_geoart34.STYLES)
+GENERATORS.update(_geoart34.GENERATORS)

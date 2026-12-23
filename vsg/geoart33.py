@@ -35,13 +35,38 @@ def forest_light(rng, W, H, pal=None):
         k.put(k.ell(cx + v(-0.05, 0.05), hz - 0.36, 0.115), mix(light, WHITE, 0.6))
 
     def leaves(x, y, w, h, n=9):
-        """A cushion of leaves: overlapping rounds with a flat underside."""
+        """A clump of leaves: round lobes all about, bigger on top."""
         R = []
+        a0 = v(0, 1)
         for i in range(n):
-            a = math.pi * (i + 0.5) / n
-            r = h * v(0.42, 0.62)
-            R += k.ell(x - w * 0.8 * math.cos(a), y - h * 0.55 * math.sin(a) * v(0.7, 1.1), r * v(1.0, 1.35), r)
-        return _merge(R + k.ell(x, y, w * 0.86, h * 0.42))
+            a = TAU * (i + a0) / n
+            r = h * (v(0.42, 0.58) if math.sin(a) < 0.2 else v(0.28, 0.4))
+            R += k.ell(x + (w - r * 0.7) * math.cos(a), y + (h - r * 0.75) * math.sin(a), r * 1.15, r)
+        return _merge(R + k.ell(x, y, w * 0.86, h * 0.8))
+
+    def roof(t, c, w):
+        """The leaves overhead at depth t: hang low at the sides and leave the middle open."""
+        R, side = [], []
+        gap = 0.05 + 0.2 * t
+        low = (0.42 - 0.1 * t) * (1 if Y < 1.3 else 1.35)
+        x = -0.12
+        while x < X + 0.12:
+            r = w * v(0.75, 1.25)
+            d = max(0.0, abs(x - cx) - gap) / max(0.2, X / 2 - gap)
+            y = -0.08 + low * min(1, d) ** 0.6 * v(0.72, 1.12) - r * 0.5
+            R += k.poly([(x - r * 0.9, -0.3), (x + r * 0.9, -0.3), (x + r * 0.9, y), (x - r * 0.9, y)]) + k.ell(x, y, r * 1.12, r)
+            if d > 0.05:
+                side.append((x, y, r))
+            x += r * 1.15
+        A = _merge(R)
+        k.put(A, c)
+        L = []
+        for x, y, r in side:                                                  # lit lobes, on the side of the light
+            z = 1 if x < cx else -1
+            for q in range(2):
+                u, w_ = x + z * r * 0.2 - z * q * r * 0.8, y - r * (0.05 + 1.0 * q)
+                L += _clip(k.ell(u, w_, r * 0.72, r * 0.62), k.ell(u - z * r * 0.16, w_ - r * 0.2, r * 0.74, r * 0.62), SUB) or []
+        k.put(_clip(_merge(L), A, AND), mix(c, light, 0.12))
 
     def tree(x, base, w, lean, c, ct, cl, crown):
         """A trunk with roots and boughs that reaches past the top of the page."""
@@ -52,12 +77,23 @@ def forest_light(rng, W, H, pal=None):
         wd = lambda i: w * (0.5 + 0.9 * max(0, 1 - i / n * 7) ** 2.2 + 0.18 * (1 - i / n)) * (1 + 0.25 * (i / n) ** 3)
         P = k.poly([(a - wd(i), b) for i, (a, b) in enumerate(S)] + [(a + wd(i), b) for i, (a, b) in reversed(list(enumerate(S)))])
         T = P
-        for z, h_ in ((rng.choice([-1, 1]), v(0.42, 0.62)), (rng.choice([-1, 1]), v(0.62, 0.82))):
+        tips = []
+        zz = rng.choice([-1, 1])
+        for z, h_ in ((zz, v(0.42, 0.6)), (-zz, v(0.62, 0.8))):
             i = int(n * h_)
             a, b = S[i]
-            L = v(0.12, 0.24) * (0.6 + 8 * w)
-            Bg = smooth([(a, b + w), (a + z * L * 0.45, b - L * 0.3), (a + z * L, b - L * 0.95)], False, 12)
-            U = [(p - 0.0, q - w * 0.42 * (1 - j / len(Bg)) - 0.0012) for j, (p, q) in enumerate(Bg)] + [(p, q + w * 0.42 * (1 - j / len(Bg)) + 0.0012) for j, (p, q) in reversed(list(enumerate(Bg)))]
+            L = v(0.16, 0.28) * (0.6 + 7 * w)
+            Bg = smooth([(a, b + 1.6 * w), (a + z * L * 0.35, b - L * 0.2), (a + z * L * 0.75, b - L * 0.75), (a + z * L * 0.8, b - L * 1.35)], False, 12)
+            nb = len(Bg)
+            tips.append(Bg[-1])
+            U, Dn = [], []
+            for j, (p, q) in enumerate(Bg):
+                p0, p1 = Bg[max(0, j - 1)], Bg[min(nb - 1, j + 1)]
+                d = math.hypot(p1[0] - p0[0], p1[1] - p0[1]) or 1
+                g = w * 0.72 * (1 - j / (nb - 1)) ** 0.8 + 0.0008
+                U.append((p + (p1[1] - p0[1]) / d * g, q - (p1[0] - p0[0]) / d * g))
+                Dn.append((p - (p1[1] - p0[1]) / d * g, q + (p1[0] - p0[0]) / d * g))
+            U = U + Dn[::-1]
             T = T + k.poly(U)
         T = _merge([q if pc.Orientation(q) else q[::-1] for q in T])
         k.put(T, c)
@@ -72,12 +108,10 @@ def forest_light(rng, W, H, pal=None):
                 if len(Z) > 2:
                     k.put(_clip(pen(k, Z, w * 0.09), T, AND), mix(c, dark, 0.45) if c != dark else mix(c, mid, 0.18))
         if crown:
-            for _ in range(crown):
-                a, b = S[rng.randrange(int(n * 0.55), n)]
-                a += v(-0.16, 0.16) * (1 + 4 * w)
-                C = leaves(a, b - 0.02, v(0.1, 0.19) * (0.8 + 5 * w), v(0.05, 0.085) * (0.8 + 5 * w))
+            for a, b in tips[:crown]:                                         # leaves at the end of the boughs
+                C = leaves(a, b, v(0.07, 0.11) * (0.8 + 4 * w), v(0.05, 0.075) * (0.8 + 4 * w))
                 k.put(C, cl)
-                k.put(_clip(C, leaves(a + side * 0.03, b - 0.05, 0.1 * (0.8 + 5 * w), 0.05 * (0.8 + 5 * w), 7), AND), mix(cl, light, 0.16))
+                k.put(_clip(C, _clip(C, leaves(a - side * 0.012, b + 0.022, 0.1 * (0.8 + 4 * w), 0.06 * (0.8 + 4 * w), 8), SUB), AND), mix(cl, light, 0.12))
 
     def bush(x, y, w, h, c, blades=0):
         C = leaves(x, y, w, h, 11)
@@ -94,6 +128,12 @@ def forest_light(rng, W, H, pal=None):
     LAY = 6
     path = lambda t: 0.05 + 0.34 * t ** 1.7                                   # half the width of the way at depth t
     ground = lambda t: hz + (Y - hz + 0.12) * t ** 1.5
+    # beams of light, behind all the trees
+    for q in range(5):
+        a = v(-0.5, 0.5)
+        x0 = cx + v(-0.16, 0.16)
+        B = k.poly([(x0 - 0.012, -0.1), (x0 + 0.02, -0.1), (x0 + a + 0.07, hz + 0.02), (x0 + a - 0.02, hz + 0.02)])
+        k.put(B, mix(light, mid, 0.16))
     for j in range(LAY):
         t = (j + 0.4) / LAY
         c = tone(0.2 + 0.72 * t)
@@ -110,20 +150,16 @@ def forest_light(rng, W, H, pal=None):
                 if j == LAY - 1:
                     u = max(u, room * 0.72)
                 x = cx + side * u
-                tree(x, y + 0.02, w * v(0.8, 1.2), -side * v(-0.02, 0.07) * (1 + t), c, mix(c, light, 0.2 * (1 - t) + 0.09), mix(c, mid, 0.18), rng.choice([2, 3]) if j < LAY - 1 else 2)
+                tree(x, y + 0.02, w * v(0.8, 1.2), -side * v(-0.02, 0.07) * (1 + t), c, mix(c, light, 0.2 * (1 - t) + 0.09), mix(c, mid, 0.18), rng.choice([1, 2]) if j < LAY - 1 else 0)
+            if side > 0 and j < LAY:
+                roof(t, mix(c, mid, 0.14), 0.05 + 0.055 * t)
             for i in range(round(3 + 2 * room / 0.5)):
                 u = path(t) + 0.05 + v(0, 1) * (room - path(t))
                 bush(cx + side * u, y + 0.03, v(0.06, 0.12) * (0.7 + 1.1 * t), v(0.03, 0.055) * (0.8 + 1.3 * t), mix(c, mid, 0.12), 0 if j < 3 else 4)
-        if j == 1:                                                            # beams of light between the far trees
-            for q in range(5):
-                a = v(-0.5, 0.5)
-                x0 = cx + v(-0.16, 0.16)
-                B = k.poly([(x0 - 0.012, -0.1), (x0 + 0.02, -0.1), (x0 + a + 0.07, hz + 0.02), (x0 + a - 0.02, hz + 0.02)])
-                k.put(B, mix(light, mid, 0.16))
         # patches of light on the way
         for q in range(3):
             a = v(0.3, 0.8) * path(t)
-            k.put(k.ell(cx + v(-0.4, 0.4) * path(t), y + 0.018 + 0.03 * t * q, a, 0.006 + 0.012 * t), mix(light, mid, 0.18 + 0.35 * t))
+            k.put(k.ell(cx + v(-0.4, 0.4) * path(t), y + 0.018 + 0.034 * t * q, a, 0.004 + 0.007 * t), mix(light, mid, 0.24 + 0.4 * t))
     # ------------------------------------------------ what one finds there
     find = rng.choice(["deer", "house", "fox", "mushrooms", "deer", "lantern"])
     fx, fy = cx + v(-0.02, 0.02), ground(0.36)
@@ -234,6 +270,7 @@ def arcade_hall(rng, W, H, pal=None):
     bg, w1, w2, fl, fl2, ink, neon, coats = _colors(rng, ARCADE)
     doc, k, X, Y, m = _start(W, H, bg, ink)
     n1, n2, n3, n4 = neon
+    dark_room = luminance(fl) < 0.2
     w, d, h = 10.4, 9.8, 4.2
     s = min(X * 0.96 / ((w + d) * C30), Y * 0.95 / ((w + d) / 2 + h + 0.3))
     I = Iso(k, X / 2, Y / 2 - ((w + d) / 2 + 0.3 - h) * s / 2, s, ink, 0.0016)
@@ -267,6 +304,9 @@ def arcade_hall(rng, W, H, pal=None):
     for z, c in ((2.45, n1), (2.62, n2), (2.79, n3)):                         # neon stripes along both walls
         for on, L in ((on_y, w), (on_x, d)):
             F([on(0, z), on(L, z), on(L, z + 0.09), on(0, z + 0.09)], c if on is on_y else mix(c, ink, 0.12), False)
+    if dark_room:                                                             # the machines throw light on the floor
+        for x0, y0, x1, y1, c in [(0.95 + 1.12 * i, 1.12, 1.8 + 1.12 * i, 2.0, neon[i % 4]) for i in range(6)] + [(1.12, 4.75 + 1.12 * i, 2.0, 5.6 + 1.12 * i, neon[(i + 1) % 4]) for i in range(3)]:
+            F([(x0, y0, 0.002), (x1, y0, 0.002), (x1 + (0.12 if y0 < 1.2 else 0), y1, 0.002), (x0 - (0.12 if y0 < 1.2 else 0), y1, 0.002)], mix(fl, c, 0.28), False)
     # big signs
     word = rng.choice(["ARCADE", "GAME ON", "PLAY", "HIGH SCORE"])
     hh = min(0.85, 5.2 / _wide(word.replace(" ", "") + "I", 1.0))
@@ -428,12 +468,12 @@ def arcade_hall(rng, W, H, pal=None):
             F([(x + 0.07, y + 0.223, z0 + 0.12), (x + 0.83, y + 0.223, z0 + 0.12), (x + 0.83, y + 0.223, z0 + 0.86), (x + 0.07, y + 0.223, z0 + 0.86)], c2, lw=0.8)
             F([(x + 0.45 + p, y + 0.225, z0 + 0.5 + q) for p, q in _star(0, 0, 0.25, 5, 0.5)], WHITE, lw=0.6)
         I.add((x, y, 0, x + 0.9, y + 1.7, 1.95), f)
-    pinball(7.9, 0.4, n3, n1)
-    pinball(9.0, 0.4, n1, n2)
-    who(8.35, 2.5, "stand")
+    pinball(8.0, 7.1, n3, n1)
+    pinball(9.15, 7.1, n1, n2)
+    who(8.45, 9.2, "stand")
 
     def hoops():
-        x, y = 8.3, 6.6
+        x, y = 8.4, 0.15
         I.box(x, y, 0, 1.3, 2.6, 0.55, n4)
         F([(x + 0.08, y + 0.7, 0.553), (x + 1.22, y + 0.7, 0.553), (x + 1.22, y + 2.5, 0.553), (x + 0.08, y + 2.5, 0.553)], mix(ink, n4, 0.2), lw=0.7)
         I.box(x, y, 0.55, 1.3, 0.16, 1.95, mix(w1, WHITE, 0.25))
@@ -449,8 +489,8 @@ def arcade_hall(rng, W, H, pal=None):
             k.put(k.ell(u, v, 0.17 * s + I.lw * 0.7), ink)
             k.put(k.ell(u, v, 0.17 * s), "#F2843A")
             k.put(pen(k, [(u - 0.17 * s, v), (u + 0.17 * s, v)], I.lw) + pen(k, [(u, v - 0.17 * s), (u, v + 0.17 * s)], I.lw), ink)
-    I.add((8.3, 6.6, 0, 9.6, 9.2, 2.5), hoops)
-    who(8.0, 9.45, "up")
+    I.add((8.4, 0.15, 0, 9.7, 2.75, 2.5), hoops)
+    who(9.05, 3.15, "up")
 
     def dance():
         x, y = 3.3, 7.4
@@ -476,7 +516,7 @@ def arcade_hall(rng, W, H, pal=None):
             I.tube((x + 0.35 + 0.4 * q, y + 0.42, 0.95), 0.14, 0.42, "z", mix("#D8F4FA", WHITE, 0.2), cap=(n1, n4, n2)[q])
     I.add((0.2, 8.35, 0, 2.6, 9.2, 1.4), counter)
     who(0.95, 7.95, "stand")
-    for x, y in ((6.5, 6.6), (7.0, 7.4), (9.7, 4.4), (6.9, 9.2), (3.0, 3.6)):
+    for x, y in ((6.5, 6.7), (7.0, 7.9), (9.6, 4.3), (6.6, 9.2), (3.0, 3.7)):
         who(x, y, rng.choice(["walk", "stand", "carry", "point"]))
 
     def bin_(x=9.55, y=5.2):
@@ -484,6 +524,80 @@ def arcade_hall(rng, W, H, pal=None):
         I.disc((x, y, 0.702), 0.17, "z", ink, False)
     I.add((9.29, 4.94, 0, 9.81, 5.46, 0.72), bin_)
     I.flush()
+    # ------------------------------------------------ a big thing on a small plate in each free corner
+    q_ = min(0.088, X * 0.075) if Y < 1.3 else 0.13
+    if Y < 1.3:
+        at = [(0.125 * X + 0.0, 0.135), (X - 0.125 * X, 0.135), (0.125 * X, Y - 0.115), (X - 0.125 * X, Y - 0.115)]
+    else:
+        at = [(X * 0.22, Y * 0.13), (X * 0.78, Y * 0.13), (X * 0.22, Y * 0.89), (X * 0.78, Y * 0.89)]
+    for (u, v), what, c in zip(at, rng.sample(["pad", "coins", "corn", "soda", "stick", "gift", "cart"], 4), rng.sample(neon, 4)):
+        J = Iso(k, u, v, q_ * 0.62, ink, 0.0018)
+        J.floor = c
+        J.way = rng.choice([1, -1])
+        c2, c3 = rng.sample([z for z in neon if z != c], 2)
+        J.box(-1, -1, -0.24, 2, 2, 0.24, c)
+        J.face([(-0.8, -0.8, 0.001), (0.8, -0.8, 0.001), (0.8, 0.8, 0.001), (-0.8, 0.8, 0.001)], mix(c, WHITE, 0.55), lw=0.7)
+        if what == "coins":
+            for x, y, n in ((-0.35, -0.35, 6), (0.4, -0.3, 3), (-0.3, 0.42, 4), (0.42, 0.42, 2)):
+                for i in range(n):
+                    J.tube((x + 0.03 * (i % 2), y, 0.13 * i), 0.31, 0.13, "z", "#F2B62E", cap="#FFD95A")
+                J.face([(x + 0.03 * ((n - 1) % 2) + p, y + r, 0.13 * n + 0.001) for p, r in _star(0, 0, 0.18, 5, 0.5)], "#FFF3B8", lw=0.6)
+        elif what == "corn":
+            P5 = [(-0.4, -0.4), (0.4, -0.4), (0.4, 0.4), (-0.4, 0.4)]
+            B5 = [(-0.55, -0.55), (0.55, -0.55), (0.55, 0.55), (-0.55, 0.55)]
+            for a, b in ((3, 2), (2, 1)):
+                for i in range(6):
+                    l0 = lambda R, z, t_: (R[a][0] + (R[b][0] - R[a][0]) * t_, R[a][1] + (R[b][1] - R[a][1]) * t_, z)
+                    col = c2 if i % 2 else WHITE
+                    J.face([l0(P5, 0, i / 6), l0(P5, 0, (i + 1) / 6), l0(B5, 1.25, (i + 1) / 6), l0(B5, 1.25, i / 6)], mix(col, ink, 0.18 if a == 2 else 0.0), lw=0.6)
+            G_ = [(x * 0.27 + 0.1 * (y % 2), y * 0.27, 1.27 + 0.14 * (2 - max(abs(x), abs(y)))) for x in range(-2, 3) for y in range(-2, 3)]
+            for x, y, z in sorted(G_, key=lambda g: g[0] + g[1] + g[2] * 0.1):
+                a, b = J.p(x * 0.9, y * 0.9, z)
+                r = 0.19 * J.s
+                k.put(k.ell(a, b, r + 0.0011), ink)
+                k.put(k.ell(a, b, r), "#FFF0B0")
+                k.put(k.ell(a - r * 0.25, b - r * 0.3, r * 0.5), "#FFFBE6")
+        elif what == "soda":
+            J.tube((0, 0, 0), 0.4, 1.35, "z", c2, r2=0.55)
+            J.tube((0, 0, 1.35), 0.6, 0.14, "z", WHITE)
+            J.line([(0.05, 0.0, 1.48), (0.05, 0.0, 2.0), (0.35, 0.0, 2.2)], 6.4)
+            J.line([(0.05, 0.0, 1.48), (0.05, 0.0, 2.0), (0.35, 0.0, 2.2)], 4.4, c3)
+        elif what == "stick":
+            J.box(-0.62, -0.62, 0, 1.24, 1.24, 0.42, c2)
+            J.disc((-0.05, -0.05, 0.421), 0.32, "z", ink)
+            J.line([(-0.05, -0.05, 0.42), (-0.05, -0.05, 1.25)], 6.5)
+            J.line([(-0.05, -0.05, 0.42), (-0.05, -0.05, 1.25)], 4.5, "#D5DCE6")
+            a, b = J.p(-0.05, -0.05, 1.42)
+            for r, z in ((0.36 * J.s + 0.0012, ink), (0.36 * J.s, "#F0304E")):
+                k.put(k.ell(a, b, r), z)
+            k.put(k.ell(a - 0.12 * J.s, b - 0.13 * J.s, 0.1 * J.s, 0.07 * J.s), "#FFB3C0")
+            J.tube((0.4, 0.4, 0.42), 0.14, 0.1, "z", c3)
+            J.tube((0.0, 0.45, 0.42), 0.12, 0.1, "z", "#FFD23F")
+        elif what == "gift":
+            J.box(-0.55, -0.55, 0, 1.1, 1.1, 0.85, c2)
+            J.box(-0.62, -0.62, 0.85, 1.24, 1.24, 0.25, mix(c2, WHITE, 0.2))
+            for R in ([(-0.12, 0.62, 0.85), (0.12, 0.62, 0.85), (0.12, 0.62, 1.1), (-0.12, 0.62, 1.1)], [(-0.12, 0.551, 0), (0.12, 0.551, 0), (0.12, 0.551, 0.85), (-0.12, 0.551, 0.85)], [(0.62, -0.12, 0.85), (0.62, 0.12, 0.85), (0.62, 0.12, 1.1), (0.62, -0.12, 1.1)], [(0.551, -0.12, 0), (0.551, 0.12, 0), (0.551, 0.12, 0.85), (0.551, -0.12, 0.85)], [(-0.12, -0.62, 1.101), (0.12, -0.62, 1.101), (0.12, 0.62, 1.101), (-0.12, 0.62, 1.101)], [(-0.62, -0.12, 1.102), (0.62, -0.12, 1.102), (0.62, 0.12, 1.102), (-0.62, 0.12, 1.102)]):
+                J.face(R, WHITE, lw=0.7)
+            a, b = J.p(0, 0, 1.12)
+            for z in (-1, 1):
+                Lp = k.poly([(a + z * p * J.s, b - r * J.s) for p, r in smooth([(0, 0), (0.18, 0.34), (0.48, 0.36), (0.46, 0.08)], True, 8)])
+                k.put(_off(Lp, 0.0012 * k.U, pc.JT_ROUND), ink)
+                k.put(Lp, c3)
+            k.put(k.ell(a, b - 0.06 * J.s, 0.11 * J.s + 0.0011), ink)
+            k.put(k.ell(a, b - 0.06 * J.s, 0.11 * J.s), WHITE)
+        elif what == "cart":                                                  # a game cartridge that stands up
+            J.box(-0.62, -0.12, 0, 1.24, 0.34, 1.35, c2)
+            J.face([(-0.48, 0.221, 0.42), (0.48, 0.221, 0.42), (0.48, 0.221, 1.2), (-0.48, 0.221, 1.2)], WHITE, lw=0.7)
+            J.face([(p, 0.223, 0.8 + r) for p, r in _star(0, 0, 0.3, 5, 0.5)], c3, lw=0.7)
+            for i in range(4):
+                J.face([(-0.45 + 0.25 * i, 0.221, 0.08), (-0.3 + 0.25 * i, 0.221, 0.08), (-0.3 + 0.25 * i, 0.221, 0.28), (-0.45 + 0.25 * i, 0.221, 0.28)], mix(c2, ink, 0.45), lw=0.5)
+        else:                                                                 # a game pad
+            J.box(-0.75, -0.45, 0, 1.5, 0.95, 0.34, mix(WHITE, ink, 0.06))
+            t = 0.342
+            for R in ([(-0.6, -0.08), (-0.15, -0.08), (-0.15, 0.1), (-0.6, 0.1)], [(-0.465, -0.215), (-0.285, -0.215), (-0.285, 0.235), (-0.465, 0.235)]):
+                J.face([(*p, t) for p in R], ink, False)
+            for i, (x, y) in enumerate(((0.28, 0.12), (0.54, -0.1))):
+                J.tube((x, y, 0.34), 0.13, 0.08, "z", (c2, "#F0304E")[i])
     seal(doc, W, H)
     title = "Retro Arcade Hall With Game Machines, Pinball, Claw Machine, Air Hockey And Neon Signs, Isometric Eighties Interior"
     return doc, _out("arcade_hall", "Isometric Retro Arcade", title, ["Isometric Arcade Interior", "Retro Game Hall", "Eighties Neon Arcade"], "People play old game machines, pinball, air hockey and basketball in a hall with neon signs.",
@@ -520,7 +634,7 @@ def stripe_poster(rng, W, H, pal=None):
                 P = [(cx - w_, cy + h_), (cx - w_, cy - h_ * 0.35), (cx, cy - h_ * 1.25), (cx + w_, cy - h_ * 0.35), (cx + w_, cy + h_)]
             if not up:
                 P = [(x, 2 * cy - y) for x, y in P]
-            f = 0.3 + 0.42 * q / n
+            f = min(0.86, 0.16 + 0.95 * (q / n) ** 0.9)                        # heavier and heavier towards the edge
             R.append((P, f))
         return R
     for area, cy, up, col in ((top, hz0, True, a_), (bot, hz1, False, c_)):
@@ -562,10 +676,42 @@ def stripe_poster(rng, W, H, pal=None):
     # ------------------------------------------------ sky: a big disc, and what stands beside it
     R = min(0.2, X * 0.2) if Y < 1.3 else 0.24
     dy = hz0 - R * 1.12 - 0.02
-    sky = rng.choice(["disc", "disc", "pair", "arch"])
+    plan = rng.choice(["one", "big", "big", "three"]) if X > 1.2 else rng.choice(["one", "big", "big"])
+    names_ = rng.sample(["cat", "rabbit", "owl", "bear", "fox"], 3)
+    big_s = min(0.98, X * 0.8) * (0.86 if names_[0] == "rabbit" else 1) if Y < 1.3 else 1.0
+    big_y = (0.5 if names_[0] == "rabbit" else 0.42) if Y < 1.3 else Y * 1.02 - 0.76
+    sky = "halo" if plan == "big" else rng.choice(["disc", "disc", "pair", "arch", "moons"])
     if sky == "disc":
         lined(k.ell(cx, dy, R), c_, dy - R, dy + R, 0.024)
         eye(cx, dy, R * 0.45, a_)
+    elif sky == "halo":
+        hy = big_y
+        kind_ = rng.choice(["sun", "star", "eyes"])
+        r = 0.36 if Y < 1.3 else 0.42
+        if kind_ == "star":
+            lined(k.poly(_star(cx, hy, r * 1.12, 16, 0.76)), c_, hy - r * 1.15, hy + r * 1.15, 0.026)
+        else:
+            lined(k.ell(cx, hy, r), c_, hy - r, hy + r, 0.026)
+        for q, z in ((0.79, paper), (0.74, b_)):
+            k.put(k.ell(cx, hy, r * q), z)
+        for sg in (-1, 1):                                                    # an eye or a moon at either side
+            u, w = cx + sg * (0.55 if X > 1.2 else 0.33), (0.2 if Y < 1.3 else 0.3)
+            if X > 1.2 or Y > 1.3:
+                lined(k.ell(u, w, 0.125), b_ if kind_ == "sun" else c_, w - 0.125, w + 0.125, 0.02)
+                eye(u, w, 0.055, a_)
+    elif sky == "moons":                                                      # a row of moons, full in the middle
+        for i in range(-2, 3):
+            r = R * (0.62 - 0.12 * abs(i))
+            u = cx + i * R * 1.02 + (0.0 if abs(i) < 2 else (0.1 * R * (-1 if i > 0 else 1)))
+            C = k.ell(u, dy, r)
+            if not i:
+                lined(C, c_, dy - r, dy + r, 0.02)
+                eye(u, dy, r * 0.5, a_)
+            else:
+                S = _clip(C, k.ell(u - (1 if i > 0 else -1) * r * (0.55 if abs(i) > 1 else 0.9), dy, r), SUB)
+                k.put(_off(C, 0.011 * k.U, pc.JT_ROUND), paper)
+                k.put(C, mix(c_, paper, 0.72))
+                k.put(S, c_)
     elif sky == "pair":
         d = R * 1.12
         lined(k.ell(cx - d, dy, R * 0.95), c_, dy - R, dy + R, 0.024)
@@ -596,80 +742,87 @@ def stripe_poster(rng, W, H, pal=None):
                     y = hz1 - q * (0.18 + 0.3 * j)
                     h_ = (hz1 - y) / (q * 1.68)
                     k.put(k.poly([(u + 0.004, y), (u + q * 1.08 * (1 - h_), y), (u + q * 1.08 * (1 - h_ - 0.07), y - q * 0.12), (u + 0.004, y - q * 0.12)]), a_)
+    def figure(who, s, cx, gy, a_, b_, c_):
+        G = lambda pts: k.poly([(cx + u * s, gy + v * s) for u, v in pts])
+        E = lambda u, v, r, r2=None: k.ell(cx + u * s, gy + v * s, r * s, (r2 or r) * s)
+        M = lambda pts: G(smooth(pts, True, 14))
+        coat = M([(-0.12, -0.6), (0.12, -0.6), (0.26, -0.36), (0.34, -0.05), (0.2, 0.0), (-0.2, 0.0), (-0.34, -0.05), (-0.26, -0.36)])
+        feet = _merge(E(-0.15, -0.005, 0.12, 0.05) + E(0.15, -0.005, 0.12, 0.05))
+        hd = {"cat": E(0, -0.76, 0.2, 0.17) + G([(-0.19, -0.78), (-0.19, -1.02), (-0.04, -0.9)]) + G([(0.19, -0.78), (0.19, -1.02), (0.04, -0.9)]), "rabbit": E(0, -0.74, 0.165, 0.16) + M([(-0.1, -0.84), (-0.16, -1.1), (-0.11, -1.26), (-0.05, -1.14), (-0.02, -0.86)]) + M([(0.1, -0.84), (0.16, -1.1), (0.11, -1.26), (0.05, -1.14), (0.02, -0.86)]),
+              "fox": M([(0, -0.93), (0.11, -0.91), (0.19, -0.8), (0.21, -0.72), (0.1, -0.66), (0.0, -0.57), (-0.1, -0.66), (-0.21, -0.72), (-0.19, -0.8), (-0.11, -0.91)]) + G([(-0.18, -0.8), (-0.17, -1.08), (-0.03, -0.9)]) + G([(0.18, -0.8), (0.17, -1.08), (0.03, -0.9)]), "owl": M([(-0.2, -0.95), (-0.1, -0.9), (0.1, -0.9), (0.2, -0.95), (0.21, -0.72), (0.0, -0.58), (-0.21, -0.72)]), "bear": E(0, -0.76, 0.19, 0.175) + E(-0.15, -0.91, 0.07) + E(0.15, -0.91, 0.07)}[who]
+        tail = pen(k, [(cx + u * s, gy + v * s) for u, v in smooth([(0.24, -0.06), (0.44, -0.08), (0.46, -0.3), (0.38, -0.42)], False, 14)], (0.07 if who == "cat" else 0.13) * s) if who in ("cat", "fox") else []
+        allp = _merge([q if pc.Orientation(q) else q[::-1] for q in coat + feet + hd + tail])
+        k.put(_off(allp, 0.017 * k.U, pc.JT_ROUND), paper)
+        if tail:
+            k.put(tail, c_)
+        k.put(feet, a_)
+        k.put(_merge([q if pc.Orientation(q) else q[::-1] for q in hd]), a_)
+        k.put(coat, paper)
+        g, j = 0.066, 0
+        y = -0.62
+        I_ = _off(coat, -0.008 * k.U, pc.JT_ROUND)
+        while y < 0.02:                                                           # the dots
+            for i in range(-6, 7):
+                Q = _clip(E(i * g * 1.1 + (g * 0.55 if j % 2 else 0), y, 0.021), I_, AND)
+                if Q:
+                    k.put(Q, b_)
+            y += g * 0.9
+            j += 1
+        k.put(_clip(_off(coat, 0.006 * k.U, pc.JT_ROUND), _off(coat, -0.001 * k.U, pc.JT_ROUND), SUB), a_)
+        for sg in (-1, 1):                                                        # sleeves, collar
+            Sl = [(sg * 0.17, -0.5), (sg * 0.29, -0.3), (sg * 0.13, -0.24)]
+            Z = pen(k, [(cx + u * s, gy + v * s) for u, v in smooth(Sl, False, 12)], 0.088 * s)
+            k.put(_off(Z, 0.005 * k.U, pc.JT_ROUND), a_)
+            k.put(Z, paper)
+            for q in range(4):
+                u, v = smooth(Sl, False, 12)[3 + 6 * q]
+                k.put(E(u, v, 0.02), b_)
+            k.put(E(sg * 0.1, -0.235, 0.052), a_)
+            k.put(M([(0.0, -0.56), (sg * 0.13, -0.63), (sg * 0.17, -0.55), (sg * 0.08, -0.48)]), c_)
+        # what it holds: a flower
+        k.put(pen(k, [(cx, gy - 0.23 * s), (cx + 0.01 * s, gy - 0.36 * s)], 0.018 * s), c_)
+        for i in range(7):
+            t = TAU * i / 7
+            k.put(E(0.01 + 0.05 * math.cos(t), -0.385 + 0.05 * math.sin(t), 0.033), c_)
+        k.put(E(0.01, -0.385, 0.032), b_)
+        # face
+        fy = -0.76 if who != "owl" else -0.79
+        if who == "owl":
+            for sg in (-1, 1):
+                for r, z in ((0.086, paper), (0.062, b_), (0.036, a_), (0.014, paper)):
+                    k.put(E(sg * 0.082, fy, r), z)
+            k.put(G([(-0.028, fy + 0.03), (0.028, fy + 0.03), (0, fy + 0.11)]), b_)
+        else:
+            for sg in (-1, 1):
+                k.put(k.poly([(cx + (sg * 0.075 + p) * s, gy + (fy - 0.01 + q) * s) for p, q in ((0, -0.052), (0.036, 0), (0, 0.052), (-0.036, 0))]), paper)
+                k.put(E(sg * 0.075, fy - 0.01, 0.015), c_)
+                if who != "bear":
+                    for q in range(3):
+                        k.put(pen(k, [(cx + sg * 0.085 * s, gy + (fy + 0.075 + 0.012 * q) * s), (cx + sg * (0.2 if who in ("cat", "fox") else 0.17) * s, gy + (fy + 0.055 + 0.035 * q) * s)], 0.007 * s), paper)
+            if who == "bear":
+                k.put(E(0, fy + 0.075, 0.075, 0.06), paper)
+            k.put(M([(-0.03, fy + 0.045), (0.03, fy + 0.045), (0, fy + 0.078)]), b_)
+            k.put(pen(k, [(cx + u * s, gy + (fy + v) * s) for u, v in [(-0.045 + 0.09 * i / 32, 0.092 + 0.022 * abs(math.sin(math.pi * i / 16))) for i in range(33)]], 0.012 * s), paper if who != "bear" else a_)
+            if who in ("cat", "fox"):
+                for sg in (-1, 1):
+                    k.put(G([(sg * 0.165, -0.87), (sg * 0.165, -0.975), (sg * 0.09, -0.91)]), b_)
+            elif who == "rabbit":
+                for sg in (-1, 1):
+                    k.put(M([(sg * 0.075, -0.9), (sg * 0.11, -1.1), (sg * 0.105, -1.18), (sg * 0.07, -1.08), (sg * 0.055, -0.92)]), b_)
     # ------------------------------------------------ in front: somebody in a dotted coat
-    who = rng.choice(["cat", "rabbit", "owl", "bear"])
-    s = min(0.5, (Y - hz1) * 1.12)
-    gy = Y - 0.035
-    G = lambda pts: k.poly([(cx + u * s, gy + v * s) for u, v in pts])
-    E = lambda u, v, r, r2=None: k.ell(cx + u * s, gy + v * s, r * s, (r2 or r) * s)
-    M = lambda pts: G(smooth(pts, True, 14))
-    coat = M([(-0.12, -0.6), (0.12, -0.6), (0.26, -0.36), (0.34, -0.05), (0.2, 0.0), (-0.2, 0.0), (-0.34, -0.05), (-0.26, -0.36)])
-    feet = _merge(E(-0.15, -0.005, 0.12, 0.05) + E(0.15, -0.005, 0.12, 0.05))
-    hd = {"cat": E(0, -0.76, 0.2, 0.17) + G([(-0.19, -0.78), (-0.19, -1.02), (-0.04, -0.9)]) + G([(0.19, -0.78), (0.19, -1.02), (0.04, -0.9)]), "rabbit": E(0, -0.74, 0.165, 0.16) + M([(-0.1, -0.84), (-0.16, -1.1), (-0.11, -1.26), (-0.05, -1.14), (-0.02, -0.86)]) + M([(0.1, -0.84), (0.16, -1.1), (0.11, -1.26), (0.05, -1.14), (0.02, -0.86)]),
-          "owl": M([(-0.2, -0.95), (-0.1, -0.9), (0.1, -0.9), (0.2, -0.95), (0.21, -0.72), (0.0, -0.58), (-0.21, -0.72)]), "bear": E(0, -0.76, 0.19, 0.175) + E(-0.15, -0.91, 0.07) + E(0.15, -0.91, 0.07)}[who]
-    tail = pen(k, [(cx + u * s, gy + v * s) for u, v in smooth([(0.24, -0.06), (0.44, -0.08), (0.46, -0.3), (0.38, -0.42)], False, 14)], 0.07 * s) if who == "cat" else []
-    allp = _merge([q if pc.Orientation(q) else q[::-1] for q in coat + feet + hd + tail])
-    k.put(_off(allp, 0.017 * k.U, pc.JT_ROUND), paper)
-    if tail:
-        k.put(tail, c_)
-    k.put(feet, a_)
-    k.put(_merge([q if pc.Orientation(q) else q[::-1] for q in hd]), a_)
-    k.put(coat, paper)
-    g, j = 0.066, 0
-    y = -0.62
-    I_ = _off(coat, -0.008 * k.U, pc.JT_ROUND)
-    while y < 0.02:                                                           # the dots
-        for i in range(-6, 7):
-            Q = _clip(E(i * g * 1.1 + (g * 0.55 if j % 2 else 0), y, 0.021), I_, AND)
-            if Q:
-                k.put(Q, b_)
-        y += g * 0.9
-        j += 1
-    k.put(_clip(_off(coat, 0.006 * k.U, pc.JT_ROUND), _off(coat, -0.001 * k.U, pc.JT_ROUND), SUB), a_)
-    for sg in (-1, 1):                                                        # sleeves, collar
-        Sl = [(sg * 0.17, -0.5), (sg * 0.29, -0.3), (sg * 0.13, -0.24)]
-        Z = pen(k, [(cx + u * s, gy + v * s) for u, v in smooth(Sl, False, 12)], 0.088 * s)
-        k.put(_off(Z, 0.005 * k.U, pc.JT_ROUND), a_)
-        k.put(Z, paper)
-        for q in range(4):
-            u, v = smooth(Sl, False, 12)[3 + 6 * q]
-            k.put(E(u, v, 0.02), b_)
-        k.put(E(sg * 0.1, -0.235, 0.052), a_)
-        k.put(M([(0.0, -0.56), (sg * 0.13, -0.63), (sg * 0.17, -0.55), (sg * 0.08, -0.48)]), c_)
-    for i in range(3):
-        k.put(E(0, -0.43 + 0.13 * i, 0.017), c_)
-    # what it holds: a flower
-    k.put(pen(k, [(cx, gy - 0.23 * s), (cx + 0.01 * s, gy - 0.36 * s)], 0.018 * s), c_)
-    for i in range(7):
-        t = TAU * i / 7
-        k.put(E(0.01 + 0.05 * math.cos(t), -0.385 + 0.05 * math.sin(t), 0.033), c_)
-    k.put(E(0.01, -0.385, 0.032), b_)
-    # face
-    fy = -0.76 if who != "owl" else -0.79
-    if who == "owl":
-        for sg in (-1, 1):
-            for r, z in ((0.086, paper), (0.062, b_), (0.036, a_), (0.014, paper)):
-                k.put(E(sg * 0.082, fy, r), z)
-        k.put(G([(-0.028, fy + 0.03), (0.028, fy + 0.03), (0, fy + 0.11)]), b_)
-    else:
-        for sg in (-1, 1):
-            k.put(k.poly([(cx + (sg * 0.075 + p) * s, gy + (fy - 0.01 + q) * s) for p, q in ((0, -0.052), (0.036, 0), (0, 0.052), (-0.036, 0))]), paper)
-            k.put(E(sg * 0.075, fy - 0.01, 0.015), c_)
-            if who != "bear":
-                for q in range(3):
-                    k.put(pen(k, [(cx + sg * 0.085 * s, gy + (fy + 0.075 + 0.012 * q) * s), (cx + sg * (0.2 if who == "cat" else 0.17) * s, gy + (fy + 0.055 + 0.035 * q) * s)], 0.007 * s), paper)
-        if who == "bear":
-            k.put(E(0, fy + 0.075, 0.075, 0.06), paper)
-        k.put(M([(-0.03, fy + 0.045), (0.03, fy + 0.045), (0, fy + 0.078)]), b_)
-        k.put(pen(k, [(cx + u * s, gy + (fy + v) * s) for u, v in [(-0.045 + 0.09 * i / 32, 0.092 + 0.022 * abs(math.sin(math.pi * i / 16))) for i in range(33)]], 0.012 * s), paper if who != "bear" else a_)
-        if who == "cat":
-            for sg in (-1, 1):
-                k.put(G([(sg * 0.165, -0.87), (sg * 0.165, -0.975), (sg * 0.09, -0.91)]), b_)
-        elif who == "rabbit":
-            for sg in (-1, 1):
-                k.put(M([(sg * 0.075, -0.9), (sg * 0.11, -1.1), (sg * 0.105, -1.18), (sg * 0.07, -1.08), (sg * 0.055, -0.92)]), b_)
+    who0, s0, cx0 = names_[0], min(0.5, (Y - hz1) * 1.12), cx
+    todo = [(who0, s0, cx0, Y - 0.035, 0)]
+    if plan == "big":
+        todo = [(who0, big_s, cx0, big_y + 0.76 * big_s, 0)]
+    elif plan == "three":
+        todo = [(names_[1], s0 * 0.78, cx - 0.47, Y - 0.04, 1), (names_[2], s0 * 0.78, cx + 0.47, Y - 0.04, 2), *todo]
+    a0_, b0_, c0_ = a_, b_, c_
+    for who, s, cx, gy, turn in todo:
+        a_, b_, c_ = [(a0_, b0_, c0_), (c0_, b0_, a0_), (b0_, a0_, c0_)][turn]
+        figure(who, s, cx, gy, a_, b_, c_)
+    who = who0
     seal(doc, W, H)
-    nm = {"cat": "Cat", "rabbit": "Rabbit", "owl": "Owl", "bear": "Bear"}[who]
+    nm = {"cat": "Cat", "rabbit": "Rabbit", "owl": "Owl", "bear": "Bear", "fox": "Fox"}[who]
     title = "Surreal %s In A Dotted Coat Before A Striped Sky, Three Color Psychedelic Screen Print Poster Style" % nm
     return doc, _out("stripe_poster", "Striped Dream Poster With %s" % nm, title, ["Psychedelic Stripe Poster", "Surreal %s Illustration" % nm, "Three Color Screen Print"], "A %s in a dotted coat holds a flower under a striped sky that folds round the page." % nm.lower(),
                      ["stripes", "psychedelic", "surreal", nm.lower(), "poster", "screen print", "1960s", "op art", "eye", "dream", "polka dots", "three color", "vintage"], [a_, b_, c_], paper)

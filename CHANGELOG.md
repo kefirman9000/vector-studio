@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.210.0
+
+- Four new styles in Retro 3D & dither: animal portraits in bright facets, seventies fashion animals with rainbow rays, glowing gradient blocks (isometric), and comic bursts.
+- Reworked: space riders (turtle, dinosaur, colored suits, new backdrops), walking mascots (no more colliding hands, new characters, sunglasses), arcade hall (clearer layout, objects in the corners), deep forest (new trees and leaves), striped posters (big portraits, trios, new skies).
+- Bauhaus toys now stand on a board with proper shadows; the train runs on rails.
+
 ## 1.209.0
 
 - Five new styles in Retro 3D & dither: astronauts riding animals through space, a gang of walking retro mascots, an isometric arcade hall, a deep layered forest with a bright clearing, and striped dream posters with animals.

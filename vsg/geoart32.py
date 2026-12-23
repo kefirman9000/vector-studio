@@ -43,18 +43,44 @@ def astro_ride(rng, W, H, pal=None):
     night = luminance(bg) < 0.25
     v = rng.uniform
     cx, cy = X / 2, Y / 2
-    # a splash of cloud behind, stars and falling stars
-    R0 = 0.44
+    # what glows behind: a splash, coloured rings, a striped sun or a planet's horizon
     ph = [v(0, 6) for _ in range(3)]
-    B = k.poly([(cx + (R0 + 0.035 * math.sin(3 * t + ph[0]) + 0.022 * math.sin(5 * t + ph[1])) * 1.12 * math.cos(t), cy + (R0 + 0.035 * math.sin(3 * t + ph[0]) + 0.022 * math.sin(4 * t + ph[2])) * math.sin(t)) for t in (TAU * i / 160 for i in range(160))])
-    k.put(B, cloud)
-    for i in range(9):
-        t, r = v(0, TAU), v(0.012, 0.035)
-        k.put(k.ell(cx + 0.55 * math.cos(t), cy + 0.485 * math.sin(t), r, r * 0.9), cloud)
-    k.put(_clip(B, k.poly([(cx + 0.02 + 0.4 * math.cos(t), cy - 0.02 + 0.36 * math.sin(t)) for t in (TAU * i / 100 for i in range(100))]), AND), mix(cloud, WHITE if not night else bg, 0.22))
+    wob = lambda R0, a=1.0: k.poly([(cx + (R0 + a * 0.035 * math.sin(3 * t + ph[0]) + a * 0.022 * math.sin(5 * t + ph[1])) * 1.12 * math.cos(t), cy + (R0 + a * 0.035 * math.sin(3 * t + ph[0]) + a * 0.022 * math.sin(4 * t + ph[2])) * math.sin(t)) for t in (TAU * i / 160 for i in range(160))])
+    back = rng.choice(["splash", "rings", "rings", "sun", "sun", "horizon"])
+    if back == "splash":
+        k.put(wob(0.44), cloud)
+        for i in range(9):
+            t, r = v(0, TAU), v(0.012, 0.035)
+            k.put(k.ell(cx + 0.55 * math.cos(t), cy + 0.485 * math.sin(t), r, r * 0.9), cloud)
+        k.put(wob(0.36), mix(cloud, WHITE if not night else bg, 0.22))
+    elif back == "rings":
+        cs_ = [cloud, planets[0], two, skin, planets[2], cloud]
+        for i, c in enumerate(cs_):
+            k.put(wob(0.66 - 0.062 * i, 1.4 - 0.1 * i), mix(c, bg, 0.42 if 0 < i < 5 else 0.0))
+    elif back == "sun":
+        C = k.ell(cx, cy - 0.02, 0.43)
+        for i in range(24):
+            y = cy - 0.45 + 0.86 * i / 24
+            k.put(_clip(C, k.poly([(-1, y), (X + 1, y), (X + 1, y + 0.05), (-1, y + 0.05)]), AND), mix(mix(two, WHITE, 0.15), skin, i / 23) if night else mix(mix(cloud, WHITE, 0.5), two, 0.75 * i / 23))
+        for i in range(6):
+            y = cy + 0.05 + 0.062 * i
+            k.put(_clip(C, k.poly([(-1, y), (X + 1, y), (X + 1, y + 0.007 + 0.006 * i), (-1, y + 0.007 + 0.006 * i)]), AND), bg)
+    else:
+        for i in range(5):
+            k.put(k.ell(cx, cy + 1.42, 1.22 + 0.05 * (4 - i)), mix(bg, cloud, 0.25 + 0.15 * i))
+        G0 = k.ell(cx, cy + 1.42, 1.2)
+        k.put(G0, mix(planets[1], bg, 0.25))
+        k.put(_clip(G0, k.ell(cx, cy + 1.46, 1.2), AND), mix(planets[1], bg, 0.45))
+        for u, w, r in ((-0.6, 0.42, 0.05), (-0.32, 0.36, 0.035), (0.05, 0.4, 0.06), (0.4, 0.36, 0.04), (0.66, 0.44, 0.05), (-0.12, 0.46, 0.03)):
+            Z = _clip(k.ell(cx + u, cy + w, r, r * 0.35), G0, AND)
+            if Z:
+                k.put(Z, mix(planets[1], dk, 0.5))
+                k.put(_clip(Z, k.ell(cx + u, cy + w + 0.008, r, r * 0.35), AND), mix(planets[1], dk, 0.32))
     sc = WHITE if night else mix(cloud, WHITE, 0.75)
     for _ in range(int(46 * X * Y)):
         x, y = v(0, X), v(0, Y)
+        if back == "horizon" and math.hypot(x - cx, y - cy - 1.42) < 1.23:
+            continue
         r = v(0.0016, 0.004)
         if rng.random() < 0.16:
             q = r * 4.2
@@ -62,11 +88,11 @@ def astro_ride(rng, W, H, pal=None):
         else:
             k.put(k.ell(x, y, r), sc)
     for _ in range(4):
-        x, y, L = v(0.05, X - 0.1), v(0.05, Y * 0.7), v(0.06, 0.12)
+        x, y, L = v(0.05, X - 0.1), v(0.05, Y * (0.45 if back == "horizon" else 0.7)), v(0.06, 0.12)
         k.put(k.poly([(x, y), (x + L, y + L * 0.42 - 0.0025), (x + L + 0.002, y + L * 0.42 + 0.0012)]), sc)
     lw = 0.0052
 
-    def body(R, c, size=0.05, to=0.82, ang=None):
+    def body(R, c, size=0.05, to=0.62, ang=None):
         if R:
             k.put(_off(R, lw * k.U, pc.JT_ROUND), dk)
             _rim(k, R, c, dk, size, to, None, (0.9 if f > 0 else math.pi - 0.9) if ang is None else ang)
@@ -102,12 +128,14 @@ def astro_ride(rng, W, H, pal=None):
                 Q = _clip(A(L + [(p, q + (0.13 + 0.05 * (j % 2)) * r) for p, q in reversed(L)]), _off(C, -0.03 * r * k.U, pc.JT_ROUND), AND)
                 if Q:
                     k.put(Q, mix(c, WHITE, 0.32) if j % 2 else mix(c, dk, 0.28))
-    s = min(0.43, X * 0.42)
+    s = min(0.42, X * 0.42)
+    if rng.random() < 0.5:                                                    # a coloured suit
+        suit = mix(rng.choice([planets[0], planets[1], planets[2]]), WHITE, 0.12)
     wide = X > 1.2
     px = 0.52 if wide else 0.4
     kinds = ["ring", "moon", "bands"]
     rng.shuffle(kinds)
-    spots = [(cx + f * px, cy - 0.31, v(0.07, 0.09)), (cx + f * (px + 0.02), cy + 0.27, v(0.1, 0.13)), (cx - f * (px + 0.06), cy + 0.22, v(0.05, 0.08))]
+    spots = [(cx + f * px, cy - 0.31, v(0.07, 0.09)), (cx + f * (px + 0.09), cy + 0.33, v(0.085, 0.11)), (cx - f * (px + 0.08), cy + 0.27, v(0.05, 0.075))]
     if Y > 1.3:
         spots = [(cx + f * 0.3, cy - 0.62, 0.11), (cx + f * 0.27, cy + 0.62, 0.14), (cx - f * 0.33, cy + 0.55, 0.08)]
     for (x, y, r), c, kd in zip(spots, planets, kinds):
@@ -128,7 +156,7 @@ def astro_ride(rng, W, H, pal=None):
     def hose(pts, w0, w1, c, size=0.035):
         body(_merge([q for r in _limb(smooth(pts, False, 16), w0, w1) for q in P(r)]), c, size)
     line = lambda pts, w, c=None: k.put(pen(k, G(pts), w * s), c or dk)
-    ride = rng.choice(["flamingo", "duck", "whale", "shark", "unicorn", "snail"])
+    ride = rng.choice(["flamingo", "duck", "whale", "shark", "unicorn", "snail", "turtle", "dino", "turtle", "dino"])
     main = {"duck": "#FFCB3C" if skin != "#FFC63A" else skin, "whale": skin if luminance(skin) < 0.6 else "#5B8FE0", "shark": "#7F93B8", "unicorn": "#FFFFFF" if luminance(suit) < 0.95 else mix(skin, WHITE, 0.6)}.get(ride, skin)
     seat = 0.2                                                                # height of the back
 
@@ -221,6 +249,52 @@ def astro_ride(rng, W, H, pal=None):
         leg([(-0.2, 0.52), (-0.42, 0.68), (-0.36, 0.88)], main)              # one front foot lifted
         leg([(0.44, 0.52), (0.5, 0.76), (0.42, 0.98)], main)
         seat = 0.16
+    elif ride == "turtle":
+        for pts in ([(0.5, 0.5), (0.72, 0.62), (0.86, 0.8)], [(-0.38, 0.5), (-0.52, 0.72), (-0.46, 0.92)]):      # far flippers
+            body(_merge([q for r in _limb(smooth(pts, False, 12), 0.2, 0.09) for q in P(r)]), mix(main, dk, 0.22), 0.035)
+        body(M([(0.72, 0.42), (0.98, 0.5), (0.8, 0.56)]), main, 0.03)
+        hose([(-0.5, 0.48), (-0.74, 0.4), (-0.86, 0.2)], 0.24, 0.2, main, 0.06)
+        body(M([(-0.72, 0.02), (-0.86, -0.04), (-1.02, 0.02), (-1.08, 0.14), (-1.0, 0.24), (-0.82, 0.26), (-0.7, 0.16)]), main, 0.06)
+        eye(-0.92, 0.08, 0.04)
+        line(smooth([(-1.05, 0.17), (-0.96, 0.21), (-0.86, 0.18)], False, 8), 0.016)
+        k.put(E(-0.83, 0.17, 0.035, 0.022), mix(main, "#F0506A", 0.45))
+        body(M([(-0.6, 0.5), (-0.2, 0.6), (0.4, 0.6), (0.78, 0.46), (0.5, 0.7), (-0.3, 0.71)]), mix(main, WHITE, 0.45), 0.05)
+        Sh = M([(-0.62, 0.5), (-0.46, 0.2), (-0.06, 0.06), (0.36, 0.1), (0.68, 0.3), (0.8, 0.48), (0.4, 0.58), (-0.2, 0.6)])
+        body(Sh, two, 0.13)
+        In = _off(Sh, -0.02 * s * k.U, pc.JT_ROUND)
+        for j in range(5):                                                    # plates of the shell
+            u = -0.38 + 0.25 * j
+            Z = _clip(P([(u + 0.13 * math.cos(TAU * i / 6 + 0.52), 0.33 + 0.035 * abs(j - 2) + 0.13 * math.sin(TAU * i / 6 + 0.52)) for i in range(6)]), In, AND)
+            if Z:
+                _rim(k, Z, mix(two, planets[0], 0.6), dk, 0.03 * s, 0.4)
+        body(_merge([q for r in _limb(smooth([(-0.22, 0.56), (-0.12, 0.8), (0.1, 0.98)], False, 12), 0.24, 0.1) for q in P(r)]), main, 0.04)
+        body(_merge([q for r in _limb(smooth([(0.56, 0.54), (0.68, 0.7), (0.62, 0.86)], False, 12), 0.18, 0.09) for q in P(r)]), main, 0.035)
+        seat = 0.1
+    elif ride == "dino":
+        far_ = mix(main, dk, 0.2)
+        for pts in ([(-0.2, 0.56), (-0.24, 0.76), (-0.22, 0.95)], [(0.42, 0.54), (0.5, 0.76), (0.44, 0.95)]):
+            hose(pts, 0.24, 0.17, far_, 0.05)
+        body(M([(0.4, 0.24), (0.74, 0.32), (0.98, 0.18), (1.1, -0.04), (1.06, 0.26), (0.86, 0.5), (0.5, 0.62)]), main, 0.06)
+        for j in range(4):                                                    # spikes along the tail
+            u, w, t_ = ((0.62, 0.25, 0.2), (0.76, 0.24, 0.0), (0.9, 0.15, -0.3), (1.0, 0.04, -0.5))[j]
+            body(P([(u + p, w + q) for p, q in _rot([(-0.05, 0.035), (0.0, -0.09), (0.055, 0.035)], t_)]), two, 0.02)
+        body(E(0.12, 0.44, 0.58, 0.29), main, 0.12)
+        hose([(-0.28, 0.44), (-0.58, 0.24), (-0.6, -0.1), (-0.66, -0.36)], 0.36, 0.17, main, 0.07)
+        for j in range(4):
+            u, w = ((-0.5, -0.3), (-0.47, -0.12), (-0.44, 0.04), (-0.34, 0.16))[j]
+            body(P([(u + p, w + q) for p, q in _rot([(-0.05, 0.03), (0.0, -0.08), (0.05, 0.03)], 1.25 - 0.18 * j)]), two, 0.02)
+        body(M([(-0.56, -0.4), (-0.64, -0.54), (-0.8, -0.55), (-0.98, -0.44), (-1.0, -0.34), (-0.86, -0.28), (-0.64, -0.27)]), main, 0.06)
+        eye(-0.74, -0.45, 0.04)
+        k.put(E(-0.95, -0.42, 0.012), dk)
+        line(smooth([(-0.97, -0.345), (-0.86, -0.33), (-0.74, -0.36)], False, 8), 0.014)
+        k.put(E(-0.7, -0.37, 0.036, 0.022), mix(main, "#F0506A", 0.45))
+        for u, w, r in ((0.5, 0.36, 0.05), (0.6, 0.48, 0.035), (0.42, 0.52, 0.04), (-0.36, 0.48, 0.045), (-0.47, 0.36, 0.03)):
+            k.put(E(u, w, r, r * 0.8), mix(main, two, 0.6))
+        for pts in ([(-0.12, 0.6), (-0.14, 0.8), (-0.12, 1.0)], [(0.5, 0.58), (0.6, 0.78), (0.56, 1.0)]):
+            hose(pts, 0.26, 0.18, main, 0.05)
+            for j in range(3):
+                k.put(E(pts[2][0] - 0.06 + 0.05 * j, pts[2][1] + 0.06, 0.018, 0.022), mix(main, WHITE, 0.7))
+        seat = 0.16
     else:                                                                     # snail
         body(M([(-0.95, 0.62), (-0.86, 0.34), (-0.62, 0.36), (-0.4, 0.56), (0.5, 0.58), (0.98, 0.76), (0.6, 0.8), (-0.7, 0.8), (-0.92, 0.76)]), main, 0.08)
         hose([(-0.62, 0.6), (-0.74, 0.3), (-0.72, 0.1)], 0.3, 0.26, main, 0.06)
@@ -295,7 +369,7 @@ def astro_ride(rng, W, H, pal=None):
     for j in range(2):
         a, b = smooth(near, False, 16)[24 + 0 * j], None
     seal(doc, W, H)
-    nm = {"flamingo": "Flamingo", "duck": "Rubber Duck", "whale": "Whale", "shark": "Shark", "unicorn": "Unicorn", "snail": "Snail"}[ride]
+    nm = {"flamingo": "Flamingo", "duck": "Rubber Duck", "whale": "Whale", "shark": "Shark", "unicorn": "Unicorn", "snail": "Snail", "turtle": "Turtle", "dino": "Dinosaur"}[ride]
     title = "Astronaut Riding A %s In Space With Planets And Stars, Funny Cartoon T Shirt Design, Airbrushed Retro Illustration" % nm
     return doc, _out("astro_ride", "Astronaut On A %s" % nm, title, ["Astronaut Riding %s" % nm, "Funny Space T Shirt Art", "Cartoon Astronaut Illustration"], "An astronaut rides a %s between planets, moons and falling stars." % nm.lower(),
                      ["astronaut", nm.lower(), "space", "planets", "stars", "funny", "cartoon", "t shirt", "galaxy", "moon", "sticker", "surreal", "cosmonaut"], [skin, two, *planets[:2]], bg)
@@ -305,14 +379,14 @@ def astro_ride(rng, W, H, pal=None):
 #        page, second, line, colours
 GANG = [("#F6E4CE", "#EFD2B0", "#1A1416", ["#F29A1E", "#E8452E", "#6FB7E0", "#F29AC0", "#8A6FD0", "#3FA06A"]), ("#F7C93A", "#F9D96E", "#1E1418", ["#E8452E", "#FF8FB8", "#3F8FD0", "#FFFFFF", "#7A4FC0", "#2FA07A"]), ("#F4A6BE", "#F8C1D1", "#24122A", ["#FFD23F", "#E03E4E", "#5AA8E0", "#FFFFFF", "#7A3FB0", "#3FB08A"]), ("#8FD0C4", "#ADE0D6", "#13242A", ["#F2643D", "#FFD23F", "#F58FB8", "#FFFFFF", "#3E5FC0", "#D8385E"]),
         ("#2A2250", "#3A3070", "#0E0A20", ["#FFC83A", "#FF6F7A", "#5CD0E0", "#FFFFFF", "#B08AF0", "#6FE0A0"]), ("#F2764A", "#F58F68", "#2A1016", ["#FFD84E", "#FFFFFF", "#3F9AC0", "#F9B8D0", "#6A3FA8", "#3FA878"])]
-CAST = ["mushroom", "flower", "disco", "record", "sun", "donut", "soda", "heart", "star", "cassette", "icecream", "cactus", "planet", "cherry", "bulb"]
+CAST = ["pizza", "strawberry", "smiley", "mushroom", "flower", "disco", "record", "sun", "donut", "soda", "heart", "star", "cassette", "icecream", "cactus", "planet", "cherry", "bulb"]
 
 
 def groove_gang(rng, W, H, pal=None):
     bg, bg2, ink, cs = _colors(rng, GANG)
     doc, k, X, Y, m = _start(W, H, bg, ink)
     v = rng.uniform
-    n = 1 if X < 1.0 else 2 if X < 1.25 else 3 if X < 1.8 else 5
+    n = 1 if X < 1.0 else 2 if X < 1.25 else rng.choice([2, 3, 3]) if X < 1.8 else 4
     rows = 2 if Y > 1.4 else 1
     if rows == 2:
         n = 2
@@ -378,7 +452,7 @@ def groove_gang(rng, W, H, pal=None):
         else:
             k.put(k.poly([(x + (r if i % 2 == 0 else r * 0.2) * math.cos(TAU * i / 8), y + (r if i % 2 == 0 else r * 0.2) * math.sin(TAU * i / 8)) for i in range(8)]), ink if luminance(bg) > 0.2 else WHITE)
 
-    def mascot(kind, x, gy, h, f, c, c2):
+    def mascot(kind, x, gy, h, f, c, c2, up, near_up):
         """One of the gang, h high, standing on gy. f: +1 walks to the left."""
         s = h
         G = lambda pts: [(x + f * u * s, gy + w * s) for u, w in pts]
@@ -424,8 +498,7 @@ def groove_gang(rng, W, H, pal=None):
             put(R, glove)
             put(el(0, 0.065, 0.055, 0.021, 0), glove, 0.8)
         # far arm behind the body
-        by, bw = {"mushroom": (-0.45, 0.13), "flower": (-0.47, 0.1), "soda": (-0.55, 0.17), "icecream": (-0.52, 0.13), "cactus": (-0.52, 0.16), "bulb": (-0.55, 0.18), "cassette": (-0.55, 0.3), "cherry": (-0.55, 0.26), "star": (-0.55, 0.2), "heart": (-0.55, 0.2)}.get(kind, (-0.55, 0.24))
-        up = rng.random() < 0.6
+        by, bw = {"mushroom": (-0.45, 0.13), "flower": (-0.47, 0.1), "soda": (-0.55, 0.17), "icecream": (-0.52, 0.13), "cactus": (-0.52, 0.16), "bulb": (-0.55, 0.18), "cassette": (-0.55, 0.3), "cherry": (-0.55, 0.26), "star": (-0.55, 0.2), "heart": (-0.55, 0.2), "pizza": (-0.6, 0.17), "strawberry": (-0.6, 0.23)}.get(kind, (-0.55, 0.24))
         A = [(bw * 0.7, by), (bw + 0.12, by + 0.02), (bw + 0.16, by - 0.2)] if up else [(bw * 0.7, by), (bw + 0.13, by + 0.07), (bw + 0.05, by + 0.19)]
         hose(A)
         hand(A[-1][0], A[-1][1] - (0.03 if up else -0.02), 0.15 if up else 2.9, rng.choice(["open", "peace", "open"]) if up else "fist", -1)
@@ -446,12 +519,12 @@ def groove_gang(rng, W, H, pal=None):
             put(_merge([q for i in range(8) for q in E(0.21 * math.cos(TAU * i / 8), -0.74 + 0.21 * math.sin(TAU * i / 8), 0.105)]), WHITE if c != WHITE and bg != WHITE and c2 == c else c)
             put(E(0, -0.74, 0.17), "#FFC83A" if c != "#FFC83A" else "#FFF1DA")
             face = (0.0, -0.74, 0.19)
-        elif kind in ("disco", "record", "sun", "donut", "planet"):
+        elif kind in ("disco", "record", "sun", "donut", "planet", "smiley"):
             r = 0.27
             if kind == "sun":
                 put(P([(q * math.cos(TAU * i / 32), -0.6 + q * math.sin(TAU * i / 32)) for i, q in ((i, 0.385 if i % 2 == 0 else 0.27) for i in range(32))]), "#F2792E" if c != "#F2792E" else c2)
             B = E(0, -0.6, r)
-            put(B, {"disco": "#B9C6DA", "record": "#26202E", "sun": "#FFC83A", "donut": "#E8A860", "planet": c}[kind])
+            put(B, {"disco": "#B9C6DA", "record": "#26202E", "sun": "#FFC83A", "donut": "#E8A860", "planet": c, "smiley": "#FFD23F" if bg != "#F7C93A" else WHITE}[kind])
             I_ = _off(B, -0.004 * s * k.U, pc.JT_ROUND)
             if kind == "disco":
                 for j in range(-3, 4):
@@ -482,6 +555,22 @@ def groove_gang(rng, W, H, pal=None):
                 Z = _clip(Z, _clip(B, P(_rot([(-1, -2), (1, -2), (1, -0.6), (-1, -0.6)], -0.3, 0, -0.6)), AND), SUB)
                 put(Z, c2)
             face = (0.0, -0.59, 0.2) if kind != "planet" else (0.0, -0.66, 0.17)
+        elif kind == "pizza":
+            put(M([(-0.27, -0.84), (0.0, -0.9), (0.27, -0.84), (0.02, -0.33), (-0.02, -0.33)], 8), "#FFD45A")
+            Z = M([(-0.27, -0.84), (0.0, -0.9), (0.27, -0.84), (0.02, -0.33), (-0.02, -0.33)], 8)
+            for u, w, r in ((-0.2, -0.76, 0.05), (0.21, -0.74, 0.05), (0.0, -0.42, 0.045), (0.02, -0.83, 0.04)):
+                put(_clip(E(u, w, r), Z, AND), "#D8432E", 0.5)
+            put(L(smooth([(-0.27, -0.85), (0.0, -0.93), (0.27, -0.85)], False, 14), 0.085), "#D98A3E")
+            face = (0.0, -0.66, 0.15)
+        elif kind == "strawberry":
+            Z = M([(0, -0.84), (0.16, -0.87), (0.28, -0.74), (0.24, -0.54), (0.1, -0.36), (0, -0.32), (-0.1, -0.36), (-0.24, -0.54), (-0.28, -0.74), (-0.16, -0.87)])
+            put(Z, "#E8344A")
+            for u, w in ((-0.2, -0.78), (0.2, -0.78), (-0.22, -0.62), (0.23, -0.62), (-0.12, -0.42), (0.12, -0.42), (0.0, -0.37), (-0.06, -0.8), (0.07, -0.8)):
+                k.put(E(u, w, 0.011, 0.018), "#FFE08A")
+            put(P([((0.2 if i % 2 == 0 else 0.09) * math.cos(TAU * i / 14 + 0.2), -0.87 + (0.085 if i % 2 == 0 else 0.04) * math.sin(TAU * i / 14 + 0.2)) for i in range(14)]), "#4FA85A", 0.8)
+            k.put(L([(0, -0.88), (0.03, -0.98)], 0.036), ink)
+            k.put(L([(0, -0.88), (0.028, -0.972)], 0.018), "#4FA85A")
+            face = (0.0, -0.62, 0.17)
         elif kind == "soda":
             put(P([(-0.17, -0.86), (0.17, -0.86), (0.13, -0.33), (-0.13, -0.33)]), c)
             B = P([(-0.166, -0.858), (0.166, -0.858), (0.127, -0.333), (-0.127, -0.333)])
@@ -548,10 +637,12 @@ def groove_gang(rng, W, H, pal=None):
         # ------------------------------------------------ face
         fx, fy, r = face
         look = rng.choice([math.pi, math.pi - 0.5, math.pi + 0.5, 1.2])
-        lid = rng.choice([None, "half", "half", "happy"])
+        lid = rng.choice([None, "half", "half", "happy", "shades"])
         dk_face = kind == "record"
         for z in (-1, 1):
             u, w = fx + z * 0.3 * r - 0.06 * r, fy - 0.2 * r
+            if lid == "shades":
+                continue
             if lid == "happy":
                 k.put(L([(u - 0.2 * r + 0.4 * r * i / 12, w + 0.08 * r - 0.24 * r * math.sin(math.pi * i / 12)) for i in range(13)], 0.09 * r), ink)
                 continue
@@ -560,9 +651,15 @@ def groove_gang(rng, W, H, pal=None):
             k.put(Q, ink)
             if lid == "half":
                 Z = _clip(E(u, w, 0.21 * r + 0.004, 0.36 * r + 0.004), P([(u - r, w - r), (u + r, w - r), (u + r, w - 0.05 * r), (u - r, w - 0.05 * r)]), AND)
-                put(Z, mix(c if kind not in ("sun", "bulb", "star", "heart", "cherry", "cactus", "mushroom", "flower", "disco") else "#F58FB0", ink, 0.05), 0.5)
+                put(Z, mix(c if kind not in ("sun", "bulb", "star", "heart", "cherry", "cactus", "mushroom", "flower", "disco", "smiley", "pizza", "strawberry") else "#F58FB0", ink, 0.05), 0.5)
         for z in (-1, 1):
-            k.put(E(fx + z * 0.66 * r - 0.03 * r, fy + 0.26 * r, 0.16 * r, 0.105 * r), "#F2707E" if kind not in ("heart", "cherry") else "#FF9CA6")
+            k.put(E(fx + z * 0.66 * r - 0.03 * r, fy + 0.26 * r, 0.16 * r, 0.105 * r), "#F2707E" if kind not in ("heart", "cherry", "strawberry") else "#FF9CA6")
+        if lid == "shades":                                                   # dark glasses
+            for z in (-1, 1):
+                Q = P([(fx + z * 0.38 * r - 0.04 * r + p * r, fy - 0.16 * r + q * r) for p, q in smooth([(-0.32, -0.24), (0.32, -0.24), (0.3, 0.12), (0.0, 0.28), (-0.3, 0.12)], True, 8)])
+                put(Q, c2 if luminance(c2) < 0.35 else "#2A2438", 0.7)
+                k.put(_clip(P([(fx + z * 0.38 * r - 0.3 * r, fy + 0.2 * r), (fx + z * 0.38 * r - 0.06 * r, fy - 0.5 * r), (fx + z * 0.38 * r + 0.08 * r, fy - 0.5 * r), (fx + z * 0.38 * r - 0.16 * r, fy + 0.2 * r)]), Q, AND), WHITE)
+            k.put(L([(fx - 0.16 * r, fy - 0.3 * r), (fx + 0.08 * r, fy - 0.3 * r)], 0.1 * r), ink)
         mouth = rng.choice(["grin", "smile", "whistle", "grin"])
         mx = fx - 0.05 * r
         if mouth == "grin":
@@ -575,13 +672,13 @@ def groove_gang(rng, W, H, pal=None):
                 k.put(E(mx + z * 0.35 * r, fy + 0.29 * r, 0.05 * r), ink)
         else:
             put(E(mx - 0.06 * r, fy + 0.42 * r, 0.11 * r, 0.13 * r), "#7A1626", 0.6)
-        if rng.random() < 0.3 and kind not in ("mushroom", "flower", "planet", "bulb", "cherry", "icecream", "soda"):
+        if rng.random() < 0.3 and kind not in ("mushroom", "flower", "planet", "bulb", "cherry", "icecream", "soda", "pizza", "strawberry"):
             hy = {"cassette": -0.8}.get(kind, fy - 1.32 * r - (0.02 if kind != "sun" else 0.0))
             if kind not in ("cactus", "star", "heart"):                       # a cap
                 put(P([(-0.13, hy + 0.03)] + [(-0.13 * math.cos(math.pi * i / 20), hy + 0.03 - 0.13 * math.sin(math.pi * i / 20)) for i in range(21)]), c2 if c2 != c else cs[1])
                 put(M([(-0.12, hy + 0.045), (-0.27, hy + 0.05), (-0.26, hy + 0.01), (-0.1, hy + 0.0)]), mix(c2 if c2 != c else cs[1], ink, 0.15), 0.8)
         # near arm in front
-        pose = rng.choice(["hip", "wave", "swing", "swing"])
+        pose = "wave" if near_up else rng.choice(["hip", "hip", "swing"])
         e_ = by + (0.05 if bw > 0.2 else 0.0)                                 # starts at the edge, clear of the face
         A = {"hip": [(-bw * 0.97, e_), (-bw - 0.16, e_ + 0.03), (-bw - 0.0, e_ + 0.14)], "wave": [(-bw * 0.97, e_), (-bw - 0.13, e_ + 0.03), (-bw - 0.16, e_ - 0.2)], "swing": [(-bw * 0.97, e_), (-bw - 0.07, e_ + 0.13), (-bw - 0.17, e_ + 0.12)]}[pose]
         hose(A)
@@ -589,7 +686,25 @@ def groove_gang(rng, W, H, pal=None):
     cast = rng.sample(CAST, n * rows)
     # little things first, where nobody stands
     slots = [(X * (i + 0.5) / n, H_ * j) for j in range(rows) for i in range(n)]
-    h = min(H_ * 0.8, X / n * 1.14) if n > 1 else min(H_ * 0.76, 0.78)
+    HALF = {"mushroom": 0.35, "sun": 0.4, "planet": 0.46, "flower": 0.33, "star": 0.36, "cassette": 0.32, "bulb": 0.38, "cherry": 0.3, "cactus": 0.32}
+    REACH = {"mushroom": 0.13, "flower": 0.1, "soda": 0.17, "icecream": 0.13, "cactus": 0.16, "bulb": 0.18, "cassette": 0.3, "cherry": 0.26, "star": 0.2, "heart": 0.2, "pizza": 0.17, "strawberry": 0.23}
+    plan, big = [], []
+    for j in range(rows):
+        way = rng.choice([1, -1])
+        ups = [rng.random() < 0.6]                                            # left hand of the first, then per gap: right hand up means the next left hand is down
+        U = []
+        for i in range(n):
+            right = rng.random() < 0.5
+            U.append((ups[-1], right))
+            ups.append(not right)
+        ext = []
+        for i in range(n):
+            q = cast[j * n + i]
+            b, a = HALF.get(q, 0.29), REACH.get(q, 0.24)
+            ext.append(tuple(max(b, a + (0.25 if u else 0.24), 0.36) for u in U[i]))
+        plan.append((way, U, ext))
+        big.append(sum(a + b for a, b in ext) - 0.05 * (n - 1))
+    h = min(H_ * (0.8 if n > 1 else 0.77), min(X * 0.96 / b for b in big))
     for j in range(rows):
         gy = (base + 0.02) if j == rows - 1 else H_ * 0.95
         top, q_ = gy - h * 1.17, max(3, round(X / 0.27))                      # rows of small things above their heads
@@ -607,11 +722,15 @@ def groove_gang(rng, W, H, pal=None):
             for i in range(int(X / 0.05) + 1):
                 if i % 2:
                     k.put(k.poly([(i * 0.05, gy - 0.004), (i * 0.05 + 0.05, gy - 0.004), (i * 0.05 + 0.05, gy + 0.037), (i * 0.05, gy + 0.037)]), WHITE)
-        way = rng.choice([1, -1])
+        way, U, ext = plan[j]
         cc = [q for q in cs if q != bg]
         rng.shuffle(cc)
+        x = X / 2 - big[j] * h / 2
         for i in range(n):
-            mascot(cast[j * n + i], X * (0.5 + (i - (n - 1) / 2) * 0.93 / n), gy, h * v(0.94, 1.02), way, cc[(i + 2 * j) % len(cc)], cc[(i + 2 * j + 2) % len(cc)])
+            x += ext[i][0] * h
+            left, right = U[i]
+            mascot(cast[j * n + i], x, gy, h * v(0.95, 1.0), way, cc[(i + 2 * j) % len(cc)], cc[(i + 2 * j + 2) % len(cc)], right if way > 0 else left, left if way > 0 else right)
+            x += ext[i][1] * h - 0.05 * h
     del slots
     seal(doc, W, H)
     names = {"disco": "Disco Ball", "record": "Vinyl Record", "soda": "Soda Cup", "icecream": "Ice Cream", "bulb": "Light Bulb"}

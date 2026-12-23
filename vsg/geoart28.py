@@ -236,14 +236,56 @@ def toy_blocks(rng, W, H, pal=None):
             tube(4.15, y, 2.7, 0.07, 0.75, "z", ink)
             tube(4.15, y, 3.4, 0.17, 0.3, "z", R, G)
         box(-0.9, 0.7, 0.55, 0.9, 0.6, 0.3, B)
-    # fit the toy to the page
+    # the board it stands on: one step, or several on tall pages
+    bx0, by0, bx1, by1 = min(b[0] for b, _f in S), min(b[1] for b, _f in S), max(b[3] for b, _f in S), max(b[4] for b, _f in S)
+    feet = [b for b, _f in S if b[2] < 0.05]
+    steps = [(0.55, 0.4)] if Y < 1.3 else [(0.4, 0.45), (0.75, 2.6)]
+    tc = rng.sample([c for c in (R, B, G, pale) if c != big] or [R, B, G], 3)
+    tc.sort(key=lambda c: luminance(c) < 0.75 and c != pale)                  # pale ones on top, so the block stands out from the page
+    if luminance(tc[1]) >= 0.75 or tc[1] == pale:
+        tc[1] = R
+    sea = kind == "ship"
+
+    def board(z1, e, h, c, c2, first):
+        def f():
+            x0_, y0_, x1_, y1_ = bx0 - e, by0 - e, bx1 + e, by1 + e
+            I.box(x0_, y0_, z1 - h, x1_ - x0_, y1_ - y0_, h, c, right=mix(c, ink, 0.32), top=mix(c, WHITE, 0.16), line=False)
+            I.face([(x0_, y1_, z1 - h * 0.62), (x1_, y1_, z1 - h * 0.62), (x1_, y1_, z1 - h * 0.38), (x0_, y1_, z1 - h * 0.38)], c2, False)
+            I.face([(x1_, y0_, z1 - h * 0.62), (x1_, y1_, z1 - h * 0.62), (x1_, y1_, z1 - h * 0.38), (x1_, y0_, z1 - h * 0.38)], mix(c2, ink, 0.32), False)
+            if not first:
+                return
+            top = mix(c, WHITE, 0.16)
+            if sea:                                                           # waves
+                y = y0_ + 0.22
+                while y < y1_ - 0.12:
+                    k.put(pen(k, [I.p(x0_ + 0.15 + (x1_ - x0_ - 0.3) * i / 80, y + 0.07 * math.sin(i * 0.55), z1) for i in range(81)], 0.045 * I.s), mix(top, WHITE, 0.45))
+                    y += 0.34
+            elif kind == "train":                                             # rails on sleepers
+                x = x0_ + 0.25
+                while x < x1_ - 0.35:
+                    I.face([(x, by0 - 0.12, z1), (x + 0.24, by0 - 0.12, z1), (x + 0.24, by1 + 0.12, z1), (x, by1 + 0.12, z1)], mix(top, ink, 0.45), False)
+                    x += 0.55
+                for y in (by0 + 0.1, by1 - 0.24):
+                    I.face([(x0_, y, z1), (x1_, y, z1), (x1_, y + 0.13, z1), (x0_, y + 0.13, z1)], mix(pale, ink, 0.12), False)
+            else:                                                             # a stripe along the edge
+                for q, z in ((0.14, c2), (0.24, top)):
+                    I.face([(x0_ + q, y0_ + q, z1), (x1_ - q, y0_ + q, z1), (x1_ - q, y1_ - q, z1), (x0_ + q, y1_ - q, z1)], z, False)
+            Z = []                                                            # shadows, right where it touches the board
+            for b in feet:
+                a = 0.3 * (b[3] - b[0]) if b[5] - b[2] > 0.7 and b[4] - b[1] < 0.6 else 0.0        # a wheel touches in the middle only
+                Z += k.poly([I.p(b[0] + a, b[1], z1), I.p(b[3] - a, b[1], z1), I.p(min(x1_ - 0.05, b[3] - a + 0.34), b[1] + 0.2, z1), I.p(min(x1_ - 0.05, b[3] - a + 0.34), min(y1_ - 0.05, b[4] + 0.2), z1), I.p(b[0] + a + 0.34, min(y1_ - 0.05, b[4] + 0.2), z1), I.p(b[0] + a, b[4], z1)])
+            k.put(_merge([r if pc.Orientation(r) else r[::-1] for r in Z]), mix(top, ink, 0.42))
+        S.append(((bx0 - e, by0 - e, z1 - h, bx1 + e, by1 + e, z1), f))
+    z_ = 0.0
+    for i, (e, h) in enumerate(steps):
+        c = B if sea and i == 0 else tc[i % 3]
+        board(z_, e, h, c, tc[(i + 1) % 3] if tc[(i + 1) % 3] != c else pale, i == 0)
+        z_ -= h
+    # fit it all to the page
     pts = [(I.way * (x - y) * math.cos(math.pi / 6), (x + y) / 2 - z) for b, _f in S for x in (b[0], b[3]) for y in (b[1], b[4]) for z in (b[2], b[5])]
     x0, x1, y0, y1 = min(p[0] for p in pts), max(p[0] for p in pts), min(p[1] for p in pts), max(p[1] for p in pts)
-    I.s = min(X * 0.8 / (x1 - x0), Y * 0.78 / (y1 - y0))
+    I.s = min(X * 0.93 / (x1 - x0), Y * 0.9 / (y1 - y0))
     I.cx, I.cy = X / 2 - (x0 + x1) / 2 * I.s, Y * 0.5 - (y0 + y1) / 2 * I.s
-    foot = [b for b, _f in S if b[2] < 0.05]                                  # its shadow on the ground
-    sh = _merge([r for b in foot for r in k.poly([I.p(b[0], b[1] + 0.1), I.p(b[3] + 0.0, b[1] + 0.1), I.p(b[3] + 0.9, b[4] + 0.5), I.p(b[0] + 0.9, b[4] + 0.5)])])
-    k.put(sh, mix(bg, ink, 0.55) if luminance(bg) > 0.3 else mix(bg, "#000000", 0.5))
     for b, f in S:
         I.add(b, f)
     I.flush()
