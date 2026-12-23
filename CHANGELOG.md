@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.219.0
+
+Six new looks from the references, all in "Retro 3D & dither":
+
+- **Engraved toile scenes with odd visitors**: one-ink country scenes like old printed cloth, with a UFO, a dinosaur, a yeti at tea and more.
+- **Koi pond from above**: koi with patches and scales between lily pads and lotus flowers.
+- **Agate slices with gold rims**: fine colour bands around a crystal heart.
+- **Wall of cassette tapes**: each label has its own design; some tape has come loose.
+- **Crowd of raised cat paws**: many furs, toe beans, and a few faces peeking through.
+- **Lettering from drops and hairlines**: words in ornamental letters among flowers.
+
 ## 1.218.0
 - **Christmas, Halloween and Valentine houses of little rooms (isometric):** 23 new holiday rooms (elf workshop, gingerbread bakery, Santa at the fireplace, vampire, skeleton band, monster lab, love letters, slow dance, giant teddy bear...), with garlands on every wall.
 - **Snowy town of stairs:** snow on every step, sleds, skaters and snowmen, by night, day or dusk.
