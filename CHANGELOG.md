@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.213.0
+
+- Five new styles in Retro 3D & dither: a mirrored landscape that is a face, portraits with rainbow hair, a giant word as an isometric town, a carnival with a clown gate, and a tall ship with waves and a lighthouse.
+- Giant word town: choose that style and type your own word.
+
 ## 1.212.0
 
 - Five new styles in Retro 3D & dither: an isometric bowling alley, record store and fifties diner, melting clowns in bright facets, and a layered crystal cave with an underground lake.

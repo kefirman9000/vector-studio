@@ -597,9 +597,32 @@ class SimpleMode:
         inside = nm[nm.find("(") + 1:nm.rfind(")")] if "(" in nm else nm
         return inside.split(",")[0].replace("1:1", "Square 1:1") + "  ·  " + nm.split("(")[0].strip().replace(" x ", "×")
 
+    def _simple_town_box(self):
+        """The giant word town can spell a word of the user's own: show a box for it while that style is chosen."""
+        on = self.s_cat.get() == "Retro 3D & dither" and getattr(self, "_s_style_keys", {}).get(self.s_style.get()) == "word_town"
+        old = getattr(self, "_s_town_row", None)
+        alive = bool(old is not None and old.winfo_exists())
+        if on and not alive:
+            box = self._s_town_row = ttk.Frame(self.s_extra)
+            box.pack(fill="x", pady=(8, 0))
+            ttk.Label(box, text="Your word (optional) - empty = a different word every time", style="Hint.TLabel").pack(anchor="w")
+            pr = ttk.Frame(box)
+            pr.pack(anchor="w")
+            en = ttk.Entry(pr, textvariable=self.s_word, width=28)
+            en.pack(side="left")
+            en.bind("<KeyRelease>", self._simple_word_typed)
+            ttk.Button(pr, text="✕", width=3, command=lambda: (self.s_word.set(""), self._simple_word_go())).pack(side="left", padx=4)
+            ttk.Label(box, text="Letters and numbers, up to 16. A space starts a new row.", style="Hint.TLabel").pack(anchor="w")
+        elif alive and not on:
+            old.destroy()
+            self._s_town_row = None
+            self.s_extra.configure(height=1)
+
     def _simple_opt_changed(self, what="same"):
         """Style picks a new design. Everything else (colors, shape, holiday, background, detail, size) redraws
         the SAME design, so a look you like isn't lost by changing its colors."""
+        if what == "style":
+            self._simple_town_box()
         if getattr(self, "_s_busy_opts", False):
             return
         if self._b_many():               # the scrolling view: new designs from the new options
@@ -666,7 +689,7 @@ class SimpleMode:
         if place and cat == "World maps":
             styles = ["locator", "locator3d"]
             rp.place = place
-        if cat == "Metal band logos":
+        if cat == "Metal band logos" or pick == "word_town":
             rp.word = self.s_word.get().strip()[:40]
         if cat == "Calendars":
             rp.cal_year = int(self.s_year.get()) if self.s_year.get().isdigit() else 0

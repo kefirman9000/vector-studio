@@ -5,6 +5,7 @@
   toy_stack      - a town of stacked toy blocks, arches, drums and eyes with a light outline"""
 import math
 
+import pyclipper
 import pyclipper as pc
 
 from .core import Doc, luminance, mix
@@ -49,8 +50,11 @@ class Kit:
         return self.poly(_ell(x1 - r, y0 + r, r, r, -h, 0, 20) + _ell(x1 - r, y1 - r, r, r, 0, h, 20) + _ell(x0 + r, y1 - r, r, r, h, 2 * h, 20) + _ell(x0 + r, y0 + r, r, r, 2 * h, 3 * h, 20))
 
     def put(self, P, c, pat=None, s=0.09, pc_=None, side=False):
-        if self.clip:
-            P = _clip(P, self.clip, AND)
+        if self.clip and P:
+            try:
+                P = _clip(P, self.clip, AND)
+            except pyclipper.ClipperException:                                # a sliver without any area: nothing to print
+                return
         if not P:
             return
         if isinstance(c, (list, tuple)):
