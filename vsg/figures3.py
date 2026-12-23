@@ -9,68 +9,90 @@ from .wire import TAU, _egg, _head, _net, _shift, _tilt, ball, curve, hand, limb
 CULT = ("grey", "grey", "grey", "peace", "peace", "hood", "hood", "trio", "pyramid", "foil", "dish", "camera", "eyehand", "slab", "moon", "ufo", "brain", "skull", "screen")
 ALIENS = ("grey", "peace", "hood", "trio")
 FOLK = ("wave", "rock", "shades", "phones", "suit", "pilot", "zen", "jar", "treat", "cat", "beanie", "scarf", "cowboy", "king", "astro", "santa", "bloom", "wizard", "triclops", "boombox")          # the friendlier ones
+HATS = ("hood", "suit", "beanie", "cowboy", "king", "santa", "wizard", "phones", "shades", "triclops", "astro")
 BUSTS = ("grey", "peace", "hood", "trio", "foil", "screen", "wave", "rock", "shades", "phones", "suit", "treat", "cat", "beanie", "scarf", "cowboy", "king", "astro", "santa", "bloom", "wizard", "triclops", "boombox")
 
 WIDE = [(0, 0.03), (0.03, 0.13), (0.1, 0.225), (0.22, 0.35), (0.38, 0.54), (0.54, 0.715), (0.68, 0.795), (0.8, 0.765), (0.9, 0.6), (0.965, 0.37), (1, 0.02)]
 
 
+SAME = dict(wide=1.0, tall=0.0, low=1.0, chin=0.0, jaw=0.0, size=1.0, slant=0.52, gap=0.4, eyez=0.085, round=1.0, mouth=0.0, grin=1.0, neck=1.0, deep=1.0)
+
+
+def features(rng, hat=False):
+    """What makes one visitor a little different from the next. Under a hat only the face changes."""
+    v = rng.uniform
+    d = dict(wide=v(0.9, 1.09), tall=v(-0.1, 0.24), low=v(0.86, 1.2), chin=v(-0.3, 0.55), jaw=v(-0.06, 0.09), size=v(0.84, 1.13), slant=v(0.3, 0.72), gap=v(0.375, 0.43), eyez=v(0.0, 0.14), round=v(0.82, 1.3), mouth=v(-0.05, 0.06), grin=v(0.7, 1.35), neck=v(0.78, 1.25), deep=v(0.92, 1.1))
+    if hat:
+        d.update(wide=v(0.97, 1.02), tall=0.0, low=1.0, deep=1.0, eyez=v(0.0, 0.09), size=v(0.86, 1.05))
+    d["gap"] = max(d["gap"], 0.375 * d["size"] * math.cos(d["slant"]) + 0.055) * d["wide"] ** 0.5       # the eyes never meet
+    return d
+
+
 def visitor(m, at=(0, 0, 0), k=1.0, skin="lime", look=0.0, mood="flat", eyes="glint"):
     """The head: a drop on its point, two slanting black eyes, two holes for a nose and a small mouth."""
     c, s = math.cos(look), math.sin(look)
+    F = getattr(m, "shape", None) or SAME
+
+    def pt(a, b):
+        r = curve(WIDE, a ** F["low"] if a > 0 else 0)
+        r *= (1 + F["chin"] * math.exp(-((a - 0.14) / 0.13) ** 2) * 0.55 + F["jaw"] * math.exp(-((a - 0.36) / 0.13) ** 2)) * F["wide"]
+        z = 1.95 * a - 0.95
+        return r * math.cos(TAU * b), 0.86 * F["deep"] * r * math.sin(TAU * b), z + F["tall"] * max(0.0, z - 0.15) + 0.0
 
     def f(a, b):
-        r = curve(WIDE, a)
-        x, y, z = r * math.cos(TAU * b), 0.86 * r * math.sin(TAU * b), 1.95 * a - 0.95
+        x, y, z = pt(a, b)
         if y < 0:                                                             # the eyes stand out a little, the brow over them more
             for e in (-1, 1):
-                q = _almond(x, z, e)
+                q = _almond(x, z, e, F)
                 if q < 1.7:
                     y -= 0.05 * max(0.0, 1 - q / 1.7) ** 0.7
             y -= 0.035 * math.exp(-((x / 0.09) ** 2)) * math.exp(-(((z + 0.28) / 0.16) ** 2))
         return at[0] + k * (x * c - y * s), at[1] + k * (x * s + y * c), at[2] + k * z
 
     def mat(a, b):
-        r = curve(WIDE, a)
-        x, y, z = r * math.cos(TAU * b), r * math.sin(TAU * b), 1.95 * a - 0.95
+        x, y, z = pt(a, b)
         if y > 0:
             return skin
+        ox, oz = F["gap"] - 0.4, F["eyez"] - 0.085
         for e in (-1, 1):
             if eyes == "none":
                 break
-            q = _almond(x, z, e)
+            q = _almond(x, z, e, F)
             if q < 1:
-                if eyes == "glint" and math.hypot((x - e * 0.41 + 0.05) / 0.075, (z - 0.2) / 0.042) < 1:
+                if eyes == "glint" and math.hypot((x - e * (0.41 + ox) + 0.05) / 0.075, (z - 0.2 - oz) / 0.042) < 1:
                     return "white"
-                if eyes == "glint" and math.hypot((x - e * 0.41 - 0.06) / 0.026, (z - 0.17) / 0.024) < 1:
+                if eyes == "glint" and math.hypot((x - e * (0.41 + ox) - 0.06) / 0.026, (z - 0.17 - oz) / 0.024) < 1:
                     return "white"
-                if eyes == "hills" and z < 0.03 + 0.05 * abs(((x * 7.3) % 1) - 0.5) + 0.05 * abs(((x * 3.1 + 0.4) % 1) - 0.5):
+                if eyes == "hills" and z - oz < 0.03 + 0.05 * abs(((x * 7.3) % 1) - 0.5) + 0.05 * abs(((x * 3.1 + 0.4) % 1) - 0.5):
                     return "blue"
                 return "void"
             if q < 1.16 and eyes == "hills":
                 return "yellow"
         if any(math.hypot((x - e * 0.05) / 0.021, (z + 0.33 + abs(x) * 0.3) / 0.034) < 1 for e in (-1, 1)):
             return "void"
-        if mood == "o" and math.hypot(x / 0.07, (z + 0.56) / 0.06) < 1:
+        if mood == "o" and math.hypot(x / 0.07 / F["grin"], (z + 0.56 - F["mouth"]) / 0.06) < 1:
             return "void"
-        if mood != "o" and abs(x) < 0.13 and abs(z + 0.55 - (0.9 * x * x if mood == "smile" else -0.35 * x * x)) < 0.0115:
+        if mood != "o" and abs(x) < 0.13 * F["grin"] and abs(z + 0.55 - F["mouth"] - (0.9 * x * x if mood == "smile" else -0.35 * x * x)) < 0.0115:
             return "void"
         return skin
     m.add(_net(f, 130, 180), mat)
 
 
-def _almond(x, z, e):
+def _almond(x, z, e, F=SAME):
     """How far a point is from the middle of an eye: 1 at its rim. The inner corner is low and pointed."""
-    a = 0.52 * e
-    u, w = x - e * 0.4, z - 0.085
+    a = F["slant"] * e
+    L = 0.372 * F["size"]
+    u, w = x - e * F["gap"], z - F["eyez"]
     p, q = (u * math.cos(a) + w * math.sin(a)) * e, -u * math.sin(a) + w * math.cos(a)
-    t = max(-1.0, min(1.0, p / 0.372))
-    h = 0.212 * (1 - abs(t) ** 2.0) ** 0.8 * (1.0 + 0.22 * t) + 1e-3
-    return max(abs(p) / 0.372, abs(q) / h)
+    t = max(-1.0, min(1.0, p / L))
+    h = 0.212 * F["size"] * F["round"] * (1 - abs(t) ** 2.0) ** 0.8 * (1.0 + 0.22 * t) + 1e-3
+    return max(abs(p) / L, abs(q) / h)
 
 
 def _body(m, skin, suit=None):
     """A thin neck, narrow shoulders and a chest."""
-    m.add(limb([(0, 0.06, -0.55), (0, 0.08, -0.95), (0, 0.06, -1.28)], [0.17, 0.155, 0.2], 26), skin)
+    k = (getattr(m, "shape", None) or SAME)["neck"]
+    m.add(limb([(0, 0.06, -0.55), (0, 0.08, -0.95), (0, 0.06, -1.28)], [0.17 * k, 0.155 * k, 0.2 * k], 26), skin)
     S = [(0, 0.66), (0.25, 0.6), (0.5, 0.64), (0.72, 0.74), (0.86, 0.74), (0.95, 0.5), (1.0, 0.16)]
     m.add(_net(lambda a, b: (curve(S, a) * math.cos(TAU * b), 0.06 + 0.44 * curve(S, a) * math.sin(TAU * b), -2.45 + 1.3 * a), 50, 90, True, False), suit or skin)
     if not suit:
@@ -359,6 +381,7 @@ def cult(kind, rng, skin=None):
     m = Make(0.012)
     skin = skin or ch(["lime", "lime", "lime", "green", "acid"])
     view = turn(v(-0.35, 0.35), v(0.0, 0.16), v(-0.05, 0.05))
+    m.shape = features(rng, kind in HATS)
     if kind in FOLK:
         return _folk(kind, m, rng, skin)
     if kind == "grey":
@@ -407,6 +430,7 @@ def cult(kind, rng, skin=None):
     elif kind == "trio":
         cs = ch([(skin,) * 3, ("lime", "acid", "green"), (skin, "purple", "blue")])
         for x, y, z, k, c, l_ in ((-1.12, 0.6, -0.12, 0.86, cs[1], 0.25), (1.12, 0.6, -0.12, 0.86, cs[2], -0.25), (0, -0.1, 0.0, 1.0, cs[0], 0.0)):
+            m.shape = features(rng)
             visitor(m, (x, y, z), k, c, l_, ch(["flat", "flat", "o"]), "glint")
             m.add(limb([(x, y + 0.05, z - 0.55 * k), (x, y + 0.05, z - 1.35)], [0.16 * k, 0.2 * k], 20), c)
             m.add(_shift(_net(lambda a, b: ((0.72 - 0.5 * a ** 2.4) * math.cos(TAU * b), 0.4 * (0.95 - 0.6 * a ** 2.4) * math.sin(TAU * b), -2.6 + 1.37 * a), 30, 60, True, False), (x, y + 0.05, z)), c)

@@ -63,7 +63,7 @@ def outfit(rng, alien=False):
     if o["legs"] == o["top"]:
         o["legs"] = "#33364A"
     if alien:
-        o.update(skin=ch(["#7EDB3A", "#7EDB3A", "#5CCB5A", "#A6E83A"]), cut="none", beard=False, glasses=False)
+        o.update(skin=ch(["#7EDB3A", "#7EDB3A", "#5CCB5A", "#A6E83A"]), cut="none", beard=False, glasses=False, egg=(rng.uniform(6.1, 7.5), rng.uniform(6.5, 8.6), rng.uniform(3.6, 5.2)))
     return o
 
 
@@ -192,8 +192,9 @@ def _head(p, A, o, z, rng):
             col = np.where(on & (e >= 1) & (e <= 4) & (w >= 4 + e // 2) & (w <= 7 + e // 2), s.col("#17101E"), col)
             col = np.where(on & (e == 3) & (w == 8), s.col("#FFFFFF"), col)
             return np.where(on & (w == 2) & (e <= 0), s.col(shade(sk, -0.5)), col)
-        p.ball(x, y, z + 8.4, 6.9, 6.9, 7.2, sk, tex=look, tones=(0.55, -0.25))
-        p.ball(x, y, z + 4.2, 4.2, 4.2, 5, sk, tex=look, tones=(0.55, -0.25))
+        a_, b_, c_ = o.get("egg", (6.9, 7.2, 4.2))                            # how wide, how tall, how broad the chin
+        p.ball(x, y, z + 1.2 + b_, a_, a_, b_, sk, tex=look, tones=(0.55, -0.25))
+        p.ball(x, y, z + 4.2, c_, c_, 5, sk, tex=look, tones=(0.55, -0.25))
         h = 14.5
     else:
         block(r, q, z, z + h, sk, face)
@@ -367,8 +368,12 @@ def car(p, rng, x, y, look=0, kind=None, c=None):
             on = fa == f
             col = np.where(on & (w >= 5) & (w <= 7) & ((e <= 3) | (e >= W - 4)), s.col("#FFF6C0", True), col)
             col = np.where(on & (w == 5) & (e > 4) & (e < W - 5), s.col(dark), col)
-        else:
-            f = {2: None, 3: None}.get(look)
+        else:                                                                 # driving away: its tail lights
+            f = 1 if look == 2 else 2
+            e = (u - int(x)) if f == 1 else int(y) + W - 1 - u
+            on = fa == f
+            col = np.where(on & (w >= 5) & (w <= 7) & ((e <= 2) | (e >= W - 3)), s.col("#FF3A3A", True), col)
+            col = np.where(on & (w >= 4) & (w <= 5) & (abs(e - W // 2) <= 2), s.col("#F2F2E8"), col)
         return col
 
     def back(fa, u, v, col, s):
@@ -695,16 +700,16 @@ def _door(p, rng, x, y, w, d, z, look, trim, shop, night, c):
         goods.append("#" * ww)
         A.show(D, b0, 6, ww, 21, goods, {"#": trim, "g": "#A8E4F0", "h": "#E6FAFF", "l": "#FFE89A", "w": "#A8643A", "a": "#F0483A", "b": "#FFC82E", "c": "#5CC24A", "d": "#F062A8", "e": "#2E6BE8", "base": trim}, "labcde" if night else "")
     # the awning slopes down from the wall
-    X, Y, dx, dy = A.xy(D, 1, 13, S - 2)
+    X, Y, dx, dy = A.xy(D, 1, 8, S - 2)                                       # it ends before the kerb, where people and lamps stand
     n = 6
     x0, y0 = X, Y
     st = lambda f, u, v, col, s: np.where((np.where(f == 0, (u if look == 0 else v), u) - int(x0 if look == 0 else y0)) // n % 2 == 0, np.where(f == 2, s.col(shade(aw, -0.24)), s.col(aw)), np.where(f == 2, s.col(shade(aw2, -0.2)), s.col(aw2)))
     zz = z + 27
     if look == 0:
-        pl = [(0, 0.5, 1, 0.5 * Y + zz + 9), (1, 0, 0, X + dx), (-1, 0, 0, -X), (0, 1, 0, Y + dy), (0, -1, 0, -Y), (0, 0, -1, -zz)]
+        pl = [(0, 0.8, 1, 0.8 * Y + zz + 9), (1, 0, 0, X + dx), (-1, 0, 0, -X), (0, 1, 0, Y + dy), (0, -1, 0, -Y), (0, 0, -1, -zz)]
         fc = [0, 2, 2, 1, 1, 0]
     else:
-        pl = [(0.5, 0, 1, 0.5 * X + zz + 9), (0, 1, 0, Y + dy), (0, -1, 0, -Y), (1, 0, 0, X + dx), (-1, 0, 0, -X), (0, 0, -1, -zz)]
+        pl = [(0.8, 0, 1, 0.8 * X + zz + 9), (0, 1, 0, Y + dy), (0, -1, 0, -Y), (1, 0, 0, X + dx), (-1, 0, 0, -X), (0, 0, -1, -zz)]
         fc = [0, 1, 1, 2, 2, 0]
     p.solid(pl, (X, Y, zz, X + dx, Y + dy, zz + 9), aw, st, faces=fc, shadow=False)
     p._stamp(X, Y, X + dx, Y + dy, zz + 2)

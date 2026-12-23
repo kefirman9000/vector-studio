@@ -232,16 +232,17 @@ class Town:
             for q in range(10):
                 L.append((side, q))
         for side, q in L:
-            a = x + 8 + 16 * q if side == 0 else x + 152
-            b = y + 152 if side == 0 else y + 8 + 16 * q
+            a = x + 8 + 16 * q if side == 0 else x + 156
+            b = y + 156 if side == 0 else y + 8 + 16 * q
             r = rng.random()
-            if q in (2, 7):
+            if q in (1, 5):                                                   # beside the shop signs, not before them
+                a, b = (x + (30 if q == 1 else 95), b) if side == 0 else (a, y + (30 if q == 1 else 95))
                 K.lamp(p, a, b, 2.2)
                 p.lamps.append((a, b, 6, 46))
             elif q == 9 and side == 0:
                 K.traffic(p, a, b, 2.2, 1)
-            elif q in (4,) and r < 0.8 and not s.night:
-                s.tree(a, b, 2.2, k=0.72)
+            elif q in (3, 7) and r < 0.45 and not s.night:
+                s.tree(a, b, 2.2, None if not s.snow and s.name != "summer" else "round", k=0.62)
             elif r < 0.1:
                 K.bin_(p, a, b, 2.2)
             elif r < 0.17:

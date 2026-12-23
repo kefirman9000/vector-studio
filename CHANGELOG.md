@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.227.1
+- Every alien has its own proportions: skull, chin, eyes, mouth and neck.
+- Pixel towns: street lamps no longer cut through awnings or cover shop signs, and cars driving away show tail lights.
+
 ## 1.227.0
 - Isometric pixel art: seven new styles in Isometric. A town (day, summer, autumn, snow, pastel, sunset), the city at night, single rooms (lobby, disco, cafe, arcade, library, gym and more), a whole hotel floor of rooms, an alien invasion, a sheet of little people and a sheet of objects.
 - Eight new dithered aliens: cowboy, king, astronaut, Santa hat, flower, wizard, three eyes and boombox.
