@@ -66,15 +66,9 @@ FACET = [("#BFE05A", "#8FC23C", ["#5A1A6E", "#C8186E", "#F0403A", "#FF7A2E", "#F
          ("#F9C22E", "#F39C12", ["#4A148C", "#8E24AA", "#E91E63", "#FF5252", "#FF9E40", "#FFE57F"], ["#0D3C78", "#1976D2", "#26B8D8", "#80E4DA", "#DCFCE4"], ["#A0D0F0", "#F8BBD0", "#FFE0B2", "#FFFFFF", "#F1F8FF"], ["#170B2E", "#38105E", "#0F2F60", "#6A1040"])]
 
 
-def facet_pets(rng, W, H, pal=None):
-    b0, b1, fur, fur2, pale, night = _colors(rng, FACET)
-    doc, k, X, Y, m = _start(W, H, b0, night[0])
+def _cutter(rng, k, P, fur, fur2, pale, night):
+    """-> facets(outline, colours f/g/p/n, lightness): fills an outline with bright facets."""
     v = rng.uniform
-    kind = rng.choice(["cat", "fox", "wolf", "lion", "tiger", "panda", "owl", "cat", "bear"])
-    s = min(0.86, X * 0.8) if Y < 1.3 else min(0.98, X * 0.92)
-    cx, cy = X / 2, Y / 2 + 0.06 * s
-    G = lambda pts: [(cx + a * s, cy + b * s) for a, b in pts]
-    P = lambda pts: k.poly(G(pts))
     sets = {"f": fur, "g": fur2, "p": pale, "n": night}
     hair = 0.0009 * k.U                                                       # facets lap over each other, so no line shows between them
 
@@ -110,11 +104,17 @@ def facet_pets(rng, W, H, pal=None):
             if cls in "fp" and rng.random() < 0.1:                            # a cool one between the warm ones
                 D = fur2 if cls == "f" else pale
                 c = D[max(0, min(len(D) - 1, int(light * len(D))))]
-            Z = _clip(_off(P(T), hair, pc.JT_MITER), A, AND)
+            Z = P(T)
+            Z = _off(Z, hair, pc.JT_MITER) if Z else None
+            Z = _clip(Z, A, AND) if Z else None
             if Z:
                 k.put(Z, c)
-    both = lambda R, *a, **o: (facets(R, *a, **o), facets(_mir(R), *a, **o))
-    # ------------------------------------------------ behind: large shards in two tones
+    return facets
+
+
+def _shards(rng, k, X, Y, b0, b1):
+    """What lies behind a portrait: large shards in two tones and a lighter plate."""
+    v = rng.uniform
     c0 = (X * 0.5, Y * 0.52)
     n = 22
     A_ = [TAU * i / n + v(-0.06, 0.06) for i in range(n)]
@@ -124,6 +124,21 @@ def facet_pets(rng, W, H, pal=None):
     ring = [(c0[0] + (0.41 + (0.035 if i % 2 else 0)) * math.cos(TAU * i / 14 + 0.2) * min(1.15, X), c0[1] + (0.41 + (0.035 if i % 2 else 0)) * math.sin(TAU * i / 14 + 0.2)) for i in range(14)]
     for i in range(14):
         k.put(k.poly([c0, ring[i], ring[(i + 1) % 14]]), mix(mix(b0, b1, [0.2, 0.8][i % 2]), WHITE, 0.3 if luminance(b0) > 0.2 else 0.14))
+
+
+def facet_pets(rng, W, H, pal=None):
+    b0, b1, fur, fur2, pale, night = _colors(rng, FACET)
+    doc, k, X, Y, m = _start(W, H, b0, night[0])
+    v = rng.uniform
+    kind = rng.choice(["cat", "fox", "wolf", "lion", "tiger", "panda", "owl", "cat", "bear"])
+    s = min(0.86, X * 0.8) if Y < 1.3 else min(0.98, X * 0.92)
+    cx, cy = X / 2, Y / 2 + 0.06 * s
+    G = lambda pts: [(cx + a * s, cy + b * s) for a, b in pts]
+    P = lambda pts: k.poly(G(pts))
+    facets = _cutter(rng, k, P, fur, fur2, pale, night)
+    both = lambda R, *a, **o: (facets(R, *a, **o), facets(_mir(R), *a, **o))
+    # ------------------------------------------------ behind: large shards in two tones
+    _shards(rng, k, X, Y, b0, b1)
     # ------------------------------------------------ the animal
     warm = rng.random() < 0.72
     F, S = ("f", "g") if warm else ("g", "f")
@@ -556,15 +571,9 @@ def lounge_pets(rng, W, H, pal=None):
 GLOW = [("#000000", "#FFFFFF", "#FFC21E", "#1E9AF0", "#2A3FC0", "#6FE8C8"), ("#12062A", "#FFFFFF", "#FF8A4A", "#D63AC8", "#4A1FB0", "#FFD86A"), ("#021A1C", "#F4FFF8", "#F4E04A", "#1FB89A", "#0F5A8A", "#FF8F7A"), ("#FFFFFF", "#141034", "#FFB03A", "#F0508A", "#4A3FD0", "#5AD8E0"), ("#0A1030", "#FFFFFF", "#7AF0D0", "#3F6FF0", "#7A2FC0", "#FF9AC8"), ("#FFE9D2", "#2A1024", "#FFD04A", "#FF6A4A", "#A82F7A", "#3FB8C0")]
 
 
-def gradient_pile(rng, W, H, pal=None):
-    bg, ink, warm, cool, deep, extra = _colors(rng, GLOW)
-    doc, k, X, Y, m = _start(W, H, bg, ink)
-    n = 5 if X < 1.2 else 6
-    nx, ny = (n, n) if X < 1.2 else (n + 1, n + 1)
-    hmax = 4.6 if Y < 1.3 else 8.0
-    s = min(X * 0.94 / ((nx + ny) * C30), Y * 0.93 / ((nx + ny) / 2 + hmax * 0.72 + 0.7))
-    I = Iso(k, X / 2, Y / 2 - ((nx + ny) / 2 + 0.6 - hmax * 0.72) * s / 2, s, ink, 0.0026)
-    I.way = rng.choice([1, -1])
+def _glow(rng, k, I, cols):
+    """Solids with glowing gradients on the isometric grid I -> their drawing functions by name."""
+    bg, ink, warm, cool, deep, extra = cols
     F = I.face
     ch = rng.choice
     TOP = [[mix(warm, WHITE, 0.45), warm], [extra, mix(extra, WHITE, 0.4)], [mix(cool, WHITE, 0.55), cool], [warm, extra], [mix(extra, WHITE, 0.5), cool]]
@@ -587,7 +596,7 @@ def gradient_pile(rng, W, H, pal=None):
     def ball(x, y, z, r, c=None):
         """A ball that rests on height z."""
         u, v = I.p(x, y, z + r * 0.86)
-        R = r * s
+        R = r * I.s
         B = k.ell(u, v, R)
         c = c or ch([[mix(warm, WHITE, 0.5), warm, cool], [mix(extra, WHITE, 0.5), extra, deep], [mix(cool, WHITE, 0.5), cool, deep]])
         outline(B, c, False)
@@ -612,15 +621,15 @@ def gradient_pile(rng, W, H, pal=None):
         Pf = [(0.0, 0.5), (0.12, 0.62), (0.3, 0.92), (0.5, 1.0), (0.7, 0.72), (0.84, 0.42), (0.93, 0.46), (1.0, 0.66)]
         u, v = I.p(x, y, z)
         L_ = smooth([(q, t) for t, q in Pf], False, 10)
-        S = [(u + q * r * s * 1.2, v - t * h * s) for q, t in L_]
-        T = [(u - q * r * s * 1.2, v - t * h * s) for q, t in reversed(L_)]
-        base = k.ell(u, v, 0.5 * r * s * 1.2, 0.25 * r * s * 1.2)
+        S = [(u + q * r * I.s * 1.2, v - t * h * I.s) for q, t in L_]
+        T = [(u - q * r * I.s * 1.2, v - t * h * I.s) for q, t in reversed(L_)]
+        base = k.ell(u, v, 0.5 * r * I.s * 1.2, 0.25 * r * I.s * 1.2)
         B = _merge([q if pc.Orientation(q) else q[::-1] for q in k.poly(S + T) + base])
         outline(B, [mix(extra, WHITE, 0.5), warm, cool])
         for j in range(3):
-            y0 = v - h * s * (0.3 + 0.16 * j)
-            k.put(_clip(pen(k, [(u - r * s * 1.3 + 2.6 * r * s * i / 40, y0 + 0.05 * s * math.sin(i * 0.7 + j) + 0.05 * s * math.cos((i - 20) / 20 * 1.5)) for i in range(41)], I.lw), B, AND), ink)
-        outline(k.ell(u, v - h * s, 0.66 * r * s * 1.2, 0.33 * r * s * 1.2), [deep, cool])
+            y0 = v - h * I.s * (0.3 + 0.16 * j)
+            k.put(_clip(pen(k, [(u - r * I.s * 1.3 + 2.6 * r * I.s * i / 40, y0 + 0.05 * I.s * math.sin(i * 0.7 + j) + 0.05 * I.s * math.cos((i - 20) / 20 * 1.5)) for i in range(41)], I.lw), B, AND), ink)
+        outline(k.ell(u, v - h * I.s, 0.66 * r * I.s * 1.2, 0.33 * r * I.s * 1.2), [deep, cool])
 
     def pyramid(x, y, z, w, h):
         t = (x + w / 2, y + w / 2, z + h)
@@ -664,8 +673,8 @@ def gradient_pile(rng, W, H, pal=None):
         """A round eye on a foot, looking to the left viewer."""
         u, v = I.p(x, y, z + r)
         for q, c in ((1.0, [mix(cool, WHITE, 0.75), WHITE, mix(warm, WHITE, 0.6)]), (0.62, [cool, extra, warm]), (0.32, [ink if luminance(ink) < 0.3 else bg] * 2)):
-            outline(k.ell(u - (1 - q) * 0.12 * r * s * I.way, v, q * r * s), c, False)
-        k.put(k.ell(u - 0.42 * r * s, v - 0.42 * r * s, 0.17 * r * s), WHITE)
+            outline(k.ell(u - (1 - q) * 0.12 * r * I.s * I.way, v, q * r * I.s), c, False)
+        k.put(k.ell(u - 0.42 * r * I.s, v - 0.42 * r * I.s, 0.17 * r * I.s), WHITE)
 
     def ring(x, y, z, r):
         """A ring that stands on its edge, open to the left viewer."""
@@ -689,6 +698,21 @@ def gradient_pile(rng, W, H, pal=None):
             block(x, y, z + h * i / 4, w, w, h / 4 * 0.62)
             if i < 3:
                 block(x + w * 0.2, y + w * 0.2, z + h * (i / 4 + 0.155), w * 0.6, w * 0.6, h * 0.095)
+    return dict(locals())
+
+
+def gradient_pile(rng, W, H, pal=None):
+    bg, ink, warm, cool, deep, extra = _colors(rng, GLOW)
+    doc, k, X, Y, m = _start(W, H, bg, ink)
+    n = 5 if X < 1.2 else 6
+    nx, ny = (n, n) if X < 1.2 else (n + 1, n + 1)
+    hmax = 4.6 if Y < 1.3 else 8.0
+    s = min(X * 0.94 / ((nx + ny) * C30), Y * 0.93 / ((nx + ny) / 2 + hmax * 0.72 + 0.7))
+    I = Iso(k, X / 2, Y / 2 - ((nx + ny) / 2 + 0.6 - hmax * 0.72) * s / 2, s, ink, 0.0026)
+    I.way = rng.choice([1, -1])
+    from types import SimpleNamespace
+    G_ = SimpleNamespace(**_glow(rng, k, I, (bg, ink, warm, cool, deep, extra)))
+    F, ch, block, ball, tube, vase, pyramid, stairs, arch, eye, ring, slats = (getattr(G_, q) for q in ("F", "ch", "block", "ball", "tube", "vase", "pyramid", "stairs", "arch", "eye", "ring", "slats"))
     # ------------------------------------------------ a plate, then plots filled from the back with lower things in front
     def plate():
         block(-0.25, -0.25, -0.55, nx + 0.5, ny + 0.5, 0.55, ([cool, mix(cool, WHITE, 0.5), cool], [deep, cool], [mix(cool, WHITE, 0.25), cool, deep]))

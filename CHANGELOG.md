@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.211.0
+
+- Six new styles in Retro 3D & dither: floating gradient islands, gradient towers with winding stairs, clowns in bright facets, birds and wild animals in bright facets, an isometric roller disco, and a coral reef in many layers.
+
 ## 1.210.0
 
 - Four new styles in Retro 3D & dither: animal portraits in bright facets, seventies fashion animals with rainbow rays, glowing gradient blocks (isometric), and comic bursts.
