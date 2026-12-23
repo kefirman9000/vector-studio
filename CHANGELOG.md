@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.223.0
+
+- **Dithered 3D figures in many colours:** clowns (also melting, sliced and with old cartoon eyes), animals, fruit, snacks and eyes, in front of repeated type, echo outlines, rays or a dithered disc. Also in bright panels, and as a crowd that fills the whole page. Your own words work here too.
+- **Hands are drawn anew:** real proportions, fingers that bend at the joints, soft joins and a sleeve, in nine poses.
+
 ## 1.222.0
 
 - **Dithered 3D with type:** strange heads (sliced, twisted, ringed, with headphones, made of balls), hands, flowers, horns and other solids shaded in square grain with a second coloured light, in front of repeated type. Also as bright panels and with an echo trail.

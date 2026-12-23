@@ -251,13 +251,35 @@ def draw(doc, layer, nets, view, box, ink, paper, lw, fill=0.94):
         doc.add(layer, Shape(polygon(p), fill=paper, stroke=ink, width=lw, join="round"))
 
 
-def tones(nets, view, box, cell, light=(-0.55, 0.65, 0.55), fill=0.94):
-    """{(i, j): brightness 0 to 1} of the thing on a grid of squares."""
-    L = math.hypot(*light)
-    lx, ly, lz = (q / L for q in light)
-    Z, T = {}, {}
-    for R, wrap, solid in _flat(nets, view, box, fill):
-        n, m = len(R[0]), len(R)
+class Soft(list):
+    """Nets whose parts run into each other softly. melt: how far, as a share of the size; mats: what each net is made of
+    (a name, or a rule (u, v) -> name)."""
+
+    def __init__(o, nets=(), melt=0.02, mats=None):
+        super().__init__(nets)
+        o.melt, o.mats = melt, mats
+
+
+def scan(nets, view, box, cell, fill=0.94):
+    """What is seen on a grid of squares: {(i, j): (depth, normal, net, u, v)}."""
+    S = {}
+    for w_, (R, wrap, solid) in enumerate(_flat(nets, view, box, fill)):
+        n0, m0 = len(R[0]), len(R)
+        # plates far smaller than a square are more than can be seen: thin them out
+        far = lambda p, q: math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+        U, V = range(0, m0 - 1, max(1, (m0 - 1) // 6)), range(0, n0 - 1, max(1, (n0 - 1) // 6))
+        du, dv = max(far(R[i][j], R[i + 1][j]) for i in U for j in V), max(far(R[i][j], R[i][j + 1]) for i in U for j in V)
+        su, sv = max(1, min((m0 - 1) // 6, int(1.1 * cell / (du or 1)))), max(1, min(n0 // 10, int(1.1 * cell / (dv or 1))))
+        I, J = list(range(0, m0, su)), list(range(0, n0, sv))
+        if I[-1] != m0 - 1:
+            I.append(m0 - 1)
+        if not wrap and J[-1] != n0 - 1:
+            J.append(n0 - 1)
+        if su > 1 or sv > 1:
+            R = [[R[i][j] for j in J] for i in I]
+        nv0 = n0 if wrap else n0 - 1
+        A_, B_ = [i / (m0 - 1) for i in I], [j / nv0 for j in J] + [1.0]
+        n, m = len(J), len(I)
         N = []
         for i in range(m):
             row = []
@@ -267,20 +289,22 @@ def tones(nets, view, box, cell, light=(-0.55, 0.65, 0.55), fill=0.94):
                 p, q = [a[k] - b[k] for k in range(3)], [c[k] - d[k] for k in range(3)]
                 w = (p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0])
                 l_ = math.hypot(*w) or 1.0
-                w = (w[0] / l_, w[1] / l_, w[2] / l_)
                 if w[2] < 0:
-                    w = (-w[0], -w[1], -w[2])
-                row.append(max(0.0, w[0] * lx - w[1] * ly + w[2] * lz) * 0.86 + 0.14 * w[2])
+                    l_ = -l_
+                row.append((w[0] / l_, w[1] / l_, w[2] / l_))
             N.append(row)
+        nn = n if wrap else n - 1
         for i in range(m - 1):
-            for j in range(n if wrap else n - 1):
+            for j in range(nn):
                 k = (j + 1) % n
-                C = [(R[i][j], N[i][j]), (R[i][k], N[i][k]), (R[i + 1][k], N[i + 1][k]), (R[i + 1][j], N[i + 1][j])]
+                u0, u1, v0, v1 = A_[i], A_[i + 1], B_[j], B_[j + 1]
+                C = [(R[i][j], N[i][j], u0, v0), (R[i][k], N[i][k], u0, v1), (R[i + 1][k], N[i + 1][k], u1, v1), (R[i + 1][j], N[i + 1][j], u1, v0)]
                 for A, B, D in ((C[0], C[1], C[2]), (C[0], C[2], C[3])):
                     (ax, ay, az), (bx, by, bz), (dx, dy, dz) = A[0], B[0], D[0]
                     den = (by - dy) * (ax - dx) + (dx - bx) * (ay - dy)
                     if abs(den) < 1e-9:
                         continue
+                    na, nb, nd = A[1], B[1], D[1]
                     for jj in range(math.ceil(min(ay, by, dy) / cell - 0.5), math.floor(max(ay, by, dy) / cell - 0.5) + 1):
                         y = (jj + 0.5) * cell
                         for ii in range(math.ceil(min(ax, bx, dx) / cell - 0.5), math.floor(max(ax, bx, dx) / cell - 0.5) + 1):
@@ -291,10 +315,61 @@ def tones(nets, view, box, cell, light=(-0.55, 0.65, 0.55), fill=0.94):
                             if p < -1e-6 or q < -1e-6 or s < -1e-6:
                                 continue
                             z = p * az + q * bz + s * dz
-                            if z > Z.get((ii, jj), -1e18):
-                                Z[(ii, jj)] = z
-                                T[(ii, jj)] = p * A[1] + q * B[1] + s * D[1]
-    return T
+                            o = S.get((ii, jj))
+                            if o is None or z > o[0]:
+                                S[(ii, jj)] = (z, (p * na[0] + q * nb[0] + s * nd[0], p * na[1] + q * nb[1] + s * nd[1], p * na[2] + q * nb[2] + s * nd[2]), w_, p * A[2] + q * B[2] + s * D[2], p * A[3] + q * B[3] + s * D[3])
+    melt = getattr(nets, "melt", 0)
+    if melt:
+        mats = nets.mats
+        size = fill * min(box[2] - box[0], box[3] - box[1])
+        r = max(1, round(melt * size / cell))
+        tol = size * melt * 2.2
+        same = (lambda a, b: mats[a] == mats[b]) if mats else (lambda a, b: True)
+        for _ in range(2):
+            for dx, dy in ((1, 0), (0, 1)):
+                T = {}
+                for (i, j), o in S.items():
+                    z, (nx, ny, nz), w_ = o[0], o[1], o[2]
+                    for e in (-1, 1):
+                        z1 = z
+                        for q in range(1, r + 1):
+                            p = S.get((i + e * q * dx, j + e * q * dy))
+                            if p is None or abs(p[0] - z1) > tol or not (p[2] == w_ or same(p[2], w_)):
+                                break
+                            z1 = p[0]
+                            nx, ny, nz = nx + p[1][0], ny + p[1][1], nz + p[1][2]
+                    l_ = math.hypot(nx, ny, nz) or 1.0
+                    T[(i, j)] = (z, (nx / l_, ny / l_, nz / l_), w_, o[3], o[4])
+                S = T
+        # where parts meet, less light gets in
+        d1 = max(1, round(0.018 * size / cell))
+        ring_ = [(round(d1 * q * math.cos(a)), round(d1 * q * math.sin(a)), d1 * q * cell) for q in (1, 2.2) for a in (k * TAU / 8 for k in range(8))]
+        G = {}
+        for (i, j), o in S.items():
+            z, (nx, ny, nz) = o[0], o[1]
+            s = 0.0
+            kx, ky = -nx / max(0.3, nz), -ny / max(0.3, nz)                   # how the surface itself rises
+            for a, b, d in ring_:
+                p = S.get((i + a, j + b))
+                if p:
+                    h = p[0] - z - (kx * a + ky * b) * cell
+                    if h > d * 0.35:
+                        s += min(1.0, (h / d - 0.35) * 0.9)
+            G[(i, j)] = o + (min(1.0, s / 7.0),)
+        S = G
+    return S
+
+
+def lit(S, light=(-0.55, 0.65, 0.55)):
+    """{(i, j): brightness 0 to 1}."""
+    L = math.hypot(*light)
+    lx, ly, lz = (q / L for q in light)
+    return {k: (max(0.0, o[1][0] * lx - o[1][1] * ly + o[1][2] * lz) * 0.86 + 0.14 * o[1][2]) * (1 - 0.72 * o[5] if len(o) > 5 else 1) for k, o in S.items()}
+
+
+def tones(nets, view, box, cell, light=(-0.55, 0.65, 0.55), fill=0.94):
+    """{(i, j): brightness 0 to 1} of the thing on a grid of squares."""
+    return lit(scan(nets, view, box, cell, fill), light)
 
 
 def grain(put, T, cell, cols, gain=1.0, lift=0.0):
@@ -443,6 +518,75 @@ def _puff(r, h, nu=40, nv=160, p=0.62):
     return _net(lambda u, t: (r(TAU * t) * math.sin(TAU * t) * math.sin(math.pi * u) ** p, -h * math.cos(math.pi * u), r(TAU * t) * math.cos(TAU * t) * math.sin(math.pi * u) ** p), nu, nv)
 
 
+def _egg(r, at, sq=(1, 1, 1), tilt=(0, 0), n=18):
+    return _shift(_tilt(ball(r, (0, 0, 0), n, sq), *tilt), at)
+
+
+HANDS = ("open", "peace", "point", "rock", "ok", "thumb", "hold", "count", "call")
+
+
+def hand(pose, rng, cuff=True):
+    """A hand by its bones: a palm, a thumb with its ball, and fingers that bend at three joints. The palm looks at us."""
+    v, ch = rng.uniform, rng.choice
+    W = [(0, 0.285), (0.12, 0.285), (0.3, 0.35), (0.55, 0.415), (0.8, 0.425), (0.94, 0.4), (1.02, 0.3), (1.06, 0.12)]
+    D = [(0, 0.2), (0.12, 0.185), (0.35, 0.175), (0.7, 0.15), (0.9, 0.125), (1.0, 0.09), (1.06, 0.03)]
+    c = lambda x, e: math.copysign(abs(x) ** e, x)
+    N = _net(lambda a, b: (curve(W, a * 1.06) * c(math.cos(TAU * b), 0.85), curve(D, a * 1.06) * c(math.sin(TAU * b), 0.85), a * 1.06), 30, 44, True, False)
+    # curl of each finger (little by little at the three joints) and how far they spread
+    straight, folded = (0.1, 0.12, 0.08), (1.45, 1.75, 0.9)
+    P = {"open": [straight] * 4, "peace": [(0.02, 0.05, 0.03), (0.02, 0.05, 0.03), folded, folded], "point": [(0.0, 0.06, 0.04), folded, folded, folded], "rock": [(0.02, 0.06, 0.04), folded, folded, (0.02, 0.06, 0.04)],
+         "ok": [(0.95, 0.85, 0.5), (0.3, 0.2, 0.12), (0.16, 0.14, 0.1), (0.06, 0.1, 0.06)], "thumb": [folded] * 4, "hold": [(0.42, 0.5, 0.32), (0.36, 0.5, 0.3), (0.4, 0.5, 0.3), (0.5, 0.52, 0.32)], "count": [(0.02, 0.05, 0.03)] * 3 + [folded], "call": [folded, folded, folded, (0.05, 0.05, 0.04)]}[pose]
+    fan = {"open": v(0.85, 1.25), "peace": 1.0, "hold": 0.9, "ok": 1.1, "rock": 0.8, "count": 0.9, "call": 1.6}.get(pose, 0.5)
+    spread = [-0.2 * fan, -0.055 * fan, 0.075 * fan, 0.24 * fan]
+    if pose == "peace":
+        spread = [-0.24, 0.13, 0.05, 0.12]
+    for i, (x, z, L, r) in enumerate(((-0.305, 0.93, 0.7, 0.108), (-0.1, 0.98, 0.78, 0.112), (0.105, 0.95, 0.72, 0.106), (0.3, 0.86, 0.57, 0.092))):
+        s, bend = spread[i], 0.0
+        p = [x * 0.98, 0.0, z - 0.12]
+        Q, Rr = [tuple(p)], [r * 1.04]
+        p = [x, -0.005, z]
+        for q, (part, cu) in enumerate(zip((0.44, 0.3, 0.26), P[i])):
+            for half in (0.35, 0.65):                                         # a joint is a small bend, not a corner
+                bend += cu * (0.62 if half == 0.35 else 0.38)
+                d = (math.sin(s) * math.cos(bend), -math.sin(bend), math.cos(s) * math.cos(bend))
+                p = [p[k] + d[k] * L * part * half for k in range(3)]
+                Q.append(tuple(p))
+                Rr.append(r * (1.0 - 0.06 * q - (0.05 if half == 0.65 and q < 2 else 0.0) - (0.1 if q == 2 and half == 0.65 else 0)))
+        N += limb(Q, Rr, 20)
+    # the ball of the thumb, the heel of the hand, the thumb
+    N += _egg(0.3, (-0.2, -0.085, 0.36), (0.56, 0.4, 1.0), (0, -0.42)) + _egg(0.3, (0.22, -0.06, 0.34), (0.5, 0.36, 1.05), (0, 0.1))
+    T = {"open": [(-0.2, -0.05, 0.28), (-0.37, -0.09, 0.48), (-0.54, -0.12, 0.68), (-0.64, -0.12, 0.84), (-0.7, -0.11, 0.96)], "hold": [(-0.2, -0.08, 0.28), (-0.38, -0.2, 0.46), (-0.5, -0.32, 0.64), (-0.55, -0.42, 0.78), (-0.54, -0.5, 0.88)],
+         "ok": [(-0.2, -0.08, 0.28), (-0.36, -0.2, 0.46), (-0.44, -0.34, 0.64), (-0.44, -0.46, 0.8), (-0.4, -0.55, 0.93)], "thumb": [(-0.2, -0.06, 0.34), (-0.4, -0.12, 0.5), (-0.62, -0.14, 0.6), (-0.82, -0.12, 0.64), (-1.0, -0.08, 0.64)],
+         "call": [(-0.2, -0.05, 0.28), (-0.4, -0.09, 0.44), (-0.6, -0.12, 0.58), (-0.76, -0.12, 0.66), (-0.9, -0.1, 0.7)]}.get(pose, [(-0.22, -0.08, 0.3), (-0.34, -0.2, 0.5), (-0.28, -0.35, 0.68), (-0.12, -0.43, 0.74), (0.02, -0.44, 0.74)])
+    N += limb(T, [0.13, 0.122, 0.104, 0.108, 0.088], 20)
+    mats = ["skin"] * len(N)
+    if cuff:                                                                  # a sleeve, so the arm has an end
+        for z0, z1, r, m in ((-0.78, -0.2, 0.36, "sleeve"), (-0.3, -0.06, 0.42, "cuff")):
+            h = z1 - z0
+            prof = [(0.02, 0.0), (0.86, 0.0), (0.97, 0.03), (1.0, 0.1), (1.0, h - 0.07), (0.96, h - 0.015), (0.86, h), (0.72, h - 0.03)]
+            N.append(([[(r * a * math.cos(TAU * j / 60), r * 0.78 * a * math.sin(TAU * j / 60), z0 + b) for j in range(60)] for a, b in prof], True, False))
+            mats.append(m)
+        N += _net(lambda a, b: ((0.29 + 0.02 * math.cos(math.pi * a)) * math.cos(TAU * b), 0.205 * math.sin(TAU * b), -0.2 + 0.24 * a), 6, 40, True, False)
+        mats.append("skin")
+    if pose == "hold":
+        k = ch(["ball", "planet"])
+        at = (-0.05, -0.62, 0.98)
+        G = ball(0.36, at, 24)
+        if k == "planet":
+            G = ball(0.29, at, 24) + _shift(_tilt(ring(0.46, 0.035), 0.35, 0.3), at)
+        elif k == "star":
+            G = _shift(_net(lambda u, t: ((0.29 + 0.12 * math.cos(5 * TAU * t)) * math.sin(TAU * t) * math.sin(math.pi * u) ** 0.62, -0.17 * math.cos(math.pi * u), (0.29 + 0.12 * math.cos(5 * TAU * t)) * math.cos(TAU * t) * math.sin(math.pi * u) ** 0.62), 30, 120), at)
+        N += G
+        mats += ["thing"] * len(G)
+    if pose == "thumb":                                                       # lying on its side, the thumb up
+        N = [([[(p[2], p[1], -p[0]) for p in row] for row in R], w, s) for R, w, s in N]
+    e = ch([-1, 1])
+    if e < 0:
+        N = [([[(-p[0], p[1], p[2]) for p in row] for row in R], w, s) for R, w, s in N]
+    view = turn(v(-0.3, 0.3), v(-0.02, 0.18), v(-0.2, 0.2) if pose != "thumb" else v(-0.08, 0.08))
+    return Soft(N, 0.016, mats), view
+
+
 FORMS = ("donuts", "blob", "star", "flower", "mushroom", "chain", "urchin", "horn", "twist", "ruffle", "hand", "peace", "pear", "balls", "steps")
 
 
@@ -514,24 +658,7 @@ def form(kind, rng):
         k = ch([7, 9, 12])
         return _net(lambda a, b: ((1 + (0.36 + 0.09 * math.cos(k * TAU * a)) * math.cos(TAU * b)) * math.cos(TAU * a), (1 + (0.36 + 0.09 * math.cos(k * TAU * a)) * math.cos(TAU * b)) * math.sin(TAU * a), (0.36 + 0.09 * math.cos(k * TAU * a)) * math.sin(TAU * b)), 240, 40), turn(v(0, 1), v(0.5, 0.9), v(-0.4, 0.4))
     if kind in ("hand", "peace"):
-        palm = [([[(p[0] * 1.0, p[1] * 0.42, p[2] * 1.05) for p in row] for row in R], w, s) for R, w, s in ball(0.5, (0, 0, 0), 26)]
-        N = palm + limb([(0.02, 0, -0.35), (0.02, 0.02, -0.8), (0.02, 0.02, -1.3)], [0.3, 0.27, 0.3], 24)
-        up = {"hand": (1, 1, 1, 1), "peace": (1, 1, 0, 0)}[kind]
-        for i, (x, L, a) in enumerate(((-0.36, 0.78, -0.24), (-0.12, 0.9, -0.05), (0.13, 0.84, 0.1), (0.36, 0.64, 0.3))):
-            if kind == "peace":
-                a = (-0.3, 0.12, 0, 0)[i]
-            b, r = (x, 0, 0.33 - abs(x) * 0.25), 0.128 if i < 3 else 0.11
-            if up[i]:
-                N += limb([b, (x + math.sin(a) * L * 0.36, -0.03, b[2] + L * 0.38), (x + math.sin(a) * L * 0.7, -0.05, b[2] + L * 0.74), (x + math.sin(a * 1.05) * L, -0.1, b[2] + L * 1.04)], [r * 1.12, r * 1.05, r, r * 0.86], 20)
-            else:                                                             # folded down over the palm
-                N += limb([b, (x, -0.24, b[2] + 0.16), (x * 0.95, -0.36, b[2] - 0.02), (x * 0.9, -0.3, b[2] - 0.24)], [r * 1.15, r * 1.12, r * 1.05, r * 0.95], 20)
-        if kind == "hand":
-            N += limb([(-0.3, 0, -0.22), (-0.56, -0.08, 0.0), (-0.78, -0.12, 0.2), (-0.9, -0.14, 0.38)], [0.2, 0.17, 0.145, 0.12], 20)
-        else:
-            N += limb([(-0.34, -0.05, -0.2), (-0.42, -0.26, -0.02), (-0.1, -0.44, 0.06), (0.12, -0.42, 0.06)], [0.2, 0.17, 0.145, 0.125], 20)
-        if rng.random() < 0.5:
-            N = [([[(-p[0], p[1], p[2]) for p in row] for row in R], w, s) for R, w, s in N]
-        return N, turn(v(-0.35, 0.35), v(0.0, 0.2), v(-0.2, 0.2))
+        return hand("open" if kind == "hand" else "peace", rng)
     if kind == "pear":
         T = [(0, 0.05), (0.04, 0.42), (0.14, 0.78), (0.28, 0.9), (0.45, 0.78), (0.62, 0.5), (0.8, 0.38), (0.92, 0.27), (1, 0.04)]
         return _spin(lambda u: curve(T, u), -1.0, 1.0, 70, 80) + limb([(0, 0, 0.95), (0.05, 0, 1.15), (0.14, 0, 1.32)], [0.045, 0.04, 0.05], 10), turn(v(-0.5, 0.5), v(0.1, 0.35), v(-0.25, 0.25))
