@@ -602,3 +602,8 @@ STYLES, GENERATORS = {}, {}
 for _n, _label, _f in (("city", "city", _city), ("hills", "village and hills", _hills), ("still", "table scene", _still), ("beasts", "animals in hats", _beasts)):
     for _k in COLORS:
         STYLES[f"{_n}_{_k}"], GENERATORS[f"{_n}_{_k}"] = f"{NAMES[_k]} {_label}", _f(_k)
+for _k in ("brutal_luck", "echo_luck", "luck_panels", "luck_crowd"):               # these are listed here too
+    STYLES[_k], GENERATORS[_k] = _r3.STYLES[_k], _r3.GENERATORS[_k]
+from . import pixdays as _pd, pixplaces as _pp  # noqa: E402
+STYLES["pixel_luck"], GENERATORS["pixel_luck"] = _pd.STYLES["pixel_luck"], _pd.GENERATORS["pixel_luck"]
+STYLES["pixel_xmas"], GENERATORS["pixel_xmas"] = _pp.STYLES["pixel_xmas"], _pp.GENERATORS["pixel_xmas"]

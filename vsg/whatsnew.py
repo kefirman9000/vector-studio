@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.229.0": [("Retro 3D & dither", k) for k in ("brutal_love", "brutal_luck", "echo_luck", "luck_panels", "luck_crowd")] + [("Isometric", k) for k in ("pixel_love", "pixel_luck")],
     "1.228.0": [("Isometric", k) for k in ("pixel_xmas", "pixel_beach", "pixel_park", "pixel_subway")],
     "1.227.0": [("Isometric", k) for k in ("pixel_town", "pixel_hotel", "pixel_night", "pixel_room", "pixel_invasion", "pixel_folk", "pixel_things")] + [("Retro 3D & dither", k) for k in ("alien_panels", "alien_crowd", "echo_aliens")],
     "1.226.0": [("Retro 3D & dither", k) for k in ("echo_aliens", "signal_cmyk", "black_light", "signal_sheet", "red_string", "last_warning", "signal_code")],

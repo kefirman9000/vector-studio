@@ -89,6 +89,8 @@ class Town:
 
     def folk(s, x, y, z=2.2, looks=(0, 1, 2, 3), poses=("walk", "walk", "stand", "wave")):
         rng = s.rng
+        if rng.random() < THIN:
+            return
         o = K.outfit(rng, rng.random() < s.al)
         if s.snow and not o["alien"]:
             o["cut"] = rng.choice(["beanie", "beanie", "long", "cap"])
@@ -290,6 +292,7 @@ def s_hf(p, x, y, r):
     return float(np.quantile(q, 0.8)) if q.size else -9
 
 
+THIN = 0.36                                                                   # this share of the passers-by stays at home
 _CLASS = [None]                                                               # another kind of town, set by pixplaces
 
 
@@ -315,11 +318,15 @@ def _town(rng, W, H, name, al=0.0, saucers=0, over=None):
     if name == "night":
         kinds = ["shops", "tower", "plaza", "shops", "park", "lot"]
     if _CLASS[0]:
-        kinds = ["shops", "homes", "shops", "plaza"]
+        kinds = list(getattr(t, "ALSO", ("shops", "homes", "shops", "plaza")))
     rng.shuffle(kinds)
     if _CLASS[0]:
-        first = ["green", "market", "rink"]
+        first = list(getattr(t, "FIRST", ("green", "market", "rink")))
         rng.shuffle(first)
+        lead = getattr(t, "LEAD", None)
+        if lead:                                                              # this one lies in the middle of the page
+            first.remove(lead)
+            first.insert(0, lead)
         kinds = [first[0], kinds[0], first[1], first[2]] + kinds[1:]
     mid = lambda b: abs((b[0] - b[1]) * L + ox - w / 2) / w + abs((b[0] + b[1] + 1) * L / 2 + oy - h / 2) / h
     done = {}
@@ -375,6 +382,14 @@ def _town(rng, W, H, name, al=0.0, saucers=0, over=None):
             p.R[j, i] = k
             if rng.random() < 0.3:
                 p.R[j:j + 2, i:i + 2] = k
+    if getattr(t, "fall", None):                                             # petals and paper in the air
+        ks = list(range(len(p.out), len(p.out) + len(t.fall)))
+        p.out += t.fall
+        for _ in range(int(w * h / 900)):
+            i, j = rng.randrange(2, w - 3), rng.randrange(2, h - 3)
+            if p.F[j, i] and len(np.unique(p.R[max(0, j - 4):j + 6, max(0, i - 4):i + 6])) > 2:
+                continue
+            p.R[j:j + 1, i:i + 2] = rng.choice(ks)
     doc = _doc(W, H, t.th[0])
     p.draw(doc, "Art", cell)
     return doc, p, done

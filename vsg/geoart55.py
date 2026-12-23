@@ -256,7 +256,7 @@ def _figure_box(kind, x0, y0, x1, y1, k=1.0):
     return (x0 + x1) / 2 - s / 2, (y0 + y1) / 2 - s / 2, (x0 + x1) / 2 + s / 2, (y0 + y1) / 2 + s / 2
 
 
-def _picture(p, rng, x0, y0, x1, y1, cell, dark, lit, kind=None, back=None, frame=None, skin="lime", tones=None):
+def _picture(p, rng, x0, y0, x1, y1, cell, dark, lit, kind=None, back=None, frame=None, skin="lime", tones=None, made=None):
     """A picture in one ink: the thing with its own light, and behind it a sky, a grid, rays or static."""
     ch, v = rng.choice, rng.uniform
     kind = kind or ch(figures3.CULT)
@@ -283,11 +283,13 @@ def _picture(p, rng, x0, y0, x1, y1, cell, dark, lit, kind=None, back=None, fram
         for i in range(8):
             y = hz + (y1 - hz) * (i / 7) ** 1.9
             put(_polys([[(x0, y), (x1, y), (x1, y + R * 0.006), (x0, y + R * 0.006)]]), lit)
-    if kind in GREEN:
+    if made:
+        nets, view, where = made
+    elif kind in GREEN:
         nets, view = _plain(kind, rng, skin)
     else:
         nets, view = _plain(kind, rng)
-    S = wire.scan(nets, view, _figure_box(kind, x0, y0, x1, y1), cell)
+    S = wire.scan(nets, view, where if made else _figure_box(kind, x0, y0, x1, y1), cell)
     put(rects(list(_halo(S, 2)), cell), dark)
     T = wire.lit(S)
     D, W_ = {}, {}

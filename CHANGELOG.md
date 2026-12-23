@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.229.0
+- Brutalist posters for Valentine's Day and St Patrick's Day: heavy type, dithered 3D pictures, tickets, checklists, barcodes and small print. Your own words work in both.
+- The isometric pixel town on Valentine's Day (heart balloons, swan pond, flower market, couples) and on St Patrick's Day (a parade, a rainbow with its pot of gold, green water, tall hats).
+- Dithered 3D St Patrick's Day figures: shamrocks, hats, a pot of gold, a horseshoe, coins, a rainbow, a leprechaun and more, over type, in panels and as a crowd.
+- Fewer people in the pixel towns, on the beach, in the park and in the subway.
+- The holiday styles are also listed under Valentine's Day and Holiday scenes.
+
 ## 1.228.1
 - Snow in the pixel towns no longer lands on shop signs.
 

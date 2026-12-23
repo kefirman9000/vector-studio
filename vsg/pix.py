@@ -34,6 +34,19 @@ def shade(c, k):
     return mixc(_hex([q * (1 + k) for q in r]), "#2A1670", -k * 0.3)
 
 
+def _outline():
+    """How far a heart reaches from its middle, for every direction (0 is up)."""
+    t = np.linspace(0, 2 * np.pi, 1441)
+    u, w = np.sin(t) ** 3, (13 * np.cos(t) - 5 * np.cos(2 * t) - 2 * np.cos(3 * t) - np.cos(4 * t)) / 16 + 0.12
+    a = np.arctan2(u, w)
+    o = np.argsort(a)
+    a, r = a[o], np.hypot(u, w)[o]
+    return np.concatenate(([a[-1] - 2 * np.pi], a, [a[0] + 2 * np.pi])), np.concatenate(([r[-1]], r, [r[0]]))
+
+
+_HEART = _outline()
+
+
 class Pix:
     """w x h pixels; (ox, oy) is where the world's origin lies."""
 
@@ -54,6 +67,7 @@ class Pix:
         s.cast = True
         s.heads = []                                                          # (object, column, row): the top of everybody's head
         s.lamps = []                                                          # (x, y, z, how far): pools of light in the night
+        s.bright = set()                                                      # parts that no shadow falls on
         s.plain = set()                                                       # parts without a light along their edges
         lo = int(min(s.X0.min(), s.Y0.min())) - 260
         hi = int(max(s.X0.max(), s.Y0.max())) + 260
@@ -208,6 +222,49 @@ class Pix:
         face = np.where(top, 0, np.where(L > 0.55, 0, np.where(L > -0.12, 1, 2))).astype(np.int8)
         s._lay(W, side | top, T_, face, c, tex, shine)
 
+    def emblem(s, x, y, z, r, hearts, c, wide=1.0, fat=0.5, shine=False):
+        """Blown-up hearts that face us, (x, y, z) the middle of all. hearts: (u, w, size, turned) of each, in parts of r; c: a colour for each or one for all."""
+        W = s._window(x - r * 1.5, y - r * 1.5, z - r * 1.7, x + r * 1.5, y + r * 1.5, z + r * 1.7)
+        if not W or min(W[0].stop - W[0].start, W[1].stop - W[1].start) < 2:
+            return
+        if s.cast:
+            s._stamp(x - r * 0.7, y - r * 0.7, x + r * 0.7, y + r * 0.7, z + r * 0.4, lambda a, b: abs((a - x) + (b - y)) < r * 0.5)
+        X, Y = s.X0[W], s.Y0[W]
+        t = (x + y - X - Y) / 2                                               # the upright plane through the middle, across our view
+        U, V = ((X - Y) - (x - y)) / 1.4142 / r / wide, (t - z) / r
+        A, R = _HEART
+        for i, (u, w, k, a) in enumerate(hearts):
+            p, q = (U - u) / k, (V - w) / k
+            ca, sa = np.cos(a), np.sin(a)
+            p, q = p * ca - q * sa, p * sa + q * ca
+            rho = np.hypot(p, q) / np.interp(np.arctan2(p, q), A, R)
+            hit = rho < 1
+            b = np.sqrt(np.maximum(0, 1 - rho ** 2.4)) * fat * k * r
+            gy, gx = np.gradient(b)
+            n = np.sqrt(gx * gx + gy * gy + 1)
+            L = (0.42 * gx + 0.62 * gy + 0.66) / n                            # light from above, a little from the left
+            face = np.where(L > 0.8, 0, np.where(L > 0.3, 1, 2)).astype(np.int8)
+            s._lay(W, hit, t + b * 0.7, face, c[i] if isinstance(c, list) else c, None, shine)
+            s.plain.add(s.pid)
+            s.bright.add(s.pid)
+
+    def arch(s, x, y, z, R, w, cols):
+        """Bands of colour in half circles, one inside the other, standing across our view; (x, y, z) the middle of its foot."""
+        W = s._window(x - R, y - R, z, x + R, y + R, z + R)
+        if not W:
+            return
+        X, Y = s.X0[W], s.Y0[W]
+        t = (x + y - X - Y) / 2
+        U, V = ((X - Y) - (x - y)) / 1.4142, t - z
+        r = np.hypot(U, V)
+        for i, c in enumerate(cols):
+            q = (R - i * w - r) / w                                           # 0 at the outer edge of a band, 1 at the inner
+            hit = (V >= 0) & (q >= 0) & (q < 1)
+            face = np.where(q < 0.26, 0, np.where(q < 0.78, 1, 2)).astype(np.int8)          # light on the outer side all the way round
+            s._lay(W, hit, t + 3 * np.sqrt(np.maximum(0, 1 - (2 * q - 1) ** 2)), face, c, None, False)
+            s.plain.add(s.pid)
+            s.bright.add(s.pid)
+
     def gable(s, x, y, z, w, d, h, c, along="x", wall=None, over=2, tex=None):
         """A pitched roof on a w x d house; the ridge runs along x or y. wall: colour of the gable ends."""
         o = over
@@ -241,6 +298,8 @@ class Pix:
             X, Y, Z = s.X0 + s.D, s.Y0 + s.D, s.D
             n = s.hf.shape[0]
             K = hit & (s.F != 2)
+            if s.bright:
+                K &= ~np.isin(s.P, list(s.bright))
             a, b, z = X[K] + 0.0, Y[K] + 0.0, Z[K]
             f = s.F[K]
             b = b + (f == 1) * 1.2
@@ -344,12 +403,12 @@ def text_cells(text, big=False):
             for q, b in enumerate(row):
                 if b == "1":
                     out.add((x + q, 6 - r))
-        x += 6
+        x += 7 if ch == "F" else 6                                            # room after an F, or on a slope it closes to a P
     return out
 
 
 def width(text, big=False):
-    return 6 * len(text) - 1 if big else 4 * len(text) - 1
+    return 6 * len(text) - 1 + text.upper()[:-1].count("F") if big else 4 * len(text) - 1
 
 
 def picture(p, face, u0, v0, rows, pal, shine=()):

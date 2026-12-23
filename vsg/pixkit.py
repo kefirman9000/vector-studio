@@ -226,6 +226,14 @@ def _head(p, A, o, z, rng):
     elif cut == "afro":
         p.ball(x + ax * 1.5, y + ay * 1.5, z + h - 0.5, 8.2, 8.2, 7.4, hc)
         block(R, Q, z + 3, z + h, hc, back=-0.5)
+    elif cut == "topper":                                                     # a tall hat with a band and a buckle
+        hat = o["hat"]
+        block(R, Q, z + 4, z + h - 1, hc, back=-0.5)
+        p.tube(x, y, z + h - 2.4, 9.2, 1.6, hat)
+        p.tube(x, y, z + h - 0.8, 6.2, 3, "#22242E")
+        p.tube(x, y, z + h + 2.2, 6.2, 7, hat, r2=6.8)
+        if f:
+            A.box(13.4, 6, z - A.z + h - 0.6, 1.6, 4, 3, "#FFC82E")
     elif cut in ("cap", "beanie"):
         block(R, Q, z + h - 3.4, z + h + (2.4 if cut == "cap" else 3.4), o["hat"])
         if cut == "cap":

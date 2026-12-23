@@ -621,7 +621,7 @@ def pixel_beach(rng, W, H, pal=None):
                 K.lounger(p, rng, x + 4, y - 12, 0, rng.random() < 0.7)
                 K.parasol(p, x + 1, y - 13, 0, ch(BRIGHT), h=36, r=16)
             elif r < 0.68:
-                for _ in range(ch([1, 2])):
+                for _ in range(ch([1, 1, 2])):
                     o = K.outfit(rng)
                     o.update(top=ch([o["skin"], ch(BRIGHT)]), legs=ch(BRIGHT), shoe=o["skin"], print="")
                     K.person(p, rng, x + v(-10, 10), y + v(-8, 8), rng.randrange(4), ch(["stand", "walk", "wave", "dance"]), 0, o, ch([None, "ice", "drink", None]))
@@ -1017,7 +1017,7 @@ def pixel_subway(rng, W, H, pal=None):
                     pal_ = {"#": "#FFFFFF", ".": "#22243A", "o": c, "base": "#22243A"}
                     p.box(sx, y + 56, 50, ww, 3, 13, "#22243A", picture(p, 1, sx, 50, rows, pal_, "#"))
                     p.cast = True
-                for _ in range(ch([3, 4, 5, 6])):                             # people waiting on both edges
+                for _ in range(ch([2, 3, 3, 4])):                             # people waiting on both edges
                     e = rng.random() < 0.5
                     b = v(12, 34) if e else v(76, 100)
                     a = x + v(-44, 44)
@@ -1042,6 +1042,8 @@ class Xmas(I.Town):
 
     def folk(s, x, y, z=2.2, looks=(0, 1, 2, 3), poses=("walk", "walk", "stand", "wave")):
         rng = s.rng
+        if rng.random() < I.THIN:
+            return
         o = santa(rng) if rng.random() < 0.07 else K.outfit(rng)
         if o["top"] != "#E8433A" or not o["beard"]:
             if rng.random() < 0.16:

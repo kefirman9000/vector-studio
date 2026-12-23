@@ -5,7 +5,7 @@
   figure_crowd  - the whole page full of them"""
 import math
 
-from . import figures, figures2, figures3, wire
+from . import figures, figures2, figures3, figures4, wire
 from .core import luminance
 from .geoart import AND, _clip, _out, _polys
 from .geoart5 import _off
@@ -50,8 +50,10 @@ def tone_groups(put, S, nets, cell, dark, rim, lamp=1, ramps=None):
 #         paper, ink for the type, second paper tone (in the grain), second lamp
 GROUND = [("#FFCB1E", "#1A1040", "#FF8A2E", "#4FD0FF"), ("#FF6A3A", "#24081A", "#FFB43A", "#5A7BFF"), ("#F4EEE0", "#17131F", "#FFC8A0", "#3A8BFF"), ("#130F2A", "#F6F0FF", "#4A2AA8", "#FF5AB0"), ("#2A5FE8", "#FFF6E0", "#6AC0FF", "#FF7AD0"), ("#FF9AC4", "#3A0A34", "#FFD8E4", "#4F7BFF"), ("#0F3A38", "#C8FFE8", "#1F8A7A", "#FF9A4A"),
           ("#C8F04A", "#10201A", "#7AD84A", "#FF4FA8"), ("#B8A2FF", "#1E0F4A", "#E4D4FF", "#3FE0E8"), ("#8FDDF2", "#0F2050", "#D8F6FF", "#FF7AA8"), ("#E8323A", "#FFF0DA", "#FF8A5A", "#FFD23A"), ("#FFFFFF", "#141A5A", "#C8DCFF", "#FF5AA0"), ("#7A3FE8", "#FFF2C8", "#B88AFF", "#4FF0D0"), ("#17171C", "#FFD23A", "#3A3A48", "#4F8BFF")]
+LUCKY = [("#FFC81E", "#0E3B22", "#FFE27A", "#FF8A3A"), ("#FFF4DC", "#0E4A2A", "#FFD9A0", "#FF9A3A"), ("#0C2E1E", "#FFE9B0", "#1E6A42", "#FFC83A"), ("#FF8A2E", "#0E2E1C", "#FFC07A", "#FFF0A0"), ("#FF9AC4", "#0E3B22", "#FFD0E4", "#FFE04A"), ("#C8B8FF", "#143A24", "#E8E0FF", "#FFC83A"), ("#FFFFFF", "#0F5A32", "#D0F0DC", "#FFB02E"), ("#101418", "#7AF09A", "#1E4A34", "#FFD23A"), ("#8FDDF2", "#0B3A2A", "#D8F6FF", "#FFD23A")]
 LOVELY = [("#FF5A8A", "#4A0620", "#FFA8C0", "#FFD23A"), ("#E8263A", "#FFF0E4", "#FF7A7A", "#FFB0D0"), ("#FFC4D6", "#A80F3A", "#FFE6EC", "#7A5BFF"), ("#FFF1E4", "#C2122E", "#FFCFCF", "#FF5A9A"), ("#6A1F9A", "#FFD8EC", "#A84AD0", "#FF7AB0"), ("#2A0A2A", "#FF8AB8", "#6A1A4A", "#FF5A5A"), ("#8AD8E8", "#8A0F3A", "#CFF4F6", "#FF6A9A"), ("#FFD9A0", "#A8163A", "#FFF0D0", "#FF5A8A"), ("#8A0F2A", "#FFE4D8", "#C2324A", "#FF9AC0")]
-WORDS = {"cult": [("THEY ARE", "HERE"), ("DO NOT", "LOOK UP"), ("WAKE UP", "WAKE UP"), ("IT SEES", "YOU"), ("NOT FROM", "HERE"), ("WE COME", "IN PIECES"), ("TRUST NO", "SIGNAL"), ("OPEN YOUR", "EYES"), ("HELLO", "HUMAN"), ("TAKE ME", "HOME")],
+WORDS = {"luck": [("LUCKY", "YOU"), ("PURE", "LUCK"), ("GO", "GREEN"), ("GOLD", "AHEAD"), ("FEELING", "LUCKY"), ("PINCH", "PROOF"), ("GOOD LUCK", "HAVE FUN"), ("LUCK OF", "THE DRAW"), ("STAY", "LUCKY"), ("SHAMROCK", "AND ROLL")],
+         "cult": [("THEY ARE", "HERE"), ("DO NOT", "LOOK UP"), ("WAKE UP", "WAKE UP"), ("IT SEES", "YOU"), ("NOT FROM", "HERE"), ("WE COME", "IN PIECES"), ("TRUST NO", "SIGNAL"), ("OPEN YOUR", "EYES"), ("HELLO", "HUMAN"), ("TAKE ME", "HOME")],
          "love": [("LOVE YOU", "MORE"), ("BE MINE", "PLEASE"), ("WHOLE HEART", "NO HALVES"), ("CRAZY", "IN LOVE"), ("XOXO", "XOXO"), ("LOVE LOUD", "LOVE HARD"), ("HELLO", "LOVER"), ("TRUE LOVE", "NO JOKE"), ("SWEET", "HEART")],
          "bot": [("BEEP", "BOOP"), ("ERROR", "NOT FOUND"), ("HELLO EARTH", "HELLO MARS"), ("OUTER SPACE", "INNER PEACE"), ("NO SIGNAL", "ALL NOISE"), ("FAR OUT", "OUT THERE"), ("NOT HUMAN", "NOT SORRY"), ("STAY WEIRD", "STAY WIRED"), ("TAKE ME", "WITH YOU")],
          "clown": [("CLOWN TIME", "ALL THE TIME"), ("CIRCUS", "EVERY DAY"), ("BIG LAUGH", "SMALL CAR"), ("NOT FUNNY", "VERY FUNNY"), ("HA HA HA", "HO HO HO"), ("CLOWN TOWN", "ALL WELCOME"), ("JUST KIDDING", "MAYBE NOT")],
@@ -60,7 +62,8 @@ WORDS = {"cult": [("THEY ARE", "HERE"), ("DO NOT", "LOOK UP"), ("WAKE UP", "WAKE
          "snack": [("EXTRA CHEESE", "NO REGRETS"), ("LATE NIGHT", "SNACK CLUB"), ("SO HUNGRY", "SO HAPPY"), ("ONE MORE", "BITE"), ("FREE LUNCH", "EVERY DAY"), ("TREAT", "YOURSELF"), ("HOT NOW", "GONE SOON")],
          "eyes": [("LOOK AT ME", "LOOKING AT YOU"), ("EYES OPEN", "MIND OPEN"), ("SEEN", "UNSEEN"), ("LOOK AGAIN", "LOOK CLOSER"), ("WIDE AWAKE", "ALL NIGHT"), ("I SEE YOU", "HELLO")],
          "hand": [("HANDS UP", "HEADS UP"), ("HIGH FIVE", "WELL DONE"), ("GOOD WORK", "GOOD LUCK"), ("PEACE", "AND QUIET"), ("HELLO", "GOODBYE"), ("YES YES", "NO NO"), ("HOLD ON", "LET GO")]}
-NAMES = {"cult": {"grey": "Green Alien", "peace": "Alien Peace Sign", "hood": "Hooded Alien", "trio": "Three Aliens", "pyramid": "All Seeing Pyramid", "foil": "Tin Foil Hat Head", "dish": "Satellite Dish", "camera": "Surveillance Camera", "eyehand": "Hand With An Eye", "slab": "Alien Monolith", "moon": "Moon With A Door", "ufo": "Flying Saucer", "brain": "Brain In A Jar", "skull": "Skull", "screen": "TV Head Man", "wave": "Waving Alien", "rock": "Alien Rock Horns", "shades": "Cool Alien In Sunglasses", "phones": "Alien In Headphones", "suit": "Alien In A Suit", "pilot": "Alien In A Flying Saucer", "zen": "Meditating Alien", "jar": "Alien In A Jar", "treat": "Alien With Ice Cream", "cat": "Alien Holding A Cat", "beanie": "Alien In A Propeller Hat", "scarf": "Alien In A Scarf", "cowboy": "Cowboy Alien", "king": "Alien King", "astro": "Alien Astronaut", "santa": "Christmas Alien In Santa Hat", "bloom": "Alien With A Flower", "wizard": "Alien Wizard", "triclops": "Three Eyed Alien", "boombox": "Alien With Boombox"},
+NAMES = {"luck": {"clover": "Shamrock", "four": "Four Leaf Clover", "hat": "Leprechaun Hat", "pot": "Pot Of Gold", "shoe": "Lucky Horseshoe", "coin": "Lucky Gold Coins", "mug": "Green Mug With Foam", "rainbow": "Rainbow And Pot Of Gold", "sprite": "Leprechaun", "alien": "Alien In A Leprechaun Hat", "boot": "Leprechaun Boot With Clovers"},
+         "cult": {"grey": "Green Alien", "peace": "Alien Peace Sign", "hood": "Hooded Alien", "trio": "Three Aliens", "pyramid": "All Seeing Pyramid", "foil": "Tin Foil Hat Head", "dish": "Satellite Dish", "camera": "Surveillance Camera", "eyehand": "Hand With An Eye", "slab": "Alien Monolith", "moon": "Moon With A Door", "ufo": "Flying Saucer", "brain": "Brain In A Jar", "skull": "Skull", "screen": "TV Head Man", "wave": "Waving Alien", "rock": "Alien Rock Horns", "shades": "Cool Alien In Sunglasses", "phones": "Alien In Headphones", "suit": "Alien In A Suit", "pilot": "Alien In A Flying Saucer", "zen": "Meditating Alien", "jar": "Alien In A Jar", "treat": "Alien With Ice Cream", "cat": "Alien Holding A Cat", "beanie": "Alien In A Propeller Hat", "scarf": "Alien In A Scarf", "cowboy": "Cowboy Alien", "king": "Alien King", "astro": "Alien Astronaut", "santa": "Christmas Alien In Santa Hat", "bloom": "Alien With A Flower", "wizard": "Alien Wizard", "triclops": "Three Eyed Alien", "boombox": "Alien With Boombox"},
          "love": {"heart": "Walking Heart", "melt": "Melting Heart", "arrow": "Heart With Arrow", "rose": "Red Rose", "candy": "Candy Hearts", "bear": "Teddy Bear With Heart", "pet": "Cute Pet With Heart", "clown": "Clown With Heart Nose", "hand": "Hand Holding A Heart", "letter": "Love Letter", "box": "Box Of Chocolates", "ring": "Diamond Ring", "balloons": "Heart Balloons", "lips": "Glossy Lips", "potion": "Love Potion"},
          "bot": {"boxbot": "Retro Toy Robot", "dome": "One Wheel Robot", "alien": "Alien", "ufo": "Flying Saucer", "astronaut": "Astronaut", "skull": "Skull", "skullmelt": "Dripping Skull", "rocket": "Rocket", "raygun": "Toy Ray Gun", "brain": "Brain In A Jar", "screen": "TV Head Man"},
          "clown": {"cone": "Clown In A Cone Hat", "puffs": "Clown With Hair Puffs", "afro": "Curly Haired Clown", "top": "Clown In A Top Hat", "retro": "Retro Cartoon Eyed Clown", "melt": "Melting Clown", "sliced": "Sliced Clown", "mohawk": "Mohawk Clown", "rings": "Clown With Orbit Rings"},
@@ -69,7 +72,7 @@ NAMES = {"cult": {"grey": "Green Alien", "peace": "Alien Peace Sign", "hood": "H
          "snack": {"cone": "Ice Cream Cone", "burger": "Burger", "donut": "Donut", "hotdog": "Hot Dog", "cupcake": "Cupcake", "coffee": "Coffee Cup", "sushi": "Sushi", "pop": "Melting Ice Pop", "fries": "French Fries", "pizza": "Dripping Pizza Slice"},
          "eyes": {"ball": "Giant Eye", "cluster": "Eyeball Cluster", "flower": "Eye Flower", "ringed": "Eye Planet", "stalks": "Many Eyed Monster", "tower": "Eyeball Tower", "snail": "Snail With Big Eyes", "mush": "Eyeball Mushrooms", "heart": "Walking Heart With An Eye", "hand": "Hand With An Eye", "cactus": "Cactus With Eyes"},
          "hand": {"open": "Open Hand", "peace": "Peace Sign Hand", "point": "Pointing Hand", "rock": "Rock Horns Hand", "ok": "OK Hand", "thumb": "Thumbs Up Hand", "hold": "Hand Holding A Ball", "count": "Three Fingers Hand", "call": "Hang Loose Hand"}}
-MAKER = {"cult": (figures3.cult, tuple(figures3.CULT) + figures3.FOLK * 2), "love": (figures2.love, figures2.LOVES), "bot": (figures2.bot, figures2.BOTS), "clown": (figures.clown, figures.CLOWNS), "fruit": (figures.fruit, figures.FRUIT), "beast": (figures.beast, figures.BEASTS), "snack": (figures.snack, figures.SNACKS), "eyes": (figures.eyes, figures.EYES), "hand": (wire.hand, wire.HANDS)}
+MAKER = {"luck": (figures4.luck, figures4.LUCK), "cult": (figures3.cult, tuple(figures3.CULT) + figures3.FOLK * 2), "love": (figures2.love, figures2.LOVES), "bot": (figures2.bot, figures2.BOTS), "clown": (figures.clown, figures.CLOWNS), "fruit": (figures.fruit, figures.FRUIT), "beast": (figures.beast, figures.BEASTS), "snack": (figures.snack, figures.SNACKS), "eyes": (figures.eyes, figures.EYES), "hand": (wire.hand, wire.HANDS)}
 
 
 def _rgb(c):
@@ -138,22 +141,22 @@ def _one(rng, W, H, group):
     x = min(W - s / 2 - m * 0.03, max(s / 2 + m * 0.03, x)) if s < W * 0.94 else W / 2
     y = H * 0.5
     box = [x - s / 2, y - s / 2, x + s / 2, y + s / 2]
-    if group == "clown" or (group == "cult" and kind in figures3.BUSTS):                                                      # a bust: it stands on the lower edge
+    if group == "clown" or (group == "cult" and kind in figures3.BUSTS) or (group == "luck" and kind in figures4.BUSTS):                                                      # a bust: it stands on the lower edge
         h = min(H * 0.95, m * 1.12)
         box = [x - h / 2, H - h * 0.985, x + h / 2, H + h * 0.02]
     elif group == "hand" and kind not in ("thumb",):
         h = min(H * 0.98, m * 1.15)
         box = [x - h / 2, H - h * 0.97, x + h / 2, H + h * 0.05]
     S = wire.scan(nets, view, box, cell)
-    paper, ink, tone, rim = _ground(rng, _main(S, nets, R), LOVELY if group == "love" else None)
+    paper, ink, tone, rim = _ground(rng, _main(S, nets, R), LOVELY if group == "love" else LUCKY if group == "luck" else None)
     p = Page(W, H, paper, ink)
     a = ""
     if how == "type":
         from .geoart51 import _say
         a, b = _say(rng) if typed else ch(WORDS[group])
         lay = ch(["rows", "rows", "giant", "giant", "columns", "slant", "rings"])
-        if group == "cult" and lay == "giant" and not typed:                  # great letters have room for two words: ones that stand alone
-            a = b = ch(["WAKE UP", "THEY KNOW", "HELLO HUMAN", "LOOK UP", "STAY WEIRD", "FAR OUT", "NOT HUMAN", "TAKE ME", "GOOD GRAVY", "STILL HERE"])
+        if group in ("cult", "luck") and lay == "giant" and not typed:                  # great letters have room for two words: ones that stand alone
+            a = b = ch(["LUCKY YOU", "PURE LUCK", "GO GREEN", "GOLD AHEAD", "PINCH PROOF"] if group == "luck" else ["WAKE UP", "THEY KNOW", "HELLO HUMAN", "LOOK UP", "STAY WEIRD", "FAR OUT", "NOT HUMAN", "TAKE ME", "GOOD GRAVY", "STILL HERE"])
         _back(p, rng, a, b, lay)
     elif how == "disc":                                                       # a disc and a floor, both sinking into the page
         r = m * v(0.4, 0.46)
@@ -196,7 +199,7 @@ def _one(rng, W, H, group):
     return p, kind, a, how, [paper, tone, ink] + _main(S, nets, R)[:2], paper
 
 
-TEXT = {"cult": ("echo_aliens", "alien", "UFO And Alien"), "love": ("echo_love", "valentines day", "Valentine's Day"), "bot": ("echo_bots", "sci fi", "Sci Fi"), "clown": ("echo_clowns", "clown", "Circus"), "fruit": ("echo_fruit", "fruit", "Food"), "beast": ("echo_beasts", "animal", "Cute Animal"), "snack": ("echo_snacks", "food", "Snack"), "eyes": ("echo_eyes", "eye", "Surreal"), "hand": ("echo_hands", "hand", "Hand Gesture")}
+TEXT = {"luck": ("echo_luck", "st patricks day", "St Patrick's Day"), "cult": ("echo_aliens", "alien", "UFO And Alien"), "love": ("echo_love", "valentines day", "Valentine's Day"), "bot": ("echo_bots", "sci fi", "Sci Fi"), "clown": ("echo_clowns", "clown", "Circus"), "fruit": ("echo_fruit", "fruit", "Food"), "beast": ("echo_beasts", "animal", "Cute Animal"), "snack": ("echo_snacks", "food", "Snack"), "eyes": ("echo_eyes", "eye", "Surreal"), "hand": ("echo_hands", "hand", "Hand Gesture")}
 BACK = {"rings": "With Echo Outlines", "disc": "On A Dithered Disc", "rays": "With Dithered Rays"}
 
 
@@ -247,7 +250,7 @@ def echo_hands(rng, W, H, pal=None):
     return _finish("hand", _one(rng, W, H, "hand"))
 
 
-PLURAL = {"cult": "Aliens And UFOs", "love": "Valentines", "bot": "Robots And Aliens", "clown": "Clowns", "fruit": "Fruit", "beast": "Animals", "snack": "Snacks", "eyes": "Eyes", "hand": "Hands", "mix": "Toys"}
+PLURAL = {"luck": "Lucky Charms", "cult": "Aliens And UFOs", "love": "Valentines", "bot": "Robots And Aliens", "clown": "Clowns", "fruit": "Fruit", "beast": "Animals", "snack": "Snacks", "eyes": "Eyes", "hand": "Hands", "mix": "Toys"}
 
 
 def _bag(rng, group, n):
@@ -255,7 +258,7 @@ def _bag(rng, group, n):
     out = []
     while len(out) < n:
         if group == "mix":
-            L = [(g, k) for g, (_f, K) in MAKER.items() if g != "love" for k in rng.sample(sorted(set(K)), min(3, len(set(K))))]
+            L = [(g, k) for g, (_f, K) in MAKER.items() if g not in ("love", "luck") for k in rng.sample(sorted(set(K)), min(3, len(set(K))))]
         else:
             L = [(group, k) for k in sorted(set(MAKER[group][1]))]
         rng.shuffle(L)
@@ -272,9 +275,9 @@ def _dress(rng, g):
 def figure_panels(rng, W, H, pal=None, group=None):
     v, ch = rng.uniform, rng.choice
     r = W / H
-    nx, ny = ch([(3, 1), (3, 2), (4, 2), (3, 2), (4, 2)] if r > 1.2 and group == "cult" else [(3, 2), (4, 2), (4, 3), (3, 1)] if r > 1.2 else [(2, 2), (3, 3)] if r > 0.8 else [(2, 3), (2, 4), (3, 5)])
+    nx, ny = ch([(3, 1) if group == "cult" else (3, 2), (3, 2), (4, 2), (3, 2), (4, 2)] if r > 1.2 and group in ("cult", "luck") else [(3, 2), (4, 2), (4, 3), (3, 1)] if r > 1.2 else [(2, 2), (3, 3)] if r > 0.8 else [(2, 3), (2, 4), (3, 5)])
     group = group or ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "bot", "cult", "mix"])
-    sets = LOVELY if group == "love" else GROUND
+    sets = LOVELY if group == "love" else LUCKY if group == "luck" else GROUND
     first = _colors(rng, sets)
     p = Page(W, H, first[0], first[1])
     cw, chh = W / nx, H / ny
@@ -291,9 +294,11 @@ def figure_panels(rng, W, H, pal=None, group=None):
         nets, view = MAKER[g][0](k, rng)
         cx, cy, t = (x0 + x1) / 2, (y0 + y1) / 2, min(x1 - x0, y1 - y0)
         box = [cx - t * 0.45, cy - t * 0.43, cx + t * 0.45, cy + t * 0.43]
+        if g == "luck":
+            box = [cx - t * 0.48, cy - t * 0.47, cx + t * 0.48, cy + t * 0.47]
         if g == "clown" or (g == "hand" and k != "thumb"):
             box = [cx - t * 0.5, y1 - t * 0.93, cx + t * 0.5, y1 + t * 0.03]
-        elif g == "cult" and k in figures3.BUSTS:                             # they stand on the edge, as large as the panel allows
+        elif g == "cult" and k in figures3.BUSTS or g == "luck" and k in figures4.BUSTS:                             # they stand on the edge, as large as the panel allows
             h = min(1.35 * (x1 - x0), 0.94 * (y1 - y0))
             box = [cx - h * 0.5, y1 - h * 0.985, cx + h * 0.5, y1 + h * 0.015]
         S = wire.scan(nets, view, box, cell)
@@ -321,7 +326,7 @@ def figure_panels(rng, W, H, pal=None, group=None):
 def figure_crowd(rng, W, H, pal=None, group=None):
     v, ch = rng.uniform, rng.choice
     group = group or ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "bot", "cult", "mix", "mix"])
-    paper, ink, tone, rim = _colors(rng, LOVELY if group == "love" else GROUND)
+    paper, ink, tone, rim = _colors(rng, LOVELY if group == "love" else LUCKY if group == "luck" else GROUND)
     p = Page(W, H, paper, ink)
     m = min(W, H)
     cell = math.sqrt(W * H) / ch([210, 235, 260])
@@ -372,6 +377,19 @@ def _valentine(fn, key):
     return make
 
 
+def echo_luck(rng, W, H, pal=None):
+    return _finish("luck", _one(rng, W, H, "luck"))
+
+
+def _lucky(fn, key):
+    def make(rng, W, H, pal=None):
+        doc, info = fn(rng, W, H, pal, "luck")
+        info["style"] = key
+        info["tags"] = ["st patricks day", "shamrock", "lucky", "irish"] + info["tags"]
+        return doc, info
+    return make
+
+
 def _aliens(fn, key):
     def make(rng, W, H, pal=None):
         doc, info = fn(rng, W, H, pal, "cult")
@@ -381,5 +399,5 @@ def _aliens(fn, key):
     return make
 
 
-STYLES = {"alien_panels": "Dithered 3D aliens in pop art panels", "alien_crowd": "Crowd of dithered aliens", "echo_aliens": "Dithered 3D aliens and UFOs", "echo_love": "Dithered 3D Valentine's Day", "love_crowd": "Crowd of dithered valentines", "love_panels": "Dithered valentines in panels", "echo_bots": "Dithered 3D robots, aliens, skulls", "echo_clowns": "Dithered 3D clowns", "echo_hands": "Dithered 3D hands", "echo_fruit": "Dithered 3D fruit", "echo_beasts": "Dithered 3D animals", "echo_snacks": "Dithered 3D snacks", "echo_eyes": "Dithered 3D eyes", "figure_panels": "Dithered 3D figures in panels", "figure_crowd": "Crowd of dithered 3D figures"}
-GENERATORS = {"alien_panels": _aliens(figure_panels, "alien_panels"), "alien_crowd": _aliens(figure_crowd, "alien_crowd"), "echo_aliens": echo_aliens, "echo_love": echo_love, "love_crowd": _valentine(figure_crowd, "love_crowd"), "love_panels": _valentine(figure_panels, "love_panels"), "echo_bots": echo_bots, "echo_clowns": echo_clowns, "echo_hands": echo_hands, "echo_fruit": echo_fruit, "echo_beasts": echo_beasts, "echo_snacks": echo_snacks, "echo_eyes": echo_eyes, "figure_panels": figure_panels, "figure_crowd": figure_crowd}
+STYLES = {"echo_luck": "Dithered 3D St Patrick's Day", "luck_panels": "Dithered lucky charms in panels", "luck_crowd": "Crowd of dithered lucky charms", "alien_panels": "Dithered 3D aliens in pop art panels", "alien_crowd": "Crowd of dithered aliens", "echo_aliens": "Dithered 3D aliens and UFOs", "echo_love": "Dithered 3D Valentine's Day", "love_crowd": "Crowd of dithered valentines", "love_panels": "Dithered valentines in panels", "echo_bots": "Dithered 3D robots, aliens, skulls", "echo_clowns": "Dithered 3D clowns", "echo_hands": "Dithered 3D hands", "echo_fruit": "Dithered 3D fruit", "echo_beasts": "Dithered 3D animals", "echo_snacks": "Dithered 3D snacks", "echo_eyes": "Dithered 3D eyes", "figure_panels": "Dithered 3D figures in panels", "figure_crowd": "Crowd of dithered 3D figures"}
+GENERATORS = {"echo_luck": echo_luck, "luck_panels": _lucky(figure_panels, "luck_panels"), "luck_crowd": _lucky(figure_crowd, "luck_crowd"), "alien_panels": _aliens(figure_panels, "alien_panels"), "alien_crowd": _aliens(figure_crowd, "alien_crowd"), "echo_aliens": echo_aliens, "echo_love": echo_love, "love_crowd": _valentine(figure_crowd, "love_crowd"), "love_panels": _valentine(figure_panels, "love_panels"), "echo_bots": echo_bots, "echo_clowns": echo_clowns, "echo_hands": echo_hands, "echo_fruit": echo_fruit, "echo_beasts": echo_beasts, "echo_snacks": echo_snacks, "echo_eyes": echo_eyes, "figure_panels": figure_panels, "figure_crowd": figure_crowd}

@@ -1848,3 +1848,6 @@ GENERATORS.update(_pixiso.GENERATORS)
 from . import pixplaces as _pixplaces  # noqa: E402  the beach, the park, the subway, Christmas
 STYLES.update(_pixplaces.STYLES)
 GENERATORS.update(_pixplaces.GENERATORS)
+from . import pixdays as _pixdays  # noqa: E402  Valentine's Day and St Patrick's Day
+STYLES.update(_pixdays.STYLES)
+GENERATORS.update(_pixdays.GENERATORS)

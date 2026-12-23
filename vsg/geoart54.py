@@ -18,7 +18,7 @@ from .params import get
 from .refs7 import _info
 
 DARK = "#140D38"
-WORD = {"cult": ["alien", "ufo", "space", "sci fi", "paranormal"], "love": ["valentine", "valentines day", "love", "heart", "romantic"], "bot": ["robot", "alien", "space", "sci fi", "toy"], "clown": ["clown", "circus", "funny", "jester"], "fruit": ["fruit", "food", "fresh", "healthy"], "beast": ["animal", "cute", "pet", "kids"], "snack": ["food", "snack", "fast food", "dessert"], "eyes": ["eye", "surreal", "weird", "psychedelic"], "hand": ["hand", "gesture", "sign", "finger"], "mix": ["fun", "toys", "colorful", "cute"]}
+WORD = {"luck": ["st patricks day", "shamrock", "lucky", "irish", "green"], "cult": ["alien", "ufo", "space", "sci fi", "paranormal"], "love": ["valentine", "valentines day", "love", "heart", "romantic"], "bot": ["robot", "alien", "space", "sci fi", "toy"], "clown": ["clown", "circus", "funny", "jester"], "fruit": ["fruit", "food", "fresh", "healthy"], "beast": ["animal", "cute", "pet", "kids"], "snack": ["food", "snack", "fast food", "dessert"], "eyes": ["eye", "surreal", "weird", "psychedelic"], "hand": ["hand", "gesture", "sign", "finger"], "mix": ["fun", "toys", "colorful", "cute"]}
 LOOK = ["dither", "pixel", "3d", "retro", "sticker"]
 
 

@@ -797,3 +797,7 @@ for _k in ("echo_love", "love_crowd", "love_panels"):
     STYLES[_k], GENERATORS[_k] = _r3.STYLES[_k], _r3.GENERATORS[_k]
 for _k in ("love_sticker", "love_sheet"):
     STYLES[_k], GENERATORS[_k] = _g54.SHEETS[_k], _g54.SHEET_GEN[_k]
+for _k in ("brutal_love",):
+    STYLES[_k], GENERATORS[_k] = _r3.STYLES[_k], _r3.GENERATORS[_k]
+from . import pixdays as _pd  # noqa: E402
+STYLES["pixel_love"], GENERATORS["pixel_love"] = _pd.STYLES["pixel_love"], _pd.GENERATORS["pixel_love"]
