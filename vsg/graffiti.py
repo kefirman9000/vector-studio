@@ -743,12 +743,13 @@ def _blocky(P, cell, x0, y0):
     return _union(_px(R))
 
 
-def graf_dither(rng, W, H, pal=None):
-    doc, k, (_bg, ground, cols, line, block), page = _begin(rng, W, H, [(q[0][0],) + q for q in GRAIN])
+def _letters(rng, k, W, H, kind, fx, fy):
+    """A word in one of the hands, on the page: (word, letter shapes, size)."""
     v, ch = rng.uniform, rng.choice
-    kind = ch(["piece", "piece", "throw", "throw", "wild", "tag"])
     lines = _words(rng, HAND if kind == "tag" else ALL, 8 if kind == "tag" else 7)
     word = " ".join(lines)
+    if H > 1.45 * W and len(lines) == 1:                                      # a tall page: the word again and again
+        lines = lines * (3 if len(word) > 3 else 2)
     wt = dial("weight") ** 0.6
     if kind == "tag":
         R, y = [], 0.0
@@ -768,8 +769,15 @@ def graf_dither(rng, W, H, pal=None):
         w_ = kind == "wild"
         th = v(0.26, 0.32) * wt
         A = _sharp(k, rng, lines, th, th * (0.3 if w_ else 0.7), 1 if w_ else 0, dial("wings"))
-    L, s = _place(k, [(q,) for q in A], W, H, 0.84, 0.7)
-    shapes = [q[0] for q in L]
+    L, s = _place(k, [(q,) for q in A], W, H, fx, fy)
+    return word, [q[0] for q in L], s
+
+
+def graf_dither(rng, W, H, pal=None):
+    doc, k, (_bg, ground, cols, line, block), page = _begin(rng, W, H, [(q[0][0],) + q for q in GRAIN])
+    v, ch = rng.uniform, rng.choice
+    word, L, s = _letters(rng, k, W, H, ch(["piece", "piece", "throw", "throw", "wild", "tag"]), 0.84, 0.7)
+    shapes = L
     m = min(W, H)
     cell = m / ch([90, 110, 130, 150, 190])
     pixel = rng.random() < 0.4                                                # everything in squares, or smooth outlines round the grain
@@ -812,6 +820,210 @@ def graf_dither(rng, W, H, pal=None):
     nice = word.title()
     title = f"{nice} Dithered Graffiti, Retro {'Pixel ' if pixel else ''}Halftone Street Art Letters With Block Shadow, Grainy Bitmap Color Fade, Urban Digital Typography"
     return doc, _out("graf_dither", f"{nice} Dithered Graffiti", title, [f"{nice} Pixel Graffiti", "Dithered Street Art", "Retro Bitmap Lettering"], f"The word {nice} as graffiti with fades made of tiny squares.", TAGS + ["dither", "pixel", "bitmap", "retro", "8 bit", word.lower()], cols[:3] + [block[0]], ground[0])
+
+
+def _block(k, P, depth, ang, n=26):
+    return _join_all([move(P, depth * math.cos(ang) * i / n, depth * math.sin(ang) * i / n) for i in range(n + 1)])
+
+
+def graf_dissolve(rng, W, H, pal=None):
+    """Letters of small squares that blow away at one end."""
+    doc, k, (_bg, ground, cols, line, block), page = _begin(rng, W, H, [(q[0][0],) + q for q in GRAIN])
+    v, ch = rng.uniform, rng.choice
+    word, shapes, s = _letters(rng, k, W, H, ch(["piece", "piece", "throw", "wild"]), 0.8, 0.62)
+    m = min(W, H)
+    c = m / ch([110, 130, 150])
+    whole = _join_all(shapes)
+    x0, y0, x1, y1 = [q / SC for q in bounds(whole)]
+    _grain(k, page, page, ground, {"down": lambda x, y: y / H, "up": lambda x, y: 1 - y / H, "glow": lambda x, y: max(0, 1 - math.hypot((x - W / 2) / (0.7 * W), (y - H / 2) / (0.7 * H)))}[ch(["down", "up", "glow"])], c, 0, 0)
+    way = ch(["right", "right", "left", "up", "down"])
+    pos = {"right": lambda x, y: (x - x0) / (x1 - x0), "left": lambda x, y: (x1 - x) / (x1 - x0), "up": lambda x, y: (y1 - y) / (y1 - y0), "down": lambda x, y: (y - y0) / (y1 - y0)}[way]
+    dx, dy = {"right": (1, -0.25), "left": (-1, -0.25), "up": (0.2, -1), "down": (0.1, 1)}[way]
+    start = v(0.4, 0.55)
+    lw = max(1, round(0.036 * s / c))
+    ang, depth = ch([0.7, 1.1, 1.57, 2.3]), v(0.12, 0.2) * s
+    from .grain import cells, rects
+    solid = _block(k, off(whole, lw * c), depth, ang)
+    ph = [v(0, TAU) for _ in range(4)]
+    clump = lambda i, j: 0.5 + 0.25 * math.sin(i * 0.31 + ph[0] + 1.3 * math.sin(j * 0.17 + ph[1])) + 0.25 * math.sin(j * 0.37 + ph[2] + math.sin(i * 0.23 + ph[3]))
+    gone = {}
+
+    def lost(i, j):                                                           # whole little lumps go, more of them towards the end
+        q = (i // 2, j // 2)
+        if q not in gone:
+            t = (pos((q[0] * 2 + 1) * c, (q[1] * 2 + 1) * c) - start) / (1.12 - start)
+            gone[q] = t > 0 and 0.72 * clump(*q) + 0.28 * rng.random() < t ** 0.85 * 1.05
+        return gone[q]
+    keep = lambda P: [_q for _q in [rects([z for z in cells(P, c) if not lost(*z)], c)] if _q]
+    letters = [set(cells(q, c)) for q in shapes]
+    fly = []                                                                  # what has come off, on its way
+    for i, j in set().union(*letters):
+        if i % 2 == 0 and j % 2 == 0 and lost(i, j) and rng.random() < 0.55:
+            t = rng.random() ** 2.4
+            far = t * 0.42 * (W if dx in (1, -1) else H)
+            fly.append(((i * c + dx * far + v(-1, 1) * t * 0.09 * m, j * c + dy * far * v(0.2, 1.4) + v(-1, 1) * t * 0.12 * m), max(1, round(2.2 * (1 - t) + v(-0.4, 0.6))), pos(i * c, j * c)))
+    for P in keep(off(solid, lw * c)):
+        k.put(_clip(P, page, AND), line)
+    for P in keep(solid):
+        _grain(k, page, P, block, lambda x, y: (y - y0) / (y1 - y0 + depth), c, 0, 0)
+    for P in keep(off(whole, lw * c)):
+        k.put(_clip(P, page, AND), line)
+    for q in shapes:
+        for P in keep(off(q, lw * c)):
+            k.put(_clip(P, page, AND), line)
+        for P in keep(q):
+            _grain(k, page, P, cols, lambda x, y: (y - y0) / (y1 - y0), c, 0, 0)
+    by = {}
+    for (x, y), n, t in fly:
+        a, b = round(x / c), round(y / c)
+        col = ch(cols[:-1] + [block[0]]) if luminance(ground[0]) < 0.4 else ch(cols[1:] + [line, block[0]])
+        by.setdefault(col, []).append([(a * c, b * c), ((a + n) * c, b * c), ((a + n) * c, (b + n) * c), (a * c, (b + n) * c)])
+    for col, R in by.items():
+        k.put(_clip(_union(_px(R)), page, AND), col)
+    nice = word.title()
+    title = f"{nice} Graffiti Dissolving Into Pixels, Dithered Street Art Letters Breaking Apart, Retro Bitmap Disintegration, Digital Urban Typography"
+    return doc, _out("graf_dissolve", f"{nice} Dissolving Graffiti", title, [f"{nice} Pixel Breakup", "Dissolving Street Art", "Dithered Graffiti Letters"], f"The word {nice} as graffiti that blows away in little squares.", TAGS + ["dither", "pixel", "dissolve", "disintegrate", "bitmap", word.lower()], cols[:3] + [block[0]], ground[0])
+
+
+#          paper, first ink, second ink, both together, dark ink
+PRINT = [("#F4EFE2", "#FF5AA0", "#FFE23A", "#FF6A3A", "#1B1A4A"), ("#F2F0E8", "#1FB8E8", "#FFE84A", "#3FB86A", "#14142A"), ("#F6EFE4", "#FF6A2A", "#5FC8F0", "#8A6A7A", "#15203F"), ("#EFEBDD", "#2FC89A", "#FF9AB8", "#7A8A7A", "#231436"), ("#FFFDF6", "#FF3A2A", "#F7C8D8", "#F0342A", "#101014"), ("#F2EEE2", "#8A6AF0", "#FFD23A", "#A8684A", "#1A1030"), ("#FFD84A", "#FF4A3A", "#FFFFFF", "#FF8A7A", "#1A1030"), ("#BFE6F5", "#FF5AA0", "#FFFFFF", "#FF9AC8", "#14204A")]
+
+
+def graf_ink(rng, W, H, pal=None):
+    """A two-ink print: flat ink slipped to one side, and coarse screens in the dark ink."""
+    doc, k, (paper, a, b, both, ink), page = _begin(rng, W, H, PRINT)
+    v, ch = rng.uniform, rng.choice
+    word, shapes, s = _letters(rng, k, W, H, ch(["piece", "throw", "throw", "wild", "tag"]), 0.84, 0.7)
+    m = min(W, H)
+    c = m / ch([120, 150, 180])
+    whole = _join_all(shapes)
+    x0, y0, x1, y1 = [q / SC for q in bounds(whole)]
+    lw = 0.03 * s
+    sx, sy = v(0.03, 0.06) * s * ch([-1, 1]), v(0.02, 0.045) * s
+    ang, depth = ch([0.7, 1.1, 2.3]), v(0.16, 0.26) * s
+
+    def screen(P, f, col, how):
+        """P in one ink: f from 0 (none) to 1 (full)."""
+        if how == "grain":
+            P = _clip(P, page, AND)
+            if not P:
+                return
+            from .grain import cells, level, rects
+            G = [(i, j) for i, j in cells(P, c) if f((i + 0.5) * c, (j + 0.5) * c) > level(i, j)]
+            if G:
+                k.put(_clip(rects(G, c), P, AND), col)
+            return
+        R = []
+        X0, Y0, X1, Y1 = [q / SC for q in bounds(P)]
+        st = c * 2.6
+        if how == "lines":                                                    # rules that swell
+            for i in range(int(Y0 / st) - 1, int(Y1 / st) + 2):
+                y = i * st
+                xs = [X0 + (X1 - X0) * q / 60 for q in range(61)]
+                h = [max(0, min(1.02, f(x, y))) * st / 2 for x in xs]
+                R.append([(x, y - z) for x, z in zip(xs, h)] + [(x, y + z) for x, z in zip(xs[::-1], h[::-1])])
+        else:
+            q = st * 0.72
+            for j in range(int(Y0 / q) - 1, int(Y1 / q) + 2):
+                for i in range(int(X0 / st) - 1, int(X1 / st) + 2):
+                    x, y = (i + 0.5 * (j % 2)) * st, j * q
+                    r = math.sqrt(max(0, min(1, f(x, y)))) * st * 0.6
+                    if r > st * 0.07:
+                        R.append(_circle(x, y, r, 20))
+        if R:
+            k.put(_clip(_clip(_union([z if pc.Orientation(z) else z[::-1] for z in _px(R)]), P, AND), page, AND), col)
+    h1, h2 = ch(["grain", "grain", "lines", "dots"]), ch(["grain", "grain", "dots", "lines"])
+    # the ground: a big shape of the second ink behind, fading
+    g = ch(["disc", "fade", "band"])
+    if g == "disc":
+        r = min(W, H) * v(0.4, 0.47)
+        P = _px([_circle(W * v(0.4, 0.6), H * 0.5, r, 120)])
+        screen(P, lambda x, y: 1.1 - (y - (H / 2 - r)) / (2 * r) * 1.05, b, h2)
+    elif g == "fade":
+        up = rng.random() < 0.5
+        screen(page, lambda x, y: (y / H if up else 1 - y / H) * 1.15 - 0.2, b, h2)
+    else:
+        P = _px([[(0, H * 0.2), (W, H * v(0.08, 0.2)), (W, H * 0.8), (0, H * v(0.8, 0.92))]])
+        screen(P, lambda x, y: 0.25 + 0.7 * x / W, b, h2)
+    solid = _block(k, off(whole, lw), depth, ang)
+    k.put(_clip(off(solid, lw), page, AND), ink)
+    k.put(_clip(solid, page, AND), b)
+    screen(solid, lambda x, y: 0.15 + 0.75 * (y - y0) / (y1 - y0 + depth), ink, h1)
+    k.put(_clip(off(whole, lw), page, AND), ink)
+    slip = [move(q, sx, sy) for q in shapes]
+    A = _join_all(slip)
+    for q in shapes:
+        k.put(_clip(off(q, lw), page, AND), ink)
+        k.put(_clip(q, page, AND), paper)
+        k.put(_clip(_clip(q, A, AND), page, AND), a)
+        screen(q, lambda x, y: 0.95 - (y - y0) / (y1 - y0) * 1.25, b, h2)
+        screen(_clip(q, A, AND), lambda x, y: 0.95 - (y - y0) / (y1 - y0) * 1.25, both, h2)
+        screen(q, lambda x, y: (y - y0) / (y1 - y0) * 1.1 - 0.42, ink, h1)
+    nice = word.title()
+    title = f"{nice} Graffiti Two Color Riso Print, Bitmap Halftone Street Art Letters, Misregistered Ink With Grainy Shading, Retro Zine Typography"
+    return doc, _out("graf_ink", f"{nice} Graffiti Print", title, [f"{nice} Riso Graffiti", "Two Ink Street Art Print", "Bitmap Lettering"], f"The word {nice} as graffiti, printed in two inks with coarse screens.", TAGS + ["riso", "halftone", "print", "bitmap", "dither", word.lower()], [a, b, ink], paper)
+
+
+def graf_glitch(rng, W, H, pal=None):
+    """The picture has slipped: strips pushed sideways, with coloured ghosts, all in square grain."""
+    doc, k, (_bg, ground, cols, line, block), page = _begin(rng, W, H, [(q[0][0],) + q for q in GRAIN])
+    v, ch = rng.uniform, rng.choice
+    word, shapes, s = _letters(rng, k, W, H, ch(["piece", "piece", "throw", "wild"]), 0.76, 0.66)
+    m = min(W, H)
+    c = m / ch([110, 130, 160])
+    whole = _join_all(shapes)
+    x0, y0, x1, y1 = [q / SC for q in bounds(whole)]
+    _grain(k, page, page, ground, lambda x, y: y / H, c, 0, 0)
+    lw = 0.034 * s
+    depth = v(0.12, 0.2) * s
+    solid = _block(k, off(whole, lw), depth, ch([0.8, 1.3, 1.57]))
+    under = off(solid, lw)
+    Y0, Y1 = bounds(under)[1] / SC, bounds(under)[3] / SC
+    cuts, y = [], 0
+    while y < H:                                                              # strips, thin ones where it slips the most
+        inside = Y0 < y < Y1
+        h = c * ch([2, 3, 5, 8, 11] if inside else [6, 10, 20])
+        d = 0 if h > c * 9 or rng.random() < 0.3 else round(ch([-1, 1]) * v(0.012, 0.085) * W / c) * c
+        cuts.append((y, y + h, d))
+        y += h
+    g1, g2 = block[0], cols[1]
+    sh = round(0.05 * s / c + 1) * c
+
+    def slip(P):
+        out = []
+        for a, b, d in cuts:
+            q = _clip(P, _px([[(-W, a), (2 * W, a), (2 * W, b), (-W, b)]]), AND)
+            if q:
+                out += move(q, d, 0) if d else q
+        return _union(out) if out else []
+    for e, col in ((-1, g1), (1, g2)):                                        # ghosts in two colours, thinned out with the grain
+        P = _clip(slip(move(under, e * sh * 1.6, 0)), page, AND)
+        if P:
+            from .grain import cells, level, rects
+            G = [(i, j) for i, j in cells(P, c) if level(i, j) < 0.62]
+            if G:
+                k.put(_clip(rects(G, c), P, AND), col)
+    U = slip(under)
+    k.put(_clip(U, page, AND), line)
+    _grain(k, page, slip(solid), block, lambda x, y: (y - Y0) / (Y1 - Y0), c, 0, 0)
+    k.put(_clip(slip(off(whole, lw)), page, AND), line)
+    for i, q in enumerate(shapes):
+        k.put(_clip(slip(off(q, lw)), page, AND), line)
+        _grain(k, page, slip(q), cols, lambda x, y: (y - y0) / (y1 - y0), c, 0, 0)
+    R = {}                                                                    # smears: long bars where the picture tore
+    for a, b, d in cuts:
+        if d and b - a < c * 8 and Y0 < a < Y1:
+            for _ in range(ch([1, 2, 3])):
+                x = round(v(-0.05, 0.95) * W / c) * c
+                j = a + c * rng.randrange(max(1, int((b - a) / c)))
+                R.setdefault(ch([cols[0], cols[1], g1, line]), []).append([(x, j), (x + c * rng.randrange(6, 34), j), (x + c * 1, j + c), (x, j + c)])
+    for col, L in R.items():
+        L = [[(q[0][0], q[0][1]), (q[1][0], q[0][1]), (q[1][0], q[0][1] + c), (q[0][0], q[0][1] + c)] for q in L]
+        k.put(_clip(_union(_px(L)), page, AND), col)
+    nice = word.title()
+    title = f"{nice} Glitch Graffiti With Dithered Color, Sliced Street Art Letters With Digital Error Distortion, Retro Bitmap Cyber Typography"
+    return doc, _out("graf_glitch", f"{nice} Glitch Graffiti", title, [f"{nice} Glitch Lettering", "Digital Error Street Art", "Dithered Glitch Graffiti"], f"The word {nice} as graffiti with strips slipped sideways.", TAGS + ["glitch", "dither", "error", "cyber", "pixel", word.lower()], cols[:3] + [block[0]], ground[0])
+
 
 
 # ---------------------------------------------------------------- stickers
@@ -910,5 +1122,5 @@ def graf_sticker(rng, W, H, pal=None):
     return doc, _out("graf_sticker", "Graffiti Sticker Slaps", title, ["Graffiti Stickers", "Sticker Bomb Background", "Street Slap Labels"], "Street stickers and labels with marker tags cover a wall.", TAGS + ["sticker", "slap", "label", "sticker bomb", "background"], LABEL[:4], bg)
 
 
-STYLES = {"graf_dither": "Dithered graffiti", "graf_sticker": "Street stickers with tags", "graf_tag": "Quick tag (marker or spray)", "graf_throw": "Bubble letters (throw-up)", "graf_piece": "Sharp 3D letters (piece)", "graf_wild": "Wildstyle with arrows", "graf_double": "Letters with a tag across", "graf_wall": "Wall full of tags"}
-GENERATORS = {"graf_dither": graf_dither, "graf_sticker": graf_sticker, "graf_tag": graf_tag, "graf_throw": graf_throw, "graf_piece": graf_piece, "graf_wild": graf_wild, "graf_double": graf_double, "graf_wall": graf_wall}
+STYLES = {"graf_dither": "Dithered graffiti", "graf_dissolve": "Graffiti breaking into pixels", "graf_ink": "Two-ink graffiti print", "graf_glitch": "Glitch graffiti", "graf_sticker": "Street stickers with tags", "graf_tag": "Quick tag (marker or spray)", "graf_throw": "Bubble letters (throw-up)", "graf_piece": "Sharp 3D letters (piece)", "graf_wild": "Wildstyle with arrows", "graf_double": "Letters with a tag across", "graf_wall": "Wall full of tags"}
+GENERATORS = {"graf_dither": graf_dither, "graf_dissolve": graf_dissolve, "graf_ink": graf_ink, "graf_glitch": graf_glitch, "graf_sticker": graf_sticker, "graf_tag": graf_tag, "graf_throw": graf_throw, "graf_piece": graf_piece, "graf_wild": graf_wild, "graf_double": graf_double, "graf_wall": graf_wall}

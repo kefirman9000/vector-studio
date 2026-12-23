@@ -1,5 +1,7 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.222.0": [("Retro 3D & dither", k) for k in ("echo_heads", "echo_forms", "grain_trail", "grain_panels", "brutal_sheet", "brutal_neo", "brutal_photo", "echo_grain", "echo_wire", "echo_warp", "truss_dense", "truss_fractal", "truss_loop", "truss_shells", "fractal_dither", "fractal_blocks")] +
+               [("Graffiti writing", k) for k in ("graf_dissolve", "graf_ink", "graf_glitch")],
     "1.221.0": [("Graffiti writing", k) for k in ("graf_dither", "graf_sticker", "graf_tag")],
     "1.220.0": [("Metal band logos", k) for k in ("metal_gore", "metal_steel", "metal_black", "metal_web", "metal_flame", "metal_hair", "metal_cells", "metal_bones")] +
                [("Graffiti writing", k) for k in ("graf_wild", "graf_piece", "graf_throw", "graf_tag", "graf_double", "graf_wall")],

@@ -82,7 +82,7 @@ def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_js
     W, H = int(W), int(H)
     before = iso.SCENES[0]
     edits = {k: v for k, v in json.loads(params_json or "{}").items() if k in EDITABLE}
-    if cat not in ("Metal band logos", "Graffiti writing") and st != "word_town":
+    if cat not in ("Metal band logos", "Graffiti writing") and st not in ("word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms"):
         edits.pop("word", None)
     if "word" in edits:
         edits["word"] = str(edits["word"]).strip()[:40]

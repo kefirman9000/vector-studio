@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.222.0
+
+- **Dithered 3D with type:** strange heads (sliced, twisted, ringed, with headphones, made of balls), hands, flowers, horns and other solids shaded in square grain with a second coloured light, in front of repeated type. Also as bright panels and with an echo trail.
+- **Brutalist posters:** a sheet of wireframe things, loud neo-brutalist blocks, and a big dithered picture with heavy type.
+- **Echo type:** repeated words behind wireframe objects, or bent over waves, bulges and tunnels. Type your own words for all the echo styles.
+- **Fractals and frameworks:** an intricate strut lattice, pipe fractals, impossible truss triangles, nested crystal frames, and cubes hollowed out again and again, dithered or in flat colours.
+- **Graffiti:** letters that break into pixels, a two-ink print and a glitch version. On tall pages a single word is repeated down the page.
+
 ## 1.221.0
 
 - **Alamy.** Tick it in Sites & output. Vectors go to Alamy's own Vectors folder as EPS with a JPG of the same name that carries the caption and tags. A login saved in IPTC Tagger is used as it is. The app tells you the three answers Alamy only takes on its site (pseudonym, Royalty-free, Vector), and a CSV suggests ten supertags for each design.

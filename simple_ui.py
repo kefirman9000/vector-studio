@@ -120,6 +120,7 @@ class _MenuEntry:
 
 
 # categories that draw a typed word, and what their sliders are called
+WORDY = ("word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms")                  # single styles that can draw a typed word
 LETTERING = {
     "Metal band logos": (("lt_spikes", "Spikes"), ("lt_wings", "Horns & wings"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
     "Graffiti writing": (("lt_spikes", "Sharpness"), ("lt_wings", "Arrows & tails"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
@@ -653,7 +654,7 @@ class SimpleMode:
 
     def _simple_town_box(self):
         """The giant word town can spell a word of the user's own: show a box for it while that style is chosen."""
-        on = self.s_cat.get() == "Retro 3D & dither" and getattr(self, "_s_style_keys", {}).get(self.s_style.get()) == "word_town"
+        on = self.s_cat.get() == "Retro 3D & dither" and getattr(self, "_s_style_keys", {}).get(self.s_style.get()) in WORDY
         old = getattr(self, "_s_town_row", None)
         alive = bool(old is not None and old.winfo_exists())
         if on and not alive:
@@ -751,7 +752,7 @@ class SimpleMode:
         if place and cat == "World maps":
             styles = ["locator", "locator3d"]
             rp.place = place
-        if cat in LETTERING or pick == "word_town":
+        if cat in LETTERING or pick in WORDY:
             rp.word = self.s_word.get().strip()[:40]
         if cat in LETTERING and self.s_cat.get() == cat:
             for key, var in self.s_dials.items():
