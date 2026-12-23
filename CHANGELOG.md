@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.209.0
+
+- Five new styles in Retro 3D & dither: astronauts riding animals through space, a gang of walking retro mascots, an isometric arcade hall, a deep layered forest with a bright clearing, and striped dream posters with animals.
+
 ## 1.208.2
 
 - Wind-up toys: smoother shading.
