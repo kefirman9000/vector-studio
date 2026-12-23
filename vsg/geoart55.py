@@ -503,7 +503,7 @@ def signal_cmyk(rng, W, H, pal=None):
     p = Page(W, H, paper, "#1C1822")
     m = p.m
     cell = m / ch([120, 145, 170])
-    kind = ch(["grey"] * 5 + ["peace", "peace", "hood", "hood", "trio", "trio", "pyramid", "ufo", "skull", "foil", "brain", "moon", "eyehand", "shades", "pilot", "zen", "suit", "cat"])
+    kind = ch(["grey"] * 5 + ["peace", "peace", "hood", "hood", "trio", "trio", "pyramid", "ufo", "skull", "foil", "brain", "moon", "eyehand", "shades", "pilot", "zen", "suit", "cat", "cowboy", "king", "triclops", "boombox", "wizard"])
     nets, view = figures3.cult(kind, rng, "lime" if kind in GREEN else None)
     wide = W > H * 1.15
     loud = _loud(rng)
@@ -649,7 +649,7 @@ def black_light(rng, W, H, pal=None):
     b0, b1 = m * 0.028, m * 0.062
     inner = _polys([[(b1, b1), (W - b1, b1), (W - b1, H - b1), (b1, H - b1)]])
     put = lambda P, c: p.put(_clip(P, inner, AND), c)
-    kind = ch(["grey", "grey", "hood", "trio", "peace", "peace", "wave", "rock", "shades", "phones", "suit", "treat", "cat"])
+    kind = ch(["grey", "grey", "hood", "trio", "peace", "peace", "wave", "rock", "shades", "phones", "suit", "treat", "cat", "cowboy", "king", "boombox", "triclops", "bloom"])
     gx = lambda f, region, c: (lambda G: put(_clip(rects(G, cell), region, AND) if region else rects(G, cell), c) if G else None)([(i, j) for i, j in (_cells(region, cell) if region else [(i, j) for i in range(int(W / cell) + 1) for j in range(int(H / cell) + 1)]) if f((i + 0.5) * cell, (j + 0.5) * cell) > level(i, j)])
     # sky: a glow behind the head, stars
     cx, cy = W / 2, H * 0.44

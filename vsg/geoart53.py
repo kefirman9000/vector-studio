@@ -60,7 +60,7 @@ WORDS = {"cult": [("THEY ARE", "HERE"), ("DO NOT", "LOOK UP"), ("WAKE UP", "WAKE
          "snack": [("EXTRA CHEESE", "NO REGRETS"), ("LATE NIGHT", "SNACK CLUB"), ("SO HUNGRY", "SO HAPPY"), ("ONE MORE", "BITE"), ("FREE LUNCH", "EVERY DAY"), ("TREAT", "YOURSELF"), ("HOT NOW", "GONE SOON")],
          "eyes": [("LOOK AT ME", "LOOKING AT YOU"), ("EYES OPEN", "MIND OPEN"), ("SEEN", "UNSEEN"), ("LOOK AGAIN", "LOOK CLOSER"), ("WIDE AWAKE", "ALL NIGHT"), ("I SEE YOU", "HELLO")],
          "hand": [("HANDS UP", "HEADS UP"), ("HIGH FIVE", "WELL DONE"), ("GOOD WORK", "GOOD LUCK"), ("PEACE", "AND QUIET"), ("HELLO", "GOODBYE"), ("YES YES", "NO NO"), ("HOLD ON", "LET GO")]}
-NAMES = {"cult": {"grey": "Green Alien", "peace": "Alien Peace Sign", "hood": "Hooded Alien", "trio": "Three Aliens", "pyramid": "All Seeing Pyramid", "foil": "Tin Foil Hat Head", "dish": "Satellite Dish", "camera": "Surveillance Camera", "eyehand": "Hand With An Eye", "slab": "Alien Monolith", "moon": "Moon With A Door", "ufo": "Flying Saucer", "brain": "Brain In A Jar", "skull": "Skull", "screen": "TV Head Man", "wave": "Waving Alien", "rock": "Alien Rock Horns", "shades": "Cool Alien In Sunglasses", "phones": "Alien In Headphones", "suit": "Alien In A Suit", "pilot": "Alien In A Flying Saucer", "zen": "Meditating Alien", "jar": "Alien In A Jar", "treat": "Alien With Ice Cream", "cat": "Alien Holding A Cat", "beanie": "Alien In A Propeller Hat", "scarf": "Alien In A Scarf"},
+NAMES = {"cult": {"grey": "Green Alien", "peace": "Alien Peace Sign", "hood": "Hooded Alien", "trio": "Three Aliens", "pyramid": "All Seeing Pyramid", "foil": "Tin Foil Hat Head", "dish": "Satellite Dish", "camera": "Surveillance Camera", "eyehand": "Hand With An Eye", "slab": "Alien Monolith", "moon": "Moon With A Door", "ufo": "Flying Saucer", "brain": "Brain In A Jar", "skull": "Skull", "screen": "TV Head Man", "wave": "Waving Alien", "rock": "Alien Rock Horns", "shades": "Cool Alien In Sunglasses", "phones": "Alien In Headphones", "suit": "Alien In A Suit", "pilot": "Alien In A Flying Saucer", "zen": "Meditating Alien", "jar": "Alien In A Jar", "treat": "Alien With Ice Cream", "cat": "Alien Holding A Cat", "beanie": "Alien In A Propeller Hat", "scarf": "Alien In A Scarf", "cowboy": "Cowboy Alien", "king": "Alien King", "astro": "Alien Astronaut", "santa": "Christmas Alien In Santa Hat", "bloom": "Alien With A Flower", "wizard": "Alien Wizard", "triclops": "Three Eyed Alien", "boombox": "Alien With Boombox"},
          "love": {"heart": "Walking Heart", "melt": "Melting Heart", "arrow": "Heart With Arrow", "rose": "Red Rose", "candy": "Candy Hearts", "bear": "Teddy Bear With Heart", "pet": "Cute Pet With Heart", "clown": "Clown With Heart Nose", "hand": "Hand Holding A Heart", "letter": "Love Letter", "box": "Box Of Chocolates", "ring": "Diamond Ring", "balloons": "Heart Balloons", "lips": "Glossy Lips", "potion": "Love Potion"},
          "bot": {"boxbot": "Retro Toy Robot", "dome": "One Wheel Robot", "alien": "Alien", "ufo": "Flying Saucer", "astronaut": "Astronaut", "skull": "Skull", "skullmelt": "Dripping Skull", "rocket": "Rocket", "raygun": "Toy Ray Gun", "brain": "Brain In A Jar", "screen": "TV Head Man"},
          "clown": {"cone": "Clown In A Cone Hat", "puffs": "Clown With Hair Puffs", "afro": "Curly Haired Clown", "top": "Clown In A Top Hat", "retro": "Retro Cartoon Eyed Clown", "melt": "Melting Clown", "sliced": "Sliced Clown", "mohawk": "Mohawk Clown", "rings": "Clown With Orbit Rings"},
@@ -272,7 +272,7 @@ def _dress(rng, g):
 def figure_panels(rng, W, H, pal=None, group=None):
     v, ch = rng.uniform, rng.choice
     r = W / H
-    nx, ny = ch([(3, 2), (4, 2), (4, 3), (3, 1)] if r > 1.2 else [(2, 2), (3, 3)] if r > 0.8 else [(2, 3), (2, 4), (3, 5)])
+    nx, ny = ch([(3, 1), (3, 2), (4, 2), (3, 2), (4, 2)] if r > 1.2 and group == "cult" else [(3, 2), (4, 2), (4, 3), (3, 1)] if r > 1.2 else [(2, 2), (3, 3)] if r > 0.8 else [(2, 3), (2, 4), (3, 5)])
     group = group or ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "bot", "cult", "mix"])
     sets = LOVELY if group == "love" else GROUND
     first = _colors(rng, sets)
@@ -293,6 +293,9 @@ def figure_panels(rng, W, H, pal=None, group=None):
         box = [cx - t * 0.45, cy - t * 0.43, cx + t * 0.45, cy + t * 0.43]
         if g == "clown" or (g == "hand" and k != "thumb"):
             box = [cx - t * 0.5, y1 - t * 0.93, cx + t * 0.5, y1 + t * 0.03]
+        elif g == "cult" and k in figures3.BUSTS:                             # they stand on the edge, as large as the panel allows
+            h = min(1.35 * (x1 - x0), 0.94 * (y1 - y0))
+            box = [cx - h * 0.5, y1 - h * 0.985, cx + h * 0.5, y1 + h * 0.015]
         S = wire.scan(nets, view, box, cell)
         R = _dress(rng, g)
         main = _main(S, nets, R)
@@ -369,5 +372,14 @@ def _valentine(fn, key):
     return make
 
 
-STYLES = {"echo_aliens": "Dithered 3D aliens and UFOs", "echo_love": "Dithered 3D Valentine's Day", "love_crowd": "Crowd of dithered valentines", "love_panels": "Dithered valentines in panels", "echo_bots": "Dithered 3D robots, aliens, skulls", "echo_clowns": "Dithered 3D clowns", "echo_hands": "Dithered 3D hands", "echo_fruit": "Dithered 3D fruit", "echo_beasts": "Dithered 3D animals", "echo_snacks": "Dithered 3D snacks", "echo_eyes": "Dithered 3D eyes", "figure_panels": "Dithered 3D figures in panels", "figure_crowd": "Crowd of dithered 3D figures"}
-GENERATORS = {"echo_aliens": echo_aliens, "echo_love": echo_love, "love_crowd": _valentine(figure_crowd, "love_crowd"), "love_panels": _valentine(figure_panels, "love_panels"), "echo_bots": echo_bots, "echo_clowns": echo_clowns, "echo_hands": echo_hands, "echo_fruit": echo_fruit, "echo_beasts": echo_beasts, "echo_snacks": echo_snacks, "echo_eyes": echo_eyes, "figure_panels": figure_panels, "figure_crowd": figure_crowd}
+def _aliens(fn, key):
+    def make(rng, W, H, pal=None):
+        doc, info = fn(rng, W, H, pal, "cult")
+        info["style"] = key
+        info["tags"] = ["alien", "ufo", "sci fi", "space"] + info["tags"]
+        return doc, info
+    return make
+
+
+STYLES = {"alien_panels": "Dithered 3D aliens in pop art panels", "alien_crowd": "Crowd of dithered aliens", "echo_aliens": "Dithered 3D aliens and UFOs", "echo_love": "Dithered 3D Valentine's Day", "love_crowd": "Crowd of dithered valentines", "love_panels": "Dithered valentines in panels", "echo_bots": "Dithered 3D robots, aliens, skulls", "echo_clowns": "Dithered 3D clowns", "echo_hands": "Dithered 3D hands", "echo_fruit": "Dithered 3D fruit", "echo_beasts": "Dithered 3D animals", "echo_snacks": "Dithered 3D snacks", "echo_eyes": "Dithered 3D eyes", "figure_panels": "Dithered 3D figures in panels", "figure_crowd": "Crowd of dithered 3D figures"}
+GENERATORS = {"alien_panels": _aliens(figure_panels, "alien_panels"), "alien_crowd": _aliens(figure_crowd, "alien_crowd"), "echo_aliens": echo_aliens, "echo_love": echo_love, "love_crowd": _valentine(figure_crowd, "love_crowd"), "love_panels": _valentine(figure_panels, "love_panels"), "echo_bots": echo_bots, "echo_clowns": echo_clowns, "echo_hands": echo_hands, "echo_fruit": echo_fruit, "echo_beasts": echo_beasts, "echo_snacks": echo_snacks, "echo_eyes": echo_eyes, "figure_panels": figure_panels, "figure_crowd": figure_crowd}

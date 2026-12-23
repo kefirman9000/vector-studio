@@ -1840,3 +1840,8 @@ def _lively(style, fn):
 for _k in _LIFE:
     if _k in GENERATORS:
         GENERATORS[_k] = _lively(_k, GENERATORS[_k])
+
+
+from . import pixiso as _pixiso  # noqa: E402  isometric pixel art: towns, rooms, sheets
+STYLES.update(_pixiso.STYLES)
+GENERATORS.update(_pixiso.GENERATORS)

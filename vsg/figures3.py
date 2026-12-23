@@ -8,8 +8,8 @@ from .wire import TAU, _egg, _head, _net, _shift, _tilt, ball, curve, hand, limb
 
 CULT = ("grey", "grey", "grey", "peace", "peace", "hood", "hood", "trio", "pyramid", "foil", "dish", "camera", "eyehand", "slab", "moon", "ufo", "brain", "skull", "screen")
 ALIENS = ("grey", "peace", "hood", "trio")
-FOLK = ("wave", "rock", "shades", "phones", "suit", "pilot", "zen", "jar", "treat", "cat", "beanie", "scarf")          # the friendlier ones
-BUSTS = ("grey", "peace", "hood", "trio", "foil", "screen", "wave", "rock", "shades", "phones", "suit", "treat", "cat", "beanie", "scarf")
+FOLK = ("wave", "rock", "shades", "phones", "suit", "pilot", "zen", "jar", "treat", "cat", "beanie", "scarf", "cowboy", "king", "astro", "santa", "bloom", "wizard", "triclops", "boombox")          # the friendlier ones
+BUSTS = ("grey", "peace", "hood", "trio", "foil", "screen", "wave", "rock", "shades", "phones", "suit", "treat", "cat", "beanie", "scarf", "cowboy", "king", "astro", "santa", "bloom", "wizard", "triclops", "boombox")
 
 WIDE = [(0, 0.03), (0.03, 0.13), (0.1, 0.225), (0.22, 0.35), (0.38, 0.54), (0.54, 0.715), (0.68, 0.795), (0.8, 0.765), (0.9, 0.6), (0.965, 0.37), (1, 0.02)]
 
@@ -230,6 +230,117 @@ def _folk(kind, m, rng, skin):
         _body(m, skin)
         for s in (-1, 1):
             _low(m, s, skin)
+    elif kind == "cowboy":
+        visitor(m, (0, 0, 0), 1.0, skin, 0.0, "flat")
+        c = ch(["brown", "brown", "red", "void", "white"])
+        band = "yellow" if c != "white" else "red"
+        m.add(_net(lambda a, b: ((1.32 * a + 0.02) * math.cos(TAU * b), (1.02 * a + 0.02) * math.sin(TAU * b), 0.72 + 0.42 * (a * math.cos(TAU * b)) ** 2 - 0.03 * a), 24, 90, True, False), c)
+        m.add(limb([(1.34 * math.cos(t), 1.04 * math.sin(t), 0.7 + 0.42 * (math.cos(t)) ** 2 - 0.03) for t in [TAU * q / 60 for q in range(61)]], [0.05] * 61, 10), c)
+        H = [(0, 0.8), (0.2, 0.78), (0.65, 0.64), (0.88, 0.54), (1, 0.03)]
+        m.add(_net(lambda a, b: (curve(H, a) * math.cos(TAU * b), 0.93 * curve(H, a) * math.sin(TAU * b), 0.7 + 0.72 * min(1, a / 0.88) - (0.2 * math.exp(-(curve(H, a) * math.cos(TAU * b) / 0.2) ** 2) if a > 0.6 else 0)), 50, 90, True, False), lambda u, b: band if 0.04 < u < 0.22 else c)
+        _body(m, skin)
+        t = [(-0.42, -0.2, -1.12), (-0.2, -0.36, -1.3), (0, -0.44, -1.4), (0.2, -0.36, -1.3), (0.42, -0.2, -1.12)]
+        m.add(limb(t, [0.1, 0.13, 0.16, 0.13, 0.1], 16), c1 if c1 != c else c2).add(_egg(0.2, (0, -0.46, -1.62), (0.8, 0.5, 1.2), (0, 0), 14), c1 if c1 != c else c2)
+        for s in (-1, 1):
+            _low(m, s, skin)
+    elif kind == "king":
+        visitor(m, (0, 0, 0), 1.0, skin, 0.0, mood)
+        m.add(_net(lambda a, b: ((0.78 + 0.1 * a) * math.cos(TAU * b), 0.88 * (0.78 + 0.1 * a) * math.sin(TAU * b), 0.62 + a * (0.34 + 0.3 * abs((b * 8) % 1 - 0.5) * 2)), 26, 160, True, False), "yellow")
+        m.add([([[((0.8 + 0.06 * math.cos(q)) * math.cos(t), (0.7 + 0.06 * math.cos(q)) * math.sin(t), 0.64 + 0.06 * math.sin(q)) for q in [z * TAU / 10 for z in range(10)]] for t in [z * TAU / 80 for z in range(81)]], True, False)], "orange")
+        for i in range(8):
+            t = TAU * i / 8
+            m.add(ball(0.085, (0.89 * math.cos(t), 0.78 * math.sin(t), 1.32), 12), "red")
+            m.add(ball(0.07, (0.85 * math.cos(t + TAU / 16), 0.75 * math.sin(t + TAU / 16), 0.82), 10), ("blue", "red")[i % 2])
+        cl = ch(["red", "purple", "blue"])
+        _body(m, skin, cl)
+        for s in (-1, 1):
+            _low(m, s, cl)
+        for i in range(15):
+            t = math.pi * (1.02 + 0.96 * i / 14)
+            m.add(ball(0.16, (0.66 * math.cos(t), 0.02 + 0.42 * math.sin(t), -1.3 - 0.12 * abs(math.sin(t))), 12), "white")
+    elif kind == "astro":                                                     # a guest in a borrowed suit: the glass is only its rim and its glints
+        visitor(m, (0, 0, 0), 0.92, skin, 0.0, mood)
+        c = ch(["white", "white", "orange", "pink"])
+        _body(m, skin, c)
+        for s in (-1, 1):
+            _low(m, s, c)
+            m.add(_shift(ring(0.17, 0.05, 30, 8), (s * 0.87, 0.02, -2.05)), c1)
+        m.add(_shift(ring(0.62, 0.12, 70, 14), (0, 0.02, -1.12)), "steel")
+        for r0, t0, t1, w in ((1.16, 0.62, 0.86, 0.055), (1.16, 0.9, 0.95, 0.055)):
+            m.add(limb([(r0 * math.cos(math.pi * t), -0.5, -0.02 + r0 * math.sin(math.pi * t)) for t in [t0 + (t1 - t0) * q / 10 for q in range(11)]], [w] * 11, 10), "white")
+        m.add([([[((1.2 + 0.03 * math.cos(q)) * math.cos(t), 0.1 + 0.03 * math.sin(q), -0.02 + (1.2 + 0.03 * math.cos(q)) * math.sin(t)) for q in [z * TAU / 8 for z in range(8)]] for t in [-0.3 * math.pi + 1.6 * math.pi * z / 90 for z in range(91)]], True, False)], "mint")
+        m.add(rbox(0, -0.36, -1.78, 0.3, 0.09, 0.18, 0.3, 0.4), "steel")
+        for q in range(3):
+            m.add(ball(0.055, (-0.16 + 0.16 * q, -0.47, -1.74), 10), ("red", "yellow", "lime")[q])
+        view = turn(v(-0.16, 0.16), v(0.0, 0.1))
+    elif kind == "santa":
+        visitor(m, (0, 0, 0), 1.0, skin, 0.0, "smile")
+        P = [(0, 0.04, 0.98), (0.02, 0.02, 1.12), (0.14 * e, 0.0, 1.4), (0.46 * e, -0.02, 1.62), (0.86 * e, -0.06, 1.5), (1.06 * e, -0.1, 1.16)]
+        m.add(limb(P, [0.7, 0.62, 0.44, 0.28, 0.18, 0.12], 40), "red").add(_net(lambda a, b: ((0.8 - 0.06 * a) * math.cos(TAU * b), 0.03 + 0.9 * (0.8 - 0.06 * a) * math.sin(TAU * b), 0.68 + 0.36 * a), 14, 80, True, False), "red").add(ball(0.2, (1.1 * e, -0.12, 0.98), 18), "white")
+        for i in range(22):
+            t = TAU * i / 22
+            m.add(ball(0.155, (0.83 * math.cos(t), 0.73 * math.sin(t), 0.68), 12), "white")
+        _body(m, skin, lambda a, b: "white" if abs(b - 0.75) < 0.03 or a < 0.03 else "red")
+        for s in (-1, 1):
+            _low(m, s, "red")
+        for i in range(17):
+            t = TAU * i / 17
+            m.add(ball(0.14, (0.4 * math.cos(t), 0.04 + 0.34 * math.sin(t), -1.18), 12), "white")
+    elif kind == "bloom":                                                     # it brought you a flower
+        visitor(m, (0, 0, 0), 1.0, skin, 0.0, "smile")
+        _body(m, skin)
+        _low(m, -e, skin)
+        at = (e * 1.2, -0.62, -1.1)
+        _arm(m, e, [(e * 0.72, 0.06, -1.42), (e * 1.12, -0.05, -2.0), (e * 1.22, -0.36, -1.55), (at[0], at[1] + 0.12, at[2] - 0.08)], skin)
+        m.add(limb([(at[0], at[1], -1.5), (at[0], at[1], -0.9), (at[0] + 0.04 * e, at[1], -0.2)], [0.045, 0.045, 0.04], 10), "green")
+        m.add(_egg(0.17, (at[0] + 0.16, at[1], -0.62), (1.2, 0.35, 0.5), (0, -0.5), 14), "green")
+        O = (at[0] + 0.05 * e, at[1] - 0.02, 0.02)
+        for q in range(7):
+            t = q * TAU / 7
+            m.add(_egg(0.2, (O[0] + 0.27 * math.cos(t), O[1], O[2] + 0.27 * math.sin(t)), (1, 0.5, 1), (0, 0), 16), c1)
+        m.add(_egg(0.18, (O[0], O[1] - 0.09, O[2]), (1, 0.6, 1), (0, 0), 16), "yellow" if c1 != "yellow" else "brown")
+        for q in range(4):
+            z = at[2] - 0.13 + 0.1 * q
+            m.add(limb([(at[0] + 0.11 * math.cos(t) * e, at[1] + 0.11 * math.sin(t), z) for t in (0.9, 0.2, -0.6, -1.4, -2.0)], [0.062, 0.062, 0.06, 0.057, 0.05], 12), skin)
+    elif kind == "wizard":
+        visitor(m, (0, 0, 0), 1.0, skin, 0.0, mood)
+        c = ch(["purple", "blue", "void"])
+        q0 = v(0, 1)
+        star = lambda u, b: "yellow" if (((u * 9 + q0) % 1 - 0.5) / 0.3) ** 2 + ((((b * 9 + int(u * 9 + q0) * 0.5) % 1) - 0.5) / 0.3) ** 2 < 0.7 and u > 0.12 else "orange" if u < 0.09 else c
+        P = [(0, 0.03, 0.98), (0, 0.03, 1.2), (0.05 * e, 0.02, 1.6), (0.2 * e, 0, 2.05), (0.5 * e, -0.02, 2.3)]
+        H = [(0, 0.82), (0.5, 0.79), (1, 0.6)]
+        m.add(_net(lambda a, b: (curve(H, a) * math.cos(TAU * b), 0.03 + 0.92 * curve(H, a) * math.sin(TAU * b), 0.62 + 0.45 * a), 16, 90, True, False), lambda u, b: "orange" if u < 0.35 else star(0.13 + u * 0.1, b))
+        m.add(limb(P, [0.62, 0.5, 0.33, 0.17, 0.05], 50), star)
+        m.add(limb([(1.31 * math.cos(t), 1.13 * math.sin(t), 0.6 + 0.05 * math.sin(3 * t)) for t in [TAU * q / 60 for q in range(61)]], [0.05] * 61, 10), c)
+        m.add(_net(lambda a, b: ((1.3 * a + 0.02) * math.cos(TAU * b), (1.12 * a + 0.02) * math.sin(TAU * b), 0.7 - 0.1 * a + 0.05 * math.sin(3 * TAU * b) * a), 20, 90, True, False), c)
+        _body(m, skin, c)
+        for s in (-1, 1):
+            _low(m, s, c)
+        m.add(_shift(ring(0.36, 0.09, 50, 12), (0, 0.03, -1.2)), "yellow")
+    elif kind == "triclops":                                                  # a cousin with three eyes and feelers
+        visitor(m, (0, 0, 0), 1.0, ch(["purple", "pink", "blue", "orange", skin]), 0.0, ch(["smile", "o"]), "none")
+        sk = m.M[-1]
+        sk = sk(0.5, 0.2)
+        for x, z, r in ((-0.42, 0.12, 0.24), (0, 0.42, 0.29), (0.42, 0.12, 0.24)):
+            m.add(*eye(r, (x, -0.6 if x else -0.62, z), (x * 0.25, -1, 0.02), iris=ch(["green", "blue", "red", "purple"]), size=0.3))
+        for s in (-1, 1):
+            m.add(limb([(s * 0.3, 0, 0.9), (s * 0.42, 0, 1.2), (s * 0.66, -0.02, 1.42)], [0.05, 0.042, 0.04], 10), sk).add(ball(0.13, (s * 0.7, -0.02, 1.48), 14), "yellow")
+        _body(m, sk)
+        for s in (-1, 1):
+            _low(m, s, sk)
+    elif kind == "boombox":
+        visitor(m, (0, 0, 0), 1.0, skin, 0.0, mood)
+        _body(m, skin)
+        m.add(rbox(0, -0.92, -1.86, 0.92, 0.2, 0.44, 0.12, 0.2), c1)
+        for s in (-1, 1):
+            m.add(_shift(_tilt(ring(0.26, 0.05, 50, 10), math.pi / 2, 0), (s * 0.55, -1.13, -1.88)), "steel").add(_egg(0.25, (s * 0.55, -1.1, -1.88), (1, 0.2, 1), (0, 0), 20), "void").add(_egg(0.09, (s * 0.55, -1.15, -1.88), (1, 0.4, 1), (0, 0), 12), "yellow")
+            _arm(m, s, [(s * 0.72, 0.06, -1.42), (s * 1.12, -0.2, -2.0), (s * 1.06, -0.86, -1.95)], skin)
+            for q in range(3):
+                m.add(limb([(s * 1.02, -0.92, -1.98 + 0.1 * q), (s * 0.9, -1.16, -1.98 + 0.1 * q)], [0.05, 0.045], 10), skin)
+        m.add(rbox(0, -1.12, -1.96, 0.2, 0.03, 0.14, 0.1, 0.1), "white")
+        for q in range(4):
+            m.add(rbox(-0.18 + 0.12 * q, -1.12, -1.6, 0.04, 0.05, 0.04, 0.1, 0.1), ("red", "yellow", "lime", "mint")[q])
+        m.add(limb([(-0.7, -0.92, -1.45), (-0.62, -0.92, -1.2), (0.62, -0.92, -1.2), (0.7, -0.92, -1.45)], [0.05] * 4, 10), "steel")
     else:                                                                     # scarf: it is cold out there
         visitor(m, (0, 0, 0), 1.0, skin, 0.0, mood)
         _body(m, skin)

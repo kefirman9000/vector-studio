@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.227.0": [("Isometric", k) for k in ("pixel_town", "pixel_hotel", "pixel_night", "pixel_room", "pixel_invasion", "pixel_folk", "pixel_things")] + [("Retro 3D & dither", k) for k in ("alien_panels", "alien_crowd", "echo_aliens")],
     "1.226.0": [("Retro 3D & dither", k) for k in ("echo_aliens", "signal_cmyk", "black_light", "signal_sheet", "red_string", "last_warning", "signal_code")],
     "1.225.0": [('Abstract backgrounds', 'waves'), ('Abstract backgrounds', 'landscape'), ('Sports & fitness', 'equipment_icons'), ('Sports & fitness', 'field_closeup'), ('Kawaii', 'kawaii_themes'), ('Modern abstract backgrounds', 'fluid_waves'), ('Modern abstract backgrounds', 'paper_cut'), ('Modern abstract backgrounds', 'origami'), ('Tech news', 'ai_sparkle'), ('Christmas', 'xmas_snow_border'), ('Flags of the world', 'flag_heart'), ('Casino & games', 'dominoes')],
     "1.224.0": [("Retro 3D & dither", k) for k in ("echo_love", "love_crowd", "love_panels", "echo_bots")] +

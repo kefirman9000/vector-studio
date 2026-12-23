@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.227.0
+- Isometric pixel art: seven new styles in Isometric. A town (day, summer, autumn, snow, pastel, sunset), the city at night, single rooms (lobby, disco, cafe, arcade, library, gym and more), a whole hotel floor of rooms, an alien invasion, a sheet of little people and a sheet of objects.
+- Eight new dithered aliens: cowboy, king, astronaut, Santa hat, flower, wizard, three eyes and boombox.
+- Two new alien styles in Retro 3D & dither: pop art panels and a crowd.
+
 ## 1.226.1
 - The alien's hood is rounder, and always dark in the two-colour prints.
 
