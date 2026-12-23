@@ -1845,3 +1845,6 @@ for _k in _LIFE:
 from . import pixiso as _pixiso  # noqa: E402  isometric pixel art: towns, rooms, sheets
 STYLES.update(_pixiso.STYLES)
 GENERATORS.update(_pixiso.GENERATORS)
+from . import pixplaces as _pixplaces  # noqa: E402  the beach, the park, the subway, Christmas
+STYLES.update(_pixplaces.STYLES)
+GENERATORS.update(_pixplaces.GENERATORS)

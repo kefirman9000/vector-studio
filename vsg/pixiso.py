@@ -290,12 +290,15 @@ def s_hf(p, x, y, r):
     return float(np.quantile(q, 0.8)) if q.size else -9
 
 
-def _town(rng, W, H, name, al=0.0, saucers=0):
+_CLASS = [None]                                                               # another kind of town, set by pixplaces
+
+
+def _town(rng, W, H, name, al=0.0, saucers=0, over=None):
     short = rng.choice([330, 370, 410]) if min(W, H) / max(W, H) > 0.6 else rng.choice([300, 340])
     cell, w, h = _page(W, H, short)
     ox, oy = w // 2 + rng.randint(-90, 90), h // 2 + rng.randint(-60, 60)
     p = Pix(w, h, ox, oy, THEMES[name][4])
-    t = Town(p, rng, name, al)
+    t = _CLASS[0](p, rng, name) if _CLASS[0] else Town(p, rng, name, al)
     L = P_ * T
     # every block that can show, houses standing up from below the page's edge too
     B = []
@@ -311,7 +314,13 @@ def _town(rng, W, H, name, al=0.0, saucers=0):
     kinds = ["shops", "park", "plaza", "homes", "lot", "shops"] + (["poolside"] if name in ("day", "summer", "candy") else []) + (["tower"] if name in ("day", "night", "dusk") else [])
     if name == "night":
         kinds = ["shops", "tower", "plaza", "shops", "park", "lot"]
+    if _CLASS[0]:
+        kinds = ["shops", "homes", "shops", "plaza"]
     rng.shuffle(kinds)
+    if _CLASS[0]:
+        first = ["green", "market", "rink"]
+        rng.shuffle(first)
+        kinds = [first[0], kinds[0], first[1], first[2]] + kinds[1:]
     mid = lambda b: abs((b[0] - b[1]) * L + ox - w / 2) / w + abs((b[0] + b[1] + 1) * L / 2 + oy - h / 2) / h
     done = {}
     for n, (i, j) in enumerate(sorted(B, key=mid)):                           # what is near the middle differs
@@ -353,7 +362,17 @@ def _town(rng, W, H, name, al=0.0, saucers=0):
             else:
                 R_.pet_at(p, rng, x + 6, y + 6, zz)
             p.cast = True
+    if over:
+        over(p, w, h)
     p.finish()
+    if t.snow:                                                                # it snows
+        k = len(p.out)
+        p.out.append("#FFFFFF")
+        for _ in range(int(w * h / 420)):
+            i, j = rng.randrange(w - 1), rng.randrange(h - 1)
+            p.R[j, i] = k
+            if rng.random() < 0.3:
+                p.R[j:j + 2, i:i + 2] = k
     doc = _doc(W, H, t.th[0])
     p.draw(doc, "Art", cell)
     return doc, p, done

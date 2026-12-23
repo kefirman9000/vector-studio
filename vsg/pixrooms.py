@@ -825,7 +825,16 @@ def _bust(p, rng, x, y, z, o, look):
     from .pixkit import _head
     p.obj()
     A = At(p, x - 8, y - 8, 16, 16, look, z)
-    A.box(5, 2, 0, 5.6, 12, 5, o["skin"])
+    k = p.col("#FFFFFF")                                                       # rings on the water round the swimmer, the arms spread
+    p.obj(False)
+    c = p.cast
+    p.cast = False
+    p.tube(x, y, z, 15, 0.3, "#8AE0F6", tex=lambda f, u, v, col, s: np.where((abs(np.hypot(u + 0.5 - x, v + 0.5 - y) - 13.6) < 0.8) & ((u + v) % 7 < 5) | (abs(np.hypot(u + 0.5 - x, v + 0.5 - y) - 10) < 0.7), k, -1))
+    p.cast = c
+    p.obj()
+    A.box(5, 2, 0, 5.6, 12, 5, o.get("suit") or o["skin"])
+    for b in (-3.4, 14):
+        A.box(6, b, 1, 3.4, 5.4, 3, o["skin"])
     _head(p, A, o, 5, rng)
 
 
