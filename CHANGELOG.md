@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.217.0
+- **Hillside town of stairs with tiny people (isometric):** steps, doors, pools, waterfalls and towers in five color moods.
+- **Sea animals with soft shading:** whale, octopus, turtle, jellyfish, puffer fish, seahorse, crab and more between corals.
+- **Giant clown in the busy city:** sitting in the middle of town, sometimes melting into the street.
+- **Hive of little rooms in two inks.**
+
 ## 1.216.0
 - **Giant toy animal in the busy city:** a cat, teddy bear, rubber duck, frog or dinosaur has sat down in town and everybody comes to look.
 - **Busy city in two inks:** the story city as a bold two-color print on paper, in six ink pairs.

@@ -19,14 +19,18 @@ def _rgb(c):
 
 
 # ---------------------------------------------------------------- somebody large has come to town
-def _giants(who, coat):
+def _giants(who, coat, **kw):
     def draw_it(ns, cx, cy):
         k, I, s, z0, ink, acc, v, ch = ns.k, ns.I, ns.s, ns.z0, ns.ink, ns.acc, ns.v, ns.ch
         sh, lt = ns.sh, ns.lt
         c, c2 = coat
         ns.B  # the helpers of the city do the rest
         x, y, BL = cx - ns.BL / 2, cy - ns.BL / 2, ns.BL
-        if who == "duck":
+        if who == "clown" and kw.get("melt"):                                 # it runs into the street
+            ns.pool_(cx, cy, 3.4, 3.4, coat[0], 0.002, sh(coat[0], 0.25))
+            for a, b, r in ((2.9, -1.9, 0.75), (-2.1, 2.9, 0.8), (3.1, 1.3, 0.6)):
+                ns.pool_(cx + a, cy + b, r, r, coat[1], 0.002)
+        elif who == "duck":
             ns.pool_(cx, cy, 3.3, 3.3, ns.water, 0.002, lt(ns.water, 0.55))
         else:
             ns.pool_(cx, cy, 3.4, 3.4, ns.lawn)
@@ -59,7 +63,7 @@ def _giants(who, coat):
                 k.put(C(a + look * r + 0.2 * r, b + 0.3 * r, r * 0.22), WHITE)
             line = lambda pts, w=0.13: k.put(L(pts, w, 8), ink)
             u, w = I.p(cx + 0.7, cy + 0.7, z0)
-            if who != "duck":
+            if who not in ("duck", "clown"):
                 k.put(k.ell(u, w, 4.0 * s, 1.35 * s), mix(ns.lawn, ink, 0.3))
             if who == "cat":
                 put(L([(1.6, 0.6), (3.2, 0.35), (3.9, 1.4), (3.4, 2.5), (3.7, 3.2)], 0.8, 10), c)
@@ -126,6 +130,73 @@ def _giants(who, coat):
                 put(L([(-0.3, 3.55), (1.0, 3.2), (2.2, 3.6)], 0.34, 8), acc[0], 0.06)
                 for a in (-2.6, -1.2, 0.3, 1.8):                              # it floats
                     k.put(L([(a - 0.6, -0.22), (a, -0.05), (a + 0.6, -0.22)], 0.12, 6), lt(ns.water, 0.6))
+            elif who == "clown":
+                h1, h2, sk = c, c2, "#FFF8F0"
+                melt = kw.get("melt")
+
+                def drips(a0, a1_, b, col, lens):
+                    """Paint that runs down from an edge."""
+                    n = len(lens)
+                    st = (a1_ - a0) / n
+                    P = [(a0, b + 0.25)]
+                    for q, l_ in enumerate(lens):
+                        m0 = a0 + st * (q + 0.5)
+                        P += [(m0 - st * 0.3, b), (m0 - st * 0.26, b - l_ + 0.1), (m0, b - l_ - 0.05), (m0 + st * 0.26, b - l_ + 0.1), (m0 + st * 0.3, b), (m0 + st * 0.5, b + 0.1)]
+                    P += [(a1_, b + 0.25), ((a0 + a1_) / 2, b + 0.55)]
+                    put(T(smooth(P, True, 6)), col, 0.08)
+                for e in (-1, 1):                                             # legs and long shoes
+                    put(L([(e * 0.8, 1.0), (e * 2.0, 0.75)], 1.25), acc[1] if e < 0 else acc[2], 0.15)
+                    put(M([(e * 1.7, 0.1), (e * 1.6, 1.3), (e * 2.4, 1.75), (e * 3.3, 1.35), (e * 3.55, 0.45), (e * 3.0, -0.1)]), h1, 0.2)
+                    k.put(L([(e * 1.75, 0.22), (e * 2.6, 0.02), (e * 3.42, 0.32)], 0.14, 8), WHITE)
+                put(M([(-1.7, 0.4), (-1.75, 2.2), (-1.0, 3.6), (1.0, 3.6), (1.75, 2.2), (1.7, 0.4), (0, 0.0)]), acc[1], 0.25)
+                Bd = M([(-1.7, 0.4), (-1.75, 2.2), (-1.0, 3.6), (1.0, 3.6), (1.75, 2.2), (1.7, 0.4), (0, 0.0)])
+                k.put(_clip(Bd, T([(0, -1), (3, -1), (3, 5), (0, 5)]), AND), acc[2])
+                D = _clip(_clip(Bd, T([(0, -1), (3, -1), (3, 5), (0, 5)]), AND), C(-0.3, 1.9, 1.85, 2.1), pc.CT_DIFFERENCE)
+                if D:
+                    k.put(D, sh(acc[2], 0.2))
+                for a, b in ((-1.1, 1.9), (-0.8, 1.0)):
+                    k.put(C(a, b, 0.2), WHITE)
+                for a, b in ((1.05, 1.9), (0.8, 1.0)):
+                    k.put(T([(a + p, b - q) for p, q in _star(0, 0, 0.26, 5, 0.5)]), WHITE)
+                for b in (2.45, 1.5):
+                    put(C(0, b, 0.27), h1, 0.07)
+                for e in (-1, 1):                                             # arms, gloves
+                    put(M([(e * 0.9, 3.5), (e * 2.0, 3.3), (e * 3.0, 2.2), (e * 2.6, 1.7), (e * 1.9, 2.2), (e * 1.3, 2.5)]), acc[2] if e < 0 else acc[1], 0.16)
+                    put(C(e * 2.85, 1.8, 0.3, 0.26), WHITE, 0.06)
+                    put(M([(e * 2.5, 1.7), (e * 2.5, 1.05), (e * 2.85, 0.8), (e * 3.3, 0.95), (e * 3.35, 1.55), (e * 3.05, 1.85)]), WHITE, 0.12)
+                n = 9                                                         # ruff
+                for row, (rx, b0, cc) in enumerate(((2.05, 3.55, WHITE), (1.7, 3.8, h2))):
+                    for q in sorted(range(n), key=lambda q: -abs(q - (n - 1) / 2)):
+                        t = (q / (n - 1) - 0.5) * 2
+                        put(C(t * rx, b0 - 0.35 * (1 - t * t), 0.42, 0.46), cc if q % 2 == 0 or row else h1, 0.1)
+                for e in (-1, 1):                                             # hair
+                    for a, b, r in ((1.75, 6.65, 0.85), (2.35, 5.75, 0.95), (2.05, 4.95, 0.8)):
+                        put(C(e * a, b, r), h1 if e < 0 or not kw.get("split") else h2, 0.2)
+                    if melt:
+                        drips(e * 2.2 - 1.05, e * 2.2 + 1.05, 4.7, h1 if e < 0 or not kw.get("split") else h2, (0.7, 1.35, 0.95, 1.6) if e < 0 else (1.5, 0.8, 1.25, 0.6))
+                put(C(0, 5.55, 1.95, 1.85), sk, 0.24, False)
+                if melt:
+                    drips(-1.35, 1.35, 3.98, sk, (0.35, 0.9, 0.5, 1.15, 0.45))
+                    k.put(_clip(C(0, 5.55, 1.9, 1.8), T([(-1.05, 3.6), (1.05, 3.6), (0.8, 4.2), (-0.8, 4.2)]), AND), sk)
+                for e, cc in ((-1, acc[1]), (1, h2 if h2 != sk else acc[3])):  # round the eyes
+                    k.put(M([(e * 0.8, 7.0), (e * 1.3, 5.95), (e * 0.85, 4.75), (e * 0.4, 5.95)], 8), cc)
+                    put(C(e * 0.8, 6.0, 0.52, 0.68), WHITE, 0.0001, False)
+                    P_ = C(e * 0.72, 5.86, 0.32, 0.46)
+                    k.put(_clip(P_, T([(e * 0.72, 5.9), (e * 0.72 + 0.6, 6.65), (e * 0.72 + 0.72, 6.05)]), pc.CT_DIFFERENCE), "#17141C")
+                    k.put(C(e * 1.42, 4.95, 0.36, 0.26), "#F7908A")
+                Mo = M([(-1.2, 4.95), (-0.6, 4.7), (0, 4.62), (0.6, 4.7), (1.2, 4.95), (0.85, 4.25), (0, 3.95), (-0.85, 4.25)])
+                put(Mo, "#D8263A", 0.0001, False)
+                k.put(_clip(M([(-0.95, 4.72), (0, 4.45), (0.95, 4.72), (0.65, 4.3), (0, 4.12), (-0.65, 4.3)]), Mo, AND), "#5A1020")
+                k.put(_clip(T([(-0.85, 4.8), (0.85, 4.8), (0.8, 4.42), (-0.8, 4.42)]), M([(-0.95, 4.72), (0, 4.45), (0.95, 4.72), (0.65, 4.3), (0, 4.12), (-0.65, 4.3)]), AND), WHITE)
+                put(C(0, 5.3, 0.48), "#F0303A", 0.12)
+                k.put(C(-0.15 * 1, 5.46, 0.12), WHITE)
+                if melt:
+                    put(M([(-0.16, 4.98), (0.16, 4.98), (0.12, 4.45), (0, 4.3), (-0.12, 4.45)], 5), "#F0303A", 0.03, False)
+                put(T([(-0.95, 7.1), (0.95, 7.1), (0.12, 8.75), (-0.12, 8.75)]), h2, 0.18)
+                for q in (0.32, 0.95):
+                    k.put(_clip(T([(-0.95, 7.1), (0.95, 7.1), (0.12, 8.75), (-0.12, 8.75)]), T([(-1, 7.1 + q), (1, 7.3 + q), (1, 7.55 + q), (-1, 7.35 + q)]), AND), acc[0] if acc[0] != h2 else WHITE)
+                put(C(0, 8.8, 0.3), WHITE, 0.08)
+                put(M([(-1.1, 7.2), (0, 7.38), (1.1, 7.2), (1.05, 6.95), (0, 7.1), (-1.05, 6.95)]), WHITE, 0.05)
             elif who == "frog":
                 for e in (-1, 1):
                     put(C(e * 2.35, 1.2, 1.2, 1.15), c)
@@ -178,7 +249,7 @@ def _giants(who, coat):
         ns.add(cx - 0.4, cy - 0.4, z0 + 0.0002, cx + 0.8, cy + 0.8, z0 + 6.0, beast)
         folk, corner = ns.folk, ns.corner
         fl = {"floor": ns.lawn}
-        if who != "duck":
+        if who not in ("duck", "clown"):
             top = {"cat": 6.9, "bear": 7.0, "frog": 6.75, "dino": 7.05}[who]
             off = {"dino": 0.55}.get(who, 0.75 if who == "frog" else 0.0)
             if who != "frog":                                                 # one is brave
@@ -196,7 +267,7 @@ def _giants(who, coat):
             t = math.pi * 0.75 + math.pi * (q + 0.5) / 9
             folk(cx + 3.2 * math.cos(t), cy + 3.2 * math.sin(t), ch(["photo", "point", "cheer"]))
         for a, b in ((-1.15, 2.2), (2.2, -1.15), (0.9, 1.85), (1.85, 0.9)):
-            folk(cx + 0.35 + a, cy + 0.35 + b, ch(["hug", "point", "cheer", "read"]), extra=None, **fl) if who != "duck" else None
+            folk(cx + 0.35 + a, cy + 0.35 + b, ch(["hug", "point", "cheer", "read"]), extra=None, **fl) if who not in ("duck", "clown") else None
         kd = ["kiosk", "busker", "bench", "dogs"]
         for q, (a, b) in enumerate(((3.35, -2.9), (-3.3, 2.2), (3.3, 2.3), (-0.6, 0.0))[:2]):
             corner(kd[q], cx + a, cy + b)
@@ -218,6 +289,16 @@ def giant_town(rng, W, H, pal=None):
                      ["giant", n.lower(), "city", "isometric", "crowd", "people", "funny", "cute", "surreal", "busy", "detailed", "toy", "street"], [coat[0], coat[1], "#E8404A", "#2F7FC8"], doc.background)
 
 
+def giant_clown(rng, W, H, pal=None):
+    c, c2 = rng.choice([("#F2502E", "#FFC62E"), ("#2FB07A", "#F77FBE"), ("#8A5AD8", "#FFD23F"), ("#FF5F9A", "#4FC0E8"), ("#2F8FE0", "#FF8A2E"), ("#F2A01E", "#7A5AD0")])
+    melt = rng.random() < 0.6
+    doc, info = _city(rng, W, H, giant=_giants("clown", (c, c2), melt=melt, split=rng.random() < 0.5))
+    n = "Melting Clown" if melt else "Clown"
+    title = "Giant %s Sitting In The Middle Of A Busy Isometric City With Crowds, Shops And Traffic, Funny Surreal Illustration" % n
+    return doc, _out("giant_clown", "Giant %s In The City" % n, title, ["Giant %s" % n, "Busy Isometric City", "Funny Surreal Illustration"], "A huge %s has sat down in town, and everybody comes to look." % n.lower(),
+                     ["clown", "giant", "city", "isometric", "crowd", "people", "funny", "surreal", "retro eyes", "busy", "detailed", "street"] + (["melting", "drips"] if melt else []), [c, c2, "#E8404A", "#2F7FC8"], doc.background)
+
+
 # ---------------------------------------------------------------- two inks
 #        paper, first ink (lines), second ink, light tint of the first
 INKS = [("#FFFFFF", "#1A22D8", "#F0282E", "#B9C6FF"), ("#FFF8EC", "#0E5A56", "#FF6F61", "#A8DCD0"), ("#FFF6E0", "#3A1F78", "#FF9A1F", "#CDBDF2"), ("#FFFFFF", "#1C1A2E", "#FFC815", "#C9CCD8"), ("#FFF4F2", "#7A1240", "#FF5C8A", "#F9C2CE"), ("#F6FAF0", "#12407A", "#6CC24A", "#B4D8F0")]
@@ -227,6 +308,14 @@ def duo_city(rng, W, H, pal=None):
     paper, a, b, t = rng.choice(INKS)
     set_ = [(paper, paper, a, t, t, [b, a, paper, b, t, a, paper], [b, a, b, a, t], paper, "Two Inks")]
     doc, info = _city(rng, W, H, pals=set_, skins=[paper], hairs=[a, a, b, a, b, a, a, b, b], zoom=1.22)
+    _two(doc, paper, a, b, t)
+    title = "Two Color Isometric City Full Of People, Shops And Traffic, Bold Screen Print Style Illustration"
+    return doc, _out("duo_city", "Busy City In Two Inks", title, ["Two Color Isometric City", "Busy Street With People", "Screen Print Illustration"], "Streets full of people and little stories, printed in two inks with one light tint.",
+                     ["isometric", "city", "two color", "duotone", "screen print", "people", "crowd", "street", "shops", "graphic", "limited palette", "busy"], [a, b, t], paper)
+
+
+def _two(doc, paper, a, b, t):
+    """Every colour becomes the nearest of the paper, two inks and one tint."""
     inks = [paper, a, b, t]
     rgb = [_rgb(c) for c in inks]
     seen = {}
@@ -242,9 +331,7 @@ def duo_city(rng, W, H, pal=None):
                 f.fill = near(f.fill)
             if f.stroke:
                 f.stroke = near(f.stroke)
-    title = "Two Color Isometric City Full Of People, Shops And Traffic, Bold Screen Print Style Illustration"
-    return doc, _out("duo_city", "Busy City In Two Inks", title, ["Two Color Isometric City", "Busy Street With People", "Screen Print Illustration"], "Streets full of people and little stories, printed in two inks with one light tint.",
-                     ["isometric", "city", "two color", "duotone", "screen print", "people", "crowd", "street", "shops", "graphic", "limited palette", "busy"], [a, b, t], paper)
+    doc.background = near(doc.background)
 
 
 # ---------------------------------------------------------------- rooms like steps
@@ -252,7 +339,7 @@ def duo_city(rng, W, H, pal=None):
 HIVE = [("#2A2F55", "#F7F1E6", "#1E2036", "#5FB072", "#5FC4E4", ["#F28B6B", "#F7C85A", "#7FC4C0", "#E86A7A", "#8F8AD8", "#F4B6C4", "#6FA8DC"], ["#E8404A", "#2F6FC8", "#FFC62E", "#2FA07A", "#8A4AC8"], "#CFEFFA", "Bright"), ("#1C1838", "#F0EAF8", "#120E28", "#3F9A78", "#4FA0E0", ["#C8507A", "#4A58B8", "#E88A4A", "#2F8A90", "#7A4AA8", "#D8A83F", "#3F6A9A"], ["#FF5F7A", "#4FC8F0", "#FFD84A", "#5FE0A0", "#C07AFF"], "#FFE9A8", "Evening"), ("#7A4A3A", "#FFF6E8", "#3A1E1A", "#8FA84A", "#7AC0C0", ["#E8A05A", "#D8684A", "#F2D49A", "#8FB0A0", "#C88A7A", "#F6C0A0", "#7A9AA8"], ["#C8323A", "#1F7F8F", "#F2AE2E", "#5F8F3F", "#8A4A7A"], "#E6F4F0", "Warm")]
 
 
-def room_hive(rng, W, H, pal=None):
+def _hive(rng, W, H, **print_):
     def scene(ns):
         k, I, F, B, add, folk, acc, ink, v, ch = ns.k, ns.I, ns.F, ns.B, ns.add, ns.folk, ns.acc, ns.ink, ns.v, ns.ch
         sh, lt, wood, stack, flat, walls, lawn, water, glass, pt = ns.sh, ns.lt, ns.wood, ns.stack, ns.flat, ns.walls, ns.lawn, ns.water, ns.glass, ns.pt
@@ -918,8 +1005,22 @@ def room_hive(rng, W, H, pal=None):
         title = "Isometric Rooms Stacked Like Steps With %s, %s And %s, Cutaway House Full Of People, Detailed Illustration" % tuple(T3)
         return ns.doc, _out("room_hive", "Hive Of Rooms: %s, %s, %s" % tuple(T3), title, ["Isometric Rooms", "Cutaway House With People", "Daily Life Illustration"], "Little open rooms climb over each other: %s." % ", ".join(nice[q].lower() for q in told[:6]),
                             ["isometric", "rooms", "house", "interior", "cutaway", "people", "home", "daily life", "apartment", "detailed", "search and find", *[q.lower() for q in T3[:2]]], [walls[0], *acc[:3]], ns.road)
-    return _city(rng, W, H, pals=HIVE, zoom=1.12, scene=scene)
+    return _city(rng, W, H, **{"pals": HIVE, "zoom": 1.12, "scene": scene, **print_})
 
 
-STYLES = {"giant_town": "Giant toy animal in the busy city (isometric)", "duo_city": "Busy city in two inks (isometric)", "room_hive": "Hive of little open rooms (isometric)"}
-GENERATORS = {"giant_town": giant_town, "duo_city": duo_city, "room_hive": room_hive}
+def room_hive(rng, W, H, pal=None):
+    return _hive(rng, W, H)
+
+
+def duo_hive(rng, W, H, pal=None):
+    paper, a, b, t = rng.choice(INKS)
+    set_ = [(paper, paper, a, t, t, [b, t, paper, a, b, t, paper], [b, a, b, a, t], paper, "Two Inks")]
+    doc, info = _hive(rng, W, H, pals=set_, skins=[paper], hairs=[a, a, b, a, b, a, a, b, b], zoom=1.25)
+    _two(doc, paper, a, b, t)
+    title = "Two Color Isometric Rooms Stacked Like Steps, Cutaway House Full Of People, Bold Screen Print Style Illustration"
+    return doc, _out("duo_hive", "Hive Of Rooms In Two Inks", title, ["Two Color Isometric Rooms", "Cutaway House With People", "Screen Print Illustration"], "Little open rooms climb over each other, printed in two inks with one light tint.",
+                     ["isometric", "rooms", "house", "interior", "two color", "duotone", "screen print", "people", "daily life", "cutaway", "graphic", "limited palette"], [a, b, t], paper)
+
+
+STYLES = {"giant_clown": "Giant clown in the busy city (isometric)", "duo_hive": "Hive of little rooms in two inks (isometric)", "giant_town": "Giant toy animal in the busy city (isometric)", "duo_city": "Busy city in two inks (isometric)", "room_hive": "Hive of little open rooms (isometric)"}
+GENERATORS = {"giant_clown": giant_clown, "duo_hive": duo_hive, "giant_town": giant_town, "duo_city": duo_city, "room_hive": room_hive}

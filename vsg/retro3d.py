@@ -919,3 +919,6 @@ GENERATORS.update(_geoart44.GENERATORS)
 from . import geoart45 as _geoart45  # noqa: E402
 STYLES.update(_geoart45.STYLES)
 GENERATORS.update(_geoart45.GENERATORS)
+from . import geoart46 as _geoart46  # noqa: E402
+STYLES.update(_geoart46.STYLES)
+GENERATORS.update(_geoart46.GENERATORS)
