@@ -274,7 +274,7 @@ def cult(kind, rng, skin=None):
             x = 0.77 * s * (1 - 0.42 * max(0.0, -u) ** 1.5)
             z = 0.84 * u if u > 0 else 1.1 * u
             top = max(0.0, u) ** 6                                            # it stands up in a soft point
-            return x * g, -0.66 + 0.1 * abs(s) - 0.05 * top + 1.72 * a ** 0.9 * k, z * g + 0.2 * top * math.sin(math.pi * min(1, a * 1.15)) + 0.02
+            return x * g, -0.66 + 0.1 * abs(s) - 0.05 * top + 1.72 * a ** 0.9 * k, z * g + 0.07 * top * math.sin(math.pi * min(1, a * 1.15)) + 0.02
         m.add(_net(hood, 60, 130, False, False), cl)
         m.add(_net(lambda a, b: hood(0.02 + a * 0.9, b, 0.965), 40, 90, False, False), "void")
         m.add(limb([hood(0.0, b) for b in [q / 48 for q in range(49)]], [0.06] * 49, 12), rim)

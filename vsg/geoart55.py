@@ -238,6 +238,14 @@ def _hand_text(p, t, x, y, h, c, a=0.0, mid=False):
     return w
 
 
+def _plain(kind, rng, skin=None):
+    """A figure for a print in one or two inks: a robe is always dark there."""
+    nets, view = figures3.cult(kind, rng, skin)
+    if kind == "hood":
+        nets.mats = ["void" if q in ("purple", "red", "blue") else q for q in nets.mats]
+    return nets, view
+
+
 def _figure_box(kind, x0, y0, x1, y1, k=1.0):
     """Where a figure stands in a picture: aliens on its lower edge, the rest in the middle."""
     w, h = x1 - x0, y1 - y0
@@ -276,9 +284,9 @@ def _picture(p, rng, x0, y0, x1, y1, cell, dark, lit, kind=None, back=None, fram
             y = hz + (y1 - hz) * (i / 7) ** 1.9
             put(_polys([[(x0, y), (x1, y), (x1, y + R * 0.006), (x0, y + R * 0.006)]]), lit)
     if kind in GREEN:
-        nets, view = figures3.cult(kind, rng, skin)
+        nets, view = _plain(kind, rng, skin)
     else:
-        nets, view = figures3.cult(kind, rng)
+        nets, view = _plain(kind, rng)
     S = wire.scan(nets, view, _figure_box(kind, x0, y0, x1, y1), cell)
     put(rects(list(_halo(S, 2)), cell), dark)
     T = wire.lit(S)
@@ -931,7 +939,7 @@ def last_warning(rng, W, H, pal=None):
             i += 1
         s = r0 * 2.0
         a, b = min(W - s * 0.52, max(s * 0.52, cx)), cy
-        nets, view = figures3.cult(kind, rng, "lime")
+        nets, view = _plain(kind, rng, "lime")
         S = wire.scan(nets, view, (a - s / 2, b - s / 2, a + s / 2, b + s / 2) if kind not in ("grey", "hood", "trio", "foil") else _figure_box(kind, a - s * 0.62, H - s * 1.25, a + s * 0.62, H), cell)
         p.put(rects(list(_halo(S, 6)), cell), paper)                          # the words keep away from it
         p.put(rects(list(_halo(S, 2)), cell), dark)
@@ -996,7 +1004,7 @@ def signal_code(rng, W, H, pal=None):
             _circles(p, rng, x, y, q * 0.9, hot if i % 4 == 1 else ink, q * 0.06)
         s = m * 0.24                                                          # and what made them
         x, y = W * ch([0.2, 0.8]), H * ch([0.24, 0.76])
-        nets, view = figures3.cult("ufo", rng)
+        nets, view = _plain("ufo", rng)
         S = wire.scan(nets, wire.turn(0.2, 0.3, 0.15), (x - s, y - s, x + s, y + s), cell)
         p.put(_polys([_ell(x + s * 0.12, y + s * 0.62, s * 0.8, s * 0.26, n=80)]), mix(paper, ink, 0.75))
         p.put(rects(list(_halo(S, 2)), cell), dark)
@@ -1026,7 +1034,7 @@ def signal_code(rng, W, H, pal=None):
         kind = ch(["grey", "grey", "pyramid"])
         q = r * 0.98
         Q = _polys([_ell(cx, cy, q, q, n=100)])
-        nets, view = figures3.cult(kind, rng, "lime")
+        nets, view = _plain(kind, rng, "lime")
         S = wire.scan(nets, view, _figure_box(kind, cx - q, cy - q * 0.9, cx + q, cy + q), cell * 0.8)
         put = lambda P, c: p.put(_clip(P, Q, AND), c)
         put(Q, dark)

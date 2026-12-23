@@ -1,5 +1,5 @@
 {
-"build": "b13d9d735a",
+"build": "9fa6285a80",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -48,7 +48,7 @@
 "vsg/fields.py": "77cb9c5988",
 "vsg/figures.py": "a42a75bb1a",
 "vsg/figures2.py": "9b2045fe4f",
-"vsg/figures3.py": "6c050d2746",
+"vsg/figures3.py": "6e1c76acf7",
 "vsg/finance.py": "3f7fe38d84",
 "vsg/finance10.py": "4f3a57f2b3",
 "vsg/finance2.py": "57bec78de7",
@@ -142,7 +142,7 @@
 "vsg/geoart52.py": "ec871735f8",
 "vsg/geoart53.py": "8bab6168b9",
 "vsg/geoart54.py": "9f80a7a661",
-"vsg/geoart55.py": "e28586b2f8",
+"vsg/geoart55.py": "5e53301d15",
 "vsg/geoart6.py": "88f3a4cd87",
 "vsg/geoart7.py": "a049fc59ad",
 "vsg/geoart8.py": "428b7be4a7",
@@ -295,7 +295,7 @@
 "vsg/uploader.py": "d83f441a1b",
 "vsg/valentine2.py": "69f738f687",
 "vsg/valentines.py": "4008169131",
-"vsg/version.py": "2c14da1dfe",
+"vsg/version.py": "04e014c5e0",
 "vsg/wallpaper.py": "2cd24cba73",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "e7576685b8",
