@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.215.0
+- **Busy Christmas city in the snow (isometric):** snowy roofs, shop lights and wreaths, a big tree with carol singers, an ice rink, a snowball fight, Santa's grotto, a snowman contest and a reindeer sleigh, by day or by night.
+- **Busy Halloween city (isometric):** costumes, pumpkins, ghosts and bats, a haunted house, a graveyard dance, a witches' cauldron, a giant pumpkin and a giant spider.
+- Busy city: nine more stories (a burst hydrant, an octopus in the drain, giant chess, a hot air balloon, tug of war, a magic show, a dog show, pavement art, dinosaur bones), 25 in all.
+
 ## 1.214.0
 - **Busy city, a story on every block (isometric):** sixteen little stories to find (a concert, a wedding, a film set, a bank robbery, a cat in a tree, a flying saucer, a parade, a skate park, an open air cinema and more) among shops, roof terraces, traffic and hundreds of different people.
 - **Tunnel of light with a lone figure** and **Town road map from above**.
