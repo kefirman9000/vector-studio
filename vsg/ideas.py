@@ -6,6 +6,8 @@ from . import seasons
 
 # name, why it sells, settings
 EVERGREEN = [
+    ("Sixties and seventies prints", "Paisley, mid-century stems, overprint shapes and cut paper flowers. Retro pattern swatches sell all year for fabric, wallpaper and packaging.",
+     {"category": "Seamless patterns", "styles": ["paisley_party", "stem_leaves", "seventies_overprint", "swirl_blooms", "wiggle_scraps"]}),
     ("Inside the giant robot", "Big isometric scenes with tiny crews opening up robots, aliens, burgers, rockets and record players. Eye-catching covers for tech, science and design articles.",
      {"category": "Retro 3D & dither", "styles": ["robot_giant", "robot_teardown", "alien_lab", "giant_snack", "rocket_stages", "giant_turntable", "tiny_city", "toy_factory", "exploded_gadget"]}),
     ("Valentine's Day art", "Hearts, tins, chocolate boxes and love posters in pinks and reds. Upload from December for February sales.",

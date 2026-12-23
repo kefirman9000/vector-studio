@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.206.0
+
+- **Seven new Retro 3D & dither styles:** palm boulevard with diner, motel and cars; flower and fruit still life with soft shading; profile with rainbow curls; face made of flowing stripes; psychedelic words poured into a shape; Bauhaus toys; giant ribbon numbers with climbers.
+- **Five new seamless patterns:** mid-century stems, cut paper flowers, paisley drops, seventies overprint shapes and paper scraps.
+
 ## 1.205.0
 
 - **193 new styles and three new categories:** Valentine's Day, Holiday scenes and Metal band logos.

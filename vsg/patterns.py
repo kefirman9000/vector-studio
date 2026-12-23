@@ -1357,6 +1357,17 @@ for _k, _label in (("cherry_bows", "Cherries and ribbon bows"), ("love_mail", "L
     STYLES[_k], GENERATORS[_k] = _label, _valentine(_k)
 
 
+def _late6(k):                                                                # loaded when first drawn: it leans on modules that need this one
+    def gen(rng, W, H, pal=None):
+        from . import retro3d, patterns6  # noqa: F401
+        return patterns6.GENERATORS[k](rng, W, H, pal)
+    return gen
+
+
+for _k, _label in (("stem_leaves", "Mid-century stems with leaves and pods"), ("swirl_blooms", "Cut paper flowers with spirals"), ("paisley_party", "Psychedelic paisley drops"), ("seventies_overprint", "Seventies shapes in see-through inks"), ("wiggle_scraps", "Outlined paper scraps")):
+    STYLES[_k], GENERATORS[_k] = _label, _late6(_k)
+
+
 from . import xmas as _xmas  # noqa: E402
 STYLES["xmas_pattern"] = "Christmas seamless pattern"
 GENERATORS["xmas_pattern"] = _xmas.pattern
