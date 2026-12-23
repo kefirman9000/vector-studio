@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.207.0
+
+- **Clowns in the style of the shaded still life:** portraits with grape, flower and curl hair, fruit bowl hats and orange slice cheeks, plus a melting version.
+- **Paisley:** redrawn with smooth tails; the inner layers follow the outer shape and never stick out at the tip.
+
 ## 1.206.1
 
 - **Still life:** every stem now goes in through the opening of its vase, flowers no longer cover each other, and the fruit stands on the table.

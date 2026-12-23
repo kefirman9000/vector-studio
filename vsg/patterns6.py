@@ -258,19 +258,71 @@ def swirl_blooms(rng, W, H, pal=None):
 DROP = [("#FF6C94", ["#9A34B8", "#FF9526", "#A8AE2C", "#FFE0D2", "#FF6A21"]), ("#12676E", ["#F2A32E", "#E9482F", "#F7E7C6", "#5FB6A4", "#F28A9C"]), ("#F6B51E", ["#D9315A", "#FFF1D2", "#F06A1E", "#1E7F86", "#7C2A78"]), ("#3B1A66", ["#FF5C8F", "#FFB02E", "#2FB8B0", "#F9E6D8", "#B05CE0"]), ("#F7E6CF", ["#D8452E", "#F29A2E", "#2E6F62", "#8C2F4E", "#F5C35A"])]
 
 
-def _drop(n=60):
-    """A drop with a bent tip, about 1 long, its round part round the origin."""
-    U, D = [], []
+def _drop_shapes(look):
+    """One paisley about 1 in radius, tail up and to the left, as a list of layers (each a list of rings in units) from the outside in.
+    Every layer is the one before it, moved inwards by an even step, so nothing can stick out at the tail."""
+    U = 60000.0
+    P = lambda pts: [(int(x * U), int(y * U)) for x, y in pts]
+    back = lambda R: [[(x / U, y / U) for x, y in r] for r in R]
+    off = lambda R, d, j=pc.JT_ROUND: _offs(R, d * U, j)
+    # the drop: discs along a line that curls over, ever smaller towards the tip
+    line, x, y, n = [], 0.0, 0.0, 240
     for i in range(n + 1):
         t = i / n
-        a = -math.pi / 2 + math.pi * min(1, t * 1.35)
-        if t < 1 / 1.35:                                                      # round bottom, up to the waist
-            r = 0.36
-            U.append((r * math.sin(a), 0.0 + r * math.cos(a)))
-    C = smooth([(0.36, 0.0), (0.33, -0.24), (0.2, -0.5), (0.0, -0.68), (-0.27, -0.72)], False, 14)
-    E = smooth([(-0.27, -0.72), (-0.16, -0.58), (-0.2, -0.36), (-0.33, -0.18), (-0.36, 0.0)], False, 14)
-    del D
-    return U[:-1] + C + E[1:-1]
+        line.append((x, y, t))
+        a = -math.pi / 2 + 0.34 - 2.1 * t ** 1.55
+        x, y = x + 1.62 / n * math.cos(a), y + 1.62 / n * math.sin(a)
+    wide = lambda t: 0.74 * (1 - t ** 1.45) ** 1.3 + 0.004
+    disc = lambda u, v, r, m=110: P([(u + r * math.cos(TAU * i / m), v + r * math.sin(TAU * i / m)) for i in range(m)])
+    L, R = [], []
+    for i, (u, v, t) in enumerate(line):                                      # its two sides
+        q, p = line[min(n, i + 1)], line[max(0, i - 1)]
+        d = math.hypot(q[0] - p[0], q[1] - p[1])
+        tx, ty = (q[0] - p[0]) / d, (q[1] - p[1]) / d
+        w = wide(t)
+        g = max(-0.995, min(0.995, (wide(q[2]) - wide(p[2])) / d))            # where the discs of falling size touch their common edge
+        h = math.sqrt(1 - g * g)
+        for z, S_ in ((-1, L), (1, R)):
+            S_.append((u + w * (-g * tx + z * h * ty), v + w * (-g * ty - z * h * tx)))
+    drop = pc.SimplifyPolygons([P(L + R[::-1])], pc.PFT_NONZERO)
+    c = pc.Pyclipper()
+    c.AddPaths(drop + [disc(0, 0, wide(0))], pc.PT_SUBJECT, True)
+    drop = c.Execute(pc.CT_UNION, pc.PFT_NONZERO, pc.PFT_NONZERO)
+    drop = off(off(drop, 0.05), -0.05)                                        # soft where body and tail meet
+    main = lambda S: [max(S, key=lambda r: abs(pc.Area(r)))] if S else []
+    inner = lambda d: main(off(drop, -d))
+    if look in ("beads", "fan"):
+        ring = off(drop, 0.02 if look == "beads" else -0.02)[0]
+        size = [0.0]
+        for p, q in zip(ring, ring[1:] + ring[:1]):
+            size.append(size[-1] + math.dist(p, q) / U)
+        step = 0.27 if look == "beads" else 0.5
+        tip = max(range(len(ring)), key=lambda i: math.dist(ring[i], (0, 0)))
+        whole = size[-1]
+        m = int((whole - 1.5) / step)
+        S, B = [], []
+        for j in range(m + 1):                                                # scallops run round the body and leave the tail free
+            z = (size[tip] + 0.75 + (whole - 1.5) * j / m) % whole
+            i = min(len(ring) - 1, max(0, next(q for q, g in enumerate(size) if g >= z) - 1))
+            f = min(1.0, 0.55 + 0.9 * min(j, m - j) / m * 2)                  # smaller next to the tail
+            u, v = ring[i][0] / U, ring[i][1] / U
+            S.append(disc(u, v, (0.155 if look == "beads" else 0.27) * f, 60))
+            B.append(disc(u * 1.02, v * 1.02, 0.062 * f, 40))
+        c = pc.Pyclipper()
+        c.AddPaths(S + drop, pc.PT_SUBJECT, True)
+        outer = main(c.Execute(pc.CT_UNION, pc.PFT_NONZERO, pc.PFT_NONZERO))
+        if look == "beads":
+            return [back(outer), back(inner(0.075)), back(inner(0.23)), back(inner(0.42)), back(B)]
+        return [back(outer), back(main(off(outer, -0.1))), back(inner(0.24)), back(inner(0.43))]
+    if look == "nest":
+        return [back(drop), back(inner(0.1)), back(inner(0.26)), back(inner(0.43))]
+    return [back(drop), back(inner(0.3))]
+
+
+def _offs(R, d, j):
+    o = pc.PyclipperOffset(4.0, 25)
+    o.AddPaths(R, j, pc.ET_CLOSEDPOLYGON)
+    return o.Execute(d)
 
 
 def paisley_party(rng, W, H, pal=None):
@@ -278,7 +330,7 @@ def paisley_party(rng, W, H, pal=None):
     line = mix(bg, "#1A0A20", 0.45)
     t = _Tile(rng, W, H, bg, line, (1,))
     k = t.k
-    base = _drop()
+    shape = {q: _drop_shapes(q) for q in ("beads", "nest", "fan", "small")}
     thin = rng.random() < 0.6
 
     def put(P, c):
@@ -289,51 +341,19 @@ def paisley_party(rng, W, H, pal=None):
 
     def paisley(x, y, r, a, s, look):
         c = rng.sample(cs, 4)
-        M = lambda z, dx=0.0, dy=0.0: k.poly([(x + u, y + v) for u, v in _rot([(s * (p * z + dx) * r, (q * z + dy) * r) for p, q in base], a)])
-        if look == "beads":                                                   # scallops and beads round the edge
-            S, B = [], []
-            n = 13
-            for q in range(n):
-                b = -0.35 + (math.pi + 0.7) * q / (n - 1)
-                p = _rot([(s * 0.86 * r * math.cos(b), 0.86 * r * math.sin(b))], a)[0]
-                S += k.ell(x + p[0], y + p[1], 0.17 * r)
-                B += k.ell(x + p[0], y + p[1], 0.066 * r)
-            put(_merge(S + k.ell(x, y, 0.86 * r) + M(2.2)), c[0])
-            k.put(B, c[1])
-            put(M(1.95), c[1])
-            put(M(1.42, 0.0, 0.06), c[2])
-            put(M(0.85, 0.02, 0.12), c[3])
-        elif look == "nest":
-            for q, z in enumerate((2.45, 1.95, 1.4, 0.8)):
-                put(M(z, 0.0, 0.06 * q), c[q])
-        else:                                                                 # a fan of petals round a drop
-            S = []
-            for q in range(5):
-                b = math.pi * (0.02 + 0.24 * q)
-                p = _rot([(s * 0.62 * r * math.cos(b), 0.62 * r * math.sin(b))], a)[0]
-                S += k.ell(x + p[0], y + p[1], 0.33 * r)
-            put(_merge(S + M(2.2)), c[0])
-            put(_off(_merge(S + M(2.0)), -0.13 * r * k.U, pc.JT_ROUND), c[1])
-            put(M(1.4, 0, 0.05), c[2])
-            put(M(0.75, 0.02, 0.14), c[3])
-        t.motif()
-    def edge(look, s):
-        """The outer line of a motif of size 1, not turned."""
-        M = lambda z: [(s * p * z, q * z) for p, q in base]
-        o = Kit(t.tmp, "M", line)
-        o.frame(0, 0, 100, None)
+        L = [k.poly(*[[(x + u, y + v) for u, v in _rot([(s * p * r, q * r) for p, q in ring], a)] for ring in layer]) for layer in shape[look]]
+        for q, P in enumerate(L[:4]):
+            put(P, c[q])
         if look == "beads":
-            P = [o.ell(s * 0.86 * math.cos(b), 0.86 * math.sin(b), 0.17) for b in (-0.35 + (math.pi + 0.7) * q / 12 for q in range(13))] + [o.ell(0, 0, 0.86), o.poly(M(2.2))]
-        elif look == "fan":
-            P = [o.ell(s * 0.62 * math.cos(b), 0.62 * math.sin(b), 0.33) for b in (math.pi * (0.02 + 0.24 * q) for q in range(5))] + [o.poly(M(2.2))]
-        else:
-            P = [o.poly(M(2.45 if look == "nest" else 2.2))]
-        R = max(_merge([r for q in P for r in q]), key=lambda z: abs(pc.Area(z)))
-        R = [(u / SC / 100, v / SC / 100) for u, v in R]
-        return R[::max(1, len(R) // 90)]
-    E = {(l, s): edge(l, s) for l in ("beads", "nest", "fan", "small") for s in (1, -1)}
-    F = _Pack(rng, 0.0085)
-    r, r0 = 0.165, 0.165
+            k.put(L[4], c[1])
+        t.motif()
+    E = {}
+    for look, layers in shape.items():
+        R = max(layers[0], key=len)
+        for s in (1, -1):
+            E[look, s] = [(s * u, v) for u, v in R[::max(1, len(R) // 100)]]
+    F = _Pack(rng, 0.0095)
+    r, r0 = 0.158, 0.158
     miss = 0
     while r > 0.02:                                                           # large ones first, then ever smaller ones into the gaps
         look = rng.choice(["beads", "beads", "nest", "fan"]) if r > 0.075 else rng.choice(["nest", "fan"]) if r > 0.048 else "small"
@@ -345,13 +365,7 @@ def paisley_party(rng, W, H, pal=None):
                 r, miss = r * 0.9, 0
             continue
         x, y, a = at
-        if look != "small":
-            paisley(x, y, r, a, s, look)
-        else:
-            c = rng.sample(cs, 2)
-            for z, cc in ((2.2, c[0]), (1.15, c[1])):
-                put(k.poly([(x + u, y + v) for u, v in _rot([(s * p * z * r, (q * z + (0.12 if z < 2 else 0)) * r) for p, q in base], a)]), cc)
-            t.motif()
+        paisley(x, y, r, a, s, look)
         if r == r0 and rng.random() < 0.45:                                   # only a few of the largest
             r *= 0.9
     for r in (0.013, 0.0095, 0.0065):                                         # dots where nothing else fits

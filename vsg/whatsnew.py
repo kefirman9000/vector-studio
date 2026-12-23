@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.207.0": [("Retro 3D & dither", k) for k in ("shaded_clown", "shaded_melt")],
     "1.206.0": [("Retro 3D & dither", k) for k in ("shaded_still", "rainbow_hair", "stripe_faces", "poured_words", "toy_blocks", "sunset_strip", "ribbon_numbers")] +
                [("Seamless patterns", k) for k in ("stem_leaves", "swirl_blooms", "paisley_party", "seventies_overprint", "wiggle_scraps")],
     "1.205.0": [("Seamless patterns", k) for k in ("cherry_bows", "love_mail", "berry_hearts", "rose_birds", "folk_print")] +
