@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.208.1
+
+- Wind-up toys: new legs that come from the hips, with marching, high step and standing poses.
+
 ## 1.208.0
 
 - **Five new Retro 3D & dither styles:** wind-up tin toys on old toy box art, retro devices full of flowers, a city block above the metro, a painters' studio, and a room cut open on a landscape.

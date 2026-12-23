@@ -95,12 +95,31 @@ def windup_toys(rng, W, H, pal=None):
         shoe = c2 if c2 not in (a, limb) else c3
         glove = white
         # shadow on the ground
-        k.put(k.ell(ox, oy + 0.93 * s, 0.6 * s, 0.05 * s), mix(b, dk, 0.45))
+        k.put(k.ell(ox, oy + 1.045 * s, 0.62 * s, 0.05 * s), mix(b, dk, 0.45))
         # far arm and far leg
         hose([(-0.16, -0.1), (-0.42, -0.02), (-0.5, -0.24)], 0.12, 0.09, limb)
         body(E(-0.52, -0.3, 0.085), glove, 0.05, 0.6)
-        hose([(0.14, 0.56), (0.32, 0.66), (0.5, 0.56)], 0.17, 0.1, limb)
-        body(P([(0.5 + p, 0.54 + q) for p, q in _rot(smooth([(-0.07, -0.06), (0.05, -0.1), (0.2, -0.04), (0.2, 0.07), (-0.05, 0.08)], True, 10), -1.0)]), shoe, 0.05, 0.7)
+
+        def foot(u, v, turn=0.0):
+            """A round shoe under the ankle (u, v), toe forward; turn > 0 lifts the toe."""
+            Z = smooth([(0.085, -0.045), (0.02, -0.085), (-0.07, -0.07), (-0.2, -0.035), (-0.265, 0.03), (-0.235, 0.085), (0.075, 0.085), (0.105, 0.03)], True, 10)
+            body(P([(u + p, v + q) for p, q in _rot(Z, turn)]), shoe, 0.06, 0.75)
+            k.put(pen(k, G([(u + p, v + q) for p, q in _rot([(-0.235, 0.062), (0.085, 0.062)], turn)]), 0.014 * s), mix(shoe, dk, 0.55))
+
+        def leg(hip, knee, ankle, turn=0.0):
+            hose([hip, knee, ankle], 0.165, 0.115, limb)
+            foot(ankle[0], ankle[1] + 0.02, turn)
+        # both legs come out from under the body: the far one first
+        step = rng.choice(["march", "march", "high", "stand"])
+        if step == "march":                                                   # one foot flat in front, the other pushes off behind
+            leg((0.12, 0.5), (0.25, 0.7), (0.42, 0.81), -0.6)
+            leg((-0.1, 0.52), (-0.27, 0.74), (-0.26, 0.93))
+        elif step == "high":                                                  # a knee up high
+            leg((0.12, 0.5), (0.15, 0.74), (0.14, 0.93))
+            leg((-0.12, 0.5), (-0.42, 0.6), (-0.42, 0.8), 0.18)
+        else:
+            leg((0.16, 0.5), (0.2, 0.74), (0.2, 0.93))
+            leg((-0.14, 0.52), (-0.16, 0.74), (-0.16, 0.93))
         # the key
         kc = "#F6C445" if a != "#F6C445" else "#DDE3EA"
         flat(P([(0.2, -0.2), (0.4, -0.31), (0.425, -0.26), (0.23, -0.14)]), mix(kc, dk, 0.25))
@@ -134,9 +153,6 @@ def windup_toys(rng, W, H, pal=None):
                 T = _clip(E(0, 0.33, 0.37, 0.36), P([(-1, 0.42), (1, 0.36), (1, 2), (-1, 2)]), AND)
                 _rim(k, T, c2, dk, 0.12 * s, 0.8, None, ang)
                 k.put(pen(k, G([(-0.37 + 0.02, 0.425), (0.0, 0.405), (0.355, 0.385)]), 0.03 * s), white)
-        # near leg
-        hose([(-0.12, 0.56), (-0.18, 0.76), (-0.36, 0.82)], 0.18, 0.11, limb)
-        body(P([(-0.4 + p, 0.83 + q) for p, q in smooth([(0.08, -0.08), (-0.06, -0.11), (-0.24, -0.02), (-0.24, 0.085), (0.09, 0.085)], True, 10)]), shoe, 0.06, 0.75)
         # neck ribbon and head
         hx, hy, r = -0.1, -0.52, 0.255
         ear = kind
@@ -202,7 +218,7 @@ def windup_toys(rng, W, H, pal=None):
             k.put(_clip(pen(k, G([(hx - 0.185 + 0.21 * j / 14, hy + 0.115 + 0.055 * math.sin(math.pi * j / 14) + 0.02) for j in range(15)]), 0.014 * s), hd, AND), dk)
         for u in (-0.19, 0.12):
             ck = _clip(E(hx + u, hy + 0.09, 0.045, 0.032), hd, AND)
-            if ck and kind not in ("robot", "penguin"):
+            if ck and kind not in ("robot", "penguin") and not (kind == "duck" and u < 0):
                 k.put(ck, mix(skin, "#F0405A", 0.4))
         # hat
         hat = {"king": "crown", "robot": None}.get(kind, rng.choice(["party", "fez", "top", "sailor", None, "crown"]))
@@ -255,10 +271,10 @@ def windup_toys(rng, W, H, pal=None):
                 body(E(-0.58, -0.7, 0.12), c3, 0.04, 0.5)
                 k.put(pen(k, G([(-0.58 + 0.105 * (1 - i / 60) * math.cos(i * 0.22), -0.7 + 0.105 * (1 - i / 60) * math.sin(i * 0.22)) for i in range(58)]), 0.02 * s), white)
     for i, kind in enumerate(use):
-        s = min(0.5, room * 0.52 / count, (Y - sh) * 0.47)
+        s = min(0.5, room * 0.52 / count, (Y - sh) * 0.445)
         ox = A0 + room * (i + 0.5) / count
         g = f if count == 1 or i % 2 == 0 else -f
-        figure(ox, (Y - sh) * 0.545 if Y < 1.2 else (Y - sh) * 0.52, s, kind, g)
+        figure(ox, (Y - sh) * 0.515 if Y < 1.2 else (Y - sh) * 0.5, s, kind, g)
     # speed lines and a price star
     for q in range(3):
         u = (A0 + 0.04) if f > 0 else (A1 - 0.04)
