@@ -1,5 +1,5 @@
 {
-"build": "8a30f476f0",
+"build": "aa2bfcff15",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -244,7 +244,7 @@
 "vsg/ratings.py": "2f537d54ae",
 "vsg/realmap.py": "e183fbb522",
 "vsg/recolor.py": "7b9e497d56",
-"vsg/redo1.py": "6c333b177c",
+"vsg/redo1.py": "077e334a8d",
 "vsg/refs7.py": "2bbdd4d3f4",
 "vsg/refs8.py": "290cf602e6",
 "vsg/refstyles.py": "9f5d99dcd3",
@@ -293,7 +293,7 @@
 "vsg/uploader.py": "d83f441a1b",
 "vsg/valentine2.py": "69f738f687",
 "vsg/valentines.py": "4008169131",
-"vsg/version.py": "6c13d0483f",
+"vsg/version.py": "e62b85cafa",
 "vsg/wallpaper.py": "2cd24cba73",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "3b1c890fd5",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.225.1
+
+- Falling dominoes are solid: the near sides and the undersides are drawn, not the far ones.
+
 ## 1.225.0
 
 - **Twelve older styles made again, each with several different looks:** fluid waves (silk, ribbons, lines, dither), layered waves with printed patterns, landscapes (pine forest, lake, peaks, desert, sea, farm), paper cut scenes (sea, forest, city, space, balloons), AI sparkle (3D, dots, beams, a prompt box), flag hearts (glossy, waving, stitched), origami (ten figures), dominoes that really fall, sports fields from ground level, snowflake frames and villages, kawaii crowds, and sports icons that fill the page.

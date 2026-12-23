@@ -1025,7 +1025,7 @@ def domino_run(rng, W, H):
         def T(u, s, z, x=x, y=y, ca=ca, sa=sa, ct=ct, st=st):                 # u along the way, s across, z up; it tips over its front foot
             u -= d
             U, Z = u * ct + z * st, -u * st + z * ct
-            return x + (U + d) * ca - s * sa, y + (U + d) * sa + s * ca, max(0.0, Z)
+            return x + (U + d) * ca - s * sa, y + (U + d) * sa + s * ca, Z
         sols.append((x, y, tilt, i, r, n, T))
     pts = [iso(T(u, s, z)) for *_a, T in sols for u in (0, d) for s in (-w / 2, w / 2) for z in (0, h)]
     x0, x1, y0, y1 = min(q[0] for q in pts), max(q[0] for q in pts), min(q[1] for q in pts), max(q[1] for q in pts)
@@ -1091,7 +1091,7 @@ def domino_run(rng, W, H):
     for x, y, tilt, i, r, n, T in sols:
         c = C[0] if len(C) == 1 else _ramp(C, (i / max(1, n - 1)) if path != "rows" else r / 4)
         a, b = w / 2, h
-        faces = [([(d, -a, 0), (d, a, 0), (d, a, b), (d, -a, b)], "f"), ([(0, a, 0), (0, -a, 0), (0, -a, b), (0, a, b)], "b"), ([(0, a, 0), (d, a, 0), (d, a, b), (0, a, b)], "s"), ([(d, -a, 0), (0, -a, 0), (0, -a, b), (d, -a, b)], "s"), ([(0, -a, b), (d, -a, b), (d, a, b), (0, a, b)], "t")]
+        faces = [([(d, -a, 0), (d, a, 0), (d, a, b), (d, -a, b)], "f"), ([(0, a, 0), (0, -a, 0), (0, -a, b), (0, a, b)], "b"), ([(d, a, 0), (0, a, 0), (0, a, b), (d, a, b)], "s"), ([(0, -a, 0), (d, -a, 0), (d, -a, b), (0, -a, b)], "s"), ([(0, -a, b), (d, -a, b), (d, a, b), (0, a, b)], "t"), ([(0, a, 0), (d, a, 0), (d, -a, 0), (0, -a, 0)], "u")]
         for F, kind in faces:
             Q3 = [T(*q) for q in F]
             e1 = [q - z for q, z in zip(Q3[1], Q3[0])]
