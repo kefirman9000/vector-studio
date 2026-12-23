@@ -12,7 +12,7 @@ from tkinter import ttk, messagebox
 
 from PIL import Image, ImageTk
 
-from vsg import fonts, batch, params, seasons, compliance, palettes, ratings
+from vsg import fonts, batch, params, seasons, compliance, palettes, ratings, shuffle
 from vsg import sites as SITES
 from vsg.export import render
 
@@ -647,6 +647,24 @@ class SimpleMode:
         return {k: v for k, v in full.items() if d.get(k) != v}
 
     # ------------------------------------------------------------- designs
+    def _shuffle_pick(self, cats, season=None, mix=None, styles=None):
+        """The next (category, style), remembered between sessions; styles you rated down come up less often."""
+        try:
+            rw = ratings.style_weights()
+        except Exception:
+            rw = {}
+        if getattr(self, "_shown", None) is None:
+            self._shown = shuffle.load(self.ui.get("shown_designs"))
+        pools = {c: styles or batch.eligible_styles(c, season) for c in cats}
+        got = shuffle.pick(pools, self._shown, rw, mix)
+        shuffle.remember(self._shown, *got)
+        self.ui["shown_designs"] = shuffle.dump(self._shown)
+        self._shown_n = getattr(self, "_shown_n", 0) + 1
+        if self._shown_n % 20 == 0:           # also kept if the app is closed the hard way
+            from vsg import jobs
+            jobs._save("ui.json", self.ui)
+        return got
+
     def _simple_settings(self, mix=None, cat=None):
         """Safe defaults plus whatever the options bar says. mix: the 'Mix it up' knobs to use.
         cat: draw from this category (Anything picks a random one unless given)."""
@@ -662,18 +680,8 @@ class SimpleMode:
         hol = self.s_holiday.get()
         season = "random" if hol == RANDOM_HOLIDAY else next((k for k, s in seasons.SEASONS.items() if s["label"] == hol), None)
         any_style = None
-        if cat == ANYTHING:              # every style in the app equally likely, none again until ~80 others have shown
-            w = self._cat_mix() if hasattr(self, "_cat_mix") else None
-            try:
-                rw = ratings.style_weights()
-            except Exception:
-                rw = {}
-            recent = getattr(self, "_any_recent", None)
-            if recent is None:
-                import collections
-                recent = self._any_recent = collections.deque(maxlen=80)
-            cat, any_style = batch.random_picks(1, w, season, random.randrange(10 ** 9), rw, recent)[0]
-            recent.append((cat, any_style))
+        if cat == ANYTHING:              # genres evenly mixed and spaced out, styles not shown lately first
+            cat, any_style = self._shuffle_pick(list(batch.CATEGORIES), season, self._cat_mix() if hasattr(self, "_cat_mix") else None)
         kind, mod = batch.CATEGORIES[cat]
         styles = [any_style] if any_style else [k for k in mod.STYLES if k != "festive" or season]
         pick = getattr(self, "_s_style_keys", {}).get(self.s_style.get())
@@ -771,12 +779,10 @@ class SimpleMode:
     def _pf_new_job(self):
         s = self._simple_settings(mix=self._simple_mix() if self.s_mixit.get() else None)
         styles = s["styles"]
-        try:                                 # styles you rated down come up less often, ones you liked a bit more
-            w = ratings.style_weights()
-            ws = [w.get((s["category"], st), 1.0) for st in styles]
-            style = random.choices(styles, ws)[0] if len(styles) > 1 else styles[0]
-        except Exception:
-            style = random.choice(styles)
+        if len(styles) > 1:                  # a category with "Any style": those not shown lately first
+            style = self._shuffle_pick([s["category"]], None, styles=styles)[1]
+        else:
+            style = styles[0]
         return s, style, random.randrange(10 ** 6, 10 ** 7)
 
     def _pf_fill(self):

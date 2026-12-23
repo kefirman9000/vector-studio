@@ -423,10 +423,13 @@ function weights() {
   return w;
 }
 
+let seen = store.get("vs_seen", []);
 const jobs = {};
 function made(data) {
   const url = URL.createObjectURL(new Blob([data.svg], { type: "image/svg+xml" }));
   delete data.svg;
+  if (data.picked) { seen.push(data.category + "|" + data.style); seen = seen.slice(-1500); store.set("vs_seen", seen); }     // the next visit goes on from here
+  delete data.picked;
   return Object.assign(data, { url });
 }
 function remake(d, W, H) {                               // draw a design again from its recipe, at another shape if asked
@@ -514,7 +517,7 @@ const newWord = () => { $("word").blur(); if (store.get("vs_word", "") === $("wo
 $("wordGo").onclick = newWord;
 $("word").onkeydown = (e) => { if (e.key === "Enter") newWord(); };
 function askNew(id) {                                     // a new design by the pickers and settings on screen
-    worker.postMessage({ type: "make", id, category: $("cat").value, style: $("style").value, seed: 1000000 + Math.floor(Math.random() * 9000000), weights: weights(),
+    worker.postMessage({ type: "make", id, category: $("cat").value, style: $("style").value, seed: 1000000 + Math.floor(Math.random() * 9000000), weights: weights(), seen,
                          params: setParams(), mood: set.mood, wall: wall(), w: wall() ? artboard(...sizeOf(set.size))[0] : 0, h: wall() ? artboard(...sizeOf(set.size))[1] : 0 });
 }
 function refill() {

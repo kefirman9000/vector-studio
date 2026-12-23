@@ -4,7 +4,6 @@ It draws from whatever the Create page is set to (Anything, a mix of categories,
 more as you scroll. Designs that are not kept exist only in memory: the oldest ones are dropped once you are far past
 them, and all of them are gone when the app closes. Kept designs are remembered until they are saved or removed.
 Clicking a design opens it in the one-at-a-time view, with every option, and going back puts the result on the wall."""
-import collections
 import io
 import json
 import os
@@ -36,7 +35,6 @@ class BrowseMode:
         self.b_bottoms, self.b_tw, self.b_hover = [], 0, None
         self.b_focus = None                     # the design opened from the wall, and the options to go back to
         self.b_view = "one" if self.ui.get("create_view") == "one" else "many"
-        self.b_recent = collections.deque(maxlen=12)
         self.b_fails = self.b_cleared = 0
         self.b_jobs = queue.Queue()
         threading.Thread(target=self._b_worker, daemon=True, name="browse-draw").start()
@@ -157,7 +155,6 @@ class BrowseMode:
         self.b_gen += 1
         self._b_sig = self._pf_sig()
         self.b_items, self.b_wait, self.b_fails, self.b_cleared = [], 0, 0, 0
-        self.b_recent.clear()
         self.b_hover = None
         self.b_cv.delete("all")
         self.b_cv.configure(scrollregion=(0, 0, 0, 0))
@@ -197,12 +194,8 @@ class BrowseMode:
         return int(self.b_tw * 1.15 * max(1.0, s["H"] / s["W"]))
 
     def _b_ask(self):
-        """Ask for one more new design; styles seen a moment ago are avoided when there are others."""
-        for _ in range(4):
-            s, style, seed = self._pf_new_job()
-            if (s["category"], style) not in self.b_recent:
-                break
-        self.b_recent.append((s["category"], style))
+        """Ask for one more new design (vsg/shuffle.py keeps them varied)."""
+        s, style, seed = self._pf_new_job()
         self.b_wait += 1
         self.b_jobs.put((self.b_gen, None, s, style, seed, self._b_side(s)))
 

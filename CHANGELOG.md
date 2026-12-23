@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.219.1
+
+- **The scroll is properly mixed now**, on the PC and on the phone. Genres are evenly mixed, a genre doesn't come back until at least eight others have shown, and the app remembers what you have seen between sessions, so it carries on with other styles instead of starting over.
+- "Any style" inside one category goes through its styles the same way.
+- Phone wallpapers: "Anything" now draws from 33 categories instead of 15 (holiday scenes, retro posters, AI, sports, characters and more).
+
 ## 1.219.0
 
 Six new looks from the references, all in "Retro 3D & dither":

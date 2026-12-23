@@ -1,21 +1,39 @@
 """The phone swipe page's side of the design code (runs in the browser through Pyodide): list the categories and
 styles, and draw one design as SVG with what's needed to rebuild it later on the PC."""
 import json
-import random
 
-from . import batch, palettes
+from . import batch, palettes, shuffle
 from .export import to_svg
 
 
-# "Anything" in wallpaper mode: the categories that fill a tall screen well, and how often each comes up
-WALL = {"Retro 3D & dither": 5, "Modern abstract backgrounds": 4, "Abstract backgrounds": 3, "Seamless patterns": 3,
-        "Tech & digital": 1.5, "Retro & love": 1.5, "Abstract face art": 1, "Pop graffiti figures": 1, "Textures": 1,
-        "Botanical": 1, "Mandalas & geometric": 1, "Isometric": 1, "Kids": 0.7, "Music": 0.7, "Travel & summer": 0.5}
+# "Anything" in wallpaper mode: the categories that fill a tall screen well. None = every style but those in NOT_WALL
+WALL = {
+    "Retro 3D & dither": None, "Modern abstract backgrounds": None, "Abstract backgrounds": None, "Seamless patterns": None,
+    "Tech & digital": None, "Retro & love": None, "Abstract face art": None, "Pop graffiti figures": None, "Textures": None,
+    "Botanical": None, "Mandalas & geometric": None, "Isometric": None, "Kids": None, "Music": None, "Travel & summer": None,
+    "Food & drink": None, "Fantasy & treasure maps": None, "Holiday scenes": None, "Valentine's Day": None,
+    "Retro posters": ["y2k", "vaporwave", "grainy", "psychedelic", "travel_poster", "psy_finance", "psy_tech", "psy_gaming", "psy_food",
+                      "psy_eco", "psy_space", "psy_music", "psy_travel", "psy_love", "halftone_sunset", "woodblock", "y2k_promo",
+                      "stadium_collage", "gig"],
+    "AI & futuristic": ["neural", "chip", "robot", "ai_spire", "money_stream", "data_fan", "neuro_wearables", "year_circuit", "glitch_screen"],
+    "Cybersecurity": ["binary", "hexgrid", "securenet", "binary_lock", "binary_shape", "malware_room", "flag_code", "cyber_globe", "key_grid"],
+    "Medical & science": ["dna", "cells", "atom", "formulas", "lab"],
+    "Sports & fitness": ["track", "fitness", "stadium_bg", "sport_pattern", "sport_spotlight", "stadium_city", "bracket_pitch",
+                         "lowpoly_rays", "racing_flags", "varsity_patches"],
+    "Christmas": ["xmas_baubles", "xmas_gold_glitter", "xmas_branch_frame", "xmas_forest", "xmas_trees", "xmas_village", "knit_sweater",
+                  "gingerbread_dance", "nye_cheers", "candy_canes"],
+    "Character styles": ["walking_crowd", "concert_crowd", "crowd_busts", "riso_people", "halftone_people", "hat_profile", "shades_portrait",
+                         "arc_hair", "long_limbs", "vivid_set"],
+    "World cultures": ["islamic", "papel", "rangoli", "asanoha", "cny_modern"],
+    "Kawaii": ["kawaii_themes"], "Eco & green energy": ["energy", "doodles", "leafframe"], "Zodiac & astrology": ["zodiac_wheel", "zodiac_set"],
+    "Video games": ["controllers", "arcade", "iso_game_level"], "Casino & games": ["roulette_wheel", "casino_pattern", "pool_table", "chess_pattern"],
+    "Spring holidays": ["mardi_gras", "shamrocks", "game_day", "easter_eggs"],
+}
 # styles in those categories that are sheets, screens or signs rather than pictures: only when picked by name
 NOT_WALL = {"geo_swatches", "cloud", "code", "devices", "website", "hands_tech", "laptop_code", "outline_tech", "hud_set",
             "y2k_windows", "os_desktop", "os_frame", "os_kit", "server_aisle", "mech_drawing", "raised_hands", "loveletters",
             "neon_sign", "splitflap", "filmleader", "colorbars", "hands_unity", "pop_frame", "neo_brutal_subjects", "glass",
-            "icon_set", "tech_devices", "growth", "fintech_phone", "phone_apps", "trading_desk", "music_notes_pack", "signal"}
+            "love_set", "icon_set", "tech_devices", "growth", "fintech_phone", "phone_apps", "trading_desk", "music_notes_pack", "signal"}
 
 
 def catalog():
@@ -25,34 +43,39 @@ def catalog():
     return json.dumps(out)
 
 
+SEEN = []            # what "Anything" and "Any style" have shown, so they keep bringing something else
+
+
 EDITABLE = {"scale", "density", "stroke", "variation", "color_seed", "background", "bg_color", "custom_palette", "max_colors", "spectrum", "repeats",
             "people_faces", "word"}
 
 
-def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_json="{}", mood="random", W=0, H=0, wall=False):
+def _styles(cat, wall):
+    mod = batch.CATEGORIES[cat][1]
+    styles = [k for k in mod.STYLES if k != "festive" and k in mod.GENERATORS]
+    if wall and cat in WALL:
+        styles = [k for k in styles if (k in WALL[cat] if WALL[cat] else k not in NOT_WALL)] or styles
+    return styles
+
+
+def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_json="{}", mood="random", W=0, H=0, wall=False, seen_json=""):
     """weights: {"category|style": weight} learned from the phone's own ratings. turn / tilt: the view of
     isometric scenes (0 / 1 = classic). params: the phone editor's settings (scale, density, colors...).
+    seen_json: what this phone was shown before, ["category|style", ...] (only read once, for the first design).
     W, H: the artboard (0 = the category's own). wall: wallpaper mode (suitable categories, phone-sized patterns)."""
     from . import iso
     seed = int(seed)
     weights = json.loads(weights_json or "{}")
-    rng = random.Random(seed ^ 0x5EED)
-    cats = list(batch.CATEGORIES)
-    if category in batch.CATEGORIES:
-        cat = category
-    elif wall:
-        cat = rng.choices(list(WALL), list(WALL.values()))[0]
+    picked = not (category in batch.CATEGORIES and style in batch.CATEGORIES[category][1].GENERATORS)
+    if picked:
+        if not SEEN and seen_json:
+            SEEN.extend(shuffle.load(json.loads(seen_json)))
+        cats = [category] if category in batch.CATEGORIES else [c for c in WALL if c in batch.CATEGORIES] if wall else list(batch.CATEGORIES)
+        cat, st = shuffle.pick({c: _styles(c, wall) for c in cats}, SEEN, {tuple(k.split("|", 1)): v for k, v in weights.items()})
+        shuffle.remember(SEEN, cat, st)
     else:
-        cat = rng.choice(cats)
+        cat, st = category, style
     kind, mod = batch.CATEGORIES[cat]
-    styles = [k for k in mod.STYLES if k != "festive" and k in mod.GENERATORS]
-    if wall and cat in WALL:
-        styles = [k for k in styles if k not in NOT_WALL] or styles
-    if style and style in mod.GENERATORS:
-        st = style
-    else:
-        ws = [float(weights.get(f"{cat}|{k}", 1.0)) for k in styles]
-        st = rng.choices(styles, ws)[0]
     if not (W and H):
         W, H = batch.SIZES[kind][0][1:]
     W, H = int(W), int(H)
@@ -72,5 +95,5 @@ def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_js
     is3d = iso.SCENES[0] > before and st != "hacked_chip" and not st.startswith("chip_")      # the chips pick their own angles
     return json.dumps({"svg": to_svg(doc), "category": cat, "style": st, "label": mod.STYLES.get(st, st), "seed": seed,
                        "W": W, "H": H, "mood": mood, "color_seed": int(edits.get("color_seed") or 0), "params": edits, "title": meta.get("title", ""),
-                       "colors": [c for c in [info.get("bg")] + list(info.get("colors") or []) if isinstance(c, str)][:6], "is3d": is3d,
+                       "colors": [c for c in [info.get("bg")] + list(info.get("colors") or []) if isinstance(c, str)][:6], "is3d": is3d, "picked": picked,
                        "iso_turn": float(turn), "iso_tilt": float(tilt)})
