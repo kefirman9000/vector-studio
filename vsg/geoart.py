@@ -29,7 +29,7 @@ AND, SUB = pc.CT_INTERSECTION, pc.CT_DIFFERENCE
 
 def _out(style, name, title, shorts, desc, tags, colors, bg):
     return _info(style, name, title, shorts, desc, tags + ["abstract", "geometric", "modern art", "background"], colors, bg,
-                 element=False, extra={"themed": True, "noun": ""})
+                 element=False, extra={"themed": True, "noun": "", "size_class": "large_digital"})
 
 
 def _ell(cx, cy, rx, ry, a0=0.0, a1=2 * math.pi, n=96):

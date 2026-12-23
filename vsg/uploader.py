@@ -201,8 +201,16 @@ def load_logins():
             port = f["port"]
         out[site] = {"name": site, "label": SITES[site]["label"], "protocol": (v.get("protocol") or f["protocol"]).lower(),
                      "host": v.get("host") or f["host"], "port": port, "username": v.get("username", ""), "password": pw,
-                     "remote_dir": (v.get("remote_dir") or "/").strip() or "/", "source": source}
+                     "remote_dir": _remote_dir(site, v.get("remote_dir"), source), "source": source}
     return out
+
+
+def _remote_dir(site, saved, source=""):
+    """The folder on the server: the one you set, else the site's own (Alamy: Vectors). The other apps send photos, so
+    their folder (Alamy: Stock) isn't taken over with their login."""
+    saved = (saved or "").strip()
+    own = SITES.get(site, {}).get("remote_dir", "")
+    return own if own and (saved in ("", "/") or source != APP) else (saved or "/")
 
 
 def save_login(site, username, password="", host="", port=None, protocol="", remote_dir="", clear=False):
@@ -280,8 +288,17 @@ class FTPConn:
             self._cd(site)
 
     def _cd(self, site):
-        if site["remote_dir"] not in ("", "/"):
-            self.ftp.cwd(site["remote_dir"])
+        want = site["remote_dir"]
+        if want in ("", "/"):
+            return
+        try:
+            self.ftp.cwd(want)
+        except ftplib.error_perm:                        # the same folder written another way ("vectors" / "Vectors")
+            names = self.listdir()
+            match = next((n for n in names if n.casefold() == want.strip("/").casefold()), None)
+            if match is None:
+                raise RuntimeError(f"There's no '{want}' folder on {site['host']}" + (f" (it has: {', '.join(sorted(names)[:8])})" if names else "") + ".")
+            self.ftp.cwd(match)
 
     def listdir(self):
         try:
@@ -438,11 +455,25 @@ def flush_history():
         pass
 
 
+def shared_dirs(folder, site):
+    """The shared folders (EPS, JPG, ZIP...) of a batch that this site uploads from."""
+    from .sites import kinds
+    root = os.path.join(folder, "sites")
+    root = root if os.path.isdir(root) else folder
+    if site not in SITES:
+        return []
+    fmt = "svg" if site == "adobe" and os.path.isdir(os.path.join(root, "SVG")) else "eps"
+    return [p for p in (os.path.join(root, k) for k in kinds(site, fmt)) if os.path.isdir(p)]
+
+
 def package_files(folder, site):
     """The files to send from a site package folder (spreadsheets stay local: they're applied on the website)."""
     d = os.path.join(folder, "sites", site) if os.path.isdir(os.path.join(folder, "sites", site)) else os.path.join(folder, site)
-    if not os.path.isdir(d):
-        return []
+    if not os.path.isdir(d):               # shared folders: one EPS and one JPG for all sites (older batches have a folder per site)
+        out = []
+        for k in shared_dirs(folder, site):
+            out += sorted(os.path.join(k, f) for f in os.listdir(k) if f.lower().endswith(UPLOAD_EXT))
+        return out
     out = sorted(os.path.join(d, f) for f in os.listdir(d) if f.lower().endswith(UPLOAD_EXT))
     sub = SITES.get(site, {}).get("additional_dir")
     if sub and os.path.isdir(os.path.join(d, sub)):     # Dreamstime: vector files go to the server's additional/ folder
@@ -453,7 +484,7 @@ def package_files(folder, site):
 def remote_name(path, site_name):
     """Name on the server: the file name, or additional/<name> for Dreamstime's vector files."""
     sub = SITES.get(site_name, {}).get("additional_dir")
-    if sub and os.path.basename(os.path.dirname(path)) == sub:
+    if sub and (os.path.basename(os.path.dirname(path)) == sub or path.lower().endswith((".eps", ".svg", ".ai"))):
         return f"{sub}/{os.path.basename(path)}"
     return os.path.basename(path)
 
@@ -912,7 +943,10 @@ def design_files(folder, site, rec):
         return []
     d = os.path.join(folder, "sites", site)
     try:
-        key = (os.stat(d).st_mtime_ns, os.stat(os.path.join(d, SITES.get(site, {}).get("additional_dir") or ".")).st_mtime_ns)
+        if os.path.isdir(d):
+            key = (os.stat(d).st_mtime_ns, os.stat(os.path.join(d, SITES.get(site, {}).get("additional_dir") or ".")).st_mtime_ns)
+        else:
+            key = tuple(os.stat(k).st_mtime_ns for k in shared_dirs(folder, site)) or None
     except OSError:
         key = None
     hit = _pkg_index.get((folder, site))

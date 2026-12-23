@@ -1370,13 +1370,13 @@ class App(BrowseMode, SimpleMode, tk.Tk):
         info = {"adobe": "EPS or SVG, 15-65 MP", "shutterstock": "EPS, 4-25 MP", "vecteezy": "EPS 10, 4-25 MP, trimmed",
                 "freepik": "EPS + JPG preview", "depositphotos": "ZIP of EPS + JPG", "123rf": "EPS + JPG pair",
                 "dreamstime": "JPG + EPS in additional/",
-                "istock": "EPS + big JPG, dragged into ESP", "pond5": "ZIP of EPS + JPG, no dashes"}
+                "istock": "EPS + big JPG, dragged into ESP", "alamy": "EPS + JPG with caption and tags", "pond5": "ZIP of EPS + JPG, no dashes"}
         for s in SITES.SITE_ORDER:
             r = ttk.Frame(f)
             r.pack(fill="x", pady=1)
             ttk.Checkbutton(r, text=SITES.SITES[s]["label"], variable=self.site_vars[s], width=16).pack(side="left")
             ttk.Label(r, text=info.get(s, ""), style="Hint.TLabel").pack(side="left", padx=(8, 0))
-        ttk.Label(f, text="Each site gets its own folder with exactly the files and spreadsheet it asks for.",
+        ttk.Label(f, text="Every design is saved once as EPS and once as JPG (and a ZIP of both where a site wants that). All your sites share those files; the spreadsheets are in the CSV folder.",
                   style="Hint.TLabel", wraplength=340).pack(anchor="w", pady=(4, 0))
         self._section(f, "Also save (for your own use or other shops)")
         r = ttk.Frame(f)
@@ -1415,7 +1415,7 @@ class App(BrowseMode, SimpleMode, tk.Tk):
         ttk.Combobox(g, textvariable=self.f_folders, values=list(FOLDERS.values()), state="readonly", width=40).grid(row=2, column=1, sticky="w", padx=8)
         self.name_eg = ttk.Label(f, text="", style="Hint.TLabel", wraplength=560)
         self.name_eg.pack(anchor="w", pady=(2, 0))
-        ttk.Checkbutton(f, text="Also zip each site's folder (one file per site, easy to upload or back up)", variable=self.f_zip).pack(anchor="w", pady=(4, 0))
+        ttk.Checkbutton(f, text="Also zip the files (one ZIP for all sites that take the same files, easy to upload or back up)", variable=self.f_zip).pack(anchor="w", pady=(4, 0))
         ttk.Checkbutton(f, text="Open the folder when a batch is done", variable=self.open_done,
                         command=lambda: (self.ui.__setitem__("open_done", self.open_done.get()), jobs._save("ui.json", self.ui))).pack(anchor="w")
 
@@ -1474,7 +1474,7 @@ class App(BrowseMode, SimpleMode, tk.Tk):
         ttk.Button(r, text="Browse", command=self._browse).pack(side="left", padx=4)
         self._section(f, "Daily uploads")
         ttk.Button(f, text="Pick today's upload from a batch...", command=self._pick_today).pack(anchor="w")
-        ttk.Label(f, text="Copies a varied set (different styles, palettes and looks) into upload_today_<date>, per site.",
+        ttk.Label(f, text="Copies a varied set (different styles, palettes and looks) into upload_today_<date>, once for all your sites.",
                   style="Hint.TLabel", wraplength=340).pack(anchor="w")
 
     # ---------------------------------------------------------------- right tabs

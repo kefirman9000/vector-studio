@@ -18,7 +18,7 @@ from .geoart19 import _union
 from .metalfin import WORDS, bounds, colours, dial, fit, ink, move, off, runs, silhouette, split, sway
 from .overprint import SC
 
-TAGS = ["metal", "death metal", "black metal", "heavy metal", "logo", "gothic", "tattoo", "dark", "merch", "lettering", "typography"]
+TAGS = ["metal", "death metal", "black metal", "heavy metal", "band name", "gothic", "tattoo", "dark", "merch", "lettering", "typography"]
 _pos = lambda P: [r if pc.Orientation(r) else r[::-1] for r in P]
 
 
@@ -173,8 +173,8 @@ def metal_black(rng, W, H, pal=None):
     U = runs(k, rng, U, dial("drips")) if dial("drips") > 1.15 else U
     ink(inkr, doc, k, U, tone, bg, page, W, H, inkr.choice(["fade", "flat", "flat", "contour", "contour", "bevel", "bevel", "echo", "echo", "grit", "two", "splatter", "hollow", "moon", "misprint"]))
     nice = word.title()
-    title = f"{nice} In Blackletter Metal Lettering, Gothic Calligraphy With Swashes, Black Metal And Doom Style Logo, Dark Medieval Typography"
-    return doc, _out("metal_black", f"{nice} Blackletter Lettering", title, [f"{nice} Gothic Lettering", "Blackletter Metal Logo", "Old English Typography"], f"The word {nice} written with a broad pen in heavy gothic letters.", TAGS + ["blackletter", "old english", "calligraphy", "medieval", word.lower()], tone, bg)
+    title = f"{nice} In Blackletter Metal Lettering, Gothic Calligraphy With Swashes, Black Metal And Doom Style Lettering, Dark Medieval Typography"
+    return doc, _out("metal_black", f"{nice} Blackletter Lettering", title, [f"{nice} Gothic Lettering", "Blackletter Metal Lettering", "Old English Typography"], f"The word {nice} written with a broad pen in heavy gothic letters.", TAGS + ["blackletter", "old english", "calligraphy", "medieval", word.lower()], tone, bg)
 
 
 # ---------------------------------------------------------------- bones
@@ -248,7 +248,7 @@ def metal_bones(rng, W, H, pal=None):
     for P, c in L:
         k.put(_clip(P, page, AND), c)
     nice = word.title()
-    title = f"{nice} Spelled Out In Bones, Skeleton Lettering With Vertebrae, Death Metal And Halloween Typography, Horror Logo"
+    title = f"{nice} Spelled Out In Bones, Skeleton Lettering With Vertebrae, Death Metal And Halloween Typography, Horror Style"
     return doc, _out("metal_bones", f"{nice} Bone Lettering", title, [f"{nice} In Bones", "Skeleton Lettering", "Halloween Typography"], f"The word {nice} laid out of bones, and vertebrae.", TAGS + ["bones", "skeleton", "halloween", "horror", word.lower()], [bone, shade, ln], bg)
 
 
@@ -436,8 +436,8 @@ def metal_steel(rng, W, H, pal=None):
         for a, q in ((0, 1.0), (math.pi / 4, 0.4)):
             put(_pos([[(int(x + p * r * q * SC), int(y + z * r * q * SC)) for p, z in _rot([(0, -1), (0.06, -0.06), (1, 0), (0.06, 0.06), (0, 1), (-0.06, 0.06), (-1, 0), (-0.06, -0.06)], a)]]), hi)
     nice = word.title()
-    title = f"{nice} In Chiselled Steel Heavy Metal Lettering, Spiked Carved Letters With Long Blades, Epic Power Metal And Thrash Style Logo"
-    return doc, _out("metal_steel", f"{nice} Steel Metal Lettering", title, [f"{nice} Steel Lettering", "Heavy Metal Band Logo", "Chiselled Metal Typography"], f"The word {nice} carved in steel with spikes and long blades.", TAGS + ["chrome", "steel", "80s", "thrash", "power metal", "3d", word.lower()], [md, hi, lo], bg)
+    title = f"{nice} In Chiselled Steel Heavy Metal Lettering, Spiked Carved Letters With Long Blades, Epic Power Metal And Thrash Style Lettering"
+    return doc, _out("metal_steel", f"{nice} Steel Metal Lettering", title, [f"{nice} Steel Lettering", "Heavy Metal Band Lettering", "Chiselled Metal Typography"], f"The word {nice} carved in steel with spikes and long blades.", TAGS + ["chrome", "steel", "80s", "thrash", "power metal", "3d", word.lower()], [md, hi, lo], bg)
 
 
 def _spindle(k, pts, w):
@@ -483,8 +483,8 @@ def metal_gore(rng, W, H, pal=None):
     [(U,)], _f = fit([(U,)], W, H, 0.9, 0.84)
     ink(inkr, doc, k, U, tone, bg, page, W, H, inkr.choice(["splatter"] * 7 + ["fade", "bevel", "flat", "grit", "contour", "echo", "moon", "misprint"]))
     nice = word.title()
-    title = f"{nice} In Horned Death Metal Lettering, Giant First And Last Letters With Sweeping Blades, Blood Splatter Horror Style Band Logo"
-    return doc, _out("metal_gore", f"{nice} Death Metal Lettering", title, [f"{nice} Death Metal Logo", "Horror Band Lettering", "Bloody Horned Typography"], f"The word {nice} in sinewy letters with long sweeping horns.", TAGS + ["horror", "blood", "horns", "halloween", "deathcore", word.lower()], tone, bg)
+    title = f"{nice} In Horned Death Metal Lettering, Giant First And Last Letters With Sweeping Blades, Blood Splatter Horror Style Band Lettering"
+    return doc, _out("metal_gore", f"{nice} Death Metal Lettering", title, [f"{nice} Death Metal Lettering", "Horror Band Lettering", "Bloody Horned Typography"], f"The word {nice} in sinewy letters with long sweeping horns.", TAGS + ["horror", "blood", "horns", "halloween", "deathcore", word.lower()], tone, bg)
 
 
 def _join_all(parts):

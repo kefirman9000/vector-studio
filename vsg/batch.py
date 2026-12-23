@@ -7,6 +7,7 @@ import os
 import random
 import re
 import shutil
+import tempfile
 
 from . import logos, valentines, holidays, params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, fantasyfb, labels, zodiac, social, three_d, modern, elements, news, xmas, papercut, japan, flags, people_scenes, pop_figures, abstract_faces, characters, element_sets, spring_hol, casino, family, hobbies, retro3d, metal, graffiti, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render, EXPORT_SS
@@ -202,6 +203,8 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
                 recolor.remap(doc, info, pal, seed=rp.color_seed or seed, mode=recolor.AUTO[style])
             else:
                 recolor.apply(doc, info, pal, seed=rp.color_seed or seed, mode=recolor.AUTO[style], auto=True)
+        if info.get("noun", "x") == "" and info.get("kind") == "background":      # full pictures, not design elements
+            info["size_class"] = "large_digital"
         info.setdefault("themed", kind_mod not in (backgrounds, tech, patterns, icons, ornaments, infographics))
         if rp.mix_style and info.get("kind") == "background":
             _mix(doc, info, rp, seed, W, H, pal, style)
@@ -222,6 +225,8 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         finish(doc, info, rp)
         from .smoothing import refine
         refine(doc, style)             # curves drawn with too few points get rounded off
+        if rp.trim:                    # and what the rounding pushed over the edge is cut again
+            trim_doc(doc)
         doc.guard_all()                # the hole rule: letters, rings and badges never get their holes filled
         kinds = _fonts.used_kinds()
         if kinds:                      # the lettering style is worth a keyword or two
@@ -640,7 +645,9 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
 
 def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, should_stop=lambda: False,
            check_history=True, sites=("adobe",), split_icons=False, swatches=False, formats=None):
-    """Write the kept candidates as one package per site (files + that site's CSV), plus previews and a report.
+    """Write the kept candidates for the chosen sites, plus previews and a report. Every design is saved once: one EPS,
+    one JPG (and a ZIP of both where a site wants that) in shared folders that all sites upload from: sites/EPS,
+    sites/JPG, sites/ZIP and each site's spreadsheet in sites/CSV.
 
     fmt: the format for Adobe Stock (eps or svg). Every other site gets what it requires (EPS, with a JPG
     preview or a ZIP where the site asks for one; trimmed to the artboard for Vecteezy).
@@ -651,7 +658,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
       "jpg_q": 92                  JPG quality for extra JPGs and previews
       "naming": "code" | "title" | "prefix", "prefix": "myshop"   file names
       "folders": "batch" | "day" | "category"   where each batch folder goes
-      "zip_sites": True            also zip each site's folder, ready to upload
+      "zip_sites": True            also zip the files, one ZIP for all sites that take the same ones
       "kw_max": 49                 keywords per design (fewer = only the strongest)
       "titles": "long" | "short"   long SEO titles or the short version
       "editable": True             also an SVG with real, editable text (for templates)"""
@@ -684,9 +691,13 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         k += 1
     pv_dir = os.path.join(out, "previews")
     os.makedirs(pv_dir, exist_ok=True)
-    site_dirs = {s: os.path.join(out, "sites", s) for s in sites}
-    for d in site_dirs.values():
-        os.makedirs(d, exist_ok=True)
+    pack = os.path.join(out, "sites")
+    csv_dir = os.path.join(pack, "CSV")
+    need = {k for s in sites for k in S_.kinds(s, fmt)}
+    for k_ in need | {"CSV"}:
+        os.makedirs(os.path.join(pack, k_), exist_ok=True)
+    trim_all = any(S_.SITES[s]["trim"] for s in sites)                # one site wants it cut to the artboard: then all get that file
+    plain_names = any(S_.SITES[s].get("safe_names") for s in sites)    # and names every site accepts
     history = load_history(out_root) if check_history else []
     records = []
     extras_dir = os.path.join(out, "extras")
@@ -774,45 +785,33 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                "adobe_category": info.get("adobe_category") or (S_.ADOBE_TECH_CATEGORY if info.get("tech") else S_.ADOBE_CATEGORY.get(info.get("kind"), 8)),
                "ss_categories": S_.ss_categories(info), "dt_categories": S_.dt_categories(info), "files": {}, "problems": {}, "picked": None,
                "sig": [str(sig[0]), sig[1]]}
-        prev_cache = {}
+        sbase = S_.site_stem("pond5", base) if plain_names else base
+        at = lambda folder, ext: os.path.join(pack, folder, f"{sbase}.{ext}")
+        d_eps = doc
+        if "SVG" in need:
+            with open(at("SVG", "svg"), "w", encoding="utf-8", newline="\n") as f:
+                f.write(to_svg(doc, meta))
+        with tempfile.TemporaryDirectory() as tmp:
+            eps = jpg = None
+            if need & {"EPS", "ZIP"}:
+                d_eps, data = eps_for(trim_all)
+                eps = at("EPS", "eps") if "EPS" in need else os.path.join(tmp, sbase + ".eps")
+                with open(eps, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(data)
+            side = S_.shared_side(sites, doc.width, doc.height)
+            if side:
+                jpg = at("JPG", "jpg") if "JPG" in need else os.path.join(tmp, sbase + ".jpg")
+                S_.jpeg_with_xmp(render(doc, side, supersample=EXPORT_SS), jpg, meta)
+            if "ZIP" in need:
+                S_.zip_pair(at("ZIP", "zip"), eps, jpg)
+            checks = {s: compliance.check_site(s, doc if s == "adobe" and "SVG" in need else d_eps, info, meta,
+                                               at("SVG", "svg") if s == "adobe" and "SVG" in need else eps) for s in sites}
         for site in sites:
             rule = S_.SITES[site]
-            sd = site_dirs[site]
-            ext = fmt if (site == "adobe" and fmt in rule["formats"]) else "eps"
-            sbase = S_.site_stem(site, base)       # Pond5: no dashes in file names
-            name = f"{sbase}.{ext}"
-            if ext == "svg":
-                d_used, data = doc, to_svg(doc, meta)
-            else:
-                d_used, data = eps_for(rule["trim"])
-            if rule.get("additional_dir"):     # Dreamstime: EPS in additional/, full-size JPG is the main file
-                ad = os.path.join(sd, rule["additional_dir"])
-                os.makedirs(ad, exist_ok=True)
-                path = os.path.join(ad, name)
-            else:
-                path = os.path.join(sd, name)
-            with open(path, "w", encoding="utf-8", newline="\n") as f:
-                f.write(data)
-            sent = name
-            if rule.get("jpg_main"):
-                long_side = max(doc.width, doc.height)
-                S_.jpeg_with_xmp(render(doc, min(long_side, 6000), supersample=EXPORT_SS), os.path.join(sd, sbase + ".jpg"), meta)
-                sent = sbase + ".jpg"
-            if rule["preview"]:
-                side = S_.preview_side(site, doc.width, doc.height)
-                if side not in prev_cache:              # sites wanting the same size share one render
-                    prev_cache[side] = render(doc, side, supersample=EXPORT_SS)
-                jpg = os.path.join(sd, sbase + ".jpg")
-                S_.jpeg_with_xmp(prev_cache[side], jpg, meta)
-                if rule["zip"]:
-                    zp = os.path.join(sd, sbase + ".zip")
-                    S_.zip_pair(zp, path, jpg)
-                    os.remove(path)
-                    os.remove(jpg)
-                    sent = sbase + ".zip"
-            check_path = path if os.path.exists(path) else None
-            probs = compliance.check_site(site, d_used, info, meta, check_path) if check_path else []
-            if rule["zip"] and os.path.getsize(os.path.join(sd, sent)) > rule["max_mb"] * 1024 * 1024:
+            ks = S_.kinds(site, fmt)
+            sent = f"{sbase}.zip" if rule["zip"] else f"{sbase}.jpg" if rule.get("jpg_main") else f"{sbase}.{ks[0].lower()}"
+            probs = list(checks[site])
+            if rule["zip"] and os.path.getsize(at("ZIP", "zip")) > rule["max_mb"] * 1024 * 1024:
                 probs.append(f"ZIP is over {rule['max_mb']} MB")
             rec["files"][site] = sent
             notes = [p[6:] for p in probs if p.startswith("note: ")]
@@ -917,16 +916,15 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
     made_at = datetime.datetime.now()
     for site in sites:
         fname, head, rows = S_.csv_for(site, records)
-        S_.write_csv(os.path.join(site_dirs[site], S_.stamped(site_dirs[site], fname, made_at)), head, rows)
+        S_.write_csv(os.path.join(csv_dir, S_.stamped(csv_dir, fname, made_at)), head, rows)
     if fm.get("zip_sites"):
         import zipfile
-        for site in sites:
-            zp = os.path.join(out, "sites", f"{site}.zip")
+        for folders, who in S_.same_files(sites, fmt):
+            zp = os.path.join(pack, " + ".join(S_.SITES[s]["label"].replace(" / ", " ") for s in who)[:120] + ".zip")
             with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
-                for dp, _dn, fns in os.walk(site_dirs[site]):
-                    for fn in fns:
-                        full = os.path.join(dp, fn)
-                        z.write(full, os.path.relpath(full, site_dirs[site]))
+                for k_ in folders:
+                    for fn in sorted(os.listdir(os.path.join(pack, k_))):
+                        z.write(os.path.join(pack, k_, fn), f"{k_}/{fn}" if len(folders) > 1 else fn)
     with open(os.path.join(out, "metadata.json"), "w", encoding="utf-8") as f:
         json.dump({"sites": sites, "format": fmt, "records": records}, f, indent=2)
     bad = [r for r in records if r["problems"]]
@@ -937,8 +935,10 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         f.write(f"Vector Studio report  {stamp}\n")
         f.write(f"Category: {'mixed' if mixed else category}   Season: {cands[0]['season'] or 'none'}   Size: {size_txt}\n")
         f.write(f"Sites: {', '.join(S_.SITES[s]['label'] for s in sites)}   Designs: {len(records)}   Needing attention: {len(bad)}\n\n")
-        f.write("Each folder in 'sites' holds exactly what that agency wants, plus its spreadsheet. Upload one folder per\n")
-        f.write("site (or use the Upload tab), then apply the spreadsheet on the site:\n")
+        f.write("Every design is saved once in 'sites' and shared by all the sites (the Upload tab sends each site its own part):\n")
+        for folders, who in S_.same_files(sites, fmt):
+            f.write(f"  - {' + '.join(folders)}: {', '.join(S_.SITES[s]['label'] for s in who)}\n")
+        f.write("The spreadsheets are in 'CSV'. After uploading:\n")
         for s in sites:
             f.write(f"  - {S_.SITES[s]['label']}: {S_.SITES[s]['after']}\n")
         if swatches and kind == "pattern":
@@ -1014,26 +1014,19 @@ def pick_today(batch_folder, k=20, progress=None):
     while os.path.exists(dest):
         dest = os.path.join(batch_folder, f"upload_today_{today}_{n}")
         n += 1
+    from . import uploader
+    csvs = os.path.join(dest, "CSV")
+    os.makedirs(csvs, exist_ok=True)
     for site in sites:
-        sd = os.path.join(dest, site)
-        os.makedirs(sd, exist_ok=True)
         for r in chosen:
-            src_dir = os.path.join(batch_folder, "sites", site)
-            name = r["files"].get(site)
-            if not name:
-                continue
-            stem = os.path.splitext(name)[0]
-            for fn in os.listdir(src_dir):
-                if os.path.splitext(fn)[0] == stem:
-                    shutil.copy2(os.path.join(src_dir, fn), sd)
-            sub = S_.SITES[site].get("additional_dir")
-            if sub and os.path.isdir(os.path.join(src_dir, sub)):
-                os.makedirs(os.path.join(sd, sub), exist_ok=True)
-                for fn in os.listdir(os.path.join(src_dir, sub)):
-                    if os.path.splitext(fn)[0] == stem:
-                        shutil.copy2(os.path.join(src_dir, sub, fn), os.path.join(sd, sub))
+            for src in uploader.design_files(batch_folder, site, r):       # shared files are copied once
+                folder = "ZIP" if src.lower().endswith(".zip") else "SVG" if src.lower().endswith(".svg") else "EPS" if src.lower().endswith(".eps") else "JPG"
+                os.makedirs(os.path.join(dest, folder), exist_ok=True)
+                to = os.path.join(dest, folder, os.path.basename(src))
+                if not os.path.exists(to):
+                    shutil.copy2(src, to)
         fname, head, rows = S_.csv_for(site, chosen)
-        S_.write_csv(os.path.join(sd, S_.stamped(sd, fname)), head, rows)
+        S_.write_csv(os.path.join(csvs, S_.stamped(csvs, fname)), head, rows)
     for r in chosen:
         r["picked"] = today
     with open(meta_path, "w", encoding="utf-8") as f:

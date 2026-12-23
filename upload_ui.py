@@ -53,7 +53,7 @@ class UploadPanel(ttk.Frame):
         ttk.Button(top, text="↻ Refresh", command=self.refresh).pack(side="right", padx=4)
         ttk.Checkbutton(top, text="Hide batches already fully sent", variable=self.only_new,
                         command=lambda: (self._save_opts(), self.refresh())).pack(side="right", padx=10)
-        self.btree = ttk.Treeview(self, columns=("on", "batch", "designs", "made", "status"), show="headings", height=5)
+        self.btree = ttk.Treeview(self, columns=("on", "batch", "designs", "made", "status"), show="headings", height=4)
         for c, t, w in (("on", "", 30), ("batch", "Batch", 330), ("designs", "Designs", 70), ("made", "Made", 130),
                         ("status", "Already sent", 420)):
             self.btree.heading(c, text=t)
@@ -109,7 +109,7 @@ class UploadPanel(ttk.Frame):
         self.b_csv.pack(side="right", padx=6)
         self.summary = ttk.Label(bar, text="", style="Hint.TLabel")
         self.summary.pack(side="left", padx=12)
-        self.log = tk.Text(self, height=6, wrap="word", font=("Segoe UI", 9), relief="flat")
+        self.log = tk.Text(self, height=4, wrap="word", font=("Segoe UI", 9), relief="flat")
         self.log.pack(side="bottom", fill="x")
         self._build_link_row()
         bar.pack(side="bottom", fill="x", pady=8)
@@ -358,7 +358,13 @@ class UploadPanel(ttk.Frame):
 
     def _open_site_folders(self, site):
         """Open each ticked batch's folder for a site that's uploaded by hand (iStock)."""
-        dirs = [os.path.join(f, "sites", site) for f, _r in self._chosen_batches() if os.path.isdir(os.path.join(f, "sites", site))]
+        dirs = []
+        for f, _r in self._chosen_batches():
+            own = os.path.join(f, "sites", site)            # older batches had a folder per site
+            if os.path.isdir(own):
+                dirs.append(own)
+            elif uploader.package_files(f, site):
+                dirs.append(os.path.join(f, "sites"))
         if not dirs:
             messagebox.showinfo(SITES.SITES[site]["label"], "None of the ticked batches has files for this site.")
             return

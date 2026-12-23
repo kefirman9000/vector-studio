@@ -25,6 +25,13 @@ Rules gathered from each agency's contributor help pages (Dec 2026):
   together. File names: no spaces, dashes, accents or other special characters. FTP ftp.pond5.com with the
   separate FTP password from Dashboard > Account > FTP. Metadata: Uploads > Apply CSV with Pond5's template
   columns (as IPTC Tagger writes them): title <= 80 characters, description <= 200, 10-50 keywords.
+- Alamy (alamy.com/help/contributor-uploading, read Dec 2026): vectors as EPS only (no AI, SVG or PNG), closed filled paths,
+  no locked layers. A JPG with the same name in the same batch carries the caption and tags: Alamy takes them from its
+  IPTC block (Description -> caption, Keywords -> tags; at most 50 tags, at least 5). FTP upload.alamy.com, port 21, with the
+  Alamy email and password, into the folder "Vectors" (files at the top level are ignored). A first submission is
+  3 images. No CSV. Before anything goes on sale Alamy Image Manager wants pseudonym, caption, 5+ tags, license type and
+  image type (alamy.com/blog/introducing-the-new-alamy-image-manager); all else is optional. Pseudonym, license and image
+  type can't be sent in a file, but can be set for many images at once or saved as defaults there.
 Upload servers are the ones IPTC Tagger / StockUp use.
 """
 import csv
@@ -95,10 +102,20 @@ SITES = {
         "label": "iStock / Getty", "short": "IS", "formats": ["eps"], "mp": (3, 256), "max_mb": 50,
         "preview": 5000, "preview_min_mp": 16.6, "zip": False, "trim": True, "kw_max": 50, "manual": True,
         "ftp": {"protocol": "ftp", "host": "", "port": 21},
-        "login_hint": "iStock has no FTP: drag the iStock folder's files into ESP's upload page (esp.gettyimages.com).",
-        "after": "In ESP (esp.gettyimages.com), start an Illustration batch and drag in the whole iStock folder: each EPS "
+        "login_hint": "iStock has no FTP: drag the files of the EPS and JPG folders into ESP's upload page (esp.gettyimages.com).",
+        "after": "In ESP (esp.gettyimages.com), start an Illustration batch and drag in the files of the EPS and JPG folders: each EPS "
                  "pairs with its JPG by name. ESP reads the title and keywords from the JPGs; pick a match for any keyword "
                  "it flags. The istock CSV lists them too (for DeepMeta or qHero, or to copy from).",
+    },
+    "alamy": {
+        "label": "Alamy", "short": "AL", "formats": ["eps"], "mp": (6, 200), "max_mb": 200,
+        "preview": 4000, "zip": False, "trim": False, "kw_max": 50, "kw_min": 5, "remote_dir": "Vectors",
+        "ftp": {"protocol": "ftp", "host": "upload.alamy.com", "port": 21},
+        "login_hint": "The email you sign in to Alamy with, and your Alamy password. Never sold on Alamy before? Send just 3 designs first.",
+        "after": "the caption, tags and date come from the JPGs. Alamy can't read three more answers from a file: your pseudonym, "
+                 "License type (choose Royalty-free) and Image type (choose Vector). After quality control, open Alamy Image Manager, "
+                 "select all the new vectors and set them in one go. The gear icon there can save them as defaults; if you also send "
+                 "photos, leave Image type out of the defaults. Supertags are optional: the alamy CSV suggests ten for each design.",
     },
     "pond5": {
         "label": "Pond5", "short": "P5", "formats": ["eps"], "mp": (2, 170), "max_mb": 100,
@@ -111,6 +128,36 @@ SITES = {
 }
 SITE_ORDER = list(SITES)
 POND5_DESCRIPTION_MAX = 200
+
+
+# ---- one set of files for every site. A design is saved once as EPS and once as JPG, good enough for the strictest of the
+# sites chosen, and each site takes what it needs from the shared folders.
+FOLDERS = ("EPS", "SVG", "JPG", "ZIP")
+
+
+def kinds(site, fmt="eps"):
+    """The shared folders a site's files are in."""
+    r = SITES[site]
+    if site == "adobe" and fmt == "svg":
+        return ["SVG"]
+    if r["zip"]:
+        return ["ZIP"]
+    return ["EPS", "JPG"] if r["preview"] or r.get("jpg_main") else ["EPS"]
+
+
+def shared_side(sites, w, h):
+    """Long side of the one JPG all these sites use: the largest any of them asks for."""
+    need = [preview_side(s, w, h) for s in sites if SITES[s]["preview"]]
+    need += [min(max(w, h), 6000) for s in sites if SITES[s].get("jpg_main")]
+    return max(need) if need else 0
+
+
+def same_files(sites, fmt="eps"):
+    """[(folders, [sites])]: which sites are served by the same folders."""
+    out = {}
+    for s in sites:
+        out.setdefault(tuple(kinds(s, fmt)), []).append(s)
+    return list(out.items())
 
 
 def site_stem(site, base):
@@ -436,21 +483,70 @@ def csv_for(site, records):
              fit_words(plain(r.get("description") or r["title"]), POND5_DESCRIPTION_MAX),
              ",".join(r["keywords"][:50]), "", "", "", "", "", "", "", "", "", "", "no"]
             for r in records if "pond5" in r["files"]]
+    if site == "alamy":
+        # nothing to upload: a list to pick supertags from in Alamy Image Manager
+        return "alamy.csv", ["Filename", "Caption", "Supertags (top 10)", "Tags", "License type", "Image type", "Sell for editorial only"], [
+            [r["files"]["alamy"], fit_words(r.get("description") or r["title"], CAPTION_MAX), ", ".join(r["keywords"][:10]),
+             ", ".join(r["keywords"][:50]), "Royalty-free", "Vector", "No"] for r in records if "alamy" in r["files"]]
     if site == "istock":
         # for DeepMeta / qHero, or to copy from: ESP itself reads what's embedded in the JPGs
         return "istock.csv", ["file name", "title", "description", "keywords"], [
             [os.path.splitext(r["files"]["istock"])[0] + ".eps", plain(r["title"]), plain(r.get("description") or r["title"]),
              ",".join(r["keywords"][:50])] for r in records if "istock" in r["files"]]
-    return "metadata.csv", ["Filename", "Title", "Description", "Keywords"], [
+    return f"{site}.csv", ["Filename", "Title", "Description", "Keywords"], [
         [r["files"][site], plain(r["title"]), plain(r["description"]), ",".join(r["keywords"][:50])]
         for r in records if site in r["files"]]
 
 
+CAPTION_MAX = 150           # what fits in every site's caption field
+
+
+def iptc_block(meta):
+    """The classic IPTC record (title, caption, keywords) as a Photoshop resource block. Alamy reads only this one."""
+    import hashlib
+    import struct
+
+    def item(rec, num, text, most):
+        b = text.encode("utf-8")[:most]
+        while True:                          # never half a letter at the end
+            try:
+                b.decode("utf-8")
+                break
+            except UnicodeDecodeError:
+                b = b[:-1]
+        return struct.pack(">BBBH", 0x1C, rec, num, len(b)) + b
+    title = " ".join((meta.get("title") or "").split())
+    cap = fit_words(meta.get("description") or title, CAPTION_MAX)
+    iim = b"\x1c\x01\x5a\x00\x03\x1b%G" + struct.pack(">BBBHH", 0x1C, 2, 0, 2, 4)      # UTF-8, version 4
+    iim += item(2, 5, title, 64)
+    seen = set()
+    for kw in meta.get("keywords") or []:
+        kw = " ".join(str(kw).split())
+        if kw and kw.casefold() not in seen and len(seen) < 50:
+            seen.add(kw.casefold())
+            iim += item(2, 25, kw, 64)
+    iim += item(2, 55, datetime.now().strftime("%Y%m%d"), 8)
+    iim += item(2, 105, title, 256) + item(2, 120, cap, 2000)
+
+    def res(num, data):
+        return b"8BIM" + struct.pack(">HHI", num, 0, len(data)) + data + (b"\0" if len(data) % 2 else b"")
+    return b"Photoshop 3.0\0" + res(0x0404, iim) + res(0x0425, hashlib.md5(iim).digest())
+
+
 def jpeg_with_xmp(img, path, meta):
-    """Save a JPEG preview carrying the title, description and keywords as XMP (read by most agencies)."""
+    """Save a JPEG carrying the title, description and keywords twice: as XMP and as IPTC, so every agency finds them."""
+    import io
+    import struct
     from .export import _xmp_packet
-    xmp = _xmp_packet(meta).encode("utf-8")
-    img.convert("RGB").save(path, "JPEG", quality=92, xmp=xmp)
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, "JPEG", quality=92, xmp=_xmp_packet(meta).encode("utf-8"), dpi=(300, 300))
+    data = buf.getvalue()
+    i = 2
+    while data[i:i + 2] in (b"\xff\xe0", b"\xff\xe1"):                         # after JFIF and XMP
+        i += 2 + struct.unpack(">H", data[i + 2:i + 4])[0]
+    app13 = iptc_block(meta)
+    with open(path, "wb") as f:
+        f.write(data[:i] + b"\xff\xed" + struct.pack(">H", len(app13) + 2) + app13 + data[i:])
 
 
 def zip_pair(zip_path, eps_path, jpg_path):

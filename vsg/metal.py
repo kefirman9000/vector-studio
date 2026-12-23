@@ -444,11 +444,11 @@ def _metal(rng, W, H, look):
     k.frame(0, 0, m, page)
     ink(inkr, doc, k, U, tone, bg, page, W, H)
     what = {"slam": ("Dense Thorny", "Brutal"), "roots": ("Branching Roots", "Atmospheric"), "drip": ("Dripping", "Gory Horror Style"), "barbed": ("Barbed Wire", "Hardcore"), "blade": ("Sharp Curved", "Gothic"), "web": ("Cobweb And Scythe", "Dark"), "flame": ("Flowing Flame", "Occult Style"), "hair": ("Scratched Hairy", "Raw"), "cells": ("Perforated Flesh", "Goregrind")}[look]
-    tags = ["metal", "death metal", "black metal", "grindcore", "logo", "spikes", "thorns", "gothic", "tattoo", "horror", "dark", "merch", "lettering"]
+    tags = ["metal", "death metal", "black metal", "grindcore", "band name", "spikes", "thorns", "gothic", "tattoo", "horror", "dark", "merch", "lettering"]
     if word:
         nice = word.title()
-        title = f"{nice} In {what[0]} Extreme Metal Lettering, {what[1]} Death Metal And Grindcore Style Logo, Spiky Gothic Band Typography"
-        return doc, _out("metal_" + look, f"{nice} Metal Lettering", title, [f"{nice} Metal Logo", "Spiky Band Lettering", "Grindcore Typography"], f"The word {nice} in thorny lettering in the manner of extreme metal band logos.", tags + ["typography", word.lower()], tone, bg)
+        title = f"{nice} In {what[0]} Extreme Metal Lettering, {what[1]} Death Metal And Grindcore Style Lettering, Spiky Gothic Band Typography"
+        return doc, _out("metal_" + look, f"{nice} Metal Lettering", title, [f"{nice} Metal Lettering", "Spiky Band Lettering", "Grindcore Typography"], f"The word {nice} in thorny lettering in the manner of extreme metal band logos.", tags + ["typography", word.lower()], tone, bg)
     title = f"{what[0]} Extreme Metal Emblem, Symmetrical Illegible Ornament, {what[1]} Death Metal And Grindcore Aesthetic, Gothic Tattoo And Merch Design"
     return doc, _out("metal_" + look, "Metal Emblem", title, ["Extreme Metal Emblem", "Spiky Symmetrical Ornament", "Gothic Horned Symbol"], "A mirrored tangle of strokes and thorns in the manner of extreme metal logos, without any readable name.", tags + ["emblem", "symmetry", "ornament"], tone, bg)
 

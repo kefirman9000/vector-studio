@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.221.0
+
+- **Alamy.** Tick it in Sites & output. Vectors go to Alamy's own Vectors folder as EPS with a JPG of the same name that carries the caption and tags. A login saved in IPTC Tagger is used as it is. The app tells you the three answers Alamy only takes on its site (pseudonym, Royalty-free, Vector), and a CSV suggests ten supertags for each design.
+- **One set of files for all sites.** A design is saved once as EPS and once as JPG in shared folders (EPS, JPG, ZIP, CSV) instead of again for every site. Each site is sent its part. Older batches still upload as before.
+- **Captions and keywords are now also written as IPTC**, not only XMP, in every JPG. Alamy reads only IPTC.
+- **Graffiti:** new dithered graffiti and street stickers with tags. Tags are drawn with a soft pen that has no sharp edges, letters have more than one way to be written, and painted letters have rounded corners.
+- Fixed: shapes could reach a little past the artboard after rounding (Vecteezy, iStock); wide backgrounds were marked as too large for Adobe Stock; metal lettering titles no longer use the word "logo".
+
 ## 1.220.0
 
 - **Metal logos: much more variety.** Eight new kinds next to the first five: scythes and cobwebs, flowing flames, scratches and hairs, flesh full of holes, blackletter with swashes, horned letters with blood, chiselled steel, and letters built from bones. All of them now vary in outline, wings, thickness and colouring (contours, misprints, moon, rays, blood, bevels and more). With no word typed they sometimes write a harmless everyday one.

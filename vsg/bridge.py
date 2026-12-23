@@ -262,7 +262,8 @@ def thumb(root, batch, base, size=220):
             continue
         safe = os.path.basename(base)
         for p in (os.path.join(folder, "previews", safe + ".jpg"),
-                  os.path.join(folder, "sites", SITE, safe + ".jpg"), os.path.join(folder, SITE, safe + ".jpg")):
+                  os.path.join(folder, "sites", SITE, safe + ".jpg"), os.path.join(folder, SITE, safe + ".jpg"),
+                  os.path.join(folder, "sites", "JPG", safe + ".jpg")):
             if os.path.exists(p):
                 im = Image.open(p)
                 im.thumbnail((size, size))
