@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.226.0
+- Aliens: seven new styles in Retro 3D & dither. Dithered 3D aliens and UFOs over echo type, a brutalist conspiracy poster, a CMYK misprint, a blacklight poster, an evidence board with red string, a page full of warnings, and an alien alphabet with crop circles.
+- The aliens are the classic green kind with big black eyes: waving, peace sign, rock horns, hooded, in a suit, in sunglasses, in headphones, with ice cream, holding a cat, meditating, in a jar and more. They also turn up in the panels, crowds, stickers and patterns.
+- Your own words work in four of them.
+
 ## 1.225.1
 
 - Falling dominoes are solid: the near sides and the undersides are drawn, not the far ones.

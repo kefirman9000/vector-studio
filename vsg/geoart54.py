@@ -18,7 +18,7 @@ from .params import get
 from .refs7 import _info
 
 DARK = "#140D38"
-WORD = {"love": ["valentine", "valentines day", "love", "heart", "romantic"], "bot": ["robot", "alien", "space", "sci fi", "toy"], "clown": ["clown", "circus", "funny", "jester"], "fruit": ["fruit", "food", "fresh", "healthy"], "beast": ["animal", "cute", "pet", "kids"], "snack": ["food", "snack", "fast food", "dessert"], "eyes": ["eye", "surreal", "weird", "psychedelic"], "hand": ["hand", "gesture", "sign", "finger"], "mix": ["fun", "toys", "colorful", "cute"]}
+WORD = {"cult": ["alien", "ufo", "space", "sci fi", "paranormal"], "love": ["valentine", "valentines day", "love", "heart", "romantic"], "bot": ["robot", "alien", "space", "sci fi", "toy"], "clown": ["clown", "circus", "funny", "jester"], "fruit": ["fruit", "food", "fresh", "healthy"], "beast": ["animal", "cute", "pet", "kids"], "snack": ["food", "snack", "fast food", "dessert"], "eyes": ["eye", "surreal", "weird", "psychedelic"], "hand": ["hand", "gesture", "sign", "finger"], "mix": ["fun", "toys", "colorful", "cute"]}
 LOOK = ["dither", "pixel", "3d", "retro", "sticker"]
 
 
@@ -43,7 +43,7 @@ def _figure(put, S, nets, R, cell, rim=None, white=0, line=None):
 
 
 def _pick(rng, love):
-    return "love" if love else rng.choice(["clown", "fruit", "beast", "snack", "eyes", "hand", "bot", "bot"])
+    return "love" if love else rng.choice(["clown", "fruit", "beast", "snack", "eyes", "hand", "cult", "bot", "bot"])
 
 
 def toy_sticker(rng, W, H, pal=None, love=False):
@@ -68,7 +68,7 @@ def toy_sticker(rng, W, H, pal=None, love=False):
 
 def toy_sheet(rng, W, H, pal=None, love=False):
     ch = rng.choice
-    g = "love" if love else ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "bot", "mix", "mix"])
+    g = "love" if love else ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "cult", "bot", "mix", "mix"])
     r = W / H
     n = ch([9, 12, 12, 15])
     nx = max(2, round(math.sqrt(n * r)))
@@ -103,7 +103,7 @@ def toy_pattern(rng, W, H, pal=None, love=False):
         reps = 2 if not get().repeats else 3
         T = min(W, H) / reps
         rx, ry = max(1, math.ceil(W / T - 0.02)), max(1, math.ceil(H / T - 0.02))
-    g = "love" if love else ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "bot", "mix"])
+    g = "love" if love else ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "cult", "bot", "mix"])
     paper, ink, tone, _rim = _colors(rng, LOVELY if love else GROUND)
     n = {1: 384, 2: 256, 3: 208}[reps]                                         # squares along the tile: a multiple of eight, so the grain fits too
     cell = T / n

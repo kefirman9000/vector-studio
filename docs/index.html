@@ -377,7 +377,7 @@ const wall = () => set.mode === "wall";
 let browsing = store.get("vs_browse", true);             // many designs to scroll through, or one at a time to swipe
 const LETTERING = ["Metal band logos", "Graffiti writing"];
 const isLetter = (c) => LETTERING.includes(c);
-const wantsWord = () => isLetter($("cat").value) || ["word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots"].includes($("style").value);      // styles that draw a typed word
+const wantsWord = () => isLetter($("cat").value) || ["word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning"].includes($("style").value);      // styles that draw a typed word
 const LT = ["lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild"];                    // the lettering sliders, 1 = as designed
 let dials = Object.assign(Object.fromEntries(LT.map((k) => [k, 1])), store.get("vs_dials", {}));
 function dialNames(c) {

@@ -292,6 +292,9 @@ def bot(kind, rng):
         c2 = "yellow" if c1 != "yellow" else "blue"
     pie = v(0.3, 0.9)
     disc = lambda x, y, z, r, d, c: m.add(_shift(_tilt(_spin(lambda u: r * min(1, max(0.003, [0.003, 0.9, 1, 1, 0.9, 0.003][min(5, int(u * 5))])), -d, d, 5, 40), math.pi / 2, 0), (x, y, z)), c)
+    if kind == "alien":                                                       # the classic one, green with great black eyes
+        from .figures3 import ALIENS, cult
+        return cult(ch(ALIENS), rng)
     if kind == "boxbot":
         m.add(rbox(0, 0, -0.35, 0.62, 0.42, 0.52), c1)
         m.add(rbox(0, -0.03, 0.62, 0.52, 0.42, 0.36), c2)
@@ -358,29 +361,6 @@ def bot(kind, rng):
         m.add(_shift(W_, (0, 0, -1.2)), "black").add(_shift([([[(p[2], p[1], p[0]) for p in row] for row in R], w, k) for R, w, k in ball(0.2, (0, 0, 0), 14, (1, 1, 0.8))], (0, 0, -1.2)), "steel")
         for s in (-1, 1):
             m.add(limb([(s * 0.22, 0, -0.75), (s * 0.24, 0, -1.2)], [0.07, 0.07], 10), "steel")
-    elif kind == "alien":
-        c = ch(["lime", "green", "purple", "blue", "pink", "mint"])
-        W_ = [(0, 0.02), (0.03, 0.12), (0.12, 0.24), (0.3, 0.46), (0.55, 0.72), (0.75, 0.75), (0.9, 0.56), (0.98, 0.25), (1, 0.02)]
-        m.add(_net(lambda a, b: (curve(W_, a) * math.cos(TAU * b), 0.82 * curve(W_, a) * math.sin(TAU * b) - 0.02, -0.42 + 1.65 * a), 60, 80), c)
-        for s in (-1, 1):                                                     # great slanting eyes
-            E = [([[(p[0] * math.cos(0.55 * s) - p[2] * math.sin(0.55 * s), p[1], p[0] * math.sin(0.55 * s) + p[2] * math.cos(0.55 * s)) for p in row] for row in R], w, k) for R, w, k in ball(1, (0, 0, 0), 26, (0.2, 0.17, 0.34))]
-            E = [([[(p[0] - 0.0, p[1] + 0.35 * abs(p[0]) , p[2]) for p in row] for row in R], w, k) for R, w, k in E]
-            m.add(_shift(E, (s * 0.3, -0.47, 0.47)), "black")
-            m.add(ball(0.055, (s * 0.3 - 0.06, -0.66, 0.6), 8), "white")
-            m.add(ball(0.02, (s * 0.045, -0.36, 0.05), 6), "black")
-            m.add(limb([(s * 0.3, 0, -0.62), (s * 0.55, -0.1, -0.95), (s * 0.5, -0.5, -1.02)], [0.1, 0.075, 0.07], 12), c)
-            for q in (-0.13, 0, 0.13):
-                m.add(limb([(s * 0.5, -0.5, -1.02), (s * 0.5 + q, -0.66, -0.98), (s * 0.5 + q * 1.3, -0.8, -0.86)], [0.055, 0.04, 0.05], 8), c)
-            if rng.random() < 0.6:
-                m.add(limb([(s * 0.22, 0, 1.12), (s * 0.36, 0, 1.38), (s * 0.44, -0.05, 1.55)], [0.05, 0.035, 0.035], 10), c).add(ball(0.09, (s * 0.45, -0.05, 1.6), 12), "yellow")
-        m.add(limb([(-0.12, -0.3, -0.14), (0, -0.33, -0.17), (0.12, -0.3, -0.13)], [0.022, 0.026, 0.022], 8), "black")
-        m.add(limb([(0, 0.02, -0.4), (0, 0.02, -0.6)], [0.13, 0.15], 16), c)
-        m.add(_net(lambda a, b: ((0.14 + 0.36 * math.sin(math.pi / 2 * a) ** 0.6) * math.cos(TAU * b), (0.14 + 0.24 * math.sin(math.pi / 2 * a) ** 0.6) * math.sin(TAU * b), -0.55 - 0.85 * a), 30, 60, True, False), c2 if c2 != c else c3)
-        m.add(_shift(ring(0.23, 0.07, 40, 12), (0, 0, -0.6)), "yellow")
-        disc(0, -0.38, -0.95, 0.13, 0.03, "yellow")
-        for _ in range(8):
-            a, t = v(0, TAU), v(0.6, 0.92)
-            m.add(_egg(0.07, (curve(W_, t) * math.cos(a), 0.82 * curve(W_, t) * math.sin(a), -0.42 + 1.65 * t), (1, 1, 0.8), (0, 0), 7), "yellow" if c in ("lime", "green") else "pink" if c != "pink" else "purple") if math.sin(a) > -0.3 else None
     elif kind == "ufo":
         T = [(0, 0.02), (0.06, 0.42), (0.3, 0.8), (0.48, 1.18), (0.55, 1.22), (0.64, 1.1), (0.85, 0.62), (0.97, 0.45), (1, 0.42)]
         m.add(_spin(lambda u: curve(T, u), -0.32, 0.36, 60, 140), lambda u, b: c1 if u > 0.6 else "steel" if u < 0.42 else c2)

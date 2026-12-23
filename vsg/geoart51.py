@@ -37,7 +37,8 @@ class Page:
             _put(o.doc, "Art", _clip(P, o.page, AND), c or o.ink)
 
     def box(o, x0, y0, x1, y1, c=None):
-        o.put(_polys([[(x0, y0), (x1, y0), (x1, y1), (x0, y1)]]), c)
+        if x1 - x0 > 0.05 and y1 - y0 > 0.05:
+            o.put(_polys([[(x0, y0), (x1, y0), (x1, y1), (x0, y1)]]), c)
 
     def frame(o, x0, y0, x1, y1, w, c=None):
         o.put(_clip(_polys([[(x0, y0), (x1, y0), (x1, y1), (x0, y1)]]), _polys([[(x0 + w, y0 + w), (x1 - w, y0 + w), (x1 - w, y1 - w), (x0 + w, y1 - w)]]), SUB), c)
