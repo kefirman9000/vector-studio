@@ -23,7 +23,7 @@ def _rim(k, P, col, dark, size, to=0.8, n=None, ang=0.8, side=0.55):
     if not P:
         return
     k.put(P, mix(col, dark, to))
-    n = n or max(14, min(40, int(size * 300)))
+    n = n or max(24, min(90, int(size * 900)))
     m = size * side
     for q in range(1, n + 1):
         t = q / n

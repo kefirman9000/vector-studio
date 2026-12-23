@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.208.2
+
+- Wind-up toys: smoother shading.
+
 ## 1.208.1
 
 - Wind-up toys: new legs that come from the hips, with marching, high step and standing poses.
