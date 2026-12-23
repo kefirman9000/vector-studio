@@ -63,7 +63,7 @@ def _giants(who, coat, **kw):
                 k.put(C(a + look * r + 0.2 * r, b + 0.3 * r, r * 0.22), WHITE)
             line = lambda pts, w=0.13: k.put(L(pts, w, 8), ink)
             u, w = I.p(cx + 0.7, cy + 0.7, z0)
-            if who not in ("duck", "clown"):
+            if who not in ("duck", "clown", "robot", "alien", "monster"):
                 k.put(k.ell(u, w, 4.0 * s, 1.35 * s), mix(ns.lawn, ink, 0.3))
             if who == "cat":
                 put(L([(1.6, 0.6), (3.2, 0.35), (3.9, 1.4), (3.4, 2.5), (3.7, 3.2)], 0.8, 10), c)
@@ -130,6 +130,98 @@ def _giants(who, coat, **kw):
                 put(L([(-0.3, 3.55), (1.0, 3.2), (2.2, 3.6)], 0.34, 8), acc[0], 0.06)
                 for a in (-2.6, -1.2, 0.3, 1.8):                              # it floats
                     k.put(L([(a - 0.6, -0.22), (a, -0.05), (a + 0.6, -0.22)], 0.12, 6), lt(ns.water, 0.6))
+            elif who == "robot":
+                m1, m2 = c, c2
+                for e in (-1, 1):
+                    put(T([(e * 0.55, 0.3), (e * 1.35, 0.3), (e * 1.35, 1.9), (e * 0.55, 1.9)]), sh(m2, 0.12), 0.12)
+                    for q in range(3):
+                        line([(e * 0.55, 0.75 + 0.35 * q), (e * 1.35, 0.75 + 0.35 * q)], 0.07)
+                    put(M([(e * 0.35, -0.15), (e * 1.75, -0.15), (e * 1.85, 0.4), (e * 1.4, 0.75), (e * 0.5, 0.7)], 5), m1, 0.12)
+                put(L([(-1.7, 4.1), (-2.7, 3.7), (-2.75, 2.6)], 0.5, 8), sh(m2, 0.1), 0.1)
+                put(L([(1.7, 4.1), (2.7, 4.4), (3.0, 5.6)], 0.5, 8), sh(m2, 0.1), 0.1)
+                for a, b, d in ((-2.75, 2.3, -1), (3.05, 6.0, 1)):
+                    A = _clip(C(a, b + 0.15 * d, 0.62), T([(a - 0.27, b + 0.15 * d), (a + 0.27, b + 0.15 * d), (a + 0.36, b + 1.2 * d), (a - 0.36, b + 1.2 * d)]), pc.CT_DIFFERENCE)
+                    put(A, m1, 0.12)
+                put(k.box(u - 1.75 * s, w - 4.7 * s, u + 1.75 * s, w - 1.75 * s, 0.35 * s), m1, 0.24)
+                put(k.box(u - 1.2 * s, w - 4.3 * s, u + 1.2 * s, w - 2.5 * s, 0.18 * s), "#F4F0E4", 0.08, False)
+                put(T([(-0.55 + p * 0.03, 3.45 + q * 0.03) for p, q in ((16 * math.sin(t) ** 3, 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) for t in (TAU * i / 40 for i in range(40)))]), acc[0], 0.05)
+                put(C(0.6, 3.7, 0.36), WHITE, 0.03, False)
+                line([(0.6, 3.7), (0.82, 3.92)], 0.08)
+                for i in range(4):
+                    put(C(0.18 + 0.28 * i, 2.85, 0.1), acc[i], 0.02, False)
+                put(T([(-0.45, 4.65), (0.45, 4.65), (0.45, 5.15), (-0.45, 5.15)]), sh(m2, 0.12), 0.06)
+                for q in (4.82, 4.99):
+                    line([(-0.45, q), (0.45, q)], 0.06)
+                for e in (-1, 1):
+                    put(k.box(u + I.way * e * 1.75 * s - 0.3 * s, w - 6.75 * s, u + I.way * e * 1.75 * s + 0.3 * s, w - 5.95 * s, 0.12 * s), acc[0], 0.08)
+                put(L([(0, 7.4), (0, 8.2)], 0.12), ink, 0.0001, False)
+                put(C(0, 8.35, 0.28), acc[0], 0.08)
+                put(k.box(u - 1.7 * s, w - 7.5 * s, u + 1.7 * s, w - 5.1 * s, 0.45 * s), m2, 0.24)
+                put(k.box(u - 1.35 * s, w - 7.15 * s, u + 1.35 * s, w - 5.45 * s, 0.3 * s), "#1E2A44", 0.0001, False)
+                for e in (-1, 1):
+                    k.put(C(e * 0.6, 6.5, 0.34, 0.4), "#7AF0E0")
+                    k.put(C(e * 0.6 + 0.08, 6.55, 0.14, 0.18), WHITE)
+                k.put(L([(-0.5, 5.92), (0, 5.74), (0.5, 5.92)], 0.13, 8), "#7AF0E0")
+            elif who == "alien":
+                put(L([(-0.9, 1.2), (-2.2, 0.6), (-3.1, 0.9), (-3.4, 0.4)], 0.62, 10), c, 0.12)
+                put(L([(0.9, 1.2), (2.2, 0.6), (3.1, 0.9), (3.4, 0.4)], 0.62, 10), c, 0.12)
+                put(L([(-0.5, 1.0), (-1.1, 0.1), (-1.9, -0.15)], 0.7, 10), c, 0.12)
+                put(L([(0.5, 1.0), (1.1, 0.1), (1.9, -0.15)], 0.7, 10), c, 0.12)
+                put(L([(1.2, 3.2), (2.3, 3.4), (2.9, 4.6), (2.7, 5.4)], 0.55, 10), c, 0.12)
+                put(L([(-1.2, 3.2), (-2.3, 2.8), (-2.6, 1.9)], 0.55, 10), c, 0.12)
+                put(M([(-1.3, 0.8), (-1.45, 2.4), (-0.9, 3.8), (0.9, 3.8), (1.45, 2.4), (1.3, 0.8), (0, 0.4)]), c, 0.24)
+                k.put(C(0, 2.0, 0.85, 1.25), lt(c2, 0.2))
+                for q in range(4):
+                    k.put(L([(-0.6, 1.3 + 0.45 * q), (0, 1.18 + 0.45 * q), (0.6, 1.3 + 0.45 * q)], 0.07, 6), sh(c2, 0.18))
+                for e in (-1, 1):
+                    put(L([(e * 0.9, 7.2), (e * 1.3, 8.0), (e * 1.25, 8.6)], 0.2, 8), c, 0.04)
+                    put(C(e * 1.25, 8.8, 0.32), acc[2], 0.08)
+                put(M([(0, 3.5), (-1.3, 4.0), (-2.4, 5.4), (-1.9, 7.0), (0, 7.7), (1.9, 7.0), (2.4, 5.4), (1.3, 4.0)]), c, 0.28)
+                for a, b, r in ((-1.75, 6.2, 0.2), (1.7, 6.4, 0.24), (-1.3, 6.9, 0.14), (1.3, 4.35, 0.15)):
+                    k.put(C(a, b, r), sh(c, 0.22))
+                eye(-1.0, 5.5, 0.55, 0.66)
+                eye(1.0, 5.5, 0.55, 0.66)
+                eye(0, 6.45, 0.5, 0.58)
+                Mo = M([(-0.8, 4.65), (0, 4.45), (0.8, 4.65), (0.45, 4.05), (0, 3.92), (-0.45, 4.05)])
+                put(Mo, "#5A1030", 0.0001, False)
+                k.put(_clip(C(0, 3.95, 0.4, 0.28), Mo, AND), "#FF7A8A")
+                put(T([(2.3, 5.55), (3.1, 5.55), (2.7, 4.75)]), "#E8A860", 0.04)      # somebody gave it an ice cream
+                put(C(2.7, 5.85, 0.45), "#FFB0C8", 0.1)
+                put(C(2.7, 6.45, 0.36), WHITE, 0.08)
+                put(C(2.7, 6.9, 0.14), "#E8303A", 0.03)
+            elif who == "monster":
+                def fluff(P, n, amp):
+                    """An outline with tufts of fur."""
+                    Q = smooth(P, True, 14)
+                    st = len(Q) / n
+                    cx_, cy_ = sum(a for a, _ in Q) / len(Q), sum(b for _, b in Q) / len(Q)
+                    out = []
+                    for i in range(n):
+                        for q, g in ((0.0, 0.0), (0.35, 0.8), (0.6, 1.0), (0.8, 0.35)):
+                            a, b = Q[int((i + q) * st) % len(Q)]
+                            d = math.hypot(a - cx_, b - cy_) or 1
+                            out.append((a + (a - cx_) / d * amp * g, b + (b - cy_) / d * amp * g))
+                    return T(out)
+                for e in (-1, 1):
+                    put(M([(e * 0.9, 7.2), (e * 1.2, 8.3), (e * 1.9, 8.9), (e * 1.85, 7.9), (e * 1.7, 6.9)], 6), "#FFF0D0", 0.12)
+                    put(fluff([(e * 0.5, 0.1), (e * 0.5, 1.1), (e * 1.9, 1.2), (e * 2.2, 0.3), (e * 1.4, -0.2)], 12, 0.12), c, 0.14)
+                    for q in range(3):
+                        put(M([(e * (0.75 + 0.45 * q), -0.12), (e * (0.95 + 0.45 * q), -0.35), (e * (1.15 + 0.45 * q), -0.08), (e * (0.95 + 0.45 * q), 0.12)], 4), WHITE, 0.03, False)
+                put(fluff([(-2.0, 4.6), (-3.1, 3.6), (-3.2, 2.0), (-2.5, 1.8), (-2.2, 3.0), (-1.5, 3.6)], 20, 0.14), c, 0.14)
+                put(fluff([(2.0, 4.4), (3.0, 5.2), (3.6, 6.7), (3.0, 7.0), (2.4, 6.0), (1.5, 5.2)], 20, 0.14), c, 0.14)
+                put(fluff([(0, 0.4), (-1.9, 0.9), (-2.4, 3.2), (-2.1, 5.8), (-1.2, 7.2), (0, 7.6), (1.2, 7.2), (2.1, 5.8), (2.4, 3.2), (1.9, 0.9)], 44, 0.2), c, 0.3)
+                for a, b in ((-1.5, 2.6), (1.4, 2.2), (-0.7, 1.7), (0.7, 3.0), (-1.7, 4.3), (1.75, 4.4), (0, 1.3)):
+                    k.put(L([(a - 0.2, b + 0.08), (a, b - 0.1), (a + 0.2, b + 0.08)], 0.08, 5), sh(c, 0.3))
+                eye(-0.72, 5.55, 0.7, 0.78, 0.1)                              # one large eye, one small
+                eye(0.85, 5.75, 0.48, 0.54, 0.1)
+                put(M([(-0.35, 7.5), (-0.2, 8.4), (0.1, 7.9), (0.3, 8.5), (0.45, 7.45)], 4), sh(c, 0.12), 0.06)
+                Mo = M([(-1.25, 4.25), (0, 3.95), (1.25, 4.25), (0.85, 3.3), (0, 3.0), (-0.85, 3.3)])
+                put(Mo, "#4A1030", 0.0001, False)
+                for a in (-0.75, -0.25, 0.25, 0.75):
+                    k.put(_clip(T([(a - 0.18, 4.35), (a + 0.18, 4.35), (a, 3.72)]), Mo, AND), WHITE)
+                k.put(_clip(C(0, 3.0, 0.7, 0.4), Mo, AND), "#FF7A8A")
+                for e in (-1, 1):
+                    k.put(C(e * 1.55, 4.75, 0.34, 0.22), "#F7908A")
             elif who == "clown":
                 h1, h2, sk = c, c2, "#FFF8F0"
                 melt = kw.get("melt")
@@ -249,7 +341,7 @@ def _giants(who, coat, **kw):
         ns.add(cx - 0.4, cy - 0.4, z0 + 0.0002, cx + 0.8, cy + 0.8, z0 + 6.0, beast)
         folk, corner = ns.folk, ns.corner
         fl = {"floor": ns.lawn}
-        if who not in ("duck", "clown"):
+        if who not in ("duck", "clown", "robot", "alien", "monster"):
             top = {"cat": 6.9, "bear": 7.0, "frog": 6.75, "dino": 7.05}[who]
             off = {"dino": 0.55}.get(who, 0.75 if who == "frog" else 0.0)
             if who != "frog":                                                 # one is brave
@@ -267,7 +359,7 @@ def _giants(who, coat, **kw):
             t = math.pi * 0.75 + math.pi * (q + 0.5) / 9
             folk(cx + 3.2 * math.cos(t), cy + 3.2 * math.sin(t), ch(["photo", "point", "cheer"]))
         for a, b in ((-1.15, 2.2), (2.2, -1.15), (0.9, 1.85), (1.85, 0.9)):
-            folk(cx + 0.35 + a, cy + 0.35 + b, ch(["hug", "point", "cheer", "read"]), extra=None, **fl) if who not in ("duck", "clown") else None
+            folk(cx + 0.35 + a, cy + 0.35 + b, ch(["hug", "point", "cheer", "read"]), extra=None, **fl) if who not in ("duck", "clown", "robot", "alien", "monster") else None
         kd = ["kiosk", "busker", "bench", "dogs"]
         for q, (a, b) in enumerate(((3.35, -2.9), (-3.3, 2.2), (3.3, 2.3), (-0.6, 0.0))[:2]):
             corner(kd[q], cx + a, cy + b)
@@ -287,6 +379,16 @@ def giant_town(rng, W, H, pal=None):
     title = "Giant %s Sitting In The Middle Of A Busy Isometric City With Crowds, Shops And Traffic, Detailed Fun Illustration" % n
     return doc, _out("giant_town", "Giant %s In The City" % n, title, ["Giant %s" % n, "Busy Isometric City", "Search And Find Illustration"], "A huge %s has sat down in town, and everybody comes to look." % n.lower(),
                      ["giant", n.lower(), "city", "isometric", "crowd", "people", "funny", "cute", "surreal", "busy", "detailed", "toy", "street"], [coat[0], coat[1], "#E8404A", "#2F7FC8"], doc.background)
+
+
+def giant_visitor(rng, W, H, pal=None):
+    who = rng.choice(["robot", "alien", "monster"])
+    coat = rng.choice({"robot": [("#F2603A", "#B8C8D8"), ("#3F8FD8", "#F2D08A"), ("#2FA88A", "#E8E0D0"), ("#F2B82E", "#A8B4CC")], "alien": [("#7ACB5A", "#E8F6B0"), ("#8A7AE0", "#E4DCFF"), ("#4FC0B8", "#E0F8E0"), ("#F27AB0", "#FFE4F0")], "monster": [("#F2C23A", "#FFFFFF"), ("#E86AA8", "#FFFFFF"), ("#F28A3A", "#FFFFFF"), ("#D8564A", "#FFFFFF")]}[who])
+    doc, info = _city(rng, W, H, giant=_giants(who, coat))
+    n = {"robot": "Robot", "alien": "Alien", "monster": "Furry Monster"}[who]
+    title = "Giant Friendly %s In The Middle Of A Busy Isometric City With Crowds, Shops And Traffic, Funny Detailed Illustration" % n
+    return doc, _out("giant_visitor", "Giant %s In The City" % n, title, ["Giant %s" % n, "Busy Isometric City", "Search And Find Illustration"], "A huge friendly %s visits the town, and everybody comes to say hello." % n.lower(),
+                     ["giant", n.lower(), "city", "isometric", "crowd", "people", "funny", "friendly", "science fiction", "busy", "detailed", "street"], [coat[0], coat[1], "#E8404A", "#2F7FC8"], doc.background)
 
 
 def giant_clown(rng, W, H, pal=None):
@@ -339,7 +441,7 @@ def _two(doc, paper, a, b, t):
 HIVE = [("#2A2F55", "#F7F1E6", "#1E2036", "#5FB072", "#5FC4E4", ["#F28B6B", "#F7C85A", "#7FC4C0", "#E86A7A", "#8F8AD8", "#F4B6C4", "#6FA8DC"], ["#E8404A", "#2F6FC8", "#FFC62E", "#2FA07A", "#8A4AC8"], "#CFEFFA", "Bright"), ("#1C1838", "#F0EAF8", "#120E28", "#3F9A78", "#4FA0E0", ["#C8507A", "#4A58B8", "#E88A4A", "#2F8A90", "#7A4AA8", "#D8A83F", "#3F6A9A"], ["#FF5F7A", "#4FC8F0", "#FFD84A", "#5FE0A0", "#C07AFF"], "#FFE9A8", "Evening"), ("#7A4A3A", "#FFF6E8", "#3A1E1A", "#8FA84A", "#7AC0C0", ["#E8A05A", "#D8684A", "#F2D49A", "#8FB0A0", "#C88A7A", "#F6C0A0", "#7A9AA8"], ["#C8323A", "#1F7F8F", "#F2AE2E", "#5F8F3F", "#8A4A7A"], "#E6F4F0", "Warm")]
 
 
-def _hive(rng, W, H, **print_):
+def _hive(rng, W, H, holiday=None, **print_):
     def scene(ns):
         k, I, F, B, add, folk, acc, ink, v, ch = ns.k, ns.I, ns.F, ns.B, ns.add, ns.folk, ns.acc, ns.ink, ns.v, ns.ch
         sh, lt, wood, stack, flat, walls, lawn, water, glass, pt = ns.sh, ns.lt, ns.wood, ns.stack, ns.flat, ns.walls, ns.lawn, ns.water, ns.glass, ns.pt
@@ -445,7 +547,8 @@ def _hive(rng, W, H, **print_):
 
             def p(r, a, b, act, q=0.0, **o):
                 o.setdefault("floor", r.fl)
-                o.setdefault("hat", None if rng.random() < 0.8 else ch(["cap", "beanie", "phones"]))
+                if not holiday or "wear" in o:
+                    o.setdefault("hat", None if rng.random() < 0.8 else ch(["cap", "beanie", "phones"]))
                 o.setdefault("extra", None)
                 folk(r.x + a, r.y + b, act, r.z + q, h=o.pop("h", 1.22), **o)
 
@@ -974,6 +1077,10 @@ def _hive(rng, W, H, **print_):
             r.b(2.95, 2.9, 0, 0.35, 0.35, 0.4, a4)
 
         rooms = [living, kitchen, bath, bedroom, gamer, band, studio, gym, library, green, laundry, dining, nursery, fish, disco, robot, pool, stars, barber, ghosts, party, office]
+        themed, dress = [], None
+        if holiday:
+            from .geoart47 import holiday_rooms
+            themed, dress, named = holiday_rooms(ns, D, h, holiday)
         floors = [lt(wood, 0.25), white, lt(walls[2], 0.3), lt(walls[1], 0.35), sh(wood, 0.1), lt(walls[4], 0.4)]
         ox, oy = v(-1.8, 1.8), v(-1.8, 1.8)
         N, cells = 9, []
@@ -988,6 +1095,9 @@ def _hive(rng, W, H, **print_):
         for i, j, x, y, z in cells:
             if not deck:
                 deck = rng.sample(rooms, len(rooms))
+                if themed:                                                    # two holiday rooms for every ordinary one
+                    a, b = rng.sample(themed, len(themed)), rng.sample([q for q in rooms if q not in themed], len(themed) // 2)
+                    deck = [q for i_, q in enumerate(a) for q in ([q, b[i_ // 2]] if i_ % 2 and i_ // 2 < len(b) else [q])]
             near = [(i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1), (i + 1, j - 1), (i - 1, j + 1), (i + 1, j + 1), (i - 1, j - 1)]
             q = next((n for n, f in enumerate(deck) if f not in [had.get(e) for e in near]), 0)
             f = deck.pop(q)
@@ -997,11 +1107,20 @@ def _hive(rng, W, H, **print_):
             col[(i, j)] = c
             r = Room(x, y, z, c, sh(c, 0.16), ch(floors))
             f(r)
+            if dress:
+                dress(r)
             r.shell()
         I.flush()
         seal(ns.doc, W, H)
         nice = {"living": "Living Room", "kitchen": "Kitchen", "bath": "Bathroom", "bedroom": "Bedroom", "gamer": "Gaming Room", "band": "Band Practice", "studio": "Art Studio", "gym": "Gym", "library": "Library", "green": "Greenhouse", "laundry": "Laundry", "dining": "Dining Room", "nursery": "Kids Room", "fish": "Aquarium", "disco": "Disco", "robot": "Robot Workshop", "pool": "Swimming Pool", "stars": "Observatory", "barber": "Barber Shop", "ghosts": "Haunted Room", "party": "Birthday Party", "office": "Office"}
+        if holiday:
+            nice.update(named)
         T3 = [nice[q] for q in told[:3]]
+        if holiday:
+            word, key, more = {"xmas": ("Christmas", "room_xmas", ["christmas", "santa", "holiday", "winter", "gifts"]), "spook": ("Halloween", "room_spooky", ["halloween", "spooky", "pumpkin", "costumes", "ghosts"]), "love": ("Valentine's Day", "room_valentine", ["valentine", "love", "hearts", "romantic", "couple"])}[holiday]
+            title = "%s House With Many Isometric Rooms, %s, %s And %s, Detailed Search And Find Illustration" % (word, *T3)
+            return ns.doc, _out(key, "%s Rooms: %s, %s, %s" % (word, *T3), title, ["%s House Interior" % word, "Isometric Rooms", "Search And Find Illustration"], "A house full of little %s rooms: %s." % (word, ", ".join(nice[q].lower() for q in told[:6])),
+                                more + ["isometric", "rooms", "house", "interior", "cutaway", "people", "detailed", "search and find"], [walls[0], *acc[:3]], ns.road)
         title = "Isometric Rooms Stacked Like Steps With %s, %s And %s, Cutaway House Full Of People, Detailed Illustration" % tuple(T3)
         return ns.doc, _out("room_hive", "Hive Of Rooms: %s, %s, %s" % tuple(T3), title, ["Isometric Rooms", "Cutaway House With People", "Daily Life Illustration"], "Little open rooms climb over each other: %s." % ", ".join(nice[q].lower() for q in told[:6]),
                             ["isometric", "rooms", "house", "interior", "cutaway", "people", "home", "daily life", "apartment", "detailed", "search and find", *[q.lower() for q in T3[:2]]], [walls[0], *acc[:3]], ns.road)
@@ -1022,5 +1141,20 @@ def duo_hive(rng, W, H, pal=None):
                      ["isometric", "rooms", "house", "interior", "two color", "duotone", "screen print", "people", "daily life", "cutaway", "graphic", "limited palette"], [a, b, t], paper)
 
 
-STYLES = {"giant_clown": "Giant clown in the busy city (isometric)", "duo_hive": "Hive of little rooms in two inks (isometric)", "giant_town": "Giant toy animal in the busy city (isometric)", "duo_city": "Busy city in two inks (isometric)", "room_hive": "Hive of little open rooms (isometric)"}
-GENERATORS = {"giant_clown": giant_clown, "duo_hive": duo_hive, "giant_town": giant_town, "duo_city": duo_city, "room_hive": room_hive}
+def room_xmas(rng, W, H, pal=None):
+    from .geoart47 import XMAS
+    return _hive(rng, W, H, holiday="xmas", theme="winter", pals=XMAS)
+
+
+def room_spooky(rng, W, H, pal=None):
+    from .geoart47 import SPOOKY
+    return _hive(rng, W, H, holiday="spook", theme="spook", pals=SPOOKY)
+
+
+def room_valentine(rng, W, H, pal=None):
+    from .geoart47 import LOVE
+    return _hive(rng, W, H, holiday="love", pals=LOVE)
+
+
+STYLES = {"giant_visitor": "Giant robot, alien or monster in the busy city (isometric)", "room_xmas": "Christmas house of little rooms (isometric)", "room_spooky": "Halloween house of little rooms (isometric)", "room_valentine": "Valentine house of little rooms (isometric)", "giant_clown": "Giant clown in the busy city (isometric)", "duo_hive": "Hive of little rooms in two inks (isometric)", "giant_town": "Giant toy animal in the busy city (isometric)", "duo_city": "Busy city in two inks (isometric)", "room_hive": "Hive of little open rooms (isometric)"}
+GENERATORS = {"giant_visitor": giant_visitor, "room_xmas": room_xmas, "room_spooky": room_spooky, "room_valentine": room_valentine, "giant_clown": giant_clown, "duo_hive": duo_hive, "giant_town": giant_town, "duo_city": duo_city, "room_hive": room_hive}

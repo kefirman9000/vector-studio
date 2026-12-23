@@ -19,8 +19,10 @@ STEPS = [("#5B3A78", "#FFF4E8", "#2A1A40", "#6FBF8A", "#6FD0E8", ["#F2907A", "#F
          ("#6A2A2A", "#FFF2DC", "#3A1418", "#9AB84A", "#5FC0C8", ["#E8703A", "#F2A03A", "#D84A3A", "#F7C86A", "#B8404A", "#F7E0B0", "#E88A5A"], ["#2F9AA8", "#D8344A", "#FFD84A", "#5A8A3F", "#7A3F8A"], "#6A2430", "Canyon"), ("#2A2450", "#E8E4FF", "#151030", "#4FA89A", "#6FA8F8", ["#6A5AC0", "#8A6AD8", "#4A4AA0", "#B87AD0", "#5A78D0", "#E88AB8", "#3F3F88"], ["#FFD04A", "#FF6F8A", "#6FE0D0", "#FFA04A", "#B0A0FF"], "#FFD97A", "Moonlight"),
          ("#D8D0E8", "#FFFFFF", "#3A3560", "#9AD0A0", "#B0E4F4", ["#FFC8C0", "#FFE4B8", "#C8E4F4", "#D8CCF4", "#C4ECD4", "#FFD8E4", "#F4ECE0"], ["#F2788A", "#6FA8E8", "#FFD06A", "#7FC8A8", "#A890E0"], "#6A5FA0", "Pastel")]
 
+FROST = [("#1C2450", "#F4F8FF", "#121838", "#3F8A78", "#BFE4F8", ["#4A5AA8", "#6A6AC0", "#8A5AA8", "#3F7AA8", "#A86A98", "#5A80C0", "#C88A7A"], ["#F0404E", "#5FA8F0", "#FFD04A", "#3FB07A", "#C070C8"], "#FFD97A", "Snowy Night"), ("#7F92B4", "#FFFFFF", "#26304F", "#3F8F6A", "#C8ECFA", ["#D88A7A", "#E8B87A", "#8FB0CC", "#C88AA0", "#7FB0A0", "#E8D0B0", "#A898C8"], ["#D8303A", "#2F6FB0", "#F7C23A", "#1F8A5A", "#A0508A"], "#FFE08A", "Snowy Day"), ("#3A1E4A", "#F0ECFF", "#22102E", "#4A8A7A", "#C4DCFA", ["#8A4A8A", "#B85A7A", "#6A4AA0", "#D87A6A", "#5A5AA8", "#A06AB0", "#E8A070"], ["#FF5A5F", "#6FB0F0", "#FFD04A", "#4FBF8A", "#D080E0"], "#FFD070", "Snowy Dusk")]
 
-def stair_town(rng, W, H, pal=None):
+
+def _stairs(rng, W, H, snow=False):
     def scene(ns):
         k, I, F, B, add, folk, acc, ink, v, ch = ns.k, ns.I, ns.F, ns.B, ns.add, ns.folk, ns.acc, ns.ink, ns.v, ns.ch
         sh, lt, stack, flat, walls, lawn, water, glass, white, pt = ns.sh, ns.lt, ns.stack, ns.flat, ns.walls, ns.lawn, ns.water, ns.glass, ns.walk, ns.pt
@@ -60,6 +62,38 @@ def stair_town(rng, W, H, pal=None):
             P = [I.p(x + a, y + b, z + q) for a in (0, D) for b in (0, D) for q in (-3, 1)]
             if max(p[0] for p in P) > 0 and min(p[0] for p in P) < X and max(p[1] for p in P) > 0 and min(p[1] for p in P) < Y:
                 see.append((i, j))
+        def faces(x, y, z, low, c, what, i, j, fx, fy, l_):
+            # doors, windows, arches on the two faces
+            for on, fl in (("y", fy), ("x", fx)):
+                ht = (l_ - fl) * u
+                e = (y if on == "y" else x) + D
+                m0 = (x if on == "y" else y) + D / 2
+                zf = fl * u
+                cc = c if on == "y" else sh(c, 0.34)
+                R = lambda a, b, w_, h_, col, g=0.004, arch=True, lw=0.8: F([pt(on, e, a - w_, b, g), pt(on, e, a + w_, b, g)] + ([pt(on, e, a + w_ * math.cos(math.pi * q / 14), b + h_ + w_ * math.sin(math.pi * q / 14), g) for q in range(15)] if arch else [pt(on, e, a + w_, b + h_, g), pt(on, e, a - w_, b + h_, g)]), col, lw > 0, lw or 1)
+                t = (i * 7 + j * 13 + (3 if on == "x" else 0)) % 10
+                blocked = kind.get((i, j + 1) if on == "y" else (i + 1, j))
+                if ht > 1.2 and t < 6 and not blocked:                    # a door on the floor in front
+                    R(m0, zf, 0.36, 0.62, lt(cc, 0.4), 0.004)
+                    R(m0, zf, 0.27, 0.62, glass if t < 3 else acc[t % 5], 0.006)
+                    if t >= 3:
+                        I.line([pt(on, e, m0, zf, 0.008), pt(on, e, m0, zf + 0.88, 0.008)], 0.8)
+                    if ht > 2.4:
+                        for q in range(int((ht - 1.35) / 1.0)):
+                            for a in (-0.36, 0.36):
+                                R(m0 + a, zf + 1.4 + 1.0 * q, 0.17, 0.32, glass, 0.005)
+                elif ht > 1.2 and what == "pool" and t < 9:               # water runs over
+                    F([pt(on, e, m0 - 0.34, zf, 0.004), pt(on, e, m0 + 0.34, zf, 0.004), pt(on, e, m0 + 0.34, zf + ht, 0.004), pt(on, e, m0 - 0.34, zf + ht, 0.004)], water if on == "y" else sh(water, 0.12), lw=0.7)
+                    for a in (-0.2, 0.0, 0.2):
+                        I.line([pt(on, e, m0 + a, zf + 0.1 + abs(a), 0.006), pt(on, e, m0 + a, zf + ht - 0.15, 0.006)], 1.1, WHITE)
+                elif ht > 0.9 and t < 8 and not blocked:
+                    for q in range(max(1, int((ht - 0.2) / 0.95))):
+                        for a in (-0.38, 0.38):
+                            R(m0 + a, zf + 0.35 + 0.95 * q, 0.17, 0.3, glass if (q + t) % 2 else acc[(t + q) % 5], 0.005)
+                elif ht > 0.5 and not blocked:
+                    for q in range(3):
+                        F([pt(on, e, m0 - D / 2, zf + ht * (q + 0.35) / 3, 0.004), pt(on, e, m0 + D / 2, zf + ht * (q + 0.35) / 3, 0.004), pt(on, e, m0 + D / 2, zf + ht * (q + 0.7) / 3, 0.004), pt(on, e, m0 - D / 2, zf + ht * (q + 0.7) / 3, 0.004)], lt(cc, 0.22), False)
+
         busy = 0
         for i, j in see:
             l_, x, y = lev[(i, j)], i * D, j * D
@@ -83,17 +117,32 @@ def stair_town(rng, W, H, pal=None):
                         F([(a, y + D, b) for a, b in prof], cs, lw=0.8)
                         for q in range(n):
                             a0, a1, b0, b1 = x + D * q / n, x + D * (q + 1) / n, z - hh * q / n, z - hh * (q + 1) / n
-                            F([(a0, y, b0), (a1, y, b0), (a1, y + D, b0), (a0, y + D, b0)], lt(c, 0.55), lw=0.45)
+                            F([(a0, y, b0), (a1, y, b0), (a1, y + D, b0), (a0, y + D, b0)], WHITE if snow else lt(c, 0.55), lw=0.45)
                             F([(a1, y, b0), (a1, y + D, b0), (a1, y + D, b1), (a1, y, b1)], sh(c, 0.3), lw=0.45)
                     else:
                         prof = [(y, zb)] + [p for q in range(n) for p in ((y + D * q / n, z - hh * q / n), (y + D * (q + 1) / n, z - hh * q / n))] + [(y + D, zb)]
                         F([(x + D, a, b) for a, b in prof], sh(c, 0.3), lw=0.8)
                         for q in range(n):
                             a0, a1, b0, b1 = y + D * q / n, y + D * (q + 1) / n, z - hh * q / n, z - hh * (q + 1) / n
-                            F([(x, a0, b0), (x + D, a0, b0), (x + D, a1, b0), (x, a1, b0)], lt(c, 0.55), lw=0.45)
+                            F([(x, a0, b0), (x + D, a0, b0), (x + D, a1, b0), (x, a1, b0)], WHITE if snow else lt(c, 0.55), lw=0.45)
                             F([(x, a1, b0), (x + D, a1, b0), (x + D, a1, b1), (x, a1, b1)], cs, lw=0.45)
                 add(x, y, zb, x + D, y + D, z - 0.02 if dz > 1 else zb + 0.05, steps)
-                if rng.random() < 0.62:                                       # somebody on the way
+                if snow and dz >= 2 and rng.random() < 0.45:                  # down on a sled
+                    q = n // 2
+                    px, py = (x + D * 0.5, y + D * 0.5)
+                    zz = z - dz * u * 0.42
+
+                    def sled(px=px, py=py, zz=zz, w=w, sc=ch(acc)):
+                        d = (0.45, 0.0) if w == "x" else (0.0, 0.45)
+                        sl = dz * u / D
+                        for e in (-0.14, 0.14):
+                            o = (0, e) if w == "x" else (e, 0)
+                            I.line([(px - d[0] + o[0], py - d[1] + o[1], zz + 0.45 * sl + 0.05), (px + d[0] + o[0], py + d[1] + o[1], zz - 0.45 * sl + 0.05), (px + 1.25 * d[0] + o[0], py + 1.25 * d[1] + o[1], zz - 0.45 * sl + 0.16)], 2.4, sc)
+                        a, b = (d[0] * 0.9, 0.18) if w == "x" else (0.18, d[1] * 0.9)
+                        F([(px - a, py - b, zz + (0.4 * sl if w != "x" else 0.4 * sl) + 0.14), (px + a, py - b, zz + ((-0.4 if w == "x" else 0.4) * sl) + 0.14), (px + a, py + b, zz - 0.4 * sl + 0.14), (px - a, py + b, zz + ((0.4 if w == "x" else -0.4) * sl) + 0.14)], ns.wood)
+                    add(px - 0.3, py - 0.3, z + 0.001, px + 0.2, py + 0.2, z + 0.01, sled)
+                    folk(px + 0.12, py + 0.12, "sit", z + 0.0, h=1.0, extra=None, floor=WHITE, lift=zz - z + 0.02)
+                elif rng.random() < 0.62:                                     # somebody on the way
                     q = rng.randrange(n)
                     a = D * (q + 0.5) / n
                     zz = z - dz * u * q / n
@@ -103,10 +152,22 @@ def stair_town(rng, W, H, pal=None):
                         busy += 1
                 continue
             what = ch(["plain"] * 9 + ["pool", "pool", "lawn", "lawn", "tiles", "tiles"])
-            top = lt(c, 0.42) if what in ("plain", "tiles") else water if what == "pool" else lawn
+            top = WHITE if snow and what != "pool" else lt(c, 0.42) if what in ("plain", "tiles") else water if what == "pool" else lawn
 
             def block(x=x, y=y, z=z, low=low, c=c, top=top, what=what, i=i, j=j, fx=fx, fy=fy, l_=l_):
-                B(x, y, low, D, D, z - low, c, top=lt(c, 0.42))
+                B(x, y, low, D, D, z - low, c, top=WHITE if snow else lt(c, 0.42))
+                if snow and what != "pool":                                   # snow hangs over the edges
+                    for on in ("y", "x"):
+                        e, m0 = (y if on == "y" else x) + D, x if on == "y" else y
+                        if z - low < 0.3:
+                            continue
+                        E = smooth([(m0 + D * q / 8, z - 0.1 - 0.07 * abs(math.sin(q * 1.1 + i * 1.7 + j)) - 0.06 * (q % 3 == 0)) for q in range(9)], False, 4)
+                        F([pt(on, e, m0, z, 0.012), *[pt(on, e, a, b, 0.012) for a, b in E], pt(on, e, m0 + D, z, 0.012)], WHITE if on == "y" else "#D6E2F6", lw=0.6)
+                    if what == "tiles":                                       # tracks
+                        for q in range(5):
+                            for g in (0, 1):
+                                I.disc((x + 0.25 + 0.24 * q, y + 0.7 + 0.16 * g + 0.08 * math.sin(q), z), 0.045, "z", "#C8D6EE", False)
+                    return faces(x, y, z, low, c, what, i, j, fx, fy, l_)
                 if what == "tiles":
                     for a in range(4):
                         for b in range(4):
@@ -119,39 +180,29 @@ def stair_town(rng, W, H, pal=None):
                         F([(x + e, y + e, z), (x + D - e, y + e, z), (x + D - e, y + e + 0.12, z), (x + e + 0.12, y + e + 0.12, z), (x + e + 0.12, y + D - e, z), (x + e, y + D - e, z)], sh(water, 0.22), False)
                         for q in (0.55, 0.85, 1.12):
                             I.line([(x + 0.45 + 0.13 * p, y + q + 0.045 * (p % 2), z) for p in range(6)], 0.9, WHITE)
-                # doors, windows, arches on the two faces
-                for on, fl in (("y", fy), ("x", fx)):
-                    ht = (l_ - fl) * u
-                    e = (y if on == "y" else x) + D
-                    m0 = (x if on == "y" else y) + D / 2
-                    zf = fl * u
-                    cc = c if on == "y" else sh(c, 0.34)
-                    R = lambda a, b, w_, h_, col, g=0.004, arch=True, lw=0.8: F([pt(on, e, a - w_, b, g), pt(on, e, a + w_, b, g)] + ([pt(on, e, a + w_ * math.cos(math.pi * q / 14), b + h_ + w_ * math.sin(math.pi * q / 14), g) for q in range(15)] if arch else [pt(on, e, a + w_, b + h_, g), pt(on, e, a - w_, b + h_, g)]), col, lw > 0, lw or 1)
-                    t = (i * 7 + j * 13 + (3 if on == "x" else 0)) % 10
-                    blocked = kind.get((i, j + 1) if on == "y" else (i + 1, j))
-                    if ht > 1.2 and t < 6 and not blocked:                    # a door on the floor in front
-                        R(m0, zf, 0.36, 0.62, lt(cc, 0.4), 0.004)
-                        R(m0, zf, 0.27, 0.62, glass if t < 3 else acc[t % 5], 0.006)
-                        if t >= 3:
-                            I.line([pt(on, e, m0, zf, 0.008), pt(on, e, m0, zf + 0.88, 0.008)], 0.8)
-                        if ht > 2.4:
-                            for q in range(int((ht - 1.35) / 1.0)):
-                                for a in (-0.36, 0.36):
-                                    R(m0 + a, zf + 1.4 + 1.0 * q, 0.17, 0.32, glass, 0.005)
-                    elif ht > 1.2 and what == "pool" and t < 9:               # water runs over
-                        F([pt(on, e, m0 - 0.34, zf, 0.004), pt(on, e, m0 + 0.34, zf, 0.004), pt(on, e, m0 + 0.34, zf + ht, 0.004), pt(on, e, m0 - 0.34, zf + ht, 0.004)], water if on == "y" else sh(water, 0.12), lw=0.7)
-                        for a in (-0.2, 0.0, 0.2):
-                            I.line([pt(on, e, m0 + a, zf + 0.1 + abs(a), 0.006), pt(on, e, m0 + a, zf + ht - 0.15, 0.006)], 1.1, WHITE)
-                    elif ht > 0.9 and t < 8 and not blocked:
-                        for q in range(max(1, int((ht - 0.2) / 0.95))):
-                            for a in (-0.38, 0.38):
-                                R(m0 + a, zf + 0.35 + 0.95 * q, 0.17, 0.3, glass if (q + t) % 2 else acc[(t + q) % 5], 0.005)
-                    elif ht > 0.5 and not blocked:
-                        for q in range(3):
-                            F([pt(on, e, m0 - D / 2, zf + ht * (q + 0.35) / 3, 0.004), pt(on, e, m0 + D / 2, zf + ht * (q + 0.35) / 3, 0.004), pt(on, e, m0 + D / 2, zf + ht * (q + 0.7) / 3, 0.004), pt(on, e, m0 - D / 2, zf + ht * (q + 0.7) / 3, 0.004)], lt(cc, 0.22), False)
+                faces(x, y, z, low, c, what, i, j, fx, fy, l_)
             add(x, y, low, x + D, y + D, z, block)
             # who and what stands here
-            fl = lt(c, 0.42) if what in ("plain", "tiles") else top
+            if snow and what in ("lawn", "pool", "tiles"):
+                t = rng.random()
+                if what == "lawn":
+                    ns.tree(x + 0.5, y + 0.5, v(0.85, 1.15), z)
+                    if t < 0.35:
+                        ns.snowman(x + 1.1, y + 1.05, 0.72, z)
+                elif what == "pool":
+                    folk(x + 0.55, y + 0.6, ch(["skate", "skate", "dance", "yoga"]), z, extra=None, shoe=WHITE, floor=water)
+                    if t < 0.5:
+                        folk(x + 1.05, y + 1.05, ch(["skate", "cheer"]), z, extra=None, shoe=WHITE, floor=water, kid=True)
+                elif t < 0.4:
+                    ns.snowman(x + 0.8, y + 0.8, v(0.8, 1.0), z)
+                    folk(x + 1.25, y + 0.95, ch(["hug", "point", "cheer"]), z, kid=True, extra=None, floor=WHITE, f=-I.way)
+                elif t < 0.6:
+                    for q in range(3):
+                        ns.gift(x + 0.3 + 0.42 * (q % 2), y + 0.4 + 0.44 * (q // 2), acc[q], WHITE, 0.34, 0.3, z)
+                else:
+                    folk(x + 0.8, y + 0.8, ch(["walk", "wave", "carry"]), z, hold=ch(["gift", None, "box"]), floor=WHITE)
+                continue
+            fl = WHITE if snow else lt(c, 0.42) if what in ("plain", "tiles") else top
             hill = l_ - max(lev.get((i - 1, j), l_), lev.get((i, j - 1), l_))
             t = rng.random()
             if what == "lawn":
@@ -193,10 +244,24 @@ def stair_town(rng, W, H, pal=None):
                 folk(x + 0.75, y + 0.98, "sit", z, extra=None, hold=ch([None, "ice"]), floor=fl)
         I.flush()
         seal(ns.doc, W, H)
+        if snow:
+            for _ in range(int(170 * X * Y)):
+                k.put(k.ell(v(0, X), v(0, Y), ch([0.0016, 0.0022, 0.003])), WHITE)
+            title = "Isometric Winter Town Made Of Stairs And Towers In The Snow, People With Sleds, Skates And Snowmen, Cozy Holiday Illustration"
+            return ns.doc, _out("stair_snow", "Snowy Town Of Stairs (%s)" % ns.name, title, ["Snowy Isometric Town", "Winter Holiday Scene", "Tiny People In The Snow"], "Snow lies on every step, lights are on in the doors, and people skate, sled and build snowmen.",
+                                ["winter", "snow", "stairs", "isometric", "town", "people", "sled", "ice skating", "snowman", "christmas", "holiday", "architecture", "cozy"], [*walls[:3], acc[0]], ns.road)
         title = "Isometric Hillside Town Made Of Stairs, Doors, Pools And Towers With People Walking Everywhere, Colorful Architecture Illustration"
         return ns.doc, _out("stair_town", "Town Of Stairs (%s)" % ns.name, title, ["Isometric Stairs And Towers", "Dreamy Architecture", "Tiny People On Steps"], "Steps lead to doors, pools and towers, and people are on their way everywhere.",
                             ["stairs", "isometric", "architecture", "steps", "town", "people", "labyrinth", "tower", "dream", "doors", "geometric", "colorful", "maze"], [*walls[:3], acc[0]], ns.road)
-    return _city(rng, W, H, pals=STEPS, zoom=1.05, scene=scene)
+    return _city(rng, W, H, pals=FROST if snow else STEPS, zoom=1.05, scene=scene, theme="winter" if snow else None)
+
+
+def stair_town(rng, W, H, pal=None):
+    return _stairs(rng, W, H)
+
+
+def stair_snow(rng, W, H, pal=None):
+    return _stairs(rng, W, H, True)
 
 
 # ---------------------------------------------------------------- under water
@@ -488,5 +553,5 @@ def shaded_ocean(rng, W, H, pal=None):
                      ["ocean", "underwater", "sea animals", "coral reef", "marine life", "deep sea", "poster", "shading", "bold", "kelp", *[q.lower() for q in L3]], br[:3] + [greens[0]], bg)
 
 
-STYLES = {"stair_town": "Hillside town of stairs with tiny people (isometric)", "shaded_ocean": "Sea animals with soft shading"}
-GENERATORS = {"stair_town": stair_town, "shaded_ocean": shaded_ocean}
+STYLES = {"stair_snow": "Snowy town of stairs with sleds and skaters (isometric)", "stair_town": "Hillside town of stairs with tiny people (isometric)", "shaded_ocean": "Sea animals with soft shading"}
+GENERATORS = {"stair_snow": stair_snow, "stair_town": stair_town, "shaded_ocean": shaded_ocean}

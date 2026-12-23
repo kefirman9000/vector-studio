@@ -17,12 +17,19 @@ TENT = [("#0B0709", "#1B1318", "#0B0709", "#FFF4E6", "#F0382E", ["#FFC21A", "#FF
         ("#F6E7CE", "#F3C877", "#22204E", "#FFFFFF", "#E8372C", ["#F5A81C", "#E0568F", "#2F7FC4", "#1D9A7A"], "#1D7A52"), ("#07302F", "#0F4A47", "#052422", "#FFF6E2", "#F2503A", ["#FFCB2E", "#FF8FB8", "#6FD0C4", "#F2902E"], "#5FBF5A"), ("#F2A7BE", "#F7C6D3", "#4A1238", "#FFF7F0", "#D8203C", ["#FFD23F", "#2F9FD8", "#7A3FC0", "#FF7A3C"], "#1F9A78"), ("#F2B51D", "#F8CB57", "#3A1410", "#FFF8EA", "#D92B20", ["#1F8FA8", "#F2648C", "#F2702A", "#6A3FB0"], "#1E7F56")]
 
 
-def _shaded(rng, W, H, melt):
+def _shaded(rng, W, H, melt, fair=False):
     bg, disc, dk, white, red, br, leaf = _colors(rng, TENT)
     doc, k, X, Y, m = _start(W, H, bg)
     pick = lambda *no: rng.choice([c for c in br if c not in no])
     ground = rng.choice(["disc", "curtain", "rays", "disc"])
-    if ground == "rays":
+    side = rng.choice([-1, 1])
+    if fair:
+        from .geoart47 import fairground
+        fairground(k, rng, X, Y, side, bg, disc, dk, white, red, br, leaf)
+        ground = "fair"
+    if ground == "fair":
+        pass
+    elif ground == "rays":
         for q in range(16):
             a = TAU * q / 16
             k.put(k.poly([(X / 2, Y / 2), (X / 2 + 3 * math.cos(a), Y / 2 + 3 * math.sin(a)), (X / 2 + 3 * math.cos(a + TAU / 32), Y / 2 + 3 * math.sin(a + TAU / 32))]), disc)
@@ -275,7 +282,9 @@ def _shaded(rng, W, H, melt):
             S(C, c2, math.pi + ha, 0.3)
             for i in range(-3, 4):
                 S(_clip(C, T([(i * 0.09 - 0.045, -0.02), (i * 0.09, -0.09), (i * 0.09 + 0.045, -0.02), (i * 0.09, 0.05)]), AND), white, math.pi + ha, 0.08)
-    if X > 1.25 and rng.random() < (0.42 if X < 1.7 else 0.9):
+    if fair:
+        spots = [(X * (0.5 + 0.2 * side), Y * 0.66, 0.5)] if X > 1.2 else [(X / 2, Y - 0.36, 0.52)]
+    elif X > 1.25 and rng.random() < (0.42 if X < 1.7 else 0.9):
         n = 2 if X < 1.9 else 3
         spots = [(X * (i + 0.5) / n + (0.02 if i == 0 else -0.02 if i == n - 1 else 0), Y * 0.635, min(0.54, X / n * 0.68)) for i in range(n)]
     else:
@@ -285,6 +294,10 @@ def _shaded(rng, W, H, melt):
         clown(*q)
     seal(doc, W, H)
     name = "shaded_melt" if melt else "shaded_clown"
+    if fair:
+        title = "Friendly Clown At The Fair With Ferris Wheel, Striped Tents And Balloons, Bold Flat Shapes With Soft Dark Shading"
+        return doc, _out("shaded_fair", "Shaded Clown At The Fair", title, ["Clown At The Fair", "Ferris Wheel And Circus Tents", "Carnival Poster"], "A clown in front of a ferris wheel, striped tents and balloons, made of bright flat shapes that fade into the dark.",
+                         ["clown", "fair", "carnival", "ferris wheel", "circus tent", "balloons", "amusement park", "poster", "shading", "bold", "funny", "night"], br[:3] + [red], bg)
     title = ("Melting Clown Portrait" if melt else "Friendly Clown Portrait") + " In Bold Flat Shapes With Soft Dark Shading, Colorful Circus Poster Illustration"
     return doc, _out(name, "Shaded Melting Clown" if melt else "Shaded Circus Clown", title, ["Melting Clown Poster", "Surreal Clown Face", "Trippy Circus Portrait"] if melt else ["Bold Clown Portrait", "Circus Poster Illustration", "Colorful Clown Face"],
                      "A clown with a red nose, big eyes and a ruff, made of bright flat shapes that fade into the dark" + (", dripping like warm wax." if melt else "."), ["clown", "circus", "portrait", "face", "carnival", "poster", "shading", "bold", "funny", "party", "red nose"] + (["melting", "surreal", "drip"] if melt else ["show", "costume"]), [red, *br[:3]], bg)
@@ -298,5 +311,9 @@ def shaded_melt(rng, W, H, pal=None):
     return _shaded(rng, W, H, True)
 
 
-STYLES = {"shaded_clown": "Clown portraits with soft shading", "shaded_melt": "Melting clowns with soft shading"}
+def shaded_fair(rng, W, H, pal=None):
+    return _shaded(rng, W, H, False, True)
+
+
+STYLES = {"shaded_fair": "Clown at the fair with soft shading", "shaded_clown": "Clown portraits with soft shading", "shaded_melt": "Melting clowns with soft shading"}
 GENERATORS = {k: globals()[k] for k in STYLES}

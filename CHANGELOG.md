@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.218.0
+- **Christmas, Halloween and Valentine houses of little rooms (isometric):** 23 new holiday rooms (elf workshop, gingerbread bakery, Santa at the fireplace, vampire, skeleton band, monster lab, love letters, slow dance, giant teddy bear...), with garlands on every wall.
+- **Snowy town of stairs:** snow on every step, sleds, skaters and snowmen, by night, day or dusk.
+- **Giant robot, alien or monster in the busy city.**
+- **Clown at the fair with soft shading:** a ferris wheel, striped tents, a coaster and balloons behind him.
+
 ## 1.217.0
 - **Hillside town of stairs with tiny people (isometric):** steps, doors, pools, waterfalls and towers in five color moods.
 - **Sea animals with soft shading:** whale, octopus, turtle, jellyfish, puffer fish, seahorse, crab and more between corals.

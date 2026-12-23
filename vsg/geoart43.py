@@ -96,7 +96,7 @@ def _city(rng, W, H, theme=None, pals=None, skins=None, hairs=None, zoom=1.0, gi
         jump = 0.16 if act == "jump" else 0.0
 
         def draw():
-            u0, v0 = I.p(x, y, z)
+            u0, v0 = I.p(x, y, z + o.get("lift", 0.0))
             Hh = h * s * 1.12
             T = lambda pts: k.poly([(u0 + f * a * Hh, v0 - (b + jump) * Hh) for a, b in pts])
             L = lambda pts, w: pen(k, [(u0 + f * a * Hh, v0 - (b + jump) * Hh) for a, b in pts], w * Hh)
