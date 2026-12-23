@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.216.0
+- **Giant toy animal in the busy city:** a cat, teddy bear, rubber duck, frog or dinosaur has sat down in town and everybody comes to look.
+- **Busy city in two inks:** the story city as a bold two-color print on paper, in six ink pairs.
+- **Hive of little open rooms:** rooms stacked like steps, 22 kinds (kitchen, disco, haunted tea party, robot workshop, aquarium...), with somebody at home in each.
+- **Jungle animals with soft shading:** toucan, parrot, leopard, frog, chameleon and snake among big leaves.
+- Busy cities: the food truck sign no longer reaches the shop sign behind it.
+
 ## 1.215.0
 - **Busy Christmas city in the snow (isometric):** snowy roofs, shop lights and wreaths, a big tree with carol singers, an ice rink, a snowball fight, Santa's grotto, a snowman contest and a reindeer sleigh, by day or by night.
 - **Busy Halloween city (isometric):** costumes, pumpkins, ghosts and bats, a haunted house, a graveyard dance, a witches' cauldron, a giant pumpkin and a giant spider.

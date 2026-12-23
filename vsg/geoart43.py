@@ -1,6 +1,7 @@
 """story_city - a busy isometric city where something else happens on every block (own design):
 a concert, a wedding, a film set, a bank robbery, a cat in a tree, a flying saucer..., with many different people"""
 import math
+from types import SimpleNamespace
 
 import pyclipper as pc
 
@@ -25,10 +26,12 @@ SPOOK = [("#2A2048", "#66589A", "#120A24", "#3F6A4A", "#4A5AB0", ["#8A3F7A", "#4
 SHOPS = ["SNACKS", "BOOKS", "TACOS", "CAFE", "PIZZA", "FLOWERS", "TOYS", "BARBER", "SUSHI", "VINYL", "BAKERY", "HOTEL", "BIKES", "CINEMA", "SHOES", "MARKET", "DONUTS", "OPTICS", "GYM", "TEA", "HATS", "PETS", "MUSIC", "RAMEN", "TAILOR", "POST", "LAUNDRY", "GAMES"]
 
 
-def _city(rng, W, H, theme=None):
+def _city(rng, W, H, theme=None, pals=None, skins=None, hairs=None, zoom=1.0, giant=None, scene=None):
+    """The city. giant: draws somebody very large on the middle block; scene: takes all the helpers and draws something else."""
+    SK, HR = skins or SKIN, hairs or HAIR
     snow, eve = theme == "winter", theme == "spook"
     from .geoart28 import _auto, _sign, _wide
-    road, walk, ink, lawn, water, walls, acc, glass, name = _colors(rng, WINTER if snow else SPOOK if eve else CITY)
+    road, walk, ink, lawn, water, walls, acc, glass, name = _colors(rng, pals or (WINTER if snow else SPOOK if eve else CITY))
     doc = Doc(W, H, road)
     doc.layer("City")
     m = min(W, H)
@@ -39,7 +42,7 @@ def _city(rng, W, H, theme=None):
     a1, a2, a3, a4, a5 = acc
     BL, RD = 7.8, 2.7
     PT = BL + RD
-    s = 0.0435 * v(0.97, 1.05) * (1.22 if Y > 1.3 else 1.0 if X < 1.3 else 1.04)
+    s = zoom * 0.0435 * v(0.97, 1.05) * (1.22 if Y > 1.3 else 1.0 if X < 1.3 else 1.04)
     I = Iso(k, X / 2, Y / 2, s, ink, 0.00125)
     I.way = ch([1, -1])
     I.floor = walk
@@ -65,7 +68,7 @@ def _city(rng, W, H, theme=None):
             return
         f = f or ch([1, -1])
         h = h * (v(0.62, 0.72) if kid else v(0.94, 1.08))
-        skin, hair = ch(SKIN), ch(HAIR[:6] if rng.random() < 0.82 else HAIR)
+        skin, hair = ch(SK), ch(HR[:6] if rng.random() < 0.82 else HR)
         if o.get("stone"):
             skin, hair = o["stone"], mix(o["stone"], ink, 0.25)
         top = o.get("top") or ch(acc + [WHITE, ink] + walls[:3])
@@ -503,7 +506,7 @@ def _city(rng, W, H, theme=None):
                     u, w = I.p(*P3(a + 0.24, 1.004, 0.93))
                     A = _clip(k.ell(u, w, 0.11 * s, 0.13 * s) + k.poly([(u - 0.15 * s, w + 0.13 * s), (u + 0.15 * s, w + 0.13 * s), (u + 0.12 * s, w + 0.09 * s), (u - 0.12 * s, w + 0.09 * s)]), k.poly([I.p(*P3(a, 1.003, 0.78)), I.p(*P3(a + 0.48, 1.003, 0.78)), I.p(*P3(a + 0.48, 1.003, 1.26)), I.p(*P3(a, 1.003, 1.26))]), AND)
                     if A:
-                        k.put(A, ch(SKIN))
+                        k.put(A, ch(SK))
             F([P3(0.1, 1.003, 0.55), P3(L_ - 0.1, 1.003, 0.55), P3(L_ - 0.1, 1.003, 0.64), P3(0.1, 1.003, 0.64)], WHITE, False)
             F([P3(L_ + 0.003, 0.1, 0.72), P3(L_ + 0.003, 0.9, 0.72), P3(L_ + 0.003, 0.9, 1.3), P3(L_ + 0.003, 0.1, 1.3)], glass, lw=0.7)
             for a in (0.75, L_ - 0.75):
@@ -585,7 +588,7 @@ def _city(rng, W, H, theme=None):
                         Cl = k.poly([I.p(*pt(on, fr, u + p, q0 + q_, 0.01)) for p, q_ in ((-ww, 0.0), (ww, 0.0), (ww, 0.7), (-ww, 0.7))])
                         A1, A2 = _clip(k.ell(a, b + 0.2 * s, 0.17 * s, 0.13 * s), Cl, AND), _clip(k.ell(a, b, 0.1 * s, 0.115 * s), Cl, AND)
                         A3 = _clip(k.ell(a, b - 0.05 * s, 0.11 * s, 0.085 * s), Cl, AND)
-                        for A, cc in ((A1, ch(acc)), (A2, ch(SKIN)), (A3, ch(HAIR))):
+                        for A, cc in ((A1, ch(acc)), (A2, ch(SK)), (A3, ch(HR))):
                             if A:
                                 k.put(_off(A, I.lw * 0.35 * k.U, pc.JT_ROUND), ink)
                                 k.put(A, cc)
@@ -606,7 +609,7 @@ def _city(rng, W, H, theme=None):
                     n = int((u1 - u0) / 0.11)
                     if rng.random() < 0.6:                                    # a person or washing on it
                         a, b = I.p(*pt(on, fr, (u0 + u1) / 2, q0 + 0.52, 0.3))
-                        for A, cc in ((k.ell(a, b + 0.24 * s, 0.13 * s, 0.24 * s), ch(acc)), (k.ell(a, b - 0.05 * s, 0.1 * s, 0.115 * s), ch(SKIN)), (k.ell(a, b - 0.11 * s, 0.108 * s, 0.075 * s), ch(HAIR))):
+                        for A, cc in ((k.ell(a, b + 0.24 * s, 0.13 * s, 0.24 * s), ch(acc)), (k.ell(a, b - 0.05 * s, 0.1 * s, 0.115 * s), ch(SK)), (k.ell(a, b - 0.11 * s, 0.108 * s, 0.075 * s), ch(HR))):
                             k.put(_off(A, I.lw * 0.4 * k.U, pc.JT_ROUND), ink)
                             k.put(A, cc)
                     for i in range(n + 1):
@@ -1107,22 +1110,22 @@ def _city(rng, W, H, theme=None):
         dog(x + 1.7, y + 2.35, f=I.way)
 
     def food(x, y):
-        truck(x + 0.1, y + 0.2, "x", a3, WHITE, None, False, z0)
+        truck(x + 0.1, y + 0.45, "x", a3, WHITE, None, False, z0, 0.95)
 
         def board(word=ch(["TACOS", "WAFFLES", "NOODLES", "ICE CREAM", "BURGERS"])):          # stands on the roof, clear of the awning
-            hh = min(0.5, 1.9 / _wide(word, 1.0))
-            B(x + 0.12, y + 0.7, z0 + 1.45, 2.1, 0.1, hh + 0.2, ink)
-            _sign(I, word, "y", y + 0.802, x + 1.17, z0 + 1.55, hh, WHITE)
-        add(x + 0.12, y + 0.7, z0 + 1.45, x + 2.22, y + 0.81, z0 + 2.2, board)
+            hh = min(0.36, 1.9 / _wide(word, 1.0))
+            B(x + 0.12, y + 1.3, z0 + 1.16, 2.1, 0.1, hh + 0.14, ink)
+            _sign(I, word, "y", y + 1.402, x + 1.17, z0 + 1.23, hh, WHITE)
+        add(x + 0.12, y + 1.3, z0 + 1.16, x + 2.22, y + 1.41, z0 + 1.7, board)
 
         def hatch(c=a1):
             n = 7
             for i in range(n):
                 u0, u1 = x + 0.25 + 1.75 * i / n, x + 0.25 + 1.75 * (i + 1) / n
-                F([(u0, y + 1.25, z0 + 1.5), (u1, y + 1.25, z0 + 1.5), (u1, y + 1.7, z0 + 1.62), (u0, y + 1.7, z0 + 1.62)], c if i % 2 else WHITE, lw=0.6)
-        add(x + 0.25, y + 1.26, z0 + 1.46, x + 2.0, y + 1.7, z0 + 1.65, hatch)
+                F([(u0, y + 1.5, z0 + 1.14), (u1, y + 1.5, z0 + 1.14), (u1, y + 1.86, z0 + 0.98), (u0, y + 1.86, z0 + 0.98)], c if i % 2 else WHITE, lw=0.6)
+        add(x + 0.25, y + 1.51, z0 + 0.96, x + 2.0, y + 1.86, z0 + 1.15, hatch)
         for i in range(5):
-            folk(x + 0.5 + 0.52 * i, y + 1.65 + 0.1 * (i % 2), ("point", "stand", "phone", "stand", "read")[i], f=-1, hold=None)
+            folk(x + 0.5 + 0.52 * i, y + 2.05 + 0.1 * (i % 2), ("point", "stand", "phone", "stand", "read")[i], f=-1, hold=None)
         for q, (a, b) in enumerate(((0.7, 3.0), (2.2, 3.1), (3.6, 2.7), (1.5, 4.1), (3.2, 4.1))):
             parasol(x + a, y + b, acc[q])
             folk(x + a - 0.52, y + b + 0.12, "sit", z0 + 0.02, f=I.way, extra=None)
@@ -1547,7 +1550,7 @@ def _city(rng, W, H, theme=None):
                     I.line([(a + q, y + 1.17, z0 + 0.3), (a + q, y + 1.17, z0 + 0.62)], 2.0)
                 F([(a + 0.42 + p * 0.13, y + 1.173, z0 + 0.82 - q * 0.13) for p, q in _star(0, 0, 1, 5, 0.5)], a5, False)
             T, L, C = flat(x + (0.85 if I.way > 0 else 0.85), y + 0.96, z0 + 0.84, 1.0, I.way)
-            stack([(C(-0.12, 0.06, 0.13), "#C8502A"), (C(-0.1, 0.03, 0.1, 0.11), SKIN[1])], 0.5)
+            stack([(C(-0.12, 0.06, 0.13), "#C8502A"), (C(-0.1, 0.03, 0.1, 0.11), SK[1 % len(SK)])], 0.5)
             for e in (0.0, 0.05):
                 k.put(C(-0.12 + e, 0.05, 0.013), ink)
             T, L, C = flat(x + 2.8, y + 0.96, z0 + 0.84, 1.0, I.way)
@@ -1823,7 +1826,7 @@ def _city(rng, W, H, theme=None):
                 stack([(C(a, b, r), "#A8F07A")], 0.5)
         add(cx - 0.55, cy - 0.55, z0, cx + 0.55, cy + 0.55, z0 + 2.1, pot)
         for a, b, f in ((1.0, 1.5, 1), (2.0, 0.6, 1), (3.0, 1.5, -1)):
-            folk(x + a, y + b, ch(["cheer", "point", "sweep"]), f=f * I.way, skin="#A8D07A" if a == 2.0 else ch(SKIN), wear="dress", top="#4A2F7A", hat="witch", style="long", extra=None, costume=None)
+            folk(x + a, y + b, ch(["cheer", "point", "sweep"]), f=f * I.way, skin="#A8D07A" if a == 2.0 else ch(SK), wear="dress", top="#4A2F7A", hat="witch", style="long", extra=None, costume=None)
         for i in range(4):
             pumpkin(x + 0.4 + 1.1 * i, y + 2.5, (0.24, 0.3, 0.2, 0.28)[i])
 
@@ -1902,8 +1905,13 @@ def _city(rng, W, H, theme=None):
     order = [q for q in scenes if q not in first]
     rng.shuffle(order)
     order = [q for p in zip(first, order) for q in p] + order[len(first):]    # a holiday story, then an everyday one
+    if scene:
+        return scene(SimpleNamespace(**locals()))
     # ================================================================ lay out the blocks round the middle of the page
     ox, oy = v(-1.5, 1.5) - BL / 2, v(-1.5, 1.5) - BL / 2
+    if giant:                                                                 # it sits in the middle of the page
+        ox, oy = v(1.2, 1.8) - BL / 2, v(1.2, 1.8) - BL / 2
+        ns = SimpleNamespace(**locals())
     R_ = 6
     cells = [(i, j) for i in range(-R_, R_ + 1) for j in range(-R_, R_ + 1)]
     seen = []
@@ -1946,7 +1954,11 @@ def _city(rng, W, H, theme=None):
                 I.line([(x, y + 0.74 * q, z0 + 0.0005), (x + BL, y + 0.74 * q, z0 + 0.0005)], 0.3, mix(walk, ink, 0.18))
         add(x, y, 0, x + BL, y + BL, z0, plate)
         what = order[n % len(order)]
-        # no neighbour may tell the same story when they run out
+        if giant:
+            if (i, j) == (0, 0):
+                giant(ns, x + BL / 2, y + BL / 2)
+                continue
+            what = order[(n - 1) % len(order)]
         told.append(what)
         e = terrace(x, y, what == "robbery", what in ("saucer", "parade", "rescue", "balloon", "bigtree", "octopus", "hydrant", "dino"))
         a = max(e, 0.25) + (BL - max(e, 0.25) - 4.3) / 2

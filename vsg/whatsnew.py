@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.216.0": [("Retro 3D & dither", k) for k in ("giant_town", "duo_city", "room_hive", "shaded_jungle")],
     "1.215.0": [("Retro 3D & dither", k) for k in ("story_winter", "story_spooky", "story_city")],
     "1.214.0": [("Retro 3D & dither", k) for k in ("story_city", "glow_hall", "road_town")],
     "1.213.0": [("Retro 3D & dither", k) for k in ("dream_totem", "rainbow_bands", "word_town", "fun_fair", "tall_ship")],
