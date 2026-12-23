@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.228.1
+- Snow in the pixel towns no longer lands on shop signs.
+
 ## 1.228.0
 - Four new isometric pixel worlds in Isometric: a beach boardwalk with a pier, an amusement park with a roller coaster, a subway station with trains you can see into, and a Christmas town with a great tree, a market, an ice rink and Santa's sleigh.
 - Swimmers in the pixel pools have shoulders, arms and ripples round them.

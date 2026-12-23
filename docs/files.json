@@ -1,5 +1,5 @@
 {
-"build": "8a711d7c9a",
+"build": "bc598c7988",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -235,7 +235,7 @@
 "vsg/pipes.py": "28acd137fc",
 "vsg/pix.py": "2699d77e22",
 "vsg/pixelfont.py": "43c2976a7b",
-"vsg/pixiso.py": "10a5164401",
+"vsg/pixiso.py": "51affbb0a6",
 "vsg/pixkit.py": "5082aa11f4",
 "vsg/pixplaces.py": "586d9b69d7",
 "vsg/pixrooms.py": "b9f7a9f93a",
@@ -300,7 +300,7 @@
 "vsg/uploader.py": "d83f441a1b",
 "vsg/valentine2.py": "69f738f687",
 "vsg/valentines.py": "4008169131",
-"vsg/version.py": "d2f66e7373",
+"vsg/version.py": "d72bb9523d",
 "vsg/wallpaper.py": "2cd24cba73",
 "vsg/waves2.py": "e3786ffe39",
 "vsg/webgen.py": "e7576685b8",

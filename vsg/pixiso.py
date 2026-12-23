@@ -370,6 +370,8 @@ def _town(rng, W, H, name, al=0.0, saucers=0, over=None):
         p.out.append("#FFFFFF")
         for _ in range(int(w * h / 420)):
             i, j = rng.randrange(w - 1), rng.randrange(h - 1)
+            if p.F[j, i] and len(np.unique(p.R[max(0, j - 4):j + 6, max(0, i - 4):i + 6])) > 2:
+                continue                                                      # not on writing: one flake can turn an F into a P
             p.R[j, i] = k
             if rng.random() < 0.3:
                 p.R[j:j + 2, i:i + 2] = k
