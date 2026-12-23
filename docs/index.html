@@ -19,7 +19,9 @@
   header { display:flex; gap:8px; align-items:center; padding:10px 12px 6px; }
   header .logo { font-weight:700; color:var(--acc); white-space:nowrap; }
   header { flex-wrap:wrap; }
-  #wordBar { display:flex; gap:8px; flex:0 0 100%; }
+  #wordBar { display:flex; flex-wrap:wrap; gap:8px; flex:0 0 100%; }
+  .iconbtn.on { border-color:var(--acc); color:var(--acc); }
+  #dials { flex:0 0 100%; padding:4px 2px 2px; } #dials[hidden], #dialBtn[hidden] { display:none; }
   #wordBar[hidden] { display:none; }
   #wordGo { flex:0 0 auto; width:auto; margin:0; padding:9px 18px; }
   #word { flex:1; min-width:0; background:var(--card); color:var(--ink); border:1px solid #2a2f3a; border-radius:10px; padding:9px 12px; font-size:16px; }
@@ -118,6 +120,7 @@
             padding:calc(62px + env(safe-area-inset-top)) 8px calc(90px + env(safe-area-inset-bottom)); }
   body.browse #browse { display:block; }
   body:has(#wordBar:not([hidden])) #browse { padding-top:calc(112px + env(safe-area-inset-top)); }
+  body:has(#dials:not([hidden])):has(#wordBar:not([hidden])) #browse { padding-top:calc(404px + env(safe-area-inset-top)); }
   body.browse > header { position:fixed; top:0; left:0; right:0; z-index:4; background:rgba(15,17,21,.92); padding-top:calc(10px + env(safe-area-inset-top)); padding-bottom:8px; }
   body.browse #bottom, body.browse #deck { visibility:hidden; }
   #cols { display:flex; gap:8px; align-items:flex-start; }
@@ -203,7 +206,15 @@
   <button class="iconbtn" id="bBrowse" aria-label="Browse many designs"></button>
   <button class="iconbtn walls-only" id="bWalls" aria-label="My wallpapers">♥</button>
   <button class="iconbtn" id="menu" aria-label="Settings">⚙</button>
-  <div id="wordBar" hidden><input id="word" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="Type your own word (or leave empty)" aria-label="Word to draw"><button class="btn" id="wordGo">Draw</button></div>
+  <div id="wordBar" hidden><input id="word" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="Type your own word (or leave empty)" aria-label="Word to draw"><button class="btn" id="wordGo">Draw</button><button class="iconbtn" id="dialBtn" aria-label="Lettering sliders" aria-expanded="false">🎚</button>
+    <div id="dials" hidden>
+      <div class="sl"><span data-l="lt_spikes">Spikes</span><input type="range" id="d_lt_spikes" min="0" max="2.5" step="0.05" value="1"><output></output></div>
+      <div class="sl"><span data-l="lt_wings">Horns &amp; wings</span><input type="range" id="d_lt_wings" min="0" max="2.5" step="0.05" value="1"><output></output></div>
+      <div class="sl"><span data-l="lt_weight">Thickness</span><input type="range" id="d_lt_weight" min="0.5" max="2" step="0.05" value="1"><output></output></div>
+      <div class="sl"><span data-l="lt_drips">Drips</span><input type="range" id="d_lt_drips" min="0" max="2.5" step="0.05" value="1"><output></output></div>
+      <div class="sl"><span data-l="lt_wild">Wildness</span><input type="range" id="d_lt_wild" min="0" max="2.5" step="0.05" value="1"><output></output></div>
+      <div class="chips"><button class="chip" id="d_reset">Reset sliders</button></div>
+    </div></div>
 </header>
 <div id="deck"></div>
 <div id="browse"><div id="cols"></div></div>
@@ -285,10 +296,19 @@
   </div>
   <div id="edPanel">
     <div class="pane on" id="pShape">
+      <div id="e_letter" hidden>
+      <div class="sl"><span data-l="lt_spikes">Spikes</span><input type="range" id="e_lt_spikes" min="0" max="2.5" step="0.05" value="1"><output></output></div>
+      <div class="sl"><span data-l="lt_wings">Horns &amp; wings</span><input type="range" id="e_lt_wings" min="0" max="2.5" step="0.05" value="1"><output></output></div>
+      <div class="sl"><span data-l="lt_weight">Thickness</span><input type="range" id="e_lt_weight" min="0.5" max="2" step="0.05" value="1"><output></output></div>
+      <div class="sl"><span data-l="lt_drips">Drips</span><input type="range" id="e_lt_drips" min="0" max="2.5" step="0.05" value="1"><output></output></div>
+      <div class="sl"><span data-l="lt_wild">Wildness</span><input type="range" id="e_lt_wild" min="0" max="2.5" step="0.05" value="1"><output></output></div>
+      </div>
+      <div id="e_plain">
       <div class="sl"><span>Scale</span><input type="range" id="e_scale" min="0.4" max="2.5" step="0.05"><output></output></div>
       <div class="sl"><span>Density</span><input type="range" id="e_density" min="0.4" max="2.5" step="0.05"><output></output></div>
       <div class="sl"><span>Line weight</span><input type="range" id="e_stroke" min="0.3" max="3" step="0.05"><output></output></div>
       <div class="sl"><span>Variation</span><input type="range" id="e_variation" min="0" max="2" step="0.05"><output></output></div>
+      </div>
       <div class="chips"><button class="chip" id="e_layout">🎲 New layout (same style)</button></div>
     </div>
     <div class="pane" id="pColor">
@@ -355,13 +375,30 @@ const SET0 = { mode: "wall", size: "", mood: "random", bg: "palette", scale: 1, 
 let set = Object.assign({}, SET0, store.get("vs_set", {}));
 const wall = () => set.mode === "wall";
 let browsing = store.get("vs_browse", true);             // many designs to scroll through, or one at a time to swipe
-const wantsWord = () => $("cat").value === "Metal band logos" || $("style").value === "word_town";      // styles that draw a typed word
+const LETTERING = ["Metal band logos", "Graffiti writing"];
+const isLetter = (c) => LETTERING.includes(c);
+const wantsWord = () => isLetter($("cat").value) || $("style").value === "word_town";      // styles that draw a typed word
+const LT = ["lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild"];                    // the lettering sliders, 1 = as designed
+let dials = Object.assign(Object.fromEntries(LT.map((k) => [k, 1])), store.get("vs_dials", {}));
+function dialNames(c) {
+  const g = c === "Graffiti writing";
+  document.querySelectorAll('[data-l="lt_spikes"]').forEach((e) => { e.textContent = g ? "Sharpness" : "Spikes"; });
+  document.querySelectorAll('[data-l="lt_wings"]').forEach((e) => { e.textContent = g ? "Arrows & tails" : "Horns & wings"; });
+}
+function syncDials() {
+  $("dialBtn").hidden = !isLetter($("cat").value);
+  if ($("dialBtn").hidden) $("dials").hidden = true;
+  dialNames($("cat").value);
+  for (const k of LT) { $("d_" + k).value = dials[k]; $("d_" + k).nextElementSibling.textContent = Math.round(dials[k] * 100) + "%"; }
+  $("dialBtn").classList.toggle("on", LT.some((k) => dials[k] !== 1));
+}
 function setParams() {
   const p = {};
   if (set.scale !== 1) p.scale = set.scale;
   if (set.bg === "black") { p.background = "custom"; p.bg_color = "#000000"; } else if (set.bg !== "palette") p.background = set.bg;
   if (set.spec !== "auto") p.spectrum = set.spec;
   if (wantsWord() && $("word").value.trim()) p.word = $("word").value.trim();
+  if (isLetter($("cat").value)) for (const k of LT) if (dials[k] !== 1) p[k] = dials[k];
   return p;
 }
 function applyMode() {
@@ -492,7 +529,7 @@ function setupPickers() {
   $("style").value = store.get("vs_style", "");
   cat.onchange = () => { store.set("vs_cat", cat.value); fillStyles(); $("style").value = ""; store.set("vs_style", ""); restart(); };
   $("style").onchange = () => { store.set("vs_style", $("style").value); restart(); };
-  $("wordBar").hidden = !wantsWord();
+  $("wordBar").hidden = !wantsWord(); syncDials();
   updateStatus();
 }
 function fillStyles() {
@@ -501,8 +538,10 @@ function fillStyles() {
   st.disabled = !c;
   if (c) for (const [k, label] of c.styles) st.add(new Option(label, k));
 }
-function restart() {
-  $("wordBar").hidden = !wantsWord();
+let replay = [];                                          // the same designs again, after a slider moved
+function restart(again) {
+  replay = Array.isArray(again) ? again : [];
+  $("wordBar").hidden = !wantsWord(); syncDials();
   gen++;
   for (const q of queue) URL.revokeObjectURL(q.url);
   queue = [];
@@ -516,7 +555,26 @@ $("word").value = store.get("vs_word", "");
 const newWord = () => { $("word").blur(); if (store.get("vs_word", "") === $("word").value) return; store.set("vs_word", $("word").value); restart(); };
 $("wordGo").onclick = newWord;
 $("word").onkeydown = (e) => { if (e.key === "Enter") newWord(); };
+let dialTimer = 0;
+function dialsMoved() {
+  syncDials();
+  clearTimeout(dialTimer);
+  dialTimer = setTimeout(() => {
+    store.set("vs_dials", dials);
+    const b = $("browse"), on = browsing ? tiles.filter((t) => t.d && t.el.offsetTop + t.el.offsetHeight > b.scrollTop && t.el.offsetTop < b.scrollTop + b.clientHeight).map((t) => t.d) : [current, ...queue].filter(Boolean);
+    restart(on.slice(0, 8).map((d) => ({ category: d.category, style: d.style, seed: d.seed, color_seed: d.color_seed })));
+  }, 450);
+}
+for (const k of LT) $("d_" + k).addEventListener("input", (e) => { const v = parseFloat(e.target.value); dials[k] = Math.abs(v - 1) < 0.07 ? 1 : v; dialsMoved(); });
+$("d_reset").onclick = () => { for (const k of LT) dials[k] = 1; dialsMoved(); };
+$("dialBtn").onclick = () => { $("dials").hidden = !$("dials").hidden; $("dialBtn").setAttribute("aria-expanded", String(!$("dials").hidden)); };
 function askNew(id) {                                     // a new design by the pickers and settings on screen
+    const r = replay.shift();
+    if (r) {
+      worker.postMessage({ type: "make", id, category: r.category, style: r.style, seed: r.seed, params: Object.assign(setParams(), r.color_seed ? { color_seed: r.color_seed } : {}),
+                           mood: set.mood, wall: wall(), w: wall() ? artboard(...sizeOf(set.size))[0] : 0, h: wall() ? artboard(...sizeOf(set.size))[1] : 0 });
+      return;
+    }
     worker.postMessage({ type: "make", id, category: $("cat").value, style: $("style").value, seed: 1000000 + Math.floor(Math.random() * 9000000), weights: weights(), seen,
                          params: setParams(), mood: set.mood, wall: wall(), w: wall() ? artboard(...sizeOf(set.size))[0] : 0, h: wall() ? artboard(...sizeOf(set.size))[1] : 0 });
 }
@@ -623,7 +681,7 @@ function rate(kind, el, dx, dy) {
   updateStatus();
 }
 
-const DEF = { scale: 1, density: 1, stroke: 1, variation: 1, mood: "random", color_seed: 0, background: "palette", max_colors: 0, spectrum: "auto", pal: "", repeats: 0, turn: 0, tilt: 1 };
+const DEF = { scale: 1, density: 1, stroke: 1, variation: 1, mood: "random", color_seed: 0, background: "palette", max_colors: 0, spectrum: "auto", pal: "", repeats: 0, turn: 0, tilt: 1, ...Object.fromEntries(LT.map((k) => [k, 1])) };
 const MOODS = ["random", "bold", "pastel", "warm", "cool", "earthy", "ocean", "vintage", "luxury", "monochrome", "dark"];
 const BGS = [["palette", "Design's own"], ["light", "Light"], ["white", "White"], ["dark", "Dark"], ["black", "Black"]];
 const SPECS = ["auto", "spectrum", "rainbow", "holo", "candy", "ice", "fire", "mono"];
@@ -634,7 +692,7 @@ let lastKept = null, quietRate = false, edTarget = null;
 
 function edFrom(d) {
   const p = d.params || {};
-  return { scale: p.scale ?? 1, density: p.density ?? 1, stroke: p.stroke ?? 1, variation: p.variation ?? 1, mood: d.mood || "random",
+  return { scale: p.scale ?? 1, density: p.density ?? 1, stroke: p.stroke ?? 1, variation: p.variation ?? 1, ...Object.fromEntries(LT.map((k) => [k, p[k] ?? 1])), mood: d.mood || "random",
            color_seed: p.color_seed || d.color_seed || 0, background: p.background === "custom" ? "black" : (p.background || "palette"), max_colors: p.max_colors || 0,
            spectrum: p.spectrum || "auto", pal: p.custom_palette || "", repeats: p.repeats || 0, word: p.word || "",
            turn: d.iso_turn || 0, tilt: d.iso_tilt || 1, seed: d.seed };
@@ -719,11 +777,12 @@ function syncFx() {
 for (const k of FXS) $("f_" + k).addEventListener("input", (e) => { edFx[k] = parseFloat(e.target.value); syncFx(); });
 $("f_flip").onclick = () => { edFx.flip = !edFx.flip; syncFx(); };
 $("f_reset").onclick = () => { edFx = { ...FX0 }; syncFx(); };
-const SL = { scale: "e_scale", density: "e_density", stroke: "e_stroke", variation: "e_variation", turn: "e_turn", tilt: "e_tilt" };
+const SL = { scale: "e_scale", density: "e_density", stroke: "e_stroke", variation: "e_variation", turn: "e_turn", tilt: "e_tilt", ...Object.fromEntries(LT.map((k) => [k, "e_" + k])) };
 for (const [k, id] of Object.entries(SL)) {
   $(id).addEventListener("input", (e) => { edWant[k] = parseFloat(e.target.value); syncControls(); edRender(); });
 }
 function syncControls() {
+  $("e_letter").hidden = !isLetter(edTarget && edTarget.category); $("e_plain").hidden = !$("e_letter").hidden; if (edTarget) dialNames(edTarget.category);
   for (const [k, id] of Object.entries(SL)) {
     $(id).value = edWant[k];
     const v = edWant[k];
@@ -738,7 +797,7 @@ $("e_shuffle").onclick = () => { edWant.color_seed = 1 + Math.floor(Math.random(
 $("e_layout").onclick = () => { edWant.seed = 1000000 + Math.floor(Math.random() * 9000000); edRender(); };
 function edParams(w) {
   const p = {};
-  for (const k of ["scale", "density", "stroke", "variation"]) if (Math.abs(w[k] - 1) > 0.001) p[k] = w[k];
+  for (const k of ["scale", "density", "stroke", "variation", ...LT]) if (Math.abs(w[k] - 1) > 0.001) p[k] = w[k];
   if (w.color_seed) p.color_seed = w.color_seed;
   if (w.background === "black") { p.background = "custom"; p.bg_color = "#000000"; } else if (w.background !== "palette") p.background = w.background;
   if (w.spectrum !== "auto") p.spectrum = w.spectrum;

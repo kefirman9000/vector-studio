@@ -1,5 +1,7 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.220.0": [("Metal band logos", k) for k in ("metal_gore", "metal_steel", "metal_black", "metal_web", "metal_flame", "metal_hair", "metal_cells", "metal_bones")] +
+               [("Graffiti writing", k) for k in ("graf_wild", "graf_piece", "graf_throw", "graf_tag", "graf_double", "graf_wall")],
     "1.219.0": [("Retro 3D & dither", k) for k in ("toile_tales", "koi_pond", "agate_slices", "mixtapes", "cat_paws", "drop_words")],
     "1.218.0": [("Retro 3D & dither", k) for k in ("room_xmas", "room_spooky", "room_valentine", "stair_snow", "giant_visitor", "shaded_fair")],
     "1.217.0": [("Retro 3D & dither", k) for k in ("stair_town", "shaded_ocean", "giant_clown", "duo_hive")],

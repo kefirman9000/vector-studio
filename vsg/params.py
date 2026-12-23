@@ -42,6 +42,11 @@ class RenderParams:
     pop_look: str = "classic"   # pop graffiti figures: classic | light (faces, headwear, confetti) | full (own look)
     countries: str = ""         # flags: country codes or names, comma separated ("US" or "US, Canada"); "" = any
     word: str = ""                # metal band logos: the word or name to draw ("" = an abstract emblem)
+    lt_spikes: float = 1.0        # metal logos and graffiti, 1 = as designed: spikes / sharpness (0 - 2.5)
+    lt_wings: float = 1.0         #   horns and wings / flourishes and arrows (0 - 2.5)
+    lt_weight: float = 1.0        #   how thick the strokes are (0.5 - 2)
+    lt_drips: float = 1.0         #   drips (0 - 2.5)
+    lt_wild: float = 1.0          #   how unruly the letters stand (0 - 2.5)
     spectrum: str = "auto"      # op art, glitch, pipes: auto | spectrum | ice | fire | holo | candy | rainbow | mono
 
     def to_dict(self):

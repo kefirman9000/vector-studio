@@ -24,6 +24,7 @@ PICKS = [
     ("🎨", "Retro & abstract", "Retro 3D & dither"),
     ("🔷", "Logos", "Logo symbols"),
     ("🤘", "Metal logos", "Metal band logos"),
+    ("🎨", "Graffiti", "Graffiti writing"),
     ("💘", "Valentine's", "Valentine's Day"),
     ("🎄", "Holidays", "Holiday scenes"),
     ("🌈", "Backgrounds", "Abstract backgrounds"),
@@ -118,6 +119,13 @@ class _MenuEntry:
     config = configure
 
 
+# categories that draw a typed word, and what their sliders are called
+LETTERING = {
+    "Metal band logos": (("lt_spikes", "Spikes"), ("lt_wings", "Horns & wings"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
+    "Graffiti writing": (("lt_spikes", "Sharpness"), ("lt_wings", "Arrows & tails"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
+}
+
+
 class SimpleMode:
     """Mixed into App. Uses App's shared settings (sites, output folder) and worker thread."""
 
@@ -139,6 +147,7 @@ class SimpleMode:
         self.s_size = tk.StringVar(value="")
         self.s_place = tk.StringVar(value="")
         self.s_word = tk.StringVar(value="")
+        self.s_dials = {k: tk.DoubleVar(value=1.0) for k in ("lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild")}
         self._s_word_job = None
         self.s_year = tk.StringVar(value=NEXT_YEAR)
         self.s_week = tk.StringVar(value="auto")
@@ -568,17 +577,22 @@ class SimpleMode:
             ttk.Entry(pr, textvariable=self.s_place, width=28, state="readonly").pack(side="left")
             ttk.Button(pr, text="🔍 Find a place", command=lambda: self._place_search(self.s_place, self._simple_place_picked)).pack(side="left", padx=4)
             ttk.Button(pr, text="✕", width=3, command=lambda: (self.s_place.set(""), self._simple_next())).pack(side="left")
-        elif cat == "Metal band logos":
+        elif cat in LETTERING:
             box = ttk.Frame(row)
-            box.pack(side="left")
-            ttk.Label(box, text="Word or name (optional) - empty = an emblem nobody can read", style="Hint.TLabel").pack(anchor="w")
+            box.pack(side="left", anchor="n")
+            ttk.Label(box, text="Word or name (optional) - empty = a surprise", style="Hint.TLabel").pack(anchor="w")
             pr = ttk.Frame(box)
             pr.pack(anchor="w")
             en = ttk.Entry(pr, textvariable=self.s_word, width=28)
             en.pack(side="left")
             en.bind("<KeyRelease>", self._simple_word_typed)
             ttk.Button(pr, text="✕", width=3, command=lambda: (self.s_word.set(""), self._simple_word_go())).pack(side="left", padx=4)
+            ttk.Button(pr, text="↺ Reset sliders", command=self._simple_dials_reset).pack(side="left", padx=4)
             ttk.Label(box, text="Letters and numbers, up to 4 words. For designs you sell, don't use the name of a real band.", style="Hint.TLabel").pack(anchor="w")
+            row = ttk.Frame(self.s_extra)
+            row.pack(fill="x", pady=(6, 0))
+            for i, (key, lab) in enumerate(LETTERING[cat]):
+                self._simple_dial(row, i, key, lab)
         elif cat == "Calendars":
             y = datetime.date.today().year
             opt("Year", self.s_year, [NEXT_YEAR] + [str(v) for v in range(y, y + 4)], 10)
@@ -591,6 +605,46 @@ class SimpleMode:
             opt("Icon theme", self.s_theme, ["(any)"] + sorted(icons.THEMES), 16)
         if not row.winfo_children():
             row.destroy()
+
+    # ---- the sliders of the lettering categories: they redraw the designs on screen, not new ones
+    def _simple_dial(self, row, col, key, label):
+        var = self.s_dials[key]
+        head = ttk.Label(row, style="Hint.TLabel", width=17)
+        head.grid(row=0, column=col, sticky="w", padx=(0, 10))
+
+        def show():
+            v = var.get()
+            head.configure(text=f"{label}  {'·' if abs(v - 1) < 0.03 else f'{v * 100:.0f}%'}")
+
+        def moved(v):
+            v = float(v)
+            if abs(v - 1) < 0.07 and v != 1:                                  # it catches in the middle position
+                var.set(1.0)
+            show()
+            self._b_later("_simple_dials_go", 450)
+        lo, hi = (0.5, 2.0) if key == "lt_weight" else (0.0, 2.5)
+        ttk.Scale(row, from_=lo, to=hi, variable=var, length=112, command=moved).grid(row=1, column=col, sticky="w", padx=(0, 10))
+        self._s_dial_show = getattr(self, "_s_dial_show", {})
+        self._s_dial_show[key] = show
+        show()
+
+    def _simple_dials_reset(self):
+        for key, var in self.s_dials.items():
+            var.set(1.0)
+            try:
+                self._s_dial_show[key]()
+            except (KeyError, tk.TclError):
+                pass
+        self._simple_dials_go()
+
+    def _simple_dials_go(self):
+        now = {k: round(v.get(), 2) for k, v in self.s_dials.items()}
+        if now == getattr(self, "_s_dials_was", {k: 1.0 for k in now}):
+            return
+        self._s_dials_was = now
+        if self._b_many():
+            return self._b_redraw(now)
+        self._simple_opt_changed("same")
 
     @staticmethod
     def _size_label(nm):
@@ -697,8 +751,11 @@ class SimpleMode:
         if place and cat == "World maps":
             styles = ["locator", "locator3d"]
             rp.place = place
-        if cat == "Metal band logos" or pick == "word_town":
+        if cat in LETTERING or pick == "word_town":
             rp.word = self.s_word.get().strip()[:40]
+        if cat in LETTERING and self.s_cat.get() == cat:
+            for key, var in self.s_dials.items():
+                setattr(rp, key, round(var.get(), 2))
         if cat == "Calendars":
             rp.cal_year = int(self.s_year.get()) if self.s_year.get().isdigit() else 0
             rp.week_start = self.s_week.get()
@@ -769,6 +826,7 @@ class SimpleMode:
     def _pf_sig(self):
         vals = [v.get() for v in (self.s_cat, self.s_style, self.s_mood, self.s_size, self.s_holiday, self.s_bg, self.s_detail,
                                   self.s_scale, self.s_font, self.s_mixit, self.s_custom, self.s_place, self.s_word, self.s_year, self.s_week, self.s_layout, self.s_theme)]
+        vals.append(repr([round(v.get(), 2) for v in self.s_dials.values()]))
         try:
             vals.append(repr(self.settings()))
         except Exception:

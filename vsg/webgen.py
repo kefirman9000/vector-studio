@@ -27,6 +27,7 @@ WALL = {
     "World cultures": ["islamic", "papel", "rangoli", "asanoha", "cny_modern"],
     "Kawaii": ["kawaii_themes"], "Eco & green energy": ["energy", "doodles", "leafframe"], "Zodiac & astrology": ["zodiac_wheel", "zodiac_set"],
     "Video games": ["controllers", "arcade", "iso_game_level"], "Casino & games": ["roulette_wheel", "casino_pattern", "pool_table", "chess_pattern"],
+    "Graffiti writing": None,
     "Spring holidays": ["mardi_gras", "shamrocks", "game_day", "easter_eggs"],
 }
 # styles in those categories that are sheets, screens or signs rather than pictures: only when picked by name
@@ -47,7 +48,7 @@ SEEN = []            # what "Anything" and "Any style" have shown, so they keep 
 
 
 EDITABLE = {"scale", "density", "stroke", "variation", "color_seed", "background", "bg_color", "custom_palette", "max_colors", "spectrum", "repeats",
-            "people_faces", "word"}
+            "people_faces", "word", "lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild"}
 
 
 def _styles(cat, wall):
@@ -81,7 +82,7 @@ def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_js
     W, H = int(W), int(H)
     before = iso.SCENES[0]
     edits = {k: v for k, v in json.loads(params_json or "{}").items() if k in EDITABLE}
-    if cat != "Metal band logos" and st != "word_town":
+    if cat not in ("Metal band logos", "Graffiti writing") and st != "word_town":
         edits.pop("word", None)
     if "word" in edits:
         edits["word"] = str(edits["word"]).strip()[:40]

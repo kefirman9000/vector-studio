@@ -155,12 +155,32 @@ class BrowseMode:
         self.b_gen += 1
         self._b_sig = self._pf_sig()
         self.b_items, self.b_wait, self.b_fails, self.b_cleared = [], 0, 0, 0
+        self.b_stale = 0
         self.b_hover = None
         self.b_cv.delete("all")
         self.b_cv.configure(scrollregion=(0, 0, 0, 0))
         self.b_cv.yview_moveto(0)
         self.b_bottoms = []
         self._b_relayout()
+
+    def _b_redraw(self, change):
+        """A slider moved: the designs near the screen are drawn again with it, the rest makes way for new ones."""
+        self._b_sig = self._pf_sig()
+        lo, h = self.b_cv.canvasy(0), max(400, self.b_cv.winfo_height())
+        stay = [it for it in self.b_items if it["y"] < lo + 1.6 * h]
+        gone = len(stay) != len(self.b_items)
+        self.b_items = stay
+        self.b_stale = self.b_wait                                            # these were asked for with the old setting
+        if gone:
+            self._b_relayout()
+        for it in stay:
+            if it["y"] + it["h"] < lo - 0.5 * h:
+                continue
+            s = it["cur"]["s"]
+            s = dict(s, params=dict(s["params"], **change))
+            it["want"], it["busy"] = s["params"], True
+            self.b_jobs.put((self.b_gen, it["id"], s, it["cur"]["style"], it["cur"]["seed"], self._b_side(s)))
+        self._b_later("_b_tick", 20)
 
     # ------------------------------------------------------------- drawing designs in the background
     def _b_worker(self):
@@ -205,6 +225,9 @@ class BrowseMode:
             return
         if iid is None:
             self.b_wait = max(0, self.b_wait - 1)
+            if getattr(self, "b_stale", 0):
+                self.b_stale -= 1
+                return self._b_later("_b_tick", 20)
             if cur is None:
                 self.b_fails += 1
             else:
@@ -216,9 +239,9 @@ class BrowseMode:
                 self._b_region()
         else:
             it = next((q for q in self.b_items if q["id"] == iid), None)
-            if it is None:
-                return
-            it["busy"] = False
+            if it is None or (it.get("want") and cur is not None and cur["s"]["params"] != it["want"]):
+                return                                                        # gone, or a newer version is on its way
+            it["busy"], it["want"] = False, None
             if cur is None:
                 self.status.configure(text="That one couldn't be drawn. Try again.")
             else:

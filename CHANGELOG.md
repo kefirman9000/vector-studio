@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.220.0
+
+- **Metal logos: much more variety.** Eight new kinds next to the first five: scythes and cobwebs, flowing flames, scratches and hairs, flesh full of holes, blackletter with swashes, horned letters with blood, chiselled steel, and letters built from bones. All of them now vary in outline, wings, thickness and colouring (contours, misprints, moon, rays, blood, bevels and more). With no word typed they sometimes write a harmless everyday one.
+- **New category: Graffiti writing.** Quick tags, bubble throw-ups, sharp 3D pieces, wildstyle with arrows, letters with a tag across, and walls full of tags. Type your own word.
+- **Sliders for both** (PC and phone): spikes or sharpness, horns or arrows, thickness, drips, wildness. Moving one redraws the same designs, not new ones.
+
 ## 1.219.1
 
 - **The scroll is properly mixed now**, on the PC and on the phone. Genres are evenly mixed, a genre doesn't come back until at least eight others have shown, and the app remembers what you have seen between sessions, so it carries on with other styles instead of starting over.
