@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.225.0
+
+- **Twelve older styles made again, each with several different looks:** fluid waves (silk, ribbons, lines, dither), layered waves with printed patterns, landscapes (pine forest, lake, peaks, desert, sea, farm), paper cut scenes (sea, forest, city, space, balloons), AI sparkle (3D, dots, beams, a prompt box), flag hearts (glossy, waving, stitched), origami (ten figures), dominoes that really fall, sports fields from ground level, snowflake frames and villages, kawaii crowds, and sports icons that fill the page.
+- **Nine thin styles removed:** minimal tint shapes, gradient orbs, liquid blobs, aurora glow, neon shapes, ink concept art, boho shapes, Memphis confetti and gradient pills.
+- Words that run round in rings now keep a gap between one phrase and the next.
+
 ## 1.224.0
 
 - **Valentine's Day in dithered 3D:** walking and melting hearts, roses, candy hearts with words, teddy bears, love letters, chocolates, rings, balloons, lips, love potions and a clown with a heart for a nose. As single posters, panels and a full page, in the Valentine's Day category too.

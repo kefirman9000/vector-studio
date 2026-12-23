@@ -2825,3 +2825,14 @@ GENERATORS = {"flag_exact": flag_exact, "flag_waving": flag_waving, "flag_round"
               "national_day": national_day,
               "pride_flag": pride_flag, "pride_flags_set": pride_flags_set, "racing_flags": racing_flags, "pirate_flag": pirate_flag,
               "state_flag": state_flag, "state_map": state_map, "state_flags_set": state_flags_set}
+
+
+def _again(name):
+    """Made again in redo1: looked up when it is first drawn, as that module needs this one."""
+    def gen(rng, W, H, pal=None):
+        from . import redo1
+        return getattr(redo1, name)(rng, W, H, pal)
+    return gen
+
+
+STYLES['flag_heart'], GENERATORS['flag_heart'] = 'Flag heart (glossy, waving, stitched)', _again('flag_heart')

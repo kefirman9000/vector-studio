@@ -1198,3 +1198,23 @@ GENERATORS["topo_lines"] = _t2.topo_lines
 from . import trends4 as _t4  # noqa: E402
 STYLES["pop_frame"] = "Pop wavy frame (16:9, copy space)"
 GENERATORS["pop_frame"] = _t4.pop_frame
+
+
+def _again(name):
+    """Made again in redo1: looked up when it is first drawn, as that module needs this one."""
+    def gen(rng, W, H, pal=None):
+        from . import redo1
+        return getattr(redo1, name)(rng, W, H, pal)
+    return gen
+
+
+STYLES.pop('tint_shapes', None), GENERATORS.pop('tint_shapes', None)
+STYLES.pop('gradient_orbs', None), GENERATORS.pop('gradient_orbs', None)
+STYLES.pop('liquid_blobs', None), GENERATORS.pop('liquid_blobs', None)
+STYLES.pop('aurora', None), GENERATORS.pop('aurora', None)
+STYLES.pop('neon_shapes', None), GENERATORS.pop('neon_shapes', None)
+STYLES.pop('boho_shapes', None), GENERATORS.pop('boho_shapes', None)
+STYLES.pop('pills', None), GENERATORS.pop('pills', None)
+STYLES['fluid_waves'], GENERATORS['fluid_waves'] = 'Fluid waves (silk, ribbons, lines, dither)', _again('fluid_waves')
+STYLES['paper_cut'], GENERATORS['paper_cut'] = 'Paper cut scenes (sea, forest, city, space)', _again('paper_cut')
+STYLES['origami'], GENERATORS['origami'] = 'Origami animals and shapes', _again('origami')

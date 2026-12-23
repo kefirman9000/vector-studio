@@ -1451,3 +1451,14 @@ GENERATORS.update(_n3.GENERATORS)
 from . import news4 as _n4    # noqa: E402  neon fintech scenes: hexagon globe, isometric bank, isometric phone
 STYLES.update(_n4.STYLES)
 GENERATORS.update(_n4.GENERATORS)
+
+
+def _again(name):
+    """Made again in redo1: looked up when it is first drawn, as that module needs this one."""
+    def gen(rng, W, H, pal=None):
+        from . import redo1
+        return getattr(redo1, name)(rng, W, H, pal)
+    return gen
+
+
+STYLES['ai_sparkle'], GENERATORS['ai_sparkle'] = 'AI sparkle (3D, dots, prompt box)', _again('ai_sparkle')

@@ -761,7 +761,7 @@ def echo_warp(rng, W, H, pal=None):
             f = i / n
             R1, R2 = R0 * k ** i, R0 * k ** (i + 0.8)
             cx, cy = W / 2 + dx * (1 - (1 - f) ** 2), H / 2 + dy * (1 - (1 - f) ** 2)
-            w = _measure(t + " ", F, 30)
+            w = _measure(t + "  ", F, 30)
             reps = max(1, round(math.tau * (R1 + R2) / 2 / ((R1 - R2) * w / 1000)))
             for q in range(reps):
                 P = _dense(p.word(t, 0, 0, _measure(t, F, 30) / w * 1000, 1000, 30), 12)

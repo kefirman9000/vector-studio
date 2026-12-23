@@ -111,7 +111,7 @@ def _back(p, rng, a, b, how):
         t = (a, b)[i % 2]
         R = r0 + (i + 0.5) * s
         h = s * 0.72
-        w = _measure(t + " ", F, 40)
+        w = _measure(t + "  ", F, 40)
         k = max(1, round(math.tau * R / (w * h / 1000)))
         f = _measure(t, F, 40) / w
         o_ = v(0, 6)

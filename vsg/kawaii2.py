@@ -259,12 +259,46 @@ def themed_tossed(rng, W, H, pal):
     bgc = rng.choice(cols + ["#FFFFFF", "#FFF7FB", "#2B2D42", "#1D3557"]) if rng.random() < 0.85 else "#FFFFFF"
     bg = mix(bgc, "#FFFFFF", 0.55) if luminance(bgc) > 0.3 else bgc
     doc = Doc(W, H, bg)
-    layout = rng.choice(["scatter", "scatter", "grid", "big"])
+    layout = rng.choice(["scatter", "crowd", "crowd", "grid", "big"])
     s0 = min(W, H)
+    ground = rng.choice(["plain", "dots", "gingham", "rays", "clouds"])
+    soft = mix(bg, "#FFFFFF" if luminance(bg) < 0.75 else rng.choice(cols), 0.22 if luminance(bg) > 0.3 else 0.07)
+    if ground == "dots":
+        st = s0 * 0.07
+        for j in range(int(H / st) + 2):
+            for i in range(int(W / st) + 2):
+                doc.add("Ground", Shape(circle((i + 0.5 * (j % 2)) * st, j * st, st * 0.17), fill=soft))
+    elif ground == "gingham":
+        st = s0 * 0.1
+        for i in range(0, int(W / st) + 1, 2):
+            doc.add("Ground", Shape(rect(i * st, 0, st, H), fill=mix(bg, soft, 0.6)))
+        for j in range(0, int(H / st) + 1, 2):
+            doc.add("Ground", Shape(rect(0, j * st, W, st), fill=mix(bg, soft, 0.6)))
+            for i in range(0, int(W / st) + 1, 2):
+                doc.add("Ground", Shape(rect(i * st, j * st, st, st), fill=soft))
+    elif ground == "rays":
+        far = math.hypot(W, H)
+        for i in range(16):
+            a, b = i * math.tau / 16, (i + 0.5) * math.tau / 16
+            doc.add("Ground", Shape(polygon([(W / 2, H / 2), (W / 2 + far * math.cos(a), H / 2 + far * math.sin(a)), (W / 2 + far * math.cos(b), H / 2 + far * math.sin(b))]), fill=soft))
+    elif ground == "clouds":
+        for _ in range(9):
+            x, y, r = rng.uniform(0, W), rng.uniform(0, H), s0 * rng.uniform(0.05, 0.1)
+            for dx, dy, k in ((-1.1, 0.15, 0.7), (0, -0.2, 1.0), (1.05, 0.1, 0.75), (0.1, 0.3, 0.9)):
+                doc.add("Ground", Shape(circle(x + dx * r, y + dy * r, r * k), fill=soft))
     if layout == "big":                         # a few large characters
-        n = rng.randint(3, 5)
-        spots = [(W * (i + 0.5) / n, H * (0.5 + 0.08 * ((-1) ** i))) for i in range(n)]
-        sizes = [min(W / n, H) * 0.62] * n
+        n = max(1, round(W / (H * rng.choice([0.55, 0.75]))))
+        rows = max(1, round(H / (W / n)))
+        spots = [(W * (i + 0.5) / n, H * (j + 0.5) / rows + (H / rows * 0.05 * ((-1) ** (i + j)))) for j in range(rows) for i in range(n)]
+        sizes = [min(W / n, H / rows) * 0.8] * len(spots)
+    elif layout == "crowd":                     # packed close, large and small
+        spots, sizes = [], []
+        for r, tries in ((0.2, 60), (0.13, 300), (0.09, 700), (0.06, 1200)):
+            for _ in range(tries):
+                x, y, s = rng.uniform(0, W), rng.uniform(0, H), s0 * r * rng.uniform(0.9, 1.1)
+                if all(math.hypot(x - a, y - b) > (s + z) * 0.6 for (a, b), z in zip(spots, sizes)):
+                    spots.append((x, y))
+                    sizes.append(s)
     elif layout == "grid":
         cols_n = rng.choice([4, 5, 6])
         cw = W / cols_n

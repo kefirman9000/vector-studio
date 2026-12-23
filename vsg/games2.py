@@ -272,24 +272,24 @@ def _domino(doc, cx, cy, a, b, s, ang, look, L="Tiles", shadow=None, depth=True)
 
 
 def dominoes(rng, W, H, pal=None):
-    bg = rng.choice(["#FFFFFF", "#F4F1EA", "#0F5132", "#7A4A26", "#14213D"])
+    bg = rng.choice(["#FFFFFF", "#F4F1EA", "#0F5132", "#7A4A26", "#14213D", "#E8433A", "#F2B632", "#2F7FC8", "#F7C3CF"])
     look = rng.choice(["white", "white", "black", "ivory"])
     if look == "black" and bg in ("#14213D",):
         bg = "#F4F1EA"
     doc = Doc(W, H, bg)
     doc.layer("Tiles")
     shadow = mix(bg, "#000000", 0.15 if bg in ("#FFFFFF", "#F4F1EA") else 0.35)
-    layout = rng.choice(["set", "train", "falling"])
+    layout = rng.choice(["set", "falling", "falling", "falling", "falling"])
     s_ = min(W, H)
     if layout == "set":
         tiles = rng.sample([(a, b) for a in range(7) for b in range(a, 7)], 12)
         for i, (cx, cy, cw, ch) in enumerate(_grid(12, W, H, 0.06)):
-            s = min(cw * 0.42, ch * 0.32)
+            s = min(cw * 0.6, ch * 0.4)
             _domino(doc, cx, cy, *tiles[i], s, rng.uniform(-0.35, 0.35), look, shadow=shadow)
         sub, what = "Set of Domino Tiles", "a set of domino tiles with real pips, turned this way and that"
         title = "Set of Domino Tiles with Pips, Classic Dominoes Board Game Pieces, Isolated Vector Elements"
     elif layout == "train":
-        s = s_ * 0.09
+        s = s_ * rng.choice([0.12, 0.15])
         n = int(W * 0.86 / (s * 2.1))
         x = (W - n * s * 2.1) / 2 + s * 1.05
         prev = rng.randint(0, 6)
@@ -305,26 +305,15 @@ def dominoes(rng, W, H, pal=None):
             x += s * 2.1
         sub, what = "Domino Game Line", "a line of dominoes laid end to end with matching numbers"
         title = "Line of Dominoes with Matching Ends, Domino Game in Play on the Table, Board Game Vector Illustration"
-    else:
-        n = 9
-        s = min(W / (n * 1.75), H * 0.2)
-        base = H / 2 + s
-        x_start = (W - (n - 1) * s * 1.6 - s) / 2 + s * 0.5
-        for k in range(n):                                       # standing tiles, the first ones already toppling
-            x = x_start + k * s * 1.6
-            tilt = [0.55, 0.42, 0.3, 0.16][k] if k < 4 else 0.0     # tipping to the right, each resting on the next
-            px, py = x + s * 0.5, base                         # tip over the far bottom corner
-            doc.layer("Tiles")
-            _domino(doc, px - s * 0.5, base - s, rng.randint(0, 6), rng.randint(0, 6), s, 0, look, L=f"Tile {k}", depth=True)
-            if tilt:
-                for sh in doc.layer(f"Tile {k}"):
-                    sh.path = sh.path.rotate(tilt, px, py)
-        doc.add("Tiles", Shape(ellipse(W / 2, base + s * 0.05, (n - 1) * s * 0.85 + s, s * 0.12), fill=shadow))
-        sub, what = "Falling Dominoes", "a row of dominoes toppling one after another"
-        title = "Falling Dominoes, Domino Effect Chain Reaction Concept, Row of Toppling Domino Tiles, Business Concept Vector Illustration"
+    else:                                                                     # standing in a line in space, the first ones falling
+        from .redo1 import domino_run
+        doc, bg, face, pip, shape = domino_run(rng, W, H)
+        TILE_ = (face[0], pip)
+        sub, what = "Falling Dominoes", f"dominoes standing in a {shape.lower()}, toppling one after another"
+        title = f"Falling Dominoes In A {shape}, Isometric 3D Domino Effect Chain Reaction, Toppling Tiles Business Concept Vector Illustration"
     return doc, _info("dominoes", sub, title, [sub, "Domino Tiles", "Dominoes"], what[0].upper() + what[1:] + ".",
                       ["dominoes", "domino", "domino tiles", "board game", "game", "pips", "domino effect", "chain reaction",
-                       "strategy", "tiles", "leisure", "table game", "set", "illustration", "concept"], [TILE[look][0], TILE[look][1]], bg,
+                       "strategy", "tiles", "leisure", "table game", "set", "illustration", "concept"], list(TILE_) if layout == "falling" else [TILE[look][0], TILE[look][1]], bg,
                       element=layout == "set", extra=None if layout == "set" else {"themed": True, "noun": ""})
 
 

@@ -790,3 +790,16 @@ def confetti(rng, W, H, pal):
 
 GENERATORS = {"ripple": ripple, "bokeh": bokeh, "gridpaper": gridpaper, "confetti": confetti, "stepped": stepped, "arcs": arcs, "landscape": landscape, "stripes": stripes, "topo": topo, "festive": festive, "waves": waves, "lowpoly": lowpoly, "bauhaus": bauhaus, "blobs": blobs, "halftone": halftone,
               "memphis": memphis, "isometric": isometric, "sunburst": sunburst}
+
+
+def _again(name):
+    """Made again in redo1: looked up when it is first drawn, as that module needs this one."""
+    def gen(rng, W, H, pal=None):
+        from . import redo1
+        return getattr(redo1, name)(rng, W, H, pal)
+    return gen
+
+
+STYLES.pop('memphis', None), GENERATORS.pop('memphis', None)
+STYLES['waves'], GENERATORS['waves'] = 'Patterned layered waves', _again('waves')
+STYLES['landscape'], GENERATORS['landscape'] = 'Landscapes (forest, lake, desert, sea, farm)', _again('landscape')

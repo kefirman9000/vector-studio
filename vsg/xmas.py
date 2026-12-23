@@ -914,3 +914,14 @@ _r7.register(STYLES, GENERATORS, ('xmas_wreaths', 'icicle_borders'))
 
 from . import refs8 as _r8   # noqa: E402
 _r8.register(STYLES, GENERATORS, ('candy_canes',))
+
+
+def _again(name):
+    """Made again in redo1: looked up when it is first drawn, as that module needs this one."""
+    def gen(rng, W, H, pal=None):
+        from . import redo1
+        return getattr(redo1, name)(rng, W, H, pal)
+    return gen
+
+
+STYLES['xmas_snow_border'], GENERATORS['xmas_snow_border'] = 'Snowflake border background', _again('snow_border')

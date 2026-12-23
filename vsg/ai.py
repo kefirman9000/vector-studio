@@ -424,3 +424,4 @@ GENERATORS.update(_t26.AI)
 from . import techyear as _ty      # noqa: E402  the coming year loading / on a circuit board, tech news banners
 STYLES.update(_ty.STYLES)
 GENERATORS.update(_ty.GENERATORS)
+STYLES.pop("ink_concept", None), GENERATORS.pop("ink_concept", None)

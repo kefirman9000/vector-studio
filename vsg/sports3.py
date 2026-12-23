@@ -690,14 +690,13 @@ def equipment_icons(rng, W, H, pal):
              ("water bottle", lambda x, y, s: SP.bottle(doc, x, y, s * 0.9, 0, col)),
              ("dumbbell", lambda x, y, s: SP.dumbbell(doc, x, y, s * 0.9, 0, col))]
     n = rng.choice([9, 12, 16])
+    n = 10 if n == 9 and W > H * 1.3 else 15 if n == 16 and W > H * 1.3 else n
     pick = rng.sample(items, n)
-    cols_ = {9: 3, 12: 4, 16: 4}[n]
-    if W > H * 1.3:
-        cols_ = {9: 5, 12: 6, 16: 8}[n]
-    rows = math.ceil(n / cols_)
+    cols_ = max((c for c in range(2, 9) if n % c == 0), key=lambda c: min(W * 0.9 / c, H * 0.84 / (n / c)))      # the grid that lets them be largest
+    rows = n // cols_
     m = min(W, H)
     cw, ch = W * 0.9 / cols_, H * 0.84 / rows
-    s = min(cw, ch) * 0.7
+    s = min(cw, ch) * 0.78
     for i, (nm, fn) in enumerate(pick):
         x = W * 0.05 + cw * (i % cols_ + 0.5)
         y = H * 0.08 + ch * (i // cols_ + 0.5)
@@ -1104,3 +1103,14 @@ GENERATORS = {"playbook_card": playbook_card, "coach_board": coach_board, "bball
               "gameday_poster": gameday_poster, "bracket": bracket, "equipment_icons": equipment_icons, "jersey": jersey,
               "sports_awards": award_badges, "stadium_bg": stadium_bg, "sport_pattern": sport_pattern,
               "field_closeup": field_closeup, "big_game": big_game, "draft_board": draft_board}
+
+
+def _again(name):
+    """Made again in redo1: looked up when it is first drawn, as that module needs this one."""
+    def gen(rng, W, H, pal=None):
+        from . import redo1
+        return getattr(redo1, name)(rng, W, H, pal)
+    return gen
+
+
+STYLES['field_closeup'], GENERATORS['field_closeup'] = 'Field from ground level (stadium)', _again('field_closeup')
