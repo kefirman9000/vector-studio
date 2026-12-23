@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.206.1
+
+- **Still life:** every stem now goes in through the opening of its vase, flowers no longer cover each other, and the fruit stands on the table.
+- **Paisley and paper scraps:** pieces are fitted into the gaps by their real outline, so nothing overlaps and the spacing is even.
+
 ## 1.206.0
 
 - **Seven new Retro 3D & dither styles:** palm boulevard with diner, motel and cars; flower and fruit still life with soft shading; profile with rainbow curls; face made of flowing stripes; psychedelic words poured into a shape; Bauhaus toys; giant ribbon numbers with climbers.

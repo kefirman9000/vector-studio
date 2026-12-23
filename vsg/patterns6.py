@@ -59,19 +59,80 @@ def _info(style, subject, motifs, tags, colors, bg, reps):
     return pinfo(style, subject, motifs, TAGS + tags, colors, bg, reps)
 
 
-def _spread(rng, sizes, gap, tries=4000):
-    """Places round things of falling size on a tile that wraps round: [(x, y, r)]."""
-    out = []
-    for r, n in sizes:
-        got = 0
-        for _ in range(tries):
-            if got >= n:
-                break
-            x, y = rng.random(), rng.random()
-            if all(math.hypot(min(abs(x - a), 1 - abs(x - a)), min(abs(y - b), 1 - abs(y - b))) > r + q + gap for a, b, q in out):
-                out.append((x, y, r))
-                got += 1
-    return out
+class _Pack:
+    """Fits outlines into a tile that wraps round, so that none touch and the space between them stays even."""
+
+    def __init__(self, rng, gap, n=420):
+        import random
+        import numpy as np
+        self.np, self.n, self.gap = np, n, gap
+        self.rs = np.random.RandomState(random.Random(rng.random()).randrange(2 ** 31))
+        self.used = np.zeros((n, n), bool)
+        self.yy, self.xx = np.mgrid[0:n, 0:n]
+
+    def _dense(self, S, step):
+        """Points on the outline no further apart than step, and rows of points inside."""
+        np = self.np
+        S = np.asarray(S, float)
+        E = np.roll(S, -1, 0)
+        out = []
+        for p, q in zip(S, E):
+            m = max(1, int(math.hypot(*(q - p)) / step))
+            out.append(p + (q - p) * (np.arange(m) / m)[:, None])
+        return np.concatenate(out)
+
+    def _inside(self, S, P):
+        """Which of the points P lie in the ring S."""
+        np = self.np
+        c = np.zeros(len(P), bool)
+        x, y = P[:, 0], P[:, 1]
+        for (x0, y0), (x1, y1) in zip(S, list(S[1:]) + [S[0]]):
+            if y0 == y1:
+                continue
+            c ^= ((y0 > y) != (y1 > y)) & (x < (x1 - x0) * (y - y0) / (y1 - y0) + x0)
+        return c
+
+    def fit(self, S, tries=500, turn=True):
+        """Looks for a free place for the ring S (round the origin). Returns (x, y, angle) or None; the place is then taken."""
+        np, n = self.np, self.n
+        B = self._dense(S, 1.6 / n)
+        lo, hi = B.min(0), B.max(0)
+        gx, gy = np.meshgrid(np.arange(lo[0], hi[0], 3.0 / n), np.arange(lo[1], hi[1], 3.0 / n))
+        P = np.stack([gx.ravel(), gy.ravel()], 1)
+        P = P[self._inside(S, P)] if len(P) else P
+        Q = np.concatenate([B, P]) if len(P) else B
+        for _ in range(max(1, tries // 50)):
+            pos = self.rs.rand(50, 2)
+            free = ~self.used[(pos[:, 1] * n).astype(int), (pos[:, 0] * n).astype(int)]
+            pos = pos[free]
+            if not len(pos):
+                continue
+            ang = self.rs.rand(len(pos)) * TAU if turn else np.zeros(len(pos))
+            c, s = np.cos(ang)[:, None], np.sin(ang)[:, None]
+            X = np.floor((Q[None, :, 0] * c - Q[None, :, 1] * s + pos[:, :1]) * n).astype(int) % n
+            Y = np.floor((Q[None, :, 0] * s + Q[None, :, 1] * c + pos[:, 1:]) * n).astype(int) % n
+            hit = self.used[Y, X].any(1)
+            ok = np.flatnonzero(~hit)
+            if len(ok):
+                i = ok[0]
+                self.take(X[i], Y[i])
+                return float(pos[i, 0]), float(pos[i, 1]), float(ang[i])
+        return None
+
+    def take(self, X, Y):
+        """Marks these cells and a rim as wide as the gap."""
+        np, n = self.np, self.n
+        M = np.zeros((n, n), bool)
+        M[Y, X] = True
+        M |= np.roll(M, 1, 0) | np.roll(M, -1, 0)
+        M |= np.roll(M, 1, 1) | np.roll(M, -1, 1)
+        g = max(1, int(round(self.gap * n)))
+        R = M.copy()
+        for q in range(8):
+            a = TAU * q / 8
+            for d in range(1, g + 1):
+                R |= np.roll(np.roll(M, int(round(d * math.sin(a))), 0), int(round(d * math.cos(a))), 1)
+        self.used |= R
 
 
 # ---------------------------------------------------------------- stems
@@ -256,21 +317,50 @@ def paisley_party(rng, W, H, pal=None):
             put(M(1.4, 0, 0.05), c[2])
             put(M(0.75, 0.02, 0.14), c[3])
         t.motif()
-    big = rng.choice([5, 6, 7])
-    pts = _spread(rng, [(0.135, big), (0.09, 7), (0.06, 14), (0.036, 30), (0.022, 40)], -0.004)
-    for x, y, r in sorted(pts, key=lambda q: q[2]):                           # small ones first, the big ones lie on top
-        a, s = rng.uniform(0, TAU), rng.choice([1, -1])
-        if r >= 0.09:
-            paisley(x, y, r * 1.16, a, s, rng.choice(["beads", "beads", "nest", "fan"]))
-        elif r >= 0.06:
-            paisley(x, y, r * 1.12, a, s, rng.choice(["nest", "fan"]))
-        elif r >= 0.036:
+    def edge(look, s):
+        """The outer line of a motif of size 1, not turned."""
+        M = lambda z: [(s * p * z, q * z) for p, q in base]
+        o = Kit(t.tmp, "M", line)
+        o.frame(0, 0, 100, None)
+        if look == "beads":
+            P = [o.ell(s * 0.86 * math.cos(b), 0.86 * math.sin(b), 0.17) for b in (-0.35 + (math.pi + 0.7) * q / 12 for q in range(13))] + [o.ell(0, 0, 0.86), o.poly(M(2.2))]
+        elif look == "fan":
+            P = [o.ell(s * 0.62 * math.cos(b), 0.62 * math.sin(b), 0.33) for b in (math.pi * (0.02 + 0.24 * q) for q in range(5))] + [o.poly(M(2.2))]
+        else:
+            P = [o.poly(M(2.45 if look == "nest" else 2.2))]
+        R = max(_merge([r for q in P for r in q]), key=lambda z: abs(pc.Area(z)))
+        R = [(u / SC / 100, v / SC / 100) for u, v in R]
+        return R[::max(1, len(R) // 90)]
+    E = {(l, s): edge(l, s) for l in ("beads", "nest", "fan", "small") for s in (1, -1)}
+    F = _Pack(rng, 0.0085)
+    r, r0 = 0.165, 0.165
+    miss = 0
+    while r > 0.02:                                                           # large ones first, then ever smaller ones into the gaps
+        look = rng.choice(["beads", "beads", "nest", "fan"]) if r > 0.075 else rng.choice(["nest", "fan"]) if r > 0.048 else "small"
+        s = rng.choice([1, -1])
+        at = F.fit([(u * r, v * r) for u, v in E[look, s]], 700 if r > 0.05 else 450)
+        if at is None:
+            miss += 1
+            if miss > 1:
+                r, miss = r * 0.9, 0
+            continue
+        x, y, a = at
+        if look != "small":
+            paisley(x, y, r, a, s, look)
+        else:
             c = rng.sample(cs, 2)
             for z, cc in ((2.2, c[0]), (1.15, c[1])):
-                put(k.poly([(x + u, y + v) for u, v in _rot([(s * p * z * r, (q * z + 0.12) * r) for p, q in base], a)]), cc)
+                put(k.poly([(x + u, y + v) for u, v in _rot([(s * p * z * r, (q * z + (0.12 if z < 2 else 0)) * r) for p, q in base], a)]), cc)
             t.motif()
-        else:
-            put(k.ell(x, y, r * 0.62), rng.choice(cs))
+        if r == r0 and rng.random() < 0.45:                                   # only a few of the largest
+            r *= 0.9
+    for r in (0.013, 0.0095, 0.0065):                                         # dots where nothing else fits
+        ring = [(r * math.cos(TAU * q / 16), r * math.sin(TAU * q / 16)) for q in range(16)]
+        for _ in range(60):
+            at = F.fit(ring, 200, False)
+            if at is None:
+                break
+            put(k.ell(at[0], at[1], r), rng.choice(cs))
             t.motif()
     return t.done(), _info("paisley_party", "Psychedelic Paisley Drops", ["paisley", "drops", "beads"], ["paisley", "psychedelic", "1960s", "groovy", "hippie", "colorful", "bold", "boho"], cs[:4], bg, t.reps)
 
@@ -379,32 +469,18 @@ def wiggle_scraps(rng, W, H, pal=None):
     big = rng.uniform(0.075, 0.095)
     R0 = 0.0052 * rng.uniform(0.85, 1.15)
     placed = []
-    P_all = []
-    # every piece is tried at random and kept when it touches nothing, first the big ones
-    for r, n, tries in ((big, 13, 500), (big * 0.72, 26, 1100), (big * 0.48, 44, 1500), (big * 0.27, 70, 1800)):
-        got = 0
-        for _ in range(tries):
-            if got >= n:
-                break
-            x, y = rng.random(), rng.random()
-            near = [q for q in placed if math.hypot(min(abs(x - q[0]), 1 - abs(x - q[0])), min(abs(y - q[1]), 1 - abs(y - q[1]))) < r + q[2] + 0.02]
-            if any(math.hypot(min(abs(x - q[0]), 1 - abs(x - q[0])), min(abs(y - q[1]), 1 - abs(y - q[1]))) < 0.62 * min(r, q[2]) for q in near):
-                continue
-            S = [(x + u, y + v) for u, v in _scrap(rng, r)]
-            P = k.poly(S)
-            fat = _off(P, 0.0085 * k.U, pc.JT_ROUND)
-            hit = False
-            for q in near:
-                dx = round(x - q[0])
-                dy = round(y - q[1])
-                Q = [[(int(u + dx * k.U * SC), int(v + dy * k.U * SC)) for u, v in z] for z in q[3]]
-                if _clip(fat, Q, AND):
-                    hit = True
+    F = _Pack(rng, 0.011)
+    for r, n in ((big, 11), (big * 0.85, 14), (big * 0.68, 26), (big * 0.5, 44), (big * 0.36, 60), (big * 0.25, 70), (big * 0.17, 60)):
+        miss = 0
+        for _ in range(n):                                                    # large pieces first, small ones into the gaps
+            S = _scrap(rng, r)
+            at = F.fit(S[::2], 400)
+            if at is None:
+                miss += 1
+                if miss > 5:
                     break
-            if hit:
                 continue
-            placed.append((x, y, r, P))
-            got += 1
+            placed.append((at[0], at[1], r, k.poly([(at[0] + u, at[1] + v) for u, v in _rot(S, at[2])])))
     last = None
     for x, y, r, P in placed:
         c = rng.choice([q for q in cs if q != last])
@@ -413,7 +489,6 @@ def wiggle_scraps(rng, W, H, pal=None):
         k.put(_off(P, R0 * 0.5 * k.U, pc.JT_ROUND), ink)
         k.put(_off(P, -R0 * 0.5 * k.U, pc.JT_ROUND), c)
         t.motif()
-    del P_all
     return t.done(), _info("wiggle_scraps", "Outlined Paper Cutout Scraps", ["cutout shapes", "organic scraps", "squiggles"], ["cutout", "abstract", "organic shapes", "playful", "kids", "confetti", "terrazzo style", "bold outline"], cs[:5], bg, t.reps)
 
 

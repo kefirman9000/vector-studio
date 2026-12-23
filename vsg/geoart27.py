@@ -63,7 +63,7 @@ def shaded_still(rng, W, H, pal=None):
     table = Y * 0.8
     k.put(k.ell(X / 2, Y * 0.47, min(X, Y) * 0.46 if X < 1.7 else 0.47), ring)
     # the cloth: a table edge, and folds that fall over the front
-    edge = table + 0.105
+    edge = table + 0.125
     S(k.poly([(-0.1, table), (X + 0.1, table), (X + 0.1, Y + 0.1), (-0.1, Y + 0.1)]), cloth, 1.57, 0.05, 0.4)
     n = max(5, round(X / 0.13))
     for q in range(n + 1):
@@ -140,9 +140,11 @@ def shaded_still(rng, W, H, pal=None):
         S(k.poly(at(x, y, _rot(A + mid[::-1], a))), c, a + 1.57, w * 0.5)
         S(k.poly(at(x, y, _rot(B + mid[::-1], a))), mix(c, WHITE, 0.14), a - 1.57 + math.pi, w * 0.4)
 
-    def stem(p, q, bend, w=0.012, leaves=2):
-        P = smooth([p, ((p[0] + q[0]) / 2 + bend, (p[1] + q[1]) / 2), q], False, 24)
-        S(pen(k, P, w), leaf, 0, w * 0.8)
+    def stem(p, q, bend, front, w=0.012, leaves=2):
+        o, p = p, (p[0] + (p[0] - p[2]) * 0.35, p[1] - 0.05)                  # up through the opening first, then outwards
+        up = min(0.09, (p[1] - q[1]) * 0.3)
+        P = smooth([o[:2], p, (p[0] + (q[0] - p[0]) * 0.16, p[1] - up), ((p[0] + q[0]) / 2 + (q[0] - p[0]) * 0.12 + bend, (p[1] + q[1]) / 2 - up * 0.3), q], False, 16)
+        S(_clip(pen(k, P, w), front, SUB) if front else pen(k, P, w), leaf, 0, w * 0.8)            # the lower end stands behind the front of the vase
         for j in range(leaves):
             i = int(len(P) * (0.35 + 0.28 * j + rng.uniform(-0.05, 0.05)))
             i = min(len(P) - 2, i)
@@ -153,6 +155,8 @@ def shaded_still(rng, W, H, pal=None):
     # ------------------------------------------------ vases: outline by half widths, then cut into halves that slip
     PROF = {"round": [(0.26, 1.0), (0.2, 0.86), (0.24, 0.76), (0.5, 0.44), (0.42, 0.12), (0.26, 0.0)], "tall": [(0.34, 1.0), (0.2, 0.82), (0.24, 0.6), (0.38, 0.32), (0.3, 0.08), (0.24, 0)],
             "jug": [(0.32, 1.0), (0.24, 0.8), (0.46, 0.5), (0.5, 0.2), (0.4, 0.0)], "bowl": [(0.56, 1.0), (0.52, 0.66), (0.36, 0.26), (0.2, 0.0)]}
+
+    fronts = {}
 
     def vase(x, w, h, kind, c, slip=True):
         R = smooth(PROF[kind], False, 12)
@@ -183,12 +187,16 @@ def shaded_still(rng, W, H, pal=None):
             S(_clip(P, k.poly(Z + [(a, b + 0.15 * h) for a, b in reversed(Z)]), AND), c2, math.pi, 0.42 * w)
         else:
             S(P, c, math.pi, 0.42 * w)
-        a, b = PROF[kind][0]
-        k.put(k.ell(x, table + 0.03 - h, a * w, a * w * 0.18), mix(c, dk, 0.6))
+        a = PROF[kind][0][0]
+        rim = k.ell(x, table + 0.03 - h, a * w, a * w * 0.18)
+        k.put(rim, mix(c, dk, 0.6))
+        k.put(_clip(rim, k.ell(x, table + 0.03 - h + 0.006, a * w, a * w * 0.18), SUB), mix(c, WHITE, 0.25))       # light on the far side of the rim
+        fronts[x] = _clip(P, rim, SUB)
 
     # ------------------------------------------------ things on the table
     warm = [c for c in br if int(c[1:3], 16) > 190]
-    fruit = lambda: rng.choice(warm)
+    behind = [None]                                                           # colour of the vase next to it: the fruit takes another one
+    fruit = lambda: rng.choice([c for c in warm if c != behind[0]] or warm)
 
     def shadow(x, y, w):
         k.put(k.ell(x + 0.02, y, w, w * 0.2), mix(cloth, dk, 0.55))
@@ -217,7 +225,7 @@ def shaded_still(rng, W, H, pal=None):
     def melon(x, y, r):
         c = fruit()
         t = rng.choice([1, -1]) * rng.uniform(0.1, 0.28)
-        shadow(x, y + 0.42 * r, 1.25 * r)
+        shadow(x, y + 0.72 * r, 0.9 * r)
         arc = lambda q: [(q * math.cos(a), q * 0.92 * math.sin(a) - 0.45 * r) for a in (math.pi * i / 50 for i in range(51))]
         S(k.poly(at(x, y, _rot(arc(1.3 * r), t))), leaf, -1.2, 0.3 * r)
         k.put(k.poly(at(x, y, _rot(arc(1.14 * r), t))), white)
@@ -240,7 +248,7 @@ def shaded_still(rng, W, H, pal=None):
 
     def bananas(x, y, r):
         c = "#FFC21A" if "#FFC21A" in br else br[1]
-        shadow(x, y + 0.72 * r, 1.4 * r)
+        shadow(x, y + 0.86 * r, 1.1 * r)
         s = rng.choice([1, -1])
         for q in range(3):
             g = 0.24 * q
@@ -285,7 +293,8 @@ def shaded_still(rng, W, H, pal=None):
         w = min(0.27, X / nv * 0.62) if kinds[q] != "bowl" else min(0.34, X / nv * 0.7)
         nf = 7 if nv < 3 else 6
         room = min(X / nv * (0.44 if nv > 1 else 0.4), 0.27)
-        top = table - hs[q]
+        top = table + 0.03 - hs[q]
+        mouth = PROF[kinds[q]][0][0] * w
         flat = kinds[q] == "bowl"
         for j in range(nf):
             f = (j - (nf - 1) / 2) / ((nf - 1) / 2)
@@ -293,12 +302,29 @@ def shaded_still(rng, W, H, pal=None):
             fx = x + f * room * (1.0 if j % 2 == 0 else 0.62)
             fy = top - (top - 0.09) * ((0.45 + 0.52 * (1 - abs(f))) if j % 2 == 0 else (0.98 if abs(f) < 0.3 else 0.5)) * (0.72 if flat else 1.0) * rng.uniform(0.92, 1.0)
             fy = max(0.11, fy)
-            bouquet.append((abs(f) < 0.3, (x + f * 0.03, top + 0.02), (min(X - 0.09, max(0.09, fx)), fy), f, r))
+            bouquet.append((x, (x + f * mouth * 0.5, top + 0.05, x), (min(X - 0.09, max(0.09, fx)), fy), f, r))
         bouquet.append((None, x, w, hs[q], kinds[q], cols[q % len(cols)]))
+    heads = [[*b[2], b[4]] for b in bouquet if b[0] is not None]              # the flowers make room for each other
+    low = {j: b[1][1] - 0.05 - b[4] * 1.3 for j, b in enumerate(b for b in bouquet if b[0] is not None)}
+    for _ in range(60):
+        for i_, a in enumerate(heads):
+            for c_ in heads[:i_]:
+                dx, dy = a[0] - c_[0], a[1] - c_[1]
+                d, want = math.hypot(dx, dy) or 1e-6, 1.02 * (a[2] + c_[2])
+                if d < want:
+                    g = (want - d) / d * 0.25
+                    a[0], a[1], c_[0], c_[1] = a[0] + dx * g, a[1] + dy * g, c_[0] - dx * g, c_[1] - dy * g
+        for j, a in enumerate(heads):
+            a[0], a[1] = min(X - a[2] * 1.1, max(a[2] * 1.1, a[0])), max(a[2] * 1.7, min(low[j], a[1]))
+    it = iter(heads)
+    bouquet = [(b[0], b[1], tuple(next(it)[:2]), b[3], b[4]) if b[0] is not None else b for b in bouquet]
+    for b in bouquet:
+        if b[0] is None:
+            vase(*b[1:])
     for b in bouquet:
         if b[0] is not None:
-            _m, p, t, f, r = b
-            stem(p, t, f * 0.05 + rng.uniform(-0.02, 0.02))
+            m_, p, t, f, r = b
+            stem(p, t, f * 0.05 + rng.uniform(-0.015, 0.015), fronts.get(m_))
     deck = []
     order = [b for b in bouquet if b[0] is not None]
     rng.shuffle(order)
@@ -306,9 +332,6 @@ def shaded_still(rng, W, H, pal=None):
         if not deck:
             deck = rng.sample(FL, len(FL))
         deck.pop()(t[0], t[1], r, f * 0.5)
-    for b in bouquet:
-        if b[0] is None:
-            vase(*b[1:])
     things = [pear, orange, melon, cherries, bananas, grapes, fish]
     rng.shuffle(things)
     nt = max(2, round(X / 0.36))
@@ -316,7 +339,10 @@ def shaded_still(rng, W, H, pal=None):
         x = X * (q + 0.5) / nt + rng.uniform(-0.03, 0.03)
         r = min(0.082, X / nt * 0.27) * rng.uniform(0.92, 1.08)
         f = things[q % len(things)]
-        f(x, table + (0.02 if q % 2 else 0.06), r * (0.86 if f in (bananas, fish) else 1.12 if f in (cherries, grapes) else 1))
+        r *= 0.86 if f in (bananas, fish) else 1.12 if f in (cherries, grapes) else 1
+        behind[0] = min((abs(b[1] - x), b[5]) for b in bouquet if b[0] is None)[1]
+        foot = {pear: 0.95, orange: 1.02, melon: 0.78, cherries: 0.64, bananas: 0.94, grapes: 0.82, fish: 0.78}[f]
+        f(min(X - 1.75 * r, max(1.5 * r, x)), table + (0.074 if q % 2 else 0.1) - foot * r, r)                       # it stands on the table, not over the edge
     seal(doc, W, H)
     title = "Bold Still Life With Flowers, Fruit And Vases, Flat Cut Shapes With Soft Dark Shading, Modern Poster Illustration"
     return doc, _out("shaded_still", "Shaded Flower And Fruit Still Life", title, ["Bold Flower Still Life", "Fruit And Vase Illustration", "Modern Floral Poster"], "Flowers in vases and fruit on a cloth, made of flat bright shapes that fade into the dark.",
