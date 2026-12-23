@@ -136,17 +136,40 @@ def _eye(p, x, y, r, w, c, bg):
     p.put(_polys([_ell(x, y, r * 0.2, r * 0.2, n=60)]), bg)
 
 
-def _matrix(p, rng, x0, y0, x1, y1, c, n=None):
-    s = (y1 - y0) / (n or 9)
-    if (x1 - x0) / s < 6:
-        n = max(6, round((y1 - y0) / ((x1 - x0) / 6)))
-        s = (y1 - y0) / n
-    k = max(3, int((x1 - x0) / s))
-    s2 = (x1 - x0) / k
-    from .grain import rects
-    G = {(i, j) for i in range(k) for j in range(n or 9) if rng.random() < 0.5}
-    R = rects(G, 1.0) if G else []
-    p.put(_bend(R, lambda a, b: (x0 + a * s2, y0 + b * s)), c)
+def _tone(p, rng, x0, y0, x1, y1, c, how=None):
+    """A box of dithered tone: a fade, rings, a wave or a row of shaded balls. (Never random squares: those read as a QR
+    code, and stock sites refuse even made-up ones.)"""
+    from .grain import level, rects
+    w, h = x1 - x0, y1 - y0
+    n = max(12, min(26, round(min(w, h) / (p.m * 0.0062))))
+    s = min(w, h) / n
+    nx, ny = max(1, round(w / s)), max(1, round(h / s))
+    sx, sy = w / nx, h / ny
+    how = how or rng.choice(["fade", "rings", "wave", "balls"])
+    flip, q = rng.random() < 0.5, rng.uniform(0, math.tau)
+    r = min(nx, ny) / 2
+    k = max(1, round(max(nx, ny) / min(nx, ny)))
+    turns = rng.choice([1.5, 2, 2.5])
+
+    def tone(i, j):
+        x, y = i + 0.5, j + 0.5
+        if how == "fade":
+            f = x / nx if nx >= ny else y / ny
+            return 1.04 * (1 - f if flip else f)
+        if how == "rings":
+            return 0.5 + 0.56 * math.cos(math.hypot(x - nx / 2, y - ny / 2) / r * math.pi * turns + (math.pi if flip else 0))
+        if how == "wave":
+            u, v = (x / r, y / r) if nx >= ny else (y / r, x / r)
+            return 0.5 + 0.56 * math.sin(v * 4.4 + 0.75 * math.sin(u * 2.6 + q))
+        L, o = max(nx, ny) / k, (x, y) if nx >= ny else (y, x)
+        dx, dy = (o[0] % L - L / 2) / r, (o[1] - r) / r
+        if nx < ny:
+            dx, dy = dy, dx
+        z = 0.88 - dx * dx - dy * dy
+        return 0.0 if z < 0 else 1.0 - 1.05 * max(0.0, -0.5 * dx - 0.55 * dy + 0.67 * math.sqrt(z))
+    G = [(i, j) for j in range(ny) for i in range(nx) if tone(i, j) > level(i, j)]
+    if G:
+        p.put(_bend(rects(G, 1.0), lambda a, b: (x0 + a * sx, y0 + b * sy)), c)
 
 
 def _slants(p, x0, y0, x1, y1, c, n=3):
@@ -504,10 +527,10 @@ def brutal_neo(rng, W, H, pal=None):
             wire.draw(p.doc, "Art", *wire.make(kind, rng), (a + e, b + e, c - e, d - e), ink, paper, m * 0.0026)
         elif k == "flat":
             p.box(a, b, c, d, ch([a1, a2]))
-        elif k == "code":
+        elif k == "tone":
             p.box(a, b, c, d, a2)
             e = q * 0.12
-            _matrix(p, rng, a + e, b + e, c - e, d - e, on(a2), 9 if h > w * 0.6 else 6)
+            _tone(p, rng, a + e, b + e, c - e, d - e, on(a2))
         elif k == "up":                                                       # tall words, reading upwards
             L = s[5].split(" ")
             hb = min(w / (1.35 * len(L)), min(h / _measure(t_, F, 40) * 1000 for t_ in L))
@@ -526,10 +549,10 @@ def brutal_neo(rng, W, H, pal=None):
     if not wide:
         B += _split(rng, x0, y + r + g, x1, bot, ch([3, 4]), g, m * 0.13)
     picture(*B[0], ch([a1, a2]))
-    kinds = ["shout", "globe", "arrow", "wire", "list", "dots", "code", "up", "flat"]
+    kinds = ["shout", "globe", "arrow", "wire", "list", "dots", "tone", "up", "flat"]
     for b in B[1:]:
         q = (b[2] - b[0]) / (b[3] - b[1])
-        ok = [k for k in kinds if {"shout": q > 1.3, "globe": 0.55 < q < 1.5, "arrow": 0.6 < q < 1.7, "list": 0.5 < q < 2.4, "dots": 0.9 < q < 2, "code": True, "up": q < 0.75, "flat": True, "wire": True}[k]]
+        ok = [k for k in kinds if {"shout": q > 1.3, "globe": 0.55 < q < 1.5, "arrow": 0.6 < q < 1.7, "list": 0.5 < q < 2.4, "dots": 0.9 < q < 2, "tone": True, "up": q < 0.75, "flat": True, "wire": True}[k]]
         k = ok[0] if ok else "flat"
         if k in kinds:
             kinds.remove(k)
@@ -634,14 +657,14 @@ def brutal_photo(rng, W, H, pal=None):
     n = ch([3, 4]) if not wide else 2
     ny = 2 if wide and d - b > (c - a) * 0.6 else 1
     g = m * 0.018
-    ks = rng.sample(["globe", "eye", "matrix", "coil", "sun", "torus", "grid", "chev", "disc"], n * ny)
+    ks = rng.sample(["globe", "eye", "tone", "coil", "sun", "torus", "grid", "chev", "disc"], n * ny)
     for q, k in enumerate(ks):
         i, j = q % n, q // n
         cw, chh = (c - a - g * (n - 1)) / n, (d - b - g * (ny - 1)) / ny
         A, B = a + i * (cw + g), b + j * (chh + g)
         C, D = A + cw, B + chh
         e = min(cw, chh) * 0.12
-        inv = k in ("disc", "torus") or (k == "matrix" and rng.random() < 0.5)
+        inv = k in ("disc", "torus") or (k == "tone" and rng.random() < 0.5)
         fg, bg = (paper, ink) if inv else (ink, paper)
         if inv:
             p.box(A, B, C, D)
@@ -657,8 +680,8 @@ def brutal_photo(rng, W, H, pal=None):
         elif k == "eye":
             for z in xs:
                 _eye(p, z, y, R, w * 1.2, fg, bg)
-        elif k == "matrix":
-            _matrix(p, rng, A + e, B + e, C - e, D - e, fg, 7)
+        elif k == "tone":
+            _tone(p, rng, A + e, B + e, C - e, D - e, fg)
         elif k == "coil":
             hh = (chh - 2 * e) / 2.3
             _coil(p, A + e, B + e, C - e, B + e + hh, w * 1.2, fg)

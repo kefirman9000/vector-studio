@@ -15,7 +15,7 @@ from .geoart import AND, SUB, _clip, _ell, _out, _polys
 from .geoart5 import _off
 from .geoart7 import _bend, _measure, _sweep, _word
 from .geoart16 import _colors
-from .geoart51 import F, Page, _bars, _chev, _cross, _eye, _matrix
+from .geoart51 import F, Page, _bars, _chev, _cross, _eye, _tone
 from .geoart53 import NAMES, RAMP, _halo, tone_groups
 from .grain import level, rects
 from .overprint import SC, _union
@@ -398,7 +398,7 @@ def signal_sheet(rng, W, H, pal=None):
         cw, chh = (c - a - g * (nx - 1)) / nx, (d - b - g * (ny - 1)) / ny
         ks = []
         while len(ks) < nx * ny:
-            ks += rng.sample(["typed", "circle", "signs", "eye", "warn", "code", "wave", "tri", "typed", "chev", "big"], 11)
+            ks += rng.sample(["typed", "circle", "signs", "eye", "warn", "tone", "wave", "tri", "typed", "chev", "big"], 11)
         for q in range(nx * ny):
             A, B = a + (q % nx) * (cw + g), b + (q // nx) * (chh + g)
             C, D = A + cw, B + chh
@@ -430,8 +430,8 @@ def signal_sheet(rng, W, H, pal=None):
                 on = paper if abs(luminance(hot) - luminance(paper)) > 0.3 else ink
                 t = ch(LOW)
                 _shout(p, rng, t, A + e, B + e, C - e, chh - 2 * e, on)
-            elif k == "code":
-                _matrix(p, rng, A + e, B + e, C - e, D - e, fg, 8)
+            elif k == "tone":
+                _tone(p, rng, A + e, B + e, C - e, D - e, fg)
             elif k == "wave":                                                 # what the needle wrote
                 P = []
                 f1, f2 = v(8, 16), v(20, 40)

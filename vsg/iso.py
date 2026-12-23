@@ -1536,7 +1536,7 @@ def crypto_mining(rng, W, H, pal):
 
 def fintech_phone(rng, W, H, pal):
     """A smartphone lying flat with a finance app on screen and money things floating around it. The screen can be a
-    wallet, a trading chart, a money transfer, a card manager or a QR payment; the extras (credit card, coin stacks,
+    wallet, a trading chart, a money transfer, a card manager or a finished payment; the extras (credit card, coin stacks,
     shield or padlock, banknotes, 3D bar chart, gold bars, growth arrow) are picked and placed differently each time,
     and the whole scene may be mirrored."""
     bg, acc = _colors(rng, pal, 0.4)
@@ -1569,7 +1569,7 @@ def fintech_phone(rng, W, H, pal):
     TOP(ph, z, 0.15, 0.25, pw - 0.15, pl - 0.25, screen, "Screen")
     z += 0.001
     TOP(ph, z, 1.2, 0.38, 2.0, 0.48, mix(body, screen, 0.5), "Screen")          # speaker slot
-    app = rng.choice(["wallet", "chart", "transfer", "cards", "qr"])
+    app = rng.choice(["wallet", "chart", "transfer", "cards", "paid"])
     x0, x1, y0, y1 = 0.35, pw - 0.35, 0.7, pl - 0.45
     pos, neg = "#22C55E", "#EF4444"
     if app == "wallet":
@@ -1620,18 +1620,20 @@ def fintech_phone(rng, W, H, pal):
             v = y0 + 2.4 + j * 0.55
             TOP(ph, z, x0, v, x0 + 0.38, v + 0.38, mix(acc[j % len(acc)], screen, 0.35), "Screen")
             TOP(ph, z, x0 + 0.55, v + 0.12, x1 - 0.6, v + 0.22, soft, "Screen")
-    else:   # qr payment
-        q0 = (x0 + 0.25, y0 + 0.5)
-        q = (x1 - x0 - 0.5) / 9
-        TOP(ph, z, q0[0] - 0.12, q0[1] - 0.12, q0[0] + 9 * q + 0.12, q0[1] + 9 * q + 0.12, "#FFFFFF", "Screen")
-        for i in range(9):
-            for j in range(9):
-                corner = (i < 3 and j < 3) or (i > 5 and j < 3) or (i < 3 and j > 5)
-                ring = corner and (i % 6 in (0, 2) or j % 6 in (0, 2) or (i % 6, j % 6) in ((1, 1),))
-                if (ring if corner else rng.random() < 0.5):
-                    TOP(ph, z + 0.001, q0[0] + i * q, q0[1] + j * q, q0[0] + (i + 1) * q, q0[1] + (j + 1) * q, "#111827", "Screen")
-        TOP(ph, z, x0, y1 - 1.5, x1, y1 - 1.25, ink, "Screen")
-        TOP(ph, z, x0 + 0.5, y1 - 1.0, x1 - 0.5, y1 - 0.85, soft, "Screen")
+    else:   # paid: a big tick, the amount, two lines of detail
+        cu, cv, r = (x0 + x1) / 2, y0 + 1.35, 0.95
+        disc = lambda q: [(*S(cu + q * math.cos(t), cv + q * math.sin(t)), z) for t in (math.tau * i / 48 for i in range(48))]
+        sc.quad(ph, disc(r), mix(pos, screen, 0.72), "Screen")
+        sc.quad(ph, disc(r * 0.76), pos, "Screen")
+        tick = [(-0.40, 0.02), (-0.28, -0.10), (-0.10, 0.08), (0.28, -0.30), (0.40, -0.18), (-0.10, 0.32)]
+        a, b = S(cu, cv)                      # turned to face us, or it reads as an L
+        sc.quad(ph, [(a + (u * 0.75 + v * 1.1) * r, b + (v * 1.1 - u * 0.75) * r, z) for u, v in tick], "#FFFFFF", "Screen")
+        TOP(ph, z, x0 + 0.45, y0 + 2.65, x1 - 0.45, y0 + 2.95, ink, "Screen")
+        TOP(ph, z, x0 + 0.75, y0 + 3.12, x1 - 0.75, y0 + 3.24, soft, "Screen")
+        for k in range(2):
+            v = y0 + 3.6 + k * 0.32
+            TOP(ph, z, x0, v, x0 + 0.85, v + 0.12, soft, "Screen")
+            TOP(ph, z, x1 - 0.6, v, x1, v + 0.12, ink, "Screen")
         TOP(ph, z, x0, y1 - 0.6, x1, y1, acc[0], "Screen")
     # ---- extras around the phone (portrait coordinates; mirrored with the phone)
     extras = rng.sample(["card", "coins", "guard", "bills", "bars3d", "gold", "arrow"], rng.randint(2, 4))
@@ -1643,7 +1645,7 @@ def fintech_phone(rng, W, H, pal):
             cc = acc[1]
             lift = rng.uniform(1.6, 2.6)
             cu, cv = rng.choice([(1.6, 1.8), (-0.6, 2.4), (1.2, 4.2)])
-            TOP(ph, z + 0.002, cu + 0.1, cv + 0.6, min(pw - 0.1, cu + 1.6), cv + 1.6, mix(screen, "#000000", 0.12), "Shadows")
+            TOP(ph, z + 0.002, max(0.15, cu + 0.1), cv + 0.6, min(pw - 0.1, cu + 1.6), cv + 1.6, mix(screen, "#000000", 0.12), "Shadows")
             card = BOX(cu, cv, lift, 2.0, 1.25, 0.08, cc, "Card")
             TOP(card, lift + 0.081, cu, cv + 0.25, cu + 2.0, cv + 0.45, shade(cc, -0.35))
             TOP(card, lift + 0.081, cu + 0.2, cv + 0.7, cu + 0.55, cv + 0.95, "#F5C542")
@@ -1707,12 +1709,12 @@ def fintech_phone(rng, W, H, pal):
                 names.append("padlock")
     sc.render(doc, box, fill=rng.uniform(0.75, 0.88))
     what = {"wallet": "Mobile Banking App", "chart": "Stock Trading App", "transfer": "Money Transfer App", "cards": "Digital Wallet App",
-            "qr": "QR Code Payment App"}[app]
+            "paid": "Payment Confirmation App"}[app]
     extra_txt = " and ".join(n.title() for n in names[:2]) if names else "Coins"
     return doc, _info("fintech_phone", f"Isometric {what} on Smartphone with {extra_txt}",
                       ["smartphone", what.lower()] + names,
                       ["mobile banking", "fintech", "online payment", "digital wallet", "e-wallet", "finance", "money transfer", "security"]
-                      + (["stock market", "trading"] if app == "chart" else []) + (["qr code", "contactless payment"] if app == "qr" else []),
+                      + (["stock market", "trading"] if app == "chart" else []) + (["payment successful", "check mark"] if app == "paid" else []),
                       acc[:2], bg, ss=("Business/Finance", "Technology"), tech=True)
 
 

@@ -7,7 +7,7 @@ from . import figures2, figures4
 from .core import luminance, mix
 from .geoart import AND, _clip, _ell, _out, _polys
 from .geoart16 import _colors
-from .geoart51 import F, Page, _bars, _chev, _cross, _matrix
+from .geoart51 import F, Page, _bars, _chev, _cross, _tone
 from .geoart53 import NAMES
 from .geoart55 import _hand_text, _lines, _marks, _picture, _scrawl, _scrawl_arrow, _shout
 from .geoart7 import _bend, _measure
@@ -149,7 +149,7 @@ def _cell(p, rng, th, k, A, B, C, D, cols, lw, cell, seen):
         seen.append(kind)
         _picture(p, rng, A, B, C, D, cell, dark, lit, kind, ch(["rays", "glow", "rings", "scan", "grid"]), lw, made=_made(th, rng, kind, A, B, C, D))
         return
-    bg = {"icon": ch([hot, hot, ink, third, paper]), "word": ch([paper, ink, hot]), "num": ch([paper, hot, third]), "bars": paper, "print": paper, "check": ch([paper, third]), "ticket": paper, "plan": ch([ink, paper]), "chev": ch([hot, third, ink]), "code": ch([paper, ink]), "tile": ch([paper, hot, third]), "warn": hot}[k]
+    bg = {"icon": ch([hot, hot, ink, third, paper]), "word": ch([paper, ink, hot]), "num": ch([paper, hot, third]), "bars": paper, "print": paper, "check": ch([paper, third]), "ticket": paper, "plan": ch([ink, paper]), "chev": ch([hot, third, ink]), "tone": ch([paper, ink]), "tile": ch([paper, hot, third]), "warn": hot}[k]
     p.box(A, B, C, D, bg)
     fg = _on(bg, paper, ink)
     acc = hot if bg != hot and abs(luminance(hot) - luminance(bg)) > 0.12 else fg
@@ -220,8 +220,8 @@ def _cell(p, rng, th, k, A, B, C, D, cols, lw, cell, seen):
         z = h / 5
         for i in range(3):
             _chev(p, A + e * 0.4, B + z * 0.5 + i * z * 1.5, C - e * 0.4, B + z * 1.5 + i * z * 1.5, fg, i == 1)
-    elif k == "code":
-        _matrix(p, rng, X - m / 2 + e, B + e, X + m / 2 - e, D - e, fg, 11)
+    elif k == "tone":
+        _tone(p, rng, X - m / 2 + e, B + e, X + m / 2 - e, D - e, fg, ch(["rings", "fade", "wave"]))
         p.box(X - m * 0.11, Y - m * 0.11, X + m * 0.11, Y + m * 0.11, bg)
         p.put(_sign(sg, X, Y, m * 0.085), acc)
     elif k == "tile":
@@ -303,7 +303,7 @@ def _brutal(which, rng, W, H):
             if (i, j) not in free:
                 continue
             if not bag:
-                bag = rng.sample(["icon", "icon", "word", "num", "bars", "print", "check", "ticket", "plan", "chev", "code", "tile", "warn"], 13)
+                bag = rng.sample(["icon", "icon", "word", "num", "bars", "print", "check", "ticket", "plan", "chev", "tone", "tile", "warn"], 13)
             k = bag.pop()
             if k in ("ticket", "word", "warn", "bars", "check") and take(i, j, 2, 1, k):
                 continue
@@ -422,7 +422,7 @@ def _brutal(which, rng, W, H):
             bag = []
             for i in range(nx * ny):
                 if not bag:
-                    bag = rng.sample(["icon", "word", "num", "bars", "print", "check", "plan", "chev", "code", "tile", "warn", "print"], 12)
+                    bag = rng.sample(["icon", "word", "num", "bars", "print", "check", "plan", "chev", "tone", "tile", "warn", "print"], 12)
                 k = bag.pop()
                 A, B = a + (i % nx) * (cw + z), b + (i // nx) * (chh + z)
                 _cell(p, rng, th, k, A, B, A + cw, B + chh, cols, lw, cell, seen)

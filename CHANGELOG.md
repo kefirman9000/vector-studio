@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.229.1
+- No more made-up QR codes in any design (Shutterstock refuses them, working or not). In the brutalist, signal, Valentine's and St Patrick's posters those blocks are now dithered fades, rings, waves and shaded balls.
+- The isometric finance phone shows a "payment sent" tick instead of a QR screen, and its card shadow no longer hangs off the phone. The crypto icon set has a tap-to-pay card instead of a QR icon.
+
 ## 1.229.0
 - Brutalist posters for Valentine's Day and St Patrick's Day: heavy type, dithered 3D pictures, tickets, checklists, barcodes and small print. Your own words work in both.
 - The isometric pixel town on Valentine's Day (heart balloons, swan pond, flower market, couples) and on St Patrick's Day (a parade, a rainbow with its pot of gold, green water, tall hats).
