@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.224.0
+
+- **Valentine's Day in dithered 3D:** walking and melting hearts, roses, candy hearts with words, teddy bears, love letters, chocolates, rings, balloons, lips, love potions and a clown with a heart for a nose. As single posters, panels and a full page, in the Valentine's Day category too.
+- **Robots, aliens and skulls** in the same look, with rockets, flying saucers, astronauts, a brain in a jar and a man with a television for a head.
+- **Stickers:** any of the figures alone on a clear background (the PNG is see-through), plain or cut out with a white border, and whole sticker sheets.
+- **Seamless patterns** made of the figures, nothing overlapping.
+
 ## 1.223.0
 
 - **Dithered 3D figures in many colours:** clowns (also melting, sliced and with old cartoon eyes), animals, fruit, snacks and eyes, in front of repeated type, echo outlines, rays or a dithered disc. Also in bright panels, and as a crowd that fills the whole page. Your own words work here too.

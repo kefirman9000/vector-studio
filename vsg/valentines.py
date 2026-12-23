@@ -789,3 +789,11 @@ PATTERNS = {"cherry_bows": "Cherries and ribbon bows", "love_mail": "Love letter
 PATTERN_GEN = {"cherry_bows": _tile_pattern("cherry_bows", _bows, ["Cherries", "Ribbon Bows", "Hearts"], ["cherry", "bow", "coquette", "ribbon"]), "love_mail": _tile_pattern("love_mail", _mail, ["Love Letters", "Lips", "Hearts"], ["letter", "envelope", "kiss", "lips"]),
                "berry_hearts": _tile_pattern("berry_hearts", _berries, ["Strawberries", "Flowers", "Hearts"], ["strawberry", "fruit", "floral", "cottagecore"]), "rose_birds": _tile_pattern("rose_birds", _roses, ["Roses", "Love Birds", "Hearts"], ["rose", "birds", "floral", "vintage"]),
                "folk_print": folk_print}
+
+
+from . import retro3d as _r3  # noqa: E402  the dithered 3D ones, listed here too
+from . import geoart54 as _g54  # noqa: E402
+for _k in ("echo_love", "love_crowd", "love_panels"):
+    STYLES[_k], GENERATORS[_k] = _r3.STYLES[_k], _r3.GENERATORS[_k]
+for _k in ("love_sticker", "love_sheet"):
+    STYLES[_k], GENERATORS[_k] = _g54.SHEETS[_k], _g54.SHEET_GEN[_k]

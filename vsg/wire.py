@@ -525,7 +525,7 @@ def _egg(r, at, sq=(1, 1, 1), tilt=(0, 0), n=18):
 HANDS = ("open", "peace", "point", "rock", "ok", "thumb", "hold", "count", "call")
 
 
-def hand(pose, rng, cuff=True):
+def hand(pose, rng, cuff=True, thing=None):
     """A hand by its bones: a palm, a thumb with its ball, and fingers that bend at three joints. The palm looks at us."""
     v, ch = rng.uniform, rng.choice
     W = [(0, 0.285), (0.12, 0.285), (0.3, 0.35), (0.55, 0.415), (0.8, 0.425), (0.94, 0.4), (1.02, 0.3), (1.06, 0.12)]
@@ -569,13 +569,16 @@ def hand(pose, rng, cuff=True):
         N += _net(lambda a, b: ((0.29 + 0.02 * math.cos(math.pi * a)) * math.cos(TAU * b), 0.205 * math.sin(TAU * b), -0.2 + 0.24 * a), 6, 40, True, False)
         mats.append("skin")
     if pose == "hold":
-        k = ch(["ball", "planet"])
+        k = thing or ch(["ball", "planet"])
         at = (-0.05, -0.62, 0.98)
         G = ball(0.36, at, 24)
         if k == "planet":
             G = ball(0.29, at, 24) + _shift(_tilt(ring(0.46, 0.035), 0.35, 0.3), at)
         elif k == "star":
             G = _shift(_net(lambda u, t: ((0.29 + 0.12 * math.cos(5 * TAU * t)) * math.sin(TAU * t) * math.sin(math.pi * u) ** 0.62, -0.17 * math.cos(math.pi * u), (0.29 + 0.12 * math.cos(5 * TAU * t)) * math.cos(TAU * t) * math.sin(math.pi * u) ** 0.62), 30, 120), at)
+        elif k == "heart":
+            G = _shift(_heart(24, 80), (0, 0, 0), 0.5)
+            G = _shift([([[(p[0], p[1] * 0.8, p[2]) for p in row] for row in R], w, s) for R, w, s in G], (at[0], at[1] - 0.05, at[2] + 0.08))
         N += G
         mats += ["thing"] * len(G)
     if pose == "thumb":                                                       # lying on its side, the thumb up

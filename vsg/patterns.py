@@ -1394,3 +1394,9 @@ def _xmas_quilt(rng, W, H, pal):
 
 STYLES["xmas_quilt"] = "Mid-century Christmas geometric patchwork"
 GENERATORS["xmas_quilt"] = _xmas_quilt
+
+
+from . import retro3d as _r3  # noqa: E402,F401  (loaded first: its parts import each other)
+from . import geoart54 as _g54  # noqa: E402
+STYLES.update(_g54.TILES)
+GENERATORS.update(_g54.TILE_GEN)

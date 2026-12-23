@@ -1,5 +1,7 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.224.0": [("Retro 3D & dither", k) for k in ("echo_love", "love_crowd", "love_panels", "echo_bots")] +
+               [("Collections & stickers", k) for k in ("toy_sticker", "toy_sheet", "love_sticker", "love_sheet")] + [("Seamless patterns", k) for k in ("toy_pattern", "love_toys")],
     "1.223.0": [("Retro 3D & dither", k) for k in ("echo_clowns", "echo_hands", "figure_crowd", "echo_beasts", "echo_snacks", "echo_fruit", "echo_eyes", "figure_panels")],
     "1.222.0": [("Retro 3D & dither", k) for k in ("echo_heads", "echo_forms", "grain_trail", "grain_panels", "brutal_sheet", "brutal_neo", "brutal_photo", "echo_grain", "echo_wire", "echo_warp", "truss_dense", "truss_fractal", "truss_loop", "truss_shells", "fractal_dither", "fractal_blocks")] +
                [("Graffiti writing", k) for k in ("graf_dissolve", "graf_ink", "graf_glitch")],

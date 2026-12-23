@@ -748,3 +748,9 @@ GENERATORS["flame_stickers"] = _t5.flame_stickers
 
 from . import refs8 as _r8   # noqa: E402
 _r8.register(STYLES, GENERATORS, ('card_suits',))
+
+
+from . import retro3d as _r3  # noqa: E402,F401  (loaded first: its parts import each other)
+from . import geoart54 as _g54  # noqa: E402
+STYLES.update(_g54.SHEETS)
+GENERATORS.update(_g54.SHEET_GEN)
