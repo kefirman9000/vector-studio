@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.208.0
+
+- **Five new Retro 3D & dither styles:** wind-up tin toys on old toy box art, retro devices full of flowers, a city block above the metro, a painters' studio, and a room cut open on a landscape.
+
 ## 1.207.0
 
 - **Clowns in the style of the shaded still life:** portraits with grape, flower and curl hair, fruit bowl hats and orange slice cheeks, plus a melting version.

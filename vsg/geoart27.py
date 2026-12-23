@@ -54,26 +54,11 @@ def _petal(L, w, a, tip=0.75, n=26):
     return _rot(A + [(x, -y) for x, y in A[-2:0:-1]], a)
 
 
-def shaded_still(rng, W, H, pal=None):
-    bg, ring, leaf, white, br, cloth = _colors(rng, STILL)
-    doc, k, X, Y, m = _start(W, H, bg)
-    dk = bg if luminance(bg) < 0.4 else mix(cloth, "#120A1E", 0.6)
-    S = (lambda P, c, a=0.8, s=0.05, to=0.88, light=0.0: _soft(k, P, c, dk, a, s, to, None, light))
+def _blooms(k, rng, S, pick, leaf, white, dk):
+    """Shaded flowers: each takes its centre, size and turn. S(region, colour, light from, reach, depth, light=) fills one part.
+    Returns the flowers and a leaf (from a point, length, width, angle)."""
     at = lambda x, y, pts: [(x + a, y + b) for a, b in pts]
-    table = Y * 0.8
-    k.put(k.ell(X / 2, Y * 0.47, min(X, Y) * 0.46 if X < 1.7 else 0.47), ring)
-    # the cloth: a table edge, and folds that fall over the front
-    edge = table + 0.125
-    S(k.poly([(-0.1, table), (X + 0.1, table), (X + 0.1, Y + 0.1), (-0.1, Y + 0.1)]), cloth, 1.57, 0.05, 0.4)
-    n = max(5, round(X / 0.13))
-    for q in range(n + 1):
-        x0, x1 = X * (q - 0.5) / n, X * (q + 0.62) / n
-        F = [(x0, edge), (x1, edge)] + smooth([(x1, edge), (x1 + 0.012, Y - 0.05), (x1 + 0.03, Y + 0.1)], False, 10) + smooth([(x0 + 0.0, Y + 0.1), (x0 - 0.01, Y - 0.05), (x0, edge)], False, 10)
-        S(k.poly(F), mix(cloth, dk, 0.12), math.pi, X / n * 0.75, 0.62)
-    k.put(k.poly([(-0.1, edge - 0.004), (X + 0.1, edge - 0.004), (X + 0.1, edge + 0.004), (-0.1, edge + 0.004)]), mix(cloth, WHITE, 0.25))
-    pick = lambda *no: rng.choice([c for c in br if c not in no])
 
-    # ------------------------------------------------ flowers: each takes its own centre, size and turn
     def tulip(x, y, r, a):
         c = pick()
         R = lambda pts: k.poly(at(x, y, _rot(pts, a)))
@@ -139,6 +124,29 @@ def shaded_still(rng, W, H, pal=None):
         mid = smooth([(0, 0), (L * 0.4, -w * 0.12), (L, -w * 0.1)], False, 14)
         S(k.poly(at(x, y, _rot(A + mid[::-1], a))), c, a + 1.57, w * 0.5)
         S(k.poly(at(x, y, _rot(B + mid[::-1], a))), mix(c, WHITE, 0.14), a - 1.57 + math.pi, w * 0.4)
+    return FL, leaf_
+
+
+def shaded_still(rng, W, H, pal=None):
+    bg, ring, leaf, white, br, cloth = _colors(rng, STILL)
+    doc, k, X, Y, m = _start(W, H, bg)
+    dk = bg if luminance(bg) < 0.4 else mix(cloth, "#120A1E", 0.6)
+    S = (lambda P, c, a=0.8, s=0.05, to=0.88, light=0.0: _soft(k, P, c, dk, a, s, to, None, light))
+    at = lambda x, y, pts: [(x + a, y + b) for a, b in pts]
+    table = Y * 0.8
+    k.put(k.ell(X / 2, Y * 0.47, min(X, Y) * 0.46 if X < 1.7 else 0.47), ring)
+    # the cloth: a table edge, and folds that fall over the front
+    edge = table + 0.125
+    S(k.poly([(-0.1, table), (X + 0.1, table), (X + 0.1, Y + 0.1), (-0.1, Y + 0.1)]), cloth, 1.57, 0.05, 0.4)
+    n = max(5, round(X / 0.13))
+    for q in range(n + 1):
+        x0, x1 = X * (q - 0.5) / n, X * (q + 0.62) / n
+        F = [(x0, edge), (x1, edge)] + smooth([(x1, edge), (x1 + 0.012, Y - 0.05), (x1 + 0.03, Y + 0.1)], False, 10) + smooth([(x0 + 0.0, Y + 0.1), (x0 - 0.01, Y - 0.05), (x0, edge)], False, 10)
+        S(k.poly(F), mix(cloth, dk, 0.12), math.pi, X / n * 0.75, 0.62)
+    k.put(k.poly([(-0.1, edge - 0.004), (X + 0.1, edge - 0.004), (X + 0.1, edge + 0.004), (-0.1, edge + 0.004)]), mix(cloth, WHITE, 0.25))
+    pick = lambda *no: rng.choice([c for c in br if c not in no])
+
+    FL, leaf_ = _blooms(k, rng, S, pick, leaf, white, dk)
 
     def stem(p, q, bend, front, w=0.012, leaves=2):
         o, p = p, (p[0] + (p[0] - p[2]) * 0.35, p[1] - 0.05)                  # up through the opening first, then outwards
