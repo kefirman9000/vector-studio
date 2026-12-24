@@ -48,7 +48,7 @@ SEEN = []            # what "Anything" and "Any style" have shown, so they keep 
 
 
 EDITABLE = {"scale", "density", "stroke", "variation", "color_seed", "background", "bg_color", "custom_palette", "max_colors", "spectrum", "repeats",
-            "people_faces", "word", "lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild"}
+            "people_faces", "countries", "word", "lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild"}
 
 
 def _styles(cat, wall):
@@ -115,11 +115,13 @@ def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_js
         edits["word"] = str(edits["word"]).strip()[:40]
     if wall and kind == "pattern":
         edits.setdefault("repeats", 1)               # one tile across: motifs big enough to see on a phone
+    if picked and got and got.get("countries"):
+        edits["countries"] = got["countries"]           # a place was searched: only its flag
     rp = dict(edits)
     if float(turn) or float(tilt) != 1.0:
         rp.update(iso_turn=float(turn), iso_tilt=float(tilt))
     mood = mood if mood in palettes.MOODS else "random"
-    doc, info, meta, seed = find.make_one(mod, cat, st, seed, W, H, mood, None, rp, got["words"] if picked and got and got["n"] else (), 6)
+    doc, info, meta, seed = find.make_one(mod, cat, st, seed, W, H, mood, None, rp, got["words"] if picked and got and got["n"] and not got.get("countries") else (), 6)
     is3d = iso.SCENES[0] > before and st != "hacked_chip" and not st.startswith("chip_")      # the chips pick their own angles
     return json.dumps({"svg": to_svg(doc), "category": cat, "style": st, "label": mod.STYLES.get(st, st), "seed": seed,
                        "W": W, "H": H, "mood": mood, "color_seed": int(edits.get("color_seed") or 0), "params": edits, "title": meta.get("title", ""),

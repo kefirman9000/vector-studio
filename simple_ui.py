@@ -789,10 +789,12 @@ class SimpleMode:
         font = fonts.OPTIONS.get(self.s_font.get(), "auto")
         if font != "auto" or not self.s_custom.get():
             rp.font = font
+        if found and any_style and found.get("countries"):          # a place was searched: only its flag
+            rp.countries = found["countries"]
         mood = self.s_mood.get()
         mood = "random" if mood == ANY_COLORS else mood
         return dict(base, category=cat, styles=styles, season=season, season_label=hol if season else "", mood=mood,
-                    W=W, H=H, params=rp.to_dict(), seed=None, mix=mix, must=tuple(found["words"]) if found and any_style else ())
+                    W=W, H=H, params=rp.to_dict(), seed=None, mix=mix, must=tuple(found["words"]) if found and any_style and not found.get("countries") else ())
 
     def _simple_place_picked(self):
         """A place was chosen: switch to maps and show it."""
@@ -880,7 +882,8 @@ class SimpleMode:
         self._simple_mark()
         self._simple_cat_options()
         self.s_find_x.pack(side="left", padx=(6, 0), before=self.s_find_msg)
-        self._find_say(f"{got['n']} style{'s fit' if got['n'] > 1 else ' fits'} “{' '.join(got['words'])}”")
+        self._find_say(f"Only the flag{'s' if ',' in got['countries'] else ''} of {', '.join(got['words'])}, in {got['n']} style{'s' if got['n'] > 1 else ''}" if got.get("countries")
+                       else f"{got['n']} style{'s fit' if got['n'] > 1 else ' fits'} “{' '.join(got['words'])}”")
         self.s_head.configure(text=f"🔍  {q[:28]}")
         self.s_head_hint.configure(text="every new design fits your search")
         self._simple_next()
@@ -2084,9 +2087,8 @@ class SimpleMode:
             go.configure(text=f"Make {n} flags", state="normal" if n else "disabled")
 
         def preview(*_a):
-            on = "readonly" if names[style.get()] == "flag_sky" else "disabled"
-            for cb in only:
-                cb.configure(state=on)
+            for cb, fits in zip(only, (("flag_sky", "flag_half"), ("flag_sky",))):
+                cb.configure(state="readonly" if names[style.get()] in fits else "disabled")
             st["job"] += 1
             job, cs = st["job"], cands(["US", "JP", "BR"])
 
@@ -2219,6 +2221,8 @@ class SimpleMode:
         self._s_saving = -1
         rp = params.RenderParams.from_dict(s["params"])
         rp.place = ""
+        if self.s_found and self.s_found.get("countries"):
+            rp.countries = self.s_found["countries"]
         mix = self.s_mixit.get()
         vopt, cm = self._video_opt(), self._auto_mix()
         if self._run_bg(lambda: self._then_videos(batch.run_mixed(n, s["mood"], s["fmt"], s["out"], True, None, self._progress,

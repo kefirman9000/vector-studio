@@ -26,7 +26,7 @@ LIGHT = {"day": (None, 0, "#FFFFFF", "#05060F", 1.0, SKIES),
          "overcast": ("#8E9AA8", 0.13, "#F4F7FA", "#161B24", 0.72, [("#8D98A6", "#A3ADB9", "#B9C1CA", "#CDD3D9"), ("#A9B3BE", "#BCC4CD", "#D0D6DC"), ("#76828F", "#93A0AD", "#B4BEC8")]),
          "storm": ("#39465A", 0.2, "#E3EBF5", "#04060B", 1.15, [("#1C2430", "#2C3847", "#435265", "#617184"), ("#232B36", "#38434F", "#586470", "#7F8984"), ("#141B27", "#27344A", "#4A5B74")]),
          "twilight": ("#4A4C9C", 0.2, "#E6E6FF", "#050417", 0.95, [("#0E1638", "#1D2A5E", "#39418A", "#6A5AA4", "#A477AE", "#D79AA6"), ("#111C44", "#22356E", "#3F5A9A", "#6F87BC", "#A9B4CF"), ("#1A1442", "#38246A", "#653A86", "#9A5490", "#CC7A8C")]),
-         "night": (None, 0, "#FFFFFF", "#02030A", 1.45, [("#03050F", "#070C1F", "#0D1633", "#152349"), ("#05060D", "#0A0F1E", "#131B30"), ("#040817", "#0A1534", "#142555")])}
+         "night": (None, 0, "#FFFFFF", "#02030A", 1.15, [("#03050F", "#070C1F", "#0D1633", "#152349"), ("#05060D", "#0A0F1E", "#131B30"), ("#040817", "#0A1534", "#142555")])}
 
 
 class Cloth:
@@ -363,11 +363,13 @@ def _stand(rng, far=False):
     return d(rng.choice([-1, 1]) * y), d(p), d(rng.choice([-1, 1]) * v(0, 14)), v(2.4, 5.0)
 
 
-def sky(rng, W, H, flags, light=None, how=None):
+def sky(rng, W, H, flags, light=None, how=None, behind=None):
     """Flags in the wind, the sky behind them, clear blue or at sunset. flags: [(shapes, height)], one or more. Returns (doc, colour of the sky, what is seen)."""
     v = rng.uniform
     doc = Doc(W, H, "#5077D6")
     blue = _sky(doc, rng, W, H, light)
+    if behind:                                                                # something between the sky and the flag
+        behind(doc)
     n = len(flags)
     if n > 1:
         return doc, blue, _row(doc, rng, W, H, flags)
@@ -378,7 +380,10 @@ def sky(rng, W, H, flags, light=None, how=None):
     P = [C.see(i / 24, r * j / 12) for i in range(25) for j in range(13)] + [C.see(-0.075, 0), C.see(-0.075, r)]      # with the strip and the pole
     x0, x1, y0, y1 = min(p[0] for p in P), max(p[0] for p in P), min(p[1] for p in P), max(p[1] for p in P)
     fit = min(W * 0.93 / (x1 - x0), H * 0.9 / (y1 - y0))                      # as large as the page allows
-    if how == "whole":
+    if how == "low":                                                          # small, in the lower part: the sky is what counts
+        k = fit * v(0.62, 0.74)
+        dx, dy = W * v(0.44, 0.56) - (x0 + x1) / 2 * k, H * v(0.9, 0.95) - y1 * k
+    elif how == "whole":
         k = fit * v(0.97, 1.16)
         if all_of_it:
             k = min(k, fit)
@@ -433,6 +438,27 @@ def _row(doc, rng, W, H, flags):
     return "pair" if n == 2 else "row"
 
 
+def half(rng, W, H, shapes, r, light=None):
+    """A flag at half mast: a good part of the pole stands bare above it."""
+    v, d = rng.uniform, math.radians
+    doc = Doc(W, H, "#5077D6")
+    _sky(doc, rng, W, H, light)
+    up = v(0.85, 1.15) if H > W * 0.9 else v(0.62, 0.8)
+    C = Cloth(rng, r, d(rng.choice([-1, 1]) * v(8, 30)), d(v(10, 30)), d(v(-5, 5)), v(3.5, 6), True, 1.05)
+
+    def bare(y):                                                              # a point of the pole
+        X, Y, Z = C.turn(-0.56, y - r / 2, 0.0)
+        q = C.F / max(0.15, C.F - Z)
+        return X * q, Y * q
+    P = [C.see(i / 24, r * j / 12) for i in range(25) for j in range(13)] + [bare(-up - 0.05), bare(r * 1.12)]
+    x0, x1, y0, y1 = min(p[0] for p in P), max(p[0] for p in P), min(p[1] for p in P), max(p[1] for p in P)
+    k = min(W * 0.86 / (x1 - x0), H * 0.9 / (y1 - y0))
+    dx, dy = W * v(0.47, 0.53) - (x0 + x1) / 2 * k, H * 0.05 - y0 * k + max(0, H * 0.9 - (y1 - y0) * k) * 0.4
+    _draw(doc, W, H, shapes, C, k, dx, dy)
+    _pole(doc, rng, C, k, dx, dy, W, H, r, True, rng.choice([0, 1, 1]), up)
+    return doc
+
+
 HEAD = 0.026        # the white canvas strip along the held side of a real flag, on top of the flag's own width
 GAP = 0.014         # and the air between it and the pole
 
@@ -469,7 +495,7 @@ def _heading(doc, C, k, dx, dy, r, steel):
             doc.add("Flag", Shape(polygon([see(a, y - h * q), see(b, y - h * q), see(b + h * q, y), see(b, y + h * q), see(a, y + h * q)]), fill=lit(c)))
 
 
-def _pole(doc, rng, C, k, dx, dy, W, H, r, top, look=None):
+def _pole(doc, rng, C, k, dx, dy, W, H, r, top, look=None, up=0.075):
     """A round metal pole along the held side, seen by the same camera. On the layer of the flags: a near flag hides the poles behind it."""
     w = 0.013
     cols = [("#7E858F", "#C9CED6", "#F6F8FB", "#A3AAB5", "#5E6570"), ("#C9CDD4", "#F1F3F6", "#FFFFFF", "#D5D9E0", "#9AA1AD"), ("#6B4A2A", "#A9773F", "#D8A868", "#8E6234", "#4E351D")][rng.randrange(3) if look is None else look]
@@ -479,7 +505,7 @@ def _pole(doc, rng, C, k, dx, dy, W, H, r, top, look=None):
         q = C.F / max(0.15, C.F - Z)
         return X * q * k + dx, Y * q * k + dy
     lit = _lit(doc)
-    ya, yb = (-0.075 if top else -1.6), 1.0
+    ya, yb = (-up if top else -1.6), 1.0
     while see(-w, yb)[1] < H * 1.15 and yb < 6:
         yb += 0.25
     n = max(8, min(26, round(abs(see(0, 0)[0] - see(-2 * w, 0)[0]) / max(W, H) * 1400)))

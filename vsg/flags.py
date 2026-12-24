@@ -1,4 +1,4 @@
-"""Flags of the world: accurate flags of 255 countries and territories, all US states and the states, provinces, regions and cities
+"""Flags of the world: accurate flags of 254 countries and territories, all US states and the states, provinces, regions and cities
 of some countries (vsg/flagdata and flagdata2, converted once from public-domain Wikimedia Commons SVGs, official proportions and colours) and sellable variations of them, plus historical American
 flags drawn here from their descriptions and nautical signal flags.
 
@@ -66,6 +66,11 @@ GROUPS = {"US": _g("State", "US State", "US States", "United States", ["us state
           "FR": _g("Region", "French Regional", "French Regions", "France", ["french region", "france", "french", "historical region", "europe"]),
           "UK": _g("County", "English County", "English Counties", "England", ["english county", "england", "english", "united kingdom", "britain"]),
           "NL": _g("Province", "Dutch Provincial", "Dutch Provinces", "Netherlands", ["dutch province", "netherlands", "dutch", "holland", "europe"]),
+          "JP": _g("Prefecture", "Japanese Prefecture", "Japanese Prefectures", "Japan", ["japanese prefecture", "japan", "japanese", "asia"]),
+          "CH": _g("Canton", "Swiss Canton", "Swiss Cantons", "Switzerland", ["swiss canton", "switzerland", "swiss", "alps", "europe"]),
+          "AT": _g("State", "Austrian State", "Austrian States", "Austria", ["austrian state", "austria", "austrian", "bundesland", "europe"]),
+          "IT": _g("Region", "Italian Regional", "Italian Regions", "Italy", ["italian region", "italy", "italian", "europe"]),
+          "BR": _g("State", "Brazilian State", "Brazilian States", "Brazil", ["brazilian state", "brazil", "brazilian", "south america"]),
           "PT": _g("Region", "Portuguese Regional", "Portuguese Autonomous Regions", "Portugal", ["portuguese region", "portugal", "portuguese", "atlantic islands", "europe"]),
           "CO": _g("Department", "Colombian Department", "Colombian Departments", "Colombia", ["colombian department", "colombia", "colombian", "south america"]),
           "CITY": _g("City", "US City", "US Cities", "United States", ["us city", "city flag", "american city", "united states", "usa"])}
@@ -99,7 +104,7 @@ def group_of(code):
 
 def some_group(rng, least=1):
     """A group of states or regions, the best known more often."""
-    have = [(g, w) for g, w in (("US", 40), ("CA", 14), ("AU", 9), ("DE", 9), ("ES", 6), ("FR", 6), ("UK", 6), ("NL", 5), ("CO", 4), ("CITY", 9), ("PT", 2))
+    have = [(g, w) for g, w in (("US", 40), ("CA", 13), ("AU", 8), ("DE", 8), ("JP", 9), ("CH", 7), ("BR", 7), ("IT", 4), ("ES", 4), ("AT", 3), ("FR", 2), ("UK", 4), ("NL", 4), ("CO", 3), ("CITY", 6), ("PT", 1))
             if len(state_codes(g)) >= least]
     return rng.choices([g for g, _w in have], [w for _g_, w in have])[0]
 
@@ -1963,7 +1968,7 @@ def state_flags_set(rng, W, H, pal):
     grp = some_group(rng, 6)
     G = GROUPS[grp]
     cs = state_codes(grp)
-    if grp in ("US", "CITY", "CO") and rng.random() < 0.5:
+    if grp in ("US", "CO", "JP", "CH", "BR") and rng.random() < 0.5:
         rng.shuffle(cs)
         cs = cs[:rng.choice([9, 12, 16])]
     cs = sorted(cs, key=lambda c: info(c)[0])
@@ -2848,3 +2853,13 @@ def _again(name):
 
 
 STYLES['flag_heart'], GENERATORS['flag_heart'] = 'Flag heart (glossy, waving, stitched)', _again('flag_heart')
+
+
+from . import flagart as _flagart  # noqa: E402
+STYLES.update(_flagart.STYLES)
+GENERATORS.update(_flagart.GENERATORS)
+ONE_FLAG += ["flag_half", "flag_dither", "flag_cmyk", "flag_brutal"]
+from . import flagscene as _flagscene  # noqa: E402
+STYLES.update(_flagscene.STYLES)
+GENERATORS.update(_flagscene.GENERATORS)
+ONE_FLAG += ["flag_fireworks", "flag_porch", "flag_street", "flag_fans", "flag_fan_set"]

@@ -87,9 +87,77 @@ def _fit(w, row):
     return 0.2 if _has(w, some) else 0.0
 
 
+# places people call by other names, and their people ("japanese flag")
+ALIAS = {"usa": "US", "u s a": "US", "us": "US", "america": "US", "american": "US", "united states of america": "US", "stars and stripes": "US", "uk": "GB", "britain": "GB", "great britain": "GB", "british": "GB",
+         "union jack": "GB", "english": "GB-ENG", "scottish": "GB-SCT", "welsh": "GB-WLS", "holland": "NL", "dutch": "NL", "czech republic": "CZ", "czech": "CZ", "uae": "AE", "emirates": "AE", "korea": "KR", "korean": "KR",
+         "ivory coast": "CI", "cote d ivoire": "CI", "burma": "MM", "swaziland": "SZ", "macedonia": "MK", "washington dc": "US-DC", "dc": "US-DC", "washington d c": "US-DC", "european": "EU", "europe": "EU", "vatican": "VA",
+         "mexican": "MX", "canadian": "CA", "japanese": "JP", "chinese": "CN", "german": "DE", "french": "FR", "italian": "IT", "spanish": "ES", "portuguese": "PT", "brazilian": "BR", "argentinian": "AR", "argentine": "AR",
+         "indian": "IN", "russian": "RU", "ukrainian": "UA", "polish": "PL", "swedish": "SE", "norwegian": "NO", "danish": "DK", "finnish": "FI", "icelandic": "IS", "irish": "IE", "greek": "GR", "turkish": "TR", "swiss": "CH",
+         "austrian": "AT", "belgian": "BE", "hungarian": "HU", "romanian": "RO", "bulgarian": "BG", "croatian": "HR", "serbian": "RS", "israeli": "IL", "palestinian": "PS", "egyptian": "EG", "moroccan": "MA", "nigerian": "NG",
+         "kenyan": "KE", "south african": "ZA", "ethiopian": "ET", "ghanaian": "GH", "jamaican": "JM", "cuban": "CU", "haitian": "HT", "dominican": "DO", "puerto rican": "PR", "colombian": "CO", "venezuelan": "VE", "peruvian": "PE",
+         "chilean": "CL", "ecuadorian": "EC", "bolivian": "BO", "australian": "AU", "new zealander": "NZ", "filipino": "PH", "philippine": "PH", "vietnamese": "VN", "thai": "TH", "indonesian": "ID", "malaysian": "MY", "pakistani": "PK",
+         "bangladeshi": "BD", "iranian": "IR", "iraqi": "IQ", "lebanese": "LB", "syrian": "SY", "saudi": "SA", "afghan": "AF", "hawaiian": "US-HI", "texan": "US-TX", "californian": "US-CA"}
+# also a thing, a name or a whole theme of its own: these mean the flag only next to the word "flag"
+ALSO = {"turkey", "jersey", "chad", "guinea", "china", "us", "usa", "america", "american", "united states", "united states of america", "korea", "europe", "european", "jackson", "madison"}
+_PLACES = {}
+
+
+def _plain(text):
+    import unicodedata
+    t = unicodedata.normalize("NFKD", str(text)).encode("ascii", "ignore").decode().lower()
+    return " ".join(re.findall(r"[a-z0-9]+", t))
+
+
+def place(query):
+    """Is a country, state, region or city named? -> (flag codes, the other words) or None."""
+    from . import flags
+    if not _PLACES:
+        table = flags.flagdata.table()
+        for c in sorted((c for c in table if not c.startswith(("H-", "X-"))), key=lambda c: "-" not in c):        # Georgia: the country, but see below
+            _PLACES[_plain(flags.info(c)[0].split(" (")[0])] = [c]
+        for c in table:                                                       # a name that two places share gives both
+            k = _plain(flags.info(c)[0].split(" (")[0])
+            if c not in _PLACES.get(k, [c]) and not c.startswith(("H-", "X-")):
+                _PLACES[k].append(c)
+        _PLACES.update({k: [c] for k, c in ALIAS.items() if c in table})
+    w = _plain(query).split()
+    flag = any(q in ("flag", "flags") for q in w)
+    w = [q for q in w if q not in ("flag", "flags", "the", "of", "state", "a", "an")] if flag else w
+    codes, rest, i = [], [], 0
+    while i < len(w):                                                         # the longest names first; several places are fine
+        for n in range(min(5, len(w) - i), 0, -1):
+            k = " ".join(w[i:i + n])
+            if k in _PLACES and (flag or k not in ALSO and k not in ALIAS or k in ("uk", "britain", "great britain", "uae", "holland", "ivory coast", "cote d ivoire", "burma", "czech republic", "great britain")):
+                codes += [c for c in _PLACES[k] if c not in codes]
+                i += n
+                break
+        else:
+            rest.append(w[i])
+            i += 1
+    rest = [q for q in rest if q not in SKIP and q != "state"]
+    return (codes, rest) if codes and (flag or not rest) else None
+
+
+def _flags_of(codes, rest, allowed):
+    """The styles for the flags of some places; the other words choose among them ("texas flag sunset")."""
+    from . import flags
+    cat = "Flags of the world"
+    st = [s for s in flags.ONE_FLAG if allowed is None or s in allowed.get(cat, ())] or flags.ONE_FLAG
+    rows = {r[1]: r for r in _index() if r[0] == cat and r[1] in st}
+    fit = {s: sum(_fit(_one(w), r) for w in rest) for s, r in rows.items()}
+    best = {s: f for s, f in fit.items() if f >= 0.5}
+    keep = best or {s: 1.0 for s in st}
+    names = [flags.info(c)[0].split(" (")[0] for c in codes]
+    return {"pools": {cat: list(keep)}, "weights": {(cat, s): max(0.2, f) for s, f in keep.items()}, "n": len(keep), "words": names[:3], "close": [], "countries": ",".join(codes)}
+
+
 def search(query, allowed=None):
     """What fits. allowed: {category: styles} to choose from (None: everything). Returns {"pools": {category: [styles]},
-    "weights": {(category, style): 0..1}, "n": how many, "words": the words that were used, "close": other words to try if none fit}."""
+    "weights": {(category, style): 0..1}, "n": how many, "words": the words that were used, "close": other words to try if none fit,
+    "countries": the flag codes when a place was named (then params.countries has to be set to it)}."""
+    where = place(query)
+    if where:
+        return _flags_of(*where, allowed)
     typed = {_one(w): w for w in re.findall(r"[a-z0-9]+", str(query).lower())[::-1] if w not in SKIP}
     words = list(typed)[::-1][:6]
     rows = [r for r in _index() if allowed is None or r[1] in allowed.get(r[0], ())]
@@ -104,6 +172,9 @@ def search(query, allowed=None):
             for w in use:
                 for k, f in fits[w].items():
                     both[k] = max(both.get(k, 0), f * 0.8)
+    if any(w in _PLACES for w in use):                                        # "turkey" is the bird here: not one flag in a hundred
+        rest = {k: f for k, f in both.items() if k[0] != "Flags of the world" or f >= 0.5}
+        both = rest or both
     sure = {k: f for k, f in both.items() if f >= 0.3}
     if len(sure) >= 8:                                                        # leave out what only sometimes shows it
         both = sure

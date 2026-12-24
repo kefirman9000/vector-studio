@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.238.0
+- **Search a place** ("Texas", "Tokyo", "flag of Brazil", "Texas flag sunset") and only that flag comes up, in every flag style.
+- **Twelve new flag styles**: half mast (Memorial Day, 9/11, mourning), crossed flags and two flags blended into one (any pair), historic flags waving, dithered, CMYK halftone, brutalist posters, fireworks, a front porch, main street, fans in a stadium, and a sports fan set.
+- **138 more flags**: all 47 Japanese prefectures, 26 Swiss cantons, 27 Brazilian and 9 Austrian states, 15 Italian regions, and former countries for the historic flags. Utah has its new flag. The new drawings come from sources that record each one's licence.
+- Newer flags for Kyrgyzstan and Martinique, better shades for South Sudan, Comoros, Zambia and others.
+- Taken out again: flags whose drawings are not free to sell without credit, or could not be checked (some Spanish and old French regions, a few counties, Colombian departments and US cities, Cocos Islands).
+
 ## 1.237.0
 - **Ten new styles** (Retro 3D & dither). Blobs: creatures with retro cartoon eyes, fat melting letters (type your own word), brutalist blob posters, lava lamps, chrome and glass. Glow in the dark, each dithered or smooth: blobs, bedroom stars and planets, mushrooms, dripping slime, aliens.
 
