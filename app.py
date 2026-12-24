@@ -1079,12 +1079,12 @@ class App(BrowseMode, SimpleMode, tk.Tk):
         win.title("Flag countries")
         win.transient(self)
         rows = sorted(((_flags.info(c)[0].split(" (")[0], c) for c in _flags.codes()))
-        rows += sorted(((_flags.info(c)[0].split(" (")[0] + " (state)", c) for c in _flags.state_codes("US")))
-        rows += sorted(((_flags.info(c)[0].split(" (")[0] + " (province)", c) for c in _flags.state_codes("CA")))
+        for g, G in _flags.GROUPS.items():
+            rows += sorted(((f"{_flags.info(c)[0].split(' (')[0]} ({G['country']}, {_flags.sub_word(c).lower()})", c) for c in _flags.state_codes(g)))
         have = set(_flags.chosen()) if var.get().strip() else set()
         q = tk.StringVar()
         ttk.Entry(win, textvariable=q, width=34).pack(fill="x", padx=10, pady=(10, 4))
-        lb = tk.Listbox(win, selectmode="extended", height=16, width=40, exportselection=False)
+        lb = tk.Listbox(win, selectmode="extended", height=16, width=52, exportselection=False)
         lb.pack(fill="both", expand=True, padx=10)
         shown = []
 

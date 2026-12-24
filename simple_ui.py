@@ -345,6 +345,7 @@ class SimpleMode:
         bmm = tk.Menu(bm, tearoff=0)
         bmm.add_command(label="✅ Review first (pick the keepers)", command=self._simple_review)
         bmm.add_command(label="⚡ Straight to files", command=self._simple_auto)
+        bmm.add_command(label="🏳 Every flag in one style…", command=self._every_flag)
         bmm.add_separator()
         bmm.add_command(label="🧪 Open in Batch for more options…", command=self._simple_to_batch)
         bm["menu"] = bmm
@@ -572,7 +573,9 @@ class SimpleMode:
             cb = ttk.Combobox(box, textvariable=var, state="readonly", width=width, values=values)
             cb.pack(anchor="w")
             cb.bind("<<ComboboxSelected>>", lambda e: self._simple_next())
-        if cat == "World maps":
+        if cat == "Flags of the world":
+            ttk.Button(row, text="🏳 Every flag in one style…", command=self._every_flag).pack(side="left")
+        elif cat == "World maps":
             box = ttk.Frame(row)
             box.pack(side="left")
             ttk.Label(box, text="Map of a place (optional) - any city, country, sea, strait or island", style="Hint.TLabel").pack(anchor="w")
@@ -2016,6 +2019,144 @@ class SimpleMode:
         if self._run_bg(lambda: self._then_videos(self._run_settings(s), out, vopt, base), "Making designs…"):
             self.s_status.configure(text=f"Making {s['count']} {s['category'].lower()}{' and their videos' if out == 'both' else ''}… "
                                          "you can keep browsing meanwhile.")
+
+    def _every_flag(self):
+        """Pick one flag style and make it of every flag (or some groups of them), straight to files."""
+        from vsg import flags
+        win = tk.Toplevel(self)
+        win.title("Every flag in one style")
+        win.transient(self)
+        f = ttk.Frame(win, padding=16)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text="🏳 Every flag in one style", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(f, text="A matching collection: the same look for every flag you tick, saved for the sites and formats you have on.",
+                  style="Hint.TLabel", wraplength=640).pack(anchor="w", pady=(2, 10))
+        names = {flags.STYLES[k]: k for k in flags.ONE_FLAG}
+        now = getattr(self, "_s_style_keys", {}).get(self.s_style.get())
+        style = tk.StringVar(value=flags.STYLES[now] if now in flags.ONE_FLAG else next(iter(names)))
+        skies = {"Clear blue": "day", "Sunset": "sunset", "Golden hour": "golden", "Twilight": "twilight", "Night": "night", "Storm": "storm", "Overcast": "overcast", "Any": ""}
+        shots = {"Whole flag": "whole", "Close by, at the pole": "near", "Free end": "end", "Any": ""}
+        sky, shot = tk.StringVar(value="Clear blue"), tk.StringVar(value="Whole flag")
+        sizes = {self._size_label(nm): (W, H) for nm, W, H in batch.SIZES[batch.CATEGORIES["Flags of the world"][0]]}
+        wide = next((k for k, (w, h) in sizes.items() if w > h), next(iter(sizes)))
+        size, same, twins = tk.StringVar(value=wide), tk.BooleanVar(value=True), tk.BooleanVar(value=False)
+        g = ttk.Frame(f)
+        g.pack(fill="x")
+
+        def pick(r, c, label, var, vals, width):
+            b = ttk.Frame(g)
+            b.grid(row=r, column=c, sticky="w", padx=(0, 12), pady=(0, 8))
+            ttk.Label(b, text=label, style="Hint.TLabel").pack(anchor="w")
+            cb = ttk.Combobox(b, textvariable=var, values=list(vals), state="readonly", width=width)
+            cb.pack(anchor="w")
+            return cb
+        pick(0, 0, "Style", style, names, 46)
+        pick(0, 1, "Shape", size, sizes, 24)
+        only = [pick(1, 0, "Sky", sky, skies, 24), pick(1, 1, "Seen", shot, shots, 24)]
+        ttk.Checkbutton(f, text="Same angle, folds and sky for every flag (off = each one different)", variable=same).pack(anchor="w")
+        ttk.Checkbutton(f, text="Also flags that look exactly like another one (stock sites turn these down)", variable=twins, command=lambda: count()).pack(anchor="w")
+        ttk.Label(f, text="Which flags", style="Hint.TLabel").pack(anchor="w", pady=(10, 2))
+        gf = ttk.Frame(f)
+        gf.pack(fill="x")
+        ticks = {}
+        groups = [("", "Countries and territories")] + [(k, G["plural"]) for k, G in flags.GROUPS.items() if flags.state_codes(k)]
+        for i, (k, label) in enumerate(groups):
+            ticks[k] = tk.BooleanVar(value=k == "")
+            n = len(flags.codes() if k == "" else flags.state_codes(k))
+            ttk.Checkbutton(gf, text=f"{label} ({n})", variable=ticks[k], command=lambda: count()).grid(row=i // 3, column=i % 3, sticky="w", padx=(0, 14))
+        pv = tk.Label(f, bg=self.canvas_bg, height=1)
+        pv.pack(fill="x", pady=(12, 4))
+        note = ttk.Label(f, text="", style="Hint.TLabel", wraplength=640)
+        note.pack(anchor="w")
+        st = {"seed": random.randrange(10 ** 6, 10 ** 7), "job": 0}
+
+        def chosen():
+            return flags.every([k for k, v in ticks.items() if v.get()], twins.get())
+
+        def cands(codes):
+            W, H = sizes[size.get()]
+            rp = dict(self._b_base_params().to_dict(), flag_sky=skies[sky.get()], flag_shot=shots[shot.get()])
+            return batch.every_flag(names[style.get()], codes, W, H, st["seed"], same.get(), rp)
+
+        def count(*_a):
+            n = len(chosen())
+            note.configure(text=f"{n} flags, about {max(1, round(n * st.get('sec', 3.5) / 60))} min. You can stop at any time and keep what is done." if n else "Tick at least one group.")
+            go.configure(text=f"Make {n} flags", state="normal" if n else "disabled")
+
+        def preview(*_a):
+            on = "readonly" if names[style.get()] == "flag_sky" else "disabled"
+            for cb in only:
+                cb.configure(state=on)
+            st["job"] += 1
+            job, cs = st["job"], cands(["US", "JP", "BR"])
+
+            def work():
+                t0, ims = time.time(), []
+                mod = batch.CATEGORIES["Flags of the world"][1]
+                for c in cs:
+                    if job != st["job"]:
+                        return
+                    k = 900 / max(c["W"], c["H"])
+                    doc, _i, _m = batch.build(mod, dict(c, W=round(c["W"] * k), H=round(c["H"] * k)), params.RenderParams.from_dict(c["params"]))
+                    im = render(doc, 420).convert("RGB")
+                    im.thumbnail((212, 212))
+                    ims.append(im)
+                sheet = Image.new("RGB", (sum(i.width for i in ims) + 6 * (len(ims) - 1), max(i.height for i in ims)), "#808080")
+                x = 0
+                for im in ims:
+                    sheet.paste(im, (x, 0))
+                    x += im.width + 6
+                sec = 1.5 + 2.2 * (time.time() - t0) / len(cs)
+                st["ready"] = (job, sheet, sec)
+
+            def safe():
+                try:
+                    work()
+                except Exception as e:
+                    self.q.put((f"Flag preview: {e}", {}))
+            threading.Thread(target=safe, daemon=True).start()
+
+        def poll():
+            if win.winfo_exists():
+                if st.get("ready"):
+                    show(*st.pop("ready"))
+                win.after(120, poll)
+
+        def show(job, sheet, sec):
+            if job != st["job"]:
+                return
+            st["ph"], st["sec"] = ImageTk.PhotoImage(sheet), sec
+            pv.configure(image=st["ph"], height=sheet.height)
+            count()
+
+        def again():
+            st["seed"] = random.randrange(10 ** 6, 10 ** 7)
+            preview()
+
+        def make():
+            s = self.settings()
+            cs = cands(chosen())
+            os.makedirs(s["out"], exist_ok=True)
+            self.s_pb["maximum"], self.s_pb["value"] = len(cs), 0
+            self._s_saving = -1
+            if self._run_bg(lambda: batch.export(cs, s["fmt"], s["out"], s["embed"], self._progress, self.stop_flag.is_set, False, s["sites"], False, False, s["formats"]),
+                            "Making flags…"):
+                self.s_status.configure(text=f"Making {len(cs)} flags… you can keep browsing meanwhile.")
+                st["job"] += 1
+                win.destroy()
+            else:
+                self._s_saving = False
+        br = ttk.Frame(f)
+        br.pack(fill="x", pady=(10, 0))
+        go = ttk.Button(br, text="Make", style="Accent.TButton", command=make)
+        go.pack(side="right")
+        ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right", padx=6)
+        ttk.Button(br, text="🎲 Another angle", command=again).pack(side="left")
+        for var in (style, size, sky, shot):
+            var.trace_add("write", preview)
+        count()
+        preview()
+        poll()
 
     def _then_videos(self, res, out, vopt, base):
         """After a batch of vectors (in the background): in a Both run, make the videos of the very same designs.

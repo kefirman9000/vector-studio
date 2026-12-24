@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.236.0
+- **Every flag in one style** (PC app: Create, Flags of the world, or the "Make a batch" menu): pick a style, a sky and which flags, look at the preview, and the whole matching collection is made straight to files, named by flag. Flags that look just like another one are left out unless you ask for them.
+- **170 more flags**: all 50 US states and D.C. (33 were missing; Minnesota's and Mississippi's new flags among them), the states of Australia and Germany, regions of Spain and France, Dutch provinces, English counties, Colombian departments, the Azores and Madeira, and 21 US cities. They turn up in every flag style, in the new sets, and in Customize > Flag countries. PC app only, to keep the phone page quick.
+- **Flags against the sky**: golden hour, twilight, night, storm and overcast besides blue and sunset, each with its own light on the cloth.
+- Flags made much faster (up to 6 times for detailed ones).
+- Fixed: stripes could stick out at the end of a waving flag.
+
 ## 1.235.1
 - Flags on poles have the white canvas strip of real flags along the held side, with a brass eyelet and a clip to the pole at both ends.
 - Flags against the sky: sunset skies too (peach to violet, blue to orange and more, measured from photographs), with warm light on the cloth.

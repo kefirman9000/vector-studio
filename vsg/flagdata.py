@@ -35071,4 +35071,9 @@ def table():
     """{code: [name, region, sub_region, iso3, height, rows]}; a row is [fill, stroke, width, evenodd, cap, join, path]."""
     if "t" not in _cache:
         _cache["t"] = json.loads(zlib.decompress(base64.b64decode("".join(_DATA))))
+        try:                                                # the states, regions and cities added later (not on the phone page)
+            from . import flagdata2
+            _cache["t"].update(flagdata2.table())
+        except ImportError:
+            pass
     return _cache["t"]

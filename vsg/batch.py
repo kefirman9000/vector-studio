@@ -678,6 +678,21 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
     return cands
 
 
+def every_flag(style, codes, W, H, seed=None, same=True, rp=None, mood="random"):
+    """One design for each flag, all in one style, ready for export(). same: the same angle, folds and sky for all of them."""
+    import unicodedata
+    base = rp.to_dict() if isinstance(rp, params.RenderParams) else dict(rp or {})
+    seed = seed or random.randrange(10 ** 6, 10 ** 7)
+    out = []
+    for i, code in enumerate(codes):
+        name = unicodedata.normalize("NFKD", flags.info(code)[0]).encode("ascii", "ignore").decode()
+        name = re.sub(r"[^a-z0-9]+", "-", re.sub(r"\(.*", "", name).lower()).strip("-")
+        out.append({"category": "Flags of the world", "style": style, "seed": seed if same else seed + 7919 * (i + 1), "season": None, "mood": mood,
+                    "params": dict(base, countries=code), "W": W, "H": H, "palette": "", "meta": {}, "keep": True, "sig": (0, [0] * 48),
+                    "file_name": f"{name}-{code.lower()}-{style.replace('flag_', '')}"[:60]})
+    return out
+
+
 def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, should_stop=lambda: False,
            check_history=True, sites=("adobe",), split_icons=False, swatches=False, formats=None):
     """Write the kept candidates for the chosen sites, plus previews and a report. Every design is saved once: one EPS,
@@ -750,7 +765,9 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         """File name stem: the short code, a slug of the title, or your prefix and a number."""
         code = os.path.splitext(S_.short_name(info, c["seed"], "x"))[0]
         how = fm.get("naming", "code")
-        if how == "title":
+        if c.get("file_name"):
+            stem = c["file_name"]
+        elif how == "title":
             slug = re.sub(r"[^a-z0-9]+", "-", (meta.get("adobe_title") or meta["title"]).lower()).strip("-")[:60].rstrip("-")
             stem = f"{slug}-{str(c['seed'])[-5:]}"
         elif how == "prefix":

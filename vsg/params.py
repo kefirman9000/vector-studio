@@ -41,6 +41,8 @@ class RenderParams:
     people_faces: str = "auto"  # people styles: auto (faceless, but avatars and portraits get faces) | on | off
     pop_look: str = "classic"   # pop graffiti figures: classic | light (faces, headwear, confetti) | full (own look)
     countries: str = ""         # flags: country codes or names, comma separated ("US" or "US, Canada"); "" = any
+    flag_sky: str = ""            # flags against the sky: "" = any | day | sunset | golden | overcast | storm | twilight | night
+    flag_shot: str = ""           # and what is seen: "" = any | whole | near | end | pair | row
     word: str = ""                # metal band logos: the word or name to draw ("" = an abstract emblem)
     lt_spikes: float = 1.0        # metal logos and graffiti, 1 = as designed: spikes / sharpness (0 - 2.5)
     lt_wings: float = 1.0         #   horns and wings / flourishes and arrows (0 - 2.5)

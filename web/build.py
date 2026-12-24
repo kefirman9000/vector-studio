@@ -14,7 +14,7 @@ def build():
     for dirpath, dirs, names in os.walk(src):
         dirs[:] = sorted(d for d in dirs if d != "__pycache__")
         for f in sorted(names):
-            if not f.endswith(".py"):
+            if not f.endswith(".py") or f == "flagdata2.py":         # 4 MB of state and city flags: only in the PC app
                 continue
             full = os.path.join(dirpath, f)
             rel = os.path.relpath(full, ROOT).replace(os.sep, "/")

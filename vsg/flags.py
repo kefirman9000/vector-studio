@@ -1,5 +1,5 @@
-"""Flags of the world: accurate flags of 255 countries and territories (vsg/flagdata, converted once from public-domain
-Wikimedia Commons SVGs, official proportions and colours) and sellable variations of them, plus historical American
+"""Flags of the world: accurate flags of 255 countries and territories, all US states and the states, provinces, regions and cities
+of some countries (vsg/flagdata and flagdata2, converted once from public-domain Wikimedia Commons SVGs, official proportions and colours) and sellable variations of them, plus historical American
 flags drawn here from their descriptions and nautical signal flags.
 
 Styles:
@@ -41,28 +41,74 @@ def _parse(s):
 
 
 def codes():
-    """Countries and territories (not the US state, Canadian province or historical flags)."""
-    return sorted(c for c in flagdata.table() if not c.startswith(("US-", "CA-", "H-", "X-")))
+    """Countries and territories (not the flags of states, regions and cities, nor historical ones)."""
+    return sorted(c for c in flagdata.table() if "-" not in c or c.split("-")[0] not in OTHERS)
 
 
 def state_codes(group="US"):
-    """US states (group "US") or Canadian provinces and territories (group "CA")."""
+    """The flags of a group: US states ("US"), Canadian provinces ("CA"), German states ("DE"), US cities ("CITY")..."""
     return sorted(c for c in flagdata.table() if c.startswith(group + "-"))
 
 
 CA_TERRITORIES = {"CA-NT", "CA-NU", "CA-YT"}
 
 
+def _g(sub, adj, plural, country, tags):
+    return dict(sub=sub, adj=adj, plural=plural, country=country, tags=tags)
+
+
+# prefix of the codes: what one is called, "German State" Flags, the lot of them, the country, tags
+GROUPS = {"US": _g("State", "US State", "US States", "United States", ["us state", "united states", "usa", "america", "american"]),
+          "CA": _g("Province", "Canadian Provincial", "Canadian Provinces and Territories", "Canada", ["canadian province", "canada", "canadian", "north america"]),
+          "AU": _g("State", "Australian State", "Australian States and Territories", "Australia", ["australian state", "australia", "australian", "oceania"]),
+          "DE": _g("State", "German State", "German States", "Germany", ["german state", "germany", "german", "bundesland", "europe"]),
+          "ES": _g("Region", "Spanish Regional", "Spanish Regions", "Spain", ["spanish region", "spain", "spanish", "autonomous community", "europe"]),
+          "FR": _g("Region", "French Regional", "French Regions", "France", ["french region", "france", "french", "historical region", "europe"]),
+          "UK": _g("County", "English County", "English Counties", "England", ["english county", "england", "english", "united kingdom", "britain"]),
+          "NL": _g("Province", "Dutch Provincial", "Dutch Provinces", "Netherlands", ["dutch province", "netherlands", "dutch", "holland", "europe"]),
+          "PT": _g("Region", "Portuguese Regional", "Portuguese Autonomous Regions", "Portugal", ["portuguese region", "portugal", "portuguese", "atlantic islands", "europe"]),
+          "CO": _g("Department", "Colombian Department", "Colombian Departments", "Colombia", ["colombian department", "colombia", "colombian", "south america"]),
+          "CITY": _g("City", "US City", "US Cities", "United States", ["us city", "city flag", "american city", "united states", "usa"])}
+OTHERS = set(GROUPS) | {"H", "X"}
+# styles that show one flag, so that a whole collection can be made in them (see every())
+ONE_FLAG = ["flag_sky", "flag_closeup", "flag_waving", "flag_exact", "flag_round", "flag_heart", "flag_shield", "flag_icon", "flag_pin", "flag_stamp",
+            "flag_torn", "flag_halftone", "flag_pixel", "flag_lowpoly", "flag_bw"]
+
+
+def every(groups=("",), twins=False):
+    """The codes of all flags of some groups ("" = countries and territories), by name. twins: also flags that look just like
+    another one (Réunion flies the French flag...), which stock sites turn down as duplicates."""
+    out, seen = [], set()
+    for g in groups:
+        cs = codes() if g == "" else state_codes(g)
+        for c in sorted(cs, key=lambda c: (c not in POPULAR, info(c)[0])):        # of two alike the better known stays
+            looks = repr(flagdata.table()[c][4:])
+            if twins or looks not in seen:
+                seen.add(looks)
+                out.append(c)
+    return sorted(out, key=lambda c: (list(groups).index(group_of(c) or ""), info(c)[0]))
+
+
+
+
+def group_of(code):
+    """The group a flag is in ("US" for US-TX), or None for a country."""
+    a, dash, _b = code.partition("-")
+    return a if dash and a in GROUPS else None
+
+
+def some_group(rng, least=1):
+    """A group of states or regions, the best known more often."""
+    have = [(g, w) for g, w in (("US", 40), ("CA", 14), ("AU", 9), ("DE", 9), ("ES", 6), ("FR", 6), ("UK", 6), ("NL", 5), ("CO", 4), ("CITY", 9), ("PT", 2))
+            if len(state_codes(g)) >= least]
+    return rng.choices([g for g, _w in have], [w for _g_, w in have])[0]
+
+
 def sub_word(code):
-    """'State', 'Province' or 'Territory' for a subdivision flag."""
-    if code.startswith("CA-"):
-        return "Territory" if code in CA_TERRITORIES else "Province"
-    return "State"
-
-
-GROUPS = {"US": dict(adj="US State", plural="US States", country="United States", tags=["us state", "united states", "usa", "america", "american"]),
-          "CA": dict(adj="Canadian Provincial", plural="Canadian Provinces and Territories", country="Canada",
-                     tags=["canadian province", "canada", "canadian", "north america"])}
+    """'State', 'Province', 'County'... for the flag of a part of a country."""
+    if code in CA_TERRITORIES or code in ("AU-ACT", "AU-NT"):
+        return "Territory"
+    return GROUPS[group_of(code) or "US"]["sub"]
 
 
 # ------------------------------------------------------------------ national days
@@ -282,8 +328,9 @@ def chosen():
     if not raw:
         return []
     table = flagdata.table()
-    by_name = {info(c)[0].split(" (")[0].lower(): c for c in table}
-    by_name.update({info(c)[0].lower(): c for c in table})
+    order = sorted(table, key=lambda c: "-" not in c)            # Georgia is the country, "US-GA" the state
+    by_name = {info(c)[0].split(" (")[0].lower(): c for c in order}
+    by_name.update({info(c)[0].lower(): c for c in order})
     out = []
     for tok in raw.replace(";", ",").split(","):
         t = tok.strip()
@@ -749,7 +796,7 @@ def _name(code):
 
 
 def _is_state(code):
-    return code.startswith(("US-", "CA-"))
+    return group_of(code) is not None
 
 
 def _sampler(code, cols):
@@ -782,8 +829,8 @@ def _pick_fx(rng, maxc=None):
     """Effect styles: a country, or now and then a US state or Canadian province."""
     if chosen():
         return _pick(rng, maxc)
-    if rng.random() < 0.22:
-        grp = "US" if rng.random() < 0.65 else "CA"
+    if rng.random() < 0.32:
+        grp = some_group(rng)
         return rng.choice([c for c in state_codes(grp) if not maxc or complexity(c) <= maxc] or state_codes(grp))
     return _pick(rng, maxc)
 
@@ -1818,16 +1865,16 @@ STATE_LOOKS = {"flat": flag_exact, "waving": flag_waving, "round": flag_round, "
 
 
 def _state_tags(code):
-    n = info(code)[0]
+    n = _name(code)
     nl = n.lower()
     w = sub_word(code).lower()
-    return [f"{nl} flag", f"{nl} {w} flag", f"flag of {nl}", nl, f"{w} flag"] + GROUPS[code[:2]]["tags"] + [
+    return [f"{nl} flag", f"{nl} {w} flag", f"flag of {nl}", nl, f"{w} flag"] + GROUPS[group_of(code)]["tags"] + [
         "patriotic", f"{w} pride", "travel", "geography"]
 
 
 def state_flag(rng, W, H, pal):
-    code = rng.choice(state_codes("US" if rng.random() < 0.6 else "CA"))
-    n = info(code)[0]
+    code = rng.choice(state_codes(some_group(rng)))
+    n = _name(code)
     look = rng.choice(["flat", "flat", "waving", "waving", "round", "heart"])
     doc, inf = STATE_LOOKS[look](rng, W, H, pal, code=code)
     if look not in ("flat", "waving", "round", "heart"):          # effect styles already write state titles
@@ -1835,11 +1882,11 @@ def state_flag(rng, W, H, pal):
         return doc, inf
     word = sub_word(code)
     state = "" if code == "US-DC" else " " + word
-    ctry = "US" if code.startswith("US-") else "Canadian"
+    ctry = GROUPS[group_of(code)]["adj"].split(" ")[0]
     titles = {"flat": [f"{n}{state} Flag, Official Colors and Proportions, Vector Illustration Isolated on White",
                        f"Flag of {n}, {ctry}{state} Flag Flat Vector With Accurate Proportions"],
               "waving": [f"Waving {n}{state} Flag, Fabric Folds Vector Illustration",
-                         f"{n} Flag Waving in the Wind, {GROUPS[code[:2]]['country']}{state} Flag Vector"],
+                         f"{n} Flag Waving in the Wind, {GROUPS[group_of(code)]['country']}{state} Flag Vector"],
               "round": [f"Round {n}{state} Flag Icon, Circle Button Vector",
                         f"{n} Flag Circle Badge, {ctry}{state} Icon for Web and Apps"],
               "heart": [f"Heart Shaped {n} Flag, Love {n} Vector Icon",
@@ -1873,7 +1920,7 @@ def _state_rings(name, iso3="USA"):
 
 def state_map(rng, W, H, pal):
     code = rng.choice([c for c in state_codes("US" if rng.random() < 0.6 else "CA") if c not in ("US-DC", "US-RI", "CA-NU", "CA-PE")])
-    n = info(code)[0]
+    n = _name(code)
     word = sub_word(code)
     rings = _state_rings(n, "USA" if code.startswith("US-") else "CAN")
     if code.startswith("CA-"):                   # leave out the many tiny Arctic islands
@@ -1913,12 +1960,12 @@ def state_map(rng, W, H, pal):
 
 
 def state_flags_set(rng, W, H, pal):
-    grp = "US" if rng.random() < 0.6 else "CA"
+    grp = some_group(rng, 6)
     G = GROUPS[grp]
     cs = state_codes(grp)
-    if grp == "US" and rng.random() < 0.4:
+    if grp in ("US", "CITY", "CO") and rng.random() < 0.5:
         rng.shuffle(cs)
-        cs = cs[:rng.choice([9, 12])]
+        cs = cs[:rng.choice([9, 12, 16])]
     cs = sorted(cs, key=lambda c: info(c)[0])
     n = len(cs)
     doc = Doc(W, H, "#FFFFFF")
@@ -1926,7 +1973,7 @@ def state_flags_set(rng, W, H, pal):
     head = rng.random() < 0.5
     top = m * (0.13 if head else 0.05)
     if head:
-        _text(doc, "Title", "US STATE FLAGS" if grp == "US" else "FLAGS OF CANADA'S PROVINCES AND TERRITORIES", W / 2, m * 0.07, m * 0.04, W * 0.86, "#1E2430", "bebas")
+        _text(doc, "Title", "US STATE FLAGS" if grp == "US" else "FLAGS OF CANADA'S PROVINCES AND TERRITORIES" if grp == "CA" else f"FLAGS OF {G['plural'].upper()}", W / 2, m * 0.07, m * 0.04, W * 0.86, "#1E2430", "bebas")
     cells = _cells(n, W, H, top, m * 0.04, m * 0.05, 0.92)
     cap = None
     for i, (cx, cy, cw, ch) in enumerate(cells):
@@ -1938,20 +1985,26 @@ def state_flags_set(rng, W, H, pal):
         fw = box_w if box_w * r <= box_h else box_h / r
         fx, fy = cx + (cw - fw) / 2, cy + ch * 0.06 + (box_h - fw * r) / 2
         _flag_box(doc, "Flags", code, fx, fy, fw, border="#D3D6DB")
-        _label(doc, "Names", info(code)[0], cx + cw / 2, cy + ch * 0.06 + box_h + cap * 1.1, cap, cw * 0.92, "#2A2E35")
+        _label(doc, "Names", _name(code), cx + cw / 2, cy + ch * 0.06 + box_h + cap * 1.1, cap, cw * 0.92, "#2A2E35")
     if grp == "US":
         title = rng.choice([f"US State Flags Vector Set, {n} American State Flags With Names",
                             f"Set of {n} United States State Flags, Official Colors With State Names",
                             f"American State Flags Collection, {n} Flat Vector Flags of US States"])
         tags = ["state flags", "us states", "united states", "american states", "usa", "america"]
         what = "US State Flags"
+    elif grp != "CA":
+        what = f"{G['adj']} Flags"
+        title = rng.choice([f"Flags of {G['plural']} Vector Set, {n} Flags With Names",
+                            f"Set of {n} {what}, Official Colors With Names",
+                            f"{what} Collection, {n} Flat Vector Flags of {G['country']}"])
+        tags = [what.lower(), G["plural"].lower()] + G["tags"]
     else:
         title = rng.choice(["Flags of Canadian Provinces and Territories Vector Set, 13 Flags With Names",
                             "Canada Provincial and Territorial Flags, Official Colors Vector Collection",
                             "Set of 13 Canadian Province and Territory Flags, Flat Vector With Names"])
         tags = ["provincial flags", "canadian provinces", "territories", "canada", "canadian"]
         what = "Canadian Provincial Flags"
-    tags += ["flags", "collection", "geography", "education"] + [info(c)[0].lower() for c in cs[:12]]
+    tags += ["flags", "collection", "geography", "education"] + [_name(c).lower() for c in cs[:12]]
     return doc, _info("state_flags_set", what.lower(), ["flags", "set"], tags, [], title,
                       [what, what + " Set"], f"A set of {n} {what.lower()} with names.", key="icons")
 
@@ -1960,7 +2013,7 @@ def state_flags_set(rng, W, H, pal):
 def _set_codes(rng, n):
     """(label, codes, is_states) for a set: usually countries by region, sometimes US states."""
     if rng.random() < 0.25:
-        grp = "US" if rng.random() < 0.6 else "CA"
+        grp = some_group(rng, 9)
         cs = state_codes(grp)
         rng.shuffle(cs)
         return GROUPS[grp]["plural"], sorted(cs[:n], key=lambda c: info(c)[0]), grp
@@ -2214,11 +2267,16 @@ def flag_closeup(rng, W, H, pal, code=None):
     return doc, inf
 
 
-def flag_sky(rng, W, H, pal, code=None):
+def flag_sky(rng, W, H, pal, code=None, light=None, how=None):
     """Flags in the wind against a clear blue sky, as through a long lens from the ground: one flag filling the picture, its free
     end, a pair, or a row of them."""
-    from . import flagcam
+    from . import flagcam, params
+    p = params.get()
+    light, how = light or p.flag_sky or None, how or p.flag_shot or None
     n_ = 1 if code else rng.choice([1, 1, 1, 1, 1, 2, 2, 0, 0])
+    if how:
+        n_ = {"pair": 2, "row": 0}.get(how, 1)
+        how = how if n_ == 1 else None
     code = code or _pick_fx(rng)
     if n_ == 0:
         n_ = rng.choice([3, 4, 5, 6, 7]) if W / H > 0.9 else rng.choice([3, 4, 5])
@@ -2227,17 +2285,17 @@ def flag_sky(rng, W, H, pal, code=None):
     for _ in range(200):
         if len(codes) >= n_:
             break
-        c = code if same else _pick_fx(rng)
-        if same or c not in codes and _is_state(c) == _is_state(code):
+        c = code if same else rng.choice(state_codes(group_of(code))) if group_of(code) and not chosen() else _pick_fx(rng)
+        if same or c not in codes and group_of(c) == group_of(code):
             codes.append(c)
     codes += [code] * (n_ - len(codes))
     n, st, cols = _name(code), _is_state(code), _colours(code)
-    doc, blue, how = flagcam.sky(rng, W, H, [(flag_shapes(c, 0, 0, flagcam.U), ratio(c)) for c in codes])
+    doc, blue, how = flagcam.sky(rng, W, H, [(flag_shapes(c, 0, 0, flagcam.U), ratio(c)) for c in codes], light, how)
     kind = f"{sub_word(code)} Flag" if st else "Flag"
     names = [_name(c) for c in dict.fromkeys(codes)]
     if len(names) > 1:
         who = f"{names[0]} And {names[1]}" if len(names) == 2 else f"{', '.join(names[:3])}{' And More' if len(names) > 3 else ''}"
-        what = "Two Flags Side By Side" if len(names) == 2 else "Row Of World Flags" if not st else "Row Of State Flags"
+        what = "Two Flags Side By Side" if len(names) == 2 else "Row Of World Flags" if not st else f"Row Of {GROUPS[group_of(code)]['adj']} Flags"
         title = rng.choice([f"{what} Waving Against A Clear Blue Sky, {who}, Flags On Poles In The Wind", f"{who} Flags Flying On Flagpoles Under A Blue Sky, Low Angle View, {'Diplomacy And Friendship' if len(names) == 2 else 'International Unity'}"])
         short, subj = [f"{who} Flags With Blue Sky", what], f"flags of {who}"
         extra = ["flags", "row of flags" if len(codes) > 2 else "two flags", "international", "diplomacy", "unity"] + [x.lower() for x in names[1:4]]
@@ -2251,13 +2309,17 @@ def flag_sky(rng, W, H, pal, code=None):
         short, subj, extra = [f"{n} Flag With Blue Sky", f"Waving {n} Flag On A Pole"], f"{n} flag against a blue sky", []
     tags = (_state_tags(code) if st else _country_tags(code)) + extra + ["waving flag", "blue sky", "sky", "wind", "flagpole", "pole", "fabric", "folds", "sunny", "low angle", "outdoor", "national day"]
     word = "blue sky"
-    if getattr(doc, "warm", False):                       # the same words for a sky at sunset
-        word = "sunset sky"
-        dusk = lambda t: (t.replace("Under A Sunny Blue Sky", "At Golden Hour").replace("Clear Blue Sky", "Colorful Sunset Sky").replace("Blue Sky", "Sunset Sky")
-                          .replace("blue sky", "sunset sky"))
-        title, short, subj = dusk(title), [dusk(x) for x in short], dusk(subj)
-        tags = [dusk(x) for x in tags if x != "sunny"] + ["sunset", "sunrise", "dusk", "golden hour", "gradient sky"]
-    inf = _info("flag_sky", subj, ["waving flag", word], tags, cols, title, short, f"The {subj} in the wind, a {'clear blue' if word == 'blue sky' else 'sunset'} sky behind.", key="background", bg=blue)
+    if doc.light != "day":                                # the same words for another sky
+        big, word, sun, more = {"sunset": ("Colorful Sunset Sky", "sunset sky", "At Sunset", ["sunset", "sunrise", "dusk", "golden hour"]),
+                                "golden": ("Golden Hour Sky", "golden sky", "At Golden Hour", ["golden hour", "sunrise", "sunlight", "warm light"]),
+                                "overcast": ("Gray Overcast Sky", "gray sky", "On A Cloudy Day", ["overcast", "cloudy", "gray", "gloomy"]),
+                                "storm": ("Dramatic Stormy Sky", "stormy sky", "Before The Storm", ["storm", "dramatic", "dark sky", "moody"]),
+                                "twilight": ("Twilight Sky", "twilight sky", "At Dusk", ["twilight", "dusk", "blue hour", "evening"]),
+                                "night": ("Starry Night Sky", "night sky", "At Night", ["night", "stars", "spotlight", "dark"])}[doc.light]
+        other = lambda t: (t.replace("Under A Sunny Blue Sky", sun).replace("Clear Blue Sky", big).replace("Blue Sky", word.title()).replace("blue sky", word))
+        title, short, subj = other(title), [other(x) for x in short], other(subj)
+        tags = [other(x) for x in tags if x != "sunny"] + more + ["gradient sky"]
+    inf = _info("flag_sky", subj, ["waving flag", word], tags, cols, title, short, f"The {subj} in the wind, a {'clear ' if word == 'blue sky' else ''}{word} behind.", key="background", bg=blue)
     inf["own_page"] = True
     return doc, inf
 
@@ -2758,12 +2820,12 @@ STYLES = {"flag_exact": "Country flag (official proportions)", "flag_waving": "W
           "flag_waving_set": "Waving flags set", "flag_badge_set": "Flag hearts / shields / pins / icons set",
           "flag_bw": "Black and white flag / coloring page outline", "flag_bw_set": "Black and white flags set",
           "flag_pair": "Two flags side by side (diplomacy)",
-          "flag_closeup": "Waving flag close-up (angled shots, silk folds)", "flag_sky": "Flags against the sky (blue or sunset; one, pairs, rows)",
+          "flag_closeup": "Waving flag close-up (angled shots, silk folds)", "flag_sky": "Flags against the sky (blue, sunset, storm, night...; one, pairs, rows)",
           "national_day": "National day banner (Happy Independence Day...)",
           "pride_flag": "Pride flag (rainbow, trans, bi...)", "pride_flags_set": "Pride flags set",
           "racing_flags": "Motor racing flags and meanings", "pirate_flag": "Pirate flag (Jolly Roger)",
-          "state_flag": "US state / Canadian province flag", "state_map": "US state / Canadian province map filled with its flag",
-          "state_flags_set": "US state / Canadian province flags set"}
+          "state_flag": "State, province, region or city flag (US, Canada, Germany...)", "state_map": "US state / Canadian province map filled with its flag",
+          "state_flags_set": "State / province / region / city flags set"}
 GENERATORS = {"flag_exact": flag_exact, "flag_waving": flag_waving, "flag_round": flag_round, "flag_heart": flag_heart,
               "flag_map": flag_map, "flag_set": flag_set, "flag_round_set": flag_round_set,
               "flag_bunting": flag_bunting, "us_historic": us_historic, "us_evolution": us_evolution, "signal_flags": signal_flags,
