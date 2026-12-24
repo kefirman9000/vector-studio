@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.235.0
+- **Flags against a blue sky** (Flags of the world): seen from the ground as through a long lens. One flag filling the picture, its free end, a pair, or a row of up to seven, the same country or several, under a clear sky (plain or a slight fade, colours measured from real photographs).
+- **Waving flag close-up** made anew: the flag is real 3D cloth with a camera, so there are shots from the side, from below, from above and tilted as well as straight on. Smoother folds, no missing stripes.
+
 ## 1.234.0
 - **Search bar** at the top of the Create page and of the phone page: type a keyword (robots, christmas, pizza...) and every new design fits it as you scroll or swipe. "Make a batch" follows the search too. Clear it, or pick a category, to go back.
 - The search knows what each style really draws, not only its name. A style that only sometimes shows the thing is drawn again until it does.

@@ -71,9 +71,9 @@ def _blob(rng, n, light):
     return hit, a[:3]
 
 
-def _march(rng, P, r, k, light, w, h, u):
+def _march(rng, P, r, k, light, w, h, u, rough=0.018):
     """Balls melted together, seen from the front on a w x h grid with u cells to the unit. Gives where they are, and four pictures:
-    light, shine, lean, and the way the surface faces (3 x h x w)."""
+    light, shine, lean, and the way the surface faces (3 x h x w). rough: how uneven the skin is."""
     wob = [(rng.uniform(1.6, 3.4), rng.uniform(1.6, 3.4), rng.uniform(1.6, 3.4), rng.uniform(0, TAU)) for _ in range(2)]
 
     def field(x, y, z):
@@ -82,7 +82,7 @@ def _march(rng, P, r, k, light, w, h, u):
             e = e + np.exp(-(np.sqrt((x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2) - q) / (k * 0.42))
         d = -np.log(e + 1e-30) * k * 0.42
         for a, b, c, p in wob:
-            d = d + 0.018 * np.sin(a * 2 * x + p) * np.sin(b * 2 * y + p * 1.7) * np.sin(c * 2 * z + p * 0.6)
+            d = d + rough * np.sin(a * 2 * x + p) * np.sin(b * 2 * y + p * 1.7) * np.sin(c * 2 * z + p * 0.6)
         return d
     x, y = np.meshgrid((np.arange(w) + 0.5 - w / 2) / u, (np.arange(h) + 0.5 - h / 2) / u)
     x, y = x.ravel(), y.ravel()

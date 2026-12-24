@@ -56,7 +56,7 @@ _ALL += " coderain y2k_windows mech_drawing neuro_wearables year_loading year_ci
 AUTO = {}
 REMAP = set((_SKIN + " " + _ALL[_ALL.index(" coderain"):]).split())      # coloured by remap(), not by turning the hues
 # mixes of exact inks or light (CMYK, RGB) and full rainbows: turned round they'd stop being what they are
-INKS = {"ink_grid", "tube_inks", "clown_cmyk", "melt_cmyk", "dither_overprint", "overprint_flat", "overprint_halftone", "overprint_grain", "cmy_dots", "rgb_split", "type_overprint", "iso_cmyk", "cmyk_forms", "petal_inks",
+INKS = {"ink_grid", "tube_inks", "clown_cmyk", "melt_cmyk", "dither_overprint", "overprint_flat", "overprint_halftone", "overprint_grain", "cmy_dots", "rgb_split", "type_overprint", "iso_cmyk", "cmyk_forms", "cmyk_blobs", "petal_inks",
         "spectrum_burst", "op_warp", "op_iso", "op_iso_room", "op_iso_field", "op_mosaic", "op_iso_tumble", "op_iso_columns", "op_collage"}
 
 

@@ -2176,140 +2176,65 @@ def flag_pair(rng, W, H, pal):
 
 # ------------------------------------------------------------------ artsy waving close-up
 def flag_closeup(rng, W, H, pal, code=None):
-    """Full-frame close-up of a flag waving in silk, like a photo of a flag in the wind: the stripes and fields rise and
-    fall across curving folds, lit from one side. Every one is different: fold angle and direction, how many folds,
-    how much they curve, the shape of each fold (sharp or soft, single or doubled), the light, and the framing (the
-    whole flag, the corner with the canton, or the middle with the emblem). Big areas are cut into thin bands along
-    the folds so the light changes smoothly; small details take the light of where they sit."""
+    """Full-frame close-up of a flag waving in silk: real folds, seen straight on, from the side, from below or from above
+    (vsg/flagcam.py)."""
+    from . import flagcam
     code = code or _pick_fx(rng)
-    n = _name(code)
-    st = _is_state(code)
-    r = ratio(code)
-    m = max(W, H)
-    frame_kind = rng.choice(["whole", "whole", "hoist", "hoist"] + (["middle"] if complexity(code) > 40 else []))
-    zoom = 1.0 if frame_kind == "whole" else rng.uniform(1.12, 1.4)
-    base = max(W * 1.1, H * 1.1 / r)                # never stretched: a short flag is scaled up evenly and cropped,
-    if base > W * 1.2:                              # like a photo taken closer in; already cropped a lot, so no zoom:
-        zoom = 1.0                                  # the canton corner for flags that have one, the middle otherwise
-        frame_kind = "hoist" if _has_canton(code) else "whole"
-    fw = base * zoom
-    fh = fw * r
-    pad = m * 0.05
-    if frame_kind == "hoist":                       # the top hoist corner (canton, stars) in view
-        fx, fy = -pad, -pad
-    else:
-        fx, fy = (W - fw) / 2, (H - fh) / 2
-    shapes = flag_shapes(code, fx, fy, fw)
-    doc = Doc(W, H, _colours(code)[0])
-    # fold geometry
-    beta = math.radians(rng.choice([rng.uniform(25, 70), rng.uniform(-70, -25), rng.uniform(75, 105)]))   # fold lines
-    a = beta - math.pi / 2
-    g = (math.cos(a), math.sin(a))                    # across the folds
-    t = (-math.sin(a), math.cos(a))                   # along the folds
-    ox, oy = W * rng.uniform(0.3, 0.7), H * rng.uniform(0.3, 0.7)
-    lam = m * rng.uniform(0.26, 0.6)                  # fold spacing: many small or few big folds
-    B = lam * rng.choice([rng.uniform(0.04, 0.12), rng.uniform(0.15, 0.3)])   # straight or gently curving folds
-    mu = m * rng.uniform(1.1, 1.9)
-    psi = rng.uniform(0, math.tau)
-    phi = rng.uniform(0, math.tau)
-    c2, p2 = rng.uniform(0, 0.45), rng.uniform(0, math.tau)    # fold shape: soft, sharp, doubled
-    c3, p3 = rng.uniform(0, 0.2), rng.uniform(0, math.tau)
-    A = None                                          # set below, once the fold shape is known
-    dvec = (g[0] * 0.35, 0.94 * rng.choice([1, -1]))  # mostly up and down, like a real flag
-    strength = rng.uniform(0.3, 0.55)
-    norm = 1 + 2 * c2 + 3 * c3
-    A = lam * rng.uniform(0.55, 0.8) * 0.09 / norm    # tall enough to read, never so tall the cloth folds over itself
-
-    def phase(x, y):
-        s_ = (x - ox) * g[0] + (y - oy) * g[1]
-        q = (x - ox) * t[0] + (y - oy) * t[1]
-        return (s_ + B * math.sin(math.tau * q / mu + psi)) / lam
-
-    def height(th):
-        return math.sin(th) + c2 * math.sin(2 * th + p2) + c3 * math.sin(3 * th + p3)
-
-    def light(th):
-        return (math.cos(th) + 2 * c2 * math.cos(2 * th + p2) + 3 * c3 * math.cos(3 * th + p3)) / norm
-
-    def disp(x, y):
-        d = A * height(math.tau * phase(x, y) + phi)
-        return x + dvec[0] * d, y + dvec[1] * d
-
-    def tone(col, th):
-        k = light(th) * strength
-        return mix(col, "#FFFFFF", min(0.85, k * 0.9)) if k > 0 else mix(col, "#000000", -k)
-
-    D = m * 1.3
-    s_lo, s_hi = -D - B, D + B
-
-    def curve(c):
-        out = []
-        for j in range(33):
-            q = -D + 2 * D * j / 32
-            w_ = c - B * math.sin(math.tau * q / mu + psi)
-            out.append((ox + g[0] * w_ + t[0] * q, oy + g[1] * w_ + t[1] * q))
-        return out
-
-    # band edges: closer together where the light changes fast, so no step in tone is visible
-    fine = lam / 600
-
-    def make_cuts(thr, widest):
-        cs = [s_lo]
-        last = light(math.tau * s_lo / lam + phi)
-        sv = s_lo
-        while sv < s_hi:
-            sv += fine
-            lv = light(math.tau * sv / lam + phi)
-            if abs(lv - last) * strength >= thr or sv - cs[-1] >= widest:
-                cs.append(sv)
-                last = lv
-        cs.append(s_hi)
-        return cs
-    cuts = make_cuts(0.0035, lam / 36)
-
-    def band(c0, c1):
-        th = math.tau * ((c0 + c1) / 2) / lam + phi
-        p = polygon(curve(c0 - (c1 - c0) * 0.25 - lam * 0.002) + curve(c1)[::-1])
-        return p, th, p.bbox(), c0 - (c1 - c0) * 0.25 - lam * 0.002, c1
-
-    view = (-m * 0.08, -m * 0.08, W + m * 0.08, H + m * 0.08)
-    seen = lambda bl: [b_ for b_ in bl if not (b_[2][2] < view[0] or b_[2][0] > view[2] or b_[2][3] < view[1] or b_[2][1] > view[3])]
-    bands = seen([band(c0, c1) for c0, c1 in zip(cuts, cuts[1:])])
-    cc = make_cuts(0.009, lam / 14)
-    coarse = seen([band(c0, c1) for c0, c1 in zip(cc, cc[1:])])     # for very complex paths (a detailed lion, a crest)
-    step = m / 110
-    min_part = 0.0015 if len(shapes) < 120 else 0.01      # a detailed coat of arms: only its big areas get bands
-    frame = rect(*view[:2], view[2] - view[0], view[3] - view[1])
-    for sh in shapes:
-        if not sh.fill:
-            got = clip([sh], frame)
-            if not got:
-                continue
-            sh = got[0]
-        x0, y0, x1, y1 = sh.path.bbox()
-        if x1 < view[0] or y1 < view[1] or x0 > view[2] or y0 > view[3]:
-            continue
-        bl = coarse if len(sh.path.cmds) > 400 else bands
-        # the bands this shape crosses: by its spread across the folds (a band's box is no use, they run diagonally)
-        sv_ = [phase(px_, py_) * lam for sp in subpaths(sh.path, 3) for px_, py_ in sp]
-        smin, smax = (min(sv_), max(sv_)) if sv_ else (s_lo, s_hi)
-        over = [b_ for b_ in bl if b_[4] >= smin and b_[3] <= smax]
-        if len(over) >= 2 and (x1 - x0) * (y1 - y0) >= fw * fh * min_part:  # stars and big emblem parts shade across
-            for bp, th, bb, _c0, _c1 in over:
-                for piece in clip([sh], bp):
-                    doc.add("Flag", Shape(_subdiv(piece.path, step).map(disp), fill=tone(sh.fill, th), evenodd=piece.evenodd))
-        else:
-            th = math.tau * phase((x0 + x1) / 2, (y0 + y1) / 2) + phi
-            doc.add("Flag", Shape(_subdiv(sh.path, step).map(disp), fill=tone(sh.fill, th), evenodd=sh.evenodd))
+    n, st, cols = _name(code), _is_state(code), _colours(code)
+    doc, how = flagcam.closeup(rng, W, H, flag_shapes(code, 0, 0, flagcam.U), ratio(code), cols[0], _has_canton(code))
     kind = f"{sub_word(code)} Flag" if st else "Flag"
-    title = rng.choice([f"Close Up of the Waving {n} {kind}, Silk Fabric Folds Background",
-                        f"{n} {kind} Waving in the Wind Close-Up, Full Frame Satin Texture Background",
-                        f"Waving {n} {kind} Background, Dramatic Light on Rippled Fabric Vector"])
+    seen = {"front": "", "side": " Seen From The Side", "low": " Seen From Below", "high": " Seen From Above", "tilt": " At A Dramatic Angle"}[how]
+    title = rng.choice([f"Close Up of the Waving {n} {kind}{seen}, Silk Fabric Folds Background",
+                        f"{n} {kind} Waving in the Wind Close-Up{seen}, Full Frame Satin Texture Background",
+                        f"Waving {n} {kind} Background{seen}, Dramatic Light on Rippled Fabric Vector"])
     tags = (_state_tags(code) if st else _country_tags(code)) + ["waving flag", "close up", "full frame", "background", "fabric", "silk",
-                                                                 "satin", "folds", "ripple", "wind", "texture", "wallpaper"]
-    return doc, _info("flag_closeup", f"{n} flag close-up", ["waving flag", "close up"], tags, _colours(code), title,
-                      [f"Waving {n} Flag Close-Up", f"{n} Flag Background"], f"A full-frame close-up of the flag of {n} waving in silk.",
-                      key="background", bg=_colours(code)[0])
+                                                                 "satin", "folds", "ripple", "wind", "texture", "wallpaper"] + ([] if how == "front" else ["angle", "perspective"])
+    inf = _info("flag_closeup", f"{n} flag close-up", ["waving flag", "close up"], tags, cols, title,
+                [f"Waving {n} Flag Close-Up", f"{n} Flag Background"], f"A full-frame close-up of the flag of {n} waving in silk.",
+                key="background", bg=cols[0])
+    inf["own_page"] = True
+    return doc, inf
+
+
+def flag_sky(rng, W, H, pal, code=None):
+    """Flags in the wind against a clear blue sky, as through a long lens from the ground: one flag filling the picture, its free
+    end, a pair, or a row of them."""
+    from . import flagcam
+    n_ = 1 if code else rng.choice([1, 1, 1, 1, 1, 2, 2, 0, 0])
+    code = code or _pick_fx(rng)
+    if n_ == 0:
+        n_ = rng.choice([3, 4, 5, 6, 7]) if W / H > 0.9 else rng.choice([3, 4, 5])
+    codes = [code]
+    same = n_ > 2 and rng.random() < 0.45 or n_ == 2 and rng.random() < 0.2
+    for _ in range(200):
+        if len(codes) >= n_:
+            break
+        c = code if same else _pick_fx(rng)
+        if same or c not in codes and _is_state(c) == _is_state(code):
+            codes.append(c)
+    codes += [code] * (n_ - len(codes))
+    n, st, cols = _name(code), _is_state(code), _colours(code)
+    doc, blue, how = flagcam.sky(rng, W, H, [(flag_shapes(c, 0, 0, flagcam.U), ratio(c)) for c in codes])
+    kind = f"{sub_word(code)} Flag" if st else "Flag"
+    names = [_name(c) for c in dict.fromkeys(codes)]
+    if len(names) > 1:
+        who = f"{names[0]} And {names[1]}" if len(names) == 2 else f"{', '.join(names[:3])}{' And More' if len(names) > 3 else ''}"
+        what = "Two Flags Side By Side" if len(names) == 2 else "Row Of World Flags" if not st else "Row Of State Flags"
+        title = rng.choice([f"{what} Waving Against A Clear Blue Sky, {who}, Flags On Poles In The Wind", f"{who} Flags Flying On Flagpoles Under A Blue Sky, Low Angle View, {'Diplomacy And Friendship' if len(names) == 2 else 'International Unity'}"])
+        short, subj = [f"{who} Flags With Blue Sky", what], f"flags of {who}"
+        extra = ["flags", "row of flags" if len(codes) > 2 else "two flags", "international", "diplomacy", "unity"] + [x.lower() for x in names[1:4]]
+    elif len(codes) > 1:
+        title = f"{'Row Of' if len(codes) > 2 else 'Two'} {n} Flags Waving On Flagpoles Against A Clear Blue Sky, Low Angle View, Patriotic National Holiday"
+        short, subj, extra = [f"Row Of {n} Flags", f"{n} Flags With Blue Sky"], f"row of {n} flags", ["flags", "row of flags"]
+    else:
+        title = rng.choice([f"{n} {kind} Waving Against A Clear Blue Sky, {'Flag On A Pole In The Wind' if how == 'whole' else 'Close-Up In The Wind'}, Low Angle View",
+                            f"Waving {n} {kind} On A Flagpole With Blue Sky Background, Patriotic National Holiday Vector",
+                            f"{n} {kind} Flying In The Wind Under A Sunny Blue Sky, Realistic Fabric Folds, Telephoto View From Below"])
+        short, subj, extra = [f"{n} Flag With Blue Sky", f"Waving {n} Flag On A Pole"], f"{n} flag against a blue sky", []
+    tags = (_state_tags(code) if st else _country_tags(code)) + extra + ["waving flag", "blue sky", "sky", "wind", "flagpole", "pole", "fabric", "folds", "sunny", "low angle", "outdoor", "national day"]
+    inf = _info("flag_sky", subj, ["waving flag", "blue sky"], tags, cols, title, short, f"The {subj} in the wind, a clear blue sky behind.", key="background", bg=blue)
+    inf["own_page"] = True
+    return doc, inf
 
 
 # ------------------------------------------------------------------ drawn flags: pride, motor racing, pirate
@@ -2808,7 +2733,7 @@ STYLES = {"flag_exact": "Country flag (official proportions)", "flag_waving": "W
           "flag_waving_set": "Waving flags set", "flag_badge_set": "Flag hearts / shields / pins / icons set",
           "flag_bw": "Black and white flag / coloring page outline", "flag_bw_set": "Black and white flags set",
           "flag_pair": "Two flags side by side (diplomacy)",
-          "flag_closeup": "Waving flag close-up (full frame, silk folds)",
+          "flag_closeup": "Waving flag close-up (angled shots, silk folds)", "flag_sky": "Flags against a blue sky (one, pairs, rows)",
           "national_day": "National day banner (Happy Independence Day...)",
           "pride_flag": "Pride flag (rainbow, trans, bi...)", "pride_flags_set": "Pride flags set",
           "racing_flags": "Motor racing flags and meanings", "pirate_flag": "Pirate flag (Jolly Roger)",
@@ -2821,7 +2746,7 @@ GENERATORS = {"flag_exact": flag_exact, "flag_waving": flag_waving, "flag_round"
               "flag_stamp": flag_stamp, "flag_pin": flag_pin, "flag_shield": flag_shield, "flag_icon": flag_icon,
               "flag_waving_set": flag_waving_set, "flag_badge_set": flag_badge_set, "flag_bw": flag_bw, "flag_bw_set": flag_bw_set,
               "flag_pair": flag_pair,
-              "flag_closeup": flag_closeup,
+              "flag_closeup": flag_closeup, "flag_sky": flag_sky,
               "national_day": national_day,
               "pride_flag": pride_flag, "pride_flags_set": pride_flags_set, "racing_flags": racing_flags, "pirate_flag": pirate_flag,
               "state_flag": state_flag, "state_map": state_map, "state_flags_set": state_flags_set}

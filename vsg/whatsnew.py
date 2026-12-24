@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.235.0": [("Flags of the world", "flag_sky"), ("Flags of the world", "flag_closeup")],
     "1.233.0": [("Retro 3D & dither", "dither_blobs"), ("Retro 3D & dither", "cmyk_blobs"), ("Collections & stickers", "mood_folk"), ("Christmas", "mood_xmas"), ("Valentine's Day", "mood_love"),
                 ("Holiday scenes", "mood_spooky"), ("Spring holidays", "mood_easter"), ("Collections & stickers", "mood_animals")],
     "1.232.0": [("Collections & stickers", "mood_animals"), ("Collections & stickers", "medieval_set"), ("Badges, frames, dividers", "gothic_frames"),
