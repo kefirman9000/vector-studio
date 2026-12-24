@@ -261,10 +261,10 @@ def pot(p, x, y, z, k=1.0):
         p.ball(x + r * math.cos(a), y + r * math.sin(a), q, 2.4, 2.4, 1.6, "#FFC82E" if i % 4 else "#FFE88A", shine=i % 9 == 0)
 
 
-def rainbow(p, x, y, z, R):
+def rainbow(p, x, y, z, R, w=None):
     """An arch of colours that stands across our view, (x, y) the middle of its foot."""
     p.obj()
-    p.arch(x, y, z, R, R * 0.052 + 1.6, ["#F0384A", "#FF8A2E", "#FFD62E", "#4CC85A", "#3A9CF0", "#8A5AE0"])
+    p.arch(x, y, z, R, w or R * 0.052 + 1.6, ["#F0384A", "#FF8A2E", "#FFD62E", "#4CC85A", "#3A9CF0", "#8A5AE0"])
 
 
 def cloud(p, x, y, z, k=1.0):
@@ -377,9 +377,9 @@ class Luck(I.Town):
         s.ends = getattr(s, "ends", []) + [(x + 64, y + 64)]                   # those nearest the middle of the page come first
         p.obj(False)
         p.tube(x + 64, y + 64, 0, 40, 3.4, "#E8D8A0", tex=lambda f, u, v, col, s_: np.where((f == 0) & ((u // 6 + v // 6) % 2 == 0), s_.col("#D8C488"), col))
-        pot(p, x + 70, y + 58, 3.4, 1.5)
+        pot(p, x + 70, y + 58, 3.4, 2.1)
         for _ in range(26):                                                   # gold that fell beside it
-            a, r = rng.uniform(0, TAU), rng.uniform(24, 38)
+            a, r = rng.uniform(0, TAU), rng.uniform(32, 39)
             p.obj()
             p.tube(x + 64 + r * math.cos(a), y + 64 + r * math.sin(a), 3.4, 2.4, 1.2, "#FFC82E")
         for a, b in ((14, 14), (112, 14), (14, 112), (40, 10), (10, 42)):
@@ -512,11 +512,11 @@ def _over_luck(p, rng, w, h):
     a = x - y + p.ox
     R = min(200, max(120, w * 0.32))
     e = 1 if a < w / 2 else -1                                                # it goes over the longer side of the page
-    x0, y0 = x + 6 - 8, y - 6 - 8
-    cx, cy = x0 + e * (R - 14) * D45, y0 - e * (R - 14) * D45
-    rainbow(p, cx, cy, 24, R)
-    f = (cx + e * (R - 18) * D45, cy - e * (R - 18) * D45)
-    cloud(p, f[0] + 9, f[1] + 9, 30, 2.0)
+    w_, z = 6.6, 43                                                           # as wide as the mouth of the pot: it rises out of the gold
+    x0, y0, q = x + 6 - 3, y - 6 - 3, (R - 3 * w_) * D45
+    cx, cy = x0 + e * q, y0 - e * q
+    rainbow(p, cx, cy, z, R, w_)
+    cloud(p, cx + e * q + 9, cy - e * q + 9, z + 4, 2.0)
     p.cast = True
 
 

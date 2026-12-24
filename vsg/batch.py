@@ -416,27 +416,62 @@ def recent_style_counts(root, days=None):
     return out
 
 
+def _page_shows(doc):
+    """How much of the page is bare background, 0 to 1, and a function that says how much of a colour's edge lies on the bare
+    page (from a small render on a colour no design uses)."""
+    import numpy as np
+    from .export import render
+    old = doc.background
+    try:
+        doc.background = "#FE01FD"
+        a = np.asarray(render(doc, 640, supersample=1).convert("RGB")).astype(int)
+    finally:
+        doc.background = old
+    page = np.abs(a - (254, 1, 253)).sum(2) < 12
+
+    def touch(c):
+        m = np.abs(a - [int(c[i:i + 2], 16) for i in (1, 3, 5)]).sum(2) < 9
+        if not m.any():
+            return 1.0                                                        # too fine to see: a hairline or a speck
+        on = other = 0
+        for ax, d in ((0, 2), (0, -2), (1, 2), (1, -2)):
+            q, g = np.roll(m, d, ax), np.roll(page, 0, ax)
+            on += int((q & g & ~m).sum())
+            other += int((q & ~g & ~m).sum())
+        return on / max(1, on + other)
+    return float(page.mean()), touch
+
+
 def _force_background(doc, info, bg):
     """A style that picks its own background color gets the one the user asked for; colors that would
-    disappear against it are pushed away from it."""
+    disappear against it are pushed away from it. A picture that fills the page has no background to change, and a drawing
+    with many shades keeps them all: moving a few of them would break its light and shadow."""
     from .core import contrast, luminance, mix
+    if info.get("own_page") or {"cmyk", "overprint", "riso", "risograph"} & {str(q).lower() for q in info.get("tags", [])}:
+        return                                                                # printed inks mix with their paper; some styles see to the page themselves
+    shows, touch = _page_shows(doc)
+    if shows < 0.12:
+        return
     old = doc.background
+    many = len({c for _, shapes in doc.layers for sh in shapes for c in (sh.fill, sh.stroke) if c}) > 48
     doc.background = bg
     away = "#FFFFFF" if luminance(bg) < 0.3 else "#1A1A1A"
     fixed = {}
+    rgb = lambda c: [int(c[i:i + 2], 16) for i in (1, 3, 5)]
 
     def fix(c):
-        if not c or not c.startswith("#"):
+        if not c or not c.startswith("#") or len(c) != 7:
             return c
         if c not in fixed:
             out = c
+            near = max(abs(x - y) for x, y in zip(rgb(c), rgb(old)))
             if c.upper() == old.upper():
-                out = bg
-            elif contrast(c, old) < 1.3:         # decoration tinted from the old background: retint it to the new one
+                out = bg if not many or touch(c) > 0.3 else c
+            elif contrast(c, old) < 1.3 and near < 40 and touch(c) > 0.3:   # decoration tinted from the old background: retint it to the new one
                 out = mix(bg, away, 0.06 + 0.25 * (contrast(c, old) - 1))
-            else:
+            elif not many and contrast(c, bg) < 1.6 and touch(c) > 0.25:      # it would vanish into the new page
                 t = 0.0
-                while contrast(out, bg) < 1.6 and t < 0.9:
+                while contrast(out, bg) < 1.6 and t < 0.6 + 0.3 * (luminance(bg) < 0.3):
                     t += 0.15
                     out = mix(c, away, t)
             fixed[c] = out

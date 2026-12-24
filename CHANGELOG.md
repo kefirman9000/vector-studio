@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.233.1
+- Fixed: a dark, light or white background (also picked by "Mix it up") no longer turns shades inside a picture black or white. Full scenes keep their own colours, only parts that touch the page follow it, and print-ink designs stay on paper.
+- Pixel St Patrick's town: the rainbow now rises out of a bigger pot of gold.
+
 ## 1.233.0
 - **Dithered 3D blobs** (Retro 3D & dither): every blob is a new shape, lit in 3D and shaded with a pixel dither, with soft dithered shadows. The blobs in "Puffy inflated shapes" are now all different too.
 - **CMYK 3D blobs** (Retro 3D & dither): see-through ink blobs that mix where they cross, misregistered colour splits, and full-colour process blobs, in pixel dither or halftone dots.

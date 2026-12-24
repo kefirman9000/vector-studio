@@ -4,7 +4,8 @@ import math
 
 import numpy as np
 
-from .core import Doc, Shape, mix, rect
+from . import params
+from .core import Doc, Shape, luminance, mix, rect
 from .geoart import _out
 from .retro3d import BAYER, _blend
 
@@ -150,6 +151,12 @@ def dither_blobs(rng, W, H, pal=None):
     look = ch(["soft", "soft", "soft", "soft", "sheen", "sheen", "ink"])
     how = ch(["scatter", "scatter", "scatter", "pile", "pile", "giant", "grid"])
     nm, bg, C = ch({"soft": SOFT, "sheen": SHEEN, "ink": INK}[look])
+    want = params.get().background                                            # a page asked for by name: a colour set that suits it
+    if want == "dark" and luminance(bg) > 0.1:
+        nm, bg, C = ch([q for q in {"soft": SOFT, "sheen": SHEEN, "ink": INK}[look] if luminance(q[1]) < 0.1])
+    elif want in ("white", "light"):
+        nm, bg, C = ch([q for q in {"soft": SOFT, "sheen": SHEEN, "ink": INK}[look] if luminance(q[1]) > 0.3])
+        bg = "#FFFFFF" if want == "white" and look != "ink" else bg
     m = min(W, H)
     px = m / ch([150, 180, 210] if how != "giant" else [130, 160, 190])
     cols, rows = math.ceil(W / px), math.ceil(H / px)
@@ -271,6 +278,8 @@ def cmyk_blobs(rng, W, H, pal=None):
     lay = ch({"cross": ["pile", "pile", "giant"], "split": ["scatter", "giant", "pile"], "process": ["scatter", "pile", "giant"]}[how])
     net = ch(["pixel", "pixel", "dot"])
     paper = ch(["#FFFFFF", "#F6F2E9", "#FBF6EA"])
+    if params.get().background == "white":
+        paper = "#FFFFFF"
     m, A = min(W, H), max(W / H, H / W)
     px = m / (ch([170, 200, 230]) if net == "pixel" else 330)
     top = 80000 if net == "pixel" else 150000
@@ -349,5 +358,13 @@ def cmyk_blobs(rng, W, H, pal=None):
                      ["cmyk", "blob", "3d", "overprint", "halftone", "dither", "cyan", "magenta", "yellow", "print", "retro", "organic", "abstract", "riso", "screen print", "y2k"], INKS[:3], paper)
 
 
+def _own(gen):
+    def make(rng, W, H, pal=None):
+        doc, info = gen(rng, W, H, pal)
+        info["own_page"] = True
+        return doc, info
+    return make
+
+
 STYLES = {"dither_blobs": "Dithered 3D blobs", "cmyk_blobs": "CMYK 3D blobs"}
-GENERATORS = {"dither_blobs": dither_blobs, "cmyk_blobs": cmyk_blobs}
+GENERATORS = {"dither_blobs": _own(dither_blobs), "cmyk_blobs": _own(cmyk_blobs)}
