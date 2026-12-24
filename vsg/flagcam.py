@@ -72,7 +72,16 @@ class Cloth:
         return (x - 0.5) * o.g[0] + (y - o.r / 2) * o.g[1] + o.B * math.sin(TAU * ((x - 0.5) * o.t[0] + (y - o.r / 2) * o.t[1]) / o.mu + o.psi)
 
     def th(o, s):
-        return TAU * s / o.lam + o.phi
+        return TAU * s / o.lam + o.phi + o.move
+
+    move = 0.0
+
+    def wind(o):
+        """In a video the folds travel, from the pole to the free end."""
+        from . import anim
+        t = anim.t()
+        if t is not None:
+            o.move = -TAU * t * anim.per_loop(1.9) * (1 if o.g[0] >= 0 else -1)
 
     def height(o, h):
         return math.sin(h) + o.c2 * math.sin(2 * h + o.p2) + o.c3 * math.sin(3 * h + o.p3)
@@ -176,6 +185,7 @@ def _draw(doc, W, H, shapes, C, k, dx, dy, layer="Flag", rough=1.0):
         a, b = C.see(max(x / U, -0.002) if C.pole else x / U, y / U)
         return a * k + dx, b * k + dy
     C.light = LIGHT[doc.light]
+    C.wind()
     m = max(W, H)
     view = (-m * 0.03, -m * 0.03, W + m * 0.03, H + m * 0.03)
     # which part of the flag is in the picture

@@ -766,9 +766,60 @@ def _wax(rng, r, up):
     return [(a - (x0 + x1) / 2, b - (y0 + y1) / 2, c, q) for a, b, c, q in B], (x1 - x0) / 2, (y1 - y0) / 2
 
 
+def _lamp_live(rng, w, h, m, k, L, tall):
+    """Wax in a video: balls that rise from the pool below, cool at the top and sink again, and melt together where they meet."""
+    from . import anim
+    v, t = rng.uniform, anim.t()
+    B = []                                                                    # x, y, size
+    n = max(3, round(w / (m * 0.17)))
+    for i in range(-1, n + 2):                                                # the pools
+        B.append((w * (i + 0.5) / n + v(-0.02, 0.02) * m, h + m * 0.02 + m * 0.016 * math.sin(TAU * (t * 2 + v(0, 1))), m * v(0.13, 0.17) * k))
+        B.append((w * (i + 0.5) / n + v(-0.02, 0.02) * m, -m * 0.09 + m * 0.012 * math.sin(TAU * (t * 2 + v(0, 1))), m * v(0.12, 0.15) * k))
+    N = max(5, round(w * h / (m * m) * (13 if not tall else 10)))
+    lanes = max(1, round(w / (m * 0.24)))
+    for i in range(N):
+        r = m * k * v(0.045, 0.115) * (1.0 if i % 3 else 1.15)
+        x = w * ((i % lanes) + 0.5 + v(-0.38, 0.38)) / lanes
+        a, turns = v(0, 1), rng.choice([1, 1, 2]) if r < m * k * 0.08 else 1
+        q = (t * turns + a) % 1.0
+        up = 0.5 - 0.5 * math.cos(TAU * q)                                    # 0: in the pool, 1: at the top
+        up = up * up * (3 - 2 * up)
+        top, low = h * v(0.02, 0.3), h * v(0.96, 1.06)
+        y = low + (top - low) * up
+        x = min(w - r * 0.7, max(r * 0.7, x + m * 0.03 * math.sin(TAU * (t + v(0, 1)))))
+        speed = abs(math.sin(TAU * q))
+        B.append((x, y, r))
+        s = 1 if q < 0.5 else -1                                              # a tail behind it while it moves
+        for j, z in ((1, 0.62), (2, 0.4)):
+            B.append((x, y + s * r * 0.85 * j * speed, r * (1 - (1 - z) * speed)))
+    yy, xx = np.mgrid[0:h, 0:w] + 0.5
+    soft = m * 0.0042 * m                                                     # how readily they join
+    Z = np.zeros((h, w))
+    for x, y, r in B:
+        d = (r * r - (xx - x) ** 2 - (yy - y) ** 2) / soft
+        Z += np.exp(np.clip(d, -40, 60))
+    z2 = np.log(Z + 1e-9) * soft
+    M = z2 > 0
+    H_ = np.sqrt(np.clip(z2, 0, None) + 0.3)
+    for _ in range(2):                                                        # softer where two meet
+        P = np.pad(H_, 1, mode="edge")
+        H_ = (P[:-2, 1:-1] + P[2:, 1:-1] + P[1:-1, :-2] + P[1:-1, 2:] + 2 * H_) / 6
+    P = np.pad(H_, 1, mode="edge")
+    F = np.stack([-(P[1:-1, 2:] - P[1:-1, :-2]) / 2, -(P[2:, 1:-1] - P[:-2, 1:-1]) / 2, -np.ones((h, w))])
+    F /= np.sqrt((F ** 2).sum(0))
+    from .geoart61 import _light
+    lum, gl, _l = _light(F, L, xx / m, yy / m)
+    ty = yy / h
+    val = np.clip(0.1 + 0.36 * ty + 0.5 * lum + 0.2 * np.clip(F[1], 0, 1) * (0.3 + ty), 0, 0.84)
+    return M, np.clip(val + gl * (1 - val), 0, 1)
+
+
 def _lamp_fill(rng, w, h, m, k, L, tall=False):
     """The inside of a lamp, w x h cells: pools at both ends, wax that rises from them and lumps that float between.
     Gives where the wax is and how light, with the light coming from below as in a real lamp. m: the scale; k: size of the lumps."""
+    from . import anim
+    if anim.t() is not None:
+        return _lamp_live(rng, w, h, m, k, L, tall)
     v = rng.uniform
     M, V, G_ = np.zeros((h, w), bool), np.zeros((h, w)), np.zeros((h, w))
     u = m * 0.3

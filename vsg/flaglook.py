@@ -36,6 +36,7 @@ def _cloth(rng, r, box):
     P = [C.see(i / 30, r * j / 16) for i in range(31) for j in range(17)]
     x0, x1, y0, y1 = min(p[0] for p in P), max(p[0] for p in P), min(p[1] for p in P), max(p[1] for p in P)
     k = min((box[2] - box[0]) / (x1 - x0), (box[3] - box[1]) / (y1 - y0))
+    C.wind()
     return C, k, (box[0] + box[2]) / 2 - (x0 + x1) / 2 * k, (box[1] + box[3]) / 2 - (y0 + y1) / 2 * k
 
 

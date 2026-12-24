@@ -67,6 +67,16 @@ def _blob(rng, n, light):
     P -= (lo + hi) / 2
     s = 0.93 / max(np.hypot(P[:, 0], P[:, 1]) + r + k * 0.12)
     P, r, k = P * s, r * s, k * s
+    from . import anim
+    t = anim.t()
+    if t is not None:                                                         # it turns on a leaning axis; its size is that of its widest side
+        P -= P.mean(0) * 0.6
+        q = 0.95 / max(0.95, (np.sqrt((P ** 2).sum(1)) + r + k * 0.12).max())
+        P, r, k = P * q, r * q, k * q
+        a = TAU * t * anim.per_loop(9) * (1 if ax > 0 else -1)
+        for a_, i, j in ((0.35, 0, 1), (a, 0, 2), (-0.35, 0, 1)):
+            c, s = math.cos(a_), math.sin(a_)
+            P[:, i], P[:, j] = P[:, i] * c - P[:, j] * s, P[:, i] * s + P[:, j] * c
     hit, a = _march(rng, P, r, k, light, n, n, n / 2.1)
     return hit, a[:3]
 

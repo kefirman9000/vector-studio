@@ -211,6 +211,21 @@ def _spin_ball(nu, nv, r=1.0):
 THINGS = ("torus", "sphere", "head", "car", "hourglass", "funnel", "wave", "hills", "knot", "spring", "heart", "shell", "saturn", "vase", "cone", "strip")
 
 
+def _moved(nets, view):
+    """In a video the thing turns: all the way round if it has a back (nets.spin), else a little to and fro."""
+    from . import anim
+    t = anim.t()
+    if t is None:
+        return None
+    a = math.tau * t * anim.per_loop(9) if getattr(nets, "spin", False) else 0.46 * math.sin(math.tau * t * anim.per_loop(5))
+    X, Y = [p[0] for R, _w, _s in nets for row in R for p in row], [p[1] for R, _w, _s in nets for row in R for p in row]
+    c = ((min(X) + max(X)) / 2, (min(Y) + max(Y)) / 2, 0.0)                   # round its own middle
+    ca, sa = math.cos(a), math.sin(a)
+    V = tuple((q[0] * ca - q[1] * sa, q[0] * sa + q[1] * ca, q[2]) for q in view)
+    D = [sum(q[i] * c[i] for i in range(3)) - sum(w[i] * c[i] for i in range(3)) for q, w in zip(view, V)]
+    return V, D
+
+
 def _flat(nets, view, box, fill=0.94):
     """Everything on the page: the plates (depth, points, brightness parts) fitted into the box."""
     r, u, f = view
@@ -223,6 +238,10 @@ def _flat(nets, view, box, fill=0.94):
     bx0, by0, bx1, by1 = box
     k = fill * min((bx1 - bx0) / (x1 - x0), (by1 - by0) / (y1 - y0))
     ox, oy = (bx0 + bx1) / 2 - (x0 + x1) / 2 * k, (by0 + by1) / 2 - (y0 + y1) / 2 * k
+    m = _moved(nets, view)
+    if m:                                                                     # its size and place are those of the still picture
+        (r, u, f), (dr, du, df) = m
+        out = [([[(dot(r, p) + dr, -dot(u, p) - du, dot(f, p) + df) for p in row] for row in R], w, s) for R, w, s in nets]
     return [([[(ox + p[0] * k, oy + p[1] * k, p[2] * k) for p in row] for row in R], w, s) for R, w, s in out]
 
 

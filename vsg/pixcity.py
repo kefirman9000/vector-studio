@@ -41,6 +41,26 @@ def lattice(c, n=6):
 
 
 # ---------------------------------------------------------------- the ground
+def _t(k=1.0):
+    from . import anim
+    return anim.t(), anim.per_loop(k)
+
+
+def bobs(x, y, k=2.6, much=1):
+    """What floats goes up and down, in a video."""
+    from . import anim
+    return round(much * anim.wave(anim.per_loop(k), (x * 0.013 + y * 0.029) % 1))
+
+
+def drives(q, way, n=60):
+    """Where along the street something is by now: it leaves at one end of the block and comes in again at the other."""
+    t, k = _t(10)
+    if t is None:
+        return q
+    far = N_ + 2 * n
+    return (q + n + way * far * t * k) % far - n
+
+
 class City:
     """The block of ground and what the quarters may hold. back: 0..A_ both ways; right: x beyond the street; left: y beyond it; front: both."""
 
@@ -63,8 +83,11 @@ class City:
         EARTH = lambda: p.box(0, 0, -22, N_, N_, 16, soil, lambda f, u, v, col, q: np.where((f > 0) & ((u * 7 + v * 5 + (u // 5) * v) % 31 == 0), spot, np.where(f == 1, k1, k2)))
         # the water, a little lower than the streets
         if water:
+            from . import anim
+            wind = TAU * (anim.t() or 0) * anim.per_loop(2.5)
+
             def wet(f, u, v, col, q):
-                w = (np.floor(v + 2.4 * np.sin(u / 9.0)) % 11 == 0) & ((u + 5 * (v // 11)) % 23 < 9)
+                w = (np.floor(v + 2.4 * np.sin(u / 9.0 + wind)) % 11 == 0) & ((u + 5 * (v // 11)) % 23 < 9)
                 return np.where(f == 0, np.where(w, blue[2], np.where((u * 3 + v * 7) % 37 == 0, blue[1], blue[0])), col)
             for a, b, c, d in water:
                 p.box(a, b, -16, c - a, d - b, 12, s.wet, wet)
@@ -120,9 +143,9 @@ class City:
         ch = s.rng.choice
         for q, look in ((8, 1), (F0 + 14, 1)):                                # the street along x
             if s.rng.random() < 0.85:
-                K.car(s.p, s.rng, q + s.rng.uniform(0, 26), A_ + 21, look, ch(kinds))
+                K.car(s.p, s.rng, drives(q + s.rng.uniform(0, 26), 1), A_ + 21, look, ch(kinds))
         if s.rng.random() < 0.8:
-            K.car(s.p, s.rng, F0 + 16 + s.rng.uniform(0, 26), A_ + 2, 3, ch(kinds))
+            K.car(s.p, s.rng, drives(F0 + 16 + s.rng.uniform(0, 26), -1), A_ + 2, 3, ch(kinds))
         for q, off, look in ((8, 2, 0), (F0 + 14, 21, 2)):                    # along y
             if s.rng.random() < 0.85:
                 K.car(s.p, s.rng, A_ + off, q + s.rng.uniform(0, 26), look, ch(kinds))
@@ -520,6 +543,7 @@ def campanile(p, x, y, z=0.0, H=98, c="#C8603E"):
 
 def gondola(p, rng, x, y, along="x", z=-4.0):
     """A long black boat with raised ends and somebody at the oar."""
+    z += bobs(x, y)
     p.obj()
     L = 46
     for i in range(L):
@@ -673,10 +697,12 @@ def pole(s, code, x, y, Z=0.0, H=52):
     A = np.array([[keys[q] for q in r] for r in rows[::-1]])
     B = np.array([[dark[q] for q in r] for r in rows[::-1]])
     z0 = int(Z) + H - h + 1
+    from . import anim
+    wind = TAU * (anim.t() or 0) * anim.per_loop(1.2)
     for i in range(w):                                                        # it waves: every column a little higher and further out
         t = i / w
-        up = round(1.7 * math.sin(t * 7.5) - 2 * t)
-        sh = math.cos(t * 7.5) < -0.1
+        up = round(1.7 * math.sin(t * 7.5 - wind) - 2 * t)
+        sh = math.cos(t * 7.5 - wind) < -0.1
 
         def tex(f, u, v, col, q, i=i, up=up, sh=sh):
             j = np.clip(v - int(z0) - up, 0, h - 1)
@@ -766,10 +792,10 @@ def london(s):
     s.house(47, F0 + 6, 34, 34, 2, None, 0, "BOOKS")
     s.house(4, F0 + 46, 40, 36, 2, None, 0, "FISH")
     s.trees((64, F0 + 62), k=0.85)
-    Q_.boat(p, rng, F0 + 22, F0 + 50, -4, "row")
-    Q_.boat(p, rng, F0 + 40, F0 + 22, -4, "sail")
+    Q_.boat(p, rng, F0 + 22, F0 + 50, -4 + bobs(F0 + 22, F0 + 50), "row")
+    Q_.boat(p, rng, F0 + 40, F0 + 22, -4 + bobs(F0 + 40, F0 + 22), "sail")
     for q in (30, F0 + 30):                                                   # red buses with a deck on top
-        bus(p, rng, q, A_ + 20 if q == 30 else A_ + 20)
+        bus(p, rng, drives(q, 1), A_ + 20)
     s.cars(("taxi", "mini", "car")) if False else None
     K.car(p, rng, A_ + 2, 20, 0, "car", "#26232E")
     K.car(p, rng, A_ + 21, F0 + 40, 2, "car", "#26232E")
@@ -861,15 +887,15 @@ def san_francisco(s):
     s.walls = V
     s.ground([(0, 0, N_, A_ - 4)])
     bridge(p, 26, -4)
-    Q_.boat(p, rng, 84, 58, -4, "sail")
-    Q_.boat(p, rng, 150, 60, -4, "sail")
+    Q_.boat(p, rng, 84, 58, -4 + bobs(84, 58), "sail")
+    Q_.boat(p, rng, 150, 60, -4 + bobs(150, 60), "sail")
     C = rng.sample(V, 6)
     for i in range(3):
         s.house(5 + 26 * i, F0 + 4, 24, 36, 2, C[i], 0, None, "gable", 32, "plank", "#FFFFFF", "#7A6A8A")
         s.house(5 + 26 * i, F0 + 45, 24, 34, 1, C[(i + 3) % 6], 0, None, "gable", 34, "plank", "#FFFFFF", "#5A6478")
     s.green(F0, F0, kind=["round", "pine"])
-    cable_car(p, rng, F0 + 22, A_ + 20)
-    K.car(p, rng, 18, A_ + 2, 3, "car")
+    cable_car(p, rng, drives(F0 + 22, 1), A_ + 20)
+    K.car(p, rng, drives(18, -1), A_ + 2, 3, "car")
     K.car(p, rng, A_ + 21, F0 + 34, 2, "mini")
     s.lamps((A_ - 4, F0 + 4), (F0 + 4, F0 + 4))
 
@@ -903,7 +929,7 @@ def cairo(s):
     for x, y, w, d, f, sh in ((4, F0 + 4, 38, 38, 2, None), (46, F0 + 6, 34, 34, 1, None), (4, F0 + 46, 40, 34, 1, "SPICE"), (F0 + 40, 54, 38, 28, 1, "TEA")):
         s.house(x, y, w, d, f, None, 0, sh, "flat", 32, "plain", "#FFF2D8")
     s.trees((F0 + 14, F0 + 12), (F0 + 70, F0 + 6), (F0 + 6, F0 + 60), (62, F0 + 60), (F0 + 26, 72), kind="palm", k=0.95)
-    Q_.boat(p, rng, F0 + 30, F0 + 40, -4, "sail")
+    Q_.boat(p, rng, F0 + 30, F0 + 40, -4 + bobs(F0 + 30, F0 + 40), "sail")
     camel(p, 26, A_ + 14)
     camel(p, F0 + 26, A_ + 20)
     s.folk((60, A_ + 12), (F0 - 10, F0 + 30), (F0 + 72, A_ + 30))
@@ -947,7 +973,7 @@ def miami(s):
         K.parasol(p, F0 + a, F0 + b, 1, ["#F0483A", "#FFC82E", "#2E9BE8"][i])
         K.lounger(p, rng, F0 + a - 2, F0 + b + 6, 1)
     s.trees((F0 + 8, A_ - 8), (F0 + 40, 64), (F0 + 66, 60), (72, F0 + 60), (52, F0 + 74), (A_ - 6, 46), (F0 + 26, F0 + 10), kind="palm", k=0.95)
-    Q_.boat(p, rng, F0 + 42, F0 + 44, -4, "sail")
+    Q_.boat(p, rng, F0 + 42, F0 + 44, -4 + bobs(F0 + 42, F0 + 44), "sail")
     Q_.bust(p, rng, F0 + 60, F0 + 20, -5) if False else None
     s.cars(("car", "mini", "taxi", "ice"))
     s.folk((F0 + 6, F0 + 4), (60, A_ - 2))
@@ -967,8 +993,8 @@ def amsterdam(s):
     for i in range(3):
         canal_house(s, 6 + 28 * i, F0 + 12, 26, 38, C[4 + i], 2 + (i == 0))
     humpback(p, A_ + 14, A_ + 0, R_, 20, 12, "#D8A07A", "y")
-    Q_.boat(p, rng, 22, A_ + 14, -4, "row")
-    Q_.boat(p, rng, F0 + 30, A_ + 12, -4, "row")
+    Q_.boat(p, rng, 22, A_ + 14, -4 + bobs(22, A_ + 14), "row")
+    Q_.boat(p, rng, F0 + 30, A_ + 12, -4 + bobs(F0 + 30, A_ + 12), "row")
     x, y = F0, F0
     s.lawn(x, y + 14, A_ - 4, A_ - 18)
     tulips(p, x + 4, y + 52, 70, 24)
@@ -1012,7 +1038,7 @@ def athens(s):
         if rng.random() < 0.0:
             p.ball(x + w / 2, y + d / 2, top, 12, 12, 12, bl)
     s.trees((64, F0 + 62), (F0 + 7, F0 + 7), (F0 + 74, F0 + 7), k=0.75)
-    Q_.boat(p, rng, F0 + 26, F0 + 44, -4, "sail")
+    Q_.boat(p, rng, F0 + 26, F0 + 44, -4 + bobs(F0 + 26, F0 + 44), "sail")
     s.cars(("mini", "taxi", "car"))
     s.folk((F0 + 40, F0 + 6), (60, F0 + 78))
 
@@ -1117,6 +1143,7 @@ def block(rng, name, w, h, ox, oy, night=False, flag=True):
     """The block of a city on a w x h grid of pixels, (ox, oy) its far corner."""
     draw, _c, _w, code, _l, _cols, _n = CITIES[name]
     p = Pix(w, h, ox, oy, I.THEMES["night"][4] if night else None)
+    p.clip = None if _t()[0] is None else (-0.01, -0.01, N_ + 0.01, N_ + 0.01)
     s = City(p, rng, night=night)
     draw(s)
     if flag:
@@ -1199,6 +1226,8 @@ def city_poster(rng, W, H, pal=None, city=None):
     w, h = tw, high + 26
     p = block(rng, city, w, h, w // 2, h - N_ - 24, night)
     x0, y0 = W / 2 - bw / 2, y1 - h * cell
+    from . import anim
+    y0 -= cell * round(3 * anim.wave(anim.per_loop(5)))                       # the block floats, in a video
     p.draw(q.doc, "City", cell, x0, y0)
     q.doc.layer("Type")
     for y, T in ((M, [word, country, where]), (H - M - hh, [mark.upper(), "ISOMETRIC CITY", "NO %02d" % (list(CITIES).index(city) + 1)])):

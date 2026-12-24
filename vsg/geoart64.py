@@ -3,7 +3,7 @@
 from . import figures3, figures4, wire
 from .core import luminance
 from .geoart import _out
-from .geoart53 import MAKER, NAMES, RAMP, _far, _halo, _main, _suit, tone_groups
+from .geoart53 import MAKER, NAMES, RAMP, SPIN, _far, _halo, _main, _suit, seen, tone_groups
 from .grain import rects
 
 SAY = {"cult": "ALIEN", "bot": "TOYS AND SPACE", "clown": "CLOWN", "fruit": "FRUIT", "beast": "ANIMAL", "snack": "SNACK"}
@@ -38,7 +38,9 @@ def type_poster(rng, W, H, pal=None):
     m = min(W, H)
     cell = m / ch([190, 220, 240])
     # what it is made of settles the paper
-    main = _main(wire.scan(nets, view, [0, 0, m, m], m / 60), nets, R)
+    if kind in SPIN and group != "clown" and hasattr(nets, "mats"):
+        nets.spin = True
+    main = _main(seen(nets, view, [0, 0, m, m], m / 60), nets, R)
     P = [("#E9E6DC", "#141316"), ("#D8DAD6", "#141316"), ("#F0E9DA", "#141316"), ("#0F0E13", "#F1EFE6")] + [(c, "#141316") for c in ("#FFCB1E", "#FF9AC4", "#8FDDF2", "#FF7A3A", "#B8A2FF", "#8AE0B0")] + [("#2A4FE0", "#FFF6E0"), ("#D8322E", "#FFF2DC")]
     P = [c for c in P if all(_far(c[0], k) > 0.45 for k in main)] or P[:3]
     paper, ink = ch(P)

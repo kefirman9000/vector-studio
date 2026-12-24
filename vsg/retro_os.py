@@ -3,7 +3,7 @@ bevelled grey windows with a navy title bar, file-name labels in capitals (IMAGE
 bars, desktop icons and a pixel cursor. Generic: no real operating system's logo, names or start button.
   os_desktop - a desktop collage: four or five overlapping windows, desktop icons and a cursor
   os_frame   - one big window as a frame, its content area left plain for a photo or text (copy space)
-  os_kit     - a kit sheet: windows, dialogs, buttons, progress bars, icons and cursors laid out to pick from"""
+  os_kit     - a kit sheet: windows, dialogs, buttons, progress bars, icons and a cursor laid out to pick from"""
 import math
 
 from .core import Doc, Shape, rect, polygon, circle, mix
@@ -42,10 +42,11 @@ def _bevel(doc, layer, x, y, w, h, t, up=True, face=GREY):
     doc.add(layer, Shape(rect(x + 2 * t, y + 2 * t, w - 4 * t, h - 4 * t), fill=face))
 
 
-def _button(doc, layer, x, y, w, h, t, label=None, cap=None):
-    _bevel(doc, layer, x, y, w, h, t)
+def _button(doc, layer, x, y, w, h, t, label=None, cap=None, down=False):
+    _bevel(doc, layer, x, y, w, h, t, up=not down)
+    d = t if down else 0
     if label:
-        _text(doc, layer, label, x + w / 2, y + h / 2, cap or min(h * 0.34, w * 0.12), w * 0.84, DARK)
+        _text(doc, layer, label, x + w / 2 + d, y + h / 2 + d, cap or min(h * 0.34, w * 0.12), w * 0.84, DARK)
 
 
 def _glyph(doc, layer, kind, cx, cy, s):
@@ -113,6 +114,9 @@ def progress(doc, layer, x, y, w, h, bar, rng):
     _bevel(doc, layer, px, py, pw, ph, t, up=False, face=LIGHT)
     n = 18
     done = rng.randint(5, 15)
+    from . import anim
+    if anim.t() is not None:                          # it fills, waits a moment and begins again
+        done = min(n, int(anim.t() / 0.86 * n + 0.5))
     for i in range(done):
         doc.add(layer, Shape(rect(px + t * 3 + i * (pw - t * 6) / n, py + t * 3, (pw - t * 6) / n * 0.82, ph - t * 6), fill=bar[0]))
     _button(doc, layer, cx_ + cw * 0.68, cy_ + ch * 0.74, cw * 0.24, ch * 0.2, t, "CANCEL")
@@ -145,12 +149,17 @@ def dither(doc, layer, x, y, w, h, kind, rng):
     pw, ph = w / cols, h / rows
     sx, sy, sr = rng.uniform(0.35, 0.65), rng.uniform(0.35, 0.6), rng.uniform(0.28, 0.38)
     ph_ = rng.uniform(0, math.tau)
+    from . import anim
+    go = math.tau * (anim.t() or 0.0) * anim.per_loop(3)
+    if anim.t() is not None and kind == "sphere":             # the ball swings to and fro and bounces
+        sx += (0.5 - sx + 0.18) * math.sin(go / anim.per_loop(3) * anim.per_loop(6))
+        sy -= 0.16 * abs(math.sin(go))
 
     def tone(cx, cy):                                         # 0 = dark ... 1 = light, for a pixel's centre (0-1 coords)
         if kind == "gradient":
-            return 1 - cy
+            return 1 - cy + (0.16 * math.sin(cx * 6 + go) if anim.t() is not None else 0)
         if kind == "waves":
-            return 0.5 + 0.5 * math.sin(cy * 9 + math.sin(cx * 5 + ph_) * 1.4)
+            return 0.5 + 0.5 * math.sin(cy * 9 + go + math.sin(cx * 5 + ph_ + go) * 1.4)
         dx, dy = (cx - sx) * w / min(w, h), (cy - sy) * h / min(w, h)
         d = math.hypot(dx, dy) / sr
         if d > 1:                                           # a light ground behind, darker towards the bottom
@@ -161,19 +170,15 @@ def dither(doc, layer, x, y, w, h, kind, rng):
         lit = (nx * L[0] + ny * L[1] + nz * L[2]) / math.sqrt(sum(v * v for v in L))
         return max(0.0, min(1.0, 0.08 + 0.95 * max(0.0, lit)))
 
+    import numpy as np
+    from .retro_os2 import blit
+    A = np.zeros((rows, cols), int)
     for r in range(rows):
-        run_c, run_x = None, 0
-        for c in range(cols + 1):
-            if c < cols:
-                t = tone((c + 0.5) / cols, (r + 0.5) / rows) * 2          # two steps: dark->mid, mid->light
-                th = (BAYER[r % 4][c % 4] + 0.5) / 16
-                col = (dark if t < th else mid) if t < 1 else (mid if t - 1 < th else light)
-            else:
-                col = None
-            if col != run_c:
-                if run_c is not None:
-                    doc.add(layer, Shape(rect(x + run_x * pw, y + r * ph, (c - run_x) * pw + 0.3, ph + 0.3), fill=run_c))
-                run_c, run_x = col, c
+        for c in range(cols):
+            t = tone((c + 0.5) / cols, (r + 0.5) / rows) * 2          # two steps: dark->mid, mid->light
+            th = (BAYER[r % 4][c % 4] + 0.5) / 16
+            A[r, c] = (0 if t < th else 1) if t < 1 else (1 if t - 1 < th else 2)
+    blit(doc, layer, A, x, y, (pw, ph), [dark, mid, light])
 
 
 def notes(doc, layer, x, y, w, h, bar, name, rng):
@@ -186,7 +191,13 @@ def notes(doc, layer, x, y, w, h, bar, name, rng):
     longest = max(fonts.measure("pixel", ln, cap, keep_case=True) for ln in lines)
     if longest > cw * 0.86:
         cap *= cw * 0.86 / longest
+    from . import anim
+    from .retro_os2 import _typed
     for i, ln in enumerate(lines):
+        if anim.t() is not None:
+            ln = _typed(ln, 0.04 + 0.28 * i, 0.26 + 0.28 * i) if anim.t() < 0.96 else ""
+            if not ln:
+                continue
         _text(doc, layer, ln, cx_ + cw / 2, cy_ + ch * (0.2 + 0.2 * i), cap, cw * 0.9, DARK, left=cx_ + cw * 0.07)
 
 
@@ -218,10 +229,14 @@ def bin_icon(doc, layer, cx, cy, s):
         doc.add(layer, Shape(polygon([(cx + k * s, cy - s * 0.4), (cx + k * s * 0.85, cy + s * 0.8)], closed=False), stroke=SHADOW, width=s * 0.07))
 
 
-def cursor(doc, layer, x, y, s):
-    """A pixel arrow cursor, black outline, white fill."""
-    pts = [(0, 0), (0, 16), (4, 12), (7, 18), (9, 17), (6, 11), (11, 11)]
-    doc.add(layer, Shape(polygon([(x + px * s, y + py * s) for px, py in pts]), fill=LIGHT, stroke=DARK, width=s * 0.9, join="miter"))
+def cursor(doc, layer, x, y, s, wander=True):
+    """The old arrow, made of squares. In a video it wanders about its place."""
+    from . import anim
+    from .retro_os2 import pixel_arrow
+    if anim.t() is not None and wander:
+        a = math.tau * anim.t()
+        x, y = x - s * 26 * math.sin(a), y - s * 16 * math.sin(2 * a)
+    pixel_arrow(doc, layer, x, y, s)
 
 
 def desktop_icon(doc, layer, kind, cx, cy, s, label, bar, label_col):
@@ -302,7 +317,7 @@ def os_frame(rng, W, H, pal):
 
 
 def os_kit(rng, W, H, pal):
-    """A sheet of parts: two windows, a dialog, a progress bar, buttons, desktop icons and cursors, on a light ground."""
+    """A sheet of parts: two windows, a dialog, a progress bar, buttons, desktop icons and a cursor, on a light ground."""
     bar = rng.choice(BARS)
     bg = rng.choice(["#FFFFFF", "#EFE7D6", "#E6F2F2"])
     doc = Doc(W, H, bg)
@@ -314,15 +329,18 @@ def os_kit(rng, W, H, pal):
     dialog(doc, "Dialogs", W * 0.48, H * 0.05, W * 0.48, H * 0.26, bar, rng.choice(MESSAGES), rng)
     progress(doc, "Dialogs", W * 0.48, H * 0.35, W * 0.48, H * 0.22, bar, rng)
     t = m * 0.004
+    from .retro_os2 import tour                       # one pointer; in a video it goes round and presses the buttons
+    rest = (W * 0.91, H * 0.77)
+    at, k = tour([rest] + [(W * (0.48 + 0.12 * i + 0.065), H * 0.663) for i in (1, 3, 0, 2)])
+    press = None if not k else (1, 3, 0, 2)[k - 1]
     for i, lab in enumerate(["OK", "CANCEL", "YES", "NO"]):
-        _button(doc, "Buttons", W * (0.48 + 0.12 * i), H * 0.62, W * 0.105, H * 0.07, t, lab)
+        _button(doc, "Buttons", W * (0.48 + 0.12 * i), H * 0.62, W * 0.105, H * 0.07, t, lab, down=i == press)
     kinds = [("folder", "FOLDER"), ("file", rng.choice(FILES)), ("screen", "MY PC"), ("bin", "TRASH")]
     for i, (kind, label) in enumerate(kinds):
         desktop_icon(doc, "Icons", kind, W * (0.52 + 0.095 * i), H * 0.8, m * 0.035, label, bar, DARK)
-    for i in range(2):
-        cursor(doc, "Cursors", W * (0.89 + 0.05 * i), H * (0.74 + 0.06 * i), m * 0.0045)
+    cursor(doc, "Cursors", *at, m * 0.0052, wander=False)
     info = _info("os_kit", "Retro Computer Interface Kit", ["retro ui kit", "windows", "buttons"], _tags(["ui kit", "set", "elements"]),
-                 [bg, bar[0], GREY], bg, "Retro 90s Computer Interface Kit With Windows, Dialog Boxes, Buttons, Icons And Cursors",
+                 [bg, bar[0], GREY], bg, "Retro 90s Computer Interface Kit With Windows, Dialog Boxes, Buttons, Icons And Pixel Cursor",
                  ["Retro 90s Computer Interface Kit With Windows, Dialog Boxes And Icons", "Retro Computer Interface Elements Set", "Retro UI Kit"], "A set of retro computer interface elements.",
                  kind="ornament", key="object")
     return doc, info

@@ -67,10 +67,31 @@ def outfit(rng, alien=False):
     return o
 
 
+def hop(x, y, fast=False):
+    """In a video everybody bounces a little, each at a time of their own, as people in old games do."""
+    from . import anim
+    if anim.t() is None:
+        return 0.0
+    a = (int(x) * 0.137 + int(y) * 0.291) % 1.0
+    return 1.0 + (1.0 if fast else 0.0) if anim.wave(anim.per_loop(0.75 if fast else 1.1), a) > 0.1 else 0.0
+
+
+def flicker(x, y, z):
+    """In a video a few windows go dark or light up for a while."""
+    from . import anim
+    t = anim.t()
+    if t is None:
+        return False
+    q = (int(x) * 73 + int(y) * 179 + int(z) * 283) % 997
+    return q % 5 == 0 and ((t + q / 997.0) % 1.0) < 0.4
+
+
 def person(p, rng, x, y, look=0, pose="stand", z=0.0, o=None, hold=None):
     """Someone about 33 pixels tall, standing with the feet round (x, y). pose: stand, walk, sit, wave, dance, lie. Sitting: z is the seat."""
     o = o or outfit(rng)
     p.obj()
+    if pose != "sit":
+        z += hop(x, y, pose == "dance")
     A = At(p, x - 8, y - 8, 16, 16, look, z)
     sk, top, legs = o["skin"], o["top"], o["legs"]
     B = 0.0
@@ -640,6 +661,7 @@ def building(p, rng, x, y, w, d, floors, c, look=0, shop=None, wall=None, trim=N
             for i in range(n):
                 m = (i + 0.5) * L / n
                 lit = night and rng.random() < 0.62
+                lit = lit != (night and flicker(x + m, y + face, f * 7 + i))
                 pal = {"#": trim, "g": glass if not night else "#2A3A6A", "h": "#D8F6FF", "c": cur or "#FFFFFF", "l": ch(["#FFE27A", "#FFD25A", "#FFEFA8", "#FFB86A"]), "base": trim}
                 rows = window_rows(ww, wh, lit, rng, st, cur if rng.random() < 0.7 else None)
                 zz = z + f * fh + 11

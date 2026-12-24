@@ -292,6 +292,16 @@ def s_hf(p, x, y, r):
     return float(np.quantile(q, 0.8)) if q.size else -9
 
 
+def _falls(i, j, w, h):
+    """Where a flake is by now, in a video."""
+    from . import anim
+    t = anim.t()
+    if t is None:
+        return i, j
+    k = 1 + (i * 7 + j) % 2
+    return int(i + 3 * math.sin(math.tau * (t * 2 + j / 40.0))) % w, int(j + h * t * k) % h
+
+
 THIN = 0.36                                                                   # this share of the passers-by stays at home
 _CLASS = [None]                                                               # another kind of town, set by pixplaces
 
@@ -377,6 +387,7 @@ def _town(rng, W, H, name, al=0.0, saucers=0, over=None):
         p.out.append("#FFFFFF")
         for _ in range(int(w * h / 420)):
             i, j = rng.randrange(w - 1), rng.randrange(h - 1)
+            i, j = _falls(i, j, w - 1, h - 1)
             if p.F[j, i] and len(np.unique(p.R[max(0, j - 4):j + 6, max(0, i - 4):i + 6])) > 2:
                 continue                                                      # not on writing: one flake can turn an F into a P
             p.R[j, i] = k
@@ -387,6 +398,7 @@ def _town(rng, W, H, name, al=0.0, saucers=0, over=None):
         p.out += t.fall
         for _ in range(int(w * h / 900)):
             i, j = rng.randrange(2, w - 3), rng.randrange(2, h - 3)
+            i, j = _falls(i, j, w - 3, h - 3)
             if p.F[j, i] and len(np.unique(p.R[max(0, j - 4):j + 6, max(0, i - 4):i + 6])) > 2:
                 continue
             p.R[j:j + 1, i:i + 2] = rng.choice(ks)

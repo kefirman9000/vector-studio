@@ -58,6 +58,32 @@ LIVE = {
     "ripple": "the rings spread outward",
     "fingerprint": "a scan line reads the fingerprint",
 }
+# New families that are worked out afresh for every moment: cloth that waves, figures that turn, wax that rises, towns that live
+_CLOTH = "the flag waves in the wind"
+_TURNS = "the figure turns"
+_TOWN = "people bounce, lights change and snow falls"
+LIVE.update({k: _CLOTH for k in ("flag_type", "flag_duo", "us_days", "flag_brutal", "flag_dither", "flag_cmyk", "flag_half", "flag_old", "flag_sky", "flag_merge")})
+LIVE.update({k: _TURNS for k in ("type_poster", "echo_clowns", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_hands", "echo_love", "echo_bots", "echo_aliens", "echo_luck", "figure_panels", "alien_panels", "love_panels",
+                                 "luck_panels")})
+LIVE.update({"dither_blobs": "every blob turns", "cmyk_blobs": "every blob turns", "lava_flow": "the wax rises, stretches and sinks", "city_poster": "cars drive, boats and people bob, the flag waves"})
+LIVE.update({k: _TOWN for k in ("pixel_town", "pixel_night", "pixel_invasion", "pixel_beach", "pixel_park", "pixel_subway", "pixel_xmas", "pixel_love", "pixel_luck", "pixel_hotel", "pixel_room")})
+LIVE.update({k: "bars fill, notes are typed, pictures move and the pointer wanders" for k in ("os_kit", "os_windows", "os_desktop")})
+LIVE.update({"os_popups": "one window after another pops up", "os_trail": "a hung window smears over the screen", "os_storm": "windows pop up everywhere", "os_tunnel": "an endless fall through the windows", "os_words": "the smear writes the word", "os_shell": "the spiral grows", "os_mandala": "the pattern grows from all sides",
+             "os_braid": "the trails wind round each other", "os_things": "the trail grows", "os_popout": "the figure turns and colours stream along the trail", "os_goo": "the blobs turn and colours stream", "os_melt": "the wax rises and drips"})
+# Drawn at so many pictures a second and held in between, as old animation and old screens were (and so many times quicker to make)
+STEPS = {k: 12 for k, how in LIVE.items() if how in (_TURNS,) or k in ("dither_blobs", "cmyk_blobs", "lava_flow", "city_poster", "flag_dither", "os_kit", "os_windows", "os_desktop", "os_popups", "os_popout", "os_goo", "os_melt")}
+STEPS.update({k: 8 for k, how in LIVE.items() if how == _TOWN})
+
+
+def stepped(style, tt, secs):
+    """The moment that is shown at the loop time tt."""
+    n = STEPS.get(style)
+    if not n or tt is None:
+        return tt
+    n = max(1, round(n * secs))
+    return math.floor(tt * n + 1e-6) / n
+
+
 MOTIONS = {"auto": "Auto (suits the design)", "none": "No camera move", "pan_left": "Slow pan left",
            "pan_right": "Slow pan right", "pan_up": "Slow pan up", "pan_down": "Slow pan down",
            "drift": "Slow diagonal drift", "push_in": "Slow push in (zoom in)", "pull_out": "Slow pull out (zoom out)",
@@ -144,7 +170,8 @@ def _out_size(size, W, H):
     return out_w - out_w % 2, out_h - out_h % 2
 
 
-GLOW = {"neon_sign": 1.6, "adult_laptop": 1.4}              # extra-strong light for neon; other dark designs get 0.55
+GLOW = {"neon_sign": 1.6, "adult_laptop": 1.4, **{k: 0.0 for k in ("flag_type", "flag_duo", "us_days", "flag_brutal", "city_poster", "type_poster", "dither_blobs", "cmyk_blobs", "lava_flow", "os_kit", "os_windows", "os_desktop", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things", "os_popout", "os_goo", "os_melt")},
+        **{k: 0.25 for k in LIVE if k.startswith(("echo_", "pixel_"))}}              # extra-strong light for neon; other dark designs get 0.55
 
 
 def video_pairs():
@@ -170,6 +197,16 @@ def video_pairs():
 def t():
     """The loop time 0..1 while a video frame is drawn, else None."""
     return _T.get()
+
+
+class still:
+    """with anim.still(): what is worked out inside is worked out as for the still picture (sizes, colours, places)."""
+
+    def __enter__(o):
+        o.tok = _T.set(None)
+
+    def __exit__(o, *_a):
+        _T.reset(o.tok)
 
 
 def wave(k=1, phase=0.0):
@@ -340,6 +377,8 @@ def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None
     time on Auto, never on Calm (then the clip loops seamlessly)."""
     live = is_live(style, category) or bool(extra)
     if motion == "auto":
+        if style in STEPS:                                       # these keep the frame still
+            return "none", True
         if style in SLOW_PUSH:                                   # these look best with a very slow push in
             return "push_in_slow", False
         if live:
@@ -484,7 +523,7 @@ def _frame_job(args):
     mod = batch.CATEGORIES[category][1]
     doc, info, meta = draw(mod, style, seed, W, H, mood, season, params, tt, act, secs, frame)
     if nstill:
-        key = (category, style, seed, W, H, mood, season, repr(sorted((params or {}).items())), rw, nstill, frame)
+        key = (category, style, seed, W, H, mood, season, repr(params), rw, nstill, frame)
         if key not in _BASE:
             _BASE.clear()
             still = Doc(doc.width, doc.height, doc.background)
@@ -649,7 +688,9 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
             nstill = _still_prefix(draw(mod, style, seed, W, H, mood, season, params, 0.0, action, seconds, frame)[0],
                                    draw(mod, style, seed, W, H, mood, season, params, 0.37, action, seconds, frame)[0])
             # a looping clip samples 0 .. (n-1)/n; a camera move runs its full way over the clip
-            jobs = [(category, style, seed, W, H, mood, season, params, i / n, rw, out_w, out_h, camera, amp, margin, nstill,
+            at = [stepped(style, i / n, seconds) for i in range(n)]
+            held = camera == "none" and not ex                   # pictures that are held need drawing only once
+            jobs = [(category, style, seed, W, H, mood, season, params, at[i], rw, out_w, out_h, camera, amp, margin, nstill,
                      i / max(1, n - 1), gl, action, seconds, ex, frame) for i in range(n)]
             pool = None
             try:
@@ -658,23 +699,29 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
             except Exception:
                 pool = None
             if pool is not None:
-                pending, nxt, ahead = {}, 0, 8
+                new = [i for i in range(n) if not (held and i and at[i] == at[i - 1])]
+                pending, nxt, ahead, last = {}, 0, 8, None
                 for i in range(n):
-                    while nxt < n and nxt < i + ahead:
-                        pending[nxt] = pool.submit(_frame_job, jobs[nxt])
+                    while nxt < len(new) and len(pending) < ahead:
+                        pending[new[nxt]] = pool.submit(_frame_job, jobs[new[nxt]])
                         nxt += 1
                     if stop and stop():
                         for f in pending.values():
                             f.cancel()
                         break
-                    proc.stdin.write(pending.pop(i).result())
+                    if i in pending:
+                        last = pending.pop(i).result()
+                    proc.stdin.write(last)
                     if progress and i % 5 == 0:
                         progress(None, done=i, total=n)
             else:
+                last = None
                 for i in range(n):
                     if stop and stop():
                         break
-                    proc.stdin.write(_frame_job(jobs[i]))
+                    if last is None or not (held and at[i] == at[i - 1]):
+                        last = _frame_job(jobs[i])
+                    proc.stdin.write(last)
                     if progress and i % 5 == 0:
                         progress(None, done=i, total=n)
         proc.stdin.close()

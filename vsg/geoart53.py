@@ -120,11 +120,23 @@ def _halo(S, n):
     return {(x + a, y + b) for x, y in S for a, b in D}
 
 
+SPIN = {"ufo", "strawberry", "pineapple", "cherries", "grapes", "apple", "peach", "donut", "burger", "boxbot", "rocket", "cone", "cupcake", "coffee", "duck", "pyramid", "mug", "pot", "hat"}      # these have a back
+
+
+def seen(nets, view, box, cell):
+    """What the still picture shows: colours are chosen from it, so that they don't change while the thing turns."""
+    from . import anim
+    with anim.still():
+        return wire.scan(nets, view, box, cell)
+
+
 def _one(rng, W, H, group):
     v, ch = rng.uniform, rng.choice
     fn, kinds = MAKER[group]
     kind = ch(kinds)
     nets, view = fn(kind, rng)
+    if kind in SPIN and group != "clown" and hasattr(nets, "mats"):
+        nets.spin = True
     m = min(W, H)
     wide = W > H * 1.2
     cell = m / ch([150, 180, 210, 240])
@@ -147,8 +159,10 @@ def _one(rng, W, H, group):
     elif group == "hand" and kind not in ("thumb",):
         h = min(H * 0.98, m * 1.15)
         box = [x - h / 2, H - h * 0.97, x + h / 2, H + h * 0.05]
+    from . import anim
     S = wire.scan(nets, view, box, cell)
-    paper, ink, tone, rim = _ground(rng, _main(S, nets, R), LOVELY if group == "love" else LUCKY if group == "luck" else None)
+    looks = _main(S if anim.t() is None else seen(nets, view, box, cell), nets, R)
+    paper, ink, tone, rim = _ground(rng, looks, LOVELY if group == "love" else LUCKY if group == "luck" else None)
     p = Page(W, H, paper, ink)
     a = ""
     if how == "type":
@@ -196,7 +210,7 @@ def _one(rng, W, H, group):
     p.put(rects(list(E if edge == dark else S), cell), edge)
     tone_groups(p.put, S, nets, cell, dark, rim if rng.random() < 0.6 else None, 1, R)
     seal(p.doc, W, H)
-    return p, kind, a, how, [paper, tone, ink] + _main(S, nets, R)[:2], paper
+    return p, kind, a, how, [paper, tone, ink] + looks[:2], paper
 
 
 TEXT = {"luck": ("echo_luck", "st patricks day", "St Patrick's Day"), "cult": ("echo_aliens", "alien", "UFO And Alien"), "love": ("echo_love", "valentines day", "Valentine's Day"), "bot": ("echo_bots", "sci fi", "Sci Fi"), "clown": ("echo_clowns", "clown", "Circus"), "fruit": ("echo_fruit", "fruit", "Food"), "beast": ("echo_beasts", "animal", "Cute Animal"), "snack": ("echo_snacks", "food", "Snack"), "eyes": ("echo_eyes", "eye", "Surreal"), "hand": ("echo_hands", "hand", "Hand Gesture")}
@@ -301,9 +315,12 @@ def figure_panels(rng, W, H, pal=None, group=None):
         elif g == "cult" and k in figures3.BUSTS or g == "luck" and k in figures4.BUSTS:                             # they stand on the edge, as large as the panel allows
             h = min(1.35 * (x1 - x0), 0.94 * (y1 - y0))
             box = [cx - h * 0.5, y1 - h * 0.985, cx + h * 0.5, y1 + h * 0.015]
+        if k in SPIN and g != "clown" and hasattr(nets, "mats"):
+            nets.spin = True
         S = wire.scan(nets, view, box, cell)
         R = _dress(rng, g)
-        main = _main(S, nets, R)
+        from . import anim
+        main = _main(S if anim.t() is None else seen(nets, view, box, cell), nets, R)
         L = [c for c in sets if min(_far(c[0], z) for z in main) > 0.5 and c[0] not in (last.get((i - 1, j)), last.get((i, j - 1)), first[0] if gap else None)]
         paper, _ink, tone, rim = ch(L or [c for c in sets if c[0] != last.get((i - 1, j))])
         last[(i, j)] = paper

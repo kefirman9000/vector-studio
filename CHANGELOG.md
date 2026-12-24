@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.241.0
+- **Old computer windows, 13 new styles** (Tech & digital): many small programs on one desktop, pop ups without end, frozen windows that leave a smear, an endless tunnel and a storm of windows, words written by a stuck window, spirals and horns, mirrored mandalas, braided trails, smears of folders, hearts, disks and arrows.
+- **Windows mixed with the dithered 3D things**: aliens, clowns, robots, food and animals coming out of their window; windows full of wax that melt and drip; random blobs smeared about or floating between the pop ups.
+- **More styles move in videos**: all of the above, the retro interface kit, waving flags and flag posters, turning blobs, lava lamps, dithered figures, pixel towns and city posters. A video starts from the design you picked and loops.
+- The retro interface kit has one classic pixel pointer.
+
 ## 1.240.0
 - **City posters**: a floating block of a real city in isometric pixels with its name in big type. New York, Paris, London, Tokyo, Rome, San Francisco, Cairo, Miami, Amsterdam, Athens, Washington, Venice and Berlin, some also at night. Search for a city or its landmark to get it.
 - **One thing and big type**: a dithered alien, clown, fruit, animal, snack or toy with its name.

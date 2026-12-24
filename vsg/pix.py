@@ -52,6 +52,7 @@ class Pix:
 
     def __init__(s, w, h, ox, oy, night=None):
         s.w, s.h, s.ox, s.oy = w, h, ox, oy
+        s.clip = None
         s.night = night                                                       # None, or (colour, how much) laid over everything that does not shine
         s.D = np.full((h, w), -1e9)
         s.C = np.full((h, w), -1, np.int32)                                   # colour number
@@ -106,6 +107,9 @@ class Pix:
         """Put what was hit into the picture where nothing is nearer."""
         s.pid += 1
         hit = hit & (t > s.D[W] + 1e-6)
+        if s.clip:                                                            # nothing past the edge of the block
+            x_, y_ = s.X0[W] + t, s.Y0[W] + t
+            hit = hit & (x_ >= s.clip[0]) & (y_ >= s.clip[1]) & (x_ <= s.clip[2]) & (y_ <= s.clip[3])
         if not hit.any():
             return
         tn = np.array(s.tones(c, shine), np.int32)

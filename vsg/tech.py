@@ -560,3 +560,15 @@ GENERATORS["mech_drawing"] = _t5.mech_drawing
 from . import retro_os as _ros  # noqa: E402  classic grey 90s desktop windows, frames and kits
 STYLES.update(_ros.STYLES)
 GENERATORS.update(_ros.GENERATORS)
+from . import retro_os2 as _ros2  # noqa: E402  many small programs, pop ups without end
+STYLES.update(_ros2.STYLES)
+GENERATORS.update(_ros2.GENERATORS)
+from . import retro_os3 as _ros3  # noqa: E402  windows without end
+STYLES.update(_ros3.STYLES)
+GENERATORS.update(_ros3.GENERATORS)
+from . import retro_os4 as _ros4  # noqa: E402  what a hung computer paints
+STYLES.update(_ros4.STYLES)
+GENERATORS.update(_ros4.GENERATORS)
+from . import retro_os5 as _ros5  # noqa: E402  windows and dithered 3D things
+STYLES.update(_ros5.STYLES)
+GENERATORS.update(_ros5.GENERATORS)
