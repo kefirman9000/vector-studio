@@ -8,7 +8,16 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def check():
+    """Things the page once lost when an older copy of it was saved over a newer one."""
+    page = open(os.path.join(ROOT, "docs", "index.html"), encoding="utf-8").read()
+    for word, what in (("popstate", "the phone's back button closes what is open"), ("fromGrid", "back from a design to the page of many"), ("finding", "the search bar")):
+        if word not in page:
+            raise SystemExit(f"docs/index.html has lost a part: {what}")
+
+
 def build():
+    check()
     files = {}
     src = os.path.join(ROOT, "vsg")
     for dirpath, dirs, names in os.walk(src):

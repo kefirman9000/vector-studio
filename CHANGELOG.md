@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.238.1
+- Phone page: the back button closes the open design, editor or sheet again instead of leaving the page, and returns to the same place in the scroll view. An older copy of the page had overwritten this; the build now checks that it is there.
+
 ## 1.238.0
 - **Search a place** ("Texas", "Tokyo", "flag of Brazil", "Texas flag sunset") and only that flag comes up, in every flag style.
 - **Twelve new flag styles**: half mast (Memorial Day, 9/11, mourning), crossed flags and two flags blended into one (any pair), historic flags waving, dithered, CMYK halftone, brutalist posters, fireworks, a front porch, main street, fans in a stadium, and a sports fan set.
