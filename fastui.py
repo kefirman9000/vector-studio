@@ -1,0 +1,207 @@
+"""Parts of the window that must stay quick while scrolling.
+
+Every ttk widget is a window of its own to Windows. A list of seventy buttons inside a scrolling area means seventy
+windows to move and repaint for each step of the wheel. NavList draws the whole list on one canvas instead, so a step
+costs the same however long the list is."""
+import time
+import tkinter as tk
+from tkinter import font as tkfont, ttk
+
+from PIL import Image, ImageDraw, ImageTk
+
+
+class NavList(ttk.Frame):
+    """A scrolling list to pick one row from: [(icon, name, value)]."""
+
+    def __init__(self, master, rows, var, command, dark=True, width=190):
+        super().__init__(master)
+        self.rows, self.var, self.command = rows, var, command
+        self.f, self.fb = tkfont.Font(family="Segoe UI", size=10), tkfont.Font(family="Segoe UI Semibold", size=10)
+        self.h = max(self.f.metrics("linespace"), self.fb.metrics("linespace")) + 14
+        self.gap = 2
+        self.hot, self.pics, self.wide = None, {}, 0
+        cv = self.cv = tk.Canvas(self, highlightthickness=0, bd=0, width=width, yscrollincrement=1, cursor="hand2", takefocus=1)
+        self.sb = ttk.Scrollbar(self, orient="vertical", command=cv.yview)
+        cv.configure(yscrollcommand=self._scrolled)
+        cv.pack(side="left", fill="both", expand=True)
+        self.sb.pack(side="right", fill="y")
+        self.at = {v: i for i, (_e, _n, v) in enumerate(rows)}
+        icon = max([self.f.measure(e) for e, _n, _v in rows] or [0])
+        self.pill = cv.create_image(0, 0, anchor="nw", state="hidden")
+        self.glow = cv.create_image(0, 0, anchor="nw", state="hidden")
+        self.items = []
+        for i, (e, n, _v) in enumerate(rows):
+            y = i * (self.h + self.gap) + self.h / 2
+            self.items.append((cv.create_text(10 + icon / 2, y, text=e, font=self.f), cv.create_text(18 + icon, y, text=n, anchor="w", font=self.f)))
+        cv.bind("<Configure>", self._sized)
+        cv.bind("<Motion>", lambda e: self._hover(e.y))
+        cv.bind("<Leave>", lambda e: self._hover(None))
+        cv.bind("<Button-1>", self._click)
+        for k, d in (("<Up>", -1), ("<Down>", 1)):                    # after Tab has brought the keyboard here
+            cv.bind(k, lambda e, d=d: self._step(d))
+        self.restyle(dark)
+
+    def restyle(self, dark):
+        self.dark = dark
+        back = ttk.Style().lookup("TFrame", "background") or ("#1c1c1c" if dark else "#fafafa")
+        self.ink, self.ink_on = ("#fafafa", "#000000") if dark else ("#1c1c1c", "#ffffff")
+        self.cv.configure(bg=back)
+        for a, b in self.items:
+            self.cv.itemconfigure(a, fill=self.ink)
+            self.cv.itemconfigure(b, fill=self.ink)
+        self._pills()
+        self.mark(False)
+
+    def _pills(self):
+        """The rounded bars behind the chosen row and the row under the pointer."""
+        w = self.wide or 180
+        for name, item, c in (("on", self.pill, "#57c8ff" if self.dark else "#005fb8"), ("hot", self.glow, "#2d2d2d" if self.dark else "#e9e9e9")):
+            im = Image.new("RGBA", (w * 4, self.h * 4), (0, 0, 0, 0))
+            ImageDraw.Draw(im).rounded_rectangle((0, 0, w * 4 - 1, self.h * 4 - 1), radius=20, fill=c)
+            self.pics[name] = ImageTk.PhotoImage(im.resize((w, self.h), Image.LANCZOS), master=self)
+            self.cv.itemconfigure(item, image=self.pics[name])
+
+    def _sized(self, e):
+        self.cv.configure(scrollregion=(0, 0, e.width, len(self.rows) * (self.h + self.gap)))
+        if e.width - 6 != self.wide and e.width > 30:
+            self.wide = e.width - 6
+            self._pills()
+
+    def _scrolled(self, lo, hi):
+        self.sb.set(lo, hi)
+        if self.hot is not None:                                      # the list moved under the pointer
+            self._hover(self.cv.winfo_pointery() - self.cv.winfo_rooty())
+
+    def _row(self, y):
+        if y is None or not 0 <= y < self.cv.winfo_height():
+            return None
+        i = int(self.cv.canvasy(y) // (self.h + self.gap))
+        return i if 0 <= i < len(self.rows) else None
+
+    def _hover(self, y):
+        i = self._row(y)
+        if i == self.hot:
+            return
+        self.hot = i
+        if i is None or self.rows[i][2] == self.var.get():
+            self.cv.itemconfigure(self.glow, state="hidden")
+        else:
+            self.cv.coords(self.glow, 0, i * (self.h + self.gap))
+            self.cv.itemconfigure(self.glow, state="normal")
+
+    def _click(self, e):
+        i = self._row(e.y)
+        if i is not None:
+            self._pick(i)
+
+    def _step(self, d):
+        self._pick(max(0, min(len(self.rows) - 1, self.at.get(self.var.get(), 0) + d)))
+        return "break"
+
+    def _pick(self, i):
+        self.var.set(self.rows[i][2])
+        self.mark()
+        self.cv.itemconfigure(self.glow, state="hidden")
+        self.update_idletasks()                                       # the click shows at once, before the work it starts
+        self.command()
+
+    def mark(self, see=True):
+        """Show which row is chosen (and bring it into view)."""
+        on = self.at.get(self.var.get())
+        for i in {getattr(self, "_on", None), on} - {None}:
+            sel = i == on
+            for t in self.items[i]:
+                self.cv.itemconfigure(t, fill=self.ink_on if sel else self.ink, font=self.fb if sel else self.f)
+        self._on = on
+        if on is None:
+            self.cv.itemconfigure(self.pill, state="hidden")
+            return
+        y = on * (self.h + self.gap)
+        self.cv.coords(self.pill, 0, y)
+        self.cv.itemconfigure(self.pill, state="normal")
+        vh = self.cv.winfo_height()
+        if see and vh > 50:
+            top, full = self.cv.canvasy(0), len(self.rows) * (self.h + self.gap)
+            if y < top or y + self.h > top + vh:
+                self.cv.yview_moveto(max(0, y - vh / 2) / max(1, full))
+
+
+def fit_scroll(cv, body):
+    """Keep the scrolling range of canvas cv as tall as the frame inside it. Tk also reports a frame as changed when it
+    only moves, which is every step of the wheel: measuring everything again each time made whole pages stutter."""
+    last = [None]
+
+    def changed(e):
+        if (e.width, e.height) != last[0]:
+            last[0] = (e.width, e.height)
+            cv.configure(scrollregion=(0, 0, e.width, e.height))
+    body.bind("<Configure>", changed)
+
+
+WHEEL_PX = 64          # how far one wheel notch scrolls, in pixels (touchpads send smaller steps, added up smoothly)
+FRAME = 0.012          # at most one move per screen refresh or so; wheel steps in between are added together
+
+
+def install_wheel(root):
+    """One mouse-wheel handler for the whole app: it scrolls the scrollable area under the pointer, even over the
+    labels, buttons and dropdowns inside it. Small touchpad steps add up instead of being rounded away, and quick steps
+    are put together, so a fast spin of the wheel never leaves a queue of redraws behind. Lists and text boxes keep
+    their own scrolling. Dropdowns and spin boxes don't change their value when the wheel passes over them."""
+    todo, state = {}, {"job": None, "last": 0.0}
+
+    def target(w):
+        if w is None or w.winfo_class() in ("Treeview", "Text", "Listbox"):
+            return None                                       # these scroll themselves
+        while w is not None:
+            if isinstance(w, tk.Canvas) and w.cget("yscrollcommand"):
+                top, bot = w.yview()
+                if bot - top < 0.999:                         # only when there is something to scroll
+                    return w
+            w = w.master
+        return None
+
+    def flush():
+        state["job"], state["last"] = None, time.perf_counter()
+        for c, d in list(todo.items()):
+            n = int(d)
+            if not n:
+                continue
+            todo[c] = d - n
+            try:
+                if str(c.cget("yscrollincrement")) != "1":
+                    c.configure(yscrollincrement=1)
+                c.yview_scroll(n, "units")
+            except tk.TclError:                               # its window was closed meanwhile
+                todo.pop(c, None)
+        state["last"] = time.perf_counter()
+
+    def wheel(e, delta=None):
+        try:
+            under = root.winfo_containing(e.x_root, e.y_root)
+        except (KeyError, tk.TclError):                       # pointer over a menu or a closing window
+            under = None
+        try:
+            c = target(under if under is not None else (e.widget if isinstance(e.widget, tk.Misc) else None))
+        except (KeyError, tk.TclError):
+            return None
+        if c is None:
+            return None
+        step = -(e.delta if delta is None else delta) / 120.0 * WHEEL_PX
+        for k in [k for k in todo if k is not c]:
+            del todo[k]
+        was = todo.get(c, 0.0)
+        todo[c] = step if was * step < 0 else was + step      # turning round answers at once
+        if state["job"] is None:
+            wait = FRAME - (time.perf_counter() - state["last"])
+            if wait <= 0:
+                flush()
+            else:
+                state["job"] = root.after(max(1, int(wait * 1000)), flush)
+        return "break"
+
+    root.bind_all("<MouseWheel>", wheel)
+    root.bind_all("<Button-4>", lambda e: wheel(e, 120))      # Linux
+    root.bind_all("<Button-5>", lambda e: wheel(e, -120))
+    for cls in ("TCombobox", "TSpinbox"):
+        for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            root.unbind_class(cls, ev)

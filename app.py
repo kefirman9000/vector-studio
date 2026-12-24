@@ -134,7 +134,7 @@ class ScrollFrame(ttk.Frame):
         self.cv = tk.Canvas(self, highlightthickness=0, bd=0)
         self.sb = ttk.Scrollbar(self, orient="vertical", command=self.cv.yview)
         self.body = ttk.Frame(self.cv)
-        self.body.bind("<Configure>", lambda e: self.cv.configure(scrollregion=self.cv.bbox("all")))
+        fit_scroll(self.cv, self.body)
         self._win = self.cv.create_window((0, 0), window=self.body, anchor="nw")
         self.cv.bind("<Configure>", lambda e: self.cv.itemconfigure(self._win, width=e.width))
         self.cv.configure(yscrollcommand=self.sb.set, yscrollincrement=1)
@@ -143,57 +143,7 @@ class ScrollFrame(ttk.Frame):
         # the mouse wheel is handled once for the whole window (install_wheel), wherever the pointer is inside
 
 
-WHEEL_PX = 64          # how far one wheel notch scrolls, in pixels (touchpads send smaller steps, added up smoothly)
-
-
-def install_wheel(root):
-    """One mouse-wheel handler for the whole app: it scrolls the scrollable area under the pointer, even over the
-    labels, buttons and dropdowns inside it (before, a panel only scrolled with the pointer on its bare background
-    or scrollbar). Small touchpad steps add up instead of being rounded away. Lists and text boxes keep their own
-    scrolling. Dropdowns and spin boxes no longer change their value when the wheel passes over them."""
-    acc = {}
-
-    def target(w):
-        if w is None:
-            return None
-        if w.winfo_class() in ("Treeview", "Text", "Listbox"):
-            return None                                   # these scroll themselves
-        c = w
-        while c is not None:
-            if isinstance(c, tk.Canvas) and c.cget("yscrollcommand"):
-                top, bot = c.yview()
-                if bot - top < 0.999:                     # only when there is something to scroll
-                    return c
-            c = c.master
-        return None
-
-    def wheel(e, delta=None):
-        try:
-            under = root.winfo_containing(e.x_root, e.y_root)
-        except (KeyError, tk.TclError):                   # pointer over a menu or a closing window
-            under = None
-        try:
-            c = target(under if under is not None else (e.widget if isinstance(e.widget, tk.Misc) else None))
-        except (KeyError, tk.TclError):
-            return
-        if c is None:
-            return
-        if str(c.cget("yscrollincrement")) != "1":
-            c.configure(yscrollincrement=1)
-        d = e.delta if delta is None else delta
-        acc[c] = acc.get(c, 0.0) - d / 120.0 * WHEEL_PX
-        n = int(acc[c])
-        if n:
-            acc[c] -= n
-            c.yview_scroll(n, "units")
-        return "break"
-
-    root.bind_all("<MouseWheel>", wheel)
-    root.bind_all("<Button-4>", lambda e: wheel(e, 120))     # Linux
-    root.bind_all("<Button-5>", lambda e: wheel(e, -120))
-    for cls in ("TCombobox", "TSpinbox"):
-        for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-            root.unbind_class(cls, ev)
+from fastui import fit_scroll, install_wheel  # noqa: E402
 
 
 class Slider(ttk.Frame):
@@ -543,6 +493,8 @@ class App(BrowseMode, SimpleMode, tk.Tk):
         for cv in (getattr(self, n, None) for n in ("canvas", "grid_cv", "hist_cv", "pal_strip", "s_canvas", "s_kept_cv", "b_cv")):
             if cv:
                 cv.configure(bg=self.canvas_bg)
+        if getattr(self, "s_nav", None):
+            self.s_nav.restyle(self.dark)
 
     def _dark_titlebar(self):
         """Windows 10/11: make the title bar match the theme."""

@@ -10,6 +10,7 @@ import os
 import queue
 import random
 import threading
+import time
 import tkinter as tk
 from tkinter import ttk
 
@@ -314,18 +315,22 @@ class BrowseMode:
             return
         cv = self.b_cv
         top, vh = cv.canvasy(0), cv.winfo_height()
-        made, more = 0, False
+        more, end = False, time.perf_counter() + 0.008
+        todo = []
         for it in self.b_items:
-            near = it["y"] + it["h"] > top - vh and it["y"] < top + 2 * vh
-            if near and not it.get("on"):
-                if it["ph"] is None and made >= 6:           # a few pictures at a time keeps scrolling smooth
-                    more = True
-                    continue
-                made += it["ph"] is None
-                self._b_paint(it)
-            elif not near and it.get("on"):
+            y0, y1 = it["y"], it["y"] + it["h"]
+            if not it.get("on"):
+                if y1 > top - vh and y0 < top + 2 * vh:
+                    todo.append((max(0, top - y1, y0 - top - vh), it["id"], it))
+            elif y1 < top - 2 * vh or y0 > top + 3 * vh:
                 cv.delete(f"b{it['id']}")
                 it["on"], it["ph"] = False, None
+        todo.sort(key=lambda q: q[:2])                       # the ones on screen first
+        for _d, _i, it in todo:
+            if time.perf_counter() > end:                    # the rest in a moment: this keeps scrolling smooth
+                more = True
+                break
+            self._b_paint(it)
         self._b_clear_old(top, vh)
         if self.b_fails < 12:                                # stop asking when nothing can be drawn
             try:
@@ -344,7 +349,10 @@ class BrowseMode:
         elif self.b_wait:
             cv.create_text(cv.winfo_width() // 2, y if self.b_items else vh // 2, text="Drawing more…" if self.b_items else "Drawing your first designs…", fill="#888888", font=("Segoe UI", 10), tags="bfoot")
         n = len(self.b_items)
-        self.b_info_lbl.configure(text=f"{n} designs" + (f", {self.b_cleared} old ones cleared" if self.b_cleared else "") + " · only kept ones are saved")
+        text = f"{n} designs" + (f", {self.b_cleared} old ones cleared" if self.b_cleared else "") + " · only kept ones are saved"
+        if text != getattr(self, "_b_info_was", None):
+            self._b_info_was = text
+            self.b_info_lbl.configure(text=text)
         if self.b_hover is not None:                         # the wall moved under the pointer
             self._b_hover_at(cv.winfo_pointerx() - cv.winfo_rootx(), cv.winfo_pointery() - cv.winfo_rooty())
         if more:
@@ -373,9 +381,12 @@ class BrowseMode:
         cv.delete(tag)
         x, y, w, h = it["x"], it["y"], self.b_tw, it["h"]
         if it["ph"] is None:
-            im = it["cur"]["img"].convert("RGB")
-            k = min(w / im.width, h / im.height)
-            it["ph"] = ImageTk.PhotoImage(im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.BILINEAR))
+            small = it.get("small")                          # made once; scrolling back up only has to show it again
+            if small is None or small[0] != (w, h, id(it["cur"]["img"])):
+                im = it["cur"]["img"].convert("RGB")
+                k = min(w / im.width, h / im.height)
+                small = it["small"] = ((w, h, id(it["cur"]["img"])), im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.BILINEAR))
+            it["ph"] = ImageTk.PhotoImage(small[1])
         cv.create_image(x + w // 2, y + h // 2, image=it["ph"], tags=tag)
         if it["busy"]:
             cv.create_rectangle(x, y, x + w, y + h, fill="#000000", stipple="gray50", outline="", tags=tag)

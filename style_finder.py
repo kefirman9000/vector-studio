@@ -6,6 +6,7 @@ hasn't seen before."""
 import os
 import queue
 import threading
+import time
 import tkinter as tk
 from tkinter import ttk
 
@@ -64,7 +65,8 @@ class StyleFinder(tk.Toplevel):
         self.fresh = new_lately(app.ui)
         self.q = queue.Queue()
         self.imgs = {}                 # (cat, style) -> PhotoImage
-        self.labels = {}               # (cat, style) -> image Label
+        self.labels = {}               # (cat, style) -> the item on the canvas that shows its picture
+        self.spots = []                # (x0, y0, x1, y1, cat, style) of every cell
         self.asked = set()
 
         top = ttk.Frame(self, padding=(10, 10, 10, 4))
@@ -87,9 +89,9 @@ class StyleFinder(tk.Toplevel):
         self.cv.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
         self.cv.pack(side="left", fill="both", expand=True)
-        self.grid_f = ttk.Frame(self.cv)
-        self.cv.create_window((0, 0), window=self.grid_f, anchor="nw")
-        self.grid_f.bind("<Configure>", lambda ev: self.cv.configure(scrollregion=self.cv.bbox("all")))
+        self.cv.configure(bg=ttk.Style().lookup("TFrame", "background") or self.cv.cget("bg"))
+        self.cv.bind("<Motion>", lambda ev: self.cv.configure(cursor="hand2" if self._at(ev) else ""))
+        self.cv.bind("<Button-1>", lambda ev: self._at(ev) and self._pick(*self._at(ev)))
         self.cv.configure(yscrollincrement=1)      # the app's one wheel handler (install_wheel) scrolls this list
 
         self.qv.trace_add("write", lambda *a: self._refresh_soon())
@@ -128,32 +130,42 @@ class StyleFinder(tk.Toplevel):
 
     def _refresh(self):
         self._after = None
-        for w in self.grid_f.winfo_children():
-            w.destroy()
-        self.labels = {}
+        cv = self.cv
+        cv.delete("all")
+        self.labels, self.spots = {}, []
         found = self._matches()
         shown = found[:MAX_SHOWN]
         more = len(found) - len(shown)
         self.count_lbl.configure(text=f"{len(found)} style{'s' if len(found) != 1 else ''}" + (f" (showing {len(shown)}: type more to narrow)" if more else ""))
         self._shown = shown
-        for i, (cat, key, label) in enumerate(shown):
-            cell = ttk.Frame(self.grid_f, padding=6)
-            cell.grid(row=i // COLS, column=i % COLS, sticky="n")
-            img = self.imgs.get((cat, key))
-            il = tk.Label(cell, width=THUMB if img else 22, height=THUMB if img else 9, bg="#E8E8E8", cursor="hand2",
-                          image=img if img else "", text="" if img else "…")
-            il.pack()
-            new = "✨ " if (cat, key) in self.fresh else ""
-            tl = ttk.Label(cell, text=f"{new}{label}", wraplength=THUMB, justify="center", font=("Segoe UI", 9, "bold"), cursor="hand2")
-            tl.pack()
-            cl = ttk.Label(cell, text=cat, wraplength=THUMB, justify="center", foreground="#777", cursor="hand2")
-            cl.pack()
-            for w in (cell, il, tl, cl):
-                w.bind("<Button-1>", lambda ev, t=(cat, key): self._pick(*t))
-            self.labels[(cat, key)] = il
-            if not img:
-                self._want(cat, key)
+        ink = ttk.Style().lookup("TLabel", "foreground") or "#1c1c1c"
+        bold, small = ("Segoe UI", 9, "bold"), ("Segoe UI", 9)
+        y = 6
+        for r in range(0, len(shown), COLS):                          # drawn on the canvas itself: hundreds of labels scroll badly
+            low = y
+            for c, (cat, key, label) in enumerate(shown[r:r + COLS]):
+                x = 8 + c * (THUMB + 14)
+                img = self.imgs.get((cat, key))
+                box = cv.create_rectangle(x, y, x + THUMB, y + THUMB, fill="#E8E8E8", outline="")
+                if img:
+                    pic = cv.create_image(x + THUMB / 2, y + THUMB / 2, image=img)
+                else:
+                    pic = cv.create_text(x + THUMB / 2, y + THUMB / 2, text="…", fill="#777777", font=bold)
+                    self._want(cat, key)
+                self.labels[(cat, key)] = (box, pic, x + THUMB / 2, y + THUMB / 2)
+                new = "✨ " if (cat, key) in self.fresh else ""
+                t = cv.create_text(x + THUMB / 2, y + THUMB + 5, text=f"{new}{label}", width=THUMB, justify="center", anchor="n", font=bold, fill=ink)
+                t = cv.create_text(x + THUMB / 2, cv.bbox(t)[3] + 1, text=cat, width=THUMB, justify="center", anchor="n", font=small, fill="#888888")
+                end = cv.bbox(t)[3]
+                self.spots.append((x, y, x + THUMB, end, cat, key))
+                low = max(low, end)
+            y = low + 14
+        cv.configure(scrollregion=(0, 0, 8 + COLS * (THUMB + 14), y))
         self.cv.yview_moveto(0)
+
+    def _at(self, ev):
+        x, y = self.cv.canvasx(ev.x), self.cv.canvasy(ev.y)
+        return next(((c, k) for x0, y0, x1, y1, c, k in self.spots if x0 <= x <= x1 and y0 <= y <= y1), None)
 
     def _want(self, cat, key):
         if (cat, key) in self.asked:
@@ -175,8 +187,9 @@ class StyleFinder(tk.Toplevel):
         threading.Thread(target=go, daemon=True).start()
 
     def _poll(self):
+        end = time.perf_counter() + 0.01
         try:
-            while True:
+            while time.perf_counter() < end:                          # a few at a time, so the window stays free
                 cat, key, path = self.q.get_nowait()
                 if not path:
                     continue
@@ -185,13 +198,14 @@ class StyleFinder(tk.Toplevel):
                 except Exception:
                     continue
                 self.imgs[(cat, key)] = img
-                lab = self.labels.get((cat, key))
-                if lab is not None and lab.winfo_exists():
-                    lab.configure(image=img, text="", width=THUMB, height=THUMB)
+                spot = self.labels.get((cat, key))
+                if spot:
+                    self.cv.delete(spot[1])
+                    self.labels[(cat, key)] = (spot[0], self.cv.create_image(spot[2], spot[3], image=img), spot[2], spot[3])
         except queue.Empty:
             pass
         if self.winfo_exists():
-            self.after(80, self._poll)
+            self.after(30 if not self.q.empty() else 80, self._poll)
 
     def _pick_first(self):
         if getattr(self, "_shown", None):

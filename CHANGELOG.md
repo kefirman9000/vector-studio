@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.242.3
+- **Faster scrolling**: "What to make" is drawn as one list instead of seventy separate buttons, and so is Find a style. Quick spins of the wheel no longer leave a queue of redraws behind, and the pages with settings are no longer measured again at every step.
+- The design wall draws new pictures in smaller bites, the ones on screen first, and doesn't redo them when you scroll back.
+
 ## 1.242.2
 - **Tunnel videos**: you see much farther down the tunnel before it fades. Very small far-off tiles can no longer stop a video.
 

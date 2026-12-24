@@ -171,16 +171,9 @@ class SimpleMode:
         nav = ttk.Frame(f, padding=(12, 10, 6, 10))
         nav.grid(row=0, column=0, sticky="ns")
         ttk.Label(nav, text="WHAT TO MAKE", style="Caps.TLabel").pack(anchor="w", padx=4, pady=(0, 6))
-        import sys
-        sf = self.s_nav_sf = sys.modules[type(self).__module__].ScrollFrame(nav, width=196)
-        sf.cv.configure(width=176)
-        sf.pack(fill="y", expand=True)
-        self.s_pick_btns = {}
-        for emo, name, cat in PICKS:
-            b = ttk.Radiobutton(sf.body, text=f"{emo}  {name}", variable=self.s_cat, value=cat, style="Nav.Toolbutton",
-                                command=self._simple_pick)
-            b.pack(fill="x", pady=1, padx=(0, 6))
-            self.s_pick_btns[cat] = (b, emo, name)
+        from fastui import NavList
+        self.s_nav = NavList(nav, PICKS, self.s_cat, self._simple_pick, self.dark)
+        self.s_nav.pack(fill="y", expand=True)
 
         # ---- centre: options, preview, actions
         mid = ttk.Frame(f, padding=(10, 10, 10, 10))
@@ -372,7 +365,7 @@ class SimpleMode:
         self.s_kept_cv.pack(side="left", fill="both", expand=True)
         self.s_kept_cv.bind("<Button-1>", self._simple_unkeep)
         self.s_kept_cv.bind("<Motion>", self._simple_kept_hover)
-        self.s_kept_cv.bind("<Leave>", lambda e: self.s_kept_cv.delete("hover"))
+        self.s_kept_cv.bind("<Leave>", self._simple_kept_hover)
         self.s_kept_cv.bind("<Configure>", lambda e: self._simple_draw_kept())
 
         self.s_style.trace_add("write", lambda *a: self._simple_opt_changed("style"))
@@ -819,9 +812,7 @@ class SimpleMode:
 
     def _simple_mark(self):
         """Make the chosen category obvious."""
-        for cat, (b, emo, name) in self.s_pick_btns.items():
-            on = cat == self.s_cat.get()
-            b.configure(style="NavOn.TButton" if on else "Nav.Toolbutton")
+        self.s_nav.mark()
 
     def _simple_pick(self):
         if self.b_focus:                 # a design was open: go on with the newly picked category
@@ -1874,6 +1865,7 @@ class SimpleMode:
     def _simple_draw_kept(self):
         cv = self.s_kept_cv
         cv.delete("all")
+        self._s_kept_hot = None
         self._kept_store()
         self._s_thumbs = []
         n = len(self.s_kept)
@@ -1906,9 +1898,13 @@ class SimpleMode:
 
     def _simple_kept_hover(self, e):
         cv = self.s_kept_cv
+        i = self._simple_kept_index(e) if 0 <= e.x < cv.winfo_width() and 0 <= e.y < cv.winfo_height() else None
+        if i == getattr(self, "_s_kept_hot", None):          # still the same one: nothing to draw again
+            return
+        self._s_kept_hot = i
         cv.delete("hover")
-        i = self._simple_kept_index(e)
         if i is None:
+            cv.configure(cursor="")
             return
         x, y = self._simple_kept_pos(i)
         cv.configure(cursor="hand2")
