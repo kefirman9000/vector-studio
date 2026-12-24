@@ -97,7 +97,7 @@ FPS = [60, 50, 30, 25, 24]
 FORMATS = {"mp4": "MP4 (H.264)", "mov": "MOV (ProRes 422 HQ, very large files)"}
 QUALITY = {"high": ("High", 14), "standard": ("Standard", 18)}
 ENCODERS = {"auto": "Auto (graphics card if it can)", "gpu": "Graphics card (NVIDIA NVENC)", "cpu": "Processor (x264)"}
-SHAPES = {"wide": "16:9 (as designed)", "vertical": "9:16 vertical (Shorts, Reels, TikTok)", "square": "1:1 square"}
+SHAPES = {"wide": "As designed", "vertical": "9:16 vertical (Shorts, Reels, TikTok)", "square": "1:1 square"}
 SHAPE_TAG = {"wide": "", "vertical": "_vertical", "square": "_square"}
 
 
@@ -159,6 +159,24 @@ def frame_for(mod, style, seed, W, H, mood, season, params, shape):
     except Exception:
         pass
     return w, h, None
+
+
+def tile_frame(W, H, shape, ratio=None):
+    """The frame a seamless pattern fills: the shape of its page (16:9 for a square page, unless a square was asked for)."""
+    if shape in ("vertical", "square"):
+        return (9, 16) if shape == "vertical" else (1, 1)
+    r = W / H
+    if abs(r - 1) < 0.01:
+        return (1, 1) if ratio == 1.0 and ratio is not True else (16, 9)
+    return next(((a, b) for a, b in ((16, 9), (9, 16)) if abs(r / (a / b) - 1) < 0.03), (W, H))
+
+
+def looks(W, H, shape, ratio=None, pattern=False):
+    """wide, vertical or square: what a finished video really is, for its title and keywords."""
+    if shape != "wide":
+        return shape
+    a, b = tile_frame(W, H, shape, ratio) if pattern else (W, H)
+    return "square" if abs(a / b - 1) < 0.01 else "vertical" if a / b < 0.7 else "wide"
 
 
 def _out_size(size, W, H):
@@ -643,9 +661,10 @@ def _encoder_args(fmt, quality, encoder):
 
 def make_video(category, style, seed, W, H, mood, season, params, path, seconds=10, fps=60, size="4k", motion="auto",
                fmt="mp4", quality="high", encoder="auto", glow=True, dither=True, action="auto", extra="auto", progress=None,
-               stop=None, shape="wide", effect=None):
+               stop=None, shape="wide", effect=None, ratio=None):
     """Write a video of one design. Returns (path, camera, loops), or None when Auto says the design doesn't need one.
-    shape: wide (as designed), vertical (9:16) or square (1:1): the scene is laid out again for that shape."""
+    shape: wide (as designed), vertical (9:16) or square (1:1): the scene is laid out again for that shape.
+    ratio: the aspect ratio that was asked for; only a square seamless pattern needs it (it fills 16:9 otherwise)."""
     _load_cv()
     from . import batch
     from .export import render
@@ -664,9 +683,14 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     if p is None:
         return None
     camera, loops = p
+    if camera != "tile" and batch.CATEGORIES[category][0] == "pattern":      # moves by itself: drawn in the exact shape of the frame
+        a, b = tile_frame(W, H, shape, ratio)
+        k = math.sqrt(W * H / (a * b))
+        W, H = int(round(a * k)), int(round(b * k))
+        doc0, info0, meta0 = batch.make_one(mod, style, seed, W, H, mood, season, params)
     out_w, out_h = _out_size(size, doc0.width, doc0.height)      # same shape as the design (after framing)
     if camera == "tile":                                         # patterns tile, so they fill the frame of the chosen shape
-        out_w, out_h = _out_size(size, *{"vertical": (9, 16), "square": (1, 1)}.get(shape, (16, 9)))
+        out_w, out_h = _out_size(size, *tile_frame(W, H, shape, ratio))
     base = camera[:-5] if camera.endswith("_slow") else camera
     amp = 0.0 if camera in ("none", "tile") else (0.07 if base in PAN or base in ("drift", "push_pan") else 0.06)
     if camera.endswith("_slow"):

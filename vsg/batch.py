@@ -113,6 +113,7 @@ def size_for(category, ratio=None, seed=None):
     if ratio is True or ratio == "random":                       # (1.0 is the square, not True)
         return random.Random(seed).choice(SIZES[kind])[1:]
     if kind == "pattern":
+        ratio = min((r for r in RATIOS.values() if isinstance(r, float)), key=lambda r: abs(math.log(r / ratio)))     # shapes that hold whole tiles
         ratio = _TILED.get(ratio, ratio)
     for _n, W, H in SIZES[kind]:
         if abs(W / H / ratio - 1) < 0.01:

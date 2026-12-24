@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.243.1
+- **Aspect ratio** works for Video scenes too, and the video files come out in the shape you picked: tall ones are named vertical, square ones square.
+- "Use my Customize settings" now also takes the artboard shape set on the Customize page, when Aspect ratio is on Auto.
+
 ## 1.243.0
 - **Combine genres**: on the Create page, "Combine with" mixes the genre you picked with any others that suit it: inside computer windows, as a cut-out sticker, seen through big shapes, as a patchwork, a brutalist poster or dithered pixels. Scroll through the mixes, keep the good ones, or make a whole batch.
 - **Aspect ratio** is now its own menu on the Create page and works for every genre, on the wall, for one design and for batches. On Auto, each genre uses its own usual size.

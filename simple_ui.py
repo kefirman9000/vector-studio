@@ -567,7 +567,7 @@ class SimpleMode:
             self.s_style_cb.configure(values=[ANY_STYLE])
             self._s_busy_opts = True
             self.s_style.set(ANY_STYLE)
-            self.s_size_cb.configure(state="disabled" if cat == VIDEO else "readonly")
+            self.s_size_cb.configure(state="readonly")
             self._s_busy_opts = False
             for w in self.s_extra.winfo_children() + self.s_line.winfo_children():
                 w.destroy()
@@ -855,7 +855,12 @@ class SimpleMode:
             styles = [video_style]
         elif pick:
             styles = [pick]
-        ratio = None if video_style else batch.RATIOS.get(self.s_size.get())
+        ratio = batch.RATIOS.get(self.s_size.get())
+        if ratio is None and self.s_custom.get():                    # Auto with "Use my Customize settings": the shape set there
+            try:
+                ratio = max(0.2, min(5.0, int(self.W.get()) / int(self.H.get())))
+            except (tk.TclError, ValueError, ZeroDivisionError):
+                pass
         W, H = batch.size_for(cat, ratio, random.random())
         base = self.settings()
         rp = self._b_base_params()
@@ -1250,7 +1255,7 @@ class SimpleMode:
         shape_vs = {}
         for k, lab in anim.SHAPES.items():
             v = tk.BooleanVar(value=k in ui.get("vid_shapes", ["wide"]))
-            ttk.Checkbutton(shp, text=lab.split(" (")[0] if k != "vertical" else "9:16 vertical", variable=v).pack(side="left", padx=(0, 10))
+            ttk.Checkbutton(shp, text={"wide": "As designed (overlays: 16:9)", "vertical": "9:16 vertical"}.get(k, lab), variable=v).pack(side="left", padx=(0, 10))
             shape_vs[k] = v
         glow_v = tk.BooleanVar(value=ui.get("vid_glow", True))
         dith_v = tk.BooleanVar(value=ui.get("vid_dither", True))
@@ -1351,7 +1356,8 @@ class SimpleMode:
         return dict(motion=ui.get("vid_motion", "auto"), seconds=float(ui.get("vid_seconds", 10)), size=ui.get("vid_size", "4k"),
                     fps=int(ui.get("vid_fps", 60)), fmt=ui.get("vid_fmt", "mp4"), quality=ui.get("vid_quality", "high"),
                     encoder=ui.get("vid_encoder", "auto"), glow=ui.get("vid_glow", True), dither=ui.get("vid_dither", True),
-                    action=ui.get("vid_action", "auto"), extra=ui.get("vid_extra", "auto"), effect=ui.get("vid_effect", "none"), shapes=ui.get("vid_shapes", ["wide"]))
+                    action=ui.get("vid_action", "auto"), extra=ui.get("vid_extra", "auto"), effect=ui.get("vid_effect", "none"), shapes=ui.get("vid_shapes", ["wide"]),
+                    ratio=batch.RATIOS.get(self.s_size.get()))
 
     @staticmethod
     def _with_moves(items, opt):
@@ -1409,7 +1415,11 @@ class SimpleMode:
                 meta = c.get("meta_override") or c.get("meta") or m2
                 if "season" not in c:
                     c["season"] = info.get("season")
-                for shape in opt.get("shapes", ["wide"]):
+                sh_ = opt.get("shapes", ["wide"])
+                same = anim.looks(s["W"], s["H"], "wide", s.get("rand_size") or opt.get("ratio"), batch.CATEGORIES[s["category"]][0] == "pattern")
+                for shape in sh_:
+                    if "wide" in sh_ and shape == same == "square" or (shape == same == "vertical" and "wide" in sh_ and abs(s["W"] / s["H"] - 9 / 16) < 0.02):
+                        continue                              # the design has that shape already: don't make it twice
                     if self.stop_flag.is_set():
                         break
                     if not self._simple_one_video(opt, c, s, meta, info, i, len(kept), folder, shape, rows, csvs):
@@ -1527,7 +1537,7 @@ class SimpleMode:
                     break
                 c = {"style": r["style"], "seed": r["seed"], "season": r.get("season"),
                      "s": {"category": r["category"], "W": r["W"], "H": r["H"], "mood": r["mood"], "season": r.get("season"),
-                           "params": r.get("params") or {}}}
+                           "params": r.get("params") or {}, "rand_size": r.get("ratio")}}
                 o = dict(opt, motion=r.get("camera", "auto"), action=r.get("action", "auto"), extra=r.get("extra", "none"),
                          seconds=r.get("seconds", opt["seconds"]))
                 try:
@@ -1546,6 +1556,8 @@ class SimpleMode:
         import csv
         from vsg import anim
         kept = range(total_n)
+        ask = s.get("rand_size") or opt.get("ratio")
+        ask = ask if isinstance(ask, float) else None
         tag = anim.SHAPE_TAG.get(shape, "") + ("_4k" if opt["size"] == "4k" else "_hd") + f"_{opt['fps']}fps"
         fx_ = opt.get("effect") or "none"
         if fx_ == "none" and str(opt.get("extra")).startswith("fx:"):          # a draft that is made again
@@ -1565,15 +1577,16 @@ class SimpleMode:
                               motion=c.get("motion") or opt["motion"], fmt=opt["fmt"], quality=opt["quality"], encoder=opt["encoder"],
                               glow=opt["glow"], dither=opt["dither"], action=opt.get("action", "auto"),
                               extra=opt.get("extra", "auto"), progress=prog, stop=self.stop_flag.is_set,
-                              shape=shape, effect=opt.get("effect", "none"))
+                              shape=shape, effect=opt.get("effect", "none"), ratio=ask)
         if res is None:
             return False
         _path, camera, loops, enc_used, extra_used = res
         self._log(f"🎞 Saved {name} in {_fmt_secs(time.time() - t_start)} ({'seamless loop' if loops else camera.replace('_', ' ')}, {enc_used})")
         title, kw = anim.video_meta(meta, opt["size"], opt["fps"], loops, anim.LIVE.get(c["style"]) or ("moves" if anim.is_live(c["style"], c["s"]["category"]) else None), extra_used)
-        if shape != "wide":
-            title += ", Vertical" if shape == "vertical" else ", Square"
-            kw = list(dict.fromkeys(kw + (["vertical", "vertical video", "social media", "9:16"] if shape == "vertical" else ["square", "square video", "social media", "1:1"])))[:49]
+        is_ = anim.looks(s["W"], s["H"], shape, ask, batch.CATEGORIES[s["category"]][0] == "pattern")
+        if is_ != "wide":
+            title += ", Vertical" if is_ == "vertical" else ", Square"
+            kw = list(dict.fromkeys(kw + (["vertical", "vertical video", "social media"] + ["9:16"] * (shape == "vertical" or abs(s["W"] / s["H"] - 9 / 16) < 0.02) if is_ == "vertical" else ["square", "square video", "social media", "1:1"])))[:49]
         try:                                  # the title and keywords go inside the video file too
             anim.embed_meta(os.path.join(folder, name), title, kw, meta.get("description") or title)
         except Exception as e:
@@ -1584,7 +1597,7 @@ class SimpleMode:
         self._save_recipe(folder, name, dict(category=s["category"], style=c["style"], seed=c["seed"], W=s["W"], H=s["H"],
                                              mood=s["mood"], season=c.get("season", s["season"]), params=s["params"],
                                              camera=camera, action=opt.get("action", "auto"), extra=extra_used or "none",
-                                             shape=shape, seconds=opt["seconds"], meta=meta, info=info))
+                                             shape=shape, ratio=ask, seconds=opt["seconds"], meta=meta, info=info))
         from vsg import sites as S_
         if csvs is None:
             csvs = S_.RunCsvs(folder)
