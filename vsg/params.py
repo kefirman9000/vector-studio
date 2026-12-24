@@ -42,6 +42,7 @@ class RenderParams:
     pop_look: str = "classic"   # pop graffiti figures: classic | light (faces, headwear, confetti) | full (own look)
     countries: str = ""         # flags: country codes or names, comma separated ("US" or "US, Canada"); "" = any
     flag_sky: str = ""            # flags against the sky: "" = any | day | sunset | golden | overcast | storm | twilight | night
+    flag_look: str = ""           # how a poster draws its flag: "" = any | silk | comic | halftone | engraved | pixel | dither
     flag_shot: str = ""           # and what is seen: "" = any | whole | near | end | pair | row
     word: str = ""                # metal band logos: the word or name to draw ("" = an abstract emblem)
     lt_spikes: float = 1.0        # metal logos and graffiti, 1 = as designed: spikes / sharpness (0 - 2.5)
@@ -135,3 +136,9 @@ def blocked(x, y, W, H, pad=0.0):
     if m == "bottom":
         return y > H * 0.58 - pad
     return False
+
+
+def subject(seed, things):
+    """What a design is about, from its seed alone: a search can then find a seed that shows what was asked for (find.PEEK) without drawing."""
+    import random
+    return random.Random((seed or 0) * 2654435761 % 2 ** 32 ^ 0x51ED27).choice(list(things))

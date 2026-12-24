@@ -967,3 +967,6 @@ GENERATORS.update(_g62.GENERATORS)
 from . import geoart63 as _g63  # noqa: E402
 STYLES.update(_g63.STYLES)
 GENERATORS.update(_g63.GENERATORS)
+from . import geoart64 as _g64  # noqa: E402
+STYLES.update(_g64.STYLES)
+GENERATORS.update(_g64.GENERATORS)

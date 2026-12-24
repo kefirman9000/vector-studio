@@ -556,8 +556,9 @@ def flag_brutal(rng, W, H, pal=None, code=None):
     plain = unicodedata.normalize("NFKD", n).encode("ascii", "ignore").decode().upper()
     strong = [c for c in _main(flag_shapes(code, 0, 0, U)) if 0.03 < flags.luminance(c) < 0.6]
     own = ch(strong) if (strong := [c for c in strong if flags.luminance(c) < 0.33]) else "#D8281C"
-    mono = rng.random() < 0.4
-    paper, ink = ch([("#E9E6DC", "#141316"), ("#D8DAD6", "#141316"), ("#0F0E13", "#F1EFE6"), (own, "#F4F0E4" if flags.luminance(own) < 0.35 else "#121114"), ("#F0E9DA", own)])
+    from . import params
+    mono = rng.random() < 0.25 and not params.get().flag_look
+    paper, ink = ch([("#E9E6DC", "#141316"), ("#D8DAD6", "#141316"), ("#0F0E13", "#F1EFE6"), ("#F0E9DA", "#141316") if not mono else (own, "#F4F0E4" if flags.luminance(own) < 0.35 else "#121114"), ("#F0E9DA", own)])
     p = b.Page(W, H, paper, ink)
     m, tall = p.m, H > W * 1.1
     g = Grid(W, H, paper, ch([170, 200, 230]), 100000)
@@ -569,7 +570,13 @@ def flag_brutal(rng, W, H, pal=None, code=None):
         q = [mix(deep, pale, min(1, max(0, e))) for e in (L * 0.1, L * 0.45, L * 0.8, L, L + (1 - L) * 0.5, 1)]
         return [deep if flags.luminance(x) < 0 else x for x in q]
 
+    from types import SimpleNamespace
+    from . import flaglook
+    look = "dither" if mono else flaglook.pick(rng, code)
+
     def flag(x0, y0, x1, y1):
+        if look != "dither":
+            return flaglook.draw(SimpleNamespace(rng=rng, p=p, W=W, H=H, m=m, ink=ink, paper=paper), look, code, (x0, y0, x1, y1))
         R = Raster(rng, code, g.cols, g.rows, (x0 / g.px, y0 / g.px, x1 / g.px, y1 / g.px))
         if mono:
             tone = np.zeros(R.on.shape)
@@ -639,9 +646,9 @@ def flag_brutal(rng, W, H, pal=None, code=None):
         for i, t in enumerate(facts[3:5]):
             p.text(t, x0 + m * 0.03, H - M_ - m * 0.03 - h * 1.6 * (2 - i) + h * 0.6, h)
         b._bars(p, rng, W - M_ - m * 0.2, H - M_ - m * 0.075, W - M_ - m * 0.03, H - M_ - m * 0.03, ink)
-    title = f"{n} {kd} Brutalist Poster, Dithered Waving Flag And {'Repeated ' if lay == 'echo' else ''}Heavy Typography, Modern Graphic Design"
-    inf = _info("flag_brutal", f"{n} flag brutalist poster", ["brutalist flag poster", "typography"], _tags(code) + ["brutalism", "brutalist", "poster", "typography", "dither", "techno", "modern", "graphic design", "waving flag", "print"], [paper, ink] + strong[:2], title,
-                [f"{n} Brutalist Flag Poster", f"{n} Dithered Flag Print"], f"A brutalist poster with the flag of {n}.", key="poster", bg=paper)
+    title = f"{n} {kd} Brutalist Poster, {flaglook.WORDS[look][0]} Waving Flag And {'Repeated ' if lay == 'echo' else ''}Heavy Typography, Modern Graphic Design"
+    inf = _info("flag_brutal", f"{n} flag brutalist poster", ["brutalist flag poster", "typography"], _tags(code) + ["brutalism", "brutalist", "poster", "typography", "techno", "modern", "graphic design", "waving flag", "print"] + flaglook.WORDS[look][1], [paper, ink] + strong[:2], title,
+                [f"{n} Brutalist Flag Poster", f"{n} {flaglook.WORDS[look][0]} Flag Print"], f"A brutalist poster with the flag of {n}.", key="poster", bg=paper)
     inf["own_page"] = True
     return p.doc, inf
 

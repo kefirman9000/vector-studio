@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.240.0
+- **City posters**: a floating block of a real city in isometric pixels with its name in big type. New York, Paris, London, Tokyo, Rome, San Francisco, Cairo, Miami, Amsterdam, Athens, Washington, Venice and Berlin, some also at night. Search for a city or its landmark to get it.
+- **One thing and big type**: a dithered alien, clown, fruit, animal, snack or toy with its name.
+- **US holidays**: Presidents' Day, Memorial Day, Flag Day, July 4th, Labor Day and Veterans Day in big type with the flag.
+- **Flag posters are drawn in six ways** now, not only dithered: smooth silk, cartoon, halftone dots, engraved lines, 8-bit pixels and dither. "Every flag" can hold on to one of them.
+
 ## 1.239.0
 - **Two new flag poster styles** in the look of the brutalist flag poster, kept simple: "Flag and big type poster" (one waving flag, six ways to set the name) and "Two flags and big type poster" (any pair).
 

@@ -1853,3 +1853,6 @@ GENERATORS.update(_pixplaces.GENERATORS)
 from . import pixdays as _pixdays  # noqa: E402  Valentine's Day and St Patrick's Day
 STYLES.update(_pixdays.STYLES)
 GENERATORS.update(_pixdays.GENERATORS)
+from . import pixcity as _pixcity  # noqa: E402  city posters
+STYLES.update(_pixcity.STYLES)
+GENERATORS.update(_pixcity.GENERATORS)

@@ -2040,6 +2040,8 @@ class SimpleMode:
         skies = {"Clear blue": "day", "Sunset": "sunset", "Golden hour": "golden", "Twilight": "twilight", "Night": "night", "Storm": "storm", "Overcast": "overcast", "Any": ""}
         shots = {"Whole flag": "whole", "Close by, at the pole": "near", "Free end": "end", "Any": ""}
         sky, shot = tk.StringVar(value="Clear blue"), tk.StringVar(value="Whole flag")
+        looks = {"Smooth silk": "silk", "Cartoon": "comic", "Halftone dots": "halftone", "Engraved lines": "engraved", "8-bit pixels": "pixel", "Dithered": "dither", "Any": ""}
+        look = tk.StringVar(value="Smooth silk")
         sizes = {self._size_label(nm): (W, H) for nm, W, H in batch.SIZES[batch.CATEGORIES["Flags of the world"][0]]}
         wide = next((k for k, (w, h) in sizes.items() if w > h), next(iter(sizes)))
         size, same, twins = tk.StringVar(value=wide), tk.BooleanVar(value=True), tk.BooleanVar(value=False)
@@ -2055,7 +2057,7 @@ class SimpleMode:
             return cb
         pick(0, 0, "Style", style, names, 46)
         pick(0, 1, "Shape", size, sizes, 24)
-        only = [pick(1, 0, "Sky", sky, skies, 24), pick(1, 1, "Seen", shot, shots, 24)]
+        only = [pick(1, 0, "Sky", sky, skies, 24), pick(1, 1, "Seen", shot, shots, 24), pick(2, 0, "Drawn as (posters)", look, looks, 24)]
         ttk.Checkbutton(f, text="Same angle, folds and sky for every flag (off = each one different)", variable=same).pack(anchor="w")
         ttk.Checkbutton(f, text="Also flags that look exactly like another one (stock sites turn these down)", variable=twins, command=lambda: count()).pack(anchor="w")
         ttk.Label(f, text="Which flags", style="Hint.TLabel").pack(anchor="w", pady=(10, 2))
@@ -2078,7 +2080,7 @@ class SimpleMode:
 
         def cands(codes):
             W, H = sizes[size.get()]
-            rp = dict(self._b_base_params().to_dict(), flag_sky=skies[sky.get()], flag_shot=shots[shot.get()])
+            rp = dict(self._b_base_params().to_dict(), flag_sky=skies[sky.get()], flag_shot=shots[shot.get()], flag_look=looks[look.get()] if names[style.get()] in ("flag_type", "flag_brutal") else "")
             return batch.every_flag(names[style.get()], codes, W, H, st["seed"], same.get(), rp)
 
         def count(*_a):
@@ -2087,7 +2089,7 @@ class SimpleMode:
             go.configure(text=f"Make {n} flags", state="normal" if n else "disabled")
 
         def preview(*_a):
-            for cb, fits in zip(only, (("flag_sky", "flag_half"), ("flag_sky",))):
+            for cb, fits in zip(only, (("flag_sky", "flag_half"), ("flag_sky",), ("flag_type", "flag_brutal"))):
                 cb.configure(state="readonly" if names[style.get()] in fits else "disabled")
             st["job"] += 1
             job, cs = st["job"], cands(["US", "JP", "BR"])
@@ -2154,7 +2156,7 @@ class SimpleMode:
         go.pack(side="right")
         ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right", padx=6)
         ttk.Button(br, text="🎲 Another angle", command=again).pack(side="left")
-        for var in (style, size, sky, shot):
+        for var in (style, size, sky, shot, look):
             var.trace_add("write", preview)
         count()
         preview()

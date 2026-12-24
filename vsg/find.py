@@ -138,7 +138,7 @@ def place(query):
     return (codes, rest) if codes and (flag or not rest) else None
 
 
-def _flags_of(codes, rest, allowed):
+def _flags_of(codes, rest, allowed, only=False):
     """The styles for the flags of some places; the other words choose among them ("texas flag sunset")."""
     from . import flags
     cat = "Flags of the world"
@@ -148,7 +148,12 @@ def _flags_of(codes, rest, allowed):
     best = {s: f for s, f in fit.items() if f >= 0.5}
     keep = best or {s: 1.0 for s in st}
     names = [flags.info(c)[0].split(" (")[0] for c in codes]
-    return {"pools": {cat: list(keep)}, "weights": {(cat, s): max(0.2, f) for s, f in keep.items()}, "n": len(keep), "words": names[:3], "close": [], "countries": ",".join(codes)}
+    pools, weights = {cat: list(keep)}, {(cat, s): max(0.2, f) for s, f in keep.items()}
+    if not rest and not only:                                                              # and the posters of its cities
+        from .pixcity import cities_of
+        if cities_of(codes) and (allowed is None or "city_poster" in allowed.get("Isometric", ())):
+            pools["Isometric"], weights["Isometric", "city_poster"] = ["city_poster"], 1.0
+    return {"pools": pools, "weights": weights, "n": len(keep) + ("Isometric" in pools), "words": names[:3], "close": [], "countries": ",".join(codes)}
 
 
 def search(query, allowed=None):
@@ -157,7 +162,7 @@ def search(query, allowed=None):
     "countries": the flag codes when a place was named (then params.countries has to be set to it)}."""
     where = place(query)
     if where:
-        return _flags_of(*where, allowed)
+        return _flags_of(*where, allowed, "flag" in str(query).lower())
     typed = {_one(w): w for w in re.findall(r"[a-z0-9]+", str(query).lower())[::-1] if w not in SKIP}
     words = list(typed)[::-1][:6]
     rows = [r for r in _index() if allowed is None or r[1] in allowed.get(r[0], ())]
@@ -195,6 +200,25 @@ def _sometimes(cat, style, words):
     return []
 
 
+PEEK = {"city_poster": ("pixcity", "peek"), "type_poster": ("geoart64", "peek"), "us_days": ("flagposter", "peek_days")}
+
+
+def _seed_for(style, words, seed, r):
+    """A seed whose design shows as many of the words as any of them can."""
+    import importlib
+    from .params import subject
+    mod, fn = PEEK[style]
+    things = getattr(importlib.import_module("vsg." + mod), fn)()
+    n = {k: sum(_has(w, _split(t)) for w in words) for k, t in things.items()}
+    best = max(n.values())
+    if best:
+        for _ in range(4000):
+            if n[subject(seed, things)] == best:
+                break
+            seed = r.randrange(10 ** 6, 10 ** 7)
+    return seed
+
+
 def make_one(kind_mod, cat, style, seed, W, H, mood, season=None, rp=None, words=(), tries=9, patience=5.0):
     """batch.make_one for a search: a style that only sometimes shows what was asked for is drawn again until it does.
     Returns (doc, info, meta, the seed that was used)."""
@@ -203,6 +227,8 @@ def make_one(kind_mod, cat, style, seed, W, H, mood, season=None, rp=None, words
     end = time.time() + patience                                             # a slow style is not drawn over and over
     need = _sometimes(cat, style, words) if words else []
     first, r = None, random.Random(seed)
+    if need and style in PEEK:                                                # these tell what they show before they are drawn
+        seed = _seed_for(style, need, seed, r)
     for _ in range(tries if need else 1):
         doc, info, meta = batch.make_one(kind_mod, style, seed, W, H, mood, season, rp)
         got = _split(" ".join([str(meta.get("title", "")), str(info.get("subject", ""))] + [str(t) for t in list(info.get("tags", [])) + list(info.get("motifs", []))]))

@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.240.0": [("Isometric", "city_poster"), ("Retro 3D & dither", "type_poster")] + [("Flags of the world", k) for k in ("us_days", "flag_type", "flag_duo", "flag_brutal")],
     "1.239.0": [("Flags of the world", k) for k in ("flag_type", "flag_duo", "flag_brutal")],
     "1.238.0": [("Flags of the world", k) for k in ("flag_half", "flag_crossed", "flag_merge", "flag_old", "flag_dither", "flag_cmyk", "flag_brutal", "flag_fireworks", "flag_porch", "flag_street", "flag_fans", "flag_fan_set")],
     "1.237.0": [("Retro 3D & dither", k) for k in ("blob_folk", "blob_type", "blob_poster", "lava_flow", "mirror_blobs", "glow_blobs", "glow_stars", "glow_mushrooms", "glow_slime", "glow_aliens")],
