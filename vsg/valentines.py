@@ -640,6 +640,8 @@ def _tile_pattern(style, plan, what, title_tags):
         from .patterns import _info as pinfo, _repeat
         from .patterns4 import _wrap_groups
         reps = max(1, min(8, int(params().repeats))) if params().repeats else rng.choice([1, 2, 2, 3])
+        from .patterns import fit_reps
+        reps = fit_reps(W, H, reps, bool(params().repeats))
         T = min(W, H) / reps
         rx, ry = max(1, math.ceil(W / T - 0.02)), max(1, math.ceil(H / T - 0.02))
         groups, back = [], []
@@ -712,6 +714,8 @@ def folk_print(rng, W, H, pal=None):
     from .patterns import _info as pinfo, _repeat
     from .patterns4 import _wrap_groups
     reps = max(1, min(8, int(params().repeats))) if params().repeats else rng.choice([1, 2, 2])
+    from .patterns import fit_reps
+    reps = fit_reps(W, H, reps, bool(params().repeats))
     T = min(W, H) / reps
     rx, ry = max(1, math.ceil(W / T - 0.02)), max(1, math.ceil(H / T - 0.02))
     bg, t = _scheme(rng, "cream", "blush", "burgundy", "blue", "butter")

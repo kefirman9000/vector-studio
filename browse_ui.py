@@ -41,19 +41,15 @@ class BrowseMode:
         threading.Thread(target=self._b_worker, daemon=True, name="browse-draw").start()
 
         seg = ttk.Frame(hd)
-        seg.pack(side="right", padx=(8, 0))
+        seg.grid(row=0, column=2, sticky="e")
         self.b_seg = {}
         for v, lab in (("many", "▦ Scroll"), ("one", "▭ One by one")):
-            b = ttk.Button(seg, text=lab, command=lambda v=v: self._b_set_view(v))
-            b.pack(side="left", padx=(0, 4))
+            b = ttk.Button(seg, text=lab, width=12, command=lambda v=v: self._b_set_view(v))
+            b.pack(side="left", padx=(4, 0))
             self.b_seg[v] = b
 
-        self.s_head.pack_forget()               # last, so that a long title is cut off instead of the buttons
-        self.s_head_hint.pack_forget()
-        self.s_head.pack(side="left")
         if self.s_soon:                         # only when there is room for it
-            hd.bind("<Configure>", lambda e: self.s_soon.pack(side="right", padx=(8, 0), before=self.s_head) if e.width > 700 else self.s_soon.pack_forget())
-        self.s_head_hint.pack(side="left", padx=10, pady=(6, 0))
+            hd.bind("<Configure>", lambda e: self.s_soon.grid() if e.width > 700 else self.s_soon.grid_remove())
 
         f = self.b_frame = ttk.Frame(mid)
         f.grid(row=3, column=0, sticky="nsew", pady=(10, 0))
@@ -88,10 +84,9 @@ class BrowseMode:
         self.b_info_lbl.pack_forget()
         self.b_info_lbl.pack(side="left")          # last: a narrow window cuts off this text first
 
-        back = self.b_back = ttk.Frame(mid)     # above a design opened from the wall
-        back.grid(row=2, column=0, sticky="ew", pady=(8, 0))
-        ttk.Button(back, text="←  Back to the designs   Esc", command=self._b_close).pack(side="left")
-        ttk.Label(back, text="The options above now change only this design.", style="Hint.TLabel").pack(side="left", padx=10)
+        back = self.b_back = ttk.Frame(self.s_find_bar.master)     # takes the place of the search while a design is open
+        ttk.Button(back, text="←   Back to all designs", style="Accent.TButton", command=self._b_close).pack(side="left", ipadx=14)
+        ttk.Label(back, text="or press Esc  ·  The options below now change only this design.", style="Hint.TLabel").pack(side="left", padx=10)
 
     def _b_prefs(self, _e=None):
         self.ui["browse_limit"], self.ui["browse_size"] = LIMITS[self.b_clear_after.get()], self.b_tile_size.get()
@@ -118,11 +113,13 @@ class BrowseMode:
         for w in self.b_one:
             (w.grid_remove if many else w.grid)()
         (self.b_frame.grid if many else self.b_frame.grid_remove)()
-        (self.b_back.grid if self.b_focus else self.b_back.grid_remove)()
+        on, off = (self.b_back, self.s_find_bar) if self.b_focus else (self.s_find_bar, self.b_back)
+        off.pack_forget()
+        on.pack(fill="x", pady=(0, 8), before=self.s_head_bar)
         self.s_logo_row.grid_remove()
         for v, b in self.b_seg.items():
             b.configure(style="SegOn.TButton" if v == self.b_view else "TButton")
-        self.s_next_btn.configure(text="🔄  Another like it   Space" if self.b_focus else "⏭  Another   Space")
+        self._s_btn_words()
 
     def _b_set_view(self, v):
         if v == "many" and self.b_focus:
@@ -555,7 +552,11 @@ class BrowseMode:
         self._simple_mark()
         self._simple_cat_options()
         self._b_pick_option(self.s_style, self._s_style_keys, cur["style"])
-        self._b_pick_option(self.s_size, self._s_sizes, (s["W"], s["H"]))
+        r = s["W"] / s["H"]
+        near = min((k for k, v in batch.RATIOS.items() if isinstance(v, float)), key=lambda k: abs(batch.RATIOS[k] / r - 1))
+        self._s_busy_opts = True
+        self.s_size.set(near if abs(batch.RATIOS[near] / r - 1) < 0.02 else "Auto")
+        self._s_busy_opts = False
         self._b_still()
         self._b_show()
         self.update_idletasks()

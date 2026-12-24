@@ -8,6 +8,7 @@ import random
 import threading
 import time
 import tkinter as tk
+from tkinter import font as tkfont
 from tkinter import ttk, messagebox
 
 from PIL import Image, ImageTk
@@ -94,7 +95,7 @@ BG_OPTS = {"Auto": "palette", "Light": "light", "White": "white", "Dark": "dark"
 DETAIL_OPTS = {"Less": 0.7, "Normal": 1.0, "More": 1.4, "Lots": 1.9}
 SCALE_OPTS = {"Smaller": 0.75, "Normal": 1.0, "Bigger": 1.35}
 AFTER_KEEP = ["Smart", "New design", "Same design, new colors"]
-ANY_STYLE = "Any style (mix them)"
+ANY_STYLE = "Any style"
 ANY_COLORS = "Any colors"
 NEXT_YEAR = "Next year"
 
@@ -145,7 +146,7 @@ class SimpleMode:
         self.s_auto_n = tk.StringVar(value="20")
         self.s_style = tk.StringVar(value=ANY_STYLE)
         self.s_mood = tk.StringVar(value=ANY_COLORS)
-        self.s_size = tk.StringVar(value="")
+        self.s_size = tk.StringVar(value=next(iter(batch.RATIOS)))
         self.s_place = tk.StringVar(value="")
         self.s_word = tk.StringVar(value="")
         self.s_dials = {k: tk.DoubleVar(value=1.0) for k in ("lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild")}
@@ -184,32 +185,60 @@ class SimpleMode:
         top = ttk.Frame(mid)
         top.grid(row=0, column=0, sticky="ew")
         self._find_build(top)
-        hd = ttk.Frame(top)
+        hd = self.s_head_bar = ttk.Frame(top)
         hd.pack(fill="x")
-        self.s_head = ttk.Label(hd, text="", style="Title.TLabel")
+        hd.columnconfigure(0, weight=1)
+        ht = ttk.Frame(hd, height=tkfont.Font(family="Segoe UI Semibold", size=17).metrics("linespace") + 6)
+        ht.grid(row=0, column=0, sticky="ew")
+        ht.pack_propagate(False)                  # a long title is cut off; nothing beside it moves
+        self.s_head = ttk.Label(ht, text="", style="Title.TLabel")
         self.s_head.pack(side="left")
-        self.s_head_hint = ttk.Label(hd, text="", style="Hint.TLabel")
+        self.s_head_hint = ttk.Label(ht, text="", style="Hint.TLabel")
         self.s_head_hint.pack(side="left", padx=10, pady=(6, 0))
         up = seasons.make_now(datetime.date.today().month, *seasons.LEAD_MONTHS)
         if up:
             lab = seasons.SEASONS[up[0]]["label"]
-            b = ttk.Label(hd, text=f"💡 Sells soon: {lab}", style="Accent.TLabel", cursor="hand2")
-            self.s_soon = b
+            b = self.s_soon = ttk.Label(hd, text=f"💡 Sells soon: {lab}", style="Accent.TLabel", cursor="hand2")
+            b.grid(row=0, column=1, padx=8)
             b.bind("<Button-1>", lambda e, l=lab: (self.s_holiday.set(l), self._simple_next()))
 
+        # the options: columns of equal width, so nothing moves when a choice has a longer name
         opts = self.s_opts = ttk.Frame(mid)
         opts.grid(row=1, column=0, sticky="ew", pady=(8, 0))
         opts.columnconfigure(0, weight=1)
         o1 = ttk.Frame(opts)
         o1.grid(row=0, column=0, sticky="ew")
-        self.s_style_cb = self._s_opt(o1, 0, "Style", self.s_style, 17)
-        self._s_opt(o1, 1, "Colors", self.s_mood, 11, [ANY_COLORS] + [m for m in palettes.MOODS if m != "random"])
-        self.s_size_cb = self._s_opt(o1, 2, "Shape", self.s_size, 14)
-        self._s_opt(o1, 3, "Holiday", self.s_holiday, 12, [NO_HOLIDAY, RANDOM_HOLIDAY] + [x["label"] for x in seasons.SEASONS.values()])
+        self.s_style_cb = self._s_opt(o1, "Style", self.s_style)
+        self._s_opt(o1, "Colors", self.s_mood, [ANY_COLORS] + [m for m in palettes.MOODS if m != "random"])
+        self.s_size_cb = self._s_opt(o1, "Aspect ratio", self.s_size, list(batch.RATIOS))
+        self._s_opt(o1, "Holiday", self.s_holiday, [NO_HOLIDAY, RANDOM_HOLIDAY] + [x["label"] for x in seasons.SEASONS.values()])
+        bx = ttk.Frame(o1)
+        ttk.Label(bx, text="Combine with", style="Hint.TLabel").pack(anchor="w")
+        bl = ttk.Frame(bx)
+        bl.pack(fill="x")
+        self.s_blend, self.s_blend_way = [], "auto"
+        self.s_blend_x = ttk.Button(bl, text="✕", width=2, command=lambda: self._blend_set([], self.s_blend_way))
+        self.s_blend_x.pack(side="right", padx=(2, 0))
+        self.s_blend_btn = ttk.Button(bl, text="", width=8, command=self._blend_dialog)
+        self.s_blend_btn.pack(side="left", fill="x", expand=True)
+
+        ln = ttk.Frame(opts)                      # one line of a fixed height: what only this category has, and More options
+        ln.grid(row=1, column=0, sticky="ew", pady=(8, 0))
+        ln.columnconfigure(0, weight=1)
+        self.s_line = ttk.Frame(ln)
+        self.s_line.grid(row=0, column=0, sticky="nsew")
+        self.s_line.pack_propagate(False)
+        more = ttk.Button(ln, text="", width=15)
+        more.grid(row=0, column=1, sticky="e")
+
         o2 = ttk.Frame(opts)
-        o2.grid(row=1, column=0, sticky="ew", pady=(6, 0))
-        more = ttk.Button(hd, text="")
-        more.pack(side="right", padx=(4, 0))
+        o2.grid(row=2, column=0, sticky="ew", pady=(8, 0))
+        o2.columnconfigure(0, weight=1)
+        og = ttk.Frame(o2)
+        og.grid(row=0, column=0, sticky="ew")
+        for lab, var, vals in (("Background", self.s_bg, list(BG_OPTS)), ("Detail", self.s_detail, list(DETAIL_OPTS)), ("Shape size", self.s_scale, list(SCALE_OPTS)),
+                               ("Font", self.s_font, list(fonts.OPTIONS)), ("After 👍 Keep", self.s_after, AFTER_KEEP)):
+            self._s_opt(og, lab, var, vals)
 
         def more_opts(flip=True):
             on = self.ui["simple_more"] = bool(self.ui.get("simple_more", False)) != flip
@@ -217,16 +246,11 @@ class SimpleMode:
             more.configure(text="Fewer options ▴" if on else "More options ▾")
         more.configure(command=more_opts)
         more_opts(False)
-        for i, (lab, var, vals, w) in enumerate((("Background", self.s_bg, list(BG_OPTS), 8), ("Detail", self.s_detail, list(DETAIL_OPTS), 8),
-                                                 ("Shape size", self.s_scale, list(SCALE_OPTS), 8),
-                                                 ("Font", self.s_font, list(fonts.OPTIONS), 15),
-                                                 ("After 👍 Keep", self.s_after, AFTER_KEEP, 12))):
-            self._s_opt(o2, i, lab, var, w, vals)
         self.s_font.trace_add("write", lambda *a: self.ui.__setitem__("simple_font", self.s_font.get()))
         cf = ttk.Frame(o2)
-        mx = ttk.Checkbutton(cf, text="🎲 Mix it up", variable=self.s_mixit,
-                             command=lambda: self.ui.__setitem__("simple_mix", self.s_mixit.get()))
-        mx.pack(side="left", padx=(0, 14))
+        cf.grid(row=1, column=0, sticky="w", pady=(8, 0))
+        ttk.Checkbutton(cf, text="🎲 Mix it up", variable=self.s_mixit,
+                        command=lambda: self.ui.__setitem__("simple_mix", self.s_mixit.get())).pack(side="left", padx=(0, 14))
 
         def custom():
             self.ui["simple_custom"] = self.s_custom.get()
@@ -234,10 +258,10 @@ class SimpleMode:
         ttk.Checkbutton(cf, text="Use my Customize settings", variable=self.s_custom, command=custom).pack(side="left")
         ttk.Button(cf, text="🎛 Customize…", command=lambda: self._go("Customize")).pack(side="left", padx=8)
         self.s_after.trace_add("write", lambda *a: self.ui.__setitem__("simple_after", self.s_after.get()))
-        ex = self.s_extra = ttk.Frame(opts)       # options that only apply to some categories
-        ex.grid(row=2, column=0, sticky="ew")
-        self._s_flow(o1)
-        self._s_flow(o2)
+        ex = self.s_extra = ttk.Frame(opts)       # what needs more room: words, sliders, places
+        ex.grid(row=3, column=0, sticky="ew")
+        self._s_columns(o1)
+        self._s_columns(og)
 
         card = ttk.Frame(mid, style="Card.TFrame", padding=1)
         card.grid(row=3, column=0, sticky="nsew", pady=(10, 8))
@@ -253,8 +277,18 @@ class SimpleMode:
         ttk.Button(btns, text="◀", width=4, style="Big.TButton", command=self._simple_back).grid(row=0, column=0, sticky="ns", padx=(0, 4))
         self.s_next_btn = ttk.Button(btns, text="", style="Big.TButton", command=self._simple_next)
         self.s_next_btn.grid(row=0, column=1, sticky="ew", padx=4)
-        ttk.Button(btns, text="🎨  New colors   C", style="Big.TButton", command=self._simple_colors).grid(row=0, column=2, sticky="ew", padx=4)
-        ttk.Button(btns, text="👍  Keep   Enter", style="BigAccent.TButton", command=self._simple_keep).grid(row=0, column=3, sticky="ew", padx=(4, 0))
+        self.s_col_btn = ttk.Button(btns, text="", style="Big.TButton", command=self._simple_colors)
+        self.s_col_btn.grid(row=0, column=2, sticky="ew", padx=4)
+        self.s_keep_btn = ttk.Button(btns, text="", style="BigAccent.TButton", command=self._simple_keep)
+        self.s_keep_btn.grid(row=0, column=3, sticky="ew", padx=(4, 0))
+        self._s_small = None
+
+        def words(e):           # a narrow window: the words without the keys and pictures, so none is cut off
+            if (e.width < 680) != self._s_small:
+                self._s_small = e.width < 680
+                self._s_btn_words()
+        btns.bind("<Configure>", words, add="+")
+        self._s_btn_words()
 
         lg = self.s_logo_row = ttk.Frame(mid)     # only for logos: work on with the one on screen
         lg.grid(row=7, column=0, sticky="ew", pady=(6, 0))
@@ -275,8 +309,9 @@ class SimpleMode:
         self.s_rate_lbl.pack(side="left", padx=10)
         self._simple_rate_count()
 
-        tr = ttk.Frame(mid)
+        tr = ttk.Frame(mid, height=2 * tkfont.Font(family="Segoe UI Semibold", size=10).metrics("linespace") + tkfont.Font(family="Segoe UI", size=9).metrics("linespace") + 8)
         tr.grid(row=5, column=0, sticky="ew", pady=(8, 0))
+        tr.grid_propagate(False)                  # room for two lines of title and one of keywords, always
         tr.columnconfigure(0, weight=1)
         self.s_info = ttk.Label(tr, text="", font=("Segoe UI Semibold", 10))
         self.s_info.grid(row=0, column=0, sticky="ew")
@@ -307,8 +342,8 @@ class SimpleMode:
         chg = ttk.Label(sh_, text="Change…", style="Link.TLabel", cursor="hand2")
         chg.pack(side="right")
         chg.bind("<Button-1>", lambda e: self._go("Sites & output"))
-        self.s_sites_lbl = ttk.Label(low, text="", wraplength=290, justify="left")
-        self.s_sites_lbl.pack(anchor="w", pady=(4, 0))
+        self.s_sites_lbl = ttk.Label(self._s_fixed(low, 2, fill="x", pady=(4, 0)), text="", wraplength=290, justify="left")
+        self.s_sites_lbl.pack(anchor="nw")
         for v_ in list(self.site_vars.values()) + [self.f_png[2000], self.f_svg, self.f_pdf]:
             v_.trace_add("write", lambda *a: self._simple_sites_summary())
         for v_ in self.site_vars.values():
@@ -320,10 +355,10 @@ class SimpleMode:
         self.s_output = tk.StringVar(value=self.ui.get("output", "vector"))
         for val, lab in (("vector", "Vectors"), ("video", "Videos"), ("both", "Both")):
             ttk.Radiobutton(mk, text=lab, value=val, variable=self.s_output, command=self._simple_output_changed).pack(side="left", padx=(8, 0))
-        ttk.Button(mk, text="⚙", width=3, command=self._simple_videos).pack(side="right")      # video settings
         self.s_motion_var = tk.BooleanVar(value=self.ui.get("motion_preview", True))
         vp = ttk.Frame(low)
         vp.pack(fill="x", pady=(4, 0))
+        ttk.Button(vp, text="⚙", width=2, command=self._simple_videos).pack(side="right")      # video settings
         ttk.Checkbutton(vp, text="Video preview on the card (V)", variable=self.s_motion_var,
                         command=lambda: self._simple_motion_toggle(self.s_motion_var.get())).pack(side="left")
         self.s_save_btn = ttk.Button(low, text="💾  Save kept designs", style="BigAccent.TButton", command=self._simple_save)
@@ -354,8 +389,8 @@ class SimpleMode:
         ttk.Button(lr, text="🎞  Videos…", command=self._simple_videos).grid(row=1, column=1, sticky="ew", padx=(3, 0), pady=(6, 0))
         self.s_pb = ttk.Progressbar(low, mode="determinate")
         self.s_pb.pack(fill="x", pady=(10, 2))
-        self.s_status = ttk.Label(low, text="", style="Hint.TLabel", wraplength=320)
-        self.s_status.pack(anchor="w")
+        self.s_status = ttk.Label(self._s_fixed(low, 2, fill="x"), text="", style="Hint.TLabel", wraplength=294)
+        self.s_status.pack(anchor="nw")
         kc = ttk.Frame(side, style="Card.TFrame", padding=1)
         kc.pack(fill="both", expand=True, pady=(6, 10))
         self.s_kept_cv = tk.Canvas(kc, highlightthickness=0, bg=self.canvas_bg, width=294)
@@ -380,37 +415,45 @@ class SimpleMode:
         self._b_show()
 
     @staticmethod
-    def _s_flow(frame):
-        """Lay a row of options out so that it wraps onto another line when the window is narrow."""
-        boxes = frame.winfo_children()
-        for b in boxes:
-            b.grid_forget()
+    def _s_columns(frame):
+        """Lay the options of a row out in columns of the same width: five beside each other, three when the window is narrow."""
+        boxes, was = frame.winfo_children(), [0]
 
-        def lay(_e=None):
-            w = frame.winfo_width()
-            if w < 50:
-                w = 10 ** 6
-            x = y = high = 0
-            for b in boxes:
-                bw, bh = b.winfo_reqwidth(), b.winfo_reqheight()
-                if x and x + bw > w:
-                    x, y, high = 0, y + high + 6, 0
-                b.place(x=x, y=y)
-                x, high = x + bw + 8, max(high, bh)
-            if frame.winfo_reqheight() != y + high:
-                frame.configure(height=max(1, y + high))
-        for b in boxes:
-            b.bind("<Configure>", lay, add="+")
+        def lay(e):
+            n = 5 if e.width >= 680 else 3
+            if n == was[0]:
+                return
+            was[0] = n
+            for c in range(5):
+                frame.columnconfigure(c, weight=1 if c < n else 0, uniform="o" if c < n else "")
+            for i, b in enumerate(boxes):
+                b.grid(row=i // n, column=i % n, sticky="ew", padx=(0 if i % n == 0 else 4, 0 if i % n == n - 1 else 4), pady=(0 if i < n else 6, 0))
         frame.bind("<Configure>", lay, add="+")
-        frame.after_idle(lay)
 
-    def _s_opt(self, parent, col, label, var, width, values=None):
+        class First:
+            width = 900
+        lay(First)
+
+    def _s_btn_words(self):
+        """The words on the three big buttons under a design."""
+        near = getattr(self, "b_focus", None)
+        for b, long, short in ((self.s_next_btn, "🔄  Another like it   Space" if near else "⏭  Another   Space", "Another"),
+                               (self.s_col_btn, "🎨  New colors   C", "Colors"), (self.s_keep_btn, "👍  Keep   Enter", "👍 Keep")):
+            b.configure(text=short if self._s_small else long)
+
+    def _s_opt(self, parent, label, var, values=None):
         box = ttk.Frame(parent)
-        box.grid(row=0, column=col, sticky="w", padx=(0, 8))
         ttk.Label(box, text=label, style="Hint.TLabel").pack(anchor="w")
-        cb = ttk.Combobox(box, textvariable=var, state="readonly", width=width, values=values or [])
-        cb.pack(anchor="w")
+        cb = ttk.Combobox(box, textvariable=var, state="readonly", width=8, values=values or [])
+        cb.pack(fill="x")
         return cb
+
+    def _s_fixed(self, parent, lines, **pack):
+        """A place of a fixed height for text that changes, so that what is around it stays where it is."""
+        f = ttk.Frame(parent, height=tkfont.Font(family="Segoe UI", size=9).metrics("linespace") * lines + 4)
+        f.pack_propagate(False)
+        f.pack(**pack)
+        return f
 
     def _simple_styles(self, st):
         bg = "#1f1f1f" if self.dark else "#f3f3f3"
@@ -510,6 +553,7 @@ class SimpleMode:
         cat = self.s_cat.get()
         emo, name = next(((e, n) for e, n, c in PICKS if c == cat), ("", cat))
         self.s_head.configure(text=f"{emo}  {cat}")
+        self._blend_text()
         if hasattr(self, "s_auto_btn"):
             self.s_auto_btn.configure(text="🎞 Make videos" if cat == VIDEO else "⚡ Straight to files")
         if cat in (ANYTHING, VIDEO):   # a random category for every design: only the shared options apply
@@ -523,22 +567,20 @@ class SimpleMode:
             self.s_style_cb.configure(values=[ANY_STYLE])
             self._s_busy_opts = True
             self.s_style.set(ANY_STYLE)
-            self._s_sizes = {"Auto (each category's own)": None}
-            self.s_size_cb.configure(values=list(self._s_sizes))
-            self.s_size.set(next(iter(self._s_sizes)))
+            self.s_size_cb.configure(state="disabled" if cat == VIDEO else "readonly")
             self._s_busy_opts = False
-            for w in self.s_extra.winfo_children():
+            for w in self.s_extra.winfo_children() + self.s_line.winfo_children():
                 w.destroy()
             self.s_extra.configure(height=1)          # an emptied frame keeps its old height otherwise
             if cat == ANYTHING:
                 from vsg import mixes
                 qv = tk.StringVar(value=self.ui.get("mix_preset") if self.ui.get("mix_preset") in mixes.PRESETS else "Custom mix")
-                qcb = ttk.Combobox(self.s_extra, textvariable=qv, values=list(mixes.PRESETS), state="readonly", width=22)
-                qcb.pack(side="left", pady=2)
+                qcb = ttk.Combobox(self.s_line, textvariable=qv, values=list(mixes.PRESETS), state="readonly", width=20)
+                qcb.pack(side="left")
                 qcb.bind("<<ComboboxSelected>>", lambda e: (self._use_mix_preset(qv.get()), self._simple_next()))
-                ttk.Button(self.s_extra, text="⚖ Choose categories…", command=lambda: self._edit_cat_mix(after=self._simple_next)).pack(side="left", padx=(6, 0), pady=2)
+                ttk.Button(self.s_line, text="⚖ Choose…", command=lambda: self._edit_cat_mix(after=self._simple_next)).pack(side="left", padx=(6, 0))
             return
-        kind, mod = self._simple_mod()
+        _kind, mod = self._simple_mod()
         n = len([k for k in mod.STYLES if k != "festive"])
         self.s_head_hint.configure(text=f"{n} styles")
         self._s_style_keys = {ANY_STYLE: None}
@@ -548,26 +590,21 @@ class SimpleMode:
         self.s_style_cb.configure(values=list(self._s_style_keys))
         self._s_busy_opts = True
         self.s_style.set(ANY_STYLE)
-        sizes = batch.SIZES[kind]
-        self._s_sizes = {self._size_label(nm): (W, H) for nm, W, H in sizes}
-        self.s_size_cb.configure(values=list(self._s_sizes))
-        self.s_size.set(next(iter(self._s_sizes)))
+        self.s_size_cb.configure(state="readonly")
         self._s_busy_opts = False
-        for w in self.s_extra.winfo_children():
+        for w in self.s_extra.winfo_children() + self.s_line.winfo_children():
             w.destroy()
         self.s_extra.configure(height=1)
         row = ttk.Frame(self.s_extra)
         row.pack(fill="x", pady=(8, 0))
 
         def opt(label, var, values, width=14):
-            box = ttk.Frame(row)
-            box.pack(side="left", padx=(0, 12))
-            ttk.Label(box, text=label, style="Hint.TLabel").pack(anchor="w")
-            cb = ttk.Combobox(box, textvariable=var, state="readonly", width=width, values=values)
-            cb.pack(anchor="w")
+            ttk.Label(self.s_line, text=label, style="Hint.TLabel").pack(side="left", padx=(0, 6))
+            cb = ttk.Combobox(self.s_line, textvariable=var, state="readonly", width=width, values=values)
+            cb.pack(side="left", padx=(0, 14))
             cb.bind("<<ComboboxSelected>>", lambda e: self._simple_next())
         if cat == "Flags of the world":
-            ttk.Button(row, text="🏳 Every flag in one style…", command=self._every_flag).pack(side="left")
+            ttk.Button(self.s_line, text="🏳 Every flag in one style…", command=self._every_flag).pack(side="left")
         elif cat == "World maps":
             box = ttk.Frame(row)
             box.pack(side="left")
@@ -605,6 +642,8 @@ class SimpleMode:
             opt("Icon theme", self.s_theme, ["(any)"] + sorted(icons.THEMES), 16)
         if not row.winfo_children():
             row.destroy()
+        if not self.s_line.winfo_children():
+            ttk.Label(self.s_line, text="Click a design to look at it closer.", style="Hint.TLabel").pack(side="left")
 
     # ---- the sliders of the lettering categories: they redraw the designs on screen, not new ones
     def _simple_dial(self, row, col, key, label):
@@ -694,6 +733,75 @@ class SimpleMode:
             cs = random.randrange(1, 10 ** 7)
         self._simple_render(s, c["style"], c["seed"], cs)
 
+    # ---- two genres in one picture
+    def _blend_text(self):
+        """What the line under the options says about combining."""
+        from vsg import fusion
+        cat = self.s_cat.get()
+        can = cat == ANYTHING or fusion.eligible(cat)
+        n = [c for c in self.s_blend if c != cat] or self.s_blend
+        text = "Nothing" if not n or not can else fusion.SHORT.get(n[0], n[0]) + (f" +{len(n) - 1}" if len(n) > 1 else "")
+        self.s_blend_btn.configure(state="normal" if can else "disabled", text=text if n and can else "➕ Add…" if can else "—")
+        self.s_blend_x.configure(state="normal" if n and can else "disabled")
+
+    def _blend_set(self, names, way):
+        if list(names) == self.s_blend and (way == self.s_blend_way or not names):
+            return
+        self.s_blend, self.s_blend_way = list(names), way
+        self._blend_text()
+        if self._b_many():
+            self._b_later("_b_restart", 60)
+        else:
+            self._simple_next()
+
+    def _blend_dialog(self):
+        """Tick the genres that may join the chosen one, and how they meet."""
+        from vsg import fusion
+        cat = self.s_cat.get()
+        win = tk.Toplevel(self)
+        win.title("Combine genres")
+        win.transient(self)
+        win.resizable(False, False)
+        f = ttk.Frame(win, padding=16)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text=f"➕ Combine {'your designs' if cat == ANYTHING else cat} with…", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(f, text="Each design picks one of the genres you tick. Tick one for a clear theme, or several for more surprises.",
+                  style="Hint.TLabel").pack(anchor="w", pady=(2, 8))
+        ticks = {}
+        for head, group in (("Good backgrounds", fusion.BACK), ("Pictures and figures", fusion.SCENE)):
+            ttk.Label(f, text=head.upper(), style="Caps.TLabel").pack(anchor="w", pady=(8, 2))
+            g = ttk.Frame(f)
+            g.pack(fill="x")
+            for i, c in enumerate(x for x in group if x != cat):
+                ticks[c] = tk.BooleanVar(value=c in self.s_blend)
+                ttk.Checkbutton(g, text=c, variable=ticks[c]).grid(row=i // 4, column=i % 4, sticky="w", padx=(0, 14), pady=1)
+        ttk.Label(f, text="HOW THEY MEET", style="Caps.TLabel").pack(anchor="w", pady=(12, 2))
+        way = tk.StringVar(value=self.s_blend_way)
+        g = ttk.Frame(f)
+        g.pack(fill="x")
+        for i, (k, label) in enumerate(fusion.WAYS.items()):
+            ttk.Radiobutton(g, text=label, value=k, variable=way).grid(row=i // 4, column=i % 4, sticky="w", padx=(0, 14), pady=1)
+        br = ttk.Frame(f)
+        br.pack(fill="x", pady=(16, 0))
+
+        def use():
+            names = [c for c, v in ticks.items() if v.get()]
+            win.destroy()
+            self._blend_set(names, way.get())
+
+        def lucky():
+            for v in ticks.values():
+                v.set(False)
+            for c in random.sample(list(ticks), min(3, len(ticks))):
+                ticks[c].set(True)
+        ttk.Button(br, text="Combine", style="Accent.TButton", command=use).pack(side="right")
+        ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right", padx=8)
+        ttk.Button(br, text="🎲 Pick three for me", command=lucky).pack(side="left")
+        ttk.Button(br, text="Untick all", command=lambda: [v.set(False) for v in ticks.values()]).pack(side="left", padx=8)
+        win.bind("<Escape>", lambda e: win.destroy())
+        win.bind("<Return>", lambda e: use())
+        self._blend_win = win
+
     def _simple_mix(self):
         """Random knobs for 'Mix it up' so new designs differ more than the seed alone makes them."""
         full = batch.mix_params(random.Random(), params.RenderParams())
@@ -740,14 +848,15 @@ class SimpleMode:
         if cat == ANYTHING:              # genres evenly mixed and spaced out, styles not shown lately first
             found = getattr(self, "s_found", None)
             cat, any_style = self._shuffle_pick(None, found=found) if found else self._shuffle_pick(list(batch.CATEGORIES), season, self._cat_mix() if hasattr(self, "_cat_mix") else None)
-        kind, mod = batch.CATEGORIES[cat]
+        mod = batch.CATEGORIES[cat][1]
         styles = [any_style] if any_style else [k for k in mod.STYLES if k != "festive" or season]
         pick = getattr(self, "_s_style_keys", {}).get(self.s_style.get())
         if video_style:
             styles = [video_style]
         elif pick:
             styles = [pick]
-        W, H = (getattr(self, "_s_sizes", {}).get(self.s_size.get()) if self.s_cat.get() not in (ANYTHING, VIDEO) and not video_style else None) or batch.SIZES[kind][0][1:]
+        ratio = None if video_style else batch.RATIOS.get(self.s_size.get())
+        W, H = batch.size_for(cat, ratio, random.random())
         base = self.settings()
         rp = self._b_base_params()
         plain = params.RenderParams()
@@ -773,6 +882,10 @@ class SimpleMode:
                     continue
                 if getattr(rp, k) == getattr(plain, k):      # not over something set on the Customize page
                     setattr(rp, k, v)
+        if self.s_blend and not video_style:                         # two genres in one picture
+            rp.blend, rp.blend_way = ";".join(self.s_blend), self.s_blend_way
+            from vsg import fusion
+            styles = [k for k in styles if k not in fusion.SKIP] or styles
         if self.s_bg.get() != "Auto":
             rp.background = BG_OPTS[self.s_bg.get()]
         if self.s_detail.get() != "Normal":
@@ -787,7 +900,7 @@ class SimpleMode:
         mood = self.s_mood.get()
         mood = "random" if mood == ANY_COLORS else mood
         return dict(base, category=cat, styles=styles, season=season, season_label=hol if season else "", mood=mood,
-                    W=W, H=H, params=rp.to_dict(), seed=None, mix=mix, must=tuple(found["words"]) if found and any_style and not found.get("countries") else ())
+                    W=W, H=H, rand_size=ratio or False, params=rp.to_dict(), seed=None, mix=mix, must=tuple(found["words"]) if found and any_style and not found.get("countries") else ())
 
     def _simple_place_picked(self):
         """A place was chosen: switch to maps and show it."""
@@ -833,15 +946,17 @@ class SimpleMode:
 
     def _find_build(self, top):
         self.s_found, self.s_find = None, tk.StringVar(value="")
-        fb = ttk.Frame(top)
+        fb = self.s_find_bar = ttk.Frame(top)
         fb.pack(fill="x", pady=(0, 8))
         ttk.Label(fb, text="🔍").pack(side="left", padx=(2, 6))
         e = self.s_find_e = ttk.Entry(fb, textvariable=self.s_find, width=34)
         e.pack(side="left", fill="x", expand=True)
         ttk.Button(fb, text="Search", command=self._find_go).pack(side="left", padx=(6, 0))
         self.s_find_x = ttk.Button(fb, text="✕ Clear", command=self._find_clear)
-        self.s_find_msg = ttk.Label(fb, text=self.FIND_HINT, style="Hint.TLabel", cursor="arrow")
-        self.s_find_msg.pack(side="left", padx=10)
+        self.s_find_x.pack(side="left", padx=(6, 0))
+        self.s_find_x.state(["disabled"])
+        self.s_find_msg = ttk.Label(fb, text=self.FIND_HINT, style="Hint.TLabel", cursor="arrow", width=38)
+        self.s_find_msg.pack(side="left", padx=(10, 0))
         self.s_find_msg.bind("<Button-1>", lambda ev: self._find_close and (self.s_find.set(self._find_close), self._find_go()))
         self._find_close = ""
         e.bind("<Return>", lambda ev: (self._find_go(), "break")[1])
@@ -872,7 +987,7 @@ class SimpleMode:
         self.focus_set()
         self._simple_mark()
         self._simple_cat_options()
-        self.s_find_x.pack(side="left", padx=(6, 0), before=self.s_find_msg)
+        self.s_find_x.state(["!disabled"])
         self._find_say(f"Only the flag{'s' if ',' in got['countries'] else ''} of {', '.join(got['words'])}, in {got['n']} style{'s' if got['n'] > 1 else ''}" if got.get("countries")
                        else f"{got['n']} style{'s fit' if got['n'] > 1 else ' fits'} “{' '.join(got['words'])}”")
         self.s_head.configure(text=f"🔍  {q[:28]}")
@@ -884,7 +999,7 @@ class SimpleMode:
         if getattr(self, "s_found", None) or self.s_find.get():
             self.s_found = None
             self.s_find.set("")
-        self.s_find_x.pack_forget()
+        self.s_find_x.state(["disabled"])
         self._find_say(self.FIND_HINT)
 
     def _find_clear(self):
@@ -898,6 +1013,7 @@ class SimpleMode:
         vals = [v.get() for v in (self.s_cat, self.s_style, self.s_mood, self.s_size, self.s_holiday, self.s_bg, self.s_detail,
                                   self.s_scale, self.s_font, self.s_mixit, self.s_custom, self.s_place, self.s_word, self.s_year, self.s_week, self.s_layout, self.s_theme)]
         vals.append(repr([round(v.get(), 2) for v in self.s_dials.values()]))
+        vals.append((tuple(self.s_blend), self.s_blend_way))
         try:
             vals.append(repr(self.settings()))
         except Exception:
@@ -1067,7 +1183,7 @@ class SimpleMode:
         fr = ttk.Frame(win, padding=16)
         fr.pack(fill="both", expand=True)
         top = ttk.Frame(fr)
-        top.grid(row=0, column=0, columnspan=2, rowspan=2, sticky="ew", pady=(0, 10))
+        top.grid(row=0, column=0, columnspan=4, rowspan=2, sticky="ew", pady=(0, 10))
         ttk.Label(top, text="Make videos of", style="Caps.TLabel").pack(anchor="w")
         n_kept = len(self.s_kept)
         n_live = sum(1 for c in self.s_kept if anim.is_live(c["style"], c["s"]["category"]) or batch.CATEGORIES[c["s"]["category"]][0] == "pattern")
@@ -1102,17 +1218,17 @@ class SimpleMode:
         ov_size.pack(side="left", padx=(4, 0))
         ttk.Label(top, text="Overlay clips are the extras on their own (confetti, snow, sparkles...) for editors to lay over "
                   "their footage: transparent ProRes 4444, on black or on green screen. They sell as their own stock clips.",
-                  wraplength=470, style="Hint.TLabel").pack(anchor="w", pady=(2, 0))
+                  wraplength=860, style="Hint.TLabel").pack(anchor="w", pady=(2, 0))
         ttk.Label(top, text="Styles that move on their own (lights, code, neon, data pulses) loop seamlessly, and so do seamless "
                   "patterns (they slide across one tile). With Auto, kept designs that don't move are skipped; pick a camera move "
                   "to give them a slow one-way pan or push (those clips don't loop).",
-                  wraplength=470, style="Hint.TLabel").pack(anchor="w", pady=(6, 0))
+                  wraplength=860, style="Hint.TLabel").pack(anchor="w", pady=(6, 0))
         ui = self.ui
         from vsg import overlays
         from vsg import vidfx
-        rows = [("Picture effect:", "vid_effect", list(vidfx.EFFECTS.values()), vidfx.EFFECTS.get(ui.get("vid_effect", "none"), vidfx.EFFECTS["none"]), 58),
+        rows = [("Picture effect:", "vid_effect", list(vidfx.EFFECTS.values()), vidfx.EFFECTS.get(ui.get("vid_effect", "none"), vidfx.EFFECTS["none"]), 40),
                 ("Extras:", "vid_extra", list(overlays.EXTRAS.values()), overlays.EXTRAS.get(ui.get("vid_extra", "auto"), overlays.EXTRAS["auto"]), 34),
-                ("Movement:", "vid_action", list(anim.ACTIONS.values()), anim.ACTIONS.get(ui.get("vid_action", "auto"), anim.ACTIONS["auto"]), 46),
+                ("Movement:", "vid_action", list(anim.ACTIONS.values()), anim.ACTIONS.get(ui.get("vid_action", "auto"), anim.ACTIONS["auto"]), 40),
                 ("Camera:", "vid_motion", list(anim.MOTIONS.values()), anim.MOTIONS.get(ui.get("vid_motion", "auto"), anim.MOTIONS["auto"]), 34),
                 ("Size:", "vid_size", [v[0] for v in anim.SIZES.values()], anim.SIZES.get(ui.get("vid_size", "4k"), anim.SIZES["4k"])[0], 20),
                 ("Frames per second:", "vid_fps", [str(f) for f in anim.FPS], str(ui.get("vid_fps", 60)), 6),
@@ -1122,14 +1238,15 @@ class SimpleMode:
                 ("Encode with:", "vid_encoder", list(anim.ENCODERS.values()), anim.ENCODERS.get(ui.get("vid_encoder", "auto"), anim.ENCODERS["auto"]), 34)]
         boxes = {}
         for i, (lab, key, vals, cur, w) in enumerate(rows):
-            ttk.Label(fr, text=lab).grid(row=2 + i, column=0, sticky="w", pady=3)
+            at, side = 2 + i % 5, i // 5 * 2                        # two columns: the window fits a small screen too
+            ttk.Label(fr, text=lab).grid(row=at, column=side, sticky="w", pady=3, padx=(24 if side else 0, 8))
             cb = ttk.Combobox(fr, state="readonly" if key not in ("vid_seconds",) else "normal", values=vals, width=w)
             cb.set(cur)
-            cb.grid(row=2 + i, column=1, sticky="w")
+            cb.grid(row=at, column=side + 1, sticky="w")
             boxes[key] = cb
         ttk.Label(fr, text="Shapes:").grid(row=12, column=0, sticky="w", pady=3)
         shp = ttk.Frame(fr)
-        shp.grid(row=12, column=1, sticky="w")
+        shp.grid(row=12, column=1, columnspan=3, sticky="w")
         shape_vs = {}
         for k, lab in anim.SHAPES.items():
             v = tk.BooleanVar(value=k in ui.get("vid_shapes", ["wide"]))
@@ -1137,12 +1254,12 @@ class SimpleMode:
             shape_vs[k] = v
         glow_v = tk.BooleanVar(value=ui.get("vid_glow", True))
         dith_v = tk.BooleanVar(value=ui.get("vid_dither", True))
-        ttk.Checkbutton(fr, text="Real glow on dark designs (bloom)", variable=glow_v).grid(row=13, column=0, columnspan=2, sticky="w", pady=(8, 0))
-        ttk.Checkbutton(fr, text="Fine grain against banding in dark gradients", variable=dith_v).grid(row=14, column=0, columnspan=2, sticky="w")
-        ttk.Label(fr, text="4K at 60 fps looks best but takes the longest: about 8 times longer than HD at 30 fps. Videos go into a\n"
-                  "\"videos\" folder with an Adobe Stock CSV and a title/keywords text file for each one. Each shape you tick is its own\n"
-                  "file: vertical and square lay the same scene out again for that shape.", style="Hint.TLabel").grid(
-            row=15, column=0, columnspan=2, sticky="w", pady=(10, 10))
+        ttk.Checkbutton(fr, text="Real glow on dark designs (bloom)", variable=glow_v).grid(row=13, column=0, columnspan=4, sticky="w", pady=(8, 0))
+        ttk.Checkbutton(fr, text="Fine grain against banding in dark gradients", variable=dith_v).grid(row=14, column=0, columnspan=4, sticky="w")
+        ttk.Label(fr, text="4K at 60 fps looks best but takes the longest: about 8 times longer than HD at 30 fps. Videos go into a "
+                  "\"videos\" folder with an Adobe Stock CSV and a title/keywords text file for each one. Each shape you tick is its own "
+                  "file: vertical and square lay the same scene out again for that shape.", wraplength=860, style="Hint.TLabel").grid(
+            row=15, column=0, columnspan=4, sticky="w", pady=(10, 10))
 
         def pick(d, label, idx=None):
             for k, v in d.items():
@@ -1209,13 +1326,13 @@ class SimpleMode:
             self._simple_videos_run(dict(motion=motion, seconds=secs, size=size, fps=fps, fmt=fmt, quality=quality, encoder=encoder,
                                          glow=glow_v.get(), dither=dith_v.get(), action=action, extra=extra, effect=self.ui["vid_effect"], shapes=shapes), items)
         br = ttk.Frame(fr)
-        br.grid(row=16, column=0, columnspan=2, sticky="e")
+        br.grid(row=16, column=0, columnspan=4, sticky="e")
         ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right")
         ttk.Button(br, text="🎞  Make videos", style="Accent.TButton", command=go).pack(side="right", padx=(0, 8))
         ttk.Button(br, text="Remake drafts…", command=lambda: go(True)).pack(side="left")
         ttk.Label(fr, text="Tip: make a batch in HD at 30 fps (quick), delete the clips you don't like, then Remake drafts… "
                   "rebuilds the rest exactly the same (same movement, camera, extra, colours) at the size above.",
-                  wraplength=560, style="Hint.TLabel").grid(row=17, column=0, columnspan=2, sticky="w", pady=(8, 0))
+                  wraplength=860, style="Hint.TLabel").grid(row=17, column=0, columnspan=4, sticky="w", pady=(8, 0))
 
     def _simple_output_changed(self):
         """MAKE: Vectors / Videos / Both. Saves the choice and relabels the buttons to say what they'll make."""
@@ -1742,7 +1859,12 @@ class SimpleMode:
         m = self._simple_meta(c)
         kept = any(self._same(k, c) for k in self.s_kept)
         style_lab = batch.CATEGORIES[c["s"]["category"]][1].STYLES.get(c["style"], c["style"])
-        self.s_info.configure(text=("✔ Kept · " if kept else "") + m["title"])
+        text = ("✔ Kept · " if kept else "") + m["title"]
+        self.s_info.configure(text=text)
+        two = 2 * tkfont.Font(font=self.s_info.cget("font")).metrics("linespace") + 4
+        while self.s_info.winfo_reqheight() > two and " " in text:      # two lines at most; the whole title is in Edit
+            text = text.rstrip("… ").rsplit(" ", 1)[0] + " …"
+            self.s_info.configure(text=text)
         self.s_kw.configure(text=f"{style_lab}  ·  {len(m.get('keywords', []))} keywords: " + ", ".join(m.get("keywords", [])[:10]) + " …"
                             + ("   ✎ edited" if c.get("meta_override") else ""))
 
@@ -2204,10 +2326,10 @@ class SimpleMode:
         if self.s_cat.get() == ANYTHING:
             rp.place = ""
             job = lambda: batch.plan_mixed(n, s["mood"], s["season"], None, s["dedupe"], s["out"], self._progress, self.stop_flag.is_set,
-                                           rp=rp, mix=mix, cats=self._auto_mix(), rand_size=True)
+                                           rp=rp, mix=mix, cats=self._auto_mix(), rand_size=s["rand_size"])
         else:
             job = lambda: batch.plan(s["category"], s["styles"], n, s["W"], s["H"], s["mood"], s["season"], None, True, s["dedupe"],
-                                     s["out"], self._progress, self.stop_flag.is_set, rp=rp, mix=mix)
+                                     s["out"], self._progress, self.stop_flag.is_set, rp=rp, mix=mix, rand_size=s["rand_size"])
         self._run_bg(job, "Making candidates...")
 
     def _simple_auto_mixed(self):
@@ -2232,7 +2354,7 @@ class SimpleMode:
         if self._run_bg(lambda: self._then_videos(batch.run_mixed(n, s["mood"], s["fmt"], s["out"], True, None, self._progress,
                                                                   self.stop_flag.is_set, s["dedupe"], s["season"], s["sites"], rp,
                                                                   s["split_icons"], False, s["formats"], mix,
-                                                                  cats=cm, rand_size=True), out, vopt, s["out"]),
+                                                                  cats=cm, rand_size=s["rand_size"]), out, vopt, s["out"]),
                         "Making designs…"):
             what = f"for “{self.s_found['query']}”" if self.s_found else "from random categories"
             self.s_status.configure(text=f"Making {n} designs {what}… you can keep browsing meanwhile.")

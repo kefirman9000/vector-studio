@@ -143,7 +143,7 @@ class ScrollFrame(ttk.Frame):
         # the mouse wheel is handled once for the whole window (install_wheel), wherever the pointer is inside
 
 
-from fastui import fit_scroll, install_wheel  # noqa: E402
+from fastui import fit_scroll, install_wheel, steady_windows  # noqa: E402
 
 
 class Slider(ttk.Frame):
@@ -299,6 +299,7 @@ class App(BrowseMode, SimpleMode, tk.Tk):
             lagwatch.start(self)                    # notes what the window was busy with whenever it freezes
         except Exception:
             pass
+        steady_windows(self)
         install_wheel(self)                         # one mouse-wheel handler: scrolls whatever is under the pointer
         self.after(1000, self._poll_pairing)
 
@@ -547,10 +548,10 @@ class App(BrowseMode, SimpleMode, tk.Tk):
         sb.pack(side="bottom", fill="x")
         self.pb = ttk.Progressbar(sb, mode="determinate", length=240)   # shown only while something runs
         self.status = ttk.Label(sb, text="Ready", style="Hint.TLabel")
-        self.status.pack(side="left", padx=8)
         ttk.Button(sb, text="📂 Output folder", command=self._open_folder).pack(side="right", padx=2)
-        self.log_btn = ttk.Button(sb, text="Show log", command=self._toggle_log)
+        self.log_btn = ttk.Button(sb, text="Show log", width=9, command=self._toggle_log)
         self.log_btn.pack(side="right", padx=2)
+        self.status.pack(side="left", padx=8, fill="x", expand=True)      # after the buttons: a long message is cut off, they stay
         self.stop_btn = ttk.Button(sb, text="■ Stop", command=self._stop, state="disabled")   # shown only while working
         self.log_frame = ttk.Frame(self, padding=(14, 0, 14, 0))
         self.log = tk.Text(self.log_frame, height=8, wrap="none", font=("Consolas", 9), relief="flat")
@@ -634,6 +635,10 @@ class App(BrowseMode, SimpleMode, tk.Tk):
                                     style="Nav.Toolbutton", command=lambda p=page: self.pages.select(p))
                 b.pack(fill="x", pady=1)
                 self.nav_btns[str(page)] = b
+        import tkinter.font as tkfont                                         # as wide as the longest name in bold: it never changes
+        bold = tkfont.Font(family="Segoe UI Semibold", size=10)
+        self.nav.configure(width=max([max(b.winfo_reqwidth(), bold.measure(b.cget("text")) + 34) for b in self.nav_btns.values()]) + 14)
+        self.nav.pack_propagate(False)
         self._page_shown(self.pages.current)
 
     def _page_shown(self, page):
@@ -730,8 +735,8 @@ class App(BrowseMode, SimpleMode, tk.Tk):
         box = ttk.Frame(f, padding=(10, 8), relief="solid", borderwidth=1)
         box.pack(fill="x")
         ttk.Label(box, text="WHAT WILL HAPPEN", style="Caps.TLabel").pack(anchor="w")
-        self.sum_lbl = ttk.Label(box, text="", wraplength=380, justify="left")
-        self.sum_lbl.pack(anchor="w", pady=(2, 0))
+        self.sum_lbl = ttk.Label(self._s_fixed(box, 4, fill="x", pady=(2, 0)), text="", wraplength=380, justify="left")      # its text grows and shrinks, its place doesn't
+        self.sum_lbl.pack(anchor="nw")
 
         # 1 what
         self._section(f, "①  What to make")

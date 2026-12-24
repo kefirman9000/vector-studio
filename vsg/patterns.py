@@ -276,10 +276,20 @@ def _info(style, subject, motifs, tags, colors, bg, reps, layout=None):
     return info
 
 
+def fit_reps(W, H, reps, forced=False):
+    """How often a tile repeats across the short side, so that the long side also holds a whole number of tiles."""
+    r = max(W, H) / min(W, H)
+    ok = [n for n in range(1, 9) if abs(n * r - round(n * r)) < 0.012]
+    if forced or not ok or reps in ok:
+        return reps
+    return min(ok, key=lambda n: (abs(n - reps), n))
+
+
 def _setup(rng, W, H):
     reps = rng.choice([2, 3, 3, 4])
     if get().repeats:
         reps = max(1, min(8, int(get().repeats)))
+    reps = fit_reps(W, H, reps, bool(get().repeats))
     T = min(W, H) / reps
     # round up, so a page that isn't a whole number of tiles tall (a phone wallpaper) is covered to its edge
     return T, max(1, math.ceil(W / T - 0.02)), max(1, math.ceil(H / T - 0.02)), reps
@@ -459,14 +469,13 @@ def wave_lines(rng, W, H, pal):
     for j in range(nrows):
         y0 = j * gap + gap / 2
         pts = []
-        steps = nper * 8
-        for k in range(steps + 1):
-            x = T * k / steps
+        steps = nper * 8 * rx
+        for k in range(-3, steps + 4):                    # one line across the whole page and a little past it: no joins anywhere
+            x = T * rx * k / steps
             pts.append((x, y0 + amp * math.sin(math.tau * nper * x / T)))
         tile.append(Shape(smooth_open(pts), stroke=cols[j % 2], width=lw, cap="butt"))
     doc = Doc(W, H, pal.bg)
-    # lines end exactly at the tile edge, so repeat without wrap copies
-    _repeat(doc, "Waves", tile, T, rx, ry)
+    _repeat(doc, "Waves", tile, T, 1, ry)
     return doc, _info("waves", "Wavy Lines", ["wavy lines", "waves", "stripes", "curves", "ripples"],
                       ["minimal", "sea", "water", "linear"], cols, pal.bg, reps)
 

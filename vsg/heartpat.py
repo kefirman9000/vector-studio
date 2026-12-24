@@ -13,7 +13,7 @@ LOOKS = [("#FFF1F3", ["#FF5D8F", "#C9184A", "#FFB3C6"]), ("#FFFFFF", ["#E53935",
 
 
 def heart_patterns(rng, W, H, pal):
-    from .patterns import _setup, _place, _repeat, _info
+    from .patterns import _setup, _place, _repeat, _info, fit_reps
     from .patterns4 import _wrap_groups
     from .core import Doc
     from .params import get as get_params
@@ -24,9 +24,9 @@ def heart_patterns(rng, W, H, pal):
     dens = rng.choice([0.4, 0.55, 0.75, 1.0])                 # big, medium-big, medium, small motifs
 
     if dens <= 0.55 and not get_params().repeats:           # big motifs: bigger tiles too, so the hearts really are big
-        reps = rng.choice([1, 2, 2])
+        reps = fit_reps(W, H, rng.choice([1, 2, 2]))
         T = min(W, H) / reps
-        rx, ry = int(round(W / T)), int(round(H / T))
+        rx, ry = max(1, math.ceil(W / T - 0.02)), max(1, math.ceil(H / T - 0.02))
 
     def N(choices, even=False):
         n = max(2, round(rng.choice(choices) * dens))

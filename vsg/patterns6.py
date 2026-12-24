@@ -20,12 +20,54 @@ from .overprint import SC
 TAGS = ["seamless", "pattern", "wallpaper", "fabric", "textile", "wrapping paper", "retro"]
 
 
+def _thin(path, tol):
+    """The same outline without the points that lie on it anyway (none moves the edge by more than tol)."""
+    import numpy as np
+    out, run = [], []
+
+    def flush():
+        if len(run) < 5:
+            out.extend(run)
+            return
+        P = np.array([c[1:] for c in run])
+        keep = np.zeros(len(P), bool)
+        far = int(np.argmax(((P - P[0]) ** 2).sum(1)))                          # a closed ring: split it at its far end
+        keep[[0, far, -1]] = True
+        todo = [(0, far), (far, len(P) - 1)]
+        while todo:
+            a, b = todo.pop()
+            if b - a < 2:
+                continue
+            A, d = P[a], P[b] - P[a]
+            Q = P[a + 1:b] - A
+            n = math.hypot(*d)
+            D = np.abs(Q[:, 0] * d[1] - Q[:, 1] * d[0]) / n if n > 1e-9 else np.hypot(Q[:, 0], Q[:, 1])
+            k = int(np.argmax(D))
+            if D[k] > tol:
+                k += a + 1
+                keep[k] = True
+                todo += [(a, k), (k, b)]
+        out.extend(c for c, ok in zip(run, keep) if ok)
+    for c in path.cmds:
+        if c[0] == "L" or (c[0] == "M" and not run):
+            run.append(c)
+            continue
+        flush()
+        run = [c] if c[0] == "M" else []
+        if c[0] != "M":
+            out.append(c)
+    flush()
+    path.cmds = out
+
+
 class _Tile:
     """Draws motifs in a square tile (units 0..1) and repeats them over the page, whole across the tile edges."""
 
     def __init__(self, rng, W, H, bg, ink, choices=(1, 2, 2)):
         from .params import get as params
+        from .patterns import fit_reps
         self.reps = max(1, min(8, int(params().repeats))) if params().repeats else rng.choice(choices)
+        self.reps = fit_reps(W, H, self.reps, bool(params().repeats))
         self.T = min(W, H) / self.reps
         self.nx, self.ny = max(1, math.ceil(W / self.T - 0.02)), max(1, math.ceil(H / self.T - 0.02))
         self.doc, self.tmp = Doc(W, H, bg), Doc(self.T, self.T, bg)
@@ -48,6 +90,9 @@ class _Tile:
     def done(self):
         from .patterns import _repeat
         from .patterns4 import _wrap_groups
+        for sh in {id(q): q for g in self.back + self.groups for q in g}.values():
+            if not any(c[0] == "C" for c in sh.path.cmds):
+                _thin(sh.path, min(self.doc.width, self.doc.height) * 3e-5)     # about a seventh of a pixel: many tiles stay a light file
         if self.back:
             _repeat(self.doc, "Background", _wrap_groups(self.back, self.T), self.T, self.nx, self.ny)
         _repeat(self.doc, "Motifs", _wrap_groups(self.groups, self.T), self.T, self.nx, self.ny)
@@ -389,6 +434,8 @@ def seventies_overprint(rng, W, H, pal=None):
     paper, a, b, c, ab, ac, bc, abc = _colors(rng, INKS)
     from .params import get as params
     reps = max(1, min(8, int(params().repeats))) if params().repeats else rng.choice([1, 2, 2])
+    from .patterns import fit_reps
+    reps = fit_reps(W, H, reps, bool(params().repeats))
     T = min(W, H) / reps
     doc = Doc(W, H, paper)
     doc.layer("Print")

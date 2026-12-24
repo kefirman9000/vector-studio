@@ -29,6 +29,7 @@ class NavList(ttk.Frame):
         icon = max([self.f.measure(e) for e, _n, _v in rows] or [0])
         self.pill = cv.create_image(0, 0, anchor="nw", state="hidden")
         self.glow = cv.create_image(0, 0, anchor="nw", state="hidden")
+        cv.configure(width=max(width, 34 + icon + max([self.fb.measure(n) for _e, n, _v in rows] or [0])))
         self.items = []
         for i, (e, n, _v) in enumerate(rows):
             y = i * (self.h + self.gap) + self.h / 2
@@ -205,3 +206,27 @@ def install_wheel(root):
     for cls in ("TCombobox", "TSpinbox"):
         for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             root.unbind_class(cls, ev)
+
+
+def steady_windows(root):
+    """Windows that open on top keep their size when a text in them changes. They only grow, when something needs more room."""
+    def hold(win):
+        try:
+            if not win.winfo_exists():
+                return
+            w, h, rw, rh = win.winfo_width(), win.winfo_height(), win.winfo_reqwidth(), win.winfo_reqheight()
+            if win.winfo_ismapped() and (rw > w or rh > h or not win._held):
+                win._held = True
+                win.geometry(f"{min(max(w, rw), win.winfo_screenwidth() - 20)}x{min(max(h, rh), win.winfo_screenheight() - 80)}")
+            win.after(250, hold, win)
+        except tk.TclError:
+            pass
+
+    def shown(e):
+        win = e.widget
+        if not isinstance(win, tk.Toplevel) or win.overrideredirect() or hasattr(win, "_held"):
+            return
+        win._held = False
+        if abs(win.winfo_width() - win.winfo_reqwidth()) < 3 and abs(win.winfo_height() - win.winfo_reqheight()) < 3:      # not one with a size of its own
+            win.after(60, hold, win)
+    root.bind_class("Toplevel", "<Map>", shown, add="+")

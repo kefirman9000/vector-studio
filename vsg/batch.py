@@ -99,6 +99,30 @@ SIZES = {
                  ("3600 x 4800  (3:4 portrait, 17.3 MP)", 3600, 4800)],
 }
 
+# what the Aspect ratio menu offers, for every category
+RATIOS = {"Auto": None, "16:9 wide": 16 / 9, "3:2 wide": 3 / 2, "4:3 wide": 4 / 3, "1:1 square": 1.0, "4:5 tall": 4 / 5, "3:4 tall": 3 / 4, "2:3 tall": 2 / 3, "9:16 phone": 9 / 16, "2:1 banner": 2.0, "3:1 banner": 3.0, "Random mix": "random"}
+# seamless patterns repeat a whole number of times both ways, so two of the shapes are a hair different
+_TILED = {16 / 9: 7 / 4, 9 / 16: 4 / 7}
+
+
+def size_for(category, ratio=None, seed=None):
+    """(W, H) for a category in an aspect ratio: None = its usual size, "random" = one of its own sizes."""
+    kind = CATEGORIES[category][0]
+    if ratio is None or ratio is False or ratio == "":
+        return SIZES[kind][0][1:]
+    if ratio is True or ratio == "random":                       # (1.0 is the square, not True)
+        return random.Random(seed).choice(SIZES[kind])[1:]
+    if kind == "pattern":
+        ratio = _TILED.get(ratio, ratio)
+    for _n, W, H in SIZES[kind]:
+        if abs(W / H / ratio - 1) < 0.01:
+            return W, H
+    area = min(SIZES[kind][0][1] * SIZES[kind][0][2], 18e6)
+    q = {3 / 2: (3, 2), 2 / 3: (2, 3), 4 / 3: (4, 3), 3 / 4: (3, 4), 4 / 5: (4, 5), 7 / 4: (7, 4), 4 / 7: (4, 7), 16 / 9: (16, 9), 9 / 16: (9, 16)}.get(ratio, (ratio, 1))
+    u = max(1, round((area / (q[0] * q[1])) ** 0.5 / 10)) * 10                  # whole steps, so the shape is exact
+    return round(u * q[0]), round(u * q[1])
+
+
 ADOBE_CATEGORY_GRAPHIC_RESOURCES = 8
 # Sheets of small elements on a plain background look alike to a coarse hash,
 # so they use a tighter (less eager) duplicate threshold.
@@ -159,6 +183,11 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
     if kind_mod in (calendars, planners):     # their own color schemes: a holiday would only mislabel them
         season = None
     rp = rp if isinstance(rp, params.RenderParams) else params.RenderParams.from_dict(rp or {})
+    if rp.blend:                                 # two genres in one picture
+        from . import fusion
+        both = fusion.make(kind_mod, style, seed, W, H, mood, season, rp)
+        if both:
+            return both
     if kind_mod not in (backgrounds, tech, finance, cyber, ai, science, maps, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools,
                         gaming, cultures, kawaii, textures, retro, iso, news) and (rp.copy_space != "none" or rp.mix_style):
         rp = params.RenderParams.from_dict(dict(rp.to_dict(), copy_space="none", mix_style=""))  # backgrounds only
@@ -636,7 +665,7 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
         # a style used again in this batch always gets a mixed-up look, so repeats differ in layout, not just colour
         rp_c = mix_params(random.Random(s * 13 + 1), rp) if (mix or style_n.get(style, 0) >= 1) else rp
         if rand_size:
-            W, H = random.Random(s * 17 + 9).choice(SIZES[kind])[1:]
+            W, H = size_for(category, rand_size, s * 17 + 9)          # True: any of its sizes; a number: that aspect ratio
         n_set = set_n if set_n and set_n > 1 else 0
         if not n_set and SET_BACKGROUNDS and category in GENERIC_BG:
             n_set = random.Random(s * 3 + 5).choice([4, 4, 4, 6, 9])

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.243.0
+- **Combine genres**: on the Create page, "Combine with" mixes the genre you picked with any others that suit it: inside computer windows, as a cut-out sticker, seen through big shapes, as a patchwork, a brutalist poster or dithered pixels. Scroll through the mixes, keep the good ones, or make a whole batch.
+- **Aspect ratio** is now its own menu on the Create page and works for every genre, on the wall, for one design and for batches. On Auto, each genre uses its own usual size.
+- **Tidier Create page**: the options sit in even columns, and nothing changes place or size any more when names, titles or messages get longer.
+- **Back to all designs**: a clear button at the top left whenever you open a design from the wall (Esc works too).
+- The Videos window has two columns and fits small laptop screens.
+- **Seamless patterns** join up in every aspect ratio. Fixed joins in Wave lines, the Japanese patterns, paisley, paper cutouts, block print hearts, cherries and bows, roses and birds, and the dithered toys. Paisley and cutout files are also several times smaller.
+
 ## 1.242.3
 - **Faster scrolling**: "What to make" is drawn as one list instead of seventy separate buttons, and so is Find a style. Quick spins of the wheel no longer leave a queue of redraws behind, and the pages with settings are no longer measured again at every step.
 - The design wall draws new pictures in smaller bites, the ones on screen first, and doesn't redo them when you scroll back.

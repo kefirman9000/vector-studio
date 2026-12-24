@@ -50,6 +50,8 @@ class RenderParams:
     lt_weight: float = 1.0        #   how thick the strokes are (0.5 - 2)
     lt_drips: float = 1.0         #   drips (0 - 2.5)
     lt_wild: float = 1.0          #   how unruly the letters stand (0 - 2.5)
+    blend: str = ""               # other genres to combine the design with, "Textures;Isometric" (see fusion.py)
+    blend_way: str = "auto"       # how: auto | window | sticker | shape | patch | poster | dither
     spectrum: str = "auto"      # op art, glitch, pipes: auto | spectrum | ice | fire | holo | candy | rainbow | mono
 
     def to_dict(self):

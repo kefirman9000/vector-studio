@@ -96,16 +96,16 @@ def toy_sheet(rng, W, H, pal=None, love=False):
 
 
 def toy_pattern(rng, W, H, pal=None, love=False):
-    from .patterns import _info as pinfo, _repeat, _setup
+    from .patterns import _info as pinfo, _repeat, _setup, fit_reps
     v, ch = rng.uniform, rng.choice
     T, rx, ry, reps = _setup(rng, W, H)
     if reps > 2 and not get().repeats or reps > 3:                            # so much detail wants a bigger tile
-        reps = 2 if not get().repeats else 3
+        reps = fit_reps(W, H, 2) if not get().repeats else 3
         T = min(W, H) / reps
         rx, ry = max(1, math.ceil(W / T - 0.02)), max(1, math.ceil(H / T - 0.02))
     g = "love" if love else ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "cult", "bot", "mix"])
     paper, ink, tone, _rim = _colors(rng, LOVELY if love else GROUND)
-    n = {1: 384, 2: 256, 3: 208}[reps]                                         # squares along the tile: a multiple of eight, so the grain fits too
+    n = {1: 384, 2: 256, 3: 208}.get(reps, 160)                                         # squares along the tile: a multiple of eight, so the grain fits too
     cell = T / n
     tile, whole = [], []                                                      # whole: where each figure's shapes begin and end
 

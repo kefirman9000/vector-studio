@@ -167,7 +167,7 @@ def wagara(rng, W, H, pal):
     fg, bg = rng.choice(PATTERN_COLORS)
     doc = Doc(W, H, bg)
     n = rng.choice([3, 4, 5, 6])
-    if kind == "uroko" and n % 2:                # staggered rows need an even count to repeat
+    if kind in ("uroko", "ichimatsu", "yagasuri") and n % 2:                # every other row or column differs: an even count, or the tile would not join up
         n += 1
     d = T / n
     lw = d * rng.uniform(0.035, 0.06)
@@ -188,7 +188,7 @@ def wagara(rng, W, H, pal):
                 x = i * d + off
                 tile.append(Shape(polygon([(x, (j + 1) * d), (x + d / 2, j * d), (x + d, (j + 1) * d)]), fill=fg))
     elif kind == "kanoko":
-        for j in range(2 * n):
+        for j in range(2 * n + 1):               # the row on the top edge is drawn on the bottom edge as well
             for i in range(n):
                 x = (i + (0.5 if j % 2 else 0)) * d
                 y = j * d / 2
