@@ -191,3 +191,8 @@ GENERATORS["geo_swatches"] = _t5.geo_swatches
 
 from . import refs7 as _r7   # noqa: E402
 _r7.register(STYLES, GENERATORS, ('metal_plates',))
+
+from . import retro3d as _r3  # noqa: E402,F401  (loaded first: its parts import each other)
+from . import geoart60 as _g60  # noqa: E402
+STYLES["pool_light"] = "Sunlit pool water"
+GENERATORS["pool_light"] = _g60.pool_light

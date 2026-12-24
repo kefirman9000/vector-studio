@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.232.0
+From the big reference folder. Nine new styles:
+- **Animals with moods** (Collections & stickers): duck, capybara, frog, cat, crocodile, goat, bear, penguin, bunny, pig, axolotl and koala, each in 13 moods, with props and sticker rims.
+- **Medieval fantasy set** (Collections & stickers) and **Art nouveau frames** (Badges, frames, dividers).
+- **Sunlit pool water** (Textures).
+- In Retro 3D & dither: words joined by chrome arrows (type your own words), Y2K space, retro diner posters, feathered leaf lines and a river of stripes.
+
+Drawn anew: fire flames, gothic windows (tracery, pinnacles, stained glass) and lace hearts (gingham, stripes, dots, bows).
+
 ## 1.231.0
 Seven crossings of our own looks, in Retro 3D & dither:
 - **Tunnels**: beams that cross and turn inside the triangle tunnel (with shadows on the floor), sunlight falling through windows into the tunnel, a room with another geometric tile on every wall, and a tunnel made only of striped pipes.

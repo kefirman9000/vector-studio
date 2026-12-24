@@ -754,3 +754,12 @@ from . import retro3d as _r3  # noqa: E402,F401  (loaded first: its parts import
 from . import geoart54 as _g54  # noqa: E402
 STYLES.update(_g54.SHEETS)
 GENERATORS.update(_g54.SHEET_GEN)
+
+from . import moods as _md  # noqa: E402
+STYLES.update(_md.STYLES)
+GENERATORS.update(_md.GENERATORS)
+from . import geoart60 as _g60  # noqa: E402
+STYLES["medieval_set"] = "Medieval fantasy set"
+GENERATORS["medieval_set"] = _g60.medieval_set
+GENERATORS["flame_stickers"] = _g60.flames
+STYLES["flame_stickers"] = "Fire flames"

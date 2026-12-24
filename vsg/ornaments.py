@@ -474,3 +474,10 @@ STYLES["gothic_frames"] = "Gothic arch window frames"
 GENERATORS["gothic_frames"] = _t5.gothic_frames
 STYLES["lace_hearts"] = "Lace heart frames"
 GENERATORS["lace_hearts"] = _t5.lace_hearts
+
+from . import retro3d as _r3  # noqa: E402,F401  (loaded first: its parts import each other)
+from . import geoart60 as _g60  # noqa: E402
+GENERATORS["gothic_frames"] = _g60.gothic_windows
+GENERATORS["lace_hearts"] = _g60.lace_set
+STYLES["nouveau_frames"] = "Art nouveau frames"
+GENERATORS["nouveau_frames"] = _g60.nouveau_frames
