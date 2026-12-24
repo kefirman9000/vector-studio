@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.235.1
+- Flags on poles have the white canvas strip of real flags along the held side, with a brass eyelet and a clip to the pole at both ends.
+- Flags against the sky: sunset skies too (peach to violet, blue to orange and more, measured from photographs), with warm light on the cloth.
+- Fixed: in rows of flags, poles no longer show through the flag in front of them.
+
 ## 1.235.0
 - **Flags against a blue sky** (Flags of the world): seen from the ground as through a long lens. One flag filling the picture, its free end, a pair, or a row of up to seven, the same country or several, under a clear sky (plain or a slight fade, colours measured from real photographs).
 - **Waving flag close-up** made anew: the flag is real 3D cloth with a camera, so there are shots from the side, from below, from above and tilted as well as straight on. Smoother folds, no missing stripes.

@@ -12,9 +12,18 @@ U = 4000.0          # the drawn flag is this wide, so that cutting it stays exac
 # clear skies, top to bottom (measured from photographs of the real thing)
 SKIES = [("#2A47AB", "#3E68CA", "#5B87E1", "#74A4F1"), ("#466AC7", "#5077D6", "#6286E1", "#7293E5"), ("#2F5FBF", "#3F78D2", "#5C95E2", "#86B6F0"), ("#1F4FA8", "#2F69C4", "#4C8ADB", "#78AEEA")]
 
+# skies at sunset, top to bottom (the first two measured from photographs, the others in their manner)
+SUNSETS = [("#F3CFBB", "#F6CBB2", "#F6C8A8", "#F4C09C", "#F3B48E", "#F1A380", "#EC8D7A", "#CB6F7E", "#9F6081", "#84597E", "#5F557A"),
+           ("#4F649C", "#6971A5", "#7E80AE", "#9B90B6", "#B19BB9", "#B898B0", "#C495A6", "#CB8F98", "#DC948C", "#E9A392", "#F5C0A0"),
+           ("#3B4C86", "#56609A", "#7A72A6", "#A184AC", "#C48FA4", "#E09A94", "#F0AC88", "#F6C48E", "#F9DBA6"),
+           ("#2B2F62", "#46407A", "#6E4F8B", "#9A5D8E", "#C66F86", "#E68A78", "#F4AC7E", "#F8CD9A"),
+           ("#7FA0CE", "#9DB0D4", "#BFBFD6", "#DBC8CF", "#EFCBBF", "#F6C6A8", "#F7B78F", "#F2A07C")]
+
 
 class Cloth:
     """A flag 1 wide and r high, its folds, a camera and the light. Everything is worked out in flag units, y down, z towards us."""
+
+    warm = False
 
     def __init__(o, rng, r, yaw, pitch, roll, dist, pole=False, lively=1.0, off=(0.0, 0.0, 0.0), like=None):
         v = rng.uniform
@@ -31,6 +40,7 @@ class Cloth:
         o.B, o.mu, o.psi, o.phi = o.lam * v(0.06, 0.26), v(0.9, 1.6), v(0, TAU), v(0, TAU)
         o.c2, o.p2, o.c3, o.p3 = v(0.0, 0.34), v(0, TAU), v(0.0, 0.12), v(0, TAU)
         o.droop = v(0.03, 0.08) if pole else 0.0
+        o.bow = v(0.006, 0.024) if pole else 0.0                              # held at two corners only, the edge gives way between them
         o.A = o.lam * v(0.12, 0.19) * lively
         if like:                                                              # the next flag in a row: the same wind and sun, other folds
             o.g, o.t, o.lam, o.A = like.g, like.t, like.lam * v(0.85, 1.2), like.lam * v(0.13, 0.19) * lively
@@ -74,9 +84,11 @@ class Cloth:
         q = (o._dot(h, k) - o.mid) / o.dev
         if luminance(col) > 0.8:
             col = mix(col, "#5A6A8C", 0.1)                                    # white cloth needs room to be lit
+        if o.warm:                                                            # the low sun colours the cloth, and its shadows
+            col = mix(col, "#F09A78", 0.09)
         if q > 0:
-            return mix(col, "#FFFFFF", min(0.8, q * o.gain * (0.58 if luminance(col) < 0.8 else 2.0)))
-        return mix(col, "#05060F", min(0.75, -q * o.gain * 1.15))
+            return mix(col, "#FFF0DC" if o.warm else "#FFFFFF", min(0.8, q * o.gain * (0.58 if luminance(col) < 0.8 else 2.0)))
+        return mix(col, "#150A26" if o.warm else "#05060F", min(0.75, -q * o.gain * 1.15))
 
     # ---- the camera
     def turn(o, x, y, z):
@@ -96,6 +108,8 @@ class Cloth:
         h = o.th(o.s_of(x, y))
         e = o.env(x)
         w = 0.0 if flat else o.A * o.height(h) * e
+        if o.bow:
+            x += o.bow * math.sin(math.pi * min(1.0, max(0.0, y / o.r))) * max(0.0, 1 - x) ** 2
         X, Y, Z = o.turn(x - 0.5 + w * 0.16 * o.g[0], y - o.r / 2 + w * 0.3 + o.droop * max(0.0, x) ** 2, w)
         q = o.F / max(0.15, o.F - Z)
         return X * q, Y * q
@@ -150,6 +164,7 @@ def _draw(doc, W, H, shapes, C, k, dx, dy, layer="Flag", rough=1.0):
     def put(x, y):
         a, b = C.see(max(x / U, -0.002) if C.pole else x / U, y / U)
         return a * k + dx, b * k + dy
+    C.warm = getattr(doc, "warm", False)
     m = max(W, H)
     view = (-m * 0.03, -m * 0.03, W + m * 0.03, H + m * 0.03)
     # which part of the flag is in the picture
@@ -265,7 +280,39 @@ def closeup(rng, W, H, shapes, r, page, canton=False, busy=False):
         k *= 1.035
 
 
+def _sunset(doc, rng, W, H):
+    """Many shades from top to bottom, a little askew as in a photograph."""
+    S = rng.choice(SUNSETS[:2] * 2 + SUNSETS[2:])
+    doc.warm = True
+    lo, hi = (0.0, 1.0) if rng.random() < 0.6 else rng.choice([(0.0, 0.75), (0.2, 1.0)])      # or only a part of that sky
+    at = lambda t: mix(S[min(len(S) - 2, int(t * (len(S) - 1)))], S[min(len(S) - 2, int(t * (len(S) - 1))) + 1], t * (len(S) - 1) - min(len(S) - 2, int(t * (len(S) - 1))))
+    s = math.tan(math.radians(rng.choice([-1, 1]) * rng.uniform(2, 13))) * W / 2
+    doc.background = at(lo)
+    n, last = 240, doc.background
+    for i in range(1, n):
+        c = at(lo + (hi - lo) * i / (n - 1))
+        if c != last:
+            y = -abs(s) + (H + 2 * abs(s)) * i / n
+            doc.add("Sky", Shape(polygon(_below(W, H, y - s, y + s)), fill=c))
+            last = c
+    return at((lo + hi) / 2)
+
+
+def _below(W, H, a, b):
+    """The part of the page under a line from (0, a) to (W, b)."""
+    P = [(0, a), (W, b)]
+    out = []
+    for lim in (0, H):
+        if (a - lim) * (b - lim) < 0:
+            P.append((W * (lim - a) / (b - a), lim))
+    for x, y in sorted(P):
+        out.append((x, min(H, max(0, y))))
+    return out + [(W, H), (0, H)]
+
+
 def _sky(doc, rng, W, H):
+    if rng.random() < 0.45:
+        return _sunset(doc, rng, W, H)
     how = rng.choice(["fade", "fade", "fade", "plain"])
     S = rng.choice(SKIES)
     if how == "plain":
@@ -295,7 +342,7 @@ def _stand(rng, far=False):
 
 
 def sky(rng, W, H, flags):
-    """Flags in the wind, clear sky behind them. flags: [(shapes, height)], one or more. Returns (doc, colour of the sky, what is seen)."""
+    """Flags in the wind, the sky behind them, clear blue or at sunset. flags: [(shapes, height)], one or more. Returns (doc, colour of the sky, what is seen)."""
     v = rng.uniform
     doc = Doc(W, H, "#5077D6")
     blue = _sky(doc, rng, W, H)
@@ -305,7 +352,7 @@ def sky(rng, W, H, flags):
     shapes, r = flags[0]
     how = rng.choice(["whole", "whole", "whole", "near", "near", "end"])
     C = Cloth(rng, r, *_stand(rng), True, 1.2)
-    P = [C.see(i / 24, r * j / 12) for i in range(25) for j in range(13)]
+    P = [C.see(i / 24, r * j / 12) for i in range(25) for j in range(13)] + [C.see(-0.075, 0), C.see(-0.075, r)]      # with the strip and the pole
     x0, x1, y0, y1 = min(p[0] for p in P), max(p[0] for p in P), min(p[1] for p in P), max(p[1] for p in P)
     fit = min(W * 0.93 / (x1 - x0), H * 0.9 / (y1 - y0))                      # as large as the page allows
     if how == "whole":
@@ -315,8 +362,8 @@ def sky(rng, W, H, flags):
         dy = (H * 0.49 - (y0 + y1) / 2 * k) if h < H * 0.94 else H * v(0.04, 0.09) - y0 * k
     elif how == "near":                                                       # close by: the pole side in the picture, the rest flies out of it
         k = max(fit * v(1.35, 1.8), H * 0.8 / (y1 - y0))
-        a, b = C.see(0, 0)
-        dx, dy = W * v(0.07, 0.15) - a * k, H * v(0.1, 0.24) - b * k
+        a, b = C.see(-0.07, 0)
+        dx, dy = W * v(0.05, 0.11) - a * k, H * v(0.1, 0.24) - b * k
         low = min(C.see(i / 20, 0)[1] * k + dy for i in range(21) if C.see(i / 20, 0)[0] * k + dx < W)
         dy += max(0, H * 0.05 - low) + min(0, H * 0.24 - low)
     else:                                                                     # the free end
@@ -326,7 +373,7 @@ def sky(rng, W, H, flags):
         low = min(C.see(i / 20, 0)[1] * k + dy for i in range(21) if C.see(i / 20, 0)[0] * k + dx > 0)
         dy += max(0, H * 0.05 - low) + min(0, H * 0.24 - low)
     _draw(doc, W, H, shapes, C, k, dx, dy)
-    if max(C.see(0, y)[0] * k + dx for y in (0, r)) > -0.03 * W:              # the held side is in the picture: so is its pole
+    if max(C.see(0, y)[0] * k + dx for y in (0, r)) > -0.05 * W:              # the held side is in the picture: so is its pole
         _pole(doc, rng, C, k, dx, dy, W, H, r, True)
     return doc, blue, how
 
@@ -361,13 +408,41 @@ def _row(doc, rng, W, H, flags):
     return "pair" if n == 2 else "row"
 
 
+HEAD = 0.026        # the white canvas strip along the held side of a real flag, on top of the flag's own width
+GAP = 0.014         # and the air between it and the pole
+
+
+def _heading(doc, C, k, dx, dy, r, steel):
+    """The white strip with a metal eyelet at both ends, and the clips that hold it to the pole."""
+    def see(x, y):
+        a, b = C.see(x, y)
+        return a * k + dx, b * k + dy
+    ys = [r * i / 40 for i in range(41)]
+    n = 7
+    for i in range(n):                                                        # softly round: the canvas is thicker than the cloth
+        t = i / (n - 1)
+        a = -HEAD + HEAD * i / n
+        q = 0.05 + 0.13 * abs(t - 0.38) ** 1.4 * 2
+        doc.add("Flag", Shape(polygon([see(a, y) for y in ys] + [see(0.0015, y) for y in ys[::-1]]), fill=mix("#FBFAF6", "#59637C", q)))
+    for x, h in ((-0.0012, 0.0014), (-0.0052, 0.0007)):                       # the seam
+        doc.add("Flag", Shape(polygon([see(x, y) for y in ys] + [see(x + h, y) for y in ys[::-1]]), fill="#A9AEBB"))
+    e, m, R = min(0.03, r * 0.05), -HEAD * 0.54, HEAD * 0.31
+    ring = lambda x, y, q: polygon([see(x + q * math.cos(TAU * j / 28), y + q * math.sin(TAU * j / 28)) for j in range(28)])
+    for y in (e, r - e):
+        for q, c in ((1.0, "#6F5A2E"), (0.88, "#C9A24C"), (0.7, "#F0D58C"), (0.56, "#3A3428")):
+            doc.add("Flag", Shape(ring(m, y, R * q), fill=c))
+        a, b, h = -HEAD - GAP - 0.03, m + R * 0.1, 0.0042                      # the clip: from round the pole into the eyelet
+        for q, c in ((1.0, mix(steel, "#000000", 0.35)), (0.5, mix(steel, "#FFFFFF", 0.35))):
+            doc.add("Flag", Shape(polygon([see(a, y - h * q), see(b, y - h * q), see(b + h * q, y), see(b, y + h * q), see(a, y + h * q)]), fill=c))
+
+
 def _pole(doc, rng, C, k, dx, dy, W, H, r, top, look=None):
-    """A round metal pole along the held side, seen by the same camera."""
+    """A round metal pole along the held side, seen by the same camera. On the layer of the flags: a near flag hides the poles behind it."""
     w = 0.013
     cols = [("#7E858F", "#C9CED6", "#F6F8FB", "#A3AAB5", "#5E6570"), ("#C9CDD4", "#F1F3F6", "#FFFFFF", "#D5D9E0", "#9AA1AD"), ("#6B4A2A", "#A9773F", "#D8A868", "#8E6234", "#4E351D")][rng.randrange(3) if look is None else look]
 
     def see(x, y):
-        X, Y, Z = C.turn(x - 0.5, y - C.r / 2, 0.0)
+        X, Y, Z = C.turn(x - 0.5 - HEAD - GAP, y - C.r / 2, 0.0)
         q = C.F / max(0.15, C.F - Z)
         return X * q * k + dx, Y * q * k + dy
     ya, yb = (-0.075 if top else -1.6), 1.0
@@ -379,7 +454,7 @@ def _pole(doc, rng, C, k, dx, dy, W, H, r, top, look=None):
         j = min(len(cols) - 2, int(t))
         a = -2 * w - 0.002 + 2 * w * i / n
         P = [see(a, ya), see(-0.002, ya), see(-0.002, yb), see(a, yb)]
-        doc.add("Pole", Shape(polygon(P), fill=mix(cols[j], cols[j + 1], t - j)))
+        doc.add("Flag", Shape(polygon(P), fill=mix(cols[j], cols[j + 1], t - j)))
     if top:
         cx, cy = see(-w - 0.002, ya - 0.012)
         R = 0.021 * k
@@ -388,7 +463,5 @@ def _pole(doc, rng, C, k, dx, dy, W, H, r, top, look=None):
             t = i / 15
             c = mix(g[0], g[1], t * 1.6) if t < 0.62 else mix(g[1], g[2], (t - 0.62) / 0.38)
             q = 1 - 0.86 * t
-            doc.add("Pole", Shape(circle(cx - R * 0.3 * t, cy - R * 0.34 * t, R * q), fill=c))
-    for y in (0.035, r - 0.035):                                              # the two rings that hold the cloth
-        P = [see(-2 * w - 0.006, y - 0.007), see(0.014, y - 0.007), see(0.014, y + 0.007), see(-2 * w - 0.006, y + 0.007)]
-        doc.add("Pole", Shape(polygon(P), fill=mix(cols[4], "#000000", 0.25)))
+            doc.add("Flag", Shape(circle(cx - R * 0.3 * t, cy - R * 0.34 * t, R * q), fill=c))
+    _heading(doc, C, k, dx, dy, r, cols[4])

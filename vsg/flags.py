@@ -523,6 +523,21 @@ def _wave_shapes(shapes, x0, y0, w, h, amp, waves, phase, pole, size=1.0):
     return out
 
 
+def _heading(doc, layer, x0, y0, h, w, px):
+    """The white canvas strip along the held side, with a metal eyelet and a clip to the pole (its edge at px) at both ends."""
+    hw = w * 0.026
+    doc.add(layer, Shape(rect(x0 - hw, y0, hw * 1.1, h), fill="#B4BAC6"))
+    b = hw * 0.07
+    doc.add(layer, Shape(rect(x0 - hw + b, y0 + b, hw - b * 1.8, h - 2 * b), fill="#F6F5F1"))
+    doc.add(layer, Shape(rect(x0 - hw + b, y0 + b, hw * 0.2, h - 2 * b), fill="#E2E4EA"))
+    cx, R = x0 - hw * 0.5, hw * 0.3
+    for y in (y0 + max(R * 1.7, h * 0.045), y0 + h - max(R * 1.7, h * 0.045)):
+        for q, c in ((1.0, "#6F5A2E"), (0.86, "#D9B45C"), (0.52, "#3A3428")):
+            doc.add(layer, Shape(circle(cx, y, R * q), fill=c))
+        for q, c in ((1.0, "#4B5058"), (0.45, "#C9CED6")):
+            doc.add(layer, Shape(rounded_rect(px - w * 0.004, y - R * 0.26 * q, cx + R * 0.2 - px + w * 0.004, R * 0.52 * q, R * 0.25 * q), fill=c))
+
+
 def flag_waving(rng, W, H, pal, code=None):
     code = code or _pick(rng)
     name = info(code)[0]
@@ -536,7 +551,7 @@ def flag_waving(rng, W, H, pal, code=None):
     x0 = (W - w) / 2 + (m * 0.03 if pole else 0)
     y0 = (H - h) / 2 - (m * 0.05 if pole else 0)
     if pole:
-        px = x0 - m * 0.012
+        px = x0 - w * 0.044
         pw = m * 0.018
         top = y0 - m * 0.04
         doc.add("Pole", Shape(rounded_rect(px - pw, top, pw, H * 0.94 - top, pw / 2), fill="#8A8F98"))
@@ -548,6 +563,8 @@ def flag_waving(rng, W, H, pal, code=None):
         shapes.insert(0, Shape(rect(x0 - w * 0.002, y0 - w * 0.002, w * 1.004, h + w * 0.004), fill="#C9CDD2"))
     for s in _wave_shapes(shapes, x0, y0, w, h, rng.uniform(0.045, 0.075), rng.choice([1.25, 1.5, 1.75]), rng.uniform(0, math.tau), pole):
         doc.add("Flag", s)
+    if pole:
+        _heading(doc, "Flag", x0, y0, h, w, px)
     cols = _colours(code)
     title = rng.choice([f"Waving Flag of {name}{' on a Flagpole' if pole else ''}, Realistic Fabric Folds Vector Illustration",
                         f"{nm} Flag Waving in the Wind, Vector Illustration Isolated on White",
@@ -2156,7 +2173,7 @@ def flag_pair(rng, W, H, pal):
         fh = fw * r
         x0 = W * (0.1 if k == 0 else 0.55)
         y0 = H * 0.18
-        px = x0 - m * 0.012
+        px = x0 - fw * 0.044
         pw = m * 0.016
         doc.add("Poles", Shape(rounded_rect(px - pw, y0 - m * 0.03, pw, H * 0.9 - y0, pw / 2), fill="#8A8F98"))
         doc.add("Poles", Shape(circle(px - pw / 2, y0 - m * 0.04, pw * 0.9), fill="#C9A227"))
@@ -2165,6 +2182,7 @@ def flag_pair(rng, W, H, pal):
             shapes.insert(0, Shape(rect(x0 - fw * 0.003, y0 - fw * 0.003, fw * 1.006, fh + fw * 0.006), fill="#C9CDD2"))
         for s in _wave_shapes(shapes, x0, y0, fw, fh, 0.06, 1.5, phase + k * 0.6, True, size=fw / W):
             doc.add("Flags", s)
+        _heading(doc, "Flags", x0, y0, fh, fw, px)
     title = rng.choice([f"{na} and {nb} Flags Next to Each Other, Bilateral Relations Vector Illustration",
                         f"Flags of {na} and {nb} Waving Together, Diplomacy and Partnership Vector",
                         f"{na} vs {nb} Flags on Poles, International Relations Vector Concept"])
@@ -2232,7 +2250,14 @@ def flag_sky(rng, W, H, pal, code=None):
                             f"{n} {kind} Flying In The Wind Under A Sunny Blue Sky, Realistic Fabric Folds, Telephoto View From Below"])
         short, subj, extra = [f"{n} Flag With Blue Sky", f"Waving {n} Flag On A Pole"], f"{n} flag against a blue sky", []
     tags = (_state_tags(code) if st else _country_tags(code)) + extra + ["waving flag", "blue sky", "sky", "wind", "flagpole", "pole", "fabric", "folds", "sunny", "low angle", "outdoor", "national day"]
-    inf = _info("flag_sky", subj, ["waving flag", "blue sky"], tags, cols, title, short, f"The {subj} in the wind, a clear blue sky behind.", key="background", bg=blue)
+    word = "blue sky"
+    if getattr(doc, "warm", False):                       # the same words for a sky at sunset
+        word = "sunset sky"
+        dusk = lambda t: (t.replace("Under A Sunny Blue Sky", "At Golden Hour").replace("Clear Blue Sky", "Colorful Sunset Sky").replace("Blue Sky", "Sunset Sky")
+                          .replace("blue sky", "sunset sky"))
+        title, short, subj = dusk(title), [dusk(x) for x in short], dusk(subj)
+        tags = [dusk(x) for x in tags if x != "sunny"] + ["sunset", "sunrise", "dusk", "golden hour", "gradient sky"]
+    inf = _info("flag_sky", subj, ["waving flag", word], tags, cols, title, short, f"The {subj} in the wind, a {'clear blue' if word == 'blue sky' else 'sunset'} sky behind.", key="background", bg=blue)
     inf["own_page"] = True
     return doc, inf
 
@@ -2733,7 +2758,7 @@ STYLES = {"flag_exact": "Country flag (official proportions)", "flag_waving": "W
           "flag_waving_set": "Waving flags set", "flag_badge_set": "Flag hearts / shields / pins / icons set",
           "flag_bw": "Black and white flag / coloring page outline", "flag_bw_set": "Black and white flags set",
           "flag_pair": "Two flags side by side (diplomacy)",
-          "flag_closeup": "Waving flag close-up (angled shots, silk folds)", "flag_sky": "Flags against a blue sky (one, pairs, rows)",
+          "flag_closeup": "Waving flag close-up (angled shots, silk folds)", "flag_sky": "Flags against the sky (blue or sunset; one, pairs, rows)",
           "national_day": "National day banner (Happy Independence Day...)",
           "pride_flag": "Pride flag (rainbow, trans, bi...)", "pride_flags_set": "Pride flags set",
           "racing_flags": "Motor racing flags and meanings", "pirate_flag": "Pirate flag (Jolly Roger)",
