@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.230.0
+Fifteen new styles in Retro 3D & dither:
+- **Hard light**: stairs, leaning beams, gates and columns in flat colours. Every shadow is worked out and bends correctly over steps, floors and walls.
+- **Solids and blocks**: floating gradient solids, holographic blocks with round holes, an inked block plan, a city of coloured windows, cubes with loud signs, beams in a bevelled frame, and the toy machine (blocks packed with ridges, balls, buttons and tiles).
+- **Pattern and collage**: stripe and dot cubes, turning squares and discs, shards of stripes, a tunnel of triangles, a nineties colour wall, a neon collage in square grain, and triangles that fade into a rainbow around glowing lights.
+
 ## 1.229.1
 - No more made-up QR codes in any design (Shutterstock refuses them, working or not). In the brutalist, signal, Valentine's and St Patrick's posters those blocks are now dithered fades, rings, waves and shaded balls.
 - The isometric finance phone shows a "payment sent" tick instead of a QR screen, and its card shadow no longer hangs off the phone. The crypto icon set has a tap-to-pay card instead of a QR icon.
