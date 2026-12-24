@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.242.2
+- **Tunnel videos**: you see much farther down the tunnel before it fades. Very small far-off tiles can no longer stop a video.
+
 ## 1.242.1
 - **Tunnel videos**: the far end fades into the dark (or into the light), so no wall jumps back any more.
 

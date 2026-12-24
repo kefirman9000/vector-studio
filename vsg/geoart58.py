@@ -667,7 +667,11 @@ def tri_tunnel(rng, W, H, pal=None):
 
     def flush():
         for c, R in out.items():
-            _put(doc, "Tunnel", _clip(_union(_polys(R)), page, AND), c)
+            Q = _polys(R)
+            if anim.t() is not None:                                          # far away the tiles can be thinner than anything one could draw
+                Q = [q for q in Q if abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(q, q[1:] + q[:1]))) > 60]
+            if Q:
+                _put(doc, "Tunnel", _clip(_union(Q), page, AND), c)
         out.clear()
     grey = mix(mix(C[0], C[1], 0.5), mix(C[2], C[3], 0.5), 0.5)
     if anim.t() is not None:
@@ -681,7 +685,7 @@ def tri_tunnel(rng, W, H, pal=None):
 
     def fog(c, high):
         """In a video the far end is lost in the dark: high is how tall the corridor is there, on the page."""
-        f = min(1.0, max(0.0, (high / m - 0.07) / 0.4))
+        f = min(1.0, max(0.0, (high / m - 0.01) / 0.062))
         return c if anim.t() is None else mix(dark, c, f * f * (3 - 2 * f))
     tones = [("#FFFFFF", v(0.45, 0.6)), ("#000000", v(0.35, 0.5)), ("#FFFFFF", v(0.2, 0.32)), ("#000000", v(0.14, 0.24))]
     if rng.random() < 0.4:
@@ -696,7 +700,7 @@ def tri_tunnel(rng, W, H, pal=None):
     tx, ty = W / nx, H / ny
     same = lambda c: fog(far(c, min(tx, ty)), H)
     fold = 1
-    for ring in range(9 if anim.t() is None else 14):
+    for ring in range(9 if anim.t() is None else 20):
         # the frame that faces us, one tile wide
         for i in range(nx):
             for j in range(ny):
@@ -721,7 +725,7 @@ def tri_tunnel(rng, W, H, pal=None):
         z3 = z2
         vx0, vy0 = at(x0, y0, z3)
         vx1, vy1 = at(x1, y1, z3)
-        if nx < 4 or ny < 4 or min(vx1 - vx0, vy1 - vy0) < m * (0.16 if anim.t() is None else 0.03):
+        if nx < 4 or ny < 4 or min(vx1 - vx0, vy1 - vy0) < m * (0.16 if anim.t() is None else 0.009):
             break
         nx, ny = nx + 2, ny + 2                                               # tiles keep their number, so the pattern never thins out
         tx, ty = (vx1 - vx0) / nx, (vy1 - vy0) / ny

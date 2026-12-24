@@ -57,6 +57,11 @@ def _box(P):
     return min(x), min(y), max(x), max(y)
 
 
+def _solid(P):
+    """Without the shapes that are thinner than anything one could draw."""
+    return [q for q in P if abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(q, q[1:] + q[:1]))) > 200]
+
+
 def _depth(Q, z, way):
     """The part of the polygon (side, depth) that lies beyond depth z (way 1) or before it (way -1)."""
     out = []
@@ -112,7 +117,7 @@ class Room:
         """In a video the far end melts away, into the dark or into the light of the opening."""
         z = o.f / (o.f + max(0.0, k - o.run) * o.t)
         z1 = o.f / (o.f + (o.K - 2) * o.t)
-        f = min(1.0, max(0.0, (z - z1) / (0.42 - z1)))
+        f = min(1.0, max(0.0, (z - z1) / (0.105 - z1)))
         return mix(o.fog, c, f * f * (3 - 2 * f))
 
     def tiles(o, doc, w, tile, region=None, dim=0.0, layer="Walls"):
@@ -157,7 +162,9 @@ class Room:
             f = min(1.0, max(0.0, (size - 2.0) / 8.0))
             f = f * f * (3 - 2 * f)
             if k + 1 - o.run > -o.lim + 0.02:
-                _put(doc, layer, cut(_clip(_polys([[p(0, k), p(n, k), p(n, k + 1.1), p(0, k + 1.1)]]), o.page, AND)), o.tone(w, k, grey, dim))
+                Q = _polys([[p(0, k - 1), p(n, k - 1), p(n, k + 1), p(0, k + 1)]])[0]                # under the next row as well, so nothing shows between
+                if abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(Q, Q[1:] + Q[:1]))) > 200:
+                    _put(doc, layer, cut(_clip([Q], o.page, AND)), o.tone(w, k, grey, dim))
             if f >= 0.02:
                 todo.append((k, grey, f))
         for k, grey, f in todo:                                               # then the tiles, a hair too large, so no line shows between them
@@ -176,7 +183,7 @@ class Room:
         frame in front: the walls run past us."""
         if anim.t() is not None:
             o.more, o.run = period, (anim.t() * anim.per_loop(secs) % 1.0) * period
-            o.K0, o.K = o.K, max(64, 2 * o.K)
+            o.K0, o.K = 4 * o.K, 300
             o.lim = o.f / o.t * 0.42
             o.fog = o.deep
 
@@ -389,22 +396,25 @@ def tunnel_light(rng, W, H, pal=None):
     soft = lambda i, k, w: [(r, mix(c, grey, 0.45)) for r, c in tile(i, k, w)]                 # in the shade the tiles come closer to one another
     for w, dim in ((0, 0.5), (1, 0.45), (2, 0.45), (3, 0.62)):
         o.tiles(doc, w, soft, None, dim + (0.12 if w == sun else 0))
-        if lit[w]:
-            R = _clip(_union(_polys(lit[w])), o.page, AND)
+        if _solid(_polys(lit[w])):
+            R = _clip(_union(_solid(_polys(lit[w]))), o.page, AND)
             o.tones = [("#FFF3C8", 0.34)] * 4
             o.tiles(doc, w, tile, R, 0.0, "Light")
             o.tones = [("#FFFFFF", 0.0)] * 4
     for a, b in reversed(holes):                                              # the windows, with the thickness of the wall
         if o.more and (b - o.run < -o.lim or a - o.run > o.K - 0.1):
             continue
-        P = _clip(_polys([[p(ny - h0, a), p(ny - h0, b), p(ny - h1, b), p(ny - h1, a)]]), o.page, AND)
+        P = _solid(_polys([[p(ny - h0, a), p(ny - h0, b), p(ny - h1, b), p(ny - h1, a)]]))
+        if not P:
+            continue
+        P = _clip(P, o.page, AND)
         _put(doc, "Windows", P, mix(sky, deep, 0.35 * a / o.K) if not o.more else o.haze(sky, a))
         X = (o.nx - 1, o.nx - 0.4) if sun == 2 else (1, 0.4)
         y0, y1 = 1 + ny - h1, 1 + ny - h0
         jamb = _polys([[o.at(X[0], y0, b), o.at(X[1], y0, b), o.at(X[1], y1, b), o.at(X[0], y1, b)]])
-        _put(doc, "Windows", _clip(jamb, P, AND) if P else [], mix(o.C[0], deep, 0.25 + 0.4 * a / o.K) if not o.more else o.haze(mix(o.C[0], deep, 0.3), a))
+        _put(doc, "Windows", _clip(_solid(jamb), P, AND) if P and _solid(jamb) else [], mix(o.C[0], deep, 0.25 + 0.4 * a / o.K) if not o.more else o.haze(mix(o.C[0], deep, 0.3), a))
         sill = _polys([[o.at(X[0], y1, a), o.at(X[1], y1, a), o.at(X[1], y1, b), o.at(X[0], y1, b)]])
-        _put(doc, "Windows", _clip(sill, P, AND) if P else [], mix(o.C[2], "#FFFFFF", 0.45) if not o.more else o.haze(mix(o.C[2], "#FFFFFF", 0.45), a))
+        _put(doc, "Windows", _clip(_solid(sill), P, AND) if P and _solid(sill) else [], mix(o.C[2], "#FFFFFF", 0.45) if not o.more else o.haze(mix(o.C[2], "#FFFFFF", 0.45), a))
     o.front(doc, tile)
     seal(doc, W, H)
     title = "Sunlight Falling Through Windows Into A Tunnel Of Geometric Tiles, Long Light Patches On Triangle Floor, Colorful Perspective Hallway"
