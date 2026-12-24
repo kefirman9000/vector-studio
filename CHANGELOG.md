@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.239.0
+- **Two new flag poster styles** in the look of the brutalist flag poster, kept simple: "Flag and big type poster" (one waving flag, six ways to set the name) and "Two flags and big type poster" (any pair).
+
 ## 1.238.1
 - Phone page: the back button closes the open design, editor or sheet again instead of leaving the page, and returns to the same place in the scroll view. An older copy of the page had overwritten this; the build now checks that it is there.
 

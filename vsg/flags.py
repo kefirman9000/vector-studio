@@ -2863,3 +2863,7 @@ from . import flagscene as _flagscene  # noqa: E402
 STYLES.update(_flagscene.STYLES)
 GENERATORS.update(_flagscene.GENERATORS)
 ONE_FLAG += ["flag_fireworks", "flag_porch", "flag_street", "flag_fans", "flag_fan_set"]
+from . import flagposter as _flagposter  # noqa: E402
+STYLES.update(_flagposter.STYLES)
+GENERATORS.update(_flagposter.GENERATORS)
+ONE_FLAG += ["flag_type"]
