@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.233.0
+- **Dithered 3D blobs** (Retro 3D & dither): every blob is a new shape, lit in 3D and shaded with a pixel dither, with soft dithered shadows. The blobs in "Puffy inflated shapes" are now all different too.
+- **CMYK 3D blobs** (Retro 3D & dither): see-through ink blobs that mix where they cross, misregistered colour splits, and full-colour process blobs, in pixel dither or halftone dots.
+- **Monsters and robots with moods** (Collections & stickers): alien, little devil, robot, skeleton, astronaut, ghost, brain, heart, pumpkin and cactus.
+- **Animals with moods**: seven more animals (dog, panda, fox, raccoon, sloth, cow, monkey) and six more moods (dizzy, reading, gift, phone, pizza, gaming).
+- Holiday versions: Christmas, Valentine, Halloween and Easter characters, each in its own category.
+- Removed: fire flames.
+
 ## 1.232.0
 From the big reference folder. Nine new styles:
 - **Animals with moods** (Collections & stickers): duck, capybara, frog, cat, crocodile, goat, bear, penguin, bunny, pig, axolotl and koala, each in 13 moods, with props and sticker rims.

@@ -801,3 +801,5 @@ for _k in ("brutal_love",):
     STYLES[_k], GENERATORS[_k] = _r3.STYLES[_k], _r3.GENERATORS[_k]
 from . import pixdays as _pd  # noqa: E402
 STYLES["pixel_love"], GENERATORS["pixel_love"] = _pd.STYLES["pixel_love"], _pd.GENERATORS["pixel_love"]
+from . import moods as _md  # noqa: E402
+STYLES["mood_love"], GENERATORS["mood_love"] = _md.STYLES["mood_love"], _md.GENERATORS["mood_love"]

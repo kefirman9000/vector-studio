@@ -743,8 +743,6 @@ STYLES["torn_paper"] = "Torn paper pieces"
 GENERATORS["torn_paper"] = _t5.torn_paper
 STYLES["marker_boxes"] = "Marker text boxes and doodles"
 GENERATORS["marker_boxes"] = _t5.marker_boxes
-STYLES["flame_stickers"] = "Racing flame stickers"
-GENERATORS["flame_stickers"] = _t5.flame_stickers
 
 from . import refs8 as _r8   # noqa: E402
 _r8.register(STYLES, GENERATORS, ('card_suits',))
@@ -756,10 +754,8 @@ STYLES.update(_g54.SHEETS)
 GENERATORS.update(_g54.SHEET_GEN)
 
 from . import moods as _md  # noqa: E402
-STYLES.update(_md.STYLES)
-GENERATORS.update(_md.GENERATORS)
+for _k in ("mood_animals", "mood_folk"):
+    STYLES[_k], GENERATORS[_k] = _md.STYLES[_k], _md.GENERATORS[_k]
 from . import geoart60 as _g60  # noqa: E402
 STYLES["medieval_set"] = "Medieval fantasy set"
 GENERATORS["medieval_set"] = _g60.medieval_set
-GENERATORS["flame_stickers"] = _g60.flames
-STYLES["flame_stickers"] = "Fire flames"

@@ -6,7 +6,6 @@
 - cmyk_halftone: CMYK halftone dot patterns, rainbow gradients of dots
 - marker_boxes: black marker text boxes, circles, arrows and underlines, hand drawn
 - mech_drawing: mechanical engineering drawing backgrounds (gears, circles, dimension lines)
-- flame_stickers: fiery flame stickers for racing cars and motorcycles
 - geo_swatches: sets of black and white geometric seamless pattern swatches"""
 import math
 
@@ -459,52 +458,8 @@ def mech_drawing(rng, W, H, pal):
 
 
 # ---------------------------------------------------------------- flame stickers
-def _flame_strip(x0, y0, w, h, n, rng):
-    """Flames licking right: a rounded base on the left and n long tongues, each with deep troughs between them and
-    a tip that curls up a little."""
-    band = h / n
-    pts = [(x0 + w * 0.08, y0 + h), (x0, y0 + h * 0.75), (x0, y0 + h * 0.25), (x0 + w * 0.08, y0)]
-    for k in range(n):                                       # top to bottom
-        yt = y0 + band * k
-        yc = yt + band * 0.5
-        L = w * (0.62 + 0.38 * math.sin(math.pi * (k + 0.5) / n)) * rng.uniform(0.88, 1.05)
-        trough = x0 + w * rng.uniform(0.2, 0.3)
-        pts += [(trough, yt + band * 0.05), (x0 + L * 0.7, yc - band * 0.35), (x0 + L, yc - band * 0.25), (x0 + L * 0.82, yc + band * 0.05),
-                (x0 + L * 0.6, yc + band * 0.3)]
-    pts.append((x0 + w * 0.25, y0 + h))
-    return pts
 
 
-def flame_stickers(rng, W, H, pal):
-    bg = rng.choice(["#FFFFFF", "#111111"])
-    doc = Doc(W, H, bg)
-    pool = [("#FF3B00", "#FF9F1C", "#FFE45C"), ("#3A86FF", "#5EE6EB", "#FFFFFF"), ("#8E5CFF", "#FF5DA2", "#FFE45C"), ("#111111", "#555555", "#AAAAAA"),
-            ("#E40046", "#FF7A00", "#FFD000"), ("#00B37E", "#9CFF57", "#F4FFB0"), ("#FF2E93", "#FF9BD2", "#FFFFFF"), ("#0057FF", "#8A5BFF", "#E6F0FF"),
-            ("#B8860B", "#F2C14E", "#FFF1B8"),
-            ("#2ED3B7", "#C6FF3D", "#FFFFFF")]
-    others = rng.sample([p for k_, p in enumerate(pool) if k_ != 3], 4)
-    sets = others[:3] + [pool[3]] + others[3:]          # the black set stays fourth: on a black ground it's swapped out below
-    n = rng.choice([4, 6])
-    for i, (cx, cy, t) in enumerate(_grid(n, W, H)):
-        c1, c2, c3 = sets[i % len(sets)] if not (bg == "#111111" and i % len(sets) == 3) else sets[0]
-        w, h = t * 0.85, t * 0.55
-        x0, y0 = cx - w / 2, cy - h / 2
-        outline = "#FFFFFF" if bg == "#111111" else "#111111"
-        layers = []
-        for k, (col, sc) in enumerate(((c1, 1.0), (c2, 0.74), (c3, 0.48))):
-            pts = _flame_strip(x0, y0 + h * (1 - sc) / 2, w * sc, h * sc, 4 - k if k < 2 else 2, rng)
-            layers.append((smooth_closed(pts, 0.5), col))
-        doc.add("Flames", Shape(layers[0][0], fill=outline, stroke=outline, width=t * 0.04, join="round"))
-        for p, col in layers:
-            doc.add("Flames", Shape(p, fill=col))
-    title = f"Set of {n} Fiery Flame Stickers for Racing Cars and Motorcycles, Hot Rod Fire Decals in Red, Blue, Purple and Green"
-    return doc, _info("flame_stickers", "Racing Flame Stickers", ["flame stickers", "hot rod flames", "fire decals"],
-                      ["flame", "fire", "sticker", "decal", "racing", "hot rod", "car", "motorcycle", "tribal", "burning", "speed", "biker",
-                       "tattoo", "set", "vector"], [sets[0][0], sets[1][0]], bg, title, [f"Set of {n} Flame Stickers", "Hot Rod Flame Decals"],
-                      f"A set of {n} racing flame stickers.")
-
-
-# ---------------------------------------------------------------- geometric swatches
 def geo_swatches(rng, W, H, pal):
     bg = "#FFFFFF"
     ink = rng.choice(["#111111", "#111111", "#1D3557"])

@@ -168,9 +168,12 @@ def _p_star(x, y, r):
                            y + r * (0.95 if i % 2 == 0 else 0.5) * math.sin(-math.pi / 2 + i * math.pi / 5)) for i in range(10)], 0.35)
 
 
-def _p_blob(x, y, r, k=2.1):
-    return smooth_closed([(x + r * (0.8 + 0.15 * math.sin(i * k)) * math.cos(i * math.tau / 9),
-                           y + r * (0.8 + 0.15 * math.sin(i * k)) * math.sin(i * math.tau / 9)) for i in range(9)], 1.0)
+def _p_blob(rng):
+    """A new lumpy outline every time: a few slow waves of random size round a circle, turned and stretched."""
+    w = [(n, rng.uniform(0.3, 1.0) * a, rng.uniform(0, math.tau)) for n, a in ((2, 0.13), (3, 0.13), (4, 0.06), (5, 0.035))]
+    R = [0.76 + sum(a * math.sin(n * i * math.tau / 40 + p) for n, a, p in w) for i in range(40)]
+    k = 0.93 / max(R)
+    return lambda x, y, r: smooth_closed([(x + r * k * q * math.cos(i * math.tau / 40), y + r * k * q * math.sin(i * math.tau / 40)) for i, q in enumerate(R)], 1.0)
 
 
 def _p_ball(x, y, r):
@@ -186,7 +189,7 @@ def _p_flower(x, y, r):
     return smooth_closed(pts, 1.0)
 
 
-PUFFY_SHAPES = {"hearts": _p_heart, "stars": _p_star, "blobs": _p_blob, "bubbles": _p_ball, "flowers": _p_flower}
+PUFFY_SHAPES = {"hearts": _p_heart, "stars": _p_star, "blobs": None, "bubbles": _p_ball, "flowers": _p_flower}
 
 
 def _puff(doc, fn, x, y, r, col, bg):
@@ -215,7 +218,7 @@ def puffy(rng, W, H, pal):
     for x, y, r in spots:
         k = rng.choice(kinds)
         col = rng.choice(cols)
-        _puff(doc, PUFFY_SHAPES[k], x, y, r, col, bg)
+        _puff(doc, PUFFY_SHAPES[k] or _p_blob(rng), x, y, r, col, bg)
         if k == "flowers":                                     # a puffy center in another color
             c2 = rng.choice([c for c in cols if c != col])
             _puff(doc, _p_ball, x - r * 0.03, y - r * 0.05, r * 0.32, c2, col)

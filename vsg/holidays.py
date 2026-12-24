@@ -607,3 +607,5 @@ for _k in ("brutal_luck", "echo_luck", "luck_panels", "luck_crowd"):            
 from . import pixdays as _pd, pixplaces as _pp  # noqa: E402
 STYLES["pixel_luck"], GENERATORS["pixel_luck"] = _pd.STYLES["pixel_luck"], _pd.GENERATORS["pixel_luck"]
 STYLES["pixel_xmas"], GENERATORS["pixel_xmas"] = _pp.STYLES["pixel_xmas"], _pp.GENERATORS["pixel_xmas"]
+from . import moods as _md  # noqa: E402
+STYLES["mood_spooky"], GENERATORS["mood_spooky"] = _md.STYLES["mood_spooky"], _md.GENERATORS["mood_spooky"]

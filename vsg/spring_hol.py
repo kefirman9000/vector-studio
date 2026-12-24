@@ -373,3 +373,5 @@ def game_day(rng, W, H, pal=None):
 
 
 GENERATORS = {"mardi_gras": mardi_gras, "holi": holi, "easter_eggs": easter_eggs, "shamrocks": shamrocks, "game_day": game_day}
+from . import moods as _md  # noqa: E402
+STYLES["mood_easter"], GENERATORS["mood_easter"] = _md.STYLES["mood_easter"], _md.GENERATORS["mood_easter"]

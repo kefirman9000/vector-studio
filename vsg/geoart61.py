@@ -1,0 +1,353 @@
+"""Soft 3D blobs in dithered light (own designs). Every blob is new: balls melted together, turned, lit from one side and shaded
+with an ordered dither, with a dithered shadow on whatever lies under it."""
+import math
+
+import numpy as np
+
+from .core import Doc, Shape, mix, rect
+from .geoart import _out
+from .retro3d import BAYER, _blend
+
+TAU = math.tau
+# page, then one ramp per blob colour: shadow, middle, light, shine
+SOFT = [("Pastel", "#E0F7F1", ["#1FB98A", "#FF5F88", "#FFA928", "#4F8DFF", "#A070FF"]), ("Pastel", "#FCE4EC", ["#FF5F9E", "#FFA233", "#4FB2FF", "#7F6BFF", "#35C48D"]), ("Candy", "#FFF1DC", ["#FF6A3C", "#FFB81F", "#23B893", "#4A7DFF", "#E84FB0"]),
+        ("Lavender", "#E9E2FA", ["#7E6BFF", "#FF6E9E", "#38BFF2", "#FFB63C", "#4CCB95"]), ("Neon", "#120F22", ["#FF2E93", "#19D3FF", "#B8FF2C", "#FF8A1F", "#8F5BFF"]), ("Neon", "#0B1420", ["#23F0C7", "#FF5D5D", "#FFD52E", "#5C7CFF", "#FF6BE0"]),
+        ("Sunny", "#FFD23C", ["#FF4F6D", "#2C7BFF", "#FFFFFF", "#12B886", "#FF7A1F"]), ("Cobalt", "#2342E0", ["#FF5FA8", "#FFD33C", "#35E0C2", "#FF7B35", "#E9E4FF"]), ("Tomato", "#F2442E", ["#FFC83A", "#FF9EC6", "#2FC6B8", "#FFF1DC", "#3E4BD8"])]
+SHEEN = [("Holographic", "#EFEAFB", ["#2B1E78", "#5B3DF0", "#E858D0", "#FF9F7A", "#FFE67A", "#8FF2DC", "#FFFFFF"]), ("Oil Slick", "#0C0B14", ["#1B0E45", "#4A1FB8", "#E0329A", "#FF7A3C", "#FFD84A", "#4DE8D0", "#F4FFFB"]),
+         ("Sunset", "#FFE9D6", ["#3A1466", "#A3217F", "#F0485E", "#FF8B45", "#FFC95C", "#FFF3C9"]), ("Ocean", "#DDF4FA", ["#0B1F5C", "#1C50D8", "#1FA5EE", "#4FE3D3", "#C9FBE0", "#FFFFFF"]), ("Lava", "#160A10", ["#36071F", "#92102F", "#F02E2E", "#FF7F1F", "#FFD23C", "#FFF7D0"]),
+         ("Acid", "#0E1410", ["#0A3B2C", "#0F8A53", "#5BE02D", "#D8FF3C", "#FFFFD6"])]
+INK = [("Black And Yellow", "#FFCF2E", ["#17131A", "#FFFBEC"]), ("Blue And Coral", "#FF8F7A", ["#1E2FC4", "#F3F5FF"]), ("Pink And Black", "#FF7EB6", ["#17101A", "#FFE3EF"]), ("Green Screen", "#0A1A0E", ["#0F5A24", "#7CFF8E"]), ("Red And Sky Blue", "#8CCBEF", ["#C4201C", "#FFF4E2"]), ("Purple And Mint", "#7FE3BF", ["#4A1C96", "#FBF3FF"])]
+
+
+def _balls(rng):
+    """The balls that melt into one blob: (x, y, z, radius) and how softly they join."""
+    v = rng.uniform
+    kind = rng.choice(["lump", "lump", "lump", "pebble", "worm", "arms", "ring", "drip"])
+    if kind == "lump":
+        n = rng.randint(4, 7)
+        B = [(v(-0.5, 0.5), v(-0.5, 0.5), v(-0.4, 0.4), v(0.26, 0.5)) for _ in range(n)]
+        k = v(0.25, 0.4)
+    elif kind == "pebble":                                                    # three corners, like a worn stone
+        a0, n = v(0, TAU), rng.choice([3, 3, 4])
+        B = [(v(0.36, 0.56) * math.cos(a0 + TAU * i / n + v(-0.25, 0.25)), v(0.36, 0.56) * math.sin(a0 + TAU * i / n + v(-0.25, 0.25)), v(-0.08, 0.08), v(0.24, 0.4)) for i in range(n)] + [(0, 0, 0, 0.42)]
+        k = v(0.3, 0.42)
+    elif kind == "worm":
+        a, b, p = v(0.7, 1.0), v(0.3, 0.55), v(0, TAU)
+        B = [(a * (i / 4 - 1) * 0.9, b * math.sin(i * 0.78 + p), 0.22 * math.cos(i * 0.6 + p), 0.2 + 0.07 * math.sin(i * 1.1 + p)) for i in range(9)]
+        k = 0.24
+    elif kind == "arms":
+        n = rng.randint(4, 7)
+        B = [(0, 0, 0, v(0.34, 0.44))]
+        for i in range(n):
+            a, h = TAU * i / n + v(-0.2, 0.2), v(-0.5, 0.5)
+            r, c = v(0.62, 0.86), math.cos(h)
+            B += [(r * c * math.cos(a), r * c * math.sin(a), r * math.sin(h), v(0.15, 0.25)), (r * 0.6 * c * math.cos(a), r * 0.6 * c * math.sin(a), r * 0.6 * math.sin(h), 0.15)]
+        k = v(0.2, 0.28)
+    elif kind == "ring":
+        p, m = v(0, TAU), rng.choice([2, 3, 4])
+        B = [((0.6 + 0.06 * math.sin(m * a + p)) * math.cos(a), (0.6 + 0.06 * math.sin(m * a + p)) * math.sin(a), 0.1 * math.sin(2 * a + p), 0.2 + 0.06 * math.sin(m * a + p * 2)) for a in (TAU * i / 14 for i in range(14))]
+        k = 0.14
+    else:                                                                     # a heavy drop with a neck
+        B = [(0, 0.35, 0, v(0.42, 0.52)), (v(-0.08, 0.08), -0.15, 0, 0.26), (v(-0.14, 0.14), -0.5, 0, 0.17), (v(-0.2, 0.2), -0.8, 0, v(0.12, 0.22)), (v(-0.5, 0.5), 0.5, 0.1, 0.25)]
+        k = 0.24
+    return B, k, kind
+
+
+def _blob(rng, n, light):
+    """One blob on an n x n grid: covered or not, its own light 0..1, and how far the surface leans three ways."""
+    B, k, kind = _balls(rng)
+    ax, ay, az = (rng.uniform(-0.7, 0.7), rng.uniform(-0.7, 0.7), rng.uniform(0, TAU)) if kind != "ring" else (rng.uniform(-0.85, 0.85), rng.uniform(-0.6, 0.6), 0)
+    P = np.array([b[:3] for b in B], float)
+    r = np.array([b[3] for b in B], float)
+    for a, i, j in ((ax, 1, 2), (ay, 0, 2), (az, 0, 1)):
+        c, s = math.cos(a), math.sin(a)
+        P[:, i], P[:, j] = P[:, i] * c - P[:, j] * s, P[:, i] * s + P[:, j] * c
+    lo, hi = (P - r[:, None]).min(0), (P + r[:, None]).max(0)                 # to the middle, and to one size
+    P -= (lo + hi) / 2
+    s = 0.93 / max(np.hypot(P[:, 0], P[:, 1]) + r + k * 0.12)
+    P, r, k = P * s, r * s, k * s
+    wob = [(rng.uniform(1.6, 3.4), rng.uniform(1.6, 3.4), rng.uniform(1.6, 3.4), rng.uniform(0, TAU)) for _ in range(2)]
+
+    def field(x, y, z):
+        e = 0.0
+        for (a, b, c), q in zip(P, r):
+            e = e + np.exp(-(np.sqrt((x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2) - q) / (k * 0.42))
+        d = -np.log(e + 1e-30) * k * 0.42
+        for a, b, c, p in wob:
+            d = d + 0.018 * np.sin(a * 2 * x + p) * np.sin(b * 2 * y + p * 1.7) * np.sin(c * 2 * z + p * 0.6)
+        return d
+    g = (np.arange(n) + 0.5) / n * 2.1 - 1.05
+    x, y = np.meshgrid(g, g)
+    x, y = x.ravel(), y.ravel()
+    z = np.full(x.shape, -1.35)
+    on = np.arange(x.size)
+    hit = np.zeros(x.size, bool)
+    for _ in range(46):
+        d = field(x[on], y[on], z[on])
+        z[on] += d * 0.86
+        got = d < 0.004
+        hit[on[got]] = True
+        on = on[~got & (z[on] < 1.3)]
+        if not on.size:
+            break
+    I = np.where(hit)[0]
+    X, Y, Z, h = x[I], y[I], z[I], 0.012
+    N = np.stack([field(X + h, Y, Z) - field(X - h, Y, Z), field(X, Y + h, Z) - field(X, Y - h, Z), field(X, Y, Z + h) - field(X, Y, Z - h)])
+    N /= np.sqrt((N ** 2).sum(0)) + 1e-9
+    lx, ly, lz = light
+    dif = N[0] * lx + N[1] * ly + N[2] * lz
+    near = np.clip(field(X + N[0] * 0.2, Y + N[1] * 0.2, Z + N[2] * 0.2) / 0.2, 0, 1)           # creases stay darker
+    lit = np.ones(X.size)                                                     # its own shadow on itself
+    t = 0.09
+    for _ in range(9):
+        d = field(X + lx * t, Y + ly * t, Z + lz * t)
+        lit = np.minimum(lit, np.clip(9 * d / t + 0.35, 0, 1))
+        t += 0.085
+    hz = lz - 1.0
+    hl = math.sqrt(lx * lx + ly * ly + hz * hz)
+    shine = np.clip((N[0] * lx + N[1] * ly + N[2] * hz) / hl, 0, 1)
+    edge = np.clip(1 + N[2], 0, 1)
+    v = 0.07 + 0.27 * near * (0.6 + 0.4 * N[1] * -1) + 0.5 * np.clip(dif * 0.88 + 0.12, 0, 1) * (0.3 + 0.7 * lit)
+    v = v + 0.1 * edge ** 3 * np.clip(N[0] * -lx + N[1] * -ly, 0, 1)                             # a little light back from the page
+    gl = np.clip((shine - 0.945) / 0.04, 0, 1)
+    out = [np.zeros(n * n) for _ in range(3)]
+    out[0][I], out[1][I], out[2][I] = np.clip(v, 0, 0.93), gl, 0.5 + 0.5 * np.clip(0.75 * N[1] * -1 + 0.6 * N[0] * -1 + 0.5 * np.sin(2.2 * X + 1.7 * Y), -1, 1)
+    return hit.reshape(n, n), [a.reshape(n, n) for a in out]
+
+
+def _soft(M, r):
+    """Blur a mask with two box passes."""
+    for ax in (0, 1, 0, 1):
+        q = np.cumsum(np.pad(M, [(r + 1, r) if a == ax else (0, 0) for a in (0, 1)], mode="constant"), axis=ax)
+        n = M.shape[ax]
+        M = (np.take(q, np.arange(n) + 2 * r + 1, ax) - np.take(q, np.arange(n), ax)) / (2 * r + 1)
+    return M
+
+
+def _pixels(doc, layer, idx, px, cols, W, H):
+    """Runs of one colour as rectangles, painted from the top left. Each reaches well under the runs painted after it, to the right
+    and below, so no line can show between two pixels; where only the page follows it ends on the grid."""
+    rows, n = idx.shape
+    I = np.zeros((rows + 1, n + 1), int)
+    I[:rows, :n] = idx
+    e = px * 0.6
+    for j in range(rows):
+        r, low = I[j], I[j + 1] > 0
+        cut = np.where((np.diff(r) != 0) | (np.diff(low) != 0))[0] + 1
+        cut = np.concatenate(([0], cut, [n]))
+        for a, b in zip(cut[:-1], cut[1:]):
+            if a >= b or not r[a]:
+                continue
+            down, right = low[a], r[b] > 0
+            if right and down and not low[b]:                                 # nothing would cover the corner
+                doc.add(layer, Shape(rect(a * px, j * px, min(W, b * px + e) - a * px, min(H, (j + 1) * px) - j * px), fill=cols[r[a]]))
+                right = False
+            doc.add(layer, Shape(rect(a * px, j * px, min(W, b * px + e * right) - a * px, min(H, (j + 1) * px + e * down) - j * px), fill=cols[r[a]]))
+
+
+def dither_blobs(rng, W, H, pal=None):
+    ch, v = rng.choice, rng.uniform
+    look = ch(["soft", "soft", "soft", "soft", "sheen", "sheen", "ink"])
+    how = ch(["scatter", "scatter", "scatter", "pile", "pile", "giant", "grid"])
+    nm, bg, C = ch({"soft": SOFT, "sheen": SHEEN, "ink": INK}[look])
+    m = min(W, H)
+    px = m / ch([150, 180, 210] if how != "giant" else [130, 160, 190])
+    cols, rows = math.ceil(W / px), math.ceil(H / px)
+    if cols * rows > 75000:
+        px *= math.sqrt(cols * rows / 75000)
+        cols, rows = math.ceil(W / px), math.ceil(H / px)
+    M, A = m / px, cols / rows
+    # ---- where they lie: x, y, half size, all in cells
+    S = []
+    if how == "grid":
+        ny = ch([2, 3, 3, 4])
+        nx = max(2, round(ny * A)) if A >= 1 else ny
+        ny = ny if A >= 1 else max(2, round(nx / A))
+        c = min(cols / nx, rows / ny)
+        S = [(cols * (i + 0.5) / nx, rows * (j + 0.5) / ny, c * v(0.4, 0.44)) for j in range(ny) for i in range(nx)]
+    elif how == "giant":
+        n = ch([3, 4, 5]) + (max(A, 1 / A) > 1.7)
+        for i in range(n):
+            for _ in range(60):
+                q = (v(0.05, 0.95) * cols, v(0.05, 0.95) * rows, M * v(0.3, 0.6) * (1 if i < 3 else 0.6))
+                if all(math.hypot(q[0] - a, q[1] - b) > (q[2] + r) * 0.72 for a, b, r in S):
+                    S.append(q)
+                    break
+    else:
+        tight, big = (0.97, 0.2) if how == "scatter" else (0.7, 0.24)
+        for i in range(1400):
+            f = 1 - i / 1400
+            r = M * (big * (0.5 + 0.5 * f) * v(0.72, 1.0))
+            x, y = v(r, cols - r) if how == "scatter" else v(0, cols), v(r, rows - r) if how == "scatter" else v(0, rows)
+            if all(math.hypot(x - a, y - b) > (r + c) * tight for a, b, c in S):
+                S.append((x, y, r))
+            if len(S) >= (60 if how == "pile" else 34):
+                break
+        S.sort(key=lambda q: q[2] * v(0.8, 1.2), reverse=how == "pile")
+    sg = ch([-1, 1])
+    L = (sg * v(0.4, 0.62), -v(0.5, 0.72), -0.75)
+    q = math.sqrt(sum(a * a for a in L))
+    L = tuple(a / q for a in L)
+    # ---- one ramp for the page and one for each colour
+    dark = sum(int(bg[i:i + 2], 16) for i in (1, 3, 5)) < 200
+    page = [mix(bg, "#000000" if not dark else "#000000", 0.5), mix(bg, "#1B1436", 0.2 if not dark else 0.45), bg]
+    if look == "ink":
+        page = [C[0], bg] if bg == C[1] else [mix(bg, C[0], 0.9), bg]
+        ramps = [C]
+    elif look == "sheen":
+        ramps = [C]
+    else:
+        ramps = [[mix(mix(c, "#2A0F5C", 0.62), "#000000", 0.12), mix(c, "#4A1470", 0.26), c, mix(c, "#FFFFFF", 0.42), mix(c, "#FFFFFF", 0.9)] for c in C]
+    R = np.zeros((rows, cols), int)
+    V = np.ones((rows, cols))
+    rng.shuffle(ramps)
+    last = None
+    far = {"scatter": 0.16, "grid": 0.16, "pile": 0.2, "giant": 0.12}[how]
+    for i, (x, y, r) in enumerate(S):
+        n = max(8, round(2 * r * 1.05))
+        hit, (lum, gl, lean) = _blob(rng, n, L)
+        x0, y0 = round(x - n / 2), round(y - n / 2)
+        pick = [k for k in range(len(ramps)) if k != last] or [0]
+        last = ch(pick)
+        k = len(ramps[last]) - 1
+        if look == "sheen":
+            val = np.clip(0.1 + 0.62 * lean * (0.35 + 0.65 * np.clip(lum * 1.5, 0, 1)) + 0.26 * lum, 0, 0.9)
+        elif look == "ink":
+            val = np.clip(lum * 1.32 - 0.1, 0, 1)
+        else:
+            val = lum * 0.86
+        val = np.clip(val + gl * (1 - val), 0, 1)
+        # the shadow first: thrown away from the light, soft, over everything below
+        dx, dy, b = round(-L[0] * r * far * 2.4), round(-L[1] * r * far * 2.4), max(1, round(r * 0.07))
+        pad = 3 * b + 2
+        sh = np.clip((_soft(np.pad(hit.astype(float), pad), b) - 0.14) / 0.86, 0, 1)
+        for a, X0, Y0, what in ((sh, x0 + dx - pad, y0 + dy - pad, "shadow"), (hit, x0, y0, "blob")):
+            h, w = a.shape
+            u0, u1, w0, w1 = max(0, X0), min(cols, X0 + w), max(0, Y0), min(rows, Y0 + h)
+            if u0 >= u1 or w0 >= w1:
+                continue
+            sl, src = (slice(w0, w1), slice(u0, u1)), (slice(w0 - Y0, w1 - Y0), slice(u0 - X0, u1 - X0))
+            if what == "shadow":
+                on = R[sl] == 0
+                V[sl] *= np.where(on, 1 - a[src] * (0.56 if look != "ink" else 0.62), 1 - a[src] * 0.55)
+            else:
+                g = a[src]
+                R[sl][g] = last + 1
+                V[sl][g] = val[src][g]
+    th = np.tile(BAYER, (rows // 8 + 2, cols // 8 + 2))[:rows, :cols]
+    pal_, idx = [None], np.zeros((rows, cols), int)
+    for i, ramp in enumerate([page] + ramps):
+        on = R == i
+        q = np.clip(np.floor(V * (len(ramp) - 1) + th * 0.998), 0, len(ramp) - 1).astype(int)
+        idx[on] = q[on] + len(pal_)
+        pal_ += ramp
+    idx[idx == len(page)] = 0                                                 # the bare page needs no pixels
+    doc = Doc(W, H, bg)
+    _pixels(doc, "Blobs", idx, px, pal_, W, H)
+    say = {"scatter": "Floating Soft Blobs", "pile": "Pile Of Overlapping Squishy Blobs", "giant": "Giant Close Up Blobs", "grid": "Rows Of Different Soft Blobs"}[how]
+    title = f"Dithered 3D {say} In {nm} Colors, Retro Pixel Shading With Soft Shadows, Abstract Organic Shapes Background"
+    return doc, _out("dither_blobs", "Dithered 3D Blobs", title, ["Dithered 3D Blobs", "Retro Pixel Blob Shapes", "Squishy Organic Shapes"], "Soft 3D blobs, no two alike, shaded with an ordered dither.",
+                     ["dither", "blob", "3d", "pixel", "retro", "organic", "abstract", "fluid", "puffy", "bitmap", "y2k", "squishy", "gradient", "metaball", nm.lower()], (C + C)[:3], bg)
+
+
+INKS = ["#00AEEF", "#EC008C", "#FFE600", "#231F20"]
+
+
+def _screen(rows, cols, how, k, cell):
+    """The threshold for one ink. pixel: the ordered dither, shifted for each ink. dot: round dots on a turned grid, as in print."""
+    if how == "pixel":
+        a, b = ((0, 0), (3, 5), (6, 2), (1, 4))[k]
+        return np.roll(np.tile(BAYER, (rows // 8 + 2, cols // 8 + 2)), (a, b), (0, 1))[:rows, :cols] * 0.98 + 0.01
+    t = math.radians((15, 75, 0, 45)[k])
+    y, x = np.mgrid[0:rows, 0:cols] + 0.5
+    u, w = (x * math.cos(t) + y * math.sin(t)) / cell * TAU, (-x * math.sin(t) + y * math.cos(t)) / cell * TAU
+    q = (2 - np.cos(u) - np.cos(w)) / 4                                       # 0 at the middle of a dot
+    return np.clip(np.argsort(np.argsort(q.ravel())).reshape(q.shape) / q.size, 0.01, 0.99)
+
+
+def cmyk_blobs(rng, W, H, pal=None):
+    ch, v = rng.choice, rng.uniform
+    how = ch(["cross", "cross", "cross", "split", "split", "process", "process"])
+    lay = ch({"cross": ["pile", "pile", "giant"], "split": ["scatter", "giant", "pile"], "process": ["scatter", "pile", "giant"]}[how])
+    net = ch(["pixel", "pixel", "dot"])
+    paper = ch(["#FFFFFF", "#F6F2E9", "#FBF6EA"])
+    m, A = min(W, H), max(W / H, H / W)
+    px = m / (ch([170, 200, 230]) if net == "pixel" else 330)
+    top = 80000 if net == "pixel" else 150000
+    if (W / px) * (H / px) > top:
+        px = math.sqrt(W * H / top)
+    cols, rows = math.ceil(W / px), math.ceil(H / px)
+    M = m / px
+    S = []
+    want, sizes, tight = {"pile": (26, (0.13, 0.27), 0.55 if how == "cross" else 0.72), "giant": (6, (0.26, 0.5), 0.62 if how != "cross" else 0.5), "scatter": (24, (0.09, 0.21) if how != "split" else (0.14, 0.24), 0.98)}[lay]
+    want = round(want * min(2.2, A / 1.4))
+    for i in range(1200):
+        r = M * (sizes[1] + (sizes[0] - sizes[1]) * (i / 1200) ** 0.5) * v(0.85, 1.0)
+        x, y = (v(r, cols - r), v(r, rows - r)) if lay == "scatter" else (v(0, cols), v(0, rows))
+        if all(math.hypot(x - a, y - b) > (r + c) * tight for a, b, c in S):
+            S.append((x, y, r))
+            if len(S) >= want:
+                break
+    sg = ch([-1, 1])
+    L = [sg * v(0.4, 0.6), -v(0.5, 0.7), -0.75]
+    q = math.sqrt(sum(a * a for a in L))
+    L = tuple(a / q for a in L)
+    D = np.zeros((4, rows, cols))                                             # how much of each ink lies where
+
+    def lay_on(P, g, val, X0, Y0, add=False):
+        h, w = g.shape
+        u0, u1, w0, w1 = max(0, X0), min(cols, X0 + w), max(0, Y0), min(rows, Y0 + h)
+        if u0 < u1 and w0 < w1:
+            sl, sr = (slice(w0, w1), slice(u0, u1)), (slice(w0 - Y0, w1 - Y0), slice(u0 - X0, u1 - X0))
+            P[sl] = np.maximum(P[sl], val[sr]) if add else np.where(g[sr], val[sr], P[sl])
+    a0 = v(0, TAU)
+    off = [(math.cos(a0 + TAU * i / 3), math.sin(a0 + TAU * i / 3)) for i in range(3)]
+    slip = v(0.05, 0.12)
+    used = []
+    mixes = [(1, 0.12, 0), (0.1, 1, 0.1), (0, 0.2, 1), (0, 0.9, 1), (1, 0, 0.95), (0.9, 0.85, 0), (0, 0.5, 1), (0.6, 0, 0.9), (0.1, 0.75, 0.3)]
+    rng.shuffle(mixes)
+    for i, (x, y, r) in enumerate(S):
+        n = max(10, round(2.1 * r))
+        hit, (lum, gl, lean) = _blob(rng, n, L)
+        x0, y0 = round(x - n / 2), round(y - n / 2)
+        dark = np.clip((0.8 - lum) / 0.68, 0, 1)                              # 0 in the light, 1 in the shade
+        shine = 1 - gl
+        if how == "cross":                                                    # one ink for each blob: they mix where they cross
+            near = [min([(math.hypot(x - a, y - b) / (r + c), v(0, 1)) for (a, b, c), z in zip(S, used) if z == q] or [(9, v(0, 1))]) for q in range(3)]
+            k = near.index(max(near))                                         # never the ink of the blob beside it, if it can be helped
+            used.append(k)
+            lay_on(D[k], hit, np.clip(0.2 + 1.0 * dark ** 0.85, 0, 1) * shine, x0, y0)
+            if i % 3 == 0:                                                    # some get a second ink in the shade
+                k2 = (k + ch([1, 2])) % 3
+                lay_on(D[k2], hit, np.clip(dark * 1.5 - 0.75, 0, 1) * shine * hit, x0, y0, True)
+        elif how == "split":                                                  # all three inks, printed a little beside each other
+            d = r * slip * 2
+            for k in range(3):
+                e = np.clip(dark * 1.12 + 0.3 * (np.clip(1 - np.abs(lean * 3 - k), 0, 1) - 0.45), 0, 1) * shine
+                lay_on(D[k], hit, e, x0 + round(off[k][0] * d), y0 + round(off[k][1] * d))
+        else:                                                                 # process colour: a mix for each blob, black in the creases
+            c = mixes[i % len(mixes)]
+            pad = 8
+            b = max(1, round(r * 0.07))
+            sh = np.clip((_soft(np.pad(hit.astype(float), 3 * b + pad), b) - 0.14) / 0.86, 0, 1)
+            o = 3 * b + pad
+            lay_on(D[3], sh > 0, sh * 0.5, x0 - o - round(L[0] * r * 0.3), y0 - o - round(L[1] * r * 0.3), True)
+            for k in range(3):
+                lay_on(D[k], hit, np.clip(c[k] * (0.45 + 0.75 * dark) + 0.45 * np.clip(dark - 0.62, 0, 1), 0, 1) * shine, x0, y0)
+            lay_on(D[3], hit, np.clip(dark * 1.5 - 1.0, 0, 0.7), x0, y0)
+    idx = np.zeros((rows, cols), int)
+    cell = max(5.0, M / ch([48, 58, 68]))
+    for k in range(4):
+        idx += (D[k] > _screen(rows, cols, net, k, cell)).astype(int) << k
+    pal_ = [paper] + [_blend(paper, INKS, k, "multiply") for k in range(1, 16)]
+    doc = Doc(W, H, paper)
+    _pixels(doc, "Inks", idx, px, pal_, W, H)
+    say = {"cross": "Overlapping Transparent Blobs", "split": "Misregistered Color Split Blobs", "process": "Full Color Squishy Blobs"}[how]
+    grain = "Pixel Dither" if net == "pixel" else "Halftone Dots"
+    title = f"CMYK 3D {say} In {grain}, Cyan Magenta Yellow Overprint, Retro Print Style Abstract Organic Shapes Background"
+    return doc, _out("cmyk_blobs", "CMYK 3D Blobs", title, ["CMYK 3D Blobs", "Overprint Blob Shapes", "Halftone Organic Shapes"], "Soft 3D blobs in cyan, magenta and yellow ink that mix where they cross; no two alike.",
+                     ["cmyk", "blob", "3d", "overprint", "halftone", "dither", "cyan", "magenta", "yellow", "print", "retro", "organic", "abstract", "riso", "screen print", "y2k"], INKS[:3], paper)
+
+
+STYLES = {"dither_blobs": "Dithered 3D blobs", "cmyk_blobs": "CMYK 3D blobs"}
+GENERATORS = {"dither_blobs": dither_blobs, "cmyk_blobs": cmyk_blobs}

@@ -1,6 +1,8 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
-    "1.232.0": [("Collections & stickers", "mood_animals"), ("Collections & stickers", "medieval_set"), ("Collections & stickers", "flame_stickers"), ("Badges, frames, dividers", "gothic_frames"),
+    "1.233.0": [("Retro 3D & dither", "dither_blobs"), ("Retro 3D & dither", "cmyk_blobs"), ("Collections & stickers", "mood_folk"), ("Christmas", "mood_xmas"), ("Valentine's Day", "mood_love"),
+                ("Holiday scenes", "mood_spooky"), ("Spring holidays", "mood_easter"), ("Collections & stickers", "mood_animals")],
+    "1.232.0": [("Collections & stickers", "mood_animals"), ("Collections & stickers", "medieval_set"), ("Badges, frames, dividers", "gothic_frames"),
                 ("Badges, frames, dividers", "lace_hearts"), ("Badges, frames, dividers", "nouveau_frames"), ("Textures", "pool_light")]
                + [("Retro 3D & dither", k) for k in ("word_arrows", "y2k_space", "diner_poster", "ogee_lines", "stripe_river")],
     "1.231.0": [("Retro 3D & dither", k) for k in ("tunnel_beams", "tunnel_light", "tile_tunnel", "truss_tunnel", "tile_beams", "stripe_beams", "sun_tiles")],
@@ -137,7 +139,7 @@ NEW = {
                                                   "flag_set", "flag_round_set", "flag_bunting", "us_historic", "us_evolution", "signal_flags")],
     "1.108.0": [("Badges, frames, dividers", "gothic_frames"), ("Badges, frames, dividers", "lace_hearts"), ("Tech & digital", "y2k_windows"),
                 ("Tech & digital", "mech_drawing"), ("Collections & stickers", "torn_paper"), ("Collections & stickers", "marker_boxes"),
-                ("Collections & stickers", "flame_stickers"), ("Textures", "cmyk_halftone"), ("Textures", "geo_swatches")],
+                ("Textures", "cmyk_halftone"), ("Textures", "geo_swatches")],
     "1.107.0": [("Seamless patterns", "xmas_quilt")] + [("Christmas", k) for k in ("xmas_card_set", "xmas_village", "candy_border", "xmas_stamps",
                                                                                  "xmas_lux_card", "xmas_cutouts")],
     "1.106.0": [("World cultures", "ramadan_cards"), ("World cultures", "cny_modern"), ("Seamless patterns", "islamic_pattern"),

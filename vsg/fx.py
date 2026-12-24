@@ -1143,7 +1143,6 @@ FX_CAT.setdefault("Tech & digital", {}).update({
 FX_CAT.setdefault("Collections & stickers", {}).update({
     "torn_paper": [(bob, ["Paper"], dict(amp=0.006, period=3.2))],
     "marker_boxes": [(reveal, ["Marks"], {})],
-    "flame_stickers": [(wave, ["Flames"], dict(mode="x", bands=3, period=1.6, amount=0.3))],
 })
 FX_CAT.setdefault("Textures", {}).update({
     "cmyk_halftone": [(wave, ["Ink 1", "Ink 2", "Ink 3", "Ink 4", "Dots"], dict(mode="x", bands=2, period=3.0, amount=0.3))],

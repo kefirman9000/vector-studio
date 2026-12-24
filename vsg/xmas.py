@@ -925,3 +925,5 @@ def _again(name):
 
 
 STYLES['xmas_snow_border'], GENERATORS['xmas_snow_border'] = 'Snowflake border background', _again('snow_border')
+from . import moods as _md  # noqa: E402
+STYLES["mood_xmas"], GENERATORS["mood_xmas"] = _md.STYLES["mood_xmas"], _md.GENERATORS["mood_xmas"]
