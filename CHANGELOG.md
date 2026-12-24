@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.231.0
+Seven crossings of our own looks, in Retro 3D & dither:
+- **Tunnels**: beams that cross and turn inside the triangle tunnel (with shadows on the floor), sunlight falling through windows into the tunnel, a room with another geometric tile on every wall, and a tunnel made only of striped pipes.
+- **Beams**: beams dressed in triangle tiles behind a tiled frame, and beams, crosses and cube frames drawn with nothing but stripes.
+- **Hard light, dressed**: the sunny terrace with stripes, checks and triangles on every solid. The patterns darken where a shadow falls.
+
 ## 1.230.0
 Fifteen new styles in Retro 3D & dither:
 - **Hard light**: stairs, leaning beams, gates and columns in flat colours. Every shadow is worked out and bends correctly over steps, floors and walls.

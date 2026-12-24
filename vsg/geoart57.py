@@ -639,20 +639,71 @@ class _Sun:
                     continue
                 if not P or len(f) < 5 and o.buried(b, n, f):
                     continue
+                D = o.dress(b, n, d, f) if b.get("wear") else None            # (shape, its colour, that colour in the shade)
+                if D:
+                    D = (_clip(D[0], P, AND), D[1], D[2])
                 if _dot(n, o.L) <= 0.02:
-                    A.setdefault(mix(c, s, 0.85), []).extend(P)
+                    A.setdefault((0, mix(c, s, 0.85)), []).extend(P)
+                    if D and D[0]:
+                        A.setdefault((2, mix(D[1], D[2], 0.85)), []).extend(D[0])
                     continue
-                lit, dim = (c, s) if n[2] > 0.5 else (pale, mix(c, s, 0.3))
-                A.setdefault(lit, []).extend(P)
+                flat = n[2] > 0.5
+                lit, dim = (c, s) if flat else (pale, mix(c, s, 0.3))
+                A.setdefault((0, lit), []).extend(P)
                 Q = _clip(o.shade(b, n, d), P, AND)
                 if Q:
-                    A.setdefault(dim, []).extend(Q)
-            for i, k in enumerate(sorted(A, key=luminance, reverse=True)):     # the shadows lie on top
+                    A.setdefault((1, dim), []).extend(Q)
+                if D and D[0]:
+                    A.setdefault((2, D[1] if flat else mix(D[1], "#FFFFFF", 0.2)), []).extend(D[0])
+                    Q = _clip(Q, D[0], AND) if Q else Q
+                    if Q:
+                        A.setdefault((3, D[2] if flat else mix(D[1], D[2], 0.45)), []).extend(Q)
+            for i, k in enumerate(sorted(A, key=lambda k: (k[0], -luminance(k[1])))):      # the shadows lie on top
                 w = min(o.W, o.H) * (0.0004 if i else 0.002)
-                doc.add("Things", Shape(evenodd=True, path=_to_path(_union(A[k])), fill=k, stroke=k, width=w, join="miter"))
+                doc.add("Things", Shape(evenodd=True, path=_to_path(_union(A[k])), fill=k[1], stroke=k[1], width=w, join="miter"))
+
+    def dress(o, b, n, d, f):
+        """A pattern on a face, laid out in the world, so it runs on from one solid to the next."""
+        kind, c, s, u = b["wear"]
+        i = max(range(3), key=lambda q: abs(n[q]))
+        round_ = len(b["G"]) > 12
+        if round_ and (i == 2 or kind != "bands"):
+            return None
+        a1, a2 = ((1, 2), (0, 2), (0, 1))[i]
+        P = [b["P"][q] for q in f]
+        lo = [math.floor(min(p[q] for p in P) / u) for q in (a1, a2)]
+        hi = [math.ceil(max(p[q] for p in P) / u) for q in (a1, a2)]
+        if (hi[0] - lo[0]) * (hi[1] - lo[1]) > 6000:
+            m = [(sum(p[q] for p in P) / len(P)) / u for q in (a1, a2)]
+            lo, hi = [int(max(l, q - 38)) for l, q in zip(lo, m)], [int(min(h, q + 38)) for h, q in zip(hi, m)]
+
+        def at(x, y):
+            p = [0, 0, 0]
+            p[a1], p[a2] = x * u, y * u
+            p[i] = (d - n[a1] * p[a1] - n[a2] * p[a2]) / n[i]
+            return o.at(p)
+        R = []
+        if kind == "bands":
+            R = [[at(lo[0], y), at(hi[0], y), at(hi[0], y + 0.5), at(lo[0], y + 0.5)] for y in range(lo[1], hi[1])]
+        elif kind == "bars":
+            R = [[at(x, lo[1]), at(x + 0.5, lo[1]), at(x + 0.5, hi[1]), at(x, hi[1])] for x in range(lo[0], hi[0])]
+        else:
+            for x in range(lo[0], hi[0]):
+                for y in range(lo[1], hi[1]):
+                    if kind == "check":
+                        if (x + y) % 2:
+                            R.append([at(x, y), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)])
+                    elif kind == "slant":
+                        R.append([at(x, y), at(x + 0.5, y), at(x, y + 0.5)])
+                        R.append([at(x + 1, y), at(x + 1, y + 0.5), at(x + 0.5, y + 1), at(x, y + 1)])
+                    elif kind == "dots":
+                        R.append([at(x + 0.5 + 0.27 * math.cos(t), y + 0.5 + 0.27 * math.sin(t)) for t in (TAU * q / 20 for q in range(20))])
+                    else:                                                     # triangles: two of the four in every square
+                        R += [[at(x, y), at(x + 1, y), at(x + 0.5, y + 0.5)], [at(x, y + 1), at(x + 1, y + 1), at(x + 0.5, y + 0.5)]]
+        return _union(_polys(R)), c, s
 
 
-def sun_steps(rng, W, H, pal=None):
+def sun_steps(rng, W, H, pal=None, dressed=False):
     floor, wall, low, C = _colors(rng, SUN)
     doc = Doc(W, H, floor[0])
     v, ch, m = rng.uniform, rng.choice, min(W, H)
@@ -794,6 +845,22 @@ def sun_steps(rng, W, H, pal=None):
             k += 1
             if k > 1:
                 break
+    if dressed:                                                               # every colour gets a pattern of its own
+        kinds = rng.sample(["tri", "bars", "bands", "check", "slant", "dots"], 6)
+        kinds.sort(key=lambda k: k in ("bands", "dots"))
+        look = {}
+        for i, q in enumerate(C):
+            p = C[(i + 1) % len(C)] if i % 2 == 0 else (mix(q[0], "#FFFFFF", 0.72), mix(q[1], "#FFFFFF", 0.35))
+            look[q] = (kinds[i % 6], p[0], p[1], {"tri": 0.5, "bars": 0.3, "bands": 0.3, "check": 0.36, "slant": 0.36, "dots": 0.36}[kinds[i % 6]])
+        g = ch([("tri", 1.0), ("check", 0.9), ("bars", 0.8), ("tri", 0.8)])
+        look[floor] = (g[0], mix(floor[0], floor[1], 0.17), mix(floor[1], floor[0], 0.17), g[1])
+        look[wall] = ("bands", mix(wall[0], wall[1], 0.14), mix(wall[1], wall[0], 0.14), 0.7)
+        for b in o.B:
+            w = look.get(b["col"])
+            if w and len(b["G"]) > 12:
+                w = ("bands", w[1], w[2], 0.3)
+            if w and not b["ball"] and b["col"] != low:
+                b["wear"] = w
     o.draw(doc)
     seal(doc, W, H)
     name = {"stairs": "Stairs", "wide": "Broad Steps", "ziggurat": "Stepped Pyramid"}[kind]

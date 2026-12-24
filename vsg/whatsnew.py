@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.231.0": [("Retro 3D & dither", k) for k in ("tunnel_beams", "tunnel_light", "tile_tunnel", "truss_tunnel", "tile_beams", "stripe_beams", "sun_tiles")],
     "1.230.0": [("Retro 3D & dither", k) for k in ("solid_burst", "neon_cubes", "ink_blocks", "sun_steps", "square_discs", "prism_lights", "sign_cubes", "grain_forms", "holo_blocks", "nineties_wall", "tri_tunnel", "mosaic_city", "stripe_shards", "toy_machine", "beam_frame")],
     "1.229.0": [("Retro 3D & dither", k) for k in ("brutal_love", "brutal_luck", "echo_luck", "luck_panels", "luck_crowd")] + [("Isometric", k) for k in ("pixel_love", "pixel_luck")],
     "1.228.0": [("Isometric", k) for k in ("pixel_xmas", "pixel_beach", "pixel_park", "pixel_subway")],
