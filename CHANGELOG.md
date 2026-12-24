@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.237.0
+- **Ten new styles** (Retro 3D & dither). Blobs: creatures with retro cartoon eyes, fat melting letters (type your own word), brutalist blob posters, lava lamps, chrome and glass. Glow in the dark, each dithered or smooth: blobs, bedroom stars and planets, mushrooms, dripping slime, aliens.
+
 ## 1.236.0
 - **Every flag in one style** (PC app: Create, Flags of the world, or the "Make a batch" menu): pick a style, a sky and which flags, look at the preview, and the whole matching collection is made straight to files, named by flag. Flags that look just like another one are left out unless you ask for them.
 - **170 more flags**: all 50 US states and D.C. (33 were missing; Minnesota's and Mississippi's new flags among them), the states of Australia and Germany, regions of Spain and France, Dutch provinces, English counties, Colombian departments, the Azores and Madeira, and 21 US cities. They turn up in every flag style, in the new sets, and in Customize > Flag countries. PC app only, to keep the phone page quick.
