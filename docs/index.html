@@ -23,6 +23,14 @@
   .iconbtn.on { border-color:var(--acc); color:var(--acc); }
   #dials { flex:0 0 100%; padding:4px 2px 2px; } #dials[hidden], #dialBtn[hidden] { display:none; }
   #wordBar[hidden] { display:none; }
+  #findBar { order:-1; flex:0 0 100%; display:flex; align-items:center; position:relative; margin:0; }
+  #find { flex:1; min-width:0; height:42px; font-size:16px; color:var(--ink); background:var(--card); border:1px solid #2a2f3a; border-radius:21px; padding:0 84px 0 16px; outline:none; -webkit-appearance:none; appearance:none; }
+  #find:focus { border-color:var(--acc); }
+  #find::-webkit-search-cancel-button { display:none; }
+  #findBar.on #find { border-color:var(--acc); }
+  #findBar button { position:absolute; right:3px; top:3px; width:38px; height:36px; border:none; border-radius:18px; background:var(--acc); color:#05121a; font-size:16px; }
+  #findBar #findX { right:44px; background:none; color:var(--dim); font-size:20px; }
+  body.wall #find { background:rgba(15,17,21,.82); border-color:rgba(255,255,255,.18); }
   #wordGo { flex:0 0 auto; width:auto; margin:0; padding:9px 18px; }
   #word { flex:1; min-width:0; background:var(--card); color:var(--ink); border:1px solid #2a2f3a; border-radius:10px; padding:9px 12px; font-size:16px; }
   select { flex:1; min-width:0; background:var(--card); color:var(--ink); border:1px solid #2a2f3a; border-radius:10px; padding:8px 10px; font-size:14px; }
@@ -117,10 +125,8 @@
   body.clean > header, body.clean #bottom { opacity:0; pointer-events:none; }
   /* browse: designs in columns that keep going as you scroll */
   #browse { display:none; position:fixed; inset:0; z-index:3; background:var(--bg); overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y;
-            padding:calc(62px + env(safe-area-inset-top)) 8px calc(90px + env(safe-area-inset-bottom)); }
+            padding:calc(var(--head, 112px) + 4px) 8px calc(90px + env(safe-area-inset-bottom)); }
   body.browse #browse { display:block; }
-  body:has(#wordBar:not([hidden])) #browse { padding-top:calc(112px + env(safe-area-inset-top)); }
-  body:has(#dials:not([hidden])):has(#wordBar:not([hidden])) #browse { padding-top:calc(404px + env(safe-area-inset-top)); }
   body.browse > header { position:fixed; top:0; left:0; right:0; z-index:4; background:rgba(15,17,21,.92); padding-top:calc(10px + env(safe-area-inset-top)); padding-bottom:8px; }
   body.browse #bottom, body.browse #deck { visibility:hidden; }
   #cols { display:flex; gap:8px; align-items:flex-start; }
@@ -200,6 +206,7 @@
 })();
 </script>
 <header>
+  <form id="findBar" role="search" action="#"><input id="find" type="search" maxlength="60" autocomplete="off" autocapitalize="none" enterkeyhint="search" placeholder="Search designs: robots, christmas, neon…" aria-label="Search designs by keyword"><button type="button" id="findX" aria-label="Clear the search" hidden>×</button><button id="findGo" aria-label="Search">🔍</button></form>
   <span class="logo">VS</span>
   <select id="cat"></select>
   <select id="style" style="max-width:34%"></select>
@@ -486,6 +493,7 @@ worker.onmessage = (e) => {
   if (m.type === "ready") vsLog("ready");
   if (m.type === "progress") { $("ltext").textContent = m.text; $("bar").firstChild.style.width = m.pct + "%"; }
   else if (m.type === "ready") { catalog = m.catalog; setupPickers(); $("loading").style.display = "none"; if (browsing) setBrowse(true); else refill(); }
+  else if (m.type === "found") findAnswer(m.find, m.data);
   else if (m.type === "fatal") { $("ltext").textContent = "Couldn't start: " + m.error; $("bar").style.display = "none"; }
   else if (jobs[m.id]) { const j = jobs[m.id]; delete jobs[m.id]; if (m.type === "made") j[0](made(m.data)); else j[1](new Error(m.error)); }
   else if ((m.type === "made" || m.type === "failed") && m.id < 0) {
@@ -527,11 +535,39 @@ function setupPickers() {
   cat.value = store.get("vs_cat", "");
   fillStyles();
   $("style").value = store.get("vs_style", "");
-  cat.onchange = () => { store.set("vs_cat", cat.value); fillStyles(); $("style").value = ""; store.set("vs_style", ""); restart(); };
+  cat.onchange = () => { endFind(); store.set("vs_cat", cat.value); fillStyles(); $("style").value = ""; store.set("vs_style", ""); restart(); };
   $("style").onchange = () => { store.set("vs_style", $("style").value); restart(); };
   $("wordBar").hidden = !wantsWord(); syncDials();
   updateStatus();
 }
+// ---------------------------------------------------------------- search: every new design fits the words typed
+let finding = "", asked = "";
+function endFind() { finding = asked = ""; $("find").value = ""; $("findX").hidden = true; $("findBar").classList.remove("on"); }
+function backToPicker() { $("cat").value = store.get("vs_cat", ""); fillStyles(); $("style").value = store.get("vs_style", ""); }
+function findAnswer(q, r) {
+  if (q !== asked) return;
+  if (!r.n) {
+    const c = r.close[0];
+    toast("Nothing fits “" + q + "”", c ? "Try “" + c + "”" : "", () => { $("find").value = c; startFind(); });
+    return;
+  }
+  finding = q; $("findBar").classList.add("on"); $("findX").hidden = false;
+  $("cat").value = ""; fillStyles();                       // a search looks through everything
+  restart();
+  toast(r.n + (r.n === 1 ? " style fits “" : " styles fit “") + r.words.join(" ") + "”");
+}
+function startFind() {
+  const q = $("find").value.trim();
+  $("find").blur();
+  if (!q) { if (finding) { endFind(); backToPicker(); restart(); } return; }
+  if (!catalog.length) return toast("Still starting, one moment");
+  asked = q; worker.postMessage({ type: "find", find: q, wall: wall() });
+}
+$("findBar").onsubmit = (e) => { e.preventDefault(); startFind(); };
+$("find").oninput = () => { $("findX").hidden = !$("find").value; };
+$("findX").onclick = () => { const was = finding; endFind(); if (was) { backToPicker(); restart(); } else $("find").focus(); };
+new ResizeObserver(() => document.documentElement.style.setProperty("--head", document.querySelector("body > header").offsetHeight + "px")).observe(document.querySelector("body > header"));
+
 function fillStyles() {
   const st = $("style"); st.innerHTML = ""; st.add(new Option("Any style", ""));
   const c = catalog.find((x) => x.name === $("cat").value);
@@ -575,7 +611,7 @@ function askNew(id) {                                     // a new design by the
                            mood: set.mood, wall: wall(), w: wall() ? artboard(...sizeOf(set.size))[0] : 0, h: wall() ? artboard(...sizeOf(set.size))[1] : 0 });
       return;
     }
-    worker.postMessage({ type: "make", id, category: $("cat").value, style: $("style").value, seed: 1000000 + Math.floor(Math.random() * 9000000), weights: weights(), seen,
+    worker.postMessage({ type: "make", id, category: $("cat").value, style: $("style").value, seed: 1000000 + Math.floor(Math.random() * 9000000), weights: weights(), seen, find: finding,
                          params: setParams(), mood: set.mood, wall: wall(), w: wall() ? artboard(...sizeOf(set.size))[0] : 0, h: wall() ? artboard(...sizeOf(set.size))[1] : 0 });
 }
 function refill() {

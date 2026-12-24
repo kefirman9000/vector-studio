@@ -73,9 +73,12 @@ onmessage = async (e) => {
     if (m.type === "init") {
       await init();
     } else if (m.type === "make") {
-      py.globals.set("_a", [m.category || "", m.style || "", m.seed, JSON.stringify(m.weights || {}), m.turn || 0, m.tilt || 1, JSON.stringify(m.params || {}), m.mood || "random", m.w || 0, m.h || 0, !!m.wall, JSON.stringify(m.seen || [])]);
+      py.globals.set("_a", [m.category || "", m.style || "", m.seed, JSON.stringify(m.weights || {}), m.turn || 0, m.tilt || 1, JSON.stringify(m.params || {}), m.mood || "random", m.w || 0, m.h || 0, !!m.wall, JSON.stringify(m.seen || []), m.find || ""]);
       const out = py.runPython("webgen.make(*_a)");
       postMessage({ type: "made", id: m.id, data: JSON.parse(out) });
+    } else if (m.type === "find") {
+      py.globals.set("_a", [m.find || "", !!m.wall]);
+      postMessage({ type: "found", find: m.find, data: JSON.parse(py.runPython("webgen.look(*_a)")) });
     }
   } catch (err) {
     postMessage({ type: m.type === "init" ? "fatal" : "failed", id: m.id, error: String(err && err.message || err).slice(-400) });

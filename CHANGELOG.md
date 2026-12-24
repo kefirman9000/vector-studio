@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.234.0
+- **Search bar** at the top of the Create page and of the phone page: type a keyword (robots, christmas, pizza...) and every new design fits it as you scroll or swipe. "Make a batch" follows the search too. Clear it, or pick a category, to go back.
+- The search knows what each style really draws, not only its name. A style that only sometimes shows the thing is drawn again until it does.
+
 ## 1.233.1
 - Fixed: a dark, light or white background (also picked by "Mix it up") no longer turns shades inside a picture black or white. Full scenes keep their own colours, only parts that touch the page follow it, and print-ink designs stay on paper.
 - Pixel St Patrick's town: the rainbow now rises out of a bigger pot of gold.

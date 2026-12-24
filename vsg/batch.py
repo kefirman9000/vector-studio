@@ -1229,11 +1229,15 @@ def random_picks(count, cats=None, season=None, seed=None, weights=None, avoid=(
 def plan_mixed(count, mood="random", season=None, seed=None, check_history=True, out_root="output", progress=None,
                should_stop=lambda: False, rp=None, mix=False, cats=None, rand_size=False):
     """Candidates from random categories (each in its first size preset), for "Anything" batches.
-    cats: a list of categories (even mix) or {category: weight} for a weighted mix. Every style is equally likely."""
+    cats: a list of categories (even mix), {category: weight} for a weighted mix, or {(category, style): weight} from a search."""
     r = random.Random(seed)
     rw = pick_weights(out_root)
     by_cat = {}
-    for c, st in random_picks(count, cats, season, r.randrange(10 ** 9), rw):
+    if isinstance(cats, dict) and cats and isinstance(next(iter(cats)), tuple):
+        picks = r.choices(list(cats), [w * rw.get(k, 1.0) + 1e-6 for k, w in cats.items()], k=count)
+    else:
+        picks = random_picks(count, cats, season, r.randrange(10 ** 9), rw)
+    for c, st in picks:
         by_cat.setdefault(c, []).append(st)
     cands = []
     for cat, sts in by_cat.items():

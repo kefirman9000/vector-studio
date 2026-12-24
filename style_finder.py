@@ -18,23 +18,7 @@ COLS = 4
 MAX_SHOWN = 60
 
 
-# a search word also finds styles named with these related words
-RELATED = {
-    "valentine": ["heart", "love", "valentine", "romantic", "coquette"], "love": ["heart", "love", "valentine", "wedding"],
-    "christmas": ["christmas", "xmas", "winter", "snow", "advent", "festive"], "xmas": ["christmas", "xmas", "winter", "snow"],
-    "winter": ["winter", "snow", "christmas", "xmas"], "halloween": ["halloween", "spooky", "pumpkin", "ghost", "skull"],
-    "easter": ["easter", "egg", "spring", "bunny"], "spring": ["spring", "easter", "flower", "floral", "botanical", "tulip"],
-    "lunar": ["lunar", "chinese", "goat", "lantern"], "goat": ["goat", "lunar", "chinese", "sheep"], "chinese": ["lunar", "chinese", "goat", "lantern"],
-    "ramadan": ["ramadan", "eid", "islamic", "crescent"], "eid": ["ramadan", "eid", "islamic"],
-    "money": ["money", "finance", "coin", "crypto", "bank", "dollar", "stock"], "crypto": ["crypto", "bitcoin", "blockchain", "coin"],
-    "ai": ["ai", "artificial", "neural", "robot", "futuristic", "machine"], "tech": ["tech", "digital", "circuit", "cyber", "data"],
-    "map": ["map", "globe", "world", "country"], "flag": ["flag"], "kids": ["kids", "kawaii", "worksheet", "school", "cute"],
-    "pattern": ["pattern", "seamless"], "seamless": ["seamless", "pattern"], "frame": ["frame", "border", "badge"],
-    "border": ["border", "frame", "divider", "garland"], "icon": ["icon", "symbol"], "icons": ["icon", "symbol"],
-    "retro": ["retro", "vintage", "groovy", "y2k", "70s", "80s", "synthwave"], "vintage": ["vintage", "retro", "engraving"],
-    "sport": ["sport", "football", "soccer", "basketball", "baseball", "court", "field", "fitness"],
-    "food": ["food", "coffee", "fruit", "kitchen", "bakery"], "music": ["music", "note", "guitar", "equalizer", "dj"],
-}
+from vsg.find import RELATED  # noqa: E402
 
 
 def _hits(word, hay):

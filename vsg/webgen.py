@@ -2,7 +2,7 @@
 styles, and draw one design as SVG with what's needed to rebuild it later on the PC."""
 import json
 
-from . import batch, palettes, shuffle
+from . import batch, find, palettes, shuffle
 from .export import to_svg
 
 
@@ -59,20 +59,47 @@ def _styles(cat, wall):
     return styles
 
 
-def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_json="{}", mood="random", W=0, H=0, wall=False, seen_json=""):
+FOUND = {}
+
+
+def _found(query, wall):
+    """The styles for a search. In wallpaper mode those that suit a tall screen, unless there are too few of them."""
+    k = (str(query).strip().lower()[:60], bool(wall))
+    if k not in FOUND:
+        got = find.search(k[0], {c: _styles(c, True) for c in WALL if c in batch.CATEGORIES}) if wall else None
+        if not got or got["n"] < 3:
+            got = find.search(k[0])
+        FOUND[k] = got
+    return FOUND[k]
+
+
+def look(query, wall=False):
+    """Before a search starts: how many styles fit, and other words to try if none do."""
+    got = _found(query, wall)
+    return json.dumps({"n": got["n"], "words": got["words"], "close": got["close"]})
+
+
+def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_json="{}", mood="random", W=0, H=0, wall=False, seen_json="", query=""):
     """weights: {"category|style": weight} learned from the phone's own ratings. turn / tilt: the view of
     isometric scenes (0 / 1 = classic). params: the phone editor's settings (scale, density, colors...).
+    query: only styles that fit these words (no category or style asked for).
     seen_json: what this phone was shown before, ["category|style", ...] (only read once, for the first design).
     W, H: the artboard (0 = the category's own). wall: wallpaper mode (suitable categories, phone-sized patterns)."""
     from . import iso
     seed = int(seed)
     weights = json.loads(weights_json or "{}")
     picked = not (category in batch.CATEGORIES and style in batch.CATEGORIES[category][1].GENERATORS)
+    got = None
     if picked:
         if not SEEN and seen_json:
             SEEN.extend(shuffle.load(json.loads(seen_json)))
         cats = [category] if category in batch.CATEGORIES else [c for c in WALL if c in batch.CATEGORIES] if wall else list(batch.CATEGORIES)
-        cat, st = shuffle.pick({c: _styles(c, wall) for c in cats}, SEEN, {tuple(k.split("|", 1)): v for k, v in weights.items()})
+        rw = {tuple(k.split("|", 1)): v for k, v in weights.items()}
+        got = _found(query, wall) if query and category not in batch.CATEGORIES else None
+        if got and got["n"]:
+            cat, st = shuffle.pick(got["pools"], SEEN, {k: f * rw.get(k, 1.0) for k, f in got["weights"].items()})
+        else:
+            cat, st = shuffle.pick({c: _styles(c, wall) for c in cats}, SEEN, rw)
         shuffle.remember(SEEN, cat, st)
     else:
         cat, st = category, style
@@ -92,7 +119,7 @@ def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_js
     if float(turn) or float(tilt) != 1.0:
         rp.update(iso_turn=float(turn), iso_tilt=float(tilt))
     mood = mood if mood in palettes.MOODS else "random"
-    doc, info, meta = batch.make_one(mod, st, seed, W, H, mood, None, rp)
+    doc, info, meta, seed = find.make_one(mod, cat, st, seed, W, H, mood, None, rp, got["words"] if picked and got and got["n"] else (), 6)
     is3d = iso.SCENES[0] > before and st != "hacked_chip" and not st.startswith("chip_")      # the chips pick their own angles
     return json.dumps({"svg": to_svg(doc), "category": cat, "style": st, "label": mod.STYLES.get(st, st), "seed": seed,
                        "W": W, "H": H, "mood": mood, "color_seed": int(edits.get("color_seed") or 0), "params": edits, "title": meta.get("title", ""),

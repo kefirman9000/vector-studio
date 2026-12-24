@@ -67,6 +67,13 @@ def _blob(rng, n, light):
     P -= (lo + hi) / 2
     s = 0.93 / max(np.hypot(P[:, 0], P[:, 1]) + r + k * 0.12)
     P, r, k = P * s, r * s, k * s
+    hit, a = _march(rng, P, r, k, light, n, n, n / 2.1)
+    return hit, a[:3]
+
+
+def _march(rng, P, r, k, light, w, h, u):
+    """Balls melted together, seen from the front on a w x h grid with u cells to the unit. Gives where they are, and four pictures:
+    light, shine, lean, and the way the surface faces (3 x h x w)."""
     wob = [(rng.uniform(1.6, 3.4), rng.uniform(1.6, 3.4), rng.uniform(1.6, 3.4), rng.uniform(0, TAU)) for _ in range(2)]
 
     def field(x, y, z):
@@ -77,8 +84,7 @@ def _blob(rng, n, light):
         for a, b, c, p in wob:
             d = d + 0.018 * np.sin(a * 2 * x + p) * np.sin(b * 2 * y + p * 1.7) * np.sin(c * 2 * z + p * 0.6)
         return d
-    g = (np.arange(n) + 0.5) / n * 2.1 - 1.05
-    x, y = np.meshgrid(g, g)
+    x, y = np.meshgrid((np.arange(w) + 0.5 - w / 2) / u, (np.arange(h) + 0.5 - h / 2) / u)
     x, y = x.ravel(), y.ravel()
     z = np.full(x.shape, -1.35)
     on = np.arange(x.size)
@@ -92,11 +98,10 @@ def _blob(rng, n, light):
         if not on.size:
             break
     I = np.where(hit)[0]
-    X, Y, Z, h = x[I], y[I], z[I], 0.012
-    N = np.stack([field(X + h, Y, Z) - field(X - h, Y, Z), field(X, Y + h, Z) - field(X, Y - h, Z), field(X, Y, Z + h) - field(X, Y, Z - h)])
+    X, Y, Z, e = x[I], y[I], z[I], 0.012
+    N = np.stack([field(X + e, Y, Z) - field(X - e, Y, Z), field(X, Y + e, Z) - field(X, Y - e, Z), field(X, Y, Z + e) - field(X, Y, Z - e)])
     N /= np.sqrt((N ** 2).sum(0)) + 1e-9
     lx, ly, lz = light
-    dif = N[0] * lx + N[1] * ly + N[2] * lz
     near = np.clip(field(X + N[0] * 0.2, Y + N[1] * 0.2, Z + N[2] * 0.2) / 0.2, 0, 1)           # creases stay darker
     lit = np.ones(X.size)                                                     # its own shadow on itself
     t = 0.09
@@ -104,16 +109,26 @@ def _blob(rng, n, light):
         d = field(X + lx * t, Y + ly * t, Z + lz * t)
         lit = np.minimum(lit, np.clip(9 * d / t + 0.35, 0, 1))
         t += 0.085
+    v, gl, lean = _light(N, light, X, Y, near, lit)
+    out = [np.zeros(w * h) for _ in range(3)]
+    for q, t in zip(out, (v, gl, lean)):
+        q[I] = t
+    F = np.zeros((3, w * h))
+    F[:, I] = N
+    return hit.reshape(h, w), [q.reshape(h, w) for q in out] + [F.reshape(3, h, w)]
+
+
+def _light(N, light, X, Y, near=1.0, lit=1.0):
+    """How bright, how shiny and how far a surface leans, from the way it faces."""
+    lx, ly, lz = light
+    dif = N[0] * lx + N[1] * ly + N[2] * lz
     hz = lz - 1.0
     hl = math.sqrt(lx * lx + ly * ly + hz * hz)
     shine = np.clip((N[0] * lx + N[1] * ly + N[2] * hz) / hl, 0, 1)
     edge = np.clip(1 + N[2], 0, 1)
     v = 0.07 + 0.27 * near * (0.6 + 0.4 * N[1] * -1) + 0.5 * np.clip(dif * 0.88 + 0.12, 0, 1) * (0.3 + 0.7 * lit)
     v = v + 0.1 * edge ** 3 * np.clip(N[0] * -lx + N[1] * -ly, 0, 1)                             # a little light back from the page
-    gl = np.clip((shine - 0.945) / 0.04, 0, 1)
-    out = [np.zeros(n * n) for _ in range(3)]
-    out[0][I], out[1][I], out[2][I] = np.clip(v, 0, 0.93), gl, 0.5 + 0.5 * np.clip(0.75 * N[1] * -1 + 0.6 * N[0] * -1 + 0.5 * np.sin(2.2 * X + 1.7 * Y), -1, 1)
-    return hit.reshape(n, n), [a.reshape(n, n) for a in out]
+    return np.clip(v, 0, 0.93), np.clip((shine - 0.945) / 0.04, 0, 1), 0.5 + 0.5 * np.clip(0.75 * N[1] * -1 + 0.6 * N[0] * -1 + 0.5 * np.sin(2.2 * X + 1.7 * Y), -1, 1)
 
 
 def _soft(M, r):

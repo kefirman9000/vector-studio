@@ -1,0 +1,154 @@
+"""Search by keyword: which styles fit what somebody typed. Used by the Create page of the PC app, the style finder and the phone page,
+so the same word brings the same designs everywhere.
+
+A style fits through its name (best), through the tags its designs always get, or through words only some of its designs get."""
+import re
+
+from . import batch
+
+# a search word also finds these related words
+RELATED = {
+    "valentine": ["heart", "love", "valentine", "romantic", "coquette"], "love": ["heart", "love", "valentine", "wedding"],
+    "christmas": ["christmas", "xmas", "winter", "snow", "advent", "festive"], "xmas": ["christmas", "xmas", "winter", "snow"],
+    "winter": ["winter", "snow", "christmas", "xmas"], "halloween": ["halloween", "spooky", "pumpkin", "ghost", "skull"],
+    "easter": ["easter", "egg", "spring", "bunny"], "spring": ["spring", "easter", "flower", "floral", "botanical", "tulip"],
+    "lunar": ["lunar", "chinese", "goat", "lantern"], "goat": ["goat", "lunar", "chinese", "sheep"], "chinese": ["lunar", "chinese", "goat", "lantern"],
+    "ramadan": ["ramadan", "eid", "islamic", "crescent"], "eid": ["ramadan", "eid", "islamic"],
+    "money": ["money", "finance", "coin", "crypto", "bank", "dollar", "stock"], "crypto": ["crypto", "bitcoin", "blockchain", "coin"],
+    "ai": ["ai", "artificial", "neural", "robot", "futuristic", "machine"], "tech": ["tech", "digital", "circuit", "cyber", "data"],
+    "map": ["map", "globe", "world", "country"], "flag": ["flag"], "kids": ["kids", "kawaii", "worksheet", "school", "cute"],
+    "pattern": ["pattern", "seamless"], "seamless": ["seamless", "pattern"], "frame": ["frame", "border", "badge"],
+    "border": ["border", "frame", "divider", "garland"], "icon": ["icon", "symbol"],
+    "retro": ["retro", "vintage", "groovy", "y2k", "70s", "80s", "synthwave"], "vintage": ["vintage", "retro", "engraving"],
+    "sport": ["sport", "football", "soccer", "basketball", "baseball", "court", "field", "fitness"],
+    "food": ["food", "coffee", "fruit", "kitchen", "bakery"], "music": ["music", "note", "guitar", "equalizer", "dj"],
+    "monster": ["monster", "creature", "demon", "devil"], "scary": ["spooky", "horror", "skull", "ghost", "creepy"], "horror": ["horror", "spooky", "skull", "gore", "creepy"], "spooky": ["spooky", "halloween", "ghost", "skull", "horror"],
+    "trippy": ["psychedelic", "optical", "op", "trippy", "melting", "warped"], "psychedelic": ["psychedelic", "trippy", "melting", "groovy"], "sea": ["sea", "ocean", "underwater", "marine", "beach"], "ocean": ["ocean", "sea", "underwater", "marine", "wave"],
+    "space": ["space", "planet", "galaxy", "rocket", "astronaut", "alien"], "ufo": ["ufo", "alien"], "alien": ["alien", "ufo", "extraterrestrial"], "town": ["town", "city", "village", "street"], "city": ["city", "town", "skyline", "street", "building"],
+    "flower": ["flower", "floral", "rose", "bouquet", "blossom", "tulip", "daisy"], "plant": ["plant", "leaf", "botanical", "cactus", "monstera"], "car": ["car", "vehicle", "truck", "traffic"], "dog": ["dog", "puppy"], "cat": ["cat", "kitten"],
+    "8bit": ["8bit", "pixel", "bit"], "pixel": ["pixel", "8bit", "bitmap", "dither"], "3d": ["3d", "isometric"], "dither": ["dither", "dithered", "bitmap", "bayer"], "dithered": ["dither", "dithered", "bitmap", "bayer"],
+    "person": ["people", "person", "character", "portrait", "man", "woman"], "people": ["people", "person", "crowd", "portrait", "man", "woman"], "sexy": ["romantic", "love"], "rave": ["rave", "techno", "party", "neon"], "neon": ["neon", "glowing", "glow", "synthwave"],
+}
+SKIP = {"a", "an", "the", "of", "with", "and", "in", "on", "for", "to", "some", "design", "designs", "art", "picture", "pictures", "image", "vector", "background", "wallpaper", "wallpapers", "style"}
+COLORS = set("black white red blue green yellow orange pink purple brown grey gray teal turquoise beige cream navy gold golden silver dark light bright pastel colorful".split())
+_INDEX = []
+
+
+def _one(w):
+    """Singular, near enough."""
+    if len(w) > 4 and w.endswith("ies"):
+        return w[:-3] + "y"
+    if len(w) > 4 and w.endswith(("ches", "shes", "xes", "sses")):
+        return w[:-2]
+    return w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith(("ss", "us")) else w
+
+
+def _split(text):
+    return {_one(w) for w in re.findall(r"[a-z0-9]+", str(text).lower())}
+
+
+def _index():
+    if not _INDEX:
+        try:
+            from .findwords import ROWS
+        except ImportError:
+            ROWS = ""
+        tags = {}
+        for r in ROWS.strip().split("\n"):
+            q = r.split("|")
+            if len(q) == 4:
+                tags[q[0], q[1]] = (_split(q[2]), _split(q[3]))
+        for cat, (_kind, mod) in batch.CATEGORIES.items():
+            for st, label in mod.STYLES.items():
+                if st in mod.GENERATORS and st != "festive":
+                    always, some = tags.get((cat, st), (set(), set()))
+                    _INDEX.append((cat, st, _split(label) | _split(st.replace("_", " ")), _split(cat), always, some))
+    return _INDEX
+
+
+def _has(w, words):
+    return w in words or len(w) > 3 and any(h.startswith(w) for h in words)
+
+
+def _fit(w, row):
+    """How well one word fits one style: 1 in its name, less through tags, 0 not at all."""
+    _c, _s, name, cat, always, some = row
+    if _has(w, name):
+        return 1.0
+    if _has(w, cat):
+        return 0.8
+    if _has(w, always):
+        return 0.6
+    kin = [_one(k) for k in RELATED.get(w, []) if _one(k) != w]
+    if any(_has(k, name) for k in kin):
+        return 0.5
+    if any(_has(k, cat) for k in kin):
+        return 0.4
+    return 0.2 if _has(w, some) else 0.0
+
+
+def search(query, allowed=None):
+    """What fits. allowed: {category: styles} to choose from (None: everything). Returns {"pools": {category: [styles]},
+    "weights": {(category, style): 0..1}, "n": how many, "words": the words that were used, "close": other words to try if none fit}."""
+    typed = {_one(w): w for w in re.findall(r"[a-z0-9]+", str(query).lower())[::-1] if w not in SKIP}
+    words = list(typed)[::-1][:6]
+    rows = [r for r in _index() if allowed is None or r[1] in allowed.get(r[0], ())]
+    fits = {w: {(r[0], r[1]): f for r in rows for f in (_fit(w, r),) if f} for w in words}
+    use = [w for w in words if fits[w]]                                       # a word nobody knows doesn't spoil the others
+    use = [w for w in use if w not in COLORS] or use                          # "blue roses": it is the roses that count
+    both = {}
+    if use:
+        keys = set.intersection(*(set(fits[w]) for w in use))
+        both = {k: min(fits[w][k] for w in use) for k in keys}
+        if not both:                                                          # nothing has them all: what has any
+            for w in use:
+                for k, f in fits[w].items():
+                    both[k] = max(both.get(k, 0), f * 0.8)
+    sure = {k: f for k, f in both.items() if f >= 0.3}
+    if len(sure) >= 8:                                                        # leave out what only sometimes shows it
+        both = sure
+    if any(f >= 0.6 for f in both.values()) and sum(f >= 0.6 for f in both.values()) >= 4:
+        both = {k: f for k, f in both.items() if f >= 0.6}                    # enough true hits: no need for the merely related
+    pools = {}
+    for r in rows:
+        if (r[0], r[1]) in both:
+            pools.setdefault(r[0], []).append(r[1])
+    return {"pools": pools, "weights": both, "n": len(both), "words": [typed[w] for w in use], "close": [] if both else close(words)}
+
+
+def _sometimes(cat, style, words):
+    """The words this style only shows in some of its designs."""
+    for c, s, _name, _cat, always, some in _index():
+        if (c, s) == (cat, style):
+            return [w for w in map(_one, words) if not _has(w, always) and _has(w, some)]
+    return []
+
+
+def make_one(kind_mod, cat, style, seed, W, H, mood, season=None, rp=None, words=(), tries=9, patience=5.0):
+    """batch.make_one for a search: a style that only sometimes shows what was asked for is drawn again until it does.
+    Returns (doc, info, meta, the seed that was used)."""
+    import random
+    import time
+    end = time.time() + patience                                             # a slow style is not drawn over and over
+    need = _sometimes(cat, style, words) if words else []
+    first, r = None, random.Random(seed)
+    for _ in range(tries if need else 1):
+        doc, info, meta = batch.make_one(kind_mod, style, seed, W, H, mood, season, rp)
+        got = _split(" ".join([str(meta.get("title", "")), str(info.get("subject", ""))] + [str(t) for t in list(info.get("tags", [])) + list(info.get("motifs", []))]))
+        if all(_has(w, got) for w in need):
+            return doc, info, meta, seed
+        first = first or (doc, info, meta, seed)
+        if time.time() > end:
+            break
+        seed = r.randrange(10 ** 6, 10 ** 7)
+    return first
+
+
+def close(words):
+    """Known words that look like the ones typed."""
+    import difflib
+    know = sorted({w for r in _index() for g in r[2:5] for w in g if len(w) > 2})
+    out = []
+    for w in words:
+        out += difflib.get_close_matches(w, know, 2, 0.72)
+    return list(dict.fromkeys(out))[:3]

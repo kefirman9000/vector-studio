@@ -188,8 +188,11 @@ class SimpleMode:
         mid.columnconfigure(0, weight=1)
         mid.rowconfigure(3, weight=1)
         self.s_soon = None
-        hd = ttk.Frame(mid)
-        hd.grid(row=0, column=0, sticky="ew")
+        top = ttk.Frame(mid)
+        top.grid(row=0, column=0, sticky="ew")
+        self._find_build(top)
+        hd = ttk.Frame(top)
+        hd.pack(fill="x")
         self.s_head = ttk.Label(hd, text="", style="Title.TLabel")
         self.s_head.pack(side="left")
         self.s_head_hint = ttk.Label(hd, text="", style="Hint.TLabel")
@@ -702,7 +705,7 @@ class SimpleMode:
         return {k: v for k, v in full.items() if d.get(k) != v}
 
     # ------------------------------------------------------------- designs
-    def _shuffle_pick(self, cats, season=None, mix=None, styles=None):
+    def _shuffle_pick(self, cats, season=None, mix=None, styles=None, found=None):
         """The next (category, style), remembered between sessions; styles you rated down come up less often."""
         try:
             rw = ratings.style_weights()
@@ -710,7 +713,10 @@ class SimpleMode:
             rw = {}
         if getattr(self, "_shown", None) is None:
             self._shown = shuffle.load(self.ui.get("shown_designs"))
-        pools = {c: styles or batch.eligible_styles(c, season) for c in cats}
+        if found:                             # a search: only what fits, the best fits a bit more often
+            pools, rw = found["pools"], {k: f * rw.get(k, 1.0) for k, f in found["weights"].items()}
+        else:
+            pools = {c: styles or batch.eligible_styles(c, season) for c in cats}
         got = shuffle.pick(pools, self._shown, rw, mix)
         shuffle.remember(self._shown, *got)
         self.ui["shown_designs"] = shuffle.dump(self._shown)
@@ -734,9 +740,10 @@ class SimpleMode:
             cat, video_style, _w = random.choices(pairs, [w * rw.get((c, st), 1.0) for c, st, w in pairs])[0]
         hol = self.s_holiday.get()
         season = "random" if hol == RANDOM_HOLIDAY else next((k for k, s in seasons.SEASONS.items() if s["label"] == hol), None)
-        any_style = None
+        any_style = found = None
         if cat == ANYTHING:              # genres evenly mixed and spaced out, styles not shown lately first
-            cat, any_style = self._shuffle_pick(list(batch.CATEGORIES), season, self._cat_mix() if hasattr(self, "_cat_mix") else None)
+            found = getattr(self, "s_found", None)
+            cat, any_style = self._shuffle_pick(None, found=found) if found else self._shuffle_pick(list(batch.CATEGORIES), season, self._cat_mix() if hasattr(self, "_cat_mix") else None)
         kind, mod = batch.CATEGORIES[cat]
         styles = [any_style] if any_style else [k for k in mod.STYLES if k != "festive" or season]
         pick = getattr(self, "_s_style_keys", {}).get(self.s_style.get())
@@ -782,7 +789,7 @@ class SimpleMode:
         mood = self.s_mood.get()
         mood = "random" if mood == ANY_COLORS else mood
         return dict(base, category=cat, styles=styles, season=season, season_label=hol if season else "", mood=mood,
-                    W=W, H=H, params=rp.to_dict(), seed=None, mix=mix)
+                    W=W, H=H, params=rp.to_dict(), seed=None, mix=mix, must=tuple(found["words"]) if found and any_style else ())
 
     def _simple_place_picked(self):
         """A place was chosen: switch to maps and show it."""
@@ -815,6 +822,7 @@ class SimpleMode:
         if self.b_focus:                 # a design was open: go on with the newly picked category
             self._b_unfocus(self.s_cat.get())
             self._b_show()
+        self._find_end()
         self._simple_mark()
         self.ui["simple_cat"] = self.s_cat.get()
         self._simple_cat_options()
@@ -823,6 +831,71 @@ class SimpleMode:
     # The next few designs are drawn ahead of time in the background, so Another / Keep / rating feel instant.
     # The queue belongs to the current options: change any option and it starts over.
     PREFETCH = 8
+
+    # ---- search: every new design fits the words typed (vsg/find.py)
+    FIND_HINT = "Search designs: robots, christmas, neon…"
+
+    def _find_build(self, top):
+        self.s_found, self.s_find = None, tk.StringVar(value="")
+        fb = ttk.Frame(top)
+        fb.pack(fill="x", pady=(0, 8))
+        ttk.Label(fb, text="🔍").pack(side="left", padx=(2, 6))
+        e = self.s_find_e = ttk.Entry(fb, textvariable=self.s_find, width=34)
+        e.pack(side="left", fill="x", expand=True)
+        ttk.Button(fb, text="Search", command=self._find_go).pack(side="left", padx=(6, 0))
+        self.s_find_x = ttk.Button(fb, text="✕ Clear", command=self._find_clear)
+        self.s_find_msg = ttk.Label(fb, text=self.FIND_HINT, style="Hint.TLabel", cursor="arrow")
+        self.s_find_msg.pack(side="left", padx=10)
+        self.s_find_msg.bind("<Button-1>", lambda ev: self._find_close and (self.s_find.set(self._find_close), self._find_go()))
+        self._find_close = ""
+        e.bind("<Return>", lambda ev: (self._find_go(), "break")[1])
+        e.bind("<Escape>", lambda ev: (self._find_clear(), "break")[1])
+
+    def _auto_mix(self):
+        """What a batch of "Anything" draws from: the search if there is one, else the user's mix."""
+        return dict(self.s_found["weights"]) if self.s_found else self._cat_mix()
+
+    def _find_say(self, text, close=""):
+        self._find_close = close
+        self.s_find_msg.configure(text=text, cursor="hand2" if close else "arrow")
+
+    def _find_go(self):
+        from vsg import find
+        q = self.s_find.get().strip()
+        if not q:
+            return self._find_clear()
+        got = find.search(q)
+        if not got["n"]:
+            c = got["close"][0] if got["close"] else ""
+            return self._find_say(f"Nothing fits “{q}”." + (f"  Try “{c}”?" if c else ""), c)
+        if self.b_focus:
+            self._b_unfocus(ANYTHING)
+            self._b_show()
+        self.s_cat.set(ANYTHING)                      # a search looks through every category
+        self.s_found = dict(got, query=q)
+        self.focus_set()
+        self._simple_mark()
+        self._simple_cat_options()
+        self.s_find_x.pack(side="left", padx=(6, 0), before=self.s_find_msg)
+        self._find_say(f"{got['n']} style{'s fit' if got['n'] > 1 else ' fits'} “{' '.join(got['words'])}”")
+        self.s_head.configure(text=f"🔍  {q[:28]}")
+        self.s_head_hint.configure(text="every new design fits your search")
+        self._simple_next()
+
+    def _find_end(self):
+        """Another category was picked: the search is over."""
+        if getattr(self, "s_found", None) or self.s_find.get():
+            self.s_found = None
+            self.s_find.set("")
+        self.s_find_x.pack_forget()
+        self._find_say(self.FIND_HINT)
+
+    def _find_clear(self):
+        was = self.s_found
+        self._find_end()
+        self.focus_set()
+        if was:
+            self._simple_pick()
 
     def _pf_sig(self):
         vals = [v.get() for v in (self.s_cat, self.s_style, self.s_mood, self.s_size, self.s_holiday, self.s_bg, self.s_detail,
@@ -833,6 +906,7 @@ class SimpleMode:
         except Exception:
             pass
         vals.append(repr(self.ui.get("cat_weights")))
+        vals.append((getattr(self, "s_found", None) or {}).get("query", ""))
         return repr(vals)
 
     def _pf_new_job(self):
@@ -862,7 +936,7 @@ class SimpleMode:
                 s, style, seed = self._pf_new_job()
                 try:
                     fut = pool.submit(prefetch.draw, s["category"], style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"],
-                                      self._s_preview_side())
+                                      self._s_preview_side(), s.get("must", ()))
                 except Exception:
                     prefetch.mark_broken()
                     break
@@ -879,7 +953,7 @@ class SimpleMode:
                     if self._pf_key == sig:
                         self._pf_inflight = max(0, self._pf_inflight - 1)
                         if ok:
-                            buf.append({"s": s, "style": style, "seed": seed, "img": img, "meta": meta, "season": season})
+                            buf.append({"s": s, "style": style, "seed": meta.pop("_seed", seed), "img": img, "meta": meta, "season": season})
                     if ok:
                         self.q.put((None, {"pf_done": True}))
                 fut.add_done_callback(done)
@@ -895,13 +969,11 @@ class SimpleMode:
                     if self._pf_key != sig:          # options changed meanwhile: these designs are no longer wanted
                         break
                     try:
-                        mod = batch.CATEGORIES[s["category"]][1]
-                        doc, info, meta = batch.make_one(mod, style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"])
-                        img = render(doc, side)
+                        img, meta, season = prefetch.draw(s["category"], style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"], side, s.get("must", ()))
                     except Exception:
                         continue
                     if self._pf_key == sig:
-                        buf.append({"s": s, "style": style, "seed": seed, "img": img, "meta": meta, "season": info.get("season")})
+                        buf.append({"s": s, "style": style, "seed": meta.pop("_seed", seed), "img": img, "meta": meta, "season": season})
                         made += 1
             finally:
                 self._pf_running = False
@@ -951,7 +1023,7 @@ class SimpleMode:
             self._simple_got(self.s_gen, cur)
             return
         s, style, seed = self._pf_new_job()
-        self._simple_render(s, style, seed, 0)
+        self._simple_render(s, style, seed, 0, new=True)
 
     def _simple_colors(self):
         if self._b_many():
@@ -1487,7 +1559,7 @@ class SimpleMode:
         self.s_rate_lbl.configure(text=f"{len(rows)} rated  ·  👎 {n['negative']}  😐 {n['neutral']}  ⭐ {n['positive']}  ·  export from Show log"
                                   if rows else "Arrow keys: ← bad, ↑ neutral, → good (Backspace goes back)")
 
-    def _simple_render(self, s, style, seed, color_seed):
+    def _simple_render(self, s, style, seed, color_seed, new=False):
         self.s_gen += 1
         gen = self.s_gen
         if color_seed:
@@ -1500,8 +1572,9 @@ class SimpleMode:
 
         def work():
             try:
-                doc, info, meta = batch.make_one(mod, style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"])
-                cur = {"s": s, "style": style, "seed": seed, "meta": meta, "season": info.get("season")}
+                from vsg import find
+                doc, info, meta, used = find.make_one(mod, s["category"], style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"], s.get("must", ()) if new else ())
+                cur = {"s": s, "style": style, "seed": used, "meta": meta, "season": info.get("season")}
                 if side > 500:                       # a quick small version first, so there is no blank wait
                     self.q.put((None, {"sprev": (gen, dict(cur, img=render(doc, 420), rough=True))}))
                 if gen != self.s_gen:
@@ -1984,7 +2057,7 @@ class SimpleMode:
         if self.s_cat.get() == ANYTHING:
             rp.place = ""
             job = lambda: batch.plan_mixed(n, s["mood"], s["season"], None, s["dedupe"], s["out"], self._progress, self.stop_flag.is_set,
-                                           rp=rp, mix=mix, cats=self._cat_mix(), rand_size=True)
+                                           rp=rp, mix=mix, cats=self._auto_mix(), rand_size=True)
         else:
             job = lambda: batch.plan(s["category"], s["styles"], n, s["W"], s["H"], s["mood"], s["season"], None, True, s["dedupe"],
                                      s["out"], self._progress, self.stop_flag.is_set, rp=rp, mix=mix)
@@ -2006,13 +2079,14 @@ class SimpleMode:
         rp = params.RenderParams.from_dict(s["params"])
         rp.place = ""
         mix = self.s_mixit.get()
-        vopt, cm = self._video_opt(), self._cat_mix()
+        vopt, cm = self._video_opt(), self._auto_mix()
         if self._run_bg(lambda: self._then_videos(batch.run_mixed(n, s["mood"], s["fmt"], s["out"], True, None, self._progress,
                                                                   self.stop_flag.is_set, s["dedupe"], s["season"], s["sites"], rp,
                                                                   s["split_icons"], False, s["formats"], mix,
                                                                   cats=cm, rand_size=True), out, vopt, s["out"]),
                         "Making designs…"):
-            self.s_status.configure(text=f"Making {n} designs from random categories… you can keep browsing meanwhile.")
+            what = f"for “{self.s_found['query']}”" if self.s_found else "from random categories"
+            self.s_status.configure(text=f"Making {n} designs {what}… you can keep browsing meanwhile.")
 
     def _simple_done(self):
         """Called when a save/auto run finishes."""

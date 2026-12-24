@@ -190,12 +190,12 @@ class BrowseMode:
             gen, iid, s, style, seed, side = self.b_jobs.get()
             if gen != self.b_gen:
                 continue
-            args = (s["category"], style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"], side)
+            args = (s["category"], style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"], side, s.get("must", ()) if iid is None else ())
 
             def done(f, gen=gen, iid=iid, s=s, style=style, seed=seed):
                 try:
                     img, meta, season = f()
-                    cur = {"s": s, "style": style, "seed": seed, "img": img, "meta": meta, "season": season}
+                    cur = {"s": s, "style": style, "seed": meta.pop("_seed", seed), "img": img, "meta": meta, "season": season}
                 except BaseException as e:
                     if type(e).__name__ == "BrokenProcessPool":
                         prefetch.mark_broken()
