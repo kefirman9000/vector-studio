@@ -970,3 +970,6 @@ GENERATORS.update(_g63.GENERATORS)
 from . import geoart64 as _g64  # noqa: E402
 STYLES.update(_g64.STYLES)
 GENERATORS.update(_g64.GENERATORS)
+from . import retro_os6 as _ros6  # noqa: E402  figures that leave copies, type that melts
+STYLES.update(_ros6.STYLES)
+GENERATORS.update(_ros6.GENERATORS)

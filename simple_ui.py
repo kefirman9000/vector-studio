@@ -1118,7 +1118,9 @@ class SimpleMode:
                   wraplength=470, style="Hint.TLabel").pack(anchor="w", pady=(6, 0))
         ui = self.ui
         from vsg import overlays
-        rows = [("Extras:", "vid_extra", list(overlays.EXTRAS.values()), overlays.EXTRAS.get(ui.get("vid_extra", "auto"), overlays.EXTRAS["auto"]), 34),
+        from vsg import vidfx
+        rows = [("Picture effect:", "vid_effect", list(vidfx.EFFECTS.values()), vidfx.EFFECTS.get(ui.get("vid_effect", "none"), vidfx.EFFECTS["none"]), 58),
+                ("Extras:", "vid_extra", list(overlays.EXTRAS.values()), overlays.EXTRAS.get(ui.get("vid_extra", "auto"), overlays.EXTRAS["auto"]), 34),
                 ("Movement:", "vid_action", list(anim.ACTIONS.values()), anim.ACTIONS.get(ui.get("vid_action", "auto"), anim.ACTIONS["auto"]), 46),
                 ("Camera:", "vid_motion", list(anim.MOTIONS.values()), anim.MOTIONS.get(ui.get("vid_motion", "auto"), anim.MOTIONS["auto"]), 34),
                 ("Size:", "vid_size", [v[0] for v in anim.SIZES.values()], anim.SIZES.get(ui.get("vid_size", "4k"), anim.SIZES["4k"])[0], 20),
@@ -1134,9 +1136,9 @@ class SimpleMode:
             cb.set(cur)
             cb.grid(row=2 + i, column=1, sticky="w")
             boxes[key] = cb
-        ttk.Label(fr, text="Shapes:").grid(row=11, column=0, sticky="w", pady=3)
+        ttk.Label(fr, text="Shapes:").grid(row=12, column=0, sticky="w", pady=3)
         shp = ttk.Frame(fr)
-        shp.grid(row=11, column=1, sticky="w")
+        shp.grid(row=12, column=1, sticky="w")
         shape_vs = {}
         for k, lab in anim.SHAPES.items():
             v = tk.BooleanVar(value=k in ui.get("vid_shapes", ["wide"]))
@@ -1144,12 +1146,12 @@ class SimpleMode:
             shape_vs[k] = v
         glow_v = tk.BooleanVar(value=ui.get("vid_glow", True))
         dith_v = tk.BooleanVar(value=ui.get("vid_dither", True))
-        ttk.Checkbutton(fr, text="Real glow on dark designs (bloom)", variable=glow_v).grid(row=12, column=0, columnspan=2, sticky="w", pady=(8, 0))
-        ttk.Checkbutton(fr, text="Fine grain against banding in dark gradients", variable=dith_v).grid(row=13, column=0, columnspan=2, sticky="w")
+        ttk.Checkbutton(fr, text="Real glow on dark designs (bloom)", variable=glow_v).grid(row=13, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        ttk.Checkbutton(fr, text="Fine grain against banding in dark gradients", variable=dith_v).grid(row=14, column=0, columnspan=2, sticky="w")
         ttk.Label(fr, text="4K at 60 fps looks best but takes the longest: about 8 times longer than HD at 30 fps. Videos go into a\n"
                   "\"videos\" folder with an Adobe Stock CSV and a title/keywords text file for each one. Each shape you tick is its own\n"
                   "file: vertical and square lay the same scene out again for that shape.", style="Hint.TLabel").grid(
-            row=14, column=0, columnspan=2, sticky="w", pady=(10, 10))
+            row=15, column=0, columnspan=2, sticky="w", pady=(10, 10))
 
         def pick(d, label, idx=None):
             for k, v in d.items():
@@ -1173,6 +1175,7 @@ class SimpleMode:
             encoder = pick(anim.ENCODERS, boxes["vid_encoder"].get())
             action = pick(anim.ACTIONS, boxes["vid_action"].get())
             extra = pick(overlays.EXTRAS, boxes["vid_extra"].get())
+            self.ui["vid_effect"] = pick(vidfx.EFFECTS, boxes["vid_effect"].get())
             self.ui["vid_action"] = action
             self.ui["vid_extra"] = extra
             self.ui.update(vid_motion=motion, vid_seconds=secs, vid_size=size, vid_fps=fps, vid_fmt=fmt, vid_quality=quality,
@@ -1213,15 +1216,15 @@ class SimpleMode:
             else:
                 items = list(self.s_kept)
             self._simple_videos_run(dict(motion=motion, seconds=secs, size=size, fps=fps, fmt=fmt, quality=quality, encoder=encoder,
-                                         glow=glow_v.get(), dither=dith_v.get(), action=action, extra=extra, shapes=shapes), items)
+                                         glow=glow_v.get(), dither=dith_v.get(), action=action, extra=extra, effect=self.ui["vid_effect"], shapes=shapes), items)
         br = ttk.Frame(fr)
-        br.grid(row=15, column=0, columnspan=2, sticky="e")
+        br.grid(row=16, column=0, columnspan=2, sticky="e")
         ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right")
         ttk.Button(br, text="🎞  Make videos", style="Accent.TButton", command=go).pack(side="right", padx=(0, 8))
         ttk.Button(br, text="Remake drafts…", command=lambda: go(True)).pack(side="left")
         ttk.Label(fr, text="Tip: make a batch in HD at 30 fps (quick), delete the clips you don't like, then Remake drafts… "
                   "rebuilds the rest exactly the same (same movement, camera, extra, colours) at the size above.",
-                  wraplength=560, style="Hint.TLabel").grid(row=16, column=0, columnspan=2, sticky="w", pady=(8, 0))
+                  wraplength=560, style="Hint.TLabel").grid(row=17, column=0, columnspan=2, sticky="w", pady=(8, 0))
 
     def _simple_output_changed(self):
         """MAKE: Vectors / Videos / Both. Saves the choice and relabels the buttons to say what they'll make."""
@@ -1240,7 +1243,7 @@ class SimpleMode:
         return dict(motion=ui.get("vid_motion", "auto"), seconds=float(ui.get("vid_seconds", 10)), size=ui.get("vid_size", "4k"),
                     fps=int(ui.get("vid_fps", 60)), fmt=ui.get("vid_fmt", "mp4"), quality=ui.get("vid_quality", "high"),
                     encoder=ui.get("vid_encoder", "auto"), glow=ui.get("vid_glow", True), dither=ui.get("vid_dither", True),
-                    action=ui.get("vid_action", "auto"), extra=ui.get("vid_extra", "auto"), shapes=ui.get("vid_shapes", ["wide"]))
+                    action=ui.get("vid_action", "auto"), extra=ui.get("vid_extra", "auto"), effect=ui.get("vid_effect", "none"), shapes=ui.get("vid_shapes", ["wide"]))
 
     @staticmethod
     def _with_moves(items, opt):
@@ -1249,7 +1252,7 @@ class SimpleMode:
         from vsg import anim
         moves = ["drift", "push_in", "pan_left", "pan_right", "pull_out"]
         for k, c in enumerate(items):
-            if opt.get("motion", "auto") == "auto" and not (anim.is_live(c["style"], c["s"]["category"]) or
+            if opt.get("motion", "auto") == "auto" and opt.get("effect", "none") == "none" and not (anim.is_live(c["style"], c["s"]["category"]) or
                                                             batch.CATEGORIES[c["s"]["category"]][0] == "pattern"):
                 c["motion"] = moves[(c["seed"] + k) % len(moves)]
         return items
@@ -1436,7 +1439,10 @@ class SimpleMode:
         from vsg import anim
         kept = range(total_n)
         tag = anim.SHAPE_TAG.get(shape, "") + ("_4k" if opt["size"] == "4k" else "_hd") + f"_{opt['fps']}fps"
-        name = f"{c['style']}_{c['seed']}{tag}.{opt['fmt']}"
+        fx_ = opt.get("effect") or "none"
+        if fx_ == "none" and str(opt.get("extra")).startswith("fx:"):          # a draft that is made again
+            fx_ = opt["extra"][3:].partition("+")[0]
+        name = f"{c['style']}_{c['seed']}{'' if fx_ == 'none' else '_' + fx_}{tag}.{opt['fmt']}"
         self._progress(f"🎞 Video {i + 1} of {total_n}: {meta.get('title', c['style'])[:60]}…")
         t_start = time.time()
 
@@ -1451,7 +1457,7 @@ class SimpleMode:
                               motion=c.get("motion") or opt["motion"], fmt=opt["fmt"], quality=opt["quality"], encoder=opt["encoder"],
                               glow=opt["glow"], dither=opt["dither"], action=opt.get("action", "auto"),
                               extra=opt.get("extra", "auto"), progress=prog, stop=self.stop_flag.is_set,
-                              shape=shape)
+                              shape=shape, effect=opt.get("effect", "none"))
         if res is None:
             return False
         _path, camera, loops, enc_used, extra_used = res

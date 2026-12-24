@@ -66,6 +66,12 @@ def _loops(secs, period):
 
 def apply(frame, kind, t, seed, secs, colors=None):
     """Draw the extra onto an RGB uint8 numpy frame at loop time t; returns the new frame."""
+    if kind.startswith("fx:"):                                 # a picture effect first (see vidfx), then the extra: "fx:zoom+snow"
+        from . import vidfx
+        fx_, _p, kind = kind[3:].partition("+")
+        frame = vidfx.apply(frame, fx_, t, seed, secs)
+        if not kind:
+            return frame
     import cv2
     import numpy as np
     h, w = frame.shape[:2]

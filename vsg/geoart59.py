@@ -8,6 +8,7 @@
   sun_tiles     - stairs, gates and columns in hard light, dressed in stripes, checks and triangles"""
 import math
 
+from . import anim
 from .core import Doc, luminance, mix
 from .geoart import AND, SUB, _clip, _ell, _out, _page, _polys, _put, _stripes
 from .geoart5 import _off
@@ -56,6 +57,19 @@ def _box(P):
     return min(x), min(y), max(x), max(y)
 
 
+def _depth(Q, z, way):
+    """The part of the polygon (side, depth) that lies beyond depth z (way 1) or before it (way -1)."""
+    out = []
+    for (a, p), (b, q) in zip(Q, Q[1:] + Q[:1]):
+        u, v = (p - z) * way, (q - z) * way
+        if u >= 0:
+            out.append((a, p))
+        if (u >= 0) != (v >= 0):
+            f = u / (u - v)
+            out.append((a + (b - a) * f, z))
+    return out
+
+
 class Room:
     """A corridor seen from one end. x, y are places on the page's own plane; d is how far away."""
 
@@ -67,6 +81,7 @@ class Room:
         o.tx, o.ty = W / o.nx, H / o.ny
         o.t = (o.tx + o.ty) / 2
         o.K, o.f = depth, m * rng.uniform(0.8, 1.05)
+        o.run, o.more = 0.0, 0                                                # in a video: how many tiles we have come along
         q = rng.choice([0, 1])
         o.vx, o.vy = W / 2 + q * W * rng.uniform(-0.1, 0.1), H / 2 + q * H * rng.uniform(-0.1, 0.1)
         o.page = _page(W, H)
@@ -76,6 +91,8 @@ class Room:
 
     def at(o, i, j, k):
         """i, j in tiles from the top left corner, k in tiles away from us."""
+        if o.more:
+            k = min(o.K, max(-o.lim, k - o.run))
         z = o.f / (o.f + k * o.t)
         return o.vx + (i * o.tx - o.vx) * z, o.vy + (j * o.ty - o.vy) * z
 
@@ -86,13 +103,18 @@ class Room:
 
     def tone(o, w, k, c, dim=0.0):
         a, b = o.tones[w]
-        c = mix(mix(c, a, b), o.deep, (0.62 if o.K < 30 else 0.4) * (round(k) / o.K) ** 1.1)
+        f = min(1.0, max(0.0, k + 0.5 - o.run) / o.K0) if o.more else round(k) / o.K
+        c = mix(mix(c, a, b), o.deep, (0.62 if (o.K0 if o.more else o.K) < 30 else 0.4) * f ** 1.1)
+        if o.more:                                                            # and on into the dark, where the corridor is lost
+            c = mix(c, o.deep, 0.85 * max(0.0, min(1.0, (k - o.run - o.K0 * 0.8) / (o.K - o.K0 * 0.8))))
         return mix(c, o.deep, dim) if dim else c
 
     def tiles(o, doc, w, tile, region=None, dim=0.0, layer="Walls"):
         """Tile a wall; region keeps only a part of it (sunlight, shadows)."""
         p, n = o.wall(w)
         out = {}
+        if o.more:
+            return o._tiles_far(doc, w, tile, region, dim, layer, p, n)
         for k in range(o.K):
             for i in range(n):
                 for ring, c in tile(i, k, w):
@@ -101,8 +123,60 @@ class Room:
             P = _clip(_union(_polys(R)), o.page, AND)
             _put(doc, layer, _clip(P, region, AND) if region is not None else P, c)
 
+    def _tiles_far(o, doc, w, tile, region, dim, layer, p, n):
+        """The walls in a video. Tiles that get very small turn into the colour they have together, so nothing far away flickers."""
+        m = min(o.W, o.H)
+        side = o.H if w in (0, 3) else o.W
+        k0, k1 = math.floor(o.run - o.lim), math.ceil(o.K + o.run - 0.01)
+        row = {}
+
+        def mean(k):
+            if k not in row:
+                q, t = [0.0, 0.0, 0.0], 0.0
+                for i in range(4):
+                    for ring, c in tile(i, k, w):
+                        a = abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(ring, ring[1:] + ring[:1]))) + 1e-9
+                        t += a
+                        for z in range(3):
+                            q[z] += a * int(c[1 + 2 * z:3 + 2 * z], 16)
+                row[k] = [z / t for z in q]
+            return row[k]
+        zed = lambda k: o.f / (o.f + max(-o.lim, k - o.run) * o.t)
+        cut = lambda P: _clip(P, region, AND) if P and region is not None else P
+        todo = []
+        for k in range(k1 - 1, k0 - 1, -1):                                   # first the one colour of every row
+            R = [mean(z) for z in range(k - 2, k + 3)]
+            grey = "#%02X%02X%02X" % tuple(round(sum(r[z] for r in R) / 5) for z in range(3))
+            size = min(o.ty * zed(k + 0.5), side * 0.5 * (zed(k) - zed(k + 1))) / m * 1080
+            f = min(1.0, max(0.0, (size - 2.0) / 8.0))
+            f = f * f * (3 - 2 * f)
+            if k + 1 - o.run > -o.lim + 0.02:
+                _put(doc, layer, cut(_clip(_polys([[p(0, k), p(n, k), p(n, k + 1.1), p(0, k + 1.1)]]), o.page, AND)), o.tone(w, k, grey, dim))
+            if f >= 0.02:
+                todo.append((k, grey, f))
+        for k, grey, f in todo:                                               # then the tiles, a hair too large, so no line shows between them
+            out = {}
+            for i in range(n):
+                for ring, c in tile(i, k, w):
+                    out.setdefault(c, []).append([p(i + a, k + b) for a, b in ring])
+            for c, L in out.items():
+                Q = [q for q in _polys(L) if abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(q, q[1:] + q[:1]))) > 200]
+                P = _clip(_off(_union(Q), m / 1080 * 0.45), o.page, AND) if Q else []
+                if P:
+                    _put(doc, layer, cut(P), o.tone(w, k, mix(grey, c, f), dim))
+
+    def fly(o, period, secs):
+        """In a video we move along: after `period` tiles everything looks as before. The end lies far off, and there is no
+        frame in front: the walls run past us."""
+        if anim.t() is not None:
+            o.more, o.run = period, (anim.t() * anim.per_loop(secs) % 1.0) * period
+            o.K0, o.K = o.K, max(64, 2 * o.K)
+            o.lim = o.f / o.t * 0.42
+
     def front(o, doc, tile):
         """The frame that faces us, one tile wide."""
+        if o.more:
+            return
         out = {}
         for i in range(o.nx):
             for j in range(o.ny):
@@ -113,7 +187,7 @@ class Room:
             _put(doc, "Frame", _clip(_union(_polys(R)), o.page, AND), c)
 
     def end(o, doc, tile=None, plain=None):
-        a, b = o.at(1, 1, o.K), o.at(o.nx - 1, o.ny - 1, o.K)
+        a, b = o.at(1, 1, o.K + o.run), o.at(o.nx - 1, o.ny - 1, o.K + o.run)
         P = _polys([[a, (b[0], a[1]), b, (a[0], b[1])]])
         if plain:
             _put(doc, "End", P, plain)
@@ -275,15 +349,28 @@ def tunnel_light(rng, W, H, pal=None):
     lit = {0: [], 1: [], 2: [], 3: []}
     holes = []
     other = 1 if sun == 2 else 2
+    o.fly(gap * (1 if gap % 2 == 0 else 2), 2.8 if gap % 2 == 0 else 4.6)
     p, _ = o.wall(sun)
     fl, _ = o.wall(0)
     ot, _ = o.wall(other)
     away = lambda s: nx - s if sun == 2 else s                                # a place on the floor, counted from the window
     hs = min(h1, nx / run)
-    for k in range(1, o.K - ww, gap):
+    for k in range(1 - (2 * gap if o.more else 0), o.K - ww + o.more + (gap if o.more else 0), gap):
+        if o.more and k >= o.K + o.run:
+            break
         holes.append((k, k + ww))
         d = lambda h: slip * h
         Q = [(h0 * run, k + d(h0)), (h0 * run, k + ww + d(h0)), (hs * run, k + ww + d(hs)), (hs * run, k + d(hs))]
+        if o.more:                                                            # cut off what lies behind us, or beyond the end, before it is drawn
+            near = lambda q: _depth(_depth(q, o.run - o.lim * 0.95, 1), o.run + o.K, -1)
+            Q = near(Q)
+            if len(Q) > 2:
+                lit[0].append([fl(away(s), z) for s, z in Q])
+            if h1 > hs:
+                Q = near([(ny, k + d(hs)), (ny, k + ww + d(hs)), (ny - h1 + hs, k + ww + d(h1)), (ny - h1 + hs, k + d(h1))])
+                if len(Q) > 2:
+                    lit[other].append([ot(s, z) for s, z in Q])
+            continue
         lit[0].append([fl(away(s), max(0, z)) for s, z in Q])
         if h1 > hs:                                                           # what misses the floor climbs the far wall
             up = h1 - hs
@@ -300,12 +387,14 @@ def tunnel_light(rng, W, H, pal=None):
             o.tiles(doc, w, tile, R, 0.0, "Light")
             o.tones = [("#FFFFFF", 0.0)] * 4
     for a, b in reversed(holes):                                              # the windows, with the thickness of the wall
+        if o.more and (b - o.run < -o.lim or a - o.run > o.K - 0.1):
+            continue
         P = _clip(_polys([[p(ny - h0, a), p(ny - h0, b), p(ny - h1, b), p(ny - h1, a)]]), o.page, AND)
-        _put(doc, "Windows", P, mix(sky, deep, 0.35 * a / o.K))
+        _put(doc, "Windows", P, mix(sky, deep, 0.35 * max(0, a - o.run) / o.K))
         X = (o.nx - 1, o.nx - 0.4) if sun == 2 else (1, 0.4)
         y0, y1 = 1 + ny - h1, 1 + ny - h0
         jamb = _polys([[o.at(X[0], y0, b), o.at(X[1], y0, b), o.at(X[1], y1, b), o.at(X[0], y1, b)]])
-        _put(doc, "Windows", _clip(jamb, P, AND) if P else [], mix(o.C[0], deep, 0.25 + 0.4 * a / o.K))
+        _put(doc, "Windows", _clip(jamb, P, AND) if P else [], mix(o.C[0], deep, 0.25 + 0.4 * max(0, a - o.run) / o.K))
         sill = _polys([[o.at(X[0], y1, a), o.at(X[1], y1, a), o.at(X[1], y1, b), o.at(X[0], y1, b)]])
         _put(doc, "Windows", _clip(sill, P, AND) if P else [], mix(o.C[2], "#FFFFFF", 0.45))
     o.front(doc, tile)
@@ -327,11 +416,13 @@ def tile_tunnel(rng, W, H, pal=None):
     solid = _tile("pin", o.C)
 
     def tile(i, k, w):
+        k %= 4 * bay
         if how != "walls" and k % bay == 0:                                   # a ring of plain bars between two bays
             return [(SQ, o.C[(i + k // bay) % 4])]
         q = w if how == "walls" else k // bay if how == "bays" else k // bay * 3 + w
         return T[q % len(T)](i, k, w)
-    o.end(doc, solid)
+    o.fly(4 * bay if how != "walls" else 4, 9 if how != "walls" else 1.9)
+    o.end(doc, solid, deep if o.more else None)
     for w in range(4):
         o.tiles(doc, w, tile)
     o.front(doc, T[5] if how == "walls" else solid)

@@ -20,6 +20,12 @@ RUNS = {"Sunset": ["#3A1A6A", "#B02A7A", "#F0504A", "#FF9A3A", "#FFE07A"], "Ocea
 BEHIND = {"Sunset": ["#160A30", "#FFD9A0", "#2A5FD8"], "Ocean": ["#07142E", "#FF7A5A", "#FFE9C8"], "Candy": ["#2A1A6A", "#FFFFFF", "#FFE04A"], "Acid": ["#081A12", "#FF7AD0", "#F4FFE0"], "Fire": ["#12060A", "#8AD8F0", "#FFF0D8"], "Rainbow": ["#101018", "#FFFFFF", "#F6EBD8"],
           "Berry": ["#100624", "#FFE04A", "#C8F0E0"], "Mint": ["#062420", "#FF8A6A", "#FFF6E0"], "Ink": ["#FF5A2E", "#FFD23A", "#FF8AC0", "#8AD0F0"]}
 
+#          runs for the days of the year
+DAYS = {"Rose": ["#5A0A2A", "#D8264A", "#FF6A8A", "#FFB8CC", "#FFF0F4"], "Kiss": ["#7A0F5A", "#F0408A", "#FF9AC0", "#FFE0A8", "#FFFFFF"], "Valentine": ["#C2122E", "#FF5A7A", "#FFD0DC", "#B86AE8", "#FF8AC8"],
+        "Clover": ["#0B3A22", "#1F8A4A", "#5AC85A", "#D0F08A", "#FFF6C8"], "Lucky": ["#0E4A3A", "#2EA86A", "#FFD23A", "#FFF0A8", "#FFFFFF"], "Irish": ["#0F6A3A", "#8AE08A", "#FFFFFF", "#FFC07A", "#FF8A2E"]}
+BEHIND.update({"Rose": ["#2A0616", "#FFC4D6", "#FFF1E4"], "Kiss": ["#FFD6E6", "#3A0A3A", "#FF5A8A"], "Valentine": ["#FFE6EC", "#4A0620", "#FF9AC4"], "Clover": ["#062418", "#FFF4DC", "#FFC81E"], "Lucky": ["#0C2E1E", "#FFF4DC", "#1F7A4A"], "Irish": ["#0A3A24", "#FFE27A", "#EAF8E0"]})
+ALL = {**RUNS, **DAYS}
+
 
 def _run(cols, f):
     f = min(0.9999, max(0.0, f)) * (len(cols) - 1)
@@ -30,10 +36,11 @@ def _run(cols, f):
 class Paint:
     """How the windows of a smear are coloured along the way."""
 
-    def __init__(p, o, rng, skin):
+    def __init__(p, o, rng, skin, th=None):
         p.o, p.how = o, rng.choice(["whole", "whole", "whole", "bars", "plain"]) if skin not in ("one bit", "amber") else "plain"
-        p.name = rng.choice(list(RUNS))
-        p.cols = RUNS[p.name]
+        p.name = rng.choice(th["runs"] if th else list(RUNS))
+        p.cols = ALL[p.name]
+        p.how = "whole" if th else p.how
         if rng.random() < 0.5:
             p.cols = p.cols[::-1]
         if p.how == "whole":
@@ -79,7 +86,7 @@ def _arc(cx, cy, rx, ry, a0, a1, n=28):
 
 
 #         one line letters in a box 1 x 1 (y down), each a list of strokes
-FONT = {"O": [_arc(0.5, 0.5, 0.5, 0.5, -90, 270, 60)], "0": [_arc(0.5, 0.5, 0.42, 0.5, -90, 270, 60)], "K": [[(0, 0), (0, 1)], [(0.95, 0), (0.05, 0.55), (1, 1)]], "N": [[(0, 1), (0, 0), (1, 1), (1, 0)]], "L": [[(0, 0), (0, 1), (0.9, 1)]],
+FONT = {"C": [_arc(0.5, 0.5, 0.5, 0.5, -48, -312, 40)], "O": [_arc(0.5, 0.5, 0.5, 0.5, -90, 270, 60)], "0": [_arc(0.5, 0.5, 0.42, 0.5, -90, 270, 60)], "K": [[(0, 0), (0, 1)], [(0.95, 0), (0.05, 0.55), (1, 1)]], "N": [[(0, 1), (0, 0), (1, 1), (1, 0)]], "L": [[(0, 0), (0, 1), (0.9, 1)]],
         "H": [[(0, 0), (0, 1)], [(0, 0.5), (1, 0.5)], [(1, 0), (1, 1)]], "I": [[(0.5, 0), (0.5, 1)]], "E": [[(1, 0), (0, 0), (0, 1), (1, 1)], [(0, 0.5), (0.85, 0.5)]], "W": [[(0, 0), (0.25, 1), (0.5, 0.25), (0.75, 1), (1, 0)]], "M": [[(0, 1), (0, 0), (0.5, 0.7), (1, 0), (1, 1)]],
         "Y": [[(0, 0), (0.5, 0.5)], [(1, 0), (0.5, 0.5), (0.5, 1)]], "S": [_arc(0.5, 0.25, 0.46, 0.25, -30, -270, 30) + _arc(0.5, 0.75, 0.46, 0.25, -90, 150, 30)], "4": [[(0.75, 1), (0.75, 0), (0, 0.68), (1, 0.68)]], "P": [[(0, 1), (0, 0), (0.5, 0)] + _arc(0.5, 0.27, 0.45, 0.27, -90, 90, 20) + [(0, 0.54)]],
         "V": [[(0, 0), (0.5, 1), (1, 0)]], "X": [[(0, 0), (1, 1)], [(1, 0), (0, 1)]], "U": [[(0, 0), (0, 0.5)] + _arc(0.5, 0.5, 0.5, 0.5, 180, 0, 30) + [(1, 0)]], "A": [[(0, 1), (0.5, 0), (1, 1)], [(0.2, 0.66), (0.8, 0.66)]], "T": [[(0, 0), (1, 0)], [(0.5, 0), (0.5, 1)]],
@@ -106,12 +113,12 @@ def _state(o):
     return o.rng.getstate()
 
 
-def os_words(rng, W, H, pal=None):
-    o, skin = _desk(rng, W, H)
+def os_words(rng, W, H, pal=None, th=None):
+    o, skin = _desk(rng, W, H, th and th["skins"])
     ch, m = rng.choice, o.m
-    paint = Paint(o, rng, skin)
+    paint = Paint(o, rng, skin, th)
     A = W / H
-    word = ch([w for w in WORDS if (len(w) <= 3 if A > 0.9 else len(w) <= 2 or len(w) == 4) or (A > 1.35 and len(w) <= 5)])
+    word = ch([w for w in (th["words"] if th else WORDS) if (len(w) <= 3 if A > 0.9 else len(w) <= 2 or len(w) == 4) or (A > 1.35 and len(w) <= 5)])
     rows = [word] if A > 0.9 or len(word) <= 2 else [word[:2], word[2:]]
     n = max(len(r) for r in rows)
     M = m * 0.05
@@ -309,22 +316,26 @@ def os_braid(rng, W, H, pal=None):
     return _finish(o, "os_braid", "Braided Window Trails", title, ["Braided Computer Window Trails", "Colorful Lag Ribbons"], "Several hung windows dragged at once.", ["ribbon", "braid", "woven", "gradient", "colorful", "abstract", "lag", "trail"], skin)
 
 
-def os_things(rng, W, H, pal=None):
+MORE = {"clover": (["...ooo.ooo...", "..ogggoggglo.", ".oggggogggggo", ".ogggggggggo.", "..oogggggoo..", ".oggggggggglo", "ogggggogggggo", "oggggooogggo.", ".oooo.o.ooo..", "......oo.....", ".......oo....", "........oo..."], {"g": "#2EA84E", "l": "#A8F07A"}),
+        "coin": (["....ooooo....", "..ooyyyyyoo..", ".oywwyyyyydo.", ".oywyoooyydo.", "oywyoyyyyyydo", "oywyoyyyyyydo", "oyyyoyooyyydo", "oyyyoyyoyyydo", ".oyyyoooyydo.", ".oyyyyyyyddo.", "..ooyyyddoo..", "....ooooo...."], {"y": "#FFC82E", "w": "#FFF6C8", "d": "#D88A12"})}
+
+
+def os_things(rng, W, H, pal=None, th=None):
     """Not only windows hang."""
     import numpy as np
 
     from .retro_os2 import blit
     o, skin = _desk(rng, W, H, ["classic"])
     ch, v, m = rng.choice, rng.uniform, o.m
-    kind = ch(["arrow", "arrow", "arrow", "folder", "heart", "disk", "ghost", "star", "mail", "cup", "bomb", "disc"])
-    name = ch(list(RUNS))
-    cols = RUNS[name] if rng.random() < 0.5 else RUNS[name][::-1]
+    kind = ch(["arrow", "arrow", "arrow", "folder", "heart", "disk", "ghost", "star", "mail", "cup", "bomb", "disc"] if not th else th["things"])
+    name = ch(th["runs"] if th else list(RUNS))
+    cols = ALL[name] if rng.random() < 0.5 else ALL[name][::-1]
     o.bg = ch(BEHIND[name])
     o.doc.background = o.bg
     if kind == "arrow":
         rows, pal_ = ARROW, {"w": "#FFFFFF"}
     else:
-        rows, pal_ = SPRITES[kind]
+        rows, pal_ = SPRITES.get(kind) or MORE[kind]
     a_, b_ = max(len(r) for r in rows), len(rows)
     A = np.full((b_, a_), -1)
     keys = ["o"] + list(pal_)
@@ -381,6 +392,7 @@ def os_things(rng, W, H, pal=None):
             R.append(((W - w) * min(1, max(0, x)), (H - h) * min(1, max(0, y)), f, i == n - 1))
     far = _far(len(R))
     T = anim.t()
+    low = min(cols, key=luminance)
     dark = mix(_run(cols, 0.0 if luminance(cols[0]) < luminance(cols[-1]) else 1.0), "#0A0618", 0.6)
     real = [dark if name != "Ink" else "#111118"] + [pal_[k] for k in pal_]
     for i, (x, y, f, end) in enumerate(R[:far]):
@@ -389,9 +401,9 @@ def os_things(rng, W, H, pal=None):
             blit(o.doc, "Windows", A, x, y, px, real)
         else:
             c = _run(cols, f)
-            blit(o.doc, "Windows", flat, x, y, px, [mix(c, "#0A0618", 0.72), c])
+            blit(o.doc, "Windows", flat, x, y, px, [mix(c, mix(low, "#0A0618", 0.4), 0.85), c])
     del line
-    nm = {"arrow": "Mouse Pointer", "folder": "Folder", "heart": "Heart", "disk": "Floppy Disk", "ghost": "Ghost", "star": "Star", "mail": "Envelope", "cup": "Coffee Cup", "bomb": "Bomb", "disc": "Compact Disc"}[kind]
+    nm = {"arrow": "Mouse Pointer", "folder": "Folder", "heart": "Heart", "disk": "Floppy Disk", "ghost": "Ghost", "star": "Star", "mail": "Envelope", "cup": "Coffee Cup", "bomb": "Bomb", "disc": "Compact Disc", "clover": "Shamrock", "coin": "Gold Coin"}[kind]
     title = ch([f"Pixel {nm} Trail In {name} Colors, Retro Computer Lag Glitch, Smeared 90s Desktop Icon, Abstract Y2K Background", f"Frozen {nm} Icon Smear, Old Computer Trail Effect, {name} Gradient, 8 Bit Pixel Art, Nostalgic Glitch Wallpaper"])
     d, inf = _finish(o, "os_things", f"{nm} Trail", title, [f"Pixel {nm} Trail", "Retro Computer Lag Art"], f"A {nm.lower()} that leaves itself behind.", [nm.lower(), "pixel", "8 bit", "icon", "trail", "lag", "abstract", name.lower(), "gradient"], "classic")
     inf["subject"] = f"Retro {nm} Trail" if "subject" in inf else inf.get("subject")

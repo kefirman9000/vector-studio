@@ -10,7 +10,7 @@ from . import anim
 from .core import Shape, luminance, mix
 from .retro_os2 import B8, SAY, blit, pointer
 from .retro_os3 import _desk, _finish, dress, put
-from .retro_os4 import BEHIND, RUNS
+from .retro_os4 import ALL, BEHIND, RUNS
 
 TAU = math.tau
 LIGHT = (-0.5, -0.6, -0.62)
@@ -84,21 +84,23 @@ def _fat(M, r):
 
 
 # ---------------------------------------------------------------- out of the window
-def os_popout(rng, W, H, pal=None):
+def os_popout(rng, W, H, pal=None, th=None):
     from . import figures3, figures4, wire
     from .geoart53 import MAKER, NAMES, RAMP, SPIN, _far, _halo, _main, _suit, seen, tone_groups
     from .grain import rects
     from .overprint import _to_path
-    o, skin = _desk(rng, W, H, ["classic", "classic", "bubblegum", "mint", "night", "butter", "sky"])
+    o, skin = _desk(rng, W, H, th["skins"] if th else ["classic", "classic", "bubblegum", "mint", "night", "butter", "sky"])
     ch, v, m = rng.choice, rng.uniform, o.m
     A = W / H
     lay = ch(["hero", "hero", "hero", "row", "row"])
-    name = ch(list(RUNS))
-    cols = RUNS[name]
+    name = ch(th["runs"] if th else list(RUNS))
+    cols = ALL[name]
     o.bg = ch(BEHIND[name])
     o.doc.background = o.bg
     put_ = lambda P, c: o.doc.add("Windows", Shape(_to_path(P), fill=c, evenodd=True)) if P else None
     pool = [("cult", figures3.FOLK), ("clown", None), ("fruit", None), ("beast", None), ("snack", None), ("bot", ("boxbot", "rocket", "skull", "astronaut"))]
+    if th:
+        pool = [(th["group"], (k,)) for k in dict.fromkeys(MAKER[th["group"]][1])]
     rng.shuffle(pool)
     if lay == "hero":
         s = min(H * 0.6, W * 0.8 / 1.35) if A > 0.9 else min(W * 0.66, H * 0.42)
@@ -120,6 +122,8 @@ def os_popout(rng, W, H, pal=None):
     T = anim.t()
     made, first = [], None
     skins = rng.sample(["classic", "bubblegum", "mint", "night", "butter", "sky"], 6)
+    if th:
+        skins = [th["skins"][i % len(th["skins"])] for i in range(6)]
     for q, (x, y, w, h) in enumerate(spots):
         g, kinds = pool[q % len(pool)]
         kind = ch([k for k in (kinds or MAKER[g][1])])
@@ -146,6 +150,8 @@ def os_popout(rng, W, H, pal=None):
         S = wire.scan(nets, view, box, cell)
         main = _main(S if T is None else seen(nets, view, box, cell), nets, R)
         inks = [r for r in RUNS.values() if min(_far(r[2], c) for c in main) > 0.42] or [RUNS["Ink"]]
+        if th:
+            inks = [ALL[k] for k in th["runs"] if min(_far(ALL[k][2], c) for c in main) > 0.25] or [RUNS["Candy"], RUNS["Berry"]]
         r = ch(inks)
         px = iw / max(20, round(iw / (m / 130)))
         nw, nh = round(iw / px), int(ih / px)
@@ -153,10 +159,10 @@ def os_popout(rng, W, H, pal=None):
         D = np.hypot((ii + 0.5) / nw - 0.5, ((jj + 0.5) / nh - 0.55) * 0.9)
         go = 0.05 * anim.wave(anim.per_loop(3))
         V = np.clip(1.0 - (D + go) * 1.5, 0, 0.999)
-        th = B8[jj % 8, ii % 8]
+        bay = B8[jj % 8, ii % 8]
         ramp = [r[1], r[2], r[3]]
         o.r(ix, iy, iw, ih, ramp[0])
-        blit(o.doc, "Windows", np.clip(np.floor(V * 2 + th), 0, 2).astype(int), ix, iy + ih - nh * px, px, ramp)
+        blit(o.doc, "Windows", np.clip(np.floor(V * 2 + bay), 0, 2).astype(int), ix, iy + ih - nh * px, px, ramp)
         # the figure: nothing of it hangs below the lower frame
         S = {k: z for k, z in S.items() if (k[1] + 1) * cell <= iy + ih}
         E = [(i, j) for i, j in _halo(S, 2) if (j + 1) * cell <= iy + ih]
@@ -170,7 +176,7 @@ def os_popout(rng, W, H, pal=None):
         left = x > W - x - a
         px_, py_ = (max(m * 0.02, x - w * 0.72) if left else min(W - w - m * 0.02, x + a - w * 0.28)), min(H - w * 0.46 - m * 0.03, y + b * 0.86)
         dress(o, ch([k for k in ("classic", "sky", "butter", "mint", "bubblegum") if k != skin]))
-        first = put(o, "say", px_, py_, w, w * 0.46, rng.getstate(), ch([("ALERT", "It got out.", "warn", ["OK", "OH NO"]), ("ERROR", "It will not go back in.", "stop", ["RETRY"]), ("WARNING", "Do not feed it.", "warn", ["OK", "TOO LATE"]), ("MESSAGE", "Hello from inside.", "info", ["HELLO"])]))
+        first = put(o, "say", px_, py_, w, w * 0.46, rng.getstate(), ch(th["say"] if th else [("ALERT", "It got out.", "warn", ["OK", "OH NO"]), ("ERROR", "It will not go back in.", "stop", ["RETRY"]), ("WARNING", "Do not feed it.", "warn", ["OK", "TOO LATE"]), ("MESSAGE", "Hello from inside.", "info", ["HELLO"])]))
     pointer(o, *first)
     nm = made[0][1]
     alln = " And ".join(dict.fromkeys(q[1] for q in made[:3])) if len(made) > 1 else nm
@@ -296,13 +302,15 @@ _turned = {}
 
 
 # ---------------------------------------------------------------- windows that melt
-def _wax(B, w, h, soft):
+def _wax(B, w, h, soft, base=None):
     """Balls (x, y, r) that run into each other: where the wax is, how light."""
     from .geoart61 import _light
     yy, xx = np.mgrid[0:h, 0:w] + 0.5
     Z = np.zeros((h, w))
     for x, y, r in B:
         Z += np.exp(np.clip((r * r - (xx - x) ** 2 - (yy - y) ** 2) / soft, -40, 60))
+    if base is not None:                                                      # something that is there already (letters)
+        Z += np.exp(np.clip(base / soft, -40, 60))
     z2 = np.log(Z + 1e-9) * soft
     Q = np.sqrt(np.clip(z2, 0, None) + 0.3)
     for _ in range(3):
@@ -317,7 +325,7 @@ def _wax(B, w, h, soft):
     return z2 > 0, np.clip(v + gl * (1 - v), 0, 1)
 
 
-def os_melt(rng, W, H, pal=None):
+def os_melt(rng, W, H, pal=None, th=None):
     from .geoart62 import LAVA
     o, skin = _desk(rng, W, H, ["classic", "classic", "bubblegum", "mint", "night", "butter", "sky"])
     ch, v, m = rng.choice, rng.uniform, o.m
@@ -325,18 +333,20 @@ def os_melt(rng, W, H, pal=None):
     n = 1 if A > 0.9 else 1
     lay = ch(["one", "two", "three", "three"]) if A > 1.2 else ch(["one", "two"])
     n = {"one": 1, "two": 2, "three": 3}[lay]
-    sets = rng.sample(LAVA, len(LAVA))
-    o.bg = ch(["#FFF2DC", "#CFE8FF", "#FFD23A", "#FF9AC4", "#101018", "#1B2A6B", "#B8A2FF", "#8AE0B8", "#FF7A3A"])
+    sets = rng.sample(th["lava"], len(th["lava"])) if th else rng.sample(LAVA, len(LAVA))
+    o.bg = ch(["#FFF2DC", "#CFE8FF", "#FFD23A", "#FF9AC4", "#101018", "#1B2A6B", "#B8A2FF", "#8AE0B8", "#FF7A3A"] if not th else th["bgs"])
     o.doc.background = o.bg
     if rng.random() < 0.45:                                                   # some have left a trail as well
-        name = ch(list(RUNS))
+        name = ch(th["runs"] if th else list(RUNS))
         w = m * v(0.22, 0.28)
-        _smear(o, _line(rng, ch(["waves", "loops"]), 90), w, w * 0.62, RUNS[name])
+        _smear(o, _line(rng, ch(["waves", "loops"]), 90), w, w * 0.62, ALL[name])
         o.r(0, 0, 0, 0, o.bg)
     px = m / 190
     side = A > 0.9
     spot = None
     skins = rng.sample(["classic", "bubblegum", "mint", "night", "butter", "sky"], 6)
+    if th:
+        skins = [th["skins"][i % len(th["skins"])] for i in range(6)]
     for q in range(n):
         if side:
             cw = W / n
@@ -401,9 +411,9 @@ def os_melt(rng, W, H, pal=None):
         M, V = _wax(B, gw, gh, max(1.6, (nw / 100) ** 2 * 2.4))
         jj, ii = np.mgrid[0:gh, 0:gw]
         M &= (ii >= 6) & (ii < 6 + nw) & (jj >= 0)                            # it leaves only over the lower edge
-        th = B8[jj % 8, ii % 8]
+        bay = B8[jj % 8, ii % 8]
         C5 = [mix(C[0], "#1A0628", 0.35)] + list(C[1:])
-        X_ = np.where(M, np.clip(np.floor(V * (len(C5) - 1) + th * 0.998), 0, len(C5) - 1).astype(int), -1)
+        X_ = np.where(M, np.clip(np.floor(V * (len(C5) - 1) + bay * 0.998), 0, len(C5) - 1).astype(int), -1)
         out = M & (jj >= nh)                                                  # a dark line round what hangs outside
         F, e = _fat(out, 1)
         F[:nh + e] = False
@@ -413,7 +423,7 @@ def os_melt(rng, W, H, pal=None):
     dress(o, "classic")
     w = m * 0.34
     x, y = (W - w) * v(0.1, 0.9), H - w * 0.46 - m * 0.05
-    spot = put(o, "say", x, y, w, w * 0.46, rng.getstate(), ch([("WARNING", "Too hot to handle.", "warn", ["OK", "FAN"]), ("ALERT", "Your screen is melting.", "warn", ["COOL"]), ("ERROR", "Please wipe the desk.", "stop", ["OK", "LATER"])]))
+    spot = put(o, "say", x, y, w, w * 0.46, rng.getstate(), ch(th["say"] if th else [("WARNING", "Too hot to handle.", "warn", ["OK", "FAN"]), ("ALERT", "Your screen is melting.", "warn", ["COOL"]), ("ERROR", "Please wipe the desk.", "stop", ["OK", "LATER"])]))
     pointer(o, *spot)
     title = ch(["Melting Retro Computer Windows With Dripping Lava Wax, Dithered 3D Liquid, 90s Desktop, Y2K Surreal Pop Art", "Old Computer Window Overflowing With Glowing 3D Slime, Drips Over The Frame, Pixel Dither, Funny Glitch Poster"])
     return _finish(o, "os_melt", "Melting Computer Windows", title, ["Melting Computer Windows", "Dripping Desktop Pop Art"], "Wax runs out of old computer windows.", ["melting", "drip", "lava", "slime", "liquid", "3d", "dither", "surreal", "hot"], skin)

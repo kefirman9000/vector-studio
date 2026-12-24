@@ -70,8 +70,12 @@ LIVE.update({k: _TOWN for k in ("pixel_town", "pixel_night", "pixel_invasion", "
 LIVE.update({k: "bars fill, notes are typed, pictures move and the pointer wanders" for k in ("os_kit", "os_windows", "os_desktop")})
 LIVE.update({"os_popups": "one window after another pops up", "os_trail": "a hung window smears over the screen", "os_storm": "windows pop up everywhere", "os_tunnel": "an endless fall through the windows", "os_words": "the smear writes the word", "os_shell": "the spiral grows", "os_mandala": "the pattern grows from all sides",
              "os_braid": "the trails wind round each other", "os_things": "the trail grows", "os_popout": "the figure turns and colours stream along the trail", "os_goo": "the blobs turn and colours stream", "os_melt": "the wax rises and drips"})
+LIVE.update({"os_drag": "the figure leaves copies behind", "wax_type": "the wax runs down the poster", "blob_type": "the drops grow and shrink", "os_love": "windows move, wax drips, figures turn", "os_luck": "windows move, wax drips, figures turn",
+             "tri_tunnel": "an endless flight down the corridor", "tile_tunnel": "an endless flight down the corridor", "tunnel_light": "an endless flight through the sunlight", "morph_tunnel": "the rings come towards you",
+             "vortex_checks": "the checks spiral up out of the funnel", "twist_grid": "every square turns", "moire_circles": "the rings circle and the fringes run", "wave_cycles": "the stripes roll", "melt_waves": "the bands roll",
+             "deep_wells": "you look round into the wells", "striped_spheres": "the stripes run over the balls", "op_bulge_grid": "the ball rolls under the grid", "op_art": "the bulge wanders", "spiral_swirl": "the spiral turns", "groovy_rays": "the rays turn and ripple"})
 # Drawn at so many pictures a second and held in between, as old animation and old screens were (and so many times quicker to make)
-STEPS = {k: 12 for k, how in LIVE.items() if how in (_TURNS,) or k in ("dither_blobs", "cmyk_blobs", "lava_flow", "city_poster", "flag_dither", "os_kit", "os_windows", "os_desktop", "os_popups", "os_popout", "os_goo", "os_melt")}
+STEPS = {k: 12 for k, how in LIVE.items() if how in (_TURNS,) or k in ("dither_blobs", "cmyk_blobs", "lava_flow", "city_poster", "flag_dither", "os_kit", "os_windows", "os_desktop", "os_popups", "os_popout", "os_goo", "os_melt", "os_drag", "os_love", "os_luck", "wax_type", "blob_type", "melt_waves")}
 STEPS.update({k: 8 for k, how in LIVE.items() if how == _TOWN})
 
 
@@ -170,7 +174,7 @@ def _out_size(size, W, H):
     return out_w - out_w % 2, out_h - out_h % 2
 
 
-GLOW = {"neon_sign": 1.6, "adult_laptop": 1.4, **{k: 0.0 for k in ("flag_type", "flag_duo", "us_days", "flag_brutal", "city_poster", "type_poster", "dither_blobs", "cmyk_blobs", "lava_flow", "os_kit", "os_windows", "os_desktop", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things", "os_popout", "os_goo", "os_melt")},
+GLOW = {"neon_sign": 1.6, "adult_laptop": 1.4, **{k: 0.0 for k in ("os_drag", "wax_type", "blob_type", "os_love", "os_luck", "tri_tunnel", "tile_tunnel", "tunnel_light", "morph_tunnel", "vortex_checks", "twist_grid", "moire_circles", "wave_cycles", "deep_wells", "striped_spheres", "op_bulge_grid", "groovy_rays", "flag_type", "flag_duo", "us_days", "flag_brutal", "city_poster", "type_poster", "dither_blobs", "cmyk_blobs", "lava_flow", "os_kit", "os_windows", "os_desktop", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things", "os_popout", "os_goo", "os_melt")},
         **{k: 0.25 for k in LIVE if k.startswith(("echo_", "pixel_"))}}              # extra-strong light for neon; other dark designs get 0.55
 
 
@@ -513,10 +517,26 @@ def _still_prefix(a, b):
     return k
 
 
+_LAST = {}          # per worker: the frame drawn last, for styles whose pictures are held while an extra moves on
+
+
+def _as_np_loaded(raw, w, h):
+    _load_cv()
+    return _np.frombuffer(raw, _np.uint8).reshape(h, w, 3)
+
+
 def _frame_job(args):
     """Worker: draw one live frame and return its RGB bytes."""
     category, style, seed, W, H, mood, season, params, tt, rw, out_w, out_h, motion, amp, margin, nstill, ct, gl, act, secs, ex = args[:21]
     frame = args[21] if len(args) > 21 else None
+    te = args[22] if len(args) > 22 else tt                      # extras and picture effects glide, also over held frames
+    if ex and motion == "none":
+        lk = (category, style, seed, W, H, mood, season, repr(params), tt, rw, secs, act, frame)
+        if _LAST.get("key") != lk:
+            _LAST["img"] = _as_np_loaded(_frame_job(args[:20] + (None, frame)), out_w, out_h)
+            _LAST["key"] = lk
+        from . import overlays
+        return overlays.apply(_LAST["img"].copy(), ex, te, seed, secs).tobytes()
     from . import batch
     from .core import Doc
     from .export import render
@@ -623,7 +643,7 @@ def _encoder_args(fmt, quality, encoder):
 
 def make_video(category, style, seed, W, H, mood, season, params, path, seconds=10, fps=60, size="4k", motion="auto",
                fmt="mp4", quality="high", encoder="auto", glow=True, dither=True, action="auto", extra="auto", progress=None,
-               stop=None, shape="wide"):
+               stop=None, shape="wide", effect=None):
     """Write a video of one design. Returns (path, camera, loops), or None when Auto says the design doesn't need one.
     shape: wide (as designed), vertical (9:16) or square (1:1): the scene is laid out again for that shape."""
     _load_cv()
@@ -638,6 +658,8 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     reframe(doc0, frame)
     from . import overlays
     ex = overlays.pick(extra, info0.get("season"), category, style)
+    if effect and effect != "none":                              # a picture effect (see vidfx) comes under the extra
+        ex = f"fx:{effect}" + (f"+{ex}" if ex else "")
     p = plan(style, info0.get("kind"), motion, ex, category, seed, action if action in ("calm", "lively") else None)
     if p is None:
         return None
@@ -691,7 +713,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
             at = [stepped(style, i / n, seconds) for i in range(n)]
             held = camera == "none" and not ex                   # pictures that are held need drawing only once
             jobs = [(category, style, seed, W, H, mood, season, params, at[i], rw, out_w, out_h, camera, amp, margin, nstill,
-                     i / max(1, n - 1), gl, action, seconds, ex, frame) for i in range(n)]
+                     i / max(1, n - 1), gl, action, seconds, ex, frame, i / n) for i in range(n)]
             pool = None
             try:
                 from . import prefetch
@@ -1022,13 +1044,22 @@ def video_meta(meta, size, fps, loops, live_desc=None, extra=None):
     base = base.replace(" Background", "").replace(" Vector Illustration", "").strip()
     if loops and base.lower().startswith("seamless "):
         base = base[9:]
+    fx_ = None
+    if (extra or "").startswith("fx:"):                          # a picture effect: it names the clip too
+        from .vidfx import WORDS
+        name, _p, extra = extra[3:].partition("+")
+        fx_ = WORDS.get(name)
+        if fx_:
+            base = f"{base}, {fx_[0]}"
     with_ = {"snow": " with Falling Snow", "fireworks": " with Fireworks", "hearts": " with Floating Hearts"}.get(extra or "", "")
     title = f"{base}{with_}, Seamless Loop Animation" if loops else f"{base}{with_}, Animated Background"
     kw = (["seamless loop", "loop", "looping"] if loops else []) + [
         "animation", "motion graphics", "animated background", "4k" if size == "4k" else "hd", "background", "motion"]
     if fps >= 50:
         kw.append("60fps" if fps == 60 else f"{fps}fps")
-    if live_desc:
+    if fx_:
+        kw += fx_[1]
+    if live_desc and any(w in live_desc for w in ("light", "glow", "neon", "pulse", "flicker")):
         kw += ["glowing", "moving lights"]
     kw += [w for w in EXTRA_WORDS.get(extra or "", []) if w not in kw]
     for k in meta.get("keywords", []):

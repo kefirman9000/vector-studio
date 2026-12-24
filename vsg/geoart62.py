@@ -422,6 +422,8 @@ def _drips(rng, M, h, foot):
             x = R[0] + L * (i + 0.5) / n + rng.uniform(-0.02, 0.02) * h
             y0 = low[int(np.clip(x, 0, W - 1))] - h * 0.05
             D = h * (rng.uniform(0.24, 0.36) if i == long_ else rng.uniform(0.09, 0.2))
+            from . import anim
+            D *= 1 + 0.38 * anim.wave(anim.per_loop(3 if i % 2 else 5), 0.13 * i)
             r = min(h * rng.uniform(0.036, 0.05) * (1.12 if i == long_ else 0.9), L * 0.44)
             t = np.clip((yy - y0) / D, 0, 1)
             half = r * (0.62 + 1.5 * np.exp(-6 * t) + 0.38 * t ** 3)

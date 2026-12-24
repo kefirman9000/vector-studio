@@ -5,6 +5,7 @@ import math
 
 from . import anim as _A
 
+from . import anim
 from .core import Doc, Path, star, rect, rounded_rect, circle, ellipse, polygon, smooth_closed, smooth_open, shade, mix, luminance, smooth_area
 from .brand import Pen, _cols_txt
 from .three_d import R3
@@ -533,7 +534,8 @@ def op_art(rng, W, H, pal):
     n = rng.randint(28, 46)
     cx, cy = rng.uniform(0.3, 0.7) * W, rng.uniform(0.3, 0.7) * H
     R = max(W, H) * rng.uniform(0.25, 0.45)
-    bulge = rng.uniform(0.6, 1.4)
+    bulge = rng.uniform(0.6, 1.4) * (1 + 0.25 * anim.wave(2 * anim.per_loop(8)))
+    cx, cy = cx + W * 0.22 * anim.wave(anim.per_loop(8)), cy + H * 0.2 * anim.wave(2 * anim.per_loop(8))
     for i in range(n):
         if i % 2:
             continue
@@ -615,7 +617,7 @@ def spiral_swirl(rng, W, H, pal):
     R = math.hypot(W, H)
     cols = [a, b, c]
     for i in range(arms):
-        a0 = i * 2 * math.pi / arms
+        a0 = i * 2 * math.pi / arms - 2 * math.pi * (anim.t() or 0.0) * (1 if tw > 0 else -1)
         a1 = a0 + math.pi / arms
         edge0, edge1 = [], []
         th_max = abs(math.log1p(R / (0.02 * R)) / tw)

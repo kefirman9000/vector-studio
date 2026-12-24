@@ -157,18 +157,20 @@ def _finish(o, key, noun, title, shorts, desc, more, skin):
     return o.doc, inf
 
 
-def os_popups(rng, W, H, pal=None):
-    o, skin = _desk(rng, W, H)
+def os_popups(rng, W, H, pal=None, th=None):
+    o, skin = _desk(rng, W, H, th and th["skins"])
     ch, m = rng.choice, o.m
-    kind = ch(["say"] * 9 + ["pic", "pic", "pic", "play", "calc", "clock", "load", "load", "term", "chat", "paint", "mix"])
-    msg = ch(SAY)
-    way = ch(["stairs", "stairs", "bounce", "spiral", "wave", "fan", "heart", "heart", "ring", "eight", "zigzag", "burst", "columns", "bricks"])
+    kind = ch(["say"] * 9 + ["pic", "pic", "pic", "play", "calc", "clock", "load", "load", "term", "chat", "paint", "mix"] if not th else ["say"])
+    msg = ch(th["say"] if th else SAY)
+    way = ch(th["ways"] if th else ["stairs", "stairs", "bounce", "spiral", "wave", "fan", "heart", "heart", "ring", "eight", "zigzag", "burst", "columns", "bricks"])
     r = {"say": 0.44}.get(kind) or sum(WINDOWS[kind][1:3]) / 2
     w = m * rng.uniform(0.48, 0.6) * (0.6 if way == "heart" else 0.8 if way in ("ring", "burst", "bricks", "columns") else 1) * (0.76 if r > 0.7 else 0.9 if r > 0.5 else 1)
     P = _path(rng, way, W, H, w, w * r)
     if rng.random() < 0.5 and way not in ("heart", "burst", "bricks"):
         P = [(W - w - x, y) for x, y in P]
-    many = skin not in ("one bit", "amber") and rng.random() < 0.35           # title bars in all colours
+    if th:
+        o.bg = o.doc.background = ch(th["bgs"])
+    many = skin not in ("one bit", "amber") and not th and rng.random() < 0.35           # title bars in all colours
     st = rng.getstate()
     spot = None
     for i, (x, y) in enumerate(P[:_far(len(P))]):

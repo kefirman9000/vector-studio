@@ -13,6 +13,7 @@ import math
 
 import pyclipper as pc
 
+from . import anim
 from .core import Doc, Shape, luminance, mix, polygon
 from .geoart import AND, SUB, _clip, _ell, _grad, _out, _page, _polys, _put, _rot, _stripes
 from .geoart3 import _area, _rect
@@ -66,13 +67,16 @@ def morph_tunnel(rng, W, H, pal=None):
         return out
     lit = []
     page = _page(W, H)
-    for i in range(n, 0, -2):
-        lit += _clip(_clip(_polys([ring(i)]), _polys([ring(i - 1)]), SUB), page, AND)
-    ramp = _ramp(cols, 60)
+    run = 0.0 if anim.t() is None else (anim.t() * 2 * anim.per_loop(1.4)) % 2                 # in a video the rings come towards us
+    for i in range(n, 0 if not run else -2, -2):
+        if i + run > 0.02:
+            lit += _clip(_clip(_polys([ring(i + run)]), _polys([ring(i + run - 1)]), SUB) if i + run > 1.02 else _polys([ring(i + run)]), page, AND)
+    Z = 60
+    ramp = _ramp(cols, Z)
     far = max(math.hypot(x - cx, y - cy) for x, y in ((0, 0), (W, 0), (0, H), (W, H)))
-    for k in range(59, -1, -1):
-        r = far * (k + 1) / 60
-        part = _clip(lit, _polys([_ell(cx, cy, r, r, n=150)]), AND) if k < 59 else lit
+    for k in range(Z - 1, -1, -1):
+        r = far * (k + 1) / Z
+        part = _clip(lit, _polys([_ell(cx, cy, r, r, n=150)]), AND) if k < Z - 1 else lit
         if k > 1:                                                 # each ring of colour reaches a little under the next one
             part = _clip(part, _polys([_ell(cx, cy, r * (k - 0.9) / (k + 1), r * (k - 0.9) / (k + 1), n=150)]), SUB)
         _put(doc, "Rings", part, ramp[k])

@@ -12,6 +12,7 @@ import math
 
 import pyclipper as pc
 
+from . import anim
 from .core import Doc, Shape, luminance, mix, polygon
 from .geoart import AND, INK, PAPER, SUB, _clip, _ell, _grad, _out, _page, _polys, _put, _rot, _stripes, _vivid
 from .overprint import SC
@@ -277,13 +278,17 @@ def vortex_checks(rng, W, H, pal=None):
     pet = rng.choice([0, 0, 3, 4, 5])                        # a soft flower wobble in the funnel
     amp = rng.uniform(0.05, 0.1) if pet else 0
 
+    run = 0.0 if anim.t() is None else anim.t() * 2 * anim.per_loop(1.6)      # in a video the checks come up out of the funnel
+    whole, run = int(run), run % 2
+
     def P(a, b):
+        b -= run
         r = R * math.exp(-k * b)
         t = a * 2 * math.pi / arms + twist * k * b
         r *= 1 + amp * math.sin(pet * t)
         x, y = r * math.cos(t), r * math.sin(t) * squash
         return cx + x * math.cos(tilt) - y * math.sin(tilt), cy + x * math.sin(tilt) + y * math.cos(tilt)
-    for b in range(rings):
+    for b in range(rings + (2 if run or whole else 0)):
         for a in range(arms):
             if (a + b) % 2:
                 continue
@@ -291,9 +296,9 @@ def vortex_checks(rng, W, H, pal=None):
             q = [P(a + t / u, b) for t in range(u)] + [P(a + 1, b + t / u) for t in range(u)] + [P(a + 1 - t / u, b + 1) for t in range(u)] + [P(a, b + 1 - t / u) for t in range(u)]
             if max(x for x, _ in q) < 0 or min(x for x, _ in q) > W or max(y for _, y in q) < 0 or min(y for _, y in q) > H:
                 continue
-            f = {"rings": b / rings, "arms": abs(2 * a / arms - 1), "spiral": ((a / arms) + b / rings * 2) % 1.0}[flow]
+            f = {"rings": max(0.0, min(0.999, (b - run) / rings)), "arms": abs(2 * a / arms - 1), "spiral": ((a / arms) + (b - run) / rings * 2) % 1.0}[flow]
             c = (PAPER if dark else INK) if mono else ramp[min(len(ramp) - 1, int(f * len(ramp)))]
-            doc.add("Checks", Shape(polygon(q), fill=mix(c, base, 0.75 * max(0, b / rings - 0.55) / 0.45)))
+            doc.add("Checks", Shape(polygon(q), fill=mix(c, base, 0.75 * min(1.3, max(0, (b - run) / rings - 0.55) / 0.45))))
     seal(doc, W, H)
     title = f"{'Black and White' if mono else (name.title() + ' ' if name != 'spectrum' else 'Spectrum ').strip()} Checkered Vortex Spiralling into a Funnel, Psychedelic Op Art Optical Illusion Background"
     return doc, _out("vortex_checks", "Checkered Vortex", title, ["Checkered Spiral Vortex", "Psychedelic Funnel Illusion", "Op Art Swirl"],
@@ -452,6 +457,7 @@ def deep_wells(rng, W, H, pal=None):
     s = m / n
     depth = rng.choice([7, 9, 11])
     vx, vy = W * rng.uniform(0.3, 0.7), H * rng.uniform(0.3, 0.7)
+    vx, vy = vx + W * 0.55 * anim.wave(anim.per_loop(8)), vy + H * 0.5 * anim.wave(2 * anim.per_loop(8))         # in a video we look round
     ramp = _ramp([c for c in SPECTRA[name] if 0.01 < luminance(c)], depth + 1)
     if rng.random() < 0.5:
         ramp = ramp[::-1]
@@ -553,8 +559,15 @@ def striped_spheres(rng, W, H, pal=None):
         c2 = base if look != "color" else mix(c, "#0A0414", 0.72) if dark else mix(c, "#FFFFFF", 0.82)
         _put(doc, "Balls", _clip(_polys([_ell(x + r * 0.07, y + r * 0.1, r * 1.03, r * 1.03, n=160)]), page, AND), "#000000" if dark else mix(base, INK, 0.75 if camo and look == "mono" else 0.25))
         _put(doc, "Balls", _clip(_polys([_ell(x, y, r, r, n=160)]), page, AND), c)
-        for z in range(1, n):
-            q = cap(x, y, r, ax, tau, -math.pi / 2 + math.pi * z / n)
+        run = 0.0 if anim.t() is None else (anim.t() * 2 * anim.per_loop(2.5 + i % 3)) % 2       # the stripes run over the ball
+        for z in range(1 if not run else -1, n):
+            z_ = z + run
+            if z_ <= 0:
+                _put(doc, "Balls", _clip(_polys([_ell(x, y, r, r, n=160)]), page, AND), c if z % 2 == 0 else c2)
+                continue
+            if z_ >= n:
+                break
+            q = cap(x, y, r, ax, tau, -math.pi / 2 + math.pi * z_ / n)
             if q:
                 _put(doc, "Balls", _clip(_polys([q]), page, AND), c if z % 2 == 0 else c2)
     seal(doc, W, H)

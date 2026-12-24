@@ -5,6 +5,7 @@ import math
 
 import pyclipper as pc
 
+from . import anim
 from .core import Doc, luminance, mix
 from .geoart import AND, SUB, _clip, _grad, _out, _page, _rot
 from .geoart11 import _steps
@@ -235,7 +236,8 @@ def groovy_rays(rng, W, H, pal=None):
     tw, amp, f = rng.uniform(-0.8, 0.8), rng.uniform(0.0, 0.2), rng.uniform(5, 9)
     far = math.hypot(X, Y)
     n -= n % len(cs) if n % len(cs) and len(cs) < 5 else 0
-    g = lambda a, r: (cx + r * math.cos(a + tw * r + amp * math.sin(f * r)), cy + r * math.sin(a + tw * r + amp * math.sin(f * r)))
+    sp, ph = TAU * (anim.t() or 0.0), TAU * (anim.t() or 0.0) * anim.per_loop(4)        # the rays go round and ripple outwards
+    g = lambda a, r: (cx + r * math.cos(a + sp + tw * r + amp * math.sin(f * r - ph)), cy + r * math.sin(a + sp + tw * r + amp * math.sin(f * r - ph)))
     for i in range(n):
         a0, a1 = TAU * i / n, TAU * (i + rng.uniform(0.44, 0.56)) / n
         k.put(k.poly([(cx, cy)] + [g(a0, far * j / 50) for j in range(1, 51)] + [g(a1, far * j / 50) for j in range(50, 0, -1)]), cs[i % len(cs)])

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.242.0
+- **Picture effects for videos**: a new menu in the Videos window moves any design, also the ones that stand still: frozen computer windows, endless zoom, kaleidoscope, swirl, water rings, slow liquid, colors that go round, dither wave, big pixels, sliding strips, turning tiles, echo trail, old tube screen. Every one loops.
+- **New styles**: clown and alien smears that leave copies of themselves, poster type with one melting row (takes your own word), Valentine and St Patrick's Day computer windows.
+- **More styles move in videos**: endless flights down the triangle, tile and sunlit tunnels, the ring tunnel, checkered vortex, striped spheres, rolling ball grid, groovy rays, moire circles, turning squares, rolling waves, wells, spirals and dripping bubble letters.
+- Video keywords no longer mention glowing lights when a design has none.
+
 ## 1.241.0
 - **Old computer windows, 13 new styles** (Tech & digital): many small programs on one desktop, pop ups without end, frozen windows that leave a smear, an endless tunnel and a storm of windows, words written by a stuck window, spirals and horns, mirrored mandalas, braided trails, smears of folders, hearts, disks and arrows.
 - **Windows mixed with the dithered 3D things**: aliens, clowns, robots, food and animals coming out of their window; windows full of wax that melt and drip; random blobs smeared about or floating between the pop ups.

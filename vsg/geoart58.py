@@ -10,6 +10,7 @@
   beam_frame    - beams that turn corners in space, in three tones, seen through a bevelled frame"""
 import math
 
+from . import anim
 from .core import Doc, Shape, luminance, mix
 from .geoart import AND, SUB, _clip, _ell, _out, _page, _polys, _put
 from .geoart16 import _colors
@@ -668,16 +669,28 @@ def tri_tunnel(rng, W, H, pal=None):
         for c, R in out.items():
             _put(doc, "Tunnel", _clip(_union(_polys(R)), page, AND), c)
         out.clear()
+    grey = mix(mix(C[0], C[1], 0.5), mix(C[2], C[3], 0.5), 0.5)
+    if anim.t() is not None:
+        doc.background = grey
+
+    def far(c, size):
+        """In a video very small tiles take the colour they have together, so nothing far away flickers."""
+        f = min(1.0, max(0.0, (size / m * 1080 - 2.0) / 9.0))
+        return c if anim.t() is None else mix(grey, c, f * f * (3 - 2 * f))
     tones = [("#FFFFFF", v(0.45, 0.6)), ("#000000", v(0.35, 0.5)), ("#FFFFFF", v(0.2, 0.32)), ("#000000", v(0.14, 0.24))]
     if rng.random() < 0.4:
         rng.shuffle(tones)
     floor, left, right, roof = tones
     z = 1.0
-    at = lambda x, y, z: (vx + (x - vx) * z, vy + (y - vy) * z)
+    fly = 0.0 if anim.t() is None else (anim.t() * anim.per_loop(3.4)) % 1.0
+    cx_, cy_ = vx + (W / 2 - vx) * k ** -fly, vy + (H / 2 - vy) * k ** -fly   # in a video we fly in: every frame grows into the one before it
+    W, H = W * (k * (1 - 2 / nx)) ** -fly, H * (k * (1 - 2 / ny)) ** -fly
+    ox, oy = cx_ - W / 2, cy_ - H / 2
+    at = lambda x, y, z, ox=ox, oy=oy: (vx + (x + ox - vx) * z, vy + (y + oy - vy) * z)
     tx, ty = W / nx, H / ny
-    same = lambda c: c
+    same = lambda c: far(c, min(tx, ty))
     fold = 1
-    for ring in range(9):
+    for ring in range(9 if anim.t() is None else 14):
         # the frame that faces us, one tile wide
         for i in range(nx):
             for j in range(ny):
@@ -689,19 +702,20 @@ def tri_tunnel(rng, W, H, pal=None):
         D = [1 / (1 / z + (1 / z2 - 1 / z) * i / cuts) for i in range(cuts + 1)]          # even steps in depth
         for i in range(cuts):
             dep = lambda w, i=i: 1 / (1 / D[i] + (1 / D[i + 1] - 1 / D[i]) * w)
+            sz = min(tx * dep(0.5), ty * dep(0.5), (vy - at(x0, y0, 1)[1]) * (dep(0) - dep(1)), (vx - at(x0, y0, 1)[0]) * (dep(0) - dep(1)))
             for j in range(fold, nx - fold):
-                tile(lambda u, w: at((j + u) * tx, y1, dep(w)), j, i, lambda c: mix(c, *floor))
-                tile(lambda u, w: at((j + u) * tx, y0, dep(w)), j, i, lambda c: mix(c, *roof))
+                tile(lambda u, w: at((j + u) * tx, y1, dep(w)), j, i, lambda c: mix(far(c, sz), *floor))
+                tile(lambda u, w: at((j + u) * tx, y0, dep(w)), j, i, lambda c: mix(far(c, sz), *roof))
             for j in range(fold, ny - fold):
-                tile(lambda u, w: at(x0, (j + u) * ty, dep(w)), j, i, lambda c: mix(c, *left))
-                tile(lambda u, w: at(x1, (j + u) * ty, dep(w)), j, i, lambda c: mix(c, *right))
+                tile(lambda u, w: at(x0, (j + u) * ty, dep(w)), j, i, lambda c: mix(far(c, sz), *left))
+                tile(lambda u, w: at(x1, (j + u) * ty, dep(w)), j, i, lambda c: mix(far(c, sz), *right))
         flush()
         # the next frame sits in the opening that is left
         nx, ny = nx - 2 * fold, ny - 2 * fold
         z3 = z2
         vx0, vy0 = at(x0, y0, z3)
         vx1, vy1 = at(x1, y1, z3)
-        if nx < 4 or ny < 4 or min(vx1 - vx0, vy1 - vy0) < m * 0.16:
+        if nx < 4 or ny < 4 or min(vx1 - vx0, vy1 - vy0) < m * (0.16 if anim.t() is None else 0.03):
             break
         nx, ny = nx + 2, ny + 2                                               # tiles keep their number, so the pattern never thins out
         tx, ty = (vx1 - vx0) / nx, (vy1 - vy0) / ny

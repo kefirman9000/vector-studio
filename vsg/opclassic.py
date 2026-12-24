@@ -5,6 +5,7 @@
   line_vibration  - a field of fine lines; shapes appear only because their lines run another way or sit half a line over"""
 import math
 
+from . import anim
 from .core import Doc, Shape, rect, polygon, mix
 from .refs7 import _info
 from .retro3d import seal
@@ -107,7 +108,11 @@ def op_bulge_grid(rng, W, H, pal=None):
                 cx += rng.uniform(-0.12, 0.12) * W
                 cy += rng.uniform(-0.1, 0.1) * H
             if all(math.hypot(cx - x, cy - y) > R + r + cs for x, y, r, _d in spheres):
-                spheres.append((cx, cy, R, rng.random() < 0.2))  # True = dent
+                k = anim.per_loop(6)                         # in a video it rolls about under the grid, or they breathe
+                if nsph == 1:
+                    spheres.append((cx + W * 0.2 * anim.wave(k), cy + H * 0.16 * anim.wave(2 * k), R, rng.random() < 0.2))  # True = dent
+                else:
+                    spheres.append((cx, cy, R * (1 - 0.2 * (0 if anim.t() is None else 1 - math.cos(2 * math.pi * (k * anim.t())))), rng.random() < 0.2))
                 break
     bg = INK if look in ("mono", "multi", "rainbow") and rng.random() < 0.3 else PAPER
     doc = Doc(W, H, bg)
@@ -442,7 +447,7 @@ def wave_cycles(rng, W, H, pal=None):
             u = L * q / 160
             t = i / n
             amp = amp0 * (0.4 + 0.6 * math.sin(math.pi * t) ** 2)          # the swell grows toward the middle stripes
-            off = amp * math.sin(u / lam * 2 * math.pi + t * rng.uniform(0, 0) + t * 3)
+            off = amp * math.sin(u / lam * 2 * math.pi + t * rng.uniform(0, 0) + t * 3 - 2 * math.pi * (anim.t() or 0.0) * anim.per_loop(5))
             top.append((u, i * bw + off))
             bot.append((u, (i + 1) * bw + off + bw * 0.02))
         ring = top + bot[::-1]
@@ -472,7 +477,7 @@ def moire_circles(rng, W, H, pal=None):
     pitch = m / rng.choice([60, 80, 100])
     lw = pitch * rng.uniform(0.4, 0.55)
     d = m * rng.uniform(0.08, 0.22)
-    ang = rng.uniform(0, math.pi)
+    ang = rng.uniform(0, math.pi) + 2 * math.pi * (anim.t() or 0.0)
     centres = [(W / 2 - d / 2 * math.cos(ang), H / 2 - d / 2 * math.sin(ang)), (W / 2 + d / 2 * math.cos(ang), H / 2 + d / 2 * math.sin(ang))]
     rmax = math.hypot(W, H) * 0.75
     vivid = sorted(_ramp(spec, 9)[1:8], key=lambda c: -sum(int(c[i:i + 2], 16) for i in (1, 3, 5)))   # the brightest, not near black
@@ -484,7 +489,7 @@ def moire_circles(rng, W, H, pal=None):
         doc.layer(f"Rings {li + 1}")
         r = pitch * 0.5
         while r < rmax:
-            seg = min(720, max(90, int(r / lw * 2)))
+            seg = min(720, max(90, int(r / lw * 2))) if anim.t() is None else min(220, max(60, int(r / lw)))
             o = [(cx + (r + lw) * math.cos(q * 2 * math.pi / seg), cy + (r + lw) * math.sin(q * 2 * math.pi / seg)) for q in range(seg + 1)]
             i_ = [(cx + r * math.cos(q * 2 * math.pi / seg), cy + r * math.sin(q * 2 * math.pi / seg)) for q in range(seg + 1)][::-1]
             col = cols[li]
@@ -516,13 +521,14 @@ def twist_grid(rng, W, H, pal=None):
     for j in range(rows):
         for i in range(n):
             x, y = (i + 0.5) * cs, (j + 0.5) * cs
+            T = anim.t() or 0.0
             if mode == "swirl":
                 t = 1 - min(1, math.hypot(x - cx, y - cy) / (min(W, H) * 0.6))
             elif mode == "wave":
-                t = 0.5 + 0.5 * math.sin(i / n * 2 * math.pi + j / rows * math.pi)
+                t = 0.5 + 0.5 * math.sin(i / n * 2 * math.pi + j / rows * math.pi + 2 * math.pi * T * anim.per_loop(4))
             else:
                 t = (i / n + j / rows) / 2
-            rot = t * maxturn * math.pi / 2
+            rot = t * maxturn * math.pi / 2 + (0 if mode == "wave" else math.pi / 2 * T * anim.per_loop(3))         # a quarter turn brings every square back
             sz = cs * (0.42 - 0.08 * t)
             pts = [(x + sz * math.cos(rot + q * math.pi / 2 + math.pi / 4) * math.sqrt(2) / math.sqrt(2),
                     y + sz * math.sin(rot + q * math.pi / 2 + math.pi / 4)) for q in range(4)]

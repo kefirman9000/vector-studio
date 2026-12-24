@@ -7,6 +7,7 @@
   folded_ribbons  - ribbons folding back and forth down the page, each fold a stepped rainbow gradient"""
 import math
 
+from . import anim
 from .core import Doc, Shape, Path, polygon, mix
 from .refs7 import _info
 from .retro3d import seal, _blend
@@ -779,7 +780,8 @@ def melt_waves(rng, W, H, pal=None):
             for q in range(401):
                 u = -L * 0.02 + L * 1.04 * q / 400
                 a = amp * (1 + grow * j / n)
-                v = j * bh + a * math.sin(u / lam * 2 * math.pi + j * 0.08) + a * 0.3 * math.sin(u / lam * 5 * math.pi + j * 0.15)
+                w = 2 * math.pi * (anim.t() or 0.0) * anim.per_loop(6)
+                v = j * bh + a * math.sin(u / lam * 2 * math.pi + j * 0.08 + w) + a * 0.3 * math.sin(u / lam * 5 * math.pi + j * 0.15 + 2 * w)
                 pts.append((u, v))
             return pts
         top, bot = edge(k), edge(k + 1)
