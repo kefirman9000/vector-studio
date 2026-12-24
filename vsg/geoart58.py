@@ -677,6 +677,12 @@ def tri_tunnel(rng, W, H, pal=None):
         """In a video very small tiles take the colour they have together, so nothing far away flickers."""
         f = min(1.0, max(0.0, (size / m * 1080 - 2.0) / 9.0))
         return c if anim.t() is None else mix(grey, c, f * f * (3 - 2 * f))
+    dark = mix(min(C, key=luminance), "#000000", 0.45)
+
+    def fog(c, high):
+        """In a video the far end is lost in the dark: high is how tall the corridor is there, on the page."""
+        f = min(1.0, max(0.0, (high / m - 0.07) / 0.4))
+        return c if anim.t() is None else mix(dark, c, f * f * (3 - 2 * f))
     tones = [("#FFFFFF", v(0.45, 0.6)), ("#000000", v(0.35, 0.5)), ("#FFFFFF", v(0.2, 0.32)), ("#000000", v(0.14, 0.24))]
     if rng.random() < 0.4:
         rng.shuffle(tones)
@@ -688,7 +694,7 @@ def tri_tunnel(rng, W, H, pal=None):
     ox, oy = cx_ - W / 2, cy_ - H / 2
     at = lambda x, y, z, ox=ox, oy=oy: (vx + (x + ox - vx) * z, vy + (y + oy - vy) * z)
     tx, ty = W / nx, H / ny
-    same = lambda c: far(c, min(tx, ty))
+    same = lambda c: fog(far(c, min(tx, ty)), H)
     fold = 1
     for ring in range(9 if anim.t() is None else 14):
         # the frame that faces us, one tile wide
@@ -704,11 +710,11 @@ def tri_tunnel(rng, W, H, pal=None):
             dep = lambda w, i=i: 1 / (1 / D[i] + (1 / D[i + 1] - 1 / D[i]) * w)
             sz = min(tx * dep(0.5), ty * dep(0.5), (vy - at(x0, y0, 1)[1]) * (dep(0) - dep(1)), (vx - at(x0, y0, 1)[0]) * (dep(0) - dep(1)))
             for j in range(fold, nx - fold):
-                tile(lambda u, w: at((j + u) * tx, y1, dep(w)), j, i, lambda c: mix(far(c, sz), *floor))
-                tile(lambda u, w: at((j + u) * tx, y0, dep(w)), j, i, lambda c: mix(far(c, sz), *roof))
+                tile(lambda u, w: at((j + u) * tx, y1, dep(w)), j, i, lambda c: fog(mix(far(c, sz), *floor), H * dep(0.5)))
+                tile(lambda u, w: at((j + u) * tx, y0, dep(w)), j, i, lambda c: fog(mix(far(c, sz), *roof), H * dep(0.5)))
             for j in range(fold, ny - fold):
-                tile(lambda u, w: at(x0, (j + u) * ty, dep(w)), j, i, lambda c: mix(far(c, sz), *left))
-                tile(lambda u, w: at(x1, (j + u) * ty, dep(w)), j, i, lambda c: mix(far(c, sz), *right))
+                tile(lambda u, w: at(x0, (j + u) * ty, dep(w)), j, i, lambda c: fog(mix(far(c, sz), *left), H * dep(0.5)))
+                tile(lambda u, w: at(x1, (j + u) * ty, dep(w)), j, i, lambda c: fog(mix(far(c, sz), *right), H * dep(0.5)))
         flush()
         # the next frame sits in the opening that is left
         nx, ny = nx - 2 * fold, ny - 2 * fold
@@ -724,6 +730,9 @@ def tri_tunnel(rng, W, H, pal=None):
         W_, H_ = vx1 - vx0, vy1 - vy0
         W, H = W_, H_
         z = 1.0
+    if anim.t() is not None:                                                  # nothing but dark there in a video
+        _put(doc, "Tunnel", _polys([[(vx0, vy0), (vx1, vy0), (vx1, vy1), (vx0, vy1)]]), dark)
+        nx = 0
     for i in range(nx):                                                       # the wall at the end
         for j in range(ny):
             e0, e1 = vx0 + (vx1 - vx0) * i / nx, vy0 + (vy1 - vy0) * j / ny

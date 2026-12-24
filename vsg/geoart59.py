@@ -105,9 +105,15 @@ class Room:
         a, b = o.tones[w]
         f = min(1.0, max(0.0, k + 0.5 - o.run) / o.K0) if o.more else round(k) / o.K
         c = mix(mix(c, a, b), o.deep, (0.62 if (o.K0 if o.more else o.K) < 30 else 0.4) * f ** 1.1)
-        if o.more:                                                            # and on into the dark, where the corridor is lost
-            c = mix(c, o.deep, 0.85 * max(0.0, min(1.0, (k - o.run - o.K0 * 0.8) / (o.K - o.K0 * 0.8))))
-        return mix(c, o.deep, dim) if dim else c
+        c = mix(c, o.deep, dim) if dim else c
+        return o.haze(c, k + 0.5) if o.more else c
+
+    def haze(o, c, k):
+        """In a video the far end melts away, into the dark or into the light of the opening."""
+        z = o.f / (o.f + max(0.0, k - o.run) * o.t)
+        z1 = o.f / (o.f + (o.K - 2) * o.t)
+        f = min(1.0, max(0.0, (z - z1) / (0.42 - z1)))
+        return mix(o.fog, c, f * f * (3 - 2 * f))
 
     def tiles(o, doc, w, tile, region=None, dim=0.0, layer="Walls"):
         """Tile a wall; region keeps only a part of it (sunlight, shadows)."""
@@ -172,6 +178,7 @@ class Room:
             o.more, o.run = period, (anim.t() * anim.per_loop(secs) % 1.0) * period
             o.K0, o.K = o.K, max(64, 2 * o.K)
             o.lim = o.f / o.t * 0.42
+            o.fog = o.deep
 
     def front(o, doc, tile):
         """The frame that faces us, one tile wide."""
@@ -376,6 +383,7 @@ def tunnel_light(rng, W, H, pal=None):
             up = h1 - hs
             lit[other].append([ot(ny, max(0, k + d(hs))), ot(ny, max(0, k + ww + d(hs))), ot(ny - up, max(0, k + ww + d(h1))), ot(ny - up, max(0, k + d(h1)))])
     sky = ch(SKY)
+    o.fog = sky
     o.end(doc, plain=sky)
     grey = mix(deep, max(o.C, key=luminance), 0.3)
     soft = lambda i, k, w: [(r, mix(c, grey, 0.45)) for r, c in tile(i, k, w)]                 # in the shade the tiles come closer to one another
@@ -390,13 +398,13 @@ def tunnel_light(rng, W, H, pal=None):
         if o.more and (b - o.run < -o.lim or a - o.run > o.K - 0.1):
             continue
         P = _clip(_polys([[p(ny - h0, a), p(ny - h0, b), p(ny - h1, b), p(ny - h1, a)]]), o.page, AND)
-        _put(doc, "Windows", P, mix(sky, deep, 0.35 * max(0, a - o.run) / o.K))
+        _put(doc, "Windows", P, mix(sky, deep, 0.35 * a / o.K) if not o.more else o.haze(sky, a))
         X = (o.nx - 1, o.nx - 0.4) if sun == 2 else (1, 0.4)
         y0, y1 = 1 + ny - h1, 1 + ny - h0
         jamb = _polys([[o.at(X[0], y0, b), o.at(X[1], y0, b), o.at(X[1], y1, b), o.at(X[0], y1, b)]])
-        _put(doc, "Windows", _clip(jamb, P, AND) if P else [], mix(o.C[0], deep, 0.25 + 0.4 * max(0, a - o.run) / o.K))
+        _put(doc, "Windows", _clip(jamb, P, AND) if P else [], mix(o.C[0], deep, 0.25 + 0.4 * a / o.K) if not o.more else o.haze(mix(o.C[0], deep, 0.3), a))
         sill = _polys([[o.at(X[0], y1, a), o.at(X[1], y1, a), o.at(X[1], y1, b), o.at(X[0], y1, b)]])
-        _put(doc, "Windows", _clip(sill, P, AND) if P else [], mix(o.C[2], "#FFFFFF", 0.45))
+        _put(doc, "Windows", _clip(sill, P, AND) if P else [], mix(o.C[2], "#FFFFFF", 0.45) if not o.more else o.haze(mix(o.C[2], "#FFFFFF", 0.45), a))
     o.front(doc, tile)
     seal(doc, W, H)
     title = "Sunlight Falling Through Windows Into A Tunnel Of Geometric Tiles, Long Light Patches On Triangle Floor, Colorful Perspective Hallway"

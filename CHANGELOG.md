@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.242.1
+- **Tunnel videos**: the far end fades into the dark (or into the light), so no wall jumps back any more.
+
 ## 1.242.0
 - **Picture effects for videos**: a new menu in the Videos window moves any design, also the ones that stand still: frozen computer windows, endless zoom, kaleidoscope, swirl, water rings, slow liquid, colors that go round, dither wave, big pixels, sliding strips, turning tiles, echo trail, old tube screen. Every one loops.
 - **New styles**: clown and alien smears that leave copies of themselves, poster type with one melting row (takes your own word), Valentine and St Patrick's Day computer windows.
