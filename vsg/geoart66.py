@@ -13,41 +13,28 @@ from .core import Doc, luminance, mix
 from .geoart import _out
 from .geoart5 import _letter
 from .geoart61 import _soft
-from .geoart62 import LAVA, Grid, _float, _height, _melt, _shadow, _sun
+from .geoart62 import LAVA, Grid, _float, _melt, _shadow, _sun
 from .overprint import SC
+from .wax import SOFT, lamp
 
 TAU = math.tau
 ROOMS = ["#14101F", "#2A1748", "#12263F", "#F7EBDC", "#FFB84A", "#E8506A", "#1F6F6A", "#F3E3FA", "#3D5BFF", "#C8F03C", "#FF9EC6", "#0F3A3A"]
 
 
-def _wax_in(rng, w, h, m, L, size=1.0, pools=(True, True), busy=1.0, soft=0.0042):
+def _wax_in(rng, w, h, m, L, size=1.0, pools=(True, True), busy=1.0, soft=SOFT):
     """Wax in a box of w x h cells: pools, and lumps on their way between them. m: the scale. Whole rounds in a loop, so it closes.
     -> where it is, how light (0..1)."""
     v, live = rng.uniform, anim.t() is not None
     t = anim.t() if live else v(0, 1)
-    calm, quick = (anim.relay(19), anim.relay(16.5)) if live else ((1, 0), (1, 0))                   # seconds for the way up and down again
     slow = anim.per_loop(9) if live else 1
     B = []
-    n = max(2, round(w / (m * 0.17)))
+    n = max(2, round(w / (m * 0.12)))
     for i in range(-1, n + 2):
         for e, on in ((1, pools[0]), (0, pools[1])):
             x, r, p = w * (i + 0.5) / n + v(-0.02, 0.02) * m, m * v(0.10, 0.15) * size, v(0, 1)
             if on:
                 B.append((x, (h + m * 0.02 if e else -m * 0.06) + m * 0.018 * math.sin(TAU * (t * slow * 2 + p)), r * (1 if e else 0.9)))
-    N = max(3, round(w * h / (m * m) * 15 * busy))
-    lanes, G = max(1, round(w / (m * 0.24))), []
-    N = max(3, round(N / calm[0]))
-    for i in range(N):
-        r = m * size * v(0.04, 0.105) * (1.0 if i % 3 else 1.2)
-        x = w * ((i % lanes) + 0.5 + v(-0.38, 0.38)) / lanes
-        each, on = quick if rng.choice([1, 1, 2]) > 1 and r < m * size * 0.075 else calm
-        G.append((x, r, i / N + v(0, 0.12), each, on, (-1.5 * r if v(0, 1) < 0.65 else h * v(0.12, 0.26)), h + r * v(1.4, 1.8), v(0, 1)))
-    for x, r, q, top, low, z0 in ((x, r, ((j + t * on) / each + a) % 1.0, top, low, z0) for x, r, a, each, on, top, low, z0 in G for j in range(each)):
-        up = _height(q)
-        y = low + (top - low) * up
-        x += m * 0.03 * math.sin(TAU * (q + z0))
-        fast, s = 0.85 * abs(math.sin(math.pi * q / 0.45 if q < 0.45 else math.pi * (q - 0.45) / 0.55)) ** 1.3, 1 if q < 0.45 else -1
-        B += [(x, y, r)] + [(x, y + s * r * 0.85 * j * fast, r * (1 - (1 - z) * fast)) for j, z in ((1, 0.62), (2, 0.4))]
+    B += lamp(rng, w, h, m, size, busy, 0.03 * m if pools[1] else -0.05 * m, h - 0.08 * m if pools[0] else h + 0.05 * m)
     M, F, lum, gl = _melt(B, w, h, m, L, m * soft * m)
     ty = np.mgrid[0:h, 0:w][0] / h
     val = np.clip(0.1 + 0.36 * ty + 0.5 * lum + 0.2 * np.clip(F[1], 0, 1) * (0.3 + ty), 0, 0.84)
@@ -293,91 +280,234 @@ def lava_glass(rng, W, H, pal=None):
 
 
 # ---------------------------------------------------------------- isometric tanks
-def lava_tanks(rng, W, H, pal=None):
-    ch = rng.choice
+METALS = [["#14131C", "#3E3F50", "#8E91A6", "#D8DAE6", "#FFFFFF"], ["#2A1408", "#7A3E10", "#C88424", "#F6CC6A", "#FFF6D8"], ["#0C0A14", "#1E1A2E", "#3A3452", "#6A628A", "#B8B0D8"]]
+# wax of molten metal and of ink
+MOLTEN = [("Molten Gold", "#1A0E08", "#5A2A0C", ["#3A1804", "#8A4A0A", "#D8962A", "#FFD870", "#FFF4C8", "#FFFFFF"]), ("Mercury", "#10121C", "#3A4258", ["#1C2030", "#565E74", "#9AA2B4", "#D4DAE4", "#F6F8FC", "#FFFFFF"]), ("Rose Metal", "#1E0A14", "#6A2A48", ["#4A1428", "#A84A6A", "#EE8CA6", "#FFC8D4", "#FFF0F2", "#FFFFFF"]),
+          ("Cyan Ink", "#F4F0E8", "#B8E8F6", ["#04506E", "#0A88B4", "#12B4E6", "#7ADCF6", "#D0F6FF", "#FFFFFF"]), ("Magenta Ink", "#F8EEF0", "#FFC0DC", ["#6A0440", "#B80A70", "#EC128E", "#FF7ABE", "#FFD0E6", "#FFFFFF"]), ("Yellow Ink", "#1C1830", "#4A4070", ["#8A5A04", "#D8A00A", "#FFDC1E", "#FFEE7A", "#FFFAD0", "#FFFFFF"])]
+
+
+class Tanks:
+    """Isometric glass tanks on one floor, drawn from the back to the front."""
+    c30, s30 = math.cos(math.radians(30)), 0.5
+
+    def __init__(self, g, rng, L, pts, metal, fill=0.92):
+        self.g, self.rng, self.L, self.metal = g, rng, L, metal
+        x, y = [p[0] for p in map(self.iso, pts)], [p[1] for p in map(self.iso, pts)]
+        self.s = min(g.cols * fill / (max(x) - min(x)), g.rows * fill / (max(y) - min(y)))
+        self.o = g.cols / 2 - (min(x) + max(x)) / 2 * self.s, g.rows / 2 - (min(y) + max(y)) / 2 * self.s
+        self.yy, self.xx = np.mgrid[0:g.rows, 0:g.cols] + 0.5
+        self.n = 0
+
+    def iso(self, p):
+        return (p[0] - p[1]) * self.c30, (p[0] + p[1]) * self.s30 - p[2]
+
+    def at(self, x, y, z):
+        a, b = self.iso((x, y, z))
+        return self.o[0] + a * self.s, self.o[1] + b * self.s
+
+    def seen(self, x, y, sx, sy, h):
+        a, b, c = self.at(x, y + sy, 0)[0], self.at(x + sx, y, 0)[0], self.at(x, y, h)[1]
+        return b > -4 and a < self.g.cols + 4 and c < self.g.rows + 4 and self.at(x + sx, y + sy, -0.2)[1] > -4
+
+    def face(self, q, light, ramp=None):
+        self.g.put(_mask(self.g, [(False, q)], 0, 0), 0, 0, ramp or self.metal, np.zeros((self.g.rows, self.g.cols)) + light)
+
+    def disc(self, x, y, r, z):
+        return [self.at(x + r * math.cos(TAU * i / 72), y + r * math.sin(TAU * i / 72), z) for i in range(72)]
+
+    def foot(self, T):
+        """What a tank covers of the floor."""
+        x, y, sx, sy = T[:4]
+        return self.disc(x + sx / 2, y + sy / 2, sx / 2, T[7] - 0.16) if T[6] else [self.at(x + a * sx, y + b * sy, T[7] - 0.16) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
+
+    def slab(self, x, y, sx, sy, z0, z1, o):
+        at = self.at
+        self.face([at(x - o, y + sy + o, z1), at(x + sx + o, y + sy + o, z1), at(x + sx + o, y + sy + o, z0), at(x - o, y + sy + o, z0)], 0.62)
+        self.face([at(x + sx + o, y + sy + o, z1), at(x + sx + o, y - o, z1), at(x + sx + o, y - o, z0), at(x + sx + o, y + sy + o, z0)], 0.26)
+        self.face([at(x - o, y - o, z1), at(x + sx + o, y - o, z1), at(x + sx + o, y + sy + o, z1), at(x - o, y + sy + o, z1)], 0.84)
+
+    def drum(self, x, y, r, z0, z1):
+        """A round plate: its side goes from light on the left to dark on the right."""
+        up, down = _mask(self.g, [(False, self.disc(x, y, r, z1))], 0, 0), _mask(self.g, [(False, self.disc(x, y, r, z0))], 0, 0)
+        cx, cy = self.at(x, y, z0)
+        rx = r * 1.2247 * self.s
+        a, b = self.at(x, y, z1)
+        side = (down | up | ((np.abs(self.xx - cx) < rx) & (self.yy > b) & (self.yy < cy)))
+        self.g.put(side, 0, 0, self.metal, np.clip(0.60 - 0.42 * (self.xx - cx + rx) / (2 * rx), 0.12, 0.8))
+        self.g.put(up, 0, 0, self.metal, np.zeros((self.g.rows, self.g.cols)) + 0.84)
+
+    def _glass(self, P, u, w, dim, liquid, wide, h, edge):
+        """The wax and what it swims in, on a part P of the page: u, w = 0..1 along the glass and down it."""
+        g, (top, bot, C) = self.g, liquid[1:]
+        juice, (M, U) = _juice(top, bot, C), self.wax
+        hc, wc = M.shape
+        I, J = (np.clip(w, 0, 0.9999) * hc).astype(int), (np.clip(u, 0, 0.9999) * wc).astype(int)
+        g.put(P, 0, 0, juice, np.clip(0.06 + 0.94 * np.clip(w, 0, 1) ** 1.2 - dim * 1.2, 0, 1))
+        g.put(P & M[I, J], 0, 0, C, np.clip(U[I, J] - dim, 0, 1))
+        g.put(P & edge, 0, 0, [mix(juice[1], "#FFFFFF", 0.62)] * 2)
+
+    def tank(self, T):
+        """T = x, y, breadth, depth, height, liquid, round, z of the floor, lamp in the lid."""
+        g, at, s = self.g, self.at, self.s
+        X, Y, sx, sy, h, liquid, round_, z, lamp_ = T
+        C, hc = liquid[3], max(4, round(h * s))
+        self.n += 1
+        shine = [mix(C[4], "#FFFFFF", 0.6)] * 2
+        e = 0.9 / s
+        if round_:
+            r = sx / 2
+            cx, cy = X + r, Y + r
+            wc = max(6, round(math.pi * r * s))
+            self.wax = _wax_in(self.rng, wc, hc, s * 1.02 * max(1.0, min(sx, h)) ** 0.7, self.L, 1.12, busy=1.25)
+            self.drum(cx, cy, r + 0.05, z - 0.16, z)
+            px, pt = at(cx, cy, z + h)
+            pb = at(cx, cy, z)[1]
+            rx, ry = r * 1.2247 * s, r * 0.7071 * s
+            f = np.clip((self.xx - px) / rx, -0.9999, 0.9999)
+            low = ry * np.sqrt(1 - f * f)
+            P = (np.abs(self.xx - px) < rx) & (self.yy > pt - low * 0) & (self.yy < pb + low)
+            u, w = np.arcsin(f) / math.pi + 0.5, (self.yy - pt - low) / (h * s)
+            edge = (np.abs(self.xx - px) > rx - 1.3) | (w > 1 - e * 1.2 / h)
+            self._glass(P, u, w, 0.02 + 0.22 * np.clip(f * 0.5 + 0.5, 0, 1) ** 2, liquid, wc, h, edge)
+            for a, b in ((-0.70, 0.045), (-0.52, 0.016)):
+                g.put(P & (np.abs(f - a) < b) & (w > 0.08) & (w < 0.88) & ~((w > 0.66) & (w < 0.72)), 0, 0, shine)
+            self.drum(cx, cy, r + 0.05, z + h, z + h + 0.1)
+            if lamp_:
+                g.put(_mask(g, [(False, self.disc(cx, cy, r * 0.68, z + h + 0.1))], 0, 0), 0, 0, [C[1], C[2], C[3]], np.zeros((g.rows, g.cols)) + 0.55 + 0.3 * anim.wave(anim.per_loop(4), self.n * 0.21))
+            return
+        a_, b_ = round(sx * s), round(sy * s)
+        self.wax = _wax_in(self.rng, a_ + b_, hc, s * 1.02 * max(1.0, min(sx, sy, h)) ** 0.7, self.L, 1.12, busy=1.25)
+        o = 0.03
+        self.slab(X, Y, sx, sy, z - 0.16, z, o)
+        for side in (0, 1):                                                   # left side, then the right one: the wax runs on round the corner
+            a, b = ((X, Y + sy), (X + sx, Y + sy)) if side == 0 else ((X + sx, Y + sy), (X + sx, Y))
+            q = [at(*a, z + h), at(*b, z + h), at(*b, z), at(*a, z)]
+            P = _mask(g, [(False, q)], 0, 0)
+            u = np.clip((self.xx - q[0][0]) / (q[1][0] - q[0][0]), 0, 0.9999)
+            w = np.clip((self.yy - q[0][1] - (q[1][1] - q[0][1]) * u) / (h * s), 0, 0.9999)
+            ln = sx if side == 0 else sy
+            edge = (u < e * 1.4 / ln) | (u > 1 - e * 1.4 / ln) | (w < e / h) | (w > 1 - e / h)
+            self._glass(P, (u * a_ if side == 0 else a_ + u * b_) / (a_ + b_), w, 0.0 if side == 0 else 0.13, liquid, a_ + b_, h, edge)
+            c, d = (0.14, 0.022) if side == 0 else (0.86, 0.014)               # a reflection down the glass, a fainter one round the corner
+            g.put(P & (np.abs(u - c / ln) < d / ln if side == 0 else np.abs(1 - u - (1 - c) / ln) < d / ln) & (w > 0.06) & (w < (0.9 if side == 0 else 0.5)) & ~((w > 0.68) & (w < 0.74)), 0, 0, shine if side == 0 else [mix(C[3], "#FFFFFF", 0.3)] * 2)
+        self.slab(X, Y, sx, sy, z + h, z + h + 0.1, o)
+        if lamp_:                                                             # a window in the lid, lit from below
+            k = 0.16
+            g.put(_mask(g, [(False, [at(X + k, Y + k, z + h + 0.1), at(X + sx - k, Y + k, z + h + 0.1), at(X + sx - k, Y + sy - k, z + h + 0.1), at(X + k, Y + sy - k, z + h + 0.1)])], 0, 0), 0, 0, [C[1], C[2], C[3]], np.zeros((g.rows, g.cols)) + 0.55 + 0.3 * anim.wave(anim.per_loop(4), self.n * 0.21))
+
+
+def _order(T):
+    """From the back to the front: one stands behind another if it ends before the other begins."""
+    T, out = list(T), []
+    behind = lambda a, b: (a[0] + a[2] <= b[0] + 1e-6 or a[1] + a[3] <= b[1] + 1e-6 or a[7] + a[4] <= b[7] + 1e-6) and not (b[0] + b[2] <= a[0] + 1e-6 or b[1] + b[3] <= a[1] + 1e-6 or b[7] + b[4] <= a[7] + 1e-6)
+    T.sort(key=lambda q: q[0] + q[2] / 2 + q[1] + q[3] / 2 + q[7])
+    while T:
+        n = next((i for i, a in enumerate(T) if not any(behind(b, a) for b in T if b is not a)), 0)
+        out.append(T.pop(n))
+    return out
+
+
+def _tank_page(rng, W, H, key, lays, name, say):
+    ch, v = rng.choice, rng.uniform
     nm, top, bot, C, want = _pick(rng)
     g = Grid(W, H, "#FFFFFF", 300, 175000)
     L = _sun(rng, -1)
     bg = _wall(rng, want, C, top)
     ramp, V = _room(g, rng, bg, C[2])
-    lay = ch(["stairs", "stairs", "field", "towers"])
-    sets = rng.sample(LAVA, len(LAVA))
-    same = rng.random() < 0.35
-    # places on an isometric floor: (i, j, height in cubes)
-    if lay == "field":
-        n = 5                                                                 # all over the page, and on beyond its edges
-        T = [(i, j, ch([0.9, 1.2, 1.2, 1.5, 1.9])) for i in range(-7, 12) for j in range(-7, 12)]
+    lay = ch(lays)
+    pool = MOLTEN if rng.random() < 0.28 else LAVA
+    if want == "dark":
+        pool = [q for q in pool if luminance(q[1]) < 0.1]
+    sets, same = rng.sample(pool, len(pool)), rng.random() < 0.35
+    juice = lambda i: sets[0] if same else sets[i % len(sets)]
+    full = False
+    T = []                                                                    # x, y, breadth, depth, height, liquid, round, floor, lamp
+    if lay == "stairs":
+        T = [(i * 1.16, j * 1.16, 1, 1, 0.6 + 0.55 * (4 - i - j), juice(i * 2 + j * 3), False, 0, True) for i in range(3) for j in range(3)]
     elif lay == "towers":
-        T = [(i, j, ch([1.4, 1.9, 2.4, 2.9])) for i in range(3) for j in range(3) if rng.random() < 0.85]
-    else:
+        T = [(i * 1.16, j * 1.16, 1, 1, ch([1.4, 1.9, 2.4, 2.9]), juice(i * 2 + j * 3), False, 0, True) for i in range(3) for j in range(3) if (i, j) in ((0, 0), (2, 2)) or rng.random() < 0.85]
+    elif lay == "field":
+        full = True
+        T = [(i * 1.62, j * 1.62, 1, 1, ch([0.9, 1.2, 1.2, 1.5, 1.9]), juice(i * 2 + j * 3), False, 0, True) for i in range(-9, 14) for j in range(-8, 13)]
+    elif lay == "jars":
         n = 3
-        T = [(i, j, 0.6 + 0.55 * ((n - 1 - i) + (n - 1 - j))) for i in range(n) for j in range(n)]
-    gap = 1.16 if lay != "field" else 1.62
-    c30, s30 = math.cos(math.radians(30)), 0.5
-    iso = lambda x, y, z: ((x - y) * c30, (x + y) * s30 - z)
-    pts = [iso(i * gap + a, j * gap + b, z) for i, j, h in T for a in (0, 1) for b in (0, 1) for z in (-0.16, h + 0.1)]
-    x0, x1, y0, y1 = min(p[0] for p in pts), max(p[0] for p in pts), min(p[1] for p in pts), max(p[1] for p in pts)
-    s = min(g.cols * 0.92 / (x1 - x0), g.rows * 0.92 / (y1 - y0))
-    ox, oy = g.cols / 2 - (x0 + x1) / 2 * s, g.rows / 2 - (y0 + y1) / 2 * s
-    if lay == "field":
-        s = g.m / ch([3.0, 3.6, 4.2])
-        ox, oy = g.cols / 2, g.rows / 2 - n * gap * s30 * s
-        T = [(i, j, h) for i, j, h in T if -1.1 * s < ox + iso(i * gap, j * gap, 0)[0] * s < g.cols + 1.1 * s and -1.4 * s < oy + iso(i * gap, j * gap, 0)[1] * s < g.rows + (h + 0.2) * s]
-    at = lambda x, y, z: (ox + iso(x, y, z)[0] * s, oy + iso(x, y, z)[1] * s)
-    yy, xx = np.mgrid[0:g.rows, 0:g.cols] + 0.5
-    T.sort(key=lambda q: q[0] + q[1])
-    metal = ch([["#14131C", "#3E3F50", "#8E91A6", "#D8DAE6", "#FFFFFF"], ["#2A1408", "#7A3E10", "#C88424", "#F6CC6A", "#FFF6D8"], ["#0C0A14", "#1E1A2E", "#3A3452", "#6A628A", "#B8B0D8"]])
+        T = [(i * 1.22, j * 1.22, 1, 1, 0.7 + 0.5 * (4 - i - j) if n == 3 and lay else 1.2, juice(i * 2 + j * 3), True, 0, True) for i in range(n) for j in range(n)]
+    elif lay == "jar_field":
+        full = True
+        T = [(i * 1.55, j * 1.55, 1, 1, ch([0.8, 1.1, 1.4, 1.8]), juice(i * 2 + j * 3), rng.random() < 0.7, 0, True) for i in range(-9, 14) for j in range(-8, 13)]
+    elif lay in ("blocks", "city"):                                           # broad ones, long ones, tall ones, fitted together like a town
+        n, step = (4, 1.14) if lay == "blocks" else (16, 1.72)               # (a town has streets, so that one sees the glass)
+        full = lay == "city"
+        off = 0 if lay == "blocks" else -6
+        free = {(i, j) for i in range(n) for j in range(n)}
+        k = 0
+        for i in range(n):
+            for j in range(n):
+                if (i, j) not in free:
+                    continue
+                for sx, sy in (rng.sample([(2, 2), (2, 1), (1, 2), (3, 1), (1, 3)], 5) if lay == "blocks" else rng.sample([(2, 1), (1, 2)], 2)) + [(1, 1)]:
+                    need = {(i + a, j + b) for a in range(sx) for b in range(sy)}
+                    if need <= free and (sx * sy > 1 and rng.random() < (0.6 if lay == "blocks" else 0.25) or sx * sy == 1):
+                        free -= need
+                        break
+                h = ch([0.8, 1.1, 1.5, 2.0, 2.6]) if sx * sy == 1 else ch([0.7, 1.0, 1.4])
+                if lay == "blocks":
+                    h = h * 0.75 + 0.26 * (2 * n - 2 - i - j - (sx + sy) / 2) * 0.8
+                T.append(((i + off) * step, (j + off) * step, sx * step - step + 1, sy * step - step + 1, h, juice(k), sx == sy and rng.random() < 0.3, 0, True))
+                k += 1
+    elif lay in ("cake", "cakes"):                                            # tanks upon tanks, each smaller than the one below
+        many = 1 if lay == "cake" else 3
+        for q in range(many):
+            z, w, r = 0.0, 3.0 if many == 1 else 2.0, rng.random() < 0.5
+            x0, y0 = (0, 0) if many == 1 else ((0, 4.6), (2.3, 2.3), (4.6, 0))[q]
+            for k in range(3 if many == 1 else ch([2, 3])):
+                h = w * v(0.34, 0.50)
+                T.append((x0 + (3.0 if many == 1 else 2.0) / 2 - w / 2, y0 + (3.0 if many == 1 else 2.0) / 2 - w / 2, w, w, h, juice(k + q * 2), r, z, True))
+                z += h + 0.26
+                w *= 0.62
+    elif lay == "giant":
+        T = [(0, 0, 2.2, 2.2, 2.3, juice(0), rng.random() < 0.4, 0, True)]
+    elif lay == "row":                                                        # long flat ones, one behind another, like slices
+        n = 5
+        T = [(i * 0.74, 0, 0.5, 3.0, 0.8 + 0.42 * (n - 1 - i), juice(i), False, 0, True) for i in range(n)] if rng.random() < 0.5 else [(0, i * 0.74, 3.0, 0.5, 0.8 + 0.42 * (n - 1 - i), juice(i), False, 0, True) for i in range(n)]
+    pts = [(x + a * sx, y + b * sy, z + c) for x, y, sx, sy, h, _q, _r, z, _l in T for a in (0, 1) for b in (0, 1) for c in (-0.16, h + 0.1)]
+    if full:
+        pts = [(0, 0, 0), (3.4, 0, 0), (0, 3.4, 0), (3.4, 3.4, 0)]
+    G = Tanks(g, rng, L, pts, ch(METALS), 0.92 if not full else 1.0)
+    if full:
+        G.s = g.m / ch([3.0, 3.6, 4.2])
+        G.o = g.cols / 2, g.rows / 2 - 2.6 * G.s
+    T = [q for q in T if G.seen(q[0], q[1], q[2], q[3], q[7] + q[4])]
     ground = np.zeros((g.rows, g.cols), bool)
-    for i, j, h in T:                                                         # the shadow they throw on the floor
-        q = [at(i * gap + a, j * gap + b, -0.16) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
-        ground |= _mask(g, [(False, q)], 0, 0)
+    for q in T:                                                               # the shadow they throw on the floor
+        if q[7] == 0:
+            ground |= _mask(g, [(False, G.foot(q))], 0, 0)
     _shadow(g, ground, (-0.5, -0.25, -0.8), ramp, V, 0.05, 0.02, 0.6)
-    size = max(4, round(s))
-    for n_, (i, j, h) in enumerate(T):
-        q = (nm, top, bot, C) if same else sets[(i * 2 + j * 3) % len(sets)]
-        C_, juice = q[3], _juice(q[1], q[2], q[3])
-        X, Y = i * gap, j * gap
-        hc = max(4, round(h * s))
-        M, U = _wax_in(rng, 2 * size, hc, s * 1.02, L, 0.92, busy=1.1)
-        ty = np.mgrid[0:hc, 0:2 * size][0] / hc
-
-        def face(q4, light):
-            g.put(_mask(g, [(False, q4)], 0, 0), 0, 0, metal, np.zeros((g.rows, g.cols)) + light)
-        # base and lid: thin plates of metal; between them the glass
-        o, z0, z1 = 0.03, -0.16, 0.0
-        face([at(X - o, Y + 1 + o, z1), at(X + 1 + o, Y + 1 + o, z1), at(X + 1 + o, Y + 1 + o, z0), at(X - o, Y + 1 + o, z0)], 0.62)
-        face([at(X + 1 + o, Y + 1 + o, z1), at(X + 1 + o, Y - o, z1), at(X + 1 + o, Y - o, z0), at(X + 1 + o, Y + 1 + o, z0)], 0.26)
-        for side in (0, 1):                                                   # left side, then the right one: the wax runs on round the corner
-            a, b = ((X, Y + 1), (X + 1, Y + 1)) if side == 0 else ((X + 1, Y + 1), (X + 1, Y))
-            q4 = [at(*a, h), at(*b, h), at(*b, 0), at(*a, 0)]
-            P = _mask(g, [(False, q4)], 0, 0)
-            xa, xb = q4[0][0], q4[1][0]
-            u = np.clip((xx - xa) / (xb - xa), 0, 0.9999)
-            top_y = q4[0][1] + (q4[1][1] - q4[0][1]) * u
-            w = np.clip((yy - top_y) / (h * s), 0, 0.9999)
-            I, J = (w * hc).astype(int), ((u + side) * size).astype(int)
-            dim = 0.0 if side == 0 else 0.17
-            g.put(P, 0, 0, juice, np.clip(0.06 + 0.94 * ty[I, J] ** 1.2 - dim * 1.2, 0, 1))
-            g.put(P & M[I, J], 0, 0, C_, np.clip(U[I, J] - dim, 0, 1))
-            if side == 0:                                                     # a reflection down the glass
-                g.put(P & (np.abs(u - 0.14) < 0.022) & (w > 0.06) & (w < 0.9) & ~((w > 0.68) & (w < 0.74)), 0, 0, [mix(C_[4], "#FFFFFF", 0.6)] * 2)
-            e = 0.9 / s
-            edge = P & ((u < e * 1.4) | (u > 1 - e * 1.4) | (w < e / h) | (w > 1 - e / h))
-            g.put(edge, 0, 0, [mix(juice[1], "#FFFFFF", 0.62 - side * 0.3)] * 2)
-        z0, z1 = h, h + 0.1
-        face([at(X - o, Y + 1 + o, z1), at(X + 1 + o, Y + 1 + o, z1), at(X + 1 + o, Y + 1 + o, z0), at(X - o, Y + 1 + o, z0)], 0.62)
-        face([at(X + 1 + o, Y + 1 + o, z1), at(X + 1 + o, Y - o, z1), at(X + 1 + o, Y - o, z0), at(X + 1 + o, Y + 1 + o, z0)], 0.26)
-        face([at(X - o, Y - o, z1), at(X + 1 + o, Y - o, z1), at(X + 1 + o, Y + 1 + o, z1), at(X - o, Y + 1 + o, z1)], 0.84)
-        k = 0.16                                                              # a window in the lid, lit from below
-        g.put(_mask(g, [(False, [at(X + k, Y + k, z1), at(X + 1 - k, Y + k, z1), at(X + 1 - k, Y + 1 - k, z1), at(X + k, Y + 1 - k, z1)])], 0, 0), 0, 0, [C_[1], C_[2], C_[3]], np.zeros((g.rows, g.cols)) + 0.55 + 0.3 * anim.wave(anim.per_loop(4), n_ * 0.21))
+    top_of = {(round(q[0] + q[2] / 2, 3), round(q[1] + q[3] / 2, 3), round(q[7] - 0.26, 3)) for q in T}
+    for q in _order(T):
+        if (round(q[0] + q[2] / 2, 3), round(q[1] + q[3] / 2, 3), round(q[7] + q[4], 3)) in top_of:
+            q = q[:8] + (False,)                                              # one stands on it: no lamp in this lid
+        G.tank(q)
     doc = Doc(W, H, bg)
     g.finish(doc)
-    how = {"stairs": "Stepped", "field": "Rows Of", "towers": "Tall"}[lay]
-    title = f"{how} Isometric Lava Lamp Tanks, Glass Cubes Filled With Glowing Liquid Wax, Dithered 3D Pixel Art In {nm if same else 'Rainbow'} Colors, Retro Futuristic Lab"
-    inf = _out("lava_tanks", "Isometric Lava Tanks", title, ["Isometric Lava Tanks", "Glass Cubes With Glowing Wax", "Pixel Lava Lab"], "Isometric glass tanks with wax that rises, sinks and runs round the corner.",
-               ["isometric", "lava lamp", "tank", "cube", "glass", "liquid", "wax", "dither", "pixel art", "3d", "retro", "laboratory", "futuristic", "glowing", "geometric"], C[1:4], bg)
+    how, tags = say[lay]
+    kind = nm if same and pool is LAVA else sets[0][0] if same else "Molten Metal And Ink" if pool is MOLTEN else "Rainbow"
+    title = f"{how}, Glass Filled With Glowing Liquid Wax, Dithered Isometric 3D Pixel Art In {kind} Colors, Retro Futuristic Lava Lamp Lab"
+    inf = _out(key, name, title, [name, how, "Pixel Lava Lab"], "Isometric glass tanks with wax that rises, melts together, comes apart and runs round the corner.",
+               ["isometric", "lava lamp", "tank", "glass", "liquid", "wax", "dither", "pixel art", "3d", "retro", "laboratory", "futuristic", "glowing", "geometric"] + tags, sets[0][3][1:4] if same else C[1:4], bg)
     inf["own_page"] = True
     return doc, inf
+
+
+def lava_tanks(rng, W, H, pal=None):
+    return _tank_page(rng, W, H, "lava_tanks", ["stairs", "stairs", "field", "towers"], "Isometric Lava Tanks",
+                      {"stairs": ("Stepped Isometric Lava Tanks", ["cube", "stairs"]), "field": ("Rows Of Isometric Lava Tanks", ["cube", "pattern"]), "towers": ("Tall Isometric Lava Tanks", ["cube", "tower"])})
+
+
+def lava_lab(rng, W, H, pal=None):
+    return _tank_page(rng, W, H, "lava_lab", ["jars", "jar_field", "blocks", "blocks", "city", "city", "cake", "cakes", "giant", "row"], "Isometric Lava Lab",
+                      {"jars": ("Round Lava Jars", ["cylinder", "jar"]), "jar_field": ("Field Of Lava Jars", ["cylinder", "jar", "pattern"]), "blocks": ("Lava Tank Blocks", ["cube", "block"]), "city": ("Lava Tank City", ["city", "block", "pattern"]), "cake": ("Lava Tower", ["tower", "stack"]),
+                       "cakes": ("Stacked Lava Towers", ["tower", "stack"]), "giant": ("Giant Lava Tank", ["cube", "aquarium"]), "row": ("Lava Slices", ["slices", "stairs"])})
 
 
 # ---------------------------------------------------------------- curtains of wax

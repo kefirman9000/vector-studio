@@ -775,39 +775,18 @@ def _float(f, a=0.42, b=0.26):
     return k * f * f / (2 * a) if f < a else 1 - k * (1 - f) ** 2 / (2 * b) if f > 1 - b else k * (f - a / 2)
 
 
-def _height(q, turn=0.45):
-    """0 in the pool below, 1 at the top. q: 0..1 there and back again; sinking takes longer than rising."""
-    return _float(q / turn) if q < turn else 1 - _float((q - turn) / (1 - turn))
-
-
 def _lamp_live(rng, w, h, m, k, L, tall):
     """Wax in a video: balls that rise from the pool below, cool at the top and sink again, and melt together where they meet."""
     from . import anim
     v, t = rng.uniform, anim.t()
     B = []                                                                    # x, y, size
-    n = max(3, round(w / (m * 0.17)))
+    n = max(3, round(w / (m * 0.12)))
     for i in range(-1, n + 2):                                                # the pools
         B.append((w * (i + 0.5) / n + v(-0.02, 0.02) * m, h + m * 0.02 + m * 0.016 * math.sin(TAU * (t * 2 + v(0, 1))), m * v(0.13, 0.17) * k))
         B.append((w * (i + 0.5) / n + v(-0.02, 0.02) * m, -m * 0.09 + m * 0.012 * math.sin(TAU * (t * 2 + v(0, 1))), m * v(0.12, 0.15) * k))
-    N = max(5, round(w * h / (m * m) * (13 if not tall else 12)))
-    lanes = max(1, round(w / (m * 0.24)))
-    calm, quick, P = anim.relay(19), anim.relay(16.5), []                    # seconds for the way up and down again
-    N = max(3, round(N / calm[0]))
-    for i in range(N):
-        r = m * k * v(0.045, 0.115) * (1.0 if i % 3 else 1.15)
-        x = w * ((i % lanes) + 0.5 + v(-0.38, 0.38)) / lanes
-        a, (each, on) = v(0, 1), quick if rng.choice([1, 1, 2]) > 1 and r < m * k * 0.08 else calm
-        P.append((x, r, a, each, on, (-1.5 * r if v(0, 1) < 0.6 else h * v(0.17, 0.32)), h + r * v(1.4, 1.8), v(0, 1)))
-    for x0, r, a, q, top, low, z0 in ((x, r, a, ((j + t * on) / each + a) % 1.0, top, low, z0) for x, r, a, each, on, top, low, z0 in P for j in range(each)):
-        up = _height(q)
-        y = low + (top - low) * up
-        x = min(w - r * 0.7, max(r * 0.7, x0 + m * 0.03 * math.sin(TAU * (q + z0))))
-        speed = 0.85 * abs(math.sin(math.pi * q / 0.45 if q < 0.45 else math.pi * (q - 0.45) / 0.55)) ** 1.3
-        B.append((x, y, r))
-        s = 1 if q < 0.45 else -1                                             # a tail behind it while it moves
-        for j, z in ((1, 0.62), (2, 0.4)):
-            B.append((x, y + s * r * 0.85 * j * speed, r * (1 - (1 - z) * speed)))
-    M, F, lum, gl = _melt(B, w, h, m, L, m * 0.0042 * m)
+    from .wax import SOFT, lamp
+    B += lamp(rng, w, h, m, k, 1.0, 0.03 * m * k, h - 0.12 * m * k)
+    M, F, lum, gl = _melt(B, w, h, m, L, m * SOFT * m)
     ty = np.mgrid[0:h, 0:w][0] / h
     val = np.clip(0.1 + 0.36 * ty + 0.5 * lum + 0.2 * np.clip(F[1], 0, 1) * (0.3 + ty), 0, 0.84)
     return M, np.clip(val + gl * (1 - val), 0, 1)

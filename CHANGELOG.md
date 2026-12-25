@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.248.2
+- **Lava behaves like lava**: lumps no longer slide through one another. They touch, grow together, wobble and become one bigger lump, or let a piece go again. In the lava tanks, lava letters, lava shapes and lava lamp videos.
+- **Lava on both sides of the tanks**: in videos the right side of a low tank could be empty.
+- Some tanks are now filled with molten metal or CMYK ink.
+
 ## 1.248.1
 - **Typed words work on the phone in the new lettering styles** (party, foil, word wall, 3D block and lava lamp letters). The word box was there, but the word was not used.
 - The deepest shadows of the cushions behind foil letters are as dark as they should be.
