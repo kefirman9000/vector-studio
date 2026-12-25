@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.245.0
+- **Liquid blobs**, three new styles in Retro 3D & dither: 3D blobs that drift, stretch, join and let go like wax in a lava lamp. Dithered (many colors, lava or holographic), CMYK ink (three masses that mix where they cross, or printed out of register) and liquid metal (chrome, gold, copper, oil slick). All of them move in videos.
+- **Lava lamp videos**: the small wax in the background drifts too, slower than the wax in front, and everything runs at 30 pictures a second instead of 12. The wax throws a real shadow instead of a pale glow.
+
 ## 1.244.0
 - **Computer window videos are smooth**: windows glide from place to place at the full frame rate instead of popping up one by one. When there are several streams (mandalas, braids, words, stairs, hearts, piles) they all start, move and stop together.
 - **Window trails**, a new menu for those videos: grow and pull back, run through, stream along, colors that stream, ripples, hover and wiggle, breathe, turn round the middle, or everything at once. "Movement" sets how strong it is (Calm or Lively).

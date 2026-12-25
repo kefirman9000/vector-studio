@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.245.0": [("Retro 3D & dither", "blob_lava"), ("Retro 3D & dither", "blob_ink"), ("Retro 3D & dither", "blob_metal")],
     "1.242.0": [("Retro 3D & dither", "os_drag"), ("Retro 3D & dither", "wax_type"), ("Valentine's Day", "os_love"), ("Holiday scenes", "os_luck")],
     "1.241.0": [("Tech & digital", k) for k in ("os_popout", "os_melt", "os_goo", "os_windows", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things")],
     "1.240.0": [("Isometric", "city_poster"), ("Retro 3D & dither", "type_poster")] + [("Flags of the world", k) for k in ("us_days", "flag_type", "flag_duo", "flag_brutal")],

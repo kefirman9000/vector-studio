@@ -794,12 +794,57 @@ def _lamp_live(rng, w, h, m, k, L, tall):
         s = 1 if q < 0.5 else -1                                              # a tail behind it while it moves
         for j, z in ((1, 0.62), (2, 0.4)):
             B.append((x, y + s * r * 0.85 * j * speed, r * (1 - (1 - z) * speed)))
+    M, F, lum, gl = _melt(B, w, h, m, L, m * 0.0042 * m)
+    ty = np.mgrid[0:h, 0:w][0] / h
+    val = np.clip(0.1 + 0.36 * ty + 0.5 * lum + 0.2 * np.clip(F[1], 0, 1) * (0.3 + ty), 0, 0.84)
+    return M, np.clip(val + gl * (1 - val), 0, 1)
+
+
+def _shadow(g, hit, L, ramp, V, far=0.045, soft=0.014, deep=0.42):
+    """The shadow of the wax on what lies behind it: the page's own colours, only deeper, mixed in by the dither."""
+    b = max(1, round(g.m * soft))
+    dx, dy, pad = round(-L[0] * g.m * far), round(-L[1] * g.m * far), 3 * b + 2
+    s = np.clip((_soft(np.pad(hit.astype(float), pad, mode="edge"), b) - 0.1) / 0.9, 0, 1)
+    s = np.pad(s, ((abs(dy), abs(dy)), (abs(dx), abs(dx))), mode="edge")[pad + abs(dy) - dy:, pad + abs(dx) - dx:][:g.rows, :g.cols]
+    th = np.roll(np.tile(BAYER, (g.rows // 8 + 2, g.cols // 8 + 2)), (5, 2), (0, 1))[:g.rows, :g.cols]
+    ground = mix("#0A0428", g.bg, 0.25) if luminance(g.bg) > 0.03 else "#000000"
+    for lo, k in ((0.0, deep * 0.55), (0.5, deep)):                           # two depths
+        g.put(s * 1.25 > lo + 0.5 * th + 0.02, 0, 0, [mix(c, ground, k) for c in ramp], V)
+
+
+def _behind(rng, w, h, m, L):
+    """Small lumps far behind, on their slow way up or down, lane by lane. In every lane each one moves on to the place of the
+    next, and how big and how far aside it is depends on the place alone: so it loops, however slowly it goes."""
+    from . import anim
+    v, t = rng.uniform, anim.t() or 0.0
+    lanes = max(3, round(w / (m * 0.2)))
+    B = []
+    for i in range(lanes):
+        n, way = rng.randint(2, 5), rng.choice([1, 1, -1])
+        step = max(1, round(n * anim.seconds() / v(17, 26))) if anim.t() is not None else 0
+        x0, r0, a, b, p, q = w * (i + 0.5 + v(-0.22, 0.22)) / lanes, m * (0.018 + 0.05 * rng.random() ** 1.8), rng.choice([1, 2]), rng.choice([1, 2, 3]), v(0, TAU), v(0, TAU)
+        for j in range(n):
+            f = (j / n + step * t / n + p / TAU) % 1.0
+            y = -0.14 * h + 1.28 * h * (1 - f if way > 0 else f)
+            r = r0 * (1 + 0.5 * math.sin(TAU * b * f + q))
+            x = x0 + m * 0.04 * math.sin(TAU * a * f + p)
+            B.append((x, y, r))
+            B.append((x + m * 0.004 * math.sin(p), y + way * r * (0.95 + 0.35 * math.sin(TAU * 2 * f + p)), r * 0.66))              # the tail, longer and shorter
+            B.append((x, y + way * r * (1.7 + 0.6 * math.sin(TAU * 2 * f + p)), r * 0.38))
+    M, _F, lum, gl = _melt(B, w, h, m, L, m * 0.0011 * m)
+    return M, np.clip(0.15 + 0.35 * np.mgrid[0:h, 0:w][0] / h + 0.55 * lum + 0.3 * gl, 0, 1)
+
+
+def _melt(B, w, h, m, L, soft):
+    """Discs (x, y, size) that melt together into round wax; soft: how readily. -> where it is, the way it faces, light and shine."""
     yy, xx = np.mgrid[0:h, 0:w] + 0.5
-    soft = m * 0.0042 * m                                                     # how readily they join
     Z = np.zeros((h, w))
-    for x, y, r in B:
-        d = (r * r - (xx - x) ** 2 - (yy - y) ** 2) / soft
-        Z += np.exp(np.clip(d, -40, 60))
+    for x, y, r in B:                                                         # each only as far as it reaches
+        e = math.sqrt(r * r + 22 * soft)
+        a, b, c, d = max(0, int(y - e)), min(h, int(y + e) + 2), max(0, int(x - e)), min(w, int(x + e) + 2)
+        if a < b and c < d:
+            s = (slice(a, b), slice(c, d))
+            Z[s] += np.exp(np.minimum((r * r - (xx[s] - x) ** 2 - (yy[s] - y) ** 2) / soft, 60))
     z2 = np.log(Z + 1e-9) * soft
     M = z2 > 0
     H_ = np.sqrt(np.clip(z2, 0, None) + 0.3)
@@ -811,9 +856,7 @@ def _lamp_live(rng, w, h, m, k, L, tall):
     F /= np.sqrt((F ** 2).sum(0))
     from .geoart61 import _light
     lum, gl, _l = _light(F, L, xx / m, yy / m)
-    ty = yy / h
-    val = np.clip(0.1 + 0.36 * ty + 0.5 * lum + 0.2 * np.clip(F[1], 0, 1) * (0.3 + ty), 0, 0.84)
-    return M, np.clip(val + gl * (1 - val), 0, 1)
+    return M, F, lum, gl
 
 
 def _lamp_fill(rng, w, h, m, k, L, tall=False):
@@ -942,10 +985,15 @@ def lava_flow(rng, W, H, pal=None):
     full = np.ones((g.rows, g.cols), bool)
     if lay == "flow":
         ty = yy / g.rows
-        g.put(full, 0, 0, [mix(top, "#000000", 0.4), top, mix(top, bot, 0.5), bot, mix(bot, C[3], 0.35)], np.clip(0.22 + 0.78 * ty ** 1.2, 0, 1))
+        ground, V0 = [mix(top, "#000000", 0.4), top, mix(top, bot, 0.5), bot, mix(bot, C[3], 0.35)], np.clip(0.22 + 0.78 * ty ** 1.2, 0, 1)
+        g.put(full, 0, 0, ground, V0)
         far = [mix(mix(top, bot, 0.5), c, t) for c, t in ((C[0], 0.55), (C[1], 0.4), (C[2], 0.42), (C[3], 0.4), (C[3], 0.6))]               # lumps further back, small, dim and soft
+        from . import anim
+        live = anim.t() is not None
+        if live:                                                              # they drift as well, slower than the wax in front
+            g.put(*(lambda q: (q[0], 0, 0, far, q[1]))(_behind(rng, g.cols, g.rows, m, L)))
         D = []
-        for _ in range(round(60 * g.rows * g.cols / (m * m))):
+        for _ in range(0 if live else round(60 * g.rows * g.cols / (m * m))):
             r = m * v(0.02, 0.06)
             B, hw, hh = _wax(rng, r, True)
             x, y = v(0, g.cols), v(0.15, 0.85) * g.rows
@@ -957,7 +1005,7 @@ def lava_flow(rng, W, H, pal=None):
             hit, (lum, gl, _l, N) = _march(rng, np.array([(a / u, b / u, 0.0) for a, b, _c, _q in B]), np.array([q / u for *_a, q in B]), 0.07, L, w_, h_, u)
             g.put(hit, round(x - w_ / 2), round(y - h_ / 2), far, np.clip(0.15 + 0.35 * y / g.rows + 0.55 * lum, 0, 1))
         M, V = _lamp_fill(rng, g.cols, g.rows, m, ch([0.9, 1.0, 1.15]), L)
-        g.cast(M, 0, 0, -L[0] * m * 0.035, -L[1] * m * 0.035, max(1, round(m * 0.014)), 0.32)
+        _shadow(g, M, L, ground, V0)
         g.put(M, 0, 0, C, V)
         bg = top
     else:

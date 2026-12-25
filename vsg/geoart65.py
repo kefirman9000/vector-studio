@@ -10,8 +10,8 @@ import numpy as np
 from . import anim, params
 from .core import Doc, luminance, mix
 from .geoart import _out
-from .geoart61 import INKS, SHEEN, SOFT, _pixels, _screen, _soft
-from .geoart62 import LAVA, Grid, _ramp, _sun
+from .geoart61 import INKS, SHEEN, SOFT, _pixels, _screen
+from .geoart62 import LAVA, Grid, _behind, _ramp, _shadow, _sun
 from .retro3d import BAYER, _blend
 
 TAU = math.tau
@@ -195,16 +195,8 @@ def _page(g, rng, top, bot):
     g.V = np.clip(0.5 + 0.5 * np.maximum(yy + k, 0) ** 1.2, 0.5, 1)
 
 
-def _cast(g, hit, L, far, soft, k):
-    """The shadow on the page: the page's own colours, deeper, mixed in by the dither."""
-    b = max(1, round(g.m * soft))
-    dx, dy, pad = round(-L[0] * g.m * far), round(-L[1] * g.m * far), 3 * b + 2
-    s = np.clip((_soft(np.pad(hit.astype(float), pad, mode="edge"), b) - 0.1) / 0.9, 0, 1)
-    s = np.pad(s, ((abs(dy), abs(dy)), (abs(dx), abs(dx))), mode="edge")[pad + abs(dy) - dy:, pad + abs(dx) - dx:][:g.rows, :g.cols]
-    th = np.roll(np.tile(BAYER, (g.rows // 8 + 2, g.cols // 8 + 2)), (5, 2), (0, 1))[:g.rows, :g.cols]
-    ground = mix("#0A0428", g.bg, 0.25) if luminance(g.bg) > 0.03 else "#000000"
-    for lo, deep in ((0.0, 0.30), (0.5, 0.55)):                               # two depths
-        g.put(s * 1.25 > lo + 0.5 * th + 0.02, 0, 0, [mix(c, ground, deep) for c in g.ramps[0]], g.V)
+def _cast(g, hit, L, far, soft, k, V=None):
+    _shadow(g, hit, L, g.ramps[0], g.V.copy() if V is None else V, far, soft, k)
 
 
 def _lay(rng):
@@ -251,7 +243,12 @@ def blob_lava(rng, W, H, pal=None):
     else:
         val = lum * 0.92
     val = np.clip(np.clip(val, 0, 0.88) + gl * (1 - np.clip(val, 0, 0.88)), 0, 1)
-    _cast(g, hit, L, 0.055, 0.016, 0.5)
+    page = g.V.copy()
+    if look == "lava":                                                        # more wax far behind, small and dim, on its own slow way
+        half = mix(bg, bot, 0.5)
+        far, val2 = _behind(rng, g.cols, g.rows, g.m, L)
+        g.put(far, 0, 0, [mix(half, c, t) for c, t in ((C[0], 0.55), (C[1], 0.4), (C[2], 0.42), (C[3], 0.4), (C[3], 0.6))], val2)
+    _cast(g, hit, L, 0.05, 0.016, 0.5, page)
     if two is None:
         g.put(hit, 0, 0, ramps[0], val)
     else:                                                                     # where two colours meet they run into each other, in the same dither
