@@ -4,6 +4,7 @@ again, while the skin wobbles.
   blob_ink   - cyan, magenta and yellow masses that mix where they cross, or one mass printed out of register
   blob_metal - chrome, gold and oil slick"""
 import math
+import random
 
 import numpy as np
 
@@ -13,6 +14,7 @@ from .geoart import _out
 from .geoart61 import INKS, SHEEN, SOFT, _pixels, _screen
 from .geoart62 import LAVA, Grid, _behind, _float, _ramp, _shadow, _sun
 from .retro3d import BAYER, _blend
+from .wax import lamp
 
 TAU = math.tau
 
@@ -58,13 +60,7 @@ class Mass:
                     a = v(0, TAU)
                     big(x + r * 1.1 * math.cos(a), y + r * 1.1 * math.sin(a), r * v(0.45, 0.75), c if rng.random() < 0.6 else col(), 0.12)
         else:                                                                 # lava: pools above and below, and wax on its way between them
-            s.lanes, x = [], v(-0.1, 0.12) * m
-            while x < w + 0.1 * m:
-                r = m * ch([v(0.052, 0.07), v(0.075, 0.10), v(0.10, 0.128)]) * size
-                a = r * v(1.3, 1.65)                                          # it goes up on one side of its lane and comes down on the other
-                x += a + r * 1.05
-                s.lanes.append((x, r, a * ch([-1, 1]), rng.randint(5, 6) if r < 0.09 * m else 5, v(0, 1), col(), v(0, TAU), rng.random() < 0.5))
-                x += a + r * 1.05 + v(0.0, 0.05) * m
+            s.wax, s.size, s.kinds = rng.getrandbits(31), size, colours
             step = 0.075 * m
             s.pool = [(i * step, e, v(0.88, 1.12), v(0, TAU), c) for e in (0, 1) if pools[e] for c in (col(),) for i in range(-2, math.ceil(w / step) + 3)]
         s.skin = [(v(2.0, 4.2) * ch([-1, 1]), v(2.0, 4.2) * ch([-1, 1]), ch([1, 1, 2]) * ch([-1, 1]), v(0, TAU), v(0.007, 0.013)) for _ in range(4)]
@@ -89,9 +85,8 @@ class Mass:
         return out
 
     def _lamp(s, T, rate, amp):
-        """Wax as it moves in a lamp. A lump swells out of the pool, hangs on by a neck that gets thin and breaks, rounds itself
-        off, climbs, and melts into the wax above; then the way back. Lumps keep to themselves: nothing reaches for anything."""
-        h, m, live = s.h, s.m, anim.t() is not None
+        """Wax as it moves in a lamp (see wax.py), and the two pools."""
+        m, live = s.m, anim.t() is not None
         out = []
         S = s.S
         ripple = anim.per_loop(8 / rate) if live else 1
@@ -99,45 +94,13 @@ class Mass:
             r = 0.17 * m * q
             y = S[e] + (r if e else -r) + 0.010 * m * amp * math.sin(TAU * ripple * T + p) + 0.012 * m * math.sin(x / m * 5 + p * 0.3)
             out.append((x, y, r, c))
-        for x0, r, a, n, p0, c, p1, drop in s.lanes:
-            way = S[1] - S[0] + 6 * r                                         # from deep inside one pool to deep inside the other
-            n, step = anim.relay(23 * way / (0.8 * h) / rate, n, n - 1) if live else (n, 0)                       # every lump moves on to the place of the next
-            for i in range(n):
-                q = (i / n + p0 + step * T / n) % 1.0
-                up = q < 0.45                                                 # sinking takes longer than rising
-                f = _float(q / 0.45 if up else (q - 0.45) / 0.55, 0.3, 0.3)
-                # it turns round so deep that nothing of it shows: up on one side of its lane, down on the other, never across
-                lo, hi = S[1] + 3 * r, S[0] - 3 * r
-                y = lo + (hi - lo) * f if up else hi + (lo - hi) * f
-                x = x0 + (a if up else -a) * 0.92 + 0.012 * m * math.sin(TAU * f + p1)
-                from_, to_, s_ = (S[1], S[0], 1) if up else (S[0], S[1], -1)  # the pool it leaves, the one it goes to, and which way the first one lies
-                d, d2 = (from_ - y) * s_, (y - to_) * s_
-                broke = 2.7 * r
-                swing = math.exp(-1.3 * (d - broke) / r) * math.cos(3.0 * (d - broke) / r) if d > broke else _soft01(d / broke)
-                e_ = r * (0.12 + 0.24 * swing)                                # a little longer than wide; after the break it swings itself round
-                out.append((x, y - s_ * e_ * 0.35, r * (1 - 0.05 * swing), c))
-                out.append((x, y + s_ * e_ * 0.65, r * (0.93 - 0.07 * swing), c))
-                # the wax of the pool rises round a lump that goes in or comes out, and settles again
-                for z, S_, t_ in ((_soft01((d + 1.5 * r) / (1.6 * r)) * (1 - _soft01((d - 0.3 * r) / (1.9 * r))), from_, s_), (_soft01((1.05 * r - d2) / (1.1 * r)) * _soft01((d2 + 2.2 * r) / (2.2 * r)), to_, -s_)):
-                    if z > 0.01:
-                        for g in (-1, 1):
-                            out.append((x + g * 0.82 * r, S_ + t_ * r * (0.62 - 0.30 * z), 0.55 * r * z, c))
-                if -0.5 * r < d < broke + 1.5 * r:                            # the neck: two horns, tip to tip until it breaks, then each goes back
-                    grow = _soft01((d + 0.5 * r) / (1.3 * r))
-                    mid = 0.46 * r * max(0.0, 1 - max(0.0, d - 0.5 * r) / (2.2 * r)) ** 1.25
-                    t = max(0.0, (d - broke) / (1.5 * r))
-                    L_ = max(0.0, d / 2 if t == 0 else broke / 2 * (1 - _soft01(t)))
-                    for k in range(12):                                       # two cones, tip to tip: they part at one point, not all along
-                        u = k / 11
-                        z = mid + (0.72 * r - mid) * (1 - u) ** 1.35
-                        z *= grow * (1 - t) ** 0.8
-                        if z > 0.002 * m:
-                            out.append((x, y + s_ * L_ * u, min(z, r * 0.9), c))
-                            out.append((x, from_ - s_ * L_ * u + s_ * r * 0.25 * (1 - u), z, c))
-                if drop and broke - 1.1 * r < d < broke + 3.4 * r:            # a bead that forms in the neck, is left between them, and catches up with its lump
-                    k = max(0.0, d - broke) / (3.4 * r)
-                    mid_ = from_ - s_ * (d / 2 if d < broke else broke / 2)
-                    out.append((x, mid_ + (y + s_ * 0.8 * r - mid_) * k ** 1.6, r * 0.17 * _soft01((d - broke + 1.1 * r) / (1.1 * r)) * (1 - 0.2 * k), c))
+        B = np.array([q if len(q) > 3 else (*q, s.pool[0][4] if s.pool else 0) for q in lamp(random.Random(s.wax), s.w, s.h, m, s.size, 1.0, S[0] - 0.02 * m, S[1] + 0.02 * m, rate, s.kinds)])
+        a = B[0, 2]
+        # deep inside a lump the drops are larger: it is as thick as it is wide, not a flat cake
+        d = np.hypot(B[:, None, 0] - B[None, :, 0], B[:, None, 1] - B[None, :, 1]) / a
+        deep = np.clip((np.clip(1 - d / 3.2, 0, 1).sum(1) - 2.2) / 3.4, 0, 1)
+        for (x, y, r, c), q in zip(B, deep):
+            out.append((x, y, r * (0.86 + 0.95 * q), int(c)))
         return [(x / m, y / m, 0.0, r / m, c) for x, y, r, c in out]
 
     def look(s, T, light, join=None, blend=0.05, shift=(0.0, 0.0)):

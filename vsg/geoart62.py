@@ -805,24 +805,9 @@ def _shadow(g, hit, L, ramp, V, far=0.045, soft=0.014, deep=0.42):
 
 
 def _behind(rng, w, h, m, L):
-    """Small lumps far behind, on their slow way up or down, lane by lane. In every lane each one moves on to the place of the
-    next, and how big and how far aside it is depends on the place alone: so it loops, however slowly it goes."""
-    from . import anim
-    v, t = rng.uniform, anim.t() or 0.0
-    lanes = max(3, round(w / (m * 0.2)))
-    B = []
-    for i in range(lanes):
-        n, way = rng.randint(2, 5), rng.choice([1, 1, -1])
-        step = max(1, round(n * anim.seconds() / v(19, 28))) if anim.t() is not None else 0
-        x0, r0, a, b, p, q = w * (i + 0.5 + v(-0.22, 0.22)) / lanes, m * (0.018 + 0.05 * rng.random() ** 1.8), rng.choice([1, 2]), rng.choice([1, 2, 3]), v(0, TAU), v(0, TAU)
-        for j in range(n):
-            f = (j / n + step * t / n + p / TAU) % 1.0
-            y = -0.14 * h + 1.28 * h * (1 - f if way > 0 else f)
-            r = r0 * (1 + 0.5 * math.sin(TAU * b * f + q))
-            x = x0 + m * 0.04 * math.sin(TAU * a * f + p)
-            B.append((x, y, r))
-            B.append((x + m * 0.004 * math.sin(p), y + way * r * (0.95 + 0.35 * math.sin(TAU * 2 * f + p)), r * 0.66))              # the tail, longer and shorter
-            B.append((x, y + way * r * (1.7 + 0.6 * math.sin(TAU * 2 * f + p)), r * 0.38))
+    """Small lumps far behind, on their slow way up or down: the same wax as in front, smaller and slower."""
+    from .wax import lamp
+    B = lamp(rng, w, h, m, 0.5, 0.42, -0.12 * m, h + 0.12 * m, 0.55)
     M, _F, lum, gl = _melt(B, w, h, m, L, m * 0.0011 * m)
     return M, np.clip(0.15 + 0.35 * np.mgrid[0:h, 0:w][0] / h + 0.55 * lum + 0.3 * gl, 0, 1)
 

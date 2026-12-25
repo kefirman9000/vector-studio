@@ -101,9 +101,9 @@ def _run(R, bw, bh, a, n, secs, keep, onto=None):
     return np.array(out), np.array(warm), G, own, spots, first
 
 
-def _pairs(A, B):
+def _pairs(A, B, ka, kb):
     """Which drop of B stands for which of A, so that all together have the shortest way (the Hungarian method)."""
-    C = ((A[:, None] - B[None]) ** 2).sum(2)
+    C = ((A[:, None] - B[None]) ** 2).sum(2) + 25.0 * (ka[:, None] != kb[None])          # a colour stays with its colour
     n = len(A)
     u, v, p, way = np.zeros(n + 1), np.zeros(n + 1), np.zeros(n + 1, int), np.zeros(n + 1, int)
     for i in range(1, n + 1):
@@ -132,11 +132,13 @@ def _pairs(A, B):
 
 
 @lru_cache(maxsize=80)
-def _film(seed, bw, bh, a, n, secs, pace):
-    """The run for one loop: where the drops are, at equal steps in time; the last picture is the first one again."""
+def _film(seed, bw, bh, a, n, secs, pace, kinds=1):
+    """The run for one loop: where the drops are, at equal steps in time; the last picture is the first one again.
+    -> (places, the colour of every drop: whole lumps have one)."""
     R = np.random.default_rng(seed)
     if secs is None:
-        return _run(R, bw, bh, a, n, 11.0, DT * EVERY)[0][-1:]
+        S, _w, G = _run(R, bw, bh, a, n, 11.0, DT * EVERY)[:3]
+        return S[-1:], G % kinds
     gap = max(16, round(secs * RATE * pace / (DT * EVERY)))
     S, W, G, own, spots, first = _run(R, bw, bh, a, n, 130 + 2 * gap * DT, 118 + 2 * gap * DT)
     # how full each part of the glass is, coarsely: to find moments that look alike
@@ -156,7 +158,7 @@ def _film(seed, bw, bh, a, n, secs, pace):
     far = np.where(goes >= np.quantile(goes, 0.4), far, np.inf)
     for q in np.argsort(far)[:36]:
         q = int(q) * 2                                                        # one loop earlier than i
-        to, cost = _pairs(S[min(len(S) - 1, q + gap + half)], S[q + half])
+        to, cost = _pairs(S[min(len(S) - 1, q + gap + half)], S[q + half], G % kinds, G % kinds)
         cost = cost - 0.25 * goes[q // 2]
         if best is None or cost < best[0]:
             best = cost, q, to
@@ -166,11 +168,12 @@ def _film(seed, bw, bh, a, n, secs, pace):
     L = _run(R, bw, bh, a, n, gap * DT * EVERY, gap * DT * EVERY, ((S[i], V, W[i], G, own, spots, first + i * EVERY), S[q:i + 1][:, to], G[to]))[0]
     rest = S[i][to] - L[-1]                                                   # hardly anything
     L = L + rest * (np.linspace(0, 1, len(L)) ** 3)[:, None, None]
-    return np.concatenate([L[-2:-1][:, np.argsort(to)], S[i:i + 1], L, L[:1][:, to]])        # with the picture before the first and after the last
+    return np.concatenate([L[-2:-1][:, np.argsort(to)], S[i:i + 1], L, L[:1][:, to]]), G % kinds        # with the picture before the first and after the last
 
 
-def lamp(rng, w, h, m, size=1.0, busy=1.0, top=0.0, low=None, pace=1.0):
-    """The free wax in a box w x h at the present moment -> [(x, y, radius)]. m: the scale; top, low: where the wax of the pools begins."""
+def lamp(rng, w, h, m, size=1.0, busy=1.0, top=0.0, low=None, pace=1.0, kinds=1):
+    """The free wax in a box w x h at the present moment -> [(x, y, radius)], or with more than one
+    colour (kinds) [(x, y, radius, colour)]. m: the scale; top, low: where the wax of the pools begins."""
     low = h if low is None else low
     seed = rng.getrandbits(31)
     bw, bh = w / m, (low - top) / m + 0.10
@@ -181,7 +184,7 @@ def lamp(rng, w, h, m, size=1.0, busy=1.0, top=0.0, low=None, pace=1.0):
     n = max(9, round(n))
     t = anim.t()
     secs = None if t is None else round(anim._SECS.get(), 2)
-    S = _film(seed, round(bw, 3), round(bh, 3), round(a, 4), n, secs, round(pace, 3))
+    S, K = _film(seed, round(bw, 3), round(bh, 3), round(a, 4), n, secs, round(pace, 3), kinds)
     if t is None:
         P = S[0]
     else:
@@ -190,4 +193,6 @@ def lamp(rng, w, h, m, size=1.0, busy=1.0, top=0.0, low=None, pace=1.0):
         f -= i
         A, B, C, D = S[i:i + 4]                                               # a smooth way through the pictures
         P = B + 0.5 * f * (C - A + f * (2 * A - 5 * B + 4 * C - D + f * (3 * (B - C) + D - A)))
+    if kinds > 1:
+        return [(x * m, y * m + top - 0.03 * m, a * m, c) for (x, y), c in zip(P.tolist(), K.tolist())]
     return [(x * m, y * m + top - 0.03 * m, a * m) for x, y in P.tolist()]

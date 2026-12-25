@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.248.4
+
+- The dithered lava, CMYK ink and liquid metal blobs now move with the same wax simulation as the lava lamps: lumps rise, touch, melt together and tear apart. Lumps of different colours keep their colour and blend where they meet.
+- The small faded lumps behind the lava move the same way, smaller and slower.
+
 ## 1.248.3
 
 - Lava moves like real lava. The wax is now a small simulation instead of planned paths: it warms up at the bottom, bulges out of the pool and rises, sticks to whatever it touches, melts together, and tears apart again when part of it cools. No two lumps are alike, and videos still loop without a jump.
