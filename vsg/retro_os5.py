@@ -11,6 +11,7 @@ from .core import Shape, luminance, mix
 from .retro_os2 import B8, SAY, blit, pointer
 from .retro_os3 import _desk, _finish, dress, put
 from .retro_os4 import ALL, BEHIND, RUNS
+from .winmove import Moves
 
 TAU = math.tau
 LIGHT = (-0.5, -0.6, -0.62)
@@ -55,9 +56,14 @@ def _smear(o, P, w, h, cols, z=0.8):
     o.m, o.t = m * z, t * z
     keep = (o.face, o.hi, o.lo, o.bar)
     n = len(P)
-    for i, (x, y) in enumerate(P):
-        _tint(o, _flow(cols, i / n))
-        o.win((o.W - w) * min(1, max(0, x)), (o.H - h) * min(1, max(0, y)), w, h, "")
+    S = [((o.W - w) * min(1, max(0, x)), (o.H - h) * min(1, max(0, y)), w, h, 1.0, i / n) for i, (x, y) in enumerate(P)]
+    if anim.t() is not None:
+        S = [e[2] for e in Moves(o.rng, o.W, o.H).draw([S])]
+    m1, t1 = o.m, o.t
+    for x, y, a, b, q, f in S:
+        _tint(o, _flow(cols, f))
+        o.m, o.t = m1 * q, t1 * q
+        o.win(x, y, a, b, "")
     o.m, o.t = m, t
     o.face, o.hi, o.lo, o.bar = keep
 
@@ -97,6 +103,7 @@ def os_popout(rng, W, H, pal=None, th=None):
     cols = ALL[name]
     o.bg = ch(BEHIND[name])
     o.doc.background = o.bg
+    o.tint = cols[2]
     put_ = lambda P, c: o.doc.add("Windows", Shape(_to_path(P), fill=c, evenodd=True)) if P else None
     pool = [("cult", figures3.FOLK), ("clown", None), ("fruit", None), ("beast", None), ("snack", None), ("bot", ("boxbot", "rocket", "skull", "astronaut"))]
     if th:

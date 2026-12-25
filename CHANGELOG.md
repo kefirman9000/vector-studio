@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.244.0
+- **Computer window videos are smooth**: windows glide from place to place at the full frame rate instead of popping up one by one. When there are several streams (mandalas, braids, words, stairs, hearts, piles) they all start, move and stop together.
+- **Window trails**, a new menu for those videos: grow and pull back, run through, stream along, colors that stream, ripples, hover and wiggle, breathe, turn round the middle, or everything at once. "Movement" sets how strong it is (Calm or Lively).
+- **Behind them**, a new menu for what lies behind the windows: dithered sky, grid to the horizon, stars, dots, checkerboard, stripes, rays, rings, waves, desktop tiles, clouds or plain. It works in pictures too, and it moves in videos. Both menus are on the Create page (Tech, Retro 3D & dither, Video scenes) and in the Videos window.
+- **More messages**: 76 new error messages, warnings and little quotes, and new chats, notes, terminal lines and loading lines.
+- **Much smaller video files.** The fine grain that was added against banding changed with every picture and made files up to thirty times bigger. It now lies still, and only goes on designs with a glow. New under Quality in the Videos window: "Small file" (looks the same) and "Smallest file".
+- **Tunnel videos** always fade into the dark; the sunlit tunnel no longer glows at its far end.
+
 ## 1.243.1
 - **Aspect ratio** works for Video scenes too, and the video files come out in the shape you picked: tall ones are named vertical, square ones square.
 - "Use my Customize settings" now also takes the artboard shape set on the Customize page, when Aspect ratio is on Auto.

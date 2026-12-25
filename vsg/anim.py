@@ -74,8 +74,10 @@ LIVE.update({"os_drag": "the figure leaves copies behind", "wax_type": "the wax 
              "tri_tunnel": "an endless flight down the corridor", "tile_tunnel": "an endless flight down the corridor", "tunnel_light": "an endless flight through the sunlight", "morph_tunnel": "the rings come towards you",
              "vortex_checks": "the checks spiral up out of the funnel", "twist_grid": "every square turns", "moire_circles": "the rings circle and the fringes run", "wave_cycles": "the stripes roll", "melt_waves": "the bands roll",
              "deep_wells": "you look round into the wells", "striped_spheres": "the stripes run over the balls", "op_bulge_grid": "the ball rolls under the grid", "op_art": "the bulge wanders", "spiral_swirl": "the spiral turns", "groovy_rays": "the rays turn and ripple"})
+LIVE.update({k: "the blobs drift, stretch, join and let go" for k in ("blob_lava", "blob_ink", "blob_metal")})
 # Drawn at so many pictures a second and held in between, as old animation and old screens were (and so many times quicker to make)
-STEPS = {k: 12 for k, how in LIVE.items() if how in (_TURNS,) or k in ("dither_blobs", "cmyk_blobs", "lava_flow", "city_poster", "flag_dither", "os_kit", "os_windows", "os_desktop", "os_popups", "os_popout", "os_goo", "os_melt", "os_drag", "os_love", "os_luck", "wax_type", "blob_type", "melt_waves")}
+STEPS = {k: 12 for k, how in LIVE.items() if how in (_TURNS,) or k in ("dither_blobs", "cmyk_blobs", "lava_flow", "city_poster", "flag_dither", "os_kit", "os_windows", "os_desktop", "os_goo", "os_melt", "wax_type", "blob_type", "melt_waves")}
+STEPS.update({k: 30 for k in ("blob_lava", "blob_ink", "blob_metal")})
 STEPS.update({k: 8 for k, how in LIVE.items() if how == _TOWN})
 
 
@@ -95,7 +97,7 @@ MOTIONS = {"auto": "Auto (suits the design)", "none": "No camera move", "pan_lef
 SIZES = {"4k": ("4K 3840×2160", 3840), "hd": ("HD 1920×1080", 1920)}
 FPS = [60, 50, 30, 25, 24]
 FORMATS = {"mp4": "MP4 (H.264)", "mov": "MOV (ProRes 422 HQ, very large files)"}
-QUALITY = {"high": ("High", 14), "standard": ("Standard", 18)}
+QUALITY = {"high": ("High", 14), "small": ("Small file (looks the same)", 18), "standard": ("Smallest file", 22)}
 ENCODERS = {"auto": "Auto (graphics card if it can)", "gpu": "Graphics card (NVIDIA NVENC)", "cpu": "Processor (x264)"}
 SHAPES = {"wide": "As designed", "vertical": "9:16 vertical (Shorts, Reels, TikTok)", "square": "1:1 square"}
 SHAPE_TAG = {"wide": "", "vertical": "_vertical", "square": "_square"}
@@ -192,7 +194,7 @@ def _out_size(size, W, H):
     return out_w - out_w % 2, out_h - out_h % 2
 
 
-GLOW = {"neon_sign": 1.6, "adult_laptop": 1.4, **{k: 0.0 for k in ("os_drag", "wax_type", "blob_type", "os_love", "os_luck", "tri_tunnel", "tile_tunnel", "tunnel_light", "morph_tunnel", "vortex_checks", "twist_grid", "moire_circles", "wave_cycles", "deep_wells", "striped_spheres", "op_bulge_grid", "groovy_rays", "flag_type", "flag_duo", "us_days", "flag_brutal", "city_poster", "type_poster", "dither_blobs", "cmyk_blobs", "lava_flow", "os_kit", "os_windows", "os_desktop", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things", "os_popout", "os_goo", "os_melt")},
+GLOW = {"neon_sign": 1.6, "adult_laptop": 1.4, **{k: 0.0 for k in ("blob_lava", "blob_ink", "blob_metal", "os_drag", "wax_type", "blob_type", "os_love", "os_luck", "tri_tunnel", "tile_tunnel", "tunnel_light", "morph_tunnel", "vortex_checks", "twist_grid", "moire_circles", "wave_cycles", "deep_wells", "striped_spheres", "op_bulge_grid", "groovy_rays", "flag_type", "flag_duo", "us_days", "flag_brutal", "city_poster", "type_poster", "dither_blobs", "cmyk_blobs", "lava_flow", "os_kit", "os_windows", "os_desktop", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things", "os_popout", "os_goo", "os_melt")},
         **{k: 0.25 for k in LIVE if k.startswith(("echo_", "pixel_"))}}              # extra-strong light for neon; other dark designs get 0.55
 
 
@@ -653,10 +655,12 @@ def _encoder_args(fmt, quality, encoder):
     if fmt == "mov":
         return ["-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le", "-vendor", "apl0"], "ProRes"
     crf = QUALITY.get(quality, QUALITY["high"])[1]
+    if quality != "high" and encoder != "gpu":                    # the processor packs much tighter than a graphics card; drawing takes far longer anyway
+        return ["-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-crf", str(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart"], "x264"
     if encoder in ("auto", "gpu") and nvenc_ok():
         return ["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", str(crf + 2), "-b:v", "0",
                 "-maxrate", "120M", "-bufsize", "240M", "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags", "+faststart"], "NVENC"
-    return ["-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart"], "x264"
+    return ["-c:v", "libx264", "-preset", "fast", "-tune", "animation", "-crf", str(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart"], "x264"
 
 
 def make_video(category, style, seed, W, H, mood, season, params, path, seconds=10, fps=60, size="4k", motion="auto",
@@ -702,8 +706,9 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     if encoder == "gpu" and enc_name != "NVENC" and fmt != "mov":
         enc_name = "x264 (no NVIDIA encoder found)"
     gl = glow_amount(style, doc0.background) if glow else 0.0
-    # fine moving grain against banding in smooth dark gradients (it survives compression where flat steps don't)
-    vf = ["-vf", "noise=c0s=3:c1s=2:c2s=2:allf=t"] if dither else []
+    # fine grain against banding, only where a glow makes smooth dark gradients. It lies still: grain that changes with every
+    # picture cannot be packed, and made the files up to thirty times bigger
+    vf = ["-vf", "noise=c0s=3:c1s=2:c2s=2"] if dither and gl and quality != "standard" else []
     cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{out_w}x{out_h}",
            "-r", str(fps), "-i", "-", "-an"] + vf + enc + ["-r", str(fps), path]
     flags = 0x08000000 if os.name == "nt" else 0                 # no console window on Windows

@@ -11,7 +11,7 @@ from . import anim, params
 from .core import Doc, luminance, mix
 from .retro3d import seal
 from .retro_os2 import blit
-from .retro_os3 import _far
+from .winmove import Moves
 from .retro_os4 import BEHIND, RUNS
 from .retro_os5 import _line, _wax
 
@@ -57,6 +57,7 @@ def os_drag(rng, W, H, pal=None):
     from .geoart53 import MAKER, NAMES, RAMP, SPIN, _suit, seen
     ch, v, m = rng.choice, rng.uniform, min(W, H)
     T = anim.t()
+    dice = rng.getstate()
     name = ch(list(RUNS))
     cols = RUNS[name] if rng.random() < 0.5 else RUNS[name][::-1]
     group, kinds = ch([("clown", None)] * 4 + [("cult", figures3.FOLK)] * 4 + [("beast", None), ("fruit", None), ("snack", None), ("eyes", None), ("bot", ("boxbot", "rocket", "skull", "astronaut")), ("hand", None)])
@@ -114,10 +115,11 @@ def os_drag(rng, W, H, pal=None):
             z = 1.0
             x, y = P[i][0] * (W - fw * cell), P[i][1] * (H - fh * cell)
         F.append((x, y, z))
-    far = _far(N)
     run = 0.0 if T is None else T
-    for i in range(far):
-        x, y, z = F[i]
+    E = [(f / 1.0, x, y, z, i == N - 1) for i, (x, y, z) in enumerate(F) for f in (i / (N - 1),)]
+    if T is not None:
+        E = [(e[1], *e[2][:2], e[2][4], e[3]) for e in Moves(rng, W, H).draw([[(x, y, fw * cell * z, fh * cell * z, z, 0.0) for x, y, z in F]])]
+    for f, x, y, z, front in E:
         Q = A
         if z < 0.999:
             hh, ww = max(4, round(fh * z)), max(4, round(fw * z))
@@ -128,14 +130,16 @@ def os_drag(rng, W, H, pal=None):
             continue
         q = Q[a0 - w:a1 - w, b0 - u:b1 - u]
         on = q >= 0
-        if i == far - 1 or how == "full":
+        if front or how == "full":
             G[a0:a1, b0:b1][on] = q[on]
         else:
-            s = int(((i / (N - 1) + run) % 1.0) * (steps - 1)) if T is not None else int(i / (N - 1) * (steps - 1))
+            s = int(((f + run) % 1.0) * (steps - 1)) if T is not None else int(f * (steps - 1))
             G[a0:a1, b0:b1][on] = ground + 1 + s * 5 + band[q[on]]
     doc = Doc(W, H, bg)
     doc.layer("Picture")
     blit(doc, "Picture", np.where(G == ground, -1, G), 0, 0, cell, pal_)
+    from . import deskback
+    deskback.lay(doc, W, H, bg, dice, tint=cols[2])
     seal(doc, W, H)
     from .geoart import _out
     nm = NAMES[group][kind]

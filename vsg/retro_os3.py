@@ -7,10 +7,11 @@ In a video the pointer clicks once and then stays where it is, while the windows
 import math
 
 from . import anim
-from .core import mix
+from .core import Doc, mix
 from .retro_os import _tags
 from .retro_os2 import NAMES, SAY, SKINS, WINDOWS, Desk, _marks, pointer, w_say
 from .trends2 import _info
+from .winmove import Moves, soft
 
 TAU = math.tau
 RAINBOW = [("#E8323A", "#FF8A6A"), ("#F0742A", "#FFB85A"), ("#D8A010", "#FFDF5A"), ("#2E9E4A", "#8AE07A"), ("#1E9AA8", "#7AE0DC"), ("#2A5FD8", "#7AB4FF"), ("#6A3FD0", "#B89AFF"), ("#D03FA0", "#FF9AD8")]
@@ -30,6 +31,7 @@ def _desk(rng, W, H, pool=None):
     skin = rng.choice(pool or ["classic", "classic", "classic", "bubblegum", "mint", "one bit", "night", "amber", "butter", "sky"])
     o = Desk(rng, W, H, skin)
     o.bag = lambda _n, things: o.rng.choice(things)
+    o.dice, o.tint = rng.getstate(), o.bar[0]
     if skin == "classic":
         o.bg = rng.choice(GROUNDS)
     elif skin == "one bit":
@@ -135,26 +137,56 @@ WAYS = {"stairs": "Stairs", "bounce": "Zigzag", "spiral": "Spiral", "wave": "Wav
 WHAT = {"say": "Pop Up Message", "pic": "Picture Window", "play": "Music Player", "calc": "Calculator", "clock": "Clock", "load": "Loading Bar", "term": "Terminal", "chat": "Chat Window", "paint": "Paint Program", "mix": "Settings"}
 
 
-def _far(n):
-    """How many of n windows have come by now; in the end they close again, last to first."""
-    T = anim.t()
-    if T is None:
-        return n
-    if T > 0.94:
-        return max(1, int(n * (1 - (T - 0.94) / 0.06)))
-    return max(1, min(n, int((n - 1) * (T - 0.08) / 0.74) + 1))
-
-
-def _click():
-    T = anim.t()
-    return T is not None and 0.03 < T < 0.07
-
-
 def _finish(o, key, noun, title, shorts, desc, more, skin):
     nm = NAMES[skin]
+    if key != "os_tunnel":                                                    # (that one fills the page)
+        from . import deskback
+        back = deskback.lay(o.doc, o.W, o.H, o.bg, o.dice, tint=o.tint)
+        more = more + {"stars": ["stars"], "clouds": ["clouds", "sky"], "grid": ["perspective grid"], "sky": ["dither"], "stripes": ["stripes"], "checks": ["checkerboard"], "dots": ["dots"], "rays": ["rays"], "waves": ["waves"]}.get(back, [])
     inf = _info(key, f"{nm} {noun}", ["computer windows", "pop up windows", "retro computer"], _tags(["y2k", "glitch", "crash", "cascade", "repeated", "background", "vaporwave", nm.lower()] + more), [o.bg, o.bar[0], o.face], o.bg, title, shorts, desc, kind="background", key="background")
     inf["own_page"] = True
     return o.doc, inf
+
+
+def _rows(way, P):
+    """The places of a pattern as trails that can all set off at once."""
+    if way == "stairs":
+        n = 11 if len(P) == 33 else 14
+        return [P[i:i + n] for i in range(0, len(P), n)]
+    if way == "heart":
+        return _halves(P)
+    if way == "burst":
+        k = (len(P) - 1) // 5
+        return [[P[i * k + q] for i in range(5)] + [P[-1]] for q in range(k)]
+    if way in ("columns", "bricks"):
+        ys = {}
+        for x, y in P:
+            ys.setdefault(round(y, 3), []).append((x, y))
+        rows = [ys[y] for y in sorted(ys)]
+        return rows if way == "bricks" else [list(c) for c in zip(*rows)]
+    return [P]
+
+
+def _halves(P):
+    """The two sides of the heart, each from the notch down to the tip."""
+    c = P[0][0]
+    return [[p for p in P if abs(p[0] - c) < 1e-6 or (p[0] > c) == right] for right in (False, True)]
+
+
+def _rainbow(o, f):
+    k = min(0.9999, max(0.0, f)) * (len(RAINBOW) - 1)
+    p_, q_ = RAINBOW[int(k)], RAINBOW[int(k) + 1]
+    o.bar = (mix(p_[0], q_[0], k % 1), mix(p_[1], q_[1], k % 1))
+    o.accent = o.bar[0]
+
+
+def _where(o, kind, x, y, w, h, st, msg):
+    """Where the button of a window is, without drawing the window."""
+    doc, o.doc = o.doc, Doc(o.W, o.H, o.bg)
+    try:
+        return put(o, kind, x, y, w, h, st, msg) or (x + w * 0.6, y + h * 0.7)
+    finally:
+        o.doc = doc
 
 
 def os_popups(rng, W, H, pal=None, th=None):
@@ -173,13 +205,23 @@ def os_popups(rng, W, H, pal=None, th=None):
     many = skin not in ("one bit", "amber") and not th and rng.random() < 0.35           # title bars in all colours
     st = rng.getstate()
     spot = None
-    for i, (x, y) in enumerate(P[:_far(len(P))]):
+    if anim.t() is not None:                                                  # every row at once, on one clock
+        mv = Moves(rng, W, H, way in ("heart", "burst", "ring", "spiral"), many)
+        G = _rows(way, P)
+        for q, f, (x, y, a, b, z, c), _front in mv.draw([[(x, y, w, w * r, 1.0, i / max(1, len(g) - 1)) for i, (x, y) in enumerate(g)] for g in G], way in ("stairs", "bricks")):
+            if many:
+                _rainbow(o, c)
+            m0, t0 = o.m, o.t
+            o.m, o.t = m0 * z, t0 * z
+            put(o, kind, x, y, a, b, st, msg, f < 1e-6 and q == 0 and mv.click())
+            o.m, o.t = m0, t0
+        spot = _where(o, kind, *P[0], w, w * r, st, msg)
+        P = []
+    for i, (x, y) in enumerate(P):
         if many:
             o.bar = RAINBOW[(i // (2 if way == "heart" else 1)) % len(RAINBOW)]
             o.accent = o.bar[0]
-        last = put(o, kind, x, y, w, w * r, st, msg, i == 0 and _click())
-        if i == 0 or anim.t() is None:
-            spot = last or (x + w * 0.6, y + w * r * 0.7)
+        spot = put(o, kind, x, y, w, w * r, st, msg) or (x + w * 0.6, y + w * r * 0.7)
     pointer(o, *spot)                                                         # in a video it stays where it clicked
     nm = NAMES[skin]
     what, how = WHAT[kind], WAYS[way]
@@ -227,9 +269,22 @@ def os_trail(rng, W, H, pal=None):
         P.append((A * min(1, max(0, x)), B * min(1, max(0, y))))
     many = skin not in ("one bit", "amber") and rng.random() < 0.5
     st = rng.getstate()
-    far = _far(n)
+    far = n
     spot = None
-    for i, (x, y) in enumerate(P[:far]):
+    if anim.t() is not None:
+        mv = Moves(rng, W, H, way == "heart", many)
+        for _q, f, (x, y, a_, b_, z, c), front in mv.draw([[(x, y, w, h, 1.0, i / (n - 1)) for i, (x, y) in enumerate(P)]]):
+            if many:
+                _rainbow(o, c)
+            m0, t0 = o.m, o.t
+            o.m, o.t = m0 * z, t0 * z
+            if front:
+                put(o, kind, x, y, a_, b_, st, msg)
+            else:
+                o.win(x, y, a_, b_, "")
+            o.m, o.t = m0, t0
+        P = []
+    for i, (x, y) in enumerate(P):
         if many:
             k = i / n * len(RAINBOW) * 1.0
             p_, q_ = RAINBOW[int(k) % len(RAINBOW)], RAINBOW[(int(k) + 1) % len(RAINBOW)]
@@ -302,12 +357,20 @@ def os_storm(rng, W, H, pal=None):
     k0, w = "say", m * 0.56                                                   # one clear message in the middle, on top of all
     P.append((k0, (W - w) / 2, (H - w * 0.44) / 2, w, w * 0.44, ch(SAY), "classic" if mixed else skin, 7))
     P = [P[-1]] + P[:-1] + [P[-1]]
-    st, spot = rng.getstate(), None
-    for i, (kind, x, y, w, h, msg, sk, sd) in enumerate(P[:_far(len(P))]):
+    st, spot, t1 = rng.getstate(), None, o.t
+    T, N = anim.t(), len(P)
+    for i, (kind, x, y, w, h, msg, sk, sd) in enumerate(P):
+        if T is not None:                                                     # each opens from its middle, many at the same time; they all shut together
+            z = 1.0 if i == 0 else soft((T - 0.05 - 0.5 * i / N) / 0.07) * (1 - soft((T - 0.86 - 0.03 * (1 - i / N)) / 0.09))
+            if z < 0.12:
+                continue
+            x, y, w, h = x + w * (1 - z) / 2, y + h * (1 - z) / 2, w * z, h * z
+            o.m, o.t = m * z, t1 * z
         o.rng.seed(sd)
         if mixed or sk != o.skin:
             dress(o, sk)
-        last = put(o, kind, x, y, w, h, o.rng.getstate(), msg, i == 0 and _click())
+        last = put(o, kind, x, y, w, h, o.rng.getstate(), msg, i == 0 and T is not None and 0.015 < T < 0.05)
+        o.m, o.t = m, t1
         if i == 0:
             spot = last
     rng.setstate(st)

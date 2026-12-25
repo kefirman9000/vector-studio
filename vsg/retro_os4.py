@@ -9,7 +9,8 @@ import math
 from . import anim
 from .core import luminance, mix
 from .retro_os2 import ARROW, SAY, SPRITES, pointer
-from .retro_os3 import RAINBOW, _desk, _far, _finish, put
+from .retro_os3 import RAINBOW, _desk, _finish, put
+from .winmove import Moves
 
 TAU = math.tau
 #          colours that follow one another along a smear
@@ -46,6 +47,7 @@ class Paint:
         if p.how == "whole":
             o.bg = rng.choice(BEHIND[p.name])
             o.doc.background = o.bg
+            o.tint = p.cols[2]
         p.keep = (o.face, o.hi, o.lo, o.bar, o.ink, o.field, o.accent, o.dark)
 
     def at(p, f):
@@ -95,18 +97,23 @@ FONT = {"C": [_arc(0.5, 0.5, 0.5, 0.5, -48, -312, 40)], "O": [_arc(0.5, 0.5, 0.5
 WORDS = ["OK", "NO", "HI", "LOL", "404", "WOW", "YES", "HEY", "OOPS", "LOVE", "HELP", "NOPE", "BYE", "OMG", "MEH", "ZZZ", "WHY", "LAG", "HELLO", "ERROR"]
 
 
-def _windows(o, S, paint, far, last=None):
-    """S: places (x, y, w, h, scale of the title bar, where in the run of colours)."""
+def _windows(o, S, paint, ends=None, name=""):
+    """S: places (x, y, w, h, scale of the title bar, where in the run of colours); ends: which of them are real windows."""
     m, t = o.m, o.t
-    for x, y, w, h, z, f in S[:far]:
-        o.m, o.t = m * z, t * max(0.35, z)
-        paint.at(f)
-        o.win(x, y, w, h, "")
+    for i, (x, y, w, h, z, f) in enumerate(S):
+        if ends and ends[i]:
+            paint.off()
+        else:
+            paint.at(f)
+        o.m, o.t = m * z, t * (z if ends and ends[i] else max(0.35, z))
+        o.win(x, y, w, h, name if ends and ends[i] else "")
     o.m, o.t = m, t
     paint.off()
-    if last:
-        return put(o, "say", *last)
-    return None
+
+
+def _side(S, k):
+    """k trails that lie in S side by side, one place of each in turn."""
+    return [S[q::k] for q in range(k)]
 
 
 def _state(o):
@@ -126,6 +133,7 @@ def os_words(rng, W, H, pal=None, th=None):
     ww = min(cw * 0.36, m * 0.24, rh * 0.42)
     hh = ww * 0.62
     S = []
+    G = []                                                                    # where each stroke begins
     total = sum(len(FONT[c]) for c in word)
     done = 0
     for j, r in enumerate(rows):
@@ -136,18 +144,19 @@ def os_words(rng, W, H, pal=None, th=None):
             x0 = M + (W - 2 * M - cw * len(r)) / 2 + cw * (i + 0.5) - gw / 2 - ww / 2
             y0 = M + rh * (j + 0.5) - gh / 2 - hh / 2
             for st in FONT[c]:
+                G.append(len(S))
                 P = _even([(x0 + a * gw, y0 + b * gh) for a, b in st] , m * 0.0125)
                 for q, (x, y) in enumerate(P):
                     S.append((x, y, ww, hh, min(1.0, ww / (m * 0.24)) * 0.95, (done + q / len(P)) / total))
                 done += 1
-    far = _far(len(S))
     T = anim.t()
-    x, y, w, h, z, _f = S[far - 1]
-    _windows(o, S, paint, far)
-    m0, t0 = o.m, o.t                                                         # the last one with its name on it
-    o.m, o.t = m0 * z, t0 * z
-    o.win(x, y, w, h, ch(["HELP", "WORD.EXE", "PEN.EXE", "HUNG"]))
-    o.m, o.t = m0, t0
+    x, y, w, h, z, _f = S[-1]
+    called = ch(["HELP", "WORD.EXE", "PEN.EXE", "HUNG"])
+    if T is None:
+        _windows(o, S + [S[-1]], paint, [False] * len(S) + [True], called)    # the last one with its name on it
+    else:                                                                     # all strokes of all letters are written at once
+        E = Moves(rng, W, H, False, paint.how != "plain").draw([S[a:b] for a, b in zip(G, G[1:] + [len(S)])], True)
+        _windows(o, [e[2] for e in E], paint, [e[3] for e in E], "")
     if T is None:
         pointer(o, x + w * 0.55, y + h * 0.55)
     nice = word.title() if len(word) > 3 else word
@@ -201,9 +210,11 @@ def os_shell(rng, W, H, pal=None):
             for q, a in enumerate(rays):
                 a2 = a + way_ * 0.55 * (1 - f)
                 S.append((px + W * 0.62 * z * math.cos(a2) - w / 2, py + H * 0.66 * z * math.sin(a2) - w * r / 2, w, w * r, z, 1 - f))
-    far = _far(len(S))
-    x, y, w, h, z, _f = S[far - 1]
-    _windows(o, S, paint, far)
+    if anim.t() is not None:
+        E = Moves(rng, W, H, way != "horn", paint.how != "plain").draw(_side(S, arms if way == "arms" else k if way == "cone" else 1))
+        S = [e[2] for e in E]
+    x, y, w, h, z, _f = S[-1]
+    _windows(o, S, paint)
     if way == "horn":                                                         # the near end is a real window
         z0 = min(1.0, z)
         o.m, o.t, keep = o.m * max(0.3, z0), o.t * max(0.35, z0), (o.m, o.t)
@@ -222,7 +233,7 @@ def os_mandala(rng, W, H, pal=None):
     paint = Paint(o, rng, skin)
     way = ch(["rose", "rose", "mirror", "mirror", "rings"])
     r = v(0.5, 0.75)
-    S = []
+    S, G = [], []
     if way == "rose":                                                         # a rose curve, all petals growing at once
         k = ch([3, 4, 5, 6])
         w = m * v(0.2, 0.28)
@@ -252,10 +263,15 @@ def os_mandala(rng, W, H, pal=None):
             n = 9 * j + 5
             for i in range(n):
                 a = TAU * i / n - TAU / 4 + 0.3 * j
+                if i == 0:
+                    G.append(len(S))
                 S.append((W / 2 + (W - w) / 2 * 0.98 * j / 5 * math.cos(a) - w / 2, H / 2 + (H - w * r) / 2 * 0.98 * j / 5 * math.sin(a) - w * r / 2, w, w * r, 0.74, (5 - j) / 5 + 0.2 * i / n))
-    far = _far(len(S))
+    if anim.t() is not None:                                                  # every petal, every ring sets off and stops together with the others
+        mv = Moves(rng, W, H, True, paint.how != "plain")
+        E = mv.draw([S[a:b] for a, b in zip(G, G[1:] + [len(S)])], True) if way == "rings" else mv.draw(_side(S, k if way == "rose" else 4))
+        S = [e[2] for e in E]
     st, msg = _state(o), ch(SAY)
-    _windows(o, S, paint, far)
+    _windows(o, S, paint)
     w = m * 0.42
     spot = put(o, "say", W / 2 - w / 2, H / 2 - w * 0.23, w, w * 0.46, st, msg)       # a message in the middle of it all
     pointer(o, *spot)
@@ -300,10 +316,13 @@ def os_braid(rng, W, H, pal=None):
         for z, q, x, y, f_ in sorted(now):                                    # who is nearer lies on top
             S.append((x, y, w, h, 0.8, f_))
             D.append(q)
-    far = _far(len(S))
+    if anim.t() is not None:
+        near = (lambda q, f: math.cos(f * TAU * turns + TAU * q / k + p)) if way == "braid" else (lambda q, f: q)
+        E = Moves(rng, W, H).draw([[s for s, d in zip(S, D) if d == q] for q in range(k)], False, near)
+        S, D = [e[2] for e in E], [e[0] for e in E]
     m0, t0 = o.m, o.t
     o.m, o.t = m0 * 0.8, t0 * 0.8
-    for (x, y, a, b, _z, f), q in zip(S[:far], D):
+    for (x, y, a, b, _z, f), q in zip(S, D):
         paint.cols = RUNS[names[q]]
         paint.at(0.08 + 0.84 * f)
         o.win(x, y, a, b, "")
@@ -330,7 +349,7 @@ def os_things(rng, W, H, pal=None, th=None):
     kind = ch(["arrow", "arrow", "arrow", "folder", "heart", "disk", "ghost", "star", "mail", "cup", "bomb", "disc"] if not th else th["things"])
     name = ch(th["runs"] if th else list(RUNS))
     cols = ALL[name] if rng.random() < 0.5 else ALL[name][::-1]
-    o.bg = ch(BEHIND[name])
+    o.bg, o.tint = ch(BEHIND[name]), cols[2]
     o.doc.background = o.bg
     if kind == "arrow":
         rows, pal_ = ARROW, {"w": "#FFFFFF"}
@@ -390,18 +409,23 @@ def os_things(rng, W, H, pal=None, th=None):
                 x, y = 0.5 + 0.49 * s * math.cos(f * TAU * 3 + p), 0.5 + 0.49 * s * math.sin(f * TAU * 3 + p)
             x, y = (y, x) if up and way in ("loops", "waves") else (x, y)
             R.append(((W - w) * min(1, max(0, x)), (H - h) * min(1, max(0, y)), f, i == n - 1))
-    far = _far(len(R))
     T = anim.t()
+    R = [(*q, 1.0) for q in R]
+    if T is not None:
+        k = len(R) // n
+        E = Moves(rng, W, H).draw([[(x, y, w, h, 1.0, f) for x, y, f, *_e in R[q::k]] for q in range(k)])
+        R = [(e[2][0], e[2][1], e[2][5], e[3], e[2][4]) for e in E]
     low = min(cols, key=luminance)
     dark = mix(_run(cols, 0.0 if luminance(cols[0]) < luminance(cols[-1]) else 1.0), "#0A0618", 0.6)
     real = [dark if name != "Ink" else "#111118"] + [pal_[k] for k in pal_]
-    for i, (x, y, f, end) in enumerate(R[:far]):
-        x, y = round(x / px * 2) * px / 2, round(y / px * 2) * px / 2         # from square to square, as on the screen
-        if end or (way != "swarm" and i == far - 1) or (way == "swarm" and T is not None and i >= far - len(R) // n):
-            blit(o.doc, "Windows", A, x, y, px, real)
+    for x, y, f, end, z in R:
+        if T is None:
+            x, y = round(x / px * 2) * px / 2, round(y / px * 2) * px / 2     # from square to square, as on the screen
+        if end:
+            blit(o.doc, "Windows", A, x, y, px * z, real)
         else:
             c = _run(cols, f)
-            blit(o.doc, "Windows", flat, x, y, px, [mix(c, mix(low, "#0A0618", 0.4), 0.85), c])
+            blit(o.doc, "Windows", flat, x, y, px * z, [mix(c, mix(low, "#0A0618", 0.4), 0.85), c])
     del line
     nm = {"arrow": "Mouse Pointer", "folder": "Folder", "heart": "Heart", "disk": "Floppy Disk", "ghost": "Ghost", "star": "Star", "mail": "Envelope", "cup": "Coffee Cup", "bomb": "Bomb", "disc": "Compact Disc", "clover": "Shamrock", "coin": "Gold Coin"}[kind]
     title = ch([f"Pixel {nm} Trail In {name} Colors, Retro Computer Lag Glitch, Smeared 90s Desktop Icon, Abstract Y2K Background", f"Frozen {nm} Icon Smear, Old Computer Trail Effect, {name} Gradient, 8 Bit Pixel Art, Nostalgic Glitch Wallpaper"])

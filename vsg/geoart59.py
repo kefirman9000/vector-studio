@@ -114,7 +114,7 @@ class Room:
         return o.haze(c, k + 0.5) if o.more else c
 
     def haze(o, c, k):
-        """In a video the far end melts away, into the dark or into the light of the opening."""
+        """In a video the far end melts away into the dark."""
         z = o.f / (o.f + max(0.0, k - o.run) * o.t)
         z1 = o.f / (o.f + (o.K - 2) * o.t)
         f = min(1.0, max(0.0, (z - z1) / (0.105 - z1)))
@@ -185,7 +185,7 @@ class Room:
             o.more, o.run = period, (anim.t() * anim.per_loop(secs) % 1.0) * period
             o.K0, o.K = 4 * o.K, 300
             o.lim = o.f / o.t * 0.42
-            o.fog = o.deep
+            o.fog = mix(o.deep, "#000000", 0.45)                              # always darker than the walls, never a glow
 
     def front(o, doc, tile):
         """The frame that faces us, one tile wide."""
@@ -390,8 +390,7 @@ def tunnel_light(rng, W, H, pal=None):
             up = h1 - hs
             lit[other].append([ot(ny, max(0, k + d(hs))), ot(ny, max(0, k + ww + d(hs))), ot(ny - up, max(0, k + ww + d(h1))), ot(ny - up, max(0, k + d(h1)))])
     sky = ch(SKY)
-    o.fog = sky
-    o.end(doc, plain=sky)
+    o.end(doc, plain=o.fog if o.more else sky)
     grey = mix(deep, max(o.C, key=luminance), 0.3)
     soft = lambda i, k, w: [(r, mix(c, grey, 0.45)) for r, c in tile(i, k, w)]                 # in the shade the tiles come closer to one another
     for w, dim in ((0, 0.5), (1, 0.45), (2, 0.45), (3, 0.62)):
@@ -440,7 +439,7 @@ def tile_tunnel(rng, W, H, pal=None):
         q = w if how == "walls" else k // bay if how == "bays" else k // bay * 3 + w
         return T[q % len(T)](i, k, w)
     o.fly(4 * bay if how != "walls" else 4, 9 if how != "walls" else 1.9)
-    o.end(doc, solid, deep if o.more else None)
+    o.end(doc, solid, o.fog if o.more else None)
     for w in range(4):
         o.tiles(doc, w, tile)
     o.front(doc, T[5] if how == "walls" else solid)

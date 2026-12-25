@@ -36,10 +36,38 @@ SPRITES = {
     "bomb": ([".........y.y.", "........o.y..", ".......o.y.y.", ".....ooo.....", "...ooggoo....", "..ogwgggggo..", ".ogwwgggggGo.", ".ogwggggggGo.", ".ogggggggGGo.", ".oggggggGGGo.", "..oggGGGGGo..", "...ooooooo..."], {"g": "#5A6078", "G": "#3A3E54", "w": "#C8D0E8", "y": "#FFB02E"})}
 CAT = {0: ["..oo....oo.....", "..omo..omo.....", "..ommoommo.....", "..ommmmmmo.....", ".ommkmmkmmo....", ".ommmmmmmmo....", ".omwmppmwmo..oo", ".ommwwwwmmo.omo", "..ommmmmmo..omo", "..ommmmmmmo.omo", ".ommmmmmmmmoomo", ".ommwwwmmmmmmo.", ".omwwwwwmmmmo..", ".omwwwwwmmmo...", "..oooooooooo..."],
        1: ["..oo....oo.....", "..omo..omo.....", "..ommoommo.....", "..ommmmmmo.....", ".ommmmmmmmo....", ".omoommoomo....", ".omwmppmwmo....", ".ommwwwwmmo...o", "..ommmmmmo...om", "..ommmmmmmo.omo", ".ommmmmmmmmoomo", ".ommwwwmmmmmmo.", ".omwwwwwmmmmo..", ".omwwwwwmmmo...", "..oooooooooo..."]}
-LINES = ["Dear diary,", "Today was a good day.", "Buy milk, eggs, stars", "Drink more water", "Back up your files!", "Call mom on Sunday", "It's a feature.", "Be nice to robots", "Take the long way home", "Water the plants", "Learn to juggle", "Ask for a raise", "Nap at 3 pm", "Start again tomorrow"]
+LINES = ["Dear diary,", "Today was a good day.", "Buy milk, eggs, stars", "Drink more water", "Back up your files!", "Call mom on Sunday", "It's a feature.", "Be nice to robots", "Take the long way home", "Water the plants", "Learn to juggle", "Ask for a raise", "Nap at 3 pm", "Start again tomorrow", "Find the other sock", "Finish what I", "Do nothing, slowly", "Text back. Really.", "Name the cloud", "Learn one new word", "Stop making lists", "Ideas: see above", "Forgive the printer", "Dance in the kitchen", "Password: not telling", "Today: survive. Done."]
 SAY = [("ERROR", "Something went wrong.", "stop", ["OK", "NOT OK"]), ("WARNING", "Are you sure you want to quit?", "warn", ["YES", "NO"]), ("ALERT", "Low battery. Take a break.", "warn", ["OK", "LATER"]), ("MESSAGE", "You have 1 new message.", "info", ["READ", "IGNORE"]),
        ("HEART.EXE", "Your heart ran into a problem.", "stop", ["RETRY", "GIVE UP"]), ("SYSTEM", "Nothing is wrong. Probably.", "info", ["OK"]), ("ERROR", "Monday could not be found.", "stop", ["GOOD"]), ("WARNING", "Please insert coffee.", "warn", ["OK", "MORE"]),
        ("REMINDER", "You are doing great.", "info", ["THANKS"]), ("ERROR", "Too many tabs are open.", "stop", ["CLOSE", "OPEN MORE"]), ("HELP", "Are you still there?", "ask", ["YES", "MAYBE"]), ("UPDATE", "New feelings are available.", "info", ["INSTALL", "LATER"])]
+# title, message, sign (stop, warn, info, ask), buttons
+SAY += [
+    # the computer has had enough
+    ("ERROR 404", "Motivation not found.", "stop", ["RETRY", "NAP"]), ("ERROR", "Task failed successfully.", "stop", ["OK", "NICE"]), ("FATAL ERROR", "It was working yesterday.", "stop", ["CRY", "RESTART"]), ("ERROR", "Error while showing error.", "stop", ["OK"]),
+    ("ERROR 418", "I refuse to make coffee.", "stop", ["FINE", "PLEASE"]), ("SYSTEM", "The computer needs a minute.", "info", ["TAKE TWO"]), ("ERROR", "Unknown error. Sounds bad.", "stop", ["PANIC", "SHRUG"]), ("WARNING", "Do not press OK.", "warn", ["OK"]),
+    ("CRASH.EXE", "Crash completed.", "stop", ["GREAT", "AGAIN"]), ("ERROR", "No keyboard. Press any key.", "stop", ["ANY KEY"]), ("NOT RESPONDING", "Neither am I.", "warn", ["WAIT", "SAME"]), ("ERROR 500", "It is not you. It is me.", "stop", ["OK", "I KNEW IT"]),
+    ("SYSTEM", "Everything is under control.", "warn", ["REALLY?", "OK"]), ("ERROR", "This window should not exist.", "stop", ["HIDE", "STAY"]), ("MEMORY", "Out of memory. Out of what?", "warn", ["HUH", "OK"]), ("ERROR", "Bad command. Good try.", "stop", ["THANKS"]),
+    ("BUG REPORT", "It is not a bug. It is a feature.", "info", ["SURE", "OK"]), ("ERROR", "Reality failed to load.", "stop", ["RELOAD", "LEAVE"]), ("WARNING", "Smoke may be normal.", "warn", ["OK", "RUN"]), ("SHUTDOWN", "It is not safe to turn off yet.", "warn", ["WHY", "OK"]),
+    # life
+    ("ERROR", "Weekend ended unexpectedly.", "stop", ["UNDO", "NO"]), ("WARNING", "Adulthood cannot be undone.", "warn", ["OK", "HELP"]), ("LOW BATTERY", "Please plug yourself in.", "warn", ["NAP", "SNACK"]), ("ERROR", "Sleep mode is not available.", "stop", ["WHY", "COFFEE"]),
+    ("STORAGE", "Brain is full. Delete songs?", "ask", ["NEVER", "SOME"]), ("REMINDER", "Drink some water.", "info", ["DONE", "LATER"]), ("CALENDAR", "Today was cancelled.", "info", ["YAY", "OK"]), ("ERROR", "Plans not found.", "stop", ["PERFECT"]),
+    ("SOCIAL.EXE", "Small talk has stopped working.", "stop", ["LEAVE", "NOD"]), ("ALARM", "Five more minutes?", "ask", ["YES", "TEN"]), ("BUDGET.TXT", "This number cannot be right.", "warn", ["IT IS", "CLOSE"]), ("WARNING", "Overthinking in progress.", "warn", ["STOP", "THINK"]),
+    ("DIET.EXE", "Closed by cookie.", "stop", ["OK", "MORE"]), ("INBOX", "You have 9,999 unread emails.", "info", ["DELETE", "CRY"]), ("MEETING", "This could have been an email.", "info", ["AGREE", "LEAVE"]), ("ERROR", "Deadline not found. Keep going.", "stop", ["OK", "OH NO"]),
+    # feelings
+    ("UPDATE", "Installing a better mood.", "info", ["YES", "FASTER"]), ("HEART.EXE", "Not enough space for one more crush.", "warn", ["DELETE", "KEEP"]), ("LOVE.EXE", "Connection lost. Try again?", "ask", ["RETRY", "MOVE ON"]), ("FEELINGS", "Too many feelings at once.", "warn", ["CLOSE", "FEEL"]),
+    ("MESSAGE", "They are typing...", "info", ["WAIT", "HIDE"]), ("MOOD.EXE", "Mood changed without permission.", "warn", ["ALLOW", "DENY"]), ("BACKUP", "Save this moment?", "ask", ["YES", "ALWAYS"]), ("ERROR", "Cannot unsee that.", "stop", ["OK", "SIGH"]),
+    # kind words
+    ("GOOD NEWS", "You made it to today.", "info", ["YES", "NICE"]), ("REMINDER", "Slow progress is progress.", "info", ["OK", "THANKS"]), ("NOTICE", "You are allowed to rest.", "info", ["REST", "LATER"]), ("TIP", "Turn yourself off and on again.", "info", ["OK", "TRY"]),
+    ("TIP OF THE DAY", "Nobody has read the manual.", "info", ["NEXT", "SAME"]), ("SYSTEM", "Stay weird.", "info", ["ALWAYS", "OK"]), ("QUOTE.TXT", "Be the glitch.", "info", ["SAVE", "BE IT"]), ("QUOTE.TXT", "Every ending is a restart.", "info", ["SAVE", "RESTART"]),
+    ("QUOTE.TXT", "Do it for the plot.", "info", ["DO IT", "OK"]), ("QUOTE.TXT", "The future is loading.", "info", ["WAIT", "SKIP"]), ("QUOTE.TXT", "Nothing lasts. Save often.", "info", ["SAVE"]), ("QUOTE.TXT", "Log off. Look up.", "info", ["OK", "LATER"]),
+    # strange
+    ("???", "Who opened this window?", "ask", ["ME", "NOT ME"]), ("ALERT", "Someone is at the back door.", "warn", ["LOOK", "HIDE"]), ("HELLO", "I can see you clicking.", "info", ["WAVE", "CLOSE"]), ("VOID.EXE", "The void is calling. Answer?", "ask", ["YES", "MUTE"]),
+    ("SIGNAL", "Message received from nowhere.", "info", ["READ", "RUN"]), ("SIMULATION", "Your free trial ends today.", "warn", ["EXTEND", "WHAT"]), ("TIME.EXE", "Yesterday could not be restored.", "stop", ["OK", "SIGH"]), ("GHOST.EXE", "Boo.", "info", ["AAAH", "HI"]),
+    ("SYSTEM", "Take me to your administrator.", "ask", ["OK", "WHO"]), ("RADAR", "Unidentified object in your inbox.", "warn", ["OPEN", "RUN"]), ("DREAM.EXE", "Dream was closed too early.", "stop", ["RESUME", "OK"]), ("PORTAL", "Door opened. Please walk in.", "ask", ["ENTER", "NOPE"]),
+    # old times
+    ("DIAL UP", "Someone picked up the phone.", "stop", ["REDIAL", "YELL"]), ("PRINTER", "Out of cyan. Cannot print black.", "warn", ["WHY", "KICK"]), ("DISK ERROR", "Insert disk 2 of 47.", "ask", ["OK", "LOST IT"]), ("DOWNLOAD", "Only 3 days left.", "info", ["WAIT", "WAIT"]),
+    ("CHAIN LETTER", "Send this to 10 friends.", "warn", ["SEND", "RISK IT"]), ("WINNER", "You are visitor number 1.", "info", ["WOW", "CLAIM"]), ("SAVE", "Did you blow on it first?", "ask", ["YES", "TWICE"]), ("AWAY", "Be right back. Since 1999.", "info", ["OK", "MISS U"]),
+]
 PICS = {"waves": 3, "ball": 2, "sunset": 3, "heart": 2, "smile": 2, "eye": 2, "planet": 2, "tunnel": 2, "hills": 2}
 INKS = [("#1B1B3A", "#6C63FF", "#F5F0FF"), ("#0E2A47", "#2E86AB", "#F6F5AE"), ("#2B0F3A", "#D7263D", "#FCE38A"), ("#101010", "#808080", "#FFFFFF"), ("#1F3B2D", "#4CAF6A", "#E8F5C8"), ("#3A1F0E", "#F46036", "#FFE8C2"), ("#2A1A6A", "#FF5FA8", "#FFE0A8"), ("#0B3A4A", "#22B8B0", "#FFF0D0")]
 B8 = np.array([[0, 32, 8, 40, 2, 34, 10, 42], [48, 16, 56, 24, 50, 18, 58, 26], [12, 44, 4, 36, 14, 46, 6, 38], [60, 28, 52, 20, 62, 30, 54, 22], [3, 35, 11, 43, 1, 33, 9, 41], [51, 19, 59, 27, 49, 17, 57, 25], [15, 47, 7, 39, 13, 45, 5, 37], [63, 31, 55, 23, 61, 29, 53, 21]]) / 64.0 + 1 / 128
@@ -384,7 +412,7 @@ def w_say(o, x, y, w, h, msg=None, shadow=0):
 def w_load(o, x, y, w, h):
     rng, t = o.rng, o.t
     X, Y, W, H = o.win(x, y, w, h, rng.choice(["LOADING...", "COPYING...", "INSTALL.EXE", "SAVING...", "UPDATE.EXE"]))
-    word = rng.choice(["Please wait...", "Loading your memories...", "Almost there...", "Making it pretty...", "Counting stars...", "Warming up..."])
+    word = rng.choice(["Please wait...", "Loading your memories...", "Almost there...", "Making it pretty...", "Counting stars...", "Warming up...", "Pretending to work...", "Loading more loading...", "Finding your keys...", "Untangling cables...", "Feeding the pixels...", "Asking nicely...", "Blaming the printer...", "Downloading courage..."])
     look = rng.choice(["blocks", "blocks", "slant", "hearts"])
     full = rng.uniform(0.35, 0.85)
     T = anim.t()
@@ -419,7 +447,7 @@ def w_load(o, x, y, w, h):
                 o.r(ix + i * iw / n + t * 0.4, iy, iw / n - t * 1.1, ih, c)
             else:
                 o.sprite("heart", ix + (i + 0.5) * iw / n, iy + ih / 2, min(iw / n * 0.96, ih))
-    o.text(rng.choice(["3 of 12 files", "2 minutes left", "7 of 9 dreams", "1 day left"]), X + W * 0.05, Y + H * 0.84, cap * 0.85, W * 0.6)
+    o.text(rng.choice(["3 of 12 files", "2 minutes left", "7 of 9 dreams", "1 day left", "99 of 100 bugs", "a while left", "4 of 5 naps", "disk 2 of 47"]), X + W * 0.05, Y + H * 0.84, cap * 0.85, W * 0.6)
 
 
 def w_play(o, x, y, w, h):
@@ -534,13 +562,13 @@ def w_paint(o, x, y, w, h):
         o.bevel(cx + i * (cw / k), Y + H - ph * 0.86, s, s, False, q, t * 0.8)
 
 
-CHAT = [("mo", "you up?"), ("ana", "always"), ("mo", "look outside"), ("ana", "wow, snow!!"), ("kai", "brb, dinner"), ("lu", "pizza tonight?"), ("ben", "yes. yes. yes."), ("lu", "8 pm, my place"), ("zoe", "did you see that"), ("max", "see what"), ("zoe", "the moon"), ("max", "beautiful"), ("ivy", "hi stranger"), ("sam", "hello you"), ("ivy", "miss you"), ("sam", "same here <3")]
+CHAT = [("mo", "you up?"), ("ana", "always"), ("mo", "look outside"), ("ana", "wow, snow!!"), ("kai", "brb, dinner"), ("lu", "pizza tonight?"), ("ben", "yes. yes. yes."), ("lu", "8 pm, my place"), ("zoe", "did you see that"), ("max", "see what"), ("zoe", "the moon"), ("max", "beautiful"), ("ivy", "hi stranger"), ("sam", "hello you"), ("ivy", "miss you"), ("sam", "same here <3"), ("rio", "is it on?"), ("dee", "is what on"), ("rio", "the internet"), ("dee", "hold on"), ("noa", "send help"), ("eli", "what happened"), ("noa", "group project"), ("eli", "sending snacks"), ("jo", "I had a dream"), ("ty", "was I in it"), ("jo", "you were a toaster"), ("ty", "nice"), ("bot", "hello human"), ("you", "are you a robot?"), ("bot", "define robot"), ("you", "oh no")]
 
 
 def w_chat(o, x, y, w, h):
     rng, t = o.rng, o.t
-    X, Y, W, H = o.win(x, y, w, h, rng.choice(["CHAT", "MESSENGER", "ROOM 7"]))
-    i0 = o.bag("chat", [0, 4, 8, 12])
+    X, Y, W, H = o.win(x, y, w, h, rng.choice(["CHAT", "LETS TALK", "ROOM 7", "LOBBY"]))
+    i0 = o.bag("chat", list(range(0, len(CHAT), 4)))
     ih = H * 0.17
     o.bevel(X + t, Y + t, W - 2 * t, H - ih - 3 * t, False)
     n = min(4, max(2, int((H - ih) / (o.m * 0.045))))
@@ -676,7 +704,9 @@ def w_mines(o, x, y, w, h):
 
 
 CODE = [["> hello", "Hello, human.", "> what time is it", "Time to go outside.", "> are you sure", "Yes.", "> ok thanks", "Any time."], ["> run dreams.exe", "Loading 3 dreams...", "[ok] flying", "[ok] the sea", "[!!] late for school", "> skip last", "Done."],
-        ["> list", "ideas/  photos/", "secrets/  snacks/", "> open snacks", "It is empty.", "> why", "You know why.", "> fair"], ["> ping moon", "reply in 2.5 s", "reply in 2.5 s", "reply in 2.5 s", "> love you", "reply in 2.5 s", "love you too", "> bye"]]
+        ["> list", "ideas/  photos/", "secrets/  snacks/", "> open snacks", "It is empty.", "> why", "You know why.", "> fair"], ["> ping moon", "reply in 2.5 s", "reply in 2.5 s", "reply in 2.5 s", "> love you", "reply in 2.5 s", "love you too", "> bye"],
+        ["> fix everything", "Scanning life...", "3 problems found", "2 are coffee", "1 is Monday", "> ignore all", "Ignored."], ["> whoami", "Good question.", "> no really", "Still loading...", "> take your time", "Thank you."], ["> find keys", "Looked: sofa", "Looked: fridge", "Found: in your hand", "> delete history", "Done. We never met."],
+        ["> open door", "Which one?", "> the red one", "Not that one.", "> why not", "It is looking at us."], ["> sleep 8", "sleep: too high", "> sleep 5", "ok", "> dream", "dream: file busy", "> coffee", "Finally."]]
 
 
 def w_term(o, x, y, w, h):

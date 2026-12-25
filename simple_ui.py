@@ -155,6 +155,8 @@ class SimpleMode:
         self.s_week = tk.StringVar(value="auto")
         self.s_layout = tk.StringVar(value="auto")
         self.s_theme = tk.StringVar(value="(any)")
+        from vsg import deskback, winmove
+        self.s_wins = {key: (tk.StringVar(value=names.get(self.ui.get(key, "auto"), names["auto"])), names) for key, names in (("vid_windows", winmove.WAYS), ("vid_winback", deskback.KINDS))}
         self.s_bg = tk.StringVar(value="Auto")
         self.s_font = tk.StringVar(value=self.ui.get("simple_font", next(iter(fonts.OPTIONS))))
         self.s_detail = tk.StringVar(value="Normal")
@@ -572,6 +574,8 @@ class SimpleMode:
             for w in self.s_extra.winfo_children() + self.s_line.winfo_children():
                 w.destroy()
             self.s_extra.configure(height=1)          # an emptied frame keeps its old height otherwise
+            if cat == VIDEO:
+                self._s_windows_line()
             if cat == ANYTHING:
                 from vsg import mixes
                 qv = tk.StringVar(value=self.ui.get("mix_preset") if self.ui.get("mix_preset") in mixes.PRESETS else "Custom mix")
@@ -640,10 +644,26 @@ class SimpleMode:
         elif cat == "Icon sets":
             from vsg import icons
             opt("Icon theme", self.s_theme, ["(any)"] + sorted(icons.THEMES), 16)
+        elif cat in ("Tech & digital", "Retro 3D & dither"):
+            self._s_windows_line()
         if not row.winfo_children():
             row.destroy()
         if not self.s_line.winfo_children():
             ttk.Label(self.s_line, text="Click a design to look at it closer.", style="Hint.TLabel").pack(side="left")
+
+    def _s_windows_line(self):
+        """How trails of computer windows move, and what lies behind them."""
+        for key, lab in (("vid_windows", "Window trails"), ("vid_winback", "Behind them")):
+            var, names = self.s_wins[key]
+            var.set(names.get(self.ui.get(key, "auto"), names["auto"]))        # (the Videos window sets it too)
+            ttk.Label(self.s_line, text=lab, style="Hint.TLabel").pack(side="left", padx=(0, 6))
+            cb = ttk.Combobox(self.s_line, textvariable=var, values=list(names.values()), state="readonly", width=14)
+            cb.pack(side="left", padx=(0, 12))
+
+            def pick(_e, key=key, var=var, names=names):
+                self.ui[key] = next(k for k, v in names.items() if v == var.get())
+                self._simple_opt_changed("same")
+            cb.bind("<<ComboboxSelected>>", pick)
 
     # ---- the sliders of the lettering categories: they redraw the designs on screen, not new ones
     def _simple_dial(self, row, col, key, label):
@@ -879,6 +899,7 @@ class SimpleMode:
             rp.week_start = self.s_week.get()
         if cat == "Seamless patterns":
             rp.pattern_layout = self.s_layout.get()
+        rp.win_motion, rp.win_back = self.ui.get("vid_windows", "auto"), self.ui.get("vid_winback", "auto")
         if cat == "Icon sets" and self.s_theme.get() != "(any)":
             rp.theme = self.s_theme.get()
         if mix:      # random knobs first, then whatever the user set by hand wins
@@ -1016,7 +1037,7 @@ class SimpleMode:
 
     def _pf_sig(self):
         vals = [v.get() for v in (self.s_cat, self.s_style, self.s_mood, self.s_size, self.s_holiday, self.s_bg, self.s_detail,
-                                  self.s_scale, self.s_font, self.s_mixit, self.s_custom, self.s_place, self.s_word, self.s_year, self.s_week, self.s_layout, self.s_theme)]
+                                  self.s_scale, self.s_font, self.s_mixit, self.s_custom, self.s_place, self.s_word, self.s_year, self.s_week, self.s_layout, self.s_theme)] + [self.ui.get("vid_windows"), self.ui.get("vid_winback")]
         vals.append(repr([round(v.get(), 2) for v in self.s_dials.values()]))
         vals.append((tuple(self.s_blend), self.s_blend_way))
         try:
@@ -1230,20 +1251,22 @@ class SimpleMode:
                   wraplength=860, style="Hint.TLabel").pack(anchor="w", pady=(6, 0))
         ui = self.ui
         from vsg import overlays
-        from vsg import vidfx
+        from vsg import deskback, vidfx, winmove
         rows = [("Picture effect:", "vid_effect", list(vidfx.EFFECTS.values()), vidfx.EFFECTS.get(ui.get("vid_effect", "none"), vidfx.EFFECTS["none"]), 40),
                 ("Extras:", "vid_extra", list(overlays.EXTRAS.values()), overlays.EXTRAS.get(ui.get("vid_extra", "auto"), overlays.EXTRAS["auto"]), 34),
                 ("Movement:", "vid_action", list(anim.ACTIONS.values()), anim.ACTIONS.get(ui.get("vid_action", "auto"), anim.ACTIONS["auto"]), 40),
                 ("Camera:", "vid_motion", list(anim.MOTIONS.values()), anim.MOTIONS.get(ui.get("vid_motion", "auto"), anim.MOTIONS["auto"]), 34),
+                ("Window trails:", "vid_windows", list(winmove.WAYS.values()), winmove.WAYS.get(ui.get("vid_windows", "auto"), winmove.WAYS["auto"]), 40),
+                ("Behind them:", "vid_winback", list(deskback.KINDS.values()), deskback.KINDS.get(ui.get("vid_winback", "auto"), deskback.KINDS["auto"]), 34),
                 ("Size:", "vid_size", [v[0] for v in anim.SIZES.values()], anim.SIZES.get(ui.get("vid_size", "4k"), anim.SIZES["4k"])[0], 20),
                 ("Frames per second:", "vid_fps", [str(f) for f in anim.FPS], str(ui.get("vid_fps", 60)), 6),
                 ("Length (seconds):", "vid_seconds", ["6", "8", "10", "15", "20", "30"], str(int(ui.get("vid_seconds", 10))), 6),
                 ("Format:", "vid_fmt", list(anim.FORMATS.values()), anim.FORMATS.get(ui.get("vid_fmt", "mp4"), anim.FORMATS["mp4"]), 34),
-                ("Quality:", "vid_quality", [v[0] for v in anim.QUALITY.values()], anim.QUALITY.get(ui.get("vid_quality", "high"), anim.QUALITY["high"])[0], 12),
+                ("Quality:", "vid_quality", [v[0] for v in anim.QUALITY.values()], anim.QUALITY.get(ui.get("vid_quality", "small"), anim.QUALITY["high"])[0], 26),
                 ("Encode with:", "vid_encoder", list(anim.ENCODERS.values()), anim.ENCODERS.get(ui.get("vid_encoder", "auto"), anim.ENCODERS["auto"]), 34)]
         boxes = {}
         for i, (lab, key, vals, cur, w) in enumerate(rows):
-            at, side = 2 + i % 5, i // 5 * 2                        # two columns: the window fits a small screen too
+            at, side = 2 + i % 6, i // 6 * 2                        # two columns: the window fits a small screen too
             ttk.Label(fr, text=lab).grid(row=at, column=side, sticky="w", pady=3, padx=(24 if side else 0, 8))
             cb = ttk.Combobox(fr, state="readonly" if key not in ("vid_seconds",) else "normal", values=vals, width=w)
             cb.set(cur)
@@ -1289,6 +1312,9 @@ class SimpleMode:
             action = pick(anim.ACTIONS, boxes["vid_action"].get())
             extra = pick(overlays.EXTRAS, boxes["vid_extra"].get())
             self.ui["vid_effect"] = pick(vidfx.EFFECTS, boxes["vid_effect"].get())
+            self.ui["vid_windows"], self.ui["vid_winback"] = pick(winmove.WAYS, boxes["vid_windows"].get()), pick(deskback.KINDS, boxes["vid_winback"].get())
+            for key, (var, names) in self.s_wins.items():
+                var.set(names[self.ui[key]])
             self.ui["vid_action"] = action
             self.ui["vid_extra"] = extra
             self.ui.update(vid_motion=motion, vid_seconds=secs, vid_size=size, vid_fps=fps, vid_fmt=fmt, vid_quality=quality,
@@ -1329,7 +1355,7 @@ class SimpleMode:
             else:
                 items = list(self.s_kept)
             self._simple_videos_run(dict(motion=motion, seconds=secs, size=size, fps=fps, fmt=fmt, quality=quality, encoder=encoder,
-                                         glow=glow_v.get(), dither=dith_v.get(), action=action, extra=extra, effect=self.ui["vid_effect"], shapes=shapes), items)
+                                         glow=glow_v.get(), dither=dith_v.get(), action=action, extra=extra, effect=self.ui["vid_effect"], shapes=shapes, windows=self.ui["vid_windows"], winback=self.ui["vid_winback"]), items)
         br = ttk.Frame(fr)
         br.grid(row=16, column=0, columnspan=4, sticky="e")
         ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right")
@@ -1354,10 +1380,10 @@ class SimpleMode:
         """The video settings last used in 🎞 Videos… (or the defaults), for runs started from MAKE: Videos / Both."""
         ui = self.ui
         return dict(motion=ui.get("vid_motion", "auto"), seconds=float(ui.get("vid_seconds", 10)), size=ui.get("vid_size", "4k"),
-                    fps=int(ui.get("vid_fps", 60)), fmt=ui.get("vid_fmt", "mp4"), quality=ui.get("vid_quality", "high"),
+                    fps=int(ui.get("vid_fps", 60)), fmt=ui.get("vid_fmt", "mp4"), quality=ui.get("vid_quality", "small"),
                     encoder=ui.get("vid_encoder", "auto"), glow=ui.get("vid_glow", True), dither=ui.get("vid_dither", True),
                     action=ui.get("vid_action", "auto"), extra=ui.get("vid_extra", "auto"), effect=ui.get("vid_effect", "none"), shapes=ui.get("vid_shapes", ["wide"]),
-                    ratio=batch.RATIOS.get(self.s_size.get()))
+                    ratio=batch.RATIOS.get(self.s_size.get()), windows=ui.get("vid_windows", "auto"), winback=ui.get("vid_winback", "auto"))
 
     @staticmethod
     def _with_moves(items, opt):
@@ -1558,6 +1584,9 @@ class SimpleMode:
         kept = range(total_n)
         ask = s.get("rand_size") or opt.get("ratio")
         ask = ask if isinstance(ask, float) else None
+        over = {k: opt[q] for k, q in (("win_motion", "windows"), ("win_back", "winback")) if opt.get(q, "auto") != "auto"}
+        if over:                                                                # chosen for this run: it goes before what the design was kept with
+            s = dict(s, params=dict(s["params"], **over))
         tag = anim.SHAPE_TAG.get(shape, "") + ("_4k" if opt["size"] == "4k" else "_hd") + f"_{opt['fps']}fps"
         fx_ = opt.get("effect") or "none"
         if fx_ == "none" and str(opt.get("extra")).startswith("fx:"):          # a draft that is made again

@@ -51,6 +51,8 @@ class RenderParams:
     lt_drips: float = 1.0         #   drips (0 - 2.5)
     lt_wild: float = 1.0          #   how unruly the letters stand (0 - 2.5)
     blend: str = ""               # other genres to combine the design with, "Textures;Isometric" (see fusion.py)
+    win_motion: str = "auto"      # how trails of computer windows move in videos (see winmove.WAYS)
+    win_back: str = "auto"        # what lies behind them (see deskback.KINDS)
     blend_way: str = "auto"       # how: auto | window | sticker | shape | patch | poster | dither
     spectrum: str = "auto"      # op art, glitch, pipes: auto | spectrum | ice | fire | holo | candy | rainbow | mono
 
