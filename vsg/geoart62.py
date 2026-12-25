@@ -768,6 +768,18 @@ def _wax(rng, r, up):
     return [(a - (x0 + x1) / 2, b - (y0 + y1) / 2, c, q) for a, b, c, q in B], (x1 - x0) / 2, (y1 - y0) / 2
 
 
+def _float(f, a=0.42, b=0.26):
+    """The way of a lump from 0 to 1: it sets off slowly, drifts at one speed and settles softly. It never falls."""
+    f = min(1.0, max(0.0, f))
+    k = 1 / (1 - (a + b) / 2)
+    return k * f * f / (2 * a) if f < a else 1 - k * (1 - f) ** 2 / (2 * b) if f > 1 - b else k * (f - a / 2)
+
+
+def _height(q, turn=0.45):
+    """0 in the pool below, 1 at the top. q: 0..1 there and back again; sinking takes longer than rising."""
+    return _float(q / turn) if q < turn else 1 - _float((q - turn) / (1 - turn))
+
+
 def _lamp_live(rng, w, h, m, k, L, tall):
     """Wax in a video: balls that rise from the pool below, cool at the top and sink again, and melt together where they meet."""
     from . import anim
@@ -779,7 +791,7 @@ def _lamp_live(rng, w, h, m, k, L, tall):
         B.append((w * (i + 0.5) / n + v(-0.02, 0.02) * m, -m * 0.09 + m * 0.012 * math.sin(TAU * (t * 2 + v(0, 1))), m * v(0.12, 0.15) * k))
     N = max(5, round(w * h / (m * m) * (11 if not tall else 10)))
     lanes = max(1, round(w / (m * 0.24)))
-    calm, quick, P = anim.relay(11.5), anim.relay(7.5), []                    # seconds for the way up and down again
+    calm, quick, P = anim.relay(15), anim.relay(13), []                    # seconds for the way up and down again
     N = max(3, round(N / calm[0]))
     for i in range(N):
         r = m * k * v(0.045, 0.115) * (1.0 if i % 3 else 1.15)
@@ -787,13 +799,12 @@ def _lamp_live(rng, w, h, m, k, L, tall):
         a, (each, on) = v(0, 1), quick if rng.choice([1, 1, 2]) > 1 and r < m * k * 0.08 else calm
         P.append((x, r, a, each, on, h * v(0.02, 0.3), h * v(0.96, 1.06), v(0, 1)))
     for x0, r, a, q, top, low, z0 in ((x, r, a, ((j + t * on) / each + a) % 1.0, top, low, z0) for x, r, a, each, on, top, low, z0 in P for j in range(each)):
-        up = 0.5 - 0.5 * math.cos(TAU * q)                                    # 0: in the pool, 1: at the top
-        up = up * up * (3 - 2 * up)
+        up = _height(q)
         y = low + (top - low) * up
         x = min(w - r * 0.7, max(r * 0.7, x0 + m * 0.03 * math.sin(TAU * (q + z0))))
-        speed = abs(math.sin(TAU * q))
+        speed = 0.85 * abs(math.sin(math.pi * q / 0.45 if q < 0.45 else math.pi * (q - 0.45) / 0.55)) ** 1.3
         B.append((x, y, r))
-        s = 1 if q < 0.5 else -1                                              # a tail behind it while it moves
+        s = 1 if q < 0.45 else -1                                             # a tail behind it while it moves
         for j, z in ((1, 0.62), (2, 0.4)):
             B.append((x, y + s * r * 0.85 * j * speed, r * (1 - (1 - z) * speed)))
     M, F, lum, gl = _melt(B, w, h, m, L, m * 0.0042 * m)

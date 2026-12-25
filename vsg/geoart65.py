@@ -11,7 +11,7 @@ from . import anim, params
 from .core import Doc, luminance, mix
 from .geoart import _out
 from .geoart61 import INKS, SHEEN, SOFT, _pixels, _screen
-from .geoart62 import LAVA, Grid, _behind, _ramp, _shadow, _sun
+from .geoart62 import LAVA, Grid, _behind, _float, _ramp, _shadow, _sun
 from .retro3d import BAYER, _blend
 
 TAU = math.tau
@@ -93,21 +93,20 @@ class Mass:
             y = S[e] + (r if e else -r) + 0.010 * m * amp * math.sin(TAU * ripple * T + p) + 0.012 * m * math.sin(x / m * 5 + p * 0.3)
             out.append((x, y, r, c))
         for x0, r, a, n, p0, c, p1, drop in s.lanes:
-            n, step = anim.relay(19 / rate, n, n - 1) if live else (n, 0)     # every lump moves on to the place of the next
+            n, step = anim.relay(23 / rate, n, n - 1) if live else (n, 0)     # every lump moves on to the place of the next
             for i in range(n):
                 q = (i / n + p0 + step * T / n) % 1.0
-                up = q < 0.5
-                f = min(1.0, max(0.0, (q % 0.5 - 0.035) / 0.43))
-                g = 0.2                                                       # soft at both ends, even in between
-                f = f * f / (2 * g * (1 - g)) if f < g else 1 - (1 - f) ** 2 / (2 * g * (1 - g)) if f > 1 - g else (f - g / 2) / (1 - g)
+                up = q < 0.45                                                 # sinking takes longer than rising
+                f = _float(((q / 0.45 if up else (q - 0.45) / 0.55) - 0.05) / 0.90)
+                turn = q / 0.9 if up else 0.5 + (q - 0.45) / 1.1              # 0..1 round the lane
                 lo, hi = S[1] + r * 1.15, S[0] - r * 1.15                     # it starts and ends inside the pools
                 y = lo + (hi - lo) * f if up else hi + (lo - hi) * f
-                x = x0 + a * math.copysign(abs(math.sin(TAU * q)) ** 0.45, math.sin(TAU * q)) * 0.92 + 0.012 * m * math.sin(TAU * q * 2 + p1)
+                x = x0 + a * math.copysign(abs(math.sin(TAU * turn)) ** 0.45, math.sin(TAU * turn)) * 0.92 + 0.012 * m * math.sin(TAU * q * 2 + p1)
                 from_, s_ = (S[1], 1) if up else (S[0], -1)                   # the pool it leaves, and which way that lies
                 d = (from_ - y) * s_
                 broke = 2.7 * r
-                swing = math.exp(-1.5 * (d - broke) / r) * math.cos(4.2 * (d - broke) / r) if d > broke else min(1.0, max(0.0, d / broke))
-                e_ = r * (0.13 + 0.30 * swing)                                # a little longer than wide; after the break it swings itself round
+                swing = math.exp(-1.3 * (d - broke) / r) * math.cos(3.0 * (d - broke) / r) if d > broke else min(1.0, max(0.0, d / broke))
+                e_ = r * (0.12 + 0.24 * swing)                                # a little longer than wide; after the break it swings itself round
                 out.append((x, y - s_ * e_ * 0.35, r * (1 - 0.05 * swing), c))
                 out.append((x, y + s_ * e_ * 0.65, r * (0.93 - 0.07 * swing), c))
                 if d > 0.2 * r:                                               # the neck: two horns, tip to tip until it breaks, then each goes back

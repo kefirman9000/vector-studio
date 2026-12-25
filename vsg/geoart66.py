@@ -13,7 +13,7 @@ from .core import Doc, luminance, mix
 from .geoart import _out
 from .geoart5 import _letter
 from .geoart61 import _soft
-from .geoart62 import LAVA, Grid, _melt, _shadow, _sun
+from .geoart62 import LAVA, Grid, _float, _height, _melt, _shadow, _sun
 from .overprint import SC
 
 TAU = math.tau
@@ -25,7 +25,7 @@ def _wax_in(rng, w, h, m, L, size=1.0, pools=(True, True), busy=1.0, soft=0.0042
     -> where it is, how light (0..1)."""
     v, live = rng.uniform, anim.t() is not None
     t = anim.t() if live else v(0, 1)
-    calm, quick = (anim.relay(11.5), anim.relay(7.5)) if live else ((1, 0), (1, 0))                   # seconds for the way up and down again
+    calm, quick = (anim.relay(15), anim.relay(13)) if live else ((1, 0), (1, 0))                   # seconds for the way up and down again
     slow = anim.per_loop(9) if live else 1
     B = []
     n = max(2, round(w / (m * 0.17)))
@@ -43,11 +43,10 @@ def _wax_in(rng, w, h, m, L, size=1.0, pools=(True, True), busy=1.0, soft=0.0042
         each, on = quick if rng.choice([1, 1, 2]) > 1 and r < m * size * 0.075 else calm
         G.append((x, r, i / N + v(0, 0.12), each, on, h * v(0.0, 0.22), h * v(0.96, 1.08), v(0, 1)))
     for x, r, q, top, low, z0 in ((x, r, ((j + t * on) / each + a) % 1.0, top, low, z0) for x, r, a, each, on, top, low, z0 in G for j in range(each)):
-        up = 0.5 - 0.5 * math.cos(TAU * q)
-        up = up * up * (3 - 2 * up)
+        up = _height(q)
         y = low + (top - low) * up
         x += m * 0.03 * math.sin(TAU * (q + z0))
-        fast, s = abs(math.sin(TAU * q)), 1 if q < 0.5 else -1
+        fast, s = 0.85 * abs(math.sin(math.pi * q / 0.45 if q < 0.45 else math.pi * (q - 0.45) / 0.55)) ** 1.3, 1 if q < 0.45 else -1
         B += [(x, y, r)] + [(x, y + s * r * 0.85 * j * fast, r * (1 - (1 - z) * fast)) for j, z in ((1, 0.62), (2, 0.4))]
     M, F, lum, gl = _melt(B, w, h, m, L, m * soft * m)
     ty = np.mgrid[0:h, 0:w][0] / h
@@ -428,13 +427,14 @@ def lava_layers(rng, W, H, pal=None):
                     y += r * 0.42
                 B.append((x + m * 0.012 * math.sin(3 + p * 9 + TAU * t * turns), base - s * d, r * (1.0 + 0.12 * math.sin(TAU * (t * turns + p + 0.2)))))
                 if rng.random() < 0.38:                                       # one that came off, and falls or climbs on over the page
-                    w = (t * turns + v(0, 1)) % 1.0
+                    w0, (each, on) = v(0, 1), anim.relay(17 - 4 * f) if live else (1, 0)
                     y0 = base - s * d
                     y1 = g.rows * (-0.12 if e else 1.12)
-                    z = w * w if w < 1 else 1.0
-                    grow = min(1.0, w / 0.12)
-                    B.append((x + m * 0.012 * math.sin(3 + p * 9), y0 + (y1 - y0) * z, r * 0.62 * grow))
-                    B.append((x + m * 0.012 * math.sin(3 + p * 9), y0 + (y1 - y0) * max(0.0, z - 0.035), r * 0.3 * grow))
+                    for o in range(each):                                     # it drifts, it does not drop
+                        w = ((o + t * on) / each + w0) % 1.0
+                        z, grow = _float(w, 0.35, 0.02), min(1.0, w / 0.12)
+                        B.append((x + m * 0.012 * math.sin(3 + p * 9), y0 + (y1 - y0) * z, r * 0.62 * grow))
+                        B.append((x + m * 0.012 * math.sin(3 + p * 9), y0 + (y1 - y0) * _float(max(0.0, w - 0.05), 0.35, 0.02), r * 0.3 * grow))
             for i in range(round(g.cols / (m * 0.09)) + 2):                   # the edge they hang from
                 B.append(((i + v(-0.4, 0.4)) * m * 0.09, g.rows * (1.0 if e else 0.0) - s * (reach * g.rows * 0.16 + m * v(-0.03, 0.02)), m * 0.085 * size * v(0.8, 1.15) + reach * g.rows * 0.10))
         M, F, lum, gl = _melt(B, g.cols, g.rows, m, L, m * 0.0016 * m)

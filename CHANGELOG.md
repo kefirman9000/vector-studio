@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.245.2
+- **Lava drifts instead of dropping**: lumps set off slowly, float at one gentle speed and settle softly, and they sink more slowly than they rise. Their fastest moment is about half as fast as before.
+
 ## 1.245.1
 - **Liquid blobs move like real wax**: a lump swells out of the pool, hangs on by a neck that thins and breaks, rounds itself off and climbs, and joins only what it touches. Nothing stretches out to reach another blob any more. The same goes for the CMYK and metal ones.
 - **Lava moves a little slower**, and at the same pace whatever the length of the clip. Short clips and the previews on the cards used to race.
