@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.248.3
+
+- Lava moves like real lava. The wax is now a small simulation instead of planned paths: it warms up at the bottom, bulges out of the pool and rises, sticks to whatever it touches, melts together, and tears apart again when part of it cools. No two lumps are alike, and videos still loop without a jump.
+
 ## 1.248.2
 - **Lava behaves like lava**: lumps no longer slide through one another. They touch, grow together, wobble and become one bigger lump, or let a piece go again. In the lava tanks, lava letters, lava shapes and lava lamp videos.
 - **Lava on both sides of the tanks**: in videos the right side of a low tank could be empty.

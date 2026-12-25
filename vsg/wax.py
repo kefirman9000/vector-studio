@@ -1,109 +1,193 @@
-"""How wax moves in a lava lamp.
+"""How wax moves in a lava lamp: a small simulation, no paths laid out beforehand.
 
-Lumps go up on one side of a lane and come down on the other, so that two never run through each other. What meets, merges:
-a small lump catches up with a large one, or comes down on it from above, is swallowed, and the large one grows and wobbles; or a
-lump gets too big and lets a piece of itself sink back. Everything is a function of the place on the way alone, and in one loop
-every lump moves on to the place of the next: so a video closes, however slow the wax is."""
+The wax is made of drops that hold on to one another. Below it is warm: drops there take up heat, get lighter, bulge out of the
+pool and tear off as lumps. On the way up and at the top they cool and sink again. Whatever meets, sticks, flows together and is
+torn apart by the parts that are warmer or colder. So no two lumps are alike and nothing keeps to a lane.
+
+A video has to end as it began: of a long run the two moments are taken that lie one loop apart and look most alike (all drops are
+the same, so only the places count), and what is left between them is made up for little by little on the way."""
 import math
+from functools import lru_cache
+
+import numpy as np
 
 from . import anim
 
 TAU = math.tau
 SOFT = 0.0026                                                                 # how readily wax melts together (geoart62._melt), at scale 1
+# warming everywhere below, at the hot places; cooling, more higher up, at the top; lift; stiffness, stiffness close by; how much is a
+# full neighbourhood; the skin, how far it reaches; how fast warmth spreads in a lump; how well strangers hold together
+HEAT = (0.05, 1.8, 0.004, 0.010, 0.80, 1.2, 0.10, 0.16, 1.9, 0.12, 3.9, 1.5, 0.19)
+RATE = 0.45                                                                   # seconds of the lamp's own time in a second of video: slow and heavy
+DT, EVERY = 0.07, 1                                                           # seconds a step; every so many steps are kept
 
 
-def soft01(x):
-    x = min(1.0, max(0.0, x))
-    return x * x * (3 - 2 * x)
+def _start(R, bw, bh, a, n):
+    """Drops in lumps of all sizes, at any height; -> places, and which lump each was born in."""
+    P, G, g = [], [], 0
+    while len(P) < n:
+        k = min(int(R.choice([2, 3, 5, 7, 9, 12, 16, 20], p=[.08, .12, .19, .21, .20, .13, .05, .02])), n - len(P))
+        x, y = R.uniform(a, max(a * 1.01, bw - a)), R.uniform(0, bh)
+        for _ in range(k):
+            P.append((x + R.normal(0, 0.8 * a * math.sqrt(k)), y + R.normal(0, 0.8 * a * math.sqrt(k))))
+            G.append(g)
+        g += 1
+    return np.clip(np.array(P), [0, 0], [bw, bh]), np.array(G)
 
 
-def drift(f, a=0.32, b=0.26):
-    """The way of a lump from 0 to 1: it sets off slowly, drifts at one speed and settles softly. It never falls."""
-    f = min(1.0, max(0.0, f))
-    k = 1 / (1 - (a + b) / 2)
-    return k * f * f / (2 * a) if f < a else 1 - k * (1 - f) ** 2 / (2 * b) if f > 1 - b else k * (f - a / 2)
+def _run(R, bw, bh, a, n, secs, keep, onto=None):
+    """Simulate; -> (places of the drops, their warmth, the lumps), one picture every EVERY steps for the last `keep` seconds.
+
+    onto: (places, warmth, lumps, spots and rates, time) to go on from, and the run to slip into by the end: (its places, its lumps)."""
+    if onto is None:
+        P, G = _start(R, bw, bh, a, n)
+        T = np.clip(0.5 + R.normal(0, 0.35, n)[G], 0, 1)
+        own = R.uniform(0.6, 1.5, n)[G]                                       # some take up heat faster than others
+        spots = [(R.uniform(0, bw), R.uniform(0.05, 0.13), R.uniform(0, TAU), R.uniform(0.10, 0.22)) for _ in range(max(2, round(bw / 0.45)))]
+        V, at, goal = np.zeros_like(P), 0, None
+    else:
+        (P, V, T, G, own, spots, at), goal, G2 = onto
+        kin2 = np.where(G2[:, None] == G2[None], 1.0, HEAT[12])
+    kin = np.where(G[:, None] == G[None], 1.0, HEAT[12])                      # what was one lump holds together best: after a meeting it may come apart again
+    rc = 2.7 * a
+    out, warm, steps = [], [], round(secs / DT)
+    first = steps - round(keep / DT)
+    kin1 = kin
+    eye = np.eye(n, dtype=bool)
+    lift, damp = HEAT[5], 0.72
+    for s in range(steps):
+        t = (s + at) * DT
+        if goal is not None:                                                  # little by little into the other run, still as wax
+            e = min(1.0, s / steps)
+            e = e * e * (3 - 2 * e)
+            kin = kin1 * (1 - e) + kin2 * e
+        D = P[:, None] - P[None]
+        d = np.sqrt((D ** 2).sum(2)) + 1e-6
+        near = (d < rc) & ~eye
+        # wax keeps its volume and its skin is taut: too close pushes apart, too thinly pulls together (double density relaxation)
+        q = np.where(near, 1 - d / rc, 0.0)
+        dens, tight = (q * q).sum(1), (q * q * q).sum(1)
+        p1, p2 = HEAT[6] * (dens - HEAT[8]), HEAT[7] * tight
+        f = (p1[:, None] + p1[None]) * q + (p2[:, None] + p2[None]) * q * q
+        z = np.clip((d - 1.5 * a) / (HEAT[10] * a - 1.5 * a), 0, 1)
+        f = f - HEAT[9] * kin * np.sin(math.pi * z)                                 # the skin: draws a lump round, and lumps that touch into one
+        F = (f[..., None] * D / d[..., None]).sum(1)
+        w = q
+        w = w * kin
+        k = w.sum(1, keepdims=True)
+        mean = (w @ V) / np.maximum(k, 1e-6)
+        # heat: from below, in places that wander; lost on the way up; shared by neighbours
+        heat = sum(np.exp(-((P[:, 0] - x - 0.18 * math.sin(t * q + p)) / b) ** 2) * (0.55 + 0.45 * math.sin(t * q * 2.3 + p * 3)) for x, q, p, b in spots)
+        low = np.clip((P[:, 1] - (bh - 0.30)) / 0.20, 0, 1)
+        high = 1 - P[:, 1] / bh
+        T = T + DT * (own * low * (HEAT[0] + HEAT[1] * heat) * (1.25 - T) - (HEAT[2] + HEAT[3] * high + HEAT[4] * np.clip((0.16 - P[:, 1]) / 0.16, 0, 1)) * T)
+        T = T + HEAT[11] * DT * ((w @ T) / np.maximum(k[:, 0], 1e-6) - T) * (k[:, 0] > 0)
+        T = np.clip(T, 0, 1.2)
+        want = F
+        want[:, 1] -= lift * (T - 0.50)
+        want += 0.012 * np.stack([np.sin(P[:, 1] * 5.1 + t * 0.31 + 1.3 * np.sin(P[:, 0] * 3)), np.sin(P[:, 0] * 4.3 - t * 0.23)], 1)      # the liquid round it is never quite still
+        if goal is not None:
+            to = goal[min(len(goal) - 1, s // EVERY)] - P
+            all_ = (w @ to + to) / (k + 1)                                    # neighbours go together as long as they can
+            want = want + e * 1.6 * (all_ + (to - all_) * e)
+        V = V * damp + (1 - damp) * (want * 0.55 + np.where(k > 0.15, mean, want) * 0.45 + 0.0)
+        lies = 1 - 0.55 * np.clip(1 - np.minimum(P[:, 1], bh - P[:, 1]) / 0.14, 0, 1)       # it clings a little to the bottom and to the top
+        P = P + V * DT * lies[:, None]
+        for ax, hi in ((0, bw), (1, bh)):                                     # the glass
+            P[:, ax] = np.clip(P[:, ax], 0, hi)
+        if s >= first and (s - first) % EVERY == 0:
+            out.append(P.copy())
+            warm.append(T.copy())
+    return np.array(out), np.array(warm), G, own, spots, first
 
 
-def _lump(x, y, r, s, fast, wob=0.0):
-    """One lump: a ball with a tail behind it (s: +1 while it rises); wob: how much wider than high it is just now."""
-    # always the same five balls, even where they lie on one another: balls that melt together swell a little with every one more,
-    # so none may come or go from one moment to the next
-    a, q = r * 0.34 * wob, r * (1 - 0.16 * abs(wob))
-    return [(x, y, r * (1 - 0.10 * abs(wob))), (x, y + s * r * 0.62 * fast, r * (1 - 0.26 * fast)), (x, y + s * r * 1.15 * fast, r * (1 - 0.50 * fast))] + ([(x - a, y, q), (x + a, y, q)] if wob > 0 else [(x, y - a, q), (x, y + a, q)])
+def _pairs(A, B):
+    """Which drop of B stands for which of A, so that all together have the shortest way (the Hungarian method)."""
+    C = ((A[:, None] - B[None]) ** 2).sum(2)
+    n = len(A)
+    u, v, p, way = np.zeros(n + 1), np.zeros(n + 1), np.zeros(n + 1, int), np.zeros(n + 1, int)
+    for i in range(1, n + 1):
+        p[0], j0 = i, 0
+        least, used = np.full(n + 1, np.inf), np.zeros(n + 1, bool)
+        while True:
+            used[j0] = True
+            i0 = p[j0]
+            cur = np.append(np.inf, C[i0 - 1] - u[i0] - v[1:])
+            better = ~used & (cur < least)
+            least[better], way[better] = cur[better], j0
+            j1 = int(np.argmin(np.where(used, np.inf, least)))
+            e = least[j1]
+            u[p[used]] += e
+            v[used] -= e
+            least[~used] -= e
+            j0 = j1
+            if p[j0] == 0:
+                break
+        while j0:
+            j1 = way[j0]
+            p[j0], j0 = p[j1], j1
+    out = np.zeros(n, int)
+    out[p[1:] - 1] = np.arange(n)
+    return out, float(np.sqrt(np.take_along_axis(C, out[:, None], 1).mean()))
+
+
+@lru_cache(maxsize=80)
+def _film(seed, bw, bh, a, n, secs, pace):
+    """The run for one loop: where the drops are, at equal steps in time; the last picture is the first one again."""
+    R = np.random.default_rng(seed)
+    if secs is None:
+        return _run(R, bw, bh, a, n, 11.0, DT * EVERY)[0][-1:]
+    gap = max(16, round(secs * RATE * pace / (DT * EVERY)))
+    S, W, G, own, spots, first = _run(R, bw, bh, a, n, 130 + 2 * gap * DT, 118 + 2 * gap * DT)
+    # how full each part of the glass is, coarsely: to find moments that look alike
+    c = 0.11
+    gx, gy = np.arange(0, bw + c, c), np.arange(0, bh + c, c)
+    near = lambda q, g: np.exp(-((S[:, :, q, None] - g) / c) ** 2)
+    full = np.einsum("tnx,tny->txy", near(0, gx)[::2], near(1, gy)[::2])
+    free = np.clip((bh - gy) / 0.2, 0.15, 1)                                  # what lies in the pool is hardly seen
+    e = gap // 2
+    far = (((full[e:] - full[:-e]) * free) ** 2).sum((1, 2))
+    # the loop: the run from i on, slipping into what went before i, so that it ends where it began
+    best = None
+    half = gap // 2
+    far = far[:max(1, (len(S) - 2 * gap) // 2)]
+    goes = np.sqrt(((S[half:] - S[:-half]) ** 2).sum(2)).mean(1)              # and where a good deal happens
+    goes = goes[gap:gap + 2 * len(far):2][:len(far)]
+    far = np.where(goes >= np.quantile(goes, 0.4), far, np.inf)
+    for q in np.argsort(far)[:36]:
+        q = int(q) * 2                                                        # one loop earlier than i
+        to, cost = _pairs(S[min(len(S) - 1, q + gap + half)], S[q + half])
+        cost = cost - 0.25 * goes[q // 2]
+        if best is None or cost < best[0]:
+            best = cost, q, to
+    _c, q, to = best
+    i = q + gap
+    V = (S[i + 1] - S[i - 1]) / (2 * DT * EVERY)
+    L = _run(R, bw, bh, a, n, gap * DT * EVERY, gap * DT * EVERY, ((S[i], V, W[i], G, own, spots, first + i * EVERY), S[q:i + 1][:, to], G[to]))[0]
+    rest = S[i][to] - L[-1]                                                   # hardly anything
+    L = L + rest * (np.linspace(0, 1, len(L)) ** 3)[:, None, None]
+    return np.concatenate([L[-2:-1][:, np.argsort(to)], S[i:i + 1], L, L[:1][:, to]])        # with the picture before the first and after the last
 
 
 def lamp(rng, w, h, m, size=1.0, busy=1.0, top=0.0, low=None, pace=1.0):
-    """The free lumps in a box w x h at the present moment -> [(x, y, radius)]. m: the scale; top, low: where the wax of the pools begins."""
-    v, ch, live = rng.uniform, rng.choice, anim.t() is not None
-    t = anim.t() if live else 0.0
+    """The free wax in a box w x h at the present moment -> [(x, y, radius)]. m: the scale; top, low: where the wax of the pools begins."""
     low = h if low is None else low
-    # lanes side by side, each as wide as its lumps need going up and coming down
-    lanes, x, k = [], 0.0, m * size
-    while x < w * 1.02 or not lanes:
-        r = k * (ch([v(0.052, 0.070), v(0.080, 0.105), v(0.112, 0.145)]) if len(lanes) % 3 else v(0.105, 0.145))
-        e = math.sqrt(r * r + 2.7 * SOFT * m * m) * 1.03                      # as near as another may come before the two melt together
-        a = e * v(1.0, 1.08)
-        lanes.append((x + a + e * 0.85, r * 0.86, a))                                   # room for what it swallows on the way
-        x += 2 * (a + e) + k * v(0.0, 0.03) / busy
-    fit = w / max(1e-6, x)                                                    # all of them over the whole width, none cut off
-    if fit < 0.97 and len(lanes) > 1:
-        lanes.pop()
-        fit = w / (lanes[-1][0] + lanes[-1][2] + lanes[-1][1])
-    shrink = min(1.0, fit)                                                    # a box too narrow for a lane has smaller lumps
-    out = []
-    start = v(0, 1)
-    for n, (x, r, a) in enumerate(lanes):
-        x, side = x * fit, ch([-1, 1])
-        a, r = a * min(1.25, fit), r * shrink
-        way = low - top
-        deep = 3.0 * r
-        period = (13 + 7.5 * way / m) * v(0.92, 1.12) / pace                  # seconds up and down again
-        room = 2 * (way + 2 * deep) / (4.6 * r)                               # as many as have room behind one another
-        many = max(2, min(9, round(room * 0.78 * busy)))
-        what_up, what_down = ch(["catch", "catch", "meet", "meet", "meet", "shed"]), ch(["catch", "catch", "meet", "shed", "shed"])
-        if many > 2 and rng.random() < (0.45 if 0.8 * m < way < 1.4 * m else 0.0):
-            many = 2                                                          # room for a meeting: only one at a time on each side
-        g, on = anim.relay(period, most=max(2, many), least=max(1, many - 1)) if live else (max(1, many), 0)
-        crowd = g > 2
-        ph = (start + n * 0.381966 + v(-0.07, 0.07)) / max(1, g)          # neighbours are never level
-        small, at, wide, p1 = v(0.58, 0.95), v(0.62, 0.82), v(0.2, 0.5) * ch([-1, 1]), v(0, TAU)
-        for i in range(g):
-            q = (i / g + ph + t * on / g) % 1.0
-            up = q < 0.47
-            f = q / 0.47 if up else (q - 0.47) / 0.53
-            s = 1 if up else -1                                               # which side its tail is on
-            y0, y1 = (low + deep, top - deep) if up else (top - deep, low + deep)
-            y = y0 + (y1 - y0) * drift(f)
-            # deep in the pool it changes sides
-            turn = soft01((f - 0.90) / 0.10) * 0.5 if f > 0.5 else 0.5 - soft01(f / 0.10) * 0.5
-            c = (1 - 2 * turn) * (1 if up else -1)
-            X = x + side * a * c + r * 0.06 * math.sin(TAU * q * 2 + p1)
-            fast = 0.80 * math.sin(math.pi * f) ** 1.2
-            what = what_up if up else what_down
-            if crowd and what in ("meet", "shed"):                            # others are on this side too: only from behind
-                what = "catch"
-            z, wob, R = small * r, 0.0, r
-            if what != "alone":
-                # the gap between the two: large, then closing, then none (for "shed" the other way round)
-                g0 = (1 - f) if what == "shed" else f
-                e = max(0.0, 1 - g0 / at)
-                far = (min(5.0 * r, abs(y1 - y0)) if what == "catch" else abs(y1 - y0)) if g0 < 1 else 0
-                gap = far * e ** (1.35 if what == "catch" else 1.0) * (1 - 0.30 * (1 - e) ** 2)
-                eaten = 1 - soft01(gap / (0.95 * r))
-                R = (r ** 3 + eaten * z ** 3) ** (1 / 3)
-                later = (g0 - at) * period * (0.47 if up else 0.53)           # seconds since they became one
-                if later > -0.6:
-                    wob = 0.55 * soft01((later + 0.6) / 0.9) * math.exp(-max(0.0, later) / 1.9) * math.cos(max(0.0, later) * 2.6)
-                if eaten < 0.999:
-                    # behind it (catch, shed) or in front of it (meet)
-                    yy = y + s * gap if what in ("catch", "shed") else y - s * gap
-                    touch = 1 - soft01((gap - 1.2 * r) / (1.4 * r))
-                    xx = X + wide * r * (1 - touch * 0.6) * soft01(gap / r)
-                    zz = max(1e-3 * r, z * (1 - 0.35 * eaten) * (1 - soft01((eaten - 0.55) / 0.445)))       # swallowed for good: nothing of it is left
-                    away = 0.0 if what == "catch" else 1.0
-                    out += _lump(xx, yy, zz, -s if away else s, 0.6 * fast * (1 - touch))
-                    for u in (0.28, 0.5):                                     # the bridge between them: a horn grows out of each, tip to tip
-                        q_ = 0.60 * zz * (1 - 0.35 * u * (1 - touch))
-                        out += [(X + (xx - X) * u * touch, y + (yy - y) * u * touch, q_), (xx + (X - xx) * u * touch, yy + (y - yy) * u * touch, q_)]
-            out += _lump(X, y, R, s, fast * (1 - 0.5 * abs(wob)), wob)
-    return out
+    seed = rng.getrandbits(31)
+    bw, bh = w / m, (low - top) / m + 0.10
+    a = 0.055 * size * rng.uniform(0.92, 1.12)
+    n = 0.144 * busy * bw * bh / (a * a)
+    if n > 110:                                                               # never too many to reckon with
+        a, n = a * math.sqrt(n / 110), 110
+    n = max(9, round(n))
+    t = anim.t()
+    secs = None if t is None else round(anim._SECS.get(), 2)
+    S = _film(seed, round(bw, 3), round(bh, 3), round(a, 4), n, secs, round(pace, 3))
+    if t is None:
+        P = S[0]
+    else:
+        f = t * (len(S) - 3)
+        i = min(len(S) - 4, int(f))
+        f -= i
+        A, B, C, D = S[i:i + 4]                                               # a smooth way through the pictures
+        P = B + 0.5 * f * (C - A + f * (2 * A - 5 * B + 4 * C - D + f * (3 * (B - C) + D - A)))
+    return [(x * m, y * m + top - 0.03 * m, a * m) for x, y in P.tolist()]

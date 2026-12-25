@@ -1,5 +1,5 @@
 {
-"build": "0dc752391d",
+"build": "522fef2728",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -332,11 +332,11 @@
 "vsg/uploader.py": "d83f441a1b",
 "vsg/valentine2.py": "69f738f687",
 "vsg/valentines.py": "1f93392f08",
-"vsg/version.py": "ba23d9ceb8",
+"vsg/version.py": "8e9db6ec23",
 "vsg/vidfx.py": "ff3b0904e0",
 "vsg/wallpaper.py": "2cd24cba73",
 "vsg/waves2.py": "e3786ffe39",
-"vsg/wax.py": "386006c9cc",
+"vsg/wax.py": "8cea29e0fa",
 "vsg/webgen.py": "e04d38741b",
 "vsg/wedding.py": "33cf488d20",
 "vsg/whatsnew.py": "fd136aa0a3",
