@@ -76,8 +76,10 @@ LIVE.update({"os_drag": "the figure leaves copies behind", "wax_type": "the wax 
              "deep_wells": "you look round into the wells", "striped_spheres": "the stripes run over the balls", "op_bulge_grid": "the ball rolls under the grid", "op_art": "the bulge wanders", "spiral_swirl": "the spiral turns", "groovy_rays": "the rays turn and ripple"})
 LIVE.update({k: "the blobs drift, stretch, join and let go" for k in ("blob_lava", "blob_ink", "blob_metal")})
 LIVE.update({k: "the wax rises, stretches and sinks" for k in ("lava_type", "lava_glass", "lava_tanks", "lava_layers")})
+LIVE.update({k: "the words run past behind the figure" for k in ("echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms")})
 # Drawn at so many pictures a second and held in between, as old animation and old screens were (and so many times quicker to make)
 STEPS = {k: 12 for k, how in LIVE.items() if how in (_TURNS,) or k in ("dither_blobs", "cmyk_blobs", "city_poster", "flag_dither", "os_kit", "os_windows", "os_desktop", "os_goo", "os_melt", "wax_type", "blob_type", "melt_waves")}
+STEPS.update({k: 30 for k in LIVE if k.startswith("echo_")})                       # with a page behind that runs
 STEPS.update({k: 30 for k in ("lava_flow", "lava_type", "lava_glass", "lava_tanks", "lava_layers", "blob_lava", "blob_ink", "blob_metal")})
 STEPS.update({k: 8 for k, how in LIVE.items() if how == _TOWN})
 

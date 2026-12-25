@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.246.0
+- **Backgrounds move in the dithered 3D figure videos** (clowns, fruit, animals, snacks, eyes, hands, robots, aliens, valentines, St Patrick's Day): echo outlines flow outwards, rays turn, discs send out rings, and words run past, every line the other way from its neighbour. The discs in the panel grids breathe. All of it at 30 pictures a second instead of 12.
+- **Five more styles are videos now**: echo type with wireframes, with heads, with 3D forms and with dithered things, and bent echo type (waves roll, the lens wanders, the roller and the tunnel turn).
+- A lone "I" in giant type goes with the next word instead of becoming a bar.
+
 ## 1.245.2
 - **Lava drifts instead of dropping**: lumps set off slowly, float at one gentle speed and settle softly, and they sink more slowly than they rise. Their fastest moment is about half as fast as before.
 

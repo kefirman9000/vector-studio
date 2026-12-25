@@ -45,12 +45,18 @@ def _back(p, rng, a, b, how):
     W, H, m = p.W, p.H, p.m
     v, ch = rng.uniform, rng.choice
     one = W < H * 1.2
+    from . import anim
+    T = anim.t()                                                              # in a video the words run past, neighbours the other way
+    go = lambda s: 0.0 if T is None else (T * anim.per_loop(s)) % 1.0
     if how == "rows":
         _rows(p, rng, a, b, 0, one, ch(["turn", "turn", "edge", "all"]))
         return None
     if how == "giant":                                                        # the words as tall as the page allows
         L = a.split() + (b.split() if b != a else [])
         L = L[:4] if H > W * 0.9 else a.split()[:3]                           # whole phrases only
+        i = next((i for i, q in enumerate(L[:-1]) if len(q) == 1), None)      # a lone I would become a bar: it goes with the next word
+        if i is not None:
+            L[i:i + 2] = [" ".join(L[i:i + 2])]
         if len(L) == 1:
             L = L * (3 if H > W * 1.2 else 2)
         mg = m * 0.045
@@ -61,10 +67,15 @@ def _back(p, rng, a, b, how):
         for i, t in enumerate(L):
             P = p.word(t, mg, mg + i * (h + g), W - mg, mg + i * (h + g) + h, 45)
             P = _off(P, h * 0.006)
-            if i == k and len(L) > 1 and rng.random() < 0.6:
-                p.hollow(P, m * 0.0045)
-            else:
-                p.put(P)
+            thin = i == k and len(L) > 1 and rng.random() < 0.6
+            w_ = W - 2 * mg + m * 0.12                                        # from one to the next of the same word
+            for x_ in ((0.0,) if T is None else [(q + (go(12) if i % 2 else -go(12))) * w_ for q in (-1, 0, 1)]):
+                if abs(x_) < W:
+                    Q = P if x_ == 0 else _bend(P, lambda x, y, x_=x_: (x + x_, y))
+                    if thin:
+                        p.hollow(Q, m * 0.0045)
+                    else:
+                        p.put(Q)
         return front
     if how == "columns":                                                      # reading upwards
         n = ch([5, 7, 9]) if W > H else ch([4, 5, 6])
@@ -76,8 +87,11 @@ def _back(p, rng, a, b, how):
             w = _measure(t, F, 40)
             k = max(1, round((H - 2 * mg) / (w * h / 1000 * 1.15)))
             L = (H - 2 * mg + s * 0.3) / k
-            for q in range(k):
-                P = _bend(p.word(t, 0, 0, L - s * 0.3, h, 40), lambda x, y, i=i, q=q: (mg + i * s + (s - h) / 2 + y, H - mg - q * L - x))
+            up = 0.0 if T is None else go(14) * 2 * L * (1 if i % 2 else -1)
+            for q in range(k) if T is None else range(-3, k + 3):
+                if T is not None and not -L < H - mg - q * L + up < H + L:
+                    continue
+                P = _bend(p.word(t, 0, 0, L - s * 0.3, h, 40), lambda x, y, i=i, q=q: (mg + i * s + (s - h) / 2 + y, H - mg - q * L - x + up))
                 if (i + q) % 2:
                     p.hollow(P, max(m * 0.0022, h * 0.03))
                 else:
@@ -93,8 +107,8 @@ def _back(p, rng, a, b, how):
         w = _measure(t + "  ", F, 40) * h / 1000
         ca, sa = math.cos(an), math.sin(an)
         for i in range(-1, n + 1):
-            for q in range(-1, int(R / w) + 2):
-                x0 = q * w - (i * 0.37 % 1) * w
+            for q in range(-1 if T is None else -2, int(R / w) + 2):
+                x0 = q * w - (i * 0.37 % 1) * w + (go(9) if i % 2 else 1 - go(9) if T is not None else 0) * w
                 P = _bend(p.word(t, 0, 0, _measure(t, F, 40) * h / 1000, h, 40), lambda x, y: ((x + x0 - R / 2) * ca - (y + i * s - R / 2) * sa + W / 2, (x + x0 - R / 2) * sa + (y + i * s - R / 2) * ca + H / 2))
                 if i % 2:
                     p.hollow(P, max(m * 0.0022, h * 0.03))
@@ -115,6 +129,8 @@ def _back(p, rng, a, b, how):
         k = max(1, round(math.tau * R / (w * h / 1000)))
         f = _measure(t, F, 40) / w
         o_ = v(0, 6)
+        if T is not None:
+            o_ += (1 if i % 2 else -1) * T * math.tau / k * max(1, round(k * anim.seconds() / 45))
         for q in range(k):
             P = _dense(p.word(t, 0, 0, f * 1000, 1000, 40), 14)
             P = _bend(P, lambda x, y, q=q: (W / 2 + (R + h / 2 - y / 1000 * h) * math.cos((q + x / 1000) / k * math.tau + o_), H / 2 + (R + h / 2 - y / 1000 * h) * math.sin((q + x / 1000) / k * math.tau + o_)))

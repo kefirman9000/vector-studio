@@ -426,7 +426,7 @@ def lava_layers(rng, W, H, pal=None):
                     B.append((x + m * 0.012 * math.sin(3 * q + p * 9 + TAU * t * turns), base - s * y, r * (1.25 - 1.3 * q + 0.75 * q * q)))
                     y += r * 0.42
                 B.append((x + m * 0.012 * math.sin(3 + p * 9 + TAU * t * turns), base - s * d, r * (1.0 + 0.12 * math.sin(TAU * (t * turns + p + 0.2)))))
-                if rng.random() < 0.38:                                       # one that came off, and falls or climbs on over the page
+                if rng.random() < 0.15:                                       # one that came off, and falls or climbs on over the page
                     w0, (each, on) = v(0, 1), anim.relay(17 - 4 * f) if live else (1, 0)
                     y0 = base - s * d
                     y1 = g.rows * (-0.12 if e else 1.12)

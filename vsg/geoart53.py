@@ -173,16 +173,21 @@ def _one(rng, W, H, group):
             a = b = ch(["LUCKY YOU", "PURE LUCK", "GO GREEN", "GOLD AHEAD", "PINCH PROOF"] if group == "luck" else ["WAKE UP", "THEY KNOW", "HELLO HUMAN", "LOOK UP", "STAY WEIRD", "FAR OUT", "NOT HUMAN", "TAKE ME", "GOOD GRAVY", "STILL HERE"])
         _back(p, rng, a, b, lay)
     elif how == "disc":                                                       # a disc and a floor, both sinking into the page
-        r = m * v(0.4, 0.46)
+        r = m * v(0.4, 0.46) * (1 + 0.035 * anim.wave(anim.per_loop(4)))
         G = [(i, j) for j in range(int(H / cell) + 1) for i in range(int(W / cell) + 1) if (math.hypot((i + 0.5) * cell - x, (j + 0.5) * cell - H * 0.47) < r and 1.15 - ((j + 0.5) * cell - H * 0.47 + r) / (2 * r) * 1.15 > level(i, j))]
         p.put(rects(G, cell), tone)
-        if rng.random() < 0.5:
+        more = rng.random() < 0.5
+        if anim.t() is not None:                                              # rings leave it one after another and get thinner on their way
+            for i in range(6):
+                q = ((i + anim.t() * anim.per_loop(9) * (6 if anim.seconds() > 9 else 3)) % 6) / 6
+                p.ring(x, H * 0.47, r * (1.0 + 1.5 * q), r * (1.0 + 1.5 * q), m * 0.011 * (1 - q) ** 0.8 * min(1, q * 12), tone)
+        elif more:
             for q in (1.12, 1.24, 1.36):
                 p.ring(x, H * 0.47, r * q, r * q, m * 0.006, tone)
     elif how == "rays":
         n = ch([12, 16, 20])
         L = []
-        o_ = v(0, 1)
+        o_ = v(0, 1) + (0.0 if anim.t() is None else anim.t() * anim.per_loop(3.5))             # they turn
         far = math.hypot(W, H)
         for i in range(n):
             t0, t1 = (i + o_) * math.tau / n, (i + 0.5 + o_) * math.tau / n
@@ -194,12 +199,16 @@ def _one(rng, W, H, group):
         k.frame(0, 0, 1, p.page)
         paint(k, p.page, P, [paper, tone], lambda X, Y: math.hypot(X - x, Y - y) / (0.55 * far) * 0.8 + 0.25, cell)
     else:                                                                     # its outline, again and again
-        O = _smooth(rects(list(S), cell), cell)
+        O = _smooth(rects(list(S if anim.t() is None else seen(nets, view, box, cell)), cell), cell)
         band = [tone, rim, paper] if rng.random() < 0.5 else [paper, tone]
         g = m * v(0.045, 0.075)
-        for i in range(int(math.hypot(W, H) * 0.7 / g) + 1, 0, -1):
+        run = 0.0 if anim.t() is None else (anim.t() * anim.per_loop(1.6 * len(band))) % 1.0 * len(band)                     # they flow outwards
+        for i in range(int(math.hypot(W, H) * 0.7 / g) + 1, 0 if not run else -len(band), -1):
             import pyclipper as pc
-            P = _off([r for r in O if pc.Orientation(r)] or O, i * g * (0.8 + 0.02 * i), pc.JT_ROUND)
+            z = i + run
+            if z <= 0.02:
+                continue
+            P = _off([r for r in O if pc.Orientation(r)] or O, z * g * (0.8 + 0.02 * z), pc.JT_ROUND)
             p.put(P, band[i % len(band)])
             p.hollow(P, m * 0.0028, ink if luminance(ink) < luminance(paper) else "#140D38")
     dark = "#140D38"
@@ -287,6 +296,7 @@ def _dress(rng, g):
 
 
 def figure_panels(rng, W, H, pal=None, group=None):
+    from . import anim
     v, ch = rng.uniform, rng.choice
     r = W / H
     nx, ny = ch([(3, 1) if group == "cult" else (3, 2), (3, 2), (4, 2), (3, 2), (4, 2)] if r > 1.2 and group in ("cult", "luck") else [(3, 2), (4, 2), (4, 3), (3, 1)] if r > 1.2 else [(2, 2), (3, 3)] if r > 0.8 else [(2, 3), (2, 4), (3, 5)])
@@ -319,7 +329,6 @@ def figure_panels(rng, W, H, pal=None, group=None):
             nets.spin = True
         S = wire.scan(nets, view, box, cell)
         R = _dress(rng, g)
-        from . import anim
         main = _main(S if anim.t() is None else seen(nets, view, box, cell), nets, R)
         L = [c for c in sets if min(_far(c[0], z) for z in main) > 0.5 and c[0] not in (last.get((i - 1, j)), last.get((i, j - 1)), first[0] if gap else None)]
         paper, _ink, tone, rim = ch(L or [c for c in sets if c[0] != last.get((i - 1, j))])
@@ -328,7 +337,7 @@ def figure_panels(rng, W, H, pal=None, group=None):
         p.box(x0, y0, x1 + e, y1 + e, paper)
         put = lambda P, c: p.put(_clip(P, clip, AND), c)
         if rng.random() < 0.75:
-            rr, yy = t * v(0.37, 0.45), cy
+            rr, yy = t * v(0.37, 0.45) * (1 + 0.05 * anim.wave(anim.per_loop(3.5), q * 0.29)), cy
             G = [(a, b) for b in range(int((yy - rr) / cell), int((yy + rr) / cell) + 1) for a in range(int((cx - rr) / cell), int((cx + rr) / cell) + 1) if math.hypot((a + 0.5) * cell - cx, (b + 0.5) * cell - yy) < rr and 1.1 - ((b + 0.5) * cell - yy + rr) / (2 * rr) * 1.15 > level(a, b)]
             if G:
                 put(rects(G, cell), tone)

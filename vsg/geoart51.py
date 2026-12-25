@@ -715,6 +715,21 @@ def _rows(p, rng, a, b, n, one, hol, dim=None):
     lead = h * rng.uniform(1.22, 1.4)
     n = max(3, int((H - 2 * mg + lead - h) / lead))
     lead = (H - 2 * mg - h) / (n - 1)
+    from . import anim
+    if anim.t() is not None:                                                  # in a video every line runs past, its neighbours the other way
+        run = (anim.t() * anim.per_loop(13)) % 1.0 * 2 * (cw + gap)
+        for r in range(n):
+            y = mg + r * lead
+            for c in range(-2, 5 if not one else 4):
+                x = mg + c * (cw + gap) + (run if r % 2 else -run)
+                if x > W or x + cw < 0:
+                    continue
+                P = p.word((a, b)[((r + c) if one else c) % 2], x, y, x + cw, y + h, 30)
+                if hol == "all" or (hol == "turn" and (r + c) % 2) or (hol == "edge" and r not in (n // 2, n // 2 - 1)):
+                    p.hollow(P, max(m * 0.0022, h * 0.035), dim)
+                else:
+                    p.put(P)
+        return h
     for r in range(n):
         y = mg + r * lead
         for c in range(1 if one else 2):
@@ -773,6 +788,8 @@ def echo_warp(rng, W, H, pal=None):
     paper, ink = _colors(rng, DUO)
     p = Page(W, H, paper, ink)
     v, ch, m = rng.uniform, rng.choice, p.m
+    from . import anim
+    T = anim.t()                                                              # in a video: waves roll, the lens wanders, the roller and the rings turn
     a, b = _say(rng)
     how = ch(["wave", "wave", "bulge", "bulge", "tunnel", "cylinder", "flag", "pinch"])
     hol = ch(["turn", "turn", "none"])
@@ -787,9 +804,10 @@ def echo_warp(rng, W, H, pal=None):
             cx, cy = W / 2 + dx * (1 - (1 - f) ** 2), H / 2 + dy * (1 - (1 - f) ** 2)
             w = _measure(t + "  ", F, 30)
             reps = max(1, round(math.tau * (R1 + R2) / 2 / ((R1 - R2) * w / 1000)))
+            o_ = i * 0.35 + (0.0 if T is None else (1 if i % 2 else -1) * T * math.tau / reps * max(1, round(reps * anim.seconds() / 45)))
             for q in range(reps):
                 P = _dense(p.word(t, 0, 0, _measure(t, F, 30) / w * 1000, 1000, 30), 12)
-                to = lambda x, y, q=q, i=i: (cx + (R1 + (R2 - R1) * y) * math.cos((q + x) / reps * math.tau + i * 0.35), cy + (R1 + (R2 - R1) * y) * math.sin((q + x) / reps * math.tau + i * 0.35))
+                to = lambda x, y, q=q, o_=o_: (cx + (R1 + (R2 - R1) * y) * math.cos((q + x) / reps * math.tau + o_), cy + (R1 + (R2 - R1) * y) * math.sin((q + x) / reps * math.tau + o_))
                 P = _bend(P, lambda x, y: to(x / 1000, y / 1000))
                 if i % 2 and hol == "turn":
                     p.hollow(P, max(m * 0.0016, (R1 - R2) * 0.03))
@@ -804,6 +822,11 @@ def echo_warp(rng, W, H, pal=None):
         ph, am, fr = v(0, 6), v(0.05, 0.1), v(0.8, 1.5)
         k = v(0.36, 0.52)
         e = -0.02
+        ox = oy = roll = 0.0
+        if T is not None:
+            ph += math.tau * T * anim.per_loop(5)
+            z = math.tau * T * anim.per_loop(9)
+            ox, oy, roll = 0.15 * math.sin(z), 0.13 * math.sin(2 * z), (T * anim.per_loop(4)) % 1.0 * 2
 
         def to(x, y):                                                         # both from 0 to 1
             if how == "wave":
@@ -812,21 +835,24 @@ def echo_warp(rng, W, H, pal=None):
                 q = math.tau * fr * (x + y * 0.5) + ph
                 return x + 0.022 * math.sin(q), y + am * 1.1 * math.sin(q) * (0.5 + 0.5 * x)
             if how == "cylinder":                                             # wrapped on a roller: rows thin out above and below
-                q = (y - 0.5) * math.pi * 0.98
+                q = min(math.pi / 2, max(-math.pi / 2, (y - 0.5) * math.pi * 0.98))
                 s = 0.78 + 0.22 * math.cos(q)
                 return 0.5 + (x - 0.5) * s, 0.5 + 0.5 * math.sin(q)
-            dx, dy = (x - 0.5) * 2, (y - 0.5) * 2
+            dx, dy = (x - 0.5 - ox) * 2, (y - 0.5 - oy) * 2
             r = math.hypot(dx * W / m, dy * H / m)
             R = 0.95
             if r >= R or r < 1e-9:
                 return x, y
             u = r / R
             g = (u ** (1 - k * (1 - u) * 1.0) if how == "bulge" else u ** (1 + k * (1 - u) * 1.3)) / u
-            return 0.5 + dx * g / 2, 0.5 + dy * g / 2
-        extra = 2 if how in ("wave", "flag") else 0
+            return 0.5 + ox + dx * g / 2, 0.5 + oy + dy * g / 2
+        extra = 2 if how in ("wave", "flag") or (T is not None and how == "cylinder") else 0
         for r in range(-extra, n + extra):
-            y0, y1 = (r + 0.09) / n * 1000, (r + 0.91) / n * 1000
-            s_ = 1000 * (0.02 if not extra else e)
+            dy_ = -roll if how == "cylinder" else 0.0
+            y0, y1 = (r + 0.09 + dy_) / n * 1000, (r + 0.91 + dy_) / n * 1000
+            if how == "cylinder" and (y1 < 4 or y0 > 996):
+                continue
+            s_ = 1000 * (0.02 if not extra or how == "cylinder" else e)
             P = _dense(p.word(t, s_, y0, 1000 - s_, y1, 30), 6)
             P = _bend(P, lambda x, y: (lambda q: (q[0] * W, q[1] * H))(to(x / 1000, y / 1000)))
             if hol == "turn" and r % 2:
