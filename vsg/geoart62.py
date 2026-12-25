@@ -777,18 +777,20 @@ def _lamp_live(rng, w, h, m, k, L, tall):
     for i in range(-1, n + 2):                                                # the pools
         B.append((w * (i + 0.5) / n + v(-0.02, 0.02) * m, h + m * 0.02 + m * 0.016 * math.sin(TAU * (t * 2 + v(0, 1))), m * v(0.13, 0.17) * k))
         B.append((w * (i + 0.5) / n + v(-0.02, 0.02) * m, -m * 0.09 + m * 0.012 * math.sin(TAU * (t * 2 + v(0, 1))), m * v(0.12, 0.15) * k))
-    N = max(5, round(w * h / (m * m) * (13 if not tall else 10)))
+    N = max(5, round(w * h / (m * m) * (11 if not tall else 10)))
     lanes = max(1, round(w / (m * 0.24)))
+    calm, quick, P = anim.relay(11.5), anim.relay(7.5), []                    # seconds for the way up and down again
+    N = max(3, round(N / calm[0]))
     for i in range(N):
         r = m * k * v(0.045, 0.115) * (1.0 if i % 3 else 1.15)
         x = w * ((i % lanes) + 0.5 + v(-0.38, 0.38)) / lanes
-        a, turns = v(0, 1), rng.choice([1, 1, 2]) if r < m * k * 0.08 else 1
-        q = (t * turns + a) % 1.0
+        a, (each, on) = v(0, 1), quick if rng.choice([1, 1, 2]) > 1 and r < m * k * 0.08 else calm
+        P.append((x, r, a, each, on, h * v(0.02, 0.3), h * v(0.96, 1.06), v(0, 1)))
+    for x0, r, a, q, top, low, z0 in ((x, r, a, ((j + t * on) / each + a) % 1.0, top, low, z0) for x, r, a, each, on, top, low, z0 in P for j in range(each)):
         up = 0.5 - 0.5 * math.cos(TAU * q)                                    # 0: in the pool, 1: at the top
         up = up * up * (3 - 2 * up)
-        top, low = h * v(0.02, 0.3), h * v(0.96, 1.06)
         y = low + (top - low) * up
-        x = min(w - r * 0.7, max(r * 0.7, x + m * 0.03 * math.sin(TAU * (t + v(0, 1)))))
+        x = min(w - r * 0.7, max(r * 0.7, x0 + m * 0.03 * math.sin(TAU * (q + z0))))
         speed = abs(math.sin(TAU * q))
         B.append((x, y, r))
         s = 1 if q < 0.5 else -1                                              # a tail behind it while it moves
@@ -821,7 +823,7 @@ def _behind(rng, w, h, m, L):
     B = []
     for i in range(lanes):
         n, way = rng.randint(2, 5), rng.choice([1, 1, -1])
-        step = max(1, round(n * anim.seconds() / v(17, 26))) if anim.t() is not None else 0
+        step = max(1, round(n * anim.seconds() / v(19, 28))) if anim.t() is not None else 0
         x0, r0, a, b, p, q = w * (i + 0.5 + v(-0.22, 0.22)) / lanes, m * (0.018 + 0.05 * rng.random() ** 1.8), rng.choice([1, 2]), rng.choice([1, 2, 3]), v(0, TAU), v(0, TAU)
         for j in range(n):
             f = (j / n + step * t / n + p / TAU) % 1.0

@@ -257,6 +257,13 @@ def per_loop(period_s):
     return max(1, int(round(_SECS.get() / max(0.1, period_s))))
 
 
+def relay(period_s, most=5, least=1):
+    """For things that take longer than the loop lasts: (g, k). A row of g equal things, each of which moves on by k places in
+    one loop, looks the same at the end as at the start, and each takes about period_s seconds for the whole way."""
+    secs = max(0.1, _SECS.get())
+    return min(((g, k) for g in range(least, most + 1) for k in range(1, 9) if math.gcd(g, k) == 1), key=lambda q: abs(math.log(secs * q[0] / q[1] / period_s)) + 0.015 * q[0])
+
+
 def variant(options):
     """Which kind of movement a live design uses in a video. Options are listed calm first, lively last; Auto picks
     one per design (the same one for every frame)."""

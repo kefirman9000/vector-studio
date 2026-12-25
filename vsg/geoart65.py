@@ -22,10 +22,10 @@ class Mass:
 
     def __init__(s, rng, w, h, m, lay, size=1.0, colours=1):
         v, ch = rng.uniform, rng.choice
-        s.w, s.h, s.m = w, h, m
+        s.w, s.h, s.m, s.lay = w, h, m, lay
         s.B = []                                                              # x, y, size, colour, and how each moves
         A = w * h / (m * m)
-        big = lambda x, y, r, c, far: s.B.append((x, y, r, c, [(ch([1, 1, 2]), v(0, TAU), v(0.4, 1.0) * far, v(0, TAU)) for _ in range(2)] + [(ch([2, 3]), v(0, TAU), 0.25 * far, v(0, TAU))], None))
+        big = lambda x, y, r, c, far: s.B.append((x, y, r, c, [(1, v(0, TAU), v(0.4, 1.0) * far, v(0, TAU)) for _ in range(2)] + [(2, v(0, TAU), 0.25 * far, v(0, TAU))], None))
         col = lambda: rng.randrange(colours)
         if lay == "one":                                                      # a single heap in the middle that cannot keep still
             c0 = col()
@@ -50,19 +50,16 @@ class Mass:
                 for _ in range(rng.randint(1, 3)):
                     a = v(0, TAU)
                     big(x + r * 1.1 * math.cos(a), y + r * 1.1 * math.sin(a), r * v(0.45, 0.75), c if rng.random() < 0.6 else col(), 0.12)
-        else:                                                                 # lava: pools above and below, wax on its way up and down
-            n = max(3, round(w / m * 4.2))
-            for e in (0, 1):
-                for i in range(n + 1):
-                    big(w * i / n, h * (1.03 if e else -0.03) , v(0.11, 0.17) * m * size * (1 if e else 0.85), col(), 0.055)
-            n = max(3, round(w / m * 4.2))
-            for i in range(n):
-                x, c = w * (i + v(0.3, 0.7)) / n, col()
-                up, k, p = ch([1, 1, -1]), 1, rng.random()
-                for j in range(rng.randint(1, 3)):                            # a string of them, the first one the biggest
-                    s.B.append((x + v(-0.04, 0.04) * m, 0.0, v(0.075, 0.125) * m * size * (1 - 0.22 * j), c if j < 2 else col(), [(1, v(0, TAU), 0.05, v(0, TAU)), (2, v(0, TAU), 0.02, v(0, TAU))], (up, k, (p + 0.085 * j * v(0.8, 1.3)) % 1.0)))
-            for _ in range(round(3.4 * A)):
-                big(v(0.05, 0.95) * w, v(0.3, 0.7) * h, v(0.06, 0.115) * m * size, col(), 0.09)
+        else:                                                                 # lava: pools above and below, and wax on its way between them
+            s.lanes, x = [], v(-0.1, 0.12) * m
+            while x < w + 0.1 * m:
+                r = m * ch([v(0.052, 0.07), v(0.075, 0.10), v(0.10, 0.128)]) * size
+                a = r * v(1.3, 1.65)                                          # it goes up on one side of its lane and comes down on the other
+                x += a + r * 1.05
+                s.lanes.append((x, r, a * ch([-1, 1]), rng.randint(4, 5) if r < 0.09 * m else 4, v(0, 1), col(), v(0, TAU), rng.random() < 0.5))
+                x += a + r * 1.05 + v(0.0, 0.05) * m
+            step = 0.075 * m
+            s.pool = [(i * step, e, v(0.88, 1.12), v(0, TAU), c) for e in (0, 1) for c in (col(),) for i in range(-2, math.ceil(w / step) + 3)]
         s.skin = [(v(2.0, 4.2) * ch([-1, 1]), v(2.0, 4.2) * ch([-1, 1]), ch([1, 1, 2]) * ch([-1, 1]), v(0, TAU), v(0.007, 0.013)) for _ in range(4)]
         s.seed = v(0, 1)
 
@@ -72,25 +69,68 @@ class Mass:
         turns = anim.per_loop(11 / rate) if anim.t() is not None else 1
         amp = {"calm": 0.7, "lively": 1.35}.get(anim._ACT.get(), 1.0)
         out = []
+        if s.lay == "lava":
+            return s._lamp(T, rate, amp)
         for x, y, r, c, M, rise in s.B:
             dx = dy = 0.0
             for k, p, a, q in M:
                 dx += a * amp * math.sin(TAU * k * turns * T + p)
                 dy += a * amp * math.sin(TAU * k * turns * T + q)
             z = 0.0
-            if rise:                                                          # from pool to pool; it slips from one end to the other while hidden there
-                up, k, p = rise
-                f = (p + T * k * anim.per_loop(14 / rate if anim.t() is not None else 10)) % 1.0
-                f = f - 0.09 * math.sin(TAU * f) * 0.6
-                y = (1.22 - 1.44 * f if up > 0 else -0.22 + 1.44 * f) * s.h
             r *= 1 + 0.07 * math.sin(TAU * turns * T * 2 + x + y * 0 + c)
             out.append((x / s.m + dx, y / s.m + dy, z, r / s.m, c))
         return out
 
-    def look(s, T, light, join=0.072, blend=0.05, shift=(0.0, 0.0)):
+    def _lamp(s, T, rate, amp):
+        """Wax as it moves in a lamp. A lump swells out of the pool, hangs on by a neck that gets thin and breaks, rounds itself
+        off, climbs, and melts into the wax above; then the way back. Lumps keep to themselves: nothing reaches for anything."""
+        h, m, live = s.h, s.m, anim.t() is not None
+        out = []
+        S = [0.085 * m, h - 0.105 * m]                                        # where the wax of the two pools ends
+        ripple = anim.per_loop(8 / rate) if live else 1
+        for x, e, q, p, c in s.pool:
+            r = 0.17 * m * q
+            y = S[e] + (r if e else -r) + 0.010 * m * amp * math.sin(TAU * ripple * T + p) + 0.012 * m * math.sin(x / m * 5 + p * 0.3)
+            out.append((x, y, r, c))
+        for x0, r, a, n, p0, c, p1, drop in s.lanes:
+            n, step = anim.relay(19 / rate, n, n - 1) if live else (n, 0)     # every lump moves on to the place of the next
+            for i in range(n):
+                q = (i / n + p0 + step * T / n) % 1.0
+                up = q < 0.5
+                f = min(1.0, max(0.0, (q % 0.5 - 0.035) / 0.43))
+                g = 0.2                                                       # soft at both ends, even in between
+                f = f * f / (2 * g * (1 - g)) if f < g else 1 - (1 - f) ** 2 / (2 * g * (1 - g)) if f > 1 - g else (f - g / 2) / (1 - g)
+                lo, hi = S[1] + r * 1.15, S[0] - r * 1.15                     # it starts and ends inside the pools
+                y = lo + (hi - lo) * f if up else hi + (lo - hi) * f
+                x = x0 + a * math.copysign(abs(math.sin(TAU * q)) ** 0.45, math.sin(TAU * q)) * 0.92 + 0.012 * m * math.sin(TAU * q * 2 + p1)
+                from_, s_ = (S[1], 1) if up else (S[0], -1)                   # the pool it leaves, and which way that lies
+                d = (from_ - y) * s_
+                broke = 2.7 * r
+                swing = math.exp(-1.5 * (d - broke) / r) * math.cos(4.2 * (d - broke) / r) if d > broke else min(1.0, max(0.0, d / broke))
+                e_ = r * (0.13 + 0.30 * swing)                                # a little longer than wide; after the break it swings itself round
+                out.append((x, y - s_ * e_ * 0.35, r * (1 - 0.05 * swing), c))
+                out.append((x, y + s_ * e_ * 0.65, r * (0.93 - 0.07 * swing), c))
+                if d > 0.2 * r:                                               # the neck: two horns, tip to tip until it breaks, then each goes back
+                    mid = 0.50 * r * max(0.0, 1 - max(0.0, d - 0.9 * r) / (1.8 * r)) ** 0.8
+                    L_ = d / 2 if d <= broke else broke / 2 * max(0.0, 1 - (d - broke) / (0.9 * r))
+                    if L_ > 0.02 * r:
+                        for j in range(7):
+                            u = j / 6
+                            z = mid + (0.72 * r - mid) * (1 - u) ** 2.3
+                            z *= 1 if d <= broke else (1 - 0.75 * u * min(1.0, (d - broke) / (0.35 * r))) * max(0.0, 1 - (d - broke) / (0.9 * r)) ** 0.5
+                            if z > 0.004 * m:
+                                out.append((x, y + s_ * L_ * u, min(z, r * 0.9), c))
+                                out.append((x, from_ - s_ * L_ * u + s_ * r * 0.25 * (1 - u), z, c))
+                    if drop and broke < d < broke + 3.4 * r:                  # a bead that was left between them catches up with its lump
+                        k = (d - broke) / (3.4 * r)
+                        out.append((x, (from_ - s_ * broke / 2) + (y + s_ * 0.8 * r - from_ + s_ * broke / 2) * k ** 1.6, r * 0.2 * min(1, 6 * k) * (1 - 0.2 * k), c))
+        return [(x / m, y / m, 0.0, r / m, c) for x, y, r, c in out]
+
+    def look(s, T, light, join=None, blend=0.05, shift=(0.0, 0.0)):
         """-> covered (h x w), way it faces (3 x h x w), depth in creases, and for each pixel the two nearest colours and how much of the second."""
         B = s.at(T)
         w, h, m = s.w, s.h, s.m
+        join = join or (0.028 if s.lay == "lava" else 0.05)                   # wax joins where it touches, not before
         x = ((np.arange(w) + 0.5) / m).astype(np.float32) - np.float32(shift[0])
         y = ((np.arange(h) + 0.5) / m).astype(np.float32) - np.float32(shift[1])
         X, Y = np.meshgrid(x, y)
@@ -100,6 +140,7 @@ class Mass:
         W_ = np.zeros_like(X)
         gx, gy = np.zeros_like(X), np.zeros_like(X)
         for a, b, n, p, q in s.skin:
+            q = q * (0.45 if s.lay == "lava" else 1)
             f = (TAU * (a * X + b * Y) * 0.75 + p + TAU * n * turns * T).astype(np.float32)
             c = np.cos(f)
             W_ += q * np.sin(f)
@@ -196,7 +237,7 @@ def _page(g, rng, top, bot):
 
 
 def _cast(g, hit, L, far, soft, k, V=None):
-    _shadow(g, hit, L, g.ramps[0], g.V.copy() if V is None else V, far, soft, k)
+    _shadow(g, hit, L, g.ramps[0], g.V.copy() if V is None else V, far, soft, k * 0.8)
 
 
 def _lay(rng):

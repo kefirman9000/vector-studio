@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.245.1
+- **Liquid blobs move like real wax**: a lump swells out of the pool, hangs on by a neck that thins and breaks, rounds itself off and climbs, and joins only what it touches. Nothing stretches out to reach another blob any more. The same goes for the CMYK and metal ones.
+- **Lava moves a little slower**, and at the same pace whatever the length of the clip. Short clips and the previews on the cards used to race.
+
 ## 1.245.0
 - **Liquid blobs**, three new styles in Retro 3D & dither: 3D blobs that drift, stretch, join and let go like wax in a lava lamp. Dithered (many colors, lava or holographic), CMYK ink (three masses that mix where they cross, or printed out of register) and liquid metal (chrome, gold, copper, oil slick). All of them move in videos.
 - **Lava lamp videos**: the small wax in the background drifts too, slower than the wax in front, and everything runs at 30 pictures a second instead of 12. The wax throws a real shadow instead of a pale glow.

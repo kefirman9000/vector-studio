@@ -25,7 +25,8 @@ def _wax_in(rng, w, h, m, L, size=1.0, pools=(True, True), busy=1.0, soft=0.0042
     -> where it is, how light (0..1)."""
     v, live = rng.uniform, anim.t() is not None
     t = anim.t() if live else v(0, 1)
-    slow = anim.per_loop(11) if live else 1
+    calm, quick = (anim.relay(11.5), anim.relay(7.5)) if live else ((1, 0), (1, 0))                   # seconds for the way up and down again
+    slow = anim.per_loop(9) if live else 1
     B = []
     n = max(2, round(w / (m * 0.17)))
     for i in range(-1, n + 2):
@@ -34,16 +35,18 @@ def _wax_in(rng, w, h, m, L, size=1.0, pools=(True, True), busy=1.0, soft=0.0042
             if on:
                 B.append((x, (h + m * 0.02 if e else -m * 0.06) + m * 0.018 * math.sin(TAU * (t * slow * 2 + p)), r * (1 if e else 0.9)))
     N = max(3, round(w * h / (m * m) * 13 * busy))
-    lanes = max(1, round(w / (m * 0.24)))
+    lanes, G = max(1, round(w / (m * 0.24))), []
+    N = max(3, round(N / calm[0]))
     for i in range(N):
         r = m * size * v(0.04, 0.105) * (1.0 if i % 3 else 1.2)
         x = w * ((i % lanes) + 0.5 + v(-0.38, 0.38)) / lanes
-        q = (t * slow * (rng.choice([1, 1, 2]) if r < m * size * 0.075 else 1) + (i / N + v(0, 0.12))) % 1.0
+        each, on = quick if rng.choice([1, 1, 2]) > 1 and r < m * size * 0.075 else calm
+        G.append((x, r, i / N + v(0, 0.12), each, on, h * v(0.0, 0.22), h * v(0.96, 1.08), v(0, 1)))
+    for x, r, q, top, low, z0 in ((x, r, ((j + t * on) / each + a) % 1.0, top, low, z0) for x, r, a, each, on, top, low, z0 in G for j in range(each)):
         up = 0.5 - 0.5 * math.cos(TAU * q)
         up = up * up * (3 - 2 * up)
-        top, low = h * v(0.0, 0.22), h * v(0.96, 1.08)
         y = low + (top - low) * up
-        x += m * 0.03 * math.sin(TAU * (t * slow + v(0, 1)))
+        x += m * 0.03 * math.sin(TAU * (q + z0))
         fast, s = abs(math.sin(TAU * q)), 1 if q < 0.5 else -1
         B += [(x, y, r)] + [(x, y + s * r * 0.85 * j * fast, r * (1 - (1 - z) * fast)) for j, z in ((1, 0.62), (2, 0.4))]
     M, F, lum, gl = _melt(B, w, h, m, L, m * soft * m)
@@ -406,7 +409,7 @@ def lava_layers(rng, W, H, pal=None):
         c = C[k + 1] if n == 5 else C[1 + round(f * 4)]
         B = []
         size = 0.55 + 0.6 * f
-        turns = anim.per_loop(16 - 7 * f) if live else 1
+        turns = anim.per_loop(18 - 7 * f) if live else 1
         for e in {"drip": (0,), "rise": (1,), "both": (0, 1)}[way]:
             reach = (0.62 if way != "both" else 0.40) * (1 - 0.72 * f) + 0.05
             s = 1 if e else -1
