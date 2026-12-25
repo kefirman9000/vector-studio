@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.248.1
+- **Typed words work on the phone in the new lettering styles** (party, foil, word wall, 3D block and lava lamp letters). The word box was there, but the word was not used.
+- The deepest shadows of the cushions behind foil letters are as dark as they should be.
+
 ## 1.248.0
 - **19 new styles** in Retro 3D & dither, all of them alive in videos:
   - Light and color: 3D balls that swell in waves, folded stripes, glossy flowers, soft dithered orbs, ribbed glass, light beams out of the dark.

@@ -331,7 +331,7 @@ def foil_letters(rng, W, H, pal=None):
         elif q > 6 and T.max() < f:
             break
     low = int(max(0, min(levels - 1, math.floor(T.min() * levels))))
-    doc.bg = _ramp(C, (low + 0.5) / levels)
+    doc.background = _ramp(C, (low + 0.5) / levels)
     # the letters: their light carries on a little past the edge, then the true outline cuts it
     T = tone(hi, 1.55, True, 0.9)
     K = (M > 0.55) * 1.0
@@ -353,7 +353,7 @@ def foil_letters(rng, W, H, pal=None):
     nice = word.title()
     title = f"{nice} In Puffy {fn} Foil Balloon Letters On A Soft {cn} Cushion, Inflated 3D Metallic Typography, Shiny Embossed Lettering"
     inf = _out("foil_letters", f"{fn} Foil Letters {nice}", title, [f"{nice} {fn} Foil Letters", f"{nice} Inflated Metal Type", "Puffy 3D Lettering"], f"The word {nice} in puffed foil, pressed into a cushion.",
-               ["typography", "3d letters", "foil", "balloon", "inflated", "puffy", "metallic", fn.lower(), "shiny", "embossed", "lettering", "luxury", "word"] + word.lower().split(), [F[2], F[3], C[3]], doc.bg)
+               ["typography", "3d letters", "foil", "balloon", "inflated", "puffy", "metallic", fn.lower(), "shiny", "embossed", "lettering", "luxury", "word"] + word.lower().split(), [F[2], F[3], C[3]], doc.background)
     inf["own_page"] = True
     return doc, inf
 
