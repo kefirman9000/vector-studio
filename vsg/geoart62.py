@@ -824,6 +824,9 @@ def _melt(B, w, h, m, L, soft):
             Z[s] += np.exp(np.minimum((r * r - (xx[s] - x) ** 2 - (yy[s] - y) ** 2) / soft, 60))
     z2 = np.log(Z + 1e-9) * soft
     M = z2 > 0
+    if m > 60:                                                                # deep inside, the skin does not show the drops it is made of
+        k = np.clip(z2 / (0.050 * m) ** 2 - 0.15, 0, 1)
+        z2 = z2 + (_soft(np.maximum(z2, -(0.03 * m) ** 2), max(1, round(m * 0.026))) - z2) * k * k * (3 - 2 * k)
     H_ = np.sqrt(np.clip(z2, 0, None) + 0.3)
     for _ in range(2):                                                        # softer where two meet
         P = np.pad(H_, 1, mode="edge")

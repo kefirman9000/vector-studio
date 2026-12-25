@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.248.5
+
+- Large lumps of lava have one smooth shine instead of many small ones.
+
 ## 1.248.4
 
 - The dithered lava, CMYK ink and liquid metal blobs now move with the same wax simulation as the lava lamps: lumps rise, touch, melt together and tear apart. Lumps of different colours keep their colour and blend where they meet.
