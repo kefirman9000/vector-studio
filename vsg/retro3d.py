@@ -979,3 +979,12 @@ GENERATORS.update(_g65.GENERATORS)
 from . import geoart66 as _g66  # noqa: E402  lava in letters, glass and tanks
 STYLES.update(_g66.STYLES)
 GENERATORS.update(_g66.GENERATORS)
+from . import geoart67 as _g67  # noqa: E402  moving colour
+STYLES.update(_g67.STYLES)
+GENERATORS.update(_g67.GENERATORS)
+from . import geoart68 as _g68  # noqa: E402  prisms, cuts and words
+STYLES.update(_g68.STYLES)
+GENERATORS.update(_g68.GENERATORS)
+from . import geoart69 as _g69  # noqa: E402  soft light, foil and streaks
+STYLES.update(_g69.STYLES)
+GENERATORS.update(_g69.GENERATORS)

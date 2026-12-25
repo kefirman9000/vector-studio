@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.248.0": [("Retro 3D & dither", k) for k in ("ball_field", "stripe_cloth", "color_flower", "light_lines", "ribbed_glass", "party_letters", "op_cuts", "wave_tiles", "prism_burst", "prism_tiles", "ring_cone", "word_wall", "letter_blocks", "soft_orbs", "foil_letters", "streak_discs", "beam_dots", "ink_mirror", "light_peaks")],
     "1.247.0": [("Retro 3D & dither", k) for k in ("lava_type", "lava_glass", "lava_tanks", "lava_layers", "ink_layers", "metal_layers")],
     "1.245.0": [("Retro 3D & dither", "blob_lava"), ("Retro 3D & dither", "blob_ink"), ("Retro 3D & dither", "blob_metal")],
     "1.242.0": [("Retro 3D & dither", "os_drag"), ("Retro 3D & dither", "wax_type"), ("Valentine's Day", "os_love"), ("Holiday scenes", "os_luck")],

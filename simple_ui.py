@@ -121,7 +121,7 @@ class _MenuEntry:
 
 
 # categories that draw a typed word, and what their sliders are called
-WORDY = ("word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")                  # single styles that can draw a typed word
+WORDY = ("party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")                  # single styles that can draw a typed word
 LETTERING = {
     "Metal band logos": (("lt_spikes", "Spikes"), ("lt_wings", "Horns & wings"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
     "Graffiti writing": (("lt_spikes", "Sharpness"), ("lt_wings", "Arrows & tails"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.248.0
+- **19 new styles** in Retro 3D & dither, all of them alive in videos:
+  - Light and color: 3D balls that swell in waves, folded stripes, glossy flowers, soft dithered orbs, ribbed glass, light beams out of the dark.
+  - Split color: line figures in RGB light, kaleidoscope bursts and patterns with prism edges, peaks of light in a frame.
+  - Bold and graphic: op art cutouts, wavy gradient tiles, rings winding into the dark, discs that run off in streaks, mirrored ink.
+  - Lettering (type your own word): party letters with a different cut for each, puffy foil letters, stretched word walls, 3D block letters with colored sides.
+- **Typed words with accents work** in every lettering style: Café becomes CAFE. In liquid blob and lava lamp letters they used to stop the design from being made.
+- The phone page shows the word box for all the styles that draw a typed word.
+
 ## 1.247.0
 - **Six new lava styles** in Retro 3D & dither, all of them alive in videos: lava lamp letters (type your own word), lava lamps in 14 shapes, isometric lava tanks, dripping layers of lava, CMYK layers of liquid (one for each ink, moving through one another) and layers of liquid metals.
 - **The wax pools are smooth**: a ball that goes in or comes out no longer skips in its last frames. It keeps its place until nothing of it shows, the pool rises round it and settles again, necks pinch off at one point, and nothing glints in the creases.

@@ -193,7 +193,7 @@ def wax_type(rng, W, H, pal=None):
     from .overprint import SC
     ch, v, m = rng.choice, rng.uniform, min(W, H)
     T, A = anim.t(), W / H
-    word = "".join(q for q in (params.get().word or "").upper() if q.isalnum() or q in "!?& ")[:14].strip()
+    word = "".join(q for q in params.typed() if q.isalnum() or q in "!?& ")[:14].strip()
     own = bool(word)
     word = word or ch(SAYS)
     nm, _top, _bot, C = ch(LAVA)

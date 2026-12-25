@@ -146,3 +146,9 @@ def subject(seed, things):
     """What a design is about, from its seed alone: a search can then find a seed that shows what was asked for (find.PEEK) without drawing."""
     import random
     return random.Random((seed or 0) * 2654435761 % 2 ** 32 ^ 0x51ED27).choice(list(things))
+
+
+def typed():
+    """The word typed by the user in plain capitals: accents are left off, and letters our fonts do not have as well."""
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKD", get().word or "").upper() if c.isascii())
