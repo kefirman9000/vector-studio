@@ -17,12 +17,19 @@ from .retro3d import BAYER, _blend
 TAU = math.tau
 
 
+def _soft01(x):
+    """0..1 with soft ends."""
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
+
+
 class Mass:
     """Balls melted together over a whole page of w x h cells; m: its short side. Everything is a function of the loop time."""
 
-    def __init__(s, rng, w, h, m, lay, size=1.0, colours=1):
+    def __init__(s, rng, w, h, m, lay, size=1.0, colours=1, pools=(1, 1), edge=1.0, dens=1.0):
         v, ch = rng.uniform, rng.choice
         s.w, s.h, s.m, s.lay = w, h, m, lay
+        s.S = [0.085 * m * edge if pools[0] else -0.3 * m, h - 0.105 * m * edge if pools[1] else h + 0.3 * m]                 # where the wax of the two pools ends
         s.B = []                                                              # x, y, size, colour, and how each moves
         A = w * h / (m * m)
         big = lambda x, y, r, c, far: s.B.append((x, y, r, c, [(1, v(0, TAU), v(0.4, 1.0) * far, v(0, TAU)) for _ in range(2)] + [(2, v(0, TAU), 0.25 * far, v(0, TAU))], None))
@@ -36,11 +43,11 @@ class Mass:
                 q = v(0.27, 0.40) * m
                 big(w / 2 + q * math.cos(a) * (1.45 if w > h * 1.2 else 1), h / 2 + q * math.sin(a) * (1.45 if h > w * 1.2 else 1), v(0.09, 0.17) * m * size, (c0 + i) % colours, 0.13)
         elif lay == "few":                                                    # several, near enough to touch now and then
-            n = round(v(5, 8) * A ** 0.8)
+            n = max(2, round(v(5, 8) * A ** 0.8 * dens))
             P = []
             for i in range(600):
                 x, y = v(0.08, 0.92) * w, v(0.08, 0.92) * h
-                if all(math.hypot(x - a, y - b) > m * 0.34 for a, b in P):
+                if all(math.hypot(x - a, y - b) > m * (0.34 if dens >= 1 else 0.40) for a, b in P):
                     P.append((x, y))
                     if len(P) >= n:
                         break
@@ -56,10 +63,10 @@ class Mass:
                 r = m * ch([v(0.052, 0.07), v(0.075, 0.10), v(0.10, 0.128)]) * size
                 a = r * v(1.3, 1.65)                                          # it goes up on one side of its lane and comes down on the other
                 x += a + r * 1.05
-                s.lanes.append((x, r, a * ch([-1, 1]), rng.randint(4, 5) if r < 0.09 * m else 4, v(0, 1), col(), v(0, TAU), rng.random() < 0.5))
+                s.lanes.append((x, r, a * ch([-1, 1]), rng.randint(5, 6) if r < 0.09 * m else 5, v(0, 1), col(), v(0, TAU), rng.random() < 0.5))
                 x += a + r * 1.05 + v(0.0, 0.05) * m
             step = 0.075 * m
-            s.pool = [(i * step, e, v(0.88, 1.12), v(0, TAU), c) for e in (0, 1) for c in (col(),) for i in range(-2, math.ceil(w / step) + 3)]
+            s.pool = [(i * step, e, v(0.88, 1.12), v(0, TAU), c) for e in (0, 1) if pools[e] for c in (col(),) for i in range(-2, math.ceil(w / step) + 3)]
         s.skin = [(v(2.0, 4.2) * ch([-1, 1]), v(2.0, 4.2) * ch([-1, 1]), ch([1, 1, 2]) * ch([-1, 1]), v(0, TAU), v(0.007, 0.013)) for _ in range(4)]
         s.seed = v(0, 1)
 
@@ -86,50 +93,58 @@ class Mass:
         off, climbs, and melts into the wax above; then the way back. Lumps keep to themselves: nothing reaches for anything."""
         h, m, live = s.h, s.m, anim.t() is not None
         out = []
-        S = [0.085 * m, h - 0.105 * m]                                        # where the wax of the two pools ends
+        S = s.S
         ripple = anim.per_loop(8 / rate) if live else 1
         for x, e, q, p, c in s.pool:
             r = 0.17 * m * q
             y = S[e] + (r if e else -r) + 0.010 * m * amp * math.sin(TAU * ripple * T + p) + 0.012 * m * math.sin(x / m * 5 + p * 0.3)
             out.append((x, y, r, c))
         for x0, r, a, n, p0, c, p1, drop in s.lanes:
-            n, step = anim.relay(23 / rate, n, n - 1) if live else (n, 0)     # every lump moves on to the place of the next
+            way = S[1] - S[0] + 6 * r                                         # from deep inside one pool to deep inside the other
+            n, step = anim.relay(23 * way / (0.8 * h) / rate, n, n - 1) if live else (n, 0)                       # every lump moves on to the place of the next
             for i in range(n):
                 q = (i / n + p0 + step * T / n) % 1.0
                 up = q < 0.45                                                 # sinking takes longer than rising
-                f = _float(((q / 0.45 if up else (q - 0.45) / 0.55) - 0.05) / 0.90)
-                turn = q / 0.9 if up else 0.5 + (q - 0.45) / 1.1              # 0..1 round the lane
-                lo, hi = S[1] + r * 1.15, S[0] - r * 1.15                     # it starts and ends inside the pools
+                f = _float(q / 0.45 if up else (q - 0.45) / 0.55, 0.3, 0.3)
+                # it turns round so deep that nothing of it shows: up on one side of its lane, down on the other, never across
+                lo, hi = S[1] + 3 * r, S[0] - 3 * r
                 y = lo + (hi - lo) * f if up else hi + (lo - hi) * f
-                x = x0 + a * math.copysign(abs(math.sin(TAU * turn)) ** 0.45, math.sin(TAU * turn)) * 0.92 + 0.012 * m * math.sin(TAU * q * 2 + p1)
-                from_, s_ = (S[1], 1) if up else (S[0], -1)                   # the pool it leaves, and which way that lies
-                d = (from_ - y) * s_
+                x = x0 + (a if up else -a) * 0.92 + 0.012 * m * math.sin(TAU * f + p1)
+                from_, to_, s_ = (S[1], S[0], 1) if up else (S[0], S[1], -1)  # the pool it leaves, the one it goes to, and which way the first one lies
+                d, d2 = (from_ - y) * s_, (y - to_) * s_
                 broke = 2.7 * r
-                swing = math.exp(-1.3 * (d - broke) / r) * math.cos(3.0 * (d - broke) / r) if d > broke else min(1.0, max(0.0, d / broke))
+                swing = math.exp(-1.3 * (d - broke) / r) * math.cos(3.0 * (d - broke) / r) if d > broke else _soft01(d / broke)
                 e_ = r * (0.12 + 0.24 * swing)                                # a little longer than wide; after the break it swings itself round
                 out.append((x, y - s_ * e_ * 0.35, r * (1 - 0.05 * swing), c))
                 out.append((x, y + s_ * e_ * 0.65, r * (0.93 - 0.07 * swing), c))
-                if d > 0.2 * r:                                               # the neck: two horns, tip to tip until it breaks, then each goes back
-                    mid = 0.50 * r * max(0.0, 1 - max(0.0, d - 0.9 * r) / (1.8 * r)) ** 0.8
-                    L_ = d / 2 if d <= broke else broke / 2 * max(0.0, 1 - (d - broke) / (0.9 * r))
-                    if L_ > 0.02 * r:
-                        for j in range(7):
-                            u = j / 6
-                            z = mid + (0.72 * r - mid) * (1 - u) ** 2.3
-                            z *= 1 if d <= broke else (1 - 0.75 * u * min(1.0, (d - broke) / (0.35 * r))) * max(0.0, 1 - (d - broke) / (0.9 * r)) ** 0.5
-                            if z > 0.004 * m:
-                                out.append((x, y + s_ * L_ * u, min(z, r * 0.9), c))
-                                out.append((x, from_ - s_ * L_ * u + s_ * r * 0.25 * (1 - u), z, c))
-                    if drop and broke < d < broke + 3.4 * r:                  # a bead that was left between them catches up with its lump
-                        k = (d - broke) / (3.4 * r)
-                        out.append((x, (from_ - s_ * broke / 2) + (y + s_ * 0.8 * r - from_ + s_ * broke / 2) * k ** 1.6, r * 0.2 * min(1, 6 * k) * (1 - 0.2 * k), c))
+                # the wax of the pool rises round a lump that goes in or comes out, and settles again
+                for z, S_, t_ in ((_soft01((d + 1.5 * r) / (1.6 * r)) * (1 - _soft01((d - 0.3 * r) / (1.9 * r))), from_, s_), (_soft01((1.05 * r - d2) / (1.1 * r)) * _soft01((d2 + 2.2 * r) / (2.2 * r)), to_, -s_)):
+                    if z > 0.01:
+                        for g in (-1, 1):
+                            out.append((x + g * 0.82 * r, S_ + t_ * r * (0.62 - 0.30 * z), 0.55 * r * z, c))
+                if -0.5 * r < d < broke + 1.5 * r:                            # the neck: two horns, tip to tip until it breaks, then each goes back
+                    grow = _soft01((d + 0.5 * r) / (1.3 * r))
+                    mid = 0.46 * r * max(0.0, 1 - max(0.0, d - 0.5 * r) / (2.2 * r)) ** 1.25
+                    t = max(0.0, (d - broke) / (1.5 * r))
+                    L_ = max(0.0, d / 2 if t == 0 else broke / 2 * (1 - _soft01(t)))
+                    for k in range(12):                                       # two cones, tip to tip: they part at one point, not all along
+                        u = k / 11
+                        z = mid + (0.72 * r - mid) * (1 - u) ** 1.35
+                        z *= grow * (1 - t) ** 0.8
+                        if z > 0.002 * m:
+                            out.append((x, y + s_ * L_ * u, min(z, r * 0.9), c))
+                            out.append((x, from_ - s_ * L_ * u + s_ * r * 0.25 * (1 - u), z, c))
+                if drop and broke - 1.1 * r < d < broke + 3.4 * r:            # a bead that forms in the neck, is left between them, and catches up with its lump
+                    k = max(0.0, d - broke) / (3.4 * r)
+                    mid_ = from_ - s_ * (d / 2 if d < broke else broke / 2)
+                    out.append((x, mid_ + (y + s_ * 0.8 * r - mid_) * k ** 1.6, r * 0.17 * _soft01((d - broke + 1.1 * r) / (1.1 * r)) * (1 - 0.2 * k), c))
         return [(x / m, y / m, 0.0, r / m, c) for x, y, r, c in out]
 
     def look(s, T, light, join=None, blend=0.05, shift=(0.0, 0.0)):
         """-> covered (h x w), way it faces (3 x h x w), depth in creases, and for each pixel the two nearest colours and how much of the second."""
         B = s.at(T)
         w, h, m = s.w, s.h, s.m
-        join = join or (0.028 if s.lay == "lava" else 0.05)                   # wax joins where it touches, not before
+        join = join or (0.016 if s.lay == "lava" else 0.05)                   # wax joins where it touches, not before
         x = ((np.arange(w) + 0.5) / m).astype(np.float32) - np.float32(shift[0])
         y = ((np.arange(h) + 0.5) / m).astype(np.float32) - np.float32(shift[1])
         X, Y = np.meshgrid(x, y)
@@ -215,7 +230,7 @@ def _shade(N, L, near, lit):
     sh = np.clip((N[0] * lx + N[1] * ly + N[2] * hz) / n, 0, 1)
     edge = np.clip(1 + N[2], 0, 1)
     v = 0.05 + 0.28 * near * (0.6 - 0.4 * N[1]) + 0.55 * np.clip(dif * 0.88 + 0.12, 0, 1) * (0.35 + 0.65 * lit) + 0.12 * edge ** 3 * np.clip(-N[0] * lx - N[1] * ly, 0, 1)
-    return np.clip(v, 0, 0.93), np.clip((sh - 0.94) / 0.045, 0, 1)
+    return np.clip(v, 0, 0.93), np.clip((sh - 0.94) / 0.045, 0, 1) * np.clip(near * 2.2 - 1.1, 0, 1)                        # nothing glints in a crease
 
 
 def _metal(N, k=0.0):
@@ -403,5 +418,115 @@ def blob_metal(rng, W, H, pal=None):
     return doc, inf
 
 
-STYLES = {"blob_lava": "Liquid blobs (dithered lava)", "blob_ink": "Liquid blobs in CMYK ink", "blob_metal": "Liquid metal blobs (chrome, gold, oil slick)"}
-GENERATORS = {"blob_lava": blob_lava, "blob_ink": blob_ink, "blob_metal": blob_metal}
+def _from(rng, cols, rows, side, L, T, size=1.0, edge=1.6):
+    """Liquid that hangs on one side of the page (0 top, 1 right, 2 below, 3 left) and lets go of lumps that drift across."""
+    w, h = (cols, rows) if side % 2 == 0 else (rows, cols)
+    M = Mass(rng, w, h, min(w, h), "lava", size, 1, (1, 0), edge)
+    lx, ly, lz = L
+    for _ in range(side):                                                     # the light as it stands on a page turned back
+        lx, ly = ly, -lx
+    hit, N, (near, lit), _two = M.look(T, (lx, ly, lz))
+    x, y = N[0], N[1]
+    for _ in range(side):                                                     # and the page turned to its place, a quarter at a time
+        hit, near, lit, z = (np.rot90(a, -1) for a in (hit, near, lit, N[2]))
+        x, y = -np.rot90(y, -1), np.rot90(x, -1)
+        N = np.stack([x, y, z])
+    return hit, N, near, lit
+
+
+def _sheets(rng, cols, rows, n, L, T):
+    """n sheets of liquid, from the back to the front, each with a will of its own. -> how they lie, and the sheets."""
+    M = min(cols, rows)
+    how = rng.choice(["sides", "sides", "depth", "depth", "drift"])
+    out = []
+    if how == "sides":                                                        # each comes from another side
+        S = [0, 2, 1, 3] if cols > rows * 1.1 or rng.random() < 0.5 else [0, 2, 3, 1]
+        for i in range(n):
+            out.append(_from(rng, cols, rows, S[i % 4], L, T, (1.25, 1.1, 0.95, 0.72)[i % 4], (2.0, 1.8, 1.7, 1.3)[i % 4]))
+        return how, out
+    for i in range(n):                                                        # large and slow at the back, small in front; or all alike
+        z = (1.45, 1.1, 0.8, 0.52)[i % 4] if how == "depth" else (1.0, 0.95, 0.88, 0.6)[i % 4]
+        few = (0.62, 0.62, 0.62, 0.6)[i % 4] if how == "depth" else (0.75, 0.68, 0.6, 0.5)[i % 4]                     # room to see the sheets below
+        hit, N, (near, lit), _t = Mass(rng, cols, rows, M, "few", z, dens=few).look(T, L)
+        out.append((hit, N, near, lit))
+    return how, out
+
+
+HOW = {"sides": "Pouring In From Every Side", "depth": "Large And Small One Over Another", "drift": "Drifting Through One Another"}
+
+
+def ink_layers(rng, W, H, pal=None):
+    ch = rng.choice
+    net = ch(["pixel", "pixel", "dot"])
+    paper = "#FFFFFF" if params.get().background == "white" else ch(["#FFFFFF", "#F6F2E9", "#FBF6EA"])
+    m, top = min(W, H), 80000 if net == "pixel" else 125000
+    px = max(m / (ch([180, 210]) if net == "pixel" else 310), math.sqrt(W * H / top))
+    cols, rows = math.ceil(W / px), math.ceil(H / px)
+    M = min(cols, rows)
+    L = _sun(rng)
+    T = anim.t() or 0.0
+    order = ch([[0, 1, 2], [1, 0, 2], [2, 1, 0], [0, 2, 1], [2, 0, 1], [1, 2, 0]]) + [3]                             # black always comes last, and small
+    solid = rng.random() < 0.4
+    how, sheets = _sheets(rng, cols, rows, 4, L, T)
+    idx = np.zeros((rows, cols), int)
+    cell = max(5.0, M / ch([48, 58]))
+    for k, (hit, N, near, lit) in zip(order, sheets):
+        lum, gl = _shade(N, L, near, lit)
+        dark = np.clip((0.82 - lum) / 0.7, 0, 1)
+        D = np.clip((0.30 if solid else 0.14) + (0.85 if k < 3 else 0.80) * dark ** 0.85, 0, 1) * (1 - gl)
+        idx += (np.where(hit, D, 0) > _screen(rows, cols, net, k, cell)).astype(int) << k
+    pal_ = [paper] + [_blend(paper, INKS, k, "multiply") for k in range(1, 16)]
+    doc = Doc(W, H, paper)
+    _pixels(doc, "Inks", idx, px, pal_, W, H)
+    grain = "Pixel Dither" if net == "pixel" else "Halftone Dots"
+    title = f"CMYK Layers Of Liquid 3D Blobs {HOW[how]}, One Layer For Every Ink, {grain} Overprint, Cyan Magenta Yellow Black Fluid Abstract Background"
+    inf = _out("ink_layers", "CMYK Liquid Layers", title, ["CMYK Liquid Layers", "Overprinted Fluid Blobs", "Four Color Lava Art"], "Four layers of liquid blobs, one for each printing ink, that move through one another and mix.",
+               ["cmyk", "layers", "liquid", "blob", "metaball", "lava", "3d", "overprint", "halftone", "dither", "cyan", "magenta", "yellow", "black", "print", "retro", "abstract", "fluid", "riso"], INKS[:3], paper)
+    inf["own_page"] = True
+    return doc, inf
+
+
+def metal_layers(rng, W, H, pal=None):
+    ch = rng.choice
+    want = params.get().background
+    P = [q for q in PAGES if (luminance(q[0]) < 0.06 if want == "dark" else luminance(q[0]) > 0.4 if want in ("white", "light") else True)] or PAGES[:2]
+    top, bot = ch(P)
+    g = Grid(W, H, top, 240, 110000)
+    _page(g, rng, "#FFFFFF" if want == "white" else top, bot)
+    L = _sun(rng)
+    T = anim.t() or 0.0
+    names = ["Chrome", "Gold", "Pink Chrome", "Acid Chrome", "Copper", "Purple Chrome"]
+    rng.shuffle(names)
+    if {"Gold", "Copper"} <= set(names[:4]) and rng.random() < 0.7:           # two that look alike never lie together
+        names = [q for q in names if q != "Copper"]
+    sets = [ch([c for nm, c in METAL if nm == q]) for q in names]
+    slick = rng.random() < 0.4
+    n = ch([3, 4, 4])
+    if slick:
+        i = rng.randrange(n)
+        sets[i], names[i] = ch(SLICK)[1], "Oil Slick"
+    how, sheets = _sheets(rng, g.cols, g.rows, n, L, T)
+    from .geoart66 import _shadow_all
+    for i, (hit, N, near, lit) in enumerate(sheets):
+        _lum, gl = _shade(N, L, near, lit)
+        C = sets[i]
+        _shadow_all(g, hit, L, g.m, 0.52)
+        k = 0.6 * anim.wave(anim.per_loop(9), i * 0.27)
+        if names[i] == "Oil Slick":
+            q = (0.62 * N[1] + 0.38 * N[0] + 0.16 * np.sin(2.4 * N[0] - 1.6 * N[1]) + T * anim.per_loop(6)) % 1.0
+            val = np.clip(0.1 + 0.78 * (1 - np.abs(1 - 2 * q)), 0, 0.9) * np.clip(0.35 + 0.75 * near, 0, 1)
+            g.put(hit, 0, 0, C, np.clip(val + gl * (1 - val), 0, 1))
+        else:
+            val, _e = _metal(N, k)
+            g.put(hit, 0, 0, C, np.clip(val * np.clip(0.45 + 0.6 * near, 0, 1) + np.clip(gl * 1.5 - 0.2, 0, 1), 0, 1))
+    doc = Doc(W, H, g.bg)
+    g.finish(doc)
+    title = f"Layers Of Liquid Metal Blobs {HOW[how]}, {names[0]}, {names[1]} And {names[2]}, Molten 3D Metaballs, Dithered Pixel Shading, Y2K Abstract Background"
+    inf = _out("metal_layers", "Layers Of Liquid Metal", title, ["Layers Of Liquid Metal", "Molten Chrome And Gold", "Y2K Metal Blobs"], "Several liquid metals one over another, each with a will of its own.",
+               ["liquid metal", "layers", "chrome", "gold", "molten", "blob", "metaball", "3d", "dither", "pixel", "reflection", "shiny", "y2k", "retro", "abstract", "fluid", "lava"] + [q.lower() for q in names[:n]], [c[2] for c in sets[:3]], g.bg)
+    inf["own_page"] = True
+    return doc, inf
+
+
+STYLES = {"blob_lava": "Liquid blobs (dithered lava)", "blob_ink": "Liquid blobs in CMYK ink", "blob_metal": "Liquid metal blobs (chrome, gold, oil slick)", "ink_layers": "CMYK layers of liquid (one for each ink)", "metal_layers": "Layers of liquid metals"}
+GENERATORS = {"blob_lava": blob_lava, "blob_ink": blob_ink, "blob_metal": blob_metal, "ink_layers": ink_layers, "metal_layers": metal_layers}

@@ -25,7 +25,7 @@ def _wax_in(rng, w, h, m, L, size=1.0, pools=(True, True), busy=1.0, soft=0.0042
     -> where it is, how light (0..1)."""
     v, live = rng.uniform, anim.t() is not None
     t = anim.t() if live else v(0, 1)
-    calm, quick = (anim.relay(15), anim.relay(13)) if live else ((1, 0), (1, 0))                   # seconds for the way up and down again
+    calm, quick = (anim.relay(19), anim.relay(16.5)) if live else ((1, 0), (1, 0))                   # seconds for the way up and down again
     slow = anim.per_loop(9) if live else 1
     B = []
     n = max(2, round(w / (m * 0.17)))
@@ -34,14 +34,14 @@ def _wax_in(rng, w, h, m, L, size=1.0, pools=(True, True), busy=1.0, soft=0.0042
             x, r, p = w * (i + 0.5) / n + v(-0.02, 0.02) * m, m * v(0.10, 0.15) * size, v(0, 1)
             if on:
                 B.append((x, (h + m * 0.02 if e else -m * 0.06) + m * 0.018 * math.sin(TAU * (t * slow * 2 + p)), r * (1 if e else 0.9)))
-    N = max(3, round(w * h / (m * m) * 13 * busy))
+    N = max(3, round(w * h / (m * m) * 15 * busy))
     lanes, G = max(1, round(w / (m * 0.24))), []
     N = max(3, round(N / calm[0]))
     for i in range(N):
         r = m * size * v(0.04, 0.105) * (1.0 if i % 3 else 1.2)
         x = w * ((i % lanes) + 0.5 + v(-0.38, 0.38)) / lanes
         each, on = quick if rng.choice([1, 1, 2]) > 1 and r < m * size * 0.075 else calm
-        G.append((x, r, i / N + v(0, 0.12), each, on, h * v(0.0, 0.22), h * v(0.96, 1.08), v(0, 1)))
+        G.append((x, r, i / N + v(0, 0.12), each, on, (-1.5 * r if v(0, 1) < 0.65 else h * v(0.12, 0.26)), h + r * v(1.4, 1.8), v(0, 1)))
     for x, r, q, top, low, z0 in ((x, r, ((j + t * on) / each + a) % 1.0, top, low, z0) for x, r, a, each, on, top, low, z0 in G for j in range(each)):
         up = _height(q)
         y = low + (top - low) * up

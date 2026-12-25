@@ -74,13 +74,13 @@ LIVE.update({"os_drag": "the figure leaves copies behind", "wax_type": "the wax 
              "tri_tunnel": "an endless flight down the corridor", "tile_tunnel": "an endless flight down the corridor", "tunnel_light": "an endless flight through the sunlight", "morph_tunnel": "the rings come towards you",
              "vortex_checks": "the checks spiral up out of the funnel", "twist_grid": "every square turns", "moire_circles": "the rings circle and the fringes run", "wave_cycles": "the stripes roll", "melt_waves": "the bands roll",
              "deep_wells": "you look round into the wells", "striped_spheres": "the stripes run over the balls", "op_bulge_grid": "the ball rolls under the grid", "op_art": "the bulge wanders", "spiral_swirl": "the spiral turns", "groovy_rays": "the rays turn and ripple"})
-LIVE.update({k: "the blobs drift, stretch, join and let go" for k in ("blob_lava", "blob_ink", "blob_metal")})
+LIVE.update({k: "the blobs drift, stretch, join and let go" for k in ("blob_lava", "blob_ink", "blob_metal", "ink_layers", "metal_layers")})
 LIVE.update({k: "the wax rises, stretches and sinks" for k in ("lava_type", "lava_glass", "lava_tanks", "lava_layers")})
 LIVE.update({k: "the words run past behind the figure" for k in ("echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms")})
 # Drawn at so many pictures a second and held in between, as old animation and old screens were (and so many times quicker to make)
 STEPS = {k: 12 for k, how in LIVE.items() if how in (_TURNS,) or k in ("dither_blobs", "cmyk_blobs", "city_poster", "flag_dither", "os_kit", "os_windows", "os_desktop", "os_goo", "os_melt", "wax_type", "blob_type", "melt_waves")}
 STEPS.update({k: 30 for k in LIVE if k.startswith("echo_")})                       # with a page behind that runs
-STEPS.update({k: 30 for k in ("lava_flow", "lava_type", "lava_glass", "lava_tanks", "lava_layers", "blob_lava", "blob_ink", "blob_metal")})
+STEPS.update({k: 30 for k in ("ink_layers", "metal_layers", "lava_flow", "lava_type", "lava_glass", "lava_tanks", "lava_layers", "blob_lava", "blob_ink", "blob_metal")})
 STEPS.update({k: 8 for k, how in LIVE.items() if how == _TOWN})
 
 
@@ -197,7 +197,7 @@ def _out_size(size, W, H):
     return out_w - out_w % 2, out_h - out_h % 2
 
 
-GLOW = {"neon_sign": 1.6, "adult_laptop": 1.4, **{k: 0.0 for k in ("lava_type", "lava_glass", "lava_tanks", "lava_layers", "blob_lava", "blob_ink", "blob_metal", "os_drag", "wax_type", "blob_type", "os_love", "os_luck", "tri_tunnel", "tile_tunnel", "tunnel_light", "morph_tunnel", "vortex_checks", "twist_grid", "moire_circles", "wave_cycles", "deep_wells", "striped_spheres", "op_bulge_grid", "groovy_rays", "flag_type", "flag_duo", "us_days", "flag_brutal", "city_poster", "type_poster", "dither_blobs", "cmyk_blobs", "lava_flow", "os_kit", "os_windows", "os_desktop", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things", "os_popout", "os_goo", "os_melt")},
+GLOW = {"neon_sign": 1.6, "adult_laptop": 1.4, **{k: 0.0 for k in ("ink_layers", "metal_layers", "lava_type", "lava_glass", "lava_tanks", "lava_layers", "blob_lava", "blob_ink", "blob_metal", "os_drag", "wax_type", "blob_type", "os_love", "os_luck", "tri_tunnel", "tile_tunnel", "tunnel_light", "morph_tunnel", "vortex_checks", "twist_grid", "moire_circles", "wave_cycles", "deep_wells", "striped_spheres", "op_bulge_grid", "groovy_rays", "flag_type", "flag_duo", "us_days", "flag_brutal", "city_poster", "type_poster", "dither_blobs", "cmyk_blobs", "lava_flow", "os_kit", "os_windows", "os_desktop", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things", "os_popout", "os_goo", "os_melt")},
         **{k: 0.25 for k in LIVE if k.startswith(("echo_", "pixel_"))}}              # extra-strong light for neon; other dark designs get 0.55
 
 

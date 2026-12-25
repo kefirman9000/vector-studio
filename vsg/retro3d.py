@@ -976,3 +976,6 @@ GENERATORS.update(_ros6.GENERATORS)
 from . import geoart65 as _g65  # noqa: E402  blobs that melt together and let go
 STYLES.update(_g65.STYLES)
 GENERATORS.update(_g65.GENERATORS)
+from . import geoart66 as _g66  # noqa: E402  lava in letters, glass and tanks
+STYLES.update(_g66.STYLES)
+GENERATORS.update(_g66.GENERATORS)

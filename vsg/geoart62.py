@@ -789,15 +789,15 @@ def _lamp_live(rng, w, h, m, k, L, tall):
     for i in range(-1, n + 2):                                                # the pools
         B.append((w * (i + 0.5) / n + v(-0.02, 0.02) * m, h + m * 0.02 + m * 0.016 * math.sin(TAU * (t * 2 + v(0, 1))), m * v(0.13, 0.17) * k))
         B.append((w * (i + 0.5) / n + v(-0.02, 0.02) * m, -m * 0.09 + m * 0.012 * math.sin(TAU * (t * 2 + v(0, 1))), m * v(0.12, 0.15) * k))
-    N = max(5, round(w * h / (m * m) * (11 if not tall else 10)))
+    N = max(5, round(w * h / (m * m) * (13 if not tall else 12)))
     lanes = max(1, round(w / (m * 0.24)))
-    calm, quick, P = anim.relay(15), anim.relay(13), []                    # seconds for the way up and down again
+    calm, quick, P = anim.relay(19), anim.relay(16.5), []                    # seconds for the way up and down again
     N = max(3, round(N / calm[0]))
     for i in range(N):
         r = m * k * v(0.045, 0.115) * (1.0 if i % 3 else 1.15)
         x = w * ((i % lanes) + 0.5 + v(-0.38, 0.38)) / lanes
         a, (each, on) = v(0, 1), quick if rng.choice([1, 1, 2]) > 1 and r < m * k * 0.08 else calm
-        P.append((x, r, a, each, on, h * v(0.02, 0.3), h * v(0.96, 1.06), v(0, 1)))
+        P.append((x, r, a, each, on, (-1.5 * r if v(0, 1) < 0.6 else h * v(0.17, 0.32)), h + r * v(1.4, 1.8), v(0, 1)))
     for x0, r, a, q, top, low, z0 in ((x, r, a, ((j + t * on) / each + a) % 1.0, top, low, z0) for x, r, a, each, on, top, low, z0 in P for j in range(each)):
         up = _height(q)
         y = low + (top - low) * up
@@ -869,6 +869,8 @@ def _melt(B, w, h, m, L, soft):
     F /= np.sqrt((F ** 2).sum(0))
     from .geoart61 import _light
     lum, gl, _l = _light(F, L, xx / m, yy / m)
+    q = _soft(H_, max(1, round(m * 0.008))) - H_                              # above nought where the skin is hollow: nothing glints in a crease
+    gl = gl * np.clip(1.15 - np.maximum(q, 0) / (0.0018 * m + 1e-9), 0, 1)
     return M, F, lum, gl
 
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.247.0
+- **Six new lava styles** in Retro 3D & dither, all of them alive in videos: lava lamp letters (type your own word), lava lamps in 14 shapes, isometric lava tanks, dripping layers of lava, CMYK layers of liquid (one for each ink, moving through one another) and layers of liquid metals.
+- **The wax pools are smooth**: a ball that goes in or comes out no longer skips in its last frames. It keeps its place until nothing of it shows, the pool rises round it and settles again, necks pinch off at one point, and nothing glints in the creases.
+
 ## 1.246.0
 - **Backgrounds move in the dithered 3D figure videos** (clowns, fruit, animals, snacks, eyes, hands, robots, aliens, valentines, St Patrick's Day): echo outlines flow outwards, rays turn, discs send out rings, and words run past, every line the other way from its neighbour. The discs in the panel grids breathe. All of it at 30 pictures a second instead of 12.
 - **Five more styles are videos now**: echo type with wireframes, with heads, with 3D forms and with dithered things, and bent echo type (waves roll, the lens wanders, the roller and the tunnel turn).
