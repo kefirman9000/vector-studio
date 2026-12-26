@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.249.0
+
+34 new styles:
+
+- **Motion illusions**: shapes, gears, tunnels and words that stand still and seem to move.
+- **Lava**: neon lamps in the dark, glass balls and planets, computer windows, op art stripes, colour tiles, posters whose letters the lava bends, jars and tank cities.
+- **Liquid**: grids and full pages of flowing colour, a mirrored lava lamp, silk and satin. A Finish menu picks flat, candy, metal, foil, smooth, dots, ink or neon.
+- **People with scribble heads**: in videos every picture is a new drawing.
+- **Moving prints**: glowing light slots, pictures made of tiny symbols, blobs in contour lines, exploding hatched boxes, an ornament map, a waving cloth of points, halftone circle clusters.
+- **Lettering**: words in space, glossy stickers, words hidden in stripes, letters filled with other designs, foil letters in a light cone. Type your own word.
+- Striped 3D balls and glass orbs.
+- **Valentine's Day and St Patrick's Day**: liquid, foil, light beams, flowers and prism versions.
+
 ## 1.248.6
 
 - Lava no longer turns back half way: every lump keeps going the way it is heading and only turns round out of sight, inside the wax at the top or bottom.

@@ -22,7 +22,9 @@
   #wordBar { display:flex; flex-wrap:wrap; gap:8px; flex:0 0 100%; }
   .iconbtn.on { border-color:var(--acc); color:var(--acc); }
   #dials { flex:0 0 100%; padding:4px 2px 2px; } #dials[hidden], #dialBtn[hidden] { display:none; }
-  #wordBar[hidden] { display:none; }
+  #wordBar[hidden], #finBar[hidden] { display:none; }
+  #finBar { flex:0 0 100%; display:flex; }
+  #finBar select { flex:1; }
   #findBar { order:-1; flex:0 0 100%; display:flex; align-items:center; position:relative; margin:0; }
   #find { flex:1; min-width:0; height:42px; font-size:16px; color:var(--ink); background:var(--card); border:1px solid #2a2f3a; border-radius:21px; padding:0 84px 0 16px; outline:none; -webkit-appearance:none; appearance:none; }
   #find:focus { border-color:var(--acc); }
@@ -213,6 +215,7 @@
   <button class="iconbtn" id="bBrowse" aria-label="Browse many designs"></button>
   <button class="iconbtn walls-only" id="bWalls" aria-label="My wallpapers">♥</button>
   <button class="iconbtn" id="menu" aria-label="Settings">⚙</button>
+  <div id="finBar" hidden><select id="finish" aria-label="Liquid finish"><option value="auto">Any finish</option><option value="flat">Flat color bands</option><option value="candy">Glossy candy</option><option value="chrome">Liquid metal</option><option value="foil">Puffed metal foil</option><option value="smooth">Smooth gradient</option><option value="dots">Dithered dots</option><option value="inks">Overprinted CMYK ink</option><option value="neon">Neon lines</option></select></div>
   <div id="wordBar" hidden><input id="word" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="Type your own word (or leave empty)" aria-label="Word to draw"><button class="btn" id="wordGo">Draw</button><button class="iconbtn" id="dialBtn" aria-label="Lettering sliders" aria-expanded="false">🎚</button>
     <div id="dials" hidden>
       <div class="sl"><span data-l="lt_spikes">Spikes</span><input type="range" id="d_lt_spikes" min="0" max="2.5" step="0.05" value="1"><output></output></div>
@@ -384,7 +387,8 @@ const wall = () => set.mode === "wall";
 let browsing = store.get("vs_browse", true);             // many designs to scroll through, or one at a time to swipe
 const LETTERING = ["Metal band logos", "Graffiti writing"];
 const isLetter = (c) => LETTERING.includes(c);
-const wantsWord = () => isLetter($("cat").value) || ["word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "party_letters", "foil_letters", "word_wall", "letter_blocks", "lava_type"].includes($("style").value);      // styles that draw a typed word
+const isLiquid = () => ["liquid_grid", "liquid_page", "liquid_lava", "love_liquid", "luck_liquid"].includes($("style").value);      // styles with a choice of finish
+const wantsWord = () => isLetter($("cat").value) || ["phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "party_letters", "foil_letters", "word_wall", "letter_blocks", "lava_type"].includes($("style").value);      // styles that draw a typed word
 const LT = ["lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild"];                    // the lettering sliders, 1 = as designed
 let dials = Object.assign(Object.fromEntries(LT.map((k) => [k, 1])), store.get("vs_dials", {}));
 function dialNames(c) {
@@ -405,6 +409,7 @@ function setParams() {
   if (set.bg === "black") { p.background = "custom"; p.bg_color = "#000000"; } else if (set.bg !== "palette") p.background = set.bg;
   if (set.spec !== "auto") p.spectrum = set.spec;
   if (wantsWord() && $("word").value.trim()) p.word = $("word").value.trim();
+  if (isLiquid() && $("finish").value !== "auto") p.finish = $("finish").value;
   if (isLetter($("cat").value)) for (const k of LT) if (dials[k] !== 1) p[k] = dials[k];
   return p;
 }
@@ -537,7 +542,7 @@ function setupPickers() {
   $("style").value = store.get("vs_style", "");
   cat.onchange = () => { endFind(); store.set("vs_cat", cat.value); fillStyles(); $("style").value = ""; store.set("vs_style", ""); restart(); };
   $("style").onchange = () => { store.set("vs_style", $("style").value); restart(); };
-  $("wordBar").hidden = !wantsWord(); syncDials();
+  $("wordBar").hidden = !wantsWord(); $("finBar").hidden = !isLiquid(); syncDials();
   updateStatus();
 }
 // ---------------------------------------------------------------- search: every new design fits the words typed
@@ -577,7 +582,7 @@ function fillStyles() {
 let replay = [];                                          // the same designs again, after a slider moved
 function restart(again) {
   replay = Array.isArray(again) ? again : [];
-  $("wordBar").hidden = !wantsWord(); syncDials();
+  $("wordBar").hidden = !wantsWord(); $("finBar").hidden = !isLiquid(); syncDials();
   gen++;
   for (const q of queue) URL.revokeObjectURL(q.url);
   queue = [];
@@ -588,6 +593,8 @@ function restart(again) {
   show();
 }
 $("word").value = store.get("vs_word", "");
+$("finish").value = store.get("vs_finish", "auto");
+$("finish").onchange = () => { store.set("vs_finish", $("finish").value); restart(); };
 const newWord = () => { $("word").blur(); if (store.get("vs_word", "") === $("word").value) return; store.set("vs_word", $("word").value); restart(); };
 $("wordGo").onclick = newWord;
 $("word").onkeydown = (e) => { if (e.key === "Enter") newWord(); };
@@ -730,7 +737,7 @@ function edFrom(d) {
   const p = d.params || {};
   return { scale: p.scale ?? 1, density: p.density ?? 1, stroke: p.stroke ?? 1, variation: p.variation ?? 1, ...Object.fromEntries(LT.map((k) => [k, p[k] ?? 1])), mood: d.mood || "random",
            color_seed: p.color_seed || d.color_seed || 0, background: p.background === "custom" ? "black" : (p.background || "palette"), max_colors: p.max_colors || 0,
-           spectrum: p.spectrum || "auto", pal: p.custom_palette || "", repeats: p.repeats || 0, word: p.word || "",
+           spectrum: p.spectrum || "auto", pal: p.custom_palette || "", repeats: p.repeats || 0, word: p.word || "", finish: p.finish || "",
            turn: d.iso_turn || 0, tilt: d.iso_tilt || 1, seed: d.seed };
 }
 function openEditor(tab) {
@@ -841,6 +848,7 @@ function edParams(w) {
   if (w.repeats) p.repeats = w.repeats;
   if (w.max_colors) p.max_colors = w.max_colors;
   if (w.word) p.word = w.word;
+  if (w.finish) p.finish = w.finish;
   return p;
 }
 function edRender() {
@@ -921,7 +929,7 @@ $("bBad").onclick = () => rate("negative");
 $("bMeh").onclick = () => rate("neutral");
 $("undo").onclick = undo;
 $("edCancel").onclick = () => { if (edUrl) URL.revokeObjectURL(edUrl); edUrl = null; edData = null; closeEditor(); };
-$("edReset").onclick = () => { edWant = { ...DEF, seed: edTarget.seed, repeats: (edTarget.params || {}).repeats || 0, word: (edTarget.params || {}).word || "" }; edFx = { ...FX0 }; syncControls(); syncFx(); edRender(); };
+$("edReset").onclick = () => { edWant = { ...DEF, seed: edTarget.seed, repeats: (edTarget.params || {}).repeats || 0, word: (edTarget.params || {}).word || "", finish: (edTarget.params || {}).finish || "" }; edFx = { ...FX0 }; syncControls(); syncFx(); edRender(); };
 function applyEdit() {                                    // put the editor's result on the current design
   if (!current || !edTarget) return false;
   if (edData && edUrl) {

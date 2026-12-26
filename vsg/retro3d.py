@@ -988,3 +988,24 @@ GENERATORS.update(_g68.GENERATORS)
 from . import geoart69 as _g69  # noqa: E402  soft light, foil and streaks
 STYLES.update(_g69.STYLES)
 GENERATORS.update(_g69.GENERATORS)
+from . import geoart70 as _g70  # noqa: E402  liquid figures
+STYLES.update(_g70.STYLES)
+GENERATORS.update(_g70.GENERATORS)
+from . import geoart71 as _g71  # noqa: E402  two looks in one
+STYLES.update(_g71.STYLES)
+GENERATORS.update(_g71.GENERATORS)
+from . import geoart72 as _g72  # noqa: E402  type in space, stickers
+STYLES.update(_g72.STYLES)
+GENERATORS.update(_g72.GENERATORS)
+from . import geoart73 as _g73  # noqa: E402  lava in posters, stripes, tiles, windows, balls
+STYLES.update(_g73.STYLES)
+GENERATORS.update(_g73.GENERATORS)
+from . import geoart74 as _g74  # noqa: E402  scribble heads, light in slots
+STYLES.update(_g74.STYLES)
+GENERATORS.update(_g74.GENERATORS)
+from . import geoart75 as _g75  # noqa: E402  neon lamps, small signs, height lines, hatching, points
+STYLES.update(_g75.STYLES)
+GENERATORS.update(_g75.GENERATORS)
+from . import geoart76 as _g76  # noqa: E402  still shapes that seem to move
+STYLES.update(_g76.STYLES)
+GENERATORS.update(_g76.GENERATORS)

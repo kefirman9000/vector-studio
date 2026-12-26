@@ -10,7 +10,7 @@ import math
 import numpy as np
 import pyclipper as pc
 
-from . import params
+from . import anim, params
 from .core import Doc, Shape, circle, luminance, mix, polygon
 from .geoart import AND, _out, _put
 from .geoart5 import _letter, _off
@@ -79,7 +79,7 @@ ORBS = [("Sunset", "#0B0714", ["#FF3A5E", "#FF9A3C", "#7A2BFF", "#FFE0A0"]), ("A
 SAYO = {"one": "One Glowing Orb", "trio": "Three Soft Orbs", "stack": "Stacked Orbs", "eclipse": "Color Eclipse", "grid": "Rows Of Soft Orbs", "cluster": "Floating Orbs"}
 
 
-def soft_orbs(rng, W, H, pal=None):
+def _orbs(rng, W, H, glass=None):
     ch, v = rng.choice, rng.uniform
     want = params.get().background
     P = [q for q in ORBS if (luminance(q[1]) < 0.05 if want == "dark" else luminance(q[1]) > 0.4 if want in ("white", "light") else True)]
@@ -92,6 +92,9 @@ def soft_orbs(rng, W, H, pal=None):
     Y, X = np.mgrid[0:rows, 0:cols].astype(float) + 0.5
     X, Y = X / m, Y / m
     w, h = cols / m, rows / m
+    side = None
+    if glass:
+        X, Y, side = glass(X, Y, w, h)
     T = TAU * _turn(10)
     how = ch(["one", "trio", "trio", "stack", "eclipse", "eclipse", "grid", "cluster", "cluster"])
     O = []                                                                    # x, y, r, sharpness of the edge
@@ -174,7 +177,18 @@ def soft_orbs(rng, W, H, pal=None):
         k = np.clip((1 + soft - d) / (2 * soft), 0, 1)
         k = (k * k * (3 - 2 * k))[..., None]
         I = I * (1 - k) + body * k
-    n = 8                                                                     # few steps in each colour, dithered between them
+    if side is not None:                                                      # every rib bright on one side and dark on the other
+        k = (np.clip(side * 2, 0, 1) ** 2.4 * 0.38)[..., None]
+        I = I * (1 - k) + (1.0 if not dark else 0.62) * k
+        k = (np.clip(-side * 2, 0, 1) ** 2.4 * 0.42)[..., None]
+        I = I * (1 - k) + ground[None, None] * 0.25 * k
+    return _dots(W, H, I, px), (how, nm, bg, C)
+
+
+def _dots(W, H, I, px, hole=None):
+    """A picture in square dots: few steps in each colour, dithered between them. Where hole is true the page stays free."""
+    rows, cols = I.shape[:2]
+    n = 8
     th = np.tile(BAYER, (rows // 8 + 2, cols // 8 + 2))[:rows, :cols] * 0.996 + 0.002
     Q = np.clip(np.floor(np.clip(I, 0, 1) * n + th[..., None]), 0, n).astype(int)
     key = Q[..., 0] * 81 + Q[..., 1] * 9 + Q[..., 2]
@@ -183,8 +197,16 @@ def soft_orbs(rng, W, H, pal=None):
     table = [None] + [_hex(*(np.array([k // 81, k // 9 % 9, k % 9]) * 255 / n).round()) for k in U.tolist()]
     base = int(np.bincount(idx.ravel()).argmax())
     doc = Doc(W, H, table[base])
-    idx[idx == base] = 0
+    if hole is None:
+        idx[idx == base] = 0
+    else:
+        idx[hole] = 0
     _pixels(doc, "Light", idx, px, table, W, H)
+    return doc
+
+
+def soft_orbs(rng, W, H, pal=None):
+    doc, (how, nm, bg, C) = _orbs(rng, W, H)
     title = f"{SAYO[how]} In {nm} Gradient Colors, Dithered Blurry Light Sphere, Soft Aura Glow, Modern Minimal Abstract Background"
     inf = _out("soft_orbs", f"{SAYO[how]} {nm}", title, [f"{SAYO[how]} {nm}", "Dithered Gradient Sphere", "Soft Aura Light"], "Blurry balls of colour whose light turns slowly inside them.",
                ["orb", "sphere", "gradient", "aura", "glow", "dither", "blur", "soft", "light", "minimal", "modern", "abstract", "circle", "colorful", "background", nm.lower()], C[:3], bg)
@@ -249,91 +271,67 @@ def _lines(word, A):
     return lines
 
 
-def foil_letters(rng, W, H, pal=None):
+def _tone(U, steep, shiny, ph, a):
+    """How bright a cushion of the heights U is under a light that stands at the angle a."""
+    U = _blur(U, 2)
+    gy, gx = np.gradient(U)
+    gx, gy = gx * steep, gy * steep
+    n = np.sqrt(gx * gx + gy * gy + 1)
+    nx, ny, nz = -gx / n, -gy / n, 1 / n
+    L = (math.sin(a) * 0.62, -0.62 * math.cos(a), 0.62)
+    d = nx * L[0] + ny * L[1] + nz * L[2]
+    up = -(ny * math.cos(a) - nx * math.sin(a))
+    hx, hy, hz = L[0] / 1.55, L[1] / 1.55, (L[2] + 1) / 1.85
+    s = np.clip(nx * hx + ny * hy + nz * hz, 0, 1)
+    if shiny:                                                                 # a room in it: light above, a dark edge, a warm floor
+        t = 0.36 + 0.34 * d + 0.26 * np.sin(up * 4.6 + ph) * (1 - nz * 0.35) + 0.70 * s ** 30 - 0.50 * (1 - nz) ** 3
+        return t + 0.34 * np.exp(-((up + 0.80) / 0.13) ** 2)
+    return 0.36 + 0.44 * d + 0.16 * s ** 16 - 0.22 * (1 - nz) ** 2
+
+
+def _foil(doc, W, H, parts, C, a, seen):
+    """Puffed foil: parts = [(shapes, ramp of colours)]. C: the ramp of the cushion they are pressed into (None: they float)."""
     from PIL import Image, ImageDraw
-    ch, v = rng.choice, rng.uniform
-    m, A = min(W, H), W / H
-    word = _word(rng)
-    fn, F = ch(FOILS)
-    want = params.get().background
-    cloth = [c for c in CLOTH if c[0] != fn and (c[0] == "Black" if want == "dark" else c[0] in ("Cream", "Silver") if want in ("white", "light") else True)] or CLOTH[:1]
-    cn, C = ch(cloth)
-    key = ch(["fredoka", "fredoka", "montserrat_bold"])
-    lines = _lines(word, A)
-    gap, lead = 0.17, 0.17
-    wid = lambda t: sum(_letter(q, key)[1] / 1000 for q in t) + gap * (len(t) - 1)
-    wide, room = W * 0.84, H * 0.80
-    hs = [min(wide / wid(t) * 1.95, room / len(lines)) for t in lines]
-    k = min(1.0, room / (sum(hs) + lead * sum(hs[:-1])))
-    hs = [q * k for q in hs]
-    y = (H - sum(hs) - lead * sum(hs[:-1])) / 2
-    G = []
-    for t, h in zip(lines, hs):
-        s = min(1.35, max(0.5, wide / (wid(t) * h)))
-        x = (W - wid(t) * h * s) / 2
-        for q in t:
-            R, w = _letter(q, key)
-            G += [[(int(a / 1000 * h * s + x * SC), int(b / 1000 * h + y * SC)) for a, b in r] for r in R]
-            x += (w / 1000 + gap) * h * s
-        y += h * (1 + lead)
-    fat = min(hs) * 0.035
-    G = _round(_round(G, -fat * 0.7), fat * 1.5)                                  # rounder and a little fatter, as if blown up
+    m = min(W, H)
     step = max(m / 230, math.sqrt(W * H / 90000))
     cols, rows = math.ceil(W / step) + 1, math.ceil(H / step) + 1
-    seen = (word, key, W, H, step)
+    G = [r for R, _f in parts for r in R]
+    seen = (seen, W, H, C is None)
     if seen not in _PUFF:
         im = Image.new("L", (cols * 4, rows * 4), 0)
         d = ImageDraw.Draw(im)
         for r in sorted(G, key=lambda r: -abs(pc.Area(r))):
             d.polygon([((a / SC / step + 0.5) * 4, (b / SC / step + 0.5) * 4) for a, b in r], fill=255 if pc.Orientation(r) else 0)
         M = np.asarray(im, float).reshape(rows, 4, cols, 4).mean((1, 3)) / 255
-        E = 1 - M
-        rim = max(2, round(m * 0.012 / step))
-        E[:rim], E[-rim:], E[:, :rim], E[:, -rim:] = 0, 0, 0, 0
+        lo = None
+        if C is not None:
+            E = 1 - M
+            rim = max(2, round(m * 0.012 / step))
+            E[:rim], E[-rim:], E[:, :rim], E[:, -rim:] = 0, 0, 0, 0
+            lo = np.sqrt(_puff(E) + 0.02)
         if len(_PUFF) > 3:
             _PUFF.clear()
-        _PUFF[seen] = (M, np.sqrt(_puff(M) + 0.02), np.sqrt(_puff(E) + 0.02))
+        _PUFF[seen] = (M, np.sqrt(_puff(M) + 0.02), lo)
     M, hi, lo = _PUFF[seen]
-    turn = TAU * _turn(8)
-    a = v(-0.5, 0.5) + 0.75 * math.sin(turn)
-    doc = Doc(W, H, _ramp(C, 0.5))
+    page, levels = _page(W, H), (64 if len(parts) < 2 else 44) if anim.t() is None else 44
+    doc.fine = anim.t() is not None
     doc.layer("Cushion")
     doc.layer("Letters")
-    page = _page(W, H)
-
-    def tone(U, steep, shiny, ph):
-        U = _blur(U, 2)
-        gy, gx = np.gradient(U)
-        gx, gy = gx * steep, gy * steep
-        n = np.sqrt(gx * gx + gy * gy + 1)
-        nx, ny, nz = -gx / n, -gy / n, 1 / n
-        L = (math.sin(a) * 0.62, -0.62 * math.cos(a), 0.62)
-        d = nx * L[0] + ny * L[1] + nz * L[2]
-        up = -(ny * math.cos(a) - nx * math.sin(a))
-        hx, hy, hz = L[0] / 1.55, L[1] / 1.55, (L[2] + 1) / 1.85
-        s = np.clip(nx * hx + ny * hy + nz * hz, 0, 1)
-        if shiny:                                                             # a room in it: light above, a dark edge, a warm floor
-            t = 0.36 + 0.34 * d + 0.26 * np.sin(up * 4.6 + ph) * (1 - nz * 0.35) + 0.70 * s ** 30 - 0.50 * (1 - nz) ** 3
-            t = t + 0.34 * np.exp(-((up + 0.80) / 0.13) ** 2)
-        else:
-            t = 0.36 + 0.44 * d + 0.16 * s ** 16 - 0.22 * (1 - nz) ** 2
-        return t
-    # the cushion, in many fine steps
-    T = tone(lo, 1.05, False, 0.0)
-    drop = _blur(np.roll(M, (round(m * 0.012 / step), round(-m * 0.010 * math.sin(a) / step)), (0, 1)), 14)
-    T = _blur(T - 0.20 * drop, 2)
-    levels = 64
-    for q in range(1, levels):
-        f = q / levels
-        R = _areas(T, f, step, 0.0, 0.0)
-        if R:
-            _put(doc, "Cushion", _clip(R, page, AND), _ramp(C, f + 0.5 / levels))
-        elif q > 6 and T.max() < f:
-            break
-    low = int(max(0, min(levels - 1, math.floor(T.min() * levels))))
-    doc.background = _ramp(C, (low + 0.5) / levels)
-    # the letters: their light carries on a little past the edge, then the true outline cuts it
-    T = tone(hi, 1.55, True, 0.9)
+    if C is not None:                                                         # the cushion, in many fine steps
+        T = _tone(lo, 1.05, False, 0.0, a)
+        drop = _blur(np.roll(M, (round(m * 0.012 / step), round(-m * 0.010 * math.sin(a) / step)), (0, 1)), 14)
+        T = _blur(T - 0.20 * drop, 2)
+        for q in range(1, levels):
+            f = q / levels
+            R = _areas(T, f, step, 0.0, 0.0)
+            if R:
+                _put(doc, "Cushion", _clip(R, page, AND), _ramp(C, f + 0.5 / levels))
+            elif q > 6 and T.max() < f:
+                break
+        low = int(max(0, min(levels - 1, math.floor(T.min() * levels))))
+        doc.background = _ramp(C, (low + 0.5) / levels)
+    # the foil: its light carries on a little past the edge, then the true outline cuts it
+    T = _tone(hi, 1.55, True, 0.9, a)
     K = (M > 0.55) * 1.0
     for _ in range(5):
         V, N = np.pad(T * K, 1), np.pad(K, 1)
@@ -342,14 +340,56 @@ def foil_letters(rng, W, H, pal=None):
         T = np.where(K > 0, T, S / np.maximum(Z, 1))
         K = np.maximum(K, Z > 0)
     T = np.where(K > 0, _blur(T, 1), 0)
-    _put(doc, "Letters", _clip(_off(G, m * 0.0035), page, AND), mix(F[0], C[0], 0.5))
-    levels = 64
-    _put(doc, "Letters", _clip(G, page, AND), _ramp(F, 0.02))
+    for R, F in parts:
+        _put(doc, "Letters", _clip(_off(R, m * 0.0035), page, AND), mix(F[0], (C or F)[0], 0.5))
+        _put(doc, "Letters", _clip(R, page, AND), _ramp(F, 0.02))
     for q in range(1, levels):
         f = q / levels
-        R = _areas(T, f, step, 0.0, 0.0)
-        if R:
-            _put(doc, "Letters", _clip(R, G, AND), _ramp(F, f + 0.5 / levels))
+        Q = _areas(T, f, step, 0.0, 0.0)
+        for R, F in parts if Q else ():
+            _put(doc, "Letters", _clip(Q, R, AND), _ramp(F, f + 0.5 / levels))
+
+
+def _set_words(word, key, W, H, gap=0.17, lead=0.17, tall=1.95, wide=0.84, room=0.80, narrow=0.5, broad=1.35, top=0.5):
+    """The letters of a word, set as large as the page allows: [(shapes, x, y, width, height)]."""
+    A = W / H
+    lines = _lines(word, A)
+    wid = lambda t: sum(_letter(q, key)[1] / 1000 for q in t) + gap * (len(t) - 1)
+    wide, room = W * wide, H * room
+    hs = [min(wide / wid(t) * tall, room / len(lines)) for t in lines]
+    k = min(1.0, room / (sum(hs) + lead * sum(hs[:-1])))
+    hs = [q * k for q in hs]
+    y = (H - sum(hs) - lead * sum(hs[:-1])) * top
+    out = []
+    for t, h in zip(lines, hs):
+        s = min(broad, max(narrow, wide / (wid(t) * h)))
+        x = (W - wid(t) * h * s) / 2
+        for q in t:
+            R, w = _letter(q, key)
+            out.append(([[(int(a / 1000 * h * s + x * SC), int(b / 1000 * h + y * SC)) for a, b in r] for r in R], x, y, w / 1000 * h * s, h))
+            x += (w / 1000 + gap) * h * s
+        y += h * (1 + lead)
+    return out
+
+
+def _fat(G, h):
+    """Rounder and a little fatter, as if blown up."""
+    return _round(_round(G, -h * 0.0245), h * 0.0525)
+
+
+def foil_letters(rng, W, H, pal=None):
+    ch, v = rng.choice, rng.uniform
+    word = _word(rng)
+    fn, F = ch(FOILS)
+    want = params.get().background
+    cloth = [c for c in CLOTH if c[0] != fn and (c[0] == "Black" if want == "dark" else c[0] in ("Cream", "Silver") if want in ("white", "light") else True)] or CLOTH[:1]
+    cn, C = ch(cloth)
+    key = ch(["fredoka", "fredoka", "montserrat_bold"])
+    L = _set_words(word, key, W, H)
+    G = _fat([r for q in L for r in q[0]], min(q[4] for q in L))
+    a = v(-0.5, 0.5) + 0.75 * math.sin(TAU * _turn(8))
+    doc = Doc(W, H, _ramp(C, 0.5))
+    _foil(doc, W, H, [(G, F)], C, a, (word, key))
     nice = word.title()
     title = f"{nice} In Puffy {fn} Foil Balloon Letters On A Soft {cn} Cushion, Inflated 3D Metallic Typography, Shiny Embossed Lettering"
     inf = _out("foil_letters", f"{fn} Foil Letters {nice}", title, [f"{nice} {fn} Foil Letters", f"{nice} Inflated Metal Type", "Puffy 3D Lettering"], f"The word {nice} in puffed foil, pressed into a cushion.",
@@ -449,16 +489,18 @@ def streak_discs(rng, W, H, pal=None):
 
 
 # ---------------------------------------------------------------- beams
-def beam_dots(rng, W, H, pal=None):
+def beam_dots(rng, W, H, pal=None, loops=None, inside=None):
     ch, v = rng.choice, rng.uniform
     m = min(W, H)
-    nm, C = ch(LOOPS)
+    nm, C = ch(loops or LOOPS)
     black = ch(["#000000", "#05050C", "#0A0412", "#02100E"])
     doc = Doc(W, H, black)
     doc.layer("Beams")
     lay = ch(["grid", "hex", "rings", "wave", "wave"])
     form = ch(["dot", "dot", "dot", "square", "square", "ring"])
     d = m / ch([7, 9, 11])
+    if inside:                                                                # a figure needs small dots
+        lay, form, d = ch(["grid", "hex"]), ch(["dot", "dot", "square"]), m / ch([15, 18, 21])
     P = []
     t = TAU * _turn(6)
     p0, big = v(0, TAU), v(0.27, 0.36)
@@ -474,8 +516,10 @@ def beam_dots(rng, W, H, pal=None):
             for i in range(-math.ceil(W / d / 2) - 1, math.ceil(W / d / 2) + 2):
                 x, y = W / 2 + (i + (0.5 if lay == "hex" and j % 2 else 0)) * d, H / 2 + j * dy
                 P.append((x, y, 0.5 + 0.5 * math.sin(x / m * 4.2 + math.sin(y / m * 3.4 + p0) * 1.4 - t) if lay == "wave" else 0.5 + 0.5 * math.sin((x + y) / m * 2.4 - t)))
+    if inside:                                                                # large where a figure lies, small round it
+        P = [(x, y, inside((x - W / 2) / m, (y - H / 2) / m, s)) for x, y, s in P]
     vx, vy = W * v(0.25, 0.75) + m * 0.20 * math.cos(t + p0), H * v(0.3, 0.7) + m * 0.16 * math.sin(t + p0)
-    reach, K = v(0.35, 0.60), 74
+    reach, K = v(0.35, 0.60), 74 if not inside else 36
     hue, span = v(0, 1) + _turn(9), v(0.5, 0.9)
     for k in range(K):
         g = k / (K - 1)
@@ -487,9 +531,10 @@ def beam_dots(rng, W, H, pal=None):
                 continue
             c = _loop(C, hue + span * 0.5 * math.hypot(x - W / 2, y - H / 2) / m + 0.35 * (1 - g))
             c = mix(c, "#FFFFFF", 0.18) if luminance(c) > 0.08 else mix(c, "#FFFFFF", 0.42)
+            c = c if not inside else _loop(C, hue + 0.30 * math.hypot(x - W / 2, y - H / 2) / m + 0.35 * (1 - g))
             c = mix(black, c, 0.90 * g ** 1.7)
             if k == K - 1:
-                c = mix(c, "#FFFFFF", 0.82)
+                c = mix(c, "#FFFFFF", 0.82 if not inside else 0.10)
             if form == "square":
                 S = polygon([(X - r * 0.86, Y - r * 0.86), (X + r * 0.86, Y - r * 0.86), (X + r * 0.86, Y + r * 0.86), (X - r * 0.86, Y + r * 0.86)])
             else:

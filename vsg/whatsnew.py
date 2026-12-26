@@ -1,5 +1,7 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.249.0": [("Retro 3D & dither", k) for k in ("phantom_motion", "lava_neon", "lava_orbs", "lava_windows", "lava_lines", "lava_tiles", "lava_poster", "lava_lab", "scribble_heads", "glow_slots", "tiny_signs", "height_blobs", "hatch_burst", "node_map", "dot_cloth", "dot_clusters", "liquid_grid", "liquid_page", "liquid_lava", "liquid_silk", "filled_letters", "foil_cone", "glass_orbs", "type_space", "sticker_words", "gore_balls", "hidden_lines")] +
+               [("Valentine's Day", k) for k in ("love_liquid", "love_foil", "love_beams", "love_flowers")] + [("Holiday scenes", k) for k in ("luck_liquid", "luck_foil", "luck_prism")],
     "1.248.0": [("Retro 3D & dither", k) for k in ("ball_field", "stripe_cloth", "color_flower", "light_lines", "ribbed_glass", "party_letters", "op_cuts", "wave_tiles", "prism_burst", "prism_tiles", "ring_cone", "word_wall", "letter_blocks", "soft_orbs", "foil_letters", "streak_discs", "beam_dots", "ink_mirror", "light_peaks")],
     "1.247.0": [("Retro 3D & dither", k) for k in ("lava_type", "lava_glass", "lava_tanks", "lava_layers", "ink_layers", "metal_layers")],
     "1.245.0": [("Retro 3D & dither", "blob_lava"), ("Retro 3D & dither", "blob_ink"), ("Retro 3D & dither", "blob_metal")],

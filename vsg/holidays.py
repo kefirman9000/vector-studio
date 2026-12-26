@@ -608,6 +608,10 @@ from . import pixdays as _pd, pixplaces as _pp  # noqa: E402
 STYLES["pixel_luck"], GENERATORS["pixel_luck"] = _pd.STYLES["pixel_luck"], _pd.GENERATORS["pixel_luck"]
 STYLES["pixel_xmas"], GENERATORS["pixel_xmas"] = _pp.STYLES["pixel_xmas"], _pp.GENERATORS["pixel_xmas"]
 from . import retro_os6 as _ros6  # noqa: E402
+from . import geoart70 as _g70, geoart71 as _g71  # noqa: E402
+STYLES["luck_liquid"], GENERATORS["luck_liquid"] = _g70.DAY["luck_liquid"], _g70.DAY_GEN["luck_liquid"]
+STYLES.update(_g71.LUCK_S)
+GENERATORS.update(_g71.LUCK_G)
 STYLES["os_luck"], GENERATORS["os_luck"] = _ros6.DAY["os_luck"], _ros6.DAY_GEN["os_luck"]
 from . import moods as _md  # noqa: E402
 STYLES["mood_spooky"], GENERATORS["mood_spooky"] = _md.STYLES["mood_spooky"], _md.GENERATORS["mood_spooky"]

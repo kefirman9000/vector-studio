@@ -232,11 +232,11 @@ def _bloom(doc, big, x, y, R, C, L, sway, base, thick, spin, run, seed):
     _egg(doc, "Flower", x, y - R * 0.06, 0, R * 0.15, R * 0.12, L, "#0A0A2A", _loop(C, hue + 0.55 - run), _loop(C, hue + 0.7 - run), 10)
 
 
-def color_flower(rng, W, H, pal=None):
+def color_flower(rng, W, H, pal=None, loops=None):
     import random
     ch, v = rng.choice, rng.uniform
     m, A = min(W, H), W / H
-    nm, C = _pick(rng)
+    nm, C = _pick(rng) if loops is None else ch(loops)
     bg = _ground(rng, C, ["#0B0B1E", "#10203A"], ["#D3DCEE", "#F4E4D8", "#FFD9E6", "#DDF0E4", "#FFE9A8", "#C9C0F2"])
     doc = Doc(W, H, bg)
     doc.layer("Flower")

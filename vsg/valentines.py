@@ -806,6 +806,10 @@ for _k in ("brutal_love",):
 from . import pixdays as _pd  # noqa: E402
 STYLES["pixel_love"], GENERATORS["pixel_love"] = _pd.STYLES["pixel_love"], _pd.GENERATORS["pixel_love"]
 from . import retro_os6 as _ros6  # noqa: E402
+from . import geoart70 as _g70, geoart71 as _g71  # noqa: E402
+STYLES["love_liquid"], GENERATORS["love_liquid"] = _g70.DAY["love_liquid"], _g70.DAY_GEN["love_liquid"]
+STYLES.update(_g71.LOVE_S)
+GENERATORS.update(_g71.LOVE_G)
 STYLES["os_love"], GENERATORS["os_love"] = _ros6.DAY["os_love"], _ros6.DAY_GEN["os_love"]
 from . import moods as _md  # noqa: E402
 STYLES["mood_love"], GENERATORS["mood_love"] = _md.STYLES["mood_love"], _md.GENERATORS["mood_love"]

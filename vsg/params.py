@@ -53,6 +53,7 @@ class RenderParams:
     blend: str = ""               # other genres to combine the design with, "Textures;Isometric" (see fusion.py)
     win_motion: str = "auto"      # how trails of computer windows move in videos (see winmove.WAYS)
     win_back: str = "auto"        # what lies behind them (see deskback.KINDS)
+    finish: str = "auto"          # the liquid figures: flat | candy | chrome | foil | smooth | dots | inks | neon (geoart70.FINISH)
     blend_way: str = "auto"       # how: auto | window | sticker | shape | patch | poster | dither
     spectrum: str = "auto"      # op art, glitch, pipes: auto | spectrum | ice | fire | holo | candy | rainbow | mono
 

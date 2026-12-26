@@ -120,8 +120,11 @@ class _MenuEntry:
     config = configure
 
 
+# styles of liquid, and the finishes they can have
+LIQUID = ("liquid_grid", "liquid_page", "liquid_lava", "love_liquid", "luck_liquid")
+FINISHES = {"Auto (a different one every time)": "auto", "Flat color bands": "flat", "Glossy candy": "candy", "Liquid metal": "chrome", "Puffed metal foil": "foil", "Smooth gradient": "smooth", "Dithered dots": "dots", "Overprinted CMYK ink": "inks", "Neon lines": "neon"}
 # categories that draw a typed word, and what their sliders are called
-WORDY = ("party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")                  # single styles that can draw a typed word
+WORDY = ("phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")                  # single styles that can draw a typed word
 LETTERING = {
     "Metal band logos": (("lt_spikes", "Spikes"), ("lt_wings", "Horns & wings"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
     "Graffiti writing": (("lt_spikes", "Sharpness"), ("lt_wings", "Arrows & tails"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
@@ -149,6 +152,7 @@ class SimpleMode:
         self.s_size = tk.StringVar(value=next(iter(batch.RATIOS)))
         self.s_place = tk.StringVar(value="")
         self.s_word = tk.StringVar(value="")
+        self.s_finish = tk.StringVar(value=next(iter(FINISHES)))
         self.s_dials = {k: tk.DoubleVar(value=1.0) for k in ("lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild")}
         self._s_word_job = None
         self.s_year = tk.StringVar(value=NEXT_YEAR)
@@ -712,7 +716,7 @@ class SimpleMode:
 
     def _simple_town_box(self):
         """The giant word town can spell a word of the user's own: show a box for it while that style is chosen."""
-        on = self.s_cat.get() == "Retro 3D & dither" and getattr(self, "_s_style_keys", {}).get(self.s_style.get()) in WORDY
+        on = getattr(self, "_s_style_keys", {}).get(self.s_style.get()) in WORDY
         old = getattr(self, "_s_town_row", None)
         alive = bool(old is not None and old.winfo_exists())
         if on and not alive:
@@ -731,11 +735,29 @@ class SimpleMode:
             self._s_town_row = None
             self.s_extra.configure(height=1)
 
+    def _simple_finish_box(self):
+        """The liquid styles can be metal, candy, neon and so on: show the choice while one of them is chosen."""
+        on = getattr(self, "_s_style_keys", {}).get(self.s_style.get()) in LIQUID
+        old = getattr(self, "_s_finish_row", None)
+        alive = bool(old is not None and old.winfo_exists())
+        if on and not alive:
+            box = self._s_finish_row = ttk.Frame(self.s_extra)
+            box.pack(fill="x", pady=(8, 0))
+            ttk.Label(box, text="Liquid finish", style="Hint.TLabel").pack(anchor="w")
+            cb = ttk.Combobox(box, textvariable=self.s_finish, values=list(FINISHES), state="readonly", width=32)
+            cb.pack(anchor="w")
+            cb.bind("<<ComboboxSelected>>", lambda e: self._simple_opt_changed("same"))
+        elif alive and not on:
+            old.destroy()
+            self._s_finish_row = None
+            self.s_extra.configure(height=1)
+
     def _simple_opt_changed(self, what="same"):
         """Style picks a new design. Everything else (colors, shape, holiday, background, detail, size) redraws
         the SAME design, so a look you like isn't lost by changing its colors."""
         if what == "style":
             self._simple_town_box()
+            self._simple_finish_box()
         if getattr(self, "_s_busy_opts", False):
             return
         if self._b_many():               # the scrolling view: new designs from the new options
@@ -899,6 +921,8 @@ class SimpleMode:
             rp.week_start = self.s_week.get()
         if cat == "Seamless patterns":
             rp.pattern_layout = self.s_layout.get()
+        if pick in LIQUID:
+            rp.finish = FINISHES.get(self.s_finish.get(), "auto")
         rp.win_motion, rp.win_back = self.ui.get("vid_windows", "auto"), self.ui.get("vid_winback", "auto")
         if cat == "Icon sets" and self.s_theme.get() != "(any)":
             rp.theme = self.s_theme.get()
@@ -1037,7 +1061,7 @@ class SimpleMode:
 
     def _pf_sig(self):
         vals = [v.get() for v in (self.s_cat, self.s_style, self.s_mood, self.s_size, self.s_holiday, self.s_bg, self.s_detail,
-                                  self.s_scale, self.s_font, self.s_mixit, self.s_custom, self.s_place, self.s_word, self.s_year, self.s_week, self.s_layout, self.s_theme)] + [self.ui.get("vid_windows"), self.ui.get("vid_winback")]
+                                  self.s_scale, self.s_font, self.s_mixit, self.s_custom, self.s_place, self.s_word, self.s_finish, self.s_year, self.s_week, self.s_layout, self.s_theme)] + [self.ui.get("vid_windows"), self.ui.get("vid_winback")]
         vals.append(repr([round(v.get(), 2) for v in self.s_dials.values()]))
         vals.append((tuple(self.s_blend), self.s_blend_way))
         try:

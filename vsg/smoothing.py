@@ -107,7 +107,7 @@ def _flat(a, b):
 
 def refine(doc, style=""):
     """Smooth every outline of a finished design that needs it."""
-    if style in SKIP:
+    if style in SKIP or getattr(doc, "fine", False):                          # (fine: shading in many thin steps, one frame of a video)
         return
     m = min(doc.width, doc.height)
     lim, eps, least = m * 0.00022, m * 1e-5, m * 0.0035

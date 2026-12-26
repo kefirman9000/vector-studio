@@ -1,0 +1,303 @@
+"""Shapes that stand still and seem to move (own designs):
+  phantom_motion - colours run round and round in a shape; a hair-thin edge is a quarter of a round behind them on one side and
+                   ahead on the other. The eye takes that for motion: stars turn, gears run, words drift, tunnels open without end,
+                   and nothing leaves its place."""
+import math
+
+import numpy as np
+
+from . import anim, params
+from .core import Doc, mix
+from .geoart import AND, SUB, _out, _put
+from .geoart68 import _page
+from .geoart69 import _set_words
+from .geoart70 import _shape
+from .overprint import SC, _clip, _polys, _union
+
+TAU = math.tau
+#          name, page (as light as the middle of the colours), the colours, round and back to the first
+LOOPS = [("Rainbow", "#7C7C7C", ["#3A0CA8", "#1F55FF", "#1FC8F0", "#8AF078", "#F0D83A", "#FF7A14", "#D81E3A", "#7A0A78"]), ("Rainbow", "#7C7C7C", ["#3A0CA8", "#1F55FF", "#1FC8F0", "#8AF078", "#F0D83A", "#FF7A14", "#D81E3A", "#7A0A78"]),
+         ("Sunset", "#A8607A", ["#2A0A4A", "#8A1A7A", "#F0406A", "#FF9A4A", "#FFF0B0", "#FF9A4A", "#F0406A", "#8A1A7A"]), ("Ocean", "#4A8296", ["#04122E", "#0A3A7A", "#1F8AC0", "#5AE0D0", "#F0FFF0", "#5AE0D0", "#1F8AC0", "#0A3A7A"]),
+         ("Black And White", "#808080", ["#000000", "#3A3A3A", "#808080", "#C8C8C8", "#FFFFFF", "#C8C8C8", "#808080", "#3A3A3A"]), ("Candy", "#C07AB0", ["#5A1F9A", "#C83AC0", "#FF7AB8", "#FFC8D8", "#FFFFFF", "#A8E8F8", "#5AA8F0", "#4A4AD0"]),
+         ("Gold", "#8E7040", ["#1E0E02", "#6A3A08", "#C8882A", "#FFD870", "#FFFDE8", "#FFD870", "#C8882A", "#6A3A08"]), ("Toxic", "#5A8A3A", ["#06140A", "#0F5A2A", "#3CC83C", "#D8FF4A", "#FFFFF0", "#D8FF4A", "#3CC83C", "#0F5A2A"]), ("Fire And Ice", "#8A7A8A", ["#0A1A7A", "#2A7AF0", "#A8F0FF", "#FFFFFF", "#FFE08A", "#FF7A2A", "#C01F2A", "#3A0A4A"])]
+WORDS = ["MOVE", "DRIFT", "FLOW", "TURN", "GO", "SPIN", "ILLUSION", "TRICK", "STILL", "FASTER", "NOT MOVING", "LOOK", "HYPNO", "WAVE"]
+RATE = 1.5                                                                    # rounds of colour a second: well below what flickers
+
+
+def _colour(C, n):
+    """The colours as a ring of n steps."""
+    out = []
+    for i in range(n):
+        f = i / n * len(C)
+        k = int(f)
+        q = f - k
+        out.append(mix(C[k % len(C)], C[(k + 1) % len(C)], q))
+    return out
+
+
+def _dense(P, step):
+    """An outline with points close together, its corners kept."""
+    out = []
+    for (x0, y0), (x1, y1) in zip(P, P[1:] + P[:1]):
+        n = max(1, math.ceil(math.hypot(x1 - x0, y1 - y0) / step))
+        out += [(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n) for i in range(n)]
+    return out
+
+
+def _star(n, r, q, a0):
+    return [((r if i % 2 == 0 else r * q) * math.cos(math.pi * i / n + a0), (r if i % 2 == 0 else r * q) * math.sin(math.pi * i / n + a0)) for i in range(2 * n)]
+
+
+def _gear(n, r, deep=0.17):
+    """A wheel with n teeth."""
+    out = []
+    for i in range(n):
+        for a, q in ((-0.265, 1 - deep), (-0.145, 1.0), (0.145, 1.0), (0.265, 1 - deep)):
+            out.append((r * q * math.cos(TAU * (i + a) / n), r * q * math.sin(TAU * (i + a) / n)))
+        out.append((r * (1 - deep) * math.cos(TAU * (i + 0.5) / n), r * (1 - deep) * math.sin(TAU * (i + 0.5) / n)))
+    return out
+
+
+def _hoop(r, n=120):
+    return [(r * math.cos(TAU * i / n), r * math.sin(TAU * i / n)) for i in range(n)]
+
+
+def _thing(rng, kind, r):
+    """[outline, holes...] round (0, 0)."""
+    ch, v = rng.choice, rng.uniform
+    small = lambda P, k: [(x * k, y * k) for x, y in P]
+    if kind == "star":
+        n = ch([5, 5, 5, 4, 8])
+        P = _star(n, r, {4: 0.42, 5: 0.46, 8: 0.66}[n], -math.pi / 2 + v(-0.3, 0.3))
+        return [P, small(P, 0.50 if n != 4 else 0.45)] if rng.random() < 0.8 else [P]
+    if kind == "heart":
+        P = [(x, y) for x, y in _shape("heart", r * 0.98, 120)]
+        return [P, [(x * 0.52, y * 0.52 - r * 0.02) for x, y in P]] if rng.random() < 0.6 else [P]
+    if kind == "ring":
+        return [_hoop(r), _hoop(r * v(0.50, 0.64))]
+    if kind == "flower":
+        n = ch([5, 6, 8])
+        P = [(r * (0.80 + 0.20 * math.cos(n * a)) * math.cos(a), r * (0.80 + 0.20 * math.cos(n * a)) * math.sin(a)) for a in (TAU * i / 180 for i in range(180))]
+        return [P, _hoop(r * 0.34, 90)]
+    if kind == "gear":
+        return [_gear(ch([8, 10, 12]), r), _hoop(r * 0.36, 90)]
+    if kind == "arrow":
+        return [[(r, 0), (0.12 * r, -0.80 * r), (0.12 * r, -0.36 * r), (-0.92 * r, -0.36 * r), (-0.92 * r, 0.36 * r), (0.12 * r, 0.36 * r), (0.12 * r, 0.80 * r)]]
+    if kind == "square":
+        P = [(-r * 0.8, -r * 0.8), (r * 0.8, -r * 0.8), (r * 0.8, r * 0.8), (-r * 0.8, r * 0.8)]
+        return [P, small(P, 0.5)]
+    if kind == "drop":
+        P = [(r * 0.68 * math.sin(s) * (abs(math.sin(s / 2)) ** 1.3), -r * math.cos(s)) for s in (TAU * i / 140 for i in range(140))]
+        return [P]
+    P = [(0.24, -1.0), (-0.52, 0.12), (-0.06, 0.12), (-0.24, 1.0), (0.52, -0.20), (0.06, -0.20)]                                    # a bolt
+    return [[(x * r, y * r) for x, y in P]]
+
+
+class Stage:
+    """The page: the colours, how far they have come, and what is laid on it."""
+
+    def __init__(s, W, H, bg, C, m):
+        s.doc, s.ring, s.m, s.n = Doc(W, H, bg), _colour(C, 480), m, 480
+        s.page = _page(W, H)
+        s.t = 0.0 if anim.t() is None else anim.t() * max(1, round(RATE * anim.seconds()))
+        s.fill, s.edge = {}, {}
+        for q in ("Shapes", "Edges"):
+            s.doc.layer(q)
+
+    def add(s, rings, x, y, phase, go, wide, swirl=None, flat=None):
+        """A shape at (x, y). phase(px, py) = where in the round its colour is at a place; go(px, py) = which way it is to seem to move there."""
+        G = _polys([[(x + a, y + b) for a, b in rings[0]]])
+        if len(rings) > 1:
+            G = _clip(G, _polys([[(x + a, y + b) for a, b in r] for r in rings[1:]]), SUB)
+        s.lay(G, x, y, phase, go, wide, swirl, flat)
+
+    def lay(s, G, x, y, phase, go, wide, swirl=None, flat=None):
+        """swirl: rounds of colour in one turn about the middle; flat: (direction, length of a round) of a colour that runs straight."""
+        n = s.n
+        G = _clip(G, s.page, AND)
+        if not G:
+            return
+        put = lambda D, f, R: D.setdefault(int(round(f * n)) % n, []).extend(R)
+        base = phase(0.0, 0.0) - s.t
+        if swirl:
+            far = max(math.hypot(a / SC - x, b / SC - y) for r in G for a, b in r) + 2
+            N = n if far > s.m * 0.24 and anim.t() is None else 240            # so many that no step shows
+            for i in range(N):                                                # a slice for every colour; each lies a little under the next
+                a0, a1 = TAU * i / N - (0.002 if i else 0.16), min(TAU, TAU * (i + 1) / N + 0.16)
+                w = _clip(G, _polys([[(x, y)] + [(x + far * math.cos(a0 + (a1 - a0) * q / 2) * 1.01, y + far * math.sin(a0 + (a1 - a0) * q / 2) * 1.01) for q in range(3)]]), AND)
+                if w:
+                    s.doc.add("Shapes", _shape_of(w, s.ring[int(round((base + swirl * (i + 0.5) / N) * n)) % n]))
+        elif flat:
+            dx, dy, length = flat
+            Q = [((a / SC - x) * dx + (b / SC - y) * dy) for r in G for a, b in r]
+            lo, hi, st = min(Q), max(Q), length / 240
+            k = max(1, math.ceil((hi - lo) / st))
+            R = s.m * 4
+            for i in range(k):
+                q0, q1 = lo + i * st - 0.02, lo + (i + 1) * st + (max(4.0, s.m * 0.012) if i < k - 1 else 1)
+                w = _clip(G, _polys([[(x + dx * q0 - dy * R, y + dy * q0 + dx * R), (x + dx * q1 - dy * R, y + dy * q1 + dx * R), (x + dx * q1 + dy * R, y + dy * q1 - dx * R), (x + dx * q0 + dy * R, y + dy * q0 - dx * R)]]), AND)
+                if w:
+                    s.doc.add("Shapes", _shape_of(w, s.ring[int(round((base + (lo + (i + 0.5) * st) / length) * n)) % n]))
+        else:
+            put(s.fill, base, G)
+        # the edge
+        import pyclipper as pc
+        for r in G:
+            P = _dense([(a / SC, b / SC) for a, b in r], max(1.0, s.m * 0.006))
+            if len(P) < 3:
+                continue
+            sg = 1 if pc.Area(r) > 0 else -1                                  # which side is outside
+            A = np.array(P)
+            e = np.roll(A, -1, 0) - A
+            e /= np.hypot(e[:, 0], e[:, 1])[:, None] + 1e-9
+            N1 = np.stack([e[:, 1], -e[:, 0]], 1)
+            if pc.Orientation(r) != (sg > 0):
+                N1 = -N1
+            # a round edge has one normal at every point, a corner has two
+            B1 = np.roll(N1, 1, 0)
+            soft = (N1 * B1).sum(1) > 0.90
+            mean = (N1 + B1) / (np.hypot(*(N1 + B1).T)[:, None] + 1e-9)
+            at_a, at_b = np.where(soft[:, None], mean, N1), np.where(np.roll(soft, -1)[:, None], np.roll(mean, -1, 0), N1)
+            for i in range(len(P)):
+                a, b = A[i], A[(i + 1) % len(P)]
+                c = (a + b) / 2
+                gx, gy = go(c[0] - x, c[1] - y)
+                z, za, zb = (q[0] * gx + q[1] * gy for q in (N1[i], at_a[i], at_b[i]))                   # in front (1), behind (-1), or beside it (0)
+                if abs(z) < 0.04:
+                    continue
+                wa, wb = (wide * min(1.0, max(0.0, abs(q) * 1.6 - 0.06)) if q * z > 0 else 0.0 for q in (za, zb))
+                if flat:
+                    f = base + ((c[0] - x) * flat[0] + (c[1] - y) * flat[1]) / flat[2]
+                elif swirl:
+                    f = base + swirl * ((math.atan2(c[1] - y, c[0] - x) / TAU) % 1.0)
+                else:
+                    f = base
+                f += 0.25 if z > 0 else -0.25
+                (nx, ny), (mx, my) = at_a[i], at_b[i]
+                ex, ey = e[i] * min(1.2, s.m * 0.0012)
+                q = [(a[0] - nx * 0.25 * wa - ex, a[1] - ny * 0.25 * wa - ey), (b[0] - mx * 0.25 * wb + ex, b[1] - my * 0.25 * wb + ey), (b[0] + mx * wb + ex, b[1] + my * wb + ey), (a[0] + nx * wa - ex, a[1] + ny * wa - ey)]
+                if sum(u[0] * v_[1] - v_[0] * u[1] for u, v_ in zip(q, q[1:] + q[:1])) < 0:
+                    q = q[::-1]
+                put(s.edge, f, _polys([q]))
+
+    def end(s):
+        for D, L in ((s.fill, "Shapes"), (s.edge, "Edges")):
+            for k, R in sorted(D.items()):
+                _put(s.doc, L, _union(R), s.ring[k])
+        return s.doc
+
+
+def _shape_of(R, c):
+    from .core import Shape
+    from .overprint import _to_path
+    return Shape(_to_path(R), fill=c, evenodd=True)
+
+
+SAY = {"pair": "Two Shapes Turning Against Each Other", "one": "One Giant Turning Shape", "grid": "Grid Of Turning Shapes", "drift": "Rows Drifting Left And Right", "gears": "Running Gears", "tunnel": "Endless Tunnel", "beat": "Shapes That Grow Forever", "word": "Drifting Letters"}
+
+
+def phantom_motion(rng, W, H, pal=None):
+    ch, v = rng.choice, rng.uniform
+    m = min(W, H)
+    want = params.get().background
+    nm, bg, C = ch(LOOPS)
+    bg = {"white": "#FFFFFF", "light": mix(bg, "#FFFFFF", 0.35), "dark": mix(bg, "#000000", 0.45)}.get(want, bg)
+    typed = "".join(q for q in params.typed() if q.isalnum() or q in "!?& ")[:16].strip()
+    lay = "word" if typed else ch(["pair", "pair", "one", "grid", "grid", "drift", "drift", "gears", "gears", "tunnel", "tunnel", "beat", "word"])
+    S = Stage(W, H, bg, C, m)
+    hair = m * 0.0062
+    spin = lambda k: (lambda a, b: (-b * k / (math.hypot(a, b) + 1e-9), a * k / (math.hypot(a, b) + 1e-9)))
+    grow = lambda k: (lambda a, b: (a * k / (math.hypot(a, b) + 1e-9), b * k / (math.hypot(a, b) + 1e-9)))
+    line = lambda a: (lambda _x, _y: (math.cos(a), math.sin(a)))
+    kinds = ["star", "star", "star", "heart", "ring", "flower", "gear", "square"]
+    word, kind = "", ch(kinds)
+    if lay == "word":
+        word = typed or ch(WORDS)
+        key = ch(["montserrat_bold", "bebas", "fredoka"])
+        a = ch([0.0, math.pi, 0.0, math.pi, -math.pi / 2, math.pi / 2])
+        split = rng.random() < 0.5
+        L = _set_words(word, key, W, H, wide=0.86, room=0.66, tall=2.2, narrow=0.40, broad=1.6)
+        for i, (G, x, y, w, h) in enumerate(L):
+            q = a + (math.pi if split and i % 2 else 0)
+            S.lay(G, x + w / 2, y + h / 2, (lambda _a, _b, x=x, y=y, w=w, q=q: (x + w / 2) / m * 0.55 * math.cos(q)), line(q), hair, None, (math.cos(q), math.sin(q), m * 1.3))
+    elif lay in ("pair", "one"):
+        across = W >= H
+        spots = [(W / 2, H / 2, m * 0.42)] if lay == "one" else [(W * f if across else W / 2, H / 2 if across else H * f, min(m * 0.40, max(W, H) * 0.215)) for f in (0.265, 0.735)]
+        J = _thing(rng, kind, 1.0)
+        for i, (x, y, r) in enumerate(spots):
+            k = 1 if i % 2 == 0 else -1
+            S.add([[(a * r, b * r) for a, b in q] for q in J], x, y, lambda a, b: 0.0, spin(k), hair * 1.15, k)
+    elif lay in ("grid", "beat"):
+        n = ch([2, 3, 3, 4])
+        nx, ny = max(1, round(W / m * n)), max(1, round(H / m * n))
+        cw, chh = W / nx, H / ny
+        r = min(cw, chh) * 0.41
+        J = [_thing(rng, kind, r)] if rng.random() < 0.6 else [_thing(rng, ch(kinds), r) for _ in range(3)]
+        rule = ch(["checks", "rows", "all"])
+        for j in range(ny):
+            for i in range(nx):
+                k = {"checks": 1 if (i + j) % 2 else -1, "rows": 1 if j % 2 else -1, "all": 1}[rule]
+                p = (i / nx + j / ny) * ch([0.5]) if lay == "beat" else (i * 0.13 + j * 0.21)
+                S.add(J[(i + j * 2) % len(J)], (i + 0.5) * cw, (j + 0.5) * chh, lambda a, b, p=p: p, spin(k) if lay == "grid" else grow(k), hair * (0.95 if n < 4 else 0.8), k if lay == "grid" else None)
+    elif lay == "drift":
+        n = ch([3, 4, 5])
+        ny = max(2, round(H / m * n))
+        chh = H / ny
+        r = chh * 0.40
+        nx = max(2, round(W / (chh * 1.12)))
+        kd = ch(["arrow", "arrow", "ring", "bolt", "heart", "square", "drop", "star"])
+        J = _thing(rng, kd, r)
+        kind = kd
+        for j in range(ny):
+            k = 1 if j % 2 == 0 else -1
+            for i in range(nx):
+                x = (i + 0.5) * W / nx
+                Q = [[(a * k, b) for a, b in q][::k] for q in J] if kd == "arrow" else J
+                S.add(Q, x, (j + 0.5) * chh, lambda a, b, x=x, k=k: x * k / (m * 0.9), line(0.0 if k > 0 else math.pi), hair * 0.95, None, (float(k), 0.0, m * 0.9))
+    elif lay == "gears":                                                      # wheels that catch in one another: every one turns against its neighbours
+        kind = "gear"
+        r0 = m * ch([0.17, 0.21, 0.26])
+        G = [(W * v(0.35, 0.65), H * v(0.35, 0.65), 12, 1, v(0, TAU))]
+        mod = r0 * 2 / 12                                                     # the breadth of a tooth: the same for all
+        rad = lambda z: z * mod / 2
+        for _ in range(7000):
+            x, y, z, k, a = ch(G)
+            z2, b = ch([7, 8, 9, 10, 12, 14, 16, 18]), v(0, TAU)
+            d = rad(z) + rad(z2) - 0.92 * mod
+            x2, y2 = x + d * math.cos(b), y + d * math.sin(b)
+            if not (-rad(z2) * 0.55 < x2 < W + rad(z2) * 0.55 and -rad(z2) * 0.55 < y2 < H + rad(z2) * 0.55):
+                continue
+            if all(math.hypot(x2 - q[0], y2 - q[1]) > (rad(z2) + rad(q[2])) * 1.03 or q[:2] == (x, y) for q in G):
+                # a tooth of one stands in a gap of the other
+                f = ((b - a) / TAU * z) % 1.0
+                a2 = b + math.pi + TAU / z2 * (0.5 + f)
+                G.append((x2, y2, z2, -k, a2))
+                if len(G) > 40:
+                    break
+        for x, y, z, k, a in G:
+            r = rad(z)
+            turn = lambda P, a=a: [(p * math.cos(a) - q * math.sin(a), p * math.sin(a) + q * math.cos(a)) for p, q in P]
+            holes = [_hoop(r * 0.20, 60)] if z < 9 else [_hoop(r * 0.16, 60)] + [[(p + r * 0.50 * math.cos(TAU * i / 5), q + r * 0.50 * math.sin(TAU * i / 5)) for p, q in _hoop(r * 0.155, 48)] for i in range(5)]
+            S.add([turn(_gear(z, r, 2.55 / z))] + [turn(q) for q in holes], x, y, lambda p, q, a=a: a / TAU, spin(k), hair * 0.85, k)
+    else:                                                                     # frames, one in another: they open towards one for ever
+        k = ch([1, 1, -1])
+        kind = ch(["ring", "square", "star", "heart", "flower"])
+        P = _thing(rng, kind, 1.0)[0]
+        n, z = ch([7, 9, 11]), 1.0
+        far = math.hypot(W, H) / m
+        q = (far * (1.05 if kind in ("ring", "flower") else 1.75) / 0.055) ** (1 / (2 * n))
+        for i in range(n):
+            big, small = 0.055 * q ** (2 * i + 1) * m, 0.055 * q ** (2 * i) * m
+            S.add([[(a * big, b * big) for a, b in P], [(a * small, b * small) for a, b in P]], W / 2, H / 2 + (m * 0.03 if kind == "heart" else 0), lambda a, b, i=i: i * 0.12 * k, grow(k), hair * (0.55 + 0.75 * i / n))
+    doc = S.end()
+    what = word.title() if word else {"star": "Star", "heart": "Heart", "ring": "Ring", "flower": "Flower", "gear": "Gear", "arrow": "Arrow", "square": "Square", "drop": "Drop", "bolt": "Lightning Bolt"}[kind]
+    say = SAY[lay]
+    title = f"Motion Illusion, {say}, {what} In {nm} Colors, Shapes That Seem To Move But Stand Still, Hypnotic Optical Illusion, Op Art Gradient Background"
+    inf = _out("phantom_motion", f"{what} Motion Illusion {nm}", title, [f"{what} Motion Illusion", f"{nm} Optical Illusion", "Hypnotic Op Art Shapes"], "Shapes that seem to move although they stand still.",
+               ["optical illusion", "motion illusion", "op art", "hypnotic", "rainbow", "gradient", "psychedelic", "trippy", "loop", "colorful", "spinning", "visual trick", what.lower(), nm.lower()], [C[1], C[4], C[6]], bg)
+    inf["own_page"] = True
+    return doc, inf
+
+
+STYLES = {"phantom_motion": "Shapes that seem to move (type a word)"}
+GENERATORS = {"phantom_motion": phantom_motion}

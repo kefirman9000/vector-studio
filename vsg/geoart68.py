@@ -275,10 +275,10 @@ def _three(rng):
     return rng.choice(["#000000", "#0B0B10", "#120608"]), rng.choice(LIGHTS), "screen"
 
 
-def prism_burst(rng, W, H, pal=None):
+def prism_burst(rng, W, H, pal=None, three=None):
     ch, v = rng.choice, rng.uniform
     m, A = min(W, H), W / H
-    bg, inks, mode = _three(rng)
+    bg, inks, mode = _three(rng) if three is None else three
     kinds = list(BURSTS)
     rng.shuffle(kinds)
     kind = kinds[0]
@@ -387,10 +387,10 @@ def prism_tiles(rng, W, H, pal=None):
 CONES = [("Orange", "#FF9A12", "#5A2408", "#140602"), ("Red", "#FF1E1E", "#4A0408", "#120103"), ("Blue", "#2A3CFF", "#0A0F5A", "#020314"), ("Pink", "#FF5FB4", "#5A0F4A", "#160412"), ("Green", "#2CE07A", "#06402A", "#02120C"), ("Cream", "#FFF0D2", "#3A2A24", "#0C0807"), ("Cyan", "#28D8F0", "#063A5A", "#020E18")]
 
 
-def ring_cone(rng, W, H, pal=None):
+def ring_cone(rng, W, H, pal=None, hues=None):
     ch, v = rng.choice, rng.uniform
     m, D = min(W, H), math.hypot(W, H)
-    nm, hot, low, black = ch(CONES)
+    nm, hot, low, black = ch(hues or CONES)
     how = ch(["bands", "bands", "blocks", "blocks", "fade", "fade", "split"])
     if how == "fade":
         C = ch(LOOPS)
@@ -423,8 +423,10 @@ def ring_cone(rng, W, H, pal=None):
         for k in range(3):
             for i in range(n):
                 f = (i + a) / n
+                if f > 0.88:                                                  # far away it is dark
+                    continue
                 x, y, r = ring(min(1.0, f + 0.012 * (k - 1) * (1 - f)))
-                plates[k] += _band(oval(x, y, r), max(m * 0.0022, m * 0.030 * (1 - f) ** 1.1 * min(1.0, f * n)), True)
+                plates[k] += _band(oval(x, y, r), max(m * 0.0022, m * 0.030 * (1 - f) ** 1.1 * min(1.0, f * n, max(0.02, (0.88 - f) * 9))), True)
         _mixed(doc, W, H, [_clip(_union(p), page, AND) for p in plates], ["#FF1E1E", "#1EFF3C", "#2A3CFF"], black, "screen")
     else:
         hue = _turn(8)

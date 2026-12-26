@@ -596,5 +596,5 @@ def _shadow_all(g, M, L, m, k):
     g.V = g.V * (1 - k * s)
 
 
-STYLES = {"lava_type": "Lava lamp letters (type a word)", "lava_glass": "Lava lamps in many shapes", "lava_tanks": "Isometric lava tanks", "lava_layers": "Dripping layers of lava"}
-GENERATORS = {"lava_type": lava_type, "lava_glass": lava_glass, "lava_tanks": lava_tanks, "lava_layers": lava_layers}
+STYLES = {"lava_type": "Lava lamp letters (type a word)", "lava_glass": "Lava lamps in many shapes", "lava_tanks": "Isometric lava tanks", "lava_lab": "Lava jars, towers and tank cities", "lava_layers": "Dripping layers of lava"}
+GENERATORS = {"lava_type": lava_type, "lava_glass": lava_glass, "lava_tanks": lava_tanks, "lava_lab": lava_lab, "lava_layers": lava_layers}
