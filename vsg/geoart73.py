@@ -9,7 +9,7 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import params
+from . import anim, params
 from .core import Doc, luminance, mix
 from .geoart import AND, SUB, _out, _put
 from .geoart62 import LAVA, Grid, _shadow, _sun
@@ -111,6 +111,31 @@ PAIRS = [("Black And White", "#F7F4EC", "#0E0D12", "#0E0D12", "#F7F4EC"), ("Hot 
          ("Sherbet", "#FFF0D8", "#FF8A5A", "#FF3F7A", "#FFF0D8"), ("Violet", "#150A32", "#5A34C8", "#FF8AE0", "#3A0F6A"), ("Cobalt", "#EEF0FF", "#2B3BFF", "#FF5A2E", "#FFE8C8"), ("Mustard", "#FFC93A", "#2A160A", "#E8402A", "#FFF0C8"), ("Mint", "#D8F8E8", "#0F8A6A", "#0F3A4A", "#8AF0C0")]
 
 
+def _slopes(U, most):
+    """The heights U, nowhere rising by more than most from one place to the next (their steep edges become slopes)."""
+    for _ in range(int(float(U.max()) / most) + 2):
+        for ax in (0, 1):
+            for z in (1, -1):
+                V = np.roll(U, z, ax)
+                if ax == 0:
+                    V[0 if z == 1 else -1] = U[0 if z == 1 else -1]
+                else:
+                    V[:, 0 if z == 1 else -1] = U[:, 0 if z == 1 else -1]
+                U = np.minimum(U, V + most)
+    return U
+
+
+def _finer(A, k):
+    """A on a net k times as fine; place (j, i) of the old one is (j k, i k) of the new one."""
+    r, c = A.shape
+    for ax, n in ((0, r), (1, c)):
+        q = np.arange((n - 1) * k + 1) / k
+        i = np.minimum(q.astype(int), n - 2)
+        t = (q - i)[:, None] if ax == 0 else (q - i)[None, :]
+        A = np.take(A, i, ax) * (1 - t) + np.take(A, i + 1, ax) * t
+    return _blur(A, k)
+
+
 def lava_lines(rng, W, H, pal=None):
     ch, v = rng.choice, rng.uniform
     want = params.get().background
@@ -130,6 +155,9 @@ def lava_lines(rng, W, H, pal=None):
         s = X * math.sin(an) + Y * math.cos(an)
     lift = ch([0.045, 0.060, 0.075])
     flow = _turn(5)
+    U = _blur(_slopes(np.maximum(U, 0.0), 1.5 * step / m / lift), 3)          # so gentle that no stripe gets thinner than a third of the others
+    z = 3 if anim.t() is not None else 2                                      # the stripes are finer than the wax: they get a finer net
+    s, U = _finer(s, z), _finer(U, z)
     G = np.cos(TAU * ((s + lift * U) * n - flow))
     page, o = _page(W, H), -RIM * step
     doc = Doc(W, H, a)
@@ -137,8 +165,8 @@ def lava_lines(rng, W, H, pal=None):
         doc.layer(q)
     wax = _clip(_areas(F, 0.0, step, o, o), page, AND)
     thin = v(0.15, 0.55)
-    S = _clip([r for r in _areas(G - thin, 0.0, step, o, o) if len(r) > 5], page, AND)
-    T = _clip([r for r in _areas(G + 0.25 - 0.55 * U, 0.0, step, o, o) if len(r) > 5], page, AND)
+    S = _clip([r for r in _areas(G - thin, 0.0, step / z, o, o) if len(r) > 5], page, AND)
+    T = _clip([r for r in _areas(G + 0.25 - 0.55 * U, 0.0, step / z, o, o) if len(r) > 5], page, AND)
     _put(doc, "Stripes", _clip(S, wax, SUB), b)
     _put(doc, "Lava", wax, c)
     _put(doc, "Stripes on the lava", _clip(T, wax, AND), d)

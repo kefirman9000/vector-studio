@@ -6,9 +6,11 @@
   warp_letters - a block of fat letters swelling in the middle
   slant_type   - a question and its answer, huge and slanted, edge to edge"""
 import math
+import random
 
 import pyclipper as pc
 
+from . import anim
 from .core import Doc, Shape, luminance, mix, polygon
 from .geoart import AND, SUB, _clip, _ell, _grad, _out, _page, _polys, _put, _rot, _stripes
 from .geoart3 import _rect
@@ -364,6 +366,9 @@ ROUTE = [["LUCK", "HEART", "CURIOSITY", "PURPOSE", "CLARITY"], ["START", "TRY", 
 WIRE = [("#0A0A0C", "#F4F4F2", "#FF1EC8"), ("#0A0A0C", "#F4F4F2", "#FF3B1E"), ("#F3F1EA", "#111114", "#FF3B1E"), ("#0B1E5A", "#F4F6FF", "#FFE01E"), ("#C8141E", "#FFF4EA", "#111114"), ("#D8FF3A", "#111114", "#6A3AFF")]
 
 
+SOFT = 26                                                              # steps from light to dark in a bar of an arrow
+
+
 def arrow_map(rng, W, H, pal=None):
     bg, ink, pop = rng.choice(WIRE)
     words = rng.choice(ROUTE)
@@ -423,13 +428,23 @@ def arrow_map(rng, W, H, pal=None):
         x, y = rng.uniform(0, W), rng.uniform(0, H)
         if all(math.hypot(x - a, y - b) > r + c + m * 0.08 for a, b, c in discs):
             discs.append((x, y, r))
-    wires = []
-    for i, (x, y, r) in enumerate(discs):
-        for a, b, c in rng.sample(discs, min(3, len(discs))):
-            if (a, b) != (x, y):
-                wires.append([(x, y), (a, b)])
-        t = rng.uniform(0, 6.3)
-        wires.append([(x, y), (x + 2 * W * math.cos(t), y + 2 * W * math.sin(t))])
+    wires, rays = [], []
+    for i in range(len(discs)):
+        wires += [(i, discs.index(o)) for o in rng.sample(discs, min(3, len(discs))) if o != discs[i]]
+        rays.append(rng.uniform(0, 6.3))
+    if anim.t() is not None:                                           # every disc wanders on its own round and never as far as the next one; the wires hold on
+        own = random.Random(round(sum(q[0] * 3 + q[1] for q in discs)))
+        t, moved = math.tau * anim.t(), []
+        for i, (x, y, r) in enumerate(discs):
+            room = min([math.hypot(x - a, y - b) - r - c for k, (a, b, c) in enumerate(discs) if k != i] + [m]) * 0.48
+            far = min(m * 0.13, room)
+            k, z, o, s = anim.per_loop(own.uniform(8, 11)), own.uniform(0, 6.3), own.uniform(0, 3.2), own.choice([-1, 1])
+            go = lambda q: (math.cos(k * q * s + z) * 0.86, math.sin(k * q * s + z + o * 0.4) * 0.5)
+            u, w_ = go(t)
+            moved.append((x + far * (u * math.cos(o) - w_ * math.sin(o)), y + far * (u * math.sin(o) + w_ * math.cos(o)), r))
+            rays[i] += 0.16 * math.sin(k * t * s + z)
+        discs = moved
+    wires = [[discs[a][:2], discs[b][:2]] for a, b in wires] + [[(x, y), (x + 2 * W * math.cos(q), y + 2 * W * math.sin(q))] for (x, y, _r), q in zip(discs, rays)]
     lw = m * 0.0018
     line = lambda p, q, w: [(p[0] - (q[1] - p[1]) / (math.hypot(q[0] - p[0], q[1] - p[1]) or 1) * w, p[1] + (q[0] - p[0]) / (math.hypot(q[0] - p[0], q[1] - p[1]) or 1) * w), (q[0] - (q[1] - p[1]) / (math.hypot(q[0] - p[0], q[1] - p[1]) or 1) * w, q[1] + (q[0] - p[0]) / (math.hypot(q[0] - p[0], q[1] - p[1]) or 1) * w),
                                (q[0] + (q[1] - p[1]) / (math.hypot(q[0] - p[0], q[1] - p[1]) or 1) * w, q[1] - (q[0] - p[0]) / (math.hypot(q[0] - p[0], q[1] - p[1]) or 1) * w), (p[0] + (q[1] - p[1]) / (math.hypot(q[0] - p[0], q[1] - p[1]) or 1) * w, p[1] - (q[0] - p[0]) / (math.hypot(q[0] - p[0], q[1] - p[1]) or 1) * w)]
@@ -463,17 +478,37 @@ def arrow_map(rng, W, H, pal=None):
         _put(doc, "Mix", _off(S, h * 0.045), ink)
         _put(doc, "Mix", _off(S, h * 0.018), bg)
         _put(doc, "Mix", S, ink)
-        for p, q in zip(P, P[1:]):
-            L = math.hypot(q[0] - p[0], q[1] - p[1])
-            n = max(1, round(L / (h * 0.95)))
-            hor = p[1] == q[1]
-            for z in range(n):
-                c = (z + 0.5) / n
-                for s in range(9):                                       # one soft dark bar, built from thinner and thinner bands
-                    f = (1 - s / 9) * L / n * 0.36
-                    x, y = p[0] + (q[0] - p[0]) * c, p[1] + (q[1] - p[1]) * c
-                    R = _rect(x - f, y - w * 1.05, x + f, y + w * 1.05) if hor else _rect(x - w * 1.05, y - f, x + w * 1.05, y + f)
-                    _put(doc, "Mix", _clip(_polys([R]), S, AND), mix(ink, bg, (s + 1) / 9))
+        legs = [math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(P, P[1:])]
+        n = max(1, round(sum(legs) / (h * 0.95)))
+        each = sum(legs) / n                                             # from one soft bar to the next, all the way along the arrow
+        run = 0.0 if anim.t() is None else anim.t() * anim.per_loop(1.3)
+        far = w * 1.05
+        tracks, t0 = [], 0.0                                             # (where it starts, where it ends, how a stretch of it looks): legs and the bends between them
+        for i, (p, q) in enumerate(zip(P, P[1:])):
+            L = legs[i]
+            ux, uy = (q[0] - p[0]) / L, (q[1] - p[1]) / L
+            a0, a1 = (w if i else -far), (L - w if i < len(legs) - 1 else L + far)
+            tracks.append((t0 + a0, t0 + a1, lambda c, d, p=p, ux=ux, uy=uy, t0=t0: [(p[0] + ux * (f - t0) - uy * g, p[1] + uy * (f - t0) + ux * g) for f, g in ((c, -far), (d, -far), (d, far), (c, far))]))
+            t0 += L
+            if i < len(legs) - 1:                                        # round the bend the bars turn like the hands of a clock
+                o = P[i + 2]
+                l2 = legs[i + 1]
+                vx, vy = (o[0] - q[0]) / l2, (o[1] - q[1]) / l2
+                kx, ky = q[0] - ux * w + vx * w, q[1] - uy * w + vy * w  # the inner corner
+                tracks.append((t0 - w, t0 + w, lambda c, d, kx=kx, ky=ky, ux=ux, uy=uy, vx=vx, vy=vy, t0=t0: [(kx, ky)] + [(kx + 3.2 * w * (-vx * math.cos(g) + ux * math.sin(g)), ky + 3.2 * w * (-vy * math.cos(g) + uy * math.sin(g))) for g in ((c + (d - c) * y / 6 - t0 + w) / (2 * w) * math.pi / 2 for y in range(7))]))
+        for z in range(-2, n + 3):
+            c = (z + 0.5 + run % 1.0) * each
+            for s in range(SOFT):                                        # one soft dark bar, built from thinner and thinner bands
+                f = (1 - s / SOFT) * each * 0.38
+                G_ = []
+                for lo, hi, shape in tracks:
+                    e0, e1 = max(lo, c - f), min(hi, c + f)
+                    if e1 > e0:
+                        G_ += _polys([shape(e0, e1)])
+                if G_:
+                    G_ = _clip(_union([r if pc.Orientation(r) else r[::-1] for r in G_]), S, AND)
+                    if G_:
+                        _put(doc, "Mix", G_, mix(ink, bg, (s + 1) / SOFT))
     seal(doc, W, H)
     seq = ", ".join(w.title() for w in words[:3])
     title = f"{seq} Word Diagram with Striped Arrows and Connected Circles, Bold Modern Typography Diagram, Network Style Motivational Background"

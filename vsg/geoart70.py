@@ -198,19 +198,20 @@ class Finish:
             _put(doc, "Liquid", area, _ramp(self.ramp, 0.02))
             N = 58 if u == 0.40 else int(max(26, min(58, 90 * u)))
             N = N if anim.t() is None else max(24, N * 3 // 4)
-            for q in range(1, N):
-                R = cut(at(T, q / N))
+            fine = _shades(T, lambda q: _ramp(self.ramp, q), step * 3840 / max(doc.width, doc.height), 0.012, 0.995, 220 if anim.t() is None else 190) if u >= 0.9 else [(q / N, _ramp(self.ramp, (q + 0.5) / N)) for q in range(1, N)]
+            for f, c in fine:
+                R = cut(at(T, f))
                 if R:
-                    _put(doc, "Liquid", R, _ramp(self.ramp, (q + 0.5) / N))
+                    _put(doc, "Liquid", R, c)
         elif look == "smooth":
             N = int(max(44, min(110, 150 * u)))
             N = N if anim.t() is None else N * 2 // 3
             a, b = float(F.min()), float(F.max())
             col = lambda f: _loop(self.loop, f * self.turn + self.seed)
             _put(doc, "Liquid", area, col(a))
-            for q in range(1, N):
-                f = a + (b - a) * q / N
-                _put(doc, "Liquid", cut(at(F, f)), col(f + (b - a) * 0.5 / N))
+            fine = _shades(F, col, step * 3840 / max(doc.width, doc.height), a, b, 300 if anim.t() is None else 240) if u >= 0.9 else [(a + (b - a) * q / N, col(a + (b - a) * (q + 0.5) / N)) for q in range(1, N)]
+            for f, c in fine:
+                _put(doc, "Liquid", cut(at(F, f)), c)
         elif look == "neon":
             _put(doc, "Liquid", area, self.bg)
             gy, gx = np.gradient(F)
@@ -265,6 +266,36 @@ def _finish(rng, looks):
 
 
 RIM = 6                                                                      # places beyond the page, so that its edge looks like the rest
+
+
+def _shades(T, col, wide, lo=0.0, hi=1.0, most=300):
+    """[(level, colour)] for shading the heights T so finely that no band can be told from the next: one step for every colour a
+    screen can show, fewer where the slope is so steep that they would be thinner than a pixel. col(f) = the colour at f;
+    wide: how many pixels of a 4K picture one square of the net takes."""
+    n = 2400
+    f = np.linspace(lo, hi, n + 1)
+    C = np.array([_rgb(col(q)) for q in f]) * 255.0
+    far = np.abs(np.diff(C, axis=0)).max(1)                                   # how much the colour changes from one to the next
+    gy, gx = np.gradient(T)
+    slope = np.hypot(gx, gy).ravel() / wide
+    bins = 60
+    at = np.clip(((T.ravel() - lo) / (hi - lo) * bins).astype(int), 0, bins - 1)
+    calm = np.array([np.percentile(slope[at == q], 8) if (at == q).sum() > 12 else 1.0 for q in range(bins)])
+    step = (hi - lo) / n
+    for unit in (1.0, 1.25, 1.6, 2.0, 2.6, 3.4):
+        out, seen, run, last = [], 0.0, 0.0, 0
+        for q in range(n):
+            seen, run = seen + far[q], run + step
+            if seen >= unit * 0.98 and (run / (calm[q * bins // n] + 1e-9) > 1.6 or seen >= 5):
+                if out:
+                    out[-1] = (out[-1][0], col((f[last] + f[q + 1]) / 2))
+                out.append((float(f[q + 1]), None))
+                seen, run, last = 0.0, 0.0, q + 1
+        if len(out) <= most:
+            break
+    if out:
+        out[-1] = (out[-1][0], col((f[last] + hi) / 2))
+    return out
 
 
 def _grid(W, H, fine=130000, rim=0):
@@ -555,11 +586,10 @@ def liquid_silk(rng, W, H, pal=None):
     doc.layer("Silk")
     doc.fine = anim.t() is not None
     page = _page(W, H)
-    N = 84 if anim.t() is None else 60
-    for q in range(1, N):
-        R = [z for z in _areas(T, q / N, step, -RIM * step, -RIM * step) if len(z) > 5]
+    for f, c in _shades(T, lambda q: _ramp(ramp, q), step * 3840 / max(W, H), 0.012, 0.995, 230 if anim.t() is None else 230):
+        R = [z for z in _areas(T, f, step, -RIM * step, -RIM * step) if len(z) > 5]
         if R:
-            _put(doc, "Silk", _clip(R, page, AND), _ramp(ramp, (q + 0.5) / N))
+            _put(doc, "Silk", _clip(R, page, AND), c)
     say = {"pool": "Crumpled", "drape": "Draped", "swirl": "Swirling"}[kind]
     title = f"{say} Liquid Silk In {nm}, Glossy Satin Folds, Smooth Flowing Metallic Fabric Background, Elegant Luxury Abstract Wallpaper"
     inf = _out("liquid_silk", f"{say} Silk {nm}", title, [f"{nm} Liquid Silk", "Glossy Satin Folds", "Flowing Chrome Fabric"], "Liquid silk with glossy folds.",

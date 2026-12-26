@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.251.0
+
+- **Word and arrow posters move**: the discs wander and take their wires along, and the shading runs along the arrows and round their corners.
+- **Silk without bands**: silk, satin and full page liquid chrome and gradients are shaded in every colour step a screen can show.
+- **Striped lava**: the stripes stay whole up to the edge of every blob, so they no longer break up and flicker.
+
 ## 1.250.0
 
 - **Matching sets**: open a design (or keep a few) and pick Make a batch > Matching set. It makes the same design in the same colours as a wide, vertical and square video and as pictures (wide, vertical, square, 4:5), all in one folder. You see every shape before you start, and your ticks are remembered.
