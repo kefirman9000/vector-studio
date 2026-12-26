@@ -1,11 +1,11 @@
-"""How wax moves in a lava lamp: a small simulation, no paths laid out beforehand.
+"""How wax moves in a lava lamp.
 
-The wax is made of drops that hold on to one another. Below it is warm: drops there take up heat, get lighter, bulge out of the
-pool and tear off as lumps. On the way up and at the top they cool and sink again. Whatever meets, sticks, flows together and is
-torn apart by the parts that are warmer or colder. So no two lumps are alike and nothing keeps to a lane.
+The wax is made of drops that hold on to one another. They are gathered in lumps, and every lump has a round of its own: slowly up,
+through the wax at the top, down again somewhere else, through the wax at the bottom. The rounds are crooked, now slower and now
+faster, and run into one another. What happens on the way is reckoned out, not drawn beforehand: lumps that meet push, squash,
+stick and flow together, and are pulled apart again into necks that break. A lump only turns round where it is out of sight.
 
-A video has to end as it began: of a long run the two moments are taken that lie one loop apart and look most alike (all drops are
-the same, so only the places count), and what is left between them is made up for little by little on the way."""
+In a video every lump goes on to the place of the next one of its round, which is as large: so the end is the beginning."""
 import math
 from functools import lru_cache
 
@@ -15,96 +15,129 @@ from . import anim
 
 TAU = math.tau
 SOFT = 0.0026                                                                 # how readily wax melts together (geoart62._melt), at scale 1
-# warming everywhere below, at the hot places; cooling, more higher up, at the top; lift; stiffness, stiffness close by; how much is a
-# full neighbourhood; the skin, how far it reaches; how fast warmth spreads in a lump; how well strangers hold together
-HEAT = (0.05, 1.8, 0.004, 0.010, 0.80, 1.2, 0.10, 0.16, 1.9, 0.12, 3.9, 1.5, 0.19)
-RATE = 0.45                                                                   # seconds of the lamp's own time in a second of video: slow and heavy
-DT, EVERY = 0.07, 1                                                           # seconds a step; every so many steps are kept
+DT, STEPS = 0.07, 12                                                          # a step of the reckoning; steps in a second of video
+SPEED = 0.045                                                                 # heights a second
+#       stiffness, stiffness close by; how much is a full neighbourhood; the skin, how far it reaches; how well strangers hold together
+WAX = (0.10, 0.16, 1.9, 0.12, 3.9, 0.45)
+STEM, PULL = 0.52, 2.2                                                       # how long the stem gets that a lump draws out of the wax it leaves, how firmly
+DAMP, KEEP, DRAG = 0.72, 0.9, 0.35                                            # how heavy the wax is; how closely a lump keeps to its round; how much those who touch take each other along
 
 
-def _start(R, bw, bh, a, n):
-    """Drops in lumps of all sizes, at any height; -> places, and which lump each was born in."""
-    P, G, g = [], [], 0
-    while len(P) < n:
-        k = min(int(R.choice([2, 3, 5, 7, 9, 12, 16, 20], p=[.08, .12, .19, .21, .20, .13, .05, .02])), n - len(P))
-        x, y = R.uniform(a, max(a * 1.01, bw - a)), R.uniform(0, bh)
-        for _ in range(k):
-            P.append((x + R.normal(0, 0.8 * a * math.sqrt(k)), y + R.normal(0, 0.8 * a * math.sqrt(k))))
-            G.append(g)
-        g += 1
-    return np.clip(np.array(P), [0, 0], [bw, bh]), np.array(G)
+def _rounds(R, bw, bh, a, n, secs, pace):
+    """The rounds: [(drops in a lump, lumps, places it moves on in one video, way(u) -> x, y)]."""
+    want = max(1, round(bw / 0.50))
+    big = [int(R.choice(z)) for z in ([13, 16, 20], [5, 6, 7], [8, 9, 11], [4, 5], [12, 15], [6, 8])][:max(2, min(6, want))]
+    if n < 45:
+        big = [max(3, round(k * max(0.45, n / 55))) for k in big[:2]]
+    round_ = 2 * (bh + 0.30)
+    go = secs * SPEED * pace / round_                                         # what part of its round a lump gets through
+    out, left, legs = [], n, 2 * len(big)
+    cells = R.permutation(legs)
+    for c, k in enumerate(big):
+        g = go * R.uniform(0.80, 1.25) * (1.12 if k < 8 else 0.92)            # small ones are a little quicker
+        most = max(2, min(9, round(left / (len(big) - c) / k)))
+        # how many lumps, and how many places on, so that it comes nearest to that
+        m, s = min(((m, s) for m in range(max(2, most - 1), most + 3) for s in range(1, m + 3)), key=lambda q: abs(math.log(q[1] / q[0] / g)) + 0.07 * abs(q[0] - most))
+        left -= m * k
+        r = a * math.sqrt(k * 0.30) + a
+        room = max(0.0, bw - 1.1 * r)
+        X = [0.55 * r + room * (cells[2 * c + e] + R.uniform(0.15, 0.85)) / legs for e in (0, 1)]
+        W = [(R.uniform(0.03, 0.12) * min(1.0, bw), R.uniform(0, TAU), R.uniform(0.02, 0.05) * min(1.0, bw), R.uniform(0, TAU)) for _ in (0, 1)]
+        warp = [(R.uniform(0.12, 0.34) / q, q, R.uniform(0, TAU)) for q in (1, 2, 3)]
+        deep = 1.25 * r + 0.06
+
+        def way(u, X=X, W=W, warp=warp, deep=deep, r=r):
+            u = (u + sum(b / TAU * np.sin(TAU * q * u + p) for b, q, p in warp)) % 1.0
+            f = np.abs(2 * u - 1)                                             # 1 below, 0 above: up in the first half, down in the second
+            y = np.clip((bh + 2 * deep) * f - deep, -deep * 0.94, bh + deep * 0.94)
+            up, down = (X[z] + W[z][0] * np.sin(4.2 * y / bh + W[z][1]) + W[z][2] * np.sin(9.5 * y / bh + W[z][3]) for z in (0, 1))
+            t = np.clip((u - 0.455) / 0.09, 0, 1) - np.clip((u - 0.955) / 0.09, 0, 1) - np.clip((u + 0.045) / 0.09, 0, 1) + 1.0        # over to the other side while nobody sees it
+            t = np.clip(t, 0, 1)
+            t = t * t * (3 - 2 * t)
+            return np.clip(up * (1 - t) + down * t, 0.5 * r, max(0.5 * r, bw - 0.5 * r)), y
+        out.append((k, m, s, way))
+    return out
 
 
-def _run(R, bw, bh, a, n, secs, keep, onto=None):
-    """Simulate; -> (places of the drops, their warmth, the lumps), one picture every EVERY steps for the last `keep` seconds.
+def _run(R, bw, bh, a, n, secs, pace, loops):
+    """-> places of the drops at every step of the last loops, the lump of each drop, the lump whose place each lump takes, its round."""
+    K = _rounds(R, bw, bh, a, n, secs, pace)
+    N = max(12, round(secs * STEPS))
+    size = np.array([k for k, m, s, w in K for _ in range(m)])
+    line = np.array([c for c, (k, m, s, w) in enumerate(K) for _ in range(m)])
+    base = np.cumsum([0] + [m for k, m, s, w in K])
+    nxt = np.array([base[c] + (j + s) % m for c, (k, m, s, w) in enumerate(K) for j in range(m)])
+    L = len(size)
+    G = np.repeat(np.arange(L), size)
+    n = len(G)
+    off = [R.uniform(0, 1) for _ in K]
 
-    onto: (places, warmth, lumps, spots and rates, time) to go on from, and the run to slip into by the end: (its places, its lumps)."""
-    if onto is None:
-        P, G = _start(R, bw, bh, a, n)
-        T = np.clip(0.5 + R.normal(0, 0.35, n)[G], 0, 1)
-        own = R.uniform(0.6, 1.5, n)[G]                                       # some take up heat faster than others
-        spots = [(R.uniform(0, bw), R.uniform(0.05, 0.13), R.uniform(0, TAU), R.uniform(0.10, 0.22)) for _ in range(max(2, round(bw / 0.45)))]
-        V, at, goal = np.zeros_like(P), 0, None
-    else:
-        (P, V, T, G, own, spots, at), goal, G2 = onto
-        kin2 = np.where(G2[:, None] == G2[None], 1.0, HEAT[12])
-    kin = np.where(G[:, None] == G[None], 1.0, HEAT[12])                      # what was one lump holds together best: after a meeting it may come apart again
-    rc = 2.7 * a
-    out, warm, steps = [], [], round(secs / DT)
-    first = steps - round(keep / DT)
-    kin1 = kin
-    eye = np.eye(n, dtype=bool)
-    lift, damp = HEAT[5], 0.72
-    for s in range(steps):
-        t = (s + at) * DT
-        if goal is not None:                                                  # little by little into the other run, still as wax
-            e = min(1.0, s / steps)
-            e = e * e * (3 - 2 * e)
-            kin = kin1 * (1 - e) + kin2 * e
-        D = P[:, None] - P[None]
-        d = np.sqrt((D ** 2).sum(2)) + 1e-6
-        near = (d < rc) & ~eye
+    def goals(t):                                                             # t in loops
+        x, y = zip(*(w((np.arange(m) + s * t) / m + o) for (k, m, s, w), o in zip(K, off)))
+        return np.stack([np.concatenate(x), np.concatenate(y)], 1)
+    Z = goals(0.0)
+    # a lump comes out of the pool like a column, gets a head and a stem that grows thin, and lets go: most of the drops are in the
+    # head, a few hang back, one behind the other
+    rank = np.concatenate([(np.arange(k) + 0.5) / k for k in size])
+    tail = np.clip((rank - 0.50) / 0.50, 0, 1) ** 1.25
+    tail = tail - (np.bincount(G, tail, L) / size)[G]
+    long = STEM * R.uniform(0.35, 1.15, L) * np.clip(0.45 + size / 16.0, 0.6, 1.25)
+    long = np.array([long[base[c]] for c in line])                            # the same for all of one round
+    half = a * np.sqrt(size * 0.30) + a
+
+    def stem(Z, up):
+        d = np.where(up > 0, bh - 0.12 - Z[:, 1], Z[:, 1] - 0.10) + half      # how far it has come out
+        q = np.clip(d / (0.30 + 2 * half), 0, 1) - np.clip((d - 2.2 * half - 0.30) / 0.22, 0, 1)
+        return np.clip(q, 0, 1) * long * np.where(up > 0, 1.0, 0.75)
+    P = Z[G] + R.normal(0, 1, (n, 2)) * (0.62 * a * np.sqrt(size[G] * 0.5))[:, None] * 0.7
+    V = np.zeros_like(P)
+    kin = np.where(G[:, None] == G[None], 1.0, WAX[5])
+    rc, own, reach = 2.7 * a, np.diag_indices(n), (WAX[4] * a) ** 2
+    out = []
+    warm = round(1.5 * STEPS / 0.4)
+    for st in range(-warm, loops * N + 1):
+        D0 = P[:, None] - P[None]
+        dx, dy = D0[..., 0], D0[..., 1]
+        d2 = dx * dx + dy * dy
+        d2[own] = 9e9
+        at = np.flatnonzero(d2.ravel() < reach)
+        I, J = at // n, at % n
+        d = np.sqrt(d2.ravel()[at]) + 1e-6
+        dx, dy, kn = dx.ravel()[at], dy.ravel()[at], kin.ravel()[at]
+        add = lambda z: np.bincount(I, z, n)
         # wax keeps its volume and its skin is taut: too close pushes apart, too thinly pulls together (double density relaxation)
-        q = np.where(near, 1 - d / rc, 0.0)
-        dens, tight = (q * q).sum(1), (q * q * q).sum(1)
-        p1, p2 = HEAT[6] * (dens - HEAT[8]), HEAT[7] * tight
-        f = (p1[:, None] + p1[None]) * q + (p2[:, None] + p2[None]) * q * q
-        z = np.clip((d - 1.5 * a) / (HEAT[10] * a - 1.5 * a), 0, 1)
-        f = f - HEAT[9] * kin * np.sin(math.pi * z)                                 # the skin: draws a lump round, and lumps that touch into one
-        F = (f[..., None] * D / d[..., None]).sum(1)
-        w = q
-        w = w * kin
-        k = w.sum(1, keepdims=True)
-        mean = (w @ V) / np.maximum(k, 1e-6)
-        # heat: from below, in places that wander; lost on the way up; shared by neighbours
-        heat = sum(np.exp(-((P[:, 0] - x - 0.18 * math.sin(t * q + p)) / b) ** 2) * (0.55 + 0.45 * math.sin(t * q * 2.3 + p * 3)) for x, q, p, b in spots)
-        low = np.clip((P[:, 1] - (bh - 0.30)) / 0.20, 0, 1)
-        high = 1 - P[:, 1] / bh
-        T = T + DT * (own * low * (HEAT[0] + HEAT[1] * heat) * (1.25 - T) - (HEAT[2] + HEAT[3] * high + HEAT[4] * np.clip((0.16 - P[:, 1]) / 0.16, 0, 1)) * T)
-        T = T + HEAT[11] * DT * ((w @ T) / np.maximum(k[:, 0], 1e-6) - T) * (k[:, 0] > 0)
-        T = np.clip(T, 0, 1.2)
-        want = F
-        want[:, 1] -= lift * (T - 0.50)
-        want += 0.012 * np.stack([np.sin(P[:, 1] * 5.1 + t * 0.31 + 1.3 * np.sin(P[:, 0] * 3)), np.sin(P[:, 0] * 4.3 - t * 0.23)], 1)      # the liquid round it is never quite still
-        if goal is not None:
-            to = goal[min(len(goal) - 1, s // EVERY)] - P
-            all_ = (w @ to + to) / (k + 1)                                    # neighbours go together as long as they can
-            want = want + e * 1.6 * (all_ + (to - all_) * e)
-        V = V * damp + (1 - damp) * (want * 0.55 + np.where(k > 0.15, mean, want) * 0.45 + 0.0)
-        lies = 1 - 0.55 * np.clip(1 - np.minimum(P[:, 1], bh - P[:, 1]) / 0.14, 0, 1)       # it clings a little to the bottom and to the top
-        P = P + V * DT * lies[:, None]
-        for ax, hi in ((0, bw), (1, bh)):                                     # the glass
-            P[:, ax] = np.clip(P[:, ax], 0, hi)
-        if s >= first and (s - first) % EVERY == 0:
+        q = np.maximum(1 - d / rc, 0.0)
+        q2 = q * q
+        p1, p2 = WAX[0] * (add(q2) - WAX[2]), WAX[1] * add(q2 * q)
+        f = (p1[I] + p1[J]) * q + (p2[I] + p2[J]) * q2
+        f = f - WAX[3] * kn * np.sin(math.pi * np.clip((d - 1.5 * a) / (WAX[4] * a - 1.5 * a), 0, 1))              # the skin: draws a lump round, and lumps that touch into one
+        f /= d
+        F = np.stack([add(f * dx), add(f * dy)], 1)
+        w = q * kn
+        k = add(w)[:, None]
+        mean = np.stack([add(w * V[J, 0]), add(w * V[J, 1])], 1) / np.maximum(k, 1e-6)
+        Z1 = goals(max(0, st + 1) / N)                                        # every lump as a whole is on its way; its shape is left to itself
+        mid = np.stack([np.bincount(G, P[:, 0], L), np.bincount(G, P[:, 1], L)], 1) / size[:, None]
+        jump = np.abs(Z1 - Z).max(1) > 0.2
+        go = np.where(jump[:, None], 0, (Z1 - Z) / DT) + KEEP * np.clip(Z1 - mid, -0.25, 0.25)
+        up = np.where(jump, 0, np.sign(Z[:, 1] - Z1[:, 1]))
+        ln = stem(Z1, up) * np.abs(up)
+        Z = Z1
+        pull = PULL * np.clip(tail * (up * ln)[G] - (P[:, 1] - mid[G, 1]), -0.2, 0.2) * np.clip(ln[G] / 0.08, 0, 1)
+        want = go[G] + F
+        want[:, 1] += pull
+        want = want * (1 - DRAG) + np.where(k > 0.15, mean, want) * DRAG
+        V = V * DAMP + (1 - DAMP) * want
+        P = P + V * DT
+        P[:, 0] = np.clip(P[:, 0], 0, bw)
+        if st >= 0:
             out.append(P.copy())
-            warm.append(T.copy())
-    return np.array(out), np.array(warm), G, own, spots, first
+    return np.array(out), G, nxt, line, N
 
 
-def _pairs(A, B, ka, kb):
-    """Which drop of B stands for which of A, so that all together have the shortest way (the Hungarian method)."""
-    C = ((A[:, None] - B[None]) ** 2).sum(2) + 25.0 * (ka[:, None] != kb[None])          # a colour stays with its colour
-    n = len(A)
+def _pairs(C):
+    """Which of the others stands for which of these, so that all together cost least (the Hungarian method). C: what each pair costs."""
+    n = len(C)
     u, v, p, way = np.zeros(n + 1), np.zeros(n + 1), np.zeros(n + 1, int), np.zeros(n + 1, int)
     for i in range(1, n + 1):
         p[0], j0 = i, 0
@@ -128,47 +161,33 @@ def _pairs(A, B, ka, kb):
             p[j0], j0 = p[j1], j1
     out = np.zeros(n, int)
     out[p[1:] - 1] = np.arange(n)
-    return out, float(np.sqrt(np.take_along_axis(C, out[:, None], 1).mean()))
+    return out
 
 
 @lru_cache(maxsize=80)
 def _film(seed, bw, bh, a, n, secs, pace, kinds=1):
-    """The run for one loop: where the drops are, at equal steps in time; the last picture is the first one again.
+    """The run for one loop: where the drops are, at equal steps in time, with the picture before the first and after the last.
     -> (places, the colour of every drop: whole lumps have one)."""
     R = np.random.default_rng(seed)
     if secs is None:
-        S, _w, G = _run(R, bw, bh, a, n, 11.0, DT * EVERY)[:3]
-        return S[-1:], G % kinds
-    gap = max(16, round(secs * RATE * pace / (DT * EVERY)))
-    S, W, G, own, spots, first = _run(R, bw, bh, a, n, 130 + 2 * gap * DT, 118 + 2 * gap * DT)
-    # how full each part of the glass is, coarsely: to find moments that look alike
-    c = 0.11
-    gx, gy = np.arange(0, bw + c, c), np.arange(0, bh + c, c)
-    near = lambda q, g: np.exp(-((S[:, :, q, None] - g) / c) ** 2)
-    full = np.einsum("tnx,tny->txy", near(0, gx)[::2], near(1, gy)[::2])
-    free = np.clip((bh - gy) / 0.2, 0.15, 1)                                  # what lies in the pool is hardly seen
-    e = gap // 2
-    far = (((full[e:] - full[:-e]) * free) ** 2).sum((1, 2))
-    # the loop: the run from i on, slipping into what went before i, so that it ends where it began
+        S, G, _n, line, _N = _run(R, bw, bh, a, n, 10.0, pace, 1)
+        return S[60:61], line[G] % kinds
+    S, G, nxt, line, N = _run(R, bw, bh, a, n, secs, pace, 3)
+    n = S.shape[1]
     best = None
-    half = gap // 2
-    far = far[:max(1, (len(S) - 2 * gap) // 2)]
-    goes = np.sqrt(((S[half:] - S[:-half]) ** 2).sum(2)).mean(1)              # and where a good deal happens
-    goes = goes[gap:gap + 2 * len(far):2][:len(far)]
-    far = np.where(goes >= np.quantile(goes, 0.4), far, np.inf)
-    for q in np.argsort(far)[:36]:
-        q = int(q) * 2                                                        # one loop earlier than i
-        to, cost = _pairs(S[min(len(S) - 1, q + gap + half)], S[q + half], G % kinds, G % kinds)
-        cost = cost - 0.25 * goes[q // 2]
-        if best is None or cost < best[0]:
-            best = cost, q, to
-    _c, q, to = best
-    i = q + gap
-    V = (S[i + 1] - S[i - 1]) / (2 * DT * EVERY)
-    L = _run(R, bw, bh, a, n, gap * DT * EVERY, gap * DT * EVERY, ((S[i], V, W[i], G, own, spots, first + i * EVERY), S[q:i + 1][:, to], G[to]))[0]
-    rest = S[i][to] - L[-1]                                                   # hardly anything
-    L = L + rest * (np.linspace(0, 1, len(L)) ** 3)[:, None, None]
-    return np.concatenate([L[-2:-1][:, np.argsort(to)], S[i:i + 1], L, L[:1][:, to]]), G % kinds        # with the picture before the first and after the last
+    for i in (N, 2 * N):                                                      # by then it has settled into its round
+        to = np.zeros(n, int)
+        A, B = S[i], S[i - N]                                                 # at the end of a loop a lump stands where the next one stood at its beginning
+        for g in range(len(nxt)):
+            I, J = np.flatnonzero(G == g), np.flatnonzero(G == nxt[g])
+            to[I] = J[_pairs(((A[I][:, None] - B[J][None]) ** 2).sum(2))]
+        rest = B[to] - A
+        if best is None or np.abs(rest).max() < np.abs(best[2]).max():
+            best = i, to, rest
+    i, to, rest = best
+    L = S[i - N:i + 1] + rest * np.linspace(0, 1, N + 1)[:, None, None]
+    L = np.concatenate([L[-2:-1][:, np.argsort(to)], L, L[1:2][:, to]])
+    return L, line[G] % kinds
 
 
 def lamp(rng, w, h, m, size=1.0, busy=1.0, top=0.0, low=None, pace=1.0, kinds=1):

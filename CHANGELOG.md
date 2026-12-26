@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.248.6
+
+- Lava no longer turns back half way: every lump keeps going the way it is heading and only turns round out of sight, inside the wax at the top or bottom.
+- Lumps leave the pool like in a real lamp: a column rises, gets a head and a thin stem, lets go, and sometimes leaves a bead behind.
+- Lava videos start rendering several times faster.
+
 ## 1.248.5
 
 - Large lumps of lava have one smooth shine instead of many small ones.
