@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.250.0
+
+- **Matching sets**: open a design (or keep a few) and pick Make a batch > Matching set. It makes the same design in the same colours as a wide, vertical and square video and as pictures (wide, vertical, square, 4:5), all in one folder. You see every shape before you start, and your ticks are remembered.
+
 ## 1.249.0
 
 34 new styles:

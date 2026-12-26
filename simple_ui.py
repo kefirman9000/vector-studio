@@ -380,6 +380,7 @@ class SimpleMode:
         bmm.add_command(label="✅ Review first (pick the keepers)", command=self._simple_review)
         bmm.add_command(label="⚡ Straight to files", command=self._simple_auto)
         bmm.add_command(label="🏳 Every flag in one style…", command=self._every_flag)
+        bmm.add_command(label="🧩 Matching set: every shape + video…", command=self._matching_set)
         bmm.add_separator()
         bmm.add_command(label="🧪 Open in Batch for more options…", command=self._simple_to_batch)
         bm["menu"] = bmm
@@ -1438,14 +1439,14 @@ class SimpleMode:
         if self._run_bg(work, "Making videos…"):
             self.s_status.configure(text=f"Making video(s) of {n} design(s)… this takes a few minutes each.")
 
-    def _video_job(self, opt, items, base=None):
+    def _video_job(self, opt, items, base=None, folder=None):
         """The work of one video run (to run on its own, or after a vector save in a Both run): (work, folder, count).
         Call it on the UI thread (it reads the output folder setting); the work itself runs in the background."""
         import csv
         from vsg import anim
         kept = items
         base = base or self.settings()["out"]
-        folder = os.path.join(base, "videos", datetime.datetime.now().strftime("%Y-%m-%d %H%M%S"))
+        folder = folder or os.path.join(base, "videos", datetime.datetime.now().strftime("%Y-%m-%d %H%M%S"))
 
         def work():
             os.makedirs(folder, exist_ok=True)
@@ -2212,6 +2213,147 @@ class SimpleMode:
         if self._run_bg(lambda: self._then_videos(self._run_settings(s), out, vopt, base), "Making designs…"):
             self.s_status.configure(text=f"Making {s['count']} {s['category'].lower()}{' and their videos' if out == 'both' else ''}… "
                                          "you can keep browsing meanwhile.")
+
+    MATCH = (("wide", "Wide 16:9", 16 / 9), ("vertical", "Vertical 9:16", 9 / 16), ("square", "Square 1:1", 1.0), ("tall", "Tall 4:5", 4 / 5))
+
+    @staticmethod
+    def _match_cands(items, shapes):
+        """The designs of a matching set as pictures: every design once in each of the shapes (keys of MATCH), in its own colours."""
+        ratio = {k: q for k, _n, q in SimpleMode.MATCH}
+        out = []
+        for c in items:
+            s = c["s"]
+            th = c["img"].copy()
+            th.thumbnail((360, 360))
+            sig = (compliance.dhash(th), compliance.color_sig(th))            # remembered, so later batches don't repeat this design
+            for k in shapes:
+                W, H = batch.size_for(s["category"], ratio[k])
+                out.append({"category": s["category"], "style": c["style"], "seed": c["seed"], "season": c.get("season", s["season"]), "mood": s["mood"], "params": s["params"],
+                            "W": W, "H": H, "palette": "", "meta": {}, "keep": True, "meta_override": c.get("meta_override"), "sig": sig, "file_name": f"{c['style']}-{c['seed']}-{k}"})
+        return out
+
+    def _matching_set(self):
+        """The design on screen (or all kept ones) as wide, vertical and square videos and as pictures, all in the same colours, in one folder."""
+        cur, kept = None if self._b_many() else self.s_cur, list(self.s_kept)            # (the wall shows many designs: then it is the kept ones)
+        if not cur and not kept:
+            messagebox.showinfo("Vector Studio", "Open one design (click it) or keep a few first, then turn them into a matching set.")
+            return
+        ui = self.ui
+        win = tk.Toplevel(self)
+        win.title("Matching set")
+        win.transient(self)
+        f = ttk.Frame(win, padding=16)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text="🧩 Matching set", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(f, text="One design in every shape you need, laid out again for each one in the same colours. Everything goes into one folder.",
+                  style="Hint.TLabel", wraplength=640).pack(anchor="w", pady=(2, 10))
+        which = tk.StringVar(value="cur" if cur else "kept")
+        if cur and kept:
+            wr = ttk.Frame(f)
+            wr.pack(anchor="w", pady=(0, 8))
+            ttk.Radiobutton(wr, text="The design on screen", variable=which, value="cur").pack(side="left", padx=(0, 14))
+            ttk.Radiobutton(wr, text=f"All {len(kept)} kept designs" if len(kept) > 1 else "The kept design", variable=which, value="kept").pack(side="left")
+        was = {"v": ui.get("set_videos", ["wide", "vertical", "square"]), "p": ui.get("set_pictures", ["wide"])}
+        g = ttk.Frame(f)
+        g.pack(anchor="w")
+        seen, ticks = [], {"v": {}, "p": {}}
+        for i, (k, name, _q) in enumerate(self.MATCH):
+            ttk.Label(g, text=name).grid(row=0, column=i + 1, padx=8)
+            lb = tk.Label(g, bg=self.canvas_bg, width=1)
+            lb.grid(row=1, column=i + 1, padx=8, pady=(4, 6))
+            seen.append(lb)
+        for j, (t, label) in enumerate((("v", "🎞 Video"), ("p", "🖼 Picture"))):
+            ttk.Label(g, text=label).grid(row=j + 2, column=0, sticky="w", padx=(0, 10))
+            for i, (k, _name, _q) in enumerate(self.MATCH):
+                if t == "v" and k == "tall":
+                    continue
+                ticks[t][k] = tk.BooleanVar(value=k in was[t])
+                ttk.Checkbutton(g, variable=ticks[t][k], command=lambda: count()).grid(row=j + 2, column=i + 1)
+        vopt = dict(self._video_opt(), ratio=None)
+        ttk.Label(f, text=f"Videos: {vopt['seconds']:g} seconds, {str(vopt['size']).upper()}, {vopt['fps']} fps (change this in 🎞 Videos…). Pictures come in the formats you have on.\n"
+                          "Stock sites can turn down the same picture in several shapes: send them one, and use the others for posts, prints and your own shop.",
+                  style="Hint.TLabel", wraplength=640).pack(anchor="w", pady=(10, 0))
+        st = {"job": 0, "ready": []}
+
+        def items():
+            return [cur] if which.get() == "cur" else kept
+
+        def chosen():
+            return [k for k, v in ticks["v"].items() if v.get()], [k for k, v in ticks["p"].items() if v.get()]
+
+        def count(*_a):
+            v, p = chosen()
+            n, a, b = len(items()), len(v) * len(items()), len(p) * len(items())
+            what = " + ".join(q for q in (f"{a} video{'s' * (a != 1)}" if a else "", f"{b} picture{'s' * (b != 1)}" if b else "") if q)
+            go.configure(text=f"Make {what}" if n and what else "Make", state="normal" if what else "disabled")
+
+        def preview(*_a):
+            st["job"] += 1
+            job, cs = st["job"], self._match_cands(items()[:1], [k for k, _n, _q in self.MATCH])
+
+            def work():
+                for i, c in enumerate(cs):
+                    if job != st["job"]:
+                        return
+                    z = 1000 / max(c["W"], c["H"])
+                    try:
+                        doc, _i, _m = batch.build(batch.CATEGORIES[c["category"]][1], dict(c, W=round(c["W"] * z), H=round(c["H"] * z)), params.RenderParams.from_dict(dict(c["params"])))
+                        im = render(doc, 400).convert("RGB")
+                        im.thumbnail((210, 190))
+                        st["ready"].append((job, i, im))
+                    except Exception as e:
+                        self.q.put((f"Matching set preview: {e}", {}))
+            threading.Thread(target=work, daemon=True).start()
+            count()
+
+        def poll():
+            if not win.winfo_exists():
+                st["job"] += 1
+                return
+            while st["ready"]:
+                job, i, im = st["ready"].pop(0)
+                if job == st["job"]:
+                    st[i] = ImageTk.PhotoImage(im)
+                    seen[i].configure(image=st[i], width=im.width)
+            win.after(120, poll)
+
+        def make():
+            v, p = chosen()
+            ui.update(set_videos=v, set_pictures=p)
+            s = self.settings()
+            todo = [dict(c) for c in items()]
+            cs = self._match_cands(todo, p)
+            vids = []
+            for c in todo:
+                W, H = batch.size_for(c["s"]["category"], 16 / 9)
+                vids.append(dict(c, s=dict(c["s"], W=W, H=H, rand_size=None)))
+            opt = dict(vopt, shapes=v)
+            vids = self._with_moves(vids, opt)
+            os.makedirs(s["out"], exist_ok=True)
+            self.s_pb["maximum"], self.s_pb["value"] = max(1, len(cs)), 0
+            self._s_saving = -1
+
+            def job():
+                home = None
+                if cs:
+                    home, _rec = batch.export(cs, s["fmt"], s["out"], s["embed"], self._progress, self.stop_flag.is_set, False, s["sites"], False, False, s["formats"])
+                if v and not self.stop_flag.is_set():
+                    self._video_job(opt, vids, s["out"], os.path.join(home, "videos") if home else None)[0]()
+                if home and not self.stop_flag.is_set():
+                    self._progress(f"✔ Matching set saved in {home}", folder=home, done=1, total=1)
+            if self._run_bg(job, "Making the set…"):
+                self.s_status.configure(text="Making the matching set… you can keep browsing meanwhile.")
+                win.destroy()
+            else:
+                self._s_saving = False
+        br = ttk.Frame(f)
+        br.pack(fill="x", pady=(12, 0))
+        go = ttk.Button(br, text="Make", style="Accent.TButton", command=make)
+        go.pack(side="right")
+        ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right", padx=6)
+        which.trace_add("write", preview)
+        preview()
+        poll()
 
     def _every_flag(self):
         """Pick one flag style and make it of every flag (or some groups of them), straight to files."""
