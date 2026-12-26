@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.252.1
+
+- **Striped lava**: the lines on and round the blobs no longer fold back on themselves and break into small flashing cells.
+
 ## 1.252.0
 
 - **19 new styles**, most of them motion illusions: melting clowns and aliens, computer windows, a night city, swirls, waves, 3D solids, icons, tiles, spinning and trick shapes, lava, cubes, sign figures, a hatched city, glowing words and linked letters.
