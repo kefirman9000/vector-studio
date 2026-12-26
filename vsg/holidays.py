@@ -615,3 +615,6 @@ GENERATORS.update(_g71.LUCK_G)
 STYLES["os_luck"], GENERATORS["os_luck"] = _ros6.DAY["os_luck"], _ros6.DAY_GEN["os_luck"]
 from . import moods as _md  # noqa: E402
 STYLES["mood_spooky"], GENERATORS["mood_spooky"] = _md.STYLES["mood_spooky"], _md.GENERATORS["mood_spooky"]
+from . import geoart79 as _g79  # noqa: E402
+STYLES.update(_g79.LUCK_S)
+GENERATORS.update(_g79.LUCK_G)

@@ -111,8 +111,9 @@ class Stage:
             G = _clip(G, _polys([[(x + a, y + b) for a, b in r] for r in rings[1:]]), SUB)
         s.lay(G, x, y, phase, go, wide, swirl, flat)
 
-    def lay(s, G, x, y, phase, go, wide, swirl=None, flat=None):
-        """swirl: rounds of colour in one turn about the middle; flat: (direction, length of a round) of a colour that runs straight."""
+    def lay(s, G, x, y, phase, go, wide, swirl=None, flat=None, out=0, within=None):
+        """swirl: rounds of colour in one turn about the middle; flat: (direction, length of a round) of a colour that runs straight.
+        out: 1 = it seems to swell everywhere, -1 = to shrink (in place of go). within: the edge is only drawn inside this."""
         n = s.n
         G = _clip(G, s.page, AND)
         if not G:
@@ -130,7 +131,7 @@ class Stage:
         elif flat:
             dx, dy, length = flat
             Q = [((a / SC - x) * dx + (b / SC - y) * dy) for r in G for a, b in r]
-            lo, hi, st = min(Q), max(Q), length / 240
+            lo, hi, st = min(Q), max(Q), max(length / 240, s.m * 0.0016)          # small things need fewer steps
             k = max(1, math.ceil((hi - lo) / st))
             R = s.m * 4
             for i in range(k):
@@ -142,8 +143,13 @@ class Stage:
             put(s.fill, base, G)
         # the edge
         import pyclipper as pc
+        mine = {} if within else s.edge
         for r in G:
-            P = _dense([(a / SC, b / SC) for a, b in r], max(1.0, s.m * 0.006))
+            P = [(a / SC, b / SC) for a, b in r]
+            step = max(1.0, s.m * 0.006)
+            if swirl:                                                         # small round things need shorter pieces
+                step = max(1.0, min(step, sum(math.dist(a, b) for a, b in zip(P, P[1:] + P[:1])) / 90))
+            P = _dense(P, step)
             if len(P) < 3:
                 continue
             sg = 1 if pc.Area(r) > 0 else -1                                  # which side is outside
@@ -161,11 +167,16 @@ class Stage:
             for i in range(len(P)):
                 a, b = A[i], A[(i + 1) % len(P)]
                 c = (a + b) / 2
-                gx, gy = go(c[0] - x, c[1] - y)
-                z, za, zb = (q[0] * gx + q[1] * gy for q in (N1[i], at_a[i], at_b[i]))                   # in front (1), behind (-1), or beside it (0)
+                if out:
+                    z = za = zb = out if pc.Orientation(r) else -out
+                else:
+                    gx, gy = go(c[0] - x, c[1] - y)
+                    z, za, zb = (q[0] * gx + q[1] * gy for q in (N1[i], at_a[i], at_b[i]))                   # in front (1), behind (-1), or beside it (0)
                 if abs(z) < 0.04:
                     continue
                 wa, wb = (wide * min(1.0, max(0.0, abs(q) * 1.6 - 0.06)) if q * z > 0 else 0.0 for q in (za, zb))
+                if max(wa, wb) < 0.05 * wide:                                  # nothing to see (and no region at all where both are 0)
+                    continue
                 if flat:
                     f = base + ((c[0] - x) * flat[0] + (c[1] - y) * flat[1]) / flat[2]
                 elif swirl:
@@ -174,11 +185,14 @@ class Stage:
                     f = base
                 f += 0.25 if z > 0 else -0.25
                 (nx, ny), (mx, my) = at_a[i], at_b[i]
-                ex, ey = e[i] * min(1.2, s.m * 0.0012)
+                ex, ey = e[i] * min(1.2, s.m * 0.0012, step * 0.2)
                 q = [(a[0] - nx * 0.25 * wa - ex, a[1] - ny * 0.25 * wa - ey), (b[0] - mx * 0.25 * wb + ex, b[1] - my * 0.25 * wb + ey), (b[0] + mx * wb + ex, b[1] + my * wb + ey), (a[0] + nx * wa - ex, a[1] + ny * wa - ey)]
                 if sum(u[0] * v_[1] - v_[0] * u[1] for u, v_ in zip(q, q[1:] + q[:1])) < 0:
                     q = q[::-1]
-                put(s.edge, f, _polys([q]))
+                put(mine, f, _polys([q]))
+        if within:
+            for k, R in mine.items():
+                s.edge.setdefault(k, []).extend(_clip(_union(R), within, AND))
 
     def end(s):
         for D, L in ((s.fill, "Shapes"), (s.edge, "Edges")):

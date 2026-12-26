@@ -813,3 +813,6 @@ GENERATORS.update(_g71.LOVE_G)
 STYLES["os_love"], GENERATORS["os_love"] = _ros6.DAY["os_love"], _ros6.DAY_GEN["os_love"]
 from . import moods as _md  # noqa: E402
 STYLES["mood_love"], GENERATORS["mood_love"] = _md.STYLES["mood_love"], _md.GENERATORS["mood_love"]
+from . import geoart79 as _g79  # noqa: E402
+STYLES.update(_g79.LOVE_S)
+GENERATORS.update(_g79.LOVE_G)

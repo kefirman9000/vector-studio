@@ -375,3 +375,6 @@ def game_day(rng, W, H, pal=None):
 GENERATORS = {"mardi_gras": mardi_gras, "holi": holi, "easter_eggs": easter_eggs, "shamrocks": shamrocks, "game_day": game_day}
 from . import moods as _md  # noqa: E402
 STYLES["mood_easter"], GENERATORS["mood_easter"] = _md.STYLES["mood_easter"], _md.GENERATORS["mood_easter"]
+from . import geoart79 as _g79  # noqa: E402
+STYLES.update(_g79.EGG_S)
+GENERATORS.update(_g79.EGG_G)

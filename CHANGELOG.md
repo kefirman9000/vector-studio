@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.252.0
+
+- **19 new styles**, most of them motion illusions: melting clowns and aliens, computer windows, a night city, swirls, waves, 3D solids, icons, tiles, spinning and trick shapes, lava, cubes, sign figures, a hatched city, glowing words and linked letters.
+- **Holiday illusions** where you can type your own word: hearts for Valentine's Day, shamrocks for St Patrick's Day, eggs for Easter.
+- **Word and arrow posters**: the shading fills the whole arrow head, up to the tip.
+
 ## 1.251.0
 
 - **Word and arrow posters move**: the discs wander and take their wires along, and the shading runs along the arrows and round their corners.

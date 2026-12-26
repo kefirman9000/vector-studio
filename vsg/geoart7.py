@@ -470,11 +470,11 @@ def arrow_map(rng, W, H, pal=None):
                 b = _clip(b, _polys([[(x1 + uy * 9 * w, y1 - ux * 9 * w), (x1 - uy * 9 * w, y1 + ux * 9 * w), (cutx - uy * 9 * w, cuty + ux * 9 * w), (cutx + uy * 9 * w, cuty - ux * 9 * w)]]), SUB)
             B += b
         S = _clip(_union(B), _polys([head]), pc.CT_UNION)
-        A.append((S, P))
+        A.append((S, P, hd))
     _put(doc, "Wires", G, ink)
     _put(doc, "Words", T, ink if not label else pop)
     _put(doc, "Mix", _clip(T, G, AND), pop if not label else mix(ink, pop, 0.45))
-    for S, P in A:
+    for S, P, hd in A:
         _put(doc, "Mix", _off(S, h * 0.045), ink)
         _put(doc, "Mix", _off(S, h * 0.018), bg)
         _put(doc, "Mix", S, ink)
@@ -488,7 +488,7 @@ def arrow_map(rng, W, H, pal=None):
             L = legs[i]
             ux, uy = (q[0] - p[0]) / L, (q[1] - p[1]) / L
             a0, a1 = (w if i else -far), (L - w if i < len(legs) - 1 else L + far)
-            tracks.append((t0 + a0, t0 + a1, lambda c, d, p=p, ux=ux, uy=uy, t0=t0: [(p[0] + ux * (f - t0) - uy * g, p[1] + uy * (f - t0) + ux * g) for f, g in ((c, -far), (d, -far), (d, far), (c, far))]))
+            tracks.append((t0 + a0, t0 + a1, lambda c, d, p=p, ux=ux, uy=uy, t0=t0, far=far if i < len(legs) - 1 else w * 2.1: [(p[0] + ux * (f - t0) - uy * g, p[1] + uy * (f - t0) + ux * g) for f, g in ((c, -far), (d, -far), (d, far), (c, far))]))
             t0 += L
             if i < len(legs) - 1:                                        # round the bend the bars turn like the hands of a clock
                 o = P[i + 2]
@@ -497,7 +497,7 @@ def arrow_map(rng, W, H, pal=None):
                 kx, ky = q[0] - ux * w + vx * w, q[1] - uy * w + vy * w  # the inner corner
                 tracks.append((t0 - w, t0 + w, lambda c, d, kx=kx, ky=ky, ux=ux, uy=uy, vx=vx, vy=vy, t0=t0: [(kx, ky)] + [(kx + 3.2 * w * (-vx * math.cos(g) + ux * math.sin(g)), ky + 3.2 * w * (-vy * math.cos(g) + uy * math.sin(g))) for g in ((c + (d - c) * y / 6 - t0 + w) / (2 * w) * math.pi / 2 for y in range(7))]))
         for z in range(-2, n + 3):
-            c = (z + 0.5 + run % 1.0) * each
+            c = sum(legs) - hd * 0.5 + (z - n + run % 1.0) * each        # (at rest one bar fills the head)
             for s in range(SOFT):                                        # one soft dark bar, built from thinner and thinner bands
                 f = (1 - s / SOFT) * each * 0.38
                 G_ = []

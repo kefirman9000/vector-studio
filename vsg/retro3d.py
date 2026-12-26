@@ -1009,3 +1009,12 @@ GENERATORS.update(_g75.GENERATORS)
 from . import geoart76 as _g76  # noqa: E402  still shapes that seem to move
 STYLES.update(_g76.STYLES)
 GENERATORS.update(_g76.GENERATORS)
+from . import geoart77 as _g77  # noqa: E402  more tricks, figures of signs, a hatched town, words of light
+STYLES.update(_g77.STYLES)
+GENERATORS.update(_g77.GENERATORS)
+from . import geoart78 as _g78  # noqa: E402  rainbows that seem to move
+STYLES.update(_g78.STYLES)
+GENERATORS.update(_g78.GENERATORS)
+from . import geoart79 as _g79  # noqa: E402  melting faces, windows, a town
+STYLES.update(_g79.STYLES)
+GENERATORS.update(_g79.GENERATORS)
