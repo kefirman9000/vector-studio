@@ -341,7 +341,14 @@ def _shape(kind, R, n=96):
     if kind == "flower":
         return [(R * (0.90 + 0.10 * math.cos(8 * TAU * i / 240)) * math.cos(TAU * i / 240), R * (0.90 + 0.10 * math.cos(8 * TAU * i / 240)) * math.sin(TAU * i / 240)) for i in range(240)]
     if kind == "heart":
-        P = [(16 * math.sin(TAU * i / 200) ** 3, -(13 * math.cos(TAU * i / 200) - 5 * math.cos(2 * TAU * i / 200) - 2 * math.cos(3 * TAU * i / 200) - math.cos(4 * TAU * i / 200))) for i in range(200)]
+        at = lambda a: (16 * math.sin(a) ** 3, -(13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)))
+        half = [at(math.pi * i / 400) for i in range(401)]
+        lean = lambda i: abs(half[i + 1][0] - half[i][0]) / (abs(half[i + 1][1] - half[i][1]) + 1e-9)
+        a = next(i for i in range(5, 200) if lean(i) > 0.62)                  # the notch: two sides that meet in one clean point, not in a slit
+        b = next(i for i in range(394, 200, -1) if lean(i) > 0.66)            # and so at its foot
+        meet = lambda i: half[i][1] - half[i][0] * (half[i + 1][1] - half[i][1]) / (half[i + 1][0] - half[i][0])
+        side = [half[i] for i in range(a, b + 1, 4)]
+        P = [(0.0, meet(a))] + side + [(0.0, meet(b))] + [(-x, y) for x, y in side[::-1]]
         return [(x / 16.8 * R, (y - 2.4) / 16.0 * R) for x, y in P]
     return [(R, 0)]
 

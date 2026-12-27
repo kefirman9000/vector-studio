@@ -101,6 +101,8 @@ class Stage:
     def __init__(s, W, H, bg, C, m):
         s.doc, s.ring, s.m, s.n = Doc(W, H, bg), _colour(C, 480), m, 480
         s.page = _page(W, H)
+        o = m * 0.06                                                          # everything runs on past the page, and is cut off there at the very end
+        s.wide = _polys([[(-o, -o), (W + o, -o), (W + o, H + o), (-o, H + o)]])
         s.t = 0.0 if anim.t() is None else anim.t() * max(1, round(RATE * anim.seconds()))
         s.fill, s.edge = {}, {}
         for q in ("Shapes", "Edges"):
@@ -117,7 +119,7 @@ class Stage:
         """swirl: rounds of colour in one turn about the middle; flat: (direction, length of a round) of a colour that runs straight.
         out: 1 = it seems to swell everywhere, -1 = to shrink (in place of go). within: the edge is only drawn inside this."""
         n = s.n
-        G = _clip(G, s.page, AND)
+        G = _clip(G, s.wide, AND)
         if not G:
             return
         put = lambda D, f, R: D.setdefault(int(round(f * n)) % n, []).extend(R)
@@ -128,6 +130,7 @@ class Stage:
             for i in range(N):                                                # a slice for every colour; each lies a little under the next
                 a0, a1 = TAU * i / N - (0.002 if i else 0.16), min(TAU, TAU * (i + 1) / N + 0.16)
                 w = _clip(G, _polys([[(x, y)] + [(x + far * math.cos(a0 + (a1 - a0) * q / 2) * 1.01, y + far * math.sin(a0 + (a1 - a0) * q / 2) * 1.01) for q in range(3)]]), AND)
+                w = w and _clip(w, s.page, AND)
                 if w:
                     s.doc.add("Shapes", _shape_of(w, s.ring[int(round((base + swirl * (i + 0.5) / N) * n)) % n]))
         elif flat:
@@ -139,6 +142,7 @@ class Stage:
             for i in range(k):
                 q0, q1 = lo + i * st - 0.02, lo + (i + 1) * st + (max(4.0, s.m * 0.012) if i < k - 1 else 1)
                 w = _clip(G, _polys([[(x + dx * q0 - dy * R, y + dy * q0 + dx * R), (x + dx * q1 - dy * R, y + dy * q1 + dx * R), (x + dx * q1 + dy * R, y + dy * q1 - dx * R), (x + dx * q0 + dy * R, y + dy * q0 - dx * R)]]), AND)
+                w = w and _clip(w, s.page, AND)
                 if w:
                     s.doc.add("Shapes", _shape_of(w, s.ring[int(round((base + (lo + (i + 0.5) * st) / length) * n)) % n]))
         else:
@@ -166,6 +170,21 @@ class Stage:
             soft = (N1 * B1).sum(1) > 0.90
             mean = (N1 + B1) / (np.hypot(*(N1 + B1).T)[:, None] + 1e-9)
             at_a, at_b = np.where(soft[:, None], mean, N1), np.where(np.roll(soft, -1)[:, None], np.roll(mean, -1, 0), N1)
+            # in a corner that points inwards the edge stops at the corner itself: past it there would be a stub
+            notch = ~soft & ((e * B1).sum(1) > 0.05)
+            # and where both sides of a point are lit, their edges meet in a point of their own
+            long = (N1 + B1) / np.maximum(1 + (N1 * B1).sum(1), 0.18)[:, None]
+            point = ~soft & ~notch
+            if not out:
+                D = np.array([go(q[0] - x, q[1] - y) for q in A])
+                z1, z0 = (N1 * D).sum(1), (B1 * D).sum(1)
+                point &= (z1 * z0 > 0) & (np.minimum(abs(z1), abs(z0)) > 0.25)
+            # close to a corner both lines of an edge end where they meet those of the other side
+            turn_in, turn_out = np.full(len(P), -1), np.full(len(P), -1)
+            for K, T, w in ((notch, turn_out, wide), (point, turn_in, wide * 0.25)):
+                for q in np.flatnonzero(K):
+                    near = np.hypot(*(A - A[q]).T) < max(w * math.sqrt(max(0.0, float(long[q] @ long[q]) - 1)), 1e-6)
+                    T[near] = q
             for i in range(len(P)):
                 a, b = A[i], A[(i + 1) % len(P)]
                 c = (a + b) / 2
@@ -186,20 +205,33 @@ class Stage:
                 else:
                     f = base
                 f += 0.25 if z > 0 else -0.25
-                (nx, ny), (mx, my) = at_a[i], at_b[i]
-                ex, ey = e[i] * min(1.2, s.m * 0.0012, step * 0.2)
-                q = [(a[0] - nx * 0.25 * wa - ex, a[1] - ny * 0.25 * wa - ey), (b[0] - mx * 0.25 * wb + ex, b[1] - my * 0.25 * wb + ey), (b[0] + mx * wb + ex, b[1] + my * wb + ey), (a[0] + nx * wa - ex, a[1] + ny * wa - ey)]
+                j = (i + 1) % len(P)
+                j = (i + 1) % len(P)
+                va, vb = long[i] if point[i] else at_a[i], long[j] if point[j] else at_b[i]
+                E = e[i] * min(1.2, s.m * 0.0012, step * 0.2)
+                q = []
+                for g, p_, n_, w, back in ((i, a, va, wa, -1), (j, b, vb, wb, 1)):
+                    k = turn_out[g]
+                    far = A[k] + long[k] * w if k >= 0 else p_ + n_ * w + (0 if point[g] else E * back)
+                    k = turn_in[g]
+                    q.append((A[k] - long[k] * 0.25 * w if k >= 0 else p_ - (long[g] if notch[g] else n_) * 0.25 * w + (0 if notch[g] or point[g] else E * back), far))
+                q = [tuple(z) for z in (q[0][0], q[1][0], q[1][1], q[0][1])]
                 if sum(u[0] * v_[1] - v_[0] * u[1] for u, v_ in zip(q, q[1:] + q[:1])) < 0:
                     q = q[::-1]
-                put(mine, f, _polys([q]))
-        if within:
+                q = _polys([q])
+                if q and abs(pc.Area(q[0])) > 4:                              # a sliver of nothing is no region
+                    put(mine, f, q)
+        if within and mine:
+            Q = [q for R in mine.values() for r in R for q in r]
+            a, b, c, d = min(q[0] for q in Q), min(q[1] for q in Q), max(q[0] for q in Q), max(q[1] for q in Q)
+            within = _clip(within, [[(a, b), (c, b), (c, d), (a, d)]], AND)
             for k, R in mine.items():
                 s.edge.setdefault(k, []).extend(_clip(_union(R), within, AND))
 
     def end(s):
         for D, L in ((s.fill, "Shapes"), (s.edge, "Edges")):
             for k, R in sorted(D.items()):
-                _put(s.doc, L, _union(R), s.ring[k])
+                _put(s.doc, L, _clip(_union(R), s.page, AND), s.ring[k])
         return s.doc
 
 

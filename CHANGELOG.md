@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.252.4
+
+- **Hearts**: a clean notch and a sharp point, in the motion illusions and everywhere else; the rings round the beating heart are hearts all the way out.
+- **Motion illusions**: shapes run on past the edge of the page, so no outline ends or turns along it, and the lit edges meet in clean corners.
+
 ## 1.252.3
 
 - **Striped lava**: the stripes behind the lava stay straight; only those on the blobs bend.

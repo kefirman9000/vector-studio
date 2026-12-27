@@ -340,7 +340,7 @@ def phantom_lava(rng, W, H, pal=None):
     o = -RIM * step
     import pyclipper as pc
     if how == "rise":
-        G = _clip([r for r in _areas(F, 0.0, step, o, o) if len(r) > 6], _page(W, H), AND)
+        G = _clip([r for r in _areas(F, 0.0, step, o, o) if len(r) > 6], S.wide, AND)
         big = [r for r in G if pc.Orientation(r)]
         holes = [r for r in G if not pc.Orientation(r)]
         for i, r in enumerate(sorted(big, key=lambda r: -abs(pc.Area(r)))):
@@ -365,11 +365,11 @@ def phantom_lava(rng, W, H, pal=None):
         F = _blur(F + 0.012 * np.sin(X * 9 + B[0][0] * 20) * np.sin(Y * 8 + B[0][1] * 20), 3)
         gap, k = ch([0.050, 0.062, 0.075]), 0 if how == "rings" else 1
         n0, n1 = math.floor(float(F.min()) / gap), math.ceil(float(F.max()) / gap)
-        cut = {q: _clip([r for r in _areas(F, q * gap / 2, step, o, o) if len(r) > 6], S.page, AND) for q in range(2 * n0 - 1, 2 * n1 + 3)}
+        cut = {q: _clip([r for r in _areas(F, q * gap / 2, step, o, o) if len(r) > 6], S.wide, AND) for q in range(2 * n0 - 1, 2 * n1 + 3)}
         for q in range(n0, n1 + 1):
             if k and q < -1:                                                  # only the lumps and the first rings
                 continue
-            A, Q = cut[2 * q] or (S.page if q == n0 else []), cut[2 * q + 1]
+            A, Q = cut[2 * q] or (S.wide if q == n0 else []), cut[2 * q + 1]
             G = _clip(A, Q, SUB) if A and Q else A
             if G:
                 S.lay(G, W / 2, H / 2, lambda a, b, q=q: -q * 0.11, None, hair * 0.9, None, None, 1)

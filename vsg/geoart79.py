@@ -34,7 +34,7 @@ def _echo(S, T, gap, start, way, page_left, hair, ph=0.0):
         o.AddPaths(P, pc.JT_ROUND, pc.ET_CLOSEDPOLYGON)
         return pc.CleanPolygons([z for z in o.Execute(d * SC) if pc.Orientation(z)], 0.03 * SC)
     W, H = S.doc.width, S.doc.height
-    page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
+    page = S.wide
     d, k = start, 0
     P = wider(_tidy(T, S.m * 0.006), start)
     while d < math.hypot(W, H) * 0.7:                                         # every ring grows out of the one before it
@@ -469,7 +469,16 @@ def _feast(day):
         elif lay in ("echo", "tunnel"):
             r = m * (0.30 if lay == "echo" else 0.10)
             G = token(W / 2, H / 2 + (m * 0.02 if day == "love" else 0), r, _grow(1), 0.0, 1.0, 0.0, True, 1)
-            _echo(S, _union(_off(G, m * 0.001) or G), m * (ch([0.045, 0.060, 0.075]) if lay == "echo" else 0.075), m * 0.022, ch([1, 1, -1]), None, hair * 0.95)
+            gap, way = m * (ch([0.045, 0.060, 0.075]) if lay == "echo" else 0.075), ch([1, 1, -1])
+            if day == "love":                                                 # hearts round the heart, each with its notch and its point
+                a, k, cy = r + m * 0.032, 0, H / 2 + m * 0.02
+                while a < math.hypot(W, H) * 1.3:
+                    ring = lambda z: _polys([_right([(W / 2 + p * z, cy + 0.24 * r + (q - 0.24) * z) for p, q in T[0][0]])])
+                    b = a + gap * 0.62
+                    S.lay(_clip(ring(b), ring(a), SUB), W / 2, cy, lambda _a, _b, k=k: -way * k * 0.115, None, hair * 0.95, None, None, way)
+                    a, k = a + gap * 1.20, k + 1
+            else:
+                _echo(S, _union(_off(G, m * 0.001) or G), gap, m * 0.022, way, None, hair * 0.95)
             what = f"Beating {D['one']}" if day == "love" else f"Giant {D['one']}"
         elif lay == "wheel":                                                  # rings of them that seem to turn against each other
             token(W / 2, H / 2, m * 0.10, _grow(1), 0.0, 1.0, 0.0, True, 1)
