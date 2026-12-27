@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.258.0
+
+- **CMYK flags in the wind** (Flags): any flag in four print inks, each a little later in the wind, so the colours part along the folds. Dots or ink lines, filling the page or on a pole in a halftone sky. Seals and mottoes are printed finer so they stay readable.
+- **Liquid rainbow visualizer** (Retro 3D): the colours follow a liquid that swirls. Takes a word or your own logo.
+- **Psychedelic grindcore** (Metal logos): thorny lettering that seems to swell and whirl while only the colours move, and a soft rainbow one without any lines. Both take a word or your own logo.
+- **Dry brush marks behind ribbed glass** (Retro 3D).
+- Videos of CMYK flags and blobs are less than half as large, except on High.
+
 ## 1.257.0
 
 - **Use your own logo** (Create, Metal logos, style "Letters or your own logo"): bring in an SVG, PNG or JPG. The app shows the shape it sees, can turn it round, and lets thorns grow on it: none, some or lots.

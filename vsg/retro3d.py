@@ -1042,3 +1042,9 @@ GENERATORS.update(_g88.GENERATORS)
 from . import geoart89 as _g89  # noqa: E402  glass balls and illusions
 STYLES.update(_g89.STYLES)
 GENERATORS.update(_g89.GENERATORS)
+from . import geoart91 as _g91  # noqa: E402  dry brush behind ribbed glass
+STYLES.update(_g91.STYLES)
+GENERATORS.update(_g91.GENERATORS)
+from . import geoart93 as _g93  # noqa: E402  a rainbow in whirling water
+STYLES.update(_g93.STYLES)
+GENERATORS.update(_g93.GENERATORS)

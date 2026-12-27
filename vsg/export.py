@@ -517,6 +517,8 @@ def render(doc, max_side=1600, supersample=3, max_pixels=40_000_000, base=None, 
     if getattr(doc, "paint", None) is not None:             # a frame of a video that is painted, not drawn (geoart93)
         from .geoart93 import painted
         z = max_side / max(doc.width, doc.height)
+        if callable(doc.paint):
+            return doc.paint(max(1, int(round(doc.width * z))), max(1, int(round(doc.height * z))))
         return painted(doc, max(1, int(round(doc.width * z))), max(1, int(round(doc.height * z))))
     if _use_cairo():                                        # fast antialiased renderer (same look, a fraction of the time)
         from . import raster_cairo

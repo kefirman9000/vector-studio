@@ -278,5 +278,5 @@ def metal_own(rng, W, H, pal=None):
     return doc, inf
 
 
-STYLES = {"metal_own": "Letters or your own logo, grown over with thorns"}
-GENERATORS = {"metal_own": metal_own}
+STYLES = {"metal_own": "Letters or your own logo, grown over with thorns", "phantom_grind": "Psychedelic grindcore (motion illusion)", "grind_haze": "Psychedelic grindcore, soft rainbow without lines"}
+GENERATORS = {"metal_own": metal_own, "phantom_grind": phantom_grind, "grind_haze": grind_haze}

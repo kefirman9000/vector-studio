@@ -2867,3 +2867,7 @@ from . import flagposter as _flagposter  # noqa: E402
 STYLES.update(_flagposter.STYLES)
 GENERATORS.update(_flagposter.GENERATORS)
 ONE_FLAG += ["flag_type"]
+from . import geoart94 as _geoart94  # noqa: E402
+STYLES.update(_geoart94.STYLES)
+GENERATORS.update(_geoart94.GENERATORS)
+ONE_FLAG += ["flag_inks"]
