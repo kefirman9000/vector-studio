@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.257.0": [("Metal band logos", "metal_own")],
     "1.255.0": [("Valentine's Day", "love_trance")],
     "1.254.0": [("Valentine's Day", k) for k in ("love_pulse", "love_silk", "love_melt")] +
                [("Retro 3D & dither", k) for k in ("orb_illusion", "phantom_desk", "lava_ribbons", "lava_etched", "lava_tanks", "lava_lab")],

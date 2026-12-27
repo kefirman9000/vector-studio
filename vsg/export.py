@@ -514,6 +514,10 @@ def render(doc, max_side=1600, supersample=3, max_pixels=40_000_000, base=None, 
     """Rasterize the doc with max_side pixels on the long side. Shapes are drawn at `supersample` times the size and
     box-averaged down (a true area average: smooth edges with no halos). Big images are drawn in horizontal strips
     so memory stays under about max_pixels supersampled pixels at a time."""
+    if getattr(doc, "paint", None) is not None:             # a frame of a video that is painted, not drawn (geoart93)
+        from .geoart93 import painted
+        z = max_side / max(doc.width, doc.height)
+        return painted(doc, max(1, int(round(doc.width * z))), max(1, int(round(doc.height * z))))
     if _use_cairo():                                        # fast antialiased renderer (same look, a fraction of the time)
         from . import raster_cairo
         scale = max_side / max(doc.width, doc.height)

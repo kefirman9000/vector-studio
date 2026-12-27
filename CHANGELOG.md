@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.257.0
+
+- **Use your own logo** (Create, Metal logos, style "Letters or your own logo"): bring in an SVG, PNG or JPG. The app shows the shape it sees, can turn it round, and lets thorns grow on it: none, some or lots.
+- **New style**: heavy letters grown over with thorns.
+- **Sunlight in the tunnel**: the windows have an underside at the top, in the shade, so the wall looks as thick there as at the sides.
+
 ## 1.256.0
 
 - **Past batches** (Create, bottom right): every batch you saved before, pictures and videos. Click a design to open and edit it, put designs back into Kept, save them again for the sites and formats that are on now, or make their videos. It works for old batches too, and says so when a style is drawn differently now.

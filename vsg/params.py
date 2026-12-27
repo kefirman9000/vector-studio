@@ -60,6 +60,8 @@ class RenderParams:
     illu_speed: str = "auto"      # motion illusions: auto (its own) | slow | normal | fast
     illu_way: str = "auto"        #   auto | back (the colours run the other way, so everything seems to move the other way)
     illu_colors: str = "auto"     #   auto | a key of geoart76.ASK
+    logo: str = ""                # a logo of the user's own in place of a word: its name in ownlogo.py
+    logo_thorns: str = "some"     #   and what grows on it: none | some | lots
     blend_way: str = "auto"       # how: auto | window | sticker | shape | patch | poster | dither
     spectrum: str = "auto"      # op art, glitch, pipes: auto | spectrum | ice | fire | holo | candy | rainbow | mono
 

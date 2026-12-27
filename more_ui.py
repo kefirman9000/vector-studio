@@ -6,6 +6,7 @@ from tkinter import ttk
 from vsg import anim, batch, clay, geoart76, ratings
 
 FAVORITES = "Favorites"
+OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "liquid_mind")        # styles that can take a logo of the user's own
 ILLUSIONS = set(anim.TURNING) | {"orb_illusion"}
 # option rows that only some styles have: (styles, [(setting, what it is called, {name: value})])
 LOOKS = (
@@ -202,6 +203,7 @@ class MoreMode:
         return next((rows for styles, rows in LOOKS if style in styles), [])
 
     def _simple_looks_box(self):
+        self._own_logo_box()
         rows = self._looks_of(getattr(self, "_s_style_keys", {}).get(self.s_style.get()))
         old = getattr(self, "_s_looks_row", None)
         alive = bool(old is not None and old.winfo_exists())
@@ -226,11 +228,118 @@ class MoreMode:
         """Put the row's choices into the settings of a design in that style."""
         for key, _lab, names in self._looks_of(style):
             setattr(rp, key, names.get(self.s_looks[key].get(), "auto"))
+        own = self.ui.get("own_logo") or {}
+        if style in OWN_LOGO and own.get("key"):
+            rp.logo, rp.logo_thorns = own["key"], own.get("thorns", "some")
 
     def _looks_from(self, style, p):
         """A design is opened: show how it was made."""
         for key, _lab, names in self._looks_of(style):
             self.s_looks[key].set(next((n for n, v in names.items() if v == p.get(key, "auto")), next(iter(names))))
+
+    # ------------------------------------------------------------- a logo of the user's own
+    def _own_logo_box(self):
+        """While a style is chosen that can take one: a button to bring in a logo, and what it is."""
+        style = getattr(self, "_s_style_keys", {}).get(self.s_style.get())
+        old = getattr(self, "_s_logo_box", None)
+        alive = bool(old is not None and old.winfo_exists())
+        if style not in OWN_LOGO:
+            if alive:
+                old.destroy()
+                self.s_extra.configure(height=1)
+            return
+        if not alive:
+            old = self._s_logo_box = ttk.Frame(self.s_extra)
+            old.pack(fill="x", pady=(8, 0))
+        for w in old.winfo_children():
+            w.destroy()
+        ttk.Button(old, text="🖼 Use your own logo…", command=self._own_logo_pick).pack(side="left")
+        own = self.ui.get("own_logo") or {}
+        if own.get("key"):
+            ttk.Label(old, text=f"✔ {own.get('name', 'logo')[:28]}").pack(side="left", padx=(10, 4))
+            ttk.Button(old, text="✕", width=3, command=lambda: self._own_logo_set(None)).pack(side="left")
+            ttk.Label(old, text="Thorns", style="Hint.TLabel").pack(side="left", padx=(14, 6))
+            v = tk.StringVar(value={"none": "None", "lots": "Lots"}.get(own.get("thorns"), "Some"))
+            cb = ttk.Combobox(old, textvariable=v, values=["None", "Some", "Lots"], state="readonly", width=7)
+            cb.pack(side="left")
+            cb.bind("<<ComboboxSelected>>", lambda e: self._own_logo_set(dict(own, thorns=v.get().lower())))
+        else:
+            ttk.Label(old, text="SVG, PNG or JPG, in place of the word.", style="Hint.TLabel").pack(side="left", padx=10)
+
+    def _own_logo_set(self, own):
+        self.ui["own_logo"] = own
+        self._more_save()
+        self._own_logo_box()
+        self._simple_keys_win_over_buttons()
+        self._simple_next()
+
+    def _own_logo_pick(self):
+        """Choose a file, look at what the app sees in it, and use it."""
+        from tkinter import filedialog, messagebox
+        from PIL import Image, ImageDraw, ImageTk
+        from vsg import ownlogo
+        path = filedialog.askopenfilename(parent=self, title="Your logo", filetypes=[("Logos", " ".join("*" + k for k in ownlogo.KINDS)), ("All files", "*.*")])
+        if not path:
+            return
+        win = tk.Toplevel(self)
+        win.title("Your own logo")
+        win.transient(self)
+        f = ttk.Frame(win, padding=16)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text="🖼 This is the shape the app sees", style="Title.TLabel").pack(anchor="w")
+        cv = tk.Canvas(f, width=560, height=340, highlightthickness=0, bg="#0B0B0E")
+        cv.pack(pady=(10, 8))
+        inside, thorn, got = tk.BooleanVar(value=False), tk.StringVar(value="Some"), {}
+
+        def show(*_a):
+            cv.delete("all")
+            try:
+                U = got[inside.get()] = got.get(inside.get()) or ownlogo.shape_of(path, inside.get())
+            except (ownlogo.NoLogo, OSError) as e:
+                cv.create_text(280, 170, text=str(e), width=480, fill="#e8e8e8", justify="center", font=("Segoe UI", 11))
+                use.state(["disabled"])
+                return
+            use.state(["!disabled"])
+            T = ownlogo.thorns(U, ["None", "Some", "Lots"].index(thorn.get()), 4)
+            xs, ys = [x for r in T for x, _ in r], [y for r in T for _, y in r]
+            k = min(1060 / max(1, max(xs) - min(xs)), 620 / max(1, max(ys) - min(ys)))
+            im = Image.new("L", (1120, 680), 0)
+            dx, dy = 560 - (max(xs) + min(xs)) / 2 * k, 340 - (max(ys) + min(ys)) / 2 * k
+            import pyclipper as pc
+            d = ImageDraw.Draw(im)
+            for r in sorted(T, key=lambda r: -abs(pc.Area(r))):               # the large first: holes lie on what they are cut from
+                d.polygon([(x * k + dx, y * k + dy) for x, y in r], fill=255 if pc.Orientation(r) else 0)
+            got["ph"] = ImageTk.PhotoImage(im.resize((560, 340), Image.LANCZOS), master=win)
+            cv.create_image(280, 170, image=got["ph"])
+
+        def go():
+            key, name = ownlogo.keep(path, inside.get())
+            win.destroy()
+            self._own_logo_set({"key": key, "name": name, "thorns": thorn.get().lower()})
+        row = ttk.Frame(f)
+        row.pack(fill="x")
+        ttk.Checkbutton(row, text="Turn it round (use the inside, not the outline)", variable=inside, command=show).pack(side="left")
+        cb = ttk.Combobox(row, textvariable=thorn, values=["None", "Some", "Lots"], state="readonly", width=7)
+        cb.pack(side="right")
+        cb.bind("<<ComboboxSelected>>", show)
+        ttk.Label(row, text="Thorns", style="Hint.TLabel").pack(side="right", padx=6)
+        ttk.Label(f, text="Use logos that are yours. Stock sites turn down designs with the logo or name of a brand or a band, also when it is changed.",
+                  style="Hint.TLabel", wraplength=560).pack(anchor="w", pady=(10, 0))
+        br = ttk.Frame(f)
+        br.pack(fill="x", pady=(12, 0))
+        use = ttk.Button(br, text="Use it", style="Accent.TButton", command=lambda: self._own_try(go, win, messagebox))
+        use.pack(side="right")
+        ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right", padx=8)
+        win.bind("<Escape>", lambda e: win.destroy())
+        self._own_win = win
+        show()
+
+    @staticmethod
+    def _own_try(go, win, messagebox):
+        try:
+            go()
+        except (ValueError, OSError) as e:
+            messagebox.showinfo("Your own logo", str(e), parent=win)
 
     # ------------------------------------------------------------- more like this one
     def _more_like(self, c=None):

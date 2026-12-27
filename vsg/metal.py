@@ -459,3 +459,6 @@ STYLES = {"metal_slam": "Brutal and thorny (grindcore)", "metal_roots": "Roots a
 GENERATORS = {k: (lambda rng, W, H, pal=None, look=k[6:]: _metal(rng, W, H, look)) for k in STYLES if k[6:] in LOOK}
 STYLES.update(_metal2.STYLES)
 GENERATORS.update(_metal2.GENERATORS)
+from . import geoart92 as _g92  # noqa: E402  the same in colours that run
+STYLES.update(_g92.STYLES)
+GENERATORS.update(_g92.GENERATORS)

@@ -407,13 +407,19 @@ def tunnel_light(rng, W, H, pal=None):
         if not P:
             continue
         P = _clip(P, o.page, AND)
-        _put(doc, "Windows", P, mix(sky, deep, 0.35 * a / o.K) if not o.more else o.haze(sky, a))
         X = (o.nx - 1, o.nx - 0.4) if sun == 2 else (1, 0.4)
         y0, y1 = 1 + ny - h1, 1 + ny - h0
-        jamb = _polys([[o.at(X[0], y0, b), o.at(X[1], y0, b), o.at(X[1], y1, b), o.at(X[0], y1, b)]])
-        _put(doc, "Windows", _clip(_solid(jamb), P, AND) if P and _solid(jamb) else [], mix(o.C[0], deep, 0.25 + 0.4 * a / o.K) if not o.more else o.haze(mix(o.C[0], deep, 0.3), a))
-        sill = _polys([[o.at(X[0], y1, a), o.at(X[1], y1, a), o.at(X[1], y1, b), o.at(X[0], y1, b)]])
-        _put(doc, "Windows", _clip(_solid(sill), P, AND) if P and _solid(sill) else [], mix(o.C[2], "#FFFFFF", 0.45) if not o.more else o.haze(mix(o.C[2], "#FFFFFF", 0.45), a))
+        side = lambda *q: _clip(_solid(_polys([[o.at(*c) for c in q]])), P, AND) if P and _solid(_polys([[o.at(*c) for c in q]])) else []
+        jamb = side((X[0], y0, b), (X[1], y0, b), (X[1], y1, b), (X[0], y1, b))
+        sill = side((X[0], y1, a), (X[1], y1, a), (X[1], y1, b), (X[0], y1, b))
+        head = side((X[0], y0, a), (X[1], y0, a), (X[1], y0, b), (X[0], y0, b))                    # its underside at the top: the sun comes from above, so this one is in the shade
+        c = [(mix(o.C[0], deep, 0.6), "#04050B", 0.62, 0.10), (sky, deep, 0.0, 0.35), (o.C[0], deep, 0.25, 0.4), (o.C[2], "#FFFFFF", 0.45, 0.0)]
+        c = [mix(p1, p2, z0 + z1 * a / o.K) if not o.more else o.haze(mix(p1, p2, z0 + (0.05 if z1 == 0.4 else 0)), a) for p1, p2, z0, z1 in c]
+        _put(doc, "Windows", P, c[0])                                         # the shade lies under all of it: no light shows along the edges
+        walls = _union(jamb + sill + head) if jamb + sill + head else []
+        _put(doc, "Windows", _clip(P, walls, SUB) if walls and P else P, c[1])
+        _put(doc, "Windows", jamb, c[2])
+        _put(doc, "Windows", sill, c[3])
     o.front(doc, tile)
     seal(doc, W, H)
     title = "Sunlight Falling Through Windows Into A Tunnel Of Geometric Tiles, Long Light Patches On Triangle Floor, Colorful Perspective Hallway"

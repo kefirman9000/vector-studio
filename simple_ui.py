@@ -127,7 +127,7 @@ class _MenuEntry:
 LIQUID = ("liquid_grid", "liquid_page", "liquid_lava", "love_liquid", "luck_liquid")
 FINISHES = {"Auto (a different one every time)": "auto", "Flat color bands": "flat", "Glossy candy": "candy", "Liquid metal": "chrome", "Puffed metal foil": "foil", "Smooth gradient": "smooth", "Dithered dots": "dots", "Overprinted CMYK ink": "inks", "Neon lines": "neon"}
 # categories that draw a typed word, and what their sliders are called
-WORDY = ("whirl_worlds", "glow_word", "linked_letters", "love_phantom", "luck_phantom", "egg_phantom", "phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")                  # single styles that can draw a typed word
+WORDY = ("liquid_mind", "metal_own", "phantom_grind", "grind_haze", "whirl_worlds", "glow_word", "linked_letters", "love_phantom", "luck_phantom", "egg_phantom", "phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")                  # single styles that can draw a typed word
 LETTERING = {
     "Metal band logos": (("lt_spikes", "Spikes"), ("lt_wings", "Horns & wings"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
     "Graffiti writing": (("lt_spikes", "Sharpness"), ("lt_wings", "Arrows & tails"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
@@ -736,7 +736,7 @@ class SimpleMode:
 
     def _simple_town_box(self):
         """The giant word town can spell a word of the user's own: show a box for it while that style is chosen."""
-        on = getattr(self, "_s_style_keys", {}).get(self.s_style.get()) in WORDY
+        on = getattr(self, "_s_style_keys", {}).get(self.s_style.get()) in WORDY and self.s_cat.get() not in LETTERING      # (those have one already)
         old = getattr(self, "_s_town_row", None)
         alive = bool(old is not None and old.winfo_exists())
         if on and not alive:
@@ -1109,7 +1109,7 @@ class SimpleMode:
         except Exception:
             pass
         vals.append(repr(self.ui.get("cat_weights")))
-        vals.append((sorted(ratings.HIDDEN), self.s_favs if self.s_cat.get() == FAVORITES else None, self.s_like and self.s_like["id"], [v.get() for v in self.s_looks.values()]))
+        vals.append((sorted(ratings.HIDDEN), self.s_favs if self.s_cat.get() == FAVORITES else None, self.s_like and self.s_like["id"], repr(self.ui.get("own_logo")), [v.get() for v in self.s_looks.values()]))
         vals.append((getattr(self, "s_found", None) or {}).get("query", ""))
         return repr(vals)
 
@@ -1745,7 +1745,8 @@ class SimpleMode:
 
         def work():
             try:
-                from vsg import find
+                from vsg import anim, find
+                anim.QUICK.set(True)                 # (this thread only draws this one)
                 doc, info, meta, used = find.make_one(mod, s["category"], style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"], s.get("must", ()) if new else ())
                 cur = {"s": s, "style": style, "seed": used, "meta": meta, "season": info.get("season")}
                 if side > 500:                       # a quick small version first, so there is no blank wait
