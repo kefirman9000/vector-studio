@@ -29,7 +29,7 @@ def _rounds(R, bw, bh, a, n, secs, pace):
     big = [int(R.choice(z)) for z in ([13, 16, 20], [5, 6, 7], [8, 9, 11], [4, 5], [12, 15], [6, 8])][:max(2, min(6, want))]
     if n < 45:
         big = [max(3, round(k * max(0.45, n / 55))) for k in big[:2]]
-    round_ = 2 * (bh + 0.30)
+    round_ = 2 * (bh + 0.36)
     go = secs * SPEED * pace / round_                                         # what part of its round a lump gets through
     out, left, legs = [], n, 2 * len(big)
     cells = R.permutation(legs)
@@ -44,16 +44,14 @@ def _rounds(R, bw, bh, a, n, secs, pace):
         X = [0.55 * r + room * (cells[2 * c + e] + R.uniform(0.15, 0.85)) / legs for e in (0, 1)]
         W = [(R.uniform(0.03, 0.12) * min(1.0, bw), R.uniform(0, TAU), R.uniform(0.02, 0.05) * min(1.0, bw), R.uniform(0, TAU)) for _ in (0, 1)]
         warp = [(R.uniform(0.12, 0.34) / q, q, R.uniform(0, TAU)) for q in (1, 2, 3)]
-        deep = 1.25 * r + 0.06
+        deep = 1.55 * r + 0.10                                                # so far out of sight that nothing of it shows when it changes sides
 
         def way(u, X=X, W=W, warp=warp, deep=deep, r=r):
             u = (u + sum(b / TAU * np.sin(TAU * q * u + p) for b, q, p in warp)) % 1.0
             f = np.abs(2 * u - 1)                                             # 1 below, 0 above: up in the first half, down in the second
             y = np.clip((bh + 2 * deep) * f - deep, -deep * 0.94, bh + deep * 0.94)
             up, down = (X[z] + W[z][0] * np.sin(4.2 * y / bh + W[z][1]) + W[z][2] * np.sin(9.5 * y / bh + W[z][3]) for z in (0, 1))
-            t = np.clip((u - 0.455) / 0.09, 0, 1) - np.clip((u - 0.955) / 0.09, 0, 1) - np.clip((u + 0.045) / 0.09, 0, 1) + 1.0        # over to the other side while nobody sees it
-            t = np.clip(t, 0, 1)
-            t = t * t * (3 - 2 * t)
+            t = np.where(u < 0.5, 0.0, 1.0)                                   # it goes down where it did not come up: it is set down there, not dragged across
             return np.clip(up * (1 - t) + down * t, 0.5 * r, max(0.5 * r, bw - 0.5 * r)), y
         out.append((k, m, s, way))
     return out
@@ -94,6 +92,7 @@ def _run(R, bw, bh, a, n, secs, pace, loops):
     kin = np.where(G[:, None] == G[None], 1.0, WAX[5])
     rc, own, reach = 2.7 * a, np.diag_indices(n), (WAX[4] * a) ** 2
     out = []
+    late = np.zeros(n)                                                        # drops that can still be seen when their lump changes sides follow by themselves, once they are out of sight
     warm = round(1.5 * STEPS / 0.4)
     for st in range(-warm, loops * N + 1):
         D0 = P[:, None] - P[None]
@@ -117,8 +116,15 @@ def _run(R, bw, bh, a, n, secs, pace, loops):
         k = add(w)[:, None]
         mean = np.stack([add(w * V[J, 0]), add(w * V[J, 1])], 1) / np.maximum(k, 1e-6)
         Z1 = goals(max(0, st + 1) / N)                                        # every lump as a whole is on its way; its shape is left to itself
-        mid = np.stack([np.bincount(G, P[:, 0], L), np.bincount(G, P[:, 1], L)], 1) / size[:, None]
-        jump = np.abs(Z1 - Z).max(1) > 0.2
+        mid = np.stack([np.bincount(G, P[:, 0] + late, L), np.bincount(G, P[:, 1], L)], 1) / size[:, None]
+        jump = (np.abs(Z1 - Z)[:, 0] > 0.05) | (np.abs(Z1 - Z)[:, 1] > 0.2)
+        if jump.any():
+            late = late + np.where(jump, (Z1 - Z)[:, 0], 0)[G]
+            mid = mid + np.where(jump[:, None], Z1 - Z, 0)
+        hid = (late != 0) & ((P[:, 1] < -1.1 * a) | (P[:, 1] > bh + 1.1 * a))
+        P[hid, 0] += late[hid]
+        V[hid] = 0
+        late[hid] = 0
         go = np.where(jump[:, None], 0, (Z1 - Z) / DT) + KEEP * np.clip(Z1 - mid, -0.25, 0.25)
         up = np.where(jump, 0, np.sign(Z[:, 1] - Z1[:, 1]))
         ln = stem(Z1, up) * np.abs(up)
@@ -126,6 +132,12 @@ def _run(R, bw, bh, a, n, secs, pace, loops):
         pull = PULL * np.clip(tail * (up * ln)[G] - (P[:, 1] - mid[G, 1]), -0.2, 0.2) * np.clip(ln[G] / 0.08, 0, 1)
         want = go[G] + F
         want[:, 1] += pull
+        left = late != 0
+        want[left] = F[left] + np.stack([np.zeros(n), np.where(P[:, 1] < bh / 2, -0.24, 0.24)], 1)[left]
+        # a lump that has gone out takes its last drops along, well before it changes sides
+        gone = np.maximum(-Z1[:, 1], Z1[:, 1] - bh) / half
+        inside = np.where(Z[:, 1] < bh / 2, 1, -1)[G] * (P[:, 1] - np.where(Z[:, 1] < bh / 2, -1.6 * a, bh + 1.6 * a)[G])
+        want[:, 1] -= np.where(Z[:, 1] < bh / 2, 1, -1)[G] * np.clip(4.0 * inside, 0, 0.22) * (np.clip(gone / 0.42, 0, 1) * (up == np.where(Z[:, 1] < bh / 2, 1, -1)))[G]
         want = want * (1 - DRAG) + np.where(k > 0.15, mean, want) * DRAG
         V = V * DAMP + (1 - DAMP) * want
         P = P + V * DT
@@ -197,7 +209,7 @@ def lamp(rng, w, h, m, size=1.0, busy=1.0, top=0.0, low=None, pace=1.0, kinds=1)
     seed = rng.getrandbits(31)
     bw, bh = w / m, (low - top) / m + 0.10
     a = 0.055 * size * rng.uniform(0.92, 1.12)
-    n = 0.144 * busy * bw * bh / (a * a)
+    n = 0.162 * busy * bw * bh / (a * a)
     if n > 110:                                                               # never too many to reckon with
         a, n = a * math.sqrt(n / 110), 110
     n = max(9, round(n))

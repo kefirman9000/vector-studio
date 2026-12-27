@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.253.2
+
+- **Lava**: a lump that has sunk out of sight comes up again on its other side by itself; its last bits are no longer dragged across the tank.
+
 ## 1.253.1
 
 - **Speeds of motion illusions**: every design now has a speed of its own, from slightly slower up to the one so far. *Movement: Calm* in the video settings makes them slower still, *Lively* a little quicker. The pulsing mushrooms follow along.
