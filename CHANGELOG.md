@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.258.3
+
+- **Figures of leaves**: the camera goes round them more clearly, and has its best view of the raised hand while the look is held.
+
 ## 1.258.2
 
 - **Quiet figures**: the person who raises a hand now really looks down at it. The head drops first, the open hand comes up before the chest, and they hold the look before the wind takes the hand. All quiet figures have a chin that shows where they look, and the head and the lifted arm are made of more and smaller leaves.

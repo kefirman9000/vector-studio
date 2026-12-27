@@ -175,6 +175,8 @@ class Body:
     def __init__(s, kind, yaw, box, flip, move=None, far=1.0, turn=0.0):
         s.kind, s.flip, s.move, s.turn = kind, flip, move, turn          # turn: how fast the camera goes round it
         s.yaw = yaw + (math.radians((ACTS.get(move) or MOVES[move])[1]) if move else 0.0)
+        if anim.t() is not None and move in ACTS:                             # the camera goes round it all the time, and has its best view while the pose is held
+            s.yaw += turn * 0.7
         s.first = ACTS[move][2] if move in ACTS else None                     # what the wind takes first
         s.lifted = {7: 6, 11: 10}.get(s.first)                                # the first limb of the arm it lifts
         s.shift = 0.0
@@ -432,7 +434,7 @@ class Flight:
             hi = min(0.86 * s.Y, 1.30 * s.X if kind not in BEASTS else 1.0 * s.X)
             wd = 0.90 * s.X
             turn = 0.0 if kind == "alien" else rng.uniform(-0.25, 0.25)
-            s.bodies.append(Body(kind, turn, ((s.X - wd) / 2 - s.wind * 0.06 * max(0.0, s.X - 1), (s.Y - hi) / 2, wd, hi), rng.choice([-1, 1]), move, min(1.0, s.half / 5), s.round * rng.uniform(0.20, 0.30) * 1.5 * (0.55 if kind in BEASTS or kind == "alien" else 1.0)))
+            s.bodies.append(Body(kind, turn, ((s.X - wd) / 2 - s.wind * 0.06 * max(0.0, s.X - 1), (s.Y - hi) / 2, wd, hi), rng.choice([-1, 1]), move, min(1.0, s.half / 5), s.round * rng.uniform(0.20, 0.30) * (2.3 if move in ACTS else 1.7) * (0.55 if kind in BEASTS or kind == "alien" else 1.0)))
         s.wave = [(rng.uniform(4, 11), rng.uniform(4, 11), rng.uniform(0, TAU)) for _ in range(5)]
         n = s.n = round(n * 1.3) if s.calm else n                             # (quiet figures have to be read: more things)
         gx, gy = np.meshgrid(np.arange(step / 2, s.X, step), np.arange(step / 2, s.Y, step))
