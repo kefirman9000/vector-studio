@@ -279,6 +279,17 @@ def seconds():
     return _SECS.get()
 
 
+# Rounds of colour a second in the motion illusions: from slightly slow to quick, all of them well inside what the eye takes
+# for movement, and well below what flickers.
+TEMPOS = {None: (1.0, 1.15, 1.3, 1.5), "calm": (0.8, 0.9, 1.0), "lively": (1.5, 1.65, 1.8)}
+
+
+def tempo():
+    """How fast the colours of this design turn: every design has a speed of its own."""
+    pool = TEMPOS.get(_ACT.get()) or TEMPOS[None]
+    return pool[(int(_SEED.get() or 0) * 2654435761 >> 7) % len(pool)]
+
+
 def per_loop(period_s):
     """How many times something that takes about period_s seconds fits into the loop (at least once): a whole number,
     so it still loops seamlessly."""
@@ -386,7 +397,7 @@ def _turned(mod, style, seed, W, H, mood, season, params, tt, secs):
     from . import batch
     from .core import Doc, Shape
     from .geoart76 import Tint, _gone
-    key = (style, seed, W, H, mood, repr(season), repr(params), secs)
+    key = (style, seed, W, H, mood, repr(season), repr(params), secs, tempo())
     if key not in _TURNED:
         _TURNED.clear()
         _TURNED[key] = (*batch.make_one(mod, style, seed, W, H, mood, season, params), _gone(tt, secs))

@@ -23,7 +23,6 @@ LOOPS = [("Rainbow", "#7C7C7C", ["#3A0CA8", "#1F55FF", "#1FC8F0", "#8AF078", "#F
          ("Gold", "#8E7040", ["#1E0E02", "#6A3A08", "#C8882A", "#FFD870", "#FFFDE8", "#FFD870", "#C8882A", "#6A3A08"]), ("Toxic", "#5A8A3A", ["#06140A", "#0F5A2A", "#3CC83C", "#D8FF4A", "#FFFFF0", "#D8FF4A", "#3CC83C", "#0F5A2A"]), ("Fire And Ice", "#8A7A8A", ["#0A1A7A", "#2A7AF0", "#A8F0FF", "#FFFFFF", "#FFE08A", "#FF7A2A", "#C01F2A", "#3A0A4A"])]
 WORDS = ["MOVE", "DRIFT", "FLOW", "TURN", "GO", "SPIN", "ILLUSION", "TRICK", "STILL", "FASTER", "NOT MOVING", "LOOK", "HYPNO", "WAVE"]
 WORDS = _wb.plus(WORDS, _wb.fit(_wb.MOVE, 13), _wb.fit(_wb.SHORT, 7))
-RATE = 1.5                                                                    # rounds of colour a second: well below what flickers
 
 
 class Tint(str):
@@ -109,7 +108,7 @@ def _thing(rng, kind, r):
 
 def _gone(t, secs):
     """So many of the 480 colours have gone by at time t of the round."""
-    return round(t * max(1, round(RATE * secs)) * 480)
+    return round(t * max(1, round(anim.tempo() * secs)) * 480)
 
 
 class Stage:

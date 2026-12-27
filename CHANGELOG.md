@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.253.1
+
+- **Speeds of motion illusions**: every design now has a speed of its own, from slightly slower up to the one so far. *Movement: Calm* in the video settings makes them slower still, *Lively* a little quicker. The pulsing mushrooms follow along.
+
 ## 1.253.0
 
 - **Valentine's motion illusions**, three new styles: *whirls* (heart vortex, heart tunnel, heart flower), *passing by* (love arrows, kissing lips, balloons, linked hearts) and *beating* (a heart on turning rays, on sliding stripes, or made of little hearts).
