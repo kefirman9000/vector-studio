@@ -48,6 +48,10 @@ def _human(name, w, alien=False):
     c = neck + h * 0.108
     if alien:
         L.append((c - h * 0.015, c + h * 0.060, 0.044, 0.088))
+    elif name in ACTS:                                                        # these think: the chin shows where they look
+        front = np.cross(h, wide)
+        front = front if front[2] - front[1] * 0.2 > 0 or name == "fall" and front[2] > 0 else -front
+        L.append((c + front * 0.026 - h * 0.026, c - front * 0.008 + h * 0.022, 0.038, 0.060))
     else:
         L.append((c - h * 0.020, c + h * 0.022, 0.050, 0.062))
     for a, e, q, t in ((arm0, el0, wr0, ha0), (arm1, el1, wr1, ha1)):
@@ -55,7 +59,8 @@ def _human(name, w, alien=False):
         add(chest + up * 0.030, a, 0.044, 0.036)
         add(a, e, 0.036, 0.026)
         add(e, q, 0.027, 0.018)
-        add(q, q + unit(unit(t - q) + unit(q - e)) * 0.056, 0.019, 0.011)
+        z = 1.25 if name in ACTS else 1.0                                     # quiet figures speak with their hands: a little larger
+        add(q, q + unit(unit(t - q) + unit(q - e)) * 0.056 * z, 0.019 * z, 0.011 * z)
     for a, k, q, t in ((hi0, kn0, an0, to0), (hi1, kn1, an1, to1)):
         a = a + (low - a) * 0.15
         d = q - k
@@ -171,6 +176,7 @@ class Body:
         s.kind, s.flip, s.move, s.turn = kind, flip, move, turn          # turn: how fast the camera goes round it
         s.yaw = yaw + (math.radians((ACTS.get(move) or MOVES[move])[1]) if move else 0.0)
         s.first = ACTS[move][2] if move in ACTS else None                     # what the wind takes first
+        s.lifted = {7: 6, 11: 10}.get(s.first)                                # the first limb of the arm it lifts
         s.shift = 0.0
         lo, hi = np.full(2, 9.0), np.full(2, -9.0)
         when = np.linspace(-3.4 if move in ACTS else -2.2, 1.8, 26)
@@ -428,14 +434,14 @@ class Flight:
             turn = 0.0 if kind == "alien" else rng.uniform(-0.25, 0.25)
             s.bodies.append(Body(kind, turn, ((s.X - wd) / 2 - s.wind * 0.06 * max(0.0, s.X - 1), (s.Y - hi) / 2, wd, hi), rng.choice([-1, 1]), move, min(1.0, s.half / 5), s.round * rng.uniform(0.20, 0.30) * 1.5 * (0.55 if kind in BEASTS or kind == "alien" else 1.0)))
         s.wave = [(rng.uniform(4, 11), rng.uniform(4, 11), rng.uniform(0, TAU)) for _ in range(5)]
-        s.n = n
+        n = s.n = round(n * 1.3) if s.calm else n                             # (quiet figures have to be read: more things)
         gx, gy = np.meshgrid(np.arange(step / 2, s.X, step), np.arange(step / 2, s.Y, step))
         s.tones = []                                                          # the light on every place: it keeps it
         s.sites = [s._places(b, gx, gy) for b in s.bodies]
         s.fine = []                                                           # thin limbs are made of smaller things
         for b, (pin, _o) in zip(s.bodies, s.sites):
             thick = np.array([q[2] + (q[3] - q[2]) * 0.5 for q in b.limbs(0.0)[0]])[pin[0]]
-            s.fine.append(np.clip(thick / 0.046, 0.48, 1.12))
+            s.fine.append(np.clip(thick / 0.046, 0.48, 1.12) * np.where((pin[0] == 5) & (b.move in ACTS), 0.60, 1.0))
         r = np.random.default_rng(rng.getrandbits(32))
         s.look = {"spin": np.round(r.uniform(-1, 1, n) * 1.4 * max(1, s.pace * 0.8)) * math.pi if not s.two else r.uniform(-1, 1, n) * (5.2 if s.twister else 2.6) * max(1, s.pace * 0.6), "flip": r.choice([4, 12] if not s.two else [3, 5, 7, 9] if s.pace > 2 else [3, 3, 5] if s.twister else [1, 1, 3], n), "a": r.uniform(0, TAU, n), "axis": r.uniform(0, TAU, n), "size": r.uniform(0.62, 1.45, n), "loose": np.stack([r.normal(0, 1, n), r.normal(0, 1, n)], 1) * np.where(r.random(n) < 0.10, r.uniform(0.018, 0.050, n), 0.0065)[:, None], "beat": r.integers(1, 4, n) * max(1, round(s.half / 6)), "rank": r.permutation(n) / n * 0.009, "hue": r.integers(0, 4, n), "jit": r.uniform(-1, 1, (n, 2))}
         s.mid = [np.stack([r.uniform(-0.12, 1.12, n) * s.X, r.uniform(-0.10, 1.10, n) * s.Y], 1) for _ in range(2)]
@@ -479,7 +485,14 @@ class Flight:
         P = body.follow(body.pins, 0.0)
         o = s.order(P[:, 0], P[:, 1], body)
         i = np.argsort(o, kind="stable")
-        pick = i[(np.arange(s.n) * len(i) / s.n).astype(int)]
+        much = np.ones(len(i))
+        if body.move in ACTS:                                                 # the head and the lifted arm are what it is about: they get more things, and smaller ones
+            much[body.pins[0] == 5] = 2.6
+        if body.lifted is not None:
+            for z, q in enumerate((1.0, 1.7, 3.4, 5.0)):
+                much[body.pins[0] == body.lifted + z] = q
+        much = np.cumsum(much[i])
+        pick = i[np.minimum(np.searchsorted(much, (np.arange(s.n) + 0.5) / s.n * much[-1]), len(i) - 1)] if body.move in ACTS else i[(np.arange(s.n) * len(i) / s.n).astype(int)]
         s.tones.append(shade[pick])
         return tuple(q[pick] for q in body.pins), o[pick]
 
@@ -740,8 +753,13 @@ def _drift(day=None, key="drift_figures"):
             seen = hit & (O > g) if way == "go" else hit & (O < g)
             edge = np.exp(-np.abs(O - g) / 0.035) * (0.0 < g < 1.0)            # where the wind is just now it glows
             tone = np.clip(tone + 0.55 * edge * (dice > 0.3), 0, 1)
-            seen &= dice < 0.12                                               # only a haze of points: the body itself is made of leaves
-            tone = tone * 0.50
+            fill = np.full(X.shape, 0.12)
+            if F.bodies[k].move in ACTS:                                      # the head is drawn more closely, the lifted hand in full
+                fill[hit] = np.where(F.bodies[k].pins[0] == 5, 0.55, 0.12)
+            if F.bodies[k].lifted is not None:
+                fill[hit] = np.where((F.bodies[k].pins[0] >= F.bodies[k].lifted + 2) & (F.bodies[k].pins[0] < F.bodies[k].lifted + 4), 0.85, fill[hit])
+            seen &= dice < fill                                               # only a haze of points: the body itself is made of leaves
+            tone = tone * np.where(fill > 0.5, 0.85, 0.50)
             lit = np.where(seen, tone, lit)
             col = np.where(seen, np.where((edge > 0.35) & own, 6 + k * 4 + (dice * 3.99).astype(int), hue), col)
         solid = lit > 0

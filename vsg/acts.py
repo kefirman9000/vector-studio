@@ -40,13 +40,16 @@ def act(name, w):
     hands, palm = [q.copy() for q in rest], [V(0, 1, 0.25), V(0, 1, 0.25)]
     elbows = [V(0.5, 0.2, -1), V(-0.5, 0.2, -1)]
     knees = [V(0.10, 0, 1), V(-0.10, 0, 1)]
-    if name == "hand":
-        f = _ease(w, -3.0, -0.8)
-        g = _ease(w, -2.6, -0.5)
-        hands[1] = mix(rest[1], V(-0.045, -0.735, 0.235), f) + V(0, -0.045 * math.sin(math.pi * f), 0.02 * math.sin(math.pi * f)) + V(0.002 * math.sin(w * 7), 0.0015 * math.sin(w * 9), 0) * f
-        palm[1] = mix(palm[1], V(0.25, -0.35, 1), f)
-        bow, tilt = mix(0.10, 0.62, g), mix(0.0, -0.16, g)
-        lean = mix(0.02, 0.06, g)
+    if name == "hand":                                                        # the hand comes up before the chest, open; the head sinks first, meets it and goes with it
+        f = _ease(w, -3.3, -1.4)
+        g = _ease(w, -3.5, -2.1)
+        k = _ease(w, -1.9, -0.3)
+        hands[1] = mix(rest[1], V(-0.030, -0.636, 0.242), f) + V(0, 0.010 * math.sin(math.pi * f), 0.035 * math.sin(math.pi * f)) + V(0.002 * math.sin(w * 2.3), 0.003 * math.sin(w * 1.7), 0) * f
+        palm[1] = mix(mix(palm[1], V(0.30, 0.10, 1), f), V(0.20, -0.42, 1), k)          # and turns up a little
+        elbows[1] = mix(elbows[1], V(-0.42, 0.75, -0.75), f)
+        bow = mix(0.12, 1.42, g) - 0.12 * k + 0.02 * math.sin(w * 1.3)
+        tilt = mix(0.0, -0.10, k)
+        lean = mix(0.02, 0.085, g)
         feet[0] = V(0.055, -0.018, 0.035)
     elif name == "touch":
         f = _ease(w, -2.6, -0.4)

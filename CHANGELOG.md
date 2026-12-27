@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.258.2
+
+- **Quiet figures**: the person who raises a hand now really looks down at it. The head drops first, the open hand comes up before the chest, and they hold the look before the wind takes the hand. All quiet figures have a chin that shows where they look, and the head and the lifted arm are made of more and smaller leaves.
+
 ## 1.258.1
 
 - Words that go over two lines are never split into rude pieces (COMPASS came out as COMP / ASS).
