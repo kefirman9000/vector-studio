@@ -829,3 +829,6 @@ GENERATORS.update(_g86.GENERATORS)
 from . import geoart87 as _g87  # noqa: E402  beating hearts, silk hearts, melting hearts
 STYLES.update(_g87.STYLES)
 GENERATORS.update(_g87.GENERATORS)
+from . import geoart90 as _g90  # noqa: E402  roses, letters, heartbeats
+STYLES.update(_g90.STYLES)
+GENERATORS.update(_g90.GENERATORS)

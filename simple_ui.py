@@ -1814,7 +1814,8 @@ class SimpleMode:
         from vsg import anim
         s = c["s"]
         args = (s["category"], c["style"], c["seed"], s["W"], s["H"], s["mood"], c.get("season") or s["season"], s["params"])
-        jobs_ = anim.preview_jobs(*args)
+        shown = getattr(self, "_s_photo", None)            # as sharp as it is shown
+        jobs_ = anim.preview_jobs(*args, side=int(min(960, max(560, shown.width(), shown.height()))) if shown else 560)
         if not jobs_:
             if batch.CATEGORIES[s["category"]][0] != "pattern":
                 return
@@ -1881,7 +1882,13 @@ class SimpleMode:
             m["drawn"] = False
         ph = m["photos"][k]
         if ph is None:
-            ph = m["photos"][k] = m["fit"](m["frames"][k], cw - 24, ch - 24)
+            still = getattr(self, "_s_photo", None)     # exactly over the still picture, not smaller
+            fr = m["frames"][k]
+            if still and abs(still.width() / still.height() - fr.width / fr.height) < 0.03 and max(still.width() - cw, still.height() - ch) < 0:
+                ph = ImageTk.PhotoImage(fr.resize((still.width(), still.height()), Image.BICUBIC))
+            else:
+                ph = m["fit"](fr, cw - 24, ch - 24)
+            m["photos"][k] = ph
         if not m["drawn"]:                              # the picture and its label are made once; each tick swaps the image
             cv.delete("motion")
             m["img_id"] = cv.create_image(cw // 2, ch // 2, image=ph, tags="motion")

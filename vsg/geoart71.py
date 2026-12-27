@@ -15,7 +15,7 @@ from .core import Doc, luminance, mix
 from .geoart import AND, SUB, _out, _put
 from .geoart5 import _off
 from .geoart67 import _turn, ball_field, color_flower, stripe_cloth
-from .geoart68 import POP, _far, _page, _word, prism_burst, prism_tiles, ring_cone, wave_tiles
+from .geoart68 import POP, _far, _page, _sides, _word, prism_burst, prism_tiles, ring_cone, wave_tiles
 from .geoart69 import CLOTH, FOILS, _fat, _foil, _orbs, _ramp, _set_words, beam_dots
 from .geoart70 import _clover, _shape, liquid_lava, liquid_page, liquid_silk
 from .overprint import SC, _clip, _polys, _union
@@ -72,17 +72,8 @@ def filled_letters(rng, W, H, pal=None):
                 a1 = (p0[0] + (p1[0] - p0[0]) * (b + 1) / n, p0[1] + (p1[1] - p0[1]) * (b + 1) / n)
                 walls.append(((a0[0] + a1[0]) * ux + (a0[1] + a1[1]) * uy, [a0, a1, (a1[0] + dx, a1[1] + dy), (a0[0] + dx, a0[1] + dy)], c))
     doc.layer("Sides")
-    S = {}
     solid = _union(G)
-    for _z, P, c in sorted(walls, key=lambda q: q[0]):                        # but never over a letter that stands in front
-        R = _clip(_polys([P]), solid, SUB)
-        if R:
-            S.setdefault(c, None)
-            _put(doc, "Sides", R, c)
-    for _n, Q in doc.layers:
-        if _n == "Sides":
-            for sh in Q:
-                sh.stroke, sh.width, sh.join = sh.fill, m * 0.0020, "round"
+    _sides(doc, "Sides", walls, m, solid)                                     # but never over a letter that stands in front
     doc.layer("Edge")
     edge = "#0A0A0C" if luminance(bg) > 0.1 else "#F6EDE0"
     _put(doc, "Edge", _clip(_clip(_off(solid, m * 0.0035), _off(solid, -m * 0.0035), SUB), page, AND), edge)

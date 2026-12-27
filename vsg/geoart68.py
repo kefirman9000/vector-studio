@@ -13,7 +13,7 @@ import pyclipper as pc
 from . import wordbank as _wb
 from . import anim, params
 from .core import Doc, Shape, luminance, mix, polygon
-from .geoart import AND, _out, _put
+from .geoart import AND, SUB, _out, _put
 from .geoart5 import _letter, _off
 from .geoart67 import LOOPS, _band, _loop, _mixed, _turn
 from .overprint import SC, _clip, _polys, _union
@@ -566,6 +566,36 @@ def word_wall(rng, W, H, pal=None):
     return doc, inf
 
 
+def _sides(doc, layer, walls, m, front=None):
+    """The sides of solid letters, [(how near, outline, colour)]: every colour becomes one clean area in place of hundreds of narrow
+    strips, whose seams showed as fine lines in videos. front: what stands before all of them."""
+    e = max(1, int(m * 0.0004 * SC))                                          # neighbours reach a hair into one another, so no joint stays open
+    front = _union(front) if front else []
+    seen, laid, solid = {}, [], []
+    for _z, P, c in sorted(walls, key=lambda q: -q[0]):                       # from the front to the back: what is still to be seen of each
+        (ax, ay), (bx, by) = P[0], P[1]
+        d = math.hypot(bx - ax, by - ay) + 1e-9
+        ex, ey = (bx - ax) / d * e, (by - ay) / d * e                         # (only along the edge: the outline stays straight)
+        Q = [(round(x * SC + q * ex), round(y * SC + q * ey)) for (x, y), q in zip(P, (-1, 1, 1, -1))]
+        if not pc.Orientation(Q):
+            Q = Q[::-1]
+        if abs(pc.Area(Q)) < e * e:
+            continue
+        x0, x1, y0, y1 = min(q[0] for q in Q), max(q[0] for q in Q), min(q[1] for q in Q), max(q[1] for q in Q)
+        over = [q for a0, a1, b0, b1, q in laid if a0 < x1 and a1 > x0 and b0 < y1 and b1 > y0]
+        G = _clip([Q], over, SUB) if over else [Q]
+        if G and front:
+            G = _clip(G, front, SUB)
+        if G:
+            seen.setdefault(c, []).extend(G)
+        laid.append((x0, x1, y0, y1, Q))
+        solid.append(Q)
+    solid = _union(solid)
+    for c, G in seen.items():                                                 # each reaches a little under the ones laid over it, never past the outline
+        G = _clip(_off(_union(G), m * 0.0016), solid, AND)
+        _put(doc, layer, [r for r in G if abs(pc.Area(r)) > (m * 0.0012 * SC) ** 2], c)
+
+
 def letter_blocks(rng, W, H, pal=None):
     ch, v = rng.choice, rng.uniform
     m, A = min(W, H), W / H
@@ -617,7 +647,7 @@ def letter_blocks(rng, W, H, pal=None):
                     if nx * ux + ny * uy <= 0.001:                            # turned away from us
                         continue
                     c = mine[(int(round((math.atan2(ny, nx) / TAU) * lit * 2 + 0.001)) + shift) % len(mine)]
-                    parts = max(1, math.ceil(d / (h * 0.06)))
+                    parts = max(1, math.ceil(d / (h * 0.10)))
                     for b in range(parts):
                         a0 = (p0[0] + (p1[0] - p0[0]) * b / parts, p0[1] + (p1[1] - p0[1]) * b / parts)
                         a1 = (p0[0] + (p1[0] - p0[0]) * (b + 1) / parts, p0[1] + (p1[1] - p0[1]) * (b + 1) / parts)
@@ -627,8 +657,7 @@ def letter_blocks(rng, W, H, pal=None):
             x += (w / 1000 + gap) * h * s
             i += 1
         y += h * (1 + lead)
-    for _z, P, c in sorted(walls, key=lambda q: q[0]):
-        doc.add("Sides", Shape(polygon(P), fill=c, stroke=c, width=m * 0.0011, join="round"))
+    _sides(doc, "Sides", walls, m)
     for G, c in fronts:
         _put(doc, "Fronts", _off(G, m * 0.0012), c)
     if rng.random() < 0.7:                                                    # a few sparks in the room that is left

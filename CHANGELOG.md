@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.255.0
+
+- **New Valentine's illusions**: roses that seem to turn, love letters that seem to drift by, hearts round an endless loop, XOXO and running heartbeat lines. Nothing in them moves but the colors.
+- **Letter blocks and filled letters**: the sides of the letters are one smooth area each. The fine lines and rough edges that showed in videos are gone.
+- **Movement preview**: it covers the whole design on the card and is sharper. It used to play smaller than the still picture on big windows.
+
 ## 1.254.3
 
 - **Beating hearts**: the hearts stand perfectly still now, and the colors alone make them seem to pump. Their videos are drawn many times faster, too.
