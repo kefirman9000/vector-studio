@@ -580,7 +580,8 @@ def w_chat(o, x, y, w, h):
     ih = H * 0.17
     o.bevel(X + t, Y + t, W - 2 * t, H - ih - 3 * t, False)
     n = min(4, max(2, int((H - ih) / (o.m * 0.045))))
-    row = (H - ih - 4 * t) / n
+    top, low = Y + 4 * t, Y + H - ih - 5 * t                                  # inside the frame of the field: no bubble lies over its edge
+    row = (low - top) / n
     T = anim.t()
     from . import fonts
     for i in range(n):
@@ -595,7 +596,7 @@ def w_chat(o, x, y, w, h):
         bw, bh = L + cap * 2, min(row * 0.78, cap * 2.7)
         right = i % 2
         bx = X + W - bw - 5 * t if right else X + 5 * t
-        by = Y + 4 * t + i * row + (row - bh) / 2
+        by = top + i * row + (row - bh) / 2
         c = (o.accent if right else mix(o.face, o.field, 0.3)) if o.skin not in ("one bit",) else (o.ink if right else o.field)
         o.r(bx - (t if o.skin == "one bit" else 0), by - (t if o.skin == "one bit" else 0), bw + (2 * t if o.skin == "one bit" else 0), bh + (2 * t if o.skin == "one bit" else 0), o.ink if o.skin == "one bit" else c)
         o.r(bx, by, bw, bh, c)

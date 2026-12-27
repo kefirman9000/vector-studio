@@ -1,5 +1,5 @@
 """Valentine illusions, second part (own designs): hearts that stand still and seem to move. With the edges of vsg/geoart76.py.
-  love_vortex - whirls of hearts, a tunnel of hearts, flowers of hearts     love_parade - arrows of love, lips, balloons, linked hearts
+  love_vortex - whirls of hearts, a tunnel of hearts, flowers of hearts     love_parade - arrows of love, lips, balloons, rows of hearts
   love_beat   - a heart made of hearts, a heart on beating stripes, rays"""
 import math
 
@@ -215,30 +215,22 @@ def love_parade(rng, W, H, pal=None):
             shine = [at(i, -0.46 + 0.104 * math.cos(a) - 0.05 * math.sin(a), -0.42 + 0.10 * math.sin(a) - 0.07 * math.cos(a)) for a in (TAU * z / 40 for z in range(40))]
             _put(S.doc, "Shine", _clip(_polys([_right(shine)]), S.page, AND), mix(C[5], "#FFFFFF", 0.7))
         what = "Rising Heart Balloons"
-    else:                                                                     # rows of hearts linked in one another, turning against each other
+    else:                                                                     # rows of open hearts, a small one in each, passing each other; none touches the next
         n = ch([3, 4])
         rows = max(2, round(H / m * n))
         h = H / rows
-        r = h * 0.47
-        dx = r * 1.42
+        r = h * 0.40
+        cols = max(2, round(W / (r * 2.45)))
+        dx = W / cols
         for j in range(rows):
             s = 1 if j % 2 == 0 else -1
             y = (j + 0.5) * h
-            N = math.ceil(W / dx) + 3
-            rings, small = [], 0.72
-            for i in range(-1, N):
-                x = (i - 0.25 * (j % 2)) * dx
-                rings.append((x, _clip(_put_in(S, HEART, x, y, r), _put_in(S, HEART, x, y - r * 0.015, r * small), SUB)))
-            for i, (x, G) in enumerate(rings):                                # over on one side, under on the other
-                if i + 1 < len(rings):
-                    half = _polys([[(x, y - h), (x + 3 * r, y - h), (x + 3 * r, y - r * 0.22), (x, y - r * 0.22)]])
-                    G = _clip(G, _clip(_fat(rings[i + 1][1], m * 0.006), half, AND), SUB)
-                if i:
-                    half = _polys([[(x - 3 * r, y - r * 0.22), (x, y - r * 0.22), (x, y + h), (x - 3 * r, y + h)]])
-                    G = _clip(G, _clip(_fat(rings[i - 1][1], m * 0.006), half, AND), SUB)
-                S.lay(G, x, y, lambda _a, _b, i=i: i * 0.16 + j * 0.2, _line(float(s), 0.0), hair * 0.95)
-
-        what = "Chains Of Linked Hearts"
+            for i in range(-1, cols + 1):
+                x = (i + 0.5 + 0.5 * (j % 2)) * dx
+                ph = i * 0.16 + j * 0.2
+                S.lay(_clip(_put_in(S, HEART, x, y, r), _put_in(S, HEART, x, y - r * 0.015, r * 0.70), SUB), x, y, lambda _a, _b, ph=ph: ph, _line(float(s), 0.0), hair)
+                _heart(S, x, y - r * 0.01, r * 0.44, _line(-float(s), 0.0), ph + 0.42, hair * 0.8)
+        what = "Rows Of Hearts In Hearts"
     return _day(S, "love_parade", nm, C, what, "Signs of love that stand still and seem to pass by.", ["cupid", "arrow", "lips", "kiss", "balloons"])
 
 
@@ -334,5 +326,5 @@ def _hoop_at(x, y, r):
     return [(x + a, y + b) for a, b in _hoop(r, 90)]
 
 
-STYLES = {"love_vortex": "Hearts that seem to whirl (motion illusion)", "love_parade": "Arrows, lips, balloons, chains (motion illusion)", "love_beat": "Hearts that seem to beat (motion illusion)"}
+STYLES = {"love_vortex": "Hearts that seem to whirl (motion illusion)", "love_parade": "Arrows, lips, balloons, hearts in rows (motion illusion)", "love_beat": "Hearts that seem to beat (motion illusion)"}
 GENERATORS = {"love_vortex": love_vortex, "love_parade": love_parade, "love_beat": love_beat}

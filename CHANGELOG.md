@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.254.2
+
+- **Computer windows**: the last bubble of a small chat window stays inside its frame.
+- **Valentine's illusions**: the chains of linked hearts are gone; in their place come rows of open hearts with a small heart in each, and none touches the next.
+
 ## 1.254.1
 
 - **Lava tanks with a heart on top**: the heart sits in the middle of the lid and no longer touches its edge.
