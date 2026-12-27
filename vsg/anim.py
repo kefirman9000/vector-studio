@@ -93,7 +93,7 @@ LIVE.update({"whirl_worlds": "everything wells up out of one point and runs down
 LIVE.update({"phantom_desk": "the windows seem to run on for ever"})
 LIVE.update({"orb_illusion": "the pattern seems to move, behind and inside the glass"})
 LIVE.update({"lava_ribbons": "the wax rises and the colours run through the lines", "lava_etched": "the wax rises under the pattern and bends it"})
-LIVE.update({"love_pulse": "the hearts beat, wave after wave from the middle", "love_silk": "silk hearts open from the middle and drift out", "love_melt": "liquid runs off the hearts and drips into the pool"})
+LIVE.update({"love_pulse": "the hearts seem to beat", "love_silk": "silk hearts open from the middle and drift out", "love_melt": "liquid runs off the hearts and drips into the pool"})
 LIVE.update({"melt_shrooms": "liquid runs off the caps, drops let go and fall into the pool", "silk_rings": "sheets of silk open in the middle and drift outwards"})
 LIVE.update({"split_solids": "striped bodies spin in three colors of light", "brush_loops": "the loop turns while its colors run along it", "light_garden": "waves of color pulse through caps, stems and the page", "torn_sun": "the streaks flicker and grow", "pattern_snake": "patterns crawl along the snake and its tongue flicks", "comb_strokes": "the strokes flow along the stream"})
 LIVE.update({"quiet_figures": "someone looks at a hand and slowly blows away", "drift_figures": "a body blows away as leaves and snow and comes together as another", "flock_figures": "the leaves a body is made of fly off and build another"})
@@ -392,7 +392,7 @@ def _base_design(mod, style, seed, W, H, mood, season, params, act, secs):
 
 
 # illusions in which nothing but the colours moves: drawn once, then only recoloured
-TURNING = {"phantom_motion", "phantom_swirl", "phantom_waves", "phantom_solids", "phantom_icons", "phantom_tiles", "phantom_cubes", "phantom_lava", "love_phantom", "luck_phantom", "egg_phantom", "love_vortex", "love_parade", "love_beat", "phantom_windows", "phantom_desk"}
+TURNING = {"phantom_motion", "phantom_swirl", "phantom_waves", "phantom_solids", "phantom_icons", "phantom_tiles", "phantom_cubes", "phantom_lava", "love_phantom", "luck_phantom", "egg_phantom", "love_vortex", "love_parade", "love_beat", "love_pulse", "phantom_windows", "phantom_desk"}
 _TURNED = {}
 
 

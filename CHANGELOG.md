@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.254.3
+
+- **Beating hearts**: the hearts stand perfectly still now, and the colors alone make them seem to pump. Their videos are drawn many times faster, too.
+
 ## 1.254.2
 
 - **Computer windows**: the last bubble of a small chat window stays inside its frame.

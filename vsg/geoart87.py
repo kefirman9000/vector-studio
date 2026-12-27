@@ -1,12 +1,12 @@
 """More for Valentine's Day (own designs).
-  love_pulse - fields of hearts that beat: the beat and the colours run out from the middle, each heart with the two-coloured edge of vsg/geoart76.py
+  love_pulse - fields of hearts that seem to beat: they stand perfectly still, only their colours run out from the middle (vsg/geoart76.py)
   love_silk  - sheets of silk in the shape of hearts that open one inside another (vsg/geoart85.py)
   love_melt  - hearts that melt and drip into a pool: glossy, striped, op art, dithered (vsg/geoart84.py)"""
 import math
 
 import numpy as np
 
-from . import anim, params
+from . import params
 from .core import mix
 from .geoart import _out
 from .geoart70 import _shape
@@ -46,13 +46,6 @@ def _easy(a):
     return np.interp(np.asarray(a) % TAU, np.append(_Q, TAU), np.append(_SOFT, _SOFT[0]))
 
 
-def _throb(q):
-    """Two beats, a strong one and a weaker one, then rest; q in rounds."""
-    q = q % 1.0
-    near = lambda c, w: math.exp(-(min(abs(q - c), 1 - abs(q - c)) / w) ** 2)
-    return near(0.16, 0.085) + 0.60 * near(0.42, 0.095)
-
-
 # ---------------------------------------------------------------- hearts that beat
 def love_pulse(rng, W, H, pal=None):
     ch = rng.choice
@@ -63,9 +56,6 @@ def love_pulse(rng, W, H, pal=None):
     S = Stage(W, H, bg, C, m)
     hair = m * 0.0056
     cx, cy = W / 2, H / 2
-    t = anim.t()
-    beats = max(1, round(anim.per_loop(1.8 / anim.tempo()))) if t is not None else 1         # so many beats in one round of the video
-    beat = lambda d: _throb((t or 0.0) * beats - d) if t is not None else 0.5 + 0.5 * math.cos(TAU * d)
     lay = ch(["burst", "burst", "burst", "nest", "nest", "echo", "echo"])
     if lay == "burst":                                                        # large in the middle, as if on a ball that swells
         n = ch([6, 7, 9])
@@ -79,7 +69,7 @@ def love_pulse(rng, W, H, pal=None):
                 X, Y = cx + x * f * 0.94, cy + y * f * 0.94
                 if -u < X < W + u and -u < Y < H + u:
                     e = f - 1.7 * (d / far) ** 2 * math.exp(-(d / far) ** 2)
-                    r = u * 0.40 * max(0.34, min(f, e)) * (0.90 + 0.22 * beat(d / m * 0.55))
+                    r = u * 0.40 * max(0.34, min(f, e))
                     g = _line(x / d, y / d) if d > 1 else _grow(1)
                     _heart(S, X, Y, r, g, d / m * 1.5, hair * 0.95, 0.0, 0 if d > 1 else 1, False)
         what = "Beating Hearts Bursting Out"
@@ -91,9 +81,8 @@ def love_pulse(rng, W, H, pal=None):
             for i in range(-1, nx + 1):
                 x, y = (i + 0.5 + (0.5 if j % 2 else 0)) * cw, (j + 0.5) * chh
                 d = math.hypot(x - cx, y - cy) / m
-                b = beat(d * 0.55)
-                r = min(cw, chh) * 0.50 * (0.90 + 0.13 * b)
-                Z = [r * z * (1 + 0.05 * q * (b - 0.5)) for q, z in enumerate((1.0, 0.70, 0.40))]
+                r = min(cw, chh) * 0.48
+                Z = [r * z for z in (1.0, 0.70, 0.40)]
                 G = [_put_in(S, HEART, x, y + r * 0.03 * q, z) for q, z in enumerate(Z)]
                 for q in range(3):
                     S.lay(_clip(G[q], G[q + 1], SUB) if q < 2 else G[q], x, y, lambda _a, _b, q=q: d * 0.9 - q * 0.33, _grow(1), hair * (1.0 - 0.16 * q), None, None, 1, None)
@@ -106,11 +95,11 @@ def love_pulse(rng, W, H, pal=None):
         while r < math.hypot(W, H) * 1.05:
             L.append((r, z))
             r, z = r + m / k * (1 + 0.05 * z), z + 1
-        G = [_put_in(S, HEART, cx, cy + m * 0.02, r * (1 + (0.050 if z else 0.10) * beat(z * 0.075) * (1 - min(0.6, z * 0.05)))) for r, z in L]
+        G = [_put_in(S, HEART, cx, cy + m * 0.02, r) for r, _z in L]
         for z in range(len(G)):                                               # each a hoop round the one before, page to page
             S.lay(_clip(G[z], G[z - 1], SUB) if z else G[0], cx, cy, lambda _a, _b, z=z: z * 0.125, _grow(1), hair * 1.05, None, None, 1)
         what = "Giant Beating Heart"
-    doc, inf = _end(S, "love_pulse", nm, C, what, "Hearts whose beat runs out from the middle.", FEAST["love"]["tags"] + ["heartbeat", "pulse", "beating", "red", "fire"])
+    doc, inf = _end(S, "love_pulse", nm, C, what, "Hearts that stand still and seem to beat.", FEAST["love"]["tags"] + ["heartbeat", "pulse", "beating", "red", "fire"])
     return doc, _say(inf, ", Valentine's Day Background")
 
 
@@ -204,5 +193,5 @@ def love_melt(rng, W, H, pal=None):
     return doc, inf
 
 
-STYLES = {"love_pulse": "Beating hearts in burning reds (motion illusion)", "love_silk": "Hearts of flowing silk that open from the middle", "love_melt": "Melting hearts (glossy, striped, op art, dithered)"}
+STYLES = {"love_pulse": "Hearts in burning reds that seem to beat (motion illusion)", "love_silk": "Hearts of flowing silk that open from the middle", "love_melt": "Melting hearts (glossy, striped, op art, dithered)"}
 GENERATORS = {"love_pulse": love_pulse, "love_silk": love_silk, "love_melt": love_melt}
