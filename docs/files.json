@@ -1,5 +1,5 @@
 {
-"build": "9f4fd6de16",
+"build": "410b4f5175",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -17,7 +17,7 @@
 "vsg/awards.py": "c67b53d7b7",
 "vsg/backgrounds.py": "1eb5906245",
 "vsg/balls3d.py": "df110b16be",
-"vsg/bands.py": "7a64008744",
+"vsg/bands.py": "c826c96a89",
 "vsg/batch.py": "f07479330c",
 "vsg/beauty.py": "ce4dab4008",
 "vsg/botan.py": "4558d795b5",
@@ -343,7 +343,7 @@
 "vsg/uploader.py": "d83f441a1b",
 "vsg/valentine2.py": "abbc3599fa",
 "vsg/valentines.py": "6584a94711",
-"vsg/version.py": "d9c282921f",
+"vsg/version.py": "7370e2448d",
 "vsg/vidfx.py": "ff3b0904e0",
 "vsg/wallpaper.py": "2cd24cba73",
 "vsg/waves2.py": "e3786ffe39",

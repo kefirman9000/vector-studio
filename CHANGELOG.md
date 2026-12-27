@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.252.6
+
+- **Letters with color gradients**: no more stray slivers between the strokes of a letter.
+
 ## 1.252.5
 
 - **MWAH** joins the words of every Valentine's design.

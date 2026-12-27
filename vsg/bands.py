@@ -10,6 +10,11 @@ def _same(a, b):
     return len(a) == len(b) and all(p[0] == q[0] for p, q in zip(a, b))
 
 
+def _near(a, b, far):
+    """No corner goes further than that: else the two only happen to have as many corners (strips of a letter where one of its strokes ends)."""
+    return all(abs(x - y) <= far for p, q in zip(a, b) for x, y in zip(p[1:], q[1:]))
+
+
 def _move(a, b):
     """How each corner of the bounding box moves from shape a to shape b."""
     return tuple(q - p for p, q in zip(a, b))
@@ -64,7 +69,7 @@ def fill(doc):
             mv = _move(box(i), box(i + 1))
             q = box(i)
             wide = max(q[2] - q[0], q[3] - q[1])
-            if max(map(abs, mv)) >= 1e-9 and wide >= 0.03 * size and _stack(box(i), box(i + 1), mv):
+            if max(map(abs, mv)) >= 1e-9 and wide >= 0.03 * size and _stack(box(i), box(i + 1), mv) and _near(ca, cb, 3 * max(map(abs, mv)) + 0.002 * size):
                 return d, mv
             if len(ca) <= 9 and wide >= 0.010 * size and d <= 15 and _strip(ca, cb):
                 return d, None
