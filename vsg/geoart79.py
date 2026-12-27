@@ -186,6 +186,7 @@ def phantom_windows(rng, W, H, pal=None):
             R += [(x, y, w * f - g / 2, h), (x + w * f + g / 2, y, w * (1 - f) - g / 2, h)] if w > h * 1.15 else [(x, y, w, h * f - g / 2), (x, y + h * f + g / 2, w, h * (1 - f) - g / 2)]
         kinds = ["swirl", "arrows", "rings", "waves", "alien", "stars", "drops", "eye", "hearts"]
         rng.shuffle(kinds)
+        kinds = [q for q in kinds if q not in ("alien", "eye")]               # patterns only, no faces
         F = [(*q, (1 if i % 2 else -1, 0.0), i * 0.17, kinds[i % len(kinds)]) for i, q in enumerate(R)]
     snap = lambda q: round(q)
     F = [tuple(snap(q) for q in f[:4]) + f[4:] for f in F]

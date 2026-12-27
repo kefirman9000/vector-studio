@@ -1,4 +1,5 @@
 """Batch generation: build, check, de-duplicate, export, and write Adobe CSV."""
+import copy
 import csv
 import datetime
 import json
@@ -209,6 +210,22 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         if kind_mod.__name__.endswith(".icons") and rp.icon_ready and pal.dark_bg:
             # transparent icons are shown on white: pick colors that read on a light background
             palettes.apply_overrides(pal, params.RenderParams(background="white"), rng)
+        state, pal_ = rng.getstate(), copy.deepcopy(pal)
+
+        def as_still():
+            r = random.Random()
+            r.setstate(state)
+            r.seed_no = seed
+            iso.set_view(rp.iso_turn, rp.iso_tilt)
+            try:
+                d = kind_mod.GENERATORS[style](r, W, H, copy.deepcopy(pal_))[0]
+            finally:
+                iso.set_view(0.0, 1.0)
+            _fill_iso(d, W, H)
+            return d
+
+        def like():
+            return recolor.still((kind_mod.__name__, style, seed, W, H, mood, repr(season), repr(rp)), as_still)
         iso.set_view(rp.iso_turn, rp.iso_tilt)       # isometric scenes can be seen from another angle (classic by default)
         try:
             doc, info = kind_mod.GENERATORS[style](rng, W, H, pal)
@@ -221,18 +238,18 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         if style in recolor.NEVER:
             pass
         elif mood == "valentine" and (style in recolor.FIXED or style in recolor.AUTO or style in recolor.LOVE_TOO):
-            recolor.remap(doc, info, pal, seed=rp.color_seed or seed, mode=recolor.AUTO.get(style, ""))       # each main colour goes to a pink, red, cream or gold
+            recolor.remap(doc, info, pal, seed=rp.color_seed or seed, mode=recolor.AUTO.get(style, ""), like=like())       # each main colour goes to a pink, red, cream or gold
         elif style in recolor.FIXED and (rp.color_seed or mood not in (None, "", "random") or random.Random(seed ^ 0xC010).random() < 0.4):
-            recolor.apply(doc, info, pal, seed=rp.color_seed or seed)       # designs with their own colour scheme still follow the chosen palette
+            recolor.apply(doc, info, pal, seed=rp.color_seed or seed, like=like())       # designs with their own colour scheme still follow the chosen palette
         elif style in recolor.AUTO and (rp.color_seed or mood not in (None, "", "random")):
             if style in recolor.REMAP:
                 k = 0
                 while rp.color_seed and mood in (None, "", "random") and k < 12 and not recolor.lively(pal):      # a grey palette only when asked for
                     k += 1
                     pal = palettes.choose(random.Random(rp.color_seed + k * 7919), mood, allow_dark=allow_dark, season=season)
-                recolor.remap(doc, info, pal, seed=rp.color_seed or seed, mode=recolor.AUTO[style])
+                recolor.remap(doc, info, pal, seed=rp.color_seed or seed, mode=recolor.AUTO[style], like=like())
             else:
-                recolor.apply(doc, info, pal, seed=rp.color_seed or seed, mode=recolor.AUTO[style], auto=True)
+                recolor.apply(doc, info, pal, seed=rp.color_seed or seed, mode=recolor.AUTO[style], auto=True, like=like())
         if info.get("noun", "x") == "" and info.get("kind") == "background":      # full pictures, not design elements
             info["size_class"] = "large_digital"
         info.setdefault("themed", kind_mod not in (backgrounds, tech, patterns, icons, ornaments, infographics))

@@ -419,8 +419,17 @@ def heart_window(rng, W, H, pal=None):
     m = min(W, H)
     S = m * 0.86
     recolor._late()
-    d, info = importlib.import_module("vsg." + mod).GENERATORS[name](rng, int(S * 1.04), int(S * 0.98), love)
-    recolor.remap(d, info, love, seed=rng.randrange(9999), mode=recolor.AUTO.get(name, ""))
+    make = importlib.import_module("vsg." + mod).GENERATORS[name]
+    state = rng.getstate()
+
+    def as_still():
+        import random
+        r = random.Random()
+        r.setstate(state)
+        r.seed_no = getattr(rng, "seed_no", 0)
+        return make(r, int(S * 1.04), int(S * 0.98), love)[0]
+    d, info = make(rng, int(S * 1.04), int(S * 0.98), love)
+    recolor.remap(d, info, love, seed=rng.randrange(9999), mode=recolor.AUTO.get(name, ""), like=recolor.still(("window", name, hash(state), W, H, love.name), as_still))
     bg = rng.choice([cols[-1], cols[0], cols[-1], cols[-2]])
     doc = Doc(W, H, bg)
     ox, oy = W / 2 - S * 0.52, H / 2 - S * 0.49

@@ -225,19 +225,63 @@ def _valentine(use, lch, keep, hist, pal, rng):
     return f
 
 
-def remap(doc, info, pal, seed=0, mode=""):
+_STILL = {}
+
+
+def still(key, make):
+    """The design as a still picture, before it gets its new colours; None when it is one just now. In a video the new colours are
+    worked out from this one picture: from the frames themselves they would come out differently as things move."""
+    from . import anim
+    if anim.t() is None:
+        return None
+    if key not in _STILL:
+        tok = anim._T.set(None)
+        try:
+            doc = make()
+        finally:
+            anim._T.reset(tok)
+        while len(_STILL) > 5:
+            _STILL.pop(next(iter(_STILL)))
+        _STILL[key] = doc
+    return _STILL[key]
+
+
+def _painter(f):
+    """f, also for the colours of a round that turns (geoart76.Tint): the whole round gets its new colours, and goes on turning."""
+    rounds = {}
+
+    def paint(c):
+        ring = getattr(c, "ring", None)
+        if ring is None:
+            return f(c)
+        if id(ring) not in rounds:
+            new = [type(c)(f(str(q))) for q in ring]
+            for i, q in enumerate(new):
+                q.ring, q.at = new, i
+            rounds[id(ring)] = new
+        new = rounds[id(ring)]
+        if c.at == int(c.at):
+            return new[int(c.at) % len(new)]
+        q = type(c)(f(str(c)))
+        q.ring, q.at = new, c.at
+        return q
+    return paint
+
+
+def remap(doc, info, pal, seed=0, mode="", like=None):
     """New colours for designs with a scheme of their own: every main hue of the design goes to one colour of the palette,
     hues in between slide along with them (so gradients stay smooth), and light and dark stay where they were."""
     import random
     import zlib
     use = {}
-    for _, shapes in doc.layers:
+    src = like or doc                                                         # the picture that decides
+    for _, shapes in src.layers:
         for sh in shapes:
             for c in (sh.fill, sh.stroke):
                 if isinstance(c, str) and len(c) == 7:
                     use[c] = use.get(c, 0) + 1
-    if isinstance(doc.background, str) and len(doc.background) == 7:
-        use[doc.background] = use.get(doc.background, 0) + max(1, sum(use.values()) // 12)
+    if isinstance(src.background, str) and len(src.background) == 7:
+        use[src.background] = use.get(src.background, 0) + max(1, sum(use.values()) // 12)
     lch = {c: _lch(c) for c in use}
     keep = {c for c in use if lch[c][1] < 0.035 or _kept(_hsv(c), mode)}
     hist = [0.0] * 36
@@ -297,11 +341,12 @@ def remap(doc, info, pal, seed=0, mode=""):
 
     def g_(c):
         if c not in memo:
-            memo[c] = _warm(c) if love and c in keep and not _kept(_hsv(c), mode) else f(c)
+            memo[c] = _warm(c) if love and (c in keep or c not in lch and isinstance(c, str) and len(c) == 7 and _lch(c)[1] < 0.035) and not _kept(_hsv(c), mode) else f(c)
         return memo[c]
+    paint = _painter(g_)
     for _, shapes in doc.layers:
         for sh in shapes:
-            sh.fill, sh.stroke = g_(sh.fill), g_(sh.stroke)
+            sh.fill, sh.stroke = paint(sh.fill), paint(sh.stroke)
     doc.background = g_(doc.background)
     if info.get("colors"):
         info["colors"] = [g_(c) for c in info["colors"]]
@@ -310,7 +355,7 @@ def remap(doc, info, pal, seed=0, mode=""):
     return True
 
 
-def apply(doc, info, pal, strength=1.0, seed=0, mode="", auto=False):
+def apply(doc, info, pal, strength=1.0, seed=0, mode="", auto=False, like=None):
     """Rotate the design's hues so its main colour lands on one of the palette's colours. Designs with little colour
     (line art, black and white prints, grey tech) get their greys and whites tinted toward that colour instead. mode
     keeps colours that carry meaning (see AUTO)."""
@@ -322,7 +367,7 @@ def apply(doc, info, pal, strength=1.0, seed=0, mode="", auto=False):
         tgt = (r.random(), 0.6, 0.8)        # a grey-ish palette: still give the design a colour of its own
     hist = {}
     total = 0.0
-    for _, shapes in doc.layers:
+    for _, shapes in (like or doc).layers:
         for sh in shapes:
             for c in (sh.fill, sh.stroke):
                 hsv = _hsv(c) if isinstance(c, str) else None
@@ -370,10 +415,11 @@ def apply(doc, info, pal, strength=1.0, seed=0, mode="", auto=False):
                 out = _hex(h + nudge, s, v)
         cache[c] = out
         return out
+    paint = _painter(f)
     for _, shapes in doc.layers:
         for sh in shapes:
-            sh.fill = f(sh.fill)
-            sh.stroke = f(sh.stroke)
+            sh.fill = paint(sh.fill)
+            sh.stroke = paint(sh.stroke)
     bg = doc.background
     if isinstance(bg, str):
         hb = _hsv(bg)

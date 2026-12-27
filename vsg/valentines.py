@@ -756,11 +756,18 @@ def _borrow(module, name):
         mod = importlib.import_module("vsg." + module)
         cs = params.get().color_seed
         love = pal if getattr(pal, "mood", "") == "valentine" else palettes.choose(random.Random(cs) if cs else rng, "valentine")
+        state = rng.getstate()
+
+        def as_still():
+            r = random.Random()
+            r.setstate(state)
+            r.seed_no = getattr(rng, "seed_no", 0)
+            return mod.GENERATORS[name](r, W, H, love)[0]
         doc, info = mod.GENERATORS[name](rng, W, H, love)
         if name not in recolor.AUTO:
             recolor._late()
         if name in recolor.FIXED or name in recolor.AUTO or name in recolor.LOVE_TOO:
-            recolor.remap(doc, info, love, seed=cs or getattr(rng, "seed_no", 0), mode=recolor.AUTO.get(name, ""))
+            recolor.remap(doc, info, love, seed=cs or getattr(rng, "seed_no", 0), mode=recolor.AUTO.get(name, ""), like=recolor.still(("love", module, name, hash(state), W, H, repr(params.get()), love.name), as_still))
         info["tags"] = ["valentine colors"] + list(info.get("tags", []))[:14] + ["valentines day", "romantic", "love"]
         info["tags"] = [q for q in info["tags"] if q not in ("rainbow", "spectrum", "colorful", "multicolor", "multicolored", "blue", "green", "cmyk", "rgb")]
         if info.get("title_parts"):

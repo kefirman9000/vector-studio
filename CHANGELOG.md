@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.253.3
+
+- **Colors in videos stay put**: a design with new colors, or with a mood chosen, keeps the very colors of its picture from the first frame to the last (glass orbs used to change halfway).
+- Pressing *New colors* while a video is being made no longer changes the colors of that video, and motion illusions with new colors move again.
+- **Computer windows that seem to slide**: no more eye and alien face, only patterns.
+
 ## 1.253.2
 
 - **Lava**: a lump that has sunk out of sight comes up again on its other side by itself; its last bits are no longer dragged across the tank.
