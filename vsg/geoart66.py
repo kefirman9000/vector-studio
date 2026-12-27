@@ -487,14 +487,17 @@ class Tanks:
         elif kind == "heart":
             from .geoart70 import _shape
             g.put(P, 0, 0, self.metal, full + 0.60)
+            e = math.sqrt(0.5)                                                # upright for whoever looks at it
+            H = [((p + q) * e, (q - p) * e) for p, q in _shape("heart", 1.0)]
+            a0, a1, b0, b1 = min(p for p, _q in H), max(p for p, _q in H), min(q for _p, q in H), max(q for _p, q in H)
+            H = [(p - (a0 + a1) / 2, q - (b0 + b1) / 2) for p, q in H]        # its middle in the middle
+            half = max(a1 - a0, b1 - b0) / 2
             many = max(1, round(max(w, d) / min(w, d) * 0.9))
-            r = min(min(w, d) * 0.50, max(w, d) / many * 0.52)
-            beat = 1 + 0.07 * math.sin(TAU * t * turn(1.6))
+            r = min(min(w, d) * 0.5, max(w, d) / many * 0.5) * 0.80 / (half * 1.06)      # all round it stays a clear margin, also when it beats
+            beat = 1 + 0.06 * math.sin(TAU * t * turn(1.6))
             for i in range(many):
                 cx, cy = ((i + 0.5) * w / many, d / 2) if w >= d else (w / 2, (i + 0.5) * d / many)
-                H = [(p * r * beat, q * r * beat) for p, q in _shape("heart", 0.94)]
-                e = math.sqrt(0.5)                                            # upright for whoever looks at it
-                Q = [at(X + k + cx + (p + q) * e, Y + k + cy + (q - p) * e, top) for p, q in H]
+                Q = [at(X + k + cx + p * r * beat, Y + k + cy + q * r * beat, top) for p, q in H]
                 g.put(P & _mask(g, [(False, Q)], 0, 0), 0, 0, C[1:5], np.clip(1.0 - 0.75 * np.hypot(x - cx + 0.1 * r, y - cy + 0.1 * r) / r + 0.2 * (glow - 0.55), 0, 1))
         elif kind == "garden":                                                # hills of wax with light on them
             hill = sum(q * np.sin(f * (x * math.cos(an) + y * math.sin(an)) + p + TAU * t * e) for q, f, an, p, e in ((rng.uniform(0.6, 1), rng.uniform(4, 10), rng.uniform(0, TAU), rng.uniform(0, TAU), rng.choice([-1, 1]) * turn(rng.uniform(7, 12))) for _ in range(5))) / 3.2

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.254.1
+
+- **Lava tanks with a heart on top**: the heart sits in the middle of the lid and no longer touches its edge.
+
 ## 1.254.0
 
 - **Valentine's Day**: *beating hearts* in burning reds, a *giant beating heart*, *silk hearts* that open from the middle, and *melting hearts* (glossy, striped, op art, dithered).
