@@ -26,6 +26,9 @@ from vsg.export import render
 from vsg.version import __version__
 from browse_ui import BrowseMode
 from simple_ui import SimpleMode
+from more_ui import MoreMode
+from past_ui import PastMode
+from vlist_ui import VideoListMode
 
 
 def _browser_link_busy():
@@ -170,7 +173,7 @@ class Slider(ttk.Frame):
 BG_SETS = "Backgrounds as sets (4\u20139)"
 
 
-class App(BrowseMode, SimpleMode, tk.Tk):
+class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
     def __init__(self):
         # start the system keychain (for saved upload passwords) in the background right away: it can take a
         # second, and by the time the Upload page wants the logins it is usually ready
@@ -3110,6 +3113,9 @@ class App(BrowseMode, SimpleMode, tk.Tk):
                 if "smotion" in kw:
                     self._simple_motion_got(*kw["smotion"])
                     continue
+                if "call" in kw:                            # something to do on this thread
+                    kw["call"]()
+                    continue
                 if "pf_done" in kw:
                     self._pf_fill()
                     self._pf_ready_soon()
@@ -3174,6 +3180,7 @@ class App(BrowseMode, SimpleMode, tk.Tk):
                 if kw.get("finished"):
                     self._busy(False)
                     self._simple_done()
+                    self._videos_next()
                     continue
                 if "candidate" in kw:
                     kw["candidate"]["keep"] = self.pick_mode.get() != "keep"

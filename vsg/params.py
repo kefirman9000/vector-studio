@@ -54,6 +54,12 @@ class RenderParams:
     win_motion: str = "auto"      # how trails of computer windows move in videos (see winmove.WAYS)
     win_back: str = "auto"        # what lies behind them (see deskback.KINDS)
     finish: str = "auto"          # the liquid figures: flat | candy | chrome | foil | smooth | dots | inks | neon (geoart70.FINISH)
+    word_set: int = 2             # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
+    blob_morph: str = "auto"      # soft 3D blobs in videos: how their shape changes (clay.MORPHS) ...
+    blob_path: str = "auto"       #   ... and how they travel (clay.PATHS)
+    illu_speed: str = "auto"      # motion illusions: auto (its own) | slow | normal | fast
+    illu_way: str = "auto"        #   auto | back (the colours run the other way, so everything seems to move the other way)
+    illu_colors: str = "auto"     #   auto | a key of geoart76.ASK
     blend_way: str = "auto"       # how: auto | window | sticker | shape | patch | poster | dither
     spectrum: str = "auto"      # op art, glitch, pipes: auto | spectrum | ice | fire | holo | candy | rainbow | mono
 
@@ -63,7 +69,8 @@ class RenderParams:
     @classmethod
     def from_dict(cls, d):
         names = {f.name for f in fields(cls)}
-        return cls(**{k: v for k, v in (d or {}).items() if k in names})
+        old = {"word_set": 1} if d and "blend_way" in d and "word_set" not in d else {}          # saved whole, before there were two
+        return cls(**{k: v for k, v in (d or {}).items() if k in names}, **old)
 
 
 _current = contextvars.ContextVar("vector_studio_params", default=RenderParams())

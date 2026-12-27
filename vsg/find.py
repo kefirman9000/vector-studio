@@ -224,6 +224,8 @@ def make_one(kind_mod, cat, style, seed, W, H, mood, season=None, rp=None, words
     Returns (doc, info, meta, the seed that was used)."""
     import random
     import time
+    if isinstance(words, dict):
+        return _alike(kind_mod, style, seed, W, H, mood, season, rp, words, time.time() + patience)
     end = time.time() + patience                                             # a slow style is not drawn over and over
     need = _sometimes(cat, style, words) if words else []
     first, r = None, random.Random(seed)
@@ -239,6 +241,46 @@ def make_one(kind_mod, cat, style, seed, W, H, mood, season=None, rp=None, words
             break
         seed = r.randrange(10 ** 6, 10 ** 7)
     return first
+
+
+def _lines(img):
+    """Where a picture changes, coarsely and whatever its colours: 14 x 14 numbers."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(img.convert("L").resize((56, 56), Image.BOX), float)
+    g = np.hypot(np.diff(a, axis=1, append=a[:, -1:]), np.diff(a, axis=0, append=a[-1:])).reshape(14, 4, 14, 4).mean((1, 3))
+    g = g - g.mean()
+    return g / (np.sqrt((g ** 2).sum()) + 1e-9)
+
+
+def _told(meta):
+    return set(_split(" ".join([str(meta.get("title", ""))] + [str(k) for k in meta.get("keywords", [])])))
+
+
+def likeness(meta, img, seed):
+    """What "More like this" looks for, to hand to make_one as words."""
+    return {"told": sorted(_told(meta)), "lines": [round(float(q), 4) for q in _lines(img).ravel()], "not": seed}
+
+
+def _alike(kind_mod, style, seed, W, H, mood, season, rp, want, end, tries=9):
+    """Of a few designs in the style, the one that is most like another: told in the same words, busy in the same places."""
+    import random
+    import time
+    import numpy as np
+    from .export import render
+    r, best, told, lines = random.Random(seed), None, set(want["told"]), np.array(want["lines"]).reshape(14, 14)
+    for _ in range(tries):
+        if seed == want["not"]:
+            seed += 1
+        doc, info, meta = batch.make_one(kind_mod, style, seed, W, H, mood, season, rp)
+        q = _told(meta)
+        score = len(q & told) / max(1, len(q | told)) + 0.45 * float((_lines(render(doc, 112)) * lines).sum())
+        if best is None or score > best[0]:
+            best = (score, doc, info, meta, seed)
+        if score > 1.15 or time.time() > end:
+            break
+        seed = r.randrange(10 ** 6, 10 ** 7)
+    return best[1:]
 
 
 def close(words):

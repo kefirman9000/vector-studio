@@ -108,7 +108,28 @@ def _thing(rng, kind, r):
 
 def _gone(t, secs):
     """So many of the 480 colours have gone by at time t of the round."""
-    return round(t * max(1, round(anim.tempo() * secs)) * 480)
+    return anim.way() * round(t * max(1, round(anim.tempo() * secs)) * 480)
+
+
+# colours the user can ask for: what they are called in the app, and (name, page, round of colours)
+ASK = {
+    "rainbow": ("Rainbow", ("Rainbow", "#7C7C7C", ["#3A0CA8", "#1F55FF", "#1FC8F0", "#8AF078", "#F0D83A", "#FF7A14", "#D81E3A", "#7A0A78"])),
+    "red": ("Burning red", ("Burning Red", "#5A140C", ["#2A0200", "#8A0A04", "#E00A00", "#FF3A14", "#FF8A1F", "#FFE81F", "#FF9A14", "#E02400"])),
+    "pink": ("Valentine pink", ("Valentine Pink", "#C4708C", ["#5A0424", "#A80E3A", "#F0204E", "#FF6A8A", "#FFB8CC", "#FFF4F6", "#FFB8CC", "#FF6A8A"])),
+    "pastel": ("Pastel rainbow", ("Pastel Rainbow", "#A89CB4", ["#6A5AD0", "#6AA8F0", "#8AE8E0", "#C0F4B0", "#FFF4B0", "#FFC898", "#F88A9A", "#B870D0"])),
+    "neon": ("Neon at night", ("Night Neon", "#14122E", ["#05041A", "#2A0F8A", "#6A1FF0", "#E01FE0", "#FF5AA8", "#FFE8A8", "#1FE8E0", "#0F5AC8"])),
+    "ocean": ("Ocean", ("Ocean", "#3A6A84", ["#04143A", "#0A3A8A", "#0F7AD0", "#2AC8E8", "#A8FFF0", "#F4FFFF", "#5AE0D8", "#0F5AA8"])),
+    "sunset": ("Sunset", ("Sunset", "#7A4A5A", ["#1A0A3A", "#5A1470", "#C01F6A", "#FF4A4A", "#FF9A3A", "#FFE08A", "#FF8A5A", "#A01F7A"])),
+    "green": ("Emerald", ("Emerald", "#4A7A58", ["#02200E", "#06502A", "#0F9A4A", "#5AE07A", "#E8FFD8", "#8AF0A0", "#1FB85A", "#07602E"])),
+    "gold": ("Gold", ("Gold", "#8E7040", ["#1E0E02", "#6A3A08", "#C8882A", "#FFD870", "#FFFDE8", "#FFD870", "#C8882A", "#6A3A08"])),
+    "gray": ("Black and white", ("Black And White", "#808080", ["#000000", "#3A3A3A", "#808080", "#C8C8C8", "#FFFFFF", "#C8C8C8", "#808080", "#3A3A3A"])),
+}
+
+
+def asked(got):
+    """The colours that were drawn, (name, page, round), or those the user asked for."""
+    q = ASK.get(params.get().illu_colors)
+    return q[1] if q else got
 
 
 class Stage:
@@ -194,7 +215,7 @@ class Stage:
             if not out:
                 D = np.array([go(q[0] - x, q[1] - y) for q in A])
                 z1, z0 = (N1 * D).sum(1), (B1 * D).sum(1)
-                point &= (z1 * z0 > 0) & (np.minimum(abs(z1), abs(z0)) > 0.25)
+                point &= np.minimum(abs(z1), abs(z0)) > 0.10                     # also where one side is lit and the other dark: they meet at the tip
             # close to a corner both lines of an edge end where they meet those of the other side
             turn_in, turn_out = np.full(len(P), -1), np.full(len(P), -1)
             for K, T, w in ((notch, turn_out, wide), (point, turn_in, wide * 0.25)):
@@ -228,9 +249,9 @@ class Stage:
                 q = []
                 for g, p_, n_, w, back in ((i, a, va, wa, -1), (j, b, vb, wb, 1)):
                     k = turn_out[g]
-                    far = A[k] + long[k] * w if k >= 0 else p_ + n_ * w + (0 if point[g] else E * back)
+                    far = A[k] + long[k] * w if k >= 0 else p_ + n_ * w + (E * back * 0.3 if point[g] else E * back)
                     k = turn_in[g]
-                    q.append((A[k] - long[k] * 0.25 * w if k >= 0 else p_ - (long[g] if notch[g] else n_) * 0.25 * w + (0 if notch[g] or point[g] else E * back), far))
+                    q.append((A[k] - long[k] * 0.25 * w if k >= 0 else p_ - (long[g] if notch[g] else n_) * 0.25 * w + (0 if notch[g] else E * back * 0.3 if point[g] else E * back), far))
                 q = [tuple(z) for z in (q[0][0], q[1][0], q[1][1], q[0][1])]
                 if sum(u[0] * v_[1] - v_[0] * u[1] for u, v_ in zip(q, q[1:] + q[:1])) < 0:
                     q = q[::-1]
@@ -265,7 +286,7 @@ def phantom_motion(rng, W, H, pal=None):
     ch, v = rng.choice, rng.uniform
     m = min(W, H)
     want = params.get().background
-    nm, bg, C = ch(LOOPS)
+    nm, bg, C = asked(ch(LOOPS))
     bg = {"white": "#FFFFFF", "light": mix(bg, "#FFFFFF", 0.35), "dark": mix(bg, "#000000", 0.45)}.get(want, bg)
     typed = "".join(q for q in params.typed() if q.isalnum() or q in "!?& ")[:16].strip()
     lay = "word" if typed else ch(["pair", "pair", "one", "grid", "grid", "drift", "drift", "gears", "gears", "tunnel", "tunnel", "beat", "word"])

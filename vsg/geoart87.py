@@ -10,7 +10,7 @@ from . import params
 from .core import mix
 from .geoart import _out
 from .geoart70 import _shape
-from .geoart76 import Stage
+from .geoart76 import Stage, asked
 from .geoart78 import _end, _grow, _line
 from .geoart79 import FEAST, _say
 from .geoart84 import Shroom, melt
@@ -50,7 +50,7 @@ def _easy(a):
 def love_pulse(rng, W, H, pal=None):
     ch = rng.choice
     want = params.get().background
-    nm, bg, C = ch(FIRES)
+    nm, bg, C = asked(ch(FIRES))
     bg = {"white": "#FFFFFF", "light": mix(bg, "#FFFFFF", 0.55), "dark": mix(bg, "#000000", 0.55)}.get(want, bg)
     m = min(W, H)
     S = Stage(W, H, bg, C, m)

@@ -464,6 +464,7 @@ class BrowseMode:
             if i is None:
                 self.s_kept.append(c)
             else:
+                self._undo_kept("removed a kept design")
                 del self.s_kept[i]
             self._simple_draw_kept()
             if i is None:
@@ -527,11 +528,15 @@ class BrowseMode:
             m.add_command(label=text, command=lambda a=act: self._b_act(it, a))
         m.add_command(label="↩ Undo the last change", command=lambda: self._b_act(it, "undo"), state="normal" if it["old"] else "disabled")
         m.add_separator()
+        p = (c["s"]["category"], c["style"])
+        m.add_command(label="✨ More like this one   (M)", command=lambda: self._more_like(c))
+        m.add_command(label="🌟 Remove this style from favorites" if p in self.s_favs else "🌟 Add this style to favorites   (F)", command=lambda: self._fav_toggle(p))
         m.add_command(label=f"Only show this style: {lab}", command=lambda: self._b_act(it, "style"))
         m.add_command(label=f"Only show {c['s']['category']}", command=lambda: self._b_act(it, "category"))
         m.add_separator()
         m.add_command(label="⭐ Show this style more often", command=lambda: self._b_act(it, "more"))
         m.add_command(label="👎 Show this style less often", command=lambda: self._b_act(it, "less"))
+        m.add_command(label="Show this style again" if p in ratings.HIDDEN else "🚫 Never show this style", command=lambda: self._hide_style(p, p not in ratings.HIDDEN))
         try:
             m.tk_popup(e.x_root, e.y_root)
         finally:
@@ -540,7 +545,15 @@ class BrowseMode:
     # ------------------------------------------------------------- open one, edit it, go back
     def _b_vars(self):
         return (self.s_style, self.s_size, self.s_mood, self.s_holiday, self.s_bg, self.s_detail, self.s_scale, self.s_font, self.s_place, self.s_word, self.s_year,
-                self.s_week, self.s_layout, self.s_theme)
+                self.s_week, self.s_layout, self.s_theme, *self.s_looks.values())
+
+    def _b_set_ratio(self, s):
+        """Show the shape of a design in the Aspect ratio menu."""
+        r = s["W"] / s["H"]
+        near = min((k for k, v in batch.RATIOS.items() if isinstance(v, float)), key=lambda k: abs(batch.RATIOS[k] / r - 1))
+        self._s_busy_opts = True
+        self.s_size.set(near if abs(batch.RATIOS[near] / r - 1) < 0.02 else "Auto")
+        self._s_busy_opts = False
 
     def _b_open(self, it, cur):
         """Show one design with every option. it: its tile on the wall, or None for a kept design."""
@@ -551,12 +564,9 @@ class BrowseMode:
         self.s_cat.set(s["category"])
         self._simple_mark()
         self._simple_cat_options()
+        self._looks_from(cur["style"], s["params"])
         self._b_pick_option(self.s_style, self._s_style_keys, cur["style"])
-        r = s["W"] / s["H"]
-        near = min((k for k, v in batch.RATIOS.items() if isinstance(v, float)), key=lambda k: abs(batch.RATIOS[k] / r - 1))
-        self._s_busy_opts = True
-        self.s_size.set(near if abs(batch.RATIOS[near] / r - 1) < 0.02 else "Auto")
-        self._s_busy_opts = False
+        self._b_set_ratio(s)
         self._b_still()
         self._b_show()
         self.update_idletasks()

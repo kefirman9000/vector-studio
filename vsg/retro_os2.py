@@ -5,6 +5,7 @@ import math
 
 import numpy as np
 
+from . import wordbank as _wb
 from . import anim
 from .core import Doc, Shape, circle, luminance, mix, polygon, rect
 from .retro_os import _tags, _text
@@ -45,6 +46,8 @@ SPRITES = {
 CAT = {0: ["..oo....oo.....", "..omo..omo.....", "..ommoommo.....", "..ommmmmmo.....", ".ommkmmkmmo....", ".ommmmmmmmo....", ".omwmppmwmo..oo", ".ommwwwwmmo.omo", "..ommmmmmo..omo", "..ommmmmmmo.omo", ".ommmmmmmmmoomo", ".ommwwwmmmmmmo.", ".omwwwwwmmmmo..", ".omwwwwwmmmo...", "..oooooooooo..."],
        1: ["..oo....oo.....", "..omo..omo.....", "..ommoommo.....", "..ommmmmmo.....", ".ommmmmmmmo....", ".omoommoomo....", ".omwmppmwmo....", ".ommwwwwmmo...o", "..ommmmmmo...om", "..ommmmmmmo.omo", ".ommmmmmmmmoomo", ".ommwwwmmmmmmo.", ".omwwwwwmmmmo..", ".omwwwwwmmmo...", "..oooooooooo..."]}
 LINES = ["Dear diary,", "Today was a good day.", "Buy milk, eggs, stars", "Drink more water", "Back up your files!", "Call mom on Sunday", "It's a feature.", "Be nice to robots", "Take the long way home", "Water the plants", "Learn to juggle", "Ask for a raise", "Nap at 3 pm", "Start again tomorrow", "Find the other sock", "Finish what I", "Do nothing, slowly", "Text back. Really.", "Name the cloud", "Learn one new word", "Stop making lists", "Ideas: see above", "Forgive the printer", "Dance in the kitchen", "Password: not telling", "Today: survive. Done."]
+LINES = _wb.later(LINES, ["Go outside first.", "Fix the squeaky door", "Call the plumber. Again.", "Bake something round", "Learn the ukulele", "Try the blue one", "Return library book", "Smile at the mailman", "Feed the sourdough", "Remember the umbrella", "Eat lunch at lunch", "Clean one drawer", "Send that postcard",
+                          "Sleep before midnight", "Write it down", "Forget it anyway", "Ask about the soup", "Draw a better cat", "Wave at the moon", "Close some tabs", "Plan a picnic", "Buy real socks"])
 SAY = [("ERROR", "Something went wrong.", "stop", ["OK", "NOT OK"]), ("WARNING", "Are you sure you want to quit?", "warn", ["YES", "NO"]), ("ALERT", "Low battery. Take a break.", "warn", ["OK", "LATER"]), ("MESSAGE", "You have 1 new message.", "info", ["READ", "IGNORE"]),
        ("HEART.EXE", "Your heart ran into a problem.", "stop", ["RETRY", "GIVE UP"]), ("SYSTEM", "Nothing is wrong. Probably.", "info", ["OK"]), ("ERROR", "Monday could not be found.", "stop", ["GOOD"]), ("WARNING", "Please insert coffee.", "warn", ["OK", "MORE"]),
        ("REMINDER", "You are doing great.", "info", ["THANKS"]), ("ERROR", "Too many tabs are open.", "stop", ["CLOSE", "OPEN MORE"]), ("HELP", "Are you still there?", "ask", ["YES", "MAYBE"]), ("UPDATE", "New feelings are available.", "info", ["INSTALL", "LATER"])]
@@ -571,6 +574,8 @@ def w_paint(o, x, y, w, h):
 
 
 CHAT = [("mo", "you up?"), ("ana", "always"), ("mo", "look outside"), ("ana", "wow, snow!!"), ("kai", "brb, dinner"), ("lu", "pizza tonight?"), ("ben", "yes. yes. yes."), ("lu", "8 pm, my place"), ("zoe", "did you see that"), ("max", "see what"), ("zoe", "the moon"), ("max", "beautiful"), ("ivy", "hi stranger"), ("sam", "hello you"), ("ivy", "miss you"), ("sam", "same here <3"), ("rio", "is it on?"), ("dee", "is what on"), ("rio", "the internet"), ("dee", "hold on"), ("noa", "send help"), ("eli", "what happened"), ("noa", "group project"), ("eli", "sending snacks"), ("jo", "I had a dream"), ("ty", "was I in it"), ("jo", "you were a toaster"), ("ty", "nice"), ("bot", "hello human"), ("you", "are you a robot?"), ("bot", "define robot"), ("you", "oh no")]
+CHAT = _wb.later(CHAT, [("pia", "play outside?"), ("gus", "5 minutes"), ("pia", "bring the ball"), ("gus", "already there"), ("lea", "what is that noise"), ("tom", "modem"), ("lea", "is it dying"), ("tom", "it is singing"), ("ada", "test"), ("finn", "test received"), ("ada", "test again"), ("finn", "please stop"),
+                        ("kim", "are we there yet"), ("joe", "no"), ("kim", "now?"), ("joe", "still no"), ("wes", "you left your hat"), ("bea", "keep it"), ("wes", "it suits me"), ("bea", "it really does"), ("cat", "meow"), ("you", "who gave you this"), ("cat", "meow"), ("you", "fair enough")])
 
 
 def w_chat(o, x, y, w, h):

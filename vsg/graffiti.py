@@ -10,6 +10,7 @@ import random
 
 import pyclipper as pc
 
+from . import wordbank as _wb
 from .core import Doc, luminance, mix
 from .geoart import AND, SUB, _clip, _grad, _out, _page, _rot
 from .geoart11 import _steps
@@ -24,6 +25,7 @@ from .overprint import SC
 
 SAY = ["FRESH", "LOUD", "NOODLES", "SUNDAY", "BOUNCE", "ZERO", "HELLO", "NEON", "JUICY", "DIZZY", "FUNKY", "WAVY", "SNACK", "TURBO", "GIGGLE", "ZIGZAG", "PICNIC", "MANGO", "FIZZ", "WOBBLE", "SO FRESH", "NO SLEEP", "HOT SAUCE", "GOOD VIBES", "LATE NIGHT",
        "BIG MOOD", "STAY WEIRD", "JUST DANCE", "DREAMER", "ECHO", "BLOCK PARTY", "RUSH HOUR", "PIXEL", "ROOFTOP", "SKATE", "BEATS", "LEMONADE", "YES", "WHATEVER", "KEEP GOING"]
+SAY = _wb.later(SAY, [q.strip() for q in """PLAY MORE, SUMMER, HEY YOU, GOOD NIGHT, POPCORN, WIGGLE, NO MAPS, BIG HUGS, OUTSIDE, CORNER SHOP, DAYDREAM, SUNRISE, LAST BUS, STREETLIGHT, KEEP DRAWING, FULL COLOR, WET PAINT, HOT DAY, RICE BOWL, PIGEONS, CRISPY, EXTRA, WHY NOT, LOUDER, SIDEWALK, NIGHT OWL, SOFT ROCKS, BUBBLES, MIDNIGHT, WILDSTYLE""".split(",")])
 #  hand letters, written the way a tag is: x to the right, y from 0 (top) to 1 (line)
 HAND = {
     "A": [[(.0, 1.05), (.22, .3), (.36, -.05), (.5, .4), (.62, 1.0), (.74, 1.06)], [(.02, .68), (.4, .58), (.78, .6)]],

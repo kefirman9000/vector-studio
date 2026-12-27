@@ -113,20 +113,20 @@ def type_space(rng, W, H, pal=None):
                     put([[(x, y) for x, y, _z in r] for r in Q], cols[(j if many else 0) % len(cols)], 0.12 + 1.25 * max(0.0, M[2] + 0.02) ** 0.8)
     elif kind == "tunnel":
         n, ratio = ch([9, 11, 13]), v(0.70, 0.78)
-        vx, vy = W / 2 + m * 0.10 * math.cos(TAU * t + 1), H / 2 + m * 0.10 * math.sin(TAU * t + 1)
         big = math.hypot(W, H) * 0.66
-        go = _turn(3.0) % 1.0
+        come = 2 * _turn(6.4)                                                 # rings that have come by: they come straight at us, an even number in the loop
+        go = come % 1.0
         square = rng.random() < 0.35
         fit = max(2, round(TAU / (1 - ratio) / 0.86 / length * 0.92))         # the same number of words in each ring
         k = TAU / (fit * length)
+        round_ = TAU / fit * (0 if anim.t() is None else anim.t() * max(1, round(fit * anim.seconds() / 26)))                  # and all of them turn together, slowly
         for i in range(-1, n + 5):
             f = i - go
             r1, r0 = big * ratio ** f, big * ratio ** (f + 0.86)
             if r1 < m * 0.02:
                 continue
-            o = 1 - 0.0 * i
-            cx, cy = W / 2 + (vx - W / 2) * (1 - ratio ** max(0, f)) * o, H / 2 + (vy - H / 2) * (1 - ratio ** max(0, f)) * o
-            spin = (1 if square else 1) * (f * 0.33 + TAU * t * (0 if square else 1 / fit))
+            cx, cy = W / 2, H / 2
+            spin = round_ + (i + math.floor(come + 1e-9)) % 2 * TAU / fit / 2            # like bricks: every other ring half a word on
 
             def at(x, y):
                 a, r = x * k + spin, r1 + (r0 - r1) * y

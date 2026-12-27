@@ -4,6 +4,7 @@ import random
 
 import pyclipper as pc
 
+from . import wordbank as _wb
 from . import params
 from .core import luminance, mix
 from .geoart import AND, SUB, _clip, _grad
@@ -16,6 +17,7 @@ from .overprint import SC
 WORDS = ["MONDAY", "DECAF", "NAP TIME", "LAUNDRY DAY", "BRUNCH", "GRANDMA", "KITTENS", "HOUSEPLANT", "MILD SALSA", "TAX SEASON", "NO SLEEP", "BAD COFFEE", "SPREADSHEET",
          "SOFT PRETZEL", "BUBBLE BATH", "POTATO", "CASSEROLE", "EARLY BIRD", "FREE HUGS", "BOOK CLUB", "PIZZA", "TINY DOG", "OVERTIME", "LEFTOVERS", "GARAGE SALE", "BINGO NIGHT",
          "PANCAKES", "HEADACHE", "SNACKS", "WORLDS BEST DAD", "CARPOOL", "CAT NAP", "HOMEWORK", "PICKLES", "YARD WORK", "GOOD VIBES", "COFFEE FIRST", "MOSHPIT", "LOUD", "DOOM SCROLL"]
+WORDS = _wb.later(WORDS, [q.strip() for q in """SOFT PILLOWS, TOAST, DENTIST, COUPONS, TEA TIME, BEDTIME, FLAT TIRE, GROUP CHAT, LEFTOVERS, OAT MILK, WET SOCKS, SMALL TALK, PARKING FINE, DISHES, HOUSE CAT, BINGO NIGHT, COLD PIZZA, SPREADSHEET, JURY DUTY, GARDEN CLUB, SLOW WIFI, TODDLER, WARM SOUP, GOLDFISH, EMAIL, SNOOZE, KNITTING, PICKLES, RUSH HOUR, BUTTERFLY""".split(",")])
 
 
 def silhouette(rng, word):
@@ -126,11 +128,15 @@ def move(P, dx, dy):
     return [[(int(x + dx * SC), int(y + dy * SC)) for x, y in r] for r in P]
 
 
+CATCH = []                                                                    # a list in here gets the finished black shape in place of the page (geoart92)
 FINISH = ["fade", "fade", "flat", "contour", "hollow", "two", "grit", "misprint", "bevel", "moon", "rays", "splatter", "echo"]
 
 
 def ink(rng, doc, k, U, tone, bg, page, W, H, how=None):
     """Colour a finished black shape."""
+    if CATCH:
+        CATCH[-1].append(U)
+        return
     m = min(W, H)
     how = how or rng.choice(FINISH)
     x0, y0, x1, y1 = [q / SC for q in bounds(U)]

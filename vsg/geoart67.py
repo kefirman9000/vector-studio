@@ -434,7 +434,10 @@ def light_lines(rng, W, H, pal=None):
 # ---------------------------------------------------------------- glass
 MISTS = [("Ember", "#E8E2E4", ["#E8322A", "#FF8A2A", "#1A0A14", "#3A5BE8"]), ("Dusk", "#D9C8C8", ["#3A2AD8", "#E8284A", "#1A0F3A", "#8A6AF0"]), ("Aurora", "#0A0A1A", ["#1FD8A8", "#2A5BFF", "#C83AE8", "#0F2A6A"]), ("Peach", "#FFE3CF", ["#FF6A5A", "#FFB04A", "#C83A8A", "#FFFFFF"]),
          ("Lagoon", "#CFE8EE", ["#0F7A9A", "#1FC8B8", "#0A2A5A", "#FFD27A"]), ("Neon Night", "#07060F", ["#FF2A8A", "#5A2AFF", "#19D3FF", "#1A0A3A"]), ("Orange", "#FF9A1E", ["#FF3A1E", "#1A1AC8", "#2A0A2A", "#FFE0A8"]), ("Berry", "#F3D8EA", ["#A01F8A", "#FF5A7A", "#3A1A7A", "#FFC0A8"])]
-GLASS = {"ribs": "Ribbed Glass", "across": "Horizontal Blinds Glass", "tiles": "Tiled Glass", "drops": "Pebbled Glass", "rings": "Rippled Ring Glass", "slant": "Slanted Reeded Glass", "waves": "Wavy Glass"}
+CUPS = [("Teal And Violet", "#F8FBFA", ["#06C2C4", "#5A2AA8", "#06C2C4", "#B02AB4"]), ("Teal And Violet", "#FFFFFF", ["#12B8C0", "#3E2690", "#7FE0DC", "#A02CB0"]), ("Teal And Violet Night", "#0E0A22", ["#0FC8C8", "#5A2AC8", "#0FC8C8", "#D038C0"])]
+MISTS = _wb.later(MISTS, CUPS + CUPS)                                         # (added later: older designs keep their colours)
+KINDS = _wb.later(["ribs", "ribs", "across", "tiles", "tiles", "drops", "rings", "slant", "waves"], ["zigzag", "zigzag", "zigzag", "zigzag across", "zigzag across"])
+GLASS = {"zigzag": "Zigzag Ribbed Glass", "zigzag across": "Chevron Glass", "ribs": "Ribbed Glass", "across": "Horizontal Blinds Glass", "tiles": "Tiled Glass", "drops": "Pebbled Glass", "rings": "Rippled Ring Glass", "slant": "Slanted Reeded Glass", "waves": "Wavy Glass"}
 
 
 def ribbed_glass(rng, W, H, pal=None):
@@ -443,7 +446,7 @@ def ribbed_glass(rng, W, H, pal=None):
     P = [q for q in MISTS if (luminance(q[1]) < 0.05 if want == "dark" else luminance(q[1]) > 0.5 if want in ("white", "light") else True)] or MISTS
     nm, bg, C = ch(P)
     bg = "#FFFFFF" if want == "white" else bg
-    kind = ch(["ribs", "ribs", "across", "tiles", "tiles", "drops", "rings", "slant", "waves"])
+    kind = ch(KINDS)
     px = max(min(W, H) / 310, math.sqrt(W * H / 140000))
     cols, rows = math.ceil(W / px), math.ceil(H / px)
     m = min(cols, rows)
@@ -458,7 +461,18 @@ def ribbed_glass(rng, W, H, pal=None):
     def rib(q):
         u = q / g - np.floor(q / g) - 0.5
         return u * g * pull * 1.6, u
-    if kind in ("ribs", "slant", "waves"):
+    if kind in ("zigzag", "zigzag across"):                                   # ribs that fold to and fro, with a crease at every turn
+        a, b = (X, Y) if kind == "zigzag" else (Y, X)
+        long_, deep = ch([0.16, 0.22, 0.30]), v(0.07, 0.13)
+        z = b / long_
+        saw = 2 * np.abs(z - np.floor(z + 0.5)) * 2 - 1                       # -1 .. 1, straight between the turns
+        way = np.where((z - np.floor(z)) < 0.5, 1.0, -1.0)
+        d, u = rib(a + deep * saw)
+        k = 1 / math.hypot(1, 4 * deep / long_)                               # it looks away across the rib, so the picture breaks at every turn
+        da, db = d * k, d * way * math.sqrt(1 - k * k)
+        sx, sy = (X + da, Y + db) if kind == "zigzag" else (X + db, Y + da)
+        side = np.clip(u * 0.85 + 0.10 * way, -0.5, 0.5)
+    elif kind in ("ribs", "slant", "waves"):
         an = 0 if kind != "slant" else ch([-1, 1]) * v(0.4, 0.8)
         q = X * math.cos(an) + Y * math.sin(an) + (0.05 * np.sin(Y * 7 + 1) if kind == "waves" else 0)
         d, u = rib(q)

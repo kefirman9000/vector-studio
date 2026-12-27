@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from . import wordbank as _wb
-from . import params
+from . import anim, clay, params
 from .core import Doc, luminance, mix
 from .geoart import _out
 from .geoart5 import _letter
@@ -96,6 +96,11 @@ class Grid:
         g.draw([[(a, b) for a, b, _, _ in R] + [(a, b) for _, _, a, b in R[::-1]]], c, None, line)
 
     def finish(g, doc, layer="Pixels"):
+        idx, pal = g.numbers()
+        _pixels(doc, layer, idx, g.px, pal, g.W, g.H)
+
+    def numbers(g):
+        """The colour of every pixel, as a number, and the colours."""
         th = np.tile(BAYER, (g.rows // 8 + 2, g.cols // 8 + 2))[:g.rows, :g.cols]
         pal, idx = [None], np.zeros((g.rows, g.cols), int)
         for i, ramp in enumerate(g.ramps):
@@ -109,7 +114,7 @@ class Grid:
         idx[idx == bare] = 0
         seen = {}                                                             # one colour, one number: longer runs
         fix = np.array([0] + [seen.setdefault(c, i) for i, c in enumerate(pal) if i])
-        _pixels(doc, layer, fix[idx], g.px, pal, g.W, g.H)
+        return fix[idx], pal
 
 
 INKY = "#1B1424"
@@ -423,7 +428,6 @@ def _drips(rng, M, h, foot):
             x = R[0] + L * (i + 0.5) / n + rng.uniform(-0.02, 0.02) * h
             y0 = low[int(np.clip(x, 0, W - 1))] - h * 0.05
             D = h * (rng.uniform(0.24, 0.36) if i == long_ else rng.uniform(0.09, 0.2))
-            from . import anim
             D *= 1 + 0.38 * anim.wave(anim.per_loop(3 if i % 2 else 5), 0.13 * i)
             r = min(h * rng.uniform(0.036, 0.05) * (1.12 if i == long_ else 0.9), L * 0.44)
             t = np.clip((yy - y0) / D, 0, 1)
@@ -485,7 +489,73 @@ def _shade_letter(M, L, h, look):
     return np.clip(val + gl * (1 - val), 0, 1)
 
 
+class _Size:
+    """Only the size of a page, for Grid.cut."""
+
+    def __init__(s, shape):
+        s.rows, s.cols = shape
+
+
+def _bend(M, i, h):
+    """A letter pushed about a little, like jelly or clay."""
+    t = anim.t()
+    q = np.random.RandomState(1000 + i)
+    a, b, c, d = q.uniform(0, TAU, 4)
+    if clay.morph() == "clay":                                                # never twice the same
+        z = np.random.RandomState(int(round(t * 1e5)) + 131 * i)
+        a, b, c, d = np.array([a, b, c, d]) + z.uniform(-0.5, 0.5, 4)
+    k1, k2 = anim.per_loop(2.4 + i % 3 * 0.5), anim.per_loop(3.4 + i % 2 * 0.7)
+    H, W = M.shape
+    y, x = np.mgrid[0:H, 0:W].astype(float)
+    dx = 0.022 * h * np.sin(y / h * 4.6 + a + TAU * k1 * t) + 0.010 * h * np.sin(y / h * 9 + c - TAU * k2 * t)
+    dy = 0.020 * h * np.sin(x / h * 4.2 + b + TAU * k2 * t) + 0.010 * h * np.sin(x / h * 8 + d + TAU * k1 * t)
+    Y, X = np.rint(y + dy).astype(int), np.rint(x + dx).astype(int)
+    ok = (Y >= 0) & (Y < H) & (X >= 0) & (X < W)
+    return _round(M[np.clip(Y, 0, H - 1), np.clip(X, 0, W - 1)] & ok, max(1, round(h * 0.022)))
+
+
 def blob_type(rng, W, H, pal=None):
+    if anim.t() is None:
+        return _blob_type(rng, W, H)
+    # ---- in a video: the letters change their shape in steps and hover, hop or run across
+    bg, px, w, h, base, rings, edge, parts, drops, how, info = clay.kept("blob_type", W, H, lambda: _blob_type(rng, W, H, True))
+    doc, t, m = Doc(W, H, bg), anim.t(), min(w, h)
+    doc.layer("Pixels")
+    for c in base:
+        c.put(doc, "Pixels", px, 0, 0)
+    way = clay.path(["hover", "hover", "bounce", "scroll"] if how == "word" else ["hover", "bounce"])
+    runs = [0.0]
+    if way == "scroll" and parts:                                             # the whole word runs through the page, and in again on the other side
+        x0, x1 = min(p[2] for p in parts), max(p[2] + p[0].shape[1] for p in parts)
+        span = max(w, x1 - x0) * 1.12
+        go = -clay._round_trip(9) % 1.0 * span
+        runs = [go + k * span for k in (-2, -1, 0, 1)]
+    for r in runs:
+        for c in rings:
+            c.put(doc, "Pixels", px, r - edge, -edge)
+    for i, (cut, sh, x, y, r, dx, dy) in enumerate(drops):                    # loose drops rise behind the letters
+        k = 1 + (i * 7 % 3 == 0)
+        up = (y + r - clay._round_trip(12) * k * (h + 4 * r)) % (h + 4 * r) - r * 2
+        a = x + 0.012 * m * math.sin(TAU * anim.per_loop(3.2) * t + i * 1.7)
+        sh.put(doc, "Pixels", px, a + dx, up + dy)
+        cut.put(doc, "Pixels", px, a, up)
+    for r in runs:
+        for i, (cut, sh, x, y, s, dx, dy) in enumerate(parts):
+            if way == "bounce":                                               # one after another they hop
+                u = (t * anim.per_loop(1.9) - i * 0.11) % 1.0
+                a, b = 0.0, -0.20 * s * max(0.0, math.sin(TAU * u)) ** 0.8 if u < 0.5 else 0.0
+            elif way == "still":
+                a = b = 0.0
+            else:
+                a = 0.020 * s * math.sin(TAU * (anim.per_loop(4.6) * t + 0.23 * i))
+                b = 0.055 * s * math.sin(TAU * (anim.per_loop(3.0) * t - 0.13 * i))
+            far = 1 + 1.6 * max(0.0, -b) / s                                  # higher up, the shadow falls further away
+            sh.put(doc, "Pixels", px, x + r + a + dx * far, y + b * 0.3 + dy * far)
+            cut.put(doc, "Pixels", px, x + r + a, y + b)
+    return doc, info
+
+
+def _blob_type(rng, W, H, live=False):
     ch, v = rng.choice, rng.uniform
     look = ch(["soft", "soft", "soft", "soft", "sheen", "sheen", "ink"])
     nm, bg, C = _set(rng, {"soft": SOFT, "sheen": SHEEN, "ink": INK}[look])
@@ -520,6 +590,14 @@ def blob_type(rng, W, H, pal=None):
     drip = 0.3 if how == "melt" else 0.0
     wid = lambda t: sum((_letter(q, key)[1] / 1000 if q != " " else 0.34) for q in t) + (0.02 if lay != "abc" else 0.24) * (len(t) - 1)
     gapy = {"abc": 0.26 + drip * 0.6}.get(lay, 0.1)
+    def told():
+        kind = {"puff": "Puffy", "melt": "Melting", "wobble": "Wobbly"}[how]
+        what = "Alphabet" if lay == "abc" else f"Letter {lines[0]}" if lay == "one" else f"Lettering {word.title()}" if not own else "Lettering"
+        title = f"{kind} 3D Bubble {what} In {nm} Colors, Dithered Pixel Shading, Fat Balloon Typography, Retro Y2K Lettering Design"
+        info = _out("blob_type", f"{kind} 3D Bubble Letters", title, [f"{kind} 3D Bubble Letters", "Dithered Balloon Typography", "Puffy Y2K Lettering"], "Fat soft 3D letters shaded with an ordered dither.",
+                    ["lettering", "typography", "3d", "bubble letters", "puffy", "balloon", "melting" if how == "melt" else "inflated", "dither", "pixel", "y2k", "retro", "font", "alphabet", "blob"], (C + C)[:3], bg)
+        info["own_page"] = True
+        return info
     # ---- every line gets the same share of the page, or a share by how short it is
     room, wide = g.rows * (0.84 if lay != "one" else 0.8), g.cols * (0.84 if lay != "one" else 0.8)
     if lay == "abc":
@@ -583,10 +661,13 @@ def blob_type(rng, W, H, pal=None):
             return (max(q) - min(q)) * (1 if max(q) > 90 or luminance(bg) < 0.1 else 0.3)
         c2 = max((mix(bg, c_, 0.42) for c_ in C + ["#FF7A9A", "#7A5CFF", "#FFC04A", "#39C6E0"]), key=lambda c_: vivid(c_) + v(0, 40))
         g.put(np.ones((g.rows, g.cols), bool), 0, 0, [mix(c2, "#120A30", 0.45), c2, bg], 0.5 + 0.5 * np.clip(1.15 - yy * 1.15, 0, 1))
+    rings, edge, base = [], round(0.3 * g.m) if live else 0, []
+    if live:
+        base = [clay.Cut(*g.numbers())]
     if back == "echo":
-        U = np.zeros((g.rows, g.cols), bool)
+        U = np.zeros((g.rows + 2 * edge, g.cols + 2 * edge), bool)
         for M, x, y_, h, _r in put:
-            q = g.cut(M, x, y_)
+            q = Grid.cut(_Size(U.shape), M, x + edge, y_ + edge)
             if q:
                 U[q[0]] |= M[q[1]]
         K, w = ch([3, 4, 5]), max(3, round(g.m * v(0.022, 0.034)))
@@ -600,11 +681,14 @@ def blob_type(rng, W, H, pal=None):
             R = R[1:] + R[:1]
         E = [_round(U, max(1, w // 3))]
         for i in range(K):
-            E.append(_round(_fat(E[-1], w), max(1, w // 3)))
+            E.append(_round(_fat(E[-1], max(2, round(w * (1 + 0.42 * anim.wave(anim.per_loop(2.8), -0.22 * i))))), max(1, w // 3)))
         for i in range(K, 0, -1):
             col = R[i - 1]
+            if live:
+                rings.append(clay.Cut(E[i].astype(int), [None, col]))
+                continue
             g.put(E[i], 0, 0, [mix(col, "#120A30", 0.45), mix(col, "#1B1436", 0.22), col])
-        S = [E[K]]
+        S = [E[K][edge:edge + g.rows, edge:edge + g.cols]]
     else:
         S = [np.zeros((g.rows, g.cols), bool)]
         for M, x, y_, h, _r in put:
@@ -627,6 +711,27 @@ def blob_type(rng, W, H, pal=None):
             put.append((M, round(x) - k, round(y_) - k, r * 4, ch(ramps)))
             if len(put) > len("".join(lines)) + 16:
                 break
+    if live:
+        parts, drops, n_ = [], [], len("".join(lines).replace(" ", ""))
+        turn = 0.5 * anim.wave(anim.per_loop(6))                              # the light wanders
+        L2 = (L[0] * math.cos(turn) - L[1] * math.sin(turn), L[0] * math.sin(turn) + L[1] * math.cos(turn), L[2])
+        dots = mix(bg, "#120A30", 0.55) if luminance(bg) > 0.06 else "#000000"
+        for i, (M, x, y_, h, ramp) in enumerate(put):
+            e = max(2, round(h * 0.06))
+            M = np.pad(M, e)
+            if i < n_:
+                M = _bend(M, i, h)
+            val, k = _shade_letter(M, L2, h, look), max(1, round(h * rim)) if rim else 0
+            z = np.pad(M, k + 1)
+            tile = np.tile(BAYER, (z.shape[0] // 8 + 2, z.shape[1] // 8 + 2))
+            I = np.where(z, np.clip(np.floor(np.pad(val, k + 1) * (len(ramp) - 1) + tile[:z.shape[0], :z.shape[1]] * 0.998), 0, len(ramp) - 1).astype(int) + 2, _fat(z, k).astype(int) if k else 0)
+            b = max(1, round(h * 0.03))
+            p = 3 * b + 2
+            s = np.clip((_soft(np.pad((I > 0).astype(float), p), b) - 0.14) / 0.86, 0, 1) * 0.62
+            tile = np.tile(BAYER, (s.shape[0] // 8 + 2, s.shape[1] // 8 + 2))
+            cut = clay.Cut(I, [None, mix(ramp[0], "#000000", 0.35)] + list(ramp))
+            (parts if i < n_ else drops).append((cut, clay.Cut((s > tile[:s.shape[0], :s.shape[1]] * 0.98 + 0.01).astype(int), [None, dots]), x - e - k - 1, y_ - e - k - 1, h, -L[0] * h * 0.1 - p, -L[1] * h * 0.1 - p))
+        return bg, g.px, g.cols, g.rows, base, rings, edge, parts, drops, lay, told()
     for M, x, y_, h, ramp in put:
         val = _shade_letter(M, L, h, look)
         k = max(1, round(h * rim)) if rim else 0
@@ -637,13 +742,7 @@ def blob_type(rng, W, H, pal=None):
         g.put(M, x, y_, ramp, val)
     doc = Doc(W, H, bg)
     g.finish(doc)
-    kind = {"puff": "Puffy", "melt": "Melting", "wobble": "Wobbly"}[how]
-    what = "Alphabet" if lay == "abc" else f"Letter {lines[0]}" if lay == "one" else f"Lettering {word.title()}" if not own else "Lettering"
-    title = f"{kind} 3D Bubble {what} In {nm} Colors, Dithered Pixel Shading, Fat Balloon Typography, Retro Y2K Lettering Design"
-    info = _out("blob_type", f"{kind} 3D Bubble Letters", title, [f"{kind} 3D Bubble Letters", "Dithered Balloon Typography", "Puffy Y2K Lettering"], "Fat soft 3D letters shaded with an ordered dither.",
-                ["lettering", "typography", "3d", "bubble letters", "puffy", "balloon", "melting" if how == "melt" else "inflated", "dither", "pixel", "y2k", "retro", "font", "alphabet", "blob"], (C + C)[:3], bg)
-    info["own_page"] = True
-    return doc, info
+    return doc, told()
 
 
 # ---------------------------------------------------------------- posters

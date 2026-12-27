@@ -10,7 +10,7 @@ from .core import Doc, mix
 from .geoart import _out
 from .geoart62 import Grid
 from .geoart67 import _turn
-from .geoart76 import _gone
+from .geoart76 import _gone, asked
 
 TAU = math.tau
 #        name, page, the round of colours
@@ -46,7 +46,7 @@ SAY = {"rings": "Pulsing Rings", "waves": "Rolling Waves", "whirl": "Hypnotic Wh
 
 def orb_illusion(rng, W, H, pal=None):
     ch, v = rng.choice, rng.uniform
-    nm, bg, C = ch(SETS)
+    nm, bg, C = asked(ch(SETS))
     want = params.get().background
     bg = {"white": "#FFFFFF", "light": mix(bg, "#FFFFFF", 0.45), "dark": mix(bg, "#000000", 0.5)}.get(want, bg)
     g = Grid(W, H, bg, 330, 190000)

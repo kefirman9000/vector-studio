@@ -7,7 +7,7 @@ from . import params
 from .core import mix
 from .geoart import AND, SUB, _put
 from .geoart70 import _shape
-from .geoart76 import Stage, _hoop
+from .geoart76 import Stage, _hoop, asked
 from .geoart78 import _end, _grow, _line, _right
 from .geoart79 import FEAST, _say
 from .overprint import SC, _clip, _polys, _union
@@ -22,7 +22,7 @@ HEART = _shape("heart", 0.98)
 
 def _start(rng, W, H):
     want = params.get().background
-    nm, bg, C = rng.choice(SETS)
+    nm, bg, C = asked(rng.choice(SETS))
     bg = {"white": "#FFFFFF", "light": mix(bg, "#FFFFFF", 0.35), "dark": mix(bg, "#000000", 0.45)}.get(want, bg)
     return nm, C, Stage(W, H, bg, C, min(W, H))
 
@@ -124,12 +124,13 @@ def love_vortex(rng, W, H, pal=None):
 
 # ---------------------------------------------------------------- things that go by
 def _lips(x, y, r, open_=0.10):
+    """A mouth, half open: its outline all round, and the opening. One shape, so the edge meets cleanly in the corners."""
     up = [(-1.0, 0.0), (-0.72, -0.20), (-0.42, -0.44), (-0.20, -0.50), (0.0, -0.36), (0.20, -0.50), (0.42, -0.44), (0.72, -0.20), (1.0, 0.0)]
     low = [(1.0, 0.0), (0.70, 0.30), (0.36, 0.50), (0.0, 0.56), (-0.36, 0.50), (-0.70, 0.30), (-1.0, 0.0)]
-    in_u = [(-0.86, 0.0), (-0.40, -0.08 - open_ * 0.5), (0.0, -0.03 - open_ * 0.5), (0.40, -0.08 - open_ * 0.5), (0.86, 0.0)]
-    in_l = [(0.86, 0.02), (0.40, 0.08 + open_), (0.0, 0.10 + open_), (-0.40, 0.08 + open_), (-0.86, 0.02)]
-    f = lambda P: [(x + a * r, y + b * r) for a, b in P]
-    return f(_soft(up) + _soft(in_u)[::-1]), f(_soft(low) + _soft(in_l)[::-1])
+    in_u = [(-0.80, 0.0), (-0.42, -0.08 - open_ * 0.5), (0.0, -0.03 - open_ * 0.5), (0.42, -0.08 - open_ * 0.5), (0.80, 0.0)]
+    in_l = [(0.80, 0.0), (0.42, 0.08 + open_), (0.0, 0.10 + open_), (-0.42, 0.08 + open_), (-0.80, 0.0)]
+    f = lambda P: _right([(x + a * r, y + b * r) for a, b in P])
+    return f(_soft(up)[:-1] + _soft(low)[:-1]), f(_soft(in_u)[:-1] + _soft(in_l)[:-1])
 
 
 def _soft(P, n=8):
@@ -179,15 +180,14 @@ def love_parade(rng, W, H, pal=None):
         for j in range(-1, ny + 1):
             for i in range(-1, nx + 1):
                 x, y = (i + 0.5 + (0.5 if j % 2 else 0.0)) * cw, (j + 0.5) * chh
-                r = min(cw * 0.46, chh * 0.76)
+                r = min(cw * 0.445, chh * 0.74)
                 s = 1 if (i + j) % 2 == 0 else -1
                 ph = i * 0.13 + j * 0.21
                 if (i + j) % 3 == 0:
                     _heart(S, x, y, r * 0.66, _grow(1), ph, hair, 0.0, 1)
                     continue
-                up, low = _lips(x, y, r, 0.16)
-                S.lay(_polys([_right(up)]), x, y, lambda _a, _b, ph=ph: ph, _line(0.0, -float(s)), hair, None, (0.0, 1.0, r * 2.2))
-                S.lay(_polys([_right(low)]), x, y, lambda _a, _b, ph=ph: ph + 0.12, _line(0.0, float(s)), hair, None, (0.0, -1.0, r * 2.2))
+                skin, gap = _lips(x, y, r, 0.16)
+                S.lay(_clip(_polys([skin]), _polys([gap]), SUB), x, y, lambda _a, _b, ph=ph: ph, lambda _a, b, s=s: (0.0, float(s) if b > 0 else -float(s)), hair, None, (0.0, 1.0, r * 1.9))
         what = "Kissing Lips And Hearts"
     elif lay == "balloons":                                                   # they seem to rise; strings below them
         spots = []

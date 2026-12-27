@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.256.0
+
+- **Past batches** (Create, bottom right): every batch you saved before, pictures and videos. Click a design to open and edit it, put designs back into Kept, save them again for the sites and formats that are on now, or make their videos. It works for old batches too, and says so when a style is drawn differently now.
+- **Favorites**: press F over a design (or right-click it) to add its style. Favorites has its own place at the top of What To Make, and its styles come first in the Style menu. Batches can be made from favorites too.
+- **More like this** (M): a page of close variations of the design you point at.
+- **Undo**: Ctrl+Z, or the link above Kept, brings back designs you removed, cleared or saved, and takes back a favorite or a hidden style.
+- **Never show this style**: right-click a design. More options has the list of hidden styles.
+- **Motion illusions**: choose the speed, the direction and the colors.
+- **Video list**: every video with its picture, the time left, and buttons to cancel or reorder. More videos can be added while others are being made. A stopped or cancelled video no longer leaves a half file behind.
+- **Claymation blobs**: 3D blobs and blob letters change their shape in choppy steps while they glide smoothly: they bounce off the edges, hover or run across. Letters hover or hop. Choose it for the style, or Movement: Claymation in the video settings.
+- **Word tunnel**: comes straight at you, with the words slowly turning.
+- **Ribbed glass**: zigzag and chevron glass, and teal and violet colors.
+- **Many more words and phrases** for all lettering styles. Designs you kept or saved before keep their words.
+- **Valentine's illusions**: the corners of lips and the tips of hearts meet cleanly.
+
 ## 1.255.0
 
 - **New Valentine's illusions**: roses that seem to turn, love letters that seem to drift by, hearts round an endless loop, XOXO and running heartbeat lines. Nothing in them moves but the colors.

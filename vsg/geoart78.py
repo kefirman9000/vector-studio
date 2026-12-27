@@ -12,7 +12,7 @@ from . import params
 from .core import Shape, mix, polygon
 from .geoart import AND, SUB, _out
 from .geoart74 import _bend
-from .geoart76 import LOOPS, Stage, _hoop, _star
+from .geoart76 import LOOPS, Stage, _hoop, _star, asked
 from .overprint import _clip, _polys, _union
 
 TAU = math.tau
@@ -23,7 +23,7 @@ MORE = [("Neon Rainbow", "#6E6E78", ["#2A0AE0", "#0A8AFF", "#0AF0E0", "#3CFF5A",
 def _set(rng, W, H):
     """Colours (a rainbow more often than not) and the page."""
     R = [q for q in LOOPS if q[0] == "Rainbow"][:1]
-    nm, bg, C = rng.choice(R * 6 + MORE[:1] * 5 + MORE[1:] * 2 + [q for q in LOOPS if q[0] in ("Sunset", "Candy", "Fire And Ice")])
+    nm, bg, C = asked(rng.choice(R * 6 + MORE[:1] * 5 + MORE[1:] * 2 + [q for q in LOOPS if q[0] in ("Sunset", "Candy", "Fire And Ice")]))
     want = params.get().background
     bg = {"white": "#FFFFFF", "light": mix(bg, "#FFFFFF", 0.35), "dark": mix(bg, "#000000", 0.45)}.get(want, bg)
     return nm, C, Stage(W, H, bg, C, min(W, H))

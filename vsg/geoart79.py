@@ -17,7 +17,7 @@ from .geoart5 import _off
 from .geoart68 import _page
 from .geoart69 import _set_words
 from .geoart70 import _shape
-from .geoart76 import Stage, _hoop, _star
+from .geoart76 import Stage, _hoop, _star, asked
 from .geoart78 import _end, _grow, _icon, _line, _right, _set, _spin, _tidy
 from .overprint import SC, _clip, _polys, _union
 
@@ -474,7 +474,7 @@ def _feast(day):
     def make(rng, W, H, pal=None):
         ch, v = rng.choice, rng.uniform
         D = FEAST[day]
-        nm, bg, C = ch(D["sets"])
+        nm, bg, C = asked(ch(D["sets"]))
         want = params.get().background
         bg = {"white": "#FFFFFF", "light": mix(bg, "#FFFFFF", 0.35), "dark": mix(bg, "#000000", 0.45)}.get(want, bg)
         m = min(W, H)

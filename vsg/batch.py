@@ -1030,7 +1030,8 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                     for fn in sorted(os.listdir(os.path.join(pack, k_))):
                         z.write(os.path.join(pack, k_, fn), f"{k_}/{fn}" if len(folders) > 1 else fn)
     with open(os.path.join(out, "metadata.json"), "w", encoding="utf-8") as f:
-        json.dump({"sites": sites, "format": fmt, "records": records}, f, indent=2)
+        from .version import __version__
+        json.dump({"app": __version__, "sites": sites, "format": fmt, "records": records}, f, indent=2)
     bad = [r for r in records if r["problems"]]
     with open(os.path.join(out, "report.txt"), "w", encoding="utf-8") as f:
         W, H = cands[0]["W"], cands[0]["H"]

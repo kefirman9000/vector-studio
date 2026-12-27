@@ -24,7 +24,7 @@ from .geoart70 import RIM, _grid, _shape, _wax
 from .geoart73 import _raster
 from .geoart74 import LIGHT
 from .geoart75 import INKSETS, _signs
-from .geoart76 import LOOPS, Stage, _gear, _hoop, _star
+from .geoart76 import LOOPS, Stage, asked, _gear, _hoop, _star
 from .overprint import SC, _clip, _polys, _union
 from .retro3d import _blend
 from .retro_os2 import blit
@@ -329,7 +329,7 @@ def phantom_lava(rng, W, H, pal=None):
     ch, v = rng.choice, rng.uniform
     m = min(W, H)
     want = params.get().background
-    nm, bg, C = ch(LOOPS)
+    nm, bg, C = asked(ch(LOOPS))
     bg = {"white": "#FFFFFF", "light": mix(bg, "#FFFFFF", 0.35), "dark": mix(bg, "#000000", 0.45)}.get(want, bg)
     S = Stage(W, H, bg, C, m)
     hair = m * 0.0062
@@ -386,7 +386,7 @@ def phantom_cubes(rng, W, H, pal=None):
     ch = rng.choice
     m = min(W, H)
     want = params.get().background
-    nm, bg, C = ch(LOOPS)
+    nm, bg, C = asked(ch(LOOPS))
     bg = {"white": "#FFFFFF", "light": mix(bg, "#FFFFFF", 0.35), "dark": mix(bg, "#000000", 0.45)}.get(want, bg)
     S = Stage(W, H, bg, C, m)
     hair = m * 0.0058

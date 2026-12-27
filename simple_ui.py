@@ -17,10 +17,13 @@ from vsg import fonts, batch, params, seasons, compliance, palettes, ratings, sh
 from vsg import sites as SITES
 from vsg.export import render
 
+from more_ui import FAVORITES
+
 ANYTHING = "Anything"
 VIDEO = "Video scenes"          # only designs that make a real video (they move on their own, or seamless patterns)
 PICKS = [
     ("🎲", "Anything", ANYTHING),
+    ("🌟", "Favorites", FAVORITES),
     ("🎞", "Video scenes", VIDEO),
     ("🎨", "Retro & abstract", "Retro 3D & dither"),
     ("🔷", "Logos", "Logo symbols"),
@@ -138,12 +141,13 @@ class SimpleMode:
 
     # ------------------------------------------------------------- build
     def _build_simple(self):
+        self._more_init()
         self.s_kept = []
         self.s_cur = None
         self.s_gen = 0
         self.s_hist = []           # designs shown, for ◀ Back
         self.s_cat = tk.StringVar(value=self.ui.get("simple_cat", ANYTHING))
-        if self.s_cat.get() not in batch.CATEGORIES and self.s_cat.get() not in (ANYTHING, VIDEO):
+        if self.s_cat.get() not in batch.CATEGORIES and self.s_cat.get() not in (ANYTHING, VIDEO, FAVORITES):
             self.s_cat.set(ANYTHING)
         self.s_holiday = tk.StringVar(value=NO_HOLIDAY)
         self.s_auto_n = tk.StringVar(value="20")
@@ -263,6 +267,8 @@ class SimpleMode:
             self._simple_opt_changed("same")
         ttk.Checkbutton(cf, text="Use my Customize settings", variable=self.s_custom, command=custom).pack(side="left")
         ttk.Button(cf, text="🎛 Customize…", command=lambda: self._go("Customize")).pack(side="left", padx=8)
+        self.s_hidden_btn = ttk.Button(cf, text=f"🚫 Hidden styles ({len(ratings.HIDDEN)})…" if ratings.HIDDEN else "🚫 Hidden styles…", command=self._hidden_dialog)
+        self.s_hidden_btn.pack(side="left")
         self.s_after.trace_add("write", lambda *a: self.ui.__setitem__("simple_after", self.s_after.get()))
         ex = self.s_extra = ttk.Frame(opts)       # what needs more room: words, sliders, places
         ex.grid(row=3, column=0, sticky="ew")
@@ -311,9 +317,13 @@ class SimpleMode:
         ttk.Label(rr, text="Rate it:", style="Hint.TLabel").pack(side="left")
         for txt, sc_ in (("👎 Bad  ←", -1), ("😐 Neutral  ↑", 0), ("⭐ Good  →", 1)):
             ttk.Button(rr, text=txt, command=lambda v=sc_: self._simple_rate(v)).pack(side="left", padx=(6, 0))
+        self.s_fav_btn = ttk.Button(rr, text="☆ Favorite style  F", command=self._fav_toggle)
+        self.s_fav_btn.pack(side="left", padx=(16, 0))
+        ttk.Button(rr, text="✨ More like this  M", command=self._more_like).pack(side="left", padx=(6, 0))
         self.s_rate_lbl = ttk.Label(rr, text="", style="Hint.TLabel")
         self.s_rate_lbl.pack(side="left", padx=10)
         self._simple_rate_count()
+        rr.bind("<Configure>", lambda e: self.s_rate_lbl.pack_forget() if e.width < 860 else self.s_rate_lbl.pack(side="left", padx=10))      # no half words
 
         tr = ttk.Frame(mid, height=2 * tkfont.Font(family="Segoe UI Semibold", size=10).metrics("linespace") + tkfont.Font(family="Segoe UI", size=9).metrics("linespace") + 8)
         tr.grid(row=5, column=0, sticky="ew", pady=(8, 0))
@@ -340,6 +350,8 @@ class SimpleMode:
         clr = ttk.Label(kh, text="Clear all", style="Link.TLabel", cursor="hand2")
         clr.pack(side="right")
         clr.bind("<Button-1>", lambda e: self._simple_clear_kept())
+        self.s_undo_lbl = ttk.Label(kh, text="↩ Undo", style="Link.TLabel", cursor="hand2")        # shown when there is something to undo
+        self.s_undo_lbl.bind("<Button-1>", lambda e: self._undo_go())
         low = ttk.Frame(side)
         low.pack(side="bottom", fill="x")
         sh_ = ttk.Frame(low)
@@ -394,6 +406,8 @@ class SimpleMode:
         ttk.Button(lr, text="📂  Folder", command=self._open_folder).grid(row=0, column=1, sticky="ew", padx=(3, 0))
         ttk.Button(lr, text="📱  Phone picks…", command=self._simple_import_picks).grid(row=1, column=0, sticky="ew", padx=(0, 3), pady=(6, 0))
         ttk.Button(lr, text="🎞  Videos…", command=self._simple_videos).grid(row=1, column=1, sticky="ew", padx=(3, 0), pady=(6, 0))
+        ttk.Button(lr, text="🕘  Past batches…", command=self._past_open).grid(row=2, column=0, sticky="ew", padx=(0, 3), pady=(6, 0))
+        ttk.Button(lr, text="🎬  Video list", command=self._vlist_open).grid(row=2, column=1, sticky="ew", padx=(3, 0), pady=(6, 0))
         self.s_pb = ttk.Progressbar(low, mode="determinate")
         self.s_pb.pack(fill="x", pady=(10, 2))
         self.s_status = ttk.Label(self._s_fixed(low, 2, fill="x"), text="", style="Hint.TLabel", wraplength=294)
@@ -499,7 +513,8 @@ class SimpleMode:
                 "<Escape>": self._b_close, "<Down>": lambda: many() and self._b_scroll(0.25),
                 "<Next>": lambda: many() and self._b_scroll(0.9), "<Prior>": lambda: many() and self._b_scroll(-0.9),
                 "<Home>": lambda: many() and self.b_cv.yview_moveto(0),
-                "v": self._simple_motion_toggle, "V": self._simple_motion_toggle,
+                "v": self._simple_motion_toggle, "V": self._simple_motion_toggle, "<Control-z>": self._undo_go, "<Control-Z>": self._undo_go,
+                "f": self._fav_toggle, "F": self._fav_toggle, "m": self._more_like, "M": self._more_like,
                 "<BackSpace>": self._simple_back, "<Left>": lambda: many() or self._simple_rate(-1), "<Up>": lambda: self._b_scroll(-0.25) if many() else self._simple_rate(0),
                 "<Right>": lambda: many() or self._simple_rate(1)}
         for k, fn in keys.items():
@@ -563,15 +578,21 @@ class SimpleMode:
         self._blend_text()
         if hasattr(self, "s_auto_btn"):
             self.s_auto_btn.configure(text="🎞 Make videos" if cat == VIDEO else "⚡ Straight to files")
-        if cat in (ANYTHING, VIDEO):   # a random category for every design: only the shared options apply
+        self._fav_show()
+        if cat in (ANYTHING, VIDEO, FAVORITES):   # a random category for every design: only the shared options apply
             if cat == VIDEO:
                 n = len(self._video_pairs())
                 self.s_head_hint.configure(text=f"only scenes that move or loop: {n} styles · keep the ones you like, then 🎞 Videos…, "
                                                 "or make a batch of videos straight away")
+            elif cat == FAVORITES:
+                self._s_fav_hint()
             else:
                 self._s_show_mix()
-            self._s_style_keys = {ANY_STYLE: None}
-            self.s_style_cb.configure(values=[ANY_STYLE])
+            if cat == FAVORITES:
+                self._s_fill_styles()
+            else:
+                self._s_style_keys, self._s_style_cats = {ANY_STYLE: None}, {}
+                self.s_style_cb.configure(values=[ANY_STYLE])
             self._s_busy_opts = True
             self.s_style.set(ANY_STYLE)
             self.s_size_cb.configure(state="readonly")
@@ -581,6 +602,8 @@ class SimpleMode:
             self.s_extra.configure(height=1)          # an emptied frame keeps its old height otherwise
             if cat == VIDEO:
                 self._s_windows_line()
+            if cat == FAVORITES:
+                ttk.Label(self.s_line, text="Press F over any design to add or remove its style. Pick just one of them in the Style menu.", style="Hint.TLabel").pack(side="left")
             if cat == ANYTHING:
                 from vsg import mixes
                 qv = tk.StringVar(value=self.ui.get("mix_preset") if self.ui.get("mix_preset") in mixes.PRESETS else "Custom mix")
@@ -592,11 +615,7 @@ class SimpleMode:
         _kind, mod = self._simple_mod()
         n = len([k for k in mod.STYLES if k != "festive"])
         self.s_head_hint.configure(text=f"{n} styles")
-        self._s_style_keys = {ANY_STYLE: None}
-        for k, lab in mod.STYLES.items():
-            if k != "festive":
-                self._s_style_keys[lab] = k
-        self.s_style_cb.configure(values=list(self._s_style_keys))
+        self._s_fill_styles()
         self._s_busy_opts = True
         self.s_style.set(ANY_STYLE)
         self.s_size_cb.configure(state="readonly")
@@ -759,8 +778,12 @@ class SimpleMode:
         if what == "style":
             self._simple_town_box()
             self._simple_finish_box()
+            self._simple_looks_box()
         if getattr(self, "_s_busy_opts", False):
             return
+        if what == "style" and self.s_like:                            # another style: no longer like that one
+            self._like_end()
+            self._find_end()
         if self._b_many():               # the scrolling view: new designs from the new options
             return self._b_later("_b_restart", 150)
         if self.s_cur is None:
@@ -781,7 +804,7 @@ class SimpleMode:
         """What the line under the options says about combining."""
         from vsg import fusion
         cat = self.s_cat.get()
-        can = cat == ANYTHING or fusion.eligible(cat)
+        can = cat in (ANYTHING, FAVORITES) or fusion.eligible(cat)
         n = [c for c in self.s_blend if c != cat] or self.s_blend
         text = "Nothing" if not n or not can else fusion.SHORT.get(n[0], n[0]) + (f" +{len(n) - 1}" if len(n) > 1 else "")
         self.s_blend_btn.configure(state="normal" if can else "disabled", text=text if n and can else "➕ Add…" if can else "—")
@@ -807,7 +830,7 @@ class SimpleMode:
         win.resizable(False, False)
         f = ttk.Frame(win, padding=16)
         f.pack(fill="both", expand=True)
-        ttk.Label(f, text=f"➕ Combine {'your designs' if cat == ANYTHING else cat} with…", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(f, text=f"➕ Combine {'your designs' if cat in (ANYTHING, FAVORITES) else cat} with…", style="Title.TLabel").pack(anchor="w")
         ttk.Label(f, text="Each design picks one of the genres you tick. Tick one for a clear theme, or several for more surprises.",
                   style="Hint.TLabel").pack(anchor="w", pady=(2, 8))
         ticks = {}
@@ -888,7 +911,13 @@ class SimpleMode:
         hol = self.s_holiday.get()
         season = "random" if hol == RANDOM_HOLIDAY else next((k for k, s in seasons.SEASONS.items() if s["label"] == hol), None)
         any_style = found = None
-        if cat == ANYTHING:              # genres evenly mixed and spaced out, styles not shown lately first
+        fav = self._s_style_cats.get(self.s_style.get()) if cat == FAVORITES else None
+        if fav:                          # one of the favorites
+            cat, any_style = fav, self._s_style_keys[self.s_style.get()]
+        elif cat == FAVORITES:
+            found = self._fav_pools()
+            cat, any_style = self._shuffle_pick(None, found=found) if found else self._shuffle_pick(list(batch.CATEGORIES), season)
+        elif cat == ANYTHING:            # genres evenly mixed and spaced out, styles not shown lately first
             found = getattr(self, "s_found", None)
             cat, any_style = self._shuffle_pick(None, found=found) if found else self._shuffle_pick(list(batch.CATEGORIES), season, self._cat_mix() if hasattr(self, "_cat_mix") else None)
         mod = batch.CATEGORIES[cat][1]
@@ -922,6 +951,7 @@ class SimpleMode:
             rp.week_start = self.s_week.get()
         if cat == "Seamless patterns":
             rp.pattern_layout = self.s_layout.get()
+        self._looks_into(rp, pick)
         if pick in LIQUID:
             rp.finish = FINISHES.get(self.s_finish.get(), "auto")
         rp.win_motion, rp.win_back = self.ui.get("vid_windows", "auto"), self.ui.get("vid_winback", "auto")
@@ -982,6 +1012,7 @@ class SimpleMode:
         if self.b_focus:                 # a design was open: go on with the newly picked category
             self._b_unfocus(self.s_cat.get())
             self._b_show()
+        self._like_end()
         self._find_end()
         self._simple_mark()
         self.ui["simple_cat"] = self.s_cat.get()
@@ -1015,6 +1046,9 @@ class SimpleMode:
 
     def _auto_mix(self):
         """What a batch of "Anything" draws from: the search if there is one, else the user's mix."""
+        if self.s_cat.get() == FAVORITES and self.s_favs:
+            one = self._s_style_cats.get(self.s_style.get())
+            return {(one, self._s_style_keys[self.s_style.get()]): 1.0} if one else {p: 1.0 for p in self.s_favs}
         return dict(self.s_found["weights"]) if self.s_found else self._cat_mix()
 
     def _find_say(self, text, close=""):
@@ -1026,6 +1060,7 @@ class SimpleMode:
         q = self.s_find.get().strip()
         if not q:
             return self._find_clear()
+        self._like_end()
         got = find.search(q)
         if not got["n"]:
             c = got["close"][0] if got["close"] else ""
@@ -1055,8 +1090,12 @@ class SimpleMode:
 
     def _find_clear(self):
         was = self.s_found
+        like = self.s_like
+        self._like_end(True)
         self._find_end()
         self.focus_set()
+        if like:
+            return self._b_restart() if self._b_many() else self._simple_next()
         if was:
             self._simple_pick()
 
@@ -1070,11 +1109,14 @@ class SimpleMode:
         except Exception:
             pass
         vals.append(repr(self.ui.get("cat_weights")))
+        vals.append((sorted(ratings.HIDDEN), self.s_favs if self.s_cat.get() == FAVORITES else None, self.s_like and self.s_like["id"], [v.get() for v in self.s_looks.values()]))
         vals.append((getattr(self, "s_found", None) or {}).get("query", ""))
         return repr(vals)
 
     def _pf_new_job(self):
-        s = self._simple_settings(mix=self._simple_mix() if self.s_mixit.get() else None)
+        s = self._simple_settings(mix=self._simple_mix() if self.s_mixit.get() and not self.s_like else None)
+        if self.s_like:
+            return self._like_job(s), s["styles"][0], random.randrange(10 ** 6, 10 ** 7)
         styles = s["styles"]
         if len(styles) > 1:                  # a category with "Any style": those not shown lately first
             style = self._shuffle_pick([s["category"]], None, styles=styles)[1]
@@ -1434,58 +1476,6 @@ class SimpleMode:
                                  "description": r.get("description", ""), "keywords": r.get("keywords", [])}})
         return out
 
-    def _simple_videos_run(self, opt, items):
-        work, folder, n = self._video_job(opt, items)
-        if self._run_bg(work, "Making videos…"):
-            self.s_status.configure(text=f"Making video(s) of {n} design(s)… this takes a few minutes each.")
-
-    def _video_job(self, opt, items, base=None, folder=None):
-        """The work of one video run (to run on its own, or after a vector save in a Both run): (work, folder, count).
-        Call it on the UI thread (it reads the output folder setting); the work itself runs in the background."""
-        import csv
-        from vsg import anim
-        kept = items
-        base = base or self.settings()["out"]
-        folder = folder or os.path.join(base, "videos", datetime.datetime.now().strftime("%Y-%m-%d %H%M%S"))
-
-        def work():
-            os.makedirs(folder, exist_ok=True)
-            rows, skipped, enc_used = [], 0, ""
-            from vsg import sites as S_
-            csvs = S_.RunCsvs(folder)
-            for i, c in enumerate(kept):
-                if self.stop_flag.is_set():
-                    break
-                s = c["s"]
-                info = {}
-                try:                                  # the design's info (for the Shutterstock categories) and, for new scenes,
-                    _d, info, m2 = batch.make_one(batch.CATEGORIES[s["category"]][1], c["style"], c["seed"], s["W"], s["H"],
-                                                  s["mood"], c.get("season", s["season"]), s["params"])     # title and keywords
-                except Exception:
-                    m2 = {}
-                meta = c.get("meta_override") or c.get("meta") or m2
-                if "season" not in c:
-                    c["season"] = info.get("season")
-                sh_ = opt.get("shapes", ["wide"])
-                same = anim.looks(s["W"], s["H"], "wide", s.get("rand_size") or opt.get("ratio"), batch.CATEGORIES[s["category"]][0] == "pattern")
-                for shape in sh_:
-                    if "wide" in sh_ and shape == same == "square" or (shape == same == "vertical" and "wide" in sh_ and abs(s["W"] / s["H"] - 9 / 16) < 0.02):
-                        continue                              # the design has that shape already: don't make it twice
-                    if self.stop_flag.is_set():
-                        break
-                    if not self._simple_one_video(opt, c, s, meta, info, i, len(kept), folder, shape, rows, csvs):
-                        skipped += 1
-                    enc_used = rows[-1][4] if rows else enc_used
-
-            note = f" ({skipped} skipped: they don't move; pick a camera move or an extra like snow to include them)" if skipped else ""
-            if rows:
-                note += f" · encoded with {enc_used}"
-            if rows:
-                self._progress(f"✔ {len(rows)} video(s) saved in {folder}{note}", folder=folder, done=1, total=1)
-            else:
-                self._progress(f"No videos made{note}", done=1, total=1)
-        return work, folder, len(kept)
-
     def _simple_overlays_run(self, opt, kinds, bgs):
         """Overlay clips: each extra on its own, on each background chosen, in each shape, with CSVs like other videos."""
         import csv
@@ -1561,8 +1551,9 @@ class SimpleMode:
         except Exception as e:
             self._log(f"Couldn't save the video recipe for {name}: {e}")
 
-    def _simple_remake_run(self, src_folder, opt):
-        """Remake the videos still in a drafts folder at the chosen size and frame rate, exactly as they were."""
+    def _simple_remake_run(self, src_folder, opt, only=None):
+        """Remake the videos still in a drafts folder at the chosen size and frame rate, exactly as they were. only: these of them,
+        whether their files are still there or not."""
         import json
         try:
             with open(os.path.join(src_folder, "_recipes.json"), encoding="utf-8") as fh:
@@ -1571,42 +1562,30 @@ class SimpleMode:
             messagebox.showinfo("Remake drafts", "That folder has no video recipes. Pick a folder of videos made with "
                                 "version 1.62 or later.", parent=self)
             return
-        todo = [(n, r) for n, r in recipes.items() if os.path.exists(os.path.join(src_folder, n))]
+        todo = [(n, r) for n, r in recipes.items() if (n in only if only is not None else os.path.exists(os.path.join(src_folder, n)))]
         if not todo:
             messagebox.showinfo("Remake drafts", "None of the draft videos are left in that folder.", parent=self)
             return
         tag = ("4K" if opt["size"] == "4k" else "HD") + f" {opt['fps']}fps"
-        folder = src_folder.rstrip("/\\") + f" - {tag}"
-
-        def work():
-            os.makedirs(folder, exist_ok=True)
-            rows, done = [], 0
-            from vsg import sites as S_
-            csvs = S_.RunCsvs(folder)
-            for i, (nm, r) in enumerate(todo):
-                if self.stop_flag.is_set():
-                    break
-                c = {"style": r["style"], "seed": r["seed"], "season": r.get("season"),
-                     "s": {"category": r["category"], "W": r["W"], "H": r["H"], "mood": r["mood"], "season": r.get("season"),
-                           "params": r.get("params") or {}, "rand_size": r.get("ratio")}}
-                o = dict(opt, motion=r.get("camera", "auto"), action=r.get("action", "auto"), extra=r.get("extra", "none"),
-                         seconds=r.get("seconds", opt["seconds"]))
-                try:
-                    if self._simple_one_video(o, c, c["s"], r.get("meta") or {}, r.get("info") or {}, i, len(todo), folder,
-                                              r.get("shape", "wide"), rows, csvs):
-                        done += 1
-                except Exception as e:
-                    self._log(f"Couldn't remake {nm}: {e}")
-            self._progress(f"✔ {done} video(s) remade in {folder}", folder=folder, done=1, total=1)
-        if self._run_bg(work, "Remaking videos…"):
-            self.s_status.configure(text=f"Remaking {len(todo)} video(s) at {tag}…")
+        folder, k = src_folder.rstrip("/\\") + f" - {tag}", 2
+        while os.path.exists(folder):                                 # never over videos that are there
+            folder = src_folder.rstrip("/\\") + f" - {tag} {k}"
+            k += 1
+        items = []
+        for _nm, r in todo:
+            items.append({"style": r["style"], "seed": r["seed"], "season": r.get("season"), "meta": r.get("meta") or {}, "info": r.get("info") or {}, "shapes": [r.get("shape", "wide")],
+                          "s": {"category": r["category"], "W": r["W"], "H": r["H"], "mood": r["mood"], "season": r.get("season"), "params": r.get("params") or {}, "rand_size": r.get("ratio")},
+                          "opt": dict(opt, motion=r.get("camera", "auto"), action=r.get("action", "auto"), extra=r.get("extra", "none"), windows="auto", winback="auto", effect="none",
+                                      seconds=r.get("seconds", opt["seconds"]))})
+        work, _f, n = self._video_job(opt, items, folder=folder)
+        self._videos_begin(work.run, f"{n} video{'s' if n > 1 else ''} at {tag}")
 
     def _simple_one_video(self, opt, c, s, meta, info, i, total_n, folder, shape, rows, csvs=None):
-        """One video of one design in one shape; adds its row to the CSVs. False when Auto skipped it.
+        """One video of one design in one shape; adds its row to the CSVs. False when Auto skipped it, None when it was cancelled.
         csvs: the run's sites.RunCsvs, so every run writes its own dated CSVs and never replaces another run's."""
         import csv
         from vsg import anim
-        kept = range(total_n)
+        kept, row = range(total_n), c.get("_row") or {}
         ask = s.get("rand_size") or opt.get("ratio")
         ask = ask if isinstance(ask, float) else None
         over = {k: opt[q] for k, q in (("win_motion", "windows"), ("win_back", "winback")) if opt.get(q, "auto") != "auto"}
@@ -1624,14 +1603,21 @@ class SimpleMode:
             el = time.time() - t_start
             left = el / done * (total - done) if done > 3 else None
             eta = f" · about {_fmt_secs(left)} left" if left is not None else ""
+            row.update(frame=done, frames=total, left=left)
             self.q.put((None, {"vstatus": f"🎞 Video {i + 1} of {len(kept)}: {title} · frame {done} of {total}{eta}",
                                "done": i * 1000 + int(1000 * done / max(1, total)), "total": len(kept) * 1000}))
         res = anim.make_video(s["category"], c["style"], c["seed"], s["W"], s["H"], s["mood"], c.get("season", s["season"]),
                               s["params"], os.path.join(folder, name), seconds=opt["seconds"], fps=opt["fps"], size=opt["size"],
                               motion=c.get("motion") or opt["motion"], fmt=opt["fmt"], quality=opt["quality"], encoder=opt["encoder"],
                               glow=opt["glow"], dither=opt["dither"], action=opt.get("action", "auto"),
-                              extra=opt.get("extra", "auto"), progress=prog, stop=self.stop_flag.is_set,
+                              extra=opt.get("extra", "auto"), progress=prog, stop=lambda: self.stop_flag.is_set() or bool(row.get("cancel")),
                               shape=shape, effect=opt.get("effect", "none"), ratio=ask)
+        if self.stop_flag.is_set() or row.get("cancel"):      # only a part of it was made
+            try:
+                os.remove(os.path.join(folder, name))
+            except OSError:
+                pass
+            return None
         if res is None:
             return False
         _path, camera, loops, enc_used, extra_used = res
@@ -1787,6 +1773,7 @@ class SimpleMode:
         del self.s_hist[:-40]
         self._simple_show()
         self._simple_meta_text()
+        self._fav_show()
         self._pf_fill()
         self._pf_ready_soon()
         self._simple_motion_start(gen)
@@ -2112,10 +2099,12 @@ class SimpleMode:
         i = self._simple_kept_index(e)
         if i is None:
             return
+        self._s_kept_hot = None
         x, y = self._simple_kept_pos(i)
         ex, ey = self.s_kept_cv.canvasx(e.x), self.s_kept_cv.canvasy(e.y)
         if ex < x + self.KEPT_TW - 30 or ey > y + 30:        # the ✕ removes it, anywhere else opens it
             return self._b_open(None, self.s_kept[i])
+        self._undo_kept("removed a kept design")
         del self.s_kept[i]
         self._kept_changed()
 
@@ -2126,9 +2115,12 @@ class SimpleMode:
         self._simple_meta_text()
 
     def _simple_clear_kept(self):
-        if self.s_kept and messagebox.askyesno("Vector Studio", f"Remove all {len(self.s_kept)} kept designs?"):
+        if self.s_kept:                      # no question first: it can be undone
+            n = len(self.s_kept)
+            self._undo_kept(f"cleared {n} kept design{'s' if n > 1 else ''}")
             self.s_kept = []
             self._kept_changed()
+            self.status.configure(text=f"{n} kept design{'s' if n > 1 else ''} removed. Ctrl+Z brings {'them' if n > 1 else 'it'} back")
 
     # ------------------------------------------------------------- save / auto / upload
     def _simple_sites_summary(self):
@@ -2143,7 +2135,7 @@ class SimpleMode:
 
     def _simple_to_batch(self):
         """Carry the Create settings over to the Batch page, for its extra options."""
-        if self.s_cat.get() in (ANYTHING, VIDEO):
+        if self.s_cat.get() in (ANYTHING, VIDEO, FAVORITES):
             self._go("Batch")
             return
         s = self._simple_settings()
@@ -2183,6 +2175,8 @@ class SimpleMode:
         self._s_saved = list(self.s_kept)          # more can be kept while these are being saved
 
         vwork = self._video_job(vopt, items, cur["out"])[0] if out == "both" else None      # set up here, on the UI thread
+        if vwork and self.worker and self.worker.is_alive():
+            self._vlist().drop(vwork.run)
 
         def job():
             res = batch.export(cands, cur["fmt"], cur["out"], True, self._progress, self.stop_flag.is_set,
@@ -2202,7 +2196,7 @@ class SimpleMode:
     def _simple_auto(self):
         if self.s_cat.get() == VIDEO:            # video batch: make N new video scenes straight to video files
             return self._simple_videos(new_n=self._s_n())
-        if self.s_cat.get() == ANYTHING:
+        if self.s_cat.get() in (ANYTHING, FAVORITES):
             return self._simple_auto_mixed()
         s = self._simple_settings()
         s["count"] = self._s_n()
@@ -2513,7 +2507,7 @@ class SimpleMode:
         camera move if it doesn't move on its own."""
         items = []
         for _ in range(k):
-            sv = self._simple_settings(cat=ANYTHING) if mixed else self._simple_settings()
+            sv = self._simple_settings(cat=ANYTHING if self.s_cat.get() == ANYTHING else None) if mixed else self._simple_settings()
             items.append({"s": sv, "style": random.choice(sv["styles"]), "seed": random.randrange(10 ** 6, 10 ** 7)})
         return self._with_moves(items, self._video_opt())
 
@@ -2538,7 +2532,7 @@ class SimpleMode:
         self._draw_grid()
         self.nb.select(self.tab_review)
         self.pb["maximum"], self.pb["value"] = n, 0
-        if self.s_cat.get() == ANYTHING:
+        if self.s_cat.get() in (ANYTHING, FAVORITES):
             rp.place = ""
             job = lambda: batch.plan_mixed(n, s["mood"], s["season"], None, s["dedupe"], s["out"], self._progress, self.stop_flag.is_set,
                                            rp=rp, mix=mix, cats=self._auto_mix(), rand_size=s["rand_size"])
@@ -2571,7 +2565,7 @@ class SimpleMode:
                                                                   s["split_icons"], False, s["formats"], mix,
                                                                   cats=cm, rand_size=s["rand_size"]), out, vopt, s["out"]),
                         "Making designs…"):
-            what = f"for “{self.s_found['query']}”" if self.s_found else "from random categories"
+            what = f"for “{self.s_found['query']}”" if self.s_found else "from your favorites" if self.s_cat.get() == FAVORITES and self.s_favs else "from random categories"
             self.s_status.configure(text=f"Making {n} designs {what}… you can keep browsing meanwhile.")
 
     def _simple_done(self):
@@ -2591,6 +2585,7 @@ class SimpleMode:
         folder = self.last_folder or self.out.get()
         if n > 0:
             gone = {id(c) for c in getattr(self, "_s_saved", [])}
+            self._undo_kept("cleared the saved designs from Kept")
             self.s_kept = [c for c in self.s_kept if id(c) not in gone]
             self._kept_changed()
         self.s_status.configure(text="✔ Done!")

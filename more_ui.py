@@ -1,0 +1,293 @@
+"""Extras of the Create page: favorite and hidden styles, undo, "More like this", and the small rows of options that only some
+styles have (motion illusions, soft blobs)."""
+import tkinter as tk
+from tkinter import ttk
+
+from vsg import anim, batch, clay, geoart76, ratings
+
+FAVORITES = "Favorites"
+ILLUSIONS = set(anim.TURNING) | {"orb_illusion"}
+# option rows that only some styles have: (styles, [(setting, what it is called, {name: value})])
+LOOKS = (
+    (ILLUSIONS, [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "normal", "Faster": "fast"}),
+                 ("illu_way", "Direction", {"As designed": "auto", "The other way": "back"}),
+                 ("illu_colors", "Colors of the illusion", {"Auto": "auto", **{v[0]: k for k, v in geoart76.ASK.items()}})]),
+    (clay.STYLES, [("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()}),
+                   ("blob_path", "They travel (video)", {v: k for k, v in clay.PATHS.items()})]),
+)
+
+
+class MoreMode:
+    """Mixed into App next to SimpleMode and BrowseMode."""
+
+    def _more_init(self):
+        """Before the Create page is built."""
+        self._undo = []
+        self.s_like = None
+        self.s_looks = {key: tk.StringVar(value=next(iter(names))) for _st, rows in LOOKS for key, _lab, names in rows}
+        known = {(c, k) for c, (_kd, m) in batch.CATEGORIES.items() for k in m.STYLES}
+        pairs = lambda name: [p for p in (tuple(x.split("|", 1)) for x in self.ui.get(name) or [] if isinstance(x, str) and "|" in x) if p in known]
+        self.s_favs = pairs("fav_styles")
+        ratings.HIDDEN = set(pairs("hidden_styles"))
+
+    def _more_save(self):
+        from vsg import jobs
+        self.ui["fav_styles"] = ["%s|%s" % p for p in self.s_favs]
+        self.ui["hidden_styles"] = sorted("%s|%s" % p for p in ratings.HIDDEN)
+        jobs._save("ui.json", self.ui)
+
+    @staticmethod
+    def _style_name(p):
+        return batch.CATEGORIES[p[0]][1].STYLES.get(p[1], p[1])
+
+    # ------------------------------------------------------------- undo
+    def _undo_push(self, text, back):
+        """Remember how to take the last step back. Ctrl+Z, or ↩ Undo above the kept designs."""
+        self._undo.append((text, back))
+        del self._undo[:-30]
+        self._undo_show()
+
+    def _undo_kept(self, text):
+        was = list(self.s_kept)
+
+        def back():
+            self.s_kept = was
+            self._kept_changed()
+        self._undo_push(text, back)
+
+    def _undo_go(self):
+        if not self._undo:
+            self.status.configure(text="Nothing to undo")
+            return
+        text, back = self._undo.pop()
+        back()
+        self._undo_show()
+        self.status.configure(text=f"↩ Undone: {text}")
+
+    def _undo_show(self):
+        lab = getattr(self, "s_undo_lbl", None)
+        if lab is not None:
+            (lab.pack if self._undo else lab.pack_forget)(**({"side": "right", "padx": (0, 12)} if self._undo else {}))
+
+    # ------------------------------------------------------------- favorite and hidden styles
+    def _here(self):
+        """(category, style) of the design that is open, or under the pointer on the wall."""
+        c = None
+        if self._b_many():
+            it = next((q for q in self.b_items if q["id"] == self.b_hover), None)
+            c = it and it["cur"]
+        else:
+            c = self.s_cur
+        return (c["s"]["category"], c["style"]) if c else None
+
+    def _fav_toggle(self, p=None):
+        p = p or self._here()
+        if not p:
+            self.status.configure(text="Point at a design first, then press F to add its style to your favorites")
+            return
+        was = list(self.s_favs)
+        on = p not in self.s_favs
+        self.s_favs = was + [p] if on else [q for q in was if q != p]
+        text = f"{self._style_name(p)} {'added to' if on else 'removed from'} your favorites"
+
+        def back():
+            self.s_favs = was
+            self._fav_changed()
+        self._undo_push(text, back)
+        self._fav_changed()
+        self.status.configure(text=("🌟 " if on else "") + text)
+
+    def _fav_changed(self):
+        self._more_save()
+        self._fav_show()
+        if self.s_cat.get() in batch.CATEGORIES or self.s_cat.get() == FAVORITES:       # the menu lists them first
+            now = self._s_style_keys.get(self.s_style.get()), self._s_style_cats.get(self.s_style.get())
+            self._s_fill_styles()
+            lab = next((k for k, v in self._s_style_keys.items() if v == now[0] and self._s_style_cats.get(k) == now[1]), None)
+            self._s_busy_opts = True
+            self.s_style.set(lab or next(iter(self._s_style_keys)))
+            self._s_busy_opts = False
+        if self.s_cat.get() == FAVORITES:
+            self._s_fav_hint()
+
+    def _fav_show(self):
+        b = getattr(self, "s_fav_btn", None)
+        if b is not None:
+            p = self._here()
+            b.configure(text="🌟 Favorite style ✓" if p in self.s_favs else "☆ Favorite style  F")
+
+    def _s_fav_hint(self):
+        n = len(self.s_favs)
+        self.s_head_hint.configure(text=f"{n} favorite style{'s' if n > 1 else ''}" if n else "none yet: point at a design and press F. Until then, a bit of everything")
+
+    def _fav_pools(self):
+        """What Favorites draws from, in the same form as a search."""
+        pools = {}
+        for c, k in self.s_favs:
+            pools.setdefault(c, []).append(k)
+        return {"pools": pools, "weights": {p: 1.0 for p in self.s_favs}, "words": [], "countries": ""} if pools else None
+
+    def _s_fill_styles(self):
+        """The Style menu: favorites first. Keeps for every line which style, and in Favorites also which category, it is."""
+        from simple_ui import ANY_STYLE
+        cat = self.s_cat.get()
+        self._s_style_keys, self._s_style_cats = {ANY_STYLE: None}, {}
+        if cat == FAVORITES:
+            for p in self.s_favs:
+                lab = f"{self._style_name(p)}  ·  {p[0]}"
+                self._s_style_keys[lab], self._s_style_cats[lab] = p[1], p[0]
+        else:
+            rows = [(k, lab) for k, lab in batch.CATEGORIES[cat][1].STYLES.items() if k != "festive"]
+            fav = {k for c, k in self.s_favs if c == cat}
+            for k, lab in [r for r in rows if r[0] in fav] + [r for r in rows if r[0] not in fav]:
+                self._s_style_keys[("🌟 " if k in fav else "") + lab + ("  (hidden)" if (cat, k) in ratings.HIDDEN else "")] = k
+        self.s_style_cb.configure(values=list(self._s_style_keys))
+
+    def _hide_style(self, p, on=True):
+        was = set(ratings.HIDDEN)
+        ratings.HIDDEN = was | {p} if on else was - {p}
+        text = f"{self._style_name(p)} {'hidden' if on else 'shown again'}"
+
+        def back():
+            ratings.HIDDEN = was
+            self._hide_changed()
+        self._undo_push(text, back)
+        self._hide_changed()
+        self.status.configure(text=text + (": it won't come up by itself any more (Ctrl+Z to undo)" if on else ""))
+
+    def _hide_changed(self):
+        self._more_save()
+        b = getattr(self, "s_hidden_btn", None)
+        if b is not None:
+            n = len(ratings.HIDDEN)
+            b.configure(text=f"🚫 Hidden styles ({n})…" if n else "🚫 Hidden styles…")
+        if self.s_cat.get() in batch.CATEGORIES:
+            self._fav_changed()
+        self._pf_key = None                                                   # designs drawn ahead may still have it
+
+    def _hidden_dialog(self):
+        """The hidden styles, each with a way back."""
+        win = tk.Toplevel(self)
+        win.title("Hidden styles")
+        win.transient(self)
+        f = ttk.Frame(win, padding=16)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text="🚫 Hidden styles", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(f, text="These don't come up by themselves, not in Create and not in random batches. You can still pick them in the Style menu. "
+                          "To hide a style, right-click one of its designs.", style="Hint.TLabel", wraplength=460).pack(anchor="w", pady=(2, 8))
+        box = tk.Listbox(f, height=14, width=64, selectmode="extended", activestyle="none")
+        box.pack(fill="both", expand=True)
+        rows = sorted(ratings.HIDDEN)
+
+        def fill():
+            box.delete(0, "end")
+            for p in rows:
+                box.insert("end", f"{self._style_name(p)}   ({p[0]})")
+
+        def show(which):
+            for p in which:
+                rows.remove(p)
+                self._hide_style(p, False)
+            fill()
+        fill()
+        br = ttk.Frame(f)
+        br.pack(fill="x", pady=(10, 0))
+        ttk.Button(br, text="Close", command=win.destroy).pack(side="right")
+        ttk.Button(br, text="Show again", style="Accent.TButton", command=lambda: show([rows[i] for i in box.curselection()])).pack(side="right", padx=8)
+        ttk.Button(br, text="Show all again", command=lambda: show(list(rows))).pack(side="left")
+        win.bind("<Escape>", lambda e: win.destroy())
+
+    # ------------------------------------------------------------- option rows of some styles
+    def _looks_of(self, style):
+        return next((rows for styles, rows in LOOKS if style in styles), [])
+
+    def _simple_looks_box(self):
+        rows = self._looks_of(getattr(self, "_s_style_keys", {}).get(self.s_style.get()))
+        old = getattr(self, "_s_looks_row", None)
+        alive = bool(old is not None and old.winfo_exists())
+        if alive and old.rows is rows:
+            return
+        if alive:
+            old.destroy()
+            self._s_looks_row = None
+            self.s_extra.configure(height=1)
+        if not rows:
+            return
+        box = self._s_looks_row = ttk.Frame(self.s_extra)
+        box.rows = rows
+        box.pack(fill="x", pady=(8, 0))
+        for i, (key, lab, names) in enumerate(rows):
+            ttk.Label(box, text=lab, style="Hint.TLabel").grid(row=0, column=i, sticky="w", padx=(0, 10))
+            cb = ttk.Combobox(box, textvariable=self.s_looks[key], values=list(names), state="readonly", width=20)
+            cb.grid(row=1, column=i, sticky="w", padx=(0, 10))
+            cb.bind("<<ComboboxSelected>>", lambda e: self._simple_opt_changed("same"))
+
+    def _looks_into(self, rp, style):
+        """Put the row's choices into the settings of a design in that style."""
+        for key, _lab, names in self._looks_of(style):
+            setattr(rp, key, names.get(self.s_looks[key].get(), "auto"))
+
+    def _looks_from(self, style, p):
+        """A design is opened: show how it was made."""
+        for key, _lab, names in self._looks_of(style):
+            self.s_looks[key].set(next((n for n, v in names.items() if v == p.get(key, "auto")), next(iter(names))))
+
+    # ------------------------------------------------------------- more like this one
+    def _more_like(self, c=None):
+        """A wall of designs in the same style that come closest to this one: the same kind of layout, other details."""
+        from vsg import find
+        if c is None:
+            it = next((q for q in self.b_items if q["id"] == self.b_hover), None) if self._b_many() else None
+            c = it["cur"] if it else None if self._b_many() else self.s_cur
+        if not c:
+            self.status.configure(text="Point at a design first, then press M for more like it")
+            return
+        s = c["s"]
+        back = {"cat": self.s_cat.get(), "opts": [v.get() for v in self._b_vars()], "view": self.b_view}
+        if self.b_focus:
+            back = dict(cat=self.b_focus["cat"], opts=self.b_focus["opts"], view=self.b_focus["from"])
+            self.b_focus = None
+            self._b_still()
+        if self.s_like:
+            back = self.s_like["back"]
+        self._find_end()
+        self.s_cat.set(s["category"])
+        self._simple_mark()
+        self._simple_cat_options()
+        self._looks_from(c["style"], s["params"])
+        self._b_pick_option(self.s_style, self._s_style_keys, c["style"])
+        self._b_set_ratio(s)
+        self.s_like = {"back": back, "id": f"{c['style']}|{c['seed']}|{s['params'].get('color_seed')}", "s": s, "season": c.get("season"),
+                       "must": find.likeness(c["meta"], c["img"], c["seed"])}
+        self.b_view = "many"
+        self.s_find_x.state(["!disabled"])
+        self._find_say(f"More like “{self._simple_meta(c).get('title', '')[:38]}…”")
+        self.s_head_hint.configure(text="close variations of the design you picked")
+        self._b_still()
+        self._b_show()
+        self.update_idletasks()
+        self._b_restart()
+
+    def _like_job(self, s):
+        """The settings of one more design like that one."""
+        k = self.s_like
+        p = dict(k["s"]["params"])
+        p.pop("color_seed", None)
+        for key, _lab, names in self._looks_of(s["styles"][0]):
+            p[key] = s["params"][key]
+        return dict(s, params=p, mood=s["mood"] if s["mood"] != "random" else k["s"]["mood"], season=s["season"] or k["s"]["season"], must=k["must"])
+
+    def _like_end(self, back=False):
+        k, self.s_like = self.s_like, None
+        if not k or not back:
+            return
+        self.s_cat.set(k["back"]["cat"])
+        self._simple_mark()
+        self._simple_cat_options()
+        self._s_busy_opts = True
+        for v, old in zip(self._b_vars(), k["back"]["opts"]):
+            v.set(old)
+        self._s_busy_opts = False
+        self.b_view = k["back"]["view"]
+        self._b_still()
+        self._b_show()

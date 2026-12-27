@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from . import params
+from . import anim, clay, params
 from .core import Doc, Shape, luminance, mix, rect
 from .geoart import _out
 from .retro3d import BAYER, _blend
@@ -54,8 +54,9 @@ def _balls(rng):
     return B, k, kind
 
 
-def _blob(rng, n, light):
-    """One blob on an n x n grid: covered or not, its own light 0..1, and how far the surface leans three ways."""
+def _blob(rng, n, light, soft=False):
+    """One blob on an n x n grid: covered or not, its own light 0..1, and how far the surface leans three ways.
+    soft: in a video it also changes its shape."""
     B, k, kind = _balls(rng)
     ax, ay, az = (rng.uniform(-0.7, 0.7), rng.uniform(-0.7, 0.7), rng.uniform(0, TAU)) if kind != "ring" else (rng.uniform(-0.85, 0.85), rng.uniform(-0.6, 0.6), 0)
     P = np.array([b[:3] for b in B], float)
@@ -70,6 +71,9 @@ def _blob(rng, n, light):
     from . import anim
     t = anim.t()
     if t is not None:                                                         # it turns on a leaning axis; its size is that of its widest side
+        if soft:
+            from . import clay
+            P, r = clay.squeeze(P, r)
         P -= P.mean(0) * 0.6
         q = 0.95 / max(0.95, (np.sqrt((P ** 2).sum(1)) + r + k * 0.12).max())
         P, r, k = P * q, r * q, k * q
@@ -235,20 +239,60 @@ def dither_blobs(rng, W, H, pal=None):
     rng.shuffle(ramps)
     last = None
     far = {"scatter": 0.16, "grid": 0.16, "pile": 0.2, "giant": 0.12}[how]
-    for i, (x, y, r) in enumerate(S):
-        n = max(8, round(2 * r * 1.05))
-        hit, (lum, gl, lean) = _blob(rng, n, L)
-        x0, y0 = round(x - n / 2), round(y - n / 2)
-        pick = [k for k in range(len(ramps)) if k != last] or [0]
-        last = ch(pick)
-        k = len(ramps[last]) - 1
+    say = {"scatter": "Floating Soft Blobs", "pile": "Pile Of Overlapping Squishy Blobs", "giant": "Giant Close Up Blobs", "grid": "Rows Of Different Soft Blobs"}[how]
+    title = f"Dithered 3D {say} In {nm} Colors, Retro Pixel Shading With Soft Shadows, Abstract Organic Shapes Background"
+    info = _out("dither_blobs", "Dithered 3D Blobs", title, ["Dithered 3D Blobs", "Retro Pixel Blob Shapes", "Squishy Organic Shapes"], "Soft 3D blobs, no two alike, shaded with an ordered dither.",
+                ["dither", "blob", "3d", "pixel", "retro", "organic", "abstract", "fluid", "puffy", "bitmap", "y2k", "squishy", "gradient", "metaball", nm.lower()], (C + C)[:3], bg)
+    live, cuts = anim.t() is not None, []
+
+    def shape():
+        """Every blob of this moment, cut out: (its half size in pixels, what it is, its shadow and where that falls)."""
+        out, was = [], None
+        for x, y, r in S:
+            n = max(8, round(2 * r * 1.05))
+            hit, (lum, gl, lean) = _blob(rng, n, L, True)
+            was = ch([k for k in range(len(ramps)) if k != was] or [0])
+            val = shade(lum, gl, lean)
+            ramp, tile = ramps[was], np.tile(BAYER, (n // 8 + 6, n // 8 + 6))
+            q = np.clip(np.floor(val * (len(ramp) - 1) + tile[:n, :n] * 0.998), 0, len(ramp) - 1).astype(int) + 1
+            b = max(1, round(r * 0.07))
+            pad = 3 * b + 2
+            sh = np.clip((_soft(np.pad(hit.astype(float), pad), b) - 0.14) / 0.86, 0, 1)
+            z = sh.shape[0]
+            big = np.tile(BAYER, (z // 8 + 2, z // 8 + 2))[:z, :z]
+            d = np.clip(np.floor((1 - sh * (0.56 if look != "ink" else 0.62)) * (len(page) - 1) + big * 0.998), 0, len(page) - 1).astype(int) + 1
+            d[d == len(page)] = 0                                             # the bare page
+            out.append((n / 2, clay.Cut(np.where(hit, q, 0), [None] + ramp), clay.Cut(d, [None] + page), -L[0] * r * far * 2.4 - pad, -L[1] * r * far * 2.4 - pad))
+        return out
+
+    def shade(lum, gl, lean):
         if look == "sheen":
             val = np.clip(0.1 + 0.62 * lean * (0.35 + 0.65 * np.clip(lum * 1.5, 0, 1)) + 0.26 * lum, 0, 0.9)
         elif look == "ink":
             val = np.clip(lum * 1.32 - 0.1, 0, 1)
         else:
             val = lum * 0.86
-        val = np.clip(val + gl * (1 - val), 0, 1)
+        return np.clip(val + gl * (1 - val), 0, 1)
+    if live:
+        cuts = clay.kept("dither_blobs", W, H, shape)
+        doc = Doc(W, H, bg)
+        way = clay.path(["bounce", "bounce", "hover", "scroll"] if how in ("scatter", "grid") else ["hover", "scroll"])
+        spots = clay.places(S, cols, rows, way)
+        for first in (True, False) if dark else (None,):                      # on a dark page no shadow falls on another blob
+            for (half, cut, sh, dx, dy), at in zip(cuts, spots):
+                for x, y in at:
+                    if first is not False:
+                        sh.put(doc, "Blobs", px, x - half + dx, y - half + dy)
+                    if not first:
+                        cut.put(doc, "Blobs", px, x - half, y - half)
+        return doc, info
+    for i, (x, y, r) in enumerate(S):
+        n = max(8, round(2 * r * 1.05))
+        hit, (lum, gl, lean) = _blob(rng, n, L)
+        x0, y0 = round(x - n / 2), round(y - n / 2)
+        pick = [k for k in range(len(ramps)) if k != last] or [0]
+        last = ch(pick)
+        val = shade(lum, gl, lean)
         # the shadow first: thrown away from the light, soft, over everything below
         dx, dy, b = round(-L[0] * r * far * 2.4), round(-L[1] * r * far * 2.4), max(1, round(r * 0.07))
         pad = 3 * b + 2
@@ -276,10 +320,7 @@ def dither_blobs(rng, W, H, pal=None):
     idx[idx == len(page)] = 0                                                 # the bare page needs no pixels
     doc = Doc(W, H, bg)
     _pixels(doc, "Blobs", idx, px, pal_, W, H)
-    say = {"scatter": "Floating Soft Blobs", "pile": "Pile Of Overlapping Squishy Blobs", "giant": "Giant Close Up Blobs", "grid": "Rows Of Different Soft Blobs"}[how]
-    title = f"Dithered 3D {say} In {nm} Colors, Retro Pixel Shading With Soft Shadows, Abstract Organic Shapes Background"
-    return doc, _out("dither_blobs", "Dithered 3D Blobs", title, ["Dithered 3D Blobs", "Retro Pixel Blob Shapes", "Squishy Organic Shapes"], "Soft 3D blobs, no two alike, shaded with an ordered dither.",
-                     ["dither", "blob", "3d", "pixel", "retro", "organic", "abstract", "fluid", "puffy", "bitmap", "y2k", "squishy", "gradient", "metaball", nm.lower()], (C + C)[:3], bg)
+    return doc, info
 
 
 INKS = ["#00AEEF", "#EC008C", "#FFE600", "#231F20"]
@@ -337,9 +378,75 @@ def cmyk_blobs(rng, W, H, pal=None):
     a0 = v(0, TAU)
     off = [(math.cos(a0 + TAU * i / 3), math.sin(a0 + TAU * i / 3)) for i in range(3)]
     slip = v(0.05, 0.12)
-    used = []
+    used, live, cuts = [], anim.t() is not None, []
     mixes = [(1, 0.12, 0), (0.1, 1, 0.1), (0, 0.2, 1), (0, 0.9, 1), (1, 0, 0.95), (0.9, 0.85, 0), (0, 0.5, 1), (0.6, 0, 0.9), (0.1, 0.75, 0.3)]
     rng.shuffle(mixes)
+    dots = lambda: max(5.0, M / ch([48, 58, 68]))                             # (drawn after the blobs, always)
+    pal_ = [paper] + [_blend(paper, INKS, k, "multiply") for k in range(1, 16)]
+    say = {"cross": "Overlapping Transparent Blobs", "split": "Misregistered Color Split Blobs", "process": "Full Color Squishy Blobs"}[how]
+    grain = "Pixel Dither" if net == "pixel" else "Halftone Dots"
+    title = f"CMYK 3D {say} In {grain}, Cyan Magenta Yellow Overprint, Retro Print Style Abstract Organic Shapes Background"
+    info = _out("cmyk_blobs", "CMYK 3D Blobs", title, ["CMYK 3D Blobs", "Overprint Blob Shapes", "Halftone Organic Shapes"], "Soft 3D blobs in cyan, magenta and yellow ink that mix where they cross; no two alike.",
+                ["cmyk", "blob", "3d", "overprint", "halftone", "dither", "cyan", "magenta", "yellow", "print", "retro", "organic", "abstract", "riso", "screen print", "y2k"], INKS[:3], paper)
+
+    def shape():
+        """The blobs of this moment. Those whose inks mix: (ink, covered, how much, second ink, how much); the others cut out, with their shadow."""
+        out = []
+        raw = [_blob(rng, max(10, round(2.1 * r)), L, True) for _x, _y, r in S] if how != "cross" else None
+        net_ = _nets(rows, cols, S, net, dots()) if raw else None
+        for i, (x, y, r) in enumerate(S):
+            n = max(10, round(2.1 * r))
+            hit, (lum, gl, lean) = raw[i] if raw else _blob(rng, n, L, True)
+            dark, shine = np.clip((0.8 - lum) / 0.68, 0, 1), 1 - gl
+            if how == "cross":
+                near = [min([(math.hypot(x - a, y - b) / (r + c), v(0, 1)) for (a, b, c), z in zip(S, used) if z == q] or [(9, v(0, 1))]) for q in range(3)]
+                k = near.index(max(near))
+                used.append(k)
+                k2 = (k + ch([1, 2])) % 3 if i % 3 == 0 else None
+                out.append((n / 2, k, hit, np.clip(0.2 + 1.0 * dark ** 0.85, 0, 1) * shine, k2, np.clip(dark * 1.5 - 0.75, 0, 1) * shine * hit))
+                continue
+            if how == "split":
+                d = r * slip * 2
+                e_ = [(round(off[k][0] * d), round(off[k][1] * d)) for k in range(3)]
+                p = max(max(abs(a), abs(b)) for a, b in e_)
+                I, on = np.zeros((n + 2 * p, n + 2 * p), int), np.zeros((n + 2 * p, n + 2 * p), bool)
+                for k, (a, b) in enumerate(e_):
+                    e = np.clip(dark * 1.12 + 0.3 * (np.clip(1 - np.abs(lean * 3 - k), 0, 1) - 0.45), 0, 1) * shine
+                    sl = (slice(p + b, p + b + n), slice(p + a, p + a + n))
+                    I[sl] += ((hit * e) > net_[k][:n, :n]).astype(int) << k
+                    on[sl] |= hit
+                out.append((n / 2 + p, clay.Cut(np.where(on & (I == 0), 16, I), pal_ + [paper]), None, 0, 0))
+                continue
+            c = mixes[i % len(mixes)]
+            b = max(1, round(r * 0.07))
+            o = 3 * b + 8
+            sh = np.clip((_soft(np.pad(hit.astype(float), o), b) - 0.14) / 0.86, 0, 1) * 0.5
+            I = np.zeros((n, n), int)
+            for k in range(3):
+                I += (np.clip(c[k] * (0.45 + 0.75 * dark) + 0.45 * np.clip(dark - 0.62, 0, 1), 0, 1) * shine > net_[k][:n, :n]).astype(int) << k
+            I += (np.clip(dark * 1.5 - 1.0, 0, 0.7) > net_[3][:n, :n]).astype(int) << 3
+            z = sh.shape[0]
+            out.append((n / 2, clay.Cut(np.where(hit, np.where(I == 0, 16, I), 0), pal_ + [paper]), clay.Cut((sh > net_[3][:z, :z]).astype(int), [None, pal_[8]]), -o - L[0] * r * 0.3, -o - L[1] * r * 0.3))
+        return out, None if raw else dots()
+    if live:
+        cuts, cell = clay.kept("cmyk_blobs", W, H, shape)
+        doc = Doc(W, H, paper)
+        spots = clay.places(S, cols, rows, clay.path(["bounce", "bounce", "hover", "scroll"] if lay == "scatter" else ["hover", "scroll"]))
+        if how == "cross":                                                    # the inks mix on the page itself
+            for (half, k, hit, a, k2, b), at in zip(cuts, spots):
+                for x, y in at:
+                    lay_on(D[k], hit, a, round(x - half), round(y - half))
+                    if k2 is not None:
+                        lay_on(D[k2], hit, b, round(x - half), round(y - half), True)
+            net_ = _nets(rows, cols, [], net, cell)
+            clay.Cut(sum((D[k] > net_[k][:rows, :cols]).astype(int) << k for k in range(3)), pal_).put(doc, "Inks", px, 0, 0)
+            return doc, info
+        for (half, cut, sh, dx, dy), at in zip(cuts, spots):
+            for x, y in at:
+                if sh:
+                    sh.put(doc, "Inks", px, x - half + dx, y - half + dy)
+                cut.put(doc, "Inks", px, x - half, y - half)
+        return doc, info
     for i, (x, y, r) in enumerate(S):
         n = max(10, round(2.1 * r))
         hit, (lum, gl, lean) = _blob(rng, n, L)
@@ -369,18 +476,24 @@ def cmyk_blobs(rng, W, H, pal=None):
             for k in range(3):
                 lay_on(D[k], hit, np.clip(c[k] * (0.45 + 0.75 * dark) + 0.45 * np.clip(dark - 0.62, 0, 1), 0, 1) * shine, x0, y0)
             lay_on(D[3], hit, np.clip(dark * 1.5 - 1.0, 0, 0.7), x0, y0)
-    idx = np.zeros((rows, cols), int)
-    cell = max(5.0, M / ch([48, 58, 68]))
+    idx, cell = np.zeros((rows, cols), int), dots()
     for k in range(4):
         idx += (D[k] > _screen(rows, cols, net, k, cell)).astype(int) << k
-    pal_ = [paper] + [_blend(paper, INKS, k, "multiply") for k in range(1, 16)]
     doc = Doc(W, H, paper)
     _pixels(doc, "Inks", idx, px, pal_, W, H)
-    say = {"cross": "Overlapping Transparent Blobs", "split": "Misregistered Color Split Blobs", "process": "Full Color Squishy Blobs"}[how]
-    grain = "Pixel Dither" if net == "pixel" else "Halftone Dots"
-    title = f"CMYK 3D {say} In {grain}, Cyan Magenta Yellow Overprint, Retro Print Style Abstract Organic Shapes Background"
-    return doc, _out("cmyk_blobs", "CMYK 3D Blobs", title, ["CMYK 3D Blobs", "Overprint Blob Shapes", "Halftone Organic Shapes"], "Soft 3D blobs in cyan, magenta and yellow ink that mix where they cross; no two alike.",
-                     ["cmyk", "blob", "3d", "overprint", "halftone", "dither", "cyan", "magenta", "yellow", "print", "retro", "organic", "abstract", "riso", "screen print", "y2k"], INKS[:3], paper)
+    return doc, info
+
+
+_NETS = {}                                                                    # the screens of the last page: sorting them takes a while
+
+
+def _nets(rows, cols, S, net, cell):
+    z = round(2.4 * max(q[2] for q in S)) + 40 if S else 0
+    key = (max(rows, z), max(cols, z), net, cell)
+    if key not in _NETS:
+        _NETS.clear()
+        _NETS[key] = [_screen(key[0], key[1], net, k, cell) for k in range(4)]
+    return _NETS[key]
 
 
 def _own(gen):

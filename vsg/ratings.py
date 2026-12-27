@@ -133,11 +133,17 @@ def summary(rows=None):
 
 
 _wcache = {"n": -1, "w": {}}
+HIDDEN = set()            # (category, style) the user never wants to see come up by itself
 
 
 def style_weights():
     """How often each (category, style) should come up on the Create page, learned from the ratings:
-    every 👎 more than 👍 halves it (down to 1 in 12), styles rated 👍 come up half as often again."""
+    every 👎 more than 👍 halves it (down to 1 in 12), styles rated 👍 come up half as often again. Hidden ones: 0."""
+    w = _weights()
+    return {**w, **{k: 0.0 for k in HIDDEN}} if HIDDEN else w
+
+
+def _weights():
     rows = load()
     if _wcache["n"] == len(rows):
         return _wcache["w"]
