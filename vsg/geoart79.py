@@ -135,10 +135,19 @@ def phantom_drip(rng, W, H, pal=None):
 
 
 # ---------------------------------------------------------------- windows
-TITLES = ["DRIFT.EXE", "LOOK.EXE", "NOT MOVING", "TRICK.EXE", "RAINBOW.BMP", "HYPNO.EXE", "STILL.EXE", "FLOAT.EXE", "EYES.DLL", "SPIN.EXE", "WAVE.EXE", "GO.EXE", "LOOP.EXE", "DREAM.EXE", "BRAIN.SYS"]
+TITLES = ["DRIFT.EXE", "LOOK.EXE", "NOT MOVING", "TRICK.EXE", "RAINBOW.BMP", "HYPNO.EXE", "STILL.EXE", "FLOAT.EXE", "ILLUSION.DLL", "SPIN.EXE", "WAVE.EXE", "GO.EXE", "LOOP.EXE", "DREAM.EXE", "BRAIN.SYS"]
 
 
 def phantom_windows(rng, W, H, pal=None):
+    return _desk(rng, W, H, "phantom_windows", ["trail", "trail", "trail", "tiles", "tiles", "stairs", "ring"])
+
+
+def phantom_desk(rng, W, H, pal=None):
+    """More of them: a tunnel of windows, rows that pass each other, a wall, one large one full of pop-ups."""
+    return _desk(rng, W, H, "phantom_desk", ["tunnel", "tunnel", "rows", "rows", "wall", "wall", "popups", "popups", "popups", "snake", "snake"])
+
+
+def _desk(rng, W, H, key, lays):
     from .retro_os2 import Desk, pointer
     ch, v = rng.choice, rng.uniform
     nm, C, S = _set(rng, W, H)
@@ -152,7 +161,7 @@ def phantom_windows(rng, W, H, pal=None):
     o.t = m * 0.0034
     box = lambda x, y, w, h: _polys([[(x, y), (x + w, y), (x + w, y + h), (x, y + h)]])
     hair = m * 0.0052
-    lay = ch(["trail", "trail", "trail", "tiles", "tiles", "stairs", "ring"])
+    lay = ch(lays)
     names = rng.sample(TITLES, len(TITLES))
     A = W / H
     F = []                                                                    # x, y, w, h, way it seems to go, colour shift, what is in it
@@ -170,6 +179,55 @@ def phantom_windows(rng, W, H, pal=None):
                 else:
                     x, y = 0.03 * W + (0.94 * W - w) * (f if s > 0 else 1 - f), (0.04 if q == 0 else 0.53) * H + (0.43 * H - h) * f
                 F.append((x, y, w, h, (s, 0.8 * (H / W) ** 0.3), i * 0.095, "plain"))
+    elif lay == "tunnel":                                                     # window in window in window, each a step further in
+        n = ch([9, 11])
+        q = ch([0.74, 0.78])
+        sx, sy, w, h = v(-0.10, 0.10) * W, v(-0.08, 0.08) * H, W * 0.96, H * 0.94
+        for i in range(n):
+            k = q ** i
+            F.append((W / 2 + sx * (1 - k) - w * k / 2, H / 2 + sy * (1 - k) - h * k / 2, w * k, h * k, None, i * 0.11, "grow"))
+    elif lay == "rows":                                                       # rows of overlapping ones that pass each other
+        n = max(2, round(H / m * ch([3, 4])))
+        h = H / n * 0.92
+        w = h * 1.35
+        for j in range(n):
+            s = 1 if j % 2 == 0 else -1
+            step = w * 0.34
+            k = math.ceil((W + w) / step) + 1
+            for i in range(k):
+                q = -w * 0.8 + i * step
+                F.append((q if s > 0 else W - w - q, (j + 0.04) * H / n, w, h, (float(s), 0.0), i * 0.085 + j * 0.2, "plain"))
+    elif lay == "snake":
+        n = ch([30, 36])
+        w = m * 0.30
+        for i in range(n):
+            f = i / (n - 1)
+            x, y = (W + w * 1.3) * f - w * 1.1, H / 2 + H * 0.30 * math.sin(TAU * f * 1.5 * max(1.0, W / H / 1.6))
+            dy = H * 0.30 * math.cos(TAU * f * 1.5 * max(1.0, W / H / 1.6)) * TAU * 1.5 * max(1.0, W / H / 1.6)
+            F.append((x, y - w * 0.37, w, w * 0.74, (W, dy), i * 0.075, "plain"))
+    elif lay == "wall":                                                       # all alike, the same pattern in each, turn about
+        k = ch([2, 3, 3])
+        nx, ny = max(2, round(W / m * k * 0.86)), max(2, round(H / m * k))
+        g = m * 0.022
+        w, h = (W - g * (nx + 1)) / nx, (H - g * (ny + 1)) / ny
+        two = rng.sample(["swirl", "arrows", "rings", "waves", "stars", "hearts", "drops"], 2)
+        for j in range(ny):
+            for i in range(nx):
+                F.append((g + i * (w + g), g + j * (h + g), w, h, (1 if (i + j) % 2 == 0 else -1, 0.0), (i + j) * 0.14, two[(i + j) % 2]))
+    elif lay == "popups":                                                     # one large one, and small ones that keep popping up over it
+        F = [(0.025 * m, 0.025 * m, W - 0.05 * m, H - 0.05 * m, (1, 0.0), 0.0, ch(["swirl", "rings", "waves", "stars"]))]
+        spots = []
+        for _ in range(2000):
+            w = m * v(0.24, 0.36)
+            h = w * v(0.62, 0.80)
+            x, y = v(0.06 * m, W - w - 0.06 * m), v(0.12 * m, H - h - 0.07 * m)
+            if all(x > a + c + 0.03 * m or a > x + w + 0.03 * m or y > b + d + 0.03 * m or b > y + h + 0.03 * m for a, b, c, d in spots):
+                spots.append((x, y, w, h))
+            if len(spots) >= round(4 * max(1.0, W * H / m / m) ** 0.9):
+                break
+        ks = ["arrows", "hearts", "drops", "swirl", "rings", "stars", "waves"]
+        rng.shuffle(ks)
+        F += [(*q, (1 if i % 2 else -1, 0.0), 0.3 + i * 0.17, ks[i % len(ks)]) for i, q in enumerate(spots)]
     elif lay == "ring":
         n = ch([10, 12])
         w, h = m * 0.40, m * 0.29
@@ -192,11 +250,13 @@ def phantom_windows(rng, W, H, pal=None):
     F = [tuple(snap(q) for q in f[:4]) + f[4:] for f in F]
     inner = []
     for i, (x, y, w, h, _go, _p, _k) in enumerate(F):
-        inner.append(o.win(x, y, w, h, names[i % len(names)] if lay == "tiles" else names[0] if lay != "stairs" else names[0 if i < len(F) / 2 else 1]))
+        inner.append(o.win(x, y, w, h, names[i % len(names)] if lay in ("tiles", "wall", "popups") else names[0] if lay != "stairs" else names[0 if i < len(F) / 2 else 1]))
     front = []
     for i in range(len(F) - 1, -1, -1):                                       # from the front one back: each shows only what the others leave free
         x, y, w, h, go, p, kd = F[i]
         a, b, c, d = inner[i]
+        grow = go is None
+        go = go or (1.0, 0.0)
         g = math.hypot(*go) or 1.0
         go = (go[0] / g, go[1] / g)
         t = o.t
@@ -204,17 +264,17 @@ def phantom_windows(rng, W, H, pal=None):
         rim = _clip(box(x - 2.2 * t, y - 2.2 * t, w + 4.4 * t, h + 4.4 * t), box(x, y, w, h), SUB)
         field = _clip(box(a, b, c, d), free, AND)
         cx, cy = a + c / 2, b + d / 2
-        if lay != "tiles":
+        if lay not in ("tiles", "wall"):
             rim = _clip(rim, free, AND)
             if rim:
-                S.lay(rim, x + w / 2, y + h / 2, lambda _a, _b, p=p: p + 0.5, _line(*go), hair, None, None, 0, free)
+                S.lay(rim, x + w / 2, y + h / 2, lambda _a, _b, p=p: p + 0.5, _line(*go), hair, None, None, 1 if grow else 0, free)
         if field:
-            _fill(S, rng, kd, field, cx, cy, c, d, go, p, hair, free if lay != "tiles" else field)
+            _fill(S, rng, kd, field, cx, cy, c, d, go, p, hair, free if lay not in ("tiles", "wall") else field)
         front = _union(front + box(x - 2.2 * t, y - 2.2 * t, w + 4.4 * t, h + 4.4 * t))
     x, y, w, h = F[-1][:4]
     pointer(o, x + w * 0.80, y + h * 0.80)
-    say = {"trail": "Sliding Computer Windows", "stairs": "Computer Windows Sliding Apart", "ring": "Circling Computer Windows", "tiles": "Retro Computer Windows"}[lay]
-    return _end(S, "phantom_windows", nm, C, say, "Old computer windows that stand still and seem to slide.", ["computer windows", "retro computer", "y2k", "vaporwave", "pop up", "desktop"])
+    say = {"trail": "Sliding Computer Windows", "stairs": "Computer Windows Sliding Apart", "ring": "Circling Computer Windows", "tiles": "Retro Computer Windows", "tunnel": "Endless Tunnel Of Computer Windows", "rows": "Passing Rows Of Computer Windows", "wall": "Wall Of Retro Computer Windows", "popups": "Pop Up Window Chaos", "snake": "Snake Of Computer Windows"}[lay]
+    return _end(S, key, nm, C, say, "Old computer windows that stand still and seem to slide.", ["computer windows", "retro computer", "y2k", "vaporwave", "pop up", "desktop"])
 
 
 def _fill(S, rng, kd, field, cx, cy, w, h, go, p, hair, free):
@@ -222,6 +282,9 @@ def _fill(S, rng, kd, field, cx, cy, w, h, go, p, hair, free):
     r = min(w, h)
     at = lambda P, x=0.0, y=0.0, z=1.0: _polys([_right([(cx + x + a * z, cy + y + b * z) for a, b in P])])
     lay = lambda G, ph, g, wide=1.0, sw=None, fl=None, out=0: G and S.lay(_clip(G, field, AND), cx, cy, lambda _a, _b: p + ph, g, hair * wide, sw, fl, out, field)
+    if kd == "grow":
+        S.lay(field, cx, cy, lambda _a, _b: p, _grow(1), hair, None, None, 1, free)
+        return
     if kd == "plain":                                                         # a gradient along the way
         S.lay(field, cx, cy, lambda _a, _b: p, _line(*go), hair, None, (go[0], go[1], max(w, h) * 1.5), 0, free)
         return
@@ -533,8 +596,8 @@ def _say(inf, more):
 
 
 love_phantom, luck_phantom, egg_phantom = _feast("love"), _feast("luck"), _feast("egg")
-STYLES = {"phantom_drip": "Melting clowns and aliens (motion illusion)", "phantom_windows": "Computer windows that seem to slide (motion illusion)", "phantom_city": "City whose lights seem to move (motion illusion)"}
-GENERATORS = {"phantom_drip": phantom_drip, "phantom_windows": phantom_windows, "phantom_city": phantom_city}
+STYLES = {"phantom_drip": "Melting clowns and aliens (motion illusion)", "phantom_windows": "Computer windows that seem to slide (motion illusion)", "phantom_desk": "Tunnels, rows and pop-ups of computer windows (motion illusion)", "phantom_city": "City whose lights seem to move (motion illusion)"}
+GENERATORS = {"phantom_drip": phantom_drip, "phantom_windows": phantom_windows, "phantom_desk": phantom_desk, "phantom_city": phantom_city}
 LOVE_S, LOVE_G = {"love_phantom": "Hearts that seem to move (type a word)"}, {"love_phantom": love_phantom}
 LUCK_S, LUCK_G = {"luck_phantom": "Shamrocks that seem to move (type a word)"}, {"luck_phantom": luck_phantom}
 EGG_S, EGG_G = {"egg_phantom": "Easter eggs that seem to move (type a word)"}, {"egg_phantom": egg_phantom}

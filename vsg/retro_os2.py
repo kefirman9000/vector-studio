@@ -13,7 +13,7 @@ from .trends2 import _info
 TAU = math.tau
 #          face, light edge, dark edge, line and text, fields, title bars, title text, how the bar is filled, pages
 SKINS = {
-    "classic": ("#C0C0C0", "#FFFFFF", "#808080", "#0A0A0A", "#FFFFFF", [("#000080", "#1084D0"), ("#5A1E6B", "#B04FC8"), ("#1E5631", "#4CAF6A"), ("#7A1F1F", "#D24A4A")], "#FFFFFF", "steps", ["#FFFFFF", "#EFE7D6", "#008080", "#E6F2F2"]),
+    "classic": ("#C0C0C0", "#FFFFFF", "#808080", "#0A0A0A", "#FFFFFF", [("#000080", "#1084D0"), ("#5A1E6B", "#B04FC8"), ("#1E5631", "#4CAF6A"), ("#7A1F1F", "#D24A4A"), ("#0A0A70", "#C0107A"), ("#B8140A", "#FF9A14"), ("#3A0A6A", "#F0508A")], "#FFFFFF", "steps", ["#FFFFFF", "#EFE7D6", "#008080", "#E6F2F2"]),
     "bubblegum": ("#F9D3E6", "#FFFFFF", "#D58FB8", "#5A2A55", "#FFF8FC", [("#B86AE8", "#FF8AC8"), ("#FF5FA8", "#FFB08A")], "#FFFFFF", "steps", ["#CFE8FF", "#FFE9F3", "#FFF6D8", "#D9CCFF"]),
     "mint": ("#D2EDE0", "#FFFFFF", "#8DBBA6", "#1F4A3C", "#FBFFFC", [("#2E9E7A", "#8AE0B8"), ("#1F7A8C", "#7FD0D8")], "#FFFFFF", "steps", ["#FFF6E0", "#FFFFFF", "#F6C9B8", "#2E6A5A"]),
     "one bit": ("#FFFFFF", "#FFFFFF", "#FFFFFF", "#111111", "#FFFFFF", [("#111111", "#111111")], "#111111", "stripes", ["#FFFFFF", "#E8E4DA", "#FFD23A", "#FF9AC4"]),
@@ -22,6 +22,14 @@ SKINS = {
     "butter": ("#F6E6B6", "#FFFDF0", "#C8A860", "#4A3410", "#FFFCF0", [("#E8743A", "#FFC24A"), ("#3E7A5A", "#A8C85A")], "#FFFFFF", "steps", ["#E8F0E4", "#FFFFFF", "#F0A08A", "#3E6A7A"]),
     "sky": ("#D8E6F7", "#FFFFFF", "#8FA9CC", "#1E3358", "#FFFFFF", [("#2A5FD0", "#7AB8FF"), ("#4A3FC0", "#B08AFF")], "#FFFFFF", "steps", ["#FFFFFF", "#FFE9B8", "#A8D0F8", "#F2F2F8"])}
 NAMES = {"classic": "Gray", "bubblegum": "Pink Pastel", "mint": "Mint Green", "one bit": "Black And White", "night": "Neon Purple", "amber": "Amber Terminal", "butter": "Warm Yellow", "sky": "Sky Blue"}
+
+
+def _shades(a, b, wide, m):
+    """How many steps a run from a to b needs so that none of them shows: two shades each, which no eye can tell apart,
+    and none thinner than a pixel."""
+    far = max(abs(int(a[i:i + 2], 16) - int(b[i:i + 2], 16)) for i in (1, 3, 5))
+    return max(2, min(far // 2 + 1, 90, int(wide / (m * 0.0028))))
+
 
 SPRITES = {
     "heart": (["..ooo...ooo..", ".orrro.orrro.", "orwrrrorrrrro", "orwrrrrrrrrro", "orrrrrrrrrrro", ".orrrrrrrrro.", "..orrrrrrro..", "...orrrrro...", "....orrro....", ".....oro.....", "......o......"], {"r": "#F0405E", "w": "#FFFFFF"}),
@@ -226,7 +234,7 @@ class Desk:
                 o.r(bx + t, by + tb * (0.14 + 0.72 * i / (n - 1)) - t * 0.4, bw - 2 * t, t * 0.8, o.ink)
             o.r(bx - t * 2, by + tb, bw + 4 * t, t, o.ink)
         else:
-            n = 1 if o.how == "flat" else 10
+            n = 1 if o.how == "flat" else _shades(o.bar[0], o.bar[1], bw, o.m)      # one smooth run from one colour to the other
             for i in range(n):
                 o.r(bx + bw * i / n, by, bw / n + (0.6 if i < n - 1 else 0), tb, mix(o.bar[0], o.bar[1], i / max(1, n - 1)))
         from . import fonts

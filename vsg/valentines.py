@@ -826,3 +826,6 @@ GENERATORS.update(_g79.LOVE_G)
 from . import geoart86 as _g86  # noqa: E402  whirls, arrows, balloons, beating hearts
 STYLES.update(_g86.STYLES)
 GENERATORS.update(_g86.GENERATORS)
+from . import geoart87 as _g87  # noqa: E402  beating hearts, silk hearts, melting hearts
+STYLES.update(_g87.STYLES)
+GENERATORS.update(_g87.GENERATORS)

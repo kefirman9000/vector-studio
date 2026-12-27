@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.254.0
+
+- **Valentine's Day**: *beating hearts* in burning reds, a *giant beating heart*, *silk hearts* that open from the middle, and *melting hearts* (glossy, striped, op art, dithered).
+- **Glass balls and motion illusions**: crystal balls, marbles and floating orbs that bend a moving pattern, also behind ribbed glass, in ten color sets.
+- **More computer window illusions**: endless tunnels of windows, passing rows, snakes, walls and pop-up chaos.
+- **More lava in lines**: rainbow ribbons, contour rings, ridges, engraved lines, checkerboards, spirals and dots. What lies behind the wax stays straight.
+- **Lava tanks get new tops**: wax under glass, open baths, slats, lamp grids, portholes, fans, hearts, contour hills, and wax that boils over.
+- **Window title bars** fade smoothly from one color to the other, with new pairs such as navy to magenta and red to orange.
+- Styles whose colors run or pulse: add a note about flashing colors where you post them.
+
 ## 1.253.3
 
 - **Colors in videos stay put**: a design with new colors, or with a mood chosen, keeps the very colors of its picture from the first frame to the last (glass orbs used to change halfway).

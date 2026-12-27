@@ -4,6 +4,7 @@
   lava_tanks  - isometric glass tanks, the wax goes round the corner
   lava_layers - curtains of wax one behind another, each in its own colour"""
 import math
+import random
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -288,6 +289,12 @@ MOLTEN = [("Molten Gold", "#1A0E08", "#5A2A0C", ["#3A1804", "#8A4A0A", "#D8962A"
           ("Cyan Ink", "#F4F0E8", "#B8E8F6", ["#04506E", "#0A88B4", "#12B4E6", "#7ADCF6", "#D0F6FF", "#FFFFFF"]), ("Magenta Ink", "#F8EEF0", "#FFC0DC", ["#6A0440", "#B80A70", "#EC128E", "#FF7ABE", "#FFD0E6", "#FFFFFF"]), ("Yellow Ink", "#1C1830", "#4A4070", ["#8A5A04", "#D8A00A", "#FFDC1E", "#FFEE7A", "#FFFAD0", "#FFFFFF"])]
 
 
+# what lies on top of a tank: a lit window; the wax itself, seen through glass; an open bath; slats; small lamps; portholes; fans; a heart;
+# wax that boils over; a landscape
+TOPS = ["window", "window", "wax", "wax", "bath", "slats", "lamps", "ports", "fans", "heart", "spill", "garden"]
+TOP = None                                                                    # (for trying one by itself)
+
+
 class Tanks:
     """Isometric glass tanks on one floor, drawn from the back to the front."""
     c30, s30 = math.cos(math.radians(30)), 0.5
@@ -299,6 +306,9 @@ class Tanks:
         self.o = g.cols / 2 - (min(x) + max(x)) / 2 * self.s, g.rows / 2 - (min(y) + max(y)) / 2 * self.s
         self.yy, self.xx = np.mgrid[0:g.rows, 0:g.cols] + 0.5
         self.n = 0
+        q = rng.getstate()[1]
+        dice = random.Random(q[0] ^ q[5] ^ q[11])                             # (the page's own dice are left alone)
+        self.tops = [TOP] if TOP else [dice.choice(TOPS)] if dice.random() < 0.5 else [dice.choice(TOPS) for _ in range(40)]
 
     def iso(self, p):
         return (p[0] - p[1]) * self.c30, (p[0] + p[1]) * self.s30 - p[2]
@@ -393,9 +403,137 @@ class Tanks:
             c, d = (0.14, 0.022) if side == 0 else (0.86, 0.014)               # a reflection down the glass, a fainter one round the corner
             g.put(P & (np.abs(u - c / ln) < d / ln if side == 0 else np.abs(1 - u - (1 - c) / ln) < d / ln) & (w > 0.06) & (w < (0.9 if side == 0 else 0.5)) & ~((w > 0.68) & (w < 0.74)), 0, 0, shine if side == 0 else [mix(C[3], "#FFFFFF", 0.3)] * 2)
         self.slab(X, Y, sx, sy, z + h, z + h + 0.1, o)
-        if lamp_:                                                             # a window in the lid, lit from below
-            k = 0.16
-            g.put(_mask(g, [(False, [at(X + k, Y + k, z + h + 0.1), at(X + sx - k, Y + k, z + h + 0.1), at(X + sx - k, Y + sy - k, z + h + 0.1), at(X + k, Y + sy - k, z + h + 0.1)])], 0, 0), 0, 0, [C[1], C[2], C[3]], np.zeros((g.rows, g.cols)) + 0.55 + 0.3 * anim.wave(anim.per_loop(4), self.n * 0.21))
+        if lamp_:
+            self._lid(T, self.tops[(self.n - 1) % len(self.tops)])
+
+    def _lid(self, T, kind):
+        """What there is to see on the lid."""
+        g, at, s, n = self.g, self.at, self.s, self.n
+        X, Y, sx, sy, h, liquid, round_, z = T[:8]
+        C, top = liquid[3], z + h + 0.1
+        t, turn = anim.t() or 0.0, anim.per_loop
+        rng = random.Random(round(X * 97 + Y * 1009 + h * 31) + n)           # its own dice: the wax in the glass stays as it was
+        k = min(0.16, 0.2 * min(sx, sy))
+        a, b = (self.xx - self.o[0]) / s / self.c30, 2 * ((self.yy - self.o[1]) / s + top)
+        x, y = (a + b) / 2 - X, (b - a) / 2 - Y                               # where on the lid a cell of the page lies
+        w, d = sx - 2 * k, sy - 2 * k
+        P = _mask(g, [(False, [at(X + k, Y + k, top), at(X + sx - k, Y + k, top), at(X + sx - k, Y + sy - k, top), at(X + k, Y + sy - k, top)])], 0, 0)
+        if not P.any():
+            return
+        x, y = x - k, y - k
+        glow = 0.55 + 0.3 * anim.wave(turn(4), n * 0.21)
+        full = np.zeros((g.rows, g.cols))
+        lit, juice = [C[1], C[2], C[3]], _juice(liquid[1], liquid[2], C)
+        dark = [mix(self.metal[0], C[0], 0.35), self.metal[1]]
+        c = 1.0 / s                                                           # a cell
+        deep = np.clip(1 - np.minimum(x, y) / (4.5 * c), 0, 1) * 0.35         # the rim throws a little shadow inwards
+
+        def disc(cx, cy, q):
+            return (x - cx) ** 2 + (y - cy) ** 2 < q * q
+        if kind == "window":
+            g.put(P, 0, 0, lit, full + glow)
+        elif kind == "wax":                                                   # glass: the wax passes below it
+            A, B = max(6, round(w * s)), max(6, round(d * s))
+            M, U = _wax_in(rng, A, B, s * 0.80, self.L, 1.0, pools=(False, False), busy=1.5)
+            I, J = np.clip(y / d * B, 0, B - 1).astype(int), np.clip(x / w * A, 0, A - 1).astype(int)
+            g.put(P, 0, 0, juice, np.clip(0.30 + 0.45 * (x / w + y / d) / 2 - deep, 0, 1))
+            g.put(P & M[I, J], 0, 0, C, np.clip(U[I, J] - deep * 0.6, 0, 1))
+            q = (x + y) / (w + d)
+            for m0, wide in ((0.30, 0.020), (0.37, 0.008)):                   # light on the glass
+                g.put(P & (np.abs(q - m0) < wide * 2 / (w + d) + c * 0.4), 0, 0, [mix(juice[3], "#FFFFFF", 0.42)] * 2)
+        elif kind == "bath":                                                  # no lid at all: rings run over the liquid, lumps look out of it
+            V = full + 0.42
+            for i in range(max(2, round(w * d * 1.6))):
+                cx, cy, p = rng.uniform(0.1, 0.9) * w, rng.uniform(0.1, 0.9) * d, rng.random()
+                f = (t * turn(3.4) + p) % 1.0
+                q = np.hypot(x - cx, y - cy)
+                V = V + 0.42 * (1 - f) * np.exp(-((q - 0.55 * f) / 0.045) ** 2) - 0.24 * (1 - f) * np.exp(-((q - 0.55 * f + 0.085) / 0.05) ** 2)
+            V = V + 0.07 * np.sin(9 * x + 5 * y + TAU * t * turn(4)) - deep
+            g.put(P, 0, 0, C[:5], np.clip(V, 0.02, 0.98))
+        elif kind == "slats":                                                 # bars over the light
+            u = (x if sx >= sy else y)
+            f = (u / 0.145) % 1.0
+            g.put(P, 0, 0, lit, np.clip(full + glow + 0.2 - 0.35 * np.abs(f - 0.72) * 2, 0, 1))
+            g.put(P & (f < 0.46), 0, 0, self.metal, 0.86 - 0.75 * np.clip(f / 0.46, 0, 1) ** 2)
+        elif kind == "lamps":                                                 # small square lamps, a wave of light goes over them
+            nx, ny = max(2, round(w / 0.17)), max(2, round(d / 0.17))
+            i, j = np.floor(x / w * nx), np.floor(y / d * ny)
+            fx, fy = np.minimum(x / w * nx - i, i + 1 - x / w * nx), np.minimum(y / d * ny - j, j + 1 - y / d * ny)
+            g.put(P, 0, 0, dark, full + 0.2)
+            wave = 0.5 + 0.5 * np.sin(TAU * (t * turn(3) - (i + j) * 0.11 + n * 0.3))
+            g.put(P & (fx > 0.14) & (fy > 0.14), 0, 0, C[:5], 0.12 + 0.80 * wave)
+        elif kind == "ports":                                                 # round windows
+            nx, ny = max(1, round(w / 0.50)), max(1, round(d / 0.50))
+            g.put(P, 0, 0, self.metal, full + 0.60)
+            r = min(w / nx, d / ny) * 0.43
+            for i in range(nx):
+                for j in range(ny):
+                    cx, cy = (i + 0.5) * w / nx, (j + 0.5) * d / ny
+                    g.put(P & disc(cx, cy, r), 0, 0, dark, full)
+                    q = np.hypot(x - cx + 0.25 * r, y - cy + 0.25 * r) / r
+                    g.put(P & disc(cx, cy, r - 1.3 * c), 0, 0, C[1:5], np.clip(0.95 - 0.62 * q + 0.24 * math.sin(TAU * (t * turn(3) + (i + j) * 0.21 + n * 0.13)), 0, 1))
+        elif kind == "fans":
+            nx, ny = max(1, round(w / 0.68)), max(1, round(d / 0.68))
+            g.put(P, 0, 0, self.metal, full + 0.36)
+            r = min(w / nx, d / ny) * 0.46
+            for i in range(nx):
+                for j in range(ny):
+                    cx, cy = (i + 0.5) * w / nx, (j + 0.5) * d / ny
+                    q, an = np.hypot(x - cx, y - cy) / r, np.arctan2(y - cy, x - cx)
+                    g.put(P & (q < 1), 0, 0, lit, np.clip(glow + 0.25 - 0.45 * q, 0, 1))
+                    f = ((an + 0.9 * q) / TAU * 4 - (1 if (i + j) % 2 else -1) * t * 4 * turn(3.2)) % 1.0
+                    g.put(P & (q < 0.90) & (f < 0.52), 0, 0, self.metal, np.clip(0.82 - 0.9 * f, 0, 1))
+                    g.put(P & (q < 0.26), 0, 0, self.metal, np.clip(0.95 - 2.2 * q, 0, 1))
+        elif kind == "heart":
+            from .geoart70 import _shape
+            g.put(P, 0, 0, self.metal, full + 0.60)
+            many = max(1, round(max(w, d) / min(w, d) * 0.9))
+            r = min(min(w, d) * 0.50, max(w, d) / many * 0.52)
+            beat = 1 + 0.07 * math.sin(TAU * t * turn(1.6))
+            for i in range(many):
+                cx, cy = ((i + 0.5) * w / many, d / 2) if w >= d else (w / 2, (i + 0.5) * d / many)
+                H = [(p * r * beat, q * r * beat) for p, q in _shape("heart", 0.94)]
+                e = math.sqrt(0.5)                                            # upright for whoever looks at it
+                Q = [at(X + k + cx + (p + q) * e, Y + k + cy + (q - p) * e, top) for p, q in H]
+                g.put(P & _mask(g, [(False, Q)], 0, 0), 0, 0, C[1:5], np.clip(1.0 - 0.75 * np.hypot(x - cx + 0.1 * r, y - cy + 0.1 * r) / r + 0.2 * (glow - 0.55), 0, 1))
+        elif kind == "garden":                                                # hills of wax with light on them
+            hill = sum(q * np.sin(f * (x * math.cos(an) + y * math.sin(an)) + p + TAU * t * e) for q, f, an, p, e in ((rng.uniform(0.6, 1), rng.uniform(4, 10), rng.uniform(0, TAU), rng.uniform(0, TAU), rng.choice([-1, 1]) * turn(rng.uniform(7, 12))) for _ in range(5))) / 3.2
+            bands = np.floor((hill * 0.5 + 0.5) * 7)
+            edge = (bands != np.roll(bands, 1, 0)) | (bands != np.roll(bands, 1, 1))
+            g.put(P, 0, 0, C[:5], np.clip(0.06 + bands / 7 * 0.92, 0, 1))
+            g.put(P & edge, 0, 0, [C[0]] * 2)
+        elif kind == "spill":                                                 # it boils over, runs down the glass and hangs there in drips
+            o = 0.03
+            up = _mask(g, [(False, [at(X - o, Y - o, top), at(X + sx + o, Y - o, top), at(X + sx + o, Y + sy + o, top), at(X - o, Y + sy + o, top)])], 0, 0)
+            x, y = x + k, y + k
+            body = full - 9.0
+            for i in range(max(5, round(sx * sy * 7))):                       # lumps on it
+                cx, cy, r, p = rng.uniform(0.12, 0.88) * sx, rng.uniform(0.12, 0.88) * sy, rng.uniform(0.16, 0.30), rng.random()
+                q = np.hypot(x - cx, y - cy) / (r * (1 + 0.16 * math.sin(TAU * (t * turn(5) + p))))
+                body = np.maximum(body, 1 - q)
+            V = 0.40 + 0.42 * np.clip(body, 0, 1) + 0.10 * np.sin(6 * x + TAU * t * turn(8)) * np.sin(5 * y)
+            sides = []
+            for side in (0, 1):
+                ln = sx if side == 0 else sy
+                p0, p1 = (at(X - o, Y + sy + o, top), at(X + sx + o, Y + sy + o, top)) if side == 0 else (at(X + sx + o, Y + sy + o, top), at(X + sx + o, Y - o, top))
+                u = (self.xx - p0[0]) / (p1[0] - p0[0]) * ln
+                v = (self.yy - p0[1] - (p1[1] - p0[1]) * u / ln) / s
+                M, S = np.zeros_like(up), full.copy()
+                m_ = max(3, round(ln / 0.17))
+                for i in range(m_):
+                    cx = (i + 0.5 + rng.uniform(-0.15, 0.15)) * ln / m_
+                    r, p = ln / m_ * rng.uniform(0.34, 0.46), rng.random()
+                    long = min(h * 0.72, rng.choice([0.16, 0.24, 0.34, 0.5, 0.62]) * h + 0.06) * (1 + 0.20 * math.sin(TAU * (t * turn(5.5) + p)))
+                    f = np.abs(u - cx) / r
+                    bulb = np.where(v < long - r, f < 0.86, np.hypot(u - cx, v - long + r) < r)
+                    M |= (v > -c) & (v < long) & bulb & (u >= 0) & (u <= ln)
+                    S = np.where((v > -c) & (v < long + c) & (f < 1), 0.80 - 0.45 * np.clip((u - cx) / r * 0.5 + 0.5, 0, 1) + 0.16 * np.exp(-(((u - cx) / r + 0.35) / 0.2) ** 2), S)
+                M |= (v > -c) & (v < 0.10 + 0.02 * np.sin(20 * u)) & (u >= 0) & (u <= ln)
+                S = np.where(v < 0.10, np.maximum(S, 0.46), S)
+                sides.append((M, np.clip(S - (0.0 if side == 0 else 0.16), 0, 1)))
+            for M, S in sides:
+                g.put(M & ~up, 0, 0, C[:6], S)
+            g.put(up, 0, 0, C[:6], np.clip(V, 0, 0.95))
 
 
 def _order(T):

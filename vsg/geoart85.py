@@ -44,9 +44,15 @@ def _wave(K, x, y, z):
 
 
 def silk_rings(rng, W, H, pal=None):
+    return silk(rng, W, H)
+
+
+def silk(rng, W, H, love=None):
+    """love: (colours, how far out the edge of a heart lies in direction a) - the sheets are hearts then."""
     ch, v = rng.choice, rng.uniform
     want = params.get().background
     pool = [q for q in SILKS if q[0] in ("Silver", "Rose", "Ocean")] if want in ("white", "light") else SILKS
+    pool = love[0] if love else pool
     nm, C = ch(pool)
     m = min(W, H)
     still = anim.t() is None
@@ -61,6 +67,9 @@ def silk_rings(rng, W, H, pal=None):
     area = lambda F, lv=0.0: _clip([r for r in _areas(F, lv, step, o, o) if len(r) > 3 and abs(pc.Area(r)) > 4], page, AND)
     far = max(math.hypot(a, b) for a in (cx / m, (W - cx) / m) for b in (cy / m, (H - cy) / m))
     r = np.hypot(X, Y)
+    if love:
+        r = r / love[1](np.arctan2(Y, X))
+        far *= 1.10
     n = len(C)                                                                # so many sheets are born in one round of a video
     turns = max(1, round(anim.per_loop(13.0))) if not still else 1
     births = n * turns
@@ -134,20 +143,21 @@ def silk_rings(rng, W, H, pal=None):
         # fine lines that follow the round edge and are bent by the folds: where they come close they shimmer
         if R < far * 1.35:
             q = TAU * np.arange(560) / 560
+            rho = love[1](q) if love else 1.0
             G = []
             bend = f1 * 0.6 + f2 * 0.4
             for j in range(lines):
                 d = (j + 0.35) * 0.0078 * R ** 0.55
                 if d > 0.30 * R:
                     break
-                rr = R - d
+                rr = (R - d) * rho
                 much = 0.075 * R ** 0.7 * min(1.0, (j / lines) * 1.6)
                 gx, gy = (rr * np.cos(q) * m + cx) / step + rim, (rr * np.sin(q) * m + cy) / step + rim
                 ix, iy = np.clip(gx, 0, cols - 1.001), np.clip(gy, 0, rows - 1.001)
                 a, b = ix.astype(int), iy.astype(int)
                 fx, fy = ix - a, iy - b
                 look = lambda M: (M[b, a] * (1 - fx) + M[b, a + 1] * fx) * (1 - fy) + (M[b + 1, a] * (1 - fx) + M[b + 1, a + 1] * fx) * fy
-                rr = rr + much * look(bend) * 1.0 - much * 0.3
+                rr = rr + (much * look(bend) * 1.0 - much * 0.3) * rho
                 wd = 0.00062 * (1 - 0.55 * j / lines) * min(1.0, 3.0 * R + 0.2)
                 fade = np.clip((0.26 - 0.5 * j / lines - look(w)) * 5, 0, 1)            # they thin out where the silk is bunched
                 wd = wd * fade
@@ -169,6 +179,8 @@ def silk_rings(rng, W, H, pal=None):
                     at = e
             if G:
                 doc.add("Silk", Shape(_to_path(G), fill=_hex(_tone(row, 1.0) * 0.72 + np.array([255, 235, 190]) * 0.28)))
+    if love:
+        return doc, nm, C, bg
     title = f"Expanding Rings Of Flowing Silk, {nm} Colors, Abstract Smoke Flower With Fine Lines, Hypnotic Concentric Background, Modern Digital Art"
     inf = _out("silk_rings", f"{nm} Silk Rings", title, [f"{nm} Smoke Flower", "Concentric Flowing Fabric", "Abstract Silk Rings"], "Round sheets of silk open one inside another and drift outwards.",
                ["silk", "smoke", "rings", "concentric", "flow", "fabric", "petals", "flower", "hypnotic", "expanding", "circles", "waves", "liquid", "moire", nm.lower()], [C[0][1], C[2][1], C[3][2]], bg)

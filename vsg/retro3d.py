@@ -1036,3 +1036,9 @@ GENERATORS.update(_g84.GENERATORS)
 from . import geoart85 as _g85  # noqa: E402  rings of silk
 STYLES.update(_g85.STYLES)
 GENERATORS.update(_g85.GENERATORS)
+from . import geoart88 as _g88  # noqa: E402  more lava in lines
+STYLES.update(_g88.STYLES)
+GENERATORS.update(_g88.GENERATORS)
+from . import geoart89 as _g89  # noqa: E402  glass balls and illusions
+STYLES.update(_g89.STYLES)
+GENERATORS.update(_g89.GENERATORS)

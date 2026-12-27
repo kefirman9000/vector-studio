@@ -76,8 +76,14 @@ class Shroom:
     def rim(s, u):
         return s.y + s.c * math.sqrt(max(0.0, 1 - u * u))
 
+    def top(s, u):
+        return s.y - s.b * math.sqrt(max(0.0, 1 - u * u)) * 0.55
+
     def cap(s, X, Y):
         return _dome(X, Y, s.x, s.y, s.a, s.b, s.c)
+
+    def dome(s, X, Y, cap):
+        return cap
 
     def ball(s, X, Y):
         """How round the whole cap is, for the light on it."""
@@ -96,7 +102,7 @@ class Shroom:
         F = cap if whole else -_smax(-cap, -(s.y + s.b * (s.cut + 0.10 * np.sin(5 * x + s.p) + 0.05 * np.sin(9 * x - s.p + TAU * t)) - Y), 0.02)
         for u, w, long, ph, more in s.drips:
             x0, y1 = s.x + u * s.a, s.rim(u)
-            up = s.y - s.b * math.sqrt(max(0.0, 1 - u * u)) * 0.55            # it runs down the cap from up here ...
+            up = s.top(u)                                                     # it runs down the cap from up here ...
             run = max(0.02, min(s.a * (0.10 + 1.15 * long), (s.pool - y1) * 0.86))      # ... and hangs so far below its edge
             q = (t * (s.turns + more) + ph) % 1.0
             e = lambda z: z * z * (3 - 2 * z)
@@ -176,6 +182,12 @@ def _light(F, soft, wide, extra=None, much=0.0):
 
 
 def melt_shrooms(rng, W, H, pal=None):
+    return melt(rng, W, H)
+
+
+def melt(rng, W, H, other=None):
+    """other: (colours for each look, things) to melt something else than mushrooms."""
+    gloss, bands_, lines_, dither = other[0] if other else (GLOSS, BANDS, LINES, DITHER)
     ch, v = rng.choice, rng.uniform
     look = ONLY or ch(LOOKS)
     m = min(W, H)
@@ -191,14 +203,14 @@ def melt_shrooms(rng, W, H, pal=None):
     o, u = -rim * step, step / m
     page = _page(W, H)
     pool = H / m / 2 - v(0.09, 0.13)
-    S = [Shroom(rng, x, y, a, f, pool) for x, y, a, f in _grove(rng, W, H, pool)]
+    S = other[1](rng, W, H, pool) if other else [Shroom(rng, x, y, a, f, pool) for x, y, a, f in _grove(rng, W, H, pool)]
     area = lambda F, lv=0.0: _clip([r for r in _areas(F, lv, step, o, o) if len(r) > 3], page, AND)
     wave = pool + 0.012 * np.sin(7 * X + TAU * t) + 0.007 * np.sin(13 * X - TAU * t + 2)
     mound = lambda x: sum(s.w * 0.55 * np.exp(-np.abs((x - s.foot) / (s.w * 2.0)) ** 2.4) for s in S)      # the pool climbs up the stems a little
     ground = Y - wave + mound(X)
     title_look = {"gloss": "Glossy Liquid", "bands": "Psychedelic Stripes", "lines": "Op Art Lines", "dither": "Retro Dither"}[look]
     if look == "gloss":
-        nm, bgs, liq, cap_, stem_ = pick(GLOSS, lambda q: q[1][1])
+        nm, bgs, liq, cap_, stem_ = pick(gloss, lambda q: q[1][1])
         bg = bgs[1]
         doc = Doc(W, H, bg)
         doc.layer("Page")
@@ -226,7 +238,7 @@ def melt_shrooms(rng, W, H, pal=None):
             L, G = _light(stem, s.w * 1.1, u)
             shade = np.clip((Y - s.y - s.c) / (0.55 * s.a), 0, 1)             # the cap throws a shadow on it
             paint(np.minimum(stem, wave + 0.03 - Y), L * (0.35 + 0.65 * shade), G, stem_, 0)
-            L, G = _light(cap, s.a * 0.75, u)
+            L, G = _light(s.dome(X, Y, cap), s.a * 0.75, u)
             paint(cap, L, G, cap_, 0)
             coat = s.coat(X, Y, cap)
             bump = s.ball(X, Y)
@@ -239,7 +251,7 @@ def melt_shrooms(rng, W, H, pal=None):
         paint(base, L, G, liq, 0.988)
         colours = [liq[1], cap_[1], stem_[1]]
     elif look == "bands":
-        nm, C = pick(BANDS, lambda q: q[1][0])
+        nm, C = pick(bands_, lambda q: q[1][0])
         bg = C[0]
         doc = Doc(W, H, bg)
         doc.layer("Bands")
@@ -284,7 +296,7 @@ def melt_shrooms(rng, W, H, pal=None):
         nest(base, None, 1, 1)
         colours = C[1:4] if len(C) > 3 else C
     elif look == "lines":
-        nm, bg, l1, body, l2 = pick(LINES, lambda q: q[1])
+        nm, bg, l1, body, l2 = pick(lines_, lambda q: q[1])
         doc = Doc(W, H, "#FFFFFF" if want == "white" else bg)
         doc.layer("Lines")
         n = ch([34, 42, 50])
@@ -313,7 +325,7 @@ def melt_shrooms(rng, W, H, pal=None):
         striped(base, 0.09, 0.04, 0.0)
         colours = [body, l2, l1]
     else:
-        nm, bgs, C = pick(DITHER, lambda q: q[1][1])
+        nm, bgs, C = pick(dither, lambda q: q[1][1])
         bg = bgs[0]
         doc = Doc(W, H, bg)
         doc.layer("Dots")
@@ -365,6 +377,8 @@ def melt_shrooms(rng, W, H, pal=None):
         for i, c in enumerate(C):
             cells(k == i, c)
         colours = [C[2], C[3], bgs[1]]
+    if other:
+        return doc, nm, title_look, colours, bg
     many = len(S) > 1
     a = "Mushrooms" if many else "Mushroom"
     inf = _out("melt_shrooms", f"Melting {a}, {nm}", f"Melting {a} Dripping With Liquid, {title_look}, {nm} Colors, Trippy Psychedelic Poster Art", [f"Dripping {a}, {nm}", f"Trippy Melting {a}", f"{title_look} {a}"], "Mushrooms with thick liquid that runs off their caps and drips into a pool.",
