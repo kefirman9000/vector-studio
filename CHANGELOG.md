@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.252.3
+
+- **Striped lava**: the stripes behind the lava stay straight; only those on the blobs bend.
+
 ## 1.252.2
 
 - **No more bands in soft shading**: gradients in every style now get all the shades a screen can show, and videos and JPGs with soft shading are saved so that no rings appear.

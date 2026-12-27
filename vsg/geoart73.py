@@ -167,7 +167,8 @@ def lava_lines(rng, W, H, pal=None):
         doc.layer(q)
     wax = _clip(_areas(F, 0.0, step, o, o), page, AND)
     thin = v(0.15, 0.55)
-    S = _clip([r for r in _areas(G - thin, 0.0, step / z, o, o) if len(r) > 5], page, AND)
+    flat = np.cos(TAU * (s * n - flow))                                       # behind the wax the stripes stay as they are: only those on it bend
+    S = _clip([r for r in _areas(flat - thin, 0.0, step / z, o, o) if len(r) > 5], page, AND)
     T = _clip([r for r in _areas(G + 0.25 - 0.55 * U, 0.0, step / z, o, o) if len(r) > 5], page, AND)
     _put(doc, "Stripes", _clip(S, wax, SUB), b)
     _put(doc, "Lava", wax, c)
