@@ -21,7 +21,7 @@ from .geoart70 import _clover, _shape, liquid_lava, liquid_page, liquid_silk
 from .overprint import SC, _clip, _polys, _union
 
 TAU = math.tau
-LOVE = ["LOVE", "XOXO", "BE MINE", "KISS ME", "MY LOVE", "HUG ME", "LOVE YOU", "SWEET", "CRUSH", "AMOUR", "TRUE LOVE", "HEY CUTIE", "FOREVER"]
+LOVE = ["LOVE", "XOXO", "MWAH", "BE MINE", "KISS ME", "MY LOVE", "HUG ME", "LOVE YOU", "SWEET", "CRUSH", "AMOUR", "TRUE LOVE", "HEY CUTIE", "FOREVER"]
 LOVE = _wb.plus(LOVE, _wb.fit(_wb.LOVE, 13))
 LUCK = ["LUCKY", "LUCK", "SO LUCKY", "CHEERS", "GO GREEN", "GOOD LUCK", "MARCH 17", "GET LUCKY", "CLOVER", "LUCKY ME"]
 LUCK = _wb.plus(LUCK, _wb.fit(_wb.LUCK, 13))

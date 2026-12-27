@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.252.5
+
+- **MWAH** joins the words of every Valentine's design.
+- **Motion illusion videos** are drawn several times faster: the shapes stand still, so they are drawn once and only their colors turn.
+- **Motion illusions**: a shape that lies wholly behind others no longer shows its outline.
+
 ## 1.252.4
 
 - **Hearts**: a clean notch and a sharp point, in the motion illusions and everywhere else; the rings round the beating heart are hearts all the way out.

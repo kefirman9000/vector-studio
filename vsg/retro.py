@@ -148,7 +148,7 @@ def loveletters(rng, W, H, pal):
     bg = rng.choice(["#FFE5EC", "#FFF0F3", "#2B1B24", "#FDE2E4"])
     doc = Doc(W, H, bg)
     reds = ["#E63946", "#FF4D6D", "#C9184A", "#FF8FA3"]
-    word = rng.choice(["LOVE", "LOVE YOU", "XOXO", "BE MINE", "MY LOVE", "HUGS", "SWEET HEART"])
+    word = rng.choice(["LOVE", "LOVE YOU", "XOXO", "MWAH", "BE MINE", "MY LOVE", "HUGS", "SWEET HEART"])
     cs = get().copy_space
     cy = {"top": 0.68, "bottom": 0.32}.get(cs, 0.5) * H
     hh = min(H * 0.22, W * 0.7 / max(4, len(word)) * 1.2)

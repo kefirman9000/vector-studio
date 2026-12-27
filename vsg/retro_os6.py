@@ -150,7 +150,7 @@ def os_drag(rng, W, H, pal=None):
 
 
 # ---------------------------------------------------------------- days of the year
-LOVE = {"runs": ["Rose", "Kiss", "Valentine"], "skins": ["bubblegum", "bubblegum", "classic", "night"], "group": "love", "words": ["LOVE", "XO", "KISS", "HUG", "XOXO", "BABE", "YES"], "things": ["heart", "heart", "mail"], "ways": ["heart", "heart", "heart", "spiral", "ring"],
+LOVE = {"runs": ["Rose", "Kiss", "Valentine"], "skins": ["bubblegum", "bubblegum", "classic", "night"], "group": "love", "words": ["LOVE", "XO", "KISS", "HUG", "XOXO", "MWAH", "BABE", "YES"], "things": ["heart", "heart", "mail"], "ways": ["heart", "heart", "heart", "spiral", "ring"],
         "bgs": ["#FFC4D6", "#FF5A8A", "#D8264A", "#FFF1E4", "#4A0620", "#B8A2FF"],
         "say": [("HEART.EXE", "You are my favorite tab.", "info", ["AWW", "SAME"]), ("ERROR", "Cannot stop thinking of you.", "stop", ["RETRY", "GOOD"]), ("UPDATE", "Love is installing.", "info", ["YES", "PLEASE"]), ("WARNING", "Too many butterflies.", "warn", ["OK"]), ("MESSAGE", "Be my Valentine?", "ask", ["YES", "ALSO YES"]),
                 ("SYSTEM", "Heart storage is full.", "warn", ["KEEP ALL"]), ("ALERT", "You are too cute.", "warn", ["I KNOW", "STOP"])],

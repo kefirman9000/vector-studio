@@ -26,6 +26,17 @@ WORDS = _wb.plus(WORDS, _wb.fit(_wb.MOVE, 13), _wb.fit(_wb.SHORT, 7))
 RATE = 1.5                                                                    # rounds of colour a second: well below what flickers
 
 
+class Tint(str):
+    """A colour that knows its place in the round, so that a video only has to turn the colours (anim.draw) and not to draw all anew."""
+    __slots__ = ("ring", "at")
+
+    def turned(s, on):
+        n = len(s.ring)
+        p = (s.at + on) % n
+        k = int(p)
+        return s.ring[k % n] if p == k else mix(s.ring[k % n], s.ring[(k + 1) % n], p - k)
+
+
 def _colour(C, n):
     """The colours as a ring of n steps."""
     out = []
@@ -33,7 +44,8 @@ def _colour(C, n):
         f = i / n * len(C)
         k = int(f)
         q = f - k
-        out.append(mix(C[k % len(C)], C[(k + 1) % len(C)], q))
+        out.append(Tint(mix(C[k % len(C)], C[(k + 1) % len(C)], q)))
+        out[-1].ring, out[-1].at = out, i
     return out
 
 
@@ -95,6 +107,11 @@ def _thing(rng, kind, r):
     return [[(x * r, y * r) for x, y in P]]
 
 
+def _gone(t, secs):
+    """So many of the 480 colours have gone by at time t of the round."""
+    return round(t * max(1, round(RATE * secs)) * 480)
+
+
 class Stage:
     """The page: the colours, how far they have come, and what is laid on it."""
 
@@ -103,7 +120,7 @@ class Stage:
         s.page = _page(W, H)
         o = m * 0.06                                                          # everything runs on past the page, and is cut off there at the very end
         s.wide = _polys([[(-o, -o), (W + o, -o), (W + o, H + o), (-o, H + o)]])
-        s.t = 0.0 if anim.t() is None else anim.t() * max(1, round(RATE * anim.seconds()))
+        s.t = 0.0 if anim.t() is None else _gone(anim.t(), anim.seconds()) / 480
         s.fill, s.edge = {}, {}
         for q in ("Shapes", "Edges"):
             s.doc.layer(q)
@@ -149,7 +166,7 @@ class Stage:
             put(s.fill, base, G)
         # the edge
         import pyclipper as pc
-        mine = {} if within else s.edge
+        mine = {} if within is not None else s.edge
         for r in G:
             P = [(a / SC, b / SC) for a, b in r]
             step = max(1.0, s.m * 0.006)
@@ -221,7 +238,7 @@ class Stage:
                 q = _polys([q])
                 if q and abs(pc.Area(q[0])) > 4:                              # a sliver of nothing is no region
                     put(mine, f, q)
-        if within and mine:
+        if within is not None and mine:
             Q = [q for R in mine.values() for r in R for q in r]
             a, b, c, d = min(q[0] for q in Q), min(q[1] for q in Q), max(q[0] for q in Q), max(q[1] for q in Q)
             within = _clip(within, [[(a, b), (c, b), (c, d), (a, d)]], AND)
@@ -230,7 +247,8 @@ class Stage:
 
     def end(s):
         for D, L in ((s.fill, "Shapes"), (s.edge, "Edges")):
-            for k, R in sorted(D.items()):
+            now = 0 if anim.t() is None else _gone(anim.t(), anim.seconds())
+            for k, R in sorted(D.items(), key=lambda q: (q[0] + now) % s.n):  # one order for the whole of a video, whatever colour each has just now
                 _put(s.doc, L, _clip(_union(R), s.page, AND), s.ring[k])
         return s.doc
 

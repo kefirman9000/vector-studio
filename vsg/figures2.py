@@ -132,7 +132,7 @@ def love(kind, rng):
             m.add(limb([(x, 0, z), (x + 0.14 * s, 0, z + 0.05)], [0.045, 0.012], 8), "green")
         view = turn(v(-0.5, 0.5), v(0.3, 0.5), v(-0.3, 0.3))
     elif kind == "candy":                                                     # sweets with a word on them
-        W_ = [["LOVE"], ["XOXO"], ["BE", "MINE"], ["HUG", "ME"], ["CUTE"], ["YES"], ["KISS", "ME"], ["I", "LOVE", "U"]]
+        W_ = [["LOVE"], ["XOXO"], ["MWAH"], ["BE", "MINE"], ["HUG", "ME"], ["CUTE"], ["YES"], ["KISS", "ME"], ["I", "LOVE", "U"]]
         cs = rng.sample(["pink", "yellow", "mint", "purple", "orange", "cream", "blue"], 3)
         for (x, y, z, s, t), c in zip(((-0.55, 0.0, 0.35, 0.88, -0.22), (0.62, -0.25, 0.15, 0.82, 0.2), (-0.02, -0.7, -0.75, 0.86, 0.05)), cs):
             w = ch(W_)

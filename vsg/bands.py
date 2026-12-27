@@ -90,6 +90,11 @@ def fill(doc):
                     for z in range(1, k + 1):
                         f = z / (k + 1)
                         c = "#%02X%02X%02X" % tuple(int(round(x + (y - x) * f)) for x, y in zip(A, B))
+                        t, u_ = getattr(a.fill, "at", None), getattr(b.fill, "at", None)
+                        if t is not None and u_ is not None:                  # colours of a round that turns: these turn with them
+                            c = type(a.fill)(c)
+                            n_ = len(a.fill.ring)
+                            c.ring, c.at = a.fill.ring, t + (((u_ - t + n_ / 2) % n_) - n_ / 2) * f
                         P = Path([(u[0], *(x + (y - x) * f for x, y in zip(u[1:], w[1:]))) for u, w in zip(a.path.cmds, b.path.cmds)])
                         out.append(Shape(P, fill=c, stroke=c if a.stroke else None, width=a.width, cap=a.cap, join=a.join, evenodd=a.evenodd))
                 i = j                                                         # the last one may begin another gradient

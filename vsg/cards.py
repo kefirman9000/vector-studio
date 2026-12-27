@@ -83,7 +83,7 @@ THEMES = {
                      tags=["new year", "new years eve", "celebration", "party", "countdown", "midnight"]),
     "valentine": dict(name="Valentine's Day", bgs=["#FFD6E0", "#FFB3C6", "#F7CAD0", "#E8D5F2", "#FFE5EC", "#C9184A"],
                       acc=["#E5383B", "#FF4D6D", "#C9184A", "#FF8FA3"], motifs=["heart", "envelope", "heart", "rainbow"],
-                      words=["LOVE", "BE MINE", "XOXO", "HAPPY VALENTINES DAY", "YOU AND ME"],
+                      words=["LOVE", "BE MINE", "XOXO", "MWAH", "HAPPY VALENTINES DAY", "YOU AND ME"],
                       tags=["valentines day", "love", "romance", "hearts", "romantic", "february 14"]),
     "lunar_new_year": dict(name="Lunar New Year", bgs=["#B71C1C", "#8B0000", "#C62828", "#FFF3E0"], acc=GOLD + ["#FFB300"],
                            motifs=["lantern", "coin", "blossom", "firecracker", "sheep"],
@@ -377,7 +377,7 @@ def glossy_hearts(rng, W, H, pal):
     pen = Pen(doc)
     _bands(pen, 0, 0, W, H, c0, c1, 64, vertical=rng.random() < 0.6)
     reds = ["#E5383B", "#FF4D6D", "#C9184A", "#FF8FA3", "#FFFFFF", "#F72585"]
-    word = rng.choice(["", "", "LOVE", "BE MINE", "XOXO"])
+    word = rng.choice(["", "", "LOVE", "BE MINE", "XOXO", "MWAH"])
     u = min(W, H) / 100
     spots = []
     for _ in range(400):

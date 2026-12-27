@@ -372,13 +372,37 @@ def _base_design(mod, style, seed, W, H, mood, season, params, act, secs):
     return pickle.loads(_DRAWN[key])
 
 
+# illusions in which nothing but the colours moves: drawn once, then only recoloured
+TURNING = {"phantom_motion", "phantom_swirl", "phantom_waves", "phantom_solids", "phantom_icons", "phantom_tiles", "phantom_cubes", "phantom_lava", "love_phantom", "luck_phantom", "egg_phantom"}
+_TURNED = {}
+
+
+def _turned(mod, style, seed, W, H, mood, season, params, tt, secs):
+    """The design with its colours turned on to time tt."""
+    from . import batch
+    from .core import Doc, Shape
+    from .geoart76 import Tint, _gone
+    key = (style, seed, W, H, mood, repr(season), repr(params), secs)
+    if key not in _TURNED:
+        _TURNED.clear()
+        _TURNED[key] = (*batch.make_one(mod, style, seed, W, H, mood, season, params), _gone(tt, secs))
+    old, info, meta, at = _TURNED[key]
+    on = at - _gone(tt, secs)
+    doc = Doc(old.width, old.height, old.background, old.clip)
+    for name, shapes in old.layers:
+        doc.layer(name).extend(Shape(q.path, q.fill.turned(on), q.stroke, q.width, q.cap, q.join, q.evenodd) if isinstance(q.fill, Tint) else q for q in shapes)
+    return doc, dict(info), dict(meta)
+
+
 def draw(mod, style, seed, W, H, mood, season, params, tt, act=None, secs=10.0, frame=None):
     """The design at loop time tt (None = the still picture). frame: a crop window, see reframe()."""
     from . import batch
     tok, tok2, tok3, tok4 = _T.set(tt), _SEED.set(seed), _ACT.set(act if act in ("calm", "lively") else None), _SECS.set(secs)
     try:
         base = None
-        if tt is not None:
+        if tt is not None and style in TURNING:
+            base = _turned(mod, style, seed, W, H, mood, season, params, tt, secs)
+        elif tt is not None:
             try:
                 base = _base_design(mod, style, seed, W, H, mood, season, params, act, secs)
             except Exception:
