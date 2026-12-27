@@ -19,6 +19,7 @@ import random as _random
 
 import pyclipper as pc
 
+from . import wordbank as _wb
 from .core import Doc, Shape, luminance, mix, polygon
 from .geoart import AND, SUB, _clip, _ell, _grad, _out, _page, _polys, _put, _rot, _stripes
 from .geoart3 import _area, _rect
@@ -656,6 +657,7 @@ def number_floor(rng, W, H, pal=None):
 # ---------------------------------------------------------------- sliced letters
 PRINT = [("#FFFFFF", ["#E20A17", "#FAE100", "#0A4694", "#161616"]), ("#FFF3E0", ["#FF5A5F", "#00A699", "#FFB400", "#2D2A4A"]), ("#F4F4F8", ["#6A00F4", "#F20089", "#00C2D1", "#15131C"]), ("#FFF8E7", ["#2B9348", "#F77F00", "#D62828", "#003049"])]
 WORDS = ["MUSIC", "COLOR", "RETRO", "PUNCH", "BLOCK", "SOUND", "DANCE", "PRINT", "SUPER", "FRESH", "NOISE", "SWING"]
+WORDS = _wb.plus(WORDS, _wb.fit(_wb.SHORT, 5, 5))
 _LET = {}
 
 

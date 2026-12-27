@@ -50,6 +50,8 @@ def _fill_bands(doc, layer, poly, origin, direction, length, cols):
     import pyclipper as pc
     dx, dy = direction
     nx, ny = -dy, dx
+    from .bands import finer
+    cols = finer(cols, length, max(doc.width, doc.height))
     n = len(cols)
     clipp = _polys([poly])
     big = length * 4

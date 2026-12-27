@@ -303,7 +303,7 @@ def disc_sweep(rng, W, H, pal=None):
         doc.layer(l)
     page = _page(W, H)
     m = min(W, H)
-    ramp = _ramp(cols + cols[:1], 360)
+    ramp = _ramp(cols + cols[:1], 1440)
     tall = H > W
     form = rng.choice(["snake", "spiral", "knot", "snake"])
     r = m * rng.uniform(0.13, 0.17)
@@ -328,7 +328,7 @@ def disc_sweep(rng, W, H, pal=None):
     D = [0.0]
     for p, q in zip(pts, pts[1:]):
         D.append(D[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
-    st = r * 0.035
+    st = r * 0.012
     n = int(D[-1] / st)
     P, i = [], 0
     for z in range(n + 1):
@@ -341,8 +341,8 @@ def disc_sweep(rng, W, H, pal=None):
     ph = rng.random()
     breathe = rng.choice([0, 0.25, 0.35])
     rad = lambda z: r * (1 + breathe * math.sin(z / n * 9))
-    tone = lambda z: ramp[int(((z / n * speed + ph) % 1.0) * 359)]
-    group = max(1, n // 700)
+    tone = lambda z: ramp[int(((z / n * speed + ph) % 1.0) * 1439)]
+    group = max(1, n // 1900)
     for z in range(0, n + 1, group):                                        # each step a new disc in a slightly new colour
         x, y = P[z]
         _put(doc, "Sweep", _clip(_polys([_ell(x, y, rad(z), rad(z), n=64)]), page, AND), tone(z))
@@ -357,7 +357,7 @@ def disc_sweep(rng, W, H, pal=None):
         sc = rng.uniform(0.55, 0.9)
         for z in range(a, min(n, b), max(2, int(r * 0.055 / st))):
             f = 1 - 0.75 * (z - a) / (b - a)
-            doc.add("Lines", Shape(polygon(_ell(P[z][0], P[z][1], rad(z) * sc * f, rad(z) * sc * f, n=60)[:-1]), stroke=mix(ramp[int(((z / n * speed + ph + dd) % 1.0) * 359)], "#FFFFFF", 0.3), width=lw))
+            doc.add("Lines", Shape(polygon(_ell(P[z][0], P[z][1], rad(z) * sc * f, rad(z) * sc * f, n=60)[:-1]), stroke=mix(ramp[int(((z / n * speed + ph + dd) % 1.0) * 1439)], "#FFFFFF", 0.3), width=lw))
     title = "Rolling Gradient Ribbon Made by a Moving Disc, Smooth 3D Color Tube with Fine Line Details, Vibrant Motion Poster Style Abstract Background"
     return doc, _out("disc_sweep", "Rolling Gradient Ribbon", title, ["3D Gradient Tube", "Rolling Disc Ribbon", "Colorful Motion Shape"],
                      "One disc rolls along a path, changing colour all the way, and leaves a glossy gradient body behind it.",

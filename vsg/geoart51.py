@@ -7,6 +7,7 @@
   echo_grain    - repeated type with a shaded solid in square grain"""
 import math
 
+from . import wordbank as _wb
 from . import wire
 from .core import Doc, Shape, luminance, polygon
 from .geoart import AND, SUB, _clip, _ell, _out, _page, _polys, _put
@@ -18,9 +19,11 @@ from .retro3d import seal
 
 F = "montserrat_bold"
 TITLES = ["MONOLITH", "HARD EDGE", "RAW FORM", "OVERLOAD", "CONCRETE", "SURFACE", "NO SIGNAL", "GRIDLOCK", "OBJECTS", "FRAMEWORK", "MASSIVE", "STRUCTURE", "UNBUILT", "BIG SHAPES", "OUTPUT", "MACHINE", "SOLID", "TENSION", "HEAVY AIR", "LOUD ROOM"]
+TITLES = _wb.plus(TITLES, [w for w in _wb.fit(_wb.EDGY, 12) if w.count(" ") <= 1], _wb.fit(_wb.SHORT, 10, 5))
 SMALL = ["FORM AND WEIGHT", "INDEX OF SHAPES", "VOLUME TWO", "ALL SYSTEMS", "NOTHING TO HIDE", "BUILT TO LAST", "LINES IN SPACE", "OPEN STRUCTURE", "NEW MATERIAL", "OTHER ROOMS", "THE LONG VIEW", "PART FOUR", "FIELD NOTES", "HEAVY OBJECTS", "PLAIN TRUTH", "NIGHT SHIFT"]
 TINY = ["FORM", "LINE", "MASS", "GRID", "NOISE", "SPACE", "WEIGHT", "SIGNAL", "PLAN", "REPEAT", "BUILD", "BREAK", "STACK", "SHIFT", "EDGE", "VOID"]
 ECHO = [("NIGHT RADIO", "ALL FREQUENCIES"), ("OTHER WORLDS", "NEARBY PLACES"), ("SLOW ORBIT", "SOFT LANDING"), ("OPEN SIGNAL", "LONG DISTANCE"), ("NEW GRAVITY", "SAME PLANET"), ("INNER SPACE", "OUTER LIMITS"), ("STAY CURIOUS", "LOOK CLOSER"), ("DEEP FIELD", "BRIGHT NOISE"), ("NO CEILING", "GOOD GROUND"), ("SOFT MACHINE", "WARM CIRCUIT"), ("PARALLEL", "UNIVERSE"), ("DREAM LOUD", "WAKE SLOWLY")]
+ECHO = ECHO + _wb.PAIRS
 #        paper, ink
 DUO = [("#D9DAD8", "#1E3FC8"), ("#D47AB4", "#1C1F9A"), ("#ECEBAE", "#12130F"), ("#F2EDDC", "#3A35A0"), ("#0C0C0E", "#F2F2EE"), ("#111113", "#FF2A2A"), ("#0B0C0B", "#3FF04A"), ("#F0320F", "#FFF3E0"), ("#F2EEE4", "#101014"), ("#1230D8", "#F4F0FF"), ("#EFFF0A", "#F5140A"), ("#14E07A", "#0A1E3C"), ("#FF6A1E", "#0B0B14"), ("#D8C8FF", "#D0122E"), ("#0F3B33", "#F4E6B8"), ("#FFB8CE", "#C2121E")]
 

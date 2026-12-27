@@ -364,7 +364,7 @@ def gradient_mosaic(rng, W, H, pal=None):
         else:
             cells.insert(0, (x0, y0, x1, y1))
             break
-    steps = rng.choice([14, 18, 24])
+    steps = rng.choice([14, 18, 24]) * 6
 
     def grad(x0, y0, x1, y1, vertical):
         stops = rng.sample(GRAD_COLS, rng.choice([2, 2, 3]))
@@ -494,7 +494,7 @@ def veil_bars(rng, W, H, pal=None):
             rect_ = [(y, x) for x, y in rect_]
         plates.append(_poly_int(rect_))
     fade0 = rng.uniform(0.5, 0.72)
-    K = 24
+    K = 110
     for msk, R in sorted(_regions(W, H, plates).items()):
         if not msk:
             continue
@@ -529,7 +529,7 @@ def folded_ribbons(rng, W, H, pal=None):
     doc = Doc(W, H, bgs[0])
     doc.layer("Background")
     doc.layer("Ribbons")
-    nb = 20
+    nb = 60
     for k, c in enumerate(_ramp(list(bgs), nb)):
         doc.add("Background", Shape(polygon([(0, H * k / nb), (W, H * k / nb), (W, H * (k + 1) / nb + 1), (0, H * (k + 1) / nb + 1)]), fill=c))
     rows = rng.choice([3, 4, 4, 5])
@@ -537,7 +537,7 @@ def folded_ribbons(rng, W, H, pal=None):
     y0, y1 = H * 0.05, H * 0.95
     rh = (y1 - y0) / rows
     nr = rng.choice([2, 3, 3])
-    steps = 18
+    steps = 96
     ribbons = []
     for i in range(nr):
         w = (x1 - x0) * rng.uniform(0.24, 0.34)
@@ -563,7 +563,7 @@ def folded_ribbons(rng, W, H, pal=None):
                 seg = RAINBOW[-2:]
             ramp = _ramp(seg if rng.random() < 0.5 else seg[::-1], steps)
             for k in range(steps):
-                ta, tb = k / steps, min(1.0, (k + 1) / steps + 0.004)
+                ta, tb = k / steps, min(1.0, (k + 1) / steps + 0.002)
                 ca, cb = xa + (xb - xa) * ta, xa + (xb - xa) * tb
                 pa, pb = ya + rh * ta, ya + rh * tb
                 doc.add("Ribbons", Shape(polygon([(ca - w / 2, pa), (ca + w / 2, pa), (cb + w / 2, pb), (cb - w / 2, pb)]), fill=ramp[k]))
@@ -814,13 +814,13 @@ def prism_shards(rng, W, H, pal=None):
     doc = Doc(W, H, bgs[0])
     doc.layer("Background")
     doc.layer("Shards")
-    nb = 20
+    nb = 60
     for k, c in enumerate(_ramp(list(bgs), nb)):
         doc.add("Background", Shape(polygon([(0, H * k / nb), (W, H * k / nb), (W, H * (k + 1) / nb + 1), (0, H * (k + 1) / nb + 1)]), fill=c))
     rows = rng.choice([3, 4, 5])
     x0, x1, y0, y1 = W * 0.06, W * 0.94, H * 0.05, H * 0.95
     rh = (y1 - y0) / rows
-    steps = 16
+    steps = 80
 
     def lerp(p, q, t):
         return (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
@@ -828,7 +828,7 @@ def prism_shards(rng, W, H, pal=None):
     def shard(tri, ramp):
         (bx0, by0), (bx1, by1), apex = tri
         for k in range(steps):                               # bands from the base to the tip
-            t0, t1 = k / steps, min(1.0, (k + 1) / steps + 0.004)
+            t0, t1 = k / steps, min(1.0, (k + 1) / steps + 0.002)
             doc.add("Shards", Shape(polygon([lerp((bx0, by0), apex, t0), lerp((bx1, by1), apex, t0), lerp((bx1, by1), apex, t1),
                                              lerp((bx0, by0), apex, t1)]), fill=ramp[k]))
     for r in range(rows):

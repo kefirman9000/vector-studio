@@ -539,7 +539,8 @@ def jpeg_with_xmp(img, path, meta):
     import struct
     from .export import _xmp_packet
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, "JPEG", quality=92, xmp=_xmp_packet(meta).encode("utf-8"), dpi=(300, 300))
+    from .bands import save_jpg
+    save_jpg(img, buf, 92, xmp=_xmp_packet(meta).encode("utf-8"), dpi=(300, 300))
     data = buf.getvalue()
     i = 2
     while data[i:i + 2] in (b"\xff\xe0", b"\xff\xe1"):                         # after JFIF and XMP

@@ -228,7 +228,7 @@ def hue_tiles(rng, W, H, pal=None):
     turn = rng.choice(["same", "mirror", "spin", "same"])
     form = rng.choice(["square", "square", "disc", "diamond"])
     diag = rng.random() < 0.5
-    q = 20 if n < 6 else 14
+    q = max(20 if n < 6 else 14, min(40, int((42000 / (nx * ny * (1 if form == "square" else 1.6))) ** 0.5)))
 
     def col(u, v, p):
         if pure:

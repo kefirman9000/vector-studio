@@ -11,6 +11,7 @@
   stripe_river   - stripes that hang down, fold and run over the floor"""
 import math
 
+from . import wordbank as _wb
 from .core import Doc, Shape, luminance, mix, polygon
 from .geoart import AND, SUB, _clip, _ell, _out, _page, _polys, _put
 from .geoart5 import _off
@@ -488,6 +489,7 @@ CHROME = ["#FFFFFF", "#8A8A92", "#101014", "#E8E8EE", "#FFFFFF", "#55555E", "#0A
 SIGNAL = [("#000000", "#FFFFFF", "#F000C8", CHROME), ("#0A0A0A", "#FFFFFF", "#2BFF3A", CHROME), ("#0A0AE6", "#FFFFFF", "#FF5A00", ["#FFFFFF", "#8AA0FF", "#0A0A5A", "#D8E0FF", "#FFFFFF", "#3A4AE0", "#05053A", "#C8D2FF"]), ("#F2F0EA", "#0A0A0A", "#F0140A", ["#0A0A0A", "#8A8A8A", "#F2F0EA", "#3A3A3A", "#0A0A0A", "#C8C8C4", "#F2F0EA", "#1A1A1A"]),
           ("#D90F1F", "#FFFFFF", "#0A0A0A", ["#FFFFFF", "#FF9AA0", "#5A0008", "#FFE0E0", "#FFFFFF", "#B00010", "#3A0004", "#FFC8C8"])]
 SPELL = [["SIGNAL", "NOISE", "PATIENCE", "REWARD"], ["SLEEP", "DREAM", "REMEMBER", "REPEAT"], ["LISTEN", "ANSWER", "BELIEVE", "BEGIN"], ["ORDER", "CHAOS", "BALANCE", "AGAIN"], ["WATER", "MEMORY", "GRAVITY", "HOME"], ["LOOK", "THINK", "FORGIVE", "MOVE ON"], ["TODAY", "FOREVER", "TOMORROW", "MAYBE"], ["TRUTH", "BEAUTY", "PARKING", "PEACE"], ["HOPE", "PANIC", "LUNCH", "WISDOM"]]
+SPELL = SPELL + _wb.FOURS
 
 
 def word_arrows(rng, W, H, pal=None):

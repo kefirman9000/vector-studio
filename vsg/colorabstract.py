@@ -107,7 +107,7 @@ def ribbon_flow(rng, W, H, pal=None):
     doc.layer("Ribbons")
     m = min(W, H)
     nr = rng.choice([3, 4, 5, 6])
-    steps = 48
+    steps = 240
     for i in range(nr):
         side = rng.choice(["lr", "tb"])
         if side == "lr":
@@ -116,7 +116,7 @@ def ribbon_flow(rng, W, H, pal=None):
             p0, p3 = (rng.uniform(0, W), -H * 0.1), (rng.uniform(0, W), H * 1.1)
         p1 = (rng.uniform(-0.2, 1.2) * W, rng.uniform(-0.2, 1.2) * H)
         p2 = (rng.uniform(-0.2, 1.2) * W, rng.uniform(-0.2, 1.2) * H)
-        line = _bez(p0, p1, p2, p3, 240)
+        line = _bez(p0, p1, p2, p3, 960)
         w0 = m * rng.uniform(0.07, 0.14)
         stops = rng.sample(p, min(len(p), rng.choice([3, 4])))
         ramp = _ramp(stops + stops[-2::-1] if rng.random() < 0.5 else stops, steps)
@@ -174,7 +174,7 @@ def shard_glass(rng, W, H, pal=None):
         r = (rng.random() ** 1.6) * math.hypot(W, H) * 0.7
         a = rng.uniform(0, 2 * math.pi)
         seeds.append((min(max(focus[0] + r * math.cos(a), 0), W), min(max(focus[1] + r * math.sin(a), 0), H)))
-    steps = rng.choice([10, 14, 18])
+    steps = rng.choice([10, 14, 18]) * 6
     gap = min(W, H) * rng.choice([0, 0.003, 0.006])
     for i, s in enumerate(seeds):
         cell = [(0, 0), (W, 0), (W, H), (0, H)]

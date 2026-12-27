@@ -10,6 +10,7 @@ import math
 
 import pyclipper as pc
 
+from . import wordbank as _wb
 from . import anim, params
 from .core import Doc, Shape, luminance, mix, polygon
 from .geoart import AND, _out, _put
@@ -468,6 +469,7 @@ def ring_cone(rng, W, H, pal=None, hues=None):
 # ---------------------------------------------------------------- words
 POP = ["#FF5FC0", "#2FC4FF", "#FFD62E", "#10C46A", "#FF3A1E", "#7A1FFF", "#F6EDE0"]
 SAY = ["HELLO", "WEEKEND", "EXPLORE", "PLAY", "DREAM", "GOOD MOOD", "SUNSHINE", "KEEP GOING", "LOUD", "DANCE", "OK COOL", "NEW DAY", "WANDER", "REPEAT", "FRIDAY", "SLOW DOWN", "MAKE ART", "SO FRESH", "BE BOLD", "WOW"]
+SAY = _wb.plus(SAY, _wb.HAPPY, _wb.SHORT, _wb.EDGY, _wb.fit(_wb.MOVE, 14))
 
 
 def _word(rng):
@@ -483,6 +485,8 @@ def word_wall(rng, W, H, pal=None):
     m, A = min(W, H), W / H
     word = _word(rng)
     how = ch(["rows", "rows", "slant", "cells"])
+    if how == "cells" and min(map(len, word.split())) < 3:                    # one or two letters across the whole page cannot be read
+        how = "rows"
     bg = _paper(rng, ["#0A0A0C", "#0A0A0C", "#FF3A1E", "#F6EDE0", "#10C46A", "#5A1FE0"], ["#0A0A0C", "#1A0A2E"])
     cols = [c for c in POP + ["#0A0A0C"] if _far(c, bg) > 230 and (c != "#0A0A0C" or luminance(bg) > 0.3)]
     rng.shuffle(cols)

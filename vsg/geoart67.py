@@ -10,6 +10,7 @@ import math
 import numpy as np
 import pyclipper as pc
 
+from . import wordbank as _wb
 from . import anim, params
 from .core import Doc, Shape, circle, luminance, mix, polygon
 from .geoart import AND, SUB, _out, _put
@@ -532,6 +533,7 @@ def ribbed_glass(rng, W, H, pal=None):
 # ---------------------------------------------------------------- letters
 PARTY = ["#FF5FC0", "#2FC4FF", "#FFD62E", "#10C46A", "#FF3A1E", "#7A1FFF", "#FF8A2A", "#8FC8FF"]
 SAY = ["HELLO", "YES YES", "GOOD DAY", "OH WOW", "PARTY", "SUNDAY", "FUN FUN", "LETS GO", "HAPPY", "SUPER", "STAY WILD", "SO GOOD", "DANCE", "WEEKEND", "BIG LOVE", "FRESH", "SUMMER", "PLAY", "HEY YOU", "OK COOL", "MORE JOY", "BE KIND"]
+SAY = _wb.plus(SAY, _wb.fit(_wb.HAPPY, 13), _wb.fit(_wb.SHORT, 9))
 
 
 def _outline(P, step, on=0.0):

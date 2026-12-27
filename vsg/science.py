@@ -58,8 +58,8 @@ def dna(rng, W, H, pal):
         s2.append((P(u, amp * math.sin(ph + math.pi)), -math.cos(ph)))
     dark = luminance(bg) < 0.35
     if dark:                                      # a soft glow along the helix
-        for g in range(6, 0, -1):
-            doc.add("Glow", Shape(Path().M(*P(-L / 2, 0)).L(*P(L / 2, 0)), stroke=mix(bg, c1, 0.02 * (7 - g)), width=amp * (1.2 + g * 0.5)))
+        for g in range(48, 0, -1):                                    # in steps too small to see
+            doc.add("Glow", Shape(Path().M(*P(-L / 2, 0)).L(*P(L / 2, 0)), stroke=mix(bg, c1, 0.13 * (1 - g / 49)), width=amp * (1.2 + g / 48 * 3.0)))
     bases = rng.choice([("#FF5C8A", "#FFC145", "#3DDC97", "#4CC9F0"), ("#F94144", "#F9C74F", "#90BE6D", "#577590"),
                         ("#EF476F", "#FFD166", "#06D6A0", "#118AB2"), (c1, mix(c1, "#FFFFFF", 0.45), c2, mix(c2, "#FFFFFF", 0.45))])
     rungs = int(turns * 10)

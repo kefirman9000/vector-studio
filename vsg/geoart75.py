@@ -11,6 +11,7 @@ from functools import lru_cache
 
 import numpy as np
 
+from . import wordbank as _wb
 from . import anim, params
 from .core import Doc, Shape, circle, luminance, mix, polygon
 from .geoart import AND, SUB, _out, _put
@@ -142,6 +143,7 @@ def _signs():
 INKSETS = [("CMYK", ["#00AEEF", "#EC008C", "#FFE600"]), ("CMYK", ["#00AEEF", "#EC008C", "#FFE600"]), ("Riso Pink And Blue", ["#0078BF", "#FF48B0", "#FFE800"]), ("Riso Orange And Teal", ["#00838A", "#FF6C2F", "#FFD23A"]), ("Riso Red And Violet", ["#765BA7", "#F15060", "#FFE27A"])]
 LIGHTSET = [("Rainbow", ["#FF4A5A", "#FF9A3C", "#FFE04A", "#5AE07A", "#3CC8FF", "#8A6AFF", "#FF7AD0"]), ("Ice", ["#FFFFFF", "#8AD8FF", "#3C8AFF", "#B8A8FF"]), ("Ember", ["#FFE9A8", "#FF9A2E", "#FF4A2A", "#C81F5A"]), ("Mint", ["#D8FFE8", "#4AF0B0", "#1FB8C8", "#F0FF7A"])]
 SIGNW = ["HELLO", "WAVE", "PULSE", "DREAM", "LOVE", "NOISE", "PIXEL", "MOVE", "ECHO", "NOW", "PLAY", "SOUL", "GLOW"]
+SIGNW = _wb.plus(SIGNW, _wb.fit(_wb.SHORT, 5))
 
 
 def tiny_signs(rng, W, H, pal=None):

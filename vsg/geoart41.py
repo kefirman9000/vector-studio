@@ -6,6 +6,7 @@ import math
 
 import pyclipper as pc
 
+from . import wordbank as _wb
 from .core import luminance, mix
 from .geoart import AND, SUB, _clip, _out, _rot
 from .geoart14 import TAU, WHITE, pen, smooth
@@ -22,6 +23,7 @@ from .retro3d import seal
 #        page, plate, line, letters (5), glass, green
 TOWN = [("#CDEEF6", "#F4FBFD", "#16264A", ["#3E7BFA", "#22B8CF", "#5A5FE0", "#2F9BEA", "#7A6FF0"], "#FFE28A", "#4FC08D"), ("#FFD7C2", "#FFF4EA", "#3A1626", ["#F2545B", "#FF8A3D", "#F9B52E", "#E8407A", "#B04AA8"], "#BFEFF5", "#5AB58A"), ("#1B1B46", "#2B2B66", "#0A0A24", ["#FF5FA2", "#FFB43A", "#3FD8D0", "#8A6FF8", "#5AA0FF"], "#FFF0A8", "#3FC08A"), ("#F9CE4A", "#FFF3CF", "#2A1A1A", ["#E8432E", "#1F8A9E", "#FFFFFF", "#3F4FA0", "#F2843A"], "#CFF2F6", "#4FA860"), ("#CFE9C8", "#F6FBEA", "#173028", ["#2F9E7A", "#F2643D", "#F6BE3A", "#3F7FBF", "#E87AA0"], "#FFF3B0", "#7ABF4A")]
 WORDS = ["HELLO", "DREAM", "PLAY", "PARTY", "MUSIC", "IDEAS", "TEAM", "LOVE", "COFFEE", "GAMES", "SUMMER", "HOLIDAY", "FUTURE", "BUILD", "FUN", "CITY", "ART", "WORK", "SALE", "HAPPY", "COOL"]
+WORDS = _wb.plus(WORDS, _wb.fit(_wb.SHORT, 8, 3))
 
 
 def word_town(rng, W, H, pal=None):

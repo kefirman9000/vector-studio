@@ -12,6 +12,7 @@ import math
 
 import numpy as np
 
+from . import wordbank as _wb
 from . import anim, params
 from .core import Doc, Shape, circle, luminance, mix, polygon
 from .geoart import AND, SUB, _out, _put
@@ -644,6 +645,7 @@ def hatch_city(rng, W, H, pal=None):
 
 # ---------------------------------------------------------------- a word in light
 GLOWS = ["GLOW", "SIGNAL", "LIGHT", "NEON", "PULSE", "ON AIR", "NIGHT", "VOLT", "FUTURE", "OPEN", "DREAM", "WAVES", "STATIC", "AFTER DARK", "HELLO", "LOUD"]
+GLOWS = _wb.plus(GLOWS, _wb.fit(_wb.TECH, 6), _wb.fit(_wb.SHORT, 6), [w for w in _wb.EDGY if w.count(" ") == 1 and len(w) <= 13])
 
 
 def glow_word(rng, W, H, pal=None):
@@ -717,6 +719,7 @@ def _soften(A, r):
 
 # ---------------------------------------------------------------- letters as nets
 NETS = ["LINK", "NET", "HELLO", "MIND", "SPACE", "ORBIT", "IDEA", "THINK", "MAP", "COSMOS", "BUILD", "CODE", "DATA", "STARS", "GROW"]
+NETS = _wb.plus(NETS, _wb.fit(_wb.TECH, 7), _wb.fit(_wb.SHORT, 6))
 NIGHTS = [("Night Sky", "#080A1E", ["#FFFFFF", "#8AC8FF", "#FFD86A", "#FF8AB8"], "#5A7AE0"), ("Mint", "#0A2A2A", ["#F4FFF0", "#6AF0C0", "#FFE07A", "#FF9A7A"], "#2FA890"), ("Paper", "#F6F1E6", ["#1A1830", "#E0402E", "#1F5AE0", "#F0A01E"], "#8A8494"), ("Berry", "#2A0A2E", ["#FFE8F4", "#FF6AB0", "#FFC24A", "#9A8AFF"], "#C04AA8"), ("Sky", "#CFE8FA", ["#0F2A6A", "#E8402E", "#1F7AE0", "#E88A0E"], "#4A7AC0"), ("Lemon", "#FFE34A", ["#14120F", "#E0322E", "#1F4AE0", "#0F8A6A"], "#8A6A0A")]
 
 

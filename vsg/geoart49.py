@@ -7,6 +7,7 @@ import math
 
 import pyclipper as pc
 
+from . import wordbank as _wb
 from .core import luminance, mix
 from .geoart import AND, SUB, _clip, _out, _rot
 from .geoart14 import TAU, WHITE, pen, smooth
@@ -646,6 +647,7 @@ GLYPH = {
     "Z": (0.56, [], [[(0.08, 0.14), (0.12, 0.0), (0.32, 0.03), (0.5, 0.0), (0.3, 0.5), (0.06, 1.0), (0.28, 0.97), (0.46, 1.0), (0.52, 0.86)]], [(0.1, 0.17, 0.085), (0.5, 0.82, 0.085), (0.28, 0.5, 0.12)]),
 }
 SAY = [["LOVE", "LOUD"], ["STAY", "CURIOUS"], ["DANCE", "TILL", "DAWN"], ["HELLO", "SUNSHINE"], ["GOOD", "THINGS", "GROW"], ["SLOW", "SUNDAY"], ["MAKE", "SOME", "NOISE"], ["DREAM", "BIG"], ["PEACE", "AND", "QUIET"], ["OPEN", "YOUR", "EYES"], ["WILD", "HEART"], ["MIDNIGHT", "MUSIC"], ["SUMMER", "FEVER"], ["KEEP", "GOING"], ["PLAY", "MORE"], ["WONDER"], ["HONEY", "MOON"], ["VELVET", "SKY"]]
+SAY = SAY + _wb.STACKS
 
 
 def drop_words(rng, W, H, pal=None):

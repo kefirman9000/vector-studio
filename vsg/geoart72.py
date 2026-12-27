@@ -8,6 +8,7 @@ import math
 import numpy as np
 import pyclipper as pc
 
+from . import wordbank as _wb
 from . import anim, params
 from .core import Doc, Shape, luminance, mix, polygon
 from .geoart import AND, SUB, _out, _put
@@ -20,6 +21,7 @@ from .overprint import SC, _clip, _polys, _union
 
 TAU = math.tau
 SAY = ["HELLO", "DEEPER", "REPEAT", "ALWAYS", "FOREVER", "LOUDER", "ECHO", "MOTION", "GRAVITY", "HIGHER", "TONIGHT", "FASTER", "NEVER STOP", "AGAIN", "SIGNAL", "KEEP MOVING"]
+SAY = _wb.plus(SAY, _wb.MOVE, _wb.SHORT, _wb.fit(_wb.EDGY, 16), _wb.fit(_wb.HAPPY, 16))
 
 
 # ---------------------------------------------------------------- type in space
@@ -88,6 +90,8 @@ def type_space(rng, W, H, pal=None):
         ct, st, cl, sl = math.cos(tilt), math.sin(tilt), math.cos(lean), math.sin(lean)
         for j in range(rows):
             lat = math.pi * ((j + 0.5) / rows - 0.5)
+            if j in (0, rows - 1) or abs(lat) > 1.16:                         # round the poles the letters would be bent out of shape
+                continue
             h = math.pi / rows * 0.80
             n = max(1, round(TAU * math.cos(lat) / (length * h)))
             k = TAU / (n * length)                                            # as many words as fit round
@@ -198,6 +202,7 @@ def type_space(rng, W, H, pal=None):
 
 # ---------------------------------------------------------------- stickers
 FEEL = ["SLAY", "NOPE", "MOODY", "FEELINGS", "YOU GOT THIS", "ALL GOOD", "WORTHY", "SO FRESH", "BE YOU", "GOOD VIBES", "HYPE", "OH YEAH", "COLORFUL", "NOT TODAY", "SHINE ON", "DO IT", "BRIGHT SIDE", "YAY", "SASSY", "JUICY", "NO DRAMA", "BIG MOOD"]
+FEEL = _wb.plus(FEEL, _wb.fit(_wb.HAPPY, 14), _wb.fit(_wb.EDGY, 12), _wb.fit(_wb.SHORT, 6))
 #         name, ground, letters from top to bottom (2 colours), extrusion, outline round all
 STICK = [("Candy", "#2E0AA8", ("#FF8AD8", "#FF3C9A"), "#FFD23C", "#12041E"), ("Lime", "#FF4FB0", ("#D8FF3C", "#2CD84A"), "#1F1FD8", "#0A0A14"), ("Citrus", "#1F8AFF", ("#FFE83C", "#FF7A1E"), "#E01F6A", "#14041E"), ("Grape", "#FFE02E", ("#C08AFF", "#6A1FE8"), "#FF4A8A", "#12041E"),
          ("Aqua", "#FF5A2A", ("#A8FFF0", "#19B8F0"), "#4A1FD8", "#0A0618"), ("Cherry", "#8AD8FF", ("#FF7A8A", "#E8102A"), "#FFD23C", "#1A040A"), ("Rainbow", "#0A0A0C", None, "#4A1FE8", "#F6EDE0"), ("Mint", "#6A1FD8", ("#EAFFE0", "#3CE0A0"), "#FF7A1E", "#0E0418"), ("Orange", "#10B86A", ("#FFC23C", "#FF4A1E"), "#7A1FE8", "#0A0A12")]

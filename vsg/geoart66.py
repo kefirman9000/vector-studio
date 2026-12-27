@@ -8,6 +8,7 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw
 
+from . import wordbank as _wb
 from . import anim, params
 from .core import Doc, luminance, mix
 from .geoart import _out
@@ -115,6 +116,7 @@ def _rim(rng, bg, C):
 
 
 WORDS = ["LAVA", "MELT", "GOO", "HOT", "FLOW", "OOZE", "GLOW", "SLOW", "WARM", "CHILL", "GROOVY", "RELAX", "VIBES", "MAGMA", "FUNKY", "LIQUID", "WAVY", "FEVER", "COZY", "DREAM", "FLOAT", "MOOD", "LOVE", "HEAT", "STAY WARM", "SLOW DOWN", "GO WITH IT", "GOOD MOOD"]
+WORDS = _wb.plus(WORDS, _wb.SOFT)
 
 
 def lava_type(rng, W, H, pal=None):

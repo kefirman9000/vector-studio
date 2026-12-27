@@ -8,6 +8,7 @@ import math
 
 import pyclipper as pc
 
+from . import wordbank as _wb
 from .core import luminance, mix
 from .geoart import AND, SUB, _clip, _grad, _out, _rot
 from .geoart11 import _steps
@@ -24,6 +25,7 @@ from .overprint import SC
 # ---------------------------------------------------------------- letters on long bent bars
 BENT = [("#FFFFFF", "#0B0B0B", ["#EE2230", "#F7E600", "#6FC4EA", "#F59AC0", "#7350A8", "#13B0B8"]), ("#FFF0D8", "#1A1030", ["#FF5A36", "#FFC21F", "#2E6BFF", "#FF8AC0", "#12B886"]), ("#1B1464", "#0A0830", ["#FF4F8B", "#FFD23F", "#3DDCE8", "#FF8A3D", "#B79CFF"]), ("#FFD21F", "#141414", ["#FF3B30", "#FFFFFF", "#0FA3B1", "#FF8AC8", "#5A3FD0"]), ("#C9F0E4", "#12242A", ["#FF6B5A", "#FFD166", "#118AB2", "#F78FB3", "#7A5CD0"])]
 WORDS = ["WOW", "JAM", "FUN", "ZAP", "YES", "HEY", "LOUD", "GLOW", "BOLD", "WILD", "JUMP", "MOVE"]
+WORDS = _wb.plus(WORDS, _wb.fit(_wb.SHORT, 4, 3))
 
 
 def _fine(q, n=5):

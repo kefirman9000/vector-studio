@@ -738,9 +738,14 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     if encoder == "gpu" and enc_name != "NVENC" and fmt != "mov":
         enc_name = "x264 (no NVIDIA encoder found)"
     gl = glow_amount(style, doc0.background) if glow else 0.0
-    # fine grain against banding, only where a glow makes smooth dark gradients. It lies still: grain that changes with every
-    # picture cannot be packed, and made the files up to thirty times bigger
-    vf = ["-vf", "noise=c0s=3:c1s=2:c2s=2"] if dither and (gl or style == "liquid_silk") and quality != "standard" else []
+    # soft shading: the last steps are evened out in ten bits, with a grain that is too fine to see. It lies still: grain that
+    # changes with every picture cannot be packed, and made the files up to thirty times bigger
+    from .bands import soft, video_filter
+    smooth = dither and (gl > 0 or style == "liquid_silk" or soft(render(doc0, 600)))
+    vf = ["-vf", video_filter(min(out_w, out_h), quality != "standard")] if smooth else []
+    if smooth and "libx264" in enc:                              # and the packing leaves it alone
+        k = enc.index("-tune")
+        enc = enc[:k] + enc[k + 2:] + ["-x264-params", "aq-mode=3:aq-strength=1.1:deblock=-2,-2:no-dct-decimate=1"]
     cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{out_w}x{out_h}",
            "-r", str(fps), "-i", "-", "-an"] + vf + enc + ["-r", str(fps), path]
     flags = 0x08000000 if os.name == "nt" else 0                 # no console window on Windows

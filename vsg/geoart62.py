@@ -9,6 +9,7 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw
 
+from . import wordbank as _wb
 from . import params
 from .core import Doc, luminance, mix
 from .geoart import _out
@@ -435,6 +436,7 @@ def _drips(rng, M, h, foot):
 FAT = ["fredoka", "fredoka", "montserrat_bold", "shrikhand"]
 SAYS = ["WOW", "GOO", "SOFT", "MELT", "JELLY", "POP", "OOZE", "FUNK", "GUMMY", "LOVE", "DREAM", "JUICY", "STAY SOFT", "GOOD GOO", "HOT MESS", "OH WOW", "BIG MOOD", "SO GOOD", "TOO MUCH", "GO SLOW", "POP ROCK", "LOVE MORE", "FEEL GOOD", "HELLO SUN", "NICE DAY",
         "MORE FUN", "GOOD VIBES", "SWEET DREAMS", "STICKY SUMMER", "STAY WEIRD", "BUBBLE GUM"]
+SAYS = _wb.plus(SAYS, _wb.fit(_wb.SOFT, 11), _wb.fit(_wb.HAPPY, 11), _wb.fit(_wb.SHORT, 6))
 
 
 def _glyph(rng, ch_, key, h, how, sq=1.0, rot=0.0):

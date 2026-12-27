@@ -9,6 +9,7 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw
 
+from . import wordbank as _wb
 from . import anim, params
 from .core import Doc, luminance, mix
 from .geoart import AND, SUB, _out, _put
@@ -26,6 +27,7 @@ FOUR = [("Red Alert", "#F4EBDD", "#14110F", "#FF3B1F", "#FFE3C2"), ("Acid", "#D8
         ("Midnight", "#0E0A24", "#FF5A36", "#FFC23A", "#5A1470"), ("Slime", "#0C1A12", "#F2F7E4", "#5BE03A", "#0A3A24"), ("Lilac", "#CDB8FF", "#2A0F6E", "#FF6F4A", "#FFF3C8"), ("Mint", "#A8EED2", "#0F3A4A", "#FF4A6A", "#FFF1D6"), ("Mustard", "#F2B51F", "#1C1410", "#E8432E", "#FFF0CC"),
         ("Ink", "#F6F3EC", "#0D0D10", "#C9FF2E", "#0D0D10"), ("Night Shift", "#0D0D10", "#F6F3EC", "#7A3BFF", "#FFE45A"), ("Sky", "#8FD3FF", "#0B2C7A", "#FFF04A", "#E0305A")]
 WORDS = ["LAVA", "MELT", "SLOW DOWN", "GO WITH THE FLOW", "FLOW", "HOT", "GOO", "STAY WARM", "GROOVY", "MAGMA", "HEAT WAVE", "MOLTEN", "EASY NOW", "TAKE IT SLOW", "WARM UP", "DRIFT", "LIQUID", "OOZE", "GOOD VIBES", "MEGA MELT"]
+WORDS = _wb.plus(WORDS, _wb.SOFT)
 
 
 def _four(rng, tint=True):

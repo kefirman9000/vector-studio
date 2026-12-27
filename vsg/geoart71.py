@@ -9,6 +9,7 @@ import math
 
 import numpy as np
 
+from . import wordbank as _wb
 from . import anim, params
 from .core import Doc, luminance, mix
 from .geoart import AND, SUB, _out, _put
@@ -21,7 +22,9 @@ from .overprint import SC, _clip, _polys, _union
 
 TAU = math.tau
 LOVE = ["LOVE", "XOXO", "BE MINE", "KISS ME", "MY LOVE", "HUG ME", "LOVE YOU", "SWEET", "CRUSH", "AMOUR", "TRUE LOVE", "HEY CUTIE", "FOREVER"]
+LOVE = _wb.plus(LOVE, _wb.fit(_wb.LOVE, 13))
 LUCK = ["LUCKY", "LUCK", "SO LUCKY", "CHEERS", "GO GREEN", "GOOD LUCK", "MARCH 17", "GET LUCKY", "CLOVER", "LUCKY ME"]
+LUCK = _wb.plus(LUCK, _wb.fit(_wb.LUCK, 13))
 PINK_LOOPS = [("Pink", ["#FF5FA8", "#FFC2DC", "#C81F5A", "#FF8A9A", "#FFE8F0", "#8A0F4A"]), ("Red", ["#C4163A", "#FF4A6A", "#FFD0DA", "#FF7A5A", "#7A0F2A"]), ("Rose", ["#FF9AC0", "#FFF0E0", "#FF5F8A", "#D83A9A", "#FFC0A8"])]
 HOT = [("Hot Pink", ["#FF2A7A", "#FF7AB4", "#FF2A4A", "#E01F9A"]), ("Red", ["#FF1E3C", "#FF5A6A", "#D8102A", "#FF7A5A"]), ("Magenta", ["#FF3CA8", "#B02AE0", "#FF5F7A", "#FF9AD0"])]
 

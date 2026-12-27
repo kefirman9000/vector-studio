@@ -246,6 +246,9 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
                 for sh in shapes:
                     if sh.stroke and sh.width > 0 and not (sh.fill and sh.fill == sh.stroke):  # keep seam hairlines
                         sh.width *= rp.stroke
+        if not getattr(rp, "max_colors", 0):
+            from .bands import fill
+            fill(doc)                  # gradients get all their shades: no steps
         if rp.trim:
             from .trim import trim_doc
             trim_doc(doc)
@@ -846,7 +849,8 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         for size in fm.get("jpg") or []:
             px = min(6000, max(doc.width, doc.height)) if size == "full" else int(size)
             img = render(doc, px, supersample=EXPORT_SS)
-            img.convert("RGB").save(os.path.join(sub("JPG full size" if size == "full" else f"JPG {px}px"), base + ".jpg"), quality=jpg_q)
+            from .bands import save_jpg
+            save_jpg(img, os.path.join(sub("JPG full size" if size == "full" else f"JPG {px}px"), base + ".jpg"), jpg_q)
         if fm.get("svg"):
             with open(os.path.join(sub("SVG"), base + ".svg"), "w", encoding="utf-8") as f:
                 f.write(to_svg(doc, meta))
@@ -858,8 +862,9 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                 f.write(to_eps(doc, meta, embed_xmp))
 
     def write_design(doc, info, meta, base, c, rp, eps_for, sig):
+        from .bands import save_jpg
         prev = render(doc, 1600)
-        prev.save(os.path.join(pv_dir, base + ".jpg"), quality=jpg_q)
+        save_jpg(prev, os.path.join(pv_dir, base + ".jpg"), jpg_q)
         rec = {"base": base, "seed": c["seed"], "style": c["style"], "season": c["season"], "palette": info.get("palette", ""),
                "category": c["category"], "mood": c["mood"], "params": rp.to_dict(), "W": doc.width, "H": doc.height,
                "megapixels": round(doc.megapixels, 1), "shapes": doc.shape_count(), "single_icon": bool(info.get("single")),

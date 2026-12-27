@@ -351,7 +351,7 @@ def tube_weave(rng, W, H, pal=None):
         h = st / 2 + (st - w) / 2 + lw * 0.2
         rc = lambda q, e: k.poly(rot(_rect(x - q, y - e, x + q, y + e) if flat else _rect(x - e, y - q, x + e, y + q)))
         k.put(rc(h, (w + lw) / 2), ink)
-        N = 14
+        N = 44
         for q in range(N):                                                    # darker where it dives under its neighbours
             f = 1 - q / N
             t = (q / (N - 1)) ** 0.8
@@ -679,7 +679,7 @@ def ribbon_loops(rng, W, H, pal=None):
         hi = 0.5 + 0.5 * math.sin(math.atan2(ty, tx) * 2 + 1.0)
         col = mix(col, "#0A0620" if dark else "#200A28", 0.36 * (1 - z) ** 1.4 + 0.12 * (1 - hi))
         col = mix(col, WHITE, 0.8 * max(0.0, (z - 0.55) / 0.45) * max(0.0, hi - 0.45) ** 1.5)
-        if i % 3 == 0 or key is None:
+        if True:
             if col != key:
                 flush()
                 run, key = [], col

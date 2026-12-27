@@ -38,7 +38,7 @@ def metal_conic(rng, W, H, pal=None):
     cx, cy = W / 2, H / 2
     R = m * 0.4
     reps = 2 if look == "metal" else 1
-    n = rng.choice([72, 96, 120])
+    n = rng.choice([72, 96, 120]) * 4
     ring = (stops + stops[1:]) if reps == 2 else stops
     cols = _ramp(ring, n + 1)[:n]
     a0 = rng.uniform(0, 2 * math.pi)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.252.2
+
+- **No more bands in soft shading**: gradients in every style now get all the shades a screen can show, and videos and JPGs with soft shading are saved so that no rings appear.
+- **350 new words and phrases** for the word globe, the word wall and all the other styles that set type.
+- **Word globe**: the bent rows of letters round the two poles are gone.
+
 ## 1.252.1
 
 - **Striped lava**: the lines on and round the blobs no longer fold back on themselves and break into small flashing cells.

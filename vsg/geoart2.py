@@ -324,13 +324,13 @@ def woven_tubes(rng, W, H, pal=None):
     pick = lambda k, way: {"two": cols[0 if way == 0 else 1], "stripes": cols[k % 2] if way == 0 else cols[2 + k % 2], "four": cols[(k + 2 * way) % 4]}[order]
     ribbed = rng.random() < 0.35
     T = lambda pts: _rot([(W / 2 + x, H / 2 + y) for x, y in pts], ang, W / 2, H / 2)
-    N = 9
+    N = 18
 
     def piece(i, j, way):
         """The visible hump of one tube where it passes over a crossing: stepped shading across it, darker at the ends."""
         c = pick(j if way == 0 else i, way)
         L = s * 0.98
-        for e, dk in ((1.0, 0.4), (0.92, 0.27), (0.83, 0.15), (0.73, 0.06), (0.62, 0.0)):
+        for e, dk in ((1.0, 0.40), (0.96, 0.335), (0.92, 0.27), (0.875, 0.21), (0.83, 0.15), (0.78, 0.105), (0.73, 0.06), (0.675, 0.03), (0.62, 0.0)):
             for t in range(N):
                 a, b = -r + 2 * r * t / N, -r + 2 * r * (t + 1) / N
                 y = ((a + b) / 2 + r * 0.3) / r

@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 
+from . import wordbank as _wb
 from . import anim, params
 from .core import Doc, mix
 from .geoart import AND, SUB, _out, _put
@@ -21,6 +22,7 @@ LOOPS = [("Rainbow", "#7C7C7C", ["#3A0CA8", "#1F55FF", "#1FC8F0", "#8AF078", "#F
          ("Black And White", "#808080", ["#000000", "#3A3A3A", "#808080", "#C8C8C8", "#FFFFFF", "#C8C8C8", "#808080", "#3A3A3A"]), ("Candy", "#C07AB0", ["#5A1F9A", "#C83AC0", "#FF7AB8", "#FFC8D8", "#FFFFFF", "#A8E8F8", "#5AA8F0", "#4A4AD0"]),
          ("Gold", "#8E7040", ["#1E0E02", "#6A3A08", "#C8882A", "#FFD870", "#FFFDE8", "#FFD870", "#C8882A", "#6A3A08"]), ("Toxic", "#5A8A3A", ["#06140A", "#0F5A2A", "#3CC83C", "#D8FF4A", "#FFFFF0", "#D8FF4A", "#3CC83C", "#0F5A2A"]), ("Fire And Ice", "#8A7A8A", ["#0A1A7A", "#2A7AF0", "#A8F0FF", "#FFFFFF", "#FFE08A", "#FF7A2A", "#C01F2A", "#3A0A4A"])]
 WORDS = ["MOVE", "DRIFT", "FLOW", "TURN", "GO", "SPIN", "ILLUSION", "TRICK", "STILL", "FASTER", "NOT MOVING", "LOOK", "HYPNO", "WAVE"]
+WORDS = _wb.plus(WORDS, _wb.fit(_wb.MOVE, 13), _wb.fit(_wb.SHORT, 7))
 RATE = 1.5                                                                    # rounds of colour a second: well below what flickers
 
 

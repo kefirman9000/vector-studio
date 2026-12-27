@@ -69,6 +69,8 @@ def _grad(doc, layer, polys, a, b, cols):
     dx, dy = b[0] - a[0], b[1] - a[1]
     L = math.hypot(dx, dy) or 1.0
     dx, dy = dx / L, dy / L
+    from .bands import finer
+    cols = finer(cols, L, max(doc.width, doc.height), 400 if sum(map(len, polys)) < 2500 else 150)      # (every band is cut out of the outline: a long one takes time)
     far, n = L * 20 + 9000, len(cols)
     for i, c in enumerate(cols):
         s, e = (-far if i == 0 else L * i / n), (far if i == n - 1 else L * (i + 2) / n)      # each band runs on under the next one, so no seam can show
