@@ -63,7 +63,7 @@ def bent_letters(rng, W, H, pal=None):
     doc, k, X, Y, m = _start(W, H, bg, ink)
     word = rng.choice(WORDS)
     lw = 0.0055
-    rows = [word] if X >= Y * 0.95 else [word[:(len(word) + 1) // 2], word[(len(word) + 1) // 2:]]
+    rows = [word] if X >= Y * 0.95 else _wb.halves(word)
     way = rng.choice(["hook", "swing", "wave"])
     side, up = rng.choice([1, -1]), rng.choice([1, 1, -1])                    # the bars leave to the left or right, below or above
     fat = 0.27

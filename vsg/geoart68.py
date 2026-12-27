@@ -607,9 +607,9 @@ def letter_blocks(rng, W, H, pal=None):
     key = ch(["montserrat_bold", "montserrat_bold", "bebas", "fredoka"])
     lines = word.split()
     if A < 0.9:
-        lines = [t[i:i + k] for t in lines for k in (len(t) if len(t) < 5 else math.ceil(len(t) / 2),) for i in range(0, len(t), k)]
+        lines = [q for t in lines for q in ([t] if len(t) < 5 else _wb.halves(t))]
     elif A > 1.4 and len(lines) == 1 and len(word) > 6:
-        lines = [word[:math.ceil(len(word) / 2)], word[math.ceil(len(word) / 2):]]
+        lines = _wb.halves(word)
     # the letters: each line as wide as the page allows, all lines within its height
     deep = m * v(0.10, 0.16)
     wide, room, gap, lead = W * 0.86 - deep, H * 0.86 - deep, 0.075, 0.13

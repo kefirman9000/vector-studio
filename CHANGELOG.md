@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.258.1
+
+- Words that go over two lines are never split into rude pieces (COMPASS came out as COMP / ASS).
+
 ## 1.258.0
 
 - **CMYK flags in the wind** (Flags): any flag in four print inks, each a little later in the wind, so the colours part along the folds. Dots or ink lines, filling the page or on a pole in a halftone sky. Seals and mottoes are printed finer so they stay readable.

@@ -112,3 +112,16 @@ def plus(own, *more):
     """The style's own words first, then the others; none twice."""
     old = [w for m in more for w in m]
     return later(dict.fromkeys(list(own) + [w for w in old if getattr(w, "late", 0) == 0]), dict.fromkeys(w for w in old if getattr(w, "late", 0)))
+
+
+# pieces of a word that must not stand on a line of their own (COMPASS is not to become COMP / ASS)
+RUDE = {"ASS", "ARSE", "TIT", "TITS", "CUM", "SEX", "HOE", "HO", "COCK", "DICK", "CUNT", "FAG", "FUK", "FUC", "SHIT", "SHI", "PEE", "POO", "PISS", "PIS", "ANAL", "ANUS", "NAZI", "KKK", "SUCK", "RAPE", "RAP", "SLUT", "HELL", "DAMN", "PORN", "CRAP", "KILL", "DIE", "DEAD", "NIG", "COON", "SPIC", "SS", "GAY", "TARD", "WANK", "PRICK", "TWAT", "BOOB", "BUTT", "BUM", "FAT"}
+
+
+def halves(word, at=None):
+    """The word in two pieces, near the middle, and neither of them rude; in one piece if there is no other way."""
+    at = (len(word) + 1) // 2 if at is None else at
+    for k in (at, at - 1, at + 1, at - 2, at + 2):
+        if 1 < k < len(word) - 1 and not {word[:k].upper(), word[k:].upper()} & RUDE:
+            return [word[:k], word[k:]]
+    return [word]

@@ -23,6 +23,16 @@ SKIES = {"sunset": [(0.58, -0.35), (0.02, 0.62), (-0.25, 0.80), (0.0, 0.0)], "da
          "dusk": [(1.05, 0.05), (0.62, 0.72), (-0.6, 0.35), (0.18, -0.1)], "candy": [(-0.2, 0.62), (0.66, -0.15), (0.12, 0.0), (0.0, 0.0)]}
 
 
+def split(img):
+    """A picture as ink on paper: C, M, Y, K, each 0..1."""
+    c = 1 - np.asarray(img.convert("RGB"), np.float32) / 255 * 0.96
+    most, least = c.max(-1), c.min(-1)
+    vivid = (most - least) / np.maximum(most, 0.05)
+    k = np.clip((least - 0.30) / 0.70, 0, 1) * (1 - 0.45 * vivid)
+    c = np.where(c <= least[..., None] + 1e-6, c * (1 - 0.8 * vivid)[..., None], c)            # the grey in a colour goes: it stays clean
+    return np.concatenate([np.clip((c - k[..., None]) / np.maximum(1 - k, 0.05)[..., None], 0, 1), k[..., None]], -1).astype(np.float32)
+
+
 def _inks(code):
     """The flat flag as ink on paper: C, M, Y, K, each 0..1, with a pixel of its edge round it."""
     if code not in _FLAG:
@@ -33,13 +43,9 @@ def _inks(code):
         doc = Doc(w, round(w * r), _colours_first(S))
         for s in S:
             doc.add("Flag", s)
-        c = 1 - np.asarray(render(doc, max(w, round(w * r))).convert("RGB"), np.float32) / 255 * 0.96
-        most, least = c.max(-1), c.min(-1)
-        vivid = (most - least) / np.maximum(most, 0.05)
-        k = np.clip((least - 0.30) / 0.70, 0, 1) * (1 - 0.45 * vivid)
-        c = np.where(c <= least[..., None] + 1e-6, c * (1 - 0.8 * vivid)[..., None], c)            # the grey in a colour goes: it stays clean
+        got = split(render(doc, max(w, round(w * r))))
         _FLAG.clear()
-        _FLAG[code] = np.concatenate([np.clip((c - k[..., None]) / np.maximum(1 - k, 0.05)[..., None], 0, 1), k[..., None]], -1).astype(np.float32)
+        _FLAG[code] = got
     return _FLAG[code]
 
 
@@ -140,6 +146,11 @@ class Press:
 
     def field(o, i, w, h):
         """The ink number i on a page of w x h places. Returns (field, how much of it one place is)."""
+        c, x, y, U, V = o.tone(i, w, h)
+        return o.screen(i, c, x, y, U, V, w, h)
+
+    def tone(o, i, w, h):
+        """How much of the ink is wanted at every place, where on the cloth that is, and where on the page."""
         t = anim.t() or 0.0
         px = o.W / w
         gw, gh = max(24, w // 7) + 1, max(24, h // 7) + 1                     # the cloth is smooth: worked out on a coarser grid
@@ -160,7 +171,10 @@ class Press:
         U, V = np.meshgrid(((np.arange(w) + 0.5) * px).astype(np.float32), ((np.arange(h) + 0.5) * px).astype(np.float32))
         if not o.full:
             c = o._behind(i, c, x, y, U - ox, V - oy, t)
-        c = np.clip(c, 0, 1)
+        return np.clip(c, 0, 1), x, y, U, V
+
+    def screen(o, i, c, x, y, U, V, w, h):
+        px = o.W / w
         n = o.lpi / o.m
         a = math.radians(o.ANG[i])
         if o.how == "dots":
@@ -223,19 +237,8 @@ class Press:
         return Image.fromarray(np.clip(rgb + 0.5, 0, 255).astype(np.uint8))
 
 
-def flag_inks(rng, W, H, pal=None, code=None):
-    v, ch = rng.uniform, rng.choice
-    code = code or _pick_fx(rng)
-    n, kd = _name(code), _kind(code)
-    paper = ch(["#FFFFFF", "#F8F3E8", "#FFFDF6"])
-    full = rng.random() < 0.68
-    how = ch(["dots", "dots", "threads", "lines"])
-    lag = v(0.22, 0.50) if code not in HOLY else 0.0                          # holy words are printed exactly
-    fine = flags.complexity(code) > 60 or "-" in code and flags.complexity(code) > 20       # seals and mottoes: the inks stay closer together, in finer dots
-    if fine:
-        lag, how, full = lag * 0.32, "dots", full and ("-" not in code or rng.random() < 0.3)      # and all of a motto is seen
-    sky = ch(list(SKIES) if len(flags._colours(code)) > 2 else ["day", "dusk"])       # (a sun next to the sun of a flag confuses)
-    press = Press(rng, W, H, code, full, how, lag, sky, fine)
+def printed(press, W, H, paper):
+    """The page: a picture for videos and previews, and else flat shapes, one ink over the other."""
     doc = Doc(W, H, paper)
     doc.layer("Ink")
     if anim.t() is not None or anim.QUICK.get():
@@ -261,6 +264,23 @@ def flag_inks(rng, W, H, pal=None, code=None):
         for bits, R in ((1, C), (2, M), (4, Y), (5, both(C, Y)), (6, both(M, Y)), (3, CM), (7, both(CM, Y)), (15, K)):
             if R:
                 doc.add("Ink", Shape(evenodd=True, path=_to_path(R), fill=_blend(paper, CMYK, bits, "multiply") if bits < 15 else "#08080E"))
+    return doc
+
+
+def flag_inks(rng, W, H, pal=None, code=None):
+    v, ch = rng.uniform, rng.choice
+    code = code or _pick_fx(rng)
+    n, kd = _name(code), _kind(code)
+    paper = ch(["#FFFFFF", "#F8F3E8", "#FFFDF6"])
+    full = rng.random() < 0.68
+    how = ch(["dots", "dots", "threads", "lines"])
+    lag = v(0.22, 0.50) if code not in HOLY else 0.0                          # holy words are printed exactly
+    fine = flags.complexity(code) > 60 or "-" in code and flags.complexity(code) > 20       # seals and mottoes: the inks stay closer together, in finer dots
+    if fine:
+        lag, how, full = lag * 0.32, "dots", full and ("-" not in code or rng.random() < 0.3)      # and all of a motto is seen
+    sky = ch(list(SKIES) if len(flags._colours(code)) > 2 else ["day", "dusk"])       # (a sun next to the sun of a flag confuses)
+    press = Press(rng, W, H, code, full, how, lag, sky, fine)
+    doc = printed(press, W, H, paper)
     what = {"dots": "Halftone Dots", "threads": "Ink Lines That Follow The Folds", "lines": "Halftone Lines"}[how]
     title = ch([f"Waving {n} {kd} In CMYK {what}, Misregistered Cyan Magenta Yellow Print, Retro Pop Art Background",
                 f"{n} {kd} In The Wind Printed In Cyan Magenta Yellow And Black, {what}, Vintage Offset Print Effect"])

@@ -36,8 +36,7 @@ def word_town(rng, W, H, pal=None):
     word = typed or rng.choice([w for w in WORDS if (len(w) <= 6)] if tall else WORDS)
     rows = word.split() if " " in word else [word]
     if tall and len(rows) == 1 and len(word) >= 4:
-        h_ = (len(word) + 1) // 2
-        rows = [word[:h_], word[h_:]]
+        rows = _wb.halves(word)
     LH, h, gap = 8.0, 2.1, 0.85                                               # letter height on the ground, how tall they stand
     f = LH / 1000
     items, y, wmax = [], 0.0, 0.0

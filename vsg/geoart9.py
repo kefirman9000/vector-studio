@@ -14,6 +14,7 @@ import math
 import pyclipper as pc
 
 from .core import Doc, Path, Shape, luminance, mix, polygon
+from . import wordbank as _wb
 from .geoart import AND, SUB, _clip, _ell, _grad, _out, _page, _polys, _put, _rot, _stripes
 from .geoart3 import _rect
 from .geoart4 import _pick
@@ -41,7 +42,7 @@ def shadow_forms(rng, W, H, pal=None):
     words = rng.choice([w for w in NIGHT if len(w) > 1] if W < H * 1.3 else NIGHT)
     key = rng.choice(["montserrat_bold", "abril", "montserrat_bold", "fredoka"])
     if W < H * 0.8:                                                      # tall page: break long words
-        words = [q for w in words for q in ([w] if len(w) < 6 else [w[:len(w) // 2], w[len(w) // 2:]])]
+        words = [q for w in words for q in ([w] if len(w) < 6 else _wb.halves(w, len(w) // 2))]
     mg = m * 0.045
     wts = [min(1.6, 1 / max(0.35, _measure(w, key, 30) / 4000)) for w in words]
     top = H * 0.13
