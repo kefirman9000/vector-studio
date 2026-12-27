@@ -1,5 +1,7 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.253.0": [("Valentine's Day", k) for k in ("love_vortex", "love_parade", "love_beat")] +
+               [("Retro 3D & dither", k) for k in ("melt_shrooms", "light_garden", "silk_rings", "quiet_figures", "drift_figures", "flock_figures", "whirl_worlds", "split_solids", "brush_loops", "torn_sun", "pattern_snake", "comb_strokes")],
     "1.252.0": [("Retro 3D & dither", k) for k in ("phantom_drip", "phantom_windows", "phantom_city", "phantom_swirl", "phantom_waves", "phantom_solids", "phantom_icons", "phantom_tiles", "still_spin", "trick_motion", "phantom_lava", "phantom_cubes", "sign_figures", "hatch_city", "glow_word", "linked_letters")] +
                [("Valentine's Day", "love_phantom"), ("Holiday scenes", "luck_phantom"), ("Spring holidays", "egg_phantom")],
     "1.249.0": [("Retro 3D & dither", k) for k in ("phantom_motion", "lava_neon", "lava_orbs", "lava_windows", "lava_lines", "lava_tiles", "lava_poster", "lava_lab", "scribble_heads", "glow_slots", "tiny_signs", "height_blobs", "hatch_burst", "node_map", "dot_cloth", "dot_clusters", "liquid_grid", "liquid_page", "liquid_lava", "liquid_silk", "filled_letters", "foil_cone", "glass_orbs", "type_space", "sticker_words", "gore_balls", "hidden_lines")] +

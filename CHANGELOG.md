@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.253.0
+
+- **Valentine's motion illusions**, three new styles: *whirls* (heart vortex, heart tunnel, heart flower), *passing by* (love arrows, kissing lips, balloons, linked hearts) and *beating* (a heart on turning rays, on sliding stripes, or made of little hearts).
+- **Mushrooms**: *melting mushrooms* drip into a pool in four looks (glossy, rainbow stripes, op art, dithered), and a *trippy 3D garden* pulses with color from the caps to the background.
+- **Silk rings**: sheets of silk open from the middle, crumple and drift out, in seven color sets.
+- **Figures made of leaves**: people who form out of leaves, petals or pixels, act out a small moment and blow away again; with whirlwinds, a moving camera and clear specks of dust.
+- **Whirling words**, **split solids**, **brush loops**, **torn suns**, **pattern snakes** and **comb strokes**.
+- All of them make videos that loop. Styles whose colors run or pulse: add a note about flashing colors where you post them.
+
 ## 1.252.6
 
 - **Letters with color gradients**: no more stray slivers between the strokes of a letter.

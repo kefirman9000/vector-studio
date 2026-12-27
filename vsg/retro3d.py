@@ -1018,3 +1018,21 @@ GENERATORS.update(_g78.GENERATORS)
 from . import geoart79 as _g79  # noqa: E402  melting faces, windows, a town
 STYLES.update(_g79.STYLES)
 GENERATORS.update(_g79.GENERATORS)
+from . import geoart80 as _g80  # noqa: E402  bodies the wind takes apart
+STYLES.update(_g80.STYLES)
+GENERATORS.update(_g80.GENERATORS)
+from . import geoart81 as _g81  # noqa: E402  whirlpools of dots
+STYLES.update(_g81.STYLES)
+GENERATORS.update(_g81.GENERATORS)
+from . import geoart82 as _g82  # noqa: E402  bodies of light
+STYLES.update(_g82.STYLES)
+GENERATORS.update(_g82.GENERATORS)
+from . import geoart83 as _g83  # noqa: E402  drawn with patterns
+STYLES.update(_g83.STYLES)
+GENERATORS.update(_g83.GENERATORS)
+from . import geoart84 as _g84  # noqa: E402  melting mushrooms
+STYLES.update(_g84.STYLES)
+GENERATORS.update(_g84.GENERATORS)
+from . import geoart85 as _g85  # noqa: E402  rings of silk
+STYLES.update(_g85.STYLES)
+GENERATORS.update(_g85.GENERATORS)

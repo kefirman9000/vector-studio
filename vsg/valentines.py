@@ -816,3 +816,6 @@ STYLES["mood_love"], GENERATORS["mood_love"] = _md.STYLES["mood_love"], _md.GENE
 from . import geoart79 as _g79  # noqa: E402
 STYLES.update(_g79.LOVE_S)
 GENERATORS.update(_g79.LOVE_G)
+from . import geoart86 as _g86  # noqa: E402  whirls, arrows, balloons, beating hearts
+STYLES.update(_g86.STYLES)
+GENERATORS.update(_g86.GENERATORS)
