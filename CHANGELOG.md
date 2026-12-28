@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.264.0
+
+- **Effects for the graffiti and for the motion illusions** (Valentine's Day, the other holidays, Retro 3D): pixels, print dots or engraved lines on the hearts or the writing, on the background, or on everything. "A mix, every one its own" gives each heart an effect of its own. The colours run on in videos. The silk hearts, the melting hearts and the glass ball illusions take an effect on the whole picture.
+- The size of the graffiti can be set.
+- Every kind of design remembers its own choices while the app is open, and what was put on is told in the keywords.
+
 ## 1.263.1
 
 - Videos with an effect on the whole picture make files less than a third as large (on every quality but High).

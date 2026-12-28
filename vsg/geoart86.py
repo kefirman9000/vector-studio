@@ -253,6 +253,8 @@ def love_beat(rng, W, H, pal=None):
     ring = _clip(_put_in(S, HEART, cx, cy + m * 0.01, R * 1.10), big, SUB)   # a hoop that hides where the two meet
     rim = _put_in(S, HEART, cx, cy + m * 0.01, R * 1.10)
     inner, outer = _fat(big, -hair * 0.96), _clip(S.wide, _fat(rim, hair * 0.96), SUB)
+    if lay != "mosaic":
+        S.doc.hero = rim                                                      # (for effects: the large heart as one, vsg/press.py)
     if lay == "mosaic":                                                       # a large heart out of small ones, heart in heart: these swell, those round it shrink
         gap = m / ch([15, 17, 19])
         Y0, near = cy + m * 0.01, {}

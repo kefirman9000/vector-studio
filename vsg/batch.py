@@ -277,6 +277,9 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         refine(doc, style)             # curves drawn with too few points get rounded off
         if rp.trim:                    # and what the rounding pushed over the edge is cut again
             trim_doc(doc)
+        from . import anim, press
+        if press.wanted(rp) and anim.t() is None and press.takes(style):
+            press.dress(doc, info, style, seed)      # pixels, dots or lines that were asked for
         doc.guard_all()                # the hole rule: letters, rings and badges never get their holes filled
         kinds = _fonts.used_kinds()
         if kinds:                      # the lettering style is worth a keyword or two

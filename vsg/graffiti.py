@@ -90,6 +90,18 @@ def _circle(x, y, r, n=18):
     return [(x + r * math.cos(TAU * i / n), y + r * math.sin(TAU * i / n)) for i in range(n)]
 
 
+def _wall(k):
+    """What has been drawn so far is the page itself: it gets a layer of its own (effects can go on the writing alone, vsg/press.py)."""
+    L = k.doc.layer(k.layer)
+    if L:
+        old = [q for n, q in k.doc.layers if n == "Wall"]
+        if old:
+            old[0].extend(L)
+        else:
+            k.doc.layers.insert(0, ("Wall", list(L)))
+        k.doc.layer(k.layer).clear()
+
+
 def _brick(k, page, rng, W, H, c, line):
     """A wall behind it all."""
     h = min(W, H) / rng.choice([13, 16, 19])
@@ -102,6 +114,7 @@ def _brick(k, page, rng, W, H, c, line):
             T.setdefault(rng.choice([0, 0, 0, 1, 2, 3]), []).append([(x + g, y + g), (x + w - g, y + g), (x + w - g, y + h - g), (x + g, y + h - g)])
     for q, R in T.items():
         k.put(_clip(_union(_px(R)), page, AND), mix(c, "#000000" if q in (1, 3) else "#FFFFFF", (0, 0.05, 0.05, 0.1)[q]))
+    _wall(k)
 
 
 # ---------------------------------------------------------------- hand style
@@ -795,6 +808,7 @@ def graf_dither(rng, W, H, pal=None):
          "glow": lambda x, y: max(0, 1.1 - math.hypot((x - cx) / (0.62 * (x1 - x0) + 0.1 * W), (y - cy) / (0.8 * (y1 - y0) + 0.1 * H))),
          "waves": lambda x, y: 0.5 + 0.5 * math.sin(6 * y / H + 1.5 * math.sin(4 * x / W + ph) + ph)}[how]
     _grain(k, page, page, ground, g, cell, 0, 0)
+    _wall(k)
     n = 26
     lw = max(cell if pixel else 0, 0.034 * s)
     ang, depth = ch([0.6, 0.95, 1.57, 2.3]), v(0.14, 0.26) * s
@@ -838,6 +852,7 @@ def graf_dissolve(rng, W, H, pal=None):
     whole = _join_all(shapes)
     x0, y0, x1, y1 = [q / SC for q in bounds(whole)]
     _grain(k, page, page, ground, {"down": lambda x, y: y / H, "up": lambda x, y: 1 - y / H, "glow": lambda x, y: max(0, 1 - math.hypot((x - W / 2) / (0.7 * W), (y - H / 2) / (0.7 * H)))}[ch(["down", "up", "glow"])], c, 0, 0)
+    _wall(k)
     way = ch(["right", "right", "left", "up", "down"])
     pos = {"right": lambda x, y: (x - x0) / (x1 - x0), "left": lambda x, y: (x1 - x) / (x1 - x0), "up": lambda x, y: (y1 - y) / (y1 - y0), "down": lambda x, y: (y - y0) / (y1 - y0)}[way]
     dx, dy = {"right": (1, -0.25), "left": (-1, -0.25), "up": (0.2, -1), "down": (0.1, 1)}[way]
@@ -944,6 +959,7 @@ def graf_ink(rng, W, H, pal=None):
     elif g == "fade":
         up = rng.random() < 0.5
         screen(page, lambda x, y: (y / H if up else 1 - y / H) * 1.15 - 0.2, b, h2)
+        _wall(k)
     else:
         P = _px([[(0, H * 0.2), (W, H * v(0.08, 0.2)), (W, H * 0.8), (0, H * v(0.8, 0.92))]])
         screen(P, lambda x, y: 0.25 + 0.7 * x / W, b, h2)
@@ -976,6 +992,7 @@ def graf_glitch(rng, W, H, pal=None):
     whole = _join_all(shapes)
     x0, y0, x1, y1 = [q / SC for q in bounds(whole)]
     _grain(k, page, page, ground, lambda x, y: y / H, c, 0, 0)
+    _wall(k)
     lw = 0.034 * s
     depth = v(0.12, 0.2) * s
     solid = _block(k, off(whole, lw), depth, ch([0.8, 1.3, 1.57]))
@@ -1048,6 +1065,7 @@ def graf_sticker(rng, W, H, pal=None):
             for j in range(int(H / m * 12)):
                 for e in (-1, 1):
                     put(_px([_circle(x + e * m * 0.022, (j + 0.5) * m / 12, m * 0.006)]), seam)
+        _wall(k)
     k.frame(0, 0, m, page)
     X, Y = W / m, H / m
     big = ch([0.62, 0.5, 0.42])

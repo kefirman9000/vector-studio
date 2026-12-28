@@ -19,6 +19,11 @@ METAL = (("Effects", [("fx_all", "Whole picture", {**_turn(press.FX), "A mix, ev
          ("Balls (styles that have them)", [("ball_kind", "Kind", _turn(geoart98.KINDS)), ("ball_move", "What they do", _turn(geoart98.MOVES)),
                                             ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})]),
          ("Size", [("logo_size", "Logo", (0.4, 1.1)), ("ball_scale", "Balls", (0.4, 2.0))]))
+_GRAIN = ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})
+_ALL = ("fx_all", "Whole picture", {**_turn(press.FX), "A mix, every part its own": "mix"})
+GRAF = (("Effects", [_ALL, ("fx_logo", "Writing", _turn(press.PIECE_FX)), ("fx_page", "Background", _turn(press.FX)), _GRAIN]), ("Size", [("logo_size", "Writing", (0.4, 1.1))]))
+SCENE = (("Effects", [_ALL, ("fx_logo", "Hearts and shapes", _turn(press.PIECE_FX)), ("fx_page", "Background", _turn(press.FX)), _GRAIN]),)
+ONE = (("Effects", [("fx_all", "Whole picture", _turn(press.FX)), _GRAIN]),)
 LOOKS = (
     (("dot_eyes",), _ILLU[:2]),
     (("eye_swarm",), _ILLU[:2]),
@@ -37,6 +42,7 @@ class MoreMode:
         self.s_like = None
         self.s_looks = {key: tk.StringVar(value=next(iter(names))) for _st, rows in LOOKS for key, _lab, names in rows}
         self.s_metal = {key: tk.DoubleVar(value=1.0) if isinstance(names, tuple) else tk.StringVar(value=next(iter(names))) for _t, rows in METAL for key, _lab, names in rows}
+        self._s_fx_first = {k: v.get() for k, v in self.s_metal.items()}
         known = {(c, k) for c, (_kd, m) in batch.CATEGORIES.items() for k in m.STYLES}
         pairs = lambda name: [p for p in (tuple(x.split("|", 1)) for x in self.ui.get(name) or [] if isinstance(x, str) and "|" in x) if p in known]
         self.s_favs = pairs("fav_styles")
@@ -215,6 +221,7 @@ class MoreMode:
 
     def _simple_looks_box(self):
         self._own_logo_box()
+        self._fx_box()
         rows = self._looks_of(getattr(self, "_s_style_keys", {}).get(self.s_style.get()))
         old = getattr(self, "_s_looks_row", None)
         alive = bool(old is not None and old.winfo_exists())
@@ -249,13 +256,62 @@ class MoreMode:
             self.s_looks[key].set(next((n for n, v in names.items() if v == p.get(key, "auto")), next(iter(names))))
 
     # ------------------------------------------------------------- the metal logos: effects, balls, sizes
-    def _metal_now(self):
+    def _fx_kind(self, cat=None, style=None):
+        """Which window fits: (its name, its title, its rows), or None where there are no effects."""
+        cat = self.s_cat.get() if cat is None else cat
+        style = getattr(self, "_s_style_keys", {}).get(self.s_style.get()) if style is None else style
+        if cat == "Metal band logos":
+            return "metal", "Metal logos: effects, balls, size", METAL
+        if cat == "Graffiti writing":
+            return "graffiti", "Graffiti: effects, size", GRAF
+        if style in press.scenes():
+            return ("one", "Effects", ONE) if style in press.WHOLE else ("scene", "Effects", SCENE)
+        return None
+
+    def _metal_now(self, kind=None):
         """What is chosen in the window, as settings."""
+        kind = kind or self._fx_kind()
         return {key: round(self.s_metal[key].get(), 2) if isinstance(names, tuple) else names.get(self.s_metal[key].get(), next(iter(names.values())))
-                for _t, rows in METAL for key, _lab, names in rows}
+                for _t, rows in (kind[2] if kind else ()) for key, _lab, names in rows}
+
+    def _fx_turn(self):
+        """Another category or style: its own choices come back, the window of the last one goes."""
+        kind = self._fx_kind()
+        name, was = kind[0] if kind else "", getattr(self, "_s_fx_name", "")
+        if name == was:
+            return
+        mem = self.__dict__.setdefault("_s_fx_mem", {})
+        if was:
+            mem[was] = {k: v.get() for k, v in self.s_metal.items()}
+        self._s_fx_name = name
+        for k, v in self.s_metal.items():
+            v.set(mem.get(name, {}).get(k, self._s_fx_first[k]))
+        win = getattr(self, "_s_metal_win", None)
+        if win is not None and win.winfo_exists():
+            win.destroy()
+        self._s_metal_was = None
+
+    def _fx_box(self):
+        """While a motion illusion is chosen: the button for its effects."""
+        self._fx_turn()
+        kind = self._fx_kind()
+        old = getattr(self, "_s_fx_row", None)
+        alive = bool(old is not None and old.winfo_exists())
+        if not kind or kind[0] not in ("scene", "one"):
+            if alive:
+                old.destroy()
+                self.s_extra.configure(height=1)
+            return
+        if not alive:
+            box = self._s_fx_row = ttk.Frame(self.s_extra)
+            box.pack(fill="x", pady=(8, 0))
+            self._s_metal_btn = ttk.Button(box, command=self._metal_open)
+            self._s_metal_btn.pack(side="left")
+        self._metal_label()
 
     def _metal_from(self, p):
-        for _t, rows in METAL:
+        kind = self._fx_kind()
+        for _t, rows in kind[2] if kind else ():
             for key, _lab, names in rows:
                 if isinstance(names, tuple):
                     self.s_metal[key].set(p.get(key, 1.0))
@@ -265,11 +321,12 @@ class MoreMode:
 
     def _metal_label(self):
         """The button tells how many things are chosen."""
-        b = getattr(self, "_s_metal_btn", None)
-        if b is not None and b.winfo_exists():
-            first = {key: 1.0 if isinstance(names, tuple) else next(iter(names.values())) for _t, rows in METAL for key, _lab, names in rows}
+        b, kind = getattr(self, "_s_metal_btn", None), self._fx_kind()
+        if b is not None and b.winfo_exists() and kind:
+            first = {key: 1.0 if isinstance(names, tuple) else next(iter(names.values())) for _t, rows in kind[2] for key, _lab, names in rows}
             n = sum(v != first[k] for k, v in self._metal_now().items())
-            b.configure(text=f"🎛 Effects, balls, size{f' ({n})' if n else '…'}")
+            what = {"metal": "Effects, balls, size", "graffiti": "Effects, size"}.get(kind[0], "Effects")
+            b.configure(text=f"🎛 {what}{f' ({n})' if n else '…'}")
 
     def _metal_changed(self, _e=None):
         self._metal_label()
@@ -290,14 +347,17 @@ class MoreMode:
         if win is not None and win.winfo_exists():
             win.lift()
             return
+        kind = self._fx_kind()
+        if not kind:
+            return
         win = self._s_metal_win = tk.Toplevel(self)
-        win.title("Metal logos: effects, balls, size")
+        win.title(kind[1])
         win.transient(self)
         win.resizable(False, False)
         f = ttk.Frame(win, padding=16)
         f.pack(fill="both", expand=True)
         r = 0
-        for title, rows in METAL:
+        for title, rows in kind[2]:
             ttk.Label(f, text=title, style="Title.TLabel").grid(row=r, column=0, columnspan=2, sticky="w", pady=(0 if not r else 14, 4))
             r += 1
             for key, lab, names in rows:

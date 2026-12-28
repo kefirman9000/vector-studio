@@ -385,6 +385,9 @@ def reframe(doc, frame):
         for _n, shapes in doc.layers:
             for sh in shapes:
                 sh.path = sh.path.map(lambda x, y: (x - x0, y - y0))
+        if getattr(doc, "hero", None):
+            from .overprint import SC
+            doc.hero = [[(int(x - x0 * SC), int(y - y0 * SC)) for x, y in r] for r in doc.hero]
     doc.width, doc.height = w, h
     return doc
 
@@ -452,6 +455,8 @@ def _turned(mod, style, seed, W, H, mood, season, params, tt, secs):
     old, info, meta, at = _TURNED[key]
     on = at - _gone(tt, secs)
     doc = Doc(old.width, old.height, old.background, old.clip)
+    if getattr(old, "hero", None):
+        doc.hero = old.hero
     for name, shapes in old.layers:
         doc.layer(name).extend(Shape(q.path, q.fill.turned(on), q.stroke, q.width, q.cap, q.join, q.evenodd) if isinstance(q.fill, Tint) else q for q in shapes)
     return doc, dict(info), dict(meta)
@@ -478,6 +483,13 @@ def draw(mod, style, seed, W, H, mood, season, params, tt, act=None, secs=10.0, 
             from . import fx
             fx.apply(style, doc, getattr(mod, "__name__", None))
         reframe(doc, frame)
+        if tt is not None and press.wanted(params) and press.takes(style):
+            from . import params as _pp
+            tok6 = _pp.use(params if isinstance(params, _pp.RenderParams) else _pp.RenderParams.from_dict(params or {}))
+            try:
+                press.dress(doc, None, style, seed)
+            finally:
+                _pp.reset(tok6)
         return doc, info, meta
     finally:
         _T.reset(tok)

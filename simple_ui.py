@@ -660,8 +660,13 @@ class SimpleMode:
             row.pack(fill="x", pady=(6, 0))
             for i, (key, lab) in enumerate(LETTERING[cat]):
                 self._simple_dial(row, i, key, lab)
+            self._fx_turn()
             if cat == "Metal band logos":
                 self._s_logo_line()
+            elif cat == "Graffiti writing":
+                self._s_metal_btn = ttk.Button(self.s_line, command=self._metal_open)
+                self._s_metal_btn.pack(side="left")
+                self._metal_label()
         elif cat == "Calendars":
             y = datetime.date.today().year
             opt("Year", self.s_year, [NEXT_YEAR] + [str(v) for v in range(y, y + 4)], 10)
@@ -976,8 +981,9 @@ class SimpleMode:
         if pick in LIQUID:
             rp.finish = FINISHES.get(self.s_finish.get(), "auto")
         rp.win_motion, rp.win_back = self.ui.get("vid_windows", "auto"), self.ui.get("vid_winback", "auto")
-        if cat == "Metal band logos" and self.s_cat.get() == cat:
-            rp.logo_move = self.ui.get("logo_move", "auto")
+        if self.s_cat.get() == cat:
+            if cat == "Metal band logos":
+                rp.logo_move = self.ui.get("logo_move", "auto")
             for key, v in self._metal_now().items():
                 setattr(rp, key, v)
         if cat == "Icon sets" and self.s_theme.get() != "(any)":

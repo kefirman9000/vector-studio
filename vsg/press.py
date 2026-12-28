@@ -14,6 +14,7 @@ from .geoart import AND, SUB
 
 FX = {"none": "As drawn", "pixel": "Dithered pixels", "mosaic": "Big pixels", "bit": "Black and white pixels", "cmyk": "CMYK dots", "ink": "Black ink dots", "lines": "Engraved lines", "random": "Surprise me"}
 BALL_FX = {**FX, "mix": "A mix, every ball its own"}
+PIECE_FX = {**FX, "mix": "A mix, every one its own"}
 GRAIN = {"fine": "Fine", "medium": "Medium", "coarse": "Coarse"}
 REAL = [k for k in FX if k not in ("none", "random")]
 CELLS = {"pixel": (240, 170, 110), "bit": (240, 170, 110), "mosaic": (84, 54, 34)}     # on the short side of the page
@@ -133,19 +134,21 @@ def _whole(img, kind, grain, mask):
     return np.clip(out + 0.5, 0, 255).astype(np.uint8), mask
 
 
-def paint(img, fx, letters, balls):
+def paint(img, fx, letters, balls, masks=None):
     """img: h x w x 3. letters: how much each place belongs to the logo (0..1). balls: [(x, y, radius, number)] in pixels."""
     h, w = img.shape[:2]
     src, grain = img, fx["grain"]
     out = img.astype(np.float32)
-    every = {fx["page"], fx["logo"], *(fx["balls"][q[3] % 64] for q in balls)}
+    every = {fx["page"], fx["logo"], *(fx["balls"][q[3] % 64] for q in balls)} if masks is None else {fx["page"], *masks}
     if len(every) == 1:
         return _whole(src, every.pop(), grain, None)[0]
     groups = {}
     for x, y, r, no in balls:
         groups.setdefault(fx["balls"][no % 64], []).append((x, y, r))
     all_balls = np.zeros((h, w), np.float32)
-    masks = {}
+    for M in (masks or {}).values():
+        all_balls = np.maximum(all_balls, M)
+    masks = dict(masks or {})
     for kind, L in groups.items():
         M = masks[kind] = np.zeros((h, w), np.float32)
         for x, y, r in L:
@@ -156,9 +159,9 @@ def paint(img, fx, letters, balls):
         all_balls = np.maximum(all_balls, M)
     if fx["page"] != "none":
         q = _whole(src, fx["page"], grain, None)[0]
-        k = ((1 - letters) * (1 - all_balls))[..., None]
+        k = ((1 - (0 if letters is None else letters)) * (1 - all_balls))[..., None]
         out += (q - out) * k
-    if fx["logo"] != "none":
+    if fx["logo"] != "none" and letters is not None:
         q, M = _whole(src, fx["logo"], grain, letters)
         out += (q - out) * (M * (1 - all_balls))[..., None]
     for kind, M in masks.items():
@@ -178,8 +181,9 @@ def _cover(W, H, G, side):
     return np.asarray(render(d, side).convert("L")).astype(np.float32) / 255
 
 
-def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass")):
-    """Lay the effects over a finished design. letters: its logo as clipper polygons; balls: [(x, y, radius, number)]."""
+def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass"), groups=None):
+    """Lay the effects over a finished design. letters: its logo as clipper polygons; balls: [(x, y, radius, number)]; groups: {effect: polygons}
+    in place of the balls."""
     from .export import render
     from .geoart61 import _pixels
     from .geoart69 import _areas
@@ -189,7 +193,7 @@ def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass")):
     m, side = min(W, H), round(max(W, H) / min(W, H) * 1080)
     img = np.asarray(render(doc, side).convert("RGB"))
     page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
-    groups = {}
+    groups = {k: _clip(G, page, AND) for k, G in groups.items()} if groups else {}
     for x, y, r, no in balls:
         groups.setdefault(fx["balls"][no % 64], []).extend(_clip(_disc(x, y, r), page, AND))
     Gb = _union([q for L in groups.values() for q in L]) if groups else []
@@ -264,3 +268,120 @@ def pc_offset(G, d):
     o = pc.PyclipperOffset(2, 200)
     o.AddPaths(G, pc.JT_MITER, pc.ET_CLOSEDPOLYGON)
     return o.Execute(d)
+
+
+# ---------------------------------------------------------------- pictures of many things: the motion illusions and the graffiti
+WHOLE = {"love_silk", "love_melt", "orb_illusion", "orb_motion"}              # one picture all over: nothing can be told apart in them
+_AREA = {}
+
+
+def scenes():
+    """The motion illusions that take effects (their shapes stand still, only the colours run)."""
+    from . import anim
+    return (set(anim.TURNING) - {"phantom_grind", "grind_haze"}) | WHOLE
+
+
+def takes(style):
+    return style.startswith("graf_") or style in scenes()
+
+
+def _pieces(doc):
+    """Everything that lies on the page, one by one: [polygons of one thing with its holes]."""
+    from .core import subpaths
+    from .overprint import SC
+    hero = getattr(doc, "hero", None)
+    if hero:
+        return [list(hero)]
+    P = pc.Pyclipper()
+    for name, L in doc.layers:
+        for s in L:
+            if not s.fill or name == "Wall":                                  # (that belongs to the page itself)
+                continue
+            R = [[(int(x * SC), int(y * SC)) for x, y in r] for r in subpaths(s.path) if len(r) > 2]
+            R = pc.SimplifyPolygons(R, pc.PFT_EVENODD if s.evenodd else pc.PFT_NONZERO)
+            if R:
+                P.AddPaths(R, pc.PT_SUBJECT, True)
+    try:
+        tree = P.Execute2(pc.CT_UNION, pc.PFT_NONZERO, pc.PFT_NONZERO)
+    except pc.ClipperException:
+        return []
+    out, todo = [], list(tree.Childs)
+    least = (0.004 * min(doc.width, doc.height) * SC) ** 2
+    while todo:
+        q = todo.pop()
+        if abs(pc.Area(q.Contour)) > least:
+            out.append([q.Contour] + [c.Contour for c in q.Childs])
+        for c in q.Childs:
+            todo.extend(c.Childs)
+    out.sort(key=lambda G: (round(min(p[1] for p in G[0]) / SC / doc.height * 6), min(p[0] for p in G[0])))
+    return out
+
+
+def _parts(doc, style, seed):
+    """(the effects, {effect: polygons})."""
+    fx = plan((style, seed))
+    p = params.get()
+    if style in WHOLE:
+        if p.fx_all == "none":
+            return None, None
+        return dict(fx, logo=fx["page"]), {}
+    G = _pieces(doc)
+    kinds = [fx["logo"]] * len(G)
+    if p.fx_logo == "mix" and p.fx_all == "none" or p.fx_all == "mix":
+        g, last = random.Random(zlib.crc32(repr((style, seed, "mix")).encode())), None
+        for i in range(len(G)):
+            last = kinds[i] = g.choice([k for k in REAL if k != last and (k != fx["page"] or fx["page"] == "none")])
+    out = {}
+    for k, q in zip(kinds, G):
+        out.setdefault(k, []).extend(q)
+    return fx, out
+
+
+def dress(doc, info, style, seed):
+    """Put what was asked for on a finished design. Called for the still picture (vsg/batch.py) and for every frame of a video (vsg/anim.py)."""
+    from . import anim
+    if anim.t() is None and not anim.QUICK.get():
+        fx, groups = _parts(doc, style, seed)
+        if fx:
+            vector(doc, fx, None, [], ("Page effect", "Shapes effect", "Shapes effect"), groups)
+            told(info, fx, groups)
+        return doc
+    key = (style, seed, doc.width, doc.height, repr(params.get()))
+    if key not in _AREA:
+        _AREA.clear()
+        _AREA[key] = (*_parts(doc, style, seed), {})
+    fx, groups, masks = _AREA[key]
+    if not fx:
+        return doc
+    if info is not None:
+        told(info, fx, groups)
+    old = Doc(doc.width, doc.height, doc.background, doc.clip)
+    old.layers, old.paint = doc.layers, getattr(doc, "paint", None)
+    m = min(doc.width, doc.height) * 1e-5 * (1 + (anim.t() or 0.0))
+    from .core import polygon
+    doc.layers = []
+    doc.add("Page", Shape(polygon([(0, 0), (m, 0), (0, m)]), fill="#808080"))
+
+    def look(w, h):
+        from .export import render
+        img = np.asarray(render(old, max(w, h), supersample=2).convert("RGB").resize((w, h)))
+        if (w, h) not in masks:
+            masks.clear()
+            masks[w, h] = {}
+            for k, G in groups.items():
+                a = np.asarray(Image.fromarray((_cover(old.width, old.height, G, max(w, h)) * 255).astype(np.uint8)).resize((w, h)))
+                masks[w, h][k] = a.astype(np.float32) / 255
+        return Image.fromarray(paint(img, fx, None, [], masks[w, h]))
+    doc.paint = look
+    return doc
+
+
+WORDS = {"pixel": ["pixel art", "dither"], "mosaic": ["pixelated", "pixel"], "bit": ["1 bit", "dither", "black and white"], "cmyk": ["cmyk", "halftone", "print dots"],
+         "ink": ["halftone", "ink", "dots"], "lines": ["engraving", "line art", "etching"]}
+
+
+def told(info, fx, groups=()):
+    """Keywords for what was put on."""
+    L = [w for k in dict.fromkeys([fx["page"], fx["logo"], *groups]) if k in WORDS for w in WORDS[k]]
+    tags = list(info.get("tags", []))
+    info["tags"] = tags[:4] + [w for w in dict.fromkeys(L) if w not in tags][:5] + tags[4:]
