@@ -247,6 +247,12 @@ GLOW = {"neon_sign": 1.6, "adult_laptop": 1.4, **{k: 0.0 for k in ("ball_field",
         **{k: 0.25 for k in LIVE if k.startswith(("echo_", "pixel_"))}}              # extra-strong light for neon; other dark designs get 0.55
 
 
+def _whole_page(params):
+    """Is there an effect on the background? Then nothing smooth is left that could show steps."""
+    get = (lambda k: params.get(k, "none")) if isinstance(params, dict) else (lambda k: getattr(params, k, "none"))
+    return get("fx_all") != "none" or get("fx_page") != "none"
+
+
 def _logo_move(params):
     from . import sway
     return sway.asked(params)
@@ -803,8 +809,8 @@ def _encoder_args(fmt, quality, encoder, style=None):
     if fmt == "mov":
         return ["-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le", "-vendor", "apl0"], "ProRes"
     crf = QUALITY.get(quality, QUALITY["high"])[1]
-    if style in DOTTY and quality != "high" and encoder != "gpu":
-        return ["-c:v", "libx264", "-preset", "medium", "-tune", "animation", "-crf", str(crf + 7), "-pix_fmt", "yuv420p", "-movflags", "+faststart"], "x264"
+    if (style in DOTTY or style in ("dots", "page of dots")) and quality != "high" and encoder != "gpu":
+        return ["-c:v", "libx264", "-preset", "medium", "-tune", "animation", "-crf", str(crf + (13 if style == "page of dots" else 7)), "-pix_fmt", "yuv420p", "-movflags", "+faststart"], "x264"
     if quality != "high" and encoder != "gpu":                    # the processor packs much tighter than a graphics card; drawing takes far longer anyway
         return ["-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-crf", str(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart"], "x264"
     if encoder in ("auto", "gpu") and nvenc_ok():
@@ -852,14 +858,16 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     margin = 1.0 + (1.15 * amp * 2 if base in PAN or base in ("drift", "push_pan") else (0.12 if base == "roll" else 0.0))
     rw = int(round(out_w * margin))
     n = max(2, int(round(seconds * fps)))
-    enc, enc_name = _encoder_args(fmt, quality, encoder, style)
+    from . import press
+    dots = press.wanted(params)                                  # a page of dots or pixels: they hide what the packing leaves out
+    enc, enc_name = _encoder_args(fmt, quality, encoder, ("page of dots" if _whole_page(params) else "dots") if dots else style)
     if encoder == "gpu" and enc_name != "NVENC" and fmt != "mov":
         enc_name = "x264 (no NVIDIA encoder found)"
     gl = glow_amount(style, doc0.background) if glow and camera != "sway" else 0.0      # (a glow would wash out the carved edges)
     # soft shading: the last steps are evened out in ten bits, with a grain that is too fine to see. It lies still: grain that
     # changes with every picture cannot be packed, and made the files up to thirty times bigger
     from .bands import soft, video_filter
-    smooth = dither and (gl > 0 or style == "liquid_silk" or soft(render(doc0, 600)))
+    smooth = dither and not (dots and _whole_page(params)) and (gl > 0 or style == "liquid_silk" or soft(render(doc0, 600)))
     vf = ["-vf", video_filter(min(out_w, out_h), quality != "standard")] if smooth else []
     if smooth and "libx264" in enc:                              # and the packing leaves it alone
         k = enc.index("-tune")

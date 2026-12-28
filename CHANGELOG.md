@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.263.1
+
+- Videos with an effect on the whole picture make files less than a third as large (on every quality but High).
+
 ## 1.263.0
 
 - **Effects for the metal logos**: dithered pixels, big pixels, black and white pixels, CMYK dots, black ink dots or engraved lines, on the logo, the balls, the background or the whole picture, fine to coarse. "A mix" gives every ball (or every part) its own, "Surprise me" picks one. They are real shapes in the vector files, and move along in videos.
