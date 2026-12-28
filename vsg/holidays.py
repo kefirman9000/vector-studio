@@ -618,3 +618,6 @@ STYLES["mood_spooky"], GENERATORS["mood_spooky"] = _md.STYLES["mood_spooky"], _m
 from . import geoart79 as _g79  # noqa: E402
 STYLES.update(_g79.LUCK_S)
 GENERATORS.update(_g79.LUCK_G)
+from . import geoart95 as _g95  # noqa: E402  pots of gold, pumpkins, fireworks that seem to move
+for _k in ("luck_trance", "spook_trance", "july_trance"):
+    STYLES[_k], GENERATORS[_k] = _g95.STYLES[_k], _g95.GENERATORS[_k]

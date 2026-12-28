@@ -462,3 +462,6 @@ GENERATORS.update(_metal2.GENERATORS)
 from . import geoart92 as _g92  # noqa: E402  the same in colours that run
 STYLES.update(_g92.STYLES)
 GENERATORS.update(_g92.GENERATORS)
+from . import geoart98 as _g98  # noqa: E402  and seen through glass marbles
+STYLES.update(_g98.STYLES)
+GENERATORS.update(_g98.GENERATORS)

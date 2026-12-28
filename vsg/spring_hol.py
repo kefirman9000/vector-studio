@@ -378,3 +378,5 @@ STYLES["mood_easter"], GENERATORS["mood_easter"] = _md.STYLES["mood_easter"], _m
 from . import geoart79 as _g79  # noqa: E402
 STYLES.update(_g79.EGG_S)
 GENERATORS.update(_g79.EGG_G)
+from . import geoart95 as _g95  # noqa: E402
+STYLES["egg_trance"], GENERATORS["egg_trance"] = _g95.STYLES["egg_trance"], _g95.GENERATORS["egg_trance"]

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.259.0
+
+- **Holiday illusions** that stand still while their colours run: St Patrick's Day (rainbows, pots of gold, clovers, hats), Easter (bunnies, chicks, eggs, daisies), Halloween (cobweb, haunted moon, pumpkins, bats) and the Fourth of July (stars and stripes, fireworks, rockets).
+- **Drifting CMYK inks**: clowns, aliens, animals and big words in four print inks that drift apart and meet again. Type your own word.
+- **Glass marbles** round the psychedelic grindcore and the soft rainbow lettering: what is behind them is seen in them upside down and bent. Takes your own word or logo.
+
 ## 1.258.3
 
 - **Figures of leaves**: the camera goes round them more clearly, and has its best view of the raised hand while the look is held.

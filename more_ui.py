@@ -6,8 +6,8 @@ from tkinter import ttk
 from vsg import anim, batch, clay, geoart76, ratings
 
 FAVORITES = "Favorites"
-OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "liquid_mind")        # styles that can take a logo of the user's own
-ILLUSIONS = set(anim.TURNING) | {"orb_illusion"}
+OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "liquid_mind")        # styles that can take a logo of the user's own
+ILLUSIONS = set(anim.TURNING) | {"orb_illusion", "orb_motion", "grind_marbles", "haze_marbles"}
 # option rows that only some styles have: (styles, [(setting, what it is called, {name: value})])
 LOOKS = (
     (ILLUSIONS, [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "normal", "Faster": "fast"}),

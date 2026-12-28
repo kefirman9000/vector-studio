@@ -1048,3 +1048,6 @@ GENERATORS.update(_g91.GENERATORS)
 from . import geoart93 as _g93  # noqa: E402  a rainbow in whirling water
 STYLES.update(_g93.STYLES)
 GENERATORS.update(_g93.GENERATORS)
+from . import geoart96 as _g96  # noqa: E402  our own pictures in drifting inks
+STYLES.update(_g96.STYLES)
+GENERATORS.update(_g96.GENERATORS)
