@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.260.1
+
+- **The phone page starts again**: it had stopped at "No module named ssl" since logos can be imported (1.257.0). A check now runs the design code the way a phone does before a release (`web/phone_check.py`).
+
 ## 1.260.0
 
 - **Glass balls in worlds that move** (Retro 3D): tunnels, whirls, scrolling patterns and endless floors, with balls of glass, chrome and swirled marble that orbit, drift, bounce or roll. What is seen in the glass is really bent, and moves with the world behind it. The orb illusion from before stays as it is.

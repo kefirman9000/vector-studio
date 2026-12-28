@@ -13,7 +13,6 @@ from PIL import Image, ImageFilter
 
 from .core import Doc, Path, Shape, circle, ellipse, polygon, rect
 from .overprint import SC, _union
-from .uploader import config_dir
 
 SIDE = 1500                                                                   # the picture it is read off, in pixels
 UNIT = 1000                                                                   # the long side of the finished shape
@@ -28,6 +27,11 @@ class NoLogo(ValueError):
 # ---------------------------------------------------------------- SVG: shapes, groups and fills (what logos are made of)
 _NUM = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
 _NAMES = {"black": "#000000", "white": "#FFFFFF", "red": "#FF0000", "green": "#008000", "blue": "#0000FF", "yellow": "#FFFF00", "orange": "#FFA500", "purple": "#800080", "pink": "#FFC0CB", "gray": "#808080", "grey": "#808080", "gold": "#FFD700", "navy": "#000080", "teal": "#008080"}
+
+
+def _home():
+    from .uploader import config_dir                                          # only when it is needed: the phone page has no such thing
+    return config_dir()
 
 
 def _colour(c, now="#000000"):
@@ -340,7 +344,7 @@ def keep(path, inside=False):
     U = shape_of(path, inside)
     name = re.sub(r"[^A-Za-z0-9 _-]+", " ", os.path.splitext(os.path.basename(path))[0]).strip()[:40] or "logo"
     key = hashlib.sha1(json.dumps(U).encode()).hexdigest()[:12]
-    d = os.path.join(config_dir(), "logos")
+    d = os.path.join(_home(), "logos")
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, key + ".json"), "w", encoding="utf-8") as fh:
         json.dump({"name": name, "rings": U}, fh)
@@ -354,7 +358,7 @@ def rings(key):
         return None
     if key not in _KEPT:
         try:
-            with open(os.path.join(config_dir(), "logos", key + ".json"), encoding="utf-8") as fh:
+            with open(os.path.join(_home(), "logos", key + ".json"), encoding="utf-8") as fh:
                 _KEPT[key] = [[(int(x), int(y)) for x, y in r] for r in json.load(fh)["rings"]]
         except (OSError, ValueError, KeyError, TypeError):
             return None

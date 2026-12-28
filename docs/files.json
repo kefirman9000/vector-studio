@@ -1,5 +1,5 @@
 {
-"build": "d1ea60f31b",
+"build": "68686a5435",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -271,7 +271,7 @@
 "vsg/overlays2.py": "edc14d2d7f",
 "vsg/overlays3.py": "a736cdd4ca",
 "vsg/overprint.py": "ccd6647aad",
-"vsg/ownlogo.py": "8bbc22ef1f",
+"vsg/ownlogo.py": "636409e450",
 "vsg/packs.py": "053bb00f19",
 "vsg/palettes.py": "0a6a0d1c11",
 "vsg/pantone2.py": "2a99e64695",
@@ -366,7 +366,7 @@
 "vsg/uploader.py": "d83f441a1b",
 "vsg/valentine2.py": "abbc3599fa",
 "vsg/valentines.py": "a6b9a081a4",
-"vsg/version.py": "56e22a1ef5",
+"vsg/version.py": "42049983ca",
 "vsg/vidfx.py": "ff3b0904e0",
 "vsg/wallpaper.py": "2cd24cba73",
 "vsg/waves2.py": "e3786ffe39",
