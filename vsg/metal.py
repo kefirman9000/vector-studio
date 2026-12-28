@@ -472,6 +472,9 @@ GENERATORS.update(_g99.GENERATORS)
 from . import geoart100 as _g100  # noqa: E402  in coarse pixels
 STYLES.update(_g100.METAL)
 GENERATORS.update(_g100.METALS)
+from . import geoart104 as _g104  # noqa: E402  part of the lava
+STYLES.update(_g104.METAL)
+GENERATORS.update(_g104.METALS)
 
 
 def _pressed(make):

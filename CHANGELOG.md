@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.266.0
+
+- **Grindcore melted into lava** (Metal logos): the word and the wax are one liquid. Lumps run together with the letters, go right through them, colour them and leave in strings. Works with your own word or logo.
+- **Fractal tunnels** (Retro 3D): flowers and crystals, spirals of beads, and lace, as smooth neon, flat colours, cut paper lit from behind, or dithered pixels. The tunnel glides slowly while waves of light run through it, and every wave leaves other colours. Shapes, patterns and colours are all made from the seed: no two are alike.
+- **Floating blobs** (Retro 3D): a group of soft blobs in space with the camera going all the way round.
+
 ## 1.265.2
 
 - No black outline round the marbles, mirror balls and eyeballs any more: the glass only gets a little deeper at its rim, in its own colours. The pixel glass balls have a see-through sheen too.

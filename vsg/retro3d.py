@@ -1060,3 +1060,9 @@ GENERATORS.update(_g99.SWARMS)
 from . import geoart101 as _g101  # noqa: E402  clay creatures
 STYLES.update(_g101.STYLES)
 GENERATORS.update(_g101.GENERATORS)
+from . import geoart102 as _g102  # noqa: E402  blobs in space, the camera going round
+STYLES.update(_g102.STYLES)
+GENERATORS.update(_g102.GENERATORS)
+from . import geoart103 as _g103  # noqa: E402  flowers within flowers
+STYLES.update(_g103.STYLES)
+GENERATORS.update(_g103.GENERATORS)
