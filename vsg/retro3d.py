@@ -1051,3 +1051,6 @@ GENERATORS.update(_g93.GENERATORS)
 from . import geoart96 as _g96  # noqa: E402  our own pictures in drifting inks
 STYLES.update(_g96.STYLES)
 GENERATORS.update(_g96.GENERATORS)
+from . import geoart97 as _g97  # noqa: E402  glass balls in worlds that move
+STYLES.update(_g97.STYLES)
+GENERATORS.update(_g97.GENERATORS)

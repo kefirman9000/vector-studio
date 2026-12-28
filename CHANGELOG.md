@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.260.0
+
+- **Glass balls in worlds that move** (Retro 3D): tunnels, whirls, scrolling patterns and endless floors, with balls of glass, chrome and swirled marble that orbit, drift, bounce or roll. What is seen in the glass is really bent, and moves with the world behind it. The orb illusion from before stays as it is.
+
 ## 1.259.1
 
 - **Scrolling through Anything now goes through every style**: like a deck of cards, each comes up once before any comes back, and those not seen yet come first. Styles rated down come back later, those rated up sooner. The same goes for Videos, for Any style within a category, and for the phone page.
