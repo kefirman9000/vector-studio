@@ -6,10 +6,16 @@ from .core import Doc, Shape, hex_to_rgb, luminance
 
 SOLID = {"metal_slam", "metal_roots", "metal_drip", "metal_barbed", "metal_blade", "metal_web", "metal_flame", "metal_hair", "metal_cells", "metal_black", "metal_bones",
          "metal_steel", "metal_gore", "metal_own"}
-RELIEF = {"phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors"}
+RELIEF = {"phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes"}
 TAU = math.tau
+MOVES = {"auto": "Auto", "tilt": "3D tilt", "camera": "Camera move"}               # what a user can choose for the metal logos
 TURN, TIP = math.radians(16), math.radians(7)
 ROOM = 1.30                                                                   # how much larger a page is drawn, so that its ends never show
+
+
+def asked(params):
+    """The choice that a design was made with."""
+    return (params.get("logo_move", "auto") if isinstance(params, dict) else getattr(params, "logo_move", "auto")) or "auto"
 
 
 def can(style):

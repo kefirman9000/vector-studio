@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.262.0": [("Metal band logos", "dot_eyes"), ("Retro 3D & dither", "eye_swarm")],
     "1.261.0": [("Metal band logos", "grind_mirrors")],
     "1.260.0": [("Retro 3D & dither", "orb_motion")],
     "1.259.0": [("Holiday scenes", "luck_trance"), ("Spring holidays", "egg_trance"), ("Holiday scenes", "spook_trance"), ("Holiday scenes", "july_trance"), ("Retro 3D & dither", "ink_clowns"), ("Retro 3D & dither", "ink_friends"), ("Retro 3D & dither", "ink_words"), ("Metal band logos", "grind_marbles"), ("Metal band logos", "haze_marbles")],

@@ -3,16 +3,23 @@ styles have (motion illusions, soft blobs)."""
 import tkinter as tk
 from tkinter import ttk
 
-from vsg import anim, batch, clay, geoart76, ratings
+from vsg import anim, batch, clay, geoart76, geoart98, ratings
 
 FAVORITES = "Favorites"
-OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "liquid_mind")        # styles that can take a logo of the user's own
+OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "liquid_mind")        # styles that can take a logo of the user's own
 ILLUSIONS = set(anim.TURNING) | {"orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors"}
 # option rows that only some styles have: (styles, [(setting, what it is called, {name: value})])
+_ILLU = [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "normal", "Faster": "fast"}),
+         ("illu_way", "Direction", {"As designed": "auto", "The other way": "back"}),
+         ("illu_colors", "Colors of the illusion", {"Auto": "auto", **{v[0]: k for k, v in geoart76.ASK.items()}})]
+BALLS = ("grind_marbles", "haze_marbles", "grind_mirrors")                    # styles with balls that can be chosen
+_BALLS = [("ball_kind", "Balls", {v: k for k, v in geoart98.KINDS.items()}), ("ball_move", "What they do", {v: k for k, v in geoart98.MOVES.items()}),
+          ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"}), ("ball_size", "Size", {"Random": "auto", "Small": "small", "Big": "big"})]
 LOOKS = (
-    (ILLUSIONS, [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "normal", "Faster": "fast"}),
-                 ("illu_way", "Direction", {"As designed": "auto", "The other way": "back"}),
-                 ("illu_colors", "Colors of the illusion", {"Auto": "auto", **{v[0]: k for k, v in geoart76.ASK.items()}})]),
+    (BALLS, _BALLS + _ILLU),
+    (("dot_eyes",), _BALLS + _ILLU[:2]),
+    (("eye_swarm",), _ILLU[:2]),
+    (ILLUSIONS, _ILLU),
     (clay.STYLES, [("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()}),
                    ("blob_path", "They travel (video)", {v: k for k, v in clay.PATHS.items()})]),
 )
@@ -219,9 +226,9 @@ class MoreMode:
         box.rows = rows
         box.pack(fill="x", pady=(8, 0))
         for i, (key, lab, names) in enumerate(rows):
-            ttk.Label(box, text=lab, style="Hint.TLabel").grid(row=0, column=i, sticky="w", padx=(0, 10))
-            cb = ttk.Combobox(box, textvariable=self.s_looks[key], values=list(names), state="readonly", width=20)
-            cb.grid(row=1, column=i, sticky="w", padx=(0, 10))
+            ttk.Label(box, text=lab, style="Hint.TLabel").grid(row=i // 4 * 2, column=i % 4, sticky="w", padx=(0, 10))
+            cb = ttk.Combobox(box, textvariable=self.s_looks[key], values=list(names), state="readonly", width=20 if len(rows) < 4 else 13)
+            cb.grid(row=i // 4 * 2 + 1, column=i % 4, sticky="w", padx=(0, 10))
             cb.bind("<<ComboboxSelected>>", lambda e: self._simple_opt_changed("same"))
 
     def _looks_into(self, rp, style):

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.262.0
+
+- **Dithered eyeballs**: round psychedelic grindcore words (Metal logos), and a whole page of them that all watch the same thing (Retro 3D). In pixels, in six sets of inks and in black and white.
+- **What the metal logos do in videos** is a menu on the Create page now: 3D tilt, a camera move, or Auto.
+- **The balls over the psychedelic logos can be chosen**: glass marbles, mirror balls, eyeballs, soap bubbles or all mixed up; how many, how big; and what they do. New: they bounce round the whole screen without ever touching, rise or fall. All of it is random unless something is picked. Designs that were kept before stay as they were.
+- The plain metal logos are among the video scenes now, as they move on their own.
+
 ## 1.261.0
 
 - **Mirror balls over the psychedelic grindcore logos** (Metal logos): balls of chrome at the edges, each with the whole logo in it.

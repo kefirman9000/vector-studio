@@ -1054,3 +1054,6 @@ GENERATORS.update(_g96.GENERATORS)
 from . import geoart97 as _g97  # noqa: E402  glass balls in worlds that move
 STYLES.update(_g97.STYLES)
 GENERATORS.update(_g97.GENERATORS)
+from . import geoart99 as _g99  # noqa: E402  dithered eyeballs
+STYLES.update(_g99.SWARM)
+GENERATORS.update(_g99.SWARMS)

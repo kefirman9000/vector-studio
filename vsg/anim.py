@@ -103,7 +103,7 @@ LIVE.update({k: "the inks drift apart and meet again" for k in ("ink_clowns", "i
 LIVE.update({"love_trance": "roses, letters and hearts seem to move"})
 LIVE.update({"luck_trance": "clovers, coins and rainbows seem to move", "egg_trance": "bunnies, eggs and flowers seem to move", "spook_trance": "bats, pumpkins and cobwebs seem to move", "july_trance": "fireworks and stripes seem to move"})
 LIVE.update({"phantom_desk": "the windows seem to run on for ever"})
-LIVE.update({"grind_marbles": "the lettering seems to move, and bends in drifting marbles", "haze_marbles": "the rainbow runs, and bends in drifting marbles", "grind_mirrors": "the colours run, also in the drifting mirror balls"})
+LIVE.update({"grind_marbles": "the lettering seems to move, and bends in drifting marbles", "haze_marbles": "the rainbow runs, and bends in drifting marbles", "dot_eyes": "the colours run and the eyes look about", "eye_swarm": "the eyes follow something over running colours", "grind_mirrors": "the colours run, also in the drifting mirror balls"})
 LIVE.update({"orb_motion": "the world moves, and bends in the glass"})
 LIVE.update({"orb_illusion": "the pattern seems to move, behind and inside the glass"})
 LIVE.update({"lava_ribbons": "the wax rises and the colours run through the lines", "lava_etched": "the wax rises under the pattern and bends it"})
@@ -120,9 +120,9 @@ LIVE.update({k: "the words run past behind the figure" for k in ("echo_wire", "e
 STEPS = {k: 12 for k, how in LIVE.items() if how in (_TURNS,) or k in ("dither_blobs", "cmyk_blobs", "city_poster", "flag_dither", "os_kit", "os_windows", "os_desktop", "os_goo", "os_melt", "wax_type", "blob_type", "melt_waves")}
 STEPS.update({k: 30 for k in LIVE if k.startswith("echo_")})                       # with a page behind that runs
 STEPS.update({k: 30 for k in ("ink_layers", "metal_layers", "lava_flow", "lava_type", "lava_glass", "lava_tanks", "lava_lab", "lava_layers", "phantom_swirl", "phantom_waves", "phantom_solids", "phantom_icons", "phantom_tiles", "still_spin", "trick_motion", "phantom_lava", "phantom_cubes", "sign_figures", "hatch_city", "glow_word", "linked_letters", "phantom_drip", "phantom_windows", "phantom_city", "love_phantom", "love_vortex", "love_parade", "love_beat", "luck_phantom", "egg_phantom", "phantom_motion", "scribble_heads", "glow_slots", "lava_neon", "tiny_signs", "height_blobs", "hatch_burst", "node_map", "dot_cloth", "dot_clusters", "lava_poster", "lava_lines", "lava_tiles", "lava_windows", "lava_orbs", "blob_lava", "blob_ink", "blob_metal")})
-STEPS.update({k: 30 for k in ("ball_field", "stripe_cloth", "color_flower", "light_lines", "ribbed_glass", "party_letters", "op_cuts", "wave_tiles", "prism_burst", "prism_tiles", "ring_cone", "word_wall", "letter_blocks", "soft_orbs", "foil_letters", "streak_discs", "beam_dots", "ink_mirror", "light_peaks", "liquid_grid", "liquid_page", "liquid_silk", "arrow_map", "quiet_figures", "drift_figures", "flock_figures", "whirl_worlds", "split_solids", "brush_loops", "light_garden", "torn_sun", "pattern_snake", "comb_strokes", "melt_shrooms", "silk_rings", "love_pulse", "love_silk", "love_melt", "lava_ribbons", "lava_etched", "orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors", "phantom_desk", "love_trance", "luck_trance", "egg_trance", "spook_trance", "july_trance", "glass_strokes", "phantom_grind", "grind_haze", "liquid_mind", "ink_clowns", "ink_friends", "ink_words", "flag_inks", "type_space", "sticker_words", "gore_balls", "hidden_lines", "liquid_lava", "love_liquid", "luck_liquid", "filled_letters", "foil_cone", "glass_orbs", "love_foil", "luck_foil", "love_beams", "love_flowers", "luck_prism")})
+STEPS.update({k: 30 for k in ("ball_field", "stripe_cloth", "color_flower", "light_lines", "ribbed_glass", "party_letters", "op_cuts", "wave_tiles", "prism_burst", "prism_tiles", "ring_cone", "word_wall", "letter_blocks", "soft_orbs", "foil_letters", "streak_discs", "beam_dots", "ink_mirror", "light_peaks", "liquid_grid", "liquid_page", "liquid_silk", "arrow_map", "quiet_figures", "drift_figures", "flock_figures", "whirl_worlds", "split_solids", "brush_loops", "light_garden", "torn_sun", "pattern_snake", "comb_strokes", "melt_shrooms", "silk_rings", "love_pulse", "love_silk", "love_melt", "lava_ribbons", "lava_etched", "orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "eye_swarm", "phantom_desk", "love_trance", "luck_trance", "egg_trance", "spook_trance", "july_trance", "glass_strokes", "phantom_grind", "grind_haze", "liquid_mind", "ink_clowns", "ink_friends", "ink_words", "flag_inks", "type_space", "sticker_words", "gore_balls", "hidden_lines", "liquid_lava", "love_liquid", "luck_liquid", "filled_letters", "foil_cone", "glass_orbs", "love_foil", "luck_foil", "love_beams", "love_flowers", "luck_prism")})
 STEPS["ribbed_glass"] = 15
-STEPS.update(grind_marbles=60, haze_marbles=60, grind_mirrors=60, orb_motion=60, ink_clowns=60, ink_friends=60, ink_words=60, flag_inks=60, liquid_mind=60, cmyk_blobs=60, dither_blobs=60, blob_type=60)                    # these glide; only their shapes change in steps (clay.py)
+STEPS.update(grind_marbles=60, haze_marbles=60, grind_mirrors=60, dot_eyes=30, eye_swarm=30, orb_motion=60, ink_clowns=60, ink_friends=60, ink_words=60, flag_inks=60, liquid_mind=60, cmyk_blobs=60, dither_blobs=60, blob_type=60)                    # these glide; only their shapes change in steps (clay.py)
 STEPS["tiny_signs"] = STEPS["sign_figures"] = 15
 STEPS["scribble_heads"] = 8                                                   # as if drawn by hand, one picture after another
 STEPS["soft_orbs"] = STEPS["foil_letters"] = STEPS["glass_orbs"] = STEPS["love_foil"] = STEPS["luck_foil"] = 15
@@ -242,8 +242,19 @@ def _out_size(size, W, H):
     return out_w - out_w % 2, out_h - out_h % 2
 
 
-GLOW = {"neon_sign": 1.6, "adult_laptop": 1.4, **{k: 0.0 for k in ("ball_field", "stripe_cloth", "color_flower", "light_lines", "ribbed_glass", "party_letters", "op_cuts", "wave_tiles", "prism_burst", "prism_tiles", "ring_cone", "word_wall", "letter_blocks", "soft_orbs", "foil_letters", "streak_discs", "beam_dots", "ink_mirror", "light_peaks", "liquid_grid", "liquid_page", "liquid_silk", "arrow_map", "quiet_figures", "drift_figures", "flock_figures", "whirl_worlds", "split_solids", "brush_loops", "light_garden", "torn_sun", "pattern_snake", "comb_strokes", "melt_shrooms", "silk_rings", "love_pulse", "love_silk", "love_melt", "lava_ribbons", "lava_etched", "orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors", "phantom_desk", "love_trance", "luck_trance", "egg_trance", "spook_trance", "july_trance", "glass_strokes", "phantom_grind", "grind_haze", "liquid_mind", "ink_clowns", "ink_friends", "ink_words", "flag_inks", "type_space", "sticker_words", "gore_balls", "hidden_lines", "liquid_lava", "love_liquid", "luck_liquid", "filled_letters", "foil_cone", "glass_orbs", "love_foil", "luck_foil", "love_beams", "love_flowers", "luck_prism", "ink_layers", "metal_layers", "lava_type", "lava_glass", "lava_tanks", "lava_lab", "lava_layers", "phantom_swirl", "phantom_waves", "phantom_solids", "phantom_icons", "phantom_tiles", "still_spin", "trick_motion", "phantom_lava", "phantom_cubes", "sign_figures", "hatch_city", "glow_word", "linked_letters", "phantom_drip", "phantom_windows", "phantom_city", "love_phantom", "love_vortex", "love_parade", "love_beat", "luck_phantom", "egg_phantom", "phantom_motion", "scribble_heads", "glow_slots", "lava_neon", "tiny_signs", "height_blobs", "hatch_burst", "node_map", "dot_cloth", "dot_clusters", "lava_poster", "lava_lines", "lava_tiles", "lava_windows", "lava_orbs", "blob_lava", "blob_ink", "blob_metal", "os_drag", "wax_type", "blob_type", "os_love", "os_luck", "tri_tunnel", "tile_tunnel", "tunnel_light", "morph_tunnel", "vortex_checks", "twist_grid", "moire_circles", "wave_cycles", "deep_wells", "striped_spheres", "op_bulge_grid", "groovy_rays", "flag_type", "flag_duo", "us_days", "flag_brutal", "city_poster", "type_poster", "dither_blobs", "cmyk_blobs", "lava_flow", "os_kit", "os_windows", "os_desktop", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things", "os_popout", "os_goo", "os_melt")},
+GLOW = {"neon_sign": 1.6, "adult_laptop": 1.4, **{k: 0.0 for k in ("ball_field", "stripe_cloth", "color_flower", "light_lines", "ribbed_glass", "party_letters", "op_cuts", "wave_tiles", "prism_burst", "prism_tiles", "ring_cone", "word_wall", "letter_blocks", "soft_orbs", "foil_letters", "streak_discs", "beam_dots", "ink_mirror", "light_peaks", "liquid_grid", "liquid_page", "liquid_silk", "arrow_map", "quiet_figures", "drift_figures", "flock_figures", "whirl_worlds", "split_solids", "brush_loops", "light_garden", "torn_sun", "pattern_snake", "comb_strokes", "melt_shrooms", "silk_rings", "love_pulse", "love_silk", "love_melt", "lava_ribbons", "lava_etched", "orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "eye_swarm", "phantom_desk", "love_trance", "luck_trance", "egg_trance", "spook_trance", "july_trance", "glass_strokes", "phantom_grind", "grind_haze", "liquid_mind", "ink_clowns", "ink_friends", "ink_words", "flag_inks", "type_space", "sticker_words", "gore_balls", "hidden_lines", "liquid_lava", "love_liquid", "luck_liquid", "filled_letters", "foil_cone", "glass_orbs", "love_foil", "luck_foil", "love_beams", "love_flowers", "luck_prism", "ink_layers", "metal_layers", "lava_type", "lava_glass", "lava_tanks", "lava_lab", "lava_layers", "phantom_swirl", "phantom_waves", "phantom_solids", "phantom_icons", "phantom_tiles", "still_spin", "trick_motion", "phantom_lava", "phantom_cubes", "sign_figures", "hatch_city", "glow_word", "linked_letters", "phantom_drip", "phantom_windows", "phantom_city", "love_phantom", "love_vortex", "love_parade", "love_beat", "luck_phantom", "egg_phantom", "phantom_motion", "scribble_heads", "glow_slots", "lava_neon", "tiny_signs", "height_blobs", "hatch_burst", "node_map", "dot_cloth", "dot_clusters", "lava_poster", "lava_lines", "lava_tiles", "lava_windows", "lava_orbs", "blob_lava", "blob_ink", "blob_metal", "os_drag", "wax_type", "blob_type", "os_love", "os_luck", "tri_tunnel", "tile_tunnel", "tunnel_light", "morph_tunnel", "vortex_checks", "twist_grid", "moire_circles", "wave_cycles", "deep_wells", "striped_spheres", "op_bulge_grid", "groovy_rays", "flag_type", "flag_duo", "us_days", "flag_brutal", "city_poster", "type_poster", "dither_blobs", "cmyk_blobs", "lava_flow", "os_kit", "os_windows", "os_desktop", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things", "os_popout", "os_goo", "os_melt")},
         **{k: 0.25 for k in LIVE if k.startswith(("echo_", "pixel_"))}}              # extra-strong light for neon; other dark designs get 0.55
+
+
+def _logo_move(params):
+    from . import sway
+    return sway.asked(params)
+
+
+def moves(style, category=None):
+    """Does a video of this style move without a camera move being asked for? On its own, or as a logo that turns."""
+    from . import sway
+    return is_live(style, category) or style in sway.SOLID and opencv() is not None
 
 
 def video_pairs():
@@ -255,7 +266,7 @@ def video_pairs():
         for st in mod.STYLES:
             if st == "festive":
                 continue
-            if is_live(st, cat) or overlays.themed(cat, st):      # moves, or Auto gives it a fitting extra
+            if (moves(st, cat) and st != "metal_own") or overlays.themed(cat, st):      # moves, or Auto gives it a fitting extra
                 live.append((cat, st))
             elif kind == "pattern":
                 pats.append((cat, st))
@@ -498,7 +509,7 @@ def _camera(motion, tt, amp):
 SLOW_MOVES = ["push_in_slow", "pull_out_slow", "pan_left_slow", "pan_right_slow", "drift_slow"]
 
 
-def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None):
+def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None, logo="auto"):
     """What a video of this design does: (camera, loops). None = skip it (Auto leaves designs that don't move alone).
     extra: a moving overlay (snow, fireworks, hearts) makes any design worth a looping video.
     A design that moves on its own also gets a slow camera move: always when Movement is Lively, about a third of the
@@ -509,6 +520,12 @@ def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None
         if sway.can(style) and opencv() is not None:
             return "sway", True
         motion = "auto"                                          # nothing else can be turned
+    if motion == "auto" and sway.can(style):                     # chosen with the design, on the Create page
+        if logo == "tilt" and opencv() is not None:
+            return "sway", True
+        if logo == "camera":
+            import zlib
+            return SLOW_MOVES[zlib.crc32(f"{seed}|{style}|logo".encode()) % len(SLOW_MOVES)][:None if style in sway.RELIEF else -5], False
     if motion == "auto":
         if style in sway.SOLID and opencv() is not None:
             return "sway", True
@@ -814,7 +831,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     ex = overlays.pick(extra, info0.get("season"), category, style)
     if effect and effect != "none":                              # a picture effect (see vidfx) comes under the extra
         ex = f"fx:{effect}" + (f"+{ex}" if ex else "")
-    p = plan(style, info0.get("kind"), motion, ex, category, seed, action if action in ("calm", "lively", "clay") else None)
+    p = plan(style, info0.get("kind"), motion, ex, category, seed, action if action in ("calm", "lively", "clay") else None, _logo_move(params))
     if p is None:
         return None
     camera, loops = p
@@ -930,16 +947,39 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
 PREVIEW_SECS, PREVIEW_FPS = 4.0, 8          # 32 small frames per moving preview (was 48)
 
 
+_SCENE = {}
+
+
 def preview_frame(args):
     """One small frame of the moving preview the swipe screen plays (runs in the worker pool): the design at loop
     time tt with its movement, its Auto extra and its glow, as a PIL image about `side` pixels across."""
-    category, style, seed, W, H, mood, season, params, tt, side, ex = args
+    category, style, seed, W, H, mood, season, params, tt, side, ex = args[:11]
+    cam = args[11] if len(args) > 11 else None                   # a logo that is turned, or a camera that moves
     _load_cv()
     from . import batch, overlays
     from .export import render
     mod = batch.CATEGORIES[category][1]
-    doc = draw(mod, style, seed, W, H, mood, season, params, tt if is_live(style, category) else None, None, PREVIEW_SECS)[0]
-    img = render(doc, side, supersample=2)
+    from . import sway
+    if cam == "sway" and style in sway.SOLID:
+        from PIL import Image
+        key = (style, seed, W, H, mood, repr(season), repr(params), side)
+        if _SCENE.get("key") != key:
+            d = draw(mod, style, seed, W, H, mood, season, params, None)[0]
+            w, h = render(d, side, supersample=1).size
+            _SCENE.update(key=key, scene=sway.Scene(d, w, h))
+        return Image.fromarray(_SCENE["scene"].frame(*sway.pose(tt, PREVIEW_SECS)))
+    tok = TILT.set(sway.pose(tt, PREVIEW_SECS) if cam == "sway" else None)
+    try:
+        doc = draw(mod, style, seed, W, H, mood, season, params, tt if is_live(style, category) else None, None, PREVIEW_SECS)[0]
+        img = render(doc, side, supersample=2)
+    finally:
+        TILT.reset(tok)
+    if cam and cam != "sway":
+        w, h = img.size
+        img = _crop(render(doc, round(side * 1.16), supersample=2), w, h, *_camera(cam, tt, 0.06), 1.16)
+        if _cv2 is not None:
+            from PIL import Image
+            img = Image.fromarray(img)
     if ex or _cv2 is not None:
         fr = _as_np(img)
         if ex:
@@ -956,10 +996,14 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
     """The frame jobs for a design's moving preview, or [] when it has nothing that moves on Auto."""
     from . import overlays
     ex = overlays.pick("auto", season, category, style)
-    if not (is_live(style, category) or ex):
+    if not (moves(style, category) or ex):
         return []
+    from . import sway
+    logo, cam = sway.asked(params), None
+    if sway.can(style) and opencv() is not None and (logo != "auto" or style in sway.SOLID):
+        cam = plan(style, "scene", "auto", ex, category, seed, None, logo)[0]
     n = int(PREVIEW_SECS * PREVIEW_FPS)
-    return [(category, style, seed, W, H, mood, season, params, i / n, side, ex) for i in range(n)]
+    return [(category, style, seed, W, H, mood, season, params, i / n, side, ex, cam) for i in range(n)]
 
 
 def preview_tile(category, style, seed, W, H, mood, season, params, side=560):

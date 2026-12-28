@@ -35,16 +35,38 @@ def _still(make, rng, W, H, room=1.0):
     return contextvars.copy_context().run(go)
 
 
+# what a user can choose (vsg/params.py: ball_kind, ball_move)
+KINDS = {"auto": "Random", "glass": "Glass marbles", "mirror": "Mirror balls", "eye": "Eyeballs", "bubble": "Soap bubbles", "mixed": "All mixed up"}
+MOVES = {"auto": "Random", "bounce": "Bounce round the screen", "float": "Float at the sides", "circle": "Circle the page", "rise": "Rise up the sides", "fall": "Fall down the sides"}
+MANY, SIZE = {"few": 0.45, "some": 1.0, "many": 1.9}, {"small": 0.68, "big": 1.4}
+
+
 class Glass:
     """The marbles: where they are, and what of the page is seen in them."""
 
     def __init__(o, rng, W, H, kind="glass"):
         o.W, o.H, o.m, o.kind = W, H, min(W, H), kind
         w, h, v, ch, S = W / o.m, H / o.m, rng.uniform, rng.choice, lambda q: math.sin(TAU * q)
-        o.turn = [(rng.random(), rng.random(), ch([-1, 1]), v(0, TAU)) for _ in range(64 if kind != "glass" else 0)]      # (eyes: how each looks about)
-        if kind == "bubble":
-            return o._rise(rng, w, h)
-        if rng.random() < 0.45:                                               # they go round the page in a row, as a frame of the word
+        ask, classic = params.get(), params.get().ball_move == "classic"
+        many = size = 1.0
+        move = None
+        if not classic:
+            q = ask.ball_kind if ask.ball_kind in KINDS else "auto"
+            if q != "auto":
+                kind = q
+            elif kind == "glass":                                             # marbles most of the time
+                kind = ch(["glass"] * 6 + ["mirror", "eye", "bubble", "mixed", "mixed"])
+            move = ask.ball_move if ask.ball_move in MOVES and ask.ball_move != "auto" else ch(["rise", "rise", "bounce", "float"] if kind == "bubble" else ["bounce"] * 3 + ["float"] * 3 + ["circle"] * 2 + ["rise", "fall"])
+            many = MANY.get(ask.ball_many) or ch([0.6, 1.0, 1.0, 1.35])
+            size = SIZE.get(ask.ball_size) or ch([0.85, 1.0, 1.0, 1.15])
+            o.kind = kind
+        o.kinds = [ch(["glass", "glass", "mirror", "eye", "bubble"]) if kind == "mixed" else kind for _ in range(64)] if not classic else [kind] * 64
+        o.turn = [(rng.random(), rng.random(), ch([-1, 1]), v(0, TAU)) for _ in range(64 if kind != "glass" or not classic else 0)]      # (eyes: how each looks about)
+        if classic and kind == "bubble" or move in ("rise", "fall"):
+            return o._rise(rng, w, h, many, size, -1 if move == "fall" else 1)
+        if move == "bounce":
+            return o._bounce(rng, w, h, many, size)
+        if move == "circle" or not move and rng.random() < 0.45:                                               # they go round the page in a row, as a frame of the word
             o.how = "Circling"
             a, b = w / 2 - 0.070, h / 2 - 0.065
             P = [(math.copysign(abs(math.cos(q)) ** 0.5, math.cos(q)) * a, math.copysign(abs(math.sin(q)) ** 0.5, math.sin(q)) * b) for q in (TAU * i / 2000 for i in range(2001))]
@@ -52,9 +74,12 @@ class Glass:
             for p, q in zip(P, P[1:]):
                 L.append(L[-1] + math.dist(p, q))
             four = ch([[0.092, 0.050, 0.068], [0.098, 0.044, 0.044], [0.080, 0.056], [0.105, 0.040, 0.066, 0.040]])      # four times the same row: after a quarter of the way all looks as before
+            four = [min(0.115, q * size * (0.85 if many > 1.5 else 1)) for q in four]
             free = L[-1] / 4 - 2 * sum(four)
-            while free > len(four) * 0.13:
-                four = four + [ch([0.044, 0.054, 0.066])]
+            if many < 0.6:
+                four = four[:max(1, len(four) // 2)]
+            while free > len(four) * 0.13 / many:
+                four = four + [ch([0.044, 0.054, 0.066]) * size]
                 free = L[-1] / 4 - 2 * sum(four)
             f = min(1.0, (L[-1] / 4) / (2 * sum(four) + 0.014 * len(four)))
             four = [q * f for q in four]
@@ -72,38 +97,75 @@ class Glass:
                 Q = [(x + way * t * k * L[-1] / 4) % L[-1] for x, _q in at]
                 return list(zip(np.interp(Q, L, X).tolist(), np.interp(Q, L, Y).tolist()))
             o.where = where
+            if not classic:                                                   # at the corners of the page they come closer to one another than along the way
+                worst = 1.0
+                for i in range(24):
+                    D = where(i / 24 / k / 4)
+                    worst = min([worst] + [math.dist(D[a], D[b]) / (o.R[a] + o.R[b] + 0.012) for a in range(len(D)) for b in (a - 1,)])
+                o.R = [q * worst for q in o.R]
             return
         o.how, A = "Floating", []                                             # they float at the sides and in the corners; the middle stays free for the word
         k = anim.per_loop(6)
         for i in range(5000):
             big = 0.150 if i < 60 else 0.105 if i < 700 else 0.066
-            r = v(0.60, 1.0) * big
+            r = v(0.60, 1.0) * big * size * (0.85 if many > 1.5 else 1)
             x, y = v(-w / 2 - 0.4 * r, w / 2 + 0.4 * r), v(-h / 2 - 0.4 * r, h / 2 + 0.4 * r)
             inner = (max(0.0, abs(x) - 0.55 * r) / (0.40 * w)) ** 4 + (max(0.0, abs(y) - 0.55 * r) / (0.355 * h)) ** 4
             if inner < 1 or any(math.hypot(x - a, y - b) < r + q + 0.050 for a, b, q, *_z in A):
                 continue
             A.append((x, y, r, v(0, 1), ch([-1, 1]), v(0.010, 0.020)))
-            if len(A) >= 17 * (w * h) ** 0.6:
+            if len(A) >= 17 * (w * h) ** 0.6 * many:
                 break
         o.R = [q[2] for q in A]
         o.where = lambda t: [(x + e * S(k * t * g + c), y + e * S(k * t * g + c + 0.25)) for x, y, _r, c, g, e in A]
 
-    def _rise(o, rng, w, h):
-        """Bubbles that climb at both sides, all of one side equally fast: none ever meets another."""
-        v, o.how, A, k = rng.uniform, "Rising", [], anim.per_loop(14)
-        o.kind, tall = "bubble", h + 0.34
+    def _rise(o, rng, w, h, many=1.0, size=1.0, up=1):
+        """Balls that climb (or sink) at both sides, all of one side equally fast: none ever meets another."""
+        v, o.how, A, k = rng.uniform, "Rising" if up > 0 else "Falling", [], up * anim.per_loop(14)
+        size = size * (0.85 if many > 1.5 else 1)
+        tall = h + 0.34 * max(1.0, size)
         for i in range(6000):
-            big = 0.145 if i < 80 else 0.095 if i < 900 else 0.055
+            big = (0.145 if i < 80 else 0.095 if i < 900 else 0.055) * size
             r, side = v(0.55, 1.0) * big, rng.choice([-1, 1])
             deep = v(-0.3 * r, min(0.36, 0.17 * w + 0.02) if w > 1.2 else 0.16)
             x, y = side * (w / 2 - deep), v(0, tall)
             if any(math.hypot(x - a, min(abs(y - b), tall - abs(y - b))) < r + q + 0.034 for a, b, q, _c in A):
                 continue
             A.append((x, y, r, rng.random()))
-            if len(A) >= 26:
+            if len(A) >= 26 * many:
                 break
         o.R = [q[2] for q in A]
         o.where = lambda t: [(x + 0.012 * math.sin(TAU * (2 * k * t + c)), (y - k * t * tall) % tall - tall / 2) for x, y, _r, c in A]
+
+    def _bounce(o, rng, w, h, many, size):
+        """They fly about the whole page and bounce off its edges, like the logo of a player that waits. Everything about them is tried out
+        first: only those stay whose ways never touch."""
+        o.how, k = "Bouncing", anim.per_loop(11)
+        st = np.random.default_rng(rng.getrandbits(32))
+        T = np.linspace(0, 1, 260 * k + 1)[:-1]
+        tri = lambda q: np.abs((q % 1.0) * 2 - 1) * 2 - 1                     # -1 .. 1 and back at a steady speed
+        want, A, P = max(2, round(6.5 * (w * h / 1.78) ** 0.5 * many)), [], []
+        for i in range(want * 5):
+            big = 0.125 if i < 2 else 0.095 if i < want else 0.068 if i < 2 * want else 0.050
+            r = big * float(st.uniform(0.75, 1.0)) * size * (0.8 if many > 1.5 else 1)
+            n = 500
+            kx, ky = k * st.integers(1, 3, n), k * st.integers(1, 3, n)
+            a, b = st.random(n), st.random(n)
+            X = tri(kx[:, None] * T + a[:, None]) * (w / 2 - r)
+            Y = tri(ky[:, None] * T + b[:, None]) * (h / 2 - r)
+            gap = np.full(n, 9.0)
+            for (x, y), q in zip(P, A):
+                gap = np.minimum(gap, np.hypot(X - x, Y - y).min(1) - r - q[4])
+            good = np.nonzero((gap > 0.012) & ((kx != ky) | (np.abs((a - b) % 0.5 - 0.25) < 0.17)))[0]      # (not up and down one and the same line)
+            if not len(good):
+                continue
+            j = int(good[0])
+            A.append((int(kx[j]), int(ky[j]), float(a[j]), float(b[j]), r))
+            P.append((X[j], Y[j]))
+            if len(A) >= want:
+                break
+        o.R = [q[4] for q in A]
+        o.where = lambda t: [(float(tri(np.float64(p * t + a))) * (w / 2 - r), float(tri(np.float64(q * t + b))) * (h / 2 - r)) for p, q, a, b, r in A]
 
     def gaze(o, i, x, y, t):
         """Where eye i looks: (sideways, down), as the sine of the angle."""
@@ -114,12 +176,12 @@ class Glass:
         to += 0.85 * math.sin(TAU * (k * t * g + b)) * (0.6 + 0.4 * math.sin(TAU * k * t + c))
         return w * math.cos(to), w * math.sin(to)
 
-    def lens(o, x, y, r):
+    def lens(o, x, y, r, kind=None):
         """How a ball shows the page: (the middle of what it shows, which way round, far from the middle at 0..1 of its radius)."""
-        d = np.linspace(0, 0.9995, 400)
-        if o.kind == "mirror":                                                # the whole page, small
+        d, kind = np.linspace(0, 0.9995, 400), kind or o.kind
+        if kind == "mirror":                                                # the whole page, small
             return (o.W / 2 + 0.45 * (x - o.W / 2), o.H / 2 + 0.45 * (y - o.H / 2)), 1.0, 0.52 * o.m * d / (1 - 0.72 * d * d) ** 0.8, d
-        if o.kind == "bubble":                                                # nearly as it is
+        if kind == "bubble":                                                  # nearly as it is
             return (x, y), 1.0, r * (d - 0.16 * d ** 7), d
         return (x, y), -1.0, np.arcsin(d) * o.pull(r), d
 
@@ -220,29 +282,32 @@ def _flat(doc, parts, B, glass, bare, soft, seen_soft=None):
     doc.layer("Glass")
     shade = lambda c, k: mix(DARK, c, k)
     zones, dark = (5, 6) if soft else (4, 4)
-    zones = 3 if glass.kind == "mirror" else zones
-    few = parts
-    if glass.kind == "mirror" and not soft:                                   # a whole page in every ball: fine corners and fine steps of colour are not seen there
-        few = []
+    all_zones = zones
+    small = parts
+    if not soft and any(glass.kinds[no % 64] == "mirror" for _x, _y, _r, no in B):                                   # a whole page in every ball: fine corners and fine steps of colour are not seen there
+        small = few = []
         for G, c in parts:
             G = [q for q in pc.CleanPolygons(G, 0.0022 * m * SC) if len(q) > 2 and abs(pc.Area(q)) > (0.004 * m * SC) ** 2]
             if few and sum(abs(int(c[i:i + 2], 16) - int(few[-1][1][i:i + 2], 16)) for i in (1, 3, 5)) < 40:
                 few[-1][0].extend(G)
             elif G:
                 few.append([list(G), c])
-        few = [(_union(G), c) for G, c in few]
+        small = [(_union(G), c) for G, c in few]
     low = parts[::3] if soft else parts                                       # (in a shadow every other step is enough)
     for i in range(dark):                                                     # the shadows they throw, darker towards the middle: discs inside one another, with the page in them
         D = _clip(_union([q for x, y, r, _n in B for q in _disc(x + 0.14 * r, y + 0.30 * r, r * (1.28 - 0.32 * i / dark))]), page, AND)
-        k = 1 - (0.14 if glass.kind == "bubble" else 0.40) * (i + 1) / dark
+        k = 1 - (0.14 if set(glass.kinds) == {"bubble"} else 0.40) * (i + 1) / dark
         _mark(doc, D, shade(bare, k))
         for G, c in low:
             _mark(doc, _clip(G, D, AND), shade(c, k))
     for x, y, r, no in B:
-        if glass.kind == "eye":
+        kind = glass.kinds[no % 64]
+        zones, few = (3, small) if kind == "mirror" else (all_zones, parts)
+        shade = lambda c, k: mix(DARK, c, k)
+        if kind == "eye":
             _eye(doc, parts, x, y, r, no, glass, bare, soft, seen_soft, page)
             continue
-        lens = glass.lens(x, y, r)
+        lens = glass.lens(x, y, r, kind)
         (lx, ly), far = lens[0], float(lens[2][-1])
         if soft:
             under, seen = seen_soft(x, y, r, lens)
@@ -254,18 +319,18 @@ def _flat(doc, parts, B, glass, bare, soft, seen_soft=None):
                     if on:
                         ax, e = at[0], int(2 * at[1] * SC)
                         G = G + [[(e - a, b) if ax == 0 else (a, e - b) for a, b in q][::-1] for q in _clip(G, _disc(*((2 * at[1] - lx, ly) if ax == 0 else (lx, 2 * at[1] - ly)), far * 1.02, 40), AND)]
-                seen.append((_through(G, x, y, r, lens, (0.022 if glass.kind == "mirror" else 0.012) * m), c))
+                seen.append((_through(G, x, y, r, lens, (0.022 if kind == "mirror" else 0.012) * m), c))
         for i in range(zones):                                                # the glass: dark at its rim, clear in the middle
             f = 1 - 0.44 * (i / zones) ** 1.3
             k = 0.52 + 0.48 * ((i + 1) / zones) ** 0.8
-            if glass.kind == "bubble":                                        # clear, with a skin that shines in all colours at its rim
+            if kind == "bubble":                                        # clear, with a skin that shines in all colours at its rim
                 film, on = FILM[(i + no) % len(FILM)], 0.62 * (1 - i / zones) ** 1.6 + 0.05
                 shade = lambda c, _k, film=film, on=on: mix(c, film, on)
             D = _clip(_disc(x, y, r * f), page, AND)
             _mark(doc, D, shade(under, k))
             for G, c in seen:
                 _mark(doc, _clip(G, D, AND), shade(c, k))
-        _mark(doc, _clip(_clip(_disc(x, y, r * 1.004), _disc(x, y, r - (0.0014 if glass.kind == "bubble" else 0.0035) * m), SUB), page, AND), "#FFFFFF" if glass.kind == "bubble" else DARK)
+        _mark(doc, _clip(_clip(_disc(x, y, r * 1.004), _disc(x, y, r - (0.0014 if kind == "bubble" else 0.0035) * m), SUB), page, AND), "#FFFFFF" if kind == "bubble" else DARK)
         for P, white in _shines(x, y, r):
             _mark(doc, _clip(_polys([P]), page, AND), mix("#808080", "#FFFFFF", white))
 
@@ -298,7 +363,7 @@ def _eye(doc, parts, x, y, r, no, glass, bare, soft, seen_soft, page):
     _mark(doc, rim(IRIS * 1.07), DARK)
     cx, cy = x + gx * r, y + gy * r
     e = r * math.sin(IRIS)                                                    # the iris is a small marble of its own, over the page round the eye
-    lens = Glass.lens(glass, cx, cy, e)
+    lens = Glass.lens(glass, cx, cy, e, "glass")
     if soft:
         under, seen = seen_soft(cx, cy, e, lens)
     else:
@@ -387,10 +452,9 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=
     out = look(P)
     ink = np.array([int(DARK[i:i + 2], 16) for i in (1, 3, 5)], np.float32)
     over = [(a, b, r * k, i) for x, y, r, i in B for a, b, k in [sway.lift(x, y, 0.03 * glass.m + r, *tilt, glass.W, glass.H)]] if tilt else B
-    kind = glass.kind
     B = [(a, b, r * k, i) for x, y, r, i in B for a, b, k in [sway.lift(x, y, 0, *tilt, glass.W, glass.H)]] if tilt else B      # (where their shadows fall)
     for part, (x, y, r, no) in [(0, q) for q in B] + [(1, q) for q in over]:         # first all shadows, then the glass
-        x, y, r = x * s, y * s, r * s
+        x, y, r, kind = x * s, y * s, r * s, glass.kinds[no % 64]
         x0, x1, y0, y1 = max(0, int(x - 1.5 * r)), min(fw, int(x + 1.7 * r) + 1), max(0, int(y - 1.4 * r)), min(fh, int(y + 1.9 * r) + 1)
         if x0 >= x1 or y0 >= y1:
             continue
@@ -421,7 +485,7 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=
             k = -np.arcsin(np.minimum(f, 0.9995)) * glass.pull(r / s * math.sin(IRIS)) * s / nn
             gx, gy = x + lx * r + u * k, y + ly * r + w_ * k
         else:
-            (cx, cy), way, far, at = glass.lens(x / s, y / s, r / s)
+            (cx, cy), way, far, at = glass.lens(x / s, y / s, r / s, kind)
             k = way * s * np.interp(D, at, far) / np.maximum(D, 1e-5)
             gx, gy = cx * s + A * k, cy * s + B_ * k
         # past the edge of the page it goes on as in a mirror
@@ -444,21 +508,21 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=
             base = np.clip(np.hypot(A + 0.30, B_ + 0.36) / 1.40, 0, 1)
             W_ = np.array([255, 253, 246], np.float32) + (np.array([120, 74, 104], np.float32) - np.array([255, 253, 246], np.float32)) * (base ** 2.4)[..., None]
             if cv is not None:                                                # its threads turn with it: read by angle and direction
-                kv = ("veins", no, id(glass))
-                if kv not in _KEPT:
+                kept = glass.__dict__.setdefault("threads", {})
+                if no not in kept:
                     T = np.zeros((512, 1024), np.uint8)
                     for L in _veins(glass.turn[no % 64]):
                         for off_ in (-1024, 0, 1024):
-                            Q = np.array([[(b_ % TAU if False else b_) / TAU * 1024 + off_, a_ / 2.0 * 512] for a_, b_ in L])
+                            Q = np.array([[b_ / TAU * 1024 + off_, a_ / 2.0 * 512] for a_, b_ in L])
                             for z_, (p_, q_) in enumerate(zip(Q, Q[1:])):
                                 cv.line(T, tuple(int(v_ * 16) for v_ in p_), tuple(int(v_ * 16) for v_ in q_), 255, max(1, 4 - z_ // 2), cv.LINE_AA, 4)
-                    _KEPT[kv] = T
+                    kept[no] = T
                 n = math.hypot(lx, ly) + 1e-9
                 e1 = (A * -ly + B_ * lx) / n
                 e2 = (A * lx * lz + B_ * ly * lz) / n - Z * n
                 an = np.arctan2(e2, e1) % TAU
-                v_ = cv.remap(_KEPT[kv], (an / TAU * 1023)[None].astype(np.float32), (ang / 2.0 * 511)[None].astype(np.float32), cv.INTER_LINEAR)[0] / 255.0 if len(an) < 32000 else \
-                    _KEPT[kv][np.minimum(ang / 2.0 * 511, 511).astype(int), (an / TAU * 1023).astype(int)] / 255.0
+                v_ = cv.remap(kept[no], (an / TAU * 1023)[None].astype(np.float32), (ang / 2.0 * 511)[None].astype(np.float32), cv.INTER_LINEAR)[0] / 255.0 if len(an) < 32000 else \
+                    kept[no][np.minimum(ang / 2.0 * 511, 511).astype(int), (an / TAU * 1023).astype(int)] / 255.0
                 W_ = W_ + (np.array([216, 40, 60], np.float32) - W_) * (0.85 * v_)[..., None]
             e = 1.4 / r
             C = ink + (C - ink) * (1.0 - 0.45 * np.clip((ang / IRIS - 0.45) / 0.55, 0, 1) ** 1.5)[..., None]
@@ -560,19 +624,19 @@ def _marbled(key, make, marbles=True, kind="glass"):
                 fold = lambda q, e: np.abs((q + e) % (2 * e) - e)
                 V = _read(A, fold(lens[0][0] + a * k, W) / cell + off, fold(lens[0][1] + b * k, H) / cell + off)
                 g, st = 2.04 * r / (n - 1), 6 if r > 0.12 * glass.m else 8 if r > 0.07 * glass.m else 12
-                st = 14 if kind == "mirror" else st
+                st = 14 if lens[1] > 0 else st
                 lo, hi = math.floor(V.min() * N / st), math.ceil(V.max() * N / st)
                 out = [(pc.CleanPolygons(_areas(V - i * st / N, 0.0, g, x - 1.02 * r, y - 1.02 * r), 0.0016 * glass.m * SC), str(ring[(i * st) % N])) for i in range(lo + 1, hi)]
                 return str(ring[(lo * st) % N]), out
             _flat(doc, parts, B, glass, bare, soft, through if soft else None)
         if not marbles:
             return doc, inf
-        for q in ("title", "adobe_title", "seo"):
-            if isinstance(inf.get(q), str):
-                inf[q] = inf[q].replace(" Lettering,", f" Lettering With {glass.how} {BALLS[kind][0]},", 1)
+        if inf.get("title_parts"):                                            # what stands over it is told in the title
+            q = tuple(inf["title_parts"])
+            inf["title_parts"] = (q[0].replace(" Lettering,", f" Lettering With {glass.how} {BALLS[glass.kind][0]},", 1),) + q[1:]
         inf["style"] = key
         if isinstance(inf.get("tags"), list):
-            inf["tags"] = BALLS[kind][1] + inf["tags"]
+            inf["tags"] = BALLS[glass.kind][1] + inf["tags"]
         inf["own_page"] = True
         return doc, inf
     design.__name__ = key
@@ -580,7 +644,8 @@ def _marbled(key, make, marbles=True, kind="glass"):
 
 
 BALLS = {"glass": ("Glass Marbles", ["glass marbles", "glass", "refraction", "orbs"]), "mirror": ("Mirror Balls", ["mirror balls", "chrome", "reflection", "spheres"]),
-         "eye": ("Eyeballs", ["eyeballs", "eyes", "bloodshot", "weird"]), "bubble": ("Soap Bubbles", ["soap bubbles", "bubbles", "iridescent", "transparent"])}
+         "eye": ("Eyeballs", ["eyeballs", "eyes", "bloodshot", "weird"]), "bubble": ("Soap Bubbles", ["soap bubbles", "bubbles", "iridescent", "transparent"]),
+         "mixed": ("Marbles, Mirror Balls And Eyeballs", ["marbles", "mirror balls", "eyeballs", "bubbles", "glass"])}
 
 
 def _either(key, kind, haze):
@@ -593,7 +658,7 @@ def _either(key, kind, haze):
     return design
 
 
-STYLES = {"grind_marbles": "Psychedelic grindcore behind glass marbles", "haze_marbles": "Soft rainbow grindcore behind glass marbles",
+STYLES = {"grind_marbles": "Psychedelic grindcore with marbles", "haze_marbles": "Soft rainbow grindcore with marbles",
           "grind_mirrors": "Psychedelic grindcore with mirror balls"}
 GENERATORS = {"grind_marbles": _marbled("grind_marbles", phantom_grind), "haze_marbles": _marbled("haze_marbles", grind_haze),
               "grind_mirrors": _either("grind_mirrors", "mirror", 0.3)}

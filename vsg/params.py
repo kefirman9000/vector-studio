@@ -60,6 +60,11 @@ class RenderParams:
     illu_speed: str = "auto"      # motion illusions: auto (its own) | slow | normal | fast
     illu_way: str = "auto"        #   auto | back (the colours run the other way, so everything seems to move the other way)
     illu_colors: str = "auto"     #   auto | a key of geoart76.ASK
+    ball_kind: str = "auto"       # balls over the psychedelic letterings: a key of geoart98.KINDS
+    ball_move: str = "auto"       #   what they do (geoart98.MOVES); classic: as designs made before there was a choice
+    ball_many: str = "auto"       #   auto | few | some | many
+    ball_size: str = "auto"       #   auto | small | big
+    logo_move: str = "auto"       # metal logos in videos: auto | tilt (they turn from side to side) | camera (the camera moves) (sway.MOVES)
     logo: str = ""                # a logo of the user's own in place of a word: its name in ownlogo.py
     logo_thorns: str = "some"     #   and what grows on it: none | some | lots
     blend_way: str = "auto"       # how: auto | window | sticker | shape | patch | poster | dither
@@ -72,6 +77,8 @@ class RenderParams:
     def from_dict(cls, d):
         names = {f.name for f in fields(cls)}
         old = {"word_set": 1} if d and "blend_way" in d and "word_set" not in d else {}          # saved whole, before there were two
+        if d and "blend_way" in d and "ball_move" not in d:
+            old["ball_move"] = "classic"
         return cls(**{k: v for k, v in (d or {}).items() if k in names}, **old)
 
 

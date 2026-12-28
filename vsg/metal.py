@@ -465,3 +465,6 @@ GENERATORS.update(_g92.GENERATORS)
 from . import geoart98 as _g98  # noqa: E402  and seen through glass marbles
 STYLES.update(_g98.STYLES)
 GENERATORS.update(_g98.GENERATORS)
+from . import geoart99 as _g99  # noqa: E402  dithered eyeballs
+STYLES.update(_g99.STYLES)
+GENERATORS.update(_g99.GENERATORS)

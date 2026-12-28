@@ -127,7 +127,7 @@ class _MenuEntry:
 LIQUID = ("liquid_grid", "liquid_page", "liquid_lava", "love_liquid", "luck_liquid")
 FINISHES = {"Auto (a different one every time)": "auto", "Flat color bands": "flat", "Glossy candy": "candy", "Liquid metal": "chrome", "Puffed metal foil": "foil", "Smooth gradient": "smooth", "Dithered dots": "dots", "Overprinted CMYK ink": "inks", "Neon lines": "neon"}
 # categories that draw a typed word, and what their sliders are called
-WORDY = ("grind_marbles", "haze_marbles", "grind_mirrors", "ink_words", "liquid_mind", "metal_own", "phantom_grind", "grind_haze", "whirl_worlds", "glow_word", "linked_letters", "love_phantom", "luck_phantom", "egg_phantom", "phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")                  # single styles that can draw a typed word
+WORDY = ("grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "ink_words", "liquid_mind", "metal_own", "phantom_grind", "grind_haze", "whirl_worlds", "glow_word", "linked_letters", "love_phantom", "luck_phantom", "egg_phantom", "phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")                  # single styles that can draw a typed word
 LETTERING = {
     "Metal band logos": (("lt_spikes", "Spikes"), ("lt_wings", "Horns & wings"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
     "Graffiti writing": (("lt_spikes", "Sharpness"), ("lt_wings", "Arrows & tails"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
@@ -164,6 +164,8 @@ class SimpleMode:
         self.s_layout = tk.StringVar(value="auto")
         self.s_theme = tk.StringVar(value="(any)")
         from vsg import deskback, winmove
+        from vsg import sway
+        self.s_logo_move = tk.StringVar(value=sway.MOVES.get(self.ui.get("logo_move", "auto"), sway.MOVES["auto"]))
         self.s_wins = {key: (tk.StringVar(value=names.get(self.ui.get(key, "auto"), names["auto"])), names) for key, names in (("vid_windows", winmove.WAYS), ("vid_winback", deskback.KINDS))}
         self.s_bg = tk.StringVar(value="Auto")
         self.s_font = tk.StringVar(value=self.ui.get("simple_font", next(iter(fonts.OPTIONS))))
@@ -658,6 +660,8 @@ class SimpleMode:
             row.pack(fill="x", pady=(6, 0))
             for i, (key, lab) in enumerate(LETTERING[cat]):
                 self._simple_dial(row, i, key, lab)
+            if cat == "Metal band logos":
+                self._s_logo_line()
         elif cat == "Calendars":
             y = datetime.date.today().year
             opt("Year", self.s_year, [NEXT_YEAR] + [str(v) for v in range(y, y + 4)], 10)
@@ -674,6 +678,22 @@ class SimpleMode:
             row.destroy()
         if not self.s_line.winfo_children():
             ttk.Label(self.s_line, text="Click a design to look at it closer.", style="Hint.TLabel").pack(side="left")
+
+    def _s_logo_line(self):
+        """What the metal logos do in a video: turn in 3D, or lie still under a moving camera."""
+        from vsg import sway
+        ttk.Label(self.s_line, text="In videos", style="Hint.TLabel").pack(side="left", padx=(0, 6))
+        var = self.s_logo_move
+        cb = ttk.Combobox(self.s_line, textvariable=var, values=list(sway.MOVES.values()), state="readonly", width=14)
+        cb.pack(side="left", padx=(0, 12))
+
+        def pick(_e):
+            self.ui["logo_move"] = next(k for k, v in sway.MOVES.items() if v == var.get())
+            if self._b_many():                                                # the designs on the wall stay: only their videos change
+                return self._b_redraw({"logo_move": self.ui["logo_move"]})
+            self._simple_opt_changed("same")
+        cb.bind("<<ComboboxSelected>>", pick)
+        ttk.Label(self.s_line, text="Auto: plain logos tilt", style="Hint.TLabel").pack(side="left")
 
     def _s_windows_line(self):
         """How trails of computer windows move, and what lies behind them."""
@@ -954,6 +974,7 @@ class SimpleMode:
         if pick in LIQUID:
             rp.finish = FINISHES.get(self.s_finish.get(), "auto")
         rp.win_motion, rp.win_back = self.ui.get("vid_windows", "auto"), self.ui.get("vid_winback", "auto")
+        rp.logo_move = self.ui.get("logo_move", "auto") if cat == "Metal band logos" else "auto"
         if cat == "Icon sets" and self.s_theme.get() != "(any)":
             rp.theme = self.s_theme.get()
         if mix:      # random knobs first, then whatever the user set by hand wins
@@ -1100,7 +1121,7 @@ class SimpleMode:
 
     def _pf_sig(self):
         vals = [v.get() for v in (self.s_cat, self.s_style, self.s_mood, self.s_size, self.s_holiday, self.s_bg, self.s_detail,
-                                  self.s_scale, self.s_font, self.s_mixit, self.s_custom, self.s_place, self.s_word, self.s_finish, self.s_year, self.s_week, self.s_layout, self.s_theme)] + [self.ui.get("vid_windows"), self.ui.get("vid_winback")]
+                                  self.s_scale, self.s_font, self.s_mixit, self.s_custom, self.s_place, self.s_word, self.s_finish, self.s_year, self.s_week, self.s_layout, self.s_theme)] + [self.ui.get("vid_windows"), self.ui.get("vid_winback"), self.ui.get("logo_move")]
         vals.append(repr([round(v.get(), 2) for v in self.s_dials.values()]))
         vals.append((tuple(self.s_blend), self.s_blend_way))
         try:
@@ -1278,7 +1299,7 @@ class SimpleMode:
         top.grid(row=0, column=0, columnspan=4, rowspan=2, sticky="ew", pady=(0, 10))
         ttk.Label(top, text="Make videos of", style="Caps.TLabel").pack(anchor="w")
         n_kept = len(self.s_kept)
-        n_live = sum(1 for c in self.s_kept if anim.is_live(c["style"], c["s"]["category"]) or batch.CATEGORIES[c["s"]["category"]][0] == "pattern")
+        n_live = sum(1 for c in self.s_kept if anim.moves(c["style"], c["s"]["category"]) or batch.CATEGORIES[c["s"]["category"]][0] == "pattern")
         src = tk.StringVar(value="new" if (new_n or not n_kept) else "kept")
         nv = tk.StringVar(value=str(new_n or self.ui.get("vid_new_n", 10)))
         r1 = ttk.Frame(top)
@@ -1458,7 +1479,7 @@ class SimpleMode:
         from vsg import anim
         moves = ["drift", "push_in", "pan_left", "pan_right", "pull_out"]
         for k, c in enumerate(items):
-            if opt.get("motion", "auto") == "auto" and opt.get("effect", "none") == "none" and not (anim.is_live(c["style"], c["s"]["category"]) or
+            if opt.get("motion", "auto") == "auto" and opt.get("effect", "none") == "none" and not (anim.moves(c["style"], c["s"]["category"]) or
                                                             batch.CATEGORIES[c["s"]["category"]][0] == "pattern"):
                 c["motion"] = moves[(c["seed"] + k) % len(moves)]
         return items
@@ -1621,7 +1642,7 @@ class SimpleMode:
             return False
         _path, camera, loops, enc_used, extra_used = res
         self._log(f"🎞 Saved {name} in {_fmt_secs(time.time() - t_start)} ({'seamless loop' if loops else camera.replace('_', ' ')}, {enc_used})")
-        title, kw = anim.video_meta(meta, opt["size"], opt["fps"], loops, anim.LIVE.get(c["style"]) or ("moves" if anim.is_live(c["style"], c["s"]["category"]) else None), extra_used)
+        title, kw = anim.video_meta(meta, opt["size"], opt["fps"], loops, anim.LIVE.get(c["style"]) or ("moves" if anim.moves(c["style"], c["s"]["category"]) else None), extra_used)
         is_ = anim.looks(s["W"], s["H"], shape, ask, batch.CATEGORIES[s["category"]][0] == "pattern")
         if is_ != "wide":
             title += ", Vertical" if is_ == "vertical" else ", Square"
