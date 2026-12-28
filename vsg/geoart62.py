@@ -498,7 +498,7 @@ class _Size:
 
 def _bend(M, i, h):
     """A letter pushed about a little, like jelly or clay."""
-    t = anim.t()
+    t = anim.t() and clay.step() or 0.0
     q = np.random.RandomState(1000 + i)
     a, b, c, d = q.uniform(0, TAU, 4)
     if clay.morph() == "clay":                                                # never twice the same
@@ -520,10 +520,31 @@ def blob_type(rng, W, H, pal=None):
     # ---- in a video: the letters change their shape in steps and hover, hop or run across
     bg, px, w, h, base, rings, edge, parts, drops, how, info = clay.kept("blob_type", W, H, lambda: _blob_type(rng, W, H, True))
     doc, t, m = Doc(W, H, bg), anim.t(), min(w, h)
-    doc.layer("Pixels")
-    for c in base:
-        c.put(doc, "Pixels", px, 0, 0)
+    P, looks = clay.Tones(h, w, 2), []                                        # tone, and how dark the shadows are
+
+    def cover(on, val, ramp, x, y):
+        q = P.at(np.stack([on, val * on]), x, y)
+        if q:
+            if ramp not in looks:
+                looks.append(ramp)
+            k = q[1][0] > 0.5
+            P.D[0][q[0]] = np.where(k, q[1][1] / np.maximum(q[1][0], 1e-3), P.D[0][q[0]])
+            P.D[1][q[0]] = np.where(k, 0.0, P.D[1][q[0]])
+            P.R[q[0]] = np.where(k, looks.index(ramp) + 1, P.R[q[0]])
+
+    def shade_(sh, x, y):
+        q = P.at(sh[0], x, y)
+        if q:
+            P.D[1][q[0]] = np.maximum(P.D[1][q[0]], q[1])
+
+    def whole(cut, x, y):
+        (rim_, face), val, ramp = cut
+        if rim_ is not None:
+            cover(rim_, np.zeros(rim_.shape), [mix(ramp[0], "#000000", 0.35)], x, y)
+        cover(face, val, ramp, x, y)
     way = clay.path(["hover", "hover", "bounce", "scroll"] if how == "word" else ["hover", "bounce"])
+    deep = bool(parts) and clay.depth([(w / 2, h / 2, 1.0), (w / 2, h / 2, 2.0)], w, h)[0][2] != 0.5
+    sx_, sy_ = math.sin(TAU * anim.per_loop(4.4) * t), math.sin(TAU * anim.per_loop(4.4) * t + 1.7)
     runs = [0.0]
     if way == "scroll" and parts:                                             # the whole word runs through the page, and in again on the other side
         x0, x1 = min(p[2] for p in parts), max(p[2] + p[0].shape[1] for p in parts)
@@ -532,13 +553,13 @@ def blob_type(rng, W, H, pal=None):
         runs = [go + k * span for k in (-2, -1, 0, 1)]
     for r in runs:
         for c in rings:
-            c.put(doc, "Pixels", px, r - edge, -edge)
+            cover(c[0], np.zeros(c[0].shape), [c[1]], r - edge, -edge)
     for i, (cut, sh, x, y, r, dx, dy) in enumerate(drops):                    # loose drops rise behind the letters
         k = 1 + (i * 7 % 3 == 0)
         up = (y + r - clay._round_trip(12) * k * (h + 4 * r)) % (h + 4 * r) - r * 2
         a = x + 0.012 * m * math.sin(TAU * anim.per_loop(3.2) * t + i * 1.7)
-        sh.put(doc, "Pixels", px, a + dx, up + dy)
-        cut.put(doc, "Pixels", px, a, up)
+        shade_(sh, a + dx, up + dy)
+        whole(cut, a, up)
     for r in runs:
         for i, (cut, sh, x, y, s, dx, dy) in enumerate(parts):
             if way == "bounce":                                               # one after another they hop
@@ -550,9 +571,20 @@ def blob_type(rng, W, H, pal=None):
                 a = 0.020 * s * math.sin(TAU * (anim.per_loop(4.6) * t + 0.23 * i))
                 b = 0.055 * s * math.sin(TAU * (anim.per_loop(3.0) * t - 0.13 * i))
             far = 1 + 1.6 * max(0.0, -b) / s                                  # higher up, the shadow falls further away
-            sh.put(doc, "Pixels", px, x + r + a + dx * far, y + b * 0.3 + dy * far)
-            cut.put(doc, "Pixels", px, x + r + a, y + b)
-    return doc, info
+            if deep:                                                          # the view sways: every letter at a depth of its own
+                k1 = 0.55 + 0.45 * ((i * 7) % 5) / 4
+                a, b, far = a + 0.040 * m * sx_ * k1, b + 0.022 * m * sy_ * k1, far * (1 + 0.5 * k1)
+            shade_(sh, x + r + a + dx * far, y + b * 0.3 + dy * far)
+            whole(cut, x + r + a, y + b)
+    th, (I, cols_) = clay.screen(h, w), base
+    I, cols_ = I.copy(), [c or bg for c in cols_]
+    for k, ramp in enumerate(looks):
+        on = P.R == k + 1
+        I[on] = (np.clip(np.floor(P.D[0] * (len(ramp) - 1) + th * 0.998), 0, len(ramp) - 1).astype(int) + len(cols_))[on]
+        cols_ += ramp
+    dots = next((q[1][1] for q in parts + drops), bg)
+    I[P.D[1] > th * 0.98 + 0.01] = len(cols_)
+    return clay.show(doc, I, cols_ + [dots], px), info
 
 
 def _blob_type(rng, W, H, live=False):
@@ -663,7 +695,7 @@ def _blob_type(rng, W, H, live=False):
         g.put(np.ones((g.rows, g.cols), bool), 0, 0, [mix(c2, "#120A30", 0.45), c2, bg], 0.5 + 0.5 * np.clip(1.15 - yy * 1.15, 0, 1))
     rings, edge, base = [], round(0.3 * g.m) if live else 0, []
     if live:
-        base = [clay.Cut(*g.numbers())]
+        base = g.numbers()
     if back == "echo":
         U = np.zeros((g.rows + 2 * edge, g.cols + 2 * edge), bool)
         for M, x, y_, h, _r in put:
@@ -685,7 +717,7 @@ def _blob_type(rng, W, H, live=False):
         for i in range(K, 0, -1):
             col = R[i - 1]
             if live:
-                rings.append(clay.Cut(E[i].astype(int), [None, col]))
+                rings.append((E[i], col))
                 continue
             g.put(E[i], 0, 0, [mix(col, "#120A30", 0.45), mix(col, "#1B1436", 0.22), col])
         S = [E[K][edge:edge + g.rows, edge:edge + g.cols]]
@@ -723,14 +755,12 @@ def _blob_type(rng, W, H, live=False):
                 M = _bend(M, i, h)
             val, k = _shade_letter(M, L2, h, look), max(1, round(h * rim)) if rim else 0
             z = np.pad(M, k + 1)
-            tile = np.tile(BAYER, (z.shape[0] // 8 + 2, z.shape[1] // 8 + 2))
-            I = np.where(z, np.clip(np.floor(np.pad(val, k + 1) * (len(ramp) - 1) + tile[:z.shape[0], :z.shape[1]] * 0.998), 0, len(ramp) - 1).astype(int) + 2, _fat(z, k).astype(int) if k else 0)
+            fat = _fat(z, k) if k else z
             b = max(1, round(h * 0.03))
             p = 3 * b + 2
-            s = np.clip((_soft(np.pad((I > 0).astype(float), p), b) - 0.14) / 0.86, 0, 1) * 0.62
-            tile = np.tile(BAYER, (s.shape[0] // 8 + 2, s.shape[1] // 8 + 2))
-            cut = clay.Cut(I, [None, mix(ramp[0], "#000000", 0.35)] + list(ramp))
-            (parts if i < n_ else drops).append((cut, clay.Cut((s > tile[:s.shape[0], :s.shape[1]] * 0.98 + 0.01).astype(int), [None, dots]), x - e - k - 1, y_ - e - k - 1, h, -L[0] * h * 0.1 - p, -L[1] * h * 0.1 - p))
+            s = np.clip((_soft(np.pad(fat.astype(float), p), b) - 0.14) / 0.86, 0, 1) * 0.62
+            cut = ((fat if k else None, z), np.pad(val, k + 1), list(ramp))
+            (parts if i < n_ else drops).append((cut, (s, dots), x - e - k - 1, y_ - e - k - 1, h, -L[0] * h * 0.1 - p, -L[1] * h * 0.1 - p))
         return bg, g.px, g.cols, g.rows, base, rings, edge, parts, drops, lay, told()
     for M, x, y_, h, ramp in put:
         val = _shade_letter(M, L, h, look)

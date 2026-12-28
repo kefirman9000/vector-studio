@@ -6,9 +6,10 @@ from .core import Doc, Shape, hex_to_rgb, luminance
 
 SOLID = {"metal_slam", "metal_roots", "metal_drip", "metal_barbed", "metal_blade", "metal_web", "metal_flame", "metal_hair", "metal_cells", "metal_black", "metal_bones",
          "metal_steel", "metal_gore", "metal_own"}
+GRAF = {"graf_" + k for k in ("dither", "dissolve", "ink", "glitch", "tag", "throw", "piece", "wild", "double")}      # writing that floats before its wall
 RELIEF = {"phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes"}
 TAU = math.tau
-MOVES = {"auto": "Auto", "tilt": "3D tilt", "camera": "Camera move"}               # what a user can choose for the metal logos
+MOVES = {"auto": "Auto", "tilt": "3D tilt", "hover": "Hover", "camera": "Camera move"}               # what a user can choose for the metal logos
 TURN, TIP = math.radians(16), math.radians(7)
 ROOM = 1.30                                                                   # how much larger a page is drawn, so that its ends never show
 
@@ -19,14 +20,18 @@ def asked(params):
 
 
 def can(style):
-    return style in SOLID or style in RELIEF
+    return style in SOLID or style in RELIEF or style in GRAF
 
 
-def pose(tt, secs, period=7.5):
-    """How far it is turned (yaw, pitch) at loop time tt: slowly to one side and back, nodding a little on the way."""
+def pose(tt, secs, move="sway", period=7.5):
+    """How it stands at loop time tt: (yaw, pitch, how high it floats 0..1, how far up in short sides of the page). It turns slowly to one side and
+    back, nodding a little on the way; or it hovers."""
+    if move == "hover":
+        a, b = TAU * max(1, round(secs / 4.0)) * tt, TAU * max(1, round(secs / 8.0)) * tt
+        return math.radians(4.5) * math.sin(b + 0.7), math.radians(3.0) * math.sin(a + 1.1), 0.5 + 0.5 * math.sin(a), 0.020 * math.sin(a)
     k = max(1, round(secs / period))
     a = TAU * k * tt
-    return TURN * math.sin(a), TIP * math.sin(a + 1.9)
+    return TURN * math.sin(a), TIP * math.sin(a + 1.9), 0.0, 0.0
 
 
 def _flat(yaw, pitch, z, w, h, far, scale=1.0):
@@ -43,16 +48,17 @@ def _flat(yaw, pitch, z, w, h, far, scale=1.0):
 class Scene:
     """One logo, cut into its sheets once and then only turned."""
 
-    def __init__(self, doc, w, h):
+    def __init__(self, doc, w, h, graf=False):
         import numpy as np
         from . import anim
         from .export import render
+        self.graf = graf
         cv = self.cv = anim.opencv()
         self.w, self.h = w, h
         self.bg = hex_to_rgb(doc.background or "#FFFFFF")
         m = self.m = min(w, h)
         self.far = 1.9 * max(w, h)
-        self.T = 0.055 * m
+        self.T = (0.016 if graf else 0.055) * m
 
         def sheet(layers):
             """(its colours on black, how much it covers) of some layers."""
@@ -65,14 +71,15 @@ class Scene:
                 got.append(np.asarray(render(d, max(w, h)).convert("RGB")))
             return got[0], got[1][..., 0].copy()
 
-        logo = [q for q in doc.layers if q[0] == "Logo"]
-        self.behind = [q for q in doc.layers if q[0] == "Behind"]
+        BACK = ("Behind", "Wall", "Page effect")
+        logo = [q for q in doc.layers if q[0] not in BACK and not q[0].startswith("Plate")]
+        self.behind = [q for q in doc.layers if q[0] in BACK]
         self.wide = 1.0
         if self.behind:
             self.behind = sheet(self.behind)
             a = self.behind[1]
             if max(a[0].max(), a[-1].max(), a[:, 0].max(), a[:, -1].max()):   # it runs off the page: larger, so that its end never shows
-                self.wide = ROOM
+                self.wide = 1.12 if graf else ROOM
         plates = [q for q in doc.layers if q[0].startswith("Plate")]
         self.plates = [sheet([q]) for q in plates]
         self.face, self.a = sheet(logo)
@@ -86,8 +93,9 @@ class Scene:
         pts = [_flat(sy * TURN, sp * TIP, z, w, h, self.far) @ np.array([x, y, 1.0]) for sy in (-1, 1) for sp in (-1, 1) for z in (-self.T / 2, self.T / 2)
                for x in (self.x0, x1) for y in (self.y0, y1)]
         px, py = [q[0] / q[2] for q in pts], [q[1] / q[2] for q in pts]
-        self.u0, self.v0 = max(0, int(min(px)) - 2), max(0, int(min(py)) - 2)
-        self.u1, self.v1 = min(w, int(max(px)) + 3), min(h, int(max(py)) + 3)
+        g = int(0.075 * m)                                                    # room to hover in
+        self.u0, self.v0 = max(0, int(min(px)) - g), max(0, int(min(py)) - g)
+        self.u1, self.v1 = min(w, int(max(px)) + g), min(h, int(max(py)) + g)
         # ---- which way every edge looks, for the light
         f = self.a.astype(np.float32) / 255
         s = max(0.35, m / 1080)
@@ -114,14 +122,15 @@ class Scene:
         cv = self.cv
         return cv.add(cv.multiply(page, cv.merge([cv.bitwise_not(a)] * 3), scale=1 / 255), col)
 
-    def frame(self, yaw, pitch):
+    def frame(self, yaw, pitch, high=0.0, up=0.0):
         import numpy as np
         cv, w, h = self.cv, self.w, self.h
-        bend = lambda img, z, k=1.0: cv.warpPerspective(img, _flat(yaw, pitch, z, w, h, self.far, k), (w, h), flags=cv.INTER_LINEAR)
+        lift, rise = (0.02 + 0.075 * high) * self.m if high or up else 0.0, np.array([[1, 0, 0], [0, 1, -up * self.m], [0, 0, 1.0]])
+        bend = lambda img, z, k=1.0: cv.warpPerspective(img, rise @ _flat(yaw, pitch, z, w, h, self.far, k), (w, h), flags=cv.INTER_LINEAR)
         page = np.empty((h, w, 3), np.uint8)
         page[:] = self.bg
         if self.behind:
-            G = 0.42 * self.m
+            G = (0.02 if self.graf else 0.42) * self.m
             col, a = self.behind
             H = _flat(yaw, pitch, -G, w, h, self.far, (1 + G / self.far) * self.wide)
             page = self._over(page, cv.warpPerspective(col, H, (w, h)), cv.warpPerspective(a, H, (w, h)))
@@ -130,11 +139,23 @@ class Scene:
             z = -T / 2 - 0.036 * self.m * (len(self.plates) - i)
             k = 1 - z / self.far
             page = self._over(page, bend(col, z, k), bend(a, z, k))
+        if self.graf:                                                         # its shadow on the wall: softer and further off the higher it floats
+            k = 8
+            if not hasattr(self, "low"):
+                full = np.zeros((h, w), np.uint8)
+                full[self.y0:self.y0 + self.a.shape[0], self.x0:self.x0 + self.a.shape[1]] = self.a
+                self.low = cv.resize(full, (math.ceil(w / k), math.ceil(h / k)), interpolation=cv.INTER_AREA).astype(np.float32) / 255
+            far = (0.012 + 0.030 * high) * self.m / k
+            M = np.array([[1, 0, far * 0.7], [0, 1, far]], np.float32)
+            sh = cv.warpAffine(self.low, M, (self.low.shape[1], self.low.shape[0]))
+            sh = cv.GaussianBlur(sh, (0, 0), max(0.6, (0.007 + 0.016 * high) * self.m / k))
+            sh = cv.resize(sh, (w, h), interpolation=cv.INTER_LINEAR) * (0.46 - 0.16 * high)
+            page = cv.convertScaleAbs(cv.multiply(page.astype(np.float32), cv.merge([1 - sh] * 3)))
         lx, ly = -0.55 - 1.5 * math.sin(yaw), -0.75 + 2.2 * math.sin(pitch)
         # ---- the sides: the outline again and again, from the back to the front
         to, back = np.array([[1, 0, -self.u0], [0, 1, -self.v0], [0, 0, 1.0]]), np.array([[1, 0, self.x0], [0, 1, self.y0], [0, 0, 1.0]])
         here = (self.u1 - self.u0, self.v1 - self.v0)
-        turn = lambda img, z: cv.warpPerspective(img, to @ _flat(yaw, pitch, z, w, h, self.far) @ back, here, flags=cv.INTER_LINEAR)
+        turn = lambda img, z: cv.warpPerspective(img, to @ rise @ _flat(yaw, pitch, z + lift, w, h, self.far) @ back, here, flags=cv.INTER_LINEAR)
         view = page[self.v0:self.v1, self.u0:self.u1]
         side = 0.25 * math.sin(yaw) / math.sin(TURN)
         lit = cv.addWeighted(self.nx, 0.30 * lx - side, self.ny, 0.30 * ly, 0.46)
@@ -150,7 +171,7 @@ class Scene:
         acc = None
         for j in range(n):
             u = j / (n - 1)
-            q = cv.warpPerspective(E, S @ _flat(yaw, pitch, -self.T / 2 + self.T * u, w, h, self.far) @ back2, size, flags=cv.INTER_LINEAR)
+            q = cv.warpPerspective(E, S @ rise @ _flat(yaw, pitch, lift - self.T / 2 + self.T * u, w, h, self.far) @ back2, size, flags=cv.INTER_LINEAR)
             q = cv.multiply(q, (1.0, 0.42 + 0.58 * u, 0, 0))
             acc = q if acc is None else cv.max(acc, q)
         a, e = cv.split(acc if hf == 1 else cv.resize(acc, here, interpolation=cv.INTER_LINEAR))
@@ -194,7 +215,7 @@ class Page:
         self.x0, self.y0, self.x1, self.y1 = xs[0], ys[0], xs[-1] + 1, ys[-1] + 1
         self.P, self.mask = P[self.y0:self.y1, self.x0:self.x1].copy(), mask[self.y0:self.y1, self.x0:self.x1].copy()
 
-    def frame(self, yaw, pitch, n=0, dark=0):
+    def frame(self, yaw, pitch, high=0.0, up=0.0, n=0, dark=0):
         """dark: the first code of the colours as they are on the sides."""
         import numpy as np
         cv, w, h, T = self.cv, self.w, self.h, self.T
@@ -202,6 +223,14 @@ class Page:
         if self.mask is None:
             return cv.warpPerspective(self.under, see(0), (w, h), flags=cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
         out = cv.warpPerspective(self.under, see(0), (w, h), flags=cv.INTER_NEAREST, borderMode=cv.BORDER_REPLICATE)
+        lift = (0.035 + 0.085 * high) * self.m if high or up else 0.0
+        if lift:                                                              # it floats: its shadow lies on the page
+            off = np.array([[1, 0, lift * 0.42], [0, 1, lift * 0.60], [0, 0, 1.0]])
+            B = np.array([[1, 0, self.x0], [0, 1, self.y0], [0, 0, 1.0]])
+            sh = cv.warpPerspective(self.mask, see(0) @ off @ B, (w, h)) > 127
+            out = np.where(sh & (out < n), out + dark, out).astype(np.uint16)
+        flat, rise = see, np.array([[1, 0, 0], [0, 1, -up * self.m], [0, 0, 1.0]])
+        see = lambda z: rise @ flat(z + lift)
         P = [see(z) @ np.array([x, y, 1.0]) for z in (0, T) for x in (self.x0, self.x1) for y in (self.y0, self.y1)]
         X, Y = [q[0] / q[2] for q in P], [q[1] / q[2] for q in P]
         u0, v0, u1, v1 = max(0, int(min(X)) - 2), max(0, int(min(Y)) - 2), min(w, int(max(X)) + 3), min(h, int(max(Y)) + 3)
@@ -220,7 +249,7 @@ class Page:
         return out
 
 
-def cover(mask, yaw, pitch, w, h, solid):
+def cover(mask, yaw, pitch, high, up, w, h, solid):
     """Where the letters of a page that is turned are seen, sides and all. mask: on the larger page."""
     import numpy as np
     from . import anim
@@ -228,30 +257,30 @@ def cover(mask, yaw, pitch, w, h, solid):
     off = np.array([[1, 0, (w - mask.shape[1]) / 2], [0, 1, (h - mask.shape[0]) / 2], [0, 0, 1.0]])
     out = None
     for j in range(9 if solid else 1):
-        q = cv.warpPerspective(mask, _flat(yaw, pitch, 0.075 * min(w, h) * j / 8, w, h, 1.9 * max(w, h)) @ off, (w, h))
+        q = cv.warpPerspective(mask, np.array([[1, 0, 0], [0, 1, -up * min(w, h) * solid], [0, 0, 1.0]]) @ _flat(yaw, pitch, min(w, h) * (0.075 * j / 8 + ((0.035 + 0.085 * high) * solid if high or up else 0)), w, h, 1.9 * max(w, h)) @ off, (w, h))
         out = q if out is None else cv.max(out, q)
     return out
 
 
-def lift(x, y, z, yaw, pitch, w, h):
+def lift(x, y, z, yaw, pitch, _high, _up, w, h):
     """Where something at the height z over the page is seen, and how much larger."""
     import numpy as np
     q = _flat(yaw, pitch, z, w, h, 1.9 * max(w, h)) @ np.array([x, y, 1.0])
     return q[0] / q[2], q[1] / q[2], 1 / q[2]
 
 
-def frames(doc, w, h, n, secs, stop=None):
+def frames(doc, w, h, n, secs, stop=None, move="sway", graf=False):
     """The n frames of a looping video of a solid logo, several drawn at a time."""
     import os
     from collections import deque
     from concurrent.futures import ThreadPoolExecutor
-    sc = Scene(doc, w, h)
+    sc = Scene(doc, w, h, graf)
     k = min(4, max(1, (os.cpu_count() or 2) // 2 + 1))
     with ThreadPoolExecutor(k) as pool:
         ahead, i = deque(), 0
         while ahead or i < n:
             while i < n and len(ahead) < k + 1 and not (stop and stop()):
-                ahead.append(pool.submit(sc.frame, *pose(i / n, secs)))
+                ahead.append(pool.submit(sc.frame, *pose(i / n, secs, move)))
                 i += 1
             if not ahead:
                 return

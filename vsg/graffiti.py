@@ -1144,3 +1144,6 @@ def graf_sticker(rng, W, H, pal=None):
 
 STYLES = {"graf_dither": "Dithered graffiti", "graf_dissolve": "Graffiti breaking into pixels", "graf_ink": "Two-ink graffiti print", "graf_glitch": "Glitch graffiti", "graf_sticker": "Street stickers with tags", "graf_tag": "Quick tag (marker or spray)", "graf_throw": "Bubble letters (throw-up)", "graf_piece": "Sharp 3D letters (piece)", "graf_wild": "Wildstyle with arrows", "graf_double": "Letters with a tag across", "graf_wall": "Wall full of tags"}
 GENERATORS = {"graf_dither": graf_dither, "graf_dissolve": graf_dissolve, "graf_ink": graf_ink, "graf_glitch": graf_glitch, "graf_sticker": graf_sticker, "graf_tag": graf_tag, "graf_throw": graf_throw, "graf_piece": graf_piece, "graf_wild": graf_wild, "graf_double": graf_double, "graf_wall": graf_wall}
+from . import geoart100 as _g100  # noqa: E402  title screens in coarse pixels
+STYLES.update(_g100.STYLES)
+GENERATORS.update(_g100.GENERATORS)

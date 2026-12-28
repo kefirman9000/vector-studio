@@ -282,7 +282,7 @@ def scenes():
 
 
 def takes(style):
-    return style.startswith("graf_") or style in scenes()
+    return style.startswith("graf_") and style != "graf_lofi" or style in scenes()
 
 
 def _pieces(doc):
@@ -342,6 +342,13 @@ def dress(doc, info, style, seed):
     from . import anim
     if anim.t() is None and not anim.QUICK.get():
         fx, groups = _parts(doc, style, seed)
+        if fx and style.startswith("graf_") and fx["page"] != "none":         # the wall goes on under the writing: that may float in a video
+            back = Doc(doc.width, doc.height, doc.background)
+            back.layers = [(n, list(L)) for n, L in doc.layers if n == "Wall"]
+            vector(back, dict(fx, logo=fx["page"]), [], [], ("Page effect",) * 3)
+            doc.layers[:] = [("Page effect", L) for n, L in back.layers if n == "Page effect"] + [q for q in doc.layers if q[0] != "Wall"]
+            told(info, fx, groups)
+            fx = dict(fx, page="none")
         if fx:
             vector(doc, fx, None, [], ("Page effect", "Shapes effect", "Shapes effect"), groups)
             told(info, fx, groups)

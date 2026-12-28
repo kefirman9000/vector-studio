@@ -42,6 +42,29 @@ MOVES = {"auto": "Random", "bounce": "Bounce round the screen", "float": "Float 
 MANY, SIZE = {"few": 0.45, "some": 1.0, "many": 1.9}, {"small": 0.68, "big": 1.4}
 
 
+LOOKS = {"auto": "Random", "jump": "Jump, like real eyes", "glide": "Glide"}
+
+
+def _leaps(own, period=0.95):
+    """Eyes that leap: (the last thing looked at, the next one, how far on the way 0..1), numbers of things. They rest a while on each, and
+    are there within a few hundredths of a second."""
+    import random
+    n, secs = anim.per_loop(period), anim.seconds()
+    g = random.Random(own)
+    cut = sorted((i + g.uniform(-0.32, 0.32)) / n for i in range(n))
+    t = (anim.t() or 0.0) % 1.0
+    i = max((q for q in range(n) if cut[q] <= t), default=-1)
+    a = ((t - cut[i]) if i >= 0 else t + 1 - cut[-1]) * secs / 0.075
+    a = min(1.0, a)
+    return (i - 1) % n, i % n, a * a * (3 - 2 * a)
+
+
+def _jumps(seed):
+    """Do the eyes of this design leap?"""
+    q = params.get().eye_look
+    return q == "jump" or q != "glide" and seed % 2 == 0
+
+
 class Glass:
     """The marbles: where they are, and what of the page is seen in them."""
 
@@ -171,6 +194,13 @@ class Glass:
     def gaze(o, i, x, y, t):
         """Where eye i looks: (sideways, down), as the sine of the angle."""
         a, b, g, c = o.turn[i % 64]
+        if _jumps(int(o.turn[0][0] * 1e6)):
+            p, q, f = _leaps(int(a * 1e9))
+            import random
+            z = [(random.Random(f"{b}{j}").uniform(-1, 1), random.Random(f"{c}{j}").random()) for j in (p, q)]
+            mid = math.atan2(o.H / 2 - y, o.W / 2 - x)
+            L = [((0.18 + 0.34 * r) * math.cos(mid + 2.2 * d * abs(d)), (0.18 + 0.34 * r) * math.sin(mid + 2.2 * d * abs(d))) for d, r in z]
+            return L[0][0] + (L[1][0] - L[0][0]) * f, L[0][1] + (L[1][1] - L[0][1]) * f
         k = anim.per_loop(6)
         to = math.atan2(o.H / 2 - y, o.W / 2 - x)                             # at the word most of the time, and about it
         w = 0.40 + 0.10 * math.sin(TAU * (k * t + a))

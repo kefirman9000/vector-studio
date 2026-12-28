@@ -443,6 +443,59 @@ def write_csv(path, header, rows):
         w.writerows(rows)
 
 
+def dreamstime_title(r, used=None):
+    """Dreamstime's Image Name (up to 120 characters): the subject and a few of the things that make this design what it is, put together anew
+    for every design, so that a batch of one style doesn't read like one title over and over. used: how often each way was taken in this list."""
+    import random
+    import zlib
+    used = {} if used is None else used
+    rng = random.Random(zlib.crc32(f"{r.get('base') or ''}|{r.get('seed') or ''}|{r['title']}".encode()))
+    parts = [q.strip() for q in plain(r["title"]).split(",") if q.strip()]
+    lead, rest = parts[0], [q for q in parts[1:] if 1 < len(q.split()) < 9]
+    short = plain(r.get("adobe_title") or "").strip()
+    low = lambda t: {w.rstrip("s") for w in re.findall(r"[a-z0-9']+", t.lower())} - {"a", "an", "and", "the", "in", "of", "with", "on", "for", "to", "at"}
+    kw = [k for k in r["keywords"][:32] if 3 < len(k) < 22 and k not in KW_DULL]
+    name = lambda t: " ".join(w.upper() if w.lower() in ("cmyk", "ui", "ux", "3d", "2d", "ai", "usa", "uk", "y2k", "diy", "led", "lgbtq") or w.isupper() and len(w) < 5 else w[:1].upper() + w[1:] for w in t.split())
+    best = None
+    for _ in range(24):
+        first = short if short and rng.random() < 0.40 else lead
+        out, have = [first], low(first)
+        for q in rng.sample(rest, len(rest)):
+            new = low(q)
+            if len(new & have) * 2 > len(new) or len(", ".join(out + [q])) > 104:
+                continue
+            out.append(q)
+            have |= new
+            if len(out) >= rng.choice([2, 3, 3]):
+                break
+        text = ", ".join(out)
+        if len(text) < 92 and kw:                                             # and what else it could be looked for by
+            extra = []
+            for k in rng.sample(kw, len(kw)):
+                if not low(k) & have and len(text) + sum(len(q) + 5 for q in extra) + len(k) + 7 <= 112:
+                    extra.append(name(k))
+                    have |= low(k)
+                if len(extra) == rng.choice([1, 2, 2]):
+                    break
+            if extra:
+                text += rng.choice([", {}", " - {}", ", {}"]).format(" And ".join(extra) if len(extra) == 2 and rng.random() < 0.6 else ", ".join(extra))
+        if len(text) > 118:
+            continue
+        way = (first[:14].lower(), tuple(sorted(q.lower() for q in out[1:])))
+        score = 3 * used.get(way, 0) + sum(used.get(q.lower(), 0) for q in out) + max(0, 62 - len(text)) / 8 + rng.random() * 0.5
+        if best is None or score < best[0]:
+            best = (score, text, way, out)
+    if not best:
+        return fit_words(short or plain(r["title"]), 118)
+    used[best[2]] = used.get(best[2], 0) + 1
+    for q in best[3]:
+        used[q.lower()] = used.get(q.lower(), 0) + 1
+    return best[1]
+
+
+KW_DULL = {"vector", "illustration", "background", "design", "graphic", "abstract background", "abstract", "geometric", "modern art", "modern", "element", "template", "art", "artwork", "decoration", "decorative"}
+
+
 def csv_for(site, records):
     """(file name, header, rows) for one site's metadata spreadsheet."""
     if site == "adobe":
@@ -463,12 +516,12 @@ def csv_for(site, records):
             [r["files"]["123rf"], "", plain(r["title"]), ",".join(r["keywords"][:50]), ""]
             for r in records if "123rf" in r["files"]]
     if site == "dreamstime":
-        rows = []
+        rows, used = [], {}
         for r in records:
             if "dreamstime" not in r["files"]:
                 continue
             cats = (list(r.get("dt_categories") or [DT_VECTOR]) + ["", "", ""])[:3]
-            name = plain(r.get("adobe_title") or r["title"])[:120]
+            name = dreamstime_title(r, used)
             desc = plain(r["title"] + ". " + r["description"])[:1000]
             rows.append([r["files"]["dreamstime"], name, desc, *cats, ",".join(r["keywords"][:80]),
                          0, 1, 1, 0, "", 0, "", ""])

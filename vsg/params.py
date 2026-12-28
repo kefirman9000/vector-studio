@@ -56,6 +56,7 @@ class RenderParams:
     finish: str = "auto"          # the liquid figures: flat | candy | chrome | foil | smooth | dots | inks | neon (geoart70.FINISH)
     word_set: int = 2             # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
     blob_morph: str = "auto"      # soft 3D blobs in videos: how their shape changes (clay.MORPHS) ...
+    blob_depth: str = "auto"      #   whether the view wobbles, so that they lie at different depths (clay.DEPTHS)
     blob_path: str = "auto"       #   ... and how they travel (clay.PATHS)
     illu_speed: str = "auto"      # motion illusions: auto (its own) | slow | normal | fast
     illu_way: str = "auto"        #   auto | back (the colours run the other way, so everything seems to move the other way)
@@ -64,6 +65,7 @@ class RenderParams:
     ball_move: str = "auto"       #   what they do (geoart98.MOVES); classic: as designs made before there was a choice
     ball_many: str = "auto"       #   auto | few | some | many
     ball_size: str = "auto"       #   auto | small | big
+    eye_look: str = "auto"        # eyeballs in videos: auto | glide | jump (they leap from one thing to the next, as eyes do)
     ball_scale: float = 1.0       #   and how large, from 0.4 to 2
     logo_size: float = 1.0        # metal logos: how much of the page the lettering takes, from 0.4 to 1.1
     fx_all: str = "none"          # an effect on the whole picture: a key of press.FX, or mix (a different one for every part)

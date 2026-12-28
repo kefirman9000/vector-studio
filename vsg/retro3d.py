@@ -1057,3 +1057,6 @@ GENERATORS.update(_g97.GENERATORS)
 from . import geoart99 as _g99  # noqa: E402  dithered eyeballs
 STYLES.update(_g99.SWARM)
 GENERATORS.update(_g99.SWARMS)
+from . import geoart101 as _g101  # noqa: E402  clay creatures
+STYLES.update(_g101.STYLES)
+GENERATORS.update(_g101.GENERATORS)

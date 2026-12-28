@@ -6,7 +6,7 @@ from tkinter import ttk
 from vsg import anim, batch, clay, geoart76, geoart98, press, ratings
 
 FAVORITES = "Favorites"
-OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "liquid_mind")        # styles that can take a logo of the user's own
+OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "liquid_mind")        # styles that can take a logo of the user's own
 ILLUSIONS = set(anim.TURNING) | {"orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors"}
 # option rows that only some styles have: (styles, [(setting, what it is called, {name: value})])
 _ILLU = [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "normal", "Faster": "fast"}),
@@ -17,7 +17,7 @@ _turn = lambda names: {v: k for k, v in names.items()}
 METAL = (("Effects", [("fx_all", "Whole picture", {**_turn(press.FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
                       ("fx_page", "Background", _turn(press.FX)), ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})]),
          ("Balls (styles that have them)", [("ball_kind", "Kind", _turn(geoart98.KINDS)), ("ball_move", "What they do", _turn(geoart98.MOVES)),
-                                            ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})]),
+                                            ("eye_look", "Eyes", _turn(geoart98.LOOKS)), ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})]),
          ("Size", [("logo_size", "Logo", (0.4, 1.1)), ("ball_scale", "Balls", (0.4, 2.0))]))
 _GRAIN = ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})
 _ALL = ("fx_all", "Whole picture", {**_turn(press.FX), "A mix, every part its own": "mix"})
@@ -26,10 +26,11 @@ SCENE = (("Effects", [_ALL, ("fx_logo", "Hearts and shapes", _turn(press.PIECE_F
 ONE = (("Effects", [("fx_all", "Whole picture", _turn(press.FX)), _GRAIN]),)
 LOOKS = (
     (("dot_eyes",), _ILLU[:2]),
-    (("eye_swarm",), _ILLU[:2]),
+    (("eye_swarm", "clay_eyes"), [("eye_look", "The eyes (video)", _turn(geoart98.LOOKS))] + _ILLU[:2]),
     (ILLUSIONS, _ILLU),
     (clay.STYLES, [("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()}),
-                   ("blob_path", "They travel (video)", {v: k for k, v in clay.PATHS.items()})]),
+                   ("blob_path", "They travel (video)", {v: k for k, v in clay.PATHS.items()}),
+                   ("blob_depth", "Depth (video)", {v: k for k, v in clay.DEPTHS.items()})]),
 )
 
 

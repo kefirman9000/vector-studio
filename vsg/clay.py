@@ -10,10 +10,11 @@ from . import anim, params
 from .core import Path, Shape
 
 TAU = math.tau
-MORPHS = {"auto": "Auto", "clay": "Choppy, like clay", "smooth": "Smooth"}
+MORPHS = {"auto": "Auto", "clay": "Claymation (choppy shapes, smooth turning)", "smooth": "Smooth"}
+DEPTHS = {"auto": "Auto", "wobble": "3D wobble", "flat": "Flat"}
 PATHS = {"auto": "Auto", "bounce": "Bounce off the edges", "hover": "Hover", "scroll": "Run across", "still": "Stay in place"}
-A_SECOND = {"clay": 8, "smooth": 24}                                          # so many new shapes a second
-STYLES = {"cmyk_blobs", "dither_blobs", "blob_type"}
+A_SECOND = {"clay": 8, "smooth": 24}                                          # so many new shapes a second; how a blob turns and where it is stay smooth
+STYLES = {"cmyk_blobs", "dither_blobs", "blob_type", "clay_eyes"}
 
 
 def _pick(name, of):
@@ -32,10 +33,27 @@ def path(of):
     return p if p in PATHS and p != "auto" else _pick("path", of)
 
 
+def depth(S, w, h):
+    """The view sways a little, as if the page were held in two hands: [(across, down, height 0..1)] for each blob. What is large lies nearer,
+    moves more, and throws its shadow further."""
+    p = params.get().blob_depth
+    if p == "flat" or p != "wobble" and _pick("depth", [True, True, False]) is False:
+        return [(0.0, 0.0, 0.5)] * len(S)
+    t, m = anim.t() or 0.0, min(w, h)
+    big, small = max(q[2] for q in S), min(q[2] for q in S)
+    a, b = math.sin(TAU * anim.per_loop(4.4) * t), math.sin(TAU * anim.per_loop(4.4) * t + 1.7)
+    out = []
+    for x, y, r in S:
+        z = 0.25 + 0.75 * (r - small) / max(1e-6, big - small)
+        turn = 1 + 0.35 * ((x / w - 0.5) * a + (y / h - 0.5) * b)             # the side that comes nearer moves more
+        out.append((0.075 * m * a * z * turn, 0.042 * m * b * z * turn, z))
+    return out
+
+
 @contextlib.contextmanager
 def held():
-    """The moment the shapes stand at: the last step before now."""
-    n = max(1, round(A_SECOND[morph()] * anim.seconds()))
+    """The moment the pictures of the blobs are made for: smooth enough for their turning."""
+    n = max(1, round(30 * anim.seconds()))
     tok = anim._T.set(math.floor(anim.t() * n + 1e-6) / n)
     try:
         yield
@@ -57,9 +75,15 @@ def kept(name, W, H, make):
         return _KEPT[key]
 
 
+def step():
+    """The moment of the shape itself: as clay it is put into a new one a few times a second, and holds still between."""
+    n = max(1, round(A_SECOND[morph()] * anim.seconds()))
+    return math.floor(anim.t() * n + 1e-6) / n
+
+
 def squeeze(P, r):
     """The balls of a blob pushed about: long slow waves, and as clay a thumb's worth of unevenness at every step."""
-    t = anim.t()
+    t = step()
     own = zlib.crc32(np.round(P, 5).tobytes())
     q = np.random.RandomState(own % 2 ** 31)
     p, k = q.uniform(0, TAU, (len(r), 4)), q.choice([2.6, 3.4, 4.4], (len(r), 4))
@@ -69,7 +93,7 @@ def squeeze(P, r):
     P, r = P + 0.075 * size * w[:, :3], r * (1.04 + 0.13 * w[:, 3])
     if morph() == "clay":
         z = np.random.RandomState((own + int(round(t * 1e5)) * 7919) % 2 ** 31)
-        P, r = P + z.uniform(-0.022, 0.022, P.shape) * size, r * (1 + z.uniform(-0.05, 0.05, len(r)))
+        P, r = P + z.uniform(-0.034, 0.034, P.shape) * size, r * (1 + z.uniform(-0.075, 0.075, len(r)))
     return P, r
 
 
@@ -180,3 +204,53 @@ def places(S, w, h, how, name="way"):
         else:
             out.append([(x, y)])
     return out
+
+
+# ---------------------------------------------------------------- one screen for the whole page
+class Tones:
+    """The page in tones. Things are laid on it wherever they stand just now, also between two pixels; the dots come at the very end, and
+    are the same for everything: nothing carries a pattern of its own about."""
+
+    def __init__(s, rows, cols, n):
+        s.rows, s.cols = rows, cols
+        s.D = np.zeros((n, rows, cols), np.float32)                           # tones
+        s.R = np.zeros((rows, cols), np.int32)                                # whose they are (0 = the page itself)
+
+    def at(s, A, x, y):
+        """A (h x w, or n x h x w) as it falls on the pixels of the page with its corner at (x, y): (where, what)."""
+        i, j = math.floor(x), math.floor(y)
+        p, q = x - i, y - j
+        A = np.pad(A.astype(np.float32), [(0, 0)] * (A.ndim - 2) + [(1, 1), (1, 1)])
+        B = (A[..., 1:, 1:] * (1 - p) + A[..., 1:, :-1] * p) * (1 - q) + (A[..., :-1, 1:] * (1 - p) + A[..., :-1, :-1] * p) * q
+        h, w = B.shape[-2:]
+        u0, u1, w0, w1 = max(0, i), min(s.cols, i + w), max(0, j), min(s.rows, j + h)
+        if u0 >= u1 or w0 >= w1:
+            return None
+        return (slice(w0, w1), slice(u0, u1)), B[..., w0 - j:w1 - j, u0 - i:u1 - i]
+
+
+def screen(rows, cols):
+    """The ordered dither over the page."""
+    from .retro3d import BAYER
+    return np.tile(BAYER, (rows // 8 + 1, cols // 8 + 1))[:rows, :cols]
+
+
+def show(doc, idx, cols, px):
+    """Pixels as they are, for a video: idx numbers the colours."""
+    from PIL import Image
+
+    from .core import polygon
+    rgb = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in cols], np.uint8)[idx]
+    z = px * 1e-4 * (1 + (anim.t() or 0.0))
+    doc.add("Pixels", Shape(polygon([(0, 0), (z, 0), (0, z)]), fill=cols[0]))
+    W = doc.width
+
+    def paint(w, h):
+        q = px * w / W
+        n = max(1, math.ceil(q - 1e-6))
+        im = Image.fromarray(np.repeat(np.repeat(rgb, n, 0), n, 1))
+        if abs(q - n) > 1e-6:
+            im = im.resize((max(w, round(rgb.shape[1] * q)), max(h, round(rgb.shape[0] * q))), Image.BOX)
+        return im.crop((0, 0, w, h))
+    doc.paint = paint
+    return doc

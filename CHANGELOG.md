@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.265.0
+
+- **Low-res lettering**: graffiti and metal logos in coarse, smeared pixels, mostly over trippy running colours, with balls, bubbles or lava.
+- **Hover**: a new movement for logos and graffiti in videos: the lettering floats and bobs over the page with its shadow under it. Pick it, the 3D tilt or the camera at "In videos" (Metal logos and Graffiti).
+- **Blobs**: the dots now belong to the whole page, and the blobs move underneath them, so patterns no longer clash where two meet. New "Depth": a slight 3D wobble in which near blobs move more than far ones. Videos of them are made faster.
+- **Claymation** makes the shapes choppy, like clay reshaped by hand between two pictures; turning and floating stay smooth.
+- **Eyes** can jump to where they look next, as real eyes do, or glide. In videos of the eye balls and the crowd of eyes.
+- Clay creatures with googly eyes.
+- Dreamstime: longer titles that differ from one design to the next, also within a style.
+
 ## 1.264.0
 
 - **Effects for the graffiti and for the motion illusions** (Valentine's Day, the other holidays, Retro 3D): pixels, print dots or engraved lines on the hearts or the writing, on the background, or on everything. "A mix, every one its own" gives each heart an effect of its own. The colours run on in videos. The silk hearts, the melting hearts and the glass ball illusions take an effect on the whole picture.

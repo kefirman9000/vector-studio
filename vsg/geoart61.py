@@ -89,8 +89,20 @@ def _march(rng, P, r, k, light, w, h, u, rough=0.018):
     """Balls melted together, seen from the front on a w x h grid with u cells to the unit. Gives where they are, and four pictures:
     light, shine, lean, and the way the surface faces (3 x h x w). rough: how uneven the skin is."""
     wob = [(rng.uniform(1.6, 3.4), rng.uniform(1.6, 3.4), rng.uniform(1.6, 3.4), rng.uniform(0, TAU)) for _ in range(2)]
+    live = anim.t() is not None                                               # (a video needs very many of them: the short way)
+    kk, F32 = k * 0.42, np.float32
+    Pf, rf = np.asarray(P, F32), np.asarray(r, F32)
 
     def field(x, y, z):
+        if live:
+            e = np.zeros(x.shape, F32)
+            for (a, b, c), q in zip(Pf, rf):
+                g, i, j = x - a, y - b, z - c
+                e += np.exp((q - np.sqrt(g * g + i * i + j * j)) * F32(1 / kk))
+            d = -np.log(e + F32(1e-30)) * F32(kk)
+            for a, b, c, p in wob:
+                d += F32(rough) * np.sin(x * F32(a * 2) + F32(p)) * np.sin(y * F32(b * 2) + F32(p * 1.7)) * np.sin(z * F32(c * 2) + F32(p * 0.6))
+            return d
         e = 0.0
         for (a, b, c), q in zip(P, r):
             e = e + np.exp(-(np.sqrt((x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2) - q) / (k * 0.42))
@@ -103,6 +115,15 @@ def _march(rng, P, r, k, light, w, h, u, rough=0.018):
     z = np.full(x.shape, -1.35)
     on = np.arange(x.size)
     hit = np.zeros(x.size, bool)
+    if live:                                                                  # only where a ray can meet it at all, and from just before that
+        x, y = x.astype(F32), y.astype(F32)
+        z = np.full(x.shape, 9.0, F32)
+        for (a, b, c), q in zip(Pf, rf):
+            R = q + F32(kk * math.log(len(rf)) + 2 * rough + 0.004)
+            dd = R * R - (x - a) ** 2 - (y - b) ** 2
+            z = np.where(dd > 0, np.minimum(z, c - np.sqrt(np.maximum(dd, 0))), z)
+        on = np.where(z < 9)[0]
+        z = np.maximum(z, F32(-1.35))
     for _ in range(46):
         d = field(x[on], y[on], z[on])
         z[on] += d * 0.86
@@ -253,16 +274,10 @@ def dither_blobs(rng, W, H, pal=None):
             hit, (lum, gl, lean) = _blob(rng, n, L, True)
             was = ch([k for k in range(len(ramps)) if k != was] or [0])
             val = shade(lum, gl, lean)
-            ramp, tile = ramps[was], np.tile(BAYER, (n // 8 + 6, n // 8 + 6))
-            q = np.clip(np.floor(val * (len(ramp) - 1) + tile[:n, :n] * 0.998), 0, len(ramp) - 1).astype(int) + 1
             b = max(1, round(r * 0.07))
             pad = 3 * b + 2
             sh = np.clip((_soft(np.pad(hit.astype(float), pad), b) - 0.14) / 0.86, 0, 1)
-            z = sh.shape[0]
-            big = np.tile(BAYER, (z // 8 + 2, z // 8 + 2))[:z, :z]
-            d = np.clip(np.floor((1 - sh * (0.56 if look != "ink" else 0.62)) * (len(page) - 1) + big * 0.998), 0, len(page) - 1).astype(int) + 1
-            d[d == len(page)] = 0                                             # the bare page
-            out.append((n / 2, clay.Cut(np.where(hit, q, 0), [None] + ramp), clay.Cut(d, [None] + page), -L[0] * r * far * 2.4 - pad, -L[1] * r * far * 2.4 - pad))
+            out.append((n / 2, hit, np.where(hit, val, 0), was, sh * (0.56 if look != "ink" else 0.62), -L[0] * r * far * 2.4 - pad, -L[1] * r * far * 2.4 - pad))
         return out
 
     def shade(lum, gl, lean):
@@ -275,17 +290,28 @@ def dither_blobs(rng, W, H, pal=None):
         return np.clip(val + gl * (1 - val), 0, 1)
     if live:
         cuts = clay.kept("dither_blobs", W, H, shape)
-        doc = Doc(W, H, bg)
+        doc, P = Doc(W, H, bg), clay.Tones(rows, cols, 1)
+        P.D[:] = 1.0
         way = clay.path(["bounce", "bounce", "hover", "scroll"] if how in ("scatter", "grid") else ["hover", "scroll"])
         spots = clay.places(S, cols, rows, way)
         for first in (True, False) if dark else (None,):                      # on a dark page no shadow falls on another blob
-            for (half, cut, sh, dx, dy), at in zip(cuts, spots):
+            for (half, hit, val, k, sh, dx, dy), at, (ax, ay, z) in sorted(zip(cuts, spots, clay.depth(S, cols, rows)), key=lambda q: q[2][2]):
                 for x, y in at:
-                    if first is not False:
-                        sh.put(doc, "Blobs", px, x - half + dx, y - half + dy)
-                    if not first:
-                        cut.put(doc, "Blobs", px, x - half, y - half)
-        return doc, info
+                    q = P.at(sh, x - half + dx * (0.55 + 0.9 * z) + ax * 0.25, y - half + dy * (0.55 + 0.9 * z) + ay * 0.25) if first is not False else None
+                    x, y = x + ax, y + ay
+                    if q:
+                        P.D[0][q[0]] *= np.where(P.R[q[0]] == 0, 1 - q[1], 1 - q[1] * 0.85)
+                    q = P.at(np.stack([hit, val]), x - half, y - half) if not first else None
+                    if q:
+                        on = q[1][0] > 0.5
+                        P.D[0][q[0]] = np.where(on, q[1][1] / np.maximum(q[1][0], 1e-3), P.D[0][q[0]])
+                        P.R[q[0]] = np.where(on, k + 1, P.R[q[0]])
+        th, I, pal_ = clay.screen(rows, cols), np.zeros((rows, cols), int), []
+        for k, ramp in enumerate([page] + ramps):
+            on = P.R == k
+            I[on] = (np.clip(np.floor(P.D[0] * (len(ramp) - 1) + th * 0.998), 0, len(ramp) - 1).astype(int) + len(pal_))[on]
+            pal_ += ramp
+        return clay.show(doc, I, pal_, px), info
     for i, (x, y, r) in enumerate(S):
         n = max(8, round(2 * r * 1.05))
         hit, (lum, gl, lean) = _blob(rng, n, L)
@@ -393,7 +419,6 @@ def cmyk_blobs(rng, W, H, pal=None):
         """The blobs of this moment. Those whose inks mix: (ink, covered, how much, second ink, how much); the others cut out, with their shadow."""
         out = []
         raw = [_blob(rng, max(10, round(2.1 * r)), L, True) for _x, _y, r in S] if how != "cross" else None
-        net_ = _nets(rows, cols, S, net, dots()) if raw else None
         for i, (x, y, r) in enumerate(S):
             n = max(10, round(2.1 * r))
             hit, (lum, gl, lean) = raw[i] if raw else _blob(rng, n, L, True)
@@ -409,44 +434,46 @@ def cmyk_blobs(rng, W, H, pal=None):
                 d = r * slip * 2
                 e_ = [(round(off[k][0] * d), round(off[k][1] * d)) for k in range(3)]
                 p = max(max(abs(a), abs(b)) for a, b in e_)
-                I, on = np.zeros((n + 2 * p, n + 2 * p), int), np.zeros((n + 2 * p, n + 2 * p), bool)
+                I, on = np.zeros((4, n + 2 * p, n + 2 * p), np.float32), np.zeros((n + 2 * p, n + 2 * p), bool)
                 for k, (a, b) in enumerate(e_):
                     e = np.clip(dark * 1.12 + 0.3 * (np.clip(1 - np.abs(lean * 3 - k), 0, 1) - 0.45), 0, 1) * shine
                     sl = (slice(p + b, p + b + n), slice(p + a, p + a + n))
-                    I[sl] += ((hit * e) > net_[k][:n, :n]).astype(int) << k
+                    I[k][sl] = hit * e
                     on[sl] |= hit
-                out.append((n / 2 + p, clay.Cut(np.where(on & (I == 0), 16, I), pal_ + [paper]), None, 0, 0))
+                out.append((n / 2 + p, on, I, None, 0, 0))
                 continue
             c = mixes[i % len(mixes)]
             b = max(1, round(r * 0.07))
             o = 3 * b + 8
             sh = np.clip((_soft(np.pad(hit.astype(float), o), b) - 0.14) / 0.86, 0, 1) * 0.5
-            I = np.zeros((n, n), int)
-            for k in range(3):
-                I += (np.clip(c[k] * (0.45 + 0.75 * dark) + 0.45 * np.clip(dark - 0.62, 0, 1), 0, 1) * shine > net_[k][:n, :n]).astype(int) << k
-            I += (np.clip(dark * 1.5 - 1.0, 0, 0.7) > net_[3][:n, :n]).astype(int) << 3
-            z = sh.shape[0]
-            out.append((n / 2, clay.Cut(np.where(hit, np.where(I == 0, 16, I), 0), pal_ + [paper]), clay.Cut((sh > net_[3][:z, :z]).astype(int), [None, pal_[8]]), -o - L[0] * r * 0.3, -o - L[1] * r * 0.3))
-        return out, None if raw else dots()
+            I = np.stack([np.clip(c[k] * (0.45 + 0.75 * dark) + 0.45 * np.clip(dark - 0.62, 0, 1), 0, 1) * shine for k in range(3)] + [np.clip(dark * 1.5 - 1.0, 0, 0.7)]) * hit
+            out.append((n / 2, hit, I, sh, -o - L[0] * r * 0.3, -o - L[1] * r * 0.3))
+        return out, dots()
     if live:
         cuts, cell = clay.kept("cmyk_blobs", W, H, shape)
-        doc = Doc(W, H, paper)
+        doc, P = Doc(W, H, paper), clay.Tones(rows, cols, 4)
+        net_ = _nets(rows, cols, [], net, cell)
         spots = clay.places(S, cols, rows, clay.path(["bounce", "bounce", "hover", "scroll"] if lay == "scatter" else ["hover", "scroll"]))
         if how == "cross":                                                    # the inks mix on the page itself
-            for (half, k, hit, a, k2, b), at in zip(cuts, spots):
+            for (half, k, hit, a, k2, b), at, (ax, ay, _z) in zip(cuts, spots, clay.depth(S, cols, rows)):
                 for x, y in at:
-                    lay_on(D[k], hit, a, round(x - half), round(y - half))
-                    if k2 is not None:
-                        lay_on(D[k2], hit, b, round(x - half), round(y - half), True)
-            net_ = _nets(rows, cols, [], net, cell)
-            clay.Cut(sum((D[k] > net_[k][:rows, :cols]).astype(int) << k for k in range(3)), pal_).put(doc, "Inks", px, 0, 0)
-            return doc, info
-        for (half, cut, sh, dx, dy), at in zip(cuts, spots):
-            for x, y in at:
-                if sh:
-                    sh.put(doc, "Inks", px, x - half + dx, y - half + dy)
-                cut.put(doc, "Inks", px, x - half, y - half)
-        return doc, info
+                    x, y = x + ax, y + ay
+                    q = P.at(np.stack([hit, a * hit, b]), x - half, y - half)
+                    if q:
+                        P.D[k][q[0]] = np.where(q[1][0] > 0.5, q[1][1] / np.maximum(q[1][0], 1e-3), P.D[k][q[0]])
+                        if k2 is not None:
+                            P.D[k2][q[0]] = np.maximum(P.D[k2][q[0]], q[1][2])
+        else:
+            for (half, on, I, sh, dx, dy), at, (ax, ay, _z) in sorted(zip(cuts, spots, clay.depth(S, cols, rows)), key=lambda q: q[2][2]):
+                for x, y in at:
+                    q = P.at(sh, x - half + dx + ax * 0.25, y - half + dy + ay * 0.25) if sh is not None else None
+                    x, y = x + ax, y + ay
+                    if q:
+                        P.D[3][q[0]] = np.maximum(P.D[3][q[0]], q[1])
+                    q = P.at(np.concatenate([on[None], I]), x - half, y - half)
+                    if q:                                                     # it covers whatever lay there
+                        P.D[(slice(None),) + q[0]] = np.where(q[1][0] > 0.5, q[1][1:] / np.maximum(q[1][0], 1e-3), P.D[(slice(None),) + q[0]])
+        return clay.show(doc, sum((P.D[k] > net_[k][:rows, :cols]).astype(int) << k for k in range(4)), pal_, px), info
     for i, (x, y, r) in enumerate(S):
         n = max(10, round(2.1 * r))
         hit, (lum, gl, lean) = _blob(rng, n, L)

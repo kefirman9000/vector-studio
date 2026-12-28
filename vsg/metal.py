@@ -469,6 +469,10 @@ from . import geoart99 as _g99  # noqa: E402  dithered eyeballs
 STYLES.update(_g99.STYLES)
 GENERATORS.update(_g99.GENERATORS)
 
+from . import geoart100 as _g100  # noqa: E402  in coarse pixels
+STYLES.update(_g100.METAL)
+GENERATORS.update(_g100.METALS)
+
 
 def _pressed(make):
     """A plain logo with the effects a user has chosen (vsg/press.py)."""
