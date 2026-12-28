@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.267.0
+
+- **Grindcore before a fractal tunnel** (Metal logos): your word or logo in the middle, the light pulsing out from behind it.
+- **Fractal tunnels for the holidays**: Valentine's Day (hearts, roses), Halloween (pumpkins, bats, webs, skulls, eyes), Christmas (snowflakes, peppermints, Christmas balls), St Patrick's Day, Easter and the Fourth of July.
+- **They come alive** in videos: eyes look about and blink, hearts swell when the light reaches them, stars and snowflakes rock.
+- **In front of a tunnel**: marbles, mirror balls, bubbles, eyeballs, a mix, or lava that runs down the walls.
+- **Options for every fractal tunnel**: look, petals, strength of the light, zoom speed, what is in front, how the eyes move.
+- Lava logos and fractal logos: the holes in the letters always stay open. Videos of smooth fractal tunnels are made faster.
+
 ## 1.266.0
 
 - **Grindcore melted into lava** (Metal logos): the word and the wax are one liquid. Lumps run together with the letters, go right through them, colour them and leave in strings. Works with your own word or logo.

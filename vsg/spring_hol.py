@@ -380,3 +380,7 @@ STYLES.update(_g79.EGG_S)
 GENERATORS.update(_g79.EGG_G)
 from . import geoart95 as _g95  # noqa: E402
 STYLES["egg_trance"], GENERATORS["egg_trance"] = _g95.STYLES["egg_trance"], _g95.GENERATORS["egg_trance"]
+from . import geoart103 as _g103  # noqa: E402  fractal tunnels
+_s, _g = _g103.feast("egg")
+STYLES.update(_s)
+GENERATORS.update(_g)

@@ -3,10 +3,10 @@ styles have (motion illusions, soft blobs)."""
 import tkinter as tk
 from tkinter import ttk
 
-from vsg import anim, batch, clay, geoart76, geoart98, press, ratings
+from vsg import anim, batch, clay, geoart76, geoart98, geoart103, press, ratings
 
 FAVORITES = "Favorites"
-OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "liquid_mind")        # styles that can take a logo of the user's own
+OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
 ILLUSIONS = set(anim.TURNING) | {"orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors"}
 # option rows that only some styles have: (styles, [(setting, what it is called, {name: value})])
 _ILLU = [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "normal", "Faster": "fast"}),
@@ -28,6 +28,12 @@ LOOKS = (
     (("dot_eyes",), _ILLU[:2]),
     (("eye_swarm", "clay_eyes"), [("eye_look", "The eyes (video)", _turn(geoart98.LOOKS))] + _ILLU[:2]),
     (ILLUSIONS, _ILLU),
+    (geoart103.ALL, [("fr_look", "Look", {"Random": "auto", "Smooth neon": "neon", "Flat colors": "pop", "Glowing paper": "paper", "Dithered": "dither"}),
+                     ("fr_petals", "Petals", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"}),
+                     ("fr_pulse", "Light pulse", {"Normal": "auto", "Soft": "soft", "Strong": "strong", "Off": "none"}),
+                     ("fr_speed", "Zoom speed", {"Normal": "auto", "Slow": "slow", "Fast": "fast"}),
+                     ("fr_front", "In front", {"Random": "auto", "Nothing": "none", "Lava": "lava", "Glass marbles": "glass", "Mirror balls": "mirror", "Bubbles": "bubble", "Eyeballs": "eye", "A mix": "mixed"}),
+                     ("eye_look", "Eyes (video)", _turn(geoart98.LOOKS))]),
     (clay.STYLES, [("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()}),
                    ("blob_path", "They travel (video)", {v: k for k, v in clay.PATHS.items()}),
                    ("blob_depth", "Depth (video)", {v: k for k, v in clay.DEPTHS.items()})]),

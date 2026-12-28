@@ -475,6 +475,9 @@ GENERATORS.update(_g100.METALS)
 from . import geoart104 as _g104  # noqa: E402  part of the lava
 STYLES.update(_g104.METAL)
 GENERATORS.update(_g104.METALS)
+from . import geoart103 as _g103  # noqa: E402  before a fractal tunnel
+STYLES.update(_g103.METAL)
+GENERATORS.update(_g103.METALS)
 
 
 def _pressed(make):

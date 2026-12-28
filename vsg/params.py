@@ -65,6 +65,11 @@ class RenderParams:
     ball_move: str = "auto"       #   what they do (geoart98.MOVES); classic: as designs made before there was a choice
     ball_many: str = "auto"       #   auto | few | some | many
     ball_size: str = "auto"       #   auto | small | big
+    fr_look: str = "auto"         # fractal tunnels: neon | pop | paper | dither
+    fr_pulse: str = "auto"        #   how strong the waves of light are: none | soft | strong
+    fr_speed: str = "auto"        #   how fast the tunnel glides: slow | fast
+    fr_petals: str = "auto"       #   few | some | many
+    fr_front: str = "auto"        #   what is before it: none | lava | glass | mirror | bubble | eye | mixed
     eye_look: str = "auto"        # eyeballs in videos: auto | glide | jump (they leap from one thing to the next, as eyes do)
     ball_scale: float = 1.0       #   and how large, from 0.4 to 2
     logo_size: float = 1.0        # metal logos: how much of the page the lettering takes, from 0.4 to 1.1

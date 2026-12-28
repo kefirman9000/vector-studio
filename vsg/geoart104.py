@@ -27,7 +27,6 @@ def _make(rng, W, H):
     a, b, c, d = metalfin.bounds(U)
     f = min(0.92 * W * SC / (c - a), 0.80 * H * SC / (d - b)) * metalfin.size()
     U = [[(int(W / 2 * SC + (x - (a + c) / 2) * f), int(H / 2 * SC + (y - (b + d) / 2) * f)) for x, y in r] for r in U]
-    U = metalfin.off(U, 0.0045 * m)                                           # (thin thorns would drown)
     wide = W / m
     n = max(5, round(ch([7, 8, 9, 10]) * (wide / 1.78) ** 0.8))
     lumps = []
@@ -37,7 +36,7 @@ def _make(rng, W, H):
     # letters and wax are never of one colour
     ia = rng.randrange(6)
     ib = max((k for k in range(6) if k != ia), key=lambda k: np.abs(_rgb(C[k]) - _rgb(C[ia])).sum() + v(0, 0.4))
-    return dict(nm=nm, dark=dark, C=C, U=U, word=word, lumps=lumps, a=C[ia], b=C[ib], rest=[C[k] for k in range(6) if k not in (ia, ib)], hot=_hsv(v(0, 1), v(0, 0.12), 1.0), look=ch(["smooth", "smooth", "smooth", "dither", "dither"]),
+    return dict(fat=0.0045, nm=nm, dark=dark, C=C, U=U, word=word, lumps=lumps, a=C[ia], b=C[ib], rest=[C[k] for k in range(6) if k not in (ia, ib)], hot=_hsv(v(0, 1), v(0, 0.12), 1.0), look=ch(["smooth", "smooth", "smooth", "dither", "dither"]),
                 finish=ch(FINISH), field=_field(rng, W, H) if rng.random() < 0.88 else None, near=v(0.011, 0.018), sun=ch([-1, 1]), slow=v(12, 15), wob=(v(5, 9), v(4, 8), v(0, TAU), v(0, TAU)), px=m / ch([240, 270]), seed=rng.randrange(10 ** 9), dim=v(0.38, 0.64), W=W, H=H)
 
 
@@ -48,7 +47,7 @@ def _far_from(d, w, h):
         from .export import render
         from .geoart92 import _far, _soft
         doc = Doc(d["W"], d["H"], "#000000")
-        doc.add("x", Shape(_to_path(d["U"]), fill="#FFFFFF"))
+        doc.add("x", Shape(_to_path(d["U"]), fill="#FFFFFF", evenodd=True))      # (holes are holes, whichever way round they were drawn)
         M = np.asarray(render(doc, max(w, h), supersample=2).convert("L").resize((w, h))).astype(np.float32) / 255
         on = M > 0.5
         try:
@@ -57,7 +56,9 @@ def _far_from(d, w, h):
         except ImportError:
             o, i = _far(on), _far(~on)
         D = np.where(on, i - 0.5, 0.5 - o) + (M - 0.5) * 0.5
-        _KEPT[key] = _soft(D, 1).astype(np.float32) / min(w, h)
+        D = _soft(D, 1).astype(np.float32) / min(w, h)
+        thick = float(np.percentile(D[D > 0], 80)) if (D > 0).any() else 0.0
+        _KEPT[key] = D + d["fat"] * min(1.0, max(0.1, (0.020 - thick) / 0.008))         # (thin letters a little bolder all round: they would drown)
     return _KEPT[key]
 
 

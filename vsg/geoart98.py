@@ -453,49 +453,12 @@ def _map(doc, w, h):
     return np.minimum(a[..., 0].astype(np.int32) * 256 + a[..., 1], N).astype(np.uint16)
 
 
-def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=0.0):
-    """The page with its marbles, w x h pixels. F: the design (hard edges: a Doc; soft: a field of rounds, its offset and its cell)."""
-    from .export import render
-    soft = isinstance(F, tuple)
+def lay_balls(out, B, over, glass, s, fetch, now=0.0):
+    """Lay the glass balls on a finished picture (h x w x 3, numbers with a point, changed in place). B: where their shadows fall; over: where they
+    are; s: pixels to a length of the page; fetch(x, y): the colours of the page at those pixels, as seen through the glass."""
     cv = anim.opencv()
-    z = 1.0 if soft else max(1.0, min(2.0, (3840 if tilt else 3000) / max(w, h)))                 # hard edges are drawn larger and shrunk
-    fw, fh = round(w * z), round(h * z)
-    lut = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in ring], np.float32)
-    s = fw / glass.W
-    bw, bh = (round(under.width * s), round(under.height * s)) if tilt else (fw, fh)      # (a page to be turned is larger than the picture)
-    kk = (key, fw, fh)
-    if _KEPT.get("map", (None,))[0] != kk:
-        if soft:
-            A, off, cell = F
-            x0 = off + 0.5
-            _KEPT["map"] = kk, np.asarray(Image.fromarray(A.astype(np.float32), "F").resize((bw, bh), Image.BICUBIC, (x0, x0, x0 + (under.width if tilt else glass.W) / cell, x0 + (under.height if tilt else glass.H) / cell)))
-        else:
-            _KEPT["map"] = kk, _map(F, bw, bh)
-    P = _KEPT["map"][1]
-    if tilt:                                                                  # the page is being turned: its letters stand on it
-        if _KEPT.get("stand", (None,))[0] != kk:
-            mask = None
-            if not soft:
-                d = Doc(under.width, under.height, "#000000")
-                d.layer("Letters").append(Shape(under.letters, "#FFFFFF", None, 0, evenodd=True))
-                mask = np.asarray(render(d, max(P.shape)).convert("L").resize(P.shape[::-1]))
-            _KEPT["stand"] = kk, sway.Page(P, mask, fw, fh)
-        P = _KEPT["stand"][1].frame(*tilt, N, N + 1)
-    if soft:
-        k = 8
-        t = np.arange(N * k) / k
-        i = t.astype(int)
-        fine = lut[i] + (np.roll(lut, -1, 0)[i] - lut[i]) * (t - i)[:, None]
-        look = lambda q: fine[np.floor((q - gone) * len(fine)).astype(np.int64) % len(fine)]
-    else:
-        fine = np.concatenate([np.roll(lut, int(round(gone * N)) % N, 0), [[int(bare[i:i + 2], 16) for i in (1, 3, 5)]]]).astype(np.float32)
-        if tilt:                                                              # and the colours once more for the sides of the letters: darker
-            fine = np.concatenate([fine, fine[:N] * 0.50]).astype(np.float32)
-        look = lambda q: fine[q]
-    out = look(P)
+    fh, fw = out.shape[:2]
     ink = np.array([int(DARK[i:i + 2], 16) for i in (1, 3, 5)], np.float32)
-    over = [(a, b, r * k, i) for x, y, r, i in B for a, b, k in [sway.lift(x, y, 0.03 * glass.m + r, *tilt, glass.W, glass.H)]] if tilt else B
-    B = [(a, b, r * k, i) for x, y, r, i in B for a, b, k in [sway.lift(x, y, 0, *tilt, glass.W, glass.H)]] if tilt else B      # (where their shadows fall)
     for part, (x, y, r, no) in [(0, q) for q in B] + [(1, q) for q in over]:         # first all shadows, then the glass
         x, y, r, kind = x * s, y * s, r * s, glass.kinds[no % 64]
         x0, x1, y0, y1 = max(0, int(x - 1.5 * r)), min(fw, int(x + 1.7 * r) + 1), max(0, int(y - 1.4 * r)), min(fh, int(y + 1.9 * r) + 1)
@@ -534,11 +497,7 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=
         # past the edge of the page it goes on as in a mirror
         fold = lambda q, n: np.abs((q + n) % (2 * n) - n)
         gx, gy = fold(gx, fw - 1.0), fold(gy, fh - 1.0)
-        if soft:
-            got = cv.remap(P, gx[None].astype(np.float32), gy[None].astype(np.float32), cv.INTER_LINEAR)[0] if cv is not None and len(gx) < 32000 else _read(P, gx, gy)
-        else:
-            got = P[gy.astype(np.int32), gx.astype(np.int32)]
-        C = look(got)
+        C = fetch(gx, gy)
         lit = 1 - 0.44 * np.clip((D - 0.62) / 0.38, 0, 1) ** 1.8 - 0.12 * np.clip(-(A * 0.5 + B_ * 0.8), 0, 1)
         if kind == "bubble":
             an = np.arctan2(B_, A)
@@ -591,6 +550,55 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=
         C = C + ((255 if kind == "bubble" else ink) - C) * ((0.35 if kind == "bubble" else 0.22) * edge)[..., None]
         c = cover[on][..., None]
         sub[on] = sub[on] * (1 - c) + C * c
+
+
+def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=0.0):
+    """The page with its marbles, w x h pixels. F: the design (hard edges: a Doc; soft: a field of rounds, its offset and its cell)."""
+    from .export import render
+    soft = isinstance(F, tuple)
+    cv = anim.opencv()
+    z = 1.0 if soft else max(1.0, min(2.0, (3840 if tilt else 3000) / max(w, h)))                 # hard edges are drawn larger and shrunk
+    fw, fh = round(w * z), round(h * z)
+    lut = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in ring], np.float32)
+    s = fw / glass.W
+    bw, bh = (round(under.width * s), round(under.height * s)) if tilt else (fw, fh)      # (a page to be turned is larger than the picture)
+    kk = (key, fw, fh)
+    if _KEPT.get("map", (None,))[0] != kk:
+        if soft:
+            A, off, cell = F
+            x0 = off + 0.5
+            _KEPT["map"] = kk, np.asarray(Image.fromarray(A.astype(np.float32), "F").resize((bw, bh), Image.BICUBIC, (x0, x0, x0 + (under.width if tilt else glass.W) / cell, x0 + (under.height if tilt else glass.H) / cell)))
+        else:
+            _KEPT["map"] = kk, _map(F, bw, bh)
+    P = _KEPT["map"][1]
+    if tilt:                                                                  # the page is being turned: its letters stand on it
+        if _KEPT.get("stand", (None,))[0] != kk:
+            mask = None
+            if not soft:
+                d = Doc(under.width, under.height, "#000000")
+                d.layer("Letters").append(Shape(under.letters, "#FFFFFF", None, 0, evenodd=True))
+                mask = np.asarray(render(d, max(P.shape)).convert("L").resize(P.shape[::-1]))
+            _KEPT["stand"] = kk, sway.Page(P, mask, fw, fh)
+        P = _KEPT["stand"][1].frame(*tilt, N, N + 1)
+    if soft:
+        k = 8
+        t = np.arange(N * k) / k
+        i = t.astype(int)
+        fine = lut[i] + (np.roll(lut, -1, 0)[i] - lut[i]) * (t - i)[:, None]
+        look = lambda q: fine[np.floor((q - gone) * len(fine)).astype(np.int64) % len(fine)]
+    else:
+        fine = np.concatenate([np.roll(lut, int(round(gone * N)) % N, 0), [[int(bare[i:i + 2], 16) for i in (1, 3, 5)]]]).astype(np.float32)
+        if tilt:                                                              # and the colours once more for the sides of the letters: darker
+            fine = np.concatenate([fine, fine[:N] * 0.50]).astype(np.float32)
+        look = lambda q: fine[q]
+    out = look(P)
+    over = [(a, b, r * k, i) for x, y, r, i in B for a, b, k in [sway.lift(x, y, 0.03 * glass.m + r, *tilt, glass.W, glass.H)]] if tilt else B
+    B = [(a, b, r * k, i) for x, y, r, i in B for a, b, k in [sway.lift(x, y, 0, *tilt, glass.W, glass.H)]] if tilt else B      # (where their shadows fall)
+    def fetch(gx, gy):
+        if soft:
+            return look(cv.remap(P, gx[None].astype(np.float32), gy[None].astype(np.float32), cv.INTER_LINEAR)[0] if cv is not None and len(gx) < 32000 else _read(P, gx, gy))
+        return look(P[gy.astype(np.int32), gx.astype(np.int32)])
+    lay_balls(out, B, over, glass, s, fetch, now)
     if soft:                                                                  # what stands between two levels is spread evenly
         yy, xx = np.mgrid[0:fh, 0:fw]
         out = out + ((xx * 0.7548776662 + yy * 0.5698402910) % 1.0).astype(np.float32)[..., None] - 0.5

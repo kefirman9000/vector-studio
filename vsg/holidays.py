@@ -621,3 +621,7 @@ GENERATORS.update(_g79.LUCK_G)
 from . import geoart95 as _g95  # noqa: E402  pots of gold, pumpkins, fireworks that seem to move
 for _k in ("luck_trance", "spook_trance", "july_trance"):
     STYLES[_k], GENERATORS[_k] = _g95.STYLES[_k], _g95.GENERATORS[_k]
+from . import geoart103 as _g103  # noqa: E402  fractal tunnels
+_s, _g = _g103.feast("spook", "frost", "luck", "july")
+STYLES.update(_s)
+GENERATORS.update(_g)

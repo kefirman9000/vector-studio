@@ -832,3 +832,7 @@ GENERATORS.update(_g87.GENERATORS)
 from . import geoart90 as _g90  # noqa: E402  roses, letters, heartbeats
 STYLES.update(_g90.STYLES)
 GENERATORS.update(_g90.GENERATORS)
+from . import geoart103 as _g103  # noqa: E402  fractal tunnels
+_s, _g = _g103.feast("love")
+STYLES.update(_s)
+GENERATORS.update(_g)

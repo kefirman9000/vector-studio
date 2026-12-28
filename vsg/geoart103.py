@@ -5,6 +5,7 @@ behind, or an ordered dither.
 The whole pattern is one small sheet, wrapped round the middle by the logarithm of the distance: it is worked out once, at rest and fully
 lit, and every picture of a video only reads it off and mixes the two."""
 import math
+import random
 
 import numpy as np
 import pyclipper
@@ -12,11 +13,34 @@ import pyclipper
 from . import anim, clay, params
 from .core import Doc, Shape, luminance, mix, polygon
 from .geoart61 import _out, _pixels
+from .overprint import SC
 
 TAU = math.tau
 def _hsv(h, s, v):
     import colorsys
     return "#%02X%02X%02X" % tuple(round(255 * q) for q in colorsys.hsv_to_rgb(h % 1.0, min(1, max(0, s)), min(1, max(0, v))))
+
+
+# holidays: what is in the petals, the colours (always a little different), how dark it is behind
+DAYS = {"love": (["heart", "heart", "heart", "rose", "burst", "echo", "gem"], ["#FF1E5A", "#FF5AA8", "#FF9AC8", "#C8105A", "#FF3EC8", "#A81EFF", "#FF6A5A", "#FFC0DC"], "#1A0310", "Valentine's Day", ["valentine", "love", "hearts", "romantic", "february"]),
+        "spook": (["pumpkin", "pumpkin", "bat", "bat", "web", "skull", "eye", "eye"], ["#FF7A0A", "#FFA81E", "#7A1EE0", "#B04CFF", "#5AE01E", "#FF4A1E", "#3A0A7A", "#C8FF3A"], "#07030E", "Halloween", ["halloween", "pumpkin", "bat", "spooky", "october"]),
+        "frost": (["snow", "snow", "bauble", "mint", "star", "gem", "orb"], ["#E8142E", "#12A84A", "#FFD24A", "#8ADCFF", "#F4F8FF", "#C81E4A", "#0A7A3A", "#5AB0FF"], "#04101C", "Christmas", ["christmas", "snowflake", "winter", "xmas", "festive", "december"]),
+        "luck": (["clover", "clover", "clover", "gem", "orb", "burst", "scales"], ["#12B84A", "#5AE03A", "#FFC81E", "#0A7A3A", "#B8F03A", "#FFE88A", "#1EE0A0", "#F09A1E"], "#021008", "St Patricks Day", ["st patricks day", "shamrock", "clover", "lucky", "irish", "march"]),
+        "egg": (["egg", "egg", "egg", "daisy", "daisy", "scales", "burst"], ["#FF8AC0", "#8AD8FF", "#FFE05A", "#A8F08A", "#C8A0FF", "#FFB07A", "#7AE8D0", "#FF7AA0"], "#1E1440", "Easter", ["easter", "egg", "spring", "daisy", "april", "pastel"]),
+        "july": (["star", "star", "burst", "burst", "rays", "echo"], ["#E8142E", "#F4F6FF", "#1E4AF0", "#FF4A5A", "#C8DCFF", "#0A2AB0", "#FFFFFF", "#D01028"], "#030818", "Fourth Of July", ["fourth of july", "independence day", "stars", "patriotic", "fireworks", "usa"])}
+
+
+def _festive(rng, day):
+    """The colours of a holiday, no two times quite the same: (name, dark, colours, light)."""
+    import colorsys
+    v = rng.uniform
+    _of, base, dark, name, _tags = DAYS[day]
+    C = []
+    for c in rng.sample(base, 6):
+        h, s, l = colorsys.rgb_to_hsv(*(int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+        C.append(_hsv(h + v(-0.022, 0.022), s * v(0.88, 1.08), l * v(0.90, 1.05)))
+    h, s, l = colorsys.rgb_to_hsv(*(int(dark[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+    return name, _hsv(h + v(-0.05, 0.05), s, l * v(0.7, 1.4)), C, _hsv(v(0, 1), v(0, 0.08), 1.0)
 
 
 HUES = ["Red", "Orange", "Golden", "Lime", "Green", "Emerald", "Aqua", "Blue", "Indigo", "Violet", "Magenta", "Pink"]
@@ -55,7 +79,9 @@ def _colours(rng):
 
 
 ORN = ["echo", "eye", "heart", "feather", "scales", "gem", "orb", "door", "rays", "weave", "weave", "burst"]
-SAY = {"echo": "Echoing Petals", "eye": "Eyes", "heart": "Hearts", "feather": "Feathers", "scales": "Dragon Scales", "gem": "Gems", "orb": "Pearls", "door": "Archways", "rays": "Sunrays", "sierp": "Triangles Within Triangles", "weave": "Woven Waves", "burst": "Star Bursts"}
+SAY = {"echo": "Echoing Petals", "eye": "Eyes", "heart": "Hearts", "feather": "Feathers", "scales": "Dragon Scales", "gem": "Gems", "orb": "Pearls", "door": "Archways", "rays": "Sunrays", "sierp": "Triangles Within Triangles", "weave": "Woven Waves", "burst": "Star Bursts", "rose": "Roses", "pumpkin": "Pumpkins", "bat": "Bats",
+       "web": "Spider Webs", "skull": "Skulls", "snow": "Snowflakes", "bauble": "Christmas Balls", "mint": "Peppermints", "star": "Stars", "clover": "Shamrocks", "egg": "Easter Eggs", "daisy": "Daisies"}
+ALIVE = {"eye", "heart", "burst", "star", "pumpkin", "bat", "skull", "snow", "clover", "egg", "daisy", "rose", "mint", "bauble", "orb"}
 _KEPT = {}
 
 
@@ -98,6 +124,149 @@ def _heart(x, y):
     c = 0.5 * np.maximum(x + y, 0)
     low = np.sqrt(np.minimum(x ** 2 + (y - 1) ** 2, (x - c) ** 2 + (y - c) ** 2)) * np.sign(x - y)
     return np.where(x + y > 1, up, low) / 0.62
+
+
+# ---- the things of the holidays: (light, where the second colour is, how far outside it a place lies), X across, Y down, about -1 .. 1
+def _pumpkin(X, Y, q, pick, whole):
+    ax = np.abs(X)
+    parts = [np.hypot((X - c) / (0.60 if c else 0.50), (Y - 0.10) / (0.66 if c else 0.74)) for c in (-0.46, 0.46, 0.0)]
+    e = np.minimum(np.minimum(parts[0], parts[1]), parts[2])
+    t = 0.30 + 0.42 * np.sqrt(np.clip(1 - np.where(parts[2] < 1, parts[2], np.minimum(parts[0], parts[1])) ** 2, 0, 1))
+    stem = (ax - 0.04 * np.sin(Y * 5) < 0.10) & (Y > -1.0) & (Y < -0.58)
+    slant = pick(0, 0.35, 0.75)
+    eyes = (np.abs(ax - 0.33) < (Y + 0.36) * slant) & (Y < -0.04 + 0.12 * (ax - 0.33))
+    zig = 0.075 * np.abs(((X * pick(1, 3, 6)) % 1.0) * 2 - 1)
+    mouth = (ax < 0.66) & (Y > 0.20 - 0.28 * X * X + zig) & (Y < 0.56 - 0.75 * X * X - zig)
+    nose = (ax < (Y - 0.02) * 0.6) & (Y < 0.13)
+    t = np.where(eyes | mouth | nose, 1.0, np.where(stem, 0.36, t))
+    return t, ~(eyes | mouth | nose | stem), np.where(stem, 0, np.maximum(e - 1, 0))
+
+
+def _bat(X, Y, q, pick, whole):
+    ax = np.abs(X)
+    long = np.clip(1 - (ax / 1.30) ** 2.6, 0, 1)
+    top = -(0.16 + pick(0, 0.22, 0.36) * np.sin(np.clip(ax / 1.3, 0, 1) * 2.4)) * long ** 0.5
+    low = (0.05 + 0.30 * np.abs(np.cos(ax * pick(1, 3.6, 4.8)))) * long ** 0.8 - 0.05
+    wing = np.maximum(top - Y, Y - low)
+    body = np.hypot(X / 0.20, (Y - 0.02) / 0.42) - 1
+    ears = np.maximum(np.abs(ax - 0.11) * 2.4 + (-0.58 - Y), Y + 0.25)
+    e = np.minimum(np.minimum(np.where(ax < 1.3, wing, ax - 1.1), body * 0.2), np.where(np.abs(ax - 0.11) < 0.09, ears, 9))
+    ribs = np.abs(((ax * 2.4 + Y * 0.8) % 1.0) - 0.5) < 0.05
+    eye = np.hypot(ax - 0.075, Y + 0.18) < 0.045
+    return np.where(eye, 1.0, np.where(ribs & (ax > 0.22), 0.62, 0.40 - 0.10 * Y)), ~eye, np.maximum(e, 0) * (e > 0)
+
+
+def _web(X, Y, q, pick, whole):
+    r, a, n = np.hypot(X, Y), np.arctan2(Y, X), whole(0, 7, 12)
+    f = (a / TAU * n) % 1.0
+    ray = np.minimum(f, 1 - f) * TAU / n * r < 0.022
+    sag = r * (1 + pick(1, 0.10, 0.30) * np.sin(f * math.pi))
+    g = (sag * pick(2, 3.2, 5.5)) % 1.0
+    return np.where(ray | (g < 0.14), 0.95, 0.10), ray | (g < 0.14), np.maximum(r - 1.25, 0)
+
+
+def _skull(X, Y, q, pick, whole):
+    ax = np.abs(X)
+    head = np.hypot(X / 0.78, (Y + 0.20) / 0.72) - 1
+    jaw = np.maximum(ax / 0.46 - 1, np.maximum(0.2 - Y, Y - 0.86) * 2)
+    e = np.minimum(head, jaw)
+    eyes = np.hypot((ax - 0.32) / pick(0, 0.19, 0.25), (Y + 0.12) / pick(1, 0.20, 0.27)) < 1
+    nose = (ax < (Y - 0.10) * 0.55) & (Y < 0.30)
+    teeth = (Y > 0.50) & (np.abs(((X * 5.2) % 1.0) - 0.5) < 0.09) | (np.abs(Y - 0.52) < 0.022) & (ax < 0.42)
+    glow = eyes & (np.hypot(ax - 0.32, Y + 0.10) < 0.08)
+    return np.where(glow, 1.0, np.where(eyes | nose | teeth, 0.03, 0.86 - 0.34 * np.clip(np.hypot(X + 0.25, Y + 0.45), 0, 1.2))), eyes | nose, np.maximum(e, 0)
+
+
+def _snow(X, Y, q, pick, whole):
+    r, a = np.hypot(X, Y), np.arctan2(X, -Y)
+    a = np.abs((a + math.pi / 6) % (math.pi / 3) - math.pi / 6)
+    u, v = r * np.cos(a), r * np.sin(a)
+    e = np.maximum(v - 0.045, u - 1.06)
+    for i, at in enumerate((pick(0, 0.30, 0.46), pick(1, 0.56, 0.68), pick(2, 0.78, 0.90))):
+        k = pick(3 + i, 0.8, 1.6)
+        d = np.abs(v - (u - at) * k) / math.sqrt(1 + k * k) - 0.036
+        e = np.minimum(e, np.maximum(d, np.maximum(v - pick(6 + i, 0.12, 0.34) * (1.1 - at * 0.6), at - u)))
+    e = np.minimum(e, np.abs(u - 0.20) - 0.040)
+    return 0.72 + 0.25 * np.clip(1 - r, 0, 1), r < 0.2, np.maximum(e, 0)
+
+
+def _bauble(X, Y, q, pick, whole):
+    r = np.hypot(X, Y - 0.12) / 0.86
+    z = np.sqrt(np.clip(1 - r * r, 0, 1))
+    lat = Y - 0.12 + 0.18 * z
+    band = (np.abs(lat) < 0.22)
+    zig = np.abs(lat - 0.13 * (np.abs(((np.arctan2(X, z + 0.2) * pick(0, 2, 4)) % 1.0) * 2 - 1) * 2 - 1)) < 0.05
+    t = np.clip(0.12 + 0.60 * (z * 0.72 - X * 0.40 - (Y - 0.12) * 0.56) + 0.5 * np.clip((z * 0.80 - X * 0.42 - (Y - 0.12) * 0.52 - 0.93) / 0.07, 0, 1), 0.04, 1)
+    cap = (np.abs(X) < 0.16) & (Y < -0.70) & (Y > -0.92) | (np.abs(np.hypot(X, Y + 1.0) - 0.10) < 0.035)
+    return np.where(cap, 0.85, np.where(zig, 0.95, t)), band & ~zig, np.where(cap, 0, np.maximum(r - 1, 0))
+
+
+def _mint(X, Y, q, pick, whole):
+    r, a = np.hypot(X, Y), np.arctan2(Y, X)
+    n = whole(0, 5, 9)
+    on = (a / TAU * n + r * pick(1, 0.4, 1.2)) % 1.0 < 0.5
+    return np.where(on, 0.52 + 0.15 * (1 - r), 0.97) * np.clip(1.2 - 0.35 * r ** 4, 0, 1), on & (r < 2), np.maximum(r - 1, 0)
+
+
+def _star(X, Y, q, pick, whole):
+    n = 5 if q[0] < 0.75 else whole(1, 6, 8)
+    a = np.abs((np.arctan2(X, -Y) + math.pi / n) % (TAU / n) - math.pi / n)
+    r = np.hypot(X, Y)
+    x, y = r * np.cos(a), r * np.sin(a)
+    deep = pick(2, 0.38, 0.52)                                                # where two arms meet
+    px, py = deep * math.cos(math.pi / n), deep * math.sin(math.pi / n)
+    k = math.hypot(1.05 - px, py)
+    e = (y * (1.05 - px) + (x - 1.05) * py) / k
+    f = (-e * pick(3, 2.0, 6.0)) % 1.0
+    half = np.sin(np.arctan2(X, -Y) * n) > 0
+    return np.where(q[4] < 0.5, np.where(half, 0.88, 0.48), 0.45 + 0.5 * f), e < -0.10, np.maximum(e, 0)
+
+
+def _clover(X, Y, q, pick, whole):
+    n = 3 if q[0] < 0.62 else 4
+    a = np.arctan2(X, -Y) + (math.pi / 4 if n == 4 else 0)
+    k = np.round(a / (TAU / n)) * TAU / n
+    r = np.hypot(X, Y + 0.06)
+    x, y = r * np.sin(a - k), r * np.cos(a - k)
+    e = _heart(x / 0.60, -(y - 0.52) / 0.60) * 0.60
+    stem = np.maximum(np.abs(X - 0.25 * np.clip(Y, 0, 2) ** 2) - 0.05, np.maximum(-Y, Y - 1.05))
+    f = np.abs(x) < 0.02
+    return np.where(e < 0, np.where(f, 0.9, 0.42 + 0.5 * np.clip(-e * 3, 0, 1)), 0.40), np.zeros(X.shape, bool), np.maximum(np.minimum(e, stem), 0)
+
+
+def _egg(X, Y, q, pick, whole):
+    r = np.hypot(X / (0.74 * (1 + 0.22 * Y)), Y / 0.98)
+    z = np.sqrt(np.clip(1 - r * r, 0, 1))
+    y = Y + 0.20 * z
+    k = np.floor((y + 1.2) * pick(0, 2.4, 3.8)).astype(int)
+    f = ((y + 1.2) * pick(0, 2.4, 3.8)) % 1.0
+    kind = (k * 7 + int(q[1] * 50)) % 4
+    n = pick(2, 3, 6)
+    zig = np.abs(f - 0.5 - 0.22 * (np.abs(((X * n) % 1.0) * 2 - 1) * 2 - 1)) < 0.13
+    dots = np.hypot(((X * n + 0.5 * (k % 2)) % 1.0) - 0.5, (f - 0.5) * 1.1) < 0.25
+    wave = np.abs(f - 0.5 - 0.20 * np.sin(X * n * TAU)) < 0.12
+    on = np.where(kind == 0, zig, np.where(kind == 1, dots, np.where(kind == 2, wave, (f > 0.3) & (f < 0.7))))
+    t = np.clip(0.34 + 0.50 * (z * 0.8 - X * 0.35 - Y * 0.45) + 0.12, 0.1, 0.9)
+    return np.where(on, np.clip(t + 0.30, 0, 1), t), (k % 2 == 0) & ~on, np.maximum(r - 1, 0)
+
+
+def _daisy(X, Y, q, pick, whole):
+    r, a, n = np.hypot(X, Y), np.arctan2(X, -Y), whole(0, 7, 14)
+    c = np.abs(np.cos(a * n / 2))
+    edge = 0.42 + 0.62 * c ** pick(1, 0.35, 0.8)
+    core = r < pick(2, 0.24, 0.34)
+    return np.where(core, 0.62 + 0.3 * np.clip(-X - Y, -0.5, 1), 0.62 + 0.36 * np.clip(r, 0, 1) * c), core, np.maximum(r - edge, 0)
+
+
+def _rose(X, Y, q, pick, whole):
+    r, a = np.hypot(X, Y), np.arctan2(Y, X)
+    n = whole(0, 3, 5)
+    u = r * pick(1, 3.0, 4.6) + a / TAU + 0.16 * np.sin(a * n + r * 6)
+    f = u % 1.0
+    return np.where(f > 0.88, 0.05, 0.28 + 0.62 * f), np.floor(u).astype(int) % 2 == 0, np.maximum(r - 0.92 - 0.07 * np.sin(a * n + 1), 0)
+
+
+_THINGS = {"pumpkin": _pumpkin, "bat": _bat, "web": _web, "skull": _skull, "snow": _snow, "bauble": _bauble, "mint": _mint, "star": _star, "clover": _clover, "egg": _egg, "daisy": _daisy, "rose": _rose}
 
 
 def _ornament(kind, x, y, d, w, q):
@@ -191,6 +360,10 @@ def _ornament(kind, x, y, d, w, q):
         f = f if q[2] < 0.6 else 1 - np.abs(2 * f - 1)
         g = ((e - 0.16) * pick(3, 1.5, 5)) % 1.0
         return np.where(e < 0, 0.35 + 0.5 * f, np.where(e < 0.16, 0.02, back + pick(4, 0.08, 0.40) * g * np.clip(1 - (e - 0.16) * 1.2, 0, 1))), e < 0
+    if kind in _THINGS:
+        t, on, near = _THINGS[kind](X, Y, q, pick, whole)
+        ring = ((near - 0.12) * pick(3, 1.5, 4.5)) % 1.0
+        return np.where(near <= 0, t, np.where(near < 0.10, 0.02, back + pick(4, 0.06, 0.34) * ring * np.clip(1.2 - near * 1.4, 0, 1))), on & (near <= 0)
     if kind == "orb":
         r = np.hypot(X, Y)
         z = np.sqrt(np.clip(1 - r * r, 0, 1))
@@ -222,18 +395,24 @@ def _ornament(kind, x, y, d, w, q):
 LOOKS = {"neon": "Neon Glow", "pop": "Bold Flat Colors", "paper": "Glowing Paper Cut", "dither": "Dithered Pixel Art"}
 
 
-def _make(rng, W, H, mode):
+def _make(rng, W, H, mode, day=None, logo=False):
     """Everything about one design. Nothing here is taken from a list of ready ones but the kinds of ornament: numbers out of the seed make the rest."""
     v, ch = rng.uniform, rng.choice
-    nm, dark, C, hot = _colours(rng)
+    nm, dark, C, hot = _festive(rng, day) if day else _colours(rng)
     look = ch(["neon", "neon", "neon", "pop", "pop", "paper", "paper", "dither"] if mode != "lace" else ["neon", "neon", "neon", "pop", "pop", "dither"])
     cr = mode == "crystal"
     n = {"flower": lambda: rng.randint(5, 14), "crystal": lambda: rng.randint(5, 12), "lace": lambda: rng.randint(6, 14), "spiral": lambda: 0}[mode]()
     of = {"flower": ORN, "crystal": ["sierp", "sierp", "gem", "echo", "rays", "burst", "weave"], "spiral": ["eye", "orb", "gem", "heart", "echo", "scales", "burst", "weave", "sierp"], "lace": ["echo"]}[mode]
     of = rng.sample(sorted(set(of)), min(len(set(of)), rng.randint(3, 8)))
+    if day:                                                                   # the signs of the day in every other ring at least, and large
+        main = sorted({k for k in DAYS[day][0] if DAYS[day][0].count(k) > 1})
+        rest = [k for k in dict.fromkeys(DAYS[day][0]) if k not in main]
+        of = main + rng.sample(rest, min(len(rest), rng.randint(1, 3)))
+        n = n and rng.randint(5, 8)
+        look = ch(["neon", "neon", "neon", "pop", "pop", "pop", "dither"])
     R, last, lh = [], None, -1
     for i in range(24):
-        o = ch([x for x in of if x != last] or of)
+        o = ch([x for x in of if x != last] or of) if not day else ch([x for x in main if x != last] or main) if i % 2 == 0 else ch([x for x in of if x != last])
         last = o
         a = ch([k for k in range(6) if k != lh])
         b = ch([k for k in range(6) if k not in (a, lh)])
@@ -244,14 +423,47 @@ def _make(rng, W, H, mode):
         A, B = rng.randint(3, 11), rng.randint(3, 11)
         if 8 <= math.hypot(A, B) <= 13:
             break
+    q = params.get()
+    if mode == "spiral" and q.fr_petals != "auto":
+        A, B = {"few": (5, 6), "some": (7, 7), "many": (9, 10)}.get(q.fr_petals, (A, B))
+    elif n and q.fr_petals != "auto":
+        n = {"few": 5 + n % 2, "some": 8 + n % 2, "many": 12 + n % 4}.get(q.fr_petals, n)
+    look = q.fr_look if q.fr_look in LOOKS else look
     grow = math.exp(TAU / max(n, 5) * v(0.42, 0.66)) if n else 1.5            # how much larger every ring is than the one before
-    return dict(mode=mode, nm=nm, dark=dark, C=C, hot=hot, look=look, n=n, zoom=min(1.95, max(1.26, grow)), rings=R, twist=ch([0.5, 0.5, 0.5, 0.0, 1.0]) if mode != "crystal" else ch([0.5, 0.5, 0.0]), skew=v(-0.5, 0.5) if mode == "flower" and rng.random() < 0.5 else 0,
+    more = random.Random(repr(R[0]["q"]))                                     # (what comes on top is drawn apart, so that a seed keeps its tunnel)
+    front = q.fr_front if q.fr_front != "auto" else more.choice(["none"] * 9 + ["glass", "mirror", "bubble", "mixed", "lava", "lava"]) if not logo else more.choice(["none"] * 5 + ["glass", "mirror", "mixed", "lava"])
+    d = dict(mode=mode, nm=nm, dark=dark, C=C, hot=hot, look=look, n=n, zoom=min(1.95, max(1.26, grow)), rings=R, twist=ch([0.5, 0.5, 0.5, 0.0, 1.0]) if mode != "crystal" else ch([0.5, 0.5, 0.0]), skew=v(-0.5, 0.5) if mode == "flower" and rng.random() < 0.5 else 0,
                 wave=v(1.2, 2.0), every=v(1.9, 2.8), A=A, B=B, bead=v(0.40, 0.482), stone=v(0.06, 0.17), fold=dict(k=v(0.92, 1.42), sway=v(0.05, 0.20), ph=v(0, TAU), lean=v(0, TAU) if rng.random() < 0.5 else ch([0, math.pi / 4]),
                 off=(v(0, 1), v(0, 1)) if rng.random() < 0.45 else (0, 0), deep=rng.randint(4, 7), thick=v(0.018, 0.042), trap=v(1.8, 3.6), hum=v(4, 15), lines=rng.randrange(3), shift=rng.randrange(6), blend=v(0, 0.6)))
+    d.update(day=day, front=front, own=more.randrange(10 ** 9), W=W, H=H, power={"none": 0.0, "soft": 0.55, "strong": 1.5}.get(q.fr_pulse, 1.0))
+    d["every"] *= {"slow": 1.8, "fast": 0.5}.get(q.fr_speed, 1.0)
+    if front == "lava":
+        _lava_plan(d, more)
+    elif front != "none":
+        from .geoart98 import Glass
+        kind = front if front != "mixed" else "glass"
+        d["glass"] = g = Glass(more, W, H, kind)
+        if params.get().ball_kind == "auto":
+            g.kinds = [more.choice(["glass", "mirror", "bubble", "eye"]) if front == "mixed" else kind for _ in range(64)]
+            g.kind = kind
+    if logo:
+        from . import geoart92, metalfin
+        d["word"] = geoart92._word(rng)
+        with anim.still():
+            U = geoart92._logo(rng, W, H, ch([k for k in geoart92.LOOKS if k not in ("metal_cells", "metal_web")] + ["metal_blade"]), d["word"])
+        a, b, c, e = metalfin.bounds(U)
+        f = min(0.92 * W * SC / (c - a), 0.80 * H * SC / (e - b)) * metalfin.size()
+        U = [[(int(W / 2 * SC + (x - (a + c) / 2) * f), int(H / 2 * SC + (y - (b + e) / 2) * f)) for x, y in ring] for ring in U]
+        d["U"], d["fat"], d["face"] = U, 0.0035, ch(["black", "black", "bright", "bright", "chrome"])
+        i = max(range(6), key=lambda k: luminance(C[k]) + v(0, 0.35))
+        d["top"], d["rim"] = C[i], C[ch([k for k in range(6) if k != i])]
+        if d["face"] == "black":
+            d["rim"], d["top"] = mix(d["top"], "#FFFFFF", 0.15), d["rim"]
+    return d
 
 
 # ---------------------------------------------------------------- the patterns: (light at rest, how far from a line, its colour, colour of the line)
-def _rings(d, M, S, V):
+def _rings(d, M, S, V, own=None):
     """Flowers and crystals: rings of petals, the inner ones over the outer. S counts the rings, V the petals."""
     n = d["n"]
     step, q = TAU / n, d["zoom"]
@@ -292,7 +504,16 @@ def _rings(d, M, S, V):
                 foot = lo * 0.80
                 L = tip - foot
                 w = math.sin(wide * step) * (foot + 0.32 * L) / L
-                b, two = _ornament(kind, x / L, (y - foot) / L, D / L, w, R["q2"] if back else R["q"])
+                qq = R["q2"] if back else R["q"]
+                if own is not None:                                           # only: whose thing is here, and where in it
+                    if kind in ALIVE:
+                        size, mid = min(w * 0.72, 0.36) * (0.78 + 0.32 * qq[8]), 0.40 + 0.08 * qq[9]
+                        at = (J[g], I[g])
+                        own["who"][at], own["X"][at], own["Y"][at] = i + 100 * back, x / L / size, -((y - foot) / L - mid) / size
+                        own["fu"][at], own["fv"][at] = -size * L / (rr[g] * math.log(q) * M), size * L / (rr[g] * step)
+                    out[g] = True
+                    continue
+                b, two = _ornament(kind, x / L, (y - foot) / L, D / L, w, qq)
                 b = b * (0.66 if back else 1.0) * np.clip(0.35 + (y - foot) / L * 1.6, 0.2, 1)       # deeper in it is darker: each ring lies under the one before
                 b0[J[g], I[g]], near[J[g], I[g]] = b, D / (0.030 if n <= 8 else 0.024)
                 body[J[g], I[g]], line[J[g], I[g]] = np.where(two, R["b"], R["a"]), R["c"]
@@ -330,7 +551,7 @@ def _lace(d, M, S, V):
     return b.astype(np.float32), best.astype(np.float32), ((who + f["shift"]) % 6).astype(np.int16), ((mine + 3 + f["shift"]) % 6).astype(np.int16)
 
 
-def _arms(d, C_, U, V):
+def _arms(d, C_, U, V, own=None):
     """Beads on two sets of spiral arms. U, V: places on the sheet, a bead at every whole number; C_: (x, y, how many) says which is which."""
     i, j = np.floor(U).astype(int), np.floor(V).astype(int)
     u, v = U - i - 0.5, V - j - 0.5
@@ -340,6 +561,14 @@ def _arms(d, C_, U, V):
     which = (i * C_[0] + j * C_[1]) % C_[2]
     b0, near, body, line = np.zeros(U.shape, np.float32), np.zeros(U.shape, np.float32), np.zeros(U.shape, np.int16), np.zeros(U.shape, np.int16)
     R0, st = d["bead"], d["stone"]
+    if own is not None:
+        for k in range(C_[2]):
+            R, on = d["rings"][k], (which == k) & (r < R0)
+            if R["front"] in ALIVE:
+                size, mid = min(R0 * 1.08 * 0.72, 0.36) * (0.78 + 0.32 * R["q"][8]), 0.40 + 0.08 * R["q"][9]
+                own["who"][on], own["X"][on], own["Y"][on] = k, x[on] * 1.06 / size, -(y[on] * 1.06 + 0.44 - mid) / size
+        own["size"] = R0
+        return None
     for k in range(C_[2]):
         R, on = d["rings"][k], which == k
         rr = r[on]
@@ -355,6 +584,23 @@ def _arms(d, C_, U, V):
 
 
 # ---------------------------------------------------------------- the sheet
+def _look(own, all_):
+    """Where an eye of the tunnel looks, and how far it is shut."""
+    from .geoart98 import _jumps, _leaps
+    t = anim.t() or 0.0
+    at = lambda j: (0.30 * random.Random(f"{own}x{j}").uniform(-1, 1), 0.17 * random.Random(f"{own}y{j}").uniform(-1, 1))
+    if _jumps(all_):
+        p, n, f = _leaps(own, 1.1)
+        a, b = at(p), at(n)
+        x, y = a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f
+    else:
+        a = TAU * (anim.per_loop(4.5) * t + own % 89 / 89)
+        x, y = 0.28 * math.cos(a), 0.14 * math.sin(a)
+    n = anim.per_loop(3.3)
+    u = (t * n + own % 997 / 997) % 1.0 * anim.seconds() / n
+    return x, y, max(0.0, 1 - abs(u - 0.13) / 0.13) ** 0.6
+
+
 class Sheet:
     def __init__(s, d, fine, secs):
         """fine: how many pixels the farthest corner of the page lies from the middle, times how finely it is to be drawn."""
@@ -389,6 +635,71 @@ class Sheet:
             k /= 2
             if fine * k < 10 or len(s.levels) > 7:
                 break
+
+    def alive(s):
+        """Where on the sheet the things are that can move: a coarse map of whose they are and where in them each place lies."""
+        d = s.d
+        if d["mode"] == "lace":
+            return None
+        a, b = (96 * s.M, 96 * s.M) if d["mode"] == "spiral" else (150 * s.M, 190)
+        U, V = np.broadcast_arrays(((np.arange(a) + 0.5) / a * s.M)[:, None].astype(np.float32), ((np.arange(b) + 0.5) / b * (s.M if d["mode"] == "spiral" else 1.0))[None].astype(np.float32))
+        own = {k: np.zeros((a, b), np.float32) for k in ("X", "Y", "fu", "fv")}
+        own["who"] = np.full((a, b), -1, np.int32)
+        if d["mode"] == "spiral":
+            _arms(d, s.C, U, V, own)
+        else:
+            _rings(d, s.M, U, V, own)
+        if not (own["who"] >= 0).any():
+            return None
+        own["w"] = np.zeros((a, b), np.float32)                               # nothing moves at the edge of its petal: the one before it would be pulled along
+        for i in np.unique(own["who"]):
+            if i >= 0:
+                M = (own["who"] == i).astype(np.float32)
+                for ax in (0, 1):
+                    M = sum(np.roll(M, q, ax) for q in range(-5, 6)) / 11
+                own["w"] = np.where(own["who"] == i, np.clip((M - 0.62) / 0.36, 0, 1), own["w"])
+        return own
+
+    def stir(s, T):
+        """How far every place of the sheet is moved just now, by the things' own life, and how far where the light is: a x b x 4."""
+        d = s.d
+        if not hasattr(s, "own"):
+            s.own = s.alive()
+        o = s.own
+        if o is None or anim.t() is None:
+            return None
+        X, Y = o["X"], o["Y"]
+        r = np.hypot(X, Y)
+        dX, dY, pX, pY = (np.zeros(X.shape, np.float32) for _ in range(4))
+        for i in np.unique(o["who"]):
+            if i < 0:
+                continue
+            on = o["who"] == i
+            R = d["rings"][i % 100]
+            kind = R["back"] if i >= 100 else R["front"]
+            x, y, own = X[on], Y[on], d["own"] + int(i) * 7919
+            if kind == "eye":
+                gx, gy, shut = _look(own, d["own"])
+                f = np.clip(1 - (np.abs(x) / 1.15) ** 2.5, 0, 1) * np.clip(1 - (np.abs(y) / 0.66) ** 2.5, 0, 1)
+                a, b = x - gx * f, y - gy * f
+                w = 1 + (1 / max(0.03, 1 - shut) - 1) * np.clip(1 - (np.abs(y) / 1.05) ** 2, 0, 1) * np.clip(1.6 - np.abs(x), 0, 1)
+                b = np.sign(b) * np.where(shut > 0.01, np.minimum(np.abs(b) * w, np.maximum(np.abs(b), 0.92)), np.abs(b))
+                dX[on], dY[on] = a - x, b - y
+                continue
+            f = np.clip((1.45 - r[on]) / 0.55, 0, 1)
+            f = f * f * (3 - 2 * f)
+            pX[on], pY[on] = -x * f * 0.19, -y * f * 0.19                     # it swells where the light is
+            k = 0.10 * math.sin(TAU * (anim.per_loop(3.4) * T + (own % 97) / 97)) if kind not in ("heart", "bauble", "orb") else 0.0      # and rocks a little
+            if kind in ("snow", "mint", "star", "daisy", "burst"):
+                k *= 2.4
+            dX[on], dY[on] = -y * f * k, x * f * k
+        dX, dY, pX, pY = (q * o["w"] for q in (dX, dY, pX, pY))
+        if d["mode"] == "spiral":
+            z = (0.36 * 0.9) / s.M
+            h = math.hypot(d["A"], d["B"])
+            back = lambda x, y: ((-y * d["A"] - x * d["B"]) / h * z, -(x * d["A"] - y * d["B"]) / h * z)
+            return np.stack([*back(dX, dY), *back(pX, pY)], -1).astype(np.float32)
+        return np.stack([dY * o["fu"], dX * o["fv"], pY * o["fu"], pX * o["fv"]], -1).astype(np.float32)
 
     def _draw(s, a, b, k):
         """The sheet a x b. For smooth looks, for every set of colours two pictures (at rest, lit); else (rest, lit, the ramp at rest, the ramp lit)."""
@@ -476,9 +787,9 @@ def _light(d, b, near, body, line):
         return rest, lit
     if look == "paper":                                                       # sheets of paper, the light behind them
         hole = b > 0.42
-        sheet = _tint(T, line, 0.36 - 0.22 * np.exp(-near / 7.0) + 0.16 * (near < 0.8))
+        sheet = _tint(T, line, 0.46 - 0.24 * np.exp(-near / 7.0) + 0.16 * (near < 0.8))
         fall = np.clip(0.55 + near / 14, 0, 1)
-        rest = np.where(hole[..., None], _tint(T, body, 0.08 + 0.24 * b), sheet * fall[..., None])
+        rest = np.where(hole[..., None], _tint(T, body, 0.14 + 0.34 * b), sheet * fall[..., None])
         halo = np.clip((b - 0.12) / 0.30, 0, 1) ** 2 * 0.5
         lit = np.where(hole[..., None], _tint(T, body, 0.62 + 0.42 * b), sheet * fall[..., None] * 1.18 + T[body, 2] * halo[..., None] + T[line, 3] * (np.exp(-near / 1.6) * 0.75)[..., None])
         return rest, np.clip(lit, 0, 1)
@@ -513,6 +824,12 @@ def _beats(d):
     return max(2, anim.per_loop(2.2))
 
 
+def _rise(f):
+    """The spark comes up in about a sixth of a second: no sudden flash."""
+    f = min(1.0, f / 0.075)
+    return f * f * (3 - 2 * f) * 1.15
+
+
 def _wave(d, r, T):
     """The light: (how much of it there is at each place, the number of the wave that came by last, how far its colours have come through, the
     spark at the middle). The waves have a quick front, run outwards and die away behind it; every one leaves other colours."""
@@ -521,7 +838,11 @@ def _wave(d, r, T):
     k = np.floor(ph)
     behind = 1 - (ph - k)                                                     # 0 at a front, 1 just ahead of the next
     p = np.exp(-behind / 0.17) * np.clip(behind / 0.10, 0, 1) ** 1.5 * 1.35
-    return np.clip(p * 1.06, 0, 1), (-k).astype(int) % beats, np.clip(behind / 0.09, 0, 1), math.exp(-((beats * T + 0.42) % 1.0) / 0.22)
+    if d["power"] == 0:
+        p = p * 0 + 0.30
+    elif d["power"] != 1:
+        p = p * d["power"] * (1 if d["power"] > 1 else 1) + (0.10 if d["power"] < 1 else 0)
+    return np.clip(p * 1.06, 0, 1), (-k).astype(int) % beats, np.clip(behind / 0.09, 0, 1), math.exp(-((beats * T + 0.42) % 1.0) / 0.22) * _rise((beats * T + 0.42) % 1.0) * min(1.0, 0.25 + 0.75 * d["power"])
 
 
 def _deep(r):
@@ -550,7 +871,7 @@ class View:
             sl = np.s_[J[0]:J[-1] + 1, I[0]:I[-1] + 1]
             v.parts.append((int(k), sl, on[sl], (a[sl] % 1.0).astype(np.float32), (b[sl] % 1.0).astype(np.float32), v.bin[sl]))
         v.deep = np.take(_deep(v.scale).astype(np.float32), v.bin)
-        v.atlas = {}
+        v.atlas, v.moves, v.swell = {}, None, None
 
     def pictures(v, k):
         """The sheets of one fineness, all their colours side by side, with a rim so that they join: (at rest, lit)."""
@@ -558,24 +879,35 @@ class View:
             v.atlas[k] = [np.ascontiguousarray(np.concatenate([np.pad(q[j], ((1, 2), (1, 2), (0, 0)), mode="wrap") for q in v.s.levels[k]], 1)) for j in (0, 1)]
         return v.atlas[k]
 
-    def read(v, T, p, which, need=None):
-        """The page in the colours which (a number for every distance), between rest and light by p. need: where it is wanted at all."""
+    def read(v, T, p, which, need=None, out=None):
+        """The page in the colours which (a number for every distance), between rest and light by p. need: only there, laid into out by its share."""
         import cv2
-        out = np.zeros((v.h, v.w, 3), np.uint8)
-        du, dv = v.s.shift(T)
+        du, dv = (np.float32(q % 1.0) for q in v.s.shift(T))
         P = p.astype(np.float32)
+        if need is None:
+            out = np.zeros((v.h, v.w, 3), np.uint8)
         for k, sl, on, a, b, bins in v.parts:
-            if need is not None:
-                rows = np.nonzero(np.take(need, bins).any(1))[0]
-                if not len(rows):
+            if need is not None:                                              # just these places, one after the other as a small picture of their own
+                at = np.flatnonzero(np.take(need > 0, bins) & on)
+                n = -(-len(at) // 1024)
+                if not n:
                     continue
-                z = np.s_[rows[0]:rows[-1] + 1]
-                sl = np.s_[sl[0].start + rows[0]:sl[0].start + rows[-1] + 1, sl[1]]
-                on, a, b, bins = on[z], a[z], b[z], bins[z]
+                at = np.resize(at, n * 1024).reshape(n, 1024)
+                a, b, bins = np.take(a, at), np.take(b, at), np.take(bins, at)
             q = v.s.levels[k][0][0].shape
-            y, x = a - np.float32(du % 1.0), b - np.float32(dv % 1.0)
+            y, x = a - du, b - dv
             y += y < 0
             x += x < 0
+            if v.moves is not None and k < 4:                                 # the things in the petals have a life of their own
+                m = v.moves.shape
+                got = cv2.remap(v.moves, x * m[1] - np.float32(0.5), y * m[0] - np.float32(0.5), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+                hit = np.take(v.swell, bins)
+                y += got[..., 0] + got[..., 2] * hit
+                x += got[..., 1] + got[..., 3] * hit
+                y -= y >= 1
+                x -= x >= 1
+                y += y < 0
+                x += x < 0
             y *= q[0]
             y += np.float32(0.5)
             x *= q[1]
@@ -583,10 +915,15 @@ class View:
             rest, lit = (cv2.remap(A, x, y, cv2.INTER_LINEAR) for A in v.pictures(k))
             t = np.take(P, bins)
             got = cv2.blendLinear(rest, lit, 1 - t, t)
-            if on.all():
+            here = out[sl]
+            if need is not None:
+                share = np.take(need.astype(np.float32), bins)
+                J, I = np.divmod(at, on.shape[1])
+                here[J, I] = cv2.blendLinear(got, here[J, I], share, 1 - share)
+            elif on.all():
                 out[sl] = got
             else:
-                here = np.ascontiguousarray(out[sl])
+                here = np.ascontiguousarray(here)
                 cv2.copyTo(got, on.astype(np.uint8), here)
                 out[sl] = here
         return out
@@ -611,6 +948,12 @@ class View:
         return out
 
 
+def _swell(p):
+    """The light at every distance, without its sharp front: what it lifts rises and falls softly."""
+    k = np.exp(-(np.arange(-420, 421) / 190.0) ** 2)
+    return np.convolve(np.pad(p, 420, mode="edge"), k / k.sum(), mode="valid").astype(np.float32) * 1.5
+
+
 def _smooth(d, w, h):
     """The page in its smooth colours, w x h."""
     T = anim.t() or 0.0
@@ -619,6 +962,8 @@ def _smooth(d, w, h):
         _KEPT["view"] = (id(s), w, h), View(d, s, w, h)
     v = _KEPT["view"][1]
     p, now, come, u = _wave(d, v.scale, T)
+    v.moves = s.stir(T)
+    v.swell = _swell(p)
     old = (now - 1) % _beats(d) % s.sets
     now = now % s.sets
     try:
@@ -630,9 +975,7 @@ def _smooth(d, w, h):
     else:
         out = v.read(T, p, now)
         if s.sets > 1:                                                        # at the front of a wave the colours that were there go over into the new
-            before = v.read(T, p, old, come < 1)
-            t = np.take(come.astype(np.float32), v.bin)
-            out = cv2.blendLinear(before, out, 1 - t, t)
+            v.read(T, p, old, 1 - come, out)
         a = cv2.blendLinear(out, np.full_like(out, 1) * (_rgb(d["dark"]) * 255).round().astype(np.uint8), v.deep, 1 - v.deep)
     spark = np.exp(-(v.scale / (0.045 + 0.10 * u)) ** 2) * (0.75 + 0.25 * u) + 0.55 * u * np.exp(-v.scale / 0.16)
     n = int(min(w, h) * 0.45)                                                 # (the spark reaches no farther than this)
@@ -641,12 +984,142 @@ def _smooth(d, w, h):
     t = np.take(np.clip(spark * np.clip((0.88 - v.scale) / 0.3, 0, 1), 0, 1).astype(np.float32), v.bin[z])[..., None]
     a = a.copy()
     a[z] = (a[z] * (1 - t) + _rgb(d["hot"]) * 255 * t).astype(np.uint8)
+    a = _before(d, a, w, h, u)
     if anim.t() is None:                                                      # a picture that stands still is not left in the dark
         q = a.astype(np.float32) / 255
         q = 1 - (1 - q) ** 1.30
         g = q.mean(2, keepdims=True)
         a = (np.clip(g + (q - g) * 1.22, 0, 1) * 255).astype(np.uint8)
     return a
+
+
+def _lava_plan(d, g):
+    """Something liquid that runs down the walls of the tunnel in a few streams: (which way round, how wide, how it winds, its thick places, when)."""
+    n = g.choice([4, 5, 6, 7])
+    a = g.uniform(0, TAU)
+    d["streams"] = [(a + TAU * (i + g.uniform(-0.22, 0.22)) / n, g.uniform(0.10, 0.17) * (6 / n) ** 0.5, g.uniform(0.10, 0.30), g.choice([2, 3, 3, 4]), g.random(), g.uniform(1.6, 3.2), g.random()) for i in range(n)]
+    d["wax"] = [g.choice(d["C"]) if g.random() < 0.88 else mix(d["dark"], "#000000", 0.4), g.choice(["gloss", "gloss", "gloss", "chrome"]), g.choice([-1, 1])]
+
+
+def _lava(d, img, w, h):
+    """The liquid on the walls: near it is wide, far off a thread; its thick places run towards you, and streams that touch run together."""
+    k = 0.5 if min(w, h) > 500 else 1.0
+    a, b = max(8, round(w * k)), max(8, round(h * k))
+    key = (id(d), a, b)
+    if _KEPT.get("walls", (None,))[0] != key:
+        m = min(a, b) / 2
+        X, Y = np.meshgrid((np.arange(a, dtype=np.float32) + 0.5 - a / 2) / m, (np.arange(b, dtype=np.float32) + 0.5 - b / 2) / m)
+        r = np.maximum(np.hypot(X, Y), 0.01)
+        _KEPT["walls"] = key, (np.log(r).astype(np.float32), np.arctan2(X, -Y).astype(np.float32), r.astype(np.float32))
+    L, A, r = _KEPT["walls"][1]
+    T = anim.t() or 0.0
+    F = np.zeros(L.shape, np.float32)
+    for way, wide, bend, thick, ph, wind, p2 in d["streams"]:
+        n = anim.per_loop(3.6 * 1.0)
+        c = way + bend * np.sin(wind * L + TAU * p2) + 0.06 * math.sin(TAU * (anim.per_loop(5) * T + p2))
+        z = (A - c + math.pi) % TAU - math.pi
+        at = (L * thick / 3.2 - n * T + ph) % 1.0                             # a drop: round in front, drawn out behind
+        drop = (0.5 - 0.5 * np.cos(math.pi * np.where(at < 0.64, at / 0.64, (1 - at) / 0.36))) ** 1.25
+        size = wide * (0.30 + 0.95 * drop)
+        F += size * size / (z * z + 1e-4) * np.clip((r - 0.05) / 0.12, 0, 1)
+    F = np.maximum(F - 0.04, 0)
+    dome = np.sqrt(np.clip(1 - 1 / np.maximum(F, 1), 0, 1)) * r * 0.30        # as high as it is large
+    gy, gx = np.gradient(dome)
+    m = min(a, b) / 2
+    nx, ny = -gx * m, -gy * m
+    nz = 1 / np.sqrt(nx * nx + ny * ny + 1)
+    nx, ny = nx * nz, ny * nz
+    col, how, side = d["wax"]
+    lit = np.clip(0.50 * side * nx - 0.62 * ny + 0.60 * nz, 0, 1)
+    glint = np.clip(0.29 * side * nx - 0.36 * ny + 0.90 * nz, 0, 1)
+    e = 0.5 + 0.5 * np.sin(5.2 * ny + 2.2 * nx + 1.2)
+    v = (0.08 + 0.60 * e * (0.45 + 0.55 * lit) if how == "chrome" else 0.05 + 0.24 * lit if how == "black" else 0.12 + 0.58 * lit) + 0.85 * np.clip((glint - 0.955) / 0.035, 0, 1)
+    P = np.array([[_rgb(q) for q in (mix(mix(col, d["dark"], 0.7), "#000000", 0.2), mix(col, d["dark"], 0.35), col, mix(col, d["hot"], 0.45), d["hot"])]])
+    c = _tint(P, np.zeros(v.shape, int), v * np.clip(0.35 + r * 1.2, 0, 1)) * 255
+    slope = np.hypot(*np.gradient(F)) + 1e-6
+    on = np.clip((F - 1) / slope + 0.5, 0, 1)
+    dy = max(1, round(0.012 * min(a, b)))
+    sh = np.zeros_like(on)
+    sh[dy:] = on[:-dy]
+    if k != 1:
+        from PIL import Image
+        big = lambda q: np.asarray(Image.fromarray(np.clip(q, 0, 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(np.float32)
+        c, on, sh = big(c), big(on * 255) / 255, big(sh * 255) / 255
+        on = np.clip((on - 0.5) * 1.7 + 0.5, 0, 1)
+    out = img * (1 - 0.45 * sh[..., None])
+    return out * (1 - on[..., None]) + c * on[..., None]
+
+
+def _word_on(d, img, w, h, u):
+    """The logo in the middle: the light comes from behind it. What it makes of black and of white, in the dark and in the light, is kept: all between
+    is mixed of these four."""
+    try:
+        import cv2
+    except ImportError:
+        return _word_by(d, img, w, h, u)
+    key = (id(d), w, h)
+    if _KEPT.get("word", (None,))[0] != key:
+        _KEPT["word"] = key, [[_word_by(d, np.full((h, w, 3), c, np.float32), w, h, q).astype(np.uint8) for q in (0.0, 1.0)] for c in (0, 255)]
+    lo, hi = (cv2.addWeighted(a, 1 - u, b, u, 0) for a, b in _KEPT["word"][1])
+    return cv2.add(lo, cv2.multiply(cv2.subtract(hi, lo), np.ascontiguousarray(np.clip(img, 0, 255).astype(np.uint8)), scale=1 / 255))
+
+
+def _word_by(d, img, w, h, u):
+    from .geoart104 import _far_from
+    D = _far_from(d, w, h)
+    m = min(w, h)
+    out = img.astype(np.float32)
+    hot, top, rim, dark = (_rgb(c) * 255 for c in (d["hot"], d["top"], d["rim"], mix(d["dark"], "#000000", 0.55)))
+    near = np.exp(np.minimum(D, 0) / 0.045)
+    out *= (1 - 0.55 * near)[..., None]
+    out += (255 - out) * (hot / 255) * (np.exp(np.minimum(D, 0) / (0.034 + 0.085 * u)) * (0.30 + 0.60 * u))[..., None]
+    a = np.clip((D + 0.0085) * m + 0.5, 0, 1)[..., None]                      # the dark round it
+    out = out * (1 - a) + dark * a
+    on = np.clip(D * m + 0.5, 0, 1)[..., None]
+    y = np.linspace(0, 1, h, dtype=np.float32)[:, None]
+    gy, gx = np.gradient(np.minimum(D, 0.011) * m)
+    lit = np.clip(0.5 - 0.42 * gy - 0.28 * gx, 0, 1)
+    if d["face"] == "black":
+        line = np.clip((0.0085 - D) / 0.0022, 0, 1)
+        c = dark * 0.8 + top * (0.10 + 0.10 * u) * (1 - y)[..., None]
+        c = c + (rim * (0.72 + 0.28 * u) + (255 - rim) * 0.55 * u - c) * line[..., None]
+    elif d["face"] == "chrome":
+        e = 0.5 + 0.5 * np.sin(13 * y + 4.0 * lit)
+        c = np.array([1, 1, 1], np.float32) * ((0.16 + 0.80 * e) * 255)[..., None]
+        c = c * 0.72 + top * 0.28 + (255 - c) * (np.clip(lit - 0.70, 0, 1) * 1.6 + 0.12 * u)[..., None]
+    else:
+        f = np.clip((y - 0.18) / 0.64, 0, 1)[..., None]
+        c = (top + (255 - top) * 0.55) * (1 - f) + (top * 0.55 + rim * 0.45) * f
+        c = np.clip(c * (0.55 + 0.75 * lit)[..., None] + 40 * u, 0, 255)
+    return np.clip(out * (1 - on) + c * on, 0, 255)
+
+
+def _before(d, img, w, h, u):
+    """What lies before the tunnel, laid on the finished picture."""
+    if d["front"] == "none" and "U" not in d:
+        return img
+    out = img
+    if d["front"] == "lava":
+        out = _lava(d, out, w, h)
+    if "U" in d:
+        out = _word_on(d, out, w, h, u)
+    if "glass" in d:
+        from .geoart98 import lay_balls
+        page = np.clip(out, 0, 255).astype(np.uint8)
+        out = page.astype(np.float32)
+        try:
+            import cv2
+        except ImportError:
+            cv2 = None
+
+        def fetch(x, y):
+            if cv2 is not None and len(x) < 32000:
+                return cv2.remap(page, x[None].astype(np.float32), y[None].astype(np.float32), cv2.INTER_LINEAR)[0].astype(np.float32)
+            return page[y.astype(int), x.astype(int)].astype(np.float32)
+        B = d["glass"].now(anim.t() or 0.0)
+        out = np.ascontiguousarray(out)
+        lay_balls(out, B, B, d["glass"], w / d["W"], fetch, anim.t() or 0.0)
+    return np.clip(out, 0, 255).astype(np.uint8)
 
 
 def _dots(d, cols, rows):
@@ -657,6 +1130,12 @@ def _dots(d, cols, rows):
     V0, V1, I0, I1 = s.levels[0]
     u, v = s.places(r, ang, T)
     a, b = V0.shape
+    moves = s.stir(T)
+    if moves is not None:
+        far = np.exp(np.linspace(math.log(0.004), math.log(float(r.max()) * 1.001), FINE))
+        lift = np.interp(np.log(r), np.log(far), _swell(_wave(d, far, T)[0]))
+        m = moves[np.minimum((u % 1.0 * moves.shape[0]).astype(int), moves.shape[0] - 1), np.minimum((v % 1.0 * moves.shape[1]).astype(int), moves.shape[1] - 1)]
+        u, v = u + m[..., 0] + m[..., 2] * lift, v + m[..., 1] + m[..., 3] * lift
     y, x = ((u % 1.0) * a).astype(int) % a, ((v % 1.0) * b).astype(int) % b
     p, now, come, uu = _wave(d, r, T)
     val = V0[y, x] * (1 - p) + V1[y, x] * p
@@ -674,7 +1153,15 @@ def _dots(d, cols, rows):
         table[i] = [0, len(cl), len(cl) + 1, len(cl) + 2, 1]
         cl += [mix(c, d["dark"], 0.62), c, mix(c, d["hot"], 0.5 if luminance(c) < 0.6 else 0.62)]
     z = np.clip(np.floor(np.clip(val, 0, 1) * 4 + clay.screen(rows, cols) * 0.998), 0, 4).astype(int)
-    return table[ramp, z], cl
+    I = table[ramp, z]
+    if d["front"] == "none" and "U" not in d:
+        return I, cl
+    # what lies before it is laid on the finished pixels, and brought to the same colours by the same dither
+    from .geoart99 import _set
+    P = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in cl], np.uint8)[I]
+    out = _before(d, P, cols, rows, uu)
+    new = np.abs(out.astype(int) - P).sum(-1) > 6
+    return np.where(new, _set(out, cl), I), cl
 
 
 def _shapes(doc, img, W, H, many):
@@ -706,12 +1193,12 @@ def _shapes(doc, img, W, H, many):
     return "#%02X%02X%02X" % tuple(int(v) for v in pal[order[0]])
 
 
-def _tunnel(mode, key):
+def _tunnel(mode, key, day=None, logo=False):
     def make(rng, W, H, pal=None):
         state = (key, rng.getstate(), W, H, repr(params.get()))
         if _KEPT.get("key") != state:
             _KEPT.clear()
-            _KEPT.update(d=_make(rng, W, H, rng.choice(mode)), after=rng.getstate(), key=state)
+            _KEPT.update(d=_make(rng, W, H, rng.choice(mode), day, logo), after=rng.getstate(), key=state)
         d = _KEPT["d"]
         rng.setstate(_KEPT["after"])
         live = anim.t() is not None or anim.QUICK.get()
@@ -746,14 +1233,35 @@ def _tunnel(mode, key):
         R = R if len(R) > 1 else R + ["Glowing Rings"]
         what = {"flower": f"Fractal Mandala Tunnel With {R[0]} And {R[-1]}", "crystal": "Fractal Crystal Star Tunnel With Triangles Within Triangles", "spiral": f"Hypnotic Spiral Tunnel Of {R[0]} And {R[-1]}", "lace": "Kaleidoscope Fractal Lace Tunnel"}[d["mode"]]
         title = f"Pulsing {what}, {d['nm']} Colors, {LOOKS[d['look']]}, Trippy Psychedelic Background"
+        more = {"lava": " And Flowing Lava", "glass": " And Glass Marbles", "mirror": " And Mirror Balls", "bubble": " And Soap Bubbles", "eye": " And Eyeballs", "mixed": " And Floating Balls"}.get(d["front"], "")
+        if logo:
+            word = d["word"].title()
+            title = f"{word} Grindcore Lettering Before A {what.split(' With ')[0].split(' Of ')[0]}{more}, {d['nm']} Colors, {LOOKS[d['look']]}, Trippy Death Metal Typography"
+        elif day:
+            title = f"{DAYS[day][3]} {what}{more}, {LOOKS[d['look']]}, Trippy Psychedelic Holiday Background"
+        elif more:
+            title = title.replace(", ", more + ", ", 1)
         short = {"flower": "Fractal Flower Tunnel", "crystal": "Fractal Crystal Tunnel", "spiral": "Spiral Bead Tunnel", "lace": "Fractal Lace Tunnel"}[d["mode"]]
         inf = _out(key, short, title, ["Endless Fractal Tunnel", "Trippy Light Pulse", "Psychedelic Fractal"], "A fractal pattern that runs into the depth without end, with a wave of light going through it.",
-                   ["fractal", {"flower": "mandala", "crystal": "crystal", "spiral": "spiral", "lace": "kaleidoscope"}[d["mode"]], "tunnel", "psychedelic", "trippy", "infinite", "zoom", "symmetry", "rave", "hypnotic", "light", "pulse",
+                   (DAYS[day][4] if day else ["metal", "grindcore", "death metal", "lettering", "logo"] if logo else []) + ["fractal", {"flower": "mandala", "crystal": "crystal", "spiral": "spiral", "lace": "kaleidoscope"}[d["mode"]], "tunnel", "psychedelic", "trippy", "infinite", "zoom", "symmetry", "rave", "hypnotic", "light", "pulse",
                     {"neon": "neon", "pop": "flat", "paper": "paper cut", "dither": "dither"}[d["look"]], "sacred geometry", d["nm"].lower()], d["C"][:3], d["dark"])
         inf["own_page"] = True
         return doc, inf
     return make
 
 
+_ANY = ["flower", "flower", "crystal", "spiral", "lace"]
+METAL = {"grind_fractal": "Grindcore before a fractal tunnel"}
+METALS = {"grind_fractal": _tunnel(_ANY, "grind_fractal", None, True)}
+HOLIDAYS = {"love": ("love_fractal", "Hearts and roses in a fractal tunnel"), "spook": ("spook_fractal", "Pumpkins, bats, eyes in a fractal tunnel"), "frost": ("frost_fractal", "Snowflakes and Christmas balls in a fractal tunnel"),
+            "luck": ("luck_fractal", "Shamrocks in a fractal tunnel"), "egg": ("egg_fractal", "Easter eggs in a fractal tunnel"), "july": ("july_fractal", "Stars and bursts in a fractal tunnel")}
+
+
+def feast(*days):
+    """(styles, generators) of some holidays."""
+    return {HOLIDAYS[q][0]: HOLIDAYS[q][1] for q in days}, {HOLIDAYS[q][0]: _tunnel(["flower", "flower", "spiral"], HOLIDAYS[q][0], q) for q in days}
+
+
 STYLES = {"fractal_tunnel": "Fractal flower & crystal tunnel (light pulse)", "fractal_spiral": "Fractal spiral tunnel (light pulse)", "fractal_lace": "Fractal lace tunnel (light pulse)"}
 GENERATORS = {"fractal_tunnel": _tunnel(["flower", "flower", "crystal"], "fractal_tunnel"), "fractal_spiral": _tunnel(["spiral"], "fractal_spiral"), "fractal_lace": _tunnel(["lace"], "fractal_lace")}
+ALL = set(STYLES) | set(METAL) | {q[0] for q in HOLIDAYS.values()}                 # (all that take the settings fr_...)
