@@ -1,0 +1,239 @@
+"""Metal logos as solid things that turn a little from side to side in videos: the letters get thickness, what lies behind them lies behind
+them, and the light runs over them as they tilt. A logo that is an illusion stands out of its page like a relief instead."""
+import math
+
+from .core import Doc, Shape, hex_to_rgb, luminance
+
+SOLID = {"metal_slam", "metal_roots", "metal_drip", "metal_barbed", "metal_blade", "metal_web", "metal_flame", "metal_hair", "metal_cells", "metal_black", "metal_bones",
+         "metal_steel", "metal_gore", "metal_own"}
+RELIEF = {"phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors"}
+TAU = math.tau
+TURN, TIP = math.radians(16), math.radians(7)
+ROOM = 1.30                                                                   # how much larger a page is drawn, so that its ends never show
+
+
+def can(style):
+    return style in SOLID or style in RELIEF
+
+
+def pose(tt, secs, period=7.5):
+    """How far it is turned (yaw, pitch) at loop time tt: slowly to one side and back, nodding a little on the way."""
+    k = max(1, round(secs / period))
+    a = TAU * k * tt
+    return TURN * math.sin(a), TIP * math.sin(a + 1.9)
+
+
+def _flat(yaw, pitch, z, w, h, far, scale=1.0):
+    """Where a sheet at height z lands on the page, seen in perspective."""
+    import numpy as np
+    cy, sy, cp, sp = math.cos(yaw), math.sin(yaw), math.cos(pitch), math.sin(pitch)
+    R = [[cy, 0, sy], [sp * sy, cp, -sp * cy], [-cp * sy, sp, cp * cy]]
+    M = np.array([[R[0][0], R[0][1], R[0][2] * z], [R[1][0], R[1][1], R[1][2] * z], [-R[2][0] / far, -R[2][1] / far, 1 - R[2][2] * z / far]])
+    c = np.array([[1, 0, w / 2], [0, 1, h / 2], [0, 0, 1.0]])
+    b = np.array([[scale, 0, -scale * w / 2], [0, scale, -scale * h / 2], [0, 0, 1.0]])
+    return c @ M @ b
+
+
+class Scene:
+    """One logo, cut into its sheets once and then only turned."""
+
+    def __init__(self, doc, w, h):
+        import numpy as np
+        from . import anim
+        from .export import render
+        cv = self.cv = anim.opencv()
+        self.w, self.h = w, h
+        self.bg = hex_to_rgb(doc.background or "#FFFFFF")
+        m = self.m = min(w, h)
+        self.far = 1.9 * max(w, h)
+        self.T = 0.055 * m
+
+        def sheet(layers):
+            """(its colours on black, how much it covers) of some layers."""
+            got = []
+            for white in (False, True):
+                d = Doc(doc.width, doc.height, "#000000")
+                for n, shapes in layers:
+                    d.layer(n).extend(Shape(s.path, "#FFFFFF" if white and s.fill else s.fill,
+                                            "#FFFFFF" if white and s.stroke else s.stroke, s.width, s.cap, s.join, s.evenodd) for s in shapes)
+                got.append(np.asarray(render(d, max(w, h)).convert("RGB")))
+            return got[0], got[1][..., 0].copy()
+
+        logo = [q for q in doc.layers if q[0] == "Logo"]
+        self.behind = [q for q in doc.layers if q[0] == "Behind"]
+        self.wide = 1.0
+        if self.behind:
+            self.behind = sheet(self.behind)
+            a = self.behind[1]
+            if max(a[0].max(), a[-1].max(), a[:, 0].max(), a[:, -1].max()):   # it runs off the page: larger, so that its end never shows
+                self.wide = ROOM
+        plates = [q for q in doc.layers if q[0].startswith("Plate")]
+        self.plates = [sheet([q]) for q in plates]
+        self.face, self.a = sheet(logo)
+        # ---- only the part of the page with letters on it is worked on
+        ys, xs = np.nonzero(self.a.max(1))[0], np.nonzero(self.a.max(0))[0]
+        x0, x1, y0, y1 = (xs[0], xs[-1] + 1, ys[0], ys[-1] + 1) if len(xs) else (0, w, 0, h)
+        g = int(0.012 * m)
+        self.x0, self.y0 = max(0, x0 - g), max(0, y0 - g)
+        x1, y1 = min(w, x1 + g), min(h, y1 + g)
+        self.a, self.face = self.a[self.y0:y1, self.x0:x1].copy(), self.face[self.y0:y1, self.x0:x1].copy()
+        pts = [_flat(sy * TURN, sp * TIP, z, w, h, self.far) @ np.array([x, y, 1.0]) for sy in (-1, 1) for sp in (-1, 1) for z in (-self.T / 2, self.T / 2)
+               for x in (self.x0, x1) for y in (self.y0, y1)]
+        px, py = [q[0] / q[2] for q in pts], [q[1] / q[2] for q in pts]
+        self.u0, self.v0 = max(0, int(min(px)) - 2), max(0, int(min(py)) - 2)
+        self.u1, self.v1 = min(w, int(max(px)) + 3), min(h, int(max(py)) + 3)
+        # ---- which way every edge looks, for the light
+        f = self.a.astype(np.float32) / 255
+        s = max(0.35, m / 1080)
+        soft = cv.GaussianBlur(f, (0, 0), 2.6 * s)
+        nx, ny = -cv.Sobel(soft, cv.CV_32F, 1, 0), -cv.Sobel(soft, cv.CV_32F, 0, 1)
+        size = np.sqrt(nx * nx + ny * ny) + 1e-3
+        steep = np.clip(size * s / 0.35, 0, 1)
+        self.nx, self.ny = nx / size * steep, ny / size * steep
+        Y, X = np.mgrid[0:f.shape[0]:4, 0:f.shape[1]:4].astype(np.float32)
+        r = ((X + self.x0) + 0.45 * (Y + self.y0)) / m * 2.6
+        self.c, self.s = np.cos(r), np.sin(r)                                 # a gleam that wanders: any place of it is a mix of these two
+        self.f, self.facef = f, self.face.astype(np.float32)
+        self.a3 = cv.merge([self.a] * 3)
+        full = self.a > 200
+        mean = self.face[full].mean(0) if full.any() else np.array([200.0] * 3)
+        dark = luminance(doc.background or "#FFFFFF") < 0.4
+        q = np.linspace(0, 1, 256)[:, None]
+        lo, hi = (mean * 0.10 + np.array(self.bg) * 0.4, mean * 0.72) if dark else (mean * 0.35, mean * 0.55 + 100)
+        self.side = np.clip(lo + (hi - lo) * q ** 1.15, 0, 255).astype(np.uint8)
+        self.half = 0.5 if w > 2600 or h > 2600 else 1.0                      # the sides of a 4K logo are worked out at half the size
+
+    def _over(self, page, col, a):
+        """Lay a sheet (colours already times their cover) on the page."""
+        cv = self.cv
+        return cv.add(cv.multiply(page, cv.merge([cv.bitwise_not(a)] * 3), scale=1 / 255), col)
+
+    def frame(self, yaw, pitch):
+        import numpy as np
+        cv, w, h = self.cv, self.w, self.h
+        bend = lambda img, z, k=1.0: cv.warpPerspective(img, _flat(yaw, pitch, z, w, h, self.far, k), (w, h), flags=cv.INTER_LINEAR)
+        page = np.empty((h, w, 3), np.uint8)
+        page[:] = self.bg
+        if self.behind:
+            G = 0.42 * self.m
+            col, a = self.behind
+            H = _flat(yaw, pitch, -G, w, h, self.far, (1 + G / self.far) * self.wide)
+            page = self._over(page, cv.warpPerspective(col, H, (w, h)), cv.warpPerspective(a, H, (w, h)))
+        T = self.T
+        for i, (col, a) in enumerate(self.plates):                            # the furthest comes first
+            z = -T / 2 - 0.036 * self.m * (len(self.plates) - i)
+            k = 1 - z / self.far
+            page = self._over(page, bend(col, z, k), bend(a, z, k))
+        lx, ly = -0.55 - 1.5 * math.sin(yaw), -0.75 + 2.2 * math.sin(pitch)
+        # ---- the sides: the outline again and again, from the back to the front
+        to, back = np.array([[1, 0, -self.u0], [0, 1, -self.v0], [0, 0, 1.0]]), np.array([[1, 0, self.x0], [0, 1, self.y0], [0, 0, 1.0]])
+        here = (self.u1 - self.u0, self.v1 - self.v0)
+        turn = lambda img, z: cv.warpPerspective(img, to @ _flat(yaw, pitch, z, w, h, self.far) @ back, here, flags=cv.INTER_LINEAR)
+        view = page[self.v0:self.v1, self.u0:self.u1]
+        side = 0.25 * math.sin(yaw) / math.sin(TURN)
+        lit = cv.addWeighted(self.nx, 0.30 * lx - side, self.ny, 0.30 * ly, 0.46)
+        lit = cv.multiply(cv.min(cv.max(lit, 0.08), 1.0), self.f, scale=255)
+        E, hf = cv.merge([self.a, cv.convertScaleAbs(lit)]), self.half
+        if hf < 1:
+            E = cv.resize(E, None, fx=hf, fy=hf, interpolation=cv.INTER_AREA)
+        size = (math.ceil(here[0] * hf), math.ceil(here[1] * hf))
+        kx, ky = E.shape[1] / self.a.shape[1], E.shape[0] / self.a.shape[0]
+        S, back2 = np.diag([size[0] / here[0], size[1] / here[1], 1.0]) @ to, back @ np.diag([1 / kx, 1 / ky, 1.0])
+        # as many as it takes for no step to show: the back and the front lie further apart the more it is turned
+        n = int(min(48, max(4, math.ceil(hf * self.T * (abs(math.sin(yaw)) + abs(math.sin(pitch)) + 0.55 * max(w, h) / 2 / self.far)))))
+        acc = None
+        for j in range(n):
+            u = j / (n - 1)
+            q = cv.warpPerspective(E, S @ _flat(yaw, pitch, -self.T / 2 + self.T * u, w, h, self.far) @ back2, size, flags=cv.INTER_LINEAR)
+            q = cv.multiply(q, (1.0, 0.42 + 0.58 * u, 0, 0))
+            acc = q if acc is None else cv.max(acc, q)
+        a, e = cv.split(acc if hf == 1 else cv.resize(acc, here, interpolation=cv.INTER_LINEAR))
+        body = cv.LUT(cv.merge([e] * 3), self.side[:, None])
+        view = self._over(view, cv.multiply(body, cv.merge([a] * 3), scale=1 / 255), a)
+        # ---- the face, carved at its rim
+        g = 2.1 * yaw / TURN
+        gleam = np.clip(self.c * math.cos(g) + self.s * math.sin(g), 0, 1) ** 6
+        gleam = cv.resize(gleam, (self.a.shape[1], self.a.shape[0]), interpolation=cv.INTER_CUBIC)
+        L = cv.addWeighted(cv.addWeighted(self.nx, 0.34 * lx, self.ny, 0.34 * ly, 0.92), 1.0, gleam, 0.16, 0)
+        col = cv.multiply(self.facef, cv.merge([L] * 3))
+        col = cv.add(col, cv.merge([cv.multiply(gleam, self.f, scale=26)] * 3))
+        col = cv.min(cv.convertScaleAbs(cv.max(col, 0.0)), self.a3)
+        page[self.v0:self.v1, self.u0:self.u1] = self._over(view, turn(col, self.T / 2), turn(self.a, self.T / 2))
+        return page
+
+
+class Page:
+    """A page of colour codes (vsg/geoart98.py), larger than the picture, that is turned as one stiff sheet; its letters stand on it as blocks.
+    mask: where they are; None: nothing stands on it."""
+
+    def __init__(self, P, mask, w, h):
+        import numpy as np
+        from . import anim
+        cv = self.cv = anim.opencv()
+        self.w, self.h, self.far = w, h, 1.9 * max(w, h)
+        m = self.m = min(w, h)
+        self.off = np.array([[1, 0, (w - P.shape[1]) / 2], [0, 1, (h - P.shape[0]) / 2], [0, 0, 1.0]])
+        self.under, self.mask, self.T = P, None, 0.075 * m
+        if mask is None:
+            return
+        on = (mask > 127).astype(np.uint8)
+        r = max(1, round(0.004 * m))
+        wide = cv.dilate(on, cv.getStructuringElement(cv.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))      # under the letters the page goes on as beside them
+        _d, near = cv.distanceTransformWithLabels(wide, cv.DIST_L2, 5, labelType=cv.DIST_LABEL_PIXEL)
+        code = np.zeros(near.max() + 1, np.uint16)
+        free = wide == 0
+        code[near[free]] = P[free]
+        self.under = np.where(free, P, code[near]).astype(np.uint16)
+        ys, xs = np.nonzero(on.max(1))[0], np.nonzero(on.max(0))[0]
+        self.x0, self.y0, self.x1, self.y1 = xs[0], ys[0], xs[-1] + 1, ys[-1] + 1
+        self.P, self.mask = P[self.y0:self.y1, self.x0:self.x1].copy(), mask[self.y0:self.y1, self.x0:self.x1].copy()
+
+    def frame(self, yaw, pitch, n=0, dark=0):
+        """dark: the first code of the colours as they are on the sides."""
+        import numpy as np
+        cv, w, h, T = self.cv, self.w, self.h, self.T
+        see = lambda z: _flat(yaw, pitch, z, w, h, self.far) @ self.off
+        if self.mask is None:
+            return cv.warpPerspective(self.under, see(0), (w, h), flags=cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
+        out = cv.warpPerspective(self.under, see(0), (w, h), flags=cv.INTER_NEAREST, borderMode=cv.BORDER_REPLICATE)
+        P = [see(z) @ np.array([x, y, 1.0]) for z in (0, T) for x in (self.x0, self.x1) for y in (self.y0, self.y1)]
+        X, Y = [q[0] / q[2] for q in P], [q[1] / q[2] for q in P]
+        u0, v0, u1, v1 = max(0, int(min(X)) - 2), max(0, int(min(Y)) - 2), min(w, int(max(X)) + 3), min(h, int(max(Y)) + 3)
+        A, B = np.array([[1, 0, -u0], [0, 1, -v0], [0, 0, 1.0]]), np.array([[1, 0, self.x0], [0, 1, self.y0], [0, 0, 1.0]])
+        put = lambda img, z, how: cv.warpPerspective(img, A @ see(z) @ B, (u1 - u0, v1 - v0), flags=how)
+        view = out[v0:v1, u0:u1]
+        k = int(min(90, max(6, math.ceil(T * (abs(math.sin(yaw)) + abs(math.sin(pitch)) + 0.26) * 0.8))))
+        lay = np.zeros(view.shape, np.uint8)
+        for j in range(k):                                                    # the sides, from the page up to the face
+            on = cv.threshold(put(self.mask, T * j / k, cv.INTER_LINEAR), 127, 255, cv.THRESH_BINARY)[1]
+            lay = cv.max(lay, cv.min(on, 1 + int(200 * j / k)))
+        side = np.concatenate([[0], dark + (np.arange(1, 256) - 1) * n * 0.34 / 200 % n]).astype(np.uint16)[lay]
+        cv.copyTo(side, lay, view)
+        on = cv.threshold(put(self.mask, T, cv.INTER_LINEAR), 127, 255, cv.THRESH_BINARY)[1]
+        cv.copyTo(put(self.P, T, cv.INTER_NEAREST), on, view)
+        return out
+
+
+def lift(x, y, z, yaw, pitch, w, h):
+    """Where something at the height z over the page is seen, and how much larger."""
+    import numpy as np
+    q = _flat(yaw, pitch, z, w, h, 1.9 * max(w, h)) @ np.array([x, y, 1.0])
+    return q[0] / q[2], q[1] / q[2], 1 / q[2]
+
+
+def frames(doc, w, h, n, secs, stop=None):
+    """The n frames of a looping video of a solid logo, several drawn at a time."""
+    import os
+    from collections import deque
+    from concurrent.futures import ThreadPoolExecutor
+    sc = Scene(doc, w, h)
+    k = min(4, max(1, (os.cpu_count() or 2) // 2 + 1))
+    with ThreadPoolExecutor(k) as pool:
+        ahead, i = deque(), 0
+        while ahead or i < n:
+            while i < n and len(ahead) < k + 1 and not (stop and stop()):
+                ahead.append(pool.submit(sc.frame, *pose(i / n, secs)))
+                i += 1
+            if not ahead:
+                return
+            yield ahead.popleft().result()

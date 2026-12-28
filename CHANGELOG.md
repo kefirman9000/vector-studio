@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.261.0
+
+- **Mirror balls over the psychedelic grindcore logos** (Metal logos): balls of chrome at the edges, each with the whole logo in it.
+- **Metal logos turn from side to side in videos**: the letters are solid, with sides and a carved rim that catches the light, and what lies behind them lies behind them. It is what the plain metal logos do unless another camera is chosen. The psychedelic ones still stand still, as their colours need it; "3D tilt (metal logos)" under Camera turns them too, page, marbles and all.
+
 ## 1.260.1
 
 - **The phone page starts again**: it had stopped at "No module named ssl" since logos can be imported (1.257.0). A check now runs the design code the way a phone does before a release (`web/phone_check.py`).

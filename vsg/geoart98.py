@@ -10,7 +10,7 @@ import numpy as np
 import pyclipper as pc
 from PIL import Image
 
-from . import anim, params
+from . import anim, params, sway
 from .core import Doc, Shape, mix, polygon, subpaths
 from .geoart import AND, SUB
 from .geoart69 import _areas
@@ -25,10 +25,11 @@ _KEPT = {}
 DARK = "#07040F"
 
 
-def _still(make, rng, W, H):
+def _still(make, rng, W, H, room=1.0):
     """The design under the marbles as it stands before any time has passed."""
     def go():
         anim._T.set(None)
+        anim.ROOM.set(room)
         anim.QUICK.set(make is grind_haze)
         return make(rng, W, H)
     return contextvars.copy_context().run(go)
@@ -37,9 +38,12 @@ def _still(make, rng, W, H):
 class Glass:
     """The marbles: where they are, and what of the page is seen in them."""
 
-    def __init__(o, rng, W, H):
-        o.W, o.H, o.m = W, H, min(W, H)
+    def __init__(o, rng, W, H, kind="glass"):
+        o.W, o.H, o.m, o.kind = W, H, min(W, H), kind
         w, h, v, ch, S = W / o.m, H / o.m, rng.uniform, rng.choice, lambda q: math.sin(TAU * q)
+        o.turn = [(rng.random(), rng.random(), ch([-1, 1]), v(0, TAU)) for _ in range(64 if kind != "glass" else 0)]      # (eyes: how each looks about)
+        if kind == "bubble":
+            return o._rise(rng, w, h)
         if rng.random() < 0.45:                                               # they go round the page in a row, as a frame of the word
             o.how = "Circling"
             a, b = w / 2 - 0.070, h / 2 - 0.065
@@ -84,9 +88,44 @@ class Glass:
         o.R = [q[2] for q in A]
         o.where = lambda t: [(x + e * S(k * t * g + c), y + e * S(k * t * g + c + 0.25)) for x, y, _r, c, g, e in A]
 
+    def _rise(o, rng, w, h):
+        """Bubbles that climb at both sides, all of one side equally fast: none ever meets another."""
+        v, o.how, A, k = rng.uniform, "Rising", [], anim.per_loop(14)
+        o.kind, tall = "bubble", h + 0.34
+        for i in range(6000):
+            big = 0.145 if i < 80 else 0.095 if i < 900 else 0.055
+            r, side = v(0.55, 1.0) * big, rng.choice([-1, 1])
+            deep = v(-0.3 * r, min(0.36, 0.17 * w + 0.02) if w > 1.2 else 0.16)
+            x, y = side * (w / 2 - deep), v(0, tall)
+            if any(math.hypot(x - a, min(abs(y - b), tall - abs(y - b))) < r + q + 0.034 for a, b, q, _c in A):
+                continue
+            A.append((x, y, r, rng.random()))
+            if len(A) >= 26:
+                break
+        o.R = [q[2] for q in A]
+        o.where = lambda t: [(x + 0.012 * math.sin(TAU * (2 * k * t + c)), (y - k * t * tall) % tall - tall / 2) for x, y, _r, c in A]
+
+    def gaze(o, i, x, y, t):
+        """Where eye i looks: (sideways, down), as the sine of the angle."""
+        a, b, g, c = o.turn[i % 64]
+        k = anim.per_loop(6)
+        to = math.atan2(o.H / 2 - y, o.W / 2 - x)                             # at the word most of the time, and about it
+        w = 0.40 + 0.10 * math.sin(TAU * (k * t + a))
+        to += 0.85 * math.sin(TAU * (k * t * g + b)) * (0.6 + 0.4 * math.sin(TAU * k * t + c))
+        return w * math.cos(to), w * math.sin(to)
+
+    def lens(o, x, y, r):
+        """How a ball shows the page: (the middle of what it shows, which way round, far from the middle at 0..1 of its radius)."""
+        d = np.linspace(0, 0.9995, 400)
+        if o.kind == "mirror":                                                # the whole page, small
+            return (o.W / 2 + 0.45 * (x - o.W / 2), o.H / 2 + 0.45 * (y - o.H / 2)), 1.0, 0.52 * o.m * d / (1 - 0.72 * d * d) ** 0.8, d
+        if o.kind == "bubble":                                                # nearly as it is
+            return (x, y), 1.0, r * (d - 0.16 * d ** 7), d
+        return (x, y), -1.0, np.arcsin(d) * o.pull(r), d
+
     def now(o, t):
-        """[(x, y, radius)] on the page."""
-        out = [(o.W / 2 + x * o.m, o.H / 2 + y * o.m, r * o.m) for (x, y), r in zip(o.where(t), o.R)]
+        """[(x, y, radius, number)] on the page."""
+        out = [(o.W / 2 + x * o.m, o.H / 2 + y * o.m, r * o.m, i) for i, ((x, y), r) in enumerate(zip(o.where(t), o.R))]
         return [q for q in out if -q[2] < q[0] < o.W + q[2] and -q[2] < q[1] < o.H + q[2]]
 
     def pull(o, r):
@@ -113,19 +152,53 @@ def _dense(r, step):
     return out
 
 
-def _through(G, x, y, r, pull, step):
-    """The polygons G as the marble at (x, y) shows them."""
-    far = pull * math.pi / 2 * 0.985
-    G = _clip(G, _disc(x, y, far, 90), AND) if G else []
+def _through(G, x, y, r, lens, step):
+    """The polygons G as the ball at (x, y) shows them."""
+    (cx, cy), way, F, D = lens
+    G = _clip(G, _disc(cx, cy, F[-1] * 0.985, 90), AND) if G else []
     if not G:
         return []
     out = []
     for q in G:
-        P = np.array(_dense(list(map(tuple, q)), step * SC), float) / SC - (x, y)
+        P = np.array(_dense(list(map(tuple, q)), step * SC), float) / SC - (cx, cy)
         d = np.hypot(P[:, 0], P[:, 1]) + 1e-9
-        k = -r * np.sin(np.minimum(d / pull, math.pi / 2)) / d
+        k = way * r * np.interp(d, F, D) / d
         out.append([(int((x + a * f) * SC), int((y + b * f) * SC)) for (a, b), f in zip(P, k)])
     return pc.CleanPolygons(out, 0.0006 * r * SC + 2)
+
+
+def _eye_at(gx, gy, q, a):
+    """The place on an eye (1 = its radius) at the angle q from where it looks, in the direction a round that."""
+    gz = math.sqrt(1 - gx * gx - gy * gy)
+    n = math.hypot(gx, gy) + 1e-9
+    e, f = (-gy / n, gx / n), (gx * gz / n, gy * gz / n)                      # two directions across the look
+    c, s_ = math.cos(q), math.sin(q)
+    return gx * c + s_ * (math.cos(a) * e[0] + math.sin(a) * f[0]), gy * c + s_ * (math.cos(a) * e[1] + math.sin(a) * f[1])
+
+
+IRIS, PUPIL = 0.62, 0.27                                                      # angles
+
+
+def _veins(turn):
+    """Red threads that run over an eye towards the iris: [[(angle from the look, direction)]]."""
+    import random
+    g, out = random.Random(turn[3]), []
+    for i in range(9):
+        a, q, L = TAU * (i + g.uniform(-0.3, 0.3)) / 9, 1.75, []
+        end = g.uniform(0.80, 1.10)
+        while q > end:
+            L.append((q, a))
+            q -= 0.09
+            a += g.uniform(-0.10, 0.10)
+            if len(L) == 4:
+                b, p, M = a + g.choice([-0.12, 0.12]), q, [(q, a)]
+                for _ in range(4):
+                    p -= 0.09
+                    b += (b - a) * 0.5 + g.uniform(-0.03, 0.03)
+                    M.append((p, b))
+                out.append(M)
+        out.append(L)
+    return out
 
 
 def _mark(doc, G, col):
@@ -147,36 +220,97 @@ def _flat(doc, parts, B, glass, bare, soft, seen_soft=None):
     doc.layer("Glass")
     shade = lambda c, k: mix(DARK, c, k)
     zones, dark = (5, 6) if soft else (4, 4)
+    zones = 3 if glass.kind == "mirror" else zones
+    few = parts
+    if glass.kind == "mirror" and not soft:                                   # a whole page in every ball: fine corners and fine steps of colour are not seen there
+        few = []
+        for G, c in parts:
+            G = [q for q in pc.CleanPolygons(G, 0.0022 * m * SC) if len(q) > 2 and abs(pc.Area(q)) > (0.004 * m * SC) ** 2]
+            if few and sum(abs(int(c[i:i + 2], 16) - int(few[-1][1][i:i + 2], 16)) for i in (1, 3, 5)) < 40:
+                few[-1][0].extend(G)
+            elif G:
+                few.append([list(G), c])
+        few = [(_union(G), c) for G, c in few]
     low = parts[::3] if soft else parts                                       # (in a shadow every other step is enough)
     for i in range(dark):                                                     # the shadows they throw, darker towards the middle: discs inside one another, with the page in them
-        D = _clip(_union([q for x, y, r in B for q in _disc(x + 0.14 * r, y + 0.30 * r, r * (1.28 - 0.32 * i / dark))]), page, AND)
-        k = 1 - 0.40 * (i + 1) / dark
+        D = _clip(_union([q for x, y, r, _n in B for q in _disc(x + 0.14 * r, y + 0.30 * r, r * (1.28 - 0.32 * i / dark))]), page, AND)
+        k = 1 - (0.14 if glass.kind == "bubble" else 0.40) * (i + 1) / dark
         _mark(doc, D, shade(bare, k))
         for G, c in low:
             _mark(doc, _clip(G, D, AND), shade(c, k))
-    for x, y, r in B:
-        pull = glass.pull(r)
+    for x, y, r, no in B:
+        if glass.kind == "eye":
+            _eye(doc, parts, x, y, r, no, glass, bare, soft, seen_soft, page)
+            continue
+        lens = glass.lens(x, y, r)
+        (lx, ly), far = lens[0], float(lens[2][-1])
         if soft:
-            under, seen = seen_soft(x, y, r, pull)
+            under, seen = seen_soft(x, y, r, lens)
         else:
-            far, under, seen = pull * math.pi / 2, bare, []
-            for G, c in parts:                                                # past the edge of the page it goes on as in a mirror
+            under, seen = bare, []
+            for G, c in few:                                                  # past the edge of the page it goes on as in a mirror
                 G = list(G)
-                for on, at in ((x - far < 0, (0, 0.0)), (x + far > W, (0, W)), (y - far < 0, (1, 0.0)), (y + far > H, (1, H))):
+                for on, at in ((lx - far < 0, (0, 0.0)), (lx + far > W, (0, W)), (ly - far < 0, (1, 0.0)), (ly + far > H, (1, H))):
                     if on:
                         ax, e = at[0], int(2 * at[1] * SC)
-                        G = G + [[(e - a, b) if ax == 0 else (a, e - b) for a, b in q][::-1] for q in _clip(G, _disc(*((2 * at[1] - x, y) if ax == 0 else (x, 2 * at[1] - y)), far * 1.02, 40), AND)]
-                seen.append((_through(G, x, y, r, pull, 0.012 * m), c))
+                        G = G + [[(e - a, b) if ax == 0 else (a, e - b) for a, b in q][::-1] for q in _clip(G, _disc(*((2 * at[1] - lx, ly) if ax == 0 else (lx, 2 * at[1] - ly)), far * 1.02, 40), AND)]
+                seen.append((_through(G, x, y, r, lens, (0.022 if glass.kind == "mirror" else 0.012) * m), c))
         for i in range(zones):                                                # the glass: dark at its rim, clear in the middle
             f = 1 - 0.44 * (i / zones) ** 1.3
             k = 0.52 + 0.48 * ((i + 1) / zones) ** 0.8
+            if glass.kind == "bubble":                                        # clear, with a skin that shines in all colours at its rim
+                film, on = FILM[(i + no) % len(FILM)], 0.62 * (1 - i / zones) ** 1.6 + 0.05
+                shade = lambda c, _k, film=film, on=on: mix(c, film, on)
             D = _clip(_disc(x, y, r * f), page, AND)
             _mark(doc, D, shade(under, k))
             for G, c in seen:
                 _mark(doc, _clip(G, D, AND), shade(c, k))
-        _mark(doc, _clip(_clip(_disc(x, y, r * 1.004), _disc(x, y, r - 0.0035 * m), SUB), page, AND), DARK)
+        _mark(doc, _clip(_clip(_disc(x, y, r * 1.004), _disc(x, y, r - (0.0014 if glass.kind == "bubble" else 0.0035) * m), SUB), page, AND), "#FFFFFF" if glass.kind == "bubble" else DARK)
         for P, white in _shines(x, y, r):
             _mark(doc, _clip(_polys([P]), page, AND), mix("#808080", "#FFFFFF", white))
+
+
+FILM = ["#FF8AE0", "#8AE8FF", "#FFF08A", "#9AFFB8", "#B8A0FF"]
+
+
+def _eye(doc, parts, x, y, r, no, glass, bare, soft, seen_soft, page):
+    """An eyeball that shows the page in its iris."""
+    m = glass.m
+    gx, gy = glass.gaze(no, x, y, 0.0)
+    to = lambda q, a: tuple(z + r * e for z, e in zip((x, y), _eye_at(gx, gy, q, a)))
+    ball = _clip(_disc(x, y, r), page, AND)
+    if not ball:
+        return
+    for i in range(14):                                                       # white, darker towards the lower right
+        f = i / 13
+        _mark(doc, _clip(_clip(_disc(x - 0.26 * r * f, y - 0.30 * r * f, r * (1.0 - 0.72 * f)), ball, AND), page, AND), mix("#8A5A78", "#FFFDF6", f ** 0.55))
+    for L in _veins(glass.turn[no % 64]):
+        P = [to(*q) for q in L if math.cos(q[0]) * math.sqrt(1 - gx * gx - gy * gy) - math.sin(q[0]) * math.sin(q[1]) * math.hypot(gx, gy) > 0.12]
+        if len(P) < 3:
+            continue
+        side = []
+        for i, (a, b) in enumerate(P):
+            (p, q), (u, w) = P[max(0, i - 1)], P[min(len(P) - 1, i + 1)]
+            n, wd = math.hypot(u - p, w - q) + 1e-9, 0.013 * r * (1 - 0.8 * i / len(P))
+            side.append(((a - (w - q) / n * wd, b + (u - p) / n * wd), (a + (w - q) / n * wd, b - (u - p) / n * wd)))
+        _mark(doc, _clip(_union(_polys([[q[0] for q in side] + [q[1] for q in side][::-1]])), ball, AND), "#D8364A")
+    rim = lambda q: _clip(_polys([[to(q, TAU * i / 90) for i in range(90)]]), ball, AND)
+    _mark(doc, rim(IRIS * 1.07), DARK)
+    cx, cy = x + gx * r, y + gy * r
+    e = r * math.sin(IRIS)                                                    # the iris is a small marble of its own, over the page round the eye
+    lens = Glass.lens(glass, cx, cy, e)
+    if soft:
+        under, seen = seen_soft(cx, cy, e, lens)
+    else:
+        under, seen = bare, [(_through(list(G), cx, cy, e, lens, 0.012 * m), c) for G, c in parts]
+    for i in range(3):
+        D, k = rim(IRIS * (1 - 0.16 * i)), 0.62 + 0.19 * i
+        _mark(doc, D, mix(DARK, under, k))
+        for G, c in seen:
+            _mark(doc, _clip(G, D, AND), mix(DARK, c, k))
+    _mark(doc, rim(PUPIL), "#050308")
+    for P, white in _shines(x, y, r)[:2]:
+        _mark(doc, _clip(_polys([P]), page, AND), "#FFFFFF")
 
 
 # ---------------------------------------------------------------- moving pictures
@@ -211,23 +345,34 @@ def _map(doc, w, h):
     return np.minimum(a[..., 0].astype(np.int32) * 256 + a[..., 1], N).astype(np.uint16)
 
 
-def _paint(key, F, ring, bare, B, glass, gone, w, h):
+def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=0.0):
     """The page with its marbles, w x h pixels. F: the design (hard edges: a Doc; soft: a field of rounds, its offset and its cell)."""
+    from .export import render
     soft = isinstance(F, tuple)
     cv = anim.opencv()
-    z = 1.0 if soft else max(1.0, min(2.0, 3000 / max(w, h)))                 # hard edges are drawn larger and shrunk
+    z = 1.0 if soft else max(1.0, min(2.0, (3840 if tilt else 3000) / max(w, h)))                 # hard edges are drawn larger and shrunk
     fw, fh = round(w * z), round(h * z)
     lut = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in ring], np.float32)
     s = fw / glass.W
+    bw, bh = (round(under.width * s), round(under.height * s)) if tilt else (fw, fh)      # (a page to be turned is larger than the picture)
     kk = (key, fw, fh)
     if _KEPT.get("map", (None,))[0] != kk:
         if soft:
             A, off, cell = F
             x0 = off + 0.5
-            _KEPT["map"] = kk, np.asarray(Image.fromarray(A.astype(np.float32), "F").resize((fw, fh), Image.BICUBIC, (x0, x0, x0 + glass.W / cell, x0 + glass.H / cell)))
+            _KEPT["map"] = kk, np.asarray(Image.fromarray(A.astype(np.float32), "F").resize((bw, bh), Image.BICUBIC, (x0, x0, x0 + (under.width if tilt else glass.W) / cell, x0 + (under.height if tilt else glass.H) / cell)))
         else:
-            _KEPT["map"] = kk, _map(F, fw, fh)
+            _KEPT["map"] = kk, _map(F, bw, bh)
     P = _KEPT["map"][1]
+    if tilt:                                                                  # the page is being turned: its letters stand on it
+        if _KEPT.get("stand", (None,))[0] != kk:
+            mask = None
+            if not soft:
+                d = Doc(under.width, under.height, "#000000")
+                d.layer("Letters").append(Shape(under.letters, "#FFFFFF", None, 0, evenodd=True))
+                mask = np.asarray(render(d, max(P.shape)).convert("L").resize(P.shape[::-1]))
+            _KEPT["stand"] = kk, sway.Page(P, mask, fw, fh)
+        P = _KEPT["stand"][1].frame(*tilt, N, N + 1)
     if soft:
         k = 8
         t = np.arange(N * k) / k
@@ -236,10 +381,15 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h):
         look = lambda q: fine[np.floor((q - gone) * len(fine)).astype(np.int64) % len(fine)]
     else:
         fine = np.concatenate([np.roll(lut, int(round(gone * N)) % N, 0), [[int(bare[i:i + 2], 16) for i in (1, 3, 5)]]]).astype(np.float32)
+        if tilt:                                                              # and the colours once more for the sides of the letters: darker
+            fine = np.concatenate([fine, fine[:N] * 0.50]).astype(np.float32)
         look = lambda q: fine[q]
     out = look(P)
     ink = np.array([int(DARK[i:i + 2], 16) for i in (1, 3, 5)], np.float32)
-    for part, (x, y, r) in [(0, q) for q in B] + [(1, q) for q in B]:         # first all shadows, then the glass
+    over = [(a, b, r * k, i) for x, y, r, i in B for a, b, k in [sway.lift(x, y, 0.03 * glass.m + r, *tilt, glass.W, glass.H)]] if tilt else B
+    kind = glass.kind
+    B = [(a, b, r * k, i) for x, y, r, i in B for a, b, k in [sway.lift(x, y, 0, *tilt, glass.W, glass.H)]] if tilt else B      # (where their shadows fall)
+    for part, (x, y, r, no) in [(0, q) for q in B] + [(1, q) for q in over]:         # first all shadows, then the glass
         x, y, r = x * s, y * s, r * s
         x0, x1, y0, y1 = max(0, int(x - 1.5 * r)), min(fw, int(x + 1.7 * r) + 1), max(0, int(y - 1.4 * r)), min(fh, int(y + 1.9 * r) + 1)
         if x0 >= x1 or y0 >= y1:
@@ -249,18 +399,31 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h):
         if part == 0:
             d = np.hypot(a - 0.14, b - 0.30)                                      # its shadow, and the light it gathers in it
             q = np.clip((1.34 - d) / 0.62, 0, 1)
-            q = 0.46 * q * q * (3 - 2 * q)
+            q = (0.16 if kind == "bubble" else 0.46) * q * q * (3 - 2 * q)
             sub += (ink - sub) * q[..., None]
-            g = np.clip(1 - np.hypot(a - 0.20, b - 0.86) / 0.60, 0, 1) ** 2 * 0.30
+            g = np.clip(1 - np.hypot(a - 0.20, b - 0.86) / 0.60, 0, 1) ** 2 * (0.30 if kind == "glass" else 0.0)
             sub += (255 - sub) * g[..., None]
             continue
         d = np.hypot(a, b)
         cover = np.clip((1 - d) * r + 0.5, 0, 1)
         on = cover > 0
+        if not on.any():
+            continue
         A, B_, D = a[on], b[on], np.minimum(d[on], 0.9995)
-        pull = glass.pull(r / s) * s
-        k = np.arcsin(D) / np.maximum(D, 1e-5) * pull
-        gx, gy = x - A * k, y - B_ * k
+        if kind == "eye":                                                     # turned towards what it looks at: how far each place is from there
+            lx, ly = glass.gaze(no, x / s, y / s, now)
+            lz = math.sqrt(1 - lx * lx - ly * ly)
+            Z = np.sqrt(1 - D * D)
+            ang = np.arccos(np.clip(A * lx + B_ * ly + Z * lz, -1, 1))
+            f = np.minimum(ang / IRIS, 1.0)
+            u, w_ = A - lx, B_ - ly
+            nn = np.hypot(u, w_) + 1e-6
+            k = -np.arcsin(np.minimum(f, 0.9995)) * glass.pull(r / s * math.sin(IRIS)) * s / nn
+            gx, gy = x + lx * r + u * k, y + ly * r + w_ * k
+        else:
+            (cx, cy), way, far, at = glass.lens(x / s, y / s, r / s)
+            k = way * s * np.interp(D, at, far) / np.maximum(D, 1e-5)
+            gx, gy = cx * s + A * k, cy * s + B_ * k
         # past the edge of the page it goes on as in a mirror
         fold = lambda q, n: np.abs((q + n) % (2 * n) - n)
         gx, gy = fold(gx, fw - 1.0), fold(gy, fh - 1.0)
@@ -270,16 +433,54 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h):
             got = P[gy.astype(np.int32), gx.astype(np.int32)]
         C = look(got)
         lit = 1 - 0.52 * np.clip((D - 0.62) / 0.38, 0, 1) ** 1.8 - 0.12 * np.clip(-(A * 0.5 + B_ * 0.8), 0, 1)
-        C = ink + (C - ink) * lit[..., None]
-        white = 0.42 * np.clip((A * 0.45 + B_ * 0.75) * D - 0.42, 0, 1) * 1.6 + 0.10 * np.clip(-(A * 0.55 + B_ * 0.8) - 0.2, 0, 1)
+        if kind == "bubble":
+            an = np.arctan2(B_, A)
+            q = (D * 1.6 + 0.16 * np.sin(2 * an + glass.turn[no % 64][3]) + 0.10 * np.sin(3 * an - TAU * anim.per_loop(5) * now) + no * 0.37) % 1.0 * 5
+            i = q.astype(int) % 5
+            film = np.array([[int(c[j:j + 2], 16) for j in (1, 3, 5)] for c in FILM], np.float32)
+            film = film[i] + (film[(i + 1) % 5] - film[i]) * (q - np.floor(q))[..., None]
+            C = C + (film - C) * (0.07 + 0.72 * D ** 5)[..., None]
+        elif kind == "eye":
+            base = np.clip(np.hypot(A + 0.30, B_ + 0.36) / 1.40, 0, 1)
+            W_ = np.array([255, 253, 246], np.float32) + (np.array([120, 74, 104], np.float32) - np.array([255, 253, 246], np.float32)) * (base ** 2.4)[..., None]
+            if cv is not None:                                                # its threads turn with it: read by angle and direction
+                kv = ("veins", no, id(glass))
+                if kv not in _KEPT:
+                    T = np.zeros((512, 1024), np.uint8)
+                    for L in _veins(glass.turn[no % 64]):
+                        for off_ in (-1024, 0, 1024):
+                            Q = np.array([[(b_ % TAU if False else b_) / TAU * 1024 + off_, a_ / 2.0 * 512] for a_, b_ in L])
+                            for z_, (p_, q_) in enumerate(zip(Q, Q[1:])):
+                                cv.line(T, tuple(int(v_ * 16) for v_ in p_), tuple(int(v_ * 16) for v_ in q_), 255, max(1, 4 - z_ // 2), cv.LINE_AA, 4)
+                    _KEPT[kv] = T
+                n = math.hypot(lx, ly) + 1e-9
+                e1 = (A * -ly + B_ * lx) / n
+                e2 = (A * lx * lz + B_ * ly * lz) / n - Z * n
+                an = np.arctan2(e2, e1) % TAU
+                v_ = cv.remap(_KEPT[kv], (an / TAU * 1023)[None].astype(np.float32), (ang / 2.0 * 511)[None].astype(np.float32), cv.INTER_LINEAR)[0] / 255.0 if len(an) < 32000 else \
+                    _KEPT[kv][np.minimum(ang / 2.0 * 511, 511).astype(int), (an / TAU * 1023).astype(int)] / 255.0
+                W_ = W_ + (np.array([216, 40, 60], np.float32) - W_) * (0.85 * v_)[..., None]
+            e = 1.4 / r
+            C = ink + (C - ink) * (1.0 - 0.45 * np.clip((ang / IRIS - 0.45) / 0.55, 0, 1) ** 1.5)[..., None]
+            C = C * np.clip((ang - PUPIL) / e, 0, 1)[..., None]
+            rim = np.clip((IRIS * 1.07 - ang) / e, 0, 1)
+            C = C + (ink - C) * np.clip((ang - IRIS) / e + 0.5, 0, 1)[..., None]
+            C = W_ + (C - W_) * rim[..., None]
+            lit = 1 - 0.30 * np.clip((D - 0.80) / 0.20, 0, 1) ** 2
+        elif kind == "mirror":                                                # chrome: deep at its rim, bright from above
+            lit = 1.06 - 0.62 * np.clip((D - 0.70) / 0.30, 0, 1) ** 2 - 0.16 * np.clip(B_, 0, 1)
+        if kind != "bubble":
+            C = ink + (C - ink) * lit[..., None]
+        white = (0.0 if kind == "eye" else 0.42) * np.clip((A * 0.45 + B_ * 0.75) * D - 0.42, 0, 1) * 1.6 + 0.10 * np.clip(-(A * 0.55 + B_ * 0.8) - 0.2, 0, 1)
         an = np.arctan2(B_, A)
         e = 1.6 / r
         for lo, hi, a0, a1, w_ in ((0.70, 0.86, -2.62, -2.02, 0.96), (0.70, 0.86, -1.94, -1.72, 0.96)):
             white = np.maximum(white, w_ * np.clip(np.minimum(D - lo, hi - D) / e, 0, 1) * np.clip(np.minimum(an - a0, a1 - an) * D / e, 0, 1))
-        white = np.maximum(white, 0.8 * np.clip((0.07 - np.hypot(A - 0.50, B_ - 0.56)) / e, 0, 1))
+        if kind != "eye":
+            white = np.maximum(white, 0.8 * np.clip((0.07 - np.hypot(A - 0.50, B_ - 0.56)) / e, 0, 1))
         C = C + (255 - C) * np.clip(white, 0, 1)[..., None]
         edge = np.clip((D - 1) * r / (0.0032 * min(fw, fh)) + 1, 0, 1)
-        C = C + (ink - C) * (0.8 * edge)[..., None]
+        C = C + ((255 if kind == "bubble" else ink) - C) * ((0.35 if kind == "bubble" else 0.8) * edge)[..., None]
         c = cover[on][..., None]
         sub[on] = sub[on] * (1 - c) + C * c
     if soft:                                                                  # what stands between two levels is spread evenly
@@ -303,12 +504,13 @@ def _read(P, x, y):
     return (F[n] * (1 - p) + F[n + 1] * p) * (1 - q) + (F[n + w] * (1 - p) + F[n + w + 1] * p) * q
 
 
-def _marbled(key, make):
+def _marbled(key, make, marbles=True, kind="glass"):
     def design(rng, W, H, pal=None):
-        state = (key, rng.getstate(), W, H, anim.seconds(), repr(params.get()))
+        tilt = anim.TILT.get() if anim.t() is not None else None
+        state = (key, rng.getstate(), W, H, anim.seconds(), repr(params.get()), bool(tilt))
         if _KEPT.get("design", (None,))[0] != state:
-            doc, inf = _still(make, rng, W, H)
-            _KEPT["design"] = state, doc, inf, Glass(rng, W, H), rng.getstate()
+            doc, inf = _still(make, rng, W, H, sway.ROOM if tilt else 1.0)
+            _KEPT["design"] = state, doc, inf, Glass(rng, W, H, kind), rng.getstate()
         _s, under, inf, glass, after = _KEPT["design"]
         rng.setstate(after)
         inf = dict(inf)
@@ -317,14 +519,14 @@ def _marbled(key, make):
         ring = next(q.fill.ring for _n, L in under.layers for q in L if hasattr(q.fill, "ring"))
         bare = under.background or "#FFFFFF"
         gone = 0.0 if t is None else _gone(t, anim.seconds()) / N
-        B = glass.now(t or 0.0)
+        B = glass.now(t or 0.0) if marbles else []
         F = under.paint if soft else under
         doc = Doc(W, H, bare)
         if t is not None or anim.QUICK.get():
             z = glass.m * 1e-5 * (1 + (t or 0.0))
             doc.layer("Page")
             doc.add("Page", Shape(polygon([(0, 0), (z, 0), (0, z)]), fill=ring[0]))
-            doc.paint = lambda w, h: _paint(state, F, ring, bare, B, glass, gone, w, h)
+            doc.paint = lambda w, h: _paint(state, F, ring, bare, B, glass, gone, w, h, under, tilt, t or 0.0)
         else:
             parts = []
             page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
@@ -349,30 +551,49 @@ def _marbled(key, make):
                         G = [[(int(a * SC), int(b * SC)) for a, b in r] for r in subpaths(q.path) if len(r) > 2]
                         parts.append((pc.SimplifyPolygons(G, pc.PFT_EVENODD if q.evenodd else pc.PFT_NONZERO), str(q.fill)))
 
-            def through(x, y, r, pull):
+            def through(x, y, r, lens):
                 """The gradient as a marble shows it: read anew, and cut into levels."""
                 n = max(44, min(130, int(r / glass.m * 460)))
                 a, b = np.meshgrid(np.linspace(-1.02, 1.02, n), np.linspace(-1.02, 1.02, n))
                 d = np.minimum(np.hypot(a, b), 0.9995)
-                k = np.arcsin(d) / np.maximum(d, 1e-5) * pull
+                k = lens[1] * np.interp(d, lens[3], lens[2]) / np.maximum(d, 1e-5)
                 fold = lambda q, e: np.abs((q + e) % (2 * e) - e)
-                V = _read(A, fold(x - a * k, W) / cell + off, fold(y - b * k, H) / cell + off)
+                V = _read(A, fold(lens[0][0] + a * k, W) / cell + off, fold(lens[0][1] + b * k, H) / cell + off)
                 g, st = 2.04 * r / (n - 1), 6 if r > 0.12 * glass.m else 8 if r > 0.07 * glass.m else 12
+                st = 14 if kind == "mirror" else st
                 lo, hi = math.floor(V.min() * N / st), math.ceil(V.max() * N / st)
                 out = [(pc.CleanPolygons(_areas(V - i * st / N, 0.0, g, x - 1.02 * r, y - 1.02 * r), 0.0016 * glass.m * SC), str(ring[(i * st) % N])) for i in range(lo + 1, hi)]
                 return str(ring[(lo * st) % N]), out
             _flat(doc, parts, B, glass, bare, soft, through if soft else None)
+        if not marbles:
+            return doc, inf
         for q in ("title", "adobe_title", "seo"):
             if isinstance(inf.get(q), str):
-                inf[q] = inf[q].replace(" Lettering,", f" Lettering With {glass.how} Glass Marbles,", 1)
+                inf[q] = inf[q].replace(" Lettering,", f" Lettering With {glass.how} {BALLS[kind][0]},", 1)
         inf["style"] = key
         if isinstance(inf.get("tags"), list):
-            inf["tags"] = ["glass marbles", "glass", "refraction", "orbs"] + inf["tags"]
+            inf["tags"] = BALLS[kind][1] + inf["tags"]
         inf["own_page"] = True
         return doc, inf
     design.__name__ = key
     return design
 
 
-STYLES = {"grind_marbles": "Psychedelic grindcore behind glass marbles", "haze_marbles": "Soft rainbow grindcore behind glass marbles"}
-GENERATORS = {"grind_marbles": _marbled("grind_marbles", phantom_grind), "haze_marbles": _marbled("haze_marbles", grind_haze)}
+BALLS = {"glass": ("Glass Marbles", ["glass marbles", "glass", "refraction", "orbs"]), "mirror": ("Mirror Balls", ["mirror balls", "chrome", "reflection", "spheres"]),
+         "eye": ("Eyeballs", ["eyeballs", "eyes", "bloodshot", "weird"]), "bubble": ("Soap Bubbles", ["soap bubbles", "bubbles", "iridescent", "transparent"])}
+
+
+def _either(key, kind, haze):
+    """Over the lettering in outlines or over the soft rainbow."""
+    a, b = _marbled(key, phantom_grind, kind=kind), _marbled(key, grind_haze, kind=kind)
+
+    def design(rng, W, H, pal=None):
+        return (b if rng.random() < haze else a)(rng, W, H, pal)
+    design.__name__ = key
+    return design
+
+
+STYLES = {"grind_marbles": "Psychedelic grindcore behind glass marbles", "haze_marbles": "Soft rainbow grindcore behind glass marbles",
+          "grind_mirrors": "Psychedelic grindcore with mirror balls"}
+GENERATORS = {"grind_marbles": _marbled("grind_marbles", phantom_grind), "haze_marbles": _marbled("haze_marbles", grind_haze),
+              "grind_mirrors": _either("grind_mirrors", "mirror", 0.3)}

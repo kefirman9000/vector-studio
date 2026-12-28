@@ -14,6 +14,7 @@ from .geoart69 import _areas
 from .geoart76 import LOOPS, Stage, _colour, _gone, asked
 from .geoart78 import MORE, _grow, _right, _spin
 from .overprint import SC, _clip, _polys, _union
+from .overprint import _to_path as _put_path
 
 TAU = math.tau
 LOOKS = ["metal_slam", "metal_slam", "metal_roots", "metal_drip", "metal_drip", "metal_web", "metal_flame", "metal_cells", "metal_gore", "metal_gore", "metal_black", "metal_blade"]
@@ -56,18 +57,28 @@ def _word(rng):
     return params.typed().strip() or (rng.choice(metalfin.WORDS), "CUSTOM LOGO")[bool(own)]
 
 
+def _tilted(key, make, rng, W, H):
+    """The same page while its video turns it from side to side (vsg/sway.py)."""
+    from .geoart98 import _marbled
+    return _marbled(key, make, False)(rng, W, H)
+
+
 def phantom_grind(rng, W, H, pal=None):
+    if anim.t() is not None and anim.TILT.get():
+        return _tilted("phantom_grind", phantom_grind, rng, W, H)
     ch = rng.choice
     m = min(W, H)
+    room, W0, H0 = anim.ROOM.get(), W, H
+    W, H = round(W * room), round(H * room)
     nm, bg, C = asked(ch([q for q in LOOPS if q[0] == "Rainbow"][:1] * 3 + MORE[:1] * 3 + ACID * 2 + MORE[2:3]))
     want = params.get().background
     bg = {"white": "#FFFFFF", "light": mix(bg, "#FFFFFF", 0.75)}.get(want, "#07050A")                       # black round the letters: they stand out
     lay = ch(["echo", "echo", "echo", "vortex", "vortex", "rays", "rays"])
     word = _word(rng)
     look = ch(LOOKS)
-    U = _logo(rng, W, H, look, word)
+    U = _logo(rng, W0, H0, look, word)
     x0, y0, x1, y1 = metalfin.bounds(U)
-    f = min((0.80 if _own() else 0.90) * W * SC / (x1 - x0), 0.70 * H * SC / (y1 - y0))
+    f = min((0.80 if _own() else 0.90) * W0 * SC / (x1 - x0), 0.70 * H0 * SC / (y1 - y0))
     cx, cy = W / 2, H / 2
     at = lambda x, y: [[(int(x * SC + (a - (x0 + x1) / 2) * f), int(y * SC + (b - (y0 + y1) / 2) * f)) for a, b in r] for r in U]
     S = Stage(W, H, bg, C, m)
@@ -96,11 +107,11 @@ def phantom_grind(rng, W, H, pal=None):
                     S.lay(T, cx, cy, lambda _a, _b, i=i, j=j: i / k * 3 * (1 if j % 2 else -1) + j * 0.12, _spin(1 if j % 2 else -1), hair)
             r, j = r2, j + 1
     elif lay == "rays":                                                   # rays that seem to shoot out
-        k, far = 2 * ch([12, 15, 18]), math.hypot(W, H) * 0.56
+        k, far = 2 * ch([12, 15, 18]), math.hypot(W0, H0) * 0.56
         for i in range(k):
             a, b = TAU * i / k, TAU * (i + 0.62) / k
             nr = 6
-            for z in range(nr):
+            for z in range(nr + (room > 1)):
                 p, q = 0.10 + 0.95 * (z / nr) ** 1.3, 0.10 + 0.95 * ((z + 0.90) / nr) ** 1.3
                 T = _clip(_polys([_right([(cx + far * p * math.cos(a), cy + far * p * math.sin(a)), (cx + far * q * math.cos(a), cy + far * q * math.sin(a)), (cx + far * q * math.cos(b), cy + far * q * math.sin(b)), (cx + far * p * math.cos(b), cy + far * p * math.sin(b))])]), whole, SUB)
                 if T:
@@ -113,6 +124,7 @@ def phantom_grind(rng, W, H, pal=None):
     S.lay(G, cx, cy, lambda _a, _b: 0.1, _grow(1), hair * 0.9, None, ch([(0.0, 1.0, m * 0.62), (1.0, 0.0, m * 0.9), (0.0, -1.0, m * 0.5)]))
     what = {"echo": "Pulsing Death Metal Logo", "vortex": "Death Metal Logo In A Whirlpool", "rays": "Death Metal Logo With Shooting Rays"}[lay]
     doc = S.end()
+    doc.letters = _put_path(_clip(rings[0], page, AND))                       # what stands out when the page is turned
     nice = word.title()
     title = f"{nice} In Psychedelic Grindcore Lettering, {what}, {nm} Colors, Motion Illusion That Seems To Move But Stands Still, Trippy Extreme Metal Art"
     inf = _out("phantom_grind", f"{nice} Psychedelic Metal Lettering", title, [f"{nice} Trippy Metal Lettering", "Psychedelic Grindcore Art", "Hypnotic Band Lettering"], f"The word {nice} in thorny band lettering. Only the colours run, and it seems to move.",
@@ -153,14 +165,18 @@ HAZE = [("Rainbow", "#FFFFFF", ["#FF2E4A", "#FF7A1E", "#FFD21E", "#6EE83A", "#1F
 
 
 def grind_haze(rng, W, H, pal=None):
+    if anim.t() is not None and anim.TILT.get():
+        return _tilted("grind_haze", grind_haze, rng, W, H)
     ch, v = rng.choice, rng.uniform
     m = min(W, H)
+    room, W0, H0 = anim.ROOM.get(), W, H
+    W, H = round(W * room), round(H * room)
     nm, bg, C = asked(ch(HAZE[:1] * 3 + HAZE[1:2] * 3 + HAZE[2:]))
     lay = ch(["pulse", "pulse", "liquid", "liquid", "liquid", "bloom", "bloom"])
     word = _word(rng)
-    U = _logo(rng, W, H, ch([q for q in LOOKS if q != "metal_web"]), word)
+    U = _logo(rng, W0, H0, ch([q for q in LOOKS if q != "metal_web"]), word)
     x0, y0, x1, y1 = metalfin.bounds(U)
-    f = min(0.86 * W * SC / (x1 - x0), 0.66 * H * SC / (y1 - y0))
+    f = min(0.86 * W0 * SC / (x1 - x0), 0.66 * H0 * SC / (y1 - y0))
     st = np.random.default_rng(rng.getrandbits(32))
     # ---- the logo on a grid, a little wider than the page
     px = m / 250

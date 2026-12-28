@@ -149,7 +149,11 @@ def ink(rng, doc, k, U, tone, bg, page, W, H, how=None):
     accent = rng.choice([c for c in ("#D8202A", "#7CCB4E", "#8C5CE0", "#F2A21E", "#2FA8D8", "#FF3D9A", "#C9C2B4") if abs(luminance(c) - luminance(bg)) > 0.08])
     if a == z:
         mid = accent
-    put = lambda P, c: P and k.put(_clip(P, page, AND), c)
+
+    def put(P, c, where="Logo"):                                              # what lies behind the letters has layers of its own (sway.py turns them)
+        k.layer = where
+        P and k.put(_clip(P, page, AND), c)
+        k.layer = "Logo"
     disc = lambda x, y, r, n=160: [[(int((x + r * math.cos(TAU * i / n)) * SC), int((y + r * math.sin(TAU * i / n)) * SC)) for i in range(n)]]
 
     def fade(P, cs, up=False):
@@ -162,8 +166,8 @@ def ink(rng, doc, k, U, tone, bg, page, W, H, how=None):
         g = 0.011 * m
         n = rng.choice([1, 1, 2, 3])
         for i in range(n, 0, -1):
-            put(off(U, g * (1.6 * i) + 0.35 * g), mix(mid, bg, 0.22 * (i - 1)))
-            put(off(U, g * (1.6 * i) - 0.25 * g), bg)
+            put(off(U, g * (1.6 * i) + 0.35 * g), mix(mid, bg, 0.22 * (i - 1)), f"Plate {i}")
+            put(off(U, g * (1.6 * i) - 0.25 * g), bg, f"Plate {i}")
         fade(U, tone)
     elif how == "hollow":                                                     # only lines, one inside the other
         g, P, i = 0.0062 * m, U, 0
@@ -192,8 +196,8 @@ def ink(rng, doc, k, U, tone, bg, page, W, H, how=None):
         d = 0.0065 * m
         cs = rng.choice([("#00AEEF", "#EC008C", "#FFF200"), ("#FF2D2D", "#19E0E0", None), ("#FF5A1F", "#2D6BFF", None), ("#E8FF3A", "#FF2DA8", None)])
         A, B = move(U, -d, -d * 0.4), move(U, d, d * 0.4)
-        put(A, cs[0])
-        put(B, cs[1])
+        put(A, cs[0], "Logo" if cs[2] else "Plate 2")
+        put(B, cs[1], "Logo" if cs[2] else "Plate 1")
         if cs[2]:
             C = move(U, 0, -d * 1.2)
             put(C, cs[2])
@@ -214,12 +218,12 @@ def ink(rng, doc, k, U, tone, bg, page, W, H, how=None):
         my = H / 2
         c = mix(bg, mid, 0.55 if dark else 0.5)
         for i in range(24):
-            put(disc(cx, my, r * (1.32 - 0.32 * i / 23)), mix(bg, c, 0.32 * (i / 23) ** 1.6))
-        put(disc(cx, my, r), c)
+            put(disc(cx, my, r * (1.32 - 0.32 * i / 23)), mix(bg, c, 0.32 * (i / 23) ** 1.6), "Behind")
+        put(disc(cx, my, r), c, "Behind")
         for _ in range(9):
             t, q = rng.uniform(0, TAU), rng.uniform(0.1, 0.78) * r
-            put(disc(cx + q * math.cos(t), my + q * math.sin(t), r * rng.uniform(0.03, 0.13)), mix(c, bg, 0.16))
-        put(off(U, 0.006 * m), bg)
+            put(disc(cx + q * math.cos(t), my + q * math.sin(t), r * rng.uniform(0.03, 0.13)), mix(c, bg, 0.16), "Behind")
+        put(off(U, 0.006 * m), bg, "Plate 1")
         fade(U, tone)
     elif how == "rays":                                                       # light bursts from behind
         n = rng.choice([28, 36, 44])
@@ -228,8 +232,8 @@ def ink(rng, doc, k, U, tone, bg, page, W, H, how=None):
         for i in range(n):
             t, w = TAU * i / n, TAU / n * rng.uniform(0.18, 0.42)
             q = R * 0.75
-            put([[(int((cx + p * math.cos(t + e)) * SC), int((cy + p * math.sin(t + e)) * SC)) for p, e in ((0, 0), (q, -w), (q, w))]], c)
-        put(off(U, 0.007 * m), bg)
+            put([[(int((cx + p * math.cos(t + e)) * SC), int((cy + p * math.sin(t + e)) * SC)) for p, e in ((0, 0), (q, -w), (q, w))]], c, "Behind")
+        put(off(U, 0.007 * m), bg, "Plate 1")
         fade(U, tone)
     elif how == "splatter":                                                   # thrown on
         c = rng.choice(["#A8121C", "#C8202A", mix(accent, bg, 0.2)])
@@ -249,7 +253,7 @@ def ink(rng, doc, k, U, tone, bg, page, W, H, how=None):
             px, py, L, w = px / SC, py / SC, (y1 - y0) * rng.uniform(0.06, 0.34), m * rng.uniform(0.0009, 0.003)
             D.append([(int((px + q) * SC), int((py + p) * SC)) for q, p in ((-w, 0), (w, 0), (w * 0.7, L), (0, L + 4 * w), (-w * 0.7, L))])
         D = [r if pc.Orientation(r) else r[::-1] for r in D]
-        put(_union(D), c)
+        put(_union(D), c, "Plate 1")
         fade(U, tone)
         run = []                                                              # cracks in the letters show the same colour
         for _ in range(60):
@@ -268,11 +272,12 @@ def ink(rng, doc, k, U, tone, bg, page, W, H, how=None):
         n = rng.choice([4, 6, 8])
         d = rng.choice([(0, 1), (0.6, 0.8), (-0.6, 0.8)])
         for i in range(n, 0, -1):
-            put(move(U, d[0] * i * 0.011 * m, d[1] * i * 0.011 * m), mix(mid, bg, 0.35 + 0.6 * i / (n + 1)))
-        put(off(U, 0.0028 * m), bg)
+            put(move(U, d[0] * i * 0.011 * m, d[1] * i * 0.011 * m), mix(mid, bg, 0.35 + 0.6 * i / (n + 1)), f"Plate {i}")
+        put(off(U, 0.0028 * m), bg, "Plate 1")
         fade(U, tone)
     elif how == "flat":
         put(U, a)
     else:
         fade(U, tone, rng.random() < 0.25)
+    doc.layers.sort(key=lambda q: 0 if q[0] == "Behind" else 1 if q[0].startswith("Plate") else 2)
     return how
