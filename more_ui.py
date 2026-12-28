@@ -6,7 +6,7 @@ from tkinter import colorchooser, ttk
 from vsg import anim, batch, clay, geoart76, geoart98, geoart103, picks, press, ratings
 
 FAVORITES = "Favorites"
-OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
+OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
 ILLUSIONS = set(anim.TURNING) | {"orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors"}
 # option rows that only some styles have: (styles, [(setting, what it is called, {name: value})])
 _ILLU = [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "normal", "Faster": "fast"}),
@@ -44,7 +44,7 @@ LOOKS = (
 )
 
 OWN_COLORS = "🎨 My own colors"
-_LIQUID = ("grind_lava",)
+_LIQUID = ("grind_lava", "grind_drip", "grind_slime")
 _LOFI = ("grind_lofi", "graf_lofi")
 # what can be given a color: (styles, [(part, what it is called, how many)])
 PAINT = ((_LIQUID, [("logo", "Letters", 1), ("liquid", "Liquid", 1), ("back", "Background", 4)]),

@@ -1069,3 +1069,6 @@ GENERATORS.update(_g103.GENERATORS)
 from . import geoart105 as _g105  # noqa: E402  dream hills
 STYLES.update(_g105.STYLES)
 GENERATORS.update(_g105.GENERATORS)
+from . import geoart106 as _g106  # noqa: E402  a tunnel that bends
+STYLES.update(_g106.STYLES)
+GENERATORS.update(_g106.GENERATORS)

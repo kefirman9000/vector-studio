@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.269.0": [("Retro 3D & dither", "bend_tunnel"), ("Metal band logos", "grind_drip"), ("Metal band logos", "grind_slime")],
     "1.268.0": [("Retro 3D & dither", "dream_hills")],
     "1.267.0": [("Metal band logos", "grind_fractal"), ("Valentine's Day", "love_fractal"), ("Holiday scenes", "spook_fractal"), ("Holiday scenes", "frost_fractal"), ("Holiday scenes", "luck_fractal"), ("Holiday scenes", "july_fractal"), ("Spring holidays", "egg_fractal")],
     "1.266.0": [("Metal band logos", "grind_lava"), ("Retro 3D & dither", "fractal_tunnel"), ("Retro 3D & dither", "fractal_spiral"), ("Retro 3D & dither", "fractal_lace"), ("Retro 3D & dither", "blob_orbit")],

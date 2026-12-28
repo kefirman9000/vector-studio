@@ -452,5 +452,5 @@ def _liquid(key, mode):
     return make
 
 
-METAL = {"grind_lava": "Grindcore melted into lava"}
-METALS = {"grind_lava": _liquid("grind_lava", "lava")}
+METAL = {"grind_lava": "Grindcore melted into lava", "grind_drip": "Grindcore that drips", "grind_slime": "Slime running through grindcore"}
+METALS = {"grind_lava": _liquid("grind_lava", "lava"), "grind_drip": _liquid("grind_drip", "drip"), "grind_slime": _liquid("grind_slime", "slime")}

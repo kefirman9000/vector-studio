@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.269.0
+
+- **Bending tunnel** (Retro 3D & dither): an op art tunnel of glowing panes, checks, hoops, dots, bricks or triangles that bends away into the dark. In videos you fly through it without end.
+- **Grindcore that drips** (Metal logos): drops swell out of the letters, hang on a thread and fall.
+- **Slime running through grindcore** (Metal logos): thick slime comes over the top edge and runs down through your word or logo.
+
 ## 1.268.1
 
 - **Icons are on hold**: Anything, mixed batches, "any style" and the Dreamstime extension no longer make icon sets by themselves, and icons that were made before are not sent to Dreamstime. Choosing the Icons category still works. To have them back in the mix: More options → "Icons too".
