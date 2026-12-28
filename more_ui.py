@@ -1,9 +1,9 @@
 """Extras of the Create page: favorite and hidden styles, undo, "More like this", and the small rows of options that only some
 styles have (motion illusions, soft blobs)."""
 import tkinter as tk
-from tkinter import ttk
+from tkinter import colorchooser, ttk
 
-from vsg import anim, batch, clay, geoart76, geoart98, geoart103, press, ratings
+from vsg import anim, batch, clay, geoart76, geoart98, geoart103, picks, press, ratings
 
 FAVORITES = "Favorites"
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
@@ -14,30 +14,47 @@ _ILLU = [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "n
          ("illu_colors", "Colors of the illusion", {"Auto": "auto", **{v[0]: k for k, v in geoart76.ASK.items()}})]
 _turn = lambda names: {v: k for k, v in names.items()}
 # the window of the metal logos: (what it is about, [(setting, what it is called, {name: value} or (lowest, highest))])
-METAL = (("Effects", [("fx_all", "Whole picture", {**_turn(press.FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
-                      ("fx_page", "Background", _turn(press.FX)), ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})]),
+METAL = (("Effects", [("fx_all", "Whole picture", {"Random (mostly as drawn)": "auto", **_turn(press.METAL_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.METAL_FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
+                      ("fx_page", "Background", _turn(press.METAL_FX)), ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})]),
          ("Balls (styles that have them)", [("ball_kind", "Kind", _turn(geoart98.KINDS)), ("ball_move", "What they do", _turn(geoart98.MOVES)),
                                             ("eye_look", "Eyes", _turn(geoart98.LOOKS)), ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})]),
-         ("Size", [("logo_size", "Logo", (0.4, 1.1)), ("ball_scale", "Balls", (0.4, 2.0))]))
+         ("Size", [("logo_size", "Logo", (0.2, 1.6)), ("ball_scale", "Balls", (0.2, 3.5))]))
 _GRAIN = ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})
 _ALL = ("fx_all", "Whole picture", {**_turn(press.FX), "A mix, every part its own": "mix"})
-GRAF = (("Effects", [_ALL, ("fx_logo", "Writing", _turn(press.PIECE_FX)), ("fx_page", "Background", _turn(press.FX)), _GRAIN]), ("Size", [("logo_size", "Writing", (0.4, 1.1))]))
+GRAF = (("Effects", [_ALL, ("fx_logo", "Writing", _turn(press.PIECE_FX)), ("fx_page", "Background", _turn(press.FX)), _GRAIN]), ("Size", [("logo_size", "Writing", (0.2, 1.6))]))
 SCENE = (("Effects", [_ALL, ("fx_logo", "Hearts and shapes", _turn(press.PIECE_FX)), ("fx_page", "Background", _turn(press.FX)), _GRAIN]),)
 ONE = (("Effects", [("fx_all", "Whole picture", _turn(press.FX)), _GRAIN]),)
+_MOVE = ("ball_move", "Balls: what they do", _turn(geoart98.MOVES))
+_HOW_MANY = ("ball_many", "Balls: how many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})
+_BALLS = [("ball_kind", "Balls", _turn(geoart98.KINDS)), _MOVE, _HOW_MANY, ("eye_look", "Eyeballs look about", _turn(geoart98.LOOKS))]
 LOOKS = (
-    (("dot_eyes",), _ILLU[:2]),
+    (("dot_eyes",), _ILLU[:2] + [_MOVE, _HOW_MANY]),
+    (("grind_marbles", "haze_marbles", "grind_mirrors", "grind_lofi", "graf_lofi"), _BALLS),
     (("eye_swarm", "clay_eyes"), [("eye_look", "The eyes (video)", _turn(geoart98.LOOKS))] + _ILLU[:2]),
     (ILLUSIONS, _ILLU),
     (geoart103.ALL, [("fr_look", "Look", {"Random": "auto", "Smooth neon": "neon", "Flat colors": "pop", "Glowing paper": "paper", "Dithered": "dither"}),
                      ("fr_petals", "Petals", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"}),
                      ("fr_pulse", "Light pulse", {"Normal": "auto", "Soft": "soft", "Strong": "strong", "Off": "none"}),
                      ("fr_speed", "Zoom speed", {"Normal": "auto", "Slow": "slow", "Fast": "fast"}),
-                     ("fr_front", "In front", {"Random": "auto", "Nothing": "none", "Lava": "lava", "Glass marbles": "glass", "Mirror balls": "mirror", "Bubbles": "bubble", "Eyeballs": "eye", "A mix": "mixed"}),
-                     ("eye_look", "Eyes (video)", _turn(geoart98.LOOKS))]),
+                     ("fr_front", "In front", {"Random": "auto", "Nothing": "none", "Lava": "lava", "Glass marbles": "glass", "Mirror balls": "mirror", "Bubbles": "bubble", "Eyeballs": "eye", "Colored glass": "tint", "Gold balls": "gold", "A mix": "mixed"}),
+                     _MOVE, _HOW_MANY, ("eye_look", "Eyes (video)", _turn(geoart98.LOOKS))]),
     (clay.STYLES, [("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()}),
                    ("blob_path", "They travel (video)", {v: k for k, v in clay.PATHS.items()}),
                    ("blob_depth", "Depth (video)", {v: k for k, v in clay.DEPTHS.items()})]),
 )
+
+OWN_COLORS = "🎨 My own colors"
+_LIQUID = ("grind_lava",)
+_LOFI = ("grind_lofi", "graf_lofi")
+# what can be given a color: (styles, [(part, what it is called, how many)])
+PAINT = ((_LIQUID, [("logo", "Letters", 1), ("liquid", "Liquid", 1), ("back", "Background", 4)]),
+         (("grind_fractal",), [("logo", "Letters", 1), ("liquid", "Balls, lava", 1), ("back", "Tunnel", 4)]),
+         (geoart103.ALL, [("liquid", "Balls, lava", 1), ("back", "Tunnel", 4)]),
+         (_LOFI, [("logo", "Letters", 1), ("liquid", "Balls, lava", 1), ("back", "Background", 4)]),
+         (("grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes"), [("liquid", "Balls", 1), ("back", "Colors", 4)]),
+         (ILLUSIONS, [("back", "Colors", 4)]))
+_PAINT_ANY = [("back", "Colors", 4), ("page", "Background", 1)]
+_PAINT_LOGO = [("logo", "Letters", 1), ("liquid", "Liquid, balls", 1), ("back", "Colors", 4), ("page", "Background", 1)]
 
 
 class MoreMode:
@@ -49,6 +66,7 @@ class MoreMode:
         self.s_like = None
         self.s_looks = {key: tk.StringVar(value=next(iter(names))) for _st, rows in LOOKS for key, _lab, names in rows}
         self.s_metal = {key: tk.DoubleVar(value=1.0) if isinstance(names, tuple) else tk.StringVar(value=next(iter(names))) for _t, rows in METAL for key, _lab, names in rows}
+        self.s_looks.update({k: v for k, v in self.s_metal.items() if k in self.s_looks})          # one and the same choice, on the page and in the window
         self._s_fx_first = {k: v.get() for k, v in self.s_metal.items()}
         known = {(c, k) for c, (_kd, m) in batch.CATEGORIES.items() for k in m.STYLES}
         pairs = lambda name: [p for p in (tuple(x.split("|", 1)) for x in self.ui.get(name) or [] if isinstance(x, str) and "|" in x) if p in known]
@@ -224,9 +242,102 @@ class MoreMode:
 
     # ------------------------------------------------------------- option rows of some styles
     def _looks_of(self, style):
+        if not style and self.s_cat.get() == "Metal band logos":              # any style at all: some have balls
+            return _BALLS
         return next((rows for styles, rows in LOOKS if style in styles), [])
 
+    # ------------------------------------------------------------- colors picked by hand
+    def _paint_rows(self):
+        style = getattr(self, "_s_style_keys", {}).get(self.s_style.get())
+        if not style and self.s_cat.get() == "Metal band logos":
+            return _PAINT_LOGO
+        return next((rows for styles, rows in PAINT if style in styles), _PAINT_ANY)
+
+    def _paint_now(self):
+        """The picked colors as a setting (vsg/picks.py), "" while others are chosen."""
+        if self.s_mood.get() != OWN_COLORS:
+            return ""
+        own = self.ui.get("own_colors") or {}
+        return picks.pack({part: [c for c in (own.get(part) or [])[:n] if c] for part, _lab, n in self._paint_rows()})
+
+    def _paint_box(self):
+        """While "My own colors" is chosen: a square for every color."""
+        rows = self._paint_rows() if self.s_mood.get() == OWN_COLORS else None
+        old = getattr(self, "_s_paint_row", None)
+        alive = bool(old is not None and old.winfo_exists())
+        if alive and old.rows is rows:
+            return
+        if alive:
+            old.destroy()
+            self._s_paint_row = None
+            self.s_extra.configure(height=1)
+        if not rows:
+            return
+        box = self._s_paint_row = ttk.Frame(self.s_extra)
+        box.rows, box.cells = rows, {}
+        box.pack(fill="x", pady=(8, 0))
+        col = 0
+        for part, lab, n in rows:
+            ttk.Label(box, text=lab, style="Hint.TLabel").grid(row=0, column=col, columnspan=n, sticky="w", padx=(0, 14))
+            for i in range(n):
+                b = box.cells[part, i] = tk.Label(box, width=4, relief="solid", bd=1, cursor="hand2", font=("Segoe UI", 11))
+                b.grid(row=1, column=col, sticky="w", padx=(0, 14 if i == n - 1 else 3))
+                b.bind("<Button-1>", lambda e, p=part, i=i: self._paint_pick(p, i))
+                b.bind("<Button-3>", lambda e, p=part, i=i: self._paint_set(p, i, ""))
+                col += 1
+        ttk.Button(box, text="↺ All random", command=self._paint_clear).grid(row=1, column=col, sticky="w")
+        ttk.Label(box, text="Click a square to pick its color, right-click to leave it to chance (?).", style="Hint.TLabel").grid(row=2, column=0, columnspan=col + 1, sticky="w", pady=(3, 0))
+        self._paint_show()
+
+    def _paint_show(self):
+        own = self.ui.get("own_colors") or {}
+        for (part, i), b in self._s_paint_row.cells.items():
+            c = ((own.get(part) or []) + [""] * 9)[i]
+            b.configure(text="" if c else "?", bg=c or ("#3A3F4B" if self.dark else "#E6E8EC"), fg="#A9B0BD" if self.dark else "#5A6270")
+
+    def _paint_pick(self, part, i):
+        now = (((self.ui.get("own_colors") or {}).get(part) or []) + [""] * 9)[i]
+        c = colorchooser.askcolor(now or "#FF2E88", parent=self, title="Pick a color")[1]
+        if c:
+            self._paint_set(part, i, c.upper())
+
+    def _paint_set(self, part, i, c):
+        own = dict(self.ui.get("own_colors") or {})
+        q = ((own.get(part) or []) + [""] * 9)[:max(4, i + 1)]
+        q[i] = c
+        own[part] = q
+        self._paint_go(own)
+
+    def _paint_clear(self):
+        self._paint_go({})
+
+    def _paint_shuffle(self):
+        """The same colors, handed out anew."""
+        import random
+        own = dict(self.ui.get("own_colors") or {})
+        q = [c for c in own.get("back") or [] if c]
+        if self.s_mood.get() != OWN_COLORS or len(q) < 2:
+            return False
+        was = list(q)
+        while q == was:
+            random.shuffle(q)
+            if len(set(q)) < 2:
+                return False
+        own["back"] = q + [""] * (4 - len(q))
+        self._paint_go(own)
+        return True
+
+    def _paint_go(self, own):
+        from vsg import jobs
+        self.ui["own_colors"] = own
+        jobs._save("ui.json", self.ui)
+        self._paint_show()
+        if self._b_many():
+            return self._b_redraw({"picks": self._paint_now()})
+        self._simple_opt_changed("same")
+
     def _simple_looks_box(self):
+        self._paint_box()
         self._own_logo_box()
         self._fx_box()
         rows = self._looks_of(getattr(self, "_s_style_keys", {}).get(self.s_style.get()))
@@ -247,7 +358,7 @@ class MoreMode:
             ttk.Label(box, text=lab, style="Hint.TLabel").grid(row=i // 4 * 2, column=i % 4, sticky="w", padx=(0, 10))
             cb = ttk.Combobox(box, textvariable=self.s_looks[key], values=list(names), state="readonly", width=20 if len(rows) < 4 else 13)
             cb.grid(row=i // 4 * 2 + 1, column=i % 4, sticky="w", padx=(0, 10))
-            cb.bind("<<ComboboxSelected>>", lambda e: self._simple_opt_changed("same"))
+            cb.bind("<<ComboboxSelected>>", lambda e: (self._metal_label(), self._simple_opt_changed("same")))
 
     def _looks_into(self, rp, style):
         """Put the row's choices into the settings of a design in that style."""

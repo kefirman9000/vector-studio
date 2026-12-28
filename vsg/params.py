@@ -45,16 +45,16 @@ class RenderParams:
     flag_look: str = ""           # how a poster draws its flag: "" = any | silk | comic | halftone | engraved | pixel | dither
     flag_shot: str = ""           # and what is seen: "" = any | whole | near | end | pair | row
     word: str = ""                # metal band logos: the word or name to draw ("" = an abstract emblem)
-    lt_spikes: float = 1.0        # metal logos and graffiti, 1 = as designed: spikes / sharpness (0 - 2.5)
-    lt_wings: float = 1.0         #   horns and wings / flourishes and arrows (0 - 2.5)
-    lt_weight: float = 1.0        #   how thick the strokes are (0.5 - 2)
-    lt_drips: float = 1.0         #   drips (0 - 2.5)
-    lt_wild: float = 1.0          #   how unruly the letters stand (0 - 2.5)
+    lt_spikes: float = 1.0        # metal logos and graffiti, 1 = as designed: spikes / sharpness (0 - 6)
+    lt_wings: float = 1.0         #   horns and wings / flourishes and arrows (0 - 6)
+    lt_weight: float = 1.0        #   how thick the strokes are (0.3 - 3.5)
+    lt_drips: float = 1.0         #   drips (0 - 7)
+    lt_wild: float = 1.0          #   how unruly the letters stand (0 - 6)
     blend: str = ""               # other genres to combine the design with, "Textures;Isometric" (see fusion.py)
     win_motion: str = "auto"      # how trails of computer windows move in videos (see winmove.WAYS)
     win_back: str = "auto"        # what lies behind them (see deskback.KINDS)
     finish: str = "auto"          # the liquid figures: flat | candy | chrome | foil | smooth | dots | inks | neon (geoart70.FINISH)
-    word_set: int = 2             # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
+    word_set: int = 3             # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
     blob_morph: str = "auto"      # soft 3D blobs in videos: how their shape changes (clay.MORPHS) ...
     blob_depth: str = "auto"      #   whether the view wobbles, so that they lie at different depths (clay.DEPTHS)
     blob_path: str = "auto"       #   ... and how they travel (clay.PATHS)
@@ -65,15 +65,16 @@ class RenderParams:
     ball_move: str = "auto"       #   what they do (geoart98.MOVES); classic: as designs made before there was a choice
     ball_many: str = "auto"       #   auto | few | some | many
     ball_size: str = "auto"       #   auto | small | big
+    picks: str = ""               # colours picked by hand, part by part (vsg/picks.py)
     fr_look: str = "auto"         # fractal tunnels: neon | pop | paper | dither
     fr_pulse: str = "auto"        #   how strong the waves of light are: none | soft | strong
     fr_speed: str = "auto"        #   how fast the tunnel glides: slow | fast
     fr_petals: str = "auto"       #   few | some | many
     fr_front: str = "auto"        #   what is before it: none | lava | glass | mirror | bubble | eye | mixed
     eye_look: str = "auto"        # eyeballs in videos: auto | glide | jump (they leap from one thing to the next, as eyes do)
-    ball_scale: float = 1.0       #   and how large, from 0.4 to 2
-    logo_size: float = 1.0        # metal logos: how much of the page the lettering takes, from 0.4 to 1.1
-    fx_all: str = "none"          # an effect on the whole picture: a key of press.FX, or mix (a different one for every part)
+    ball_scale: float = 1.0       #   and how large, from 0.2 to 3.5
+    logo_size: float = 1.0        # metal logos: how much of the page the lettering takes, from 0.2 to 1.6
+    fx_all: str = "none"          # an effect on the whole picture: a key of press.FX, mix (a different one for every part) or auto (metal logos: now and then one, by itself)
     fx_logo: str = "none"         #   on the logo alone
     fx_balls: str = "none"        #   on the balls (press.BALL_FX)
     fx_page: str = "none"         #   on what lies behind them

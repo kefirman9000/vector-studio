@@ -73,19 +73,51 @@ class _Late(str):
     late = 1
 
 
+class _Newer(str):
+    late = 2
+
+
 for _k, _v in NEW.items():
     globals()[_k] = globals()[_k] + [_Late(w) for w in _v if w not in globals()[_k]]
 
+# ---- word set 3: jokes, internet talk, and words that are just there
+MEME = _s("""BRUH, YEET, BONK, OOF, SKILL ISSUE, NO CAP, BIG YIKES, VIBE CHECK, GOBLIN MODE, FERAL, CURSED, BLESSED AND CURSED, SEND IT, SEND NOODLES, IT IS WHAT IT IS, DELULU, SIDE QUEST, MAIN QUEST, FINAL BOSS, TUTORIAL LEVEL, BIG OOF, ICONIC, SLAY, LOWKEY, HIGHKEY,
+CHAOS GOBLIN, BRAIN ROT, BRAIN FOG, ZERO THOUGHTS, NO THOUGHTS JUST VIBES, HEAD EMPTY, ONE BRAIN CELL, ROT DAY, BED ROT, LITTLE TREAT, TREAT YOURSELF AGAIN, GIRL DINNER, SOUP SEASON, FROG SEASON, SPICY NAP, HOT MESS, WARM MESS, TRUST ME BRO, SOURCE TRUST ME, TOLD YOU SO, I TRIED,
+PLOT ARMOR, LORE DUMP, DEEP LORE, CANON EVENT, BIG IF TRUE, HUGE IF TRUE, DOUBT, WELP, YIKES, WOMP WOMP, SHEESH, LETS GOOO, W, L, RATIO, CRINGE, BASED, SUS, AFK, BRB, TLDR, GG, NOPE, YEP, HMM, EW, RIP MY SLEEP, ALT F FOUR, CTRL Z, HAVE YOU TRIED SLEEP,
+THIS COULD BE AN EMAIL, PER MY LAST EMAIL, ADULTING, UNPAID INTERN, ON MY LUNCH BREAK, SEVEN TABS OPEN, FORGOT MY PASSWORD, WRONG CHAT, REPLY ALL, MUTED, YOU ARE ON MUTE, CAN YOU HEAR ME, BUFFERING, LAGGING, RESPAWN, SPAWN POINT, NO SAVE FILE, EMOTIONAL DAMAGE CONTROL, UNHINGED, HINGED""")
+ODD = _s("""MOIST, SPOON, BEANS, MORE BEANS, FROG, WET BREAD, HAUNTED TOASTER, ANGRY GOOSE, SAD CLOWN, LOUD CHEWING, SECRET CHEESE, FREE CHEESE, CHEESE TAX, RAT KING, RACCOON HOURS, TRASH PANDA, POSSUM, PIGEON BUSINESS, SEAGULL, MOTH, LAMP, MOTH AND LAMP, LASAGNA, SOUP, WARM MILK, OLD YOGURT,
+MYSTERY MEAT, GAS STATION SUSHI, MICROWAVE FISH, COLD FRIES, LAST SLICE, CRUMBS, SOGGY CEREAL, PICKLE JUICE, HOT GARBAGE, WET CEMENT, LEFT SOCK, MISSING SOCK, JORTS, CROUTON, GRAVY, MEATBALL, WAFFLE, TURNIP, CABBAGE, EGG, GOOD EGG, BAD EGG, YOLK, BUTTER THIEF, NOODLE ARMS, KNEE, ELBOW GREASE, TOENAIL,
+BIG CHAIR, TINY HAT, TINY KNIFE, LARGE BOULDER, SMALL BOULDER, GRAVEL, WORM, WORM WEATHER, SNAIL MAIL, SLUG LIFE, CRAB WALK, SHRIMP POSTURE, BIRD LAW, DUCK DUCK, DUCK SEASON, MOON CHEESE, SPACE LASAGNA, TIME SOUP, VOID SNACKS, BASEMENT NOISES, ATTIC GOBLIN, CLOSET FULL OF CLOSETS, HAUNTED IKEBANA,
+LAWN CHAIR, LEAF BLOWER, SPRINKLER, BAD PARKING, SHOPPING CART, THIRD TOASTER, BROKEN UMBRELLA, FERRET, YODEL, KAZOO, KAZOO SOLO, ACCORDION, BAGPIPES AT DAWN, JAZZ HANDS, TAP DANCE, LIBRARY FINE, COUPON KING, NAP CHAMPION, SNACK GOBLIN, CEREAL BANDIT, SLEEPY WIZARD, WIZARD TAXES, KNIGHT SHIFT, DRAGON BREATH, SWAMP WIFE""")
+MEME = [w for w in MEME if w not in ("W", "L")]
+ODD = [w for w in ODD if "IKEBANA" not in w and "WIFE" not in w and w != "GIRL DINNER"]
+NEWEST = {
+    "SHORT": [w for w in MEME + ODD if " " not in w] + _s("GOOF, BLORP, SPLAT, KERPLUNK, BAMBOOZLED, FLABBERGASTED, DISCOMBOBULATED, SHENANIGAN, KERFUFFLE, GOBBLEDYGOOK, WHOOPSIE, YOINK, ZOINKED, BOOP, BLEEP, HONK, MOO, RIBBIT, SQUISH, SQUEAK, CRUNCH, SIZZLE, FLUFF, FUZZ, LINT, GLITTER, SLIME, SLUDGE, MUD, DUST, NUGGET, BISCUIT, DUMPLING, RAMEN, NACHOS, GUACAMOLE, KIMCHI, MUSTARD, TOFU"),
+    "MOVE": _s("I GOT DIZZY, SEND HELP IM SPINNING, WHO LET ME DRIVE, ARE WE THERE YET, STOP THE RIDE, ONE MORE SCROLL, STILL SCROLLING, DOOM SCROLL, SCROLL OF DOOM, WRONG TURN, LOST AGAIN, RECALCULATING, MAKE A U TURN, LOADING FOREVER, BUFFERING, LAG SPIKE, RESPAWNING, FALLING ASLEEP, SPIRALING, SPIRALING POLITELY, EXIT THROUGH GIFT SHOP, THE ROOM IS SPINNING, BLINK AND YOU MISS IT, YOU BLINKED, STARING CONTEST, I WIN"),
+    "HAPPY": _s("LITTLE TREAT, SNACK GOBLIN, NAP CHAMPION, GOOD EGG, SOUP SEASON, SIDE QUEST, JAZZ HANDS, TINY HAT CLUB, BIG SPOON, PET THE DOG, EVERY DOG IS GOOD, DUCKS ARE FREE, FREE CHEESE, MORE BEANS, SECOND LUNCH, PAJAMA DAY, COUCH CLUB, BLANKET FORT, KARAOKE LATER, DANCE BREAK, KITCHEN DISCO, HAPPY LITTLE MESS, WE LOVE SNACKS, FRIES BEFORE GUYS, CARBS ARE FRIENDS, HYDRATE OR ELSE, DRINK WATER, MOISTURIZED, THRIVING, GOLD STAR, PARTICIPATION TROPHY, BARELY MADE IT, NAILED IT, CLOSE ENOUGH"),
+    "EDGY": [w for w in MEME if " " in w] + _s("NO THANKS, ABSOLUTELY NOT, I SAID WHAT I SAID, DO NOT PERCEIVE ME, LEAVE ME ON READ, EMOTIONALLY OFFLINE, SOCIAL BATTERY EMPTY, RUNNING ON FUMES, POWERED BY SPITE, HATER HOURS, VILLAIN ERA, MONDAY WON, MONDAY LOST, OVERSTIMULATED, UNDERPAID, OVERCAFFEINATED, MILDLY CURSED, HAUNTED BUT POLITE, NOT MY CIRCUS, STILL MY MONKEYS, BASEMENT NOISES, ATTIC GOBLIN, RACCOON HOURS, BAGPIPES AT DAWN, HOT GARBAGE, WIZARD TAXES"),
+    "SOFT": _s("GOOEY CENTER, CHEESE PULL, FONDUE, NACHO CHEESE, WARM MILK, GRAVY BOAT, BUTTER SLIDE, WET CEMENT, SLOW COOKER, SYRUP SEASON, OVERCOOKED, HALF BAKED, FULLY BAKED BREAD, DRIPPY, SPILLED IT, HOT SOUP, LAVA NAP, SLUDGE, SLIME TIME, SWAMP MODE, MELTDOWN, POLITE MELTDOWN"),
+    "TECH": _s("GLITCHY, SKILL ISSUE, RESPAWN, PATCH NOTES, BUG REPORT, WORKS ON MINE, LAG, CTRL Z, REPLY ALL, AIRPLANE MODE, BLUETOOTH HEART, WIFI WIZARD, BETA HUMAN, FIRMWARE, SPAM FOLDER, DRAFTS"),
+    "LOVE": _s("DOWN BAD, YOU ARE MY SNACK, SHARE MY FRIES, LOVE YOU LOTS, MUSHY, HEART GOES BOING, SMOOCH, SMOOCHES, BIG SMOOCH, CUDDLE CLUB, BIG SPOON, LITTLE SPOON, UR CUTE, UR WEIRD I LIKE IT, SEND HUGS, LOVE BUG, BUTTERFLIES AGAIN, CANT EVEN, SIMPING, CERTIFIED CUTIE, YOU HAD ME AT PIZZA, MY EMERGENCY CONTACT, HUG DEALER"),
+    "LUCK": _s("LUCKY DUCK, LUCKY BEANS, LUCKY GUESS, PURE LUCK NO SKILL, LUCK STAT MAXED, FEELING CLOVERED, GREEN GOBLIN HOURS, NOT IRISH JUST LOUD, LEPRECHAUN PROBLEMS, WHO TOOK MY GOLD"),
+}
+NEWEST["LUCK"].remove("GREEN GOBLIN HOURS")                                   # (a name out of a film)
+NEWEST["HAPPY"].remove("FRIES BEFORE GUYS")
+for _k, _v in NEWEST.items():
+    _v[:] = dict.fromkeys(_v)
+    globals()[_k] = globals()[_k] + [_Newer(w) for w in _v if w not in globals()[_k]]
+
 
 class Bank(Sequence):
-    """Words to choose from: all of them, or only the first `was` for a design made before the others were added."""
+    """Words to choose from: all of them, or only as many as there were when a design was made (params.word_set: 1, 2, ..)."""
 
-    def __init__(self, words, was):
-        self._all, self._was = list(words), was
+    def __init__(self, words, cuts):
+        self._all, self._cuts = list(words), list(cuts)                       # cuts: how many there were in set 1, in set 2, ..
 
     def _now(self):
         from . import params
-        return self._all[:self._was] if params.get().word_set == 1 else self._all
+        k = params.get().word_set
+        return self._all[:self._cuts[k - 1]] if 0 < k <= len(self._cuts) else self._all
 
     def __len__(self):
         return len(self._now())
@@ -97,10 +129,11 @@ class Bank(Sequence):
         return iter(self._now())
 
 
-def later(own, more):
-    """A list with words added to it later."""
-    own = list(own)
-    return Bank(own + [w for w in more if w not in own], len(own))
+def later(own, more, newest=()):
+    """A list with words added to it later (more: with word set 2, newest: with word set 3)."""
+    first = list(own)
+    two = first + [w for w in more if w not in first]
+    return Bank(two + [w for w in newest if w not in two], [len(first), len(two)])
 
 
 def fit(words, most, least=1):
@@ -111,7 +144,8 @@ def fit(words, most, least=1):
 def plus(own, *more):
     """The style's own words first, then the others; none twice."""
     old = [w for m in more for w in m]
-    return later(dict.fromkeys(list(own) + [w for w in old if getattr(w, "late", 0) == 0]), dict.fromkeys(w for w in old if getattr(w, "late", 0)))
+    of = lambda k: dict.fromkeys(w for w in old if getattr(w, "late", 0) == k)
+    return later(dict.fromkeys(list(own) + list(of(0))), of(1), of(2))
 
 
 # pieces of a word that must not stand on a line of their own (COMPASS is not to become COMP / ASS)

@@ -1,5 +1,7 @@
 """Effects a user can put on the logo, the balls, the background or all of a metal logo: pixels, printed dots, engraved lines.
 The still picture gets real shapes (vector), a video the same worked out in pixels (paint)."""
+import copy
+import io
 import math
 import random
 import zlib
@@ -13,11 +15,12 @@ from .core import Doc, Shape, mix
 from .geoart import AND, SUB
 
 FX = {"none": "As drawn", "pixel": "Dithered pixels", "mosaic": "Big pixels", "bit": "Black and white pixels", "cmyk": "CMYK dots", "ink": "Black ink dots", "lines": "Engraved lines", "random": "Surprise me"}
-BALL_FX = {**FX, "mix": "A mix, every ball its own"}
+METAL_FX = {"none": "As drawn", "jpeg": "Saved at 5% quality", **{k: v for k, v in FX.items() if k != "none"}}     # that one is for the metal logos alone
+BALL_FX = {**METAL_FX, "mix": "A mix, every ball its own"}
 PIECE_FX = {**FX, "mix": "A mix, every one its own"}
 GRAIN = {"fine": "Fine", "medium": "Medium", "coarse": "Coarse"}
 REAL = [k for k in FX if k not in ("none", "random")]
-CELLS = {"pixel": (240, 170, 110), "bit": (240, 170, 110), "mosaic": (84, 54, 34)}     # on the short side of the page
+CELLS = {"pixel": (240, 170, 110), "bit": (240, 170, 110), "mosaic": (84, 54, 34), "jpeg": (400, 264, 168)}     # on the short side of the page
 DOTS = {"cmyk": (108, 84, 58), "ink": (130, 92, 60), "lines": (110, 78, 50)}
 PAPER, BLACK = "#FBF6EA", "#17131C"
 PROC = [("#00A9E0", 15), ("#EC1688", 75), ("#FFE100", 0), ("#17131C", 45)]
@@ -29,24 +32,49 @@ def wanted(p=None):
     """Has somebody asked for an effect?"""
     p = params.get() if p is None else p
     get = (lambda k: p.get(k, "none")) if isinstance(p, dict) else (lambda k: getattr(p, k, "none"))
-    return any((get(k) or "none") != "none" for k in ("fx_all", "fx_logo", "fx_balls", "fx_page"))
+    return any((get(k) or "none") not in ("none", "auto") for k in ("fx_all", "fx_logo", "fx_balls", "fx_page"))
 
 
-def plan(seed):
+def settle(p, style, seed):
+    """Metal logos of which nobody asked anything ("auto"): now and then one of them gets an effect by itself. Returns the settings with that told."""
+    get = (lambda k: p.get(k, "none")) if isinstance(p, dict) else (lambda k: getattr(p, k, "none"))
+    if p is None or get("fx_all") != "auto":
+        return p
+    from .metal import STYLES
+    g = random.Random(f"fx{style}{seed}")
+    out = {"fx_all": "none"}
+    if style in STYLES and not any(get(k) not in ("none", "auto") for k in ("fx_logo", "fx_balls", "fx_page")) and g.random() < 0.17:
+        kind = "jpeg" if g.random() < 0.7 else g.choice(REAL)
+        balls = style in BALLED
+        out[g.choice(["fx_logo", "fx_logo", "fx_all", "fx_page"] + (["fx_balls"] * 2 if balls else []))] = kind
+        out["fx_grain"] = g.choice(["fine", "medium", "coarse"] if kind == "jpeg" else ["medium"])
+    if isinstance(p, dict):
+        return dict(p, **out)
+    q = copy.copy(p)
+    for k, v in out.items():
+        setattr(q, k, v)
+    return q
+
+
+BALLED = {"grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lava", "grind_drip", "grind_slime"}
+
+
+def plan(seed, metal=False):
     """What each part gets: {"page", "logo", "balls": 64 of them, "grain"}, or None when all stays as drawn. seed: anything that names the design."""
     if not wanted():
         return None
     p, g = params.get(), random.Random(zlib.crc32(repr(seed).encode()))
-    one = lambda v: g.choice(REAL) if v == "random" else v if v in REAL else "none"
-    if p.fx_all != "none" and p.fx_all != "mix":
+    some = REAL + ["jpeg"] if metal and p.word_set >= 3 else REAL
+    one = lambda v: g.choice(some) if v == "random" else v if v in some or v == "jpeg" and metal else "none"
+    if p.fx_all not in ("none", "auto", "mix"):
         a = one(p.fx_all)
         got = {"page": a, "logo": a, "balls": [a] * 64}
     elif p.fx_all == "mix":
-        a, b, c = g.sample(REAL, 3)
+        a, b, c = g.sample(some, 3)
         got = {"page": a, "logo": b, "balls": [c] * 64}
     else:
         got = {"page": one(p.fx_page), "logo": one(p.fx_logo)}
-        L = REAL + ["none"]
+        L = some + ["none"]
         off = g.randrange(len(L))
         got["balls"] = [L[(i + off) % len(L)] for i in range(64)] if p.fx_balls == "mix" else [one(p.fx_balls)] * 64
     got["grain"] = {"fine": 0, "coarse": 2}.get(p.fx_grain, 1)
@@ -57,7 +85,25 @@ def _rgb(c):
     return [int(c[i:i + 2], 16) for i in (1, 3, 5)]
 
 
-def _grid(img, kind, grain, W, H):
+def _crush(small):
+    """Saved far too small, twice: squares of 8, ripples round every edge, colours that run out of their lines."""
+    a = small
+    for q in (9, 5):
+        f = io.BytesIO()
+        a.save(f, "JPEG", quality=q, subsampling=2)
+        a = Image.open(io.BytesIO(f.getvalue())).convert("RGB")
+    return np.asarray(a)
+
+
+def _blocks(on):
+    """Every square of 8 x 8 that is touched is taken in whole."""
+    r, c = on.shape
+    a = np.pad(on, ((0, -r % 8), (0, -c % 8)))
+    a = a.reshape(a.shape[0] // 8, 8, a.shape[1] // 8, 8).max((1, 3))
+    return np.repeat(np.repeat(a, 8, 0), 8, 1)[:r, :c]
+
+
+def _grid(img, kind, grain, W, H, many=0):
     """The picture in the cells of a pixel effect: (number of the colour per cell, the colours, the size of a cell on a page W x H)."""
     from .geoart99 import _set
     c = min(W, H) / CELLS[kind][grain]
@@ -66,6 +112,14 @@ def _grid(img, kind, grain, W, H):
     k = w / W
     a = np.pad(img, ((0, max(0, math.ceil(rows * c * k) - h)), (0, max(0, math.ceil(cols * c * k) - w)), (0, 0)), mode="edge")
     small = Image.fromarray(a).resize((cols, rows), Image.BOX, (0, 0, min(a.shape[1], cols * c * k), min(a.shape[0], rows * c * k)))
+    if kind == "jpeg":
+        q = _crush(small)
+        if many:                                                              # for shapes: fewer colours
+            q = np.asarray(Image.fromarray(q).quantize(many, Image.Quantize.MEDIANCUT, kmeans=1, dither=Image.Dither.NONE).convert("RGB"))
+        q = q.astype(int)
+        code = q[..., 0] * 65536 + q[..., 1] * 256 + q[..., 2]
+        u, idx = np.unique(code, return_inverse=True)
+        return idx.reshape(rows, cols), ["#%06X" % v for v in u], c
     if kind == "mosaic":
         q = np.asarray(small).astype(int) // 26 * 26 + 12
         q = np.minimum(q, 255)
@@ -121,7 +175,8 @@ def _whole(img, kind, grain, mask):
         if mask is not None:
             a = np.pad(mask, ((0, math.ceil(rows * c) - h + 1), (0, math.ceil(cols * c) - w + 1)))
             m = np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).resize((cols, rows), Image.BOX, (0, 0, cols * c, rows * c)))
-            mask = (m > 14).astype(np.float32)[J][:, I]
+            m = _blocks(m > 40) if kind == "jpeg" else m > 14
+            mask = m.astype(np.float32)[J][:, I]
         return out, mask
     p = min(w, h) / DOTS[kind][grain]
     soft = _soften(img, p * 0.45)
@@ -139,7 +194,9 @@ def paint(img, fx, letters, balls, masks=None):
     h, w = img.shape[:2]
     src, grain = img, fx["grain"]
     out = img.astype(np.float32)
-    every = {fx["page"], fx["logo"], *(fx["balls"][q[3] % 64] for q in balls)} if masks is None else {fx["page"], *masks}
+    every = {fx["page"], fx["logo"], *(fx["balls"][q[3] % 64] for q in balls)} if masks is None else {fx["page"], *masks} if letters is None else {fx["page"], fx["logo"], *masks}
+    if every == {"none"}:
+        return img
     if len(every) == 1:
         return _whole(src, every.pop(), grain, None)[0]
     groups = {}
@@ -214,7 +271,7 @@ def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass"), gro
         doc.layer(where)
         full = G is page
         if kind in CELLS:
-            idx, pal, c = _grid(img, kind, fx["grain"], W, H)
+            idx, pal, c = _grid(img, kind, fx["grain"], W, H, 40)
             rows, cols = idx.shape
             if full:
                 _pixels(doc, where, idx + 1, c, [None] + pal, W, H)
@@ -223,7 +280,7 @@ def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass"), gro
             k = side / max(W, H)
             a = np.pad(fine, ((0, math.ceil(rows * c * k) - fine.shape[0] + 1), (0, math.ceil(cols * c * k) - fine.shape[1] + 1)))
             on = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((cols, rows), Image.BOX, (0, 0, cols * c * k, rows * c * k))).astype(int)
-            whole = on >= 254 if exact else on > 14
+            whole = on >= 254 if exact else _blocks(on > 40) if kind == "jpeg" else on > 14
             if exact:                                                         # what lies at an edge is cut along it, and reaches under the rest
                 cut = {}
                 for j, i in zip(*np.nonzero((on > 0) & ~whole)):
@@ -322,12 +379,14 @@ def _parts(doc, style, seed):
     fx = plan((style, seed))
     p = params.get()
     if style in WHOLE:
-        if p.fx_all == "none":
+        if fx is None or p.fx_all in ("none", "auto"):
             return None, None
         return dict(fx, logo=fx["page"]), {}
+    if fx is None:
+        return None, None
     G = _pieces(doc)
     kinds = [fx["logo"]] * len(G)
-    if p.fx_logo == "mix" and p.fx_all == "none" or p.fx_all == "mix":
+    if p.fx_logo == "mix" and p.fx_all in ("none", "auto") or p.fx_all == "mix":
         g, last = random.Random(zlib.crc32(repr((style, seed, "mix")).encode())), None
         for i in range(len(G)):
             last = kinds[i] = g.choice([k for k in REAL if k != last and (k != fx["page"] or fx["page"] == "none")])
@@ -383,7 +442,39 @@ def dress(doc, info, style, seed):
     return doc
 
 
-WORDS = {"pixel": ["pixel art", "dither"], "mosaic": ["pixelated", "pixel"], "bit": ["1 bit", "dither", "black and white"], "cmyk": ["cmyk", "halftone", "print dots"],
+def over(doc, fx, letters, balls=(), liquid=None):
+    """Lay the effects over a picture that is painted. letters(w, h), liquid(w, h): how much of each place belongs to them, asked after the picture
+    has been drawn; balls: [(x, y, radius, number)] on the page."""
+    from . import anim
+    if not fx:
+        return doc
+    W, H = doc.width, doc.height
+    if anim.t() is None and not anim.QUICK.get():
+        from .geoart63 import _loops
+        from .overprint import SC
+
+        def outline(M):
+            if M is None:
+                return []
+            k = W / M.shape[1]
+            return pc.SimplifyPolygons([[(int(x * k * SC), int(y * k * SC)) for x, y in r] for r in _loops(M.astype(np.float32), 0.5)], pc.PFT_EVENODD)
+        k = 720 / min(W, H)
+        w, h = round(W * k), round(H * k)
+        wet = outline(liquid(w, h)) if liquid else []
+        return vector(doc, fx, outline(letters(w, h)), list(balls), ("Page effect", "Logo effect", "Glass effect"), {fx["balls"][0]: wet} if wet else None)
+    look = doc.paint
+
+    def paint_(w, h):
+        img = np.asarray(look(w, h).convert("RGB"))
+        size = lambda M: None if M is None else np.asarray(Image.fromarray((np.clip(M, 0, 1) * 255).astype(np.uint8)).resize((w, h), Image.BILINEAR)).astype(np.float32) / 255
+        q = w / W
+        wet = size(liquid(w, h)) if liquid else None
+        return Image.fromarray(paint(img, fx, size(letters(w, h)), [(x * q, y * q, r * q, no) for x, y, r, no in balls], None if wet is None else {fx["balls"][0]: wet}))
+    doc.paint = paint_
+    return doc
+
+
+WORDS = {"jpeg": ["low quality", "compressed", "glitch"], "pixel": ["pixel art", "dither"], "mosaic": ["pixelated", "pixel"], "bit": ["1 bit", "dither", "black and white"], "cmyk": ["cmyk", "halftone", "print dots"],
          "ink": ["halftone", "ink", "dots"], "lines": ["engraving", "line art", "etching"]}
 
 

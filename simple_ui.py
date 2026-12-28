@@ -17,7 +17,7 @@ from vsg import fonts, batch, params, seasons, compliance, palettes, ratings, sh
 from vsg import sites as SITES
 from vsg.export import render
 
-from more_ui import FAVORITES
+from more_ui import FAVORITES, OWN_COLORS
 
 ANYTHING = "Anything"
 VIDEO = "Video scenes"          # only designs that make a real video (they move on their own, or seamless patterns)
@@ -95,11 +95,12 @@ PICKS = [
 NO_HOLIDAY = "No holiday"
 RANDOM_HOLIDAY = "🎲 Random holiday"
 BG_OPTS = {"Auto": "palette", "Light": "light", "White": "white", "Dark": "dark"}
-DETAIL_OPTS = {"Less": 0.7, "Normal": 1.0, "More": 1.4, "Lots": 1.9}
-SCALE_OPTS = {"Smaller": 0.75, "Normal": 1.0, "Bigger": 1.35}
+DETAIL_OPTS = {"Hardly any": 0.4, "Less": 0.7, "Normal": 1.0, "More": 1.4, "Lots": 1.9, "Extreme": 2.5}
+SCALE_OPTS = {"Tiny": 0.4, "Smaller": 0.75, "Normal": 1.0, "Bigger": 1.35, "Huge": 2.0, "Extreme": 2.5}
 AFTER_KEEP = ["Smart", "New design", "Same design, new colors"]
 ANY_STYLE = "Any style"
 ANY_COLORS = "Any colors"
+DIALS = {"lt_spikes": (0.0, 6.0), "lt_wings": (0.0, 6.0), "lt_weight": (0.3, 3.5), "lt_drips": (0.0, 7.0), "lt_wild": (0.0, 6.0)}
 NEXT_YEAR = "Next year"
 
 
@@ -221,7 +222,7 @@ class SimpleMode:
         o1 = ttk.Frame(opts)
         o1.grid(row=0, column=0, sticky="ew")
         self.s_style_cb = self._s_opt(o1, "Style", self.s_style)
-        self._s_opt(o1, "Colors", self.s_mood, [ANY_COLORS] + [m for m in palettes.MOODS if m != "random"])
+        self._s_opt(o1, "Colors", self.s_mood, [ANY_COLORS] + [m for m in palettes.MOODS if m != "random"] + [OWN_COLORS])
         self.s_size_cb = self._s_opt(o1, "Aspect ratio", self.s_size, list(batch.RATIOS))
         self._s_opt(o1, "Holiday", self.s_holiday, [NO_HOLIDAY, RANDOM_HOLIDAY] + [x["label"] for x in seasons.SEASONS.values()])
         bx = ttk.Frame(o1)
@@ -678,6 +679,7 @@ class SimpleMode:
             row.destroy()
         if not self.s_line.winfo_children():
             ttk.Label(self.s_line, text="Click a design to look at it closer.", style="Hint.TLabel").pack(side="left")
+        self._simple_looks_box()                                              # (their rows went with the rest)
 
     def _s_logo_line(self):
         """What the lettering does in a video: turn in 3D, hover, or lie still under a moving camera."""
@@ -714,21 +716,25 @@ class SimpleMode:
     # ---- the sliders of the lettering categories: they redraw the designs on screen, not new ones
     def _simple_dial(self, row, col, key, label):
         var = self.s_dials[key]
+        lo, hi = DIALS[key]
+        at = tk.DoubleVar(value=0.0)                                          # -1 .. 1, the design as it is in the middle
         head = ttk.Label(row, style="Hint.TLabel", width=17)
         head.grid(row=0, column=col, sticky="w", padx=(0, 10))
 
         def show():
             v = var.get()
+            u = (v - 1) / (1 - lo) if v < 1 else ((v - 1) / (hi - 1)) ** 0.625
+            if abs(at.get() - u) > 1e-6:
+                at.set(u)
             head.configure(text=f"{label}  {'·' if abs(v - 1) < 0.03 else f'{v * 100:.0f}%'}")
 
         def moved(v):
             v = float(v)
-            if abs(v - 1) < 0.07 and v != 1:                                  # it catches in the middle position
-                var.set(1.0)
+            v = 0.0 if abs(v) < 0.04 else v                                   # it catches in the middle position
+            var.set(1 + v * (1 - lo) if v < 0 else 1 + (hi - 1) * v ** 1.6)
             show()
             self._b_later("_simple_dials_go", 450)
-        lo, hi = (0.5, 2.0) if key == "lt_weight" else (0.0, 2.5)
-        ttk.Scale(row, from_=lo, to=hi, variable=var, length=112, command=moved).grid(row=1, column=col, sticky="w", padx=(0, 10))
+        ttk.Scale(row, from_=-1, to=1, variable=at, length=116, command=moved).grid(row=1, column=col, sticky="w", padx=(0, 10))
         self._s_dial_show = getattr(self, "_s_dial_show", {})
         self._s_dial_show[key] = show
         show()
@@ -797,6 +803,8 @@ class SimpleMode:
     def _simple_opt_changed(self, what="same"):
         """Style picks a new design. Everything else (colors, shape, holiday, background, detail, size) redraws
         the SAME design, so a look you like isn't lost by changing its colors."""
+        if what == "colors":
+            self._paint_box()
         if what == "style":
             self._simple_town_box()
             self._simple_finish_box()
@@ -817,7 +825,7 @@ class SimpleMode:
         if c["style"] not in s["styles"] and c["style"] != "festive" or (c["style"] == "festive" and not s["season"]):
             return self._simple_next()
         cs = c["s"]["params"].get("color_seed") or 0
-        if what == "colors":
+        if what == "colors" and self.s_mood.get() != OWN_COLORS:
             cs = random.randrange(1, 10 ** 7)
         self._simple_render(s, c["style"], c["seed"], cs)
 
@@ -1005,7 +1013,8 @@ class SimpleMode:
         if found and any_style and found.get("countries"):          # a place was searched: only its flag
             rp.countries = found["countries"]
         mood = self.s_mood.get()
-        mood = "random" if mood == ANY_COLORS else mood
+        mood = "random" if mood in (ANY_COLORS, OWN_COLORS) else mood
+        rp.picks = self._paint_now()
         return dict(base, category=cat, styles=styles, season=season, season_label=hol if season else "", mood=mood,
                     W=W, H=H, rand_size=ratio or False, params=rp.to_dict(), seed=None, mix=mix, must=tuple(found["words"]) if found and any_style and not found.get("countries") else ())
 
@@ -1128,7 +1137,7 @@ class SimpleMode:
     def _pf_sig(self):
         vals = [v.get() for v in (self.s_cat, self.s_style, self.s_mood, self.s_size, self.s_holiday, self.s_bg, self.s_detail,
                                   self.s_scale, self.s_font, self.s_mixit, self.s_custom, self.s_place, self.s_word, self.s_finish, self.s_year, self.s_week, self.s_layout, self.s_theme)] + [self.ui.get("vid_windows"), self.ui.get("vid_winback"), self.ui.get("logo_move")] + list(self._metal_now().values())
-        vals.append(repr([round(v.get(), 2) for v in self.s_dials.values()]))
+        vals.append(repr([round(v.get(), 2) for v in self.s_dials.values()]) + self._paint_now())
         vals.append((tuple(self.s_blend), self.s_blend_way))
         try:
             vals.append(repr(self.settings()))
@@ -1258,6 +1267,8 @@ class SimpleMode:
         self._simple_render(s, style, seed, 0, new=True)
 
     def _simple_colors(self):
+        if not self._b_many() and self.s_cur and self._paint_shuffle():        # picked by hand: the same ones in another order
+            return
         if self._b_many():
             return self._b_key("colors")
         if not self.s_cur:

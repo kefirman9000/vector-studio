@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.268.0
+
+- **Pick your own colors**: Colors → "My own colors" shows a square for every part (letters, liquid or balls, background). Click one to choose, right-click to leave it to chance. The color button then deals the same colors out in a new order.
+- **Balls and orbs on the Create page**: for the metal logos and fractal tunnels you now see at once what kind they are, what they do (DVD bounce, hover round the border, run round the border, drift, wave, rise, fall, stand still) and how many there are. New: colored glass and gold balls. The row went missing after a change of category; that is fixed.
+- **Saved at 5% quality** (metal logos only): squares, smears and ripples as in a picture that was saved far too small, on the lettering, the balls or eyes, the background or everything. "Random" lets an effect turn up by itself now and then, in metal logos alone.
+- Effects now also work on the lava, fractal, eyeball and low-res metal logos.
+- **Sliders go much further**: spikes, wings, wildness up to 600%, drips up to 700%, thickness 30 to 350%, logo size up to 160%, balls up to 350%. Shape size and Detail got Tiny, Huge and Extreme.
+- **New style, Dream hills**: a striped, checkered, swirled or bubbly hill in lime, blue and white, with balloons, bubbles or chrome shapes afloat in the sky.
+- Lava logos: vivid backgrounds, letters that always stand out in color, and shadows that no longer stop short of the page edge.
+- Far more words and phrases for metal logos, graffiti and the retro computer windows, with memes and plain nonsense.
+- Fractal tunnels: the waves of light are a good deal softer, and the light at the far end is a small glow that swells and sinks instead of a white flash. "Light pulse" still has Soft, Strong (about as it was) and Off.
+- Dithered tunnels: the colours change over through the dots, without a hard ring.
+
 ## 1.267.0
 
 - **Grindcore before a fractal tunnel** (Metal logos): your word or logo in the middle, the light pulsing out from behind it.

@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from . import wordbank as _wb
-from . import anim, clay, params
+from . import anim, clay, params, picks
 from .core import Doc, luminance, mix
 from .geoart import _out
 from .geoart5 import _letter
@@ -590,7 +590,7 @@ def blob_type(rng, W, H, pal=None):
 def _blob_type(rng, W, H, live=False):
     ch, v = rng.choice, rng.uniform
     look = ch(["soft", "soft", "soft", "soft", "sheen", "sheen", "ink"])
-    nm, bg, C = _set(rng, {"soft": SOFT, "sheen": SHEEN, "ink": INK}[look])
+    nm, bg, C = picks.dress(_set(rng, {"soft": SOFT, "sheen": SHEEN, "ink": INK}[look]))
     word = "".join(q for q in params.typed() if q.isalnum() or q in "!?& ")[:24].strip()
     own = bool(word)
     lay = "word" if own else ch(["word", "word", "word", "word", "abc", "one"])

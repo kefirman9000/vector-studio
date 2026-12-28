@@ -1066,3 +1066,6 @@ GENERATORS.update(_g102.GENERATORS)
 from . import geoart103 as _g103  # noqa: E402  flowers within flowers
 STYLES.update(_g103.STYLES)
 GENERATORS.update(_g103.GENERATORS)
+from . import geoart105 as _g105  # noqa: E402  dream hills
+STYLES.update(_g105.STYLES)
+GENERATORS.update(_g105.GENERATORS)

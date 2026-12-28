@@ -2,10 +2,11 @@
 passes straight through, its colour soaks into the letters and is left behind, and they stand in it as ridges, so that the word can
 always be read. The wax does not mind the letters: it rises and sinks as if they weren't there."""
 import math
+import random
 
 import numpy as np
 
-from . import anim, clay, params
+from . import anim, clay, params, picks, press
 from .core import Doc, Shape, mix, polygon
 from .geoart61 import _out, _pixels
 from .geoart103 import _colours, _hsv, _rgb, _shapes
@@ -16,7 +17,7 @@ _KEPT = {}
 FINISH = ["wax", "wax", "gloss", "gloss", "chrome", "glow"]
 
 
-def _make(rng, W, H):
+def _make(rng, W, H, mode="lava"):
     from . import geoart92, metalfin
     from .geoart99 import _field
     v, ch, m = rng.uniform, rng.choice, min(W, H)
@@ -34,10 +35,162 @@ def _make(rng, W, H):
         r = v(0.075, 0.145)
         lumps.append(((i + 0.5 + v(-0.35, 0.35)) / n * wide, r, (i * 0.382 + v(-0.10, 0.10)) % 1.0, v(0.60, 0.72), v(-0.10, 0.10), v(0, 1), v(0.85, 1.25)))
     # letters and wax are never of one colour
-    ia = rng.randrange(6)
-    ib = max((k for k in range(6) if k != ia), key=lambda k: np.abs(_rgb(C[k]) - _rgb(C[ia])).sum() + v(0, 0.4))
-    return dict(fat=0.0045, nm=nm, dark=dark, C=C, U=U, word=word, lumps=lumps, a=C[ia], b=C[ib], rest=[C[k] for k in range(6) if k not in (ia, ib)], hot=_hsv(v(0, 1), v(0, 0.12), 1.0), look=ch(["smooth", "smooth", "smooth", "dither", "dither"]),
-                finish=ch(FINISH), field=_field(rng, W, H) if rng.random() < 0.88 else None, near=v(0.011, 0.018), sun=ch([-1, 1]), slow=v(12, 15), wob=(v(5, 9), v(4, 8), v(0, TAU), v(0, TAU)), px=m / ch([240, 270]), seed=rng.randrange(10 ** 9), dim=v(0.38, 0.64), W=W, H=H)
+    gap = lambda p, q: float(np.abs(_rgb(p) - _rgb(q)).sum())
+    ia = max(range(6), key=lambda k: sorted(gap(C[k], q) for q in C)[2] + v(0, 0.35))
+    ib = max((k for k in range(6) if k != ia), key=lambda k: gap(C[k], C[ia]) + v(0, 0.4))
+    a_, b_ = picks.one("logo") or C[ia], picks.one("liquid") or C[ib]
+    rest = [C[k] for k in range(6) if k not in (ia, ib)]
+    for i, c in enumerate(rest):                                              # nothing behind the word is of its own colour
+        z = 0
+        while gap(rest[i], a_) < 0.62 and z < 8:
+            z += 1
+            rest[i] = picks._shift(c, 0.0, 0.11 * z)
+    if picks.get("back"):
+        rest = picks.spread(picks.get("back"), max(4, len(picks.get("back"))))
+        nm = picks.name(picks.get("back"))
+    dark = picks.one("page") or dark
+    return _plan(rng, mode, W / m, H / m) | dict(fat=0.0045, nm=nm, dark=dark, C=C, U=U, word=word, lumps=lumps, a=a_, b=b_, rest=rest, hot=_hsv(v(0, 1), v(0, 0.12), 1.0), look=ch(["smooth", "smooth", "smooth", "dither", "dither"]),
+                finish=ch(FINISH), field=_field(rng, W, H) if rng.random() < 0.88 else None, near=v(0.011, 0.018), sun=ch([-1, 1]), slow=v(12, 15), wob=(v(5, 9), v(4, 8), v(0, TAU), v(0, TAU)), px=m / ch([240, 270]), seed=rng.randrange(10 ** 9), dim=v(0.88, 1.0), W=W, H=H)
+
+
+def _plan(rng, mode, wide, H):
+    """What is different when it drips or oozes. (Drawn last: the designs with lava stay as they were.)"""
+    v, ch = rng.uniform, rng.choice
+    if mode == "drip":
+        return dict(mode=mode, to=ch(["down"] * 6 + ["up", "out"]), many=round(ch([10, 13, 16]) * wide ** 0.6), beat=v(5.0, 6.5), fat_=v(0.026, 0.038), pool=v(0.03, 0.07))
+    if mode == "slime":
+        n = max(4, round(ch([6, 7, 8, 9]) * (wide / 1.78) ** 0.8))
+        return dict(mode=mode, pool=v(0.05, 0.10), runs=[((i + 0.5 + v(-0.32, 0.32)) / n * wide, v(0.017, 0.040), v(0.004, 0.022), v(4, 8), v(0, TAU), v(0, 1), v(0.30, 0.52), v(0.03, 0.12)) for i in range(n)]) | _tips(rng, n, wide, H)
+    return dict(mode=mode)
+
+
+def _tips(rng, n, wide, H):
+    """How far down every run of slime reaches (0: all the way), and the drops that fall from the ends."""
+    v = rng.uniform
+    return dict(ends=[0 if q else 1 for q in rng.sample([1] * max(2, round(n * 0.4)) + [0] * n, n)], to="down", beat=v(5.0, 6.5), fat_=v(0.024, 0.034), many=0, reach=[v(0.16, 0.62) * H for _ in range(n)], late=[(v(0, 1), v(0.8, 1.2)) for _ in range(n)])
+
+
+def _origins(d, wide, H):
+    """Where drops leave the letters: places on their edge that look the way the drops go, well apart: [(x, y, way)]."""
+    if "from" not in d:
+        h = 360
+        w = round(h * wide / H)
+        D = _far_from(d, w, h) * h / 1.0
+        gy, gx = np.gradient(D)
+        g = random.Random(d["seed"])
+        J, I = np.nonzero((np.abs(D) < 0.75))
+        n = np.hypot(gx[J, I], gy[J, I]) + 1e-6
+        ox, oy = -gx[J, I] / n, -gy[J, I] / n                                 # out of the letter
+        cx, cy = w / 2, h / 2
+        if d["to"] == "out":
+            u, v = (I - cx) / w, (J - cy) / h
+            q = np.hypot(u, v) + 1e-6
+            wx, wy = u / q, v / q
+        else:
+            wx, wy = np.zeros(len(I)), np.full(len(I), 1.0 if d["to"] == "down" else -1.0)
+        ok = np.nonzero(ox * wx + oy * wy > 0.80)[0].tolist()
+        g.shuffle(ok)
+        far = lambda i: (J[i] - cy) / h * wy[i] + (I[i] - cx) / w * wx[i]
+        ok = sorted(ok, key=lambda i: -far(i) + g.uniform(0, 0.55))           # those at the lower edge first, but also some between the lines
+        out = []
+        for i in ok:
+            p = (I[i] / h * H, J[i] / h * H)
+            if all(math.hypot((p[0] - q[0]) * (1 if d["to"] != "out" else 1), (p[1] - q[1]) * (0.35 if d["to"] != "out" else 1)) > 0.085 for q in out):
+                out.append(p + (float(wx[i]), float(wy[i]), g.random(), g.uniform(0.72, 1.25)))
+                if len(out) >= d["many"]:
+                    break
+        d["from"] = out
+    return d["from"]
+
+
+def _off(g, c):
+    """g without its long tail, c less where it is large - with no corner anywhere: the light would show it as a crease."""
+    return g * g / (g + 2 * c)
+
+
+def _past(z, k):
+    """z where it is above 0, else 0, the bend between the two rounded over a length of k."""
+    return 0.5 * (z + np.sqrt(z * z + k * k))
+
+
+def _drops(d, x, y, wide, H, T):
+    """Drops that come out of the letters: they swell, hang, are drawn out to a thread, let go and fall."""
+    F = np.zeros((y.shape[0], x.shape[1]), np.float32)
+    mine, drag = F.copy(), F.copy()
+    k = anim.per_loop(d["beat"])
+    down = d["to"] == "down"
+    lift = 0.0
+    if down:                                                                  # what has fallen stands below
+        a, b, pa, pb = d["wob"]
+        s = H - d["pool"] + 0.007 * np.sin(a * x + pa + TAU * k * T) + 0.004 * np.sin(1.9 * b * x + pb - TAU * 2 * k * T)
+    for x0, y0, wx, wy, ph, big in _origins(d, wide, H):
+        R = d["fat_"] * big
+        u = (k * T + ph) % 1.0
+        way = (H - y0 + 2.2 * R if wy > 0 else y0 + 2.2 * R) if d["to"] != "out" else 1.15 * max(wide, H) * 0.62
+        ends = 0.42 + min(0.56, 0.52 * math.sqrt(way / 0.75))
+        grow = min(1.0, u / 0.42)
+        r = R * (grow * grow * (3 - 2 * grow)) ** 0.5
+        z = 0.0 if u < 0.42 else (math.exp(2.6 * min(1.0, (u - 0.42) / (ends - 0.42))) - 1) / (math.exp(2.6) - 1)
+        if u > ends and down:                                                 # it went into what stands below: a wave goes out from there
+            q = (u - ends) / max(0.02, 1 - ends)
+            lift = lift + 0.010 * big * math.sin(math.pi * min(1, q * 3)) * np.exp(-((x - x0) / 0.05) ** 2) * (1 - q) if q < 1 else lift
+        if u <= ends and r > 1e-4:
+            s_ = 0.55 * r + way * z
+            cx, cy = x0 + wx * s_, y0 + wy * s_
+            fast = min(1.0, z * 5) * (1 - 0.4 * z)
+            across, along = (x - cx) * -wy + (y - cy) * wx, (x - cx) * wx + (y - cy) * wy
+            tail = 1 - (1 - 1 / (1 + 1.5 * fast)) * (0.5 - 0.5 * np.tanh(along / (0.7 * r)))             # round before, drawn out behind
+            g = r * r / (across ** 2 * (1 + 0.35 * fast) + (along * tail) ** 2 + 1e-5)
+            g = _off(g, 0.10)
+            F += g
+            mine += g * (1 - 0.55 * z)
+            drag += np.minimum(g, 1.0) * 0.5 * wy * (grow if z == 0 else 1 - z)
+            L = s_                                                            # the thread, thinner and thinner until it tears
+            thin = R * 0.40 * grow * max(0.0, 1 - L / (7.5 * R)) ** 1.3
+            if thin > 0.0012:
+                q = np.clip((x - x0) * wx + (y - y0) * wy, 0, L)
+                e = thin * (1 + 1.3 * np.abs(2 * q / max(L, 1e-6) - 1) ** 3)
+                g = e * e / ((x - x0 - wx * q) ** 2 + (y - y0 - wy * q) ** 2 + 1e-6)
+                g = _off(g, 0.10)
+                F += g
+                mine += g
+        elif u > 0.92 or u < 0.04:
+            pass
+    share = mine / np.maximum(F, 1e-3)
+    if down:
+        P = 0.0021 / (_past(s - lift - y, 0.02) ** 2 + 1.0e-3)
+        F, share = F + P, share * F / np.maximum(F + P, 1e-3)
+    return F.astype(np.float32), drag.astype(np.float32), np.clip(share, 0, 1).astype(np.float32)
+
+
+def _streams(d, x, y, wide, H, T):
+    """Slime that comes over the upper edge and runs down through everything, thick places sliding down along it, and stands below."""
+    F = np.zeros((y.shape[0], x.shape[1]), np.float32)
+    drag = F.copy()
+    if "from" not in d:
+        d["ends"] = [q and z for q, z in zip(d["ends"], d["reach"])]
+        d["from"] = [(r[0] + r[2] * math.sin(r[3] * e + r[4]), e + r[1] * 0.5, 0.0, 1.0) + z for r, e, z in zip(d["runs"], d["ends"], d["late"]) if e]
+    top = np.full((1, x.shape[1]), 0.030, np.float32)
+    for (x0, w0, sway, f, ph, at, long, skirt), end in zip(d["runs"], d["ends"]):
+        c = x0 + sway * np.sin(f * y + ph) + 0.004 * math.sin(TAU * (anim.per_loop(6) * T + at))
+        q = (y / long - anim.per_loop(long * 11) * T + at) % 1.0              # a thick place: round below, drawn out above
+        bead = (0.5 - 0.5 * np.cos(math.pi * np.where(q < 0.66, q / 0.66, (1 - q) / 0.34))) ** 1.4
+        r = w0 * (0.36 + 0.95 * bead)
+        if end:                                                               # it hangs, with a thick round end
+            low = _past(y - end, 1.6 * w0)
+            c = x0 + sway * np.sin(f * (y - low) + ph)
+            r = r * 0.75 + w0 * 0.75 * np.exp(-((y - end) / (2.2 * w0)) ** 2)
+            g = _off(r * r / ((x - c) ** 2 + low * low + 0.03 * r * r), 0.05)
+        else:
+            g = _off(r * r / ((x - c) ** 2 + 0.03 * r * r), 0.05)
+        F += g
+        drag += np.minimum(g, 1.0) * 0.7
+        top += skirt * np.exp(-((x - x0) / (0.05 + w0)) ** 2)
+    a, _b, pa, _pb = d["wob"]
+    top = top + 0.006 * np.sin(a * x + pa + TAU * anim.per_loop(6) * T)
+    F += 0.0021 / (_past(y - top, 0.02) ** 2 + 1.0e-3)
+    G, more, _ = _drops(d, x, y, wide, H, T)                                  # drops let go of the ends that hang, and all of it stands below
+    return (F + G).astype(np.float32), drag + more, np.zeros_like(F)
 
 
 def _far_from(d, w, h):
@@ -71,6 +224,9 @@ def _show(d, w, h):
     y = (np.arange(h, dtype=np.float32)[:, None] + 0.5) / m
     H = h / m
     k = anim.per_loop(d["slow"])
+    if d["mode"] != "lava":
+        F, drag, mine = (_drops if d["mode"] == "drip" else _streams)(d, x, y, w / m, H, T)
+        return _surface(d, x, y, w, h, m, H, D, F, drag, mine, T)
     # ---- the wax: a pool below, one above, lumps that go from one to the other and back
     fall = lambda z: 0.0021 / (z * z + 1.0e-3)
     a, b, pa, pb = d["wob"]
@@ -85,9 +241,15 @@ def _show(d, w, h):
         go = math.cos(u)
         s = 1 + 0.22 * long * go * go                                         # it is drawn out while it travels
         g = r * r / ((x - cx) ** 2 * s + (y - cy) ** 2 / s + 1e-4)
-        g = np.where(g < 0.06, 0, g - 0.06)                                   # (it ends somewhere: far lumps don't add up)
+        g = _off(g, 0.06)                                   # (it ends somewhere: far lumps don't add up)
         F += g
         drag += np.minimum(g, 1.2) * go
+    return _surface(d, x, y, w, h, m, H, D, F, drag, None, T)
+
+
+def _surface(d, x, y, w, h, m, H, D, F, drag, mine, T):
+    """Letters and wax as one liquid with its light. mine: how much of the wax at each place is of the letters' own stuff."""
+    t = anim.t()
     # ---- the letters give a little, as something soft does: they are drawn along where the wax goes through them
     sway = 0.0035 * np.sin(9 * x + 5 * y + TAU * anim.per_loop(5) * T) if t is not None else 0 * x * y
     dy = np.clip(drag, -1.4, 1.4) * 0.011 + sway
@@ -102,7 +264,7 @@ def _show(d, w, h):
     dome = np.sqrt(np.clip(1 - 1 / np.maximum(F + 0.25 * G, 1), 0, 1))
     ridge = 1 - np.exp(-np.clip(D + d["near"] * 0.25, 0, None) / (d["near"] * 0.95))
     all_ = np.sqrt(np.clip(1 - 1 / np.maximum(A, 1), 0, 1))
-    Z = 0.085 * dome + 0.030 * ridge + 0.016 * all_
+    Z = clay_soft((0.036 if d["mode"] == "slime" else 0.085) * dome + 0.016 * all_, (0.0065 if d["mode"] == "slime" else 0.0025) * m) + 0.030 * ridge
     if m > 400:
         Z = clay_soft(Z)
     gy, gx = np.gradient(Z)
@@ -129,15 +291,30 @@ def _show(d, w, h):
     cover = np.clip((A - 1) / slope + 0.5, 0, 1)
     own = np.clip((D + d["near"] * 0.55) / (d["near"] * 0.9), 0, 1)           # the letters' colour, and the wax in them where it goes through
     own = own * (1 - 0.42 * np.clip((F - 0.55) / 0.9, 0, 1))
+    if mine is not None:
+        own = np.maximum(own, mine * np.clip((F - 0.1) / 0.5, 0, 1)) if d["mode"] == "drip" else own
     return cover.astype(np.float32), np.clip(L + warm, 0, 1).astype(np.float32), own.astype(np.float32), A
 
 
-def clay_soft(Z):
+def clay_soft(Z, far=1.1):
     try:
         import cv2
-        return cv2.GaussianBlur(Z.astype(np.float32), (0, 0), 1.1)
+        return cv2.GaussianBlur(Z.astype(np.float32), (0, 0), max(0.3, far))
     except ImportError:
         return Z
+
+
+def _between(a, b):
+    """The colour half way round the wheel between two, as full as they are."""
+    import colorsys
+    (h, s, v), (i, t, w) = (colorsys.rgb_to_hsv(*(float(q) for q in _rgb(c))) for c in (a, b))
+    k = (i - h + 0.5) % 1.0 - 0.5
+    return _hsv(h + k / 2, max(0.75, (s + t) / 2) if min(s, t) > 0.3 else (s + t) / 2, max(v, w))
+
+
+def _sky(d):
+    """The colours of a page without a pattern, from top to bottom."""
+    return [mix(d["dark"], d["rest"][0], 0.55), d["rest"][0], d["rest"][1], d["rest"][2]]
 
 
 def _ramp(d, c):
@@ -158,7 +335,7 @@ def _behind(d, w, h):
     t = anim.t()
     y = np.linspace(0, 1, h, dtype=np.float32)[:, None]
     if not d["field"]:
-        c = _tone([d["dark"], mix(d["dark"], d["rest"][0], 0.30), mix(d["dark"], d["rest"][1], 0.60), mix(d["dark"], d["rest"][2], 0.80)], np.broadcast_to(y ** 1.4, (h, w)))
+        c = _tone(_sky(d), np.broadcast_to(y, (h, w)))
         return c
     from .geoart76 import _gone
     from .geoart98 import N, _paint
@@ -173,17 +350,18 @@ def _behind(d, w, h):
 
 
 def _smooth(d, w, h):
-    cover, L, own, A = _show(d, w, h)
+    d["now"] = cover, L, own, A = _show(d, w, h)
     back = _behind(d, w, h)
     m = min(w, h)
     dy, dx = round(0.018 * m), round(-0.012 * m * d["sun"])                   # its shadow on what lies behind
-    sh = np.zeros_like(cover)
-    sh[dy:, max(0, dx):w + min(0, dx)] = cover[:h - dy, max(0, -dx):w - max(0, dx)]
+    sh = clay.cast(cover, dy, dx)
     back = back * (1 - 0.55 * sh[..., None])
+    back = back * (1 - 0.42 * (np.clip((A - 0.30) / 0.70, 0, 1) * (1 - cover)))[..., None]            # and deeper all round it: it stands out from any colour
     glow = np.clip((A - 0.45) / 0.55, 0, 1) ** 2 * (1 - cover)                # it lights what is near it
-    back = back + (_rgb(d["b"]) - back) * (glow * (0.40 if d["finish"] == "glow" else 0.16))[..., None]
-    o = own[..., None]
-    c = _tone(_ramp(d, d["b"]), L) * (1 - o) + _tone(_ramp(d, d["a"]), L * 1.06 + 0.02) * o
+    back = back + (_rgb(d["b"]) - back) * (glow * (0.40 if d["finish"] == "glow" else 0.0))[..., None]
+    o = np.clip(own, 0, 1)[..., None]                                         # where the two run into one another they go through a full colour between them, not through grey
+    c = np.where(o < 0.5, _tone(_ramp(d, d["b"]), L) * (1 - 2 * o) + _tone(_ramp(d, _between(d["a"], d["b"])), L) * 2 * o,
+                 _tone(_ramp(d, _between(d["a"], d["b"])), L) * (2 - 2 * o) + _tone(_ramp(d, d["a"]), L * 1.06 + 0.02) * (2 * o - 1))
     k = cover[..., None]
     return np.clip(back * (1 - k) + c * k, 0, 1) * 255
 
@@ -191,20 +369,21 @@ def _smooth(d, w, h):
 def _dots(d, cols, rows):
     """In dithered pixels: (numbers, colours)."""
     from .geoart99 import _set
-    cover, L, own, _A = _show(d, cols, rows)
+    d["now"] = cover, L, own, _A = _show(d, cols, rows)
     th = clay.screen(rows, cols)
     m = min(cols, rows)
     dy, dx = round(0.018 * m), round(-0.012 * m * d["sun"])
     on = cover > 0.5
-    sh = np.zeros_like(on)
-    sh[dy:, max(0, dx):cols + min(0, dx)] = on[:rows - dy, max(0, -dx):cols - max(0, dx)]
-    cl = list(dict.fromkeys([mix(c, d["dark"], 1 - d["dim"]) for c in d["rest"]] + [d["dark"]])) if d["field"] else [d["dark"], mix(d["dark"], d["rest"][0], 0.30), mix(d["dark"], d["rest"][1], 0.60), mix(d["dark"], d["rest"][2], 0.80)]
+    sh = clay.cast(on, dy, dx)
+    cl = list(dict.fromkeys([mix(c, d["dark"], 1 - d["dim"]) for c in d["rest"]] + [d["dark"]])) if d["field"] else _sky(d)
     I = _set((_behind(d, cols, rows) * 255).astype(np.uint8), cl).astype(int)
     n = len(cl)
     cl = cl + [mix(c, "#000000", 0.5) for c in cl]
     I = np.where(sh & ~on, I + n, I)
     turned = np.roll(th, (3, 5), (0, 1))                                      # (another part of the screen: two dithers in step would hide one another)
-    for c, at in ((d["b"], on & (own <= turned)), (d["a"], on & (own > turned))):
+    mid = _between(d["a"], d["b"])
+    low = own < 0.5                                                           # from one colour to the other by way of a full one between them
+    for c, at in ((d["b"], on & low & (2 * own <= turned)), (mid, on & (low & (2 * own > turned) | ~low & (2 * own - 1 <= turned))), (d["a"], on & ~low & (2 * own - 1 > turned))):
         R = _ramp(d, c)
         z = np.clip(np.floor(L * (len(R) - 1) + th * 0.998), 0, len(R) - 1).astype(int)
         I = np.where(at, z + len(cl), I)
@@ -212,11 +391,11 @@ def _dots(d, cols, rows):
     return I, cl
 
 
-def grind_lava(rng, W, H, pal=None):
-    state = (rng.getstate(), W, H, repr(params.get()))
+def _logo_in(key, mode, rng, W, H):
+    state = (key, rng.getstate(), W, H, repr(params.get()))
     if _KEPT.get("key") != state:
         _KEPT.clear()
-        _KEPT.update(d=_make(rng, W, H), after=rng.getstate(), key=state)
+        _KEPT.update(d=_make(rng, W, H, mode), after=rng.getstate(), key=state)
     d = _KEPT["d"]
     rng.setstate(_KEPT["after"])
     doc, m, t = Doc(W, H, d["dark"]), min(W, H), anim.t()
@@ -245,15 +424,33 @@ def grind_lava(rng, W, H, pal=None):
     else:
         k = 760 / m
         doc.background = _shapes(doc, _smooth(d, round(W * k), round(H * k)), W, H, 30)
+    if press.wanted():
+        def part(mine):
+            def got(w, h):
+                cover, _l, own, _a = d["now"]
+                return ((cover > 0.5) & ((own > 0.5) == mine)).astype(np.float32)
+            return got
+        press.over(doc, press.plan(state[1], True), part(True), (), part(False))
     word = d["word"].title()
     how = {"wax": "Molten Wax", "gloss": "Glossy Liquid", "chrome": "Liquid Metal", "glow": "Glowing Lava"}[d["finish"]]
     grain = "Dithered Pixel" if d["look"] == "dither" else "Smooth 3D"
-    title = f"{word} Grindcore Lettering Melting Into Lava, {how}, {d['nm']} Colors, {grain} Death Metal Typography With Flowing Blobs"
-    inf = _out("grind_lava", f"{word} Lava Metal Lettering", title, [f"{word} Liquid Metal Lettering", "Melting Grindcore Lettering", "Lava Death Metal"], f"The word {word} in thorny lettering, part of the lava that flows through it.",
-               ["metal", "death metal", "grindcore", "lava", "liquid", "melting", "lava lamp", "blobs", "psychedelic", "trippy", "lettering", "typography", "fluid", "dither" if d["look"] == "dither" else "3d", d["nm"].lower()], [d["a"], d["b"], d["rest"][0]], d["dark"])
+    does, thing = {"lava": ("Melting Into Lava", "Flowing Blobs"), "drip": ({"down": "Dripping Drops", "up": "Dripping Upwards", "out": "Bursting Into Drops"}[d.get("to", "down")], "Falling Drops" if d.get("to") == "down" else "Floating Drops"),
+                   "slime": ("With Slime Running Through", "Oozing Drips")}[mode]
+    title = f"{word} Grindcore Lettering {does}, {how}, {d['nm']} Colors, {grain} Death Metal Typography With {thing}"
+    inf = _out(key, f"{word} {dict(lava='Lava', drip='Dripping', slime='Slime')[mode]} Metal Lettering", title, [f"{word} Liquid Metal Lettering", "Melting Grindcore Lettering", dict(lava="Lava Death Metal", drip="Dripping Death Metal", slime="Slime Death Metal")[mode]],
+               f"The word {word} in thorny lettering, part of the liquid that flows through it.",
+               ["metal", "death metal", "grindcore", {"lava": "lava", "drip": "dripping", "slime": "slime"}[mode], "liquid", "melting", "lava lamp", "blobs", "psychedelic", "trippy", "lettering", "typography", "fluid", "dither" if d["look"] == "dither" else "3d", d["nm"].lower()], [d["a"], d["b"], d["rest"][0]], d["dark"])
     inf["own_page"] = True
     return doc, inf
 
 
+
+def _liquid(key, mode):
+    def make(rng, W, H, pal=None):
+        return _logo_in(key, mode, rng, W, H)
+    make.__name__ = key
+    return make
+
+
 METAL = {"grind_lava": "Grindcore melted into lava"}
-METALS = {"grind_lava": grind_lava}
+METALS = {"grind_lava": _liquid("grind_lava", "lava")}

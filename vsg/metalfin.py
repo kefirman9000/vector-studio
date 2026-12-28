@@ -17,7 +17,8 @@ from .overprint import SC
 WORDS = ["MONDAY", "DECAF", "NAP TIME", "LAUNDRY DAY", "BRUNCH", "GRANDMA", "KITTENS", "HOUSEPLANT", "MILD SALSA", "TAX SEASON", "NO SLEEP", "BAD COFFEE", "SPREADSHEET",
          "SOFT PRETZEL", "BUBBLE BATH", "POTATO", "CASSEROLE", "EARLY BIRD", "FREE HUGS", "BOOK CLUB", "PIZZA", "TINY DOG", "OVERTIME", "LEFTOVERS", "GARAGE SALE", "BINGO NIGHT",
          "PANCAKES", "HEADACHE", "SNACKS", "WORLDS BEST DAD", "CARPOOL", "CAT NAP", "HOMEWORK", "PICKLES", "YARD WORK", "GOOD VIBES", "COFFEE FIRST", "MOSHPIT", "LOUD", "DOOM SCROLL"]
-WORDS = _wb.later(WORDS, [q.strip() for q in """SOFT PILLOWS, TOAST, DENTIST, COUPONS, TEA TIME, BEDTIME, FLAT TIRE, GROUP CHAT, LEFTOVERS, OAT MILK, WET SOCKS, SMALL TALK, PARKING FINE, DISHES, HOUSE CAT, BINGO NIGHT, COLD PIZZA, SPREADSHEET, JURY DUTY, GARDEN CLUB, SLOW WIFI, TODDLER, WARM SOUP, GOLDFISH, EMAIL, SNOOZE, KNITTING, PICKLES, RUSH HOUR, BUTTERFLY""".split(",")])
+WORDS = _wb.later(WORDS, [q.strip() for q in """SOFT PILLOWS, TOAST, DENTIST, COUPONS, TEA TIME, BEDTIME, FLAT TIRE, GROUP CHAT, LEFTOVERS, OAT MILK, WET SOCKS, SMALL TALK, PARKING FINE, DISHES, HOUSE CAT, BINGO NIGHT, COLD PIZZA, SPREADSHEET, JURY DUTY, GARDEN CLUB, SLOW WIFI, TODDLER, WARM SOUP, GOLDFISH, EMAIL, SNOOZE, KNITTING, PICKLES, RUSH HOUR, BUTTERFLY""".split(",")],
+                  _wb.fit(_wb.MEME + _wb.ODD + _wb.fit(_wb.EDGY, 18), 20))
 
 
 def silhouette(rng, word):
@@ -58,7 +59,8 @@ def colours(rng, sets):
 
 def dial(name):
     """The user's slider for metal logos and graffiti; 1 = as designed."""
-    return max(0.0, float(getattr(params.get(), "lt_" + name)))
+    v = max(0.0, float(getattr(params.get(), "lt_" + name)))
+    return 2.5 + 0.35 * (v - 2.5) if name == "wings" and v > 2.5 else v        # (the word has to fit between them)
 
 
 def sway(i, wild):
@@ -111,13 +113,14 @@ def bounds(U):
 
 def size():
     """How large the logo was asked for."""
-    return min(1.1, max(0.3, params.get().logo_size))
+    return min(1.7, max(0.15, params.get().logo_size))
 
 
 def fit(layers, W, H, fx=0.88, fy=0.84):
     """Scale and centre [(polys, ...)] together on the page. Returns the layers and the scale."""
     x0, y0, x1, y1 = bounds([r for L in layers for r in L[0]])
     f = min(fx * W * SC / max(1, x1 - x0), fy * H * SC / max(1, y1 - y0)) * size()
+    f *= 1 + 0.35 * min(1.0, max(0.0, params.get().lt_wings - 2.5) / 3.5)     # giant wings may run off the page
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     g = lambda r: [(int(W / 2 * SC + (x - cx) * f), int(H / 2 * SC + (y - cy) * f)) for x, y in r]
     return [([g(r) for r in L[0]],) + tuple(L[1:]) for L in layers], f

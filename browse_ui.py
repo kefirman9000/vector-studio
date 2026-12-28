@@ -16,7 +16,7 @@ from tkinter import ttk
 
 from PIL import Image, ImageTk
 
-from vsg import batch, params, ratings
+from vsg import picks, batch, params, ratings
 
 GAP = 10
 TILE_SIZES = {"Small": 200, "Medium": 280, "Large": 400}
@@ -474,6 +474,7 @@ class BrowseMode:
             p = {k: v for k, v in s["params"].items() if k != "color_seed"}
             if act == "colors":
                 p["color_seed"] = random.randrange(1, 10 ** 7)
+                p["picks"] = picks.shuffled(p.get("picks", ""))
             it["busy"] = True
             self._b_paint(it)
             self.b_jobs.put((self.b_gen, it["id"], dict(s, params=p), c["style"], c["seed"] if act == "colors" else random.randrange(10 ** 6, 10 ** 7), self._b_side(s)))

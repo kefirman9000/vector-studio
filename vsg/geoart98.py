@@ -37,8 +37,8 @@ def _still(make, rng, W, H, room=1.0):
 
 
 # what a user can choose (vsg/params.py: ball_kind, ball_move)
-KINDS = {"auto": "Random", "glass": "Glass marbles", "mirror": "Mirror balls", "eye": "Eyeballs", "bubble": "Soap bubbles", "mixed": "All mixed up"}
-MOVES = {"auto": "Random", "bounce": "Bounce round the screen", "float": "Float at the sides", "circle": "Circle the page", "rise": "Rise up the sides", "fall": "Fall down the sides"}
+KINDS = {"auto": "Random", "glass": "Glass marbles", "mirror": "Mirror balls", "eye": "Eyeballs", "bubble": "Soap bubbles", "tint": "Colored glass", "gold": "Gold balls", "mixed": "All mixed up"}
+MOVES = {"auto": "Random", "bounce": "DVD bounce", "float": "Hover round the border", "circle": "Run round the border", "drift": "Drift across", "wave": "Ride a wave", "rise": "Rise up the sides", "fall": "Fall down the sides", "still": "Stand still"}
 MANY, SIZE = {"few": 0.45, "some": 1.0, "many": 1.9}, {"small": 0.68, "big": 1.4}
 
 
@@ -82,14 +82,24 @@ class Glass:
                 kind = ch(["glass"] * 6 + ["mirror", "eye", "bubble", "mixed", "mixed"])
             move = ask.ball_move if ask.ball_move in MOVES and ask.ball_move != "auto" else ch(["rise", "rise", "bounce", "float"] if kind == "bubble" else ["bounce"] * 3 + ["float"] * 3 + ["circle"] * 2 + ["rise", "fall"])
             many = MANY.get(ask.ball_many) or ch([0.6, 1.0, 1.0, 1.35])
-            size = (SIZE.get(ask.ball_size) or ch([0.85, 1.0, 1.0, 1.15])) * min(2.2, max(0.3, ask.ball_scale))
+            size = (SIZE.get(ask.ball_size) or ch([0.85, 1.0, 1.0, 1.15])) * min(4.0, max(0.15, ask.ball_scale))
             o.kind = kind
+        o.tints = None
+        if kind in ("tint", "gold"):
+            o.dress(kind, rng)
+            kind = o.kinds[0]
+        from . import picks
+        if picks.one("liquid"):                                               # a colour picked for the balls
+            q = picks.one("liquid")
+            o.tints = [tuple(int(q[i:i + 2], 16) for i in (1, 3, 5))] * 64
         o.kinds = [ch(["glass", "glass", "mirror", "eye", "bubble"]) if kind == "mixed" else kind for _ in range(64)] if not classic else [kind] * 64
         o.turn = [(rng.random(), rng.random(), ch([-1, 1]), v(0, TAU)) for _ in range(64 if kind != "glass" or not classic else 0)]      # (eyes: how each looks about)
         if classic and kind == "bubble" or move in ("rise", "fall"):
             return o._rise(rng, w, h, many, size, -1 if move == "fall" else 1)
         if move == "bounce":
             return o._bounce(rng, w, h, many, size)
+        if move in ("drift", "wave"):
+            return o._across(rng, w, h, many, size, move == "wave")
         if move == "circle" or not move and rng.random() < 0.45:                                               # they go round the page in a row, as a frame of the word
             o.how = "Circling"
             a, b = w / 2 - 0.070, h / 2 - 0.065
@@ -141,7 +151,76 @@ class Glass:
             if len(A) >= 17 * (w * h) ** 0.6 * many:
                 break
         o.R = [q[2] for q in A]
+        if move == "still":
+            o.how = "Shining"
+            o.where = lambda t: [q[:2] for q in A]
+            return
         o.where = lambda t: [(x + e * S(k * t * g + c), y + e * S(k * t * g + c + 0.25)) for x, y, _r, c, g, e in A]
+
+    def dress(o, kind, rng):
+        """Coloured glass, every ball in a colour of its own, or mirror balls of gold."""
+        import colorsys
+        o.kinds = ["mirror" if kind == "gold" else "glass"] * 64
+        h = rng.random()
+        from . import picks
+        if picks.one("liquid"):
+            return
+        o.tints = [(255, 196, 70)] * 64 if kind == "gold" else [tuple(round(255 * q) for q in colorsys.hsv_to_rgb((h + i * 0.381966) % 1.0, 0.86, 1.0)) for i in range(64)]
+
+    def dye(o, no):
+        """What the ball number no does to a colour seen in it (rgb rows 0..255): nothing, or it takes its own."""
+        if not getattr(o, "tints", None) or o.kinds[no % 64] in ("eye", "bubble"):
+            return None
+        c, gold = np.array(o.tints[no % 64], np.float32), o.kinds[no % 64] == "mirror"
+
+        def go(C):
+            L = 80 + 0.69 * (C @ np.array([0.30, 0.59, 0.11], np.float32))
+            own = (C * 0.30 + L[..., None] * 0.70) * (0.12 * 255 + 0.88 * c) / 255 * 1.12
+            return np.clip(own * 0.86 + c * (0.12 if gold else 0.20), 0, 255)
+        return go
+
+    def dyed(o, no, colour):
+        go = o.dye(no)
+        return "#%02X%02X%02X" % tuple(int(q) for q in go(np.array([[int(colour[i:i + 2], 16) for i in (1, 3, 5)]], np.float32))[0]) if go else colour
+
+    def _across(o, rng, w, h, many, size, wave):
+        """They drift across the page, in lanes, or one behind the other along a wave. All equally fast: none ever meets another."""
+        v, k, way = rng.uniform, anim.per_loop(15), rng.choice([-1, 1])
+        size, A = size * (0.85 if many > 1.5 else 1), []
+        o.how = "Riding" if wave else "Drifting"
+        if wave:
+            r = [q * size for q in (0.105, 0.060, 0.082, 0.052)]
+            n = max(3, round((w + 0.3) / (0.24 * size) * min(1.4, many ** 0.6)))
+            R = [r[i % 4] * v(0.92, 1.0) for i in range(n)]
+            span = max(w + 2.4 * max(R), sum(2 * q + 0.02 for q in R))
+            free, x = (span - sum(2 * q for q in R)) / n, 0.0
+            for q in R:
+                A.append((x + q, 0.0, q, 0.0))
+                x += 2 * q + free
+            high, long, at = 0.5 * h - max(R) * 1.05, w / rng.choice([1.0, 1.5, 2.0]), v(0, 1)
+        else:
+            lanes = max(2, round(h / (0.235 * size)))
+            span = w + 0.34 * max(1.0, size)
+            for j in range(lanes):
+                y, x = (j + 0.5) / lanes * h - h / 2, v(0, span)
+                if abs(y) < 0.20 * h and h < 1.6 * w:                         # the word stays free
+                    continue
+                go = 0.0
+                while True:
+                    q = v(0.45, 0.88) * h / lanes / 2
+                    gap = v(0.10, 0.42) / many
+                    if go + 2 * q + 0.05 > span:
+                        break
+                    A.append(((x + go + q) % span, y, q, rng.random()))
+                    go += 2 * q + gap
+        o.R = [q[2] for q in A]
+        if wave:
+            def where(t):
+                X = [(x + way * k * t * span) % span - span / 2 for x, *_q in A]
+                return [(x, high * math.sin(TAU * (x / long + at))) for x in X]
+            o.where = where
+        else:
+            o.where = lambda t: [((x + way * k * t * span) % span - span / 2, y + 0.010 * math.sin(TAU * (2 * k * t + c))) for x, y, _r, c in A]
 
     def _rise(o, rng, w, h, many=1.0, size=1.0, up=1):
         """Balls that climb (or sink) at both sides, all of one side equally fast: none ever meets another."""
@@ -337,7 +416,7 @@ def _flat(doc, parts, B, glass, bare, soft, seen_soft=None):
     for x, y, r, no in B:
         kind = glass.kinds[no % 64]
         zones, few = (3, small) if kind == "mirror" else (all_zones, parts)
-        shade = lambda c, k: mix(DARK, c, k)
+        shade = lambda c, k, no=no: mix(DARK, glass.dyed(no, c), k)
         if kind == "eye":
             _eye(doc, parts, x, y, r, no, glass, bare, soft, seen_soft, page)
             continue
@@ -368,9 +447,9 @@ def _flat(doc, parts, B, glass, bare, soft, seen_soft=None):
         if kind == "bubble":
             _mark(doc, D, "#FFFFFF")
         else:                                                                 # no black line: the glass only gets a little deeper there, in its own colours
-            _mark(doc, D, mix(DARK, under, 0.40))
+            _mark(doc, D, shade(under, 0.40))
             for G, c in (seen[::3] if soft else seen):
-                _mark(doc, _clip(G, D, AND), mix(DARK, c, 0.40))
+                _mark(doc, _clip(G, D, AND), shade(c, 0.40))
         for P, white in _shines(x, y, r):
             D, k = _clip(_polys([P]), page, AND), 0.80                        # a pale sheen: what is seen in the glass shows through it
             _mark(doc, D, mix(shade(under, k), "#FFFFFF", SHEEN * white))
@@ -498,6 +577,9 @@ def lay_balls(out, B, over, glass, s, fetch, now=0.0):
         fold = lambda q, n: np.abs((q + n) % (2 * n) - n)
         gx, gy = fold(gx, fw - 1.0), fold(gy, fh - 1.0)
         C = fetch(gx, gy)
+        go = glass.dye(no)
+        if go:
+            C = go(C)
         lit = 1 - 0.44 * np.clip((D - 0.62) / 0.38, 0, 1) ** 1.8 - 0.12 * np.clip(-(A * 0.5 + B_ * 0.8), 0, 1)
         if kind == "bubble":
             an = np.arctan2(B_, A)
@@ -620,6 +702,17 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=
     return Image.fromarray(img)
 
 
+def _cover_of(under, w, h, W, tilt=None):
+    """How much of every place is lettering, w x h."""
+    from .export import render
+    d = Doc(under.width, under.height, "#000000")
+    d.layer("Letters").append(Shape(under.letters, "#FFFFFF", None, 0, evenodd=True))
+    q = w / W
+    size = (round(under.width * q), round(under.height * q)) if tilt else (w, h)
+    M = np.asarray(render(d, max(size)).convert("L").resize(size))
+    return (sway.cover(M, *tilt, w, h, True) if tilt else M).astype(np.float32) / 255
+
+
 def _read(P, x, y):
     """P between its pixels."""
     h, w = P.shape
@@ -637,7 +730,7 @@ def _marbled(key, make, marbles=True, kind="glass"):
         if _KEPT.get("design", (None,))[0] != state:
             doc, inf = _still(make, rng, W, H, sway.ROOM if tilt else 1.0)
             _KEPT["design"] = state, doc, inf, Glass(rng, W, H, kind), rng.getstate()
-            _KEPT["design"][3].fx = press.plan(state[1])
+            _KEPT["design"][3].fx = press.plan(state[1], True)
         _s, under, inf, glass, after = _KEPT["design"]
         rng.setstate(after)
         inf = dict(inf)
@@ -711,6 +804,7 @@ def _marbled(key, make, marbles=True, kind="glass"):
 
 BALLS = {"glass": ("Glass Marbles", ["glass marbles", "glass", "refraction", "orbs"]), "mirror": ("Mirror Balls", ["mirror balls", "chrome", "reflection", "spheres"]),
          "eye": ("Eyeballs", ["eyeballs", "eyes", "bloodshot", "weird"]), "bubble": ("Soap Bubbles", ["soap bubbles", "bubbles", "iridescent", "transparent"]),
+         "tint": ("Colored Glass Balls", ["colored glass", "glass balls", "colorful", "orbs"]), "gold": ("Gold Balls", ["gold", "golden", "metallic", "spheres"]),
          "mixed": ("Marbles, Mirror Balls And Eyeballs", ["marbles", "mirror balls", "eyeballs", "bubbles", "glass"])}
 
 

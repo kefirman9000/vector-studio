@@ -5,7 +5,7 @@ import random
 
 import numpy as np
 
-from . import anim, clay, params
+from . import anim, clay, params, picks
 from .core import Doc, luminance, mix
 from .geoart61 import INKS, SHEEN, SOFT, _balls, _blend, _march, _nets, _out, _pixels
 
@@ -59,6 +59,8 @@ def _make(rng, W, H):
     want = params.get().background
     if want in ("dark", "white", "light") and look == "trip":
         look = "clay"
+    if look == "cmyk" and (picks.get("back") or picks.one("page")):
+        look = "clay"
     run = None
     if look == "trip":
         nm, bg, C, run = ch(TRIP)
@@ -72,6 +74,8 @@ def _make(rng, W, H):
             of = [q for q in of if luminance(q[1]) > 0.3]
         nm, bg, C = ch(of)
         bg = "#FFFFFF" if want == "white" else bg
+    nm, bg, C = picks.dress((nm, bg, C))
+    run = picks.spread(picks.get("back"), len(run)) if run and picks.get("back") else run
     net = "pixel" if look != "cmyk" else ch(["pixel", "dot"])
     fine = ch([200, 225, 250]) if net == "pixel" else 330
     px = m / fine

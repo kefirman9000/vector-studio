@@ -7,7 +7,7 @@ import math
 import numpy as np
 from PIL import Image
 
-from . import anim, params, sway
+from . import anim, params, picks, sway, press
 from .core import Doc, Shape, polygon
 from .geoart61 import _out, _pixels
 from .geoart76 import _gone
@@ -152,6 +152,9 @@ def _page(rng, W, H, key, make):
     if _KEPT.get("design", (None,))[0] != state:
         want = params.get().background
         nm, dark, light, C, red = rng.choice(INKS)
+        if picks.get("back") or picks.one("page"):
+            C = picks.loop(picks.get("back")) if picks.get("back") else C
+            nm, dark = picks.name(picks.get("back")) if picks.get("back") else nm, picks.one("page") or dark
         fine = rng.choice([180, 216, 216, 270] if key == "eye_swarm" else [216, 270, 270])      # (letters need the finer ones)
         got = make(rng, tilt, (nm, dark, light, C, red))
         _KEPT["design"] = state, (nm, dark, light, C, red, fine, want), got, rng.getstate()
@@ -185,6 +188,13 @@ def _page(rng, W, H, key, make):
         doc.paint = paint
     else:
         _pixels(doc, "Pixels", cells(), px, pal, W, H)
+    if key == "dot_eyes" and press.wanted():
+        from .geoart98 import _cover_of
+        B = glass.now(t or 0.0)
+        if tilt:
+            from . import sway
+            B = [(a, b, r * k, i) for x, y, r, i in B for a, b, k in [sway.lift(x, y, 0.03 * glass.m + r, *tilt, W, H)]]
+        press.over(doc, press.plan(state[1], True), lambda w, h: _cover_of(under, w, h, W, tilt), B)
     return doc, dict(inf)
 
 

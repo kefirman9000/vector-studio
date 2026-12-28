@@ -229,6 +229,13 @@ class Tones:
         return (slice(w0, w1), slice(u0, u1)), B[..., w0 - j:w1 - j, u0 - i:u1 - i]
 
 
+def cast(on, down, right):
+    """What lies in the shadow of on. Beyond the page it all goes on as at its edge, so no shadow ends before the edge does."""
+    h, w = on.shape
+    a = np.pad(on, ((max(down, 0), max(-down, 0)), (max(right, 0), max(-right, 0))), mode="edge")
+    return a[max(-down, 0):max(-down, 0) + h, max(-right, 0):max(-right, 0) + w]
+
+
 def screen(rows, cols):
     """The ordered dither over the page."""
     from .retro3d import BAYER

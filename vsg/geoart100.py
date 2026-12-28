@@ -9,7 +9,7 @@ import math
 import numpy as np
 from PIL import Image
 
-from . import anim, params
+from . import anim, clay, params, picks, press
 from .core import Doc, Shape, mix, polygon
 from .geoart import AND, SUB, _clip, _out
 from .geoart12 import Kit
@@ -41,6 +41,17 @@ def _rgb(c):
     return np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], np.float32)
 
 
+def _dyes(glass):
+    """What coloured balls need of the few colours of the page."""
+    if not glass or not glass.tints:
+        return []
+    out = []
+    for c in dict.fromkeys(glass.tints[:3] if len(set(glass.tints)) > 1 else glass.tints[:1]):
+        c = "#%02X%02X%02X" % c
+        out += [mix(c, "#FFFFFF", 0.5), c, mix(c, "#000000", 0.5)]
+    return out
+
+
 class Screen:
     """One picture: what is in it, and how it looks at a moment."""
 
@@ -56,6 +67,11 @@ class Screen:
         o.nm, o.sky, o.face, o.line, o.block, o.sun, o.land = ch(SETS + (HEAVY * 2 if metal else SETS[:2]))
         o.scene = ch(["trip"] * 19 + ["sky", "sun", "city", "clouds", "planet", "check"][o.k0:o.k0 + 1])
         o.seed = rng.getrandbits(30)
+        if picks.get("back") or picks.get("page"):
+            o.scene = "trip"
+        q = picks.one("logo")
+        if q:
+            o.face, o.line, o.block = [mix(q, "#FFFFFF", 0.75), mix(q, "#FFFFFF", 0.15), q, mix(q, "#000000", 0.30)], mix(q, "#000000", 0.86), [mix(q, "#000000", 0.45), mix(q, "#000000", 0.70)]
         # ---- the word, letter by letter (a metal logo in one piece), drawn large
         if metal:
             from . import geoart92, metalfin
@@ -122,6 +138,10 @@ class Screen:
         ch, W, H, m = rng.choice, o.W, o.H, min(o.W, o.H)
         nm, dark, light, C, _red = ch([q for q in INKS if q[0] != "Black And White"] + [("Neon Rainbow", "#07050A", "#FFFFFF", ["#FF1E6E", "#FF9A0A", "#F4F01E", "#3CFF5A", "#0ABEFF", "#5A1EFF", "#E01EFF"], "")] * 3
                                       + [("Melted Candy", "#1A0A2E", "#FFFFFF", ["#FF5CC8", "#FFB3F0", "#8AE8FF", "#5A6AFF", "#B05CFF"], ""), ("Sour Lime", "#0A1204", "#FBFFE0", ["#C8FF1E", "#3CC83C", "#0A6E5A", "#FFE61E"], "")])
+        if picks.get("back"):
+            C = picks.loop(picks.get("back"))
+            nm = picks.name(picks.get("back"))
+        dark = picks.one("page") or dark
         o.nm, o.dark, o.C = nm, dark, C
         how = ch(["echo", "echo", "echo", "field", "field"])
         if how == "echo":                                                     # rings that follow the word
@@ -145,6 +165,9 @@ class Screen:
         if o.with_ in ("lava", "both"):
             v = rng.uniform
             o.wax = ch([o.face, [o.sun[0], o.sun[1], o.block[0], o.block[1]], [light, C[0], C[-1], mix(C[-1], dark, 0.6)]])
+            if picks.one("liquid"):
+                q = picks.one("liquid")
+                o.wax = [mix(q, "#FFFFFF", 0.75), mix(q, "#FFFFFF", 0.25), q, mix(q, "#000000", 0.55)]
             o.lumps, o.hug = [], None
             from .export import render
             d = Doc(W, H, "#000000")
@@ -156,7 +179,7 @@ class Screen:
             n = ch([9, 11, 13]) if W > H else 9
             for i in range(n):
                 o.lumps.append(((i + 0.5 + v(-0.3, 0.3)) / n * W / m, v(0.055, 0.115), v(0, 1), v(0.36, 0.60), v(-0.10, 0.10), v(0, 1)))
-        o.pal = list(dict.fromkeys([dark, light] + C + (o.wax if o.with_ in ("lava", "both") else []) + ["#8E7490"]))[:14]
+        o.pal = list(dict.fromkeys([dark, light] + C + (o.wax if o.with_ in ("lava", "both") else []) + ["#8E7490"] + _dyes(o.glass)))[:20]
         from .geoart98 import BALLS
         ground = {"echo": "Pulsing Rainbow Rings", "rings": "Rippling Rings", "whirl": "Hypnotic Whirl", "rays": "Twisting Rays", "liquid": "Liquid Waves"}[what]
         extra = {"balls": lambda: f" And {o.glass.how} {BALLS[o.glass.kind][0]}", "lava": lambda: " And Melting Lava Blobs", "both": lambda: f" With Lava Blobs And {BALLS[o.glass.kind][0]}", "none": lambda: ""}[o.with_]()
@@ -198,8 +221,7 @@ class Screen:
             wax = P[i] + (P[i + 1] - P[i]) * (f - i)[..., None]
             wax = np.where((z < 0.30)[..., None], wax * 0.45, wax)            # its rim
             # it throws a shadow
-            sh = np.zeros_like(on)
-            sh[4:, 3:] = on[:-4, :-3]
+            sh = clay.cast(on, 4, 3)
             a = np.where((sh & ~on)[..., None], a * 0.62, a)
             a = np.where(on[..., None], wax, a)
         a = np.clip(a, 0, 255)
@@ -388,6 +410,7 @@ class Screen:
         word = np.floor(word / 12) * 12 + 6                                   # not too many colours
         big = lambda q: np.repeat(np.repeat(q, o.size, 0), o.size, 1)[:R, :C]
         on = big(a[..., 0] > 0.05)
+        o.on = on
         out[on] = big(word)[on]
         return np.clip(out, 0, 255).astype(np.uint8)
 
@@ -421,6 +444,8 @@ def _lofi(rng, W, H, metal):
         code = a[..., 0] * 65536 + a[..., 1] * 256 + a[..., 2]
         u, idx = np.unique(code, return_inverse=True)
         _pixels(doc, "Pixels", idx.reshape(code.shape) + 1, S.cell, [None] + ["#%06X" % q for q in u], W, H)
+    if metal and press.wanted():
+        press.over(doc, press.plan(state[1], True), lambda w, h: S.on[:max(1, math.ceil(H / S.cell - 1e-6)), :max(1, math.ceil(W / S.cell - 1e-6))], S.glass.now(t or 0.0) if getattr(S, "glass", None) else [])
     word = S.word.title()
     if metal:
         title = f"{word} In Low Res Pixel Grindcore Lettering, {S.told}, {S.nm} Colors, Dithered Death Metal Typography, Trashy Bitmap Background"

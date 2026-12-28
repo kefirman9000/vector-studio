@@ -128,8 +128,13 @@ ASK = {
 
 def asked(got):
     """The colours that were drawn, (name, page, round), or those the user asked for."""
+    from . import picks
+    C, page = picks.get("back"), picks.one("page")
+    if C:                                                                     # picked by hand
+        return (picks.name(C), page or got[1], picks.loop(C)) + tuple(got[3:])
     q = ASK.get(params.get().illu_colors)
-    return q[1] if q else got
+    q = q[1] if q else got
+    return (q[0], page) + tuple(q[2:]) if page else q
 
 
 class Stage:

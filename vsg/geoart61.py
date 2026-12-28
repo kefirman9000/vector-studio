@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from . import anim, clay, params
+from . import anim, clay, params, picks
 from .core import Doc, Shape, luminance, mix, rect
 from .geoart import _out
 from .retro3d import BAYER, _blend
@@ -207,6 +207,7 @@ def dither_blobs(rng, W, H, pal=None):
     elif want in ("white", "light"):
         nm, bg, C = ch([q for q in {"soft": SOFT, "sheen": SHEEN, "ink": INK}[look] if luminance(q[1]) > 0.3])
         bg = "#FFFFFF" if want == "white" and look != "ink" else bg
+    nm, bg, C = picks.dress((nm, bg, C))
     m = min(W, H)
     px = m / ch([150, 180, 210] if how != "giant" else [130, 160, 190])
     cols, rows = math.ceil(W / px), math.ceil(H / px)

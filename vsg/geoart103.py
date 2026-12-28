@@ -10,7 +10,7 @@ import random
 import numpy as np
 import pyclipper
 
-from . import anim, clay, params
+from . import anim, clay, params, picks, press
 from .core import Doc, Shape, luminance, mix, polygon
 from .geoart61 import _out, _pixels
 from .overprint import SC
@@ -399,6 +399,11 @@ def _make(rng, W, H, mode, day=None, logo=False):
     """Everything about one design. Nothing here is taken from a list of ready ones but the kinds of ornament: numbers out of the seed make the rest."""
     v, ch = rng.uniform, rng.choice
     nm, dark, C, hot = _festive(rng, day) if day else _colours(rng)
+    if picks.get("back"):
+        C = picks.spread(picks.get("back"), 6)
+        nm = nm if day else picks.name(picks.get("back"))
+        dark = mix(min(C, key=luminance), "#000000", 0.86)
+    dark = picks.one("page") or dark
     look = ch(["neon", "neon", "neon", "pop", "pop", "paper", "paper", "dither"] if mode != "lace" else ["neon", "neon", "neon", "pop", "pop", "dither"])
     cr = mode == "crystal"
     n = {"flower": lambda: rng.randint(5, 14), "crystal": lambda: rng.randint(5, 12), "lace": lambda: rng.randint(6, 14), "spiral": lambda: 0}[mode]()
@@ -435,7 +440,7 @@ def _make(rng, W, H, mode, day=None, logo=False):
     d = dict(mode=mode, nm=nm, dark=dark, C=C, hot=hot, look=look, n=n, zoom=min(1.95, max(1.26, grow)), rings=R, twist=ch([0.5, 0.5, 0.5, 0.0, 1.0]) if mode != "crystal" else ch([0.5, 0.5, 0.0]), skew=v(-0.5, 0.5) if mode == "flower" and rng.random() < 0.5 else 0,
                 wave=v(1.2, 2.0), every=v(1.9, 2.8), A=A, B=B, bead=v(0.40, 0.482), stone=v(0.06, 0.17), fold=dict(k=v(0.92, 1.42), sway=v(0.05, 0.20), ph=v(0, TAU), lean=v(0, TAU) if rng.random() < 0.5 else ch([0, math.pi / 4]),
                 off=(v(0, 1), v(0, 1)) if rng.random() < 0.45 else (0, 0), deep=rng.randint(4, 7), thick=v(0.018, 0.042), trap=v(1.8, 3.6), hum=v(4, 15), lines=rng.randrange(3), shift=rng.randrange(6), blend=v(0, 0.6)))
-    d.update(day=day, front=front, own=more.randrange(10 ** 9), W=W, H=H, power={"none": 0.0, "soft": 0.55, "strong": 1.5}.get(q.fr_pulse, 1.0))
+    d.update(day=day, front=front, own=more.randrange(10 ** 9), W=W, H=H, power={"none": 0.0, "soft": 0.32, "strong": 1.0}.get(q.fr_pulse, 0.58))
     d["every"] *= {"slow": 1.8, "fast": 0.5}.get(q.fr_speed, 1.0)
     if front == "lava":
         _lava_plan(d, more)
@@ -446,6 +451,8 @@ def _make(rng, W, H, mode, day=None, logo=False):
         if params.get().ball_kind == "auto":
             g.kinds = [more.choice(["glass", "mirror", "bubble", "eye"]) if front == "mixed" else kind for _ in range(64)]
             g.kind = kind
+            if front in ("tint", "gold"):
+                g.dress(front, more)
     if logo:
         from . import geoart92, metalfin
         d["word"] = geoart92._word(rng)
@@ -459,6 +466,9 @@ def _make(rng, W, H, mode, day=None, logo=False):
         d["top"], d["rim"] = C[i], C[ch([k for k in range(6) if k != i])]
         if d["face"] == "black":
             d["rim"], d["top"] = mix(d["top"], "#FFFFFF", 0.15), d["rim"]
+        own = picks.one("logo")
+        if own:
+            d["top"], d["rim"], d["face"] = own, mix(own, "#FFFFFF", 0.15) if d["face"] == "black" else mix(own, d["dark"], 0.35), d["face"] if d["face"] != "chrome" else "bright"
     return d
 
 
@@ -824,10 +834,11 @@ def _beats(d):
     return max(2, anim.per_loop(2.2))
 
 
-def _rise(f):
-    """The spark comes up in about a sixth of a second: no sudden flash."""
-    f = min(1.0, f / 0.075)
-    return f * f * (3 - 2 * f) * 1.15
+def _spark(f):
+    """The light at the far end, as far as f (0..1) through a beat: it swells and sinks again, and never flashes."""
+    a = min(1.0, f / 0.20)
+    z = min(1.0, max(0.0, (f - 0.20) / 0.80))
+    return a * a * (3 - 2 * a) * (1 - z * z * (3 - 2 * z))
 
 
 def _wave(d, r, T):
@@ -837,12 +848,11 @@ def _wave(d, r, T):
     ph = np.log(r / 0.04) / d["wave"] / 1.25 - beats * T - 0.42
     k = np.floor(ph)
     behind = 1 - (ph - k)                                                     # 0 at a front, 1 just ahead of the next
-    p = np.exp(-behind / 0.17) * np.clip(behind / 0.10, 0, 1) ** 1.5 * 1.35
-    if d["power"] == 0:
-        p = p * 0 + 0.30
-    elif d["power"] != 1:
-        p = p * d["power"] * (1 if d["power"] > 1 else 1) + (0.10 if d["power"] < 1 else 0)
-    return np.clip(p * 1.06, 0, 1), (-k).astype(int) % beats, np.clip(behind / 0.09, 0, 1), math.exp(-((beats * T + 0.42) % 1.0) / 0.22) * _rise((beats * T + 0.42) % 1.0) * min(1.0, 0.25 + 0.75 * d["power"])
+    p = np.exp(-behind / 0.24) * np.clip(behind / 0.16, 0, 1) ** 1.5 * 1.45
+    q = d["power"]
+    low = 0.30 - 0.20 * q                                                     # what is always there: the weaker the waves, the less dark it is between them
+    p = low + (1 - low) * np.clip(p, 0, 1) * q
+    return np.clip(p, 0, 1), (-k).astype(int) % beats, np.clip(behind / 0.13, 0, 1), _spark((beats * T + 0.42) % 1.0) * q
 
 
 def _deep(r):
@@ -977,7 +987,7 @@ def _smooth(d, w, h):
         if s.sets > 1:                                                        # at the front of a wave the colours that were there go over into the new
             v.read(T, p, old, 1 - come, out)
         a = cv2.blendLinear(out, np.full_like(out, 1) * (_rgb(d["dark"]) * 255).round().astype(np.uint8), v.deep, 1 - v.deep)
-    spark = np.exp(-(v.scale / (0.045 + 0.10 * u)) ** 2) * (0.75 + 0.25 * u) + 0.55 * u * np.exp(-v.scale / 0.16)
+    spark = np.exp(-(v.scale / (0.034 + 0.022 * u)) ** 2) * (0.50 + 0.22 * u) + 0.16 * u * np.exp(-v.scale / 0.12)
     n = int(min(w, h) * 0.45)                                                 # (the spark reaches no farther than this)
     y0, x0 = max(0, h // 2 - n), max(0, w // 2 - n)
     z = np.s_[y0:h - y0, x0:w - x0]
@@ -998,7 +1008,7 @@ def _lava_plan(d, g):
     n = g.choice([4, 5, 6, 7])
     a = g.uniform(0, TAU)
     d["streams"] = [(a + TAU * (i + g.uniform(-0.22, 0.22)) / n, g.uniform(0.10, 0.17) * (6 / n) ** 0.5, g.uniform(0.10, 0.30), g.choice([2, 3, 3, 4]), g.random(), g.uniform(1.6, 3.2), g.random()) for i in range(n)]
-    d["wax"] = [g.choice(d["C"]) if g.random() < 0.88 else mix(d["dark"], "#000000", 0.4), g.choice(["gloss", "gloss", "gloss", "chrome"]), g.choice([-1, 1])]
+    d["wax"] = [picks.one("liquid") or g.choice(d["C"]) if g.random() < 0.88 else mix(d["dark"], "#000000", 0.4), g.choice(["gloss", "gloss", "gloss", "chrome"]), g.choice([-1, 1])]
 
 
 def _lava(d, img, w, h):
@@ -1039,8 +1049,7 @@ def _lava(d, img, w, h):
     slope = np.hypot(*np.gradient(F)) + 1e-6
     on = np.clip((F - 1) / slope + 0.5, 0, 1)
     dy = max(1, round(0.012 * min(a, b)))
-    sh = np.zeros_like(on)
-    sh[dy:] = on[:-dy]
+    sh = clay.cast(on, dy, 0)
     if k != 1:
         from PIL import Image
         big = lambda q: np.asarray(Image.fromarray(np.clip(q, 0, 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(np.float32)
@@ -1141,12 +1150,12 @@ def _dots(d, cols, rows):
     val = V0[y, x] * (1 - p) + V1[y, x] * p
     ramp = np.where(p > 0.4, I1[y, x], I0[y, x])
     if anim.t() is not None:                                                  # every wave leaves other colours
-        turn = np.where(come > 0.5, now, (now - 1) % _beats(d)) % min(5, _beats(d))
+        turn = np.where(come > clay.screen(rows, cols) * 0.98 + 0.01, now, (now - 1) % _beats(d)) % min(5, _beats(d))
         ramp = (ramp + turn) % len(d["C"])
     else:
         val = val * 1.25
     val = val * _deep(r)
-    val = np.maximum(val, np.exp(-(r / (0.045 + 0.08 * uu)) ** 2) + 0.5 * uu * np.exp(-r / 0.14))
+    val = np.maximum(val, np.exp(-(r / (0.034 + 0.022 * uu)) ** 2) * (0.62 + 0.25 * uu) + 0.16 * uu * np.exp(-r / 0.12))
     cl, C = [d["dark"], d["hot"]], d["C"]
     table = np.zeros((len(C), 5), int)
     for i, c in enumerate(C):
@@ -1159,6 +1168,8 @@ def _dots(d, cols, rows):
     # what lies before it is laid on the finished pixels, and brought to the same colours by the same dither
     from .geoart99 import _set
     P = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in cl], np.uint8)[I]
+    own = ([d["top"], d["rim"]] if "U" in d else []) + ([d["wax"][0]] if "wax" in d else []) + (["#%02X%02X%02X" % c for c in dict.fromkeys(d["glass"].tints[:4])] if "glass" in d and d["glass"].tints else [])
+    cl = list(dict.fromkeys(cl + [q for c in own for q in (mix(c, "#FFFFFF", 0.5), c, mix(c, "#000000", 0.5))]))[:60]
     out = _before(d, P, cols, rows, uu)
     new = np.abs(out.astype(int) - P).sum(-1) > 6
     return np.where(new, _set(out, cl), I), cl
@@ -1229,11 +1240,14 @@ def _tunnel(mode, key, day=None, logo=False):
         else:
             k = 620 / m
             doc.background = _shapes(doc, _smooth(d, round(W * k), round(H * k)), W, H, 26 if d["look"] == "neon" else 20)
+        if logo and press.wanted():
+            from .geoart104 import _far_from
+            press.over(doc, press.plan(state[1], True), lambda w, h: (_far_from(d, w, h) > -0.004).astype(np.float32), d["glass"].now(anim.t() or 0.0) if "glass" in d else [])
         R = [SAY[o] for o in dict.fromkeys(q["front"] for q in d["rings"][:4])]
         R = R if len(R) > 1 else R + ["Glowing Rings"]
         what = {"flower": f"Fractal Mandala Tunnel With {R[0]} And {R[-1]}", "crystal": "Fractal Crystal Star Tunnel With Triangles Within Triangles", "spiral": f"Hypnotic Spiral Tunnel Of {R[0]} And {R[-1]}", "lace": "Kaleidoscope Fractal Lace Tunnel"}[d["mode"]]
         title = f"Pulsing {what}, {d['nm']} Colors, {LOOKS[d['look']]}, Trippy Psychedelic Background"
-        more = {"lava": " And Flowing Lava", "glass": " And Glass Marbles", "mirror": " And Mirror Balls", "bubble": " And Soap Bubbles", "eye": " And Eyeballs", "mixed": " And Floating Balls"}.get(d["front"], "")
+        more = {"lava": " And Flowing Lava", "glass": " And Glass Marbles", "mirror": " And Mirror Balls", "bubble": " And Soap Bubbles", "eye": " And Eyeballs", "tint": " And Colored Glass Balls", "gold": " And Gold Balls", "mixed": " And Floating Balls"}.get(d["front"], "")
         if logo:
             word = d["word"].title()
             title = f"{word} Grindcore Lettering Before A {what.split(' With ')[0].split(' Of ')[0]}{more}, {d['nm']} Colors, {LOOKS[d['look']]}, Trippy Death Metal Typography"

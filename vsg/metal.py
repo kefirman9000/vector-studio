@@ -11,7 +11,7 @@ import random
 import pyclipper as pc
 
 from . import anim, metalfin, params
-from .core import Doc, subpaths
+from .core import Doc, luminance, mix, subpaths
 from .geoart import AND, SUB, _clip, _out, _page
 from .geoart12 import Kit
 from .geoart14 import TAU, pen
@@ -173,6 +173,12 @@ def _word(rng, k, line, look, y0, hh, span, mirror, R, seen, prof=None, first=Tr
 
 def _metal(rng, W, H, look):
     bg, tone = colours(rng, METAL)
+    from . import picks
+    if picks.one("logo") or picks.get("back") or picks.one("page"):           # picked by hand: the letters, and what is behind them
+        C = [picks.one("logo")] if picks.one("logo") else picks.get("back")[:3]
+        rest = picks.get("back")[0 if picks.one("logo") else 3:]
+        tone = (C + [mix(C[0], "#000000", 0.35), mix(C[0], "#000000", 0.62)])[:3] if C else tone
+        bg = picks.one("page") or (rest[0] if rest else bg if abs(luminance(bg) - luminance(tone[0])) > 0.3 else "#0A0A0E" if luminance(tone[0]) > 0.4 else "#F4F1EA")
     lines = split(params.get().word, ALL, 99)
     if not lines and rng.random() < 0.4:
         lines = split(rng.choice(WORDS), ALL, 99)
@@ -487,7 +493,7 @@ def _pressed(make):
         seed = rng.getstate()
         doc, inf = make(rng, W, H, pal)
         if press.wanted() and not metalfin.CATCH and not anim.INSIDE.get():
-            fx = press.plan(seed)
+            fx = press.plan(seed, True)
             logo = [(n, L) for n, L in doc.layers if n == "Logo"]
             G = [q for _n, L in logo for s in L if s.fill for q in pc.SimplifyPolygons([[(int(x * SC), int(y * SC)) for x, y in r] for r in subpaths(s.path) if len(r) > 2],
                                                                                       pc.PFT_EVENODD if s.evenodd else pc.PFT_NONZERO)]
