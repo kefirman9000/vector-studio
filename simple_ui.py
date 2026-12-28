@@ -265,6 +265,15 @@ class SimpleMode:
         ttk.Checkbutton(cf, text="🎲 Mix it up", variable=self.s_mixit,
                         command=lambda: self.ui.__setitem__("simple_mix", self.s_mixit.get())).pack(side="left", padx=(0, 14))
 
+        self.s_icons = tk.BooleanVar(value=not batch.icons_rest())
+
+        def icons():
+            self.ui["icons_too"] = self.s_icons.get()
+            os.environ["VS_ICONS"] = "1" if self.s_icons.get() else "0"
+            from vsg import jobs
+            jobs._save("ui.json", self.ui)
+        ttk.Checkbutton(cf, text="Icons too", variable=self.s_icons, command=icons).pack(side="left", padx=(0, 14))
+
         def custom():
             self.ui["simple_custom"] = self.s_custom.get()
             self._simple_opt_changed("same")
@@ -916,7 +925,7 @@ class SimpleMode:
         if found:                             # a search: only what fits, the best fits a bit more often
             pools, rw = found["pools"], {k: f * rw.get(k, 1.0) for k, f in found["weights"].items()}
         else:
-            pools = {c: styles or batch.eligible_styles(c, season) for c in cats}
+            pools = {c: styles for c in cats} if styles else batch.awake(cats, season)
         got = shuffle.pick(pools, self._shown, rw, mix)
         shuffle.remember(self._shown, *got)
         self.ui["shown_designs"] = shuffle.dump(self._shown)
@@ -950,7 +959,8 @@ class SimpleMode:
             found = getattr(self, "s_found", None)
             cat, any_style = self._shuffle_pick(None, found=found) if found else self._shuffle_pick(list(batch.CATEGORIES), season, self._cat_mix() if hasattr(self, "_cat_mix") else None)
         mod = batch.CATEGORIES[cat][1]
-        styles = [any_style] if any_style else [k for k in mod.STYLES if k != "festive" or season]
+        styles = [any_style] if any_style else [k for k in mod.STYLES if (k != "festive" or season) and not (batch.icons_rest() and batch.is_icon(cat, k))]
+        styles = styles or list(mod.STYLES)
         pick = getattr(self, "_s_style_keys", {}).get(self.s_style.get())
         if video_style:
             styles = [video_style]

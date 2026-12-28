@@ -1223,6 +1223,29 @@ def mix_summary(cats, top=4):
     return ", ".join(parts)
 
 
+# Icons rest for now: nothing that picks by itself takes them, and Dreamstime gets none. Whoever asks for them by name still gets them.
+ICONS = {("Icon sets", None), ("3D icons & shapes", "icons_3d"), ("Isometric", "icon_set"), ("Sports & fitness", "equipment_icons"), ("Fantasy football", "ff_icons"),
+         ("Casino & games", "casino_icons"), ("Family & baby", "fathers_day_icons"), ("Family & baby", "baby_icons"), ("Hobbies & lifestyle", "western_set")}
+
+
+def icons_rest():
+    """Are icons on hold? (Said through the environment: the processes that draw see it too.)"""
+    return os.environ.get("VS_ICONS") != "1"
+
+
+def is_icon(cat, style=None):
+    return (cat, None) in ICONS or (cat, style) in ICONS
+
+
+def awake(cats, season=None):
+    """{category: its styles} without the icons - unless nothing else was asked for."""
+    full = {c: eligible_styles(c, season) for c in cats if c in CATEGORIES}
+    if not icons_rest():
+        return full
+    out = {c: [s for s in L if not is_icon(c, s)] for c, L in full.items()}
+    return {c: L for c, L in out.items() if L} or full
+
+
 def eligible_styles(cat, season=None):
     """The styles of a category that suit a batch: holiday-only styles only for their holiday, 'festive' only with one."""
     mod = CATEGORIES[cat][1]
@@ -1285,12 +1308,14 @@ def random_picks(count, cats=None, season=None, seed=None, weights=None, avoid=(
         w = {c: float(v) for c, v in cats.items() if c in CATEGORIES and v and float(v) > 0}
         if w:
             out, used, n_of = [], set(), {}
-            cs = [c for c in w if any(weights.get((c, x), 1.0) > 0 for x in eligible_styles(c, season))] or list(w)
+            of = awake(w, season)
+            w = {c: v for c, v in w.items() if c in of}
+            cs = [c for c in w if any(weights.get((c, x), 1.0) > 0 for x in of[c])] or list(w)
             for _ in range(count):
                 pick = None
                 for _try in range(24):
                     c = r.choices(cs, [w[x] for x in cs])[0]
-                    sts = [x for x in eligible_styles(c, season) if weights.get((c, x), 1.0) > 0] or eligible_styles(c, season)
+                    sts = [x for x in of[c] if weights.get((c, x), 1.0) > 0] or of[c]
                     st = r.choices(sts, [max(1e-6, weights.get((c, x), 1.0)) for x in sts])[0]
                     if cap and n_of.get((c, st), 0) >= cap:
                         continue
@@ -1303,7 +1328,7 @@ def random_picks(count, cats=None, season=None, seed=None, weights=None, avoid=(
                 n_of[pick] = n_of.get(pick, 0) + 1
                 out.append(pick)
             return out
-    pool = [(c, st) for c in (cats or CATEGORIES) if c in CATEGORIES for st in eligible_styles(c, season)]
+    pool = [(c, st) for c, L in awake(cats or CATEGORIES, season).items() for st in L]
     pool = [p for p in pool if weights.get(p, 1.0) > 0] or pool          # styles rated down are left out (option)
     out = []
     rounds = 0

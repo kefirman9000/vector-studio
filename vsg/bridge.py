@@ -161,10 +161,11 @@ def _all_unsent(root):
         hkey = os.path.getmtime(uploader._p("upload_history.json"))
     except OSError:
         hkey = 0
-    key = (root, hkey, tuple(batches[:3]), len(batches))
+    key = (os.environ.get("VS_ICONS"), root, hkey, tuple(batches[:3]), len(batches))
     c = _unsent_cache
     if c["key"] == key and time.time() - c["at"] < 60:
         return list(c["data"])
+    from . import batch
     out = []
     for folder in batches:
         for rec in uploader.batch_records(folder):
@@ -173,6 +174,8 @@ def _all_unsent(root):
                 continue
             done = set(uploader.sent_before(files, SITE, hist))
             left = [p for p in files if p not in done]
+            if left and _is_main(left) and batch.icons_rest() and (rec.get("single_icon") or batch.is_icon(rec.get("category"), rec.get("style"))):
+                continue                                                      # icons are on hold
             if left:
                 out.append((folder, rec, left))
     uploader._sha_save(force=True)

@@ -185,6 +185,7 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
         # Designs are made in background threads; switching between threads more often keeps the window responsive while they work.
         sys.setswitchinterval(0.001)
         self.ui = jobs._load("ui.json", {})
+        os.environ["VS_ICONS"] = "1" if self.ui.get("icons_too") else "0"      # icons are on hold until they are asked for
         batch.PICK.update({k: self.ui.get("pick_" + k, v) for k, v in batch.PICK.items()})
         self.dark = self.ui.get("theme", "dark") == "dark"
         self._theme()

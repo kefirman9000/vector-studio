@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.268.1
+
+- **Icons are on hold**: Anything, mixed batches, "any style" and the Dreamstime extension no longer make icon sets by themselves, and icons that were made before are not sent to Dreamstime. Choosing the Icons category still works. To have them back in the mix: More options → "Icons too".
+
 ## 1.268.0
 
 - **Pick your own colors**: Colors → "My own colors" shows a square for every part (letters, liquid or balls, background). Click one to choose, right-click to leave it to chance. The color button then deals the same colors out in a new order.

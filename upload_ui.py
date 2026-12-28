@@ -10,7 +10,7 @@ from tkinter import ttk, filedialog, messagebox
 
 from PIL import Image, ImageTk
 
-from vsg import uploader
+from vsg import batch, uploader
 from vsg import sites as SITES
 
 ON, OFF = "☑", "☐"
@@ -293,7 +293,7 @@ class UploadPanel(ttk.Frame):
                 vals = []
                 for s in SITES.SITE_ORDER:
                     has = s in r.get("files", {})
-                    c.setdefault(s, has)
+                    c.setdefault(s, has and not (s == "dreamstime" and batch.icons_rest() and (r.get("single_icon") or batch.is_icon(r.get("category"), r.get("style")))))      # (icons are on hold there)
                     vals.append((ON if c[s] else OFF) if has else "–")
                 title = (r.get("adobe_title") or r.get("title") or r["base"])[:80]
                 iid = f"{f}|{r['base']}"

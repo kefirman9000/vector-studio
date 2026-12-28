@@ -101,7 +101,8 @@ def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_js
         if got and got["n"]:
             cat, st = shuffle.pick(got["pools"], SEEN, {k: f * rw.get(k, 1.0) for k, f in got["weights"].items()})
         else:
-            cat, st = shuffle.pick({c: _styles(c, wall) for c in cats}, SEEN, rw)
+            pools = {c: [s for s in _styles(c, wall) if not batch.is_icon(c, s)] for c in cats}        # (icons are on hold)
+            cat, st = shuffle.pick({c: L for c, L in pools.items() if L} or {c: _styles(c, wall) for c in cats}, SEEN, rw)
         shuffle.remember(SEEN, cat, st)
     else:
         cat, st = category, style
