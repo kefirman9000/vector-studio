@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.263.0
+
+- **Effects for the metal logos**: dithered pixels, big pixels, black and white pixels, CMYK dots, black ink dots or engraved lines, on the logo, the balls, the background or the whole picture, fine to coarse. "A mix" gives every ball (or every part) its own, "Surprise me" picks one. They are real shapes in the vector files, and move along in videos.
+- **Size of the logo and of the balls** can be set.
+- All of it is in one window: Create, Metal logos, "Effects, balls, size". The designs on screen stay and are redrawn.
+
 ## 1.262.0
 
 - **Dithered eyeballs**: round psychedelic grindcore words (Metal logos), and a whole page of them that all watch the same thing (Retro 3D). In pixels, in six sets of inks and in black and white.

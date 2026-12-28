@@ -693,7 +693,9 @@ class SimpleMode:
                 return self._b_redraw({"logo_move": self.ui["logo_move"]})
             self._simple_opt_changed("same")
         cb.bind("<<ComboboxSelected>>", pick)
-        ttk.Label(self.s_line, text="Auto: plain logos tilt", style="Hint.TLabel").pack(side="left")
+        self._s_metal_btn = ttk.Button(self.s_line, command=self._metal_open)
+        self._s_metal_btn.pack(side="left")
+        self._metal_label()
 
     def _s_windows_line(self):
         """How trails of computer windows move, and what lies behind them."""
@@ -974,7 +976,10 @@ class SimpleMode:
         if pick in LIQUID:
             rp.finish = FINISHES.get(self.s_finish.get(), "auto")
         rp.win_motion, rp.win_back = self.ui.get("vid_windows", "auto"), self.ui.get("vid_winback", "auto")
-        rp.logo_move = self.ui.get("logo_move", "auto") if cat == "Metal band logos" else "auto"
+        if cat == "Metal band logos" and self.s_cat.get() == cat:
+            rp.logo_move = self.ui.get("logo_move", "auto")
+            for key, v in self._metal_now().items():
+                setattr(rp, key, v)
         if cat == "Icon sets" and self.s_theme.get() != "(any)":
             rp.theme = self.s_theme.get()
         if mix:      # random knobs first, then whatever the user set by hand wins
@@ -1121,7 +1126,7 @@ class SimpleMode:
 
     def _pf_sig(self):
         vals = [v.get() for v in (self.s_cat, self.s_style, self.s_mood, self.s_size, self.s_holiday, self.s_bg, self.s_detail,
-                                  self.s_scale, self.s_font, self.s_mixit, self.s_custom, self.s_place, self.s_word, self.s_finish, self.s_year, self.s_week, self.s_layout, self.s_theme)] + [self.ui.get("vid_windows"), self.ui.get("vid_winback"), self.ui.get("logo_move")]
+                                  self.s_scale, self.s_font, self.s_mixit, self.s_custom, self.s_place, self.s_word, self.s_finish, self.s_year, self.s_week, self.s_layout, self.s_theme)] + [self.ui.get("vid_windows"), self.ui.get("vid_winback"), self.ui.get("logo_move")] + list(self._metal_now().values())
         vals.append(repr([round(v.get(), 2) for v in self.s_dials.values()]))
         vals.append((tuple(self.s_blend), self.s_blend_way))
         try:

@@ -1,0 +1,266 @@
+"""Effects a user can put on the logo, the balls, the background or all of a metal logo: pixels, printed dots, engraved lines.
+The still picture gets real shapes (vector), a video the same worked out in pixels (paint)."""
+import math
+import random
+import zlib
+
+import numpy as np
+import pyclipper as pc
+from PIL import Image
+
+from . import params
+from .core import Doc, Shape, mix
+from .geoart import AND, SUB
+
+FX = {"none": "As drawn", "pixel": "Dithered pixels", "mosaic": "Big pixels", "bit": "Black and white pixels", "cmyk": "CMYK dots", "ink": "Black ink dots", "lines": "Engraved lines", "random": "Surprise me"}
+BALL_FX = {**FX, "mix": "A mix, every ball its own"}
+GRAIN = {"fine": "Fine", "medium": "Medium", "coarse": "Coarse"}
+REAL = [k for k in FX if k not in ("none", "random")]
+CELLS = {"pixel": (240, 170, 110), "bit": (240, 170, 110), "mosaic": (84, 54, 34)}     # on the short side of the page
+DOTS = {"cmyk": (108, 84, 58), "ink": (130, 92, 60), "lines": (110, 78, 50)}
+PAPER, BLACK = "#FBF6EA", "#17131C"
+PROC = [("#00A9E0", 15), ("#EC1688", 75), ("#FFE100", 0), ("#17131C", 45)]
+# the inks of the pixels: enough to mix whatever colour runs by
+PAL = ["#0B0713", "#FFFBEF", "#FF1F4B", "#FF8A00", "#FFE600", "#22D84E", "#00C8E8", "#1746FF", "#8A22F0", "#FF3EC0", "#8C8796", "#23104F", "#FFB9A8"]
+
+
+def wanted(p=None):
+    """Has somebody asked for an effect?"""
+    p = params.get() if p is None else p
+    get = (lambda k: p.get(k, "none")) if isinstance(p, dict) else (lambda k: getattr(p, k, "none"))
+    return any((get(k) or "none") != "none" for k in ("fx_all", "fx_logo", "fx_balls", "fx_page"))
+
+
+def plan(seed):
+    """What each part gets: {"page", "logo", "balls": 64 of them, "grain"}, or None when all stays as drawn. seed: anything that names the design."""
+    if not wanted():
+        return None
+    p, g = params.get(), random.Random(zlib.crc32(repr(seed).encode()))
+    one = lambda v: g.choice(REAL) if v == "random" else v if v in REAL else "none"
+    if p.fx_all != "none" and p.fx_all != "mix":
+        a = one(p.fx_all)
+        got = {"page": a, "logo": a, "balls": [a] * 64}
+    elif p.fx_all == "mix":
+        a, b, c = g.sample(REAL, 3)
+        got = {"page": a, "logo": b, "balls": [c] * 64}
+    else:
+        got = {"page": one(p.fx_page), "logo": one(p.fx_logo)}
+        L = REAL + ["none"]
+        off = g.randrange(len(L))
+        got["balls"] = [L[(i + off) % len(L)] for i in range(64)] if p.fx_balls == "mix" else [one(p.fx_balls)] * 64
+    got["grain"] = {"fine": 0, "coarse": 2}.get(p.fx_grain, 1)
+    return got
+
+
+def _rgb(c):
+    return [int(c[i:i + 2], 16) for i in (1, 3, 5)]
+
+
+def _grid(img, kind, grain, W, H):
+    """The picture in the cells of a pixel effect: (number of the colour per cell, the colours, the size of a cell on a page W x H)."""
+    from .geoart99 import _set
+    c = min(W, H) / CELLS[kind][grain]
+    cols, rows = math.ceil(W / c - 1e-6), math.ceil(H / c - 1e-6)
+    h, w = img.shape[:2]
+    k = w / W
+    a = np.pad(img, ((0, max(0, math.ceil(rows * c * k) - h)), (0, max(0, math.ceil(cols * c * k) - w)), (0, 0)), mode="edge")
+    small = Image.fromarray(a).resize((cols, rows), Image.BOX, (0, 0, min(a.shape[1], cols * c * k), min(a.shape[0], rows * c * k)))
+    if kind == "mosaic":
+        q = np.asarray(small).astype(int) // 26 * 26 + 12
+        q = np.minimum(q, 255)
+        code = q[..., 0] * 65536 + q[..., 1] * 256 + q[..., 2]
+        u, idx = np.unique(code, return_inverse=True)
+        return idx.reshape(rows, cols), ["#%06X" % v for v in u], c
+    if kind == "bit":
+        q = np.asarray(small).astype(np.float32) @ np.array([0.30, 0.59, 0.11], np.float32)
+        q = np.clip((q - 128) * 1.25 + 128, 0, 255).astype(np.uint8)
+        return _set(np.stack([q] * 3, -1), ["#0B0A0C", "#F7F2E6"]), ["#0B0A0C", "#F7F2E6"], c
+    return _set(small, PAL), PAL, c
+
+
+def _amounts(img, kind):
+    """How much of each ink, 0..1: [(amount, colour, angle)]."""
+    a = img.astype(np.float32) / 255
+    if kind == "cmyk":
+        q = 1 - a
+        k = np.clip(q.min(-1) * 1.05 - 0.12, 0, 1)
+        q = np.clip((q - k[..., None] * 0.85) / np.maximum(1 - k[..., None] * 0.85, 0.05), 0, 1)
+        q = np.where(k[..., None] > 0.9, 0, q)                                # nothing is seen under solid black
+        return [(q[..., i], PROC[i][0], PROC[i][1]) for i in range(3)] + [(k, PROC[3][0], PROC[3][1])]
+    v = 1 - a @ np.array([0.30, 0.59, 0.11], np.float32)
+    return [(np.clip((v - 0.5) * 1.25 + 0.5, 0, 1), BLACK, 45 if kind == "ink" else 30)]
+
+
+def _screen(X, Y, p, deg, kind):
+    """The threshold of the dots (or lines) at (X, Y): evenly spread over 0..1."""
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    u, v = (X * c + Y * s) / p, (Y * c - X * s) / p
+    if kind == "lines":
+        v = v + 0.10 * np.sin(u * 0.55)
+        return np.abs((v % 1.0) * 2 - 1)
+    q = (np.cos(math.tau * u) + np.cos(math.tau * v)) / 4 + 0.5               # its values crowd at the middle: spread out
+    return np.where(q < 0.5, 2 * q * q * 0.9 + 0.1 * q, 1 - (2 * (1 - q) ** 2 * 0.9 + 0.1 * (1 - q)))
+
+
+# ---------------------------------------------------------------- in pixels, for videos and quick looks
+def _soften(a, k):
+    h, w = a.shape[:2]
+    im = Image.fromarray(a)
+    return np.asarray(im.resize((max(1, round(w / k)), max(1, round(h / k))), Image.BOX).resize((w, h), Image.BILINEAR)) if k > 1.2 else a
+
+
+def _whole(img, kind, grain, mask):
+    """The effect over the whole picture, and the mask as the effect has it (pixels take in every cell they touch)."""
+    h, w = img.shape[:2]
+    if kind in CELLS:
+        idx, pal, c = _grid(img, kind, grain, w, h)
+        rows, cols = idx.shape
+        J, I = np.minimum(((np.arange(h) + 0.5) / c).astype(int), rows - 1), np.minimum(((np.arange(w) + 0.5) / c).astype(int), cols - 1)
+        out = np.array([_rgb(q) for q in pal], np.uint8)[idx][J][:, I]
+        if mask is not None:
+            a = np.pad(mask, ((0, math.ceil(rows * c) - h + 1), (0, math.ceil(cols * c) - w + 1)))
+            m = np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).resize((cols, rows), Image.BOX, (0, 0, cols * c, rows * c)))
+            mask = (m > 14).astype(np.float32)[J][:, I]
+        return out, mask
+    p = min(w, h) / DOTS[kind][grain]
+    soft = _soften(img, p * 0.45)
+    Y, X = np.mgrid[0:h, 0:w].astype(np.float32) + 0.5
+    out = np.empty((h, w, 3), np.float32)
+    out[:] = _rgb(PAPER)
+    for v, col, deg in _amounts(soft, kind):
+        cov = np.clip((v - _screen(X, Y, p, deg, kind)) * p * 0.42 + 0.5, 0, 1).astype(np.float32)[..., None]
+        out *= 1 - cov * (1 - np.array(_rgb(col), np.float32) / 255)
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8), mask
+
+
+def paint(img, fx, letters, balls):
+    """img: h x w x 3. letters: how much each place belongs to the logo (0..1). balls: [(x, y, radius, number)] in pixels."""
+    h, w = img.shape[:2]
+    src, grain = img, fx["grain"]
+    out = img.astype(np.float32)
+    every = {fx["page"], fx["logo"], *(fx["balls"][q[3] % 64] for q in balls)}
+    if len(every) == 1:
+        return _whole(src, every.pop(), grain, None)[0]
+    groups = {}
+    for x, y, r, no in balls:
+        groups.setdefault(fx["balls"][no % 64], []).append((x, y, r))
+    all_balls = np.zeros((h, w), np.float32)
+    masks = {}
+    for kind, L in groups.items():
+        M = masks[kind] = np.zeros((h, w), np.float32)
+        for x, y, r in L:
+            x0, x1, y0, y1 = max(0, int(x - r) - 1), min(w, int(x + r) + 2), max(0, int(y - r) - 1), min(h, int(y + r) + 2)
+            if x0 < x1 and y0 < y1:
+                d = np.hypot(np.arange(x0, x1) + 0.5 - x, (np.arange(y0, y1) + 0.5 - y)[:, None])
+                M[y0:y1, x0:x1] = np.maximum(M[y0:y1, x0:x1], np.clip(r - d + 0.5, 0, 1))
+        all_balls = np.maximum(all_balls, M)
+    if fx["page"] != "none":
+        q = _whole(src, fx["page"], grain, None)[0]
+        k = ((1 - letters) * (1 - all_balls))[..., None]
+        out += (q - out) * k
+    if fx["logo"] != "none":
+        q, M = _whole(src, fx["logo"], grain, letters)
+        out += (q - out) * (M * (1 - all_balls))[..., None]
+    for kind, M in masks.items():
+        if kind != "none":
+            q, M = _whole(src, kind, grain, M)
+            out += (q - out) * M[..., None]
+    return np.clip(out + 0.5, 0, 255).astype(np.uint8)
+
+
+# ---------------------------------------------------------------- as shapes, for the still picture
+def _cover(W, H, G, side):
+    from .export import render
+    from .overprint import _to_path
+    d = Doc(W, H, "#000000")
+    if G:
+        d.add("x", Shape(_to_path(G), fill="#FFFFFF", evenodd=True))
+    return np.asarray(render(d, side).convert("L")).astype(np.float32) / 255
+
+
+def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass")):
+    """Lay the effects over a finished design. letters: its logo as clipper polygons; balls: [(x, y, radius, number)]."""
+    from .export import render
+    from .geoart61 import _pixels
+    from .geoart69 import _areas
+    from .geoart98 import _disc
+    from .overprint import SC, _clip, _polys, _to_path, _union
+    W, H = doc.width, doc.height
+    m, side = min(W, H), round(max(W, H) / min(W, H) * 1080)
+    img = np.asarray(render(doc, side).convert("RGB"))
+    page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
+    groups = {}
+    for x, y, r, no in balls:
+        groups.setdefault(fx["balls"][no % 64], []).extend(_clip(_disc(x, y, r), page, AND))
+    Gb = _union([q for L in groups.values() for q in L]) if groups else []
+    Gl = _clip(letters, page, AND) if letters else []
+    if Gb and Gl:
+        Gl = _clip(Gl, Gb, SUB)
+    Gp = _clip(page, _union(Gl + Gb), SUB) if Gl or Gb else page
+    every = {fx["page"], fx["logo"], *groups} if letters else {fx["page"], *groups}
+    jobs = [(fx["page"], page, layers[0], True)] if len(every) == 1 else \
+        [(fx["page"], Gp, layers[0], True), (fx["logo"], Gl, layers[1], False)] + [(k, G, layers[2], False) for k, G in groups.items()]
+
+    def put(where, G, col):
+        if G:
+            doc.add(where, Shape(_to_path(G), fill=col, evenodd=True))
+    for kind, G, where, exact in jobs:
+        if kind == "none" or not G:
+            continue
+        doc.layer(where)
+        full = G is page
+        if kind in CELLS:
+            idx, pal, c = _grid(img, kind, fx["grain"], W, H)
+            rows, cols = idx.shape
+            if full:
+                _pixels(doc, where, idx + 1, c, [None] + pal, W, H)
+                continue
+            fine = _cover(W, H, G, side)
+            k = side / max(W, H)
+            a = np.pad(fine, ((0, math.ceil(rows * c * k) - fine.shape[0] + 1), (0, math.ceil(cols * c * k) - fine.shape[1] + 1)))
+            on = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((cols, rows), Image.BOX, (0, 0, cols * c * k, rows * c * k))).astype(int)
+            whole = on >= 254 if exact else on > 14
+            if exact:                                                         # what lies at an edge is cut along it, and reaches under the rest
+                cut = {}
+                for j, i in zip(*np.nonzero((on > 0) & ~whole)):
+                    cut.setdefault(int(idx[j, i]), []).append([((i - 0.25) * c, (j - 0.25) * c), ((i + 1.25) * c, (j - 0.25) * c), ((i + 1.25) * c, (j + 1.25) * c), ((i - 0.25) * c, (j + 1.25) * c)])
+                for q, L in cut.items():
+                    put(where, _clip(_union(_polys(L)), G, AND), pal[q])
+            _pixels(doc, where, np.where(whole, idx + 1, 0), c, [None] + pal, W, H)
+            continue
+        p = m / DOTS[kind][fx["grain"]]
+        step = p / 7
+        cols, rows = math.ceil(W / step) + 2, math.ceil(H / step) + 2
+        k = side / max(W, H)
+        soft = _soften(img, p * k * 0.45)
+        I, J = np.minimum(((np.arange(cols)) * step * k).astype(int), soft.shape[1] - 1), np.minimum(((np.arange(rows)) * step * k).astype(int), soft.shape[0] - 1)
+        small = soft[J][:, I]
+        near = None
+        if not full:                                                          # only where it is needed
+            a = _cover(W, H, pc_offset(G, p * SC), side)
+            near = a[J][:, I] > 0.02
+        Y, X = np.mgrid[0:rows, 0:cols] * step
+        put(where, G, PAPER)
+        inks = []
+        for v, col, deg in _amounts(small, kind):
+            F = v - _screen(X, Y, p, deg, kind)
+            if near is not None:
+                F = np.where(near, F, -1.0)
+            A = [q for q in pc.CleanPolygons(_areas(F, 0.0, step), 0.022 * p * SC) if len(q) > 2 and abs(pc.Area(q)) > (0.13 * p * SC) ** 2]
+            inks.append((_clip(A, G, AND) if A else [], col))
+        over = lambda *C: "#%02X%02X%02X" % tuple(round(255 * math.prod(_rgb(c)[i] / 255 for c in C + (PAPER,))) for i in range(3))
+        if kind != "cmyk":
+            put(where, inks[0][0], BLACK)
+            continue
+        (C, c), (M, g), (Yy, y), (K, b) = inks
+        both = lambda P, Q: [q for q in _clip(P, Q, AND) if abs(pc.Area(q)) > (0.10 * p * SC) ** 2] if P and Q else []
+        cm, cy, my = both(C, M), both(C, Yy), both(M, Yy)
+        for G2, col in ((C, over(c)), (M, over(g)), (Yy, over(y)), (cm, over(c, g)), (cy, over(c, y)), (my, over(g, y)), (both(cm, Yy), mix(over(c, g, y), "#3A2A2A", 0.2)), (K, b)):
+            put(where, G2, col)
+    return doc
+
+
+def pc_offset(G, d):
+    o = pc.PyclipperOffset(2, 200)
+    o.AddPaths(G, pc.JT_MITER, pc.ET_CLOSEDPOLYGON)
+    return o.Execute(d)

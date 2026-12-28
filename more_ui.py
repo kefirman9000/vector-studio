@@ -3,7 +3,7 @@ styles have (motion illusions, soft blobs)."""
 import tkinter as tk
 from tkinter import ttk
 
-from vsg import anim, batch, clay, geoart76, geoart98, ratings
+from vsg import anim, batch, clay, geoart76, geoart98, press, ratings
 
 FAVORITES = "Favorites"
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "liquid_mind")        # styles that can take a logo of the user's own
@@ -12,12 +12,15 @@ ILLUSIONS = set(anim.TURNING) | {"orb_illusion", "orb_motion", "grind_marbles", 
 _ILLU = [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "normal", "Faster": "fast"}),
          ("illu_way", "Direction", {"As designed": "auto", "The other way": "back"}),
          ("illu_colors", "Colors of the illusion", {"Auto": "auto", **{v[0]: k for k, v in geoart76.ASK.items()}})]
-BALLS = ("grind_marbles", "haze_marbles", "grind_mirrors")                    # styles with balls that can be chosen
-_BALLS = [("ball_kind", "Balls", {v: k for k, v in geoart98.KINDS.items()}), ("ball_move", "What they do", {v: k for k, v in geoart98.MOVES.items()}),
-          ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"}), ("ball_size", "Size", {"Random": "auto", "Small": "small", "Big": "big"})]
+_turn = lambda names: {v: k for k, v in names.items()}
+# the window of the metal logos: (what it is about, [(setting, what it is called, {name: value} or (lowest, highest))])
+METAL = (("Effects", [("fx_all", "Whole picture", {**_turn(press.FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
+                      ("fx_page", "Background", _turn(press.FX)), ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})]),
+         ("Balls (styles that have them)", [("ball_kind", "Kind", _turn(geoart98.KINDS)), ("ball_move", "What they do", _turn(geoart98.MOVES)),
+                                            ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})]),
+         ("Size", [("logo_size", "Logo", (0.4, 1.1)), ("ball_scale", "Balls", (0.4, 2.0))]))
 LOOKS = (
-    (BALLS, _BALLS + _ILLU),
-    (("dot_eyes",), _BALLS + _ILLU[:2]),
+    (("dot_eyes",), _ILLU[:2]),
     (("eye_swarm",), _ILLU[:2]),
     (ILLUSIONS, _ILLU),
     (clay.STYLES, [("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()}),
@@ -33,6 +36,7 @@ class MoreMode:
         self._undo = []
         self.s_like = None
         self.s_looks = {key: tk.StringVar(value=next(iter(names))) for _st, rows in LOOKS for key, _lab, names in rows}
+        self.s_metal = {key: tk.DoubleVar(value=1.0) if isinstance(names, tuple) else tk.StringVar(value=next(iter(names))) for _t, rows in METAL for key, _lab, names in rows}
         known = {(c, k) for c, (_kd, m) in batch.CATEGORIES.items() for k in m.STYLES}
         pairs = lambda name: [p for p in (tuple(x.split("|", 1)) for x in self.ui.get(name) or [] if isinstance(x, str) and "|" in x) if p in known]
         self.s_favs = pairs("fav_styles")
@@ -243,6 +247,92 @@ class MoreMode:
         """A design is opened: show how it was made."""
         for key, _lab, names in self._looks_of(style):
             self.s_looks[key].set(next((n for n, v in names.items() if v == p.get(key, "auto")), next(iter(names))))
+
+    # ------------------------------------------------------------- the metal logos: effects, balls, sizes
+    def _metal_now(self):
+        """What is chosen in the window, as settings."""
+        return {key: round(self.s_metal[key].get(), 2) if isinstance(names, tuple) else names.get(self.s_metal[key].get(), next(iter(names.values())))
+                for _t, rows in METAL for key, _lab, names in rows}
+
+    def _metal_from(self, p):
+        for _t, rows in METAL:
+            for key, _lab, names in rows:
+                if isinstance(names, tuple):
+                    self.s_metal[key].set(p.get(key, 1.0))
+                else:
+                    self.s_metal[key].set(next((n for n, v in names.items() if v == p.get(key)), next(iter(names))))
+        self._metal_label()
+
+    def _metal_label(self):
+        """The button tells how many things are chosen."""
+        b = getattr(self, "_s_metal_btn", None)
+        if b is not None and b.winfo_exists():
+            first = {key: 1.0 if isinstance(names, tuple) else next(iter(names.values())) for _t, rows in METAL for key, _lab, names in rows}
+            n = sum(v != first[k] for k, v in self._metal_now().items())
+            b.configure(text=f"🎛 Effects, balls, size{f' ({n})' if n else '…'}")
+
+    def _metal_changed(self, _e=None):
+        self._metal_label()
+        self._b_later("_metal_go", 350)
+
+    def _metal_go(self):
+        now = self._metal_now()
+        if now == getattr(self, "_s_metal_was", None):
+            return
+        self._s_metal_was = now
+        if self._b_many():
+            return self._b_redraw(now)
+        self._simple_opt_changed("same")
+
+    def _metal_open(self):
+        """The window with all that can be changed on a metal logo. The designs behind it follow at once."""
+        win = getattr(self, "_s_metal_win", None)
+        if win is not None and win.winfo_exists():
+            win.lift()
+            return
+        win = self._s_metal_win = tk.Toplevel(self)
+        win.title("Metal logos: effects, balls, size")
+        win.transient(self)
+        win.resizable(False, False)
+        f = ttk.Frame(win, padding=16)
+        f.pack(fill="both", expand=True)
+        r = 0
+        for title, rows in METAL:
+            ttk.Label(f, text=title, style="Title.TLabel").grid(row=r, column=0, columnspan=2, sticky="w", pady=(0 if not r else 14, 4))
+            r += 1
+            for key, lab, names in rows:
+                ttk.Label(f, text=lab, style="Hint.TLabel").grid(row=r, column=0, sticky="w", padx=(0, 14), pady=3)
+                if isinstance(names, tuple):
+                    q = ttk.Frame(f)
+                    q.grid(row=r, column=1, sticky="w")
+                    say = ttk.Label(q, width=6, style="Hint.TLabel")
+
+                    def moved(_v=None, key=key, say=say, by_hand=True):
+                        v = self.s_metal[key].get()
+                        if abs(v - 1) < 0.04 and v != 1:                      # it catches at 100 %
+                            self.s_metal[key].set(1.0)
+                        say.configure(text=f"{self.s_metal[key].get() * 100:.0f}%")
+                        if by_hand:
+                            self._metal_changed()
+                    ttk.Scale(q, from_=names[0], to=names[1], variable=self.s_metal[key], length=190, command=moved).pack(side="left")
+                    say.pack(side="left", padx=(8, 0))
+                    moved(by_hand=False)
+                else:
+                    cb = ttk.Combobox(f, textvariable=self.s_metal[key], values=list(names), state="readonly", width=26)
+                    cb.grid(row=r, column=1, sticky="w", pady=3)
+                    cb.bind("<<ComboboxSelected>>", self._metal_changed)
+                r += 1
+
+        def reset():
+            self._metal_from({})
+            win.destroy()
+            self._metal_open()
+            self._metal_changed()
+        b = ttk.Frame(f)
+        b.grid(row=r, column=0, columnspan=2, sticky="we", pady=(16, 0))
+        ttk.Button(b, text="↺ Reset", command=reset).pack(side="left")
+        ttk.Button(b, text="Done", style="Accent.TButton", command=win.destroy).pack(side="right")
+        win.bind("<Escape>", lambda e: win.destroy())
 
     # ------------------------------------------------------------- a logo of the user's own
     def _own_logo_box(self):

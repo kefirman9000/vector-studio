@@ -10,8 +10,8 @@ import random
 
 import pyclipper as pc
 
-from . import params
-from .core import Doc
+from . import anim, metalfin, params
+from .core import Doc, subpaths
 from .geoart import AND, SUB, _clip, _out, _page
 from .geoart12 import Kit
 from .geoart14 import TAU, pen
@@ -438,7 +438,7 @@ def _metal(rng, W, H, look):
         U = [r for r in U if pc.Area(r) < 0 or pc.Area(r) > 0.012 * big]
         U = pc.SimplifyPolygons(U, pc.PFT_POSITIVE)
     xs, ys = [x / SC for r in U for x, _ in r], [y / SC for r in U for _, y in r]
-    f = min(0.88 * W / (max(xs) - min(xs)), 0.84 * H / (max(ys) - min(ys)))    # to the size of the page
+    f = min(0.88 * W / (max(xs) - min(xs)), 0.84 * H / (max(ys) - min(ys))) * metalfin.size()    # to the size of the page
     cx, cy = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
     U = _clip([[(int((W / 2 + (x / SC - cx) * f) * SC), int((H / 2 + (y / SC - cy) * f) * SC)) for x, y in r] for r in U], page, AND)
     k.frame(0, 0, m, page)
@@ -468,3 +468,33 @@ GENERATORS.update(_g98.GENERATORS)
 from . import geoart99 as _g99  # noqa: E402  dithered eyeballs
 STYLES.update(_g99.STYLES)
 GENERATORS.update(_g99.GENERATORS)
+
+
+def _pressed(make):
+    """A plain logo with the effects a user has chosen (vsg/press.py)."""
+    def design(rng, W, H, pal=None):
+        from . import press
+        seed = rng.getstate()
+        doc, inf = make(rng, W, H, pal)
+        if press.wanted() and not metalfin.CATCH and not anim.INSIDE.get():
+            fx = press.plan(seed)
+            logo = [(n, L) for n, L in doc.layers if n == "Logo"]
+            G = [q for _n, L in logo for s in L if s.fill for q in pc.SimplifyPolygons([[(int(x * SC), int(y * SC)) for x, y in r] for r in subpaths(s.path) if len(r) > 2],
+                                                                                      pc.PFT_EVENODD if s.evenodd else pc.PFT_NONZERO)]
+            if fx["page"] != "none":                                          # the page goes on under the letters: they may be turned in a video
+                back = Doc(W, H, doc.background)
+                for n, L in doc.layers:
+                    if n != "Logo":
+                        back.layer(n).extend(L)
+                press.vector(back, dict(fx, logo=fx["page"]), [], [], ("Behind",) * 3)
+                doc.layers[:] = [(n, L) for n, L in back.layers if n == "Behind"] + logo
+            if G and fx["logo"] != "none":
+                press.vector(doc, dict(fx, page="none"), _union(G), [], ("Behind", "Logo", "Logo"))
+                doc.layers.sort(key=lambda q: 0 if q[0] == "Behind" else 1 if q[0].startswith("Plate") else 2)
+        return doc, inf
+    return design
+
+
+for _k in list(GENERATORS):
+    if _k.startswith("metal_"):
+        GENERATORS[_k] = _pressed(GENERATORS[_k])

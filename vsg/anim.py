@@ -21,6 +21,7 @@ _SECS = contextvars.ContextVar("vector_studio_anim_secs", default=10.0)     # th
 QUICK = contextvars.ContextVar("vector_studio_quick", default=False)          # the design is only looked at: styles that are slow to draw may paint it (doc.paint)
 _ILLU = contextvars.ContextVar("vector_studio_anim_illusion", default=("auto", "auto"))     # motion illusions: how fast, which way
 TILT = contextvars.ContextVar("vector_studio_anim_tilt", default=None)     # (yaw, pitch) while a lettering is turned from side to side (sway.py)
+INSIDE = contextvars.ContextVar("vector_studio_anim_inside", default=False)     # while a design is drawn that another one lies on
 ROOM = contextvars.ContextVar("vector_studio_anim_room", default=1.0)     # the page is drawn this much larger all round, to be turned
 _ACT = contextvars.ContextVar("vector_studio_anim_action", default=None)     # None (varies by design), "calm", "lively"
 ACTIONS = {"auto": "Auto (varies; some mix two kinds or add a slow move)",
@@ -456,9 +457,10 @@ def draw(mod, style, seed, W, H, mood, season, params, tt, act=None, secs=10.0, 
     tok, tok2, tok3, tok4 = _T.set(tt), _SEED.set(seed), _ACT.set(act if act in ("calm", "lively", "clay") else None), _SECS.set(secs)
     ask = (lambda k: params.get(k, "auto")) if isinstance(params, dict) else (lambda k: getattr(params, k, "auto"))
     tok5 = _ILLU.set((ask("illu_speed"), ask("illu_way")))
+    from . import press
     try:
         base = None
-        if tt is not None and style in TURNING and not TILT.get():
+        if tt is not None and style in TURNING and not TILT.get() and not (style in ("phantom_grind", "grind_haze") and press.wanted(params)):
             base = _turned(mod, style, seed, W, H, mood, season, params, tt, secs)
         elif tt is not None:
             try:

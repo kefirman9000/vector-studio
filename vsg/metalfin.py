@@ -109,10 +109,15 @@ def bounds(U):
     return min(xs), min(ys), max(xs), max(ys)
 
 
+def size():
+    """How large the logo was asked for."""
+    return min(1.1, max(0.3, params.get().logo_size))
+
+
 def fit(layers, W, H, fx=0.88, fy=0.84):
     """Scale and centre [(polys, ...)] together on the page. Returns the layers and the scale."""
     x0, y0, x1, y1 = bounds([r for L in layers for r in L[0]])
-    f = min(fx * W * SC / max(1, x1 - x0), fy * H * SC / max(1, y1 - y0))
+    f = min(fx * W * SC / max(1, x1 - x0), fy * H * SC / max(1, y1 - y0)) * size()
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     g = lambda r: [(int(W / 2 * SC + (x - cx) * f), int(H / 2 * SC + (y - cy) * f)) for x, y in r]
     return [([g(r) for r in L[0]],) + tuple(L[1:]) for L in layers], f

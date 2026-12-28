@@ -10,7 +10,7 @@ import numpy as np
 import pyclipper as pc
 from PIL import Image
 
-from . import anim, params, sway
+from . import anim, params, press, sway
 from .core import Doc, Shape, mix, polygon, subpaths
 from .geoart import AND, SUB
 from .geoart69 import _areas
@@ -30,6 +30,7 @@ def _still(make, rng, W, H, room=1.0):
     def go():
         anim._T.set(None)
         anim.ROOM.set(room)
+        anim.INSIDE.set(True)
         anim.QUICK.set(make is grind_haze)
         return make(rng, W, H)
     return contextvars.copy_context().run(go)
@@ -58,7 +59,7 @@ class Glass:
                 kind = ch(["glass"] * 6 + ["mirror", "eye", "bubble", "mixed", "mixed"])
             move = ask.ball_move if ask.ball_move in MOVES and ask.ball_move != "auto" else ch(["rise", "rise", "bounce", "float"] if kind == "bubble" else ["bounce"] * 3 + ["float"] * 3 + ["circle"] * 2 + ["rise", "fall"])
             many = MANY.get(ask.ball_many) or ch([0.6, 1.0, 1.0, 1.35])
-            size = SIZE.get(ask.ball_size) or ch([0.85, 1.0, 1.0, 1.15])
+            size = (SIZE.get(ask.ball_size) or ch([0.85, 1.0, 1.0, 1.15])) * min(2.2, max(0.3, ask.ball_scale))
             o.kind = kind
         o.kinds = [ch(["glass", "glass", "mirror", "eye", "bubble"]) if kind == "mixed" else kind for _ in range(64)] if not classic else [kind] * 64
         o.turn = [(rng.random(), rng.random(), ch([-1, 1]), v(0, TAU)) for _ in range(64 if kind != "glass" or not classic else 0)]      # (eyes: how each looks about)
@@ -551,11 +552,21 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=
         yy, xx = np.mgrid[0:fh, 0:fw]
         out = out + ((xx * 0.7548776662 + yy * 0.5698402910) % 1.0).astype(np.float32)[..., None] - 0.5
     img = np.clip(out + 0.5, 0, 255).astype(np.uint8)
-    if (fw, fh) == (w, h):
-        return Image.fromarray(img)
-    if cv is not None:
-        return Image.fromarray(cv.resize(img, (w, h), interpolation=cv.INTER_AREA))
-    return Image.fromarray(img).resize((w, h), Image.BOX)
+    if (fw, fh) != (w, h):
+        img = cv.resize(img, (w, h), interpolation=cv.INTER_AREA) if cv is not None else np.asarray(Image.fromarray(img).resize((w, h), Image.BOX))
+    fx = getattr(glass, "fx", None)
+    if fx:
+        if _KEPT.get("mask", (None,))[0] != (kk, w, h):
+            d = Doc(under.width, under.height, "#000000")
+            d.layer("Letters").append(Shape(under.letters, "#FFFFFF", None, 0, evenodd=True))
+            q = w / glass.W
+            size = (round(under.width * q), round(under.height * q)) if tilt else (w, h)
+            _KEPT["mask"] = (kk, w, h), np.asarray(render(d, max(size)).convert("L").resize(size))
+        M = _KEPT["mask"][1]
+        if tilt:
+            M = sway.cover(M, *tilt, w, h, not soft)
+        img = press.paint(img, fx, M.astype(np.float32) / 255, [(x * w / glass.W, y * w / glass.W, r * w / glass.W, no) for x, y, r, no in over])
+    return Image.fromarray(img)
 
 
 def _read(P, x, y):
@@ -575,6 +586,7 @@ def _marbled(key, make, marbles=True, kind="glass"):
         if _KEPT.get("design", (None,))[0] != state:
             doc, inf = _still(make, rng, W, H, sway.ROOM if tilt else 1.0)
             _KEPT["design"] = state, doc, inf, Glass(rng, W, H, kind), rng.getstate()
+            _KEPT["design"][3].fx = press.plan(state[1])
         _s, under, inf, glass, after = _KEPT["design"]
         rng.setstate(after)
         inf = dict(inf)
@@ -629,6 +641,9 @@ def _marbled(key, make, marbles=True, kind="glass"):
                 out = [(pc.CleanPolygons(_areas(V - i * st / N, 0.0, g, x - 1.02 * r, y - 1.02 * r), 0.0016 * glass.m * SC), str(ring[(i * st) % N])) for i in range(lo + 1, hi)]
                 return str(ring[(lo * st) % N]), out
             _flat(doc, parts, B, glass, bare, soft, through if soft else None)
+            if glass.fx:
+                G = [[(int(a * SC), int(b * SC)) for a, b in r] for r in subpaths(under.letters) if len(r) > 2]
+                press.vector(doc, glass.fx, pc.SimplifyPolygons(G, pc.PFT_EVENODD), B, ("Page effect", "Logo effect", "Glass effect"))
         if not marbles:
             return doc, inf
         if inf.get("title_parts"):                                            # what stands over it is told in the title

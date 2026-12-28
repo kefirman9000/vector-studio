@@ -220,6 +220,19 @@ class Page:
         return out
 
 
+def cover(mask, yaw, pitch, w, h, solid):
+    """Where the letters of a page that is turned are seen, sides and all. mask: on the larger page."""
+    import numpy as np
+    from . import anim
+    cv = anim.opencv()
+    off = np.array([[1, 0, (w - mask.shape[1]) / 2], [0, 1, (h - mask.shape[0]) / 2], [0, 0, 1.0]])
+    out = None
+    for j in range(9 if solid else 1):
+        q = cv.warpPerspective(mask, _flat(yaw, pitch, 0.075 * min(w, h) * j / 8, w, h, 1.9 * max(w, h)) @ off, (w, h))
+        out = q if out is None else cv.max(out, q)
+    return out
+
+
 def lift(x, y, z, yaw, pitch, w, h):
     """Where something at the height z over the page is seen, and how much larger."""
     import numpy as np

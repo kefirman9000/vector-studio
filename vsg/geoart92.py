@@ -7,7 +7,7 @@ import numpy as np
 import pyclipper as pc
 from PIL import Image, ImageDraw
 
-from . import anim, metalfin, ownlogo, params
+from . import anim, metalfin, ownlogo, params, press
 from .core import Doc, Shape, mix, polygon
 from .geoart import AND, SUB, _out, _put
 from .geoart69 import _areas
@@ -64,7 +64,7 @@ def _tilted(key, make, rng, W, H):
 
 
 def phantom_grind(rng, W, H, pal=None):
-    if anim.t() is not None and anim.TILT.get():
+    if anim.t() is not None and anim.TILT.get() or press.wanted() and not anim.INSIDE.get():
         return _tilted("phantom_grind", phantom_grind, rng, W, H)
     ch = rng.choice
     m = min(W, H)
@@ -78,7 +78,7 @@ def phantom_grind(rng, W, H, pal=None):
     look = ch(LOOKS)
     U = _logo(rng, W0, H0, look, word)
     x0, y0, x1, y1 = metalfin.bounds(U)
-    f = min((0.80 if _own() else 0.90) * W0 * SC / (x1 - x0), 0.70 * H0 * SC / (y1 - y0))
+    f = min((0.80 if _own() else 0.90) * W0 * SC / (x1 - x0), 0.70 * H0 * SC / (y1 - y0)) * metalfin.size()
     cx, cy = W / 2, H / 2
     at = lambda x, y: [[(int(x * SC + (a - (x0 + x1) / 2) * f), int(y * SC + (b - (y0 + y1) / 2) * f)) for a, b in r] for r in U]
     S = Stage(W, H, bg, C, m)
@@ -165,7 +165,7 @@ HAZE = [("Rainbow", "#FFFFFF", ["#FF2E4A", "#FF7A1E", "#FFD21E", "#6EE83A", "#1F
 
 
 def grind_haze(rng, W, H, pal=None):
-    if anim.t() is not None and anim.TILT.get():
+    if anim.t() is not None and anim.TILT.get() or press.wanted() and not anim.INSIDE.get():
         return _tilted("grind_haze", grind_haze, rng, W, H)
     ch, v = rng.choice, rng.uniform
     m = min(W, H)
@@ -176,7 +176,7 @@ def grind_haze(rng, W, H, pal=None):
     word = _word(rng)
     U = _logo(rng, W0, H0, ch([q for q in LOOKS if q != "metal_web"]), word)
     x0, y0, x1, y1 = metalfin.bounds(U)
-    f = min(0.86 * W0 * SC / (x1 - x0), 0.66 * H0 * SC / (y1 - y0))
+    f = min(0.86 * W0 * SC / (x1 - x0), 0.66 * H0 * SC / (y1 - y0)) * metalfin.size()
     st = np.random.default_rng(rng.getrandbits(32))
     # ---- the logo on a grid, a little wider than the page
     px = m / 250
@@ -225,6 +225,7 @@ def grind_haze(rng, W, H, pal=None):
         doc = Doc(W, H, C[0])
         doc.add("Haze", Shape(polygon([(0, 0), (m * 1e-5, 0), (0, m * 1e-5)]), fill=ring[0]))
         doc.paint = (F, e - 2 - 0.5, px)
+        doc.letters = _put_path(_areas(_soft(ink, 1) - 0.0, 0.22, px, (0.5 - e) * px, (0.5 - e) * px))      # (for effects on the letters alone)
         return doc, told()
     t = 0.0 if anim.t() is None else _gone(anim.t(), anim.seconds()) / n
     doc = Doc(W, H, C[0])

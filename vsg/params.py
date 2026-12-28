@@ -64,6 +64,13 @@ class RenderParams:
     ball_move: str = "auto"       #   what they do (geoart98.MOVES); classic: as designs made before there was a choice
     ball_many: str = "auto"       #   auto | few | some | many
     ball_size: str = "auto"       #   auto | small | big
+    ball_scale: float = 1.0       #   and how large, from 0.4 to 2
+    logo_size: float = 1.0        # metal logos: how much of the page the lettering takes, from 0.4 to 1.1
+    fx_all: str = "none"          # an effect on the whole picture: a key of press.FX, or mix (a different one for every part)
+    fx_logo: str = "none"         #   on the logo alone
+    fx_balls: str = "none"        #   on the balls (press.BALL_FX)
+    fx_page: str = "none"         #   on what lies behind them
+    fx_grain: str = "medium"      #   how large its dots or pixels are: fine | medium | coarse
     logo_move: str = "auto"       # metal logos in videos: auto | tilt (they turn from side to side) | camera (the camera moves) (sway.MOVES)
     logo: str = ""                # a logo of the user's own in place of a word: its name in ownlogo.py
     logo_thorns: str = "some"     #   and what grows on it: none | some | lots
