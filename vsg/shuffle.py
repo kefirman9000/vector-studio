@@ -1,12 +1,12 @@
 """What comes next when nothing in particular is asked for: the Create page of the PC app and the phone page both
 draw their next design here.
 
-A plain draw over all styles kept coming back to the few categories that hold most of them. Here the category is
-drawn first (big ones a little more often, never one that was on screen a moment ago) and then a style in it that
-hasn't been shown for the longest while. `seen` is the memory: the picks so far, oldest first, kept between sessions."""
+It works like a deck of cards: every style of every category comes up once before any comes back (styles rated up come
+back sooner, those rated down later, hidden ones never), shuffled so that the same category or a look-alike does not
+follow itself. `seen` is the memory: the picks so far, oldest first, kept between sessions."""
 import random
 
-MEMORY = 1500
+MEMORY = 5000
 
 
 def _family(style):
@@ -25,29 +25,37 @@ def pick(pools, seen, weights=None, mix=None, rng=None):
     live = {c: v for c, v in live.items() if v} or full
     if mix:
         live = {c: v for c, v in live.items() if float(mix.get(c) or 0) > 0} or live
-    cats = list(live)
-    odds = []
-    if mix and any(float(mix.get(c) or 0) > 0 for c in cats):
-        odds = [float(mix.get(c) or 0) for c in cats]                 # the user's own shares are kept as they are
-    else:
-        n = len(cats)
-        gap = {}
-        for i, (c, _s) in enumerate(reversed(seen[-4 * n:] if n else [])):
-            gap.setdefault(c, i)                                      # how many designs ago
-        rest = min(8, n // 3)
-        for c in cats:
-            g = gap.get(c, 10 ** 6)
-            odds.append(0.0 if g < rest else sum(w(c, s) or 1e-3 for s in live[c]) ** 0.5 * min(1.0, (g + 1) / (0.6 * n)))
-    if not any(odds):
-        odds = [1.0] * len(cats)
-    cat = r.choices(cats, odds)[0]
-    styles = live[cat]
-    mine = [s for c, s in reversed(seen) if c == cat]                 # newest first
-    last = list(dict.fromkeys(s for s in mine if s in styles))
-    old = set(last[:int(0.75 * len(styles))])                         # most others get their turn before one returns
-    fresh = [s for s in styles if s not in old] or styles
-    near = [_family(s) for s in mine[:4]]
-    return cat, r.choices(fresh, [(w(cat, s) or 1e-3) * (0.15 if _family(s) in near else 1.0) for s in fresh])[0]
+    if mix and any(float(mix.get(c) or 0) > 0 for c in live):         # the user's own shares are kept as they are
+        cats = list(live)
+        cat = r.choices(cats, [float(mix.get(c) or 0) for c in cats])[0]
+        live = {cat: live[cat]}
+    count = {}
+    for p in seen:
+        count[p] = count.get(p, 0) + 1
+    cards = [(c, s) for c, v in live.items() for s in v]
+    turn = {p: (count.get(p, 0) + 1) / max(w(*p), 1e-3) - 1 for p in cards}      # how many rounds it is ahead
+    just = set([p for p in seen if p in turn][-min(300, max(1, int(0.35 * len(cards)))):] if len(cards) > 1 else [])
+    deck = [p for p in cards if p not in just] or cards
+    low = min(turn[p] for p in deck)
+    left = [p for p in deck if turn[p] < low + 0.5]                   # still to come in this round
+    few = max(2, min(40, len(cards) // 10))
+    if len(left) < few:                                               # the last few cards: the next round is shuffled in
+        left = sorted(deck, key=lambda p: turn[p])[:few]
+    size = {}
+    for c, _s in left:
+        size[c] = size.get(c, 0) + 1
+    ago = {}
+    for i, (c, _s) in enumerate(reversed(seen[-12:])):
+        ago.setdefault(c, i)                                          # how many designs ago
+    rest = lambda c: min(8, int(0.40 * len(left) / size[c]))          # a category with a third of the cards may come every other time
+    good = [p for p in left if ago.get(p[0], 99) >= rest(p[0])] or left
+    big = max(size, key=size.get)                                     # the largest one waits now and then, and has to make up for it, or it would be left over
+    share = size[big] / len(left)
+    if share > 0.15 and len(size) > 1 and any(p[0] == big for p in good):
+        mine = r.random() < min(0.92, share / max(0.08, 1 - rest(big) * share))
+        good = [p for p in good if (p[0] == big) == mine] or good
+    near = {_family(s) for _c, s in seen[-10:]}
+    return r.choices(good, [0.12 if _family(s) in near else 1.0 for _c, s in good])[0]
 
 
 def remember(seen, cat, style):

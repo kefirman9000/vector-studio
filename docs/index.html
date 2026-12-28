@@ -477,7 +477,7 @@ const jobs = {};
 function made(data) {
   const url = URL.createObjectURL(new Blob([data.svg], { type: "image/svg+xml" }));
   delete data.svg;
-  if (data.picked) { seen.push(data.category + "|" + data.style); seen = seen.slice(-1500); store.set("vs_seen", seen); }     // the next visit goes on from here
+  if (data.picked) { seen.push(data.category + "|" + data.style); seen = seen.slice(-5000); store.set("vs_seen", seen); }     // the next visit goes on from here
   delete data.picked;
   return Object.assign(data, { url });
 }

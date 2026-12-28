@@ -903,11 +903,10 @@ class SimpleMode:
         video_style = None
         if cat == VIDEO:                 # a scene that makes a real video, styles you liked a bit more often
             pairs = self._video_pairs()
-            try:
-                rw = ratings.style_weights()
-            except Exception:
-                rw = {}
-            cat, video_style, _w = random.choices(pairs, [w * rw.get((c, st), 1.0) for c, st, w in pairs])[0]
+            pools = {}
+            for c, st, _w in pairs:
+                pools.setdefault(c, []).append(st)
+            cat, video_style = self._shuffle_pick(None, found={"pools": pools, "weights": {(c, st): 1.0 for c, st, _w in pairs}})
         hol = self.s_holiday.get()
         season = "random" if hol == RANDOM_HOLIDAY else next((k for k, s in seasons.SEASONS.items() if s["label"] == hol), None)
         any_style = found = None

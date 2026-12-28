@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.259.1
+
+- **Scrolling through Anything now goes through every style**: like a deck of cards, each comes up once before any comes back, and those not seen yet come first. Styles rated down come back later, those rated up sooner. The same goes for Videos, for Any style within a category, and for the phone page.
+
 ## 1.259.0
 
 - **Holiday illusions** that stand still while their colours run: St Patrick's Day (rainbows, pots of gold, clovers, hats), Easter (bunnies, chicks, eggs, daisies), Halloween (cobweb, haunted moon, pumpkins, bats) and the Fourth of July (stars and stripes, fireworks, rockets).

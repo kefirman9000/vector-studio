@@ -1,5 +1,5 @@
 {
-"build": "e064d3d389",
+"build": "0a3015ba5d",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -332,7 +332,7 @@
 "vsg/science.py": "fc9cdcf2ed",
 "vsg/science2.py": "9815b9ae4c",
 "vsg/seasons.py": "2688f875e3",
-"vsg/shuffle.py": "127d681fec",
+"vsg/shuffle.py": "17a9eae77a",
 "vsg/sites.py": "45737e8d26",
 "vsg/smoothing.py": "cc6bcfbe3e",
 "vsg/social.py": "6039164009",
@@ -365,7 +365,7 @@
 "vsg/uploader.py": "d83f441a1b",
 "vsg/valentine2.py": "abbc3599fa",
 "vsg/valentines.py": "a6b9a081a4",
-"vsg/version.py": "dabf13aff1",
+"vsg/version.py": "1d43d68a1f",
 "vsg/vidfx.py": "ff3b0904e0",
 "vsg/wallpaper.py": "2cd24cba73",
 "vsg/waves2.py": "e3786ffe39",
