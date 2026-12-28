@@ -364,7 +364,13 @@ def _flat(doc, parts, B, glass, bare, soft, seen_soft=None):
             _mark(doc, D, shade(under, k))
             for G, c in seen:
                 _mark(doc, _clip(G, D, AND), shade(c, k))
-        _mark(doc, _clip(_clip(_disc(x, y, r * 1.004), _disc(x, y, r - (0.0014 if kind == "bubble" else 0.0035) * m), SUB), page, AND), "#FFFFFF" if kind == "bubble" else DARK)
+        D = _clip(_clip(_disc(x, y, r * 1.002), _disc(x, y, r - (0.0014 if kind == "bubble" else 0.0024) * m), SUB), page, AND)
+        if kind == "bubble":
+            _mark(doc, D, "#FFFFFF")
+        else:                                                                 # no black line: the glass only gets a little deeper there, in its own colours
+            _mark(doc, D, mix(DARK, under, 0.40))
+            for G, c in (seen[::3] if soft else seen):
+                _mark(doc, _clip(G, D, AND), mix(DARK, c, 0.40))
         for P, white in _shines(x, y, r):
             D, k = _clip(_polys([P]), page, AND), 0.80                        # a pale sheen: what is seen in the glass shows through it
             _mark(doc, D, mix(shade(under, k), "#FFFFFF", SHEEN * white))
@@ -397,7 +403,7 @@ def _eye(doc, parts, x, y, r, no, glass, bare, soft, seen_soft, page):
             side.append(((a - (w - q) / n * wd, b + (u - p) / n * wd), (a + (w - q) / n * wd, b - (u - p) / n * wd)))
         _mark(doc, _clip(_union(_polys([[q[0] for q in side] + [q[1] for q in side][::-1]])), ball, AND), "#D8364A")
     rim = lambda q: _clip(_polys([[to(q, TAU * i / 90) for i in range(90)]]), ball, AND)
-    _mark(doc, rim(IRIS * 1.07), DARK)
+    _mark(doc, rim(IRIS * 1.07), mix(DARK, bare, 0.28))
     cx, cy = x + gx * r, y + gy * r
     e = r * math.sin(IRIS)                                                    # the iris is a small marble of its own, over the page round the eye
     lens = Glass.lens(glass, cx, cy, e, "glass")
@@ -533,7 +539,7 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=
         else:
             got = P[gy.astype(np.int32), gx.astype(np.int32)]
         C = look(got)
-        lit = 1 - 0.52 * np.clip((D - 0.62) / 0.38, 0, 1) ** 1.8 - 0.12 * np.clip(-(A * 0.5 + B_ * 0.8), 0, 1)
+        lit = 1 - 0.44 * np.clip((D - 0.62) / 0.38, 0, 1) ** 1.8 - 0.12 * np.clip(-(A * 0.5 + B_ * 0.8), 0, 1)
         if kind == "bubble":
             an = np.arctan2(B_, A)
             q = (D * 1.6 + 0.16 * np.sin(2 * an + glass.turn[no % 64][3]) + 0.10 * np.sin(3 * an - TAU * anim.per_loop(5) * now) + no * 0.37) % 1.0 * 5
@@ -565,7 +571,7 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=
             C = ink + (C - ink) * (1.0 - 0.45 * np.clip((ang / IRIS - 0.45) / 0.55, 0, 1) ** 1.5)[..., None]
             C = C * np.clip((ang - PUPIL) / e, 0, 1)[..., None]
             rim = np.clip((IRIS * 1.07 - ang) / e, 0, 1)
-            C = C + (ink - C) * np.clip((ang - IRIS) / e + 0.5, 0, 1)[..., None]
+            C = C + (ink - C) * (0.72 * np.clip((ang - IRIS) / e + 0.5, 0, 1))[..., None]
             C = W_ + (C - W_) * rim[..., None]
             lit = 1 - 0.30 * np.clip((D - 0.80) / 0.20, 0, 1) ** 2
         elif kind == "mirror":                                                # chrome: deep at its rim, bright from above
@@ -581,8 +587,8 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=
         if kind != "eye":
             white = np.maximum(white, 0.75 * SHEEN * np.clip((0.07 - np.hypot(A - 0.50, B_ - 0.56)) / e, 0, 1))
         C = C + (255 - C) * np.clip(white, 0, 1)[..., None]
-        edge = np.clip((D - 1) * r / (0.0032 * min(fw, fh)) + 1, 0, 1)
-        C = C + ((255 if kind == "bubble" else ink) - C) * ((0.35 if kind == "bubble" else 0.8) * edge)[..., None]
+        edge = np.clip((D - 1) * r / (0.0026 * min(fw, fh)) + 1, 0, 1)
+        C = C + ((255 if kind == "bubble" else ink) - C) * ((0.35 if kind == "bubble" else 0.22) * edge)[..., None]
         c = cover[on][..., None]
         sub[on] = sub[on] * (1 - c) + C * c
     if soft:                                                                  # what stands between two levels is spread evenly

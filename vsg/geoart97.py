@@ -355,8 +355,9 @@ def orb_motion(rng, W, H, pal=None):
         g.put(on & (u < 0.72), 0, 0, [f(c) for c in ring], ph)
         g.put(on & (u >= 0.72) & ~solid, 0, 0, [f(c) for c in plain])
         g.put(on & (u >= 0.72) & solid, 0, 0, [f(C[0])] * 2)
-    g.put(edge, 0, 0, [mix(C[0], "#05020F", 0.4)] * 2)
-    g.put(shine == 1, 0, 0, ["#FFFFFF"] * 2)
+    g.put(edge, 0, 0, [mix(C[0], C[1], 0.30)] * 2)
+    jj, ii = np.indices(shine.shape)
+    g.put((shine == 1) & ((ii + jj) % 2 == 0), 0, 0, ["#FFFFFF"] * 2)         # every other pixel: the glass shows through its sheen
     g.put(shine == 2, 0, 0, [mix(C[4], "#FFFFFF", 0.65)] * 2)
     doc = Doc(W, H, g.bg)
     if anim.t() is not None or anim.QUICK.get():                              # for a video or a first look the cells are painted

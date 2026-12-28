@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.265.2
+
+- No black outline round the marbles, mirror balls and eyeballs any more: the glass only gets a little deeper at its rim, in its own colours. The pixel glass balls have a see-through sheen too.
+
 ## 1.265.1
 
 - The light mirrored in the marbles is a see-through sheen: the design shows through it, in pictures and in videos.
