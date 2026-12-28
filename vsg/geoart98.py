@@ -42,7 +42,7 @@ MOVES = {"auto": "Random", "bounce": "Bounce round the screen", "float": "Float 
 MANY, SIZE = {"few": 0.45, "some": 1.0, "many": 1.9}, {"small": 0.68, "big": 1.4}
 
 
-LOOKS = {"auto": "Random", "jump": "Jump, like real eyes", "glide": "Glide"}
+LOOKS = {"auto": "Random", "jump": "Natural (jump to the next spot)", "glide": "Slow glide"}
 
 
 def _leaps(own, period=0.95):
@@ -300,6 +300,9 @@ def _mark(doc, G, col):
         doc.add("Glass", Shape(_to_path(G), fill=col, evenodd=True))
 
 
+SHEEN = 0.42                                                          # how white the window mirrored in a marble is
+
+
 def _shines(x, y, r):
     """The window mirrored in a marble, and the small light opposite: [(outline, how white)]."""
     arc = lambda lo, hi, a0, a1: [(x + r * lo * math.cos(a0 + (a1 - a0) * i / 14), y + r * lo * math.sin(a0 + (a1 - a0) * i / 14)) for i in range(15)] + [(x + r * hi * math.cos(a1 - (a1 - a0) * i / 14), y + r * hi * math.sin(a1 - (a1 - a0) * i / 14)) for i in range(15)]
@@ -363,7 +366,10 @@ def _flat(doc, parts, B, glass, bare, soft, seen_soft=None):
                 _mark(doc, _clip(G, D, AND), shade(c, k))
         _mark(doc, _clip(_clip(_disc(x, y, r * 1.004), _disc(x, y, r - (0.0014 if kind == "bubble" else 0.0035) * m), SUB), page, AND), "#FFFFFF" if kind == "bubble" else DARK)
         for P, white in _shines(x, y, r):
-            _mark(doc, _clip(_polys([P]), page, AND), mix("#808080", "#FFFFFF", white))
+            D, k = _clip(_polys([P]), page, AND), 0.80                        # a pale sheen: what is seen in the glass shows through it
+            _mark(doc, D, mix(shade(under, k), "#FFFFFF", SHEEN * white))
+            for G, c in (seen[::3] if soft else seen):
+                _mark(doc, _clip(G, D, AND), mix(shade(c, k), "#FFFFFF", SHEEN * white))
 
 
 FILM = ["#FF8AE0", "#8AE8FF", "#FFF08A", "#9AFFB8", "#B8A0FF"]
@@ -569,10 +575,11 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=
         white = (0.0 if kind == "eye" else 0.42) * np.clip((A * 0.45 + B_ * 0.75) * D - 0.42, 0, 1) * 1.6 + 0.10 * np.clip(-(A * 0.55 + B_ * 0.8) - 0.2, 0, 1)
         an = np.arctan2(B_, A)
         e = 1.6 / r
-        for lo, hi, a0, a1, w_ in ((0.70, 0.86, -2.62, -2.02, 0.96), (0.70, 0.86, -1.94, -1.72, 0.96)):
+        for lo, hi, a0, a1, w_ in ((0.70, 0.86, -2.62, -2.02, 1.0), (0.70, 0.86, -1.94, -1.72, 1.0)):
+            w_ = 0.66 if kind == "eye" else SHEEN * (0.45 + 0.85 * np.clip((D - lo) / (hi - lo), 0, 1))      # (a sheen, brighter towards the rim)
             white = np.maximum(white, w_ * np.clip(np.minimum(D - lo, hi - D) / e, 0, 1) * np.clip(np.minimum(an - a0, a1 - an) * D / e, 0, 1))
         if kind != "eye":
-            white = np.maximum(white, 0.8 * np.clip((0.07 - np.hypot(A - 0.50, B_ - 0.56)) / e, 0, 1))
+            white = np.maximum(white, 0.75 * SHEEN * np.clip((0.07 - np.hypot(A - 0.50, B_ - 0.56)) / e, 0, 1))
         C = C + (255 - C) * np.clip(white, 0, 1)[..., None]
         edge = np.clip((D - 1) * r / (0.0032 * min(fw, fh)) + 1, 0, 1)
         C = C + ((255 if kind == "bubble" else ink) - C) * ((0.35 if kind == "bubble" else 0.8) * edge)[..., None]

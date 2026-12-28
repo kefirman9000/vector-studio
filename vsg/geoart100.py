@@ -145,7 +145,14 @@ class Screen:
         if o.with_ in ("lava", "both"):
             v = rng.uniform
             o.wax = ch([o.face, [o.sun[0], o.sun[1], o.block[0], o.block[1]], [light, C[0], C[-1], mix(C[-1], dark, 0.6)]])
-            o.lumps = []
+            o.lumps, o.hug = [], None
+            from .export import render
+            d = Doc(W, H, "#000000")
+            for q in shapes:
+                d.add("x", Shape(_to_path(off(q, 0.012 * m)), fill="#FFFFFF"))
+            M = np.asarray(render(d, max(o.cols, o.rows) * 2, supersample=1).convert("L").resize((o.cols, o.rows))) > 110
+            if M.any():
+                o.hug = np.minimum(0.97, 0.97 * np.exp(-_far(M) * o.cell / m / 0.022)).astype(np.float32)
             n = ch([9, 11, 13]) if W > H else 9
             for i in range(n):
                 o.lumps.append(((i + 0.5 + v(-0.3, 0.3)) / n * W / m, v(0.055, 0.115), v(0, 1), v(0.36, 0.60), v(-0.10, 0.10), v(0, 1)))
@@ -179,6 +186,8 @@ class Screen:
                 y = h / 2 + far * h * math.sin(TAU * (kk * T + p)) * 1.05
                 xx = x + side * math.sin(TAU * (kk * T + q))
                 F = F + r * r / ((X - xx) ** 2 + ((Y - y) * (0.86 + 0.12 * math.cos(TAU * (kk * T + p)) ** 2)) ** 2 + 1e-4)
+            if o.hug is not None:                                             # the letters are of the same stuff: wax that comes near runs to them
+                F = F + o.hug
             on = F > 1.0
             z = np.sqrt(np.clip(1 - 1 / np.maximum(F, 1), 0, 1))              # how far it stands out
             gy, gx = np.gradient(z)

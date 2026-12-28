@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.265.1
+
+- The light mirrored in the marbles is a see-through sheen: the design shows through it, in pictures and in videos.
+- Low-res lettering with lava: wax that comes near runs to the letters and clings to them.
+- The two ways the eyes move are called "Natural (jump to the next spot)" and "Slow glide".
+
 ## 1.265.0
 
 - **Low-res lettering**: graffiti and metal logos in coarse, smeared pixels, mostly over trippy running colours, with balls, bubbles or lava.
