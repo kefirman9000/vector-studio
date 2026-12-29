@@ -1253,7 +1253,7 @@ class SimpleMode:
             for _ in range(need):
                 s, style, seed = self._pf_new_job()
                 try:
-                    fut = pool.submit(prefetch.draw, s["category"], style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"],
+                    fut = prefetch.submit("ahead", s["category"], style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"],
                                       self._s_preview_side(), s.get("must", ()))
                 except Exception:
                     prefetch.mark_broken()
@@ -1856,6 +1856,32 @@ class SimpleMode:
         mod = batch.CATEGORIES[s["category"]][1]
 
         side = self._s_preview_side()
+        from vsg import prefetch
+        prefetch.drop("card")                        # an earlier one nobody waits for any more
+        if getattr(self, "_pf_key", None) != self._pf_sig():
+            prefetch.drop("ahead")                   # drawn ahead for options that were changed since
+        if prefetch.ready():                         # not in here: drawing would hold up the window
+            try:
+                fut = prefetch.submit("card", s["category"], style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"], side, s.get("must", ()) if new else ())
+            except Exception:
+                prefetch.mark_broken()
+            else:
+                def done(f):
+                    if f.cancelled() or gen != self.s_gen:
+                        return
+                    try:
+                        img, meta, season = f.result()
+                    except Exception as e:
+                        if type(e).__name__ == "BrokenProcessPool":
+                            prefetch.mark_broken()   # draw it in here after all
+                            self.q.put((None, {"call": lambda: gen == self.s_gen and self._simple_render(s, style, seed, 0, new)}))
+                        else:
+                            self.q.put((f"Preview failed: {e}", {}))
+                        return
+                    self.q.put((None, {"sprev": (gen, {"s": s, "style": style, "seed": meta.pop("_seed", seed), "made": meta.pop("_made", {}),
+                                                       "img": img, "meta": meta, "season": season})}))
+                fut.add_done_callback(done)
+                return
 
         def work():
             try:

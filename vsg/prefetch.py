@@ -2,9 +2,13 @@
 are drawn at once on a multi-core PC. Falls back to the caller's own thread if processes can't be started."""
 import os
 import threading
+from concurrent.futures import CancelledError, Future
+from concurrent.futures.process import BrokenProcessPool
 
 _pool = None
 _broken = False
+_card = None                   # one more process, only for the design somebody is looking at an empty card for
+_warm = False                  # that one has loaded the design code
 _lock = threading.Lock()
 
 
@@ -32,6 +36,14 @@ def warm():
     """Start the worker processes and load the design code in them, from a background thread, so neither the start
     of the processes nor their first imports ever hold up the window."""
     def go():
+        global _warm
+        try:
+            q = _card_pool()
+            if q is not None:
+                q.submit(_warm_job).result(timeout=120)
+                _warm = True
+        except Exception:
+            pass
         p = pool()
         if p is not None:
             try:
@@ -84,22 +96,101 @@ def _make_pool():
     return _pool
 
 
+def _card_pool():
+    global _card
+    if pool() is None:
+        return None
+    with _lock:
+        if _card is None and not _broken:
+            import multiprocessing as mp
+            from concurrent.futures import ProcessPoolExecutor
+            _card = ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn"), initializer=_lower_priority)
+        return _card
+
+
+class _Line:
+    """Drawings waiting for a free process. They wait here and not in the pool, which takes jobs in ahead of time and can't
+    give those back: so all but the ones being drawn right now can still be dropped."""
+
+    def __init__(self, where):
+        self.where, self.wait, self.busy, self.lock = where, [], 0, threading.Lock()
+
+    def add(self, what, args):
+        out = Future()
+        with self.lock:
+            self.wait.append((what, out, args))
+        self.feed()
+        return out
+
+    def drop(self, what):
+        with self.lock:
+            gone = [w for w in self.wait if w[0] == what]
+            self.wait = [w for w in self.wait if w[0] != what]
+        for _w, out, _a in gone:                     # (this runs their callbacks: not inside the lock)
+            out.cancel()
+
+    def feed(self):
+        while True:
+            p = self.where()
+            with self.lock:
+                if not self.wait or (p is not None and self.busy >= p._max_workers):
+                    return
+                _what, out, args = self.wait.pop(0)
+                if not out.set_running_or_notify_cancel():
+                    continue
+                self.busy += 1
+            try:
+                if p is None:
+                    raise BrokenProcessPool("no drawing processes")
+                p.submit(draw, *args).add_done_callback(lambda f, out=out: self.done(f, out))
+            except Exception as e:
+                with self.lock:
+                    self.busy -= 1
+                out.set_exception(e)
+
+    def done(self, f, out):
+        with self.lock:
+            self.busy -= 1
+        self.feed()                                  # the next one starts before this one is looked at
+        e = CancelledError() if f.cancelled() else f.exception()
+        if e is not None:
+            out.set_exception(e)
+        else:
+            out.set_result(f.result())
+
+
+_ahead, _now = _Line(lambda: pool()), _Line(lambda: _card_pool())
+
+
+def ready():
+    """Is the process for the design on the card up, so that it starts right away?"""
+    return _warm and not _broken and _card is not None
+
+
+def submit(what, *args):
+    """Have a process draw() a design. what: what it is for, so that drop(what) can take back those nobody waits for any
+    more; "card" (the one design being looked at) has a process of its own and never waits behind the others."""
+    return (_now if what == "card" else _ahead).add(what, args)
+
+
+def drop(what):
+    """Take back the drawings that have not been started yet. Without this, the designs of a category that was just left
+    are all still drawn before the first one of the new category."""
+    (_now if what == "card" else _ahead).drop(what)
+
+
 def mark_broken():
-    global _pool, _broken
+    global _broken
     _broken = True
-    try:
-        if _pool:
-            _pool.shutdown(wait=False, cancel_futures=True)
-    except Exception:
-        pass
-    _pool = None
+    shutdown()
 
 
 def shutdown():
-    global _pool
-    if _pool:
-        try:
-            _pool.shutdown(wait=False, cancel_futures=True)
-        except Exception:
-            pass
-        _pool = None
+    global _pool, _card
+    for p in (_pool, _card):
+        if p:
+            try:
+                p.shutdown(wait=False, cancel_futures=True)
+            except Exception:
+                pass
+    _pool = _card = None

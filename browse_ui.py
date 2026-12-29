@@ -150,7 +150,9 @@ class BrowseMode:
 
     def _b_restart(self):
         """Clear the wall and fill it with new designs from the current options."""
+        from vsg import prefetch
         self.b_gen += 1
+        prefetch.drop("wall")                                 # what was still to be drawn for the old options
         self._b_sig = self._pf_sig()
         self.b_items, self.b_wait, self.b_fails, self.b_cleared = [], 0, 0, 0
         self.b_stale = 0
@@ -202,7 +204,7 @@ class BrowseMode:
             pool = prefetch.pool()
             if pool is not None:
                 try:
-                    pool.submit(prefetch.draw, *args).add_done_callback(lambda f, done=done: done(f.result))
+                    prefetch.submit("wall", *args).add_done_callback(lambda f, done=done: done(f.result))
                     continue
                 except Exception:
                     prefetch.mark_broken()

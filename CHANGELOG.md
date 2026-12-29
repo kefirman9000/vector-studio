@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.277.1
+
+- **Switching category is quicker** (Create, Scroll): designs still waiting to be drawn for the category you left are dropped, so the new ones come sooner.
+- **No more freezes when clicking through categories quickly** (Create, One by one): the design on the card is drawn in a background process of its own instead of inside the window.
+
 ## 1.277.0
 
 - **Click a blob**: open a design with blobs in the large view and click any one of them to give just that one an effect: 5% quality, dithered, big pixels, CMYK dots, engraved lines, smooth and more. Click others for other effects; "Clear all" takes them off again. They stay when you change the colors or the background.
