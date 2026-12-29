@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.272.0
+
+- **Classic lava lamps** (Retro & abstract): one to eight lamps with a metal cap and stand, warm pinhole lights in the base (zigzag, spiral or none) and wax lit from below. Pick the wax, the metal (silver, black, gold, copper, painted, or every lamp its own), the room (cozy, dark, colored wall, seventies stripes, wood panels, night lights, checkered floor, or trippy waves, swirls, sunbursts and rings that move), how many, and smooth or dithered.
+- **Endless zoom into a fractal cube** (Retro & abstract): a flight into a cube made of cubes that never ends, dithered, in smooth colors or flat, with shapes of its own every time. The still fractals are unchanged.
+- **Infinite frame kaleidoscope**: its videos now fly into the frames without end, and its colors have no steps.
+- **Effects on single parts** of these: dither, low quality, CMYK dots and the rest on just the wax, just the lamps, just the background; on the faces or the holes of the cube; on the frames, the tiles or the background; and in the fractal flower tunnels on what floats in front or the tunnel alone.
+- **All options in one panel, in every category**: colors, effects (low quality, dithering, CMYK dots, engraved lines ...), and size, amount, thickness and randomness of the shapes. Only what does something in the chosen style is offered. Each category keeps its own picks, and a line at the top says when picks are on; Reset clears them.
+
 ## 1.271.2
 
 - **Folded stripes with running colors**: no more steps in the colors, in pictures or in videos, and the point where a sheet begins is never seen on the page. A sheet no longer twitches in videos.

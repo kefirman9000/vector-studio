@@ -42,15 +42,17 @@ def settle(p, style, seed):
         return p
     pool = [k for k in ((p.get("fx_pool") if isinstance(p, dict) else getattr(p, "fx_pool", "")) or "").split(",") if k in REAL + ["jpeg"]]
     if pool and get("fx_all") in ("none", "auto"):                            # effects were ticked: this design gets of those
-        from .graffiti import STYLES as graf
+        from .metal import STYLES as metal
         g = random.Random(f"pool{style}{seed}")
-        pool = [k for k in pool if k != "jpeg" or style not in graf] or ["pixel"]
         on = p.get("fx_on", "auto") if isinstance(p, dict) else p.fx_on
-        balls = style in BALLED
-        free = [k for k in ("fx_logo", "fx_page", "fx_balls") if get(k) in ("none", "auto")]
+        mine = parted().get(style)
+        balls = style in BALLED or mine and "fx_balls" in mine
+        free = [k for k in ("fx_logo", "fx_page", "fx_balls") if get(k) in ("none", "auto") and (not mine or k in mine)]
         out = {"fx_all": "none", "fx_pool": ""}
+        if style not in metal and (style in WHOLE or not _own(style)):        # one picture all over
+            on = "all"
         if on == "auto":
-            on = g.choice(["all", "all", "logo", "logo", "page"] + (["balls"] * 2 if balls else []) + (["each"] * 2 if len(pool) > 1 else []))
+            on = g.choice(["all", "all", *(["logo"] * 2 if not mine or "fx_logo" in mine else []), "page"] + (["balls"] * 2 if balls else []) + (["each"] * 2 if len(pool) > 1 else []))
         if on == "all":
             out["fx_all"] = g.choice(pool)
         elif on == "each":
@@ -90,7 +92,7 @@ def plan(seed, metal=False):
         return None
     p, g = params.get(), random.Random(zlib.crc32(repr(seed).encode()))
     some = REAL + ["jpeg"] if metal and p.word_set >= 3 else REAL
-    one = lambda v: g.choice(some) if v == "random" else v if v in some or v == "jpeg" and metal else "none"
+    one = lambda v: g.choice(some) if v == "random" else v if v in some or v == "jpeg" else "none"
     if p.fx_all not in ("none", "auto", "mix"):
         a = one(p.fx_all)
         part = lambda v: a if p.word_set < 4 or v in ("none", "auto", "mix") else one(v)        # what was picked for one part goes before
@@ -364,6 +366,14 @@ WHOLE = {"love_silk", "love_melt", "orb_illusion", "orb_motion"}              # 
 _AREA = {}
 
 
+def parted():
+    """Styles that tell their parts themselves (doc.parts): {style: what the settings fx_logo, fx_balls and fx_page mean there}."""
+    from . import geoart103
+    front = {"fx_balls": "Lava or balls in front", "fx_page": "The tunnel"}
+    return {"lava_classic": {"fx_logo": "The wax", "fx_balls": "The lamps", "fx_page": "The background"}, "fractal_dive": {"fx_logo": "The faces", "fx_page": "The holes"},
+            "zoom_frames": {"fx_logo": "The frames", "fx_balls": "The tiles", "fx_page": "The background"}, **{k: front for k in geoart103.ALL - set(geoart103.METAL)}}
+
+
 def scenes():
     """The motion illusions that take effects (their shapes stand still, only the colours run)."""
     from . import anim
@@ -371,7 +381,23 @@ def scenes():
 
 
 def takes(style):
-    return style.startswith("graf_") and style != "graf_lofi" or style in scenes()
+    """Does dress() put the effects on it? (The metal logos see to it themselves; flags stay as they are.)"""
+    return _own(style) or not _never(style)
+
+
+def _own(style):
+    """Styles whose parts can be told apart."""
+    return style.startswith("graf_") and style != "graf_lofi" or style in scenes() or style in parted()
+
+
+_NEVER = set()
+
+
+def _never(style):
+    if not _NEVER:
+        from . import batch, metal
+        _NEVER.update(metal.STYLES, batch.CATEGORIES["Flags of the world"][1].STYLES, {"graf_lofi"})
+    return style in _NEVER or "flag" in style
 
 
 def _pieces(doc):
@@ -410,7 +436,7 @@ def _parts(doc, style, seed):
     """(the effects, {effect: polygons})."""
     fx = plan((style, seed))
     p = params.get()
-    if style in WHOLE:
+    if style in WHOLE or not _own(style):
         if fx is None or p.fx_all in ("none", "auto"):
             return None, None
         return dict(fx, logo=fx["page"]), {}
@@ -431,6 +457,14 @@ def _parts(doc, style, seed):
 def dress(doc, info, style, seed):
     """Put what was asked for on a finished design. Called for the still picture (vsg/batch.py) and for every frame of a video (vsg/anim.py)."""
     from . import anim
+    mine = getattr(doc, "parts", None)
+    if mine:                                                                  # it knows its parts itself
+        fx = plan((style, seed))
+        if fx:
+            over(doc, fx, mine.get("logo") or (lambda w, h: np.zeros((h, w), np.float32)), mine.get("round", ()), mine.get("balls"))
+            if info is not None:
+                told(info, fx, [fx["balls"][0]])
+        return doc
     if anim.t() is None and not anim.QUICK.get():
         fx, groups = _parts(doc, style, seed)
         if fx and style.startswith("graf_") and fx["page"] != "none":         # the wall goes on under the writing: that may float in a video

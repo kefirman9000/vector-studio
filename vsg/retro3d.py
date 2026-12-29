@@ -1072,3 +1072,9 @@ GENERATORS.update(_g105.GENERATORS)
 from . import geoart106 as _g106  # noqa: E402  a tunnel that bends
 STYLES.update(_g106.STYLES)
 GENERATORS.update(_g106.GENERATORS)
+from . import geoart107 as _g107  # noqa: E402  the classic lava lamp
+STYLES.update(_g107.STYLES)
+GENERATORS.update(_g107.GENERATORS)
+from . import geoart108 as _g108  # noqa: E402  a flight into a fractal
+STYLES.update(_g108.STYLES)
+GENERATORS.update(_g108.GENERATORS)

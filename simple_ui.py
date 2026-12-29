@@ -17,7 +17,7 @@ from vsg import fonts, batch, params, seasons, compliance, palettes, ratings, sh
 from vsg import sites as SITES
 from vsg.export import render
 
-from more_ui import FAVORITES, OWN_COLORS
+from more_ui import FAVORITES, OWN_COLORS, _KNOB as KNOBS
 
 ANYTHING = "Anything"
 VIDEO = "Video scenes"          # only designs that make a real video (they move on their own, or seamless patterns)
@@ -620,6 +620,8 @@ class SimpleMode:
             self.s_extra.configure(height=1)          # an emptied frame keeps its old height otherwise
             if cat == VIDEO:
                 self._s_windows_line()
+            else:
+                self._s_panel_button()
             if cat == FAVORITES:
                 ttk.Label(self.s_line, text="Press F over any design to add or remove its style. Pick just one of them in the Style menu.", style="Hint.TLabel").pack(side="left")
             if cat == ANYTHING:
@@ -629,6 +631,8 @@ class SimpleMode:
                 qcb.pack(side="left")
                 qcb.bind("<<ComboboxSelected>>", lambda e: (self._use_mix_preset(qv.get()), self._simple_next()))
                 ttk.Button(self.s_line, text="⚖ Choose…", command=lambda: self._edit_cat_mix(after=self._simple_next)).pack(side="left", padx=(6, 0))
+            self._panel_sync()
+            self._simple_looks_box()
             return
         _kind, mod = self._simple_mod()
         n = len([k for k in mod.STYLES if k != "festive"])
@@ -649,6 +653,8 @@ class SimpleMode:
             cb = ttk.Combobox(self.s_line, textvariable=var, state="readonly", width=width, values=values)
             cb.pack(side="left", padx=(0, 14))
             cb.bind("<<ComboboxSelected>>", lambda e: self._simple_next())
+        if cat not in LETTERING:
+            self._s_panel_button()
         if cat == "Flags of the world":
             ttk.Button(self.s_line, text="🏳 Every flag in one style…", command=self._every_flag).pack(side="left")
         elif cat == "World maps":
@@ -687,7 +693,7 @@ class SimpleMode:
             self._s_windows_line()
         if not row.winfo_children():
             row.destroy()
-        if not self.s_line.winfo_children():
+        if len(self.s_line.winfo_children()) < 2:
             ttk.Label(self.s_line, text="Click a design to look at it closer.", style="Hint.TLabel").pack(side="left")
         self._panel_sync()
         self._simple_looks_box()                                              # (their rows went with the rest)
@@ -706,8 +712,12 @@ class SimpleMode:
                 return self._b_redraw({"logo_move": self.ui["logo_move"]})
             self._simple_opt_changed("same")
         cb.bind("<<ComboboxSelected>>", pick)
+        self._s_panel_button()
+
+    def _s_panel_button(self):
+        """All that can be picked, in a panel at the side: this opens and closes it."""
         self._s_metal_btn = ttk.Button(self.s_line, command=self._metal_open)
-        self._s_metal_btn.pack(side="left")
+        self._s_metal_btn.pack(side="left", padx=(0, 12))
         self._metal_label()
 
     def _s_windows_line(self):
@@ -1000,10 +1010,10 @@ class SimpleMode:
         if pick in LIQUID:
             rp.finish = FINISHES.get(self.s_finish.get(), "auto")
         rp.win_motion, rp.win_back = self.ui.get("vid_windows", "auto"), self.ui.get("vid_winback", "auto")
-        if self.s_cat.get() == cat:
-            if cat in LETTERING:
-                rp.logo_move = self.ui.get("logo_move", "auto")
-            for key, v in self._metal_now().items():
+        if self.s_cat.get() == cat and cat in LETTERING:
+            rp.logo_move = self.ui.get("logo_move", "auto")
+        for key, v in self._metal_now().items():
+            if key not in KNOBS or v != 1.0:                                  # (else what the Customize page says stays)
                 setattr(rp, key, v)
         if cat == "Icon sets" and self.s_theme.get() != "(any)":
             rp.theme = self.s_theme.get()

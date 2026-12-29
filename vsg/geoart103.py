@@ -1055,6 +1055,7 @@ def _lava(d, img, w, h):
     c = _tint(P, np.zeros(v.shape, int), v * np.clip(0.35 + r * 1.2, 0, 1)) * 255
     slope = np.hypot(*np.gradient(F)) + 1e-6
     on = np.clip((F - 1) / slope + 0.5, 0, 1)
+    d["_wet"] = on.astype(np.float32)
     dy = max(1, round(0.012 * min(a, b)))
     sh = clay.cast(on, dy, 0)
     if k != 1:
@@ -1247,6 +1248,16 @@ def _tunnel(mode, key, day=None, logo=False):
         else:
             k = 620 / m
             doc.background = _shapes(doc, _smooth(d, round(W * k), round(H * k)), W, H, 26 if d["look"] == "neon" else 20)
+        if not logo and press.wanted():                                       # what runs or floats before the tunnel is a part of its own
+            def wet(w, h):
+                if "_wet" not in d:
+                    tok = anim._T.set(anim.t())
+                    try:
+                        _lava(d, np.zeros((h, w, 3), np.float32), w, h)
+                    finally:
+                        anim._T.reset(tok)
+                return d["_wet"]
+            doc.parts = {"balls": wet if d["front"] == "lava" else None, "round": d["glass"].now(anim.t() or 0.0) if "glass" in d else []}
         if logo and press.wanted():
             from .geoart104 import _far_from
             press.over(doc, press.plan(state[1], True), lambda w, h: (_far_from(d, w, h) > -0.004).astype(np.float32), d["glass"].now(anim.t() or 0.0) if "glass" in d else [])

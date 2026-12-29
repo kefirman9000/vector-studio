@@ -3,7 +3,7 @@ styles have (motion illusions, soft blobs)."""
 import tkinter as tk
 from tkinter import colorchooser, ttk
 
-from vsg import anim, batch, clay, geoart67, geoart76, geoart98, geoart103, geoart104, picks, press, ratings
+from vsg import anim, batch, clay, geoart67, geoart76, geoart98, geoart103, geoart104, geoart107, geoart108, picks, press, ratings
 
 FAVORITES = "Favorites"
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
@@ -33,6 +33,8 @@ _LIQ = [("lq_finish", "What it is like", _turn(geoart104.FINISHES)), ("lq_letter
 # which styles have what of the liquid; what isn't named here all liquid letterings have
 _LIQ_IN = {"lq_way": ("grind_drip", "grind_slime"), "lq_drops": ("grind_slime",), "lq_many": ("grind_lava", "grind_drip", "grind_slime", "grind_fractal"),
            "lq_size": ("grind_lava", "grind_drip", "grind_slime", "grind_fractal", "grind_lofi"), "lq_speed": ("grind_lava", "grind_drip", "grind_slime", "grind_fractal", "grind_lofi")}
+KNOBS = [("scale", "Shape size", (0.35, 2.8)), ("density", "How many", (0.35, 2.8)), ("stroke", "Line thickness", (0.2, 3.5)), ("variation", "Randomness", (0.0, 2.5))]
+_KNOB = {"scale": "s", "density": "d", "stroke": "l", "variation": "v"}
 METAL = (("Effects", _POOL(press.METAL_FX, {"The logo": "logo", "The balls or liquid": "balls", "The background": "page"}) + [("fx_quality", "Low quality: saved at", (0.2, 8.0)), ("fx_all", "Whole picture", {"Random (mostly as drawn)": "auto", **_turn(press.METAL_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.METAL_FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
                       ("fx_page", "Background", _turn(press.METAL_FX)), ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})]),
          ("Balls (styles that have them)", [("ball_kind", "Kind", _turn(geoart98.KINDS)), ("ball_move", "What they do", _turn(geoart98.MOVES)),
@@ -40,16 +42,30 @@ METAL = (("Effects", _POOL(press.METAL_FX, {"The logo": "logo", "The balls or li
          ("Liquid", _LIQ),
          ("Size", [("logo_size", "Logo", (0.2, 1.6)), ("ball_scale", "Balls", (0.2, 3.5))]))
 _GRAIN = ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})
-_ALL = ("fx_all", "Whole picture", {**_turn(press.FX), "A mix, every part its own": "mix"})
-GRAF = (("Effects", _POOL(press.FX, {"The writing": "logo", "The background": "page"}) + [_ALL, ("fx_logo", "Writing", _turn(press.PIECE_FX)), ("fx_page", "Background", _turn(press.FX)), _GRAIN]), ("Size", [("logo_size", "Writing", (0.2, 1.6))]))
-SCENE = (("Effects", [_ALL, ("fx_logo", "Hearts and shapes", _turn(press.PIECE_FX)), ("fx_page", "Background", _turn(press.FX)), _GRAIN]),)
-ONE = (("Effects", [("fx_all", "Whole picture", _turn(press.FX)), _GRAIN]),)
+_ALL = ("fx_all", "Whole picture", {**_turn(press.METAL_FX), "A mix, every part its own": "mix"})
+_LOW = ("fx_quality", "Low quality: saved at", (0.2, 8.0))
+GRAF = (("Effects", _POOL(press.METAL_FX, {"The writing": "logo", "The background": "page"}) + [_LOW, _ALL, ("fx_logo", "Writing", _turn({**press.METAL_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.METAL_FX)), _GRAIN]), ("Size", [("logo_size", "Writing", (0.2, 1.6))]))
+SCENE = (("Effects", _POOL(press.METAL_FX, {"The hearts and shapes": "logo", "The background": "page"}) + [_LOW, _ALL, ("fx_logo", "Hearts and shapes", _turn({**press.METAL_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.METAL_FX)), _GRAIN]), ("Shapes and lines", KNOBS))
+ONE = (("Effects", _POOL(press.METAL_FX, {})[:1] + [_LOW, ("fx_all", "Or this one", _turn(press.METAL_FX)), _GRAIN]), ("Shapes and lines", KNOBS))          # any other style: one picture all over
+
+
+def _parted(style, _kept={}):
+    """The rows of a style that tells its parts itself: an effect for every one of them."""
+    if style not in _kept:
+        parts = press.parted()[style]
+        _kept[style] = (("Effects", _POOL(press.METAL_FX, {v: k[3:] for k, v in parts.items()}) + [_LOW, _ALL] + [(k, v, _turn(press.METAL_FX)) for k, v in parts.items()] + [_GRAIN]), ("Shapes and lines", KNOBS))
+    return _kept[style]
+
+
 _MOVE = ("ball_move", "Balls: what they do", _turn(geoart98.MOVES))
 _HOW_MANY = ("ball_many", "Balls: how many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})
 _BALLS = [("ball_kind", "Balls", _turn(geoart98.KINDS)), _MOVE, _HOW_MANY, ("eye_look", "Eyeballs look about", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS))]
 _LOFI_ROWS = [("lofi_with", "What is with it", {"Random": "auto", "Balls": "balls", "Lava": "lava", "Lava and balls": "both", "Nothing": "none"}),
               ("lofi_scene", "Behind it", {"Random": "auto", "Trippy": "trip", "Sky": "sky", "Sunset": "sun", "City": "city", "Clouds": "clouds", "Planet": "planet", "Checkered floor": "check"})]
 LOOKS = (
+    (("fractal_dive",), [("dive_shape", "Shape", _turn(geoart108.SHAPES)), ("dive_look", "Look", _turn(geoart108.LOOKS)), ("dive_speed", "Speed (video)", _turn(geoart108.SPEEDS))]),
+    (("lava_classic",), [("lamp_wax", "Wax", _turn(geoart107.WAXES)), ("lamp_metal", "Metal", _turn(geoart107.METALS)), ("lamp_dots", "Base", _turn(geoart107.DOTS)), ("lamp_room", "Where it stands", _turn(geoart107.ROOMS)),
+                         ("lamp_many", "How many", _turn(geoart107.MANY)), ("lamp_look", "Look", _turn(geoart107.LOOKS))]),
     (("stripe_cloth",), [("stripe_move", "Movement (video)", _turn(geoart67.STRIPE_MOVES))]),
     (("dot_eyes",), _ILLU[:2] + [_MOVE, _HOW_MANY]),
     (("grind_marbles", "haze_marbles", "grind_mirrors"), _BALLS),
@@ -69,6 +85,7 @@ LOOKS = (
 
 OWN_COLORS = "🎨 My own colors"
 ANY_COLORS_ = "Any colors"
+VIDEO_ = "Video scenes"
 _LOFI = ("grind_lofi", "graf_lofi")
 HAS_BALLS = ("grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_fractal")
 # what can be given a color: (styles, [(part, what it is called, how many)])
@@ -90,7 +107,7 @@ class MoreMode:
         self._undo = []
         self.s_like = None
         self.s_looks = {key: tk.StringVar(value=next(iter(names))) for _st, rows in LOOKS for key, _lab, names in rows}
-        self.s_metal = {key: tk.DoubleVar(value=1.0) if isinstance(names, tuple) else tk.StringVar(value=_first(names)) for _t, rows in METAL for key, _lab, names in rows}
+        self.s_metal = {key: tk.DoubleVar(value=1.0) if isinstance(names, tuple) else tk.StringVar(value=_first(names)) for _t, rows in METAL + ONE for key, _lab, names in rows}
         self.s_looks.update({k: v for k, v in self.s_metal.items() if k in self.s_looks})          # one and the same choice, on the page and in the window
         self._s_fx_first = {k: v.get() for k, v in self.s_metal.items()}
         known = {(c, k) for c, (_kd, m) in batch.CATEGORIES.items() for k in m.STYLES}
@@ -352,7 +369,7 @@ class MoreMode:
 
     def _paint_turn(self):
         """The button beside the Colors menu: the squares to pick colors with, there and away."""
-        if self.s_cat.get() in self._panel_cats() and not self._panel_on():
+        if self.s_cat.get() in self._letter_cats() and not self._panel_on():
             self._panel_turn()
             return
         if self._panel_on():
@@ -437,9 +454,13 @@ class MoreMode:
             return "metal", "Metal logos: effects, balls, size", METAL
         if cat == "Graffiti writing":
             return "graffiti", "Graffiti: effects, size", GRAF
-        if style in press.scenes():
-            return ("one", "Effects", ONE) if style in press.WHOLE else ("scene", "Effects", SCENE)
-        return None
+        if cat == VIDEO_:
+            return None
+        if style in press.scenes() - press.WHOLE:
+            return "scene", "Effects", SCENE
+        if style in press.parted():
+            return "parts", "Effects", _parted(style)
+        return "one", "Effects", ONE
 
     def _metal_now(self, kind=None):
         """What is chosen in the window, as settings."""
@@ -450,7 +471,7 @@ class MoreMode:
     def _fx_turn(self):
         """Another category or style: its own choices come back, the window of the last one goes."""
         kind = self._fx_kind()
-        name, was = kind[0] if kind else "", getattr(self, "_s_fx_name", "")
+        name, was = (kind[0] if kind[0] in ("metal", "graffiti") else "any " + self.s_cat.get()) if kind else "", getattr(self, "_s_fx_name", "")
         if name == was:
             return
         mem = self.__dict__.setdefault("_s_fx_mem", {})
@@ -468,19 +489,6 @@ class MoreMode:
     def _fx_box(self):
         """While a motion illusion is chosen: the button for its effects."""
         self._fx_turn()
-        kind = self._fx_kind()
-        old = getattr(self, "_s_fx_row", None)
-        alive = bool(old is not None and old.winfo_exists())
-        if not kind or kind[0] not in ("scene", "one"):
-            if alive:
-                old.destroy()
-                self.s_extra.configure(height=1)
-            return
-        if not alive:
-            box = self._s_fx_row = ttk.Frame(self.s_extra)
-            box.pack(fill="x", pady=(8, 0))
-            self._s_metal_btn = ttk.Button(box, command=self._metal_open)
-            self._s_metal_btn.pack(side="left")
         self._metal_label()
 
     def _metal_from(self, p):
@@ -501,12 +509,24 @@ class MoreMode:
         if b is not None and b.winfo_exists() and kind:
             first = {key: _first(names) if isinstance(names, (tuple, Ticks)) else next(iter(names.values())) for _t, rows in kind[2] for key, _lab, names in rows}
             n = sum(v != first[k] for k, v in self._metal_now().items())
-            if kind[0] in ("metal", "graffiti"):                              # it opens and closes the panel, and says which
-                some = f" ({n})" if n else ""
-                b.configure(text=f"✕ Hide the options{some}" if self._panel_on() else f"🎛 Show all options{some}: colors, effects…", style="TButton" if self._panel_on() else "Accent.TButton")
-                return
-            what = "Effects"
-            b.configure(text=f"🎛 {what}{f' ({n})' if n else '…'}")
+            some = f" ({n})" if n else ""                                     # it opens and closes the panel, and says which
+            b.configure(text=f"✕ Hide the options{some}" if self._panel_on() else f"🎛 Show all options{some}: colors, effects…", style="TButton" if self._panel_on() else "Accent.TButton")
+        self._panel_note()
+
+    def _panel_note(self):
+        """What is still picked goes for every new design: say so, and how many styles are left."""
+        box, kind = getattr(self, "_s_panel", None), self._fx_kind()
+        if box is None or not box.winfo_exists() or not kind:
+            return
+        first = {key: _first(names) if isinstance(names, (tuple, Ticks)) else next(iter(names.values())) for _t, rows in kind[2] for key, _lab, names in rows}
+        n = sum(v != first[k] for k, v in self._metal_now().items()) + sum(abs(v.get() - 1) > 0.03 for v in self.s_dials.values()) * (self.s_cat.get() in self._letter_cats())
+        n += sum(self.s_looks[key].get() != next(iter(names)) for key, _lab, names in self._looks_of(getattr(self, "_s_style_keys", {}).get(self.s_style.get())) if key not in first)
+        fits = self._fits() if self.s_style.get() not in getattr(self, "_s_style_keys", {}) or not self._s_style_keys[self.s_style.get()] else None
+        text = f"{n} pick{'s are' if n > 1 else ' is'} on: every new design gets {'them' if n > 1 else 'it'}." if n else ""
+        if fits:
+            text += f" Only {len(fits)} of {len(batch.CATEGORIES[self.s_cat.get()][1].STYLES)} styles have that, the others stay away."
+        box.note.configure(text=text)
+        (box.note.pack if text else box.note.pack_forget)(**({"fill": "x", "padx": (0, 8), "pady": (0, 6), "after": box.top} if text else {}))
 
     def _metal_changed(self, _e=None):
         self._metal_label()
@@ -525,59 +545,8 @@ class MoreMode:
         self._simple_opt_changed("same")
 
     def _metal_open(self):
-        """The window with all that can be changed on a metal logo. The designs behind it follow at once."""
-        if self.s_cat.get() in self._panel_cats():
-            return self._panel_turn()
-        win = getattr(self, "_s_metal_win", None)
-        if win is not None and win.winfo_exists():
-            win.lift()
-            return
-        kind = self._fx_kind()
-        if not kind:
-            return
-        win = self._s_metal_win = tk.Toplevel(self)
-        win.title(kind[1])
-        win.transient(self)
-        win.resizable(False, False)
-        f = ttk.Frame(win, padding=16)
-        f.pack(fill="both", expand=True)
-        r = 0
-        for title, rows in kind[2]:
-            ttk.Label(f, text=title, style="Title.TLabel").grid(row=r, column=0, columnspan=2, sticky="w", pady=(0 if not r else 14, 4))
-            r += 1
-            for key, lab, names in rows:
-                ttk.Label(f, text=lab, style="Hint.TLabel").grid(row=r, column=0, sticky="w", padx=(0, 14), pady=3)
-                if isinstance(names, tuple):
-                    q = ttk.Frame(f)
-                    q.grid(row=r, column=1, sticky="w")
-                    say = ttk.Label(q, width=6, style="Hint.TLabel")
-
-                    def moved(_v=None, key=key, say=say, by_hand=True):
-                        v = self.s_metal[key].get()
-                        if abs(v - 1) < 0.04 and v != 1:                      # it catches at 100 %
-                            self.s_metal[key].set(1.0)
-                        say.configure(text=f"{self.s_metal[key].get() * 100:.0f}%")
-                        if by_hand:
-                            self._metal_changed()
-                    ttk.Scale(q, from_=names[0], to=names[1], variable=self.s_metal[key], length=190, command=moved).pack(side="left")
-                    say.pack(side="left", padx=(8, 0))
-                    moved(by_hand=False)
-                else:
-                    cb = ttk.Combobox(f, textvariable=self.s_metal[key], values=list(names), state="readonly", width=26)
-                    cb.grid(row=r, column=1, sticky="w", pady=3)
-                    cb.bind("<<ComboboxSelected>>", self._metal_changed)
-                r += 1
-
-        def reset():
-            self._metal_from({})
-            win.destroy()
-            self._metal_open()
-            self._metal_changed()
-        b = ttk.Frame(f)
-        b.grid(row=r, column=0, columnspan=2, sticky="we", pady=(16, 0))
-        ttk.Button(b, text="↺ Reset", command=reset).pack(side="left")
-        ttk.Button(b, text="Done", style="Accent.TButton", command=win.destroy).pack(side="right")
-        win.bind("<Escape>", lambda e: win.destroy())
+        """The button of the options: the panel comes or goes."""
+        self._panel_turn()
 
     # ------------------------------------------------------------- a logo of the user's own
     def _own_logo_box(self):
@@ -685,16 +654,24 @@ class MoreMode:
 
     # ------------------------------------------------------------- the panel: all that can be picked for a lettering, in one place
     @staticmethod
-    def _panel_cats():
+    def _letter_cats():
         from simple_ui import LETTERING
         return LETTERING
 
+    def _panel_key(self):
+        return "panel_open" if self.s_cat.get() in self._letter_cats() else "panel_any"
+
+    def _roomy(self):
+        return self.winfo_width() >= 1650
+
     def _panel_on(self):
-        return self.s_cat.get() in self._panel_cats() and self.ui.get("panel_open", True)
+        """Open or not, as it was left: for the letterings, and for all else. Where it would cover the categories it only comes when asked for."""
+        key = self._panel_key()
+        return self.s_cat.get() != VIDEO_ and bool(self.ui.get(key, key == "panel_open" or self._roomy()))
 
     def _panel_turn(self):
         from vsg import jobs
-        self.ui["panel_open"] = not self.ui.get("panel_open", True)
+        self.ui[self._panel_key()] = not self._panel_on()
         jobs._save("ui.json", self.ui)
         self._panel_sync()
         self._simple_looks_box()
@@ -714,10 +691,10 @@ class MoreMode:
         if not on:
             if not self.s_nav_box.winfo_ismapped():
                 self.s_nav_box.pack(side="left", fill="y")
-            if cat in self._panel_cats():
+            if cat in self._letter_cats():
                 self._dial_row(self.s_extra, cat)
             return
-        roomy = self.winfo_width() >= 1650
+        roomy = self._roomy()
         if roomy:
             self.s_nav_box.pack(side="left", fill="y")
         else:
@@ -728,6 +705,7 @@ class MoreMode:
             ttk.Button(box, text="‹  All categories", command=self._panel_turn).pack(fill="x", padx=(0, 8), pady=(0, 8))
         hd = ttk.Frame(box)
         hd.pack(fill="x", padx=(0, 8), pady=(0, 4))
+        box.top, box.note = hd, ttk.Label(box, style="Accent.TLabel", wraplength=250, justify="left")
         ttk.Label(hd, text="PICK EVERYTHING", style="Caps.TLabel").pack(side="left")
         ttk.Button(hd, text="↺ Reset", command=self._panel_reset).pack(side="right")
         sf = ScrollFrame(box)
@@ -737,11 +715,12 @@ class MoreMode:
         box.body.pack(fill="both", expand=True)
         box.style = None
         self._panel_fill()
+        self._metal_label()
 
     def _dial_row(self, into, cat):
         row = self._s_dial_row = ttk.Frame(into)
         row.pack(fill="x", pady=(6, 0))
-        for i, (key, lab) in enumerate(self._panel_cats()[cat]):
+        for i, (key, lab) in enumerate(self._letter_cats()[cat]):
             self._simple_dial(row, i, key, lab)
 
     def _panel_fill(self):
@@ -809,6 +788,7 @@ class MoreMode:
                 sc.state(["disabled"])
             moved(by_hand=False)
             r += 2
+        metal = kind[0] == "metal"
         balls, wet = not style or style in HAS_BALLS, not style or style in HAS_BALLS + _LIQUID
         head("Colors", "Click a square to pick its color, right-click for a random one (?).")
         old = getattr(self, "_s_paint_row", None)
@@ -831,16 +811,27 @@ class MoreMode:
         ttk.Button(two, text="↺ Random", command=lambda: self.s_mood.set(ANY_COLORS_)).pack(side="left")
         self._paint_show()
         r += 1
+
+        def own():
+            more = [q for q in self._looks_of(style or None) if q[0] not in said]
+            if more:
+                head("Only this style" if metal else "This style")
+            for key, lab, names in more:
+                pick(self.s_looks[key], lab, names, lambda e: (self._metal_label(), self._simple_opt_changed("same")))
+        if not metal:
+            own()
         for title, rows in sorted(kind[2], key=lambda q: q[0] != "Liquid") if style in _LIQUID else kind[2]:      # (what it is about comes first)
             of_balls, of_liquid = title.startswith("Balls"), title == "Liquid"
-            rows = [q for q in rows if not (of_balls and not balls or of_liquid and style and style not in _LIQ_IN.get(q[0], _LIQUID) or q[0] == "ball_scale" and not balls or q[0] == "fx_balls" and not wet)]
+            rows = [q for q in rows if not (of_balls and not balls or of_liquid and style and style not in _LIQ_IN.get(q[0], _LIQUID) or q[0] == "ball_scale" and not balls or q[0] == "fx_balls" and not wet and kind[0] != "parts" or q[0] in _KNOB and not self._knob(q[0], style) or q[0].startswith("fx_") and not self._can_fx(style))]
             said.update(q[0] for q in rows)
             if not rows:                                                      # this style has nothing of the kind
                 continue
-            head({"Size": "Size and shape"}.get(title, "Balls" if of_balls else title), "" if style or not (of_balls or of_liquid) else "What you pick here is only made in styles that have it.")
+            head({"Size": "Size and shape"}.get(title, "Balls" if of_balls else title), ("" if style or not (of_balls or of_liquid) else "What you pick here is only made in styles that have it.") if title != "Shapes and lines" or style else "Not every style follows all of these.")
             for key, lab, names in rows:
                 if key == "fx_quality":
                     slide(key, lab, *names)
+                    if kind[0] == "one":
+                        continue
                     ttk.Label(f, text="Or set every part yourself:", style="TLabel").grid(row=r, column=0, sticky="w", pady=(8, 0))
                     r += 1
                 elif isinstance(names, tuple):
@@ -848,18 +839,32 @@ class MoreMode:
                 elif isinstance(names, Ticks):
                     ticks(key, lab, names)
                 else:
-                    pick(self.s_metal[key], {"fx_balls": "Liquid" if style in _LIQUID else "Balls or liquid"}.get(key, lab), names, self._metal_changed)
-        for key, lab in self._panel_cats()[self.s_cat.get()]:
+                    pick(self.s_metal[key], {"fx_balls": "Liquid" if style in _LIQUID else "Balls or liquid" if kind[0] == "metal" else lab}.get(key, lab), names, self._metal_changed)
+        for key, lab in self._letter_cats().get(self.s_cat.get(), ()):
             q = ttk.Frame(f)
             q.grid(row=r, column=0, sticky="ew", pady=(4, 0))
             self._simple_dial(q, 0, key, lab)
             r += 1
-        more = [q for q in self._looks_of(style or None) if q[0] not in said]
-        if more:
-            head("Only this style")
-            for key, lab, names in more:
-                pick(self.s_looks[key], lab, names, lambda e: (self._metal_label(), self._simple_opt_changed("same")))
+        if metal:
+            own()
         head("Tip", "Right-click a design and choose 🎯 Use this look: its effects and choices are copied here, and all new ones get them.")
+
+    def _knob(self, key, style):
+        """Does this slider change anything about the style (or about any style of the category)? See vsg/knobs.py."""
+        from vsg import knobs
+        cat, q = self.s_cat.get(), _KNOB[key]
+        if style:
+            cat = getattr(self, "_s_style_cats", {}).get(self.s_style.get()) or cat
+            return q in knobs.of(cat, style)
+        return cat not in batch.CATEGORIES or any(q in knobs.of(cat, k) for k in batch.CATEGORIES[cat][1].STYLES)
+
+    def _can_fx(self, style):
+        """Effects go on almost anything: not on flags, and not on tiles, which have to go on at their edges, or icons."""
+        cat = self.s_cat.get()
+        if style:
+            cat = getattr(self, "_s_style_cats", {}).get(self.s_style.get()) or cat
+        kind, mod = batch.CATEGORIES.get(cat, ("", None))
+        return cat in self._letter_cats() or cat != "Flags of the world" and kind not in ("pattern", "icons") and (not style or press.takes(style) and "seamless" not in mod.STYLES[style].lower())
 
     def _panel_reset(self):
         """All of it back to chance."""
@@ -924,7 +929,7 @@ class MoreMode:
         self._looks_from(c["style"], p)
         if self._fx_kind():
             self._metal_from(p)
-        if self.s_cat.get() in self._panel_cats():
+        if self.s_cat.get() in self._letter_cats():
             for k, v in self.s_dials.items():
                 v.set(p.get(k, 1.0))
         self._look_done()
@@ -995,7 +1000,7 @@ class MoreMode:
         p = dict(k["s"]["params"])
         p.pop("color_seed", None)
         kind = self._fx_kind(s["category"], s["styles"][0])
-        for key in [q[0] for q in self._looks_of(s["styles"][0])] + [q[0] for _t, rows in (kind[2] if kind else ()) for q in rows] + (list(self.s_dials) if s["category"] in self._panel_cats() else []):
+        for key in [q[0] for q in self._looks_of(s["styles"][0])] + [q[0] for _t, rows in (kind[2] if kind else ()) for q in rows] + (list(self.s_dials) if s["category"] in self._letter_cats() else []):
             p[key] = s["params"][key]                                         # what is picked by hand counts here too
         return dict(s, params=p, mood=s["mood"] if s["mood"] != "random" else k["s"]["mood"], season=s["season"] or k["s"]["season"], must=k["must"])
 

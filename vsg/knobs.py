@@ -1,0 +1,81 @@
+"""Which of the four sliders (s: shape size, d: how many, l: line thickness, v: randomness) do something in a style: tried out, one style after the other."""
+
+HAS = {
+    "Abstract backgrounds": {"d": "stepped sunburst", "s": "bauhaus halftone isometric stripes", "sd": "arcs bokeh ripple", "sdl": "confetti topo", "sdlv": "blobs", "sl": "gridpaper", "sv": "lowpoly"},
+    "Tech & digital": {"l": "cloud_datacenter data_city fiber flow_streams glow_circuits glow_globe hands_tech hud_rings hud_set mech_drawing os_storm os_windows outline_tech signal swirl_arcs y2k_windows", "lv": "globe", "sdl": "chip circuit network", "sl": "cloud synthwave", "sv": "dotwave wavegrid", "v": "devices pixels"},
+    "Finance & business": {"l": "audit blockchain_iso chart_3d chart_patterns chip_bitcoin depth_chart exchange finance_report fintech_scene glass_bank hands_finance hex_globe holo_trading index_screen iso_bank iso_phone market_board oil_crisis outline_finance phone_wallet piggy_bank portfolio pos_terminal sector_screen stamped_invoice tax tax_day tax_refund tax_scale ticker_board", "lv": "candles_3d desk_flatlay fintech_dashboard", "sdl": "blockchain credit_cards crypto_coins doodles money_rain", "sl": "growth growth_arrow market_crash", "slv": "candles linechart", "sv": "coins trading_app", "v": "bull_bear screen_chart"},
+    "Cybersecurity": {"l": "adult_laptop alert_windows binary_lock chip_secure cyber_globe hacked_chip hands_security key_grid malware_room password_screen", "sdl": "binary hexgrid radar securenet shield", "slv": "fingerprint"},
+    "AI & futuristic": {"dlv": "ai_spire", "l": "chip_ai", "sd": "glitch_screen", "sdl": "ai_emblem_chart blockchain_cubes chip data_fan hud_ai neuro_wearables year_circuit year_loading", "sdlv": "money_stream", "sl": "hud neural robot"},
+    "Medical & science": {"sdl": "dna lab molecules", "sdlv": "cells", "sl": "heartbeat"},
+    "World maps": {"d": "bubbles", "l": "mosaic_map outline region_map vintage", "s": "continent dotmap globe hexmap states", "sd": "pins", "sdl": "connections subway", "sl": "citymap stripes"},
+    "Sale banners & tags": {"l": "announce banner blackfriday cybermonday stickers tags"},
+    "Eco & green energy": {"d": "energy", "l": "leafframe", "sdl": "doodles", "sl": "planet"},
+    "Food & drink": {"sd": "fastfood fruits", "sdl": "coffee doodles sweets"},
+    "Botanical": {"dl": "monstera wildflowers", "l": "arch botanical_engraving branches"},
+    "Back to school": {"sdl": "blocks chalkboard supplies"},
+    "Music": {"l": "music_notes_pack", "s": "equalizer", "sdl": "instruments notes"},
+    "Kids": {"l": "iso_playground", "s": "ink_doodles", "sd": "space", "sdl": "dinos ocean"},
+    "Travel & summer": {"l": "balloons beach iso_camping", "sdl": "doodles"},
+    "Sports & fitness": {"l": "big_game bracket bracket_pitch equipment_icons esports_stage field_closeup gameday_poster gear_flatlay jersey lowpoly_rays score_bug sport_pattern sports_awards stadium_bg stadium_city stadium_collage varsity_patches", "sdl": "fitness", "sl": "balls"},
+    "Beauty & spa": {"l": "spa", "sd": "makeup"},
+    "Tools & construction": {"l": "construction", "sd": "tools", "sdl": "blueprint"},
+    "Video games": {"sdl": "controllers"},
+    "World cultures": {"l": "cny_elements cny_modern papel ramadan_cards sankranti", "sd": "rangoli", "sdl": "asanoha", "sl": "islamic"},
+    "Kawaii": {"l": "kawaii_themes tossed"},
+    "Textures": {"d": "marble", "sd": "speckle"},
+    "Retro & love": {"dl": "loveletters", "l": "groovy_smileys groovy_valentine neon_sign psy_eco psy_food psy_gaming psy_health psy_love psy_music psy_shopping psy_travel rainbow_arches retro_sunset", "sdl": "filmleader groovy hearts"},
+    "Isometric": {"l": "iso_balloons iso_beach iso_camping iso_construction iso_halloween iso_playground iso_reef iso_ski tech_devices", "v": "city"},
+    "Infographic elements": {"l": "arrow_timeline charts funnel mix4p options puzzle roadmap step_boxes", "sl": "circular steps timeline"},
+    "Calendars": {"l": "diwali hanukkah lent lunar_new_year ramadan"},
+    "Planners & lists": {"l": "budget cleaning daily grocery habit meal reading recipe_cards todo water weekly workout"},
+    "Seamless patterns": {"l": "xmas_quilt", "s": "animals checker gingham herringbone houndstooth polka quatrefoil scales stripes triangles", "sd": "butterflies celestial coquette d_beauty d_coffee d_crypto d_food d_fruit d_hearts d_kawaii d_money d_school d_sports d_sweets d_tools floral lemons leopard line_faces mushrooms retro_daisy rose_lines scatter terrazzo", "sdl": "circuit d_fitness d_gaming d_music d_travel memphis monstera_leaves scribble_circles", "sdv": "boho cow", "sl": "argyle bauhaus hexagon seigaiha truchet zebra", "slv": "waves", "sv": "chevron wavy_checker"},
+    "Icon sets": {"sl": "bold circle color dashed duotone fill hex line offset ring square thin twotone"},
+    "Badges, frames, dividers": {"l": "frame gothic_frames label_kit lace_hearts number_2027 scallop_frames", "sl": "badge badges dividers floralframe labels mandala"},
+    "Collections & stickers": {"l": "camping card_suits emergency farm garden gems halftone_collage home marker_boxes medieval_set mood_animals mood_folk office retro_elements scrapbook_kit spring stickers transport"},
+    "Cards & invitations": {"l": "card_christmas card_graduation card_lunar card_mothers card_set card_spring card_stpatricks card_valentine deco_frames lunar_goat luxury_invite", "lv": "flow_lines", "v": "glossy_hearts"},
+    "Emblems & certificates": {"l": "certificate certificate_plus crest laurels logo_marks medals monogram scene_letters trophies vintage_emblems winner_emblem"},
+    "Mandalas & geometric": {"l": "celtic islamic_pattern moire sacred_geometry", "sl": "fractal harmonograph penrose"},
+    "Fantasy & treasure maps": {"l": "fantasy_map treasure_map"},
+    "Kids worksheets": {"l": "abc_flashcards count_and_write letter_tracing math_practice maze number_tracing"},
+    "Wedding stationery": {},
+    "Retro posters": {"dl": "woodblock", "l": "club halftone psy_crypto psy_eco psy_finance psy_food psy_gaming psy_health psy_love psy_music psy_shopping psy_space psy_tech psy_travel psychedelic stadium_collage swiss_sport travel_poster vaporwave", "sl": "y2k_promo"},
+    "Sports fields & plays": {"l": "bball_halfcourt coach_board cone_drill court_sheet field_set playbook_card soccer_formation sports_field"},
+    "Fantasy football": {"l": "ff_cheatsheet ff_draft_board ff_draft_party ff_icons ff_last_place ff_matchup ff_standings ff_stickers ff_trade ff_trophy"},
+    "Packaging labels": {"l": "candle_labels soap_wraps symbol_set"},
+    "Zodiac & astrology": {"l": "tarot_frames zodiac_set zodiac_wheel"},
+    "Social media highlights": {"l": "highlight_covers"},
+    "3D icons & shapes": {"sd": "puffy"},
+    "Modern abstract backgrounds": {"d": "inkblot", "l": "chevrons fade_shapes fluid_waves grid_warp hex_tech mid_century neo_brutal neo_brutal_subjects organic_cutouts retro_bands topo_lines truchet wire_shape", "sdl": "substrate"},
+    "Tech news": {"l": "ai_hologram ai_power chevrons cyber_city data_breach earth_horizon face_scan fade_shapes finance_globe fintech_scene hex_globe hud_sphere index_screen iso_bank iso_phone light_burst market_board memory_chips plexus_flat psy_crypto psy_finance psy_space psy_tech quantum satellite_link sector_screen self_driving smart_glasses wire_globe"},
+    "Borders & design elements": {"l": "corner_set dividers garland motif_border wreath_frame"},
+    "Christmas": {"l": "candy_border candy_canes gingerbread gingerbread_dance mood_xmas nye_balloons nye_cheers snowflake_set xmas_baubles xmas_border xmas_branch_frame xmas_cutouts xmas_elements xmas_lights xmas_lux_card xmas_stamps xmas_trees xmas_wreaths"},
+    "Holidays (paper cut)": {"l": "pc_lunar"},
+    "Japanese New Year & seasons": {"l": "nengajo setsubun"},
+    "Flags of the world": {"l": "flag_exact flag_fan_set flag_map flag_round_set flag_set pirate_flag pride_flags_set state_flags_set"},
+    "People & concept scenes": {"l": "calendar cloud coding dashboard delivery email finance learning meeting presentation remote_work review search security shopping social spot success support teamwork travel"},
+    "Pop graffiti figures": {"l": "carry chain crowd dance doodle duo heart hug line_up lines solo stack tower tumble"},
+    "Abstract face art": {"l": "celestial collage cubist double floral geometric kiss oneline"},
+    "Character styles": {"l": "avatars big_prop chibi_people conversation crowd_busts doodle_kit empty_state office_set onboarding people_frames"},
+    "Trending element sets": {"l": "boho_prints deco_fans disco_ball eco_badges fireworks food_truck hands_counting line_florals mystic_doodles number_candles paw_prints photo_booth rainbow_doodles ribbons sparkles street_houses web_buttons"},
+    "Spring holidays": {"l": "game_day mardi_gras mood_easter shamrocks"},
+    "Casino & games": {"l": "bingo_set casino_pattern chess_pattern chess_pieces dominoes pool_table roulette_wheel"},
+    "Family & baby": {"l": "baby_icons baby_pattern fathers_day_badges fathers_day_icons"},
+    "Hobbies & lifestyle": {"l": "bowling_darts fishing_set tattoo_flash western_set"},
+    "Retro 3D & dither": {"l": "arc_lattice brutal_love brutal_neo brutal_photo brutal_sheet chrome_echo diner_poster echo_wire globe_echo glossy_blobs gradient_tower grain_twist height_blobs ink_blocks last_warning line_panel linked_letters neon_folds node_map outline_tiles quad_lines red_string retro_primitives scribble_heads signal_code string_flow toy_machine vapor_crystal whirl_panels wireframe_3d y2k_space"},
+    "Logo symbols": {},
+    "Metal band logos": {},
+    "Graffiti writing": {},
+    "Valentine's Day": {"dl": "pink_groovy", "l": "brutal_love heart_window mood_love pink_gradient_tower pink_groovy_smileys pink_psy_love pink_rainbow_arches pink_retro_sunset", "s": "pink_bauhaus"},
+    "Holiday scenes": {"l": "mood_spooky"},
+}
+_AT = {}
+
+
+def of(cat, style):
+    """The letters of the sliders that this style follows."""
+    if not _AT:
+        for c, g in HAS.items():
+            for letters, keys in g.items():
+                for k in keys.split():
+                    _AT[c, k] = letters
+    return _AT.get((cat, style), "")

@@ -88,6 +88,15 @@ class RenderParams:
     fr_petals: str = "auto"       #   few | some | many
     fr_front: str = "auto"        #   what is before it: none | lava | glass | mirror | bubble | eye | mixed
     stripe_move: str = "auto"     # folded stripes in videos (geoart67.STRIPE_MOVES)
+    lamp_metal: str = "auto"      # the classic lava lamp (geoart107): its metal, wax, lights in the base, room, how many, look
+    lamp_wax: str = "auto"
+    lamp_dots: str = "auto"
+    lamp_room: str = "auto"
+    lamp_many: str = "auto"
+    lamp_look: str = "auto"
+    dive_shape: str = "auto"      # the endless zoom into a fractal (geoart108): its shape, look, how fast
+    dive_look: str = "auto"
+    dive_speed: str = "auto"
     eye_look: str = "auto"        # eyeballs in videos: auto | glide | jump (they leap from one thing to the next, as eyes do)
     eye_sync: str = "auto"        #   auto: each looks about for itself | together: all at the same thing
     ball_scale: float = 1.0       #   and how large, from 0.2 to 3.5

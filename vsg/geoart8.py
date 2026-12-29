@@ -245,24 +245,16 @@ ZOOM = [("Neon", "#08051A", ["#FF14B4", "#1EF05A", "#1E5AFF", "#8A2AFF", "#0AE0E
         ("Candy", "#2A1048", ["#FF8AD0", "#8AF0FF", "#FFF08A", "#B48AFF", "#FF6A8A", "#8AFFC0", "#FFFFFF"])]
 
 
-def zoom_frames(rng, W, H, pal=None):
-    name, dark, cols = rng.choice(ZOOM)
-    doc = Doc(W, H, dark)
-    doc.layer("Frames")
+def _zoom_rings(doc, W, H, parts, fold, q, cols, dark, s, lv, least, m, flat=None):
+    """The rings of tiles and frames, from the outermost one (as large as s, its colours from lv on) to the smallest."""
     page = _page(W, H)
-    m = min(W, H)
     cx, cy = W / 2, H / 2
-    fold = rng.choice([8, 8, 12])
-    q = rng.choice([1.5, 1.62, 1.75])
-    parts = []
-    for _ in range(rng.choice([6, 7, 8])):                               # the motif: tiles and frames at set places round the ring
-        parts.append((rng.choice(["tile", "tile", "tri", "tri", "frame", "frame", "gem", "bars"]), rng.uniform(0.62, 1.05), rng.choice([0, 0, 0.5]), rng.uniform(0.12, 0.27), rng.choice([0, math.pi / 4]), rng.randrange(len(cols)), rng.randrange(len(cols))))
-    parts.sort(key=lambda p: (p[0] in ("frame",), -p[3]))
-    if not any(p[0] == "frame" for p in parts):
-        parts.append(("frame", 0.8, 0, 0.26, math.pi / 4, 0, 3))
-    s = math.hypot(W, H) * 0.95
-    lv = 0
-    while s > m * 0.02:
+    rgb = lambda c: [int(c[i:i + 2], 16) for i in (1, 3, 5)]
+
+    def shades(C, h):                                                    # so many that no step shows
+        far = sum(max(abs(a - b) for a, b in zip(rgb(p), rgb(n))) for p, n in zip(C, C[1:]))
+        return _ramp(C, int(max(4, min(far / 3.5, h / m * 420))))
+    while s > least:
         for kind, r, off, sz, rot, c1, c2 in parts:
             for k in range(fold):
                 a = (k + off) / fold * 2 * math.pi
@@ -272,17 +264,27 @@ def zoom_frames(rng, W, H, pal=None):
                 A, B = cols[(c1 + lv + (k % 2) * 2) % len(cols)], cols[(c2 + lv) % len(cols)]
                 sq = _rot(_rect(x - h, y - h, x + h, y + h), rot + (math.pi / 4 if k % 2 and kind != "frame" else 0), x, y)
                 u, v = sq[0], sq[2]
-                steps = 12 if h > m * 0.05 else 5
+                if flat:                                                 # only what is where: frames, tiles
+                    P = _polys([sq])
+                    if kind == "frame":
+                        P = _clip(P, _off(P, -max(h * 0.075, m * 0.0008)) or [], SUB)
+                    if kind == "tri":
+                        P = _polys([[sq[0], sq[1], sq[2]]])
+                    P = _clip(P, page, AND)
+                    _put(doc, "Frames", P, dark if kind == "bars" else flat[kind == "frame"])
+                    if kind == "bars":
+                        _put(doc, "Frames", _stripes(P, a, h * 0.5, 0.45), flat[0])
+                    continue
                 if kind == "frame":
                     P = _polys([sq])
                     I = _off(P, -max(h * 0.075, m * 0.0008))
                     if I:
-                        _grad(doc, "Frames", _clip(_clip(P, I, SUB), page, AND), u, v, _ramp([A, mix(A, "#FFFFFF", 0.5), B], steps))
+                        _grad(doc, "Frames", _clip(_clip(P, I, SUB), page, AND), u, v, shades([A, mix(A, "#FFFFFF", 0.5), B], h))
                 elif kind == "tile":
-                    _grad(doc, "Frames", _clip(_polys([sq]), page, AND), u, v, _ramp([mix(A, dark, 0.15), dark], steps))
-                    _grad(doc, "Frames", _clip(_polys([[sq[0], sq[1], sq[3]]]), page, AND), u, v, _ramp([B, mix(B, dark, 0.75)], steps))
+                    _grad(doc, "Frames", _clip(_polys([sq]), page, AND), u, v, shades([mix(A, dark, 0.15), dark], h))
+                    _grad(doc, "Frames", _clip(_polys([[sq[0], sq[1], sq[3]]]), page, AND), u, v, shades([B, mix(B, dark, 0.75)], h))
                 elif kind == "tri":
-                    _grad(doc, "Frames", _clip(_polys([[sq[0], sq[1], sq[2]]]), page, AND), sq[1], ((u[0] + v[0]) / 2, (u[1] + v[1]) / 2), _ramp([mix(A, "#FFFFFF", 0.3), mix(A, dark, 0.45)], steps))
+                    _grad(doc, "Frames", _clip(_polys([[sq[0], sq[1], sq[2]]]), page, AND), sq[1], ((u[0] + v[0]) / 2, (u[1] + v[1]) / 2), shades([mix(A, "#FFFFFF", 0.3), mix(A, dark, 0.45)], h))
                 elif kind == "gem":
                     for z in range(4):
                         _put(doc, "Frames", _clip(_polys([[sq[z], sq[(z + 1) % 4], (x, y)]]), page, AND), mix((A, B)[z % 2], dark, 0.18 * z))
@@ -292,7 +294,85 @@ def zoom_frames(rng, W, H, pal=None):
                     _put(doc, "Frames", _stripes(P, a, h * 0.5, 0.45), A)
         s /= q
         lv += 1
+
+
+_ZOOMED = {}
+
+
+def _zoomed(spec, cols, dark, step, w, h, flat=None):
+    """The rings as they are when so many have gone by, drawn once and larger than needed: until the next one goes by, the camera only comes closer."""
+    from . import export
+    key = (repr(spec), tuple(cols), dark, step % len(cols), w, h, flat)
+    if key not in _ZOOMED:
+        while len(_ZOOMED) > 2:
+            _ZOOMED.pop(next(iter(_ZOOMED)))
+        parts, fold, q = spec
+        W, H = 2 * round(w * q / 2), 2 * round(h * q / 2)
+        doc = Doc(W, H, dark)
+        doc.layer("Frames")
+        s = math.hypot(w, h) * 0.95 * q ** 4                             # the first ring lies far outside: none pops up at the edge
+        _zoom_rings(doc, W, H, parts, fold, q, cols, dark, s, step - 3, min(w, h) * 0.0025, min(W, H), flat)
+        for sh in doc.layers[0][1]:                                      # as thin as can be: the next ring has to look the same
+            sh.stroke, sh.width = sh.fill, min(W, H) * 0.00025
+        _ZOOMED[key] = export.render(doc, round(max(W, H) * (1 if flat else 2))).convert("RGB")
+    return _ZOOMED[key]
+
+
+def zoom_frames(rng, W, H, pal=None):
+    from . import anim
+    name, dark, cols = rng.choice(ZOOM)
+    doc = Doc(W, H, dark)
+    doc.layer("Frames")
+    m = min(W, H)
+    fold = rng.choice([8, 8, 12])
+    q = rng.choice([1.5, 1.62, 1.75])
+    parts = []
+    for _ in range(rng.choice([6, 7, 8])):                               # the motif: tiles and frames at set places round the ring
+        parts.append((rng.choice(["tile", "tile", "tri", "tri", "frame", "frame", "gem", "bars"]), rng.uniform(0.62, 1.05), rng.choice([0, 0, 0.5]), rng.uniform(0.12, 0.27), rng.choice([0, math.pi / 4]), rng.randrange(len(cols)), rng.randrange(len(cols))))
+    parts.sort(key=lambda p: (p[0] in ("frame",), -p[3]))
+    if not any(p[0] == "frame" for p in parts):
+        parts.append(("frame", 0.8, 0, 0.26, math.pi / 4, 0, 3))
+    t = anim.t()
+    if t is None:
+        _zoom_rings(doc, W, H, parts, fold, q, cols, dark, math.hypot(W, H) * 0.95, 0, m * 0.012, m)
+    else:                                                                # a flight into it that never ends
+        for i, c in enumerate(cols):                                     # its colours, so that a change of colours reaches the painting too
+            doc.add("Frames", Shape(polygon([(i * m / 40 + t * m / 90, 0), ((i + 1) * m / 40 + t * m / 90, 0), (i * m / 40, m / 40)]), fill=c))
+        L, n = doc.layers[0][1], len(cols)
+        gone = t * n * max(1, round(anim.per_loop(1.9) / n))             # rings that have gone by: after as many as there are colours it is the same again
+
+        def paint(w, h, flat=None):
+            from PIL import Image
+            k = min(1.0, (720 if flat else 1440) / min(w, h))
+            a, b = round(w * k), round(h * k)
+            step = math.floor(gone + 1e-9)
+            big = _zoomed((parts, fold, q), [s.fill for s in L[:n]] if not flat else ["#000000"] * n, doc.background if not flat else "#000000", step, a, b, flat)
+            f = q ** (1 - (gone - step))                                 # so much more than the page it still shows
+            x, y = big.width / 2, big.height / 2
+            bw, bh = big.width * a * f / (2 * round(a * q / 2)) / 2, big.height * b * f / (2 * round(b * q / 2)) / 2
+            return big.resize((w, h), Image.LANCZOS, box=(max(0, x - bw), max(0, y - bh), min(big.width, x + bw), min(big.height, y + bh)))
+        doc.paint = paint
     seal(doc, W, H)
+    from . import press
+    if press.wanted():
+        kept = {}
+
+        def part(ch):
+            def mask(w, h):
+                if (w, h) not in kept:
+                    kept.clear()
+                    if t is None:
+                        from .export import render
+                        q_ = Doc(W, H, "#000000")
+                        q_.layer("Frames")
+                        _zoom_rings(q_, W, H, parts, fold, q, cols, "#000000", math.hypot(W, H) * 0.95, 0, m * 0.012, m, ("#00FF00", "#FF0000"))
+                        kept[w, h] = render(q_, max(w, h)).convert("RGB").resize((w, h))
+                    else:
+                        kept[w, h] = paint(w, h, ("#00FF00", "#FF0000"))
+                import numpy as np
+                return np.asarray(kept[w, h])[..., ch].astype(np.float32) / 255
+            return mask
+        doc.parts = {"logo": part(0), "balls": part(1)}
     title = f"Infinite Zoom of Glowing Frames and Tiles in {name} Colors, Kaleidoscope Fractal Geometry, Psychedelic Digital Mandala Background"
     return doc, _out("zoom_frames", "Infinite Frame Kaleidoscope", title, ["Fractal Frame Mandala", "Kaleidoscope Zoom Tiles", "Psychedelic Digital Geometry"],
                      "Gradient tiles and bright frames repeat around the middle, smaller with every ring.",
