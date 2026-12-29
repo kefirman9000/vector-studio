@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.272.3
+
+- **Infinite frame kaleidoscope**: in videos the new rings fade in out of the dark middle and no longer pop up.
+
 ## 1.272.2
 
 - **Infinite frame kaleidoscope**: striped tiles at the edges and corners no longer flicker in videos.

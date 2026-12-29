@@ -350,7 +350,20 @@ def zoom_frames(rng, W, H, pal=None):
             f = q ** (1 - (gone - step))                                 # so much more than the page it still shows
             x, y = big.width / 2, big.height / 2
             bw, bh = big.width * a * f / (2 * round(a * q / 2)) / 2, big.height * b * f / (2 * round(b * q / 2)) / 2
-            return big.resize((w, h), Image.LANCZOS, box=(max(0, x - bw), max(0, y - bh), min(big.width, x + bw), min(big.height, y + bh)))
+            im = big.resize((w, h), Image.LANCZOS, box=(max(0, x - bw), max(0, y - bh), min(big.width, x + bw), min(big.height, y + bh)))
+            if flat:
+                return im
+            import numpy as np
+            e = round(0.17 * min(w, h))                                  # new rings come up out of the dark in the middle, slowly
+            x0, y0 = w // 2 - e, h // 2 - e
+            yy, xx = np.mgrid[y0:y0 + 2 * e, x0:x0 + 2 * e]
+            r = np.hypot(xx + 0.5 - w / 2, yy + 0.5 - h / 2) / min(w, h)
+            u = np.clip((r - 0.012) / 0.140, 0, 1)
+            u = (u * u * (3 - 2 * u))[..., None]
+            night = np.array([int(doc.background[i:i + 2], 16) for i in (1, 3, 5)], float)
+            a = np.asarray(im.crop((x0, y0, x0 + 2 * e, y0 + 2 * e))).astype(float)
+            im.paste(Image.fromarray(np.clip(night + (a - night) * u + 0.5, 0, 255).astype(np.uint8)), (x0, y0))
+            return im
         doc.paint = paint
     seal(doc, W, H)
     from . import press
