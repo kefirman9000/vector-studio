@@ -4,6 +4,7 @@ A style tells who its blobs are (geoart102.parts): their numbers and sizes, whos
 are made from that smooth picture; what stays as drawn keeps the dots of the style. The settings: fx_b_<effect> how many blobs get it, fx_b_who
 which ones, fx_balls what all the others get, fx_page the background."""
 import contextvars
+import math
 import random
 
 import numpy as np
@@ -15,6 +16,7 @@ KINDS = [k for k in press.BLOB_FX if k not in ("none", "random")]
 
 MIXES = {"none": "None", "auto": "Random", "broken": "One broken blob", "gang": "Three broken, the rest smooth", "each": "Every blob different", "print": "Print shop (dots and lines)", "pixels": "Pixels, small and large", "clean": "Smooth blobs, dithered page",
          "page": "Blobs as drawn, printed page", "odd": "One black and white blob"}
+TIMES = {"hold": "Stay on", "auto": "Random", "pulse": "Break down and recover", "wave": "One after another", "hop": "Jump from blob to blob"}
 ASKED = contextvars.ContextVar("vector_studio_blobs_asked", default=False)
 
 
@@ -122,6 +124,60 @@ def deal(blobs, seed, fx):
     return out
 
 
+def _ramp(u, a, b, soft):
+    """0 .. 1 .. 0 over 0..1: up from a, down again before b."""
+    q = min((u - a) / soft, (b - u) / soft, 1.0)
+    return max(0.0, q * q * (3 - 2 * q)) if q > 0 else 0.0
+
+
+def timed(who, mine, fx):
+    """In a video an effect may come and go. -> (who has what underneath, {number: (effect, how much of it has come over the blob)}).
+    Whole rounds in the loop, and nobody has any at its start: the end is the beginning."""
+    t, how = anim.t(), params.get().fx_b_time
+    if t is None or how == "hold" or how not in TIMES:
+        return who, {}
+    g, rest = random.Random(f"when{mine['seed']}"), fx["balls"][0]
+    how = g.choice(["pulse", "wave", "hop"]) if how == "auto" else how
+    params.note(fx_b_time=how)
+    has = [k for k in sorted(who) if who[k] != rest]
+    if not has:
+        return who, {}
+    size = {q[0]: q for q in mine["blobs"]}
+    under, over = {k: rest for k in who}, {}
+    if how == "hop" and len(has) <= max(3, len(who) // 3):                    # the effects go on from blob to blob, a few seconds on each
+        n = max(3, anim.per_loop(1.7))
+        j = min(n - 1, int(t * n))
+        there = mine["there"]((j + 0.5) / n) if "there" in mine else {k for k in who if size[k][2]}
+        L = sorted(there) or sorted(who)
+        random.Random(f"{mine['seed']}{j // max(1, len(L))}").shuffle(L)
+        s = _ramp(t * n - j, 0.04, 0.96, 0.24)
+        for i, k in enumerate(has):
+            if i < len(L):
+                over[L[(j * len(has) + i) % len(L)]] = (who[k], s)
+    else:
+        n = anim.per_loop(6.5)
+        g.shuffle(has)
+        for i, k in enumerate(has):
+            u = (t * n - (0.62 * i / len(has) if how != "pulse" else 0.0)) % 1.0
+            over[k] = (who[k], _ramp(u, 0.10, 0.70 if how == "pulse" else 0.52, 0.16))
+    return under, {k: v for k, v in over.items() if v[1] > 0.01}
+
+
+def _bits(h, w, part, seed):
+    """Squares that have been overtaken when an effect is so far (0..1): how it eats into a blob, and lets go of it again."""
+    c = min(w, h) / 33
+    A = np.random.RandomState(seed % 2 ** 31).rand(math.ceil(h / c) + 1, math.ceil(w / c) + 1) < part
+    return A[(np.arange(h) / c).astype(int)][:, (np.arange(w) / c).astype(int)]
+
+
+def _come(over):
+    """{(effect, how far): the blobs}."""
+    out = {}
+    for own, (k, s) in over.items():
+        out.setdefault((k, round(s, 2)), set()).add(own)
+    return out
+
+
 def _fit(a, px, W, H, w, h, how=Image.BILINEAR):
     """A picture in cells of the size px as the page W x H, w x h pixels large."""
     return np.asarray(Image.fromarray(a).resize((w, h), how, (0, 0, W / px, H / px)))
@@ -146,12 +202,13 @@ def lay(doc, info, fx, mine):
     if info is not None:
         press.told(info, fx, list(dict.fromkeys(who.values())))
 
+    who, over = timed(who, mine, fx)
     if "areas" in mine:                                                       # drawn in shapes: it can tell where each blob is
         kinds = {}
         for own, k in who.items():
             kinds.setdefault(k, set()).add(own)
         kinds.setdefault(fx["balls"][0], set()).add(0)                        # (the wax of the pools)
-        return _shapes(doc, fx, {k: G for k, own in kinds.items() for G in [mine["areas"](own)] if G})
+        return _shapes(doc, fx, {k: G for k, own in kinds.items() for G in [mine["areas"](own)] if G}, [(k, s, G) for (k, s), own in _come(over).items() for G in [mine["areas"](own)] if G], mine["seed"])
     low, px0 = mine["whose"]
 
     def smooth(w, h):
@@ -200,13 +257,26 @@ def lay(doc, info, fx, mine):
             if kind != "none" and on.any():
                 M = _fit(on.astype(np.uint8) * 255, px, W, H, w, h).astype(np.float32) / 255
                 press.lay_in(out, img, kind, fx["grain"], np.clip((M - 0.5) * 2 + 0.5, 0, 1))
+        for (kind, s), own in _come(over).items():
+            M = _fit(np.isin(whose, list(own)).astype(np.uint8) * 255, px, W, H, w, h).astype(np.float32) / 255
+            _lay_part(out, img, base, kind, s, fx, np.clip((M - 0.5) * 2 + 0.5, 0, 1), mine["seed"])
         return Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8))
     doc.paint = paint
     return doc
 
 
-def _shapes(doc, fx, groups):
-    """The same for a design made of shapes. groups: {effect: where}."""
+def _lay_part(out, img, base, kind, s, fx, M, seed):
+    """An effect that has come so far over what M covers."""
+    if s < 0.99:
+        M = M * _bits(*M.shape, s, seed)
+    if kind == "none":
+        out += (base - out) * M[..., None]
+    else:
+        press.lay_in(out, img, kind, fx["grain"], M)
+
+
+def _shapes(doc, fx, groups, over=(), seed=0):
+    """The same for a design made of shapes. groups: {effect: where}; over: [(effect, how far it has come, where)]."""
     if anim.t() is None and not anim.QUICK.get():
         return press.vector(doc, fx, None, [], ("Page effect", "Blob effect", "Blob effect"), groups)
     from .core import Doc, Shape, polygon
@@ -228,6 +298,8 @@ def _shapes(doc, fx, groups):
             out += (page - out) * left[..., None]
         for k, M in C.items():
             press.lay_in(out, img, k, fx["grain"], M)
+        for k, s, G in over:
+            _lay_part(out, img, img, k, s, fx, cover(G), seed)
         return Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8))
     doc.paint = paint
     return doc

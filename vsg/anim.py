@@ -899,8 +899,9 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     from .export import render
     from . import press
     params = press.settle(params, style, seed)
-    from . import geoart110
-    params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__)
+    from . import bolts, geoart110
+    params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__, style)
+    params, top = bolts.split(params, batch.CATEGORIES[category][1].__name__, top)
     mod = batch.CATEGORIES[category][1]
     if batch.CATEGORIES[category][0] == "pattern":
         W, H, frame = W, H, None                                 # patterns tile to fill any shape
@@ -1081,8 +1082,9 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
     """The frame jobs for a design's moving preview, or [] when it has nothing that moves on Auto."""
     from . import overlays
     ex = overlays.pick("auto", season, category, style)
-    from . import batch, geoart110
-    params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__)
+    from . import batch, bolts, geoart110
+    params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__, style)
+    params, top = bolts.split(params, batch.CATEGORIES[category][1].__name__, top)
     if top:
         ex = top + (f"+{ex}" if ex else "")
     if not (moves(style, category) or ex):
@@ -1346,6 +1348,8 @@ def video_meta(meta, size, fps, loops, live_desc=None, extra=None):
     if loops and base.lower().startswith("seamless "):
         base = base[9:]
     fx_ = None
+    if (extra or "").startswith("bolt:"):                        # lightning on it
+        extra, base = extra.partition("+")[2], base + ", Lightning And Electricity"
     if (extra or "").startswith("lava:"):                        # liquid wax over a logo
         extra, base = extra.partition("+")[2], base + ", Liquid Lava Blobs"
     if (extra or "").startswith("fx:"):                          # a picture effect: it names the clip too

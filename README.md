@@ -78,3 +78,7 @@ The app checks for a newer version when it starts and shows a banner; **Check fo
 | `extensions/` | the Dreamstime browser extension and its installer |
 | `vsg/brickparts.py` | sizes of common bricks for imported builds, measured from the [LDraw Parts Library](https://www.ldraw.org) by its authors (CC BY) |
 | `tests/`, `tools/` | checks and small build helpers; `tests/check_all.py` draws every style and opens the app, on GitHub after every push |
+
+### Checks
+
+Every push is checked ([Check](../../actions/workflows/check.yml)): every style is drawn once, letters keep their holes, a sample of old designs still looks the same, and the window opens and works. If a style is meant to look different now, run `python tests/check_designs.py --update` and commit `tests/designs.json` with it.

@@ -27,7 +27,40 @@ MORE = [("Tangerine Dream", "#FFE9C9", "#FF9A3C", "#E8302A", "#FFD9A0", "#7A1FA0
         ("Newsprint", "#F3EFE4", "#1B1A1E", "#E5342B", "#F3EFE4", "#1F4FD8", "#F2B705"), ("Acid House", "#F7FF3C", "#131313", "#FF2E93", "#F7FF3C", "#22C1FF", "#131313"), ("Clay", "#F2E3D0", "#C98B62", "#8C3B1F", "#FFE9CF", "#2F5D62", "#E0A030"),
         ("Midnight Neon", "#06060F", "#1D2A6B", "#39FF9C", "#06060F", "#FF3DF2", "#28C8FF"), ("Peach Fuzz", "#FFDCC8", "#FF8F70", "#C2255C", "#FFE9DC", "#5F3DC4", "#F59F00"), ("Forest", "#0B1F16", "#1F5A3C", "#F2C14E", "#3A2408", "#E4572E", "#9BE37A"),
         ("Bubble Bath", "#FFF1FA", "#FFB3DC", "#7A5CFF", "#FFF1FA", "#FF5CA8", "#3CCBDA"), ("Rust", "#1A0F0A", "#5A2A14", "#F0642A", "#FFE2B8", "#2FA8A0", "#F5C04A"), ("Royal", "#10124A", "#2F36C8", "#FFC83A", "#4A1A00", "#FF5470", "#6EE7FF"), ("Black Ice", "#0B0D12", "#39414F", "#E9EEF5", "#0B0D12", "#7FD4FF", "#B39BFF")]
+GLOW = {"auto": "Random", "none": "No", "any": "Any color", "green": "Green", "purple": "Purple", "orange": "Orange", "ice": "Ice blue", "pink": "Pink"}
 _KEPT = {}
+
+
+def glowing(rng):
+    """Does this lava glow in the dark? -> (its name, the dark page as it is lit up, the wax from its rim to the brightest spot), or None. rng is only looked at."""
+    import random
+
+    from . import clay, picks
+    p = params.get()
+    look, r = p.lava_glow, random.Random(repr(rng.getstate()[1][:4]) + "lavaglow")
+    if look == "auto" and (p.word_set < 9 or r.random() > 0.17 or p.background not in ("palette", "dark") or picks.get("back") or picks.one("page")):
+        look = "none"
+    col = r.choice(["green", "green", *clay.GLOWS]) if look in ("auto", "any") else look
+    params.note(lava_glow=col if col in clay.GLOWS else "none")
+    return r.choice(clay.GLOWS[col]) if col in clay.GLOWS else None
+
+
+def shine_out(R, glow, F=None):
+    """The light round glowing wax: broad steps, from the dark page up to the brightest at its edge. -> [(colour, where)], the largest first."""
+    _nm, D, _G = glow
+    F, out, n = R.F if F is None else F, [], 13
+    for i in range(1, n):
+        u = i / n
+        v = 3.7 * u ** 1.35
+        k = min(3, int(v))
+        out.append((mix(D[k], D[k + 1], v - k), R.area(F + 0.19 * (1 - u) ** 1.5)))
+    return out
+
+
+def core(R, glow, F=None):
+    """The light inside it: [(colour, where)] on top of the wax."""
+    G, F = glow[2], R.F if F is None else F
+    return [(mix(G[k], G[k + 1], t), R.area(F - lv, 1, R.wax)) for lv, k, t in ((0.004, 0, 0.5), (0.009, 1, 0.0), (0.015, 1, 0.5), (0.022, 2, 0.0), (0.031, 2, 0.5), (0.042, 3, 0.0))]
 
 
 def _ask(name, of, rng, pool):
@@ -254,6 +287,9 @@ def draw(rng, W, H):
     from . import picks
     if picks.get("back") or picks.one("page"):
         nm, a, (b, c, d, *more) = picks.dress((nm, a, [b, c, d, *more]))
+    glow = glowing(rng)
+    if glow:
+        nm, a, b, c, d, more = glow[0], glow[1][0], glow[1][2], glow[2][1], glow[2][4], [glow[2][0], glow[2][2]]
     back = _ask("lava_back", BACKS, rng, ["lines", "lines", "waves", "waves", "zigzag", "rings", "rings", "squares", "spiral", "spiral", "rays", "rays", "check", "check", "dots", "dots", "grid", "diamonds", "scales", "bricks", "contour", "contour", "bands", "plain"])
     on = _ask("lava_on", ONS, rng, ["same", "same", "same", "same", "lines", "rings", "dots", "plain", "plain"])
     far = _ask("lava_zoom", ZOOMS, rng, ["0.55", "0.8", "1.15", "1.15", "1.7", "1.7", "2.5", "2.5"])
@@ -279,8 +315,11 @@ def draw(rng, W, H):
     U = _blur(_slopes(np.maximum(_blur(_deep(R.F), 4 if zoom < 1.5 else 2), 0.0), 0.62 * R.step / m / lift), 9 if zoom < 1.5 else 5)
     z = 3 if anim.t() is not None and zoom < 1.5 else 2
     doc = Doc(W, H, a)
-    for q in ("Pattern", "Lava", "Pattern on the lava", "Shine"):
+    for q in (*(["Glow"] if glow else []), "Pattern", "Lava", "Pattern on the lava", "Shine"):
         doc.layer(q)
+    if glow:
+        for col, G in shine_out(R, glow):
+            _put(doc, "Glow", G, col)
     x, y, Uf = _finer(R.X, z), _finer(R.Y, z), _finer(U, z)
     if back == "bands":                                                       # broad waves of colour, one behind another
         C = [b, mix(b, a, 0.45), mix(b, d, 0.35), mix(a, more[0], 0.35), mix(b, more[1], 0.4)]
@@ -290,7 +329,12 @@ def draw(rng, W, H):
         for i in range(1, N):
             _put(doc, "Pattern", R.area(yy - (-h / 2 + h * i / N)), C[i % len(C)])
     elif P0:
-        _put(doc, "Pattern", _clip(R.area(P0(x, y, n, flow), z), R.wax, SUB), b)
+        ink0 = _clip(R.area(P0(x, y, n, flow), z), R.wax, SUB)
+        _put(doc, "Pattern", ink0, b)
+        if glow:                                                              # the pattern is lit up near the wax
+            for lv, k, t in ((0.12, 2, 0.6), (0.07, 3, 0.4), (0.03, 4, 0.0)):
+                col = mix(glow[1][k], glow[1][min(4, k + 1)], t)
+                _put(doc, "Pattern", R.area(R.F + lv, 1, ink0), mix(col, glow[2][2], 0.22))
     if many:
         names = [k for k, _r, _s in R.lumps]
         put = {}
@@ -302,6 +346,9 @@ def draw(rng, W, H):
                 _put(doc, "Lava", R.of(set(put[q])), col)
     else:
         _put(doc, "Lava", R.wax, c)
+    if glow:
+        for col, G in core(R, glow):
+            _put(doc, "Lava", G, col)
     if on == "rings":
         T = np.cos(TAU * (_finer(np.clip(R.F, 0, None), z) * 75 - flow)) - 0.15
     elif on == "plain" or on == "same" and not P0:
@@ -315,10 +362,14 @@ def draw(rng, W, H):
             T = P1(x + e * _finer(gx, z), y + e * _finer(gy, z) + 0.6 * k * Uf, n, flow)
         else:
             T = P1(x, y + k * Uf, n, flow) + 0.2 * Uf
-    ink = d if not many else mix(d, a, 0.0)
+    ink = d if not glow else mix(glow[2][0], glow[1][1], 0.35)               # (dark lines on wax that is bright itself)
     if T is not None:
         _put(doc, "Pattern on the lava", R.area(T, z, R.wax), ink)
-    if on == "plain" or T is None:                                            # light along the upper left of every lump, and a darker lower edge
+    if glow and T is None:
+        ey, ex = np.gradient(_blur(R.F, 7 if zoom < 1.5 else 4))
+        e = (ex + ey) / (np.sqrt(ex * ex + ey * ey) + 1e-9) / 1.41421
+        _put(doc, "Shine", R.area(np.minimum((e - 0.75) * 0.05, np.minimum(R.F - 0.024, 0.034 - R.F)), 1, R.wax), "#FFFFFF")
+    elif on == "plain" or T is None:                                            # light along the upper left of every lump, and a darker lower edge
         ey, ex = np.gradient(_blur(R.F, 7 if zoom < 1.5 else 4))
         e = (ex + ey) / (np.sqrt(ex * ex + ey * ey) + 1e-9) / 1.41421
         q = 1.0
@@ -327,34 +378,44 @@ def draw(rng, W, H):
         _put(doc, "Shine", R.area(D, 1, R.wax), mix(c, "#000000", 0.28)) if not many else None
         _put(doc, "Shine", R.area(S, 1, R.wax), mix(c, "#FFFFFF", 0.78) if not many else "#FFFFFF")
     if press.wanted():
-        doc.parts = {"blobs": R.lumps, "areas": R.of, "wax": R.wax, "seed": _KEPT["key"][0]}
+        doc.parts = {"blobs": R.lumps, "areas": R.of, "there": lambda t: _KEPT["who"](t)[2], "wax": R.wax, "seed": _KEPT["key"][0]}
     size = {"0.55": "Giant ", "0.8": "Big ", "1.7": "Many Small ", "2.5": "Crowd Of Little "}.get(far, "")
-    title = f"{size}Lava Lamp Blobs Over {NAMES[back]}, {nm} Colors, {'Multicolor' if many else 'Bold Flat'} Liquid Wax, Hypnotic Groovy Op Art Background, Retro Poster"
+    title = f"{size}Lava Lamp Blobs Over {NAMES[back]}, {nm} Colors, {'Glow In The Dark' if glow else 'Multicolor' if many else 'Bold Flat'} Liquid Wax, Hypnotic Groovy Op Art Background, Retro Poster"
     inf = _out("lava_lines", f"{nm} Lava On {NAMES[back].replace('A ', '', 1)}", title, [f"{nm} Lava Pattern", "Op Art Lava Lamp", f"Blobs Over {NAMES[back]}"], f"Lumps of rising wax over {NAMES[back].lower()}.",
-               ["lava lamp", "blobs", "op art", "liquid", "groovy", "retro", "hypnotic", "poster", "pattern", "abstract", "flat"] + {"lines": ["stripes", "lines"], "rays": ["sunburst", "rays"], "check": ["checkerboard"], "dots": ["polka dots"], "plain": ["minimal"], "bands": ["color bands", "waves"]}.get(back, [back]) + (["colorful"] if many else []) + [nm.lower()], [c, d, b], a)
+               ["lava lamp", "blobs", "op art", "liquid", "groovy", "retro", "hypnotic", "poster", "pattern", "abstract", "flat"] + {"lines": ["stripes", "lines"], "rays": ["sunburst", "rays"], "check": ["checkerboard"], "dots": ["polka dots"], "plain": ["minimal"], "bands": ["color bands", "waves"]}.get(back, [back]) + (["glow in the dark", "neon", "glowing"] if glow else ["colorful"] if many else []) + [nm.lower()], [c, d, b], a)
     inf["own_page"] = True
     return doc, inf
 
 
 # ---------------------------------------------------------------- lumps of wax over a finished design: the metal logos
-TOPS = {"none": "None", "auto": "Random", "wax": "Shiny wax", "stripes": "Striped wax", "spots": "Dotted wax", "one": "Shiny wax, one blob at 5% quality", "mix": "See-through, each with an effect of its own", "jpeg": "See-through, 5% quality",
+TOPS = {"none": "None", "auto": "Random", "wax": "Shiny wax", "glow": "Glowing wax", "stripes": "Striped wax", "spots": "Dotted wax", "one": "Shiny wax, one blob at 5% quality", "mix": "See-through, each with an effect of its own", "jpeg": "See-through, 5% quality",
         "pixel": "See-through, dithered", "mosaic": "See-through, big pixels", "cmyk": "See-through, CMYK dots", "lines": "See-through, engraved lines"}
 TOP_ZOOMS = {k: v for k, v in ZOOMS.items() if k != "mix"}
-TOPPED = {"Metal band logos"}
+NOT_TOPPED = ("flags", "icons", "patterns")
 
 
-def asked(p, module):
+def can_top(module, style=None):
+    """Can wax go on top of the designs of this module? On logos, posters and whole pages: not on tiles, flags, or sheets of single things."""
+    from . import batch
+    name = str(module).rsplit(".", 1)[-1]
+    kind, mod = next(((k, m) for k, m in batch.CATEGORIES.values() if m.__name__.endswith("." + name)), ("", None))
+    if mod is None or name in NOT_TOPPED or kind != "background" and name not in ("metal", "posters"):
+        return False
+    return not style or "seamless" not in mod.STYLES.get(style, "").lower() and "flag" not in style and style not in press.SINGLE
+
+
+def asked(p, module, style=None):
     """What to lay on top of a design with these settings ("wax~1.7~many"), or None."""
     get = (lambda k, z: p.get(k, z)) if isinstance(p, dict) else (lambda k, z: getattr(p, k, z))
     top = get("lava_top", "none") if p is not None else "none"
-    if top in (None, "none") or top not in TOPS or not str(module).endswith(".metal"):
+    if top in (None, "none") or top not in TOPS or not can_top(module, style):
         return None
     return f"{top}~{get('lava_zoom', 'auto')}~{get('lava_colors', 'auto')}"
 
 
-def split(p, module):
+def split(p, module, style=None):
     """(the settings without it, what is to be laid on top): a video puts it on the finished frames, so it also goes on logos that turn."""
-    spec = asked(p, module)
+    spec = asked(p, module, style)
     if not spec:
         return p, None
     return press._with(p, {"lava_top": "none"}), "lava:" + spec
@@ -367,6 +428,9 @@ def _top(spec, seed, W, H):
     g = random.Random(f"top{seed}")
     look, zoom, cols = g.choice(["wax", "wax", "stripes", "spots", "one", "mix", "mix", "jpeg", "cmyk"]), g.choice(["1.15", "1.7", "1.7", "2.5"]), g.choice(["one", "many"])
     top, zoom, many = look if top == "auto" else top, float(far if far in TOP_ZOOMS and far != "auto" else zoom), (cols if many == "auto" else many) == "many"
+    if top == "glow":
+        from . import clay
+        lit = g.choice(clay.GLOWS[g.choice(["green", "green", *clay.GLOWS])])
     _nm, _a, _b, c, d, e, f = g.choice([q for q in MORE if max(_rgb(q[3])) - min(_rgb(q[3])) > 90])
     e, f = (q if max(_rgb(q)) > 110 and max(_rgb(q)) - min(_rgb(q)) > 70 else mix(c, "#FFFFFF", k) for q, k in ((e, 0.45), (f, 0.7)))      # no black or gray wax
     pools = (g.uniform(0, TAU), g.uniform(0, TAU)) if g.random() < 0.6 else None
@@ -391,7 +455,11 @@ def _top(spec, seed, W, H):
         if top == "one" and names:                                            # that one is spoilt last of all, wax and shine
             mine = R.of({max(R.lumps, key=lambda q: (q[2], q[1]))[0]})
             seen = {"jpeg": mine} if mine else {}
+        if top == "glow":
+            c, many = lit[2][0], False
         out.append((c, solid))
+        if top == "glow":
+            out += core(R, lit)
         if many:
             for q, col in ((1, e), (2, f)):
                 G = R.of({k for k in names if (zlib.crc32(f"c{k}".encode()) >> 3) % 3 == q})
@@ -404,13 +472,13 @@ def _top(spec, seed, W, H):
     ey, ex = np.gradient(_blur(R.F, 7 if zoom < 1.5 else 4))
     q = (ex + ey) / (np.sqrt(ex * ex + ey * ey) + 1e-9) / 1.41421
     line = 0.0035 * R.z
-    if top in ("wax", "one"):
+    if top in ("wax", "one", "glow"):
         out.append(("#FFFFFF", R.area(np.minimum((q - 0.62) * 0.05, np.minimum(R.F - 0.020, 0.036 - R.F)), 1, R.wax)))
     if see:                                                                   # like glass: a light rim and a glint, or they are lost on a dark page
         out.append(("#E9F2FF", R.area(np.minimum(R.F - 0.2 * line, 1.9 * line - R.F), 1, R.wax)))
         out.append(("#FFFFFF", R.area(np.minimum((q - 0.80) * 0.05, np.minimum(R.F - 0.022, 0.030 - R.F)), 1, R.wax)))
     line = 0.0035 * R.z                                                       # a dark rim, so that they stand out from any logo
-    out.append(("#0B0910", R.area(np.minimum(R.F + 0.4 * line, 1.1 * line - R.F))))
+    out.append(("#0B0910" if top != "glow" else lit[1][1], R.area(np.minimum(R.F + 0.4 * line, 1.1 * line - R.F))))
     return out, seen, R.wax
 
 

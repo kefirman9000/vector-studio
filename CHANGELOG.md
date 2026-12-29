@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.290.0
+
+- **⚡ Lightning on metal logos** and graffiti ("Lightning" in the options): bolts that strike the letters, small arcs that crawl along them, bolts that shoot out of the logo, or a whole storm; ice blue, purple, white, green, orange, pink or red; a little or a lot. In pictures it is made of shapes; in videos it flickers and strikes, also on logos that turn.
+- **Lava that glows in the dark** ("Glow in the dark" for Lava on patterns, in rainbow lines and in engraved lines): green, purple, orange, ice blue or pink wax that lights up the page and the pattern round it. The clay blobs glow in all these colors too, and "Glowing wax" can go on top of other designs.
+- **Liquid blobs on top** of almost anything: graffiti, letters, posters, holiday scenes and 41 categories in all, not only metal logos. In pictures and in videos.
+- **One look, many versions** (⚡ Make a batch): one design again and again in other colors, sizes, backgrounds and looks, side by side. Versions that are too much alike are left out; the ones you like go to the kept designs, to be saved as vectors, videos or both.
+- **Effects that come and go in videos** (Single blobs, "In videos"): blobs break down to 5% quality, or whatever they were given, and recover; one after another; or the effect jumps from blob to blob. Every video still loops.
+- **💾 My looks**: save how a design was made under a name (its effects, glow, zoom, how many blobs have what), put it on any other design, or make all new ones with it. In the options, and in the right-click menu.
+- **Faster**: videos with effects on single blobs take about a third of the time they did in 1.275, and glowing ones even less.
+- **Fixed**: a style picked in One by one before the first design had appeared was forgotten.
+- For whoever works on the app: the check on every push also makes sure that old designs still look the same (`tests/check_designs.py`), and tries the search, resizing and One by one in the window (`tests/check_app.py`).
+
 ## 1.289.0
 
 - **Two new fractal styles** (Retro 3D & dither), both with video that loops:

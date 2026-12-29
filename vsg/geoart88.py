@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from . import anim, params, press
-from .core import Doc, luminance
+from .core import Doc, luminance, mix
 from .geoart import AND, SUB, _out, _put
 from .geoart67 import _turn
 from .geoart68 import _page
@@ -27,6 +27,11 @@ def _pick(rng, L, page):
     want = params.get().background
     P = [q for q in L if (luminance(page(q)) < 0.06 if want == "dark" else luminance(page(q)) > 0.7 if want in ("white", "light") else True)] or L
     return rng.choice(P)
+
+
+def _glow(rng):
+    from .geoart110 import glowing
+    return glowing(rng)
 
 
 class Relief:
@@ -80,11 +85,17 @@ class Relief:
         return _clip(G, out, SUB) if out else G
 
 
-def _known(doc, R):
-    """Tell the effects which lumps there are."""
+def _known(doc, R, glow=None):
+    """Tell the effects which lumps there are; and light up the page round them when they glow."""
+    if glow:
+        from .geoart110 import shine_out
+        lit = Doc(doc.width, doc.height, doc.background)
+        for col, G in shine_out(R, glow):
+            _put(lit, "Glow", G, col)
+        doc.layers[:0] = [("Glow", [q for _n, L in lit.layers for q in L])]
     if R.src and press.wanted():
         from .geoart110 import _KEPT
-        doc.parts = {"blobs": R.src.lumps, "areas": R.src.of, "wax": R.src.wax, "seed": _KEPT["key"][0]}
+        doc.parts = {"blobs": R.src.lumps, "areas": R.src.of, "there": lambda t: _KEPT["who"](t)[2], "wax": R.src.wax, "seed": _KEPT["key"][0]}
 
 
 def _way(rng, R, ways):
@@ -107,6 +118,9 @@ def _say(key, nm, what, tell, C, bg, more):
 def lava_ribbons(rng, W, H, pal=None):
     ch = rng.choice
     nm, bg, B, C = _pick(rng, RAMPS, lambda q: q[1])
+    glow = _glow(rng)
+    if glow:
+        nm, bg, B, C = glow[0], glow[1][0], [glow[1][2], glow[1][3]], [glow[2][0], glow[2][1], glow[2][2], glow[2][3], glow[2][4], glow[2][2]]
     look = ch(["ribbons", "ribbons", "contours", "contours", "ridges", "ridges"])
     K = len(C)
     doc = Doc(W, H, bg)
@@ -181,7 +195,7 @@ def lava_ribbons(rng, W, H, pal=None):
                 if P:
                     _put(doc, "Lava", _clip(band, _polys(P), AND), c)
         what, more = "Rising Ridge Lines", ["ridges", "landscape", "terrain", "waves", "sound waves"]
-    _known(doc, R)
+    _known(doc, R, glow if look != "ridges" else None)
     return doc, _say("lava_ribbons", nm, what, "Lines in changing colours that follow lumps of rising wax.", C[1:4], bg, more)
 
 
@@ -190,6 +204,9 @@ def lava_etched(rng, W, H, pal=None):
     ch, v = rng.choice, rng.uniform
     nm, a, b, c, d = _pick(rng, PAIRS, lambda q: q[1])
     a = "#FFFFFF" if params.get().background == "white" else a
+    glow = _glow(rng)
+    if glow:
+        nm, a, b, c, d = glow[0], glow[1][0], glow[1][2], glow[2][2], mix(glow[2][0], glow[1][1], 0.4)
     look = ch(["etched", "etched", "check", "check", "cross", "spiral", "spiral", "dots", "dots"])
     doc = Doc(W, H, a)
     for q in ("Behind", "Lava", "On the lava"):
@@ -274,7 +291,7 @@ def lava_etched(rng, W, H, pal=None):
         _put(doc, "Lava", R.wax, c)
         _put(doc, "On the lava", _clip(_clip(_polys(G1), R.page, AND), R.wax, AND), d)
         what, more = "Halftone Dots", ["dots", "halftone", "polka dots"]
-    _known(doc, R)
+    _known(doc, R, glow)
     return doc, _say("lava_etched", nm, what, "A plain pattern that lumps of rising wax bend out of shape.", [c, d, b], a, more)
 
 

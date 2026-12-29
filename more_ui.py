@@ -3,7 +3,10 @@ styles have (motion illusions, soft blobs)."""
 import tkinter as tk
 from tkinter import colorchooser, ttk
 
-from vsg import anim, batch, blobfx, bricks, bricks2, bricks3, bricks4, clay, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, picks, press, radiant, radiant2, radiant3, ratings, trippy
+from PIL import Image, ImageTk
+
+from vsg import params as params_
+from vsg import anim, batch, blobfx, bolts, bricks, bricks2, bricks3, bricks4, clay, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, picks, press, radiant, radiant2, radiant3, ratings, trippy, versions
 
 FAVORITES = "Favorites"
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
@@ -35,22 +38,25 @@ _LIQ_IN = {"lq_orbit": _LIQUID, "lq_path": _LIQUID, "lq_ball": _LIQUID, "lq_way"
            "lq_size": ("grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "grind_lofi"), "lq_speed": ("grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "grind_lofi")}
 KNOBS = [("scale", "Shape size", (0.35, 2.8)), ("density", "How many", (0.35, 2.8)), ("stroke", "Line thickness", (0.2, 3.5)), ("variation", "Randomness", (0.0, 2.5))]
 _KNOB = {"scale": "s", "density": "d", "stroke": "l", "variation": "v"}
+_BOLT = ("Lightning", [("bolt_top", "Lightning", _turn(bolts.KINDS)), ("bolt_color", "Its color", _turn(bolts.COLORS)), ("bolt_many", "How much", _turn(bolts.MANY))])
 METAL = (("Effects", _POOL(press.METAL_FX, {"The logo": "logo", "The balls or liquid": "balls", "The background": "page"}) + [("fx_quality", "Low quality: saved at", (0.2, 8.0)), ("fx_all", "Whole picture", {"Random (mostly as drawn)": "auto", **_turn(press.METAL_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.METAL_FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
                       ("fx_page", "Background", _turn(press.METAL_FX)), ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})]),
          ("Balls (styles that have them)", [("ball_kind", "Kind", _turn(geoart98.KINDS)), ("ball_move", "What they do", _turn(geoart98.MOVES)),
                                             ("eye_look", "Eyes", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS)), ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})]),
          ("Liquid", _LIQ),
+         _BOLT,
          ("Liquid blobs on top", [("lava_top", "Blobs over the logo", _turn(geoart110.TOPS)), ("lava_zoom", "Their size", _turn(geoart110.TOP_ZOOMS)), ("lava_colors", "Their colors", _turn(geoart110.COLORS))]),
          ("Size", [("logo_size", "Logo", (0.2, 1.6)), ("ball_scale", "Balls", (0.2, 3.5))]))
+_TOP = ("Liquid blobs on top", [("lava_top", "Blobs over the design", _turn(geoart110.TOPS)), ("lava_zoom", "Their size", _turn(geoart110.TOP_ZOOMS)), ("lava_colors", "Their colors", _turn(geoart110.COLORS))])
 _GRAIN = ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})
 _ALL = ("fx_all", "Whole picture", {**_turn(press.METAL_FX), "A mix, every part its own": "mix"})
 _LOW = ("fx_quality", "Low quality: saved at", (0.2, 8.0))
-GRAF = (("Effects", _POOL(press.METAL_FX, {"The writing": "logo", "The background": "page"}) + [_LOW, _ALL, ("fx_logo", "Writing", _turn({**press.METAL_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.METAL_FX)), _GRAIN]), ("Size", [("logo_size", "Writing", (0.2, 1.6))]))
-SCENE = (("Effects", _POOL(press.METAL_FX, {"The hearts and shapes": "logo", "The background": "page"}) + [_LOW, _ALL, ("fx_logo", "Hearts and shapes", _turn({**press.METAL_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.METAL_FX)), _GRAIN]), ("Shapes and lines", KNOBS))
-ONE = (("Effects", _POOL(press.METAL_FX, {})[:1] + [_LOW, ("fx_all", "Or this one", _turn(press.METAL_FX)), _GRAIN]), ("Shapes and lines", KNOBS))          # any other style: one picture all over
+GRAF = (("Effects", _POOL(press.METAL_FX, {"The writing": "logo", "The background": "page"}) + [_LOW, _ALL, ("fx_logo", "Writing", _turn({**press.METAL_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.METAL_FX)), _GRAIN]), _BOLT, _TOP, ("Size", [("logo_size", "Writing", (0.2, 1.6))]))
+SCENE = (("Effects", _POOL(press.METAL_FX, {"The hearts and shapes": "logo", "The background": "page"}) + [_LOW, _ALL, ("fx_logo", "Hearts and shapes", _turn({**press.METAL_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.METAL_FX)), _GRAIN]), _TOP, ("Shapes and lines", KNOBS))
+ONE = (("Effects", _POOL(press.METAL_FX, {})[:1] + [_LOW, ("fx_all", "Or this one", _turn(press.METAL_FX)), _GRAIN]), _TOP, ("Shapes and lines", KNOBS))          # any other style: one picture all over
 
 _MANY = {"None": "none", "One blob": "1", "Two blobs": "2", "Three blobs": "3", "A few (one in five)": "few", "Half of them": "half"}
-BLOBS = (("Single blobs", [("fx_b_mix", "Ready-made mix", _turn(blobfx.MIXES))] + [("fx_b_" + k, v, _MANY) for k, v in press.BLOB_FX.items() if k not in ("none", "random")] + [("fx_b_who", "Which ones", {"Any": "auto", "Any (2nd pick)": "b", "Any (3rd pick)": "c", "Any (4th pick)": "d", "The largest": "big", "The smallest": "small"})]),
+BLOBS = (("Single blobs", [("fx_b_mix", "Ready-made mix", _turn(blobfx.MIXES))] + [("fx_b_" + k, v, _MANY) for k, v in press.BLOB_FX.items() if k not in ("none", "random")] + [("fx_b_time", "In videos", _turn(blobfx.TIMES)), ("fx_b_who", "Which ones", {"Any": "auto", "Any (2nd pick)": "b", "Any (3rd pick)": "c", "Any (4th pick)": "d", "The largest": "big", "The smallest": "small"})]),
          ("Effects", [("fx_balls", "All other blobs", _turn({**press.BLOB_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "The background", _turn(press.BLOB_FX)), _LOW, _GRAIN]))
 
 
@@ -60,7 +66,7 @@ def _parted(style, _kept={}):
         if style in press.SINGLE:
             return BLOBS
         parts = press.parted()[style]
-        _kept[style] = (("Effects", _POOL(press.METAL_FX, {v: k[3:] for k, v in parts.items()}) + [_LOW, _ALL] + [(k, v, _turn(press.METAL_FX)) for k, v in parts.items()] + [_GRAIN]), ("Shapes and lines", KNOBS))
+        _kept[style] = (("Effects", _POOL(press.METAL_FX, {v: k[3:] for k, v in parts.items()}) + [_LOW, _ALL] + [(k, v, _turn(press.METAL_FX)) for k, v in parts.items()] + [_GRAIN]), _TOP, ("Shapes and lines", KNOBS))
     return _kept[style]
 
 
@@ -88,8 +94,8 @@ LOOKS = (
                      ("fr_speed", "Zoom speed", {"Normal": "auto", "Slow": "slow", "Fast": "fast"}),
                      ("fr_front", "In front", {"Random": "auto", "Nothing": "none", "Lava": "lava", "Glass marbles": "glass", "Mirror balls": "mirror", "Bubbles": "bubble", "Eyeballs": "eye", "Colored glass": "tint", "Gold balls": "gold", "A mix": "mixed"}),
                      _MOVE, _HOW_MANY, ("eye_look", "Eyes (video)", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS))]),
-    (("lava_lines",), [("lava_back", "Behind the blobs", _turn(geoart110.BACKS)), ("lava_on", "On the blobs", _turn(geoart110.ONS)), ("lava_zoom", "Zoom", _turn(geoart110.ZOOMS)), ("lava_colors", "Blob colors", _turn(geoart110.COLORS))]),
-    (("lava_ribbons", "lava_etched"), [("lava_zoom", "Zoom", _turn(geoart110.TOP_ZOOMS))]),
+    (("lava_lines",), [("lava_back", "Behind the blobs", _turn(geoart110.BACKS)), ("lava_on", "On the blobs", _turn(geoart110.ONS)), ("lava_zoom", "Zoom", _turn(geoart110.ZOOMS)), ("lava_colors", "Blob colors", _turn(geoart110.COLORS)), ("lava_glow", "Glow in the dark", _turn(geoart110.GLOW))]),
+    (("lava_ribbons", "lava_etched"), [("lava_zoom", "Zoom", _turn(geoart110.TOP_ZOOMS)), ("lava_glow", "Glow in the dark", _turn(geoart110.GLOW))]),
     (("blob_tumble",), [_GLOW, ("blob_roll", "Arrangement", _turn(geoart109.KINDS)), ("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()})]),
     (("blob_orbit",), [_GLOW, ("blob_group", "Arrangement", _turn(geoart102.GROUPS)), ("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()})]),
     (("dither_blobs",), [_GLOW, ("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()}), ("blob_path", "They travel (video)", {v: k for k, v in clay.PATHS.items()}), ("blob_depth", "Depth (video)", {v: k for k, v in clay.DEPTHS.items()})]),
@@ -514,6 +520,234 @@ class MoreMode:
         return {key: round(self.s_metal[key].get(), 2) if isinstance(names, tuple) else self.s_metal[key].get() if isinstance(names, Ticks) else names.get(self.s_metal[key].get(), next(iter(names.values())))
                 for _t, rows in (kind[2] if kind else ()) for key, _lab, names in rows}
 
+    # ------------------------------------------------------------- looks of the user's own, by name
+    def _my_looks(self):
+        got = self.ui.get("my_looks")
+        return got if isinstance(got, dict) else {}
+
+    def _look_keep(self, c, name):
+        """Remember how a design was made, apart from what it shows: everything that is not as it is at first."""
+        first, p = params_.RenderParams().to_dict(), self._look_of(c)
+        hand = list(blobfx.picked(p.get("fx_b_own", "")).values())            # blobs picked by hand are blobs of that design: as many of any other
+        for k in set(hand) - {"none"}:
+            n = hand.count(k)
+            p["fx_b_" + k] = str(n) if n < 4 else "few"
+        mine = {*self.s_metal, *self.s_looks, "picks"} - {"fx_b_own"}         # what can be picked in the options, not the chance of "Mix it up"
+        look = {k: v for k, v in p.items() if k in first and v != first[k] and k in mine}
+        self.ui["my_looks"] = {**self._my_looks(), name: {"category": c["s"]["category"], "style": c["style"], "mood": c["s"]["mood"], "params": look}}
+        self._more_save()
+        return look
+
+    def _look_name(self, c):
+        """Ask for a name, and keep the look."""
+        from tkinter import simpledialog
+        if not c:
+            return
+        name = (simpledialog.askstring("Save this look", "A name for it (the same name replaces an older one):", parent=self, initialvalue=batch.CATEGORIES[c["s"]["category"]][1].STYLES.get(c["style"], "")[:30]) or "").strip()[:40]
+        if name:
+            self._look_keep(c, name)
+            self.status.configure(text=f"Look “{name}” saved. Put it on any design, or make new ones with it: 💾 My looks.")
+
+    def _look_put(self, name, c=None):
+        """A saved look. c: on this design; else all new designs of the chosen category or style are made with it."""
+        look = self._my_looks().get(name)
+        if not look:
+            return
+        if c is not None:
+            s = dict(c["s"], params={**c["s"]["params"], **look["params"], "fx_b_own": ""}, mood=look.get("mood", c["s"]["mood"]))
+            if c is self.s_cur and not self._b_many():
+                self._look_show(dict(c, s=s))
+                return self._simple_render(s, c["style"], c["seed"], 0)
+            it = next((q for q in self.b_items if q["cur"] is c), None)       # from the wall: it is opened with the look on
+            return self._b_open(it, dict(c, s=s))
+        p = {**params_.RenderParams().to_dict(), **look["params"]}
+        style = getattr(self, "_s_style_keys", {}).get(self.s_style.get())
+        self._looks_from(style, p)
+        if self._fx_kind():
+            self._metal_from(p)
+        self._look_done()
+        self._b_restart() if self._b_many() else self._simple_next()
+        self.status.configure(text=f"New designs are made with “{name}”, as far as the style has these options. ↺ Reset in the options takes it off.")
+
+    def _looks_menu(self, m, c):
+        """Fills a menu: save this look, put a saved one on this design, make new ones with one, forget one."""
+        L = sorted(self._my_looks(), key=str.lower)
+        if c:
+            m.add_command(label="💾 Save this look…", command=lambda: self._look_name(c))
+        if c and L:
+            on = tk.Menu(m, tearoff=0)
+            for n in L:
+                on.add_command(label=n, command=lambda n=n: self._look_put(n, c))
+            m.add_cascade(label="Put on this design", menu=on)
+        if L:
+            new, off = tk.Menu(m, tearoff=0), tk.Menu(m, tearoff=0)
+            for n in L:
+                new.add_command(label=n, command=lambda n=n: self._look_put(n))
+                off.add_command(label=n, command=lambda n=n: self._look_drop(n))
+            m.add_cascade(label="Make new designs with", menu=new)
+            m.add_separator()
+            m.add_cascade(label="Delete", menu=off)
+        elif not c:
+            m.add_command(label="Nothing saved yet. Open a design you like and save its look.", state="disabled")
+
+    def _look_drop(self, name):
+        self.ui["my_looks"] = {k: v for k, v in self._my_looks().items() if k != name}
+        self._more_save()
+
+    def _looks_pop(self, at):
+        m = tk.Menu(self, tearoff=0)
+        self._looks_menu(m, self.s_cur if not self._b_many() or self.b_focus else None)
+        try:
+            m.tk_popup(at.winfo_rootx(), at.winfo_rooty() + at.winfo_height())
+        finally:
+            m.grab_release()
+
+    # ------------------------------------------------------------- one look, many versions
+    def _versions(self):
+        """Many versions of one design, side by side: tick the good ones, and they go to the kept designs, to be saved as pictures, videos or both."""
+        import queue
+        import threading
+
+        from tkinter import messagebox
+        c = None if self._b_many() else self.s_cur
+        c = c or (self.s_kept[-1] if self.s_kept else None)
+        if not c:
+            messagebox.showinfo("Vector Studio", "Open one design (click it) or keep one first, then make versions of it.")
+            return
+        win = tk.Toplevel(self)
+        win.title("One look, many versions")
+        win.transient(self)
+        f = ttk.Frame(win, padding=16)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text="🎛 One look, many versions", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(f, text="The same design again and again with other colors, sizes, backgrounds and looks. Versions that come out too much alike are left out. Click the ones you don't want.",
+                  style="Hint.TLabel", wraplength=860).pack(anchor="w", pady=(2, 8))
+        bar = ttk.Frame(f)
+        bar.pack(fill="x")
+        ttk.Label(bar, text="Change:").pack(side="left")
+        ticks = {}
+        for k, lab in versions.WHAT.items():
+            ticks[k] = tk.BooleanVar(value=k in self.ui.get("versions_what", list(versions.WHAT)))
+            ttk.Checkbutton(bar, text=lab, variable=ticks[k]).pack(side="left", padx=(8, 0))
+        ttk.Label(bar, text="How many:").pack(side="left", padx=(20, 4))
+        many = tk.StringVar(value=str(self.ui.get("versions_n", 12)))
+        ttk.Combobox(bar, textvariable=many, values=["6", "12", "18", "24"], width=4, state="readonly").pack(side="left")
+        ttk.Button(bar, text="🔄 Make new ones", command=lambda: start()).pack(side="right")
+        cw, ch, cols = 200, 150, 6
+        cv = tk.Canvas(f, width=cols * (cw + 8) + 8, height=3 * (ch + 8) + 8, highlightthickness=0, bg=self.canvas_bg, yscrollincrement=1)
+        sb = ttk.Scrollbar(f, orient="vertical", command=cv.yview)
+        cv.configure(yscrollcommand=sb.set)
+        low = ttk.Frame(f)
+        low.pack(side="bottom", fill="x", pady=(10, 0))
+        say = ttk.Label(low, text="", style="Hint.TLabel", wraplength=700)
+        say.pack(side="left")
+        go = ttk.Button(low, text="👍 Keep", style="Accent.TButton", command=lambda: keep())
+        go.pack(side="right")
+        ttk.Button(low, text="Close", command=win.destroy).pack(side="right", padx=6)
+        sb.pack(side="right", fill="y", pady=(10, 0))
+        cv.pack(fill="both", expand=True, pady=(10, 0))
+        st, got = {"job": 0, "want": 0, "left_out": 0, "busy": False}, queue.Queue()
+        got_items = st["items"] = []
+        s0 = c["s"]
+        note = "Stock sites can see many versions of one design as the same thing: send them the best few, and use the rest for posts, prints and your own shop."
+
+        def start():
+            what, n = [k for k, v in ticks.items() if v.get()] or ["colors"], int(many.get())
+            self.ui.update(versions_what=what, versions_n=n)
+            st.update(job=st["job"] + 1, want=n, left_out=0, busy=True)
+            got_items.clear()
+            job = st["job"]
+            show()
+
+            def work():
+                from vsg import prefetch
+                pool, plan, waiting, asked, fine = prefetch.pool(), versions.plans(s0["category"], c["style"], s0["params"], what), [], 0, 0
+                seen = [versions.sign(c["img"])]
+                while fine < n and asked < 5 * n + 12 and job == st["job"]:
+                    while len(waiting) < 4 and asked < 5 * n + 12:
+                        p = next(plan)
+                        args = (s0["category"], c["style"], c["seed"], s0["W"], s0["H"], s0["mood"], c.get("season", s0["season"]), p, 560, ())
+                        waiting.append((p, pool.submit(prefetch.draw, *args).result if pool is not None else (lambda a=args: prefetch.draw(*a))))
+                        asked += 1
+                    p, r = waiting.pop(0)
+                    try:
+                        img, meta, season = r()
+                    except Exception as x:
+                        self.q.put((f"A version couldn't be drawn: {x}", {}))
+                        continue
+                    sig = versions.sign(img)
+                    if versions.alike(sig, seen):
+                        got.put((job, None))
+                        continue
+                    seen.append(sig)
+                    fine += 1
+                    got.put((job, {"s": dict(s0, params=p), "style": c["style"], "seed": meta.pop("_seed", c["seed"]), "made": meta.pop("_made", {}), "img": img, "meta": meta, "season": season}))
+                got.put((job, "done"))
+            threading.Thread(target=work, daemon=True).start()
+
+        def show():
+            cv.delete("all")
+            rows = -(-st["want"] // cols)
+            cv.configure(scrollregion=(0, 0, cols * (cw + 8) + 8, rows * (ch + 8) + 8))
+            for i in range(st["want"]):
+                x, y = 8 + i % cols * (cw + 8), 8 + i // cols * (ch + 8)
+                if i >= len(got_items):
+                    if st["busy"]:
+                        cv.create_rectangle(x, y, x + cw, y + ch, outline="", fill="#2a2a2a" if self.dark else "#e4e4e4")
+                    continue
+                it = got_items[i]
+                cv.create_image(x + cw // 2, y + ch // 2, image=it["ph"])
+                if it["on"]:
+                    cv.create_rectangle(x + 1, y + 1, x + cw - 1, y + ch - 1, outline="#2fbf71", width=3)
+                else:
+                    cv.create_rectangle(x, y, x + cw, y + ch, fill=self.canvas_bg, stipple="gray75", outline="")
+            n = sum(it["on"] for it in got_items)
+            go.configure(text=f"👍 Keep {n} version{'s' * (n != 1)}", state="normal" if n else "disabled")
+            text = f"{len(got_items)} of {st['want']} made" + (f", {st['left_out']} left out because they were too much alike" if st["left_out"] else "") + ("…" if st["busy"] else ". " + note)
+            say.configure(text=text)
+
+        def click(e):
+            i = int(cv.canvasy(e.y) - 8) // (ch + 8) * cols + int(e.x - 8) // (cw + 8)
+            if 0 <= i < len(got_items) and e.x < 8 + cols * (cw + 8):
+                got_items[i]["on"] = not got_items[i]["on"]
+                show()
+
+        def poll():
+            if not win.winfo_exists():
+                st["job"] += 1
+                return
+            news = False
+            while not got.empty():
+                job, cur = got.get()
+                if job != st["job"]:
+                    continue
+                news = True
+                if cur == "done":
+                    st["busy"] = False
+                elif cur is None:
+                    st["left_out"] += 1
+                else:
+                    im = cur["img"].convert("RGB")
+                    im.thumbnail((cw, ch), Image.BILINEAR)
+                    got_items.append({"cur": cur, "ph": ImageTk.PhotoImage(im), "on": True})
+            if news:
+                show()
+            win.after(120, poll)
+
+        def keep():
+            n = 0
+            for it in got_items:
+                if it["on"] and not any(self._same(k, it["cur"]) for k in self.s_kept):
+                    self.s_kept.append(it["cur"])
+                    n += 1
+            self._simple_draw_kept()
+            self.s_status.configure(text=f"{n} versions kept. Choose Vectors, Videos or Both, then 💾 Save kept designs.")
+            win.destroy()
+        cv.bind("<Button-1>", click)
+        self._s_versions = {"win": win, "state": st, "keep": keep, "click": click}
+        start()
+        poll()
+
     def _blob_click(self, e):
         """The large picture was clicked: a menu of effects for just the blob under the pointer. True: it was a design with such blobs."""
         import sys
@@ -895,6 +1129,8 @@ class MoreMode:
         box.top, box.note = hd, ttk.Label(box, style="Accent.TLabel", wraplength=250, justify="left")
         ttk.Label(hd, text="PICK EVERYTHING", style="Caps.TLabel").pack(side="left")
         ttk.Button(hd, text="↺ Reset", command=self._panel_reset).pack(side="right")
+        mine = ttk.Button(box, text="💾 My looks…", command=lambda: self._looks_pop(mine))
+        mine.pack(fill="x", padx=(0, 8), pady=(0, 4))
         sf = ScrollFrame(box)
         sf.pack(fill="both", expand=True)
         sf.cv.configure(width=262, bg=ttk.Style().lookup("TFrame", "background") or ("#1c1c1c" if self.dark else "#fafafa"))
@@ -1009,7 +1245,7 @@ class MoreMode:
             own()
         for title, rows in sorted(kind[2], key=lambda q: q[0] != "Liquid") if style in _LIQUID else kind[2]:      # (what it is about comes first)
             of_balls, of_liquid = title.startswith("Balls"), title == "Liquid"
-            rows = [q for q in rows if not (of_balls and not balls or of_liquid and style and style not in _LIQ_IN.get(q[0], _LIQUID) or q[0] == "ball_scale" and not balls or q[0] == "fx_balls" and not wet and kind[0] != "parts" or q[0] in _KNOB and not self._knob(q[0], style) or q[0].startswith("fx_") and not self._can_fx(style))]
+            rows = [q for q in rows if not (of_balls and not balls or of_liquid and style and style not in _LIQ_IN.get(q[0], _LIQUID) or q[0] == "ball_scale" and not balls or q[0] == "fx_balls" and not wet and kind[0] != "parts" or q[0] in _KNOB and not self._knob(q[0], style) or q[0].startswith("fx_") and not self._can_fx(style) or title == _TOP[0] and not self._can_top(style))]
             said.update(q[0] for q in rows)
             if not rows:                                                      # this style has nothing of the kind
                 continue
@@ -1044,6 +1280,12 @@ class MoreMode:
             cat = getattr(self, "_s_style_cats", {}).get(self.s_style.get()) or cat
             return q in knobs.of(cat, style)
         return cat not in batch.CATEGORIES or any(q in knobs.of(cat, k) for k in batch.CATEGORIES[cat][1].STYLES)
+
+    def _can_top(self, style):
+        cat = self.s_cat.get()
+        if style:
+            cat = getattr(self, "_s_style_cats", {}).get(self.s_style.get()) or cat
+        return cat not in batch.CATEGORIES or geoart110.can_top(batch.CATEGORIES[cat][1].__name__, style or None)
 
     def _can_fx(self, style):
         """Effects go on almost anything: not on flags, and not on tiles, which have to go on at their edges, or icons."""

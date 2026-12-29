@@ -54,7 +54,7 @@ class RenderParams:
     win_motion: str = "auto"      # how trails of computer windows move in videos (see winmove.WAYS)
     win_back: str = "auto"        # what lies behind them (see deskback.KINDS)
     finish: str = "auto"          # the liquid figures: flat | candy | chrome | foil | smooth | dots | inks | neon (geoart70.FINISH)
-    word_set: int = 8             # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
+    word_set: int = 9             # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
     blob_look: str = "auto"       # soft 3D blobs: as designed, or glowing in the dark (clay.LOOKS)
     blob_morph: str = "auto"      # soft 3D blobs in videos: how their shape changes (clay.MORPHS) ...
     blob_depth: str = "auto"      #   whether the view wobbles, so that they lie at different depths (clay.DEPTHS)
@@ -129,6 +129,10 @@ class RenderParams:
     lava_on: str = "auto"
     lava_zoom: str = "auto"
     lava_colors: str = "auto"
+    lava_glow: str = "auto"       # lava in lines and on patterns: auto (now and then) | none | any | green, purple .. (clay.GLOWS): it glows in the dark
+    bolt_top: str = "none"        # metal logos and graffiti: lightning (bolts.KINDS), its colour (COLORS) and how much (MANY)
+    bolt_color: str = "auto"
+    bolt_many: str = "auto"
     lava_top: str = "none"        # metal logos: lumps of liquid wax on top (geoart110.TOPS)
     blob_group: str = "auto"      # floating blobs (geoart102.GROUPS): how they stand
     rad_page: str = "auto"        # petals, poles, halos, dials (radiant.OPTIONS): on the page
@@ -177,6 +181,7 @@ class RenderParams:
     blob_roll: str = "auto"       # tumbling blobs (geoart109.KINDS): how they are heaped
     fx_b_mix: str = "none"        # single blobs: a ready-made mix of effects (blobfx.MIXES)
     fx_b_own: str = ""            #   and those picked by hand, "number:effect,number:effect"
+    fx_b_time: str = "hold"       #   and when, in a video (blobfx.TIMES): always | they break down and come back | one after another | it jumps
     fx_b_jpeg: str = "none"       # effects on single blobs (blobfx): how many of them get this one: none | 1 | 2 | 3 | few | half
     fx_b_pixel: str = "none"
     fx_b_mosaic: str = "none"

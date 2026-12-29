@@ -135,6 +135,17 @@ def _between(C, v):
     return L[i] + (L[i + 1] - L[i]) * (v - i)[..., None].astype(np.float32)
 
 
+def _larger(c, X, Y, size):
+    """A blob as it was drawn, twice as large, at (X, Y)."""
+    from PIL import Image
+    _x, _y, g, was, hit, lit, gl = c
+    k = max(2, round(size / max(was, 1e-6)))
+    up = lambda A: np.asarray(Image.fromarray(A.astype(np.float32), "F").resize((g * k, g * k), Image.BICUBIC))
+    on, on1 = up(hit), np.maximum(up(hit), 0.05)
+    soft = np.where(on > 0.5, 1.0, 0.0)
+    return X, Y, g * k, size, soft > 0, np.clip(up(lit * hit) / on1, 0, 1) * soft, np.clip(up(gl * hit) / on1, 0, 1) * soft
+
+
 def _show(d, W, H, plain=False):
     """The pixels of this moment: (numbers, colours, whose each of them is). plain: without any dots, (picture, whose) - for effects on single blobs."""
     t, rows, cols, L = anim.t(), d["rows"], d["cols"], d["L"]
@@ -174,14 +185,19 @@ def _show(d, W, H, plain=False):
         PG = clay.Tones(rows, cols, 5)
     else:
         PG = clay.Tones(rows, cols, 1)
+    was = d.get("cast") if plain else None                                    # drawn already for this moment, half as fine: made larger instead of drawn again
+    was = was[1] if was and was[0] == t and len(was[1]) == len(now) else None
     whose = np.zeros((rows, cols), np.int64)                                  # 0 the page, -1 a droplet, else the own number of the blob
     cast = []
-    for at, r, P, q, k, col, own in now:                                      # (what they look like, before one of them is laid down)
+    for no, (at, r, P, q, k, col, own) in enumerate(now):                                      # (what they look like, before one of them is laid down)
         f = zoom / (far + at[2])
         size = r * f
         X, Y = cols / 2 + at[0] * f, rows / 2 + at[1] * f
         if X + size * 1.4 < 0 or X - size * 1.4 > cols or Y + size * 1.4 < 0 or Y - size * 1.4 > rows:
             cast.append(None)
+            continue
+        if was and was[no] and P is not None:
+            cast.append(_larger(was[no], X, Y, size))
             continue
         if P is None:
             g = max(5, math.ceil(2 * size) + 2)
@@ -204,6 +220,8 @@ def _show(d, W, H, plain=False):
             elif d["look"] == "glow":                                         # it shines by itself: brightest where it faces us
                 lit = np.clip(0.12 + 0.58 * np.clip(-pics[3][2], 0, 1) ** 1.25 + 0.24 * lit, 0, 0.95)
         cast.append((X, Y, g, size, hit, lit, gl))
+    if not plain:
+        d["cast"] = t, cast
     span = d["wide"] + 0.3
     for i, (it, c) in enumerate(zip(now, cast)):
         if c is None:

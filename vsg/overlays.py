@@ -72,6 +72,10 @@ def apply(frame, kind, t, seed, secs, colors=None):
         frame = vidfx.apply(frame, fx_, t, seed, secs)
         if not kind:
             return frame
+    if kind.startswith("bolt:"):                               # lightning on a logo, over everything
+        from . import bolts
+        spec, _p, kind = kind[5:].partition("+")
+        return bolts.over_frame(apply(frame, kind, t, seed, secs, colors) if kind else frame, spec, seed, t, secs)
     if kind.startswith("lava:"):                               # liquid wax over a logo, on top of everything else
         from . import geoart110
         spec, _p, kind = kind[5:].partition("+")

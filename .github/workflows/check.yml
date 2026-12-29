@@ -1,5 +1,5 @@
 name: Check
-# After every push: draws every style once, and opens the app and goes through its categories. A newer push stops an older check.
+# After every push: draws every style once, compares a sample of old designs with how they looked, and opens the app and uses it. A newer push stops an older check.
 on:
   push:
     branches: [main]
@@ -23,6 +23,21 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - name: Draw every style
         run: python tests/check_all.py
+  designs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y libcairo2-dev pkg-config
+      - run: python -m pip install -r requirements.txt
+      - name: Letters keep their holes
+        run: python tests/test_text_holes.py
+      - name: Old designs look the same
+        if: always()
+        run: python tests/check_designs.py
   window:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -35,3 +50,6 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - name: Open the app
         run: xvfb-run -a -s "-screen 0 1500x950x24" python tests/check_all.py --app
+      - name: Search, resize, One by one
+        if: always()
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" python tests/check_app.py

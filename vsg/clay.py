@@ -13,7 +13,7 @@ TAU = math.tau
 MORPHS = {"auto": "Auto", "clay": "Claymation (choppy shapes, smooth turning)", "smooth": "Smooth"}
 DEPTHS = {"auto": "Auto", "wobble": "3D wobble", "flat": "Flat"}
 PATHS = {"auto": "Auto", "bounce": "Bounce off the edges", "hover": "Hover", "scroll": "Run across", "still": "Stay in place"}
-LOOKS = {"auto": "Random", "clay": "As designed", "glow": "Glow in the dark green"}
+LOOKS = {"auto": "Random", "clay": "As designed", "glow": "Glow in the dark green", "glow_purple": "Glow in the dark purple", "glow_orange": "Glow in the dark orange", "glow_ice": "Glow in the dark ice blue", "glow_pink": "Glow in the dark pink", "glow_any": "Glow in the dark, any color"}
 A_SECOND = {"clay": 8, "smooth": 24}                                          # so many new shapes a second; how a blob turns and where it is stay smooth
 STYLES = {"cmyk_blobs", "dither_blobs", "blob_type", "clay_eyes", "blob_orbit", "blob_tumble"}
 
@@ -39,17 +39,40 @@ def glows(rng):
     look, r = p.blob_look, random.Random(repr(rng.getstate()[1][:4]) + "glow")
     if look == "auto" and (p.word_set < 5 or r.random() > 0.14 or p.background not in ("palette", "dark") or picks.get("back") or picks.one("page")):
         look = "clay"
-    params.note(blob_look="glow" if look == "glow" else "clay")
-    return r.choice(GREEN) if look == "glow" else None
+    elif look == "auto":
+        look = "glow" if p.word_set < 9 else "glow_any"
+    if not look.startswith("glow"):
+        params.note(blob_look="clay")
+        return None
+    col = look[5:] or "green"
+    col = r.choice(["green", "green", *GLOWS]) if col == "any" else col
+    params.note(blob_look="glow" if col == "green" else "glow_" + col)
+    return r.choice(GLOWS[col])
 
 
 GREEN = [("Glow In The Dark Green", ["#020705", "#05200F", "#084A24", "#0E7A3C", "#1FB357"], ["#0B6B38", "#1FBF56", "#6BF06A", "#C8FF8A", "#F6FFD2"]),
          ("Radioactive Green", ["#030805", "#0A2409", "#1A500F", "#328516", "#57B820"], ["#2F7F12", "#6CCB1E", "#B6F53A", "#E6FF8C", "#FBFFDA"]),
          ("Phosphor Green", ["#01060A", "#03211F", "#064B3E", "#0B7F62", "#17B98A"], ["#0A6B55", "#14C08A", "#4DF5AE", "#B4FFD0", "#F2FFF4"])]
 
+#          name, the dark page as it is lit up, what glows from its rim to its brightest spot
+GLOWS = {"green": GREEN,
+         "purple": [("Ultraviolet Glow", ["#07030F", "#170A33", "#33156B", "#5A24B0", "#8240E0"], ["#5420B8", "#8A3FF5", "#B67BFF", "#DDBBFF", "#F8EEFF"]), ("Blacklight Purple", ["#08020E", "#22082F", "#4C1066", "#7D1BA0", "#A836CC"], ["#7415A0", "#B02BE0", "#DB66FF", "#F2B0FF", "#FFEBFF"])],
+         "orange": [("Glowing Ember Orange", ["#0C0402", "#2E0D04", "#651F06", "#A83A08", "#E0600F"], ["#A8320A", "#F0600F", "#FF9430", "#FFCB70", "#FFF4D6"]), ("Lava Glow", ["#0D0203", "#330608", "#74100C", "#B82510", "#E8481A"], ["#B01C10", "#F5401A", "#FF7A2E", "#FFB85C", "#FFF0C8"])],
+         "ice": [("Ice Blue Glow", ["#02060F", "#061A38", "#0B3A70", "#1263AD", "#2590DC"], ["#0F5AAE", "#2196F0", "#62C6FF", "#B0E8FF", "#F0FBFF"]), ("Electric Cyan Glow", ["#010A0D", "#042A35", "#07566B", "#0A88A3", "#1ABAD6"], ["#0A7A98", "#14B8DC", "#52E6FA", "#B2F8FF", "#F0FFFF"])],
+         "pink": [("Neon Pink Glow", ["#0E020A", "#330824", "#6E114C", "#AE1C76", "#E0379C"], ["#A8146C", "#F02E98", "#FF6FBC", "#FFB3DA", "#FFEFF7"])]}
+
 
 def halo(rows, cols, L):
     """The light round things that glow: 0..1 for every pixel. L: [(x, y, half size)]."""
+    if anim.t() is not None and min(rows, cols) > 90:                         # a video: soft light needs no fine reckoning
+        from PIL import Image
+        k = 5
+        a = _halo(math.ceil(rows / k), math.ceil(cols / k), [(x / k, y / k, r / k) for x, y, r in L])
+        return np.asarray(Image.fromarray(a, "F").resize((cols, rows), Image.BICUBIC, (0, 0, cols / k, rows / k)))
+    return _halo(rows, cols, L)
+
+
+def _halo(rows, cols, L):
     y, x = np.mgrid[0:rows, 0:cols].astype(np.float32) + 0.5
     m, out = min(rows, cols), np.zeros((rows, cols), np.float32)
     for a, b, r in L:

@@ -424,6 +424,7 @@ class SimpleMode:
         bmm.add_command(label="🎸 Band pack from a name…", command=self._band_pack)
         bmm.add_command(label="🏳 Every flag in one style…", command=self._every_flag)
         bmm.add_command(label="🧩 Matching set: every shape + video…", command=self._matching_set)
+        bmm.add_command(label="🎛 One look, many versions…", command=self._versions)
         bmm.add_separator()
         bmm.add_command(label="🧪 Open in Batch for more options…", command=self._simple_to_batch)
         bm["menu"] = bmm
@@ -868,8 +869,8 @@ class SimpleMode:
             self._find_end()
         if self._b_many():               # the scrolling view: new designs from the new options
             return self._b_later("_b_restart", 150)
-        if self.s_cur is None:
-            return
+        if self.s_cur is None:                                                # the first design is still being drawn: with the new choice, then
+            return self._simple_next() if self._simple_on() else None
         c = self.s_cur
         if what == "style":
             return self._simple_next()
