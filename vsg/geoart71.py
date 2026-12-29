@@ -40,7 +40,7 @@ def filled_letters(rng, W, H, pal=None):
     what = ch(["stripes", "stripes", "liquid", "liquid", "liquid", "lava", "silk", "silk", "waves", "prism", "balls"])
     say, make = INSIDE[what]
     want = params.get().background
-    doc, info = make(rng, W, H)
+    doc, info = make(rng, W, H, paint=False) if make is stripe_cloth else make(rng, W, H)
     bg = "#FFFFFF" if want == "white" else ch(["#0A0A0C", "#120A22"]) if want == "dark" else "#F6EDE0" if want == "light" else ch(["#F6EDE0", "#F6EDE0", "#0A0A0C", "#0A0A0C", "#FFD62E", "#5A1FE0", "#FF5FC0", "#10C46A"])
     deep, key = m * v(0.05, 0.09), ch(["montserrat_bold", "montserrat_bold", "fredoka", "bebas"])
     L = _set_words(word, key, W, H, gap=0.09, lead=0.12, tall=1.9, wide=0.90 - deep / W, room=0.88 - deep / H, narrow=0.55, broad=1.5)

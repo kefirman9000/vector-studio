@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.271.2
+
+- **Folded stripes with running colors**: no more steps in the colors, in pictures or in videos, and the point where a sheet begins is never seen on the page. A sheet no longer twitches in videos.
+- **Eight ways to move** for them (Movement, when the style is chosen): the colors run along or both ways, stripes slide across, swell and shrink, bends wander through, sheets swing, colors surge in waves, or the sheets stand still and only the colors run.
+- **Mirror balls** come up about twice as often when the metal logos are left on Any style.
+
 ## 1.271.1
 
 - **🎨 beside the Colors menu**, in every category: shows the squares to pick your own colors with. "My own colors" is now at the top of that menu.

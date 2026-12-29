@@ -11,7 +11,7 @@ import numpy as np
 import pyclipper as pc
 
 from . import wordbank as _wb
-from . import anim, params
+from . import anim, params, picks
 from .core import Doc, Shape, circle, luminance, mix, polygon
 from .geoart import AND, SUB, _out, _put
 from .geoart5 import _letter, _off
@@ -115,55 +115,214 @@ def ball_field(rng, W, H, pal=None):
 
 
 # ---------------------------------------------------------------- striped sheets
-def stripe_cloth(rng, W, H, pal=None):
-    ch, v = rng.choice, rng.uniform
-    m, D = min(W, H), math.hypot(W, H)
+STRIPE_MOVES = {"auto": "Random", "run": "Colors run along", "both": "Colors run both ways", "slide": "Stripes slide across", "snake": "Bends wander through", "swing": "Sheets swing", "breathe": "Stripes swell and shrink", "surge": "Colors surge in waves",
+                "hold": "Sheets stand still, colors run"}
+
+
+class _Sheets:
+    """Striped sheets that lie over one another. Every stripe leaves a point outside the page and bends on its way."""
+
+    def __init__(s, rng, W, H, C, move):
+        ch, v = rng.choice, rng.uniform
+        s.W, s.H, s.C, s.move = W, H, C, move
+        m, s.D = min(W, H), math.hypot(W, H)
+        fine = ch([0.022, 0.028, 0.036])
+        s.S = []
+        for q in range(ch([2, 3, 3, 4])):
+            for _try in range(12):
+                a = v(0, TAU)
+                far = m * v(0.30, 0.62)                                       # so far beyond the edge of the page: the point itself is never seen
+                r = min(W / 2 / max(1e-6, abs(math.cos(a))), H / 2 / max(1e-6, abs(math.sin(a)))) + far / max(abs(math.cos(a)), abs(math.sin(a)))
+                L = dict(px=W / 2 + math.cos(a) * r, py=H / 2 + math.sin(a) * r, q=q, b1=v(0.35, 0.8) * ch([-1, 1]), b2=v(0.08, 0.2), w1=v(0.55, 0.9), w2=v(1.2, 2.0), p1=v(0, TAU), p2=v(0, TAU), off=v(0, 1), k1=v(0.9, 1.7), k2=ch([3, 5, 7]), side=ch([-1, 1]), drift=ch([-1, 1]))
+                L["back"] = math.atan2(H / 2 - L["py"], W / 2 - L["px"])
+                x, y = np.meshgrid(np.linspace(0, W, 25), np.linspace(0, H, 25))
+                f, r_ = s._where(L, x, y, 0.0)
+                if np.abs(f).max() > 2.7:                                     # it would show where the round closes
+                    continue
+                if q == 0:
+                    break
+                g = np.sort((f * L["side"]).ravel())
+                L["edge"] = float(g[int(v(0.28, 0.72) * (len(g) - 1))])       # each further sheet covers a good part of the page, never all of it
+                break
+            else:
+                L.update(b1=0.3, b2=0.05)
+                L.setdefault("edge", 0.0)
+            L["n"] = max(24, round(TAU / (fine * v(0.9, 1.5) * 1.6) * 1.25))
+            L["n"] += -L["n"] % 11                                            # the colours of the stripes come round again after eleven
+            s.S.append(L)
+
+    def _where(s, L, x, y, T):
+        """(angle from the middle of the sheet, distance from its point) of places on the page."""
+        t, q, m = TAU * T, L["q"], min(s.W, s.H)
+        sway = 0.0 if s.move in ("hold",) else 0.05 * m
+        px, py = L["px"] + sway * math.sin(t + q * 1.7), L["py"] + sway * math.cos(t + q * 2.3)
+        p1, p2, a = L["p1"] + 0.3 * math.sin(t) * (s.move != "hold"), L["p2"] - (t if s.move != "hold" else 0), 0.0
+        if s.move == "snake":
+            p1, p2 = L["p1"] + L["drift"] * 0.8 * math.sin(t), L["p2"] + L["drift"] * t
+        if s.move == "swing":
+            a = L["drift"] * 0.24 * math.sin(t + q * 2.1)
+        dx, dy = x - px, y - py
+        r = np.hypot(dx, dy)
+        bend = L["b1"] * np.sin(TAU * L["w1"] * r / s.D * 0.8 + p1) + L["b2"] * np.sin(TAU * L["w2"] * r / s.D + p2)
+        f = np.arctan2(dy, dx) - L["back"] - a - bend
+        return (f + math.pi) % TAU - math.pi, r
+
+    def edge(s, L, T):
+        return L["edge"] + (0.0 if s.move == "hold" else 0.05 * math.sin(TAU * T + L["q"]))
+
+    def _tone(s, L, i, r, T, run):
+        """Where in the round of colours the stripe i is at the distance r."""
+        w = L["off"] + i * L["k2"] / 11 + L["k1"] * r / s.D
+        if s.move == "both":
+            return w - run * (1 - 2 * (i % 2))
+        if s.move == "surge":
+            return w - run + 0.17 * np.sin(TAU * (1.6 * r / s.D - 2 * T))
+        if s.move == "slide":
+            return w - run * 0.0
+        return w - run
+
+    def _dark(s, L, i, T):
+        """Near its edge a sheet turns away from the light."""
+        e = np.abs((i + 0.5) / L["n"] * TAU - math.pi - L["side"] * s.edge(L, T))
+        return 0.38 * np.exp(-np.minimum(e, 1.0) * 16)
+
+    def paint(s, C, w, h, T, turn, runs):
+        """The picture itself, every pixel worked out: no steps in the colours."""
+        lut = np.array([[int(_loop(C, k / 4096)[i:i + 2], 16) for i in (1, 3, 5)] for k in range(4096)], np.float32)
+        lut = (lut + np.roll(lut, 1, 0) + np.roll(lut, -1, 0) + np.roll(lut, 2, 0) + np.roll(lut, -2, 0)) / 5
+        z = s.W / w
+        out = np.zeros((h, w, 3), np.float32)
+        open_ = np.ones((h, w), np.float32)
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        x, y = (xx + 0.5) * z, (yy + 0.5) * z
+        night = np.array([10, 6, 32], np.float32)
+        for L in reversed(s.S):
+            f, r = s._where(L, x, y, T)
+            t = TAU * T
+            p1, p2 = (L["p1"] + (L["drift"] * 0.8 * math.sin(t) if s.move == "snake" else 0.3 * math.sin(t) * (s.move != "hold")), L["p2"] + (L["drift"] * t if s.move == "snake" else -t * (s.move != "hold")))
+            w1, w2 = TAU * L["w1"] / s.D * 0.8, TAU * L["w2"] / s.D
+            slope = np.sqrt(1 / (r * r) + (L["b1"] * w1 * np.cos(w1 * r + p1) + L["b2"] * w2 * np.cos(w2 * r + p2)) ** 2) * z      # how much the angle changes from one pixel to the next
+            if L["q"]:
+                a = np.clip((s.edge(L, T) - f * L["side"]) / slope + 0.5, 0, 1)
+            else:
+                a = np.ones_like(r)
+            u = (f + math.pi) / TAU * L["n"]
+            du = slope / TAU * L["n"]
+            if s.move == "slide":
+                u = u + L["drift"] * 11 * runs * T
+            if s.move == "breathe":                                          # wide and narrow in turn, in waves that wander over the sheet
+                k = TAU / 11
+                u, du = u + 1.05 * np.sin(k * u - t * 2 * L["drift"]), du * (1 + 1.05 * k * np.cos(k * u - t * 2 * L["drift"]))
+            i = np.floor(u)
+            g = u - i
+            b = np.where(g < 0.5, -1.0, 1.0)
+            mix_ = np.clip(0.5 - np.minimum(g, 1 - g) / np.maximum(du, 1e-6), 0, 0.5)[..., None]
+            c = lut[(s._tone(L, i, r, T, turn) * 4096).astype(np.int64) % 4096]
+            near = lut[(s._tone(L, i + b, r, T, turn) * 4096).astype(np.int64) % 4096]
+            c = c * (1 - mix_) + near * mix_
+            if L["q"]:
+                e = np.abs(s.edge(L, T) - f * L["side"])
+                d = (0.42 * np.exp(-np.minimum(e, 1.0) * 14))[..., None]
+                c = c * (1 - d) + night * d
+            a = a * open_
+            out += c * a[..., None]
+            open_ = open_ - a
+        noise = np.random.default_rng(7).random((h, w, 1), dtype=np.float32) - 0.5
+        return np.clip(out + noise + 0.5, 0, 255).astype(np.uint8)
+
+    def shapes(s, doc, C, T, run, fine):
+        """The same as flat shapes: along every stripe a new piece wherever the colour has moved on by a hair."""
+        last, marks = None, [0.0]
+        for k in range(4097):
+            c = _loop(C, k / 4096)
+            c = [int(c[i:i + 2], 16) for i in (1, 3, 5)]
+            if last is None:
+                last = c
+            elif max(abs(a - b) for a, b in zip(c, last)) >= fine:
+                marks.append(k / 4096)
+                last = c
+        marks = np.array(marks)
+        W, H, D = s.W, s.H, s.D
+        for no, L in enumerate(s.S):
+            corners = [math.hypot(x - L["px"], y - L["py"]) for x in (0, W) for y in (0, H)]
+            inside = max(0.0, math.hypot(max(0 - L["px"], 0, L["px"] - W), max(0 - L["py"], 0, L["py"] - H)) - 0.06 * min(W, H))
+            r0, r1 = inside, max(corners) * 1.03
+            geo = np.linspace(r0, r1, 170)
+            t = TAU * T
+            px, py = L["px"] + (0.0 if s.move == "hold" else 0.05 * min(W, H)) * math.sin(t + L["q"] * 1.7), L["py"] + (0.0 if s.move == "hold" else 0.05 * min(W, H)) * math.cos(t + L["q"] * 2.3)
+            p1, p2 = L["p1"] + 0.3 * math.sin(t) * (s.move != "hold"), L["p2"] - t * (s.move != "hold")
+            edge = s.edge(L, T) * L["side"] if L["q"] else None
+            for i in range(L["n"]):
+                f0, f1 = i / L["n"] * TAU - math.pi, (i + 1) / L["n"] * TAU - math.pi
+                if edge is not None:                                          # the last stripe ends at the edge of the sheet
+                    if L["side"] > 0:
+                        f1 = min(f1, edge)
+                    else:
+                        f0 = max(f0, edge)
+                    if f1 <= f0:
+                        continue
+                w0 = s._tone(L, i, 0.0, T, run)
+                lo, hi = w0 + L["k1"] * r0 / D, w0 + L["k1"] * r1 / D
+                M = np.concatenate([marks + k for k in range(math.floor(lo), math.floor(hi) + 1)])
+                M = (M[(M > lo) & (M < hi)] - w0) / L["k1"] * D
+                R = np.unique(np.concatenate([geo, M]))
+                A = L["back"] + L["b1"] * np.sin(TAU * L["w1"] * R / D * 0.8 + p1) + L["b2"] * np.sin(TAU * L["w2"] * R / D + p2)
+                ax, ay, bx, by = px + R * np.cos(A + f0), py + R * np.sin(A + f0), px + R * np.cos(A + f1), py + R * np.sin(A + f1)
+                gone = np.zeros(len(R), bool)
+                for up in s.S[no + 1:]:                                       # what lies under the next sheet is left out
+                    over = np.ones(len(R), bool)
+                    for X, Y in ((ax, ay), (bx, by)):
+                        f, _r = s._where(up, X, Y, T)
+                        over &= f * up["side"] < s.edge(up, T) - 0.02
+                    gone |= over
+                pad = 0.004 * min(W, H)
+                see = (np.maximum(ax, bx) > -pad) & (np.minimum(ax, bx) < W + pad) & (np.maximum(ay, by) > -pad) & (np.minimum(ay, by) < H + pad)
+                cuts = np.searchsorted(R, np.concatenate([[r0], M, [r1]]))
+                d = 0.42 * math.exp(-min(abs((f0 + f1) / 2 - edge), 1.0) * 14) if edge is not None else 0.0
+                for a, b in zip(cuts[:-1], cuts[1:]):
+                    if b <= a or gone[a:b + 1].all() or not see[max(0, a - 1):b + 2].any():
+                        continue
+                    c = _loop(C, w0 + L["k1"] * (R[a] + R[b]) / 2 / D)
+                    if d > 0.004:
+                        c = mix(c, "#0A0620", d)
+                    doc.add("Cloth", Shape(polygon(list(zip(ax[a:b + 1], ay[a:b + 1])) + list(zip(bx[a:b + 1], by[a:b + 1]))[::-1]), fill=c))
+
+
+def stripe_cloth(rng, W, H, pal=None, paint=True):
+    ch, m = rng.choice, min(W, H)
     nm, C = _pick(rng)
+    own = picks.get("back") if paint else []
+    if own:
+        C, nm = [q for c in own for q in ([c] if len(own) > 2 else [c, mix(c, "#FFFFFF", 0.62), mix(c, "#0A0620", 0.72)])], picks.name(own)
+        if picks.one("page"):
+            C.append(picks.one("page"))
+    move = params.get().stripe_move if paint else "run"
+    by_chance = ch(["run", "both", "slide", "slide", "snake", "swing", "breathe", "surge", "hold"])
+    move = by_chance if paint and move not in STRIPE_MOVES or move == "auto" else move
+    if paint:
+        params.note(stripe_move=move)
+    T, live = anim.t() or 0.0, anim.t() is not None
+    S = _Sheets(rng, W, H, C, move)
     doc = Doc(W, H, C[0])
     doc.layer("Cloth")
-    t = TAU * _turn(15)
-    run = _turn(10)
-    sheets = ch([2, 3, 3, 4])
-    fine = ch([0.022, 0.028, 0.036])
-    for q in range(sheets):
-        # stripes that leave one far point and bend on their way: the first sheet covers the page, the others end in a bent edge
-        a = v(0, TAU)
-        far = v(0.55, 0.85) if q == 0 else v(0.35, 0.75)
-        px, py = W / 2 + math.cos(a) * W * far + m * 0.05 * math.sin(t + q * 1.7), H / 2 + math.sin(a) * H * far + m * 0.05 * math.cos(t + q * 2.3)
-        back = math.atan2(H / 2 - py, W / 2 - px)
-        b1, b2, w1, w2, p1, p2 = v(0.35, 0.8) * ch([-1, 1]), v(0.08, 0.2), v(0.55, 0.9), v(1.2, 2.0), v(0, TAU), v(0, TAU)
-        bend = lambda r: b1 * math.sin(TAU * w1 * r / D * 0.8 + p1 + 0.3 * math.sin(t)) + b2 * math.sin(TAU * w2 * r / D + p2 - t)
-        corners = [math.hypot(x - px, y - py) for x in (0, W) for y in (0, H)]
-        rmax = max(corners) * 1.02
-        rmin = 0.0 if q == 0 else m * 0.02
-        # how wide a fan: wide enough for the page, or only as far as its edge
-        lo, hi = (-math.pi, math.pi) if q == 0 else (-math.pi * 0.95, v(-0.25, 0.22) + 0.06 * math.sin(t + q))
-        if q and rng.random() < 0.5:
-            lo, hi = -hi, math.pi * 0.95
-        step = fine * v(0.9, 1.5) * (D * 0.55 / (m * 0.9)) ** -0.0
-        n = max(24, round((hi - lo) / (step * 1.6)))
-        off, k1, k2 = v(0, 1), v(0.9, 1.7), ch([3, 5, 7])
-        seg = 150
-        Rr = [rmin + (rmax - rmin) * (j / seg) for j in range(seg + 1)]
-        A = [back + bend(r) for r in Rr]
-        lead = [lo, hi]
-        for i in range(n):
-            f0, f1 = lead[0] + (lead[1] - lead[0]) * i / n, lead[0] + (lead[1] - lead[0]) * (i + 1) / n
-            for j in range(seg):
-                P = [(px + Rr[j] * math.cos(A[j] + f0), py + Rr[j] * math.sin(A[j] + f0)), (px + Rr[j + 1] * math.cos(A[j + 1] + f0), py + Rr[j + 1] * math.sin(A[j + 1] + f0)),
-                     (px + Rr[j + 1] * math.cos(A[j + 1] + f1), py + Rr[j + 1] * math.sin(A[j + 1] + f1)), (px + Rr[j] * math.cos(A[j] + f1), py + Rr[j] * math.sin(A[j] + f1))]
-                x0, x1, y0, y1 = min(p[0] for p in P), max(p[0] for p in P), min(p[1] for p in P), max(p[1] for p in P)
-                if x1 < 0 or x0 > W or y1 < 0 or y0 > H:
-                    continue
-                c = _loop(C, off + i * k2 / 11 + k1 * Rr[j] / D - run * (1 if i % 2 else 1))
-                if q:                                                         # near its edge a sheet turns away from the light
-                    e = min(abs(f0 - hi if abs(hi) < 1 else f0 - lo), 1.0)
-                    c = mix(c, "#0A0620", 0.38 * math.exp(-e * 16))
-                doc.add("Cloth", Shape(polygon(P), fill=c))
-    seal(doc, W, H)
-    for _n, S in doc.layers:                                                  # a little more, so that no line shows between two pieces
-        for sh in S:
-            sh.width = m * 0.0014
+    run, runs = _turn({"both": 14, "slide": 40, "surge": 11}.get(move, 10)), anim.per_loop(9)
+    if live and paint:
+        for i, c in enumerate(C):                                             # its colours, so that a change of colours reaches the painting too
+            doc.add("Cloth", Shape(polygon([(i * m / 40 + T * m / 90, 0), ((i + 1) * m / 40 + T * m / 90, 0), ((i + 1) * m / 40, m / 40), (i * m / 40, m / 40)]), fill=c))
+        L = doc.layers[0][1]
+
+        def look(w, h):
+            from PIL import Image
+            k = min(1.0, 1440 / min(w, h))
+            im = Image.fromarray(S.paint([q.fill for q in L[:len(C)]], round(w * k), round(h * k), T, run, runs))
+            return im if im.size == (w, h) else im.resize((w, h), Image.LANCZOS)
+        doc.paint = look
+    else:
+        S.shapes(doc, C, T, run, 3 if paint else 6)
+        seal(doc, W, H)
+        for _n, Q in doc.layers:                                              # a little more, so that no line shows between two pieces
+            for sh in Q:
+                sh.width = m * (0.0008 if paint else 0.0014)
     title = f"Folded Striped Cloth In {nm} Gradient Colors, Bent Overlapping Stripes, Hypnotic Op Art Background, Colorful Flowing Lines Abstract"
     inf = _out("stripe_cloth", "Folded Rainbow Stripes", title, ["Folded Gradient Stripes", "Hypnotic Striped Cloth", "Colorful Op Art Folds"], "Striped sheets, bent and laid over one another, with colours that run along every stripe.",
                ["stripes", "folds", "op art", "gradient", "colorful", "lines", "flow", "curves", "hypnotic", "abstract", "psychedelic", "wave", "fabric", "optical illusion", "kinetic", nm.lower()], C[:3], C[0])

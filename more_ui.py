@@ -3,7 +3,7 @@ styles have (motion illusions, soft blobs)."""
 import tkinter as tk
 from tkinter import colorchooser, ttk
 
-from vsg import anim, batch, clay, geoart76, geoart98, geoart103, geoart104, picks, press, ratings
+from vsg import anim, batch, clay, geoart67, geoart76, geoart98, geoart103, geoart104, picks, press, ratings
 
 FAVORITES = "Favorites"
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
@@ -50,6 +50,7 @@ _BALLS = [("ball_kind", "Balls", _turn(geoart98.KINDS)), _MOVE, _HOW_MANY, ("eye
 _LOFI_ROWS = [("lofi_with", "What is with it", {"Random": "auto", "Balls": "balls", "Lava": "lava", "Lava and balls": "both", "Nothing": "none"}),
               ("lofi_scene", "Behind it", {"Random": "auto", "Trippy": "trip", "Sky": "sky", "Sunset": "sun", "City": "city", "Clouds": "clouds", "Planet": "planet", "Checkered floor": "check"})]
 LOOKS = (
+    (("stripe_cloth",), [("stripe_move", "Movement (video)", _turn(geoart67.STRIPE_MOVES))]),
     (("dot_eyes",), _ILLU[:2] + [_MOVE, _HOW_MANY]),
     (("grind_marbles", "haze_marbles", "grind_mirrors"), _BALLS),
     (("grind_lofi", "graf_lofi"), _BALLS + _LOFI_ROWS),

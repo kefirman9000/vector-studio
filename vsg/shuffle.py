@@ -7,10 +7,13 @@ follow itself. `seen` is the memory: the picks so far, oldest first, kept betwee
 import random
 
 MEMORY = 5000
+OFTEN = {"grind_mirrors": 2.0}                                      # favourites: they come up this much more often
 
 
 def _family(style):
     """city_winter and city_easter are the same picture in other colours."""
+    if style.startswith(("grind_", "metal_")):                        # these share a name, not a look
+        return style
     return style.split("_")[0] if "_" in style else style
 
 
@@ -19,7 +22,7 @@ def pick(pools, seen, weights=None, mix=None, rng=None):
     {(category, style): factor} from ratings, 0 = never. mix: {category: share} when the user set the shares."""
     r = rng or random
     weights = weights or {}
-    w = lambda c, s: max(0.0, float(weights.get((c, s), 1.0)))
+    w = lambda c, s: max(0.0, float(weights.get((c, s), 1.0)) * OFTEN.get(s, 1.0))
     full = {c: list(v) for c, v in pools.items() if v}
     live = {c: [s for s in v if w(c, s) > 0] for c, v in full.items()}
     live = {c: v for c, v in live.items() if v} or full

@@ -87,6 +87,7 @@ class RenderParams:
     fr_speed: str = "auto"        #   how fast the tunnel glides: slow | fast
     fr_petals: str = "auto"       #   few | some | many
     fr_front: str = "auto"        #   what is before it: none | lava | glass | mirror | bubble | eye | mixed
+    stripe_move: str = "auto"     # folded stripes in videos (geoart67.STRIPE_MOVES)
     eye_look: str = "auto"        # eyeballs in videos: auto | glide | jump (they leap from one thing to the next, as eyes do)
     eye_sync: str = "auto"        #   auto: each looks about for itself | together: all at the same thing
     ball_scale: float = 1.0       #   and how large, from 0.2 to 3.5
