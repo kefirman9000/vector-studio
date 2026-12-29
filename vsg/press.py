@@ -84,7 +84,7 @@ def _with(p, out):
     return q
 
 
-BALLED = {"grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lava", "grind_drip", "grind_slime"}
+BALLED = {"grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lava", "grind_drip", "grind_slime", "grind_pour"}
 
 
 def plan(seed, metal=False):

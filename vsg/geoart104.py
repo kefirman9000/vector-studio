@@ -22,6 +22,8 @@ POOLS = {"auto": "As usual", "both": "Top and bottom", "top": "Top only", "botto
 WAYS = {"auto": "Random", "down": "Down", "up": "Up", "out": "Out to all sides (drips)"}
 SOAK = {"auto": "Normal", "none": "Not at all", "lots": "A lot"}
 BACKS = {"auto": "Random", "rings": "Rings", "whirl": "Whirl", "liquid": "Marbled", "rays": "Rays", "soft": "Soft gradient"}
+ORBITS = {"auto": "As usual", "none": "None", "few": "A few", "some": "Some", "many": "Many"}
+PATHS = {"auto": "Random", "ring": "Round the word", "cross": "Two rings that cross", "through": "In and out through the word"}
 DROPS = {"auto": "Yes", "none": "No"}
 FINISH = ["wax", "wax", "gloss", "gloss", "chrome", "glow"]
 
@@ -83,6 +85,7 @@ def _make(rng, W, H, mode="lava"):
                 finish=ch(FINISH), field=_field(rng, W, H) if rng.random() < 0.88 else None, near=v(0.011, 0.018), sun=ch([-1, 1]), slow=v(12, 15), wob=(v(5, 9), v(4, 8), v(0, TAU), v(0, TAU)), px=m / ch([240, 270]), seed=rng.randrange(10 ** 9), dim=v(0.88, 1.0), W=W, H=H)
     # ---- what was picked by hand
     d["hot"] = picks.one("shine") or d["hot"]
+    d["finish"] = d.pop("kind", d["finish"])
     if ask.lq_finish in FINISHES and ask.lq_finish != "auto":
         d["finish"] = ask.lq_finish
     d["skin"] = ask.lq_letters if ask.lq_letters in FINISHES and ask.lq_letters != "auto" else d["finish"] if d["finish"] != "clear" else "gloss"
@@ -97,13 +100,17 @@ def _make(rng, W, H, mode="lava"):
         d["to"] = ask.lq_way
         if ask.lq_pool == "auto":
             d["pools"] = (0, 1 if d["to"] == "down" else 0)
-    d["up"] = mode == "slime" and ask.lq_way == "up"
+    d["up"] = mode in ("slime", "pour") and ask.lq_way == "up"
+    if d["up"] and mode == "pour":
+        d["to"] = "up"                                                        # (its places are looked for on the upper edges)
     if d["up"]:
-        d["pools"] = d["pools"][::-1]                                         # (it is reckoned head down)
+        d["pools"] = d["pools"][::-1] if mode == "slime" or ask.lq_pool != "auto" else d["pools"]                                         # (it is reckoned head down)
     d["soak"] = {"none": 0.0, "lots": 0.86}.get(ask.lq_soak, 0.42)
     d["speed"], d["shine"], d["high"], d["shade"] = ask.lq_speed, ask.lq_shine, ask.lq_high, ask.lq_shade
     if "fat_" in d:
         d["fat_"] *= ask.lq_size
+    from . import pour
+    pour.orbits(d, ask, mode)
     if "runs" in d:
         d["runs"] = [(q[0], q[1] * ask.lq_size) + q[2:] for q in d["runs"]]
         if ask.lq_drops == "none":
@@ -117,6 +124,9 @@ def _plan(rng, mode, wide, H, more=1.0):
     v, ch = rng.uniform, rng.choice
     if mode == "drip":
         return dict(mode=mode, to=ch(["down"] * 6 + ["up", "out"]), many=max(1, round(ch([10, 13, 16]) * wide ** 0.6 * more)), beat=v(5.0, 6.5), fat_=v(0.026, 0.038), pool=v(0.03, 0.07))
+    if mode == "pour":
+        from . import pour
+        return pour.plan(rng, wide, more)
     if mode == "slime":
         n = max(4, round(ch([6, 7, 8, 9]) * (wide / 1.78) ** 0.8))
         n = n if more == 1 else max(2, round(n * more))
@@ -295,6 +305,9 @@ def _far_from(d, w, h):
 def _show(d, w, h):
     """The liquid of this moment on w x h places: (how much of a place it covers, its light 0..1, how much of it is the letters', how near it is, the
     shadow it throws). It is worked out a little beyond the page: what is just outside throws its shadow in, too."""
+    if d["mode"] == "pour":
+        from . import pour
+        return pour.show(d, w, h)
     m = min(w, h)
     dy, dx = round(0.018 * m), round(-0.012 * m * d["sun"])
     e = abs(dx)
@@ -318,6 +331,8 @@ def _whole(d, w, h, over, side):
     if d["mode"] != "lava":
         F, drag, mine = (_drops if d["mode"] == "drip" else _streams)(d, x, H - y if d["up"] else y, wide, H, T)
         drag = -drag if d["up"] else drag
+        if d["balls"]:
+            F, drag, mine = _round_it(d, x, y, F, drag, mine, T)
         return _surface(d, x, y, w, h, m, H, D, F, drag, mine, T)
     # ---- the wax: a pool below, one above, lumps that go from one to the other and back
     fall = lambda z: 0.0021 / (z * z + 1.0e-3)
@@ -340,7 +355,21 @@ def _whole(d, w, h, over, side):
         g = _off(g, 0.06)                                   # (it ends somewhere: far lumps don't add up)
         F += g
         drag += np.minimum(g, 1.2) * go
+    if d["balls"]:
+        F, drag, _ = _round_it(d, x, y, F, drag, None, T)
     return _surface(d, x, y, w, h, m, H, D, F, drag, None, T)
+
+
+def _round_it(d, x, y, F, drag, mine, T):
+    """The blobs that go round the word join the rest of the liquid."""
+    from . import pour
+    P = np.zeros_like(F)
+    for bx, by, r, ux, uy, long in pour.where(d, T):
+        along, across = (x - bx) * ux + (y - by) * uy, (y - by) * ux - (x - bx) * uy
+        g = _off(r * r / (along ** 2 / long + across ** 2 * long + 1e-4), 0.06)
+        P += g
+        drag = drag + np.minimum(g, 1.2) * uy * 0.8
+    return F + P, drag, None if mine is None else mine * F / np.maximum(F + P, 1e-3)
 
 
 def _surface(d, x, y, w, h, m, H, D, F, drag, mine, T):
@@ -454,6 +483,9 @@ def _behind(d, w, h):
 
 
 def _smooth(d, w, h):
+    if d["mode"] == "pour":
+        from . import pour
+        return pour.smooth(d, w, h)
     cover, L, own, A, sh = _show(d, w, h)
     d["now"] = cover, L, own, A
     back = _behind(d, w, h)
@@ -528,7 +560,7 @@ def _logo_in(key, mode, rng, W, H):
         doc.paint = paint
     else:
         k = 760 / m
-        doc.background = _shapes(doc, _smooth(d, round(W * k), round(H * k)), W, H, 30)
+        doc.background = _shapes(doc, _smooth(d, round(W * k), round(H * k)), W, H, 44 if mode == "pour" else 30)
     if press.wanted():
         def part(mine):
             def got(w, h):
@@ -540,11 +572,11 @@ def _logo_in(key, mode, rng, W, H):
     how = {"wax": "Molten Wax", "gloss": "Glossy Liquid", "chrome": "Liquid Metal", "glow": "Glowing Lava", "clear": "Clear Jelly"}[d["finish"]]
     grain = "Dithered Pixel" if d["look"] == "dither" else "Smooth 3D"
     does, thing = {"lava": ("Melting Into Lava", "Flowing Blobs"), "drip": ({"down": "Dripping Drops", "up": "Dripping Upwards", "out": "Bursting Into Drops"}[d.get("to", "down")], "Falling Drops" if d.get("to") == "down" else "Floating Drops"),
-                   "slime": ("With Slime Running Through", "Oozing Drips")}[mode]
+                   "slime": ("With Slime Running Through", "Oozing Drips"), "pour": ("Dripping Thick Like Honey", "Falling Drops And Splashes")}[mode]
     title = f"{word} Grindcore Lettering {does}, {how}, {d['nm']} Colors, {grain} Death Metal Typography With {thing}"
-    inf = _out(key, f"{word} {dict(lava='Lava', drip='Dripping', slime='Slime')[mode]} Metal Lettering", title, [f"{word} Liquid Metal Lettering", "Melting Grindcore Lettering", dict(lava="Lava Death Metal", drip="Dripping Death Metal", slime="Slime Death Metal")[mode]],
+    inf = _out(key, f"{word} {dict(lava='Lava', drip='Dripping', slime='Slime', pour='Honey Drip')[mode]} Metal Lettering", title, [f"{word} Liquid Metal Lettering", "Melting Grindcore Lettering", dict(lava="Lava Death Metal", drip="Dripping Death Metal", slime="Slime Death Metal", pour="Thick Drip Death Metal")[mode]],
                f"The word {word} in thorny lettering, part of the liquid that flows through it.",
-               ["metal", "death metal", "grindcore", {"lava": "lava", "drip": "dripping", "slime": "slime"}[mode], "liquid", "melting", "lava lamp", "blobs", "psychedelic", "trippy", "lettering", "typography", "fluid", "dither" if d["look"] == "dither" else "3d", d["nm"].lower()], [d["a"], d["b"], d["rest"][0]], d["dark"])
+               ["metal", "death metal", "grindcore", {"lava": "lava", "drip": "dripping", "slime": "slime", "pour": "dripping"}[mode], "liquid", "melting", "lava lamp", "blobs", "psychedelic", "trippy", "lettering", "typography", "fluid", "dither" if d["look"] == "dither" else "3d", d["nm"].lower()], [d["a"], d["b"], d["rest"][0]], d["dark"])
     inf["own_page"] = True
     return doc, inf
 
@@ -557,5 +589,5 @@ def _liquid(key, mode):
     return make
 
 
-METAL = {"grind_lava": "Grindcore melted into lava", "grind_drip": "Grindcore that drips", "grind_slime": "Slime running through grindcore"}
-METALS = {"grind_lava": _liquid("grind_lava", "lava"), "grind_drip": _liquid("grind_drip", "drip"), "grind_slime": _liquid("grind_slime", "slime")}
+METAL = {"grind_lava": "Grindcore melted into lava", "grind_drip": "Grindcore that drips", "grind_slime": "Slime running through grindcore", "grind_pour": "Grindcore that drips, thick like honey"}
+METALS = {"grind_lava": _liquid("grind_lava", "lava"), "grind_drip": _liquid("grind_drip", "drip"), "grind_slime": _liquid("grind_slime", "slime"), "grind_pour": _liquid("grind_pour", "pour")}

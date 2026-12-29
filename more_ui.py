@@ -6,7 +6,7 @@ from tkinter import colorchooser, ttk
 from vsg import anim, batch, blobfx, clay, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, picks, press, radiant, ratings
 
 FAVORITES = "Favorites"
-OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
+OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
 ILLUSIONS = set(anim.TURNING) | {"orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors"}
 # option rows that only some styles have: (styles, [(setting, what it is called, {name: value})])
 _ILLU = [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "normal", "Faster": "fast"}),
@@ -14,7 +14,7 @@ _ILLU = [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "n
          ("illu_colors", "Colors of the illusion", {"Auto": "auto", **{v[0]: k for k, v in geoart76.ASK.items()}})]
 _turn = lambda names: {v: k for k, v in names.items()}
 # the window of the metal logos: (what it is about, [(setting, what it is called, {name: value} or (lowest, highest))])
-_LIQUID = ("grind_lava", "grind_drip", "grind_slime")
+_LIQUID = ("grind_lava", "grind_drip", "grind_slime", "grind_pour")
 
 
 class Ticks(dict):
@@ -29,10 +29,10 @@ _POOL = lambda fx, parts: [("fx_pool", "Use these (tick one or more)", Ticks({v:
                            ("fx_on", "The ticked ones go on", {"Chance decides": "auto", "The whole picture": "all", **parts, "Every part gets its own": "each"})]
 _LIQ = [("lq_finish", "What it is like", _turn(geoart104.FINISHES)), ("lq_letters", "What the letters are like", _turn(geoart104.LETTERS)), ("lq_look", "Picture", _turn(geoart104.PICTURE)),
         ("lq_many", "How much", (0.2, 3.0)), ("lq_size", "How thick", (0.3, 3.0)), ("lq_speed", "How fast (video)", (0.25, 4.0)), ("lq_shine", "Shine", (0.0, 2.5)), ("lq_high", "Depth", (0.2, 2.5)), ("lq_shade", "Shadow", (0.0, 2.0)),
-        ("lq_pool", "Pools at the edges", _turn(geoart104.POOLS)), ("lq_way", "It runs", _turn(geoart104.WAYS)), ("lq_drops", "Loose drops", _turn(geoart104.DROPS)), ("lq_soak", "Colors run together", _turn(geoart104.SOAK)), ("lq_back", "Behind it", _turn(geoart104.BACKS))]
+        ("lq_pool", "Pools at the edges", _turn(geoart104.POOLS)), ("lq_way", "It runs", _turn(geoart104.WAYS)), ("lq_drops", "Loose drops", _turn(geoart104.DROPS)), ("lq_orbit", "Blobs that go round it", _turn(geoart104.ORBITS)), ("lq_path", "Their way", _turn(geoart104.PATHS)), ("lq_ball", "Their size", (0.4, 2.5)), ("lq_soak", "Colors run together", _turn(geoart104.SOAK)), ("lq_back", "Behind it", _turn(geoart104.BACKS))]
 # which styles have what of the liquid; what isn't named here all liquid letterings have
-_LIQ_IN = {"lq_way": ("grind_drip", "grind_slime"), "lq_drops": ("grind_slime",), "lq_many": ("grind_lava", "grind_drip", "grind_slime", "grind_fractal"),
-           "lq_size": ("grind_lava", "grind_drip", "grind_slime", "grind_fractal", "grind_lofi"), "lq_speed": ("grind_lava", "grind_drip", "grind_slime", "grind_fractal", "grind_lofi")}
+_LIQ_IN = {"lq_orbit": _LIQUID, "lq_path": _LIQUID, "lq_ball": _LIQUID, "lq_way": ("grind_drip", "grind_slime", "grind_pour"), "lq_drops": ("grind_slime",), "lq_many": ("grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal"),
+           "lq_size": ("grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "grind_lofi"), "lq_speed": ("grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "grind_lofi")}
 KNOBS = [("scale", "Shape size", (0.35, 2.8)), ("density", "How many", (0.35, 2.8)), ("stroke", "Line thickness", (0.2, 3.5)), ("variation", "Randomness", (0.0, 2.5))]
 _KNOB = {"scale": "s", "density": "d", "stroke": "l", "variation": "v"}
 METAL = (("Effects", _POOL(press.METAL_FX, {"The logo": "logo", "The balls or liquid": "balls", "The background": "page"}) + [("fx_quality", "Low quality: saved at", (0.2, 8.0)), ("fx_all", "Whole picture", {"Random (mostly as drawn)": "auto", **_turn(press.METAL_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.METAL_FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),

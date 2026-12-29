@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.279.0
+
+- **Grindcore that drips, thick like honey** (Metal logos): a second drip style with an engine of its own. Drops gather at the end of a strand, hang on a thread that gets thinner, tear off, fall and splash into the pool, where rings run away; the thread springs back and leaves small drops behind. The liquid is round and smooth, mirrors two lamps, and see-through jelly bends what is behind it. All the liquid options work with it. "Grindcore that drips" is still there as it was.
+- **Blobs that go round it** (Metal logos, "Liquid" in the options; for the lava, both drips and the slime): blobs of the same liquid circle the word, run together with it, with the drips and with each other, go right through the letters and leave some color in them. Choose how many, how large, and their way: round the word, two rings that cross, or in and out through the word. The new drips have them now and then by themselves.
+- **Metal logos in two or more lines**: a short line is spread out and gets taller letters, so it carries as much weight as the long one, and the logo fills more of the page.
+- **Bat wings** grow out of the letters and have an arm, a thumb, fingers with lines beside them, and skin with torn edges.
+- **Blackletter**: true capitals, letters set evenly close to one another, and curled flourishes in place of loose lines.
+- **Perforated flesh** is easier to read, and is no longer used for names you type in Psychedelic grindcore.
+
 ## 1.278.1
 
 - **No more long freezes from the Upload page**: it looks through your batches in the background, and no longer does so after every batch while another page is open. Nothing can be sent until it is ready.

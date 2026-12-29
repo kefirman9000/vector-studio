@@ -76,6 +76,9 @@ class RenderParams:
     lq_soak: str = "auto"         #   how the colours run together: auto | none | lots
     lq_back: str = "auto"         #   behind it: auto | rings | whirl | liquid | rays | soft
     lq_drops: str = "auto"        #   loose drops of the slime: auto | none
+    lq_orbit: str = "auto"        #   blobs of the same liquid that go round the word and through it: auto | none | few | some | many
+    lq_path: str = "auto"         #   how they go: auto | ring | cross | through
+    lq_ball: float = 1.0          #   how large they are (0.4 - 2.5)
     lq_many: float = 1.0          #   how much there is (0.2 - 3)
     lq_size: float = 1.0          #   how thick (0.3 - 3)
     lq_speed: float = 1.0         #   how fast (0.25 - 4)

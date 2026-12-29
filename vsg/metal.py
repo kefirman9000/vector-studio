@@ -171,6 +171,52 @@ def _word(rng, k, line, look, y0, hh, span, mirror, R, seen, prof=None, first=Tr
     return out
 
 
+def _bat(k, rng, hold, z, t, b, L, w):
+    """A bat's wing that grows out of the side z of a letter between the heights t and b. Returns (its shape, the lines beside its fingers)."""
+    (sx, sy), (lx, ly) = hold(z, t + 0.16 * (b - t)), hold(z, t + 0.74 * (b - t))
+    sx, lx = sx - 0.35 * w * z, lx - 0.35 * w * z
+    at = lambda x, y, a, d: (x + z * d * math.cos(a), y + d * math.sin(a))
+    bow = lambda p, c, q, n=12: [((1 - u) ** 2 * p[0] + 2 * u * (1 - u) * c[0] + u * u * q[0], (1 - u) ** 2 * p[1] + 2 * u * (1 - u) * c[1] + u * u * q[1]) for u in (i / n for i in range(n + 1))]
+    wx, wy = at(sx, sy, rng.uniform(-0.95, -0.7), 0.5 * L)                    # the wrist
+    arm = bow((sx, sy), at(sx, sy, -0.25, 0.3 * L), (wx, wy))
+    fingers = []
+    for a, d, c in ((-0.42, 1.0, -0.42), (0.12, 0.98, -0.34), (0.62, 0.86, -0.24), (1.12, 0.7, -0.12)):
+        a += rng.uniform(-0.06, 0.06)
+        q = at(wx, wy, a, d * L * rng.uniform(0.94, 1.06))
+        fingers.append(bow((wx, wy), at(wx, wy, a + c, 0.55 * d * L), q))
+    skin = arm + fingers[0]
+    ends = [f[-1] for f in fingers] + [(lx, ly)]
+    for i, (p, q) in enumerate(zip(ends, ends[1:])):                          # the skin hangs in bows from tip to tip, torn here and there
+        c = ((p[0] + q[0]) / 2 * 0.62 + wx * 0.38, (p[1] + q[1]) / 2 * 0.62 + wy * 0.38)
+        e = bow(p, c, q, 16)
+        if rng.random() < 0.6:
+            j = rng.choice([5, 6, 9, 10])
+            e[j] = (e[j][0] + (wx - e[j][0]) * 0.22, e[j][1] + (wy - e[j][1]) * 0.22)
+        skin += e[1:]
+    S = k.poly(skin + [(sx, ly)])
+
+    def bone(pts, w0, w1):
+        A, B = [], []
+        for i, (x, y) in enumerate(pts):
+            p, q = pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 1)]
+            a = math.atan2(q[1] - p[1], q[0] - p[0])
+            r = (w0 + (w1 - w0) * i / (len(pts) - 1)) / 2
+            A.append((x - r * math.sin(a), y + r * math.cos(a)))
+            B.append((x + r * math.sin(a), y - r * math.cos(a)))
+        return k.poly(A + B[::-1])
+    S += bone(arm, w * 0.95, w * 0.6)
+    lines = []
+    for i, f in enumerate(fingers):
+        (ax, ay), (bx, by) = f[-2:]
+        S += bone(f, w * 0.5, w * 0.16) + _thorn(k, bx, by, math.atan2(by - ay, bx - ax), 0.1 * L, w * 0.2, 0)[0]
+        if i:                                                                 # the skin before each finger is cut free of it
+            g = f[3:-2]
+            m = len(g)
+            lines += bone([(x - z * 0, y - w * (0.36 - 0.16 * j / m)) for j, (x, y) in enumerate(g)], w * 0.2, w * 0.07)
+    S += _thorn(k, wx, wy + 0.1 * w, -math.pi / 2 + z * 0.25, 0.26 * L, w * 0.62, -0.9 * z, 0.5)[0]      # the thumb
+    return S, lines
+
+
 def _metal(rng, W, H, look):
     bg, tone = colours(rng, METAL)
     from . import picks
@@ -217,12 +263,24 @@ def _metal(rng, W, H, look):
     sq = rng.uniform(0.85, 1.35) * (1.25 if look in ("cells", "hair") else 1.0)                                              # tall and narrow or low and wide
     span = 0.72
     hh = min(0.62, max(0.2, 2 * span / longest * 1.75 * sq))
-    gap = hh * 1.12
-    spots = []
+    several = len(lines) > 1 and not mirror
+    if several:                                                               # lines on top of one another are lower, so that the whole fills the page
+        hh *= {2: 0.8, 3: 0.68}.get(len(lines), 0.6)
+    spots, cuts = [], []
+    # a short line is spread out and gets taller letters: it carries as much weight as the long one
+    wide = [min(1.0, len(q) * 1.8 / longest) if several else 1.0 for q in lines]
+    tall = [min(1.32, (v * longest / len(q)) ** 0.5) if several else 1.0 if i == 0 else 0.9 for i, (q, v) in enumerate(zip(lines, wide))]
+    if several:
+        mid_ = [0.0]
+        for a, b in zip(tall, tall[1:]):
+            mid_.append(mid_[-1] + 0.605 * hh * (a + b))
+        mid_ = [q - (mid_[0] + mid_[-1]) / 2 for q in mid_]
+    else:
+        mid_ = [(i - (len(lines) - 1) / 2) * hh * 1.12 for i in range(len(lines))]
     for i, q in enumerate(lines):
-        y = (i - (len(lines) - 1) / 2) * gap
-        s = span * min(1.0, max(0.5, len(q) * (2 if mirror else 1) / longest * (1.0 if i == 0 else 0.92)) + (0.08 if i == 0 else 0))
-        spots.append(_word(rng, k, q, look, y, hh * (1 if i == 0 else 0.9), s, mirror, R, seen, prof, i == 0, i == len(lines) - 1, vary))
+        y = mid_[i]
+        s = span * wide[i] if several else span * min(1.0, max(0.5, len(q) * (2 if mirror else 1) / longest * (1.0 if i == 0 else 0.92)) + (0.08 if i == 0 else 0))
+        spots.append(_word(rng, k, q, look, y, hh * tall[i], s, mirror, R, seen, prof, i == 0, i == len(lines) - 1, vary))
     w0 = spots[0][0][3]
     first, last = spots[0], spots[-1]
     # long horns from the tops of the first line and the feet of the last one
@@ -299,10 +357,10 @@ def _metal(rng, W, H, look):
                 x, y = hold(z, yt + v * full)
                 R += _thorn(k, x - 0.2 * w0 * z, y, (a if z > 0 else math.pi - a), wings * hh * L * rng.uniform(0.8, 1.25), w0 * 1.3, cu * z, 0.8)[0]
         L_ = _union(R)
-        g = 0.13 * hh * k.U
+        g = (0.085 if word else 0.13) * hh * k.U
         B = _round(L_, g, -g)
-        L2 = _round(L_, 0.008 * hh * k.U)
-        gap = 0.1 * hh
+        L2 = _round(L_, (0.02 if word else 0.008) * hh * k.U)
+        gap = (0.088 if word else 0.1) * hh
         S_ = []
         for _ in range(9000):
             x, y = rng.uniform(-span * 1.1 if not mirror else -0.05, span * 1.1), rng.uniform(yt - 0.1 * hh, yb + 0.1 * hh)
@@ -356,19 +414,10 @@ def _metal(rng, W, H, look):
                     if wingy == "sweep":                                      # long blades under everything
                         for da, zl, zw in ((g1, g2, 1.3), (g1 + 0.55, g2 * 0.55, 0.9)):
                             R += _thorn(k, xe, y, da if z > 0 else math.pi - da, wings * hh * zl, w * zw, -g3 * z, 0.6)[0]
-                    else:                                                     # a wing with fingers and skin between them
-                        L = wings * hh * g4 + 0.01
-                        q0 = (xe, y)
-                        tips = [(xe + z * L * q * math.cos(g), y + L * q * math.sin(g)) for q, g in ((1.0, -0.85), (1.05, -0.3), (0.85, 0.2), (0.6, 0.75))]
-                        E = [q0, tips[0]]
-                        for (ax, ay), (bx, by) in zip(tips, tips[1:]):
-                            mx, my = (ax + bx) / 2 * 0.72 + xe * 0.28, (ay + by) / 2 * 0.72 + y * 0.28
-                            E += [((1 - q) ** 2 * ax + 2 * q * (1 - q) * mx + q * q * bx, (1 - q) ** 2 * ay + 2 * q * (1 - q) * my + q * q * by) for q in (j / 14 for j in range(1, 15))]
-                        F_ = []
-                        for tx, ty in tips[1:-1]:                             # the bones stay open as lines
-                            F_ += _thorn(k, xe + 0.15 * (tx - xe), y + 0.15 * (ty - y), math.atan2(ty - y, tx - xe), 0.72 * math.hypot(tx - xe, ty - y), w * 0.24, 0)[0]
-                        R += _clip(_union(k.poly(E)), _union(F_), SUB)
-                        R += _thorn(k, *tips[0], -1.2 if z > 0 else math.pi + 1.2, 0.2 * L, w * 0.5, 0.8 * z, 0.6)[0]
+                    else:
+                        S_, l_ = _bat(k, rng, hold, z, t, b, wings * hh * g4 * (1.15 if several else 0.95) + 0.01, w)
+                        R += S_
+                        cuts += l_
         for q in range(n):
             y = t + (b - t) * (q + 0.5) / n
             a = -0.95 + 1.7 * q / max(1, n - 1) + rng.uniform(-0.2, 0.2)
@@ -415,6 +464,8 @@ def _metal(rng, W, H, look):
     # flesh grows in the corners where strokes and thorns meet
     e = web * min(hh, 0.36 if word else 0.5) / 0.4 * k.U
     U = _round(U, e, -e)
+    if cuts:                                                                  # only now, or the flesh would close them again
+        U = _clip(U, _union(cuts + ([[(int(2 * k.cx * SC - x), y) for x, y in r][::-1] for r in cuts] if mirror else [])), SUB)
     if look == "slam":                                                        # eaten through with holes
         D = []
         for x, y, r, a in rng.sample(seen, min(len(seen), int(len(seen) * (0.05 if word else 0.09)))):

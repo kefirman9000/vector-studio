@@ -76,6 +76,7 @@ def phantom_grind(rng, W, H, pal=None):
     lay = ch(["echo", "echo", "echo", "vortex", "vortex", "rays", "rays"])
     word = _word(rng)
     look = ch(LOOKS)
+    look = "metal_slam" if look == "metal_cells" and params.typed().strip() else look           # (a name full of holes can't be read in running colours)
     U = _logo(rng, W0, H0, look, word)
     x0, y0, x1, y1 = metalfin.bounds(U)
     f = min((0.80 if _own() else 0.90) * W0 * SC / (x1 - x0), 0.70 * H0 * SC / (y1 - y0)) * metalfin.size()

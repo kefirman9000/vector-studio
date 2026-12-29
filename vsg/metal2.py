@@ -89,6 +89,23 @@ GOTH = {
     "X": [[(.02, .1), (.14, .06), (.4, .92), (.54, .96)], [(.5, .06), (.28, .5), (.06, .96)], [(.1, .5), (.46, .5)]], "Y": [[(0, .06), (.1, .16), (.1, .8), (.26, .94), (.46, .8)], [(.46, .06), (.46, 1.1), (.26, 1.34), (.04, 1.22)]],
     "Z": [[(.04, .14), (.16, .04), (.48, .1), (.08, .9), (.36, .9), (.5, .98)], [(.1, .5), (.42, .5)]],
 }
+# the first letter of a line: a true capital, from -0.4 to 1
+CAPS = {
+    "A": [[(.02, .98), (.16, .86), (.2, -.1), (.36, -.38)], [(.22, -.3), (.36, -.38), (.6, -.2), (.6, .86), (.74, .98)], [(.18, .36), (.6, .36)]],
+    "B": [[(0, -.28), (.14, -.38), (.14, .9)], [(.14, -.26), (.4, -.4), (.6, -.24), (.6, .08), (.4, .26), (.16, .28)], [(.4, .26), (.66, .44), (.66, .8), (.42, .98), (.04, .9)]],
+    "C": [[(.66, -.2), (.44, -.4), (.12, -.16), (.12, .76), (.38, .98), (.68, .78)]], "D": [[(.0, -.26), (.14, -.38), (.14, .9)], [(.14, -.3), (.4, -.4), (.7, -.14), (.7, .74), (.42, .98), (.04, .9)]],
+    "E": [[(.64, -.24), (.4, -.4), (.12, -.16), (.12, .76), (.38, .98), (.66, .8)], [(.12, .3), (.52, .26)]], "F": [[(0, -.26), (.16, -.38), (.16, .84), (.04, 1.02)], [(.16, -.28), (.4, -.4), (.66, -.28)], [(.16, .28), (.52, .24)]],
+    "G": [[(.66, -.22), (.42, -.4), (.12, -.16), (.12, .76), (.38, .98), (.66, .8), (.66, .36)], [(.42, .38), (.78, .32)]], "H": [[(.02, -.26), (.14, -.38), (.14, .86), (.26, .98)], [(.54, -.26), (.66, -.38), (.66, .86), (.78, .98)], [(.14, .32), (.66, .26)]],
+    "I": [[(.02, -.26), (.18, -.38), (.18, .86), (.34, .98)]], "J": [[(.08, -.26), (.32, -.38), (.32, .92), (.1, 1.14), (-.06, 1.0)]], "K": [[(.02, -.26), (.14, -.38), (.14, .86), (.26, .98)], [(.16, .36), (.52, -.36), (.66, -.24)], [(.28, .2), (.56, .84), (.74, .98)]],
+    "L": [[(.02, -.26), (.16, -.38), (.16, .84), (.32, .97), (.62, .82)]], "M": [[(0, .98), (.12, .86), (.12, -.2), (.28, -.38), (.46, -.2), (.46, .9)], [(.46, -.2), (.64, -.38), (.82, -.2), (.82, .86), (.96, .98)]],
+    "N": [[(0, .98), (.14, .86), (.14, -.3)], [(.02, -.28), (.16, -.36), (.62, .86)], [(.5, -.26), (.62, -.38), (.62, .94)]], "O": [[(.4, -.4), (.12, -.18), (.12, .76), (.4, .98), (.7, .76), (.7, -.18), (.4, -.4)]],
+    "P": [[(.02, -.26), (.16, -.38), (.16, 1.12)], [(.16, -.26), (.42, -.4), (.66, -.2), (.66, .24), (.42, .44), (.18, .38)]], "Q": [[(.4, -.4), (.12, -.18), (.12, .76), (.4, .98), (.7, .76), (.7, -.18), (.4, -.4)], [(.4, .64), (.62, .94), (.86, 1.1)]],
+    "R": [[(.02, -.26), (.16, -.38), (.16, .86), (.26, .97)], [(.16, -.26), (.42, -.4), (.64, -.2), (.64, .16), (.42, .36), (.18, .32)], [(.36, .36), (.6, .84), (.78, .98)]], "S": [[(.64, -.2), (.4, -.4), (.14, -.2), (.16, .1), (.6, .44), (.64, .78), (.38, .98), (.04, .8)]],
+    "T": [[(0, -.2), (.14, -.38), (.46, -.28), (.74, -.4)], [(.38, -.3), (.38, .84), (.54, .97)]], "U": [[(0, -.26), (.12, -.38), (.12, .76), (.36, .98), (.64, .78)], [(.52, -.26), (.64, -.38), (.64, .86), (.78, .98)]],
+    "V": [[(0, -.26), (.12, -.38), (.12, .64), (.36, .98), (.66, .64), (.66, -.2), (.5, -.4)]], "W": [[(0, -.26), (.12, -.38), (.12, .76), (.3, .98), (.5, .76)], [(.5, -.36), (.5, .76), (.68, .98), (.9, .72), (.9, -.2), (.76, -.4)]],
+    "X": [[(.02, -.24), (.16, -.38), (.56, .86), (.72, .98)], [(.66, -.38), (.06, .98)], [(.16, .3), (.56, .3)]], "Y": [[(0, -.26), (.12, -.38), (.12, .2), (.34, .4), (.62, .24)], [(.5, -.26), (.62, -.38), (.62, .92), (.4, 1.16), (.12, 1.06)]],
+    "Z": [[(.04, -.18), (.16, -.36), (.66, -.34), (.06, .92), (.46, .9), (.7, .98)], [(.16, .3), (.56, .3)]],
+}
 #        ground, colours from top to bottom
 DARK = [("#070709", ["#FFFFFF", "#FFFFFF"]), ("#0B0708", ["#F2E6D0", "#C7A676"]), ("#0A0A0E", ["#F8F8FC", "#8A93A6", "#DDE3EE"]), ("#F3ECDD", ["#15110F", "#15110F"]), ("#8E1220", ["#F6E9D2", "#F6E9D2"]), ("#0A0608", ["#FFB199", "#D8202A", "#5E0A14"]), ("#111A2E", ["#F6D38A", "#C88A2E", "#6A4212"]),
         ("#1A1026", ["#E8D4FF", "#A66AF0"]), ("#0B1410", ["#D8F8B0", "#5FB03A"]), ("#E8B93A", ["#1A120A", "#1A120A"]), ("#D8D8D2", ["#23202A", "#6A1220"])]
@@ -112,6 +129,37 @@ def _nib(k, pts, w, ang=-0.66):
     return _pos(out)
 
 
+def _curl(k, x, y, a, L, turn, w):
+    """A flourish: it leaves (x, y) in the direction a, swells, bends ever tighter by turn in all and ends in a drop."""
+    n = 60
+    A, B = [], []
+    for i in range(n + 1):
+        t = i / n
+        r = 0.006 + w / 2 * math.sin(math.pi * min(1, t * 1.12) ** 0.75)
+        A.append((x - r * math.sin(a), y + r * math.cos(a)))
+        B.append((x + r * math.sin(a), y - r * math.cos(a)))
+        x, y = x + L / n * math.cos(a), y + L / n * math.sin(a)
+        a += turn * (0.35 + 1.95 * t * t) / n
+    out = []
+    for i in range(n):                                                        # (piece by piece, as it may cross itself)
+        out += _pos(k.poly([A[i], A[i + 1], B[i + 1], B[i]]))
+    return out + _pos(k.ell(x, y, 0.62 * w + 0.008, 0.62 * w + 0.008))
+
+
+def _sides(strokes, nib):
+    """How far a letter reaches to the left and to the right at every height: {row: (left, right)}."""
+    c, s = abs(math.cos(-0.66)) * nib / 2, abs(math.sin(-0.66)) * nib / 2
+    out = {}
+    for t in strokes:
+        for (ax, ay), (bx, by) in zip(t, t[1:]):
+            for i in range(25):
+                x, y = ax + (bx - ax) * i / 24, ay + (by - ay) * i / 24
+                for q in range(math.floor((y - s) / 0.06), math.floor((y + s) / 0.06) + 1):
+                    a, b = out.get(q, (9, -9))
+                    out[q] = min(a, x - c), max(b, x + c)
+    return out
+
+
 def metal_black(rng, W, H, pal=None):
     doc, k, (bg, tone), page = _start(rng, W, H, DARK)
     v, ch = rng.uniform, rng.choice
@@ -119,55 +167,73 @@ def metal_black(rng, W, H, pal=None):
     word = " ".join(lines)
     nib = v(0.17, 0.215) * dial("weight") ** 0.7
     inkr = random.Random(rng.random())
-    adv = nib * 0.62 + 0.03
-    R, spots = [], []
     swash = ch([0, 1, 1, 2])
     swash = 0 if dial("wings") < 0.4 else 2 if dial("wings") > 1.6 else swash
-    hair = lambda pts, w=0.016: R.extend(pen(k, smooth(pts, False, 14), w))
-    W_ = []
-    for q in lines:
-        W_.append(sum((max(a for s in GOTH[c] for a, _ in s) + adv) * (1.45 if i == 0 else 1) for i, c in enumerate(q)))
-    big = max(W_)
-    for j, q in enumerate(lines):
-        s = min(1.35, big / W_[j])
-        x, y = -W_[j] * s / 2, (j - (len(lines) - 1) / 2) * 2.15
+    grow = min(1.3, max(0.8, dial("wings") ** 0.3))
+    R, g = [], 1.14
+    rows, wide = [], []
+    for q in lines:                                                           # every letter moves up to the one before it until their shapes are equally close
+        xs, x, before = [], 0.0, None
         for i, c in enumerate(q):
-            g = 1.45 if i == 0 else 1.0
-            z = s * g
-            w = max(a for t in GOTH[c] for a, _ in t)
-            y0 = y + s * (1 - g)                                              # all on one line of writing
+            z = g if i == 0 else 1.0
+            T = [[(a * z, 1 + (b - 1) * z) for a, b in t] for t in (CAPS if i == 0 else GOTH)[c]]
+            now = _sides(T, nib * z)
+            if before:
+                near = [before[0][r + e][1] - now[r][0] for r in now for e in (-2, -1, 0, 1, 2) if r + e in before[0]]
+                full = max(b for _a, b in before[0].values()) - min(a for a, _b in now.values())
+                x += max(max(near, default=0), full - 0.3) + 0.075
+            xs.append(x)
+            before = (now,)
+        rows.append(xs)
+        wide.append(x + max(b for _a, b in before[0].values()) + nib / 2)
+    big = max(wide)
+    scale = [min(1.75, big / q) for q in wide]
+    foot = lambda q: 1.36 if set(q[1:]) & set("GPQYJ") else 1.2 if set(q[1:]) & set("HF") or q[0] in "PJYQ" else 1.06
+    base = [0.0]
+    for j in range(1, len(lines)):
+        base.append(base[-1] + (foot(lines[j - 1]) - 1) * scale[j - 1] + 1.68 * scale[j] + 0.05)
+    for j, (q, xs, s) in enumerate(zip(lines, rows, scale)):
+        left = -wide[j] * s / 2 + nib * s / 2
+        top, end = j == 0, j == len(lines) - 1
+        for i, c in enumerate(q):
+            z = s * (g if i == 0 else 1.0)
+            x = left + xs[i] * s
+            glyph = (CAPS if i == 0 else GOTH)[c]
+            w = max(a for t in glyph for a, _ in t)
             _sx, sy, st, _sh = sway(i + 7 * j, dial("wild"))
-            f = lambda a, b: (x + a * z + st * (0.5 - b) * z, y0 + (b + sy) * z * 1.05)
-            for t in GOTH[c]:
+            f = lambda a, b: (x + a * z + st * (0.5 - b) * z, base[j] + (b - 1 + sy) * z)
+            for t in glyph:
                 R += _nib(k, [f(*p) for p in t], nib * z)
-            if i == 0:                                                        # the initial: a bow before it and strokes through it
-                R += _nib(k, smooth([f(-0.02, 1.02), f(-0.3, 0.72), f(-0.34, 0.2), f(-0.12, -0.22), f(0.3, -0.34), f(0.72, -0.24)], False, 8), nib * z * 0.62)
-                for o in (0.2, 0.3):
-                    hair([f(o, -0.18), f(o, 0.5), f(o - 0.02, 0.92)], 0.017)
-                R += _nib(k, [f(-0.5, 0.42), f(-0.3, 0.5), f(-0.12, 0.42)], nib * z * 0.45)
-                if swash:
-                    hair([f(0.5, -0.3), f(0.0, -0.62), f(-0.62, -0.3), f(-0.75, 0.4), f(-0.45, 0.7)])
-                    hair([f(-0.34, 0.9), f(-0.7, 1.1), f(-0.62, 1.42), f(-0.1, 1.4), f(0.5, 1.2)])
+            if i == 0:                                                        # the capital: a fine line inside its bow and two spurs on its back
+                if c in "CDEGOQ":
+                    x_ = 0.41 if c in "DOQ" else 0.38
+                    hole = 0.7 if c != "E" else 0.12
+                    R += pen(k, [f(x_, -0.24), f(x_, hole)], 0.02 * z) if c != "G" else pen(k, [f(x_, -0.24), f(x_, 0.2)], 0.02 * z)
+                if c in "BCDEFGHIKLOPQRU":
+                    b_ = min(a for t in glyph for a, y in t if 0 <= y <= 1 or len(t) < 4) if c not in "BDFHIKLPR" else {"I": 0.18, "F": 0.16, "P": 0.16, "R": 0.16, "L": 0.16}.get(c, 0.14)
+                    for y in (0.2, 0.42):
+                        R += _nib(k, [f(b_ - 0.2, y + 0.05), f(b_ - 0.06, y - 0.02)], nib * z * 0.42)
+                if swash and top:
+                    a0, b0 = min((t[0] for t in glyph), key=lambda p: p[0] + 2 * p[1])
+                    R += _curl(k, *f(min(a0, 0.12), min(b0, -0.26)), math.pi + 0.55, 1.75 * grow * z, -5.4, 0.05 * z)
+                if swash and end and (swash == 1 or c in "JPY"):
+                    a0, b0 = max((p for t in glyph for p in t if p[0] < 0.45), key=lambda p: p[1] - p[0])
+                    R += _curl(k, *f(a0, b0 - 0.02), math.pi - 0.5, 1.5 * grow * z, 5.2, 0.045 * z)
             else:
-                for (a, b), d in ((t[0], -1) for t in GOTH[c][:1]):           # small barbs where the pen sets down
-                    R += _nib(k, [f(a, b), f(a - 0.05, b + 0.05 * d)], nib * z * 0.8)
-                if swash and rng.random() < 0.28 and c not in "GJPQY":
-                    d = ch([-1, 1])
-                    hair([f(w * 0.3, 0.98), f(w * 0.3 + 0.1 * d, 1.22), f(w * 0.3 - 0.12 * d, 1.42), f(w * 0.3 + 0.2 * d, 1.56)])
-                if swash and rng.random() < 0.3 and c not in "BDFHKLIJT":
-                    hair([f(w * 0.6, 0.05), f(w * 0.6 + 0.12, -0.14), f(w * 0.6 - 0.06, -0.32), f(w * 0.6 + 0.2, -0.5)])
-            if i == len(q) - 1:
-                R += _nib(k, smooth([f(w, 0.94), f(w + 0.22, 0.98), f(w + 0.42, 0.72), f(w + 0.36, 0.5)], False, 8), nib * z * 0.5)
-                if swash:
-                    hair([f(w * 0.6, 0.0), f(w + 0.3, -0.36), f(w + 0.7, -0.1), f(w + 0.6, 0.5), f(w + 0.3, 0.62)])
-                    hair([f(w + 0.1, 1.0), f(w + 0.6, 1.24), f(w + 0.7, 1.5), f(w + 0.3, 1.46), f(w - 0.2, 1.3)])
-            x += (w + adv) * z
+                a, b = glyph[0][0]                                            # a small barb where the pen sets down
+                R += _nib(k, [f(a, b), f(a - 0.05, b - 0.05)], nib * z * 0.8)
+            if i == len(q) - 1 and i:
+                R += _nib(k, smooth([f(w - 0.02, 0.94), f(w + 0.16, 0.97), f(w + 0.3, 0.78), f(w + 0.27, 0.6)], False, 8), nib * z * 0.42) if not (swash and end) or c in "GJPQY" else \
+                    _curl(k, *f(w - 0.02, 0.95), 0.4, 1.6 * grow * z, -5.4, 0.055 * z)
+                if swash and top:
+                    a, b = max((p for t in glyph for p in t), key=lambda p: p[0] - 1.5 * p[1])
+                    R += _curl(k, *f(a, b), -0.7, 1.45 * grow * z, 5.2, 0.045 * z)
     if swash == 2:                                                            # one long stroke under it all, split by a diamond
-        yy = (len(lines) - 1) / 2 * 2.15 + 1.75
+        yy = base[-1] + (foot(lines[-1]) - 1) * scale[-1] + 0.3
         for e in (-1, 1):
-            R += _nib(k, smooth([(e * 0.12, yy), (e * big * 0.18, yy + 0.1), (e * big * 0.34, yy - 0.06), (e * big * 0.46, yy + 0.06)], False, 12), 0.1)
-            hair([(e * big * 0.46, yy + 0.06), (e * big * 0.54, yy - 0.02), (e * big * 0.52, yy - 0.18), (e * big * 0.46, yy - 0.1)])
-        R += k.poly([(0, yy - 0.13), (0.09, yy), (0, yy + 0.13), (-0.09, yy)])
+            R += _nib(k, smooth([(e * 0.14, yy), (e * big * 0.14, yy + 0.09), (e * big * 0.28, yy - 0.05), (e * big * 0.38, yy + 0.04)], False, 12), 0.1)
+            R += _curl(k, e * big * 0.375, yy + 0.035, 0.35 if e > 0 else math.pi - 0.35, 0.8, -5.0 * e, 0.045)
+        R += k.poly([(0, yy - 0.14), (0.1, yy), (0, yy + 0.14), (-0.1, yy)])
     U = _join_all([R])
     [(U,)], _f = fit([(U,)], W, H)
     U = runs(k, rng, U, dial("drips")) if dial("drips") > 1.15 else U
