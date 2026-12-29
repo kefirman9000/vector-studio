@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.273.1
+
+- **Long names** in metal logos and graffiti stand on several lines instead of being squeezed onto one, and names of more than four words are drawn whole.
+- Band pack: only styles that show the whole name.
+
 ## 1.273.0
 
 - **Band pack** (beside the word in Metal band logos and Graffiti writing, and under Make a batch): type a name and get a folder with plain logos on a transparent background, finished pictures and videos of it. Choose how many of each (or Small, Medium, Large, Huge), black, white or colored logos, SVG too, the shapes, sizes and the length of the videos. Files are numbered, and every pack is new.

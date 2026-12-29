@@ -179,7 +179,7 @@ def _metal(rng, W, H, look):
         rest = picks.get("back")[0 if picks.one("logo") else 3:]
         tone = (C + [mix(C[0], "#000000", 0.35), mix(C[0], "#000000", 0.62)])[:3] if C else tone
         bg = picks.one("page") or (rest[0] if rest else bg if abs(luminance(bg) - luminance(tone[0])) > 0.3 else "#0A0A0E" if luminance(tone[0]) > 0.4 else "#F4F1EA")
-    lines = split(params.get().word, ALL, 99)
+    lines = split(params.get().word, ALL, 99 if len(params.get().word.replace(" ", "")) <= 11 else 7)      # (a long name on one line could not be read)
     if not lines and rng.random() < 0.4:
         lines = split(rng.choice(WORDS), ALL, 99)
     word = " ".join(lines)

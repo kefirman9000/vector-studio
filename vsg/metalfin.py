@@ -94,7 +94,10 @@ def split(raw, chars, join=7):
     import unicodedata
     raw = unicodedata.normalize("NFKD", raw or "").upper()
     lines = ["".join(c for c in q if c in chars) for q in raw.replace("-", " ").replace("_", " ").split()]
-    lines = [q for q in lines if q][:4]
+    lines = [q for q in lines if q]
+    while len(lines) > 4:                                                     # no word is left out: the shortest neighbours share a line
+        i = min(range(len(lines) - 1), key=lambda i: len(lines[i]) + len(lines[i + 1]))
+        lines[i:i + 2] = [lines[i] + lines[i + 1]]
     if len(lines) > 2:
         joined = [lines[0]]
         for q in lines[1:]:

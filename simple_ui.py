@@ -678,7 +678,7 @@ class SimpleMode:
             en.bind("<KeyRelease>", self._simple_word_typed)
             ttk.Button(pr, text="✕", width=3, command=lambda: (self.s_word.set(""), self._simple_word_go())).pack(side="left", padx=4)
             ttk.Button(pr, text="🎸 Band pack…", command=self._band_pack).pack(side="left", padx=(4, 0))
-            ttk.Label(box, text="Letters and numbers, up to 4 words. For designs you sell, don't use the name of a real band.", style="Hint.TLabel").pack(anchor="w")
+            ttk.Label(box, text="Letters and numbers; short names look best. For designs you sell, don't use the name of a real band.", style="Hint.TLabel").pack(anchor="w")
             self._fx_turn()
             self._s_logo_line()
         elif cat == "Calendars":
