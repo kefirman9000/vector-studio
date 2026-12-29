@@ -409,6 +409,7 @@ class SimpleMode:
         bmm = tk.Menu(bm, tearoff=0)
         bmm.add_command(label="✅ Review first (pick the keepers)", command=self._simple_review)
         bmm.add_command(label="⚡ Straight to files", command=self._simple_auto)
+        bmm.add_command(label="🎸 Band pack from a name…", command=self._band_pack)
         bmm.add_command(label="🏳 Every flag in one style…", command=self._every_flag)
         bmm.add_command(label="🧩 Matching set: every shape + video…", command=self._matching_set)
         bmm.add_separator()
@@ -676,6 +677,7 @@ class SimpleMode:
             en.pack(side="left")
             en.bind("<KeyRelease>", self._simple_word_typed)
             ttk.Button(pr, text="✕", width=3, command=lambda: (self.s_word.set(""), self._simple_word_go())).pack(side="left", padx=4)
+            ttk.Button(pr, text="🎸 Band pack…", command=self._band_pack).pack(side="left", padx=(4, 0))
             ttk.Label(box, text="Letters and numbers, up to 4 words. For designs you sell, don't use the name of a real band.", style="Hint.TLabel").pack(anchor="w")
             self._fx_turn()
             self._s_logo_line()
@@ -2420,6 +2422,100 @@ class SimpleMode:
         which.trace_add("write", preview)
         preview()
         poll()
+
+    def _band_pack(self):
+        """Type a name: plain logos, pictures and videos of it go into one folder, as many of each as wanted."""
+        from vsg import bandpack as bp
+        win = tk.Toplevel(self)
+        win.title("Band pack")
+        win.transient(self)
+        win.resizable(False, False)
+        f = ttk.Frame(win, padding=16)
+        f.pack(fill="both", expand=True)
+        ttk.Label(f, text="🎸 Band pack", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(f, text="Type a name and get a folder full of it: plain logos on a transparent background, finished pictures and videos. Every one is different, and every pack is new.",
+                  style="Hint.TLabel", wraplength=560, justify="left").pack(anchor="w", pady=(2, 10))
+        ttk.Label(f, text="Band name or word", style="Hint.TLabel").pack(anchor="w")
+        name = tk.StringVar(value=self.s_word.get())
+        en = ttk.Entry(f, textvariable=name, width=44)
+        en.pack(anchor="w", pady=(0, 10))
+        en.focus_set()
+        kept = self.ui.get("band_pack")
+        kept = kept if isinstance(kept, dict) else {}
+
+        def var(key, first):
+            return tk.StringVar(value=str(kept.get(key, first)))
+        n = {k: var(k, v) for k, v in zip(("logos", "pictures", "videos"), bp.SIZES["Medium"])}
+        pr = ttk.Frame(f)
+        pr.pack(anchor="w", pady=(0, 8))
+        ttk.Label(pr, text="Pack size:").pack(side="left")
+        for nm, q in bp.SIZES.items():
+            ttk.Button(pr, text=nm, width=9, command=lambda q=q: [n[k].set(str(v)) for k, v in zip(n, q)]).pack(side="left", padx=(6, 0))
+        ttk.Label(pr, text="or your own numbers below", style="Hint.TLabel").pack(side="left", padx=(8, 0))
+        g = ttk.Frame(f)
+        g.pack(anchor="w")
+        o = {"inks": var("inks", "Black and white"), "shape": var("shape", "Mixed"), "side": var("side", "3000"), "vshape": var("vshape", "Mixed"), "secs": var("secs", "10"), "vsize": var("vsize", "HD")}
+        svg, graf = tk.BooleanVar(value=bool(kept.get("svg", False))), tk.BooleanVar(value=bool(kept.get("graf", True)))
+
+        def combo(row, col, label, v, vals, width):
+            ttk.Label(g, text=label, style="Hint.TLabel").grid(row=row, column=col, sticky="e", padx=(12, 4))
+            ttk.Combobox(g, textvariable=v, values=list(vals), state="readonly", width=width).grid(row=row, column=col + 1, sticky="w")
+        for i, (k, label) in enumerate((("logos", "Plain logos (PNG)"), ("pictures", "Pictures (PNG)"), ("videos", "Videos (MP4)"))):
+            ttk.Spinbox(g, textvariable=n[k], from_=0, to=500, width=5).grid(row=i, column=0, sticky="w", pady=3)
+            ttk.Label(g, text=label).grid(row=i, column=1, sticky="w", padx=(6, 0))
+        combo(0, 2, "Color", o["inks"], bp.INKS, 22)
+        ttk.Checkbutton(g, text="SVG too", variable=svg).grid(row=0, column=4, columnspan=2, sticky="w", padx=(12, 0))
+        combo(1, 2, "Shape", o["shape"], bp.SHAPES, 22)
+        combo(1, 4, "Size", o["side"], ("2000", "3000", "4000", "6000"), 7)
+        combo(2, 2, "Shape", o["vshape"], bp.SHAPES, 22)
+        combo(2, 4, "Seconds", o["secs"], ("5", "10", "15", "20"), 7)
+        combo(3, 4, "Quality", o["vsize"], ("HD", "4K"), 7)
+        ttk.Checkbutton(f, text="Graffiti pictures too", variable=graf).pack(anchor="w", pady=(8, 0))
+        note = ttk.Label(f, text="", style="Hint.TLabel", wraplength=560, justify="left")
+        note.pack(anchor="w", pady=(10, 0))
+
+        def num(k):
+            q = n[k].get().strip()
+            return max(0, min(500, int(q))) if q.isdigit() else 0
+
+        def count(*_a):
+            L, P, V = (num(k) for k in n)
+            inks = bp.INKS.get(o["inks"].get(), ("black",))
+            total = bp.count(L, P, V, inks, svg.get())
+            some = lambda q, w: f"{q} {w}" + "s" * (q != 1)
+            bits = [some(L, "logo") + (f" x {len(inks) * (2 if svg.get() else 1)} files" if len(inks) * (2 if svg.get() else 1) > 1 else "")] * (L > 0) + [some(P, "picture")] * (P > 0) + [some(V, "video")] * (V > 0)
+            word = name.get().strip()
+            ok = bool(total and word and bp.can(word))
+            note.configure(text=("Type a name first." if not word else "Only plain letters and numbers can be drawn: this name has none." if not bp.can(word) else "Choose at least one file." if not total
+                                 else f"{' + '.join(bits)} = {some(total, 'file')}. Videos take by far the longest. You can stop at any time and keep what is done."))
+            go.configure(text="Make " + some(total, "file"), state="normal" if ok else "disabled")
+
+        def make():
+            word, L, P, V = name.get().strip(), *(num(k) for k in n)
+            self.ui["band_pack"] = dict({k: num(k) for k in n}, **{k: v.get() for k, v in o.items()}, svg=svg.get(), graf=graf.get())
+            root = self.settings()["out"]
+            os.makedirs(root, exist_ok=True)
+            opts = dict(logos=L, pictures=P, videos=V, inks=bp.INKS[o["inks"].get()], svg=svg.get(), graffiti=graf.get(), shape=o["shape"].get(), video_shape=o["vshape"].get(), side=int(o["side"].get()),
+                        seconds=int(o["secs"].get()), size=o["vsize"].get().lower())
+            self.s_pb["maximum"], self.s_pb["value"] = 1, 0
+
+            def work():
+                folder, made, lost = bp.make(word, root, progress=self._progress, stop=self.stop_flag.is_set, **opts)
+                msg = f"🎸 {'Stopped: ' if self.stop_flag.is_set() else ''}{made} files for {word} are in {os.path.basename(folder)}" + (f" ({lost} could not be made)" if lost else "")
+                self._band_said = msg
+                self._progress(msg, **({"folder": folder} if made else {}))
+            if self._run_bg(work, f"Making the {word} pack…"):
+                self.s_status.configure(text=f"Making the {word} pack… you can keep browsing meanwhile.")
+                win.destroy()
+        br = ttk.Frame(f)
+        br.pack(fill="x", pady=(12, 0))
+        go = ttk.Button(br, text="Make", style="Accent.TButton", command=make)
+        go.pack(side="right")
+        ttk.Button(br, text="Cancel", command=win.destroy).pack(side="right", padx=6)
+        for v in (name, svg, *n.values(), *o.values()):
+            v.trace_add("write", count)
+        count()
+        self._band_win = win, name, n, o, make
 
     def _every_flag(self):
         """Pick one flag style and make it of every flag (or some groups of them), straight to files."""

@@ -293,16 +293,30 @@ def _far_from(d, w, h):
 
 
 def _show(d, w, h):
-    """The liquid of this moment on w x h places: (how much of a place it covers, its light 0..1, how much of it is the letters')."""
+    """The liquid of this moment on w x h places: (how much of a place it covers, its light 0..1, how much of it is the letters', how near it is, the
+    shadow it throws). It is worked out a little beyond the page: what is just outside throws its shadow in, too."""
+    m = min(w, h)
+    dy, dx = round(0.018 * m), round(-0.012 * m * d["sun"])
+    e = abs(dx)
+    got = _whole(d, w, h, dy, e)
+    sh = np.roll(got[0], (dy, dx), (0, 1))[dy:, e:e + w]
+    if "thick" in d:
+        d["thick"] = d["thick"][dy:, e:e + w]
+    return tuple(q[dy:, e:e + w] for q in got) + (sh,)
+
+
+def _whole(d, w, h, over, side):
+    """The liquid on the page, on so many rows above it and on so many columns at its sides."""
     t = anim.t()
-    T, m = t or 0.0, min(w, h)
-    D = _far_from(d, w, h)
-    x = (np.arange(w, dtype=np.float32)[None] + 0.5) / m
-    y = (np.arange(h, dtype=np.float32)[:, None] + 0.5) / m
+    T, m, wide = t or 0.0, min(w, h), w / min(w, h)
+    D = np.pad(_far_from(d, w, h), ((over, 0), (side, side)), mode="edge")
+    x = (np.arange(-side, w + side, dtype=np.float32)[None] + 0.5) / m
+    y = (np.arange(-over, h, dtype=np.float32)[:, None] + 0.5) / m
     H = h / m
+    w, h = w + 2 * side, h + over
     k = anim.per_loop(d["slow"] / d["speed"])
     if d["mode"] != "lava":
-        F, drag, mine = (_drops if d["mode"] == "drip" else _streams)(d, x, H - y if d["up"] else y, w / m, H, T)
+        F, drag, mine = (_drops if d["mode"] == "drip" else _streams)(d, x, H - y if d["up"] else y, wide, H, T)
         drag = -drag if d["up"] else drag
         return _surface(d, x, y, w, h, m, H, D, F, drag, mine, T)
     # ---- the wax: a pool below, one above, lumps that go from one to the other and back
@@ -440,11 +454,9 @@ def _behind(d, w, h):
 
 
 def _smooth(d, w, h):
-    d["now"] = cover, L, own, A = _show(d, w, h)
+    cover, L, own, A, sh = _show(d, w, h)
+    d["now"] = cover, L, own, A
     back = _behind(d, w, h)
-    m = min(w, h)
-    dy, dx = round(0.018 * m), round(-0.012 * m * d["sun"])                   # its shadow on what lies behind
-    sh = clay.cast(cover, dy, dx)
     back = back * (1 - min(1.0, 0.55 * d["shade"]) * sh[..., None])
     back = back * (1 - min(0.9, 0.42 * d["shade"]) * (np.clip((A - 0.30) / 0.70, 0, 1) * (1 - cover)))[..., None]            # and deeper all round it: it stands out from any colour
     glow = np.clip((A - 0.45) / 0.55, 0, 1) ** 2 * (1 - cover)                # it lights what is near it
@@ -461,12 +473,10 @@ def _smooth(d, w, h):
 def _dots(d, cols, rows):
     """In dithered pixels: (numbers, colours)."""
     from .geoart99 import _set
-    d["now"] = cover, L, own, _A = _show(d, cols, rows)
+    cover, L, own, A, sh = _show(d, cols, rows)
+    d["now"] = cover, L, own, A
     th = clay.screen(rows, cols)
-    m = min(cols, rows)
-    dy, dx = round(0.018 * m), round(-0.012 * m * d["sun"])
-    on = cover > 0.5
-    sh = clay.cast(on, dy, dx)
+    on, sh = cover > 0.5, sh > 0.5
     cl = list(dict.fromkeys([mix(c, d["dark"], 1 - d["dim"]) for c in d["rest"]] + [d["dark"]])) if d["field"] else _sky(d)
     I = _set((_behind(d, cols, rows) * 255).astype(np.uint8), cl).astype(int)
     n = len(cl)

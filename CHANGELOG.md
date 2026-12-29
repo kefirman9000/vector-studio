@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.273.0
+
+- **Band pack** (beside the word in Metal band logos and Graffiti writing, and under Make a batch): type a name and get a folder with plain logos on a transparent background, finished pictures and videos of it. Choose how many of each (or Small, Medium, Large, Huge), black, white or colored logos, SVG too, the shapes, sizes and the length of the videos. Files are numbered, and every pack is new.
+- **Lava, dripping and slime logos**: the shadow of liquid at the upper edge of the page is no longer cut off.
+
 ## 1.272.3
 
 - **Infinite frame kaleidoscope**: in videos the new rings fade in out of the dark middle and no longer pop up.
