@@ -349,6 +349,16 @@ class MoreMode:
     def _paint_clear(self):
         self._paint_go({})
 
+    def _paint_turn(self):
+        """The button beside the Colors menu: the squares to pick colors with, there and away."""
+        if self.s_cat.get() in self._panel_cats() and not self._panel_on():
+            self._panel_turn()
+            return
+        if self._panel_on():
+            self._s_panel.winfo_children()[-1].cv.yview_moveto(0)             # (they are at its top)
+            return
+        self.s_mood.set(ANY_COLORS_ if self.s_mood.get() == OWN_COLORS else OWN_COLORS)
+
     def _paint_shuffle(self):
         """The same colors, handed out anew."""
         import random
@@ -490,7 +500,11 @@ class MoreMode:
         if b is not None and b.winfo_exists() and kind:
             first = {key: _first(names) if isinstance(names, (tuple, Ticks)) else next(iter(names.values())) for _t, rows in kind[2] for key, _lab, names in rows}
             n = sum(v != first[k] for k, v in self._metal_now().items())
-            what = {"metal": "Pick everything", "graffiti": "Pick everything"}.get(kind[0], "Effects")
+            if kind[0] in ("metal", "graffiti"):                              # it opens and closes the panel, and says which
+                some = f" ({n})" if n else ""
+                b.configure(text=f"✕ Hide the options{some}" if self._panel_on() else f"🎛 Show all options{some}: colors, effects…", style="TButton" if self._panel_on() else "Accent.TButton")
+                return
+            what = "Effects"
             b.configure(text=f"🎛 {what}{f' ({n})' if n else '…'}")
 
     def _metal_changed(self, _e=None):
@@ -675,14 +689,15 @@ class MoreMode:
         return LETTERING
 
     def _panel_on(self):
-        return self.s_cat.get() in self._panel_cats() and self.ui.get("panel", True)
+        return self.s_cat.get() in self._panel_cats() and self.ui.get("panel_open", True)
 
     def _panel_turn(self):
         from vsg import jobs
-        self.ui["panel"] = not self.ui.get("panel", True)
+        self.ui["panel_open"] = not self.ui.get("panel_open", True)
         jobs._save("ui.json", self.ui)
         self._panel_sync()
         self._simple_looks_box()
+        self._metal_label()
 
     def _panel_sync(self):
         """Show it or put it away: beside the list of categories where there is room, else in its place."""
@@ -736,7 +751,7 @@ class MoreMode:
         style = getattr(self, "_s_style_keys", {}).get(self.s_style.get()) or ""
         if box.style == (self.s_cat.get(), style):
             return
-        box.style, box.keep = (self.s_cat.get(), style), []
+        box.style = (self.s_cat.get(), style)
         f = box.body
         for w in f.winfo_children():
             w.destroy()
@@ -769,9 +784,10 @@ class MoreMode:
                 var.set(",".join(k for k, v in on.items() if v.get()))
                 self._metal_changed()
             for i, (name, k) in enumerate(names.items()):
-                on[k] = tk.BooleanVar(value=k in var.get().split(","))
+                on[k] = self.__dict__.setdefault("_s_ticks", {}).setdefault((key, k), None) or tk.BooleanVar()      # (kept: they must not be thrown away by another thread)
+                self._s_ticks[key, k] = on[k]
+                on[k].set(k in var.get().split(","))
                 ttk.Checkbutton(f, text=name, variable=on[k], command=go).grid(row=r + 1 + i, column=0, sticky="w")
-            box.keep.append(on)
             r += 1 + len(names)
 
         def slide(key, lab, lo, hi, has=True):

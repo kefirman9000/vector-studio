@@ -224,7 +224,10 @@ class SimpleMode:
         o1 = ttk.Frame(opts)
         o1.grid(row=0, column=0, sticky="ew")
         self.s_style_cb = self._s_opt(o1, "Style", self.s_style)
-        self._s_opt(o1, "Colors", self.s_mood, [ANY_COLORS] + [m for m in palettes.MOODS if m != "random"] + [OWN_COLORS])
+        cb = self._s_opt(o1, "Colors", self.s_mood, [ANY_COLORS, OWN_COLORS] + [m for m in palettes.MOODS if m != "random"])
+        cb.pack_forget()
+        ttk.Button(cb.master, text="🎨", width=3, command=self._paint_turn).pack(side="right", padx=(2, 0))
+        cb.pack(side="left", fill="x", expand=True)
         self.s_size_cb = self._s_opt(o1, "Aspect ratio", self.s_size, list(batch.RATIOS))
         self._s_opt(o1, "Holiday", self.s_holiday, [NO_HOLIDAY, RANDOM_HOLIDAY] + [x["label"] for x in seasons.SEASONS.values()])
         bx = ttk.Frame(o1)
@@ -725,7 +728,8 @@ class SimpleMode:
     def _simple_dial(self, row, col, key, label, at_row=0):
         var = self.s_dials[key]
         lo, hi = DIALS[key]
-        at = tk.DoubleVar(value=0.0)                                          # -1 .. 1, the design as it is in the middle
+        ats = self.__dict__.setdefault("_s_dial_at", {})
+        at = ats[key] = ats.get(key) or tk.DoubleVar(value=0.0)                                          # -1 .. 1, the design as it is in the middle
         head = ttk.Label(row, style="Hint.TLabel")
         row.columnconfigure(col, weight=1, uniform="dial")
         head.grid(row=at_row, column=col, sticky="w", padx=(0, 10))

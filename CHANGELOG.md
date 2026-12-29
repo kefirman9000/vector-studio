@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.271.1
+
+- **🎨 beside the Colors menu**, in every category: shows the squares to pick your own colors with. "My own colors" is now at the top of that menu.
+- The panel of Metal logos and Graffiti is open again for everyone, and its button says what it does: "Show all options" or "Hide the options".
+
 ## 1.271.0
 
 - **The liquid is yours to shape** (lava, drips and slime in Metal logos): waxy, glossy, liquid metal, glowing or the new see-through jelly, with letters of the same or of another stuff; how much, how thick, how fast, shine, depth and shadow; pools at the edges; down, up or out to all sides; loose drops; how the colors run together; smooth or dithered; and what is behind it. Amount, thickness and speed also work for the lava in the low-res and fractal logos.

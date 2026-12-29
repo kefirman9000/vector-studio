@@ -72,6 +72,8 @@ def _make(rng, W, H, mode="lava"):
     if picks.get("back"):
         rest = picks.spread(picks.get("back"), max(4, len(picks.get("back"))))
         nm = picks.name(picks.get("back"))
+    if picks.one("logo") or picks.one("liquid"):
+        nm = picks.name([a_, b_])                                             # (the title names what is seen)
     dark = picks.one("page") or dark
     st = rng.getstate()
     plan = _plan(rng, mode, W / m, H / m)
