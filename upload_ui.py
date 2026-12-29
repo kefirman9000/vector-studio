@@ -35,6 +35,10 @@ class UploadPanel(ttk.Frame):
         self.thumbs = {}
         self.plans = {}
         self._plan_gen = 0
+        self.srow = {}
+        self._scan = None            # None, "busy", or "again" when something changed while it looked
+        self._thumb_gen = 0
+        self._only = None            # a folder: tick that one and no other as soon as the batches are known
         self.site_on = {s: tk.BooleanVar(value=s in app.ui.get("upload_sites", SITES.SITE_ORDER)) for s in SITES.SITE_ORDER}
         self.skip_sent = tk.BooleanVar(value=app.ui.get("upload_skip_sent", True))
         self.enc_only = tk.BooleanVar(value=app.ui.get("upload_enc_only", False))
@@ -175,38 +179,89 @@ class UploadPanel(ttk.Frame):
             return ""
 
     def refresh(self):
-        folders = uploader.find_batches(self._out_root())
-        last = getattr(self.app, "last_folder", None)
-        for f in [last] + self.extra_folders:
+        """Look through the batches again. That means thousands of files, so it is done off the window's thread; until it is
+        ready nothing can be sent (the ticks on the page may be old)."""
+        if self._scan:
+            self._scan = "again"
+            return
+        self._scan = "busy"
+        self._plan_gen += 1                                    # what is being counted now is out of date
+        if not self.uploader_running():
+            self.b_go.configure(state="disabled")
+            self.summary.configure(text="Looking through your batches…")
+        root, last, extra = self._out_root(), getattr(self.app, "last_folder", None), list(self.extra_folders)
+
+        def work():
+            try:
+                found, err = self._look(root, last, extra), None
+            except Exception as e:
+                found, err = [], e
+            self.app.q.put((f"Couldn't look through the batches: {err}" if err else None, {"call": lambda: self._found(found, err)}))
+        threading.Thread(target=work, daemon=True, name="upload-look").start()
+
+    def tick_only(self, folder):
+        self._only = folder
+        self.refresh()
+
+    def _look(self, root, last, extra):
+        """[(folder, records, when made, status, anything unsent?)], newest first. Runs in a thread: no widgets here."""
+        folders = uploader.find_batches(root)
+        for f in [last] + extra:
             if f and os.path.isdir(f) and f not in folders and os.path.exists(os.path.join(f, "metadata.json")):
                 folders.insert(0, f)
         hist = uploader.load_history()
-        self.batches = []
-        self.btree.delete(*self.btree.get_children())
+        out = []
         for f in folders[:60]:
             recs = uploader.batch_records(f)
             if not recs:
                 continue
-            status, unsent = self._batch_status(f, recs, hist)
+            try:
+                made = datetime.datetime.fromtimestamp(os.path.getmtime(os.path.join(f, "metadata.json"))).strftime("%b %d, %H:%M")
+                out.append((f, recs, made, *self._batch_status(f, recs, hist)))
+            except OSError:                                    # moved or deleted while we looked
+                continue
+        return out
+
+    def _found(self, found, err=None):
+        if not self.winfo_exists():
+            return
+        again, self._scan = self._scan == "again", None
+        if again:
+            return self.refresh()
+        if err:
+            if not self.uploader_running():
+                self.summary.configure(text="Couldn't look through the batches (see the log). Press Refresh to try again.")
+            return
+        if self._only:
+            self.batch_on = {f: f == self._only for f in [*self.batch_on, *(x[0] for x in found), self._only]}
+            self._only = None
+        self.batches = []
+        self.btree.delete(*self.btree.get_children())
+        for f, recs, made, status, unsent in found:
             if self.only_new.get() and not unsent and f not in self.extra_folders:
                 continue
             self.batches.append((f, recs))
             if f not in self.batch_on:
                 self.batch_on[f] = bool(unsent) and len([b for b in self.batch_on.values() if b]) < 3
-            made = datetime.datetime.fromtimestamp(os.path.getmtime(os.path.join(f, "metadata.json"))).strftime("%b %d, %H:%M")
             self.btree.insert("", "end", iid=f, values=(ON if self.batch_on[f] else OFF, os.path.basename(f), len(recs), made, status))
         self._fill_sites()
         self._fill_designs()
 
     def _batch_status(self, folder, recs, hist):
-        bits, unsent = [], False
+        bits, unsent, shas = [], False, {}                     # shas: most sites share the same files
         for s in SITES.SITE_ORDER:
             if SITES.SITES[s].get("manual"):       # uploaded by hand: never counts as waiting to be sent
                 continue
-            files = [p for r in recs for p in uploader.design_files(folder, s, r)]
+            if not any(s in r.get("files", {}) for r in recs):
+                continue
+            index, sent, n = uploader.site_index(folder, s), hist.get(s, {}), 0
+            files = [p for r in recs for p in uploader.design_files(folder, s, r, index)]
             if not files:
                 continue
-            n = len(uploader.sent_before(files, s, hist))
+            for p in files:
+                if p not in shas:
+                    shas[p] = uploader.file_sha256(p)
+                n += shas[p] in sent
             if n < len(files):
                 unsent = True
             if n:
@@ -269,21 +324,42 @@ class UploadPanel(ttk.Frame):
                                                                                           sticky="w", padx=4, pady=(4, 0))
         self.sgrid.columnconfigure(3, weight=1)
 
-    def _thumb(self, folder, base):
-        key = (folder, base)
-        if key not in self.thumbs:
-            p = os.path.join(folder, "previews", base + ".jpg")
-            try:
-                im = Image.open(p)
-                im.thumbnail((52, 36))
-                self.thumbs[key] = ImageTk.PhotoImage(im)
-            except OSError:
-                self.thumbs[key] = ""
-        return self.thumbs[key]
+    def _load_thumbs(self, todo):
+        """The little pictures of these rows [(iid, folder, base)], read in a thread and put in a few at a time."""
+        self._thumb_gen += 1
+        gen = self._thumb_gen
+
+        def show(some):
+            for iid, key, im in some:
+                if key not in self.thumbs:
+                    self.thumbs[key] = ImageTk.PhotoImage(im) if im else ""
+                if self.thumbs[key] and self.dtree.exists(iid):
+                    self.dtree.item(iid, image=self.thumbs[key])
+
+        def work():
+            some = []
+            for iid, folder, base in todo:
+                if gen != self._thumb_gen:                     # other batches were ticked meanwhile
+                    break
+                try:
+                    with Image.open(os.path.join(folder, "previews", base + ".jpg")) as im:
+                        im.draft("RGB", (104, 72))             # a JPEG can be read small right away
+                        im.thumbnail((52, 36))
+                        im = im.convert("RGB")
+                except (OSError, ValueError):
+                    im = None
+                some.append((iid, (folder, base), im))
+                if len(some) >= 24:
+                    self.app.q.put((None, {"call": lambda some=some: self.winfo_exists() and show(some)}))
+                    some = []
+            if some:
+                self.app.q.put((None, {"call": lambda: self.winfo_exists() and show(some)}))
+        if todo:
+            threading.Thread(target=work, daemon=True, name="upload-thumbs").start()
 
     def _fill_designs(self):
         self.dtree.delete(*self.dtree.get_children())
-        self.rows = {}
+        self.rows, todo = {}, []
         shown = [s for s in SITES.SITE_ORDER if self.srow.get(s, {}).get("ok") and self.site_on[s].get()]
         self.dtree.configure(displaycolumns=tuple(shown) if shown else ())
         for f, recs in self._chosen_batches():
@@ -297,8 +373,11 @@ class UploadPanel(ttk.Frame):
                     vals.append((ON if c[s] else OFF) if has else "–")
                 title = (r.get("adobe_title") or r.get("title") or r["base"])[:80]
                 iid = f"{f}|{r['base']}"
-                self.dtree.insert("", "end", iid=iid, text="  " + title, image=self._thumb(f, r["base"]), values=vals)
+                self.dtree.insert("", "end", iid=iid, text="  " + title, image=self.thumbs.get(key, ""), values=vals)
+                if key not in self.thumbs:
+                    todo.append((iid, f, r["base"]))
                 self.rows[iid] = (f, r)
+        self._load_thumbs(todo)
         self._work_out_plans()
 
     # ------------------------------------------------------------------ clicks
@@ -395,10 +474,12 @@ class UploadPanel(ttk.Frame):
         for s in SITES.SITE_ORDER:
             if not (self.srow.get(s, {}).get("ok") and self.site_on[s].get()):
                 continue
-            files = []
+            files, index = [], {}
             for f, r in self.rows.values():
                 if self.cell[(f, r["base"])].get(s):
-                    files += uploader.design_files(f, s, r)
+                    if f not in index:
+                        index[f] = uploader.site_index(f, s)
+                    files += uploader.design_files(f, s, r, index[f])
             if files:
                 out[s] = files
         return out
@@ -420,7 +501,7 @@ class UploadPanel(ttk.Frame):
             for s, files in fbs.items():
                 before = set(uploader.sent_before(files, s, hist))
                 res[s] = (len([p for p in files if not (skip and p in before)]), len(before))
-            self.after(0, lambda: gen == self._plan_gen and self._show_plans(res, fbs))
+            self.app.q.put((None, {"call": lambda: self.winfo_exists() and gen == self._plan_gen and self._show_plans(res, fbs)}))
         threading.Thread(target=work, daemon=True).start()
 
     def _show_plans(self, res, fbs):
@@ -436,7 +517,7 @@ class UploadPanel(ttk.Frame):
             if not self.uploader_running():
                 self.srow[s]["what"].configure(text=", ".join(bits))
             total += n
-        if not self.uploader_running():
+        if not self.uploader_running() and not self._scan:
             self.summary.configure(text=f"{total} file{'s' if total != 1 else ''} ready" if total else "Nothing new to send")
             self.b_go.configure(state="normal" if total else "disabled")
 

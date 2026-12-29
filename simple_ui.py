@@ -2871,10 +2871,7 @@ class SimpleMode:
         self.nb.select(self.tab_upload)
         panel = getattr(self, "up_panel", None)
         if panel and folder:
-            for f in list(panel.batch_on):
-                panel.batch_on[f] = (f == folder)
-            panel.batch_on[folder] = True
-            panel.refresh()
+            panel.tick_only(folder)
 
     def _simple_help(self):
         messagebox.showinfo("How it works", (

@@ -326,8 +326,24 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
                                  rand_size=s.get("rand_size", False)), progress, should_stop)
 
     def _make_report(self):
+        """The report counts the unsent designs, which can take a while: that is done first, off the window's thread."""
+        root = getattr(self, "_out_cache", "") or ""
+        self.status.configure(text="Making the report…")
+
+        def work():
+            try:
+                from vsg import bridge
+                if root:
+                    bridge.unsent_designs(root)              # (remembered for a minute)
+            except Exception:
+                pass
+            self.q.put((None, {"call": self._show_report}))
+        threading.Thread(target=work, daemon=True, name="report").start()
+
+    def _show_report(self):
         """A summary of what Vector Studio is doing (no passwords or codes): saved as a .txt and copied to paste."""
         from vsg import report
+        self.status.configure(text="Ready")
         try:
             path, text = report.save(self)
         except Exception as e:
@@ -3128,9 +3144,8 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
 
     # ---------------------------------------------------------------- upload
     def _refresh_upload(self):
-        if getattr(self, "up_panel", None):
+        if getattr(self, "up_panel", None) and self.pages.current is self.tab_upload:      # (showing the page refreshes it)
             self.up_panel.refresh()
-        return
 
     def _save_login(self, s, u, p, h, st):
         try:

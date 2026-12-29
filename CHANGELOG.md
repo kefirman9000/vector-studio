@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.278.1
+
+- **No more long freezes from the Upload page**: it looks through your batches in the background, and no longer does so after every batch while another page is open. Nothing can be sent until it is ready.
+- **Report for Claude** no longer holds up the window.
+- **Candy hearts** with MWAH on them (Valentine's Day, Collections & stickers) are drawn again: two letters were missing.
+
 ## 1.278.0
 
 - **The list of categories has headings**: Backgrounds & art, Letters & logos, Holidays & seasons, Tech & business, People & characters, Life, food & travel, Sports & games, Elements & printables. The phone page has the same ones.

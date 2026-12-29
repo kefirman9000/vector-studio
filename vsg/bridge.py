@@ -168,8 +168,9 @@ def _all_unsent(root):
     from . import batch
     out = []
     for folder in batches:
+        index = uploader.site_index(folder, SITE)
         for rec in uploader.batch_records(folder):
-            files = uploader.design_files(folder, SITE, rec)
+            files = uploader.design_files(folder, SITE, rec, index)
             if not files or not any(p.lower().endswith((".jpg", ".jpeg")) for p in files):
                 continue
             done = set(uploader.sent_before(files, SITE, hist))

@@ -935,12 +935,20 @@ def batch_records(folder):
 _pkg_index = {}
 
 
-def design_files(folder, site, rec):
+def design_files(folder, site, rec, index=None):
     """Every file of one design in a site package (EPS/JPG/ZIP, and Dreamstime's additional/ files).
-    The package folder is listed once and indexed by name (it used to be listed again for every design)."""
+    index: site_index(folder, site), when asking for many designs of one batch."""
     name = rec.get("files", {}).get(site)
     if not name:
         return []
+    if index is None:
+        index = site_index(folder, site)
+    return list(index.get(os.path.splitext(name)[0], []))
+
+
+def site_index(folder, site):
+    """{name: [files]} of a site package. The folder is listed again only when it changed; finding that out takes a few looks
+    at the disk, so ask once per batch and not once per design."""
     d = os.path.join(folder, "sites", site)
     try:
         if os.path.isdir(d):
@@ -955,7 +963,7 @@ def design_files(folder, site, rec):
         for p in package_files(folder, site):
             idx.setdefault(os.path.splitext(os.path.basename(p))[0], []).append(p)
         hit = _pkg_index[(folder, site)] = (key, idx)
-    return list(hit[1].get(os.path.splitext(name)[0], []))
+    return hit[1]
 
 
 def sent_before(paths, site, history=None):
