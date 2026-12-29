@@ -442,6 +442,8 @@ def _make(rng, W, H, mode, day=None, logo=False):
                 off=(v(0, 1), v(0, 1)) if rng.random() < 0.45 else (0, 0), deep=rng.randint(4, 7), thick=v(0.018, 0.042), trap=v(1.8, 3.6), hum=v(4, 15), lines=rng.randrange(3), shift=rng.randrange(6), blend=v(0, 0.6)))
     if q.fr_front == "auto" and params.wants_balls():                          # something was picked for the balls: there are some
         front = q.ball_kind if q.ball_kind in ("glass", "mirror", "bubble", "eye", "mixed", "tint", "gold") else front if front not in ("none", "lava") else "glass"
+    if q.fr_front == "auto" and logo and front == "none" and params.wants_lava():
+        front = "lava"
     params.note(fr_front=front, fr_look=look)
     d.update(day=day, front=front, own=more.randrange(10 ** 9), W=W, H=H, power={"none": 0.0, "soft": 0.32, "strong": 1.0}.get(q.fr_pulse, 0.58))
     d["every"] *= {"slow": 1.8, "fast": 0.5}.get(q.fr_speed, 1.0)
@@ -1008,9 +1010,11 @@ def _smooth(d, w, h):
 
 def _lava_plan(d, g):
     """Something liquid that runs down the walls of the tunnel in a few streams: (which way round, how wide, how it winds, its thick places, when)."""
+    p = params.get()
     n = g.choice([4, 5, 6, 7])
+    n = max(1, round(n * p.lq_many))
     a = g.uniform(0, TAU)
-    d["streams"] = [(a + TAU * (i + g.uniform(-0.22, 0.22)) / n, g.uniform(0.10, 0.17) * (6 / n) ** 0.5, g.uniform(0.10, 0.30), g.choice([2, 3, 3, 4]), g.random(), g.uniform(1.6, 3.2), g.random()) for i in range(n)]
+    d["streams"] = [(a + TAU * (i + g.uniform(-0.22, 0.22)) / n, g.uniform(0.10, 0.17) * (6 / n) ** 0.5 * p.lq_size, g.uniform(0.10, 0.30), g.choice([2, 3, 3, 4]), g.random(), g.uniform(1.6, 3.2), g.random()) for i in range(n)]
     d["wax"] = [picks.one("liquid") or g.choice(d["C"]) if g.random() < 0.88 else mix(d["dark"], "#000000", 0.4), g.choice(["gloss", "gloss", "gloss", "chrome"]), g.choice([-1, 1])]
 
 
@@ -1028,7 +1032,7 @@ def _lava(d, img, w, h):
     T = anim.t() or 0.0
     F = np.zeros(L.shape, np.float32)
     for way, wide, bend, thick, ph, wind, p2 in d["streams"]:
-        n = anim.per_loop(3.6 * 1.0)
+        n = anim.per_loop(3.6 / params.get().lq_speed)
         c = way + bend * np.sin(wind * L + TAU * p2) + 0.06 * math.sin(TAU * (anim.per_loop(5) * T + p2))
         z = (A - c + math.pi) % TAU - math.pi
         at = (L * thick / 3.2 - n * T + ph) % 1.0                             # a drop: round in front, drawn out behind

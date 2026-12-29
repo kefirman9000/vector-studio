@@ -38,7 +38,28 @@ def wanted(p=None):
 def settle(p, style, seed):
     """Metal logos of which nobody asked anything ("auto"): now and then one of them gets an effect by itself. Returns the settings with that told."""
     get = (lambda k: p.get(k, "none")) if isinstance(p, dict) else (lambda k: getattr(p, k, "none"))
-    if p is None or get("fx_all") != "auto":
+    if p is None:
+        return p
+    pool = [k for k in ((p.get("fx_pool") if isinstance(p, dict) else getattr(p, "fx_pool", "")) or "").split(",") if k in REAL + ["jpeg"]]
+    if pool and get("fx_all") in ("none", "auto"):                            # effects were ticked: this design gets of those
+        from .graffiti import STYLES as graf
+        g = random.Random(f"pool{style}{seed}")
+        pool = [k for k in pool if k != "jpeg" or style not in graf] or ["pixel"]
+        on = p.get("fx_on", "auto") if isinstance(p, dict) else p.fx_on
+        balls = style in BALLED
+        free = [k for k in ("fx_logo", "fx_page", "fx_balls") if get(k) in ("none", "auto")]
+        out = {"fx_all": "none", "fx_pool": ""}
+        if on == "auto":
+            on = g.choice(["all", "all", "logo", "logo", "page"] + (["balls"] * 2 if balls else []) + (["each"] * 2 if len(pool) > 1 else []))
+        if on == "all":
+            out["fx_all"] = g.choice(pool)
+        elif on == "each":
+            L = g.sample(pool, len(pool))
+            out.update({k: L[i % len(L)] for i, k in enumerate(free)})
+        elif "fx_" + on in free:
+            out["fx_" + on] = g.choice(pool)
+        return _with(p, out)
+    if get("fx_all") != "auto":
         return p
     from .metal import STYLES
     g = random.Random(f"fx{style}{seed}")
@@ -48,6 +69,10 @@ def settle(p, style, seed):
         balls = style in BALLED
         out[g.choice(["fx_logo", "fx_logo", "fx_all", "fx_page"] + (["fx_balls"] * 2 if balls else []))] = kind
         out["fx_grain"] = g.choice(["fine", "medium", "coarse"] if kind == "jpeg" else ["medium"])
+    return _with(p, out)
+
+
+def _with(p, out):
     if isinstance(p, dict):
         return dict(p, **out)
     q = copy.copy(p)
@@ -94,7 +119,8 @@ def _rgb(c):
 def _crush(small):
     """Saved far too small, twice: squares of 8, ripples round every edge, colours that run out of their lines."""
     a = small
-    for q in (9, 5):
+    k = params.get().fx_quality
+    for q in (max(1, min(75, round(9 * k))), max(1, min(60, round(5 * k)))):
         f = io.BytesIO()
         a.save(f, "JPEG", quality=q, subsampling=2)
         a = Image.open(io.BytesIO(f.getvalue())).convert("RGB")

@@ -167,6 +167,8 @@ class Screen:
             o.with_ = params.get().lofi_with
         elif params.wants_balls() and o.with_ in ("lava", "none"):
             o.with_ = "balls"
+        elif params.wants_lava() and o.with_ in ("balls", "none") and params.get().lofi_with == "auto":
+            o.with_ = "both" if o.with_ == "balls" else "lava"
         params.note(lofi_with=o.with_, lofi_scene=o.scene)
         o.glass = Glass(rng, W, H, ch(["glass", "glass", "mirror", "eye", "bubble"])) if o.with_ in ("balls", "both") else None
         if o.with_ in ("lava", "both"):
@@ -185,7 +187,7 @@ class Screen:
                 o.hug = np.minimum(0.97, 0.97 * np.exp(-_far(M) * o.cell / m / 0.022)).astype(np.float32)
             n = ch([9, 11, 13]) if W > H else 9
             for i in range(n):
-                o.lumps.append(((i + 0.5 + v(-0.3, 0.3)) / n * W / m, v(0.055, 0.115), v(0, 1), v(0.36, 0.60), v(-0.10, 0.10), v(0, 1)))
+                o.lumps.append(((i + 0.5 + v(-0.3, 0.3)) / n * W / m, v(0.055, 0.115) * params.get().lq_size, v(0, 1), v(0.36, 0.60), v(-0.10, 0.10), v(0, 1)))
         o.pal = list(dict.fromkeys([dark, light] + C + (o.wax if o.with_ in ("lava", "both") else []) + ["#8E7490"] + _dyes(o.glass)))[:20]
         from .geoart98 import BALLS
         ground = {"echo": "Pulsing Rainbow Rings", "rings": "Rippling Rings", "whirl": "Hypnotic Whirl", "rays": "Twisting Rays", "liquid": "Liquid Waves"}[what]
@@ -207,7 +209,7 @@ class Screen:
         im = _paint(("lofi", id(o)), o.F, o.ring, o.ring[0], B, o.glass or _Bare, gone, C * k, R * k, None, None, t or 0.0)
         a = np.asarray(im.resize((C, R), Image.BOX)).astype(np.float32)
         if o.with_ in ("lava", "both"):
-            m, T, kk = min(o.W, o.H) / o.cell, t or 0.0, anim.per_loop(13)
+            m, T, kk = min(o.W, o.H) / o.cell, t or 0.0, anim.per_loop(13 / params.get().lq_speed)
             Y, X = np.mgrid[0:R, 0:C].astype(np.float32)
             X, Y = (X + 0.5) / m, (Y + 0.5) / m
             h = R / m
@@ -451,8 +453,8 @@ def _lofi(rng, W, H, metal):
         code = a[..., 0] * 65536 + a[..., 1] * 256 + a[..., 2]
         u, idx = np.unique(code, return_inverse=True)
         _pixels(doc, "Pixels", idx.reshape(code.shape) + 1, S.cell, [None] + ["#%06X" % q for q in u], W, H)
-    if metal and press.wanted():
-        press.over(doc, press.plan(state[1], True), lambda w, h: S.on[:max(1, math.ceil(H / S.cell - 1e-6)), :max(1, math.ceil(W / S.cell - 1e-6))], S.glass.now(t or 0.0) if getattr(S, "glass", None) else [])
+    if press.wanted():
+        press.over(doc, press.plan(state[1], metal), lambda w, h: S.on[:max(1, math.ceil(H / S.cell - 1e-6)), :max(1, math.ceil(W / S.cell - 1e-6))], S.glass.now(t or 0.0) if getattr(S, "glass", None) else [])
     word = S.word.title()
     if metal:
         title = f"{word} In Low Res Pixel Grindcore Lettering, {S.told}, {S.nm} Colors, Dithered Death Metal Typography, Trashy Bitmap Background"

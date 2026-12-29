@@ -3,7 +3,7 @@ styles have (motion illusions, soft blobs)."""
 import tkinter as tk
 from tkinter import colorchooser, ttk
 
-from vsg import anim, batch, clay, geoart76, geoart98, geoart103, picks, press, ratings
+from vsg import anim, batch, clay, geoart76, geoart98, geoart103, geoart104, picks, press, ratings
 
 FAVORITES = "Favorites"
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
@@ -14,14 +14,34 @@ _ILLU = [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "n
          ("illu_colors", "Colors of the illusion", {"Auto": "auto", **{v[0]: k for k, v in geoart76.ASK.items()}})]
 _turn = lambda names: {v: k for k, v in names.items()}
 # the window of the metal logos: (what it is about, [(setting, what it is called, {name: value} or (lowest, highest))])
-METAL = (("Effects", [("fx_all", "Whole picture", {"Random (mostly as drawn)": "auto", **_turn(press.METAL_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.METAL_FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
+_LIQUID = ("grind_lava", "grind_drip", "grind_slime")
+
+
+class Ticks(dict):
+    """Names to tick, any number of them; the setting holds the keys, "jpeg,pixel"."""
+
+
+def _first(names):
+    return 1.0 if isinstance(names, tuple) else "" if isinstance(names, Ticks) else next(iter(names))
+
+
+_POOL = lambda fx, parts: [("fx_pool", "Use these (tick one or more)", Ticks({v: k for k, v in fx.items() if k not in ("none", "random", "mix")})),
+                           ("fx_on", "The ticked ones go on", {"Chance decides": "auto", "The whole picture": "all", **parts, "Every part gets its own": "each"})]
+_LIQ = [("lq_finish", "What it is like", _turn(geoart104.FINISHES)), ("lq_letters", "What the letters are like", _turn(geoart104.LETTERS)), ("lq_look", "Picture", _turn(geoart104.PICTURE)),
+        ("lq_many", "How much", (0.2, 3.0)), ("lq_size", "How thick", (0.3, 3.0)), ("lq_speed", "How fast (video)", (0.25, 4.0)), ("lq_shine", "Shine", (0.0, 2.5)), ("lq_high", "Depth", (0.2, 2.5)), ("lq_shade", "Shadow", (0.0, 2.0)),
+        ("lq_pool", "Pools at the edges", _turn(geoart104.POOLS)), ("lq_way", "It runs", _turn(geoart104.WAYS)), ("lq_drops", "Loose drops", _turn(geoart104.DROPS)), ("lq_soak", "Colors run together", _turn(geoart104.SOAK)), ("lq_back", "Behind it", _turn(geoart104.BACKS))]
+# which styles have what of the liquid; what isn't named here all liquid letterings have
+_LIQ_IN = {"lq_way": ("grind_drip", "grind_slime"), "lq_drops": ("grind_slime",), "lq_many": ("grind_lava", "grind_drip", "grind_slime", "grind_fractal"),
+           "lq_size": ("grind_lava", "grind_drip", "grind_slime", "grind_fractal", "grind_lofi"), "lq_speed": ("grind_lava", "grind_drip", "grind_slime", "grind_fractal", "grind_lofi")}
+METAL = (("Effects", _POOL(press.METAL_FX, {"The logo": "logo", "The balls or liquid": "balls", "The background": "page"}) + [("fx_quality", "Low quality: saved at", (0.2, 8.0)), ("fx_all", "Whole picture", {"Random (mostly as drawn)": "auto", **_turn(press.METAL_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.METAL_FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
                       ("fx_page", "Background", _turn(press.METAL_FX)), ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})]),
          ("Balls (styles that have them)", [("ball_kind", "Kind", _turn(geoart98.KINDS)), ("ball_move", "What they do", _turn(geoart98.MOVES)),
                                             ("eye_look", "Eyes", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS)), ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})]),
+         ("Liquid", _LIQ),
          ("Size", [("logo_size", "Logo", (0.2, 1.6)), ("ball_scale", "Balls", (0.2, 3.5))]))
 _GRAIN = ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})
 _ALL = ("fx_all", "Whole picture", {**_turn(press.FX), "A mix, every part its own": "mix"})
-GRAF = (("Effects", [_ALL, ("fx_logo", "Writing", _turn(press.PIECE_FX)), ("fx_page", "Background", _turn(press.FX)), _GRAIN]), ("Size", [("logo_size", "Writing", (0.2, 1.6))]))
+GRAF = (("Effects", _POOL(press.FX, {"The writing": "logo", "The background": "page"}) + [_ALL, ("fx_logo", "Writing", _turn(press.PIECE_FX)), ("fx_page", "Background", _turn(press.FX)), _GRAIN]), ("Size", [("logo_size", "Writing", (0.2, 1.6))]))
 SCENE = (("Effects", [_ALL, ("fx_logo", "Hearts and shapes", _turn(press.PIECE_FX)), ("fx_page", "Background", _turn(press.FX)), _GRAIN]),)
 ONE = (("Effects", [("fx_all", "Whole picture", _turn(press.FX)), _GRAIN]),)
 _MOVE = ("ball_move", "Balls: what they do", _turn(geoart98.MOVES))
@@ -47,12 +67,12 @@ LOOKS = (
 )
 
 OWN_COLORS = "🎨 My own colors"
-_LIQUID = ("grind_lava", "grind_drip", "grind_slime")
+ANY_COLORS_ = "Any colors"
 _LOFI = ("grind_lofi", "graf_lofi")
 HAS_BALLS = ("grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_fractal")
 # what can be given a color: (styles, [(part, what it is called, how many)])
-PAINT = ((_LIQUID, [("logo", "Letters", 1), ("liquid", "Liquid", 1), ("back", "Background", 4)]),
-         (("grind_fractal",), [("logo", "Letters", 1), ("liquid", "Balls, lava", 1), ("back", "Tunnel", 4)]),
+PAINT = ((_LIQUID, [("logo", "Letters", 1), ("liquid", "Liquid", 1), ("shine", "Shine", 1), ("page", "Shadows", 1), ("back", "Background", 4)]),
+         (("grind_fractal",), [("logo", "Letters", 1), ("liquid", "Balls, lava", 1), ("page", "Far end", 1), ("back", "Tunnel", 4)]),
          (geoart103.ALL, [("liquid", "Balls, lava", 1), ("back", "Tunnel", 4)]),
          (_LOFI, [("logo", "Letters", 1), ("liquid", "Balls, lava", 1), ("back", "Background", 4)]),
          (("grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes"), [("liquid", "Balls", 1), ("back", "Colors", 4)]),
@@ -69,7 +89,7 @@ class MoreMode:
         self._undo = []
         self.s_like = None
         self.s_looks = {key: tk.StringVar(value=next(iter(names))) for _st, rows in LOOKS for key, _lab, names in rows}
-        self.s_metal = {key: tk.DoubleVar(value=1.0) if isinstance(names, tuple) else tk.StringVar(value=next(iter(names))) for _t, rows in METAL for key, _lab, names in rows}
+        self.s_metal = {key: tk.DoubleVar(value=1.0) if isinstance(names, tuple) else tk.StringVar(value=_first(names)) for _t, rows in METAL for key, _lab, names in rows}
         self.s_looks.update({k: v for k, v in self.s_metal.items() if k in self.s_looks})          # one and the same choice, on the page and in the window
         self._s_fx_first = {k: v.get() for k, v in self.s_metal.items()}
         known = {(c, k) for c, (_kd, m) in batch.CATEGORIES.items() for k in m.STYLES}
@@ -269,6 +289,15 @@ class MoreMode:
         rows = self._paint_rows() if self.s_mood.get() == OWN_COLORS else None
         old = getattr(self, "_s_paint_row", None)
         alive = bool(old is not None and old.winfo_exists())
+        if self._panel_on():                                                  # the squares are in the panel
+            if alive and not getattr(old, "panel", False):
+                old.destroy()
+                self.s_extra.configure(height=1)
+            elif alive:
+                self._paint_show()
+            return
+        if alive and getattr(old, "panel", False):
+            alive = False
         if alive and old.rows is rows:
             return
         if alive:
@@ -295,8 +324,11 @@ class MoreMode:
 
     def _paint_show(self):
         own = self.ui.get("own_colors") or {}
+        mine = self.s_mood.get() == OWN_COLORS
+        if self._s_paint_row is None or not self._s_paint_row.winfo_exists():
+            return
         for (part, i), b in self._s_paint_row.cells.items():
-            c = ((own.get(part) or []) + [""] * 9)[i]
+            c = ((own.get(part) or []) + [""] * 9)[i] if mine else ""
             b.configure(text="" if c else "?", bg=c or ("#3A3F4B" if self.dark else "#E6E8EC"), fg="#A9B0BD" if self.dark else "#5A6270")
 
     def _paint_pick(self, part, i):
@@ -307,6 +339,8 @@ class MoreMode:
 
     def _paint_set(self, part, i, c):
         own = dict(self.ui.get("own_colors") or {})
+        if self.s_mood.get() != OWN_COLORS:                                   # the first square: all others are left to chance
+            own = {}
         q = ((own.get(part) or []) + [""] * 9)[:max(4, i + 1)]
         q[i] = c
         own[part] = q
@@ -335,6 +369,8 @@ class MoreMode:
         from vsg import jobs
         self.ui["own_colors"] = own
         jobs._save("ui.json", self.ui)
+        if self.s_mood.get() != OWN_COLORS:
+            return self.s_mood.set(OWN_COLORS)                                # (that starts new ones, and shows the squares)
         self._paint_show()
         if self._b_many():
             return self._b_redraw({"picks": self._paint_now()})
@@ -397,7 +433,7 @@ class MoreMode:
     def _metal_now(self, kind=None):
         """What is chosen in the window, as settings."""
         kind = kind or self._fx_kind()
-        return {key: round(self.s_metal[key].get(), 2) if isinstance(names, tuple) else names.get(self.s_metal[key].get(), next(iter(names.values())))
+        return {key: round(self.s_metal[key].get(), 2) if isinstance(names, tuple) else self.s_metal[key].get() if isinstance(names, Ticks) else names.get(self.s_metal[key].get(), next(iter(names.values())))
                 for _t, rows in (kind[2] if kind else ()) for key, _lab, names in rows}
 
     def _fx_turn(self):
@@ -410,7 +446,7 @@ class MoreMode:
         if was:
             mem[was] = {k: v.get() for k, v in self.s_metal.items()}
         self._s_fx_name = name
-        first = {key: next(iter(names)) for _t, rows in (kind[2] if kind else ()) for key, _lab, names in rows if not isinstance(names, tuple)}
+        first = {key: _first(names) for _t, rows in (kind[2] if kind else ()) for key, _lab, names in rows if not isinstance(names, tuple)}
         for k, v in self.s_metal.items():
             v.set(mem.get(name, {}).get(k, first.get(k, self._s_fx_first[k])))
         win = getattr(self, "_s_metal_win", None)
@@ -442,6 +478,8 @@ class MoreMode:
             for key, _lab, names in rows:
                 if isinstance(names, tuple):
                     self.s_metal[key].set(p.get(key, 1.0))
+                elif isinstance(names, Ticks):
+                    self.s_metal[key].set(p.get(key) or "")
                 else:
                     self.s_metal[key].set(next((n for n, v in names.items() if v == p.get(key)), next(iter(names))))
         self._metal_label()
@@ -450,7 +488,7 @@ class MoreMode:
         """The button tells how many things are chosen."""
         b, kind = getattr(self, "_s_metal_btn", None), self._fx_kind()
         if b is not None and b.winfo_exists() and kind:
-            first = {key: 1.0 if isinstance(names, tuple) else next(iter(names.values())) for _t, rows in kind[2] for key, _lab, names in rows}
+            first = {key: _first(names) if isinstance(names, (tuple, Ticks)) else next(iter(names.values())) for _t, rows in kind[2] for key, _lab, names in rows}
             n = sum(v != first[k] for k, v in self._metal_now().items())
             what = {"metal": "Pick everything", "graffiti": "Pick everything"}.get(kind[0], "Effects")
             b.configure(text=f"🎛 {what}{f' ({n})' if n else '…'}")
@@ -698,7 +736,7 @@ class MoreMode:
         style = getattr(self, "_s_style_keys", {}).get(self.s_style.get()) or ""
         if box.style == (self.s_cat.get(), style):
             return
-        box.style = (self.s_cat.get(), style)
+        box.style, box.keep = (self.s_cat.get(), style), []
         f = box.body
         for w in f.winfo_children():
             w.destroy()
@@ -722,6 +760,20 @@ class MoreMode:
             cb.bind("<<ComboboxSelected>>", go)
             r += 2
 
+        def ticks(key, lab, names):
+            nonlocal r
+            ttk.Label(f, text=lab, style="Hint.TLabel").grid(row=r, column=0, sticky="w", pady=(3, 0))
+            var, on = self.s_metal[key], {}
+
+            def go():
+                var.set(",".join(k for k, v in on.items() if v.get()))
+                self._metal_changed()
+            for i, (name, k) in enumerate(names.items()):
+                on[k] = tk.BooleanVar(value=k in var.get().split(","))
+                ttk.Checkbutton(f, text=name, variable=on[k], command=go).grid(row=r + 1 + i, column=0, sticky="w")
+            box.keep.append(on)
+            r += 1 + len(names)
+
         def slide(key, lab, lo, hi, has=True):
             nonlocal r
             lb = ttk.Label(f, style="Hint.TLabel")
@@ -731,7 +783,7 @@ class MoreMode:
             def moved(_v=None, by_hand=True):
                 if abs(var.get() - 1) < 0.04 and var.get() != 1:              # it catches at 100 %
                     var.set(1.0)
-                lb.configure(text=f"{lab}  {var.get() * 100:.0f}%")
+                lb.configure(text=f"{lab}  {max(1, min(60, 5 * var.get())) if key == 'fx_quality' else var.get() * 100:.0f}%")
                 if by_hand:
                     self._metal_changed()
             sc = ttk.Scale(f, from_=lo, to=hi, variable=var, command=moved)
@@ -741,17 +793,45 @@ class MoreMode:
             moved(by_hand=False)
             r += 2
         balls, wet = not style or style in HAS_BALLS, not style or style in HAS_BALLS + _LIQUID
-        for title, rows in kind[2]:
-            of_balls = title.startswith("Balls")
-            head({"Size": "Size and shape"}.get(title, "Balls" if of_balls else title), "" if not of_balls or balls else "This style has none. Choose Any style, or one with balls.")
+        head("Colors", "Click a square to pick its color, right-click for a random one (?).")
+        old = getattr(self, "_s_paint_row", None)
+        if old is not None and old.winfo_exists() and not getattr(old, "panel", False):
+            old.destroy()                                                     # the row on the page makes way
+            self.s_extra.configure(height=1)
+        q = self._s_paint_row = ttk.Frame(f)
+        q.panel, q.rows, q.cells = True, self._paint_rows(), {}
+        q.grid(row=r, column=0, sticky="ew", pady=(2, 0))
+        for j, (part, lab, n) in enumerate(q.rows):
+            ttk.Label(q, text=lab, style="Hint.TLabel").grid(row=j, column=0, sticky="w", padx=(0, 10), pady=2)
+            for i in range(n):
+                b = q.cells[part, i] = tk.Label(q, width=3, relief="solid", bd=1, cursor="hand2", font=("Segoe UI", 10))
+                b.grid(row=j, column=1 + i, padx=(0, 3), pady=2)
+                b.bind("<Button-1>", lambda e, p=part, i=i: self._paint_pick(p, i))
+                b.bind("<Button-3>", lambda e, p=part, i=i: self._paint_set(p, i, ""))
+        two = ttk.Frame(q)
+        two.grid(row=len(q.rows), column=0, columnspan=9, sticky="w", pady=(4, 0))
+        ttk.Button(two, text="🔀 Shuffle", command=self._paint_shuffle).pack(side="left", padx=(0, 6))
+        ttk.Button(two, text="↺ Random", command=lambda: self.s_mood.set(ANY_COLORS_)).pack(side="left")
+        self._paint_show()
+        r += 1
+        for title, rows in sorted(kind[2], key=lambda q: q[0] != "Liquid") if style in _LIQUID else kind[2]:      # (what it is about comes first)
+            of_balls, of_liquid = title.startswith("Balls"), title == "Liquid"
+            rows = [q for q in rows if not (of_balls and not balls or of_liquid and style and style not in _LIQ_IN.get(q[0], _LIQUID) or q[0] == "ball_scale" and not balls or q[0] == "fx_balls" and not wet)]
+            said.update(q[0] for q in rows)
+            if not rows:                                                      # this style has nothing of the kind
+                continue
+            head({"Size": "Size and shape"}.get(title, "Balls" if of_balls else title), "" if style or not (of_balls or of_liquid) else "What you pick here is only made in styles that have it.")
             for key, lab, names in rows:
-                said.add(key)
-                if isinstance(names, tuple):
-                    slide(key, lab, *names, has=balls or key != "ball_scale")
+                if key == "fx_quality":
+                    slide(key, lab, *names)
+                    ttk.Label(f, text="Or set every part yourself:", style="TLabel").grid(row=r, column=0, sticky="w", pady=(8, 0))
+                    r += 1
+                elif isinstance(names, tuple):
+                    slide(key, lab, *names)
+                elif isinstance(names, Ticks):
+                    ticks(key, lab, names)
                 else:
-                    if key == "fx_balls" and style in _LIQUID:
-                        lab = "Liquid"
-                    pick(self.s_metal[key], lab, names, self._metal_changed, wet if key == "fx_balls" else balls or not of_balls)
+                    pick(self.s_metal[key], {"fx_balls": "Liquid" if style in _LIQUID else "Balls or liquid"}.get(key, lab), names, self._metal_changed)
         for key, lab in self._panel_cats()[self.s_cat.get()]:
             q = ttk.Frame(f)
             q.grid(row=r, column=0, sticky="ew", pady=(4, 0))
@@ -800,6 +880,14 @@ class MoreMode:
             out = out or list(HAS_BALLS + _LIQUID)
         if (now["eye_look"] != "auto" or now["eye_sync"] != "auto") and now["ball_kind"] not in ("eye", "mixed"):
             out = ["dot_eyes"]
+        if now["fx_pool"] and now["fx_on"] == "balls":
+            out = out or list(HAS_BALLS + _LIQUID)
+        wet = None
+        for key, _lab, names in _LIQ:
+            if now[key] != (1.0 if isinstance(names, tuple) else next(iter(names.values()))):
+                wet = [k for k in (wet or HAS_BALLS + _LIQUID) if k in _LIQ_IN.get(key, _LIQUID)]
+        if wet:
+            out = [k for k in out or wet if k in wet] or list(out) + wet
         return out
 
     def _look_of(self, c):
@@ -807,6 +895,7 @@ class MoreMode:
         p, made = dict(c["s"]["params"]), c.get("made") or {}
         for k in ("fx_all", "fx_logo", "fx_balls", "fx_page"):
             p[k] = made.get(k, "none" if p.get(k) in (None, "auto", "random", "mix") else p[k])
+        p["fx_pool"], p["fx_on"] = "", "auto"                                 # (told part by part now)
         for k, v in made.items():
             if k == "fx_grain" or p.get(k, "auto") in ("auto", "random", "mix"):
                 p[k] = v

@@ -102,13 +102,14 @@ class Swarm(Glass):
         o.fly = v(0, 1), ch([(1, 2), (2, 1), (2, 3), (1, 1)]), anim.per_loop(9)
 
 
-def _field(rng, W, H):
+def _field(rng, W, H, want=None):
     """Running colours without a word: (rounds of colour, offset, cell) as grind_haze gives them, and what it is."""
     v, ch, m = rng.uniform, rng.choice, min(W, H)
     px, e = m / 150, 4
     cols, rows = math.ceil(W / px) + 2 * e, math.ceil(H / px) + 2 * e
     Y, X = (np.arange(rows) - e + 0.5)[:, None] * px / m - H / m / 2, (np.arange(cols) - e + 0.5)[None] * px / m - W / m / 2
     how = ch(["rings", "whirl", "liquid", "rays"])
+    how = want or how
     r, a = np.hypot(X, Y) + 1e-6, np.arctan2(Y, X)
     soft = np.sqrt(r * r + 0.02)
     if how == "rings":

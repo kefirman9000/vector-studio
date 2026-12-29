@@ -67,6 +67,20 @@ class RenderParams:
     ball_size: str = "auto"       #   auto | small | big
     lofi_with: str = "auto"       # low-res letterings: auto | balls | lava | both | none
     lofi_scene: str = "auto"      #   what is behind: auto | trip | sky | sun | city | clouds | planet | check
+    lq_finish: str = "auto"       # the liquid letterings (vsg/geoart104.py): wax | gloss | chrome | glow | clear
+    lq_letters: str = "auto"      #   what the letters are of: auto (the same) or one of those
+    lq_look: str = "auto"         #   auto | smooth | dither
+    lq_pool: str = "auto"         #   where it stands: auto | both | top | bottom | none
+    lq_way: str = "auto"          #   where it runs: auto | down | up | out
+    lq_soak: str = "auto"         #   how the colours run together: auto | none | lots
+    lq_back: str = "auto"         #   behind it: auto | rings | whirl | liquid | rays | soft
+    lq_drops: str = "auto"        #   loose drops of the slime: auto | none
+    lq_many: float = 1.0          #   how much there is (0.2 - 3)
+    lq_size: float = 1.0          #   how thick (0.3 - 3)
+    lq_speed: float = 1.0         #   how fast (0.25 - 4)
+    lq_shine: float = 1.0         #   how it glints (0 - 2.5)
+    lq_high: float = 1.0          #   how far it stands out (0.2 - 2.5)
+    lq_shade: float = 1.0         #   its shadow (0 - 2)
     picks: str = ""               # colours picked by hand, part by part (vsg/picks.py)
     fr_look: str = "auto"         # fractal tunnels: neon | pop | paper | dither
     fr_pulse: str = "auto"        #   how strong the waves of light are: none | soft | strong
@@ -81,6 +95,9 @@ class RenderParams:
     fx_logo: str = "none"         #   on the logo alone
     fx_balls: str = "none"        #   on the balls (press.BALL_FX)
     fx_page: str = "none"         #   on what lies behind them
+    fx_pool: str = ""             # effects that were ticked, "jpeg,pixel": every design gets one (or some) of them ..
+    fx_on: str = "auto"           #   .. on: auto (one part or all, by chance) | all | logo | balls | page | each (every part its own)
+    fx_quality: float = 1.0       # how bad the low quality is: 1 = saved at 5 %, 0.2 = at 1 %
     fx_grain: str = "medium"      #   how large its dots or pixels are: fine | medium | coarse
     logo_move: str = "auto"       # metal logos in videos: auto | tilt (they turn from side to side) | camera (the camera moves) (sway.MOVES)
     logo: str = ""                # a logo of the user's own in place of a word: its name in ownlogo.py
@@ -127,6 +144,12 @@ def wants_balls(p=None):
     """Did somebody ask for something about the balls? Then a design of a style that may have them does."""
     p = p or get()
     return p.word_set >= 4 and (p.ball_kind not in ("auto", "") or p.ball_move not in ("auto", "classic") or p.ball_many != "auto" or p.ball_scale != 1.0 or p.fx_balls != "none")
+
+
+def wants_lava(p=None):
+    """The same for lava, where a style may have it: something about its amount, size or speed was picked."""
+    p = p or get()
+    return p.lq_many != 1.0 or p.lq_size != 1.0 or p.lq_speed != 1.0
 
 
 _current = contextvars.ContextVar("vector_studio_params", default=RenderParams())

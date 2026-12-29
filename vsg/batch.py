@@ -187,7 +187,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
     rp = rp if isinstance(rp, params.RenderParams) else params.RenderParams.from_dict(rp or {})
     if params.MADE.get() is not None:
         params.MADE.get().clear()
-    if rp.fx_all == "auto":
+    if rp.fx_all == "auto" or rp.fx_pool:
         from . import press
         rp = press.settle(rp, style, seed)
     if rp.blend:                                 # two genres in one picture

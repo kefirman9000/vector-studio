@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.271.0
+
+- **The liquid is yours to shape** (lava, drips and slime in Metal logos): waxy, glossy, liquid metal, glowing or the new see-through jelly, with letters of the same or of another stuff; how much, how thick, how fast, shine, depth and shadow; pools at the edges; down, up or out to all sides; loose drops; how the colors run together; smooth or dithered; and what is behind it. Amount, thickness and speed also work for the lava in the low-res and fractal logos.
+- **Colors in the panel**: a square for the letters, the liquid, its shine, its shadows and the background. Shuffle deals the background colors out anew.
+- **Tick the effects you want** (Metal logos and Graffiti): dithering, low quality, CMYK dots and so on, one or several. Every new design gets of those, on the part you choose. A slider sets how bad the low quality is.
+- The panel only shows what the chosen style has.
+- Effects also work on the low-res graffiti.
+
 ## 1.270.2
 
 - **Eyes together?** Every eye now looks about for itself, at its own moments. Choose "All at the same thing" to have them all follow one thing, in the natural and in the slow way of looking.

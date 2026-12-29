@@ -8,7 +8,7 @@ import contextvars
 from . import params
 
 ASKED = contextvars.ContextVar("vector_studio_picks_asked", default=None)     # a list: the style took what it needs, so nothing is to be recoloured
-PARTS = ("logo", "liquid", "back", "page")
+PARTS = ("logo", "liquid", "back", "page", "shine")
 
 
 def parse(text):
