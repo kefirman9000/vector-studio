@@ -836,3 +836,6 @@ from . import geoart103 as _g103  # noqa: E402  fractal tunnels
 _s, _g = _g103.feast("love")
 STYLES.update(_s)
 GENERATORS.update(_g)
+from . import radiant as _radiant  # noqa: E402  petals, line hearts, hearts in hearts
+STYLES.update(_radiant.LOVE_S)
+GENERATORS.update(_radiant.LOVE_G)

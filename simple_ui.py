@@ -30,7 +30,7 @@ PICKS = [
     ("🤘", "Metal logos", "Metal band logos"),
     ("🎨", "Graffiti", "Graffiti writing"),
     ("💘", "Valentine's", "Valentine's Day"),
-    ("🎄", "Holidays", "Holiday scenes"),
+    ("🎉", "Holiday scenes", "Holiday scenes"),
     ("🌈", "Backgrounds", "Abstract backgrounds"),
     ("💻", "Tech", "Tech & digital"),
     ("💰", "Finance", "Finance & business"),
@@ -79,7 +79,7 @@ PICKS = [
     ("🌈", "Modern backgrounds", "Modern abstract backgrounds"),
     ("📰", "Tech news", "Tech news"),
     ("🎄", "Christmas", "Christmas"),
-    ("🏮", "Holidays", "Holidays (paper cut)"),
+    ("🏮", "Paper cut holidays", "Holidays (paper cut)"),
     ("🎍", "Japan", "Japanese New Year & seasons"),
     ("🏳", "Flags", "Flags of the world"),
     ("🧑‍💼", "People", "People & concept scenes"),
@@ -92,6 +92,17 @@ PICKS = [
     ("👶", "Family", "Family & baby"),
     ("🎣", "Hobbies", "Hobbies & lifestyle"),
 ]
+
+
+def _nav_rows():
+    """The list at the left: the three that go across everything, then the categories under their headings (vsg/groups.py)."""
+    look = {c: (e, n) for e, n, c in PICKS}
+    rows = [p for p in PICKS if p[2] not in batch.CATEGORIES]
+    for head, cats in groups.sections():
+        rows += [("", head, None)] + [(*look.get(c, ("▫", c)), c) for c in cats]
+    return rows
+
+
 NO_HOLIDAY = "No holiday"
 RANDOM_HOLIDAY = "🎲 Random holiday"
 BG_OPTS = {"Auto": "palette", "Light": "light", "White": "white", "Dark": "dark"}
@@ -153,6 +164,7 @@ class SimpleMode:
         self.s_holiday = tk.StringVar(value=NO_HOLIDAY)
         self.s_auto_n = tk.StringVar(value="20")
         self.s_style = tk.StringVar(value=ANY_STYLE)
+        self.s_group = tk.StringVar(value=groups.EVERY)      # of the styles of a big category
         self.s_mood = tk.StringVar(value=ANY_COLORS)
         self.s_size = tk.StringVar(value=next(iter(batch.RATIOS)))
         self.s_place = tk.StringVar(value="")
@@ -188,7 +200,7 @@ class SimpleMode:
         nav.pack(side="left", fill="y")
         ttk.Label(nav, text="WHAT TO MAKE", style="Caps.TLabel").pack(anchor="w", padx=4, pady=(0, 6))
         from fastui import NavList
-        self.s_nav = NavList(nav, PICKS, self.s_cat, self._simple_pick, self.dark)
+        self.s_nav = NavList(nav, _nav_rows(), self.s_cat, self._simple_pick, self.dark)
         self.s_nav.pack(fill="y", expand=True)
 
         # ---- centre: options, preview, actions
@@ -640,6 +652,9 @@ class SimpleMode:
         V = self._vid_only()
         moving = [k for k in mod.STYLES if k in V.get(cat, ())] if V is not None else []
         self.s_head_hint.configure(text=f"{n} styles" if V is None else f"{len(moving)} of {n} styles make a video" if moving else "none of these make a video: showing all")
+        if getattr(self, "_s_group_cat", None) != cat:
+            self._s_group_cat = cat
+            self.s_group.set(groups.EVERY)
         self._s_fill_styles()
         self._s_busy_opts = True
         self.s_style.set(ANY_STYLE)
@@ -648,6 +663,16 @@ class SimpleMode:
         for w in self.s_extra.winfo_children() + self.s_line.winfo_children():
             w.destroy()
         self.s_extra.configure(height=1)
+        if groups.names(cat):
+            gb = ttk.Frame(self.s_extra)
+            gb.pack(fill="x", pady=(8, 0))
+            ttk.Label(gb, text="Group", style="Hint.TLabel").pack(side="left", padx=(0, 6))
+            cb = ttk.Combobox(gb, textvariable=self.s_group, state="readonly", width=32, height=16, values=[groups.EVERY] + groups.names(cat))
+            cb.pack(side="left")
+            cb.bind("<<ComboboxSelected>>", lambda e: self._s_group_turn())
+            self.s_group_say = ttk.Label(gb, text="", style="Hint.TLabel")
+            self.s_group_say.pack(side="left", padx=10)
+            self._s_group_text()
         row = ttk.Frame(self.s_extra)
         row.pack(fill="x", pady=(8, 0))
 
@@ -1212,7 +1237,7 @@ class SimpleMode:
             self._simple_pick()
 
     def _pf_sig(self):
-        vals = [v.get() for v in (self.s_cat, self.s_style, self.s_mood, self.s_size, self.s_holiday, self.s_bg, self.s_detail,
+        vals = [v.get() for v in (self.s_cat, self.s_group, self.s_style, self.s_mood, self.s_size, self.s_holiday, self.s_bg, self.s_detail,
                                   self.s_scale, self.s_font, self.s_mixit, self.s_custom, self.s_place, self.s_word, self.s_finish, self.s_year, self.s_week, self.s_layout, self.s_theme)] + [self.ui.get("vid_windows"), self.ui.get("vid_winback"), self.ui.get("logo_move")] + list(self._metal_now().values())
         vals.append(repr([round(v.get(), 2) for v in self.s_dials.values()]) + self._paint_now())
         vals.append((tuple(self.s_blend), self.s_blend_way))

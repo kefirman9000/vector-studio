@@ -16,7 +16,7 @@ from tkinter import ttk
 
 from PIL import Image, ImageTk
 
-from vsg import picks, batch, params, ratings
+from vsg import picks, batch, groups, params, ratings
 
 GAP = 10
 TILE_SIZES = {"Small": 200, "Medium": 280, "Large": 400}
@@ -555,6 +555,11 @@ class BrowseMode:
     def _b_pick_option(self, var, options, value):
         """Choose a menu entry by its value without redrawing anything."""
         lab = next((k for k, v in options.items() if v == value), None)
+        if lab is None and value and var is self.s_style and self._s_group():          # it is in another group
+            self.s_group.set(groups.EVERY)
+            self._s_group_text()
+            self._s_fill_styles()
+            lab = next((k for k, v in self._s_style_keys.items() if v == value), None)
         if lab is not None:
             self._s_busy_opts = True
             var.set(lab)
@@ -604,7 +609,7 @@ class BrowseMode:
         """Show one design with every option. it: its tile on the wall, or None for a kept design."""
         if self.b_focus:
             self._b_unfocus()
-        self.b_focus = {"it": it, "cat": self.s_cat.get(), "opts": [v.get() for v in self._b_vars()], "from": self.b_view}
+        self.b_focus = {"it": it, "cat": self.s_cat.get(), "group": self.s_group.get(), "opts": [v.get() for v in self._b_vars()], "from": self.b_view}
         s = cur["s"]
         self.s_cat.set(s["category"])
         self._simple_mark()
@@ -624,6 +629,9 @@ class BrowseMode:
         """Put the options of the wall back (or keep them, but for another category)."""
         f, self.b_focus = self.b_focus, None
         self.s_cat.set(cat or f["cat"])
+        if not cat:
+            self._s_group_cat = f["cat"]
+            self.s_group.set(f["group"])
         self._simple_mark()
         self._simple_cat_options()
         self._s_busy_opts = True

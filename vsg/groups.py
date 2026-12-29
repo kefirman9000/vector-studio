@@ -1,4 +1,4 @@
-"""Groups inside the categories that have grown too big for one list. A group only sorts the menu and narrows what is drawn:
+"""Headings for the list of categories, and groups inside the categories that have grown too big for one list. A group only sorts the menu and narrows what is drawn:
 categories and style names stay as they are, so favorites, ratings and old batches keep working.
 
 A new style needs nothing here: it goes by the words of its name (the first rule that fits), and what fits nowhere is under
@@ -42,36 +42,110 @@ PLACED = {
     "Shapes & patterns": "petal_inks ink_grid ink_blocks blob_panels outline_tiles line_panel line_cuts leaded_glass icon_collage geo_blocks poly_blocks ring_quarters quad_lines ogee_lines",
 }
 
-_RE = [(g, re.compile(rx, re.I)) for g, rx in RULES]
-_BY = {k: g for g, keys in PLACED.items() for k in keys.split()}
 ORDER = ["Op art", "Motion illusions", "Spectrum & gradients", "Tunnels, fractals & kaleidoscopes", "Dither, halftone & glitch", "Liquid, lava & blobs", "3D shapes & tubes",
          "Isometric & city scenes", "Letters & words", "Clowns, aliens & robots", "Animals, people & faces", "Things, nature & scenes", REST]
 
+# category: (its groups in the order of the menu - the last one takes what fits nowhere -, the rules, the hand-placed)
+TABLE = {
+    BIG: (ORDER, RULES, PLACED),
+    "Seamless patterns": (["Checks, stripes & classics", "Geometric & retro", "Flowers, leaves & fruit", "Animals & animal prints", "Hearts & love", "Holidays & world", "Things & doodles"], [
+        ("Hearts & love", r"heart|love|valentine|kiss|coquette"),
+        ("Holidays & world", r"christmas|xmas|japanese|islamic|seigaiha|folk"),
+        ("Animals & animal prints", r"animal|leopard|cow|zebra|butterfl|bird"),
+        ("Flowers, leaves & fruit", r"flor|flower|rose|lea(f|ves)|lemon|mushroom|dais|fruit|cherr|bloom"),
+        ("Checks, stripes & classics", r"check|plaid|stripe|dots|argyle|houndstooth|herringbone|gingham|chevron|scales|quatrefoil|harlequin|wave"),
+        ("Geometric & retro", r"geometric|triangle|hexagon|shapes|terrazzo|tiles|paisley|circles|circuit|paper scraps|scattered"),
+    ], {"Things & doodles": "d_kawaii d_fruit", "Hearts & love": "cherry_bows"}),
+    "Valentine's Day": (["Hearts", "Motion illusions & tunnels", "Dithered 3D & pixels", "Scenes, animals & things", "Cards, posters & stickers", "Art in Valentine colors"], [
+        ("Art in Valentine colors", r"in valentine colors"),
+        ("Motion illusions & tunnels", r"motion illusion|seem to|tunnel"),
+        ("Dithered 3D & pixels", r"dithered 3d|dithered valentines|pixel art"),
+        ("Cards, posters & stickers", r"poster|sticker|linocut"),
+        ("Hearts", r"heart"),
+        ("Scenes, animals & things", r"."),
+    ], {"Scenes, animals & things": "choco_box love_hills", "Hearts": "heart_tunnel"}),
+    "Finance & business": (["Charts & trading", "Crypto & blockchain", "Money, cards & savings", "Banks & fintech", "Tax & paperwork", "Other"], [
+        ("Crypto & blockchain", r"crypto|blockchain|bitcoin"),
+        ("Tax & paperwork", r"tax|receipt|invoice|payslip|report|accountant"),
+        ("Charts & trading", r"chart|candle|stock|market|trad|growth|heatmap|portfolio"),
+        ("Money, cards & savings", r"money|coin|cash|card|gold|piggy|savings|wallet|currency"),
+        ("Banks & fintech", r"bank|fintech|phone|globe"),
+    ], {"Banks & fintech": "phone_wallet chip_finance trading_app outline_finance hands_finance doodles", "Charts & trading": "oil_crisis", "Crypto & blockchain": "depth_chart crypto_coin"}),
+    "Holiday scenes": (["Christmas & winter", "New Year", "Valentine's Day", "Lunar New Year", "St Patrick's Day", "Easter", "Fourth of July", "Halloween", "Autumn", "Other"], [
+        ("Lunar New Year", r"lunar"),
+        ("New Year", r"new year"),
+        ("Christmas & winter", r"christmas|xmas|winter|snow"),
+        ("Valentine's Day", r"valentine|\blove\b"),
+        ("St Patrick's Day", r"patrick|shamrock|luck|clover|green"),
+        ("Easter", r"easter"),
+        ("Fourth of July", r"july|stars"),
+        ("Halloween", r"halloween|pumpkin|spook"),
+        ("Autumn", r"autumn"),
+    ], {}),
+}
+
+# the categories themselves, under headings (what is in none of them stands under the last)
+SECTIONS = [
+    ("Backgrounds & art", ["Retro 3D & dither", "Abstract backgrounds", "Modern abstract backgrounds", "Textures", "Seamless patterns", "Retro & love", "Isometric", "Retro posters", "Mandalas & geometric", "3D icons & shapes"]),
+    ("Letters & logos", ["Metal band logos", "Graffiti writing", "Logo symbols", "Emblems & certificates"]),
+    ("Holidays & seasons", ["Valentine's Day", "Holiday scenes", "Christmas", "Spring holidays", "Holidays (paper cut)", "Japanese New Year & seasons"]),
+    ("Tech & business", ["Tech & digital", "Tech news", "AI & futuristic", "Cybersecurity", "Finance & business", "Medical & science", "Infographic elements", "Sale banners & tags"]),
+    ("People & characters", ["People & concept scenes", "Character styles", "Pop graffiti figures", "Abstract face art", "Kawaii"]),
+    ("Life, food & travel", ["Food & drink", "Botanical", "Eco & green energy", "Beauty & spa", "Music", "Travel & summer", "World maps", "Flags of the world", "World cultures", "Family & baby", "Kids", "Back to school",
+                             "Hobbies & lifestyle", "Tools & construction", "Zodiac & astrology", "Fantasy & treasure maps"]),
+    ("Sports & games", ["Sports & fitness", "Sports fields & plays", "Fantasy football", "Video games", "Casino & games"]),
+    ("Elements & printables", ["Icon sets", "Badges, frames, dividers", "Borders & design elements", "Collections & stickers", "Trending element sets", "Social media highlights", "Calendars", "Planners & lists", "Kids worksheets",
+                               "Cards & invitations", "Wedding stationery", "Packaging labels"]),
+]
+
+
+def sections():
+    """[(heading, [categories])] with every category in it once."""
+    from . import batch
+    out = [(h, [c for c in L if c in batch.CATEGORIES]) for h, L in SECTIONS]
+    seen = {c for _h, L in out for c in L}
+    rest = [c for c in batch.CATEGORIES if c not in seen]
+    return out + ([("More", rest)] if rest else [])
+
 
 @functools.lru_cache(maxsize=None)
-def _sort(key, label):
-    return _BY.get(key) or next((g for g, rx in _RE if rx.search(label) or rx.search(key.replace("_", " "))), REST)
+def _sort(cat, key, label):
+    order, rules, placed = TABLE[cat]
+    for g, keys in placed.items():
+        if key in keys.split():
+            return g
+    return next((g for g, rx in rules if re.search(rx, label, re.I) or re.search(rx, key.replace("_", " "), re.I)), order[-1])
 
 
 def of(cat, key, label=None):
     """The group of a style, or "" in a category without groups."""
-    if cat != BIG:
+    if cat not in TABLE:
         return ""
     if label is None:
         from . import batch
         label = batch.CATEGORIES[cat][1].STYLES.get(key, key)
-    return _sort(key, label)
+    return _sort(cat, key, label)
 
 
 def names(cat):
     """The groups of a category that have styles, in the order of the menu ([]: it has none)."""
-    if cat != BIG:
+    if cat not in TABLE:
         return []
     from . import batch
     have = {of(cat, k, lab) for k, lab in batch.CATEGORIES[cat][1].STYLES.items() if k != "festive"}
-    return [g for g in ORDER if g in have]
+    return [g for g in TABLE[cat][0] if g in have]
 
 
 def cut(cat, group, keys):
     """These styles without the ones of other groups (all of them when no group is picked)."""
     return [k for k in keys if of(cat, k) == group] if group in names(cat) else list(keys)
+
+
+def wrong():
+    """Names in the lists above that do not exist (for the tests)."""
+    from . import batch
+    out = [f"groups.SECTIONS: no category {c}" for _h, L in SECTIONS for c in L if c not in batch.CATEGORIES]
+    for cat, (order, rules, placed) in TABLE.items():
+        out += [f"groups: {cat}: {g} is not in its menu" for g in list(placed) + [g for g, _r in rules] if g not in order]
+        out += [f"groups: {cat} has no style {k}" for keys in placed.values() for k in keys.split() if k not in batch.CATEGORIES[cat][1].STYLES]
+    return out

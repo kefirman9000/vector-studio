@@ -65,7 +65,7 @@ HAS = {
     "Logo symbols": {},
     "Metal band logos": {},
     "Graffiti writing": {},
-    "Valentine's Day": {"dl": "pink_groovy", "l": "brutal_love heart_window mood_love pink_gradient_tower pink_groovy_smileys pink_psy_love pink_rainbow_arches pink_retro_sunset", "s": "pink_bauhaus"},
+    "Valentine's Day": {"d": "love_bloom love_dial love_rows", "dl": "love_hoops love_solids pink_groovy", "l": "brutal_love heart_window mood_love pink_gradient_tower pink_groovy_smileys pink_psy_love pink_rainbow_arches pink_retro_sunset", "s": "pink_bauhaus"},
     "Holiday scenes": {"l": "mood_spooky"},
 }
 _AT = {}

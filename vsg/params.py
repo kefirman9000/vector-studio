@@ -116,6 +116,15 @@ class RenderParams:
     lava_colors: str = "auto"
     lava_top: str = "none"        # metal logos: lumps of liquid wax on top (geoart110.TOPS)
     blob_group: str = "auto"      # floating blobs (geoart102.GROUPS): how they stand
+    rad_page: str = "auto"        # petals, poles, halos, dials (radiant.OPTIONS): on the page
+    rad_view: str = "auto"        #   seen straight on, or from the side
+    rad_poles: str = "auto"       #   how the two poles stand
+    rad_folds: str = "auto"       #   round, or with so many folds
+    rad_many: str = "auto"        #   how many rings or rows
+    rad_line: str = "auto"        #   which outline is repeated
+    rad_bend: str = "auto"        #   straight or bent
+    rad_tone: str = "auto"        #   flat, or a light and a darker half
+    rad_back: str = "auto"        #   dark or light ground
     blob_roll: str = "auto"       # tumbling blobs (geoart109.KINDS): how they are heaped
     fx_b_mix: str = "none"        # single blobs: a ready-made mix of effects (blobfx.MIXES)
     fx_b_own: str = ""            #   and those picked by hand, "number:effect,number:effect"

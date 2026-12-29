@@ -3,10 +3,9 @@ styles have (motion illusions, soft blobs)."""
 import tkinter as tk
 from tkinter import colorchooser, ttk
 
-from vsg import anim, batch, blobfx, clay, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, picks, press, ratings
+from vsg import anim, batch, blobfx, clay, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, picks, press, radiant, ratings
 
 FAVORITES = "Favorites"
-GROUP = "▸ "                     # a heading in the Style menu
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
 ILLUSIONS = set(anim.TURNING) | {"orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors"}
 # option rows that only some styles have: (styles, [(setting, what it is called, {name: value})])
@@ -72,6 +71,7 @@ _LOFI_ROWS = [("lofi_with", "What is with it", {"Random": "auto", "Balls": "ball
               ("lofi_scene", "Behind it", {"Random": "auto", "Trippy": "trip", "Sky": "sky", "Sunset": "sun", "City": "city", "Clouds": "clouds", "Planet": "planet", "Checkered floor": "check"})]
 _GLOW = ("blob_look", "Look", _turn(clay.LOOKS))
 LOOKS = (
+    *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS),
     (("fractal_dive",), [("dive_shape", "Shape", _turn(geoart108.SHAPES)), ("dive_look", "Look", _turn(geoart108.LOOKS)), ("dive_speed", "Speed (video)", _turn(geoart108.SPEEDS))]),
     (("lava_classic",), [("lamp_wax", "Wax", _turn(geoart107.WAXES)), ("lamp_metal", "Metal", _turn(geoart107.METALS)), ("lamp_dots", "Base", _turn(geoart107.DOTS)), ("lamp_room", "Where it stands", _turn(geoart107.ROOMS)),
                          ("lamp_many", "How many", _turn(geoart107.MANY)), ("lamp_look", "Look", _turn(geoart107.LOOKS))]),
@@ -200,10 +200,9 @@ class MoreMode:
         self._more_save()
         self._fav_show()
         if self.s_cat.get() in batch.CATEGORIES or self.s_cat.get() == FAVORITES:       # the menu lists them first
-            was = self.s_style.get()
-            now = self._s_style_keys.get(was), self._s_style_cats.get(was)
+            now = self._s_style_keys.get(self.s_style.get()), self._s_style_cats.get(self.s_style.get())
             self._s_fill_styles()
-            lab = was if was.startswith(GROUP) and was in self._s_style_keys else next((k for k, v in self._s_style_keys.items() if v == now[0] and self._s_style_cats.get(k) == now[1]), None)
+            lab = next((k for k, v in self._s_style_keys.items() if v == now[0] and self._s_style_cats.get(k) == now[1]), None)
             self._s_busy_opts = True
             self.s_style.set(lab or next(iter(self._s_style_keys)))
             self._s_busy_opts = False
@@ -228,9 +227,28 @@ class MoreMode:
         return {"pools": pools, "weights": {p: 1.0 for p in self.s_favs}, "words": [], "countries": ""} if pools else None
 
     def _s_group(self):
-        """The group picked in the Style menu, or ""."""
-        at = self.s_style.get()
-        return at[len(GROUP):] if at.startswith(GROUP) else ""
+        """The group of styles that is picked, or ""."""
+        g = self.s_group.get()
+        return g if g in groups.names(self.s_cat.get()) else ""
+
+    def _s_group_text(self):
+        lab = getattr(self, "s_group_say", None)
+        if lab is not None and lab.winfo_exists():
+            cat, g = self.s_cat.get(), self._s_group()
+            n = len(groups.cut(cat, g, [k for k in batch.CATEGORIES[cat][1].STYLES if k != "festive"]))
+            lab.configure(text=f"{n} styles, all in the Style menu" if g else "")
+
+    def _s_group_turn(self):
+        """Another group: its styles in the menu, and new designs from it."""
+        from simple_ui import ANY_STYLE
+        if self.s_like:
+            self._like_end()
+        self._s_fill_styles()
+        self._s_group_text()
+        self._s_busy_opts = True
+        self.s_style.set(ANY_STYLE)
+        self._s_busy_opts = False
+        self._b_restart() if self._b_many() else self._simple_next()
 
     def _s_fill_styles(self):
         """The Style menu: favorites first. Keeps for every line which style, and in Favorites also which category, it is."""
@@ -246,12 +264,10 @@ class MoreMode:
             move = set(self._vid_cut({cat: [k for k, _l in rows]})[cat])
             rows = [r for r in rows if r[0] in move]
             fav = {k for c, k in self.s_favs if c == cat}
-            tops = groups.names(cat)                                          # a long list stands under headings; picking a heading draws from that group
-            for k, lab in sorted([r for r in rows if r[0] in fav] + [r for r in rows if r[0] not in fav], key=lambda r: (r[0] not in fav, tops.index(groups.of(cat, *r)) if tops else 0)):
-                g = groups.of(cat, k, lab) if k not in fav else ""
-                if g and GROUP + g not in self._s_style_keys:
-                    self._s_style_keys[GROUP + g] = None
-                self._s_style_keys[("🌟 " if k in fav else "") + lab + ("  (hidden)" if (cat, k) in ratings.HIDDEN else "")] = k
+            here = set(groups.cut(cat, self._s_group(), [k for k, _l in rows]))
+            for k, lab in [r for r in rows if r[0] in fav] + [r for r in rows if r[0] not in fav]:
+                if k in here:
+                    self._s_style_keys[("🌟 " if k in fav else "") + lab + ("  (hidden)" if (cat, k) in ratings.HIDDEN else "")] = k
         self.s_style_cb.configure(values=list(self._s_style_keys))
 
     def _hide_style(self, p, on=True):

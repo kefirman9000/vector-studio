@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageTk
 
 
 class NavList(ttk.Frame):
-    """A scrolling list to pick one row from: [(icon, name, value)]."""
+    """A scrolling list to pick one row from: [(icon, name, value)]. A row whose value is None is a heading."""
 
     def __init__(self, master, rows, var, command, dark=True, width=190):
         super().__init__(master)
@@ -25,14 +25,20 @@ class NavList(ttk.Frame):
         cv.configure(yscrollcommand=self._scrolled)
         cv.pack(side="left", fill="both", expand=True)
         self.sb.pack(side="right", fill="y")
-        self.at = {v: i for i, (_e, _n, v) in enumerate(rows)}
+        self.at = {v: i for i, (_e, _n, v) in enumerate(rows) if v is not None}
         icon = max([self.f.measure(e) for e, _n, _v in rows] or [0])
         self.pill = cv.create_image(0, 0, anchor="nw", state="hidden")
         self.glow = cv.create_image(0, 0, anchor="nw", state="hidden")
         cv.configure(width=max(width, 34 + icon + max([self.fb.measure(n) for _e, n, _v in rows] or [0])))
         self.items = []
-        for i, (e, n, _v) in enumerate(rows):
+        caps = tkfont.Font(family="Segoe UI Semibold", size=8)
+        self.heads = set()
+        for i, (e, n, v) in enumerate(rows):
             y = i * (self.h + self.gap) + self.h / 2
+            if v is None:
+                self.heads.add(i)
+                self.items.append((cv.create_text(0, y, text=""), cv.create_text(6, y + 5, text=n.upper(), anchor="w", font=caps)))
+                continue
             self.items.append((cv.create_text(10 + icon / 2, y, text=e, font=self.f), cv.create_text(18 + icon, y, text=n, anchor="w", font=self.f)))
         cv.bind("<Configure>", self._sized)
         cv.bind("<Motion>", lambda e: self._hover(e.y))
@@ -47,9 +53,9 @@ class NavList(ttk.Frame):
         back = ttk.Style().lookup("TFrame", "background") or ("#1c1c1c" if dark else "#fafafa")
         self.ink, self.ink_on = ("#fafafa", "#000000") if dark else ("#1c1c1c", "#ffffff")
         self.cv.configure(bg=back)
-        for a, b in self.items:
+        for i, (a, b) in enumerate(self.items):
             self.cv.itemconfigure(a, fill=self.ink)
-            self.cv.itemconfigure(b, fill=self.ink)
+            self.cv.itemconfigure(b, fill=("#9aa0a6" if dark else "#5f6368") if i in self.heads else self.ink)
         self._pills()
         self.mark(False)
 
@@ -77,7 +83,7 @@ class NavList(ttk.Frame):
         if y is None or not 0 <= y < self.cv.winfo_height():
             return None
         i = int(self.cv.canvasy(y) // (self.h + self.gap))
-        return i if 0 <= i < len(self.rows) else None
+        return i if 0 <= i < len(self.rows) and i not in self.heads else None
 
     def _hover(self, y):
         i = self._row(y)
@@ -96,7 +102,11 @@ class NavList(ttk.Frame):
             self._pick(i)
 
     def _step(self, d):
-        self._pick(max(0, min(len(self.rows) - 1, self.at.get(self.var.get(), 0) + d)))
+        i = self.at.get(self.var.get(), 0) + d
+        while i in self.heads:
+            i += d
+        if 0 <= i < len(self.rows):
+            self._pick(i)
         return "break"
 
     def _pick(self, i):

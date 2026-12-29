@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.278.0
+
+- **The list of categories has headings**: Backgrounds & art, Letters & logos, Holidays & seasons, Tech & business, People & characters, Life, food & travel, Sports & games, Elements & printables. The phone page has the same ones.
+- **Group menu**: the big categories have a menu of their own for groups, in place of headings inside the Style menu. Pick one and the Style menu holds only its styles, and Any style draws from them. New besides Retro 3D & dither: Seamless patterns, Valentine's Day, Finance & business and Holiday scenes (by holiday).
+- **Five new Valentine styles**, all with video: heart of folded petals, rosette of line hearts, hearts inside hearts, 3D line hearts and rows of stepped hearts.
+- **Options for the petals, poles, halos, dials, line solids and disc rows**: on the page or filling it, straight on or like a lotus, how many rings or rows, which outline, straight or bent, dark or light ground.
+- For whoever works on the code: every push is checked on GitHub now. Every style is drawn once and the app is opened (`tests/check_all.py`).
+
 ## 1.277.1
 
 - **Switching category is quicker** (Create, Scroll): designs still waiting to be drawn for the category you left are dropped, so the new ones come sooner.

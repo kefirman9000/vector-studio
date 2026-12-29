@@ -536,7 +536,11 @@ function setupPickers() {
       for (const c of list) g.appendChild(new Option(c.name, c.name));
       cat.appendChild(g);
     }
-  } else for (const c of catalog) cat.add(new Option(c.name, c.name));
+  } else for (const head of new Set(catalog.map((c) => c.section))) {
+    const g = document.createElement("optgroup"); g.label = head;
+    for (const c of catalog) if (c.section === head) g.appendChild(new Option(c.name, c.name));
+    cat.appendChild(g);
+  }
   cat.value = store.get("vs_cat", "");
   fillStyles();
   $("style").value = store.get("vs_style", "");

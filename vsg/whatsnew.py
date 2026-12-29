@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.278.0": [("Valentine's Day", k) for k in ("love_bloom", "love_hoops", "love_dial", "love_solids", "love_rows")],
     "1.276.0": [("Retro 3D & dither", k) for k in ("circle_bloom", "twin_poles", "hoop_halo", "turned_rings", "wire_solids", "disc_rows")],
     "1.274.0": [("Retro 3D & dither", "blob_tumble")],
     "1.272.0": [("Retro 3D & dither", "lava_classic"), ("Retro 3D & dither", "fractal_dive"), ("Retro 3D & dither", "zoom_frames")],

@@ -39,8 +39,10 @@ NOT_WALL = {"geo_swatches", "cloud", "code", "devices", "website", "hands_tech",
 
 def catalog():
     out = []
-    for name, (kind, mod) in batch.CATEGORIES.items():
-        out.append({"name": name, "wall": name in WALL, "styles": [[k, v, groups.of(name, k, v)] for k, v in mod.STYLES.items() if k != "festive"], "groups": groups.names(name)})
+    head = {c: h for h, L in groups.sections() for c in L}
+    for name in head:
+        _kind, mod = batch.CATEGORIES[name]
+        out.append({"name": name, "section": head[name], "wall": name in WALL, "styles": [[k, v, groups.of(name, k, v)] for k, v in mod.STYLES.items() if k != "festive"], "groups": groups.names(name)})
     return json.dumps(out)
 
 
