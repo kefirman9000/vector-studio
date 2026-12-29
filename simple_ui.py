@@ -13,7 +13,7 @@ from tkinter import ttk, messagebox
 
 from PIL import Image, ImageTk
 
-from vsg import fonts, batch, params, seasons, compliance, palettes, ratings, shuffle
+from vsg import fonts, batch, groups, params, seasons, compliance, palettes, ratings, shuffle
 from vsg import sites as SITES
 from vsg.export import render
 
@@ -980,6 +980,7 @@ class SimpleMode:
         styles = [any_style] if any_style else [k for k in mod.STYLES if (k != "festive" or season) and not (batch.icons_rest() and batch.is_icon(cat, k))]
         styles = self._vid_cut({cat: styles or list(mod.STYLES)})[cat]
         if self.s_cat.get() == cat and not any_style:
+            styles = groups.cut(cat, self._s_group(), styles) or styles
             styles = [k for k in styles if k in (self._fits() or styles)] or styles      # something was picked that only some styles have
         pick = getattr(self, "_s_style_keys", {}).get(self.s_style.get())
         if video_style:

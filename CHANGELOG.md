@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.276.0
+
+- **Groups in the Style menu** (Retro 3D & dither): its 519 styles now stand under 13 headings, such as Op art, Motion illusions, Spectrum & gradients, Liquid, lava & blobs, Letters & words and Isometric & city scenes. Pick a style as before, or pick a heading (▸) to get only designs of that group, in Create and in batches. The phone page has the same groups. Favorites, ratings, hidden styles and old batches are unchanged.
+- **Six new styles** (Retro 3D & dither), all with video: **Petals between circles** (rosettes and lotus blooms), **Field of scales between two poles**, **Halo of fine hoops**, **Dial of turned color rings**, **Solids from repeated outlines** and **Rows of stepped discs**.
+- **Style finder**: the name of a group finds all its styles.
+
 ## 1.275.0
 
 - **Resizing the window is quick**: while you drag, light boxes stand in for the page, and everything is laid out once when you let go. Designs that are still being drawn show as softly glowing boxes too.

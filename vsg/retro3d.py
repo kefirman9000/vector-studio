@@ -1081,3 +1081,6 @@ GENERATORS.update(_g108.GENERATORS)
 from . import geoart109 as _g109  # noqa: E402  blobs that roll like a barrel
 STYLES.update(_g109.STYLES)
 GENERATORS.update(_g109.GENERATORS)
+from . import radiant as _radiant  # noqa: E402  petals, poles, halos and dials
+STYLES.update(_radiant.STYLES)
+GENERATORS.update(_radiant.GENERATORS)

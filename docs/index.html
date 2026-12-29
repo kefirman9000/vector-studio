@@ -577,7 +577,13 @@ function fillStyles() {
   const st = $("style"); st.innerHTML = ""; st.add(new Option("Any style", ""));
   const c = catalog.find((x) => x.name === $("cat").value);
   st.disabled = !c;
-  if (c) for (const [k, label] of c.styles) st.add(new Option(label, k));
+  if (!c) return;
+  if (!(c.groups || []).length) { for (const [k, label] of c.styles) st.add(new Option(label, k)); return; }
+  for (const g of c.groups) {                              // a long list: under headings, each with "Any" of its own
+    const o = document.createElement("optgroup"); o.label = g; o.append(new Option("Any: " + g, "@" + g));
+    for (const [k, label, at] of c.styles) if (at === g) o.append(new Option(label, k));
+    st.append(o);
+  }
 }
 let replay = [];                                          // the same designs again, after a slider moved
 function restart(again) {

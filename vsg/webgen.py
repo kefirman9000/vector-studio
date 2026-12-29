@@ -2,7 +2,7 @@
 styles, and draw one design as SVG with what's needed to rebuild it later on the PC."""
 import json
 
-from . import batch, find, palettes, shuffle
+from . import batch, find, groups, palettes, shuffle
 from .export import to_svg
 
 
@@ -40,7 +40,7 @@ NOT_WALL = {"geo_swatches", "cloud", "code", "devices", "website", "hands_tech",
 def catalog():
     out = []
     for name, (kind, mod) in batch.CATEGORIES.items():
-        out.append({"name": name, "wall": name in WALL, "styles": [[k, v] for k, v in mod.STYLES.items() if k != "festive"]})
+        out.append({"name": name, "wall": name in WALL, "styles": [[k, v, groups.of(name, k, v)] for k, v in mod.STYLES.items() if k != "festive"], "groups": groups.names(name)})
     return json.dumps(out)
 
 
@@ -102,6 +102,8 @@ def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_js
             cat, st = shuffle.pick(got["pools"], SEEN, {k: f * rw.get(k, 1.0) for k, f in got["weights"].items()})
         else:
             pools = {c: [s for s in _styles(c, wall) if not batch.is_icon(c, s)] for c in cats}        # (icons are on hold)
+            if style.startswith("@"):                                        # "@Op art": any style of that group
+                pools = {c: groups.cut(c, style[1:], L) or L for c, L in pools.items()}
             cat, st = shuffle.pick({c: L for c, L in pools.items() if L} or {c: _styles(c, wall) for c in cats}, SEEN, rw)
         shuffle.remember(SEEN, cat, st)
     else:

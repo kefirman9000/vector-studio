@@ -12,7 +12,7 @@ from tkinter import ttk
 
 from PIL import Image, ImageTk
 
-from vsg import batch
+from vsg import batch, groups
 from vsg.thumbs import THUMB, thumb_path as _thumb_path, draw_thumb as _draw_thumb
 
 COLS = 4
@@ -113,7 +113,7 @@ class StyleFinder(tk.Toplevel):
         for cat, key, label in self.items:
             if self.only_new.get() and (cat, key) not in self.fresh:
                 continue
-            hay = f"{cat} {key.replace('_', ' ')} {label}".lower()
+            hay = f"{cat} {key.replace('_', ' ')} {label} {groups.of(cat, key, label)}".lower()
             if all(_hits(w, hay) for w in words):
                 out.append((cat, key, label))
         if self.only_new.get():                       # newest update first
