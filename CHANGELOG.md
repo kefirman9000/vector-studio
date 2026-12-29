@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.272.1
+
+- **Endless zoom into a fractal cube**: videos and previews are made about eight times as fast.
+
 ## 1.272.0
 
 - **Classic lava lamps** (Retro & abstract): one to eight lamps with a metal cap and stand, warm pinhole lights in the base (zigzag, spiral or none) and wax lit from below. Pick the wax, the metal (silver, black, gold, copper, painted, or every lamp its own), the room (cozy, dark, colored wall, seventies stripes, wood panels, night lights, checkered floor, or trippy waves, swirls, sunbursts and rings that move), how many, and smooth or dithered.

@@ -76,23 +76,6 @@ def _seen(b, gone, levels):
     return way, deep
 
 
-def _look_up(maps, n, X, Y):
-    """What lies at places of the page, in cells from the corner."""
-    way, deep = maps
-    u = X / C30
-    a, b = Y + u / 2, Y - u / 2                                               # on the top
-    top = (a <= 0) & (b <= 0)
-    right = ~top & (u >= 0)
-    ax = np.where(top, 2, np.where(right, 0, 1))
-    side = -np.abs(u)                                                         # right: the face x = n (y, z); left: y = n (x, z)
-    p, q = np.where(top, a, side) + n, np.where(top, b, side / 2 - Y) + n
-    i, j = np.floor(p).astype(np.int32), np.floor(q).astype(np.int32)
-    half = ((p - i) < (q - j)).astype(np.int8)
-    ok = (i >= 0) & (j >= 0) & (i < n) & (j < n)
-    i, j = np.clip(i, 0, n - 1), np.clip(j, 0, n - 1)
-    return np.where(ok, way[ax, i, j, half], 3), np.where(ok, deep[ax, i, j, half], 0)
-
-
 def _make(rng, W, H):
     v, ch = rng.uniform, rng.choice
     P = params.get()
@@ -115,7 +98,9 @@ def _make(rng, W, H):
     side = [v(0.36, 0.44), v(0.60, 0.70)]
     if rng.random() < 0.5:
         side.reverse()
-    return dict(W=W, H=H, shape=shape, look=look, b=b, gone=gone, ramp=ramp, base=[side[0], side[1], v(0.02, 0.10)], cell=min(W, H) / ch([120, 150, 180]), x=W / 2, y=H * v(0.46, 0.54), near=v(0, 1))
+    d = dict(W=W, H=H, shape=shape, look=look, b=b, gone=gone, ramp=ramp, base=[side[0], side[1], v(0.02, 0.10)], cell=min(W, H) / ch([120, 150, 180]), x=W / 2, y=H * v(0.46, 0.54), near=v(0, 1))
+    d["no"] = repr(d)
+    return d
 
 
 def _tone(d, ax, far, x, y):
@@ -132,54 +117,88 @@ def _side(d, z):
     return 1.24 * math.hypot(max(d["x"], d["W"] - d["x"]), max(d["y"], d["H"] - d["y"])) * d["b"] ** z
 
 
+_KEEP = {}
+
+
+def _place(d, ww, hh):
+    """What stays the same however near we are: which of the three faces of the cube a place belongs to and where on it (in parts of the page), how the
+    light falls over the page, and the grain."""
+    key = (d["no"], ww, hh)
+    if _KEEP.get("of") != key:
+        _KEEP.clear()
+        k = d["W"] / ww
+        x, y = (np.arange(ww, dtype=np.float32) + 0.5) * k, ((np.arange(hh, dtype=np.float32) + 0.5) * k)[:, None]
+        u, Y = np.broadcast_to((x - d["x"]) / C30, (hh, ww)), np.broadcast_to(y - d["y"], (hh, ww))
+        a, b = Y + u / 2, Y - u / 2                                           # on the top
+        top = (a <= 0) & (b <= 0)
+        side = -np.abs(u)                                                     # right: the face x = n (y, z); left: y = n (x, z)
+        light = (0.26 * (y - d["y"]) / d["H"] + 0.10 * (x - d["x"]) / d["W"]).astype(np.float32)
+        th = t2 = None
+        if d["look"] == "dither":
+            c = d["cell"] / k
+            i, j = (np.arange(hh) / c).astype(int)[:, None], (np.arange(ww) / c).astype(int)
+            B = np.asarray(BAYER, np.float32) * 0.96 + 0.02
+            th, t2 = B[i % 8, j % 8], B[(i + 3) % 8, (j + 5) % 8]
+        _KEEP.update(of=key, got=(np.where(top, 2, np.where(u >= 0, 0, 1)).astype(np.int32), np.where(top, a, side).astype(np.float32), np.where(top, b, side / 2 - Y).astype(np.float32), light, th, t2))
+    return _KEEP["got"]
+
+
+def _at(place, n, cell):
+    """The number of the little triangle at every place."""
+    ax, p, q = place[:3]
+    p, q = p * np.float32(1 / cell) + n, q * np.float32(1 / cell) + n
+    i, j = np.clip(p.astype(np.int32), 0, n - 1), np.clip(q.astype(np.int32), 0, n - 1)
+    return ((ax * n + i) * n + j) * 2 + ((p - i) < (q - j))
+
+
 def _paint(d, w, h, z, where=False):
     """The picture at the zoom z (0 .. 1: until the next cube has grown as large as this one)."""
-    W, b = d["W"], d["b"]
+    b, m = d["b"], min(d["W"], d["H"])
     lv = {3: 5, 4: 4}[b]
     n = b ** lv
-    up = 2 if min(w, h) <= 1100 else 1.5
-    ww, hh = round(w * up), round(h * up)
-    k = W / ww
-    s = _side(d, z)
-    cell = s / n
-    yy, xx = np.mgrid[0:hh, 0:ww].astype(np.float32)
-    x, y = (xx + 0.5) * k, (yy + 0.5) * k
-    X, Y = (x - d["x"]) / cell, (y - d["y"]) / cell
-    fine = _look_up(_seen(b, d["gone"], lv), n, X, Y)
-    big = _look_up(_seen(b, d["gone"], lv - 1), n // b, X / b, Y / b)
+    up = 2 if min(w, h) <= 800 else 1.5
+    place = _place(d, round(w * up), round(h * up))
+    light, th, t2 = place[3:]
+    cell = _side(d, z) / n
     grow = min(1.0, max(0.0, z * 1.25))                                       # the smallest holes come little by little
     grow = grow * grow * (3 - 2 * grow)
-    if where:                                                                 # only where the outer faces are
-        a = (np.where(grow > 0.5, fine[1], big[1]) == 0) & (np.where(grow > 0.5, fine[0], big[0]) < 3)
-        from PIL import Image
-        return np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((w, h), Image.BILINEAR)).astype(np.float32) / 255
-    rgb = lambda C: np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in C], np.float32)
-    R = rgb(d["ramp"])
-    tf, tb = _tone(d, fine[0], fine[1] * cell, x, y), _tone(d, big[0], big[1] * cell * b, x, y)
-    if d["look"] == "dither":
-        c = d["cell"] / k
-        i, j = (yy / c).astype(int), (xx / c).astype(int)
-        th = np.asarray(BAYER, np.float32)[i % 8, j % 8] * 0.96 + 0.02
-        t2 = np.asarray(BAYER, np.float32)[(i + 3) % 8, (j + 5) % 8] * 0.96 + 0.02
-        f = grow > t2
-        t = np.where(f, tf, tb) * (len(R) - 1)
-        K = np.minimum((t + th).astype(int), len(R) - 1)
-        out = R[K]
-    else:
-        def col(way, t):
-            q = t * (len(R) - 1)
-            if d["look"] == "bands":
-                q = np.array(d["base"] + [1.0])[way] * (len(R) - 1) + np.round((t - np.array(d["base"] + [1.0])[way]) * 14) / 14 * (len(R) - 1)
-            q = np.clip(q, 0, len(R) - 1.001)
-            i = q.astype(int)
-            c = R[i] + (R[i + 1] - R[i]) * (q - i)[..., None]
-            return c
-        a = col(big[0], tb)
-        out = a + (col(fine[0], tf) - a) * grow
-        out = out + np.random.default_rng(5).random((hh, ww, 1), dtype=np.float32) - 0.5
+    R = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in d["ramp"]], np.float32)
+    base = np.array(d["base"] + [1.0], np.float32)
+
+    def tone(level, size, k):
+        """How dark every place is; the light over the page comes to it here."""
+        way, deep = (q.ravel() for q in _seen(b, d["gone"], level))
+        far = np.maximum(deep, 0) * size
+        q = np.where(way == 3, 1.0, np.clip((far / _side(d, 0) - 0.30) / 0.35, 0, 1))      # far inside it is dark
+        q = q * q * (3 - 2 * q)
+        own = (base[way] + 0.30 * (1 - np.exp(-far / (0.16 * m)))).astype(np.float32)
+        i = _at(place, k, size)
+        if where:
+            return (deep == 0)[i] & (way < 3)[i]
+        if d["look"] == "bands":
+            own = base[way] + np.round((own - base[way]) * 14) / 14
+        t = np.clip(own[i] + (light if d["look"] != "bands" else np.round(light * 14) / 14), 0, 0.999)
+        q = q.astype(np.float32)[i]
+        return t + (np.float32(0.985) - t) * q
+    fine = tone(lv, cell, n) if grow > 0 and (not where or grow > 0.5) else None
+    big = tone(lv - 1, cell * b, n // b) if grow < 1 and (not where or grow <= 0.5) else None
     from PIL import Image
-    im = Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8))
-    return im.resize((w, h), Image.BOX if up == 2 else Image.LANCZOS)
+    if where:                                                                 # only where the outer faces are
+        return np.asarray(Image.fromarray(((big if fine is None else fine) * 255).astype(np.uint8)).resize((w, h), Image.BILINEAR)).astype(np.float32) / 255
+    if d["look"] == "dither":
+        t = big if fine is None else fine if big is None else np.where(grow > t2, fine, big)
+        out = R.astype(np.uint8)[np.minimum((t * (len(R) - 1) + th).astype(np.int32), len(R) - 1)]
+    else:
+        q = np.linspace(0, len(R) - 1.001, 2048)
+        i = q.astype(int)
+        L = (R[i] + (R[i + 1] - R[i]) * (q - i)[:, None]).astype(np.float32)
+        col = lambda t: L[(t * 2047).astype(np.int32)]
+        out = col(big if fine is None else fine)
+        if fine is not None and big is not None:
+            out = out * np.float32(grow) + col(big) * np.float32(1 - grow)
+        out = np.clip(out + np.random.default_rng(5).random(out.shape[:2] + (1,), dtype=np.float32), 0, 255).astype(np.uint8)
+    im = Image.fromarray(out)
+    return im.resize((w, h), Image.BOX if up == 2 else Image.BILINEAR)
 
 
 def _faces(d, z):
