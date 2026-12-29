@@ -1,5 +1,5 @@
 {
-"build": "cc000e5478",
+"build": "618c2dea06",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -191,7 +191,7 @@
 "vsg/geoart77.py": "a435738903",
 "vsg/geoart78.py": "eb00183fa4",
 "vsg/geoart79.py": "9619c0f826",
-"vsg/geoart8.py": "ad39bfa11d",
+"vsg/geoart8.py": "ffcbcf224b",
 "vsg/geoart80.py": "9f1856666a",
 "vsg/geoart81.py": "680711fbbb",
 "vsg/geoart82.py": "35ef9c2465",
@@ -380,7 +380,7 @@
 "vsg/uploader.py": "d83f441a1b",
 "vsg/valentine2.py": "abbc3599fa",
 "vsg/valentines.py": "96a20a8466",
-"vsg/version.py": "45b7a64f9b",
+"vsg/version.py": "f021b4e0f5",
 "vsg/vidfx.py": "ff3b0904e0",
 "vsg/wallpaper.py": "2cd24cba73",
 "vsg/waves2.py": "e3786ffe39",

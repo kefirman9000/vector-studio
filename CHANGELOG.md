@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.272.2
+
+- **Infinite frame kaleidoscope**: striped tiles at the edges and corners no longer flicker in videos.
+
 ## 1.272.1
 
 - **Endless zoom into a fractal cube**: videos and previews are made about eight times as fast.

@@ -273,7 +273,7 @@ def _zoom_rings(doc, W, H, parts, fold, q, cols, dark, s, lv, least, m, flat=Non
                     P = _clip(P, page, AND)
                     _put(doc, "Frames", P, dark if kind == "bars" else flat[kind == "frame"])
                     if kind == "bars":
-                        _put(doc, "Frames", _stripes(P, a, h * 0.5, 0.45), flat[0])
+                        _put(doc, "Frames", _clip(_stripes(_polys([sq]), a, h * 0.5, 0.45), page, AND), flat[0])
                     continue
                 if kind == "frame":
                     P = _polys([sq])
@@ -291,7 +291,7 @@ def _zoom_rings(doc, W, H, parts, fold, q, cols, dark, s, lv, least, m, flat=Non
                 else:
                     P = _clip(_polys([sq]), page, AND)
                     _put(doc, "Frames", P, dark)
-                    _put(doc, "Frames", _stripes(P, a, h * 0.5, 0.45), A)
+                    _put(doc, "Frames", _clip(_stripes(_polys([sq]), a, h * 0.5, 0.45), page, AND), A)      # the whole tile is striped, then cut: its stripes stay put where it runs off the page
         s /= q
         lv += 1
 
