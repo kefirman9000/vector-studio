@@ -12,7 +12,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, ROOT)
-SEED = 4711
+SEED = 4711 + int(os.environ.get("GITHUB_RUN_NUMBER") or 0)      # on GitHub another design every time, so that rare mistakes turn up too
 BAD = re.compile(r"\b(nan|inf)\b")
 
 
@@ -64,7 +64,7 @@ def styles():
             job, why, secs = f.result()
             slow.append((secs, job))
             if why:
-                bad.append(f"{job[0]} | {job[1]}: {why}")
+                bad.append(f"{job[0]} | {job[1]} (seed {SEED}): {why}")
     print(f"{len(jobs)} styles drawn in {time.time() - t:.0f} s; slowest: " + ", ".join(f"{k} {s:.0f} s" for s, (_c, k) in sorted(slow, reverse=True)[:4]))
     return bad
 
