@@ -1,5 +1,5 @@
 {
-"build": "fda50d6167",
+"build": "c465b9b13d",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -322,7 +322,7 @@
 "vsg/pop_figures.py": "8a6172d5b3",
 "vsg/posterart.py": "0a312eb573",
 "vsg/posters.py": "fcb418d877",
-"vsg/prefetch.py": "cfee4d8970",
+"vsg/prefetch.py": "d8a2054f4b",
 "vsg/press.py": "fa84815485",
 "vsg/profiles.py": "01b769a897",
 "vsg/radiant.py": "97a0b50aef",
@@ -386,7 +386,7 @@
 "vsg/uploader.py": "d83f441a1b",
 "vsg/valentine2.py": "abbc3599fa",
 "vsg/valentines.py": "96a20a8466",
-"vsg/version.py": "72884df1ad",
+"vsg/version.py": "45cf7e9542",
 "vsg/vidfx.py": "ff3b0904e0",
 "vsg/wallpaper.py": "2cd24cba73",
 "vsg/waves2.py": "e3786ffe39",
