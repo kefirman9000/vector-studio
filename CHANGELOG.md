@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.270.2
+
+- **Eyes together?** Every eye now looks about for itself, at its own moments. Choose "All at the same thing" to have them all follow one thing, in the natural and in the slow way of looking.
+
 ## 1.270.1
 
 - **Natural eyes really jump**: in most eyeball videos the choice was lost while the pictures were painted, so the eyes only drifted. Now they hold still, also while they hover or bounce, and snap to a clearly different spot about once a second. "Random" picks natural eyes four times out of five. "Slow glide" is still there.

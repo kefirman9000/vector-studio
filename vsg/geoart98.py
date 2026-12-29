@@ -42,6 +42,7 @@ MOVES = {"auto": "Random", "bounce": "DVD bounce", "float": "Hover round the bor
 MANY, SIZE = {"few": 0.45, "some": 1.0, "many": 1.9}, {"small": 0.68, "big": 1.4}
 
 
+SYNCS = {"auto": "Each for itself", "together": "All at the same thing"}
 LOOKS = {"auto": "Random", "jump": "Natural (jump to the next spot)", "glide": "Slow glide"}
 
 
@@ -94,6 +95,11 @@ def _spots(own, n, far=0.32):
             out.append(best[1])
         _SPOTS[key] = out
     return _SPOTS[key]
+
+
+def _together():
+    """Do all eyes look at the same thing at the same time?"""
+    return params.get().eye_sync == "together"
 
 
 def _jumps(seed):
@@ -308,8 +314,29 @@ class Glass:
         o.R = [q[4] for q in A]
         o.where = lambda t: [(float(tri(np.float64(p * t + a))) * (w / 2 - r), float(tri(np.float64(q * t + b))) * (h / 2 - r)) for p, q, a, b, r in A]
 
+    def follow(o, i, x, y, t):
+        """Something moves about over the page, and all eyes watch it."""
+        a, (p, q), k = o.fly if hasattr(o, "fly") else (o.turn[0][0], (1, 2), anim.per_loop(9))
+
+        def at(fx, fy, x, y):
+            dx, dy = (fx - x) / o.m, (fy - y) / o.m
+            d = math.hypot(dx, dy) + 1e-9
+            w = 0.60 * d / (d + 0.28)
+            return w * dx / d, w * dy / d
+        if _jumps(int(a * 1e6)):                                              # it leaps, and they all leap after it
+            own, n = int(a * 1e9), anim.per_loop(1.05)
+            p, q, f = _leaps(own, 1.05, 0.05 * o.turn[i % 64][0])
+            S, C, L = _spots(own, n), _cuts(own, n), []
+            for j in (p, q):                                                  # (seen from where the eye was as it leapt: in between it does not stir)
+                bx, by = o.where(C[j])[i]
+                L.append(at(o.W * (0.5 + 0.48 * S[j][0]), o.H * (0.5 + 0.46 * S[j][1]), o.W / 2 + bx * o.m, o.H / 2 + by * o.m))
+            return L[0][0] + (L[1][0] - L[0][0]) * f, L[0][1] + (L[1][1] - L[0][1]) * f
+        return at(o.W / 2 + 0.44 * o.W * math.sin(TAU * (k * p * t + a)), o.H / 2 + 0.42 * o.H * math.sin(TAU * (k * q * t + a * 1.7)), x, y)
+
     def gaze(o, i, x, y, t):
         """Where eye i looks: (sideways, down), as the sine of the angle."""
+        if _together():
+            return o.follow(i, x, y, t)
         a, b, g, c = o.turn[i % 64]
         if _jumps(int(o.turn[0][0] * 1e6)):
             own, n = int(a * 1e9), anim.per_loop(1.0)

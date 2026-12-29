@@ -17,7 +17,7 @@ _turn = lambda names: {v: k for k, v in names.items()}
 METAL = (("Effects", [("fx_all", "Whole picture", {"Random (mostly as drawn)": "auto", **_turn(press.METAL_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.METAL_FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
                       ("fx_page", "Background", _turn(press.METAL_FX)), ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})]),
          ("Balls (styles that have them)", [("ball_kind", "Kind", _turn(geoart98.KINDS)), ("ball_move", "What they do", _turn(geoart98.MOVES)),
-                                            ("eye_look", "Eyes", _turn(geoart98.LOOKS)), ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})]),
+                                            ("eye_look", "Eyes", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS)), ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})]),
          ("Size", [("logo_size", "Logo", (0.2, 1.6)), ("ball_scale", "Balls", (0.2, 3.5))]))
 _GRAIN = ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})
 _ALL = ("fx_all", "Whole picture", {**_turn(press.FX), "A mix, every part its own": "mix"})
@@ -26,21 +26,21 @@ SCENE = (("Effects", [_ALL, ("fx_logo", "Hearts and shapes", _turn(press.PIECE_F
 ONE = (("Effects", [("fx_all", "Whole picture", _turn(press.FX)), _GRAIN]),)
 _MOVE = ("ball_move", "Balls: what they do", _turn(geoart98.MOVES))
 _HOW_MANY = ("ball_many", "Balls: how many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})
-_BALLS = [("ball_kind", "Balls", _turn(geoart98.KINDS)), _MOVE, _HOW_MANY, ("eye_look", "Eyeballs look about", _turn(geoart98.LOOKS))]
+_BALLS = [("ball_kind", "Balls", _turn(geoart98.KINDS)), _MOVE, _HOW_MANY, ("eye_look", "Eyeballs look about", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS))]
 _LOFI_ROWS = [("lofi_with", "What is with it", {"Random": "auto", "Balls": "balls", "Lava": "lava", "Lava and balls": "both", "Nothing": "none"}),
               ("lofi_scene", "Behind it", {"Random": "auto", "Trippy": "trip", "Sky": "sky", "Sunset": "sun", "City": "city", "Clouds": "clouds", "Planet": "planet", "Checkered floor": "check"})]
 LOOKS = (
     (("dot_eyes",), _ILLU[:2] + [_MOVE, _HOW_MANY]),
     (("grind_marbles", "haze_marbles", "grind_mirrors"), _BALLS),
     (("grind_lofi", "graf_lofi"), _BALLS + _LOFI_ROWS),
-    (("eye_swarm", "clay_eyes"), [("eye_look", "The eyes (video)", _turn(geoart98.LOOKS))] + _ILLU[:2]),
+    (("eye_swarm", "clay_eyes"), [("eye_look", "The eyes (video)", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS))] + _ILLU[:2]),
     (ILLUSIONS, _ILLU),
     (geoart103.ALL, [("fr_look", "Look", {"Random": "auto", "Smooth neon": "neon", "Flat colors": "pop", "Glowing paper": "paper", "Dithered": "dither"}),
                      ("fr_petals", "Petals", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"}),
                      ("fr_pulse", "Light pulse", {"Normal": "auto", "Soft": "soft", "Strong": "strong", "Off": "none"}),
                      ("fr_speed", "Zoom speed", {"Normal": "auto", "Slow": "slow", "Fast": "fast"}),
                      ("fr_front", "In front", {"Random": "auto", "Nothing": "none", "Lava": "lava", "Glass marbles": "glass", "Mirror balls": "mirror", "Bubbles": "bubble", "Eyeballs": "eye", "Colored glass": "tint", "Gold balls": "gold", "A mix": "mixed"}),
-                     _MOVE, _HOW_MANY, ("eye_look", "Eyes (video)", _turn(geoart98.LOOKS))]),
+                     _MOVE, _HOW_MANY, ("eye_look", "Eyes (video)", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS))]),
     (clay.STYLES, [("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()}),
                    ("blob_path", "They travel (video)", {v: k for k, v in clay.PATHS.items()}),
                    ("blob_depth", "Depth (video)", {v: k for k, v in clay.DEPTHS.items()})]),
@@ -798,7 +798,7 @@ class MoreMode:
             out = [k for k in HAS_BALLS if k != "dot_eyes" or now["ball_kind"] in ("auto", "eye")]
         if now["fx_balls"] != "none":
             out = out or list(HAS_BALLS + _LIQUID)
-        if now["eye_look"] != "auto" and now["ball_kind"] not in ("eye", "mixed"):
+        if (now["eye_look"] != "auto" or now["eye_sync"] != "auto") and now["ball_kind"] not in ("eye", "mixed"):
             out = ["dot_eyes"]
         return out
 

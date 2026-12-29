@@ -8,7 +8,7 @@ import numpy as np
 from . import anim, clay, params
 from .core import Doc, mix
 from .geoart61 import _balls, _march, _out, _pixels, _soft
-from .geoart98 import N, _jumps, _leaps, _spots
+from .geoart98 import N, _jumps, _leaps, _spots, _together
 from .geoart99 import _field, _ring, _set
 
 TAU = math.tau
@@ -181,11 +181,14 @@ def _look(d, i, own, x, y, t):
         a = q.uniform(0, TAU)
         return 0.30 * math.cos(a), 0.24 * math.sin(a)
     if _jumps(d["wob"]):
-        who = own if d["wob"] % 3 else d["wob"]
+        who = d["wob"] if _together() else own
         p, n, f = _leaps(who, 1.0)
-        z = [(0.36 * u, 0.30 * v) for u, v in (_spots(own, anim.per_loop(1.0))[j] for j in (p, n))]
+        z = [(0.36 * u, 0.30 * v) for u, v in (_spots(who, anim.per_loop(1.0))[j] for j in (p, n))]
         return z[0][0] + (z[1][0] - z[0][0]) * f, z[0][1] + (z[1][1] - z[0][1]) * f
     a = TAU * anim.per_loop(5.0) * t
+    if not _together():
+        a = a * (1 if own % 2 else -1) + own % 97 / 97 * TAU
+        return 0.34 * math.cos(a), 0.28 * math.sin(a + own % 13 / 13)
     fx, fy = 0.5 + 0.42 * math.sin(a), 0.5 + 0.40 * math.sin(2 * a + 0.8)
     dx, dy = (fx - x) * 1.7, fy - y
     r = math.hypot(dx, dy) + 1e-6

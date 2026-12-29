@@ -599,8 +599,9 @@ def _arms(d, C_, U, V, own=None):
 # ---------------------------------------------------------------- the sheet
 def _look(own, all_):
     """Where an eye of the tunnel looks, and how far it is shut."""
-    from .geoart98 import _jumps, _leaps, _spots
+    from .geoart98 import _jumps, _leaps, _spots, _together
     t = anim.t() or 0.0
+    blink, own = own, all_ if _together() else own
     if _jumps(all_):
         p, n, f = _leaps(own, 1.1)
         a, b = ((0.32 * u, 0.18 * v) for u, v in (_spots(own, anim.per_loop(1.1))[j] for j in (p, n)))
@@ -609,7 +610,7 @@ def _look(own, all_):
         a = TAU * (anim.per_loop(4.5) * t + own % 89 / 89)
         x, y = 0.28 * math.cos(a), 0.14 * math.sin(a)
     n = anim.per_loop(3.3)
-    u = (t * n + own % 997 / 997) % 1.0 * anim.seconds() / n
+    u = (t * n + blink % 997 / 997) % 1.0 * anim.seconds() / n
     return x, y, max(0.0, 1 - abs(u - 0.13) / 0.13) ** 0.6
 
 

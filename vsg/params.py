@@ -74,6 +74,7 @@ class RenderParams:
     fr_petals: str = "auto"       #   few | some | many
     fr_front: str = "auto"        #   what is before it: none | lava | glass | mirror | bubble | eye | mixed
     eye_look: str = "auto"        # eyeballs in videos: auto | glide | jump (they leap from one thing to the next, as eyes do)
+    eye_sync: str = "auto"        #   auto: each looks about for itself | together: all at the same thing
     ball_scale: float = 1.0       #   and how large, from 0.2 to 3.5
     logo_size: float = 1.0        # metal logos: how much of the page the lettering takes, from 0.2 to 1.6
     fx_all: str = "none"          # an effect on the whole picture: a key of press.FX, mix (a different one for every part) or auto (metal logos: now and then one, by itself)
