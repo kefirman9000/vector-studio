@@ -851,6 +851,8 @@ class SimpleMode:
         s = self._simple_settings(mix=c["s"].get("mix"), cat=c["s"]["category"])
         if c["style"] not in s["styles"] and c["style"] != "festive" or (c["style"] == "festive" and not s["season"]):
             return self._simple_next()
+        if c["s"]["params"].get("fx_b_own"):                                  # effects picked for single blobs stay on this design
+            s["params"]["fx_b_own"] = c["s"]["params"]["fx_b_own"]
         cs = c["s"]["params"].get("color_seed") or 0
         if what == "colors" and self.s_mood.get() != OWN_COLORS:
             cs = random.randrange(1, 10 ** 7)
@@ -2044,6 +2046,9 @@ class SimpleMode:
             self.s_info.configure(text=text)
         self.s_kw.configure(text=f"{style_lab}  ·  {len(m.get('keywords', []))} keywords: " + ", ".join(m.get("keywords", [])[:10]) + " …"
                             + ("   ✎ edited" if c.get("meta_override") else ""))
+        from vsg import press
+        if c["style"] in press.SINGLE and c["s"]["category"] == "Retro 3D & dither":
+            self.s_status.configure(text="👆 Click any blob in the big picture to give just that one an effect.")
 
     def _simple_edit_meta(self):
         c = self.s_cur
@@ -2110,6 +2115,8 @@ class SimpleMode:
 
     def _simple_logo_click(self, e):
         from vsg import logos
+        if self._blob_click(e):
+            return
         c = self.s_cur
         if not c or c["s"]["category"] != "Logo symbols" or (c["style"] in logos.BY_CODE and c["style"] not in ("symbol_like", "symbol_looks")):
             return

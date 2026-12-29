@@ -33,7 +33,7 @@ def wanted(p=None):
     """Has somebody asked for an effect?"""
     p = params.get() if p is None else p
     get = (lambda k: p.get(k, "none")) if isinstance(p, dict) else (lambda k: getattr(p, k, "none"))
-    return any((get(k) or "none") not in ("none", "auto") for k in ("fx_all", "fx_logo", "fx_balls", "fx_page", *("fx_b_" + q for q in BLOB_FX if q not in ("none", "random"))))
+    return any((get(k) or "none") not in ("none", "auto") for k in ("fx_all", "fx_logo", "fx_balls", "fx_page", *("fx_b_" + q for q in BLOB_FX if q not in ("none", "random")), "fx_b_mix", "fx_b_own"))
 
 
 def settle(p, style, seed):
@@ -140,13 +140,19 @@ def _blocks(on):
 
 def _grid(img, kind, grain, W, H, many=0):
     """The picture in the cells of a pixel effect: (number of the colour per cell, the colours, the size of a cell on a page W x H)."""
-    from .geoart99 import _set
     c = min(W, H) / CELLS[kind][grain]
     cols, rows = math.ceil(W / c - 1e-6), math.ceil(H / c - 1e-6)
     h, w = img.shape[:2]
     k = w / W
     a = np.pad(img, ((0, max(0, math.ceil(rows * c * k) - h)), (0, max(0, math.ceil(cols * c * k) - w)), (0, 0)), mode="edge")
     small = Image.fromarray(a).resize((cols, rows), Image.BOX, (0, 0, min(a.shape[1], cols * c * k), min(a.shape[0], rows * c * k)))
+    return (*_cells(small, kind, many), c)
+
+
+def _cells(small, kind, many=0):
+    """One pixel for every cell: (number of the colour per cell, the colours)."""
+    from .geoart99 import _set
+    cols, rows = small.size
     if kind in ("jpeg", "smooth"):
         q = _crush(small) if kind == "jpeg" else np.asarray(small)
         if many:                                                              # for shapes: fewer colours
@@ -154,18 +160,18 @@ def _grid(img, kind, grain, W, H, many=0):
         q = q.astype(int)
         code = q[..., 0] * 65536 + q[..., 1] * 256 + q[..., 2]
         u, idx = np.unique(code, return_inverse=True)
-        return idx.reshape(rows, cols), ["#%06X" % v for v in u], c
+        return idx.reshape(rows, cols), ["#%06X" % v for v in u]
     if kind == "mosaic":
         q = np.asarray(small).astype(int) // 26 * 26 + 12
         q = np.minimum(q, 255)
         code = q[..., 0] * 65536 + q[..., 1] * 256 + q[..., 2]
         u, idx = np.unique(code, return_inverse=True)
-        return idx.reshape(rows, cols), ["#%06X" % v for v in u], c
+        return idx.reshape(rows, cols), ["#%06X" % v for v in u]
     if kind == "bit":
         q = np.asarray(small).astype(np.float32) @ np.array([0.30, 0.59, 0.11], np.float32)
         q = np.clip((q - 128) * 1.25 + 128, 0, 255).astype(np.uint8)
-        return _set(np.stack([q] * 3, -1), ["#0B0A0C", "#F7F2E6"]), ["#0B0A0C", "#F7F2E6"], c
-    return _set(small, PAL), PAL, c
+        return _set(np.stack([q] * 3, -1), ["#0B0A0C", "#F7F2E6"]), ["#0B0A0C", "#F7F2E6"]
+    return _set(small, PAL), PAL
 
 
 def _amounts(img, kind):
@@ -224,6 +230,64 @@ def _whole(img, kind, grain, mask):
         cov = np.clip((v - _screen(X, Y, p, deg, kind)) * p * 0.42 + 0.5, 0, 1).astype(np.float32)[..., None]
         out *= 1 - cov * (1 - np.array(_rgb(col), np.float32) / 255)
     return np.clip(out + 0.5, 0, 255).astype(np.uint8), mask
+
+
+def _boxes(M, gap):
+    """Where a mask has anything: [(x0, x1, y0, y1)], things that stand apart one by one."""
+    out, cols = [], np.flatnonzero(M.max(0) > 0)
+    if not len(cols):
+        return out
+    cut = np.flatnonzero(np.diff(cols) > gap)
+    for a, b in zip(np.concatenate([[0], cut + 1]), np.concatenate([cut, [len(cols) - 1]])):
+        x0, x1 = int(cols[a]), int(cols[b]) + 1
+        rows = np.flatnonzero(M[:, x0:x1].max(1) > 0)
+        up = np.flatnonzero(np.diff(rows) > gap)
+        for c, d in zip(np.concatenate([[0], up + 1]), np.concatenate([up, [len(rows) - 1]])):
+            out.append((x0, x1, int(rows[c]), int(rows[d]) + 1))
+    return out
+
+
+def lay_in(out, img, kind, grain, M):
+    """An effect of the picture img laid on out (h x w x 3, floats) where the mask M is: the same as _whole, reckoned only round there."""
+    h, w = img.shape[:2]
+    if kind in ("none", "smooth"):
+        for x0, x1, y0, y1 in _boxes(M, 8) if kind == "smooth" else ():
+            q = slice(y0, y1), slice(x0, x1)
+            out[q] += (img[q] - out[q]) * M[q][..., None]
+        return
+    if kind in CELLS:
+        c = min(w, h) / CELLS[kind][grain]
+        step = 1 if kind == "mosaic" else 16                                  # (squares and dots lie where they would on the whole picture)
+        cols, rows = math.ceil(w / c - 1e-6), math.ceil(h / c - 1e-6)
+        for x0, x1, y0, y1 in _boxes(M, math.ceil(c * (2 if step == 1 else 20))):
+            i0, j0 = int(x0 / c) // step * step, int(y0 / c) // step * step
+            i1, j1 = min(cols, -(-math.ceil(x1 / c) // step) * step), min(rows, -(-math.ceil(y1 / c) // step) * step)
+            a0, b0 = int(i0 * c), int(j0 * c)
+            a1, b1 = math.ceil(i1 * c) + 1, math.ceil(j1 * c) + 1
+            pad = lambda A: np.pad(A[b0:b1, a0:a1], ((0, max(0, b1 - h)), (0, max(0, a1 - w))) + ((0, 0),) * (A.ndim - 2), mode="edge" if A.ndim == 3 else "constant")
+            box = (i0 * c - a0, j0 * c - b0, i1 * c - a0, j1 * c - b0)
+            small = Image.fromarray(pad(img)).resize((i1 - i0, j1 - j0), Image.BOX, box)
+            idx, pal = _cells(small, kind)
+            m = np.asarray(Image.fromarray((np.clip(pad(M), 0, 1) * 255).astype(np.uint8)).resize((i1 - i0, j1 - j0), Image.BOX, box))
+            m = _blocks(m > 40) if kind == "jpeg" else m > 14
+            X, Y = np.arange(a0, min(w, a1 - 1)), np.arange(b0, min(h, b1 - 1))
+            I, J = np.clip(((X + 0.5) / c).astype(int) - i0, 0, i1 - i0 - 1), np.clip(((Y + 0.5) / c).astype(int) - j0, 0, j1 - j0 - 1)
+            q = slice(b0, b0 + len(Y)), slice(a0, a0 + len(X))
+            on = m[J][:, I]
+            out[q] = np.where(on[..., None], np.array([_rgb(z) for z in pal], np.float32)[idx][J][:, I], out[q])
+        return
+    p = min(w, h) / DOTS[kind][grain]
+    for x0, x1, y0, y1 in _boxes(M, math.ceil(p * 3)):
+        a0, b0, a1, b1 = max(0, x0 - 2 * int(p)) // 32 * 32, max(0, y0 - 2 * int(p)) // 32 * 32, min(w, x1 + 2 * int(p) + 1), min(h, y1 + 2 * int(p) + 1)
+        soft = _soften(img[b0:b1, a0:a1], p * 0.45)[y0 - b0:y1 - b0, x0 - a0:x1 - a0]
+        Y, X = np.mgrid[y0:y1, x0:x1].astype(np.float32) + 0.5
+        got = np.empty((y1 - y0, x1 - x0, 3), np.float32)
+        got[:] = _rgb(PAPER)
+        for v, col, deg in _amounts(soft, kind):
+            cov = np.clip((v - _screen(X, Y, p, deg, kind)) * p * 0.42 + 0.5, 0, 1).astype(np.float32)[..., None]
+            got *= 1 - cov * (1 - np.array(_rgb(col), np.float32) / 255)
+        q = slice(y0, y1), slice(x0, x1)
+        out[q] += (got - out[q]) * M[q][..., None]
 
 
 def paint(img, fx, letters, balls, masks=None):
@@ -366,6 +430,7 @@ def pc_offset(G, d):
 
 # ---------------------------------------------------------------- pictures of many things: the motion illusions and the graffiti
 WHOLE = {"love_silk", "love_melt", "orb_illusion", "orb_motion"}              # one picture all over: nothing can be told apart in them
+SINGLE = ("blob_orbit", "blob_tumble", "dither_blobs", "lava_lines", "lava_ribbons", "lava_etched")     # whose blobs are known one by one (blobfx.py)
 _AREA = {}
 
 
@@ -374,7 +439,7 @@ def parted():
     from . import geoart103
     front = {"fx_balls": "Lava or balls in front", "fx_page": "The tunnel"}
     blobs = {"fx_balls": "All other blobs", "fx_page": "The background"}
-    return {"blob_orbit": blobs, "blob_tumble": blobs, "lava_lines": blobs, "lava_classic": {"fx_logo": "The wax", "fx_balls": "The lamps", "fx_page": "The background"}, "fractal_dive": {"fx_logo": "The faces", "fx_page": "The holes"},
+    return {**{k: blobs for k in SINGLE}, "lava_classic": {"fx_logo": "The wax", "fx_balls": "The lamps", "fx_page": "The background"}, "fractal_dive": {"fx_logo": "The faces", "fx_page": "The holes"},
             "zoom_frames": {"fx_logo": "The frames", "fx_balls": "The tiles", "fx_page": "The background"}, **{k: front for k in geoart103.ALL - set(geoart103.METAL)}}
 
 
@@ -440,7 +505,7 @@ def _parts(doc, style, seed):
     """(the effects, {effect: polygons})."""
     fx = plan((style, seed))
     p = params.get()
-    if style in WHOLE or not _own(style):
+    if style in WHOLE or style in SINGLE or not _own(style):
         if fx is None or p.fx_all in ("none", "auto"):
             return None, None
         return dict(fx, logo=fx["page"]), {}
@@ -462,6 +527,10 @@ def dress(doc, info, style, seed):
     """Put what was asked for on a finished design. Called for the still picture (vsg/batch.py) and for every frame of a video (vsg/anim.py)."""
     from . import anim
     mine = getattr(doc, "parts", None)
+    if mine and "blobs" in mine:
+        from . import blobfx
+        if blobfx.ASKED.get():                                                # somebody only wants to know who they are
+            raise blobfx.Found(mine)
     if mine:                                                                  # it knows its parts itself
         fx = plan((style, seed))
         if fx and "blobs" in mine:

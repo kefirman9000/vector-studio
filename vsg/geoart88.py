@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 
-from . import anim, params
+from . import anim, params, press
 from .core import Doc, luminance
 from .geoart import AND, SUB, _out, _put
 from .geoart67 import _turn
@@ -34,10 +34,22 @@ class Relief:
 
     def __init__(s, rng, W, H, lift, soft=9):
         s.W, s.H = W, H
-        s.m, s.step, s.X, s.Y = _grid(W, H, 190000, RIM)
-        s.o = -RIM * s.step
-        s.F = _blur(_wax(rng, s.X, s.Y, W / s.m, H / s.m, False), 3)
-        U = _blur(_deep(s.F), 4)
+        p, s.src = params.get(), None
+        z = p.lava_zoom if p.lava_zoom in ("0.55", "0.8", "1.15", "1.7", "2.5") else None
+        if z is None and p.word_set >= 6 and rng.random() < 0.7:
+            z = rng.choice(["0.8", "1.15", "1.7", "1.7", "2.5"])
+        if z or any(getattr(p, "fx_b_" + k) != "none" for k in ("mix", *(q for q in press.BLOB_FX if q not in ("none", "random")))) or p.fx_b_own or p.word_set >= 6:      # near by or far off, and every lump known by itself
+            from .geoart110 import Wax
+            params.note(lava_zoom=z or "1.15")
+            zoom = float(z or 1.15)
+            s.src = R = Wax(rng, W, H, zoom, (rng.uniform(0, TAU), rng.uniform(0, TAU)) if zoom < 1.5 or rng.random() < 0.35 else None)
+            s.m, s.step, s.X, s.Y, s.o, s.F = R.m, R.step, R.X, R.Y, R.o, R.F
+            lift, soft = lift / max(1.0, zoom) ** 0.55, soft if zoom < 1.5 else 5
+        else:
+            s.m, s.step, s.X, s.Y = _grid(W, H, 190000, RIM)
+            s.o = -RIM * s.step
+            s.F = _blur(_wax(rng, s.X, s.Y, W / s.m, H / s.m, False), 3)
+        U = _blur(_deep(s.F), 4 if not s.src or s.src.z < 1.5 else 2)
         s.U = _blur(_slopes(np.maximum(U, 0.0), 0.62 * s.step / s.m / max(lift, 1e-6)), soft) if lift else U      # no steeper than the lines on it: else they fold back
         s.page = _page(W, H)
         s.wax = s.area(s.F)
@@ -66,6 +78,13 @@ class Relief:
         """The lines cos(2 pi q) > share, on the fine net."""
         G = s.area(np.cos(TAU * q) - share, 0.0, clip, s.z)
         return _clip(G, out, SUB) if out else G
+
+
+def _known(doc, R):
+    """Tell the effects which lumps there are."""
+    if R.src and press.wanted():
+        from .geoart110 import _KEPT
+        doc.parts = {"blobs": R.src.lumps, "areas": R.src.of, "wax": R.src.wax, "seed": _KEPT["key"][0]}
 
 
 def _way(rng, R, ways):
@@ -162,6 +181,7 @@ def lava_ribbons(rng, W, H, pal=None):
                 if P:
                     _put(doc, "Lava", _clip(band, _polys(P), AND), c)
         what, more = "Rising Ridge Lines", ["ridges", "landscape", "terrain", "waves", "sound waves"]
+    _known(doc, R)
     return doc, _say("lava_ribbons", nm, what, "Lines in changing colours that follow lumps of rising wax.", C[1:4], bg, more)
 
 
@@ -254,6 +274,7 @@ def lava_etched(rng, W, H, pal=None):
         _put(doc, "Lava", R.wax, c)
         _put(doc, "On the lava", _clip(_clip(_polys(G1), R.page, AND), R.wax, AND), d)
         what, more = "Halftone Dots", ["dots", "halftone", "polka dots"]
+    _known(doc, R)
     return doc, _say("lava_etched", nm, what, "A plain pattern that lumps of rising wax bend out of shape.", [c, d, b], a, more)
 
 

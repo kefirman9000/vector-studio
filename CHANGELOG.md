@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.277.0
+
+- **Click a blob**: open a design with blobs in the large view and click any one of them to give just that one an effect: 5% quality, dithered, big pixels, CMYK dots, engraved lines, smooth and more. Click others for other effects; "Clear all" takes them off again. They stay when you change the colors or the background.
+- **Ready-made mixes** (Single blobs): one broken blob, three broken and the rest smooth, every blob different, print shop, pixels small and large, smooth blobs on a dithered page, and more.
+- **Effects on single blobs** and the mixes now also work for Dithered 3D blobs, Lava in rainbow lines and Lava in engraved lines; the two lava styles have the Zoom too, and new ones come in all sizes by themselves.
+- **Videos with effects on single blobs** are made about three times as fast in 4K.
+
 ## 1.276.0
 
 - **Groups in the Style menu** (Retro 3D & dither): its 519 styles now stand under 13 headings, such as Op art, Motion illusions, Spectrum & gradients, Liquid, lava & blobs, Letters & words and Isometric & city scenes. Pick a style as before, or pick a heading (▸) to get only designs of that group, in Create and in batches. The phone page has the same groups. Favorites, ratings, hidden styles and old batches are unchanged.

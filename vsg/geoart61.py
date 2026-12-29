@@ -294,14 +294,32 @@ def dither_blobs(rng, W, H, pal=None):
         else:
             val = lum * 0.86
         return np.clip(val + gl * (1 - val), 0, 1)
+
+    def told(doc, V, R, O):
+        """For effects on single blobs: whose each pixel is, and the same without dots."""
+        from . import press
+        if not press.wanted():
+            return doc
+
+        def smooth():
+            from .geoart102 import _between
+            a = np.zeros((rows, cols, 3), np.float32)
+            for k, ramp in enumerate([page] + ramps):
+                on = R == k
+                a[on] = _between(ramp, V[on] * (len(ramp) - 1)) if len(ramp) > 1 else 0
+            return a, O, px
+        doc.parts = {"blobs": [(i + 1, r, 0 < x < cols and 0 < y < rows) for i, (x, y, r) in enumerate(S)], "whose": (O, px), "soft": smooth, "seed": round(sum(q[0] * 97 + q[1] for q in S) * 10) % 2 ** 31}
+        return doc
     if live:
         cuts = clay.kept("dither_blobs", W, H, shape)
         doc, P = Doc(W, H, bg), clay.Tones(rows, cols, 1)
         P.D[:] = 1.0
+        O, num = np.zeros((rows, cols), np.int64), {id(q): i + 1 for i, q in enumerate(cuts)}
         way = clay.path(["bounce", "bounce", "hover", "scroll"] if how in ("scatter", "grid") else ["hover", "scroll"])
         spots = clay.places(S, cols, rows, way)
         for first in (True, False) if dark else (None,):                      # on a dark page no shadow falls on another blob
-            for (half, hit, val, k, sh, dx, dy), at, (ax, ay, z) in sorted(zip(cuts, spots, clay.depth(S, cols, rows)), key=lambda q: q[2][2]):
+            for cut, at, (ax, ay, z) in sorted(zip(cuts, spots, clay.depth(S, cols, rows)), key=lambda q: q[2][2]):
+                half, hit, val, k, sh, dx, dy = cut
                 for x, y in at:
                     q = P.at(sh, x - half + dx * (0.55 + 0.9 * z) + ax * 0.25, y - half + dy * (0.55 + 0.9 * z) + ay * 0.25) if first is not False else None
                     x, y = x + ax, y + ay
@@ -312,6 +330,7 @@ def dither_blobs(rng, W, H, pal=None):
                         on = q[1][0] > 0.5
                         P.D[0][q[0]] = np.where(on, q[1][1] / np.maximum(q[1][0], 1e-3), P.D[0][q[0]])
                         P.R[q[0]] = np.where(on, k + 1, P.R[q[0]])
+                        O[q[0]] = np.where(on, num[id(cut)], O[q[0]])
         th, I, pal_ = clay.screen(rows, cols), np.zeros((rows, cols), int), []
         if look == "glow":
             P.D[0] = np.where(P.R == 0, clay.halo(rows, cols, [(x + ax, y + ay, half * 0.85) for (half, *_q), at, (ax, ay, _z) in zip(cuts, spots, clay.depth(S, cols, rows)) for x, y in at]) * 0.92, P.D[0])
@@ -319,7 +338,8 @@ def dither_blobs(rng, W, H, pal=None):
             on = P.R == k
             I[on] = (np.clip(np.floor(P.D[0] * (len(ramp) - 1) + th * 0.998), 0, len(ramp) - 1).astype(int) + len(pal_))[on]
             pal_ += ramp
-        return clay.show(doc, I, pal_, px), info
+        return told(clay.show(doc, I, pal_, px), P.D[0], P.R, O), info
+    O = np.zeros((rows, cols), np.int64)
     for i, (x, y, r) in enumerate(S):
         n = max(8, round(2 * r * 1.05))
         hit, (lum, gl, lean) = _blob(rng, n, L)
@@ -343,6 +363,7 @@ def dither_blobs(rng, W, H, pal=None):
             else:
                 g = a[src]
                 R[sl][g] = last + 1
+                O[sl][g] = i + 1
                 V[sl][g] = val[src][g]
     if look == "glow":
         V = np.where(R == 0, clay.halo(rows, cols, [(x, y, r * 0.85) for x, y, r in S]) * 0.92, V)
@@ -356,7 +377,7 @@ def dither_blobs(rng, W, H, pal=None):
     idx[idx == len(page)] = 0                                                 # the bare page needs no pixels
     doc = Doc(W, H, bg)
     _pixels(doc, "Blobs", idx, px, pal_, W, H)
-    return doc, info
+    return told(doc, V, R, O), info
 
 
 INKS = ["#00AEEF", "#EC008C", "#FFE600", "#231F20"]

@@ -3,7 +3,7 @@ styles have (motion illusions, soft blobs)."""
 import tkinter as tk
 from tkinter import colorchooser, ttk
 
-from vsg import anim, batch, clay, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, picks, press, ratings
+from vsg import anim, batch, blobfx, clay, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, picks, press, ratings
 
 FAVORITES = "Favorites"
 GROUP = "▸ "                     # a heading in the Style menu
@@ -51,14 +51,14 @@ SCENE = (("Effects", _POOL(press.METAL_FX, {"The hearts and shapes": "logo", "Th
 ONE = (("Effects", _POOL(press.METAL_FX, {})[:1] + [_LOW, ("fx_all", "Or this one", _turn(press.METAL_FX)), _GRAIN]), ("Shapes and lines", KNOBS))          # any other style: one picture all over
 
 _MANY = {"None": "none", "One blob": "1", "Two blobs": "2", "Three blobs": "3", "A few (one in five)": "few", "Half of them": "half"}
-BLOBS = (("Single blobs", [("fx_b_" + k, v, _MANY) for k, v in press.BLOB_FX.items() if k not in ("none", "random")] + [("fx_b_who", "Which ones", {"Any": "auto", "Any (2nd pick)": "b", "Any (3rd pick)": "c", "Any (4th pick)": "d", "The largest": "big", "The smallest": "small"})]),
+BLOBS = (("Single blobs", [("fx_b_mix", "Ready-made mix", _turn(blobfx.MIXES))] + [("fx_b_" + k, v, _MANY) for k, v in press.BLOB_FX.items() if k not in ("none", "random")] + [("fx_b_who", "Which ones", {"Any": "auto", "Any (2nd pick)": "b", "Any (3rd pick)": "c", "Any (4th pick)": "d", "The largest": "big", "The smallest": "small"})]),
          ("Effects", [("fx_balls", "All other blobs", _turn({**press.BLOB_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "The background", _turn(press.BLOB_FX)), _LOW, _GRAIN]))
 
 
 def _parted(style, _kept={}):
     """The rows of a style that tells its parts itself: an effect for every one of them."""
     if style not in _kept:
-        if style in ("blob_orbit", "blob_tumble", "lava_lines"):
+        if style in press.SINGLE:
             return BLOBS
         parts = press.parted()[style]
         _kept[style] = (("Effects", _POOL(press.METAL_FX, {v: k[3:] for k, v in parts.items()}) + [_LOW, _ALL] + [(k, v, _turn(press.METAL_FX)) for k, v in parts.items()] + [_GRAIN]), ("Shapes and lines", KNOBS))
@@ -88,6 +88,7 @@ LOOKS = (
                      ("fr_front", "In front", {"Random": "auto", "Nothing": "none", "Lava": "lava", "Glass marbles": "glass", "Mirror balls": "mirror", "Bubbles": "bubble", "Eyeballs": "eye", "Colored glass": "tint", "Gold balls": "gold", "A mix": "mixed"}),
                      _MOVE, _HOW_MANY, ("eye_look", "Eyes (video)", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS))]),
     (("lava_lines",), [("lava_back", "Behind the blobs", _turn(geoart110.BACKS)), ("lava_on", "On the blobs", _turn(geoart110.ONS)), ("lava_zoom", "Zoom", _turn(geoart110.ZOOMS)), ("lava_colors", "Blob colors", _turn(geoart110.COLORS))]),
+    (("lava_ribbons", "lava_etched"), [("lava_zoom", "Zoom", _turn(geoart110.TOP_ZOOMS))]),
     (("blob_tumble",), [_GLOW, ("blob_roll", "Arrangement", _turn(geoart109.KINDS)), ("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()})]),
     (("blob_orbit",), [_GLOW, ("blob_group", "Arrangement", _turn(geoart102.GROUPS)), ("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()})]),
     (("dither_blobs",), [_GLOW, ("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()}), ("blob_path", "They travel (video)", {v: k for k, v in clay.PATHS.items()}), ("blob_depth", "Depth (video)", {v: k for k, v in clay.DEPTHS.items()})]),
@@ -492,6 +493,67 @@ class MoreMode:
         kind = kind or self._fx_kind()
         return {key: round(self.s_metal[key].get(), 2) if isinstance(names, tuple) else self.s_metal[key].get() if isinstance(names, Ticks) else names.get(self.s_metal[key].get(), next(iter(names.values())))
                 for _t, rows in (kind[2] if kind else ()) for key, _lab, names in rows}
+
+    def _blob_click(self, e):
+        """The large picture was clicked: a menu of effects for just the blob under the pointer. True: it was a design with such blobs."""
+        import sys
+        import threading
+
+        from simple_ui import params
+        c, cv, ph = self.s_cur, self.s_canvas, getattr(self, "_s_photo", None)
+        if not c or not ph or c["style"] not in press.SINGLE or batch.CATEGORIES[c["s"]["category"]][1].__name__ != "vsg.retro3d":
+            return False
+        u, v = (e.x - (cv.winfo_width() - ph.width()) / 2) / max(1, ph.width()), (e.y - (cv.winfo_height() - ph.height()) / 2) / max(1, ph.height())
+        if not (0 <= u <= 1 and 0 <= v <= 1) or getattr(self, "_blob_asking", False):
+            return True
+        s, self._blob_asking = c["s"], True
+        cv.configure(cursor="watch")
+
+        def work():
+            try:
+                got = blobfx.at(batch.CATEGORIES[s["category"]][1], c["style"], c["seed"], s["W"], s["H"], s["mood"], c.get("season", s["season"]), s["params"], u, v)
+            except Exception as x:
+                got = x
+            self.q.put((None, {"blob_at": (c, got, e.x_root, e.y_root)}))
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def _blob_menu(self, c, got, x, y):
+        self._blob_asking = False
+        self.s_canvas.configure(cursor="")
+        if c is not self.s_cur:
+            return
+        if isinstance(got, Exception):
+            return self._log(f"Couldn't tell which blob that is: {got}")
+        hand = blobfx.picked(c["s"]["params"].get("fx_b_own", ""))
+        m = tk.Menu(self, tearoff=0)
+
+        def put(k):
+            now = dict(hand)
+            now.pop(got, None)
+            if k is not None:
+                now[got] = k
+            self._blob_set(c, now)
+        if got:
+            m.add_command(label="This blob:", state="disabled")
+            for k, lab in press.BLOB_FX.items():
+                if k != "random":
+                    m.add_command(label=("✔ " if hand.get(got) == k else "    ") + lab, command=lambda k=k: put(k))
+            if got in hand:
+                m.add_command(label="    Back to what the options say", command=lambda: put(None))
+        else:
+            m.add_command(label="Click right on a blob to give it an effect of its own", state="disabled")
+        if hand:
+            m.add_separator()
+            m.add_command(label=f"✕ Clear all {len(hand)} picked by hand", command=lambda: self._blob_set(c, {}))
+        try:
+            m.tk_popup(x, y)
+        finally:
+            m.grab_release()
+
+    def _blob_set(self, c, hand):
+        s = dict(c["s"], params=dict(c["s"]["params"], fx_b_own=",".join(f"{a}:{k}" for a, k in hand.items())))
+        self._simple_render(s, c["style"], c["seed"], 0)
 
     def _fx_turn(self):
         """Another category or style: its own choices come back, the window of the last one goes."""

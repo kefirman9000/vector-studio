@@ -3162,6 +3162,8 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
                 if "btile" in kw:
                     self._b_got(*kw["btile"])
                     continue
+                if "blob_at" in kw:
+                    self._blob_menu(*kw["blob_at"])
                 if "sprev" in kw:
                     self._simple_got(*kw["sprev"])
                 if "smotion" in kw:
