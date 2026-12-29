@@ -27,9 +27,12 @@ ONE = (("Effects", [("fx_all", "Whole picture", _turn(press.FX)), _GRAIN]),)
 _MOVE = ("ball_move", "Balls: what they do", _turn(geoart98.MOVES))
 _HOW_MANY = ("ball_many", "Balls: how many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})
 _BALLS = [("ball_kind", "Balls", _turn(geoart98.KINDS)), _MOVE, _HOW_MANY, ("eye_look", "Eyeballs look about", _turn(geoart98.LOOKS))]
+_LOFI_ROWS = [("lofi_with", "What is with it", {"Random": "auto", "Balls": "balls", "Lava": "lava", "Lava and balls": "both", "Nothing": "none"}),
+              ("lofi_scene", "Behind it", {"Random": "auto", "Trippy": "trip", "Sky": "sky", "Sunset": "sun", "City": "city", "Clouds": "clouds", "Planet": "planet", "Checkered floor": "check"})]
 LOOKS = (
     (("dot_eyes",), _ILLU[:2] + [_MOVE, _HOW_MANY]),
-    (("grind_marbles", "haze_marbles", "grind_mirrors", "grind_lofi", "graf_lofi"), _BALLS),
+    (("grind_marbles", "haze_marbles", "grind_mirrors"), _BALLS),
+    (("grind_lofi", "graf_lofi"), _BALLS + _LOFI_ROWS),
     (("eye_swarm", "clay_eyes"), [("eye_look", "The eyes (video)", _turn(geoart98.LOOKS))] + _ILLU[:2]),
     (ILLUSIONS, _ILLU),
     (geoart103.ALL, [("fr_look", "Look", {"Random": "auto", "Smooth neon": "neon", "Flat colors": "pop", "Glowing paper": "paper", "Dithered": "dither"}),
@@ -46,6 +49,7 @@ LOOKS = (
 OWN_COLORS = "🎨 My own colors"
 _LIQUID = ("grind_lava", "grind_drip", "grind_slime")
 _LOFI = ("grind_lofi", "graf_lofi")
+HAS_BALLS = ("grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_fractal")
 # what can be given a color: (styles, [(part, what it is called, how many)])
 PAINT = ((_LIQUID, [("logo", "Letters", 1), ("liquid", "Liquid", 1), ("back", "Background", 4)]),
          (("grind_fractal",), [("logo", "Letters", 1), ("liquid", "Balls, lava", 1), ("back", "Tunnel", 4)]),
@@ -341,6 +345,9 @@ class MoreMode:
         self._own_logo_box()
         self._fx_box()
         rows = self._looks_of(getattr(self, "_s_style_keys", {}).get(self.s_style.get()))
+        self._panel_fill()
+        if self._panel_on():
+            rows = []                                                         # they are all in the panel
         old = getattr(self, "_s_looks_row", None)
         alive = bool(old is not None and old.winfo_exists())
         if alive and old.rows is rows:
@@ -355,9 +362,10 @@ class MoreMode:
         box.rows = rows
         box.pack(fill="x", pady=(8, 0))
         for i, (key, lab, names) in enumerate(rows):
+            box.columnconfigure(i % 4, weight=1, uniform="look")
             ttk.Label(box, text=lab, style="Hint.TLabel").grid(row=i // 4 * 2, column=i % 4, sticky="w", padx=(0, 10))
-            cb = ttk.Combobox(box, textvariable=self.s_looks[key], values=list(names), state="readonly", width=20 if len(rows) < 4 else 13)
-            cb.grid(row=i // 4 * 2 + 1, column=i % 4, sticky="w", padx=(0, 10))
+            cb = ttk.Combobox(box, textvariable=self.s_looks[key], values=list(names), state="readonly", width=8)
+            cb.grid(row=i // 4 * 2 + 1, column=i % 4, sticky="ew", padx=(0, 10))
             cb.bind("<<ComboboxSelected>>", lambda e: (self._metal_label(), self._simple_opt_changed("same")))
 
     def _looks_into(self, rp, style):
@@ -402,8 +410,9 @@ class MoreMode:
         if was:
             mem[was] = {k: v.get() for k, v in self.s_metal.items()}
         self._s_fx_name = name
+        first = {key: next(iter(names)) for _t, rows in (kind[2] if kind else ()) for key, _lab, names in rows if not isinstance(names, tuple)}
         for k, v in self.s_metal.items():
-            v.set(mem.get(name, {}).get(k, self._s_fx_first[k]))
+            v.set(mem.get(name, {}).get(k, first.get(k, self._s_fx_first[k])))
         win = getattr(self, "_s_metal_win", None)
         if win is not None and win.winfo_exists():
             win.destroy()
@@ -443,7 +452,7 @@ class MoreMode:
         if b is not None and b.winfo_exists() and kind:
             first = {key: 1.0 if isinstance(names, tuple) else next(iter(names.values())) for _t, rows in kind[2] for key, _lab, names in rows}
             n = sum(v != first[k] for k, v in self._metal_now().items())
-            what = {"metal": "Effects, balls, size", "graffiti": "Effects, size"}.get(kind[0], "Effects")
+            what = {"metal": "Pick everything", "graffiti": "Pick everything"}.get(kind[0], "Effects")
             b.configure(text=f"🎛 {what}{f' ({n})' if n else '…'}")
 
     def _metal_changed(self, _e=None):
@@ -455,12 +464,17 @@ class MoreMode:
         if now == getattr(self, "_s_metal_was", None):
             return
         self._s_metal_was = now
+        fits = self._fits()
+        if self._b_many() and fits and any(it["cur"]["style"] not in fits for it in self.b_items):      # the ones on the wall can't show it: others that can
+            return self._b_restart()
         if self._b_many():
             return self._b_redraw(now)
         self._simple_opt_changed("same")
 
     def _metal_open(self):
         """The window with all that can be changed on a metal logo. The designs behind it follow at once."""
+        if self.s_cat.get() in self._panel_cats():
+            return self._panel_turn()
         win = getattr(self, "_s_metal_win", None)
         if win is not None and win.winfo_exists():
             win.lift()
@@ -616,6 +630,223 @@ class MoreMode:
         except (ValueError, OSError) as e:
             messagebox.showinfo("Your own logo", str(e), parent=win)
 
+    # ------------------------------------------------------------- the panel: all that can be picked for a lettering, in one place
+    @staticmethod
+    def _panel_cats():
+        from simple_ui import LETTERING
+        return LETTERING
+
+    def _panel_on(self):
+        return self.s_cat.get() in self._panel_cats() and self.ui.get("panel", True)
+
+    def _panel_turn(self):
+        from vsg import jobs
+        self.ui["panel"] = not self.ui.get("panel", True)
+        jobs._save("ui.json", self.ui)
+        self._panel_sync()
+        self._simple_looks_box()
+
+    def _panel_sync(self):
+        """Show it or put it away: beside the list of categories where there is room, else in its place."""
+        from app import ScrollFrame
+        old = getattr(self, "_s_panel", None)
+        if old is not None:
+            old.destroy()
+        self._s_panel = None
+        rows = getattr(self, "_s_dial_row", None)
+        if rows is not None and rows.winfo_exists():
+            rows.destroy()
+        cat, on = self.s_cat.get(), self._panel_on()
+        if not on:
+            if not self.s_nav_box.winfo_ismapped():
+                self.s_nav_box.pack(side="left", fill="y")
+            if cat in self._panel_cats():
+                self._dial_row(self.s_extra, cat)
+            return
+        roomy = self.winfo_width() >= 1650
+        if roomy:
+            self.s_nav_box.pack(side="left", fill="y")
+        else:
+            self.s_nav_box.pack_forget()
+        box = self._s_panel = ttk.Frame(self.s_left, padding=(14, 10, 4, 10))
+        box.pack(side="left", fill="y")
+        if not roomy:
+            ttk.Button(box, text="‹  All categories", command=self._panel_turn).pack(fill="x", padx=(0, 8), pady=(0, 8))
+        hd = ttk.Frame(box)
+        hd.pack(fill="x", padx=(0, 8), pady=(0, 4))
+        ttk.Label(hd, text="PICK EVERYTHING", style="Caps.TLabel").pack(side="left")
+        ttk.Button(hd, text="↺ Reset", command=self._panel_reset).pack(side="right")
+        sf = ScrollFrame(box)
+        sf.pack(fill="both", expand=True)
+        sf.cv.configure(width=262, bg=ttk.Style().lookup("TFrame", "background") or ("#1c1c1c" if self.dark else "#fafafa"))
+        box.body = ttk.Frame(sf.body, padding=(0, 0, 8, 0))
+        box.body.pack(fill="both", expand=True)
+        box.style = None
+        self._panel_fill()
+
+    def _dial_row(self, into, cat):
+        row = self._s_dial_row = ttk.Frame(into)
+        row.pack(fill="x", pady=(6, 0))
+        for i, (key, lab) in enumerate(self._panel_cats()[cat]):
+            self._simple_dial(row, i, key, lab)
+
+    def _panel_fill(self):
+        """The rows of the panel for the chosen style; what a style doesn't have is grey."""
+        box = getattr(self, "_s_panel", None)
+        if box is None or not box.winfo_exists() or not self._panel_on():
+            return
+        style = getattr(self, "_s_style_keys", {}).get(self.s_style.get()) or ""
+        if box.style == (self.s_cat.get(), style):
+            return
+        box.style = (self.s_cat.get(), style)
+        f = box.body
+        for w in f.winfo_children():
+            w.destroy()
+        f.columnconfigure(0, weight=1)
+        r, kind = 0, self._fx_kind()
+        said = set()
+
+        def head(text, hint=""):
+            nonlocal r
+            ttk.Label(f, text=text, style="Accent.TLabel").grid(row=r, column=0, sticky="w", pady=(12 if r else 0, 2))
+            r += 1
+            if hint:
+                ttk.Label(f, text=hint, style="Hint.TLabel", wraplength=240, justify="left").grid(row=r, column=0, sticky="w")
+                r += 1
+
+        def pick(var, lab, names, go, has=True):
+            nonlocal r
+            ttk.Label(f, text=lab, style="Hint.TLabel").grid(row=r, column=0, sticky="w", pady=(3, 0))
+            cb = ttk.Combobox(f, textvariable=var, values=list(names), state="readonly" if has else "disabled", width=10)
+            cb.grid(row=r + 1, column=0, sticky="ew")
+            cb.bind("<<ComboboxSelected>>", go)
+            r += 2
+
+        def slide(key, lab, lo, hi, has=True):
+            nonlocal r
+            lb = ttk.Label(f, style="Hint.TLabel")
+            lb.grid(row=r, column=0, sticky="w", pady=(4, 0))
+            var = self.s_metal[key]
+
+            def moved(_v=None, by_hand=True):
+                if abs(var.get() - 1) < 0.04 and var.get() != 1:              # it catches at 100 %
+                    var.set(1.0)
+                lb.configure(text=f"{lab}  {var.get() * 100:.0f}%")
+                if by_hand:
+                    self._metal_changed()
+            sc = ttk.Scale(f, from_=lo, to=hi, variable=var, command=moved)
+            sc.grid(row=r + 1, column=0, sticky="ew")
+            if not has:
+                sc.state(["disabled"])
+            moved(by_hand=False)
+            r += 2
+        balls, wet = not style or style in HAS_BALLS, not style or style in HAS_BALLS + _LIQUID
+        for title, rows in kind[2]:
+            of_balls = title.startswith("Balls")
+            head({"Size": "Size and shape"}.get(title, "Balls" if of_balls else title), "" if not of_balls or balls else "This style has none. Choose Any style, or one with balls.")
+            for key, lab, names in rows:
+                said.add(key)
+                if isinstance(names, tuple):
+                    slide(key, lab, *names, has=balls or key != "ball_scale")
+                else:
+                    if key == "fx_balls" and style in _LIQUID:
+                        lab = "Liquid"
+                    pick(self.s_metal[key], lab, names, self._metal_changed, wet if key == "fx_balls" else balls or not of_balls)
+        for key, lab in self._panel_cats()[self.s_cat.get()]:
+            q = ttk.Frame(f)
+            q.grid(row=r, column=0, sticky="ew", pady=(4, 0))
+            self._simple_dial(q, 0, key, lab)
+            r += 1
+        more = [q for q in self._looks_of(style or None) if q[0] not in said]
+        if more:
+            head("Only this style")
+            for key, lab, names in more:
+                pick(self.s_looks[key], lab, names, lambda e: (self._metal_label(), self._simple_opt_changed("same")))
+        head("Tip", "Right-click a design and choose 🎯 Use this look: its effects and choices are copied here, and all new ones get them.")
+
+    def _panel_reset(self):
+        """All of it back to chance."""
+        self._metal_from({})
+        for key, _lab, names in self._looks_of(getattr(self, "_s_style_keys", {}).get(self.s_style.get())):
+            self.s_looks[key].set(next(iter(names)))
+        for v in self.s_dials.values():
+            v.set(1.0)
+        self._look_done()
+        self._b_restart() if self._b_many() else self._simple_next()
+
+    def _look_done(self):
+        """The choices were set all at once: tell the sliders and remember that nothing is waiting."""
+        self._s_metal_was, self._s_dials_was = self._metal_now(), {k: round(v.get(), 2) for k, v in self.s_dials.items()}
+        box = getattr(self, "_s_panel", None)
+        if box is not None and box.winfo_exists():
+            box.style = None
+            self._panel_fill()
+        else:
+            for show in getattr(self, "_s_dial_show", {}).values():
+                try:
+                    show()
+                except tk.TclError:
+                    pass
+        self._metal_label()
+
+    def _fits(self):
+        """The metal styles that have what was picked, or None when all do."""
+        if self.s_cat.get() != "Metal band logos":
+            return None
+        now, out = self._metal_now(), None
+        if any(now[k] != "auto" for k in ("ball_kind", "ball_move", "ball_many")) or now["ball_scale"] != 1.0:
+            out = [k for k in HAS_BALLS if k != "dot_eyes" or now["ball_kind"] in ("auto", "eye")]
+        if now["fx_balls"] != "none":
+            out = out or list(HAS_BALLS + _LIQUID)
+        if now["eye_look"] != "auto" and now["ball_kind"] not in ("eye", "mixed"):
+            out = ["dot_eyes"]
+        return out
+
+    def _look_of(self, c):
+        """The settings of a design with what it chose by itself filled in."""
+        p, made = dict(c["s"]["params"]), c.get("made") or {}
+        for k in ("fx_all", "fx_logo", "fx_balls", "fx_page"):
+            p[k] = made.get(k, "none" if p.get(k) in (None, "auto", "random", "mix") else p[k])
+        for k, v in made.items():
+            if k == "fx_grain" or p.get(k, "auto") in ("auto", "random", "mix"):
+                p[k] = v
+        return p
+
+    def _look_show(self, c, full=False):
+        """Set all choices to those of a design. full: also what it chose by chance."""
+        p = self._look_of(c) if full else c["s"]["params"]
+        self._looks_from(c["style"], p)
+        if self._fx_kind():
+            self._metal_from(p)
+        if self.s_cat.get() in self._panel_cats():
+            for k, v in self.s_dials.items():
+                v.set(p.get(k, 1.0))
+        self._look_done()
+
+    def _use_look(self, c):
+        """Every new design gets the style, the effects and all other choices of this one."""
+        if not c:
+            return
+        s = c["s"]
+        if self.b_focus:
+            self._b_unfocus()
+        self._like_end()
+        if self.s_cat.get() != s["category"]:
+            self._find_end()
+            self.s_cat.set(s["category"])
+            self.ui["simple_cat"] = s["category"]
+            self._simple_mark()
+            self._simple_cat_options()
+        self._b_pick_option(self.s_style, self._s_style_keys, c["style"])
+        self._look_show(c, True)
+        self._simple_looks_box()
+        self.b_view = "many"
+        self._b_still()
+        self._b_show()
+        self.update_idletasks()
+        self._b_restart()
+        self.status.configure(text="All new designs are made with this look. Change any part of it in the options, or press ↺ Reset")
+
     # ------------------------------------------------------------- more like this one
     def _more_like(self, c=None):
         """A wall of designs in the same style that come closest to this one: the same kind of layout, other details."""
@@ -638,8 +869,8 @@ class MoreMode:
         self.s_cat.set(s["category"])
         self._simple_mark()
         self._simple_cat_options()
-        self._looks_from(c["style"], s["params"])
         self._b_pick_option(self.s_style, self._s_style_keys, c["style"])
+        self._look_show(c)
         self._b_set_ratio(s)
         self.s_like = {"back": back, "id": f"{c['style']}|{c['seed']}|{s['params'].get('color_seed')}", "s": s, "season": c.get("season"),
                        "must": find.likeness(c["meta"], c["img"], c["seed"])}
@@ -657,8 +888,9 @@ class MoreMode:
         k = self.s_like
         p = dict(k["s"]["params"])
         p.pop("color_seed", None)
-        for key, _lab, names in self._looks_of(s["styles"][0]):
-            p[key] = s["params"][key]
+        kind = self._fx_kind(s["category"], s["styles"][0])
+        for key in [q[0] for q in self._looks_of(s["styles"][0])] + [q[0] for _t, rows in (kind[2] if kind else ()) for q in rows] + (list(self.s_dials) if s["category"] in self._panel_cats() else []):
+            p[key] = s["params"][key]                                         # what is picked by hand counts here too
         return dict(s, params=p, mood=s["mood"] if s["mood"] != "random" else k["s"]["mood"], season=s["season"] or k["s"]["season"], must=k["must"])
 
     def _like_end(self, back=False):

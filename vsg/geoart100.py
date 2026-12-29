@@ -69,6 +69,8 @@ class Screen:
         o.seed = rng.getrandbits(30)
         if picks.get("back") or picks.get("page"):
             o.scene = "trip"
+        if params.get().lofi_scene != "auto":
+            o.scene = params.get().lofi_scene
         q = picks.one("logo")
         if q:
             o.face, o.line, o.block = [mix(q, "#FFFFFF", 0.75), mix(q, "#FFFFFF", 0.15), q, mix(q, "#000000", 0.30)], mix(q, "#000000", 0.86), [mix(q, "#000000", 0.45), mix(q, "#000000", 0.70)]
@@ -161,6 +163,11 @@ class Screen:
             o.F, what = _field(rng, W, H)
         o.ring = _ring(C)
         o.with_ = ch(["balls", "balls", "balls", "lava", "lava", "lava", "both", "none"])
+        if params.get().lofi_with in ("balls", "lava", "both", "none"):
+            o.with_ = params.get().lofi_with
+        elif params.wants_balls() and o.with_ in ("lava", "none"):
+            o.with_ = "balls"
+        params.note(lofi_with=o.with_, lofi_scene=o.scene)
         o.glass = Glass(rng, W, H, ch(["glass", "glass", "mirror", "eye", "bubble"])) if o.with_ in ("balls", "both") else None
         if o.with_ in ("lava", "both"):
             v = rng.uniform

@@ -84,6 +84,7 @@ class Glass:
             many = MANY.get(ask.ball_many) or ch([0.6, 1.0, 1.0, 1.35])
             size = (SIZE.get(ask.ball_size) or ch([0.85, 1.0, 1.0, 1.15])) * min(4.0, max(0.15, ask.ball_scale))
             o.kind = kind
+            params.note(ball_kind=kind, ball_move=move, ball_many="few" if many < 0.8 else "some" if many < 1.5 else "many")
         o.tints = None
         if kind in ("tint", "gold"):
             o.dress(kind, rng)

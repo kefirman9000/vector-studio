@@ -54,7 +54,7 @@ class RenderParams:
     win_motion: str = "auto"      # how trails of computer windows move in videos (see winmove.WAYS)
     win_back: str = "auto"        # what lies behind them (see deskback.KINDS)
     finish: str = "auto"          # the liquid figures: flat | candy | chrome | foil | smooth | dots | inks | neon (geoart70.FINISH)
-    word_set: int = 3             # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
+    word_set: int = 4             # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
     blob_morph: str = "auto"      # soft 3D blobs in videos: how their shape changes (clay.MORPHS) ...
     blob_depth: str = "auto"      #   whether the view wobbles, so that they lie at different depths (clay.DEPTHS)
     blob_path: str = "auto"       #   ... and how they travel (clay.PATHS)
@@ -65,6 +65,8 @@ class RenderParams:
     ball_move: str = "auto"       #   what they do (geoart98.MOVES); classic: as designs made before there was a choice
     ball_many: str = "auto"       #   auto | few | some | many
     ball_size: str = "auto"       #   auto | small | big
+    lofi_with: str = "auto"       # low-res letterings: auto | balls | lava | both | none
+    lofi_scene: str = "auto"      #   what is behind: auto | trip | sky | sun | city | clouds | planet | check
     picks: str = ""               # colours picked by hand, part by part (vsg/picks.py)
     fr_look: str = "auto"         # fractal tunnels: neon | pop | paper | dither
     fr_pulse: str = "auto"        #   how strong the waves of light are: none | soft | strong
@@ -95,6 +97,35 @@ class RenderParams:
         if d and "blend_way" in d and "ball_move" not in d:
             old["ball_move"] = "classic"
         return cls(**{k: v for k, v in (d or {}).items() if k in names}, **old)
+
+
+MADE = contextvars.ContextVar("vector_studio_made", default=None)     # a dict: what a design chose where its settings left it to chance
+_MADE = {}
+
+
+def note(**said):
+    """A generator tells what it chose, so that more can be made with just that (Create, "Use this look")."""
+    d = MADE.get()
+    if d is not None:
+        d.update(said)
+
+
+def noted(key):
+    """All that was told about this design - also when a style remembered it and drew it without choosing again."""
+    d = MADE.get()
+    if d is None:
+        return {}
+    if len(_MADE) > 400:
+        _MADE.clear()
+    old = _MADE.setdefault(key, {})
+    old.update(d)
+    return dict(old)
+
+
+def wants_balls(p=None):
+    """Did somebody ask for something about the balls? Then a design of a style that may have them does."""
+    p = p or get()
+    return p.word_set >= 4 and (p.ball_kind not in ("auto", "") or p.ball_move not in ("auto", "classic") or p.ball_many != "auto" or p.ball_scale != 1.0 or p.fx_balls != "none")
 
 
 _current = contextvars.ContextVar("vector_studio_params", default=RenderParams())

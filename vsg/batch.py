@@ -185,6 +185,8 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
     if kind_mod in (calendars, planners):     # their own color schemes: a holiday would only mislabel them
         season = None
     rp = rp if isinstance(rp, params.RenderParams) else params.RenderParams.from_dict(rp or {})
+    if params.MADE.get() is not None:
+        params.MADE.get().clear()
     if rp.fx_all == "auto":
         from . import press
         rp = press.settle(rp, style, seed)
@@ -307,6 +309,8 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         info["season"] = season
         info["palette"] = f"{pal.mood} / {pal.name}"
         meta = metadata.build(info, rng)
+        if params.MADE.get() is not None:
+            info["made"] = params.noted((style, seed, W, H, season, repr(rp)))
         return doc, info, meta
     finally:
         _fonts.reset(ftoken)

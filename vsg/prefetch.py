@@ -47,15 +47,17 @@ def draw(category, style, seed, W, H, mood, season, params, preview=1100, words=
     """Runs in a worker process: build one design and its preview picture. words: from a search; the design has to show them
     (meta["_seed"] is the seed that did)."""
     from . import anim, batch, find
+    from . import params as settings
     from .export import render
     mod = batch.CATEGORIES[category][1]
-    tok = anim.QUICK.set(True)
+    tok, tok2 = anim.QUICK.set(True), settings.MADE.set({})
     try:
         doc, info, meta, used = find.make_one(mod, category, style, seed, W, H, mood, season, params, words)
-        meta["_seed"] = used
+        meta["_seed"], meta["_made"] = used, info.get("made") or {}
         img = render(doc, preview)
     finally:
         anim.QUICK.reset(tok)
+        settings.MADE.reset(tok2)
     return img, meta, info.get("season")
 
 

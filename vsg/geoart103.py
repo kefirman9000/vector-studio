@@ -440,6 +440,9 @@ def _make(rng, W, H, mode, day=None, logo=False):
     d = dict(mode=mode, nm=nm, dark=dark, C=C, hot=hot, look=look, n=n, zoom=min(1.95, max(1.26, grow)), rings=R, twist=ch([0.5, 0.5, 0.5, 0.0, 1.0]) if mode != "crystal" else ch([0.5, 0.5, 0.0]), skew=v(-0.5, 0.5) if mode == "flower" and rng.random() < 0.5 else 0,
                 wave=v(1.2, 2.0), every=v(1.9, 2.8), A=A, B=B, bead=v(0.40, 0.482), stone=v(0.06, 0.17), fold=dict(k=v(0.92, 1.42), sway=v(0.05, 0.20), ph=v(0, TAU), lean=v(0, TAU) if rng.random() < 0.5 else ch([0, math.pi / 4]),
                 off=(v(0, 1), v(0, 1)) if rng.random() < 0.45 else (0, 0), deep=rng.randint(4, 7), thick=v(0.018, 0.042), trap=v(1.8, 3.6), hum=v(4, 15), lines=rng.randrange(3), shift=rng.randrange(6), blend=v(0, 0.6)))
+    if q.fr_front == "auto" and params.wants_balls():                          # something was picked for the balls: there are some
+        front = q.ball_kind if q.ball_kind in ("glass", "mirror", "bubble", "eye", "mixed", "tint", "gold") else front if front not in ("none", "lava") else "glass"
+    params.note(fr_front=front, fr_look=look)
     d.update(day=day, front=front, own=more.randrange(10 ** 9), W=W, H=H, power={"none": 0.0, "soft": 0.32, "strong": 1.0}.get(q.fr_pulse, 0.58))
     d["every"] *= {"slow": 1.8, "fast": 0.5}.get(q.fr_speed, 1.0)
     if front == "lava":

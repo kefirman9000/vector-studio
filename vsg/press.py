@@ -68,15 +68,21 @@ def plan(seed, metal=False):
     one = lambda v: g.choice(some) if v == "random" else v if v in some or v == "jpeg" and metal else "none"
     if p.fx_all not in ("none", "auto", "mix"):
         a = one(p.fx_all)
-        got = {"page": a, "logo": a, "balls": [a] * 64}
+        part = lambda v: a if p.word_set < 4 or v in ("none", "auto", "mix") else one(v)        # what was picked for one part goes before
+        x, y, z = part(p.fx_page), part(p.fx_logo), part(p.fx_balls)
+        got = {"page": x, "logo": y, "balls": [z] * 64}
+        params.note(fx_all=a, fx_page=x if x != a else "none", fx_logo=y if y != a else "none", fx_balls=z if z != a else "none")
     elif p.fx_all == "mix":
         a, b, c = g.sample(some, 3)
         got = {"page": a, "logo": b, "balls": [c] * 64}
+        params.note(fx_all="none", fx_page=a, fx_logo=b, fx_balls=c)
     else:
         got = {"page": one(p.fx_page), "logo": one(p.fx_logo)}
         L = some + ["none"]
         off = g.randrange(len(L))
         got["balls"] = [L[(i + off) % len(L)] for i in range(64)] if p.fx_balls == "mix" else [one(p.fx_balls)] * 64
+        params.note(fx_all="none", fx_page=got["page"], fx_logo=got["logo"], fx_balls="mix" if p.fx_balls == "mix" else got["balls"][0])
+    params.note(fx_grain=p.fx_grain)
     got["grain"] = {"fine": 0, "coarse": 2}.get(p.fx_grain, 1)
     return got
 

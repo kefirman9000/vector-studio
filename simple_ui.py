@@ -182,8 +182,10 @@ class SimpleMode:
         f.rowconfigure(0, weight=1)
 
         # ---- left: what to make
-        nav = ttk.Frame(f, padding=(12, 10, 6, 10))
-        nav.grid(row=0, column=0, sticky="ns")
+        left = self.s_left = ttk.Frame(f)
+        left.grid(row=0, column=0, sticky="ns")
+        nav = self.s_nav_box = ttk.Frame(left, padding=(12, 10, 6, 10))
+        nav.pack(side="left", fill="y")
         ttk.Label(nav, text="WHAT TO MAKE", style="Caps.TLabel").pack(anchor="w", padx=4, pady=(0, 6))
         from fastui import NavList
         self.s_nav = NavList(nav, PICKS, self.s_cat, self._simple_pick, self.dark)
@@ -331,6 +333,7 @@ class SimpleMode:
             ttk.Button(rr, text=txt, command=lambda v=sc_: self._simple_rate(v)).pack(side="left", padx=(6, 0))
         self.s_fav_btn = ttk.Button(rr, text="☆ Favorite style  F", command=self._fav_toggle)
         self.s_fav_btn.pack(side="left", padx=(16, 0))
+        ttk.Button(rr, text="🎯 Use this look", command=lambda: self._use_look(self.s_cur)).pack(side="left", padx=(6, 0))
         ttk.Button(rr, text="✨ More like this  M", command=self._more_like).pack(side="left", padx=(6, 0))
         self.s_rate_lbl = ttk.Label(rr, text="", style="Hint.TLabel")
         self.s_rate_lbl.pack(side="left", padx=10)
@@ -664,12 +667,7 @@ class SimpleMode:
             en.pack(side="left")
             en.bind("<KeyRelease>", self._simple_word_typed)
             ttk.Button(pr, text="✕", width=3, command=lambda: (self.s_word.set(""), self._simple_word_go())).pack(side="left", padx=4)
-            ttk.Button(pr, text="↺ Reset sliders", command=self._simple_dials_reset).pack(side="left", padx=4)
             ttk.Label(box, text="Letters and numbers, up to 4 words. For designs you sell, don't use the name of a real band.", style="Hint.TLabel").pack(anchor="w")
-            row = ttk.Frame(self.s_extra)
-            row.pack(fill="x", pady=(6, 0))
-            for i, (key, lab) in enumerate(LETTERING[cat]):
-                self._simple_dial(row, i, key, lab)
             self._fx_turn()
             self._s_logo_line()
         elif cat == "Calendars":
@@ -688,6 +686,7 @@ class SimpleMode:
             row.destroy()
         if not self.s_line.winfo_children():
             ttk.Label(self.s_line, text="Click a design to look at it closer.", style="Hint.TLabel").pack(side="left")
+        self._panel_sync()
         self._simple_looks_box()                                              # (their rows went with the rest)
 
     def _s_logo_line(self):
@@ -723,12 +722,13 @@ class SimpleMode:
             cb.bind("<<ComboboxSelected>>", pick)
 
     # ---- the sliders of the lettering categories: they redraw the designs on screen, not new ones
-    def _simple_dial(self, row, col, key, label):
+    def _simple_dial(self, row, col, key, label, at_row=0):
         var = self.s_dials[key]
         lo, hi = DIALS[key]
         at = tk.DoubleVar(value=0.0)                                          # -1 .. 1, the design as it is in the middle
-        head = ttk.Label(row, style="Hint.TLabel", width=17)
-        head.grid(row=0, column=col, sticky="w", padx=(0, 10))
+        head = ttk.Label(row, style="Hint.TLabel")
+        row.columnconfigure(col, weight=1, uniform="dial")
+        head.grid(row=at_row, column=col, sticky="w", padx=(0, 10))
 
         def show():
             v = var.get()
@@ -743,7 +743,7 @@ class SimpleMode:
             var.set(1 + v * (1 - lo) if v < 0 else 1 + (hi - 1) * v ** 1.6)
             show()
             self._b_later("_simple_dials_go", 450)
-        ttk.Scale(row, from_=-1, to=1, variable=at, length=116, command=moved).grid(row=1, column=col, sticky="w", padx=(0, 10))
+        ttk.Scale(row, from_=-1, to=1, variable=at, length=60, command=moved).grid(row=at_row + 1, column=col, sticky="ew", padx=(0, 10))
         self._s_dial_show = getattr(self, "_s_dial_show", {})
         self._s_dial_show[key] = show
         show()
@@ -961,6 +961,8 @@ class SimpleMode:
         mod = batch.CATEGORIES[cat][1]
         styles = [any_style] if any_style else [k for k in mod.STYLES if (k != "festive" or season) and not (batch.icons_rest() and batch.is_icon(cat, k))]
         styles = styles or list(mod.STYLES)
+        if self.s_cat.get() == cat and not any_style:
+            styles = [k for k in styles if k in (self._fits() or styles)] or styles      # something was picked that only some styles have
         pick = getattr(self, "_s_style_keys", {}).get(self.s_style.get())
         if video_style:
             styles = [video_style]
@@ -1204,7 +1206,7 @@ class SimpleMode:
                     if self._pf_key == sig:
                         self._pf_inflight = max(0, self._pf_inflight - 1)
                         if ok:
-                            buf.append({"s": s, "style": style, "seed": meta.pop("_seed", seed), "img": img, "meta": meta, "season": season})
+                            buf.append({"s": s, "style": style, "seed": meta.pop("_seed", seed), "made": meta.pop("_made", {}), "img": img, "meta": meta, "season": season})
                     if ok:
                         self.q.put((None, {"pf_done": True}))
                 fut.add_done_callback(done)
@@ -1224,7 +1226,7 @@ class SimpleMode:
                     except Exception:
                         continue
                     if self._pf_key == sig:
-                        buf.append({"s": s, "style": style, "seed": meta.pop("_seed", seed), "img": img, "meta": meta, "season": season})
+                        buf.append({"s": s, "style": style, "seed": meta.pop("_seed", seed), "made": meta.pop("_made", {}), "img": img, "meta": meta, "season": season})
                         made += 1
             finally:
                 self._pf_running = False
@@ -1793,9 +1795,10 @@ class SimpleMode:
         def work():
             try:
                 from vsg import anim, find
+                params.MADE.set({})
                 anim.QUICK.set(True)                 # (this thread only draws this one)
                 doc, info, meta, used = find.make_one(mod, s["category"], style, seed, s["W"], s["H"], s["mood"], s["season"], s["params"], s.get("must", ()) if new else ())
-                cur = {"s": s, "style": style, "seed": used, "meta": meta, "season": info.get("season")}
+                cur = {"s": s, "style": style, "seed": used, "meta": meta, "season": info.get("season"), "made": info.get("made") or {}}
                 if side > 500:                       # a quick small version first, so there is no blank wait
                     self.q.put((None, {"sprev": (gen, dict(cur, img=render(doc, 420), rough=True))}))
                 if gen != self.s_gen:

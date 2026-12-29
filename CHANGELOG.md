@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.270.0
+
+- **Pick everything** (Metal logos and Graffiti): one panel with every choice in place of a pop-up and rows that ran off the screen: effects for the logo, the balls or liquid, the background or the whole picture, what the balls are and do, sizes, and all shape sliders. On large windows it stands beside the category list, on small ones in its place.
+- **Use this look**: right-click a design (or press the button under an opened one) and its style, effects and choices are copied into the options, also those it made by chance. All new designs and batches get them.
+- Picking something about balls with "Any style" now shows only styles that have balls. Choices a style doesn't have are grey.
+- Effects can be combined: one for the whole picture and others for single parts.
+- "More like this" follows the effects and sliders you pick.
+- Low-res letterings: choose what is with them (balls, lava, both, nothing) and what is behind them.
 ## 1.269.0
 
 - **Bending tunnel** (Retro 3D & dither): an op art tunnel of glowing panes, checks, hoops, dots, bricks or triangles that bends away into the dark. In videos you fly through it without end.

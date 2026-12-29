@@ -193,7 +193,7 @@ class BrowseMode:
             def done(f, gen=gen, iid=iid, s=s, style=style, seed=seed):
                 try:
                     img, meta, season = f()
-                    cur = {"s": s, "style": style, "seed": meta.pop("_seed", seed), "img": img, "meta": meta, "season": season}
+                    cur = {"s": s, "style": style, "seed": meta.pop("_seed", seed), "made": meta.pop("_made", {}), "img": img, "meta": meta, "season": season}
                 except BaseException as e:
                     if type(e).__name__ == "BrokenProcessPool":
                         prefetch.mark_broken()
@@ -530,6 +530,7 @@ class BrowseMode:
         m.add_command(label="↩ Undo the last change", command=lambda: self._b_act(it, "undo"), state="normal" if it["old"] else "disabled")
         m.add_separator()
         p = (c["s"]["category"], c["style"])
+        m.add_command(label="🎯 Use this look: make more with these effects and choices", command=lambda: self._use_look(c))
         m.add_command(label="✨ More like this one   (M)", command=lambda: self._more_like(c))
         m.add_command(label="🌟 Remove this style from favorites" if p in self.s_favs else "🌟 Add this style to favorites   (F)", command=lambda: self._fav_toggle(p))
         m.add_command(label=f"Only show this style: {lab}", command=lambda: self._b_act(it, "style"))
@@ -546,7 +547,7 @@ class BrowseMode:
     # ------------------------------------------------------------- open one, edit it, go back
     def _b_vars(self):
         return (self.s_style, self.s_size, self.s_mood, self.s_holiday, self.s_bg, self.s_detail, self.s_scale, self.s_font, self.s_place, self.s_word, self.s_year,
-                self.s_week, self.s_layout, self.s_theme, *self.s_looks.values())
+                self.s_week, self.s_layout, self.s_theme, *self.s_looks.values(), *self.s_metal.values(), *self.s_dials.values())
 
     def _b_set_ratio(self, s):
         """Show the shape of a design in the Aspect ratio menu."""
@@ -565,8 +566,8 @@ class BrowseMode:
         self.s_cat.set(s["category"])
         self._simple_mark()
         self._simple_cat_options()
-        self._looks_from(cur["style"], s["params"])
         self._b_pick_option(self.s_style, self._s_style_keys, cur["style"])
+        self._look_show(cur)
         self._b_set_ratio(s)
         self._b_still()
         self._b_show()
