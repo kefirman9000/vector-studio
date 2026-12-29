@@ -12,7 +12,7 @@ from .core import Doc, Shape, polygon
 from .geoart61 import _out, _pixels
 from .geoart76 import _gone
 from .geoart92 import grind_haze
-from .geoart98 import BALLS, N, Glass, _jumps, _leaps, _paint, _still
+from .geoart98 import BALLS, N, Glass, _jumps, _leaps, _paint, _spots, _still
 from .retro3d import BAYER
 
 TAU = math.tau
@@ -97,6 +97,7 @@ class Swarm(Glass):
             if len(A) >= 60 * w * h / 1.78:
                 break
         o.R = [q[2] for q in A]
+        o.home = [(W / 2 + q[0] * o.m, H / 2 + q[1] * o.m) for q in A]
         S = [(v(0, 1), ch([-1, 1])) for _ in A]
         o.where = lambda t: [(x + 0.010 * math.sin(TAU * (k * t * g + c)), y + 0.010 * math.cos(TAU * (k * t * g + c))) for (x, y, _r), (c, g) in zip(A, S)]
         o.fly = v(0, 1), ch([(1, 2), (2, 1), (2, 3), (1, 1)]), anim.per_loop(9)
@@ -104,9 +105,10 @@ class Swarm(Glass):
     def gaze(o, i, x, y, t):
         a, (p, q), k = o.fly                                                  # something flies about over the page: they all watch it
         if _jumps(int(a * 1e6)):                                              # it leaps about, and they all leap after it, each a moment later
-            import random
-            m_, n_, f = _leaps(int(a * 1e9) , 1.05)
-            at = [(o.W * (0.5 + 0.46 * random.Random(f"{a}x{j}").uniform(-1, 1)), o.H * (0.5 + 0.44 * random.Random(f"{a}y{j}").uniform(-1, 1))) for j in (m_, n_)]
+            own, n = int(a * 1e9), anim.per_loop(1.05)
+            m_, n_, f = _leaps(own, 1.05, 0.13 * o.turn[i % 64][0])
+            at = [(o.W * (0.5 + 0.48 * u), o.H * (0.5 + 0.46 * v)) for u, v in (_spots(own, n)[j] for j in (m_, n_))]
+            x, y = o.home[i]                                                  # (seen from where the eye is at home: it sways a little, its look does not)
             ends = []
             for fx, fy in at:
                 dx, dy = (fx - x) / o.m, (fy - y) / o.m

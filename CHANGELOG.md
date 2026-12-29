@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.270.1
+
+- **Natural eyes really jump**: in most eyeball videos the choice was lost while the pictures were painted, so the eyes only drifted. Now they hold still, also while they hover or bounce, and snap to a clearly different spot about once a second. "Random" picks natural eyes four times out of five. "Slow glide" is still there.
+- All painted videos now follow their real length and settings while they are painted.
+
 ## 1.270.0
 
 - **Pick everything** (Metal logos and Graffiti): one panel with every choice in place of a pop-up and rows that ran off the screen: effects for the logo, the balls or liquid, the background or the whole picture, what the balls are and do, sizes, and all shape sliders. On large windows it stands beside the category list, on small ones in its place.

@@ -45,24 +45,61 @@ MANY, SIZE = {"few": 0.45, "some": 1.0, "many": 1.9}, {"small": 0.68, "big": 1.4
 LOOKS = {"auto": "Random", "jump": "Natural (jump to the next spot)", "glide": "Slow glide"}
 
 
-def _leaps(own, period=0.95):
-    """Eyes that leap: (the last thing looked at, the next one, how far on the way 0..1), numbers of things. They rest a while on each, and
-    are there within a few hundredths of a second."""
+def _cuts(own, n):
+    """When an eye leaps, 0..1 of the loop: some looks last long, some are short."""
     import random
-    n, secs = anim.per_loop(period), anim.seconds()
     g = random.Random(own)
-    cut = sorted((i + g.uniform(-0.32, 0.32)) / n for i in range(n))
-    t = (anim.t() or 0.0) % 1.0
+    w = [g.choice([0.55, 0.8, 1.0, 1.3, 1.7]) for _ in range(n)]
+    at, out = g.random() / n, []
+    for q in w:
+        out.append(at % 1.0)
+        at += q / sum(w)
+    return sorted(out)
+
+
+def _leaps(own, period=1.0, late=0.0):
+    """Eyes that leap: (the last thing looked at, the next one, how far on the way 0..1), numbers of things. They rest quite still on each, and
+    are at the next within two or three pictures. late: seconds by which this eye is behind the others."""
+    n, secs = anim.per_loop(period), anim.seconds()
+    cut = _cuts(own, n)
+    t = ((anim.t() or 0.0) - late / max(0.1, secs)) % 1.0
     i = max((q for q in range(n) if cut[q] <= t), default=-1)
-    a = ((t - cut[i]) if i >= 0 else t + 1 - cut[-1]) * secs / 0.075
-    a = min(1.0, a)
-    return (i - 1) % n, i % n, a * a * (3 - 2 * a)
+    a = min(1.0, ((t - cut[i]) if i >= 0 else t + 1 - cut[-1]) * secs / 0.042)
+    return (i - 1) % n, i % n, a
+
+
+_SPOTS = {}
+
+
+def _spots(own, n, far=0.32):
+    """n places to look at, (sideways, down) within 0..1, each well away from the one before - the first from the last too. Now and then straight ahead."""
+    import random
+    key = (own, n, far)
+    if key not in _SPOTS:
+        if len(_SPOTS) > 4000:
+            _SPOTS.clear()
+        g, out = random.Random(f"s{own}"), []
+        for j in range(n):
+            best = None
+            for _ in range(60):
+                a, r = g.uniform(0, TAU), g.uniform(0.0, 0.15) if g.random() < 0.18 else g.uniform(0.65, 1.0)
+                q = (r * math.cos(a), r * math.sin(a))
+                near = min([math.dist(q, out[-1])] if out else [9], default=9)
+                if j == n - 1 and n > 1:
+                    near = min(near, math.dist(q, out[0]))
+                if best is None or near > best[0]:
+                    best = (near, q)
+                if near > 2 * far:
+                    break
+            out.append(best[1])
+        _SPOTS[key] = out
+    return _SPOTS[key]
 
 
 def _jumps(seed):
     """Do the eyes of this design leap?"""
     q = params.get().eye_look
-    return q == "jump" or q != "glide" and seed % 2 == 0
+    return q == "jump" or q != "glide" and seed % 5 != 0
 
 
 class Glass:
@@ -275,11 +312,17 @@ class Glass:
         """Where eye i looks: (sideways, down), as the sine of the angle."""
         a, b, g, c = o.turn[i % 64]
         if _jumps(int(o.turn[0][0] * 1e6)):
-            p, q, f = _leaps(int(a * 1e9))
-            import random
-            z = [(random.Random(f"{b}{j}").uniform(-1, 1), random.Random(f"{c}{j}").random()) for j in (p, q)]
-            mid = math.atan2(o.H / 2 - y, o.W / 2 - x)
-            L = [((0.18 + 0.34 * r) * math.cos(mid + 2.2 * d * abs(d)), (0.18 + 0.34 * r) * math.sin(mid + 2.2 * d * abs(d))) for d, r in z]
+            own, n = int(a * 1e9), anim.per_loop(1.0)
+            p, q, f = _leaps(own)
+            S = _spots(own, n)
+            L = []
+            for j in (p, q):                                                  # between two leaps it does not stir, however its ball moves
+                if (own + j) % 3 == 0:                                        # a look at the word, from where the ball was as it leapt
+                    bx, by = o.where(_cuts(own, n)[j])[i]
+                    to = math.atan2(-by, -bx)
+                    L.append((0.46 * math.cos(to), 0.46 * math.sin(to)))
+                else:
+                    L.append((0.52 * S[j][0], 0.52 * S[j][1]))
             return L[0][0] + (L[1][0] - L[0][0]) * f, L[0][1] + (L[1][1] - L[0][1]) * f
         k = anim.per_loop(6)
         to = math.atan2(o.H / 2 - y, o.W / 2 - x)                             # at the word most of the time, and about it

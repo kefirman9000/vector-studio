@@ -470,6 +470,28 @@ def _turned(mod, style, seed, W, H, mood, season, params, tt, secs):
     return doc, dict(info), dict(meta)
 
 
+def _in_time(doc, p, tt, seed, act, secs, illu):
+    """A picture that is painted is painted later, when draw() is over: it is to know the time, the length and the settings of the video even then."""
+    look = getattr(doc, "paint", None)
+    if look is None:
+        return
+    look = getattr(look, "plain", look)
+    from . import params as _pp
+    p = p if isinstance(p, _pp.RenderParams) else _pp.RenderParams.from_dict(p or {})
+
+    def paint(w, h):
+        toks = [(v, v.set(q)) for v, q in ((_T, tt), (_SEED, seed), (_ACT, act if act in ("calm", "lively", "clay") else None), (_SECS, secs), (_ILLU, illu))]
+        tok = _pp.use(p)
+        try:
+            return look(w, h)
+        finally:
+            _pp.reset(tok)
+            for v, q in toks:
+                v.reset(q)
+    paint.plain = look
+    doc.paint = paint
+
+
 def draw(mod, style, seed, W, H, mood, season, params, tt, act=None, secs=10.0, frame=None):
     """The design at loop time tt (None = the still picture). frame: a crop window, see reframe()."""
     from . import batch
@@ -499,6 +521,7 @@ def draw(mod, style, seed, W, H, mood, season, params, tt, act=None, secs=10.0, 
                 press.dress(doc, None, style, seed)
             finally:
                 _pp.reset(tok6)
+        _in_time(doc, params, tt, seed, act, secs, (ask("illu_speed"), ask("illu_way")))
         return doc, info, meta
     finally:
         _T.reset(tok)

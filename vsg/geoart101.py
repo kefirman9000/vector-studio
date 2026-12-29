@@ -8,7 +8,7 @@ import numpy as np
 from . import anim, clay, params
 from .core import Doc, mix
 from .geoart61 import _balls, _march, _out, _pixels, _soft
-from .geoart98 import N, _leaps, _jumps
+from .geoart98 import N, _jumps, _leaps, _spots
 from .geoart99 import _field, _ring, _set
 
 TAU = math.tau
@@ -181,8 +181,9 @@ def _look(d, i, own, x, y, t):
         a = q.uniform(0, TAU)
         return 0.30 * math.cos(a), 0.24 * math.sin(a)
     if _jumps(d["wob"]):
-        p, n, f = _leaps(own if d["wob"] % 3 else d["wob"], 1.0)
-        z = [(0.34 * random.Random(f"{own}x{j}").uniform(-1, 1), 0.28 * random.Random(f"{own}y{j}").uniform(-1, 1)) for j in (p, n)]
+        who = own if d["wob"] % 3 else d["wob"]
+        p, n, f = _leaps(who, 1.0)
+        z = [(0.36 * u, 0.30 * v) for u, v in (_spots(own, anim.per_loop(1.0))[j] for j in (p, n))]
         return z[0][0] + (z[1][0] - z[0][0]) * f, z[0][1] + (z[1][1] - z[0][1]) * f
     a = TAU * anim.per_loop(5.0) * t
     fx, fy = 0.5 + 0.42 * math.sin(a), 0.5 + 0.40 * math.sin(2 * a + 0.8)
