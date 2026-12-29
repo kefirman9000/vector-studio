@@ -13,6 +13,7 @@ TAU = math.tau
 MORPHS = {"auto": "Auto", "clay": "Claymation (choppy shapes, smooth turning)", "smooth": "Smooth"}
 DEPTHS = {"auto": "Auto", "wobble": "3D wobble", "flat": "Flat"}
 PATHS = {"auto": "Auto", "bounce": "Bounce off the edges", "hover": "Hover", "scroll": "Run across", "still": "Stay in place"}
+LOOKS = {"auto": "Random", "clay": "As designed", "glow": "Glow in the dark green"}
 A_SECOND = {"clay": 8, "smooth": 24}                                          # so many new shapes a second; how a blob turns and where it is stay smooth
 STYLES = {"cmyk_blobs", "dither_blobs", "blob_type", "clay_eyes", "blob_orbit", "blob_tumble"}
 
@@ -26,6 +27,35 @@ def morph():
     if anim._ACT.get() == "clay":                                             # Movement: Claymation, in the Videos window
         return "clay"
     return p if p in A_SECOND else _pick("morph", ["clay", "clay", "smooth"])
+
+
+def glows(rng):
+    """Is this one made of green stuff that glows in the dark? Asked for, or now and then by chance (never in designs from before there was any).
+    -> (its name, the dark page as it is lit up, the blobs from their rim to the brightest spot), or None. rng is only looked at."""
+    import random
+
+    from . import picks
+    p = params.get()
+    look, r = p.blob_look, random.Random(repr(rng.getstate()[1][:4]) + "glow")
+    if look == "auto" and (p.word_set < 5 or r.random() > 0.14 or p.background not in ("palette", "dark") or picks.get("back") or picks.one("page")):
+        look = "clay"
+    params.note(blob_look="glow" if look == "glow" else "clay")
+    return r.choice(GREEN) if look == "glow" else None
+
+
+GREEN = [("Glow In The Dark Green", ["#020705", "#05200F", "#084A24", "#0E7A3C", "#1FB357"], ["#0B6B38", "#1FBF56", "#6BF06A", "#C8FF8A", "#F6FFD2"]),
+         ("Radioactive Green", ["#030805", "#0A2409", "#1A500F", "#328516", "#57B820"], ["#2F7F12", "#6CCB1E", "#B6F53A", "#E6FF8C", "#FBFFDA"]),
+         ("Phosphor Green", ["#01060A", "#03211F", "#064B3E", "#0B7F62", "#17B98A"], ["#0A6B55", "#14C08A", "#4DF5AE", "#B4FFD0", "#F2FFF4"])]
+
+
+def halo(rows, cols, L):
+    """The light round things that glow: 0..1 for every pixel. L: [(x, y, half size)]."""
+    y, x = np.mgrid[0:rows, 0:cols].astype(np.float32) + 0.5
+    m, out = min(rows, cols), np.zeros((rows, cols), np.float32)
+    for a, b, r in L:
+        d = np.maximum(np.hypot(x - a, y - b) - r * 0.75, 0) / (0.035 * m + 0.75 * r)
+        out += (0.62 * np.exp(-1.5 * d) + 0.10 * np.exp(-0.45 * d)) * min(1.0, r / (0.05 * m))
+    return np.clip(1 - np.exp(-1.15 * out), 0, 1)
 
 
 def path(of):

@@ -3,7 +3,7 @@ styles have (motion illusions, soft blobs)."""
 import tkinter as tk
 from tkinter import colorchooser, ttk
 
-from vsg import anim, batch, clay, geoart67, geoart76, geoart98, geoart103, geoart104, geoart107, geoart108, geoart109, picks, press, ratings
+from vsg import anim, batch, clay, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, picks, press, ratings
 
 FAVORITES = "Favorites"
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
@@ -40,6 +40,7 @@ METAL = (("Effects", _POOL(press.METAL_FX, {"The logo": "logo", "The balls or li
          ("Balls (styles that have them)", [("ball_kind", "Kind", _turn(geoart98.KINDS)), ("ball_move", "What they do", _turn(geoart98.MOVES)),
                                             ("eye_look", "Eyes", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS)), ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})]),
          ("Liquid", _LIQ),
+         ("Liquid blobs on top", [("lava_top", "Blobs over the logo", _turn(geoart110.TOPS)), ("lava_zoom", "Their size", _turn(geoart110.TOP_ZOOMS)), ("lava_colors", "Their colors", _turn(geoart110.COLORS))]),
          ("Size", [("logo_size", "Logo", (0.2, 1.6)), ("ball_scale", "Balls", (0.2, 3.5))]))
 _GRAIN = ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})
 _ALL = ("fx_all", "Whole picture", {**_turn(press.METAL_FX), "A mix, every part its own": "mix"})
@@ -49,14 +50,14 @@ SCENE = (("Effects", _POOL(press.METAL_FX, {"The hearts and shapes": "logo", "Th
 ONE = (("Effects", _POOL(press.METAL_FX, {})[:1] + [_LOW, ("fx_all", "Or this one", _turn(press.METAL_FX)), _GRAIN]), ("Shapes and lines", KNOBS))          # any other style: one picture all over
 
 _MANY = {"None": "none", "One blob": "1", "Two blobs": "2", "Three blobs": "3", "A few (one in five)": "few", "Half of them": "half"}
-BLOBS = (("Single blobs", [("fx_b_" + k, v, _MANY) for k, v in press.BLOB_FX.items() if k not in ("none", "random")] + [("fx_b_who", "Which ones", {"Any": "auto", "The largest": "big", "The smallest": "small"})]),
+BLOBS = (("Single blobs", [("fx_b_" + k, v, _MANY) for k, v in press.BLOB_FX.items() if k not in ("none", "random")] + [("fx_b_who", "Which ones", {"Any": "auto", "Any (2nd pick)": "b", "Any (3rd pick)": "c", "Any (4th pick)": "d", "The largest": "big", "The smallest": "small"})]),
          ("Effects", [("fx_balls", "All other blobs", _turn({**press.BLOB_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "The background", _turn(press.BLOB_FX)), _LOW, _GRAIN]))
 
 
 def _parted(style, _kept={}):
     """The rows of a style that tells its parts itself: an effect for every one of them."""
     if style not in _kept:
-        if style in ("blob_orbit", "blob_tumble"):
+        if style in ("blob_orbit", "blob_tumble", "lava_lines"):
             return BLOBS
         parts = press.parted()[style]
         _kept[style] = (("Effects", _POOL(press.METAL_FX, {v: k[3:] for k, v in parts.items()}) + [_LOW, _ALL] + [(k, v, _turn(press.METAL_FX)) for k, v in parts.items()] + [_GRAIN]), ("Shapes and lines", KNOBS))
@@ -68,6 +69,7 @@ _HOW_MANY = ("ball_many", "Balls: how many", {"Random": "auto", "Few": "few", "S
 _BALLS = [("ball_kind", "Balls", _turn(geoart98.KINDS)), _MOVE, _HOW_MANY, ("eye_look", "Eyeballs look about", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS))]
 _LOFI_ROWS = [("lofi_with", "What is with it", {"Random": "auto", "Balls": "balls", "Lava": "lava", "Lava and balls": "both", "Nothing": "none"}),
               ("lofi_scene", "Behind it", {"Random": "auto", "Trippy": "trip", "Sky": "sky", "Sunset": "sun", "City": "city", "Clouds": "clouds", "Planet": "planet", "Checkered floor": "check"})]
+_GLOW = ("blob_look", "Look", _turn(clay.LOOKS))
 LOOKS = (
     (("fractal_dive",), [("dive_shape", "Shape", _turn(geoart108.SHAPES)), ("dive_look", "Look", _turn(geoart108.LOOKS)), ("dive_speed", "Speed (video)", _turn(geoart108.SPEEDS))]),
     (("lava_classic",), [("lamp_wax", "Wax", _turn(geoart107.WAXES)), ("lamp_metal", "Metal", _turn(geoart107.METALS)), ("lamp_dots", "Base", _turn(geoart107.DOTS)), ("lamp_room", "Where it stands", _turn(geoart107.ROOMS)),
@@ -84,7 +86,10 @@ LOOKS = (
                      ("fr_speed", "Zoom speed", {"Normal": "auto", "Slow": "slow", "Fast": "fast"}),
                      ("fr_front", "In front", {"Random": "auto", "Nothing": "none", "Lava": "lava", "Glass marbles": "glass", "Mirror balls": "mirror", "Bubbles": "bubble", "Eyeballs": "eye", "Colored glass": "tint", "Gold balls": "gold", "A mix": "mixed"}),
                      _MOVE, _HOW_MANY, ("eye_look", "Eyes (video)", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS))]),
-    (("blob_tumble",), [("blob_roll", "Arrangement", _turn(geoart109.KINDS)), ("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()})]),
+    (("lava_lines",), [("lava_back", "Behind the blobs", _turn(geoart110.BACKS)), ("lava_on", "On the blobs", _turn(geoart110.ONS)), ("lava_zoom", "Zoom", _turn(geoart110.ZOOMS)), ("lava_colors", "Blob colors", _turn(geoart110.COLORS))]),
+    (("blob_tumble",), [_GLOW, ("blob_roll", "Arrangement", _turn(geoart109.KINDS)), ("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()})]),
+    (("blob_orbit",), [_GLOW, ("blob_group", "Arrangement", _turn(geoart102.GROUPS)), ("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()})]),
+    (("dither_blobs",), [_GLOW, ("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()}), ("blob_path", "They travel (video)", {v: k for k, v in clay.PATHS.items()}), ("blob_depth", "Depth (video)", {v: k for k, v in clay.DEPTHS.items()})]),
     (clay.STYLES, [("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()}),
                    ("blob_path", "They travel (video)", {v: k for k, v in clay.PATHS.items()}),
                    ("blob_depth", "Depth (video)", {v: k for k, v in clay.DEPTHS.items()})]),
@@ -225,11 +230,13 @@ class MoreMode:
         cat = self.s_cat.get()
         self._s_style_keys, self._s_style_cats = {ANY_STYLE: None}, {}
         if cat == FAVORITES:
-            for p in self.s_favs:
+            for p in [q for q in self.s_favs if self._vid_only() is None or q[1] in self._vid_only().get(q[0], ())] or self.s_favs:
                 lab = f"{self._style_name(p)}  ·  {p[0]}"
                 self._s_style_keys[lab], self._s_style_cats[lab] = p[1], p[0]
         else:
             rows = [(k, lab) for k, lab in batch.CATEGORIES[cat][1].STYLES.items() if k != "festive"]
+            move = set(self._vid_cut({cat: [k for k, _l in rows]})[cat])
+            rows = [r for r in rows if r[0] in move]
             fav = {k for c, k in self.s_favs if c == cat}
             for k, lab in [r for r in rows if r[0] in fav] + [r for r in rows if r[0] not in fav]:
                 self._s_style_keys[("🌟 " if k in fav else "") + lab + ("  (hidden)" if (cat, k) in ratings.HIDDEN else "")] = k

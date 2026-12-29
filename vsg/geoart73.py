@@ -139,6 +139,9 @@ def _finer(A, k):
 
 
 def lava_lines(rng, W, H, pal=None):
+    if params.get().word_set >= 5:                                            # (designs from before stay as they were)
+        from . import geoart110
+        return geoart110.draw(rng, W, H)
     ch, v = rng.choice, rng.uniform
     want = params.get().background
     P = [q for q in PAIRS if (luminance(q[1]) < 0.06 if want == "dark" else luminance(q[1]) > 0.7 if want in ("white", "light") else True)] or PAIRS
@@ -416,5 +419,5 @@ def lava_orbs(rng, W, H, pal=None):
     return doc, inf
 
 
-STYLES = {"lava_poster": "Poster type bent by lava (type a word)", "lava_lines": "Lava in op art stripes", "lava_tiles": "Lava across color tiles", "lava_windows": "Lava lamp in computer windows", "lava_orbs": "Lava in glass balls and planets"}
+STYLES = {"lava_poster": "Poster type bent by lava (type a word)", "lava_lines": "Lava on stripes, rings, dots and other patterns", "lava_tiles": "Lava across color tiles", "lava_windows": "Lava lamp in computer windows", "lava_orbs": "Lava in glass balls and planets"}
 GENERATORS = {"lava_poster": lava_poster, "lava_lines": lava_lines, "lava_tiles": lava_tiles, "lava_windows": lava_windows, "lava_orbs": lava_orbs}

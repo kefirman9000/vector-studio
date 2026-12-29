@@ -637,7 +637,9 @@ class SimpleMode:
             return
         _kind, mod = self._simple_mod()
         n = len([k for k in mod.STYLES if k != "festive"])
-        self.s_head_hint.configure(text=f"{n} styles")
+        V = self._vid_only()
+        moving = [k for k in mod.STYLES if k in V.get(cat, ())] if V is not None else []
+        self.s_head_hint.configure(text=f"{n} styles" if V is None else f"{len(moving)} of {n} styles make a video" if moving else "none of these make a video: showing all")
         self._s_fill_styles()
         self._s_busy_opts = True
         self.s_style.set(ANY_STYLE)
@@ -942,7 +944,7 @@ class SimpleMode:
             pools, rw = found["pools"], {k: f * rw.get(k, 1.0) for k, f in found["weights"].items()}
         else:
             pools = {c: styles for c in cats} if styles else batch.awake(cats, season)
-        got = shuffle.pick(pools, self._shown, rw, mix)
+        got = shuffle.pick(self._vid_cut(pools), self._shown, rw, mix)
         shuffle.remember(self._shown, *got)
         self.ui["shown_designs"] = shuffle.dump(self._shown)
         self._shown_n = getattr(self, "_shown_n", 0) + 1
@@ -976,7 +978,7 @@ class SimpleMode:
             cat, any_style = self._shuffle_pick(None, found=found) if found else self._shuffle_pick(list(batch.CATEGORIES), season, self._cat_mix() if hasattr(self, "_cat_mix") else None)
         mod = batch.CATEGORIES[cat][1]
         styles = [any_style] if any_style else [k for k in mod.STYLES if (k != "festive" or season) and not (batch.icons_rest() and batch.is_icon(cat, k))]
-        styles = styles or list(mod.STYLES)
+        styles = self._vid_cut({cat: styles or list(mod.STYLES)})[cat]
         if self.s_cat.get() == cat and not any_style:
             styles = [k for k in styles if k in (self._fits() or styles)] or styles      # something was picked that only some styles have
         pick = getattr(self, "_s_style_keys", {}).get(self.s_style.get())
@@ -1094,12 +1096,14 @@ class SimpleMode:
         fb = self.s_find_bar = ttk.Frame(top)
         fb.pack(fill="x", pady=(0, 8))
         ttk.Label(fb, text="🔍").pack(side="left", padx=(2, 6))
-        e = self.s_find_e = ttk.Entry(fb, textvariable=self.s_find, width=34)
+        e = self.s_find_e = ttk.Entry(fb, textvariable=self.s_find, width=20)
         e.pack(side="left", fill="x", expand=True)
         ttk.Button(fb, text="Search", command=self._find_go).pack(side="left", padx=(6, 0))
         self.s_find_x = ttk.Button(fb, text="✕ Clear", command=self._find_clear)
         self.s_find_x.pack(side="left", padx=(6, 0))
         self.s_find_x.state(["disabled"])
+        self.s_vid = tk.BooleanVar(value=False)
+        ttk.Checkbutton(fb, text="🎞 Has video", variable=self.s_vid, command=self._vid_turn).pack(side="left", padx=(12, 0))
         self.s_find_msg = ttk.Label(fb, text=self.FIND_HINT, style="Hint.TLabel", cursor="arrow", width=38)
         self.s_find_msg.pack(side="left", padx=(10, 0))
         self.s_find_msg.bind("<Button-1>", lambda ev: self._find_close and (self.s_find.set(self._find_close), self._find_go()))
@@ -1107,11 +1111,50 @@ class SimpleMode:
         e.bind("<Return>", lambda ev: (self._find_go(), "break")[1])
         e.bind("<Escape>", lambda ev: (self._find_clear(), "break")[1])
 
+    # ---- only styles that make a real video: goes together with a search, a category, the favorites
+    def _vid_only(self):
+        """{category: styles that move or loop}, or None when all are wanted."""
+        if not getattr(self, "s_vid", None) or not self.s_vid.get():
+            return None
+        if not hasattr(self, "_vid_pools"):
+            self._vid_pools = {}
+            for c, st, _w in self._video_pairs():
+                self._vid_pools.setdefault(c, []).append(st)
+        return self._vid_pools
+
+    def _vid_cut(self, pools):
+        """These {category: styles} without the ones that stand still (all of them when none moves)."""
+        V = self._vid_only()
+        if V is None:
+            return pools
+        return {c: L for c, v in pools.items() for L in [[k for k in v if k in V.get(c, ())]] if L} or pools
+
+    def _vid_turn(self):
+        if self.s_like:
+            self._like_end()
+        if self.b_focus:
+            self._b_unfocus(self.s_cat.get())
+            self._b_show()
+        if self.s_found and self.s_find.get().strip():
+            return self._find_go()                                            # the same search, among those
+        style = self.s_style.get()
+        self._simple_cat_options()
+        if style in self._s_style_keys:
+            self._s_busy_opts = True
+            self.s_style.set(style)
+            self._s_busy_opts = False
+            self._simple_looks_box()
+        self._b_restart() if self._b_many() else self._simple_next()
+
     def _auto_mix(self):
         """What a batch of "Anything" draws from: the search if there is one, else the user's mix."""
         if self.s_cat.get() == FAVORITES and self.s_favs:
             one = self._s_style_cats.get(self.s_style.get())
-            return {(one, self._s_style_keys[self.s_style.get()]): 1.0} if one else {p: 1.0 for p in self.s_favs}
+            V = self._vid_only()
+            return {(one, self._s_style_keys[self.s_style.get()]): 1.0} if one else {p: 1.0 for p in self.s_favs if V is None or p[1] in V.get(p[0], ())} or {p: 1.0 for p in self.s_favs}
+        if self._vid_only() and not self.s_found:
+            mix = self._cat_mix() or {}
+            return {(c, st): w * (float(mix.get(c) or 0) if mix else 1.0) for c, st, w in self._video_pairs() if not mix or mix.get(c)} or {(c, st): w for c, st, w in self._video_pairs()}
         return dict(self.s_found["weights"]) if self.s_found else self._cat_mix()
 
     def _find_say(self, text, close=""):
@@ -1124,8 +1167,11 @@ class SimpleMode:
         if not q:
             return self._find_clear()
         self._like_end()
-        got = find.search(q)
+        V = self._vid_only()
+        got = find.search(q, V)
         if not got["n"]:
+            if V is not None and find.search(q)["n"]:
+                return self._find_say(f"Nothing with video fits “{q}”. Untick 🎞 to see the rest.")
             c = got["close"][0] if got["close"] else ""
             return self._find_say(f"Nothing fits “{q}”." + (f"  Try “{c}”?" if c else ""), c)
         if self.b_focus:
@@ -1140,7 +1186,7 @@ class SimpleMode:
         self._find_say(f"Only the flag{'s' if ',' in got['countries'] else ''} of {', '.join(got['words'])}, in {got['n']} style{'s' if got['n'] > 1 else ''}" if got.get("countries")
                        else f"{got['n']} style{'s fit' if got['n'] > 1 else ' fits'} “{' '.join(got['words'])}”")
         self.s_head.configure(text=f"🔍  {q[:28]}")
-        self.s_head_hint.configure(text="every new design fits your search")
+        self.s_head_hint.configure(text="every new design fits your search" + (" and moves" if V is not None else ""))
         self._simple_next()
 
     def _find_end(self):
@@ -1171,7 +1217,7 @@ class SimpleMode:
             vals.append(repr(self.settings()))
         except Exception:
             pass
-        vals.append(repr(self.ui.get("cat_weights")))
+        vals.append((repr(self.ui.get("cat_weights")), bool(self._vid_only())))
         vals.append((sorted(ratings.HIDDEN), self.s_favs if self.s_cat.get() == FAVORITES else None, self.s_like and self.s_like["id"], repr(self.ui.get("own_logo")), [v.get() for v in self.s_looks.values()]))
         vals.append((getattr(self, "s_found", None) or {}).get("query", ""))
         return repr(vals)
@@ -1926,6 +1972,8 @@ class SimpleMode:
         m = getattr(self, "_s_motion", None)
         if not m or m["gen"] != self.s_gen:
             return
+        if getattr(self, "sizing", False):
+            return self.after(120, lambda: self._simple_motion_tick(ms))
         cv = self.s_canvas
         cw, ch = max(50, cv.winfo_width()), max(50, cv.winfo_height())
         k = m["i"] % len(m["frames"])

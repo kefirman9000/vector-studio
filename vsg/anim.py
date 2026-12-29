@@ -104,7 +104,7 @@ LIVE.update({k: "the inks drift apart and meet again" for k in ("ink_clowns", "i
 LIVE.update({"love_trance": "roses, letters and hearts seem to move"})
 LIVE.update({"luck_trance": "clovers, coins and rainbows seem to move", "egg_trance": "bunnies, eggs and flowers seem to move", "spook_trance": "bats, pumpkins and cobwebs seem to move", "july_trance": "fireworks and stripes seem to move"})
 LIVE.update({"phantom_desk": "the windows seem to run on for ever"})
-LIVE.update({"grind_marbles": "the lettering seems to move, and bends in drifting marbles", "haze_marbles": "the rainbow runs, and bends in drifting marbles", "dot_eyes": "the colours run and the eyes look about", "graf_lofi": "the letters ride up and down before a moving scene", "grind_lofi": "the logo hovers or turns before a moving scene", "eye_swarm": "the eyes follow something over running colours", "grind_drip": "drops swell out of the letters, are drawn out to threads, let go and fall", "grind_slime": "slime runs down right through the letters", "grind_lava": "the lava rises and sinks right through the letters, which are part of it", "grind_fractal": "waves of light run out from behind the logo", "love_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "spook_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "frost_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "luck_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "egg_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "july_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "fractal_tunnel": "it glides on slowly while waves of light run through it", "fractal_spiral": "it winds on slowly while waves of light run through it", "fractal_lace": "it glides on slowly while waves of light run through it", "bend_tunnel": "we fly through a tunnel that bends away without end", "dream_hills": "shapes float in the sky, light and shade wander over the ground and it rolls slowly", "blob_tumble": "they go round together like a barrel on its side", "blob_orbit": "the camera goes all the way round while they hover and change shape", "clay_eyes": "the clay is squashed, sways, blinks and looks about", "grind_mirrors": "the colours run, also in the drifting mirror balls"})
+LIVE.update({"grind_marbles": "the lettering seems to move, and bends in drifting marbles", "haze_marbles": "the rainbow runs, and bends in drifting marbles", "dot_eyes": "the colours run and the eyes look about", "graf_lofi": "the letters ride up and down before a moving scene", "grind_lofi": "the logo hovers or turns before a moving scene", "eye_swarm": "the eyes follow something over running colours", "grind_drip": "drops swell out of the letters, are drawn out to threads, let go and fall", "grind_slime": "slime runs down right through the letters", "grind_lava": "the lava rises and sinks right through the letters, which are part of it", "grind_fractal": "waves of light run out from behind the logo", "love_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "spook_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "frost_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "luck_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "egg_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "july_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "fractal_tunnel": "it glides on slowly while waves of light run through it", "fractal_spiral": "it winds on slowly while waves of light run through it", "fractal_lace": "it glides on slowly while waves of light run through it", "bend_tunnel": "we fly through a tunnel that bends away without end", "dream_hills": "shapes float in the sky, light and shade wander over the ground and it rolls slowly", "blob_tumble": "they go round together, like a barrel, a corkscrew or a tornado", "blob_orbit": "the camera goes all the way round while they hover and change shape", "clay_eyes": "the clay is squashed, sways, blinks and looks about", "grind_mirrors": "the colours run, also in the drifting mirror balls"})
 LIVE.update({"lava_classic": "the wax rises, stretches and sinks, and the lights in the base glimmer"})
 LIVE.update({"fractal_dive": "the small cube at the corner grows until it is the large one"})
 LIVE.update({"zoom_frames": "the camera flies into the frames for ever"})
@@ -882,6 +882,8 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     from .export import render
     from . import press
     params = press.settle(params, style, seed)
+    from . import geoart110
+    params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__)
     mod = batch.CATEGORIES[category][1]
     if batch.CATEGORIES[category][0] == "pattern":
         W, H, frame = W, H, None                                 # patterns tile to fill any shape
@@ -891,6 +893,8 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     reframe(doc0, frame)
     from . import overlays
     ex = overlays.pick(extra, info0.get("season"), category, style)
+    if top:                                                      # liquid wax on the logo
+        ex = top + (f"+{ex}" if ex else "")
     if effect and effect != "none":                              # a picture effect (see vidfx) comes under the extra
         ex = f"fx:{effect}" + (f"+{ex}" if ex else "")
     p = plan(style, info0.get("kind"), motion, ex, category, seed, action if action in ("calm", "lively", "clay") else None, _logo_move(params))
@@ -1030,7 +1034,8 @@ def preview_frame(args):
             d = draw(mod, style, seed, W, H, mood, season, params, None)[0]
             w, h = render(d, side, supersample=1).size
             _SCENE.update(key=key, scene=sway.Scene(d, w, h, style in sway.GRAF))
-        return Image.fromarray(_SCENE["scene"].frame(*sway.pose(tt, PREVIEW_SECS, cam)))
+        fr = _SCENE["scene"].frame(*sway.pose(tt, PREVIEW_SECS, cam))
+        return Image.fromarray(overlays.apply(fr, ex, tt, seed, PREVIEW_SECS) if ex else fr)
     tok = TILT.set(sway.pose(tt, PREVIEW_SECS, cam) if cam in ("sway", "hover") else None)
     try:
         doc = draw(mod, style, seed, W, H, mood, season, params, tt if is_live(style, category) else None, None, PREVIEW_SECS)[0]
@@ -1059,6 +1064,10 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
     """The frame jobs for a design's moving preview, or [] when it has nothing that moves on Auto."""
     from . import overlays
     ex = overlays.pick("auto", season, category, style)
+    from . import batch, geoart110
+    params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__)
+    if top:
+        ex = top + (f"+{ex}" if ex else "")
     if not (moves(style, category) or ex):
         return []
     from . import sway
@@ -1320,6 +1329,8 @@ def video_meta(meta, size, fps, loops, live_desc=None, extra=None):
     if loops and base.lower().startswith("seamless "):
         base = base[9:]
     fx_ = None
+    if (extra or "").startswith("lava:"):                        # liquid wax over a logo
+        extra, base = extra.partition("+")[2], base + ", Liquid Lava Blobs"
     if (extra or "").startswith("fx:"):                          # a picture effect: it names the clip too
         from .vidfx import WORDS
         name, _p, extra = extra[3:].partition("+")

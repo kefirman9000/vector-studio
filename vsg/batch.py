@@ -300,6 +300,11 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         from . import anim, press
         if press.wanted(rp) and anim.t() is None and press.takes(style) and info.get("kind") not in ("pattern", "icons"):      # (a tile has to go on at its edges)
             press.dress(doc, info, style, seed)      # pixels, dots or lines that were asked for
+        if rp.lava_top != "none" and anim.t() is None:
+            from . import geoart110
+            top = geoart110.asked(rp, kind_mod.__name__)
+            if top:
+                geoart110.dress(doc, info, top, seed)      # liquid wax on top of a logo
         doc.guard_all()                # the hole rule: letters, rings and badges never get their holes filled
         kinds = _fonts.used_kinds()
         if kinds:                      # the lettering style is worth a keyword or two

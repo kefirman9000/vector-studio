@@ -16,6 +16,7 @@ TRIP = [("Acid Rave", "#0E0818", ["#C8FF2E", "#FF2E9A", "#22D8FF", "#FF8A1E", "#
         ("Tomato Swirl", "#F0483A", ["#FFE0B0", "#2E3A8A", "#FFB01E", "#5AD0C0", "#FF9AC0"], ["#F0483A", "#FF8A4A", "#C02A4A", "#FFC06A"]),
         ("Ink Swirl", "#0C0A14", ["#FF3E7A", "#FFC21E", "#1EC8F0", "#F4F0FF", "#7A4CFF"], ["#0C0A14", "#4A4560", "#F4F0E6", "#8A84A0"])]
 MIXES = [(1, 0.12, 0), (0.1, 1, 0.1), (0, 0.2, 1), (0, 0.9, 1), (1, 0, 0.95), (0.9, 0.85, 0), (0, 0.5, 1), (0.6, 0, 0.9), (0.1, 0.75, 0.3)]
+GROUPS = {"auto": "Random", "heap": "A loose heap", "planet": "Round a giant blob", "ring": "A ring", "helix": "Upright spiral (tornado)"}
 _KEPT = {}
 
 
@@ -57,6 +58,11 @@ def _make(rng, W, H, lay=None):
     v, ch, m = rng.uniform, rng.choice, min(W, H)
     look = ch(["clay", "clay", "clay", "trip", "trip", "trip", "sheen", "cmyk", "cmyk"])
     how = ch(["heap", "heap", "planet", "planet", "ring", "helix"])
+    how = params.get().blob_group if params.get().blob_group in GROUPS and params.get().blob_group != "auto" else how
+    if not lay:
+        params.note(blob_group=how)
+    lit_up = clay.glows(rng)
+    look = "glow" if lit_up else look
     want = params.get().background
     if want in ("dark", "white", "light") and look == "trip":
         look = "clay"
@@ -75,7 +81,7 @@ def _make(rng, W, H, lay=None):
             of = [q for q in of if luminance(q[1]) > 0.3]
         nm, bg, C = ch(of)
         bg = "#FFFFFF" if want == "white" else bg
-    nm, bg, C = picks.dress((nm, bg, C))
+    nm, bg, C = picks.dress((nm, bg, C)) if not lit_up else (lit_up[0], lit_up[1][0], lit_up[2])
     run = picks.spread(picks.get("back"), len(run)) if run and picks.get("back") else run
     net = "pixel" if look != "cmyk" else ch(["pixel", "dot"])
     fine = ch([200, 225, 250]) if net == "pixel" else 330
@@ -114,7 +120,7 @@ def _make(rng, W, H, lay=None):
     q = math.sqrt(0.5 ** 2 + 0.62 ** 2 + 0.75 ** 2)
     s = ch([-1, 1])
     return dict(look=look, how=how, nm=nm, bg=bg, C=C, run=run, net=net, px=px, cols=cols, rows=rows, S=S, B=B, dust=dust, field=field, L=(-0.5 * s / q, -0.62 / q, -0.75 / q),
-                a0=v(0, TAU), way=ch([-1, 1]), high=v(0.16, 0.34), seed=rng.randrange(10 ** 9), cell=max(5.0, fine / 60), glow=ch([True, True, False]), wide=wide, lead=lead)
+                a0=v(0, TAU), way=ch([-1, 1]), high=v(0.16, 0.34), seed=rng.randrange(10 ** 9), cell=max(5.0, fine / 60), glow=ch([True, True, False]), wide=wide, lead=lead, dark=lit_up and lit_up[1])
 
 
 def _hex(c):
@@ -186,6 +192,8 @@ def _show(d, W, H, plain=False):
             z = np.sqrt(np.clip(1 - dd, 0, 1))
             lit = np.clip((x * L[0] + y * L[1] - z * L[2]) * 0.62 + 0.22, 0, 0.95)
             gl = np.zeros_like(lit)
+            if d["look"] == "glow":
+                lit = 0.20 + 0.62 * z ** 1.25
         else:
             s = 0.93 / max(np.hypot(np.hypot(P[:, 0], P[:, 1]), P[:, 2]) + q)
             g = max(12, round(2.7 * size))
@@ -193,6 +201,8 @@ def _show(d, W, H, plain=False):
             lit, gl, lean = pics[:3]
             if d["look"] == "sheen":
                 lit = np.clip(0.1 + 0.62 * lean * (0.35 + 0.65 * np.clip(lit * 1.5, 0, 1)) + 0.26 * lit, 0, 0.9)
+            elif d["look"] == "glow":                                         # it shines by itself: brightest where it faces us
+                lit = np.clip(0.12 + 0.58 * np.clip(-pics[3][2], 0, 1) ** 1.25 + 0.24 * lit, 0, 0.95)
         cast.append((X, Y, g, size, hit, lit, gl))
     span = d["wide"] + 0.3
     for i, (it, c) in enumerate(zip(now, cast)):
@@ -205,7 +215,7 @@ def _show(d, W, H, plain=False):
         if P is not None:                                                     # the shadows of those that stand between it and the light
             for j in range(i + 1, len(now)):
                 o, e = now[j], cast[j]
-                if e is None or o[2] is None:
+                if e is None or o[2] is None or d["look"] == "glow":
                     continue
                 s = float(np.dot(o[0] - at, L))
                 if s <= 0:
@@ -227,7 +237,7 @@ def _show(d, W, H, plain=False):
             I = np.stack([np.clip(c3[k] * (0.45 + 0.75 * dark) + 0.45 * np.clip(dark - 0.62, 0, 1), 0, 1) * shine for k in range(3)] + [np.clip(dark * 1.5 - 1.0, 0, 0.7)])
             I = I * (1 - 0.25 * away)
         else:
-            I = val[None] * (0.86 if d["look"] != "sheen" else 1) + gl[None] * 0.1
+            I = val[None] * (0.86 if d["look"] not in ("sheen", "glow") else 1) + gl[None] * 0.1
         q = PG.at(np.concatenate([hit[None], np.clip(I, 0, 1) * hit]), X0, Y0)
         if q:
             on = q[1][0] > 0.5
@@ -249,7 +259,12 @@ def _show(d, W, H, plain=False):
             return a, whose
         return sum((PG.D[k] > net[k][:rows, :cols]).astype(int) << k for k in range(4)), [d["bg"]] + [_blend(d["bg"], INKS, k, "multiply") for k in range(1, 16)], whose
     th = clay.screen(rows, cols)
-    if d["field"]:
+    if d["look"] == "glow":
+        cl = list(d["dark"])
+        v = clay.halo(rows, cols, [(c[0], c[1], c[3] * 0.8) for c in cast if c]) * (len(cl) - 1) * 0.92
+        under = _between(cl, v) if plain else None
+        I = np.clip(np.floor(v + th * 0.998), 0, len(cl) - 1).astype(int)
+    elif d["field"]:
         from .geoart76 import _gone
         from .geoart98 import N, _paint
         from .geoart99 import _ring, _set
@@ -266,7 +281,7 @@ def _show(d, W, H, plain=False):
         cl = [mix(bg, d["C"][-1], 0.0), mix(bg, "#5A3CFF" if night else "#FFFFFF", 0.22), mix(bg, "#7A5CFF" if night else "#FFFFFF", 0.42)] if night else [mix(bg, "#3A1E7A", 0.22), mix(bg, "#3A1E7A", 0.08), bg]
         under = _between(cl, glow * 2 if d["glow"] else np.full((rows, cols), 0.0 if night else 2.0)) if plain else None
         I = np.clip(np.floor(glow * 2 + th * 0.998), 0, 2).astype(int) if d["glow"] else np.full((rows, cols), 0 if night else 2)
-    ramps = [d["C"]] * 9 if d["look"] == "sheen" else [[mix(mix(c, "#2A0F5C", 0.62), "#000000", 0.12), mix(c, "#4A1470", 0.26), c, mix(c, "#FFFFFF", 0.42), mix(c, "#FFFFFF", 0.9)] for c in d["C"]]
+    ramps = [d["C"]] * 9 if d["look"] in ("sheen", "glow") else [[mix(mix(c, "#2A0F5C", 0.62), "#000000", 0.12), mix(c, "#4A1470", 0.26), c, mix(c, "#FFFFFF", 0.42), mix(c, "#FFFFFF", 0.9)] for c in d["C"]]
     cl = list(cl)
     if plain:
         under = under.astype(np.float32)
@@ -306,10 +321,10 @@ def blob_orbit(rng, W, H, pal=None):
         parts(doc, d, W, H, whose)
     say = {"heap": "Floating Cluster Of Soft Blobs", "planet": "Blobs Orbiting A Giant Blob", "ring": "Ring Of Floating Blobs", "helix": "Spiral Of Floating Blobs"}[d["how"]]
     grain = "Halftone Print" if d["net"] == "dot" else "Pixel Dither"
-    back = {"rings": "Over Rippling Rainbow Rings", "whirl": "Over A Hypnotic Whirl", "rays": "Over Twisting Rays", "liquid": "Over Liquid Waves"}[d["field"][1]] if d["field"] else "In Space"
+    back = {"rings": "Over Rippling Rainbow Rings", "whirl": "Over A Hypnotic Whirl", "rays": "Over Twisting Rays", "liquid": "Over Liquid Waves"}[d["field"][1]] if d["field"] else "Glowing In The Dark" if d["look"] == "glow" else "In Space"
     title = f"3D {say} {back}, {d['nm']} Colors, {grain}, Retro Abstract Organic Shapes With Depth"
     inf = _out("blob_orbit", "Floating Blob Group", title, ["Floating Blob Cluster", "Blobs In Orbit", "Soft Shapes In Space"], "Soft 3D blobs floating in space round one another, near ones large and far ones small.",
-               ["blob", "orbit", "space", "3d", "dither", "clay", "floating", "depth", "organic", "abstract", "retro", "halftone" if d["net"] == "dot" else "pixel", "cluster", "fluid", d["nm"].lower()], (d["C"] + d["C"])[:3], d["bg"])
+               ["blob", "orbit", "space", "3d", "dither", "clay", "floating", "depth", "organic", "abstract", "retro", "halftone" if d["net"] == "dot" else "pixel", "cluster", "fluid", d["nm"].lower()] + (["glow in the dark", "neon green"] if d["look"] == "glow" else []), (d["C"] + d["C"])[:3], d["bg"])
     inf["own_page"] = True
     return doc, inf
 

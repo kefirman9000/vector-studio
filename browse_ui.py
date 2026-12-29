@@ -310,6 +310,8 @@ class BrowseMode:
         """After every scroll or new picture: show what is near, let go of what is far, clear old designs, ask for more."""
         if not self._b_many() or not self.b_cv.winfo_ismapped() or not self.b_bottoms:
             return
+        if getattr(self, "sizing", False):                   # behind the boxes: later
+            return self._b_later("_b_tick", 120)
         cv = self.b_cv
         top, vh = cv.canvasy(0), cv.winfo_height()
         more, end = False, time.perf_counter() + 0.008
@@ -328,7 +330,9 @@ class BrowseMode:
                 more = True
                 break
             self._b_paint(it)
+        self._b_more = more
         self._b_clear_old(top, vh)
+        self._b_ghosts(todo if more else (), top, vh)
         if self.b_fails < 12:                                # stop asking when nothing can be drawn
             try:
                 from vsg import prefetch
@@ -354,6 +358,43 @@ class BrowseMode:
             self._b_hover_at(cv.winfo_pointerx() - cv.winfo_rootx(), cv.winfo_pointery() - cv.winfo_rooty())
         if more:
             self._b_later("_b_tick", 15)
+
+    # boxes where a design is still to come: cheap to draw, with a soft wave of light over them
+    def _b_ghosts(self, todo, top, vh):
+        cv = self.b_cv
+        cv.delete("bghost")
+        B = [(it["x"], it["y"], it["h"]) for _d, _i, it in todo if not it.get("on")]
+        if self.b_wait and self.b_fails < 12:
+            low, hs = list(self.b_bottoms), [it["h"] for it in self.b_items[-9:]] or [int(self.b_tw * q) for q in (0.62, 0.8, 0.7)]
+            for i in range(min(self.b_wait, 3 * len(low))):
+                c = min(range(len(low)), key=low.__getitem__)
+                if low[c] > top + vh:
+                    break
+                h = hs[i % len(hs)]
+                B.append((GAP + c * (self.b_tw + GAP), low[c], h))
+                low[c] += h + GAP
+        for i, (x, y, h) in enumerate(B):
+            cv.create_rectangle(x, y, x + self.b_tw, y + h, outline="", fill=self._b_glow(i % 6), tags=("bghost", f"bgh{i % 6}"))
+        if B:
+            cv.tag_lower("bghost")
+            if not getattr(self, "_b_pulsing", False):
+                self._b_pulsing = True
+                self.after(110, self._b_pulse)
+
+    def _b_glow(self, k):
+        dark = sum(self.winfo_rgb(self.b_cv.cget("bg"))) < 3 * 32768
+        v = ((36, 41, 47, 53, 47, 41) if dark else (234, 229, 224, 218, 224, 229))[(k - getattr(self, "_b_beat", 0)) % 6]
+        return f"#{v:02x}{v:02x}{v:02x}"
+
+    def _b_pulse(self):
+        if not self._b_many() or not self.b_cv.find_withtag("bghost"):
+            self._b_pulsing = False
+            return
+        self._b_beat = getattr(self, "_b_beat", 0) + 1
+        if not getattr(self, "sizing", False):
+            for k in range(6):
+                self.b_cv.itemconfigure(f"bgh{k}", fill=self._b_glow(k))
+        self.after(110, self._b_pulse)
 
     def _b_clear_old(self, top, vh):
         limit = LIMITS[self.b_clear_after.get()]

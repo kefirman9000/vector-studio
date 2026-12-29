@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.275.0
+
+- **Resizing the window is quick**: while you drag, light boxes stand in for the page, and everything is laid out once when you let go. Designs that are still being drawn show as softly glowing boxes too.
+- **🎞 Has video** (beside the search): only styles that move or loop. It goes together with a search, a category, the Style menu and the favorites, and stays on when you search for something else.
+- **Lava on patterns** (Lava in op art stripes, Retro 3D): besides stripes now wavy lines, zigzag, rings, squares, spirals, sun rays, checkerboards, dots, grids, diamonds, scales, bricks, contour lines, color bands or a plain color behind the blobs; five zooms from a few giant blobs to a crowd of small ones, or a view that moves in and out; one color of wax or several; and sixteen new color sets. Designs you made before stay as they are.
+- **Liquid blobs on top of metal logos** (Metal logos, "Liquid blobs on top" in the options): shiny, striped or dotted wax that drifts over the logo, or see-through blobs that show the logo at 5% quality, dithered, in big pixels, CMYK dots or engraved lines, or each in an effect of its own. In pictures and in videos, also on logos that turn.
+- **Effects on single blobs** for it too: one blob saved at 5% quality, another in CMYK dots, others in engraved lines, and something else on the background. "Which ones" has four different picks.
+- **Glow in the dark green** (Dithered 3D blobs, Floating blobs and Tumbling blobs, "Look" in the options, and now and then by chance): clay blobs that shine by themselves and light up the dark page round them.
+- **Tornado and corkscrew** (Tumbling blobs, "Arrangement"): blobs that spin round one another in an upright funnel, or in a corkscrew on its side, without running into each other. Floating blobs has an "Arrangement" menu now too, with its upright spiral.
+- **Logos that turn** no longer stop with an error with the newest OpenCV.
+
 ## 1.274.0
 
 - **Tumbling blobs** (Retro 3D): soft blobs that go round together like a barrel on its side, so they never run into one another. A hollow barrel, a loose heap, or round a giant blob.

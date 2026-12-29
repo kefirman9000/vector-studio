@@ -24,7 +24,7 @@ from vsg import sites as SITES
 from vsg import mixes
 from vsg.export import render
 from vsg.version import __version__
-from browse_ui import BrowseMode
+from browse_ui import BrowseMode, TILE_SIZES
 from simple_ui import SimpleMode
 from more_ui import MoreMode
 from past_ui import PastMode
@@ -146,7 +146,7 @@ class ScrollFrame(ttk.Frame):
         # the mouse wheel is handled once for the whole window (install_wheel), wherever the pointer is inside
 
 
-from fastui import fit_scroll, install_wheel, steady_windows  # noqa: E402
+from fastui import Shell, fit_scroll, install_wheel, steady_windows  # noqa: E402
 
 
 class Slider(ttk.Frame):
@@ -348,7 +348,7 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
     def _build_link_strip(self):
         """A strip under the top bar, on every page, while the Dreamstime extension has Vector Studio working:
         what it's doing, how far along, that the app stays usable, and Show / Stop."""
-        f = self.link_strip = tk.Frame(self, bg="#1E3A8A")
+        f = self.link_strip = tk.Frame(self.shell, bg="#1E3A8A")
         self.ls_text = tk.Label(f, text="", bg="#1E3A8A", fg="#FFFFFF", font=("Segoe UI Semibold", 10), anchor="w")
         self.ls_text.pack(side="left", padx=(14, 8), pady=5)
         self.ls_bar = ttk.Progressbar(f, mode="determinate", length=220, maximum=1000)
@@ -546,9 +546,10 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
 
     def _build(self):
         """One window: a navigation bar on the left and one page at a time on the right."""
+        self.shell = Shell(self, self._resize_boxes, self._resized)           # holds everything: see there
         self._build_appbar()
         self._build_link_strip()
-        sb = ttk.Frame(self, padding=(14, 4, 14, 6))          # status bar along the bottom
+        sb = ttk.Frame(self.shell, padding=(14, 4, 14, 6))          # status bar along the bottom
         sb.pack(side="bottom", fill="x")
         self.pb = ttk.Progressbar(sb, mode="determinate", length=240)   # shown only while something runs
         self.status = ttk.Label(sb, text="Ready", style="Hint.TLabel")
@@ -557,11 +558,11 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
         self.log_btn.pack(side="right", padx=2)
         self.status.pack(side="left", padx=8, fill="x", expand=True)      # after the buttons: a long message is cut off, they stay
         self.stop_btn = ttk.Button(sb, text="■ Stop", command=self._stop, state="disabled")   # shown only while working
-        self.log_frame = ttk.Frame(self, padding=(14, 0, 14, 0))
+        self.log_frame = ttk.Frame(self.shell, padding=(14, 0, 14, 0))
         self.log = tk.Text(self.log_frame, height=8, wrap="none", font=("Consolas", 9), relief="flat")
         self.log.pack(fill="both", expand=True)
 
-        self.body = ttk.Frame(self)
+        self.body = ttk.Frame(self.shell)
         self.body.pack(fill="both", expand=True)
         self.nav = ttk.Frame(self.body, padding=(10, 10, 4, 10))
         self.nav.pack(side="left", fill="y")
@@ -625,6 +626,58 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
         self._build_logins(self.pages)
         self._build_nav()
 
+    def _resize_boxes(self):
+        """What stands in for the page while the window is being resized (Shell): a function of its size that gives the boxes."""
+        rx, ry = self.shell.winfo_rootx(), self.shell.winfo_rooty()
+        at = lambda w: (w.winfo_rootx() - rx, w.winfo_rooty() - ry, w.winfo_width(), w.winfo_height())
+        W0 = self.shell.winfo_width()
+        top = self.appbar.winfo_height()
+        left = [(x + 4, y + 7, x + w - 26, y + h - 7) for x, y, w, h in (at(b) for b in self.nav_btns.values())]
+        x0 = at(self.pages)[0] + 12
+        create = self.pages.current is getattr(self, "tab_create", None)
+        right = 0
+        y1, tile, cols_w = top + 14, 260, None
+        if create:
+            wall = self.b_cv if self._b_many() else self.s_canvas
+            x, y, w, h = at(wall)
+            x0, y1, right = x, y, max(0, W0 - x - w)
+            if self._b_many():
+                cols_w = TILE_SIZES[self.b_tile_size.get()]
+        nav_r = at(self.pages)[0]
+
+        def boxes(w, h):
+            B = [(14, 12, 150, top - 12), (w - 230, 10, w - 14, top - 10)] + [b for b in left if b[3] < h - 40]
+            if create:
+                B += [(nav_r + 14, y, x0 - 26, y + 18) for y in range(top + 30, h - 60, 29)]
+                B += [(x0, y, w - right, y + 24) for y in range(top + 12, y1 - 30, 36)]
+                B += [(w - right + 22, top + 30, w - 14, h * 0.5), (w - right + 22, h * 0.5 + 16, w - 14, h * 0.5 + 60)] if right > 60 else []
+                B += [(w - right + 22, y, w - 14, y + 24) for y in range(round(h * 0.5) + 76, h - 60, 34)] if right > 60 else []
+            e = w - max(right, 14)
+            if create and cols_w is None:
+                return B + [(x0, y1, e, h - 190)]
+            n = max(1, round((e - x0) / ((cols_w or tile) + 10)))
+            tw = (e - x0) / n
+            for i in range(n):
+                y, j = y1, 0
+                while y < h - 60:
+                    th = tw * (0.62, 0.95, 0.75)[(i + j) % 3]
+                    B.append((x0 + i * tw, y, x0 + (i + 1) * tw - 10, min(h - 56, y + th)))
+                    y, j = y + th + 10, j + 1
+            return B
+        return boxes
+
+    def _resized(self):
+        """The new size is laid out: fill the wall before the boxes go."""
+        if self.pages.current is getattr(self, "tab_create", None):
+            if self._b_many():
+                self._b_relayout()
+                end = time.perf_counter() + 0.15
+                while getattr(self, "_b_more", False) and time.perf_counter() < end:
+                    self._b_tick()
+            else:
+                self._simple_show()
+        self.update_idletasks()
+
     def _build_nav(self):
         self.page_var = tk.StringVar()
         self.nav_btns = {}
@@ -673,7 +726,7 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
 
     def _build_appbar(self):
         """One bar across the top for both modes: name, Simple/Advanced switch, update notice, help, theme."""
-        bar = self.appbar = ttk.Frame(self, padding=(14, 8, 14, 8))
+        bar = self.appbar = ttk.Frame(self.shell, padding=(14, 8, 14, 8))
         bar.pack(fill="x")
         ttk.Label(bar, text="◆", style="Logo.TLabel").pack(side="left")
         ttk.Label(bar, text="Vector Studio", style="Big.TLabel").pack(side="left", padx=(6, 0))

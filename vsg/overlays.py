@@ -72,6 +72,10 @@ def apply(frame, kind, t, seed, secs, colors=None):
         frame = vidfx.apply(frame, fx_, t, seed, secs)
         if not kind:
             return frame
+    if kind.startswith("lava:"):                               # liquid wax over a logo, on top of everything else
+        from . import geoart110
+        spec, _p, kind = kind[5:].partition("+")
+        return geoart110.over_frame(apply(frame, kind, t, seed, secs, colors) if kind else frame, spec, seed, t, secs)
     import cv2
     import numpy as np
     h, w = frame.shape[:2]

@@ -230,3 +230,89 @@ def steady_windows(root):
         if abs(win.winfo_width() - win.winfo_reqwidth()) < 3 and abs(win.winfo_height() - win.winfo_reqheight()) < 3:      # not one with a size of its own
             win.after(60, hold, win)
     root.bind_class("Toplevel", "<Map>", shown, add="+")
+
+
+class Shell(ttk.Frame):
+    """All of the window's contents. While the window is being resized nothing in here moves: every button and list is a window of its own to
+    Windows, and laying out hundreds of them for each step of the mouse is what made that crawl. Light boxes stand in for it until the mouse
+    is let go; then everything is laid out once."""
+    REST = 130          # ms without a change: done
+
+    def __init__(self, root, plan=None, done=None):
+        super().__init__(root)
+        self.root, self.plan, self.done = root, plan, done
+        self.size, self.want, self.job, self.beat, self.busy, self.n = None, None, None, None, False, 0
+        self.cover = tk.Canvas(root, highlightthickness=0, bd=0)
+        root.sizing = False
+        root.bind("<Configure>", self._changed, add="+")
+
+    def _changed(self, e):
+        if e.widget is not self.root or (e.width, e.height) == (self.want or self.size):
+            return
+        if self.size is None or not self.root.winfo_viewable():               # still being built
+            self.size = (e.width, e.height)
+            self.place(x=0, y=0, width=e.width, height=e.height)
+            return
+        self.want = (e.width, e.height)
+        if not self.busy:
+            self.busy = self.root.sizing = True
+            st = ttk.Style()
+            self.back = st.lookup("TFrame", "background") or "#1c1c1c"
+            dark = sum(self.winfo_rgb(self.back)) < 3 * 32768
+            self.tones = ["#%02x%02x%02x" % (v, v, v) for v in ((40, 44, 49, 54, 49, 44) if dark else (232, 228, 223, 218, 223, 228))]
+            self.cover.configure(bg=self.back)
+            self.boxes = self.plan() if self.plan else (lambda w, h: [(12, 12, w - 12, h - 12)])
+            self.cover.place(x=0, y=0, relwidth=1, relheight=1)
+            tk.Misc.tkraise(self.cover)
+            self.beat = self.after(90, self._pulse)
+        self._draw()
+        if self.job:
+            self.after_cancel(self.job)
+        self.job = self.after(self.REST, self._rest)
+
+    def _draw(self):
+        cv, (w, h) = self.cover, self.want
+        B = [b for b in self.boxes(w, h) if b[2] - b[0] > 6 and b[3] - b[1] > 6]
+        have = cv.find_withtag("b")
+        for i, b in enumerate(B):
+            if i < len(have):
+                cv.coords(have[i], *b)
+                cv.itemconfigure(have[i], state="normal")
+            else:
+                cv.create_rectangle(*b, outline="", fill=self.tones[i % len(self.tones)], tags=("b", f"g{i % len(self.tones)}"))
+        for q in have[len(B):]:
+            cv.itemconfigure(q, state="hidden")
+
+    def _pulse(self):
+        """A soft wave of light over the boxes: six colours change places, nothing is drawn anew."""
+        self.n += 1
+        for g in range(len(self.tones)):
+            self.cover.itemconfigure(f"g{g}", fill=self.tones[(g - self.n) % len(self.tones)])
+        self.beat = self.after(90, self._pulse)
+
+    def _held(self):
+        """Is the mouse button still down (it only rests a moment)?"""
+        try:
+            import ctypes
+            return bool(ctypes.windll.user32.GetAsyncKeyState(1 if not ctypes.windll.user32.GetSystemMetrics(23) else 2) & 0x8000)
+        except Exception:                                                     # not on Windows
+            return False
+
+    def _rest(self):
+        self.job = None
+        if self._held():
+            self.job = self.after(60, self._rest)
+            return
+        self.size, self.want = self.want, None
+        try:
+            self.place_configure(width=self.size[0], height=self.size[1])
+            self.root.update_idletasks()                                      # laid out once, under the boxes
+            self.root.sizing = False
+            if self.done:
+                self.done()
+        finally:
+            self.root.sizing = self.busy = False
+            if self.beat:
+                self.after_cancel(self.beat)
+                self.beat = None
+            self.cover.place_forget()

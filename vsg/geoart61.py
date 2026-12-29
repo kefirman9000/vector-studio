@@ -207,7 +207,9 @@ def dither_blobs(rng, W, H, pal=None):
     elif want in ("white", "light"):
         nm, bg, C = ch([q for q in {"soft": SOFT, "sheen": SHEEN, "ink": INK}[look] if luminance(q[1]) > 0.3])
         bg = "#FFFFFF" if want == "white" and look != "ink" else bg
-    nm, bg, C = picks.dress((nm, bg, C))
+    lit_up = clay.glows(rng)
+    nm, bg, C = picks.dress((nm, bg, C)) if not lit_up else (lit_up[0], lit_up[1][0], lit_up[2])
+    look = "glow" if lit_up else look
     m = min(W, H)
     px = m / ch([150, 180, 210] if how != "giant" else [130, 160, 190])
     cols, rows = math.ceil(W / px), math.ceil(H / px)
@@ -252,8 +254,9 @@ def dither_blobs(rng, W, H, pal=None):
     if look == "ink":
         page = [C[0], bg] if bg == C[1] else [mix(bg, C[0], 0.9), bg]
         ramps = [C]
-    elif look == "sheen":
+    elif look in ("sheen", "glow"):
         ramps = [C]
+        page = list(lit_up[1]) if lit_up else page
     else:
         ramps = [[mix(mix(c, "#2A0F5C", 0.62), "#000000", 0.12), mix(c, "#4A1470", 0.26), c, mix(c, "#FFFFFF", 0.42), mix(c, "#FFFFFF", 0.9)] for c in C]
     R = np.zeros((rows, cols), int)
@@ -278,7 +281,7 @@ def dither_blobs(rng, W, H, pal=None):
             b = max(1, round(r * 0.07))
             pad = 3 * b + 2
             sh = np.clip((_soft(np.pad(hit.astype(float), pad), b) - 0.14) / 0.86, 0, 1)
-            out.append((n / 2, hit, np.where(hit, val, 0), was, sh * (0.56 if look != "ink" else 0.62), -L[0] * r * far * 2.4 - pad, -L[1] * r * far * 2.4 - pad))
+            out.append((n / 2, hit, np.where(hit, val, 0), was, sh * {"ink": 0.62, "glow": 0.0}.get(look, 0.56), -L[0] * r * far * 2.4 - pad, -L[1] * r * far * 2.4 - pad))
         return out
 
     def shade(lum, gl, lean):
@@ -286,6 +289,8 @@ def dither_blobs(rng, W, H, pal=None):
             val = np.clip(0.1 + 0.62 * lean * (0.35 + 0.65 * np.clip(lum * 1.5, 0, 1)) + 0.26 * lum, 0, 0.9)
         elif look == "ink":
             val = np.clip(lum * 1.32 - 0.1, 0, 1)
+        elif look == "glow":                                                  # it shines by itself
+            val = np.clip(0.10 + 0.60 * np.clip(lean, 0, 1) + 0.26 * lum, 0, 0.95)
         else:
             val = lum * 0.86
         return np.clip(val + gl * (1 - val), 0, 1)
@@ -301,13 +306,15 @@ def dither_blobs(rng, W, H, pal=None):
                     q = P.at(sh, x - half + dx * (0.55 + 0.9 * z) + ax * 0.25, y - half + dy * (0.55 + 0.9 * z) + ay * 0.25) if first is not False else None
                     x, y = x + ax, y + ay
                     if q:
-                        P.D[0][q[0]] *= np.where(P.R[q[0]] == 0, 1 - q[1], 1 - q[1] * 0.85)
+                        P.D[0][q[0]] *= np.where(P.R[q[0]] == 0, 1 - q[1], 1 - q[1] * (0.85 if look != "glow" else 0.12))
                     q = P.at(np.stack([hit, val]), x - half, y - half) if not first else None
                     if q:
                         on = q[1][0] > 0.5
                         P.D[0][q[0]] = np.where(on, q[1][1] / np.maximum(q[1][0], 1e-3), P.D[0][q[0]])
                         P.R[q[0]] = np.where(on, k + 1, P.R[q[0]])
         th, I, pal_ = clay.screen(rows, cols), np.zeros((rows, cols), int), []
+        if look == "glow":
+            P.D[0] = np.where(P.R == 0, clay.halo(rows, cols, [(x + ax, y + ay, half * 0.85) for (half, *_q), at, (ax, ay, _z) in zip(cuts, spots, clay.depth(S, cols, rows)) for x, y in at]) * 0.92, P.D[0])
         for k, ramp in enumerate([page] + ramps):
             on = P.R == k
             I[on] = (np.clip(np.floor(P.D[0] * (len(ramp) - 1) + th * 0.998), 0, len(ramp) - 1).astype(int) + len(pal_))[on]
@@ -332,11 +339,13 @@ def dither_blobs(rng, W, H, pal=None):
             sl, src = (slice(w0, w1), slice(u0, u1)), (slice(w0 - Y0, w1 - Y0), slice(u0 - X0, u1 - X0))
             if what == "shadow":
                 on = R[sl] == 0
-                V[sl] *= np.where(on, 1 - a[src] * (0.56 if look != "ink" else 0.62), 1 - a[src] * 0.55)
+                V[sl] *= np.where(on, 1 - a[src] * {"ink": 0.62, "glow": 0.0}.get(look, 0.56), 1 - a[src] * (0.55 if look != "glow" else 0.12))
             else:
                 g = a[src]
                 R[sl][g] = last + 1
                 V[sl][g] = val[src][g]
+    if look == "glow":
+        V = np.where(R == 0, clay.halo(rows, cols, [(x, y, r * 0.85) for x, y, r in S]) * 0.92, V)
     th = np.tile(BAYER, (rows // 8 + 2, cols // 8 + 2))[:rows, :cols]
     pal_, idx = [None], np.zeros((rows, cols), int)
     for i, ramp in enumerate([page] + ramps):

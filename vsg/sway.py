@@ -158,7 +158,7 @@ class Scene:
         turn = lambda img, z: cv.warpPerspective(img, to @ rise @ _flat(yaw, pitch, z + lift, w, h, self.far) @ back, here, flags=cv.INTER_LINEAR)
         view = page[self.v0:self.v1, self.u0:self.u1]
         side = 0.25 * math.sin(yaw) / math.sin(TURN)
-        lit = cv.addWeighted(self.nx, 0.30 * lx - side, self.ny, 0.30 * ly, 0.46)
+        lit = cv.addWeighted(self.nx, 0.30 * lx - side, self.ny, 0.30 * ly, 0.46, dtype=cv.CV_32F)      # (OpenCV 5 wants to be told)
         lit = cv.multiply(cv.min(cv.max(lit, 0.08), 1.0), self.f, scale=255)
         E, hf = cv.merge([self.a, cv.convertScaleAbs(lit)]), self.half
         if hf < 1:
@@ -179,10 +179,10 @@ class Scene:
         view = self._over(view, cv.multiply(body, cv.merge([a] * 3), scale=1 / 255), a)
         # ---- the face, carved at its rim
         g = 2.1 * yaw / TURN
-        gleam = np.clip(self.c * math.cos(g) + self.s * math.sin(g), 0, 1) ** 6
+        gleam = np.clip(self.c * math.cos(g) + self.s * math.sin(g), 0, 1).astype(np.float32) ** 6
         gleam = cv.resize(gleam, (self.a.shape[1], self.a.shape[0]), interpolation=cv.INTER_CUBIC)
-        L = cv.addWeighted(cv.addWeighted(self.nx, 0.34 * lx, self.ny, 0.34 * ly, 0.92), 1.0, gleam, 0.16, 0)
-        col = cv.multiply(self.facef, cv.merge([L] * 3))
+        L = cv.addWeighted(cv.addWeighted(self.nx, 0.34 * lx, self.ny, 0.34 * ly, 0.92, dtype=cv.CV_32F), 1.0, gleam, 0.16, 0, dtype=cv.CV_32F)
+        col = cv.multiply(np.asarray(self.facef, np.float32), cv.merge([L.astype(np.float32)] * 3))
         col = cv.add(col, cv.merge([cv.multiply(gleam, self.f, scale=26)] * 3))
         col = cv.min(cv.convertScaleAbs(cv.max(col, 0.0)), self.a3)
         page[self.v0:self.v1, self.u0:self.u1] = self._over(view, turn(col, self.T / 2), turn(self.a, self.T / 2))

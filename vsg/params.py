@@ -54,7 +54,8 @@ class RenderParams:
     win_motion: str = "auto"      # how trails of computer windows move in videos (see winmove.WAYS)
     win_back: str = "auto"        # what lies behind them (see deskback.KINDS)
     finish: str = "auto"          # the liquid figures: flat | candy | chrome | foil | smooth | dots | inks | neon (geoart70.FINISH)
-    word_set: int = 4             # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
+    word_set: int = 5             # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
+    blob_look: str = "auto"       # soft 3D blobs: as designed, or glowing in the dark (clay.LOOKS)
     blob_morph: str = "auto"      # soft 3D blobs in videos: how their shape changes (clay.MORPHS) ...
     blob_depth: str = "auto"      #   whether the view wobbles, so that they lie at different depths (clay.DEPTHS)
     blob_path: str = "auto"       #   ... and how they travel (clay.PATHS)
@@ -109,6 +110,12 @@ class RenderParams:
     fx_on: str = "auto"           #   .. on: auto (one part or all, by chance) | all | logo | balls | page | each (every part its own)
     fx_quality: float = 1.0       # how bad the low quality is: 1 = saved at 5 %, 0.2 = at 1 %
     fx_grain: str = "medium"      #   how large its dots or pixels are: fine | medium | coarse
+    lava_back: str = "auto"       # lava on patterns (geoart110): what is behind it (BACKS), what is on it (ONS), how far off (ZOOMS), its colours
+    lava_on: str = "auto"
+    lava_zoom: str = "auto"
+    lava_colors: str = "auto"
+    lava_top: str = "none"        # metal logos: lumps of liquid wax on top (geoart110.TOPS)
+    blob_group: str = "auto"      # floating blobs (geoart102.GROUPS): how they stand
     blob_roll: str = "auto"       # tumbling blobs (geoart109.KINDS): how they are heaped
     fx_b_jpeg: str = "none"       # effects on single blobs (blobfx): how many of them get this one: none | 1 | 2 | 3 | few | half
     fx_b_pixel: str = "none"
@@ -118,7 +125,7 @@ class RenderParams:
     fx_b_ink: str = "none"
     fx_b_lines: str = "none"
     fx_b_smooth: str = "none"
-    fx_b_who: str = "auto"        #   which ones: auto (any) | big | small
+    fx_b_who: str = "auto"        #   which ones: auto (any) | b | c | d (any, but others) | big | small
     logo_move: str = "auto"       # metal logos in videos: auto | tilt (they turn from side to side) | camera (the camera moves) (sway.MOVES)
     logo: str = ""                # a logo of the user's own in place of a word: its name in ownlogo.py
     logo_thorns: str = "some"     #   and what grows on it: none | some | lots

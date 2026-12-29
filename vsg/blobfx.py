@@ -15,7 +15,8 @@ KINDS = [k for k in press.BLOB_FX if k not in ("none", "random")]
 
 def deal(blobs, seed, fx):
     """Who gets what: {number of the blob: effect}. The same for the still picture and all of a video."""
-    p, g = params.get(), random.Random(seed)
+    p = params.get()
+    g = random.Random(f"{seed}{p.fx_b_who}" if p.fx_b_who in ("b", "c", "d") else seed)
     L = list(blobs)
     g.shuffle(L)
     if p.fx_b_who in ("big", "small"):
@@ -54,9 +55,16 @@ def lay(doc, info, fx, mine):
     """Put them on. A video asks for its pictures later, one by one."""
     W, H = doc.width, doc.height
     who = deal(mine["blobs"], mine["seed"], fx)
-    low, px0 = mine["whose"]
     if info is not None:
         press.told(info, fx, list(dict.fromkeys(who.values())))
+
+    if "areas" in mine:                                                       # drawn in shapes: it can tell where each blob is
+        kinds = {}
+        for own, k in who.items():
+            kinds.setdefault(k, set()).add(own)
+        kinds.setdefault(fx["balls"][0], set()).add(0)                        # (the wax of the pools)
+        return _shapes(doc, fx, {k: G for k, own in kinds.items() for G in [mine["areas"](own)] if G})
+    low, px0 = mine["whose"]
 
     def smooth(w, h):
         a, whose, px = mine["soft"]()
@@ -100,5 +108,25 @@ def lay(doc, info, fx, mine):
                 q, M = press._whole(img, kind, fx["grain"], M)
                 out += (q - out) * M[..., None]
         return Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8))
+    doc.paint = paint
+    return doc
+
+
+def _shapes(doc, fx, groups):
+    """The same for a design made of shapes. groups: {effect: where}."""
+    if anim.t() is None and not anim.QUICK.get():
+        return press.vector(doc, fx, None, [], ("Page effect", "Blob effect", "Blob effect"), groups)
+    from .core import Doc, Shape, polygon
+    from .export import render
+    old = Doc(doc.width, doc.height, doc.background, doc.clip)
+    old.layers = doc.layers
+    m = min(doc.width, doc.height) * 1e-5 * (1 + (anim.t() or 0.0))
+    doc.layers = []
+    doc.add("Page", Shape(polygon([(0, 0), (m, 0), (0, m)]), fill="#808080"))
+
+    def paint(w, h):
+        img = np.asarray(render(old, max(w, h), supersample=2).convert("RGB").resize((w, h)))
+        cover = lambda G: np.asarray(Image.fromarray((press._cover(old.width, old.height, G, max(w, h)) * 255).astype(np.uint8)).resize((w, h))).astype(np.float32) / 255
+        return Image.fromarray(press.paint(img, fx, None, [], {k: cover(G) for k, G in groups.items()}))
     doc.paint = paint
     return doc
