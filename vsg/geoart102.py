@@ -5,7 +5,7 @@ import random
 
 import numpy as np
 
-from . import anim, clay, params, picks
+from . import anim, clay, params, picks, press
 from .core import Doc, luminance, mix
 from .geoart61 import INKS, SHEEN, SOFT, _balls, _blend, _march, _nets, _out, _pixels
 
@@ -52,7 +52,8 @@ def _places(rng, how, wide):
     return S
 
 
-def _make(rng, W, H):
+def _make(rng, W, H, lay=None):
+    """lay(rng, W, H): another way to place and move them (geoart109): how it is called, their places, how wide, and what tells where they go."""
     v, ch, m = rng.uniform, rng.choice, min(W, H)
     look = ch(["clay", "clay", "clay", "trip", "trip", "trip", "sheen", "cmyk", "cmyk"])
     how = ch(["heap", "heap", "planet", "planet", "ring", "helix"])
@@ -81,7 +82,12 @@ def _make(rng, W, H):
     px = m / fine
     cols, rows = math.ceil(W / px - 1e-6), math.ceil(H / px - 1e-6)
     wide = min(1.12, 0.62 * W / m)
-    S, B = _places(rng, how, wide), []
+    lead = None
+    if lay:
+        how, S, wide, lead = lay(rng, W, H)
+    else:
+        S = _places(rng, how, wide)
+    B = []
     last = None
     for i, _q in enumerate(S):
         while True:
@@ -108,16 +114,31 @@ def _make(rng, W, H):
     q = math.sqrt(0.5 ** 2 + 0.62 ** 2 + 0.75 ** 2)
     s = ch([-1, 1])
     return dict(look=look, how=how, nm=nm, bg=bg, C=C, run=run, net=net, px=px, cols=cols, rows=rows, S=S, B=B, dust=dust, field=field, L=(-0.5 * s / q, -0.62 / q, -0.75 / q),
-                a0=v(0, TAU), way=ch([-1, 1]), high=v(0.16, 0.34), seed=rng.randrange(10 ** 9), cell=max(5.0, fine / 60), glow=ch([True, True, False]), wide=wide)
+                a0=v(0, TAU), way=ch([-1, 1]), high=v(0.16, 0.34), seed=rng.randrange(10 ** 9), cell=max(5.0, fine / 60), glow=ch([True, True, False]), wide=wide, lead=lead)
 
 
-def _show(d, W, H):
-    """The pixels of this moment: (numbers, colours)."""
+def _hex(c):
+    return np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], np.float32)
+
+
+def _between(C, v):
+    """The colour at v (0 .. len(C) - 1) of a run of colours, without steps."""
+    L = np.array([_hex(c) for c in C])
+    v = np.clip(v, 0, len(C) - 1)
+    i = np.minimum(v.astype(int), len(C) - 2)
+    return L[i] + (L[i + 1] - L[i]) * (v - i)[..., None].astype(np.float32)
+
+
+def _show(d, W, H, plain=False):
+    """The pixels of this moment: (numbers, colours, whose each of them is). plain: without any dots, (picture, whose) - for effects on single blobs."""
     t, rows, cols, L = anim.t(), d["rows"], d["cols"], d["L"]
     T, inks = t or 0.0, d["look"] == "cmyk"
     m = min(rows, cols)
     yaw = d["a0"] + d["way"] * TAU * anim.per_loop(9.0) * T                    # once round, and on: it never turns back
     pitch = d["high"] + 0.10 * math.sin(TAU * anim.per_loop(9.0) * T + d["a0"])
+    lead = d["lead"]
+    if lead:
+        yaw, pitch = lead.view(T)
     far = 1.5 + 1.3 * d["wide"]                                               # how far off the camera is
     zoom = 0.80 * m * far
 
@@ -137,14 +158,17 @@ def _show(d, W, H):
         a = ph + spin * TAU * T * anim.per_loop(14)
         c, s = math.cos(a), math.sin(a)
         P = np.stack([P[:, 0] * c - P[:, 2] * s, P[:, 1], P[:, 0] * s + P[:, 2] * c], -1)
+        if lead:                                                              # it goes its own way, and tumbles as it goes
+            at, P = lead.at(i, T), lead.roll(i, T, P)
         now.append((turn(at), r, turn(P), q, k, col, own))
     for (x, y, z, r), col, ph in d["dust"]:
-        now.append((turn(np.array([x, y + 0.03 * math.sin(TAU * anim.per_loop(5.0) * T + ph), z])), r, None, None, None, col, 0))
+        now.append((turn(lead.drop((x, y, z), T) if lead else np.array([x, y + 0.03 * math.sin(TAU * anim.per_loop(5.0) * T + ph), z])), r, None, None, None, col, 0))
     now = sorted((q for q in now if q[0][2] > -far + 0.25), key=lambda q: -q[0][2])
     if inks:
         PG = clay.Tones(rows, cols, 5)
     else:
         PG = clay.Tones(rows, cols, 1)
+    whose = np.zeros((rows, cols), np.int64)                                  # 0 the page, -1 a droplet, else the own number of the blob
     cast = []
     for at, r, P, q, k, col, own in now:                                      # (what they look like, before one of them is laid down)
         f = zoom / (far + at[2])
@@ -174,7 +198,7 @@ def _show(d, W, H):
     for i, (it, c) in enumerate(zip(now, cast)):
         if c is None:
             continue
-        at, r, P, _q, _k, col, _own = it
+        at, r, P, _q, _k, col, own = it
         X, Y, g, size, hit, lit, gl = c
         X0, Y0 = X - g / 2, Y - g / 2
         lit = lit.copy()
@@ -210,6 +234,7 @@ def _show(d, W, H):
             for k in range(len(I)):
                 PG.D[k][q[0]] = np.where(on, q[1][1 + k] / np.maximum(q[1][0], 1e-3), PG.D[k][q[0]])
             PG.R[q[0]] = np.where(on, col + 1, PG.R[q[0]])
+            whose[q[0]] = np.where(on, own or -1, whose[q[0]])
     yy, xx = np.mgrid[0:rows, 0:cols].astype(np.float32)
     glow = np.clip(1.15 - np.hypot((xx - cols / 2) / cols * 1.5, (yy - rows / 2) / rows * 1.5) ** 1.5, 0, 1)
     if inks:
@@ -217,7 +242,12 @@ def _show(d, W, H):
         if d["glow"]:                                                         # a breath of ink towards the corners
             bare = PG.R == 0
             PG.D[0][bare], PG.D[1][bare] = (0.42 * (1 - glow))[bare], (0.10 * (1 - glow))[bare]
-        return sum((PG.D[k] > net[k][:rows, :cols]).astype(int) << k for k in range(4)), [d["bg"]] + [_blend(d["bg"], INKS, k, "multiply") for k in range(1, 16)]
+        if plain:
+            a = np.ones((rows, cols, 3), np.float32) * _hex(d["bg"])
+            for k in range(4):
+                a *= 1 - np.clip(PG.D[k], 0, 1)[..., None] * (1 - _hex(INKS[k]) / 255)
+            return a, whose
+        return sum((PG.D[k] > net[k][:rows, :cols]).astype(int) << k for k in range(4)), [d["bg"]] + [_blend(d["bg"], INKS, k, "multiply") for k in range(1, 16)], whose
     th = clay.screen(rows, cols)
     if d["field"]:
         from .geoart76 import _gone
@@ -228,20 +258,35 @@ def _show(d, W, H):
             pass
         Bare.W, Bare.H, Bare.m, Bare.kind, Bare.kinds = cols * d["px"], rows * d["px"], min(W, H), "glass", ["glass"] * 64
         cl = list(dict.fromkeys(d["run"]))
-        I = _set(np.asarray(_paint(("orbit", d["seed"]), d["field"][0], _ring(d["run"]), d["run"][0], [], Bare, 0.0 if t is None else _gone(t, anim.seconds()) / N, cols, rows)), cl).astype(int)
+        under = np.asarray(_paint(("orbit", d["seed"]), d["field"][0], _ring(d["run"]), d["run"][0], [], Bare, 0.0 if t is None else _gone(t, anim.seconds()) / N, cols, rows))
+        I = None if plain else _set(under, cl).astype(int)
     else:
         bg = d["bg"]
         night = luminance(bg) < 0.1
         cl = [mix(bg, d["C"][-1], 0.0), mix(bg, "#5A3CFF" if night else "#FFFFFF", 0.22), mix(bg, "#7A5CFF" if night else "#FFFFFF", 0.42)] if night else [mix(bg, "#3A1E7A", 0.22), mix(bg, "#3A1E7A", 0.08), bg]
+        under = _between(cl, glow * 2 if d["glow"] else np.full((rows, cols), 0.0 if night else 2.0)) if plain else None
         I = np.clip(np.floor(glow * 2 + th * 0.998), 0, 2).astype(int) if d["glow"] else np.full((rows, cols), 0 if night else 2)
     ramps = [d["C"]] * 9 if d["look"] == "sheen" else [[mix(mix(c, "#2A0F5C", 0.62), "#000000", 0.12), mix(c, "#4A1470", 0.26), c, mix(c, "#FFFFFF", 0.42), mix(c, "#FFFFFF", 0.9)] for c in d["C"]]
     cl = list(cl)
+    if plain:
+        under = under.astype(np.float32)
     for k, ramp in enumerate(ramps):
         on = PG.R == k + 1
-        if on.any():
+        if plain:
+            under[on] = _between(ramp, PG.D[0][on] * (len(ramp) - 1))
+        elif on.any():
             I[on] = (np.clip(np.floor(PG.D[0] * (len(ramp) - 1) + th * 0.998), 0, len(ramp) - 1).astype(int) + len(cl))[on]
             cl += ramp
-    return I, cl
+    return (under, whose) if plain else (I, cl, whose)
+
+
+def parts(doc, d, W, H, whose):
+    """Tell the effects (blobfx) which blobs there are: whose each pixel is, and the same moment without dots, twice as fine."""
+    k = 2
+    big = dict(d, px=d["px"] / k, cols=math.ceil(W * k / d["px"] - 1e-6), rows=math.ceil(H * k / d["px"] - 1e-6))
+    far = 1.5 + 1.3 * d["wide"]
+    seen = lambda q: not d["lead"] or abs(q[0]) < 0.6 * W / min(W, H) * (far + q[2]) / far       # rows go on past the page
+    doc.parts = {"blobs": [(b[6], q[3], seen(q)) for q, b in zip(d["S"], d["B"])], "whose": (whose, d["px"]), "soft": lambda: (*_show(big, W, H, True), big["px"]), "seed": d["seed"]}
 
 
 def blob_orbit(rng, W, H, pal=None):
@@ -251,12 +296,14 @@ def blob_orbit(rng, W, H, pal=None):
         _KEPT.update(key=state, d=d, after=rng.getstate())
     d = _KEPT["d"]
     rng.setstate(_KEPT["after"])
-    I, cl = _show(d, W, H)
+    I, cl, whose = _show(d, W, H)
     doc = Doc(W, H, d["bg"] if d["look"] == "cmyk" else cl[0])
     if anim.t() is not None or anim.QUICK.get():
         clay.show(doc, I, cl, d["px"])
     else:
         _pixels(doc, "Pixels", I, d["px"], cl, W, H)
+    if press.wanted():
+        parts(doc, d, W, H, whose)
     say = {"heap": "Floating Cluster Of Soft Blobs", "planet": "Blobs Orbiting A Giant Blob", "ring": "Ring Of Floating Blobs", "helix": "Spiral Of Floating Blobs"}[d["how"]]
     grain = "Halftone Print" if d["net"] == "dot" else "Pixel Dither"
     back = {"rings": "Over Rippling Rainbow Rings", "whirl": "Over A Hypnotic Whirl", "rays": "Over Twisting Rays", "liquid": "Over Liquid Waves"}[d["field"][1]] if d["field"] else "In Space"

@@ -3,7 +3,7 @@ styles have (motion illusions, soft blobs)."""
 import tkinter as tk
 from tkinter import colorchooser, ttk
 
-from vsg import anim, batch, clay, geoart67, geoart76, geoart98, geoart103, geoart104, geoart107, geoart108, picks, press, ratings
+from vsg import anim, batch, clay, geoart67, geoart76, geoart98, geoart103, geoart104, geoart107, geoart108, geoart109, picks, press, ratings
 
 FAVORITES = "Favorites"
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
@@ -48,10 +48,16 @@ GRAF = (("Effects", _POOL(press.METAL_FX, {"The writing": "logo", "The backgroun
 SCENE = (("Effects", _POOL(press.METAL_FX, {"The hearts and shapes": "logo", "The background": "page"}) + [_LOW, _ALL, ("fx_logo", "Hearts and shapes", _turn({**press.METAL_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.METAL_FX)), _GRAIN]), ("Shapes and lines", KNOBS))
 ONE = (("Effects", _POOL(press.METAL_FX, {})[:1] + [_LOW, ("fx_all", "Or this one", _turn(press.METAL_FX)), _GRAIN]), ("Shapes and lines", KNOBS))          # any other style: one picture all over
 
+_MANY = {"None": "none", "One blob": "1", "Two blobs": "2", "Three blobs": "3", "A few (one in five)": "few", "Half of them": "half"}
+BLOBS = (("Single blobs", [("fx_b_" + k, v, _MANY) for k, v in press.BLOB_FX.items() if k not in ("none", "random")] + [("fx_b_who", "Which ones", {"Any": "auto", "The largest": "big", "The smallest": "small"})]),
+         ("Effects", [("fx_balls", "All other blobs", _turn({**press.BLOB_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "The background", _turn(press.BLOB_FX)), _LOW, _GRAIN]))
+
 
 def _parted(style, _kept={}):
     """The rows of a style that tells its parts itself: an effect for every one of them."""
     if style not in _kept:
+        if style in ("blob_orbit", "blob_tumble"):
+            return BLOBS
         parts = press.parted()[style]
         _kept[style] = (("Effects", _POOL(press.METAL_FX, {v: k[3:] for k, v in parts.items()}) + [_LOW, _ALL] + [(k, v, _turn(press.METAL_FX)) for k, v in parts.items()] + [_GRAIN]), ("Shapes and lines", KNOBS))
     return _kept[style]
@@ -78,6 +84,7 @@ LOOKS = (
                      ("fr_speed", "Zoom speed", {"Normal": "auto", "Slow": "slow", "Fast": "fast"}),
                      ("fr_front", "In front", {"Random": "auto", "Nothing": "none", "Lava": "lava", "Glass marbles": "glass", "Mirror balls": "mirror", "Bubbles": "bubble", "Eyeballs": "eye", "Colored glass": "tint", "Gold balls": "gold", "A mix": "mixed"}),
                      _MOVE, _HOW_MANY, ("eye_look", "Eyes (video)", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS))]),
+    (("blob_tumble",), [("blob_roll", "Arrangement", _turn(geoart109.KINDS)), ("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()})]),
     (clay.STYLES, [("blob_morph", "Shapes change (video)", {v: k for k, v in clay.MORPHS.items()}),
                    ("blob_path", "They travel (video)", {v: k for k, v in clay.PATHS.items()}),
                    ("blob_depth", "Depth (video)", {v: k for k, v in clay.DEPTHS.items()})]),
@@ -107,7 +114,7 @@ class MoreMode:
         self._undo = []
         self.s_like = None
         self.s_looks = {key: tk.StringVar(value=next(iter(names))) for _st, rows in LOOKS for key, _lab, names in rows}
-        self.s_metal = {key: tk.DoubleVar(value=1.0) if isinstance(names, tuple) else tk.StringVar(value=_first(names)) for _t, rows in METAL + ONE for key, _lab, names in rows}
+        self.s_metal = {key: tk.DoubleVar(value=1.0) if isinstance(names, tuple) else tk.StringVar(value=_first(names)) for _t, rows in METAL + ONE + BLOBS for key, _lab, names in rows}
         self.s_looks.update({k: v for k, v in self.s_metal.items() if k in self.s_looks})          # one and the same choice, on the page and in the window
         self._s_fx_first = {k: v.get() for k, v in self.s_metal.items()}
         known = {(c, k) for c, (_kd, m) in batch.CATEGORIES.items() for k in m.STYLES}
@@ -830,7 +837,7 @@ class MoreMode:
             for key, lab, names in rows:
                 if key == "fx_quality":
                     slide(key, lab, *names)
-                    if kind[0] == "one":
+                    if kind[0] == "one" or kind[2] is BLOBS:
                         continue
                     ttk.Label(f, text="Or set every part yourself:", style="TLabel").grid(row=r, column=0, sticky="w", pady=(8, 0))
                     r += 1

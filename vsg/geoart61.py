@@ -124,9 +124,9 @@ def _march(rng, P, r, k, light, w, h, u, rough=0.018):
             z = np.where(dd > 0, np.minimum(z, c - np.sqrt(np.maximum(dd, 0))), z)
         on = np.where(z < 9)[0]
         z = np.maximum(z, F32(-1.35))
-    for _ in range(46):
+    for i in range(300):
         d = field(x[on], y[on], z[on])
-        z[on] += d * 0.86
+        z[on] += d * 0.86 if i < 46 else np.maximum(d * 0.86, F32(0.01))      # those that graze an edge creep along it: they are helped on to what lies behind, or a line stays bare
         got = d < 0.004
         hit[on[got]] = True
         on = on[~got & (z[on] < 1.3)]

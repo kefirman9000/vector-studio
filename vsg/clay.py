@@ -14,7 +14,7 @@ MORPHS = {"auto": "Auto", "clay": "Claymation (choppy shapes, smooth turning)", 
 DEPTHS = {"auto": "Auto", "wobble": "3D wobble", "flat": "Flat"}
 PATHS = {"auto": "Auto", "bounce": "Bounce off the edges", "hover": "Hover", "scroll": "Run across", "still": "Stay in place"}
 A_SECOND = {"clay": 8, "smooth": 24}                                          # so many new shapes a second; how a blob turns and where it is stay smooth
-STYLES = {"cmyk_blobs", "dither_blobs", "blob_type", "clay_eyes", "blob_orbit"}
+STYLES = {"cmyk_blobs", "dither_blobs", "blob_type", "clay_eyes", "blob_orbit", "blob_tumble"}
 
 
 def _pick(name, of):

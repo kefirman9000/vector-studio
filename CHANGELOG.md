@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.274.0
+
+- **Tumbling blobs** (Retro 3D): soft blobs that go round together like a barrel on its side, so they never run into one another. A hollow barrel, a loose heap, or round a giant blob.
+- **Effects on single blobs** (Tumbling blobs and Floating blobs): say how many blobs are saved at 5% quality, dithered, big pixels, CMYK dots, engraved lines or smooth, what all the others get, and what the background gets. Works in pictures and in videos, where every blob keeps its effect.
+- **Blobs**: no more thin bare lines where one part of a blob stands in front of another, in every style that has them.
+
 ## 1.273.1
 
 - **Long names** in metal logos and graffiti stand on several lines instead of being squeezed onto one, and names of more than four words are drawn whole.

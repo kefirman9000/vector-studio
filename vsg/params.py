@@ -109,6 +109,16 @@ class RenderParams:
     fx_on: str = "auto"           #   .. on: auto (one part or all, by chance) | all | logo | balls | page | each (every part its own)
     fx_quality: float = 1.0       # how bad the low quality is: 1 = saved at 5 %, 0.2 = at 1 %
     fx_grain: str = "medium"      #   how large its dots or pixels are: fine | medium | coarse
+    blob_roll: str = "auto"       # tumbling blobs (geoart109.KINDS): how they are heaped
+    fx_b_jpeg: str = "none"       # effects on single blobs (blobfx): how many of them get this one: none | 1 | 2 | 3 | few | half
+    fx_b_pixel: str = "none"
+    fx_b_mosaic: str = "none"
+    fx_b_bit: str = "none"
+    fx_b_cmyk: str = "none"
+    fx_b_ink: str = "none"
+    fx_b_lines: str = "none"
+    fx_b_smooth: str = "none"
+    fx_b_who: str = "auto"        #   which ones: auto (any) | big | small
     logo_move: str = "auto"       # metal logos in videos: auto | tilt (they turn from side to side) | camera (the camera moves) (sway.MOVES)
     logo: str = ""                # a logo of the user's own in place of a word: its name in ownlogo.py
     logo_thorns: str = "some"     #   and what grows on it: none | some | lots

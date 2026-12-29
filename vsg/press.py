@@ -17,10 +17,11 @@ from .geoart import AND, SUB
 FX = {"none": "As drawn", "pixel": "Dithered pixels", "mosaic": "Big pixels", "bit": "Black and white pixels", "cmyk": "CMYK dots", "ink": "Black ink dots", "lines": "Engraved lines", "random": "Surprise me"}
 METAL_FX = {"none": "As drawn", "jpeg": "Saved at 5% quality", **{k: v for k, v in FX.items() if k != "none"}}     # that one is for the metal logos alone
 BALL_FX = {**METAL_FX, "mix": "A mix, every ball its own"}
+BLOB_FX = {**METAL_FX, "smooth": "Smooth, no dots"}                         # single blobs (blobfx)
 PIECE_FX = {**FX, "mix": "A mix, every one its own"}
 GRAIN = {"fine": "Fine", "medium": "Medium", "coarse": "Coarse"}
 REAL = [k for k in FX if k not in ("none", "random")]
-CELLS = {"pixel": (240, 170, 110), "bit": (240, 170, 110), "mosaic": (84, 54, 34), "jpeg": (400, 264, 168)}     # on the short side of the page
+CELLS = {"pixel": (240, 170, 110), "bit": (240, 170, 110), "mosaic": (84, 54, 34), "jpeg": (400, 264, 168), "smooth": (540, 540, 540)}     # on the short side of the page
 DOTS = {"cmyk": (108, 84, 58), "ink": (130, 92, 60), "lines": (110, 78, 50)}
 PAPER, BLACK = "#FBF6EA", "#17131C"
 PROC = [("#00A9E0", 15), ("#EC1688", 75), ("#FFE100", 0), ("#17131C", 45)]
@@ -32,7 +33,7 @@ def wanted(p=None):
     """Has somebody asked for an effect?"""
     p = params.get() if p is None else p
     get = (lambda k: p.get(k, "none")) if isinstance(p, dict) else (lambda k: getattr(p, k, "none"))
-    return any((get(k) or "none") not in ("none", "auto") for k in ("fx_all", "fx_logo", "fx_balls", "fx_page"))
+    return any((get(k) or "none") not in ("none", "auto") for k in ("fx_all", "fx_logo", "fx_balls", "fx_page", *("fx_b_" + q for q in BLOB_FX if q not in ("none", "random"))))
 
 
 def settle(p, style, seed):
@@ -92,7 +93,7 @@ def plan(seed, metal=False):
         return None
     p, g = params.get(), random.Random(zlib.crc32(repr(seed).encode()))
     some = REAL + ["jpeg"] if metal and p.word_set >= 3 else REAL
-    one = lambda v: g.choice(some) if v == "random" else v if v in some or v == "jpeg" else "none"
+    one = lambda v: g.choice(some) if v == "random" else v if v in some or v in ("jpeg", "smooth") else "none"
     if p.fx_all not in ("none", "auto", "mix"):
         a = one(p.fx_all)
         part = lambda v: a if p.word_set < 4 or v in ("none", "auto", "mix") else one(v)        # what was picked for one part goes before
@@ -146,10 +147,10 @@ def _grid(img, kind, grain, W, H, many=0):
     k = w / W
     a = np.pad(img, ((0, max(0, math.ceil(rows * c * k) - h)), (0, max(0, math.ceil(cols * c * k) - w)), (0, 0)), mode="edge")
     small = Image.fromarray(a).resize((cols, rows), Image.BOX, (0, 0, min(a.shape[1], cols * c * k), min(a.shape[0], rows * c * k)))
-    if kind == "jpeg":
-        q = _crush(small)
+    if kind in ("jpeg", "smooth"):
+        q = _crush(small) if kind == "jpeg" else np.asarray(small)
         if many:                                                              # for shapes: fewer colours
-            q = np.asarray(Image.fromarray(q).quantize(many, Image.Quantize.MEDIANCUT, kmeans=1, dither=Image.Dither.NONE).convert("RGB"))
+            q = np.asarray(Image.fromarray(q).quantize(many if kind == "jpeg" else 240, Image.Quantize.MEDIANCUT, kmeans=1, dither=Image.Dither.NONE).convert("RGB"))
         q = q.astype(int)
         code = q[..., 0] * 65536 + q[..., 1] * 256 + q[..., 2]
         u, idx = np.unique(code, return_inverse=True)
@@ -201,6 +202,8 @@ def _soften(a, k):
 def _whole(img, kind, grain, mask):
     """The effect over the whole picture, and the mask as the effect has it (pixels take in every cell they touch)."""
     h, w = img.shape[:2]
+    if kind == "smooth":
+        return img, mask
     if kind in CELLS:
         idx, pal, c = _grid(img, kind, grain, w, h)
         rows, cols = idx.shape
@@ -272,9 +275,9 @@ def _cover(W, H, G, side):
     return np.asarray(render(d, side).convert("L")).astype(np.float32) / 255
 
 
-def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass"), groups=None):
+def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass"), groups=None, img=None):
     """Lay the effects over a finished design. letters: its logo as clipper polygons; balls: [(x, y, radius, number)]; groups: {effect: polygons}
-    in place of the balls."""
+    in place of the balls; img: the picture they are made from, if not the design as it is."""
     from .export import render
     from .geoart61 import _pixels
     from .geoart69 import _areas
@@ -282,7 +285,7 @@ def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass"), gro
     from .overprint import SC, _clip, _polys, _to_path, _union
     W, H = doc.width, doc.height
     m, side = min(W, H), round(max(W, H) / min(W, H) * 1080)
-    img = np.asarray(render(doc, side).convert("RGB"))
+    img = np.asarray(render(doc, side).convert("RGB")) if img is None else img
     page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
     groups = {k: _clip(G, page, AND) for k, G in groups.items()} if groups else {}
     for x, y, r, no in balls:
@@ -370,7 +373,8 @@ def parted():
     """Styles that tell their parts themselves (doc.parts): {style: what the settings fx_logo, fx_balls and fx_page mean there}."""
     from . import geoart103
     front = {"fx_balls": "Lava or balls in front", "fx_page": "The tunnel"}
-    return {"lava_classic": {"fx_logo": "The wax", "fx_balls": "The lamps", "fx_page": "The background"}, "fractal_dive": {"fx_logo": "The faces", "fx_page": "The holes"},
+    blobs = {"fx_balls": "All other blobs", "fx_page": "The background"}
+    return {"blob_orbit": blobs, "blob_tumble": blobs, "lava_classic": {"fx_logo": "The wax", "fx_balls": "The lamps", "fx_page": "The background"}, "fractal_dive": {"fx_logo": "The faces", "fx_page": "The holes"},
             "zoom_frames": {"fx_logo": "The frames", "fx_balls": "The tiles", "fx_page": "The background"}, **{k: front for k in geoart103.ALL - set(geoart103.METAL)}}
 
 
@@ -460,7 +464,10 @@ def dress(doc, info, style, seed):
     mine = getattr(doc, "parts", None)
     if mine:                                                                  # it knows its parts itself
         fx = plan((style, seed))
-        if fx:
+        if fx and "blobs" in mine:
+            from . import blobfx
+            blobfx.lay(doc, info, fx, mine)
+        elif fx:
             over(doc, fx, mine.get("logo") or (lambda w, h: np.zeros((h, w), np.float32)), mine.get("round", ()), mine.get("balls"))
             if info is not None:
                 told(info, fx, [fx["balls"][0]])
