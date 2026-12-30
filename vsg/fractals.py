@@ -139,6 +139,37 @@ def _tree(x, y, T, o, long, wide):
     return near, which, np.hypot(x, y) * F(k)
 
 
+def _reach(o, long, wide, dot):
+    """How far the branches reach from where they start, at any moment of a video: (left and right, up, down)."""
+    n, side, up, low = o["n"], 0.0, 0.0, 0.0
+    for q in range(24):
+        A, P, out = np.eye(2)[None], np.zeros((1, 2)), []
+        for i in range(DEPTH):
+            both, apart = _bend(o, q / 24, i)
+            P = P + A[:, :, 1] * long
+            out.append(P)
+            turn = [np.array([[s * math.cos(a), math.sin(a)], [-s * math.sin(a), math.cos(a)]]) * SHRINK for s, a in ((1, both + apart), (-1, both - apart))]
+            A, P = np.concatenate([A @ M for M in turn]), np.concatenate([P, P])
+        P = np.concatenate(out)
+        for j in range(n):
+            c, s = math.cos(TAU * j / n), math.sin(TAU * j / n)
+            x, y = P[:, 0] * c + P[:, 1] * s, P[:, 1] * c - P[:, 0] * s
+            side, up, low = max(side, float(np.abs(x).max())), max(up, float(y.max())), max(low, float(-y.min()))
+    edge = max(wide * 0.5, dot)
+    return side + edge, up + edge, low + edge
+
+
+def _fit(d):
+    """(size, how far below the middle a flower starts) with which all of it is on the page, with some air round it. A tree only gets smaller if it is too wide."""
+    m, o = min(d["W"], d["H"]), d["o"]
+    w, h = d["W"] / m, d["H"] / m
+    if o["n"] == 1:
+        return min(1.0, 0.95 * w / _reach(o, LONG, WIDE, d["dot"])[0]) if d["kind"] == "tree" else 1.0, 0.0
+    side, up, low = _reach(o, o["long"], 0.020, d["dot"])
+    s = min(0.93 * w / side, 0.93 * 2 * h / (up + low))
+    return s, s * (up - low) / 2
+
+
 def _stands(d):
     """Where trees stand: (x, y, size)."""
     m = min(d["W"], d["H"])
@@ -146,7 +177,7 @@ def _stands(d):
     if d["kind"] == "forest":
         side = min(1.10, d["W"] / m * 0.62)
         return [(0.0, foot * 1.02, tall), (-side, foot * 1.02, tall * 0.60), (side, foot * 1.02, tall * 0.60)]
-    return [(0.0, foot * 1.02, tall)]
+    return [(0.0, foot * 1.02, tall * d["fit"][0])]
 
 
 LONG, WIDE = 0.55, 0.034
@@ -155,6 +186,9 @@ LONG, WIDE = 0.55, 0.034
 def _branches(d, x, y, T, px):
     o = d["o"]
     if o["n"] > 1:
+        size, down = d["fit"]
+        if size != 1:
+            x, y, px = x / F(size), (y - F(down)) / F(size), px / size
         r, w = np.hypot(x, y), F(TAU / o["n"])
         a = np.abs((np.arctan2(x, -y) + w / 2) % w - w / 2)
         near, which, tips = _tree(r * np.sin(a), r * np.cos(a), T, o, o["long"], 0.020)
@@ -246,10 +280,35 @@ def _draw(d, doc, view):
     m = min(W, H) / 2
     R = lambda a: np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]])
     n, long, wide = o["n"], o["long"] if o["n"] > 1 else LONG, 0.020 if o["n"] > 1 else WIDE
-    roots = [(R(TAU * j / n) @ np.diag([1.0, -1.0]) * m, np.array([W / 2, H / 2])) for j in range(n)] if n > 1 else \
+    size, down = d["fit"]
+    roots = [(R(TAU * j / n) @ np.diag([1.0, -1.0]) * m * size, np.array([W / 2, H / 2 + down * m])) for j in range(n)] if n > 1 else \
         [(np.diag([s, -s]) * m, np.array([W / 2 + x * m, H / 2 + y * m])) for x, y, s in _stands(d)]
     rows, tips = [], []
-    for M, at in roots:
+    for M, at in roots if d["meet"] else []:                                  # as _tree sees it: a branch ends where it meets its mirrored twin
+        lines = [(M @ np.array([s * math.cos(math.pi / n), math.sin(math.pi / n)]), at) for s in (1, -1)] if n > 3 else []
+        now = [(M, at, [(a / np.hypot(*a), a @ p / np.hypot(*a)) for a, p in lines])]
+        for i in range(DEPTH):
+            both, apart = _bend(o, T, i)
+            nxt = []
+            for A, p, walls in now:
+                step, lo, hi = A @ np.array([0, long]), 0.0, 1.0
+                for a, far_ in walls:                                         # the part of it on this side of every mirror
+                    at0, more = a @ p - far_, a @ step
+                    if abs(more) < 1e-9:
+                        hi = hi if at0 > -1e-6 * m else -1.0
+                    elif more > 0:
+                        lo = max(lo, -at0 / more)
+                    else:
+                        hi = min(hi, -at0 / more)
+                if hi - lo > 1e-3:
+                    rows.append((i, A, p, lo, hi))
+                top, C = p + step, A @ R(-both)
+                for s in (1, -1):
+                    a = s * C[:, 0] / np.hypot(*C[:, 0])
+                    nxt.append((C @ np.diag([s, 1.0]) @ R(-apart) * SHRINK, top, walls + [(a, a @ top)]))
+            now = nxt
+        tips += [(p, 0) for _A, p, walls in now if all(a @ p - far_ > -1e-3 * m for a, far_ in walls)]
+    for M, at in roots if not d["meet"] else []:                              # (designs from before 1.290.2)
         now, back = [(M, at)], np.linalg.inv(M)
 
         def here(p):
@@ -261,7 +320,7 @@ def _draw(d, doc, view):
             for A, p in now:
                 top = p + A @ np.array([0, long])
                 if here(top if i else p + A @ np.array([0, long / 2])):
-                    rows.append((i, A, p))
+                    rows.append((i, A, p, 0.0, 1.0))
                 for s in (1, -1):
                     B = A @ R(-both) @ np.diag([s, 1.0]) @ R(-apart) * SHRINK
                     nxt.append((B, top))
@@ -295,20 +354,23 @@ def _draw(d, doc, view):
         put([(c, ring([(min(W, max(0, d["x"] + r * math.cos(TAU * q / 90))), min(H, max(0, d["y"] + r * math.sin(TAU * q / 90)))) for q in range(90)]))])
 
     todo, tones, mids = [], [], []
-    for i, A, p in rows:
+    for i, A, p, lo, hi in rows:
         k = max(1, 12 >> i)                                                   # the long ones in parts, so that the colours run along them
         for q in range(k):
             a, b = q / k, (q + 1) / k + (0.02 if q + 1 < k else 0)
+            if a >= hi or b <= lo:
+                continue
+            a, b, ends = max(a, lo), min(b, hi), q + 1 == k or b >= hi
             u, w = wide * (1 - 0.32 * a), wide * (1 - 0.32 * min(1, b))
             P = [(-u, long * a), (-w, long * b), (w, long * b), (u, long * a)]
-            if q + 1 == k:                                                    # round at the joint
-                P[2:2] = [(-w * math.cos(math.pi * z / 6), long + w * math.sin(math.pi * z / 6)) for z in range(1, 6)]
+            if ends:                                                          # round at the joint
+                P[2:2] = [(-w * math.cos(math.pi * z / 6), long * min(1, b) + w * math.sin(math.pi * z / 6)) for z in range(1, 6)]
             todo.append(ring([p + A @ np.array(z) for z in P]))
             tones.append(0.44 - 0.34 * (i + (a + b) / 2) / DEPTH)
             mids.append(p + A @ np.array([0, long * (a + b) / 2]))
     put(zip(tint(tones, mids), todo))
     if d["tips"] == "bloom":
-        r = d["dot"] * m
+        r = d["dot"] * m * (size if n > 1 else 1)
         dot = lambda p: ring([(p[0] + r * math.cos(TAU * j / 12), p[1] + r * math.sin(TAU * j / 12)) for j in range(12)])
         put(zip(tint(0.10, [p for p, _s in tips]), [dot(p) for p, _s in tips]))
     seal(doc, W, H)
@@ -357,6 +419,11 @@ def _make(rng, W, H, trees):
              hue=v(0, 1), near=v(0, 1), cell=min(W, H) / ch([120, 150, 180]), x=W / 2, y=H / 2, gone=None, o=o, dot=seed.uniform(0.010, 0.016))
     if o.get("n") == 1:                                                       # light rises from the ground
         d["y"] = H * 1.0
+    d["fit"], d["meet"] = (1.0, 0.0), P.word_set >= 11
+    if trees and d["meet"]:                                                   # (those from before 1.290.2 were cut off at the top)
+        d["fit"] = _fit(d)
+        if o["n"] > 1:                                                        # light runs from where the branches start
+            d["y"] = H / 2 + d["fit"][1] * min(W, H) / 2
     d["no"] = "f" + repr(d)
     return d
 

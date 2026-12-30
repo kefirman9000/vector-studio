@@ -13,19 +13,20 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, ROOT)
 SEED = 4711 + int(os.environ.get("GITHUB_RUN_NUMBER") or 0)      # on GitHub another design every time, so that rare mistakes turn up too
+AGAIN = [("Retro 3D & dither", "stripe_burst", 4730)]            # designs that once failed: drawn every time
 BAD = re.compile(r"\b(nan|inf)\b")
 
 
 def one(job):
     """What is wrong with a style ("" = nothing) and how long it took."""
-    cat, st = job
+    cat, st, seed = *job[:2], job[2] if len(job) > 2 else SEED
     from vsg import batch
     from vsg.export import render, to_svg
     t = time.time()
     try:
         kind, mod = batch.CATEGORIES[cat]
         W, H = batch.SIZES[kind][0][1:]
-        doc, _info, meta = batch.make_one(mod, st, SEED, W, H, "random")
+        doc, _info, meta = batch.make_one(mod, st, seed, W, H, "random")
         svg = to_svg(doc)
         if BAD.search(svg):
             return job, "a coordinate that is not a number", time.time() - t
@@ -57,15 +58,15 @@ def lists():
 
 def styles():
     from vsg import batch
-    jobs = [(c, k) for c, (_kd, m) in batch.CATEGORIES.items() for k in m.STYLES if k != "festive"]
+    jobs = [(c, k) for c, (_kd, m) in batch.CATEGORIES.items() for k in m.STYLES if k != "festive"] + AGAIN
     bad, slow, t = [], [], time.time()
     with ProcessPoolExecutor(os.cpu_count() or 1) as p:
         for f in as_completed([p.submit(one, j) for j in jobs]):
             job, why, secs = f.result()
             slow.append((secs, job))
             if why:
-                bad.append(f"{job[0]} | {job[1]} (seed {SEED}): {why}")
-    print(f"{len(jobs)} styles drawn in {time.time() - t:.0f} s; slowest: " + ", ".join(f"{k} {s:.0f} s" for s, (_c, k) in sorted(slow, reverse=True)[:4]))
+                bad.append(f"{job[0]} | {job[1]} (seed {job[2] if len(job) > 2 else SEED}): {why}")
+    print(f"{len(jobs)} styles drawn in {time.time() - t:.0f} s; slowest: " + ", ".join(f"{k} {s:.0f} s" for s, (_c, k, *_s) in sorted(slow, reverse=True)[:4]))
     return bad
 
 

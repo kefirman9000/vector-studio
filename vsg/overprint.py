@@ -110,6 +110,16 @@ def _polys(rings):
     return out
 
 
+def _add(c, polys, role):
+    """Whether there was anything with an area among them (clipper stops with an error if there was not: slivers thinner than a hair)."""
+    import pyclipper as pc
+    try:
+        c.AddPaths(polys, role, True)
+        return True
+    except pc.ClipperException:
+        return False
+
+
 def _clip(a, b, op):
     import pyclipper as pc
     if not a:
@@ -117,8 +127,10 @@ def _clip(a, b, op):
     if not b:
         return a if op != pc.CT_INTERSECTION else []
     c = pc.Pyclipper()
-    c.AddPaths(a, pc.PT_SUBJECT, True)
-    c.AddPaths(b, pc.PT_CLIP, True)
+    if not _add(c, a, pc.PT_SUBJECT) and op in (pc.CT_INTERSECTION, pc.CT_DIFFERENCE):
+        return []
+    if not _add(c, b, pc.PT_CLIP) and op == pc.CT_INTERSECTION:
+        return []
     return c.Execute(op, pc.PFT_NONZERO, pc.PFT_NONZERO)
 
 
@@ -127,7 +139,8 @@ def _union(polys):
     if not polys:
         return []
     c = pc.Pyclipper()
-    c.AddPaths(polys, pc.PT_SUBJECT, True)
+    if not _add(c, polys, pc.PT_SUBJECT):
+        return []
     return c.Execute(pc.CT_UNION, pc.PFT_NONZERO, pc.PFT_NONZERO)
 
 

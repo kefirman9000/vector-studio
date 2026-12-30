@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.290.2
+
+- **Fractal trees and branch flowers**: flowers are no longer cut off at the top; they fit the page, also a tall or square one, and stay on it all through a video. A single tree gets smaller where the page is too narrow for it. Saved pictures now look like the preview and the video: branches meet their mirrored twins instead of breaking off in the air. Files are about a quarter of the size. Designs you made before stay as they are.
+- **Fixed**: now and then a design (Mirrored stripe burst, for one) could not be drawn at all, because of a sliver thinner than a hair.
+
 ## 1.290.1
 
 - **Toy brick town**: studs all over the ground, on the streets and pavements too, not only on the lawns. Towns you made before stay as they are.
