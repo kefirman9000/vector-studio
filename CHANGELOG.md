@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.293.0
+
+- **New style: Toy brick blobs** (Retro 3D & dither > Toy bricks), bricks crossed with clay animation: a lumpy blob that rolls about, blobs that meet and part, a winding knot, or a lump that turns into a ball, a cube, a star, a heart. With liquid swirls, bands, dithered shades, spots or zebra stripes.
+- **New style: Toy brick lava lamp**: rocket, bottle or globe, with wax that climbs, joins and lets go.
+- Their videos look as if somebody moved the bricks by hand between two photos: every picture is held for a moment, then the thing is built anew a little unevenly. "Movement" chooses choppy, a little choppy or smooth. They loop.
+
 ## 1.292.0
 
 - **Toy brick models by other makers** (Retro 3D & dither > Toy bricks): 52 free models, rebuilt from toy bricks: a piano, houses, a castle, a farm, a factory, cars, trucks, a tram, a playground, animals, a Christmas tree and more. Choose the model, the side you see, the bricks' colors and the background. They also build themselves in a video.
