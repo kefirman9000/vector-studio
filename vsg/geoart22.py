@@ -29,13 +29,13 @@ RAIN = ["#FF2E63", "#FF8A1F", "#FFD400", "#3DDC84", "#19B8F2", "#6A3DF0", "#FF5C
 def _waxer(rng, x, y, s, m):
     """Bends regions of a clown at (x, y) as if it were warm wax: the top holds, everything below sinks and sways."""
     w = [(rng.uniform(5, 9), rng.uniform(0, TAU), rng.uniform(0.5, 1)) for _ in range(3)]
-    lean, sw, sp = rng.uniform(-0.22, 0.22), rng.uniform(0.03, 0.07), rng.uniform(0, TAU)
+    lean, sw, sp = rng.uniform(-0.13, 0.13), rng.uniform(0.012, 0.03), rng.uniform(0, TAU)
 
     def at(px, py):
         u, v = (px / SC / m - x) / s, (py / SC / m - y) / s
         t = max(0.0, v + 0.42)
         f = sum(a * math.sin(q * u + p) for q, p, a in w) / 2.2
-        v2 = v + t ** 1.7 * (0.32 + 0.42 * f)
+        v2 = v + t ** 1.7 * (0.2 + 0.17 * f)
         u2 = u * (1 + 0.1 * t) + lean * t * t * 0.8 + sw * math.sin(7 * v2 + sp + 2 * u) * min(1, t * 1.4)
         return int((x + u2 * s) * m * SC), int((y + v2 * s) * m * SC)
     return lambda P: _merge([[at(*q) for q in r] for r in _fine(P, 0.02 * s * m * SC)])
@@ -112,7 +112,6 @@ def melt_wax(rng, W, H, pal=None):
             if P:
                 k.put(P, c)
         spec = _spec(rng)
-        spec["pie"] = rng.random() < 0.6
         _clown(k, spec, x, y, s, _palette(C), put)
     title = "Clown Face Melting Like Warm Wax, Surreal Stretched And Warped Portrait With Drips, Trippy Psychedelic Pop Art Poster"
     return doc, _out("melt_wax", "Wax Clown", title, ["Warped Melting Clown", "Surreal Wax Clown Face", "Psychedelic Clown Portrait"], "A clown face sags, stretches and runs down the page like warm wax.", TAGS + ["melting", "surreal", "warped", "psychedelic", "trippy", "drip"], C[4:8], C[0])
@@ -132,7 +131,6 @@ def melt_echo(rng, W, H, pal=None):
         L = []
         s *= 0.84
         spec = _spec(rng)
-        spec["pie"] = rng.random() < 0.6
         _clown(k, spec, x, y - 0.06 * s, s, _palette(C), lambda P, c, line=True: L.append((_drips(k, rng, P, s, line, c in (C[7], C[8]), 1.2), c, line)) if P else None)
         A.append((L, 0.02 * s * m))
     whole = _merge([r for L, lw in A for P, _c, line in L if line for r in _off(P, lw / 2, pc.JT_ROUND)])
@@ -176,7 +174,6 @@ def melt_neon(rng, W, H, pal=None):
         L = []
         s *= 0.92
         spec = _spec(rng)
-        spec["pie"] = rng.random() < 0.6
         _clown(k, spec, x, y - 0.05 * s, s, col, lambda P, c, line=True: L.append((_drips(k, rng, P, s, line, c in (n[4], n[5], n[1]), 1.2), c, line)) if P else None)
         A.append((L, s))
         glow += [r for P, _c, line in L if line for r in P]
@@ -448,7 +445,7 @@ def clown_hose(rng, W, H, pal=None):
         c = cs[:]
         rng.shuffle(c)
         spec = _spec(rng)
-        spec.update(pie=True, wide=max(0.84, spec["wide"]), mouth=rng.choice(["grin", "laugh"]), collar=rng.choice(["ruff", "both", "zigzag"]), brow=rng.choice(["arc", "none"]), nose=max(0.21, spec["nose"]))
+        spec["collar"] = "ruff"                                                 # the body is drawn here
         T = lambda pts: k.poly([(x + u * s, y + v * s) for u, v in pts])
         # a round body with buttons under the collar, and the arms
         put(T(smooth([(-0.42, 0.72), (0.42, 0.72), (0.66, 1.25), (0.6, 1.8), (-0.6, 1.8), (-0.66, 1.25)], True, 12)), c[0])
@@ -474,8 +471,8 @@ def clown_hose(rng, W, H, pal=None):
         col = {"ink": ink, "face": white, "red": red, "hair": c[1], "hat": c[2], "a1": c[0], "a2": c[1]}
         _clown(k, spec, x, y, s, col, lambda P, q, line=True: put(_drips(k, rng, P, s, line, False, 1.0) if melt else P, q, line) if P else None)
     kind = "Melting " if melt else ""
-    title = f"{kind}Vintage Cartoon Clown With Pie Cut Eyes, Rubber Hose Arms And White Gloves, Nineteen Thirties Animation Style Character, Retro Circus Poster"
-    return doc, _out("clown_hose", "Vintage Cartoon Clown", title, ["Rubber Hose Clown", "Vintage Cartoon Clown", "Retro Eyes Clown"], "A clown in the manner of 1930s cartoons, with sliced pupils, bendy arms and white gloves.", TAGS + ["rubber hose", "1930s", "vintage", "cartoon", "gloves", "retro eyes", "mascot"], [red] + cs, bg)
+    title = f"{kind}Vintage Cartoon Clown With Big Funny Face, Rubber Hose Arms And White Gloves, Nineteen Thirties Animation Style Character, Retro Circus Poster"
+    return doc, _out("clown_hose", "Vintage Cartoon Clown", title, ["Rubber Hose Clown", "Vintage Cartoon Clown", "Retro Circus Clown"], "A clown in the manner of 1930s cartoons, with bendy arms and white gloves.", TAGS + ["rubber hose", "1930s", "vintage", "cartoon", "gloves", "retro eyes", "mascot"], [red] + cs, bg)
 
 
 # ---------------------------------------------------------------- a wall of eyes

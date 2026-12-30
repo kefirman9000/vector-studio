@@ -12,10 +12,12 @@ import math
 
 import pyclipper as pc
 
+from . import clownfaces
+from .clownfaces import spec as _spec
 from .core import Doc, luminance, mix
-from .geoart import AND, SUB, _clip, _out, _page, _rot
+from .geoart import AND, SUB, _clip, _out, _page
 from .geoart12 import Kit
-from .geoart14 import TAU, WHITE, pen, smooth
+from .geoart14 import TAU, WHITE, pen
 from .geoart16 import _colors
 from .geoart17 import _pixels
 from .geoart19 import _union
@@ -29,242 +31,13 @@ POP = [("#FFC933", "#FF8A1F", "#17132B", "#FFF8EC", "#E8263C", "#1FA8E0", "#7A2F
        ("#12B39B", "#0C8F88", "#0B2430", "#FFFDF4", "#F23B2F", "#FFCB2E", "#F2499A", "#5B3FE0", "#FFFFFF"), ("#F4EBDD", "#E6D3B8", "#1A1720", "#FFFFFF", "#D9262B", "#E86A17", "#1D3C8F", "#F2B705", "#2E8B6F"), ("#1B1533", "#2E2357", "#0A0718", "#FFF4E3", "#FF3355", "#9BE12B", "#FF9F1C", "#29D3E8", "#FF5FC4")]
 
 
-def _spec(rng):
-    """The parts of one clown."""
-    return {"hair": rng.choice(["puffs", "puffs", "curls", "spikes", "afro", "afro", "flame", "long", "balls"]), "hat": rng.choice(["none", "cone", "cone", "bowler", "top", "flower", "none", "crown", "propeller"]),
-            "eyes": rng.choice(["star", "diamond", "long", "round", "drop", "cross", "arc", "swirl", "tears"]), "mouth": rng.choice(["grin", "grin", "laugh", "band", "small"]), "collar": rng.choice(["ruff", "ruff", "bow", "both", "zigzag"]),
-            "cheek": rng.choice(["disc", "heart", "none", "spiral", "star"]), "nose": rng.uniform(0.17, 0.27), "tilt": rng.choice([0, 0, -0.08, 0.08]), "wide": rng.uniform(0.76, 0.92), "side": rng.choice([1, -1]), "brow": rng.choice(["arc", "line", "none"]), "wink": rng.random() < 0.12, "swap": rng.random() < 0.5, "jaw": rng.choice([0.0, 0.05, 0.05, 0.16, -0.1]), "long": rng.uniform(0.94, 1.08), "pie": rng.random() < 0.25}
-
-
 def _star(x, y, r, n=5, q=0.45, a=0.0):
     return [(x + (r if i % 2 == 0 else r * q) * math.sin(a + i * math.pi / n), y - (r if i % 2 == 0 else r * q) * math.cos(a + i * math.pi / n)) for i in range(2 * n)]
 
 
 def _clown(k, S, x, y, s, col, put):
     """Draw a clown whose face is about s high round (x, y). put(region, colour, line=True) prints one part; col: the colours by name."""
-    a = S["tilt"]
-    F = lambda pts: k.poly(_rot([(x + u * s, y + v * s) for u, v in pts], a, x, y))
-    E = lambda u, v, r, r2=None, rot=0.0, n=72: F(_rot([(u + r * math.cos(TAU * i / n), v + (r2 or r) * math.sin(TAU * i / n)) for i in range(n)], rot, u, v))
-    P = lambda pts, w, c=False: pen(k, _rot([(x + u * s, y + v * s) for u, v in (smooth(pts, c, 5) if len(pts) > 8 else pts)], a, x, y), w * s, c)
-    w = S["wide"] * 0.5
-    hair, hat, red, face, ink, a1, a2 = (col[q] for q in ("hair", "hat", "red", "face", "ink", "a1", "a2"))
-    # ---------------- collar, behind and below the face
-    if S["collar"] in ("ruff", "both"):
-        for ring, (r0, yy, n) in enumerate(((0.78, 0.66, 13), (0.6, 0.62, 11))):
-            for i in range(n):
-                t = math.pi * (0.04 + 0.92 * i / (n - 1))
-                u, v = r0 * math.cos(t), yy + r0 * 0.34 * math.sin(t)
-                q = math.atan2(math.sin(t) * 0.5, math.cos(t))
-                R = 0.17 if ring == 0 else 0.13
-                put(F([(u * 0.45, yy - 0.12), (u + R * math.cos(q + 1.35), v + R * math.sin(q + 1.35))] + [(u + R * math.cos(q + 1.35 - 2.7 * j / 40), v + R * math.sin(q + 1.35 - 2.7 * j / 40)) for j in range(41)]), (a1, WHITE, hat, WHITE)[(i + ring) % 2 + (2 if ring else 0)], True if ring == 0 and i % 3 == 1 else "keep")      # only some folds melt
-    elif S["collar"] == "zigzag":
-        n = 9
-        put(F([(-0.3, 0.4)] + [(-0.8 + 1.6 * i / (2 * n), 0.62 + (0.34 if i % 2 else 0.12) + 0.12 * math.sin(math.pi * i / (2 * n))) for i in range(2 * n + 1)] + [(0.3, 0.4)]), a1)
-        put(F([(-0.3, 0.4)] + [(-0.6 + 1.2 * i / (2 * n), 0.52 + (0.24 if i % 2 else 0.08) + 0.12 * math.sin(math.pi * i / (2 * n))) for i in range(2 * n + 1)] + [(0.3, 0.4)]), WHITE)
-        for i in range(n):
-            put(E(-0.8 + 1.6 * (2 * i + 1) / (2 * n), 0.98 + 0.12 * math.sin(math.pi * (2 * i + 1) / (2 * n)), 0.045), hat)
-    # ---------------- hair
-    H = S["hair"]
-    if H in ("puffs", "afro"):
-        L = [(0.52, -0.2, 0.25), (0.68, 0.06, 0.24), (0.5, 0.22, 0.2), (0.76, -0.24, 0.19), (0.56, -0.42, 0.2)] if H == "puffs" else [(0.62 * math.cos(t), -0.2 - 0.5 * math.sin(t), 0.23) for t in (math.pi / 2 * i / 5 for i in range(6))] + [(0.62, 0.05, 0.2)]
-        for z in (-1, 1):
-            R = []
-            for u, v, r in L:
-                R += E(z * (w + u - 0.42 if H == "puffs" else u), v, r)
-            put(_union(R), hair)
-            for u, v, r in L[:4]:
-                uu = z * (w + u - 0.42 if H == "puffs" else u)
-                put(P([(uu + r * 0.55 * math.cos(t), v + r * 0.55 * math.sin(t)) for t in (0.6 + 3.2 * i / 14 for i in range(15))], 0.026), ink, False)
-    elif H == "curls":
-        for z in (-1, 1):
-            for j, (u, v, r) in enumerate(((0.16, -0.42, 0.17), (0.28, -0.14, 0.2), (0.24, 0.16, 0.18), (0.52, -0.3, 0.15), (0.56, 0.02, 0.16))):
-                put(E(z * (w + u), v, r), hair if j % 2 == 0 else a2)
-                put(P([(z * (w + u) + r * (0.78 - 0.045 * i) * math.cos(z * (0.42 * i) + 1), v + r * (0.78 - 0.045 * i) * math.sin(z * (0.42 * i) + 1)) for i in range(16)], 0.024), ink, False)
-    elif H in ("spikes", "flame"):
-        for z in (-1, 1):
-            n = 6
-            for j in range(n):
-                t = -1.25 + 1.9 * j / (n - 1)
-                L = 0.52 if H == "spikes" else 0.62
-                b = 0.17
-                u, v = z * w * 0.8 * math.cos(t), 0.55 * math.sin(t)
-                e = (u + z * L * math.cos(t), v + L * math.sin(t) - (0.1 if H == "flame" else 0))
-                nx, ny = -math.sin(t) * b, math.cos(t) * b
-                if H == "spikes":
-                    pts = [(u + nx * z, v + ny), e, (u - nx * z, v - ny)]
-                else:                                                         # locks that swing upwards like flames
-                    A_, B_, gx, gy, t_ = [], [], u, v, t
-                    for i in range(25):
-                        c_ = 0.125 * (1 - i / 24) ** 0.75
-                        A_.append((gx - math.sin(t_) * c_ * z, gy + math.cos(t_) * c_))
-                        B_.append((gx + math.sin(t_) * c_ * z, gy - math.cos(t_) * c_))
-                        gx, gy = gx + z * L / 24 * 1.12 * math.cos(t_), gy + L / 24 * 1.12 * math.sin(t_)
-                        t_ -= 0.062
-                    pts = A_ + B_[::-1]
-                put(F(pts), hair if j % 2 == 0 else a2)
-    elif H == "long":
-        for z in (-1, 1):
-            for j in range(4):
-                u0 = z * (w * 0.55 + 0.1 * j)
-                L = [(u0 + z * (0.035 * math.sin(v * 9 + j * 1.1) + 0.1 * v), -0.5 + 0.16 * j * 0.6 + v * (1.35 - 0.1 * j)) for v in (i / 24 for i in range(25))]
-                put(_union(P(L, 0.15)), hair if j % 2 == 0 else a2)
-    elif H == "balls":
-        for z in (-1, 1):
-            put(E(z * (w + 0.2), -0.12, 0.29), hair)
-            put(E(z * (w + 0.2) - 0.09, -0.23, 0.07, 0.05, -0.6), WHITE, False)
-    else:
-        for z in (-1, 1):
-            for j in range(3):
-                t = -0.75 + 0.62 * j
-                put(F(smooth([(z * w * 0.7, 0.4 * t), (z * (w + 0.26), 0.4 * t - 0.2 + 0.06 * j), (z * (w + 0.5), 0.55 * t - 0.12), (z * (w + 0.3), 0.55 * t + 0.1)], True, 10)), hair)
-    # ---------------- ears and face
-    for z in (-1, 1):
-        put(E(z * w, 0.02, 0.09, 0.13), mix(face, red, 0.18))
-    head = F([(w * math.cos(t) * (1 + S["jaw"] * math.sin(t)), 0.62 * math.sin(t) if math.sin(t) > 0 else 0.6 * math.sin(t)) for t in (TAU * i / 120 for i in range(120))])
-    put(head, face)
-    # ---------------- hat
-    q = S["side"]
-    hx = 0.0 if S["hat"] in ("cone",) else 0.13 * q
-    G = lambda pts: F(_rot(pts, 0.16 * q, 0, -0.45))
-    if S["hat"] == "cone":
-        C = G([(-0.27, -0.52), (0.0, -1.14), (0.27, -0.52), (0.14, -0.475), (0.0, -0.46), (-0.14, -0.475)])
-        put(C, hat)
-        for j in range(3):
-            v = -0.62 - j * 0.17
-            B = _clip(G([(-0.4, v), (0.4, v - 0.12), (0.4, v - 0.05), (-0.4, v + 0.07)]), _off(C, -0.012 * s * k.U), AND)
-            if B:
-                put(B, a1 if S["swap"] else WHITE, False)
-        put(G(_star(0, -1.15, 0.13)) if S["swap"] else G([(0.11 * math.cos(t), -1.15 + 0.11 * math.sin(t)) for t in (TAU * i / 40 for i in range(40))]), a2)
-    elif S["hat"] in ("bowler", "top"):
-        if S["hat"] == "bowler":
-            put(G([(0.27 * math.cos(math.pi + math.pi * i / 40), -0.6 + 0.32 * math.sin(math.pi + math.pi * i / 40)) for i in range(41)]), hat)
-        else:
-            put(G([(-0.21, -0.6), (-0.26, -1.05), (0.26, -1.05), (0.21, -0.6)]), hat)
-        put(G([(-0.262, -0.6), (-0.255, -0.7), (0.255, -0.7), (0.262, -0.6)]), a1)
-        put(G([(0.42 * math.cos(t), -0.585 + 0.06 * math.sin(t)) for t in (TAU * i / 60 for i in range(60))]), hat)
-        fx, fy = 0.17 * q, -0.72
-        put(G([(fx, fy), (fx + 0.1 * q, fy - 0.3)]) if False else [], a2) if False else None
-        put(P(_rot([(fx, fy), (fx + 0.05 * q, fy - 0.24)], 0.16 * q, 0, -0.45), 0.022), "#2FA85A", False)
-        for j in range(5):
-            t = TAU * j / 5
-            put(G([(fx + 0.05 * q + 0.06 * math.cos(t) + 0.05 * math.cos(b), fy - 0.3 + 0.06 * math.sin(t) + 0.05 * math.sin(b)) for b in (TAU * i / 20 for i in range(20))]), a2)
-        put(G([(fx + 0.05 * q + 0.04 * math.cos(b), fy - 0.3 + 0.04 * math.sin(b)) for b in (TAU * i / 20 for i in range(20))]), a1)
-    elif S["hat"] == "crown":
-        put(G([(-0.3, -0.5), (-0.36, -0.84), (-0.19, -0.68), (-0.12, -0.96), (0.0, -0.72), (0.12, -0.96), (0.19, -0.68), (0.36, -0.84), (0.3, -0.5)]), "#FFCF33")
-        for u, v in ((-0.36, -0.86), (-0.12, -0.98), (0.12, -0.98), (0.36, -0.86)):
-            put(G([(u + 0.035 * math.cos(b), v + 0.035 * math.sin(b)) for b in (TAU * i / 24 for i in range(24))]), a1)
-        for j in (-1, 0, 1):
-            put(G([(j * 0.16 + 0.03 * math.cos(b), -0.58 + 0.03 * math.sin(b)) for b in (TAU * i / 24 for i in range(24))]), a2)
-    elif S["hat"] == "propeller":
-        for j in range(4):
-            t0, t1 = math.pi + math.pi * j / 4, math.pi + math.pi * (j + 1) / 4
-            put(G([(0, -0.5)] + [(0.33 * math.cos(t0 + (t1 - t0) * i / 12), -0.5 + 0.34 * math.sin(t0 + (t1 - t0) * i / 12)) for i in range(13)]), (hat, a1, a2, hat)[j])
-        put(P(_rot([(0, -0.84), (0, -0.94)], 0.16 * q, 0, -0.45), 0.03), ink, False)
-        for z in (-1, 1):
-            put(G([(0.11 * z + 0.11 * math.cos(b), -0.95 + 0.032 * math.sin(b)) for b in (TAU * i / 30 for i in range(30))]), red, "keep")
-        put(G([(0.03 * math.cos(b), -0.95 + 0.03 * math.sin(b)) for b in (TAU * i / 20 for i in range(20))]), a1)
-    elif S["hat"] == "flower":
-        for j in range(7):
-            t = TAU * j / 7
-            put(E(hx + 0.12 * math.cos(t), -0.62 + 0.12 * math.sin(t), 0.085), a1 if j % 2 else WHITE, "keep")
-        put(E(hx, -0.62, 0.08), a2)
-    else:
-        for j in (-1, 0, 1):
-            put(P([(0.05 * j, -0.56), (0.12 * j, -0.72), (0.2 * j, -0.76 + 0.03 * abs(j))], 0.03), hair, False)
-    # ---------------- cheeks, eyes, brows
-    for z in (-1, 1):
-        cx, cy = z * w * 0.62, 0.17
-        if S["cheek"] == "disc":
-            put(E(cx, cy, 0.095), mix(red, WHITE, 0.42), False)
-        elif S["cheek"] == "heart":
-            put(F([(cx + 0.0068 * 16 * math.sin(t) ** 3, cy - 0.0068 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))) for t in (TAU * i / 50 for i in range(50))]), a2, False)
-        elif S["cheek"] == "star":
-            put(F(_star(cx, cy, 0.1)), a1, False)
-        elif S["cheek"] == "spiral":
-            put(P([(cx + (0.012 + 0.0045 * i) * math.cos(0.5 * i * z), cy + (0.012 + 0.0045 * i) * math.sin(0.5 * i * z)) for i in range(20)], 0.022), red, False)
-    ex, ey = w * (0.47 if not S["pie"] else 0.42), -0.15
-    for z in (-1, 1):
-        c = a1 if (z > 0) != S["swap"] else a2
-        X = z * ex
-        kind = S["eyes"]
-        if S["wink"] and z == q:
-            put(P([(X - 0.13 + 0.26 * i / 14, ey + 0.02 - 0.07 * math.sin(math.pi * i / 14)) for i in range(15)], 0.036), ink, False)
-            continue
-        if kind == "star":
-            put(F(_star(X, ey, 0.25, 4, 0.36)), c, False)
-        elif kind == "diamond":
-            put(F([(X, ey - 0.3), (X + 0.13, ey), (X, ey + 0.27), (X - 0.13, ey)]), c, False)
-        elif kind == "long":
-            put(F([(X + 0.075 * math.sin(math.pi * i / 20) ** 0.8, ey - 0.32 + 0.6 * i / 20) for i in range(21)] + [(X - 0.075 * math.sin(math.pi * i / 20) ** 0.8, ey - 0.32 + 0.6 * i / 20) for i in range(20, -1, -1)]), c, False)
-        elif kind == "round":
-            put(E(X, ey, 0.17), c, False)
-        elif kind == "drop":
-            put(E(X, ey, 0.15), c, False)
-            put(F([(X - 0.05, ey + 0.1), (X, ey + 0.36), (X + 0.05, ey + 0.1)]), c, False)
-        elif kind == "swirl":
-            put(E(X, ey, 0.19), c, False)
-            put(P([(X + (0.012 + 0.0062 * i) * math.cos(0.45 * i * z), ey + (0.012 + 0.0062 * i) * math.sin(0.45 * i * z)) for i in range(28)], 0.026), WHITE, False)
-        elif kind == "tears":
-            for j, (u, v, r) in enumerate(((0, 0.2, 0.05), (0.035 * z, 0.33, 0.036), (-0.02 * z, 0.43, 0.026))):
-                put(F([(X + u + r * math.sin(t) * math.sin(t / 2) ** 1.4, ey + v - r * 1.4 * math.cos(t)) for t in (TAU * i / 40 for i in range(40))]), c, False)
-            put(P([(X - 0.13 + 0.26 * i / 14, ey - 0.12 - 0.05 * math.sin(math.pi * i / 14)) for i in range(15)], 0.05), c, False)
-        elif kind == "arc":
-            put(F([(X + 0.18 * math.cos(math.pi + math.pi * i / 24), ey + 0.02 + 0.24 * math.sin(math.pi + math.pi * i / 24)) for i in range(25)]), c, False)
-        else:
-            put(_union(P([(X, ey - 0.27), (X, ey + 0.27)], 0.045) + P([(X - 0.2, ey), (X + 0.2, ey)], 0.045)), c, False)
-        if S["pie"]:                                                          # tall old cartoon eyes with a slice cut out of the pupil
-            put(E(X, ey - 0.03, 0.128, 0.205), WHITE, "keep")
-            u, v, g = X + 0.022 * q, ey + 0.015, -0.55 if q > 0 else -2.6
-            put(F([(u + 0.004 * q, v - 0.006)] + [(u + 0.082 * math.cos(t), v + 0.14 * math.sin(t)) for t in (g + 0.36 + (TAU - 0.72) * i / 40 for i in range(41))]), ink, False)
-        else:
-            put(E(X, ey, 0.092, 0.11), WHITE, "keep")
-            put(E(X + 0.012 * q, ey + 0.018, 0.052, 0.062), ink, False)
-            put(E(X + 0.012 * q - 0.018, ey - 0.006, 0.017), WHITE, False)
-        if S["brow"] == "arc":
-            put(P([(X - 0.11 + 0.22 * i / 12, ey - (0.27 if not S["pie"] else 0.31) - 0.07 * math.sin(math.pi * i / 12)) for i in range(13)], 0.034), hair if luminance(hair) < 0.5 else ink, False)
-        elif S["brow"] == "line":
-            put(P([(X - 0.09, ey - 0.28 - 0.04 * z), (X + 0.09, ey - 0.28 + 0.04 * z)], 0.036), ink, False)
-    # ---------------- mouth, then the nose over it
-    M = S["mouth"]
-    mw, my = w * 0.78, 0.25
-    up = lambda t, d: my + d * math.sin(math.pi * t)
-    N = 30
-    if M in ("grin", "laugh"):
-        lo, hi = (0.27, 0.12) if M == "grin" else (0.33, 0.06)
-        put(F([(-mw + 2 * mw * i / N, up(i / N, hi)) for i in range(N + 1)] + [(mw - 2 * mw * i / N, up(i / N, lo)) for i in range(N + 1)]), red)
-        for z in (-1, 1):
-            put(E(z * mw, my - 0.012, 0.04), red)
-        iw = mw * 0.8
-        mouth = F([(-iw + 2 * iw * i / N, my + 0.035 + (hi + 0.0) * math.sin(math.pi * i / N)) for i in range(N + 1)] + [(iw - 2 * iw * i / N, my + 0.035 + (lo - 0.085) * math.sin(math.pi * i / N)) for i in range(N + 1)])
-        put(mouth, WHITE if M == "grin" else ink, "keep")
-        if M == "grin":
-            for i in range(1, 8):
-                t = i / 8
-                L = _clip(P([(-iw + 2 * iw * t, my), (-iw + 2 * iw * t, my + 0.4)], 0.012), mouth, AND)
-                if L:
-                    put(L, ink, False)
-        else:
-            T = _clip(E(0, my + 0.36, 0.16, 0.12), mouth, AND)
-            if T:
-                put(T, mix(red, WHITE, 0.35), False)
-            T = _clip(F(_rect(-iw * 0.62, my - 0.1, iw * 0.62, my + 0.145)), mouth, AND)
-            if T:
-                put(T, WHITE, False)
-    elif M == "band":
-        put(F([(-mw + 2 * mw * i / N, up(i / N, 0.04)) for i in range(N + 1)] + [(mw - 2 * mw * i / N, up(i / N, 0.32)) for i in range(N + 1)]), WHITE if face != WHITE else mix(face, red, 0.15))
-        put(P([(-mw * 0.8 + 1.6 * mw * i / N, my + 0.03 + 0.16 * math.sin(math.pi * i / N)) for i in range(N + 1)], 0.05), red, False)
-    else:
-        put(F([(0.17 * math.cos(t), my + 0.11 + 0.055 * math.sin(t) - 0.03 * math.cos(2 * t)) for t in (TAU * i / 50 for i in range(50))]), red)
-        put(P([(-0.15 + 0.3 * i / 14, my + 0.1 + 0.03 * math.sin(math.pi * i / 14)) for i in range(15)], 0.016), ink, False)
-    r = S["nose"] * 0.72
-    put(E(0, 0.06, r), red)
-    put(E(-r * 0.36, 0.06 - r * 0.4, r * 0.24, r * 0.17, -0.6), WHITE, False)
-    if S["collar"] in ("bow", "both"):
-        for z in (-1, 1):
-            put(F(smooth([(0, 0.7), (z * 0.24, 0.56), (z * 0.46, 0.54), (z * 0.5, 0.72), (z * 0.44, 0.9), (z * 0.22, 0.84)], True, 10)), a2 if S["collar"] == "both" else hat)
-            for j in range(3):
-                put(E(z * (0.2 + 0.1 * j), 0.71 + 0.06 * (-1) ** j, 0.03), WHITE, False)
-        put(E(0, 0.71, 0.09, 0.1), a1)
+    clownfaces.draw(S, k, x, y, s, col, put)
 
 
 def _palette(P):
@@ -414,7 +187,7 @@ def clown_pop(rng, W, H, pal=None):
                     k.put(Q, c)
             else:
                 k.put(P, c)
-    title = "Funny Clown Face With Red Nose, Crazy Hair And Big Smile, Bold Pop Art Circus Poster, Colorful Carnival Party Vector Illustration"
+    title = "Funny Clown Face With Red Nose, Crazy Hair And Face Paint, Bold Pop Art Circus Poster, Colorful Carnival Party Vector Illustration"
     return doc, _out("clown_pop", "Pop Art Clown", title, ["Pop Art Clown Face", "Circus Clown Poster", "Funny Carnival Clown"], "A clown with a red nose and wild hair in bold flat colours before a circus background.", TAGS + ["pop art", "poster", "sticker"], [C[4], C[5], C[6], C[7]], C[0])
 
 
@@ -614,7 +387,7 @@ def clown_dither(rng, W, H, pal=None, melt=False, sets=None, bend=None, cells=(1
             x0, y0, r = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(max(xs) - min(xs), max(ys) - min(ys)) / 2
             big = role == "face"
             _pixels(k, P, (lambda u, v: 1.12 - 0.72 * math.hypot(u - x0 + 0.3 * r, v - y0 + 0.38 * r) / r) if not big else (lambda u, v: 1.3 - 0.85 * math.hypot(u - x0 + 0.22 * r, v - y0 + 0.3 * r) / r), cols, p)
-    title = "Clown Face In Pixel Dither Shading, Limited Color Retro Computer Graphic, Circus Clown With Red Nose And Ruffled Collar, Riso Print Style Poster"
+    title = "Clown Face In Pixel Dither Shading, Limited Color Retro Computer Graphic, Circus Clown With Red Nose And Face Paint, Riso Print Style Poster"
     title = title.replace("Clown Face", "Melting Clown Face With Dripping Paint") if melt else title
     return doc, _out("melt_dither" if melt else "clown_dither", "Melting Dithered Clown" if melt else "Dithered Clown", title, ["Dithered Clown Face", "Pixel Shaded Circus Clown", "Retro Bitmap Clown"], "A clown in a few flat colours, shaded with square pixels like an old computer picture.", TAGS + ["dither", "pixel", "bitmap", "retro computer", "riso"], [mid, extra, light, g1], g0)
 
@@ -633,6 +406,7 @@ def clown_tiles(rng, W, H, pal=None):
     s = min(cw, ch)
     grounds = [q for q in (C[0], C[1], C[5], C[6], C[7], C[8]) if q != "#FFFFFF"]
     last = None
+    cast = []
     for j in range(ny):
         for i in range(nx):
             tile = k_tile = None
@@ -657,7 +431,9 @@ def clown_tiles(rng, W, H, pal=None):
             pool = [q for q in (C[5], C[6], C[7], C[8], C[4]) if q != g]
             rng.shuffle(pool)
             pal_.update(hair=pool[0], hat=pool[1], a1=pool[2], a2=pool[3] if len(pool) > 3 else pool[0])
-            _clown(k, _spec(rng), cx, cy, s * 0.5, pal_, lambda P, c, line=True: k.put(P, c) if P else None)
+            if not cast:                                                      # every character once before one comes back
+                cast = rng.sample(list(clownfaces.FACES), len(clownfaces.FACES))
+            _clown(k, _spec(rng, cast.pop()), cx, cy, s * 0.5, pal_, lambda P, c, line=True: k.put(P, c) if P else None)
             del k_tile
     title = "Many Different Clown Faces In Colorful Tiles, Funny Circus Characters With Red Noses, Wigs And Hats, Flat Playful Carnival Pattern Illustration"
     return doc, _out("clown_tiles", "Clown Faces Tiles", title, ["Funny Clown Faces", "Circus Characters Tiles", "Colorful Clown Pattern"], "A wall of flat clown faces in bright tiles; every one has its own hair, hat, eyes and smile.", TAGS + ["tiles", "pattern", "flat", "mosaic", "collection", "set"], [C[4], C[5], C[6], C[7]], C[0])
@@ -793,24 +569,26 @@ def clown_hatch(rng, W, H, pal=None, melt=False):
         k.put(lines(0.2, 0.36, 1.8, 0.06), i3)
     role = {"ink": 0, "face": 1, "red": 2, "hair": 3, "hat": 4, "a1": 5, "a2": 6}
     names = {r: "#0000%02X" % (i + 1) for r, i in role.items()}
-    how = {names["hair"]: (0.9, 0.5, i2), names["hat"]: (-0.8, 0.55, ink), names["a1"]: (0.0, 0.5, i3), names["a2"]: (math.pi / 2, 0.45, i2), names["red"]: None}
+    how = {names["hair"]: (0.9, 0.5, i2), names["hat"]: (-0.8, 0.55, ink if luminance(paper) > luminance(ink) else paper), names["a1"]: (0.0, 0.5, i3), names["a2"]: (math.pi / 2, 0.45, i2), names["red"]: None}
+    skin, line = (paper, ink) if luminance(paper) > luminance(ink) else (ink, paper)      # on a dark ground the clown stays light
     for x, y, s in _places(rng, X, Y):
         L = _parts(k, _spec(rng), x, y, s, names, 0.021 * s * m, rng if melt else None)
         whole = _merge([r for P, _c in L for r in P])
         k.put(_off(whole, 0.03 * s * m, pc.JT_ROUND), paper)
+        k.put(_off(whole, 0.012 * s * m, pc.JT_ROUND), line)
         for P, c in L:
             P = _clip(P, page, AND)
             if not P:
                 continue
             if c == names["ink"]:
-                k.put(P, ink)
+                k.put(P, line)
                 continue
-            k.put(P, paper)
+            k.put(P, skin)
             if c == names["red"]:
                 k.put(P, i2)
                 T = _clip(lines(0.6, 0.4), P, AND)
                 if T:
-                    k.put(T, ink)
+                    k.put(T, line)
                 continue
             if c in how:
                 a, w, col = how[c]
@@ -825,7 +603,7 @@ def clown_hatch(rng, W, H, pal=None, melt=False):
                 for q, a in ((sh, -0.7), (sh2, 0.5)):
                     T = _clip(lines(a, 0.42), q, AND) if q else None
                     if T:
-                        k.put(T, ink)
+                        k.put(T, line)
     title = "Clown Portrait In Engraved Line Style, Crosshatched Vintage Etching In Limited Ink Colors, Old Circus Bill Character Illustration"
     title = title.replace("Clown Portrait", "Melting Clown Portrait") if melt else title
     return doc, _out("melt_hatch" if melt else "clown_hatch", "Engraved Melting Clown" if melt else "Engraved Clown", title, ["Engraved Clown Portrait", "Crosshatched Vintage Clown", "Etching Style Clown"], "A clown portrait drawn with fine parallel and crossed lines, like an old engraving in two or three inks.", TAGS + ["engraving", "etching", "crosshatch", "vintage", "line art", "woodcut"], [ink, i2, i3], paper)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.282.0
+
+- **New clown faces**: eight characters drawn from scratch (classic, sweetheart, rascal, sad tramp, wicked, goofball, dreamer, big laugh) take the place of the old egg-shaped head in all flat clown styles: pop art, CMYK, dithered, tiles, grid, melting, wax, engraved, glitch, neon, echo and 1930s. Hair, hats and collars are mixed between them. The wax clown is bent less, and engraved clowns keep a light face on dark paper. An old clown design made again from its number gets one of the new faces.
+- **Eight new styles** (Retro 3D & dither), all with video and most with options: **Spinning halo round a dark disc**, **Star of banded petals**, **Kaleidoscope of prism triangles**, **Glowing rods to a vanishing point**, **Turning rings of color blocks**, **Mirrored feather fans**, **Whirling petal bloom** and **Field of scales between four or six poles**.
+
 ## 1.281.0
 
 - **More toy bricks** (Retro 3D & dither, Toy bricks), seven new styles, all with video:

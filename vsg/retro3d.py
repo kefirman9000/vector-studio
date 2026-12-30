@@ -1090,3 +1090,6 @@ GENERATORS.update(_bricks.GENERATORS)
 from . import bricks2 as _bricks2  # noqa: E402  more toy bricks
 STYLES.update(_bricks2.STYLES)
 GENERATORS.update(_bricks2.GENERATORS)
+from . import radiant2 as _radiant2  # noqa: E402  halos, stars, prisms, rods, wings
+STYLES.update(_radiant2.STYLES)
+GENERATORS.update(_radiant2.GENERATORS)

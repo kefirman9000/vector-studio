@@ -27,12 +27,12 @@ RULES = [
 ]
 
 PLACED = {
-    "Op art": "op_iso_room op_iso_field hourglass_waves slat_spectrum strip_discs ring_cone circle_bloom twin_poles hoop_halo wave_cycles color_steps color_plaid",
-    "Spectrum & gradients": "rib_shell pixel_stairs turned_rings disc_rows veil_bars clear_bands fade_shards hue_tiles streak_discs torn_sun square_discs stripe_cloth",
-    "Tunnels, fractals & kaleidoscopes": "facet_tiles rainbow_fans prism_tiles paper_canyon glow_hall whirl_worlds stripe_burst dream_totem",
+    "Op art": "wing_fans swirl_bloom pole_garden op_iso_room op_iso_field hourglass_waves slat_spectrum strip_discs ring_cone circle_bloom twin_poles hoop_halo wave_cycles color_steps color_plaid",
+    "Spectrum & gradients": "spin_halo star_petals ring_blocks rib_shell pixel_stairs turned_rings disc_rows veil_bars clear_bands fade_shards hue_tiles streak_discs torn_sun square_discs stripe_cloth",
+    "Tunnels, fractals & kaleidoscopes": "mirror_prism facet_tiles rainbow_fans prism_tiles paper_canyon glow_hall whirl_worlds stripe_burst dream_totem",
     "Dither, halftone & glitch": "rgb_split glitch_room last_warning echo_forms",
     "Liquid, lava & blobs": "lava_type lava_poster liquid_mind",
-    "3D shapes & tubes": "op_iso_columns gradient_tower solid_burst neon_cubes holo_blocks slice_sphere cube_globe split_solids striped_spheres gore_balls coil_tubes tube_links ball_field wire_solids "
+    "3D shapes & tubes": "beam_rods op_iso_columns gradient_tower solid_burst neon_cubes holo_blocks slice_sphere cube_globe split_solids striped_spheres gore_balls coil_tubes tube_links ball_field wire_solids "
                          "slab_city stair_field iso_maze dissolve_tower ribbon_loops string_flow hatch_burst line_facets sun_steps sun_tiles toy_blocks",
     "Isometric & city scenes": "duo_hive duo_city giant_town stair_town pop_lounge toy_machine window_wall",
     "Animals, people & faces": "sign_figures cat_paws",

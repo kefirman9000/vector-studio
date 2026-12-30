@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.282.0": [("Retro 3D & dither", k) for k in ("spin_halo", "star_petals", "mirror_prism", "beam_rods", "ring_blocks", "wing_fans", "swirl_bloom", "pole_garden", "clown_pop", "clown_tiles", "melt_wax")],
     "1.281.0": [("Retro 3D & dither", k) for k in ("brick_animals", "brick_rides", "brick_holidays", "brick_rooms", "brick_shapes", "brick_frame", "brick_kit")] + [("Seamless patterns", "brick_pattern")],
     "1.280.0": [("Retro 3D & dither", k) for k in ("brick_models", "brick_town", "brick_land", "brick_waves", "brick_mosaic", "brick_letters", "brick_rain")],
     "1.279.0": [("Metal band logos", "grind_pour")],

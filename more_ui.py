@@ -3,7 +3,7 @@ styles have (motion illusions, soft blobs)."""
 import tkinter as tk
 from tkinter import colorchooser, ttk
 
-from vsg import anim, batch, blobfx, bricks, bricks2, clay, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, picks, press, radiant, ratings
+from vsg import anim, batch, blobfx, bricks, bricks2, clay, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, picks, press, radiant, radiant2, ratings
 
 FAVORITES = "Favorites"
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
@@ -71,7 +71,7 @@ _LOFI_ROWS = [("lofi_with", "What is with it", {"Random": "auto", "Balls": "ball
               ("lofi_scene", "Behind it", {"Random": "auto", "Trippy": "trip", "Sky": "sky", "Sunset": "sun", "City": "city", "Clouds": "clouds", "Planet": "planet", "Checkered floor": "check"})]
 _GLOW = ("blob_look", "Look", _turn(clay.LOOKS))
 LOOKS = (
-    *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS + bricks.OPTIONS + bricks2.OPTIONS),
+    *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS + radiant2.OPTIONS + bricks.OPTIONS + bricks2.OPTIONS),
     (("fractal_dive",), [("dive_shape", "Shape", _turn(geoart108.SHAPES)), ("dive_look", "Look", _turn(geoart108.LOOKS)), ("dive_speed", "Speed (video)", _turn(geoart108.SPEEDS))]),
     (("lava_classic",), [("lamp_wax", "Wax", _turn(geoart107.WAXES)), ("lamp_metal", "Metal", _turn(geoart107.METALS)), ("lamp_dots", "Base", _turn(geoart107.DOTS)), ("lamp_room", "Where it stands", _turn(geoart107.ROOMS)),
                          ("lamp_many", "How many", _turn(geoart107.MANY)), ("lamp_look", "Look", _turn(geoart107.LOOKS))]),

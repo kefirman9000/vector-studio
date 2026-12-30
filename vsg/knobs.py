@@ -61,7 +61,7 @@ HAS = {
     "Casino & games": {"l": "bingo_set casino_pattern chess_pattern chess_pieces dominoes pool_table roulette_wheel"},
     "Family & baby": {"l": "baby_icons baby_pattern fathers_day_badges fathers_day_icons"},
     "Hobbies & lifestyle": {"l": "bowling_darts fishing_set tattoo_flash western_set"},
-    "Retro 3D & dither": {"d": "circle_bloom disc_rows turned_rings twin_poles", "dl": "hoop_halo wire_solids", "l": "arc_lattice brutal_love brutal_neo brutal_photo brutal_sheet chrome_echo diner_poster echo_wire globe_echo glossy_blobs gradient_tower grain_twist height_blobs ink_blocks last_warning line_panel linked_letters neon_folds node_map outline_tiles quad_lines red_string retro_primitives scribble_heads signal_code string_flow toy_machine vapor_crystal whirl_panels wireframe_3d y2k_space"},
+    "Retro 3D & dither": {"d": "spin_halo star_petals mirror_prism beam_rods ring_blocks wing_fans swirl_bloom pole_garden circle_bloom disc_rows turned_rings twin_poles", "dl": "hoop_halo wire_solids", "l": "arc_lattice brutal_love brutal_neo brutal_photo brutal_sheet chrome_echo diner_poster echo_wire globe_echo glossy_blobs gradient_tower grain_twist height_blobs ink_blocks last_warning line_panel linked_letters neon_folds node_map outline_tiles quad_lines red_string retro_primitives scribble_heads signal_code string_flow toy_machine vapor_crystal whirl_panels wireframe_3d y2k_space"},
     "Logo symbols": {},
     "Metal band logos": {},
     "Graffiti writing": {},

@@ -127,6 +127,10 @@ class RenderParams:
     rad_line: str = "auto"        #   which outline is repeated
     rad_bend: str = "auto"        #   straight or bent
     rad_tone: str = "auto"        #   flat, or a light and a darker half
+    rad_sides: str = "auto"       #   the corners of the halo's polygons
+    rad_petal: str = "auto"       #   the kind of petal
+    rad_end: str = "auto"         #   the ends of the rods
+    rad_count: str = "auto"       #   how many poles
     rad_back: str = "auto"        #   dark or light ground
     brk_colors: str = "auto"      # toy bricks (bricks.OPTIONS): the colours of the bricks
     brk_back: str = "auto"        #   light or dark behind them
