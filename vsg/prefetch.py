@@ -126,13 +126,13 @@ class _Line:
     """Drawings waiting for a free process. They wait here and not in the pool, which takes jobs in ahead of time and can't
     give those back: so all but the ones being drawn right now can still be dropped."""
 
-    def __init__(self, where):
-        self.where, self.wait, self.busy, self.lock = where, [], 0, threading.Lock()
+    def __init__(self, where, spare=0):
+        self.where, self.spare, self.wait, self.busy, self.lock = where, spare, [], 0, threading.Lock()
 
-    def add(self, what, args):
+    def add(self, what, args, fn=None):
         out = Future()
         with self.lock:
-            self.wait.append((what, out, args))
+            self.wait.append((what, out, fn or draw, args))
         self.feed()
         return out
 
@@ -140,23 +140,23 @@ class _Line:
         with self.lock:
             gone = [w for w in self.wait if w[0] == what]
             self.wait = [w for w in self.wait if w[0] != what]
-        for _w, out, _a in gone:                     # (this runs their callbacks: not inside the lock)
+        for _w, out, _f, _a in gone:                     # (this runs their callbacks: not inside the lock)
             out.cancel()
 
     def feed(self):
         while True:
             p = self.where()
             with self.lock:
-                if not self.wait or (p is not None and self.busy >= p._max_workers):
+                if not self.wait or (p is not None and self.busy >= max(1, p._max_workers - self.spare)):
                     return
-                _what, out, args = self.wait.pop(0)
+                _what, out, fn, args = self.wait.pop(0)
                 if not out.set_running_or_notify_cancel():
                     continue
                 self.busy += 1
             try:
                 if p is None:
                     raise BrokenProcessPool("no drawing processes")
-                p.submit(draw, *args).add_done_callback(lambda f, out=out: self.done(f, out))
+                p.submit(fn, *args).add_done_callback(lambda f, out=out: self.done(f, out))
             except Exception as e:
                 with self.lock:
                     self.busy -= 1
@@ -165,8 +165,11 @@ class _Line:
     def done(self, f, out):
         with self.lock:
             self.busy -= 1
-        self.feed()                                  # the next one starts before this one is looked at
         e = CancelledError() if f.cancelled() else f.exception()
+        if isinstance(e, BrokenProcessPool):         # a process died. The pool says so while it holds its own lock: asking it for
+            threading.Thread(target=self.feed, daemon=True).start()       # anything from here would wait for ever
+        else:
+            self.feed()                              # the next one starts before this one is looked at
         if e is not None:
             out.set_exception(e)
         else:
@@ -174,6 +177,18 @@ class _Line:
 
 
 _ahead, _now = _Line(lambda: pool()), _Line(lambda: _card_pool())
+_batch = _Line(lambda: running(), spare=1)          # making and saving batches leaves one process free for what is on the screen
+
+
+def side_job(fn, *args):
+    """Have a worker process do fn(*args) for a batch. Returns a Future; it can be cancelled until it starts."""
+    return _batch.add("batch", args, fn)
+
+
+def at_once():
+    """How many side_jobs run at the same time (0: there are no worker processes, do it yourself)."""
+    p = running()
+    return max(1, getattr(p, "_max_workers", 2) - 1) if p is not None else 0
 
 
 def running():

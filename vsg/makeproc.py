@@ -9,7 +9,7 @@ import queue as _queue
 import traceback
 
 
-BATCH_SETTINGS = ("SET_N", "SET_BACKGROUNDS", "STYLE_LIMIT")
+BATCH_SETTINGS = ("SET_N", "SET_BACKGROUNDS", "STYLE_LIMIT", "SKIP_SIMILAR")
 
 
 def _child(kwargs, q, stop):
@@ -30,31 +30,24 @@ def _child(kwargs, q, stop):
         for name, val in kw.pop("_batch_settings", {}).items():      # the app's "too similar" settings
             setattr(batch, name, val)
         kw["rp"] = params.RenderParams.from_dict(kw.pop("rp_dict"))
-        if kw.pop("_plan_only", False):            # the app's drawing processes save them, several at a time
-            res = [{k: v for k, v in c.items() if k != "thumb"} for c in batch.plan_mixed(progress=log, should_stop=stop.is_set, **kw)]
-        else:
-            res = batch.run_mixed(progress=log, should_stop=stop.is_set, **kw)
+        res = batch.run_mixed(progress=log, should_stop=stop.is_set, **kw)
         q.put(("done", res, None))
     except Exception:
         q.put(("error", traceback.format_exc()[-3000:], None))
 
 
-SAVING = ("fmt", "embed_xmp", "sites", "split_icons", "swatches", "formats")        # what batch.export needs and plan_mixed doesn't
-
-
 def run(kwargs, progress, should_stop):
     """kwargs: batch.run_mixed's keyword arguments, with the RenderParams as rp_dict (a plain dict)."""
     from . import prefetch
-    if prefetch.running() is None:
+    if not prefetch.at_once():
         return _run(kwargs, progress, should_stop)
-    from . import batch
-    plan = {k: v for k, v in kwargs.items() if k not in SAVING}
-    cands = _run(dict(plan, _plan_only=True), progress, should_stop)
-    save = {k: kwargs[k] for k in SAVING + ("out_root", "check_history") if k in kwargs}
+    from . import batch, params                     # the app's drawing processes do the work, several designs at a time
+    kw = dict(kwargs)
+    kw["rp"] = params.RenderParams.from_dict(kw.pop("rp_dict"))
 
-    def log(msg="", **kw):                          # (the pictures are not shown for these)
-        progress(str(msg)[:400], **{k: kw[k] for k in ("done", "total") if k in kw})
-    return batch.export(cands, progress=log, should_stop=should_stop, **save)
+    def log(msg="", **k):                           # (the pictures are not shown for these)
+        progress(str(msg)[:400], **{q: k[q] for q in ("done", "total") if q in k}, **({"candidate": object()} if k.get("candidate") else {}))
+    return batch.run_mixed(progress=log, should_stop=should_stop, **kw)
 
 
 def _run(kwargs, progress, should_stop):
@@ -72,8 +65,7 @@ def _run(kwargs, progress, should_stop):
         kw = dict(kwargs)
         kw.pop("_batch_settings", None)
         kw["rp"] = params.RenderParams.from_dict(kw.pop("rp_dict"))
-        make = batch.plan_mixed if kw.pop("_plan_only", False) else batch.run_mixed
-        return make(progress=progress, should_stop=should_stop, **kw)
+        return batch.run_mixed(progress=progress, should_stop=should_stop, **kw)
     result = None
     try:
         while True:

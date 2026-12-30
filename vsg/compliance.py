@@ -94,10 +94,9 @@ def color_sig(img):
 def too_similar(sig, others, hash_thresh=14, color_thresh=28.0):
     h, col = sig
     for oh, ocol in others:
-        hd = bin(h ^ oh).count("1")
-        cd = (sum((a - b) ** 2 for a, b in zip(col, ocol)) / len(col)) ** 0.5
-        if hd <= hash_thresh and cd <= color_thresh:
-            return True
+        if bin(h ^ oh).count("1") <= hash_thresh:                   # (few get past this: the colors are looked at only then)
+            if (sum((a - b) ** 2 for a, b in zip(col, ocol)) / len(col)) ** 0.5 <= color_thresh:
+                return True
     return False
 
 

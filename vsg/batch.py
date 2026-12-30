@@ -9,6 +9,7 @@ import random
 import re
 import shutil
 import tempfile
+import threading
 
 from . import logos, valentines, holidays, params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, fantasyfb, labels, zodiac, social, three_d, modern, elements, news, xmas, papercut, japan, flags, people_scenes, pop_figures, abstract_faces, characters, element_sets, spring_hol, casino, family, hobbies, retro3d, metal, graffiti, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render, EXPORT_SS
@@ -330,6 +331,7 @@ SET_BACKGROUNDS = False   # the generic background categories below come as sets
 GENERIC_BG = {"Abstract backgrounds", "Modern abstract backgrounds", "Textures", "Seamless patterns"}
 STYLE_LIMIT = 4     # skip a style already exported this many times in the last STYLE_DAYS days (0 = off)
 STYLE_DAYS = 30
+SKIP_SIMILAR = False      # leave out designs that look like one made before or another one in the batch (a setting; the owner has it off)
 _SET_GRID = {4: (2, 2), 6: (3, 2), 9: (3, 3)}
 
 
@@ -661,6 +663,25 @@ def _design_failed(category, style, seed, W, H, e, log):
     except Exception:
         pass
 
+_one_at_a_time = threading.Lock()          # drawing in this process: the design code keeps things in its modules
+
+
+def _try_one(category, style, seed, W, H, mood, season, rp, n_set, thumb):
+    """One candidate for plan(), in a worker or right here: (meta, palette, sig, picture), or a text when it can't be made."""
+    said = []
+    try:
+        mod = CATEGORIES[category][1]
+        if n_set:
+            doc, info, meta = make_set(mod, style, seed, W, H, mood, season, rp, n_set)
+        else:
+            doc, info, meta = make_one(mod, style, seed, W, H, mood, season, rp)
+    except Exception as e:               # one design that breaks is skipped (and noted), not the whole batch
+        _design_failed(category, style, seed, W, H, e, lambda msg="", **k: said.append(msg))
+        return said
+    img = render(doc, thumb)
+    return meta, info["palette"], (compliance.dhash(img), compliance.color_sig(img)), img
+
+
 def plan(category, styles, count, W, H, mood="random", season=None, seed=None, spread=True,
          check_history=True, out_root="output", progress=None, should_stop=lambda: False, thumb=360, rp=None, mix=False,
          rand_size=False, set_n=None, style_limit=None):
@@ -695,7 +716,7 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
             log(f"  held back {len(held)} style(s) you've sent {style_limit}+ times in the last {STYLE_DAYS} days: "
                 f"{', '.join(mod.STYLES.get(st, st) for st in held[:6])}{'...' if len(held) > 6 else ''}")
         styles = ok
-    history = load_history(out_root) if check_history else []
+    history = load_history(out_root) if check_history and SKIP_SIMILAR else []
     sigs = []
     style_cap = math.ceil(count / len(styles)) if spread else count
     pal_cap = max(1, math.ceil(count / _palette_pool(mood, season))) if spread else count
@@ -704,43 +725,65 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
     order = styles[:]
     master.shuffle(order)        # rotate from a random style: a batch asking a category for 1-2 designs must not always get its first styles
     order.sort(key=lambda st: recent.get((category, st), 0))     # styles sent least lately come first
+    seeds = []
+
+    def job(k, used):
+        """What the k-th try draws, when each style was used so often."""
+        while len(seeds) <= k:
+            seeds.append(master.randrange(10 ** 6, 10 ** 7))
+        avail = [s for s in order if used.get(s, 0) < style_cap] or order
+        style, s = avail[k % len(avail)], seeds[k]
+        # a style used again in this batch always gets a mixed-up look, so repeats differ in layout, not just colour
+        rp_c = mix_params(random.Random(s * 13 + 1), rp) if (mix or used.get(style, 0) >= 1) else rp
+        w, h = size_for(category, rand_size, s * 17 + 9) if rand_size else (W, H)      # True: any of its sizes; a number: that aspect ratio
+        n_set = set_n if set_n and set_n > 1 else 0
+        if not n_set and SET_BACKGROUNDS and category in GENERIC_BG:
+            n_set = random.Random(s * 3 + 5).choice([4, 4, 4, 6, 9])
+        return category, style, s, w, h, mood, pick_season(season, s), rp_c, n_set, thumb
+
+    from . import prefetch
+    ahead = {}                           # try -> (what it draws, its Future): drawn by the workers before their turn
+
+    def drawn(k):
+        """The k-th try, and the ones that come next when all goes well are begun. A try that turns out to need another style is asked again."""
+        used = dict(style_n)
+        for j in range(k, min(count * 12, k + min(count - len(cands), prefetch.at_once()))):
+            want = job(j, used)
+            used[want[1]] = used.get(want[1], 0) + 1
+            if j not in ahead or ahead[j][0] != want:
+                if j in ahead:
+                    ahead[j][1].cancel()
+                ahead[j] = want, prefetch.side_job(_try_one, *want)
+        want = job(k, style_n)
+        if k in ahead:
+            try:
+                return want, ahead.pop(k)[1].result()
+            except Exception:            # the workers are gone: draw it here
+                pass
+        with _one_at_a_time:
+            return want, _try_one(*want)
+
     while len(cands) < count and attempts < count * 12:
         if should_stop():
             log("Stopped by user.")
             break
         attempts += 1
-        avail = [s for s in order if style_n.get(s, 0) < style_cap] or order
-        style = avail[(attempts - 1) % len(avail)]
-        s = master.randrange(10 ** 6, 10 ** 7)
-        season_c = pick_season(season, s)
-        # a style used again in this batch always gets a mixed-up look, so repeats differ in layout, not just colour
-        rp_c = mix_params(random.Random(s * 13 + 1), rp) if (mix or style_n.get(style, 0) >= 1) else rp
-        if rand_size:
-            W, H = size_for(category, rand_size, s * 17 + 9)          # True: any of its sizes; a number: that aspect ratio
-        n_set = set_n if set_n and set_n > 1 else 0
-        if not n_set and SET_BACKGROUNDS and category in GENERIC_BG:
-            n_set = random.Random(s * 3 + 5).choice([4, 4, 4, 6, 9])
-        try:
-            if n_set:
-                doc, info, meta = make_set(mod, style, s, W, H, mood, season_c, rp_c, n_set)
-            else:
-                doc, info, meta = make_one(mod, style, s, W, H, mood, season_c, rp_c)
-        except Exception as e:           # one design that breaks is skipped (and noted), not the whole batch
-            _design_failed(category, style, s, W, H, e, log)
+        (_c, style, s, W, H, _m, season_c, rp_c, n_set, _t), got = drawn(attempts - 1)
+        if isinstance(got, list):
+            for msg in got:
+                log(msg)
             skipped['errors'] = skipped.get('errors', 0) + 1
             continue
-        pkey = info["palette"]
+        meta, pkey, sig, img = got
         if spread and not pkey.startswith("harmony") and pal_n.get(pkey, 0) >= pal_cap:
             skipped["variety"] += 1
             continue
-        img = render(doc, thumb)
-        sig = (compliance.dhash(img), compliance.color_sig(img))
-        if compliance.too_similar(sig, history + sigs, hash_thresh=SIM_THRESH[kind]):
+        if SKIP_SIMILAR and compliance.too_similar(sig, history + sigs, hash_thresh=SIM_THRESH[kind]):
             skipped["similar"] += 1
             continue
         # recolor guard: Adobe allows up to three meaningful variations and color swaps don't count,
         # so at most 3 designs may share the same shapes (near-identical layout, any colors)
-        if spread and sum(1 for o in sigs if bin(o[0] ^ sig[0]).count("1") <= max(4, SIM_THRESH[kind] // 2)) >= 3:
+        if SKIP_SIMILAR and spread and sum(1 for o in sigs if bin(o[0] ^ sig[0]).count("1") <= max(4, SIM_THRESH[kind] // 2)) >= 3:
             skipped["recolor"] = skipped.get("recolor", 0) + 1
             continue
         sigs.append(sig)
@@ -752,6 +795,8 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
                 "set_n": n_set}
         cands.append(cand)
         log(f"  candidate {len(cands)}/{count}: {style}, {pkey}", candidate=cand, done=len(cands), total=count)
+    for _want, f in ahead.values():
+        f.cancel()
     log(f"Made {len(cands)} candidates ({skipped['similar']} too similar, {skipped['variety']} skipped for variety, "
         f"{skipped.get('recolor', 0)} recolors held back).",
         done=len(cands), total=count)
@@ -816,16 +861,15 @@ def _parts(cands, out, args, should_stop):
     """Have the app's drawing processes save the designs, several at a time. Yields (n, what _save_part gave) in order; None in place of
     that when it didn't work: the caller makes that design itself. Nothing at all when there are no such processes."""
     from . import prefetch
-    pool = prefetch.running()
-    if pool is None or len(cands) < 2:
+    most = prefetch.at_once()
+    if not most or len(cands) < 2:
         return
-    most = max(1, getattr(pool, "_max_workers", 2) - 1)              # one stays free for what is on the screen
     waiting, nxt = {}, 0
     for i in range(len(cands)):
         while nxt < len(cands) and len(waiting) < most and not should_stop():
             c = {k: cands[nxt][k] for k in _NEEDS if k in cands[nxt]}
             try:
-                waiting[nxt] = pool.submit(_save_part, c, nxt, len(cands), os.path.join(out, ".parts", str(nxt)), args)
+                waiting[nxt] = prefetch.side_job(_save_part, c, nxt, len(cands), os.path.join(out, ".parts", str(nxt)), args)
             except Exception:                                       # the processes are gone
                 waiting[nxt] = None
             nxt += 1
@@ -1453,14 +1497,24 @@ def plan_mixed(count, mood="random", season=None, seed=None, check_history=True,
         picks = random_picks(count, cats, season, r.randrange(10 ** 9), rw)
     for c, st in picks:
         by_cat.setdefault(c, []).append(st)
-    cands = []
-    for cat, sts in by_cat.items():
+    seeds = {cat: r.randrange(10 ** 9) for cat in by_cat}
+
+    def one(cat):
         if should_stop():
-            break
-        kind = CATEGORIES[cat][0]
-        W, H = SIZES[kind][0][1:]
-        cands += plan(cat, list(dict.fromkeys(sts)), len(sts), W, H, mood, season, r.randrange(10 ** 9), True, check_history,
-                      out_root, progress, should_stop, rp=rp, mix=mix, rand_size=rand_size)
+            return []
+        W, H = SIZES[CATEGORIES[cat][0]][0][1:]
+        sts = by_cat[cat]
+        return plan(cat, list(dict.fromkeys(sts)), len(sts), W, H, mood, season, seeds[cat], True, check_history,
+                    out_root, progress, should_stop, rp=rp, mix=mix, rand_size=rand_size)
+    from . import prefetch
+    k = prefetch.at_once()
+    if k > 1 and len(by_cat) > 1:        # the categories don't depend on one another: the workers draw for several
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(k) as threads:
+            made = list(threads.map(one, by_cat))
+    else:
+        made = [one(cat) for cat in by_cat]
+    cands = [c for some in made for c in some]
     r.shuffle(cands)
     return cands
 

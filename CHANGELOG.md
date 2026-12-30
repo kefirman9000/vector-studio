@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.282.1
+
+- **The "too similar" check is off**: designs are no longer left out because they look like earlier ones or like others in the batch. Turn it on under Options ("Skip designs that look too similar to others"); the app remembers it. The limit on how often a style is used is a setting of its own, as before.
+- **Batches are made faster**: the designs are drawn several at a time while they are chosen, too.
+- **Boxes that never filled in**: when a drawing process crashed, the designs waiting for it were stuck. They are not any more.
+
 ## 1.282.0
 
 - **New clown faces**: eight characters drawn from scratch (classic, sweetheart, rascal, sad tramp, wicked, goofball, dreamer, big laugh) take the place of the old egg-shaped head in all flat clown styles: pop art, CMYK, dithered, tiles, grid, melting, wax, engraved, glitch, neon, echo and 1930s. Hair, hats and collars are mixed between them. The wax clown is bent less, and engraved clowns keep a light face on dark paper. An old clown design made again from its number gets one of the new faces.

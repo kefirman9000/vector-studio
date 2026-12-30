@@ -152,7 +152,7 @@ def build(app):
         if not s:
             add("not read yet")
             return
-        keep = ("category", "mood", "W", "H", "sites", "fmt", "dedupe", "random_cats", "rand_size", "cat_mix", "season")
+        keep = ("category", "mood", "W", "H", "sites", "fmt", "skip_similar", "random_cats", "rand_size", "cat_mix", "season")
         add(" · ".join(f"{k}={s.get(k)}" for k in keep if k in s))
     safe(settings)
 

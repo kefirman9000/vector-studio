@@ -225,8 +225,8 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
         self.mix_it_up = tk.BooleanVar(value=self.ui.get("mix_it_up", True))
         self.random_cats = tk.BooleanVar(value=False)
         self.rand_size = tk.BooleanVar(value=False)
-        self.dedupe = tk.BooleanVar(value=True)
         _ui = getattr(self, "ui", None) or {}
+        self.skip_similar = tk.BooleanVar(value=_ui.get("skip_similar", False))
         # "Backgrounds as sets" is what the owner asked for; switch it on once for anyone still on "One design"
         if not _ui.get("set_mode_v2") and _ui.get("set_n", "One design") == "One design":
             _ui["set_n"] = BG_SETS
@@ -234,7 +234,7 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
             self.ui["set_mode_v2"] = True
         self.set_n = tk.StringVar(value=_ui.get("set_n", BG_SETS))      # or "Set of 4" / "Set of 6" / "Set of 9"
         self.style_limit = tk.IntVar(value=_ui.get("style_limit", batch.STYLE_LIMIT))
-        for _v in (self.set_n, self.style_limit):
+        for _v in (self.set_n, self.style_limit, self.skip_similar):
             _v.trace_add("write", lambda *a: self._similar_opts())
         self._similar_opts()
         self.split_icons = tk.BooleanVar(value=True)
@@ -1473,7 +1473,7 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
         ttk.Checkbutton(f, text="Embed title + keywords in files", variable=self.embed).pack(anchor="w")
         ttk.Checkbutton(f, text="Spread styles and palettes evenly", variable=self.spread).pack(anchor="w")
 
-        ttk.Checkbutton(f, text="Skip near-duplicates (incl. past batches)", variable=self.dedupe).pack(anchor="w")
+        ttk.Checkbutton(f, text="Skip designs that look too similar to others (in this batch and past ones)", variable=self.skip_similar).pack(anchor="w")
         ttk.Checkbutton(f, text="Icon sets and collections: also save every icon / object as its own file", variable=self.split_icons).pack(anchor="w")
         ttk.Label(f, text="Single icons are sold separately (more files from each sheet).", style="Hint.TLabel").pack(anchor="w")
         ttk.Checkbutton(f, text="Patterns: save a single repeat tile in 'extras'", variable=self.swatches).pack(anchor="w")
@@ -1822,7 +1822,7 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
                 "mood": self.mood.get(), "count": n, "W": W, "H": H, "params": self._rp().to_dict(),
                 "sites": [s for s, v in self.site_vars.items() if v.get()] or ["adobe"], "fmt": self.fmt.get(),
                 "set_n": self.set_n.get(), "style_limit": self._style_limit(),
-                "embed": self.embed.get(), "spread": self.spread.get(), "dedupe": self.dedupe.get(), "mix_it_up": self.mix_it_up.get(), "random_cats": self.random_cats.get(), "rand_size": self.rand_size.get(),
+                "embed": self.embed.get(), "spread": self.spread.get(), "dedupe": True, "skip_similar": self.skip_similar.get(), "mix_it_up": self.mix_it_up.get(), "random_cats": self.random_cats.get(), "rand_size": self.rand_size.get(),
                 "split_icons": self.split_icons.get(), "swatches": self.swatches.get(), "formats": self.formats(),
                 "out": self.out.get().strip() or default_out(), "seed": int(seed) if seed.isdigit() else None}
 
@@ -1833,14 +1833,15 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
             return batch.STYLE_LIMIT
 
     def _similar_opts(self):
-        """The two "too similar" settings go to the batch module, so every way of making a batch (Batch page,
+        """The "too similar" settings go to the batch module, so every way of making a batch (Batch page,
         Create, mixes, daily jobs) follows them."""
         v = self.set_n.get() if hasattr(self, "set_n") else "One design"
         batch.SET_N = int(v.split()[-1]) if v.startswith("Set of") else 0
         batch.SET_BACKGROUNDS = v == BG_SETS
         batch.STYLE_LIMIT = self._style_limit()
+        batch.SKIP_SIMILAR = bool(self.skip_similar.get())
         if isinstance(getattr(self, "ui", None), dict):       # remembered with the app's other preferences
-            self.ui["set_n"], self.ui["style_limit"] = v, batch.STYLE_LIMIT
+            self.ui["set_n"], self.ui["style_limit"], self.ui["skip_similar"] = v, batch.STYLE_LIMIT, batch.SKIP_SIMILAR
 
     def formats(self):
         def key(d, label, default):
@@ -1922,7 +1923,6 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
         self.mix_it_up.set(s.get("mix_it_up", self.mix_it_up.get()))
         self.random_cats.set(s.get("random_cats", False))
         self.rand_size.set(s.get("rand_size", False))
-        self.dedupe.set(s.get("dedupe", True))
         self.set_n.set(s.get("set_n", "One design"))
         self.style_limit.set(s.get("style_limit", batch.STYLE_LIMIT))
         self._similar_opts()
