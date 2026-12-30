@@ -1,5 +1,5 @@
 {
-"build": "af6afa85b8",
+"build": "954a0a5c3c",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -26,9 +26,9 @@
 "vsg/botan.py": "4558d795b5",
 "vsg/botanical.py": "02c584d2b6",
 "vsg/brand.py": "6acd891ed3",
-"vsg/bricks.py": "0038e852a4",
-"vsg/bricks2.py": "24c53f4cac",
-"vsg/bricks3.py": "5827c2e263",
+"vsg/bricks.py": "177f8e136c",
+"vsg/bricks2.py": "b1e43e9b17",
+"vsg/bricks3.py": "5c587388ec",
 "vsg/bridge.py": "0b9b12b988",
 "vsg/calendars.py": "4bf6949c52",
 "vsg/canvasop.py": "3001d1089a",
@@ -393,7 +393,7 @@
 "vsg/uploader.py": "472a8c354a",
 "vsg/valentine2.py": "abbc3599fa",
 "vsg/valentines.py": "ca66cfd27f",
-"vsg/version.py": "8d54e3b689",
+"vsg/version.py": "59e8bcbe34",
 "vsg/vidfx.py": "ff3b0904e0",
 "vsg/wallpaper.py": "2cd24cba73",
 "vsg/waves2.py": "e3786ffe39",
