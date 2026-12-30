@@ -1007,8 +1007,8 @@ class SimpleMode:
             found = getattr(self, "s_found", None)
             cat, any_style = self._shuffle_pick(None, found=found) if found else self._shuffle_pick(list(batch.CATEGORIES), season, self._cat_mix() if hasattr(self, "_cat_mix") else None)
         mod = batch.CATEGORIES[cat][1]
-        styles = [any_style] if any_style else [k for k in mod.STYLES if (k != "festive" or season) and not (batch.icons_rest() and batch.is_icon(cat, k))]
-        styles = self._vid_cut({cat: styles or list(mod.STYLES)})[cat]
+        styles = [any_style] if any_style else [k for k in mod.STYLES if (k != "festive" or season) and k not in batch.ASKED_ONLY and not (batch.icons_rest() and batch.is_icon(cat, k))]
+        styles = self._vid_cut({cat: styles or [k for k in mod.STYLES if k not in batch.ASKED_ONLY]})[cat]
         if self.s_cat.get() == cat and not any_style:
             styles = groups.cut(cat, self._s_group(), styles) or styles
             styles = [k for k in styles if k in (self._fits() or styles)] or styles      # something was picked that only some styles have
@@ -1776,6 +1776,9 @@ class SimpleMode:
         rows.append((name, title, kw, info, enc_used))
         with open(os.path.join(folder, name.rsplit(".", 1)[0] + ".txt"), "w", encoding="utf-8") as fh:
             fh.write(title + "\n\n" + ", ".join(kw) + "\n")
+            if (info or {}).get("by"):                      # based on somebody else's model: the credit goes with it, and it stays out of the stock sites' CSVs
+                from vsg.brickfree import credit
+                fh.write("\n" + credit(info["by"]) + "\nNot for Adobe Stock.\n")
         self._save_recipe(folder, name, dict(category=s["category"], style=c["style"], seed=c["seed"], W=s["W"], H=s["H"],
                                              mood=s["mood"], season=c.get("season", s["season"]), params=s["params"],
                                              camera=camera, action=opt.get("action", "auto"), extra=extra_used or "none",
@@ -1787,11 +1790,15 @@ class SimpleMode:
             w = csv.writer(fh)                   # rewritten after every video, so stopping early keeps it complete
             w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])
             for nm, tt_, kws, _inf, *_e in rows:
+                if (_inf or {}).get("by"):
+                    continue
                 w.writerow([nm, tt_, ", ".join(kws), "8", ""])      # 8 = Graphic Resources
         from vsg import sites as S_               # Shutterstock's footage CSV, ready before you upload
         head = ["Filename", "Description", "Keywords", "Categories", "Editorial", "Mature Content"]
         ss_rows = []
         for nm, tt_, kws, inf, *_e in rows:
+            if (inf or {}).get("by"):
+                continue
             cats = S_.ss_video_categories(S_.ss_categories(inf))   # footage has its own list
             adult = any(k in ("xxx", "porn", "adult", "adult content", "18+") for k in kws)
             ss_rows.append([nm, S_.ss_description(tt_), ",".join(S_.ss_keywords(kws)), ",".join(cats), "No", "Yes" if adult else "No"])

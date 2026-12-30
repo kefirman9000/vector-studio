@@ -1108,3 +1108,6 @@ GENERATORS.update(_trippy.GENERATORS)
 from . import bricks4 as _bricks4  # noqa: E402  more things of toy bricks, signs, charts, letters, a map
 STYLES.update(_bricks4.STYLES)
 GENERATORS.update(_bricks4.GENERATORS)
+from . import brickfree as _brickfree  # noqa: E402  toy brick models after free voxel models of other makers
+STYLES.update(_brickfree.STYLES)
+GENERATORS.update(_brickfree.GENERATORS)

@@ -38,6 +38,9 @@ jobs:
       - name: Old designs look the same
         if: always()
         run: python tests/check_designs.py
+      - name: Models by other makers stay out of the stock sites
+        if: always()
+        run: python tests/check_free_models.py
   window:
     runs-on: ubuntu-latest
     timeout-minutes: 15

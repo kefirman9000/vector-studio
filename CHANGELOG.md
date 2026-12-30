@@ -1,12 +1,18 @@
 # Changelog
 
-## 1.292.0
+## 1.293.0
 
 - **Datamoshing and the other glitch effects in nearly every genre**, not only on metal logos and graffiti: pixel sorted streaks, glitch strips, old video tape, typed characters, slit scan, kaleidoscope and heat camera too. With the same choices: how it melts, when, its colors and its blocks. Single blobs can be datamoshed as well. Designs that stand still move in a video when they have one of these.
 - **Effects on parts you pick**: open a design and click any part of it. The effect goes on just that shape, the whole piece it belongs to, everything on its layer, or the background, and every part can have another one. In saved vectors and in videos. (Metal logos keep their logo, balls and background to choose from; flags, tiles and icons take no effects.)
 - **Lightning you can shape**: sliders for thickness, glow, jaggedness, branches and how lively it is in videos. Big strikes still never flash quickly.
 - **Faster**: SVG, EPS and transparent PNG files are written faster, and designs that move start sooner. The files are the same as before.
 - Designs you made before stay as they are.
+
+## 1.292.0
+
+- **Toy brick models by other makers** (Retro 3D & dither > Toy bricks): 52 free models, rebuilt from toy bricks: a piano, houses, a castle, a farm, a factory, cars, trucks, a tram, a playground, animals, a Christmas tree and more. Choose the model, the side you see, the bricks' colors and the background. They also build themselves in a video.
+- **They are not for Adobe Stock**, which doesn't take work based on other people's, free or not. So the app never picks this style by chance and keeps these designs out of the stock sites' folders, spreadsheets and the Upload tab. Their SVG, EPS and PNG are in the batch's "files" folder, with a **Credits.txt**.
+- 41 of the models are by Mike Judge (Mini Mike's Metro Minis, CC BY 4.0): put his credit from Credits.txt where you sell or show the design. The other 11 are by Tommy Ettinger (PixVoxelAssets, CC0): no credit needed.
 
 ## 1.291.0
 

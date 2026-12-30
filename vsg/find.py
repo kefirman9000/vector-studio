@@ -60,7 +60,7 @@ def _index():
                 tags[q[0], q[1]] = (_split(q[2]), _split(q[3]))
         for cat, (_kind, mod) in batch.CATEGORIES.items():
             for st, label in mod.STYLES.items():
-                if st in mod.GENERATORS and st != "festive":
+                if st in mod.GENERATORS and st != "festive" and st not in batch.ASKED_ONLY:
                     always, some = tags.get((cat, st), (set(), set()))
                     _INDEX.append((cat, st, _split(label) | _split(st.replace("_", " ")), _split(cat), always, some))
     return _INDEX
