@@ -8,10 +8,10 @@ from . import batch, params
 
 PLAIN = ["metal_slam", "metal_gore", "metal_blade", "metal_roots", "metal_drip", "metal_black", "metal_web", "metal_flame", "metal_barbed", "metal_cells", "metal_hair"]      # (those that are one clean shape)
 METAL, GRAF, RETRO = "Metal band logos", "Graffiti writing", "Retro 3D & dither"
-PICTURES = [(METAL, k) for k in ("grind_lava", "phantom_grind", "grind_mirrors", "grind_drip", "grind_pour", "grind_fractal", "dot_eyes", "grind_slime", "grind_haze", "grind_marbles", "grind_lofi", "haze_marbles", "metal_slam", "metal_gore", "metal_drip",
+PICTURES = [(METAL, k) for k in ("grind_lava", "metal_volt", "phantom_grind", "grind_mirrors", "grind_drip", "grind_pour", "grind_fractal", "dot_eyes", "grind_slime", "grind_haze", "grind_marbles", "grind_lofi", "haze_marbles", "metal_slam", "metal_gore", "metal_drip",
                                  "metal_steel", "metal_flame", "metal_black", "metal_bones", "metal_roots", "metal_blade", "metal_web", "metal_barbed")]
 GRAFFITI = [(GRAF, k) for k in ("graf_piece", "graf_dither", "graf_throw", "graf_wild", "graf_ink", "graf_glitch", "graf_double", "graf_tag", "graf_lofi")]
-VIDEOS = [(METAL, k) for k in ("grind_lava", "phantom_grind", "grind_mirrors", "grind_drip", "grind_pour", "grind_fractal", "dot_eyes", "grind_slime", "grind_haze", "grind_marbles", "grind_lofi", "haze_marbles")]
+VIDEOS = [(METAL, k) for k in ("grind_lava", "metal_volt", "phantom_grind", "grind_mirrors", "grind_drip", "grind_pour", "grind_fractal", "dot_eyes", "grind_slime", "grind_haze", "grind_marbles", "grind_lofi", "haze_marbles")]
 SHAPES = {"Mixed": None, "Square (1:1)": 1.0, "Wide (16:9)": 16 / 9, "Tall (4:5)": 0.8, "Phone (9:16)": 9 / 16}
 INKS = {"Black": ("black",), "White": ("white",), "Black and white": ("black", "white"), "A random color": ("color",), "Black, white and a color": ("black", "white", "color")}
 SIZES = {"Small": (5, 5, 1), "Medium": (10, 15, 3), "Large": (25, 40, 8), "Huge": (60, 100, 15)}

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.291.0
+
+- **New style: Letters made of lightning** (Metal band logos). Every stroke of the word is a bolt, or bolts run round thorny letters or your own logo. In a video they crackle, a surge runs through the word, and the storm behind it lights up. In seven colors or two at once, and also dithered, in comic ink, glitched and more.
+- **Fire** on metal logos and graffiti: burning letters, burning balls and eyes, fire from below, flying sparks or an inferno; in six colors, low to high, as glowing fire, dithered, big pixels or flat cartoon flames.
+- **Laser eyes**: beams out of the pupils, always where the eyes look, or from the balls. Eyes that shoot look at the logo most of the time.
+- **Still more datamoshing**: dragged along by the balls, long streaks, waves, blocks that blow up; worse every time or stuttering; other colors stuck in it; small, huge or mixed blocks.
+- **Three more effects** for every part: wobbly slit scan, kaleidoscope and heat camera.
+- **Lightning from the balls and eyes**: bolts that jump from the eyeballs, mirror balls, marbles or drops to the logo, from ball to ball, or all of it linked. They follow the balls as they move. In busy scenes lightning now finds the letters exactly.
+- **Four more effects** for metal logos and graffiti, for every part by itself: pixel sorted streaks, glitch strips, old video tape and typed characters.
+- **More datamoshing**: it can drift, drip, burst outward, be sucked in, swirl, slide in bands or put blocks in the wrong place; melt and snap back, hit quickly, go on all the time or build up once; and break the colors.
+- **Two more moves** for logos in videos: headbang and earthquake.
+- **Datamoshing** for metal logos and graffiti: the picture melts away in blocks and snaps back. In the same lists as the other effects, for the whole picture, the logo, the balls or the background alone; also for the lightning ("Its look") and the blobs on top. In still pictures it is frozen halfway.
+- **Logos that move in 3D, far more often**: every metal logo and graffiti can now tilt, also the liquid, lava and fractal ones. "In videos the logo does": tilt side to side, up and down or round and round, hover, hover and tilt, wiggle, a camera move, or off. Random gives every design its own. How far and how fast are in the options. Designs you saved before move as they did.
+- **Dithered lightning and more**: lightning on logos can be dithered pixels, big pixels, printed dots, engraved lines, comic book ink, a glitch with its colors torn apart, saved at 5% quality, or every bolt in another look ("Its look" under Lightning).
+
 ## 1.290.2
 
 - **Fractal trees and branch flowers**: flowers are no longer cut off at the top; they fit the page, also a tall or square one, and stay on it all through a video. A single tree gets smaller where the page is too narrow for it. Saved pictures now look like the preview and the video: branches meet their mirrored twins instead of breaking off in the air. Files are about a quarter of the size. Designs you made before stay as they are.

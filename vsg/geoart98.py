@@ -102,6 +102,12 @@ def _together():
     return params.get().eye_sync == "together"
 
 
+def _aims():
+    """Eyes that shoot at the logo look at it, most of the time."""
+    p = params.get()
+    return p.eye_aim == "logo" or p.bolt_top in ("balls", "web", "laser")
+
+
 def _jumps(seed):
     """Do the eyes of this design leap?"""
     q = params.get().eye_look
@@ -344,7 +350,11 @@ class Glass:
             S = _spots(own, n)
             L = []
             for j in (p, q):                                                  # between two leaps it does not stir, however its ball moves
-                if (own + j) % 3 == 0:                                        # a look at the word, from where the ball was as it leapt
+                if _aims() and (own + j) % 5:                                 # somewhere on the word
+                    bx, by = o.where(_cuts(own, n)[j])[i]
+                    to = math.atan2(0.20 * o.H * S[j][1] - by * o.m, 0.30 * o.W * S[j][0] - bx * o.m)
+                    L.append((0.46 * math.cos(to), 0.46 * math.sin(to)))
+                elif (own + j) % 3 == 0:                                        # a look at the word, from where the ball was as it leapt
                     bx, by = o.where(_cuts(own, n)[j])[i]
                     to = math.atan2(-by, -bx)
                     L.append((0.46 * math.cos(to), 0.46 * math.sin(to)))
@@ -354,7 +364,7 @@ class Glass:
         k = anim.per_loop(6)
         to = math.atan2(o.H / 2 - y, o.W / 2 - x)                             # at the word most of the time, and about it
         w = 0.40 + 0.10 * math.sin(TAU * (k * t + a))
-        to += 0.85 * math.sin(TAU * (k * t * g + b)) * (0.6 + 0.4 * math.sin(TAU * k * t + c))
+        to += (0.30 if _aims() else 0.85) * math.sin(TAU * (k * t * g + b)) * (0.6 + 0.4 * math.sin(TAU * k * t + c))
         return w * math.cos(to), w * math.sin(to)
 
     def lens(o, x, y, r, kind=None):
@@ -370,6 +380,21 @@ class Glass:
         """[(x, y, radius, number)] on the page."""
         out = [(o.W / 2 + x * o.m, o.H / 2 + y * o.m, r * o.m, i) for i, ((x, y), r) in enumerate(zip(o.where(t), o.R))]
         return [q for q in out if -q[2] < q[0] < o.W + q[2] and -q[2] < q[1] < o.H + q[2]]
+
+    def tell(o, t, tilt=None, letters=None, on=True):
+        """Say where the balls and the letters are, for whatever is laid on the picture (bolts.py)."""
+        from . import bolts
+        B = o.now(t or 0.0) if on else []
+        if tilt:
+            B = [(a, b, r * k, i) for x, y, r, i in B for a, b, k in [sway.lift(x, y, 0.03 * o.m + r, *tilt, o.W, o.H)]]
+        E = {}                                                                # the eyes: (their pupil, a place straight before them on the page), or None: at you
+        for x, y, r, i in B:                                                  # (as they are drawn: turned with the page)
+            if o.kinds[i % 64] == "eye":
+                gx, gy = o.gaze(i, x, y, t or 0.0)
+                n = math.hypot(gx, gy)
+                a, b = (x + gx * r, y + gy * r), (x + gx * r + gx / max(n, 1e-6) * o.m * 0.2, y + gy * r + gy / max(n, 1e-6) * o.m * 0.2)
+                E[i] = (*a, *b) if n > 0.12 else None
+        bolts.tell(o.W, o.H, B, letters, E)
 
     def pull(o, r):
         """How wide the glass sees: a place at the angle a in it shows what is a * pull away from its middle."""
@@ -813,6 +838,7 @@ def _marbled(key, make, marbles=True, kind="glass"):
         B = glass.now(t or 0.0) if marbles else []
         F = under.paint if soft else under
         doc = Doc(W, H, bare)
+        glass.tell(t, tilt, lambda w, h: _cover_of(under, w, h, W, tilt), marbles)
         if t is not None or anim.QUICK.get():
             z = glass.m * 1e-5 * (1 + (t or 0.0))
             doc.layer("Page")

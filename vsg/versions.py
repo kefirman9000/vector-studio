@@ -2,7 +2,7 @@
 enough to be worth having. Used by the window "One look, many versions" (more_ui.py)."""
 import random
 
-from . import batch, bolts, clay, compliance, geoart110, params, press
+from . import batch, bolts, clay, compliance, geoart110, glitches, params, press
 
 WHAT = {"colors": "Colors", "zoom": "Size and zoom", "back": "Background", "look": "Look and effects"}
 LAVA = ("lava_lines", "lava_ribbons", "lava_etched")
@@ -29,6 +29,8 @@ def _ways(category, style):
             out["look"] += [{"lava_top": k} for k in ("wax", "stripes", "glow", "mix", "jpeg")]
         if name.rsplit(".", 1)[-1] in bolts.ON:
             out["look"] += [{"bolt_top": k, "bolt_color": c} for k, c in (("storm", "ice"), ("arcs", "purple"), ("strike", "white"), ("burst", "orange"), ("arcs", "green"))]
+            out["look"] += [{"bolt_top": "storm", "bolt_look": k} for k in ("dither", "pixel", "dots", "ink", "glitch", "jpeg", "mosh", "mix")]
+            out["look"] += [{"bolt_top": k} for k in ("balls", "web", "laser")] + [{"fire_top": "auto", "fire_color": c, "fire_look": k} for c, k in (("fire", "glow"), ("blue", "glow"), ("green", "dither"), ("fire", "flat"), ("purple", "pixel"))] + [{"fx_logo": "mosh", "fx_mosh_way": k} for k in ("drip", "burst", "swirl", "lost", "balls", "smear", "zoom")] + [{"fx_logo": k} for k in glitches.NAMES] + [{"fx_page": k} for k in ("mosh", "sort", "vhs", "ascii", "kaleido", "slit", "heat")]
     return {k: v for k, v in out.items() if v}
 
 

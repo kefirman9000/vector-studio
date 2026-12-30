@@ -153,6 +153,9 @@ def _page(rng, W, H, key, make):
         return _set(im.resize((cols, rows), Image.BOX), pal)
 
     doc = Doc(W, H, dark)
+    if key == "dot_eyes":
+        from .geoart98 import _cover_of as cover_
+        glass.tell(t, tilt, lambda w, h: cover_(under, w, h, W, tilt))
     if t is not None or anim.QUICK.get():
         z = glass.m * 1e-5 * (1 + (t or 0.0))
         doc.add("Pixels", Shape(polygon([(0, 0), (z, 0), (0, z)]), fill=light))

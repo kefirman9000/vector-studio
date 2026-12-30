@@ -243,6 +243,8 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
                 by_hand = []
                 ptoken = picks.ASKED.set(by_hand)
             try:
+                from . import bolts
+                bolts.SEEN.clear()                         # (it tells where its balls and letters are, if it knows)
                 doc, info = kind_mod.GENERATORS[style](rng, W, H, pal)
             finally:
                 if by_hand is not None:
@@ -301,6 +303,11 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         from . import anim, press
         if press.wanted(rp) and anim.t() is None and press.takes(style) and info.get("kind") not in ("pattern", "icons"):      # (a tile has to go on at its edges)
             press.dress(doc, info, style, seed)      # pixels, dots or lines that were asked for
+        if rp.fire_top != "none" and anim.t() is None:
+            from . import flames
+            top = flames.asked(rp, kind_mod.__name__)
+            if top:
+                flames.dress(doc, info, top, seed)         # fire on a logo
         if rp.lava_top != "none" and anim.t() is None:
             from . import geoart110
             top = geoart110.asked(rp, kind_mod.__name__, style)

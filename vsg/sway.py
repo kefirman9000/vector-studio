@@ -1,6 +1,7 @@
 """Metal logos as solid things that turn a little from side to side in videos: the letters get thickness, what lies behind them lies behind
 them, and the light runs over them as they tilt. A logo that is an illusion stands out of its page like a relief instead."""
 import math
+import random
 
 from .core import Doc, Shape, hex_to_rgb, luminance
 
@@ -9,8 +10,13 @@ SOLID = {"metal_slam", "metal_roots", "metal_drip", "metal_barbed", "metal_blade
 GRAF = {"graf_" + k for k in ("dither", "dissolve", "ink", "glitch", "tag", "throw", "piece", "wild", "double")}      # writing that floats before its wall
 RELIEF = {"phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes"}
 TAU = math.tau
-MOVES = {"auto": "Auto", "tilt": "3D tilt", "hover": "Hover", "camera": "Camera move"}               # what a user can choose for the metal logos
+MOVES = {"auto": "Random", "tilt": "3D tilt, side to side", "nod": "3D tilt, up and down", "circle": "3D tilt, round and round", "float": "Hover and tilt", "hover": "Hover", "wiggle": "Wiggle", "bang": "Headbang", "quake": "Earthquake",
+         "camera": "Camera move", "still": "Off (stands still)"}               # what a user can choose for the metal logos
 TURN, TIP = math.radians(16), math.radians(7)
+WAYS = {"tilt": "sway", "nod": "nod", "circle": "circle", "float": "float", "hover": "hover", "wiggle": "wiggle", "bang": "bang", "quake": "quake"}      # and what the videos call them
+TURNS = tuple(WAYS.values())
+CARD = {"metal_volt", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "graf_sticker", "graf_wall"}      # pictures that turn as a whole
+CARD_ROOM, CARD_TURN = 1.17, math.radians(11)
 ROOM = 1.30                                                                   # how much larger a page is drawn, so that its ends never show
 
 
@@ -20,16 +26,89 @@ def asked(params):
 
 
 def can(style):
-    return style in SOLID or style in RELIEF or style in GRAF
+    return style in SOLID or style in RELIEF or style in GRAF or style in CARD
 
 
-def pose(tt, secs, move="sway", period=7.5):
+def way(params, style, seed):
+    """What the logo of this design does: what was chosen, or one of the ways by chance. "auto": as it was before there was a choice of ways."""
+    how = asked(params)
+    if how != "auto" or not can(style):
+        return how
+    from .params import RenderParams
+    new = params.get("word_set", RenderParams.word_set) if isinstance(params, dict) else getattr(params, "word_set", RenderParams.word_set)
+    if new < 12:
+        return how
+    g = random.Random(f"way{style}{seed}")
+    if style in CARD and g.random() < 0.25:                                   # (they have enough going on: now and then the frame stays put)
+        return how
+    return g.choice(["tilt", "tilt", "float", "float", "circle", "circle", "hover", "wiggle", "nod", "bang"])
+
+
+def dials(params):
+    """(how far, how fast)"""
+    get = (lambda k: params.get(k, 1.0)) if isinstance(params, dict) else (lambda k: getattr(params, k, 1.0))
+    return max(0.2, min(1.5, float(get("logo_far") or 1.0))), max(0.25, min(3.0, float(get("logo_speed") or 1.0)))
+
+
+def posed(params, tt, secs, move):
+    """How it stands, as far and as fast as the settings want it."""
+    far, fast = dials(params)
+    y, p, high, up = pose(tt, secs, move, 7.5, fast)
+    return y * far, p * far, high, up * far
+
+
+def reach(params, move):
+    """How far it turns at the most: (yaw, pitch)."""
+    P = [posed(params, i / 48, 30.0, move) for i in range(48)]
+    return max(TURN, *(abs(q[0]) for q in P)), max(TIP, *(abs(q[1]) for q in P))
+
+
+def card(img, w, h, yaw, pitch, _high=0.0, up=0.0):
+    """A whole picture turned as one card. img is CARD_ROOM times as large as the frame, so that no edge of it shows."""
+    import numpy as np
+    from . import anim
+    cv = anim.opencv()
+    img = np.asarray(img)
+    yaw, pitch = max(-CARD_TURN, min(CARD_TURN, yaw * 0.62)), max(-CARD_TURN * 0.8, min(CARD_TURN * 0.8, pitch * 0.62))
+    off = np.array([[1, 0, (w - img.shape[1]) / 2], [0, 1, (h - img.shape[0]) / 2], [0, 0, 1.0]])
+    rise = np.array([[1, 0, 0], [0, 1, -0.6 * up * min(w, h)], [0, 0, 1.0]])
+    from . import bolts
+    M = rise @ _flat(yaw, pitch, 0, w, h, 1.9 * max(w, h)) @ off
+    bolts.turned(M, img.shape[0], h)
+    return cv.warpPerspective(img, M, (w, h), flags=cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT_101)
+
+
+def pose(tt, secs, move="sway", period=7.5, fast=1.0):
     """How it stands at loop time tt: (yaw, pitch, how high it floats 0..1, how far up in short sides of the page). It turns slowly to one side and
     back, nodding a little on the way; or it hovers."""
     if move == "hover":
-        a, b = TAU * max(1, round(secs / 4.0)) * tt, TAU * max(1, round(secs / 8.0)) * tt
+        a, b = TAU * max(1, round(secs * fast / 4.0)) * tt, TAU * max(1, round(secs * fast / 8.0)) * tt
         return math.radians(4.5) * math.sin(b + 0.7), math.radians(3.0) * math.sin(a + 1.1), 0.5 + 0.5 * math.sin(a), 0.020 * math.sin(a)
-    k = max(1, round(secs / period))
+    turns = lambda s: TAU * max(1, round(secs * fast / s)) * tt
+    if move == "wiggle":                                                      # quick and small, and no two alike
+        a, b = turns(1.7), turns(2.9)
+        return math.radians(8.5) * math.sin(a), math.radians(4.5) * math.sin(b + 0.8), 0.25, 0.006 * math.sin(a + b)
+    if move == "bang":                                                        # down hard, up slowly, to a beat; every other one deeper
+        a = turns(1.9)
+        u = (a / TAU * 2) % 1.0
+        hit = (u / 0.28) ** 2 * (3 - 2 * u / 0.28) if u < 0.28 else 0.5 + 0.5 * math.cos(math.pi * (u - 0.28) / 0.72)
+        deep = 0.86 + 0.14 * math.cos(a / 2 * 2)
+        return math.radians(4) * math.sin(a), math.radians(16) * (hit * deep - 0.42), 0.15 * hit, -0.030 * (hit * deep - 0.4)
+    if move == "quake":                                                       # it trembles, in fits
+        a = turns(3.4)
+        fit = 0.25 + 0.75 * max(0.0, math.sin(a)) ** 2
+        b, c, d = turns(0.21), turns(0.17), turns(0.26)
+        return math.radians(5.5) * fit * (math.sin(b) + 0.5 * math.sin(c + 1)) / 1.5, math.radians(4.0) * fit * (math.sin(d + 2) + 0.5 * math.sin(b + 1)) / 1.5, 0.1, 0.010 * fit * math.sin(c)
+    if move == "nod":
+        a = turns(5.0)
+        return math.radians(2.5) * math.sin(a + 0.9), math.radians(15) * math.sin(a), 0.0, 0.0
+    if move == "circle":
+        a = turns(5.0)
+        return math.radians(14) * math.cos(a), math.radians(10) * math.sin(a), 0.0, 0.0
+    if move == "float":
+        a, b = turns(4.0), turns(6.5)
+        return math.radians(13) * math.sin(b), math.radians(6) * math.sin(a + 0.7), 0.5 + 0.5 * math.sin(a), 0.024 * math.sin(a)
+    k = max(1, round(secs * fast / period))
     a = TAU * k * tt
     return TURN * math.sin(a), TIP * math.sin(a + 1.9), 0.0, 0.0
 
@@ -48,7 +127,7 @@ def _flat(yaw, pitch, z, w, h, far, scale=1.0):
 class Scene:
     """One logo, cut into its sheets once and then only turned."""
 
-    def __init__(self, doc, w, h, graf=False):
+    def __init__(self, doc, w, h, graf=False, reach=(TURN, TIP)):
         import numpy as np
         from . import anim
         from .export import render
@@ -79,7 +158,7 @@ class Scene:
             self.behind = sheet(self.behind)
             a = self.behind[1]
             if max(a[0].max(), a[-1].max(), a[:, 0].max(), a[:, -1].max()):   # it runs off the page: larger, so that its end never shows
-                self.wide = 1.12 if graf else ROOM
+                self.wide = (1.12 if graf else ROOM) + 0.5 * max(0.0, reach[0] - TURN) + 0.8 * max(0.0, reach[1] - TIP)
         plates = [q for q in doc.layers if q[0].startswith("Plate")]
         self.plates = [sheet([q]) for q in plates]
         self.face, self.a = sheet(logo)
@@ -90,7 +169,7 @@ class Scene:
         self.x0, self.y0 = max(0, x0 - g), max(0, y0 - g)
         x1, y1 = min(w, x1 + g), min(h, y1 + g)
         self.a, self.face = self.a[self.y0:y1, self.x0:x1].copy(), self.face[self.y0:y1, self.x0:x1].copy()
-        pts = [_flat(sy * TURN, sp * TIP, z, w, h, self.far) @ np.array([x, y, 1.0]) for sy in (-1, 1) for sp in (-1, 1) for z in (-self.T / 2, self.T / 2)
+        pts = [_flat(sy * reach[0], sp * reach[1], z, w, h, self.far) @ np.array([x, y, 1.0]) for sy in (-1, 1) for sp in (-1, 1) for z in (-self.T / 2, self.T / 2)
                for x in (self.x0, x1) for y in (self.y0, y1)]
         px, py = [q[0] / q[2] for q in pts], [q[1] / q[2] for q in pts]
         g = int(0.075 * m)                                                    # room to hover in
@@ -122,7 +201,8 @@ class Scene:
         cv = self.cv
         return cv.add(cv.multiply(page, cv.merge([cv.bitwise_not(a)] * 3), scale=1 / 255), col)
 
-    def frame(self, yaw, pitch, high=0.0, up=0.0):
+    def frame(self, yaw, pitch, high=0.0, up=0.0, tell=False):
+        """tell: also where the letters are."""
         import numpy as np
         cv, w, h = self.cv, self.w, self.h
         lift, rise = (0.02 + 0.075 * high) * self.m if high or up else 0.0, np.array([[1, 0, 0], [0, 1, -up * self.m], [0, 0, 1.0]])
@@ -185,7 +265,12 @@ class Scene:
         col = cv.multiply(np.asarray(self.facef, np.float32), cv.merge([L.astype(np.float32)] * 3))
         col = cv.add(col, cv.merge([cv.multiply(gleam, self.f, scale=26)] * 3))
         col = cv.min(cv.convertScaleAbs(cv.max(col, 0.0)), self.a3)
-        page[self.v0:self.v1, self.u0:self.u1] = self._over(view, turn(col, self.T / 2), turn(self.a, self.T / 2))
+        top = turn(self.a, self.T / 2)
+        page[self.v0:self.v1, self.u0:self.u1] = self._over(view, turn(col, self.T / 2), top)
+        if tell:
+            M = np.zeros((h, w), np.uint8)
+            M[self.v0:self.v1, self.u0:self.u1] = cv.max(a, top)
+            return page, M
         return page
 
 
@@ -269,18 +354,18 @@ def lift(x, y, z, yaw, pitch, _high, _up, w, h):
     return q[0] / q[2], q[1] / q[2], 1 / q[2]
 
 
-def frames(doc, w, h, n, secs, stop=None, move="sway", graf=False):
+def frames(doc, w, h, n, secs, stop=None, move="sway", graf=False, params=None, tell=False):
     """The n frames of a looping video of a solid logo, several drawn at a time."""
     import os
     from collections import deque
     from concurrent.futures import ThreadPoolExecutor
-    sc = Scene(doc, w, h, graf)
+    sc = Scene(doc, w, h, graf, reach(params or {}, move))
     k = min(4, max(1, (os.cpu_count() or 2) // 2 + 1))
     with ThreadPoolExecutor(k) as pool:
         ahead, i = deque(), 0
         while ahead or i < n:
             while i < n and len(ahead) < k + 1 and not (stop and stop()):
-                ahead.append(pool.submit(sc.frame, *pose(i / n, secs, move)))
+                ahead.append(pool.submit(sc.frame, *posed(params or {}, i / n, secs, move), tell))
                 i += 1
             if not ahead:
                 return

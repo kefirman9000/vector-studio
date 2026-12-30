@@ -76,6 +76,14 @@ def apply(frame, kind, t, seed, secs, colors=None):
         from . import bolts
         spec, _p, kind = kind[5:].partition("+")
         return bolts.over_frame(apply(frame, kind, t, seed, secs, colors) if kind else frame, spec, seed, t, secs)
+    if kind.startswith("fire:"):                               # fire on a logo
+        from . import flames
+        spec, _p, kind = kind[5:].partition("+")
+        return flames.over_frame(apply(frame, kind, t, seed, secs, colors) if kind else frame, spec, seed, t, secs)
+    if kind.startswith("mosh:"):                               # parts of the picture that melt
+        from . import mosh
+        spec, _p, kind = kind[5:].partition("+")
+        return mosh.over_frame(apply(frame, kind, t, seed, secs, colors) if kind else frame, spec, seed, t, secs)
     if kind.startswith("lava:"):                               # liquid wax over a logo, on top of everything else
         from . import geoart110
         spec, _p, kind = kind[5:].partition("+")

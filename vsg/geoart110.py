@@ -388,7 +388,7 @@ def draw(rng, W, H):
 
 
 # ---------------------------------------------------------------- lumps of wax over a finished design: the metal logos
-TOPS = {"none": "None", "auto": "Random", "wax": "Shiny wax", "glow": "Glowing wax", "stripes": "Striped wax", "spots": "Dotted wax", "one": "Shiny wax, one blob at 5% quality", "mix": "See-through, each with an effect of its own", "jpeg": "See-through, 5% quality",
+TOPS = {"none": "None", "auto": "Random", "wax": "Shiny wax", "glow": "Glowing wax", "stripes": "Striped wax", "spots": "Dotted wax", "one": "Shiny wax, one blob at 5% quality", "mosh": "Shiny wax, datamoshed (melts in videos)", "mix": "See-through, each with an effect of its own", "jpeg": "See-through, 5% quality",
         "pixel": "See-through, dithered", "mosaic": "See-through, big pixels", "cmyk": "See-through, CMYK dots", "lines": "See-through, engraved lines"}
 TOP_ZOOMS = {k: v for k, v in ZOOMS.items() if k != "mix"}
 NOT_TOPPED = ("flags", "icons", "patterns")
@@ -438,7 +438,7 @@ def _top(spec, seed, W, H):
     if not R.wax:
         return [], {}, []
     out, seen = [], {}
-    see = top in press.CELLS or top in press.DOTS or top == "mix"
+    see = top in press.CELLS and top != "mosh" or top in press.DOTS or top == "mix"
     names = [k for k, _r, _s in R.lumps]
     if top == "mix":
         kinds = ["jpeg", "pixel", "mosaic", "cmyk", "lines", "bit"]
@@ -455,6 +455,8 @@ def _top(spec, seed, W, H):
         if top == "one" and names:                                            # that one is spoilt last of all, wax and shine
             mine = R.of({max(R.lumps, key=lambda q: (q[2], q[1]))[0]})
             seen = {"jpeg": mine} if mine else {}
+        if top == "mosh":
+            seen = {"mosh": solid}
         if top == "glow":
             c, many = lit[2][0], False
         out.append((c, solid))
@@ -500,7 +502,7 @@ def _frame(a, spec, seed):
     size = lambda im: np.asarray(im.resize((w, h), Image.BILINEAR) if im.size != (w, h) else im)
     cover = lambda G: size(Image.fromarray((press._cover(W, H, G, max(w, h)) * 255).astype(np.uint8))).astype(np.float32) / 255
     a = np.ascontiguousarray(a)
-    last = spec.startswith("one~")
+    last = spec.startswith(("one~", "mosh~"))
 
     def through(a):
         return press.paint(a, {"page": "none", "logo": "none", "balls": ["none"] * 64, "grain": 1}, None, [], {k: cover(G) for k, G in seen.items()}) if seen else a
@@ -521,6 +523,9 @@ def over_frame(a, spec, seed, t, secs):
     """The same on a frame of a video, at its loop time."""
     toks = [(v, v.set(q)) for v, q in ((anim._T, t), (anim._SECS, secs))]
     try:
+        if spec.startswith("mosh~"):
+            from . import mosh
+            return mosh.layer(a, _frame(a, "wax" + spec[4:], seed), seed, t, secs)
         return _frame(a, spec, seed)
     finally:
         for v, q in toks:
@@ -541,7 +546,7 @@ def dress(doc, info, spec, seed):
         doc.paint = lambda w, h: Image.fromarray(_frame(np.asarray(look(w, h).convert("RGB")), spec, seed))
         return doc
     out, seen, _all = _top(spec, seed, doc.width, doc.height)
-    last = spec.startswith("one~")
+    last = spec.startswith(("one~", "mosh~"))
     through = lambda: seen and press.vector(doc, {"page": "none", "logo": "none", "balls": ["none"] * 64, "grain": 1}, None, [], ("Page effect", "Blobs", "Blobs"), seen)
     if not last:
         through()

@@ -1258,8 +1258,15 @@ def _tunnel(mode, key, day=None, logo=False):
                         anim._T.reset(tok)
                 return d["_wet"]
             doc.parts = {"balls": wet if d["front"] == "lava" else None, "round": d["glass"].now(anim.t() or 0.0) if "glass" in d else []}
-        if logo and press.wanted():
+        if logo:
             from .geoart104 import _far_from
+            from . import bolts
+            letters = lambda w, h: (_far_from(d, w, h) > -0.004).astype(np.float32)
+            if "glass" in d:
+                d["glass"].tell(anim.t(), None, letters)
+            else:
+                bolts.tell(W, H, None, letters)
+        if logo and press.wanted():
             press.over(doc, press.plan(state[1], True), lambda w, h: (_far_from(d, w, h) > -0.004).astype(np.float32), d["glass"].now(anim.t() or 0.0) if "glass" in d else [])
         R = [SAY[o] for o in dict.fromkeys(q["front"] for q in d["rings"][:4])]
         R = R if len(R) > 1 else R + ["Glowing Rings"]

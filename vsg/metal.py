@@ -8,6 +8,7 @@ without one the letters of nothing in particular are mirrored into an emblem tha
 import math
 import random
 
+import numpy as np
 import pyclipper as pc
 
 from . import anim, metalfin, params
@@ -535,6 +536,9 @@ GENERATORS.update(_g104.METALS)
 from . import geoart103 as _g103  # noqa: E402  before a fractal tunnel
 STYLES.update(_g103.METAL)
 GENERATORS.update(_g103.METALS)
+from . import volt as _volt  # noqa: E402  made of lightning
+STYLES.update(_volt.METAL)
+GENERATORS.update(_volt.METALS)
 
 
 def _pressed(make):
@@ -553,7 +557,9 @@ def _pressed(make):
                 for n, L in doc.layers:
                     if n != "Logo":
                         back.layer(n).extend(L)
-                press.vector(back, dict(fx, logo=fx["page"]), [], [], ("Behind",) * 3)
+                from .export import render
+                all_ = np.asarray(render(doc, round(max(W, H) / min(W, H) * 1080)).convert("RGB")) if fx["page"] == "mosh" else None      # what melts there are the letters
+                press.vector(back, dict(fx, logo=fx["page"]), [], [], ("Behind",) * 3, img=all_)
                 doc.layers[:] = [(n, L) for n, L in back.layers if n == "Behind"] + logo
             if G and fx["logo"] != "none":
                 press.vector(doc, dict(fx, page="none"), _union(G), [], ("Behind", "Logo", "Logo"))

@@ -10,18 +10,19 @@ import numpy as np
 import pyclipper as pc
 from PIL import Image
 
-from . import params
+from . import glitches, params
 from .core import Doc, Shape, mix
 from .geoart import AND, SUB
 
 FX = {"none": "As drawn", "pixel": "Dithered pixels", "mosaic": "Big pixels", "bit": "Black and white pixels", "cmyk": "CMYK dots", "ink": "Black ink dots", "lines": "Engraved lines", "random": "Surprise me"}
 METAL_FX = {"none": "As drawn", "jpeg": "Saved at 5% quality", **{k: v for k, v in FX.items() if k != "none"}}     # that one is for the metal logos alone
-BALL_FX = {**METAL_FX, "mix": "A mix, every ball its own"}
+LOGO_FX = {**METAL_FX, **glitches.NAMES}                                   # and those for logos and graffiti (glitches.py)
+BALL_FX = {**LOGO_FX, "mix": "A mix, every ball its own"}
 BLOB_FX = {**METAL_FX, "smooth": "Smooth, no dots"}                         # single blobs (blobfx)
 PIECE_FX = {**FX, "mix": "A mix, every one its own"}
 GRAIN = {"fine": "Fine", "medium": "Medium", "coarse": "Coarse"}
 REAL = [k for k in FX if k not in ("none", "random")]
-CELLS = {"pixel": (240, 170, 110), "bit": (240, 170, 110), "mosaic": (84, 54, 34), "jpeg": (400, 264, 168), "smooth": (540, 540, 540)}     # on the short side of the page
+CELLS = {"pixel": (240, 170, 110), "bit": (240, 170, 110), "mosaic": (84, 54, 34), "jpeg": (400, 264, 168), **{k: (400, 264, 168) for k in ("mosh", "sort", "tear", "slit", "kaleido", "heat")}, "vhs": (480, 330, 220), "ascii": glitches.TEXT, "smooth": (540, 540, 540)}     # on the short side of the page
 DOTS = {"cmyk": (108, 84, 58), "ink": (130, 92, 60), "lines": (110, 78, 50)}
 PAPER, BLACK = "#FBF6EA", "#17131C"
 PROC = [("#00A9E0", 15), ("#EC1688", 75), ("#FFE100", 0), ("#17131C", 45)]
@@ -41,7 +42,7 @@ def settle(p, style, seed):
     get = (lambda k: p.get(k, "none")) if isinstance(p, dict) else (lambda k: getattr(p, k, "none"))
     if p is None:
         return p
-    pool = [k for k in ((p.get("fx_pool") if isinstance(p, dict) else getattr(p, "fx_pool", "")) or "").split(",") if k in REAL + ["jpeg"]]
+    pool = [k for k in ((p.get("fx_pool") if isinstance(p, dict) else getattr(p, "fx_pool", "")) or "").split(",") if k in REAL + ["jpeg", *glitches.NAMES]]
     if pool and get("fx_all") in ("none", "auto"):                            # effects were ticked: this design gets of those
         from .metal import STYLES as metal
         g = random.Random(f"pool{style}{seed}")
@@ -93,7 +94,7 @@ def plan(seed, metal=False):
         return None
     p, g = params.get(), random.Random(zlib.crc32(repr(seed).encode()))
     some = REAL + ["jpeg"] if metal and p.word_set >= 3 else REAL
-    one = lambda v: g.choice(some) if v == "random" else v if v in some or v in ("jpeg", "smooth") else "none"
+    one = lambda v: g.choice(some) if v == "random" else v if v in some or v in ("jpeg", "smooth") or v in glitches.NAMES else "none"
     if p.fx_all not in ("none", "auto", "mix"):
         a = one(p.fx_all)
         part = lambda v: a if p.word_set < 4 or v in ("none", "auto", "mix") else one(v)        # what was picked for one part goes before
@@ -153,10 +154,10 @@ def _cells(small, kind, many=0):
     """One pixel for every cell: (number of the colour per cell, the colours)."""
     from .geoart99 import _set
     cols, rows = small.size
-    if kind in ("jpeg", "smooth"):
+    if kind in ("jpeg", "smooth") or kind in glitches.NAMES:
         q = _crush(small) if kind == "jpeg" else np.asarray(small)
         if many:                                                              # for shapes: fewer colours
-            q = np.asarray(Image.fromarray(q).quantize(many if kind == "jpeg" else 240, Image.Quantize.MEDIANCUT, kmeans=1, dither=Image.Dither.NONE).convert("RGB"))
+            q = np.asarray(Image.fromarray(q).quantize(240 if kind == "smooth" else many, Image.Quantize.MEDIANCUT, kmeans=1, dither=Image.Dither.NONE).convert("RGB"))
         q = q.astype(int)
         code = q[..., 0] * 65536 + q[..., 1] * 256 + q[..., 2]
         u, idx = np.unique(code, return_inverse=True)
@@ -210,6 +211,9 @@ def _whole(img, kind, grain, mask):
     h, w = img.shape[:2]
     if kind == "smooth":
         return img, mask
+    if kind in glitches.NAMES:
+        from . import mosh
+        return mosh.melt(kind, img, mask, grain)
     if kind in CELLS:
         idx, pal, c = _grid(img, kind, grain, w, h)
         rows, cols = idx.shape
@@ -371,13 +375,21 @@ def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass"), gro
             continue
         doc.layer(where)
         full = G is page
+        if kind in glitches.NAMES:
+            from . import mosh
+            straight, fine = img, None if full else _cover(W, H, G, side)
+            if fine is not None and fine.shape != img.shape[:2]:
+                fine = np.asarray(Image.fromarray((fine * 255).astype(np.uint8)).resize(img.shape[1::-1])).astype(np.float32) / 255
+            if fine is not None and not exact and doc.background:
+                fine = glitches.only(img, fine, _rgb(doc.background))
+            img, spoilt = mosh.melt(kind, img, None if exact else fine, fx["grain"])
         if kind in CELLS:
             idx, pal, c = _grid(img, kind, fx["grain"], W, H, 40)
             rows, cols = idx.shape
             if full:
                 _pixels(doc, where, idx + 1, c, [None] + pal, W, H)
                 continue
-            fine = _cover(W, H, G, side)
+            fine = spoilt if kind in glitches.NAMES and not exact else _cover(W, H, G, side)
             k = side / max(W, H)
             a = np.pad(fine, ((0, math.ceil(rows * c * k) - fine.shape[0] + 1), (0, math.ceil(cols * c * k) - fine.shape[1] + 1)))
             on = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((cols, rows), Image.BOX, (0, 0, cols * c * k, rows * c * k))).astype(int)
@@ -389,6 +401,8 @@ def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass"), gro
                 for q, L in cut.items():
                     put(where, _clip(_union(_polys(L)), G, AND), pal[q])
             _pixels(doc, where, np.where(whole, idx + 1, 0), c, [None] + pal, W, H)
+            if kind in glitches.NAMES:
+                img = straight
             continue
         p = m / DOTS[kind][fx["grain"]]
         step = p / 7
@@ -616,7 +630,7 @@ def over(doc, fx, letters, balls=(), liquid=None):
     return doc
 
 
-WORDS = {"jpeg": ["low quality", "compressed", "glitch"], "pixel": ["pixel art", "dither"], "mosaic": ["pixelated", "pixel"], "bit": ["1 bit", "dither", "black and white"], "cmyk": ["cmyk", "halftone", "print dots"],
+WORDS = {"slit": ["warped", "distorted", "wavy", "slit scan"], "kaleido": ["kaleidoscope", "symmetry", "mandala", "psychedelic"], "heat": ["thermal", "heat map", "infrared", "thermal camera"], "sort": ["pixel sorting", "glitch art", "glitch", "streaks"], "tear": ["glitch", "glitch art", "distorted", "rgb split"], "vhs": ["vhs", "retro tape", "80s", "analog", "glitch"], "ascii": ["ascii art", "text art", "terminal", "hacker", "code"], "mosh": ["datamosh", "glitch", "glitch art", "corrupted video", "melting"], "jpeg": ["low quality", "compressed", "glitch"], "pixel": ["pixel art", "dither"], "mosaic": ["pixelated", "pixel"], "bit": ["1 bit", "dither", "black and white"], "cmyk": ["cmyk", "halftone", "print dots"],
          "ink": ["halftone", "ink", "dots"], "lines": ["engraving", "line art", "etching"]}
 
 
