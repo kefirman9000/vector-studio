@@ -921,9 +921,9 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     from . import bolts, flames, geoart110, mosh, sway
     params, melts = mosh.split(params, batch.CATEGORIES[category][1].__name__, style)
     params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__, style)
-    params, burns = flames.split(params, batch.CATEGORIES[category][1].__name__)
+    params, burns = flames.split(params, press.home(batch.CATEGORIES[category][1].__name__, style))
     top = "+".join(q for q in (top, burns, melts) if q) or None
-    params, top = bolts.split(params, batch.CATEGORIES[category][1].__name__, top)
+    params, top = bolts.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), top)
     mod = batch.CATEGORIES[category][1]
     if batch.CATEGORIES[category][0] == "pattern":
         W, H, frame = W, H, None                                 # patterns tile to fill any shape
@@ -1140,9 +1140,9 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
         params = press.settle(params, style, seed)
     params, melts = mosh.split(params, batch.CATEGORIES[category][1].__name__, style)
     params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__, style)
-    params, burns = flames.split(params, batch.CATEGORIES[category][1].__name__)
+    params, burns = flames.split(params, press.home(batch.CATEGORIES[category][1].__name__, style))
     top = "+".join(q for q in (top, burns, melts) if q) or None
-    params, top = bolts.split(params, batch.CATEGORIES[category][1].__name__, top)
+    params, top = bolts.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), top)
     if top:
         ex = top + (f"+{ex}" if ex else "")
     from . import sway

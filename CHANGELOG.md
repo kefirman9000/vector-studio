@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.298.0
+
+- **Toy brick letters afloat** can now have nearly all that the metal logos have ("Show all options"):
+  - 13 kinds of letters: puffy, slim, square blocks, chunky, balloon, slab serif, tall poster, groovy seventies, fat display, roman, marker, blackletter and thorny like a metal band's. Also ! ? & ' and +.
+  - An edge or sides of another color, a color run through the whole word, letters that drip.
+  - Balls of bricks about the word: eyeballs that look about, planets, blobs, hearts, stars; they go round it, hover or hop.
+  - The word stands straight, in an arch, upstairs or loosely thrown; in videos the letters wave, hop, spin, rock or sway.
+  - **The effects of the logos**: lightning (also from the eyeballs, or as laser beams), fire, datamoshing and glitches, printed dots, big pixels and the rest, for the letters, the balls and the background by themselves, and wax on top.
+- Words you made before stay as they are. Effects on the other toy bricks in space no longer slow their videos down.
+
 ## 1.297.0
 
 - **New style: Letters made of fire** (Metal band logos). Bold burning strokes, or thorny letters and your own logo in flames; in videos they burn and sparks fly up. Six colors, low to high; as glowing fire, flat cartoon flames, dithered or big pixels; before rising smoke, its own glow or plain black.

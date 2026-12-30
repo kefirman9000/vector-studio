@@ -25,11 +25,11 @@ ON = ("metal", "graffiti")
 SEEN = {}                                                                     # what the design that was drawn last told of itself: its balls, its letters
 
 
-def tell(W, H, balls=None, letters=None, eyes=None):
+def tell(W, H, balls=None, letters=None, eyes=None, solid=False):
     """A design says what is where on it. balls: [(x, y, radius, number)] on its page, or a function that gives them; letters(w, h): how much of each place
-    is lettering, eyes: {number: (pupil x, y, a place before it x, y) or None} (asked only if there is lightning, after the design has been drawn)."""
+    is lettering, solid: the glow goes behind everything there is, not only behind the letters, eyes: {number: (pupil x, y, a place before it x, y) or None} (asked only if there is lightning, after the design has been drawn)."""
     SEEN.clear()
-    SEEN.update(W=W, H=H, balls=balls, letters=letters, eyes=eyes, turn=None)
+    SEEN.update(W=W, H=H, balls=balls, letters=letters, eyes=eyes, turn=None, solid=solid)
 
 
 def turned(M, big, frame):
@@ -538,6 +538,10 @@ def dress(doc, info, spec, seed):
     look_ = np.asarray(render(doc, side).convert("RGB"))
     L = Logo(look_, spec.endswith("~1"))
     L.H = H
+    if SEEN.get("solid"):                                                     # whatever isn't page, without the small specks
+        from PIL import ImageFilter as f_
+        on = Image.fromarray((np.abs(look_.astype(int) - np.asarray(L.page, int)[None, None]).max(2) > 26).astype(np.uint8) * 255).resize(L.M.shape[::-1], Image.BILINEAR)
+        L.cover = np.asarray(on.filter(f_.MinFilter(3)).filter(f_.MaxFilter(5))) > 100
     _kind, col, _many, look = _chosen(spec, seed)
     return lay(doc, L, bolts(L, spec, seed, None, 10.0), look, col, seed, look_)
 
@@ -605,7 +609,7 @@ def _light(L, B, cols, put, body):
         from .geoart63 import _loops
         base = "#%02X%02X%02X" % tuple(int(v) for v in L.page)
         k = L.k * H * SC
-        letters = pc.SimplifyPolygons([[(int((x + 0.5) * k), int((y + 0.5) * k)) for x, y in r] for r in _loops(np.pad(L.M, 0).astype(np.float32), 0.5)], pc.PFT_EVENODD)
+        letters = pc.SimplifyPolygons([[(int((x + 0.5) * k), int((y + 0.5) * k)) for x, y in r] for r in _loops(np.pad(getattr(L, "cover", L.M), 0).astype(np.float32), 0.5)], pc.PFT_EVENODD)
         for add, much in ((0.075, 0.10), (0.050, 0.20), (0.030, 0.34), (0.016, 0.52)):
             put("Lightning glow", _clip(body(1.0, add, B), letters, SUB), mix(base, far if not L.light else near, much))
     put("Lightning", body(1.6, 0.0040, B), far)

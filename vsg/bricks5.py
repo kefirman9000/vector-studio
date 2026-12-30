@@ -367,15 +367,15 @@ def _afloat(doc, rng, film, where, kind, skin, use, bg, W, H, lamp=None, make=No
         _set(doc, film, vox, mid, X, Y, stud, no)
 
 
-def _set(doc, film, vox, mid, X, Y, stud, no=0):
+def _set(doc, film, vox, mid, X, Y, stud, no=0, part=None):
     """A thing afloat, with its middle at (X, Y) of the page."""
     b = Build(vox, film.dice, hz=PLATE)
     b.on_table = False
     px, py = iso.P(*mid)
     if film.live:                                                             # on a layer of its own
         doc.fine = True                                                       # (studs are round enough as they are: smoothing.py)
-        glide.tell(doc, film.n, f"Thing {no}", X, Y, stud)
-    b.draw(Kit(doc, stud, X - px * stud, Y - py * stud, f"Thing {no}" if film.live else "Bricks"), None)
+        glide.tell(doc, film.n, f"Thing {no}", X, Y, stud, part)
+    b.draw(Kit(doc, stud, X - px * stud, Y - py * stud, f"Thing {no}" if film.live else part or "Bricks"), None)
 
 
 STUDS = 42.0                                                                  # so many studs to a unit of the space they float in

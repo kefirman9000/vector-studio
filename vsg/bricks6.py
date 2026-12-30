@@ -8,7 +8,7 @@ import numpy as np
 
 from . import anim, glide, iso, params, pixelfont
 from .bricks import PLATE, WORDS, _ANY, _BACK, _COLORS, _FINISH, _apart, _colors, _pick, _say
-from .bricks5 import PLACES, SKINS, Film, _afloat, _cells, _grid, _lump, _one_ramp, _set, _skin, _soft, _stars, _turn
+from .bricks5 import PLACES, Film, _afloat, _cells, _grid, _lump, _one_ramp, _set, _skin, _soft, _stars, _turn
 
 from .core import Doc, luminance, mix, shade
 from .glide import ONLY
@@ -169,6 +169,9 @@ def _puffy(q, pitch, fat):
 
 
 def brick_drift(rng, W, H, pal=None):
+    if params.get().word_set >= 15:                                           # (this is how the first ones were made)
+        from .bricks7 import brick_drift as new
+        return new(rng, W, H, pal)
     name, cols, bg = _colors(rng, pal, ("classic", "candy", "neon", "pastel", "retro", "ocean"))
     typed = "".join(q for q in params.typed() if q in pixelfont.G and q not in ".:-")[:24].strip()
     word = typed or rng.choice(WORDS)
@@ -282,10 +285,9 @@ def brick_drift(rng, W, H, pal=None):
                      ["lettering", "typography", "word", "letters", "floating", "space", "claymation", "stop motion", *[q.lower() for q in lines]], use[:6], bg)
 
 
-STYLES = {"brick_planets": "Toy brick planets in space", "brick_drift": "Toy brick letters afloat (type a word)"}
+STYLES = {"brick_planets": "Toy brick planets in space"}
 GENERATORS = {k: globals()[k] for k in STYLES}
 _FILM = ("brk_film", "Movement (video)", {**_ANY, "hand": "Choppy, as if by hand", "twos": "A little choppy", "smooth": "Smooth"})
 OPTIONS = (
     (("brick_planets",), [("brk_world", "Planets", {**_ANY, **WORLDS}), ("brk_float", "Where they are", {**_ANY, **{k: v[1] for k, v in PLACES.items() if k != "plate"}}), _FILM, _COLORS, _BACK, _FINISH]),
-    (("brick_drift",), [("brk_puff", "Letters", {**_ANY, "puffy": "Puffy", "slim": "Slim"}), ("brk_skin", "Pattern", {**_ANY, **SKINS}), _FILM, _COLORS, _BACK, _FINISH]),
 )

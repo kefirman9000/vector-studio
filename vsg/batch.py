@@ -305,7 +305,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
             press.dress(doc, info, style, seed)      # pixels, dots or lines that were asked for
         if rp.fire_top != "none" and anim.t() is None:
             from . import flames
-            top = flames.asked(rp, kind_mod.__name__)
+            top = flames.asked(rp, press.home(kind_mod.__name__, style))
             if top:
                 flames.dress(doc, info, top, seed)         # fire on a logo
         if rp.lava_top != "none" and anim.t() is None:
@@ -315,7 +315,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
                 geoart110.dress(doc, info, top, seed)      # liquid wax on top of a logo
         if rp.bolt_top != "none" and anim.t() is None:
             from . import bolts
-            top = bolts.asked(rp, kind_mod.__name__)
+            top = bolts.asked(rp, press.home(kind_mod.__name__, style))
             if top:
                 bolts.dress(doc, info, top, seed)          # lightning on it
         doc.guard_all()                # the hole rule: letters, rings and badges never get their holes filled

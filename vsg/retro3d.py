@@ -1117,3 +1117,6 @@ GENERATORS.update(_bricks5.GENERATORS)
 from . import bricks6 as _bricks6  # noqa: E402  brick planets and letters afloat in space
 STYLES.update(_bricks6.STYLES)
 GENERATORS.update(_bricks6.GENERATORS)
+from . import bricks7 as _bricks7  # noqa: E402  letters of bricks, with all that the logos can have
+STYLES.update(_bricks7.STYLES)
+GENERATORS.update(_bricks7.GENERATORS)
