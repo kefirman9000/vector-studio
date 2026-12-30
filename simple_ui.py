@@ -736,7 +736,7 @@ class SimpleMode:
         from vsg import sway
         ttk.Label(self.s_line, text="In videos the logo does", style="Hint.TLabel").pack(side="left", padx=(0, 6))
         var = self.s_logo_move
-        cb = ttk.Combobox(self.s_line, textvariable=var, values=list(sway.MOVES.values()), state="readonly", width=24)
+        cb = ttk.Combobox(self.s_line, textvariable=var, values=[v for k, v in sway.MOVES.items() if k not in sway.SPINS or self.s_cat.get() == "Bling lettering"], state="readonly", width=34 if self.s_cat.get() == "Bling lettering" else 24)
         cb.pack(side="left", padx=(0, 12))
 
         def pick(_e):

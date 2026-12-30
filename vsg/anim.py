@@ -165,7 +165,7 @@ MOTIONS = {"auto": "Auto (suits the design)", "none": "No camera move", "pan_lef
            "drift": "Slow diagonal drift", "push_in": "Slow push in (zoom in)", "pull_out": "Slow pull out (zoom out)",
            "push_pan": "Push in while panning", "roll": "Slow roll (turns a few degrees)", "sway": "3D tilt, side to side (metal logos, graffiti, bling)", "nod": "3D tilt, up and down (metal logos, graffiti, bling)",
            "circle": "3D tilt, round and round (metal logos, graffiti, bling)", "float": "Hover and tilt (metal logos, graffiti, bling)", "wiggle": "Wiggle (metal logos, graffiti, bling)", "bang": "Headbang (metal logos, graffiti, bling)", "quake": "Earthquake (metal logos, graffiti, bling)",
-           "hover": "Hover (metal logos, graffiti, bling)"}
+           "hover": "Hover (metal logos, graffiti, bling)", "spin": "Spin 360°, readable from both sides (bling)", "spin_back": "Spin 360°, mirrored from behind (bling)"}
 SIZES = {"4k": ("4K 3840×2160", 3840), "hd": ("HD 1920×1080", 1920)}
 FPS = [60, 50, 30, 25, 24]
 FORMATS = {"mp4": "MP4 (H.264)", "mov": "MOV (ProRes 422 HQ, very large files)"}
@@ -593,6 +593,8 @@ def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None
     time on Auto, never on Calm (then the clip loops seamlessly)."""
     from . import sway
     live = is_live(style, category) or bool(extra)
+    if motion in sway.SPINS and style not in sway.BLING:
+        motion = "auto"
     if motion in sway.TURNS:
         if sway.can(style) and opencv() is not None:
             return motion, True
@@ -948,6 +950,13 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
         k = math.sqrt(W * H / (a * b))
         W, H = int(round(a * k)), int(round(b * k))
         doc0, info0, meta0 = batch.make_one(mod, style, seed, W, H, mood, season, params)
+    if style in sway.BLING and _cv2 is not None and (camera in sway.TURNS or camera == "none"):      # as bodies, not as a picture of some
+        from . import bling
+        tok = bling.SOLID.set(True)
+        try:
+            doc0 = reframe(batch.make_one(mod, style, seed, W, H, mood, season, params)[0], frame)
+        finally:
+            bling.SOLID.reset(tok)
     out_w, out_h = _out_size(size, doc0.width, doc0.height)      # same shape as the design (after framing)
     if camera == "tile":                                         # patterns tile, so they fill the frame of the chosen shape
         out_w, out_h = _out_size(size, *tile_frame(W, H, shape, ratio))
@@ -989,9 +998,9 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
                 big = _as_np(render(doc0, rw, supersample=3))
                 frames = (sway.card(big, out_w, out_h, *sway.posed(params, i / n, seconds, camera)) for i in range(n))
             elif camera in sway.TURNS:
-                frames = sway.frames(doc0, out_w, out_h, n, seconds, stop, camera, style in sway.GRAF, params, bool(melts or burns))
+                frames = sway.frames(doc0, out_w, out_h, n, seconds, stop, camera, style in sway.GRAF, params, bool(melts or burns or top))
             elif style in sway.BLING and camera == "none" and _cv2 is not None:      # the letters stand still, their light and what is behind them don't
-                frames = sway.frames(doc0, out_w, out_h, n, seconds, stop, "rest", True, params, bool(melts or burns))
+                frames = sway.frames(doc0, out_w, out_h, n, seconds, stop, "rest", True, params, bool(melts or burns or top))
             else:
                 from . import bling
                 lit = bling.lights(doc0, rw / doc0.width) if hasattr(doc0, "gems") and _cv2 is not None else None
@@ -1099,9 +1108,14 @@ def preview_frame(args):
         from PIL import Image
         key = (style, seed, W, H, mood, repr(season), repr(params), side, cam)
         if _SCENE.get("key") != key:
-            d = draw(mod, style, seed, W, H, mood, season, params, None)[0]
+            from . import bling
+            tok = bling.SOLID.set(style in sway.BLING)
+            try:
+                d = draw(mod, style, seed, W, H, mood, season, params, None)[0]
+            finally:
+                bling.SOLID.reset(tok)
             w, h = render(d, side, supersample=1).size
-            _SCENE.update(key=key, scene=sway.Scene(d, w, h, style in sway.GRAF, sway.reach(params, cam)))
+            _SCENE.update(key=key, scene=sway.scene(d, w, h, style in sway.GRAF, cam, params))
         fr, where = _SCENE["scene"].frame(*sway.posed(params, tt, PREVIEW_SECS, cam), True, tt, PREVIEW_SECS)
         from . import mosh
         tok = mosh.LETTERS.set(where)

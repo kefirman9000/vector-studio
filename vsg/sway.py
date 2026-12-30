@@ -12,10 +12,11 @@ GRAF = {"graf_" + k for k in ("dither", "dissolve", "ink", "glitch", "tag", "thr
 RELIEF = {"phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes"}
 TAU = math.tau
 MOVES = {"auto": "Random", "tilt": "3D tilt, side to side", "nod": "3D tilt, up and down", "circle": "3D tilt, round and round", "float": "Hover and tilt", "hover": "Hover", "wiggle": "Wiggle", "bang": "Headbang", "quake": "Earthquake",
-         "camera": "Camera move", "still": "Off (stands still)"}               # what a user can choose for the metal logos
+         "spin": "Spin 360° (readable from both sides)", "spin_back": "Spin 360° (mirrored from behind)", "camera": "Camera move", "still": "Off (stands still)"}               # what a user can choose for the metal logos
 TURN, TIP = math.radians(16), math.radians(7)
-WAYS = {"tilt": "sway", "nod": "nod", "circle": "circle", "float": "float", "hover": "hover", "wiggle": "wiggle", "bang": "bang", "quake": "quake"}      # and what the videos call them
+WAYS = {"tilt": "sway", "nod": "nod", "circle": "circle", "float": "float", "hover": "hover", "wiggle": "wiggle", "bang": "bang", "quake": "quake", "spin": "spin", "spin_back": "spin_back"}      # and what the videos call them
 TURNS = tuple(WAYS.values())
+SPINS = ("spin", "spin_back")                                                 # all the way round: only letters that are bodies (BLING)
 CARD = {"metal_volt", "metal_laser", "metal_blaze", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "graf_sticker", "graf_wall"}      # pictures that turn as a whole
 CARD_ROOM, CARD_TURN = 1.17, math.radians(11)
 ROOM = 1.30                                                                   # how much larger a page is drawn, so that its ends never show
@@ -33,6 +34,8 @@ def can(style):
 def way(params, style, seed):
     """What the logo of this design does: what was chosen, or one of the ways by chance. "auto": as it was before there was a choice of ways."""
     how = asked(params)
+    if how in SPINS and style not in BLING:
+        how = "circle"
     if how != "auto" or not can(style):
         return how
     from .params import RenderParams
@@ -42,6 +45,8 @@ def way(params, style, seed):
     g = random.Random(f"way{style}{seed}")
     if style in CARD and g.random() < 0.25:                                   # (they have enough going on: now and then the frame stays put)
         return how
+    if style in BLING and g.random() < 0.2:
+        return g.choice(["spin", "spin", "spin_back"])
     return g.choice(["tilt", "tilt", "float", "float", "circle", "circle", "hover", "wiggle", "nod", "bang"])
 
 
@@ -55,7 +60,7 @@ def posed(params, tt, secs, move):
     """How it stands, as far and as fast as the settings want it."""
     far, fast = dials(params)
     y, p, high, up = pose(tt, secs, move, 7.5, fast)
-    return y * far, p * far, high, up * far
+    return y * (1.0 if move in SPINS else far), p * far, high, up * far
 
 
 def reach(params, move):
@@ -88,6 +93,9 @@ def pose(tt, secs, move="sway", period=7.5, fast=1.0):
         a, b = TAU * max(1, round(secs * fast / 4.0)) * tt, TAU * max(1, round(secs * fast / 8.0)) * tt
         return math.radians(4.5) * math.sin(b + 0.7), math.radians(3.0) * math.sin(a + 1.1), 0.5 + 0.5 * math.sin(a), 0.020 * math.sin(a)
     turns = lambda s: TAU * max(1, round(secs * fast / s)) * tt
+    if move in SPINS:                                                         # slowly, and slower still while it can be read
+        a, b = turns(10.0), turns(5.0)
+        return a - 0.26 * math.sin(2 * a), math.radians(2.5) * math.sin(b), 0.35, 0.006 * math.sin(b)
     if move == "wiggle":                                                      # quick and small, and no two alike
         a, b = turns(1.7), turns(2.9)
         return math.radians(8.5) * math.sin(a), math.radians(4.5) * math.sin(b + 0.8), 0.25, 0.006 * math.sin(a + b)
@@ -370,12 +378,20 @@ def lift(x, y, z, yaw, pitch, _high, _up, w, h):
     return q[0] / q[2], q[1] / q[2], 1 / q[2]
 
 
+def scene(doc, w, h, graf, move, params):
+    """What turns this design: letters set with stones are bodies of their own (bling3d.py)."""
+    if getattr(doc, "solid", None):
+        from . import bling3d
+        return bling3d.Solid(doc, w, h, reach(params or {}, move), move)
+    return Scene(doc, w, h, graf, reach(params or {}, move))
+
+
 def frames(doc, w, h, n, secs, stop=None, move="sway", graf=False, params=None, tell=False):
     """The n frames of a looping video of a solid logo, several drawn at a time."""
     import os
     from collections import deque
     from concurrent.futures import ThreadPoolExecutor
-    sc = Scene(doc, w, h, graf, reach(params or {}, move))
+    sc = scene(doc, w, h, graf, move, params)
     sc.rest = move == "rest"
     k = min(4, max(1, (os.cpu_count() or 2) // 2 + 1))
     with ThreadPoolExecutor(k) as pool:

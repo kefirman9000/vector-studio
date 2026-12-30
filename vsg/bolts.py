@@ -113,6 +113,11 @@ class Logo:
         s.M, s.k = M, 1 / rows
         N = np.pad(M, 1, mode="edge")
         s.balls, mine, s.eyes = _told() if told else ([], None, {})
+        if told:                                                              # the letters of this very frame, as they stand now (videos of letters that turn)
+            from . import mosh
+            live = mosh.LETTERS.get()
+            if live is not None and live.shape == (h, w):
+                mine = np.asarray(Image.fromarray(live).resize((M.shape[1], rows), Image.BOX)).astype(np.float32) / 255
         if mine is not None and mine.shape == M.shape and (mine > 0.5).mean() > 0.004:
             M = s.M = (mine > 0.5).astype(np.uint8)
             N = np.pad(M, 1, mode="edge")

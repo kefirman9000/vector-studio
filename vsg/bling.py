@@ -7,6 +7,7 @@ a new line ("BIG MONEY / WORLD / TOUR"). General constructions: no real names, n
   bling_chain   - the word hangs from a heavy link chain
   bling_gold    - polished gold or chrome, with a horizon in it
 In videos the letters turn and the stones flash (sway.py asks for glints())."""
+import contextvars
 import math
 import random
 
@@ -21,6 +22,7 @@ from .metalfin import bounds, dial, move, off, size
 from .overprint import SC, _to_path
 
 TAU = math.tau
+SOLID = contextvars.ContextVar("vector_studio_bling_solid", default=False)      # drawn for bling3d.py: no block, the stones on a sheet of their own
 METALS = {"auto": "Random", "gold": "Gold", "silver": "Silver", "rose": "Rose gold", "black": "Black steel", "blue": "Blue steel"}
 FACES = {"auto": "Random", "diamonds": "Packed round stones", "baguette": "Long cut stones", "glitter": "Glitter", "polished": "Polished metal"}
 STONES = {"auto": "Random", "diamond": "Diamonds", "canary": "Yellow diamonds", "ruby": "Rubies", "emerald": "Emeralds", "sapphire": "Sapphires", "pink": "Pink diamonds", "purple": "Amethysts", "black": "Black diamonds", "rainbow": "Rainbow"}
@@ -253,7 +255,7 @@ def _rim(doc, layer, F, L, w, h):
     outer = off(F, w)
     ramp = L.mt
     ring = _clip(outer, off(F, -0.10 * w), SUB)
-    doc.add(layer, Shape(_to_path(outer), fill=ramp[2], evenodd=True))
+    doc.add(layer, Shape(_to_path(ring if SOLID.get() and L.face != "polished" else outer), fill=ramp[2], evenodd=True))
     for r0, r1, turn in ((1.0, 0.52, 1), (0.52, -0.10, -1)):
         T = Tones()
         mid = off(F, w * r0)
@@ -483,18 +485,28 @@ def _word(doc, rng, letters, L, h, W, H, layer="Logo", vp=None):
     outer = off(F, rim)
     box = [q / SC for q in bounds(F)]
     vp = vp or (W / 2, H * 0.5)
-    tmp = Doc(W, H, "#000000")
-    sil = _block(tmp, layer, outer, L, h, vp)
-    doc.lit.append((sil, min(h, 0.42 * m)))
-    line = off(sil, 0.016 * h)
-    doc.add(layer, Shape(_to_path(line), fill=L.line, evenodd=True))
-    doc.layer(layer).extend(tmp.layer(layer))
+    solid, stones = SOLID.get(), layer
+    if solid:                                                                 # (the block will be a real one)
+        doc.lit.append((off(outer, 0.05 * h), min(h, 0.42 * m)))
+        S = doc.solid
+        S["thick"] = max(S.get("thick", 0.0), min(0.30 * m, 3.0 * L.depth * min(h, 0.5 * m)))
+        S["deep"], S["side"], S["view"], S["link"] = max(S.get("deep", 0.0), 0.040 * min(h, 0.5 * m)), L.side, L.view, 0.045 * m
+        S["gem"] = 0.047 * h * max(0.35, min(2.6, L.gem))
+        if L.face != "polished":
+            stones = "Stones"
+    else:
+        tmp = Doc(W, H, "#000000")
+        sil = _block(tmp, layer, outer, L, h, vp)
+        doc.lit.append((sil, min(h, 0.42 * m)))
+        line = off(sil, 0.016 * h)
+        doc.add(layer, Shape(_to_path(line), fill=L.line, evenodd=True))
+        doc.layer(layer).extend(tmp.layer(layer))
     _rim(doc, layer, F, L, rim, h)
     inner = [off(g, -0.02 * h) or g for g in letters]
     if L.face != "polished":                                                  # the stones sit a little deeper than the rim
-        doc.add(layer, Shape(_to_path(F), fill=L.mt[0], evenodd=True))
+        doc.add(stones, Shape(_to_path(off(F, 0.3 * rim) if solid else F), fill=L.mt[0], evenodd=True))
         letters = inner
-    gems = _face(doc, layer, rng, letters, L, h, box)
+    gems = _face(doc, stones, rng, letters, L, h, box)
     doc.gems += [(x, y, r, h) for x, y, r in gems]
     tips = [(x / SC, y / SC) for r in outer for x, y in r]
     rng.shuffle(tips)
@@ -518,11 +530,13 @@ def _light(doc, glow, inside=None):
         t = i / (n - 1)
         P = _join([off(S, (0.175 * (1 - t) ** 1.25 + 0.012) * h) for S, h in doc.lit])
         P = _clip(P, inside, AND) if inside else P
-        doc.add("Wall", Shape(_to_path(P), fill=mix(glow[1], glow[0], t ** 0.8), evenodd=True))
+        doc.add("Glow" if SOLID.get() else "Wall", Shape(_to_path(P), fill=mix(glow[1], glow[0], t ** 0.8), evenodd=True))
 
 
 def _sparkle(doc, L):
     """The sparkles come last, on top of it all; a video draws its own (glints)."""
+    if SOLID.get():
+        return
     warm = L.mt[5]
     for x, y, r in doc.stars:
         doc.add("Sparkle", Shape(_flare(x, y, r), fill=warm))
@@ -673,11 +687,13 @@ class Lights:
         o.P = [(x * scale, y * scale, h * scale * g.uniform(0.07, 0.17), 30, g.uniform(0, TAU), g.uniform(24, 46) * g.choice([-1, 1]), g.uniform(20, 44), g.choice([1, 1, 2])) for x, y, _r, h in G]
         o.P += [(x * scale, y * scale, r * scale * 1.15, 3, g.uniform(0, TAU), g.uniform(8, 15) * g.choice([-1, 1]), g.uniform(8, 15), 1) for x, y, r in doc.stars]
 
-    def on(o, img, turn=None, tt=0.0, secs=10.0, at=None):
+    def on(o, img, turn=None, tt=0.0, secs=10.0, at=None, round_=None):
         """Lay them on a frame. turn: (yaw, pitch) of letters that turn: the light depends on nothing else, as with real stones."""
         H, W = img.shape[:2]
         for x, y, r, sharp, p, a, b, n in o.P:
             q = p + (a * turn[0] + b * turn[1] if turn else TAU * n * max(1, round(secs / (2.4 if sharp > 9 else 4.0))) * tt)
+            if round_ is not None:                                            # (whole numbers: after a full turn all is as it was)
+                q = p + max(2, round(abs(a) / 3)) * round_
             c = math.cos(q)
             if c <= 0:
                 continue
@@ -731,6 +747,8 @@ def _look(rng, face, metal, font, bend, lean, back, stone=("diamond",)):
     L.arch, L.gem, L.spark = dial("wings"), 0.55 + 0.45 * dial("spikes"), min(4.0, dial("wild"))
     deep = 0.16 * (0.15 + 0.85 * min(4.0, dial("drips")))
     L.lean = {"down": (0, deep * 1.15, 0.0), "left": (-deep * 0.8, deep, 0.0), "right": (deep * 0.8, deep, 0.0), "deep": (0, deep * 0.9, 0.10 * min(3.0, dial("drips")))}[lean]
+    L.depth = deep
+    L.view = {"down": (0.0, 0.26), "left": (0.24, 0.20), "right": (-0.24, 0.20), "deep": (0.0, 0.30)}[lean]      # from where a solid word is seen: as its block lies in a picture
     L.rim, L.side, L.line = 0.048, L.mt, L.mt[0]
     return L
 
@@ -738,8 +756,12 @@ def _look(rng, face, metal, font, bend, lean, back, stone=("diamond",)):
 def _begin(W, H, layer="Logo"):
     doc = Doc(W, H, "#000000")
     doc.layer("Wall")
+    if SOLID.get():
+        doc.layer("Glow")                                                     # (under the letters, whenever it is drawn)
     doc.layer(layer)
     doc.gems, doc.stars, doc.lit = [], [], []
+    if SOLID.get():
+        doc.solid = {}
     return doc
 
 
@@ -802,6 +824,21 @@ def _box(W, H, fx, fy, cy=0.5):
 
 
 def _tell(style, L, word, kind, W, H, doc, extra=()):
+    from . import bolts
+    shapes = [s for s, _h in doc.lit]
+
+    def cover(w, h):                                                          # where the letters are, for fire and lightning
+        from PIL import Image, ImageDraw
+        got = np.zeros((h, w), bool)
+        for P in shapes:
+            one = np.zeros((h, w), bool)
+            for r in P:
+                im = Image.new("1", (w, h))
+                ImageDraw.Draw(im).polygon([(x / SC * w / W, y / SC * h / H) for x, y in r], fill=1)
+                one ^= np.asarray(im)
+            got |= one
+        return got.astype(np.float32)
+    bolts.tell(W, H, None, cover)
     nice = word.title()
     stone = {"diamond": "Diamond", "canary": "Yellow Diamond", "ruby": "Ruby Red", "emerald": "Emerald Green", "sapphire": "Sapphire Blue", "pink": "Pink Diamond", "purple": "Amethyst Purple", "black": "Black Diamond", "rainbow": "Rainbow Gemstone", "own": "Colored Gemstone"}[L.stone]
     metal = {"gold": "Gold", "silver": "Silver", "rose": "Rose Gold", "black": "Black Steel", "blue": "Blue Steel", "own": "Colored Metal"}[L.metal]
@@ -1042,14 +1079,15 @@ def bling_chain(rng, W, H, pal=None):
             a, b, c, d = [q / SC for q in bounds(g)]
             hook.append((a + 0.30 * (c - a) if side < 0 else c - 0.30 * (c - a), b))
         for (hx, hy), side in zip(hook, (-1, 1)):
-            ex, ey = W / 2 + side * min(0.40 * W, max(0.33 * m, abs(hx - W / 2) * 1.02)), -0.09 * m
+            ex, ey = W / 2 + side * min(0.40 * W, max(0.33 * m, abs(hx - W / 2) * 1.02)), -(0.36 if SOLID.get() else 0.09) * m
             bx, by = hx + side * 0.05 * m, (hy + ey) / 2 + 0.03 * m
             line = [((1 - t) ** 2 * ex + 2 * t * (1 - t) * bx + t * t * hx, (1 - t) ** 2 * ey + 2 * t * (1 - t) * by + t * t * (hy - 0.055 * m)) for t in (i / 60 for i in range(61))]
-            _links(doc, rng, line, w, L)
+            chain = "Chain" if SOLID.get() else "Logo"
+            _links(doc, rng, line, w, L, chain)
             ramp = L.mt                                             # the bail that holds the word
             r = 0.050 * m * (0.6 + 0.4 * size())
             for q, c in ((1.10, ramp[0]), (1.0, ramp[3]), (0.86, ramp[5]), (0.70, ramp[2]), (0.52, ramp[0])):
-                doc.add("Logo", Shape(circle(hx, hy - 0.022 * m, r * q), fill=c))
+                doc.add(chain, Shape(circle(hx, hy - 0.022 * m, r * q), fill=c))
     for letters, h in G:
         _word(doc, rng, letters, L, h, W, H)
     _light(doc, glow)

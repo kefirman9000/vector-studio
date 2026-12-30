@@ -150,7 +150,9 @@ def _rings(L, kind):
 
 def _logo(a):
     L = bolts.Logo(a, True)
-    L.told = bool(bolts.SEEN.get("letters"))
+    from . import mosh
+    live = mosh.LETTERS.get()
+    L.told = bool(bolts.SEEN.get("letters")) or live is not None and live.shape == a.shape[:2]
     return L
 
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.300.0
+
+- **Bling letters are truly solid in videos**: thick metal bodies with a ridge at the edge, a raised rim and the stones a step deeper. When they hover, wiggle or tilt, the sides come and go, the rim slides over the stones and the shadow falls on the wall behind. "Depth of the block" sets how thick they are.
+- **Spin 360°** for bling letters, two ways ("In videos the logo does"): readable from both sides, or mirrored from behind like a real thing you walk around. It turns slowly, and slower still while the word faces you; "How fast" sets the speed.
+- **Fire and lightning follow the bling letters exactly**, also over fire, smoke and explosions and while they turn.
+
 ## 1.299.0
 
 - **New category: Bling lettering.** Type a word and get it in heavy jeweled letters, in the manner of nineties rap covers and tour shirts. Six styles: diamonds in gold letters, glitter letters with a deep block, a tour shirt with three stacked lines, a mixtape cover title in a frame of stones, a name on a chain, and polished gold and chrome.

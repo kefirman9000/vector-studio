@@ -501,7 +501,7 @@ def _pieces(doc):
     P = pc.Pyclipper()
     for name, L in doc.layers:
         for s in L:
-            if not s.fill or name == "Wall":                                  # (that belongs to the page itself)
+            if not s.fill or name in ("Wall", "Glow"):                                  # (that belongs to the page itself)
                 continue
             R = [[(int(x * SC), int(y * SC)) for x, y in r] for r in subpaths(s.path) if len(r) > 2]
             R = pc.SimplifyPolygons(R, pc.PFT_EVENODD if s.evenodd else pc.PFT_NONZERO)
