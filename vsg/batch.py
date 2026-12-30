@@ -707,7 +707,7 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
     kind, mod = CATEGORIES[category]
     styles = [st for st in (styles or []) if st in mod.GENERATORS]     # a saved pick of a style that was removed is skipped
     if not styles:
-        styles = list(mod.STYLES)
+        styles = [st for st in mod.STYLES if st not in ASKED_ONLY]
         tied = getattr(mod, "SEASON_STYLES", {})      # styles made for one holiday only fit batches for that holiday
         if tied and season and season not in ("random", "some"):
             styles = [st for st in styles if st not in tied or season in tied[st]] or styles
@@ -849,7 +849,7 @@ def _move_in(src, dst):
         os.makedirs(to, exist_ok=True)
         for f in files:
             a, b = os.path.join(d, f), os.path.join(to, f)
-            if f == "Fonts used.txt" and os.path.exists(b):          # a list all designs add to
+            if f in ("Fonts used.txt", "Credits.txt") and os.path.exists(b):          # a list all designs add to
                 with open(a, encoding="utf-8") as fh:
                     new = fh.read().splitlines()
                 with open(b, encoding="utf-8") as fh:
@@ -1032,6 +1032,24 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
             with open(os.path.join(sub("EPS"), base + ".eps"), "w", encoding="utf-8", newline="\n") as f:
                 f.write(to_eps(doc, meta, embed_xmp))
 
+    def write_own(doc, info, meta, base):
+        """A design based on somebody else's work: its files go to 'files', with the credit beside them, and not to the stock sites."""
+        from .brickfree import credit
+        from .export import to_png
+        for name in ("SVG", "EPS", "PNG 3000px"):
+            os.makedirs(os.path.join(files_dir, name), exist_ok=True)
+        with open(os.path.join(files_dir, "SVG", base + ".svg"), "w", encoding="utf-8") as f:
+            f.write(to_svg(doc, meta))
+        with open(os.path.join(files_dir, "EPS", base + ".eps"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(to_eps(doc, meta, embed_xmp))
+        to_png(doc, 3000, os.path.join(files_dir, "PNG 3000px", base + ".png"))
+        note = os.path.join(files_dir, "Credits.txt")
+        new = not os.path.exists(note)
+        with open(note, "a", encoding="utf-8") as f:
+            if new:
+                f.write("Put the credit of a design where you sell or show it (CC BY asks for that, CC0 does not). Don't send these to Adobe Stock.\n")
+            f.write(f"{base}  -  {credit(info['by'])}\n")
+
     def write_design(doc, info, meta, base, c, rp, eps_for, sig):
         from .bands import save_jpg
         prev = render(doc, 1600)
@@ -1043,6 +1061,11 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                "adobe_category": info.get("adobe_category") or (S_.ADOBE_TECH_CATEGORY if info.get("tech") else S_.ADOBE_CATEGORY.get(info.get("kind"), 8)),
                "ss_categories": S_.ss_categories(info), "dt_categories": S_.dt_categories(info), "files": {}, "problems": {}, "picked": None,
                "sig": [str(sig[0]), sig[1]]}
+        if info.get("by"):                                         # no files for the sites: the spreadsheets and the Upload tab pass it by
+            write_own(doc, info, meta, base)
+            rec["by"] = info["by"]
+            records.append(rec)
+            return rec, prev
         sbase = S_.site_stem("pond5", base) if plain_names else base
         at = lambda folder, ext: os.path.join(pack, folder, f"{sbase}.{ext}")
         d_eps = doc
@@ -1180,7 +1203,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                 with open(os.path.join(extras_dir, base + "-tile.eps"), "w", encoding="utf-8", newline="\n") as f:
                     f.write(to_eps(tdoc, tmeta, embed_xmp))
                 render(tdoc, 1200).save(os.path.join(extras_dir, base + "-tile.jpg"), quality=90)
-            status = ("OK" + (" (notes: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(n)}" for s, n in rec.get("notes", {}).items()) + ")"
+            status = "OK, in 'files' with its credit, not for the stock sites" if rec.get("by") else ("OK" + (" (notes: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(n)}" for s, n in rec.get("notes", {}).items()) + ")"
                               if rec.get("notes") else "")) if not rec["problems"] else "CHECK: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(p)}" for s, p in rec["problems"].items())
             log(f"[{i + 1}/{total}] {base}  ({rec['shapes']} shapes{f', +{made - 1} single icons' if made > 1 else ''})  {status}",
                 preview=prev, meta=meta, done=i + 1, total=total)
@@ -1263,7 +1286,7 @@ def pick_today(batch_folder, k=20, progress=None):
         data = json.load(f)
     records = data["records"] if isinstance(data, dict) else data
     sites = data.get("sites", ["adobe"]) if isinstance(data, dict) else ["adobe"]
-    pool = [r for r in records if not r.get("picked") and not r.get("problems")]
+    pool = [r for r in records if not r.get("picked") and not r.get("problems") and not r.get("by")]
     if not pool:
         log("Every design in this batch has already been picked (or needs attention).")
         return None, []
@@ -1391,6 +1414,9 @@ def is_icon(cat, style=None):
     return (cat, None) in ICONS or (cat, style) in ICONS
 
 
+ASKED_ONLY = {"brick_free"}      # work based on other people's models: only when picked by name, never by chance
+
+
 def awake(cats, season=None):
     """{category: its styles} without the icons - unless nothing else was asked for."""
     full = {c: eligible_styles(c, season) for c in cats if c in CATEGORIES}
@@ -1403,7 +1429,7 @@ def awake(cats, season=None):
 def eligible_styles(cat, season=None):
     """The styles of a category that suit a batch: holiday-only styles only for their holiday, 'festive' only with one."""
     mod = CATEGORIES[cat][1]
-    sts = [st for st in mod.STYLES if st in mod.GENERATORS and (st != "festive" or season)]
+    sts = [st for st in mod.STYLES if st in mod.GENERATORS and st not in ASKED_ONLY and (st != "festive" or season)]
     tied = getattr(mod, "SEASON_STYLES", {})
     if tied and season and season not in ("random", "some"):
         sts = [st for st in sts if st not in tied or season in tied[st]] or sts

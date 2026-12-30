@@ -46,7 +46,7 @@ def main():
             have = {tuple(r.split("|")[:2]): r for r in findwords.ROWS.strip().split("\n") if r}
     except ImportError:
         pass
-    every = [(c, k) for c, (_kd, m) in batch.CATEGORIES.items() for k in m.STYLES if k in m.GENERATORS]
+    every = [(c, k) for c, (_kd, m) in batch.CATEGORIES.items() for k in m.STYLES if k in m.GENERATORS and k not in batch.ASKED_ONLY]
     todo = [j for j in every if j not in have]
     with ProcessPoolExecutor(max(1, os.cpu_count() or 1)) as p:
         for i, (c, k, a, b) in enumerate(p.map(one, todo, chunksize=2)):

@@ -42,7 +42,7 @@ def catalog():
     head = {c: h for h, L in groups.sections() for c in L}
     for name in head:
         _kind, mod = batch.CATEGORIES[name]
-        out.append({"name": name, "section": head[name], "wall": name in WALL, "styles": [[k, v, groups.of(name, k, v)] for k, v in mod.STYLES.items() if k != "festive"], "groups": groups.names(name)})
+        out.append({"name": name, "section": head[name], "wall": name in WALL, "styles": [[k, v, groups.of(name, k, v)] for k, v in mod.STYLES.items() if k != "festive" and k not in batch.ASKED_ONLY], "groups": groups.names(name)})
     return json.dumps(out)
 
 
@@ -57,7 +57,7 @@ EDITABLE = {"scale", "density", "stroke", "variation", "color_seed", "background
 
 def _styles(cat, wall):
     mod = batch.CATEGORIES[cat][1]
-    styles = [k for k in mod.STYLES if k != "festive" and k in mod.GENERATORS]
+    styles = [k for k in mod.STYLES if k != "festive" and k in mod.GENERATORS and k not in batch.ASKED_ONLY]
     if wall and cat in WALL:
         styles = [k for k in styles if (k in WALL[cat] if WALL[cat] else k not in NOT_WALL)] or styles
     return styles

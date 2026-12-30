@@ -192,6 +192,7 @@ class RenderParams:
     brk_idea: str = "auto"
     brk_abc: str = "auto"
     brk_map: str = "auto"
+    brk_free: str = "auto"
     build: str = ""               # a brick build of the user's own (an LDraw file): its name in bricks3.py
     blob_roll: str = "auto"       # tumbling blobs (geoart109.KINDS): how they are heaped
     fx_b_mix: str = "none"        # single blobs: a ready-made mix of effects (blobfx.MIXES)

@@ -25,7 +25,7 @@ SCENE = ["Retro 3D & dither", "Isometric", "Tech & digital", "Graffiti writing",
          "Character styles", "People & concept scenes", "Trending element sets", "Kawaii", "Kids", "Video games", "Music", "Food & drink", "Botanical", "Travel & summer", "Sports & fitness", "Retro posters", "Cybersecurity",
          "AI & futuristic", "Medical & science", "Finance & business", "Eco & green energy", "Tools & construction", "Beauty & spa", "Casino & games", "Family & baby", "Hobbies & lifestyle", "Zodiac & astrology", "3D icons & shapes"]
 #         styles that are lost behind something, or full of small print
-SKIP = {"festive", "calendar", "city_poster", "type_poster"}
+SKIP = {"brick_free", "festive", "calendar", "city_poster", "type_poster"}
 SHORT = {"Retro 3D & dither": "Retro 3D", "Valentine's Day": "Valentine", "People & concept scenes": "People", "Trending element sets": "Element", "Abstract backgrounds": "Abstract", "Modern abstract backgrounds": "Modern Abstract", "Seamless patterns": "Pattern", "Textures": "Texture",
          "Mandalas & geometric": "Mandala", "Retro & love": "Retro", "Logo symbols": "Symbol", "Tech & digital": "Tech", "Graffiti writing": "Graffiti", "Metal band logos": "Metal Logo", "Holiday scenes": "Holiday", "Spring holidays": "Spring", "Pop graffiti figures": "Pop Art",
          "Abstract face art": "Abstract Face", "Character styles": "Character", "Video games": "Gaming", "Food & drink": "Food", "Travel & summer": "Summer", "Sports & fitness": "Sports", "Retro posters": "Retro Poster", "AI & futuristic": "Futuristic", "Medical & science": "Science",

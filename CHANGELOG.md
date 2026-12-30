@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.292.0
+
+- **Toy brick models by other makers** (Retro 3D & dither > Toy bricks): 52 free models, rebuilt from toy bricks: a piano, houses, a castle, a farm, a factory, cars, trucks, a tram, a playground, animals, a Christmas tree and more. Choose the model, the side you see, the bricks' colors and the background. They also build themselves in a video.
+- **They are not for Adobe Stock**, which doesn't take work based on other people's, free or not. So the app never picks this style by chance and keeps these designs out of the stock sites' folders, spreadsheets and the Upload tab. Their SVG, EPS and PNG are in the batch's "files" folder, with a **Credits.txt**.
+- 41 of the models are by Mike Judge (Mini Mike's Metro Minis, CC BY 4.0): put his credit from Credits.txt where you sell or show the design. The other 11 are by Tommy Ettinger (PixVoxelAssets, CC0): no credit needed.
+
 ## 1.291.0
 
 - **New style: Letters made of lightning** (Metal band logos). Every stroke of the word is a bolt, or bolts run round thorny letters or your own logo. In a video they crackle, a surge runs through the word, and the storm behind it lights up. In seven colors or two at once, and also dithered, in comic ink, glitched and more.
