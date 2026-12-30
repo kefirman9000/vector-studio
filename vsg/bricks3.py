@@ -12,8 +12,8 @@ import re
 
 import numpy as np
 
-from . import anim, iso, params
-from .bricks import _BACK, _COLORS, BRICK, GREENS, Kit, LEAF, PLATE, SETS, STONE, STUD_H, WHITE, WOOD, _apart, _colors, _say, joint
+from . import anim, bricklight as light, iso, params
+from .bricks import _BACK, _COLORS, _FINISH, BRICK, GREENS, Kit, LEAF, PLATE, SETS, STONE, STUD_H, WHITE, WOOD, _apart, _colors, _say, joint
 from .core import Doc, Shape, mix, polygon, shade
 
 TAU = math.tau
@@ -285,17 +285,55 @@ def _face(kit, P, F, col, smooth):
         kit.put(polygon([(X[i], Y[i]) for i in f]), tone, tone if smooth and len(f) == 4 else joint(tone))
 
 
-def draw(kit, B, S, t=None):
-    """Bodies and studs, far ones first. t: the moment of the loop in which the build puts itself together."""
+def _light(kit, P, F, c, dark):
+    """Bright edges and shadows on the level top of a body."""
+    top = P[:, 2].max()
+    for f in F:
+        q = P[list(f)]
+        if abs(q[:, 2] - top).max() > 0.02:
+            continue
+        x0, y0, x1, y1 = q[:, 0].min(), q[:, 1].min(), q[:, 0].max(), q[:, 1].max()
+        mid = q.mean(0)
+        if len(f) < 9:
+            for a, b in zip(q, np.roll(q, -1, 0)):
+                m = (a + b) / 2 - mid
+                n = math.hypot(m[0], m[1]) or 1
+                if m[1] / n > 0.6 or m[0] / n > 0.6:
+                    light.edge(kit, a, b, shade(c, 0.30 if m[1] > m[0] else 0.16), 0.04)
+        D = dark(x0, y0, x1, y1, top)
+        if D:
+            ring = [(int(round(a * light.SC)), int(round(b * light.SC))) for a, b, _z in q]
+            pc = light.pc
+            clip = pc.Pyclipper()
+            try:
+                clip.AddPaths(D, pc.PT_SUBJECT, True)
+                clip.AddPath(ring, pc.PT_CLIP, True)
+                D = clip.Execute(pc.CT_INTERSECTION, pc.PFT_NONZERO, pc.PFT_NONZERO)
+            except pc.ClipperException:
+                D = []
+            if D:
+                kit.put(light.path(D, lambda a, b: kit.at(a, b, top)), light.dim(shade(c, 0.05)))
+        return
+
+
+def _lifts(kit, B, t):
+    """How high every body still is above its place at the moment t, and how high out of the page is."""
+    far = kit.doc.height / kit.s + 10
     lift = np.zeros(len(B))
     if t is not None:
-        far = kit.doc.height / kit.s + 10
         q = (t + 0.5) % 1.0
         done = min(1.0, q / 0.46) if q < 0.5 else min(1.0, max(0.0, (0.96 - q) / 0.30))
         order = sorted(range(len(B)), key=lambda i: (round(float(B[i][0][:, 2].min()), 1), (i * 7919) % 104729))
         for r, i in enumerate(order):                                         # from the ground up
             k = min(1.0, max(0.0, (done - r / len(B) * 0.8) / 0.2))
             lift[i] = (1 - k) ** 2 * far
+    return lift, far
+
+
+def draw(kit, B, S, t=None):
+    """Bodies and studs, far ones first. t: the moment of the loop in which the build puts itself together."""
+    lift, far = _lifts(kit, B, t)
+    if t is not None:
         gone = lift >= far - 1e-6
     else:
         gone = np.zeros(len(B), bool)
@@ -313,13 +351,23 @@ def draw(kit, B, S, t=None):
         items.append((np.array([u - 0.36, v - 0.36, h]), np.array([u + 0.36, v + 0.36, h + STUD_H]), ("stud", (u, v, h, c))))
     if not items:
         return
+    A, Z = np.array([i[0] for i in items]), np.array([i[1] for i in items])
+    solid = np.array([i[2][0] == "body" for i in items])
+
+    def dark(x0, y0, x1, y1, z):
+        """What lies in shadow on a level piece at height z."""
+        rise, d = Z[:, 2] - z, light.D
+        near = solid & (rise > 0.08) & (A[:, 0] < x1) & (Z[:, 1] > y0) & (Z[:, 0] + d[0] * rise > x0) & (A[:, 1] + d[1] * rise < y1)
+        return light.join([light.swept(A[j, 0], A[j, 1], Z[j, 0], Z[j, 1], d, max(0.0, A[j, 2] - z), rise[j]) for j in np.nonzero(near)[0]])
     for k in _order(np.array([i[0] for i in items]), np.array([i[1] for i in items]), kit):
         what, q = items[k][2]
         if what == "stud":
-            kit.stud(*q)
+            kit.stud(*q, dark=bool(kit.real and light.inside(dark(q[0] - 0.01, q[1] - 0.01, q[0] + 0.01, q[1] + 0.01, q[2]), q[0], q[1])))
         else:
             P, F, c = B[q]
             _face(kit, P + [0, 0, lift[q]], F, c, len(F) > 12)
+            if kit.real:
+                _light(kit, P + [0, 0, lift[q]], F, c, dark)
 
 
 # ------------------------------------------------------------------ a little house, while there is no build
@@ -429,8 +477,19 @@ def brick_own(rng, W, H, pal=None):
     X, Y = kit_flat(one, np.vstack([pts, pts + [0, 0, STUD_H], [[x, y, lo[2]] for x in (lo[0], hi[0] + e) for y in (lo[1], hi[1] + e)]]))
     s = min(W * 0.84 / (X.max() - X.min()), H * 0.84 / (Y.max() - Y.min()), min(W, H) / 7)
     kit = Kit(doc, s, W / 2 - (X.max() + X.min()) / 2 * s, H / 2 - (Y.max() + Y.min()) / 2 * s)
-    doc.layers.insert(0, ("Shadow", []))
-    doc.add("Shadow", Shape(polygon([kit.at(u, v, lo[2]) for u, v in ((lo[0] + e, lo[1] + e), (hi[0] + e, lo[1] + e), (hi[0] + e, hi[1] + e), (lo[0] + e, hi[1] + e))]), fill=mix(bg, "#000000", 0.14)))
+    if kit.real:
+        d, t0 = light.D, lo[2]
+        area = []
+        for b, up in zip(B, _lifts(kit, B, anim.t())[0]):                      # (a brick on its way: the higher, the fainter)
+            a, z, e = b[0].min(0), b[0].max(0), up * 0.13
+            if min(z[0] - a[0], z[1] - a[1]) > 2 * e:
+                area.append(light.swept(a[0] + e, a[1] + e, z[0] - e, z[1] - e, d, a[2] - t0 + up, z[2] - t0 + up))
+        if plate:
+            area.append(light.swept(lo[0], lo[1], hi[0], hi[1], d, 0, PLATE))
+        light.soft(doc, kit, light.join(area), t0, bg)
+    else:
+        doc.layers.insert(0, ("Shadow", []))
+        doc.add("Shadow", Shape(polygon([kit.at(u, v, lo[2]) for u, v in ((lo[0] + e, lo[1] + e), (hi[0] + e, lo[1] + e), (hi[0] + e, hi[1] + e), (lo[0] + e, hi[1] + e))]), fill=mix(bg, "#000000", 0.14)))
     if plate:                                                                 # it lies there before the first brick comes
         _face(kit, np.array(P, float), F, ground, False)
         t = anim.t()
@@ -452,3 +511,4 @@ STYLES = {"brick_own": "Your own brick build (LDraw file), or a little house"}
 GENERATORS = {"brick_own": brick_own}
 OPTIONS = ((("brick_own",), [("brk_side", "Seen from (your build)", {"auto": "Front", "right": "Right", "back": "Back", "left": "Left"}), ("brk_plate", "Baseplate", {"auto": "None", "yes": "Studded plate"}),
                              ("brk_colors", "Bricks", {**_COLORS[2], "auto": "As in the file"}), _BACK]),)
+OPTIONS = tuple((styles, [*rows, _FINISH]) for styles, rows in OPTIONS)

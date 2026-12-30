@@ -10,8 +10,8 @@
 What can be chosen on the Create page is in OPTIONS."""
 import math
 
-from . import anim, iso, params
-from .bricks import (_ANY, _BACK, _COLORS, _apart, _around, _ball, _colors, _ground, _known, _merge, _pick, _ramp_of, _say, _solid, BLACK, BRICK, Build, GLASS, joint, Kit, LEAF, PLATE, STONE,
+from . import anim, bricklight as light, iso, params
+from .bricks import (_ANY, _BACK, _COLORS, _FINISH, _apart, _around, _ball, _colors, _ground, _known, _merge, _pick, _ramp_of, _say, _solid, BLACK, BRICK, Build, GLASS, joint, Kit, LEAF, PLATE, STONE,
                      TAGS, WHITE, WOOD)
 from .core import Doc, Shape, circle, luminance, polygon, rect, rounded_rect, shade
 
@@ -414,6 +414,34 @@ def peek_days():
     return _words(DAYS, 5)
 
 
+WHEELS = {   # thing: (how wide and deep its grid is, [(x, radius)], where the tread shows from, where it ends)
+    "car": (18, 9, [(-4, 2.3), (4, 2.3)], 3.5, 4.1), "truck": (20, 9, [(-6, 1.9), (-2.4, 1.9), (6, 1.9)], 3.5, 4.1), "bus": (21, 9, [(-5.5, 2.2), (5.5, 2.2)], 3.5, 4.1), "firetruck": (23, 9, [(-6, 2.2), (6, 2.2)], 3.5, 4.1),
+    "tractor": (18, 11, [(-4, 4.4), (5, 2.6)], 2.6, 4.4), "train": (22, 9, [(-6, 2.5), (-1, 1.7), (2.6, 1.7), (6.2, 1.7)], 2.6, 3.5)}
+
+
+def _round_wheels(vox, key):
+    """The cells of a thing without its square wheels: (cells, wheels, the cells they took)."""
+    nx, ny, L, v0, v1 = WHEELS[key]
+    vox, wheels, gone = dict(vox), [], set()
+    if key == "car":                                                          # the wings close over round wheels
+        for i, j in ((i, j) for i in range(nx) for j in (1, ny - 2)):
+            c = vox.get((i, 2 if j == 1 else ny - 3, 3))
+            if c:
+                vox.setdefault((i, j, 3), c)
+    for cx, r in L:
+        rim = None
+        for (i, j, k), c in list(vox.items()):
+            x, y, z = i + 0.5 - nx / 2, j + 0.5 - ny / 2, (k + 0.5) * BRICK
+            if abs(y) > 2.6 and math.hypot(x - cx, z - r) < r and abs(y) < 5:
+                if math.hypot(x - cx, z - r) < 1.1 and c != BLACK:
+                    rim = c
+                gone.add((i, j, k))
+                del vox[i, j, k]
+        u, m = cx + nx / 2, ny / 2
+        wheels += [(u, r, r, m + v0, m + v1, rim or STONE), (u, r, r, m - v1, m - v0, rim or STONE)]
+    return vox, wheels, gone
+
+
 def _one(rng, W, H, pal, style, setting, table, kinds, plates=None, what="Toy Brick"):
     name, cols, bg = _colors(rng, pal, kinds)
     key = _pick(setting, params.subject(getattr(rng, "seed_no", 0), _known(table, OLD[setting])))
@@ -427,10 +455,14 @@ def _one(rng, W, H, pal, style, setting, table, kinds, plates=None, what="Toy Br
     plate = (plates or {}).get(key) or rng.choice([LEAF, STONE, *cols[2:4]])
     near = sum(abs(int(plate[i:i + 2], 16) - int(bg[i:i + 2], 16)) for i in (1, 3, 5)) < 90
     plate = shade(plate, -0.35) if near else plate
-    b = Build(vox, rng, base=_around(vox), base_col=plate)
+    base, wheels, gone = _around(vox), (), frozenset()
+    if light.real() and style == "brick_rides" and key in WHEELS:
+        vox, wheels, gone = _round_wheels(vox, key)
+    b = Build(vox, rng, base=base, base_col=plate)
+    b.wheels, b.unseen = wheels, gone
     doc = Doc(W, H, bg)
     kit = b.kit(doc, W, H, 0.84)
-    _ground(doc, kit, b.base, bg)
+    _ground(doc, kit, b.base, bg, b)
     b.draw(kit, anim.t())
     title = f"{label} Built From {name} Toy Bricks on a Studded Baseplate, Isometric 3D Building Block {label}, Playful Construction Toy Illustration"
     return doc, _say(style, f"Toy Brick {label}", title, [f"{label} Made of Toy Bricks", f"Building Block {label}", f"Isometric Brick {label}"], f"A {label.lower()} built brick by brick on a studded plate.",
@@ -617,7 +649,7 @@ def brick_rooms(rng, W, H, pal=None):
     b = Build(v, rng, base=(-1, -1, n, n), base_col=STONE)
     doc = Doc(W, H, bg)
     kit = b.kit(doc, W, H, 0.88)
-    _ground(doc, kit, b.base, bg)
+    _ground(doc, kit, b.base, bg, b)
     b.draw(kit, anim.t())
     title = f"Isometric {label} Built From {name} Toy Bricks, Building Block Interior With Furniture, Cutaway 3D Room, Playful Dollhouse Scene"
     return doc, _say("brick_rooms", f"Toy Brick {label}", title, [f"Toy Brick {label}", f"Building Block {label} Interior", f"Isometric Brick {label}"], f"A {label.lower()} built from toy bricks, seen from above.",
@@ -707,7 +739,7 @@ def brick_shapes(rng, W, H, pal=None):
     b = Build(v, rng, base=_around(v), base_col=plate)
     doc = Doc(W, H, bg)
     kit = b.kit(doc, W, H, 0.84)
-    _ground(doc, kit, b.base, bg)
+    _ground(doc, kit, b.base, bg, b)
     b.draw(kit, anim.t())
     label = SHAPES[kind]
     title = f"{label} Built From {name} Toy Bricks, Isometric 3D Geometric Building Block Sculpture, Playful Abstract Construction"
@@ -816,6 +848,17 @@ def _drum(kit, u, v, z, r, h, c):
     ways = [[(a + k) % 40 for k in range((b - a) % 40 + 1)], [(a - k) % 40 for k in range((a - b) % 40 + 1)]]
     near = max(ways, key=lambda L: sum(lo[i][1] for i in L) / len(L))
     mid = len(near) // 2
+    if kit.real:                                                              # rounded by the light: a bright band, and darker to the right
+        n = len(near) - 1
+        for i in range(8):
+            p, q = round(n * i / 8), round(n * (i + 1) / 8)
+            L = near[p:q + 1]
+            kit.put(polygon([lo[k] for k in L] + [up[k] for k in reversed(L)]), shade(c, (-0.16, -0.05, 0.06, -0.06, -0.14, -0.22, -0.30, -0.36)[i]))
+        kit.put(polygon(up), shade(c, 0.30))
+        m = 0.95
+        X, Y = sum(k[0] for k in up) / 40, sum(k[1] for k in up) / 40
+        kit.put(polygon([(X + (k[0] - X) * m + kit.s * 0.01, Y + (k[1] - Y) * m + kit.s * 0.01) for k in up]), shade(c, 0.07))
+        return
     kit.put(polygon([lo[i] for i in near] + [up[i] for i in reversed(near)]), shade(c, -0.26), joint(shade(c, -0.26)))
     kit.put(polygon([lo[i] for i in near[:mid + 1]] + [up[i] for i in reversed(near[:mid + 1])]), shade(c, -0.12))
     kit.put(polygon(up), shade(c, 0.05), joint(shade(c, 0.05)))
@@ -828,6 +871,11 @@ def _slope(kit, a, b, c):
     kit.put(polygon([at(0, 1, h), at(a, 1, h), at(a, b, 0.25), at(0, b, 0.25)]), shade(c, -0.05), joint(shade(c, -0.05)))
     kit.put(polygon([at(a, 0, 0), at(a, b, 0), at(a, b, 0.25), at(a, 1, h), at(a, 0, h)]), shade(c, -0.29), joint(shade(c, -0.29)))
     kit.put(polygon([at(0, 0, h), at(a, 0, h), at(a, 1, h), at(0, 1, h)]), shade(c, 0.05), joint(shade(c, 0.05)))
+    if kit.real:
+        light.edge(kit, (0, 1, h), (a, 1, h), shade(c, 0.34))
+        light.edge(kit, (a, 1, h), (a, 0, h), shade(c, 0.2))
+        light.edge(kit, (0, b, 0.25), (a, b, 0.25), shade(c, 0.22))
+        light.edge(kit, (a, b, 0.25), (a, 1, h), shade(c, 0.12), 0.04)
     for u in range(a):
         kit.stud(u + 0.5, 0.5, h, c)
 
@@ -859,7 +907,11 @@ def brick_kit(rng, W, H, pal=None):
         kit = Kit(doc, z, x - px * z, y - py * z)
         kit_up = 0.0 if t is None else max(0.0, math.sin(TAU * (t * 2 - (i % nx + i // nx) / (nx + ny)))) ** 2 * 1.1 * z
         flat = shade(bg, -0.10 if luminance(bg) > 0.05 else 0.06)
-        doc.add("Shadows", Shape(polygon([kit.at(u, v, 0) for u, v in ((0.25, 0.3), (a + 0.45, 0.3), (a + 0.45, b + 0.4), (0.25, b + 0.4))]), fill=flat))
+        if kit.real:
+            up = kit_up / z
+            light.soft(doc, kit, light.join([light.swept(0.05, 0.05, a - 0.05, b - 0.05, light.D, up, up + h)]), 0, bg, wide=0.45, layer="Shadows")
+        else:
+            doc.add("Shadows", Shape(polygon([kit.at(u, v, 0) for u, v in ((0.25, 0.3), (a + 0.45, 0.3), (a + 0.45, b + 0.4), (0.25, b + 0.4))]), fill=flat))
         kit.oy -= kit_up
         if kind in ("brick", "plate"):
             _brick(kit, a, b, h, c)
@@ -953,6 +1005,12 @@ def brick_pattern(rng, W, H, pal=None):
         rim, tile, studs = max(0.5, s * 0.024) * params.get().stroke, [], []
         for x, y, a, b, c in laid:
             tile.append(Shape(rect(x * s, y * s, a * s, b * s), fill=c, stroke=joint(c), width=rim, join="miter"))
+            if light.real():
+                light.plate_above(tile.append, x * s, y * s, a * s, b * s, s, c)
+                for i in range(a):
+                    for j in range(b):
+                        light.stud_above(studs.append, (x + i + 0.5) * s, (y + j + 0.5) * s, s, c)
+                continue
             for i in range(a):
                 for j in range(b):
                     cx, cy = (x + i + 0.5) * s, (y + j + 0.5) * s
@@ -987,3 +1045,4 @@ OPTIONS = (
     (("brick_kit",), [_COLORS, _BACK]),
     (("brick_pattern",), [("brk_tile", "Pattern", {**_ANY, "tossed": "Tossed bricks", "patches": "Mixed bricks", "checks": "Checkerboard", "zigzag": "Zigzag", "hearts": "Hearts", "plaid": "Plaid"}), _COLORS, _BACK]),
 )
+OPTIONS = tuple((styles, [*rows, _FINISH]) for styles, rows in OPTIONS)

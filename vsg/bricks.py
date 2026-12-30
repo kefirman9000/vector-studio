@@ -15,7 +15,7 @@ import random
 import numpy as np
 
 from . import tech  # noqa: F401  (loaded before iso, which leans on it)
-from . import anim, iso, params, pixelfont
+from . import anim, bricklight as light, iso, params, pixelfont
 from .core import Doc, Path, Shape, circle, luminance, mix, polygon, rect, shade, smooth_closed
 from .refs7 import _info
 
@@ -107,6 +107,7 @@ class Kit:
         one, two = [o.ring[(a + k) % n] for k in range((b - a) % n + 1)], [o.ring[(a - k) % n] for k in range((a - b) % n + 1)]
         o.front = max(one, two, key=lambda L: sum(p[1] for p in L) / len(L))       # the near half of the ring, left to right
         o.up = iso.P(0, 0, STUD_H)[1]
+        o.real, o.fine = light.real(), True                                    # fine: studs with all their tones
 
     def at(o, u, v, z):
         x, y = iso.P(u, v, z)
@@ -115,8 +116,8 @@ class Kit:
     def put(o, path, fill, stroke=None):
         o.doc.add(o.layer, Shape(path, fill=fill, stroke=stroke or fill, width=o.rim, join="round"))
 
-    def box(o, u, v, z, du, dv, dz, col, left=True, right=True, top=True, lines=0.0):
-        """A brick without its studs. lines: a joint at every so much height (a column of several bricks)."""
+    def box(o, u, v, z, du, dv, dz, col, left=True, right=True, top=True, lines=0.0, shine=True):
+        """A brick without its studs. lines: a joint at every so much height (a column of several bricks). shine: with bright edges, where the light is worked out."""
         at, u1, v1, z1 = o.at, u + du, v + dv, z + dz
         for show, c, a, b in ((left, shade(col, -0.13), (u, v1), (u1, v1)), (right, shade(col, -0.29), (u1, v1), (u1, v))):
             if not show or dz <= 0:
@@ -128,9 +129,19 @@ class Kit:
                 k += 1
         if top:
             o.put(polygon([at(u, v, z1), at(u1, v, z1), at(u1, v1, z1), at(u, v1, z1)]), shade(col, 0.05), joint(shade(col, 0.05)))
+        if o.real and shine and top and dz > 0:
+            if left:
+                light.edge(o, (u, v1, z1), (u1, v1, z1), shade(col, 0.38))
+            if right:
+                light.edge(o, (u1, v1, z1), (u1, v, z1), shade(col, 0.20))
+            if left and right:
+                light.edge(o, (u1, v1, z), (u1, v1, z1), shade(col, 0.10), 0.04)
 
-    def stud(o, u, v, z, col, shadow=True):
-        """A round stud with its middle at (u, v) on a face at height z."""
+    def stud(o, u, v, z, col, shadow=True, dark=False):
+        """A round stud with its middle at (u, v) on a face at height z. dark: it stands in the shadow of something."""
+        if o.real:
+            light.stud(o, u, v, z, col, dark)
+            return
         x, y = o.at(u, v, z)
         s, up = o.s, o.up * o.s
         low = [(x + p[0] * s, y + p[1] * s) for p in o.front]
@@ -197,7 +208,14 @@ class Build:
 
     def corners(o):
         x0, y0, x1, y1 = o.box
-        return [iso.P(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in ((-PLATE, 0) if o.base else (0,))] + [iso.P(x1 + (x1 - x0) * 0.08, y1 + (x1 - x0) * 0.08, -PLATE * 2)] + [iso.P(x + i, y + j, (z + 1) * o.hz + STUD_H) for x, y, z in o.vox for i in (0, 1) for j in (0, 1)]
+        if light.real():                                                      # room for the shadow on the table
+            d = light.D
+            far = [iso.P(x + 1 + d[0] * h, y + 1 + d[1] * h, -PLATE) for x, y, z in o.vox for h in ((z + 1) * o.hz + PLATE,)]
+            x = max(far, key=lambda p: p[0])
+            y = max(far, key=lambda p: p[1])
+        else:
+            x = y = iso.P(x1, y1, 0)
+        return [x, y] + [iso.P(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in ((-PLATE, 0) if o.base else (0,))] + [iso.P(x1 + (x1 - x0) * 0.08, y1 + (x1 - x0) * 0.08, -PLATE * 2)] + [iso.P(x + i, y + j, (z + 1) * o.hz + STUD_H) for x, y, z in o.vox for i in (0, 1) for j in (0, 1)]
 
     def kit(o, doc, W, H, room=0.84, dy=0.0):
         pts = o.corners()
@@ -216,16 +234,108 @@ class Build:
         k = min(1.0, max(0.0, (done - start) / 0.2))
         return (1 - k) ** 2
 
+    def shadows(o, kit, t=None):
+        """Where it is dark in the build at the moment t."""
+        if getattr(o, "_dark", (None,))[0] != (t, kit.s):
+            far, cells, air = kit.doc.height / kit.s + o.top + 10, o.vox, []
+            if t is not None:
+                cells = set()
+                for (z, i), up in ((k, o.lift(*k, t)) for k in o.when):
+                    x, y, dx, dy, _c = o.rows[z][i]
+                    if up == 0:
+                        cells |= {(x + a, y + b, z) for a in range(dx) for b in range(dy)}
+                    elif up < 1:
+                        e = up * far * 0.13                                    # the higher it still is, the fainter its shadow: it shrinks to nothing
+                        if min(dx, dy) > 2 * e:
+                            air.append((x + e, y + e, x + dx - e, y + dy - e, z * o.hz + up * far))
+            o._dark = (t, kit.s), light.Shadows(set(cells) | o.unseen if t is None else cells, o.hz, air)
+        return o._dark[1]
+
+    def lit(o, kit, S, full, x, y, z, dx, dy, c, left, right, bare):
+        """A brick that lies in its place, with the light on it: S are the shadows, full the cells that are filled, bare those of its own with nothing on them."""
+        hz, h0, h1, x1, y1 = o.hz, z * o.hz, (z + 1) * o.hz, x + dx, y + dy
+        pane, c = c == GLASS, shade(c, ((x * 31 + y * 17 + z * 53) % 7 - 3) * 0.007 - 0.07 * (1 - (z + 1) / (o.floors[-1] + 1)))      # no two bricks are quite alike, and it is darker down below
+        kit.box(x, y, h0, dx, dy, hz, c, left, right, shine=False)
+        lc, rc, tc = shade(c, -0.13), shade(c, -0.29), shade(c, 0.05)
+        at, put = kit.at, kit.put
+        rests = (lambda q: q in full) if z else (lambda q: o.base is not None or o.on_table)
+        if left:
+            seen = [a for a in range(x, x1) if (a, y1, z) not in full]
+            for a, b in light.spans(a for a in seen if rests((a, y1, z - 1))):
+                put(polygon([at(a, y1, h0), at(b, y1, h0), at(b, y1, h0 + 0.16), at(a, y1, h0 + 0.16)]), light.dim(lc, 0.15))
+            for a in seen:
+                if (a - 1, y1, z) in full:
+                    put(polygon([at(a, y1, h0), at(a + 0.16, y1, h0), at(a + 0.16, y1, h1), at(a, y1, h1)]), light.dim(lc, 0.15))
+            if seen:
+                if pane and dx > 1:
+                    light.glint(kit, lambda p, q: at(x + p * dx, y1, h0 + q * hz), lc)
+                D = light.cut(S.on_wall(y1), x, h0, x1, h1)
+                if D:
+                    put(light.path(D, lambda a, b: at(a, y1, b)), light.dim(lc, light.SHADE * 0.8))
+        if right:
+            seen = [b for b in range(y, y1) if (x1, b, z) not in full]
+            for a, b in light.spans(b for b in seen if rests((x1, b, z - 1))):
+                put(polygon([at(x1, a, h0), at(x1, b, h0), at(x1, b, h0 + 0.16), at(x1, a, h0 + 0.16)]), light.dim(rc, 0.15))
+            for b in seen:
+                if (x1, b - 1, z) in full:
+                    put(polygon([at(x1, b, h0), at(x1, b + 0.16, h0), at(x1, b + 0.16, h1), at(x1, b, h1)]), light.dim(rc, 0.18))
+            if seen and pane and dy > 1:
+                light.glint(kit, lambda p, q: at(x1, y1 - p * dy, h0 + q * hz), rc)
+        if not bare:
+            return
+        up, free = z + 1, set(bare)
+        for w, k in ((0.30, 0.08), (0.13, 0.17)):                              # dark where a wall stands behind
+            for b in {q[1] for q in bare}:
+                for p, q in light.spans(a for a, bb in bare if bb == b and (a, b - 1, up) in full):
+                    put(polygon([at(p, b, h1), at(q, b, h1), at(q, b + w, h1), at(p, b + w, h1)]), light.dim(tc, k))
+            for a in {q[0] for q in bare}:
+                for p, q in light.spans(b for aa, b in bare if aa == a and (a - 1, b, up) in full):
+                    put(polygon([at(a, p, h1), at(a, q, h1), at(a + w, q, h1), at(a + w, p, h1)]), light.dim(tc, k))
+        rim_l = [a for a in range(x, x1) if (a, y1 - 1) in free and (a, y1, z) not in full] if left else []
+        rim_r = [b for b in range(y, y1) if (x1 - 1, b) in free and (x1, b, z) not in full] if right else []
+        for a, b in light.spans(rim_l):
+            light.edge(kit, (a, y1, h1), (b, y1, h1), shade(c, 0.38))
+        for a, b in light.spans(rim_r):
+            light.edge(kit, (x1, b, h1), (x1, a, h1), shade(c, 0.20))
+        if left and right and (x1 - 1, y1, z) not in full and (x1, y1 - 1, z) not in full:
+            light.edge(kit, (x1, y1, h0), (x1, y1, h1), shade(c, 0.10), 0.04)
+        D = light.cut(S.on(up), x, y, x1, y1)
+        if D:
+            put(light.path(D, lambda a, b: at(a, b, h1)), light.dim(tc))
+
+    on_table, wheels, unseen = True, (), frozenset()                           # wheels: (u, z, radius, from v, to v, colour of the rim); unseen: cells they take the place of
+
     def draw(o, kit, t=None, shadow=True):
         far = kit.doc.height / kit.s + o.top + 10
         if o.base:
             x0, y0, x1, y1 = o.base
             kit.box(x0, y0, -PLATE, x1 - x0, y1 - y0, PLATE, o.base_col)
+        S = o.shadows(kit, t) if kit.real else None
+        if S and o.base:
+            tc, ground = shade(o.base_col, 0.05), o.vox if t is None else {k: 1 for k in o.vox if k[2] == 0 and t is None}
+            for w, k in ((0.42, 0.07), (0.20, 0.13)):                          # dark round the foot of what stands on it
+                D = light.grown(light.join([light.swept(*r, (0, 0), 0, 0) for r in light._runs([q[:2] for q in ground if q[2] == 0])]), w)
+                if D:
+                    kit.put(light.path(light.cut(D, x0, y0, x1, y1), lambda a, b: kit.at(a, b, 0)), light.dim(tc, k))
+            D = light.cut(S.on(0), x0, y0, x1, y1)
+            if D:
+                kit.put(light.path(D, lambda a, b: kit.at(a, b, 0)), light.dim(tc))
         lifts = {k: o.lift(*k, t) for k in o.when}
         down = {(x + a, y + b, z) for z in o.floors for i, (x, y, dx, dy, _c) in enumerate(o.rows[z]) if lifts[z, i] == 0 for a in range(dx) for b in range(dy)}      # the cells that are filled now
         studs = {}                                                             # height -> studs that stand in it
+        if kit.real:
+            kit.fine = len(o.vox) < 9000
         if o.base:
             studs[0] = [(x, y, 0.0, o.base_col) for x in range(o.base[0], o.base[2]) for y in range(o.base[1], o.base[3]) if (x, y, 0) not in (o.vox if t is None else down)]
+        roll = 0.0
+        if o.wheels and t is not None:
+            q = (t + 0.5) % 1.0
+            done = min(1.0, q / 0.46) if q < 0.5 else min(1.0, max(0.0, (0.96 - q) / 0.30))
+            roll = (1 - min(1.0, done / 0.2)) ** 2 * far
+        middle = (y0 + y1) / 2 if o.base else 0
+        if roll < far * 0.99:
+            for w in sorted((w for w in o.wheels if w[4] < middle), key=lambda w: w[0]):
+                light.wheel(kit, *w, up=roll)
         for z in range(0, max(o.floors) + 2):
             items = [(x, y, x + 1, y + 1, ("stud", h, c)) for x, y, h, c in studs.get(z, [])]
             for i, (x, y, dx, dy, c) in enumerate(o.rows.get(z, [])):
@@ -238,7 +348,7 @@ class Build:
                 right = up > 0 or any((x + dx, b, z) not in full for b in range(y, y + dy))
                 bare = [q for q in cells if (*q, z + 1) not in full] if up == 0 else cells
                 if left or right or bare:
-                    items.append((x, y, x + dx, y + dy, ("brick", z * o.hz + up * far, c, left, right)))
+                    items.append((x, y, x + dx, y + dy, ("brick", z * o.hz + up * far, c, left, right, up, bare)))
                 for a, b in bare:
                     studs.setdefault(z + 1, []).append((a, b, (z + 1) * o.hz + up * far, c))
             on = [it for it in items if it[4][0] == "stud"]
@@ -250,14 +360,26 @@ class Build:
             for q in _sorted([it[:4] for it in items]):
                 x, y, x1, y1, what = items[q]
                 if what[0] == "stud":
-                    kit.stud(x + 0.5, y + 0.5, what[1], what[2], shadow)
+                    lies = S and abs(what[1] - z * o.hz) < 1e-6
+                    kit.stud(x + 0.5, y + 0.5, what[1], shade(what[2], 0.03) if S else what[2], shadow, bool(lies and light.inside(S.on(z), x + 0.5, y + 0.5)))
+                elif S and what[5] == 0:
+                    o.lit(kit, S, o.vox if t is None else down, x, y, z, x1 - x, y1 - y, *what[2:5], what[6])
                 else:
                     kit.box(x, y, what[1], x1 - x, y1 - y, o.hz, what[2], what[3], what[4])
+        if roll < far * 0.99:
+            for w in sorted((w for w in o.wheels if w[4] > middle), key=lambda w: w[0]):
+                light.wheel(kit, *w, up=roll)
 
 
-def _ground(doc, kit, b, bg):
-    """The shadow the baseplate throws on the table."""
+def _ground(doc, kit, b, bg, build=None, low=PLATE):
+    """The shadow the baseplate throws on the table, and with it what stands on it. low: how far the table lies below."""
     x0, y0, x1, y1 = b
+    if kit.real:
+        D = [light.swept(x0, y0, x1, y1, light.D, 0, low)]
+        if build is not None:
+            D += light.moved(build.shadows(kit, anim.t()).on(0), light.D[0] * low, light.D[1] * low)
+        light.soft(doc, kit, light.join(D), -low, bg)
+        return
     e = (x1 - x0) * 0.05
     pts = [(x0 + e, y0 + e), (x1 + e * 1.6, y0 + e), (x1 + e * 1.6, y1 + e * 1.6), (x0 + e, y1 + e * 1.6)]
     doc.layers.insert(0, ("Shadow", []))
@@ -598,7 +720,7 @@ def brick_models(rng, W, H, pal=None):
     b = Build(vox, rng, base=_around(vox), base_col=plate)
     doc = Doc(W, H, bg)
     kit = b.kit(doc, W, H, 0.82)
-    _ground(doc, kit, b.base, bg)
+    _ground(doc, kit, b.base, bg, b)
     b.draw(kit, anim.t())
     title = f"{label} Built From {name} Toy Bricks on a Studded Baseplate, Isometric 3D Building Block {label}, Playful Construction Toy Illustration"
     return doc, _say("brick_models", f"Toy Brick {label}", title, [f"{label} Made of Toy Bricks", f"Building Block {label}", f"Isometric Brick {label}"], f"A {label.lower()} built brick by brick on a studded plate.",
@@ -714,17 +836,21 @@ def brick_town(rng, W, H, pal=None):
     b = Build(v, rng, base=(-1, -1, size + 1, size + 1), base_col=tar)
     doc = Doc(W, H, bg)
     kit = b.kit(doc, W, H, 0.9)
-    _ground(doc, kit, b.base, bg)
+    _ground(doc, kit, b.base, bg, b, 2 * PLATE)
     kit.box(-1, -1, -PLATE * 2, size + 2, size + 2, PLATE, shade(grass, -0.1))
     b.base = None                                                             # laid by hand: roads and lots in plates of their own
     kit.box(-1, -1, -PLATE, size + 2, size + 2, PLATE, "#C9CDD4")
     lay = _merge(ground, rng, 0, [(4, 4), (2, 4), (4, 2), (2, 2), (1, 2), (2, 1), (1, 1)])
+    t = anim.t()
+    S = b.shadows(kit, t).on(0) if kit.real else []
     for x, y, dx, dy, c in lay:
         kit.box(x, y, -PLATE, dx, dy, PLATE, c, False, False)
-    t = anim.t()
+        D = light.cut(S, x, y, x + dx, y + dy)
+        if D:
+            kit.put(light.path(D, lambda a, b_: kit.at(a, b_, 0)), light.dim(shade(c, 0.05)))
     flat = {(x, y): c for (x, y), c in ground.items() if c == grass and (t is not None or (x, y, 0) not in v)}
     for (x, y), c in sorted(flat.items(), key=lambda q: q[0][0] + q[0][1]):
-        kit.stud(x + 0.5, y + 0.5, 0, c)
+        kit.stud(x + 0.5, y + 0.5, 0, c, dark=bool(S and light.inside(S, x + 0.5, y + 0.5)))
     b.draw(kit, t)
     title = f"Isometric Toy Brick Town in {name} Colors, Building Block City With Houses, Towers, Trees and Cars, Playful Construction Toy Cityscape"
     return doc, _say("brick_town", "Toy Brick Town", title, [f"{name} Brick City", "Building Block Town", "Isometric Toy City"], "A little town of toy bricks with houses, towers, trees and cars.",
@@ -798,7 +924,7 @@ def brick_land(rng, W, H, pal=None):
     b = Build(vox, rng, hz=hz, base=(0, 0, n, n), base_col=c[0], solid=anim.t() is not None)
     doc = Doc(W, H, bg)
     kit = b.kit(doc, W, H, 0.88)
-    _ground(doc, kit, (0, 0, n, n), bg)
+    _ground(doc, kit, (0, 0, n, n), bg, b)
     b.draw(kit, anim.t())
     what = {"Island": "Tropical Island", "Autumn": "Autumn Hills", "Desert": "Desert Oasis", "Winter": "Snowy Winter Mountains", "Volcano": "Volcano Island", "Candy": "Candy Colored Fantasy Island"}[land]
     title = f"{what} Built From Toy Bricks, Isometric 3D Landscape of Studded Plates With Sea, Hills and Trees, Building Block Terrain"
@@ -816,6 +942,31 @@ def _ramp_of(rng, cols):
     for a, b in zip(L, L[1:]):
         out += [a, mix(a, b, 0.5)]
     return out + [L[-1]]
+
+
+def _lit_column(kit, cell, u, v, z, lo, ro, c):
+    """The light on one column of the field: what its neighbours throw on it, dark corners, bright edges, and its stud."""
+    at, tc = kit.at, shade(c, 0.05)
+    for back, x0, y0, x1, y1 in ((cell.get((u - 1, v)), 0, 0, 0.2, 1), (cell.get((u, v - 1)), 0, 0, 1, 0.2)):
+        if back and back[0] > z + 0.05:
+            kit.put(polygon([at(u + x0, v + y0, z), at(u + x1, v + y0, z), at(u + x1, v + y1, z), at(u + x0, v + y1, z)]), light.dim(tc, 0.14))
+    if z - lo > 0.05:
+        light.edge(kit, (u, v + 1, z), (u + 1, v + 1, z), shade(c, 0.38))
+    if z - ro > 0.05:
+        light.edge(kit, (u + 1, v + 1, z), (u + 1, v, z), shade(c, 0.20))
+    for low, a, b, tone in ((lo, (u, v + 1), (u + 1, v + 1), -0.13), (ro, (u + 1, v + 1), (u + 1, v), -0.29)):
+        if z - low > 0.3:
+            kit.put(polygon([at(*a, low), at(*b, low), at(*b, low + 0.16), at(*a, low + 0.16)]), light.dim(shade(c, tone), 0.16))
+    rings = []
+    for i in range(0, 5):
+        for j in range(0, 3):
+            q = cell.get((u - i, v + j)) if i or j else None
+            if q and q[0] - z > max(0.0, (i - 1) / light.D[0], (j - 1) / -light.D[1]) + 0.02:
+                rings.append(light.swept(u - i, v + j, u - i + 1, v + j + 1, light.D, 0, q[0] - z))
+    D = light.cut(light.join(rings), u, v, u + 1, v + 1) if rings else []
+    if D:
+        kit.put(light.path(D, lambda a, b: at(a, b, z)), light.dim(tc))
+    kit.stud(u + 0.5, v + 0.5, z, shade(c, 0.03), dark=bool(D and light.inside(D, u + 0.5, v + 0.5)))
 
 
 def brick_waves(rng, W, H, pal=None):
@@ -866,7 +1017,10 @@ def brick_waves(rng, W, H, pal=None):
         if z - ro > 0.01:
             kit.box(u, v, ro, 1, 1, z - ro, c, False, True, False, PLATE * 3)
         kit.box(u, v, z, 1, 1, 0, c, False, False, True)
-        kit.stud(u + 0.5, v + 0.5, z, c)
+        if kit.real:
+            _lit_column(kit, cell, u, v, z, lo, ro, c)
+        else:
+            kit.stud(u + 0.5, v + 0.5, z, c)
     what = {"swell": "Rolling Waves", "ripple": "Round Ripples", "hills": "Soft Hills", "steps": "Stepped Pyramids"}.get(kind, "Rolling Waves")
     title = f"{name} Toy Brick Field in {what}, Isometric 3D Building Block Pattern With Round Studs, Playful Abstract Background"
     return doc, _say("brick_waves", "Field of Toy Bricks", title, [f"{name} Brick Waves", "Building Block Background", f"Toy Bricks in {what}"], "A page full of studded columns that stand in waves.",
@@ -976,10 +1130,15 @@ def brick_mosaic(rng, W, H, pal=None):
     rim = max(0.6, s * 0.024) * params.get().stroke
     for x, y, dx, dy, c in _merge(grid, rng, 0, [(4, 4), (2, 4), (4, 2), (2, 2), (1, 2), (2, 1), (1, 1)]) if anim.t() is None else [(x, y, 1, 1, c) for (x, y), c in sorted(grid.items())]:
         doc.add("Plates", Shape(rect(ox + x * s, oy + y * s, dx * s, dy * s), fill=c, stroke=joint(c), width=rim, join="miter"))
+        if light.real():
+            light.plate_above(doc.layer("Plates").append, ox + x * s, oy + y * s, dx * s, dy * s, s, c)
     r = s * 0.31
     shine = {c: (shade(c, -0.26), shade(c, 0.10), shade(c, 0.42)) for c in set(grid.values())}
     for (i, j), c in sorted(grid.items()):
         cx, cy = ox + (i + 0.5) * s, oy + (j + 0.5) * s
+        if light.real():
+            light.stud_above(doc.layer("Studs").append, cx, cy, s, c, len(grid) < 3000)
+            continue
         low, top, lit = shine[c]
         doc.add("Studs", Shape(circle(cx + s * 0.055, cy + s * 0.075, r * 1.03), fill=low))
         doc.add("Studs", Shape(circle(cx, cy, r), fill=top))
@@ -1035,7 +1194,7 @@ def brick_letters(rng, W, H, pal=None):
     b = Build(vox, rng, base=(-2, -3, wide + 2, 6), base_col=plate)
     doc = Doc(W, H, bg)
     kit = b.kit(doc, W, H, 0.88)
-    _ground(doc, kit, b.base, bg)
+    _ground(doc, kit, b.base, bg, b)
     b.draw(kit, anim.t())
     nice = word.title()
     title = f"{nice} in Letters Built From {name} Toy Bricks, Isometric 3D Building Block Typography on a Studded Brick Wall, Playful Lettering"
@@ -1082,6 +1241,7 @@ GENERATORS = {k: globals()[k] for k in STYLES}
 # what can be chosen for them on the Create page: (styles, [(setting, what it is called, {value: name})])
 _ANY = {"auto": "Random"}
 _COLORS = ("brk_colors", "Bricks", {**_ANY, "classic": "Classic bright", "pastel": "Pastel", "candy": "Candy", "neon": "Neon", "ocean": "Ocean", "earth": "Earth", "retro": "Seventies", "mono": "Black and white", **{k: SETS[k][0] for k in NEWER}})
+_FINISH = ("brk_finish", "Finish", {"auto": "Like real plastic", "flat": "Clean and flat"})
 _BACK = ("brk_back", "Background", {**_ANY, "light": "Light", "dark": "Dark"})
 OPTIONS = (
     (("brick_models",), [("brk_what", "What is built", {**_ANY, **{k: v[0] for k, v in THINGS.items()}}), _COLORS, _BACK]),
@@ -1090,3 +1250,4 @@ OPTIONS = (
     (("brick_waves",), [("brk_wave", "They stand in", {**_ANY, "swell": "Waves", "ripple": "Ripples", "hills": "Hills", "steps": "Pyramids"}), _COLORS]),
     (("brick_mosaic",), [("brk_picture", "Picture", {**_ANY, **{k: v[0] for k, v in PICTURES.items()}}), _COLORS]),
 )
+OPTIONS = tuple((styles, [*rows, _FINISH]) for styles, rows in OPTIONS)

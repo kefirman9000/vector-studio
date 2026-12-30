@@ -8,8 +8,8 @@
 Designs made before (params.word_set below 7) choose from the things there were then."""
 import math
 
-from . import anim, bricks, bricks2, params, pixelfont
-from .bricks import (_ANY, _BACK, _COLORS, _apart, _around, _ball, _colors, _ground, _merge, _pick, _say, _solid, BLACK, BRICK, Build, GLASS, GREENS, joint, Kit, LEAF, STONE, WHITE, WOOD)
+from . import anim, bricklight as light, bricks, bricks2, params, pixelfont
+from .bricks import (_ANY, _BACK, _COLORS, _FINISH, _apart, _around, _ball, _colors, _ground, _merge, _pick, _say, _solid, BLACK, BRICK, Build, GLASS, GREENS, joint, Kit, LEAF, STONE, WHITE, WOOD)
 from .bricks2 import _picture, _pot, _put, _wheel, _window, BLUE, ORANGE, PINK, RED, YELLOW
 from .core import Doc, Shape, circle, luminance, rect, shade
 from .worldmask import land
@@ -708,7 +708,7 @@ def brick_business(rng, W, H, pal=None):
     b = Build(v, rng, base=_around(v), base_col=plate)
     doc = Doc(W, H, bg)
     kit = b.kit(doc, W, H, 0.84)
-    _ground(doc, kit, b.base, bg)
+    _ground(doc, kit, b.base, bg, b)
     b.draw(kit, anim.t())
     label, words, what = IDEAS[kind]
     title = f"{what} Built From {name} Toy Bricks, Isometric 3D Building Block Business Infographic, Playful Startup and Finance Illustration"
@@ -725,9 +725,14 @@ def _studs(doc, grid, s, ox, oy, rng, big=((4, 4), (2, 4), (4, 2), (2, 2), (1, 2
     laid = _merge(grid, rng, 0, list(big)) if anim.t() is None else [(x, y, 1, 1, c) for (x, y), c in sorted(grid.items())]
     for x, y, a, b, c in laid:
         doc.add("Plates", Shape(rect(ox + x * s, oy + y * s, a * s, b * s), fill=c, stroke=joint(c), width=rim, join="miter"))
+        if light.real() and len(grid) < 3000:
+            light.plate_above(doc.layer("Plates").append, ox + x * s, oy + y * s, a * s, b * s, s, c)
     r, tone = s * 0.31, {c: (shade(c, -0.26), shade(c, 0.10), shade(c, 0.42)) for c in set(grid.values())}
     for (i, j), c in sorted(grid.items()):
         x, y = ox + (i + 0.5) * s, oy + (j + 0.5) * s
+        if light.real():
+            light.stud_above(doc.layer("Studs").append, x, y, s, c, shine and len(grid) < 3000)
+            continue
         low, top, lit = tone[c]
         doc.add("Studs", Shape(circle(x + s * 0.055, y + s * 0.075, r * 1.03), fill=low))
         doc.add("Studs", Shape(circle(x, y, r), fill=top))
@@ -936,3 +941,4 @@ OPTIONS = (
     (("brick_alphabet",), [("brk_abc", "Which", {**_ANY, "all": "Letters and numbers", "letters": "Letters", "numbers": "Numbers"}), _COLORS, _BACK]),
     (("brick_map",), [("brk_map", "The land", {**_ANY, "one": "One color", "parts": "Every continent its own", "bands": "In bands"}), _COLORS, _BACK]),
 )
+OPTIONS = tuple((styles, [*rows, _FINISH]) for styles, rows in OPTIONS)

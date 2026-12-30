@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.288.0
+
+- **Toy bricks look like real plastic** (all toy brick styles): light from one side, with true shadows that bricks throw on one another, on the baseplate and softly on the table. Corners and the foot of walls are darker, edges catch the light, studs are round and shiny, windows have a glare, and no two bricks are quite the same shade.
+- **Round wheels** with tires and rims on the car, truck, school bus, fire truck, tractor and steam train.
+- In videos the shadows move with the bricks and fade the higher these are.
+- New option **Finish**: "Like real plastic" or "Clean and flat", the look they had before. Designs you made before stay as they are.
+
 ## 1.287.0
 
 - **New uses for toy bricks** (Retro 3D & dither, Toy bricks), five styles:
