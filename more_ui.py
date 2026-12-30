@@ -72,7 +72,8 @@ _LOFI_ROWS = [("lofi_with", "What is with it", {"Random": "auto", "Balls": "ball
 _GLOW = ("blob_look", "Look", _turn(clay.LOOKS))
 LOOKS = (
     *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS + radiant2.OPTIONS + radiant3.OPTIONS + trippy.OPTIONS + bricks.OPTIONS + bricks2.OPTIONS + bricks3.OPTIONS),
-    (("fractal_dive",), [("dive_shape", "Shape", _turn(geoart108.SHAPES)), ("dive_look", "Look", _turn(geoart108.LOOKS)), ("dive_speed", "Speed (video)", _turn(geoart108.SPEEDS))]),
+    (("fractal_dive",), [("dive_shape", "Shape", _turn(geoart108.SHAPES)), ("dive_look", "Look", _turn(geoart108.LOOKS)), ("dive_color", "Colors", _turn(geoart108.COLORS)), ("dive_pulse", "How strong the pulses are", _turn(geoart108.PULSES)),
+                         ("dive_speed", "Speed (video)", _turn(geoart108.SPEEDS)), ("dive_way", "We fly (video)", _turn(geoart108.WAYS)), ("dive_turn", "The view turns (video)", _turn(geoart108.TURNS))]),
     (("lava_classic",), [("lamp_wax", "Wax", _turn(geoart107.WAXES)), ("lamp_metal", "Metal", _turn(geoart107.METALS)), ("lamp_dots", "Base", _turn(geoart107.DOTS)), ("lamp_room", "Where it stands", _turn(geoart107.ROOMS)),
                          ("lamp_many", "How many", _turn(geoart107.MANY)), ("lamp_look", "Look", _turn(geoart107.LOOKS))]),
     (("stripe_cloth",), [("stripe_move", "Movement (video)", _turn(geoart67.STRIPE_MOVES))]),

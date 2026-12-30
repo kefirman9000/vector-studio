@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.286.0
+
+- **Endless zoom into a fractal** (Retro 3D & dither, was "into a fractal cube"):
+  - **Nothing pops any more**: small holes fade in over a much longer stretch, the inside of the cube no longer changes where the video loops, and upright edges move evenly.
+  - **Nine new shapes**: checkered cube, triangle of towers, lightning spirals, curling spirals, frost ferns, and triangles, squares, snowflakes and stars that hold themselves.
+  - **Colors that move**: pulses of light, a running rainbow, bright rainbow pulses, a rainbow glow from inside, or colors that slowly turn. The pulses can be soft or strong, and your own colors take the place of the rainbow.
+  - **Fly out** instead of in, and let the view turn to the left or right.
+  - Normal speed is a little calmer. Designs you saved before keep their shape and colors.
+
 ## 1.285.1
 
 - **The psychedelic eyes and hearts are redrawn from scratch.** **Psychedelic eyes** now have lids, lashes and a kaleidoscope for an iris: in a sunburst, dripping color, or many in rows. **Psychedelic hearts** come as echoing bands with chains of dots, a checkerboard vortex or a melting heart. Pick one under "Eyes" and "Hearts" on the Create page. Designs made with these two styles in 1.285.0 look different when they are drawn again.

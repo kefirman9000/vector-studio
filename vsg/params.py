@@ -101,6 +101,11 @@ class RenderParams:
     dive_shape: str = "auto"      # the endless zoom into a fractal (geoart108): its shape, look, how fast
     dive_look: str = "auto"
     dive_speed: str = "auto"
+    dive_color: str = "auto"      #   what its colours do (geoart108.COLORS), how strongly the light pulses, which way we fly, whether the view turns
+    dive_pulse: str = "auto"
+    dive_way: str = "auto"
+    dive_turn: str = "auto"
+    dive_set: int = 2             #   1: made when there were only cubes and nothing but their own colours
     eye_look: str = "auto"        # eyeballs in videos: auto | glide | jump (they leap from one thing to the next, as eyes do)
     eye_sync: str = "auto"        #   auto: each looks about for itself | together: all at the same thing
     ball_scale: float = 1.0       #   and how large, from 0.2 to 3.5
@@ -185,6 +190,8 @@ class RenderParams:
         old = {"word_set": 1} if d and "blend_way" in d and "word_set" not in d else {}          # saved whole, before there were two
         if d and "blend_way" in d and "ball_move" not in d:
             old["ball_move"] = "classic"
+        if d and "blend_way" in d and "dive_set" not in d:
+            old["dive_set"] = 1
         return cls(**{k: v for k, v in (d or {}).items() if k in names}, **old)
 
 
