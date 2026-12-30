@@ -539,6 +539,9 @@ GENERATORS.update(_g103.METALS)
 from . import volt as _volt  # noqa: E402  made of lightning
 STYLES.update(_volt.METAL)
 GENERATORS.update(_volt.METALS)
+from . import blaze as _blaze  # noqa: E402  made of fire
+STYLES.update(_blaze.METAL)
+GENERATORS.update(_blaze.METALS)
 
 
 def _pressed(make):

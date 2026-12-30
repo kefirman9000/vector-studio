@@ -139,6 +139,11 @@ class RenderParams:
     volt_look: str = "auto"
     volt_color: str = "auto"
     volt_sky: str = "auto"
+    blaze_type: str = "auto"      # letters made of fire (blaze.py); its look, its colours, how high it burns, what is behind it
+    blaze_look: str = "auto"
+    blaze_color: str = "auto"
+    blaze_many: str = "auto"
+    blaze_sky: str = "auto"
     fire_top: str = "none"        # and fire (flames.py): what burns, its colour, how high, how it is drawn
     fire_color: str = "auto"
     fire_many: str = "auto"

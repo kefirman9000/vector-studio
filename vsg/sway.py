@@ -15,7 +15,7 @@ MOVES = {"auto": "Random", "tilt": "3D tilt, side to side", "nod": "3D tilt, up 
 TURN, TIP = math.radians(16), math.radians(7)
 WAYS = {"tilt": "sway", "nod": "nod", "circle": "circle", "float": "float", "hover": "hover", "wiggle": "wiggle", "bang": "bang", "quake": "quake"}      # and what the videos call them
 TURNS = tuple(WAYS.values())
-CARD = {"metal_volt", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "graf_sticker", "graf_wall"}      # pictures that turn as a whole
+CARD = {"metal_volt", "metal_laser", "metal_blaze", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "graf_sticker", "graf_wall"}      # pictures that turn as a whole
 CARD_ROOM, CARD_TURN = 1.17, math.radians(11)
 ROOM = 1.30                                                                   # how much larger a page is drawn, so that its ends never show
 

@@ -191,7 +191,14 @@ def over_frame(a, spec, seed, t, secs):
         for x, y, r in _rings(L, kind):
             cv.circle(q, (round(x * h * 16), round(y * h * 16)), max(16, round(r * h * 16)), 255, -1, cv.LINE_AA, 4)
         keep = q.astype(np.float32) / 255
-    cols = HEAT[col]
+    return lay_frame(a, L, H, S, look, HEAT[col], keep)
+
+
+def lay_frame(a, L, H, S, look, cols, keep):
+    """These flames and sparks on a frame. keep: what stands before them, 0..1."""
+    h, w = a.shape[:2]
+    cv = anim.opencv()
+    up = lambda A, how=Image.BILINEAR: np.asarray(Image.fromarray(A.astype(np.float32)).resize((w, h), how))
     if look in ("dither", "pixel"):
         C, on = _cells(H, S, cols, look)
         y, x = np.arange(h) * C.shape[0] // h, np.arange(w) * C.shape[1] // w
@@ -228,14 +235,8 @@ def over_frame(a, spec, seed, t, secs):
 
 def dress(doc, info, spec, seed):
     """Fire on a finished picture, in shapes."""
-    import pyclipper as pc
-
-    from .core import Shape, mix
     from .export import render
-    from .geoart import AND, SUB
-    from .geoart63 import _loops
-    from .geoart68 import _page
-    from .overprint import SC, _clip, _to_path
+    from .overprint import SC
     if info is not None:
         tags = list(info.get("tags", []))
         info["tags"] = tags[:4] + [q for q in ("fire", "flames", "burning", "hot", "blaze") if q not in tags] + tags[4:]
@@ -249,16 +250,38 @@ def dress(doc, info, spec, seed):
     kind, col, many, look = _chosen(spec, seed, len(L.balls))
     M = L.M > 0
     H, S = _field(L, kind, many, int(seed or 0), None, 10.0, M)
-    cols, page = HEAT[col], _page(W, Hp)
-    put = lambda G, c: G and doc.add("Fire", Shape(_to_path(G), fill=c, evenodd=True))
-    k = Hp / ROWS
+    letters = list(area(M, 0.55, Hp / ROWS, 3)) if L.calm or L.told else []
+    ring = lambda x, y, r, n=90: [(int((x + r * math.cos(TAU * i / n)) * Hp * SC), int((y + r * math.sin(TAU * i / n)) * Hp * SC)) for i in range(n)]
+    return lay(doc, L, H, S, look, HEAT[col], letters + [ring(*q) for q in _rings(L, kind)])
 
-    def area(F, q, big=2):
-        F = np.asarray(Image.fromarray(np.pad(F.astype(np.float32), 2, mode="edge")).resize(((F.shape[1] + 4) * big, (F.shape[0] + 4) * big), Image.BICUBIC))
-        return pc.SimplifyPolygons([[(int(((x + 0.5) / big - 2) * k * SC), int(((y + 0.5) / big - 2) * k * SC)) for x, y in r] for r in _loops(F, q) if len(r) > 5], pc.PFT_EVENODD)
-    letters = list(area(M, 0.55, 3)) if L.calm or L.told else []
+
+def area(F, q, k, big=2):
+    """Where a field is above q, as outlines on the page. k: how large its places are there."""
+    import pyclipper as pc
+
+    from .geoart63 import _loops
+    from .overprint import SC
+    F = np.asarray(Image.fromarray(np.pad(F.astype(np.float32), 2, mode="edge")).resize(((F.shape[1] + 4) * big, (F.shape[0] + 4) * big), Image.BICUBIC))
+    return pc.SimplifyPolygons([[(int(((x + 0.5) / big - 2) * k * SC), int(((y + 0.5) / big - 2) * k * SC)) for x, y in r] for r in _loops(F, q) if len(r) > 5], pc.PFT_EVENODD)
+
+
+def tone(cols, q):
+    """The colour of fire that is so hot."""
+    from .core import mix
+    j = max(0, min(3, int(np.searchsorted(STOPS, q)) - 1))
+    return mix(cols[j], cols[j + 1], (q - STOPS[j]) / (STOPS[j + 1] - STOPS[j]))
+
+
+def lay(doc, L, H, S, look, cols, letters):
+    """These flames and sparks on a picture, in shapes. letters: outlines of what stands before them."""
+    from .core import Shape, mix
+    from .geoart import AND, SUB
+    from .geoart68 import _page
+    from .overprint import SC, _clip, _to_path
+    W, Hp = doc.width, doc.height
+    page, k = _page(W, Hp), Hp / ROWS
+    put = lambda G, c: G and doc.add("Fire", Shape(_to_path(G), fill=c, evenodd=True))
     dot = lambda x, y, r, n=12: [(int((x + r * math.cos(TAU * i / n)) * Hp * SC), int((y + r * math.sin(TAU * i / n)) * Hp * SC)) for i in range(n)]
-    letters = letters + [dot(*q, 90) for q in _rings(L, kind)]
     if look in ("dither", "pixel"):
         C, on = _cells(H, S, cols, look)
         for c, R in bolts.runs(C, on, L.w).items():
@@ -272,8 +295,7 @@ def dress(doc, info, spec, seed):
         steps = []
         for i in range(n):
             q = 0.05 + 0.88 * (i / (n - 1)) ** 1.15
-            j = max(0, min(3, int(np.searchsorted(STOPS, q)) - 1))
-            c = mix(cols[j], cols[j + 1], (q - STOPS[j]) / (STOPS[j + 1] - STOPS[j]))
+            c = tone(cols, q)
             if L.calm:                                                        # its tips fade into the page
                 base = "#%02X%02X%02X" % tuple(int(v) for v in L.page)
                 c = mix(base, c, min(1.0, 0.30 + q / 0.30))
@@ -281,7 +303,7 @@ def dress(doc, info, spec, seed):
                 continue
             steps.append((q, c))
     for q, c in steps:
-        G = _clip(area(H, q), page, AND)
+        G = _clip(area(H, q, k), page, AND)
         put(_clip(G, letters, SUB) if letters else G, c)
     for z, c in ((1.9, cols[2]), (1.0, cols[4] if not L.light else cols[1])):
         put(_clip([dot(x, y, r * z) for x, y, r, b in S if b > 0.12], page, AND), c)

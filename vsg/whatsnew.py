@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.297.0": [("Metal band logos", "metal_blaze"), ("Metal band logos", "metal_laser")],
     "1.295.0": [("Retro 3D & dither", "brick_planets"), ("Retro 3D & dither", "brick_drift")],
     "1.293.0": [("Retro 3D & dither", "brick_blob"), ("Retro 3D & dither", "brick_lava")],
     "1.292.0": [("Retro 3D & dither", "brick_free")],

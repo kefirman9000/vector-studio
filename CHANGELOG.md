@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.297.0
+
+- **New style: Letters made of fire** (Metal band logos). Bold burning strokes, or thorny letters and your own logo in flames; in videos they burn and sparks fly up. Six colors, low to high; as glowing fire, flat cartoon flames, dithered or big pixels; before rising smoke, its own glow or plain black.
+- **New style: Letters drawn by lasers**. Beams from below draw the word again and again; one or two colors, in haze or on black, and in the other looks of the lightning letters.
+
 ## 1.296.0
 
 - **Much faster videos** of the toy bricks in space (blobs, lava lamps, planets, letters): every thing is drawn once for each new shape and then only moved, instead of being built anew for every picture. A letters video at 60 pictures a second takes about an eighth of the time per picture, planets less than half. They also glide at the full 60 now.

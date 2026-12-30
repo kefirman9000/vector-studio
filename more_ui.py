@@ -6,10 +6,10 @@ from tkinter import colorchooser, ttk
 from PIL import Image, ImageTk
 
 from vsg import params as params_
-from vsg import anim, batch, blobfx, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, clay, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, mosh, picks, press, radiant, radiant2, radiant3, ratings, trippy, versions, volt
+from vsg import anim, batch, blaze, blobfx, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, clay, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, mosh, picks, press, radiant, radiant2, radiant3, ratings, trippy, versions, volt
 
 FAVORITES = "Favorites"
-OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "liquid_mind")        # styles that can take a logo of the user's own
+OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "metal_laser", "metal_blaze", "liquid_mind")        # styles that can take a logo of the user's own
 ILLUSIONS = set(anim.TURNING) | {"orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors"}
 # option rows that only some styles have: (styles, [(setting, what it is called, {name: value})])
 _ILLU = [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "normal", "Faster": "fast"}),
@@ -90,7 +90,8 @@ LOOKS = (
     (("lava_classic",), [("lamp_wax", "Wax", _turn(geoart107.WAXES)), ("lamp_metal", "Metal", _turn(geoart107.METALS)), ("lamp_dots", "Base", _turn(geoart107.DOTS)), ("lamp_room", "Where it stands", _turn(geoart107.ROOMS)),
                          ("lamp_many", "How many", _turn(geoart107.MANY)), ("lamp_look", "Look", _turn(geoart107.LOOKS))]),
     (("stripe_cloth",), [("stripe_move", "Movement (video)", _turn(geoart67.STRIPE_MOVES))]),
-    (("metal_volt",), [("volt_type", "The letters", _turn(volt.TYPES)), ("volt_look", "Look", _turn({k: v for k, v in bolts.LOOKS.items() if k != "jpeg"})), ("volt_color", "Color", _turn(volt.COLORS)), ("volt_sky", "The sky", _turn(volt.SKIES))]),
+    (("metal_blaze",), [("blaze_type", "The letters", _turn(blaze.TYPES)), ("blaze_look", "Look", _turn(blaze.LOOKS)), ("blaze_color", "Color", _turn(flames.COLORS)), ("blaze_many", "How high it burns", _turn(flames.MANY)), ("blaze_sky", "Behind it", _turn(blaze.SKIES))]),
+    (("metal_volt", "metal_laser"), [("volt_type", "The letters", _turn(volt.TYPES)), ("volt_look", "Look", _turn({k: v for k, v in bolts.LOOKS.items() if k != "jpeg"})), ("volt_color", "Color", _turn(volt.COLORS)), ("volt_sky", "The sky", _turn(volt.SKIES))]),
     (("dot_eyes",), _ILLU[:2] + [_MOVE, _HOW_MANY]),
     (("grind_marbles", "haze_marbles", "grind_mirrors"), _BALLS),
     (("grind_lofi", "graf_lofi"), _BALLS + _LOFI_ROWS),
