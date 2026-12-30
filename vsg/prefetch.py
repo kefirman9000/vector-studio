@@ -24,6 +24,20 @@ def _lower_priority():
             os.nice(5)
     except Exception:
         pass
+    threading.Thread(target=_end_with_app, daemon=True).start()
+
+
+def _end_with_app():
+    """If the app ends without saying so (a crash, or ended in the Task Manager), its drawing processes don't stay behind."""
+    try:
+        import multiprocessing as mp
+        from multiprocessing.connection import wait
+        app = mp.parent_process()
+        if app is not None:
+            wait([app.sentinel])
+            os._exit(0)
+    except Exception:
+        pass
 
 
 def _warm_job():
@@ -160,6 +174,11 @@ class _Line:
 
 
 _ahead, _now = _Line(lambda: pool()), _Line(lambda: _card_pool())
+
+
+def running():
+    """The worker processes, if the app has started them (None = not started, or they can't be)."""
+    return None if _broken else _pool
 
 
 def ready():

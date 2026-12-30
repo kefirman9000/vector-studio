@@ -197,8 +197,15 @@ def even(img):
     rnd = np.random.default_rng(7)
     grain = (rnd.random((256, 256)) + rnd.random((256, 256)) - 1.0).astype(np.float32) * 1.35
 
+    try:
+        import cv2
+    except ImportError:
+        cv2 = None
+
     def box(Q, k):
         """Mean over (2 k + 1)^2 places."""
+        if cv2 is not None:                                                   # the same sums, many times as fast
+            return cv2.boxFilter(Q, cv2.CV_32F, (2 * k + 1, 2 * k + 1), borderType=cv2.BORDER_REPLICATE)
         for ax in (0, 1):
             P = np.concatenate([np.repeat(np.take(Q, [0], ax), k + 1, ax), Q, np.repeat(np.take(Q, [-1], ax), k, ax)], ax)
             C = np.cumsum(P, ax, dtype=np.float64)

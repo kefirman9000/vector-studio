@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.280.1
+
+- **Saving is much faster**: designs are saved several at a time by the drawing processes the app already has, both the ones you kept and whole batches. The files are the same as before.
+- **Pictures with soft shading** are evened out about three times as fast when they are saved.
+- If the app ever crashes, its drawing processes end with it and no longer stay in memory.
+
 ## 1.280.0
 
 - **Toy bricks** (Retro 3D & dither, a group of its own in the Group menu): seven new styles made of plastic building bricks with round studs, all with video.

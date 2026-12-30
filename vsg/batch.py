@@ -773,8 +773,73 @@ def every_flag(style, codes, W, H, seed=None, same=True, rp=None, mood="random")
     return out
 
 
+_NEEDS = ("category", "style", "seed", "season", "mood", "params", "W", "H", "sig", "set_n", "file_name", "meta_override")
+
+
+def _save_part(c, n, total, folder, args):
+    """Runs in a worker: write the files of one design to a folder of its own. Returns what export() needs to add them to the batch."""
+    said = []
+    got = export([c], progress=lambda msg="", **kw: said.append((msg, kw)), check_history=False, _part=(folder, n, total), **args)
+    return dict(got, said=said)
+
+
+def _move_in(src, dst):
+    """Move the files of one design into the batch's folders."""
+    import shutil
+    import time as _t
+    for d, _dirs, files in os.walk(src):
+        to = os.path.normpath(os.path.join(dst, os.path.relpath(d, src)))
+        os.makedirs(to, exist_ok=True)
+        for f in files:
+            a, b = os.path.join(d, f), os.path.join(to, f)
+            if f == "Fonts used.txt" and os.path.exists(b):          # a list all designs add to
+                with open(a, encoding="utf-8") as fh:
+                    new = fh.read().splitlines()
+                with open(b, encoding="utf-8") as fh:
+                    have = set(fh.read().splitlines())
+                with open(b, "a", encoding="utf-8") as fh:
+                    fh.writelines(ln + "\n" for ln in new if ln not in have)
+                continue
+            for k in range(6):
+                try:
+                    os.replace(a, b)
+                    break
+                except PermissionError:                             # a virus scanner is looking at it
+                    if k == 5:
+                        shutil.copyfile(a, b)
+                    else:
+                        _t.sleep(0.1 * (k + 1))
+    shutil.rmtree(src, ignore_errors=True)
+
+
+def _parts(cands, out, args, should_stop):
+    """Have the app's drawing processes save the designs, several at a time. Yields (n, what _save_part gave) in order; None in place of
+    that when it didn't work: the caller makes that design itself. Nothing at all when there are no such processes."""
+    from . import prefetch
+    pool = prefetch.running()
+    if pool is None or len(cands) < 2:
+        return
+    most = max(1, getattr(pool, "_max_workers", 2) - 1)              # one stays free for what is on the screen
+    waiting, nxt = {}, 0
+    for i in range(len(cands)):
+        while nxt < len(cands) and len(waiting) < most and not should_stop():
+            c = {k: cands[nxt][k] for k in _NEEDS if k in cands[nxt]}
+            try:
+                waiting[nxt] = pool.submit(_save_part, c, nxt, len(cands), os.path.join(out, ".parts", str(nxt)), args)
+            except Exception:                                       # the processes are gone
+                waiting[nxt] = None
+            nxt += 1
+        if i not in waiting:                                        # stopped: the ones that were begun are in
+            return
+        f = waiting.pop(i)
+        try:
+            yield i, f.result() if f is not None else None
+        except Exception:
+            yield i, None
+
+
 def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, should_stop=lambda: False,
-           check_history=True, sites=("adobe",), split_icons=False, swatches=False, formats=None):
+           check_history=True, sites=("adobe",), split_icons=False, swatches=False, formats=None, _part=None):
     """Write the kept candidates for the chosen sites, plus previews and a report. Every design is saved once: one EPS,
     one JPG (and a ZIP of both where a site wants that) in shared folders that all sites upload from: sites/EPS,
     sites/JPG, sites/ZIP and each site's spreadsheet in sites/CSV.
@@ -812,13 +877,16 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         root = os.path.join(out_root, datetime.date.today().isoformat())
     elif fm.get("folders") == "category":
         root = os.path.join(out_root, re.sub(r"[^A-Za-z0-9 _-]", "", "Mixed" if mixed else category).strip().replace(" ", "_") or "batch")
-    os.makedirs(root, exist_ok=True)
+    if not _part:
+        os.makedirs(root, exist_ok=True)
     out_root_files = root
     out = os.path.join(root, f"{tag}_{stamp}")
     k = 2
     while os.path.exists(out):
         out = os.path.join(out_root_files, f"{tag}_{stamp}_{k}")
         k += 1
+    if _part:                       # one design of a batch (see _save_part)
+        out = _part[0]
     pv_dir = os.path.join(out, "previews")
     os.makedirs(pv_dir, exist_ok=True)
     pack = os.path.join(out, "sites")
@@ -959,10 +1027,26 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
 
     used_titles = set()
     sent_styles = []
-    for i, c in enumerate(cands):
-        if should_stop():
+    first, total = (_part[1], _part[2]) if _part else (0, len(cands))
+    done = _parts(cands, out, dict(fmt=fmt, out_root=out_root, embed_xmp=embed_xmp, sites=sites, split_icons=split_icons, swatches=swatches,
+                                   formats=formats), should_stop) if not _part else iter(())
+    for i, c in enumerate(cands, first):
+        part = next(done, None)
+        if part is None and should_stop():
             log("Stopped by user.")
             break
+        if part and part[1]:                                        # a worker made it
+            got = part[1]
+            if not (used_titles & got["titles"] or used_names & got["names"]):
+                _move_in(os.path.join(out, ".parts", str(i)), out)
+                used_titles |= got["titles"]
+                used_names |= got["names"]
+                records += got["records"]
+                history += got["history"]
+                sent_styles += got["styles"]
+                for msg, kw in got["said"]:
+                    log(msg, **kw)
+                continue
         try:
             rp = params.RenderParams.from_dict(c.get("params") or {})
             mod = CATEGORIES[c["category"]][1]
@@ -1042,11 +1126,16 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                 render(tdoc, 1200).save(os.path.join(extras_dir, base + "-tile.jpg"), quality=90)
             status = ("OK" + (" (notes: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(n)}" for s, n in rec.get("notes", {}).items()) + ")"
                               if rec.get("notes") else "")) if not rec["problems"] else "CHECK: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(p)}" for s, p in rec["problems"].items())
-            log(f"[{i + 1}/{len(cands)}] {base}  ({rec['shapes']} shapes{f', +{made - 1} single icons' if made > 1 else ''})  {status}",
-                preview=prev, meta=meta, done=i + 1, total=len(cands))
+            log(f"[{i + 1}/{total}] {base}  ({rec['shapes']} shapes{f', +{made - 1} single icons' if made > 1 else ''})  {status}",
+                preview=prev, meta=meta, done=i + 1, total=total)
         except Exception as e:           # skip a design whose files can't be made; the rest of the batch goes on
             _design_failed(c.get('category'), c.get('style'), c.get('seed'), c.get('W'), c.get('H'), e, log)
             continue
+    if _part:
+        return {"titles": used_titles, "names": used_names, "records": records, "history": history, "styles": sent_styles}
+    if os.path.isdir(os.path.join(out, ".parts")):
+        import shutil
+        shutil.rmtree(os.path.join(out, ".parts"), ignore_errors=True)
     made_at = datetime.datetime.now()
     for site in sites:
         fname, head, rows = S_.csv_for(site, records)
