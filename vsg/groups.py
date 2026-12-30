@@ -12,6 +12,7 @@ EVERY = "All groups"
 
 # (group, words in the key or the name that send a style there), the first that fits
 RULES = [
+    ("Toy bricks", r"toy brick"),
     ("Motion illusions", r"seem to|motion"),
     ("Letters & words", r"letter|lettering|alphabet|\btype\b|\bwords?\b|numbers|\bsigns?\b"),
     ("Clowns, aliens & robots", r"clown|alien|robot|ufo|toon|cartoon|creature|monster|skull|mascot"),
@@ -42,7 +43,7 @@ PLACED = {
     "Shapes & patterns": "petal_inks ink_grid ink_blocks blob_panels outline_tiles line_panel line_cuts leaded_glass icon_collage geo_blocks poly_blocks ring_quarters quad_lines ogee_lines",
 }
 
-ORDER = ["Op art", "Motion illusions", "Spectrum & gradients", "Tunnels, fractals & kaleidoscopes", "Dither, halftone & glitch", "Liquid, lava & blobs", "3D shapes & tubes",
+ORDER = ["Op art", "Motion illusions", "Spectrum & gradients", "Tunnels, fractals & kaleidoscopes", "Dither, halftone & glitch", "Liquid, lava & blobs", "3D shapes & tubes", "Toy bricks",
          "Isometric & city scenes", "Letters & words", "Clowns, aliens & robots", "Animals, people & faces", "Things, nature & scenes", REST]
 
 # category: (its groups in the order of the menu - the last one takes what fits nowhere -, the rules, the hand-placed)

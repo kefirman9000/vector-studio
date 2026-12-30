@@ -1084,3 +1084,6 @@ GENERATORS.update(_g109.GENERATORS)
 from . import radiant as _radiant  # noqa: E402  petals, poles, halos and dials
 STYLES.update(_radiant.STYLES)
 GENERATORS.update(_radiant.GENERATORS)
+from . import bricks as _bricks  # noqa: E402  toy bricks with studs
+STYLES.update(_bricks.STYLES)
+GENERATORS.update(_bricks.GENERATORS)

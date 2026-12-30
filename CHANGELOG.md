@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.280.0
+
+- **Toy bricks** (Retro 3D & dither, a group of its own in the Group menu): seven new styles made of plastic building bricks with round studs, all with video.
+  - **Things built from toy bricks**: heart, rocket, duck, mushroom, tree, house, cactus, robot, castle, whale, cat, ice cream, birthday cake and flower.
+  - **Toy brick town**, **Toy brick landscapes** (green island, autumn, desert, winter, volcano, candy) and **Toy brick letters** (type a word). In videos these build themselves brick by brick and come apart again.
+  - **Toy brick field in waves**, **Toy brick mosaic pictures** (sunset, heart, rainbow, flower, mountains and more) and **Falling toy bricks**.
+- **Options for them**: what is built, which land or picture, eight sets of brick colors, light or dark background.
+- The studs are blank, and no brand is named in titles or keywords, as stock sites ask.
+
 ## 1.279.0
 
 - **Grindcore that drips, thick like honey** (Metal logos): a second drip style with an engine of its own. Drops gather at the end of a strand, hang on a thread that gets thinner, tear off, fall and splash into the pool, where rings run away; the thread springs back and leaves small drops behind. The liquid is round and smooth, mirrors two lamps, and see-through jelly bends what is behind it. All the liquid options work with it. "Grindcore that drips" is still there as it was.

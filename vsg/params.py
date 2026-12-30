@@ -128,6 +128,12 @@ class RenderParams:
     rad_bend: str = "auto"        #   straight or bent
     rad_tone: str = "auto"        #   flat, or a light and a darker half
     rad_back: str = "auto"        #   dark or light ground
+    brk_colors: str = "auto"      # toy bricks (bricks.OPTIONS): the colours of the bricks
+    brk_back: str = "auto"        #   light or dark behind them
+    brk_what: str = "auto"        #   what is built
+    brk_land: str = "auto"        #   which landscape
+    brk_wave: str = "auto"        #   how the field of bricks stands
+    brk_picture: str = "auto"     #   which picture is laid from studs
     blob_roll: str = "auto"       # tumbling blobs (geoart109.KINDS): how they are heaped
     fx_b_mix: str = "none"        # single blobs: a ready-made mix of effects (blobfx.MIXES)
     fx_b_own: str = ""            #   and those picked by hand, "number:effect,number:effect"
