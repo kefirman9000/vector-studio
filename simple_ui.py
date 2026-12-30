@@ -29,6 +29,7 @@ PICKS = [
     ("🔷", "Logos", "Logo symbols"),
     ("🤘", "Metal logos", "Metal band logos"),
     ("🎨", "Graffiti", "Graffiti writing"),
+    ("💎", "Bling letters", "Bling lettering"),
     ("💘", "Valentine's", "Valentine's Day"),
     ("🎉", "Holiday scenes", "Holiday scenes"),
     ("🌈", "Backgrounds", "Abstract backgrounds"),
@@ -143,6 +144,7 @@ WORDY = ("brick_letters", "brick_drift", "brick_sign", "grind_marbles", "haze_ma
 LETTERING = {
     "Metal band logos": (("lt_spikes", "Spikes"), ("lt_wings", "Horns & wings"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
     "Graffiti writing": (("lt_spikes", "Sharpness"), ("lt_wings", "Arrows & tails"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
+    "Bling lettering": (("lt_spikes", "Size of the stones"), ("lt_wings", "How far it bends"), ("lt_weight", "Thickness"), ("lt_drips", "Depth of the block"), ("lt_wild", "Sparkles")),
 }
 
 
@@ -705,8 +707,9 @@ class SimpleMode:
             en.pack(side="left")
             en.bind("<KeyRelease>", self._simple_word_typed)
             ttk.Button(pr, text="✕", width=3, command=lambda: (self.s_word.set(""), self._simple_word_go())).pack(side="left", padx=4)
-            ttk.Button(pr, text="🎸 Band pack…", command=self._band_pack).pack(side="left", padx=(4, 0))
-            ttk.Label(box, text="Letters and numbers; short names look best. For designs you sell, don't use the name of a real band.", style="Hint.TLabel").pack(anchor="w")
+            if cat != "Bling lettering":
+                ttk.Button(pr, text="🎸 Band pack…", command=self._band_pack).pack(side="left", padx=(4, 0))
+            ttk.Label(box, text="A / starts a new line: BIG MONEY / WORLD / TOUR. No names of real artists on designs you sell." if cat == "Bling lettering" else "Letters and numbers; short names look best. For designs you sell, don't use the name of a real band.", style="Hint.TLabel").pack(anchor="w")
             self._fx_turn()
             self._s_logo_line()
         elif cat == "Calendars":
@@ -1030,7 +1033,7 @@ class SimpleMode:
             styles = ["locator", "locator3d"]
             rp.place = place
         if cat in LETTERING or pick in WORDY:
-            rp.word = self.s_word.get().strip()[:40]
+            rp.word = self.s_word.get().strip()[:60 if cat == "Bling lettering" else 40]
         if cat in LETTERING and self.s_cat.get() == cat:
             for key, var in self.s_dials.items():
                 setattr(rp, key, round(var.get(), 2))

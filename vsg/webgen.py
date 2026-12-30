@@ -28,6 +28,7 @@ WALL = {
     "Kawaii": ["kawaii_themes"], "Eco & green energy": ["energy", "doodles", "leafframe"], "Zodiac & astrology": ["zodiac_wheel", "zodiac_set"],
     "Video games": ["controllers", "arcade", "iso_game_level"], "Casino & games": ["roulette_wheel", "casino_pattern", "pool_table", "chess_pattern"],
     "Graffiti writing": None,
+    "Bling lettering": None,
     "Spring holidays": ["mardi_gras", "shamrocks", "game_day", "easter_eggs"],
 }
 # styles in those categories that are sheets, screens or signs rather than pictures: only when picked by name
@@ -116,7 +117,7 @@ def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_js
     W, H = int(W), int(H)
     before = iso.SCENES[0]
     edits = {k: v for k, v in json.loads(params_json or "{}").items() if k in EDITABLE}
-    if cat not in ("Metal band logos", "Graffiti writing") and st not in WORDY:
+    if cat not in ("Metal band logos", "Graffiti writing", "Bling lettering") and st not in WORDY:
         edits.pop("word", None)
     if "word" in edits:
         edits["word"] = str(edits["word"]).strip()[:40]

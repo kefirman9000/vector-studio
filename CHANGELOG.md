@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.299.0
+
+- **New category: Bling lettering.** Type a word and get it in heavy jeweled letters, in the manner of nineties rap covers and tour shirts. Six styles: diamonds in gold letters, glitter letters with a deep block, a tour shirt with three stacked lines, a mixtape cover title in a frame of stones, a name on a chain, and polished gold and chrome.
+- A **/** starts a new line: BIG MONEY / WORLD / TOUR.
+- In the options: packed stones, long cut stones, glitter or polished metal; nine kinds of stones; five metals; seven letterings; eight shapes of the word (arch, arc, bulge, wave, growing ...); the direction of the block; and what is behind it (black, white, fire, explosion, smoke, gold dust, dark glow). Sliders for the size of the stones, the bend, the thickness, the depth and the sparkles.
+- **Colors**: pick your own color for the stones, for the metal, for the fog behind it or for a plain page.
+- Your own logo can be set with stones too.
+- **All that metal logos can do in videos**: 3D tilt, hover, headbang and the other moves, fire, lightning, datamoshing, dithering, low quality, liquid blobs on top. The stones flash as the letters turn, and the fire, smoke and explosions behind them move.
+
 ## 1.298.0
 
 - **Toy brick letters afloat** can now have nearly all that the metal logos have ("Show all options"):

@@ -5,9 +5,10 @@ import random
 
 from .core import Doc, Shape, hex_to_rgb, luminance
 
+BLING = {"bling_" + k for k in ("diamond", "glitter", "tour", "cover", "chain", "gold")}      # letters set with stones (bling.py)
 SOLID = {"metal_slam", "metal_roots", "metal_drip", "metal_barbed", "metal_blade", "metal_web", "metal_flame", "metal_hair", "metal_cells", "metal_black", "metal_bones",
          "metal_steel", "metal_gore", "metal_own"}
-GRAF = {"graf_" + k for k in ("dither", "dissolve", "ink", "glitch", "tag", "throw", "piece", "wild", "double")}      # writing that floats before its wall
+GRAF = {"graf_" + k for k in ("dither", "dissolve", "ink", "glitch", "tag", "throw", "piece", "wild", "double")} | BLING      # writing that floats before its wall
 RELIEF = {"phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes"}
 TAU = math.tau
 MOVES = {"auto": "Random", "tilt": "3D tilt, side to side", "nod": "3D tilt, up and down", "circle": "3D tilt, round and round", "float": "Hover and tilt", "hover": "Hover", "wiggle": "Wiggle", "bang": "Headbang", "quake": "Earthquake",
@@ -81,6 +82,8 @@ def card(img, w, h, yaw, pitch, _high=0.0, up=0.0):
 def pose(tt, secs, move="sway", period=7.5, fast=1.0):
     """How it stands at loop time tt: (yaw, pitch, how high it floats 0..1, how far up in short sides of the page). It turns slowly to one side and
     back, nodding a little on the way; or it hovers."""
+    if move == "rest":
+        return 0.0, 0.0, 0.0, 0.0
     if move == "hover":
         a, b = TAU * max(1, round(secs * fast / 4.0)) * tt, TAU * max(1, round(secs * fast / 8.0)) * tt
         return math.radians(4.5) * math.sin(b + 0.7), math.radians(3.0) * math.sin(a + 1.1), 0.5 + 0.5 * math.sin(a), 0.020 * math.sin(a)
@@ -132,6 +135,7 @@ class Scene:
         from . import anim
         from .export import render
         self.graf = graf
+        self.dim = 0.22 if getattr(doc, "shine", False) else 1.0            # (light behind the letters leaves hardly any shadow)
         cv = self.cv = anim.opencv()
         self.w, self.h = w, h
         self.bg = hex_to_rgb(doc.background or "#FFFFFF")
@@ -151,13 +155,16 @@ class Scene:
             return got[0], got[1][..., 0].copy()
 
         BACK = ("Behind", "Wall", "Page effect")
+        from . import bling
+        self.lights = bling.lights(doc, w / doc.width) if hasattr(doc, "gems") else None
+        self.field = getattr(doc, "field", None) if not any("effect" in q[0] for q in doc.layers) else None      # a page that moves by itself
         logo = [q for q in doc.layers if q[0] not in BACK and not q[0].startswith("Plate")]
-        self.behind = [q for q in doc.layers if q[0] in BACK]
+        self.behind = [(q[0], q[1][self.field.n:] if self.field and q[0] == "Wall" else q[1]) for q in doc.layers if q[0] in BACK]
         self.wide = 1.0
         if self.behind:
             self.behind = sheet(self.behind)
             a = self.behind[1]
-            if max(a[0].max(), a[-1].max(), a[:, 0].max(), a[:, -1].max()):   # it runs off the page: larger, so that its end never shows
+            if not getattr(doc, "framed", False) and (self.field or max(a[0].max(), a[-1].max(), a[:, 0].max(), a[:, -1].max())):   # it runs off the page: larger, so that its end never shows
                 self.wide = (1.12 if graf else ROOM) + 0.5 * max(0.0, reach[0] - TURN) + 0.8 * max(0.0, reach[1] - TIP)
         plates = [q for q in doc.layers if q[0].startswith("Plate")]
         self.plates = [sheet([q]) for q in plates]
@@ -201,7 +208,7 @@ class Scene:
         cv = self.cv
         return cv.add(cv.multiply(page, cv.merge([cv.bitwise_not(a)] * 3), scale=1 / 255), col)
 
-    def frame(self, yaw, pitch, high=0.0, up=0.0, tell=False):
+    def frame(self, yaw, pitch, high=0.0, up=0.0, tell=False, tt=0.0, secs=10.0):
         """tell: also where the letters are."""
         import numpy as np
         cv, w, h = self.cv, self.w, self.h
@@ -213,6 +220,8 @@ class Scene:
             G = (0.02 if self.graf else 0.42) * self.m
             col, a = self.behind
             H = _flat(yaw, pitch, -G, w, h, self.far, (1 + G / self.far) * self.wide)
+            if self.field:
+                cv.warpPerspective(self.field.paint(w, h, tt, secs, cv), H, (w, h), dst=page, borderMode=cv.BORDER_TRANSPARENT)
             page = self._over(page, cv.warpPerspective(col, H, (w, h)), cv.warpPerspective(a, H, (w, h)))
         T = self.T
         for i, (col, a) in enumerate(self.plates):                            # the furthest comes first
@@ -229,7 +238,7 @@ class Scene:
             M = np.array([[1, 0, far * 0.7], [0, 1, far]], np.float32)
             sh = cv.warpAffine(self.low, M, (self.low.shape[1], self.low.shape[0]))
             sh = cv.GaussianBlur(sh, (0, 0), max(0.6, (0.007 + 0.016 * high) * self.m / k))
-            sh = cv.resize(sh, (w, h), interpolation=cv.INTER_LINEAR) * (0.46 - 0.16 * high)
+            sh = cv.resize(sh, (w, h), interpolation=cv.INTER_LINEAR) * (0.46 - 0.16 * high) * self.dim
             page = cv.convertScaleAbs(cv.multiply(page.astype(np.float32), cv.merge([1 - sh] * 3)))
         lx, ly = -0.55 - 1.5 * math.sin(yaw), -0.75 + 2.2 * math.sin(pitch)
         # ---- the sides: the outline again and again, from the back to the front
@@ -267,6 +276,13 @@ class Scene:
         col = cv.min(cv.convertScaleAbs(cv.max(col, 0.0)), self.a3)
         top = turn(self.a, self.T / 2)
         page[self.v0:self.v1, self.u0:self.u1] = self._over(view, turn(col, self.T / 2), top)
+        if self.lights:
+            Z = rise @ _flat(yaw, pitch, self.T / 2 + lift, w, h, self.far)
+
+            def at(x, y):
+                q = Z @ np.array([x, y, 1.0])
+                return q[0] / q[2], q[1] / q[2]
+            self.lights.on(page, None if getattr(self, "rest", False) else (yaw, pitch), tt, secs, at)
         if tell:
             M = np.zeros((h, w), np.uint8)
             M[self.v0:self.v1, self.u0:self.u1] = cv.max(a, top)
@@ -360,12 +376,13 @@ def frames(doc, w, h, n, secs, stop=None, move="sway", graf=False, params=None, 
     from collections import deque
     from concurrent.futures import ThreadPoolExecutor
     sc = Scene(doc, w, h, graf, reach(params or {}, move))
+    sc.rest = move == "rest"
     k = min(4, max(1, (os.cpu_count() or 2) // 2 + 1))
     with ThreadPoolExecutor(k) as pool:
         ahead, i = deque(), 0
         while ahead or i < n:
             while i < n and len(ahead) < k + 1 and not (stop and stop()):
-                ahead.append(pool.submit(sc.frame, *posed(params or {}, i / n, secs, move), tell))
+                ahead.append(pool.submit(sc.frame, *posed(params or {}, i / n, secs, move), tell, i / n, secs))
                 i += 1
             if not ahead:
                 return

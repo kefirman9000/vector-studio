@@ -6,10 +6,10 @@ from tkinter import colorchooser, ttk
 from PIL import Image, ImageTk
 
 from vsg import params as params_
-from vsg import anim, batch, blaze, blobfx, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, bricks7, clay, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, mosh, picks, press, radiant, radiant2, radiant3, ratings, trippy, versions, volt
+from vsg import anim, batch, blaze, blobfx, bling, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, bricks7, clay, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, mosh, picks, press, radiant, radiant2, radiant3, ratings, trippy, versions, volt
 
 FAVORITES = "Favorites"
-OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "metal_laser", "metal_blaze", "liquid_mind")        # styles that can take a logo of the user's own
+OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "metal_laser", "metal_blaze", "liquid_mind", "bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold")        # styles that can take a logo of the user's own
 ILLUSIONS = set(anim.TURNING) | {"orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors"}
 # option rows that only some styles have: (styles, [(setting, what it is called, {name: value})])
 _ILLU = [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "normal", "Faster": "fast"}),
@@ -87,7 +87,7 @@ _LOFI_ROWS = [("lofi_with", "What is with it", {"Random": "auto", "Balls": "ball
               ("lofi_scene", "Behind it", {"Random": "auto", "Trippy": "trip", "Sky": "sky", "Sunset": "sun", "City": "city", "Clouds": "clouds", "Planet": "planet", "Checkered floor": "check"})]
 _GLOW = ("blob_look", "Look", _turn(clay.LOOKS))
 LOOKS = (
-    *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS + radiant2.OPTIONS + radiant3.OPTIONS + trippy.OPTIONS + fractals.OPTIONS + bricks.OPTIONS + bricks2.OPTIONS + bricks3.OPTIONS + brickfree.OPTIONS + bricks5.OPTIONS + bricks6.OPTIONS + bricks7.OPTIONS + bricks4.OPTIONS),
+    *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS + radiant2.OPTIONS + radiant3.OPTIONS + trippy.OPTIONS + bling.OPTIONS + fractals.OPTIONS + bricks.OPTIONS + bricks2.OPTIONS + bricks3.OPTIONS + brickfree.OPTIONS + bricks5.OPTIONS + bricks6.OPTIONS + bricks7.OPTIONS + bricks4.OPTIONS),
     (("fractal_dive",), [("dive_shape", "Shape", _turn(geoart108.SHAPES)), ("dive_look", "Look", _turn(geoart108.LOOKS)), ("dive_color", "Colors", _turn(geoart108.COLORS)), ("dive_pulse", "How strong the pulses are", _turn(geoart108.PULSES)),
                          ("dive_speed", "Speed (video)", _turn(geoart108.SPEEDS)), ("dive_way", "We fly (video)", _turn(geoart108.WAYS)), ("dive_turn", "The view turns (video)", _turn(geoart108.TURNS))]),
     (("lava_classic",), [("lamp_wax", "Wax", _turn(geoart107.WAXES)), ("lamp_metal", "Metal", _turn(geoart107.METALS)), ("lamp_dots", "Base", _turn(geoart107.DOTS)), ("lamp_room", "Where it stands", _turn(geoart107.ROOMS)),
@@ -125,6 +125,7 @@ HAS_BALLS = ("grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grin
 PAINT = ((_LIQUID, [("logo", "Letters", 1), ("liquid", "Liquid", 1), ("shine", "Shine", 1), ("page", "Shadows", 1), ("back", "Background", 4)]),
          (("grind_fractal",), [("logo", "Letters", 1), ("liquid", "Balls, lava", 1), ("page", "Far end", 1), ("back", "Tunnel", 4)]),
          (geoart103.ALL, [("liquid", "Balls, lava", 1), ("back", "Tunnel", 4)]),
+         (tuple(bling.STYLES), [("logo", "Stones", 1), ("liquid", "Metal", 1), ("back", "Fog, night", 4), ("page", "Plain page", 1)]),
          (_LOFI, [("logo", "Letters", 1), ("liquid", "Balls, lava", 1), ("back", "Background", 4)]),
          (("grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes"), [("liquid", "Balls", 1), ("back", "Colors", 4)]),
          (ILLUSIONS, [("back", "Colors", 4)]))
@@ -518,6 +519,8 @@ class MoreMode:
             return "metal", "Metal logos: effects, balls, size", METAL
         if cat == "Graffiti writing":
             return "graffiti", "Graffiti: effects, size", GRAF
+        if cat == "Bling lettering":
+            return "bling", "Bling letters: effects, size", GRAF
         if cat == VIDEO_:
             return None
         if style == "brick_drift":
@@ -826,7 +829,7 @@ class MoreMode:
     def _fx_turn(self):
         """Another category or style: its own choices come back, the window of the last one goes."""
         kind = self._fx_kind()
-        name, was = (kind[0] if kind[0] in ("metal", "graffiti") else "any " + self.s_cat.get()) if kind else "", getattr(self, "_s_fx_name", "")
+        name, was = (kind[0] if kind[0] in ("metal", "graffiti", "bling") else "any " + self.s_cat.get()) if kind else "", getattr(self, "_s_fx_name", "")
         if name == was:
             return
         mem = self.__dict__.setdefault("_s_fx_mem", {})
@@ -1004,6 +1007,8 @@ class MoreMode:
         if own.get("key"):
             ttk.Label(old, text=f"✔ {own.get('name', 'logo')[:28]}").pack(side="left", padx=(10, 4))
             ttk.Button(old, text="✕", width=3, command=lambda: self._own_logo_set(None)).pack(side="left")
+            if style.startswith("bling_"):                                    # (no thorns grow on these)
+                return
             ttk.Label(old, text="Thorns", style="Hint.TLabel").pack(side="left", padx=(14, 6))
             v = tk.StringVar(value={"none": "None", "lots": "Lots"}.get(own.get("thorns"), "Some"))
             cb = ttk.Combobox(old, textvariable=v, values=["None", "Some", "Lots"], state="readonly", width=7)

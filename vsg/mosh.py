@@ -220,7 +220,7 @@ def split(p, module, style):
     """Logos that are drawn only once for a video can't melt as they are drawn: (the settings without it, "mosh:logo=sort,page=mosh~how much~how coarse")."""
     from . import press, sway
     get = (lambda k: p.get(k, "none")) if isinstance(p, dict) else (lambda k: getattr(p, k, "none"))
-    if p is None or anim.is_live(style) or str(module).rsplit(".", 1)[-1] not in ("metal", "graffiti"):
+    if p is None or anim.is_live(style) or str(module).rsplit(".", 1)[-1] not in ("metal", "graffiti", "bling"):
         return p, None
     on = []
     whole = get("fx_all") if get("fx_all") in glitches.NAMES else None

@@ -163,9 +163,9 @@ def stepped(style, tt, secs):
 MOTIONS = {"auto": "Auto (suits the design)", "none": "No camera move", "pan_left": "Slow pan left",
            "pan_right": "Slow pan right", "pan_up": "Slow pan up", "pan_down": "Slow pan down",
            "drift": "Slow diagonal drift", "push_in": "Slow push in (zoom in)", "pull_out": "Slow pull out (zoom out)",
-           "push_pan": "Push in while panning", "roll": "Slow roll (turns a few degrees)", "sway": "3D tilt, side to side (metal logos, graffiti)", "nod": "3D tilt, up and down (metal logos, graffiti)",
-           "circle": "3D tilt, round and round (metal logos, graffiti)", "float": "Hover and tilt (metal logos, graffiti)", "wiggle": "Wiggle (metal logos, graffiti)", "bang": "Headbang (metal logos, graffiti)", "quake": "Earthquake (metal logos, graffiti)",
-           "hover": "Hover (metal logos, graffiti)"}
+           "push_pan": "Push in while panning", "roll": "Slow roll (turns a few degrees)", "sway": "3D tilt, side to side (metal logos, graffiti, bling)", "nod": "3D tilt, up and down (metal logos, graffiti, bling)",
+           "circle": "3D tilt, round and round (metal logos, graffiti, bling)", "float": "Hover and tilt (metal logos, graffiti, bling)", "wiggle": "Wiggle (metal logos, graffiti, bling)", "bang": "Headbang (metal logos, graffiti, bling)", "quake": "Earthquake (metal logos, graffiti, bling)",
+           "hover": "Hover (metal logos, graffiti, bling)"}
 SIZES = {"4k": ("4K 3840×2160", 3840), "hd": ("HD 1920×1080", 1920)}
 FPS = [60, 50, 30, 25, 24]
 FORMATS = {"mp4": "MP4 (H.264)", "mov": "MOV (ProRes 422 HQ, very large files)"}
@@ -266,7 +266,7 @@ def _out_size(size, W, H):
     return out_w - out_w % 2, out_h - out_h % 2
 
 
-GLOW = {"neon_sign": 1.6, "metal_volt": 0.0, "metal_laser": 0.0, "metal_blaze": 0.0, "adult_laptop": 1.4, **{k: 0.0 for k in ("ball_field", "stripe_cloth", "color_flower", "light_lines", "ribbed_glass", "party_letters", "op_cuts", "wave_tiles", "prism_burst", "prism_tiles", "ring_cone", "word_wall", "letter_blocks", "soft_orbs", "foil_letters", "streak_discs", "beam_dots", "ink_mirror", "light_peaks", "liquid_grid", "liquid_page", "liquid_silk", "arrow_map", "quiet_figures", "drift_figures", "flock_figures", "whirl_worlds", "split_solids", "brush_loops", "light_garden", "torn_sun", "pattern_snake", "comb_strokes", "melt_shrooms", "silk_rings", "love_pulse", "love_silk", "love_melt", "lava_ribbons", "lava_etched", "orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "graf_lofi", "grind_lofi", "eye_swarm", "clay_eyes", "blob_orbit", "blob_tumble", "dream_hills", "zoom_frames", "fractal_dive", "fractal_morph", "fractal_grow", "lava_classic", "bend_tunnel", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "love_fractal", "spook_fractal", "frost_fractal", "luck_fractal", "egg_fractal", "july_fractal", "fractal_tunnel", "fractal_spiral", "fractal_lace", "phantom_desk", "love_trance", "luck_trance", "egg_trance", "spook_trance", "july_trance", "glass_strokes", "phantom_grind", "grind_haze", "liquid_mind", "ink_clowns", "ink_friends", "ink_words", "flag_inks", "type_space", "sticker_words", "gore_balls", "hidden_lines", "liquid_lava", "love_liquid", "luck_liquid", "filled_letters", "foil_cone", "glass_orbs", "love_foil", "luck_foil", "love_beams", "love_flowers", "luck_prism", "ink_layers", "metal_layers", "lava_type", "lava_glass", "lava_tanks", "lava_lab", "lava_layers", "phantom_swirl", "phantom_waves", "phantom_solids", "phantom_icons", "phantom_tiles", "still_spin", "trick_motion", "phantom_lava", "phantom_cubes", "sign_figures", "hatch_city", "glow_word", "linked_letters", "phantom_drip", "phantom_windows", "phantom_city", "love_phantom", "love_vortex", "love_parade", "love_beat", "luck_phantom", "egg_phantom", "phantom_motion", "scribble_heads", "glow_slots", "lava_neon", "tiny_signs", "height_blobs", "hatch_burst", "node_map", "dot_cloth", "dot_clusters", "lava_poster", "lava_lines", "lava_tiles", "lava_windows", "lava_orbs", "blob_lava", "blob_ink", "blob_metal", "os_drag", "wax_type", "blob_type", "os_love", "os_luck", "tri_tunnel", "tile_tunnel", "tunnel_light", "morph_tunnel", "vortex_checks", "twist_grid", "moire_circles", "wave_cycles", "deep_wells", "striped_spheres", "op_bulge_grid", "groovy_rays", "flag_type", "flag_duo", "us_days", "flag_brutal", "city_poster", "type_poster", "dither_blobs", "cmyk_blobs", "lava_flow", "os_kit", "os_windows", "os_desktop", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things", "os_popout", "os_goo", "os_melt")},
+GLOW = {**{"bling_" + k: 0.0 for k in ("diamond", "glitter", "tour", "cover", "chain", "gold")}, "neon_sign": 1.6, "metal_volt": 0.0, "metal_laser": 0.0, "metal_blaze": 0.0, "adult_laptop": 1.4, **{k: 0.0 for k in ("ball_field", "stripe_cloth", "color_flower", "light_lines", "ribbed_glass", "party_letters", "op_cuts", "wave_tiles", "prism_burst", "prism_tiles", "ring_cone", "word_wall", "letter_blocks", "soft_orbs", "foil_letters", "streak_discs", "beam_dots", "ink_mirror", "light_peaks", "liquid_grid", "liquid_page", "liquid_silk", "arrow_map", "quiet_figures", "drift_figures", "flock_figures", "whirl_worlds", "split_solids", "brush_loops", "light_garden", "torn_sun", "pattern_snake", "comb_strokes", "melt_shrooms", "silk_rings", "love_pulse", "love_silk", "love_melt", "lava_ribbons", "lava_etched", "orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "graf_lofi", "grind_lofi", "eye_swarm", "clay_eyes", "blob_orbit", "blob_tumble", "dream_hills", "zoom_frames", "fractal_dive", "fractal_morph", "fractal_grow", "lava_classic", "bend_tunnel", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "love_fractal", "spook_fractal", "frost_fractal", "luck_fractal", "egg_fractal", "july_fractal", "fractal_tunnel", "fractal_spiral", "fractal_lace", "phantom_desk", "love_trance", "luck_trance", "egg_trance", "spook_trance", "july_trance", "glass_strokes", "phantom_grind", "grind_haze", "liquid_mind", "ink_clowns", "ink_friends", "ink_words", "flag_inks", "type_space", "sticker_words", "gore_balls", "hidden_lines", "liquid_lava", "love_liquid", "luck_liquid", "filled_letters", "foil_cone", "glass_orbs", "love_foil", "luck_foil", "love_beams", "love_flowers", "luck_prism", "ink_layers", "metal_layers", "lava_type", "lava_glass", "lava_tanks", "lava_lab", "lava_layers", "phantom_swirl", "phantom_waves", "phantom_solids", "phantom_icons", "phantom_tiles", "still_spin", "trick_motion", "phantom_lava", "phantom_cubes", "sign_figures", "hatch_city", "glow_word", "linked_letters", "phantom_drip", "phantom_windows", "phantom_city", "love_phantom", "love_vortex", "love_parade", "love_beat", "luck_phantom", "egg_phantom", "phantom_motion", "scribble_heads", "glow_slots", "lava_neon", "tiny_signs", "height_blobs", "hatch_burst", "node_map", "dot_cloth", "dot_clusters", "lava_poster", "lava_lines", "lava_tiles", "lava_windows", "lava_orbs", "blob_lava", "blob_ink", "blob_metal", "os_drag", "wax_type", "blob_type", "os_love", "os_luck", "tri_tunnel", "tile_tunnel", "tunnel_light", "morph_tunnel", "vortex_checks", "twist_grid", "moire_circles", "wave_cycles", "deep_wells", "striped_spheres", "op_bulge_grid", "groovy_rays", "flag_type", "flag_duo", "us_days", "flag_brutal", "city_poster", "type_poster", "dither_blobs", "cmyk_blobs", "lava_flow", "os_kit", "os_windows", "os_desktop", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things", "os_popout", "os_goo", "os_melt")},
         **{k: 0.25 for k in LIVE if k.startswith(("echo_", "pixel_"))}}              # extra-strong light for neon; other dark designs get 0.55
 GLOW.update({k: 0.0 for k in LIVE if k.startswith("brick_")})
 
@@ -409,6 +409,8 @@ def reframe(doc, frame):
         for _n, shapes in doc.layers:
             for sh in shapes:
                 sh.path = sh.path.map(lambda x, y: (x - x0, y - y0))
+        if getattr(doc, "gems", None) or getattr(doc, "stars", None):
+            doc.gems, doc.stars, doc.field = [(x - x0, y - y0, *q) for x, y, *q in doc.gems], [(x - x0, y - y0, r) for x, y, r in doc.stars], None
         if getattr(doc, "hero", None):
             from .overprint import SC
             doc.hero = [[(int(x - x0 * SC), int(y - y0 * SC)) for x, y in r] for r in doc.hero]
@@ -599,7 +601,7 @@ def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None
         if logo in sway.WAYS and opencv() is not None:
             return sway.WAYS[logo], True
         if logo == "still":
-            return ("none", True) if live else None
+            return ("none", True) if live or style in sway.BLING else None
         if logo == "camera":
             import zlib
             return SLOW_MOVES[zlib.crc32(f"{seed}|{style}|logo".encode()) % len(SLOW_MOVES)][:None if style in sway.RELIEF else -5], False
@@ -988,11 +990,15 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
                 frames = (sway.card(big, out_w, out_h, *sway.posed(params, i / n, seconds, camera)) for i in range(n))
             elif camera in sway.TURNS:
                 frames = sway.frames(doc0, out_w, out_h, n, seconds, stop, camera, style in sway.GRAF, params, bool(melts or burns))
+            elif style in sway.BLING and camera == "none" and _cv2 is not None:      # the letters stand still, their light and what is behind them don't
+                frames = sway.frames(doc0, out_w, out_h, n, seconds, stop, "rest", True, params, bool(melts or burns))
             else:
+                from . import bling
+                lit = bling.lights(doc0, rw / doc0.width) if hasattr(doc0, "gems") and _cv2 is not None else None
                 big = render(doc0, rw, supersample=3)
                 if _cv2 is not None:
                     big = _as_np(big)
-                frames = (_crop(big, out_w, out_h, *_camera(camera, i / max(1, n - 1), amp), margin) for i in range(n))
+                frames = (_crop(lit.on(big.copy(), None, i / n, seconds) if lit else big, out_w, out_h, *_camera(camera, i / max(1, n - 1), amp), margin) for i in range(n))
             for i, fr in enumerate(frames):
                 if stop and stop():
                     break
@@ -1096,7 +1102,7 @@ def preview_frame(args):
             d = draw(mod, style, seed, W, H, mood, season, params, None)[0]
             w, h = render(d, side, supersample=1).size
             _SCENE.update(key=key, scene=sway.Scene(d, w, h, style in sway.GRAF, sway.reach(params, cam)))
-        fr, where = _SCENE["scene"].frame(*sway.posed(params, tt, PREVIEW_SECS, cam), True)
+        fr, where = _SCENE["scene"].frame(*sway.posed(params, tt, PREVIEW_SECS, cam), True, tt, PREVIEW_SECS)
         from . import mosh
         tok = mosh.LETTERS.set(where)
         try:
@@ -1136,7 +1142,7 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
     from . import overlays
     ex = overlays.pick("auto", season, category, style)
     from . import batch, bolts, flames, geoart110, mosh, press
-    if style.startswith(("metal_", "graf_")):
+    if style.startswith(("metal_", "graf_", "bling_")):
         params = press.settle(params, style, seed)
     params, melts = mosh.split(params, batch.CATEGORIES[category][1].__name__, style)
     params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__, style)

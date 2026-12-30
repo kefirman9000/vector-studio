@@ -478,7 +478,7 @@ def takes(style):
 
 def _own(style):
     """Styles whose parts can be told apart."""
-    return style.startswith("graf_") and style != "graf_lofi" or style in scenes() or style in parted()
+    return style.startswith(("graf_", "bling_")) and style != "graf_lofi" or style in scenes() or style in parted()
 
 
 _NEVER = set()
@@ -565,7 +565,7 @@ def dress(doc, info, style, seed):
         return doc
     if anim.t() is None and not anim.QUICK.get():
         fx, groups = _parts(doc, style, seed)
-        if fx and style.startswith("graf_") and fx["page"] != "none":         # the wall goes on under the writing: that may float in a video
+        if fx and style.startswith(("graf_", "bling_")) and fx["page"] != "none":         # the wall goes on under the writing: that may float in a video
             back = Doc(doc.width, doc.height, doc.background)
             back.layers = [(n, list(L)) for n, L in doc.layers if n == "Wall"]
             vector(back, dict(fx, logo=fx["page"]), [], [], ("Page effect",) * 3)

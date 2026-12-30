@@ -175,6 +175,13 @@ class RenderParams:
     trip_sides: str = "auto"   # trippy.OPTIONS
     trip_cross: str = "auto"   # trippy.OPTIONS
     trip_love: str = "auto"   # trippy.OPTIONS
+    bl_face: str = "auto"   # bling.OPTIONS
+    bl_metal: str = "auto"   # bling.OPTIONS
+    bl_stone: str = "auto"   # bling.OPTIONS
+    bl_font: str = "auto"   # bling.OPTIONS
+    bl_bend: str = "auto"   # bling.OPTIONS
+    bl_lean: str = "auto"   # bling.OPTIONS
+    bl_back: str = "auto"   # bling.OPTIONS
     rad_shape: str = "auto"       #   what flies out of the middle
     rad_count: str = "auto"       #   how many poles
     rad_back: str = "auto"        #   dark or light ground

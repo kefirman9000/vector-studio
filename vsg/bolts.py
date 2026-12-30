@@ -21,7 +21,7 @@ LOOKS = {"glow": "Glowing light", "auto": "Random", "dither": "Dithered pixels",
 #        the light far out, the light near by, the bolt itself; on a light page: the bolt, the light
 LIGHT = {"ice": ("#1470E8", "#58C8FF", "#EAF9FF"), "purple": ("#6A1FE0", "#B070FF", "#F6ECFF"), "white": ("#7C8CB0", "#DCE6FF", "#FFFFFF"), "green": ("#12A040", "#6CFF6A", "#F2FFE4"), "orange": ("#E85A08", "#FFB040", "#FFF6DC"),
          "pink": ("#D81B8C", "#FF7AC8", "#FFEDF8"), "red": ("#C80A18", "#FF5A48", "#FFE9E0")}
-ON = ("metal", "graffiti")
+ON = ("metal", "graffiti", "bling")
 SEEN = {}                                                                     # what the design that was drawn last told of itself: its balls, its letters
 
 
