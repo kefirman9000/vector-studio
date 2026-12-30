@@ -1,5 +1,6 @@
 """Toy bricks meet clay animation: soft shapes built from flat bricks, taken apart and built anew for every picture of the film.
-  brick_blob    - a lumpy blob that rolls over its plate, blobs that circle, meet and part, a knot that winds, a lump that becomes one thing after another
+  brick_blob    - many blobs afloat in space, as the clay ones of geoart102 (a heap, a ring, a tornado, round a giant one), with loose bricks between
+                  them; or one thing alone or on a plate: a lumpy blob, blobs that meet and part, a knot that winds, a lump that becomes one thing after another
   brick_lava    - a lava lamp of bricks: the wax climbs, joins and lets go
 In a video the shape holds still for a few pictures and is then put into its next place a little unevenly, with its bricks laid
 differently each time - the way it looks when somebody moves things by hand between two photos. The page itself stays still."""
@@ -11,13 +12,16 @@ import numpy as np
 from . import anim, iso, params
 from . import bricklight as light
 from .bricks import (_ANY, _BACK, _COLORS, _FINISH, _apart, _colors, _ground, _pick, _ramp_of, _say, PLATE, STUD_H, WHITE, Build, Kit)
-from .core import Doc, luminance, mix, shade
+from .core import Doc, Shape, luminance, mix, shade, smooth_closed
+from .geoart102 import _places
+from .geoart61 import _balls as _balls61
 
 TAU = math.tau
 RATES = {"hand": 8, "twos": 12, "smooth": 24}                                 # so many new pictures a second
 SKINS = {"swirl": "Liquid swirls", "bands": "Rainbow bands", "dither": "Dithered shades", "spots": "Spots", "zebra": "Zebra stripes", "plain": "One color"}
 BLOBS = {"roll": ("Rolling Blob", "a lumpy blob that rolls about"), "dance": ("Merging Blobs", "blobs that circle, meet and part"),
          "knot": ("Winding Knot", "a thick knot that turns"), "morph": ("Shape Shifter", "a lump that turns into one shape after another")}
+PLACES = {"heap": ("Floating", "Many, all over"), "planet": ("Orbiting", "Round a giant one"), "ring": ("Circling", "In a ring"), "helix": ("Whirling", "A tornado"), "one": ("Floating", "One, afloat"), "plate": ("", "One, on a plate")}
 LAMPS = {"rocket": "Rocket", "bottle": "Bottle", "globe": "Globe"}
 
 
@@ -37,10 +41,15 @@ class Film:
             many = max(1, round(RATES.get(o.rate, 8) * anim.seconds()))
             o.n = int(math.floor((t % 1.0) * many + 1e-6)) % many
             o.t = o.n / many
+        o.now = t % 1.0 if o.live else o.t                                    # where things are in space goes on without steps
         o.dice = random.Random(o.seed + 7919 * o.n)
 
     def off(o, much):
         return 0.0 if o.rate == "smooth" else o.dice.uniform(-much, much)
+
+    def glide(o, secs, way=1, ph=0.0):
+        """As round, but it never stands still."""
+        return TAU * (way * o.now * anim.per_loop(secs) + ph)
 
     def round(o, secs, way=1, ph=0.0):
         """An angle that goes round every so many seconds, and whole times in the loop."""
@@ -225,7 +234,160 @@ def _blob_field(kind, rng, film, P, R):
     return (1 - f) * _solid(L[i], Q / R) + f * _solid(L[(i + 1) % len(L)], Q / R) + bump, Q, R
 
 
+def _lump(balls, squash, film, P, R, turn, ph):
+    """A soft blob of a few balls (geoart61), turned about the upright line. -> (how deep, places on the blob itself)"""
+    C, S = balls
+    p = np.array([[math.sin(film.round(5 + (i + j) % 3, 1, ph + 0.37 * i + 0.21 * j)) for j in range(4)] for i in range(len(S))])
+    C = C + 0.085 * p[:, :3] + np.array([[film.off(0.022) for _ in range(3)] for _ in S])
+    S = S * (1 + 0.10 * p[:, 3] + np.array([film.off(0.045) for _ in S]))
+    Q = P @ _turn(turn, 0.22 * math.sin(film.round(7, 1, ph))) / R
+    a = 9.0
+    f = np.zeros(P.shape[:-1])
+    for c, q in zip(C, S):
+        f += np.exp(-a * (np.sqrt(((Q - c) ** 2).sum(-1)) - q))
+    return -np.log(f + 1e-30) / a, Q * R
+
+
+def _soft(rng):
+    """The balls of one blob, in the middle of a room of 1 to all sides."""
+    b = _balls61(rng)[0]
+    C, S = np.array([q[:3] for q in b], float), np.array([q[3] for q in b], float)
+    C = C - ((C - S[:, None]).min(0) + (C + S[:, None]).max(0)) / 2
+    k = 0.84 / float((np.sqrt((C ** 2).sum(-1)) + S).max())
+    C, S = C[:, [0, 2, 1]] * k, S * k
+    a, c = rng.uniform(0, TAU), rng.uniform(-0.8, 0.8)
+    return C @ _turn(a, c).T, S
+
+
+def _one_ramp(skin, c, use, bg, rng):
+    """The shades of one blob among many: its own colour first of all."""
+    other = rng.choice([q for q in use if q != c] or [shade(c, 0.5)])
+    if skin in ("zebra", "spots"):
+        return [c, mix(c, other, 0.5), other]
+    if skin == "swirl":
+        return [shade(c, -0.30), shade(c, -0.12), c, shade(c, 0.26), other]
+    if skin == "bands":
+        return _ramp_of(rng, use)
+    return [shade(c, -0.34), shade(c, -0.17), c, shade(c, 0.18), shade(c, 0.38)]
+
+
+def _afloat(doc, rng, film, where, kind, skin, use, bg, W, H):
+    """Many of them in space, seen by a camera that goes round the group."""
+    m = min(W, H)
+    wide = min(1.12, 0.62 * W / m)
+    tall = min(1.7, max(1.0, 0.9 * H / m))
+    S = [(0.0, 0.0, 0.0, 0.62)] if where == "one" else _places(rng, where, wide)
+    if where == "heap":                                                       # room between them
+        S = S[:rng.choice([9, 10, 11])]
+    S = [(x * 1.06, y * tall * 1.08, z * 1.06, q * (1 if where == "one" else 0.72 if where == "heap" else 0.86)) for x, y, z, q in S]
+    a0, way, high = rng.uniform(0, TAU), rng.choice([-1, 1]), rng.uniform(0.16, 0.34)
+    things, last = [], None
+    for x, y, z, q in S:
+        c = last = rng.choice([c for c in use if c != last] or use)
+        what = rng.choice(["soft", "soft", "soft", "knot"]) if kind == "mixed" else kind
+        things.append((np.array([x, y, z]), q, what, _soft(rng), _one_ramp(skin, c, use, bg, rng), rng.choice([-1, 1]), rng.random(), rng.randrange(1 << 30)))
+    n = rng.choice([22, 30, 38])
+    for _ in range(n * 9):                                                    # loose bricks between them
+        if n == 0:
+            break
+        a, d = rng.uniform(0, TAU), rng.uniform(0.35, 1.25) * wide
+        at = np.array([d * math.cos(a), rng.uniform(-0.66, 0.66) * tall, d * math.sin(a)])
+        if all(math.dist(at, p[0]) > p[1] * 1.05 + 0.07 for p in things):
+            things.append((at, 0, "brick", rng.choice([(1, 1), (2, 1), (1, 2), (2, 2), (2, 2), (4, 2), (2, 4)]), [rng.choice(use)], 1, rng.random(), 0))
+            n -= 1
+    yaw, pitch = film.glide(14, way) + a0, high + 0.08 * math.sin(film.glide(9, 1, 0.2))
+    seen = film.round(14, way) + a0                                           # how the shapes are turned: in steps, as clay is
+    far = 1.5 + 1.3 * wide
+    zoom = 0.77 * m * far
+    c, s = math.cos(yaw), math.sin(yaw)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    now = []
+    for no, (at, q, what, form, ramp, spin, ph, own) in enumerate(things):
+        film.dice = random.Random(film.seed + 7919 * film.n + 104729 * no)   # its own dice, whoever stands before it
+        x, y, z = at
+        x += film.off(0.003) + 0.022 * math.sin(film.glide(5, 1, ph * 2))
+        y += film.off(0.003) + 0.045 * math.sin(film.glide(5, 1, ph))          # it hovers
+        x, z = x * c - z * s, x * s + z * c
+        y, z = y * cp + z * sp, -y * sp + z * cp
+        if z > -far + 0.3:
+            now.append((z, no, x, y, q, what, form, ramp, spin, ph, own))
+    for z, no, x, y, q, what, form, ramp, spin, ph, own in sorted(now, key=lambda e: -e[0]):
+        film.dice = random.Random(film.seed + 7919 * film.n + 104729 * no + 1)
+        f = zoom / (far + z)
+        X, Y, size = W / 2 + x * f, H / 2 + y * f, q * f
+        stud = f / STUDS
+        if not (-1.6 * size - 3 * stud < X < W + 1.6 * size + 3 * stud and -1.6 * size - 3 * stud < Y < H + 1.6 * size + 3 * stud):
+            continue
+        if what == "brick":
+            vox = {(i, j, k): ramp[0] for i in range(form[0]) for j in range(form[1]) for k in range(3)}
+            mid = (form[0] / 2, form[1] / 2, 1.5 * PLATE)
+        else:
+            R = q * STUDS
+            n = int(math.ceil(R * 2.16 / 2)) * 2
+            P = _grid(n, R * 2.16)
+            up = P.shape[2] * PLATE / 2
+            turn = -seen - math.pi / 4 + film.round(13, spin, ph) + film.off(0.05)
+            if what == "soft":
+                deep, Q = _lump(form, None, film, P - [0, 0, up], R, turn, ph)
+            else:
+                deep, Q, _r = _blob_field(what, random.Random(own), film, P - [0, 0, up - R * 1.06], R * 0.98)
+            ramp = [ramp[0] if skin in ("zebra", "spots") else ramp[2]] if R < 6 and skin in ("swirl", "zebra", "spots") else ramp      # too small for a pattern
+            shades = _skin(skin, Q if skin not in ("dither",) else (P - [0, 0, up]), R, len(ramp), ph * (1 if skin == "bands" else TAU))
+            vox = _cells(deep < 0, shades, ramp)
+            mid = (n / 2, n / 2, up)
+        if not vox:
+            continue
+        b = Build(vox, film.dice, hz=PLATE)
+        b.on_table = False
+        px, py = iso.P(*mid)
+        kit = Kit(doc, stud, X - px * stud, Y - py * stud)
+        b.draw(kit, None)
+
+
+STUDS = 42.0                                                                  # so many studs to a unit of the space they float in
+
+
+def _stars(doc, rng, bg, W, H):
+    """A few far stars, on a dark page."""
+    m = min(W, H)
+    doc.layer("Stars")
+    for _ in range(int(70 * W * H / m / m)):
+        x, y, q = rng.uniform(0, W), rng.uniform(0, H), m * rng.choice([0.0011, 0.0015, 0.0015, 0.0024])
+        ring = [(x + q * math.cos(TAU * i / 8), y + q * math.sin(TAU * i / 8)) for i in range(8)]
+        doc.add("Stars", Shape(smooth_closed(ring), fill=mix(bg, "#FFFFFF", rng.uniform(0.35, 0.85))))
+
+
+def _space(rng, W, H, pal, where):
+    name, cols, bg = _colors(rng, pal, ("classic", "candy", "neon", "pastel", "ocean", "retro"))
+    kind = _pick("brk_blob", rng.choice(["roll", "roll", "roll", "roll", "mixed", "morph"]))
+    kind = "soft" if kind == "roll" else kind if kind in ("mixed", *BLOBS) else "soft"
+    skin = _pick("brk_skin", rng.choice(["plain", "dither", "dither", "swirl", "swirl", "bands", "spots", "zebra"]))
+    use = _apart(cols, bg, 0.16)
+    if len(use) < 3:
+        use = use + [shade(use[0], 0.35), shade(use[-1], -0.3)]
+    film = Film(rng)
+    doc = Doc(W, H, bg)
+    if luminance(bg) < 0.08:
+        _stars(doc, random.Random(rng.random()), bg, W, H)
+    still = anim._T.set(None)                                                 # every picture of the film is a still
+    try:
+        _afloat(doc, rng, film, where, kind, skin, use, bg, W, H)
+    finally:
+        anim._T.reset(still)
+    how = PLACES[where][0]
+    label = {"knot": "Knots", "morph": "Shapes"}.get(kind, "Blobs")
+    label = label[:-1] if where == "one" else label
+    look = {"swirl": "Liquid Swirls", "bands": "Color Bands", "dither": "Dithered Shades", "spots": "Spots", "zebra": "Zebra Stripes"}.get(skin, "Bright Colors")
+    title = f"{how} {label} Built From {name} Toy Bricks With {look}, Claymation Style Abstract 3D Shapes in Space, Playful Isometric Illustration"
+    return doc, _say("brick_blob", f"{how} Toy Brick {label}", title, [f"{how} {name} Brick {label}", f"{how} Toy Brick {label}", f"Toy Brick {label}"], f"Soft {label.lower()} built from flat toy bricks, afloat in space among loose bricks.",
+                     ["blobs", "abstract", "floating", "space", "claymation", "stop motion", "organic shapes", "isometric", look.lower(), "3d shapes"], use[:6], bg)
+
+
 def brick_blob(rng, W, H, pal=None):
+    if params.get().word_set >= 13 or params.get().brk_place != "auto":       # (the first ones stood on a plate)
+        where = _pick("brk_place", rng.choice(["heap", "heap", "heap", "planet", "ring", "helix"]))
+        if where != "plate":
+            return _space(rng, W, H, pal, where if where in PLACES else "heap")
     name, cols, bg = _colors(rng, pal)
     kind = _pick("brk_blob", rng.choice(["roll", "roll", "dance", "knot", "morph"]))
     kind = kind if kind in BLOBS else "roll"
@@ -317,6 +479,6 @@ GENERATORS = {k: globals()[k] for k in STYLES}
 _FILM = ("brk_film", "Movement (video)", {**_ANY, "hand": "Choppy, as if by hand", "twos": "A little choppy", "smooth": "Smooth"})
 _SKIN = ("brk_skin", "Pattern", {**_ANY, **SKINS})
 OPTIONS = (
-    (("brick_blob",), [("brk_blob", "Shape", {**_ANY, "roll": "Rolling blob", "dance": "Merging blobs", "knot": "Winding knot", "morph": "Shape shifter"}), _SKIN, _FILM, _COLORS, _BACK, _FINISH]),
+    (("brick_blob",), [("brk_place", "Where they are", {**_ANY, **{k: v[1] for k, v in PLACES.items()}}), ("brk_blob", "Shape", {**_ANY, "roll": "Lumpy blobs", "dance": "Merging blobs", "knot": "Winding knots", "morph": "Shape shifters"}), _SKIN, _FILM, _COLORS, _BACK, _FINISH]),
     (("brick_lava",), [("brk_lamp", "Lamp", {**_ANY, **LAMPS}), _FILM, _COLORS, _BACK, _FINISH]),
 )

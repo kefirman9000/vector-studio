@@ -54,7 +54,7 @@ class RenderParams:
     win_motion: str = "auto"      # how trails of computer windows move in videos (see winmove.WAYS)
     win_back: str = "auto"        # what lies behind them (see deskback.KINDS)
     finish: str = "auto"          # the liquid figures: flat | candy | chrome | foil | smooth | dots | inks | neon (geoart70.FINISH)
-    word_set: int = 12            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
+    word_set: int = 13            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
     blob_look: str = "auto"       # soft 3D blobs: as designed, or glowing in the dark (clay.LOOKS)
     blob_morph: str = "auto"      # soft 3D blobs in videos: how their shape changes (clay.MORPHS) ...
     blob_depth: str = "auto"      #   whether the view wobbles, so that they lie at different depths (clay.DEPTHS)
@@ -195,6 +195,7 @@ class RenderParams:
     brk_free: str = "auto"
     brk_blob: str = "auto"        #   clay animation in bricks (bricks5.py)
     brk_skin: str = "auto"
+    brk_place: str = "auto"       #   many afloat in space, or one on a plate
     brk_film: str = "auto"
     brk_lamp: str = "auto"
     build: str = ""               # a brick build of the user's own (an LDraw file): its name in bricks3.py

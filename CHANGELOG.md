@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.294.0
+
+- **Toy brick blobs now float in space**, many at once and without a plate, like the clay blobs: all over the page, round a giant one, in a ring or as a tornado, near and far, with loose bricks drifting between them and stars on dark pages. In videos they glide smoothly while their shapes are rebuilt in steps, as if by hand.
+- "Where they are" chooses: many afloat, one afloat, or one on a plate as before. Blobs you made before stay as they are.
+
 ## 1.293.0
 
 - **New style: Toy brick blobs** (Retro 3D & dither > Toy bricks), bricks crossed with clay animation: a lumpy blob that rolls about, blobs that meet and part, a winding knot, or a lump that turns into a ball, a cube, a star, a heart. With liquid swirls, bands, dithered shades, spots or zebra stripes.
