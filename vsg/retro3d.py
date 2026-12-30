@@ -1102,3 +1102,6 @@ GENERATORS.update(_bricks3.GENERATORS)
 from . import trippy as _trippy  # noqa: E402  psychedelic bands, eyes, blots and rays
 STYLES.update(_trippy.STYLES)
 GENERATORS.update(_trippy.GENERATORS)
+from . import bricks4 as _bricks4  # noqa: E402  more things of toy bricks, signs, charts, letters, a map
+STYLES.update(_bricks4.STYLES)
+GENERATORS.update(_bricks4.GENERATORS)

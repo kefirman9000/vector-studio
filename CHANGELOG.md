@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.287.0
+
+- **New uses for toy bricks** (Retro 3D & dither, Toy bricks), five styles:
+  - **Business ideas**: bar chart, steps to a flag, the missing piece, ring chart and a growth arrow. **Alphabet and numbers**, **World map**, **Signs** (type a word, with lights running round the frame in videos) and **Icon sets**. All but the icons have video.
+- **31 more models**: burger, coffee cup, lighthouse, windmill, trophy, camera, game controller, crown, light bulb, pineapple, guitar and globe; dog, frog, owl, bee, giraffe, pig and panda; school bus, tractor, helicopter, hot air balloon, fire truck and flying saucer; ghost, shamrock, candy cane and gingerbread house; a bathroom and a cafe.
+- **14 more color sets** for all toy bricks: sunset, forest, berry, tropical, arctic, autumn, cherry blossom, galaxy, mint and chocolate, nordic, black and gold, citrus, bubblegum and denim.
+- Designs you made before stay as they are.
+
 ## 1.286.0
 
 - **Endless zoom into a fractal** (Retro 3D & dither, was "into a fractal cube"):

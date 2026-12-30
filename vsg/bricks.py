@@ -10,6 +10,7 @@ What can be chosen on the Create page is in OPTIONS. In videos things build them
 
 World axes are those of iso.py: u runs to the lower right, v to the lower left, z up; one unit is the distance between two studs."""
 import math
+import random
 
 import numpy as np
 
@@ -31,6 +32,21 @@ SETS = {   # what the bricks are of: (name, colours, light grounds, dark grounds
     "earth": ("Earth Tone", ["#A8482C", "#D98A3A", "#EBC67C", "#6E7F45", "#3F5A4C", "#F3E6CF"], ["#F6EBD8", "#E4E2CC"], ["#2E241E", "#243029"]),
     "retro": ("Retro Seventies", ["#C8442A", "#F08A24", "#F6C445", "#2F8F83", "#7A3B2E", "#F8E7C6"], ["#FBEBCB", "#F9D98C"], ["#3B1F1C", "#174B49"]),
     "mono": ("Black and White", ["#1F2126", "#5B5F69", "#9BA0AB", "#D4D7DD", "#F7F7F5"], ["#ECEDEF", "#FFFFFF"], ["#101114", "#2A2C32"]),
+    # since 1.287 (designs made before never get these: params.word_set)
+    "sunset": ("Sunset", ["#E8447A", "#FF7A4D", "#FFB347", "#8E3B8C", "#4B2A6B", "#FFF0DC"], ["#FFE3D3", "#FFD9E2", "#FFF1D6"], ["#2A1440", "#3D1A3F"]),
+    "forest": ("Forest Green", ["#2F6B3F", "#C99A3B", "#6FA04A", "#8A5230", "#1E4630", "#F2EBD5"], ["#E5EDD8", "#F3EBD9"], ["#14291E", "#2B2118"]),
+    "berry": ("Berry", ["#B3123F", "#E5507E", "#6A2BA8", "#F6A6C1", "#3B1147", "#FFF0F4"], ["#FBE1EA", "#EFE2FA"], ["#2B0A26", "#1F1038"]),
+    "tropical": ("Tropical", ["#FF5A4F", "#FFC22E", "#00A8A8", "#3CC46B", "#0B5E7A", "#FFF7E3"], ["#D6F5EF", "#FFF0CC"], ["#063B4A", "#0D4A3F"]),
+    "arctic": ("Arctic Ice", ["#3E7CB8", "#A9D6EE", "#6FB3DC", "#D5ECF7", "#22456E", "#FFFFFF"], ["#EAF4FA", "#DDEBF3"], ["#10243D", "#1B3550"]),
+    "autumn": ("Autumn", ["#C4471F", "#E9A23B", "#8C2F1B", "#7A7F35", "#4A2A1A", "#FBEFD9"], ["#F8E6C9", "#F3DDC4"], ["#2A1710", "#33291A"]),
+    "sakura": ("Cherry Blossom", ["#F48FB1", "#FBD0DC", "#C2577A", "#9CC59A", "#6B4A57", "#FFF7F9"], ["#FDEBF0", "#EAF3E6"], ["#3E2430", "#2C3A33"]),
+    "galaxy": ("Galaxy Purple", ["#7A3FF2", "#E24BD0", "#2BC4F0", "#3B1E8F", "#1A1B4B", "#EDE6FF"], ["#E9E2FF", "#DDF1FF"], ["#0B0A24", "#1A0B36"]),
+    "mintchoc": ("Mint and Chocolate", ["#7ED0B0", "#5A3524", "#B8E8D5", "#8C5A3C", "#2F1B12", "#F5FBF6"], ["#E3F6EE", "#F1E6DB"], ["#24150E", "#123B30"]),
+    "nordic": ("Muted Nordic", ["#C9705A", "#E0B95F", "#5E7F8C", "#A7B8A4", "#3C4650", "#F4F0E8"], ["#EFEAE0", "#E3E8E6"], ["#2A3138", "#3A3431"]),
+    "luxury": ("Black and Gold", ["#D4A62A", "#1D1D22", "#F0D27A", "#8E6B16", "#3A3A42", "#FAF5E6"], ["#F5EFDF", "#ECE9E2"], ["#0C0C10", "#1A1712"]),
+    "citrus": ("Citrus", ["#FF7F1F", "#FFD21F", "#9BCB2B", "#FF5C5C", "#3F8F3A", "#FFFBE6"], ["#FFF6CC", "#EFF9D6"], ["#1F3D1A", "#4A2206"]),
+    "bubblegum": ("Bubblegum", ["#FF7AC6", "#7AD7F0", "#FFF07A", "#B28DFF", "#FF9E80", "#FFFFFF"], ["#FFE6F5", "#E3F7FC"], ["#40204F", "#1E3A56"]),
+    "denim": ("Denim Blue", ["#2B4C7E", "#D9734E", "#567EBB", "#A9BCD6", "#1F2F4A", "#F3EDE2"], ["#E6ECF4", "#F6E9DD"], ["#141F33", "#2C2320"]),
 }
 GREENS, LEAF = ["#2AA64A", "#3FBE5C", "#238C3F"], "#2AA64A"
 WOOD, STONE, WHITE, BLACK, GLASS = "#8A5230", "#A7ACB5", "#F6F5F0", "#24262D", "#8AD4F2"
@@ -46,10 +62,16 @@ def _pick(key, rolled):
     return v
 
 
-def _colors(rng, pal, kinds=tuple(SETS)):
+NEWER = tuple(SETS)[8:]
+
+
+def _colors(rng, pal, kinds=tuple(SETS)[:8]):
     """(name, colours, ground)"""
     key = rng.choice(list(kinds))
     dark, i = rng.random() < 0.3, rng.random()
+    if params.get().word_set >= 7:                                            # one of the newer sets more often than not
+        r = random.Random((getattr(rng, "seed_no", 0) or 0) * 7919 + 17)
+        key = r.choice(NEWER) if r.random() < 0.55 else key
     key = _pick("brk_colors", key)
     key = key if key in SETS else "classic"
     dark = _pick("brk_back", "dark" if dark else "light") == "dark"
@@ -510,7 +532,7 @@ def _cake(c):
 
 
 def _flower(c):
-    petal = next((q for q in c if q not in (LEAF, "#F4F3EE", c[4]) and luminance(q) < 0.6), "#FF4F9A")
+    petal = next((q for q in c if q not in (LEAF, "#F4F3EE", c[4]) and luminance(q) < 0.6 and not (int(q[3:5], 16) > int(q[1:3], 16) and int(q[3:5], 16) > int(q[5:], 16))), "#FF4F9A")
 
     def f(x, y, z):
         if z < 4.8:
@@ -551,14 +573,19 @@ def _around(vox, pad=2, even=True):
     return x0, y0, x1 + ((x1 - x0) % 2 if even else 0), y1 + ((y1 - y0) % 2 if even else 0)
 
 
+def _known(table, old):
+    """The things a design may choose from: all, or as many as there were when it was made."""
+    return list(table) if params.get().word_set >= 7 else list(table)[:old]
+
+
 def peek():
     """What a design may show, for the search (find.PEEK)."""
-    return {k: " ".join([n] + w) for k, (n, _f, w) in THINGS.items()}
+    return {k: " ".join([THINGS[k][0]] + THINGS[k][2]) for k in _known(THINGS, 14)}
 
 
 def brick_models(rng, W, H, pal=None):
     name, cols, bg = _colors(rng, pal, ("classic", "classic", "pastel", "candy", "neon", "retro", "earth"))
-    key = _pick("brk_what", params.subject(getattr(rng, "seed_no", 0), THINGS))
+    key = _pick("brk_what", params.subject(getattr(rng, "seed_no", 0), _known(THINGS, 14)))
     key = key if key in THINGS else "heart"
     cols = (cols * 6)[:6]
     if name == "Primary Color" and rng.random() < 0.5 and key not in ("heart", "mushroom"):             # not always red first
@@ -567,7 +594,7 @@ def brick_models(rng, W, H, pal=None):
     label, make, words = THINGS[key]
     vox = make(cols)
     plate = rng.choice(_apart([LEAF, STONE, cols[3], cols[2], WHITE], bg, 0.12))
-    plate = plate if name in ("Primary Color", "Retro Seventies", "Earth Tone") else rng.choice(_apart(cols[2:], bg, 0.12))
+    plate = plate if name in ("Primary Color", "Retro Seventies", "Earth Tone", "Forest Green", "Autumn", "Tropical", "Citrus") else rng.choice(_apart(cols[2:], bg, 0.12))
     b = Build(vox, rng, base=_around(vox), base_col=plate)
     doc = Doc(W, H, bg)
     kit = b.kit(doc, W, H, 0.82)
@@ -1054,7 +1081,7 @@ GENERATORS = {k: globals()[k] for k in STYLES}
 
 # what can be chosen for them on the Create page: (styles, [(setting, what it is called, {value: name})])
 _ANY = {"auto": "Random"}
-_COLORS = ("brk_colors", "Bricks", {**_ANY, "classic": "Classic bright", "pastel": "Pastel", "candy": "Candy", "neon": "Neon", "ocean": "Ocean", "earth": "Earth", "retro": "Seventies", "mono": "Black and white"})
+_COLORS = ("brk_colors", "Bricks", {**_ANY, "classic": "Classic bright", "pastel": "Pastel", "candy": "Candy", "neon": "Neon", "ocean": "Ocean", "earth": "Earth", "retro": "Seventies", "mono": "Black and white", **{k: SETS[k][0] for k in NEWER}})
 _BACK = ("brk_back", "Background", {**_ANY, "light": "Light", "dark": "Dark"})
 OPTIONS = (
     (("brick_models",), [("brk_what", "What is built", {**_ANY, **{k: v[0] for k, v in THINGS.items()}}), _COLORS, _BACK]),

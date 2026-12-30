@@ -11,7 +11,7 @@ What can be chosen on the Create page is in OPTIONS."""
 import math
 
 from . import anim, iso, params
-from .bricks import (_ANY, _BACK, _COLORS, _apart, _around, _ball, _colors, _ground, _merge, _pick, _ramp_of, _say, _solid, BLACK, BRICK, Build, GLASS, joint, Kit, LEAF, PLATE, STONE,
+from .bricks import (_ANY, _BACK, _COLORS, _apart, _around, _ball, _colors, _ground, _known, _merge, _pick, _ramp_of, _say, _solid, BLACK, BRICK, Build, GLASS, joint, Kit, LEAF, PLATE, STONE,
                      TAGS, WHITE, WOOD)
 from .core import Doc, Shape, circle, luminance, polygon, rect, rounded_rect, shade
 
@@ -395,25 +395,28 @@ DAYS = {
 
 
 # ------------------------------------------------------------------ the page for one thing
-def _words(table):
-    return {k: " ".join([n] + w) for k, (n, _f, w) in table.items()}
+OLD = {"brk_animal": 6, "brk_ride": 5, "brk_day": 5}                              # how many there were at first
+
+
+def _words(table, old):
+    return {k: " ".join([table[k][0]] + table[k][2]) for k in _known(table, old)}
 
 
 def peek_animals():
-    return _words(ANIMALS)
+    return _words(ANIMALS, 6)
 
 
 def peek_rides():
-    return _words(RIDES)
+    return _words(RIDES, 5)
 
 
 def peek_days():
-    return _words(DAYS)
+    return _words(DAYS, 5)
 
 
 def _one(rng, W, H, pal, style, setting, table, kinds, plates=None, what="Toy Brick"):
     name, cols, bg = _colors(rng, pal, kinds)
-    key = _pick(setting, params.subject(getattr(rng, "seed_no", 0), table))
+    key = _pick(setting, params.subject(getattr(rng, "seed_no", 0), _known(table, OLD[setting])))
     key = key if key in table else next(iter(table))
     cols = (cols * 6)[:6]
     if rng.random() < 0.6 and style != "brick_holidays":
@@ -436,15 +439,15 @@ def _one(rng, W, H, pal, style, setting, table, kinds, plates=None, what="Toy Br
 
 def brick_animals(rng, W, H, pal=None):
     return _one(rng, W, H, pal, "brick_animals", "brk_animal", ANIMALS, ("classic", "classic", "pastel", "candy", "retro", "earth", "ocean"),
-                {"penguin": "#CFE8F5", "fish": "#2F8FE0", "dinosaur": "#E8C77A", "elephant": "#E8C77A", "turtle": "#F2D58A", "rabbit": LEAF})
+                {"penguin": "#CFE8F5", "fish": "#2F8FE0", "dinosaur": "#E8C77A", "elephant": "#E8C77A", "turtle": "#F2D58A", "rabbit": LEAF, "dog": LEAF, "frog": "#2F8FE0", "owl": "#6E7F45", "bee": LEAF, "giraffe": "#E8C77A", "pig": "#A9713F", "panda": LEAF})
 
 
 def brick_rides(rng, W, H, pal=None):
-    return _one(rng, W, H, pal, "brick_rides", "brk_ride", RIDES, ("classic", "classic", "candy", "retro", "ocean", "neon"), {"boat": "#2F8FE0", "car": "#6B707C", "truck": "#6B707C", "plane": "#6BB8E8", "train": "#B98F5A"})
+    return _one(rng, W, H, pal, "brick_rides", "brk_ride", RIDES, ("classic", "classic", "candy", "retro", "ocean", "neon"), {"boat": "#2F8FE0", "car": "#6B707C", "truck": "#6B707C", "plane": "#6BB8E8", "train": "#B98F5A", "bus": "#6B707C", "firetruck": "#6B707C", "tractor": "#A9713F", "helicopter": STONE, "balloon": LEAF, "ufo": "#6E7F45"})
 
 
 def brick_holidays(rng, W, H, pal=None):
-    return _one(rng, W, H, pal, "brick_holidays", "brk_day", DAYS, ("classic", "classic", "pastel", "candy", "retro"), {"tree": WHITE, "snowman": "#CFE8F5", "pumpkin": "#6E7F45", "egg": LEAF})
+    return _one(rng, W, H, pal, "brick_holidays", "brk_day", DAYS, ("classic", "classic", "pastel", "candy", "retro"), {"tree": WHITE, "snowman": "#CFE8F5", "pumpkin": "#6E7F45", "egg": LEAF, "ghost": "#4B3A66", "shamrock": "#F2B91C", "cane": WHITE, "gingerbread": WHITE})
 
 
 # ------------------------------------------------------------------ rooms
@@ -592,12 +595,12 @@ ROOMS = {"bedroom": ("Bedroom", _bedroom, ["bedroom", "bed", "sleep"]), "living"
 
 
 def peek_rooms():
-    return _words(ROOMS)
+    return _words(ROOMS, 4)
 
 
 def brick_rooms(rng, W, H, pal=None):
     name, cols, bg = _colors(rng, pal, ("classic", "pastel", "candy", "retro", "ocean", "earth"))
-    key = _pick("brk_room", params.subject(getattr(rng, "seed_no", 0), ROOMS))
+    key = _pick("brk_room", params.subject(getattr(rng, "seed_no", 0), _known(ROOMS, 4)))
     key = key if key in ROOMS else "bedroom"
     label, make, words = ROOMS[key]
     use = [c for c in cols if luminance(c) < 0.78] or cols
@@ -605,7 +608,7 @@ def brick_rooms(rng, W, H, pal=None):
     c = (use * 6)[:5]
     n, v = 18, {}
     wall = shade(rng.choice(cols), 0.55)
-    if key == "kitchen":
+    if key in ("kitchen", "bathroom", "cafe"):
         floor, tile = rng.choice([(WHITE, shade(c[3], 0.35)), (WHITE, STONE)]), "checks"
     else:
         floor, tile = rng.choice([("#C98F55", "#BC8149"), ("#D9A86C", "#CC9A5E"), ("#A9713F", "#9C6535")]), "boards"
