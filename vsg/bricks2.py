@@ -11,7 +11,7 @@ What can be chosen on the Create page is in OPTIONS."""
 import math
 
 from . import anim, iso, params
-from .bricks import (_ANY, _BACK, _COLORS, _apart, _around, _ball, _colors, _ground, _merge, _pick, _ramp_of, _say, _solid, BLACK, BRICK, Build, GLASS, Kit, LEAF, PLATE, STONE,
+from .bricks import (_ANY, _BACK, _COLORS, _apart, _around, _ball, _colors, _ground, _merge, _pick, _ramp_of, _say, _solid, BLACK, BRICK, Build, GLASS, joint, Kit, LEAF, PLATE, STONE,
                      TAGS, WHITE, WOOD)
 from .core import Doc, Shape, circle, luminance, polygon, rect, rounded_rect, shade
 
@@ -721,7 +721,7 @@ def _brick(kit, a, b, h, c, x=0, y=0, z=0):
 
 
 
-ALL = [(2, 4), (4, 2), (2, 4), (4, 2), (2, 2), (2, 3), (3, 2), (1, 2), (2, 1), (1, 4), (4, 1), (1, 1)]
+ALL = [(2, 3), (3, 2), (2, 3), (3, 2), (2, 2), (2, 2), (1, 3), (1, 2), (2, 1), (1, 4), (4, 1), (1, 1)]
 
 
 def brick_frame(rng, W, H, pal=None):
@@ -742,7 +742,7 @@ def brick_frame(rng, W, H, pal=None):
             tall.append(max(1, int(rows * (0.09 + (0.72 if both else 0.5) * max(0.0, (q - 0.5) / 0.5) ** 1.3) + 1.2 * math.sin(i * 0.9 + ph) + rng.random())))
         layer = doc.layer("Bricks")
         b = Build({(0, 0, k): bg for k in range(max(tall))}, rng)             # (only its clock is used)
-        rim = max(0.6, s * 0.03) * params.get().stroke
+        rim = max(0.6, s * 0.02) * params.get().stroke
         prev = {}
         for k in range(max(tall)):
             i, last = 0, None
@@ -751,14 +751,14 @@ def brick_frame(rng, W, H, pal=None):
                     i += 1
                     continue
                 w = 1
-                want = rng.choice([1, 2, 2, 3, 4, 4])
+                want = rng.choice([1, 2, 2, 3, 3, 3])
                 while w < want and i + w < n and tall[i + w] > k:
                     w += 1
                 c = rng.choice([q for q in use if q != last and q != prev.get(i)] or use)
                 b.when[k, i] = rng.random()
                 up = b.lift(k, i, t) * (H + 4 * h)
                 x, y = ox + i * s, H - (k + 1) * h - up
-                edge = shade(c, -0.3)
+                edge = joint(c)
                 for q in range(w):
                     if t is not None or tall[i + q] <= k + 1:
                         layer.append(Shape(rounded_rect(x + (q + 0.2) * s, y - s * 0.2, s * 0.6, s * 0.3, s * 0.05), fill=shade(c, -0.1), stroke=edge, width=rim))
@@ -813,18 +813,18 @@ def _drum(kit, u, v, z, r, h, c):
     ways = [[(a + k) % 40 for k in range((b - a) % 40 + 1)], [(a - k) % 40 for k in range((a - b) % 40 + 1)]]
     near = max(ways, key=lambda L: sum(lo[i][1] for i in L) / len(L))
     mid = len(near) // 2
-    kit.put(polygon([lo[i] for i in near] + [up[i] for i in reversed(near)]), shade(c, -0.26), shade(c, -0.36))
+    kit.put(polygon([lo[i] for i in near] + [up[i] for i in reversed(near)]), shade(c, -0.26), joint(shade(c, -0.26)))
     kit.put(polygon([lo[i] for i in near[:mid + 1]] + [up[i] for i in reversed(near[:mid + 1])]), shade(c, -0.12))
-    kit.put(polygon(up), shade(c, 0.05), shade(c, -0.36))
+    kit.put(polygon(up), shade(c, 0.05), joint(shade(c, 0.05)))
 
 
 def _slope(kit, a, b, c):
     """A roof brick: high at the back, slanting to the front left, with one row of studs."""
-    h, at, edge = BRICK, kit.at, shade(c, -0.36)
-    kit.put(polygon([at(0, b, 0), at(a, b, 0), at(a, b, 0.25), at(0, b, 0.25)]), shade(c, -0.18), edge)
-    kit.put(polygon([at(0, 1, h), at(a, 1, h), at(a, b, 0.25), at(0, b, 0.25)]), shade(c, -0.05), edge)
-    kit.put(polygon([at(a, 0, 0), at(a, b, 0), at(a, b, 0.25), at(a, 1, h), at(a, 0, h)]), shade(c, -0.29), edge)
-    kit.put(polygon([at(0, 0, h), at(a, 0, h), at(a, 1, h), at(0, 1, h)]), shade(c, 0.05), edge)
+    h, at = BRICK, kit.at
+    kit.put(polygon([at(0, b, 0), at(a, b, 0), at(a, b, 0.25), at(0, b, 0.25)]), shade(c, -0.18), joint(shade(c, -0.18)))
+    kit.put(polygon([at(0, 1, h), at(a, 1, h), at(a, b, 0.25), at(0, b, 0.25)]), shade(c, -0.05), joint(shade(c, -0.05)))
+    kit.put(polygon([at(a, 0, 0), at(a, b, 0), at(a, b, 0.25), at(a, 1, h), at(a, 0, h)]), shade(c, -0.29), joint(shade(c, -0.29)))
+    kit.put(polygon([at(0, 0, h), at(a, 0, h), at(a, 1, h), at(0, 1, h)]), shade(c, 0.05), joint(shade(c, 0.05)))
     for u in range(a):
         kit.stud(u + 0.5, 0.5, h, c)
 
@@ -835,8 +835,8 @@ def brick_kit(rng, W, H, pal=None):
     n = params.items(rng.choice([12, 15, 20, 24]))
     nx = max(1, round(math.sqrt(n * W / H)))
     ny = max(1, math.ceil(n / nx))
-    parts = [("brick", 2, 4), ("brick", 2, 2), ("brick", 1, 2), ("brick", 4, 2), ("plate", 2, 4), ("slope", 2, 3), ("brick", 1, 1), ("round", 2, 2), ("brick", 1, 4), ("plate", 4, 4), ("brick", 2, 3), ("cone", 1, 1), ("plate", 2, 2),
-             ("slope", 4, 2), ("brick", 3, 2), ("round", 1, 1), ("plate", 1, 4), ("stack", 2, 2), ("brick", 4, 1), ("plate", 4, 2), ("brick", 2, 1), ("stack", 2, 4), ("slope", 1, 3), ("plate", 1, 2)]
+    parts = [("brick", 1, 3), ("brick", 2, 2), ("brick", 1, 2), ("brick", 3, 1), ("plate", 2, 3), ("slope", 2, 3), ("brick", 1, 1), ("round", 2, 2), ("brick", 1, 4), ("plate", 4, 4), ("brick", 2, 3), ("cone", 1, 1), ("plate", 2, 2),
+             ("slope", 3, 2), ("brick", 3, 2), ("round", 1, 1), ("plate", 1, 4), ("stack", 2, 2), ("brick", 4, 1), ("plate", 3, 2), ("brick", 2, 1), ("stack", 2, 3), ("slope", 1, 3), ("plate", 1, 2)]
     L = [parts[i % len(parts)] for i in range(nx * ny)]
     rng.shuffle(L)
     doc = Doc(W, H, bg)
@@ -945,11 +945,11 @@ def brick_pattern(rng, W, H, pal=None):
             while len(cols) < 3:
                 cols.append(shade(cols[-1], 0.35))
             k = len(cols)
-            laid = _merge({(i, j): f(i, j) for i in range(n) for j in range(n)}, rng, 0, [(2, 4), (4, 2), (2, 2), (1, 2), (2, 1), (1, 1)])
+            laid = _merge({(i, j): f(i, j) for i in range(n) for j in range(n)}, rng, 0, [(2, 3), (3, 2), (2, 2), (1, 2), (2, 1), (1, 1)])
             what = {"checks": "Checkerboard", "zigzag": "Zigzag", "hearts": "Hearts", "plaid": "Plaid"}[kind]
-        rim, tile, studs = max(0.5, s * 0.035) * params.get().stroke, [], []
+        rim, tile, studs = max(0.5, s * 0.024) * params.get().stroke, [], []
         for x, y, a, b, c in laid:
-            tile.append(Shape(rect(x * s, y * s, a * s, b * s), fill=c, stroke=shade(c, -0.24), width=rim, join="miter"))
+            tile.append(Shape(rect(x * s, y * s, a * s, b * s), fill=c, stroke=joint(c), width=rim, join="miter"))
             for i in range(a):
                 for j in range(b):
                     cx, cy = (x + i + 0.5) * s, (y + j + 0.5) * s

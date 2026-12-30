@@ -12,7 +12,7 @@ EVERY = "All groups"
 
 # (group, words in the key or the name that send a style there), the first that fits
 RULES = [
-    ("Toy bricks", r"toy brick"),
+    ("Toy bricks", r"toy brick|brick build"),
     ("Motion illusions", r"seem to|motion"),
     ("Letters & words", r"letter|lettering|alphabet|\btype\b|\bwords?\b|numbers|\bsigns?\b"),
     ("Clowns, aliens & robots", r"clown|alien|robot|ufo|toon|cartoon|creature|monster|skull|mascot"),

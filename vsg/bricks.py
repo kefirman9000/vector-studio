@@ -1,4 +1,5 @@
 """Toy bricks: pictures built from plastic building bricks with round studs (general shapes: the studs are blank, and there are no figures, brands or known sets).
+No brick or plate is 2 x 4: the maker of the best known ones claims that very shape as a trademark (tests/check_all.py looks for it).
   brick_models  - one thing built brick by brick on a baseplate: heart, rocket, duck, robot, castle ...
   brick_town    - a little town of bricks: houses, towers, trees and cars between the roads
   brick_land    - an island of flat plates: sea, beach, meadow, rock and snow
@@ -34,7 +35,7 @@ SETS = {   # what the bricks are of: (name, colours, light grounds, dark grounds
 }
 GREENS, LEAF = ["#2AA64A", "#3FBE5C", "#238C3F"], "#2AA64A"
 WOOD, STONE, WHITE, BLACK, GLASS = "#8A5230", "#A7ACB5", "#F6F5F0", "#24262D", "#8AD4F2"
-BIG = [(2, 4), (4, 2), (2, 3), (3, 2), (2, 2), (1, 4), (4, 1), (1, 3), (3, 1), (1, 2), (2, 1), (1, 1)]
+BIG = [(2, 3), (3, 2), (2, 2), (1, 4), (4, 1), (1, 3), (3, 1), (1, 2), (2, 1), (1, 1)]
 TAGS = ["toy bricks", "building blocks", "plastic bricks", "construction toy", "studs"]
 
 
@@ -67,13 +68,18 @@ def _apart(cols, bg, least=0.10):
 
 
 # ------------------------------------------------------------------ drawing
+def joint(tone):
+    """The fine line round a face, where bricks meet: hardly darker than the face itself (on black: a little lighter)."""
+    return shade(tone, -0.11) if luminance(tone) > 0.03 else shade(tone, 0.07)
+
+
 class Kit:
     """Draws bricks at a scale s with the origin at (ox, oy)."""
 
     def __init__(o, doc, s, ox, oy, layer="Bricks"):
         o.doc, o.s, o.ox, o.oy, o.layer = doc, s, ox, oy, layer
         doc.layer(layer)
-        o.rim = max(0.6, s * 0.03) * params.get().stroke
+        o.rim = max(0.5, s * 0.02) * params.get().stroke
         o.ring = [iso.P(STUD_R * math.cos(TAU * i / 12), STUD_R * math.sin(TAU * i / 12), 0) for i in range(12)]
         n = len(o.ring)
         a, b = min(range(n), key=lambda i: o.ring[i][0]), max(range(n), key=lambda i: o.ring[i][0])
@@ -91,17 +97,16 @@ class Kit:
     def box(o, u, v, z, du, dv, dz, col, left=True, right=True, top=True, lines=0.0):
         """A brick without its studs. lines: a joint at every so much height (a column of several bricks)."""
         at, u1, v1, z1 = o.at, u + du, v + dv, z + dz
-        edge = shade(col, -0.36) if luminance(col) > 0.03 else shade(col, 0.16)
         for show, c, a, b in ((left, shade(col, -0.13), (u, v1), (u1, v1)), (right, shade(col, -0.29), (u1, v1), (u1, v))):
             if not show or dz <= 0:
                 continue
-            o.put(polygon([at(*a, z), at(*b, z), at(*b, z1), at(*a, z1)]), c, edge)
+            o.put(polygon([at(*a, z), at(*b, z), at(*b, z1), at(*a, z1)]), c, joint(c))
             k = 1
             while lines and k * lines < dz - 0.05:
-                o.doc.add(o.layer, Shape(polygon([at(*a, z1 - k * lines), at(*b, z1 - k * lines)], closed=False), stroke=edge, width=o.rim))
+                o.doc.add(o.layer, Shape(polygon([at(*a, z1 - k * lines), at(*b, z1 - k * lines)], closed=False), stroke=joint(c), width=o.rim))
                 k += 1
         if top:
-            o.put(polygon([at(u, v, z1), at(u1, v, z1), at(u1, v1, z1), at(u, v1, z1)]), shade(col, 0.05), edge)
+            o.put(polygon([at(u, v, z1), at(u1, v, z1), at(u1, v1, z1), at(u, v1, z1)]), shade(col, 0.05), joint(shade(col, 0.05)))
 
     def stud(o, u, v, z, col, shadow=True):
         """A round stud with its middle at (u, v) on a face at height z."""
@@ -113,7 +118,7 @@ class Kit:
         o.put(polygon(low + [(low[-1][0], low[-1][1] + up), (low[0][0], low[0][1] + up)]), shade(col, -0.22))
         cut = len(low) // 2
         o.put(polygon(low[:cut + 1] + [(low[cut][0], low[cut][1] + up), (low[0][0], low[0][1] + up)]), shade(col, -0.08))
-        o.put(smooth_closed([(x + p[0] * s, y + p[1] * s + up) for p in o.ring]), shade(col, 0.16), shade(col, -0.1))
+        o.put(smooth_closed([(x + p[0] * s, y + p[1] * s + up) for p in o.ring]), shade(col, 0.16), shade(col, 0.07))
 
 
 def _merge(cells, rng, turn=0, big=BIG):
@@ -687,7 +692,7 @@ def brick_town(rng, W, H, pal=None):
     kit.box(-1, -1, -PLATE * 2, size + 2, size + 2, PLATE, shade(grass, -0.1))
     b.base = None                                                             # laid by hand: roads and lots in plates of their own
     kit.box(-1, -1, -PLATE, size + 2, size + 2, PLATE, "#C9CDD4")
-    lay = _merge(ground, rng, 0, [(4, 4), (2, 4), (4, 2), (2, 2), (1, 2), (2, 1), (1, 1)])
+    lay = _merge(ground, rng, 0, [(4, 4), (2, 3), (3, 2), (2, 2), (1, 2), (2, 1), (1, 1)])
     for x, y, dx, dy, c in lay:
         kit.box(x, y, -PLATE, dx, dy, PLATE, c, False, False)
     t = anim.t()
@@ -942,9 +947,9 @@ def brick_mosaic(rng, W, H, pal=None):
     doc = Doc(W, H, BLACK)
     doc.layer("Plates")
     doc.layer("Studs")
-    rim = max(0.6, s * 0.035) * params.get().stroke
-    for x, y, dx, dy, c in _merge(grid, rng, 0, [(4, 4), (2, 4), (4, 2), (2, 2), (1, 2), (2, 1), (1, 1)]) if anim.t() is None else [(x, y, 1, 1, c) for (x, y), c in sorted(grid.items())]:
-        doc.add("Plates", Shape(rect(ox + x * s, oy + y * s, dx * s, dy * s), fill=c, stroke=shade(c, -0.24), width=rim, join="miter"))
+    rim = max(0.6, s * 0.024) * params.get().stroke
+    for x, y, dx, dy, c in _merge(grid, rng, 0, [(4, 4), (2, 3), (3, 2), (2, 2), (1, 2), (2, 1), (1, 1)]) if anim.t() is None else [(x, y, 1, 1, c) for (x, y), c in sorted(grid.items())]:
+        doc.add("Plates", Shape(rect(ox + x * s, oy + y * s, dx * s, dy * s), fill=c, stroke=joint(c), width=rim, join="miter"))
     r = s * 0.31
     shine = {c: (shade(c, -0.26), shade(c, 0.10), shade(c, 0.42)) for c in set(grid.values())}
     for (i, j), c in sorted(grid.items()):
@@ -1024,7 +1029,7 @@ def brick_rain(rng, W, H, pal=None):
     tall, wide = H + 2 * edge, W + 2 * edge                                   # what falls out below comes in again above
     L = []
     for _ in range(int(n * tall * wide / (W * H))):                           # each where it is farthest from the others (up and down they meet again)
-        a, b = rng.choice([(2, 4), (4, 2), (2, 4), (4, 2), (2, 2), (2, 3), (3, 2), (1, 2), (2, 1), (1, 4), (4, 1), (1, 1)])
+        a, b = rng.choice([(2, 3), (3, 2), (2, 3), (3, 2), (2, 2), (2, 2), (1, 3), (1, 2), (2, 1), (1, 4), (4, 1), (1, 1)])
         q = rng.uniform(0.62, 1.3)
         r = (a + b) * 0.33 * q
         best = max(((rng.uniform(0, wide), rng.uniform(0, tall)) for _k in range(24)), default=None,

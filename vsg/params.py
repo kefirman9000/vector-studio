@@ -146,6 +146,9 @@ class RenderParams:
     brk_shape: str = "auto"
     brk_frame: str = "auto"
     brk_tile: str = "auto"
+    brk_side: str = "auto"
+    brk_plate: str = "auto"
+    build: str = ""               # a brick build of the user's own (an LDraw file): its name in bricks3.py
     blob_roll: str = "auto"       # tumbling blobs (geoart109.KINDS): how they are heaped
     fx_b_mix: str = "none"        # single blobs: a ready-made mix of effects (blobfx.MIXES)
     fx_b_own: str = ""            #   and those picked by hand, "number:effect,number:effect"

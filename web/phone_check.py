@@ -12,7 +12,7 @@ GONE = {"ssl", "_ssl", "sqlite3", "tkinter", "multiprocessing", "_multiprocessin
 
 class No(importlib.abc.MetaPathFinder):
     def find_spec(self, name, path=None, target=None):
-        if name.split(".")[0] in GONE or name == "vsg.flagdata2":
+        if name.split(".")[0] in GONE or name in ("vsg.flagdata2", "vsg.brickparts"):
             raise ModuleNotFoundError(f"No module named '{name}'", name=name)
         return None
 

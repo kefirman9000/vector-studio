@@ -55,6 +55,40 @@ def lists():
     return out
 
 
+def bricks():
+    """No toy brick may be 2 x 4 (why: vsg/bricks.py)."""
+    from vsg import batch, bricks as b, bricks2, bricks3
+    bad, now, box, merge = set(), [""], b.Kit.box, b._merge
+
+    def seen(dx, dy):
+        if sorted((round(dx, 2), round(dy, 2))) == [2, 4]:
+            bad.add(f"{now[0]}: a brick of 2 x 4")
+
+    def box_(o, u, v, z, du, dv, *a, **k):
+        seen(du, dv)
+        return box(o, u, v, z, du, dv, *a, **k)
+
+    def merge_(*a, **k):
+        out = merge(*a, **k)
+        for q in out:
+            seen(q[2], q[3])
+        return out
+    b.Kit.box, b._merge, bricks2._merge = box_, merge_, merge_
+    try:
+        for cat, L in (("Retro 3D & dither", (b, bricks2)), ("Seamless patterns", ())):
+            for st in [k for m in L for k in m.STYLES] or list(bricks2.TILES):
+                now[0] = st
+                for s in range(8):
+                    batch.make_one(batch.CATEGORIES[cat][1], st, SEED + s, 4800, 3200, "random")
+        P = [["3001", "#FF0000", [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]]]
+        now[0] = "brick_own"
+        for Q, _f, _c in bricks3.bodies(P)[0]:
+            seen(*(Q.max(0) - Q.min(0))[:2])
+    finally:
+        b.Kit.box, b._merge, bricks2._merge = box, merge, merge
+    return sorted(bad)
+
+
 def styles():
     from vsg import batch
     jobs = [(c, k) for c, (_kd, m) in batch.CATEGORIES.items() for k in m.STYLES if k != "festive"]
@@ -106,7 +140,7 @@ def window():
 
 def main():
     app = "--app" in sys.argv
-    bad = window() if app else lists() + styles()
+    bad = window() if app else lists() + bricks() + styles()
     for b in bad:
         print("::error::" + b)
     print("FAILED: %d" % len(bad) if bad else "all fine")

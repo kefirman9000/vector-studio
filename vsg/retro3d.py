@@ -1096,3 +1096,6 @@ GENERATORS.update(_radiant2.GENERATORS)
 from . import radiant3 as _radiant3  # noqa: E402  halos, stars, bursts, fans and whirls, many to a page
 STYLES.update(_radiant3.STYLES)
 GENERATORS.update(_radiant3.GENERATORS)
+from . import bricks3 as _bricks3  # noqa: E402  a brick build of the user's own
+STYLES.update(_bricks3.STYLES)
+GENERATORS.update(_bricks3.GENERATORS)

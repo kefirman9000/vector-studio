@@ -3,7 +3,7 @@ styles have (motion illusions, soft blobs)."""
 import tkinter as tk
 from tkinter import colorchooser, ttk
 
-from vsg import anim, batch, blobfx, bricks, bricks2, clay, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, picks, press, radiant, radiant2, radiant3, ratings
+from vsg import anim, batch, blobfx, bricks, bricks2, bricks3, clay, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, picks, press, radiant, radiant2, radiant3, ratings
 
 FAVORITES = "Favorites"
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
@@ -71,7 +71,7 @@ _LOFI_ROWS = [("lofi_with", "What is with it", {"Random": "auto", "Balls": "ball
               ("lofi_scene", "Behind it", {"Random": "auto", "Trippy": "trip", "Sky": "sky", "Sunset": "sun", "City": "city", "Clouds": "clouds", "Planet": "planet", "Checkered floor": "check"})]
 _GLOW = ("blob_look", "Look", _turn(clay.LOOKS))
 LOOKS = (
-    *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS + radiant2.OPTIONS + radiant3.OPTIONS + bricks.OPTIONS + bricks2.OPTIONS),
+    *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS + radiant2.OPTIONS + radiant3.OPTIONS + bricks.OPTIONS + bricks2.OPTIONS + bricks3.OPTIONS),
     (("fractal_dive",), [("dive_shape", "Shape", _turn(geoart108.SHAPES)), ("dive_look", "Look", _turn(geoart108.LOOKS)), ("dive_speed", "Speed (video)", _turn(geoart108.SPEEDS))]),
     (("lava_classic",), [("lamp_wax", "Wax", _turn(geoart107.WAXES)), ("lamp_metal", "Metal", _turn(geoart107.METALS)), ("lamp_dots", "Base", _turn(geoart107.DOTS)), ("lamp_room", "Where it stands", _turn(geoart107.ROOMS)),
                          ("lamp_many", "How many", _turn(geoart107.MANY)), ("lamp_look", "Look", _turn(geoart107.LOOKS))]),
@@ -449,6 +449,7 @@ class MoreMode:
     def _simple_looks_box(self):
         self._paint_box()
         self._own_logo_box()
+        self._own_build_box()
         self._fx_box()
         rows = self._looks_of(getattr(self, "_s_style_keys", {}).get(self.s_style.get()))
         self._panel_fill()
@@ -481,6 +482,8 @@ class MoreMode:
         own = self.ui.get("own_logo") or {}
         if style in OWN_LOGO and own.get("key"):
             rp.logo, rp.logo_thorns = own["key"], own.get("thorns", "some")
+        if style == "brick_own":
+            rp.build = (self.ui.get("own_build") or {}).get("key", "")
 
     def _looks_from(self, style, p):
         """A design is opened: show how it was made."""
@@ -650,6 +653,86 @@ class MoreMode:
     def _metal_open(self):
         """The button of the options: the panel comes or goes."""
         self._panel_turn()
+
+    # ------------------------------------------------------------- a brick build of the user's own
+    def _own_build_box(self):
+        """While its style is chosen: a button to bring in a build, and which one it is."""
+        old = getattr(self, "_s_build_box", None)
+        alive = bool(old is not None and old.winfo_exists())
+        if getattr(self, "_s_style_keys", {}).get(self.s_style.get()) != "brick_own":
+            if alive:
+                old.destroy()
+                self.s_extra.configure(height=1)
+            return
+        if not alive:
+            old = self._s_build_box = ttk.Frame(self.s_extra)
+            old.pack(fill="x", pady=(8, 0))
+        for w in old.winfo_children():
+            w.destroy()
+        ttk.Button(old, text="🧱 Use your own build…", command=self._own_build_pick).pack(side="left")
+        own = self.ui.get("own_build") or {}
+        if own.get("key"):
+            ttk.Label(old, text=f"✔ {own.get('name', 'build')[:28]}").pack(side="left", padx=(10, 4))
+            ttk.Button(old, text="✕", width=3, command=lambda: self._own_build_set(None)).pack(side="left")
+        else:
+            ttk.Label(old, text="An LDraw file (.ldr, .mpd) from BrickLink Studio or LeoCAD.", style="Hint.TLabel").pack(side="left", padx=10)
+
+    def _own_build_set(self, own):
+        self.ui["own_build"] = own
+        self._more_save()
+        self._own_build_box()
+        self._simple_keys_win_over_buttons()
+        self._simple_next()
+
+    def _own_build_pick(self):
+        """Choose a file, see what the app made of it, give it a name, and use it."""
+        import os
+        from tkinter import filedialog, messagebox
+        path = filedialog.askopenfilename(parent=self, title="Your brick build", filetypes=[("LDraw files", " ".join("*" + k for k in bricks3.KINDS)), ("All files", "*.*")])
+        if not path:
+            return
+        try:
+            got = bricks3.read(path)
+        except (bricks3.NoBuild, OSError) as e:
+            messagebox.showwarning("Your brick build", str(e), parent=self)
+            return
+        self._own_build_window(got, bricks3.clean(os.path.splitext(os.path.basename(path))[0]))
+
+    def _own_build_window(self, got, name):
+        win = tk.Toplevel(self)
+        win.title("Your brick build")
+        win.transient(self)
+        f = ttk.Frame(win, padding=16)
+        f.pack(fill="both", expand=True)
+        n, out = len(got["pieces"]), sum(got["left"].values())
+        ttk.Label(f, text=f"🧱 {n} piece{'s' if n != 1 else ''} read", style="Title.TLabel").pack(anchor="w")
+        if out:
+            some = ", ".join(sorted(got["left"], key=lambda k: -got["left"][k])[:6])
+            ttk.Label(f, text=f"{out} left out, because the app can't draw them (figures, stickers and special parts): {some}{' …' if len(got['left']) > 6 else ''}", wraplength=460).pack(anchor="w", pady=(6, 0))
+        if got["plain"]:
+            ttk.Label(f, text=f"{got['plain']} with special shapes will be drawn as plain blocks.", wraplength=460).pack(anchor="w", pady=(6, 0))
+        if got["set"]:
+            ttk.Label(f, text="⚠ This file says it is a copy of a set from a shop. Don't sell designs made with it.", wraplength=460).pack(anchor="w", pady=(6, 0))
+        row = ttk.Frame(f)
+        row.pack(fill="x", pady=(12, 0))
+        ttk.Label(row, text="What is it?").pack(side="left")
+        v = tk.StringVar(value=name)
+        e = ttk.Entry(row, textvariable=v, width=34)
+        e.pack(side="left", padx=8)
+        ttk.Label(f, text="This goes into the title: \"Lighthouse\", \"Red Tractor\".", style="Hint.TLabel").pack(anchor="w", pady=(4, 0))
+        ttk.Label(f, text="Use builds that you made yourself, or may use for work you sell.", style="Hint.TLabel", wraplength=460).pack(anchor="w", pady=(8, 0))
+
+        def go(_e=None):
+            key, nm = bricks3.keep(got, v.get())
+            win.destroy()
+            self._own_build_set({"key": key, "name": nm})
+        last = ttk.Frame(f)
+        last.pack(fill="x", pady=(14, 0))
+        ttk.Button(last, text="Use it", command=go).pack(side="right")
+        ttk.Button(last, text="Cancel", command=win.destroy).pack(side="right", padx=8)
+        e.bind("<Return>", go)
+        e.focus_set()
+        return win, go
 
     # ------------------------------------------------------------- a logo of the user's own
     def _own_logo_box(self):

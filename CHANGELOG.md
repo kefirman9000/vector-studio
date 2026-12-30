@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.284.0
+
+- **Your own brick build** (Retro 3D & dither, Toy bricks): "Use your own build" on the Create page brings in an LDraw file (.ldr or .mpd), as BrickLink Studio and LeoCAD export them. See it from four sides, in its own colors or in others, with or without a baseplate; in videos it builds itself piece by piece. The app knows about 2000 pieces, with slopes, round bricks, arches and wheels; figures and stickers are left out. Without a build the style draws little houses with tiled roofs.
+- **Toy bricks look more like plastic**: the dark outlines are gone, only fine joints are left where bricks meet.
+- **No more 2 x 4 bricks** in any toy brick style, since the maker of the best known ones claims that shape as a trademark. Other sizes take their place, also in imported builds. Toy brick designs you made before look a little different when they are drawn again.
+
 ## 1.283.0
 
 - **Six more clown faces**, in all flat clown styles: jester, diva, startled, ringmaster, rag doll and grump, so there are fourteen now. New hair and hats to mix them with: a jester's cap, a beehive, hair on end, wool, a crown, a ribbon and a star on a spring.
