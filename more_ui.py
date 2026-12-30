@@ -6,7 +6,7 @@ from tkinter import colorchooser, ttk
 from PIL import Image, ImageTk
 
 from vsg import params as params_
-from vsg import anim, batch, blobfx, bolts, bricks, bricks2, bricks3, bricks4, clay, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, mosh, picks, press, radiant, radiant2, radiant3, ratings, trippy, versions, volt
+from vsg import anim, batch, blobfx, bolts, bricks, bricks2, bricks3, bricks4, clay, elements_fx, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, mosh, picks, press, radiant, radiant2, radiant3, ratings, trippy, versions, volt
 
 FAVORITES = "Favorites"
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "liquid_mind")        # styles that can take a logo of the user's own
@@ -39,7 +39,8 @@ _LIQ_IN = {"lq_orbit": _LIQUID, "lq_path": _LIQUID, "lq_ball": _LIQUID, "lq_way"
 KNOBS = [("scale", "Shape size", (0.35, 2.8)), ("density", "How many", (0.35, 2.8)), ("stroke", "Line thickness", (0.2, 3.5)), ("variation", "Randomness", (0.0, 2.5))]
 _KNOB = {"scale": "s", "density": "d", "stroke": "l", "variation": "v"}
 _FIRE = ("Fire", [("fire_top", "Fire", _turn(flames.KINDS)), ("fire_look", "Its look", _turn(flames.LOOKS)), ("fire_color", "Its color", _turn(flames.COLORS)), ("fire_many", "How high", _turn(flames.MANY))])
-_BOLT = ("Lightning", [("bolt_top", "Lightning", _turn(bolts.KINDS)), ("bolt_look", "Its look", _turn(bolts.LOOKS)), ("bolt_color", "Its color", _turn(bolts.COLORS)), ("bolt_many", "How much", _turn(bolts.MANY))])
+_BOLT = ("Lightning", [("bolt_top", "Lightning", _turn(bolts.KINDS)), ("bolt_look", "Its look", _turn(bolts.LOOKS)), ("bolt_color", "Its color", _turn(bolts.COLORS)), ("bolt_many", "How much", _turn(bolts.MANY)),
+                       *((f"bolt_{k}", lab, bolts.DIALS[k]) for k, lab in (("size", "Thickness"), ("glow", "Glow"), ("jag", "Jaggedness"), ("twigs", "Branches"), ("speed", "Liveliness (video)")))])
 _MOVE = ("How the logo moves (videos)", [("logo_far", "How far", (0.3, 1.5)), ("logo_speed", "How fast", (0.4, 2.5))])
 _MELT = ("fx_mosh", "Glitch effects: how strong", (0.3, 2.5))
 _MOSH = ("Datamoshing", [("fx_mosh_way", "How it melts", _turn(mosh.WAYS)), ("fx_mosh_when", "When (videos)", _turn(mosh.WHEN)), ("fx_mosh_rot", "Its colors", _turn(mosh.ROT)), ("fx_mosh_size", "Its blocks", _turn(mosh.SIZE))])
@@ -56,15 +57,15 @@ METAL = (("Effects", _POOL(press.LOGO_FX, {"The logo": "logo", "The balls or liq
          ("Size", [("logo_size", "Logo", (0.2, 1.6)), ("ball_scale", "Balls", (0.2, 3.5))]))
 _TOP = ("Liquid blobs on top", [("lava_top", "Blobs over the design", _turn(geoart110.TOPS)), ("lava_zoom", "Their size", _turn(geoart110.TOP_ZOOMS)), ("lava_colors", "Their colors", _turn(geoart110.COLORS))])
 _GRAIN = ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})
-_ALL = ("fx_all", "Whole picture", {**_turn(press.METAL_FX), "A mix, every part its own": "mix"})
+_ALL = ("fx_all", "Whole picture", {**_turn(press.LOGO_FX), "A mix, every part its own": "mix"})
 _LOW = ("fx_quality", "Low quality: saved at", (0.2, 8.0))
 GRAF = (("Effects", _POOL(press.LOGO_FX, {"The writing": "logo", "The background": "page"}) + [_LOW, _MELT, ("fx_all", "Whole picture", {**_turn(press.LOGO_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Writing", _turn({**press.LOGO_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.LOGO_FX)), _GRAIN]), _MOSH, _MOVE, _BOLT, _FIRE, _TOP, ("Size", [("logo_size", "Writing", (0.2, 1.6))]))
-SCENE = (("Effects", _POOL(press.METAL_FX, {"The hearts and shapes": "logo", "The background": "page"}) + [_LOW, _ALL, ("fx_logo", "Hearts and shapes", _turn({**press.METAL_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.METAL_FX)), _GRAIN]), _TOP, ("Shapes and lines", KNOBS))
-ONE = (("Effects", _POOL(press.METAL_FX, {})[:1] + [_LOW, ("fx_all", "Or this one", _turn(press.METAL_FX)), _GRAIN]), _TOP, ("Shapes and lines", KNOBS))          # any other style: one picture all over
+SCENE = (("Effects", _POOL(press.LOGO_FX, {"The hearts and shapes": "logo", "The background": "page"}) + [_LOW, _MELT, _ALL, ("fx_logo", "Hearts and shapes", _turn({**press.LOGO_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.LOGO_FX)), _GRAIN]), _MOSH, _TOP, ("Shapes and lines", KNOBS))
+ONE = (("Effects", _POOL(press.LOGO_FX, {})[:1] + [_LOW, _MELT, ("fx_all", "Or this one", _turn(press.LOGO_FX)), _GRAIN]), _MOSH, _TOP, ("Shapes and lines", KNOBS))          # any other style: one picture all over
 
 _MANY = {"None": "none", "One blob": "1", "Two blobs": "2", "Three blobs": "3", "A few (one in five)": "few", "Half of them": "half"}
 BLOBS = (("Single blobs", [("fx_b_mix", "Ready-made mix", _turn(blobfx.MIXES))] + [("fx_b_" + k, v, _MANY) for k, v in press.BLOB_FX.items() if k not in ("none", "random")] + [("fx_b_time", "In videos", _turn(blobfx.TIMES)), ("fx_b_who", "Which ones", {"Any": "auto", "Any (2nd pick)": "b", "Any (3rd pick)": "c", "Any (4th pick)": "d", "The largest": "big", "The smallest": "small"})]),
-         ("Effects", [("fx_balls", "All other blobs", _turn({**press.BLOB_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "The background", _turn(press.BLOB_FX)), _LOW, _GRAIN]))
+         ("Effects", [("fx_balls", "All other blobs", _turn({**press.BLOB_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "The background", _turn(press.BLOB_FX)), _LOW, _MELT, _GRAIN]), _MOSH)
 
 
 def _parted(style, _kept={}):
@@ -73,7 +74,7 @@ def _parted(style, _kept={}):
         if style in press.SINGLE:
             return BLOBS
         parts = press.parted()[style]
-        _kept[style] = (("Effects", _POOL(press.METAL_FX, {v: k[3:] for k, v in parts.items()}) + [_LOW, _ALL] + [(k, v, _turn(press.METAL_FX)) for k, v in parts.items()] + [_GRAIN]), _TOP, ("Shapes and lines", KNOBS))
+        _kept[style] = (("Effects", _POOL(press.LOGO_FX, {v: k[3:] for k, v in parts.items()}) + [_LOW, _MELT, _ALL] + [(k, v, _turn(press.LOGO_FX)) for k, v in parts.items()] + [_GRAIN]), _MOSH, _TOP, ("Shapes and lines", KNOBS))
     return _kept[style]
 
 
@@ -540,7 +541,7 @@ class MoreMode:
         for k in set(hand) - {"none"}:
             n = hand.count(k)
             p["fx_b_" + k] = str(n) if n < 4 else "few"
-        mine = {*self.s_metal, *self.s_looks, "picks"} - {"fx_b_own"}         # what can be picked in the options, not the chance of "Mix it up"
+        mine = {*self.s_metal, *self.s_looks, "picks"} - {"fx_b_own", "fx_e_own"}         # what can be picked in the options, not the chance of "Mix it up"
         look = {k: v for k, v in p.items() if k in first and v != first[k] and k in mine}
         self.ui["my_looks"] = {**self._my_looks(), name: {"category": c["s"]["category"], "style": c["style"], "mood": c["s"]["mood"], "params": look}}
         self._more_save()
@@ -562,7 +563,7 @@ class MoreMode:
         if not look:
             return
         if c is not None:
-            s = dict(c["s"], params={**c["s"]["params"], **look["params"], "fx_b_own": ""}, mood=look.get("mood", c["s"]["mood"]))
+            s = dict(c["s"], params={**c["s"]["params"], **look["params"], "fx_b_own": "", "fx_e_own": ""}, mood=look.get("mood", c["s"]["mood"]))
             if c is self.s_cur and not self._b_many():
                 self._look_show(dict(c, s=s))
                 return self._simple_render(s, c["style"], c["seed"], 0)
@@ -757,12 +758,14 @@ class MoreMode:
         poll()
 
     def _blob_click(self, e):
-        """The large picture was clicked: a menu of effects for just the blob under the pointer. True: it was a design with such blobs."""
+        """The large picture was clicked: a menu of effects for just what is under the pointer. True: it was a design that has them."""
         import sys
         import threading
 
         from simple_ui import params
         c, cv, ph = self.s_cur, self.s_canvas, getattr(self, "_s_photo", None)
+        if c and ph and self._can_parts(c):
+            return self._part_click(e, c, cv, ph)
         if not c or not ph or c["style"] not in press.SINGLE or batch.CATEGORIES[c["s"]["category"]][1].__name__ != "vsg.retro3d":
             return False
         u, v = (e.x - (cv.winfo_width() - ph.width()) / 2) / max(1, ph.width()), (e.y - (cv.winfo_height() - ph.height()) / 2) / max(1, ph.height())
@@ -779,6 +782,73 @@ class MoreMode:
             self.q.put((None, {"blob_at": (c, got, e.x_root, e.y_root)}))
         threading.Thread(target=work, daemon=True).start()
         return True
+
+    # ------------------------------------------------------------- effects on parts of any other design
+    @staticmethod
+    def _can_parts(c):
+        """Can parts of this design be picked? (In sets of logo symbols a click opens one of them.)"""
+        return bool(c) and c["s"]["category"] != "Logo symbols" and elements_fx.can(c["style"], c["s"]["category"])
+
+    def _part_click(self, e, c, cv, ph):
+        """Look up what lies under the pointer; the menu comes when that is known."""
+        import threading
+        u, v = (e.x - (cv.winfo_width() - ph.width()) / 2) / max(1, ph.width()), (e.y - (cv.winfo_height() - ph.height()) / 2) / max(1, ph.height())
+        if not (0 <= u <= 1 and 0 <= v <= 1) or getattr(self, "_blob_asking", False):
+            return True
+        s, self._blob_asking = c["s"], True
+        cv.configure(cursor="watch")
+        p = {k: q for k, q in s["params"].items() if k != "fx_e_own"}
+        key = (c["style"], c["seed"], s["W"], s["H"], s["mood"], repr(c.get("season", s["season"])), repr(p))
+
+        def work():
+            try:
+                if getattr(self, "_part_doc", (None,))[0] != key:             # (kept: the next click on it is answered at once)
+                    self._part_doc = key, elements_fx.raw(batch.CATEGORIES[s["category"]][1], c["style"], c["seed"], s["W"], s["H"], s["mood"], c.get("season", s["season"]), p)
+                got = elements_fx.at(self._part_doc[1], u, v)
+            except Exception as x:
+                got = x
+            self.q.put((None, {"call": lambda: self._part_menu(c, got, e.x_root, e.y_root)}))
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def _part_menu(self, c, got, x, y):
+        self._blob_asking = False
+        self.s_canvas.configure(cursor="")
+        if c is not self.s_cur:
+            return
+        if isinstance(got, Exception):
+            return self._log(f"Couldn't tell which part that is: {got}")
+        hand = elements_fx.picked(c["s"]["params"].get("fx_e_own", ""))
+        m = self._part_pop = tk.Menu(self, tearoff=0)
+        m.add_command(label="Put an effect on:", state="disabled")
+        for lab, part in got:
+            sub = tk.Menu(m, tearoff=0)
+            for k, name in press.LOGO_FX.items():
+                if k in elements_fx.KINDS:
+                    sub.add_command(label=("✔ " if hand.get(part) == k else "    ") + name, command=lambda k=k, part=part: self._part_set(c, {**{a: b for a, b in hand.items() if a != part}, part: k}))
+            if part in hand:
+                sub.add_separator()
+                sub.add_command(label="    No effect of its own", command=lambda part=part: self._part_set(c, {a: b for a, b in hand.items() if a != part}))
+            m.add_cascade(label=("✔ " if part in hand else "    ") + lab, menu=sub)
+        if hand:
+            m.add_separator()
+            m.add_command(label=f"✕ Clear all {len(hand)} picked by hand", command=lambda: self._part_set(c, {}))
+        try:
+            m.tk_popup(x, y)
+        finally:
+            m.grab_release()
+
+    def _part_set(self, c, hand):
+        s = dict(c["s"], params=dict(c["s"]["params"], fx_e_own=elements_fx.told(hand)))
+        self._simple_render(s, c["style"], c["seed"], 0)
+
+    def _part_help(self):
+        """The button in the options: how it is done, from wherever one is."""
+        if self._b_many() or not self.s_cur:
+            return self.status.configure(text="🎯 Click a design to open it. Then click any part of it to put an effect on just that part.")
+        if not self._can_parts(self.s_cur) and self.s_cur["style"] not in press.SINGLE:
+            return self.status.configure(text="The parts of this design can't be picked one by one; the options above are for its logo, balls and background.")
+        self.status.configure(text="🎯 Now click any part of the picture: a shape, a whole piece, its layer or the background.")
 
     def _blob_menu(self, c, got, x, y):
         self._blob_asking = False
@@ -1271,6 +1341,10 @@ class MoreMode:
                     ticks(key, lab, names)
                 else:
                     pick(self.s_metal[key], {"fx_balls": "Liquid" if style in _LIQUID else "Balls or liquid" if kind[0] == "metal" else lab}.get(key, lab), names, self._metal_changed)
+            if any(q[0] == "fx_grain" for q in rows) and kind[0] != "metal" and kind[2] is not BLOBS and (elements_fx.can(style, self.s_cat.get()) if style else self._can_fx("")):
+                ttk.Button(f, text="🎯 Effects on parts I pick…", command=self._part_help).grid(row=r, column=0, sticky="ew", pady=(10, 0))
+                ttk.Label(f, text="Open a design and click any part of it: one shape, a whole piece, its layer or the background.", style="Hint.TLabel", wraplength=240, justify="left").grid(row=r + 1, column=0, sticky="w", pady=(2, 0))
+                r += 2
         for key, lab in self._letter_cats().get(self.s_cat.get(), ()):
             q = ttk.Frame(f)
             q.grid(row=r, column=0, sticky="ew", pady=(4, 0))
@@ -1436,6 +1510,7 @@ class MoreMode:
         k = self.s_like
         p = dict(k["s"]["params"])
         p.pop("color_seed", None)
+        p.pop("fx_e_own", None)                                               # (parts picked by hand are those of that design)
         kind = self._fx_kind(s["category"], s["styles"][0])
         for key in [q[0] for q in self._looks_of(s["styles"][0])] + [q[0] for _t, rows in (kind[2] if kind else ()) for q in rows] + (list(self.s_dials) if s["category"] in self._letter_cats() else []):
             p[key] = s["params"][key]                                         # what is picked by hand counts here too

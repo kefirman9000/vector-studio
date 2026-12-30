@@ -1,5 +1,6 @@
 """Effects a user can put on the logo, the balls, the background or all of a metal logo: pixels, printed dots, engraved lines.
 The still picture gets real shapes (vector), a video the same worked out in pixels (paint)."""
+import contextlib
 import copy
 import io
 import math
@@ -16,9 +17,9 @@ from .geoart import AND, SUB
 
 FX = {"none": "As drawn", "pixel": "Dithered pixels", "mosaic": "Big pixels", "bit": "Black and white pixels", "cmyk": "CMYK dots", "ink": "Black ink dots", "lines": "Engraved lines", "random": "Surprise me"}
 METAL_FX = {"none": "As drawn", "jpeg": "Saved at 5% quality", **{k: v for k, v in FX.items() if k != "none"}}     # that one is for the metal logos alone
-LOGO_FX = {**METAL_FX, **glitches.NAMES}                                   # and those for logos and graffiti (glitches.py)
+LOGO_FX = {**METAL_FX, **glitches.NAMES}                                   # and what can go wrong with a picture (glitches.py): on everything that takes effects
 BALL_FX = {**LOGO_FX, "mix": "A mix, every ball its own"}
-BLOB_FX = {**METAL_FX, "smooth": "Smooth, no dots"}                         # single blobs (blobfx)
+BLOB_FX = {**METAL_FX, "smooth": "Smooth, no dots", "mosh": glitches.NAMES["mosh"]}                         # single blobs (blobfx)
 PIECE_FX = {**FX, "mix": "A mix, every one its own"}
 GRAIN = {"fine": "Fine", "medium": "Medium", "coarse": "Coarse"}
 REAL = [k for k in FX if k not in ("none", "random")]
@@ -258,6 +259,10 @@ def lay_in(out, img, kind, grain, M):
         for x0, x1, y0, y1 in _boxes(M, 8) if kind == "smooth" else ():
             q = slice(y0, y1), slice(x0, x1)
             out[q] += (img[q] - out[q]) * M[q][..., None]
+        return
+    if kind in glitches.NAMES:                                                # these take from all over the picture
+        q, m = _whole(img, kind, grain, M)
+        out += (q - out) * m[..., None]
         return
     if kind in CELLS:
         c = min(w, h) / CELLS[kind][grain]
@@ -537,7 +542,36 @@ def _parts(doc, style, seed):
     return fx, out
 
 
+@contextlib.contextmanager
+def known(seed):
+    """What spoils a picture goes by the number of the design: also where it is drawn by itself, outside a video."""
+    from . import anim, mosh
+    tok, calm = None if anim._SEED.get() else anim._SEED.set(seed), mosh.CALM.set(True)
+    try:
+        yield
+    finally:
+        mosh.CALM.reset(calm)
+        if tok is not None:
+            anim._SEED.reset(tok)
+
+
 def dress(doc, info, style, seed):
+    """The effects on a finished design (see _dress)."""
+    if style.startswith("graf_"):
+        return _dress(doc, info, style, seed)
+    look = getattr(doc, "paint", None)
+    with known(seed):
+        doc = _dress(doc, info, style, seed)
+    new = getattr(doc, "paint", None)
+    if new is not None and new is not look:                                   # (that is drawn later)
+        def paint(w, h):
+            with known(seed):
+                return new(w, h)
+        doc.paint = paint
+    return doc
+
+
+def _dress(doc, info, style, seed):
     """Put what was asked for on a finished design. Called for the still picture (vsg/batch.py) and for every frame of a video (vsg/anim.py)."""
     from . import anim
     mine = getattr(doc, "parts", None)

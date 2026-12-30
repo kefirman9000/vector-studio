@@ -52,6 +52,29 @@ def main():
     a._find_clear()
     a._b_set_view("one")
     check(run(120, lambda: a.s_cur is not None), "One by one shows a design")
+    a.s_cat.set("Travel & summer")
+    a._simple_pick()
+    a._b_set_view("one")
+    a._simple_render(dict(a._simple_settings(), category="Travel & summer", W=5600, H=3150), "balloons", 6, 0)
+    shown = lambda: a.s_cur is not None and a.s_cur["style"] == "balloons" and not a.s_cur.get("rough") and getattr(a, "_s_photo", None)
+    check(run(120, shown), "a design to pick parts of")
+    run(1.0)
+    pops = []
+    menu, app.tk.Menu.tk_popup = app.tk.Menu.tk_popup, lambda m, x, y, *q: pops.append(m)      # (a menu that is open waits for a hand)
+    cv, ph = a.s_canvas, a._s_photo
+    cv.event_generate("<Button-1>", x=int((cv.winfo_width() - ph.width()) / 2 + 0.61 * ph.width()), y=int((cv.winfo_height() - ph.height()) / 2 + 0.27 * ph.height()))
+    run(60, lambda: pops)
+    names = [pops[0].entrycget(i, "label") for i in range(1, pops[0].index("end") + 1)] if pops else []
+    check(any("whole piece" in q for q in names) and any("background" in q for q in names), "a click on a part offers effects for it")
+    if pops:
+        sub = pops[0].nametowidget(pops[0].entrycget(2, "menu"))
+        old = a.s_cur
+        sub.invoke(next(i for i in range(sub.index("end") + 1) if "Datamoshed" in sub.entrycget(i, "label")))
+        check(run(120, lambda: a.s_cur is not old and shown()) and a.s_cur["s"]["params"].get("fx_e_own", "").endswith("=mosh"), "data mosh on one part")
+    app.tk.Menu.tk_popup = menu
+    if os.environ.get("CHECK_SHOT"):
+        run(1.5)
+        os.system(f"import -window root {os.environ['CHECK_SHOT']}")
     for e in errors[:5]:
         print("ERROR in the window:\n" + e)
     bad = len(errors) + sum(q.startswith("FAILED") for q in said)

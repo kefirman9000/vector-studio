@@ -80,7 +80,7 @@ def _mixed(L, fx, seed):
     elif k == "gang":
         out = {o: "jpeg" if i < 3 else "smooth" for i, o in enumerate(own)}
     elif k == "each":
-        R = [q for q in KINDS if q != "smooth"] + ["smooth", "none"]
+        R = [q for q in KINDS if q not in ("smooth", "mosh")] + ["smooth", "none"]
         g.shuffle(R)
         out = {o: R[i % len(R)] for i, o in enumerate(own)}
     elif k == "print":

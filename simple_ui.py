@@ -879,6 +879,8 @@ class SimpleMode:
             return self._simple_next()
         if c["s"]["params"].get("fx_b_own"):                                  # effects picked for single blobs stay on this design
             s["params"]["fx_b_own"] = c["s"]["params"]["fx_b_own"]
+        if c["s"]["params"].get("fx_e_own"):                                  # and those for parts of it
+            s["params"]["fx_e_own"] = c["s"]["params"]["fx_e_own"]
         cs = c["s"]["params"].get("color_seed") or 0
         if what == "colors" and self.s_mood.get() != OWN_COLORS:
             cs = random.randrange(1, 10 ** 7)
@@ -1419,7 +1421,7 @@ class SimpleMode:
         top.grid(row=0, column=0, columnspan=4, rowspan=2, sticky="ew", pady=(0, 10))
         ttk.Label(top, text="Make videos of", style="Caps.TLabel").pack(anchor="w")
         n_kept = len(self.s_kept)
-        n_live = sum(1 for c in self.s_kept if anim.moves(c["style"], c["s"]["category"]) or batch.CATEGORIES[c["s"]["category"]][0] == "pattern")
+        n_live = sum(1 for c in self.s_kept if anim.moves(c["style"], c["s"]["category"]) or anim.torn(c["s"]["params"], c["s"]["category"]) or batch.CATEGORIES[c["s"]["category"]][0] == "pattern")
         src = tk.StringVar(value="new" if (new_n or not n_kept) else "kept")
         nv = tk.StringVar(value=str(new_n or self.ui.get("vid_new_n", 10)))
         r1 = ttk.Frame(top)
@@ -1599,7 +1601,7 @@ class SimpleMode:
         from vsg import anim
         moves = ["drift", "push_in", "pan_left", "pan_right", "pull_out"]
         for k, c in enumerate(items):
-            if opt.get("motion", "auto") == "auto" and opt.get("effect", "none") == "none" and not (anim.moves(c["style"], c["s"]["category"]) or
+            if opt.get("motion", "auto") == "auto" and opt.get("effect", "none") == "none" and not (anim.moves(c["style"], c["s"]["category"]) or anim.torn(c["s"]["params"], c["s"]["category"]) or
                                                             batch.CATEGORIES[c["s"]["category"]][0] == "pattern"):
                 c["motion"] = moves[(c["seed"] + k) % len(moves)]
         return items
@@ -2101,6 +2103,8 @@ class SimpleMode:
         from vsg import press
         if c["style"] in press.SINGLE and c["s"]["category"] == "Retro 3D & dither":
             self.s_status.configure(text="👆 Click any blob in the big picture to give just that one an effect.")
+        elif self._can_parts(c):
+            self.s_status.configure(text="👆 Click any part of the big picture to put an effect on just that part.")
 
     def _simple_edit_meta(self):
         c = self.s_cur

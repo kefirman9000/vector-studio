@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.292.0
+
+- **Datamoshing and the other glitch effects in nearly every genre**, not only on metal logos and graffiti: pixel sorted streaks, glitch strips, old video tape, typed characters, slit scan, kaleidoscope and heat camera too. With the same choices: how it melts, when, its colors and its blocks. Single blobs can be datamoshed as well. Designs that stand still move in a video when they have one of these.
+- **Effects on parts you pick**: open a design and click any part of it. The effect goes on just that shape, the whole piece it belongs to, everything on its layer, or the background, and every part can have another one. In saved vectors and in videos. (Metal logos keep their logo, balls and background to choose from; flags, tiles and icons take no effects.)
+- **Lightning you can shape**: sliders for thickness, glow, jaggedness, branches and how lively it is in videos. Big strikes still never flash quickly.
+- **Faster**: SVG, EPS and transparent PNG files are written faster, and designs that move start sooner. The files are the same as before.
+- Designs you made before stay as they are.
+
 ## 1.291.0
 
 - **New style: Letters made of lightning** (Metal band logos). Every stroke of the word is a bolt, or bolts run round thorny letters or your own logo. In a video they crackle, a surge runs through the word, and the storm behind it lights up. In seven colors or two at once, and also dithered, in comic ink, glitched and more.
