@@ -134,53 +134,63 @@ class Mass:
         if not I.size:
             z0 = np.zeros((h, w))
             return hit, np.stack([z0, z0, z0 - 1]), z0 + 1, None
-        D2 = np.stack([q.ravel()[I] for q in R2])                             # balls x pixels
-        r = np.array([b[3] for b in B], np.float32)[:, None]
-        ww = W_.ravel()[I]
-        z = np.sqrt(np.maximum(((r + 0.06) ** 2 - D2).max(0), 1e-5))          # in front of everything, then down to the skin
-        z = np.maximum(z, 0.02)
-        for it in range(9):
+        cs = np.array([b[4] for b in B])
+        K = int(cs.max()) + 1
+
+        def skin(I):
+            """The same for some of the pixels."""
+            D2 = np.stack([q.ravel()[I] for q in R2])                             # balls x pixels
+            r = np.array([b[3] for b in B], np.float32)[:, None]
+            ww = W_.ravel()[I]
+            z = np.sqrt(np.maximum(((r + 0.06) ** 2 - D2).max(0), 1e-5))          # in front of everything, then down to the skin
+            z = np.maximum(z, 0.02)
+            for it in range(9):
+                q = np.sqrt(D2 + z * z) + 1e-6
+                E = np.exp(-(q - r) / k)
+                S = E.sum(0) + 1e-30
+                d = -k * np.log(S) + ww
+                slope = ((E / q).sum(0) / S) * z                                  # how fast the distance grows with height
+                z = np.clip(z - d / np.maximum(slope, 0.12), 0.0, 1.5)
             q = np.sqrt(D2 + z * z) + 1e-6
             E = np.exp(-(q - r) / k)
             S = E.sum(0) + 1e-30
-            d = -k * np.log(S) + ww
-            slope = ((E / q).sum(0) / S) * z                                  # how fast the distance grows with height
-            z = np.clip(z - d / np.maximum(slope, 0.12), 0.0, 1.5)
-        q = np.sqrt(D2 + z * z) + 1e-6
-        E = np.exp(-(q - r) / k)
-        S = E.sum(0) + 1e-30
-        P = E / S
-        bx = np.array([b[0] for b in B], np.float32)[:, None]
-        by = np.array([b[1] for b in B], np.float32)[:, None]
-        px, py = X.ravel()[I], Y.ravel()[I]
-        N = np.stack([(P * (px - bx) / q).sum(0) + gx.ravel()[I], (P * (py - by) / q).sum(0) + gy.ravel()[I], -(P / q).sum(0) * z])
-        N /= np.sqrt((N ** 2).sum(0)) + 1e-9
-        # creases: how much of the mass stands round a point a little above the skin
-        o = 0.05
-        ax, ay, az = px + N[0] * o, py + N[1] * o, z - N[2] * o
-        q = np.sqrt((ax - bx) ** 2 + (ay - by) ** 2 + az * az)
-        near = np.clip((-k * np.log(np.exp(-(q - r) / k).sum(0) + 1e-30) + ww) / o, 0, 1)
-        lx, ly, lz = light                                                    # and its own shadow
-        lit = np.ones(I.size, np.float32)
-        for t in (0.06, 0.12, 0.2, 0.3):
-            q = np.sqrt((px + lx * t - bx) ** 2 + (py + ly * t - by) ** 2 + (z - lz * t) ** 2)
-            d = -k * np.log(np.exp(-(q - r) / k).sum(0) + 1e-30)
-            lit = np.minimum(lit, np.clip(8 * d / t + 0.4, 0, 1))
+            P = E / S
+            bx = np.array([b[0] for b in B], np.float32)[:, None]
+            by = np.array([b[1] for b in B], np.float32)[:, None]
+            px, py = X.ravel()[I], Y.ravel()[I]
+            N = np.stack([(P * (px - bx) / q).sum(0) + gx.ravel()[I], (P * (py - by) / q).sum(0) + gy.ravel()[I], -(P / q).sum(0) * z])
+            N /= np.sqrt((N ** 2).sum(0)) + 1e-9
+            # creases: how much of the mass stands round a point a little above the skin
+            o = 0.05
+            ax, ay, az = px + N[0] * o, py + N[1] * o, z - N[2] * o
+            q = np.sqrt((ax - bx) ** 2 + (ay - by) ** 2 + az * az)
+            near = np.clip((-k * np.log(np.exp(-(q - r) / k).sum(0) + 1e-30) + ww) / o, 0, 1)
+            lx, ly, lz = light                                                    # and its own shadow
+            lit = np.ones(I.size, np.float32)
+            for t in (0.06, 0.12, 0.2, 0.3):
+                q = np.sqrt((px + lx * t - bx) ** 2 + (py + ly * t - by) ** 2 + (z - lz * t) ** 2)
+                d = -k * np.log(np.exp(-(q - r) / k).sum(0) + 1e-30)
+                lit = np.minimum(lit, np.clip(8 * d / t + 0.4, 0, 1))
+            two = None
+            if K > 1:
+                q = np.sqrt(D2 + z * z) - r
+                G = np.exp(-(q - q.min(0)) / np.float32(blend))
+                C = np.stack([G[cs == c].sum(0) if (cs == c).any() else np.zeros(I.size, np.float32) for c in range(K)])
+                o1 = C.argmax(0)
+                c1 = np.take_along_axis(C, o1[None], 0)[0]
+                np.put_along_axis(C, o1[None], -1, 0)
+                o2 = C.argmax(0)
+                c2 = np.maximum(0, np.take_along_axis(C, o2[None], 0)[0])
+                two = o1, o2, c2 / (c1 + c2 + 1e-9)
+            return N, near, lit, two
+        got = [skin(q) for q in np.array_split(I, max(1, I.size // 4096))]    # a few thousand at a time stay in the fast memory
+        N, near, lit = np.concatenate([g[0] for g in got], 1), np.concatenate([g[1] for g in got]), np.concatenate([g[2] for g in got])
         full = lambda a, base: (lambda o_: (o_.__setitem__(I, a), o_.reshape(h, w))[1])(np.full(h * w, base, np.float32))
         F = np.stack([full(N[i], (0, 0, -1)[i]) for i in range(3)])
-        cs = np.array([b[4] for b in B])
-        K = int(cs.max()) + 1
         two = None
         if K > 1:
-            q = np.sqrt(D2 + z * z) - r
-            G = np.exp(-(q - q.min(0)) / np.float32(blend))
-            C = np.stack([G[cs == c].sum(0) if (cs == c).any() else np.zeros(I.size, np.float32) for c in range(K)])
-            o1 = C.argmax(0)
-            c1 = np.take_along_axis(C, o1[None], 0)[0]
-            np.put_along_axis(C, o1[None], -1, 0)
-            o2 = C.argmax(0)
-            c2 = np.maximum(0, np.take_along_axis(C, o2[None], 0)[0])
-            two = full(o1, 0).astype(int), full(o2, 0).astype(int), full(c2 / (c1 + c2 + 1e-9), 0)
+            o1, o2, part = (np.concatenate([g[3][i] for g in got]) for i in range(3))
+            two = full(o1, 0).astype(int), full(o2, 0).astype(int), full(part, 0)
         return hit, F, (full(near, 1), full(lit, 1)), two
 
 

@@ -2,6 +2,7 @@
 camera may stand to one side, below or close by.
   closeup - the flag fills the picture, from straight on to sharply from the side
   sky     - against a clear blue sky, as through a long lens from the ground: one flag, its free end, a pair or a whole row"""
+import functools
 import math
 
 from .clipshape import Cutter, clip, poly_of
@@ -27,6 +28,11 @@ LIGHT = {"day": (None, 0, "#FFFFFF", "#05060F", 1.0, SKIES),
          "storm": ("#39465A", 0.2, "#E3EBF5", "#04060B", 1.15, [("#1C2430", "#2C3847", "#435265", "#617184"), ("#232B36", "#38434F", "#586470", "#7F8984"), ("#141B27", "#27344A", "#4A5B74")]),
          "twilight": ("#4A4C9C", 0.2, "#E6E6FF", "#050417", 0.95, [("#0E1638", "#1D2A5E", "#39418A", "#6A5AA4", "#A477AE", "#D79AA6"), ("#111C44", "#22356E", "#3F5A9A", "#6F87BC", "#A9B4CF"), ("#1A1442", "#38246A", "#653A86", "#9A5490", "#CC7A8C")]),
          "night": (None, 0, "#FFFFFF", "#02030A", 1.15, [("#03050F", "#070C1F", "#0D1633", "#152349"), ("#05060D", "#0A0F1E", "#131B30"), ("#040817", "#0A1534", "#142555")])}
+
+
+@functools.lru_cache(maxsize=64)
+def _turns(yaw, pitch, roll):
+    return math.cos(yaw), math.sin(yaw), math.cos(pitch), math.sin(pitch), math.cos(roll), math.sin(roll)
 
 
 class Cloth:
@@ -116,11 +122,10 @@ class Cloth:
         return o._spin(x + o.off[0], y + o.off[1], z + o.off[2])
 
     def _spin(o, x, y, z):
-        c, s = math.cos(o.yaw), math.sin(o.yaw)
+        c, s, c1, s1, c2, s2 = _turns(o.yaw, o.pitch, o.roll)
         x, z = x * c + z * s, -x * s + z * c
-        c, s = math.cos(o.pitch), math.sin(o.pitch)
-        y, z = y * c - z * s, y * s + z * c
-        c, s = math.cos(o.roll), math.sin(o.roll)
+        y, z = y * c1 - z * s1, y * s1 + z * c1
+        c, s = c2, s2
         return x * c - y * s, x * s + y * c, z
 
     def see(o, x, y, flat=False):

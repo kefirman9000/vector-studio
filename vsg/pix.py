@@ -378,18 +378,17 @@ class Pix:
         """Every colour as one shape. Colours that lie inside others are laid over them, so no gap can show."""
         R = s.R
         n = np.bincount(R[R >= 0].ravel(), minlength=len(s.out))
-        px = lambda v: int(round(v * SC))
+        PX, PY = ([int(round((o + q * cell) * SC)) for q in range(z + 1)] for o, z in ((x0, R.shape[1]), (y0, R.shape[0])))
         e = max(1, int(cell * SC * 0.03))                                     # a hair larger, so pixels that meet at a corner really join
         for k in np.argsort(-n):
             if not n[k]:
                 continue
-            m = R == k
+            d = np.diff(np.pad((R == k).astype(np.int8), ((0, 0), (1, 1))), axis=1)          # 1 where a run begins, -1 where it ends
+            J, A = np.nonzero(d == 1)
             B = []
-            for j in np.where(m.any(axis=1))[0]:
-                d = np.diff(np.concatenate(([0], m[j].astype(np.int8), [0])))
-                for a, b in zip(np.where(d == 1)[0], np.where(d == -1)[0]):
-                    xa, xb, ya, yb = px(x0 + a * cell), px(x0 + b * cell), px(y0 + j * cell), px(y0 + (j + 1) * cell)
-                    B.append([(xa - e, ya - e), (xb + e, ya - e), (xb + e, yb + e), (xa - e, yb + e)])
+            for j, a, b in zip(J.tolist(), A.tolist(), np.nonzero(d == -1)[1].tolist()):
+                xa, xb, ya, yb = PX[a] - e, PX[b] + e, PY[j] - e, PY[j + 1] + e
+                B.append([(xa, ya), (xb, ya), (xb, yb), (xa, yb)])
             c = s.out[k]
             doc.add(layer, Shape(_to_path(_union(B)), fill=c, stroke=c, width=cell * 0.03, join="miter", evenodd=True))
 

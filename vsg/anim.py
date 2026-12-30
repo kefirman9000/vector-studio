@@ -426,40 +426,48 @@ _DRAWN = {}        # key -> pickled (doc, info, meta) for designs whose drawing 
 _TIMED = {}        # key -> True when the drawing itself changes with time
 
 
-def _doc_sig(doc):
-    import hashlib
-    h = hashlib.md5()
-    h.update(repr((doc.width, doc.height, doc.background)).encode())
-    for name, shapes in doc.layers:
-        h.update(str(name).encode())
-        for sh in shapes:
-            h.update(repr((sh.fill, sh.stroke, round(sh.width or 0, 3), sh.path.cmds)).encode())
-    return h.digest()
+def _alike(a, b):
+    """Are two designs the same drawing? Stops at the first difference."""
+    if (a.width, a.height, a.background) != (b.width, b.height, b.background) or len(a.layers) != len(b.layers):
+        return False
+    for (n, S), (m, T) in zip(a.layers, b.layers):
+        if n != m or len(S) != len(T):
+            return False
+        for s, t in zip(S, T):
+            if s.fill != t.fill or s.stroke != t.stroke or round(s.width or 0, 3) != round(t.width or 0, 3) or s.path.cmds != t.path.cmds:
+                return False
+    return True
 
 
 def _base_design(mod, style, seed, W, H, mood, season, params, act, secs):
-    """(doc, info, meta) before any movement, from the per-process cache when the drawing ignores time; else None."""
+    """(doc, info, meta) before any movement, from the per-process cache when the drawing ignores time; when it doesn't, the
+    drawing for this moment if it had to be made to find that out, else None."""
     import pickle
-    from . import batch
+    from . import batch, fx
     key = (getattr(mod, "__name__", str(mod)), style, seed, W, H, mood, season, repr(params), act, secs)
     if key in _TIMED:
         return None
     if key not in _DRAWN:
-        sigs, first = set(), None
-        for probe in (0.0, 0.37, 0.71):                          # draw at three moments: identical means time plays no part
+        first, same, now, seen = None, True, _T.get(), None
+        ways = (0.0, 0.37, 0.71)                                 # draw at three moments: identical means time plays no part
+        if now not in ways and fx.recipe_for(style, None, getattr(mod, "__name__", None)) is None:
+            ways = (now, *ways)                                  # it most likely moves by itself: begin with the picture that is asked for
+        for probe in ways:
             tok = _T.set(probe)
             try:
                 d = batch.make_one(mod, style, seed, W, H, mood, season, params)
             finally:
                 _T.reset(tok)
-            sigs.add(_doc_sig(d[0]))
-            if first is None:
+            if probe == now:
+                seen = d
+            if first is None or probe == 0.0 and _alike(first[0], d[0]):
                 first = d
-            if len(sigs) > 1:
+            elif not _alike(first[0], d[0]):
+                same = False
                 break
-        if len(sigs) > 1:
+        if not same:
             _TIMED[key] = True
-            return None
+            return seen
         if len(_DRAWN) > 4:
             _DRAWN.clear()
         _DRAWN[key] = pickle.dumps(first, protocol=pickle.HIGHEST_PROTOCOL)

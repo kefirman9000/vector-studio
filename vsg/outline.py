@@ -46,15 +46,14 @@ def _union(polys):
 
 
 def _to_path(polys):
-    p = Path()
+    out = []
     for poly in polys:
         if len(poly) < 3:
             continue
-        p.M(poly[0][0] / SC, poly[0][1] / SC)
-        for x, y in poly[1:]:
-            p.L(x / SC, y / SC)
-        p.Z()
-    return p
+        out.append(("M", poly[0][0] / SC, poly[0][1] / SC))
+        out += [("L", x / SC, y / SC) for x, y in poly[1:]]
+        out.append(("Z",))
+    return Path(out)
 
 
 def outline_doc(doc, tol=None):
