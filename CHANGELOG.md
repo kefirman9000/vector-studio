@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.284.1
+
+- **2 x 4 bricks are back** in the toy brick styles and in imported builds. The softer joints stay.
+
 ## 1.284.0
 
 - **Your own brick build** (Retro 3D & dither, Toy bricks): "Use your own build" on the Create page brings in an LDraw file (.ldr or .mpd), as BrickLink Studio and LeoCAD export them. See it from four sides, in its own colors or in others, with or without a baseplate; in videos it builds itself piece by piece. The app knows about 2000 pieces, with slopes, round bricks, arches and wheels; figures and stickers are left out. Without a build the style draws little houses with tiled roofs.

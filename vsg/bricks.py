@@ -1,5 +1,4 @@
 """Toy bricks: pictures built from plastic building bricks with round studs (general shapes: the studs are blank, and there are no figures, brands or known sets).
-No brick or plate is 2 x 4: the maker of the best known ones claims that very shape as a trademark (tests/check_all.py looks for it).
   brick_models  - one thing built brick by brick on a baseplate: heart, rocket, duck, robot, castle ...
   brick_town    - a little town of bricks: houses, towers, trees and cars between the roads
   brick_land    - an island of flat plates: sea, beach, meadow, rock and snow
@@ -35,7 +34,7 @@ SETS = {   # what the bricks are of: (name, colours, light grounds, dark grounds
 }
 GREENS, LEAF = ["#2AA64A", "#3FBE5C", "#238C3F"], "#2AA64A"
 WOOD, STONE, WHITE, BLACK, GLASS = "#8A5230", "#A7ACB5", "#F6F5F0", "#24262D", "#8AD4F2"
-BIG = [(2, 3), (3, 2), (2, 2), (1, 4), (4, 1), (1, 3), (3, 1), (1, 2), (2, 1), (1, 1)]
+BIG = [(2, 4), (4, 2), (2, 3), (3, 2), (2, 2), (1, 4), (4, 1), (1, 3), (3, 1), (1, 2), (2, 1), (1, 1)]
 TAGS = ["toy bricks", "building blocks", "plastic bricks", "construction toy", "studs"]
 
 
@@ -692,7 +691,7 @@ def brick_town(rng, W, H, pal=None):
     kit.box(-1, -1, -PLATE * 2, size + 2, size + 2, PLATE, shade(grass, -0.1))
     b.base = None                                                             # laid by hand: roads and lots in plates of their own
     kit.box(-1, -1, -PLATE, size + 2, size + 2, PLATE, "#C9CDD4")
-    lay = _merge(ground, rng, 0, [(4, 4), (2, 3), (3, 2), (2, 2), (1, 2), (2, 1), (1, 1)])
+    lay = _merge(ground, rng, 0, [(4, 4), (2, 4), (4, 2), (2, 2), (1, 2), (2, 1), (1, 1)])
     for x, y, dx, dy, c in lay:
         kit.box(x, y, -PLATE, dx, dy, PLATE, c, False, False)
     t = anim.t()
@@ -948,7 +947,7 @@ def brick_mosaic(rng, W, H, pal=None):
     doc.layer("Plates")
     doc.layer("Studs")
     rim = max(0.6, s * 0.024) * params.get().stroke
-    for x, y, dx, dy, c in _merge(grid, rng, 0, [(4, 4), (2, 3), (3, 2), (2, 2), (1, 2), (2, 1), (1, 1)]) if anim.t() is None else [(x, y, 1, 1, c) for (x, y), c in sorted(grid.items())]:
+    for x, y, dx, dy, c in _merge(grid, rng, 0, [(4, 4), (2, 4), (4, 2), (2, 2), (1, 2), (2, 1), (1, 1)]) if anim.t() is None else [(x, y, 1, 1, c) for (x, y), c in sorted(grid.items())]:
         doc.add("Plates", Shape(rect(ox + x * s, oy + y * s, dx * s, dy * s), fill=c, stroke=joint(c), width=rim, join="miter"))
     r = s * 0.31
     shine = {c: (shade(c, -0.26), shade(c, 0.10), shade(c, 0.42)) for c in set(grid.values())}
@@ -1029,7 +1028,7 @@ def brick_rain(rng, W, H, pal=None):
     tall, wide = H + 2 * edge, W + 2 * edge                                   # what falls out below comes in again above
     L = []
     for _ in range(int(n * tall * wide / (W * H))):                           # each where it is farthest from the others (up and down they meet again)
-        a, b = rng.choice([(2, 3), (3, 2), (2, 3), (3, 2), (2, 2), (2, 2), (1, 3), (1, 2), (2, 1), (1, 4), (4, 1), (1, 1)])
+        a, b = rng.choice([(2, 4), (4, 2), (2, 4), (4, 2), (2, 2), (2, 3), (3, 2), (1, 2), (2, 1), (1, 4), (4, 1), (1, 1)])
         q = rng.uniform(0.62, 1.3)
         r = (a + b) * 0.33 * q
         best = max(((rng.uniform(0, wide), rng.uniform(0, tall)) for _k in range(24)), default=None,

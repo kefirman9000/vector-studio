@@ -721,7 +721,7 @@ def _brick(kit, a, b, h, c, x=0, y=0, z=0):
 
 
 
-ALL = [(2, 3), (3, 2), (2, 3), (3, 2), (2, 2), (2, 2), (1, 3), (1, 2), (2, 1), (1, 4), (4, 1), (1, 1)]
+ALL = [(2, 4), (4, 2), (2, 4), (4, 2), (2, 2), (2, 3), (3, 2), (1, 2), (2, 1), (1, 4), (4, 1), (1, 1)]
 
 
 def brick_frame(rng, W, H, pal=None):
@@ -751,7 +751,7 @@ def brick_frame(rng, W, H, pal=None):
                     i += 1
                     continue
                 w = 1
-                want = rng.choice([1, 2, 2, 3, 3, 3])
+                want = rng.choice([1, 2, 2, 3, 4, 4])
                 while w < want and i + w < n and tall[i + w] > k:
                     w += 1
                 c = rng.choice([q for q in use if q != last and q != prev.get(i)] or use)
@@ -835,8 +835,8 @@ def brick_kit(rng, W, H, pal=None):
     n = params.items(rng.choice([12, 15, 20, 24]))
     nx = max(1, round(math.sqrt(n * W / H)))
     ny = max(1, math.ceil(n / nx))
-    parts = [("brick", 1, 3), ("brick", 2, 2), ("brick", 1, 2), ("brick", 3, 1), ("plate", 2, 3), ("slope", 2, 3), ("brick", 1, 1), ("round", 2, 2), ("brick", 1, 4), ("plate", 4, 4), ("brick", 2, 3), ("cone", 1, 1), ("plate", 2, 2),
-             ("slope", 3, 2), ("brick", 3, 2), ("round", 1, 1), ("plate", 1, 4), ("stack", 2, 2), ("brick", 4, 1), ("plate", 3, 2), ("brick", 2, 1), ("stack", 2, 3), ("slope", 1, 3), ("plate", 1, 2)]
+    parts = [("brick", 2, 4), ("brick", 2, 2), ("brick", 1, 2), ("brick", 4, 2), ("plate", 2, 4), ("slope", 2, 3), ("brick", 1, 1), ("round", 2, 2), ("brick", 1, 4), ("plate", 4, 4), ("brick", 2, 3), ("cone", 1, 1), ("plate", 2, 2),
+             ("slope", 4, 2), ("brick", 3, 2), ("round", 1, 1), ("plate", 1, 4), ("stack", 2, 2), ("brick", 4, 1), ("plate", 4, 2), ("brick", 2, 1), ("stack", 2, 4), ("slope", 1, 3), ("plate", 1, 2)]
     L = [parts[i % len(parts)] for i in range(nx * ny)]
     rng.shuffle(L)
     doc = Doc(W, H, bg)
@@ -945,7 +945,7 @@ def brick_pattern(rng, W, H, pal=None):
             while len(cols) < 3:
                 cols.append(shade(cols[-1], 0.35))
             k = len(cols)
-            laid = _merge({(i, j): f(i, j) for i in range(n) for j in range(n)}, rng, 0, [(2, 3), (3, 2), (2, 2), (1, 2), (2, 1), (1, 1)])
+            laid = _merge({(i, j): f(i, j) for i in range(n) for j in range(n)}, rng, 0, [(2, 4), (4, 2), (2, 2), (1, 2), (2, 1), (1, 1)])
             what = {"checks": "Checkerboard", "zigzag": "Zigzag", "hearts": "Hearts", "plaid": "Plaid"}[kind]
         rim, tile, studs = max(0.5, s * 0.024) * params.get().stroke, [], []
         for x, y, a, b, c in laid:

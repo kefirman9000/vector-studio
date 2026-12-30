@@ -1,7 +1,7 @@
 """A brick build of the user's own, from an LDraw file (.ldr, .mpd, .dat - what BrickLink Studio, LeoCAD and others export), drawn with the engine of bricks.py.
   brick_own - that build, or a little house made up on the spot while there is none
 A file is read once: the pieces are kept in the app's settings folder under a short name, so designs made with it can be drawn again. How large every piece is
-stands in brickparts.py. Pieces that are 2 x 4 are laid as two of 2 x 2 (see bricks.py), figures and stickers are left out.
+stands in brickparts.py. Figures and stickers are left out.
 
 LDraw's axes: x to the right, y down, z away from the viewer; 20 units from stud to stud, a plate is 8 high. Here u = x / 20, v = -z / 20, z = -y / 20."""
 import hashlib
@@ -187,12 +187,6 @@ def _solids(part):
         studs = [(t[0], t[2] if len(t) > 2 else y0, t[1]) for t in q]
     wide, deep = x1 - x0, z1 - z0
     lip = min(4, (y1 - y0) * 0.3)
-    if kind == "b" and sorted((round(wide), round(deep))) == [40, 80]:         # a 2 x 4: two of 2 x 2
-        if wide > deep:
-            m = (x0 + x1) / 2
-            return [_box(x0, y0, z0, m, y1, z1), _box(m, y0, z0, x1, y1, z1)], studs
-        m = (z0 + z1) / 2
-        return [_box(x0, y0, z0, x1, y1, m), _box(x0, y0, m, x1, y1, z1)], studs
     if kind in ("r", "c"):
         r = min(wide, deep) / 2
         return [_round((x0 + x1) / 2, (z0 + z1) / 2, r, r if kind == "r" else r * 0.62, y0, y1)], studs
