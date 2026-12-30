@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.285.1
+
+- **The psychedelic eyes and hearts are redrawn from scratch.** **Psychedelic eyes** now have lids, lashes and a kaleidoscope for an iris: in a sunburst, dripping color, or many in rows. **Psychedelic hearts** come as echoing bands with chains of dots, a checkerboard vortex or a melting heart. Pick one under "Eyes" and "Hearts" on the Create page. Designs made with these two styles in 1.285.0 look different when they are drawn again.
+
 ## 1.285.0
 
 - **Ten psychedelic styles**, all with video, most with options, in acid colors, blacklight, seventies, toxic, cosmic and more. Retro 3D & dither: **Mirrored melting bands** (ink blots, masks and flowers), **Marbled liquid disc**, **Grid of glowing cells**, **Split color line shapes (RGB)**, **Nested flame drops**, **Rays bending between poles**, **Psychedelic eye with echoing lids**, **Maze of nested color blocks** and **Moire flower of crossing rays**. Valentine's Day: **Psychedelic echo hearts**.

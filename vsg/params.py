@@ -130,6 +130,7 @@ class RenderParams:
     rad_sides: str = "auto"       #   the corners of the halo's polygons
     rad_petal: str = "auto"       #   the kind of petal
     rad_end: str = "auto"         #   the ends of the rods
+    trip_eye: str = "auto"   # trippy.OPTIONS
     trip_fold: str = "auto"   # trippy.OPTIONS
     trip_split: str = "auto"   # trippy.OPTIONS
     trip_cells: str = "auto"   # trippy.OPTIONS

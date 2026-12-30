@@ -6,12 +6,13 @@ the bands lie on top of one another as smooth shapes, so there are no gaps betwe
   chroma_orbs - bodies made of bent lines whose colours have come apart
   drop_flame  - drops inside drops that flare out to the edge of the page
   ray_lattice - rays that bend from one pole to the next
-  eye_trip    - an eye whose lids echo outwards in bands
+  eye_trip    - eyes with lashes and a kaleidoscope for an iris
   hex_maze    - hexagons inside hexagons, cut into blocks of colour
   moire_bloom - two fans of rays that cross and leave a flower between them
-  love_trip   - hearts echoing in melting bands (Valentine's Day)
+  love_trip   - hearts in even bands, as a checkered vortex, or melting (Valentine's Day)
 In videos the bands run on and the field sways; every movement comes back to where it began."""
 import math
+import random
 
 import numpy as np
 
@@ -398,58 +399,172 @@ def ray_lattice(rng, W, H, pal=None):
                      ["op art", "rays", "starburst", "optical illusion", "magnetic", "lattice", "hypnotic", "pattern", "black and white" if two else name.lower()], cols, light)
 
 
+# ---------------------------------------------------------------- crisp shapes: eyes and hearts
+def _ring_of(P, d, rounded=True):
+    """The outline P (page measures) moved outwards by d (inwards when negative)."""
+    import pyclipper as pc
+    from .geoart5 import _off
+    return _off(P, d, pc.JT_ROUND if rounded else pc.JT_MITER)
+
+
+def _cut(A, B, keep=True):
+    from .geoart import AND, SUB, _clip
+    return _clip(A, B, AND if keep else SUB) if A and B else ([] if keep else A)
+
+
+def _poly(pts):
+    from .overprint import _polys
+    return _polys([pts])
+
+
+def _join(A, B):
+    from .geoart20 import _merge
+    import pyclipper as pc
+    return _merge([r if pc.Orientation(r) else r[::-1] for r in A + B])
+
+
+def _lay(doc, layer, P, c):
+    from .overprint import _to_path
+    if P:
+        doc.add(layer, Shape(_to_path(P), evenodd=True, fill=c))
+
+
+def _spike(x, y, a, L, w, bend=0.0, n=10):
+    """A tapering stroke from (x, y) along the angle a: a lash, a ray, a fibre."""
+    A, B = [], []
+    for i in range(n + 1):
+        t = i / n
+        q = w / 2 * (1 - t) ** 0.8
+        A.append((x - math.sin(a) * q, y + math.cos(a) * q))
+        B.append((x + math.sin(a) * q, y - math.cos(a) * q))
+        x, y, a = x + math.cos(a) * L / n, y + math.sin(a) * L / n, a + bend / n
+    return A + B[::-1]
+
+
+def _eye(doc, layer, rng, cx, cy, w, cols, look, drip=False, open_=0.0, under=None):
+    """One eye, 2w wide: lid, lashes, white with shadow, and an iris with many fibres."""
+    cream = "#FFF6E6"
+    hu, hl = w * (0.60 + open_), w * (0.37 + open_ * 0.6)
+    ts = [i / 40 * 2 - 1 for i in range(41)]
+    up = lambda t, h: -h * (1 - abs(t) ** 2.3) ** 0.82 if abs(t) < 1 else 0.0
+    lo = lambda t, h: h * (1 - abs(t) ** 2.0) ** 0.9 if abs(t) < 1 else 0.0
+    lens = lambda a, b, k=1.0: [(cx + t * w * k, cy + up(t, a)) for t in ts] + [(cx + t * w * k, cy + lo(t, b)) for t in ts[::-1]]
+    E = _poly(lens(hu, hl))
+    lid, lid2, warm = cols[1 % len(cols)], cols[2 % len(cols)], cols[3 % len(cols)]
+    # lashes behind the lid
+    for z in (-1, 1):
+        for i in range(8):
+            t = (0.06 + 0.88 * i / 7) * z
+            a = -math.pi / 2 + t * 0.95
+            _lay(doc, layer, _poly(_spike(cx + t * w * 0.99, cy + up(t, hu * 1.42) * 0.97, a, w * (0.34 - 0.06 * abs(t)), w * 0.075, 0.55 * z)), INK)
+            if i % 2 == 0:
+                u = (0.12 + 0.72 * i / 7) * z
+                _lay(doc, layer, _poly(_spike(cx + u * w * 0.98, cy + lo(u, hl * 1.13), math.pi / 2 - u * 0.9, w * 0.17, w * 0.05, -0.5 * z)), INK)
+    if drip:                                                                  # colour runs out of the eye
+        run = [c for c in cols if c != under and luminance(c) > 0.03]
+        for i, t in enumerate((-0.66, -0.42, -0.16, 0.12, 0.38, 0.62)):
+            L = w * (0.32 + 0.55 * abs(math.sin(i * 2.4 + 1))) * (1 + 0.12 * anim.wave(1, i / 6) if anim.t() is not None else 1)
+            q, x, y = w * (0.055 + 0.025 * (i % 3)), cx + t * w, cy + lo(t, hl) * 0.96
+            body = [(x - q * 1.6, y), (x - q, y + q * 1.6)] + [(x - q * 1.12 * math.cos(b), y + L + q * 1.35 * math.sin(b)) for b in (math.pi * g / 14 for g in range(15))] + [(x + q, y + q * 1.6), (x + q * 1.6, y)]
+            _lay(doc, layer, _ring_of(_poly(body), w * 0.018), INK)
+            _lay(doc, layer, _poly(body), run[i % len(run)])
+            _lay(doc, layer, _poly([(x - q * 0.45 + q * 0.16 * math.cos(b), y + L * 0.72 + L * 0.2 * math.sin(b)) for b in (TAU * g / 18 for g in range(18))]), "#FFFFFF")
+    # the lid with its fold, then the outline
+    _lay(doc, layer, _ring_of(_poly(lens(hu * 1.42, hl * 1.07, 1.04)), w * 0.028), INK)
+    _lay(doc, layer, _poly(lens(hu * 1.42, hl * 1.07, 1.04)), lid)
+    _lay(doc, layer, _poly(lens(hu * 1.27, hl * 0.9, 1.02)), lid2)
+    _lay(doc, layer, _ring_of(E, w * 0.04), INK)
+    _lay(doc, layer, E, cream)
+    for z in (-1, 1):                                                         # warm corners
+        _lay(doc, layer, _cut(_poly([(cx + z * w * 1.0 + w * 0.26 * math.cos(b), cy + w * 0.24 * math.sin(b)) for b in (TAU * g / 30 for g in range(30))]), E), mix(warm, cream, 0.35))
+    # the iris
+    R, ix, iy = w * (0.46 + open_ * 0.5), cx + look[0] * w * 0.3, cy - w * 0.055 + look[1] * w * 0.12
+    disc = lambda r, n=72: [(ix + r * math.cos(TAU * g / n), iy + r * math.sin(TAU * g / n)) for g in range(n)]
+    put = lambda pts, c: _lay(doc, layer, _cut(_poly(pts), E), c)
+    turn = (anim.t() or 0.0) * anim.way()
+    k = rng.choice([22, 26, 32])
+    c1, c2, c3, c4 = (cols[(q + 2) % len(cols)] for q in range(4))
+    put(disc(R * 1.07), INK)
+    put(disc(R), c1)
+
+    def fibres(r0, r1, n, wide, c, off=0.0, wave=0.0):
+        """A star whose points run from r0 to r1."""
+        pts = []
+        for g in range(n):
+            a = TAU * (g + off) / n + 2 * TAU / n * turn
+            q = r1 * (1 + wave * (0.5 if g % 2 else -0.5))
+            for u, v in ((-0.5 * wide, r0), (-0.16 * wide, r0 + (q - r0) * 0.55), (0, q), (0.16 * wide, r0 + (q - r0) * 0.55), (0.5 * wide, r0)):
+                pts.append((ix + v * math.cos(a + u * TAU / n), iy + v * math.sin(a + u * TAU / n)))
+        put(pts, c)
+    fibres(R * 0.97, R * 0.55, k, 0.9, mix(c1, INK, 0.45))
+    fibres(R * 0.5, R * 0.93, k, 0.95, c2, 0.5, 0.22)
+    fibres(R * 0.45, R * 0.76, k, 0.95, c3, 0.0, 0.2)
+    fibres(R * 0.4, R * 0.60, k // 2, 0.95, c4, 0.25)
+    put(disc(R * 0.42), INK)
+    for g in range(k // 2):                                                   # beads round the rim
+        a = TAU * (g + 0.5) / (k // 2) - TAU / (k // 2) * turn
+        put([(ix + R * 0.92 * math.cos(a) + R * 0.032 * math.cos(b), iy + R * 0.92 * math.sin(a) + R * 0.032 * math.sin(b)) for b in (TAU * q / 12 for q in range(12))], cream)
+    # the shadow the lid throws, and the lights
+    shade = _cut(E, _poly([(x, y + w * 0.10) for x, y in lens(hu, hl * 1.6)]), False)
+    _lay(doc, layer, shade, mix(INK, lid, 0.25))
+    put([(ix - R * 0.30 + R * 0.19 * math.cos(b) * (1 + 0.15 * math.sin(b)), iy - R * 0.30 + R * 0.145 * math.sin(b)) for b in (TAU * g / 30 for g in range(30))], "#FFFFFF")
+    put([(ix + R * 0.25 + R * 0.07 * math.cos(b), iy + R * 0.27 + R * 0.07 * math.sin(b)) for b in (TAU * g / 20 for g in range(20))], "#FFFFFF")
+
+
 def eye_trip(rng, W, H, pal=None):
     name, cols = _acid(rng)
     m = min(W, H)
-    X, Y, back = _grid(W, H, 280)
-    upright = H > W * 1.2
-    if upright and rng.random() < 0.5:
-        X, Y = Y, X
-    else:
-        upright = False
-    f, p = [rng.uniform(1.4, 3.4) for _ in range(3)], [rng.random() for _ in range(3)]
-    op = rng.uniform(0.36, 0.5)
-    lens = np.abs(Y) / op + (X / 0.98) ** 2 * rng.uniform(0.8, 1.0)            # 1 on the lids
-    waves = rng.choice([0, 0, 5, 7, 9])
-    a = np.arctan2(Y, X)
-    warp = 0.08 * np.sin(f[0] * 2 * X + TAU * p[0] + 0.7 * _sway(1, p[0])) + 0.07 * np.sin(f[1] * 2 * Y + TAU * p[1])
-    out = np.clip(lens - 1, 0, None)
-    F = -np.sqrt(out) * rng.uniform(3.6, 5.6) * math.sqrt(params.get().density) + (warp * 4 + (0.4 * np.cos(2 * waves * a) if waves else 0)) * np.clip(out, 0, 1)
+    how = _pick("trip_eye", rng.choice(["rays", "rays", "drip", "drip", "many"]))
+    look = (0.6 * _sway(1, 0.1), 0.3 * _sway(2, 0.2))
+    n, rings, w = rng.choice([24, 32, 40]), rng.choice([2, 2, 3]), m * rng.uniform(0.42, 0.48)
+    turn = (anim.t() or 0.0) * anim.way()
     doc = Doc(W, H, cols[0])
-    doc.layer("Bands")
-    _bands(doc, "Bands", F + _shift(cols), back, cols)
-    lid = 1 - lens
-    for w, c in ((-0.09, INK), (0.0, "#FFF9EE")):
-        q = _path(_over(lid - w, 0.0), back)
-        if q is not None:
-            doc.add("Bands", Shape(q, evenodd=True, fill=c))
-    # the iris: rings of petals, all inside the lids
-    look, r0 = 0.10 * _sway(1, p[2]), op * 0.93
-    ix, iy = (0.0, look) if upright else (look, 0.0)
-    XX, YY = (Y, X) if upright else (X, Y)
-    R, A = np.hypot(XX - ix, YY - iy) / r0, np.arctan2(YY - iy, XX - ix)
-    n, kind = rng.choice([8, 10, 12, 16, 20]), rng.choice(["petals", "spiral", "rings"])
-    G = (1 - R) * rng.choice([5, 6, 7])
-    if kind == "petals":
-        G = G + 0.55 * np.cos(n * A) * np.clip(R * 1.3, 0, 1)
-    elif kind == "spiral":
-        G = G + 0.6 * np.cos(n / 2 * A + 5 * R) * np.clip(R * 1.4, 0, 1)
-    run = (anim.t() or 0.0) * anim.way() * len(cols)
-    inside = np.minimum(lid - 0.03, (1 - R)) * 40
-    doc.add("Bands", Shape(_path(_over(np.minimum(lid - 0.03, (1.05 - R)) * 40, 0.0), back) or circle(0, 0, 1), evenodd=True, fill=INK))
-    H1 = G + run
-    lo, hi = math.floor(float(H1[inside > 0].min())), math.ceil(float(H1[inside > 0].max()))
-    for k in range(lo, hi):
-        q = _path(_over(np.minimum((H1 - k) * 6, inside), 0.0), back)
-        if q is not None:
-            doc.add("Bands", Shape(q, evenodd=True, fill=cols[(k + 2) % len(cols)]))
-    cx, cy, r = W / 2 + ix * m / 2, H / 2 + iy * m / 2, r0 * m / 2
-    doc.add("Bands", Shape(circle(cx, cy, r * 0.40), fill=INK))
-    doc.add("Bands", Shape(circle(cx - r * 0.17, cy - r * 0.2, r * 0.13), fill="#FFFFFF"))
-    doc.add("Bands", Shape(circle(cx + r * 0.16, cy + r * 0.15, r * 0.055), fill="#FFFFFF"))
-    title = f"{name} Psychedelic Eye With Echoing Lids, All Seeing Third Eye in Trippy Color Bands, Mystic Vision Poster, Sixties Style Abstract Background"
-    return doc, _say("eye_trip", "Psychedelic Eye", title, [f"{name} Third Eye", "Trippy Eye Poster", "Echoing Eye Bands"], "An eye whose lids echo outwards in bands.",
-                     ["eye", "third eye", "vision", "mystic", "sixties", "poster", "surreal", "spiritual", "hypnotic", name.lower()], cols, cols[0])
+    doc.layer("Ground")
+    doc.layer("Eyes")
+    if how == "drip":
+        w *= 0.84
+    w = min(w, W * 0.325)
+    cx, cy = W / 2, H / 2 + w * (-0.10 if how == "drip" else 0.2)
+    far = math.hypot(W, H) * 1.4
+    if how != "many":                                                         # rays that change colour from ring to ring
+        L = [w * 1.15 * (far / (w * 1.15)) ** (q / rings) for q in range(rings + 1)]
+        for q in range(rings, 0, -1):
+            for g in range(n):
+                a0, a1 = TAU * (g + turn * 2) / n, TAU * (g + 1 + turn * 2) / n
+                mid = (a0 + a1) / 2
+                c = cols[(q + (0 if g % 2 else len(cols) // 2)) % len(cols)]
+                r = L[q]
+                T = [(cx, cy), (cx + r * math.cos(a0), cy + r * math.sin(a0)), (cx + r * 1.14 * math.cos(mid), cy + r * 1.14 * math.sin(mid)), (cx + r * math.cos(a1), cy + r * math.sin(a1))]
+                _lay(doc, "Ground", _cut(_poly(T), _poly([(-9, -9), (W + 9, -9), (W + 9, H + 9), (-9, H + 9)])), c)
+        halo = [(cx + w * 1.42 * math.cos(b) * (1 + 0.05 * math.cos(16 * b)), cy + w * (0.02 if how == "drip" else -0.20) + w * (1.12 if how == "drip" else 0.90) * math.sin(b) * (1 + 0.05 * math.cos(16 * b))) for b in (TAU * g / 640 for g in range(640))]
+        for d, c in ((0.10, INK), (0.07, cols[0]), (0.0, INK), (-0.03, cols[4 % len(cols)])):
+            _lay(doc, "Ground", _ring_of(_poly(halo), w * d), c)
+        _eye(doc, "Eyes", rng, cx, cy, w, cols, look, how == "drip", under=cols[4 % len(cols)])
+    else:
+        across = max(2, round(W / m * rng.choice([2, 3]) * math.sqrt(params.get().density)))
+        d = W / across
+        v = d * 0.74
+        rows = int(H / v) + 2
+        doc.background = mix(cols[0], INK, 0.25)
+        for j in range(-1, rows + 1):
+            for i in range(-1, across + 1):
+                x, y = (i + (1.0 if j % 2 else 0.5)) * d, (j + 0.5) * v + (H - rows * v) / 2
+                r = (i * 2 + j * 3) % len(cols)
+                C = [c for c in cols[r:] + cols[:r] if luminance(c) > 0.03]
+                C = C if len(C) > 2 else C + [mix(C[0], INK, 0.5)]
+                for q in range(5, 0, -1):
+                    e = 0.40 + 0.075 * q
+                    _lay(doc, "Ground", _cut(_poly([(x + d * e * math.cos(b), y + d * e * 0.80 * math.sin(b)) for b in (TAU * g / 60 for g in range(60))]), _poly([(-9, -9), (W + 9, -9), (W + 9, H + 9), (-9, H + 9)])), INK if q == 5 else C[q % len(C)])
+        for j in range(-1, rows + 1):
+            for i in range(-1, across + 1):
+                x, y = (i + (1.0 if j % 2 else 0.5)) * d, (j + 0.5) * v + (H - rows * v) / 2
+                r = (i * 2 + j * 3) % len(cols)
+                gaze = random.Random(i * 31 + j * 7 + len(name))
+                _eye(doc, "Eyes", gaze, x, y, d * 0.34, cols[r:] + cols[:r], (gaze.uniform(-0.7, 0.7) + look[0], gaze.uniform(-0.4, 0.4) + look[1]), False)
+    kind = {"rays": "Eye in a Sunburst", "drip": "Eye Dripping Color", "many": "Eyes Pattern"}[how]
+    title = f"{name} Psychedelic {kind}, All Seeing Third Eye With Lashes and Kaleidoscope Iris, Trippy Sixties Poster Art, Mystic Pop Art Background"
+    return doc, _say("eye_trip", f"Psychedelic {kind}", title, [f"{name} Third Eye", "Kaleidoscope Iris Eye", "Trippy Eye Poster"], "An eye with lashes and a kaleidoscope for an iris.",
+                     ["eye", "third eye", "lashes", "iris", "mystic", "sixties", "poster", "surreal", "pop art", name.lower()], cols, cols[0])
 
 
 def hex_maze(rng, W, H, pal=None):
@@ -534,37 +649,118 @@ def moire_bloom(rng, W, H, pal=None):
                      ["moire", "op art", "optical illusion", "vortex", "mandala", "hypnotic", "rays", "spiral", "black and white" if two else name.lower()], cols, dark)
 
 
+def _hearts(cx, cy, r, n=120, twist=0.0):
+    """A full, even heart about 2r wide."""
+    from .radiant import _heart
+    return [(cx + u * r, cy + v * r) for u, v in (_heart(TAU * i / n + twist) for i in range(n))]
+
+
 def love_trip(rng, W, H, pal=None):
-    name, cols = _acid(rng, dict(VALENTINE, Acid=ACID["Acid"], Bubblegum=ACID["Bubblegum"]) if rng.random() < 0.8 else None)
-    X, Y, back = _grid(W, H, 270)
-    how = _pick("trip_love", rng.choice(["one", "one", "pair", "many"]))
-    P = {"one": [(0, 0, 1)], "pair": [(-0.55, 0.05, 0.62), (0.55, -0.05, 0.62)], "many": [(rng.uniform(-0.95, 0.95) * W / min(W, H), rng.uniform(-0.9, 0.9), rng.uniform(0.3, 0.62)) for _ in range(5)]}[how]
-    if how == "pair" and H > W:
-        P = [(y, x, s) for x, y, s in P]
-    f, p = [rng.uniform(1.5, 3.5) for _ in range(4)], [rng.random() for _ in range(4)]
-    amp = rng.uniform(0.0, 0.11)
-    x = X + amp * np.sin(f[0] * 2 * Y + TAU * p[0] + 0.7 * _sway(1, p[0]))
-    y = Y + amp * np.sin(f[1] * 2 * X + TAU * p[1] + 0.7 * _sway(1, p[1]))
-    D = None
-    for x0, y0, s in P:
-        u, v = np.abs(x - x0) / s, (y - y0) / s
-        up = -v + 0.12
-        # a heart as the curve x^2 + (y - |x|^0.66 * 0.75)^2 = r^2
-        d = np.sqrt((u * 1.02) ** 2 + (up - 0.72 * np.power(u + 1e-4, 0.66)) ** 2) * s
-        D = d if D is None else -np.log(np.exp(-6 * D) + np.exp(-6 * d)) / 6  # neighbours flow into one another
-    F = -D * rng.uniform(5.0, 8.5) * math.sqrt(params.get().density) + 0.3 + _shift(cols)
+    table = dict(VALENTINE, Acid=ACID["Acid"], Bubblegum=ACID["Bubblegum"], Blacklight=ACID["Blacklight"], Seventies=ACID["Seventies"])
+    name, cols = _acid(rng, table)
+    m, n = min(W, H), len(cols)
+    how = _pick("trip_love", rng.choice(["echo", "vortex", "vortex", "drip", "drip"]))
+    t = (anim.t() or 0.0) * anim.way()
+    page = _poly([(-9, -9), (W + 9, -9), (W + 9, H + 9), (-9, H + 9)])
     doc = Doc(W, H, cols[0])
-    doc.layer("Hearts")
-    _bands(doc, "Hearts", F, back, cols)
-    title = f"{name} Psychedelic Heart in Echoing Color Bands, Trippy Melting Love Poster, Groovy Seventies Valentine, Retro Rainbow Heart Background"
-    return doc, _say("love_trip", "Psychedelic Echo Hearts", title, [f"{name} Groovy Heart", "Trippy Echo Heart", "Retro Love Bands"], "Hearts echoing outwards in melting bands.",
-                     LOVE_TAGS + ["groovy", "seventies", "retro", "bands", "rainbow"], cols, cols[0])
+    doc.layer("Bands")
+    cx, cy = W / 2, H * (0.5 if how != "drip" else 0.43)
+    dark = min(cols, key=luminance)
+    dark = dark if luminance(dark) < 0.12 else "#2A0618"
+    if how == "vortex":                                                       # a checkerboard drawn into a heart
+        rings, sect = rng.choice([10, 13, 16]), 2 * rng.choice([9, 11, 13, 16])
+        r1, r0 = math.hypot(W, H) * 1.6, m * 0.05
+        grow = (r1 / r0) ** (1 / rings)
+        from .radiant import _heart
+        fine = [_heart(TAU * (i / 1440 + 0.75)) for i in range(1441)]
+        S = [0.0]
+        for u, v in zip(fine, fine[1:]):
+            S.append(S[-1] + math.hypot(v[0] - u[0], v[1] - u[1]))
+        S = np.array(S) / S[-1]
+        at = lambda f: fine[int(np.abs(S - f % 1.0).argmin())]
+        edge = [[at((g - 0.5 + f / 12) / sect) for f in range(13)] for g in range(sect)]     # squares of even width, one of them across the notch
+        run = (t * 2) % 2                                                     # two rings on, and the squares are the same again
+        warm = [c for c in cols if 0.07 < luminance(c) < 0.5 and c != dark]
+        accent = rng.choice(warm) if warm and rng.random() < 0.75 else dark
+        doc.background = "#FFF6F0"
+        for q in range(-2, rings + 1):
+            a, b = r0 * grow ** (q + run), r0 * grow ** (q + 1 + run)
+            for g in range(q % 2, sect, 2):
+                T = _cut(_poly([(cx + u * b, cy + v * b) for u, v in edge[g]] + [(cx + u * a, cy + v * a) for u, v in edge[g][::-1]]), page)
+                _lay(doc, "Bands", T, accent if q % 2 else dark)
+        r = r0 * grow ** max(1, round(math.log(2.2) / math.log(grow))) / 1.16
+        for d, c in ((1.16, dark), (1.0, cols[1 % n]), (0.70, cols[2 % n]), (0.42, cols[3 % n])):
+            _lay(doc, "Bands", _poly(_hearts(cx, cy, r * d)), c)
+    else:
+        base = m * (0.2 if how == "echo" else 0.37)
+        band = m * rng.choice([0.075, 0.09, 0.11])
+        shift = t * n
+        top = int(math.hypot(W, H) * 0.62 / band) + 1
+        if how == "echo":
+            bead = rng.choice(["hearts", "dots", "none"])
+            for k in range(top * 2, -int(base / band) - 1, -1):               # every band ends in a true heart
+                d = base + (k + shift % 1) * band
+                if d < band * 0.25:
+                    continue
+                idx = (k - math.floor(shift)) % n
+                _lay(doc, "Bands", _cut(_poly(_hearts(cx, cy, d)), page), cols[idx])
+                if bead != "none" and k >= 0 and idx in (0, n // 2):          # some bands carry a chain
+                    line = _ring_of(_poly(_hearts(cx, cy, d)), -band * 0.42)
+                    if line:
+                        from .overprint import SC
+                        R = max(line, key=len)
+                        pts = [(u / SC, v / SC) for u, v in R]
+                        S = [0.0]
+                        for u, v in zip(pts, pts[1:] + pts[:1]):
+                            S.append(S[-1] + math.hypot(v[0] - u[0], v[1] - u[1]))
+                        many, g = max(8, 2 * round(S[-1] / (band * 0.8) / 2)), 0
+                        c = "#FFFFFF" if luminance(cols[idx]) < 0.55 else dark
+                        for h in range(many):
+                            at = S[-1] * (h + 0.5) / many
+                            while g < len(pts) - 1 and S[g + 1] < at:
+                                g += 1
+                            u, v = pts[g], pts[(g + 1) % len(pts)]
+                            f = (at - S[g]) / max(1e-6, S[g + 1] - S[g])
+                            x, y = u[0] + (v[0] - u[0]) * f, u[1] + (v[1] - u[1]) * f
+                            if -band < x < W + band and -band < y < H + band and (abs(x - cx) > band * 0.6 or y > cy):
+                                doc.add("Bands", Shape(circle(x, y, band * 0.13) if bead == "dots" else polygon(_hearts(x, y, band * 0.2, 28)), fill=c))
+        else:                                                                 # a glossy heart that melts in layers over rays
+            rays = 2 * rng.choice([12, 16, 20])
+            far = math.hypot(W, H)
+            for g in range(rays):
+                a0, a1 = TAU * (g + 2 * t) / rays, TAU * (g + 1 + 2 * t) / rays
+                _lay(doc, "Bands", _cut(_poly([(cx, cy), (cx + far * math.cos(a0), cy + far * math.sin(a0)), (cx + far * math.cos(a1), cy + far * math.sin(a1))]), page), cols[0] if g % 2 else mix(cols[0], cols[1 % n], 0.55))
+            layers = [c for c in cols[1:] if c != dark][:4]
+            runs = (((-0.72, 0.16), (-0.42, 0.46), (-0.12, 0.26), (0.2, 0.62), (0.5, 0.3), (0.76, 0.2)), ((-0.5, 0.24), (-0.08, 0.40), (0.34, 0.20), (0.62, 0.13)), ((-0.36, 0.13), (0.12, 0.26), (0.5, 0.10)), ((-0.1, 0.14),))
+            flip = rng.choice([-1, 1])
+            for q, c in enumerate(layers):
+                size = base * (1.0, 0.78, 0.55, 0.32)[q]
+                h = _hearts(cx, cy - base * 0.035 * q, size)
+                P = _poly(h)
+                for g, (f, long) in enumerate(runs[q]):                       # a few heavy runs of paint from the lower edge
+                    x = cx + f * flip * size
+                    y = max([v for u, v in h if abs(u - x) < size * 0.08] or [cy])
+                    wide = size * (0.085 if g % 2 else 0.065) * (1 + 0.25 * q)
+                    long = base * long * (1 + 0.16 * anim.wave(1, (g * 0.37 + q * 0.21) % 1) if anim.t() is not None else 1)
+                    y0 = y - size * 0.22
+                    P = _join(P, _poly([(x - wide, y0)] + [(x - wide * 1.1 * math.cos(b), y + long + wide * 1.3 * math.sin(b)) for b in (math.pi * z / 14 for z in range(15))] + [(x + wide, y0)]))
+                soft = size * 0.05
+                P = _ring_of(_ring_of(P, soft), -soft)                        # round where the paint leaves the edge
+                _lay(doc, "Bands", _ring_of(P, m * 0.009), dark)
+                _lay(doc, "Bands", P, c)
+            for x, y, a, b, r in ((-0.56, -0.44, 0.17, 0.075, -0.75), (-0.76, -0.17, 0.05, 0.035, -1.2)):
+                pts = [(cx + base * (x + a * math.cos(z) * math.cos(r) - b * math.sin(z) * math.sin(r)), cy + base * (y + a * math.cos(z) * math.sin(r) + b * math.sin(z) * math.cos(r))) for z in (TAU * g / 40 for g in range(40))]
+                _lay(doc, "Bands", _poly(pts), "#FFFFFF")
+    kind = {"echo": "Heart With Echoing Bands", "vortex": "Heart Checkerboard Vortex", "drip": "Melting Heart With Dripping Paint"}[how]
+    title = f"{name} Psychedelic {kind}, Trippy Pop Art Love Poster, Groovy Sixties Valentine, Bold Retro Heart Background"
+    return doc, _say("love_trip", f"Psychedelic {kind}", title, [f"{name} Trippy Heart", "Groovy Heart Poster", kind], "A bold heart in echoing bands, a checkered vortex or dripping paint.",
+                     LOVE_TAGS + ["groovy", "sixties", "retro", "pop art", {"echo": "bands", "vortex": "checkerboard", "drip": "dripping"}[how]], cols, cols[0])
 
 
 STYLES = {"mirror_melt": "Mirrored melting bands (trippy blots)", "liquid_disc": "Marbled liquid disc", "glow_cells": "Grid of glowing cells", "chroma_orbs": "Split color line shapes (RGB)",
-          "drop_flame": "Nested flame drops", "ray_lattice": "Rays bending between poles", "eye_trip": "Psychedelic eye with echoing lids", "hex_maze": "Maze of nested color blocks", "moire_bloom": "Moire flower of crossing rays"}
+          "drop_flame": "Nested flame drops", "ray_lattice": "Rays bending between poles", "eye_trip": "Psychedelic eyes (sunburst, dripping, many)", "hex_maze": "Maze of nested color blocks", "moire_bloom": "Moire flower of crossing rays"}
 GENERATORS = {k: globals()[k] for k in STYLES}
-LOVE_S = {"love_trip": "Psychedelic echo hearts"}
+LOVE_S = {"love_trip": "Psychedelic hearts (bands, vortex, melting)"}
 LOVE_G = {"love_trip": love_trip}
 
 _BACK = ("rad_back", "Ground", {"auto": "Random", "dark": "Dark", "light": "Light"})
@@ -576,5 +772,6 @@ OPTIONS = (
     (("ray_lattice",), [("trip_poles", "Poles", {"auto": "Random", "square": "In squares", "rows": "In rows"})]),
     (("hex_maze",), [("trip_sides", "Shape", {"auto": "Random", "4": "Squares", "6": "Hexagons", "8": "Octagons"}), _BACK]),
     (("moire_bloom",), [("trip_cross", "Crossing", {"auto": "Random", "spiral": "Two spirals", "rings": "Rays and rings", "shifted": "Shifted circles"})]),
-    (("love_trip",), [("trip_love", "Hearts", {"auto": "Random", "one": "One", "pair": "Two", "many": "Many"})]),
+    (("love_trip",), [("trip_love", "Hearts", {"auto": "Random", "echo": "Echoing bands", "vortex": "Checkered vortex", "drip": "Melting"})]),
+    (("eye_trip",), [("trip_eye", "Eyes", {"auto": "Random", "rays": "In a sunburst", "drip": "Dripping", "many": "Many"})]),
 )
