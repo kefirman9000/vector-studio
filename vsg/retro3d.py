@@ -1078,6 +1078,9 @@ GENERATORS.update(_g107.GENERATORS)
 from . import geoart108 as _g108  # noqa: E402  a flight into a fractal
 STYLES.update(_g108.STYLES)
 GENERATORS.update(_g108.GENERATORS)
+from . import fractals as _fractals  # noqa: E402  fractals that change their shape, trees
+STYLES.update(_fractals.STYLES)
+GENERATORS.update(_fractals.GENERATORS)
 from . import geoart109 as _g109  # noqa: E402  blobs that roll like a barrel
 STYLES.update(_g109.STYLES)
 GENERATORS.update(_g109.GENERATORS)

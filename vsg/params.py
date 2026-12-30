@@ -105,7 +105,14 @@ class RenderParams:
     dive_pulse: str = "auto"
     dive_way: str = "auto"
     dive_turn: str = "auto"
-    dive_set: int = 2             #   1: made when there were only cubes and nothing but their own colours
+    dive_set: int = 3             #   1: made when there were only cubes and nothing but their own colours; 2: before the spirals of circles
+    morph_kind: str = "auto"      # fractals that change their shape and trees (fractals.OPTIONS)
+    morph_look: str = "auto"
+    morph_color: str = "auto"
+    morph_pulse: str = "auto"
+    morph_speed: str = "auto"
+    grow_kind: str = "auto"
+    grow_tips: str = "auto"
     eye_look: str = "auto"        # eyeballs in videos: auto | glide | jump (they leap from one thing to the next, as eyes do)
     eye_sync: str = "auto"        #   auto: each looks about for itself | together: all at the same thing
     ball_scale: float = 1.0       #   and how large, from 0.2 to 3.5

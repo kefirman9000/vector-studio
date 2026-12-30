@@ -18,7 +18,7 @@ from .retro3d import BAYER, seal
 
 C30 = math.cos(math.pi / 6)
 SHAPES = {"auto": "Random", "sponge": "Hollow cube", "windows": "Cube of windows", "lace": "Lace cube", "checker": "Checkered cube", "towers": "Triangle of towers", "random": "A new cube every time",
-          "bolt": "Lightning spirals", "swirl": "Curling spirals", "fern": "Frost ferns", "tri": "Triangles in triangles", "tiles": "Squares in squares", "snow": "Snowflakes in snowflakes", "star": "Stars in stars"}
+          "bolt": "Lightning spirals", "swirl": "Curling spirals", "fern": "Frost ferns", "tri": "Triangles in triangles", "tiles": "Squares in squares", "snow": "Snowflakes in snowflakes", "star": "Stars in stars", "doyle": "Spirals of circles"}
 LOOKS = {"auto": "Random", "dither": "Dithered", "smooth": "Smooth colors", "bands": "Flat colors"}
 SPEEDS = {"auto": "Normal", "slow": "Slow", "fast": "Fast"}
 COLORS = {"auto": "Random", "own": "Stay as they are", "pulse": "Pulses of light", "rainbow": "Running rainbow", "trip": "Bright rainbow pulses", "inside": "Rainbow glow from inside", "turn": "Colors slowly turn"}
@@ -26,7 +26,7 @@ PULSES = {"auto": "Normal", "soft": "Soft", "strong": "Strong"}
 WAYS = {"auto": "Into it", "out": "Out of it"}
 TURNS = {"auto": "None", "left": "To the left", "right": "To the right"}
 NAMES = {"sponge": "Hollow Cube", "windows": "Cube Of Windows", "lace": "Lace Cube", "random": "Carved Cube", "checker": "Checkered Cube", "towers": "Cube Tower Triangle",
-         "bolt": "Lightning Spiral", "swirl": "Curling Spiral", "fern": "Frost Fern", "tri": "Nested Triangle", "tiles": "Nested Square", "snow": "Snowflake", "star": "Nested Star"}
+         "bolt": "Lightning Spiral", "swirl": "Curling Spiral", "fern": "Frost Fern", "tri": "Nested Triangle", "tiles": "Nested Square", "snow": "Snowflake", "star": "Nested Star", "doyle": "Circle Spiral"}
 
 
 def _gone(rng, shape):
@@ -117,7 +117,7 @@ def _make(rng, W, H):
     color = "own"
     if P.dive_set > 1:
         if P.dive_shape not in NAMES and more.random() < 0.6:
-            shape = more.choice(["checker", "towers"] + FIELDS)
+            shape = more.choice(["checker", "towers"] + (FIELDS if P.dive_set > 2 else FIELDS[:-1]))
         color = more.choice(["own", "own", "pulse", "pulse", "rainbow", "rainbow", "trip", "trip", "trip", "inside", "turn"])
     color = P.dive_color if P.dive_color in COLORS and P.dive_color != "auto" else color
     params.note(dive_shape=shape, dive_look=look, dive_color=color)
@@ -160,8 +160,10 @@ def _side(d, z):
     return 1.24 * math.hypot(max(d["x"], d["W"] - d["x"]), max(d["y"], d["H"] - d["y"])) * d["b"] ** z
 
 
-FIELDS = ["bolt", "swirl", "fern", "tri", "tiles", "snow", "star"]                      # patterns that lie flat; all others are cubes
+FIELDS = ["bolt", "swirl", "fern", "tri", "tiles", "snow", "star", "doyle"]             # patterns that lie flat; all others are cubes
 SPIRALS = {"bolt": [1j, -0.2282 + 1.1151j], "swirl": [-0.7766 + 0.1367j, -0.8 + 0.175j], "fern": [-0.10109 + 0.95629j, 0.42 + 0.35j, -0.5622 + 0.6428j]}
+DOYLE = [(0.8641299358253864 - 0.805377531518803j, 2.058247465056336 - 0.49149385581361j, 0.3744447899285484), (0.9565955849057177 - 0.887560846095891j, 2.1972822386515487 - 0.33107284468549936j, 0.38553099217645054),
+         (1.1000552148954417 - 0.6708433084134683j, 1.8342382408127047 - 0.10583582569990123j, 0.2963832249788421), (1.0313562134587546 - 0.6480384137082777j, 1.795800718697715 - 0.2023167320079238j, 0.2925074464704622)]
 TAU = math.tau
 FADE = 2.1                                                                    # small holes come little by little, while they grow to e ** FADE times their size
 
@@ -179,6 +181,12 @@ def _field(kind, g):
             still = (abs(float(np.angle(rho))) - math.pi) * k * np.sign(np.angle(rho))
             rot = still + TAU if abs(still + TAU) < abs(still - TAU) else still - TAU
         return dict(kind=kind, c=c, rho=complex(rho), k=k, b=float(abs(rho) ** k), rot=float(rot))
+    if kind == "doyle":                                                       # circles that all touch six others, on spirals (Doyle's): circle (i, j) lies at A ** i * B ** j
+        A, B, r = g.choice(DOYLE)
+        if g.random() < 0.5:
+            A, B = A.conjugate(), B.conjugate()
+        k = max(1, round(math.log(3) / math.log(abs(A))))
+        return dict(kind=kind, A=A, B=B, r=r, rho=A, k=k, b=float(abs(A) ** k), rot=(float(np.angle(A)) * k + math.pi) % TAU - math.pi, lines=g.choice([1, 2, 3]))
     if kind == "star":
         n = g.choice([5, 5, 6, 8])
         return dict(kind=kind, n=n, b=(math.cos(math.pi / n) / math.cos(TAU / n)) ** 2, rot=0.0, lines=g.choice([2, 3]), spin=0.0)
@@ -322,7 +330,41 @@ def _stars(f, L, A):
     return t
 
 
+def _spheres(f, L, A):
+    """Circles on spirals, and in each of them seven smaller ones, and so on."""
+    a, b, r = np.log(f["A"]), np.log(f["B"]), f["r"]
+    q = a.real * b.imag - a.imag * b.real
+    i, j = np.round((L * b.imag - A * b.real) / q), np.round((A * a.real - L * a.imag) / q)
+    w = np.exp(L + 1j * A)
+    t = np.full(L.shape, 0.93)
+    for di in (-1, 0, 1):
+        for dj in (-1, 0, 1):
+            c = np.exp((i + di) * a + (j + dj) * b)
+            u = (w - c) / (r * c)                                             # in the circle: 1 is its rim; it always looks away from the middle
+            on = np.abs(u) < 1
+            if not on.any():
+                continue
+            u, s = u[on], 1.0
+            tone, left = np.zeros(u.shape), np.ones(u.shape, bool)
+            for lv in range(3):
+                e = np.abs(u)
+                own = [0.16, 0.62, 0.22][lv] + 0.10 * np.cos(TAU * f["lines"] * e) + 0.16 * e
+                tone[left] = own[left]
+                k = np.round(np.angle(u) / (TAU / 6)) * (TAU / 6)
+                mid = np.where(e < 1 / 3, 0, np.exp(1j * k) * 2 / 3)
+                u = (u - mid) * 3 / 0.94
+                left &= np.abs(u) < 1
+            t[on] = tone
+    return np.clip(t, 0, 0.96)
+
+
 _SHEETS = {}
+
+
+def _shift(q, by):
+    """Every row moved on by so many places, also by parts of one."""
+    n, fr = int(math.floor(by)), by - math.floor(by)
+    return np.roll(q, -n, 1) * (1 - fr) + np.roll(q, -n - 1, 1) * fr
 
 
 def _sheet(d, reach):
@@ -342,7 +384,7 @@ def _sheet(d, reach):
         tall = part * k
         turns = {"snow": 6, "star": f.get("n"), "tri": 3, "tiles": 4}.get(f["kind"], 0)
         cols = wide // (2 * turns) if turns else wide                         # ... and so many columns; all others are the same again, turned or mirrored
-        how = _julia if f["kind"] in SPIRALS else {"snow": _flakes, "star": _stars}.get(f["kind"], _wedge)
+        how = _julia if f["kind"] in SPIRALS else {"snow": _flakes, "star": _stars, "doyle": _spheres}.get(f["kind"], _wedge)
         still = dict(f, spin=0.0)
         P = np.empty((part, cols), np.float32)
         spots = ((0.125, 0.625), (0.375, 0.125), (0.625, 0.875), (0.875, 0.375))
@@ -351,25 +393,21 @@ def _sheet(d, reach):
             got = 0
             for u, v in spots:
                 V, X = np.meshgrid((np.arange(y0, y1) + u) / tall, (np.arange(cols) + v) / wide, indexing="ij")
-                got = got + how(still, V * math.log(f["b"]), X * TAU + f["rot"] * V)
+                got = got + how(still, V * math.log(f["b"]), X * TAU)
             P[y0:y1] = got / len(spots)
         if turns:
             S = np.tile(np.concatenate([P, P[:, ::-1]], 1), (1, turns))
             if f["spin"]:
                 S = np.roll(S, -round(f["spin"] / 3 * wide), 1)
         else:
-            by = (f["rot"] / k - float(np.angle(f["rho"]))) / TAU * wide        # one step of the map farther out: the same, turned
-            rows = []
-            for i in range(k):
-                q, fr = int(math.floor(by * i)), by * i - math.floor(by * i)
-                rows.append(np.roll(P, -q, 1) * (1 - fr) + np.roll(P, -q - 1, 1) * fr)
-            S = np.concatenate(rows).astype(np.float32)
+            by = -float(np.angle(f["rho"])) / TAU * wide        # one step of the map farther out: the same, turned
+            S = np.concatenate([_shift(P, by * i) for i in range(k)]).astype(np.float32)
         out = [S]
         while min(out[-1].shape) >= 16 and len(out) < 6:
             q = out[-1]
             q = q[:q.shape[0] // 2 * 2]
             out.append((q[::2, ::2] + q[1::2, ::2] + q[::2, 1::2] + q[1::2, 1::2]) / 4)
-        _SHEETS[key] = [np.pad(q, ((0, 1), (0, 1)), mode="wrap").astype(np.float32) for q in out]
+        _SHEETS[key] = [np.pad(np.concatenate([q, _shift(q[:1], -f["rot"] / TAU * q.shape[1])]), ((0, 0), (0, 1)), mode="wrap").astype(np.float32) for q in out]
     return _SHEETS[key]
 
 
@@ -413,8 +451,9 @@ def _flat(d, w, h, view):
             break
         z = np.s_[y0:y1, x0:x1]
         v = (L[z] - math.log(reach)) / lb
-        a = (A[z] - np.float32(view["turn"]) - np.float32(f["rot"] / TAU) * v) % 1.0
-        got = _read(q, (v - np.float32(view["z"])) % 1.0, a)
+        y = (v - np.float32(view["z"])) % 1.0
+        a = (A[z] - np.float32(view["turn"]) - np.float32(f["rot"] / TAU) * (v - y)) % 1.0
+        got = _read(q, y, a)
         if out is None:
             out = got
         else:

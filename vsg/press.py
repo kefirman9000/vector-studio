@@ -439,7 +439,7 @@ def parted():
     from . import geoart103
     front = {"fx_balls": "Lava or balls in front", "fx_page": "The tunnel"}
     blobs = {"fx_balls": "All other blobs", "fx_page": "The background"}
-    return {**{k: blobs for k in SINGLE}, "lava_classic": {"fx_logo": "The wax", "fx_balls": "The lamps", "fx_page": "The background"}, "fractal_dive": {"fx_logo": "The faces", "fx_page": "The holes"},
+    return {**{k: blobs for k in SINGLE}, "lava_classic": {"fx_logo": "The wax", "fx_balls": "The lamps", "fx_page": "The background"}, "fractal_dive": {"fx_logo": "The faces", "fx_page": "The holes"}, "fractal_morph": {"fx_logo": "The bright parts", "fx_page": "The dark parts"}, "fractal_grow": {"fx_logo": "The branches", "fx_page": "The background"},
             "zoom_frames": {"fx_logo": "The frames", "fx_balls": "The tiles", "fx_page": "The background"}, **{k: front for k in geoart103.ALL - set(geoart103.METAL)}}
 
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.289.0
+
+- **Two new fractal styles** (Retro 3D & dither), both with video that loops:
+  - **Fractal that changes its shape**: glowing cells, circles in circles, folding star lines and a Julia shape that bend from one form into another. In smooth, dithered or flat colors.
+  - **Fractal trees and branch flowers**: one tree, three trees, or flowers with three, five or six branches that split again and again, bare or with blossoms. They sway, or open and close. Still pictures are made of clean shapes, sharp at any size.
+  - Both have the moving colors of the endless zoom: pulses of light, running rainbow, bright rainbow pulses and more.
+- **Endless zoom into a fractal** has a new shape, **Spirals of circles**, and its curling spirals and ferns are sharper. Designs you saved before keep their shape and colors.
+
 ## 1.288.0
 
 - **Toy bricks look like real plastic** (all toy brick styles): light from one side, with true shadows that bricks throw on one another, on the baseplate and softly on the table. Corners and the foot of walls are darker, edges catch the light, studs are round and shiny, windows have a glare, and no two bricks are quite the same shade.
