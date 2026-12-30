@@ -181,19 +181,26 @@ def _pixels(doc, layer, idx, px, cols, W, H):
     rows, n = idx.shape
     I = np.zeros((rows + 1, n + 1), int)
     I[:rows, :n] = idx
-    e = px * 0.6
+    e, L = px * 0.6, None
+
+    def put(x, y, w, h, c):
+        nonlocal L
+        if L is None:
+            L = doc.layer(layer)
+        L.append(Shape(rect(x, y, w, h), fill=c))
     for j in range(rows):
         r, low = I[j], I[j + 1] > 0
         cut = np.where((np.diff(r) != 0) | (np.diff(low) != 0))[0] + 1
-        cut = np.concatenate(([0], cut, [n]))
-        for a, b in zip(cut[:-1], cut[1:]):
+        cut = [0, *cut.tolist(), n]
+        r, low = r.tolist(), low.tolist()
+        for a, b in zip(cut, cut[1:]):
             if a >= b or not r[a]:
                 continue
             down, right = low[a], r[b] > 0
             if right and down and not low[b]:                                 # nothing would cover the corner
-                doc.add(layer, Shape(rect(a * px, j * px, min(W, b * px + e) - a * px, min(H, (j + 1) * px) - j * px), fill=cols[r[a]]))
+                put(a * px, j * px, min(W, b * px + e) - a * px, min(H, (j + 1) * px) - j * px, cols[r[a]])
                 right = False
-            doc.add(layer, Shape(rect(a * px, j * px, min(W, b * px + e * right) - a * px, min(H, (j + 1) * px + e * down) - j * px), fill=cols[r[a]]))
+            put(a * px, j * px, min(W, b * px + e * right) - a * px, min(H, (j + 1) * px + e * down) - j * px, cols[r[a]])
 
 
 def dither_blobs(rng, W, H, pal=None):
