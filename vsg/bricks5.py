@@ -271,22 +271,31 @@ def _one_ramp(skin, c, use, bg, rng):
     return [shade(c, -0.34), shade(c, -0.17), c, shade(c, 0.18), shade(c, 0.38)]
 
 
-def _afloat(doc, rng, film, where, kind, skin, use, bg, W, H):
+def _afloat(doc, rng, film, where, kind, skin, use, bg, W, H, lamp=None, make=None, loose=None):
     """Many of them in space, seen by a camera that goes round the group."""
     m = min(W, H)
     wide = min(1.12, 0.62 * W / m)
     tall = min(1.7, max(1.0, 0.9 * H / m))
     S = [(0.0, 0.0, 0.0, 0.62)] if where == "one" else _places(rng, where, wide)
     if where == "heap":                                                       # room between them
-        S = S[:rng.choice([9, 10, 11])]
+        S = S[:rng.choice([9, 10, 11]) if kind != "lamp" else 8]
     S = [(x * 1.06, y * tall * 1.08, z * 1.06, q * (1 if where == "one" else 0.72 if where == "heap" else 0.86)) for x, y, z, q in S]
     a0, way, high = rng.uniform(0, TAU), rng.choice([-1, 1]), rng.uniform(0.16, 0.34)
     things, last = [], None
     for x, y, z, q in S:
         c = last = rng.choice([c for c in use if c != last] or use)
         what = rng.choice(["soft", "soft", "soft", "knot"]) if kind == "mixed" else kind
+        if kind == "lamp":
+            which = lamp if params.get().brk_lamp != "auto" else rng.choice(["rocket", "rocket", "bottle", "globe"])
+            things.append((np.array([x, y, z]), 0.50 if where == "one" else min(0.36, max(0.22, q * 0.98)), "lamp", which, _lamp_paint(rng, use, bg), rng.choice([-1, 1]), rng.random(), rng.randrange(1 << 30)))
+            continue
+        if kind == "made":                                                    # things of bricks6.py: make(rng, how large, which) tells how one looks
+            form, big = make(rng, q, len(things))
+            things.append((np.array([x, y, z]), big, "made", form, None, rng.choice([-1, 1]), rng.random(), rng.randrange(1 << 30)))
+            continue
         things.append((np.array([x, y, z]), q, what, _soft(rng), _one_ramp(skin, c, use, bg, rng), rng.choice([-1, 1]), rng.random(), rng.randrange(1 << 30)))
-    n = rng.choice([22, 30, 38])
+    n = rng.choice([22, 30, 38]) if kind not in ("lamp", "made") else rng.choice([12, 16, 22])
+    use = loose or use
     for _ in range(n * 9):                                                    # loose bricks between them
         if n == 0:
             break
@@ -297,7 +306,7 @@ def _afloat(doc, rng, film, where, kind, skin, use, bg, W, H):
             n -= 1
     yaw, pitch = film.glide(14, way) + a0, high + 0.08 * math.sin(film.glide(9, 1, 0.2))
     seen = film.round(14, way) + a0                                           # how the shapes are turned: in steps, as clay is
-    far = 1.5 + 1.3 * wide
+    far = 1.5 + 1.3 * wide + (1.3 if kind in ("lamp", "made") else 0)            # farther off: the near ones do not get so large
     zoom = 0.77 * m * far
     c, s = math.cos(yaw), math.sin(yaw)
     cp, sp = math.cos(pitch), math.sin(pitch)
@@ -321,6 +330,17 @@ def _afloat(doc, rng, film, where, kind, skin, use, bg, W, H):
         if what == "brick":
             vox = {(i, j, k): ramp[0] for i in range(form[0]) for j in range(form[1]) for k in range(3)}
             mid = (form[0] / 2, form[1] / 2, 1.5 * PLATE)
+        elif what == "made":
+            vox, mid = form(film, q * STUDS, -seen - math.pi / 4, spin, ph)
+        elif what == "lamp":
+            R, half = q * STUDS, LAMP[form][0] / 2
+            n = int(math.ceil(R * 2.1 / 2)) * 2
+            P = _grid(n, R * 2.1)
+            up = P.shape[2] * PLATE / 2
+            T = _turn(-seen + film.round(12, spin, ph) + film.off(0.04), 0.30 * math.sin(film.round(9, 1, ph)) + film.off(0.03), 0.34 * math.sin(film.round(11, 1, ph + 0.3)))
+            Q = (P - [0, 0, up]) @ T * (half * 1.03 / R) + [0, 0, half]
+            vox = _cells(*_lamp(form, random.Random(own), film, Q), ramp)
+            mid = (n / 2, n / 2, up)
         else:
             R = q * STUDS
             n = int(math.ceil(R * 2.16 / 2)) * 2
@@ -337,11 +357,15 @@ def _afloat(doc, rng, film, where, kind, skin, use, bg, W, H):
             mid = (n / 2, n / 2, up)
         if not vox:
             continue
-        b = Build(vox, film.dice, hz=PLATE)
-        b.on_table = False
-        px, py = iso.P(*mid)
-        kit = Kit(doc, stud, X - px * stud, Y - py * stud)
-        b.draw(kit, None)
+        _set(doc, film, vox, mid, X, Y, stud)
+
+
+def _set(doc, film, vox, mid, X, Y, stud):
+    """A thing afloat, with its middle at (X, Y) of the page."""
+    b = Build(vox, film.dice, hz=PLATE)
+    b.on_table = False
+    px, py = iso.P(*mid)
+    b.draw(Kit(doc, stud, X - px * stud, Y - py * stud), None)
 
 
 STUDS = 42.0                                                                  # so many studs to a unit of the space they float in
@@ -357,7 +381,7 @@ def _stars(doc, rng, bg, W, H):
         doc.add("Stars", Shape(smooth_closed(ring), fill=mix(bg, "#FFFFFF", rng.uniform(0.35, 0.85))))
 
 
-def _space(rng, W, H, pal, where):
+def _space(rng, W, H, pal, where, lamp=None):
     name, cols, bg = _colors(rng, pal, ("classic", "candy", "neon", "pastel", "ocean", "retro"))
     kind = _pick("brk_blob", rng.choice(["roll", "roll", "roll", "roll", "mixed", "morph"]))
     kind = "soft" if kind == "roll" else kind if kind in ("mixed", *BLOBS) else "soft"
@@ -371,10 +395,14 @@ def _space(rng, W, H, pal, where):
         _stars(doc, random.Random(rng.random()), bg, W, H)
     still = anim._T.set(None)                                                 # every picture of the film is a still
     try:
-        _afloat(doc, rng, film, where, kind, skin, use, bg, W, H)
+        _afloat(doc, rng, film, where, "lamp" if lamp else kind, skin, cols if lamp else use, bg, W, H, lamp)
     finally:
         anim._T.reset(still)
     how = PLACES[where][0]
+    if lamp:
+        title = f"{how} Lava Lamps Built From {name} Toy Bricks, Glowing Wax Blobs, Claymation Style Retro Seventies Space, Isometric 3D Illustration"
+        return doc, _say("brick_lava", f"{how} Toy Brick Lava Lamps", title, [f"{how} {name} Brick Lava Lamps", f"{how} Brick Lava Lamps", "Brick Lava Lamps"], "Lava lamps built from flat toy bricks, tumbling through space among loose bricks.",
+                         ["lava lamp", "retro", "seventies", "groovy", "psychedelic", "floating", "space", "stop motion", "isometric"], use[:6], bg)
     label = {"knot": "Knots", "morph": "Shapes"}.get(kind, "Blobs")
     label = label[:-1] if where == "one" else label
     look = {"swirl": "Liquid Swirls", "bands": "Color Bands", "dither": "Dithered Shades", "spots": "Spots", "zebra": "Zebra Stripes"}.get(skin, "Bright Colors")
@@ -415,24 +443,12 @@ def brick_blob(rng, W, H, pal=None):
 
 
 # ------------------------------------------------------------------ a lava lamp
-def brick_lava(rng, W, H, pal=None):
-    name, cols, bg = _colors(rng, pal, ("neon", "candy", "retro", "classic", "ocean"))
-    kind = _pick("brk_lamp", rng.choice(list(LAMPS)))
-    kind = kind if kind in LAMPS else "rocket"
-    own = random.Random(rng.random())
-    use = sorted(_apart(cols, bg, 0.12), key=luminance)
-    hot = rng.choice([c for c in use if 0.22 < luminance(c) < 0.8] or [shade(use[-1], -0.1)])
-    far = lambda a, b: sum(abs(int(a[i:i + 2], 16) - int(b[i:i + 2], 16)) for i in (1, 3, 5))  # noqa: E731
-    deep = ("#1C2A6B", "#4A1C7A", "#0B4A5E", "#6B1244", "#2B1450", "#0E3B2E", "#5A1420") if luminance(bg) > 0.08 else ("#2C46B8", "#7A2FB8", "#0F7F96", "#A01F68", "#5B35C9")
-    wet = max(deep, key=lambda c: far(c, hot) + 0.6 * min(200, far(c, bg)) + rng.random() * 260)      # dark water: the wax glows in it
-    wax = [shade(hot, -0.28), hot, shade(hot, 0.24), shade(hot, 0.5)]
-    metal = rng.choice(["#C9CDD4", "#3A3D46", "#D4A62A", "#E9E6DC"])
-    if far(metal, bg) < 110 or far(metal, wet) < 110:
-        metal = "#3A3D46" if luminance(bg) > 0.35 else "#D9DCE2"
-    film = Film(rng)
-    tall, r0 = {"rocket": (40.0, 8.6), "bottle": (38.0, 8.0), "globe": (33.0, 11.4)}[kind]
-    n = 26
-    P = _grid(n, tall + 1)
+LAMP = {"rocket": (40.0, 8.6), "bottle": (38.0, 8.0), "globe": (33.0, 11.4)}      # how tall, how thick
+
+
+def _lamp(kind, own, film, P):
+    """A lamp that stands at the middle of the floor. -> (where it is, which of its 7 colours: water, 4 of wax, metal, a band)"""
+    tall, r0 = LAMP[kind]
     z = P[..., 2]
     foot, cap = {"rocket": 9.4, "bottle": 5.6, "globe": 6.6}[kind], tall - {"rocket": 5.4, "bottle": 5.0, "globe": 2.0}[kind]
     u = np.clip((z - foot) / (cap - foot), 0, 1)
@@ -462,10 +478,42 @@ def brick_lava(rng, W, H, pal=None):
     f = f + pool * (1 + 0.25 * np.sin(np.arctan2(P[..., 1], P[..., 0]) * 3 + film.round(6)))
     far_out = np.sqrt(P[..., 0] ** 2 + P[..., 1] ** 2)
     glass = (z >= foot) & (z < cap) & (far_out < body + 0.75 * (f > 1.02))
-    stand = (z < foot) & (far_out < base) | (z >= cap) & (z < tall) & (far_out < top)
+    stand = (z >= 0) & (z < foot) & (far_out < base) | (z >= cap) & (z < tall) & (far_out < top)
     idx = np.where(f > 14, 4, np.where(f > 4.0, 3, np.where(f > 1.12, 2, np.where(f > 1.02, 1, 0))))
     idx = np.where(stand, np.where((np.abs(z - foot) < 0.7) | (np.abs(z - cap) < 0.7), 6, 5), idx)
-    vox = _cells(glass | stand, idx, [wet, *wax, metal, shade(metal, -0.18 if luminance(metal) > 0.2 else 0.25)])
+    return glass | stand, idx
+
+
+def _lamp_paint(rng, cols, bg):
+    """[water, 4 of wax, metal, a band]"""
+    use = sorted(_apart(cols, bg, 0.12), key=luminance)
+    hot = rng.choice([c for c in use if 0.22 < luminance(c) < 0.8] or [shade(use[-1], -0.1)])
+    far = lambda a, b: sum(abs(int(a[i:i + 2], 16) - int(b[i:i + 2], 16)) for i in (1, 3, 5))  # noqa: E731
+    deep = ("#1C2A6B", "#4A1C7A", "#0B4A5E", "#6B1244", "#2B1450", "#0E3B2E", "#5A1420") if luminance(bg) > 0.08 else ("#2C46B8", "#7A2FB8", "#0F7F96", "#A01F68", "#5B35C9")
+    wet = max(deep, key=lambda c: far(c, hot) + 0.6 * min(200, far(c, bg)) + rng.random() * 260)      # dark water: the wax glows in it
+    wax = [shade(hot, -0.28), hot, shade(hot, 0.24), shade(hot, 0.5)]
+    metal = rng.choice(["#C9CDD4", "#3A3D46", "#D4A62A", "#E9E6DC"])
+    if far(metal, bg) < 110 or far(metal, wet) < 110:
+        metal = "#3A3D46" if luminance(bg) > 0.35 else "#D9DCE2"
+    return [wet, *wax, metal, shade(metal, -0.18 if luminance(metal) > 0.2 else 0.25)]
+
+
+def brick_lava(rng, W, H, pal=None):
+    name, cols, bg = _colors(rng, pal, ("neon", "candy", "retro", "classic", "ocean"))
+    kind = _pick("brk_lamp", rng.choice(list(LAMPS)))
+    kind = kind if kind in LAMPS else "rocket"
+    if params.get().word_set >= 14 or params.get().brk_float != "auto":        # (the first ones all stood on a plate)
+        where = _pick("brk_float", rng.choice(["heap", "heap", "planet", "ring", "plate"]))
+        if where != "plate":
+            return _space(rng, W, H, pal, where if where in PLACES else "heap", kind)
+    own = random.Random(rng.random())
+    paint = _lamp_paint(rng, cols, bg)
+    hot, wet, metal = paint[2], paint[0], paint[5]
+    film = Film(rng)
+    tall, r0 = LAMP[kind]
+    n = 26
+    on, idx = _lamp(kind, own, film, _grid(n, tall + 1))
+    vox = _cells(on, idx, paint)
     plate = _plate(rng, cols, bg, [metal, wet])
     doc = Doc(W, H, bg)
     _show(doc, W, H, film, vox, n, r0 * 2.3, tall, plate, bg, r0 * 1.45)
@@ -480,5 +528,5 @@ _FILM = ("brk_film", "Movement (video)", {**_ANY, "hand": "Choppy, as if by hand
 _SKIN = ("brk_skin", "Pattern", {**_ANY, **SKINS})
 OPTIONS = (
     (("brick_blob",), [("brk_place", "Where they are", {**_ANY, **{k: v[1] for k, v in PLACES.items()}}), ("brk_blob", "Shape", {**_ANY, "roll": "Lumpy blobs", "dance": "Merging blobs", "knot": "Winding knots", "morph": "Shape shifters"}), _SKIN, _FILM, _COLORS, _BACK, _FINISH]),
-    (("brick_lava",), [("brk_lamp", "Lamp", {**_ANY, **LAMPS}), _FILM, _COLORS, _BACK, _FINISH]),
+    (("brick_lava",), [("brk_float", "Where they are", {**_ANY, **{k: v[1] for k, v in PLACES.items() if k != "helix"}}), ("brk_lamp", "Lamp", {**_ANY, **LAMPS}), _FILM, _COLORS, _BACK, _FINISH]),
 )

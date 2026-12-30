@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.295.0
+
+- **New style: Toy brick planets in space**: striped giants with a storm, ringed planets, blue worlds with land and ice, moons with craters, and now and then a rocket. Many or one, all over the page, in a ring, round a giant one or as a tornado.
+- **New style: Toy brick letters afloat** (type a word): puffy or slim letters that sway in space, a slow wave runs through the word.
+- **Toy brick lava lamps** now float in space too, many at once. "Where they are" puts one on a plate as before; lamps you made before stay as they are.
+- In videos all of them glide smoothly while their shapes are rebuilt in steps, as in a clay film.
+
 ## 1.294.0
 
 - **Toy brick blobs now float in space**, many at once and without a plate, like the clay blobs: all over the page, round a giant one, in a ring or as a tornado, near and far, with loose bricks drifting between them and stars on dark pages. In videos they glide smoothly while their shapes are rebuilt in steps, as if by hand.
