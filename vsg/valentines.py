@@ -839,3 +839,6 @@ GENERATORS.update(_g)
 from . import radiant as _radiant  # noqa: E402  petals, line hearts, hearts in hearts
 STYLES.update(_radiant.LOVE_S)
 GENERATORS.update(_radiant.LOVE_G)
+from . import radiant3 as _radiant3  # noqa: E402  halos, stars, bursts, fans and whirls, many to a page
+STYLES.update(_radiant3.LOVE_S)
+GENERATORS.update(_radiant3.LOVE_G)

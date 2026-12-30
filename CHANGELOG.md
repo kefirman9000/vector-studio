@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.283.0
+
+- **Six more clown faces**, in all flat clown styles: jester, diva, startled, ringmaster, rag doll and grump, so there are fourteen now. New hair and hats to mix them with: a jester's cap, a beehive, hair on end, wool, a crown, a ribbon and a star on a spring.
+- **Nine new styles**, varieties of the radiant ones with many to a page, all with video. Retro 3D & dither: **Rows of spinning halos**, **Field of banded stars and flowers**, **Quilt kaleidoscope**, **Burst of shapes with light trails**, **Art deco feather fans**, **Garden of petal whirls** and **Spiral of growing blocks**. Valentine's Day: **Burst of glowing hearts** and **Sunflower spiral of hearts**.
+
 ## 1.282.1
 
 - **The "too similar" check is off**: designs are no longer left out because they look like earlier ones or like others in the batch. Turn it on under Options ("Skip designs that look too similar to others"); the app remembers it. The limit on how often a style is used is a setting of its own, as before.

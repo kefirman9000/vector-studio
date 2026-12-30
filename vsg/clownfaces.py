@@ -274,6 +274,129 @@ def laugher(f):
     f.dimples(0.4, 0.13)
     f.nose(0, 0.045, 0.13, 0.115)
 
+def jester(f):
+    """Two halves: a light and a coloured side, one eye of each, a knowing smile."""
+    f.ears(0.46, 0.04, f.white)
+    H = f.blob([(0, -0.56), (0.28, -0.51), (0.45, -0.27), (0.47, 0.02), (0.45, 0.24), (0.31, 0.48), (0.13, 0.62), (0, 0.66)])
+    f.put(H, f.white)
+    f.put(_clip(H, f.poly([(0, -0.8), (0.7, -0.8), (0.7, 0.9), (0, 0.9)]), AND), f.a1, False)
+    f.put(f.line([(0, -0.55), (0, 0.65)], 0.016, False), f.ink, False)
+    for z, c in ((-1, f.a1), (1, f.white)):
+        f.put(f.poly([(z * 0.21, -0.45), (z * 0.355, -0.1), (z * 0.21, 0.24), (z * 0.065, -0.1)]), c, False)
+        f.eye(z * 0.21, -0.1, 0.12, 0.13, (0.25, 0.05), pupil=0.58, lid=(-0.45, -0.3), lidc=f.a2)
+        f.put(f.line([(z * 0.08, -0.33), (z * 0.21, -0.4), (z * 0.36, -0.3)], 0.034), f.ink, False)
+    f.mouth(0.3, 0.29, 0.1, 0.23, 0.032, teeth="row", tongue=False)
+    f.dimples(0.34, 0.26)
+    f.nose(0, 0.12, 0.095)
+
+
+def diva(f):
+    """The star of the show: long lashes, blue lids, a beauty spot and full lips."""
+    f.put(f.blob([(0, -0.52), (0.29, -0.47), (0.45, -0.2), (0.45, 0.1), (0.35, 0.38), (0.14, 0.58), (0, 0.61)]), f.white)
+    for z in (-1, 1):
+        u = z * 0.205
+        f.put(f.poly(smooth([(u - z * 0.17, -0.06), (u - z * 0.06, -0.31), (u + z * 0.14, -0.35), (u + z * 0.225, -0.17), (u + z * 0.13, 0.03)], True, 8)), f.a1, False)
+        f.eye(u, -0.075, 0.135, 0.135, (-z * 0.08, 0.08), iris=mix(f.a2, f.ink, 0.25), pupil=0.66, lid=(-0.42, -0.42), lidc=mix(f.a1, f.white, 0.35))
+        for j in range(4):
+            t = -0.15 - 0.42 * j
+            f.put(f.line([(u + z * 0.13 * math.cos(t), -0.085 + 0.125 * math.sin(t)), (u + z * (0.235 - 0.012 * j) * math.cos(t - 0.12), -0.085 + (0.245 - 0.012 * j) * math.sin(t - 0.12))], 0.026, False), f.ink, False)
+        f.put(f.line([(z * 0.07, -0.34), (z * 0.2, -0.43), (z * 0.37, -0.35)], 0.024), f.ink, False)
+        f.put(f.ell(z * 0.31, 0.18, 0.085, 0.055, -z * 0.4), mix(f.red, WHITE, 0.5), False)
+        f.put(f.ell(z * 0.465, 0.2, 0.05, 0.06), f.a2)
+    f.put(f.poly(smooth([(-0.2, 0.33), (-0.08, 0.27), (0, 0.3), (0.08, 0.27), (0.2, 0.33), (0.1, 0.46), (0, 0.485), (-0.1, 0.46)], True, 10)), f.red)
+    f.put(f.poly(smooth([(-0.13, 0.345), (0, 0.352), (0.13, 0.345), (0.06, 0.385), (0, 0.392), (-0.06, 0.385)], True, 8)), WHITE, "keep")
+    f.put(f.ell(0.245, 0.29, 0.018), f.ink, False)
+    f.nose(0, 0.15, 0.08)
+
+
+def startled(f):
+    """Just saw something: tiny pupils in huge eyes, brows on the run, a round mouth."""
+    f.ears(0.45, 0.06)
+    f.put(f.blob([(0, -0.62), (0.26, -0.57), (0.42, -0.33), (0.43, 0.0), (0.45, 0.26), (0.36, 0.54), (0.16, 0.68), (0, 0.7)]), f.skin)
+    f.put(f.blob([(0, 0.14), (0.18, 0.15), (0.31, 0.3), (0.31, 0.5), (0.18, 0.63), (0, 0.655)]), f.white, False)
+    for z, r in ((-1, 0.18), (1, 0.165)):
+        f.put(f.ell(z * 0.19, -0.14, r + 0.035, r + 0.06), f.a1 if z < 0 else f.a2, False)
+        f.eye(z * 0.185, -0.14, r - 0.005, r + 0.025, (0.0, 0.0), pupil=0.26)
+        f.put(f.line([(z * 0.1, -0.44), (z * 0.2, -0.5), (z * 0.31, -0.455)], 0.042), f.hair, False)
+    f.put(f.ell(0, 0.42, 0.155, 0.185), f.red)
+    M = f.ell(0, 0.425, 0.1, 0.13)
+    f.put(M, f.ink, "keep")
+    f.put(_clip(f.ell(0, 0.55, 0.09, 0.06), M, AND), mix(f.red, "#FF9FB0", 0.55), False)
+    f.nose(0, 0.12, 0.115)
+    f.put(f.poly([(0.375 + 0.045 * math.sin(t) * math.sin(t / 2) ** 1.4, -0.36 - 0.08 * math.cos(t)) for t in (TAU * i / 40 for i in range(40))]), "#5CC8F5", "keep")
+
+
+def ringmaster(f):
+    """Runs the circus: a curled moustache, an eyeglass and a raised brow."""
+    f.ears(0.47, 0.04)
+    f.put(f.blob([(0, -0.58), (0.29, -0.53), (0.44, -0.28), (0.45, 0.0), (0.49, 0.22), (0.39, 0.49), (0.17, 0.62), (0, 0.64)]), f.skin)
+    for z in (-1, 1):
+        f.put(f.ell(z * 0.185, -0.13, 0.165, 0.185), f.white, False)
+        f.put(f.ell(z * 0.35, 0.13, 0.085, 0.07), mix(f.red, WHITE, 0.45), False)
+    f.eye(-0.18, -0.12, 0.115, 0.14, (0.2, 0.05), pupil=0.62)
+    f.eye(0.185, -0.12, 0.115, 0.14, (-0.2, 0.05), pupil=0.62, lid=(-0.4, -0.4), lidc=mix(f.skin, f.red, 0.25))
+    f.put(f.line([(0.185 + 0.165 * math.cos(t), -0.12 + 0.175 * math.sin(t)) for t in (TAU * i / 40 for i in range(41))], 0.03, False), "#FFCB2E", False)
+    f.put(f.line([(0.335, -0.03), (0.4, 0.15), (0.39, 0.36), (0.44, 0.55)], 0.014), "#FFCB2E", False)
+    f.put(f.line([(-0.32, -0.36), (-0.19, -0.44), (-0.06, -0.38)], 0.05), f.hair, False)
+    f.put(f.line([(0.07, -0.33), (0.2, -0.385), (0.33, -0.34)], 0.05), f.hair, False)
+    f.mouth(0.2, 0.36, 0.05, 0.17, 0.03, teeth="row", tongue=False)
+    M = []
+    for z in (-1, 1):
+        L = smooth([(z * 0.0, 0.225), (z * 0.14, 0.235), (z * 0.29, 0.31), (z * 0.42, 0.285), (z * 0.47, 0.16), (z * 0.39, 0.11), (z * 0.345, 0.17)], False, 8)
+        for i in range(len(L) - 1):
+            t = i / (len(L) - 1)
+            M += pen(f.k, _rot([(f.x + f.m * u * f.s, f.y + v * f.s) for u, v in L[i:i + 2]], f.a, f.x, f.y), f.s * (0.028 + 0.115 * math.sin(math.pi * min(1, t * 1.05 + 0.18)) ** 1.5 * (1 - t) ** 0.35))
+    f.put(_union(M), f.hair)
+    f.nose(0, 0.1, 0.13)
+
+
+def ragdoll(f):
+    """Sewn together: a button for one eye, stitches for a mouth, a patch."""
+    f.put(f.blob([(0, -0.55), (0.3, -0.5), (0.48, -0.24), (0.5, 0.06), (0.43, 0.34), (0.2, 0.55), (0, 0.59)]), f.white)
+    f.put(f.poly([(0.16, -0.47), (0.38, -0.37), (0.31, -0.19), (0.1, -0.29)]) and _clip(f.poly([(0.2, 0.1), (0.42, 0.06), (0.44, 0.28), (0.22, 0.31)]), f.poly([(0, 0), (0.6, 0), (0.6, 0.5), (0, 0.5)]), AND), mix(f.a1, f.white, 0.2))
+    for (u, v), (p, q) in (((0.2, 0.15), (-0.035, 0.0)), ((0.215, 0.25), (-0.035, 0.0)), ((0.28, 0.085), (0, -0.035)), ((0.36, 0.07), (0, -0.035)), ((0.43, 0.13), (0.035, 0.0)), ((0.44, 0.22), (0.035, 0.0)), ((0.27, 0.305), (0, 0.035)), ((0.37, 0.29), (0, 0.035))):
+        f.put(f.line([(u - p, v - q), (u + p, v + q)], 0.016, False), f.ink, False)
+    f.put(f.ell(-0.2, -0.1, 0.2, 0.22), f.a2, False)
+    f.eye(-0.2, -0.09, 0.14, 0.165, (0.12, 0.05), pupil=0.62)
+    f.put(f.ell(0.205, -0.1, 0.135), f.a1)
+    f.put(f.line([(0.205 + 0.098 * math.cos(t), -0.1 + 0.098 * math.sin(t)) for t in (TAU * i / 40 for i in range(41))], 0.014, False), f.ink, False)
+    for a, b in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+        f.put(f.ell(0.205 + 0.034 * a, -0.1 + 0.034 * b, 0.019), f.ink, False)
+    for z in (-1, 1):
+        f.put(f.line([(0.171, -0.1 - 0.034 * z), (0.239, -0.1 + 0.034 * z)], 0.013, False), f.white, False)
+    f.put(f.line([(-0.33, -0.35), (-0.2, -0.4), (-0.08, -0.35)], 0.034), f.ink, False)
+    f.put(f.ell(-0.33, 0.17, 0.08, 0.065), mix(f.red, WHITE, 0.4), False)
+    S = [(-0.3 + 0.6 * i / 24, 0.28 + 0.15 * math.sin(math.pi * i / 24)) for i in range(25)]
+    f.put(f.line(S, 0.05, False), f.red, False)
+    f.put(f.line(S, 0.018, False), f.ink, False)
+    for i in range(1, 24, 3):
+        u, v = S[i]
+        a = 0.15 * math.pi / 0.6 * math.cos(math.pi * i / 24)
+        f.put(f.line([(u + 0.045 * math.sin(a), v - 0.045 * math.cos(a)), (u - 0.045 * math.sin(a), v + 0.045 * math.cos(a))], 0.018, False), f.ink, False)
+    f.nose(0, 0.13, 0.095)
+
+
+def grump(f):
+    """Has had enough: a heavy brow, narrow eyes and clenched teeth."""
+    f.ears(0.49, 0.08)
+    f.put(f.blob([(0, -0.54), (0.32, -0.5), (0.46, -0.28), (0.46, 0.0), (0.54, 0.22), (0.47, 0.48), (0.22, 0.61), (0, 0.63)]), f.skin)
+    f.put(f.blob([(0, 0.14), (0.24, 0.13), (0.44, 0.2), (0.48, 0.35), (0.36, 0.52), (0, 0.575)]), f.white, False)
+    for z, c in ((-1, f.a1), (1, f.a2)):
+        f.put(f.ell(z * 0.19, -0.1, 0.175, 0.17), f.white, False)
+        f.put(f.line([(z * 0.08, 0.05), (z * 0.19, 0.085), (z * 0.3, 0.04)], 0.018), f.ink, False)
+        f.eye(z * 0.185, -0.08, 0.125, 0.12, (-z * 0.15, 0.2), pupil=0.5, lid=(-0.45, 0.35) if z < 0 else (0.35, -0.45), lidc=mix(c, f.skin, 0.25))
+        f.put(f.poly(smooth([(z * 0.03, -0.14), (z * 0.07, -0.235), (z * 0.24, -0.34), (z * 0.4, -0.335), (z * 0.37, -0.25), (z * 0.2, -0.2)], True, 8)), f.hair)
+        f.put(f.line([(z * 0.03, -0.3), (z * 0.045, -0.4)], 0.018, False), f.ink, False)
+    M = f.poly(smooth([(-0.27, 0.42), (-0.24, 0.32), (0, 0.27), (0.24, 0.32), (0.27, 0.42), (0.22, 0.47), (0, 0.42), (-0.22, 0.47)], True, 10))
+    f.put(_off(M, 0.032 * f.s * f.k.U), f.red)
+    f.put(M, WHITE, "keep")
+    for i in range(1, 8):
+        u = -0.27 + 0.54 * i / 8
+        g = _clip(f.line([(u, 0.2), (u, 0.55)], 0.012, False), M, AND)
+        f.put(g, f.ink, False)
+    f.put(_clip(f.line([(-0.29, 0.415), (-0.15, 0.37), (0, 0.345), (0.15, 0.37), (0.29, 0.415)], 0.012), M, AND), f.ink, False)
+    f.nose(0, 0.12, 0.145, 0.125)
+
 
 # ---------------------------------------------------------------- hair, hats, collars: they go with every face
 def h_tufts(f):
@@ -396,6 +519,69 @@ def t_top(f):
     f.put(G([(0.37 * math.cos(t), -0.53 + 0.055 * math.sin(t)) for t in (TAU * i / 50 for i in range(50))]), f.hat)
 
 
+def h_jester(f):
+    """A cap with three horns and bells, half in one colour and half in the other."""
+    for z, c in ((-1, f.hat), (1, f.a2)):
+        f.put(f.poly(smooth([(z * 0.02, -0.62), (z * 0.4, -0.66), (z * 0.78, -0.5), (z * 0.92, -0.12), (z * 0.72, -0.22), (z * 0.52, -0.16), (z * 0.44, 0.05), (z * 0.3, -0.3), (z * 0.02, -0.4)], True, 10)), c)
+        f.put(f.ell(z * 0.93, -0.08, 0.075), "#FFCB2E")
+        f.put(f.line([(z * 0.93 - 0.045, -0.07), (z * 0.93 + 0.045, -0.07)], 0.014, False), f.ink, False)
+    f.put(f.poly(smooth([(-0.2, -0.5), (-0.14, -0.82), (0.0, -1.0), (0.16, -1.02), (0.12, -0.86), (0.2, -0.5)], True, 10)), f.a1)
+    f.put(f.ell(0.18, -1.05, 0.075), "#FFCB2E")
+
+
+def h_beehive(f):
+    """Piled up high, with a ribbon."""
+    f.put(f.blob([(0, -1.06), (0.2, -1.02), (0.31, -0.84), (0.4, -0.72), (0.43, -0.56), (0.55, -0.4), (0.56, 0.0), (0.45, 0.24), (0, 0.2)]), f.hair)
+    for y, w in ((-0.86, 0.29), (-0.7, 0.38), (-0.54, 0.42)):
+        f.put(f.line([(-w, y), (-w * 0.5, y + 0.055), (0, y + 0.07), (w * 0.5, y + 0.055), (w, y)], 0.022), f.ink, False)
+
+
+def h_shock(f):
+    """Stands on end."""
+    n = 13
+    for lay, c in ((1, f.a2), (0, f.hair)):
+        P = []
+        for i in range(2 * n + 1):
+            t = -0.18 + (math.pi + 0.36) * i / (2 * n)
+            r = (0.86 - 0.12 * lay + 0.1 * math.sin(i * 2.3)) if i % 2 else 0.5
+            t += (0.1 if lay else 0.0)
+            P.append((-r * math.cos(t) * 1.02, -0.14 - r * math.sin(t) * 0.98))
+        f.put(f.poly(P + [(0.3, 0.1), (-0.3, 0.1)]), c)
+
+
+def h_sides(f):
+    """Combed flat, with a parting and side whiskers."""
+    f.put(f.blob([(0, -0.64), (0.3, -0.6), (0.49, -0.36), (0.51, 0.0), (0.45, 0.16), (0.36, 0.0), (0, 0.0)]), f.hair)
+
+
+def h_yarn(f):
+    """Loops of wool."""
+    for z in (-1, 1):
+        for j, (u, v) in enumerate(((0.3, -0.5), (0.44, -0.36), (0.53, -0.18), (0.57, 0.02), (0.55, 0.22), (0.5, 0.4))):
+            f.put(f.ell(z * u, v, 0.2, 0.1, z * (-1.1 + 0.3 * j)), f.hair if j % 2 else mix(f.hair, WHITE, 0.25))
+            f.put(f.line([(z * (u - 0.07), v), (z * (u + 0.07), v + 0.01 * j)], 0.018, False), f.ink, False)
+    for j in range(5):
+        f.put(f.ell(-0.24 + 0.12 * j, -0.55 - 0.03 * (2 - abs(j - 2)), 0.075, 0.17, -0.5 + 0.25 * j), f.hair if j % 2 else mix(f.hair, WHITE, 0.25))
+
+
+def t_crown(f):
+    f.put(f.poly([(-0.26, -0.48), (-0.32, -0.8), (-0.17, -0.66), (0, -0.9), (0.17, -0.66), (0.32, -0.8), (0.26, -0.48), (0.13, -0.44), (0, -0.43), (-0.13, -0.44)]), "#FFCB2E")
+    for u, v, c in ((-0.32, -0.82, f.a1), (0, -0.92, f.a2), (0.32, -0.82, f.a1), (-0.15, -0.55, f.red), (0, -0.53, f.a1), (0.15, -0.55, f.red)):
+        f.put(f.ell(u, v, 0.045 if v < -0.7 else 0.032), c)
+
+
+def t_ribbon(f):
+    for z in (-1, 1):
+        f.put(f.poly(smooth([(0.02, -0.6), (0.02 + z * 0.13, -0.72), (0.02 + z * 0.25, -0.7), (0.02 + z * 0.25, -0.5), (0.02 + z * 0.13, -0.5)], True, 8)), f.a1)
+    f.put(f.ell(0.02, -0.605, 0.055), f.a2)
+
+
+def t_star(f):
+    """A star on a spring."""
+    f.put(f.line([(0.0, -0.52), (0.07, -0.6), (-0.05, -0.66), (0.07, -0.73), (-0.03, -0.79), (0.03, -0.86)], 0.024), f.ink, False)
+    f.put(f.poly([(0.03 + (0.17 if i % 2 == 0 else 0.08) * math.sin(i * math.pi / 5), -0.98 - (0.17 if i % 2 == 0 else 0.08) * math.cos(i * math.pi / 5)) for i in range(10)]), "#FFCB2E")
+
+
 def c_ruff(f):
     f.ruff(0.64, 0.75, 11, f.under)
 
@@ -418,15 +604,18 @@ def c_points(f):
                 f.put(f.ell(u, v + 0.02, 0.04), f.a2)
 
 
-FACES = {"auguste": auguste, "sweetie": sweetie, "rascal": rascal, "tramp": tramp, "wicked": wicked, "goof": goof, "pierrot": pierrot, "laugher": laugher}
-HAIR = {"tufts": h_tufts, "puffs": h_puffs, "curls": h_curls, "wig": h_wig, "crest": h_crest, "locks": h_locks, "horns": h_horns, "tails": h_tails, "cap": h_cap}
-HATS = {"none": t_none, "bowler": t_bowler, "flower": t_flower, "felt": t_felt, "propeller": t_propeller, "cone": t_cone, "top": t_top, "pom": t_pom}
+FACES = {"auguste": auguste, "sweetie": sweetie, "rascal": rascal, "tramp": tramp, "wicked": wicked, "goof": goof, "pierrot": pierrot, "laugher": laugher,
+         "jester": jester, "diva": diva, "startled": startled, "ringmaster": ringmaster, "ragdoll": ragdoll, "grump": grump}
+HAIR = {"tufts": h_tufts, "puffs": h_puffs, "curls": h_curls, "wig": h_wig, "crest": h_crest, "locks": h_locks, "horns": h_horns, "tails": h_tails, "cap": h_cap, "jester": h_jester, "beehive": h_beehive, "shock": h_shock, "sides": h_sides, "yarn": h_yarn}
+HATS = {"none": t_none, "bowler": t_bowler, "flower": t_flower, "felt": t_felt, "propeller": t_propeller, "cone": t_cone, "top": t_top, "pom": t_pom, "crown": t_crown, "ribbon": t_ribbon, "star": t_star}
 COLLARS = {"ruff": c_ruff, "bow": c_bow, "zigzag": c_points, "both": c_ruff}
 # what each came with; a face keeps it about every other time
 OWN = {"auguste": ("tufts", "bowler", "ruff"), "sweetie": ("curls", "flower", "bow"), "rascal": ("crest", "none", "bow"), "tramp": ("locks", "felt", "bow"), "wicked": ("horns", "none", "ruff"),
-       "goof": ("puffs", "propeller", "bow"), "pierrot": ("cap", "pom", "ruff"), "laugher": ("wig", "none", "bow")}
+       "goof": ("puffs", "propeller", "bow"), "pierrot": ("cap", "pom", "ruff"), "laugher": ("wig", "none", "bow"), "jester": ("jester", "none", "zigzag"), "diva": ("beehive", "ribbon", "ruff"), "startled": ("shock", "none", "bow"),
+       "ringmaster": ("sides", "top", "bow"), "ragdoll": ("yarn", "none", "ruff"), "grump": ("tufts", "star", "ruff")}
 MORE = {"auguste": ("puffs", "wig", "tails", "locks"), "sweetie": ("tails", "wig", "tufts"), "rascal": ("tufts", "horns", "wig"), "tramp": ("tufts", "puffs"), "wicked": ("crest", "tufts", "wig"),
-        "goof": ("tufts", "locks", "crest"), "pierrot": ("cap",), "laugher": ("tufts", "curls", "tails", "crest")}
+        "goof": ("tufts", "locks", "crest"), "pierrot": ("cap",), "laugher": ("tufts", "curls", "tails", "crest", "shock"), "jester": ("jester", "crest"), "diva": ("curls", "tails", "wig"), "startled": ("puffs", "crest", "tufts"),
+        "ringmaster": ("puffs", "tufts"), "ragdoll": ("tails", "yarn", "curls"), "grump": ("puffs", "locks", "wig")}
 
 
 def spec(rng, face=None):
@@ -435,7 +624,7 @@ def spec(rng, face=None):
     hair, hat, collar = OWN[face]
     if rng.random() < 0.6:
         hair = rng.choice(MORE[face])
-        hat = "none" if hair in ("crest", "horns") else "pom" if hair == "cap" else rng.choice(["none", "bowler", "flower", "felt", "propeller", "cone", "cone", "top"])
+        hat = "none" if hair in ("crest", "horns", "jester", "shock") else "ribbon" if hair == "beehive" else "pom" if hair == "cap" else rng.choice(["none", "bowler", "flower", "felt", "propeller", "cone", "cone", "top", "crown", "star"])
         if hat == "none" and hair in ("tufts", "puffs", "locks"):
             hat = rng.choice(["bowler", "cone", "top", "flower"])
         collar = rng.choice(["ruff", "bow", "zigzag"])
@@ -445,7 +634,7 @@ def spec(rng, face=None):
 def draw(S, k, x, y, s, col, put):
     f = Face(k, x, y, s, S["tilt"], col, lambda P, c, line=True: put(P, c, line) if P else None)
     f.m = -1 if S["flip"] else 1
-    f.under = f.skin if S["character"] in ("auguste", "tramp", "goof", "laugher") else f.white
+    f.under = f.skin if S["character"] in ("auguste", "tramp", "goof", "laugher", "startled", "ringmaster", "grump") else f.white
     COLLARS[S["collar"]](f)
     HAIR[S["hair"]](f)
     FACES[S["character"]](f)
