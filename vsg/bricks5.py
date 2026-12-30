@@ -9,12 +9,13 @@ import random
 
 import numpy as np
 
-from . import anim, iso, params
+from . import anim, glide, iso, params
 from . import bricklight as light
 from .bricks import (_ANY, _BACK, _COLORS, _FINISH, _apart, _colors, _ground, _pick, _ramp_of, _say, PLATE, STUD_H, WHITE, Build, Kit)
 from .core import Doc, Shape, luminance, mix, shade, smooth_closed
 from .geoart102 import _places
 from .geoart61 import _balls as _balls61
+from .glide import ONLY
 
 TAU = math.tau
 RATES = {"hand": 8, "twos": 12, "smooth": 24}                                 # so many new pictures a second
@@ -127,6 +128,9 @@ def _plate(rng, cols, bg, thing):
 
 
 def _show(doc, W, H, film, vox, n, wide, tall, plate, bg, foot):
+    glide.tell(doc, film.n)
+    if ONLY.get():
+        return False
     k = n // 2 - int(round(foot))                                             # foot: half the width of the plate
     base = (k, k, n - k, n - k)
     b = Build(vox, film.dice, hz=PLATE, base=base, base_col=plate)
@@ -325,6 +329,9 @@ def _afloat(doc, rng, film, where, kind, skin, use, bg, W, H, lamp=None, make=No
         f = zoom / (far + z)
         X, Y, size = W / 2 + x * f, H / 2 + y * f, q * f
         stud = f / STUDS
+        if ONLY.get():                                                         # only where they are is asked (glide.py)
+            glide.tell(doc, film.n, f"Thing {no}", X, Y, stud)
+            continue
         if not (-1.6 * size - 3 * stud < X < W + 1.6 * size + 3 * stud and -1.6 * size - 3 * stud < Y < H + 1.6 * size + 3 * stud):
             continue
         if what == "brick":
@@ -357,15 +364,18 @@ def _afloat(doc, rng, film, where, kind, skin, use, bg, W, H, lamp=None, make=No
             mid = (n / 2, n / 2, up)
         if not vox:
             continue
-        _set(doc, film, vox, mid, X, Y, stud)
+        _set(doc, film, vox, mid, X, Y, stud, no)
 
 
-def _set(doc, film, vox, mid, X, Y, stud):
+def _set(doc, film, vox, mid, X, Y, stud, no=0):
     """A thing afloat, with its middle at (X, Y) of the page."""
     b = Build(vox, film.dice, hz=PLATE)
     b.on_table = False
     px, py = iso.P(*mid)
-    b.draw(Kit(doc, stud, X - px * stud, Y - py * stud), None)
+    if film.live:                                                             # on a layer of its own
+        doc.fine = True                                                       # (studs are round enough as they are: smoothing.py)
+        glide.tell(doc, film.n, f"Thing {no}", X, Y, stud)
+    b.draw(Kit(doc, stud, X - px * stud, Y - py * stud, f"Thing {no}" if film.live else "Bricks"), None)
 
 
 STUDS = 42.0                                                                  # so many studs to a unit of the space they float in

@@ -142,7 +142,7 @@ STEPS["ribbed_glass"] = 15
 STEPS.update({k: 30 for k in ("circle_bloom", "twin_poles", "hoop_halo", "turned_rings", "wire_solids", "disc_rows", "love_bloom", "love_hoops", "love_dial", "love_solids", "love_rows", "spin_halo", "star_petals", "mirror_prism", "beam_rods", "ring_blocks", "wing_fans", "swirl_bloom", "pole_garden", "halo_garden", "star_garden", "mirror_square", "beam_burst", "deco_fans", "whirl_garden", "spiral_blocks", "love_burst", "love_spiral", "mirror_melt", "liquid_disc", "glow_cells", "chroma_orbs", "drop_flame", "ray_lattice", "eye_trip", "hex_maze", "moire_bloom", "love_trip")})
 STEPS.update({k: 30 for k in ("brick_models", "brick_town", "brick_land", "brick_letters", "brick_animals", "brick_rides", "brick_holidays", "brick_rooms", "brick_shapes", "brick_own", "brick_free", "brick_business", "brick_waves")})
 STEPS["brick_mosaic"] = 12
-STEPS.update(brick_blob=30, brick_lava=30, brick_planets=30, brick_drift=30)      # held by the style itself, 8 or 12 times a second (bricks5.Film)
+STEPS.update(brick_blob=60, brick_lava=60, brick_planets=60, brick_drift=60)      # held by the style itself, 8 or 12 times a second (bricks5.Film)
 STEPS.update(brick_rain=60, brick_frame=60, brick_kit=60, brick_alphabet=60, brick_sign=12, brick_map=12)                      # these glide, and loop
 STEPS.update(metal_volt=30, grind_marbles=60, haze_marbles=60, grind_mirrors=60, dot_eyes=30, graf_lofi=15, grind_lofi=15, eye_swarm=30, clay_eyes=30, blob_orbit=30, blob_tumble=30, dream_hills=60, zoom_frames=60, fractal_dive=60, fractal_morph=60, fractal_grow=60, lava_classic=60, bend_tunnel=60, fractal_tunnel=60, grind_fractal=60, love_fractal=60, spook_fractal=60, frost_fractal=60, luck_fractal=60, egg_fractal=60, july_fractal=60, grind_lava=60, grind_drip=60, grind_slime=60, grind_pour=60, fractal_spiral=60, fractal_lace=60, orb_motion=60, ink_clowns=60, ink_friends=60, ink_words=60, flag_inks=60, liquid_mind=60, cmyk_blobs=60, dither_blobs=60, blob_type=60)                    # these glide; only their shapes change in steps (clay.py)
 STEPS["tiny_signs"] = STEPS["sign_figures"] = 15
@@ -443,9 +443,9 @@ def _doc_sig(doc):
 def _base_design(mod, style, seed, W, H, mood, season, params, act, secs):
     """(doc, info, meta) before any movement, from the per-process cache when the drawing ignores time; else None."""
     import pickle
-    from . import batch
+    from . import batch, glide
     key = (getattr(mod, "__name__", str(mod)), style, seed, W, H, mood, season, repr(params), act, secs)
-    if key in _TIMED:
+    if key in _TIMED or style in glide.STYLES:
         return None
     if key not in _DRAWN:
         sigs, first = set(), None
@@ -761,6 +761,11 @@ def _as_np_loaded(raw, w, h):
     return _np.frombuffer(raw, _np.uint8).reshape(h, w, 3)
 
 
+def _frame_jobs(many):
+    """Worker: a few frames in a row, which share what is drawn for them (glide.py)."""
+    return [_frame_job(args) for args in many]
+
+
 def _frame_job(args):
     """Worker: draw one live frame and return its RGB bytes."""
     category, style, seed, W, H, mood, season, params, tt, rw, out_w, out_h, motion, amp, margin, nstill, ct, gl, act, secs, ex = args[:21]
@@ -777,7 +782,12 @@ def _frame_job(args):
     from .core import Doc
     from .export import render
     mod = batch.CATEGORIES[category][1]
-    from . import sway
+    from . import glide, sway
+    if glide.usable(style, params, motion):                      # its things are cut out once, and then only moved
+        img = glide.frame(mod, style, seed, W, H, mood, season, params, tt, act, secs, frame, rw)
+        if img.shape[:2] != (out_h, out_w):
+            img = _crop(img, out_w, out_h, *_camera(motion, ct, amp), margin)
+        return (bloom(img, gl) if gl else img).tobytes()
     card = motion if motion in sway.TURNS and style in sway.CARD else None
     if motion in sway.TURNS and not card:                        # glides, whatever the steps of its colours are
         tok = TILT.set(sway.posed(params, te, secs, motion))
@@ -997,7 +1007,9 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
                 if progress and i % 10 == 0:
                     progress(None, done=i, total=n)
         else:
-            nstill = _still_prefix(draw(mod, style, seed, W, H, mood, season, params, 0.0, action, seconds, frame)[0],
+            from . import glide
+            quick = glide.usable(style, params, camera)
+            nstill = 0 if quick else _still_prefix(draw(mod, style, seed, W, H, mood, season, params, 0.0, action, seconds, frame)[0],
                                    draw(mod, style, seed, W, H, mood, season, params, 0.37, action, seconds, frame)[0])
             # a looping clip samples 0 .. (n-1)/n; a camera move runs its full way over the clip
             at = [stepped(style, i / n, seconds) for i in range(n)]
@@ -1013,16 +1025,28 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
             if pool is not None:
                 new = [i for i in range(n) if not (held and i and at[i] == at[i - 1])]
                 pending, nxt, ahead, last = {}, 0, 8, None
+                if quick:                                        # as many in one go as share a shape
+                    k = max(1, round(fps / 8))
+                    new, ahead = [new[i:i + k] for i in range(0, len(new), k)], max(2, getattr(pool, "_max_workers", 2) + 1)
                 for i in range(n):
                     while nxt < len(new) and len(pending) < ahead:
-                        pending[new[nxt]] = pool.submit(_frame_job, jobs[new[nxt]])
+                        if quick:
+                            pending[new[nxt][0]] = pool.submit(_frame_jobs, [jobs[q] for q in new[nxt]])
+                        else:
+                            pending[new[nxt]] = pool.submit(_frame_job, jobs[new[nxt]])
                         nxt += 1
                     if stop and stop():
                         for f in pending.values():
                             f.cancel()
                         break
                     if i in pending:
-                        last = pending.pop(i).result()
+                        got = pending.pop(i).result()
+                        if quick:
+                            rest = dict(zip(next(g for g in new if g[0] == i), got))
+                        else:
+                            last = got
+                    if quick:
+                        last = rest.pop(i, last)
                     proc.stdin.write(last)
                     if progress and i % 5 == 0:
                         progress(None, done=i, total=n)

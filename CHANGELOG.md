@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.296.0
+
+- **Much faster videos** of the toy bricks in space (blobs, lava lamps, planets, letters): every thing is drawn once for each new shape and then only moved, instead of being built anew for every picture. A letters video at 60 pictures a second takes about an eighth of the time per picture, planets less than half. They also glide at the full 60 now.
+
 ## 1.295.0
 
 - **New style: Toy brick planets in space**: striped giants with a storm, ringed planets, blue worlds with land and ice, moons with craters, and now and then a rocket. Many or one, all over the page, in a ring, round a giant one or as a tornado.

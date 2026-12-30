@@ -6,11 +6,12 @@ import random
 
 import numpy as np
 
-from . import anim, iso, params, pixelfont
+from . import anim, glide, iso, params, pixelfont
 from .bricks import PLATE, WORDS, _ANY, _BACK, _COLORS, _FINISH, _apart, _colors, _pick, _say
 from .bricks5 import PLACES, SKINS, Film, _afloat, _cells, _grid, _lump, _one_ramp, _set, _skin, _soft, _stars, _turn
 
 from .core import Doc, luminance, mix, shade
+from .glide import ONLY
 
 TAU = math.tau
 WORLDS = {"system": "All kinds", "rings": "Ringed planets", "giants": "Striped giants", "earths": "Blue worlds", "moons": "Moons with craters"}
@@ -212,6 +213,9 @@ def brick_drift(rng, W, H, pal=None):
             X = W * x + min(W, H) * 0.02 * near * math.sin(film.glide(6, 1, ph))
             Y = H * y + min(W, H) * 0.03 * near * math.sin(film.glide(5, 1, ph * 3))
             z = s * near * 0.95
+            if ONLY.get():
+                glide.tell(doc, film.n, f"Thing {no + 100}", X, Y, z)
+                continue
             if what == "brick":
                 vox, mid = {(i, j, k): c for i in range(form[0]) for j in range(form[1]) for k in range(3)}, (form[0] / 2, form[1] / 2, 1.5 * PLATE)
             else:
@@ -221,7 +225,7 @@ def brick_drift(rng, W, H, pal=None):
                 on, _q = _lump(balls, None, film, P - [0, 0, up], R, film.round(7, 1, ph), ph)
                 vox, mid = _cells(on < 0, np.zeros(on.shape, int), [c]), (5, 5, up)
             if vox:
-                _set(doc, film, vox, mid, X, Y, z)
+                _set(doc, film, vox, mid, X, Y, z, no + 100)
         no = 0
         for i, line in enumerate(lines):
             x = W / 2 - sum(step[i]) * s / 2
@@ -236,6 +240,11 @@ def brick_drift(rng, W, H, pal=None):
                 X = x + w * s / 2
                 Y = y0 + s * tall * (0.055 * math.sin(film.glide(4, 1, -0.13 * no)) + 0.02 * math.sin(film.glide(6, 1, ph)))      # a slow wave runs through the word
                 near = 1 + 0.05 * math.sin(film.glide(5, 1, ph + 0.4))
+                if ONLY.get():
+                    glide.tell(doc, film.n, f"Thing {no}", X, Y, s * near)
+                    x += w * s
+                    no += 1
+                    continue
                 strokes, _w = look[q]
                 T = _turn(0.24 * math.sin(film.round(5, 1, ph)) + film.off(0.05), 0.10 * math.sin(film.round(4, 1, ph + 0.5)) + film.off(0.03), 0.07 * math.sin(film.round(6, 1, ph)))
                 n = int(math.ceil((4 * pitch + 2 * fat) * 1.16 / 2)) * 2
@@ -262,7 +271,7 @@ def brick_drift(rng, W, H, pal=None):
                 shades = _skin(skin, Q if skin != "dither" else P - [0, 0, up], tall / 2, len(ramp), ph * (1 if skin == "bands" else TAU))
                 vox = _cells(on, shades, ramp)
                 if vox:
-                    _set(doc, film, vox, (n / 2, n / 2, up), X, Y, s * near)
+                    _set(doc, film, vox, (n / 2, n / 2, up), X, Y, s * near, no)
                 x += w * s
                 no += 1
     finally:

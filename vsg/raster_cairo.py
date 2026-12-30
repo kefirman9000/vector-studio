@@ -63,6 +63,54 @@ def _trace(ctx, cmds):
             ctx.close_path()
 
 
+def _paint(ctx, shapes, s):
+    """Draw shapes at the scale s."""
+    min_w = 0.45 / s                                     # hairlines stay visible, like the PIL renderer's 1 px lines
+    for sh in shapes:
+        if not sh.path.cmds:
+            continue
+        if sh.fill:
+            ctx.set_source_rgb(*_rgb(sh.fill))
+            if sh.evenodd:
+                ctx.new_path()
+                _trace(ctx, sh.path.cmds)
+                ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+                ctx.fill()
+                ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+            else:
+                sub = _subpaths(sh.path.cmds)
+                if len(sub) == 1:
+                    ctx.new_path()
+                    _trace(ctx, sub[0])
+                    ctx.fill()
+                else:                                # nonzero, like the EPS / SVG / PDF (the hole rule in core.guard_holes
+                    ctx.new_path()                   # has turned the parts so holes stay open and overlaps add up)
+                    _trace(ctx, sh.path.cmds)
+                    ctx.fill()
+        if sh.stroke and sh.width > 0:
+            ctx.set_source_rgb(*_rgb(sh.stroke))
+            ctx.set_line_width(max(sh.width, min_w))
+            ctx.set_line_cap(_CAP.get(sh.cap, 1))
+            ctx.set_line_join(_JOIN.get(sh.join, 1))
+            ctx.new_path()
+            _trace(ctx, sh.path.cmds)
+            ctx.stroke()
+
+
+def cut_out(shapes, k, x0, y0, w, h):
+    """Shapes alone, on nothing, k times as large and from (x0, y0) on: an array of blue, green, red (as far as they cover) and cover."""
+    import numpy as np
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+    ctx = cairo.Context(surf)
+    ctx.set_antialias(cairo.ANTIALIAS_GOOD)
+    ctx.scale(k, k)
+    ctx.translate(-x0, -y0)
+    ctx.set_tolerance(0.2)
+    _paint(ctx, shapes, k)
+    surf.flush()
+    return np.frombuffer(bytes(surf.get_data()), np.uint8).reshape(h, surf.get_stride() // 4, 4)[:, :w]
+
+
 def render(doc, max_side=1600, base=None, ss=1):
     """The doc as an RGB PIL image with max_side pixels on the long side. base: an RGB image of the same size to
     draw over (videos reuse a picture of the layers that don't move)."""
@@ -88,37 +136,8 @@ def render(doc, max_side=1600, base=None, ss=1):
     s = scale * ss
     ctx.scale(s, s)
     ctx.set_tolerance(0.2)
-    min_w = 0.45 / s                                     # hairlines stay visible, like the PIL renderer's 1 px lines
     for _, shapes in doc.layers:
-        for sh in shapes:
-            if not sh.path.cmds:
-                continue
-            if sh.fill:
-                ctx.set_source_rgb(*_rgb(sh.fill))
-                if sh.evenodd:
-                    ctx.new_path()
-                    _trace(ctx, sh.path.cmds)
-                    ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
-                    ctx.fill()
-                    ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
-                else:
-                    sub = _subpaths(sh.path.cmds)
-                    if len(sub) == 1:
-                        ctx.new_path()
-                        _trace(ctx, sub[0])
-                        ctx.fill()
-                    else:                                # nonzero, like the EPS / SVG / PDF (the hole rule in core.guard_holes
-                        ctx.new_path()                   # has turned the parts so holes stay open and overlaps add up)
-                        _trace(ctx, sh.path.cmds)
-                        ctx.fill()
-            if sh.stroke and sh.width > 0:
-                ctx.set_source_rgb(*_rgb(sh.stroke))
-                ctx.set_line_width(max(sh.width, min_w))
-                ctx.set_line_cap(_CAP.get(sh.cap, 1))
-                ctx.set_line_join(_JOIN.get(sh.join, 1))
-                ctx.new_path()
-                _trace(ctx, sh.path.cmds)
-                ctx.stroke()
+        _paint(ctx, shapes, s)
     surf.flush()
     img = Image.frombuffer("RGB", (SW, SH), bytes(surf.get_data()), "raw", "BGRX", surf.get_stride(), 1)
     if ss > 1:

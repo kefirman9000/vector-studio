@@ -452,11 +452,13 @@ def rgb_to_hex(rgb):
     return "#%02X%02X%02X" % tuple(max(0, min(255, int(round(v)))) for v in rgb)
 
 
+@functools.lru_cache(maxsize=65536)
 def mix(a, b, t):
     ra, rb = hex_to_rgb(a), hex_to_rgb(b)
     return rgb_to_hex([ra[i] + (rb[i] - ra[i]) * t for i in range(3)])
 
 
+@functools.lru_cache(maxsize=65536)
 def shade(c, amt):
     """amt > 0 lightens toward white, < 0 darkens toward black."""
     return mix(c, "#FFFFFF", amt) if amt >= 0 else mix(c, "#000000", -amt)
