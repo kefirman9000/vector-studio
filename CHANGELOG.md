@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.281.0
+
+- **More toy bricks** (Retro 3D & dither, Toy bricks), seven new styles, all with video:
+  - **Animals** (dinosaur, penguin, turtle, rabbit, fish, elephant), **Cars, trains, boats and planes** and **Holidays** (Christmas tree, snowman, gift box, pumpkin, Easter egg).
+  - **Rooms**: bedroom, living room, kitchen and home office, seen from above, with furniture.
+  - **Shapes**: ball, ring, spiral staircase, step pyramid, twisted tower, rainbow and a fractal cube.
+  - **Frame with room for words**: loose bricks all round the edge or in two corners, or bricks stacked up at the sides.
+  - **Set of single toy bricks**: bricks, plates, slopes and round pieces, each on its own.
+- **Toy bricks** (Seamless patterns): tossed bricks, mixed bricks, checkerboard, zigzag, hearts and plaid.
+- **Videos of toy bricks**: falling bricks loop without a jump, landscapes are no longer hollow while they are built, mosaics keep their colors instead of glowing, and towns are made faster.
+
 ## 1.280.1
 
 - **Saving is much faster**: designs are saved several at a time by the drawing processes the app already has, both the ones you kept and whole batches. The files are the same as before.

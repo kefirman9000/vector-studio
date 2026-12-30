@@ -159,9 +159,9 @@ def _sorted(R):
 class Build:
     """Cells {(x, y, z): colour} turned into bricks, on a baseplate."""
 
-    def __init__(o, vox, rng, hz=BRICK, base=None, base_col=LEAF):
+    def __init__(o, vox, rng, hz=BRICK, base=None, base_col=LEAF, solid=False):
         o.hz, o.vox, o.base, o.base_col = hz, vox, base, base_col
-        seen = {p: c for p, c in vox.items() if (p[0] + 1, p[1], p[2]) not in vox or (p[0], p[1] + 1, p[2]) not in vox or (p[0], p[1], p[2] + 1) not in vox}
+        seen = vox if solid else {p: c for p, c in vox.items() if (p[0] + 1, p[1], p[2]) not in vox or (p[0], p[1] + 1, p[2]) not in vox or (p[0], p[1], p[2] + 1) not in vox}
         o.floors = sorted({p[2] for p in vox})
         o.rows = {z: _merge({(x, y): c for (x, y, zz), c in seen.items() if zz == z}, rng, z) for z in o.floors}
         o.when = {(z, i): rng.random() for z in o.floors for i in range(len(o.rows[z]))}
@@ -195,23 +195,26 @@ class Build:
         if o.base:
             x0, y0, x1, y1 = o.base
             kit.box(x0, y0, -PLATE, x1 - x0, y1 - y0, PLATE, o.base_col)
+        lifts = {k: o.lift(*k, t) for k in o.when}
+        down = {(x + a, y + b, z) for z in o.floors for i, (x, y, dx, dy, _c) in enumerate(o.rows[z]) if lifts[z, i] == 0 for a in range(dx) for b in range(dy)}      # the cells that are filled now
         studs = {}                                                             # height -> studs that stand in it
         if o.base:
-            studs[0] = [(x, y, 0.0, o.base_col) for x in range(o.base[0], o.base[2]) for y in range(o.base[1], o.base[3]) if t is not None or (x, y, 0) not in o.vox]
+            studs[0] = [(x, y, 0.0, o.base_col) for x in range(o.base[0], o.base[2]) for y in range(o.base[1], o.base[3]) if (x, y, 0) not in (o.vox if t is None else down)]
         for z in range(0, max(o.floors) + 2):
             items = [(x, y, x + 1, y + 1, ("stud", h, c)) for x, y, h, c in studs.get(z, [])]
             for i, (x, y, dx, dy, c) in enumerate(o.rows.get(z, [])):
-                up = o.lift(z, i, t)
+                up = lifts[z, i]
                 if up >= 1:
                     continue
                 cells = [(x + a, y + b) for a in range(dx) for b in range(dy)]
-                still = t is None
-                left = not still or any((a, y + dy, z) not in o.vox for a in range(x, x + dx))
-                right = not still or any((x + dx, b, z) not in o.vox for b in range(y, y + dy))
-                items.append((x, y, x + dx, y + dy, ("brick", z * o.hz + up * far, c, left, right)))
-                for a, b in cells:
-                    if not still or (a, b, z + 1) not in o.vox:
-                        studs.setdefault(z + 1, []).append((a, b, (z + 1) * o.hz + up * far, c))
+                full = o.vox if t is None else down
+                left = up > 0 or any((a, y + dy, z) not in full for a in range(x, x + dx))
+                right = up > 0 or any((x + dx, b, z) not in full for b in range(y, y + dy))
+                bare = [q for q in cells if (*q, z + 1) not in full] if up == 0 else cells
+                if left or right or bare:
+                    items.append((x, y, x + dx, y + dy, ("brick", z * o.hz + up * far, c, left, right)))
+                for a, b in bare:
+                    studs.setdefault(z + 1, []).append((a, b, (z + 1) * o.hz + up * far, c))
             on = [it for it in items if it[4][0] == "stud"]
             if t is not None:                                                  # studs under a brick that is still on its way: before all the bricks of this height
                 over = {(a, b) for it in items if it[4][0] == "brick" for a in range(it[0], it[2]) for b in range(it[1], it[3])}
@@ -761,7 +764,7 @@ def brick_land(rng, W, H, pal=None):
                     if k == k0 + 3 and abs(i) + abs(j) > 1:
                         continue
                     vox[x + i, y + j, k] = flat
-    b = Build(vox, rng, hz=hz, base=(0, 0, n, n), base_col=c[0])
+    b = Build(vox, rng, hz=hz, base=(0, 0, n, n), base_col=c[0], solid=anim.t() is not None)
     doc = Doc(W, H, bg)
     kit = b.kit(doc, W, H, 0.88)
     _ground(doc, kit, (0, 0, n, n), bg)

@@ -1409,3 +1409,6 @@ from . import retro3d as _r3  # noqa: E402,F401  (loaded first: its parts import
 from . import geoart54 as _g54  # noqa: E402
 STYLES.update(_g54.TILES)
 GENERATORS.update(_g54.TILE_GEN)
+from . import bricks2 as _bricks2  # noqa: E402
+STYLES.update(_bricks2.TILES)
+GENERATORS.update(_bricks2.TILE_GEN)

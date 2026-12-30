@@ -134,6 +134,13 @@ class RenderParams:
     brk_land: str = "auto"        #   which landscape
     brk_wave: str = "auto"        #   how the field of bricks stands
     brk_picture: str = "auto"     #   which picture is laid from studs
+    brk_animal: str = "auto"
+    brk_ride: str = "auto"
+    brk_day: str = "auto"
+    brk_room: str = "auto"
+    brk_shape: str = "auto"
+    brk_frame: str = "auto"
+    brk_tile: str = "auto"
     blob_roll: str = "auto"       # tumbling blobs (geoart109.KINDS): how they are heaped
     fx_b_mix: str = "none"        # single blobs: a ready-made mix of effects (blobfx.MIXES)
     fx_b_own: str = ""            #   and those picked by hand, "number:effect,number:effect"

@@ -200,7 +200,7 @@ def _sometimes(cat, style, words):
     return []
 
 
-PEEK = {"brick_models": ("bricks", "peek"), "city_poster": ("pixcity", "peek"), "type_poster": ("geoart64", "peek"), "us_days": ("flagposter", "peek_days")}
+PEEK = {"brick_models": ("bricks", "peek"), "brick_animals": ("bricks2", "peek_animals"), "brick_rides": ("bricks2", "peek_rides"), "brick_holidays": ("bricks2", "peek_days"), "brick_rooms": ("bricks2", "peek_rooms"), "city_poster": ("pixcity", "peek"), "type_poster": ("geoart64", "peek"), "us_days": ("flagposter", "peek_days")}
 
 
 def _seed_for(style, words, seed, r):
