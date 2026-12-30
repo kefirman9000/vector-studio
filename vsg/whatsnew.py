@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.285.0": [("Retro 3D & dither", k) for k in ("mirror_melt", "liquid_disc", "glow_cells", "chroma_orbs", "drop_flame", "ray_lattice", "eye_trip", "hex_maze", "moire_bloom")] + [("Valentine's Day", "love_trip")],
     "1.284.0": [("Retro 3D & dither", "brick_own")],
     "1.283.0": [("Retro 3D & dither", k) for k in ("halo_garden", "star_garden", "mirror_square", "beam_burst", "deco_fans", "whirl_garden", "spiral_blocks", "clown_tiles", "clown_pop")] + [("Valentine's Day", k) for k in ("love_burst", "love_spiral")],
     "1.282.0": [("Retro 3D & dither", k) for k in ("spin_halo", "star_petals", "mirror_prism", "beam_rods", "ring_blocks", "wing_fans", "swirl_bloom", "pole_garden", "clown_pop", "clown_tiles", "melt_wax")],

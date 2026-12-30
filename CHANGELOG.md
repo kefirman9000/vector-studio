@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.285.0
+
+- **Ten psychedelic styles**, all with video, most with options, in acid colors, blacklight, seventies, toxic, cosmic and more. Retro 3D & dither: **Mirrored melting bands** (ink blots, masks and flowers), **Marbled liquid disc**, **Grid of glowing cells**, **Split color line shapes (RGB)**, **Nested flame drops**, **Rays bending between poles**, **Psychedelic eye with echoing lids**, **Maze of nested color blocks** and **Moire flower of crossing rays**. Valentine's Day: **Psychedelic echo hearts**.
+
 ## 1.284.1
 
 - **2 x 4 bricks are back** in the toy brick styles and in imported builds. The softer joints stay.

@@ -1099,3 +1099,6 @@ GENERATORS.update(_radiant3.GENERATORS)
 from . import bricks3 as _bricks3  # noqa: E402  a brick build of the user's own
 STYLES.update(_bricks3.STYLES)
 GENERATORS.update(_bricks3.GENERATORS)
+from . import trippy as _trippy  # noqa: E402  psychedelic bands, eyes, blots and rays
+STYLES.update(_trippy.STYLES)
+GENERATORS.update(_trippy.GENERATORS)

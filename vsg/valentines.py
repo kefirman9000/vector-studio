@@ -842,3 +842,6 @@ GENERATORS.update(_radiant.LOVE_G)
 from . import radiant3 as _radiant3  # noqa: E402  halos, stars, bursts, fans and whirls, many to a page
 STYLES.update(_radiant3.LOVE_S)
 GENERATORS.update(_radiant3.LOVE_G)
+from . import trippy as _trippy  # noqa: E402  psychedelic bands, eyes, blots and rays
+STYLES.update(_trippy.LOVE_S)
+GENERATORS.update(_trippy.LOVE_G)

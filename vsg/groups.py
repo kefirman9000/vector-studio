@@ -27,15 +27,15 @@ RULES = [
 ]
 
 PLACED = {
-    "Op art": "spiral_blocks wing_fans swirl_bloom pole_garden op_iso_room op_iso_field hourglass_waves slat_spectrum strip_discs ring_cone circle_bloom twin_poles hoop_halo wave_cycles color_steps color_plaid",
-    "Spectrum & gradients": "halo_garden spin_halo star_petals ring_blocks rib_shell pixel_stairs turned_rings disc_rows veil_bars clear_bands fade_shards hue_tiles streak_discs torn_sun square_discs stripe_cloth",
-    "Tunnels, fractals & kaleidoscopes": "mirror_square mirror_prism facet_tiles rainbow_fans prism_tiles paper_canyon glow_hall whirl_worlds stripe_burst dream_totem",
+    "Op art": "ray_lattice moire_bloom glow_cells hex_maze spiral_blocks wing_fans swirl_bloom pole_garden op_iso_room op_iso_field hourglass_waves slat_spectrum strip_discs ring_cone circle_bloom twin_poles hoop_halo wave_cycles color_steps color_plaid",
+    "Spectrum & gradients": "chroma_orbs halo_garden spin_halo star_petals ring_blocks rib_shell pixel_stairs turned_rings disc_rows veil_bars clear_bands fade_shards hue_tiles streak_discs torn_sun square_discs stripe_cloth",
+    "Tunnels, fractals & kaleidoscopes": "mirror_melt drop_flame mirror_square mirror_prism facet_tiles rainbow_fans prism_tiles paper_canyon glow_hall whirl_worlds stripe_burst dream_totem",
     "Dither, halftone & glitch": "rgb_split glitch_room last_warning echo_forms",
-    "Liquid, lava & blobs": "lava_type lava_poster liquid_mind",
+    "Liquid, lava & blobs": "liquid_disc lava_type lava_poster liquid_mind",
     "3D shapes & tubes": "beam_burst beam_rods op_iso_columns gradient_tower solid_burst neon_cubes holo_blocks slice_sphere cube_globe split_solids striped_spheres gore_balls coil_tubes tube_links ball_field wire_solids "
                          "slab_city stair_field iso_maze dissolve_tower ribbon_loops string_flow hatch_burst line_facets sun_steps sun_tiles toy_blocks",
     "Isometric & city scenes": "duo_hive duo_city giant_town stair_town pop_lounge toy_machine window_wall",
-    "Animals, people & faces": "sign_figures cat_paws",
+    "Animals, people & faces": "eye_trip sign_figures cat_paws",
     "Clowns, aliens & robots": "groovy_rays signal_code",
     "Things, nature & scenes": "pattern_hills pattern_blooms pattern_still pool_day long_shadows vinyl_pile tv_wall shaded_still bloom_gadget windup_toys deep_reef crystal_cave toile_tales koi_pond "
                                "agate_slices mixtapes y2k_space diner_poster color_flower dream_hills tall_ship forest_light beach_parasols glow_stars glow_mushrooms light_garden melt_shrooms vapor_crystal "
