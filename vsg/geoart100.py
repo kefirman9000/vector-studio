@@ -63,7 +63,7 @@ class Screen:
         o.cols, o.rows = math.ceil(W / o.cell - 1e-6), math.ceil(H / o.cell - 1e-6)
         o.k0 = rng.randrange(6)
         o.metal, o.size = metal, 2 if metal else 3
-        o.move = {"tilt": "swing", "hover": "hover"}.get(params.get().logo_move) or ch(["swing", "swing", "hover", "wave"] if metal else ["wave", "wave", "hover", "swing"])
+        o.move = {"tilt": "swing", "circle": "swing", "nod": "swing", "hover": "hover", "float": "hover", "wiggle": "wave", "bang": "wave", "quake": "wave"}.get(params.get().logo_move) or ch(["swing", "swing", "hover", "wave"] if metal else ["wave", "wave", "hover", "swing"])
         o.nm, o.sky, o.face, o.line, o.block, o.sun, o.land = ch(SETS + (HEAVY * 2 if metal else SETS[:2]))
         o.scene = ch(["trip"] * 19 + ["sky", "sun", "city", "clouds", "planet", "check"][o.k0:o.k0 + 1])
         o.seed = rng.getrandbits(30)
@@ -453,6 +453,12 @@ def _lofi(rng, W, H, metal):
         code = a[..., 0] * 65536 + a[..., 1] * 256 + a[..., 2]
         u, idx = np.unique(code, return_inverse=True)
         _pixels(doc, "Pixels", idx.reshape(code.shape) + 1, S.cell, [None] + ["#%06X" % q for q in u], W, H)
+    letters = lambda w, h: np.asarray(Image.fromarray((np.asarray(S.on, np.float32)[:max(1, math.ceil(H / S.cell - 1e-6)), :max(1, math.ceil(W / S.cell - 1e-6))] * 255).astype(np.uint8)).resize((w, h))) / 255
+    if getattr(S, "glass", None):
+        S.glass.tell(t, None, letters)
+    else:
+        from . import bolts
+        bolts.tell(W, H, None, letters)
     if press.wanted():
         press.over(doc, press.plan(state[1], metal), lambda w, h: S.on[:max(1, math.ceil(H / S.cell - 1e-6)), :max(1, math.ceil(W / S.cell - 1e-6))], S.glass.now(t or 0.0) if getattr(S, "glass", None) else [])
     word = S.word.title()

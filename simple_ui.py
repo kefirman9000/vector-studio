@@ -731,9 +731,9 @@ class SimpleMode:
     def _s_logo_line(self):
         """What the lettering does in a video: turn in 3D, hover, or lie still under a moving camera."""
         from vsg import sway
-        ttk.Label(self.s_line, text="In videos", style="Hint.TLabel").pack(side="left", padx=(0, 6))
+        ttk.Label(self.s_line, text="In videos the logo does", style="Hint.TLabel").pack(side="left", padx=(0, 6))
         var = self.s_logo_move
-        cb = ttk.Combobox(self.s_line, textvariable=var, values=list(sway.MOVES.values()), state="readonly", width=14)
+        cb = ttk.Combobox(self.s_line, textvariable=var, values=list(sway.MOVES.values()), state="readonly", width=24)
         cb.pack(side="left", padx=(0, 12))
 
         def pick(_e):

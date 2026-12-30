@@ -561,6 +561,27 @@ def _logo_in(key, mode, rng, W, H):
     else:
         k = 760 / m
         doc.background = _shapes(doc, _smooth(d, round(W * k), round(H * k)), W, H, 44 if mode == "pour" else 30)
+    from . import bolts
+
+    def drops():
+        """The larger lumps of what flows, as balls."""
+        cv = anim.opencv()
+        if cv is None or "now" not in d:
+            return []
+        cover, _l, own, _a = d["now"]
+        M = ((cover > 0.5) & ~(own > 0.5)).astype(np.uint8)
+        k = H / M.shape[0]
+        n, _i, S, C = cv.connectedComponentsWithStats(M)
+        got = [(C[i][0] * k, C[i][1] * k, math.sqrt(S[i][4] / math.pi) * k) for i in range(1, n) if math.sqrt(S[i][4] / math.pi) * k > 0.022 * m and max(S[i][2], S[i][3]) < 0.6 * min(M.shape)]
+        return [(*q, i) for i, q in enumerate(sorted(got, key=lambda q: -q[2])[:9])]
+
+    def lettering(w, h):
+        if "now" not in d:
+            return np.zeros((h, w), np.float32)
+        cover, _l, own, _a = d["now"]
+        return np.asarray(Image_.fromarray((((cover > 0.5) & (own > 0.5)) * 255).astype(np.uint8)).resize((w, h))) / 255
+    from PIL import Image as Image_
+    bolts.tell(W, H, drops, lettering)
     if press.wanted():
         def part(mine):
             def got(w, h):

@@ -6,10 +6,10 @@ from tkinter import colorchooser, ttk
 from PIL import Image, ImageTk
 
 from vsg import params as params_
-from vsg import anim, batch, blobfx, bolts, bricks, bricks2, bricks3, bricks4, clay, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, picks, press, radiant, radiant2, radiant3, ratings, trippy, versions
+from vsg import anim, batch, blobfx, bolts, bricks, bricks2, bricks3, bricks4, clay, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, mosh, picks, press, radiant, radiant2, radiant3, ratings, trippy, versions, volt
 
 FAVORITES = "Favorites"
-OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "liquid_mind")        # styles that can take a logo of the user's own
+OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "liquid_mind")        # styles that can take a logo of the user's own
 ILLUSIONS = set(anim.TURNING) | {"orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors"}
 # option rows that only some styles have: (styles, [(setting, what it is called, {name: value})])
 _ILLU = [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "normal", "Faster": "fast"}),
@@ -38,20 +38,27 @@ _LIQ_IN = {"lq_orbit": _LIQUID, "lq_path": _LIQUID, "lq_ball": _LIQUID, "lq_way"
            "lq_size": ("grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "grind_lofi"), "lq_speed": ("grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "grind_lofi")}
 KNOBS = [("scale", "Shape size", (0.35, 2.8)), ("density", "How many", (0.35, 2.8)), ("stroke", "Line thickness", (0.2, 3.5)), ("variation", "Randomness", (0.0, 2.5))]
 _KNOB = {"scale": "s", "density": "d", "stroke": "l", "variation": "v"}
-_BOLT = ("Lightning", [("bolt_top", "Lightning", _turn(bolts.KINDS)), ("bolt_color", "Its color", _turn(bolts.COLORS)), ("bolt_many", "How much", _turn(bolts.MANY))])
-METAL = (("Effects", _POOL(press.METAL_FX, {"The logo": "logo", "The balls or liquid": "balls", "The background": "page"}) + [("fx_quality", "Low quality: saved at", (0.2, 8.0)), ("fx_all", "Whole picture", {"Random (mostly as drawn)": "auto", **_turn(press.METAL_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.METAL_FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
-                      ("fx_page", "Background", _turn(press.METAL_FX)), ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})]),
+_FIRE = ("Fire", [("fire_top", "Fire", _turn(flames.KINDS)), ("fire_look", "Its look", _turn(flames.LOOKS)), ("fire_color", "Its color", _turn(flames.COLORS)), ("fire_many", "How high", _turn(flames.MANY))])
+_BOLT = ("Lightning", [("bolt_top", "Lightning", _turn(bolts.KINDS)), ("bolt_look", "Its look", _turn(bolts.LOOKS)), ("bolt_color", "Its color", _turn(bolts.COLORS)), ("bolt_many", "How much", _turn(bolts.MANY))])
+_MOVE = ("How the logo moves (videos)", [("logo_far", "How far", (0.3, 1.5)), ("logo_speed", "How fast", (0.4, 2.5))])
+_MELT = ("fx_mosh", "Glitch effects: how strong", (0.3, 2.5))
+_MOSH = ("Datamoshing", [("fx_mosh_way", "How it melts", _turn(mosh.WAYS)), ("fx_mosh_when", "When (videos)", _turn(mosh.WHEN)), ("fx_mosh_rot", "Its colors", _turn(mosh.ROT)), ("fx_mosh_size", "Its blocks", _turn(mosh.SIZE))])
+METAL = (("Effects", _POOL(press.LOGO_FX, {"The logo": "logo", "The balls or liquid": "balls", "The background": "page"}) + [("fx_quality", "Low quality: saved at", (0.2, 8.0)), _MELT, ("fx_all", "Whole picture", {"Random (mostly as drawn)": "auto", **_turn(press.LOGO_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.LOGO_FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
+                      ("fx_page", "Background", _turn(press.LOGO_FX)), ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})]),
          ("Balls (styles that have them)", [("ball_kind", "Kind", _turn(geoart98.KINDS)), ("ball_move", "What they do", _turn(geoart98.MOVES)),
                                             ("eye_look", "Eyes", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS)), ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})]),
          ("Liquid", _LIQ),
+         _MOSH,
+         _MOVE,
          _BOLT,
+         _FIRE,
          ("Liquid blobs on top", [("lava_top", "Blobs over the logo", _turn(geoart110.TOPS)), ("lava_zoom", "Their size", _turn(geoart110.TOP_ZOOMS)), ("lava_colors", "Their colors", _turn(geoart110.COLORS))]),
          ("Size", [("logo_size", "Logo", (0.2, 1.6)), ("ball_scale", "Balls", (0.2, 3.5))]))
 _TOP = ("Liquid blobs on top", [("lava_top", "Blobs over the design", _turn(geoart110.TOPS)), ("lava_zoom", "Their size", _turn(geoart110.TOP_ZOOMS)), ("lava_colors", "Their colors", _turn(geoart110.COLORS))])
 _GRAIN = ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})
 _ALL = ("fx_all", "Whole picture", {**_turn(press.METAL_FX), "A mix, every part its own": "mix"})
 _LOW = ("fx_quality", "Low quality: saved at", (0.2, 8.0))
-GRAF = (("Effects", _POOL(press.METAL_FX, {"The writing": "logo", "The background": "page"}) + [_LOW, _ALL, ("fx_logo", "Writing", _turn({**press.METAL_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.METAL_FX)), _GRAIN]), _BOLT, _TOP, ("Size", [("logo_size", "Writing", (0.2, 1.6))]))
+GRAF = (("Effects", _POOL(press.LOGO_FX, {"The writing": "logo", "The background": "page"}) + [_LOW, _MELT, ("fx_all", "Whole picture", {**_turn(press.LOGO_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Writing", _turn({**press.LOGO_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.LOGO_FX)), _GRAIN]), _MOSH, _MOVE, _BOLT, _FIRE, _TOP, ("Size", [("logo_size", "Writing", (0.2, 1.6))]))
 SCENE = (("Effects", _POOL(press.METAL_FX, {"The hearts and shapes": "logo", "The background": "page"}) + [_LOW, _ALL, ("fx_logo", "Hearts and shapes", _turn({**press.METAL_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.METAL_FX)), _GRAIN]), _TOP, ("Shapes and lines", KNOBS))
 ONE = (("Effects", _POOL(press.METAL_FX, {})[:1] + [_LOW, ("fx_all", "Or this one", _turn(press.METAL_FX)), _GRAIN]), _TOP, ("Shapes and lines", KNOBS))          # any other style: one picture all over
 
@@ -83,6 +90,7 @@ LOOKS = (
     (("lava_classic",), [("lamp_wax", "Wax", _turn(geoart107.WAXES)), ("lamp_metal", "Metal", _turn(geoart107.METALS)), ("lamp_dots", "Base", _turn(geoart107.DOTS)), ("lamp_room", "Where it stands", _turn(geoart107.ROOMS)),
                          ("lamp_many", "How many", _turn(geoart107.MANY)), ("lamp_look", "Look", _turn(geoart107.LOOKS))]),
     (("stripe_cloth",), [("stripe_move", "Movement (video)", _turn(geoart67.STRIPE_MOVES))]),
+    (("metal_volt",), [("volt_type", "The letters", _turn(volt.TYPES)), ("volt_look", "Look", _turn({k: v for k, v in bolts.LOOKS.items() if k != "jpeg"})), ("volt_color", "Color", _turn(volt.COLORS)), ("volt_sky", "The sky", _turn(volt.SKIES))]),
     (("dot_eyes",), _ILLU[:2] + [_MOVE, _HOW_MANY]),
     (("grind_marbles", "haze_marbles", "grind_mirrors"), _BALLS),
     (("grind_lofi", "graf_lofi"), _BALLS + _LOFI_ROWS),
