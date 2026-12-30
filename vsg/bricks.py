@@ -848,7 +848,16 @@ def brick_town(rng, W, H, pal=None):
         D = light.cut(S, x, y, x + dx, y + dy)
         if D:
             kit.put(light.path(D, lambda a, b_: kit.at(a, b_, 0)), light.dim(shade(c, 0.05)))
-    flat = {(x, y): c for (x, y), c in ground.items() if c == grass and (t is not None or (x, y, 0) not in v)}
+    if params.get().word_set >= 10:                                           # studs all over: streets, pavements and the rim, not only the lawns
+        on = {(x + i, y + j) for q, (x, y, dx, dy, _c) in enumerate(b.rows.get(0, [])) if b.lift(0, q, t) == 0 for i in range(dx) for j in range(dy)}
+        flat = {(x, y): ground.get((x, y), "#C9CDD4") for x in range(-1, size + 1) for y in range(-1, size + 1) if (x, y) not in on}
+        for q in ((-1, -1, size + 1, 0), (-1, size, size + 1, size + 1), (-1, 0, 0, size), (size, 0, size + 1, size)):      # the shadow on the rim
+            D = light.cut(S, *q)
+            if D:
+                kit.put(light.path(D, lambda a, b_: kit.at(a, b_, 0)), light.dim(shade("#C9CDD4", 0.05)))
+        kit.fine = False                                                      # (they are small, and many)
+    else:
+        flat = {(x, y): c for (x, y), c in ground.items() if c == grass and (t is not None or (x, y, 0) not in v)}
     for (x, y), c in sorted(flat.items(), key=lambda q: q[0][0] + q[0][1]):
         kit.stud(x + 0.5, y + 0.5, 0, c, dark=bool(S and light.inside(S, x + 0.5, y + 0.5)))
     b.draw(kit, t)

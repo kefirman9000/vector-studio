@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.290.1
+
+- **Toy brick town**: studs all over the ground, on the streets and pavements too, not only on the lawns. Towns you made before stay as they are.
+
 ## 1.290.0
 
 - **⚡ Lightning on metal logos** and graffiti ("Lightning" in the options): bolts that strike the letters, small arcs that crawl along them, bolts that shoot out of the logo, or a whole storm; ice blue, purple, white, green, orange, pink or red; a little or a lot. In pictures it is made of shapes; in videos it flickers and strikes, also on logos that turn.
