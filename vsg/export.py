@@ -23,6 +23,31 @@ def _layer_id(name):
 
 # ------------------------------------------------------------------ SVG
 
+_TIDY = [("-0.00", "0"), (".00", "")] + [(f".{k}0", f".{k}") for k in range(1, 10)]
+_SVG_OPS = {"M": "M%.2f %.2f", "L": "L%.2f %.2f", "C": "C%.2f %.2f %.2f %.2f %.2f %.2f", "Z": "Z"}
+
+
+def _tidy(s):
+    """Text whose numbers all have two decimals -> the same numbers as _n() writes them (all at once: many times as fast)."""
+    for a, b in _TIDY:
+        s = s.replace(a, b)
+    return s
+
+
+def _paths_d(paths):
+    """path_d() of many paths."""
+    out, vals = [], []
+    try:
+        for p in paths:
+            for c in p.cmds:
+                out.append(_SVG_OPS[c[0]])
+                vals += c[1:]
+            out.append("\n")
+        return _tidy("".join(out) % tuple(vals)).split("\n")[:-1]
+    except (KeyError, TypeError):                         # a command of an unusual shape
+        return [path_d(p) for p in paths]
+
+
 def path_d(path):
     out = []
     for c in path.cmds:
@@ -94,8 +119,8 @@ def to_svg(doc, meta=None):
             continue
         lid = _layer_id(name)
         lines.append(f'<g id="{lid}" inkscape:groupmode="layer" inkscape:label="{escape(name)}"{clip_attr}>')
-        for s in shapes:
-            attrs = [f'd="{path_d(s.path)}"', f'fill="{s.fill or "none"}"'] + (['fill-rule="evenodd"'] if s.evenodd else [])
+        for s, d in zip(shapes, _paths_d([s.path for s in shapes])):
+            attrs = [f'd="{d}"', f'fill="{s.fill or "none"}"'] + (['fill-rule="evenodd"'] if s.evenodd else [])
             if s.stroke and s.width > 0:
                 attrs.append(f'stroke="{s.stroke}" stroke-width="{_n(s.width)}" '
                              f'stroke-linecap="{s.cap}" stroke-linejoin="{s.join}"')
@@ -109,6 +134,22 @@ def to_svg(doc, meta=None):
 
 _CAPS = {"butt": 0, "round": 1, "square": 2}
 _JOINS = {"miter": 0, "round": 1, "bevel": 2}
+
+
+_PS_OPS = {"M": "%.2f %.2f m", "L": "%.2f %.2f l", "C": "%.2f %.2f %.2f %.2f %.2f %.2f c"}
+
+
+def _ps_parts(path, H):
+    """The path as PostScript / PDF operators, one text per command (y grows upward there)."""
+    out, vals = [], []
+    for c in path.cmds:
+        op = c[0]
+        out.append(_PS_OPS.get(op, "h"))
+        if op == "C":
+            vals += (c[1], H - c[2], c[3], H - c[4], c[5], H - c[6])
+        elif op == "M" or op == "L":
+            vals += (c[1], H - c[2])
+    return _tidy("\n".join(out) % tuple(vals)).split("\n") if out else []
 
 
 def _ps_str(s):
@@ -179,22 +220,13 @@ def to_eps(doc, meta=None, embed_xmp=True):
         return f"{_n(r / 255)} {_n(g / 255)} {_n(b / 255)}"
 
     def emit_path(path):
-        parts = []
-        for c in path.cmds:
-            if c[0] == "M":
-                parts.append(f"{_n(c[1])} {_n(H - c[2])} m")
-            elif c[0] == "L":
-                parts.append(f"{_n(c[1])} {_n(H - c[2])} l")
-            elif c[0] == "C":
-                parts.append(f"{_n(c[1])} {_n(H - c[2])} {_n(c[3])} {_n(H - c[4])} {_n(c[5])} {_n(H - c[6])} c")
-            else:
-                parts.append("h")
         # keep lines short (EPS DSC recommends < 255 chars)
-        line, out = [], []
-        for p in parts:
+        line, out, n = [], [], 0
+        for p in _ps_parts(path, H):
             line.append(p)
-            if sum(len(x) + 1 for x in line) > 200:
-                out.append(" ".join(line)); line = []
+            n += len(p) + 1
+            if n > 200:
+                out.append(" ".join(line)); line, n = [], 0
         if line:
             out.append(" ".join(line))
         return out
@@ -238,16 +270,7 @@ def _pdf_ops(doc):
     joins = {"miter": 0, "round": 1, "bevel": 2}
     for name, shapes in doc.layers:
         for sh in shapes:
-            parts = []
-            for c in sh.path.cmds:
-                if c[0] == "M":
-                    parts.append(f"{_n(c[1])} {_n(H - c[2])} m")
-                elif c[0] == "L":
-                    parts.append(f"{_n(c[1])} {_n(H - c[2])} l")
-                elif c[0] == "C":
-                    parts.append(f"{_n(c[1])} {_n(H - c[2])} {_n(c[3])} {_n(H - c[4])} {_n(c[5])} {_n(H - c[6])} c")
-                else:
-                    parts.append("h")
+            parts = _ps_parts(sh.path, H)
             if not parts:
                 continue
             stroke = sh.stroke and sh.width > 0
@@ -355,20 +378,17 @@ def to_png(doc, max_side, path, transparent=None):
     diff = ImageChops.subtract(on_white, on_black).convert("L")          # 255 where see-through
     alpha = ImageChops.invert(diff)
     # un-premultiply the color: color = on_black / alpha
-    a_px = alpha.load()
-    b_px = on_black.load()
-    out = Image.new("RGBA", on_black.size)
-    o_px = out.load()
-    w, h = on_black.size
-    for y in range(h):
-        for x in range(w):
-            al = a_px[x, y]
-            if al == 0:
-                o_px[x, y] = (0, 0, 0, 0)
-            else:
-                r, g, b = b_px[x, y]
-                f = 255.0 / al
-                o_px[x, y] = (min(255, int(r * f + 0.5)), min(255, int(g * f + 0.5)), min(255, int(b * f + 0.5)), al)
+    import numpy as np
+    k = np.arange(256, dtype=np.float64)
+    f = np.divide(255.0, k, out=np.zeros(256), where=k > 0)
+    table = np.minimum(255, (k[None, :] * f[:, None] + 0.5).astype(np.int64)).astype(np.uint8)      # [alpha, colour on black]
+    a = np.asarray(alpha)
+    rgba = np.empty(a.shape + (4,), np.uint8)
+    rgb = np.asarray(on_black)
+    for c in range(3):
+        rgba[..., c] = table[a, rgb[..., c]]
+    rgba[..., 3] = a
+    out = Image.fromarray(rgba, "RGBA")
     out.save(path, optimize=True)
     return out.size
 

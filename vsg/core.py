@@ -59,8 +59,8 @@ class Path:
     def bbox(self):
         xs, ys = [], []
         for c in self.cmds:
-            for i in range(1, len(c), 2):
-                xs.append(c[i]); ys.append(c[i + 1])
+            xs += c[1::2]
+            ys += c[2::2]
         if not xs:
             return (0, 0, 0, 0)
         return (min(xs), min(ys), max(xs), max(ys))
@@ -232,10 +232,16 @@ def _area(pts):
 
 def _inside(x, y, pts):
     c = False
-    for i in range(len(pts)):
-        (x0, y0), (x1, y1) = pts[i], pts[i - 1]
-        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
-            c = not c
+    if not pts:
+        return c
+    x1, y1 = pts[-1]
+    up = y1 > y
+    for x0, y0 in pts:
+        if (y0 > y) != up:
+            if x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+                c = not c
+            up = not up
+        x1, y1 = x0, y0
     return c
 
 

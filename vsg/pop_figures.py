@@ -170,8 +170,9 @@ def _clear(doc, pts, pad_sil, u):
         for b in doc.__dict__.get("_avoid_boxes", []):
             if b[0] - 2 * u < q[0] < b[2] + 2 * u and b[1] - 2 * u < q[1] < b[3] + 2 * u:
                 return False
+        qx, qy = q[0], q[1]
         for m in placed:
-            if (q[0] - m[0]) ** 2 + (q[1] - m[1]) ** 2 < gap2:
+            if (qx - m[0]) ** 2 + (qy - m[1]) ** 2 < gap2:
                 return False
     return True
 

@@ -745,7 +745,9 @@ def make_mark(rng, fam):
 # ---------------------------------------------------------------- clean curves: few points, true arcs
 def _bez(p, q):
     a = 1 - q
-    return tuple(a ** 3 * p[0][i] + 3 * a * a * q * p[1][i] + 3 * a * q * q * p[2][i] + q ** 3 * p[3][i] for i in (0, 1))
+    k0, k1, k2, k3 = a ** 3, 3 * a * a * q, 3 * a * q * q, q ** 3
+    p0, p1, p2, p3 = p
+    return (k0 * p0[0] + k1 * p1[0] + k2 * p2[0] + k3 * p3[0], k0 * p0[1] + k1 * p1[1] + k2 * p2[1] + k3 * p3[1])
 
 
 def _fit(pts, t1, t2, tol, depth=0):

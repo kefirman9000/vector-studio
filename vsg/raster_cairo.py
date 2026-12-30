@@ -11,6 +11,8 @@ try:
 except Exception:          # not installed: export.render falls back to the PIL renderer
     cairo = None
 
+import functools
+
 from PIL import Image
 
 _CAP = {"round": 1, "butt": 0, "square": 2}
@@ -21,6 +23,7 @@ def available():
     return cairo is not None
 
 
+@functools.lru_cache(maxsize=8192)
 def _rgb(h):
     h = h.lstrip("#")
     if len(h) == 3:
@@ -28,37 +31,25 @@ def _rgb(h):
     return int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255
 
 
-def _subpaths(cmds):
-    """Split path commands into subpaths (each starts with M)."""
-    out, cur = [], []
-    for c in cmds:
-        if c[0] == "M" and cur:
-            out.append(cur)
-            cur = []
-        cur.append(c)
-    if cur:
-        out.append(cur)
-    return out
-
-
 def _trace(ctx, cmds):
     started = False
+    move_to, line_to, curve_to = ctx.move_to, ctx.line_to, ctx.curve_to
     for c in cmds:
         op = c[0]
-        if op == "M":
-            ctx.move_to(c[1], c[2])
-            started = True
-        elif op == "L":
+        if op == "L":
             if started:
-                ctx.line_to(c[1], c[2])
+                line_to(c[1], c[2])
             else:
-                ctx.move_to(c[1], c[2])
+                move_to(c[1], c[2])
                 started = True
         elif op == "C":
             if not started:
-                ctx.move_to(c[1], c[2])
+                move_to(c[1], c[2])
                 started = True
-            ctx.curve_to(*c[1:7])
+            curve_to(*c[1:7])
+        elif op == "M":
+            move_to(c[1], c[2])
+            started = True
         elif op == "Z":
             ctx.close_path()
 
@@ -101,16 +92,10 @@ def render(doc, max_side=1600, base=None, ss=1):
                     ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
                     ctx.fill()
                     ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
-                else:
-                    sub = _subpaths(sh.path.cmds)
-                    if len(sub) == 1:
-                        ctx.new_path()
-                        _trace(ctx, sub[0])
-                        ctx.fill()
-                    else:                                # nonzero, like the EPS / SVG / PDF (the hole rule in core.guard_holes
-                        ctx.new_path()                   # has turned the parts so holes stay open and overlaps add up)
-                        _trace(ctx, sh.path.cmds)
-                        ctx.fill()
+                else:                                    # nonzero, like the EPS / SVG / PDF (the hole rule in core.guard_holes
+                    ctx.new_path()                       # has turned the parts so holes stay open and overlaps add up)
+                    _trace(ctx, sh.path.cmds)
+                    ctx.fill()
             if sh.stroke and sh.width > 0:
                 ctx.set_source_rgb(*_rgb(sh.stroke))
                 ctx.set_line_width(max(sh.width, min_w))
