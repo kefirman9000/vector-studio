@@ -21,7 +21,9 @@ BURNS = {"none": "None", "letters": "Burning letters", "both": "Letters and ball
 
 
 # ------------------------------------------------------------------ lightning and fire by themselves
-OWN = ("brick_drift", "brick_volt", "brick_fire", "brick_surge")
+OWN = ("brick_drift", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_echo", "brick_burst", "brick_skyline")
+
+FLAT = ("brick_surge", "brick_skyline", "brick_echo", "brick_burst")          # no balls to strike from
 
 
 def charged(p, style, seed):
@@ -34,11 +36,11 @@ def charged(p, style, seed):
     g, out = random.Random(f"volt{seed}"), {}
     volt, burn, a, b = get("brk_volt", "auto"), get("brk_burn", "auto"), g.random(), g.random()
     if volt == "auto":
-        volt = g.choice(["storm", "arcs", "strike"] if style == "brick_surge" else ["balls", "balls", "web", "links", "arcs", "arcs", "storm", "burst"])
-        volt = volt if a < {"brick_volt": 1.0, "brick_fire": 0.12, "brick_surge": 0.25}.get(style, 0.16) else "none"
+        volt = g.choice(["storm", "arcs", "strike"] if style in FLAT else ["balls", "balls", "web", "links", "arcs", "arcs", "storm", "burst"])
+        volt = volt if a < {"brick_volt": 1.0, "brick_fire": 0.12, "brick_surge": 0.25, "brick_echo": 0.10, "brick_burst": 0.22, "brick_skyline": 0.30}.get(style, 0.16) else "none"
     if burn == "auto":
-        burn = g.choice(["letters", "letters", "letters", "both", "floor", "inferno", "embers"] if style != "brick_surge" else ["letters", "embers"])
-        burn = burn if b < {"brick_volt": 0.08, "brick_fire": 1.0, "brick_surge": 0.12}.get(style, 0.20) and (volt == "none" or style in ("brick_volt", "brick_fire")) else "none"
+        burn = g.choice(["letters", "letters", "letters", "both", "floor", "inferno", "embers"] if style not in FLAT else ["letters", "embers"])
+        burn = burn if b < {"brick_volt": 0.08, "brick_fire": 1.0, "brick_surge": 0.12, "brick_echo": 0.08, "brick_skyline": 0.10, "brick_orbit": 0.0}.get(style, 0.20) and (volt == "none" or style in ("brick_volt", "brick_fire")) else "none"
     old = lambda k: get(k, "none") in (None, "none")
     if volt in VOLTS and volt != "none" and old("bolt_top"):
         out["bolt_top"] = volt
@@ -123,7 +125,7 @@ def scene(doc, kind, film, g, bg, use, W, H):
                 cmds = []
                 for r in _loops(F, lv):
                     if len(r) > 6:
-                        P = [((x - 1) * W / (w - 1), (y - 1) * H / (h - 1)) for x, y in r[::2]]
+                        P = [(((x - 1) / (w - 1) * 1.04 - 0.02) * W, ((y - 1) / (h - 1) * 1.04 - 0.02) * H) for x, y in r[::2]]
                         cmds += smooth_closed(P).cmds
                 if cmds:
                     from .core import Path
@@ -601,6 +603,7 @@ def brick_surge(rng, W, H, pal=None):
                         vox[u, v, z] = color(u, v, z, z1) if z <= low and (z1 > low or outs[k] < 0.02) else c if z == z1 else shade(c, -0.06 if z % 2 else -0.13)
         lay = _laid(Build(vox, random.Random(1), hz=hz))
         lay.quick = True
+        doc.fine = film.live
         if len(vox) > 9000 and kit.real:
             kit.fine = True
         still = anim._T.set(None)

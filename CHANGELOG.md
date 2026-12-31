@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.317.0
+
+Five new ways to write with toy bricks. Type a word, or take a logo of your own.
+
+- **Toy brick word in orbit**: it goes round a planet, a mirror ball, a smiley, a donut, an eyeball or a heart, in one, two or three rings.
+- **Letters as floating islands**: with trees, houses, ponds and waterfalls. Meadow, autumn, winter, desert, tropical beach, candy land, volcano or cherry blossom.
+- **Toy brick letters with an echo trail**: up to 13 copies run off behind the word, into the distance, up, down, to the side, in a wave, in a spiral or out of the middle; in a rainbow, fading, or from yellow to violet.
+- **Toy brick letters that fly apart**: they explode, crumble from one side, fall from the sky, rise from below, are taken by a whirlwind or change places, brick by brick, and come together again in videos.
+- **Letters as skyscrapers**: over a town with streets, parks and cars, at night, in neon light, by day, at sunset or in the snow. In videos the cars drive and windows go on and off.
+- Faster: videos of large brick fields (the rising word, the waves).
+- Fixed: a thin line round the page behind letters before space clouds.
+
 ## 1.316.0
 
 - **Slime and dripping logos look like real liquid**: one smooth skin over everything that runs together. No more streaks in the pools above and below the strands, no lines across the blobs, round ends, softer shadows, and shine that flows along the drips.

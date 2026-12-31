@@ -3,7 +3,7 @@ every thing is drawn once for each new shape, as a cut-out twice as fine as the 
 A style that takes part puts each thing on a layer of its own and tells where it is (tell); asked only for the places (ONLY), it draws nothing."""
 import contextvars
 
-STYLES = {"brick_blob", "brick_lava", "brick_planets", "brick_drift", "brick_waves", "brick_rain", "brick_volt", "brick_fire", "brick_surge"}
+STYLES = {"brick_blob", "brick_lava", "brick_planets", "brick_drift", "brick_waves", "brick_rain", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_isles", "brick_echo", "brick_burst", "brick_skyline"}
 ONLY = contextvars.ContextVar("glide_only", default=False)
 _POSE = {}                                                                     # per worker: the cut-outs of the shape shown now
 

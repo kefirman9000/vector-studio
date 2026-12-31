@@ -328,7 +328,7 @@ class Build:
             light.edge(kit, (x1, b, h1), (x1, a, h1), shade(c, 0.20))
         if left and right and (x1 - 1, y1, z) not in full and (x1, y1 - 1, z) not in full:
             light.edge(kit, (x1, y1, h0), (x1, y1, h1), shade(c, 0.10), 0.04)
-        D = light.cut(S.on(up), x, y, x1, y1)
+        D = light.cut(S.bit(up, x, y) if o.quick else S.on(up), x, y, x1, y1)
         if D:
             put(light.path(D, lambda a, b: at(a, b, h1)), light.dim(tc))
 
@@ -392,7 +392,7 @@ class Build:
                 x, y, x1, y1, what = items[q]
                 if what[0] == "stud":
                     lies = S and abs(what[1] - z * o.hz) < 1e-6
-                    kit.stud(x + 0.5, y + 0.5, what[1], shade(what[2], 0.03) if S else what[2], shadow, bool(lies and light.inside(S.on(z), x + 0.5, y + 0.5)))
+                    kit.stud(x + 0.5, y + 0.5, what[1], shade(what[2], 0.03) if S else what[2], shadow, bool(lies and light.inside(S.bit(z, x, y) if o.quick else S.on(z), x + 0.5, y + 0.5)))
                 elif S and what[5] == 0:
                     o.lit(kit, S, o.vox if t is None else down, x, y, z, x1 - x, y1 - y, *what[2:5], what[6])
                 else:

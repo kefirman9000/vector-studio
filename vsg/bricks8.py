@@ -142,6 +142,8 @@ def waves(rng, W, H, pal=None):
         vox = {(u, v, z): color(u, v, z, k) for (u, v), k in level.items() for z in range(k + 1)}
         lay = _laid(Build(vox, random.Random(1), hz=hz), plan)
         lay.quick = new
+        if new and film.live:
+            doc.fine = True
         if len(vox) > 9000 and kit.real:
             kit.fine = True
         still = anim._T.set(None)

@@ -148,6 +148,15 @@ class Shadows:
     def on_wall(o, v):
         return o.wall.get(v, [])
 
+    def bit(o, z, x, y):
+        """The shadows at the height z about the place (x, y), for anything up to 4 studs long: a large field is not searched through for every brick."""
+        i, j = math.floor(x / 8), math.floor(y / 8)
+        kept = o.__dict__.setdefault("bits", {})
+        if (z, i, j) not in kept:
+            D = o.on(z)
+            kept[z, i, j] = cut(D, 8 * i - 1, 8 * j - 1, 8 * i + 13, 8 * j + 13) if D else D
+        return kept[z, i, j]
+
 
 # ------------------------------------------------------------------ on the table
 def soft(doc, kit, area, z, bg, dark=0.34, wide=0.9, layer="Shadow", first=True):

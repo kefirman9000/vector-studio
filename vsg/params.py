@@ -212,6 +212,14 @@ class RenderParams:
     brk_face: str = "auto"        #   a word that rises out of it: its letters, their colour, how it rises
     brk_ink: str = "auto"
     brk_up: str = "auto"
+    brk_core: str = "auto"        #   bricks10.py: what the word goes round, in how many rings,
+    brk_round: str = "auto"
+    brk_isle: str = "auto"        #     the land of the islands,
+    brk_trail: str = "auto"       #     where the copies go, their colours, how many,
+    brk_tint: str = "auto"
+    brk_many: str = "auto"
+    brk_burst: str = "auto"       #     how letters fly apart,
+    brk_city: str = "auto"        #     the town
     brk_scene: str = "auto"       #   behind the letters afloat; the colour of the ground; lightning and fire that come by themselves
     brk_tone: str = "auto"
     brk_volt: str = "auto"

@@ -1123,3 +1123,6 @@ GENERATORS.update(_bricks7.GENERATORS)
 from . import bricks9 as _bricks9  # noqa: E402  a word that rises out of a field of bricks
 STYLES.update(_bricks9.STYLES)
 GENERATORS.update(_bricks9.GENERATORS)
+from . import bricks10 as _bricks10  # noqa: E402  words in orbit, islands, echoes, bursts, towns
+STYLES.update(_bricks10.STYLES)
+GENERATORS.update(_bricks10.GENERATORS)
