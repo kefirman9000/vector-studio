@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.321.0
+
+Seven more toy ways to write. Type a word, or take a logo of your own.
+
+- **Toy brick letters carried by balloons**: party balloons, bunches, hearts or hot air balloons, by day, at sunset or at night.
+- **A word on a toy brick birthday cake**: strawberry, chocolate, vanilla, mint, blueberry or rainbow, with candles that flicker and confetti.
+- **Toy brick letters in bloom**: overgrown with leaves and spring flowers, cherry blossom, roses, sunflowers or a jungle, with butterflies.
+- **Toy brick animals carry a word**: a parade through meadows, snow, desert, autumn, candy land or the night.
+- **Letters sewn from felt and plush**: also denim, corduroy, polka dots, gingham and patchwork, with or without little faces that blink.
+- **Letters from iced biscuits and sweets**: doughnuts, chocolate, gummies, waffles and striped candy, with sprinkles, sugar pearls, stars or icing.
+- **A word of falling dominoes**: a wave runs through the whole field and they stand up again.
+
 ## 1.320.1
 
 - Smaller files: small bricks far away have plainer studs, and nothing is drawn beside the page. The toy train could reach 69 MB, the letter skyline and the echo trail more than 45 MB, the most Adobe Stock takes; now they stay below that. Designs you made before stay as they are.
