@@ -736,7 +736,10 @@ class SimpleMode:
         from vsg import sway
         ttk.Label(self.s_line, text="In videos the logo does", style="Hint.TLabel").pack(side="left", padx=(0, 6))
         var = self.s_logo_move
-        cb = ttk.Combobox(self.s_line, textvariable=var, values=[v for k, v in sway.MOVES.items() if k not in sway.SPINS or self.s_cat.get() == "Bling lettering"], state="readonly", width=34 if self.s_cat.get() == "Bling lettering" else 24)
+        def ways():                                                           # only letters set with stones can turn all the way round
+            jewel = self.s_cat.get() == "Bling lettering" or self.s_cat.get() == "Metal band logos" and self._metal_now().get("bling_on", "none") != "none"
+            return [v for k, v in sway.MOVES.items() if k not in sway.SPINS or jewel]
+        cb = ttk.Combobox(self.s_line, textvariable=var, values=ways(), state="readonly", width=34 if self.s_cat.get() in ("Bling lettering", "Metal band logos") else 24, postcommand=lambda: cb.configure(values=ways()))
         cb.pack(side="left", padx=(0, 12))
 
         def pick(_e):

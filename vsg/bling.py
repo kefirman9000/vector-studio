@@ -24,11 +24,12 @@ from .overprint import SC, _to_path
 TAU = math.tau
 SOLID = contextvars.ContextVar("vector_studio_bling_solid", default=False)      # drawn for bling3d.py: no block, the stones on a sheet of their own
 METALS = {"auto": "Random", "gold": "Gold", "silver": "Silver", "rose": "Rose gold", "black": "Black steel", "blue": "Blue steel"}
-FACES = {"auto": "Random", "diamonds": "Packed round stones", "baguette": "Long cut stones", "glitter": "Glitter", "polished": "Polished metal"}
+FACES = {"auto": "Random", "diamonds": "Packed round stones", "baguette": "Long cut stones", "fine": "Fine sparkling glitter", "glitter": "Glitter mosaic (big pieces)", "polished": "Polished metal"}
 STONES = {"auto": "Random", "diamond": "Diamonds", "canary": "Yellow diamonds", "ruby": "Rubies", "emerald": "Emeralds", "sapphire": "Sapphires", "pink": "Pink diamonds", "purple": "Amethysts", "black": "Black diamonds", "rainbow": "Rainbow"}
 BENDS = {"auto": "Random", "bridge": "Arch, long at the ends", "arc": "Arc", "bulge": "Bulge", "pinch": "Pinched", "rise": "Growing", "wave": "Wave", "smile": "Hanging arc", "straight": "Straight"}
 FONTS = {"auto": "Random", "arvo": "Slab", "abril": "Fat serif", "shrikhand": "Fat italic", "bebas": "Tall", "montserrat_bold": "Wide", "blackletter": "Old English", "lobster": "Script"}
 BACKS = {"auto": "Random", "black": "Plain black", "white": "Plain white", "fire": "Fire", "burst": "Explosion", "smoke": "Colored smoke", "gold": "Gold dust", "night": "Dark glow"}
+SET = {"none": "Off", "auto": "Random", "diamonds": "Packed round stones", "baguette": "Long cut stones", "fine": "Fine sparkling glitter", "glitter": "Glitter mosaic (big pieces)", "polished": "Polished metal"}      # for metal logos (bling_on)
 LEANS = {"auto": "Random", "down": "Straight down", "left": "Down to the left", "right": "Down to the right", "deep": "Deep, to one point"}
 OPTIONS = ((("bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold"),
             [("bl_face", "The letters are", FACES), ("bl_stone", "Stones", STONES), ("bl_metal", "Metal", METALS), ("bl_font", "Lettering", FONTS), ("bl_bend", "Shape of the word", BENDS), ("bl_lean", "Block", LEANS), ("bl_back", "Background", BACKS)]),)
@@ -95,7 +96,7 @@ def _glyphs(text, key, heavy=0.0):
     S = fonts.text(key, text, 0, 0, 1000, None, "#000000", True)[0]
     out = []
     for s in S:
-        R = [[(x, y + 500) for x, y in r] for r in subpaths(s.path, 14) if len(r) > 2]
+        R = [[(x, y + 500) for x, y in r] for r in subpaths(s.path, 26) if len(r) > 2]
         P = pc.SimplifyPolygons([[(int(x * 100), int(y * 100)) for x, y in r] for r in R], pc.PFT_EVENODD)
         if heavy:
             o = pc.PyclipperOffset(4, 25)
@@ -140,7 +141,7 @@ def _set(text, key, box, how, a, heavy):
         for r in g:
             q = []
             for (ax, ay), (bx, by) in zip(r, r[1:] + r[:1]):
-                n = max(1, math.ceil(math.hypot(bx - ax, by - ay) / 0.05))
+                n = max(1, math.ceil(math.hypot(bx - ax, by - ay) / (0.05 if H < 900 else 0.028)))
                 q += [(ax + (bx - ax) * i / n, ay + (by - ay) * i / n) for i in range(n)]
             z = []
             for x, y in q:
@@ -192,7 +193,7 @@ class Tones(dict):
 def _tone(ramp, v):
     v = max(0.0, min(0.9999, v)) * (len(ramp) - 1)
     i = int(v)
-    return mix(ramp[i], ramp[i + 1], round((v - i) * 4) / 4)                  # (few shades: few shapes)
+    return mix(ramp[i], ramp[i + 1], round((v - i) * 8) / 8)                  # (few shades: few shapes)
 
 
 def _edges(P):
@@ -280,6 +281,8 @@ def _gems(rng, F, R):
             n = max(1, int(math.hypot(bx - ax, by - ay) / SC / (R * 0.3)))
             E += [((ax + (bx - ax) * i / n) / SC, (ay + (by - ay) * i / n) / SC) for i in range(n)]
     E = np.array(E)
+    if len(E) > 6000:
+        E = E[::math.ceil(len(E) / 6000)]
     out, cells = [], {}
     key = lambda x, y: (int(x // (2 * R)), int(y // (2 * R)))
 
@@ -311,7 +314,7 @@ def _gems(rng, F, R):
                 if room(x, y) > 0.94 * R:
                     add(x, y, R)
     x0, y0, x1, y1 = [q / SC for q in bounds(F)]                              # what is left gets small ones
-    n = int((x1 - x0) * (y1 - y0) / R ** 2 * 5)
+    n = min(15000, int((x1 - x0) * (y1 - y0) / R ** 2 * 5))
     g = np.random.default_rng(rng.getrandbits(32))
     C = np.column_stack([g.uniform(x0, x1, n), g.uniform(y0, y1, n)])
     C = C[_inside(C, F)]
@@ -326,15 +329,20 @@ def _gems(rng, F, R):
 
 
 def _inside(C, F):
+    """Which of the places C lie in the shape F."""
+    order = np.argsort(C[:, 1], kind="stable")
+    X, Y = C[order, 0], C[order, 1]
     got = np.zeros(len(C), bool)
-    X, Y = C[:, 0], C[:, 1]
     for r in F:
         q = np.array(r, float) / SC
         a, b = q, np.roll(q, -1, 0)
-        for (ax, ay), (bx, by) in zip(a, b):
-            if ay != by:
-                got ^= ((ay > Y) != (by > Y)) & (X < ax + (Y - ay) * (bx - ax) / (by - ay))
-    return got
+        lo, hi = np.searchsorted(Y, np.minimum(a[:, 1], b[:, 1])), np.searchsorted(Y, np.maximum(a[:, 1], b[:, 1]))
+        for (ax, ay), (bx, by), i, j in zip(a.tolist(), b.tolist(), lo.tolist(), hi.tolist()):
+            if i < j:                                                         # (only those at its height can cross an edge)
+                got[i:j] ^= X[i:j] < ax + (Y[i:j] - ay) * (bx - ax) / (by - ay)
+    out = np.zeros(len(C), bool)
+    out[order] = got
+    return out
 
 
 def _ramp(L, x, box):
@@ -387,6 +395,57 @@ def _long(rng, T, x0, y0, x1, y1, C):
     T.put(C[5], [(a, y(g) + max(0, s)), (c, y(g) + max(0, -s)), (c, min(f, y(g + t) + max(0, -s))), (a, min(f, y(g + t) + max(0, s)))])
 
 
+def _fine(doc, layer, rng, U, L, gem, box):
+    """Real glitter: thousands of tiny six-sided flakes that lie every which way, so each throws another light. They are as small on a giant letter as on
+    a little one; what makes a big letter rich is the sheen that runs over all of them."""
+    m = min(doc.width, doc.height)
+    area = max(1.0, abs(sum(pc.Area(q) for q in U)) / SC ** 2)
+    s = max(0.0040 * m * gem, math.sqrt(area / 26000))
+    x0, y0, x1, y1 = [q / SC for q in bounds(U)]
+    J = np.random.default_rng(rng.getrandbits(32))
+    nx, ny = int((x1 - x0) / s) + 2, int((y1 - y0) / (s * 0.87)) + 2
+    X = x0 + (np.arange(nx)[None] + 0.5 * (np.arange(ny)[:, None] % 2) + J.uniform(-0.30, 0.30, (ny, nx))) * s
+    Y = y0 + (np.arange(ny)[:, None] + J.uniform(-0.30, 0.30, (ny, nx))) * s * 0.87
+    P = np.column_stack([X.ravel(), Y.ravel()])
+    P = P[_inside(P, off(U, 0.5 * s))]
+    n = len(P)
+    if not n:
+        return []
+    P = P[J.permutation(n)]
+    sheen = 0.13 * np.sin((P[:, 0] * 0.75 + P[:, 1]) / m * 17.0 + 1.0) + 0.09 * np.sin((P[:, 0] - 0.4 * P[:, 1]) / m * 41.0) + 0.14 * (0.5 - (P[:, 1] - y0) / max(1.0, y1 - y0))
+    V = J.normal(0.43, 0.15, n) + sheen
+    hot = J.random(n)
+    V = np.where(hot > 0.90, V + 0.34, np.where(hot < 0.10, V - 0.28, V))      # some lie just right, some not at all
+    size_ = s * J.uniform(0.50, 0.80, n)
+    turn = J.uniform(0, math.pi / 3, n)
+    ring = np.arange(6) * math.pi / 3
+    HX = P[:, :1] + size_[:, None] * np.cos(turn[:, None] + ring)
+    HY = P[:, 1:] + size_[:, None] * np.sin(turn[:, None] + ring)
+    many = 9
+    lev = np.clip((V * many).astype(int), 0, many - 1)
+    order = [3, 4, 2, 5, 1, 6, 0, 7, 8]                                       # the brightest lie on top
+    where = [0] * n if L.stone != "rainbow" else np.clip(((P[:, 0] - box[0]) / max(1e-6, box[2] - box[0]) * len(BOWS)).astype(int), 0, len(BOWS) - 1).tolist()
+    C = [_ramp(L, 0, box)] if L.stone != "rainbow" else [STONE[q] for q in BOWS]
+    doc.layer(layer)[-1].fill = C[0][2] if len(C) == 1 else mix(C[0][1], "#000000", 0.3)
+    T = Tones()
+    H = np.stack([HX, HY], 2).round(1).tolist()
+    for k in order:
+        for i in np.nonzero(lev == k)[0].tolist():
+            f = k / (many - 1) * 5
+            R = C[where[i]]
+            a = int(min(4, f))
+            T.put(mix(R[a], R[a + 1], round((f - a) * 2) / 2), [tuple(q) for q in H[i]])
+    T.lay(doc, layer, None if layer != "Logo" else U)
+    G = Tones()                                                               # and here and there one flashes
+    pts = P[_inside(P[:4000], off(U, -1.2 * s))[:len(P)]] if n <= 4000 else P[:4000][_inside(P[:4000], off(U, -1.2 * s))]
+    for i, (x, y) in enumerate(pts[:max(6, int(n / 95))].tolist()):
+        q = s * (2.6 if i % 6 == 0 else 1.5) * rng.uniform(0.8, 1.25)
+        G.put("#FFFFFF", [(x + q * e * math.cos(a), y + q * e * math.sin(a)) for a, e in ((TAU * j / 8, 1.0 if j % 2 == 0 else 0.20) for j in range(8))])
+    G.lay(doc, layer)
+    L.grain = s
+    return [(float(x), float(y), s) for x, y in pts[:600]]
+
+
 def _face(doc, layer, rng, letters, L, h, box):
     """Fill the letters. Tells where the stones are."""
     ramp, seen = L.mt, []
@@ -408,6 +467,8 @@ def _face(doc, layer, rng, letters, L, h, box):
         return [(x / SC, y / SC, 0.03 * h) for r in U for x, y in r[::9]]
     seat = mix(ramp[0], ramp[1], 0.5) if L.stone != "black" else ramp[1]
     doc.add(layer, Shape(_to_path(U), fill=seat, evenodd=True))
+    if L.face == "fine":
+        return _fine(doc, layer, rng, U, L, gem, box)
     if L.face == "glitter":
         s = 0.021 * h * gem
         x0, y0, x1, y1 = [q / SC for q in bounds(U)]
@@ -482,7 +543,7 @@ def _word(doc, rng, letters, L, h, W, H, layer="Logo", vp=None):
     m = min(W, H)
     F = _join(letters)
     rim = L.rim * h
-    outer = off(F, rim)
+    outer = off(F, rim, pc.JT_MITER if getattr(L, "thorny", False) else pc.JT_ROUND)
     box = [q / SC for q in bounds(F)]
     vp = vp or (W / 2, H * 0.5)
     solid, stones = SOLID.get(), layer
@@ -491,12 +552,12 @@ def _word(doc, rng, letters, L, h, W, H, layer="Logo", vp=None):
         S = doc.solid
         S["thick"] = max(S.get("thick", 0.0), min(0.30 * m, 3.0 * L.depth * min(h, 0.5 * m)))
         S["deep"], S["side"], S["view"], S["link"] = max(S.get("deep", 0.0), 0.040 * min(h, 0.5 * m)), L.side, L.view, 0.045 * m
-        S["gem"] = 0.047 * h * max(0.35, min(2.6, L.gem))
+        S["gem"] = 0.0026 * m * max(0.35, min(2.6, L.gem)) if L.face == "fine" else 0.047 * h * max(0.35, min(2.6, L.gem))
         if L.face != "polished":
             stones = "Stones"
     else:
         tmp = Doc(W, H, "#000000")
-        sil = _block(tmp, layer, outer, L, h, vp)
+        sil = _block(tmp, layer, outer, L, min(h, 0.32 * m), vp)          # (giant letters are not that much deeper)
         doc.lit.append((sil, min(h, 0.42 * m)))
         line = off(sil, 0.016 * h)
         doc.add(layer, Shape(_to_path(line), fill=L.line, evenodd=True))
@@ -515,7 +576,7 @@ def _word(doc, rng, letters, L, h, W, H, layer="Logo", vp=None):
         if k < 1:
             break
         if all(math.dist((x, y), q[:2]) > 0.55 * h for q in doc.stars):
-            r = h * rng.uniform(0.13, 0.30) * min(1.5, 0.7 + 0.3 * L.spark)
+            r = min(h, 0.24 * m) * rng.uniform(0.13, 0.30) * min(1.5, 0.7 + 0.3 * L.spark)
             doc.stars.append((x, y, r))
             k -= 1
 
@@ -525,7 +586,7 @@ def _light(doc, glow, inside=None):
     if not glow or not doc.lit:
         return
     doc.shine = True
-    n = 13
+    n = 26
     for i in range(n):
         t = i / (n - 1)
         P = _join([off(S, (0.175 * (1 - t) ** 1.25 + 0.012) * h) for S, h in doc.lit])
@@ -541,7 +602,7 @@ def _sparkle(doc, L):
     for x, y, r in doc.stars:
         doc.add("Sparkle", Shape(_flare(x, y, r), fill=warm))
         doc.add("Sparkle", Shape(_flare(x, y, r * 0.78), fill="#FFFFFF"))
-        doc.add("Sparkle", Shape(circle(x, y, r * 0.13), fill="#FFFFFF"))
+        doc.add("Sparkle", Shape(circle(x, y, r * 0.085), fill="#FFFFFF"))
 
 
 # ---------------------------------------------------------------- what is behind it
@@ -639,13 +700,13 @@ def _behind(doc, rng, kind, W, H, L):
         field = Field(cols, 0.12 + 0.95 * np.clip(q - 0.22, 0, 1) + 0.10 * (1 - np.hypot(u, v)), wob, 0.09)
         glow = ("#FFFFFF", c[4])
     elif kind == "gold":
-        cols = _steps(["#050301", "#1D1204", "#4A2E08", "#8A5A10"], 22)
+        cols = _steps(["#050301", "#1D1204", "#4A2E08", "#8A5A10"], 60)
         field = Field(cols, 0.95 - 0.95 * np.hypot(u * 0.75, v) + 0.35 * (big - 0.5), wob, 0.07)
         glow = None
     else:
         c = rng.choice(SMOKE)
         c = L.mist or c
-        cols = _steps([mix(c[0], "#000000", 0.5), c[0], c[1], c[2]], 24)
+        cols = _steps([mix(c[0], "#000000", 0.5), c[0], c[1], c[2]], 64)
         field = Field(cols, 0.98 - 0.92 * np.hypot(u * 0.75, v), wob * 0 + 0.1, 0.07)
         glow = None
     F = np.clip(field.at(), 0, 0.999) * len(cols)
@@ -823,7 +884,8 @@ def _box(W, H, fx, fy, cy=0.5):
     return W / 2 - w / 2, H * cy - h / 2, W / 2 + w / 2, H * cy + h / 2
 
 
-def _tell(style, L, word, kind, W, H, doc, extra=()):
+def _reach(doc, W, H):
+    """Tell fire and lightning where the letters are."""
     from . import bolts
     shapes = [s for s, _h in doc.lit]
 
@@ -839,10 +901,14 @@ def _tell(style, L, word, kind, W, H, doc, extra=()):
             got |= one
         return got.astype(np.float32)
     bolts.tell(W, H, None, cover)
+
+
+def _tell(style, L, word, kind, W, H, doc, extra=()):
+    _reach(doc, W, H)
     nice = word.title()
     stone = {"diamond": "Diamond", "canary": "Yellow Diamond", "ruby": "Ruby Red", "emerald": "Emerald Green", "sapphire": "Sapphire Blue", "pink": "Pink Diamond", "purple": "Amethyst Purple", "black": "Black Diamond", "rainbow": "Rainbow Gemstone", "own": "Colored Gemstone"}[L.stone]
     metal = {"gold": "Gold", "silver": "Silver", "rose": "Rose Gold", "black": "Black Steel", "blue": "Blue Steel", "own": "Colored Metal"}[L.metal]
-    what = {"diamonds": f"{stone} and {metal}", "baguette": f"Baguette {stone} and {metal}", "glitter": f"{stone} Glitter and {metal}", "polished": f"Polished {metal}"}[L.face]
+    what = {"diamonds": f"{stone} and {metal}", "baguette": f"Baguette {stone} and {metal}", "glitter": f"{stone} Glitter and {metal}", "fine": f"Sparkling {stone} Glitter and {metal}", "polished": f"Polished {metal}"}[L.face]
     on = {"black": "on a Plain Background" if L.page else "on Black", "white": "on a Plain Background" if L.page else "on White", "fire": "Over Fire", "burst": "Over an Explosion", "smoke": "Over Colored Smoke", "gold": "Over Gold Dust", "night": "in the Dark"}[L.back]
     title = f"{nice} Bling Lettering, {what} {kind}, 3D Hip Hop Typography {on}, Nineties Rap Mixtape Style"
     return doc, _out(style, f"{nice} {what} Lettering", title, [f"{nice} Bling Text", f"{metal} {stone} Lettering", "Hip Hop Typography"], f"{nice} in heavy {what.lower()} letters that sparkle.",
@@ -855,6 +921,9 @@ def _simple(style, kind, L, rng, W, H, box, extra=()):
     glow = _behind(doc, rng, L.back, W, H, L)
     word = "Custom Logo" if _own(rng) else " ".join(lines)
     G = _stack(rng, lines[0], L, box, lines if len(lines) > 1 else None)
+    if G and not SOLID.get():                                                 # with its block it stands in the middle
+        d = -0.5 * L.lean[0] * min(max(h for _l, h in G), 0.32 * min(W, H))
+        G = [([move(g, d, 0) for g in letters], h) for letters, h in G]
     for letters, h in G:
         _word(doc, rng, letters, L, h, W, H)
     _light(doc, glow)
@@ -869,7 +938,8 @@ def bling_diamond(rng, W, H, pal=None):
 
 
 def bling_glitter(rng, W, H, pal=None):
-    L = _look(rng, ["glitter"], ["silver", "silver", "silver", "black", "blue", "gold"], ["shrikhand", "montserrat_bold", "bebas", "arvo", "shrikhand"], ["arc", "bridge", "rise", "bulge", "pinch", "straight"], ["deep", "deep", "down", "left", "right"],
+    new = params.get().word_set >= 16                                         # (designs made before stay the mosaic they were)
+    L = _look(rng, ["fine", "fine", "fine", "fine", "glitter"] if new else ["glitter"], ["silver", "silver", "silver", "black", "blue", "gold"], ["shrikhand", "montserrat_bold", "bebas", "arvo", "shrikhand"], ["arc", "bridge", "rise", "bulge", "pinch", "straight"], ["deep", "deep", "down", "left", "right"],
               ["burst", "burst", "smoke", "fire", "black", "night"], ["diamond"] * 5 + ["purple", "ruby", "sapphire", "canary", "rainbow"])
     x, y, q = L.lean
     L.lean, L.rim = (x * 1.35, y * 1.45, q * 1.3), 0.034
@@ -957,7 +1027,7 @@ def _tour(doc, rng, lines, L, W, H, box):
 
 
 def bling_tour(rng, W, H, pal=None):
-    L = _look(rng, ["diamonds"] * 4 + ["baguette", "glitter"], ["gold"] * 5 + ["silver", "rose"], ["arvo", "arvo", "arvo", "abril", "montserrat_bold", "shrikhand"], ["bridge", "bridge", "bridge", "arc", "bulge"], ["down", "down", "deep"],
+    L = _look(rng, ["diamonds"] * 4 + ["baguette", "fine" if params.get().word_set >= 16 else "glitter"], ["gold"] * 5 + ["silver", "rose"], ["arvo", "arvo", "arvo", "abril", "montserrat_bold", "shrikhand"], ["bridge", "bridge", "bridge", "arc", "bulge"], ["down", "down", "deep"],
               ["black", "black", "white", "white", "night", "smoke", "fire"], ["diamond"] * 7 + ["canary", "ruby", "sapphire"])
     lines = _three(rng)
     doc = _begin(W, H)
@@ -969,7 +1039,7 @@ def bling_tour(rng, W, H, pal=None):
 
 
 def bling_cover(rng, W, H, pal=None):
-    L = _look(rng, ["diamonds", "diamonds", "glitter", "baguette"], ["gold", "gold", "gold", "silver"], ["arvo", "arvo", "shrikhand", "abril", "montserrat_bold"], ["bridge", "arc", "bridge", "bulge", "rise"], ["down", "deep", "left"],
+    L = _look(rng, ["diamonds", "diamonds", "fine" if params.get().word_set >= 16 else "glitter", "baguette"], ["gold", "gold", "gold", "silver"], ["arvo", "arvo", "shrikhand", "abril", "montserrat_bold"], ["bridge", "arc", "bridge", "bulge", "rise"], ["down", "deep", "left"],
               ["fire", "fire", "fire", "burst", "smoke", "smoke"], ["diamond"] * 6 + ["canary", "ruby", "sapphire"])
     lines = _three(rng)
     doc = _begin(W, H)
@@ -1093,6 +1163,59 @@ def bling_chain(rng, W, H, pal=None):
     _light(doc, glow)
     _sparkle(doc, L)
     return _tell("bling_chain", L, "Custom Logo" if _own(rng) else " ".join(lines), "Name Pendant on a Heavy Link Chain", W, H, doc, ["necklace", "pendant", "chain", "nameplate"])
+
+
+def _pieces(U):
+    """The parts of a shape that hang together, each with its holes."""
+    o = pc.Pyclipper()
+    o.AddPaths(U, pc.PT_SUBJECT, True)
+    out, todo = [], list(o.Execute2(pc.CT_UNION, pc.PFT_NONZERO, pc.PFT_NONZERO).Childs)
+    while todo:
+        q = todo.pop()
+        out.append([q.Contour] + [c.Contour for c in q.Childs])
+        for c in q.Childs:
+            todo.extend(c.Childs)
+    return out
+
+
+def set_stones(rng, W, H, U, inf):
+    """A metal logo, thorns and all, set with stones: U is its shape. (metal.py asks, when bling_on says so)"""
+    how = params.get().bling_on
+    L = _look(rng, [how] if how in FACES and how != "auto" else ["diamonds"] * 4 + ["fine", "fine", "baguette", "polished"], ["gold", "gold", "gold", "silver", "silver", "black", "rose", "blue"], ["arvo"], ["straight"], ["down", "down", "deep", "left", "right"],
+              ["black", "black", "black", "night", "smoke", "smoke", "fire", "white", "burst"], ["diamond"] * 5 + ["ruby", "ruby", "emerald", "purple", "canary", "sapphire", "black"])
+    m = min(W, H)
+    U = pc.CleanPolygons(_join([U]), 0.0006 * m * SC)
+    U = [q for q in U if len(q) > 2]
+    if not U:
+        return None
+    area = sum(pc.Area(q) if pc.Orientation(q) else -abs(pc.Area(q)) for q in U) / SC ** 2
+    round_ = sum(math.dist(a, b) for q in U for a, b in zip(q, q[1:] + q[:1])) / SC
+    h = max(0.17 * m, min(0.36 * m, 11.0 * area / max(1.0, round_)))         # how high letters with strokes like these would be: the stones and the rim are made to that
+    a, b, c, d = [q / SC for q in bounds(U)]
+    f = min(1.0, 0.90 * W / (c - a), 0.86 * H / (d - b))                      # (it needs room for its rim, its block and to turn)
+    if f < 1:
+        T = lambda q: [(int((W / 2 + (x / SC - (a + c) / 2) * f) * SC), int((H / 2 + (y / SC - (b + d) / 2) * f) * SC)) for x, y in q]
+        U = [T(q) for q in U]
+    L.rim, L.thorny = 0.036, True
+    L.lean = tuple(q * k for q, k in zip(L.lean, (0.75, 0.75, 1)))
+    doc = _begin(W, H)
+    glow = _behind(doc, rng, L.back, W, H, L)
+    parts = [g for g in _pieces(U) if abs(pc.Area(g[0])) > (0.0025 * m * SC) ** 2]
+    _word(doc, rng, parts, L, h, W, H)
+    _light(doc, glow)
+    _sparkle(doc, L)
+    _reach(doc, W, H)
+    metal = {"gold": "Gold", "silver": "Silver", "rose": "Rose Gold", "black": "Black Steel", "blue": "Blue Steel", "own": "Colored Metal"}[L.metal]
+    stone = STONES.get(L.stone, "Colored stones").title()
+    what = {"diamonds": f"{stone} And {metal}", "baguette": f"Baguette {stone} And {metal}", "glitter": f"Glitter And {metal}", "fine": f"Sparkling Glitter And {metal}", "polished": f"Polished {metal}"}[L.face]
+    inf = dict(inf)
+    if inf.get("title_parts"):
+        title, shorts, desc = inf["title_parts"]
+        inf["title_parts"] = title.split(",")[0] + f", Iced Out In {what}, 3D Bling Band Logo, " + ",".join(title.split(",")[1:2]).strip(), [f"{what} Metal Logo", *shorts[:2]], desc.rstrip(".") + f", set in {what.lower()}."
+    tags = list(inf.get("tags", []))
+    inf["tags"] = tags[:5] + [q for q in ("bling", "rhinestone", "jewelry", metal.lower(), stone.lower(), "sparkle", "iced out", "3d") if q not in tags] + tags[5:]
+    inf["bg"] = doc.background
+    return doc, inf
 
 
 STYLES = {"bling_diamond": "Diamonds in gold letters", "bling_glitter": "Glitter letters with a deep block", "bling_tour": "Tour shirt: three stacked lines", "bling_cover": "Mixtape cover title", "bling_chain": "Name on a chain", "bling_gold": "Polished gold and chrome"}

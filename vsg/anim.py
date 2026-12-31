@@ -593,7 +593,7 @@ def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None
     time on Auto, never on Calm (then the clip loops seamlessly)."""
     from . import sway
     live = is_live(style, category) or bool(extra)
-    if motion in sway.SPINS and style not in sway.BLING:
+    if motion in sway.SPINS and style not in sway.BLING | sway.SOLID:
         motion = "auto"
     if motion in sway.TURNS:
         if sway.can(style) and opencv() is not None:
@@ -941,6 +941,11 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
         ex = top + (f"+{ex}" if ex else "")
     if effect and effect != "none":                              # a picture effect (see vidfx) comes under the extra
         ex = f"fx:{effect}" + (f"+{ex}" if ex else "")
+    jewel = sway.jewels(style, params)                           # letters set with stones
+    if motion in sway.SPINS and not jewel:
+        motion = "auto"
+    if jewel and motion == "auto" and _logo_move(params, style, seed) == "still":
+        motion = "none"
     p = plan(style, info0.get("kind"), motion, ex, category, seed, action if action in ("calm", "lively", "clay") else None, _logo_move(params, style, seed))
     if p is None:
         return None
@@ -950,7 +955,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
         k = math.sqrt(W * H / (a * b))
         W, H = int(round(a * k)), int(round(b * k))
         doc0, info0, meta0 = batch.make_one(mod, style, seed, W, H, mood, season, params)
-    if style in sway.BLING and _cv2 is not None and (camera in sway.TURNS or camera == "none"):      # as bodies, not as a picture of some
+    if jewel and _cv2 is not None and (camera in sway.TURNS or camera == "none"):      # as bodies, not as a picture of some
         from . import bling
         tok = bling.SOLID.set(True)
         try:
@@ -973,7 +978,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     enc, enc_name = _encoder_args(fmt, quality, encoder, ("page of dots" if _whole_page(params) else "dots") if dots else style)
     if encoder == "gpu" and enc_name != "NVENC" and fmt != "mov":
         enc_name = "x264 (no NVIDIA encoder found)"
-    gl = glow_amount(style, doc0.background) if glow and (camera not in sway.TURNS or style in sway.CARD) else 0.0      # (a glow would wash out the carved edges)
+    gl = glow_amount(style, doc0.background) if glow and not jewel and (camera not in sway.TURNS or style in sway.CARD) else 0.0      # (a glow would wash out the carved edges)
     # soft shading: the last steps are evened out in ten bits, with a grain that is too fine to see. It lies still: grain that
     # changes with every picture cannot be packed, and made the files up to thirty times bigger
     from .bands import soft, video_filter
@@ -999,7 +1004,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
                 frames = (sway.card(big, out_w, out_h, *sway.posed(params, i / n, seconds, camera)) for i in range(n))
             elif camera in sway.TURNS:
                 frames = sway.frames(doc0, out_w, out_h, n, seconds, stop, camera, style in sway.GRAF, params, bool(melts or burns or top))
-            elif style in sway.BLING and camera == "none" and _cv2 is not None:      # the letters stand still, their light and what is behind them don't
+            elif jewel and camera == "none" and _cv2 is not None:      # the letters stand still, their light and what is behind them don't
                 frames = sway.frames(doc0, out_w, out_h, n, seconds, stop, "rest", True, params, bool(melts or burns or top))
             else:
                 from . import bling
@@ -1109,7 +1114,7 @@ def preview_frame(args):
         key = (style, seed, W, H, mood, repr(season), repr(params), side, cam)
         if _SCENE.get("key") != key:
             from . import bling
-            tok = bling.SOLID.set(style in sway.BLING)
+            tok = bling.SOLID.set(sway.jewels(style, params))
             try:
                 d = draw(mod, style, seed, W, H, mood, season, params, None)[0]
             finally:

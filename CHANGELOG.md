@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.301.0
+
+- **Bling out your metal logos**: "💎 Bling it out" in the options of Metal logos sets any plain metal logo with stones, thorns, bat wings, bones and all, or your own logo overgrown with thorns. Round or long cut stones, glitter or polished metal; the stones, the metal, the block and what is behind it can be picked.
+- In videos they are solid like the bling letters: thick sides, stones that flash, all 3D moves and **Spin 360°**, with fire, lightning and the other effects on top.
+- **Fine sparkling glitter** for bling letters: tiny flakes that stay as small on a giant letter as on a little one, with a sheen that runs over them. The glitter of before is still there as "Glitter mosaic (big pieces)".
+- Bling letters look better large: smoother rims and sides, smaller hearts in the sparkles, softer glows and backgrounds, and the block of giant letters stays on the page.
+
 ## 1.300.1
 
 - **Spin 360° without a cut**: the word used to jump sideways when it was seen edge on and its front changed sides. It turns about its own middle now. When it can be read from both sides, the letters stay one solid piece while the word on the back takes over bit by bit. Both spins turn more evenly, and their previews are smoother and slower.

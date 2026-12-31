@@ -65,6 +65,9 @@ def settle(p, style, seed):
         return _with(p, out)
     if get("fx_all") != "auto":
         return p
+    from . import sway
+    if sway.jewels(style, p):                                                 # nobody wants his diamonds smeared by chance
+        return _with(p, {"fx_all": "none"})
     from .metal import STYLES
     g = random.Random(f"fx{style}{seed}")
     out = {"fx_all": "none"}
@@ -476,9 +479,15 @@ def takes(style):
     return _own(style) or not _never(style)
 
 
+def _set(style):
+    """A metal logo that is set with stones (bling.py): its parts are told apart like those of the bling letters."""
+    from . import sway
+    return style in sway.SOLID and sway.jewels(style, params.get())
+
+
 def _own(style):
     """Styles whose parts can be told apart."""
-    return style.startswith(("graf_", "bling_")) and style != "graf_lofi" or style in scenes() or style in parted()
+    return style.startswith(("graf_", "bling_")) and style != "graf_lofi" or _set(style) or style in scenes() or style in parted()
 
 
 _NEVER = set()
@@ -565,7 +574,7 @@ def dress(doc, info, style, seed):
         return doc
     if anim.t() is None and not anim.QUICK.get():
         fx, groups = _parts(doc, style, seed)
-        if fx and style.startswith(("graf_", "bling_")) and fx["page"] != "none":         # the wall goes on under the writing: that may float in a video
+        if fx and (style.startswith(("graf_", "bling_")) or _set(style)) and fx["page"] != "none":         # the wall goes on under the writing: that may float in a video
             back = Doc(doc.width, doc.height, doc.background)
             back.layers = [(n, list(L)) for n, L in doc.layers if n == "Wall"]
             vector(back, dict(fx, logo=fx["page"]), [], [], ("Page effect",) * 3)

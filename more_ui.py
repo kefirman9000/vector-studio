@@ -6,7 +6,7 @@ from tkinter import colorchooser, ttk
 from PIL import Image, ImageTk
 
 from vsg import params as params_
-from vsg import anim, batch, blaze, blobfx, bling, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, bricks7, clay, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, mosh, picks, press, radiant, radiant2, radiant3, ratings, trippy, versions, volt
+from vsg import anim, batch, blaze, blobfx, bling, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, bricks7, clay, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, mosh, picks, press, radiant, radiant2, radiant3, ratings, sway, trippy, versions, volt
 
 FAVORITES = "Favorites"
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "metal_laser", "metal_blaze", "liquid_mind", "bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold")        # styles that can take a logo of the user's own
@@ -43,7 +43,8 @@ _BOLT = ("Lightning", [("bolt_top", "Lightning", _turn(bolts.KINDS)), ("bolt_loo
 _MOVE = ("How the logo moves (videos)", [("logo_far", "How far", (0.3, 1.5)), ("logo_speed", "How fast", (0.4, 2.5))])
 _MELT = ("fx_mosh", "Glitch effects: how strong", (0.3, 2.5))
 _MOSH = ("Datamoshing", [("fx_mosh_way", "How it melts", _turn(mosh.WAYS)), ("fx_mosh_when", "When (videos)", _turn(mosh.WHEN)), ("fx_mosh_rot", "Its colors", _turn(mosh.ROT)), ("fx_mosh_size", "Its blocks", _turn(mosh.SIZE))])
-METAL = (("Effects", _POOL(press.LOGO_FX, {"The logo": "logo", "The balls or liquid": "balls", "The background": "page"}) + [("fx_quality", "Low quality: saved at", (0.2, 8.0)), _MELT, ("fx_all", "Whole picture", {"Random (mostly as drawn)": "auto", **_turn(press.LOGO_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.LOGO_FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
+_BLING = ("💎 Bling it out (plain logos)", [("bling_on", "Set it with stones", _turn(bling.SET)), ("bl_stone", "Stones", _turn(bling.STONES)), ("bl_metal", "Metal", _turn(bling.METALS)), ("bl_lean", "Block", _turn(bling.LEANS)), ("bl_back", "Behind it", _turn(bling.BACKS))])
+METAL = (_BLING, ("Effects", _POOL(press.LOGO_FX, {"The logo": "logo", "The balls or liquid": "balls", "The background": "page"}) + [("fx_quality", "Low quality: saved at", (0.2, 8.0)), _MELT, ("fx_all", "Whole picture", {"Random (mostly as drawn)": "auto", **_turn(press.LOGO_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.LOGO_FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
                       ("fx_page", "Background", _turn(press.LOGO_FX)), ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})]),
          ("Balls (styles that have them)", [("ball_kind", "Kind", _turn(geoart98.KINDS)), ("ball_move", "What they do", _turn(geoart98.MOVES)),
                                             ("eye_look", "Eyes", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS)), ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})]),
@@ -1344,6 +1345,8 @@ class MoreMode:
         if self.s_cat.get() != "Metal band logos":
             return None
         now, out = self._metal_now(), None
+        if now["bling_on"] != "none":
+            return sorted(sway.SOLID)
         if any(now[k] != "auto" for k in ("ball_kind", "ball_move", "ball_many")) or now["ball_scale"] != 1.0:
             out = [k for k in HAS_BALLS if k != "dot_eyes" or now["ball_kind"] in ("auto", "eye")]
         if now["fx_balls"] != "none":

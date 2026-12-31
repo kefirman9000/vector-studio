@@ -22,6 +22,12 @@ CARD_ROOM, CARD_TURN = 1.17, math.radians(11)
 ROOM = 1.30                                                                   # how much larger a page is drawn, so that its ends never show
 
 
+def jewels(style, params):
+    """Is this design set with stones, a body for bling3d.py?"""
+    on = params.get("bling_on", "none") if isinstance(params, dict) else getattr(params, "bling_on", "none")
+    return style in BLING or style in SOLID and (on or "none") != "none"
+
+
 def asked(params):
     """The choice that a design was made with."""
     return (params.get("logo_move", "auto") if isinstance(params, dict) else getattr(params, "logo_move", "auto")) or "auto"
@@ -34,7 +40,7 @@ def can(style):
 def way(params, style, seed):
     """What the logo of this design does: what was chosen, or one of the ways by chance. "auto": as it was before there was a choice of ways."""
     how = asked(params)
-    if how in SPINS and style not in BLING:
+    if how in SPINS and not jewels(style, params):
         how = "circle"
     if how != "auto" or not can(style):
         return how
@@ -45,7 +51,7 @@ def way(params, style, seed):
     g = random.Random(f"way{style}{seed}")
     if style in CARD and g.random() < 0.25:                                   # (they have enough going on: now and then the frame stays put)
         return how
-    if style in BLING and g.random() < 0.2:
+    if jewels(style, params) and g.random() < 0.2:
         return g.choice(["spin", "spin", "spin_back"])
     return g.choice(["tilt", "tilt", "float", "float", "circle", "circle", "hover", "wiggle", "nod", "bang"])
 

@@ -8,7 +8,7 @@ import random
 
 import pyclipper as pc
 
-from . import params
+from . import metalfin, params
 from .core import Doc, mix
 from .geoart import AND, SUB, _clip, _out, _page, _rot
 from .geoart12 import Kit
@@ -311,6 +311,8 @@ def metal_bones(rng, W, H, pal=None):
     whole = _union([r for q in L for r in q[0] if pc.Area(r) > 0])
     halo = [(off(whole, (0.3 - 0.26 * i / 14) * k.U), mix(bg, glow, (i + 1) / 15)) for i in range(15)]
     L, _f = fit(halo + L, W, H, 0.92, 0.86)
+    if metalfin.CATCH:                                                        # (only the shape is wanted)
+        metalfin.CATCH[-1].append(_union([r for P, c in L[len(halo):] if c == bone for r in _pos(P)]))
     for P, c in L:
         k.put(_clip(P, page, AND), c)
     nice = word.title()
@@ -471,6 +473,8 @@ def metal_steel(rng, W, H, pal=None):
     out, sc = fit(lay, W, H, 0.9, 0.84)
     s, m = sc * k.U, min(W, H)
     U = out[0][0]
+    if metalfin.CATCH:
+        metalfin.CATCH[-1].append(U)
     x0, y0, x1, y1 = [q / SC for q in bounds(U)]
     put = lambda P, c: P and k.put(_clip(P, page, AND), c)
     for i in range(30):                                                       # a glow behind
