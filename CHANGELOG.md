@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.307.0
+
+- **New style: Dog tags on a chain**: your words, or a sign and a word, raised on two tags with stones all round, on a chain of little balls.
+- **New style: Record label badge**: a name in front of a record, with words that run round its rim. Type three lines (over / name / under) to say it all yourself.
+- **New looks for the letters**: black with glowing cracks (fire, or green, blue, purple and pink with the stones of that color), and painted letters with rows of light bulbs. For blinged metal logos too.
+- **New backgrounds**: brick wall, crumpled gold foil, a city at night, and beams of light.
+- **New edge for the covers**: a carved gold frame with a stone at every corner.
+- **More things that hover**: padlocks, boomboxes, pagers and dog tags.
+
 ## 1.306.0
 
 - **Full backgrounds for the bling covers, skies and diamond floors**: "Edge" chooses between the black border, a background that fills the whole page, or a full background with the frame of stones on it.

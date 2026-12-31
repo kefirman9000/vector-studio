@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.307.0": [("Bling lettering", "bling_tags"), ("Bling lettering", "bling_label")],
     "1.305.0": [("Bling lettering", "bling_duo"), ("Bling lettering", "bling_sign")],
     "1.304.0": [("Bling lettering", "bling_medal"), ("Bling lettering", "bling_gold")],
     "1.299.0": [("Bling lettering", "bling_" + k) for k in ("diamond", "glitter", "tour", "cover", "chain", "gold")],

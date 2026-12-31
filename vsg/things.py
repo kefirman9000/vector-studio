@@ -15,9 +15,9 @@ STEEL = ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFF
 INK = "#0A0610"
 SIGNS = {"biohazard": "Biohazard signs", "radio": "Radioactive signs", "volt": "High voltage signs", "fire": "Flammable signs", "poison": "Poison signs", "aim": "Crosshairs", "skull": "Skulls", "crown": "Crowns", "dollar": "Dollar signs", "star": "Stars", "grill": "Grills (gold teeth)"}
 KINDS = {"hazard": "Hazard signs, mixed", **{"s_" + k: v for k, v in SIGNS.items()}, "diamond": "Cut diamonds", "ring": "Diamond rings", "coin": "Gold coins", "bar": "Gold bars", "cash": "Stacks of cash", "tape": "Cassettes", "record": "Records",
-         "cd": "CDs", "speaker": "Speakers", "mic": "Microphones", "wheel": "Spinning rims", "eight": "8-balls", "card": "Playing cards", "street": "All street things mixed"}
+         "cd": "CDs", "speaker": "Speakers", "mic": "Microphones", "wheel": "Spinning rims", "eight": "8-balls", "lock": "Padlocks", "boombox": "Boomboxes", "pager": "Pagers", "tag": "Dog tags", "card": "Playing cards", "street": "All street things mixed"}
 HAZARD = ["s_biohazard", "s_radio", "s_volt", "s_fire", "s_poison"]
-STREET = ["diamond", "ring", "coin", "bar", "cash", "tape", "tape", "record", "cd", "speaker", "mic", "wheel", "eight", "card", "s_dollar", "s_crown", "s_skull", "s_grill"]
+STREET = ["diamond", "ring", "coin", "bar", "cash", "tape", "tape", "record", "cd", "speaker", "mic", "wheel", "eight", "boombox", "pager", "lock", "tag", "card", "s_dollar", "s_crown", "s_skull", "s_grill"]
 FINISH = {"auto": "Random", "gold": "Gold", "chrome": "Chrome", "stones": "Set with stones"}
 
 
@@ -482,4 +482,109 @@ def card(P, x, y, r, t, own, C, turns, finish=None):
     _plate(P, x, y, r, way, [_rect(w, h, 0.09)], art, 0.014, ["#8A867C", "#D6D2C6"], 0.035)
 
 
-MAKE = {"diamond": diamond, "ring": ring, "coin": coin, "bar": bar, "cash": cash, "tape": tape, "record": record, "cd": cd, "speaker": speaker, "mic": mic, "wheel": wheel, "eight": eight, "card": card, **{"s_" + k: sign(k) for k in SIGNS}}
+def lock(P, x, y, r, t, own, C, turns, finish=None):
+    ramp = STEEL if finish == "chrome" or finish == "stones" and own % 2 else GOLD
+    way = _sway(own, t, turns, 0.55)
+    bow = lambda q: [(q * math.cos(a), -0.30 + 1.05 * q * math.sin(a)) for a in (math.pi + math.pi * i / 24 for i in range(25))]
+    arch = lambda a, b: bow(a) + [(a, 0.0), (b, 0.0)] + bow(b)[::-1] + [(-b, 0.0), (-a, 0.0)]
+    _plate(P, x, y, r, way, [arch(0.56, 0.36)], [([arch(0.55 - 0.02 * i, 0.55 - 0.02 * i - 0.024)], STEEL[c]) for i, c in enumerate((1, 2, 4, 6, 5, 4, 3, 2, 1))], 0.10, STEEL)
+    lie = 2.4 * math.sin(way[0]) + own % 5
+    art = [([_rect(0.80, 0.52, 0.10, 0, 0.45)], ramp[3])]
+    for i in range(14):
+        a = -0.78 + 1.56 * i / 14
+        art.append(([_rect(1.56 / 28 + 0.004, 0.50 if 0 < i < 13 else 0.44, 0, a + 1.56 / 28, 0.45)], _tone(ramp[1:6], 0.55 + 0.42 * math.sin(3.1 * a + lie) + 0.12 * math.sin(8 * a - lie))))
+    art += [([_rect(0.80, 0.52, 0.10, 0, 0.45), _rect(0.765, 0.485, 0.08, 0, 0.45)[::-1]], ramp[5]), ([_round(0.155, 24, 0, 0.36)], ramp[1]), ([_round(0.125, 24, 0, 0.36), [(-0.045, 0.40), (0.045, 0.40), (0.085, 0.70), (-0.085, 0.70)]], INK)]
+    if finish == "stones":
+        L = [(-0.68 + 1.36 * i / 13, y0) for i in range(14) for y0 in (0.03, 0.87)] + [(s * 0.68, 0.03 + 0.84 * j / 8) for j in range(1, 8) for s in (-1, 1)]
+        for s, d in ((1.0, 0), (0.76, 1), (0.40, 2)):
+            by = {}
+            for i, (a, b) in enumerate(L):
+                k = max(0, min(5, int(6 * (0.45 + 0.34 * math.sin(4 * lie + i * 2.1))) + d - 1))
+                by.setdefault(C[k], []).append(_round(0.047 * s, 9, a - 0.008 * d, b - 0.008 * d))
+            art += [(q, c) for c, q in by.items()]
+    _plate(P, x, y, r, way, [_rect(0.80, 0.52, 0.10, 0, 0.45)], art, 0.20, ramp)
+
+
+def _tone(ramp, v):
+    v = max(0.0, min(0.999, v)) * (len(ramp) - 1)
+    return mix(ramp[int(v)], ramp[int(v) + 1], round((v - int(v)) * 5) / 5)
+
+
+def boombox(P, x, y, r, t, own, C, turns, finish=None):
+    a, b, c = _sway(own, t, turns, 0.45)
+    way = (a, b, 0.7 * c)
+    ramp = GOLD if own % 3 == 0 else STEEL
+    push = 1 + 0.06 * max(0.0, math.sin(TAU * 8 * turns * t + own)) ** 2
+    grip = [(-0.66, -0.40), (-0.66, -0.66), (-0.58, -0.74), (0.58, -0.74), (0.66, -0.66), (0.66, -0.40), (0.56, -0.40), (0.56, -0.60), (0.52, -0.64), (-0.52, -0.64), (-0.56, -0.60), (-0.56, -0.40)]
+    _plate(P, x, y, r, way, [grip], [([grip], ramp[3])], 0.05, ramp)
+    art = [([_rect(1.0, 0.50, 0.06, 0, 0.06)], ramp[2]), ([_rect(0.965, 0.465, 0.05, 0, 0.06)], "#1B1D25"), ([_rect(0.965, 0.10, 0.03, 0, -0.30)], ramp[3]), ([_rect(0.40, 0.045, 0.01, -0.46, -0.30)], "#0B0C10"), ([_rect(0.37, 0.016, 0, -0.46, -0.30)], C[4]), ([_rect(0.012, 0.045, 0, -0.62 + 0.24 * (own % 5) / 5, -0.30)], "#FF3B30")]
+    art += [([_rect(0.036, 0.040, 0.008, 0.10 + 0.105 * i, -0.30) for i in range(5)], ramp[1]), ([_rect(0.028, 0.026, 0.006, 0.10 + 0.105 * i, -0.308) for i in range(5)], ramp[5]), ([_round(0.055, 20, 0.78, -0.30)], ramp[1]), ([_round(0.043, 20, 0.775, -0.305)], ramp[5])]
+    for s in (-1, 1):
+        for q, col in ((0.335, ramp[1]), (0.32, ramp[4]), (0.295, "#0B0C10"), (0.27 * push, "#2C2F39"), (0.245 * push, "#15161C"), (0.215 * push, C[1]), (0.17 * push, C[2]), (0.12 * push, C[1]), (0.075, ramp[2]), (0.055, ramp[5])):
+            art.append(([_round(q, 30, s * 0.61, 0.17)], col))
+    spin = TAU * 3 * turns * t
+    art += [([_rect(0.235, 0.20, 0.03, 0, 0.12)], ramp[3]), ([_rect(0.205, 0.17, 0.02, 0, 0.12)], "#0B0C10"), ([_rect(0.185, 0.115, 0.015, 0, 0.12)], C[3]), ([_rect(0.13, 0.045, 0.04, 0, 0.12)], "#F4EEDC")]
+    for s in (-1, 1):
+        art += [([_round(0.033, 14, s * 0.085, 0.12)], "#15161C"), ([[(s * 0.085 + 0.033 * k * math.cos(spin + TAU * i / 12), 0.12 + 0.033 * k * math.sin(spin + TAU * i / 12)) for i, k in enumerate((1, 0.5) * 6)]], "#F4EEDC")]
+    for i in range(7):                                                        # the bars that dance to it
+        h = 0.02 + 0.06 * abs(math.sin(TAU * 4 * turns * t + i * 1.7 + own))
+        art.append(([[(-0.19 + 0.055 * i, 0.46), (-0.15 + 0.055 * i, 0.46), (-0.15 + 0.055 * i, 0.46 - h), (-0.19 + 0.055 * i, 0.46 - h)]], ["#38E07A", "#38E07A", "#9CF03C", "#FFD23C", "#FFD23C", "#FF8A1E", "#FF3B30"][i]))
+    _plate(P, x, y, r, way, [_rect(1.0, 0.50, 0.06, 0, 0.06)], art, 0.17, ["#0B0C10", ramp[1]])
+
+
+def pager(P, x, y, r, t, own, C, turns, finish=None):
+    way = _sway(own, t, turns, 0.55)
+    body = C if own % 3 == 0 else ["#07080C", "#15161C", "#2C2F39", "#4A4E5C", "#8A90A0", "#FFFFFF"]
+    lit = math.sin(TAU * 3 * turns * t + own) > -0.4
+    art = [([_rect(0.92, 0.60, 0.16)], body[2]), ([_rect(0.92, 0.60, 0.16), _rect(0.87, 0.55, 0.13)[::-1]], body[3]), ([_rect(0.74, 0.25, 0.05, 0, -0.17)], "#08090C"), ([_rect(0.69, 0.20, 0.03, 0, -0.17)], "#B6E86A" if lit else "#6E8C48")]
+    seg = {"0": "abcdef", "1": "bc", "4": "bcfg", "7": "abc", "9": "abcdfg", "3": "abcdg"}
+    for i, n in enumerate(("901", "404", "143", "770", "411", "007")[own % 6]):    # numbers of the old days
+        cx, w, h, e = -0.32 + 0.32 * i, 0.085, 0.135, 0.017
+        bar = dict(a=(0, -h, w, e), d=(0, h, w, e), g=(0, 0, w, e), f=(-w, -h / 2, e, h / 2), e=(-w, h / 2, e, h / 2), b=(w, -h / 2, e, h / 2), c=(w, h / 2, e, h / 2))
+        art.append(([_rect(q[2], q[3], 0, cx + q[0], -0.17 + q[1]) for q in (bar[k] for k in seg[n])], "#20300E" if lit else "#46592E"))
+    for i, w in enumerate((0.13, 0.13, 0.24)):
+        cx = (-0.52, -0.16, 0.42)[i]
+        art += [([_rect(w, 0.085, 0.05, cx, 0.32)], body[0]), ([_rect(w - 0.015, 0.068, 0.045, cx - 0.004, 0.313)], C[3] if i == 2 else body[4])]
+    _plate(P, x, y, r, way, [_rect(0.92, 0.60, 0.16)], art, 0.16, body)
+
+
+def tag(P, x, y, r, t, own, C, turns, finish="gold"):
+    ramp = STEEL if finish == "chrome" or own % 2 else GOLD
+    way = _sway(own, t, turns, 0.62)
+    hole = _round(0.085, 20, 0, -0.76)
+    body, lie = [_rect(0.62, 0.97, 0.36), hole[::-1]], 2.4 * math.sin(way[0]) + own % 5
+    art = [(body, ramp[4]), ([_rect(0.54, 0.89, 0.30), hole[::-1]], ramp[1])]
+    F = _int([_rect(0.52, 0.87, 0.29), hole[::-1]])
+    for i in range(12):
+        a = -1.3 + 2.6 * i / 12
+        o = pc.Pyclipper()
+        o.AddPaths(F, pc.PT_SUBJECT, True)
+        o.AddPaths(_int([[(a - 0.4, -1), (a - 0.4 + 0.222, -1), (a + 0.4 + 0.222, 1), (a + 0.4, 1)]]), pc.PT_CLIP, True)
+        Q = o.Execute(pc.CT_INTERSECTION, pc.PFT_EVENODD, pc.PFT_NONZERO)
+        if Q:
+            art.append((_real(Q), _tone(ramp[2:6], 0.45 + 0.40 * math.sin(3 * a + lie) + 0.15 * math.sin(8 * a - lie))))
+    kind = ("star", "skull", "dollar", "crown", "biohazard")[own % 5]
+    for d, c in ((0.018, ramp[0]), (0.0, ramp[1])):
+        art.append(([[(0.40 * a + d, 0.08 + 0.40 * b + d) for a, b in q] for q in _sign(kind)[1]], c))
+    if finish == "stones":
+        E = _rect(0.575, 0.925, 0.33)
+        D = [0.0]
+        for p, q in zip(E, E[1:] + E[:1]):
+            D.append(D[-1] + math.dist(p, q))
+        L = []
+        for i in range(34):
+            s = D[-1] * i / 34
+            j = max(k for k in range(len(E)) if D[k] <= s)
+            p, q = E[j], E[(j + 1) % len(E)]
+            f = (s - D[j]) / max(1e-9, D[j + 1] - D[j])
+            L.append((p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f))
+        for s, d in ((1.0, 0), (0.76, 1), (0.40, 2)):
+            by = {}
+            for i, (a, b) in enumerate(L):
+                k = max(0, min(5, int(6 * (0.45 + 0.34 * math.sin(4 * lie + i * 2.1))) + d - 1))
+                by.setdefault(C[k], []).append(_round(0.062 * s, 9, a - 0.01 * d, b - 0.01 * d))
+            art += [(q, c) for c, q in by.items()]
+    _plate(P, x, y, r, way, body, art, 0.05, ramp)
+
+
+MAKE = {"lock": lock, "boombox": boombox, "pager": pager, "tag": tag, "diamond": diamond, "ring": ring, "coin": coin, "bar": bar, "cash": cash, "tape": tape, "record": record, "cd": cd, "speaker": speaker, "mic": mic, "wheel": wheel, "eight": eight, "card": card, **{"s_" + k: sign(k) for k in SIGNS}}

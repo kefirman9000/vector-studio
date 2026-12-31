@@ -73,7 +73,7 @@ def plan(seed, W, H, kind, taken, hits, stones, params, edge=0.0, heart=None):
         pool += ["disco", "disco"]
     if params.word_set >= 18:
         pool += ["diamond", "s_biohazard", "s_radio", "s_skull", "record", "tape", "coin", "s_dollar"]
-    sets = {"mixed": pool, "hazard": things.HAZARD, "street": things.STREET}
+    sets = {"mixed": pool, "hazard": things.HAZARD, "street": things.STREET if params.word_set >= 20 else [q for q in things.STREET if q not in ("boombox", "pager", "lock", "tag")]}
     few = {k: g.sample(q, len(q)) for k, q in sets.items()}                   # each of them once, before any comes again
     more = params.bl_more if params.bl_more in MORE and params.bl_more not in ("none", kind) and kind not in CLEAR else None
     draw = lambda k, i: k if k not in sets else g.choice(pool) if k == "mixed" and params.word_set < 18 else few[k][i % len(few[k])]

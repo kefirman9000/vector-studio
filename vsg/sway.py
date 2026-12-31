@@ -5,7 +5,7 @@ import random
 
 from .core import Doc, Shape, hex_to_rgb, luminance
 
-BLING = {"bling_" + k for k in ("diamond", "glitter", "tour", "cover", "chain", "gold", "medal", "duo", "sign")}      # letters set with stones (bling.py)
+BLING = {"bling_" + k for k in ("diamond", "glitter", "tour", "cover", "chain", "gold", "medal", "duo", "sign", "tags", "label")}      # letters set with stones (bling.py)
 SOLID = {"metal_slam", "metal_roots", "metal_drip", "metal_barbed", "metal_blade", "metal_web", "metal_flame", "metal_hair", "metal_cells", "metal_black", "metal_bones",
          "metal_steel", "metal_gore", "metal_own"}
 GRAF = {"graf_" + k for k in ("dither", "dissolve", "ink", "glitch", "tag", "throw", "piece", "wild", "double")} | BLING      # writing that floats before its wall
@@ -55,7 +55,7 @@ def way(params, style, seed):
     if style in CARD and g.random() < 0.25:                                   # (they have enough going on: now and then the frame stays put)
         return how
     if jewels(style, params) and new >= 17 and g.random() < 0.45:
-        return g.choice(["swing", "swing", "swing", "sweep"] if style in ("bling_chain", "bling_medal") else ["sweep", "sweep", "beat", "slam", "screw"])
+        return g.choice(["swing", "swing", "swing", "sweep"] if style in ("bling_chain", "bling_medal", "bling_tags") else ["sweep", "sweep", "beat", "slam", "screw"])
     return g.choice(["tilt", "tilt", "float", "float", "circle", "circle", "hover", "wiggle", "nod", "bang"])
 
 
