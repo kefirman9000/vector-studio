@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.322.0
+
+- **New style: Surreal 3D heads** (Underground), thirteen of them: liquid chrome, half face half skull, a peeled ribbon, slabs that slide apart, paint running down, melting into a puddle, cracks filled with gold, cut crystal, blown to pieces by the wind, three faces in one, an open head with something floating in it, set in letters, and big pixels.
+- **New style: Many 3D heads** (Underground): a pop art grid, four or three of them, every one something else, or one head with a trail of colored echoes.
+- "How far it goes" makes them wilder or calmer. In videos all of them turn as true solids.
+- **The head is truer again**, in every style that has it: fitted to two new full 3D scans, with real ears, a truer nose, mouth, brow and jaw.
+- **New glasses**, square with round corners, as sunglasses or as clear glasses ("Glasses").
+
 ## 1.321.0
 
 Seven more toy ways to write. Type a word, or take a logo of your own.

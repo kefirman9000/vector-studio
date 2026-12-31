@@ -313,6 +313,9 @@ class RenderParams:
     ug_bleed: float = 1.0        # underground styles, 1 = as designed: how far ink soaks into the paper (0 - 2.6)
     ug_curl: float = 1.0        # underground styles, 1 = as designed: how much flames curl (0 - 3)
     ug_brow: str = "auto"   # underground.OPTIONS
+    ug_wild: str = "auto"   # underground.OPTIONS
+    ug_many: str = "auto"   # underground.OPTIONS
+    ug_c_wild: str = "auto"   # underground.OPTIONS
     ug_c_form: str = "auto"   # underground.OPTIONS
     ug_c_toy: str = "auto"   # underground.OPTIONS
     ug_glasses: str = "auto"   # underground.OPTIONS

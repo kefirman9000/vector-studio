@@ -339,24 +339,36 @@ def beard(p, skin):
     top = np.interp(a, (0.0, 0.10, 0.22, 0.36, 0.60, 0.90, 1.15, 1.32, 1.5), (-0.270, -0.272, -0.300, -0.330, -0.290, -0.215, -0.120, 0.03, 0.12)).astype(F32)
     low = np.interp(a, (0.0, 0.5, 1.0, 1.45), (-0.750, -0.700, -0.560, -0.420)).astype(F32)
     k = np.maximum(y + DROP - top, np.maximum((a - 1.50) * 0.40, low - y))
-    lips = ell(p, (0, -0.382 - DROP + (0 if DROP else 0.036), 0.50), (0.142 if DROP else 0.150, 0.050 if DROP else 0.042, 0.20))
+    lips = ell(p, (0, -0.382 - DROP + (0 if DROP else 0.040), 0.50), (0.142 if DROP else 0.150, 0.050 if DROP else 0.050, 0.20))
     n = 0.0022 * np.sin(a * 62 + 4 * np.sin(y * 9 + a * 3) + 2 * np.sin(y * 31)) + 0.0016 * np.sin(a * 137 + y * 40 + 3 * np.sin(y * 23))
     thick = 0.016 + 0.022 * np.clip((-0.42 - y) / 0.25, 0, 1) + 0.010 * np.exp(-(((y + 0.31 + DROP) / 0.05) ** 2 + (ax / 0.16) ** 2))
     if not DROP:
         thick = thick + 0.010 * np.clip((a - 0.35) / 0.35, 0, 1) * np.clip((-0.12 - y) / 0.2, 0, 1)      # fuller at the jaw
     d = smax(smax(skin - thick + n, k * 0.8, 0.030), -lips, 0.015)
-    return d if DROP else smax(d, -ell(sym(p), (0.565, -0.085, -0.185), (0.135, 0.235, 0.150)), 0.02)
+    return d if DROP else smax(d, -ell(sym(p), (0.565, -0.120, -0.130), (0.160, 0.215, 0.165)), 0.02)
 
 
 # ---------------------------------------------------------------- things to wear, and whole people
-def shades(p):
-    p = p + V(0, DROP, 0).astype(F32)
+def shades(p, clear=False, thick=0.0):
+    """Glasses after a pair that the owner wears: square with round corners, wider at the top, a thin rim, a low bridge and slim straight temples. clear: without the dark
+    lenses. thick: added all round, where they would be too thin to show."""
     s = sym(p)
-    L = ell(s, (0.200, 0.018, 0.43), (0.215, 0.158, 0.190), ry(0.30) @ rz(0.10))
-    L = smax(L, 0.43 - s[:, 2] - 0.55 * s[:, 0], 0.02)
-    d = np.minimum(L, cone(p, (-0.07, 0.085, 0.575), (0.07, 0.085, 0.575), 0.018, 0.018))
-    arm = np.minimum(cone(s, (0.35, 0.078, 0.43), (0.485, 0.072, 0.27), 0.020, 0.020), cone(s, (0.485, 0.072, 0.27), (0.535, 0.062, 0.10), 0.020, 0.018))
-    return np.minimum(d, np.minimum(arm, cone(s, (0.535, 0.062, 0.10), (0.500, 0.050, -0.04), 0.018, 0.015)))
+    ax, y = s[:, 0], p[:, 1] + 0.004
+    w = p[:, 2] - (0.594 - 0.215 * ax - 0.12 * ax * ax + 0.075 * (y - 0.03))                 # they curve round the face a little, and lean
+    u, v = np.abs(ax - 0.212 - 0.045 * (y - 0.03)), y - 0.034 + 0.10 * (ax - 0.212) ** 2
+    r = 0.060
+    a, b = u - (0.139 + 0.10 * v) + r, np.abs(v) - 0.121 + r
+    q = np.sqrt(np.maximum(a, 0) ** 2 + np.maximum(b, 0) ** 2) + np.minimum(np.maximum(a, b), 0) - r      # from the outline of a lens
+    d = smax(np.abs(q - 0.004) - 0.0105 - 0.004 * np.clip(v / 0.1, -0.5, 1), np.abs(w) - 0.015, 0.008)
+    if not clear:
+        d = np.minimum(d, np.maximum(q, np.abs(w + 0.004) - 0.006))
+    d = smin(d, cone(s, (0.0, 0.112, 0.598), (0.075, 0.094, 0.584), 0.0125, 0.0125), 0.010)            # the bridge
+    t = p * V(1, 0.60, 1).astype(F32)                                                        # flat temples
+    t[:, 0] = ax
+    k = lambda x0, y0, z0, x1, y1, z1, r0, r1: cone(t, (x0, y0 * 0.60, z0), (x1, y1 * 0.60, z1), r0, r1)
+    arm = np.minimum(k(0.362, 0.118, 0.500, 0.402, 0.112, 0.462, 0.014, 0.014), k(0.402, 0.112, 0.462, 0.512, 0.092, 0.120, 0.014, 0.013))
+    arm = np.minimum(arm, np.minimum(k(0.512, 0.092, 0.120, 0.528, 0.080, -0.130, 0.013, 0.013), k(0.528, 0.080, -0.130, 0.492, -0.020, -0.290, 0.013, 0.012)))
+    return np.minimum(d, arm) - F32(thick)
 
 
 def _hair(p, kind="crop"):
@@ -402,7 +414,7 @@ def _on(p, skin, kind):
     """Hair that lies on the modelled head."""
     s, y, z = sym(p), p[:, 1], p[:, 2]
     ax = s[:, 0]
-    ears = ell(s, (0.585, -0.055, -0.224), (0.160, 0.255, 0.180))
+    ears = ell(s, (0.585, -0.085, -0.190), (0.165, 0.235, 0.185))
     line = np.interp(z, (-0.78, -0.40, -0.25, -0.09, -0.01, 0.07, 0.15, 0.24, 0.33, 0.42), (-0.37, -0.335, -0.10, -0.12, -0.11, 0.06, 0.24, 0.375, 0.465, 0.49)).astype(F32)
     line = line + 0.05 * np.exp(-((ax - 0.27) / 0.07) ** 2) * (z > 0.2)                      # a little further back over the temples
     deep = {"buzz": 0.016, "swept": 0.030, "crop": 0.040, "long": 0.055, "mohawk": 0.0}[kind]
@@ -484,15 +496,15 @@ _BLOCKS = {}
 
 def block(key, f):
     if key not in _BLOCKS:
-        if len(_BLOCKS) > 5:
+        if len(_BLOCKS) > 11:
             _BLOCKS.clear()
         _BLOCKS[key] = Block(f)
     return _BLOCKS[key]
 
 
-def look(f, R, rot=np.eye(3), scale=1.0, at=(0, 0), steps=70, near=1.8, light=(-0.55, 0.65, 0.62), key=None):
+def look(f, R, rot=np.eye(3), scale=1.0, at=(0, 0), steps=70, near=1.8, light=(-0.55, 0.65, 0.62), key=None, fine=3):
     """Ray marching over the grid R. Returns shade 0..1, edge distance-ish mask, normal, hollow (0 open .. 1 deep), depth, points.
-    key: the name of the solid in a video, whose frames then share one Block."""
+    key: the name of the solid in a video, whose frames then share one Block. fine: how many exact steps the last bit takes there."""
     X, Y = (R.X - at[0]) / scale, -(R.Y - at[1]) / scale
     sh = X.shape
     M = rot.astype(F32)
@@ -528,6 +540,14 @@ def look(f, R, rot=np.eye(3), scale=1.0, at=(0, 0), steps=70, near=1.8, light=(-
             d = true(P[on])
             P[on, 2] -= d * 0.9
         hit[on] = np.abs(d) < 0.008
+        on = on[np.abs(d) >= 0.004]
+        for _ in range(3, fine):                                                           # where it is seen from low down that takes more steps
+            if not len(on):
+                break
+            d = true(P[on])
+            P[on, 2] -= np.maximum(d, -0.02) * 1.1
+            hit[on] = (np.abs(d) < 0.008) & (P[on, 2] > -1.6)
+            on = on[np.abs(d) >= 0.004]
     Q = P[hit]
     if not len(Q):                                                                         # nothing of it on this part of the page
         return {**{k: np.zeros(sh, F32) for k in ("shade", "ao", "nz", "ny", "nx")}, "at": np.zeros((*sh, 3), F32), "mask": hit.reshape(sh)}

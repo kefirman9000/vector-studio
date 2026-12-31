@@ -19,10 +19,10 @@ INKED = {"Ink": ("#F1ECE0", "#17181C", "#F1ECE0", "#E4472B"), "Navy": ("#F4E9D2"
          "Rust": ("#1C1210", "#FF7A3C", "#7A2A1B", "#FFE0B0"), "Rose": ("#3A0D22", "#FFB3C7", "#D23A6E", "#FFF1E6"), "Mint": ("#E4F3EA", "#14463A", "#8FD3B6", "#F26B4E")}
 
 
-def _head(shape, grown, glasses, brows):
+def _head(shape, grown, glasses, brows, thick=0.0):
     """(every solid of it, what they are: 0 skin, 1 hair, 2 glasses, 3 beard)"""
     cut = {"buzz": "buzz", "hair": "swept", "both": "swept"}.get(grown)
-    worn = [(1, lambda p, s: S.hair(p, cut, s))] * bool(cut) + [(1, S.brows)] * brows + [(2, lambda p, s: S.shades(p))] * glasses + [(3, S.beard)] * (grown in ("beard", "both"))
+    worn = [(1, lambda p, s: S.hair(p, cut, s))] * bool(cut) + [(1, S.brows)] * brows + [(2, lambda p, s: S.shades(p, glasses == "clear", thick))] * bool(glasses) + [(3, S.beard)] * (grown in ("beard", "both"))
 
     def solids(p):
         skin = S.reference_head(p, shape)
@@ -148,10 +148,10 @@ def head_forms(rng, W, H, pal=None):
     from .underground import BROWS, GROWN, _all, _dial, _look, _moment, _one, _pick, _pose, _say  # noqa: F401
     made, view = _one(rng, "ug_made", MADE), _one(rng, "ug_view", SEEN)
     grown, worn = _one(rng, "ug_grown", GROWN), rng.random() < 0.4
-    glasses = {"on": True, "off": False}.get(_pick("ug_glasses", "on" if worn else "off"), worn)
+    glasses = {"on": True, "off": False, "clear": "clear"}.get(_pick("ug_glasses", "on" if worn else "off"), worn)
     brows, shape = _pick("ug_brow", "auto") == "on", _pick("ug_head", "auto")
     shape = shape if shape in S.HEADS else "ultimate"
-    solids, names = _head(shape, grown, glasses, brows)
+    solids, names = _head(shape, grown, glasses, brows, 0.012 if made == "bricks" else 0.0)
     pose, up = _pose()
     left = rng.choice((-1, 1))
     turn = {"quarter": 0.62, "front": 0.10, "side": 1.42}[view] * left
@@ -231,7 +231,7 @@ def head_forms(rng, W, H, pal=None):
     if live:
         _moment(d)
     called = {"bricks": "Built From Toy Bricks", "dots": "In Halftone Dots", "engraved": "Engraved In Lines", "slices": "In Contour Slices", "net": "As A Glowing Wire Net", "bands": "In Flat Pop Art Colors"}[made]
-    title = f"3D Head {called}, {'Man With Sunglasses' if glasses else 'Male Portrait Bust'} in {name}, Modern Sculpture Style Poster Graphic, Underground Street Art Print"
+    title = f"3D Head {called}, {'Man With Glasses' if glasses == 'clear' else 'Man With Sunglasses' if glasses else 'Male Portrait Bust'} in {name}, Modern Sculpture Style Poster Graphic, Underground Street Art Print"
     tags = {"bricks": ["toy bricks", "building blocks", "plastic bricks", "studs"], "dots": ["halftone", "dots", "pop art"], "engraved": ["engraving", "lines", "etching"], "slices": ["contour", "topographic", "layers"], "net": ["wireframe", "mesh", "neon"], "bands": ["pop art", "posterized", "flat"]}[made]
     return d, _say("head_forms", f"Head {called}", title, [f"Head {called}", "3D Portrait Bust", "Sculpture Poster Art"], "The same modelled head, made of something else every time.",
                    tags + ["head", "face", "portrait", "bust", "sculpture", "3d", "man", "poster", "street art"], [c for c in (cols[1:] if made == "bricks" else (ink, second, spot))][:4], bg)
