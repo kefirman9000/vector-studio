@@ -367,11 +367,10 @@ def brick_hop(rng, W, H, pal=None):
             where.append((u, v))
     where.sort(key=lambda q: (q[0] + q[1], q[0]))
     _floor(doc, "Bricks", at, cells, where)
-    # Bricks that hop down. Everything is counted on the stairs themselves: a brick stands on a step and rides up with it, crouches, jumps off from there
+    # Bricks that hop down. Everything is counted on the stairs themselves: a brick stands on a step and rides up with it, hops off from there
     # and comes down on the next one. In a loop they take as many steps as have come up (and a few more, when the stairs are slow): so it closes.
-    gap, rest = 3, 0.46
+    gap, rest = 3, 0.55
     hops = laps * n + (gap if n < 5 else 0)
-    ease = lambda q: (lambda q: q * q * (3 - 2 * q))(min(1.0, max(0.0, q)))
     jump = []
     for lane in range(-2 * K // strip - 1, 2 * K // strip + 2):
         g = random.Random(f"{seed} {lane}")
@@ -381,15 +380,10 @@ def brick_hop(rng, W, H, pal=None):
             k = math.floor(t)
             f = t - k
             stands = e * gap + k                                              # the step it stands on, or has jumped from
-            if f < rest:                                                      # it has landed: pressed flat, up again, then down to jump
-                q, down = f / rest, 0.0
-                flat = 1.0 - 0.30 * math.exp(-q * 6.0) - 0.20 * ease((q - 0.62) / 0.38)
-            else:
-                q = (f - rest) / (1 - rest)
-                down, flat = q, 1.0 + 0.10 * math.sin(math.pi * q)
+            down = 0.0 if f < rest else (f - rest) / (1 - rest)               # it stands still, then it hops: a brick is stiff, nothing gives
             where_ = stands + down + go                                       # on the page: the stairs have come up by go
-            jump.append((lane * strip // 2 + 1, where_ * D + D / 2 - 1, -where_ * T + 4 * 2.9 * down * (1 - down), flat, tone, stands, down))
-    for u, v, z, flat, c, stands, down in sorted(jump, key=lambda q: q[0] + q[1]):
+            jump.append((lane * strip // 2 + 1, where_ * D + D / 2 - 1, -where_ * T + 4 * 2.9 * down * (1 - down), tone, stands, down))
+    for u, v, z, c, stands, down in sorted(jump, key=lambda q: q[0] + q[1]):
         x, y = base(u + 1, v + 1, z)
         if not (-4 * s < x < W + 4 * s and -5 * s < y < H + 5 * s):
             continue
@@ -406,10 +400,9 @@ def brick_hop(rng, W, H, pal=None):
         if down:
             for a, b in ((0.5, 0.5), (1.5, 0.5), (0.5, 1.5), (1.5, 1.5)):
                 stud(doc, "Bricks", u + a, v0 + b, low, dark, base, glint=False)
-        h, w = BRICK * 1.35 * flat, 0.55 * (1 - flat)
-        prism(doc, "Bricks", [(u - w, v - w), (u + 2 + w, v - w), (u + 2 + w, v + 2 + w), (u - w, v + 2 + w)], z, h, c, base)
+        prism(doc, "Bricks", [(u, v), (u + 2, v), (u + 2, v + 2), (u, v + 2)], z, BRICK, c, base)
         for a, b in ((0.5, 0.5), (1.5, 0.5), (0.5, 1.5), (1.5, 1.5)):
-            stud(doc, "Bricks", u + 1 + (a - 1) * (1 + w), v + 1 + (b - 1) * (1 + w), z + h, c, base)
+            stud(doc, "Bricks", u + a, v + b, z + BRICK, c, base)
     title = f"Endless Stairs Built From Toy Bricks in {name} Colors, Hopping Building Blocks, Isometric 3D Optical Illusion Background"
     return doc, _say("brick_hop", "Endless Brick Stairs", title, ["Endless Brick Stairs", "Hopping Toy Bricks", "Isometric Block Staircase"], "Toy bricks that hop down stairs which never end.", ["stairs", "staircase", "steps", "endless", "optical illusion", "isometric", "growth", "progress", "career", "climb", "background", "playful"], order[:6], doc.background)
 

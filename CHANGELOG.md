@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.335.2
+
+- Endless brick stairs: the hopping bricks are stiff, as bricks are. They stand still on their step, hop to the next one and stand still again; nothing squashes or wobbles.
+
 ## 1.335.1
 
 - **Endless brick stairs: the bricks land.** They come down on a step, are pressed flat, ride up with it, crouch, and jump off from where they stand; a shadow shows where they come down. Before, they slid over the stairs.
