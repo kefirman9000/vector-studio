@@ -6,6 +6,7 @@ import random
 import numpy as np
 
 from .core import Doc, Shape, hex_to_rgb
+from .overprint import SC
 from .sway import _flat
 
 GAIN = {"hover": 2.7, "wiggle": 1.9, "float": 1.45, "sway": 1.45, "nod": 1.25, "circle": 1.35, "bang": 1.1, "quake": 1.5, "spin": 1.0, "spin_back": 1.0, "slam": 1.0, "beat": 1.0, "sweep": 1.2, "swing": 1.0, "screw": 1.0}      # a thick word can turn further than a thin one
@@ -54,6 +55,7 @@ class Solid:
         glow = [q for q in doc.layers if q[0] == "Glow" and q[1]]
         o.glow = sheet(glow) if glow else None                                # (it goes with the letters)
         o.framed = getattr(doc, "framed", False)
+        o.zones, o.unit_, o.per = doc.solid.get("zones", []), w / doc.width, w / doc.width / SC
         full = o.field is not None or o.wall is not None and bool(max(o.wall[1][0].max(), o.wall[1][-1].max(), o.wall[1][:, 0].max(), o.wall[1][:, -1].max()))
         turn = min(0.62, abs(o.yaw0) + reach[0] * o.gain), min(0.55, abs(o.pitch0) + reach[1] * o.gain)
         o.wide = 0.93 if o.framed else 1.0 if not full else 1.10 + 0.95 * max(turn[0] * w / h * 0.62, turn[1])
@@ -142,6 +144,16 @@ class Solid:
             g = np.random.default_rng(5)
             q = (g.random((H // z + 2, W // z + 2)) * 2 * math.pi).astype(np.float32)
             q = np.repeat(np.repeat(q, z, 0), z, 1)[:H, :W]
+            for F, each in o.zones:                                           # every line has stones of its own size; paint and poured metal have none: a sheen glides over them
+                M = np.zeros((H, W), np.uint8)
+                cv.fillPoly(M, [np.round((np.array(r, float) * o.per - (b.x0, b.y0)) * 16).astype(np.int32) for r in F], 1, cv.LINE_8, 4)
+                if each:
+                    z = max(3, int(each * o.unit_ * 1.7))
+                    p = (g.random((H // z + 2, W // z + 2)) * 2 * math.pi).astype(np.float32)
+                    p = np.repeat(np.repeat(p, z, 0), z, 1)[:H, :W]
+                else:
+                    p = ((X + 0.7 * Y) / m * 7.5).astype(np.float32)
+                q = np.where(M > 0, p, q).astype(np.float32)
             b.pc, b.ps = np.cos(q), np.sin(q)
             b.floorf = b.floor[0].astype(np.float32)
             inner = cv.GaussianBlur(b.a.astype(np.float32) / 255, (0, 0), max(1.0, deep * 0.55))      # the shade of the rim on them

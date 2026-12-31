@@ -69,6 +69,8 @@ def plan(seed, W, H, kind, taken, hits, stones, params, edge=0.0, heart=None):
     else:
         G = Room(g, W, H, taken, hits, many, size, edge, kind in CLEAR, heart, 0.044 if kind in things.KINDS else 0.030)
     pool = ["eye", "eye", "disco", "disco", "gold", "chrome", "gems", "dice"]
+    if params.word_set >= 19:
+        pool += ["disco", "disco"]
     if params.word_set >= 18:
         pool += ["diamond", "s_biohazard", "s_radio", "s_skull", "record", "tape", "coin", "s_dollar"]
     sets = {"mixed": pool, "hazard": things.HAZARD, "street": things.STREET}

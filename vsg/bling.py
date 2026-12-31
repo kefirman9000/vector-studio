@@ -32,10 +32,11 @@ STONES = {"auto": "Random", "diamond": "Diamonds", "canary": "Yellow diamonds", 
 BENDS = {"auto": "Random", "bridge": "Arch, long at the ends", "arc": "Arc", "bulge": "Bulge", "pinch": "Pinched", "rise": "Growing", "wave": "Wave", "smile": "Hanging arc", "cradle": "Hanging arch, long at the ends", "straight": "Straight"}
 FONTS = {"auto": "Random", "arvo": "Slab", "abril": "Fat serif", "shrikhand": "Fat italic", "bebas": "Tall", "montserrat_bold": "Wide", "blackletter": "Old English", "lobster": "Script"}
 BACKS = {"auto": "Random", "black": "Plain black", "white": "Plain white", "fire": "Fire", "burst": "Explosion", "smoke": "Colored smoke", "gold": "Gold dust", "night": "Dark glow", "sunset": "Burning sunset", "storm": "Stormy sky", "gems": "A floor of diamonds"}
+EDGES = {"auto": "Random", "black": "Black border", "full": "Full background", "frame": "Full background, frame of stones"}
 SET = {"none": "Off", "auto": "Random", "diamonds": "Packed round stones", "baguette": "Long cut stones", "fine": "Fine sparkling glitter", "glitter": "Glitter mosaic (big pieces)", "polished": "Polished metal", "candy": "Candy paint", "flames": "Airbrushed flames", "leopard": "Leopard print", "liquid": "Liquid metal", "horizon": "Two-tone chrome", "brushed": "Brushed metal, light streaks", "studs": "Single stones on metal"}      # for metal logos (bling_on)
 LEANS = {"auto": "Random", "down": "Straight down", "left": "Down to the left", "right": "Down to the right", "deep": "Deep, to one point"}
 OPTIONS = ((("bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold", "bling_medal", "bling_duo", "bling_sign"),
-            [("bl_face", "The letters are", FACES), ("bl_stone", "Stones", STONES), ("bl_metal", "Metal", METALS), ("bl_font", "Lettering", FONTS), ("bl_bend", "Shape of the word", BENDS), ("bl_lean", "Block", LEANS), ("bl_back", "Background", BACKS), ("bl_sign", "Sign or emblem", emblems.KINDS), ("bl_rain", "Falling round it", moneyrain.KINDS), ("bl_balls", "Hovering round it", orbs.KINDS), ("bl_more", "And also", orbs.MORE), ("bl_finish", "Hovering signs are", orbs.things.FINISH)]),)
+            [("bl_face", "The letters are", FACES), ("bl_stone", "Stones", STONES), ("bl_metal", "Metal", METALS), ("bl_font", "Lettering", FONTS), ("bl_bend", "Shape of the word", BENDS), ("bl_lean", "Block", LEANS), ("bl_back", "Background", BACKS), ("bl_edge", "Edge (covers, skies, diamonds)", EDGES), ("bl_sign", "Sign or emblem", emblems.KINDS), ("bl_rain", "Falling round it", moneyrain.KINDS), ("bl_balls", "Hovering round it", orbs.KINDS), ("bl_more", "And also", orbs.MORE), ("bl_finish", "Hovering signs are", orbs.things.FINISH)]),)
 #        from the deepest shade to the brightest light
 METAL = {"gold": ["#3E1F04", "#7A4508", "#B87412", "#E8A820", "#FFD95A", "#FFF3B8", "#FFFFFF"], "silver": ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFFFFF"],
          "rose": ["#3B1512", "#7A3327", "#B9624D", "#E39A80", "#FAC7AE", "#FFEADD", "#FFFFFF"], "black": ["#020203", "#0C0D11", "#1E2027", "#3B3F4A", "#737986", "#C9CED8", "#FFFFFF"],
@@ -869,6 +870,7 @@ def _word(doc, rng, letters, L, h, W, H, layer="Logo", vp=None, plate=False):
         S["gem"] = 0.0026 * m * max(0.35, min(2.6, L.gem)) if L.face == "fine" else 0.047 * h * max(0.35, min(2.6, L.gem))
         if L.face != "polished":
             stones = "Stones"
+            S.setdefault("zones", []).append((F, 0 if L.face in PAINTS else S["gem"]))
         since = {n: len(doc.layer(n)) for n in (layer, stones)}
     else:
         tmp = Doc(W, H, "#000000")
@@ -925,9 +927,12 @@ def _orbs(doc, rng, W, H):
     kind = _pick("bl_balls", rng.choice(["none"] * (0 if asked else 7) + ["eye", "disco", "mixed", "mixed", "gems", "gold", "dice", "glass", "bubble", "tint"] + (["hazard", "hazard", "street", "street", "street", "diamond", "tape", "cash", "mixed"] if p.word_set >= 18 else [])) if p.word_set >= 17 and (asked or p.bling_on == "none") else "none")
     if kind == "none" and p.bl_more in orbs.KINDS and p.bl_more != "none":
         kind = p.bl_more
+    if p.word_set >= 19 and p.bl_balls == "auto" and kind in orbs.CLEAR:      # (soap bubbles and marbles only when somebody asks for them: they are of another world)
+        kind = rng.choice(["disco", "disco", "disco", "eye", "gems"])
+        params.note(bl_balls=kind)
     heart = getattr(doc, "heart", None)
     if heart and kind == "none":                                              # (the middle of the page waits for one)
-        kind = rng.choice(["disco", "disco", "eye", "gems", "dice", "diamond", "record", "street", "hazard", "speaker"])
+        kind = rng.choice(["disco", "disco", "disco", "eye", "gems", "dice", "diamond", "record", "street", "hazard", "speaker"])
         params.note(bl_balls=kind)
     if kind == "auto" or kind not in orbs.KINDS or kind == "none" or not doc.lit:
         return
@@ -1030,7 +1035,7 @@ def _floor(doc, rng, W, H, L):
     m, T, S = min(W, H), Tones(), Tones()
     C = L.st if L.stone != "rainbow" else STONE["diamond"]
     G = ["#0A0B10", mix(C[0], "#000000", 0.45), C[0], C[1], C[2], C[4], "#FFFFFF"]
-    dim = lambda x, y: max(0.0, min(1.0, min(x, W - x, y, H - y) / (0.16 * m)))
+    dim = lambda x, y: 1.0 if L.edge != "black" else max(0.0, min(1.0, min(x, W - x, y, H - y) / (0.16 * m)))
     s = max(0.0105 * m, math.sqrt(W * H / 15000))
     for j in range(int(H / s) + 1):
         for i in range(int(W / s) + 1):
@@ -1120,7 +1125,7 @@ def _behind(doc, rng, kind, W, H, L):
         long = lambda k, q: np.asarray(Image.fromarray(_noise(g, ny, max(6, int(nx / q)), k)).resize((nx, ny), Image.BICUBIC))
         edge = np.minimum(np.minimum(X, nx - 1 - X), np.minimum(Y, ny - 1 - Y)) / (0.060 * min(nx, ny)) - 0.30
         edge = np.clip(edge + 0.35 * (big - 0.5), 0, 1)
-        edge = edge * edge * (3 - 2 * edge)
+        edge = edge * edge * (3 - 2 * edge) if L.edge == "black" else np.ones_like(edge)
         if kind == "sunset":
             c = L.mist or rng.choice([["#0A0204", "#3A0A08", "#8E1E0A", "#DE4A0C", "#FF8A1E", "#FFC84A", "#FFF2B8"], ["#0A0204", "#3A0A08", "#8E1E0A", "#DE4A0C", "#FF8A1E", "#FFC84A", "#FFF2B8"], ["#07020C", "#2C0A3A", "#7A1658", "#D8385A", "#FF7A4A", "#FFBE5C", "#FFF0C0"]])
             sun = np.hypot(u * min(1.4, asp) * 0.72, (v - 0.05) * 0.95)
@@ -1266,6 +1271,8 @@ def _look(rng, face, metal, font, bend, lean, back, stone=("diamond",)):
     L.depth = deep
     L.view = {"down": (0.0, 0.26), "left": (0.24, 0.20), "right": (-0.24, 0.20), "deep": (0.0, 0.30)}[lean]      # from where a solid word is seen: as its block lies in a picture
     L.rim, L.side, L.line = 0.048, L.mt, L.mt[0]
+    L.edge = _pick("bl_edge", rng.choice(["black", "full", "full", "frame"]) if p.word_set >= 19 else "black")
+    L.edge = L.edge if L.edge in ("full", "frame") else "black"
     return L
 
 
@@ -1556,17 +1563,22 @@ def bling_cover(rng, W, H, pal=None):
     doc = _begin(W, H)
     glow = _behind(doc, rng, L.back, W, H, L)
     m = min(W, H)
-    if getattr(doc, "field", None):                                           # (it ends at the frame: black round it, also when it turns)
+    if L.edge == "frame" and not getattr(doc, "field", None):                  # (diamonds or a plain page end at the frame)
+        L.edge = "black"
+    black = L.edge == "black"
+    if getattr(doc, "field", None) and black:                                 # (it ends at the frame: black round it, also when it turns)
         doc.layer("Wall").insert(0, Shape(polygon([(0, 0), (W, 0), (W, H), (0, H)]), fill=doc.background))
         doc.field.n += 1
         doc.background = "#000000"
-    doc.framed = True
-    a, b = 0.022 * m, 0.030 * m                                               # the frame: a rim, stones, a rim
+    doc.framed = black
+    a, b = (0.022 if black else 0.052) * m, 0.030 * m                                               # the frame: a rim, stones, a rim
     R = lambda d: [[(int(x * SC), int(y * SC)) for x, y in ((d, d), (W - d, d), (W - d, H - d), (d, H - d))]]
     band = _clip(R(a + 0.007 * m), R(a + b), SUB)
     keep = L.gem, L.stone
     layer = "Frame"
-    doc.add("Wall", Shape(_to_path(_clip(R(-9), R(a), SUB)), fill="#000000", evenodd=True))
+    if black:
+        doc.add("Wall", Shape(_to_path(_clip(R(-9), R(a), SUB)), fill="#000000", evenodd=True))
+    kept = len(doc.layer("Wall"))
     full = _clip(R(a), R(a + b + 0.007 * m), SUB)
     doc.add("Wall", Shape(_to_path(full), fill=L.mt[2], evenodd=True))
     T = Tones()
@@ -1587,9 +1599,11 @@ def bling_cover(rng, W, H, pal=None):
     for x, y in spots:
         _stone(rng, S, x, y, r, C, True)
     Tones({q: S[q] for q in sorted(S, key=lambda q: q != C[2])}).lay(doc, "Wall")
-    box, sign = _above(doc, rng, L, W, H, _box(W, H, 0.80, 0.74, 0.485))
+    if L.edge == "full":                                                      # the page alone, right to its edges
+        del doc.layer("Wall")[kept:]
+    box, sign = _above(doc, rng, L, W, H, _box(W, H, *((0.80, 0.74) if black else (0.75, 0.70) if L.edge == "frame" else (0.86, 0.80)), 0.485))
     _tour(doc, rng, lines, L, W, H, (box[0], max(box[1], 0.09 * min(W, H)), box[2], min(box[3], H - 0.10 * min(W, H))))
-    _light(doc, glow, R(a + b + 0.007 * m))
+    _light(doc, glow, R(a + b + 0.007 * m) if L.edge != "full" else None)
     _orbs(doc, rng, W, H)
     _sparkle(doc, L)
     _rain(doc, rng, W, H)

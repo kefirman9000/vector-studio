@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.306.0
+
+- **Full backgrounds for the bling covers, skies and diamond floors**: "Edge" chooses between the black border, a background that fills the whole page, or a full background with the frame of stones on it.
+- More disco mirror balls by chance; soap bubbles and glass marbles only come up in bling designs when you choose them.
+- Fixed: chrome, liquid metal and painted letters showed a pattern of squares in videos. A soft sheen glides over them now.
+
 ## 1.305.0
 
 - **New style: Album cover.** One line arched over a sign or a ball in the middle, the other hung under it the other way round, like the Southern rap covers of the nineties.
