@@ -979,6 +979,9 @@ def _lit_column(kit, cell, u, v, z, lo, ro, c):
 
 
 def brick_waves(rng, W, H, pal=None):
+    if params.get().word_set >= 21 and params.get().brk_rise != "smooth":     # real bricks (the first ones were smooth columns)
+        from .bricks8 import waves
+        return waves(rng, W, H, pal)
     name, cols, bg = _colors(rng, pal)
     ramp = _ramp_of(rng, cols)
     kind = _pick("brk_wave", rng.choice(["swell", "swell", "ripple", "hills", "steps"]))
@@ -1213,6 +1216,9 @@ def brick_letters(rng, W, H, pal=None):
 
 # ------------------------------------------------------------------ loose bricks
 def brick_rain(rng, W, H, pal=None):
+    if params.get().word_set >= 21:                                           # in many layers
+        from .bricks8 import rain
+        return rain(rng, W, H, pal)
     name, cols, bg = _colors(rng, pal)
     use = _apart(cols, bg, 0.12)
     n = params.count(rng.choice([34, 46, 64]), 6, 200)
@@ -1254,9 +1260,12 @@ _FINISH = ("brk_finish", "Finish", {"auto": "Like real plastic", "flat": "Clean 
 _BACK = ("brk_back", "Background", {**_ANY, "light": "Light", "dark": "Dark"})
 OPTIONS = (
     (("brick_models",), [("brk_what", "What is built", {**_ANY, **{k: v[0] for k, v in THINGS.items()}}), _COLORS, _BACK]),
-    (("brick_town", "brick_letters", "brick_rain"), [_COLORS, _BACK]),
+    (("brick_town", "brick_letters"), [_COLORS, _BACK]),
+    (("brick_rain",), [("brk_layers", "Depth", {**_ANY, "few": "3 layers", "some": "5 layers", "many": "8 layers"}), ("brk_fall", "What falls", {**_ANY, "bricks": "Bricks", "shapes": "Hearts, stars, planets", "mixed": "Bricks and shapes"}), _COLORS, _BACK]),
     (("brick_land",), [("brk_land", "Land", {**_ANY, "Island": "Green island", "Autumn": "Autumn", "Desert": "Desert", "Winter": "Winter", "Volcano": "Volcano", "Candy": "Candy"}), _BACK]),
-    (("brick_waves",), [("brk_wave", "They stand in", {**_ANY, "swell": "Waves", "ripple": "Ripples", "hills": "Hills", "steps": "Pyramids"}), _COLORS]),
+    (("brick_waves",), [("brk_wave", "They stand in", {**_ANY, "swell": "Waves", "ripple": "Ripples", "hills": "Hills", "steps": "Pyramids", "spiral": "A whirl", "zigzag": "Zigzag"}),
+                        ("brk_rise", "Built from", {**_ANY, "bricks": "Real bricks", "plates": "Flat plates (finer steps)", "towers": "Towers of bricks", "smooth": "Smooth columns (as before)"}),
+                        ("brk_film", "Movement (video)", {**_ANY, "hand": "Choppy, as if by hand", "twos": "A little choppy", "smooth": "Smooth"}), _COLORS]),
     (("brick_mosaic",), [("brk_picture", "Picture", {**_ANY, **{k: v[0] for k, v in PICTURES.items()}}), _COLORS]),
 )
 OPTIONS = tuple((styles, [*rows, _FINISH]) for styles, rows in OPTIONS)

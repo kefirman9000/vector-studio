@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.308.0
+
+- **Toy brick field in waves, from real bricks**: courses of 2 x 4 bricks laid in bond, flat plates, or towers. Every step is a whole brick or plate high, with real shadows, and in videos the field is rebuilt step by step instead of gliding. New: a whirl and zigzag ridges. The smooth columns of before are still there ("Built from").
+- **Falling toy bricks in many layers**: 3, 5 or 8, from tiny ones far away that fade into the page to a few huge ones close by; near ones fall faster. Hearts, stars and planets can fall too. The videos are made much faster.
+- **More for the toy brick letters afloat**:
+  - "Built": stepped like a pyramid, hollow outlines, falling apart, or toy cubes with the letter on every side.
+  - Patterns: every brick another color, candy stripes, checkers, leopard, camouflage, colored layers, galaxy, glowing cracks.
+  - "On the letters": lava, liquid gold, moss with flowers.
+  - "Loose bricks": in many layers, drifting or falling.
+- Designs you made before stay as they are.
+
 ## 1.307.0
 
 - **New style: Dog tags on a chain**: your words, or a sign and a word, raised on two tags with stones all round, on a chain of little balls.

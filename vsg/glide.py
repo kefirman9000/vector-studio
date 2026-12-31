@@ -3,7 +3,7 @@ every thing is drawn once for each new shape, as a cut-out twice as fine as the 
 A style that takes part puts each thing on a layer of its own and tells where it is (tell); asked only for the places (ONLY), it draws nothing."""
 import contextvars
 
-STYLES = {"brick_blob", "brick_lava", "brick_planets", "brick_drift"}
+STYLES = {"brick_blob", "brick_lava", "brick_planets", "brick_drift", "brick_waves", "brick_rain"}
 ONLY = contextvars.ContextVar("glide_only", default=False)
 _POSE = {}                                                                     # per worker: the cut-outs of the shape shown now
 
@@ -40,6 +40,9 @@ def _cut_out(shapes, k):
 def usable(style, params, motion):
     """Can the frames of this video be made this way?"""
     from . import anim, raster_cairo
+    get = (lambda k, z: params.get(k, z)) if isinstance(params, dict) else (lambda k, z: getattr(params, k, z))
+    if style in ("brick_waves", "brick_rain") and params is not None and (get("word_set", 21) < 21 or style == "brick_waves" and get("brk_rise", "auto") == "smooth"):
+        return False                                                          # (the first ones move without steps)
     return style in STYLES and motion == "none" and not (params and (params.get("fx_e_own") if isinstance(params, dict) else params.fx_e_own)) and raster_cairo.available() and anim.opencv() is not None
 
 
