@@ -1,5 +1,5 @@
 {
-"build": "fdd76df8ef",
+"build": "52e551a229",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -41,7 +41,7 @@
 "vsg/bricks14.py": "e7cb16f54d",
 "vsg/bricks15.py": "b2920f22bd",
 "vsg/bricks16.py": "0e63f3bb6f",
-"vsg/bricks17.py": "5eac14bd9d",
+"vsg/bricks17.py": "9ae4770f91",
 "vsg/bricks2.py": "7a34cd5147",
 "vsg/bricks3.py": "30c241565d",
 "vsg/bricks4.py": "a6b095330d",
@@ -439,7 +439,7 @@
 "vsg/uploader.py": "2936024d4f",
 "vsg/valentine2.py": "abbc3599fa",
 "vsg/valentines.py": "32280914f7",
-"vsg/version.py": "7cd0ef833b",
+"vsg/version.py": "f330c1a019",
 "vsg/versions.py": "75fb72e4c1",
 "vsg/vidfx.py": "ff3b0904e0",
 "vsg/volt.py": "cc20b9f845",
