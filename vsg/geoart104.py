@@ -209,6 +209,9 @@ def _drops(d, x, y, wide, H, T):
             lift = lift + 0.010 * big * math.sin(math.pi * min(1, q * 3)) * np.exp(-((x - x0) / 0.05) ** 2) * (1 - q) if q < 1 else lift
         if u <= ends and r > 1e-4:
             s_ = 0.55 * r + way * z
+            if d["mode"] == "slime":                                          # it swells inside the strand and comes out of it round, not as a point
+                q = min(1.0, max(0.0, (grow - 0.40) / 0.60))
+                s_ = 1.55 * R * q * q * (3 - 2 * q) - r - 1.0 * R * (1 - q) + way * z
             cx, cy = x0 + wx * s_, y0 + wy * s_
             fast = min(1.0, z * 5) * (1 - 0.4 * z)
             across, along = (x - cx) * -wy + (y - cy) * wx, (x - cx) * wx + (y - cy) * wy
@@ -218,8 +221,10 @@ def _drops(d, x, y, wide, H, T):
             F += g
             mine += g * (1 - 0.55 * z)
             drag += np.minimum(g, 1.0) * 0.5 * wy * (grow if z == 0 else 1 - z)
-            L = s_                                                            # the thread, thinner and thinner until it tears
+            L = max(0.0, s_)                                                            # the thread, thinner and thinner until it tears
             thin = R * 0.40 * grow * max(0.0, 1 - L / (7.5 * R)) ** 1.3
+            if d["mode"] == "slime":                                          # (there is no thread before the drop lets go)
+                thin *= min(1.0, z * 25)
             if thin > 0.0012:
                 q = np.clip((x - x0) * wx + (y - y0) * wy, 0, L)
                 e = thin * (1 + 1.3 * np.abs(2 * q / max(L, 1e-6) - 1) ** 3)
@@ -252,6 +257,21 @@ def _edges(d, x, y, H, T, top, low):
     return P
 
 
+def _along(F, s):
+    """Smoothed along the way it runs, up and down: where a drop swells at the end of a strand the two are one body, with no nick at its sides. (Threads
+    stay as thin as they are, and what is close to one another isn't joined.)"""
+    F = np.minimum(F, 2.6).astype(np.float32)
+    cv = anim.opencv()
+    if cv is not None:
+        return cv.GaussianBlur(F, (1, 2 * math.ceil(2.6 * s) + 1), sigmaX=0.01, sigmaY=s, borderType=cv.BORDER_REPLICATE)
+    n = math.ceil(2.6 * s)
+    k = np.exp(-0.5 * (np.arange(-n, n + 1) / s) ** 2).astype(np.float32)
+    P, out = np.pad(F, ((n, n), (0, 0)), mode="edge"), np.zeros_like(F)
+    for i, q in enumerate(k / k.sum()):
+        out += q * P[i:i + F.shape[0]]
+    return out
+
+
 def _thick(r, y, v):
     """How thick a strand is at the heights v: beyond an end as thick as at the end (round, not cut off), and with no corner where a lump comes by."""
     q = np.interp(v[:, 0], y[:, 0], r[:, 0])
@@ -271,6 +291,7 @@ def _snaps(x, y, c, r, w0, T, at, long, floor):
         q = u / tear
         far = np.abs(y - at_) / (0.10 + 0.30 * q)
         r = r * (1 - 0.30 * q) * (1 - (0.97 * bend(q) ** 1.5) * np.exp(-far ** 2))
+        r = r * np.clip((r - 0.0006) / 0.0010, 0, 1)                          # (what is thinner than a pixel is gone, not dotted)
         return _off(r * r / ((x - c) ** 2 + 0.03 * r * r + 1e-7), 0.05)
     s = (u - tear) * per                                                      # seconds since then
     rest = (u - tear) / (1 - tear)
@@ -408,6 +429,7 @@ def _whole(d, w, h, over, side):
     if d["mode"] != "lava":
         F, drag, mine = (_drops if d["mode"] == "drip" else _streams)(d, x, H - y if d["up"] else y, wide, H, T)
         drag = -drag if d["up"] else drag
+        F = _along(F, 0.0135 * m)
         if d["balls"]:
             F, drag, mine = _round_it(d, x, y, F, drag, mine, T)
         return _surface(d, x, y, w, h, m, H, D, F, drag, mine, T)

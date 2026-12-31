@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.319.1
+
+- **Fixed**: slime and drops had small nicks at their sides where a new drop came out of the end of a strand. The two are one body now, and the drop comes out round.
+- **Fixed**: very thin threads of slime broke up into dots before they tore.
+
 ## 1.319.0
 
 - **New style: 3D heads made of something else** (Underground): built from toy bricks with studs, in halftone dots, engraved lines, contour slices, a glowing net or flat bands of color. From the front, the side or in between, with or without sunglasses, hair, beard and eyebrows. In videos they turn, and are built or drawn anew from every side.
