@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.337.1
+
+- **Fixed**: on tall pages (phone wallpapers) the 3D heads ended in an egg-shaped bust on a column. They now have shoulders, arms and a chest that go on past the lower edge, and stand larger and lower there.
+
 ## 1.337.0
 
 - **Phone page: pick the kind of 3D head.** Search for "head", or choose one of the head styles, and a list offers every kind (melting, chrome, cracks of gold, toy bricks, glowing net, pop art grid ..), then glasses, hair and beard, and the side it is seen from.

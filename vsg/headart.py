@@ -172,7 +172,8 @@ def head_forms(rng, W, H, pal=None):
         name, (bg, ink, second, spot) = _look(rng, "ug_c_form", INKED)
         R = Ras(W, H, 420 if live else 660)
         f = lambda p: solids(p).min(0)
-        o = S.look(f, R, M, 0.92, (0.0, 0.0 - up), light=((0.55 if made == "bands" else 0.0) * left - 0.12, 0.65, 0.62), key=key if live else None)
+        size, spot_ = S.stand(R, 0.92, (0.0, 0.0 - up), 0.22 if view == "side" else 0.36)
+        o = S.look(f, R, M, size, spot_, light=((0.55 if made == "bands" else 0.0) * left - 0.12, 0.65, 0.62), key=key if live else None)
         w = np.full(o["mask"].shape, -1)
         w[o["mask"]] = names[solids(o["at"][o["mask"]].astype(np.float32)).argmin(0)]
         e, at = R.cells(o["mask"]), o["at"]

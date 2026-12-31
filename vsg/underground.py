@@ -712,7 +712,7 @@ def _warmth(R, rng, what, grit):
         lay(*_heat_head(R, rng, "bare_" + grown, pose.T @ S.ry(-1.25), 0.84, (0.555, -0.02 - up)))
     elif what in ("shades", "side", "face", "mohawk", "long"):
         kind, a, b, sc, x, y = {"side": ("shades", 1.42, 0.03, 0.94, 0.02, -0.02), "shades": ("shades", -0.45, 0.06, 0.92, 0.02, -0.02), "face": ("bare", 0.0, -0.10, 0.95, 0.0, -0.02), "mohawk": ("mohawk", 0.75, 0.05, 0.80, -0.05, 0.12), "long": ("long", 0.35, 0.0, 0.90, 0.0, -0.02)}[what]
-        lay(*_heat_head(R, rng, kind if kind in HEADS else f"{kind}_{grown}", pose @ S.ry(a) @ S.rx(b), sc, (x, y - up)))
+        lay(*_heat_head(R, rng, kind if kind in HEADS else f"{kind}_{grown}", pose @ S.ry(a) @ S.rx(b), *S.stand(R, sc, (x, y - up), 0.16 if what == "side" else 0.36)))
     elif what == "reach":
         for x, y, sc, k, a in ((-0.60, 0.42, 0.62, "claw", 0.25), (0.62, 0.30, 0.66, "open", -0.22), (0.0, 0.08, 0.80, "reach", 0.04)):
             lay(*_heat_hand(R, rng, k, pose @ S.rz(a) @ S.ry(0.3 if x < 0.3 else -0.5), sc, (x, y - up)))
@@ -804,6 +804,7 @@ def _gray3(R, k, grown="none", night=False):
     f, rot, sc, at = {"skull": (S.skull, S.rx(-0.05), 0.88, (0, -0.16)), "skull2": (lambda p: S.skull(p, 0.05), S.ry(-0.50) @ S.rx(-0.06), 0.88, (-0.02, -0.16)), "head": (_head("shades_" + grown)[0], S.ry(-0.55) @ S.rx(0.08), 0.92, (0.02, -0.02)),
                       "side": (_head("shades_" + grown)[0], S.ry(-1.42) @ S.rx(0.03), 0.94, (-0.02, -0.02)), "punk": (_head("mohawk")[0], S.ry(-0.85), 0.86, (0.05, 0.12)), "horns": (hand, S.ry(0.2) @ S.rz(0.06), 0.95, (0.0, 0.18)), "peace": (hand, S.ry(0.3) @ S.rz(-0.08), 0.95, (0.0, 0.18)), "claw": (hand, S.ry(-0.45) @ S.rz(-0.1), 0.95, (0.02, 0.16)),
                       "reach": (hand, S.ry(0.35), 0.86, (0.05, 0.08)), "point": (hand, S.ry(0.2) @ S.rz(0.05), 0.95, (0.0, 0.18)), "open": (hand, S.ry(-0.3), 0.90, (0.05, 0.12))}[k]
+    sc, at = S.stand(R, sc, at, 0.16 if k == "side" else 0.30) if k in ("head", "side", "punk") else (sc, at)
     o = S.look(f, R, pose @ rot, sc, (at[0], at[1] - up), key=({"head": "shades_" + grown, "side": "shades_" + grown, "punk": "mohawk"}.get(k, k), (_pick("ug_brow", "auto"), _pick("ug_head", "auto")) if k in ("head", "side", "punk") else "") if anim.t() is not None else None)
     g = np.clip(o["shade"], 0, 1.2)
     if k in ("head", "side", "punk"):

@@ -278,7 +278,11 @@ def _bust(p):
     k = np.sqrt((p[:, 0] / a) ** 2 + (z / b) ** 2) + 1e-6
     d = (k - 1) * np.sqrt(p[:, 0] ** 2 + z ** 2) / k * 0.96                                     # an oval column
     d = smin(d, cone(s, (0.24, -0.86, -0.32), (0.92, -1.20, -0.24), 0.17, 0.17), 0.16)          # up to the shoulders
-    d = smin(d, ell(p, (0, -1.62, -0.10), (1.04, 0.56, 0.40)), 0.16)
+    q = p.copy()
+    q[:, 1] = np.maximum(y, -1.62)                                                             # the chest goes on straight down: a tall page shows a body, not where a bust ends
+    d = smin(d, ell(q, (0, -1.62, -0.10), (0.92, 0.56, 0.40)), 0.16)
+    d = smin(d, cone(s, (0.92, -1.20, -0.24), (1.08, -2.10, -0.20), 0.17, 0.165), 0.10)          # upper arms
+    d = smin(d, cone(s, (1.08, -2.10, -0.20), (1.08, -4.00, -0.20), 0.165, 0.150), 0.06)
     return smin(d, cone(s, (0.06, -1.075, 0.185), (0.72, -1.015, -0.09), 0.016, 0.022), 0.15)     # collar bones
 
 
@@ -542,6 +546,14 @@ def block(key, f):
             _BLOCKS.clear()
         _BLOCKS[key] = Block(f)
     return _BLOCKS[key]
+
+
+def stand(R, size, at, more=0.36):
+    """On a tall page a bust is larger and stands on the lower edge."""
+    if R.ay <= 1.2:
+        return size, at
+    size *= 1 + more * min(1, (R.ay - 1.2) / 0.5)
+    return size, (at[0], at[1] + max(0.0, R.ay - 1.30 * size))
 
 
 def look(f, R, rot=np.eye(3), scale=1.0, at=(0, 0), steps=70, near=1.8, light=(-0.55, 0.65, 0.62), key=None, fine=3):
