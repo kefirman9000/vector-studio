@@ -158,7 +158,21 @@ except ImportError:
 # DROP:                                                                               # how far the features sit below the middle of the skull
 
 
-_FORM = []
+_FORMS = {}                                                                             # by date; None: the newest
+
+
+def _kept(date):
+    """The grids of a head: the newest (vsg/headform.py), or an older one by its date from the folder heads/ beside the app's code (only there in the source)."""
+    if date is None:
+        from . import headform
+        return headform
+    import importlib.util
+    import os
+    f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "heads", "head_" + date[:10].replace("-", "_") + ("_" + date[10:] if date[10:] else "") + ".py")
+    spec = importlib.util.spec_from_file_location("kept_head", f)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
 
 
 def _grid(p, G, low, cell, n):
@@ -176,13 +190,14 @@ def _grid(p, G, low, cell, n):
     return out
 
 
-def _form(p):
+def _form(p, date=None):
     """The modelled head (None: there is none)."""
+    _FORM = _FORMS.setdefault(date, [])
     if not _FORM:
         try:
             import base64
             import zlib
-            from . import headform as h
+            h = _kept(date)
             for data, low, cell, n, step in ((h.DATA, h.LOW, h.CELL, h.SIZE, h.STEP), (h.EAR, h.EAR_LOW, h.EAR_CELL, h.EAR_SIZE, h.EAR_STEP),
                                              (h.FACE, h.FACE_LOW, h.FACE_CELL, h.FACE_SIZE, h.FACE_STEP)):
                 a = np.frombuffer(zlib.decompress(base64.b64decode(data)), np.int8).reshape(n)
@@ -212,7 +227,7 @@ def _form(p):
     far = _len(np.maximum(np.maximum(1 - q, q - (n - 3)), 0)) * F32(cell)
     on = np.nonzero(far < np.maximum(d, 0) + 0.04)[0]
     if len(on):
-        d[on] = smin(d[on], _grid(m[on], G, low, cell, n) + far[on], 0.020)
+        d[on] = smin(d[on], _grid(m[on], G, low, cell, n) + far[on], 0.034)
     return d
 
 
@@ -247,7 +262,9 @@ def _moved(p, shape):
 def reference_head(p, shape="ultimate"):
     """THE REFERENCE HEAD of this app: how far every place p (n x 3) is from its skin, down to the shoulders. Only the bare shape.
     What is worn on it comes apart from it and is laid on: brows(p, skin), hair(p, kind, skin), beard(p, skin), shades(p).
-    shape: one of HEADS. It stands with the tip of its nose at about (0, -0.17, 0.69), its eyes at y 0.05 and its crown at y 0.80. x: to the side, y: up, z: forward."""
+    shape: one of HEADS, or the date of an older one (heads/README.md). It stands with the tip of its nose at about (0, -0.17, 0.69), its eyes at y 0.05 and its crown at y 0.80. x: to the side, y: up, z: forward."""
+    if shape[:2] == "20":
+        return head(p, date=shape)
     return head(p if shape not in HEADS or shape == "ultimate" else _moved(p, shape))
 
 
@@ -256,8 +273,8 @@ def _bust(p):
     s = sym(p)
     y = p[:, 1]
     low = np.clip(-0.72 - y, 0, 0.6)
-    z = p[:, 2] + 0.190 - 0.10 * (y + 0.72)
-    a, b = 0.392 + 0.13 * low, 0.410 + 0.055 * low
+    z = p[:, 2] + 0.205 - 0.16 * (y + 0.72)
+    a, b = 0.428 + 0.13 * low, 0.408 + 0.050 * low
     k = np.sqrt((p[:, 0] / a) ** 2 + (z / b) ** 2) + 1e-6
     d = (k - 1) * np.sqrt(p[:, 0] ** 2 + z ** 2) / k * 0.96                                     # an oval column
     d = smin(d, cone(s, (0.24, -0.86, -0.32), (0.92, -1.20, -0.24), 0.17, 0.17), 0.16)          # up to the shoulders
@@ -265,11 +282,11 @@ def _bust(p):
     return smin(d, cone(s, (0.06, -1.075, 0.185), (0.72, -1.015, -0.09), 0.016, 0.022), 0.15)     # collar bones
 
 
-def head(p, slim=False):
+def head(p, slim=False, date=None):
     """A broad head: round full crown, upright forehead, straight brow, long nose with a round tip, wide cheeks, a jaw that runs down to a short chin. slim: narrower below."""
     if slim:
         p = p * V(1.10, 1.0, 1.0).astype(F32)
-    d = _form(p)
+    d = _form(p, date)
     if d is not None:                                                                        # the model down to its neck, which passes into ours without a seam
         k = np.clip((-0.60 - 0.24 * np.clip((p[:, 2] + 0.20) / 0.6, 0, 1) - p[:, 1]) / 0.17, 0, 1)
         k = k * k * (3 - 2 * k)
@@ -349,25 +366,50 @@ def beard(p, skin):
 
 
 # ---------------------------------------------------------------- things to wear, and whole people
+# the edge of a lens (x, y), after the glasses of the owner of this app
+LENS = ((0.064, 0.036), (0.075, 0.006), (0.088, -0.021), (0.104, -0.046), (0.125, -0.066), (0.15, -0.079), (0.178, -0.085), (0.206, -0.087), (0.233, -0.086), (0.262, -0.082), (0.292, -0.072), (0.318, -0.054), (0.334, -0.026), (0.343, 0.004),
+        (0.351, 0.036), (0.357, 0.07), (0.361, 0.111), (0.342, 0.145), (0.302, 0.156), (0.265, 0.159), (0.234, 0.16), (0.206, 0.16), (0.178, 0.158), (0.148, 0.156), (0.114, 0.151), (0.077, 0.138), (0.054, 0.109), (0.053, 0.071))
+
+
+def _lens(x, y):
+    """How far (x, y) is from the edge of a lens; less than 0 inside. The corners of the points come out rounded."""
+    P = np.array(LENS, F32)
+    d, inside = np.full(len(x), 9.0, F32), np.zeros(len(x), bool)
+    for a, b in zip(P, np.roll(P, -1, 0)):
+        e = b - a
+        u, v = x - a[0], y - a[1]
+        t = np.clip((u * e[0] + v * e[1]) / (e @ e), 0, 1)
+        d = np.minimum(d, (u - t * e[0]) ** 2 + (v - t * e[1]) ** 2)
+        if e[1] != 0:
+            inside ^= ((a[1] > y) != (b[1] > y)) & (x < e[0] * (y - a[1]) / e[1] + a[0])
+    d = np.sqrt(d)
+    return np.where(inside, -d, d)
+
+
 def shades(p, clear=False, thick=0.0):
-    """Glasses after a pair that the owner wears: square with round corners, wider at the top, a thin rim, a low bridge and slim straight temples. clear: without the dark
-    lenses. thick: added all round, where they would be too thin to show."""
+    """Glasses after a pair that the owner wears: tapered toward the cheeks with round corners, a thin rim that is stronger on top, a low bridge, slim temples.
+    clear: without the dark lenses. thick: added all round, where they would be too thin to show."""
     s = sym(p)
-    ax, y = s[:, 0], p[:, 1] + 0.004
-    w = p[:, 2] - (0.594 - 0.215 * ax - 0.12 * ax * ax + 0.075 * (y - 0.03))                 # they curve round the face a little, and lean
-    u, v = np.abs(ax - 0.212 - 0.045 * (y - 0.03)), y - 0.034 + 0.10 * (ax - 0.212) ** 2
-    r = 0.060
-    a, b = u - (0.139 + 0.10 * v) + r, np.abs(v) - 0.121 + r
-    q = np.sqrt(np.maximum(a, 0) ** 2 + np.maximum(b, 0) ** 2) + np.minimum(np.maximum(a, b), 0) - r      # from the outline of a lens
-    d = smax(np.abs(q - 0.004) - 0.0105 - 0.004 * np.clip(v / 0.1, -0.5, 1), np.abs(w) - 0.015, 0.008)
-    if not clear:
-        d = np.minimum(d, np.maximum(q, np.abs(w + 0.004) - 0.006))
-    d = smin(d, cone(s, (0.0, 0.112, 0.598), (0.075, 0.094, 0.584), 0.0125, 0.0125), 0.010)            # the bridge
-    t = p * V(1, 0.60, 1).astype(F32)                                                        # flat temples
+    ax, y = s[:, 0], p[:, 1]
+    d = np.full(len(p), 9.0, F32)
+    far = _len(np.maximum(np.abs(p - V(0, 0.035, 0.52).astype(F32)) - V(0.40, 0.15, 0.10).astype(F32), 0))
+    near = far < 0.12
+    d[~near] = far[~near] + 0.01
+    if near.any():
+        a, b = ax[near], y[near]
+        w = p[near, 2] - (0.584 + 0.090 * a - 0.560 * a * a + 0.030 * (b - 0.03))            # they curve round the face a little, and lean
+        q = _lens(a, b)
+        rim = smax(np.abs(q - 0.007) - 0.0085 - 0.0045 * np.clip((b - 0.03) / 0.1, -0.4, 1), np.abs(w) - 0.013, 0.007)
+        if not clear:
+            rim = np.minimum(rim, np.maximum(q - 0.003, np.abs(w + 0.002) - 0.0055))
+        k = s[near]
+        rim = smin(rim, cone(k, (0.0, 0.108, 0.584), (0.052, 0.112, 0.586), 0.0135, 0.0145), 0.016)          # the bridge
+        d[near] = rim
+    t = p * V(1, 0.45, 1).astype(F32)                                                        # flat temples, higher than thick
     t[:, 0] = ax
-    k = lambda x0, y0, z0, x1, y1, z1, r0, r1: cone(t, (x0, y0 * 0.60, z0), (x1, y1 * 0.60, z1), r0, r1)
-    arm = np.minimum(k(0.362, 0.118, 0.500, 0.402, 0.112, 0.462, 0.014, 0.014), k(0.402, 0.112, 0.462, 0.512, 0.092, 0.120, 0.014, 0.013))
-    arm = np.minimum(arm, np.minimum(k(0.512, 0.092, 0.120, 0.528, 0.080, -0.130, 0.013, 0.013), k(0.528, 0.080, -0.130, 0.492, -0.020, -0.290, 0.013, 0.012)))
+    k = lambda x0, y0, z0, x1, y1, z1, r0, r1: cone(t, (x0, y0 * 0.45, z0), (x1, y1 * 0.45, z1), r0, r1)
+    arm = np.minimum(k(0.366, 0.138, 0.535, 0.392, 0.134, 0.500, 0.0105, 0.0105), k(0.392, 0.134, 0.500, 0.506, 0.112, 0.040, 0.0105, 0.0100))
+    arm = np.minimum(arm, np.minimum(k(0.506, 0.112, 0.040, 0.514, 0.100, -0.110, 0.0100, 0.0100), k(0.514, 0.100, -0.110, 0.462, 0.080, -0.225, 0.0100, 0.0090)))
     return np.minimum(d, arm) - F32(thick)
 
 

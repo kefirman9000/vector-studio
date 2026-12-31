@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.333.1
+
+- **The 3D head** has a truer neck, jaw, chin and lips, smoother ears and a slightly fuller nose, in every style that has it.
+- **Better glasses** on it: tapered lenses, a proper bridge, slimmer temples.
+
 ## 1.333.0
 
 - **⚡ Lightning on almost anything** ("Lightning" in the options): about 40 more categories, among them holiday scenes, posters, characters and backgrounds, not only logos and letters. A whole storm, bolts that strike, arcs along the edges or bolts that shoot out, in every look and color, with all the sliders. In pictures and in videos.

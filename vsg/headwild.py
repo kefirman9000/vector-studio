@@ -481,6 +481,7 @@ def _worn(rng, kind):
         grown = {"hair": "buzz", "both": "beard"}.get(grown, grown)
     worn = rng.random() < (0.35 if kind in ("chrome", "paint", "letters", "pixels", "slabs") else 0.0)
     glasses = {"on": True, "off": False, "clear": "clear"}.get(_pick("ug_glasses", "on" if worn else "off"), worn)
+    glasses = glasses if kind != "melt" else False                                      # they would sink into it
     shape = _pick("ug_head", "auto")
     return shape if shape in S.HEADS else "ultimate", grown, glasses, _pick("ug_brow", "auto") == "on"
 
