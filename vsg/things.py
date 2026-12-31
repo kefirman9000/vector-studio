@@ -312,8 +312,8 @@ def bill():
     return A
 
 
-@functools.lru_cache(maxsize=1)
-def loose():
+@functools.lru_cache(maxsize=2)
+def loose(plain=False):
     """The same for a note that bends: long sides have places between their ends."""
     def more(q):
         out = []
@@ -321,7 +321,9 @@ def loose():
             n = max(1, math.ceil(abs(c - a) / 0.16))
             out += [(a + (c - a) * i / n, b + (d - b) * i / n) for i in range(n)]
         return out
-    return [([more(q) for q in R], c) for R, c in bill()]
+    size = lambda q: min(2.35 * (max(a for a, _ in q) - min(a for a, _ in q)), max(b for _, b in q) - min(b for _, b in q))
+    B = [([q for q in R if size(q) > 0.27], c) for R, c in bill()] if plain else bill()
+    return [([more(q) for q in R], c) for R, c in B if R]
 
 
 def _bundle(P, x, y, r, go, own, C, low, size=(0.95, 0.20, 0.405), dx=0.0, dz=0.0, yaw=0.0):

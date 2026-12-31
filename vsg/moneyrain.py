@@ -64,7 +64,7 @@ def _rot(ax, ay, az):
     return f
 
 
-def pieces(it, t, W, H, secs=10.0):
+def pieces(it, t, W, H, secs=10.0, k=None):
     """[([rings], colour)] of one thing at the time t (None: a still picture)."""
     m = min(W, H)
     T = 0.0 if t is None else t
@@ -94,13 +94,15 @@ def pieces(it, t, W, H, secs=10.0):
                 nx, ny = -nx, -ny
             return max(0.0, min(1.0, 0.42 + 0.50 * abs(nz) - 0.30 * ny - 0.16 * nx))
         rim = lambda e: [at((-1 + 2 * i / n) * (1 + e), -1 - 2 * e) for i in range(n + 1)] + [at((1 - 2 * i / n) * (1 + e), 1 + 2 * e) for i in range(n + 1)]
-        out.append(([rim(0.012)], "#4C5A4E"))
+        out.append(([rim(0.012)], mix("#59685A", "#C9D2BF", light(0.0))))
         for i in range(n):
             u0, u1 = -1 + 2 * i / n, -1 + 2 * (i + 1) / n
-            out.append(([[at(u0 - 0.004, -1), at(u1 + 0.004, -1), at(u1 + 0.004, 1), at(u0 - 0.004, 1)]], mix("#6F7C6C", "#F6F8EE", round(light((u0 + u1) / 2) * 16) / 16)))
+            e = 0.965                                                         # (its outline is drawn once: edges upon edges would make it hard)
+            u0, u1 = max(-0.984, u0 - 0.004), min(0.984, u1 + 0.004)
+            out.append(([[at(u0, -e), at(u1, -e), at(u1, e), at(u0, e)]], mix("#6F7C6C", "#F6F8EE", round(light((u0 + u1) / 2) * 16) / 16)))
         far = sum(light(-0.8 + 0.4 * i) for i in range(5)) / 5
         paper = mix("#6F7C6C", "#F6F8EE", round(far * 16) / 16)
-        for q, c in loose():
+        for q, c in loose(k is not None and L * k < 64):                      # (a small one in a video: what is finer than its points would only flicker)
             v = max(hex_to_rgb(c))                                            # paper goes with the light on the note, ink hardly
             out.append(([[at(back * a, b) for a, b in r] for r in q], mix(paper, c, 0.25) if v > 0.80 * (255 if v > 1 else 1) else mix(INK, c, 0.55 + 0.45 * far)))
     elif it["kind"] == "coins":
@@ -151,7 +153,7 @@ def draw(img, L, t, k, W, H, secs, cv):
     import numpy as np
     h, w = img.shape[:2]
     for it in L:
-        P = pieces(it, t, W, H, secs)
+        P = pieces(it, t, W, H, secs, k)
         xs, ys = [x * k for x, _ in P[0][0][0]], [y * k for _, y in P[0][0][0]]
         if max(xs) < -40 or min(xs) > w + 40 or max(ys) < -40 or min(ys) > h + 40:
             continue

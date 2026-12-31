@@ -44,12 +44,12 @@ class Solid:
         def sheet(layers, over=0.0):
             """over: so much more of it above the page."""
             got = []
-            for white in (False, True):
+            for white in (False, True):                                       # (their colours reach a little under their neighbours: no seams where two of them meet)
                 d = Doc(doc.width, doc.height + over, "#000000")
                 for n, shapes in layers:
-                    d.layer(n).extend(Shape(s.path.map(lambda x, y: (x, y + over)) if over else s.path, "#FFFFFF" if white and s.fill else s.fill, "#FFFFFF" if white and s.stroke else s.stroke, s.width, s.cap, s.join, s.evenodd) for s in shapes)
+                    d.layer(n).extend(Shape(s.path.map(lambda x, y: (x, y + over)) if over else s.path, "#FFFFFF" if white and s.fill else s.fill, "#FFFFFF" if white and s.stroke else s.stroke or (None if white else s.fill), s.width if s.stroke else 0.8 / k, s.cap, s.join, s.evenodd) for s in shapes)
                 got.append(np.asarray(render(d, max(w, h + round(over * k))).convert("RGB")))
-            return got[0], got[1][..., 0].copy()
+            return cv.multiply(got[0], got[1], scale=1 / 255), got[1][..., 0].copy()
         BACK = ("Behind", "Wall", "Page effect", "Glow")
         wall = [(q[0], q[1][o.field.n:] if o.field and q[0] == "Wall" else q[1]) for q in doc.layers if q[0] in BACK and q[0] != "Glow"]
         o.wall = sheet(wall) if any(q[1] for q in wall) else None
@@ -147,7 +147,7 @@ class Solid:
         s = max(0.35, m / 1080)
 
         def normal(q, r):
-            soft = cv.GaussianBlur(q, (0, 0), r * s)
+            soft = cv.GaussianBlur(q, (0, 0), max(1.5, r * s))         # (never finer than the points of the picture, or the light goes up and down their stairs)
             nx, ny = -cv.Sobel(soft, cv.CV_32F, 1, 0), -cv.Sobel(soft, cv.CV_32F, 0, 1)
             n = np.sqrt(nx * nx + ny * ny) + 1e-3
             k = np.clip(n * s / 0.30, 0, 1)
@@ -436,10 +436,11 @@ class Solid:
             for y in (b.y0, b.y0 + H_):
                 p, q = z0 @ np.array([x, y, 1.0]), z1 @ np.array([x, y, 1.0])
                 go = max(go, math.hypot(p[0] / p[2] - q[0] / q[2], p[1] / p[2] - q[1] / q[2]))
-        n = int(min(most, max(6, math.ceil(go * hf / 1.25))))
+        n = int(min(most, max(6, math.ceil(go * hf / 1.0))))
         if round_ is not None:                                                # seen from the side, strokes are thin: the slices have to lie closer
             n = int(min(420, max(n, math.ceil(go * hf / min(2.6, max(0.9, 0.035 * m * hf * abs(math.cos(yaw))))))))
         acc = np.zeros((size[1], size[0], 2), np.uint8)
+        edge = np.zeros((size[1], size[0]), np.uint8)                         # where many slices end at the same place their soft edges would add up to a hard one: the outline is that of the fullest
         order = list(range(n))
         if thin > 1:                                                          # we look in between the slices: from either end towards the one that is seen edge on
             ends = np.array([[b.x0, b.x0 + W_], [b.y0 + H_ / 2] * 2, [1.0, 1.0]])
@@ -456,14 +457,20 @@ class Solid:
             if round_ is not None:                                            # (both of its ends are fronts)
                 e = 1 - abs(2 * u - 1)
                 k = 1.28 if e < 0.10 else 0.50 if e < 0.20 else 1.10 if e < 0.28 else 0.80
-            keep = cv.bitwise_not(cv.extractChannel(q, 1))
+            keep = cv.extractChannel(q, 1)
+            edge = cv.max(edge, keep)
+            keep = cv.bitwise_not(keep)
             acc = cv.add(cv.multiply(acc, cv.merge([keep, keep]), scale=1 / 255), cv.multiply(q, (k, 1.0, 0, 0)))
         if round_ is not None and abs(math.cos(yaw)) < 0.24:                  # one slice or another is seen exactly edge on and leaves a crack: it is closed
             k = max(1, int(0.022 * m * hf * min(1.0, (0.24 - abs(math.cos(yaw))) / 0.12))) | 1
             full = cv.morphologyEx(cv.copyMakeBorder(acc, 0, 0, k, k, cv.BORDER_CONSTANT), cv.MORPH_CLOSE, np.ones((1, k), np.uint8))[:, k:-k]
             crack = acc[..., 1] < 200
             acc[crack] = full[crack]
-        e, a = cv.split(acc if hf == 1 else cv.resize(acc, here, interpolation=cv.INTER_LINEAR))
+        e, a = cv.split(acc)
+        if thin == 1:                                                         # its colour goes on past the edge, the edge itself is soft
+            e, a = cv.divide(e, cv.max(a, 1), scale=255), edge
+        if hf != 1:
+            e, a = (cv.resize(q, here, interpolation=cv.INTER_LINEAR) for q in (e, a))
         a3 = cv.merge([a] * 3)
         body = cv.LUT(cv.merge([e] * 3), b.lut)
         view = o._over(view, cv.multiply(body, a3, scale=1 / 255), a)
@@ -487,7 +494,7 @@ class Solid:
             q = cv.convertScaleAbs(cv.multiply(b.floorf, cv.merge([L.astype(np.float32)] * 3)))
             q = cv.min(q, cv.merge([b.floor[1]] * 3))
             view = o._over(view, turn(q, z), turn(b.floor[1], z))
-            wall = cv.merge([cv.multiply(cv.convertScaleAbs(cv.multiply(np.clip(0.42 - 0.30 * (b.fx * lx + b.fy * ly), 0.05, 1).astype(np.float32), b.a.astype(np.float32), scale=0.8)), 1.0), b.a])
+            wall = cv.merge([cv.convertScaleAbs(np.clip(0.42 - 0.30 * (b.fx * lx + b.fy * ly), 0.05, 1).astype(np.float32), alpha=204), b.a])
             k = max(3, min(9, math.ceil(b.deep * (abs(math.sin(yaw)) + abs(math.sin(pitch)) + 0.2) / 1.6)))
             for j in range(k):                                                # the inner sides of the rim
                 q = turn(wall, z + b.deep * j / k)

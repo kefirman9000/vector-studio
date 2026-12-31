@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.311.1
+
+- **Smooth edges on the bling letters in videos and previews**: the sides had little stairs along their lower edges, the grooves a hatch, and the shining rims fine lines across. Falling notes have clean edges too.
+
 ## 1.311.0
 
 - **Real things round the bling letters**, drawn after photographs in the public domain:
