@@ -1,4 +1,4 @@
-"""Lightning on a logo: bolts that strike its letters, arcs that crawl along them, bolts that shoot out of it.
+"""Lightning on a logo, a scene or a poster: bolts that strike its letters, arcs that crawl along them, bolts that shoot out of it.
 
 It looks at the finished picture to see where the letters are, so it goes on every logo, also on one that turns in a video. A picture gets shapes; the
 frames of a video get light. Big strikes come at least a second apart, and only their surroundings light up: a page that flashes quickly is
@@ -60,15 +60,22 @@ def _told():
     return B, M, E
 
 
-def asked(p, module):
-    """What was asked for with these settings ("storm~ice~some~glow~1"; "~size=2.0,jag=0.5" before the last, when more than that was picked), or None."""
+def can(module, style=None):
+    """Can lightning go on the designs of this module? On logos, and on whatever the wax goes on: scenes, posters and whole pages."""
+    from . import geoart110
+    return str(module).rsplit(".", 1)[-1] in ON or geoart110.can_top(module, style)
+
+
+def asked(p, module, style=None):
+    """What was asked for with these settings ("storm~ice~some~glow~1"; "~size=2.0,jag=0.5" before the last, when more than that was picked), or None.
+    The last: 1 = the letters may tell where they are, 2 = it is no logo: look for what stands before the sky."""
     get = (lambda k, z: p.get(k, z)) if isinstance(p, dict) else (lambda k, z: getattr(p, k, z))
     top = get("bolt_top", "none") if p is not None else "none"
-    if top in (None, "none") or top not in KINDS or str(module).rsplit(".", 1)[-1] not in ON:
+    if top in (None, "none") or top not in KINDS or not can(module, style):
         return None
     more = [f"{k}={round(float(get('bolt_' + k, 1.0)), 2)}" for k in DIALS if abs(float(get("bolt_" + k, 1.0)) - 1) > 0.004]
     more = "~" + ",".join(more) if more else ""
-    return f"{top}~{get('bolt_color', 'auto')}~{get('bolt_many', 'auto')}~{get('bolt_look', 'glow')}{more}~{1 if _new(p) else 0}"
+    return f"{top}~{get('bolt_color', 'auto')}~{get('bolt_many', 'auto')}~{get('bolt_look', 'glow')}{more}~{2 if str(module).rsplit('.', 1)[-1] not in ON else 1 if _new(p) else 0}"
 
 
 def _dials(spec):
@@ -87,9 +94,9 @@ def _new(p):
     return (p.get("word_set", RenderParams.word_set) if isinstance(p, dict) else p.word_set) >= 12
 
 
-def split(p, module, more=None):
+def split(p, module, more=None, style=None):
     """(the settings without it, what a video lays on its frames: this, and what else there was)."""
-    spec = asked(p, module)
+    spec = asked(p, module, style)
     if not spec:
         return p, more
     aim = {"eye_aim": "logo"} if spec.split("~")[0] in ("balls", "web", "laser") else {}
@@ -106,10 +113,36 @@ def _chosen(spec, seed):
     return a if kind == "auto" else kind, b if col not in LIGHT else col, c if many == "auto" else many, d if look not in LOOKS or look == "auto" else look
 
 
+def _scene(q):
+    """What lightning would strike in a scene (q: rows x w x 3, small): what stands before the sky, or, where there is no sky, the shapes that stand out most."""
+    import cv2 as cv
+    rows, w = q.shape[:2]
+    a = cv.GaussianBlur(q.astype(np.uint8), (0, 0), 0.8)
+    sky = np.zeros((rows + 2, w + 2), np.uint8)
+    for x in range(2, w - 2, 6):                                              # from the upper edge on, as far as the colours change softly
+        if not sky[2, x + 1]:
+            cv.floodFill(a.copy(), sky, (x, 1), 0, (5,) * 3, (5,) * 3, 4 | cv.FLOODFILL_MASK_ONLY | (1 << 8))
+    sky = sky[1:-1, 1:-1]
+    M = cv.morphologyEx(1 - sky, cv.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    n, of, stat, _c = cv.connectedComponentsWithStats(M, connectivity=8)      # stars and birds are not worth a bolt
+    big = [i for i in range(1, n) if stat[i, cv.CC_STAT_AREA] > 0.004 * rows * w]
+    M = np.isin(of, big).astype(np.uint8)
+    if sky.mean() > 0.12 and 0.01 < M.mean() < 0.88 and M[:round(0.06 * rows)].mean() < 0.5:
+        return M
+    near, far = cv.GaussianBlur(q.astype(np.float32), (0, 0), 1.2), cv.GaussianBlur(q.astype(np.float32), (0, 0), 26)
+    D = np.abs(near - far).max(2)
+    y, x = np.mgrid[0:rows, 0:w]
+    D *= np.exp(-1.2 * (((x + 0.5) / w * 2 - 1) ** 2 + ((y + 0.5) / rows * 2 - 1) ** 2))      # rather in the middle than at the edges of the page
+    M = cv.morphologyEx((D > max(12.0, float(np.percentile(D, 78)))).astype(np.uint8), cv.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    n, of, stat, _c = cv.connectedComponentsWithStats(M, connectivity=8)
+    big = sorted(range(1, n), key=lambda i: -stat[i, cv.CC_STAT_AREA])[:9]
+    return np.isin(of, big).astype(np.uint8)
+
+
 class Logo:
     """Where the letters are in a picture. Places are in heights of the picture."""
 
-    def __init__(s, a, told=False):
+    def __init__(s, a, told=False, scene=False):
         h, w = a.shape[:2]
         s.w, rows = w / h, 220
         q = np.asarray(Image.fromarray(np.ascontiguousarray(a)).resize((max(8, round(rows * w / h)), rows), Image.BOX, reducing_gap=2.0)).astype(np.int16)
@@ -123,6 +156,9 @@ class Logo:
         if not s.calm or part < 0.006 or part > 0.7:                          # no telling: about where a logo stands
             y, x = np.mgrid[0:rows, 0:M.shape[1]]
             M = ((np.abs(x / rows - s.w / 2) < 0.36 * s.w) & (np.abs(y / rows - 0.5) < 0.17)).astype(np.uint8)
+            if scene:
+                Q = _scene(q)
+                M = Q if Q.any() else M
         s.M, s.k = M, 1 / rows
         N = np.pad(M, 1, mode="edge")
         s.balls, mine, s.eyes = _told() if told else ([], None, {})
@@ -479,7 +515,7 @@ def runs(C, on, wide):
 
 def over_frame(a, spec, seed, t, secs):
     """Lightning on a frame (h x w x 3) of a video."""
-    L = Logo(a, spec.endswith("~1"))
+    L = Logo(a, not spec.endswith("~0"), spec.endswith("~2"))
     L.glow = _dials(spec)["glow"]
     _kind, col, _many, look = _chosen(spec, seed)
     return lay_frame(a, L, bolts(L, spec, seed, t, secs), look, col, seed, t, secs)
@@ -565,9 +601,14 @@ def dress(doc, info, spec, seed):
     W, H = doc.width, doc.height
     side = round(max(W, H) / min(W, H) * 900)
     look_ = np.asarray(render(doc, side).convert("RGB"))
-    L = Logo(look_, spec.endswith("~1"))
+    L = Logo(look_, not spec.endswith("~0"), spec.endswith("~2"))
     L.H, L.glow = H, _dials(spec)["glow"]
-    if SEEN.get("solid"):                                                     # whatever isn't page, without the small specks
+    if spec.endswith("~2"):                                                   # the glow goes behind all that is drawn, small lettering too
+        L.calm = L.calm and float(np.abs(np.concatenate([look_[:9].reshape(-1, 3), look_[-9:].reshape(-1, 3), look_[:, :9].reshape(-1, 3), look_[:, -9:].reshape(-1, 3)]).astype(int) - L.page).max(1).mean()) < 12
+        if L.calm:
+            on = Image.fromarray((np.abs(look_.astype(int) - np.asarray(L.page, int)[None, None]).max(2) > 14).astype(np.uint8) * 255)
+            L.cover, L.cover_k = np.asarray(on.filter(ImageFilter.MaxFilter(3))).astype(np.float32) / 255, 1 / look_.shape[0]
+    elif SEEN.get("solid"):                                                   # whatever isn't page, without the small specks
         from PIL import ImageFilter as f_
         on = Image.fromarray((np.abs(look_.astype(int) - np.asarray(L.page, int)[None, None]).max(2) > 26).astype(np.uint8) * 255).resize(L.M.shape[::-1], Image.BILINEAR)
         L.cover = np.asarray(on.filter(f_.MinFilter(3)).filter(f_.MaxFilter(5))) > 100
@@ -637,7 +678,7 @@ def _light(L, B, cols, put, body):
     if L.calm:                                                                # steps of light on the page, behind the letters
         from .geoart63 import _loops
         base = "#%02X%02X%02X" % tuple(int(v) for v in L.page)
-        k = L.k * H * SC
+        k = getattr(L, "cover_k", L.k) * H * SC
         letters = pc.SimplifyPolygons([[(int((x + 0.5) * k), int((y + 0.5) * k)) for x, y in r] for r in _loops(np.pad(getattr(L, "cover", L.M), 0).astype(np.float32), 0.5)], pc.PFT_EVENODD)
         glow = getattr(L, "glow", 1.0)
         for add, much in ((0.075, 0.10), (0.050, 0.20), (0.030, 0.34), (0.016, 0.52)) if glow > 0.02 else ():

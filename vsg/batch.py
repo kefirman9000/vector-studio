@@ -328,7 +328,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
                 geoart110.dress(doc, info, top, seed)      # liquid wax on top of a logo
         if rp.bolt_top != "none" and anim.t() is None:
             from . import bolts
-            top = bolts.asked(rp, press.home(kind_mod.__name__, style))
+            top = bolts.asked(rp, press.home(kind_mod.__name__, style), style)
             if top:
                 bolts.dress(doc, info, top, seed)          # lightning on it
         doc.guard_all()                # the hole rule: letters, rings and badges never get their holes filled

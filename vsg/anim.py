@@ -971,7 +971,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     params, burns = flames.split(params, press.home(batch.CATEGORIES[category][1].__name__, style))
     params, rides = riders.split(params, batch.CATEGORIES[category][1].__name__, style, seed)
     top = "+".join(q for q in (top, burns, rides, melts) if q) or None
-    params, top = bolts.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), top)
+    params, top = bolts.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), top, style)
     from . import codec
     params, hurt = codec.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), style, seed)
     hurt = codec.settle(hurt, rides, category, style, seed, W, H, mood, season, params) if hurt else None
@@ -1239,7 +1239,7 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
     params, burns = flames.split(params, press.home(batch.CATEGORIES[category][1].__name__, style))
     params, rides = riders.split(params, batch.CATEGORIES[category][1].__name__, style, seed)
     top = "+".join(q for q in (top, burns, rides, melts) if q) or None
-    params, top = bolts.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), top)
+    params, top = bolts.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), top, style)
     from . import codec
     params, hurt = codec.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), style, seed)
     hurt = (codec.settle(hurt, rides, category, style, seed, W, H, mood, season, params), ex, rides) if hurt else None

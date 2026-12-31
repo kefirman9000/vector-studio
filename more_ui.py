@@ -41,6 +41,7 @@ _KNOB = {"scale": "s", "density": "d", "stroke": "l", "variation": "v"}
 _FIRE = ("Fire", [("fire_top", "Fire", _turn(flames.KINDS)), ("fire_look", "Its look", _turn(flames.LOOKS)), ("fire_color", "Its color", _turn(flames.COLORS)), ("fire_many", "How high", _turn(flames.MANY))])
 _BOLT = ("Lightning", [("bolt_top", "Lightning", _turn(bolts.KINDS)), ("bolt_look", "Its look", _turn(bolts.LOOKS)), ("bolt_color", "Its color", _turn(bolts.COLORS)), ("bolt_many", "How much", _turn(bolts.MANY)),
                        *((f"bolt_{k}", lab, bolts.DIALS[k]) for k, lab in (("size", "Thickness"), ("glow", "Glow"), ("jag", "Jaggedness"), ("twigs", "Branches"), ("speed", "Liveliness (video)")))])
+_ZAP = ("Lightning", [("bolt_top", "Lightning", _turn({k: bolts.KINDS[k] for k in ("none", "auto", "storm", "strike")} | {"arcs": "Arcs along its edges", "burst": bolts.KINDS["burst"]})), *_BOLT[1][1:]])      # scenes and posters have no balls it could come from
 _MOVE = ("How the logo moves (videos)", [("logo_far", "How far", (0.3, 1.5)), ("logo_speed", "How fast", (0.4, 2.5))])
 _MOVED = _MOVE
 _MELT = ("fx_mosh", "Glitch effects: how strong", (0.3, 2.5))
@@ -69,8 +70,8 @@ BRICK = (("Effects", _POOL(press.LOGO_FX, {"The letters": "logo", "The balls": "
 GRAF = (("Effects", _POOL(press.LOGO_FX, {"The writing": "logo", "The background": "page"}) + [_LOW, _MELT, ("fx_all", "Whole picture", {**_turn(press.LOGO_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Writing", _turn({**press.LOGO_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.LOGO_FX)), _GRAIN]), _MOSH, _MOVE, _BOLT, _FIRE, _TOP, ("Size", [("logo_size", "Writing", (0.2, 1.6))]))
 BLING = GRAF[:1] + (("What hovers round it", [("ball_move", "What they do", {("Random" if k != "auto" else "Fill the space"): k for k in ("auto",)} | {v: k for k, v in geoart98.MOVES.items() if k != "auto"}), ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"}),
                                            ("ball_scale", "How large", (0.3, 2.5)), ("eye_look", "Eyes", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS))]),) + GRAF[1:]
-SCENE = (("Effects", _POOL(press.LOGO_FX, {"The hearts and shapes": "logo", "The background": "page"}) + [_LOW, _MELT, _ALL, ("fx_logo", "Hearts and shapes", _turn({**press.LOGO_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.LOGO_FX)), _GRAIN]), _MOSH, _TOP, ("Shapes and lines", KNOBS))
-ONE = (("Effects", _POOL(press.LOGO_FX, {})[:1] + [_LOW, _MELT, ("fx_all", "Or this one", _turn(press.LOGO_FX)), _GRAIN]), _MOSH, _TOP, ("Shapes and lines", KNOBS))          # any other style: one picture all over
+SCENE = (("Effects", _POOL(press.LOGO_FX, {"The hearts and shapes": "logo", "The background": "page"}) + [_LOW, _MELT, _ALL, ("fx_logo", "Hearts and shapes", _turn({**press.LOGO_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.LOGO_FX)), _GRAIN]), _MOSH, _ZAP, _TOP, ("Shapes and lines", KNOBS))
+ONE = (("Effects", _POOL(press.LOGO_FX, {})[:1] + [_LOW, _MELT, ("fx_all", "Or this one", _turn(press.LOGO_FX)), _GRAIN]), _MOSH, _ZAP, _TOP, ("Shapes and lines", KNOBS))          # any other style: one picture all over
 
 _MANY = {"None": "none", "One blob": "1", "Two blobs": "2", "Three blobs": "3", "A few (one in five)": "few", "Half of them": "half"}
 BLOBS = (("Single blobs", [("fx_b_mix", "Ready-made mix", _turn(blobfx.MIXES))] + [("fx_b_" + k, v, _MANY) for k, v in press.BLOB_FX.items() if k not in ("none", "random")] + [("fx_b_time", "In videos", _turn(blobfx.TIMES)), ("fx_b_who", "Which ones", {"Any": "auto", "Any (2nd pick)": "b", "Any (3rd pick)": "c", "Any (4th pick)": "d", "The largest": "big", "The smallest": "small"})]),
@@ -83,7 +84,7 @@ def _parted(style, _kept={}):
         if style in press.SINGLE:
             return BLOBS
         parts = press.parted()[style]
-        _kept[style] = (("Effects", _POOL(press.LOGO_FX, {v: k[3:] for k, v in parts.items()}) + [_LOW, _MELT, _ALL] + [(k, v, _turn(press.LOGO_FX)) for k, v in parts.items()] + [_GRAIN]), _MOSH, _TOP, ("Shapes and lines", KNOBS))
+        _kept[style] = (("Effects", _POOL(press.LOGO_FX, {v: k[3:] for k, v in parts.items()}) + [_LOW, _MELT, _ALL] + [(k, v, _turn(press.LOGO_FX)) for k, v in parts.items()] + [_GRAIN]), _MOSH, _ZAP, _TOP, ("Shapes and lines", KNOBS))
     return _kept[style]
 
 
@@ -1369,7 +1370,7 @@ class MoreMode:
             own()
         for title, rows in sorted(kind[2], key=lambda q: q[0] != "Liquid") if style in _LIQUID else kind[2]:      # (what it is about comes first)
             of_balls, of_liquid = title.startswith("Balls"), title == "Liquid"
-            rows = [q for q in rows if not (of_balls and not balls or of_liquid and style and style not in _LIQ_IN.get(q[0], _LIQUID) or q[0] == "ball_scale" and not balls or q[0] == "fx_balls" and not wet and kind[0] != "parts" or q[0] in _KNOB and not self._knob(q[0], style) or q[0].startswith("fx_") and not self._can_fx(style) or title == _TOP[0] and not self._can_top(style))]
+            rows = [q for q in rows if not (of_balls and not balls or of_liquid and style and style not in _LIQ_IN.get(q[0], _LIQUID) or q[0] == "ball_scale" and not balls or q[0] == "fx_balls" and not wet and kind[0] != "parts" or q[0] in _KNOB and not self._knob(q[0], style) or q[0].startswith("fx_") and not self._can_fx(style) or title == _TOP[0] and not self._can_top(style) or title == _BOLT[0] and kind[2] is not BRICK and not self._can_bolt(style))]
             said.update(q[0] for q in rows)
             if not rows:                                                      # this style has nothing of the kind
                 continue
@@ -1411,6 +1412,12 @@ class MoreMode:
         if style:
             cat = getattr(self, "_s_style_cats", {}).get(self.s_style.get()) or cat
         return cat not in batch.CATEGORIES or geoart110.can_top(batch.CATEGORIES[cat][1].__name__, style or None)
+
+    def _can_bolt(self, style):
+        cat = self.s_cat.get()
+        if style:
+            cat = getattr(self, "_s_style_cats", {}).get(self.s_style.get()) or cat
+        return cat not in batch.CATEGORIES or bolts.can(batch.CATEGORIES[cat][1].__name__, style or None)
 
     def _can_fx(self, style):
         """Effects go on almost anything: not on flags, and not on tiles, which have to go on at their edges, or icons."""

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.333.0
+
+- **⚡ Lightning on almost anything** ("Lightning" in the options): about 40 more categories, among them holiday scenes, posters, characters and backgrounds, not only logos and letters. A whole storm, bolts that strike, arcs along the edges or bolts that shoot out, in every look and color, with all the sliders. In pictures and in videos.
+  - It looks for what stands before the sky, so bolts strike roofs, trees and hills; on a poster they strike the letters, and in a busy picture the shapes that stand out most.
+  - In pictures the glow lies behind what is drawn, so that small lettering stays readable.
+  - "One look, many versions" tries lightning on these designs too.
+- Nothing gets lightning by chance: designs you made before stay as they are.
+
 ## 1.332.0
 
 - **Bling lettering: the drips really drip**, like those of the lava and honey logos. A lump runs down in every one of them, its end swells, sinks and draws a thread; the thread tears, the drop falls, small beads follow it, and what is left springs back and gathers again. Each at its own time. What falls from the upper line goes into the syrup on the lower one.

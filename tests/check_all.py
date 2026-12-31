@@ -81,6 +81,14 @@ def effects():
         spec = bolts.asked({"bolt_top": "storm", "bolt_look": k, "bolt_size": 1.5, "bolt_glow": 0.5}, "vsg.metal")
         if np.array_equal(bolts.over_frame(a, spec, 7, 0.02, 10.0), a):
             out.append(f"lightning with {k}: nothing to be seen")
+    for cat, st in (("Holiday scenes", "city_halloween"), ("Retro posters", "lineup"), ("Kids", "dinos")):      # scenes and posters
+        mod, (W, H) = batch.CATEGORIES[cat][1], batch.size_for(cat, 16 / 9)
+        for k in ("storm", "strike", "arcs", "burst"):
+            doc = batch.make_one(mod, st, 5, W, H, "random", None, {"bolt_top": k})[0]
+            if not any(name == "Lightning" for name, _q in doc.layers):
+                out.append(f"lightning ({k}) on {cat} | {st}: nothing to be seen")
+    if bolts.can("vsg.patterns") or bolts.can("vsg.flags") or bolts.asked({"bolt_top": "storm"}, "vsg.icons"):
+        out.append("lightning on tiles, flags or icons")
     return out + torn()
 
 

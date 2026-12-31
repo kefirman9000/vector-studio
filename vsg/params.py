@@ -157,7 +157,7 @@ class RenderParams:
     fire_many: str = "auto"
     fire_look: str = "glow"
     eye_aim: str = "auto"         #   (set by the program: eyes that shoot look at the logo)
-    bolt_top: str = "none"        # metal logos and graffiti: lightning (bolts.KINDS), its colour (COLORS) and how much (MANY)
+    bolt_top: str = "none"        # lightning on logos, scenes and posters (bolts.can): which (bolts.KINDS), its colour (COLORS) and how much (MANY)
     bolt_color: str = "auto"
     bolt_many: str = "auto"
     bolt_look: str = "glow"       #   light, or dithered, printed, torn ... (LOOKS)

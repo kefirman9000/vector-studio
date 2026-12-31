@@ -27,6 +27,8 @@ def _ways(category, style):
             out["look"] = [{"fx_all": k} for k in ("pixel", "cmyk", "lines", "mosaic", "bit")]
         if geoart110.can_top(name, style):
             out["look"] += [{"lava_top": k} for k in ("wax", "stripes", "glow", "mix", "jpeg")]
+        if name.rsplit(".", 1)[-1] not in bolts.ON and bolts.can(name, style):
+            out["look"] += [{"bolt_top": k, "bolt_color": c} for k, c in (("storm", "ice"), ("strike", "white"), ("arcs", "purple"), ("storm", "green"))]
         if name.rsplit(".", 1)[-1] in bolts.ON:
             out["look"] += [{"bolt_top": k, "bolt_color": c} for k, c in (("storm", "ice"), ("arcs", "purple"), ("strike", "white"), ("burst", "orange"), ("arcs", "green"))]
             out["look"] += [{"bolt_top": "storm", "bolt_look": k} for k in ("dither", "pixel", "dots", "ink", "glitch", "jpeg", "mosh", "mix")]
