@@ -42,25 +42,27 @@ def _laid(b, plan=None):
     return b
 
 
-def waves(rng, W, H, pal=None):
-    from .bricks5 import Film
-    p = params.get()
-    name, cols, bg = _colors(rng, pal)
-    ramp = _ramp_of(rng, cols)
-    kind = _pick("brk_wave", rng.choice(["swell", "swell", "ripple", "hills", "steps", "spiral", "zigzag"]))
-    how = _pick("brk_rise", rng.choice(["bricks", "bricks", "bricks", "towers", "towers", "plates"]))
-    cells = params.cells(27, 12, 46) * rng.choice([0.85, 1.0, 1.0, 1.2])
-    s = max(max(W, H) / cells / 1.1, min(W, H) / 38)
-    hz = PLATE if how == "plates" else BRICK
-    n = max(2, round((rng.choice([4, 5, 6]) if hz == BRICK else rng.choice([9, 11, 13])) * min(1.6, max(0.4, p.variation))))      # so many steps from the lowest to the highest
+def _roll(rng):
+    """Everything about a field in waves that is left to chance."""
     a, b, ph, q = rng.uniform(0.17, 0.30), rng.uniform(-0.16, 0.24), rng.uniform(0, TAU), rng.uniform(0.12, 0.26)
     cu, cv = rng.uniform(-6, 6), rng.uniform(-6, 6)
-    way = rng.choice([-1, 1])
-    film = Film(rng)
-    run = lambda secs, w=1: film.round(secs, w) if film.live else 0.0
+    return dict(a=a, b=b, ph=ph, q=q, cu=cu, cv=cv, way=rng.choice([-1, 1]))
+
+
+def _more(own):
+    g = random.Random(own["ph"])
+    own.update(no=g.randrange(9999), drops=[(g.uniform(-14, 14), g.uniform(-14, 14), g.uniform(0, TAU)) for _ in range(4)])
+    return own
+
+
+def _lift(kind, own, run):
+    """-> height(u, v), -1 ... 1. run(seconds, way): how far on it is."""
+    from .bricks9 import MORE_KINDS, lift as more
+    a, b, ph, q, cu, cv, way = (own[k] for k in ("a", "b", "ph", "q", "cu", "cv", "way"))
+    if kind in MORE_KINDS:
+        return lambda u, v: more(kind, u - (cu if kind in ("heart", "star") else 0) * 0.85, v - (cv if kind in ("heart", "star") else 0) * 0.85, run, own)
 
     def lift(u, v):
-        """-1 ... 1"""
         if kind == "ripple":
             return math.cos(math.hypot(u - cu, v - cv) * (a + 0.16) - run(4))
         if kind == "hills":
@@ -73,11 +75,50 @@ def waves(rng, W, H, pal=None):
             k = (u * 0.10 + 0.55 * abs((v * 0.085 + ph) % 2 - 1) + run(5) / TAU) % 1
             return 4 * abs(k - 0.5) - 1
         return 0.70 * math.sin(u * a + v * b + ph + run(5)) + 0.30 * math.sin(v * q - u * 0.09 + ph * 2 + run(8, way))
+    return lift
+
+
+def height_of(kind, rng, film, old=None, smooth=False):
+    """The same for another design; old: what this gave before, now without steps in time (for what rides on the field)."""
+    own = old.own if old else _more(_roll(rng))
+    how = film.glide if smooth else film.round
+    f = _lift(kind, own, (lambda secs, w=1: how(secs, w)) if film.live else (lambda secs, w=1: 0.0))
+    out = lambda u, v: f(u, v)
+    out.own = own
+    return out
+
+
+def waves(rng, W, H, pal=None):
+    from . import bricks9 as more
+    from .bricks5 import Film
+    p = params.get()
+    new = p.word_set >= 23
+    name, cols, bg = _colors(rng, pal)
+    ramp = _ramp_of(rng, cols)
+    g = random.Random((getattr(rng, "seed_no", 0) or 0) * 31 + 7)             # (dice of its own: older designs keep theirs)
+    kind = _pick("brk_wave", rng.choice(["swell", "swell", "ripple", "hills", "steps", "spiral", "zigzag"]))
+    if new and p.brk_wave == "auto" and g.random() < 0.45:
+        kind = _pick("brk_wave", g.choice(list(more.MORE_KINDS)))
+    how = _pick("brk_rise", rng.choice(["bricks", "bricks", "bricks", "towers", "towers", "plates"]))
+    paint = _pick("brk_paint", g.choice(["height"] * 4 + ["foam", "courses", "confetti", "fade", "land", "lava", "night"])) if new else "height"
+    extra = _pick("brk_extra", g.choice(["none"] * 4 + ["bricks", "bricks", "balls", "clay", "mixed"])) if new else "none"
+    cells = params.cells(27, 12, 46) * rng.choice([0.85, 1.0, 1.0, 1.2])
+    s = max(max(W, H) / cells / 1.1, min(W, H) / 38)
+    hz = PLATE if how == "plates" else BRICK
+    n = max(2, round((rng.choice([4, 5, 6]) if hz == BRICK else rng.choice([9, 11, 13])) * min(1.6, max(0.4, p.variation))))      # so many steps from the lowest to the highest
+    if new:
+        n = max(2, round(n * {"low": 0.5, "high": 1.7}.get(_pick("brk_high", g.choice(["medium", "medium", "medium", "low", "high"])), 1.0)))
+    own = _roll(rng)
+    film = Film(rng)
+    if new:
+        _more(own)
+    lift = _lift(kind, own, (lambda secs, w=1: film.round(secs, w)) if film.live else (lambda secs, w=1: 0.0))
     doc = Doc(W, H, ramp[0])
     glide.tell(doc, film.n)
-    what = {"swell": "Rolling Waves", "ripple": "Round Ripples", "hills": "Soft Hills", "steps": "Stepped Pyramids", "spiral": "a Whirl", "zigzag": "Zigzag Ridges"}.get(kind, "Rolling Waves")
+    what = {"swell": "Rolling Waves", "ripple": "Round Ripples", "hills": "Soft Hills", "steps": "Stepped Pyramids", "spiral": "a Whirl", "zigzag": "Zigzag Ridges", "drops": "Crossing Ripples", "bars": "Equalizer Bars", "canyon": "Canyon Terraces",
+            "heart": "Spreading Hearts", "star": "Spreading Stars", "weave": "Woven Bumps"}.get(kind, "Rolling Waves")
+    kit = Kit(doc, s, W / 2, H / 2 + n * hz * s / 2)
     if not ONLY.get():
-        kit = Kit(doc, s, W / 2, H / 2 + n * hz * s / 2)
         reach = int((W / iso.C30 + 2 * H) / s / 2) + int(n * hz) + 10
         see = {}
         for u in range(-reach, reach):
@@ -97,13 +138,22 @@ def waves(rng, W, H, pal=None):
             level = {(u, v): round((lift(u + 0.5, v + 0.5) + 1) / 2 * n) for u, v in see}
         shades = [ramp[min(len(ramp) - 1, int(i / (n + 1) * len(ramp)))] for i in range(n + 1)]
         shades = [shade(c, 0.05 * ((i % 2) - 0.5)) if i and shades[i - 1] == c else c for i, c in enumerate(shades)]      # two courses are never quite the same
-        vox = {(u, v, z): shades[z] for (u, v), k in level.items() for z in range(k + 1)}
+        color = more.painter(paint, shades, cols, bg, n, W, s, plan, g.randrange(10 ** 6))
+        vox = {(u, v, z): color(u, v, z, k) for (u, v), k in level.items() for z in range(k + 1)}
         lay = _laid(Build(vox, random.Random(1), hz=hz), plan)
+        lay.quick = new
         if len(vox) > 9000 and kit.real:
             kit.fine = True
         still = anim._T.set(None)
         try:
             lay.draw(kit, None)
+        finally:
+            anim._T.reset(still)
+    if extra != "none":
+        high = _lift(kind, own, (lambda secs, w=1: film.glide(secs, w)) if film.live else (lambda secs, w=1: 0.0))
+        still = anim._T.set(None)
+        try:
+            more.riders(doc, film, extra, random.Random(own["no"]), cols, bg, W, H, s, kit, lambda u, v: (high(u, v) + 1) / 2 * n * hz + hz)
         finally:
             anim._T.reset(still)
     of = {"bricks": "Stacked Bricks", "plates": "Flat Plates", "towers": "Brick Towers"}.get(how, "Stacked Bricks")

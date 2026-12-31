@@ -9,7 +9,8 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 
 from . import anim, bolts, glide, iso, params, pixelfont
-from .bricks import PLATE, WORDS, _ANY, _BACK, _COLORS, _FINISH, _apart, _colors, _pick, _say
+from . import bricks9 as more
+from .bricks import PLATE, WORDS, _ANY, _BACK, _COLORS, _FINISH, _TONE, _apart, _colors, _pick, _say
 from .bricks8 import SIZES, brick as loose_brick, layers
 from .bricks5 import SKINS, Film, _cells, _grid, _lump, _one_ramp, _set, _skin, _soft, _stars, _turn
 from .core import Doc, Path, Shape, luminance, mix, shade
@@ -25,7 +26,7 @@ DRIPS = {"none": "None", "some": "Some", "many": "A lot"}
 BALLS = {"none": "None", "blobs": "Soft blobs", "eyes": "Eyeballs", "planets": "Planets", "hearts": "Hearts", "stars": "Stars", "mixed": "A mix", "clay": "Claymation blobs", "clay_dots": "Claymation blobs, dithered", "clay_bricks": "Claymation and brick blobs"}
 FORMS = {"solid": "Solid", "tiers": "Stepped, like a pyramid", "hollow": "Hollow outlines", "crumble": "Falling apart", "cubes": "Toy cubes with letters"}
 MORE = {"confetti": "Every brick another color", "candy": "Candy stripes", "checker": "Checkers", "leopard": "Leopard", "camo": "Camouflage", "layers": "Colored layers", "galaxy": "Galaxy", "cracks": "Glowing cracks"}
-BITS = {"some": "A few, drifting", "many": "Many layers, drifting", "fall": "Many layers, falling", "none": "None"}
+BITS = {"some": "A few, drifting", "many": "Many layers, drifting", "clay": "Many layers, bricks and clay", "fall": "Many layers, falling", "none": "None"}
 TOPS = {"none": "Nothing", "slime": "Slime runs down", "lava": "Lava", "gold": "Liquid gold", "moss": "Moss and flowers", "snow": "Snow and icicles", "icing": "Icing with sprinkles", "flames": "Flames of bricks"}
 MOVES = {"orbit": "Round the word", "hover": "Hover about", "hop": "Hop up and down"}
 DANCES = {"wave": "A slow wave", "hop": "They hop, one after another", "spin": "They spin round", "rock": "They rock to the beat", "sway": "They sway", "still": "They only breathe"}
@@ -404,7 +405,7 @@ def _ball(kind, film, R, c, use, own, ph, turn):
     return _cells(on, np.zeros(on.shape, int), [c]), mid
 
 
-def _clay(film, own, ph, R, c, dots, turn):
+def _clay(film, own, ph, R, c, dots, turn, n=None):
     """A blob of clay, not of bricks: pictures of how light it is. -> put(doc, layer, X, Y, stud) lays it down in shapes."""
     from .geoart61 import _march
     C, S = own
@@ -413,7 +414,7 @@ def _clay(film, own, ph, R, c, dots, turn):
     A, B = _turn(turn, 0.0), _tip(0.5 * math.sin(film.round(7, 1, ph)), 0.4 * math.sin(film.round(9, 1, ph)))
     P = np.array([(q + 0.085 * np.array(w[:3])) @ A.T @ B.T for q, w in zip(C, p)])
     r = np.array([s * (1 + 0.10 * w[3]) for s, w in zip(S, p)])
-    n = 56 if dots else 120
+    n = n or (56 if dots else 120)
     u = n / 2.24
     light = np.array([-0.50, -0.66, -0.56])
     hit, pics = _march(g, [(x, -z, -y) for x, y, z in P], r, 0.20, light / np.linalg.norm(light), n, n, u, 0.024)
@@ -489,7 +490,16 @@ def _in_lines(word):
     return lines
 
 
-def brick_drift(rng, W, H, pal=None):
+def brick_volt(rng, W, H, pal=None):
+    """The same letters, plain and puffy, with everything going on around them."""
+    return brick_drift(rng, W, H, pal, "brick_volt")
+
+
+def brick_fire(rng, W, H, pal=None):
+    return brick_drift(rng, W, H, pal, "brick_fire")
+
+
+def brick_drift(rng, W, H, pal=None, show="brick_drift"):
     p = params.get()
     if p.word_set < 15:                                                       # the first ones, as they were
         from .bricks6 import brick_drift as old
@@ -511,13 +521,32 @@ def brick_drift(rng, W, H, pal=None):
     skin = _pick("brk_skin", rng.choice(list(MORE))) if new and p.brk_skin == "auto" and rng.random() < 0.4 else skin
     form = _pick("brk_form", rng.choice(["solid"] * 7 + ["tiers", "tiers", "hollow", "crumble", "cubes", "cubes"]) if new else "solid")
     bits = _pick("brk_bits", rng.choice(["some", "many", "many", "fall"]) if new else "some")
+    late = p.word_set >= 23
+    full = late and show != "brick_drift"                                     # the letters keep it simple, the rest does not
+    if full:
+        kind = _pick("brk_type", rng.choice(["puffy", "puffy", "puffy", "round", "chunky", "groovy", "fat", "block"]) if p.brk_type == "auto" else kind)
+        skin = _pick("brk_skin", rng.choice(["plain", "plain", "plain", "plain", "fade", "fade", "bands", "dither", "rainbow", "chrome", "candy", "iced"]) if p.brk_skin == "auto" else skin)
+        form = _pick("brk_form", "solid" if p.brk_form == "auto" else form)
+        bits = _pick("brk_bits", rng.choice(["many", "many", "clay", "clay", "fall"]) if p.brk_bits == "auto" else bits)
+    elif late and p.brk_skin == "auto" and rng.random() < 0.25:
+        skin = _pick("brk_skin", rng.choice(list(more.SKINS)))
+    back = _pick("brk_scene", rng.choice([k for k in more.SCENES if k != "plain"] if full else ["plain"] * 8 + [k for k in more.SCENES if k != "plain"])) if late else "plain"
     trim = _pick("brk_trim", rng.choice(["none", "none", "sides", "sides", "edge", "both"] if kind not in SOFT else ["none", "none", "none", "sides", "edge"]))
+    trim = _pick("brk_trim", "none") if skin == "iced" and p.brk_trim == "auto" else trim      # (the stones need all the room there is)
     drip = _pick("brk_drip", rng.choice(["none"] * 6 + ["some", "many"]))
     ball = _pick("brk_ball", rng.choice(["none", "none", "blobs", "eyes", "planets", "hearts", "stars", "mixed"] + (["clay", "clay", "clay_dots", "clay_bricks"] if p.word_set >= 17 else [])))
     top = _pick("brk_top", rng.choice(["none"] * 7 + ["slime", "snow", "icing", "flames"] + (["lava", "gold", "moss"] if p.word_set >= 21 else [])) if p.word_set >= 17 else "none")
     go = _pick("brk_ball_move", rng.choice(["orbit", "orbit", "hover", "hop"]))
     dance = _pick("brk_dance", rng.choice(["wave", "wave", "hop", "sway", "spin", "rock"]))
     line_ = _pick("brk_line", rng.choice(["straight", "straight", "straight", "arch", "stairs", "loose"]))
+    if full:
+        ball = _pick("brk_ball", rng.choice(["clay", "clay", "clay", "clay_bricks", "clay_dots", "all", "all", "bolts", "bolts", "donuts", "smileys", "mirror", "planets", "blobs"]) if p.brk_ball == "auto" else ball)
+        top = _pick("brk_top", "none" if p.brk_top == "auto" else top)
+        drip = _pick("brk_drip", "none" if p.brk_drip == "auto" else drip)
+        dance = _pick("brk_dance", rng.choice(["wave", "wave", "wave", "sway", "hop"]) if p.brk_dance == "auto" else dance)
+    elif late:
+        ball = _pick("brk_ball", rng.choice([k for k in more.BALLS])) if p.brk_ball == "auto" and rng.random() < 0.30 else ball
+        top = _pick("brk_top", "flames") if p.brk_top == "auto" and rng.random() < 0.12 else top
     use = _apart(cols, bg, 0.24)
     use = use if len(use) > 1 else use + [shade(use[0], 0.35 if luminance(bg) < 0.3 else -0.35)]
     rng.shuffle(use)
@@ -525,9 +554,12 @@ def brick_drift(rng, W, H, pal=None):
     doc = Doc(W, H, bg)
     for q in ("Behind", "Letters", "Front"):
         doc.layer(q)
-    if luminance(bg) < 0.08:
+    if back != "plain":
+        more.scene(doc, back, film, random.Random(rng.random()), bg, use, W, H)
+        doc.layers.sort(key=lambda q: q[0] != "Scene")
+    elif luminance(bg) < 0.08:
         _stars(doc, random.Random(rng.random()), bg, W, H)
-        doc.layers.sort(key=lambda q: q[0] != "Stars")
+        doc.layers.sort(key=lambda q: q[0] not in ("Stars", "Scene"))
     many = max(1, len(word.replace(" ", "")))
     if p.logo and logo and form == "cubes":
         form = "solid"
@@ -570,7 +602,7 @@ def brick_drift(rng, W, H, pal=None):
     things = []
     small = _apart(cols, bg, 0.16)
     area = W * H / m ** 2
-    if bits in ("many", "fall"):                                              # from tiny ones far away to a few large ones before the word
+    if bits in ("many", "fall", "clay"):                                              # from tiny ones far away to a few large ones before the word
         no = 100
         for q, d in layers(6, 0.16, 2.0):
             front, stud = d > 0.99, s * q
@@ -585,6 +617,13 @@ def brick_drift(rng, W, H, pal=None):
                 Y = (y_ + film.now * turns * (H + 2 * e) if turns else y_ + 0.14 * e * math.sin(film.glide(5, 1, ph * 3))) % (H + 2 * e) - e
                 things.append((-9 + d if not front else 5, no, "Front" if front else "Behind", X, Y, stud, (mix(c, bg, 0.70 * (1 - d) ** 1.3), form_, h, d < 0.25)))
                 no += 1
+    if bits == "clay":                                                        # and small lumps of clay between them
+        for i in range(int(9 * area)):
+            ph, c, d = dice.random(), dice.choice(small), dice.uniform(0.25, 0.8)
+            X = W * ((i * 0.618 + 0.13) % 1.0) + m * 0.02 * math.sin(film.glide(6, 1, ph))
+            Y = H * dice.uniform(0.03, 0.97) + m * 0.03 * math.sin(film.glide(5, 1, ph * 3))
+            own, R = _soft(dice), 2.2 + 3.2 * d
+            things.append((-9 + d, 400 + i, "Behind", X, Y, s, lambda own=own, ph=ph, R=R, c=mix(c, bg, 0.5 * (1 - d)): (None, _clay(film, own, ph, R, c, False, film.round(7, 1, ph), 64))))
     for i in range(int(22 * area) if bits == "some" else 0):                                            # far behind: loose bricks
         near, c, ph, size_ = dice.uniform(0.35, 0.95), dice.choice(small), dice.random(), dice.choice([(1, 1), (2, 1), (1, 2), (2, 2), (2, 4), (4, 2)])
         X = W * dice.uniform(-0.03, 1.03) + m * 0.02 * near * math.sin(film.glide(6, 1, ph))
@@ -597,7 +636,7 @@ def brick_drift(rng, W, H, pal=None):
         for i in range(n):
             ph, a0, c = dice.random(), i / n, use[i % len(use)]
             what = ball if ball != "mixed" else dice.choice(["blobs", "eyes", "planets", "hearts", "stars"])
-            what = ("clay", "blobs")[i % 2] if ball == "clay_bricks" else what
+            what = ("clay", "blobs")[i % 2] if ball == "clay_bricks" else ("clay", "bolts", "donuts", "clay", "smileys", "gems", "clay", "mirror", "flowers", "clouds", "clay")[(i + seed) % 11] if ball == "all" else what
             clay = what.startswith("clay")
             R = tall * (dice.uniform(0.15, 0.24) if ball[:4] != "clay" else (0.24, 0.38, 0.30, 0.44, 0.27)[i % 5] * dice.uniform(0.9, 1.1)) * min(2.5, max(0.3, p.ball_scale))
             own = _soft(dice) if what == "blobs" or clay else dice.choice([q for q in use if q != c] or [shade(c, 0.4)])
@@ -612,9 +651,11 @@ def brick_drift(rng, W, H, pal=None):
                 Y = H / 2 + side * min(H * 0.44, room * s * 0.62) * dice.uniform(0.92, 1.08)
                 Y += -abs(math.sin(film.glide(3, 1, ph) / 1)) * tall * s * 0.26 if go == "hop" else m * 0.03 * math.sin(film.glide(5, 1, ph * 2))
                 near, size = (0.5 if dice.random() < 0.5 else -0.5), s * dice.uniform(0.85, 1.1)
+            if what in more.BALLS:                                            # finer bricks: one has to see what it is
+                R, size = R * 2.0, size * 0.66
             balls.append((X, Y, R * size * 0.92, i))
             things.append((near, 60 + i, "Front" if near > 0 else "Behind", X, Y, size,
-                           lambda what=what, R=R, c=c, own=own, ph=ph: (None, _clay(film, own, ph, R, c, what == "clay_dots", film.round(7, 1, ph))) if what.startswith("clay") else _ball(what, film, R, c, use, own, ph, film.round(7, 1, ph))))
+                           lambda what=what, R=R, c=c, own=own, ph=ph: (None, _clay(film, own, ph, R, c, what == "clay_dots", film.round(7, 1, ph))) if what.startswith("clay") else (more.ball if what in more.BALLS else _ball)(what, film, R, c, use, own, ph, film.round(7, 1, ph))))
     drops = {"some": 1, "many": 3}.get(drip, 0)
     trims = [q for q in [*use, shade(use[0], -0.4), "#F4F3EE", "#24262D"]]
     no = 0
@@ -667,7 +708,9 @@ def brick_drift(rng, W, H, pal=None):
                     g = random.Random(seed + 77 * no)
                     face = g.choice([t for t in [*use, "#FBFAF5"] if _far(t, c) > 190] or ["#FBFAF5"])
                     return _cells(on, part, [c, mix(c, face, 0.55) if g.random() < 0.5 else face, face]), mid
-                if skin in MORE:
+                if skin in more.SKINS:
+                    shades, ramp = more.skin(skin, on, Q, tall, wide if logo else look[q][1], c, use, bg, seed + no, film)
+                elif skin in MORE:
                     shades, ramp = _more_skin(skin, on, Q, tall, wide if logo else look[q][1], c, use, bg, seed + (0 if skin == "layers" else no))
                 elif skin == "fade":                                          # one run of colours through the whole word
                     k = np.clip((u + Q[..., 0] / max(1.0, wide) * 2 + 1) / 2, 0, 0.999) * (len(use) - 1)
@@ -744,14 +787,16 @@ def brick_drift(rng, W, H, pal=None):
     bolts.tell(W, H, round_, cover, solid=True, stand=glide.stand if film.live else None)
     if logo:
         title = f"Logo Emblem Built From {name} Toy Bricks Floating in Space, Claymation Style 3D Badge, Playful Isometric Illustration"
-        return doc, _say("brick_drift", "Floating Toy Brick Logo", title, ["Logo Built From Toy Bricks", "Floating Brick Emblem", "Toy Brick Badge"], "An emblem of flat toy bricks, afloat in space.",
+        return doc, _say(show, "Floating Toy Brick Logo", title, ["Logo Built From Toy Bricks", "Floating Brick Emblem", "Toy Brick Badge"], "An emblem of flat toy bricks, afloat in space.",
                          ["logo", "emblem", "badge", "floating", "space", "claymation", "stop motion", "isometric"], use[:6], bg)
     nice = word.title()
+    extra = {"brick_volt": ["electric", "lightning", "background"], "brick_fire": ["fire", "flames", "burning"]}.get(show, [])
     how = {"puffy": "Puffy", "slim": "Slim", "block": "Square Block", "chunky": "Chunky", "round": "Balloon", "slab": "Slab Serif", "poster": "Tall Poster", "groovy": "Groovy Seventies", "fat": "Fat Display",
            "roman": "Roman", "marker": "Marker Pen", "black": "Blackletter", "thorny": "Thorny Metal"}[kind]
-    title = f"{nice} in {how} Letters Built From {name} Toy Bricks Floating in Space, Claymation Style 3D Typography, Playful Isometric Lettering"
-    return doc, _say("brick_drift", f"Floating Toy Brick Letters {nice}", title, [f"{nice} Floating Brick Letters", "Floating Toy Brick Letters", f"{how} Brick Lettering"], f"The word {nice} in {how.lower()} letters of flat toy bricks, afloat in space.",
-                     ["lettering", "typography", "word", "letters", "floating", "space", "claymation", "stop motion", *[q.lower() for q in lines]], use[:6], bg)
+    around = {"brick_volt": " With Electricity and Clay Shapes,", "brick_fire": " on Fire,"}.get(show, "")
+    title = f"{nice} in {how} Letters{around} Built From {name} Toy Bricks Floating in Space, Claymation Style 3D Typography, Playful Isometric Lettering"
+    return doc, _say(show, f"Floating Toy Brick Letters {nice}", title, [f"{nice} Floating Brick Letters", "Floating Toy Brick Letters", f"{how} Brick Lettering"], f"The word {nice} in {how.lower()} letters of flat toy bricks, afloat in space.",
+                     ["lettering", "typography", "word", "letters", "floating", "space", "claymation", "stop motion", *extra, *[q.lower() for q in lines]], use[:6], bg)
 
 
 def _far(a, b):
@@ -773,9 +818,11 @@ def _cover(doc, w, h):
 
 
 STYLES = {"brick_drift": "Toy brick letters afloat (type a word)"}
-GENERATORS = {"brick_drift": brick_drift}
+STYLES.update(brick_volt="Toy brick letters, electric, with clay and moving backgrounds (type a word)", brick_fire="Toy brick letters on fire (type a word)")
+GENERATORS = {"brick_drift": brick_drift, "brick_volt": brick_volt, "brick_fire": brick_fire}
 OPTIONS = (
-    (("brick_drift",), [("brk_type", "Letters", {**_ANY, **TYPES}), ("brk_trim", "Edge and sides", {**_ANY, **TRIMS}), ("brk_skin", "Pattern", {**_ANY, **SKINS, "fade": "Fades through the word", **MORE}), ("brk_drip", "Drips", {**_ANY, **DRIPS}), ("brk_top", "On the letters", {**_ANY, **TOPS}), ("brk_form", "Built", {**_ANY, **FORMS}), ("brk_bits", "Loose bricks", {**_ANY, **BITS}),
-                        ("brk_ball", "Balls", {**_ANY, **BALLS}), ("brk_ball_move", "The balls", {**_ANY, **MOVES}), ("brk_line", "The word stands", {**_ANY, **LINES}), ("brk_dance", "They move (video)", {**_ANY, **DANCES}),
+    (("brick_drift", "brick_volt", "brick_fire"), [("brk_type", "Letters", {**_ANY, **TYPES}), ("brk_trim", "Edge and sides", {**_ANY, **TRIMS}), ("brk_skin", "Pattern", {**_ANY, **SKINS, "fade": "Fades through the word", **MORE, **more.SKINS}), ("brk_drip", "Drips", {**_ANY, **DRIPS}), ("brk_top", "On the letters", {**_ANY, **TOPS}), ("brk_form", "Built", {**_ANY, **FORMS}), ("brk_bits", "Loose bricks", {**_ANY, **BITS}),
+                        ("brk_scene", "Behind them", {**_ANY, **more.SCENES}), _TONE, ("brk_volt", "Lightning", {**_ANY, **more.VOLTS}), ("brk_burn", "Fire", {**_ANY, **more.BURNS}),
+                        ("brk_ball", "Balls", {**_ANY, **BALLS, **more.BALLS}), ("brk_ball_move", "The balls", {**_ANY, **MOVES}), ("brk_line", "The word stands", {**_ANY, **LINES}), ("brk_dance", "They move (video)", {**_ANY, **DANCES}),
                         ("brk_film", "Look of the movement (video)", {**_ANY, "hand": "Choppy, as if by hand", "twos": "A little choppy", "smooth": "Smooth"}), _COLORS, _BACK, _FINISH]),
 )

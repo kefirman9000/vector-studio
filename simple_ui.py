@@ -140,7 +140,7 @@ class _MenuEntry:
 LIQUID = ("liquid_grid", "liquid_page", "liquid_lava", "love_liquid", "luck_liquid")
 FINISHES = {"Auto (a different one every time)": "auto", "Flat color bands": "flat", "Glossy candy": "candy", "Liquid metal": "chrome", "Puffed metal foil": "foil", "Smooth gradient": "smooth", "Dithered dots": "dots", "Overprinted CMYK ink": "inks", "Neon lines": "neon"}
 # categories that draw a typed word, and what their sliders are called
-WORDY = ("brick_letters", "brick_drift", "brick_sign", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "ink_words", "liquid_mind", "metal_own", "phantom_grind", "grind_haze", "whirl_worlds", "glow_word", "linked_letters", "love_phantom", "luck_phantom", "egg_phantom", "phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")                  # single styles that can draw a typed word
+WORDY = ("brick_letters", "brick_drift", "brick_volt", "brick_fire", "brick_surge", "brick_sign", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "ink_words", "liquid_mind", "metal_own", "phantom_grind", "grind_haze", "whirl_worlds", "glow_word", "linked_letters", "love_phantom", "luck_phantom", "egg_phantom", "phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")                  # single styles that can draw a typed word
 LETTERING = {
     "Metal band logos": (("lt_spikes", "Spikes"), ("lt_wings", "Horns & wings"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
     "Graffiti writing": (("lt_spikes", "Sharpness"), ("lt_wings", "Arrows & tails"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
@@ -316,19 +316,21 @@ class SimpleMode:
         btns = ttk.Frame(mid)
         btns.grid(row=4, column=0, sticky="ew")
         btns.columnconfigure(0, weight=0)
-        btns.columnconfigure((1, 2, 3), weight=1, uniform="b")
+        btns.columnconfigure((1, 2, 3, 4), weight=1, uniform="b")
         ttk.Button(btns, text="◀", width=4, style="Big.TButton", command=self._simple_back).grid(row=0, column=0, sticky="ns", padx=(0, 4))
         self.s_next_btn = ttk.Button(btns, text="", style="Big.TButton", command=self._simple_next)
         self.s_next_btn.grid(row=0, column=1, sticky="ew", padx=4)
         self.s_col_btn = ttk.Button(btns, text="", style="Big.TButton", command=self._simple_colors)
         self.s_col_btn.grid(row=0, column=2, sticky="ew", padx=4)
+        self.s_same_btn = ttk.Button(btns, text="", style="Big.TButton", command=self._more_colors)      # other designs, the same colors
+        self.s_same_btn.grid(row=0, column=3, sticky="ew", padx=4)
         self.s_keep_btn = ttk.Button(btns, text="", style="BigAccent.TButton", command=self._simple_keep)
-        self.s_keep_btn.grid(row=0, column=3, sticky="ew", padx=(4, 0))
+        self.s_keep_btn.grid(row=0, column=4, sticky="ew", padx=(4, 0))
         self._s_small = None
 
         def words(e):           # a narrow window: the words without the keys and pictures, so none is cut off
-            if (e.width < 680) != self._s_small:
-                self._s_small = e.width < 680
+            if (e.width < 920) != self._s_small:
+                self._s_small = e.width < 920
                 self._s_btn_words()
         btns.bind("<Configure>", words, add="+")
         self._s_btn_words()
@@ -493,7 +495,7 @@ class SimpleMode:
         """The words on the three big buttons under a design."""
         near = getattr(self, "b_focus", None)
         for b, long, short in ((self.s_next_btn, "🔄  Another like it   Space" if near else "⏭  Another   Space", "Another"),
-                               (self.s_col_btn, "🎨  New colors   C", "Colors"), (self.s_keep_btn, "👍  Keep   Enter", "👍 Keep")):
+                               (self.s_col_btn, "🎨  New colors   C", "Colors"), (self.s_same_btn, "🖌  Same colors   X", "Same colors"), (self.s_keep_btn, "👍  Keep   Enter", "👍 Keep")):
             b.configure(text=short if self._s_small else long)
 
     def _s_opt(self, parent, label, var, values=None):
@@ -548,7 +550,7 @@ class SimpleMode:
                 "<Next>": lambda: many() and self._b_scroll(0.9), "<Prior>": lambda: many() and self._b_scroll(-0.9),
                 "<Home>": lambda: many() and self.b_cv.yview_moveto(0),
                 "v": self._simple_motion_toggle, "V": self._simple_motion_toggle, "<Control-z>": self._undo_go, "<Control-Z>": self._undo_go,
-                "f": self._fav_toggle, "F": self._fav_toggle, "m": self._more_like, "M": self._more_like,
+                "f": self._fav_toggle, "F": self._fav_toggle, "m": self._more_like, "M": self._more_like, "x": self._more_colors, "X": self._more_colors,
                 "<BackSpace>": self._simple_back, "<Left>": lambda: many() or self._simple_rate(-1), "<Up>": lambda: self._b_scroll(-0.25) if many() else self._simple_rate(0),
                 "<Right>": lambda: many() or self._simple_rate(1)}
         for k, fn in keys.items():
@@ -2900,7 +2902,7 @@ class SimpleMode:
             "1. Pick what you want to make on the left. The bar above the picture narrows it down: one style, "
             "a color mood, the shape, a holiday, and for maps, calendars, patterns and icons a few extra choices.\n\n"
             "2. A design appears. Like it? Press 👍 Keep (or Enter). Don't? Press ⏭ Another (or Space). "
-            "🎨 gives the same design in new colors (or C), ◀ goes back (or Backspace). "
+            "🎨 gives the same design in new colors (or C), 🖌 gives other designs with these colors (or X), ◀ goes back (or Backspace). "
             "✎ Edit title & keywords changes the words it will be uploaded with.\n\n"
             "Changing Colors, Shape, Holiday, Background, Detail or Size redraws the SAME design; only Style picks a new one. "
             "After 👍 Keep: Smart shows a new design, but if you had recolored the one you kept, it stays on it with new "

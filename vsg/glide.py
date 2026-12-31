@@ -3,7 +3,7 @@ every thing is drawn once for each new shape, as a cut-out twice as fine as the 
 A style that takes part puts each thing on a layer of its own and tells where it is (tell); asked only for the places (ONLY), it draws nothing."""
 import contextvars
 
-STYLES = {"brick_blob", "brick_lava", "brick_planets", "brick_drift", "brick_waves", "brick_rain"}
+STYLES = {"brick_blob", "brick_lava", "brick_planets", "brick_drift", "brick_waves", "brick_rain", "brick_volt", "brick_fire", "brick_surge"}
 ONLY = contextvars.ContextVar("glide_only", default=False)
 _POSE = {}                                                                     # per worker: the cut-outs of the shape shown now
 
@@ -130,7 +130,7 @@ def frame(mod, style, seed, W, H, mood, season, params, tt, act, secs, crop, rw)
         page.layers = [q for q in doc.layers if q[0] not in at]
         fine = 2.0 if rw <= 2600 else 1.5
         cuts = {n: (*_cut_out(L, s * fine), *at[n][1:4]) for n, L in doc.layers if n in at and L}
-        _POSE.update(key=key, page=np.asarray(render(page, rw, supersample=2).convert("RGB")), cuts=cuts, s=s, k=s * fine,
+        _POSE.update(key=key, page=np.asarray(render(page, rw, supersample=1 if page.shape_count() > 25000 else 2).convert("RGB")), cuts=cuts, s=s, k=s * fine,
                      window=(*(crop[:2] if crop else (0, 0)), doc.width, doc.height))
     _POSE["told"] = getattr(now, "told", [])
     dx, dy, w, h = _POSE["window"]
@@ -139,8 +139,10 @@ def frame(mod, style, seed, W, H, mood, season, params, tt, act, secs, crop, rw)
     if parts:
         near = [(x - dx, y - dy, r, no) for x, y, r, no in parts["round"]]
         from . import bolts
-        bolts.tell(w, h, near, cover, solid=True, stand=stand)                                         # for what is laid on the finished frame
-        parts = {"logo": cover, "round": near}
+        own = parts.get("own")                                                # its letters are part of the page: it says itself where they are
+        mine = (lambda a, b: own(a, b, (dx, dy, w))) if own else cover
+        bolts.tell(w, h, near, mine, solid=True, stand=(lambda a, b, balls=False: mine(a, b)) if own else stand)                                         # for what is laid on the finished frame
+        parts = {"logo": mine, "round": near}
     return _dress(out, parts, style, seed, params, tt, act, secs, w, h) if dressed else out
 
 

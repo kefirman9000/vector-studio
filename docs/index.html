@@ -323,7 +323,7 @@
     </div>
     <div class="pane" id="pColor">
       <div class="lab">Color preset</div><div class="chips" id="e_mood"></div>
-      <div class="chips"><button class="chip" id="e_shuffle">🎲 Shuffle colors</button></div>
+      <div class="chips"><button class="chip" id="e_shuffle">🎲 Shuffle colors</button><button class="chip" id="e_same">🖌 More with these colors</button></div>
       <div class="lab">Background</div><div class="chips" id="e_bg"></div>
       <div class="lab">Accent colors</div><div class="chips" id="e_maxc"></div>
       <div class="lab">My own colors (first is the background)</div><div class="pal" id="e_pal"></div>
@@ -381,7 +381,7 @@ function sizeOptions(sel, value) {
 }
 // designs are drawn at 16 megapixels in the screen's shape, so picks sent to the PC are big enough for the stock sites too
 function artboard(w, h) { const k = Math.sqrt(16e6 / (w * h)); return [Math.round(w * k), Math.round(h * k)]; }
-const SET0 = { mode: "wall", size: "", mood: "random", bg: "palette", scale: 1, spec: "auto", fmt: "png" };
+const SET0 = { mode: "wall", size: "", mood: "random", picks: "", bg: "palette", scale: 1, spec: "auto", fmt: "png" };
 let set = Object.assign({}, SET0, store.get("vs_set", {}));
 const wall = () => set.mode === "wall";
 let browsing = store.get("vs_browse", true);             // many designs to scroll through, or one at a time to swipe
@@ -408,6 +408,7 @@ function setParams() {
   if (set.scale !== 1) p.scale = set.scale;
   if (set.bg === "black") { p.background = "custom"; p.bg_color = "#000000"; } else if (set.bg !== "palette") p.background = set.bg;
   if (set.spec !== "auto") p.spectrum = set.spec;
+  if (set.picks) p.picks = set.picks;
   if (wantsWord() && $("word").value.trim()) p.word = $("word").value.trim();
   if (isLiquid() && $("finish").value !== "auto") p.finish = $("finish").value;
   if (isLetter($("cat").value)) for (const k of LT) if (dials[k] !== 1) p[k] = dials[k];
@@ -734,7 +735,7 @@ function rate(kind, el, dx, dy) {
   updateStatus();
 }
 
-const DEF = { scale: 1, density: 1, stroke: 1, variation: 1, mood: "random", color_seed: 0, background: "palette", max_colors: 0, spectrum: "auto", pal: "", repeats: 0, turn: 0, tilt: 1, ...Object.fromEntries(LT.map((k) => [k, 1])) };
+const DEF = { scale: 1, density: 1, stroke: 1, variation: 1, mood: "random", color_seed: 0, background: "palette", max_colors: 0, spectrum: "auto", pal: "", picks: "", repeats: 0, turn: 0, tilt: 1, ...Object.fromEntries(LT.map((k) => [k, 1])) };
 const MOODS = ["random", "bold", "pastel", "warm", "cool", "earthy", "ocean", "vintage", "luxury", "monochrome", "dark"];
 const BGS = [["palette", "Design's own"], ["light", "Light"], ["white", "White"], ["dark", "Dark"], ["black", "Black"]];
 const SPECS = ["auto", "spectrum", "rainbow", "holo", "candy", "ice", "fire", "mono"];
@@ -745,7 +746,7 @@ let lastKept = null, quietRate = false, edTarget = null;
 
 function edFrom(d) {
   const p = d.params || {};
-  return { scale: p.scale ?? 1, density: p.density ?? 1, stroke: p.stroke ?? 1, variation: p.variation ?? 1, ...Object.fromEntries(LT.map((k) => [k, p[k] ?? 1])), mood: d.mood || "random",
+  return { scale: p.scale ?? 1, density: p.density ?? 1, stroke: p.stroke ?? 1, variation: p.variation ?? 1, ...Object.fromEntries(LT.map((k) => [k, p[k] ?? 1])), picks: p.picks || "", mood: d.mood || "random",
            color_seed: p.color_seed || d.color_seed || 0, background: p.background === "custom" ? "black" : (p.background || "palette"), max_colors: p.max_colors || 0,
            spectrum: p.spectrum || "auto", pal: p.custom_palette || "", repeats: p.repeats || 0, word: p.word || "", finish: p.finish || "",
            turn: d.iso_turn || 0, tilt: d.iso_tilt || 1, seed: d.seed };
@@ -847,6 +848,15 @@ function syncControls() {
   $("e_palOn").classList.toggle("on", !!edWant.pal);
 }
 $("e_shuffle").onclick = () => { edWant.color_seed = 1 + Math.floor(Math.random() * 2e9); edRender(); };
+$("e_same").onclick = () => {                             // from now on, new designs come in the colors of this one
+  const C = ((edData && edData.colors) || (current && current.colors) || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c));
+  if (C.length < 2) { toast("This one has no colors to go on with"); return; }
+  const B = [...new Set(C.slice(1))].slice(0, 4), n = (c, i) => parseInt(c.slice(i, i + 2), 16), light = (c) => 0.3 * n(c, 1) + 0.59 * n(c, 3) + 0.11 * n(c, 5);
+  const top = [...B].sort((a, b) => light(b) - light(a))[0];                             // letters: the lightest one
+  set.picks = "logo=" + top + ";liquid=" + (B.find((c) => c !== top) || top) + ";back=" + B.join(",") + ";page=" + C[0]; set.mood = "random"; store.set("vs_set", set);
+  $("edCancel").click(); restart();
+  toast("New designs have these colors now", "Stop", () => { set.picks = ""; store.set("vs_set", set); restart(); });
+};
 $("e_layout").onclick = () => { edWant.seed = 1000000 + Math.floor(Math.random() * 9000000); edRender(); };
 function edParams(w) {
   const p = {};
@@ -858,6 +868,7 @@ function edParams(w) {
   if (w.repeats) p.repeats = w.repeats;
   if (w.max_colors) p.max_colors = w.max_colors;
   if (w.word) p.word = w.word;
+  if (w.picks && w.mood === "random" && !w.color_seed && !w.pal) p.picks = w.picks;
   if (w.finish) p.finish = w.finish;
   return p;
 }
@@ -1198,7 +1209,15 @@ function setRow(id, items, key, after) {
 const FMTS = [["png", "PNG (sharpest)"], ["jpg", "JPG (smaller)"]];
 function fillSettings() {
   setRow("s_mode", [["wall", "📱 Wallpapers"], ["stock", "🖼 Stock art"]], "mode", () => { applyMode(); if (catalog.length) setupPickers(); restart(); });
-  setRow("s_mood", MOODS.map((m) => [m, m === "random" ? "Any" : cap(m)]), "mood", restart);
+  const moods = () => {
+    setRow("s_mood", MOODS.map((m) => [m, m === "random" ? "Any" : cap(m)]), "mood", () => { set.picks = ""; store.set("vs_set", set); moods(); restart(); });
+    if (!set.picks) return;                               // the colors of a design (More with these colors): a tap lets go of them
+    const c = document.createElement("button");
+    c.className = "chip on"; c.textContent = "🖌 Colors of a design ✕";
+    c.onclick = () => { set.picks = ""; store.set("vs_set", set); moods(); restart(); };
+    $("s_mood").prepend(c);
+  };
+  moods();
   setRow("s_bg", BGS, "bg", restart);
   setRow("s_scale", [[0.65, "Small"], [1, "Normal"], [1.5, "Big"], [2.1, "Huge"]], "scale", restart);
   setRow("s_spec", SPECS.map((x) => [x, x === "auto" ? "Any" : cap(x)]), "spec", restart);

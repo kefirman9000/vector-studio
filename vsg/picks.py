@@ -4,6 +4,7 @@ Styles that know their parts ask here while they draw (get, spread, loop). For a
 designs with colours of their own that palette afterwards."""
 import colorsys
 import contextvars
+import math
 
 from . import params
 
@@ -40,6 +41,37 @@ def shuffled(text):
 def _all():
     text = getattr(params.get(), "picks", "")
     return parse(text) if text else {}
+
+
+def of_picture(img, n=4):
+    """The main colours of a finished design, as picks: {"back": up to n of them, "page": what lies behind it}."""
+    from collections import Counter
+
+    from PIL import Image
+    side = 200
+    small = img.convert("RGB").resize((side, side), Image.NEAREST)            # (colours as they are, not mixed with those beside them)
+    q = small.load()
+    bins = {}
+    for c, many in Counter(small.getdata()).items():
+        bins.setdefault((c[0] // 22, c[1] // 22, c[2] // 22), []).append((many, c))
+    lively = lambda c: (max(c) - min(c)) / 255
+    inks = [(sum(m for m, _c in L) / side ** 2, max(L)[1]) for L in bins.values()]
+    inks = [k for k in inks if k[0] > 0.0012] or inks
+    away = lambda a, b: math.sqrt(2 * (a[0] - b[0]) ** 2 + 4 * (a[1] - b[1]) ** 2 + 3 * (a[2] - b[2]) ** 2)
+    rim = [q[a, b] for a in range(side) for b in (2, side - 3)] + [q[b, a] for a in range(side) for b in (2, side - 3)]
+    page = Counter(rim).most_common(1)[0][0]
+    flat = sum(away(c, page) < 60 for c in rim) > 0.55 * len(rim)             # one colour all round: that is the page
+    got, near = [], [page] if flat else []
+    while len(got) < n:                                                       # what there is much of, what is bright, and unlike those before it
+        best = max(inks, key=lambda k: k[0] ** 0.35 * (0.15 + lively(k[1])) * min(1.0, min([away(k[1], c) for c in near + got] or [999]) / 300) ** 1.5)[1]
+        if min([away(best, c) for c in near + got] or [999]) < 70:
+            break
+        got.append(best)
+    text = lambda c: "#%02X%02X%02X" % c
+    got = got or [page]
+    light = max(got, key=lambda c: 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2])    # letters: the lightest; what is on them: the brightest of the others
+    rest = [c for c in got if c != light] or got
+    return {"logo": [text(light)], "liquid": [text(max(rest, key=lively))], "back": [text(c) for c in got], **({"page": [text(page)]} if flat else {})}
 
 
 def get(part):
@@ -108,7 +140,7 @@ def dress(got):
 def palette(pal):
     """The picks as the palette of a style that takes one."""
     p = _all()
-    C = p.get("back", []) + p.get("logo", []) + p.get("liquid", [])
+    C = list(dict.fromkeys(p.get("back", []) + p.get("logo", []) + p.get("liquid", [])))
     if C:
         pal.colors = spread(C, max(5, len(C))) if len(C) < 4 else C
         pal.mood, pal.name = "custom", "custom palette " + "-".join(c[1:] for c in C[:3])

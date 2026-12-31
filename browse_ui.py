@@ -22,7 +22,7 @@ GAP = 10
 TILE_SIZES = {"Small": 200, "Medium": 280, "Large": 400}
 LIMITS = {"60 designs": 60, "150 designs": 150, "400 designs": 400, "Only on close": 0}
 KEEP_COL = "#2fbf71"
-BUTTONS = (("keep", "👍 Keep"), ("colors", "🎨 Colors"), ("again", "🔄 Redo"))
+BUTTONS = (("keep", "👍 Keep"), ("again", "🔄 Redo"), ("colors", "🎨 New colors"), ("same", "🖌 Same colors"))      # two rows of two
 
 
 class BrowseMode:
@@ -451,14 +451,14 @@ class BrowseMode:
 
     def _b_boxes(self, it):
         """Where a tile's buttons are: (action, text, x0, y0, x1, y1). Small tiles show only the icons."""
-        n, w = len(BUTTONS), self.b_tw
+        n, w = 2, self.b_tw
         bw = (w - 12 - 6 * (n - 1)) / n
-        y1 = it["y"] + it["h"] - 6
+        low = it["y"] + it["h"] - 6
         for i, (act, text) in enumerate(BUTTONS):
             if act == "keep" and self._b_kept(it):
                 text = "✕ Remove" if bw > 74 else "✕"
-            x = it["x"] + 6 + i * (bw + 6)
-            yield act, text if bw > 74 else text.split()[0], x, y1 - 28, x + bw, y1
+            x, y1 = it["x"] + 6 + i % 2 * (bw + 6), low - 34 * (1 - i // 2)
+            yield act, text if bw > (74 if i < 2 else 108) else {"colors": "🎨 Colors", "same": "🖌 Same"}.get(act, text) if bw > 74 else text.split()[0], x, y1 - 28, x + bw, y1
 
     def _b_hover_at(self, px, py):
         cv = self.b_cv
@@ -513,6 +513,8 @@ class BrowseMode:
             if i is None:
                 self.s_kept_cv.yview_moveto(1.0)
             self._b_paint(it)
+        elif act == "same":
+            self._more_colors(c)
         elif act in ("colors", "again"):
             p = {k: v for k, v in s["params"].items() if k != "color_seed"}
             if act == "colors":
@@ -573,7 +575,7 @@ class BrowseMode:
         lab = batch.CATEGORIES[c["s"]["category"]][1].STYLES.get(c["style"], c["style"])
         m = tk.Menu(self, tearoff=0)
         m.add_command(label="✎ Open and edit", command=lambda: self._b_open(it, c))
-        for act, text in (("keep", "✕ Remove from kept" if self._b_kept(it) else "👍 Keep"), ("colors", "🎨 New colors"), ("again", "🔄 Another design in this style"), ("words", "🏷 Edit title and keywords…")):
+        for act, text in (("keep", "✕ Remove from kept" if self._b_kept(it) else "👍 Keep"), ("colors", "🎨 New colors"), ("same", "🖌 More with these colors   (X)"), ("again", "🔄 Another design in this style"), ("words", "🏷 Edit title and keywords…")):
             m.add_command(label=text, command=lambda a=act: self._b_act(it, a))
         m.add_command(label="↩ Undo the last change", command=lambda: self._b_act(it, "undo"), state="normal" if it["old"] else "disabled")
         m.add_separator()

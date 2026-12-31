@@ -461,7 +461,7 @@ def parted():
     from . import geoart103
     front = {"fx_balls": "Lava or balls in front", "fx_page": "The tunnel"}
     blobs = {"fx_balls": "All other blobs", "fx_page": "The background"}
-    return {**{k: blobs for k in SINGLE}, "brick_drift": {"fx_logo": "The letters", "fx_balls": "The balls", "fx_page": "The background"}, "lava_classic": {"fx_logo": "The wax", "fx_balls": "The lamps", "fx_page": "The background"}, "fractal_dive": {"fx_logo": "The faces", "fx_page": "The holes"}, "fractal_morph": {"fx_logo": "The bright parts", "fx_page": "The dark parts"}, "fractal_grow": {"fx_logo": "The branches", "fx_page": "The background"},
+    return {**{k: blobs for k in SINGLE}, **{k: {"fx_logo": "The letters", "fx_balls": "The balls", "fx_page": "The background"} for k in LETTERED}, "lava_classic": {"fx_logo": "The wax", "fx_balls": "The lamps", "fx_page": "The background"}, "fractal_dive": {"fx_logo": "The faces", "fx_page": "The holes"}, "fractal_morph": {"fx_logo": "The bright parts", "fx_page": "The dark parts"}, "fractal_grow": {"fx_logo": "The branches", "fx_page": "The background"},
             "zoom_frames": {"fx_logo": "The frames", "fx_balls": "The tiles", "fx_page": "The background"}, **{k: front for k in geoart103.ALL - set(geoart103.METAL)}}
 
 
@@ -471,7 +471,7 @@ def scenes():
     return (set(anim.TURNING) - {"phantom_grind", "grind_haze"}) | WHOLE
 
 
-LETTERED = {"brick_drift"}                                                    # letterings in other categories that take the lightning and the fire of the logos
+LETTERED = {"brick_drift", "brick_volt", "brick_fire", "brick_surge"}                                                    # letterings in other categories that take the lightning and the fire of the logos
 
 
 def home(module, style):

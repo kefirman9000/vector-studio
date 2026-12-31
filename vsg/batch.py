@@ -307,6 +307,9 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
             press.dress(doc, info, style, seed)      # pixels, dots or lines that were asked for
         if parts:
             elements_fx.lay(doc, info, parts, style, seed)
+        if style.startswith("brick_") and anim.t() is None:
+            from .bricks9 import charged
+            rp = charged(rp, style, seed)  # letters of bricks may bring their own fire and lightning
         if rp.fire_top != "none" and anim.t() is None:
             from . import flames
             top = flames.asked(rp, press.home(kind_mod.__name__, style))

@@ -1120,3 +1120,6 @@ GENERATORS.update(_bricks6.GENERATORS)
 from . import bricks7 as _bricks7  # noqa: E402  letters of bricks, with all that the logos can have
 STYLES.update(_bricks7.STYLES)
 GENERATORS.update(_bricks7.GENERATORS)
+from . import bricks9 as _bricks9  # noqa: E402  a word that rises out of a field of bricks
+STYLES.update(_bricks9.STYLES)
+GENERATORS.update(_bricks9.GENERATORS)

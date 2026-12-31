@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.312.0
+
+- **New button: 🖌 Same colors** (or X), right beside New colors, on the big design and on every design of the scrolling wall: from then on, every new design comes in the colors of that one, whatever its style. Letters, stones and metal of the logos get them too. Set Colors back to "Any colors" to stop. On the phone: Customize > Colors > More with these colors.
+- **New style: Toy brick letters, electric**: puffy brick letters as in the first version, with lightning, clay blobs, loose bricks in many layers and a moving background.
+- **New style: Toy brick letters on fire**. Fire, brick flames and lightning now also turn up by themselves in the toy brick letters afloat ("Fire", "Lightning" and "On the letters" let you choose).
+- **New style: A word rising out of toy brick waves**: it is pushed up out of the field, brick by brick, and sinks back in videos. Also with your own logo.
+- **Toy brick field in waves**: hearts and stars that spread, drops that cross, an equalizer, terraces and woven bumps; "Colored": white foam tops, every layer or every brick another color, fading, sea to snow, lava, glowing tops; "How high"; "On the waves": loose bricks, balls or clay blobs that ride on them.
+- **Behind the brick letters**: sun rays, swirls, rings, a tunnel, dots, space clouds, a retro grid, speed lines, clouds, clay ribbons, a studded wall, bubbles, shattered glass. All of them move in videos.
+- **More patterns**: iced out with sparkling stones, rainbow, chrome, gold, oil slick, hazard stripes, hot rod flames, cow, circuits, rows of lights, watermelon. **More things around them**: brick lightning bolts, donuts, smileys, mirror balls, gems, clouds, flowers, rings, or a bit of everything.
+- **18 more color sets** for all toy bricks (rainbow, acid, vaporwave, ember, cyber city, royal purple and gold ..), and "Background color" with 20 to choose from.
+- Designs you made before stay as they are.
+
 ## 1.311.1
 
 - **Smooth edges on the bling letters in videos and previews**: the sides had little stairs along their lower edges, the grooves a hatch, and the shining rims fine lines across. Falling notes have clean edges too.

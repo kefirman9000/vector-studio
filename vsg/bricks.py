@@ -47,6 +47,25 @@ SETS = {   # what the bricks are of: (name, colours, light grounds, dark grounds
     "citrus": ("Citrus", ["#FF7F1F", "#FFD21F", "#9BCB2B", "#FF5C5C", "#3F8F3A", "#FFFBE6"], ["#FFF6CC", "#EFF9D6"], ["#1F3D1A", "#4A2206"]),
     "bubblegum": ("Bubblegum", ["#FF7AC6", "#7AD7F0", "#FFF07A", "#B28DFF", "#FF9E80", "#FFFFFF"], ["#FFE6F5", "#E3F7FC"], ["#40204F", "#1E3A56"]),
     "denim": ("Denim Blue", ["#2B4C7E", "#D9734E", "#567EBB", "#A9BCD6", "#1F2F4A", "#F3EDE2"], ["#E6ECF4", "#F6E9DD"], ["#141F33", "#2C2320"]),
+    # since 1.310 (word_set 23)
+    "rainbow": ("Rainbow", ["#E8322E", "#FF8A1E", "#FFD21F", "#35B44A", "#1C8CE0", "#7A3FD6"], ["#FFFDF6", "#E6F4FF"], ["#15132E", "#101018"]),
+    "acid": ("Acid", ["#C6FF1A", "#FF2BD6", "#00F0FF", "#FF7A00", "#6A00FF", "#F6FFE0"], ["#F1FFD0", "#FFE3FA"], ["#0E0718", "#08140A"]),
+    "vapor": ("Vaporwave", ["#FF71CE", "#01CDFE", "#B967FF", "#05FFA1", "#FFFB96", "#3B2A7A"], ["#FFE4F7", "#DDF6FF"], ["#1B1040", "#2A0F4A"]),
+    "toxic": ("Toxic Green", ["#7DFF2A", "#1E8A2E", "#D8FF4A", "#5A2BC0", "#123018", "#EFFFE2"], ["#E9FBD8", "#ECE4FB"], ["#08130A", "#120A22"]),
+    "ember": ("Glowing Ember", ["#FF4A12", "#FFB01E", "#B3180E", "#5A1A14", "#FFE48A", "#2A1412"], ["#FFE9D0", "#FFF3DC"], ["#140807", "#1E0B08"]),
+    "fireice": ("Fire and Ice", ["#FF4B1F", "#1E9BFF", "#FFB22E", "#7FDCFF", "#8E1420", "#F2FBFF"], ["#EAF6FF", "#FFEFE2"], ["#0A1024", "#180A14"]),
+    "cyber": ("Cyber City", ["#F9F002", "#00E5FF", "#FF2A6D", "#7A04EB", "#1B1F3B", "#E8F7FF"], ["#EAF3FF", "#FFFBD0"], ["#07070F", "#120458"]),
+    "reef": ("Coral Reef", ["#FF6F61", "#12B5B0", "#FFD9A0", "#F9A1B0", "#0A6C8C", "#FFF9EE"], ["#DDF5F2", "#FFEDE4"], ["#04303F", "#1A2A4A"]),
+    "peacock": ("Peacock", ["#0A7E8C", "#1F3FA8", "#5CC48A", "#D4AF37", "#5A2A82", "#EFF8F2"], ["#E0F2EC", "#F2ECD8"], ["#081E30", "#1B1036"]),
+    "jewel": ("Jewel Tone", ["#0B7A4B", "#A3123A", "#1B3FA0", "#E0A526", "#6A1B8A", "#F6EFE0"], ["#EFE8DA", "#E4E9F2"], ["#0C1420", "#1C0C1E"]),
+    "lavender": ("Lavender Field", ["#8E6BBF", "#C9B1E8", "#6E8F5B", "#F2C6DE", "#4A3570", "#FBF7FF"], ["#F0E9FB", "#EEF3E6"], ["#241A3E", "#22301F"]),
+    "desert": ("Desert Clay", ["#C65D3B", "#E8A46A", "#F2D7A6", "#7C8F6A", "#7A3B2E", "#FBF3E4"], ["#F8E8D2", "#EFE6D6"], ["#331D18", "#2B2A20"]),
+    "sherbet": ("Sherbet", ["#FF9A8B", "#FFD36E", "#A0E8AF", "#8FD3FE", "#F7A6E0", "#FFFDF5"], ["#FFF1E2", "#EAF9F0"], ["#4A2A4A", "#274456"]),
+    "cotton": ("Cotton Candy", ["#FFB3DE", "#9FD8FF", "#E0C3FF", "#FF7FBF", "#6FB7F2", "#FFFFFF"], ["#FFEAF6", "#E6F4FF"], ["#3C2560", "#1F3B66"]),
+    "matcha": ("Matcha", ["#7FA650", "#C6D9A0", "#F3EBD3", "#4C6B34", "#B98A5E", "#FFFDF4"], ["#EEF3DF", "#F6EEDF"], ["#1E2A16", "#2C2018"]),
+    "royal": ("Royal Purple and Gold", ["#5B2AA0", "#E3B22E", "#8E5BD6", "#F7DE8A", "#2E1260", "#FBF6E8"], ["#F1E8FB", "#FAF2DA"], ["#150A2E", "#231008"]),
+    "redblack": ("Red and Black", ["#D8141E", "#24262D", "#FF4A3A", "#6E0C12", "#8A8F9A", "#F6F3EE"], ["#F2EDE8", "#FFE1DC"], ["#0C0A0C", "#1E0A0C"]),
+    "ukiyo": ("Indigo Woodblock", ["#1F3A5F", "#D9482B", "#E8D9B0", "#5F8FA8", "#8A9A5B", "#F7F0DF"], ["#F3E9D2", "#DCE6E8"], ["#101C30", "#2A1A16"]),
 }
 GREENS, LEAF = ["#2AA64A", "#3FBE5C", "#238C3F"], "#2AA64A"
 WOOD, STONE, WHITE, BLACK, GLASS = "#8A5230", "#A7ACB5", "#F6F5F0", "#24262D", "#8AD4F2"
@@ -62,7 +81,10 @@ def _pick(key, rolled):
     return v
 
 
-NEWER = tuple(SETS)[8:]
+NEWER, LATEST = tuple(SETS)[8:22], tuple(SETS)[22:]
+TONES = {"black": ("Black", "#0B0B12"), "navy": ("Navy", "#0E1C44"), "purple": ("Purple", "#2A1058"), "wine": ("Wine red", "#4A0E22"), "forest": ("Forest green", "#0E3324"), "teal": ("Teal", "#0B4A55"), "charcoal": ("Charcoal", "#2A2C33"), "red": ("Red", "#D0282C"),
+         "orange": ("Orange", "#F58A1F"), "yellow": ("Yellow", "#FFD23F"), "lime": ("Lime", "#B8E62E"), "mint": ("Mint", "#BFEBDA"), "sky": ("Sky blue", "#A8DCF5"), "blue": ("Blue", "#2F7DE1"), "lilac": ("Lilac", "#D9C8F5"), "pink": ("Pink", "#FFB3D1"), "hotpink": ("Hot pink", "#FF3E93"),
+         "peach": ("Peach", "#FFD8BF"), "cream": ("Cream", "#F8F0DC"), "white": ("White", "#FFFFFF")}
 
 
 def _colors(rng, pal, kinds=tuple(SETS)[:8]):
@@ -72,14 +94,21 @@ def _colors(rng, pal, kinds=tuple(SETS)[:8]):
     if params.get().word_set >= 7:                                            # one of the newer sets more often than not
         r = random.Random((getattr(rng, "seed_no", 0) or 0) * 7919 + 17)
         key = r.choice(NEWER) if r.random() < 0.55 else key
+        if params.get().word_set >= 23 and r.random() < 0.40:
+            key = r.choice(LATEST)
     key = _pick("brk_colors", key)
     key = key if key in SETS else "classic"
     dark = _pick("brk_back", "dark" if dark else "light") == "dark"
     name, cols, light, night = SETS[key]
     if params.get().custom_palette and pal is not None:                       # the user's own colours
         return "Colorful", list(pal.colors), pal.bg
+    if params.get().picks and params.get().word_set >= 23:
+        from . import picks
+        name, bg, cols = picks.dress((name, (night if dark else light)[0], list(cols)))[:3]
+        return name, list(cols), bg
     L = night if dark else light
-    return name, list(cols), L[int(i * len(L))]
+    tone = TONES.get(params.get().brk_tone)                                   # a ground of the user's choice
+    return name, list(cols), tone[1] if tone else L[int(i * len(L))]
 
 
 def _apart(cols, bg, least=0.10):
@@ -189,7 +218,7 @@ def _sorted(R):
         out.append(i)
         nxt = np.nonzero(behind[i])[0]
         wait[nxt] -= 1
-        ready += [int(j) for j in nxt if wait[j] == 0]
+        ready += nxt[wait[nxt] == 0].tolist()
     return out if len(out) == n else sorted(range(n), key=lambda i: a[i].sum())
 
 
@@ -303,6 +332,7 @@ class Build:
         if D:
             put(light.path(D, lambda a, b: at(a, b, h1)), light.dim(tc))
 
+    quick = False                                                              # studs of one colour are drawn once and set down again and again
     on_table, wheels, unseen = True, (), frozenset()                           # wheels: (u, z, radius, from v, to v, colour of the rim); unseen: cells they take the place of
 
     def draw(o, kit, t=None, shadow=True):
@@ -325,6 +355,7 @@ class Build:
         studs = {}                                                             # height -> studs that stand in it
         if kit.real:
             kit.fine = len(o.vox) < 9000
+            kit.__dict__["cast"] = {} if o.quick else None
         if o.base:
             studs[0] = [(x, y, 0.0, o.base_col) for x in range(o.base[0], o.base[2]) for y in range(o.base[1], o.base[3]) if (x, y, 0) not in (o.vox if t is None else down)]
         roll = 0.0
@@ -1255,16 +1286,21 @@ GENERATORS = {k: globals()[k] for k in STYLES}
 
 # what can be chosen for them on the Create page: (styles, [(setting, what it is called, {value: name})])
 _ANY = {"auto": "Random"}
-_COLORS = ("brk_colors", "Bricks", {**_ANY, "classic": "Classic bright", "pastel": "Pastel", "candy": "Candy", "neon": "Neon", "ocean": "Ocean", "earth": "Earth", "retro": "Seventies", "mono": "Black and white", **{k: SETS[k][0] for k in NEWER}})
+_COLORS = ("brk_colors", "Bricks", {**_ANY, "classic": "Classic bright", "pastel": "Pastel", "candy": "Candy", "neon": "Neon", "ocean": "Ocean", "earth": "Earth", "retro": "Seventies", "mono": "Black and white", **{k: SETS[k][0] for k in NEWER + LATEST}})
+_TONE = ("brk_tone", "Background color", {**_ANY, **{k: v[0] for k, v in TONES.items()}})
+PAINTS = {"height": "By height", "foam": "White tops, like foam", "courses": "Every layer another color", "confetti": "Every brick another color", "fade": "Fades across the page", "land": "Sea, beach, grass, snow", "lava": "Hot lava below", "night": "Glowing tops"}
+EXTRAS = {"none": "Nothing", "bricks": "Loose bricks above them", "balls": "Balls that ride on them", "clay": "Clay blobs that ride on them", "mixed": "A mix"}
+HIGHS = {"low": "Low", "medium": "Medium", "high": "High"}
 _FINISH = ("brk_finish", "Finish", {"auto": "Like real plastic", "flat": "Clean and flat"})
 _BACK = ("brk_back", "Background", {**_ANY, "light": "Light", "dark": "Dark"})
 OPTIONS = (
     (("brick_models",), [("brk_what", "What is built", {**_ANY, **{k: v[0] for k, v in THINGS.items()}}), _COLORS, _BACK]),
     (("brick_town", "brick_letters"), [_COLORS, _BACK]),
-    (("brick_rain",), [("brk_layers", "Depth", {**_ANY, "few": "3 layers", "some": "5 layers", "many": "8 layers"}), ("brk_fall", "What falls", {**_ANY, "bricks": "Bricks", "shapes": "Hearts, stars, planets", "mixed": "Bricks and shapes"}), _COLORS, _BACK]),
+    (("brick_rain",), [("brk_layers", "Depth", {**_ANY, "few": "3 layers", "some": "5 layers", "many": "8 layers"}), ("brk_fall", "What falls", {**_ANY, "bricks": "Bricks", "shapes": "Hearts, stars, planets", "mixed": "Bricks and shapes"}), _COLORS, _BACK, _TONE]),
     (("brick_land",), [("brk_land", "Land", {**_ANY, "Island": "Green island", "Autumn": "Autumn", "Desert": "Desert", "Winter": "Winter", "Volcano": "Volcano", "Candy": "Candy"}), _BACK]),
-    (("brick_waves",), [("brk_wave", "They stand in", {**_ANY, "swell": "Waves", "ripple": "Ripples", "hills": "Hills", "steps": "Pyramids", "spiral": "A whirl", "zigzag": "Zigzag"}),
+    (("brick_waves",), [("brk_wave", "They stand in", {**_ANY, "swell": "Waves", "ripple": "Ripples", "hills": "Hills", "steps": "Pyramids", "spiral": "A whirl", "zigzag": "Zigzag", "drops": "Drops that cross", "bars": "Equalizer", "canyon": "Terraces", "heart": "Hearts that spread", "star": "Stars that spread", "weave": "Woven bumps"}),
                         ("brk_rise", "Built from", {**_ANY, "bricks": "Real bricks", "plates": "Flat plates (finer steps)", "towers": "Towers of bricks", "smooth": "Smooth columns (as before)"}),
+                        ("brk_paint", "Colored", {**_ANY, **PAINTS}), ("brk_high", "How high", {**_ANY, **HIGHS}), ("brk_extra", "On the waves", {**_ANY, **EXTRAS}),
                         ("brk_film", "Movement (video)", {**_ANY, "hand": "Choppy, as if by hand", "twos": "A little choppy", "smooth": "Smooth"}), _COLORS]),
     (("brick_mosaic",), [("brk_picture", "Picture", {**_ANY, **{k: v[0] for k, v in PICTURES.items()}}), _COLORS]),
 )

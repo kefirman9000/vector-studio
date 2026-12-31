@@ -54,7 +54,7 @@ class RenderParams:
     win_motion: str = "auto"      # how trails of computer windows move in videos (see winmove.WAYS)
     win_back: str = "auto"        # what lies behind them (see deskback.KINDS)
     finish: str = "auto"          # the liquid figures: flat | candy | chrome | foil | smooth | dots | inks | neon (geoart70.FINISH)
-    word_set: int = 22            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
+    word_set: int = 23            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
     blob_look: str = "auto"       # soft 3D blobs: as designed, or glowing in the dark (clay.LOOKS)
     blob_morph: str = "auto"      # soft 3D blobs in videos: how their shape changes (clay.MORPHS) ...
     blob_depth: str = "auto"      #   whether the view wobbles, so that they lie at different depths (clay.DEPTHS)
@@ -205,6 +205,16 @@ class RenderParams:
     brk_rise: str = "auto"        #   what the field of bricks is built from
     brk_layers: str = "auto"      #   falling bricks: how many layers,
     brk_fall: str = "auto"        #     what falls
+    brk_paint: str = "auto"       #   how the field is coloured, how high it is, what is on it (bricks9.py)
+    brk_high: str = "auto"
+    brk_extra: str = "auto"
+    brk_face: str = "auto"        #   a word that rises out of it: its letters, their colour, how it rises
+    brk_ink: str = "auto"
+    brk_up: str = "auto"
+    brk_scene: str = "auto"       #   behind the letters afloat; the colour of the ground; lightning and fire that come by themselves
+    brk_tone: str = "auto"
+    brk_volt: str = "auto"
+    brk_burn: str = "auto"
     brk_wave: str = "auto"        #   how the field of bricks stands
     brk_picture: str = "auto"     #   which picture is laid from studs
     brk_animal: str = "auto"

@@ -168,6 +168,23 @@ def soft(doc, kit, area, z, bg, dark=0.34, wide=0.9, layer="Shadow", first=True)
 # ------------------------------------------------------------------ studs
 def stud(kit, u, v, z, col, dark=False, r=0.30, h=0.2):
     """A round stud: its shadow, its side in four tones, a bright rim, and its top."""
+    cast = kit.__dict__.get("cast")
+    if cast is not None:
+        got = cast.get((col, dark, r, h))
+        x, y = kit.at(u, v, z)
+        if got is None:
+            keep, doc = kit.doc, type("Mold", (), {})()
+            shapes = []
+            doc.add, doc.layer = (lambda _n, sh: shapes.append(sh)), (lambda _n: shapes)
+            kit.doc, kit.cast = doc, None
+            stud(kit, u, v, z, col, dark, r, h)
+            kit.doc, kit.cast = keep, cast
+            got = cast[col, dark, r, h] = x, y, shapes
+        dx, dy = x - got[0], y - got[1]
+        for sh in got[2]:
+            cmds = [(c[0], c[1] + dx, c[2] + dy) if len(c) == 3 else (c[0], c[1] + dx, c[2] + dy, c[3] + dx, c[4] + dy, c[5] + dx, c[6] + dy) if len(c) == 7 else c for c in sh.path.cmds]
+            kit.doc.add(kit.layer, Shape(Path(cmds), sh.fill, sh.stroke, sh.width, sh.cap, sh.join, evenodd=sh.evenodd))
+        return
     if "ring24" not in kit.__dict__:
         kit.ring24 = R = [iso.P(math.cos(TAU * i / 24), math.sin(TAU * i / 24), 0) for i in range(24)]
         a, b = min(range(24), key=lambda i: R[i][0]), max(range(24), key=lambda i: R[i][0])

@@ -6,10 +6,10 @@ from tkinter import colorchooser, ttk
 from PIL import Image, ImageTk
 
 from vsg import params as params_
-from vsg import anim, batch, blaze, blobfx, bling, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, bricks7, clay, elements_fx, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, moneyrain, mosh, orbs, picks, press, radiant, radiant2, radiant3, ratings, sway, trippy, versions, volt
+from vsg import anim, batch, blaze, blobfx, bling, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, bricks7, bricks9, clay, elements_fx, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, moneyrain, mosh, orbs, picks, press, radiant, radiant2, radiant3, ratings, sway, trippy, versions, volt
 
 FAVORITES = "Favorites"
-OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "metal_laser", "metal_blaze", "liquid_mind", "bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold", "brick_drift", "bling_medal", "bling_duo", "bling_sign", "bling_tags", "bling_label")
+OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "metal_laser", "metal_blaze", "liquid_mind", "bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold", "brick_drift", "brick_volt", "brick_fire", "brick_surge", "bling_medal", "bling_duo", "bling_sign", "bling_tags", "bling_label")
 ILLUSIONS = set(anim.TURNING) | {"orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors"}
 # option rows that only some styles have: (styles, [(setting, what it is called, {name: value})])
 _ILLU = [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "normal", "Faster": "fast"}),
@@ -91,7 +91,7 @@ _LOFI_ROWS = [("lofi_with", "What is with it", {"Random": "auto", "Balls": "ball
               ("lofi_scene", "Behind it", {"Random": "auto", "Trippy": "trip", "Sky": "sky", "Sunset": "sun", "City": "city", "Clouds": "clouds", "Planet": "planet", "Checkered floor": "check"})]
 _GLOW = ("blob_look", "Look", _turn(clay.LOOKS))
 LOOKS = (
-    *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS + radiant2.OPTIONS + radiant3.OPTIONS + trippy.OPTIONS + bling.OPTIONS + fractals.OPTIONS + bricks.OPTIONS + bricks2.OPTIONS + bricks3.OPTIONS + brickfree.OPTIONS + bricks5.OPTIONS + bricks6.OPTIONS + bricks7.OPTIONS + bricks4.OPTIONS),
+    *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS + radiant2.OPTIONS + radiant3.OPTIONS + trippy.OPTIONS + bling.OPTIONS + fractals.OPTIONS + bricks.OPTIONS + bricks2.OPTIONS + bricks3.OPTIONS + brickfree.OPTIONS + bricks5.OPTIONS + bricks6.OPTIONS + bricks7.OPTIONS + bricks9.OPTIONS + bricks4.OPTIONS),
     (("fractal_dive",), [("dive_shape", "Shape", _turn(geoart108.SHAPES)), ("dive_look", "Look", _turn(geoart108.LOOKS)), ("dive_color", "Colors", _turn(geoart108.COLORS)), ("dive_pulse", "How strong the pulses are", _turn(geoart108.PULSES)),
                          ("dive_speed", "Speed (video)", _turn(geoart108.SPEEDS)), ("dive_way", "We fly (video)", _turn(geoart108.WAYS)), ("dive_turn", "The view turns (video)", _turn(geoart108.TURNS))]),
     (("lava_classic",), [("lamp_wax", "Wax", _turn(geoart107.WAXES)), ("lamp_metal", "Metal", _turn(geoart107.METALS)), ("lamp_dots", "Base", _turn(geoart107.DOTS)), ("lamp_room", "Where it stands", _turn(geoart107.ROOMS)),
@@ -366,7 +366,10 @@ class MoreMode:
         if self.s_mood.get() != OWN_COLORS:
             return ""
         own = self.ui.get("own_colors") or {}
-        return picks.pack({part: [c for c in (own.get(part) or [])[:n] if c] for part, _lab, n in self._paint_rows()})
+        rows = {part: n for part, _lab, n in self._paint_rows()}
+        if own.get("all"):                                                    # taken from a design: for every style, whatever parts it has
+            rows = {**rows, "logo": 1, "liquid": 1}
+        return picks.pack({part: [c for c in (own.get(part) or [])[:n] if c] for part, n in rows.items()})
 
     def _paint_box(self):
         """While "My own colors" is chosen: a square for every color."""
@@ -428,6 +431,7 @@ class MoreMode:
         q = ((own.get(part) or []) + [""] * 9)[:max(4, i + 1)]
         q[i] = c
         own[part] = q
+        own.pop("all", None)
         self._paint_go(own)
 
     def _paint_clear(self):
@@ -527,7 +531,7 @@ class MoreMode:
             return "bling", "Bling letters: effects, size", BLING
         if cat == VIDEO_:
             return None
-        if style == "brick_drift":
+        if style in press.LETTERED:
             return "bricks", "Brick letters: effects, fire, lightning, balls", BRICK
         if style in press.scenes() - press.WHOLE:
             return "scene", "Effects", SCENE
@@ -1520,6 +1524,34 @@ class MoreMode:
         self._b_show()
         self.update_idletasks()
         self._b_restart()
+
+    def _more_colors(self, c=None):
+        """Go on with other designs of what is being browsed, all of them in the colors of this one."""
+        if c is None:
+            it = next((q for q in self.b_items if q["id"] == self.b_hover), None) if self._b_many() else None
+            c = it["cur"] if it else None if self._b_many() else self.s_cur
+        if not c:
+            self.status.configure(text="Point at a design first, then press X for more with its colors")
+            return
+        from vsg import jobs
+        got = picks.of_picture(c["img"])
+        own = {"back": (got["back"] + [""] * 4)[:4], "page": got.get("page", [""]), "logo": got["logo"], "liquid": got["liquid"], "all": True}
+        if self.b_focus:                                                      # it was opened from the wall: back there
+            self._b_unfocus()
+            self._b_show()
+        self.ui["own_colors"] = own
+        jobs._save("ui.json", self.ui)
+        if self.s_mood.get() != OWN_COLORS:
+            self._s_busy_opts = True                                          # (this starts new ones once, below)
+            self.s_mood.set(OWN_COLORS)
+            self._s_busy_opts = False
+        self._paint_box()
+        self._paint_show()
+        if self._b_many():
+            self._b_restart()
+        else:
+            self._simple_next()
+        self.status.configure(text="Every new design has these colors now. Set Colors back to “Any colors” to stop")
 
     def _like_job(self, s):
         """The settings of one more design like that one."""
