@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.336.0
+
+- **New Underground style: syrup poured over the 3D head.** A foam cup tips over the crown, the syrup coats the head, runs down over the glasses and the face and drips from the chin. It is a body of its own that lies on the head and turns with it.
+  - The head is gold, chrome, rose gold, black steel, white marble or bronze, with or without glasses, hair and beard; from three quarters, the front or the side.
+  - Eight colors of syrup; thin drips, fat or huge blobs; seven backgrounds; goblets, watches, crowns and everything else of the bling lettering can hover round it.
+  - In videos the cup comes in, pours and leaves and the syrup runs off, or it keeps on pouring.
+- **Fixed**: "Purple drank" could not be drawn on the phone page and stopped there with an error. What needs the PC app is no longer offered on the phone.
+
 ## 1.335.2
 
 - Endless brick stairs: the hopping bricks are stiff, as bricks are. They stand still on their step, hop to the next one and stand still again; nothing squashes or wobbles.

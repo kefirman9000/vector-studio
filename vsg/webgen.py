@@ -43,7 +43,7 @@ def catalog():
     head = {c: h for h, L in groups.sections() for c in L}
     for name in head:
         _kind, mod = batch.CATEGORIES[name]
-        out.append({"name": name, "section": head[name], "wall": name in WALL, "styles": [[k, v, groups.of(name, k, v)] for k, v in mod.STYLES.items() if k != "festive" and k not in batch.ASKED_ONLY], "groups": groups.names(name)})
+        out.append({"name": name, "section": head[name], "wall": name in WALL, "styles": [[k, v, groups.of(name, k, v)] for k, v in mod.STYLES.items() if k != "festive" and k not in batch.ASKED_ONLY and k not in batch.PC_ONLY], "groups": groups.names(name)})
     return json.dumps(out)
 
 
@@ -58,7 +58,7 @@ EDITABLE = {"picks", "scale", "density", "stroke", "variation", "color_seed", "b
 
 def _styles(cat, wall):
     mod = batch.CATEGORIES[cat][1]
-    styles = [k for k in mod.STYLES if k != "festive" and k in mod.GENERATORS and k not in batch.ASKED_ONLY]
+    styles = [k for k in mod.STYLES if k != "festive" and k in mod.GENERATORS and k not in batch.ASKED_ONLY and k not in batch.PC_ONLY]
     if wall and cat in WALL:
         styles = [k for k in styles if (k in WALL[cat] if WALL[cat] else k not in NOT_WALL)] or styles
     return styles
@@ -73,7 +73,7 @@ def _found(query, wall):
     if k not in FOUND:
         got = find.search(k[0], {c: _styles(c, True) for c in WALL if c in batch.CATEGORIES}) if wall else None
         if not got or got["n"] < 3:
-            got = find.search(k[0])
+            got = find.search(k[0], {c: _styles(c, False) for c in batch.CATEGORIES})
         FOUND[k] = got
     return FOUND[k]
 

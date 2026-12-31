@@ -1427,6 +1427,7 @@ def is_icon(cat, style=None):
     return (cat, None) in ICONS or (cat, style) in ICONS
 
 
+PC_ONLY = {"bling_pour", "head_drank"}      # liquid that is worked out with OpenCV: not on the phone page, which has none
 ASKED_ONLY = {"brick_free"}      # work based on other people's models: only when picked by name, never by chance
 
 

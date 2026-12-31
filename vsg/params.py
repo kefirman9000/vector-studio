@@ -352,6 +352,8 @@ class RenderParams:
     ug_curl: float = 1.0        # underground styles, 1 = as designed: how much flames curl (0 - 3)
     ug_brow: str = "auto"   # underground.OPTIONS
     ug_wild: str = "auto"   # underground.OPTIONS
+    hp_cast: str = "auto"   # underground.OPTIONS
+    hp_room: str = "auto"   # underground.OPTIONS
     ug_many: str = "auto"   # underground.OPTIONS
     ug_c_wild: str = "auto"   # underground.OPTIONS
     ug_c_form: str = "auto"   # underground.OPTIONS

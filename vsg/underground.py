@@ -16,7 +16,7 @@ import math
 
 import numpy as np
 
-from . import anim, params
+from . import anim, drank, orbs, params
 from . import retro3d  # noqa: F401  (must come first: the modules below are taken in by it)
 from . import sculpt as S
 from .core import Doc, Path, Shape, circle, ellipse, luminance, mix, polygon, smooth_closed, smooth_open
@@ -1320,8 +1320,9 @@ def charm_tray(rng, W, H, pal=None):
 
 STYLES = {"cyber_sigil": "Cyber sigils (thorny emblems)", "chrome_thorns": "Chrome thorns (liquid metal emblems)", "ink_bleed": "Bleeding ink signs", "lick_flames": "Hot rod flames, burning hearts", "wire_hearts": "Barbed wire hearts, crosses and stars",
           "heat_vision": "Heat camera (people, hands, crowds)", "copy_drag": "Dragged photocopies (skulls, hands, heads)", "gem_studs": "Rhinestone pictures", "night_moth": "Night moths with the moon", "scratch_beasts": "Ugly little beasts", "charm_tray": "Trays of shiny charms",
-          "head_forms": "3D heads from toy bricks, dots, lines ..", "head_wild": "Surreal 3D heads (chrome, half skull, melting ..)", "head_many": "Many 3D heads (pop art grid, echo)"}
+          "head_forms": "3D heads from toy bricks, dots, lines ..", "head_wild": "Surreal 3D heads (chrome, half skull, melting ..)", "head_many": "Many 3D heads (pop art grid, echo)", "head_drank": "Syrup poured over a 3D head"}
 from .headart import MADE, SEEN as VIEWS, TOYS, INKED, head_forms  # noqa: E402,F401
+from .headpour import CAST, ROOM, head_drank  # noqa: E402,F401
 from .headwild import HUES, MANY, WILD, head_many, head_wild  # noqa: E402,F401
 GENERATORS = {k: globals()[k] for k in STYLES}
 
@@ -1333,7 +1334,7 @@ DIALS = {"cyber_sigil": _EMBLEM + (_GRIT,), "chrome_thorns": _EMBLEM + (_GRIT,),
          "heat_vision": (("lt_spikes", "How many people"), ("lt_weight", "Heat"), ("lt_wild", "Slipped lines"), ("ug_grit", "Camera noise")), "copy_drag": (("lt_wild", "Drag"), ("lt_weight", "Darkness"), _GRIT),
          "gem_studs": (("lt_weight", "Stone size"), ("lt_spikes", "Sparkle"), ("lt_wild", "Loose stones"), _GRIT), "night_moth": (("lt_weight", "Markings"), ("lt_wild", "Torn edges"), _GRIT),
          "scratch_beasts": (("lt_spikes", "How many"), ("lt_weight", "Line thickness"), ("lt_wild", "Messiness"), _GRIT), "charm_tray": (("lt_weight", "Charm size"), ("lt_wild", "Tilt"), _GRIT), "head_forms": (("lt_weight", "Size and thickness"), _GRIT),
-         "head_wild": (("lt_wild", "How far it goes"), ("lt_weight", "Size"), _GRIT), "head_many": (("lt_wild", "How far they go"), _GRIT)}
+         "head_wild": (("lt_wild", "How far it goes"), ("lt_weight", "Size"), _GRIT), "head_many": (("lt_wild", "How far they go"), _GRIT), "head_drank": (("lt_weight", "Size"),)}
 ALL_DIALS = _EMBLEM + (("ug_bleed", "Bleed"), ("ug_curl", "Curl"), _GRIT)                    # for the category as a whole
 
 _all = lambda names: {"auto": "Random", **names}
@@ -1349,5 +1350,6 @@ OPTIONS = (
     (("head_forms",), [("ug_made", "Made of", _all(MADE)), ("ug_view", "Turned", _all(VIEWS)), ("ug_glasses", "Glasses", {"auto": "Random", "on": "Sunglasses", "clear": "Clear glasses", "off": "No"}), ("ug_grown", "Hair and beard (heads)", _all(GROWN)), ("ug_brow", "Eyebrows (heads)", BROWS), _HEAD, _cols("ug_c_toy", TOYS), _cols("ug_c_form", INKED)]),
     (("head_wild",), [("ug_wild", "What happens to it", _all(WILD)), _SEEN, _DARK, _HAIR, _BROW, _HEAD, _cols("ug_c_wild", HUES)]),
     (("head_many",), [("ug_many", "Laid out", _all(MANY)), _SEEN, _DARK, _HAIR, _BROW, _HEAD, _cols("ug_c_wild", HUES)]),
+    (("head_drank",), [("hp_cast", "The head is", _all(CAST)), ("bl_drank", "Syrup: color", drank.COLOURS), ("bl_blobs", "Syrup: how heavy", drank.BLOBS), ("bl_drips", "Syrup: how far it runs", drank.FAR), ("bl_cups", "The cup", drank.CUPS), ("bl_pours", "In videos", drank.SHOW), ("hp_room", "Background", _all(ROOM)), ("bl_balls", "Hovering round it", orbs.KINDS), _SEEN, _DARK, _HAIR, _BROW, _HEAD]),
 )
 KEYS = sorted({row[0] for _, rows in OPTIONS for row in rows})
