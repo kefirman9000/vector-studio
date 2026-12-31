@@ -159,6 +159,9 @@ class Screen:
             z, a, b = rng.uniform(0.05, 0.11), rng.uniform(0, TAU), rng.uniform(5, 9)
             wob = z * np.sin(b * X + a + 1.4 * np.sin(b * 0.7 * Y + a)) * np.clip(D / 0.2, 0, 1) * ch([0, 1, 1])
             o.F, what = (np.sqrt(D + 0.01) * rng.uniform(1.6, 2.4) + wob, e, px), "echo"
+            if params.get().fx_bare == "logo":                                # (behind the word the rings go on)
+                from .geoart92 import _onwards
+                o.F = (_onwards(o.F[0], D, px / m), *o.F[1:])
         else:
             o.F, what = _field(rng, W, H)
         o.ring = _ring(C)
@@ -208,7 +211,7 @@ class Screen:
         # drawn a little larger than the page where that does not end with a whole square
         im = _paint(("lofi", id(o)), o.F, o.ring, o.ring[0], B, o.glass or _Bare, gone, C * k, R * k, None, None, t or 0.0)
         a = np.asarray(im.resize((C, R), Image.BOX)).astype(np.float32)
-        if o.with_ in ("lava", "both"):
+        if o.with_ in ("lava", "both") and params.get().fx_bare != "balls":
             m, T, kk = min(o.W, o.H) / o.cell, t or 0.0, anim.per_loop(13 / params.get().lq_speed)
             Y, X = np.mgrid[0:R, 0:C].astype(np.float32)
             X, Y = (X + 0.5) / m, (Y + 0.5) / m
@@ -218,7 +221,7 @@ class Screen:
                 y = h / 2 + far * h * math.sin(TAU * (kk * T + p)) * 1.05
                 xx = x + side * math.sin(TAU * (kk * T + q))
                 F = F + r * r / ((X - xx) ** 2 + ((Y - y) * (0.86 + 0.12 * math.cos(TAU * (kk * T + p)) ** 2)) ** 2 + 1e-4)
-            if o.hug is not None:                                             # the letters are of the same stuff: wax that comes near runs to them
+            if o.hug is not None and params.get().fx_bare != "logo":                                         # the letters are of the same stuff: wax that comes near runs to them
                 F = F + o.hug
             on = F > 1.0
             z = np.sqrt(np.clip(1 - 1 / np.maximum(F, 1), 0, 1))              # how far it stands out
@@ -385,7 +388,7 @@ class Screen:
         k = anim.per_loop(3.2)
         n = len(o.parts)
         for front in (0, 1):
-            for i, p in enumerate(o.parts):
+            for i, p in enumerate(o.parts if params.get().fx_bare != "logo" else []):
                 q = p[front]
                 if isinstance(q, list):
                     j = 24 if t is None else int(T * anim.per_loop(4.5) * 24 + 1e-6) % 24

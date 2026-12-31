@@ -81,6 +81,32 @@ def effects():
         spec = bolts.asked({"bolt_top": "storm", "bolt_look": k, "bolt_size": 1.5, "bolt_glow": 0.5}, "vsg.metal")
         if np.array_equal(bolts.over_frame(a, spec, 7, 0.02, 10.0), a):
             out.append(f"lightning with {k}: nothing to be seen")
+    return out + torn()
+
+
+def torn():
+    """Real datamoshing (vsg/codec.py): the part goes, what is behind it is the design itself, stills and the ends of a video stay as they are."""
+    import numpy as np
+    from vsg import anim, batch, codec
+    from vsg.export import to_svg
+    anim._load_cv()
+    out, cat, look = [], "Metal band logos", lambda job: np.asarray(anim.preview_frame(job).convert("RGB")).astype(np.int16)
+    mod, (W, H) = batch.CATEGORIES[cat][1], batch.size_for(cat, 16 / 9)
+    if to_svg(batch.make_one(mod, "phantom_grind", 7, W, H, "random", None, {"fx_codec": "logo"})[0]) != to_svg(batch.make_one(mod, "phantom_grind", 7, W, H, "random", None, {})[0]):
+        out.append("real datamoshing changes a still picture")
+    for st, seed, part in (("grind_marbles", 7, "logo"), ("dot_eyes", 7, "balls"), ("metal_steel", 2, "logo"), ("metal_blaze", 7, "logo"), ("metal_slam", 3, "balls")):
+        torn_, plain, bare = (anim.preview_jobs(cat, st, seed, W, H, "random", None, p, 320) for p in ({"fx_codec": part}, {}, {"fx_bare": part if st != "metal_slam" else "logo"}))
+        i, n = round(len(plain) * 0.55), len(plain)
+        a, b, c = look(torn_[i]), look(plain[i]), look(bare[i])
+        gone = np.abs(b - c).max(2) > 40                                      # where the part was
+        if gone.mean() < 0.01:
+            out.append(f"{st}: the {part} can't be left out")
+        elif (np.abs(a - b).max(2) > 40)[gone].mean() < 0.15:
+            out.append(f"{st}: the {part} isn't torn")
+        elif (np.abs(a - c).max(2) < 12).mean() < 0.3:
+            out.append(f"{st}: what is behind the {part} isn't the design")
+        if not np.array_equal(look(torn_[0]), look(plain[0])) or not np.array_equal(look(torn_[n - 1]), look(plain[n - 1])):
+            out.append(f"{st}: torn at its beginning or end, so it doesn't loop")
     return out
 
 

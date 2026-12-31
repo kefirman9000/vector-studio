@@ -583,6 +583,9 @@ def _pressed(make, name):
             if G and fx["logo"] != "none":
                 press.vector(doc, dict(fx, page="none"), _union(G), [], ("Behind", "Logo", "Logo"))
                 doc.layers.sort(key=lambda q: 0 if q[0] == "Behind" else 1 if q[0].startswith("Plate") else 2)
+        if params.get().fx_bare == "logo" and not metalfin.CATCH and not anim.INSIDE.get():
+            back = {id(q) for q in getattr(doc, "back", [])}
+            doc.layers[:] = [(n, L if n == "Behind" else [q for q in L if id(q) in back]) for n, L in doc.layers]
         return doc, inf
     return design
 

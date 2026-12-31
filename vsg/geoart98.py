@@ -428,6 +428,8 @@ class Glass:
 
     def now(o, t):
         """[(x, y, radius, number)] on the page."""
+        if params.get().fx_bare == "balls":
+            return []
         out = [(o.W / 2 + x * o.m, o.H / 2 + y * o.m, r * o.m, i) for i, ((x, y), r) in enumerate(zip(o.where(t), o.R if not getattr(o, "grow", None) else [r * q for r, q in zip(o.R, o.grow(t))]))]
         if getattr(o, "deep", None):
             z = o.deep(t)
@@ -808,7 +810,7 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=
             if not soft:
                 d = Doc(under.width, under.height, "#000000")
                 d.layer("Letters").append(Shape(under.letters, "#FFFFFF", None, 0, evenodd=True))
-                mask = np.asarray(render(d, max(P.shape)).convert("L").resize(P.shape[::-1]))
+                mask = np.asarray(render(d, max(P.shape)).convert("L").resize(P.shape[::-1])) * (params.get().fx_bare != "logo")
             _KEPT["stand"] = kk, sway.Page(P, mask, fw, fh)
         P = _KEPT["stand"][1].frame(*tilt, N, N + 1)
     if soft:
@@ -844,7 +846,7 @@ def _paint(key, F, ring, bare, B, glass, gone, w, h, under=None, tilt=None, now=
             q = w / glass.W
             size = (round(under.width * q), round(under.height * q)) if tilt else (w, h)
             _KEPT["mask"] = (kk, w, h), np.asarray(render(d, max(size)).convert("L").resize(size))
-        M = _KEPT["mask"][1]
+        M = _KEPT["mask"][1] * (params.get().fx_bare != "logo")
         if tilt:
             M = sway.cover(M, *tilt, w, h, not soft)
         img = press.paint(img, fx, M.astype(np.float32) / 255, [(x * w / glass.W, y * w / glass.W, r * w / glass.W, no) for x, y, r, no in over])

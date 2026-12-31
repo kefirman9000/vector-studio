@@ -104,6 +104,9 @@ def metal_blaze(rng, W, H, pal=None):
     base = "#070507"
     doc = Doc(W, H, base)
     around, inside, S = o.heat(t, secs)
+    gone = params.get().fx_bare == "logo"                                     # (only what is behind them)
+    if gone:
+        around, inside, S = around * 0, inside * 0, []
     page = bolts._rgb(base) if o.sky == "black" else bolts._rgb(base) + bolts._rgb(o.cols[0]) * 0.25
     L = types.SimpleNamespace(w=o.w, light=False, calm=True, page=page)
     cells = o.look in ("dither", "pixel")
@@ -120,7 +123,7 @@ def metal_blaze(rng, W, H, pal=None):
             sky = np.clip(o.back(max(2, round(r * w / h)), r, t, secs), 0, 255).astype(np.uint8)
             a = np.asarray(Image.fromarray(sky).resize((w, h), Image.BICUBIC))
             a = flames.lay_frame(a, L, around, S, o.fire, o.cols, np.zeros((h, w), np.float32))
-            if not cells:
+            if not cells and not gone:
                 m = o.cover(w, h)[..., None]
                 F = np.asarray(Image.fromarray(inside).resize((w, h), Image.BICUBIC))
                 k = np.stack([bolts._rgb(c) for c in o.cols])

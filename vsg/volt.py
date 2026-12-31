@@ -363,7 +363,7 @@ def metal_volt(rng, W, H, pal=None, what=Volt):
     if o.sky != "black":
         far = bolts._rgb(bolts.LIGHT[o.col][0])
         L.page = bolts._rgb(o.base) + far * 0.10
-    B = o.bolts(t, secs)
+    B = [] if params.get().fx_bare == "logo" else o.bolts(t, secs)
     mid = (o.box[0] + o.box[2]) / 2
     halves = [(o.col, B)] if o.col2 == o.col else [(o.col2, [q for q in B if q[0][0][0] > mid]), (o.col, [q for q in B if q[0][0][0] <= mid])]
     if t is not None or anim.QUICK.get() and anim.opencv() is not None:
@@ -375,7 +375,7 @@ def metal_volt(rng, W, H, pal=None, what=Volt):
             r = 240
             sky = np.clip(o.back(max(2, round(r * w / h)), r, t, secs), 0, 255).astype(np.uint8)
             a = np.asarray(Image.fromarray(sky).resize((w, h), Image.BICUBIC))
-            if o.closed:
+            if o.closed and params.get().fx_bare != "logo":
                 k = np.asarray(Image.fromarray((o.fill(w, h) * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(max(1, h / 700)))).astype(np.float32)[..., None] / 255
                 a = (a + (bolts._rgb(bolts.LIGHT[o.col][0]) * o.inside + 6 - a) * k).astype(np.uint8)
             for c, Q in halves:

@@ -1123,7 +1123,7 @@ def _before(d, img, w, h, u):
     out = img
     if d["front"] == "lava":
         out = _lava(d, out, w, h)
-    if "U" in d:
+    if "U" in d and params.get().fx_bare != "logo":
         out = _word_on(d, out, w, h, u)
     if "glass" in d:
         from .geoart98 import lay_balls

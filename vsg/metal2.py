@@ -483,6 +483,7 @@ def metal_steel(rng, W, H, pal=None):
     for _ in range(int(120)):                                                 # sparks
         x, y, r = v(0, W), v(0, H), m * 0.0022 * rng.random() ** 2 + m * 0.0006
         put(_pos([[(int((x + p * r) * SC), int((y + q * r) * SC)) for p, q in ((0, -1.6), (1, 0), (0, 1.6), (-1, 0))]]), mix(glow, hi, v(0, 0.6)))
+    doc.back = [q for _n, L in doc.layers for q in L]                         # (what is left when the letters are gone)
     d = 0.085 * s
     for i in range(16, 0, -1):                                                # thickness, falling away
         put(off(move(U, 0, d * i / 16), 0.02 * s), mix(mix(lo, edge, 0.55), edge, i / 16))

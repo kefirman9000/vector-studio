@@ -945,7 +945,7 @@ def _encoder_args(fmt, quality, encoder, style=None):
 
 def make_video(category, style, seed, W, H, mood, season, params, path, seconds=10, fps=60, size="4k", motion="auto",
                fmt="mp4", quality="high", encoder="auto", glow=True, dither=True, action="auto", extra="auto", progress=None,
-               stop=None, shape="wide", effect=None, ratio=None):
+               stop=None, shape="wide", effect=None, ratio=None, _bare=None):
     """Write a video of one design. Returns (path, camera, loops), or None when Auto says the design doesn't need one.
     shape: wide (as designed), vertical (9:16) or square (1:1): the scene is laid out again for that shape.
     ratio: the aspect ratio that was asked for; only a square seamless pattern needs it (it fills 16:9 otherwise)."""
@@ -963,8 +963,13 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     params, rides = riders.split(params, batch.CATEGORIES[category][1].__name__, style, seed)
     top = "+".join(q for q in (top, burns, rides, melts) if q) or None
     params, top = bolts.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), top)
+    from . import codec
+    params, hurt = codec.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), style, seed)
+    hurt = codec.settle(hurt, rides, category, style, seed, W, H, mood, season, params) if hurt else None
     mod = batch.CATEGORIES[category][1]
-    if batch.CATEGORIES[category][0] == "pattern":
+    if _bare:                                                    # the same video without a part of it (codec.py): nothing is chosen again
+        W, H, frame = _bare[1]
+    elif batch.CATEGORIES[category][0] == "pattern":
         W, H, frame = W, H, None                                 # patterns tile to fill any shape
     else:
         W, H, frame = frame_for(mod, style, seed, W, H, mood, season, params, shape)
@@ -972,6 +977,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     reframe(doc0, frame)
     from . import overlays
     ex = overlays.pick(extra, info0.get("season"), category, style)
+    plain = f"fx:{effect}" + (f"+{ex}" if ex else "") if effect and effect != "none" else ex
     if top:                                                      # liquid wax on the logo
         ex = top + (f"+{ex}" if ex else "")
     if effect and effect != "none":                              # a picture effect (see vidfx) comes under the extra
@@ -981,7 +987,9 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
         motion = "auto"
     if jewel and motion == "auto" and _logo_move(params, style, seed) == "still":
         motion = "none"
-    p = plan(style, info0.get("kind"), motion, ex, category, seed, action if action in ("calm", "lively", "clay") else None, _logo_move(params, style, seed), torn(params, category))
+    p = plan(style, info0.get("kind"), motion, ex, category, seed, action if action in ("calm", "lively", "clay") else None, _logo_move(params, style, seed), torn(params, category) or bool(hurt))
+    if _bare:
+        p, ex = _bare[2], _bare[3]
     if p is None:
         return None
     camera, loops = p
@@ -1025,7 +1033,15 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{out_w}x{out_h}",
            "-r", str(fps), "-i", "-", "-an"] + vf + enc + ["-r", str(fps), path]
     flags = 0x08000000 if os.name == "nt" else 0                 # no console window on Windows
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=flags)
+    if hurt:                                                     # first what is seen where a part is torn away: those frames without it
+        spans, kept = codec.frames_of(hurt, seed, n, seconds), {}
+        for part in dict.fromkeys(q[2] for q in spans):
+            kept[part] = codec.Keep({i for a, z, q, _w, _n in spans if q == part for i in range(a, z)}, out_w, out_h)
+            make_video(category, style, seed, W, H, mood, season, codec.bare(params, part), None, seconds, fps, size, motion, fmt, quality, encoder, glow, False, action, extra,
+                       None, stop, shape, None, ratio, _bare=(kept[part], (W, H, frame), (camera, loops), codec.beside(part, plain if part == "logo" else ex, rides)))
+    proc = _bare[0] if _bare else subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=flags)
+    proc = codec.Break(proc, hurt, seed, n, seconds, out_w, out_h, kept) if hurt else proc
+    skip = (lambda i: i not in _bare[0].only) if _bare else (lambda i: False)
     try:
         if not (is_live(style, category) or torn(params, category)) or camera in sway.TURNS and style not in sway.RELIEF | sway.CARD | sway.WORD:       # draw once, then only move the camera (and add the extra)
             if camera == "tile":
@@ -1051,6 +1067,9 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
             for i, fr in enumerate(frames):
                 if stop and stop():
                     break
+                if skip(i):
+                    proc.stdin.write(None)
+                    continue
                 if isinstance(fr, tuple):                        # with where its letters are
                     fr, where = fr
                     mosh.LETTERS.set(where)
@@ -1064,7 +1083,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
         else:
             from . import glide
             quick = glide.usable(style, params, camera)
-            nstill = 0 if quick else _still_prefix(draw(mod, style, seed, W, H, mood, season, params, 0.0, action, seconds, frame)[0],
+            nstill = 0 if quick or _bare else _still_prefix(draw(mod, style, seed, W, H, mood, season, params, 0.0, action, seconds, frame)[0],
                                    draw(mod, style, seed, W, H, mood, season, params, 0.37, action, seconds, frame)[0])
             # a looping clip samples 0 .. (n-1)/n; a camera move runs its full way over the clip
             at = [stepped(style, i / n, seconds) for i in range(n)]
@@ -1078,8 +1097,8 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
             except Exception:
                 pool = None
             if pool is not None:
-                new = [i for i in range(n) if not (held and i and at[i] == at[i - 1])]
-                pending, nxt, ahead, last = {}, 0, 8, None
+                new = [i for i in range(n) if not skip(i) and not (held and i and at[i] == at[i - 1] and not skip(i - 1))]
+                pending, nxt, ahead, last, rest = {}, 0, 8, None, {}
                 if quick:                                        # as many in one go as share a shape
                     k = max(1, round(fps / 8))
                     new, ahead = [new[i:i + k] for i in range(0, len(new), k)], max(2, getattr(pool, "_max_workers", 2) + 1)
@@ -1110,6 +1129,9 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
                 for i in range(n):
                     if stop and stop():
                         break
+                    if skip(i):
+                        proc.stdin.write(None)
+                        continue
                     if last is None or not (held and at[i] == at[i - 1]):
                         last = _frame_job(jobs[i])
                     proc.stdin.write(last)
@@ -1137,6 +1159,9 @@ _SCENE = {}
 def preview_frame(args):
     """One small frame of the moving preview the swipe screen plays (runs in the worker pool): the design at loop
     time tt with its movement, its Auto extra and its glow, as a PIL image about `side` pixels across."""
+    if len(args) > 12 and args[12]:                              # a part of it is torn by a codec
+        from . import codec
+        return codec.preview(args, args[12])
     category, style, seed, W, H, mood, season, params, tt, side, ex = args[:11]
     cam = args[11] if len(args) > 11 else None                   # a logo that is turned, or a camera that moves
     _load_cv()
@@ -1206,13 +1231,16 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
     params, rides = riders.split(params, batch.CATEGORIES[category][1].__name__, style, seed)
     top = "+".join(q for q in (top, burns, rides, melts) if q) or None
     params, top = bolts.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), top)
+    from . import codec
+    params, hurt = codec.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), style, seed)
+    hurt = (codec.settle(hurt, rides, category, style, seed, W, H, mood, season, params), ex, rides) if hurt else None
     if top:
         ex = top + (f"+{ex}" if ex else "")
     from . import sway
     logo, cam = sway.way(params, style, seed), None
-    if logo == "still" and not (is_live(style, category) or ex):
+    if logo == "still" and not (is_live(style, category) or ex or hurt):
         return []
-    if not (moves(style, category) or ex or torn(params, category) or logo != "auto" and sway.can(style)):
+    if not (moves(style, category) or ex or hurt or torn(params, category) or logo != "auto" and sway.can(style)):
         return []
     if sway.can(style) and opencv() is not None and (logo != "auto" or style in sway.SOLID or style in sway.GRAF or style in sway.MODELS):
         cam = plan(style, "scene", "auto", ex, category, seed, None, logo)[0]
@@ -1220,7 +1248,7 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
     n = int(PREVIEW_SECS * PREVIEW_FPS)
     if sway.jewels(style, params):                               # solid letters: twice as many, they are drawn fast
         n *= 2
-    return [(category, style, seed, W, H, mood, season, params, i / n, side, ex, cam) for i in range(n)]
+    return [(category, style, seed, W, H, mood, season, params, i / n, side, ex, cam, hurt) for i in range(n)]
 
 
 def preview_tile(category, style, seed, W, H, mood, season, params, side=560):

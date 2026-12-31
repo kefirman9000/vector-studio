@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.318.0
+
+- **Real datamoshing for metal logos, in videos only** ("Real datamosh (videos only)" in the options of the metal logos). Nothing is imitated here: a video codec loses its whole picture and drags a part of your logo along with motion that isn't its own.
+  - Choose what is torn: the logo, the balls or liquid, or both in turn.
+  - Choose how it is pulled (falls down, sideways, swirls, bursts outward, shaken to pieces), how often, and how hard.
+  - **Behind it you see the design itself**, drawn as if that part had never been there, and it keeps moving. "Colors of the motion bleed in" lets some strange colors through as well.
+  - The video is whole at its beginning and end, so it still loops. It takes up to twice as long to save, since a part of it is drawn twice. Pictures stay as they are.
+
 ## 1.317.0
 
 Five new ways to write with toy bricks. Type a word, or take a logo of your own.

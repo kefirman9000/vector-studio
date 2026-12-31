@@ -380,8 +380,8 @@ class Page:
         self.w, self.h, self.far = w, h, 1.9 * max(w, h)
         m = self.m = min(w, h)
         self.off = np.array([[1, 0, (w - P.shape[1]) / 2], [0, 1, (h - P.shape[0]) / 2], [0, 0, 1.0]])
-        self.under, self.mask, self.T = P, None, 0.075 * m
-        if mask is None:
+        self.under, self.mask, self.T, self.hard = P, None, 0.075 * m, mask is not None
+        if mask is None or not (mask > 127).any():
             return
         on = (mask > 127).astype(np.uint8)
         r = max(1, round(0.004 * m))
@@ -401,7 +401,7 @@ class Page:
         cv, w, h, T = self.cv, self.w, self.h, self.T
         see = lambda z: _flat(yaw, pitch, z, w, h, self.far) @ self.off
         if self.mask is None:
-            return cv.warpPerspective(self.under, see(0), (w, h), flags=cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
+            return cv.warpPerspective(self.under, see(0), (w, h), flags=cv.INTER_NEAREST if self.hard else cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
         out = cv.warpPerspective(self.under, see(0), (w, h), flags=cv.INTER_NEAREST, borderMode=cv.BORDER_REPLICATE)
         lift = (0.035 + 0.085 * high) * self.m if high or up else 0.0
         if lift:                                                              # it floats: its shadow lies on the page

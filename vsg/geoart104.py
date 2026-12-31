@@ -337,6 +337,8 @@ def _streams(d, x, y, wide, H, T):
 
 def _far_from(d, w, h):
     """How deep inside the letters every place lies (below 0: how far outside), in lengths of the short side."""
+    if params.get().fx_bare == "logo":                                        # (there are none)
+        return np.full((h, w), -1.0, np.float32)
     key = (id(d), w, h)
     if key not in _KEPT:
         from .export import render
@@ -450,6 +452,8 @@ def _round_it(d, x, y, F, drag, mine, T):
 def _surface(d, x, y, w, h, m, H, D, F, drag, mine, T):
     """Letters and wax as one liquid with its light. mine: how much of the wax at each place is of the letters' own stuff."""
     t = anim.t()
+    if params.get().fx_bare == "balls":                                       # the letters alone
+        F, drag = F * 0, drag * 0
     # ---- the letters give a little, as something soft does: they are drawn along where the wax goes through them
     sway = 0.0035 * np.sin(9 * x + 5 * y + TAU * anim.per_loop(5) * T) if t is not None else 0 * x * y
     dy = np.clip(drag, -1.4, 1.4) * 0.011 + sway

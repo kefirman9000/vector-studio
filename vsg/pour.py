@@ -10,7 +10,7 @@ import random
 
 import numpy as np
 
-from . import anim
+from . import anim, params
 
 TAU = math.tau
 G = 1.7                                                                       # how hard things fall, in short sides a second a second
@@ -264,6 +264,8 @@ def show(d, w, h):
     x = (np.arange(w, dtype=np.float32)[None] + 0.5) / m
     y = (np.arange(h, dtype=np.float32)[:, None] + 0.5) / m
     S, soaked, B = _liquid(d, D, x, y, wide, H, T)
+    if params.get().fx_bare == "balls":                                       # the letters alone
+        S, soaked, B = D.astype(np.float32).copy(), soaked * 0, None
     if d["up"]:
         S, D, soaked, B = S[::-1], D[::-1], soaked[::-1], None if B is None else B[::-1]
     cover = np.clip(S * m + 0.5, 0, 1).astype(np.float32)

@@ -6,7 +6,7 @@ from tkinter import colorchooser, ttk
 from PIL import Image, ImageTk
 
 from vsg import params as params_
-from vsg import anim, batch, blaze, blobfx, bling, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, bricks7, bricks9, bricks10, clay, elements_fx, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, moneyrain, mosh, orbs, picks, press, radiant, radiant2, radiant3, ratings, riders, sway, trippy, underground, versions, volt
+from vsg import anim, batch, blaze, blobfx, bling, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, bricks7, bricks9, bricks10, clay, codec, elements_fx, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, moneyrain, mosh, orbs, picks, press, radiant, radiant2, radiant3, ratings, riders, sway, trippy, underground, versions, volt
 
 FAVORITES = "Favorites"
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "metal_laser", "metal_blaze", "liquid_mind", "bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold", "brick_drift", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_isles", "brick_echo", "brick_burst", "brick_skyline", "bling_medal", "bling_duo", "bling_sign", "bling_tags", "bling_label")
@@ -45,13 +45,15 @@ _MOVE = ("How the logo moves (videos)", [("logo_far", "How far", (0.3, 1.5)), ("
 _MOVED = _MOVE
 _MELT = ("fx_mosh", "Glitch effects: how strong", (0.3, 2.5))
 _MOSH = ("Datamoshing", [("fx_mosh_way", "How it melts", _turn(mosh.WAYS)), ("fx_mosh_when", "When (videos)", _turn(mosh.WHEN)), ("fx_mosh_rot", "Its colors", _turn(mosh.ROT)), ("fx_mosh_size", "Its blocks", _turn(mosh.SIZE))])
+_CODEC = ("Real datamosh (videos only)", [("fx_codec", "Torn by a video codec", _turn(codec.PARTS)), ("fx_codec_way", "How it is pulled", _turn(codec.WAYS)), ("fx_codec_hits", "How often", _turn(codec.HITS)),
+                                         ("fx_codec_show", "What shows through", _turn(codec.SHOW)), ("fx_codec_hard", "How hard", (0.4, 2.0))])
 _BLING = ("💎 Bling it out (plain logos)", [("bling_on", "Set it with stones", _turn(bling.SET)), ("bl_stone", "Stones", _turn(bling.STONES)), ("bl_metal", "Metal", _turn(bling.METALS)), ("bl_lean", "Block", _turn(bling.LEANS)), ("bl_back", "Behind it", _turn(bling.BACKS)), ("bl_balls", "Hovering round it", _turn(orbs.KINDS)), ("bl_more", "And also", _turn(orbs.MORE)), ("bl_finish", "Hovering signs are", _turn(orbs.things.FINISH)), ("bl_rain", "Falling round it", _turn(moneyrain.KINDS))])
 METAL = (("Balls (any logo)", [("ride", "Logos without their own get them", _turn(riders.WHEN)), ("ball_kind", "Kind", _turn(geoart98.KINDS)), ("ball_move", "What they do", _turn(geoart98.MOVES)),
                                             ("eye_look", "Eyes", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS)), ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})]),
          _BLING, ("Effects", _POOL(press.LOGO_FX, {"The logo": "logo", "The balls or liquid": "balls", "The background": "page"}) + [("fx_quality", "Low quality: saved at", (0.2, 8.0)), _MELT, ("fx_all", "Whole picture", {"Random (mostly as drawn)": "auto", **_turn(press.LOGO_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.LOGO_FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
                       ("fx_page", "Background", _turn(press.LOGO_FX)), ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})]),
          ("Liquid", _LIQ),
-         _MOSH,
+         _MOSH, _CODEC,
          _MOVE,
          _BOLT,
          _FIRE,
@@ -1453,6 +1455,8 @@ class MoreMode:
         if any(now[k] != "auto" for k in ("ball_kind", "ball_move", "ball_many")) or now["ball_scale"] != 1.0:
             out = None if now["ball_kind"] in ("auto", "eye") else [k for k in batch.CATEGORIES["Metal band logos"][1].STYLES if k != "dot_eyes"]
         if now["fx_balls"] != "none":
+            out = out or list(HAS_BALLS + _LIQUID)
+        if now["fx_codec"] in ("balls", "turn") and now["ride"] != "always":
             out = out or list(HAS_BALLS + _LIQUID)
         if now["fx_pool"] and now["fx_on"] == "balls":
             out = out or list(HAS_BALLS + _LIQUID)

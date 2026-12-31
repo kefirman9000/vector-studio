@@ -111,7 +111,7 @@ def over_frame(a, spec, seed, t, secs):
         G = _made(spec, seed, round(w / h, 2), round(secs or 10.0, 1))
         now = t or 0.0
         k, B = h / G.H, G.now(now)
-        behind = G.behind(now)
+        behind = () if spec.endswith("~bare") else G.behind(now)              # (bare: the logo is torn away, codec.py: nothing hides them)
 
         glow = np.array(ROOM_, np.float32) / 255 if _lit(L, spec) else None
         lift = lambda c: c if glow is None else 255 - (255 - c) * (1 - glow)

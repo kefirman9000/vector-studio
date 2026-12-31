@@ -95,15 +95,19 @@ def phantom_grind(rng, W, H, pal=None):
         R = [r for r in o.Execute(d * SC) if abs(pc.Area(r)) > (0.03 * m * SC) ** 2 or not i]
         rings.append(_union(R))
     whole = rings[-1]
+    gone = params.get().fx_bare == "logo"                                     # what there would be without the letters: the page goes on where they stood
+    cut = (lambda P: P) if gone else (lambda P: _clip(P, whole, SUB))
     if lay == "vortex":                                                   # blocks on rings that whirl, every other ring the other way
         r, j = m * 0.10, 0
+        while gone and r > m * 0.02:                                          # (and to its very middle)
+            r, j = r / 1.24, j - 1
         while r < math.hypot(W, H) / 2 * 1.08:
             r2 = r * 1.24
             k = 26
             for i in range(k):
                 a, b = TAU * (i + 0.5 * (j % 2)) / k, TAU * (i + 0.5 * (j % 2) + 0.80) / k
                 q = [(cx + z * math.cos(t), cy + z * math.sin(t)) for z, t in [(r * 1.04, a + (b - a) * e / 5) for e in range(6)] + [(r2, b - (b - a) * e / 5) for e in range(6)]]
-                T = _clip(_polys([_right(q)]), whole, SUB)
+                T = cut(_polys([_right(q)]))
                 if T:
                     S.lay(T, cx, cy, lambda _a, _b, i=i, j=j: i / k * 3 * (1 if j % 2 else -1) + j * 0.12, _spin(1 if j % 2 else -1), hair)
             r, j = r2, j + 1
@@ -112,20 +116,29 @@ def phantom_grind(rng, W, H, pal=None):
         for i in range(k):
             a, b = TAU * i / k, TAU * (i + 0.62) / k
             nr = 6
-            for z in range(nr + (room > 1)):
-                p, q = 0.10 + 0.95 * (z / nr) ** 1.3, 0.10 + 0.95 * ((z + 0.90) / nr) ** 1.3
-                T = _clip(_polys([_right([(cx + far * p * math.cos(a), cy + far * p * math.sin(a)), (cx + far * q * math.cos(a), cy + far * q * math.sin(a)), (cx + far * q * math.cos(b), cy + far * q * math.sin(b)), (cx + far * p * math.cos(b), cy + far * p * math.sin(b))])]), whole, SUB)
+            for z in range(-3 if gone else 0, nr + (room > 1)):
+                p, q = (0.10 + 0.95 * (z / nr) ** 1.3, 0.10 + 0.95 * ((z + 0.90) / nr) ** 1.3) if z >= 0 else (0.10 * 0.45 ** -z, 0.10 * 0.45 ** (-z - 0.88))      # (z < 0: on to the middle)
+                T = cut(_polys([_right([(cx + far * p * math.cos(a), cy + far * p * math.sin(a)), (cx + far * q * math.cos(a), cy + far * q * math.sin(a)), (cx + far * q * math.cos(b), cy + far * q * math.sin(b)), (cx + far * p * math.cos(b), cy + far * p * math.sin(b))])]))
                 if T:
                     S.lay(T, cx, cy, lambda _a, _b, i=i, z=z: -z * 0.21 + (i % 2) * 0.5, _grow(1), hair)
     page = _clip(S.wide, S.wide, AND)
+    R0 = rings[0]
+    if gone:                                                                  # the bands go on inwards
+        inner = [rings[1]]
+        while lay == "echo" and inner[0] and len(inner) < 60:
+            inner.insert(0, metalfin.off(inner[0], -step))
+        rings = [[]] + [r for r in inner if r] + rings[2:] if lay == "echo" else [[]]
+    first = len([r for r in inner if r]) - 1 if gone and lay == "echo" else 0
     for i in range(len(rings) - 1, 0, -1):                                # the bands between two outlines seem to grow outwards
-        B = _clip(_clip(rings[i], rings[i - 1], SUB), page, AND)
+        B = _clip(_clip(rings[i], rings[i - 1], SUB) if rings[i - 1] else rings[i], page, AND)
         B = _clip(B, metalfin.off(rings[i], -hair * 1.3), AND) if lay == "echo" else B
-        S.lay(B, cx, cy, lambda _a, _b, i=i: -i * 0.19 + 0.5, None, hair * 0.75, None, None, 1)
-    S.lay(G, cx, cy, lambda _a, _b: 0.1, _grow(1), hair * 0.9, None, ch([(0.0, 1.0, m * 0.62), (1.0, 0.0, m * 0.9), (0.0, -1.0, m * 0.5)]))
+        S.lay(B, cx, cy, lambda _a, _b, i=i - first: -i * 0.19 + 0.5, None, hair * 0.75, None, None, 1)
+    run = ch([(0.0, 1.0, m * 0.62), (1.0, 0.0, m * 0.9), (0.0, -1.0, m * 0.5)])
+    if not gone:
+        S.lay(G, cx, cy, lambda _a, _b: 0.1, _grow(1), hair * 0.9, None, run)
     what = {"echo": "Pulsing Death Metal Logo", "vortex": "Death Metal Logo In A Whirlpool", "rays": "Death Metal Logo With Shooting Rays"}[lay]
     doc = S.end()
-    doc.letters = _put_path(_clip(rings[0], page, AND))                       # what stands out when the page is turned
+    doc.letters = _put_path(_clip(R0, page, AND))                       # what stands out when the page is turned
     nice = word.title()
     title = f"{nice} In Psychedelic Grindcore Lettering, {what}, {nm} Colors, Motion Illusion That Seems To Move But Stands Still, Trippy Extreme Metal Art"
     inf = _out("phantom_grind", f"{nice} Psychedelic Metal Lettering", title, [f"{nice} Trippy Metal Lettering", "Psychedelic Grindcore Art", "Hypnotic Band Lettering"], f"The word {nice} in thorny band lettering. Only the colours run, and it seems to move.",
@@ -163,6 +176,27 @@ HAZE = [("Rainbow", "#FFFFFF", ["#FF2E4A", "#FF7A1E", "#FFD21E", "#6EE83A", "#1F
         ("Pastel Rainbow", "#FFFFFF", ["#FF9AB0", "#FFC08A", "#FFF0A0", "#B8F4B0", "#90F0E4", "#90C8FF", "#B8A8FF", "#F4A0F0"]), ("Tropical", "#FFFFFF", ["#FF4A6A", "#FF9A3A", "#FFE04A", "#8AF05A", "#1FE0A8", "#1FC8E8", "#FF7AC8", "#FF5A9A"]),
         ("Cotton Candy", "#FFFFFF", ["#FF6AC0", "#FFA8D8", "#FFE0F0", "#B8E8FF", "#5AC8FF", "#7A9AFF", "#B88AFF", "#F07AF0"]),
         ("Fire", "#FFFFFF", ["#FF2A1E", "#FF5A1E", "#FF8A1E", "#FFC02A", "#FFF05A", "#FFC02A", "#FF8A1E", "#FF4A3A"])]
+
+
+def _onwards(F, out, px):
+    """The colours of the haze where no letters stand: they go on from around the word to its middle. out: how far from the letters, 1 = the short side."""
+    lump = _far(out < 0.10) * px < 1e-6
+    lump = _far(~lump) * px > 0.06                                            # one lump about the whole word, not every letter's own
+    k = max(1, round(0.006 / px))                                             # (it is smooth all over, so it is worked out on a coarser net)
+    f, b = F[::k, ::k].astype(np.float64), lump[::k, ::k]
+    px = px * k
+    free, z, got = (~b).astype(np.float64), np.where(b, 0, f), ~b
+    for r in (0.02, 0.05, 0.12, 0.3):                                         # what is near comes in from the edge
+        c = _soft(free, r / px)
+        z, got = np.where(~got & (c > 0.02), _soft(f * free, r / px) / np.maximum(c, 1e-6), z), got | (c > 0.02)
+    for r in [0.05] * 6 + [0.025] * 10 + [0.012] * 20:
+        z = np.where(b, _soft(z, r / px), f)
+    z = z - 1.9 * _soft(np.where(b, _far(~b) * px, 0), 0.02 / px)             # and the colours climb there
+    y, x = (np.minimum(np.arange(n) / k, q - 1) for n, q in zip(F.shape, z.shape))
+    i, j = np.minimum(y.astype(int), z.shape[0] - 2), np.minimum(x.astype(int), z.shape[1] - 2)
+    u, v = (y - i)[:, None], (x - j)[None]
+    z = (z[i][:, j] * (1 - v) + z[i][:, j + 1] * v) * (1 - u) + (z[i + 1][:, j] * (1 - v) + z[i + 1][:, j + 1] * v) * u
+    return np.where(lump, z, F).astype(np.float32)
 
 
 def grind_haze(rng, W, H, pal=None):
@@ -211,6 +245,8 @@ def grind_haze(rng, W, H, pal=None):
     F = 2.3 * (d + 0.05) ** 0.72 + warp * free * free * (3 - 2 * free) * 0.75
     glow = 0.5 * _soft(ink, 1) + 0.3 * _soft(ink, 3) + 0.2 * _soft(ink, 6)     # the letters shine into what is round them: nowhere a rim
     F = F - 0.40 * glow
+    if params.get().fx_bare == "logo":                                        # without the letters the colours climb on towards the middle of where they stood
+        F = _onwards(F, out, px / m)
     F = F[2:-2, 2:-2]
     def told():
         nice = word.title()

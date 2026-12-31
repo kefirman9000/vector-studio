@@ -124,6 +124,12 @@ class RenderParams:
     fx_mosh_when: str = "auto"
     fx_mosh_rot: str = "auto"
     fx_mosh_size: str = "auto"
+    fx_codec: str = "none"        # real datamoshing by a video codec, on a part of a metal logo; in videos only (codec.py: PARTS, WAYS, HITS, SHOW)
+    fx_codec_way: str = "auto"
+    fx_codec_hits: str = "auto"
+    fx_codec_show: str = "behind"
+    fx_codec_hard: float = 1.0
+    fx_bare: str = ""             # (not a setting: "logo" or "balls" draws a metal logo without them, for what is seen behind when they are torn away)
     fx_e_own: str = ""            # effects on parts picked by hand, "part=effect;part=effect" (elements_fx.py)
     fx_logo: str = "none"         #   on the logo alone
     fx_balls: str = "none"        #   on the balls (press.BALL_FX)
