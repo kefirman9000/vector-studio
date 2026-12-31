@@ -12,12 +12,13 @@ GRAF = {"graf_" + k for k in ("dither", "dissolve", "ink", "glitch", "tag", "thr
 RELIEF = {"phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes"}
 TAU = math.tau
 MOVES = {"auto": "Random", "tilt": "3D tilt, side to side", "nod": "3D tilt, up and down", "circle": "3D tilt, round and round", "float": "Hover and tilt", "hover": "Hover", "wiggle": "Wiggle", "bang": "Headbang", "quake": "Earthquake",
-         "slam": "Slam in, line by line", "beat": "Bounce to a beat", "sweep": "Light sweep", "swing": "Swing like a pendant", "screw": "Chopped and slowed", "camera": "Camera move", "still": "Off (stands still)"}               # what a user can choose for the metal logos
+         "slam": "Slam in, line by line", "drop": "Slam down from above", "letters": "Slam in, letter by letter", "crash": "Crash together from both sides", "stomp": "Stomp to the beat", "beat": "Bounce to a beat", "sweep": "Light sweep", "swing": "Swing like a pendant", "screw": "Chopped and slowed", "camera": "Camera move", "still": "Off (stands still)"}               # what a user can choose for the metal logos
 TURN, TIP = math.radians(16), math.radians(7)
-WAYS = {"tilt": "sway", "nod": "nod", "circle": "circle", "float": "float", "hover": "hover", "wiggle": "wiggle", "bang": "bang", "quake": "quake", "slam": "slam", "beat": "beat", "sweep": "sweep", "swing": "swing", "screw": "screw"}      # and what the videos call them
+WAYS = {"tilt": "sway", "nod": "nod", "circle": "circle", "float": "float", "hover": "hover", "wiggle": "wiggle", "bang": "bang", "quake": "quake", "slam": "slam", "drop": "drop", "letters": "letters", "crash": "crash", "stomp": "stomp", "beat": "beat", "sweep": "sweep", "swing": "swing", "screw": "screw"}      # and what the videos call them
 TURNS = tuple(WAYS.values())
 SPINS = ("spin", "spin_back")                                                 # all the way round: put away for now (their sides flicker); designs that had it hover and tilt
-SHOWS = ("slam", "beat", "sweep", "swing", "screw")                                    # only for letters that are bodies (bling3d.py)
+SLAMS = ("slam", "drop", "letters", "crash", "stomp")                          # they hit the page
+SHOWS = (*SLAMS, "beat", "sweep", "swing", "screw")                                    # only for letters that are bodies (bling3d.py)
 CARD = {"metal_volt", "metal_laser", "metal_blaze", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "graf_sticker", "graf_wall"}      # pictures that turn as a whole
 CARD_ROOM, CARD_TURN = 1.17, math.radians(11)
 ROOM = 1.30                                                                   # how much larger a page is drawn, so that its ends never show
@@ -54,7 +55,9 @@ def way(params, style, seed):
     g = random.Random(f"way{style}{seed}")
     if style in CARD and g.random() < 0.25:                                   # (they have enough going on: now and then the frame stays put)
         return how
-    if jewels(style, params) and new >= 17 and g.random() < 0.45:
+    if jewels(style, params) and new >= 17 and g.random() < (0.60 if new >= 22 else 0.45):
+        if new >= 22:                                                         # mostly the ones that hit hard
+            return g.choice(["swing", "swing", "swing", "drop", "stomp", "slam"] if style in ("bling_chain", "bling_medal", "bling_tags") else ["slam", "drop", "letters", "crash", "stomp"] * 2 + ["sweep", "beat", "screw"])
         return g.choice(["swing", "swing", "swing", "sweep"] if style in ("bling_chain", "bling_medal", "bling_tags") else ["sweep", "sweep", "beat", "slam", "screw"])
     return g.choice(["tilt", "tilt", "float", "float", "circle", "circle", "hover", "wiggle", "nod", "bang"])
 
@@ -109,7 +112,7 @@ def pose(tt, secs, move="sway", period=7.5, fast=1.0):
         a, b = turns(4.8), turns(6.4)
         return math.radians(6) * math.sin(b), math.radians(3) * math.sin(a), 0.3, 0.008 * math.sin(a)
     if move in SHOWS:                                                         # (what more they do: bling3d.py)
-        a = turns(5.0) if move == "slam" else 0.0
+        a = turns(5.0) if move in SLAMS else 0.0
         return math.radians(4) * math.sin(a), math.radians(1.5) * math.cos(a) if a else 0.0, 0.2, 0.0
     if move == "wiggle":                                                      # quick and small, and no two alike
         a, b = turns(1.7), turns(2.9)

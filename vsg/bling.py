@@ -922,7 +922,6 @@ def _word(doc, rng, letters, L, h, W, H, layer="Logo", vp=None, plate=False):
     box = [q / SC for q in bounds(F)]
     vp = vp or (W / 2, H * 0.5)
     solid, stones = SOLID.get(), layer
-    since = {}
     if solid and plate:                                                       # what the word lies on: a body of its own
         doc.lit.append((off(outer, 0.05 * h), min(h, 0.42 * m)))
         doc.solid.update(side=L.side, view=L.view, disc=0.055 * m)
@@ -938,7 +937,7 @@ def _word(doc, rng, letters, L, h, W, H, layer="Logo", vp=None, plate=False):
         if L.face != "polished":
             stones = "Stones"
             S.setdefault("zones", []).append((F, 0 if L.face in PAINTS else S["gem"]))
-        since = {n: len(doc.layer(n)) for n in (layer, stones)}
+        S.setdefault("cuts", []).append([off(g, rim) for g in letters])       # (letters that come one by one)
     else:
         tmp = Doc(W, H, "#000000")
         sil = _block(tmp, layer, outer, L, min(h, 0.32 * m), vp)          # (giant letters are not that much deeper)
@@ -953,8 +952,6 @@ def _word(doc, rng, letters, L, h, W, H, layer="Logo", vp=None, plate=False):
         letters = inner
     gems = _face(doc, stones, rng, letters, L, h, box)
     doc.gems += [(x, y, r, h) for x, y, r in gems]
-    if since:
-        doc.solid.setdefault("lines", []).append({n: (a, len(doc.layer(n))) for n, a in since.items()})
     tips = [(x / SC, y / SC) for r in outer for x, y in r]
     rng.shuffle(tips)
     k = round(L.spark * max(2, min(9, (box[2] - box[0]) / h * 1.5)))
@@ -986,6 +983,10 @@ def _light(doc, glow, inside=None):
         doc.add("Glow" if SOLID.get() else "Wall", Shape(_to_path(P), fill=mix(glow[1], glow[0], t ** 0.8), evenodd=True))
 
 
+ALIKE = ["disco"] * 6 + ["eye"] * 4 + ["diamond"] * 3 + ["s_biohazard", "s_radio", "s_skull", "s_dollar", "cash", "tape", "record", "speaker"] * 2 + ["gems", "gold", "chrome", "dice", "coin", "bar", "ring", "cd", "boombox", "wheel", "mic", "eight", "card",
+                                                                                                "pager", "lock", "tag", "s_crown", "s_volt", "s_fire", "s_poison", "s_star", "s_grill", "s_aim"]
+
+
 def _orbs(doc, rng, W, H):
     """Eyeballs, mirror balls and the like in the room that the word leaves free, behind it."""
     seed = rng.getrandbits(30)
@@ -994,6 +995,10 @@ def _orbs(doc, rng, W, H):
     kind = _pick("bl_balls", rng.choice(["none"] * (0 if asked else 7) + ["eye", "disco", "mixed", "mixed", "gems", "gold", "dice", "glass", "bubble", "tint"] + (["hazard", "hazard", "street", "street", "street", "diamond", "tape", "cash", "mixed"] if p.word_set >= 18 else [])) if p.word_set >= 17 and (asked or p.bling_on == "none") else "none")
     if kind == "none" and p.bl_more in orbs.KINDS and p.bl_more != "none":
         kind = p.bl_more
+    heart = getattr(doc, "heart", None)
+    if p.word_set >= 22 and p.bl_balls == "auto" and (asked or p.bling_on == "none"):      # one kind of thing for the whole design; only now and then all of them mixed
+        kind = "none" if not asked and not heart and rng.random() < 0.26 else rng.choice(["street", "mixed", "hazard"]) if rng.random() < 0.12 else rng.choice(ALIKE)
+        params.note(bl_balls=kind)
     if p.word_set >= 19 and p.bl_balls == "auto" and kind in orbs.CLEAR:      # (soap bubbles and marbles only when somebody asks for them: they are of another world)
         kind = rng.choice(["disco", "disco", "disco", "eye", "gems"])
         params.note(bl_balls=kind)

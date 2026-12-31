@@ -165,7 +165,7 @@ MOTIONS = {"auto": "Auto (suits the design)", "none": "No camera move", "pan_lef
            "drift": "Slow diagonal drift", "push_in": "Slow push in (zoom in)", "pull_out": "Slow pull out (zoom out)",
            "push_pan": "Push in while panning", "roll": "Slow roll (turns a few degrees)", "sway": "3D tilt, side to side (metal logos, graffiti, bling)", "nod": "3D tilt, up and down (metal logos, graffiti, bling)",
            "circle": "3D tilt, round and round (metal logos, graffiti, bling)", "float": "Hover and tilt (metal logos, graffiti, bling)", "wiggle": "Wiggle (metal logos, graffiti, bling)", "bang": "Headbang (metal logos, graffiti, bling)", "quake": "Earthquake (metal logos, graffiti, bling)",
-           "hover": "Hover (metal logos, graffiti, bling)", "slam": "Slam in, line by line (bling)", "beat": "Bounce to a beat (bling)", "sweep": "Light sweep (bling)", "swing": "Swing like a pendant (bling)", "screw": "Chopped and slowed (bling)"}
+           "hover": "Hover (metal logos, graffiti, bling)", "slam": "Slam in, line by line (bling)", "drop": "Slam down from above (bling)", "letters": "Slam in, letter by letter (bling)", "crash": "Crash together from both sides (bling)", "stomp": "Stomp to the beat (bling)", "beat": "Bounce to a beat (bling)", "sweep": "Light sweep (bling)", "swing": "Swing like a pendant (bling)", "screw": "Chopped and slowed (bling)"}
 SIZES = {"4k": ("4K 3840×2160", 3840), "hd": ("HD 1920×1080", 1920)}
 FPS = [60, 50, 30, 25, 24]
 FORMATS = {"mp4": "MP4 (H.264)", "mov": "MOV (ProRes 422 HQ, very large files)"}

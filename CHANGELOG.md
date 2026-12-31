@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.309.0
+
+- **More ways to slam the words down** ("In videos the logo does"), for bling letters and blinged metal logos: slam down from above, the lowest line first, so that they pile up; slam in letter by letter; crash together from both sides; and stomp to the beat. Every hit shakes the page, throws sparks, sends out a ring of light and cracks the wall. "Slam in, line by line" has the ring and the cracks too. They come up often by chance.
+- **What hovers round the bling letters is now usually the same thing all over**: only mirror balls, only eyeballs, only cassettes, only gold skulls. Once in a while everything comes mixed. "Hovering round it" still lets you choose.
+- Fixed: lines of different metals got mixed up while they slammed in.
+
 ## 1.308.0
 
 - **Toy brick field in waves, from real bricks**: courses of 2 x 4 bricks laid in bond, flat plates, or towers. Every step is a whole brick or plate high, with real shadows, and in videos the field is rebuilt step by step instead of gliding. New: a whirl and zigzag ridges. The smooth columns of before are still there ("Built from").

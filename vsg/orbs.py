@@ -81,6 +81,9 @@ def plan(seed, W, H, kind, taken, hits, stones, params, edge=0.0, heart=None):
     fin = [params.bl_finish if params.bl_finish in ("gold", "chrome", "stones") else g.choice(["gold", "gold", "chrome", "stones", "stones"]) for _ in range(64)] if params.word_set >= 18 else ["gold"] * 64
     G.kinds = ["eye" if q == "eye" else "bubble" if q == "bubble" else "glass" if q in CLEAR else "mirror" for q in K]
     hue = [g.choice(stones) for _ in range(64)]
+    if params.word_set >= 22 and kind not in sets and not more:               # all alike: one metal, and often one colour
+        fin = fin[:1] * 64
+        hue = hue[:1] * 64 if kind != "eye" and g.random() < 0.6 else hue
     if kind == "tint":
         G.tints = [hex_to_rgb(c[3]) for c in hue]
     return dict(glass=G, kinds=K, stones=hue, own=[g.randrange(10 ** 6) for _ in range(64)], tint=g.choice(stones), finish=fin)
