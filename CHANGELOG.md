@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.331.0
+
+Seven more toy brick styles, of nothing but bricks: the clouds, the smoke and the fire too.
+
+- **Castle** with towers, flags and a moat; **ship** on a sea of bricks with a lighthouse (sailing ship, sailboat or steamer); **fair** with a big wheel, a roundabout and stalls; **volcano** with lava and flying bricks; **rocket** that takes off and lands again.
+- **Stacks** of large bricks that are taken down and put back, and a **wall** whose bricks slide in and out (waves, a heart, rings, zigzag).
+- The toy brick styles before these are all brick now too: balloons, leaves and candle flames are built from bricks, little cars drive through the maze in place of marbles, snakes have studs for eyes, and no eyeballs sit on the gears. Shiny balloons and marbles can still be picked in the options.
+- Designs you made before keep their look.
+
 ## 1.330.0
 
 - **Upload › Alamy: a page of its own.** Type your Alamy email and password, press **Save and check**, choose what to send and press **Upload to Alamy**: Vector Studio makes the designs, puts EPS and JPG into Alamy's Vectors folder and shows how far it is. Or have them made first and look before anything is sent.

@@ -274,6 +274,10 @@ def brick_cake(rng, W, H, pal=None):
                 tip = 1.0 + (0.14 * math.sin(film.round(0.45, 1, i * 0.61)) if film.live else 0.0)
                 for k, dy, q in ((1.0, 0.0, "#FF7A1E"), (0.72, 0.10, "#FFB62E"), (0.42, 0.20, "#FFF0A8")):
                     d.add(name_, Shape(smooth_closed([(X + r * (x * k + lean * max(0.0, 0.3 - y) * k), Y - 0.55 * r + r * (y * k * (tip if y < 0 else 1) + dy)) for x, y in F]), fill=q))
+            if cut.pure():
+                from . import bricks15
+                things.append((1 + i * 0.01 + 0.005, 700 + i, "Behind", X, Y + 0.2 * s, s, bricks15.flame((film.n if film.live else 0) + i)))
+                continue
             things.append((1 + i * 0.01 + 0.005, 700 + i, "Behind", X, Y, 3.4 * s, lambda flame=flame: (None, flame)))
     ink = [c for c in _apart([*use, "#FBFAF5"], icing, 0.10) if _far(c, icing) > 150 and _far(c, bg) > 80] or ["#E8322E", "#1C6FD0", "#FFD21F"]
     ink = ink if len(ink) > 1 else ink + [shade(ink[0], 0.35 if luminance(ink[0]) < 0.4 else -0.35)]
@@ -436,6 +440,10 @@ def brick_bloom(rng, W, H, pal=None):
                         f = lambda x, y: (X + z * (x * ca - y * sa), Y + z * (x * sa + y * ca))
                         d.add(name_, Shape(polygon([f(x, y) for x, y in P] + [f(x, -y) for x, y in reversed(P)]), fill=c))
                         d.add(name_, Shape(polygon([f(x, y) for x, y in P] + [f(1, 0), f(0, 0)]), fill=shade(c, -0.12)))
+                    if cut.pure():
+                        from . import bricks15
+                        things.append((-2 + i * 0.001, 1500 + k * 40 + i, "Behind", X, Y, m * 0.15 * q / 12, bricks15.leaf(g.choice([green, shade(green, 0.14), shade(green, -0.14)]), -a, 12.0)))
+                        continue
                     things.append((-2 + i * 0.001, 1500 + k * 40 + i, "Behind", X, Y, m * 0.15 * q, lambda leaf=leaf: (None, leaf)))
                     continue
                 c = g.choice(petals)
@@ -1137,7 +1145,7 @@ _TYPE = ("brk_type", "Letters", {**_ANY, **FACES})
 _FLAT = ("brk_type", "Letters", {**_ANY, **{k: v for k, v in FACES.items() if k in ("round", "puffy", "chunky", "groovy", "slab")}})
 _HOP = ("toy_hop", "They move (video)", {**_ANY, **HOPS})
 OPTIONS = (
-    (("brick_balloons",), [("brk_lift", "Carried by", {**_ANY, **LIFTS}), ("brk_sky", "The sky", {**_ANY, **SKIES}), _TYPE, *_SPARK, FILM, _COLORS, _TONE, _FINISH]),
+    (("brick_balloons",), [("brk_lift", "Carried by", {**_ANY, **LIFTS}), ("brk_sky", "The sky", {**_ANY, **SKIES}), ("brk_shine", "Balloons made of", {**_ANY, "bricks": "Bricks", "glossy": "Shiny rubber"}), _TYPE, *_SPARK, FILM, _COLORS, _TONE, _FINISH]),
     (("brick_cake",), [("brk_cake", "The cake", {**_ANY, **CAKES}), _TYPE, _SCENE, _SPARK[0], FILM, _COLORS, _BACK, _TONE, _FINISH]),
     (("brick_bloom",), [("brk_bloom", "Flowers", {**_ANY, **BLOOMS}), _TYPE, ("brk_ink", "The letters", {**_ANY, "leaf": "Green, or like bark", "white": "White", "each": "Every letter another color", "one": "One color", "gold": "Gold"}), _SCENE, FILM, _COLORS, _TONE, _FINISH]),
     (("brick_parade",), [("brk_ride", "Through", {**_ANY, **RIDES}), _TYPE, *_SPARK, FILM, _COLORS, _TONE, _FINISH]),

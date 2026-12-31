@@ -11,7 +11,7 @@ from . import anim, iso, params
 from .bricks import PLATE, _ANY, _BACK, _COLORS, _TONE, _colors, _pick, _say
 from .bricks10 import FACES, FILM, _SPARK, _back, _lay, _parts, _start, _thin, _word
 from .bricks11 import _awake, _titled
-from .bricks13 import clean, disc, lively, prism, rim, shadow_of, stud, width
+from .bricks13 import clean, disc, lively, prism, pure, rim, shadow_of, stud, width
 from .bricks5 import Film, _cells, _grid
 from .bricks7 import FINE, _far, _letter
 from .core import Doc, Shape, luminance, mix, polygon, shade, smooth_closed
@@ -20,7 +20,7 @@ TAU = math.tau
 DAYS = {"day": "Summer", "autumn": "Autumn", "snow": "Snow", "candy": "Candy colors", "night": "Night"}
 FOODS = {"mixed": "All sorts", "sweet": "Sweets", "fruit": "Fruit", "fast": "Snacks"}
 STEMS = {"mixed": "A mix", "daisy": "Daisies", "rose": "Roses", "sun": "Sunflowers", "tulip": "Tulips"}
-MARBLES = {"glass": "Glass marbles", "chrome": "Steel balls", "eyes": "Eyeballs"}
+MARBLES = {"cars": "Little brick cars", "bricks": "Loose bricks", "glass": "Glass marbles", "chrome": "Steel balls", "eyes": "Eyeballs"}
 PARTY = ["HAPPY NEW YEAR", "CHEERS", "PARTY", "HOORAY", "BOOM", "WOW", "CONGRATS", "YAY", "CELEBRATE"]
 
 
@@ -150,6 +150,9 @@ def brick_snakes(rng, W, H, pal=None):
         dx, dy = to[0] - u, to[1] - v
         for e in sorted((-1, 1), key=lambda e: e * (dx - dy)):
             x, y = u + 0.5 + dx * 0.10 - dy * 0.23 * e, v + 0.5 + dy * 0.10 + dx * 0.23 * e
+            if pure():                                                        # dark studs for eyes
+                stud(doc, "Snakes", x, y, h, "#1E2028", at, r=0.15, h=0.12)
+                continue
             prism(doc, "Snakes", [(x + 0.19 * math.cos(TAU * i / 14), y + 0.19 * math.sin(TAU * i / 14)) for i in range(14)], h, 0.14, "#FFFFFF", at, top="#FFFFFF")
             doc.add("Snakes", Shape(smooth_closed(disc(at, x + dx * 0.06, y + dy * 0.06, h + 0.145, 0.10, 8)), fill="#1E2028"))
     title = f"Colorful Toy Brick Snakes Winding on a Studded Board in {name} Colors, Isometric 3D Maze Pattern, Playful Retro Game Background"
@@ -183,7 +186,8 @@ def brick_maze(rng, W, H, pal=None):
     film = Film(rng)
     use = lively(rng, cols, bg)
     many = _pick("brk_many", rng.choice(["few", "some", "some", "many"]))
-    look = _pick("brk_marble", rng.choice(["glass", "glass", "chrome", "eyes"]))
+    old = rng.choice(["glass", "glass", "chrome", "eyes"])
+    look = _pick("brk_marble", old if not pure() else "bricks" if old == "chrome" else "cars")
     doc = Doc(W, H, bg)
     for q in ("Board", "Maze"):
         doc.layer(q)
@@ -222,11 +226,27 @@ def brick_maze(rng, W, H, pal=None):
         a, b = way[int(q)], way[(int(q) + 1) % n]
         f = q % 1
         u, v = a[0] + (b[0] - a[0]) * f + 0.5, a[1] + (b[1] - a[1]) * f + 0.5
-        things.append((u + v, "ball", (u, v, hue[(i % 2) + (1 if len(hue) > 2 else 0)] if look != "chrome" else "#A9B2C2")))
+        things.append((u + v, "ball", (u, v, hue[(i % 2) + (1 if len(hue) > 2 else 0)] if look != "chrome" else "#A9B2C2", b[0] - a[0], b[1] - a[1])))
     for _d, what, q in sorted(things, key=lambda t: t[0]):
         if what == "ball":
-            u, v, c = q
+            u, v, c, dx, dy = q
             r = 0.40
+            if look in ("cars", "bricks"):
+                c = c if _far(c, bg) > 90 else use[0]
+                doc.add("Maze", Shape(polygon([at(*p_, 0) for p_ in ((u - 0.55, v - 0.10), (u + 0.25, v - 0.10), (u + 0.25, v + 0.62), (u - 0.55, v + 0.62))]), fill=dark))
+                rect = lambda a0, a1, w: [(u + dx * a_ - dy * b_, v + dy * a_ + dx * b_) for a_, b_ in ((a0, -w), (a1, -w), (a1, w), (a0, w))]
+                if look == "bricks":
+                    prism(doc, "Maze", rect(-0.40, 0.40, 0.40), 0, 0.55, c, at)
+                    for a_, b_ in ((-0.2, -0.2), (0.2, -0.2), (-0.2, 0.2), (0.2, 0.2)):
+                        stud(doc, "Maze", u + a_, v + b_, 0.55, c, at, r=0.13, h=0.10, glint=False)
+                    continue
+                prism(doc, "Maze", rect(-0.40, 0.40, 0.29), 0, 0.12, "#24262D", at)
+                prism(doc, "Maze", rect(-0.47, 0.47, 0.31), 0.12, 0.24, c, at)
+                prism(doc, "Maze", rect(-0.30, 0.16, 0.27), 0.36, 0.20, "#CDE9F7", at, top=c)
+                prism(doc, "Maze", rect(-0.32, 0.12, 0.29), 0.56, 0.08, c, at)
+                stud(doc, "Maze", u - dx * 0.10, v - dy * 0.10, 0.64, c, at, r=0.13, h=0.09, glint=False)
+                stud(doc, "Maze", u + dx * 0.33, v + dy * 0.33, 0.36, "#FFE27A", at, r=0.09, h=0.06, glint=False)
+                continue
             doc.add("Maze", Shape(smooth_closed(disc(at, u - 0.16, v + 0.26, 0, r * 0.95, 12)), fill=dark))
             x, y = at(u, v, r * 1.22)
             _marble(doc, "Maze", x, y, r * 1.22 * s, c if _far(c, bg) > 90 else use[0], look, bg)
@@ -236,9 +256,9 @@ def brick_maze(rng, W, H, pal=None):
         for t in (0.5, 1.5):
             u, v = ((x0 + x1) / 2, y0 + t) if y1 - y0 > 1 else (x0 + t, (y0 + y1) / 2)
             stud(doc, "Maze", u, v, high, c, at, r=0.18, h=0.14, glint=False)
-    of = {"chrome": "Steel Balls", "eyes": "Rolling Eyeballs"}.get(look, "Glass Marbles")
+    of = {"cars": "Little Cars", "bricks": "Sliding Bricks", "chrome": "Steel Balls", "eyes": "Rolling Eyeballs"}.get(look, "Glass Marbles")
     title = f"Toy Brick Maze With {of} in {name} Colors, Isometric 3D Labyrinth Pattern, Playful Puzzle Game Background"
-    return doc, _say("brick_maze", f"Brick Maze With {of}", title, [f"Brick Maze With {of}", "Isometric Labyrinth", "Marble Maze Game"], f"{of} that roll through a maze of toy bricks.", ["maze", "labyrinth", "marbles", "balls", "puzzle", "game", "isometric", "strategy", "challenge", "path", "solution", "background"], use[:6], bg)
+    return doc, _say("brick_maze", f"Brick Maze With {of}", title, [f"Brick Maze With {of}", "Isometric Labyrinth", "Marble Maze Game"], f"{of} that find their way through a maze of toy bricks.", ["maze", "labyrinth", *(["cars", "traffic"] if look == "cars" else ["marbles", "balls"] if look not in ("cars", "bricks") else []), "puzzle", "game", "isometric", "strategy", "challenge", "path", "solution", "background"], use[:6], bg)
 
 
 # ------------------------------------------------------------------ streets
@@ -763,6 +783,11 @@ def brick_bouquet(rng, W, H, pal=None):
         x, y = cx + 15.5 * s * r * math.cos(a), H * 0.42 + 12.5 * s * r * math.sin(a)
         t = math.atan2(y - H * 0.52, x - cx) + 0.05 * math.sin(film.glide(4, 1, i * 0.23))
 
+        if pure():
+            from . import bricks15
+            things.append((0.2 + i * 0.001, 300 + i, "Behind", x, y, 7.5 * s / 12, bricks15.leaf(green[i % 3], -t, 12.0)))
+            continue
+
         def leaf(d, name_, X, Y, z, t=t, g=green[i % 3]):
             f = lambda u, v: (X + z * (u * math.cos(t) - v * math.sin(t)), Y + z * (u * math.sin(t) + v * math.cos(t)))
             P = [(q, 0.27 * math.sin(math.pi * q) ** 0.8) for q in (j / 12 - 0.0 for j in range(13))]
@@ -931,7 +956,7 @@ def brick_food(rng, W, H, pal=None):
     return doc, _say("brick_food", f"Toy Brick {of}", title, [f"Toy Brick {of}", "Block Food Pattern", "Isometric Food Icons"], f"{of} built from toy bricks, in rows.", ["food", "pattern", "menu", "restaurant", "kitchen", "snack", "isometric", "icons", "background", "pop art", *of.lower().replace(" and", "").split()], use[:6], bg)
 
 
-STYLES = {"brick_snakes": "Toy brick snakes on a board", "brick_maze": "Marbles in a toy brick maze", "brick_traffic": "Toy brick streets with cars", "brick_falls": "Toy brick island with a waterfall",
+STYLES = {"brick_snakes": "Toy brick snakes on a board", "brick_maze": "A toy brick maze with little cars", "brick_traffic": "Toy brick streets with cars", "brick_falls": "Toy brick island with a waterfall",
           "brick_fireworks": "Toy brick fireworks round a word (type a word)", "brick_bouquet": "Toy brick flowers in a vase", "brick_food": "Toy brick food"}
 GENERATORS = {"brick_snakes": brick_snakes, "brick_maze": brick_maze, "brick_traffic": brick_traffic, "brick_falls": brick_falls, "brick_fireworks": brick_fireworks, "brick_bouquet": brick_bouquet, "brick_food": brick_food}
 _SOME = ("brk_many", "How many", {**_ANY, "few": "A few, large", "some": "Some", "many": "Many, small"})

@@ -5,7 +5,7 @@ import contextvars
 import math
 import random
 
-STYLES = {"brick_blob", "brick_lava", "brick_planets", "brick_drift", "brick_waves", "brick_rain", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_isles", "brick_echo", "brick_burst", "brick_skyline", "brick_train", "brick_sea", "brick_rows", "brick_balloons", "brick_cake", "brick_bloom", "brick_parade", "brick_traffic", "brick_falls", "brick_fireworks", "brick_bouquet", "brick_food", "brick_afloat", "brick_layers"}
+STYLES = {"brick_blob", "brick_lava", "brick_planets", "brick_drift", "brick_waves", "brick_rain", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_isles", "brick_echo", "brick_burst", "brick_skyline", "brick_train", "brick_sea", "brick_rows", "brick_balloons", "brick_cake", "brick_bloom", "brick_parade", "brick_stack", "brick_wall", "brick_ship", "brick_castle", "brick_volcano", "brick_rocket", "brick_fair", "brick_traffic", "brick_falls", "brick_fireworks", "brick_bouquet", "brick_food", "brick_afloat", "brick_layers"}
 ONLY = contextvars.ContextVar("glide_only", default=False)
 _POSE = {}                                                                     # per worker: the cut-outs of the shape shown now
 

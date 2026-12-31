@@ -1138,3 +1138,6 @@ GENERATORS.update(_bricks13.GENERATORS)
 from . import bricks14 as _bricks14  # noqa: E402  snakes, a maze, streets, an island, fireworks, flowers, food
 STYLES.update(_bricks14.STYLES)
 GENERATORS.update(_bricks14.GENERATORS)
+from . import bricks15 as _bricks15  # noqa: E402  stacks, a wall, a ship, a castle, a volcano, a rocket, a fair
+STYLES.update(_bricks15.STYLES)
+GENERATORS.update(_bricks15.GENERATORS)

@@ -12,7 +12,7 @@ import numpy as np
 
 from . import anim, iso, params
 from .bricks import BRICK, PLATE, _ANY, _BACK, _COLORS, _TONE, _colors, _pick, _say, Build, Kit
-from .bricks10 import FACES, FILM, _SPARK, _back, _lay, _parts, _start, _word
+from .bricks10 import FACES, FILM, _SPARK, _back, _lay, _parts, _start, _thin, _word
 from .bricks11 import _awake, _titled
 from .bricks5 import Film
 from .bricks7 import FINE, _far, _letter
@@ -32,6 +32,9 @@ FOLDS = {"star": "Like a kaleidoscope", "mirror": "Mirrored", "repeat": "Repeate
 BOARDS = {"studs": "With studs", "plain": "Smooth"}
 
 LIVELY = (["#FF3B5C", "#FFB800", "#00B8D9", "#7B4DFF", "#2ECC71"], ["#FF6B35", "#FFD23F", "#0EAD69", "#3BCEAC", "#EE4266"], ["#F72585", "#7209B7", "#4361EE", "#4CC9F0", "#FFBE0B"], ["#E63946", "#F4A261", "#2A9D8F", "#457B9D", "#FFD166"], ["#FF5DA2", "#FFC857", "#19C3B2", "#5B8DEF", "#9B5DE5"])
+
+
+pure = lambda: params.get().word_set >= 32                                    # nothing but bricks (designs made before keep their balloons and eyes)
 
 
 def chosen():
@@ -244,6 +247,9 @@ def brick_balloons(rng, W, H, pal=None):
     lead = high * 1.15 + over
     s = min(W * 0.90 / long, H * 0.90 / (lead * len(lines) + 2)) * min(1.5, max(0.4, p.logo_size))
     dice, things, balls, no = random.Random(rng.random()), [], [], 0
+    laid = pure() and p.brk_shine != "glossy"
+    all_ = sum(q != " " for L in lines for q in L) * (3 if how == "bunch" else 1)
+    fine = 10.0 if all_ < 6 else 8.0 if all_ < 12 else 6.5 if all_ < 24 else 5.0                    # studs in half a balloon: fewer when there are many
     order = dice.sample(use, len(use))
     for r, L in enumerate(lines):
         x = -sum(wide(q) for q in L) / 2
@@ -265,7 +271,7 @@ def brick_balloons(rng, W, H, pal=None):
                     cb = order[(no + i + 1) % len(order)]
                     white = "#FFFFFF" if _far(cb, "#FFFFFF") > 120 and dice.random() < 0.7 else two
                     lean = -e * 1.6 * R * 1.05 * s if how == "bunch" else 0.0
-                    things.append((2 + no * 0.01 + (0.004 if i == 1 else 0.001 * i), 100 + no * 5 + i, "Behind", bx, by, R * s, _knotted("party" if how == "bunch" else how, cb, white, up + hold * high / R, dice.uniform(-0.3, 0.3), bg, lean / (R * s))))
+                    things.append((2 + no * 0.01 + (0.004 if i == 1 else 0.001 * i), 100 + no * 5 + i, "Behind", bx, by, R * s / (fine if laid else 1), _knotted("party" if how == "bunch" else how, cb, white, up + hold * high / R, dice.uniform(-0.3, 0.3), bg, lean / (R * s), fine)))
                     balls.append((bx, by - 1.2 * R * s, R * s, no * 5 + i))
                 things.append((3 + no * 0.01, 1 + no, "Letters", X, Y, s, clean(film, q, kind, tall, seed, c, None if trim == "none" else rim(c), deep)))
                 no += 1
@@ -277,6 +283,9 @@ def brick_balloons(rng, W, H, pal=None):
         Y = H * 1.12 - (dice.random() + (film.now if film.live else 0.0)) % 1.0 * H * 1.30
         c = dice.choice(use)
         q = mix(c, bg, 0.62 - 0.9 * d)
+        if laid:
+            things.append((-5 + d, 700 + i, "Behind", X, Y, R * s * d / 6.5, _thin(film, _knotted("party" if how == "bunch" else how, q, mix(q, "#FFFFFF", 0.6), 0.8, 0.0, bg, 0.0, 6.5))))
+            continue
         things.append((-5 + d, 700 + i, "Behind", X, Y, R * s * d, (lambda q=q, ph=ph: (None, balloon("party" if how == "bunch" else how, q, mix(q, "#FFFFFF", 0.6), 1.5, 0.3 * ph, 1.4, bg)))))
     _lay(doc, film, things, 0)
     _parts(doc, film, W, H, [b for b in balls if 0 < b[0] < W and 0 < b[1] < H])
@@ -286,7 +295,11 @@ def brick_balloons(rng, W, H, pal=None):
     return doc, _say("brick_balloons", f"{what} With {of}", title, [f"{what} With {of}", "Letters on Balloons", "Floating Toy Brick Word"], f"{it} in toy bricks, carried through the sky by {of.lower()}.", ["lettering", "typography", "balloons", "sky", "birthday", "party", "celebration", "floating", "clouds", *of.lower().split(), *tags], use[:6], bg)
 
 
-def _knotted(kind, c, two, line, sway, bg, lean):
+def _knotted(kind, c, two, line, sway, bg, lean, fine=10.0):
+    if pure() and params.get().brk_shine != "glossy":
+        from . import bricks15
+        return bricks15.balloon(kind, c, two, max(0.1, line - (0.62 if kind == "air" else 0.0)), fine)
+
     def make():
         draw = balloon(kind, c, two, line, sway, 1.0, bg)
         if abs(lean) < 0.01:
@@ -669,6 +682,7 @@ def brick_gears(rng, W, H, pal=None):
                 stud(doc, "Gears", u + 2.45 * math.cos(a + TAU * (j + 0.5) / 4), v + 2.45 * math.sin(a + TAU * (j + 0.5) / 4), z, c, at)
         two = order[(i + 1) % len(order)]
         kind = top_[i] if n > 8 else "cross"
+        kind = "brick" if kind == "eye" and pure() else kind
         if kind == "cross":                                                   # an axle, with a bush round it
             prism(doc, "Gears", [(u + 0.52 * math.cos(TAU * j / 20), v + 0.52 * math.sin(TAU * j / 20)) for j in range(20)], z, 0.32, two if n > 8 else c, at)
             w = 0.10
