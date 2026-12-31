@@ -2461,7 +2461,7 @@ def bling_pour(rng, W, H, pal=None):
     if L.back in ("night", "smoke", "storm", "rays") and p.bl_back == "auto" and not picks.get("back") and p.bl_drank in ("auto", "purple"):      # the room goes with it
         L.mist = ["#07020F", "#1A0636", "#3B0F78", "#6A22C4", "#A65CF0", "#E6C6FF"]
     glow = _behind(doc, rng, L.back, W, H, L)
-    box = _box(W, H, 0.84, 0.60, 0.50) if p.bl_syrup == "cup" else _box(W, H, 0.84, 0.50, 0.61) if p.bl_syrup in ("auto", "") else _box(W, H, 0.84, 0.60, 0.46)
+    box = _box(W, H, 0.84, 0.60, 0.50) if p.bl_syrup == "cup" else (_box(W, H, 0.84, 0.47, 0.645) if p.word_set >= 31 else _box(W, H, 0.84, 0.50, 0.61)) if p.bl_syrup in ("auto", "") else _box(W, H, 0.84, 0.60, 0.46)
     for letters, h in _stack(rng, lines[0], L, box, lines if len(lines) > 1 else None):
         _word(doc, rng, letters, L, h, W, H)
     _light(doc, glow)

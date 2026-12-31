@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.329.0
+
+- **Bling lettering: the syrup flows like syrup.** It leaves the lip as a sheet, draws together to a smooth rope on its way down, lies down in a mound with rings that run outwards, and ends as a thread. The coat on the letters is rounder, with long soft lights and without thorns or splashes, and leaves more of the word to read.
+- The cup stands higher, so that the fall is seen.
+
 ## 1.328.0
 
 - **Bling lettering: the syrup pours like it would from a real cup.** It lies low and level along the lower edge, runs over the lip and stretches down to the word. The cup is a little smaller and less tipped over, so more of the stream is seen.

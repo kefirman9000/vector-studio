@@ -300,9 +300,13 @@ class Syrup:
         o.ch = min(0.38 * m, max(0.27 * m, 0.95 * (y1 + 0.02 * m)))
         o.roll = o.dir * math.radians(g.uniform(110, 118))
         if o.d.get("real"):                                                   # as a hand would tip it: a little past level
-            o.ch, o.roll = 0.84 * o.ch, o.roll * 0.92
+            o.ch, o.roll = (0.78 if o.d.get("calm") else 0.84) * o.ch, o.roll * 0.92
         C = Cup(0, 0, o.ch, o.roll, LOOK)
         lx, ly, _w = C.lip()
+        if o.d.get("calm"):                                                   # high enough to see it fall
+            y = max(0.015 * m - min(q[1] for q in C.side(0.03)), y1 - 0.17 * m - ly)
+            o.cx, o.cy = x1 - o.dir * 0.055 * m - lx, min(y, y1 - 0.075 * m - ly)
+            return
         y = max(0.02 * m - min(q[1] for q in C.side(0.03)), y1 - 0.13 * m - ly)      # its lip a little above the letters, all of it on the page
         o.cx, o.cy = x1 - o.dir * 0.035 * m - lx, min(y, y1 - 0.05 * m - ly)
 
@@ -392,9 +396,46 @@ class Syrup:
             B.append((x + w, y))
         return A + B[::-1]
 
+    def rope(o, s, lip):
+        """What falls, as thick syrup does: a sheet over the lip that draws together to a smooth rope, faster and thinner on its way, and broadens again where it lies down."""
+        a, b, t = s["tail"], s["head"], s["t"] or 0.0
+        (xa, ya), (xb, yb) = lip[-1]
+        x0, y0, w0 = (xa + xb) / 2, (ya + yb) / 2, math.dist(lip[-1][0], lip[-1][1]) / 2
+        x1, y1 = o.x1, o.y1 + 0.02 * o.u
+        if y1 - y0 < 4 or s["flow"] <= 0.01 or b - a < 0.02:
+            return None
+        n, A, B = 60, [], []
+        if a <= 0:
+            for p, q in lip[:-1]:
+                A.append(p)
+                B.append(q)
+        thin = (0.030, 0.046, 0.062)[o.fat] * o.u + 0.004 * o.m * o.k
+        thin = min(thin, (0.85, 0.95, 1.15)[o.fat] * w0)
+        turns = max(1, round(s.get("secs", 6) / 3))
+        fall = (y1 - y0) / o.u
+        for i in range(n + 1):
+            q = a + (b - a) * i / n
+            y = y0 + (y1 - y0) * (0.35 * q + 0.65 * q * q)                    # slow over the edge, then faster
+            x = x0 + (x1 - x0) * (1 - (1 - q) ** 2.2)                         # it leaves the way the wall of the cup points, and then hangs straight
+            x += 0.010 * o.u * math.sin(TAU * turns * t + 2.2 * q) * q * (1 - q) * 4
+            w = thin + (w0 * 0.96 - thin) * math.exp(-(q / 0.26) ** 1.4)
+            w *= 1 + 0.045 * math.sin(TAU * (2.0 * q - turns * 2 * t)) * min(1.0, 4 * q) * (1 - q)
+            w *= s["flow"] ** 0.5
+            if b >= 1:                                                        # it lies down on what is there already
+                w += 1.5 * thin * math.exp(-(1 - q) * fall / 0.085)
+            else:                                                             # its first drop, heavy and round
+                e = (b - q) * (y1 - y0) / thin
+                w *= 1 + 0.75 * math.exp(-((e - 1.7) / 1.5) ** 2)
+                w *= math.sqrt(max(0.0, 1 - max(0.0, 1 - e / 1.6) ** 2))
+            if a > 0:                                                         # and its end a thread
+                w *= min(1.0, 0.16 + 1.5 * (q - a) / max(0.05, b - a))
+            A.append((x - w, y))
+            B.append((x + w, y))
+        return A + B[::-1]
+
     def field(o, s, lip=None):
         """(where it is, how light it is) on a small page. lip: where it leaves the cup, on this page."""
-        cv, U = o.cv, o.u
+        cv, U, calm = o.cv, o.u, o.d.get("calm")
         M = np.zeros((o.h, o.w), np.uint8)
         t = s["t"]
         X = np.arange(o.w, dtype=np.float32)
@@ -409,11 +450,15 @@ class Syrup:
                 e = np.sqrt(np.maximum(0.0, 1 - (1 - z) ** 2)).astype(np.float32)
             F_ = q["fat_"]
             swing = 0.0 if t is None else 0.020 * np.sin(X / u * 7 + TAU * t * max(1, round(s.get("secs", 6) / 3)))
-            deep = u * ((0.105, 0.150, 0.190)[F_] + (0.042, 0.055, 0.070)[F_] * q["wave"] + swing + 0.12 * np.exp(-((X - o.x1) / ((0.20, 0.28, 0.36)[o.fat] * u)) ** 2) * (no == 0)) * e * (0.70 if o.fat and o.d.get("clear") else 1.0)
+            deep = u * ((0.105, 0.150, 0.190)[F_] + (0.042, 0.055, 0.070)[F_] * q["wave"] + swing + 0.12 * np.exp(-((X - o.x1) / ((0.20, 0.28, 0.36)[o.fat] * u)) ** 2) * (no == 0)) * e * (0.70 if o.fat and o.d.get("clear") and not calm else 0.62 if o.d.get("clear") and o.fat else 0.72 if calm and o.fat else 1.0)
             gone = s["drain"] * (1.15 * u) - 0.02 * u
             on = (q["fat"] > 0) & (q["D"] < deep[None] * np.where(q["N"] > 1, 0.55 * q["under"][None], 1.0))
             if s["drain"] > 0:
                 on &= q["D"] > gone * (0.7 + 0.3 * q["wave"][None])
+            if calm:                                                          # it stands thick on their upper edges and has no thorns
+                ball = lambda z: cv.getStructuringElement(cv.MORPH_ELLIPSE, (2 * max(1, round(z * u)) + 1,) * 2)
+                on = cv.morphologyEx(on.astype(np.uint8), cv.MORPH_OPEN, ball((0.020, 0.030, 0.038)[F_]))
+                on = cv.dilate(on, ball((0.012, 0.020, 0.028)[F_])) > 0
             M |= on.astype(np.uint8)
             for x, y, long, w, own, side, fast in q["drips"]:
                 g = float(e[min(o.w - 1, int(x))])
@@ -466,14 +511,23 @@ class Syrup:
                     cv.ellipse(M, (round(x2 * 16), round(drop * 16)), (round(w * 1.02 * 16), round(w * 1.40 * 16)), 0, 0, 360, 1, -1, cv.LINE_8, 4)
         if s.get("pool"):
             fill(s["pool"])
+        fall_ = None
         if lip:
-            P = o.stream(s, lip)
-            if P:
+            P = o.rope(s, lip) if calm else o.stream(s, lip)
+            if P and calm:
+                fall_ = np.zeros((o.h, o.w), np.uint8)
+                cv.fillPoly(fall_, [np.round(np.array(P) * 16).astype(np.int32)], 1, cv.LINE_8, 4)
+                M |= fall_
+                if s["head"] >= 1:                                            # a mound where it lies down, that flows apart again once nothing comes any more
+                    live = s["flow"] * (1 - s["tail"])
+                    r = (0.105, 0.150, 0.190)[o.fat] * U * (0.35 + 0.65 * live)
+                    cv.ellipse(M, (round(o.x1 * 16), round((o.y1 + 0.050 * U) * 16)), (round(1.75 * r * 16), round(0.48 * r * 16)), 0, 0, 360, 1, -1, cv.LINE_8, 4)
+            elif P:
                 fill(P)
                 if s["head"] >= 1 and s["tail"] <= 0:                         # it heaps up where it lands
                     r = (0.115, 0.165, 0.215)[o.fat] * U * s["flow"]
                     cv.ellipse(M, (round(o.x1 * 16), round((o.y1 + 0.055 * U) * 16)), (round(1.55 * r * 16), round(0.72 * r * 16)), 0, 0, 360, 1, -1, cv.LINE_8, 4)
-                    if o.fat and t is not None and s["flow"] > 0.5:           # and it splashes
+                    if o.fat and not calm and t is not None and s["flow"] > 0.5:           # and it splashes
                         n_ = max(1, round(s.get("secs", 6) * 1.1))
                         for i in range(9):
                             h_ = lambda q: (math.sin(i * 12.9898 + q * 78.233 + o.seed * 9) * 43758.5453) % 1.0
@@ -483,8 +537,13 @@ class Syrup:
                             q_ = U * (0.016 + 0.026 * h_(4)) * (1 - 0.5 * p) * min(1.0, 8 * p) * min(1.0, 6 * (1 - p))
                             if q_ > 1:
                                 cv.circle(M, (round((o.x1 + sx * U * (0.10 + 0.95 * f)) * 16), round((o.y1 - U * ((0.9 + 0.5 * h_(5)) * f - 1.75 * f * f)) * 16)), round(q_ * 16), 1, -1, cv.LINE_8, 4)
-        r = max(1, round((0.017, 0.030, 0.040)[o.fat] * U))
-        M = cv.morphologyEx(M, cv.MORPH_CLOSE, cv.getStructuringElement(cv.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))
+        r = max(1, round(((0.020, 0.032, 0.040) if calm else (0.017, 0.030, 0.040))[o.fat] * U))
+        if calm and fall_ is not None:                                        # (what falls stays a clean line: only what lies on the letters runs together)
+            lies = cv.morphologyEx(M, cv.MORPH_CLOSE, cv.getStructuringElement(cv.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))
+            z = min(o.h, max(0, int(o.y1 - 0.05 * U)))
+            M[z:] = lies[z:]
+        else:
+            M = cv.morphologyEx(M, cv.MORPH_CLOSE, cv.getStructuringElement(cv.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))
         S = cv.GaussianBlur(M.astype(np.float32), (0, 0), max(0.9, (0.0125, 0.017, 0.022)[o.fat] * U))
         solid = (S > 0.5).astype(np.uint8)
         d = cv.distanceTransform(solid, cv.DIST_L2, 5)
@@ -499,7 +558,18 @@ class Syrup:
             down = lambda v: cv.warpAffine(folds, np.float32([[1, 0, 0], [0, 1, (v - 0.5) * 0.5 * U]]), (o.w, o.h), borderMode=cv.BORDER_REFLECT)
             k = 0.5 - 0.5 * math.cos(TAU * a)
             folds = (down(a) * k + down(b) * (1 - k)) / math.hypot(k, 1 - k)
-        high += folds * (0.115, 0.085, 0.075)[o.fat] * U * np.clip(d / (1.3 * R), 0, 1)
+        amp = (0.115, 0.085, 0.075)[o.fat]
+        if calm:                                                              # calm: long soft lights in place of many small ones, none on what falls
+            amp = amp * 0.42
+            if fall_ is not None:
+                amp = amp * (1 - np.clip(1.6 * cv.GaussianBlur(cv.dilate(fall_, np.ones((3, 3), np.uint8)).astype(np.float32), (0, 0), 0.030 * U), 0, 1))
+                if s["head"] >= 1:                                            # rings run out from where it lies down, one after the other
+                    Y_, X_ = np.mgrid[0:o.h, 0:o.w].astype(np.float32)
+                    g_ = np.hypot((X_ - o.x1) / 1.9, Y_ - (o.y1 + 0.03 * U)) / U
+                    live = s["flow"] * (1 - s["tail"])
+                    n = max(1, round(s.get("secs", 6) * 0.8))
+                    high += live * U * (0.050 * np.exp(-(g_ / 0.085) ** 2) + 0.0075 * np.sin(TAU * (g_ / 0.070 - n * (t or 0.0))) * np.exp(-(g_ / 0.16) ** 2) * np.clip(g_ / 0.04, 0, 1)) * np.clip(d / (0.6 * R), 0, 1)
+        high += folds * amp * U * np.clip(d / (1.3 * R), 0, 1)
         high = cv.GaussianBlur(high, (0, 0), max(0.8, (0.0085, 0.012, 0.016)[o.fat] * U))
         nx, ny = -cv.Sobel(high, cv.CV_32F, 1, 0, scale=1 / 8), -cv.Sobel(high, cv.CV_32F, 0, 1, scale=1 / 8)
         n = 1 / np.sqrt(nx * nx + ny * ny + 1)
@@ -527,7 +597,7 @@ class Syrup:
         out = []
         for i in range(9):
             q = i / 8
-            yy = y - ((0.125 - 0.115 * q) if not o.d.get("real") else (0.080 - 0.055 * q)) * C.h
+            yy = y - ((0.125 - 0.115 * q) if not o.d.get("real") else (0.048 - 0.024 * q) if o.d.get("calm") else (0.080 - 0.055 * q)) * C.h
             X = [a[0] + (b[0] - a[0]) * (yy - a[1]) / (b[1] - a[1]) for a, b in zip(E, E[1:] + E[:1]) if (a[1] - yy) * (b[1] - yy) < 0]
             if len(X) >= 2:
                 out.append((go((min(X), yy)), go((max(X), yy))))
@@ -563,6 +633,8 @@ class Syrup:
         wall = RAMP[o.kind][3]
         if o.d.get("real"):                                                   # level from wall to wall, a line of light where it touches the far one; what runs out lies over it
             ramp = RAMP[o.kind]
+            if o.d.get("calm"):                                                # (what runs out begins in its dark front, without an edge of its own)
+                return None, [(R, c) for R, c in ((under(-0.016, 0.006), mix(FOAM[0], wall, 0.30)), (under(0.0, 0.006), ramp[4]), (under(0.007, 0.004), ramp[2]), (under(0.020, 0.0), ramp[1])) if R]
             return max(under(0.020, 0.0) or Q, key=len), [(R, c) for R, c in ((under(-0.016, 0.006), mix(FOAM[0], wall, 0.30)), (under(0.0, 0.006), ramp[4]), (under(0.007, 0.004), ramp[2]), (under(0.022, 0.0), mix(ramp[1], ramp[2], 0.6))) if R]
         return max(Q, key=len), [(R, c) for R, c in ((under(-0.050, 0.022), mix(FOAM[1], wall, 0.22)), (under(-0.026, 0.022), mix(FOAM[0], wall, 0.42))) if R]
 
@@ -876,7 +948,7 @@ def plan(own, lines, p, rolled="cup", colour="purple"):
     ride = pick("bl_ride", "with" if p.word_set >= 29 else "still")
     params.note(bl_blobs=fat, bl_ride=ride)
     params.note(bl_drank=col, bl_cups=cups, bl_drips=far, bl_pours=show, bl_clear=clear)
-    return dict(real=p.word_set >= 30, ride=ride == "with", soft=p.word_set >= 27, blobs=fat, clear=clear == "clear", own=own, lines=lines, cup=kind == "cup", colour=col if col in RAMP else "purple", double=cups == "double", far=far if far in FAR and far != "auto" else "middle", show=show if show in ("story", "steady") else "story", dir=g.choice([-1, 1]))
+    return dict(calm=p.word_set >= 31, real=p.word_set >= 30, ride=ride == "with", soft=p.word_set >= 27, blobs=fat, clear=clear == "clear", own=own, lines=lines, cup=kind == "cup", colour=col if col in RAMP else "purple", double=cups == "double", far=far if far in FAR and far != "auto" else "middle", show=show if show in ("story", "steady") else "story", dir=g.choice([-1, 1]))
 
 
 def shapes(d, W, H, doc=None):
