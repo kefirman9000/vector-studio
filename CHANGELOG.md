@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.334.0
+
+Eight more toy brick styles.
+
+- **A fractal you can zoom into for ever**: a cube of bricks in which every brick falls into smaller bricks on the way in, and so on without end (it loops without a seam). A sponge of holes, holes with a cube inside, a lattice, or cubes within cubes; into it or out of it.
+- **Patterns that fill the page**: bricks laid crosswise, in herringbone or as a mat; stepped pyramids that rise and sink; square spirals; paths that wind over and under one another.
+- **Clay animation in bricks**: shapes and smileys with goo that runs down and drips; blobs that swell, burst into bricks and grow again; noodles and knots that writhe in the air.
+
 ## 1.333.1
 
 - **The 3D head** has a truer neck, jaw, chin and lips, smoother ears and a slightly fuller nose, in every style that has it.

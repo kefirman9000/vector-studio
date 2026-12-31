@@ -1141,3 +1141,6 @@ GENERATORS.update(_bricks14.GENERATORS)
 from . import bricks15 as _bricks15  # noqa: E402  stacks, a wall, a ship, a castle, a volcano, a rocket, a fair
 STYLES.update(_bricks15.STYLES)
 GENERATORS.update(_bricks15.GENERATORS)
+from . import bricks16 as _bricks16  # noqa: E402  patterns, a fractal, clay animation
+STYLES.update(_bricks16.STYLES)
+GENERATORS.update(_bricks16.GENERATORS)

@@ -263,6 +263,12 @@ class RenderParams:
     toy_fall: str = "auto"
     toy_field: str = "auto"
     toy_pips: str = "auto"
+    brk_lay: str = "auto"         #   bricks16.py: patterns, a fractal, clay animation
+    brk_peak: str = "auto"
+    brk_rule: str = "auto"
+    brk_zoom: str = "auto"
+    brk_loop: str = "auto"
+    brk_melt: str = "auto"
     brk_shine: str = "auto"
     brk_form: str = "auto"        #   bricks15.py: a wall, a ship, a castle
     brk_hue: str = "auto"
