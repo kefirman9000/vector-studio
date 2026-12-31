@@ -101,6 +101,7 @@ def _lay(doc, film, things, pose=None):
                 c, (a, b), h, simple = make
                 loose_brick(doc, film, a, b, h, c, X, Y, size, k, part, simple)
                 continue
+            film.thin = False                                                 # (it may say that its studs can be plain)
             vox, mid = make()
             if vox is None:
                 name = f"Thing {k}" if film.live else part
@@ -118,6 +119,15 @@ def _parts(doc, film, W, H, balls):
     cover = glide.cover if film.live else functools.partial(_cover, doc)
     doc.parts = {"logo": cover, "round": balls}
     bolts.tell(W, H, balls, cover, solid=True, stand=glide.stand if film.live else None)
+
+
+def _thin(film, make):
+    """The same, with plain studs: for what is small, many, and mostly hidden."""
+    def out():
+        got = make()
+        film.thin = True
+        return got
+    return out
 
 
 def _made(film, q, kind, tall, seed, c, T, trim="none", paint=None):
@@ -437,6 +447,8 @@ def brick_echo(rng, W, H, pal=None):
     seed, m = rng.randrange(10 ** 6), min(W, H)
     many = sum(len(L) for L in lines)
     n = max(4, round(n * min(1.0, 7 / many) ** 0.4))
+    if p.word_set >= 25:
+        n = min(n, max(4, 50 // max(1, many)))                                # (the files must not grow too large for the stock sites)
     tall = 20 if many <= 6 else 17
     wide = lambda q: tall * 0.42 if q == " " else (_letter(q, kind, tall, seed)[1] + 5.0) * iso.C30
     rows = [[(q, wide(q)) for q in L] for L in lines]
@@ -490,7 +502,8 @@ def brick_echo(rng, W, H, pal=None):
                 elif move == "sway":
                     X += amp * 1.2 * math.sin(film.glide(4, 1, -late))
                 no += 1
-                things.append((1.0 - k, no, "Letters" if k == 0 else "Behind", X, Y, size, _made(film, q, kind, tall, seed, c, _turn(0.0, 0.0))))
+                made = _made(film, q, kind, tall, seed, c, _turn(0.0, 0.0))
+                things.append((1.0 - k, no, "Letters" if k == 0 else "Behind", X, Y, size, _thin(film, made) if k > 1 and p.word_set >= 25 else made))
                 x += w
     _lay(doc, film, things, 0)                                                # (nothing changes its shape: all is drawn once for the whole video)
     _parts(doc, film, W, H, [])
@@ -734,6 +747,7 @@ def brick_skyline(rng, W, H, pal=None):
                                 vox[(*at, 1)] = c if e != 1 else mix(c, "#101018", 0.55)
         lay = _laid(Build(vox, random.Random(1), hz=BRICK))
         lay.quick = True
+        lay.thin = p.word_set >= 25 and len(vox) > 7000
         doc.fine = film.live                                                  # (studs are round enough as they are: smoothing.py)
         still = anim._T.set(None)
         try:

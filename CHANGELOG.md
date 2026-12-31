@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.320.1
+
+- Smaller files: small bricks far away have plainer studs, and nothing is drawn beside the page. The toy train could reach 69 MB, the letter skyline and the echo trail more than 45 MB, the most Adobe Stock takes; now they stay below that. Designs you made before stay as they are.
+
 ## 1.320.0
 
 Seven more toy ways to write. Type a word, or take a logo of your own.

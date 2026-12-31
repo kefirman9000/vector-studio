@@ -371,6 +371,7 @@ def _set(doc, film, vox, mid, X, Y, stud, no=0, part=None):
     """A thing afloat, with its middle at (X, Y) of the page."""
     b = Build(vox, film.dice, hz=PLATE)
     b.on_table = False
+    b.thin = getattr(film, "thin", False)
     px, py = iso.P(*mid)
     if film.live:                                                             # on a layer of its own
         doc.fine = True                                                       # (studs are round enough as they are: smoothing.py)

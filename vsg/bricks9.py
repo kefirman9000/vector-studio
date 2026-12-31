@@ -603,6 +603,7 @@ def brick_surge(rng, W, H, pal=None):
                         vox[u, v, z] = color(u, v, z, z1) if z <= low and (z1 > low or outs[k] < 0.02) else c if z == z1 else shade(c, -0.06 if z % 2 else -0.13)
         lay = _laid(Build(vox, random.Random(1), hz=hz))
         lay.quick = True
+        lay.thin = p.word_set >= 25 and len(vox) > 15000                      # (or the file grows too large)
         doc.fine = film.live
         if len(vox) > 9000 and kit.real:
             kit.fine = True

@@ -332,6 +332,7 @@ class Build:
         if D:
             put(light.path(D, lambda a, b: at(a, b, h1)), light.dim(tc))
 
+    thin = False                                                               # small studs far away, of a few shapes each: files stay small
     quick = False                                                              # studs of one colour are drawn once and set down again and again
     on_table, wheels, unseen = True, (), frozenset()                           # wheels: (u, z, radius, from v, to v, colour of the rim); unseen: cells they take the place of
 
@@ -356,6 +357,7 @@ class Build:
         if kit.real:
             kit.fine = len(o.vox) < 9000
             kit.__dict__["cast"] = {} if o.quick else None
+            kit.__dict__["thin"] = o.thin
         if o.base:
             studs[0] = [(x, y, 0.0, o.base_col) for x in range(o.base[0], o.base[2]) for y in range(o.base[1], o.base[3]) if (x, y, 0) not in (o.vox if t is None else down)]
         roll = 0.0

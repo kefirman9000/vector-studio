@@ -202,7 +202,12 @@ def stud(kit, u, v, z, col, dark=False, r=0.30, h=0.2):
     x, y = kit.at(u, v, z)
     s, R, up = kit.s, kit.ring24, (kit.up / 0.2) * h * kit.s
     base = dim(col) if dark else col
-    if not dark:                                                              # its own shadow on the brick
+    thin = kit.__dict__.get("thin", False)
+    if thin:
+        if not dark:
+            dx, dy = iso.P(D[0] * h * 0.8, D[1] * h * 0.8, 0)
+            kit.put(smooth_closed([(x + (p[0] * r * 1.12 + dx) * s, y + (p[1] * r * 1.12 + dy) * s) for p in R[::4]]), dim(col, 0.20))
+    elif not dark:                                                              # its own shadow on the brick
         dx, dy = iso.P(D[0] * h, D[1] * h, 0)
         q = [(x + (p[0] * r * 1.06) * s, y + (p[1] * r * 1.06) * s) for p in R[::2]]
         q += [(a + dx * s, b + dy * s) for a, b in q]
@@ -210,6 +215,11 @@ def stud(kit, u, v, z, col, dark=False, r=0.30, h=0.2):
     else:
         kit.put(smooth_closed([(x + p[0] * r * 1.12 * s, y + p[1] * r * 1.12 * s) for p in R[::2]]), shade(base, -0.10))
     low = [(x + R[i][0] * r * s, y + R[i][1] * r * s) for i in kit.near]
+    if thin:                                                                  # small and many: a side and a top, no more
+        L = low[::3] if (len(low) - 1) % 3 == 0 else low[::2]
+        kit.put(polygon(L + [(p[0], p[1] + up) for p in reversed(L)]), shade(base, -0.13))
+        kit.put(smooth_closed([(x + p[0] * r * s, y + p[1] * r * s + up) for p in R[::4]]), shade(base, 0.06 if dark else 0.20))
+        return
     n = len(low) - 1
     cuts = [0, round(n * 0.16), round(n * 0.46), round(n * 0.74), n] if kit.fine else [0, round(n * 0.5), n]
     tones = (-0.10, 0.0, -0.17, -0.32) if kit.fine else (-0.05, -0.25)

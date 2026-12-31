@@ -9,7 +9,7 @@ import numpy as np
 from . import anim, iso, params, pixelfont
 from . import bricks9 as more
 from .bricks import PLATE, _ANY, _BACK, _COLORS, _FINISH, _TONE, _apart, _colors, _pick, _say
-from .bricks10 import FACES, FILM, _SCENE, _SPARK, _back, _lay, _made, _parts, _start, _word
+from .bricks10 import FACES, FILM, _SCENE, _SPARK, _back, _lay, _made, _thin, _parts, _start, _word
 from .bricks5 import Film, _cells, _grid, _turn
 from .bricks7 import FINE, _far, _letter
 from .core import Doc, Shape, luminance, mix, polygon, shade, smooth_closed
@@ -213,7 +213,9 @@ def brick_train(rng, W, H, pal=None):
         u = i * long - run % (period * long) + period * long / 2
         X, Y = at(u + long / 2, 0, 0)
         no = i % period
-        things.append((-5 + u / 10000, 5000 + i, "Behind", X, Y, s, lambda no=no: (_strip(no, land, long, broad, seed), (long / 2, broad / 2 + 1, 3 * PLATE))))
+        if not film.live and not (-(long + broad) * 0.5 * s < X < W + (long + broad) * 0.5 * s and -(long + broad) * 0.4 * s < Y < H + (long + broad) * 0.4 * s):
+            continue                                                          # (beside the page: in a video it may still come into the picture)
+        things.append((-5 + u / 10000, 5000 + i, "Behind", X, Y, s, _thin(film, lambda no=no: (_strip(no, land, long, broad, seed), (long / 2, broad / 2 + 1, 3 * PLATE)))))
     u = -total / 2
     base = 2 * PLATE
     for i, (q, w) in enumerate(zip(letters, wide)):
@@ -510,7 +512,9 @@ def brick_rows(rng, W, H, pal=None):
                 if run == "wave":
                     Y += s * 2.6 * math.sin(X / W * TAU * 1.0 + film.glide(3.5) + r * 0.35)
                 c = {"one": star if r == pick else quiet, "each": use[r % len(use)], "fade": mix(star, bg, 0.80 * abs(r - pick) / max(1, rows - 1 - pick) if look == "fade" else 0), "letters": use[(i + r) % len(use)]}[look]
-                things.append((r + X / W * 0.01, no, "Letters" if look != "one" or r == pick else "Behind", X, Y, s, _made(film, q, kind, tall, seed, c, _turn(0.0, 0.0))))
+                made = _made(film, q, kind, tall, seed, c, _turn(0.0, 0.0))
+                if film.live or -30 * s < X < W + 30 * s:                     # (in a picture nothing is drawn beside the page)
+                    things.append((r + X / W * 0.01, no, "Letters" if look != "one" or r == pick else "Behind", X, Y, s, _thin(film, made) if rows > 6 else made))
     _lay(doc, film, things, 0)
     _parts(doc, film, W, H, [])
     what, it, tags = _titled(word_)
