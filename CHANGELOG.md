@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.311.0
+
+- **Real things round the bling letters**, drawn after photographs in the public domain:
+  - **Mirror balls** have many more and smaller tiles, and they mirror what is round them: the letters, the flames, the smoke and the wall show in the tiles next to them. In videos that changes as they turn and move.
+  - **Speakers** have a real woofer, traced from a photograph, in a black or wooden cabinet with a gold or chrome rim; some have two big ones. Boomboxes have them too.
+  - **Stacks of cash** look like money: pale paper, uneven edges, rubber bands or a paper strap, one bundle or a small pile. The notes that fall have the same face. They are of no country: real bank notes may not be copied, and stock sites refuse them.
+- Fixed: falling notes were often seen in mirror writing.
+
 ## 1.310.0
 
 - **The slams are made anew, like the titles of a film** (slam in, slam down, letter by letter, crash together, stomp): the letters fly in from behind the camera in true perspective, turning over, blurred by their speed, and their shadows race towards them. Where they land the wall breaks into plates that stay broken until the word leaves, dust rolls out and catches the light, rubble tumbles and hot sparks draw streaks, what hovers there is thrown back, and the camera is shaken and then creeps closer while a light runs over the letters. Letters that come fast one after another never flash.

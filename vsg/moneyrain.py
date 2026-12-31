@@ -75,36 +75,34 @@ def pieces(it, t, W, H, secs=10.0):
     R = _rot(*way)
     out = []
     if it["kind"] == "bills":
-        L = 0.082 * m * it["size"]
-        h, n = 0.43 * L, 12
+        from .things import INK, loose
+        L = 0.088 * m * it["size"]
+        h, n = 0.425 * L, 14
         bend = lambda u: 0.34 * L * it["curl"] * math.sin(2.2 * u + it["a"][1])
+        s0 = bend(0.05) - bend(-0.05)
+        back = 1 if R(-s0 / (0.1 * L), 0, 1)[2] > 0 else -1                                 # from behind it is a note too, not one in a mirror
 
         def at(u, v):
             x_, y_, _z = R(u * L, v * h, bend(u))
             return cx + x_, cy + y_
-        body = [at(-1 + 2 * i / n, -1) for i in range(n + 1)] + [at(1 - 2 * i / n, 1) for i in range(n + 1)]
-        out.append(([body], GREEN[1]))
+
+        def light(u):
+            s = (bend(u + 0.05) - bend(u - 0.05)) / (0.1 * L)
+            q = 1 / math.hypot(1, s)
+            nx, ny, nz = R(-s * q, 0, q)
+            if nz < 0:
+                nx, ny = -nx, -ny
+            return max(0.0, min(1.0, 0.42 + 0.50 * abs(nz) - 0.30 * ny - 0.16 * nx))
+        rim = lambda e: [at((-1 + 2 * i / n) * (1 + e), -1 - 2 * e) for i in range(n + 1)] + [at((1 - 2 * i / n) * (1 + e), 1 + 2 * e) for i in range(n + 1)]
+        out.append(([rim(0.012)], "#4C5A4E"))
         for i in range(n):
             u0, u1 = -1 + 2 * i / n, -1 + 2 * (i + 1) / n
-            s = (bend(u1) - bend(u0)) / (2 * L / n)
-            q = 1 / math.hypot(1, s)
-            nz = abs(R(-s * q, 0, q)[2])
-            nx = R(-s * q, 0, q)[1]
-            lit = max(0.0, min(1.0, 0.30 + 0.62 * nz - 0.12 * nx))
-            c = lambda a, b: mix(a, b, round(lit * 12) / 12)
-            e = 0.004
-            out.append(([[at(u0 - e, -1), at(u1 + e, -1), at(u1 + e, 1), at(u0 - e, 1)]], c("#4E8F62", "#D9F0D2")))
-            for v0, v1 in ((-0.84, -0.72), (0.72, 0.84)):
-                a, b = max(-0.92, u0), min(0.92, u1)
-                if a < b:
-                    out.append(([[at(a, v0), at(b, v0), at(b, v1), at(a, v1)]], c("#0B2E1A", "#2F8350")))
-            for w0, w1 in ((-0.92, -0.86), (0.86, 0.92)):
-                if u0 <= w0 < u1:
-                    out.append(([[at(w0, -0.84), at(w1, -0.84), at(w1, 0.84), at(w0, 0.84)]], c("#0B2E1A", "#2F8350")))
-        oval = lambda rx, ry: [at(rx * math.cos(TAU * i / 28), ry * math.sin(TAU * i / 28)) for i in range(28)]
-        out += [([oval(0.33, 0.62)], "#1F6A3C"), ([oval(0.27, 0.51)], "#CBE8C6"), ([[at(x_ * 0.155, y_ * 0.40) for x_, y_ in r] for r in _sign()], "#145A30")]
-        for sx in (-1, 1):
-            out.append(([[at(sx * 0.66 + x_ * 0.075, y_ * 0.2) for x_, y_ in r] for r in _sign()], "#1F6A3C"))
+            out.append(([[at(u0 - 0.004, -1), at(u1 + 0.004, -1), at(u1 + 0.004, 1), at(u0 - 0.004, 1)]], mix("#6F7C6C", "#F6F8EE", round(light((u0 + u1) / 2) * 16) / 16)))
+        far = sum(light(-0.8 + 0.4 * i) for i in range(5)) / 5
+        paper = mix("#6F7C6C", "#F6F8EE", round(far * 16) / 16)
+        for q, c in loose():
+            v = max(hex_to_rgb(c))                                            # paper goes with the light on the note, ink hardly
+            out.append(([[at(back * a, b) for a, b in r] for r in q], mix(paper, c, 0.25) if v > 0.80 * (255 if v > 1 else 1) else mix(INK, c, 0.55 + 0.45 * far)))
     elif it["kind"] == "coins":
         r = 0.036 * m * it["size"]
         th = 0.13 * r

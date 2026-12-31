@@ -439,7 +439,7 @@ class Impact:
         page = cv.convertScaleAbs(cv.multiply(page.astype(np.float32), cv.merge([1 - cv.resize(sh, (w, h), interpolation=cv.INTER_LINEAR)] * 3)))
         if s.orbs:                                                            # what hovers there is thrown back
             kicks = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 0.075 * m * hard * math.exp(-3.6 * e) * math.sin(min(math.pi / 2, 14 * e)) * math.cos(6.5 * e)) for _j, e, hard, b, _h in S if e < 1.6 and hard > 0.5]
-            orbs.draw(page, s.orbs, tt, s.unit[0], secs, cv, push, kicks)
+            orbs.draw(page, s.orbs, tt, s.unit[0], secs, cv, push, kicks, s.word(), there)
         page = o.dust(page, S, False)
         # ---- the bodies
         seen = np.zeros((h, w), np.uint8) if tell else None

@@ -1,12 +1,13 @@
 """Balls that fill the empty room round bling letters: eyeballs with an iris like a cut stone, mirror balls of little tiles, balls of gold and chrome, balls
 set all over with stones, and dice. They stand behind the word. Where they go and how eyes look about is what the metal logos have (geoart98.Glass); by
 themselves they fill what the letters leave free. A ball is a handful of flat shapes, for pictures and for every frame of a video alike."""
+import functools
 import math
 import random
 
 import numpy as np
 
-from . import things
+from . import things, traced
 from .core import hex_to_rgb, mix
 from .geoart98 import IRIS, PUPIL, Glass, _eye_at, _veins
 
@@ -135,36 +136,76 @@ def _eye(P, G, no, x, y, r, t, C):
         P.append(([[(x + r * (dx + rx * math.cos(b) * (1 + 0.12 * math.sin(b))), y + r * (dy + ry * math.sin(b))) for b in (TAU * i / 26 for i in range(26))]], c))
 
 
-def _disco(P, x, y, r, t, own, tint, turns):
+def _disco(P, x, y, r, t, own, tint, turns, page=None):
+    """A mirror ball. The tiles turn, what they mirror stays where it is: the room comes from a photograph (traced.py), and
+    page, (rows of its colours, how many of them for a unit, a colour that stands out), is what hangs about it: the letters and the wall show in it, more so near its edge."""
     g = random.Random(own)
-    rows, tip, ph = 13, g.uniform(0.18, 0.42), g.uniform(0, TAU)
+    rows, tip, ph = 18, g.uniform(0.18, 0.42) * g.choice((1, 1, -1)), g.uniform(0, TAU)
     spin = TAU * turns * t + ph
     ct, st = math.cos(tip), math.sin(tip)
-    at = lambda la, lo: (lambda X, Y, Z: (x + r * X, y + r * (Y * ct - Z * st), Y * st + Z * ct))(math.cos(la) * math.sin(lo), math.sin(la), math.cos(la) * math.cos(lo))
-    P.append(([_disc(x, y, r * 1.02, 64)], "#07080C"))
-    P.append(([_disc(x, y, r * 0.985, 64)], "#232A36"))
+    at = lambda la, lo, q=1.0: (lambda X, Y, Z: (x + q * r * X, y + q * r * (Y * ct - Z * st), Y * st + Z * ct))(math.cos(la) * math.sin(lo), math.sin(la), math.cos(la) * math.cos(lo))
+    near = None
+    if page:
+        near, per, loud = page
+        pw, ph_ = len(near[0]), len(near)
+        tint = [loud] * 6
+    seen, flip = traced.mirrored(), g.choice((-1, 1))
+    n0 = len(seen)
+    lamps = [(math.cos(w) * d, math.sin(w) * d, mix(tint[3], "#FFFFFF", 0.25) if k else "#FFFFFF", s) for k, (w, d, s) in enumerate(((g.uniform(3.5, 4.4), g.uniform(0.50, 0.66), 0.34), (g.uniform(0.2, 1.4), g.uniform(0.62, 0.82), 0.27), (g.uniform(1.8, 2.9), g.uniform(0.66, 0.84), 0.22)))]
+    lamps = [(a, b, _rgb1(c), s) for a, b, c, s in lamps]
+    top = y - r * ct                                                          # what it hangs from
+    for q, c in ((1.16, "#07080C"), (1.0, "#8A93A3")):
+        P.append(([_disc(x, top - 0.085 * r, 0.085 * r * q, 24), _disc(x, top - 0.085 * r, 0.055 * r / q, 24)[::-1]], c))
+    for w, h, c in ((0.155, 0.085, "#07080C"), (0.13, 0.065, "#5B6474"), (0.05, 0.065, "#DCE4EC")):
+        P.append(([[(x - w * r, top - h * r * 0.4), (x + w * r, top - h * r * 0.4), (x + w * r, top + 0.2 * r), (x - w * r, top + 0.2 * r)]], c))
+    P.append(([_disc(x, y, r * 1.025, 72)], "#07080C"))
+    for k in range(6):                                                        # the edges of the glass, that catch the light
+        q = 1 - 0.13 * k
+        P.append(([_disc(x - 0.16 * r * k / 5, y - 0.20 * r * k / 5, r * q, 60)], mix("#2E3540", "#D6E0E8", k / 5)))
     for j in range(rows):
         a0, a1 = -math.pi / 2 + math.pi * j / rows, -math.pi / 2 + math.pi * (j + 1) / rows
         mid = (a0 + a1) / 2
-        n = max(4, round(26 * math.cos(mid)))
+        n = max(4, round(2 * rows * math.cos(mid)))
+        off = TAU * ((j * 0.381966) % 1.0) / n
         for i in range(n):
-            lo = spin + TAU * i / n
+            lo = spin + off + TAU * i / n
             X, Y, Z = at(mid, lo + math.pi / n)
-            if Z < 0.02:
+            if Z < 0.015:
                 continue
-            e, f = 0.11 * (a1 - a0), 0.10 * TAU / n
-            q = [at(a0 + e, lo + f), at(a0 + e, lo + TAU / n - f), at(a1 - e, lo + TAU / n - f), at(a1 - e, lo + f)]
-            h = (math.sin((j * 37 + i * 101 + own % 997) * 12.9898) * 43758.5453) % 1.0
-            nx, ny = (X - x) / r, (Y - y) / r                                 # every tile mirrors another place of the room: they flash as the ball turns
-            v = 0.40 + 0.26 * (-0.5 * nx - 0.8 * ny) + 0.34 * math.sin(5 * (lo % TAU) * (1 if j % 2 else -1) + 8 * h) + 0.16 * (h - 0.5)
-            v = max(0.0, min(0.999, v))
-            c = STEEL[int(v * 7)]
-            if h > 0.72:
-                c = mix(c, tint[3 if v > 0.4 else 2], 0.62)
-            elif h < 0.12:
-                c = mix(c, "#FFC94A", 0.5)
-            P.append(([[p[:2] for p in q]], c))
-    P.append(([[(x - 0.36 * r + 0.30 * r * k * math.cos(TAU * i / 8), y - 0.42 * r + 0.30 * r * k * math.sin(TAU * i / 8)) for i, k in enumerate((1, 0.14) * 4)]], "#FFFFFF"))
+            h = [(math.sin((j * 37 + i * 101 + own % 997) * k) * 43758.5453) % 1.0 for k in (12.9898, 7.233, 3.117)]
+            e, f = 0.055 * (a1 - a0), 0.055 * TAU / n
+            w = 0.05 * (h[0] - 0.5) * (a1 - a0)                               # none is glued quite straight
+            q = [at(a0 + e + w, lo + f), at(a0 + e - w, lo + TAU / n - f), at(a1 - e - w, lo + TAU / n - f), at(a1 - e + w, lo + f)]
+            nx, ny = (X - x) / r + 0.13 * (h[1] - 0.5), (Y - y) / r + 0.13 * (h[2] - 0.5)
+            c = seen[max(0, min(n0 - 1, int((ny + 1) / 2 * n0)))][max(0, min(n0 - 1, int((flip * nx + 1) / 2 * n0)))]
+            v = sum(c) / 3
+            c = [(v + (u - v) * 0.55 + e) for u, e in zip(c, (0.0, -0.012, 0.02))]        # silver, not the green of old glass
+            k = 0.62 + 0.75 * h[0] + (0.55 if h[0] > 0.86 else 0)
+            c = [min(1.0, max(0.02, (u - 0.15) * 1.9 * k)) for u in c]
+            if near:                                                          # a mirror at the edge looks far to the side, one in the middle back at us
+                d2 = min(1.0, nx * nx + ny * ny)
+                far = r * (0.55 + 2.7 * d2)
+                q_ = near[min(ph_ - 1, max(0, int((y + ny * far) * per)))][min(pw - 1, max(0, int((x + nx * far) * per)))]
+                g_ = sum(q_) / 3
+                q_ = [min(1.0, max(0.0, g_ + (e - g_) * 1.45)) for e in q_]     # (glass so small shows colours purer than they are)
+                k = min(0.95, (0.60 + 0.42 * d2 ** 0.5) * (0.45 + 0.65 * max(q_)))
+                v = sum(c) / 3
+                c = [u * (1 - k) + k * min(1.0, e * (0.42 + 1.0 * h[0]) + 0.34 * v * v) for u, e in zip(c, q_)]
+            for lx, ly, lc, wide in lamps:
+                k = math.exp(-(((nx - lx) ** 2 + (ny - ly) ** 2) / wide ** 2) * 1.6)
+                k = 0.95 * k if h[1] > 0.22 else 0.25 * k
+                c = [v + (u - v) * k for u, v in zip(lc, c)]
+            if h[2] > 0.955:                                                  # one that looks at something else
+                c = [0.5 * v + 0.5 * u for u, v in zip(_rgb1(mix(tint[3], "#FFFFFF", 0.3)), c)]
+            P.append(([[p[:2] for p in q]], "#%02X%02X%02X" % tuple(max(0, min(255, int(16 * round(u * 255 / 16)))) for u in c)))
+    for k0, (X, Y, L) in enumerate(((-0.02 * flip, -0.01, 0.27), (lamps[0][0], lamps[0][1], 0.17), (lamps[1][0], lamps[1][1], 0.12))):     # where the lamps stand in it, it glints
+        L *= r * (0.80 + 0.20 * math.sin(TAU * turns * t + 2.1 * k0 + own % 7))
+        P.append(([[(x + r * X + L * k * math.cos(TAU * i / 8 + 0.2), y + r * Y + L * k * math.sin(TAU * i / 8 + 0.2)) for i, k in enumerate((1, 0.09) * 4)]], "#FFFFFF"))
+
+
+@functools.lru_cache(maxsize=256)
+def _rgb1(c):
+    return tuple(int(c[i:i + 2], 16) / 255 for i in (1, 3, 5))
 
 
 def _metal(P, x, y, r, t, own, ramp, turns):
@@ -288,7 +329,40 @@ def _chain(L):
     return out
 
 
-def pieces(d, t, secs=10.0, grow=1.0, kicks=()):
+def about(a, per, word=None, there=1.0):
+    """What the mirror balls see of the page: a: a small picture of it, per: its points for a unit of the page. word: the letters that stand before it (their colours and
+    where they are), there: how much they are there."""
+    a = a.astype(np.float32) / 255
+    if word is not None and there > 0.01:
+        a = a + (word[0] - a) * (word[1] * there)[..., None]
+    q = a.reshape(-1, 3)
+    hi, lo = q.max(1), q.min(1)
+    w = (hi - lo) ** 2 * hi
+    c = (q * w[:, None]).sum(0) / max(1e-6, w.sum()) if w.sum() > 1e-3 * len(q) else np.array([0.8, 0.87, 1.0])
+    c = c / max(1e-3, c.max())
+    return a.tolist(), per, "#%02X%02X%02X" % tuple(int(255 * v) for v in c)
+
+
+def mirrors(d):
+    return any(k == "disco" for k in d["kinds"])
+
+
+def look(doc, d):
+    """The balls of a picture that is ready are drawn once more, now that there is something to see in them."""
+    if not mirrors(d):
+        return
+    from .export import render
+    L = [q for q in doc.layers if q[0] == "Balls"]
+    if not L:
+        return
+    kept = list(L[0][1])
+    L[0][1][:] = []
+    n = 108
+    a = np.asarray(render(doc, n).convert("RGB"))
+    L[0][1][:] = shapes(d, about(a, n / max(doc.width, doc.height))) or kept
+
+
+def pieces(d, t, secs=10.0, grow=1.0, kicks=(), page=None):
     """[([rings], colour)] of all the balls at the time t (None: a still picture)."""
     P, T = [], t or 0.0
     turns = max(1, round((secs or 10.0) / 7.0))
@@ -303,7 +377,7 @@ def pieces(d, t, secs=10.0, grow=1.0, kicks=()):
         if k == "eye":
             _eye(P, d["glass"], i, x, y, r, T, C)
         elif k == "disco":
-            _disco(P, x, y, r, T, own, d["tint"], turns)
+            _disco(P, x, y, r, T, own, d["tint"], turns, page)
         elif k in things.MAKE:
             things.MAKE[k](P, x, y, r, T, own, C, turns, d["finish"][i % 64])
         elif k == "gems":
@@ -315,10 +389,10 @@ def pieces(d, t, secs=10.0, grow=1.0, kicks=()):
     return P
 
 
-def shapes(d):
+def shapes(d, page=None):
     from .core import Path, Shape
     out = []
-    for R, c in pieces(d, None):
+    for R, c in pieces(d, None, page=page):
         p = Path()
         for r in R:
             p.M(*r[0])
@@ -329,9 +403,15 @@ def shapes(d):
     return out
 
 
-def draw(img, d, t, k, secs, cv, grow=1.0, kicks=()):
+def draw(img, d, t, k, secs, cv, grow=1.0, kicks=(), word=None, there=1.0):
     """Them on a frame that shows k points for every unit of the page."""
-    for R, c in pieces(d, t, secs, grow, [tuple(q / k for q in e) for e in kicks]):
+    page = None
+    if mirrors(d):
+        h, w = img.shape[:2]
+        z = 72 / min(w, h)
+        a = cv.resize(img, (max(1, round(w * z)), max(1, round(h * z))), interpolation=cv.INTER_AREA)
+        page = about(a, z * k, word, there)
+    for R, c in pieces(d, t, secs, grow, [tuple(q / k for q in e) for e in kicks], page):
         cv.fillPoly(img, [np.round(np.array(r) * k * 16).astype(np.int32) for r in R], hex_to_rgb(c), cv.LINE_AA, 4)
     return img
 

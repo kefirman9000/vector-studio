@@ -7,6 +7,7 @@ import random
 
 import pyclipper as pc
 
+from . import traced
 from .core import mix
 
 TAU = math.tau
@@ -53,7 +54,7 @@ def _plate(P, x, y, r, way, body, art, deep, side, line=0.045):
     """A flat thing of some thickness: its body, seen a little from the side, and what is on its front. body, art: rings, 1 from the middle to the edge."""
     go = _turned(*way)
     at = lambda q, z: [(x + r * X, y + r * Y) for X, Y, _z in (go(a, b, z) for a, b in q)]
-    n = max(3, min(12, int(2 + deep * 26 * max(abs(math.sin(way[0])), abs(math.sin(way[1]))))))
+    n = max(3, min(12 if deep < 0.2 else 30, int(2 + deep * (26 if deep < 0.2 else 110) * max(abs(math.sin(way[0])), abs(math.sin(way[1]))))))
     big = _grown(body, line)
     for i in range(n + 1):
         P.append(([at(q, -deep + 2 * deep * i / n) for q in big], INK))
@@ -268,35 +269,131 @@ def bar(P, x, y, r, t, own, C, turns, finish=None):
                 line(u0 + 0.01, u1, v0 + 0.06, v1, mix(GOLD[3], GOLD[4], 0.5))
 
 
+PAPER = ("#8B9484", "#C3C9B8", "#E3E7D8", "#F3F5EA")
+PRINT = ("#2B3A31", "#55695C", "#8FA091")
+
+
+@functools.lru_cache(maxsize=1)
+def bill():
+    """The face of a bank note of no country, seen from -1 to 1 both ways: [(rings, colour)]. Made up; only its paper, its inks and where things stand are like the real ones."""
+    from . import fonts
+    from .core import subpaths
+
+    def word(txt, x, y, h, font="arvo"):
+        R = [[(a / 500, b / 500) for a, b in q] for s in fonts.text(font, txt, 0, 0, 1000, None, "#000000", True)[0] for q in subpaths(s.path, 2) if len(q) > 2]
+        x0, x1, y0, y1 = min(a for q in R for a, _ in q), max(a for q in R for a, _ in q), min(b for q in R for _, b in q), max(b for q in R for _, b in q)
+        k = 2 * h / (y1 - y0)
+        return [[(x + (a - (x0 + x1) / 2) * k / 2.35, y + (b - (y0 + y1) / 2) * k) for a, b in q] for q in R]
+    oval = lambda q, n=40, x=0.0, y=0.0: _round(q / 2.35, n, x, y, q)
+    frame = lambda w, h, d: [_rect(w, h), _rect(w - d / 2.35, h - d)[::-1]]
+    A = [(frame(0.955, 0.89, 0.15), PRINT[1])]
+    A.append(([_rect(0.0065, 0.030, 0, -0.80 + 0.032 * i, s * 0.815) for i in range(51) for s in (-1, 1)] + [_rect(0.013, 0.018, 0, s * 0.923, -0.66 + 0.074 * i) for i in range(19) for s in (-1, 1)], PAPER[2]))
+    A.append((frame(0.875, 0.715, 0.022), PRINT[2]))
+    for i in range(9):                                                        # waves in the paper
+        q = [(-0.86 + 0.043 * k, -0.60 + 0.15 * i + 0.035 * math.sin(0.62 * k + i)) for k in range(41)]
+        A.append(([q + [(a, b + 0.016) for a, b in q[::-1]]], "#CBD3C2"))
+    for sx in (-1, 1):                                                        # the numbers in the corners
+        for sy in (-1, 1):
+            A.append(([_rect(0.125, 0.185, 0.03, sx * 0.825, sy * 0.69)], PAPER[3]))
+            A.append((word("100", sx * 0.825, sy * 0.69, 0.125), PRINT[0]))
+    A.append((word("ONE HUNDRED", 0.0, 0.80, 0.075), PAPER[3]))
+    A += [([oval(0.735)], PAPER[2]), ([oval(0.70)], PRINT[0]), ([oval(0.665)], "#A9B4A4")]
+    A += [([[(-w, h), (w, h), (w, h + 0.017), (-w, h + 0.017)] for h in [-0.60 + 0.052 * i for i in range(24)] for w in [math.sqrt(max(0.0, 0.655 ** 2 - (h + 0.01) ** 2)) / 2.35]], PRINT[1])]
+    S = lambda L: [(a / 2.35, b) for a, b in L]                               # nobody in particular, in a coat and with long hair
+    A.append(([S([(-0.52, 0.42), (-0.40, 0.27), (-0.17, 0.17), (0.17, 0.17), (0.40, 0.27), (0.52, 0.42), (0.36, 0.555), (0.19, 0.635), (0, 0.66), (-0.19, 0.635), (-0.36, 0.555)])], PRINT[0]))
+    A.append(([S([(-0.29, 0.22), (-0.36, 0.02), (-0.33, -0.22), (-0.24, -0.41), (-0.06, -0.50), (0.12, -0.48), (0.26, -0.36), (0.32, -0.14), (0.31, 0.06), (0.36, 0.20), (0.22, 0.25), (-0.18, 0.27)])], PRINT[1]))
+    A.append(([S([(-0.13, 0.12), (0.11, 0.12), (0.13, 0.33), (0.02, 0.50), (-0.13, 0.33)])], PAPER[3]))
+    A.append(([S([(-0.19, -0.18), (-0.13, -0.33), (0.01, -0.38), (0.14, -0.33), (0.20, -0.18), (0.20, 0.00), (0.13, 0.15), (0.02, 0.21), (-0.09, 0.16), (-0.18, 0.02)])], PAPER[2]))
+    A.append(([S([(0.20, -0.18), (0.20, 0.00), (0.13, 0.15), (0.02, 0.21), (0.08, 0.10), (0.10, -0.08), (0.12, -0.30)]), S([(-0.13, -0.135), (-0.03, -0.135), (-0.03, -0.10), (-0.13, -0.10)]), S([(0.05, -0.135), (0.13, -0.135), (0.13, -0.10), (0.05, -0.10)]), S([(-0.05, 0.075), (0.06, 0.075), (0.05, 0.10), (-0.04, 0.10)]), S([(0.0, -0.06), (0.03, 0.025), (-0.02, 0.025)])], PRINT[2]))
+    A.append(([[(0.53 + 0.17 * k / 2.35 * math.cos(TAU * i / 48), -0.02 + 0.17 * k * math.sin(TAU * i / 48)) for i, k in enumerate((1.18, 1) * 24)], oval(0.125, 24, 0.53, -0.02)[::-1], oval(0.085, 20, 0.53, -0.02)], "#2F8A55"))
+    A.append(([oval(0.15, 26, -0.53, -0.02), oval(0.115, 24, -0.53, -0.02)[::-1], oval(0.07, 16, -0.53, -0.02)], PRINT[1]))
+    A.append((word("7A 0194 1998 B", 0.56, -0.44, 0.062) + word("7A 0194 1998 B", -0.56, 0.42, 0.062), "#2F8A55"))
+    A.append(([_rect(0.17, 0.016, 0, s * 0.56, h) for s, h in ((-1, -0.42), (-1, -0.34), (1, 0.34), (1, 0.42))], PRINT[2]))
+    return A
+
+
+@functools.lru_cache(maxsize=1)
+def loose():
+    """The same for a note that bends: long sides have places between their ends."""
+    def more(q):
+        out = []
+        for (a, b), (c, d) in zip(q, q[1:] + q[:1]):
+            n = max(1, math.ceil(abs(c - a) / 0.16))
+            out += [(a + (c - a) * i / n, b + (d - b) * i / n) for i in range(n)]
+        return out
+    return [([more(q) for q in R], c) for R, c in bill()]
+
+
+def _bundle(P, x, y, r, go, own, C, low, size=(0.95, 0.20, 0.405), dx=0.0, dz=0.0, yaw=0.0):
+    """A bundle of notes; low: where it stands."""
+    g = random.Random(own)
+    w, h, d = size
+    ca, sa = math.cos(yaw), math.sin(yaw)
+
+    def at(u, v, q):
+        a, b = u * w, q * d
+        X, Y, _z = go(dx + a * ca - b * sa, low - h * (v + 1), dz + a * sa + b * ca)
+        return x + r * X, y + r * Y
+    front = lambda a, b: go(a * ca - b * sa, 0, a * sa + b * ca)[2] > 0
+    C8 = [at(a, b, c) for a in (-1, 1) for b in (-1, 1) for c in (-1, 1)]
+    mx, my = sum(q[0] for q in C8) / 8, sum(q[1] for q in C8) / 8
+    H = sorted(set(C8))
+    hull = []
+    for L in (H, H[::-1]):                                                    # the line round it
+        part = []
+        for q in L:
+            while len(part) > 1 and (part[-1][0] - part[-2][0]) * (q[1] - part[-2][1]) - (part[-1][1] - part[-2][1]) * (q[0] - part[-2][0]) <= 0:
+                part.pop()
+            part.append(q)
+        hull += part[:-1]
+    P.append(([[(a + 0.045 * r * (a - mx) / (math.hypot(a - mx, b - my) + 1e-9), b + 0.045 * r * (b - my) / (math.hypot(a - mx, b - my) + 1e-9)) for a, b in hull]], INK))
+    rag = [(g.uniform(-0.016, 0.010), g.uniform(-0.03, 0.012)) for _ in range(12)]
+    N = 11
+    for long, s in ((1, -1), (1, 1), (0, -1), (0, 1)):                        # the edges of the notes, none quite like the next
+        if not front(*((0, s) if long else (s, 0))):
+            continue
+        dim = 0.0 if long else 0.22
+        for i in range(N):
+            v0, v1 = -1 + 2 * i / N, -1 + 2 * (i + 1) / N + 0.02
+            k = 1 + (rag[i][1] if long else rag[i][0])
+            line = lambda v: [at(e, v + 0.05 * math.sin(3 * e + i), s * k) if long else at(s * k, v, e) for e in (-1, -0.5, 0, 0.5, 1)]
+            lo, md, hi = line(v0), line(v0 + 0.55 * (v1 - v0)), line(v1)
+            tone = 0.35 + 0.35 * ((i * 0.618 + own * 0.137) % 1.0) + 0.02 * i
+            P.append(([lo + hi[::-1]], mix(mix(PAPER[1], PAPER[2], tone), INK, dim)))
+            P.append(([lo + md[::-1]], mix(mix(PAPER[0], PAPER[1], tone), INK, dim)))
+    top = lambda L: [at(u, 1, v) for u, v in L]
+    lean = [at(-1, 1, -1), at(1, 1, -1), at(1, 1, 1), at(-1, 1, 1)]
+    P.append(([lean], PAPER[2]))
+    P.append(([top([(-1, -1), (0.25, -1), (-0.25, 1), (-1, 1)])], PAPER[3]))
+    for R, c in bill():
+        P.append(([top(q) for q in R], c))
+
+    def tie(u0, u1, c, over=0.02):
+        for s in (-1, 1):
+            if front(0, s):
+                P.append(([[at(u0, 1, s * 1.012), at(u1, 1, s * 1.012), at(u1, -1, s * 1.012), at(u0, -1, s * 1.012)]], mix(c, INK, 0.16)))
+        P.append(([[at(u0, 1 + over, -1.012), at(u1, 1 + over, -1.012), at(u1, 1 + over, 1.012), at(u0, 1 + over, 1.012)]], c))
+    if own % 3:                                                               # rubber bands
+        for u in (-0.47 + 0.05 * (own % 5) / 5, 0.40 + 0.05 * (own % 7) / 7):
+            tie(u, u + 0.050, "#B9794E")
+            tie(u + 0.007, u + 0.036, "#E3AC80")
+    else:                                                                     # or the paper of the bank
+        for a, b, c in ((-0.245, 0.245, "#EFE6CC"), (-0.245, -0.205, "#C98A1E"), (0.205, 0.245, "#C98A1E")):
+            tie(a, b, c)
+        P.append(([[at(u / 0.95 * 0.42, 1.03, v / 0.405 * 0.42) for u, v in q] for q in [[(0.36 * a, 0.36 * b) for a, b in q] for q in _sign("dollar")[1]]], "#8E5A0C"))
+
+
 def cash(P, x, y, r, t, own, C, turns, finish=None):
-    G = ["#0C2A18", "#1E5A34", "#3F8A54", "#79BE86", "#BCE6BE", "#E9FAE6"]
+    """One bundle of notes, or a small pile of them."""
     a, _b, c = _sway(own, t, turns, 0.5)
-    way = (a + (0.5 if own % 2 else -0.5), -0.60 + 0.12 * math.sin(TAU * turns * t + own), c)
-    V, F = _box(0.95, 0.24, 0.46)
-    go, seen = _solid(P, x, y, r, way, V, F, lambda no, n: _lit(G[1:], n, -0.04))
-    at = lambda Q: [(x + r * p[0], y + r * p[1]) for p in (go(*q) for q in Q)]
-    sides = {no for _z, no, _f, _n in seen}
-    for k in range(-4, 5):                                                    # the edges of the notes
-        h = 0.05 * k
-        if 3 in sides or 2 in sides:
-            z = 0.46 if 3 in sides else -0.46
-            P.append(([at([(-0.95, h, z), (0.95, h, z), (0.95, h + 0.012, z), (-0.95, h + 0.012, z)])], G[1]))
-        if 4 in sides or 5 in sides:
-            q = 0.95 if 5 in sides else -0.95
-            P.append(([at([(q, h, -0.46), (q, h, 0.46), (q, h + 0.012, 0.46), (q, h + 0.012, -0.46)])], G[1]))
-    if 0 in sides:
-        top = lambda L: [(u, -0.24, v) for u, v in L]
-        P.append(([at(top(_rect(0.87, 0.38))), at(top(_rect(0.83, 0.34)))[::-1]], G[2]))
-        P.append(([at(top(_round(0.24, 30)))], G[1]))
-        P.append(([at(top(_round(0.21, 30)))], G[4]))
-        P.append(([at(top([(0.17 * u, 0.17 * v) for u, v in q])) for q in _sign("dollar")[1]], G[1]))
-    W = 0.15                                                                  # the paper band
-    for no, Q in ((0, [(-W, -0.243, -0.46), (W, -0.243, -0.46), (W, -0.243, 0.46), (-W, -0.243, 0.46)]), (3, [(-W, -0.24, 0.463), (W, -0.24, 0.463), (W, 0.24, 0.463), (-W, 0.24, 0.463)]), (2, [(-W, -0.24, -0.463), (W, -0.24, -0.463), (W, 0.24, -0.463), (-W, 0.24, -0.463)])):
-        if no in sides and no != 0:
-            P.append(([at(Q)], mix(C[2], C[4], 0.4)))
-        elif no in sides:
-            for s in (-1, 1):
-                P.append(([at([(q[0] * 0.42 + s * 0.60, q[1], q[2]) for q in Q])], mix(C[3], C[4], 0.5)))
+    go = _turned(a + (0.45 if own % 2 else -0.45), -0.68 + 0.12 * math.sin(TAU * turns * t + own), 0.7 * c)
+    g = random.Random(own ^ 77)
+    n = (1, 2, 3, 3)[own % 4]
+    if n == 1:
+        return _bundle(P, x, y, r, go, own, C, 0.24, (0.98, 0.24, 0.417))
+    k = 0.88 if n == 2 else 0.84
+    for i in range(n):
+        _bundle(P, x, y, r, go, own + 5 * i, C, (0.17 if n == 2 else 0.17) * n - 0.34 * i, (k, 0.17, k / 2.35), g.uniform(-0.06, 0.06), g.uniform(-0.05, 0.05), g.uniform(-0.20, 0.20) if i else 0.0)
 
 
 def tape(P, x, y, r, t, own, C, turns, finish=None):
@@ -352,23 +449,59 @@ def cd(P, x, y, r, t, own, C, turns, finish=None):
     _plate(P, x, y, r, way, body, art, 0.02, ["#5A6472", "#C6CED8"], 0.03)
 
 
+def _driver(art, cx, cy, q, push, ramp, frame=True):
+    """A loudspeaker chassis, q from its middle to its edge: a cast plate with screws and in it a real one, traced (traced.py)."""
+    if frame:
+        ring = lambda k: [(cx + q * k * math.cos(w), cy + q * k * math.sin(w)) for w in [TAU * i / 48 for i in range(48)]]
+        for k, c in ((1.0, ramp[0]), (0.985, ramp[4]), (0.955, ramp[3])):
+            art.append(([ring(k)], c))
+        art.extend(([[(cx + q * k * math.cos(w), cy + q * k * math.sin(w)) for w, k in [(a0 + b0 * i / 14, 0.982) for i in range(15)] + [(a0 + b0 - b0 * i / 14, 0.89) for i in range(15)]] for a0, b0 in ((A0, B0),)], c0) for A0, B0, c0 in ((-0.1, 1.9, ramp[2]), (0.35, 1.0, ramp[1]), (-2.9, 1.6, ramp[4]), (-2.65, 1.05, ramp[5]), (-2.4, 0.5, ramp[6])))
+        for i in range(8):
+            u, v = cx + 0.915 * q * math.cos(TAU * (i + 0.5) / 8), cy + 0.915 * q * math.sin(TAU * (i + 0.5) / 8)
+            art += [([_round(0.042 * q, 12, u, v)], ramp[1]), ([_round(0.030 * q, 12, u, v)], "#20232B"), ([_rect(0.020 * q, 0.005 * q, 0, u, v)], ramp[5])]
+        k = 0.86 * q
+    else:
+        k = q
+    rim, cone = traced.woofer()
+    art.append(([_round(k, 48, cx, cy)], "#0A0B0E"))
+    ink = lambda v: mix(mix("#0B0C10", "#6E7480", min(1.0, v * 1.55)), "#F2F5F8", max(0.0, v - 0.55) / 0.45)
+    for lv, R in rim:
+        art.append(([[(cx + k * a, cy + k * b) for a, b in p] for p in R], ink(0.62 * lv)))
+    art.append(([_round(0.795 * k, 48, cx, cy)], "#08090C"))
+    for lv, R in cone:
+        e = 1 + (push - 1) * (0.5 + 0.5 * lv)
+        art.append(([[(cx + k * e * a, cy + k * e * b) for a, b in p] for p in R], ink(lv)))
+
+
 def speaker(P, x, y, r, t, own, C, turns, finish=None):
     a, b, c = _sway(own, t, turns, 0.45)
     way = (a, b, 0.6 * c)
     w = 0.66
-    push = 1 + 0.07 * max(0.0, math.sin(TAU * 8 * turns * t + own)) ** 2
-    art = [([_rect(w, 1.0, 0.05)], "#23252E"), ([_rect(w, 1.0, 0.05), _rect(w - 0.035, 0.965, 0.04)[::-1]], "#4A4E5C")]
-
-    def cone(cx, cy, q, k):
-        ramp = GOLD if own % 2 else STEEL
-        for s, col in ((1.0, ramp[1]), (0.96, ramp[4]), (0.90, ramp[2]), (0.86, "#0B0C10"), (0.80 * k, "#2C2F39"), (0.72 * k, "#15161C"), (0.66 * k, C[1]), (0.52 * k, C[0]), (0.50 * k, C[2]), (0.36 * k, C[1])):
-            art.append(([_round(q * s, 40, cx, cy)], col))
-        for s, col, e in ((0.26, ramp[2], 0), (0.21, ramp[4], 0.03), (0.09, ramp[6], 0.09)):
-            art.append(([_round(q * s * k, 24, cx - e * q, cy - e * q)], col))
-        art.append(([_round(0.028, 8, cx + 0.93 * q * math.cos(TAU * i / 6), cy + 0.93 * q * math.sin(TAU * i / 6)) for i in range(6)], ramp[0]))
-    cone(0, 0.36, 0.55, push)
-    cone(0, -0.56, 0.33, 1.0 + (push - 1) * 0.4)
-    _plate(P, x, y, r, way, [_rect(w, 1.0, 0.05)], art, 0.24, ["#08090C", "#1A1B22"])
+    push = 1 + 0.035 * max(0.0, math.sin(TAU * 8 * turns * t + own)) ** 2
+    ramp = GOLD if own % 2 else STEEL
+    wood = own % 5 == 0
+    base = ("#4A2412", "#6B371B", "#8A4D28") if wood else ("#101116", "#191B21", "#2B2E37")
+    art = [([_rect(w, 1.0, 0.03)], base[2]), ([_rect(w - 0.012, 0.988, 0.025)], base[1])]
+    if wood:
+        g = random.Random(own)
+        for i in range(16):
+            u, k = -w + 0.04 + (2 * w - 0.08) * i / 15, g.uniform(0, 6)
+            q = [(u + 0.012 * math.sin(k + 0.5 * j), -0.985 + 1.97 * j / 12) for j in range(13)]
+            art.append(([q + [(a0 + g.uniform(0.004, 0.016), b0) for a0, b0 in q[::-1]]], base[0]))
+    else:
+        art.append(([[(-w + 0.012, -0.988), (0.30, -0.988), (-0.36, 0.988), (-w + 0.012, 0.988)]], "#1F2129"))
+    if own % 3 == 0:                                                          # two big ones
+        _driver(art, 0, -0.47, 0.455, push, ramp)
+        _driver(art, 0, 0.47, 0.455, push, ramp)
+    else:
+        _driver(art, 0, 0.32, 0.585, push, ramp)
+        q = 0.225
+        art += [([_rect(0.52, 0.285, 0.05, 0, -0.625)], "#07080B"), ([_rect(0.505, 0.27, 0.045, 0, -0.625)], ramp[3]), ([_rect(0.485, 0.25, 0.035, 0, -0.625)], "#14161B")]
+        _driver(art, -0.215, -0.625, q, 1 + (push - 1) * 0.5, ramp, False)
+        art += [([_round(0.125, 30, 0.255, -0.665)], ramp[2]), ([_round(0.113, 30, 0.255, -0.665)], "#0B0C10"), ([_round(0.072, 24, 0.255, -0.665)], ramp[1]), ([_round(0.062, 24, 0.250, -0.671)], ramp[3]), ([_round(0.034, 18, 0.240, -0.683)], ramp[5]), ([_round(0.013, 10, 0.234, -0.690)], ramp[6])]
+        art += [([_rect(0.10, 0.030, 0.008, 0.255, -0.47)], ramp[4]), ([_rect(0.075, 0.006, 0, 0.255, -0.47)], ramp[1])]
+    art.append(([_round(0.020, 10, sx * (w - 0.055), sy * 0.945) for sx in (-1, 1) for sy in (-1, 1)], ramp[2]))
+    _plate(P, x, y, r, way, [_rect(w, 1.0, 0.03)], art, 0.26, ["#2A140A", "#5A2E17"] if wood else ["#050608", "#121318"])
 
 
 def mic(P, x, y, r, t, own, C, turns, finish=None):
@@ -520,8 +653,7 @@ def boombox(P, x, y, r, t, own, C, turns, finish=None):
     art = [([_rect(1.0, 0.50, 0.06, 0, 0.06)], ramp[2]), ([_rect(0.965, 0.465, 0.05, 0, 0.06)], "#1B1D25"), ([_rect(0.965, 0.10, 0.03, 0, -0.30)], ramp[3]), ([_rect(0.40, 0.045, 0.01, -0.46, -0.30)], "#0B0C10"), ([_rect(0.37, 0.016, 0, -0.46, -0.30)], C[4]), ([_rect(0.012, 0.045, 0, -0.62 + 0.24 * (own % 5) / 5, -0.30)], "#FF3B30")]
     art += [([_rect(0.036, 0.040, 0.008, 0.10 + 0.105 * i, -0.30) for i in range(5)], ramp[1]), ([_rect(0.028, 0.026, 0.006, 0.10 + 0.105 * i, -0.308) for i in range(5)], ramp[5]), ([_round(0.055, 20, 0.78, -0.30)], ramp[1]), ([_round(0.043, 20, 0.775, -0.305)], ramp[5])]
     for s in (-1, 1):
-        for q, col in ((0.335, ramp[1]), (0.32, ramp[4]), (0.295, "#0B0C10"), (0.27 * push, "#2C2F39"), (0.245 * push, "#15161C"), (0.215 * push, C[1]), (0.17 * push, C[2]), (0.12 * push, C[1]), (0.075, ramp[2]), (0.055, ramp[5])):
-            art.append(([_round(q, 30, s * 0.61, 0.17)], col))
+        _driver(art, s * 0.61, 0.17, 0.345, 1 + (push - 1) * 0.6, ramp)
     spin = TAU * 3 * turns * t
     art += [([_rect(0.235, 0.20, 0.03, 0, 0.12)], ramp[3]), ([_rect(0.205, 0.17, 0.02, 0, 0.12)], "#0B0C10"), ([_rect(0.185, 0.115, 0.015, 0, 0.12)], C[3]), ([_rect(0.13, 0.045, 0.04, 0, 0.12)], "#F4EEDC")]
     for s in (-1, 1):

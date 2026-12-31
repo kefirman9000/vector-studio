@@ -1053,6 +1053,8 @@ def _sparkle(doc, L):
         return
     if getattr(doc, "orbs", None) and orbs.clear(doc.orbs):
         orbs.lens_flat(doc, doc.orbs)
+    elif getattr(doc, "orbs", None):
+        orbs.look(doc, doc.orbs)
     warm = L.mt[5]
     for x, y, r in doc.stars:
         doc.add("Sparkle", Shape(_flare(x, y, r), fill=warm))

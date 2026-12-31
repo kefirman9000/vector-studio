@@ -104,6 +104,28 @@ class Solid:
         from . import impact, sway
         o.hit = impact.Impact(o) if move in sway.SLAMS else None              # those that hit the page have an engine of their own
 
+    def word(o):
+        """The letters as the mirror balls see them: small, from the front."""
+        from . import orbs
+        if not orbs.mirrors(o.orbs):
+            return None
+        if not hasattr(o, "small"):
+            cv, w, h = o.cv, o.w, o.h
+            col, a = np.zeros((h, w, 3), np.uint8), np.zeros((h, w), np.uint8)
+            for b in o.bodies:
+                y0, x0 = max(0, b.y0), max(0, b.x0)
+                cut = lambda q: q[y0 - b.y0:, x0 - b.x0:][:h - y0, :w - x0]
+                for c, m in ([b.floor] if b.floor else []) + [(b.col, b.a)]:
+                    c, m = cut(c), cut(m)
+                    S = np.s_[y0:y0 + m.shape[0], x0:x0 + m.shape[1]]
+                    col[S] = np.where(m[..., None] > 127, c, col[S])
+                    a[S] = cv.max(a[S], m)
+            z = 72 / min(w, h)
+            at = lambda q: cv.resize(q, (max(1, round(w * z)), max(1, round(h * z))), interpolation=cv.INTER_AREA).astype(np.float32) / 255
+            c, m = at(col), at(a)
+            o.small = c / np.maximum(m, 0.05)[..., None], m
+        return o.small
+
     def _body(o, front, floor, T, deep, side, gem=8.0):
         """Everything of a body that stays the same from frame to frame."""
         cv, m = o.cv, o.m
@@ -345,7 +367,7 @@ class Solid:
             page = cv.convertScaleAbs(cv.multiply(page.astype(np.float32), cv.merge([1 - sh] * 3)))
         if o.orbs:                                                            # they stand between the wall and the word
             from . import orbs
-            orbs.draw(page, o.orbs, tt, o.unit[0], secs, cv, 1 + 0.9 * (A["zoom"] - 1))
+            orbs.draw(page, o.orbs, tt, o.unit[0], secs, cv, 1 + 0.9 * (A["zoom"] - 1), (), o.word(), 1.0 if A["glow"] > 0.99 else A["glow"])
         seen = np.zeros((h, w), np.uint8) if tell else None
         for i, b in enumerate(bodies):
             R = rise
