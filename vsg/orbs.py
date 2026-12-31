@@ -6,11 +6,13 @@ import random
 
 import numpy as np
 
+from . import things
 from .core import hex_to_rgb, mix
 from .geoart98 import IRIS, PUPIL, Glass, _eye_at, _veins
 
 TAU = math.tau
-KINDS = {"none": "None", "auto": "Random", "eye": "Eyeballs", "disco": "Mirror balls (disco)", "gold": "Gold balls", "chrome": "Chrome balls", "gems": "Balls set with stones", "dice": "Dice", "glass": "Glass marbles", "tint": "Colored glass", "bubble": "Soap bubbles", "mixed": "All mixed up"}
+KINDS = {"none": "None", "auto": "Random", "eye": "Eyeballs", "disco": "Mirror balls (disco)", "gold": "Gold balls", "chrome": "Chrome balls", "gems": "Balls set with stones", "dice": "Dice", "glass": "Glass marbles", "tint": "Colored glass", "bubble": "Soap bubbles", "mixed": "All mixed up", **things.KINDS}
+MORE = {"none": "Nothing else", **{k: v for k, v in KINDS.items() if k not in ("none", "auto", "glass", "tint", "bubble")}}      # what can come along with the first
 CLEAR = ("glass", "tint", "bubble")                                           # through these the page is seen: they lie on top, and never on a letter
 GOLD = ["#3E1F04", "#7A4508", "#B87412", "#E8A820", "#FFD95A", "#FFF3B8", "#FFFFFF"]
 STEEL = ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFFFFF"]
@@ -19,7 +21,7 @@ STEEL = ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFF
 class Room(Glass):
     """Balls in the room that the letters leave: the largest first. taken: outlines of the letters, [(x, y)]; hits(P): which places lie in them."""
 
-    def __init__(o, g, W, H, taken, hits, many, size, edge=0.0, clear=False):
+    def __init__(o, g, W, H, taken, hits, many, size, edge=0.0, clear=False, heart=None, small=0.030):
         o.W, o.H, o.m, o.kind, o.tints, o.how = W, H, min(W, H), "eye", None, "Filling"
         m, out = o.m, []
         E = np.array(taken, float) if len(taken) else np.zeros((0, 2))
@@ -30,8 +32,10 @@ class Room(Glass):
         P = np.column_stack([J.uniform(edge - 0.02 * m, W - edge + 0.02 * m, n), J.uniform(edge - 0.02 * m, H - edge + 0.02 * m, n)])
         P = P[~hits(P)]
         D = np.concatenate([np.sqrt(((P[i:i + 500, None] - E[None]) ** 2).sum(2)).min(1) for i in range(0, len(P), 500)]) if len(E) and len(P) else np.full(len(P), 9 * m)
-        most, least = 0.150 * m * size, 0.030 * m * min(1.0, size)
+        most, least = 0.150 * m * size, small * m * min(1.0, size)
         want = max(3, round(15 * many * max(1.0, W * H / m / m / 1.5) ** 0.5))
+        if heart:
+            out.append(heart)
         goal = [most, 0.8 * most] + [most * q for q in (0.62, 0.5, 0.42, 0.36, 0.30, 0.26)]
         for i in range(want):
             top = goal[min(len(goal) - 1, i // max(1, want // 8))] * g.uniform(0.85, 1.0)
@@ -54,7 +58,7 @@ class Room(Glass):
         o.turn = [(g.random(), g.random(), g.choice([-1, 1]), g.uniform(0, TAU)) for _ in range(64)]
 
 
-def plan(seed, W, H, kind, taken, hits, stones, params, edge=0.0):
+def plan(seed, W, H, kind, taken, hits, stones, params, edge=0.0, heart=None):
     """What there is: {balls, their kinds, ...}."""
     from .geoart98 import MANY, MOVES
     g = random.Random(f"orbs{seed}")
@@ -63,14 +67,21 @@ def plan(seed, W, H, kind, taken, hits, stones, params, edge=0.0):
     if params.ball_move in MOVES and params.ball_move not in ("auto", "classic"):
         G = Glass(g, W, H, "mirror")
     else:
-        G = Room(g, W, H, taken, hits, many, size, edge, kind in CLEAR)
+        G = Room(g, W, H, taken, hits, many, size, edge, kind in CLEAR, heart, 0.044 if kind in things.KINDS else 0.030)
     pool = ["eye", "eye", "disco", "disco", "gold", "chrome", "gems", "dice"]
-    K = [g.choice(pool) if kind == "mixed" else kind for _ in range(64)]
+    if params.word_set >= 18:
+        pool += ["diamond", "s_biohazard", "s_radio", "s_skull", "record", "tape", "coin", "s_dollar"]
+    sets = {"mixed": pool, "hazard": things.HAZARD, "street": things.STREET}
+    few = {k: g.sample(q, len(q)) for k, q in sets.items()}                   # each of them once, before any comes again
+    more = params.bl_more if params.bl_more in MORE and params.bl_more not in ("none", kind) and kind not in CLEAR else None
+    draw = lambda k, i: k if k not in sets else g.choice(pool) if k == "mixed" and params.word_set < 18 else few[k][i % len(few[k])]
+    K = [draw(more, i // 2) if more and i % 2 else draw(kind, i // 2 if more else i) for i in range(64)]
+    fin = [params.bl_finish if params.bl_finish in ("gold", "chrome", "stones") else g.choice(["gold", "gold", "chrome", "stones", "stones"]) for _ in range(64)] if params.word_set >= 18 else ["gold"] * 64
     G.kinds = ["eye" if q == "eye" else "bubble" if q == "bubble" else "glass" if q in CLEAR else "mirror" for q in K]
     hue = [g.choice(stones) for _ in range(64)]
     if kind == "tint":
         G.tints = [hex_to_rgb(c[3]) for c in hue]
-    return dict(glass=G, kinds=K, stones=hue, own=[g.randrange(10 ** 6) for _ in range(64)], tint=g.choice(stones))
+    return dict(glass=G, kinds=K, stones=hue, own=[g.randrange(10 ** 6) for _ in range(64)], tint=g.choice(stones), finish=fin)
 
 
 def _disc(x, y, r, n=48):
@@ -285,6 +296,8 @@ def pieces(d, t, secs=10.0, grow=1.0):
             _eye(P, d["glass"], i, x, y, r, T, C)
         elif k == "disco":
             _disco(P, x, y, r, T, own, d["tint"], turns)
+        elif k in things.MAKE:
+            things.MAKE[k](P, x, y, r, T, own, C, turns, d["finish"][i % 64])
         elif k == "gems":
             _gems(P, x, y, r, T, own, C, GOLD if own % 3 else STEEL, turns)
         elif k == "dice":

@@ -1,0 +1,485 @@
+"""Things that hover round the bling letters beside the balls (orbs.py): signs of metal and stones, and what goes with the music and the money. Each is a
+handful of flat shapes that is turned in space for a picture or for a frame of a video: fn(P, x, y, r, t, own, C, turns) adds [(rings, colour)] to P.
+C: a stone in six shades; own: a number of its own; turns: how often it moves to and fro in the time of the video."""
+import functools
+import math
+import random
+
+import pyclipper as pc
+
+from .core import mix
+
+TAU = math.tau
+GOLD = ["#3E1F04", "#7A4508", "#B87412", "#E8A820", "#FFD95A", "#FFF3B8", "#FFFFFF"]
+STEEL = ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFFFFF"]
+INK = "#0A0610"
+SIGNS = {"biohazard": "Biohazard signs", "radio": "Radioactive signs", "volt": "High voltage signs", "fire": "Flammable signs", "poison": "Poison signs", "aim": "Crosshairs", "skull": "Skulls", "crown": "Crowns", "dollar": "Dollar signs", "star": "Stars", "grill": "Grills (gold teeth)"}
+KINDS = {"hazard": "Hazard signs, mixed", **{"s_" + k: v for k, v in SIGNS.items()}, "diamond": "Cut diamonds", "ring": "Diamond rings", "coin": "Gold coins", "bar": "Gold bars", "cash": "Stacks of cash", "tape": "Cassettes", "record": "Records",
+         "cd": "CDs", "speaker": "Speakers", "mic": "Microphones", "wheel": "Spinning rims", "eight": "8-balls", "card": "Playing cards", "street": "All street things mixed"}
+HAZARD = ["s_biohazard", "s_radio", "s_volt", "s_fire", "s_poison"]
+STREET = ["diamond", "ring", "coin", "bar", "cash", "tape", "tape", "record", "cd", "speaker", "mic", "wheel", "eight", "card", "s_dollar", "s_crown", "s_skull", "s_grill"]
+FINISH = {"auto": "Random", "gold": "Gold", "chrome": "Chrome", "stones": "Set with stones"}
+
+
+def _turned(yaw, pitch, roll):
+    cy, sy, cp, sp, cr, sr = math.cos(yaw), math.sin(yaw), math.cos(pitch), math.sin(pitch), math.cos(roll), math.sin(roll)
+
+    def go(X, Y, Z=0.0):
+        X, Y = X * cr - Y * sr, X * sr + Y * cr
+        X, Z = X * cy + Z * sy, -X * sy + Z * cy
+        return X, Y * cp - Z * sp, Y * sp + Z * cp
+    return go
+
+
+def _sway(own, t, turns, much=0.55, tilt=0.22):
+    """To and fro: (yaw, pitch, roll)."""
+    g = random.Random(own)
+    a, b, c = g.uniform(0, TAU), g.uniform(0, TAU), g.uniform(-0.38, 0.38)
+    return much * math.sin(TAU * turns * t + a), tilt * math.sin(TAU * turns * t + b), c + 0.10 * math.sin(TAU * turns * t + a + 1)
+
+
+def _round(r, n=40, x=0.0, y=0.0, b=None):
+    return [(x + r * math.cos(TAU * i / n), y + (r if b is None else b) * math.sin(TAU * i / n)) for i in range(n)]
+
+
+def _rect(w, h, e=0.0, x=0.0, y=0.0):
+    """A rectangle, half as wide as w and half as high as h, with round corners."""
+    if not e:
+        return [(x - w, y - h), (x + w, y - h), (x + w, y + h), (x - w, y + h)]
+    return [(x + sx * (w - e) + e * math.cos(a0 + i * math.pi / 10), y + sy * (h - e) + e * math.sin(a0 + i * math.pi / 10)) for sx, sy, a0 in ((1, 1, 0), (-1, 1, math.pi / 2), (-1, -1, math.pi), (1, -1, 1.5 * math.pi)) for i in range(6)]
+
+
+def _plate(P, x, y, r, way, body, art, deep, side, line=0.045):
+    """A flat thing of some thickness: its body, seen a little from the side, and what is on its front. body, art: rings, 1 from the middle to the edge."""
+    go = _turned(*way)
+    at = lambda q, z: [(x + r * X, y + r * Y) for X, Y, _z in (go(a, b, z) for a, b in q)]
+    n = max(3, min(12, int(2 + deep * 26 * max(abs(math.sin(way[0])), abs(math.sin(way[1]))))))
+    big = _grown(body, line)
+    for i in range(n + 1):
+        P.append(([at(q, -deep + 2 * deep * i / n) for q in big], INK))
+    for i in range(n + 1):
+        P.append(([at(q, -deep + 2 * deep * i / n) for q in body], mix(side[0], side[1], 0.35 + 0.65 * i / n)))
+    for rings, c in art:
+        P.append(([at(q, deep) for q in rings], c))
+
+
+def _grown(rings, d):
+    key = (len(rings), tuple(rings[0][0]), tuple(rings[-1][-1]), len(rings[0]), round(d, 3))
+    if key not in _GREW:
+        o = pc.PyclipperOffset(3, 300)
+        o.AddPaths(_int(rings), pc.JT_ROUND, pc.ET_CLOSEDPOLYGON)
+        _GREW[key] = _real(o.Execute(d * 1e5))
+    return _GREW[key]
+
+
+_GREW = {}
+_int = lambda rings: [[(int(a * 1e5), int(b * 1e5)) for a, b in q] for q in rings]
+_real = lambda rings: [[(a / 1e5, b / 1e5) for a, b in q] for q in rings]
+
+
+def _grill():
+    from .emblems import _bar, _less, _oval, _or, _poly, _soft
+    T = []
+    for i, (w, h) in enumerate(((0.21, 0.40), (0.18, 0.36), (0.19, 0.42), (0.16, 0.32))):
+        x = (0.0, 0.40, 0.74, 1.06)[i] + 0.205
+        for s in (-1, 1):
+            up = 0.10 * x * x
+            T.append(_soft(_poly([(s * (x - w), -0.34 + up), (s * (x + w), -0.34 + up), (s * (x + 0.86 * w), -0.34 + up + 2 * h), (s * (x - 0.86 * w), -0.34 + up + 2 * h)]), 0.05))
+    return _less(_or(*T), *[_bar(s * x, -0.5, s * x, 0.7, 0.028) for x in (0.0, 0.405, 0.775, 1.11) for s in (-1, 1)])
+
+
+@functools.lru_cache(maxsize=64)
+def _sign(kind):
+    """Outline of a sign, its face (a little within) and where stones stand on it, all 1 from the middle to the edge."""
+    from . import bling, emblems
+    from .overprint import SC
+    if kind == "grill":
+        P = pc.SimplifyPolygons(_grill(), pc.PFT_EVENODD)
+        X, Y = [a for q in P for a, _b in q], [b for q in P for _a, b in q]
+        k, cx, cy = 2 / (max(X) - min(X)), (max(X) + min(X)) / 2, (max(Y) + min(Y)) / 2
+        G = bling._pieces([[(int((a - cx) * k * 100 * SC), int((b - cy) * k * 100 * SC)) for a, b in q] for q in P])
+    else:
+        G = emblems.letter(kind, 0, 0, 100)
+    G = [pc.CleanPolygons(g, 0.05 * SC) for g in G]
+    small = lambda g: [[(a / SC / 100, b / SC / 100) for a, b in q] for q in g if len(q) > 2]
+    out = pc.PyclipperOffset(3, 0.2 * SC)
+    out.AddPaths([q for g in G for q in g if len(q) > 2], pc.JT_ROUND, pc.ET_CLOSEDPOLYGON)
+    body = small(out.Execute(3.6 * SC))
+    face, stones, rng = [], [], random.Random(kind)
+    for g in G:
+        g = [q for q in g if len(q) > 2]
+        if not g:
+            continue
+        face += small(g)
+        for a, b, d in bling._gems(rng, g, 5.4):
+            if d > 1.5:
+                stones.append((a / 100, b / 100, 0.97 * d / 100))
+    return body, face, stones
+
+
+def sign(kind):
+    def go(P, x, y, r, t, own, C, turns, finish="gold"):
+        body, face, stones = _sign(kind)
+        way = _sway(own, t, turns, 0.62)
+        ramp = STEEL if finish == "chrome" or finish == "stones" and own % 3 == 0 else GOLD
+        art = [(body, ramp[3]), (_moved(body, 0.010, 0.014), ramp[1]), (face, ramp[2])]
+        lie = math.sin(way[0]) * 1.5 + 0.4 * math.sin(way[1]) + (own % 7) * 0.3
+        if finish == "stones":
+            art = [(body, ramp[4]), (_moved(body, 0.012, 0.016), ramp[2]), (face, ramp[1])]
+        F = _int(face)
+        for i in range(0 if finish == "stones" else 15):                      # the light that slides over it as it turns
+            a, w = -1.7 + 3.4 * i / 15, 3.4 / 15
+            v = 0.52 + 0.34 * math.sin(2.7 * a + 3.2 * lie) + 0.20 * math.sin(6.1 * a - 4 * lie)
+            strip = _int([[(a - 0.55, -1.2), (a + w * 1.06 - 0.55, -1.2), (a + w * 1.06 + 0.55, 1.2), (a + 0.55, 1.2)]])
+            o = pc.Pyclipper()
+            o.AddPaths(F, pc.PT_SUBJECT, True)
+            o.AddPaths(strip, pc.PT_CLIP, True)
+            Q = o.Execute(pc.CT_INTERSECTION, pc.PFT_EVENODD, pc.PFT_NONZERO)
+            if Q:
+                v = max(0.0, min(0.999, v)) * 5
+                art.append((_real(Q), mix(ramp[1 + int(v)], ramp[2 + int(v)], round((v - int(v)) * 4) / 4)))
+        if finish == "stones":
+            go_ = _turned(*way)
+            for k in range(3):
+                by = {}
+                for i, (a, b, q) in enumerate(stones):
+                    h = (math.sin(i * 91.7 + own) * 43758.5453) % 1.0
+                    v = 0.50 + 0.10 * (-a - b) + 0.34 * math.sin(9 * lie + 40 * h)
+                    j = max(0, min(5, int(v * 6)))
+                    s, c = ((1.0, max(0, j - 1)), (0.76, j), (0.40, min(5, j + 1)))[k]
+                    e = 0.0 if k < 2 else 0.18 * q
+                    by.setdefault(c, []).append(_round(q * s, 9 if k < 2 else 6, a - e, b - e))
+                for c, L in by.items():
+                    art.append((L, C[c]))
+        _plate(P, x, y, r, way, body, art, 0.10, ramp)
+    return go
+
+
+def _moved(rings, dx, dy):
+    return [[(a + dx, b + dy) for a, b in q] for q in rings]
+
+
+def _solid(P, x, y, r, way, V, F, shade, line=1.06):
+    """A body with flat sides: V its corners, F its sides (numbers of corners, seen from outside), shade(side, normal): its colour, or a list of more to draw on it."""
+    go = _turned(*way)
+    W = [go(*v) for v in V]
+    seen = []
+    for no, f in enumerate(F):
+        a, b, c = W[f[0]], W[f[1]], W[f[2]]
+        u, w = [b[i] - a[i] for i in range(3)], [c[i] - a[i] for i in range(3)]
+        n = (u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0])
+        q = math.sqrt(sum(e * e for e in n)) or 1.0
+        n = [e / q for e in n]
+        m = [sum(W[i][k] for i in f) / len(f) for k in range(3)]
+        mid = [sum(p[k] for p in W) / len(W) for k in range(3)]
+        if sum(e * (g - h) for e, g, h in zip(n, m, mid)) < 0:
+            n = [-e for e in n]
+        if n[2] > 0.0:
+            seen.append((m[2], no, f, n))
+    pts = [(x + r * line * p[0], y + r * line * p[1]) for p in W]
+    from .orbs import _hull
+    P.append(([_hull(pts)], INK))
+    for _z, no, f, n in sorted(seen):
+        P.append(([[(x + r * W[i][0], y + r * W[i][1]) for i in f]], shade(no, n)))
+    return go, seen
+
+
+def _lit(ramp, n, more=0.0):
+    v = max(0.0, min(0.999, 0.44 + 0.40 * (-0.45 * n[0] - 0.75 * n[1]) + 0.16 * n[2] + more)) * (len(ramp) - 1)
+    return mix(ramp[int(v)], ramp[int(v) + 1], v - int(v))
+
+
+def diamond(P, x, y, r, t, own, C, turns, finish=None):
+    n, V, F = 8, [], []
+    ring = lambda q, h, o=0.0: [(q * math.cos(TAU * (i + o) / n), h, q * math.sin(TAU * (i + o) / n)) for i in range(n)]
+    V = ring(0.56, -0.62, 0.5) + ring(0.80, -0.44) + ring(1.0, -0.20, 0.5) + [(0, 0.96, 0)] + ring(0.52, 0.40)
+    T, S, G, K = range(0, n), range(n, 2 * n), range(2 * n, 3 * n), 3 * n
+    L = range(3 * n + 1, 4 * n + 1)
+    F.append(tuple(T))
+    for i in range(n):
+        j = (i + 1) % n
+        F += [(T[i], T[j], S[j]), (S[i], T[i], S[j]), (S[i], S[j], G[i]), (S[j], G[i], G[j])]
+        F += [(G[i], G[j], L[j]), (L[i], L[j], G[i]), (L[i], L[j], K)]
+    g = random.Random(own)
+    yaw = TAU * turns * t / n * 2 + g.uniform(0, TAU)
+
+    def shade(no, m):
+        h = (math.sin(no * 12.9 + own) * 43758.5) % 1.0
+        v = 0.55 + 0.24 * (-0.4 * m[0] - 0.7 * m[1]) + 0.42 * math.sin(7 * m[0] + 5 * m[1] + 9 * h)
+        v = max(0.0, min(0.999, v)) * 5
+        return mix(C[int(v)], C[int(v) + 1], v - int(v))
+    roll = g.uniform(-0.4, 0.4)
+    c, s = math.cos(yaw), math.sin(yaw)
+    V = [(a * c + b * s, h, -a * s + b * c) for a, h, b in V]
+    _solid(P, x, y, r, (0.0, 0.42 + 0.12 * math.sin(TAU * turns * t + own), roll), V, F, shade, 1.04)
+    _flare(P, x - 0.30 * r, y - 0.34 * r, 0.42 * r * (0.65 + 0.35 * math.sin(TAU * 2 * turns * t + own)))
+
+
+def _flare(P, x, y, q, c="#FFFFFF"):
+    P.append(([[(x + q * k * math.cos(TAU * i / 8), y + q * k * math.sin(TAU * i / 8)) for i, k in enumerate((1, 0.12) * 4)]], c))
+
+
+def ring(P, x, y, r, t, own, C, turns, finish=None):
+    ramp = GOLD if own % 3 else STEEL
+    way = _sway(own, t, turns, 0.6)
+    rings = [_round(0.72, 48, 0, 0.26), _round(0.54, 48, 0, 0.26)[::-1]]
+    art = [([_round(0.72 - e, 48, 0, 0.26), _round(0.72 - e - 0.036, 48, 0, 0.26)[::-1]], ramp[c]) for e, c in ((0.0, 3), (0.03, 5), (0.06, 4), (0.09, 2), (0.12, 1), (0.148, 3))]
+    art.append(([[(-0.30, -0.30), (0.30, -0.30), (0.16, -0.62 + 0.24), (-0.16, -0.62 + 0.24)]], ramp[2]))
+    _plate(P, x, y, r, way, rings, art, 0.13, ramp)
+    X, Y, _z = _turned(*way)(0, -0.60, 0)
+    diamond(P, x + r * X, y + r * Y, 0.46 * r, t, own, C, turns)
+
+
+def coin(P, x, y, r, t, own, C, turns, finish=None):
+    way = _sway(own, t, turns, 0.85)
+    face = _sign("dollar")[1]
+    lie = 2 * way[0] + own % 5
+    art = [([_round(0.94)], GOLD[4]), ([_round(0.80)], GOLD[1]), ([_round(0.775, 40, 0.008, 0.012)], GOLD[2]), ([_round(0.94), _round(0.90)[::-1]], GOLD[5])]
+    for i in range(3):
+        a = lie + i * 2.1
+        art.append(([[(0, 0)] + [(0.775 * math.cos(a + 0.09 * j), 0.775 * math.sin(a + 0.09 * j)) for j in range(6 + 2 * i)]], mix(GOLD[2], GOLD[4], 0.55)))
+    k = lambda d: [[(0.60 * a + d, 0.60 * b + d) for a, b in q] for q in face]
+    art += [(k(0.022), GOLD[0]), (k(0.0), GOLD[4]), (k(-0.010), GOLD[5])]
+    art[-1] = (k(0.0), mix(GOLD[4], GOLD[5], 0.35))
+    art += [([_round(0.022, 8, 0.86 * math.cos(TAU * i / 28), 0.86 * math.sin(TAU * i / 28)) for i in range(28)], GOLD[2])]
+    _plate(P, x, y, r, way, [_round(0.94)], art, 0.075, GOLD[1:])
+
+
+def _box(w, h, d, top=1.0):
+    V = [(sx * w * (top if sy < 0 else 1), sy * h, sz * d * (top if sy < 0 else 1)) for sy in (-1, 1) for sz in (-1, 1) for sx in (-1, 1)]
+    return V, [(0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)]
+
+
+def bar(P, x, y, r, t, own, C, turns, finish=None):
+    a, _b, c = _sway(own, t, turns, 0.5)
+    way = (a + (0.6 if own % 2 else -0.6), -0.55 + 0.12 * math.sin(TAU * turns * t + own), c)
+    V, F = _box(0.95, 0.26, 0.42, 0.80)
+    go, seen = _solid(P, x, y, r, way, V, F, lambda no, n: _lit(GOLD[1:6], n, 0.16 * math.sin(5 * n[0] + 3 * way[0])))
+    for _z, no, f, n in sorted(seen):
+        W = [V[i] for i in f]
+        m = [sum(q[k] for q in W) / 4 for k in range(3)]
+        put = lambda s, c: P.append(([[(x + r * p[0], y + r * p[1]) for p in (go(*[m[k] + (q[k] - m[k]) * s for k in range(3)]) for q in W)]], c))
+        put(0.93, _lit(GOLD[1:7], n, 0.22))
+        put(0.84, _lit(GOLD[1:6], n, 0.02))
+        if no == 0:                                                           # stamped on its top
+            line = lambda u0, u1, v0, v1, c: P.append(([[(x + r * p[0], y + r * p[1]) for p in (go(0.76 * u, -0.26, 0.336 * v) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1)))]], c))
+            for u0, u1, v0, v1 in ((-0.5, 0.5, -0.30, -0.10), (-0.34, 0.34, 0.14, 0.30)):
+                line(u0, u1, v0, v1, GOLD[2])
+                line(u0 + 0.01, u1, v0 + 0.06, v1, mix(GOLD[3], GOLD[4], 0.5))
+
+
+def cash(P, x, y, r, t, own, C, turns, finish=None):
+    G = ["#0C2A18", "#1E5A34", "#3F8A54", "#79BE86", "#BCE6BE", "#E9FAE6"]
+    a, _b, c = _sway(own, t, turns, 0.5)
+    way = (a + (0.5 if own % 2 else -0.5), -0.60 + 0.12 * math.sin(TAU * turns * t + own), c)
+    V, F = _box(0.95, 0.24, 0.46)
+    go, seen = _solid(P, x, y, r, way, V, F, lambda no, n: _lit(G[1:], n, -0.04))
+    at = lambda Q: [(x + r * p[0], y + r * p[1]) for p in (go(*q) for q in Q)]
+    sides = {no for _z, no, _f, _n in seen}
+    for k in range(-4, 5):                                                    # the edges of the notes
+        h = 0.05 * k
+        if 3 in sides or 2 in sides:
+            z = 0.46 if 3 in sides else -0.46
+            P.append(([at([(-0.95, h, z), (0.95, h, z), (0.95, h + 0.012, z), (-0.95, h + 0.012, z)])], G[1]))
+        if 4 in sides or 5 in sides:
+            q = 0.95 if 5 in sides else -0.95
+            P.append(([at([(q, h, -0.46), (q, h, 0.46), (q, h + 0.012, 0.46), (q, h + 0.012, -0.46)])], G[1]))
+    if 0 in sides:
+        top = lambda L: [(u, -0.24, v) for u, v in L]
+        P.append(([at(top(_rect(0.87, 0.38))), at(top(_rect(0.83, 0.34)))[::-1]], G[2]))
+        P.append(([at(top(_round(0.24, 30)))], G[1]))
+        P.append(([at(top(_round(0.21, 30)))], G[4]))
+        P.append(([at(top([(0.17 * u, 0.17 * v) for u, v in q])) for q in _sign("dollar")[1]], G[1]))
+    W = 0.15                                                                  # the paper band
+    for no, Q in ((0, [(-W, -0.243, -0.46), (W, -0.243, -0.46), (W, -0.243, 0.46), (-W, -0.243, 0.46)]), (3, [(-W, -0.24, 0.463), (W, -0.24, 0.463), (W, 0.24, 0.463), (-W, 0.24, 0.463)]), (2, [(-W, -0.24, -0.463), (W, -0.24, -0.463), (W, 0.24, -0.463), (-W, 0.24, -0.463)])):
+        if no in sides and no != 0:
+            P.append(([at(Q)], mix(C[2], C[4], 0.4)))
+        elif no in sides:
+            for s in (-1, 1):
+                P.append(([at([(q[0] * 0.42 + s * 0.60, q[1], q[2]) for q in Q])], mix(C[3], C[4], 0.5)))
+
+
+def tape(P, x, y, r, t, own, C, turns, finish=None):
+    way = _sway(own, t, turns, 0.55)
+    shell = ["#15161C", "#2B2D36", "#454955"] if own % 3 else ["#C9CED8", "#E6EAF0", "#FFFFFF"]
+    label, spin = ("#F4EEDC", "#D8CDB0"), TAU * 3 * turns * t
+    art = [([_rect(1.0, 0.63, 0.07)], shell[1]), ([_rect(0.97, 0.60, 0.06)], shell[1]), ([_rect(1.0, 0.63, 0.07), _rect(0.965, 0.595, 0.055)[::-1]], shell[2]), ([_rect(0.87, 0.40, 0.05, 0, -0.12)], label[0])]
+    for i, c in enumerate((C[2], C[3], C[4])):
+        art.append(([_rect(0.87, 0.045, 0, 0, 0.02 + 0.09 * i)], c))
+    art += [([_rect(0.72, 0.012, 0, 0, -0.40 + 0.09 * i)], label[1]) for i in range(2)]
+    art += [([_rect(0.60, 0.165, 0.16, 0, -0.06)], shell[0]), ([_rect(0.25, 0.10, 0.02, 0, -0.06)], "#3A2C22")]
+    k = 0.5 + 0.4 * math.sin(TAU * turns * t)
+    art += [([_round(0.10 + 0.05 * k, 20, -0.25, -0.06)], "#5A4434"), ([_round(0.15 - 0.05 * k, 20, 0.25, -0.06)], "#5A4434")]
+    for s in (-1, 1):
+        art.append(([_round(0.125, 24, s * 0.38, -0.06)], "#F2F2F0"))
+        art.append(([_round(0.085, 20, s * 0.38, -0.06)], shell[0]))
+        art.append(([[(s * 0.38 + q * math.cos(a) - w * math.sin(a), -0.06 + q * math.sin(a) + w * math.cos(a)) for q, w in ((0.055, -0.016), (0.105, -0.016), (0.105, 0.016), (0.055, 0.016))] for a in (spin + TAU * i / 6 for i in range(6))], "#F2F2F0"))
+    art += [([[(-0.56, 0.63), (-0.50, 0.38), (0.50, 0.38), (0.56, 0.63)]], shell[2]), ([_round(0.035, 12, q, 0.52) for q in (-0.34, -0.14, 0.14, 0.34)], shell[0])]
+    art += [([_round(0.035, 12, sx * 0.92, sy * 0.55) for sx in (-1, 1) for sy in (-1, 1)], shell[0])]
+    _plate(P, x, y, r, way, [_rect(1.0, 0.63, 0.07)], art, 0.085, shell)
+
+
+def record(P, x, y, r, t, own, C, turns, finish=None):
+    way = _sway(own, t, turns, 0.60, 0.30)
+    spin = TAU * 2 * turns * t + own
+    art = [([_round(0.97, 60)], "#101116")]
+    art += [([_round(q, 60), _round(q - 0.012, 60)[::-1]], "#2A2C36") for q in (0.90, 0.82, 0.74, 0.66, 0.58, 0.50)]
+    for a in (-2.2, -2.2 + math.pi):                                          # two fans of light, which stay while it turns
+        for w, c in ((0.42, "#23252E"), (0.26, "#4A4E5C"), (0.10, "#A8AEBE")):
+            art.append(([[(q * math.cos(a + e), q * math.sin(a + e)) for q, e in ((0.42, -w * 0.6), (0.94, -w), (0.94, -w / 3), (0.94, w / 3), (0.94, w), (0.42, w * 0.6))]], c))
+    art += [([_round(q, 60), _round(q - 0.007, 60)[::-1]], "#101116") for q in (0.86, 0.78, 0.70, 0.62, 0.54)]
+    art += [([_round(0.36, 40)], C[2]), ([_round(0.36, 40), _round(0.325, 40)[::-1]], C[4]), ([[(0.0, 0.0)] + [(0.325 * math.cos(spin + e * 0.11), 0.325 * math.sin(spin + e * 0.11)) for e in range(15)]], C[3])]
+    art += [([[(q * math.cos(spin + 3.6 + w), q * math.sin(spin + 3.6 + w)) for q, w in ((0.12, -0.5), (0.28, -0.4), (0.28, 0.4), (0.12, 0.5))]], C[0]), ([_round(0.045, 16)], "#F2F2F0")]
+    _plate(P, x, y, r, way, [_round(0.97, 60)], art, 0.022, ["#050508", "#23252E"], 0.03)
+
+
+def cd(P, x, y, r, t, own, C, turns, finish=None):
+    way = _sway(own, t, turns, 0.60, 0.30)
+    lie = 1.8 * way[0] + 1.2 * way[1] + own % 6
+    body = [_round(0.97, 60), _round(0.13, 24)[::-1]]
+    art = [(body, "#C6CED8")]
+    n = 60
+    for i in range(n):
+        a = TAU * i / n
+        v = math.cos(2 * (a - lie))                                           # rainbows in two fans
+        if v > -0.2:
+            q = (v + 0.2) / 1.2
+            hue = ["#C6CED8", "#8A7CF0", "#4CB4F8", "#5CE8A8", "#F4F07A", "#FF9A6A", "#FF7AC0", "#FFFFFF"]
+            e = ((a - lie + math.pi / 2) % math.pi) / math.pi * 6.999
+            c = mix(mix(hue[int(e)], hue[int(e) + 1] if int(e) < 7 else hue[7], e - int(e)), "#FFFFFF", 0.25)
+            art.append(([[(g * math.cos(a + w), g * math.sin(a + w)) for g, w in ((0.38, -0.004), (0.93, -0.004), (0.93, TAU / n + 0.004), (0.38, TAU / n + 0.004))]], mix("#C6CED8", c, min(1.0, 1.4 * q))))
+    art += [([_round(0.97, 60), _round(0.935, 60)[::-1]], "#F4F7FA"), ([_round(0.38, 40), _round(0.13, 24)[::-1]], "#E4E9EF"), ([_round(0.27, 40), _round(0.245, 40)[::-1]], "#98A2B0"), ([_round(0.38, 40), _round(0.365, 40)[::-1]], "#98A2B0")]
+    _plate(P, x, y, r, way, body, art, 0.02, ["#5A6472", "#C6CED8"], 0.03)
+
+
+def speaker(P, x, y, r, t, own, C, turns, finish=None):
+    a, b, c = _sway(own, t, turns, 0.45)
+    way = (a, b, 0.6 * c)
+    w = 0.66
+    push = 1 + 0.07 * max(0.0, math.sin(TAU * 8 * turns * t + own)) ** 2
+    art = [([_rect(w, 1.0, 0.05)], "#23252E"), ([_rect(w, 1.0, 0.05), _rect(w - 0.035, 0.965, 0.04)[::-1]], "#4A4E5C")]
+
+    def cone(cx, cy, q, k):
+        ramp = GOLD if own % 2 else STEEL
+        for s, col in ((1.0, ramp[1]), (0.96, ramp[4]), (0.90, ramp[2]), (0.86, "#0B0C10"), (0.80 * k, "#2C2F39"), (0.72 * k, "#15161C"), (0.66 * k, C[1]), (0.52 * k, C[0]), (0.50 * k, C[2]), (0.36 * k, C[1])):
+            art.append(([_round(q * s, 40, cx, cy)], col))
+        for s, col, e in ((0.26, ramp[2], 0), (0.21, ramp[4], 0.03), (0.09, ramp[6], 0.09)):
+            art.append(([_round(q * s * k, 24, cx - e * q, cy - e * q)], col))
+        art.append(([_round(0.028, 8, cx + 0.93 * q * math.cos(TAU * i / 6), cy + 0.93 * q * math.sin(TAU * i / 6)) for i in range(6)], ramp[0]))
+    cone(0, 0.36, 0.55, push)
+    cone(0, -0.56, 0.33, 1.0 + (push - 1) * 0.4)
+    _plate(P, x, y, r, way, [_rect(w, 1.0, 0.05)], art, 0.24, ["#08090C", "#1A1B22"])
+
+
+def mic(P, x, y, r, t, own, C, turns, finish=None):
+    a, b, c = _sway(own, t, turns, 0.4)
+    ramp, body = (GOLD, C) if own % 2 else (STEEL, ["#07080C", "#15161C", "#2C2F39", "#4A4E5C", "#8A90A0", "#FFFFFF"])
+    roll = c * 0.8 + (0.6 if own % 4 < 2 else -0.6)
+    R = lambda q: [(u * math.cos(roll) - v * math.sin(roll), u * math.sin(roll) + v * math.cos(roll)) for u, v in q]
+    cone = lambda k0, k1: [(-0.20 + 0.40 * k0, -0.14), (-0.20 + 0.40 * k1, -0.14), (-0.115 + 0.23 * k1, 0.96), (-0.115 + 0.23 * k0, 0.96)]
+    grow = lambda q, d: _grown([q], d)[0]
+    head, hand = _round(0.36, 40, 0, -0.54), cone(0, 1)
+    neck = _rect(0.235, 0.075, 0.03, 0, -0.19)
+    P.append(([[(x + r * u, y + r * v) for u, v in R(q)] for q in ()] or [[(x + r * u, y + r * v) for u, v in R(grow(head, 0.045))]], INK))
+    for q in (hand, neck):
+        P.append(([[(x + r * u, y + r * v) for u, v in R(grow(q, 0.045))]], INK))
+    put = lambda q, col: P.append(([[(x + r * u, y + r * v) for u, v in R(q)]], col))
+    for i in range(10):
+        v = [1, 2, 3, 4, 3, 2, 2, 1, 1, 0][i]
+        put(cone(i / 10, min(1.0, (i + 1.15) / 10)), body[v])
+    for i in range(9):
+        q = 1 - 0.085 * i
+        put(_round(0.36 * q, 40, -0.075 * (1 - q), -0.54 - 0.11 * (1 - q)), mix(ramp[1], ramp[4], i / 8))
+    lie = 0.12 * math.sin(TAU * turns * t + own)                              # the wire round it
+    for k in range(-4, 5):
+        for s in (-1, 1):
+            L = []
+            for j in range(17):
+                u = -0.98 + 1.96 * j / 16
+                v = max(-1.0, min(1.0, 0.24 * k + lie * s * 0.5))
+                w = math.sqrt(max(0.0, 1 - u * u)) * v
+                e = math.pi / 4 * s
+                L.append((0.35 * (u * math.cos(e) - w * math.sin(e)), -0.54 + 0.35 * (u * math.sin(e) + w * math.cos(e))))
+            put([(p, q - 0.007) for p, q in L] + [(p, q + 0.007) for p, q in L[::-1]], ramp[0])
+    for i in range(8):
+        put(_rect(0.235 / 8 * 1.1, 0.075, 0, -0.235 + 0.47 * (i + 0.5) / 8, -0.19), ramp[[2, 3, 5, 6, 4, 3, 2, 1][i]])
+    put(_rect(0.045, 0.07, 0.03, -0.01, 0.12), ramp[2])
+    put(_rect(0.030, 0.04, 0.02, -0.01, 0.10), ramp[5])
+    X = R([(-0.12, -0.70)])[0]
+    _flare(P, x + r * X[0], y + r * X[1], 0.22 * r)
+
+
+def wheel(P, x, y, r, t, own, C, turns, finish=None):
+    way = _sway(own, t, turns, 0.60)
+    ramp = GOLD if own % 4 == 0 else STEEL
+    n, spin = 5 + own % 3, TAU * 2 * turns * t * (1 if own % 2 else -1)
+    art = [([_round(0.97, 60)], "#121318"), ([_round(0.93, 60), _round(0.90, 60)[::-1]], "#2C2F39"), ([_round(0.80, 60)], ramp[1]), ([_round(0.78, 60)], ramp[5]), ([_round(0.735, 60)], ramp[2]), ([_round(0.70, 60)], "#0B0C10"), ([_round(0.48, 40), _round(0.40, 40)[::-1]], "#3A3F4A"),
+           ([_round(0.70, 60), _round(0.675, 60)[::-1]], ramp[4])]
+    for i in range(n):
+        a = spin + TAU * i / n
+        pt = lambda q, w: (q * math.cos(a) - w * math.sin(a), q * math.sin(a) + w * math.cos(a))
+        v = 0.5 + 0.5 * math.sin(2 * a + 1.0)
+        art.append(([[pt(0.12, -0.13), pt(0.40, -0.075), pt(0.71, -0.17), pt(0.71, 0.17), pt(0.40, 0.075), pt(0.12, 0.13)]], ramp[1]))
+        art.append(([[pt(0.12, -0.10), pt(0.40, -0.055), pt(0.70, -0.14), pt(0.70, 0.0), pt(0.12, 0.0)]], mix(ramp[3], ramp[6], v)))
+        art.append(([[pt(0.12, 0.10), pt(0.40, 0.055), pt(0.70, 0.14), pt(0.70, 0.0), pt(0.12, 0.0)]], mix(ramp[4], ramp[2], v)))
+    art += [([_round(0.21, 30)], ramp[1]), ([_round(0.185, 30)], ramp[4]), ([_round(0.125, 30)], C[1]), ([_round(0.11, 24)], C[3]), ([_round(0.05, 16, -0.03, -0.03)], C[5])]
+    _plate(P, x, y, r, way, [_round(0.97, 60)], art, 0.20, ["#050508", "#1A1B22"])
+
+
+def eight(P, x, y, r, t, own, C, turns, finish=None):
+    a, b, roll = _sway(own, t, turns, 0.55, 0.35)
+    P.append(([_round(r * 1.03, 64, x, y)], "#000000"))
+    for i in range(12):
+        f = i / 11
+        P.append(([_round(r * (1 - 0.72 * f), 50, x - 0.24 * r * f, y - 0.30 * r * f)], mix("#050508", "#4A4E5E", f ** 1.8)))
+    P.append(([_round(r * 0.97, 50, x, y), _round(r * 0.955, 50, x - 0.02 * r, y - 0.02 * r)[::-1]], "#2A2C38"))
+    go = _turned(a, b, roll)
+
+    def cap(q, u=0.0, v=0.0, n=30, sy=1.0):                                   # a round on the ball, about the place it turns to us
+        L = []
+        for i in range(n):
+            e = TAU * i / n
+            p, s = u + q * math.cos(e), v + q * sy * math.sin(e)
+            X, Y, _z = go(p, s, math.sqrt(max(0.0, 1 - p * p - s * s)))
+            L.append((x + r * X, y + r * Y))
+        return L
+    P.append(([cap(0.46)], "#F6F4EC"))
+    P.append(([cap(0.165, 0, -0.135), cap(0.070, 0, -0.135)[::-1]], "#0A0A0E"))
+    P.append(([cap(0.200, 0, 0.140), cap(0.095, 0, 0.140)[::-1]], "#0A0A0E"))
+    P.append(([_round(0.15 * r, 24, x - 0.46 * r, y - 0.62 * r, 0.075 * r)], "#FFFFFF"))
+    P.append(([_round(0.05 * r, 14, x + 0.48 * r, y + 0.52 * r)], "#8A90A8"))
+
+
+def _suit(k):
+    if k in (0, 1):                                                           # heart, diamond
+        if k == 1:
+            return [[(0, -1), (0.72, 0), (0, 1), (-0.72, 0)]]
+        L = []
+        for i in range(40):
+            a = TAU * i / 40
+            L.append((16 * math.sin(a) ** 3 / 17, -(13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)) / 17))
+        return [L]
+    foot = [(0, 0.10), (0.10, 0.60), (0.36, 0.98), (-0.36, 0.98), (-0.10, 0.60)]
+    if k == 2:                                                                # spade
+        return [[(u, -v * 0.86 - 0.12) for u, v in _suit(0)[0]], foot]
+    return [_round(0.42, 24, 0, -0.52), _round(0.42, 24, -0.50, 0.16), _round(0.42, 24, 0.50, 0.16), foot]
+
+
+def card(P, x, y, r, t, own, C, turns, finish=None):
+    way = _sway(own, t, turns, 0.62)
+    k = own % 4
+    c = "#D8142C" if k < 2 else "#101116"
+    S = _suit(k)
+    put = lambda s, cx, cy, up=1: [([[(cx + s * u * up, cy + s * v * up) for u, v in q]], c) for q in S]
+    w, h = 0.68, 0.97
+    A = [[(-0.5, 1), (-0.13, -1), (0.13, -1), (0.5, 1), (0.24, 1), (0.13, 0.42), (-0.13, 0.42), (-0.24, 1)], [(0, -0.50), (-0.09, 0.14), (0.09, 0.14)]]
+    art = [([_rect(w, h, 0.09)], "#FBFAF5"), ([_rect(w, h, 0.09), _rect(w - 0.022, h - 0.022, 0.08)[::-1]], "#D6D2C6"), *put(0.34, 0, 0)]
+    for s in (-1, 1):
+        art.append(([[(s * (-w + 0.15 + 0.10 * u), s * (-h + 0.19 + 0.10 * v)) for u, v in q] for q in A], c))
+        art += put(0.080, s * (-w + 0.15), s * (-h + 0.42), s)
+    if own % 9 == 0:                                                          # one of them in gold
+        art = [(q, {"#FBFAF5": GOLD[4], "#D6D2C6": GOLD[2]}.get(e, GOLD[0])) for q, e in art]
+    _plate(P, x, y, r, way, [_rect(w, h, 0.09)], art, 0.014, ["#8A867C", "#D6D2C6"], 0.035)
+
+
+MAKE = {"diamond": diamond, "ring": ring, "coin": coin, "bar": bar, "cash": cash, "tape": tape, "record": record, "cd": cd, "speaker": speaker, "mic": mic, "wheel": wheel, "eight": eight, "card": card, **{"s_" + k: sign(k) for k in SIGNS}}

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.305.0
+
+- **New style: Album cover.** One line arched over a sign or a ball in the middle, the other hung under it the other way round, like the Southern rap covers of the nineties.
+- **New style: Hazard signs, iced out**: biohazard, radioactive, high voltage, poison, flammable, and a crosshair, skull, crown, dollar and star. Solid metal and stones like the letters, alone or with a few words. "Sign or emblem" puts one over any other bling design too.
+- **25 things that can hover round the letters** in place of the balls ("Hovering round it"): all these signs in gold, chrome or set with stones, cut diamonds, diamond rings, gold coins and bars, stacks of cash, cassettes, records, CDs, speakers, microphones, spinning rims, 8-balls, playing cards and grills. They turn in 3D in videos. "And also" mixes in a second kind. For blinged metal logos too.
+- **New looks for the letters**, also for blinged metal logos: liquid metal, two-tone chrome with a dark horizon, brushed metal with streaks of light, and single large stones in a row.
+- **New backgrounds**: burning sunset, stormy sky, and a floor of loose diamonds.
+- A few funny names and punch lines, now and then: BIG FLUSH / CLOGGED IT / AGAIN.
+- **New shape of the word**: a hanging arch that is long at the ends.
+
 ## 1.304.0
 
 - **New motions for bling letters and blinged metal logos** ("In videos the logo does"): slam in line by line with sparks and a shake, bounce to a beat, a light that sweeps over it, swing like a pendant, and **chopped and slowed**: it drags, wavers and stutters like a slowed tape.
