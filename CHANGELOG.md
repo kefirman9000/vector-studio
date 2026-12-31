@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.310.0
+
+- **The slams are made anew, like the titles of a film** (slam in, slam down, letter by letter, crash together, stomp): the letters fly in from behind the camera in true perspective, turning over, blurred by their speed, and their shadows race towards them. Where they land the wall breaks into plates that stay broken until the word leaves, dust rolls out and catches the light, rubble tumbles and hot sparks draw streaks, what hovers there is thrown back, and the camera is shaken and then creeps closer while a light runs over the letters. Letters that come fast one after another never flash.
+
 ## 1.309.0
 
 - **More ways to slam the words down** ("In videos the logo does"), for bling letters and blinged metal logos: slam down from above, the lowest line first, so that they pile up; slam in letter by letter; crash together from both sides; and stomp to the beat. Every hit shakes the page, throws sparks, sends out a ring of light and cracks the wall. "Slam in, line by line" has the ring and the cracks too. They come up often by chance.

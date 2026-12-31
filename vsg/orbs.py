@@ -288,7 +288,7 @@ def _chain(L):
     return out
 
 
-def pieces(d, t, secs=10.0, grow=1.0):
+def pieces(d, t, secs=10.0, grow=1.0, kicks=()):
     """[([rings], colour)] of all the balls at the time t (None: a still picture)."""
     P, T = [], t or 0.0
     turns = max(1, round((secs or 10.0) / 7.0))
@@ -297,6 +297,9 @@ def pieces(d, t, secs=10.0, grow=1.0):
             continue
         k, C, own = d["kinds"][i % 64], d["stones"][i % 64], d["own"][i % 64]
         r *= grow
+        for cx, cy, far in kicks:                                             # something has hit the page there: it is thrown back
+            q = math.hypot(x - cx, y - cy) + 1e-6
+            x, y = x + (x - cx) / q * far, y + (y - cy) / q * far
         if k == "eye":
             _eye(P, d["glass"], i, x, y, r, T, C)
         elif k == "disco":
@@ -326,9 +329,9 @@ def shapes(d):
     return out
 
 
-def draw(img, d, t, k, secs, cv, grow=1.0):
+def draw(img, d, t, k, secs, cv, grow=1.0, kicks=()):
     """Them on a frame that shows k points for every unit of the page."""
-    for R, c in pieces(d, t, secs, grow):
+    for R, c in pieces(d, t, secs, grow, [tuple(q / k for q in e) for e in kicks]):
         cv.fillPoly(img, [np.round(np.array(r) * k * 16).astype(np.int32) for r in R], hex_to_rgb(c), cv.LINE_AA, 4)
     return img
 

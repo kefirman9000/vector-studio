@@ -101,6 +101,8 @@ class Solid:
             o.back = B, flip(o.glow)
         o.half = 0.5 if w > 2600 or h > 2600 else 0.67 if o.m > 900 else 1.0
         cv.setUseOptimized(True)
+        from . import impact, sway
+        o.hit = impact.Impact(o) if move in sway.SLAMS else None              # those that hit the page have an engine of their own
 
     def _body(o, front, floor, T, deep, side, gem=8.0):
         """Everything of a body that stays the same from frame to frame."""
@@ -206,6 +208,8 @@ class Solid:
         both sides the body has a word on either side: the one that faces us takes up all of its thickness, and hands it over while it turns away."""
         if o.move == "screw":
             return o._screwed(tell, tt, secs)
+        if o.hit:
+            return o.hit.frame(yaw, pitch, high, up, tell, tt, secs)
         if not o.spin:
             return o._view(yaw, pitch, high, up, tell, tt, secs, None, False)
         a = yaw % math.tau
@@ -255,154 +259,9 @@ class Solid:
 
     def _act(o, tt, secs):
         """What the moves do that are more than turning: how each line stands (size, there or not), shaking, flashes, light."""
-        A = dict(lines=None, shake=(0.0, 0.0), flash=0.0, band=None, puff=[], glow=1.0, zoom=1.0, swing=0.0, hits=[], shocks=[], parts=None, yaw=0.0, pitch=0.0, lights=1.0, wall=1.0)
+        A = dict(lines=None, shake=(0.0, 0.0), flash=0.0, band=None, puff=[], glow=1.0, zoom=1.0, swing=0.0, yaw=0.0, pitch=0.0, lights=1.0, wall=1.0)
         F = o.speed
-        if o.move == "slam":
-            n = len(o.bodies) - o.first
-            total = secs
-            fall, gap = 0.30 / F, 0.62 / F
-            land = [0.35 / F + gap * i + fall for i in range(n)]
-            leave = total - 0.45 / F
-            t = ((tt + (land[-1] + 0.35) / total) % 1.0) * total              # a video begins with the word there: so its picture is no empty page
-            L = []
-            for i in range(n):
-                u = (t - (land[i] - fall)) / fall
-                if u <= 0:
-                    L.append((0.0, 0.0))
-                elif u < 1:
-                    L.append((1 + 2.2 * (1 - u ** 2.2), min(1.0, u * 2.5)))
-                else:
-                    e = t - land[i]
-                    L.append((1 - 0.055 * math.exp(-e * 9) * math.cos(e * 26), 1.0))
-            for i in range(n):
-                e = t - land[i]
-                if 0 <= e < 0.8:
-                    q = math.exp(-e * 8)
-                    A["shake"] = (A["shake"][0] + 0.011 * q * math.sin(e * 71 + i), A["shake"][1] + 0.015 * q * math.cos(e * 57))
-                    A["flash"] = max(A["flash"], 0.55 * math.exp(-e * 14))
-                    A["puff"].append((i, e / 0.8))
-                    b = o.bodies[o.first + i]
-                    A["shocks"].append((i, e, 1.0, (b.x0, b.y0, b.x0 + b.whole.shape[1], b.y0 + b.whole.shape[0])))
-            if t > leave:                                                     # and off it goes, far away
-                u = (t - leave) / (total - leave)
-                k = max(0.0, 1 - u ** 1.6)
-                L = [(min(0.9, 0.02 + 0.98 * k) if k < 0.9 else a * k, c * min(1.0, 2.2 * (1 - u))) for a, c in L]
-            A["lines"] = L
-            there = min(1.0, max(0.0, (t - land[-1]) / 0.25)) * (1.0 if t < leave else max(0.0, 1 - (t - leave) / (total - leave) * 3))
-            A["glow"] = A["lights"] = there
-        elif o.move in ("drop", "letters", "crash"):
-            m, total, first = o.m, secs, o.first
-            B = [b for _no, b in o.parts] if o.parts else o.bodies[first:]
-            n = len(B)
-            mid = lambda b: b.x0 + b.whole.shape[1] / 2
-            fall = {"drop": 0.34, "letters": 0.24, "crash": 0.30}[o.move] / F
-            if o.move == "crash":                                             # line after line, both halves of each at once
-                no = [q[0] for q in o.parts] if o.parts else list(range(n))
-                at = [sorted(set(no)).index(q) * 0.62 / F for q in no]
-            else:
-                gap = 0.62 / F if o.move == "drop" else min(0.17 / F, 0.42 * total / n)
-                turn_ = sorted(range(n), key=lambda i: -(B[i].y0 + B[i].whole.shape[0])) if o.move == "drop" else list(range(n))      # (the lowest first: they pile up)
-                at = [gap * turn_.index(i) for i in range(n)]
-            land = [0.30 / F + a + fall for a in at]
-            last = max(land)
-            leave = total - 0.50 / F
-            t = ((tt + (last + 0.45) / total) % 1.0) * total
-            g, L, rest = random.Random("flight"), [], True
-            hits = {}
-            for i, b in enumerate(B):
-                hits.setdefault(round(land[i], 4), []).append(i)
-                spin, side = g.uniform(-1, 1), (-1 if mid(b) < o.w / 2 else 1)
-                if o.move == "crash" and not o.parts:
-                    side = -1 if i % 2 else 1
-                u = (t - (land[i] - fall)) / fall
-                e = t - land[i]
-                q = dict(sx=1.0, sy=1.0, there=1.0, dx=0.0, dy=0.0, rot=0.0)
-                if u <= 0:
-                    q["there"] = 0.0
-                elif u < 1:
-                    if o.move == "drop":                                      # out of the sky, faster and faster
-                        q.update(dy=-(b.y0 + b.whole.shape[0] + 0.1 * m) * (1 - u * u), rot=0.12 * spin * (1 - u), sy=1.06, sx=0.98)
-                    elif o.move == "letters":
-                        z = 1 + 2.6 * (1 - u ** 2.2)
-                        q.update(sx=z, sy=z, rot=0.35 * spin * (1 - u), there=min(1.0, 3 * u))
-                    else:
-                        q.update(dx=side * (o.w * 0.75 + b.whole.shape[1]) * (1 - u ** 1.7), rot=side * 0.16 * (1 - u))
-                elif e < 1.1:                                                 # it squashes, springs up again and comes to rest
-                    s = math.exp(-e * 9)
-                    if o.move == "drop":
-                        sy = 1 - 0.16 * s * math.cos(e * 24)
-                        q.update(sy=sy, sx=1 + 0.07 * s * math.cos(e * 24), dy=(1 - sy) * b.whole.shape[0] / 2 - 0.045 * m * math.exp(-e * 6) * abs(math.sin(e * 13)), rot=0.03 * spin * s * math.cos(e * 20))
-                    elif o.move == "letters":
-                        z = 1 - 0.09 * s * math.cos(e * 26)
-                        q.update(sx=z, sy=z, rot=0.05 * spin * s * math.cos(e * 22))
-                    else:
-                        q.update(dx=side * 0.055 * m * math.exp(-e * 6) * abs(math.sin(e * 12)), sx=1 - 0.05 * s, rot=side * 0.03 * s * math.cos(e * 18))
-                    rest = rest and e > 0.75
-                if t > leave:                                                 # and off again, the way it came
-                    v = min(1.0, max(0.0, (t - leave) / (total - leave) * 1.35 - 0.35 * i / n))
-                    if o.move == "drop":
-                        q.update(dy=(o.h * 1.15 - b.y0 + 0.1 * m) * v * v, rot=0.25 * spin * v)
-                    elif o.move == "letters":
-                        q.update(sx=max(0.02, 1 - v), sy=max(0.02, 1 - v), there=min(1.0, 3 * (1 - v)), rot=0.6 * spin * v)
-                    else:
-                        q.update(dx=side * (o.w * 0.75 + b.whole.shape[1]) * v ** 1.8, rot=side * 0.12 * v)
-                    if v >= 1:
-                        q["there"] = 0.0
-                if q["there"] <= 0 or u < 1 or t > leave:
-                    rest = False
-                L.append(q)
-            many = max(1, len(hits))
-            for j, (when, who) in enumerate(sorted(hits.items())):
-                e = t - when
-                hard = 1.0 if o.move != "letters" else 1.0 if j == many - 1 else 0.38
-                if 0 <= e < 1.0:
-                    q = math.exp(-e * 8) * hard
-                    A["shake"] = (A["shake"][0] + 0.012 * q * math.sin(e * 71 + j), A["shake"][1] + (0.024 if o.move == "drop" else 0.013) * q * math.cos(e * 57))
-                    A["flash"] = max(A["flash"], 0.50 * hard * math.exp(-e * 14))
-                    B_ = [B[i] for i in who]
-                    box = (min(b.x0 for b in B_), min(b.y0 for b in B_), max(b.x0 + b.whole.shape[1] for b in B_), max(b.y0 + b.whole.shape[0] for b in B_))
-                    if o.move == "letters" and j == many - 1:
-                        box = (min(b.x0 for b in B), min(b.y0 for b in B), max(b.x0 + b.whole.shape[1] for b in B), max(b.y0 + b.whole.shape[0] for b in B))
-                    A["hits"].append((j, e, hard, box))
-            A["lines"] = None if rest else L
-            A["parts"] = None if rest or not o.parts else [b for _no, b in o.parts]
-            there = min(1.0, max(0.0, (t - last) / 0.25)) * (1.0 if t < leave else max(0.0, 1 - (t - leave) / (total - leave) * 4))
-            A["glow"] = A["lights"] = there
-        elif o.move == "stomp":                                               # it lifts off, and stamps: line after line, then all at once
-            B = o.bodies[o.first:]
-            n = len(B)
-            bar = (n if n > 1 else 1) + 1
-            beats = max(bar, bar * max(1, round(secs * F * 104 / 60 / bar)))
-            b_ = tt * beats
-            L = [dict(sx=1.0, sy=1.0, there=1.0, dx=0.0, dy=0.0, rot=0.0) for _ in B]
-            long = secs / beats
-            for i in range(n):
-                for all_ in (False, True):
-                    mine = n if all_ else i
-                    if n == 1 and not all_:
-                        mine = 0
-                    u = ((b_ - mine) / bar) % 1.0 * bar                       # beats since it landed
-                    e, up = u * long, (u - (bar - 0.62)) / 0.62
-                    high = 0.30 if all_ else 0.42
-                    if up > 0:                                                # up towards us, and down in no time
-                        z = 1 + high * (math.sin(math.pi / 2 * min(1.0, up / 0.72)) if up < 0.72 else 1 - ((up - 0.72) / 0.28) ** 2)
-                        L[i]["sx"], L[i]["sy"] = L[i]["sx"] * z, L[i]["sy"] * z
-                        L[i]["rot"] += (0.05 if i % 2 else -0.05) * (z - 1) / high
-                    elif e < 0.8:
-                        z = 1 - 0.075 * math.exp(-e * 9) * math.cos(e * 24)
-                        L[i]["sx"], L[i]["sy"] = L[i]["sx"] * z, L[i]["sy"] * z
-            for j in range(bar):
-                e = ((b_ - j) / bar) % 1.0 * bar * long
-                hard = 1.0 if j == bar - 1 or n == 1 else 0.7
-                if e < 1.0:
-                    q = math.exp(-e * 8) * hard
-                    A["shake"] = (A["shake"][0] + 0.010 * q * math.sin(e * 71 + j), A["shake"][1] + 0.016 * q * math.cos(e * 57))
-                    A["flash"] = max(A["flash"], 0.34 * hard * math.exp(-e * 13))
-                    B_ = B if j == bar - 1 or n == 1 else [B[j]]
-                    A["hits"].append((j, e, hard, (min(b.x0 for b in B_), min(b.y0 for b in B_), max(b.x0 + b.whole.shape[1] for b in B_), max(b.y0 + b.whole.shape[0] for b in B_))))
-            A["lines"] = L
-            A["glow"] = 0.55 + 0.45 / max(1.0, max(q["sx"] for q in L)) ** 6
-        elif o.move == "beat":
+        if o.move == "beat":
             beats = 2 * max(1, round(secs * F * 100 / 60 / 2))
             b = tt * beats
             u = b % 1.0
@@ -484,36 +343,15 @@ class Solid:
             sh = cv.GaussianBlur(cv.warpAffine(o.low, M, (o.low.shape[1], o.low.shape[0])), (0, 0), max(0.6, (0.016 + 0.024 * high) * m / k))
             sh = cv.resize(sh, (w, h), interpolation=cv.INTER_LINEAR) * (0.50 - 0.18 * high) * o.dim * A["glow"]
             page = cv.convertScaleAbs(cv.multiply(page.astype(np.float32), cv.merge([1 - sh] * 3)))
-        for j, e, hard, box in A["hits"] + A["shocks"]:
-            o._shock(page, j, e, hard, box, shake)
         if o.orbs:                                                            # they stand between the wall and the word
             from . import orbs
             orbs.draw(page, o.orbs, tt, o.unit[0], secs, cv, 1 + 0.9 * (A["zoom"] - 1))
         seen = np.zeros((h, w), np.uint8) if tell else None
-        if A["parts"]:                                                        # in letters, while they fly: those still far from us first
-            bodies = bodies[:o.first] + A["parts"]
         for i, b in enumerate(bodies):
             R = rise
-            if A["lines"] and i >= o.first and i - o.first < len(A["lines"]) and isinstance(A["lines"][i - o.first], dict):
-                q = A["lines"][i - o.first]
-                if q["there"] <= 0 or min(q["sx"], q["sy"]) < 0.03:
-                    continue
-                px, py, c, s = b.x0 + b.whole.shape[1] / 2, b.y0 + b.whole.shape[0] / 2, math.cos(q["rot"]), math.sin(q["rot"])
-                R = np.array([[1, 0, px + q["dx"]], [0, 1, py + q["dy"]], [0, 0, 1.0]]) @ np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]]) @ np.diag([q["sx"], q["sy"], 1.0]) @ np.array([[1, 0, -px], [0, 1, -py], [0, 0, 1.0]]) @ rise
-            elif A["lines"] and i >= o.first:                                 # every line falls by itself
-                q, there = A["lines"][i - o.first]
-                if there <= 0 or q < 0.03:
-                    continue
-                px, py = (b.x0 + b.whole.shape[1] / 2, b.y0 + b.whole.shape[0] / 2) if q > 0.9 else (w / 2, h / 2)      # (each on its own place; and away all together)
-                R = np.array([[q, 0, (1 - q) * px], [0, q, (1 - q) * py], [0, 0, 1.0]]) @ rise
             o._lay(page, b, yaw, pitch, lift + b.z, R, seen, turn, o.back[0][i] if share < 0.999 else None, share, A["band"])
         if o.orbs and orbs.clear(o.orbs):
             page = orbs.lens(page, o.orbs, tt, o.unit[0], cv)
-        for j, e, hard, box in A["hits"]:
-            if e < 0.8:
-                o._puff(page, box, j, e / 0.8, rise @ _flat(yaw, pitch, lift, w, h, o.far), 46 if hard > 0.5 else 16, o.move == "drop")
-        for i, u in A["puff"]:
-            o._puff(page, o.bodies[o.first + i], i, u, see=rise @ _flat(yaw, pitch, lift, w, h, o.far))
         if o.lights and wide > 0.12 and A["lights"] > 0.02:
             Z = rise @ _flat(yaw, pitch, o.T / 2 + lift, w, h, o.far)
 
@@ -527,71 +365,11 @@ class Solid:
             page = cv.convertScaleAbs(page, alpha=1 - 0.6 * A["flash"], beta=255 * 0.6 * A["flash"])
         return (page, seen) if tell else page
 
-    def _shock(o, page, no, e, hard, box, see):
-        """What a hit does to the wall: a ring of light that runs outwards, and cracks that close again."""
-        cv, w, h, m = o.cv, o.w, o.h, o.m
-        cx, cy, rx, ry = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2, (box[2] - box[0]) / 2, (box[3] - box[1]) / 2
-        cx, cy = cx + see[0, 2], cy + see[1, 2]
-        k = 4
-        if e < 0.55:
-            u = e / 0.55
-            grow = (0.10 + 0.55 * (1 - (1 - u) ** 2.2)) * m * (0.6 + 0.4 * hard)
-            ring = np.zeros((h // k, w // k), np.uint8)
-            cv.ellipse(ring, (int(cx / k), int(cy / k)), (max(1, int((0.80 * rx + grow) / k)), max(1, int((0.80 * ry + grow) / k))), 0, 0, 360, 255, max(1, int(0.045 * m * (1 - 0.55 * u) / k)), cv.LINE_AA)
-            ring = cv.GaussianBlur(ring, (0, 0), max(0.8, 0.012 * m / k))
-            q = cv.resize(ring, (w, h), interpolation=cv.INTER_LINEAR)
-            cv.add(page, cv.merge([cv.convertScaleAbs(q, alpha=c * 0.62 * hard * (1 - u) ** 1.3) for c in (1.0, 0.93, 0.78)]), dst=page)
-        if hard > 0.5 and e < 0.95:
-            g = random.Random(f"crack{no}")
-            fade = min(1.0, (0.95 - e) / 0.45)
-            out = min(1.0, e / 0.07)
-            dark, light = [], []
-            for i in range(17):
-                a = math.tau * (i + g.uniform(-0.35, 0.35)) / 17
-                x, y = cx + 0.86 * rx * math.cos(a), cy + 0.86 * ry * math.sin(a)
-                far, a = m * g.uniform(0.10, 0.34) * hard * out, math.atan2(y - cy, x - cx)
-                P, n = [(x, y)], 7
-                for j in range(n):
-                    a += g.uniform(-0.42, 0.42)
-                    x, y = x + far / n * math.cos(a), y + far / n * math.sin(a)
-                    P.append((x, y))
-                    if j in (2, 4) and g.random() < 0.6:                       # a branch
-                        c = a + g.choice([-1, 1]) * g.uniform(0.5, 0.9)
-                        dark.append(([(x, y), (x + 0.22 * far * math.cos(c), y + 0.22 * far * math.sin(c)), (x + 0.4 * far * math.cos(c + 0.3), y + 0.4 * far * math.sin(c + 0.3))], 0.45))
-                dark.append((P, 1.0))
-            M = np.zeros((h, w), np.uint8)
-            for P, wide in dark:                                              # each runs out into nothing
-                for j, ((ax, ay), (bx, by)) in enumerate(zip(P, P[1:])):
-                    cv.line(M, (int(ax * 16), int(ay * 16)), (int(bx * 16), int(by * 16)), 255, max(1, int(0.0085 * m * wide * (1 - j / len(P)))), cv.LINE_AA, 4)
-            d = max(1, int(0.0022 * m))
-            edge = cv.subtract(cv.warpAffine(M, np.float32([[1, 0, d], [0, 1, d]]), (w, h)), M)
-            keep = cv.convertScaleAbs(M, alpha=0.80 * fade)
-            page[:] = cv.multiply(page, cv.merge([cv.bitwise_not(keep)] * 3), scale=1 / 255)
-            cv.add(page, cv.merge([cv.convertScaleAbs(edge, alpha=0.42 * fade)] * 3), dst=page)
-
-    def _puff(o, page, b, no, u, see, many=46, low=False):
-        """Sparks that a line throws up where it lands. u: 0 to 1."""
-        from . import bling
-        w, h, m = o.w, o.h, o.m
-        x0, y0, x1, y1 = b if isinstance(b, tuple) else (b.x0, b.y0, b.x0 + b.whole.shape[1], b.y0 + b.whole.shape[0])
-        g = random.Random(f"puff{no}{x0}")
-        W_, H_ = x1 - x0, y1 - y0
-        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-        P = []
-        for _ in range(many):
-            a = g.uniform(0, math.tau) if not low or g.random() < 0.3 else g.choice([0.0, math.pi]) + g.uniform(-0.5, 0.5)      # (from above: out to both sides)
-            e = max(abs(math.cos(a)) / (W_ / 2), abs(math.sin(a)) / (H_ / 2))
-            d = 1 / e + (0.05 + 0.34 * g.random() ** 1.5) * m * (1 - (1 - u) ** 3)
-            x, y = cx + d * math.cos(a), cy + d * math.sin(a) + 0.16 * m * u * u
-            q = see @ np.array([x, y, 1.0])
-            P.append((q[0] / q[2], q[1] / q[2], m * g.uniform(0.008, 0.030) * (1 - 0.6 * u), (1 - u) ** 1.4 * g.uniform(0.5, 1.0)))
-        bling.glow_at(page, P, (255, 226, 150))
-
-    def _lay(o, page, b, yaw, pitch, lift, rise, seen, round_=None, other=None, share=1.0, band=None):
-        """other: the word on the back of it, which has the rest of the thickness."""
+    def _lay(o, page, b, yaw, pitch, lift, rise, seen, round_=None, other=None, share=1.0, band=None, see=None, most=72):
+        """see: another way to the page than by turning about its middle. other: the word on the back of it, which has the rest of the thickness."""
         cv, w, h, m, T = o.cv, o.w, o.h, o.m, b.T
         H_, W_ = b.whole.shape
-        see = lambda z: rise @ _flat(yaw, pitch, z + lift, w, h, o.far)
+        see = see or (lambda z: rise @ _flat(yaw, pitch, z + lift, w, h, o.far))
         P = [see(z) @ np.array([x, y, 1.0]) for z in (-T / 2, T / 2) for q in (b, other) if q for x in (q.x0, q.x0 + W_) for y in (q.y0, q.y0 + H_)]
         X, Y = [q[0] / q[2] for q in P], [q[1] / q[2] for q in P]
         u0, v0, u1, v1 = max(0, int(min(X)) - 3), max(0, int(min(Y)) - 3), min(w, int(max(X)) + 4), min(h, int(max(Y)) + 4)
@@ -614,7 +392,7 @@ class Solid:
         c, s = math.cos(t), math.sin(t)
         if round_ is not None:
             c, s = c * abs(math.cos(yaw)), s * abs(math.cos(yaw))
-        hf = o.half * (0.5 if round_ is None and math.hypot(rise[0, 0], rise[1, 0]) > 1.6 and min(w, h) > 700 else 1)
+        hf = o.half * (0.5 if most < 30 and o.m > 700 else 1)
         size = (math.ceil(here[0] * hf), math.ceil(here[1] * hf))
 
         def slice_(b):
@@ -636,9 +414,7 @@ class Solid:
             for y in (b.y0, b.y0 + H_):
                 p, q = z0 @ np.array([x, y, 1.0]), z1 @ np.array([x, y, 1.0])
                 go = max(go, math.hypot(p[0] / p[2] - q[0] / q[2], p[1] / p[2] - q[1] / q[2]))
-        n = int(min(72, max(6, math.ceil(go * hf / 1.25))))
-        if round_ is None and math.hypot(rise[0, 0], rise[1, 0]) > 1.25:      # it rushes past: nobody counts its slices
-            n = min(n, 26)
+        n = int(min(most, max(6, math.ceil(go * hf / 1.25))))
         if round_ is not None:                                                # seen from the side, strokes are thin: the slices have to lie closer
             n = int(min(420, max(n, math.ceil(go * hf / min(2.6, max(0.9, 0.035 * m * hf * abs(math.cos(yaw))))))))
         acc = np.zeros((size[1], size[0], 2), np.uint8)
