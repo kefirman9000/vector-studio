@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.320.0": [("Retro 3D & dither", k) for k in ("brick_train", "brick_sea", "brick_rows", "toy_beads", "toy_pegs", "toy_balls", "toy_cubes")],
     "1.319.0": [("Underground", "head_forms")],
     "1.317.0": [("Retro 3D & dither", k) for k in ("brick_orbit", "brick_isles", "brick_echo", "brick_burst", "brick_skyline")],
     "1.313.0": [("Underground", k) for k in ("cyber_sigil", "chrome_thorns", "ink_bleed", "lick_flames", "wire_hearts", "heat_vision", "copy_drag", "gem_studs", "night_moth", "scratch_beasts", "charm_tray")],

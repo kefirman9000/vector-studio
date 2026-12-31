@@ -1126,3 +1126,6 @@ GENERATORS.update(_bricks9.GENERATORS)
 from . import bricks10 as _bricks10  # noqa: E402  words in orbit, islands, echoes, bursts, towns
 STYLES.update(_bricks10.STYLES)
 GENERATORS.update(_bricks10.GENERATORS)
+from . import bricks11 as _bricks11  # noqa: E402  a train, the sea, rows; beads, pegs, balls and cubes
+STYLES.update(_bricks11.STYLES)
+GENERATORS.update(_bricks11.GENERATORS)

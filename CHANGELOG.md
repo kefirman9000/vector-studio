@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.320.0
+
+Seven more toy ways to write. Type a word, or take a logo of your own.
+
+- **A word on a toy brick train**: the letters ride on wagons behind a steam engine, through meadows, snow, desert, autumn, candy land or the night.
+- **Toy brick letters under the sea**: with fish, jellyfish, turtles, coral, seaweed and bubbles; reef, lagoon, deep sea or purple dusk.
+- **Rows of toy brick letters**: the word over and over, and the rows run past each other, wave or climb.
+- **Letters from melting beads**: on a pegboard, with little pixel pictures round them (hearts, stars, flowers, skulls, sweets ..). Also ironed flat, or of buttons, little tiles or rhinestones; seven patterns for the board.
+- **Glowing pegs on a dark board**: light runs round, they twinkle, change colors, or light up from left to right.
+- **Letters filled with balls**: ball pit, gumballs, pearls, pom-poms, marbles, beach balls, googly eyes or chrome. In videos they jiggle, pour in, burst apart or wave.
+- **Letters from cubes**: jelly, ice, wood, sugared candy, metal, dice, or with little faces that blink. They wobble, hop, pile up or swell.
+
 ## 1.319.1
 
 - **Fixed**: slime and drops had small nicks at their sides where a new drop came out of the end of a strand. The two are one body now, and the drop comes out round.

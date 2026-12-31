@@ -21,9 +21,9 @@ BURNS = {"none": "None", "letters": "Burning letters", "both": "Letters and ball
 
 
 # ------------------------------------------------------------------ lightning and fire by themselves
-OWN = ("brick_drift", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_echo", "brick_burst", "brick_skyline")
+OWN = ("brick_drift", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_echo", "brick_burst", "brick_skyline", "brick_train", "brick_sea", "brick_rows")
 
-FLAT = ("brick_surge", "brick_skyline", "brick_echo", "brick_burst")          # no balls to strike from
+FLAT = ("brick_surge", "brick_skyline", "brick_echo", "brick_burst", "brick_train", "brick_rows")          # no balls to strike from
 
 
 def charged(p, style, seed):
@@ -37,10 +37,10 @@ def charged(p, style, seed):
     volt, burn, a, b = get("brk_volt", "auto"), get("brk_burn", "auto"), g.random(), g.random()
     if volt == "auto":
         volt = g.choice(["storm", "arcs", "strike"] if style in FLAT else ["balls", "balls", "web", "links", "arcs", "arcs", "storm", "burst"])
-        volt = volt if a < {"brick_volt": 1.0, "brick_fire": 0.12, "brick_surge": 0.25, "brick_echo": 0.10, "brick_burst": 0.22, "brick_skyline": 0.30}.get(style, 0.16) else "none"
+        volt = volt if a < {"brick_volt": 1.0, "brick_fire": 0.12, "brick_surge": 0.25, "brick_echo": 0.10, "brick_burst": 0.22, "brick_skyline": 0.30, "brick_train": 0.0, "brick_rows": 0.10, "brick_sea": 0.10}.get(style, 0.16) else "none"
     if burn == "auto":
         burn = g.choice(["letters", "letters", "letters", "both", "floor", "inferno", "embers"] if style not in FLAT else ["letters", "embers"])
-        burn = burn if b < {"brick_volt": 0.08, "brick_fire": 1.0, "brick_surge": 0.12, "brick_echo": 0.08, "brick_skyline": 0.10, "brick_orbit": 0.0}.get(style, 0.20) and (volt == "none" or style in ("brick_volt", "brick_fire")) else "none"
+        burn = burn if b < {"brick_volt": 0.08, "brick_fire": 1.0, "brick_surge": 0.12, "brick_echo": 0.08, "brick_skyline": 0.10, "brick_orbit": 0.0, "brick_train": 0.0, "brick_rows": 0.06, "brick_sea": 0.0}.get(style, 0.20) and (volt == "none" or style in ("brick_volt", "brick_fire")) else "none"
     old = lambda k: get(k, "none") in (None, "none")
     if volt in VOLTS and volt != "none" and old("bolt_top"):
         out["bolt_top"] = volt
