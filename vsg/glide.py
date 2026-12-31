@@ -40,7 +40,7 @@ def _cut_out(shapes, k):
 def usable(style, params, motion):
     """Can the frames of this video be made this way?"""
     from . import anim, raster_cairo
-    return style in STYLES and motion == "none" and raster_cairo.available() and anim.opencv() is not None
+    return style in STYLES and motion == "none" and not (params and (params.get("fx_e_own") if isinstance(params, dict) else params.fx_e_own)) and raster_cairo.available() and anim.opencv() is not None
 
 
 def _places(mod, style, seed, W, H, mood, season, params, tt, act, secs):

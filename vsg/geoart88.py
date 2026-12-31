@@ -72,8 +72,19 @@ class Relief:
         D = np.where(s.F > 0, 0.0, s.F)
         J, I = np.nonzero(s.F > 0)
         q = np.stack([s.o + I * s.step, s.o + J * s.step], 1)
-        for a in range(0, len(q), 3000):
-            D[J[a:a + 3000], I[a:a + 3000]] = np.sqrt(((q[a:a + 3000, None] - P[None]) ** 2).sum(2).min(1)) / s.m
+        if not len(q):
+            return D
+        T = 12                                                                # squares of the net at a time: only the part of the edge that can be nearest to one of them
+        order = np.lexsort((I // T, J // T))
+        tile = ((J // T) * (s.F.shape[1] // T + 1) + I // T)[order]
+        for A in np.split(order, np.flatnonzero(np.diff(tile)) + 1):
+            c = q[A]
+            lo, hi = c.min(0), c.max(0)
+            mid, half = (lo + hi) / 2, math.hypot(*(hi - lo)) / 2
+            far = np.sqrt(((P - mid) ** 2).sum(1))
+            N = P[far <= far.min() + 2 * half + 1e-3 * s.step]
+            dx, dy = c[:, None, 0] - N[None, :, 0], c[:, None, 1] - N[None, :, 1]
+            D[J[A], I[A]] = np.sqrt((dx * dx + dy * dy).min(1)) / s.m
         return D
 
     def fine(s, A):

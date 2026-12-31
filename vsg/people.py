@@ -942,12 +942,16 @@ def _inside_rings(pt, rings):
     x, y = pt
     c = False
     for r in rings:
-        n = len(r)
-        for i in range(n):
-            x1, y1 = r[i]
-            x2, y2 = r[(i + 1) % n]
-            if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
-                c = not c
+        if not r:
+            continue
+        x1, y1 = r[-1]
+        up = y1 > y
+        for x2, y2 in r:
+            if up != (y2 > y):
+                if x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                    c = not c
+                up = not up
+            x1, y1 = x2, y2
     return c
 
 

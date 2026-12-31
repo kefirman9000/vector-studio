@@ -56,6 +56,34 @@ def lists():
     return out
 
 
+def effects():
+    """Every effect on a picked part, and on lightning, in a picture and in a frame of a video."""
+    import numpy as np
+    from vsg import anim, batch, bolts, elements_fx
+    from vsg.export import render, to_svg
+    out, (cat, st, seed) = [], ("Travel & summer", "balloons", 6)
+    mod, (W, H) = batch.CATEGORIES[cat][1], batch.size_for(cat, 16 / 9)
+    raw = elements_fx.raw(mod, st, seed, W, H, "random", None, {})
+    parts = elements_fx.at(raw, 0.61, 0.27)
+    if len(parts) != 4:
+        out.append(f"a click on a balloon finds {[q[0] for q in parts]}")
+    plain = to_svg(raw)
+    for k in elements_fx.KINDS:
+        for name, part in parts:
+            if to_svg(batch.make_one(mod, st, seed, W, H, "random", None, {"fx_e_own": f"{part}={k}"})[0]) == plain:
+                out.append(f"{k} on “{name}” changes nothing")
+        frame = anim.draw(mod, st, seed, W, H, "random", None, {"fx_e_own": f"{parts[0][1]}={k}"}, 0.3)[0]
+        if np.array_equal(np.asarray(render(frame, 320)), np.asarray(render(anim.draw(mod, st, seed, W, H, "random", None, {}, 0.3)[0], 320))):
+            out.append(f"{k} on a part changes nothing in a video")
+    a = np.zeros((270, 480, 3), np.uint8)
+    a[100:170, 120:360] = 220
+    for k in bolts.LOOKS:
+        spec = bolts.asked({"bolt_top": "storm", "bolt_look": k, "bolt_size": 1.5, "bolt_glow": 0.5}, "vsg.metal")
+        if np.array_equal(bolts.over_frame(a, spec, 7, 0.02, 10.0), a):
+            out.append(f"lightning with {k}: nothing to be seen")
+    return out
+
+
 def styles():
     from vsg import batch
     jobs = [(c, k) for c, (_kd, m) in batch.CATEGORIES.items() for k in m.STYLES if k != "festive"] + AGAIN
@@ -107,7 +135,7 @@ def window():
 
 def main():
     app = "--app" in sys.argv
-    bad = window() if app else lists() + styles()
+    bad = window() if app else lists() + effects() + styles()
     for b in bad:
         print("::error::" + b)
     print("FAILED: %d" % len(bad) if bad else "all fine")

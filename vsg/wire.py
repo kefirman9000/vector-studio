@@ -305,8 +305,8 @@ def scan(nets, view, box, cell, fill=0.94):
             for j in range(n):
                 a, b = R[min(m - 1, i + 1)][j], R[max(0, i - 1)][j]
                 c, d = (R[i][(j + 1) % n], R[i][j - 1]) if wrap else (R[i][min(n - 1, j + 1)], R[i][max(0, j - 1)])
-                p, q = [a[k] - b[k] for k in range(3)], [c[k] - d[k] for k in range(3)]
-                w = (p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0])
+                p0, p1, p2, q0, q1, q2 = a[0] - b[0], a[1] - b[1], a[2] - b[2], c[0] - d[0], c[1] - d[1], c[2] - d[2]
+                w = (p1 * q2 - p2 * q1, p2 * q0 - p0 * q2, p0 * q1 - p1 * q0)
                 l_ = math.hypot(*w) or 1.0
                 if w[2] < 0:
                     l_ = -l_
@@ -323,13 +323,21 @@ def scan(nets, view, box, cell, fill=0.94):
                     den = (by - dy) * (ax - dx) + (dx - bx) * (ay - dy)
                     if abs(den) < 1e-9:
                         continue
+                    rows = range(math.ceil(min(ay, by, dy) / cell - 0.5), math.floor(max(ay, by, dy) / cell - 0.5) + 1)
+                    if not rows:                                              # between the middles of the squares
+                        continue
+                    across = range(math.ceil(min(ax, bx, dx) / cell - 0.5), math.floor(max(ax, bx, dx) / cell - 0.5) + 1)
+                    if not across:
+                        continue
                     na, nb, nd = A[1], B[1], D[1]
-                    for jj in range(math.ceil(min(ay, by, dy) / cell - 0.5), math.floor(max(ay, by, dy) / cell - 0.5) + 1):
+                    py, qy = by - dy, dy - ay
+                    for jj in rows:
                         y = (jj + 0.5) * cell
-                        for ii in range(math.ceil(min(ax, bx, dx) / cell - 0.5), math.floor(max(ax, bx, dx) / cell - 0.5) + 1):
+                        px, qx = (dx - bx) * (y - dy), (ax - dx) * (y - dy)
+                        for ii in across:
                             x = (ii + 0.5) * cell
-                            p = ((by - dy) * (x - dx) + (dx - bx) * (y - dy)) / den
-                            q = ((dy - ay) * (x - dx) + (ax - dx) * (y - dy)) / den
+                            p = (py * (x - dx) + px) / den
+                            q = (qy * (x - dx) + qx) / den
                             s = 1 - p - q
                             if p < -1e-6 or q < -1e-6 or s < -1e-6:
                                 continue

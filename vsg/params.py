@@ -123,6 +123,7 @@ class RenderParams:
     fx_mosh_when: str = "auto"
     fx_mosh_rot: str = "auto"
     fx_mosh_size: str = "auto"
+    fx_e_own: str = ""            # effects on parts picked by hand, "part=effect;part=effect" (elements_fx.py)
     fx_logo: str = "none"         #   on the logo alone
     fx_balls: str = "none"        #   on the balls (press.BALL_FX)
     fx_page: str = "none"         #   on what lies behind them
@@ -153,6 +154,11 @@ class RenderParams:
     bolt_color: str = "auto"
     bolt_many: str = "auto"
     bolt_look: str = "glow"       #   light, or dithered, printed, torn ... (LOOKS)
+    bolt_size: float = 1.0        #   how thick, how much it lights up its surroundings, how jagged, how many branches, how lively in videos (bolts.DIALS)
+    bolt_glow: float = 1.0
+    bolt_jag: float = 1.0
+    bolt_twigs: float = 1.0
+    bolt_speed: float = 1.0
     lava_top: str = "none"        # metal logos: lumps of liquid wax on top (geoart110.TOPS)
     blob_group: str = "auto"      # floating blobs (geoart102.GROUPS): how they stand
     rad_page: str = "auto"        # petals, poles, halos, dials (radiant.OPTIONS): on the page
@@ -234,6 +240,7 @@ class RenderParams:
     fx_b_ink: str = "none"
     fx_b_lines: str = "none"
     fx_b_smooth: str = "none"
+    fx_b_mosh: str = "none"
     fx_b_who: str = "auto"        #   which ones: auto (any) | b | c | d (any, but others) | big | small
     logo_move: str = "auto"       # metal logos in videos: auto | tilt (they turn from side to side) | camera (the camera moves) (sway.MOVES)
     logo_far: float = 1.0         #   how far they move (0.3 to 1.5) and how fast (0.4 to 2.5)

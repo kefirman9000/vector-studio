@@ -7,7 +7,12 @@ STEP = 1.6                 # how far two shades may lie apart in the end
 
 
 def _same(a, b):
-    return len(a) == len(b) and all(p[0] == q[0] for p, q in zip(a, b))
+    if len(a) != len(b):
+        return False
+    for p, q in zip(a, b):
+        if p[0] != q[0]:
+            return False
+    return True
 
 
 def _near(a, b, far):
@@ -43,7 +48,7 @@ def fill(doc):
         n = len(shapes)
         if n < FEW:
             continue
-        cols, boxes = [None] * n, [None] * n
+        cols, boxes, known = [None] * n, [None] * n, {}
 
         def col(i):
             if cols[i] is None:
@@ -56,6 +61,12 @@ def fill(doc):
             return boxes[i]
 
         def next_to(i):
+            """compare(i), worked out once: the same two shapes are asked about again for every place a gradient could begin."""
+            if i not in known:
+                known[i] = compare(i)
+            return known[i]
+
+        def compare(i):
             """Shape i + 1 carries the gradient on from shape i. -> its colour step and its move, or None."""
             a, b = shapes[i], shapes[i + 1]
             if not (a.fill and b.fill) or (a.stroke and a.stroke != a.fill) or (b.stroke and b.stroke != b.fill) or bool(a.stroke) != bool(b.stroke) or a.evenodd != b.evenodd:
@@ -63,7 +74,8 @@ def fill(doc):
             ca, cb = a.path.cmds, b.path.cmds
             if len(ca) != len(cb) or not 4 <= len(ca) <= 400:
                 return None
-            d = max(abs(p - q) for p, q in zip(col(i), col(i + 1)))
+            (r0, g0, b0), (r1, g1, b1) = col(i), col(i + 1)
+            d = max(abs(r0 - r1), abs(g0 - g1), abs(b0 - b1))
             if d > WIDE or not _same(ca, cb):
                 return None
             mv = _move(box(i), box(i + 1))

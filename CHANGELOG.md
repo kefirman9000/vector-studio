@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.302.0
+
+- **Datamoshing and the other glitch effects in nearly every genre**, not only on logos, graffiti and bling: pixel sorted streaks, glitch strips, old video tape, typed characters, slit scan, kaleidoscope and heat camera too. With the same choices: how it melts, when, its colors and its blocks. Single blobs can be datamoshed as well. Designs that stand still move in a video when they have one of these.
+- **Effects on parts you pick**: open a design and click any part of it. The effect goes on just that shape, the whole piece it belongs to, everything on its layer, or the background, and every part can have another one. In saved vectors and in videos. (Metal logos, bling and brick letters keep their own parts to choose from; flags, tiles and icons take no effects.)
+- **Lightning you can shape**: sliders for thickness, glow, jaggedness, branches and how lively it is in videos. Big strikes still never flash quickly.
+- **Faster**: SVG, EPS and transparent PNG files are written faster, and designs that move start sooner. The files are the same as before.
+- Designs you made before stay as they are.
+
 ## 1.301.1
 
 - Fixed: now and then a dithered fractal tunnel could not be drawn (two of its colors were the same).

@@ -399,6 +399,17 @@ def is_live(style, category=None):
     return style in LIVE or style in fx.FX or any(style in r for r in fx.FX_CAT.values())
 
 
+def torn(params, category=None):
+    """Data mosh and its like move in a video, also on a design that stands still. (Tiles take no effects.)"""
+    from . import batch, elements_fx, glitches
+    if category in batch.CATEGORIES and batch.CATEGORIES[category][0] in ("pattern", "icons") or category == "Flags of the world":
+        return False
+    get = (lambda k: params.get(k)) if isinstance(params, dict) else (lambda k: getattr(params, k, None))
+    if category in ("Metal band logos", "Graffiti writing", "Bling lettering"):                  # (these see to it themselves: mosh.split)
+        return bool(elements_fx.picked(get("fx_e_own") or "")) and any(k in glitches.NAMES for k in elements_fx.picked(get("fx_e_own")).values())
+    return any(k in glitches.NAMES for k in [get(k) for k in ("fx_all", "fx_logo", "fx_page", "fx_balls")] + list(elements_fx.picked(get("fx_e_own") or "").values()))
+
+
 def reframe(doc, frame):
     """Crop a design drawn on a roomier canvas to the window (x0, y0, w, h): a vertical or square video framed on its
     subject. Vector shapes just shift, so nothing loses sharpness."""
@@ -431,40 +442,48 @@ _DRAWN = {}        # key -> pickled (doc, info, meta) for designs whose drawing 
 _TIMED = {}        # key -> True when the drawing itself changes with time
 
 
-def _doc_sig(doc):
-    import hashlib
-    h = hashlib.md5()
-    h.update(repr((doc.width, doc.height, doc.background)).encode())
-    for name, shapes in doc.layers:
-        h.update(str(name).encode())
-        for sh in shapes:
-            h.update(repr((sh.fill, sh.stroke, round(sh.width or 0, 3), sh.path.cmds)).encode())
-    return h.digest()
+def _alike(a, b):
+    """Are two designs the same drawing? Stops at the first difference."""
+    if (a.width, a.height, a.background) != (b.width, b.height, b.background) or len(a.layers) != len(b.layers):
+        return False
+    for (n, S), (m, T) in zip(a.layers, b.layers):
+        if n != m or len(S) != len(T):
+            return False
+        for s, t in zip(S, T):
+            if s.fill != t.fill or s.stroke != t.stroke or round(s.width or 0, 3) != round(t.width or 0, 3) or s.path.cmds != t.path.cmds:
+                return False
+    return True
 
 
 def _base_design(mod, style, seed, W, H, mood, season, params, act, secs):
-    """(doc, info, meta) before any movement, from the per-process cache when the drawing ignores time; else None."""
+    """(doc, info, meta) before any movement, from the per-process cache when the drawing ignores time; when it doesn't, the
+    drawing for this moment if it had to be made to find that out, else None."""
     import pickle
-    from . import batch, glide
+    from . import batch, fx, glide
     key = (getattr(mod, "__name__", str(mod)), style, seed, W, H, mood, season, repr(params), act, secs)
     if key in _TIMED or style in glide.STYLES:
         return None
     if key not in _DRAWN:
-        sigs, first = set(), None
-        for probe in (0.0, 0.37, 0.71):                          # draw at three moments: identical means time plays no part
+        first, same, now, seen = None, True, _T.get(), None
+        ways = (0.0, 0.37, 0.71)                                 # draw at three moments: identical means time plays no part
+        if now not in ways and fx.recipe_for(style, None, getattr(mod, "__name__", None)) is None:
+            ways = (now, *ways)                                  # it most likely moves by itself: begin with the picture that is asked for
+        for probe in ways:
             tok = _T.set(probe)
             try:
                 d = batch.make_one(mod, style, seed, W, H, mood, season, params)
             finally:
                 _T.reset(tok)
-            sigs.add(_doc_sig(d[0]))
-            if first is None:
+            if probe == now:
+                seen = d
+            if first is None or probe == 0.0 and _alike(first[0], d[0]):
                 first = d
-            if len(sigs) > 1:
+            elif not _alike(first[0], d[0]):
+                same = False
                 break
-        if len(sigs) > 1:
+        if not same:
             _TIMED[key] = True
-            return None
+            return seen
         if len(_DRAWN) > 4:
             _DRAWN.clear()
         _DRAWN[key] = pickle.dumps(first, protocol=pickle.HIGHEST_PROTOCOL)
@@ -539,11 +558,20 @@ def draw(mod, style, seed, W, H, mood, season, params, tt, act=None, secs=10.0, 
             from . import fx
             fx.apply(style, doc, getattr(mod, "__name__", None))
         reframe(doc, frame)
+        from . import elements_fx
+        parts = elements_fx.start(doc, params) if tt is not None else None    # (parts picked by hand)
         if tt is not None and press.wanted(params) and press.takes(style) and info.get("kind") not in ("pattern", "icons"):
             from . import params as _pp
             tok6 = _pp.use(params if isinstance(params, _pp.RenderParams) else _pp.RenderParams.from_dict(params or {}))
             try:
                 press.dress(doc, None, style, seed)
+            finally:
+                _pp.reset(tok6)
+        if parts:
+            from . import params as _pp
+            tok6 = _pp.use(params if isinstance(params, _pp.RenderParams) else _pp.RenderParams.from_dict(params or {}))
+            try:
+                elements_fx.lay(doc, None, parts, style, seed)
             finally:
                 _pp.reset(tok6)
         _in_time(doc, params, tt, seed, act, secs, (ask("illu_speed"), ask("illu_way")))
@@ -586,13 +614,13 @@ def _camera(motion, tt, amp):
 SLOW_MOVES = ["push_in_slow", "pull_out_slow", "pan_left_slow", "pan_right_slow", "drift_slow"]
 
 
-def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None, logo="auto"):
+def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None, logo="auto", mosh=False):
     """What a video of this design does: (camera, loops). None = skip it (Auto leaves designs that don't move alone).
     extra: a moving overlay (snow, fireworks, hearts) makes any design worth a looping video.
     A design that moves on its own also gets a slow camera move: always when Movement is Lively, about a third of the
     time on Auto, never on Calm (then the clip loops seamlessly)."""
     from . import sway
-    live = is_live(style, category) or bool(extra)
+    live = is_live(style, category) or bool(extra) or mosh
     if motion in sway.SPINS and style not in sway.BLING | sway.SOLID:
         motion = "auto"
     if motion in sway.TURNS:
@@ -946,7 +974,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
         motion = "auto"
     if jewel and motion == "auto" and _logo_move(params, style, seed) == "still":
         motion = "none"
-    p = plan(style, info0.get("kind"), motion, ex, category, seed, action if action in ("calm", "lively", "clay") else None, _logo_move(params, style, seed))
+    p = plan(style, info0.get("kind"), motion, ex, category, seed, action if action in ("calm", "lively", "clay") else None, _logo_move(params, style, seed), torn(params, category))
     if p is None:
         return None
     camera, loops = p
@@ -992,7 +1020,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     flags = 0x08000000 if os.name == "nt" else 0                 # no console window on Windows
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=flags)
     try:
-        if not is_live(style, category) or camera in sway.TURNS and style not in sway.RELIEF and style not in sway.CARD:       # draw once, then only move the camera (and add the extra)
+        if not (is_live(style, category) or torn(params, category)) or camera in sway.TURNS and style not in sway.RELIEF and style not in sway.CARD:       # draw once, then only move the camera (and add the extra)
             if camera == "tile":
                 # the pattern drawn so one tile is about a third of the video's height, then slid across a 16:9 frame
                 reps = max(1, int(info0.get("repeats") or 4))
@@ -1130,7 +1158,7 @@ def preview_frame(args):
             mosh.LETTERS.reset(tok)
     tok = TILT.set(sway.posed(params, tt, PREVIEW_SECS, cam) if cam in sway.TURNS and style not in sway.CARD else None)
     try:
-        doc = draw(mod, style, seed, W, H, mood, season, params, tt if is_live(style, category) else None, None, PREVIEW_SECS)[0]
+        doc = draw(mod, style, seed, W, H, mood, season, params, tt if is_live(style, category) or torn(params, category) else None, None, PREVIEW_SECS)[0]
         img = render(doc, side, supersample=2)
     finally:
         TILT.reset(tok)
@@ -1174,7 +1202,7 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
     logo, cam = sway.way(params, style, seed), None
     if logo == "still" and not (is_live(style, category) or ex):
         return []
-    if not (moves(style, category) or ex or logo != "auto" and sway.can(style)):
+    if not (moves(style, category) or ex or torn(params, category) or logo != "auto" and sway.can(style)):
         return []
     if sway.can(style) and opencv() is not None and (logo != "auto" or style in sway.SOLID or style in sway.GRAF):
         cam = plan(style, "scene", "auto", ex, category, seed, None, logo)[0]

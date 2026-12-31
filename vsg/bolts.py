@@ -22,6 +22,7 @@ LOOKS = {"glow": "Glowing light", "auto": "Random", "dither": "Dithered pixels",
 LIGHT = {"ice": ("#1470E8", "#58C8FF", "#EAF9FF"), "purple": ("#6A1FE0", "#B070FF", "#F6ECFF"), "white": ("#7C8CB0", "#DCE6FF", "#FFFFFF"), "green": ("#12A040", "#6CFF6A", "#F2FFE4"), "orange": ("#E85A08", "#FFB040", "#FFF6DC"),
          "pink": ("#D81B8C", "#FF7AC8", "#FFEDF8"), "red": ("#C80A18", "#FF5A48", "#FFE9E0")}
 ON = ("metal", "graffiti", "bling")
+DIALS = {"size": (0.3, 3.0), "glow": (0.0, 2.5), "jag": (0.2, 1.8), "twigs": (0.0, 3.0), "speed": (0.4, 1.6)}
 SEEN = {}                                                                     # what the design that was drawn last told of itself: its balls, its letters
 
 
@@ -60,12 +61,24 @@ def _told():
 
 
 def asked(p, module):
-    """What was asked for with these settings ("storm~ice~some"), or None."""
+    """What was asked for with these settings ("storm~ice~some~glow~1"; "~size=2.0,jag=0.5" before the last, when more than that was picked), or None."""
     get = (lambda k, z: p.get(k, z)) if isinstance(p, dict) else (lambda k, z: getattr(p, k, z))
     top = get("bolt_top", "none") if p is not None else "none"
     if top in (None, "none") or top not in KINDS or str(module).rsplit(".", 1)[-1] not in ON:
         return None
-    return f"{top}~{get('bolt_color', 'auto')}~{get('bolt_many', 'auto')}~{get('bolt_look', 'glow')}~{1 if _new(p) else 0}"
+    more = [f"{k}={round(float(get('bolt_' + k, 1.0)), 2)}" for k in DIALS if abs(float(get("bolt_" + k, 1.0)) - 1) > 0.004]
+    more = "~" + ",".join(more) if more else ""
+    return f"{top}~{get('bolt_color', 'auto')}~{get('bolt_many', 'auto')}~{get('bolt_look', 'glow')}{more}~{1 if _new(p) else 0}"
+
+
+def _dials(spec):
+    """How thick, bright, jagged .. it was asked to be, 1 = as it is."""
+    out = dict.fromkeys(DIALS, 1.0)
+    q = spec.split("~")
+    for z in q[4].split(",") if len(q) > 5 else ():
+        k, _c, v = z.partition("=")
+        out[k] = min(max(float(v), DIALS[k][0]), DIALS[k][1])
+    return out
 
 
 def _new(p):
@@ -164,7 +177,7 @@ class Logo:
 
 def _line(g, a, b, rough=0.2, least=0.012, bow=(0.0, 0.0)):
     """A jagged way from a to b. bow: which way its middle bends."""
-    P, first, amp = [a, b], True, rough
+    P, first, amp = [a, b], True, rough * getattr(g, "jag", 1.0)
     while True:
         out, d = [P[0]], 0.0
         for p, q in zip(P, P[1:]):
@@ -183,7 +196,7 @@ def _bolt(g, a, b, wide, twigs=4, rough=0.42, least=0.014):
     P = _line(g, a, b, rough, least)
     out, long = [(P, wide, wide * 0.55)], math.dist(a, b)
     way = math.atan2(b[1] - a[1], b[0] - a[0])
-    for _ in range(twigs):
+    for _ in range(round(twigs * getattr(g, "twigs", 1.0))):
         i = g.randrange(max(1, len(P) // 8), max(2, len(P) * 4 // 5))
         n, t = long * g.uniform(0.12, 0.34), way + g.choice([-1, 1]) * g.uniform(0.35, 0.95)
         e = P[i][0] + n * math.cos(t), P[i][1] + n * math.sin(t)
@@ -218,8 +231,16 @@ def _slots(kind, many, still, balls=0):
 def bolts(L, spec, seed, t, secs):
     """All that is there at a moment (t: 0..1 of the loop, None for a picture): [(points, width at the start, at the end, how bright, which bolt it belongs to)]."""
     kind, _col, many, _look = _chosen(spec, seed)
+    dial = _dials(spec)
+
+    def dice(text):
+        g = random.Random(text)
+        g.jag, g.twigs = dial["jag"], dial["twigs"]
+        return g
     out = []
     for what, n, every, lasts in _slots(kind, many, t is None, len(L.balls)):
+        fast = dial["speed"] if what == "arc" else min(1.0, dial["speed"])    # (only the small arcs get quicker, never what lights up much: see above)
+        every, lasts = every / fast, lasts / (fast if what != "strike" else 1.0)
         for i in range(n):
             if t is None:
                 turn, f, step = 0, 0.0, 0
@@ -233,11 +254,11 @@ def bolts(L, spec, seed, t, secs):
             g0 = random.Random(f"{seed}{what}{i}{turn}")                      # where it goes, for as long as it lasts
             if t is not None and what not in ("strike", "ball", "link", "laser") and g0.random() < 0.22:
                 continue
-            g = random.Random(f"{seed}{what}{i}{turn}{step}")
+            g = dice(f"{seed}{what}{i}{turn}{step}")
             first = len(out)
             if what == "strike":                                              # it comes, dies down, comes again, fades
                 bright = 1.0 if t is None else float(np.interp(f, (0, 0.12, 0.34, 0.42, 0.62, 1.0), (1.0, 0.85, 0.28, 0.8, 0.45, 0.0)))
-                g = random.Random(f"{seed}{what}{i}{turn}{0 if f < 0.38 else 1}")
+                g = dice(f"{seed}{what}{i}{turn}{0 if f < 0.38 else 1}")
                 u = (i + g0.uniform(0.15, 0.85)) / n if t is None else g0.uniform(0.06, 0.94)
                 b = L.top(u)
                 a = (b[0] + g0.uniform(-0.45, 0.45), -0.03)
@@ -323,7 +344,8 @@ def bolts(L, spec, seed, t, secs):
                 d = g0.uniform(0.18, 0.40)
                 out += [(*q, bright) for q in _bolt(g, a, (a[0] + d * math.cos(th), a[1] + d * math.sin(th)), 0.0070, g0.choice([2, 3, 4])) + _sparks(g, a, 0.006, 3)]
             out[first:] = [(*q, f"{what}{i}.{turn}") for q in out[first:]]
-    return out
+    z = dial["size"]
+    return out if z == 1 else [(P, a * z, b * z, *q) for P, a, b, *q in out]
 
 
 def _rgb(c):
@@ -458,6 +480,7 @@ def runs(C, on, wide):
 def over_frame(a, spec, seed, t, secs):
     """Lightning on a frame (h x w x 3) of a video."""
     L = Logo(a, spec.endswith("~1"))
+    L.glow = _dials(spec)["glow"]
     _kind, col, _many, look = _chosen(spec, seed)
     return lay_frame(a, L, bolts(L, spec, seed, t, secs), look, col, seed, t, secs)
 
@@ -517,11 +540,12 @@ def _glow(a, L, B, cols):
     close = np.minimum(1.0, 1.9 * cv.GaussianBlur(G, (0, 0), 0.012 * s))
     core, rim = draw(h).astype(np.float32) / 255, draw(h, 2.0, 0.8).astype(np.float32) / 255
     out = a.astype(np.float32)
+    lit = lambda k: min(1.0, k * getattr(L, "glow", 1.0))
     if L.light:                                                               # light can't be seen on a white page: colour can
-        for m, c, k in ((fit(wide_), near, 0.40), (fit(close), far, 0.75), (rim, far, 1.0), (core, hot, 1.0)):
+        for m, c, k in ((fit(wide_), near, lit(0.40)), (fit(close), far, lit(0.75)), (rim, far, 1.0), (core, hot, 1.0)):
             out += (c - out) * (m * k)[..., None]
     else:
-        for m, c, k in ((fit(wide_), far, 0.62), (fit(close), near, 0.80)):
+        for m, c, k in ((fit(wide_), far, lit(0.62)), (fit(close), near, lit(0.80))):
             out = 255 - (255 - out) * (1 - (m * k)[..., None] * c / 255)
         for m, c, k in ((rim, near, 0.9), (core, hot, 1.0)):
             out += (c - out) * (m * k)[..., None]
@@ -542,7 +566,7 @@ def dress(doc, info, spec, seed):
     side = round(max(W, H) / min(W, H) * 900)
     look_ = np.asarray(render(doc, side).convert("RGB"))
     L = Logo(look_, spec.endswith("~1"))
-    L.H = H
+    L.H, L.glow = H, _dials(spec)["glow"]
     if SEEN.get("solid"):                                                     # whatever isn't page, without the small specks
         from PIL import ImageFilter as f_
         on = Image.fromarray((np.abs(look_.astype(int) - np.asarray(L.page, int)[None, None]).max(2) > 26).astype(np.uint8) * 255).resize(L.M.shape[::-1], Image.BILINEAR)
@@ -615,7 +639,9 @@ def _light(L, B, cols, put, body):
         base = "#%02X%02X%02X" % tuple(int(v) for v in L.page)
         k = L.k * H * SC
         letters = pc.SimplifyPolygons([[(int((x + 0.5) * k), int((y + 0.5) * k)) for x, y in r] for r in _loops(np.pad(getattr(L, "cover", L.M), 0).astype(np.float32), 0.5)], pc.PFT_EVENODD)
-        for add, much in ((0.075, 0.10), (0.050, 0.20), (0.030, 0.34), (0.016, 0.52)):
+        glow = getattr(L, "glow", 1.0)
+        for add, much in ((0.075, 0.10), (0.050, 0.20), (0.030, 0.34), (0.016, 0.52)) if glow > 0.02 else ():
+            much = much if glow == 1 else min(0.85, much * glow)
             put("Lightning glow", _clip(body(1.0, add, B), letters, SUB), mix(base, far if not L.light else near, much))
     put("Lightning", body(1.6, 0.0040, B), far)
     if not L.light:

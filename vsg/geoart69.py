@@ -47,10 +47,11 @@ def _areas(F, level, step, x0=0.0, y0=0.0):
     # the sides of a cell: 0 above, 1 right, 2 below, 3 left; the area lies to the right of the way round
     way = {1: ((3, 0),), 2: ((0, 1),), 3: ((3, 1),), 4: ((1, 2),), 5: ((3, 0), (1, 2)), 6: ((0, 2),), 7: ((3, 2),), 8: ((2, 3),), 9: ((2, 0),), 10: ((0, 1), (2, 3)), 11: ((2, 1),), 12: ((1, 3),), 13: ((1, 0),), 14: ((0, 3),)}
     W2 = 2 * G.shape[1]
-    for j, i, k in zip(J.tolist(), I.tolist(), code[J, I].tolist()):
-        S = (2 * (j * W2 + i), 2 * (j * W2 + i + 1) + 1, 2 * ((j + 1) * W2 + i), 2 * (j * W2 + i) + 1)
+    S = (0, 3, 2 * W2, 1)                                                     # where the sides of a cell are, counted from its corner
+    way = {k: tuple((S[a], S[b]) for a, b in q) for k, q in way.items()}
+    for s, k in zip((2 * (J * W2 + I)).tolist(), code[J, I].tolist()):
         for a, b in way[k]:
-            nxt[S[a]] = S[b]
+            nxt[s + a] = s + b
     out = []
 
     def at(s):

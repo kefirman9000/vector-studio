@@ -18,6 +18,8 @@ PARTS = ("logo", "page", "balls")
 ROWS, BLOCK, STEPS = 288, 12, 16                                              # how fine it is worked out; the size of a block; how often it is asked
 LETTERS = contextvars.ContextVar("vector_studio_mosh_letters", default=None)  # where the letters of this frame are, if that is known
 
+CALM = contextvars.ContextVar("vector_studio_mosh_calm", default=False)       # not a logo: colours break only when asked for (on a light page they would lie all over it)
+
 
 WAYS = {"auto": "Random", "drift": "Drifts one way", "drip": "Drips down", "burst": "Bursts outward", "suck": "Sucked into the middle", "swirl": "Swirls", "bands": "Slides in bands", "lost": "Blocks in the wrong place",
         "balls": "Dragged along by the balls", "smear": "Long streaks", "wave": "Rolls in waves", "zoom": "Blocks blow up"}
@@ -203,7 +205,9 @@ def told(p):
 def melt(kind, img, mask, grain=1):
     """A picture and a part of it, spoilt the way the design that is being drawn has it."""
     from . import params
-    return glitches.spoil(kind, img, mask, anim._SEED.get() or 0, anim.t(), anim._SECS.get(), params.get().fx_mosh, grain, told(params.get()))
+    way_, when, rot, size = told(params.get()).split(".")
+    how = ".".join((way_, when, "none" if CALM.get() and rot == "auto" else rot, size))
+    return glitches.spoil(kind, img, mask, anim._SEED.get() or 0, anim.t(), anim._SECS.get(), params.get().fx_mosh, grain, how)
 
 
 def layer(under, over, seed, t, secs):

@@ -301,9 +301,12 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         refine(doc, style)             # curves drawn with too few points get rounded off
         if rp.trim:                    # and what the rounding pushed over the edge is cut again
             trim_doc(doc)
-        from . import anim, press
+        from . import anim, elements_fx, press
+        parts = elements_fx.start(doc, rp) if anim.t() is None and (rp.fx_e_own or elements_fx.ASKED.get()) else None      # (parts picked by hand)
         if press.wanted(rp) and anim.t() is None and press.takes(style) and info.get("kind") not in ("pattern", "icons"):      # (a tile has to go on at its edges)
             press.dress(doc, info, style, seed)      # pixels, dots or lines that were asked for
+        if parts:
+            elements_fx.lay(doc, info, parts, style, seed)
         if rp.fire_top != "none" and anim.t() is None:
             from . import flames
             top = flames.asked(rp, press.home(kind_mod.__name__, style))

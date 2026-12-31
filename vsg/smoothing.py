@@ -12,26 +12,31 @@ SKIP = {"gems", "subway"}        # cut stones and transit maps: their angles are
 def _runs(P, closed, lim):
     """For every point: does the outline pass through it as one steady curve?"""
     n = len(P)
-    L = [math.hypot(P[(i + 1) % n][0] - P[i][0], P[(i + 1) % n][1] - P[i][1]) for i in range(n)]
+    hypot, atan2 = math.hypot, math.atan2
+    dx = [q[0] - p[0] for p, q in zip(P, P[1:])] + [P[0][0] - P[-1][0]]       # side i goes from point i to the next one
+    dy = [q[1] - p[1] for p, q in zip(P, P[1:])] + [P[0][1] - P[-1][1]]
+    L = [hypot(x, y) for x, y in zip(dx, dy)]
     T = [0.0] * n
     ok = [False] * n
-    for i in range(n):
-        if not closed and i in (0, n - 1):
-            continue
+    some = 0
+    for i in range(0 if closed else 1, n if closed else n - 1):
         a, b = L[i - 1], L[i]
-        if a < 1e-6 or b < 1e-6 or max(a, b) > 4.5 * min(a, b):
+        if a < 1e-6 or b < 1e-6 or a > 4.5 * b or b > 4.5 * a:
             continue
-        (x0, y0), (x1, y1), (x2, y2) = P[i - 1], P[i], P[(i + 1) % n]
-        T[i] = math.atan2((x1 - x0) * (y2 - y1) - (y1 - y0) * (x2 - x1), (x1 - x0) * (x2 - x1) + (y1 - y0) * (y2 - y1))
-        ok[i] = abs(T[i]) < TURN
+        ux, uy, vx, vy = dx[i - 1], dy[i - 1], dx[i], dy[i]
+        t = T[i] = atan2(ux * vy - uy * vx, ux * vx + uy * vy)
+        if -TURN < t < TURN:
+            ok[i] = True
+            some += 1
+    if some < 4:                                                              # too few for a curve
+        return [False] * n, L
     good = [False] * n
-    for i in range(n):
-        if not ok[i]:
-            continue
-        for j in (i - 1, i + 1):                                              # the bend changes little from point to point
-            j %= n
-            if ok[j] and abs(T[i] - T[j]) <= 0.6 * max(abs(T[i]), abs(T[j])) + 0.055:
-                good[i] = True
+    for i in range(n):                                                        # the bend changes little from point to point
+        j = i - 1
+        if ok[i] and ok[j]:
+            t, u = T[i], T[j]
+            if abs(t - u) <= 0.6 * max(abs(t), abs(u)) + 0.055:
+                good[i] = good[j] = True
     # runs of at least four such points, one of them bent enough to be seen as a corner
     keep = [False] * n
     start = next((i for i in range(n) if not good[i]), None)
@@ -105,6 +110,20 @@ def _flat(a, b):
     return math.hypot(h[0] - x0, h[1] - y0) < d and math.hypot(h[2] - x1, h[3] - y1) < d
 
 
+def _long(cmds):
+    """Has the path a part with six points or more? (the others are never touched)"""
+    n = 0
+    for c in cmds:
+        op = c[0]
+        if op == "L" or op == "C":
+            n += 1
+            if n >= 6:
+                return True
+        else:
+            n = 1 if op == "M" else 0
+    return False
+
+
 def refine(doc, style=""):
     """Smooth every outline of a finished design that needs it."""
     if style in SKIP or getattr(doc, "fine", False):                          # (fine: shading in many thin steps, one frame of a video)
@@ -120,6 +139,9 @@ def refine(doc, style=""):
             key = id(sh.path)
             if key in done:
                 sh.path = done[key][1]
+                continue
+            if not _long(c):
+                done[key] = (sh.path, sh.path)
                 continue
             new, sub, touched = [], [], False
 

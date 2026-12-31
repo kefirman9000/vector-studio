@@ -35,7 +35,11 @@ class Path:
     def map(self, fn):
         out = []
         for c in self.cmds:
-            if c[0] == "Z":
+            op = c[0]
+            if op == "C":
+                _, a, b, d, e, f, g = c
+                out.append(("C", *fn(a, b), *fn(d, e), *fn(f, g)))
+            elif op == "Z":
                 out.append(c)
             else:
                 pts = []
@@ -45,7 +49,17 @@ class Path:
         return Path(out)
 
     def translate(self, dx, dy):
-        return self.map(lambda x, y: (x + dx, y + dy))
+        out = []
+        for c in self.cmds:
+            op = c[0]
+            if op == "C":
+                _, a, b, d, e, f, g = c
+                out.append(("C", a + dx, b + dy, d + dx, e + dy, f + dx, g + dy))
+            elif op == "Z":
+                out.append(c)
+            else:
+                out.append((op, c[1] + dx, c[2] + dy))
+        return Path(out)
 
     def scale(self, s, ox=0.0, oy=0.0, sy=None):
         sy = s if sy is None else sy
@@ -59,8 +73,8 @@ class Path:
     def bbox(self):
         xs, ys = [], []
         for c in self.cmds:
-            for i in range(1, len(c), 2):
-                xs.append(c[i]); ys.append(c[i + 1])
+            xs += c[1::2]
+            ys += c[2::2]
         if not xs:
             return (0, 0, 0, 0)
         return (min(xs), min(ys), max(xs), max(ys))
@@ -232,10 +246,16 @@ def _area(pts):
 
 def _inside(x, y, pts):
     c = False
-    for i in range(len(pts)):
-        (x0, y0), (x1, y1) = pts[i], pts[i - 1]
-        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
-            c = not c
+    if not pts:
+        return c
+    x1, y1 = pts[-1]
+    up = y1 > y
+    for x0, y0 in pts:
+        if (y0 > y) != up:
+            if x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+                c = not c
+            up = not up
+        x1, y1 = x0, y0
     return c
 
 
@@ -271,8 +291,14 @@ def guard_holes(shape):
     already right and are not touched. Very busy shapes (dot fields, confetti in one path) just get all their parts
     turned the same way, so they always fill solid."""
     p = shape.path
-    if sum(1 for c in p.cmds if c[0] == "M") < 2:
-        return
+    n = 0
+    for c in p.cmds:
+        if c[0] == "M":
+            n += 1
+            if n == 2:
+                break
+    else:
+        return                                           # one part only
     cs = _contours(p)
     polys = [pts for _, pts in cs]
     areas = [_area(pts) if len(pts) > 2 else 0.0 for pts in polys]
@@ -305,12 +331,12 @@ def guard_holes(shape):
 # ---------------------------------------------------------------- geometry
 
 def polygon(points, closed=True):
-    p = Path().M(*points[0])
-    for pt in points[1:]:
-        p.L(*pt)
+    x, y = points[0]
+    out = [("M", x, y)]
+    out += [("L", x, y) for x, y in points[1:]]
     if closed:
-        p.Z()
-    return p
+        out.append(("Z",))
+    return Path(out)
 
 
 def polyline(points):
@@ -318,7 +344,7 @@ def polyline(points):
 
 
 def rect(x, y, w, h):
-    return polygon([(x, y), (x + w, y), (x + w, y + h), (x, y + h)])
+    return Path([("M", x, y), ("L", x + w, y), ("L", x + w, y + h), ("L", x, y + h), ("Z",)])
 
 
 def rounded_rect(x, y, w, h, r):
