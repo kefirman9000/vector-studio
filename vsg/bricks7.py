@@ -614,7 +614,7 @@ def brick_drift(rng, W, H, pal=None, show="brick_drift"):
                     x_ = dice.choice([dice.uniform(0, 0.10), dice.uniform(0.90, 1.0)]) * (W + 2 * e)
                 turns = max(1, round(anim.seconds() * (0.05 + 0.22 * d))) if bits == "fall" and film.live else 0
                 X = x_ - e + 0.10 * e * math.sin(film.glide(6, 1, ph))
-                Y = (y_ + film.now * turns * (H + 2 * e) if turns else y_ + 0.14 * e * math.sin(film.glide(5, 1, ph * 3))) % (H + 2 * e) - e
+                Y = (y_ + film.free * turns * (H + 2 * e) if turns else y_ + 0.14 * e * math.sin(film.glide(5, 1, ph * 3))) % (H + 2 * e) - e
                 things.append((-9 + d if not front else 5, no, "Front" if front else "Behind", X, Y, stud, (mix(c, bg, 0.70 * (1 - d) ** 1.3), form_, h, d < 0.25)))
                 no += 1
     if bits == "clay":                                                        # and small lumps of clay between them
@@ -824,5 +824,5 @@ OPTIONS = (
     (("brick_drift", "brick_volt", "brick_fire"), [("brk_type", "Letters", {**_ANY, **TYPES}), ("brk_trim", "Edge and sides", {**_ANY, **TRIMS}), ("brk_skin", "Pattern", {**_ANY, **SKINS, "fade": "Fades through the word", **MORE, **more.SKINS}), ("brk_drip", "Drips", {**_ANY, **DRIPS}), ("brk_top", "On the letters", {**_ANY, **TOPS}), ("brk_form", "Built", {**_ANY, **FORMS}), ("brk_bits", "Loose bricks", {**_ANY, **BITS}),
                         ("brk_scene", "Behind them", {**_ANY, **more.SCENES}), _TONE, ("brk_volt", "Lightning", {**_ANY, **more.VOLTS}), ("brk_burn", "Fire", {**_ANY, **more.BURNS}),
                         ("brk_ball", "Balls", {**_ANY, **BALLS, **more.BALLS}), ("brk_ball_move", "The balls", {**_ANY, **MOVES}), ("brk_line", "The word stands", {**_ANY, **LINES}), ("brk_dance", "They move (video)", {**_ANY, **DANCES}),
-                        ("brk_film", "Look of the movement (video)", {**_ANY, "hand": "Choppy, as if by hand", "twos": "A little choppy", "smooth": "Smooth"}), _COLORS, _BACK, _FINISH]),
+                        ("brk_film", "Look of the movement (video)", {**_ANY, "hand": "Stop motion, moved by hand", "twos": "Stop motion, finer steps", "smooth": "Smooth"}), _COLORS, _BACK, _FINISH]),
 )

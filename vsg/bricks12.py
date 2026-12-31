@@ -13,11 +13,13 @@ from . import bricklight as light
 from .bricks import BRICK, PLATE, _ANY, _BACK, _COLORS, _FINISH, _TONE, _apart, _colors, _pick, _say, Build, Kit
 from .bricks10 import FACES, FILM, _SCENE, _SPARK, _back, _lay, _made, _parts, _start, _thin, _word
 from .bricks11 import RIDES, _RIDE, _awake, _strip, _titled
+from . import bricks13 as cut
 from .bricks5 import Film, _cells, _grid, _stars, _turn
 from .bricks7 import FINE, FONT, _far, _letter
-from .core import Doc, Shape, luminance, mix, polygon, shade, smooth_closed
+from .core import Doc, Path, Shape, luminance, mix, polygon, shade, smooth_closed
 
-TAU, SC = math.tau, light.SC
+TAU, SC = math.tau, 1e6                                                       # areas are kept this fine (coarser, round letters got burrs)
+new = lambda: params.get().word_set >= 28                                     # (designs made before stay as they were)
 LIFTS = {"party": "Party balloons", "bunch": "A bunch for every letter", "hearts": "Heart balloons", "air": "Hot air balloons"}
 SKIES = {"day": "Blue sky", "sunset": "Sunset", "night": "Night", "pink": "Pink sky", "set": "The colors of the set"}
 CAKES = {"berry": "Strawberry", "choco": "Chocolate", "vanilla": "Vanilla with sprinkles", "mint": "Mint", "blue": "Blueberry", "rainbow": "Rainbow layers"}
@@ -72,6 +74,8 @@ def _balloon(kind, film, c, two, ph, line):
 
 
 def brick_balloons(rng, W, H, pal=None):
+    if new():
+        return cut.brick_balloons(rng, W, H, pal)
     word_ = _word(rng, 16, 6)
     lines, word, logo = word_
     p = params.get()
@@ -156,14 +160,19 @@ def brick_cake(rng, W, H, pal=None):
     kind = _pick("brk_type", rng.choice(["chunky", "chunky", "round", "fat", "puffy", "slab"]))
     kind = kind if kind in FACES else "chunky"
     sponge, cream, icing, drip, fruit = _CAKE[taste]
+    fresh = new()
+    if fresh:
+        kind = _pick("brk_type", rng.choice(["chunky", "round", "round", "block"]))
+        kind = kind if kind in FACES else "round"
+        use = cut.lively(rng, cols, bg)
     _back(doc, rng, film, bg, use, W, H, ["rays", "rays", "dots", "plain", "rings", "swirl", "bubbles"])
     seed, m = rng.randrange(10 ** 6), min(W, H)
     letters = _names(word_)
-    tall = 26 if logo else 15
-    wide = [4.5 if q == " " else _letter(q, kind, tall, seed)[1] + 1.8 for q in letters]
-    room = 7
-    long, deep = int(round(sum(wide))) + 2 * room, 20
-    floors = 24                                                               # plates high
+    tall = 26 if logo else 20 if fresh else 15
+    wide = [4.5 if q == " " else _letter(q, kind, tall, seed)[1] + (2.6 if fresh else 1.8) for q in letters]
+    room = 9 if fresh else 7
+    long, deep = int(round(sum(wide))) + 2 * room, 30 if fresh else 20
+    floors = 33 if fresh else 24                                                               # plates high
     top = floors * PLATE
     s = min(W * 0.90 / ((long + deep + 8) * iso.C30), H * 0.86 / ((long + deep + 8) * iso.S30 + top + tall * 0.9)) * min(1.4, max(0.5, p.logo_size))
     ox, oy = W / 2, H / 2 + (top + tall) * s * 0.40
@@ -180,6 +189,11 @@ def brick_cake(rng, W, H, pal=None):
                     rim = x < 1 or y < 1 or x > long + 6 or y > deep + 6
                     vox[x, y, 0] = shade("#EDEFF6", -0.10) if rim else "#F7F8FC"
         run = [4 + g.randrange(8) for _ in range(2 * (long + deep))]
+        if fresh:                                                             # it runs down in tongues, longer in their middle
+            run, q = [], 0
+            while len(run) < 2 * (long + deep):
+                w, far = g.choice([4, 5, 6]), g.randrange(7, 20)
+                run += [max(5, round(far * math.sin(math.pi * (i + 0.9) / (w + 0.8)) ** 0.55)) for i in range(w)] + [5]
         for x in range(long):
             for y in range(deep):
                 if min(x, long - 1 - x) + min(y, deep - 1 - y) < 1:
@@ -189,13 +203,13 @@ def brick_cake(rng, W, H, pal=None):
                     if not edge and z < floors:
                         continue
                     k = x + y if x >= y else y + long
-                    low = floors - run[(k // 2) % len(run)]
+                    low = floors - run[(k if fresh else k // 2) % len(run)]
                     if z > low:
                         c = icing if z > low + 1 or taste != "vanilla" else shade(icing, -0.08)
                     elif taste == "rainbow":
                         c = RAIN[(z - 1) * 6 // floors]
                     else:
-                        c = cream if z in (8, 9, 16) else shade(sponge, -0.05 if (x * 3 + y * 5 + z) % 7 == 0 else 0.0)
+                        c = cream if z in ((8, 9, 16) if not fresh else (10, 11, 12)) else fruit if fresh and z == 9 and taste != "choco" else shade(sponge, -0.05 if (x * 3 + y * 5 + z) % 7 == 0 and not fresh else 0.0)
                     vox[x + x0, y + y0, z] = c
         for q in range(0, 2 * (long + deep), 3):                              # little heaps of cream along the edge
             x, y = (q % long, 0 if q < long else deep - 1) if q < 2 * long else (0 if q < 2 * long + deep else long - 1, (q - 2 * long) % deep)
@@ -204,7 +218,7 @@ def brick_cake(rng, W, H, pal=None):
                 for b in (0, 1):
                     vox[x + x0 + a, y + y0 + b, floors + 1] = cream if taste != "choco" else "#F3E2CC"
             vox[x + x0, y + y0 + 1, floors + 2] = cream if taste != "choco" else "#F3E2CC"
-        for _ in range(int(long * deep * 0.07)):                              # sprinkles
+        for _ in range(int(long * deep * (0.035 if fresh else 0.07))):                              # sprinkles
             x, y = g.randrange(3, long - 3), g.randrange(3, deep - 3)
             vox.setdefault((x + x0, y + y0, floors + 1), g.choice(RAIN if taste in ("vanilla", "rainbow", "choco") else [drip, "#FFFFFF", fruit]))
         for x in range(1, long + 7, 4):                                       # pearls round the foot
@@ -218,8 +232,10 @@ def brick_cake(rng, W, H, pal=None):
         vox = {}
         for x in (0, 1):
             for y in (0, 1):
-                for z in range(36):
+                for z in range(48 if fresh else 36):
                     vox[x, y, z] = c if (z + x) // 3 % 2 else two
+        if fresh:
+            return vox, (1, 1, 0)
         h = 5 + (int(film.n * 7 + ph * 10) % 3 if film.live else int(ph * 3))
         for z in range(h):
             lean = 1 if film.live and (film.n + int(ph * 9)) % 4 == 0 and z > h - 3 else 0
@@ -247,6 +263,18 @@ def brick_cake(rng, W, H, pal=None):
     for i in range(max(3, int(long / 8))):
         u = -long / 2 + 5 + (long - 10) * i / max(1, max(3, int(long / 8)) - 1)
         things.append((5 + i * 0.01, 60 + i, "Front", *at(u, deep / 2 - 4, top + PLATE), s * 0.92, berry))
+    if fresh:                                                                 # flames without edges
+        F = [(0.0, -1.0), (0.10, -0.72), (0.30, -0.38), (0.42, -0.02), (0.36, 0.30), (0.16, 0.46), (-0.16, 0.46), (-0.36, 0.30), (-0.42, -0.02), (-0.24, -0.36), (-0.06, -0.70)]
+        for i in range(max(3, int(long / 9))):
+            u = -long / 2 + 5 + (long - 10) * i / max(1, int(long / 9) - 1 if long / 9 >= 3 else 2)
+            X, Y = at(u, -deep / 2 + 4, top + PLATE + 48 * PLATE)
+
+            def flame(d, name_, X, Y, r, i=i):
+                lean = 0.22 * math.sin(film.round(0.7, 1, i * 0.37)) if film.live else 0.06
+                tip = 1.0 + (0.14 * math.sin(film.round(0.45, 1, i * 0.61)) if film.live else 0.0)
+                for k, dy, q in ((1.0, 0.0, "#FF7A1E"), (0.72, 0.10, "#FFB62E"), (0.42, 0.20, "#FFF0A8")):
+                    d.add(name_, Shape(smooth_closed([(X + r * (x * k + lean * max(0.0, 0.3 - y) * k), Y - 0.55 * r + r * (y * k * (tip if y < 0 else 1) + dy)) for x, y in F]), fill=q))
+            things.append((1 + i * 0.01 + 0.005, 700 + i, "Behind", X, Y, 3.4 * s, lambda flame=flame: (None, flame)))
     ink = [c for c in _apart([*use, "#FBFAF5"], icing, 0.10) if _far(c, icing) > 150 and _far(c, bg) > 80] or ["#E8322E", "#1C6FD0", "#FFD21F"]
     ink = ink if len(ink) > 1 else ink + [shade(ink[0], 0.35 if luminance(ink[0]) < 0.4 else -0.35)]
     u = -sum(wide) / 2
@@ -254,11 +282,11 @@ def brick_cake(rng, W, H, pal=None):
         if q != " ":
             X, Y = at(u + w / 2, 0.5, top + PLATE + tall / 2)
             hop = max(0.0, math.sin(film.glide(1.8, 1, -i * 0.10)))
-            things.append((3 + i * 0.01, 200 + i, "Letters", X, Y - 1.1 * s * hop, s, _made(film, q, kind, tall, seed, ink[i % len(ink)], _turn(0.0, 0.0), "none")))
+            things.append((3 + i * 0.01, 200 + i, "Letters", X, Y - 1.1 * s * hop, s, _made(film, q, kind, tall, seed, ink[i % len(ink)], _turn(0.0, 0.0), "none") if not fresh else cut.clean(film, q, kind, tall, seed, ink[i % len(ink)], cut.rim(ink[i % len(ink)]))))
         u += w
     for i in range(int(46 * W * H / m ** 2)):                                 # confetti
         x, y, q = dice.random(), dice.random(), dice.uniform(0.35, 1.0)
-        X, Y = W * x + m * 0.02 * math.sin(film.glide(3, 1, x)), (y + (film.now * (1 + round(q)) if film.live else 0.0)) % 1.0 * H * 1.1 - H * 0.05
+        X, Y = W * x + m * 0.02 * math.sin(film.flow(3, 1, x)), (y + (film.free * (1 + round(q)) if film.live else 0.0)) % 1.0 * H * 1.1 - H * 0.05
         c, a = dice.choice([*use, "#FFD21F", "#FFFFFF"]), dice.uniform(0, TAU)
 
         def bit(d, name_, X, Y, _s, c=c, a=a, q=q):
@@ -322,6 +350,10 @@ def brick_bloom(rng, W, H, pal=None):
     kind = kind if kind in FACES else "chunky"
     green, petals, grounds = _BLOOM[look]
     own = p.custom_palette or p.picks or p.brk_colors != "auto"
+    fresh = new()
+    if fresh:
+        kind = _pick("brk_type", rng.choice(["round", "round", "chunky", "block"]))
+        kind = kind if kind in FACES else "round"
     if not own and p.brk_tone == "auto":
         bg = doc.background = rng.choice(grounds)
     if own:
@@ -330,7 +362,9 @@ def brick_bloom(rng, W, H, pal=None):
     m, seed = min(W, H), rng.randrange(10 ** 6)
     ink = {"cherry": ["#8A5F42", "#A3714E"], "roses": [green, shade(green, 0.12)], "jungle": [green, shade(green, 0.14)]}.get(look, [green, shade(green, 0.12)])
     body = _pick("brk_ink", rng.choice(["leaf", "leaf", "white", "each", "each"] if luminance(bg) < 0.45 else ["leaf", "leaf", "leaf", "each", "each"]))
-    if body == "white":
+    if fresh and body == "each":
+        ink = [c for c in cut.lively(rng, cols, bg) if _far(c, green) > 120] or ink
+    elif body == "white":
         ink = ["#FBFAF5"] if luminance(bg) < 0.6 else ["#FFFFFF", "#F6EFE0"]
     elif body == "each":
         ink = [c for c in _apart(cols, bg, 0.1) if _far(c, bg) > 130] or ink
@@ -339,6 +373,7 @@ def brick_bloom(rng, W, H, pal=None):
     elif body == "one":
         ink = [max(use, key=lambda c: _far(c, bg))]
     tall = 28 if logo else 18 if len(max(lines, key=len)) <= 6 else 15
+    tall += 4 if fresh and not logo else 0
     wide = lambda q: tall * 0.42 if q == " " else (_letter(q, kind, tall, seed)[1] + 5.0) * iso.C30
     long = max(sum(wide(q) for q in L) for L in lines)
     high = _letter(lines[0][0], kind, tall)[0].shape[0] / FINE - 10 if logo else tall
@@ -362,11 +397,15 @@ def brick_bloom(rng, W, H, pal=None):
                     a = np.sin(0.75 * Q[..., 0] + o[0] + 1.6 * np.sin(0.5 * Q[..., 2] + o[1])) + np.sin(0.85 * Q[..., 2] + o[2] + 1.2 * np.sin(0.7 * Q[..., 0] + o[3]))
                     k = np.sin(Q[..., 0] * 2.1 + Q[..., 2] * 1.7 + Q[..., 1])
                     return np.where(a > 1.02, np.where(k > 0.2, 2, 1), 0), [c, vine, lit]
-                things.append((1 + no * 0.01, 1 + no, "Letters", X, Y, s, _made(film, q, kind, tall, seed, c, _turn(0.0, 0.0), "none", paint)))
+                if fresh:
+                    climb = lambda a, b, d, front, o=o, vine=vine, lit=lit: ((lit if (a * 3 + b) % 5 < 2 else vine) if math.sin(0.55 * a + o[0] + 1.6 * math.sin(0.16 * b + o[1])) + math.sin(0.27 * b + o[2] + 1.2 * math.sin(0.5 * a + o[3])) > 1.15 else front)
+                    things.append((1 + no * 0.01, 1 + no, "Letters", X, Y, s, cut.clean(film, q, kind, tall, seed, c, None, 3, climb)))
+                else:
+                    things.append((1 + no * 0.01, 1 + no, "Letters", X, Y, s, _made(film, q, kind, tall, seed, c, _turn(0.0, 0.0), "none", paint)))
                 A, wd, foot, room = _letter(q, kind, tall, seed)
                 taken = []
                 for _ in range(200):                                          # flowers sit on its front, most of them at its edge
-                    if len(taken) >= (3 if not logo else 14):
+                    if len(taken) >= ((5 if fresh else 3) if not logo else 14):
                         break
                     a, b = g.uniform(0, wd), g.uniform(0, high)
                     i, j = int((a + room) * FINE), int((b + foot) * FINE)
@@ -376,21 +415,45 @@ def brick_bloom(rng, W, H, pal=None):
                     dx, dy = iso.P(a - wd / 2, 1.6, b - high / 2)
                     pc_, ph, R = g.choice(petals), g.random(), g.choice([1.0, 0.8, 1.2])
                     grow = 1.0 + (0.10 * math.sin(film.glide(3, 1, ph)) if film.live else 0.0)
-                    things.append((2 + no * 0.01, 1000 + no * 40 + len(taken), "Front", X + dx * s, Y + dy * s, s * 0.52 * R * grow, lambda pc_=pc_, ph=ph: _flower(film, look, pc_, ph)))
+                    things.append((2 + no * 0.01, 1000 + no * 40 + len(taken), "Front", X + dx * s, Y + dy * s, s * (0.52 if not fresh else 0.40) * R * grow, lambda pc_=pc_, ph=ph: _flower(film, look, pc_, ph)))
                 no += 1
             x += w
-    for i in range(int(7 * (W * H / m ** 2) ** 0.7)):                         # butterflies
+    if fresh:                                                                 # flowers and leaves grow in from two corners
+        g = random.Random(seed + 5)
+        for k, (cx, cy, dx, dy) in enumerate(((0, 0, 1, 1), (W, H, -1, -1), (W, 0, -1, 1), (0, H, 1, -1))):
+            much = 1.0 if k < 2 else 0.55
+            for i in range(int(15 * much) + 3):
+                a, r = g.uniform(0.02, 0.98) * math.pi / 2, m * 0.31 * much * g.uniform(0.0, 1.0) ** 0.7
+                X, Y = cx + dx * r * math.cos(a) * 1.25, cy + dy * r * math.sin(a)
+                ph, q = g.random(), g.uniform(0.75, 1.25) * (1.25 - 0.55 * r / (m * 0.31))
+                Y += m * 0.004 * math.sin(film.glide(4, 1, ph))
+                if i % 5 < 2:
+                    a = math.atan2(dy * math.sin(a), dx * math.cos(a)) + g.uniform(-0.5, 0.5)
+
+                    def leaf(d, name_, X, Y, z, a=a, c=g.choice([green, shade(green, 0.14), shade(green, -0.14)])):
+                        ca, sa = math.cos(a), math.sin(a)
+                        P = [(t, 0.30 * math.sin(math.pi * t) ** 0.8) for t in (i / 10 for i in range(11))]
+                        f = lambda x, y: (X + z * (x * ca - y * sa), Y + z * (x * sa + y * ca))
+                        d.add(name_, Shape(polygon([f(x, y) for x, y in P] + [f(x, -y) for x, y in reversed(P)]), fill=c))
+                        d.add(name_, Shape(polygon([f(x, y) for x, y in P] + [f(1, 0), f(0, 0)]), fill=shade(c, -0.12)))
+                    things.append((-2 + i * 0.001, 1500 + k * 40 + i, "Behind", X, Y, m * 0.15 * q, lambda leaf=leaf: (None, leaf)))
+                    continue
+                c = g.choice(petals)
+                c = c if _far(c, bg) > 90 else petals[0]
+                things.append((-1 + i * 0.001, 1500 + k * 40 + i, "Behind", X, Y, m / 95 * q, lambda c=c, ph=ph: _flower(film, look, c, ph)))
+    wings = [c for c in (petals if not fresh else [*petals, "#FF9A1E", "#4FB3FF"]) if not fresh or _far(c, "#FFFFFF") > 150 and _far(c, bg) > 120] or petals
+    for i in range(int((7 if not fresh else 5) * (W * H / m ** 2) ** 0.7)):                         # butterflies
         ph, q = dice.random(), dice.choice([0.7, 0.9, 1.2])
         a = film.glide(9, dice.choice([-1, 1]), ph)
         cx, cy = W * dice.uniform(0.08, 0.92), H * dice.choice([dice.uniform(0.08, 0.26), dice.uniform(0.74, 0.92)])
         X, Y = cx + m * 0.09 * math.cos(a), cy + m * 0.05 * math.sin(2 * a)
-        c, two = dice.sample(petals, 2) if len(petals) > 1 else (petals[0], "#FFFFFF")
+        c, two = dice.sample(wings, 2) if len(wings) > 1 else (wings[0], "#FFFFFF")
         c = c if _far(c, bg) > 110 else shade(c, -0.35)
         things.append((6 + i * 0.01, 600 + i, "Front", X, Y, m / 190 * q, lambda c=c, two=two, ph=ph: _butterfly(film, c, two, ph)))
     for i in range(int(20 * W * H / m ** 2)):                                 # loose flowers, and petals that come down
         ph, q = dice.random(), dice.uniform(0.18, 0.5)
-        X = W * dice.random() + m * 0.03 * math.sin(film.glide(5, 1, ph))
-        Y = (dice.random() + (film.now if film.live else 0.0)) % 1.0 * H * 1.16 - H * 0.08
+        X = W * dice.random() + m * 0.03 * math.sin(film.flow(5, 1, ph))
+        Y = (dice.random() + (film.free if film.live else 0.0)) % 1.0 * H * 1.16 - H * 0.08
         c = mix(dice.choice(petals), bg, 0.5 - 0.6 * q)
         things.append((-5 + q, 700 + i, "Behind", X, Y, m / 150 * q, _thin(film, lambda c=c, ph=ph: _flower(film, look, c, ph))))
     _lay(doc, film, things)
@@ -421,8 +484,13 @@ def brick_parade(rng, W, H, pal=None):
         _back(doc, rng, film, bg, [mix(bg, "#FFFFFF", 0.7), mix(bg, "#FFB37A", 0.5), mix(bg, "#7A9CFF", 0.4)], W, H, ["clouds", "clouds", "rays", "plain"])
     seed, m = rng.randrange(10 ** 6), min(W, H)
     letters = [q for q in _names(word_) if q != " "]
-    tall = 26 if logo else 14
-    k = 0.86                                                                  # how large the animals are beside the letters
+    fresh = new()
+    if fresh:
+        kind = _pick("brk_type", rng.choice(["round", "round", "chunky", "block"]))
+        kind = kind if kind in FACES else "round"
+        cols = cut.lively(rng, cols, _RIDE[land][0])
+    tall = 26 if logo else 17 if fresh else 14
+    k = 0.95 if fresh else 0.86                                                                  # how large the animals are beside the letters
     who = [q for q in ANIMALS if q in PARADE]
     dice = random.Random(rng.random())
     dice.shuffle(who)
@@ -435,7 +503,7 @@ def brick_parade(rng, W, H, pal=None):
         mx, my = (min(X) + max(X) + 1) / 2, (min(Y) + max(Y) + 1) / 2
         back = max((z for x, y, z in vox if abs(x + 0.5 - mx) < 2.6), default=max(Z)) + 1
         beasts.append((vox, mx, my, back * BRICK * k, (max(X) - min(X) + 1) * k))
-    wide = [max(b[4] + 1.5, _letter(q, kind, tall, seed)[1] + 3) for q, b in zip(letters, beasts)]
+    wide = [max(b[4] + 1.5, _letter(q, kind, tall, seed)[1] + (3 if not fresh else 4)) for q, b in zip(letters, beasts)]
     total = sum(wide)
     up = max(b[3] for b in beasts)
     s = min(W * 0.92 / ((total + 14) * iso.C30), H * 0.90 / ((total + 8) * iso.S30 + tall + up)) * min(1.4, max(0.5, p.logo_size))
@@ -464,6 +532,8 @@ def brick_parade(rng, W, H, pal=None):
         things.append((-5 + u / 10000, 5000 + i, "Behind", X, Y, s, _thin(film, lambda no=i % period: path(no))))
     ink = [c for c in _apart(cols, _RIDE[land][0], 0.12) if _far(c, _RIDE[land][0]) > 120 and _far(c, bg) > 90] or ["#E8322E", "#1C6FD0", "#FFD21F"]
     ink = ink if len(ink) > 1 else ink + [shade(ink[0], -0.35 if luminance(ink[0]) > 0.3 else 0.4)]
+    if fresh:                                                                 # each in the shade of its load
+        ink = dice.sample(ink, len(ink))
     u = -total / 2
     for i, (q, w, b) in enumerate(zip(letters, wide, beasts)):
         vox, mx, my, back, _w = b
@@ -478,7 +548,7 @@ def brick_parade(rng, W, H, pal=None):
             q_.draw(Kit(d, size, X - px * size, Y - py * size, name_), None)
         things.append((1 + i * 0.02, 10 + 2 * i, "Behind", X, Y, s * k, lambda beast=beast: (None, beast)))
         X, Y = at(u + w / 2, 0, back + tall / 2)
-        things.append((1.01 + i * 0.02, 11 + 2 * i, "Letters", X, Y - 0.9 * s * hop - 0.5 * s * max(0.0, math.sin(film.glide(1.1, 2, i * 0.42 - 0.12))), s, _made(film, q, kind, tall, seed, ink[i % len(ink)], _turn(0.0, 0.0))))
+        things.append((1.01 + i * 0.02, 11 + 2 * i, "Letters", X, Y - 0.9 * s * hop - 0.5 * s * max(0.0, math.sin(film.glide(1.1, 2, i * 0.42 - 0.12))), s, _made(film, q, kind, tall, seed, ink[i % len(ink)], _turn(0.0, 0.0)) if not fresh else cut.clean(film, q, kind, tall, seed, ink[i % len(ink)], cut.rim(ink[i % len(ink)]))))
         u += w
     _lay(doc, film, things, 0)
     _parts(doc, film, W, H, [])
@@ -492,10 +562,10 @@ PARADE = ("dinosaur", "elephant", "turtle", "rabbit", "penguin", "dog", "pig", "
 
 # ------------------------------------------------------------------ letters as areas (toy_plush, toy_treats)
 def _off(A, by, round_=True):
-    o = pc.PyclipperOffset(2.0, 0.004 * SC * 4)
+    o = pc.PyclipperOffset(2.0, 0.0006 * SC)
     try:
         o.AddPaths(A, pc.JT_ROUND if round_ else pc.JT_MITER, pc.ET_CLOSEDPOLYGON)
-        return [r for r in o.Execute(by * SC) if len(r) > 2]
+        return [q for r in o.Execute(by * SC) if abs(pc.Area(r)) > 2e-5 * SC * SC for q in (pc.CleanPolygon(r, 0.0012 * SC),) if len(q) > 2]
     except pc.ClipperException:
         return []
 
@@ -585,7 +655,7 @@ def _inside(A, g, n, x1, high):
         if len(out) >= n:
             break
         x, y = g.uniform(0, x1), -g.uniform(-0.05, high)
-        if light.inside(A, x, y) or (sum(1 for r in A if pc.PointInPolygon((int(x * SC), int(y * SC)), r)) % 2 == 1):
+        if (sum(1 for r in A if pc.PointInPolygon((int(x * SC), int(y * SC)), r)) % 2 == 1):
             out.append((x, y))
     return out
 
@@ -625,6 +695,9 @@ def _moved(film, how, no, X, Y, w, s, high):
             a += 0.075 * math.sin(film.glide(3, 1, no * 0.17))
         elif how == "breathe":
             sx = sy = 1 + 0.035 * math.sin(film.glide(2.6, 1, -no * 0.11))
+    if film.live and film.held:
+        a += film.off(0.012)
+        X, Y = X + film.off(0.006) * s, Y + film.off(0.006) * s
     ca, sa = math.cos(a), math.sin(a)
     cx, cy = X + w / 2, Y - up * s
 
@@ -634,10 +707,17 @@ def _moved(film, how, no, X, Y, w, s, high):
     return at
 
 
+def _path(area, at):
+    out = Path()
+    for r in area:
+        out.extend(polygon([at(x / SC, y / SC) for x, y in r]))
+    return out
+
+
 def _put(doc, layer, A, at, c):
     A = [r for r in A if len(r) > 2]
     if A:
-        doc.add(layer, Shape(light.path(A, at), fill=c, evenodd=True))
+        doc.add(layer, Shape(_path(A, at), fill=c, evenodd=True))
 
 
 def _bar(x, y, dx, dy, long, thick):
@@ -672,14 +752,17 @@ def toy_plush(rng, W, H, pal=None):
     how = _pick("toy_hop", rng.choice(["bounce", "sway", "sway", "breathe"]))
     kind = _pick("brk_type", rng.choice(["round", "round", "puffy", "chunky", "groovy"]))
     kind = kind if kind in ("round", "puffy", "chunky", "groovy", "slab") else "round"
+    fresh = new()
+    if fresh and params.get().brk_type == "auto":
+        kind = "round"
     doc = Doc(W, H, bg)
-    use = _apart(cols, bg, 0.14)
+    use = _apart(cols if not fresh else cut.lively(rng, cols, bg), bg, 0.14)
     use = [c for c in use if _far(c, bg) > 100] or [shade(bg, -0.5 if luminance(bg) > 0.4 else 0.5)]
     use = use if len(use) > 1 else use + [mix(use[0], "#FFFFFF", 0.4)]
     if look == "denim":
         use = ["#3F6CA8", "#2F5488", "#6B93C4", "#274672"] if luminance(bg) > 0.16 else ["#6B93C4", "#4F7DB8", "#8FB0D8"]
     _back(doc, rng, film, bg, use, W, H, ["plain", "plain", "dots", "clouds", "rays", "ribbons", "bubbles"])
-    s, high, L = _stage(rng, W, H, word_, kind)
+    s, high, L = _stage(rng, W, H, word_, kind) if not fresh else _stage(rng, W, H, word_, kind, 0.93, 0.02)
     for q in ("Shadow", "Behind", "Letters"):
         doc.layer(q)
     _awake(doc, "Shadow", film)
@@ -748,8 +831,8 @@ def toy_plush(rng, W, H, pal=None):
                 doc.add(layer, Shape(smooth_closed([at(ex + d * 0.165 * k + 0.030 * k * math.cos(TAU * i / 10), ey + 0.055 * k + 0.019 * k * math.sin(TAU * i / 10)) for i in range(10)]), fill=mix(c, "#FF5A7A", 0.55)))
             smile = [(ex + 0.045 * k * math.cos(math.pi * i / 6), ey + 0.038 * k + 0.030 * k * math.sin(math.pi * i / 6)) for i in range(7)]
             doc.add(layer, Shape(polygon([at(*q_) for q_ in smile] + [at(a, b - 0.012) for a, b in reversed(smile)]), fill=ink))
-    for i in range(int(9 * W * H / m ** 2)):                                  # little cushions about it
-        q, ph = dice.uniform(0.22, 0.42), dice.random()
+    for i in range(int((9 if not fresh else 12) * W * H / m ** 2)):           # little cushions about it
+        q, ph = dice.uniform(0.22, 0.42) if not fresh else dice.uniform(0.34, 0.66), dice.random()
         x, y = W * dice.random(), H * dice.choice([dice.uniform(0.04, 0.17), dice.uniform(0.83, 0.96)])
         y += m * 0.012 * math.sin(film.glide(4, 1, ph))
         shape = dice.choice(["heart", "star", "round"])
@@ -771,12 +854,22 @@ def toy_plush(rng, W, H, pal=None):
         eyes = None
         if face == "yes" or face == "some" and no % 2 == seed % 2:            # where it is broadest there is room for a face
             best, B = None, _off(A, -0.125)
-            for _ in range(160):
+            if fresh:                                                         # as near its middle as there is room for one
+                far = [(d, C) for d in (0.150, 0.130, 0.115, 0.095) for C in (_off(A, -d),) if C]
+                for d, C in far:
+                    spots = [(x, -y) for x in (x1 * (i + 0.5) / 24 for i in range(24)) for y in (high * (0.30 + 0.62 * j / 22) for j in range(23)) if all(sum(1 for r in C if pc.PointInPolygon((int((x + e * d * 0.55) * SC), int(-y * SC)), r)) % 2 for e in (-1, 0, 1))]
+                    if spots:
+                        x, y = min(spots, key=lambda q: abs(q[0] - x1 / 2) * 1.2 + abs(-q[1] - high * 0.66))
+                        eyes = (x, y - 0.02, min(1.25, d / 0.112))
+                        break
+            for _ in range(160 if not eyes else 0):
                 x, y = g.uniform(0, x1), -g.uniform(0.15, high * 0.95)
                 if all(sum(1 for r in B if pc.PointInPolygon((int((x + d) * SC), int((y + e) * SC)), r)) % 2 for d in (-0.05, 0.05) for e in (0.0, 0.03)):
                     k = -abs(x - x1 / 2) * 0.6 + (-y) * 0.7
                     best = max(best or (-9, 0, 0), (k, x, y))
-            if best is None:
+            if eyes:
+                pass
+            elif best is None:
                 for _ in range(160):
                     x, y = g.uniform(0, x1), -g.uniform(0.1, high * 0.95)
                     if sum(1 for r in _off(A, -0.075) if pc.PointInPolygon((int(x * SC), int(y * SC)), r)) % 2:
@@ -800,11 +893,14 @@ def toy_treats(rng, W, H, pal=None):
     top = _pick("toy_on", rng.choice(["sprinkles", "sprinkles", "pearls", "stars", "lines"]))
     kind = _pick("brk_type", rng.choice(["round", "round", "chunky", "puffy", "groovy"]))
     kind = kind if kind in ("round", "puffy", "chunky", "groovy", "slab") else "round"
+    fresh = new()
+    if fresh and params.get().brk_type == "auto":
+        kind = rng.choice(["round", "round", "chunky"])
     doc = Doc(W, H, bg)
-    use = [c for c in _apart(cols, bg, 0.12) if _far(c, bg) > 90 and luminance(c) > 0.04] or ["#FF7AB8", "#7ADBE8", "#FFD36E"]
+    use = [c for c in _apart(cols if not fresh else cut.lively(rng, cols, bg), bg, 0.12) if _far(c, bg) > 90 and luminance(c) > 0.04] or ["#FF7AB8", "#7ADBE8", "#FFD36E"]
     use = use if len(use) > 1 else use + [mix(use[0], "#FFFFFF", 0.45)]
-    _back(doc, rng, film, bg, use, W, H, ["plain", "plain", "dots", "rays", "rings", "ribbons", "bubbles", "swirl"])
-    s, high, L = _stage(rng, W, H, word_, kind, gap=0.16)
+    _back(doc, rng, film, bg, use, W, H, ["plain", "plain", "dots", "rays", "rings", "ribbons", "bubbles", "swirl"] if not fresh else ["plain", "dots", "rays", "rings", "swirl"])
+    s, high, L = _stage(rng, W, H, word_, kind, 0.88 if not fresh else 0.93, 0.16)
     for q in ("Shadow", "Behind", "Letters"):
         doc.layer(q)
     _awake(doc, "Shadow", film)
@@ -835,6 +931,7 @@ def toy_treats(rng, W, H, pal=None):
             for r in base:
                 P, a, b = _along(r, 0.030), g.uniform(0, 6), g.uniform(0, 6)
                 e = 0.016 if look != "donut" else 0.024
+                e *= min(1.0, len(P) / 45) ** 2 if fresh else 1.0               # (small holes stay round)
                 R = []
                 for i, (x, y, dx, dy) in enumerate(P):
                     k = i / len(P) * TAU
@@ -899,8 +996,8 @@ def toy_treats(rng, W, H, pal=None):
             Z = _op(_stripes(glaze, 0.12, 0.026, 0.45, x1, tall_), _off(glaze, -0.020), "and")
             _put(doc, layer, _slide(Z, 0.003, 0.008), at, shade(c, -0.22))
             _put(doc, layer, Z, at, mix(c, "#FFFFFF", 0.75) if luminance(c) < 0.7 else use[0] if use[0] != c else use[1])
-    for i in range(int(10 * W * H / m ** 2)):                                 # small round ones about it
-        q, ph = dice.uniform(0.5, 1.0), dice.random()
+    for i in range(int((10 if not fresh else 14) * W * H / m ** 2)):          # small round ones about it
+        q, ph = dice.uniform(0.5, 1.0) if not fresh else dice.uniform(0.9, 1.7), dice.random()
         x, y = W * dice.random(), H * dice.choice([dice.uniform(0.04, 0.17), dice.uniform(0.83, 0.96)])
         y += m * 0.012 * math.sin(film.glide(4, 1, ph))
         O = [(int((0.5 + 0.36 * math.cos(TAU * k / 36)) * SC), int((-0.5 + 0.36 * math.sin(TAU * k / 36)) * SC)) for k in range(36)]
@@ -911,8 +1008,8 @@ def toy_treats(rng, W, H, pal=None):
         baked([O, I] if look == "donut" else [O], turn_, use[i % len(use)], "Behind", random.Random(seed + i), 1.0, 1.0, True)
     for i in range(int(60 * W * H / m ** 2)):                                 # sprinkles that rain
         x, y, q, c = dice.random(), dice.random(), dice.uniform(0.4, 1.0), dice.choice(BITS)
-        a = dice.uniform(0, TAU) + (film.glide(4, 1 if i % 2 else -1) if film.live else 0.0)
-        X, Y = W * x, (y + (film.now * (1 + round(q)) if film.live else 0.0)) % 1.0 * H * 1.06 - H * 0.03
+        a = dice.uniform(0, TAU) + (film.flow(4, 1 if i % 2 else -1) if film.live else 0.0)
+        X, Y = W * x, (y + (film.free * (1 + round(q)) if film.live else 0.0)) % 1.0 * H * 1.06 - H * 0.03
         doc.add("Shadow", Shape(polygon([(X + u, Y + v) for u, v in _bar(0, 0, math.cos(a), math.sin(a), m * 0.012 * q, m * 0.0065 * q)]), fill=mix(c, bg, 0.35 + 0.3 * (1 - q))))
     for q, no, X, Y, w in L:
         A, x1 = _area(q, kind)
@@ -946,6 +1043,15 @@ def toy_domino(rng, W, H, pal=None):
     ox, oy = W / 2 - (max(X) + min(X)) / 2 * s, H / 2 - (max(Y) + min(Y)) / 2 * s + 0.5 * s
     use = [c for c in _apart([*cols, "#FBFAF5"], bg, 0.10) if _far(c, bg) > 130] or ["#E8322E", "#FFD21F", "#1C6FD0"]
     use = use if len(use) > 1 else use + [mix(use[0], "#FFFFFF" if luminance(use[0]) < 0.5 else "#000000", 0.4)]
+    fresh, field = new(), None
+    if fresh:                                                                 # one strong colour all round, and what is told from it
+        use = cut.lively(rng, cols, bg)
+        if ground == "yes":
+            field = rng.choice([c for c in use if luminance(c) < 0.45] or use)
+            bg = shade(field, -0.45)
+            use = [c for c in (*use, "#FFFFFF", "#FFD21F") if _far(c, field) > 230] or ["#FFFFFF"]
+            use = use if ink == "each" else ["#FFFFFF", *use]
+            use = use if len(use) > 1 else use + ["#FFE36B"]
     doc = Doc(W, H, bg)
     doc.layer("Shadow")
     doc.layer("Letters")
@@ -959,6 +1065,8 @@ def toy_domino(rng, W, H, pal=None):
     places = []
     if ground == "yes":
         quiet = [mix(bg, "#FFFFFF", 0.10), mix(bg, "#FFFFFF", 0.17)] if luminance(bg) < 0.3 else [mix(bg, "#FFFFFF", 0.35), mix(bg, "#000000", 0.05)]
+        if field:
+            quiet = [field, shade(field, -0.07)]
         near = set(cells)
         for u in range(-reach, reach):
             for v in range(-reach, reach):
@@ -988,7 +1096,7 @@ def toy_domino(rng, W, H, pal=None):
     for u, v, c, word_cell in sorted(places, key=lambda q: (q[0] + q[1], q[0])):
         f = fallen(u, v)
         way = -1 if how == "middle" and u < 0 else 1
-        a = lie * f * way
+        a = (lie * f + (film.off(0.035) if film.live and film.held else 0.0)) * way
         ca, sa = math.cos(a), math.sin(a)
         hinge = u + 0.5 + way * thick / 2                                     # it turns over its lower edge
         P = {}
@@ -1032,8 +1140,8 @@ OPTIONS = (
     (("brick_balloons",), [("brk_lift", "Carried by", {**_ANY, **LIFTS}), ("brk_sky", "The sky", {**_ANY, **SKIES}), _TYPE, *_SPARK, FILM, _COLORS, _TONE, _FINISH]),
     (("brick_cake",), [("brk_cake", "The cake", {**_ANY, **CAKES}), _TYPE, _SCENE, _SPARK[0], FILM, _COLORS, _BACK, _TONE, _FINISH]),
     (("brick_bloom",), [("brk_bloom", "Flowers", {**_ANY, **BLOOMS}), _TYPE, ("brk_ink", "The letters", {**_ANY, "leaf": "Green, or like bark", "white": "White", "each": "Every letter another color", "one": "One color", "gold": "Gold"}), _SCENE, FILM, _COLORS, _TONE, _FINISH]),
-    (("brick_parade",), [("brk_ride", "Through", {**_ANY, **RIDES}), _TYPE, *_SPARK, _COLORS, _TONE, _FINISH]),
-    (("toy_plush",), [("toy_cloth", "Sewn from", {**_ANY, **PLUSH}), ("toy_face", "Faces", {**_ANY, "yes": "Every letter has one", "some": "Some have one", "no": "None"}), _FLAT, _HOP, _SCENE, _COLORS, _BACK, _TONE]),
-    (("toy_treats",), [("toy_treat", "Made of", {**_ANY, **TREATS}), ("toy_on", "On top", {**_ANY, "sprinkles": "Sprinkles", "pearls": "Sugar pearls", "stars": "Little stars", "lines": "Lines of icing", "none": "Nothing"}), _FLAT, _HOP, _SCENE, _COLORS, _BACK, _TONE]),
-    (("toy_domino",), [("toy_fall", "They fall", {**_ANY, **FALLS}), ("toy_field", "Dominoes all round", {**_ANY, "yes": "Yes", "no": "No"}), ("toy_pips", "Dots on them", {**_ANY, "yes": "Yes", "no": "No"}), ("brk_face", "Letters", {**_ANY, **more.FACES}), ("brk_ink", "Their color", {**_ANY, "one": "One color", "each": "Every letter another color", "fade": "Fades through the word", "white": "White", "gold": "Gold"}), _COLORS, _BACK, _TONE]),
+    (("brick_parade",), [("brk_ride", "Through", {**_ANY, **RIDES}), _TYPE, *_SPARK, FILM, _COLORS, _TONE, _FINISH]),
+    (("toy_plush",), [("toy_cloth", "Sewn from", {**_ANY, **PLUSH}), ("toy_face", "Faces", {**_ANY, "yes": "Every letter has one", "some": "Some have one", "no": "None"}), _FLAT, _HOP, FILM, _SCENE, _COLORS, _BACK, _TONE]),
+    (("toy_treats",), [("toy_treat", "Made of", {**_ANY, **TREATS}), ("toy_on", "On top", {**_ANY, "sprinkles": "Sprinkles", "pearls": "Sugar pearls", "stars": "Little stars", "lines": "Lines of icing", "none": "Nothing"}), _FLAT, _HOP, FILM, _SCENE, _COLORS, _BACK, _TONE]),
+    (("toy_domino",), [("toy_fall", "They fall", {**_ANY, **FALLS}), FILM, ("toy_field", "Dominoes all round", {**_ANY, "yes": "Yes", "no": "No"}), ("toy_pips", "Dots on them", {**_ANY, "yes": "Yes", "no": "No"}), ("brk_face", "Letters", {**_ANY, **more.FACES}), ("brk_ink", "Their color", {**_ANY, "one": "One color", "each": "Every letter another color", "fade": "Fades through the word", "white": "White", "gold": "Gold"}), _COLORS, _BACK, _TONE]),
 )

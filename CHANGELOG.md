@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.325.0
+
+- **Stop motion for all toy brick styles**: in videos everything now stands still for a moment and is then moved on, a little off each time, as if real bricks were moved by hand between two pictures. What falls by itself (falling bricks, confetti, petals, sprinkles) goes on smoothly. "Look of the movement" in the options: stop motion, finer steps, or smooth.
+- Five new toy brick designs that need no word: **toy gears** that turn each other, **twisted towers** of turned plates, **toy tiles** as a kaleidoscope, **colored layers** cut open (hills, craters, ripples, a canyon, a heart), and **shapes that float together** (rings, stars, hearts, bolts, springs, cubes).
+- The balloons, cake, flowers, animal parade, plush, sweets and dominoes from 1.321 are redone: letters cut clean with a white edge, glossy balloons on real strings, bright colors, flames, flowers in the corners, faces in the middle, no more burrs on round letters. A balloon video takes seconds instead of minutes.
+- Designs you made before keep their old look.
+
 ## 1.324.0
 
 Bling lettering, heavier and less like a cartoon.

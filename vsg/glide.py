@@ -2,10 +2,36 @@
 every thing is drawn once for each new shape, as a cut-out twice as fine as the video, and then only laid down where it is at the moment.
 A style that takes part puts each thing on a layer of its own and tells where it is (tell); asked only for the places (ONLY), it draws nothing."""
 import contextvars
+import math
+import random
 
-STYLES = {"brick_blob", "brick_lava", "brick_planets", "brick_drift", "brick_waves", "brick_rain", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_isles", "brick_echo", "brick_burst", "brick_skyline", "brick_train", "brick_sea", "brick_rows", "brick_balloons", "brick_cake", "brick_bloom", "brick_parade"}
+STYLES = {"brick_blob", "brick_lava", "brick_planets", "brick_drift", "brick_waves", "brick_rain", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_isles", "brick_echo", "brick_burst", "brick_skyline", "brick_train", "brick_sea", "brick_rows", "brick_balloons", "brick_cake", "brick_bloom", "brick_parade", "brick_afloat", "brick_layers"}
 ONLY = contextvars.ContextVar("glide_only", default=False)
 _POSE = {}                                                                     # per worker: the cut-outs of the shape shown now
+
+
+_BEAT = {"n": None}                                                            # which picture of a film made by hand this is; None: it runs smoothly
+
+
+def beat(n):
+    _BEAT["n"] = n
+
+
+def _nudged(told, wide):
+    """Between two pictures somebody has moved every thing by hand: none stands quite as it stood. (Not what is large: the ground, a cake.)"""
+    n = _BEAT["n"]
+    if n is None:
+        return told
+    out = []
+    for q in told:
+        got = _POSE["cuts"].get(q[0])
+        if got is None or got[0].shape[1] / _POSE["k"] * q[3] / got[5] > 0.30 * wide:
+            out.append(q)
+            continue
+        g = random.Random(f"{q[0]} {n}")
+        far = min(q[3] * 0.16, wide * 0.0011)
+        out.append((*q[:1], q[1] + g.uniform(-far, far), q[2] + g.uniform(-far, far), *q[3:], math.radians(g.uniform(-0.7, 0.7))))
+    return out
 
 
 def tell(doc, pose, name=None, X=0.0, Y=0.0, size=1.0, part=None):
@@ -63,7 +89,7 @@ def _lay(out, told, dx, dy, s, only=None):
     import numpy as np
     k = _POSE["k"]
     h, w = out.shape[:2]
-    for name, X, Y, size, part in told:
+    for name, X, Y, size, part, *lean in told:
         got = _POSE["cuts"].get(name)
         if got is None or only and part not in (*only, "Front"):
             continue
@@ -71,11 +97,16 @@ def _lay(out, told, dx, dy, s, only=None):
         g = size / size0
         a = s * g / k
         bx, by = s * (X - dx + (x0 + dx - X0) * g), s * (Y - dy + (y0 + dy - Y0) * g)
-        l, t = max(0, int(bx) - 1), max(0, int(by) - 1)
-        r, b = min(w, int(bx + pic.shape[1] * a) + 2), min(h, int(by + pic.shape[0] * a) + 2)
+        more = int(abs(lean[0]) * max(pic.shape[:2]) * a) + 1 if lean else 0
+        l, t = max(0, int(bx) - 1 - more), max(0, int(by) - 1 - more)
+        r, b = min(w, int(bx + pic.shape[1] * a) + 2 + more), min(h, int(by + pic.shape[0] * a) + 2 + more)
         if r <= l or b <= t:
             continue
         M = np.array([[a, 0, bx - l + a / 2 - 0.5], [0, a, by - t + a / 2 - 0.5]], np.float64)
+        if lean:                                                              # turned a little about its middle
+            c, d, x, y = math.cos(lean[0]), math.sin(lean[0]), s * (X - dx) - l, s * (Y - dy) - t
+            R = np.array([[c, -d], [d, c]])
+            M = np.column_stack([R @ M[:, :2], R @ (M[:, 2] - [x, y]) + [x, y]])
         if only:
             c = cv2.warpAffine(pic[..., 3], M, (r - l, b - t), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
             spot = out[t:b, l:r]
@@ -119,7 +150,9 @@ def frame(mod, style, seed, W, H, mood, season, params, tt, act, secs, crop, rw)
     params = press.settle(params, style, seed)
     dressed = press.wanted(params) and press.takes(style)
     plain = press._with(params, NO_FX) if dressed else params
+    beat(None)
     now = _places(mod, style, seed, W, H, mood, season, plain, tt, act, secs)
+    n_ = _BEAT["n"]
     key = (style, seed, W, H, mood, repr(season), repr(plain), act, secs, crop, rw, now.pose)
     if _POSE.get("key") != key:
         _POSE.clear()
@@ -132,8 +165,9 @@ def frame(mod, style, seed, W, H, mood, season, params, tt, act, secs, crop, rw)
         cuts = {n: (*_cut_out(L, s * fine), *at[n][1:4]) for n, L in doc.layers if n in at and L}
         _POSE.update(key=key, page=np.asarray(render(page, rw, supersample=1 if page.shape_count() > 25000 else 2).convert("RGB")), cuts=cuts, s=s, k=s * fine,
                      window=(*(crop[:2] if crop else (0, 0)), doc.width, doc.height))
-    _POSE["told"] = getattr(now, "told", [])
     dx, dy, w, h = _POSE["window"]
+    beat(n_)
+    _POSE["told"] = _nudged(getattr(now, "told", []), max(w, h))
     out = _lay(_POSE["page"].copy(), _POSE["told"], dx, dy, _POSE["s"])
     parts = getattr(now, "parts", None)
     if parts:

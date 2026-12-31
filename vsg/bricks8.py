@@ -205,6 +205,7 @@ def rain(rng, W, H, pal=None):
     n = {"few": 3, "some": 5, "many": 8}.get(_pick("brk_layers", rng.choice(["some", "many", "many"])), 8)
     falls = _pick("brk_fall", rng.choice(["bricks", "bricks", "bricks", "mixed", "shapes"]))
     film = Film(rng)
+    film.fall()
     doc = Doc(W, H, bg)
     if film.live:
         glide.tell(doc, 0)                                                    # (nothing changes its shape: all is drawn once for the whole video)

@@ -1298,12 +1298,12 @@ _BACK = ("brk_back", "Background", {**_ANY, "light": "Light", "dark": "Dark"})
 OPTIONS = (
     (("brick_models",), [("brk_what", "What is built", {**_ANY, **{k: v[0] for k, v in THINGS.items()}}), _COLORS, _BACK]),
     (("brick_town", "brick_letters"), [_COLORS, _BACK]),
-    (("brick_rain",), [("brk_layers", "Depth", {**_ANY, "few": "3 layers", "some": "5 layers", "many": "8 layers"}), ("brk_fall", "What falls", {**_ANY, "bricks": "Bricks", "shapes": "Hearts, stars, planets", "mixed": "Bricks and shapes"}), _COLORS, _BACK, _TONE]),
+    (("brick_rain",), [("brk_layers", "Depth", {**_ANY, "few": "3 layers", "some": "5 layers", "many": "8 layers"}), ("brk_film", "Movement (video)", {**_ANY, "hand": "Stop motion, moved by hand", "twos": "Stop motion, finer steps", "smooth": "Smooth"}), ("brk_fall", "What falls", {**_ANY, "bricks": "Bricks", "shapes": "Hearts, stars, planets", "mixed": "Bricks and shapes"}), _COLORS, _BACK, _TONE]),
     (("brick_land",), [("brk_land", "Land", {**_ANY, "Island": "Green island", "Autumn": "Autumn", "Desert": "Desert", "Winter": "Winter", "Volcano": "Volcano", "Candy": "Candy"}), _BACK]),
     (("brick_waves",), [("brk_wave", "They stand in", {**_ANY, "swell": "Waves", "ripple": "Ripples", "hills": "Hills", "steps": "Pyramids", "spiral": "A whirl", "zigzag": "Zigzag", "drops": "Drops that cross", "bars": "Equalizer", "canyon": "Terraces", "heart": "Hearts that spread", "star": "Stars that spread", "weave": "Woven bumps"}),
                         ("brk_rise", "Built from", {**_ANY, "bricks": "Real bricks", "plates": "Flat plates (finer steps)", "towers": "Towers of bricks", "smooth": "Smooth columns (as before)"}),
                         ("brk_paint", "Colored", {**_ANY, **PAINTS}), ("brk_high", "How high", {**_ANY, **HIGHS}), ("brk_extra", "On the waves", {**_ANY, **EXTRAS}),
-                        ("brk_film", "Movement (video)", {**_ANY, "hand": "Choppy, as if by hand", "twos": "A little choppy", "smooth": "Smooth"}), _COLORS]),
+                        ("brk_film", "Movement (video)", {**_ANY, "hand": "Stop motion, moved by hand", "twos": "Stop motion, finer steps", "smooth": "Smooth"}), _COLORS]),
     (("brick_mosaic",), [("brk_picture", "Picture", {**_ANY, **{k: v[0] for k, v in PICTURES.items()}}), _COLORS]),
 )
 OPTIONS = tuple((styles, [*rows, _FINISH]) for styles, rows in OPTIONS)

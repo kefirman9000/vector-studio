@@ -1132,3 +1132,6 @@ GENERATORS.update(_bricks11.GENERATORS)
 from . import bricks12 as _bricks12  # noqa: E402  balloons, a cake, flowers, a parade; plush, sweets, dominoes
 STYLES.update(_bricks12.STYLES)
 GENERATORS.update(_bricks12.GENERATORS)
+from . import bricks13 as _bricks13  # noqa: E402  shapes afloat, turned plates, gears, layers, tiles
+STYLES.update(_bricks13.STYLES)
+GENERATORS.update(_bricks13.GENERATORS)

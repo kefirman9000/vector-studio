@@ -287,7 +287,7 @@ def brick_drift(rng, W, H, pal=None):
 
 STYLES = {"brick_planets": "Toy brick planets in space"}
 GENERATORS = {k: globals()[k] for k in STYLES}
-_FILM = ("brk_film", "Movement (video)", {**_ANY, "hand": "Choppy, as if by hand", "twos": "A little choppy", "smooth": "Smooth"})
+_FILM = ("brk_film", "Movement (video)", {**_ANY, "hand": "Stop motion, moved by hand", "twos": "Stop motion, finer steps", "smooth": "Smooth"})
 OPTIONS = (
     (("brick_planets",), [("brk_world", "Planets", {**_ANY, **WORLDS}), ("brk_float", "Where they are", {**_ANY, **{k: v[1] for k, v in PLACES.items() if k != "plate"}}), _FILM, _COLORS, _BACK, _FINISH]),
 )

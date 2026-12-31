@@ -20,7 +20,7 @@ from .core import Doc, luminance, mix, shade
 from .glide import ONLY
 
 TAU = math.tau
-FILM = ("brk_film", "Look of the movement (video)", {**_ANY, "hand": "Choppy, as if by hand", "twos": "A little choppy", "smooth": "Smooth"})
+FILM = ("brk_film", "Look of the movement (video)", {**_ANY, "hand": "Stop motion, moved by hand", "twos": "Stop motion, finer steps", "smooth": "Smooth"})
 FACES = {k: v for k, v in TYPES.items() if k in ("puffy", "chunky", "round", "slab", "groovy", "fat", "block", "poster")}
 _SPARK = [("brk_volt", "Lightning", {**_ANY, **more.VOLTS}), ("brk_burn", "Fire", {**_ANY, **more.BURNS})]
 CORES = {"earth": "Blue planet", "giant": "Gas giant", "rings": "Ringed planet", "moon": "Moon", "mirror": "Mirror ball", "smileys": "Smiley", "donuts": "Donut", "eyes": "Eyeball", "hearts": "Heart", "none": "Nothing"}

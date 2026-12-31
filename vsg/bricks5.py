@@ -42,11 +42,27 @@ class Film:
             many = max(1, round(RATES.get(o.rate, 8) * anim.seconds()))
             o.n = int(math.floor((t % 1.0) * many + 1e-6)) % many
             o.t = o.n / many
-        o.now = t % 1.0 if o.live else o.t                                    # where things are in space goes on without steps
+        o.now = o.free = t % 1.0 if o.live else o.t                           # where things are in space goes on without steps
+        p = params.get()
+        o.held = o.live and p.word_set >= 28 and o.rate != "smooth"
+        if o.held:                                                            # stop motion: they stand where the hand has put them, until the next picture;
+            o.now = o.t                                                       # only what falls by itself goes on (free), unless all of it was asked for
+            o.free = o.t if p.brk_film != "auto" else o.free
+        glide.beat(o.n if o.held else None)
         o.dice = random.Random(o.seed + 7919 * o.n)
 
     def off(o, much):
         return 0.0 if o.rate == "smooth" else o.dice.uniform(-much, much)
+
+    def fall(o):
+        """All of this falls: it goes on without steps."""
+        o.now = o.free
+        if o.now != o.t or params.get().brk_film == "auto":
+            glide.beat(None)
+
+    def flow(o, secs, way=1, ph=0.0):
+        """As glide, for what falls by itself."""
+        return TAU * (way * o.free * anim.per_loop(secs) + ph)
 
     def glide(o, secs, way=1, ph=0.0):
         """As round, but it never stands still."""
@@ -535,7 +551,7 @@ def brick_lava(rng, W, H, pal=None):
 
 STYLES = {"brick_blob": "Toy brick blobs (clay animation)", "brick_lava": "Toy brick lava lamp"}
 GENERATORS = {k: globals()[k] for k in STYLES}
-_FILM = ("brk_film", "Movement (video)", {**_ANY, "hand": "Choppy, as if by hand", "twos": "A little choppy", "smooth": "Smooth"})
+_FILM = ("brk_film", "Movement (video)", {**_ANY, "hand": "Stop motion, moved by hand", "twos": "Stop motion, finer steps", "smooth": "Smooth"})
 _SKIN = ("brk_skin", "Pattern", {**_ANY, **SKINS})
 OPTIONS = (
     (("brick_blob",), [("brk_place", "Where they are", {**_ANY, **{k: v[1] for k, v in PLACES.items()}}), ("brk_blob", "Shape", {**_ANY, "roll": "Lumpy blobs", "dance": "Merging blobs", "knot": "Winding knots", "morph": "Shape shifters"}), _SKIN, _FILM, _COLORS, _BACK, _FINISH]),

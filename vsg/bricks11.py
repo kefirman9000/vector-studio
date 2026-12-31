@@ -678,7 +678,7 @@ def toy_beads(rng, W, H, pal=None):
     hole = mix(paper, "#000000", 0.18)
     peg, dim_ = mix(paper, "#FFFFFF", 0.5) if luminance(paper) < 0.8 else "#FFFFFF", mix(paper, "#000000", 0.13)
     r = d / 2
-    now = film.now if film.live else None
+    now = (film.free if move == "drop" else film.now) if film.live else None
     ease = lambda q: (lambda q: q * q * (3 - 2 * q))(min(1.0, max(0.0, q)))
     for x in range(-nx // 2, nx // 2 + 1):
         for y in range(-ny // 2, ny // 2 + 1):
@@ -722,7 +722,7 @@ def toy_pegs(rng, W, H, pal=None):
     use = [bright(c) for c in _apart(cols, base, 0.25)] or ["#FF3E93", "#36C5E0", "#FFD21F"]
     low, high = min((c[1] for c in cells), default=0), max((c[1] for c in cells), default=1)
     WHEEL = ["#FF3B4E", "#FF9A1E", "#FFE23A", "#3BE06A", "#2FC4FF", "#7A6BFF", "#FF5AD0"]
-    now = film.now if film.live else None
+    now = film.free if film.live else None       # (lamps switch by themselves)
     secs = anim.seconds()
     turns = max(1, round(secs / 3))
     doc = Doc(W, H, base)
@@ -905,7 +905,7 @@ def toy_balls(rng, W, H, pal=None):
             x = W * dice.choice([dice.uniform(-0.02, 0.05), dice.uniform(0.95, 1.02)])
         ph = dice.random()
         if now is not None:
-            y = (y + now * (1 + round(d)) * (H + 6 * r)) % (H + 6 * r) - 3 * r if move == "rain" else y + 1.2 * r * math.sin(film.glide(4, 1, ph))
+            y = (y + film.free * (1 + round(d)) * (H + 6 * r)) % (H + 6 * r) - 3 * r if move == "rain" else y + 1.2 * r * math.sin(film.glide(4, 1, ph))
         _ball(doc, "Front" if near else "Behind", x, y, r, dice.choice(use), look, ph + (now or 0) * (1 if ph > 0.5 else -1), 0.0 if near else 0.62 * (1 - d), bg)
     for layer, x, y, r, c, q1, ph in sorted(B, key=lambda q: (q[0], q[2])):
         spin = 0.0
@@ -1133,11 +1133,11 @@ _INK = ("brk_ink", "Their color", {**_ANY, "one": "One color", "each": "Every le
 _MIX = ("brk_ink", "Their color", {**_ANY, "mixed": "All mixed", "each": "Every letter another color", "fade": "Fades from top to bottom", "white": "White", "gold": "Gold"})
 _SIGNS = ("toy_signs", "Little pictures", {**_ANY, **SIGNS})
 OPTIONS = (
-    (("brick_train",), [("brk_ride", "Through", {**_ANY, **RIDES}), _TYPE, *_SPARK, _COLORS, _TONE, _FINISH]),
+    (("brick_train",), [("brk_ride", "Through", {**_ANY, **RIDES}), _TYPE, *_SPARK, FILM, _COLORS, _TONE, _FINISH]),
     (("brick_sea",), [("brk_sea", "The water", {**_ANY, **SEAS}), ("brk_swim", "Who swims there", {**_ANY, **SWIMS}), _TYPE, _SPARK[0], FILM, _COLORS, _TONE, _FINISH]),
-    (("brick_rows",), [("brk_run", "They move (video)", {**_ANY, **RUNS}), ("brk_rows", "Colored", {**_ANY, **ROWS}), ("brk_many", "How many rows", {**_ANY, "few": "A few", "some": "Some", "many": "Many"}), _TYPE, *_SPARK, _COLORS, _BACK, _TONE, _FINISH]),
-    (("toy_beads",), [("toy_bead", "Laid from", {**_ANY, **BEADS}), ("toy_board", "Around it", {**_ANY, **BOARDS}), _SIGNS, _FACE, _INK, ("toy_go", "They move (video)", {**_ANY, **{k: v for k, v in GOES.items() if k != "blink"}}), _COLORS, _BACK, _TONE]),
+    (("brick_rows",), [("brk_run", "They move (video)", {**_ANY, **RUNS}), ("brk_rows", "Colored", {**_ANY, **ROWS}), ("brk_many", "How many rows", {**_ANY, "few": "A few", "some": "Some", "many": "Many"}), _TYPE, *_SPARK, FILM, _COLORS, _BACK, _TONE, _FINISH]),
+    (("toy_beads",), [("toy_bead", "Laid from", {**_ANY, **BEADS}), ("toy_board", "Around it", {**_ANY, **BOARDS}), _SIGNS, _FACE, _INK, ("toy_go", "They move (video)", {**_ANY, **{k: v for k, v in GOES.items() if k != "blink"}}), FILM, _COLORS, _BACK, _TONE]),
     (("toy_pegs",), [("toy_light", "The light (video)", {**_ANY, **LIGHTS}), _SIGNS, ("toy_frame", "Lights round the page", {**_ANY, "yes": "Yes", "no": "No"}), _FACE, _INK, _COLORS, _TONE]),
-    (("toy_balls",), [("toy_ball", "Filled with", {**_ANY, **BALLS}), _SOLID, _MIX, ("toy_roll", "They move (video)", {**_ANY, **ROLLS}), _SCENE, _COLORS, _BACK, _TONE]),
-    (("toy_cubes",), [("toy_cube", "Built from", {**_ANY, **CUBES}), _MIX, ("toy_shake", "They move (video)", {**_ANY, **SHAKES}), _SCENE, _COLORS, _BACK, _TONE]),
+    (("toy_balls",), [("toy_ball", "Filled with", {**_ANY, **BALLS}), _SOLID, _MIX, ("toy_roll", "They move (video)", {**_ANY, **ROLLS}), FILM, _SCENE, _COLORS, _BACK, _TONE]),
+    (("toy_cubes",), [("toy_cube", "Built from", {**_ANY, **CUBES}), _MIX, ("toy_shake", "They move (video)", {**_ANY, **SHAKES}), FILM, _SCENE, _COLORS, _BACK, _TONE]),
 )
