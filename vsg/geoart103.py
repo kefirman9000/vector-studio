@@ -1177,7 +1177,8 @@ def _dots(d, cols, rows):
     from .geoart99 import _set
     P = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in cl], np.uint8)[I]
     own = ([d["top"], d["rim"]] if "U" in d else []) + ([d["wax"][0]] if "wax" in d else []) + (["#%02X%02X%02X" % c for c in dict.fromkeys(d["glass"].tints[:4])] if "glass" in d and d["glass"].tints else [])
-    cl = list(dict.fromkeys(cl + [q for c in own for q in (mix(c, "#FFFFFF", 0.5), c, mix(c, "#000000", 0.5))]))[:60]
+    more = dict.fromkeys(q for c in own for q in (mix(c, "#FFFFFF", 0.5), c, mix(c, "#000000", 0.5)))
+    cl = (cl + [q for q in more if q not in cl])[:max(60, len(cl))]           # (two of the first may be the same: the numbers of the pixels go by all of them)
     out = _before(d, P, cols, rows, uu)
     new = np.abs(out.astype(int) - P).sum(-1) > 6
     return np.where(new, _set(out, cl), I), cl
