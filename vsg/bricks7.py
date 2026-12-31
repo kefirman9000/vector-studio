@@ -1,0 +1,451 @@
+"""Toy brick letters afloat (type a word), with as much to choose as the metal logos have: many kinds of letters (true fonts as well), an edge or
+sides of another colour, letters that drip, balls of bricks that go round the word, ways to move and to stand. The effects, the lightning, the fire and
+the wax of the logos go on them too: the design tells where its letters and its balls are (doc.parts, bolts.tell)."""
+import functools
+import math
+import random
+
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw
+
+from . import anim, bolts, glide, iso, params, pixelfont
+from .bricks import PLATE, WORDS, _ANY, _BACK, _COLORS, _FINISH, _apart, _colors, _pick, _say
+from .bricks5 import SKINS, Film, _cells, _grid, _lump, _one_ramp, _set, _skin, _soft, _stars, _turn
+from .core import Doc, Shape, luminance, mix, shade
+from .glide import ONLY
+
+TAU = math.tau
+TYPES = {"puffy": "Puffy", "slim": "Slim", "block": "Square blocks", "chunky": "Chunky sans", "round": "Round balloon", "slab": "Slab serif", "poster": "Tall poster", "groovy": "Groovy seventies", "fat": "Fat display",
+         "roman": "Roman capitals", "marker": "Marker pen", "black": "Blackletter", "thorny": "Thorny (metal band)"}
+FONT = {"chunky": "montserrat_bold", "round": "fredoka", "slab": "arvo", "poster": "bebas", "groovy": "shrikhand", "fat": "abril", "roman": "cinzel", "marker": "permanent_marker", "black": "blackletter"}
+SOFT = {"puffy", "slim", "round", "thorny", "groovy", "marker"}               # rounded front; the others are cut out of a slab
+TRIMS = {"none": "One color", "sides": "Sides of another color", "edge": "An edge of another color", "both": "Edge and sides"}
+DRIPS = {"none": "None", "some": "Some", "many": "A lot"}
+BALLS = {"none": "None", "blobs": "Soft blobs", "eyes": "Eyeballs", "planets": "Planets", "hearts": "Hearts", "stars": "Stars", "mixed": "A mix"}
+MOVES = {"orbit": "Round the word", "hover": "Hover about", "hop": "Hop up and down"}
+DANCES = {"wave": "A slow wave", "hop": "They hop, one after another", "spin": "They spin round", "rock": "They rock to the beat", "sway": "They sway", "still": "They only breathe"}
+LINES = {"straight": "Straight", "arch": "An arch", "stairs": "Upstairs", "loose": "Loosely thrown"}
+FINE = 5                                                                      # so many dots to a stud in the pictures of the letters
+
+
+# ------------------------------------------------------------------ what a letter looks like from the front
+def _dots(q):
+    G = pixelfont.G.get(q)
+    if not G:
+        return None
+    D = [(c, 6 - r) for r, row in enumerate(G) for c, on in enumerate(row) if on == "1"]
+    x0 = min(p[0] for p in D)
+    return [(x - x0, y) for x, y in D]
+
+
+def _lines(D):
+    """The strokes of a pixel letter: lines between dots that touch, slanting ones only where nothing else joins them."""
+    have, out = set(D), []
+    for x, y in D:
+        near = [(x + 1, y), (x, y + 1)] + [(x + a, y + 1) for a in (-1, 1) if (x + a, y) not in have and (x, y + 1) not in have]
+        got = [p for p in near if p in have]
+        out += [((x, y), p) for p in got] or [((x, y), (x, y))]
+    return out
+
+
+@functools.lru_cache(maxsize=256)
+def _letter(q, kind, tall, seed=0):
+    """(how deep each dot lies inside the letter, in studs, below 0 outside; its width in studs). Rows run upwards from the foot."""
+    room = 5                                                                  # studs left free all round
+    D = _dots(q)
+    font = FONT.get(kind)
+    if font is None and D is None:
+        font = "montserrat_bold"
+    if font:
+        from . import fonts as F
+        f = F.font(font)
+        cmds = F._glyph(f, q) or F._glyph(f, "?")
+        k = tall * FINE / f.CAP
+        rings, cur = [], []
+        for op, n in cmds:
+            if op == "M":
+                cur = [(n[0] * k, n[1] * k)]
+                rings.append(cur)
+            elif op == "L":
+                cur.append((n[0] * k, n[1] * k))
+            elif op == "C":
+                x0, y0 = cur[-1]
+                x1, y1, x2, y2, x3, y3 = (v * k for v in n)
+                for i in range(1, 9):
+                    t = i / 8
+                    a, b, c, d = (1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3
+                    cur.append((a * x0 + b * x1 + c * x2 + d * x3, a * y0 + b * y1 + c * y2 + d * y3))
+        X, Y = [p[0] for r in rings for p in r], [p[1] for r in rings for p in r]
+        x0, x1, y0, y1 = min(X), max(X), min(0, min(Y)), max(tall * FINE, max(Y))
+        w, h = int(x1 - x0) + 2 * room * FINE, int(y1 - y0) + 2 * room * FINE
+        M = Image.new("1", (w, h))
+        for r in rings:
+            one = Image.new("1", (w, h))
+            ImageDraw.Draw(one).polygon([(x - x0 + room * FINE, y - y0 + room * FINE) for x, y in r], fill=1)
+            M = ImageChops.logical_xor(M, one)
+        foot, wide = (room * FINE - y0) / FINE, (x1 - x0) / FINE
+    else:
+        fat = {"slim": 0.52, "thorny": 0.50}.get(kind, 0.74)                  # half a stroke, in dots of the letter
+        pitch = tall / (7 if kind == "block" else 6 + 2 * fat)
+        off = 0 if kind == "block" else fat
+        cols = max(p[0] for p in D) + (1 if kind == "block" else 0)
+        wide = (cols + 2 * off) * pitch
+        w, h = int((wide + 2 * room) * FINE), int((tall + 2 * room) * FINE)
+        M = Image.new("1", (w, h))
+        dr = ImageDraw.Draw(M)
+        at = lambda x, y: ((room + (x + off) * pitch) * FINE, (room + (y + off) * pitch) * FINE)
+        if kind == "block":
+            for x, y in D:
+                a, b = at(x, y), at(x + 1, y + 1)
+                dr.rectangle([*a, *b], fill=1)
+        else:
+            r = fat * pitch * FINE
+            for p, s in _lines(D):
+                a, b = at(*p), at(*s)
+                dr.line([a, b], fill=1, width=int(2 * r))
+                for x, y in (a, b):
+                    dr.ellipse([x - r, y - r, x + r, y + r], fill=1)
+            if kind == "thorny":
+                g = random.Random(f"{q}{seed}")
+                many = {}
+                for p, s in _lines(D):
+                    many[p] = many.get(p, 0) + 1
+                    many[s] = many.get(s, 0) + 1
+                cx, cy = cols / 2, 3
+                for (x, y), n in sorted(many.items()):
+                    end = n <= 1
+                    if not end and g.random() > 0.30:
+                        continue
+                    dx, dy = (x - cx) * 0.7 + g.uniform(-0.6, 0.6), (y - cy) * 0.8 + g.uniform(-0.5, 0.5)
+                    if abs(dx) + abs(dy) < 0.3:
+                        continue
+                    L = math.hypot(dx, dy)
+                    dx, dy = dx / L, dy / L
+                    far = (g.uniform(1.5, 2.2) if end else g.uniform(0.9, 1.6)) * pitch * FINE
+                    a, z = at(x, y), r * 0.80
+                    tip = (a[0] + dx * (far + r), a[1] + dy * (far + r))
+                    bend = g.uniform(-0.35, 0.35) * far
+                    mid = (a[0] + dx * (r + far * 0.45) - dy * bend, a[1] + dy * (r + far * 0.45) + dx * bend)
+                    dr.polygon([(a[0] - dy * z, a[1] + dx * z), (mid[0] - dy * z * 0.45, mid[1] + dx * z * 0.45), tip, (mid[0] + dy * z * 0.45, mid[1] - dx * z * 0.45), (a[0] + dy * z, a[1] - dx * z)], fill=1)
+        foot = room
+    return _depth(np.asarray(M, bool)) / FINE, wide, foot, room
+
+
+def _depth(M):
+    """How far each dot is from the outline: above 0 inside. (By hand: the phone page has neither OpenCV nor SciPy.)"""
+    big = 1e6
+
+    def far(on):                                                              # squared distance to the nearest dot that is on: columns first, then rows
+        h, w = on.shape
+        up = np.where(on, 0.0, big)
+        for i in range(1, h):
+            up[i] = np.minimum(up[i], up[i - 1] + 1)
+        for i in range(h - 2, -1, -1):
+            up[i] = np.minimum(up[i], up[i + 1] + 1)
+        sq = np.minimum(up, 1e3) ** 2
+        off = (np.arange(w)[:, None] - np.arange(w)[None, :]) ** 2
+        return np.sqrt(np.stack([(row[None, :] + off).min(1) for row in sq]))
+    return np.where(M, far(~M) - 0.5, 0.5 - far(M))
+
+
+def _look_up(A, x, y):
+    """The picture A at the places (x, y), between its dots; far outside of it: -9."""
+    h, w = A.shape
+    i, j = np.floor(x).astype(int), np.floor(y).astype(int)
+    ok = (i >= 0) & (j >= 0) & (i < w - 1) & (j < h - 1)
+    i, j = np.clip(i, 0, w - 2), np.clip(j, 0, h - 2)
+    a, b = x - i, y - j
+    v = (A[j, i] * (1 - a) + A[j, i + 1] * a) * (1 - b) + (A[j + 1, i] * (1 - a) + A[j + 1, i + 1] * a) * b
+    return np.where(ok, v, -9.0)
+
+
+# ------------------------------------------------------------------ a letter in bricks
+def _body(film, look, tall, deep, soft, T, squash, drips, ph, trim, seed):
+    """-> (cells filled, places on the letter itself, which part: 0 the front, 1 its edge, 2 its sides, middle)"""
+    A, wide, foot, room = look
+    hang = tall * 0.42 if drips else 0
+    n = int(math.ceil((wide * abs(math.cos(0.35)) + 2 * deep + 3) / 2)) * 2 + 2
+    n = max(n, int(math.ceil(max(wide * abs(T[0, 0]) + 2 * deep * abs(T[0, 1]), wide * abs(T[1, 0]) + 2 * deep * abs(T[1, 1])) / 2)) * 2 + 4)
+    high = (tall + 2 * room * 0.8 + hang) * 1.12
+    P = _grid(n, high)
+    up = P.shape[2] * PLATE / 2
+    Q = (P - [0, 0, up]) @ T
+    x, y, z = Q[..., 0] / math.sqrt(squash), Q[..., 1], Q[..., 2] / squash + tall / 2 - hang * 0.5
+    d = _look_up(A, (x + wide / 2 + room) * FINE - 0.5, (z + foot) * FINE - 0.5)
+    lump = 0.16 * np.sin(0.9 * x + film.off(3)) * np.sin(0.8 * z + film.off(3)) if film.rate != "smooth" else 0.0
+    d = d + (lump + film.off(0.05) if soft else film.off(0.04))
+    if soft:
+        r = 2.1
+        half = deep * np.sqrt(np.clip(1 - (1 - np.clip(d, 0, r) / r) ** 2, 0, 1))
+    else:
+        half = np.full(d.shape, deep)
+    on = (d > 0) & (np.abs(y) <= half + 0.15)
+    if drips:                                                                 # they grow, get heavy, and let go
+        g = random.Random(seed)
+        for _ in range(drips):
+            u = g.uniform(0.12, 0.88) * wide
+            i = int((u + room) * FINE)
+            col = A[:, min(max(i, 0), A.shape[1] - 1)]
+            low = np.nonzero(col > 0.4)[0]
+            if not len(low):
+                continue
+            j = low[0] / FINE - foot                                           # the foot of the letter there
+            q = (film.round(g.choice([4, 5, 6]), 1, g.random()) / TAU) % 1.0
+            long, fat = hang * 0.62 * math.sin(math.pi * min(1.0, q / 0.8)) ** 1.0 * g.uniform(0.6, 1.0), g.uniform(0.75, 1.15)
+            dx, dz = x + wide / 2 - u, z - j
+            k = np.clip(-dz / max(long, 0.1), 0, 1)
+            thin = fat * (1.05 - 0.45 * np.sin(np.pi * k * 0.9) + 0.35 * k ** 4)
+            on |= (np.sqrt(dx ** 2 + y ** 2 + np.maximum(-dz - long, 0) ** 2) < thin) & (dz < 0.8)
+            if q > 0.8:                                                       # the drop falls
+                f = (q - 0.8) / 0.2
+                on |= dx ** 2 + y ** 2 + (dz + long + hang * 0.62 * f * f + 1.0) ** 2 < (fat * 1.05) ** 2
+    part = np.zeros(d.shape, int)
+    if trim in ("edge", "both"):
+        part = np.where((d < (0.95 if not soft else 0.8)) & (d > -5), 1, part)
+    if trim in ("sides", "both"):
+        part = np.where(y < (0.25 if soft else deep - 1.05), 2, part)
+    return on, np.stack([x, y, z - tall / 2], -1), part, (n / 2, n / 2, up), high
+
+
+def _ball(kind, film, R, c, use, own, ph, turn):
+    """A ball of bricks: (cells, middle)."""
+    n = int(math.ceil(R * 2.2 / 2)) * 2
+    P = _grid(n, R * 2.2)
+    up = P.shape[2] * PLATE / 2
+    V = P - [0, 0, up]
+    mid = (n / 2, n / 2, up)
+    if kind == "blobs":
+        on, _q = _lump(own, None, film, V, R, turn, ph)
+        return _cells(on < 0, np.zeros(on.shape, int), [c]), mid
+    far = np.sqrt((V ** 2).sum(-1)) + 1e-6
+    if kind == "eyes":
+        a = 0.55 * math.sin(film.round(5, 1, ph)) + film.off(0.05)
+        look = np.array([math.cos(math.pi / 4 + a), math.sin(math.pi / 4 + a), 0.30 + 0.25 * math.sin(film.round(4, 1, ph + 0.3))])
+        cos = (V @ (look / np.linalg.norm(look))) / far
+        return _cells(far < R, np.where(cos > 0.945, 2, np.where(cos > 0.80, 1, 0)), ["#FBFAF5", c, "#17181F"]), mid
+    if kind == "planets":
+        Q = V @ _turn(film.round(8, 1, ph), 0.35)
+        other = own
+        if R > 4.5:
+            size = R / 1.7
+            r = np.sqrt(Q[..., 0] ** 2 + Q[..., 1] ** 2) / size
+            ring = (np.abs(Q[..., 2]) < 0.42) & (r > 1.28) & (r < 1.68)
+        else:
+            size, ring = R, np.zeros(far.shape, bool)
+        idx = ((Q[..., 2] / size + 1) * 2.6 + 0.2 * np.sin(np.arctan2(Q[..., 1], Q[..., 0]) * 2)).astype(int) % 3
+        return _cells((far < size) | ring, np.where(ring, 3, idx), [c, shade(c, 0.26), other, shade(other, 0.2)]), mid
+    from .bricks5 import _solid
+    T = _turn(-math.pi / 4 * 0 + 0.5 * math.sin(film.round(5, 1, ph)) + film.off(0.05), 0)
+    on = _solid("heart" if kind == "hearts" else "star", V @ T / R) < 0
+    return _cells(on, np.zeros(on.shape, int), [c]), mid
+
+
+# ------------------------------------------------------------------ the design
+def _in_lines(word):
+    lines = word.split()
+    if len(lines) > 3:                                                        # three lines at most, about as long as one another
+        want, out = len(word) / 3, [""]
+        for q in lines:
+            if len(out) < 3 and out[-1] and len(out[-1]) + len(q) > want + 1:
+                out.append("")
+            out[-1] = (out[-1] + " " + q).strip()
+        lines = out
+    return lines
+
+
+def brick_drift(rng, W, H, pal=None):
+    p = params.get()
+    if p.word_set < 15:                                                       # the first ones, as they were
+        from .bricks6 import brick_drift as old
+        return old(rng, W, H, pal)
+    name, cols, bg = _colors(rng, pal, ("classic", "candy", "neon", "pastel", "retro", "ocean"))
+    typed = " ".join("".join(q for q in params.typed() if q in pixelfont.G and q not in ".:-" or q in "!?&'+")[:24].split())
+    word = typed or rng.choice(WORDS)
+    lines = _in_lines(word)
+    kind = _pick("brk_type", rng.choice(["puffy", "puffy", *TYPES]))
+    kind = kind if kind in TYPES else "puffy"
+    skin = _pick("brk_skin", rng.choice(["plain", "plain", "plain", "dither", "swirl", "bands", "zebra", "fade", "fade"]))
+    trim = _pick("brk_trim", rng.choice(["none", "none", "sides", "sides", "edge", "both"] if kind not in SOFT else ["none", "none", "none", "sides", "edge"]))
+    drip = _pick("brk_drip", rng.choice(["none"] * 6 + ["some", "many"]))
+    ball = _pick("brk_ball", rng.choice(["none", "none", "blobs", "eyes", "planets", "hearts", "stars", "mixed"]))
+    go = _pick("brk_ball_move", rng.choice(["orbit", "orbit", "hover", "hop"]))
+    dance = _pick("brk_dance", rng.choice(["wave", "wave", "hop", "sway", "spin", "rock"]))
+    line_ = _pick("brk_line", rng.choice(["straight", "straight", "straight", "arch", "stairs", "loose"]))
+    use = _apart(cols, bg, 0.24)
+    use = use if len(use) > 1 else use + [shade(use[0], 0.35 if luminance(bg) < 0.3 else -0.35)]
+    rng.shuffle(use)
+    film = Film(rng)
+    doc = Doc(W, H, bg)
+    for q in ("Behind", "Letters", "Front"):
+        doc.layer(q)
+    if luminance(bg) < 0.08:
+        _stars(doc, random.Random(rng.random()), bg, W, H)
+        doc.layers.sort(key=lambda q: q[0] != "Stars")
+    many = max(1, len(word.replace(" ", "")))
+    tall = 21 if many <= 6 else 18 if many <= 12 else 15                      # the height of a letter, in studs
+    soft = kind in SOFT
+    deep = {"slim": 1.9, "thorny": 1.8, "puffy": 2.7, "round": 3.1}.get(kind, 2.4) * tall / 20
+    dice = random.Random(rng.random())
+    seed = dice.randrange(10 ** 6)
+    look = {q: _letter(q, kind, tall, seed) for q in sorted(set(word)) if q != " "}
+    C30 = iso.C30
+    gap = {"thorny": 0.4}.get(kind, 1.3)
+    step = [[(look[q][1] + 1.42 * deep + gap) * C30 if q != " " else tall * 0.42 for q in L] for L in lines]
+    wide = max(sum(L) for L in step)
+    big = max((v[1] for v in look.values()), default=8)
+    extra = {"arch": 0.10 * wide, "stairs": 0.16 * wide, "loose": 0.12 * tall}.get(line_, 0)
+    line = tall * (1.10 + (0.30 if drip != "none" else 0)) + big * 0.5 * iso.S30 + 1.2 * deep       # from line to line
+    room = line * len(lines) + extra + big * 0.5 * iso.S30
+    s = min(W * 0.84 / wide, H * 0.76 / room, min(W, H) * 0.60 / (tall + big * 0.5)) * min(1.6, max(0.35, p.logo_size))
+    m = min(W, H)
+    # ---- everything there is: (how near, number, what it belongs to, where, how large, how it is made)
+    things = []
+    small = _apart(cols, bg, 0.16)
+    area = W * H / m ** 2
+    for i in range(int(22 * area)):                                            # far behind: loose bricks
+        near, c, ph, form = dice.uniform(0.35, 0.95), dice.choice(small), dice.random(), dice.choice([(1, 1), (2, 1), (1, 2), (2, 2), (2, 4), (4, 2)])
+        X = W * dice.uniform(-0.03, 1.03) + m * 0.02 * near * math.sin(film.glide(6, 1, ph))
+        Y = H * dice.uniform(-0.03, 1.03) + m * 0.03 * near * math.sin(film.glide(5, 1, ph * 3))
+        things.append((-9 + near, 100 + i, "Behind", X, Y, s * near * 0.95, lambda c=c, form=form: ({(a, b, k): c for a in range(form[0]) for b in range(form[1]) for k in range(3)}, (form[0] / 2, form[1] / 2, 1.5 * PLATE))))
+    balls = []
+    if ball != "none":
+        n = {"few": 3, "some": 6, "many": 11}.get(p.ball_many, dice.choice([4, 6, 8]))
+        half = min(W * 0.46, wide * s * 0.56)
+        for i in range(n):
+            ph, a0, c = dice.random(), i / n, use[i % len(use)]
+            what = ball if ball != "mixed" else dice.choice(["blobs", "eyes", "planets", "hearts", "stars"])
+            R = tall * dice.uniform(0.15, 0.24) * min(2.5, max(0.3, p.ball_scale))
+            own = _soft(dice) if what == "blobs" else dice.choice([q for q in use if q != c] or [shade(c, 0.4)])
+            if go == "orbit":                                                 # round the word, before it and behind it
+                a = film.glide(12, 1, a0)
+                X, near = W / 2 + half * 1.02 * math.cos(a), math.sin(a)
+                Y = H / 2 + room * s * (0.30 * math.sin(a) + 0.16 * math.sin(a + 1.1)) + tall * s * 0.10 * math.sin(film.glide(5, 1, ph))
+                size = s * (1 + 0.22 * near)
+            else:
+                side = 1 if i % 2 else -1                                     # above and below it, and at its ends
+                X = W * (0.08 + 0.84 * ((i + 0.5) / n)) + m * 0.02 * math.sin(film.glide(6, 1, ph))
+                Y = H / 2 + side * min(H * 0.44, room * s * 0.62) * dice.uniform(0.92, 1.08)
+                Y += -abs(math.sin(film.glide(3, 1, ph) / 1)) * tall * s * 0.26 if go == "hop" else m * 0.03 * math.sin(film.glide(5, 1, ph * 2))
+                near, size = (0.5 if dice.random() < 0.5 else -0.5), s * dice.uniform(0.85, 1.1)
+            balls.append((X, Y, R * size * 0.92, i))
+            things.append((near, 60 + i, "Front" if near > 0 else "Behind", X, Y, size,
+                           lambda what=what, R=R, c=c, own=own, ph=ph: _ball(what, film, R, c, use, own, ph, film.round(7, 1, ph))))
+    drops = {"some": 1, "many": 3}.get(drip, 0)
+    trims = [q for q in [*use, shade(use[0], -0.4), "#F4F3EE", "#24262D"]]
+    no = 0
+    for i, L in enumerate(lines):
+        x = W / 2 - sum(step[i]) * s / 2
+        y0 = H / 2 + (i - (len(lines) - 1) / 2) * line * s
+        for q, w in zip(L, step[i]):
+            if q == " ":
+                x += w * s
+                continue
+            own = random.Random(seed + 31 * no)
+            ph, u = own.random(), (x + w * s / 2 - W / 2) / max(1.0, wide * s / 2)
+            X, Y, near = x + w * s / 2, y0, 1.0
+            beat = -0.11 * no
+            if line_ == "arch":
+                Y += extra * s * (u * u - 0.4)
+            elif line_ == "stairs":
+                Y -= extra * s * u * 0.5
+            elif line_ == "loose":
+                Y += extra * s * own.uniform(-1, 1)
+            turn, nod, tip, squash = film.off(0.05), film.off(0.03), 0.0, 1.0
+            if dance == "wave":
+                Y += s * tall * 0.055 * math.sin(film.glide(4, 1, beat))
+                turn += 0.20 * math.sin(film.round(5, 1, ph))
+            elif dance == "hop":
+                a = film.glide(2.4, 1, beat)
+                Y -= s * tall * 0.20 * max(0.0, math.sin(a))
+                squash = 1 + 0.10 * math.sin(film.round(2.4, 1, beat))
+            elif dance == "spin":                                             # it faces us for a while, then goes round once
+                f = (film.round(6, 1, beat * 0.6) / TAU) % 1.0
+                f = min(1.0, f / 0.42) if film.live else 1.0
+                turn += TAU * f * f * (3 - 2 * f)
+            elif dance == "rock":
+                tip = 0.20 * math.sin(film.round(1.5, 1, 0.5 * (no % 2)))
+                Y -= s * tall * 0.05 * abs(math.sin(film.glide(1.5, 1, 0.0)))
+            elif dance == "sway":
+                turn += 0.34 * math.sin(film.round(5, 1, ph))
+                nod += 0.12 * math.sin(film.round(4, 1, ph + 0.5))
+                tip = 0.07 * math.sin(film.round(6, 1, ph))
+            if line_ == "loose":
+                tip += own.uniform(-0.18, 0.18)
+            near = 1 + 0.04 * math.sin(film.glide(5, 1, ph + 0.4))
+            c = use[no % len(use)]
+
+            def made(q=q, c=c, own=own, ph=ph, T=(turn, nod, tip), squash=squash, u=u, no=no):
+                on, Q, part, mid, _high = _body(film, look[q], tall, deep, soft, _turn(T[0], 0) @ _tip(T[1], T[2]), squash, drops, ph, trim, seed + no)
+                if skin == "fade":                                            # one run of colours through the whole word
+                    k = np.clip((u + Q[..., 0] / max(1.0, wide) * 2 + 1) / 2, 0, 0.999) * (len(use) - 1)
+                    i = k.astype(int)
+                    ramp = [mix(use[a], use[a + 1], b / 6) for a in range(len(use) - 1) for b in range(6)]
+                    shades = np.clip(i * 6 + ((k - i) * 6).astype(int), 0, len(ramp) - 1)
+                else:
+                    ramp = _one_ramp(skin, c, use, bg, own)
+                    if skin == "swirl":
+                        ramp = ramp[:4]                                       # its own colour throughout: it has to be read
+                    elif skin == "bands":
+                        ramp = [shade(c, -0.26), shade(c, -0.10), c, shade(c, 0.22), shade(c, 0.42)]
+                    elif skin == "zebra":
+                        ramp = [c, c, shade(c, 0.36 if luminance(c) < 0.4 else -0.24)]
+                    shades = _skin(skin, Q, tall / 2, len(ramp), ph * (1 if skin == "bands" else TAU))
+                g = random.Random(seed)
+                other = g.choice([t for t in trims if t != c and _far(t, c) > 150 and _far(t, bg) > 70] or [shade(c, -0.45)])
+                dark = shade(c, -0.42) if g.random() < 0.55 and luminance(c) > 0.10 else other
+                shades = np.where(part == 1, len(ramp), np.where(part == 2, len(ramp) + 1, shades))
+                return _cells(on, shades, [*ramp, other, dark]), mid
+            things.append((0.0, no, "Letters", X, Y + (tall * 0.21 * s if drops else 0), s * near, made))
+            x += w * s
+            no += 1
+    # ---- and now they are drawn, or only told
+    order = sorted(things, key=lambda q: (q[0], q[1]))
+    still = anim._T.set(None)                                                 # every picture of the film is a still
+    try:
+        for _near, k, part, X, Y, size, make in order:
+            if ONLY.get():
+                glide.tell(doc, film.n, f"Thing {k}", X, Y, size, part)
+                continue
+            film.dice = random.Random(film.seed + 7919 * film.n + 104729 * k)
+            vox, mid = make()
+            if vox:
+                _set(doc, film, vox, mid, X, Y, size, k, part)
+    finally:
+        anim._T.reset(still)
+    round_ = [(X, Y, r, i) for X, Y, r, i in balls]
+    cover = glide.cover if film.live else functools.partial(_cover, doc)
+    doc.parts = {"logo": cover, "round": round_}
+    bolts.tell(W, H, round_, cover, solid=True)
+    nice = word.title()
+    how = {"puffy": "Puffy", "slim": "Slim", "block": "Square Block", "chunky": "Chunky", "round": "Balloon", "slab": "Slab Serif", "poster": "Tall Poster", "groovy": "Groovy Seventies", "fat": "Fat Display",
+           "roman": "Roman", "marker": "Marker Pen", "black": "Blackletter", "thorny": "Thorny Metal"}[kind]
+    title = f"{nice} in {how} Letters Built From {name} Toy Bricks Floating in Space, Claymation Style 3D Typography, Playful Isometric Lettering"
+    return doc, _say("brick_drift", f"Floating Toy Brick Letters {nice}", title, [f"{nice} Floating Brick Letters", "Floating Toy Brick Letters", f"{how} Brick Lettering"], f"The word {nice} in {how.lower()} letters of flat toy bricks, afloat in space.",
+                     ["lettering", "typography", "word", "letters", "floating", "space", "claymation", "stop motion", *[q.lower() for q in lines]], use[:6], bg)
+
+
+def _far(a, b):
+    return sum(abs(int(a[i:i + 2], 16) - int(b[i:i + 2], 16)) for i in (1, 3, 5))
+
+
+def _tip(nod, tip):
+    """Leaning back (about the line it stands on) and to the side (as a clock hand)."""
+    a, b, c, d = math.cos(nod), math.sin(nod), math.cos(tip), math.sin(tip)
+    return np.array([[1, 0, 0], [0, a, -b], [0, b, a]]) @ np.array([[c, 0, d], [0, 1, 0], [-d, 0, c]])
+
+
+def _cover(doc, w, h):
+    """How much of each place belongs to the letters (of a still picture)."""
+    from .export import render
+    q = Doc(doc.width, doc.height, "#000000")
+    q.layers = [("x", [Shape(sh.path, "#FFFFFF", None, 0, evenodd=sh.evenodd) if part == "Letters" else Shape(sh.path, "#000000", None, 0, evenodd=sh.evenodd) for part, L in doc.layers if part in ("Letters", "Front") for sh in L if sh.fill])]
+    return np.asarray(render(q, max(w, h), supersample=2).convert("L").resize((w, h)), np.float32) / 255
+
+
+STYLES = {"brick_drift": "Toy brick letters afloat (type a word)"}
+GENERATORS = {"brick_drift": brick_drift}
+OPTIONS = (
+    (("brick_drift",), [("brk_type", "Letters", {**_ANY, **TYPES}), ("brk_trim", "Edge and sides", {**_ANY, **TRIMS}), ("brk_skin", "Pattern", {**_ANY, **SKINS, "fade": "Fades through the word"}), ("brk_drip", "Drips", {**_ANY, **DRIPS}),
+                        ("brk_ball", "Balls", {**_ANY, **BALLS}), ("brk_ball_move", "The balls", {**_ANY, **MOVES}), ("brk_line", "The word stands", {**_ANY, **LINES}), ("brk_dance", "They move (video)", {**_ANY, **DANCES}),
+                        ("brk_film", "Look of the movement (video)", {**_ANY, "hand": "Choppy, as if by hand", "twos": "A little choppy", "smooth": "Smooth"}), _COLORS, _BACK, _FINISH]),
+)

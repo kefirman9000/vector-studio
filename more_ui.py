@@ -6,10 +6,10 @@ from tkinter import colorchooser, ttk
 from PIL import Image, ImageTk
 
 from vsg import params as params_
-from vsg import anim, batch, blobfx, bolts, brickfree, bricks, bricks2, bricks3, bricks4, clay, elements_fx, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, mosh, picks, press, radiant, radiant2, radiant3, ratings, trippy, versions, volt
+from vsg import anim, batch, blaze, blobfx, bling, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, bricks7, clay, elements_fx, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, mosh, picks, press, radiant, radiant2, radiant3, ratings, trippy, versions, volt
 
 FAVORITES = "Favorites"
-OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "liquid_mind")        # styles that can take a logo of the user's own
+OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "metal_laser", "metal_blaze", "liquid_mind", "bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold")        # styles that can take a logo of the user's own
 ILLUSIONS = set(anim.TURNING) | {"orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors"}
 # option rows that only some styles have: (styles, [(setting, what it is called, {name: value})])
 _ILLU = [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "normal", "Faster": "fast"}),
@@ -59,6 +59,9 @@ _TOP = ("Liquid blobs on top", [("lava_top", "Blobs over the design", _turn(geoa
 _GRAIN = ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})
 _ALL = ("fx_all", "Whole picture", {**_turn(press.LOGO_FX), "A mix, every part its own": "mix"})
 _LOW = ("fx_quality", "Low quality: saved at", (0.2, 8.0))
+BRICK = (("Effects", _POOL(press.LOGO_FX, {"The letters": "logo", "The balls": "balls", "The background": "page"}) + [_LOW, _MELT, ("fx_all", "Whole picture", {**_turn(press.LOGO_FX), "A mix, every part its own": "mix"}),
+                                 ("fx_logo", "Letters", _turn(press.LOGO_FX)), ("fx_balls", "Balls", _turn(press.LOGO_FX)), ("fx_page", "Background", _turn(press.LOGO_FX)), _GRAIN]),
+         _BOLT, _FIRE, _MOSH, _TOP, ("Size", [("logo_size", "Letters", (0.35, 1.6)), ("ball_scale", "Balls", (0.3, 2.5)), ("ball_many", "How many balls", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})]))      # letters of toy bricks
 GRAF = (("Effects", _POOL(press.LOGO_FX, {"The writing": "logo", "The background": "page"}) + [_LOW, _MELT, ("fx_all", "Whole picture", {**_turn(press.LOGO_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Writing", _turn({**press.LOGO_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.LOGO_FX)), _GRAIN]), _MOSH, _MOVE, _BOLT, _FIRE, _TOP, ("Size", [("logo_size", "Writing", (0.2, 1.6))]))
 SCENE = (("Effects", _POOL(press.LOGO_FX, {"The hearts and shapes": "logo", "The background": "page"}) + [_LOW, _MELT, _ALL, ("fx_logo", "Hearts and shapes", _turn({**press.LOGO_FX, "mix": press.PIECE_FX["mix"]})), ("fx_page", "Background", _turn(press.LOGO_FX)), _GRAIN]), _MOSH, _TOP, ("Shapes and lines", KNOBS))
 ONE = (("Effects", _POOL(press.LOGO_FX, {})[:1] + [_LOW, _MELT, ("fx_all", "Or this one", _turn(press.LOGO_FX)), _GRAIN]), _MOSH, _TOP, ("Shapes and lines", KNOBS))          # any other style: one picture all over
@@ -85,13 +88,14 @@ _LOFI_ROWS = [("lofi_with", "What is with it", {"Random": "auto", "Balls": "ball
               ("lofi_scene", "Behind it", {"Random": "auto", "Trippy": "trip", "Sky": "sky", "Sunset": "sun", "City": "city", "Clouds": "clouds", "Planet": "planet", "Checkered floor": "check"})]
 _GLOW = ("blob_look", "Look", _turn(clay.LOOKS))
 LOOKS = (
-    *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS + radiant2.OPTIONS + radiant3.OPTIONS + trippy.OPTIONS + fractals.OPTIONS + bricks.OPTIONS + bricks2.OPTIONS + bricks3.OPTIONS + brickfree.OPTIONS + bricks4.OPTIONS),
+    *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS + radiant2.OPTIONS + radiant3.OPTIONS + trippy.OPTIONS + bling.OPTIONS + fractals.OPTIONS + bricks.OPTIONS + bricks2.OPTIONS + bricks3.OPTIONS + brickfree.OPTIONS + bricks5.OPTIONS + bricks6.OPTIONS + bricks7.OPTIONS + bricks4.OPTIONS),
     (("fractal_dive",), [("dive_shape", "Shape", _turn(geoart108.SHAPES)), ("dive_look", "Look", _turn(geoart108.LOOKS)), ("dive_color", "Colors", _turn(geoart108.COLORS)), ("dive_pulse", "How strong the pulses are", _turn(geoart108.PULSES)),
                          ("dive_speed", "Speed (video)", _turn(geoart108.SPEEDS)), ("dive_way", "We fly (video)", _turn(geoart108.WAYS)), ("dive_turn", "The view turns (video)", _turn(geoart108.TURNS))]),
     (("lava_classic",), [("lamp_wax", "Wax", _turn(geoart107.WAXES)), ("lamp_metal", "Metal", _turn(geoart107.METALS)), ("lamp_dots", "Base", _turn(geoart107.DOTS)), ("lamp_room", "Where it stands", _turn(geoart107.ROOMS)),
                          ("lamp_many", "How many", _turn(geoart107.MANY)), ("lamp_look", "Look", _turn(geoart107.LOOKS))]),
     (("stripe_cloth",), [("stripe_move", "Movement (video)", _turn(geoart67.STRIPE_MOVES))]),
-    (("metal_volt",), [("volt_type", "The letters", _turn(volt.TYPES)), ("volt_look", "Look", _turn({k: v for k, v in bolts.LOOKS.items() if k != "jpeg"})), ("volt_color", "Color", _turn(volt.COLORS)), ("volt_sky", "The sky", _turn(volt.SKIES))]),
+    (("metal_blaze",), [("blaze_type", "The letters", _turn(blaze.TYPES)), ("blaze_look", "Look", _turn(blaze.LOOKS)), ("blaze_color", "Color", _turn(flames.COLORS)), ("blaze_many", "How high it burns", _turn(flames.MANY)), ("blaze_sky", "Behind it", _turn(blaze.SKIES))]),
+    (("metal_volt", "metal_laser"), [("volt_type", "The letters", _turn(volt.TYPES)), ("volt_look", "Look", _turn({k: v for k, v in bolts.LOOKS.items() if k != "jpeg"})), ("volt_color", "Color", _turn(volt.COLORS)), ("volt_sky", "The sky", _turn(volt.SKIES))]),
     (("dot_eyes",), _ILLU[:2] + [_MOVE, _HOW_MANY]),
     (("grind_marbles", "haze_marbles", "grind_mirrors"), _BALLS),
     (("grind_lofi", "graf_lofi"), _BALLS + _LOFI_ROWS),
@@ -122,6 +126,7 @@ HAS_BALLS = ("grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grin
 PAINT = ((_LIQUID, [("logo", "Letters", 1), ("liquid", "Liquid", 1), ("shine", "Shine", 1), ("page", "Shadows", 1), ("back", "Background", 4)]),
          (("grind_fractal",), [("logo", "Letters", 1), ("liquid", "Balls, lava", 1), ("page", "Far end", 1), ("back", "Tunnel", 4)]),
          (geoart103.ALL, [("liquid", "Balls, lava", 1), ("back", "Tunnel", 4)]),
+         (tuple(bling.STYLES), [("logo", "Stones", 1), ("liquid", "Metal", 1), ("back", "Fog, night", 4), ("page", "Plain page", 1)]),
          (_LOFI, [("logo", "Letters", 1), ("liquid", "Balls, lava", 1), ("back", "Background", 4)]),
          (("grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes"), [("liquid", "Balls", 1), ("back", "Colors", 4)]),
          (ILLUSIONS, [("back", "Colors", 4)]))
@@ -515,8 +520,12 @@ class MoreMode:
             return "metal", "Metal logos: effects, balls, size", METAL
         if cat == "Graffiti writing":
             return "graffiti", "Graffiti: effects, size", GRAF
+        if cat == "Bling lettering":
+            return "bling", "Bling letters: effects, size", GRAF
         if cat == VIDEO_:
             return None
+        if style == "brick_drift":
+            return "bricks", "Brick letters: effects, fire, lightning, balls", BRICK
         if style in press.scenes() - press.WHOLE:
             return "scene", "Effects", SCENE
         if style in press.parted():
@@ -890,7 +899,7 @@ class MoreMode:
     def _fx_turn(self):
         """Another category or style: its own choices come back, the window of the last one goes."""
         kind = self._fx_kind()
-        name, was = (kind[0] if kind[0] in ("metal", "graffiti") else "any " + self.s_cat.get()) if kind else "", getattr(self, "_s_fx_name", "")
+        name, was = (kind[0] if kind[0] in ("metal", "graffiti", "bling") else "any " + self.s_cat.get()) if kind else "", getattr(self, "_s_fx_name", "")
         if name == was:
             return
         mem = self.__dict__.setdefault("_s_fx_mem", {})
@@ -1068,6 +1077,8 @@ class MoreMode:
         if own.get("key"):
             ttk.Label(old, text=f"✔ {own.get('name', 'logo')[:28]}").pack(side="left", padx=(10, 4))
             ttk.Button(old, text="✕", width=3, command=lambda: self._own_logo_set(None)).pack(side="left")
+            if style.startswith("bling_"):                                    # (no thorns grow on these)
+                return
             ttk.Label(old, text="Thorns", style="Hint.TLabel").pack(side="left", padx=(14, 6))
             v = tk.StringVar(value={"none": "None", "lots": "Lots"}.get(own.get("thorns"), "Some"))
             cb = ttk.Combobox(old, textvariable=v, values=["None", "Some", "Lots"], state="readonly", width=7)
@@ -1341,7 +1352,7 @@ class MoreMode:
                     ticks(key, lab, names)
                 else:
                     pick(self.s_metal[key], {"fx_balls": "Liquid" if style in _LIQUID else "Balls or liquid" if kind[0] == "metal" else lab}.get(key, lab), names, self._metal_changed)
-            if any(q[0] == "fx_grain" for q in rows) and kind[0] != "metal" and kind[2] is not BLOBS and (elements_fx.can(style, self.s_cat.get()) if style else self._can_fx("")):
+            if any(q[0] == "fx_grain" for q in rows) and kind[0] not in ("metal", "bling") and kind[2] is not BLOBS and (elements_fx.can(style, self.s_cat.get()) if style else self._can_fx("")):
                 ttk.Button(f, text="🎯 Effects on parts I pick…", command=self._part_help).grid(row=r, column=0, sticky="ew", pady=(10, 0))
                 ttk.Label(f, text="Open a design and click any part of it: one shape, a whole piece, its layer or the background.", style="Hint.TLabel", wraplength=240, justify="left").grid(row=r + 1, column=0, sticky="w", pady=(2, 0))
                 r += 2

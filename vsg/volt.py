@@ -76,15 +76,17 @@ def _even(P, step):
 class Volt:
     """What there is to draw: the ways of the bolts, and how they crackle."""
 
-    def __init__(o, rng, W, H):
+    def __init__(o, rng, W, H, kind=None):
         from .geoart92 import _logo, _word
         from .overprint import SC
         p = params.get()
         o.W, o.H, o.w = W, H, W / H
+        o.inside = INSIDE
         o.word = _word(rng)
         o.seed = rng.getrandbits(30)
         g = random.Random(o.seed)
-        o.type = p.volt_type if p.volt_type in ("strokes", "outline") else g.choice(["strokes", "strokes", "strokes", "outline"])
+        kind = kind or p.volt_type
+        o.type = kind if kind in ("strokes", "outline") else g.choice(["strokes", "strokes", "strokes", "outline"])
         own = o.word == "CUSTOM LOGO"
         got = _strokes(o.word, o.w) if o.type == "strokes" and not own else None
         o.closed = got is None
@@ -254,13 +256,88 @@ def _clouds(seed):
     return out / 1.97
 
 
+class Beams(Volt):
+    """Letters drawn by lasers: straight beams, over which bright points run; they are thrown from below."""
+
+    def __init__(o, rng, W, H):
+        super().__init__(rng, W, H)
+        p, g = params.get(), random.Random(f"beams{o.seed}")
+        if p.volt_look not in bolts.LOOKS or p.volt_look == "auto":
+            o.look = g.choice(["glow"] * 7 + ["dither", "pixel", "ink"])
+        if p.volt_color == "auto":
+            o.col = g.choice(["green", "green", "red", "red", "pink", "ice", "purple", "orange", "white"])
+            o.col2 = {"green": "purple", "red": "ice", "pink": "ice", "ice": "pink", "purple": "green"}.get(o.col, o.col) if g.random() < 0.4 else o.col
+        if p.volt_sky not in SKIES or p.volt_sky == "auto":
+            o.sky = g.choice(["haze", "haze", "black", "night"])
+        o.base = "#05060B" if o.sky != "haze" else "#0A0716"
+        o.wide = min(0.0120, max(0.0055, 0.046 * o.high)) if not o.closed else 0.0050
+        o.inside = 0.20
+        o.bits, z = [], 0.0                                                   # (a short piece, how far along the whole way it is, whose)
+        for r, own in zip(o.P, o.own):
+            Q = _even(r, 0.012) if not o.closed else _thin(r, 0.004)
+            for i in range(0, len(Q) - 1, 4):
+                q = Q[i:i + 5]
+                n = sum(math.dist(a, b) for a, b in zip(q, q[1:]))
+                o.bits.append((q, z, own))
+                z += n
+        o.long = max(z, 1e-6)
+        n = g.choice([3, 4, 5])
+        o.from_ = [(o.w * (0.5 + 0.42 * (2 * (i + 0.5) / n - 1)), 1.04) for i in range(n)]
+
+    def at(o, u):
+        """The place u (0..1) along the way."""
+        u = (u % 1.0) * o.long
+        lo, hi = 0, len(o.bits) - 1
+        while lo < hi:
+            m = (lo + hi + 1) // 2
+            lo, hi = (m, hi) if o.bits[m][1] <= u else (lo, m - 1)
+        q, z, _own = o.bits[lo]
+        for a, b in zip(q, q[1:]):
+            d = math.dist(a, b)
+            if u - z <= d:
+                f = (u - z) / max(d, 1e-9)
+                return a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f
+            z += d
+        return q[-1]
+
+    def bolts(o, t, secs):
+        secs = secs or 10.0
+        n = len(o.from_)
+        k = max(1, round(secs / 6.0))                                         # how often a point runs through its part of the word
+        out = []
+        pens = [((i + 0.35 + (0.0 if t is None else (t * k) % 1.0) * 1.0) / n) % 1.0 for i in range(n)]
+        if t is not None:
+            pens = [(i + (t * k + 0.13 * i) % 1.0) / n for i in range(n)]
+        for q, z, own in o.bits:
+            v = z / o.long
+            i = min(n - 1, int(v * n))
+            ago = ((pens[i] - v) * n) % 1.0                                   # since the point came by
+            glow = math.exp(-4.5 * ago)
+            br = 1.0 if t is None else min(1.0, 0.66 + 0.40 * glow)
+            wd = o.wide * (1 + 0.55 * glow)
+            out.append((q, wd, wd, br, f"s{own}"))
+        for i, u in enumerate(pens):
+            a, b = o.from_[i], o.at(u)
+            m = 18
+            out.append(([(a[0] + (b[0] - a[0]) * j / m, a[1] + (b[1] - a[1]) * j / m) for j in range(m + 1)], o.wide * 0.30, o.wide * 0.42, 0.55, f"b{i}"))
+            r = o.wide * 0.75
+            out.append(([(b[0] + r * 0.5 * math.cos(TAU * j / 10), b[1] + r * 0.5 * math.sin(TAU * j / 10)) for j in range(12)], r, r, 1.0, f"b{i}"))
+            step = 0 if t is None else int(t * max(1, round(secs * 13)))
+            out += [(*q, 0.9, f"b{i}") for q in bolts._sparks(random.Random(f"{o.seed}{i}{step}"), b, o.wide * 0.4, 4)]
+        return out
+
+
 _KEPT = {}
 
 
-def metal_volt(rng, W, H, pal=None):
-    state = (rng.getstate(), W, H, repr(params.get()))
+def metal_laser(rng, W, H, pal=None):
+    return metal_volt(rng, W, H, pal, Beams)
+
+
+def metal_volt(rng, W, H, pal=None, what=Volt):
+    state = (what.__name__, rng.getstate(), W, H, repr(params.get()))
     if _KEPT.get("key") != state:
-        _KEPT.update(key=state, made=Volt(rng, W, H), after=rng.getstate())
+        _KEPT.update(key=state, made=what(rng, W, H), after=rng.getstate())
     rng.setstate(_KEPT["after"])
     o = _KEPT["made"]
     t, secs = anim.t(), anim.seconds()
@@ -283,7 +360,7 @@ def metal_volt(rng, W, H, pal=None):
             a = np.asarray(Image.fromarray(sky).resize((w, h), Image.BICUBIC))
             if o.closed:
                 k = np.asarray(Image.fromarray((o.fill(w, h) * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(max(1, h / 700)))).astype(np.float32)[..., None] / 255
-                a = (a + (bolts._rgb(bolts.LIGHT[o.col][0]) * INSIDE + 6 - a) * k).astype(np.uint8)
+                a = (a + (bolts._rgb(bolts.LIGHT[o.col][0]) * o.inside + 6 - a) * k).astype(np.uint8)
             for c, Q in halves:
                 if Q:
                     a = bolts.lay_frame(a, L, Q, o.look, c, o.seed, t, secs)
@@ -297,25 +374,31 @@ def metal_volt(rng, W, H, pal=None):
         if o.closed and o.P:
             from .core import mix
             from .overprint import SC, _to_path
-            doc.layer("Letters").append(Shape(_to_path([[(int(x * H * SC), int(y * H * SC)) for x, y in P[:-1]] for P in o.P]), fill=mix("#060606", bolts.LIGHT[o.col][0], INSIDE), evenodd=True))
+            doc.layer("Letters").append(Shape(_to_path([[(int(x * H * SC), int(y * H * SC)) for x, y in P[:-1]] for P in o.P]), fill=mix("#060606", bolts.LIGHT[o.col][0], o.inside), evenodd=True))
         look = np.broadcast_to(L.page, (220, round(220 * o.w), 3)).astype(np.uint8)
         for c, Q in halves:
             if Q:
                 bolts.lay(doc, L, Q, o.look, c, o.seed, look, "Lightning letters")
     bolts.tell(W, H, None, o.cover)
     if press.wanted():
-        press.over(doc, press.plan(state[0], True), o.cover, [])
+        press.over(doc, press.plan(state[1], True), o.cover, [])
     from .geoart import _out
     word = o.word.title()
     tone = bolts.COLORS[o.col] + ("" if o.col == o.col2 else f" And {bolts.COLORS[o.col2]}")
     made = {"glow": "Glowing", "dither": "Dithered", "pixel": "Pixel Art", "ink": "Comic Book", "glitch": "Glitch", "dots": "Halftone", "lines": "Engraved"}.get(o.look, "Electric")
     where = {"clouds": "Storm Clouds", "night": "Dark Night Glow", "black": "Black Background", "haze": "Electric Haze"}[o.sky]
     title = f"{word} Lettering Made Of Lightning Bolts, {tone.title()} {made} Electricity, Heavy Metal Typography, {where}"
+    if what is Beams:
+        inf = _out("metal_laser", f"{word} Laser Lettering", f"{word} Lettering Drawn By Laser Beams, {tone.title()} {made} Light Show, Neon Typography, {where}", [f"{word} Laser Light Lettering", "Laser Show Typography", "Laser Beam Logo"],
+                   f"The word {word}, drawn by laser beams.", ["laser", "laser beam", "light show", "neon", "lettering", "typography", "glow", "beam", "rave", "club", "party", "concert", "electronic", "synthwave", "80s", "light", made.lower()],
+                   [bolts.LIGHT[o.col][0], bolts.LIGHT[o.col][1], bolts.LIGHT[o.col2][1]], o.base)
+        inf["own_page"] = True
+        return doc, inf
     inf = _out("metal_volt", f"{word} Lightning Lettering", title, [f"{word} Electric Lettering", "Lightning Bolt Typography", "Electric Metal Logo"], f"The word {word} in letters that are bolts of lightning.",
                ["lightning", "electric", "electricity", "metal", "lettering", "typography", "bolt", "thunder", "storm", "energy", "power", "voltage", "glow", "neon", "heavy metal", "rock", "spark", "plasma", made.lower()], [bolts.LIGHT[o.col][0], bolts.LIGHT[o.col][1], bolts.LIGHT[o.col2][1]], o.base)
     inf["own_page"] = True
     return doc, inf
 
 
-METAL = {"metal_volt": "Letters made of lightning"}
-METALS = {"metal_volt": metal_volt}
+METAL = {"metal_volt": "Letters made of lightning", "metal_laser": "Letters drawn by lasers"}
+METALS = {"metal_volt": metal_volt, "metal_laser": metal_laser}

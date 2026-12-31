@@ -1,12 +1,68 @@
 # Changelog
 
-## 1.293.0
+## 1.301.0
 
-- **Datamoshing and the other glitch effects in nearly every genre**, not only on metal logos and graffiti: pixel sorted streaks, glitch strips, old video tape, typed characters, slit scan, kaleidoscope and heat camera too. With the same choices: how it melts, when, its colors and its blocks. Single blobs can be datamoshed as well. Designs that stand still move in a video when they have one of these.
-- **Effects on parts you pick**: open a design and click any part of it. The effect goes on just that shape, the whole piece it belongs to, everything on its layer, or the background, and every part can have another one. In saved vectors and in videos. (Metal logos keep their logo, balls and background to choose from; flags, tiles and icons take no effects.)
+- **Datamoshing and the other glitch effects in nearly every genre**, not only on logos, graffiti and bling: pixel sorted streaks, glitch strips, old video tape, typed characters, slit scan, kaleidoscope and heat camera too. With the same choices: how it melts, when, its colors and its blocks. Single blobs can be datamoshed as well. Designs that stand still move in a video when they have one of these.
+- **Effects on parts you pick**: open a design and click any part of it. The effect goes on just that shape, the whole piece it belongs to, everything on its layer, or the background, and every part can have another one. In saved vectors and in videos. (Metal logos, bling and brick letters keep their own parts to choose from; flags, tiles and icons take no effects.)
 - **Lightning you can shape**: sliders for thickness, glow, jaggedness, branches and how lively it is in videos. Big strikes still never flash quickly.
 - **Faster**: SVG, EPS and transparent PNG files are written faster, and designs that move start sooner. The files are the same as before.
 - Designs you made before stay as they are.
+
+## 1.300.1
+
+- **Spin 360° without a cut**: the word used to jump sideways when it was seen edge on and its front changed sides. It turns about its own middle now. When it can be read from both sides, the letters stay one solid piece while the word on the back takes over bit by bit. Both spins turn more evenly, and their previews are smoother and slower.
+
+## 1.300.0
+
+- **Bling letters are truly solid in videos**: thick metal bodies with a ridge at the edge, a raised rim and the stones a step deeper. When they hover, wiggle or tilt, the sides come and go, the rim slides over the stones and the shadow falls on the wall behind. "Depth of the block" sets how thick they are.
+- **Spin 360°** for bling letters, two ways ("In videos the logo does"): readable from both sides, or mirrored from behind like a real thing you walk around. It turns slowly, and slower still while the word faces you; "How fast" sets the speed.
+- **Fire and lightning follow the bling letters exactly**, also over fire, smoke and explosions and while they turn.
+
+## 1.299.0
+
+- **New category: Bling lettering.** Type a word and get it in heavy jeweled letters, in the manner of nineties rap covers and tour shirts. Six styles: diamonds in gold letters, glitter letters with a deep block, a tour shirt with three stacked lines, a mixtape cover title in a frame of stones, a name on a chain, and polished gold and chrome.
+- A **/** starts a new line: BIG MONEY / WORLD / TOUR.
+- In the options: packed stones, long cut stones, glitter or polished metal; nine kinds of stones; five metals; seven letterings; eight shapes of the word (arch, arc, bulge, wave, growing ...); the direction of the block; and what is behind it (black, white, fire, explosion, smoke, gold dust, dark glow). Sliders for the size of the stones, the bend, the thickness, the depth and the sparkles.
+- **Colors**: pick your own color for the stones, for the metal, for the fog behind it or for a plain page.
+- Your own logo can be set with stones too.
+- **All that metal logos can do in videos**: 3D tilt, hover, headbang and the other moves, fire, lightning, datamoshing, dithering, low quality, liquid blobs on top. The stones flash as the letters turn, and the fire, smoke and explosions behind them move.
+
+## 1.298.0
+
+- **Toy brick letters afloat** can now have nearly all that the metal logos have ("Show all options"):
+  - 13 kinds of letters: puffy, slim, square blocks, chunky, balloon, slab serif, tall poster, groovy seventies, fat display, roman, marker, blackletter and thorny like a metal band's. Also ! ? & ' and +.
+  - An edge or sides of another color, a color run through the whole word, letters that drip.
+  - Balls of bricks about the word: eyeballs that look about, planets, blobs, hearts, stars; they go round it, hover or hop.
+  - The word stands straight, in an arch, upstairs or loosely thrown; in videos the letters wave, hop, spin, rock or sway.
+  - **The effects of the logos**: lightning (also from the eyeballs, or as laser beams), fire, datamoshing and glitches, printed dots, big pixels and the rest, for the letters, the balls and the background by themselves, and wax on top.
+- Words you made before stay as they are. Effects on the other toy bricks in space no longer slow their videos down.
+
+## 1.297.0
+
+- **New style: Letters made of fire** (Metal band logos). Bold burning strokes, or thorny letters and your own logo in flames; in videos they burn and sparks fly up. Six colors, low to high; as glowing fire, flat cartoon flames, dithered or big pixels; before rising smoke, its own glow or plain black.
+- **New style: Letters drawn by lasers**. Beams from below draw the word again and again; one or two colors, in haze or on black, and in the other looks of the lightning letters.
+
+## 1.296.0
+
+- **Much faster videos** of the toy bricks in space (blobs, lava lamps, planets, letters): every thing is drawn once for each new shape and then only moved, instead of being built anew for every picture. A letters video at 60 pictures a second takes about an eighth of the time per picture, planets less than half. They also glide at the full 60 now.
+
+## 1.295.0
+
+- **New style: Toy brick planets in space**: striped giants with a storm, ringed planets, blue worlds with land and ice, moons with craters, and now and then a rocket. Many or one, all over the page, in a ring, round a giant one or as a tornado.
+- **New style: Toy brick letters afloat** (type a word): puffy or slim letters that sway in space, a slow wave runs through the word.
+- **Toy brick lava lamps** now float in space too, many at once. "Where they are" puts one on a plate as before; lamps you made before stay as they are.
+- In videos all of them glide smoothly while their shapes are rebuilt in steps, as in a clay film.
+
+## 1.294.0
+
+- **Toy brick blobs now float in space**, many at once and without a plate, like the clay blobs: all over the page, round a giant one, in a ring or as a tornado, near and far, with loose bricks drifting between them and stars on dark pages. In videos they glide smoothly while their shapes are rebuilt in steps, as if by hand.
+- "Where they are" chooses: many afloat, one afloat, or one on a plate as before. Blobs you made before stay as they are.
+
+## 1.293.0
+
+- **New style: Toy brick blobs** (Retro 3D & dither > Toy bricks), bricks crossed with clay animation: a lumpy blob that rolls about, blobs that meet and part, a winding knot, or a lump that turns into a ball, a cube, a star, a heart. With liquid swirls, bands, dithered shades, spots or zebra stripes.
+- **New style: Toy brick lava lamp**: rocket, bottle or globe, with wax that climbs, joins and lets go.
+- Their videos look as if somebody moved the bricks by hand between two photos: every picture is held for a moment, then the thing is built anew a little unevenly. "Movement" chooses choppy, a little choppy or smooth. They loop.
 
 ## 1.292.0
 

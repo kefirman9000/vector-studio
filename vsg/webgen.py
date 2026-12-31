@@ -28,6 +28,7 @@ WALL = {
     "Kawaii": ["kawaii_themes"], "Eco & green energy": ["energy", "doodles", "leafframe"], "Zodiac & astrology": ["zodiac_wheel", "zodiac_set"],
     "Video games": ["controllers", "arcade", "iso_game_level"], "Casino & games": ["roulette_wheel", "casino_pattern", "pool_table", "chess_pattern"],
     "Graffiti writing": None,
+    "Bling lettering": None,
     "Spring holidays": ["mardi_gras", "shamrocks", "game_day", "easter_eggs"],
 }
 # styles in those categories that are sheets, screens or signs rather than pictures: only when picked by name
@@ -50,7 +51,7 @@ SEEN = []            # what "Anything" and "Any style" have shown, so they keep 
 
 
 # styles that draw a typed word (the same as in simple_ui.py)
-WORDY = ("brick_letters", "brick_sign", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "ink_words", "whirl_worlds", "glow_word", "linked_letters", "love_phantom", "luck_phantom", "egg_phantom", "phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")
+WORDY = ("brick_letters", "brick_drift", "brick_sign", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "ink_words", "whirl_worlds", "glow_word", "linked_letters", "love_phantom", "luck_phantom", "egg_phantom", "phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")
 EDITABLE = {"scale", "density", "stroke", "variation", "color_seed", "background", "bg_color", "custom_palette", "max_colors", "spectrum", "repeats",
             "people_faces", "countries", "word", "finish", "lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild"}
 
@@ -116,7 +117,7 @@ def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_js
     W, H = int(W), int(H)
     before = iso.SCENES[0]
     edits = {k: v for k, v in json.loads(params_json or "{}").items() if k in EDITABLE}
-    if cat not in ("Metal band logos", "Graffiti writing") and st not in WORDY:
+    if cat not in ("Metal band logos", "Graffiti writing", "Bling lettering") and st not in WORDY:
         edits.pop("word", None)
     if "word" in edits:
         edits["word"] = str(edits["word"]).strip()[:40]

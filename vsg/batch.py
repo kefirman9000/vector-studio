@@ -11,7 +11,7 @@ import shutil
 import tempfile
 import threading
 
-from . import logos, valentines, holidays, params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, fantasyfb, labels, zodiac, social, three_d, modern, elements, news, xmas, papercut, japan, flags, people_scenes, pop_figures, abstract_faces, characters, element_sets, spring_hol, casino, family, hobbies, retro3d, metal, graffiti, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
+from . import logos, valentines, holidays, params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, fantasyfb, labels, zodiac, social, three_d, modern, elements, news, xmas, papercut, japan, flags, people_scenes, pop_figures, abstract_faces, characters, element_sets, spring_hol, casino, family, hobbies, retro3d, metal, graffiti, bling, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render, EXPORT_SS
 from .core import Doc, Shape
 from . import fonts as F
@@ -81,6 +81,7 @@ CATEGORIES = {
     "Logo symbols": ("ornament", logos),
     "Metal band logos": ("ornament", metal),
     "Graffiti writing": ("background", graffiti),
+    "Bling lettering": ("background", bling),
     "Valentine's Day": ("background", valentines),
     "Holiday scenes": ("background", holidays),
 }
@@ -292,7 +293,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         if rp.trim:
             from .trim import trim_doc
             trim_doc(doc)
-        if rp.background != "palette" and kind_mod not in (icons, calendars, planners, maps, textures, cards, brand, fantasy, worksheets, wedding, posters, fields, fantasyfb, labels, zodiac, social, three_d, modern, metal, graffiti) and doc.background \
+        if rp.background != "palette" and kind_mod not in (icons, calendars, planners, maps, textures, cards, brand, fantasy, worksheets, wedding, posters, fields, fantasyfb, labels, zodiac, social, three_d, modern, metal, graffiti, bling) and doc.background \
                 and doc.background.upper() != pal.bg.upper():
             _force_background(doc, info, pal.bg)
         finish(doc, info, rp)
@@ -308,7 +309,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
             elements_fx.lay(doc, info, parts, style, seed)
         if rp.fire_top != "none" and anim.t() is None:
             from . import flames
-            top = flames.asked(rp, kind_mod.__name__)
+            top = flames.asked(rp, press.home(kind_mod.__name__, style))
             if top:
                 flames.dress(doc, info, top, seed)         # fire on a logo
         if rp.lava_top != "none" and anim.t() is None:
@@ -318,7 +319,7 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
                 geoart110.dress(doc, info, top, seed)      # liquid wax on top of a logo
         if rp.bolt_top != "none" and anim.t() is None:
             from . import bolts
-            top = bolts.asked(rp, kind_mod.__name__)
+            top = bolts.asked(rp, press.home(kind_mod.__name__, style))
             if top:
                 bolts.dress(doc, info, top, seed)          # lightning on it
         doc.guard_all()                # the hole rule: letters, rings and badges never get their holes filled

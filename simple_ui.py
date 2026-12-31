@@ -29,6 +29,7 @@ PICKS = [
     ("🔷", "Logos", "Logo symbols"),
     ("🤘", "Metal logos", "Metal band logos"),
     ("🎨", "Graffiti", "Graffiti writing"),
+    ("💎", "Bling letters", "Bling lettering"),
     ("💘", "Valentine's", "Valentine's Day"),
     ("🎉", "Holiday scenes", "Holiday scenes"),
     ("🌈", "Backgrounds", "Abstract backgrounds"),
@@ -139,10 +140,11 @@ class _MenuEntry:
 LIQUID = ("liquid_grid", "liquid_page", "liquid_lava", "love_liquid", "luck_liquid")
 FINISHES = {"Auto (a different one every time)": "auto", "Flat color bands": "flat", "Glossy candy": "candy", "Liquid metal": "chrome", "Puffed metal foil": "foil", "Smooth gradient": "smooth", "Dithered dots": "dots", "Overprinted CMYK ink": "inks", "Neon lines": "neon"}
 # categories that draw a typed word, and what their sliders are called
-WORDY = ("brick_letters", "brick_sign", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "ink_words", "liquid_mind", "metal_own", "phantom_grind", "grind_haze", "whirl_worlds", "glow_word", "linked_letters", "love_phantom", "luck_phantom", "egg_phantom", "phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")                  # single styles that can draw a typed word
+WORDY = ("brick_letters", "brick_drift", "brick_sign", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "ink_words", "liquid_mind", "metal_own", "phantom_grind", "grind_haze", "whirl_worlds", "glow_word", "linked_letters", "love_phantom", "luck_phantom", "egg_phantom", "phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")                  # single styles that can draw a typed word
 LETTERING = {
     "Metal band logos": (("lt_spikes", "Spikes"), ("lt_wings", "Horns & wings"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
     "Graffiti writing": (("lt_spikes", "Sharpness"), ("lt_wings", "Arrows & tails"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
+    "Bling lettering": (("lt_spikes", "Size of the stones"), ("lt_wings", "How far it bends"), ("lt_weight", "Thickness"), ("lt_drips", "Depth of the block"), ("lt_wild", "Sparkles")),
 }
 
 
@@ -705,8 +707,9 @@ class SimpleMode:
             en.pack(side="left")
             en.bind("<KeyRelease>", self._simple_word_typed)
             ttk.Button(pr, text="✕", width=3, command=lambda: (self.s_word.set(""), self._simple_word_go())).pack(side="left", padx=4)
-            ttk.Button(pr, text="🎸 Band pack…", command=self._band_pack).pack(side="left", padx=(4, 0))
-            ttk.Label(box, text="Letters and numbers; short names look best. For designs you sell, don't use the name of a real band.", style="Hint.TLabel").pack(anchor="w")
+            if cat != "Bling lettering":
+                ttk.Button(pr, text="🎸 Band pack…", command=self._band_pack).pack(side="left", padx=(4, 0))
+            ttk.Label(box, text="A / starts a new line: BIG MONEY / WORLD / TOUR. No names of real artists on designs you sell." if cat == "Bling lettering" else "Letters and numbers; short names look best. For designs you sell, don't use the name of a real band.", style="Hint.TLabel").pack(anchor="w")
             self._fx_turn()
             self._s_logo_line()
         elif cat == "Calendars":
@@ -733,7 +736,7 @@ class SimpleMode:
         from vsg import sway
         ttk.Label(self.s_line, text="In videos the logo does", style="Hint.TLabel").pack(side="left", padx=(0, 6))
         var = self.s_logo_move
-        cb = ttk.Combobox(self.s_line, textvariable=var, values=list(sway.MOVES.values()), state="readonly", width=24)
+        cb = ttk.Combobox(self.s_line, textvariable=var, values=[v for k, v in sway.MOVES.items() if k not in sway.SPINS or self.s_cat.get() == "Bling lettering"], state="readonly", width=34 if self.s_cat.get() == "Bling lettering" else 24)
         cb.pack(side="left", padx=(0, 12))
 
         def pick(_e):
@@ -1032,7 +1035,7 @@ class SimpleMode:
             styles = ["locator", "locator3d"]
             rp.place = place
         if cat in LETTERING or pick in WORDY:
-            rp.word = self.s_word.get().strip()[:40]
+            rp.word = self.s_word.get().strip()[:60 if cat == "Bling lettering" else 40]
         if cat in LETTERING and self.s_cat.get() == cat:
             for key, var in self.s_dials.items():
                 setattr(rp, key, round(var.get(), 2))

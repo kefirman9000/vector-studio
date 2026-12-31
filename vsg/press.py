@@ -458,7 +458,7 @@ def parted():
     from . import geoart103
     front = {"fx_balls": "Lava or balls in front", "fx_page": "The tunnel"}
     blobs = {"fx_balls": "All other blobs", "fx_page": "The background"}
-    return {**{k: blobs for k in SINGLE}, "lava_classic": {"fx_logo": "The wax", "fx_balls": "The lamps", "fx_page": "The background"}, "fractal_dive": {"fx_logo": "The faces", "fx_page": "The holes"}, "fractal_morph": {"fx_logo": "The bright parts", "fx_page": "The dark parts"}, "fractal_grow": {"fx_logo": "The branches", "fx_page": "The background"},
+    return {**{k: blobs for k in SINGLE}, "brick_drift": {"fx_logo": "The letters", "fx_balls": "The balls", "fx_page": "The background"}, "lava_classic": {"fx_logo": "The wax", "fx_balls": "The lamps", "fx_page": "The background"}, "fractal_dive": {"fx_logo": "The faces", "fx_page": "The holes"}, "fractal_morph": {"fx_logo": "The bright parts", "fx_page": "The dark parts"}, "fractal_grow": {"fx_logo": "The branches", "fx_page": "The background"},
             "zoom_frames": {"fx_logo": "The frames", "fx_balls": "The tiles", "fx_page": "The background"}, **{k: front for k in geoart103.ALL - set(geoart103.METAL)}}
 
 
@@ -468,6 +468,14 @@ def scenes():
     return (set(anim.TURNING) - {"phantom_grind", "grind_haze"}) | WHOLE
 
 
+LETTERED = {"brick_drift"}                                                    # letterings in other categories that take the lightning and the fire of the logos
+
+
+def home(module, style):
+    """Where a design is at home, for what only goes on logos."""
+    return "vsg.metal" if style in LETTERED else module
+
+
 def takes(style):
     """Does dress() put the effects on it? (The metal logos see to it themselves; flags stay as they are.)"""
     return _own(style) or not _never(style)
@@ -475,7 +483,7 @@ def takes(style):
 
 def _own(style):
     """Styles whose parts can be told apart."""
-    return style.startswith("graf_") and style != "graf_lofi" or style in scenes() or style in parted()
+    return style.startswith(("graf_", "bling_")) and style != "graf_lofi" or style in scenes() or style in parted()
 
 
 _NEVER = set()
@@ -498,7 +506,7 @@ def _pieces(doc):
     P = pc.Pyclipper()
     for name, L in doc.layers:
         for s in L:
-            if not s.fill or name == "Wall":                                  # (that belongs to the page itself)
+            if not s.fill or name in ("Wall", "Glow"):                                  # (that belongs to the page itself)
                 continue
             R = [[(int(x * SC), int(y * SC)) for x, y in r] for r in subpaths(s.path) if len(r) > 2]
             R = pc.SimplifyPolygons(R, pc.PFT_EVENODD if s.evenodd else pc.PFT_NONZERO)
@@ -557,7 +565,7 @@ def known(seed):
 
 def dress(doc, info, style, seed):
     """The effects on a finished design (see _dress)."""
-    if style.startswith("graf_"):
+    if style.startswith(("graf_", "bling_")) or style in LETTERED:            # (letterings: as they are)
         return _dress(doc, info, style, seed)
     look = getattr(doc, "paint", None)
     with known(seed):
@@ -591,7 +599,7 @@ def _dress(doc, info, style, seed):
         return doc
     if anim.t() is None and not anim.QUICK.get():
         fx, groups = _parts(doc, style, seed)
-        if fx and style.startswith("graf_") and fx["page"] != "none":         # the wall goes on under the writing: that may float in a video
+        if fx and style.startswith(("graf_", "bling_")) and fx["page"] != "none":         # the wall goes on under the writing: that may float in a video
             back = Doc(doc.width, doc.height, doc.background)
             back.layers = [(n, list(L)) for n, L in doc.layers if n == "Wall"]
             vector(back, dict(fx, logo=fx["page"]), [], [], ("Page effect",) * 3)

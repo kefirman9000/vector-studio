@@ -385,16 +385,16 @@ const SET0 = { mode: "wall", size: "", mood: "random", bg: "palette", scale: 1, 
 let set = Object.assign({}, SET0, store.get("vs_set", {}));
 const wall = () => set.mode === "wall";
 let browsing = store.get("vs_browse", true);             // many designs to scroll through, or one at a time to swipe
-const LETTERING = ["Metal band logos", "Graffiti writing"];
+const LETTERING = ["Metal band logos", "Graffiti writing", "Bling lettering"];
 const isLetter = (c) => LETTERING.includes(c);
 const isLiquid = () => ["liquid_grid", "liquid_page", "liquid_lava", "love_liquid", "luck_liquid"].includes($("style").value);      // styles with a choice of finish
 const wantsWord = () => isLetter($("cat").value) || ["whirl_worlds", "glow_word", "linked_letters", "love_phantom", "luck_phantom", "egg_phantom", "phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "party_letters", "foil_letters", "word_wall", "letter_blocks", "lava_type"].includes($("style").value);      // styles that draw a typed word
 const LT = ["lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild"];                    // the lettering sliders, 1 = as designed
 let dials = Object.assign(Object.fromEntries(LT.map((k) => [k, 1])), store.get("vs_dials", {}));
 function dialNames(c) {
-  const g = c === "Graffiti writing";
-  document.querySelectorAll('[data-l="lt_spikes"]').forEach((e) => { e.textContent = g ? "Sharpness" : "Spikes"; });
-  document.querySelectorAll('[data-l="lt_wings"]').forEach((e) => { e.textContent = g ? "Arrows & tails" : "Horns & wings"; });
+  const names = c === "Bling lettering" ? ["Size of the stones", "How far it bends", "Thickness", "Depth of the block", "Sparkles"]
+    : c === "Graffiti writing" ? ["Sharpness", "Arrows & tails", "Thickness", "Drips", "Wildness"] : ["Spikes", "Horns & wings", "Thickness", "Drips", "Wildness"];
+  LT.forEach((k, i) => document.querySelectorAll('[data-l="' + k + '"]').forEach((e) => { e.textContent = names[i]; }));
 }
 function syncDials() {
   $("dialBtn").hidden = !isLetter($("cat").value);

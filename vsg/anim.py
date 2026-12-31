@@ -104,7 +104,7 @@ LIVE.update({k: "the inks drift apart and meet again" for k in ("ink_clowns", "i
 LIVE.update({"love_trance": "roses, letters and hearts seem to move"})
 LIVE.update({"luck_trance": "clovers, coins and rainbows seem to move", "egg_trance": "bunnies, eggs and flowers seem to move", "spook_trance": "bats, pumpkins and cobwebs seem to move", "july_trance": "fireworks and stripes seem to move"})
 LIVE.update({"phantom_desk": "the windows seem to run on for ever"})
-LIVE.update({"metal_volt": "the letters crackle, and a surge runs through them", "grind_marbles": "the lettering seems to move, and bends in drifting marbles", "haze_marbles": "the rainbow runs, and bends in drifting marbles", "dot_eyes": "the colours run and the eyes look about", "graf_lofi": "the letters ride up and down before a moving scene", "grind_lofi": "the logo hovers or turns before a moving scene", "eye_swarm": "the eyes follow something over running colours", "grind_drip": "drops swell out of the letters, are drawn out to threads, let go and fall", "grind_pour": "drops gather, hang on a thread, tear off, fall and splash", "grind_slime": "slime runs down right through the letters", "grind_lava": "the lava rises and sinks right through the letters, which are part of it", "grind_fractal": "waves of light run out from behind the logo", "love_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "spook_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "frost_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "luck_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "egg_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "july_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "fractal_tunnel": "it glides on slowly while waves of light run through it", "fractal_spiral": "it winds on slowly while waves of light run through it", "fractal_lace": "it glides on slowly while waves of light run through it", "bend_tunnel": "we fly through a tunnel that bends away without end", "dream_hills": "shapes float in the sky, light and shade wander over the ground and it rolls slowly", "blob_tumble": "they go round together, like a barrel, a corkscrew or a tornado", "blob_orbit": "the camera goes all the way round while they hover and change shape", "clay_eyes": "the clay is squashed, sways, blinks and looks about", "grind_mirrors": "the colours run, also in the drifting mirror balls"})
+LIVE.update({"metal_volt": "the letters crackle, and a surge runs through them", "metal_laser": "bright points of light draw the word again and again", "metal_blaze": "the letters burn, sparks fly up", "grind_marbles": "the lettering seems to move, and bends in drifting marbles", "haze_marbles": "the rainbow runs, and bends in drifting marbles", "dot_eyes": "the colours run and the eyes look about", "graf_lofi": "the letters ride up and down before a moving scene", "grind_lofi": "the logo hovers or turns before a moving scene", "eye_swarm": "the eyes follow something over running colours", "grind_drip": "drops swell out of the letters, are drawn out to threads, let go and fall", "grind_pour": "drops gather, hang on a thread, tear off, fall and splash", "grind_slime": "slime runs down right through the letters", "grind_lava": "the lava rises and sinks right through the letters, which are part of it", "grind_fractal": "waves of light run out from behind the logo", "love_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "spook_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "frost_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "luck_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "egg_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "july_fractal": "the tunnel glides, light runs through it, and what is in the petals comes alive", "fractal_tunnel": "it glides on slowly while waves of light run through it", "fractal_spiral": "it winds on slowly while waves of light run through it", "fractal_lace": "it glides on slowly while waves of light run through it", "bend_tunnel": "we fly through a tunnel that bends away without end", "dream_hills": "shapes float in the sky, light and shade wander over the ground and it rolls slowly", "blob_tumble": "they go round together, like a barrel, a corkscrew or a tornado", "blob_orbit": "the camera goes all the way round while they hover and change shape", "clay_eyes": "the clay is squashed, sways, blinks and looks about", "grind_mirrors": "the colours run, also in the drifting mirror balls"})
 LIVE.update({"lava_classic": "the wax rises, stretches and sinks, and the lights in the base glimmer"})
 LIVE.update({"fractal_morph": "the fractal bends from one shape into another, light and rainbows run through it", "fractal_grow": "the branches sway, or open and close, and light runs through them"})
 LIVE.update({"fractal_dive": "the camera flies into the fractal for ever, light and rainbows run through it"})
@@ -118,6 +118,7 @@ LIVE.update({"mirror_melt": "the bands melt on and on", "liquid_disc": "the pain
              "eye_trip": "the iris turns, the rays go round and the eye looks about", "hex_maze": "the colours run through the maze", "moire_bloom": "the flower turns inside out", "love_trip": "the hearts run outwards or melt"})
 LIVE.update({"spin_halo": "the halo spins", "star_petals": "the petals sway and the colours run", "mirror_prism": "the colours stream out of the middle", "beam_rods": "the light runs along the rods",
              "ring_blocks": "the rings turn against each other", "wing_fans": "the colours run out to the tips", "swirl_bloom": "the colours are drawn into the whirl", "pole_garden": "the colours stream between the poles"})
+LIVE.update(brick_planets="the planets turn and drift, in steps as in a clay film", brick_drift="the letters sway and are built anew, as in a clay film", brick_blob="the bricks are laid anew for every picture, as in a clay film: it rolls, joins, turns", brick_lava="the wax climbs and sinks, in steps as in a clay film")
 LIVE.update({k: "it builds itself brick by brick, and comes apart again" for k in ("brick_models", "brick_town", "brick_land", "brick_letters", "brick_animals", "brick_rides", "brick_holidays", "brick_rooms", "brick_shapes", "brick_own", "brick_free", "brick_business")})
 LIVE.update({"brick_waves": "the bricks roll in waves", "brick_mosaic": "the picture moves, stud by stud", "brick_rain": "the bricks fall", "brick_frame": "the bricks bob, or stack themselves up", "brick_kit": "the bricks hop in turn", "brick_alphabet": "the letters hop in turn", "brick_sign": "lights run round the frame", "brick_map": "the sea glimmers"})
 LIVE.update({"orb_motion": "the world moves, and bends in the glass"})
@@ -141,8 +142,9 @@ STEPS["ribbed_glass"] = 15
 STEPS.update({k: 30 for k in ("circle_bloom", "twin_poles", "hoop_halo", "turned_rings", "wire_solids", "disc_rows", "love_bloom", "love_hoops", "love_dial", "love_solids", "love_rows", "spin_halo", "star_petals", "mirror_prism", "beam_rods", "ring_blocks", "wing_fans", "swirl_bloom", "pole_garden", "halo_garden", "star_garden", "mirror_square", "beam_burst", "deco_fans", "whirl_garden", "spiral_blocks", "love_burst", "love_spiral", "mirror_melt", "liquid_disc", "glow_cells", "chroma_orbs", "drop_flame", "ray_lattice", "eye_trip", "hex_maze", "moire_bloom", "love_trip")})
 STEPS.update({k: 30 for k in ("brick_models", "brick_town", "brick_land", "brick_letters", "brick_animals", "brick_rides", "brick_holidays", "brick_rooms", "brick_shapes", "brick_own", "brick_free", "brick_business", "brick_waves")})
 STEPS["brick_mosaic"] = 12
+STEPS.update(brick_blob=60, brick_lava=60, brick_planets=60, brick_drift=60)      # held by the style itself, 8 or 12 times a second (bricks5.Film)
 STEPS.update(brick_rain=60, brick_frame=60, brick_kit=60, brick_alphabet=60, brick_sign=12, brick_map=12)                      # these glide, and loop
-STEPS.update(metal_volt=30, grind_marbles=60, haze_marbles=60, grind_mirrors=60, dot_eyes=30, graf_lofi=15, grind_lofi=15, eye_swarm=30, clay_eyes=30, blob_orbit=30, blob_tumble=30, dream_hills=60, zoom_frames=60, fractal_dive=60, fractal_morph=60, fractal_grow=60, lava_classic=60, bend_tunnel=60, fractal_tunnel=60, grind_fractal=60, love_fractal=60, spook_fractal=60, frost_fractal=60, luck_fractal=60, egg_fractal=60, july_fractal=60, grind_lava=60, grind_drip=60, grind_slime=60, grind_pour=60, fractal_spiral=60, fractal_lace=60, orb_motion=60, ink_clowns=60, ink_friends=60, ink_words=60, flag_inks=60, liquid_mind=60, cmyk_blobs=60, dither_blobs=60, blob_type=60)                    # these glide; only their shapes change in steps (clay.py)
+STEPS.update(metal_volt=30, metal_laser=60, metal_blaze=30, grind_marbles=60, haze_marbles=60, grind_mirrors=60, dot_eyes=30, graf_lofi=15, grind_lofi=15, eye_swarm=30, clay_eyes=30, blob_orbit=30, blob_tumble=30, dream_hills=60, zoom_frames=60, fractal_dive=60, fractal_morph=60, fractal_grow=60, lava_classic=60, bend_tunnel=60, fractal_tunnel=60, grind_fractal=60, love_fractal=60, spook_fractal=60, frost_fractal=60, luck_fractal=60, egg_fractal=60, july_fractal=60, grind_lava=60, grind_drip=60, grind_slime=60, grind_pour=60, fractal_spiral=60, fractal_lace=60, orb_motion=60, ink_clowns=60, ink_friends=60, ink_words=60, flag_inks=60, liquid_mind=60, cmyk_blobs=60, dither_blobs=60, blob_type=60)                    # these glide; only their shapes change in steps (clay.py)
 STEPS["tiny_signs"] = STEPS["sign_figures"] = 15
 STEPS["scribble_heads"] = 8                                                   # as if drawn by hand, one picture after another
 STEPS["soft_orbs"] = STEPS["foil_letters"] = STEPS["glass_orbs"] = STEPS["love_foil"] = STEPS["luck_foil"] = 15
@@ -161,9 +163,9 @@ def stepped(style, tt, secs):
 MOTIONS = {"auto": "Auto (suits the design)", "none": "No camera move", "pan_left": "Slow pan left",
            "pan_right": "Slow pan right", "pan_up": "Slow pan up", "pan_down": "Slow pan down",
            "drift": "Slow diagonal drift", "push_in": "Slow push in (zoom in)", "pull_out": "Slow pull out (zoom out)",
-           "push_pan": "Push in while panning", "roll": "Slow roll (turns a few degrees)", "sway": "3D tilt, side to side (metal logos, graffiti)", "nod": "3D tilt, up and down (metal logos, graffiti)",
-           "circle": "3D tilt, round and round (metal logos, graffiti)", "float": "Hover and tilt (metal logos, graffiti)", "wiggle": "Wiggle (metal logos, graffiti)", "bang": "Headbang (metal logos, graffiti)", "quake": "Earthquake (metal logos, graffiti)",
-           "hover": "Hover (metal logos, graffiti)"}
+           "push_pan": "Push in while panning", "roll": "Slow roll (turns a few degrees)", "sway": "3D tilt, side to side (metal logos, graffiti, bling)", "nod": "3D tilt, up and down (metal logos, graffiti, bling)",
+           "circle": "3D tilt, round and round (metal logos, graffiti, bling)", "float": "Hover and tilt (metal logos, graffiti, bling)", "wiggle": "Wiggle (metal logos, graffiti, bling)", "bang": "Headbang (metal logos, graffiti, bling)", "quake": "Earthquake (metal logos, graffiti, bling)",
+           "hover": "Hover (metal logos, graffiti, bling)", "spin": "Spin 360°, readable from both sides (bling)", "spin_back": "Spin 360°, mirrored from behind (bling)"}
 SIZES = {"4k": ("4K 3840×2160", 3840), "hd": ("HD 1920×1080", 1920)}
 FPS = [60, 50, 30, 25, 24]
 FORMATS = {"mp4": "MP4 (H.264)", "mov": "MOV (ProRes 422 HQ, very large files)"}
@@ -264,7 +266,7 @@ def _out_size(size, W, H):
     return out_w - out_w % 2, out_h - out_h % 2
 
 
-GLOW = {"neon_sign": 1.6, "metal_volt": 0.0, "adult_laptop": 1.4, **{k: 0.0 for k in ("ball_field", "stripe_cloth", "color_flower", "light_lines", "ribbed_glass", "party_letters", "op_cuts", "wave_tiles", "prism_burst", "prism_tiles", "ring_cone", "word_wall", "letter_blocks", "soft_orbs", "foil_letters", "streak_discs", "beam_dots", "ink_mirror", "light_peaks", "liquid_grid", "liquid_page", "liquid_silk", "arrow_map", "quiet_figures", "drift_figures", "flock_figures", "whirl_worlds", "split_solids", "brush_loops", "light_garden", "torn_sun", "pattern_snake", "comb_strokes", "melt_shrooms", "silk_rings", "love_pulse", "love_silk", "love_melt", "lava_ribbons", "lava_etched", "orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "graf_lofi", "grind_lofi", "eye_swarm", "clay_eyes", "blob_orbit", "blob_tumble", "dream_hills", "zoom_frames", "fractal_dive", "fractal_morph", "fractal_grow", "lava_classic", "bend_tunnel", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "love_fractal", "spook_fractal", "frost_fractal", "luck_fractal", "egg_fractal", "july_fractal", "fractal_tunnel", "fractal_spiral", "fractal_lace", "phantom_desk", "love_trance", "luck_trance", "egg_trance", "spook_trance", "july_trance", "glass_strokes", "phantom_grind", "grind_haze", "liquid_mind", "ink_clowns", "ink_friends", "ink_words", "flag_inks", "type_space", "sticker_words", "gore_balls", "hidden_lines", "liquid_lava", "love_liquid", "luck_liquid", "filled_letters", "foil_cone", "glass_orbs", "love_foil", "luck_foil", "love_beams", "love_flowers", "luck_prism", "ink_layers", "metal_layers", "lava_type", "lava_glass", "lava_tanks", "lava_lab", "lava_layers", "phantom_swirl", "phantom_waves", "phantom_solids", "phantom_icons", "phantom_tiles", "still_spin", "trick_motion", "phantom_lava", "phantom_cubes", "sign_figures", "hatch_city", "glow_word", "linked_letters", "phantom_drip", "phantom_windows", "phantom_city", "love_phantom", "love_vortex", "love_parade", "love_beat", "luck_phantom", "egg_phantom", "phantom_motion", "scribble_heads", "glow_slots", "lava_neon", "tiny_signs", "height_blobs", "hatch_burst", "node_map", "dot_cloth", "dot_clusters", "lava_poster", "lava_lines", "lava_tiles", "lava_windows", "lava_orbs", "blob_lava", "blob_ink", "blob_metal", "os_drag", "wax_type", "blob_type", "os_love", "os_luck", "tri_tunnel", "tile_tunnel", "tunnel_light", "morph_tunnel", "vortex_checks", "twist_grid", "moire_circles", "wave_cycles", "deep_wells", "striped_spheres", "op_bulge_grid", "groovy_rays", "flag_type", "flag_duo", "us_days", "flag_brutal", "city_poster", "type_poster", "dither_blobs", "cmyk_blobs", "lava_flow", "os_kit", "os_windows", "os_desktop", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things", "os_popout", "os_goo", "os_melt")},
+GLOW = {**{"bling_" + k: 0.0 for k in ("diamond", "glitter", "tour", "cover", "chain", "gold")}, "neon_sign": 1.6, "metal_volt": 0.0, "metal_laser": 0.0, "metal_blaze": 0.0, "adult_laptop": 1.4, **{k: 0.0 for k in ("ball_field", "stripe_cloth", "color_flower", "light_lines", "ribbed_glass", "party_letters", "op_cuts", "wave_tiles", "prism_burst", "prism_tiles", "ring_cone", "word_wall", "letter_blocks", "soft_orbs", "foil_letters", "streak_discs", "beam_dots", "ink_mirror", "light_peaks", "liquid_grid", "liquid_page", "liquid_silk", "arrow_map", "quiet_figures", "drift_figures", "flock_figures", "whirl_worlds", "split_solids", "brush_loops", "light_garden", "torn_sun", "pattern_snake", "comb_strokes", "melt_shrooms", "silk_rings", "love_pulse", "love_silk", "love_melt", "lava_ribbons", "lava_etched", "orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "graf_lofi", "grind_lofi", "eye_swarm", "clay_eyes", "blob_orbit", "blob_tumble", "dream_hills", "zoom_frames", "fractal_dive", "fractal_morph", "fractal_grow", "lava_classic", "bend_tunnel", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "love_fractal", "spook_fractal", "frost_fractal", "luck_fractal", "egg_fractal", "july_fractal", "fractal_tunnel", "fractal_spiral", "fractal_lace", "phantom_desk", "love_trance", "luck_trance", "egg_trance", "spook_trance", "july_trance", "glass_strokes", "phantom_grind", "grind_haze", "liquid_mind", "ink_clowns", "ink_friends", "ink_words", "flag_inks", "type_space", "sticker_words", "gore_balls", "hidden_lines", "liquid_lava", "love_liquid", "luck_liquid", "filled_letters", "foil_cone", "glass_orbs", "love_foil", "luck_foil", "love_beams", "love_flowers", "luck_prism", "ink_layers", "metal_layers", "lava_type", "lava_glass", "lava_tanks", "lava_lab", "lava_layers", "phantom_swirl", "phantom_waves", "phantom_solids", "phantom_icons", "phantom_tiles", "still_spin", "trick_motion", "phantom_lava", "phantom_cubes", "sign_figures", "hatch_city", "glow_word", "linked_letters", "phantom_drip", "phantom_windows", "phantom_city", "love_phantom", "love_vortex", "love_parade", "love_beat", "luck_phantom", "egg_phantom", "phantom_motion", "scribble_heads", "glow_slots", "lava_neon", "tiny_signs", "height_blobs", "hatch_burst", "node_map", "dot_cloth", "dot_clusters", "lava_poster", "lava_lines", "lava_tiles", "lava_windows", "lava_orbs", "blob_lava", "blob_ink", "blob_metal", "os_drag", "wax_type", "blob_type", "os_love", "os_luck", "tri_tunnel", "tile_tunnel", "tunnel_light", "morph_tunnel", "vortex_checks", "twist_grid", "moire_circles", "wave_cycles", "deep_wells", "striped_spheres", "op_bulge_grid", "groovy_rays", "flag_type", "flag_duo", "us_days", "flag_brutal", "city_poster", "type_poster", "dither_blobs", "cmyk_blobs", "lava_flow", "os_kit", "os_windows", "os_desktop", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things", "os_popout", "os_goo", "os_melt")},
         **{k: 0.25 for k in LIVE if k.startswith(("echo_", "pixel_"))}}              # extra-strong light for neon; other dark designs get 0.55
 GLOW.update({k: 0.0 for k in LIVE if k.startswith("brick_")})
 
@@ -403,7 +405,7 @@ def torn(params, category=None):
     if category in batch.CATEGORIES and batch.CATEGORIES[category][0] in ("pattern", "icons") or category == "Flags of the world":
         return False
     get = (lambda k: params.get(k)) if isinstance(params, dict) else (lambda k: getattr(params, k, None))
-    if category in ("Metal band logos", "Graffiti writing"):                  # (these see to it themselves: mosh.split)
+    if category in ("Metal band logos", "Graffiti writing", "Bling lettering"):                  # (these see to it themselves: mosh.split)
         return bool(elements_fx.picked(get("fx_e_own") or "")) and any(k in glitches.NAMES for k in elements_fx.picked(get("fx_e_own")).values())
     return any(k in glitches.NAMES for k in [get(k) for k in ("fx_all", "fx_logo", "fx_page", "fx_balls")] + list(elements_fx.picked(get("fx_e_own") or "").values()))
 
@@ -418,6 +420,8 @@ def reframe(doc, frame):
         for _n, shapes in doc.layers:
             for sh in shapes:
                 sh.path = sh.path.map(lambda x, y: (x - x0, y - y0))
+        if getattr(doc, "gems", None) or getattr(doc, "stars", None):
+            doc.gems, doc.stars, doc.field = [(x - x0, y - y0, *q) for x, y, *q in doc.gems], [(x - x0, y - y0, r) for x, y, r in doc.stars], None
         if getattr(doc, "hero", None):
             from .overprint import SC
             doc.hero = [[(int(x - x0 * SC), int(y - y0 * SC)) for x, y in r] for r in doc.hero]
@@ -455,9 +459,9 @@ def _base_design(mod, style, seed, W, H, mood, season, params, act, secs):
     """(doc, info, meta) before any movement, from the per-process cache when the drawing ignores time; when it doesn't, the
     drawing for this moment if it had to be made to find that out, else None."""
     import pickle
-    from . import batch, fx
+    from . import batch, fx, glide
     key = (getattr(mod, "__name__", str(mod)), style, seed, W, H, mood, season, repr(params), act, secs)
-    if key in _TIMED:
+    if key in _TIMED or style in glide.STYLES:
         return None
     if key not in _DRAWN:
         first, same, now, seen = None, True, _T.get(), None
@@ -617,6 +621,8 @@ def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None
     time on Auto, never on Calm (then the clip loops seamlessly)."""
     from . import sway
     live = is_live(style, category) or bool(extra) or mosh
+    if motion in sway.SPINS and style not in sway.BLING:
+        motion = "auto"
     if motion in sway.TURNS:
         if sway.can(style) and opencv() is not None:
             return motion, True
@@ -625,7 +631,7 @@ def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None
         if logo in sway.WAYS and opencv() is not None:
             return sway.WAYS[logo], True
         if logo == "still":
-            return ("none", True) if live else None
+            return ("none", True) if live or style in sway.BLING else None
         if logo == "camera":
             import zlib
             return SLOW_MOVES[zlib.crc32(f"{seed}|{style}|logo".encode()) % len(SLOW_MOVES)][:None if style in sway.RELIEF else -5], False
@@ -787,6 +793,11 @@ def _as_np_loaded(raw, w, h):
     return _np.frombuffer(raw, _np.uint8).reshape(h, w, 3)
 
 
+def _frame_jobs(many):
+    """Worker: a few frames in a row, which share what is drawn for them (glide.py)."""
+    return [_frame_job(args) for args in many]
+
+
 def _frame_job(args):
     """Worker: draw one live frame and return its RGB bytes."""
     category, style, seed, W, H, mood, season, params, tt, rw, out_w, out_h, motion, amp, margin, nstill, ct, gl, act, secs, ex = args[:21]
@@ -803,7 +814,12 @@ def _frame_job(args):
     from .core import Doc
     from .export import render
     mod = batch.CATEGORIES[category][1]
-    from . import sway
+    from . import glide, sway
+    if glide.usable(style, params, motion):                      # its things are cut out once, and then only moved
+        img = glide.frame(mod, style, seed, W, H, mood, season, params, tt, act, secs, frame, rw)
+        if img.shape[:2] != (out_h, out_w):
+            img = _crop(img, out_w, out_h, *_camera(motion, ct, amp), margin)
+        return (bloom(img, gl) if gl else img).tobytes()
     card = motion if motion in sway.TURNS and style in sway.CARD else None
     if motion in sway.TURNS and not card:                        # glides, whatever the steps of its colours are
         tok = TILT.set(sway.posed(params, te, secs, motion))
@@ -937,9 +953,9 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     from . import bolts, flames, geoart110, mosh, sway
     params, melts = mosh.split(params, batch.CATEGORIES[category][1].__name__, style)
     params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__, style)
-    params, burns = flames.split(params, batch.CATEGORIES[category][1].__name__)
+    params, burns = flames.split(params, press.home(batch.CATEGORIES[category][1].__name__, style))
     top = "+".join(q for q in (top, burns, melts) if q) or None
-    params, top = bolts.split(params, batch.CATEGORIES[category][1].__name__, top)
+    params, top = bolts.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), top)
     mod = batch.CATEGORIES[category][1]
     if batch.CATEGORIES[category][0] == "pattern":
         W, H, frame = W, H, None                                 # patterns tile to fill any shape
@@ -962,6 +978,13 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
         k = math.sqrt(W * H / (a * b))
         W, H = int(round(a * k)), int(round(b * k))
         doc0, info0, meta0 = batch.make_one(mod, style, seed, W, H, mood, season, params)
+    if style in sway.BLING and _cv2 is not None and (camera in sway.TURNS or camera == "none"):      # as bodies, not as a picture of some
+        from . import bling
+        tok = bling.SOLID.set(True)
+        try:
+            doc0 = reframe(batch.make_one(mod, style, seed, W, H, mood, season, params)[0], frame)
+        finally:
+            bling.SOLID.reset(tok)
     out_w, out_h = _out_size(size, doc0.width, doc0.height)      # same shape as the design (after framing)
     if camera == "tile":                                         # patterns tile, so they fill the frame of the chosen shape
         out_w, out_h = _out_size(size, *tile_frame(W, H, shape, ratio))
@@ -1003,12 +1026,16 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
                 big = _as_np(render(doc0, rw, supersample=3))
                 frames = (sway.card(big, out_w, out_h, *sway.posed(params, i / n, seconds, camera)) for i in range(n))
             elif camera in sway.TURNS:
-                frames = sway.frames(doc0, out_w, out_h, n, seconds, stop, camera, style in sway.GRAF, params, bool(melts or burns))
+                frames = sway.frames(doc0, out_w, out_h, n, seconds, stop, camera, style in sway.GRAF, params, bool(melts or burns or top))
+            elif style in sway.BLING and camera == "none" and _cv2 is not None:      # the letters stand still, their light and what is behind them don't
+                frames = sway.frames(doc0, out_w, out_h, n, seconds, stop, "rest", True, params, bool(melts or burns or top))
             else:
+                from . import bling
+                lit = bling.lights(doc0, rw / doc0.width) if hasattr(doc0, "gems") and _cv2 is not None else None
                 big = render(doc0, rw, supersample=3)
                 if _cv2 is not None:
                     big = _as_np(big)
-                frames = (_crop(big, out_w, out_h, *_camera(camera, i / max(1, n - 1), amp), margin) for i in range(n))
+                frames = (_crop(lit.on(big.copy(), None, i / n, seconds) if lit else big, out_w, out_h, *_camera(camera, i / max(1, n - 1), amp), margin) for i in range(n))
             for i, fr in enumerate(frames):
                 if stop and stop():
                     break
@@ -1023,7 +1050,9 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
                 if progress and i % 10 == 0:
                     progress(None, done=i, total=n)
         else:
-            nstill = _still_prefix(draw(mod, style, seed, W, H, mood, season, params, 0.0, action, seconds, frame)[0],
+            from . import glide
+            quick = glide.usable(style, params, camera)
+            nstill = 0 if quick else _still_prefix(draw(mod, style, seed, W, H, mood, season, params, 0.0, action, seconds, frame)[0],
                                    draw(mod, style, seed, W, H, mood, season, params, 0.37, action, seconds, frame)[0])
             # a looping clip samples 0 .. (n-1)/n; a camera move runs its full way over the clip
             at = [stepped(style, i / n, seconds) for i in range(n)]
@@ -1039,16 +1068,28 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
             if pool is not None:
                 new = [i for i in range(n) if not (held and i and at[i] == at[i - 1])]
                 pending, nxt, ahead, last = {}, 0, 8, None
+                if quick:                                        # as many in one go as share a shape
+                    k = max(1, round(fps / 8))
+                    new, ahead = [new[i:i + k] for i in range(0, len(new), k)], max(2, getattr(pool, "_max_workers", 2) + 1)
                 for i in range(n):
                     while nxt < len(new) and len(pending) < ahead:
-                        pending[new[nxt]] = pool.submit(_frame_job, jobs[new[nxt]])
+                        if quick:
+                            pending[new[nxt][0]] = pool.submit(_frame_jobs, [jobs[q] for q in new[nxt]])
+                        else:
+                            pending[new[nxt]] = pool.submit(_frame_job, jobs[new[nxt]])
                         nxt += 1
                     if stop and stop():
                         for f in pending.values():
                             f.cancel()
                         break
                     if i in pending:
-                        last = pending.pop(i).result()
+                        got = pending.pop(i).result()
+                        if quick:
+                            rest = dict(zip(next(g for g in new if g[0] == i), got))
+                        else:
+                            last = got
+                    if quick:
+                        last = rest.pop(i, last)
                     proc.stdin.write(last)
                     if progress and i % 5 == 0:
                         progress(None, done=i, total=n)
@@ -1095,10 +1136,15 @@ def preview_frame(args):
         from PIL import Image
         key = (style, seed, W, H, mood, repr(season), repr(params), side, cam)
         if _SCENE.get("key") != key:
-            d = draw(mod, style, seed, W, H, mood, season, params, None)[0]
+            from . import bling
+            tok = bling.SOLID.set(style in sway.BLING)
+            try:
+                d = draw(mod, style, seed, W, H, mood, season, params, None)[0]
+            finally:
+                bling.SOLID.reset(tok)
             w, h = render(d, side, supersample=1).size
-            _SCENE.update(key=key, scene=sway.Scene(d, w, h, style in sway.GRAF, sway.reach(params, cam)))
-        fr, where = _SCENE["scene"].frame(*sway.posed(params, tt, PREVIEW_SECS, cam), True)
+            _SCENE.update(key=key, scene=sway.scene(d, w, h, style in sway.GRAF, cam, params))
+        fr, where = _SCENE["scene"].frame(*sway.posed(params, tt, PREVIEW_SECS, cam), True, tt, PREVIEW_SECS)
         from . import mosh
         tok = mosh.LETTERS.set(where)
         try:
@@ -1138,13 +1184,13 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
     from . import overlays
     ex = overlays.pick("auto", season, category, style)
     from . import batch, bolts, flames, geoart110, mosh, press
-    if style.startswith(("metal_", "graf_")):
+    if style.startswith(("metal_", "graf_", "bling_")):
         params = press.settle(params, style, seed)
     params, melts = mosh.split(params, batch.CATEGORIES[category][1].__name__, style)
     params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__, style)
-    params, burns = flames.split(params, batch.CATEGORIES[category][1].__name__)
+    params, burns = flames.split(params, press.home(batch.CATEGORIES[category][1].__name__, style))
     top = "+".join(q for q in (top, burns, melts) if q) or None
-    params, top = bolts.split(params, batch.CATEGORIES[category][1].__name__, top)
+    params, top = bolts.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), top)
     if top:
         ex = top + (f"+{ex}" if ex else "")
     from . import sway
@@ -1157,6 +1203,8 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
         cam = plan(style, "scene", "auto", ex, category, seed, None, logo)[0]
         cam = None if cam == "none" else cam
     n = int(PREVIEW_SECS * PREVIEW_FPS)
+    if cam in sway.SPINS:                                        # a full turn needs small steps, or it seems to jump past its edge
+        n = 72
     return [(category, style, seed, W, H, mood, season, params, i / n, side, ex, cam) for i in range(n)]
 
 

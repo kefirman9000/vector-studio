@@ -28,7 +28,7 @@ class Found(Exception):
 def can(style, category):
     """Styles whose parts can be picked: all that take effects, but not those that know their parts themselves, tiles and icons."""
     from . import batch
-    if category not in batch.CATEGORIES or category in ("Metal band logos", "Flags of the world"):
+    if category not in batch.CATEGORIES or category in ("Metal band logos", "Bling lettering", "Flags of the world"):
         return False
     kind, _mod = batch.CATEGORIES[category]
     return kind not in ("pattern", "icons") and press.takes(style) and style not in press.SINGLE and style not in press.parted()

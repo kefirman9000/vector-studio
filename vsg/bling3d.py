@@ -1,0 +1,317 @@
+"""Bling lettering in videos: letters that are really thick. Every letter is a body of metal with a ridge at its front edge, a rim that stands up and
+a floor of stones that lies deeper; all of it turns in perspective, so the sides come and go and the rim slides over the stones."""
+import math
+
+import numpy as np
+
+from .core import Doc, Shape, hex_to_rgb
+from .sway import _flat
+
+GAIN = {"hover": 2.7, "wiggle": 1.9, "float": 1.45, "sway": 1.45, "nod": 1.25, "circle": 1.35, "bang": 1.1, "quake": 1.5, "spin": 1.0, "spin_back": 1.0}      # a thick word can turn further than a thin one
+
+
+class Solid:
+    """One design, cut into its sheets once and then only turned."""
+
+    def __init__(o, doc, w, h, reach=(0.28, 0.12), move="sway"):
+        from . import anim, bling
+        from .export import render
+        cv = o.cv = anim.opencv()
+        o.w, o.h, o.m, o.move = w, h, min(w, h), move
+        k = w / doc.width
+        o.bg = hex_to_rgb(doc.background or "#000000")
+        o.far = 1.45 * max(w, h)
+        S = doc.solid
+        o.T, o.deep, o.gain = S["thick"] * k, S["deep"] * k, GAIN.get(move, 1.0)
+        o.yaw0, o.pitch0 = S["view"]
+        o.spin = move in ("spin", "spin_back")
+        if o.spin:                                                            # all the way round, seen from a little above or below
+            o.yaw0, o.pitch0 = 0.0, 0.17
+            reach = (0.10, 0.05)
+            o.far = 1.9 * max(w, h)
+        o.G = 0.10 * o.m + o.T / 2
+        o.dim = 0.3 if getattr(doc, "shine", False) else 1.0
+        o.lights = bling.lights(doc, k)
+        fx = any("effect" in q[0] for q in doc.layers)
+        o.field = getattr(doc, "field", None) if not fx else None
+
+        def sheet(layers, over=0.0):
+            """over: so much more of it above the page."""
+            got = []
+            for white in (False, True):
+                d = Doc(doc.width, doc.height + over, "#000000")
+                for n, shapes in layers:
+                    d.layer(n).extend(Shape(s.path.map(lambda x, y: (x, y + over)) if over else s.path, "#FFFFFF" if white and s.fill else s.fill, "#FFFFFF" if white and s.stroke else s.stroke, s.width, s.cap, s.join, s.evenodd) for s in shapes)
+                got.append(np.asarray(render(d, max(w, h + round(over * k))).convert("RGB")))
+            return got[0], got[1][..., 0].copy()
+        BACK = ("Behind", "Wall", "Page effect", "Glow")
+        wall = [(q[0], q[1][o.field.n:] if o.field and q[0] == "Wall" else q[1]) for q in doc.layers if q[0] in BACK and q[0] != "Glow"]
+        o.wall = sheet(wall) if any(q[1] for q in wall) else None
+        glow = [q for q in doc.layers if q[0] == "Glow" and q[1]]
+        o.glow = sheet(glow) if glow else None                                # (it goes with the letters)
+        o.framed = getattr(doc, "framed", False)
+        full = o.field is not None or o.wall is not None and bool(max(o.wall[1][0].max(), o.wall[1][-1].max(), o.wall[1][:, 0].max(), o.wall[1][:, -1].max()))
+        turn = min(0.62, abs(o.yaw0) + reach[0] * o.gain), min(0.55, abs(o.pitch0) + reach[1] * o.gain)
+        o.wide = 0.93 if o.framed else 1.0 if not full else 1.10 + 0.95 * max(turn[0] * w / h * 0.62, turn[1])
+        parts = {n: L for n, L in doc.layers}
+        o.bodies = []                                                         # (thickness, how deep the floor lies, the front, the floor)
+        chain = [("Chain", parts["Chain"])] if parts.get("Chain") else []
+        if chain:
+            more = 0.4 * min(doc.width, doc.height)
+            o.bodies.append(o._body(sheet(chain, more), None, S["link"] * k, 0.0, S["side"]))
+            o.bodies[-1].y0 -= round(more * k)
+        rest = [q for q in doc.layers if q[0] not in (*BACK, "Chain", "Stones", "Sparkle")]
+        floor = [("Stones", parts["Stones"])] if parts.get("Stones") else []
+        front = sheet(rest)
+        o.bodies.append(o._body(front, sheet(floor) if floor else None, o.T, o.deep, S["side"], S["gem"] * k))
+        o.back, b = None, o.bodies[-1]
+        side = max(abs(b.x0 - w / 2), abs(b.x0 + b.whole.shape[1] - w / 2))
+        tall = max(abs(b.y0 - h / 2), abs(b.y0 + b.whole.shape[0] - h / 2)) / (h / 2)
+        o.zoom = max(0.6, min(0.88, 0.92 * (1 - side / o.far) / max(0.1, tall)))      # in a full turn its near end has to stay on the page
+        o.mirrored = move == "spin_back"
+        if o.spin:                                                            # the same body, mirrored: what is seen from behind, or the other half of one that can be read from both sides
+            flip = lambda q: None if q is None else (q[0][:, ::-1].copy(), q[1][:, ::-1].copy())
+            B = []
+            if chain:
+                B.append(o._body(flip(sheet(chain, more)), None, S["link"] * k, 0.0, S["side"]))
+                B[-1].y0 -= round(more * k)
+            B.append(o._body(flip(front), flip(sheet(floor)) if floor else None, o.T, o.deep, S["side"], S["gem"] * k))
+            o.back = B, flip(o.glow)
+        o.half = 0.5 if w > 2600 or h > 2600 else 1.0
+        cv.setUseOptimized(True)
+
+    def _body(o, front, floor, T, deep, side, gem=8.0):
+        """Everything of a body that stays the same from frame to frame."""
+        cv, m = o.cv, o.m
+        h, w = front[1].shape
+        b = type("Body", (), {})()
+        b.T, b.deep = T, deep
+        col, a = front
+        whole = cv.max(a, floor[1]) if floor else a
+        ys, xs = np.nonzero(whole.max(1))[0], np.nonzero(whole.max(0))[0]
+        x0, x1, y0, y1 = (int(xs[0]), int(xs[-1]) + 1, int(ys[0]), int(ys[-1]) + 1) if len(xs) else (0, w, 0, h)
+        g = int(0.012 * m)
+        b.x0, b.y0 = x0 - g, y0 - g                                           # (a chain runs off the page: its sheet goes on a little)
+        box = (max(0, y0 - g), min(h, y1 + g), max(0, x0 - g), min(w, x1 + g))
+        pad = (box[0] - b.y0, y1 + g - box[1], box[2] - b.x0, x1 + g - box[3])
+        cut = lambda q: cv.copyMakeBorder(q[box[0]:box[1], box[2]:box[3]], *pad, cv.BORDER_REPLICATE)
+        b.a, b.col, b.whole = cut(a), cut(col), cut(whole)
+        b.floor = (cut(floor[0]), cut(floor[1])) if floor else None
+        b.f = b.whole.astype(np.float32) / 255
+        s = max(0.35, m / 1080)
+
+        def normal(q, r):
+            soft = cv.GaussianBlur(q, (0, 0), r * s)
+            nx, ny = -cv.Sobel(soft, cv.CV_32F, 1, 0), -cv.Sobel(soft, cv.CV_32F, 0, 1)
+            n = np.sqrt(nx * nx + ny * ny) + 1e-3
+            k = np.clip(n * s / 0.30, 0, 1)
+            return nx / n * k, ny / n * k
+        b.nx, b.ny = normal(b.f, 2.4)
+        H, W = b.f.shape
+        Y, X = np.mgrid[0:H, 0:W].astype(np.float32)
+        t = np.arctan2(b.ny, b.nx) * 2 + (X + 0.5 * Y) / m * 7.0              # what the sides mirror: it wanders as they turn
+        b.mc, b.ms = np.cos(t), np.sin(t)
+        b.shine = (0.15 * np.sin(Y / m * 15.0 + 0.8) + 0.07 * np.sin(Y / m * 41.0)).astype(np.float32)      # and light from above to below
+        r = ((X + b.x0) + 0.45 * (Y + b.y0)) / m * 2.6
+        b.gc, b.gs = np.cos(r), np.sin(r)
+        b.fx, b.fy = normal(b.a.astype(np.float32) / 255, 1.6)
+        b.colf = b.col.astype(np.float32)
+        if floor:                                                             # every stone has its own moment to light up
+            z = max(3, int(gem * 1.7))
+            g = np.random.default_rng(5)
+            q = (g.random((H // z + 2, W // z + 2)) * 2 * math.pi).astype(np.float32)
+            q = np.repeat(np.repeat(q, z, 0), z, 1)[:H, :W]
+            b.pc, b.ps = np.cos(q), np.sin(q)
+            b.floorf = b.floor[0].astype(np.float32)
+            inner = cv.GaussianBlur(b.a.astype(np.float32) / 255, (0, 0), max(1.0, deep * 0.55))      # the shade of the rim on them
+            b.shade = cv.warpAffine(inner, np.float32([[1, 0, deep * 0.35], [0, 1, deep * 0.65]]), (W, H), borderMode=cv.BORDER_REPLICATE)
+        C = np.array([hex_to_rgb(c) for c in side], np.float32)
+        x = np.linspace(0, len(C) - 1.4, 256)
+        b.lut = np.stack([np.interp(x, np.arange(len(C)), C[:, i]) for i in range(3)], 1).astype(np.uint8)[:, None]
+        return b
+
+    def _over(o, page, col, a):
+        cv = o.cv
+        return cv.add(cv.multiply(page, cv.merge([cv.bitwise_not(a)] * 3), scale=1 / 255), col)
+
+    def frame(o, yaw, pitch, high=0.0, up=0.0, tell=False, tt=0.0, secs=10.0):
+        """One picture. In a full turn the back is drawn as a front that is turned less. Mirrored, it is seen as if one walked round it. To be read from
+        both sides the body has a word on either side: the one that faces us takes up all of its thickness, and hands it over while it turns away."""
+        if not o.spin:
+            return o._view(yaw, pitch, high, up, tell, tt, secs, None, False)
+        a = yaw % math.tau
+        behind = math.cos(a) < 0
+        return o._view(a - math.pi if behind else a if a < math.pi else a - math.tau, pitch, high, up, tell, tt, secs, a, behind)
+
+    def _view(o, yaw, pitch, high, up, tell, tt, secs, turn, behind):
+        """turn: how far round it is in a full turn (None in all other moves); behind: we see its back."""
+        cv, w, h, m = o.cv, o.w, o.h, o.m
+        ty, tp = yaw * o.gain, pitch * o.gain
+        yaw, pitch = o.yaw0 + ty, o.pitch0 + tp
+        lim = lambda v, q: q * math.tanh(v / q)                               # (never so far that it can't be read)
+        if turn is None:
+            yaw = lim(yaw, 0.66)
+        elif abs(yaw) > 1.5695:                                                # (a sheet that is seen exactly edge on is nothing at all)
+            yaw = math.copysign(1.5695, yaw)
+        pitch = lim(pitch, 0.56)
+        wide = abs(math.cos(yaw)) if turn is not None else 1.0
+        flip = behind and o.mirrored
+        bodies, glow = o.back if flip else (o.bodies, o.glow)
+        share = 1.0                                                           # how much of the thickness belongs to the word that faces us
+        if turn is not None and not o.mirrored:
+            q = min(1.0, wide / 0.90)
+            share = 0.5 + 0.5 * q * q * (3 - 2 * q)
+        lift = 0.10 * m * high if turn is None else 0.0                       # (it turns about its own middle: off it, it would swing from side to side and jump where its front changes)
+        up = up * 1.5
+        rise = np.array([[1, 0, 0], [0, 1, -up * m], [0, 0, 1.0]])
+        if turn is not None:                                                  # room for the end that comes near
+            rise = rise @ np.array([[o.zoom, 0, (1 - o.zoom) / 2 * w], [0, o.zoom, (1 - o.zoom) / 2 * h], [0, 0, 1.0]])
+        page = np.empty((h, w, 3), np.uint8)
+        page[:] = o.bg
+        G = o.G                                                               # the wall turns less than the word: it stands before it
+        wy = yaw * 0.5 if turn is None else 0.0
+        H = _flat(wy, pitch * 0.5, -G, w, h, o.far, (1 + G / o.far) * o.wide)
+        if o.field:
+            cv.warpPerspective(o.field.paint(w, h, tt, secs, cv), H, (w, h), dst=page, borderMode=cv.BORDER_TRANSPARENT)
+        if o.wall:
+            Q = H if o.framed or not o.field else _flat(wy, pitch * 0.5, -G, w, h, o.far, 1 + G / o.far)      # (sparks stay as large as they are)
+            page = o._over(page, cv.warpPerspective(o.wall[0], Q, (w, h)), cv.warpPerspective(o.wall[1], Q, (w, h)))
+        if glow:
+            z = -o.T / 2 - 0.02 * m
+            Q = rise @ _flat(yaw, pitch, z + lift, w, h, o.far, 1 - z / o.far)
+            page = o._over(page, *(cv.warpPerspective(q if wide > 0.6 else cv.convertScaleAbs(q, alpha=max(0.0, (wide - 0.08) / 0.52)), Q, (w, h)) for q in glow))
+        if o.field or o.wall or sum(o.bg) > 90:                               # its shadow on the wall
+            k = 8
+            if not hasattr(o, "low"):
+                full = np.zeros((h, w), np.uint8)
+                for b in o.bodies:
+                    y0, x0 = max(0, b.y0), max(0, b.x0)
+                    q = b.whole[y0 - b.y0:, x0 - b.x0:][:h - y0, :w - x0]
+                    full[y0:y0 + q.shape[0], x0:x0 + q.shape[1]] = cv.max(full[y0:y0 + q.shape[0], x0:x0 + q.shape[1]], q)
+                o.low = cv.resize(full, (math.ceil(w / k), math.ceil(h / k)), interpolation=cv.INTER_AREA).astype(np.float32) / 255
+            M = np.array([[wide, 0, (0.030 + 0.045 * high) * m / k + w / 2 / k * (1 - wide)], [0, 1, (0.050 + 0.070 * high) * m / k]], np.float32)
+            sh = cv.GaussianBlur(cv.warpAffine(o.low, M, (o.low.shape[1], o.low.shape[0])), (0, 0), max(0.6, (0.016 + 0.024 * high) * m / k))
+            sh = cv.resize(sh, (w, h), interpolation=cv.INTER_LINEAR) * (0.50 - 0.18 * high) * o.dim
+            page = cv.convertScaleAbs(cv.multiply(page.astype(np.float32), cv.merge([1 - sh] * 3)))
+        seen = np.zeros((h, w), np.uint8) if tell else None
+        for i, b in enumerate(bodies):
+            o._lay(page, b, yaw, pitch, lift, rise, seen, turn, o.back[0][i] if share < 0.999 else None, share)
+        if o.lights and wide > 0.12:
+            Z = rise @ _flat(yaw, pitch, o.T / 2 + lift, w, h, o.far)
+
+            def at(x, y):
+                q = Z @ np.array([w - x if flip else x, y, 1.0])
+                return q[0] / q[2], q[1] / q[2]
+            o.lights.on(page, None if o.move == "rest" else (ty / o.gain * 1.3, tp / o.gain * 1.3), tt, secs, at, turn, min(1.0, (wide - 0.12) / 0.4))
+        return (page, seen) if tell else page
+
+    def _lay(o, page, b, yaw, pitch, lift, rise, seen, round_=None, other=None, share=1.0):
+        """other: the word on the back of it, which has the rest of the thickness."""
+        cv, w, h, m, T = o.cv, o.w, o.h, o.m, b.T
+        H_, W_ = b.whole.shape
+        see = lambda z: rise @ _flat(yaw, pitch, z + lift, w, h, o.far)
+        P = [see(z) @ np.array([x, y, 1.0]) for z in (-T / 2, T / 2) for q in (b, other) if q for x in (q.x0, q.x0 + W_) for y in (q.y0, q.y0 + H_)]
+        X, Y = [q[0] / q[2] for q in P], [q[1] / q[2] for q in P]
+        u0, v0, u1, v1 = max(0, int(min(X)) - 3), max(0, int(min(Y)) - 3), min(w, int(max(X)) + 4), min(h, int(max(Y)) + 4)
+        if u1 - u0 < 4 or v1 - v0 < 4:
+            return
+        to, back = np.array([[1, 0, -u0], [0, 1, -v0], [0, 0, 1.0]]), np.array([[1, 0, b.x0], [0, 1, b.y0], [0, 0, 1.0]])
+        here = (u1 - u0, v1 - v0)
+        # seen from the side a sheet is only a few points wide: it is made that narrow first, or the letters would fall to pieces
+        thin = 1 if round_ is None else max(1, int(0.75 / max(0.02, abs(math.cos(yaw)))))
+        slim = np.diag([W_ / max(1, W_ // thin), 1.0, 1.0])
+
+        def turn(img, z):
+            if thin > 1:
+                img = cv.resize(img, (max(1, W_ // thin), H_), interpolation=cv.INTER_AREA)
+            return cv.warpPerspective(img, to @ see(z) @ back @ slim if thin > 1 else to @ see(z) @ back, here, flags=cv.INTER_LINEAR)
+        view = page[v0:v1, u0:u1]
+        lx, ly = -0.50 * math.cos(yaw) - 0.9 * math.sin(yaw), -0.62 + 0.8 * math.sin(pitch)
+        # ---- the sides: slices from the back to the front, each over the last
+        t = yaw * 7 + pitch * 5 if round_ is None else 3 * round_
+        c, s = math.cos(t), math.sin(t)
+        if round_ is not None:
+            c, s = c * abs(math.cos(yaw)), s * abs(math.cos(yaw))
+        hf = o.half
+        size = (math.ceil(here[0] * hf), math.ceil(here[1] * hf))
+
+        def slice_(b):
+            """One slice of a body, and the way from it to the page."""
+            lit = 0.47 + 0.24 * (b.nx * lx + b.ny * ly) + 0.19 * (b.mc * c - b.ms * s) + b.shine
+            lit = cv.convertScaleAbs(cv.multiply(np.clip(lit, 0.06, 1.0).astype(np.float32), b.f, scale=200))
+            E = cv.merge([lit, b.whole])
+            if thin > 1:
+                E = cv.dilate(E, np.ones((1, thin), np.uint8))
+                E = cv.resize(E, (max(1, W_ // thin), H_), interpolation=cv.INTER_AREA)
+            if hf < 1:
+                E = cv.resize(E, None, fx=hf if thin == 1 else 1, fy=hf, interpolation=cv.INTER_AREA)
+            return E, np.array([[1, 0, b.x0], [0, 1, b.y0], [0, 0, 1.0]]) @ np.diag([W_ / E.shape[1], H_ / E.shape[0], 1.0])
+        mine, his = slice_(b), slice_(other) if other else None
+        S = np.diag([size[0] / here[0], size[1] / here[1], 1.0]) @ to
+        z0, z1 = see(-T / 2), see(T / 2)
+        go = 0.0                                                              # how far its corners move from back to front: a slice for every step of it
+        for x in (b.x0, b.x0 + W_):
+            for y in (b.y0, b.y0 + H_):
+                p, q = z0 @ np.array([x, y, 1.0]), z1 @ np.array([x, y, 1.0])
+                go = max(go, math.hypot(p[0] / p[2] - q[0] / q[2], p[1] / p[2] - q[1] / q[2]))
+        n = int(min(72, max(6, math.ceil(go * hf / 1.25))))
+        if round_ is not None:                                                # seen from the side, strokes are thin: the slices have to lie closer
+            n = int(min(420, max(n, math.ceil(go * hf / min(2.6, max(0.9, 0.035 * m * hf * abs(math.cos(yaw))))))))
+        acc = np.zeros((size[1], size[0], 2), np.uint8)
+        order = list(range(n))
+        if thin > 1:                                                          # we look in between the slices: from either end towards the one that is seen edge on
+            ends = np.array([[b.x0, b.x0 + W_], [b.y0 + H_ / 2] * 2, [1.0, 1.0]])
+
+            def faces(j):
+                q = see(-T / 2 + T * j / (n - 1)) @ ends
+                return q[0, 1] / q[2, 1] > q[0, 0] / q[2, 0]
+            order = [j for j in order if faces(j)] + [j for j in order[::-1] if not faces(j)]
+        for j in order:
+            u = j / (n - 1)
+            E, back2 = his if his and u < 1 - share else mine
+            q = cv.warpPerspective(E, S @ see(-T / 2 + T * u) @ back2, size, flags=cv.INTER_LINEAR)
+            k = 1.28 if u > 0.93 else 0.50 if u > 0.86 else 1.10 if u > 0.80 else 0.62 + 0.34 * u if u > 0.07 else 0.95      # a ridge, a groove, and the wall down to the back
+            if round_ is not None:                                            # (both of its ends are fronts)
+                e = 1 - abs(2 * u - 1)
+                k = 1.28 if e < 0.10 else 0.50 if e < 0.20 else 1.10 if e < 0.28 else 0.80
+            keep = cv.bitwise_not(cv.extractChannel(q, 1))
+            acc = cv.add(cv.multiply(acc, cv.merge([keep, keep]), scale=1 / 255), cv.multiply(q, (k, 1.0, 0, 0)))
+        if round_ is not None and abs(math.cos(yaw)) < 0.24:                  # one slice or another is seen exactly edge on and leaves a crack: it is closed
+            k = max(1, int(0.022 * m * hf * min(1.0, (0.24 - abs(math.cos(yaw))) / 0.12))) | 1
+            full = cv.morphologyEx(cv.copyMakeBorder(acc, 0, 0, k, k, cv.BORDER_CONSTANT), cv.MORPH_CLOSE, np.ones((1, k), np.uint8))[:, k:-k]
+            crack = acc[..., 1] < 200
+            acc[crack] = full[crack]
+        e, a = cv.split(acc if hf == 1 else cv.resize(acc, here, interpolation=cv.INTER_LINEAR))
+        a3 = cv.merge([a] * 3)
+        body = cv.LUT(cv.merge([e] * 3), b.lut)
+        view = o._over(view, cv.multiply(body, a3, scale=1 / 255), a)
+        if round_ is not None:                                                # is its front to be seen at all? (from the side the near end hides it)
+            q = z1 @ np.array([[b.x0, b.x0 + W_], [b.y0 + H_ / 2] * 2, [1.0, 1.0]])
+            if q[0, 1] / q[2, 1] - q[0, 0] / q[2, 0] < 0.02 * m:
+                page[v0:v1, u0:u1] = view
+                if seen is not None:
+                    seen[v0:v1, u0:u1] = cv.max(seen[v0:v1, u0:u1], a)
+                return
+        # ---- the light on the front
+        g = 2.6 * yaw / 0.28 if round_ is None else 3 * round_
+        gleam = np.clip(b.gc * math.cos(g) + b.gs * math.sin(g), 0, 1).astype(np.float32) ** 6
+        if b.floor:                                                           # the stones, a step down
+            z = T / 2 - b.deep
+            t = yaw * 34 + pitch * 27 if round_ is None else 14 * round_
+            L = 1.03 + 0.24 * (b.pc * math.cos(t) - b.ps * math.sin(t)) + 0.24 * gleam - 0.42 * b.shade
+            q = cv.convertScaleAbs(cv.multiply(b.floorf, cv.merge([L.astype(np.float32)] * 3)))
+            q = cv.min(q, cv.merge([b.floor[1]] * 3))
+            view = o._over(view, turn(q, z), turn(b.floor[1], z))
+            wall = cv.merge([cv.multiply(cv.convertScaleAbs(cv.multiply(np.clip(0.42 - 0.30 * (b.fx * lx + b.fy * ly), 0.05, 1).astype(np.float32), b.a.astype(np.float32), scale=0.8)), 1.0), b.a])
+            k = max(3, min(9, math.ceil(b.deep * (abs(math.sin(yaw)) + abs(math.sin(pitch)) + 0.2) / 1.6)))
+            for j in range(k):                                                # the inner sides of the rim
+                q = turn(wall, z + b.deep * j / k)
+                e, a_ = cv.split(q)
+                view = o._over(view, cv.multiply(cv.LUT(cv.merge([e] * 3), b.lut), cv.merge([a_] * 3), scale=1 / 255), a_)
+        L = 0.92 + 0.30 * (b.fx * lx + b.fy * ly) + 0.22 * gleam
+        col = cv.add(cv.multiply(b.colf, cv.merge([L.astype(np.float32)] * 3)), cv.merge([cv.multiply(gleam, b.a.astype(np.float32) / 255, scale=30)] * 3))
+        col = cv.min(cv.convertScaleAbs(cv.max(col, 0.0)), cv.merge([b.a] * 3))
+        top = turn(b.a, T / 2)
+        page[v0:v1, u0:u1] = o._over(view, turn(col, T / 2), top)
+        if seen is not None:
+            seen[v0:v1, u0:u1] = cv.max(seen[v0:v1, u0:u1], cv.max(a, top))

@@ -21,16 +21,16 @@ LOOKS = {"glow": "Glowing light", "auto": "Random", "dither": "Dithered pixels",
 #        the light far out, the light near by, the bolt itself; on a light page: the bolt, the light
 LIGHT = {"ice": ("#1470E8", "#58C8FF", "#EAF9FF"), "purple": ("#6A1FE0", "#B070FF", "#F6ECFF"), "white": ("#7C8CB0", "#DCE6FF", "#FFFFFF"), "green": ("#12A040", "#6CFF6A", "#F2FFE4"), "orange": ("#E85A08", "#FFB040", "#FFF6DC"),
          "pink": ("#D81B8C", "#FF7AC8", "#FFEDF8"), "red": ("#C80A18", "#FF5A48", "#FFE9E0")}
-ON = ("metal", "graffiti")
+ON = ("metal", "graffiti", "bling")
 DIALS = {"size": (0.3, 3.0), "glow": (0.0, 2.5), "jag": (0.2, 1.8), "twigs": (0.0, 3.0), "speed": (0.4, 1.6)}
 SEEN = {}                                                                     # what the design that was drawn last told of itself: its balls, its letters
 
 
-def tell(W, H, balls=None, letters=None, eyes=None):
+def tell(W, H, balls=None, letters=None, eyes=None, solid=False):
     """A design says what is where on it. balls: [(x, y, radius, number)] on its page, or a function that gives them; letters(w, h): how much of each place
-    is lettering, eyes: {number: (pupil x, y, a place before it x, y) or None} (asked only if there is lightning, after the design has been drawn)."""
+    is lettering, solid: the glow goes behind everything there is, not only behind the letters, eyes: {number: (pupil x, y, a place before it x, y) or None} (asked only if there is lightning, after the design has been drawn)."""
     SEEN.clear()
-    SEEN.update(W=W, H=H, balls=balls, letters=letters, eyes=eyes, turn=None)
+    SEEN.update(W=W, H=H, balls=balls, letters=letters, eyes=eyes, turn=None, solid=solid)
 
 
 def turned(M, big, frame):
@@ -126,6 +126,11 @@ class Logo:
         s.M, s.k = M, 1 / rows
         N = np.pad(M, 1, mode="edge")
         s.balls, mine, s.eyes = _told() if told else ([], None, {})
+        if told:                                                              # the letters of this very frame, as they stand now (videos of letters that turn)
+            from . import mosh
+            live = mosh.LETTERS.get()
+            if live is not None and live.shape == (h, w):
+                mine = np.asarray(Image.fromarray(live).resize((M.shape[1], rows), Image.BOX)).astype(np.float32) / 255
         if mine is not None and mine.shape == M.shape and (mine > 0.5).mean() > 0.004:
             M = s.M = (mine > 0.5).astype(np.uint8)
             N = np.pad(M, 1, mode="edge")
@@ -562,6 +567,10 @@ def dress(doc, info, spec, seed):
     look_ = np.asarray(render(doc, side).convert("RGB"))
     L = Logo(look_, spec.endswith("~1"))
     L.H, L.glow = H, _dials(spec)["glow"]
+    if SEEN.get("solid"):                                                     # whatever isn't page, without the small specks
+        from PIL import ImageFilter as f_
+        on = Image.fromarray((np.abs(look_.astype(int) - np.asarray(L.page, int)[None, None]).max(2) > 26).astype(np.uint8) * 255).resize(L.M.shape[::-1], Image.BILINEAR)
+        L.cover = np.asarray(on.filter(f_.MinFilter(3)).filter(f_.MaxFilter(5))) > 100
     _kind, col, _many, look = _chosen(spec, seed)
     return lay(doc, L, bolts(L, spec, seed, None, 10.0), look, col, seed, look_)
 
@@ -629,7 +638,7 @@ def _light(L, B, cols, put, body):
         from .geoart63 import _loops
         base = "#%02X%02X%02X" % tuple(int(v) for v in L.page)
         k = L.k * H * SC
-        letters = pc.SimplifyPolygons([[(int((x + 0.5) * k), int((y + 0.5) * k)) for x, y in r] for r in _loops(np.pad(L.M, 0).astype(np.float32), 0.5)], pc.PFT_EVENODD)
+        letters = pc.SimplifyPolygons([[(int((x + 0.5) * k), int((y + 0.5) * k)) for x, y in r] for r in _loops(np.pad(getattr(L, "cover", L.M), 0).astype(np.float32), 0.5)], pc.PFT_EVENODD)
         glow = getattr(L, "glow", 1.0)
         for add, much in ((0.075, 0.10), (0.050, 0.20), (0.030, 0.34), (0.016, 0.52)) if glow > 0.02 else ():
             much = much if glow == 1 else min(0.85, much * glow)
