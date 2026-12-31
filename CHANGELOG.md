@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.315.1
+
+- **The modelled head is on the money** round the bling letters, engraved as on a real note: in sunglasses, with a buzz cut, hair, a beard or a mohawk, or as a laughing skull.
+
 ## 1.315.0
 
 - **Liquid logos: letters with an effect melt into the goop.** Pixels crumble into it one by one, everything else fades. No more hard cut, and no thin line of another color between the two.

@@ -51,6 +51,9 @@ def items(seed, kind, many=1.0):
         out.append(dict(kind=k, x=x, y=(_even(i + 1, 3) + sy) % 1.0, near=size if front else -1 / size, size=size, a=[g.uniform(0, TAU) for _ in range(3)],
                         turn=[g.choice([-1, 1]) * q for q in (g.choice([1, 2]), g.choice([1, 1, 2]), g.choice([0, 1]))], sway=g.uniform(0.01, 0.035), curl=g.uniform(0.35, 0.9), falls=1 if size < 1.1 else g.choice([1, 2]),
                         sharp=g.random()))
+    who = random.Random(f"who{seed}").randrange(6)                            # one head on all the notes of a design
+    for q in out:
+        q["who"] = who
     return sorted(out, key=lambda q: q["near"])
 
 
@@ -75,7 +78,7 @@ def pieces(it, t, W, H, secs=10.0, k=None):
     R = _rot(*way)
     out = []
     if it["kind"] == "bills":
-        from .things import INK, loose
+        from .things import HEADS, INK, loose
         L = 0.088 * m * it["size"]
         h, n = 0.425 * L, 14
         bend = lambda u: 0.34 * L * it["curl"] * math.sin(2.2 * u + it["a"][1])
@@ -102,7 +105,7 @@ def pieces(it, t, W, H, secs=10.0, k=None):
             out.append(([[at(u0, -e), at(u1, -e), at(u1, e), at(u0, e)]], mix("#6F7C6C", "#F6F8EE", round(light((u0 + u1) / 2) * 16) / 16)))
         far = sum(light(-0.8 + 0.4 * i) for i in range(5)) / 5
         paper = mix("#6F7C6C", "#F6F8EE", round(far * 16) / 16)
-        for q, c in loose(k is not None and L * k < 64):                      # (a small one in a video: what is finer than its points would only flicker)
+        for q, c in loose(k is not None and L * k < 64, HEADS[it.get("who", 0)]):                      # (a small one in a video: what is finer than its points would only flicker)
             v = max(hex_to_rgb(c))                                            # paper goes with the light on the note, ink hardly
             out.append(([[at(back * a, b) for a, b in r] for r in q], mix(paper, c, 0.25) if v > 0.80 * (255 if v > 1 else 1) else mix(INK, c, 0.55 + 0.45 * far)))
     elif it["kind"] == "coins":

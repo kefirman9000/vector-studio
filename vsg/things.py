@@ -273,8 +273,11 @@ PAPER = ("#8B9484", "#C3C9B8", "#E3E7D8", "#F3F5EA")
 PRINT = ("#2B3A31", "#55695C", "#8FA091")
 
 
-@functools.lru_cache(maxsize=1)
-def bill():
+HEADS = ("head_buzz", "head_both", "head_hair", "head_none", "punk_none", "skull2_none")     # whose head is on the money: the modelled one of the Underground in sunglasses, or its skull
+
+
+@functools.lru_cache(maxsize=8)
+def bill(who=HEADS[0]):
     """The face of a bank note of no country, seen from -1 to 1 both ways: [(rings, colour)]. Made up; only its paper, its inks and where things stand are like the real ones."""
     from . import fonts
     from .core import subpaths
@@ -296,15 +299,12 @@ def bill():
         for sy in (-1, 1):
             A.append(([_rect(0.125, 0.185, 0.03, sx * 0.825, sy * 0.69)], PAPER[3]))
             A.append((word("100", sx * 0.825, sy * 0.69, 0.125), PRINT[0]))
-    A.append((word("ONE HUNDRED", 0.0, 0.80, 0.075), PAPER[3]))
+    A.append(([_rect(0.40, 0.072, 0, 0.0, 0.815)], PRINT[1]))
+    A.append((word("ONE HUNDRED", 0.0, 0.815, 0.052), PAPER[3]))
     A += [([oval(0.735)], PAPER[2]), ([oval(0.70)], PRINT[0]), ([oval(0.665)], "#A9B4A4")]
     A += [([[(-w, h), (w, h), (w, h + 0.017), (-w, h + 0.017)] for h in [-0.60 + 0.052 * i for i in range(24)] for w in [math.sqrt(max(0.0, 0.655 ** 2 - (h + 0.01) ** 2)) / 2.35]], PRINT[1])]
-    S = lambda L: [(a / 2.35, b) for a, b in L]                               # nobody in particular, in a coat and with long hair
-    A.append(([S([(-0.52, 0.42), (-0.40, 0.27), (-0.17, 0.17), (0.17, 0.17), (0.40, 0.27), (0.52, 0.42), (0.36, 0.555), (0.19, 0.635), (0, 0.66), (-0.19, 0.635), (-0.36, 0.555)])], PRINT[0]))
-    A.append(([S([(-0.29, 0.22), (-0.36, 0.02), (-0.33, -0.22), (-0.24, -0.41), (-0.06, -0.50), (0.12, -0.48), (0.26, -0.36), (0.32, -0.14), (0.31, 0.06), (0.36, 0.20), (0.22, 0.25), (-0.18, 0.27)])], PRINT[1]))
-    A.append(([S([(-0.13, 0.12), (0.11, 0.12), (0.13, 0.33), (0.02, 0.50), (-0.13, 0.33)])], PAPER[3]))
-    A.append(([S([(-0.19, -0.18), (-0.13, -0.33), (0.01, -0.38), (0.14, -0.33), (0.20, -0.18), (0.20, 0.00), (0.13, 0.15), (0.02, 0.21), (-0.09, 0.16), (-0.18, 0.02)])], PAPER[2]))
-    A.append(([S([(0.20, -0.18), (0.20, 0.00), (0.13, 0.15), (0.02, 0.21), (0.08, 0.10), (0.10, -0.08), (0.12, -0.30)]), S([(-0.13, -0.135), (-0.03, -0.135), (-0.03, -0.10), (-0.13, -0.10)]), S([(0.05, -0.135), (0.13, -0.135), (0.13, -0.10), (0.05, -0.10)]), S([(-0.05, 0.075), (0.06, 0.075), (0.05, 0.10), (-0.04, 0.10)]), S([(0.0, -0.06), (0.03, 0.025), (-0.02, 0.025)])], PRINT[2]))
+    for lv, R in traced.head(who):
+        A.append(([[(a / 2.35, b) for a, b in q] for q in R], ("#26332B", "#4F6356", "#82968A", "#B4C2B6", PAPER[3], "#1E2A23")[lv]))
     A.append(([[(0.53 + 0.17 * k / 2.35 * math.cos(TAU * i / 48), -0.02 + 0.17 * k * math.sin(TAU * i / 48)) for i, k in enumerate((1.18, 1) * 24)], oval(0.125, 24, 0.53, -0.02)[::-1], oval(0.085, 20, 0.53, -0.02)], "#2F8A55"))
     A.append(([oval(0.15, 26, -0.53, -0.02), oval(0.115, 24, -0.53, -0.02)[::-1], oval(0.07, 16, -0.53, -0.02)], PRINT[1]))
     A.append((word("7A 0194 1998 B", 0.56, -0.44, 0.062) + word("7A 0194 1998 B", -0.56, 0.42, 0.062), "#2F8A55"))
@@ -312,8 +312,8 @@ def bill():
     return A
 
 
-@functools.lru_cache(maxsize=2)
-def loose(plain=False):
+@functools.lru_cache(maxsize=16)
+def loose(plain=False, who=HEADS[0]):
     """The same for a note that bends: long sides have places between their ends."""
     def more(q):
         out = []
@@ -322,11 +322,11 @@ def loose(plain=False):
             out += [(a + (c - a) * i / n, b + (d - b) * i / n) for i in range(n)]
         return out
     size = lambda q: min(2.35 * (max(a for a, _ in q) - min(a for a, _ in q)), max(b for _, b in q) - min(b for _, b in q))
-    B = [([q for q in R if size(q) > 0.27], c) for R, c in bill()] if plain else bill()
+    B = [([q for q in R if size(q) > 0.27], c) for R, c in bill(who)] if plain else bill(who)
     return [([more(q) for q in R], c) for R, c in B if R]
 
 
-def _bundle(P, x, y, r, go, own, C, low, size=(0.95, 0.20, 0.405), dx=0.0, dz=0.0, yaw=0.0):
+def _bundle(P, x, y, r, go, own, C, low, size=(0.95, 0.20, 0.405), dx=0.0, dz=0.0, yaw=0.0, who=HEADS[0]):
     """A bundle of notes; low: where it stands."""
     g = random.Random(own)
     w, h, d = size
@@ -367,7 +367,7 @@ def _bundle(P, x, y, r, go, own, C, low, size=(0.95, 0.20, 0.405), dx=0.0, dz=0.
     lean = [at(-1, 1, -1), at(1, 1, -1), at(1, 1, 1), at(-1, 1, 1)]
     P.append(([lean], PAPER[2]))
     P.append(([top([(-1, -1), (0.25, -1), (-0.25, 1), (-1, 1)])], PAPER[3]))
-    for R, c in bill():
+    for R, c in bill(who):
         P.append(([top(q) for q in R], c))
 
     def tie(u0, u1, c, over=0.02):
@@ -390,12 +390,12 @@ def cash(P, x, y, r, t, own, C, turns, finish=None):
     a, _b, c = _sway(own, t, turns, 0.5)
     go = _turned(a + (0.45 if own % 2 else -0.45), -0.68 + 0.12 * math.sin(TAU * turns * t + own), 0.7 * c)
     g = random.Random(own ^ 77)
-    n = (1, 2, 3, 3)[own % 4]
+    n, who = (1, 2, 3, 3)[own % 4], HEADS[own // 4 % len(HEADS)]
     if n == 1:
-        return _bundle(P, x, y, r, go, own, C, 0.24, (0.98, 0.24, 0.417))
+        return _bundle(P, x, y, r, go, own, C, 0.24, (0.98, 0.24, 0.417), who=who)
     k = 0.88 if n == 2 else 0.84
     for i in range(n):
-        _bundle(P, x, y, r, go, own + 5 * i, C, (0.17 if n == 2 else 0.17) * n - 0.34 * i, (k, 0.17, k / 2.35), g.uniform(-0.06, 0.06), g.uniform(-0.05, 0.05), g.uniform(-0.20, 0.20) if i else 0.0)
+        _bundle(P, x, y, r, go, own + 5 * i, C, (0.17 if n == 2 else 0.17) * n - 0.34 * i, (k, 0.17, k / 2.35), g.uniform(-0.06, 0.06), g.uniform(-0.05, 0.05), g.uniform(-0.20, 0.20) if i else 0.0, who)
 
 
 def tape(P, x, y, r, t, own, C, turns, finish=None):
