@@ -252,6 +252,14 @@ def _edges(d, x, y, H, T, top, low):
     return P
 
 
+def _thick(r, y, v):
+    """How thick a strand is at the heights v: beyond an end as thick as at the end (round, not cut off), and with no corner where a lump comes by."""
+    q = np.interp(v[:, 0], y[:, 0], r[:, 0])
+    n = max(1, round(0.016 / float(y[1, 0] - y[0, 0])))
+    k = np.hanning(2 * n + 3)
+    return np.convolve(np.pad(q, n + 1, mode="edge"), k / k.sum(), "valid")[:, None].astype(np.float32)
+
+
 def _snaps(x, y, c, r, w0, T, at, long, floor):
     """A strand that has reached the ground: it gets thinner, tears, one end springs back up and the other sinks away, and it comes down again."""
     per = anim.seconds() / max(1, round(anim.seconds() / (6.5 + 2.5 * (long % 1.0))))
@@ -270,14 +278,17 @@ def _snaps(x, y, c, r, w0, T, at, long, floor):
     slow = bend(min(1.0, max(0.0, (rest - 0.12) / 0.88))) ** 1.25
     end = back + (at_ - back) * up + (floor + 0.06 - back) * slow             # the upper end: springs back, then oozes down until it is there
     end = min(end, floor + 0.06)
-    near = np.exp(-((y - end) / (0.05 + 0.09 * up)) ** 2)
+    r_, r = r, _thick(r, y, np.minimum(y, end))
+    near = np.exp(-((np.minimum(y, end) - end) / (0.05 + 0.09 * up)) ** 2)
     fat = min(1.0, s / 0.5) * (1 - 0.6 * max(0.0, (rest - 0.85) / 0.15))
     k = 0.70 + 0.30 * rest
-    q = r * k * (1 - 0.85 * up * near) + w0 * 0.75 * fat * np.exp(-((y - end) / (2.2 * w0)) ** 2)
+    q = r * k * (1 - 0.85 * up * near) + w0 * 0.75 * fat * np.exp(-((np.minimum(y, end + 0.0) - end) / (2.6 * w0)) ** 2)
     low = _past(y - end, 1.2 * w0 * (0.15 + 0.85 * fat))
     g = _off(q * q / ((x - c) ** 2 + low * low + 0.03 * q * q + 1e-7), 0.05)
     top = at_ + 0.10 * s + 0.75 * s * s                                       # the lower end sinks into the pool
     if top < floor + 0.08:
+        r = r_
+        r = _thick(r, y, np.maximum(y, top))
         q = r * 0.70 * np.clip((y - top) / 0.22, 0.03, 1) ** 0.6 * (1 + 0.5 * min(1.0, s))
         low = _past(top - y, 0.6 * w0)
         g = g + _off(q * q / ((x - c) ** 2 + low * low + 0.03 * q * q + 1e-7), 0.05)
@@ -308,7 +319,8 @@ def _streams(d, x, y, wide, H, T):
         if end:                                                               # it hangs, with a thick round end
             low = _past(y - end, 1.6 * w0)
             c = x0 + sway * np.sin(f * (y - low) + ph)
-            r = r * 0.75 + w0 * 0.75 * np.exp(-((y - end) / (2.2 * w0)) ** 2)
+            r = _thick(r, y, np.minimum(y, end))
+            r = r * 0.75 + w0 * 0.75 * np.exp(-((np.minimum(y, end) - end) / (2.4 * w0)) ** 2)
             g = _off(r * r / ((x - c) ** 2 + low * low + 0.03 * r * r), 0.05)
         elif anim.t() is None:
             g = _off(r * r / ((x - c) ** 2 + 0.03 * r * r), 0.05)
@@ -449,10 +461,17 @@ def _surface(d, x, y, w, h, m, H, D, F, drag, mine, T):
     G = np.exp(np.clip(D / d["near"], -9, 1.6)).astype(np.float32)            # 1 at their edge, and quickly less outside
     A = F + G                                                                 # one liquid
     # ---- its shape: lumps are domes, letters are ridges, also inside a lump
+    if d["mode"] == "slime" and d["pools"][1]:                                # what the letters let fall into the pool is gone
+        q = np.clip((y - H + d["pool"] - 0.004) / 0.02, 0, 1)
+        D, G = D - 0.08 * q, G * (1 - q)
+        A = F + G
     dome = np.sqrt(np.clip(1 - 1 / np.maximum(F + 0.25 * G, 1), 0, 1))
     ridge = 1 - np.exp(-np.clip(D + d["near"] * 0.25, 0, None) / (d["near"] * 0.95))
     all_ = np.sqrt(np.clip(1 - 1 / np.maximum(A, 1), 0, 1))
     Z = clay_soft(((0.036 if d["mode"] == "slime" else 0.085) * dome + 0.016 * all_) * d["high"], (0.0065 if d["mode"] == "slime" else 0.0025) * m) + 0.030 * ridge
+    if d["mode"] in ("slime", "drip"):                                        # one skin over the outline of all of it: what runs together leaves no ridge or crease inside
+        full = lambda V: np.clip((V - 1) / (np.hypot(*np.gradient(V)) + 1e-6) + 0.5, 0, 1).astype(np.float32)
+        Z = _skin(full(F), m) * 1.05 * d["high"] + _skin(full(A), m) * 0.25 * d["high"] + 0.030 * ridge * (1 - 0.75 * np.clip((F - 0.8) / 0.6, 0, 1))
     if m > 400:
         Z = clay_soft(Z)
     gy, gx = np.gradient(Z)
@@ -477,6 +496,8 @@ def _surface(d, x, y, w, h, m, H, D, F, drag, mine, T):
             return (0.10 if how == "gloss" else 0.26) + 0.60 * lit + 0.95 * b * np.clip((glint - 0.962) / 0.028, 0, 1) + 0.10 * (1 - n)
         return 0.15 + 0.62 * lit + 0.30 * b * np.clip((glint - 0.90) / 0.09, 0, 1) ** 2
     L = light(d["finish"])
+    if d["mode"] in ("slime", "drip"):                                        # (its undersides are not that dark)
+        L = L + 0.13 * np.clip(1 - L / 0.5, 0, 1)
     slope = np.hypot(*np.gradient(A)) + 1e-6
     cover = np.clip((A - 1) / slope + 0.5, 0, 1)
     own = np.clip((D + d["near"] * 0.55) / (d["near"] * 0.9), 0, 1)           # the letters' colour, and the wax in them where it goes through
@@ -490,6 +511,15 @@ def _surface(d, x, y, w, h, m, H, D, F, drag, mine, T):
         see = 0.30 + 0.62 * rim + 0.9 * np.clip((glint - 0.955) / 0.03, 0, 1)
         d["thick"] = np.clip(np.where(own > 0.5, see if d["skin"] == "clear" else 1.0, see if d["finish"] == "clear" else 1.0), 0, 1).astype(np.float32)
     return cover.astype(np.float32), np.clip(L + warm, 0, 1).astype(np.float32), own.astype(np.float32), A
+
+
+def _skin(cover, m):
+    """How high a skin of liquid stands over a shape: round at its rim, flat over wide places."""
+    from .pour import _blur
+    Z = np.zeros_like(cover)
+    for s, a in ((0.005, 0.6), (0.012, 1.0), (0.026, 1.1)):
+        Z += a * s * np.clip(2 * _blur(cover, s * m) - 1, 0, None)
+    return _blur(np.sqrt(Z * 0.034 + 1e-7) * cover, max(0.6, 0.0042 * m))
 
 
 def clay_soft(Z, far=1.1):
@@ -552,6 +582,9 @@ def _smooth(d, w, h):
     cover, L, own, A, sh = _show(d, w, h)
     d["now"] = cover, L, own, A
     back = _behind(d, w, h)
+    if d["mode"] in ("slime", "drip"):
+        from .pour import _blur
+        sh = _blur(sh, 0.0075 * min(w, h)) * 0.9
     back = back * (1 - min(1.0, 0.55 * d["shade"]) * sh[..., None])
     back = back * (1 - min(0.9, 0.42 * d["shade"]) * (np.clip((A - 0.30) / 0.70, 0, 1) * (1 - cover)))[..., None]            # and deeper all round it: it stands out from any colour
     glow = np.clip((A - 0.45) / 0.55, 0, 1) ** 2 * (1 - cover)                # it lights what is near it
@@ -618,7 +651,7 @@ def _logo_in(key, mode, rng, W, H):
     if d["deep"] and t is not None and not d["up"]:                           # the longest drips of the letters end above what stands below, or they would seem stuck to it for ever
         from .metalfin import bounds
         from .overprint import SC
-        d["pool"] = min(d["deep"], max(0.028, (H - bounds(d["U"])[3] / SC) / m - 0.030))
+        d["pool"] = min(d["deep"], max(0.024, (H - bounds(d["U"])[3] / SC) / m - 0.044))
     else:
         d["pool"] = d["deep"]
     fx = press.plan(state[1], True) if press.wanted() else None

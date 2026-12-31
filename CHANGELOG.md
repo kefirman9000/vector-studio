@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.316.0
+
+- **Slime and dripping logos look like real liquid**: one smooth skin over everything that runs together. No more streaks in the pools above and below the strands, no lines across the blobs, round ends, softer shadows, and shine that flows along the drips.
+
 ## 1.315.1
 
 - **The modelled head is on the money** round the bling letters, engraved as on a real note: in sunglasses, with a buzz cut, hair, a beard or a mohawk, or as a laughing skull.
