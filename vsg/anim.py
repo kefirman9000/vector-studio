@@ -953,13 +953,14 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     from .export import render
     from . import press
     params = press.settle(params, style, seed)
-    from . import bolts, flames, geoart110, mosh, sway
+    from . import bolts, flames, geoart110, mosh, riders, sway
     from .bricks9 import charged
     params = charged(params, style, seed)
-    params, melts = mosh.split(params, batch.CATEGORIES[category][1].__name__, style)
+    params, melts = mosh.split(params, batch.CATEGORIES[category][1].__name__, style, (category, seed, W, H, mood, season))
     params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__, style)
     params, burns = flames.split(params, press.home(batch.CATEGORIES[category][1].__name__, style))
-    top = "+".join(q for q in (top, burns, melts) if q) or None
+    params, rides = riders.split(params, batch.CATEGORIES[category][1].__name__, style, seed)
+    top = "+".join(q for q in (top, burns, rides, melts) if q) or None
     params, top = bolts.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), top)
     mod = batch.CATEGORIES[category][1]
     if batch.CATEGORIES[category][0] == "pattern":
@@ -1011,7 +1012,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     enc, enc_name = _encoder_args(fmt, quality, encoder, ("page of dots" if _whole_page(params) else "dots") if dots else style)
     if encoder == "gpu" and enc_name != "NVENC" and fmt != "mov":
         enc_name = "x264 (no NVIDIA encoder found)"
-    gl = glow_amount(style, doc0.background) if glow and not jewel and (camera not in sway.TURNS or style in sway.CARD) else 0.0      # (a glow would wash out the carved edges)
+    gl = glow_amount(style, doc0.background) if glow and not jewel and (camera not in sway.TURNS or style in sway.CARD | sway.WORD) else 0.0      # (a glow would wash out the carved edges)
     # soft shading: the last steps are evened out in ten bits, with a grain that is too fine to see. It lies still: grain that
     # changes with every picture cannot be packed, and made the files up to thirty times bigger
     from .bands import soft, video_filter
@@ -1025,7 +1026,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     flags = 0x08000000 if os.name == "nt" else 0                 # no console window on Windows
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=flags)
     try:
-        if not (is_live(style, category) or torn(params, category)) or camera in sway.TURNS and style not in sway.RELIEF and style not in sway.CARD:       # draw once, then only move the camera (and add the extra)
+        if not (is_live(style, category) or torn(params, category)) or camera in sway.TURNS and style not in sway.RELIEF | sway.CARD | sway.WORD:       # draw once, then only move the camera (and add the extra)
             if camera == "tile":
                 # the pattern drawn so one tile is about a third of the video's height, then slid across a 16:9 frame
                 reps = max(1, int(info0.get("repeats") or 4))
@@ -1142,7 +1143,7 @@ def preview_frame(args):
     from .export import render
     mod = batch.CATEGORIES[category][1]
     from . import sway
-    if cam in sway.TURNS and style not in sway.RELIEF and style not in sway.CARD:
+    if cam in sway.TURNS and style not in sway.RELIEF | sway.CARD | sway.WORD:
         from PIL import Image
         key = (style, seed, W, H, mood, repr(season), repr(params), side, cam)
         if _SCENE.get("key") != key:
@@ -1193,15 +1194,16 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
     """The frame jobs for a design's moving preview, or [] when it has nothing that moves on Auto."""
     from . import overlays
     ex = overlays.pick("auto", season, category, style)
-    from . import batch, bolts, flames, geoart110, mosh, press
+    from . import batch, bolts, flames, geoart110, mosh, press, riders
     if style.startswith(("metal_", "graf_", "bling_")):
         params = press.settle(params, style, seed)
     from .bricks9 import charged
     params = charged(params, style, seed)
-    params, melts = mosh.split(params, batch.CATEGORIES[category][1].__name__, style)
+    params, melts = mosh.split(params, batch.CATEGORIES[category][1].__name__, style, (category, seed, W, H, mood, season))
     params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__, style)
     params, burns = flames.split(params, press.home(batch.CATEGORIES[category][1].__name__, style))
-    top = "+".join(q for q in (top, burns, melts) if q) or None
+    params, rides = riders.split(params, batch.CATEGORIES[category][1].__name__, style, seed)
+    top = "+".join(q for q in (top, burns, rides, melts) if q) or None
     params, top = bolts.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), top)
     if top:
         ex = top + (f"+{ex}" if ex else "")
@@ -1473,6 +1475,10 @@ def video_meta(meta, size, fps, loops, live_desc=None, extra=None):
     fx_ = None
     if (extra or "").startswith("bolt:"):                        # lightning on it
         extra, base = extra.partition("+")[2], base + ", Lightning And Electricity"
+    if "ride:" in (extra or ""):
+        k = extra.split("ride:")[1].split("~")[0]
+        base += {"eye": ", Flying Eyeballs", "mirror": ", Mirror Balls", "gold": ", Gold Balls", "bubble": ", Soap Bubbles"}.get(k, ", Flying Marbles")
+        extra = "+".join(q for q in extra.split("+") if not q.startswith("ride:"))
     if "fire:" in (extra or ""):
         base += ", Burning Flames And Fire"
         extra = "+".join(q for q in extra.split("+") if not q.startswith("fire:"))

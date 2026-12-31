@@ -128,7 +128,7 @@ def _strands(d, H, origins):
 
 def _liquid(d, D, x, y, wide, H, T):
     """All of it at one moment, as distances; and how much of the letters' colour has gone out of them (0..1)."""
-    from .geoart104 import _origins
+    from .geoart104 import _origins, _shift
     m = 1 / (y[1, 0] - y[0, 0])
     lip = max(1, round(0.007 * min(1.6, d["fat_"] / 0.024) * m))              # it hangs a little under every edge
     low = np.full_like(D, -1.0)
@@ -150,6 +150,10 @@ def _liquid(d, D, x, y, wide, H, T):
         long = min(q["long"], max(0.0, room - 5 * R))
         ye = y0 + long                                                        # the end of the strand
         way = max(2 * R, room - long)
+        home = x0, ye
+        ox, oy = _shift(d, x0, H - y0 if d["up"] else y0)                     # the word is turned: what hangs from it goes with it
+        oy = -oy if d["up"] else oy
+        x0, y0, ye = x0 + ox, y0 + oy, ye + oy
         (tt, Lt, ut), ti, path = _fall(round(R, 4), round(way, 3), q["sticky"])
         grow = max(1.2, per - ti - 0.9)                                       # gathers for as long as there is time
         rate = max(1.0, (grow + ti + 0.9) / per)
@@ -172,19 +176,20 @@ def _liquid(d, D, x, y, wide, H, T):
         else:
             f = s - grow
             L = float(np.interp(f * 240, np.arange(len(path)), path))
-            yd = ye + 0.9 * R + L
+            free = min(1.0, max(0.0, L / way))                                # (a drop that falls forgets it on its way)
+            hang, x0, yd = x0, x0 - ox * free, ye + 0.9 * R + L - oy * free
             if f < tt:                                                        # held by its thread
                 thin = 0.42 * R * math.sqrt(0.9 * R / (L + 0.9 * R)) * (1 - 0.75 * (f / tt) ** 5)
                 mid = (ye + yd) / 2
-                sheet.cone(x0 + swing, ye, fat * (1 - 0.25 * f / tt), x0, mid, thin, 0.016)
+                sheet.cone(hang + swing, ye, fat * (1 - 0.25 * f / tt), x0, mid, thin, 0.016)
                 sheet.cone(x0, mid, thin, x0, yd - 0.6 * R, thin * 1.5, 0.010)
-                sheet.ball(x0 + swing, ye, R * (0.60 - 0.12 * f / tt), 0.014)
+                sheet.ball(hang + swing, ye, R * (0.60 - 0.12 * f / tt), 0.014)
                 sheet.ball(x0, yd, R, 0.022, 1.15)
             else:
                 g = f - tt
                 rest = 0.42 * Lt * math.exp(-g / 0.07) * abs(math.cos(min(g, 0.5) * 9))        # springs back
-                sheet.cone(x0 + swing, ye, fat * 0.8, x0 + swing, ye + rest, fat * 0.45, 0.014)
-                sheet.ball(x0 + swing, ye + rest * back, R * (0.46 + 0.05 * math.exp(-g / 0.2) * math.sin(22 * g)), 0.014)
+                sheet.cone(hang + swing, ye, fat * 0.8, hang + swing, ye + rest, fat * 0.45, 0.014)
+                sheet.ball(hang + swing, ye + rest * back, R * (0.46 + 0.05 * math.exp(-g / 0.2) * math.sin(22 * g)), 0.014)
                 if f < ti:
                     tail = 0.5 * Lt * math.exp(-g / 0.06)
                     sheet.cone(x0, yd - tail - 0.8 * R, 0.10 * R, x0, yd - 0.2 * R, 0.75 * R, 0.012)
@@ -193,6 +198,7 @@ def _liquid(d, D, x, y, wide, H, T):
                     yb = ye + at * Lt * 0.8 + 0.25 * ut * at * g + G / 2 * g * g
                     if yb < (level if level is not None else H) + R:
                         sheet.ball(x0, yb, R * w * min(1, g / 0.05), 0.005)
+        x0 = home[0]
         # ---- into the pool: a dent, a jet that jumps back, rings that run away, and a little spray
         if level is not None and s > grow + ti:
             g = s - grow - ti
@@ -250,10 +256,10 @@ _step = lambda v, a, b: (lambda q: q * q * (3 - 2 * q))(np.clip((v - a) / (b - a
 
 def show(d, w, h):
     """This moment on w x h places, as geoart104._show tells it: (how much is covered, its light, how much is the letters', how near, its shadow)."""
-    from .geoart104 import _far_from
+    from .geoart104 import _far_now
     m, H, wide = min(w, h), h / min(w, h), w / min(w, h)
     T = anim.t() or 0.0
-    D = _far_from(d, w, h)
+    D = _far_now(d, w, h)
     D = D[::-1].copy() if d["up"] else D
     x = (np.arange(w, dtype=np.float32)[None] + 0.5) / m
     y = (np.arange(h, dtype=np.float32)[:, None] + 0.5) / m

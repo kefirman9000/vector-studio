@@ -119,6 +119,23 @@ class Volt:
         if o.closed:                                                          # a point at the tip of every thorn, but not hundreds
             o.ways = [_thin(r, 0.011) for r in o.P]
 
+    def turned(o, tilt):
+        """This word as it stands in a video in which it is turned: the sky stays where it is."""
+        if not tilt:
+            return o
+        import copy
+
+        from . import sway
+        q, W, H = copy.copy(o), o.W, o.H
+        at = lambda p: (lambda z: (z[0] / H, z[1] / H))(sway.spot(tilt, p[0] * H, p[1] * H, W, H))
+        q.P = [[at(p) for p in r] for r in o.P]
+        q.ways = [[at(p) for p in r] for r in o.ways]
+        if hasattr(o, "bits"):
+            q.bits = [([at(p) for p in r], *z) for r, *z in o.bits]
+        X, Y = [p[0] for r in q.P for p in r] or [o.w / 2], [p[1] for r in q.P for p in r] or [0.5]
+        q.box = min(X), min(Y), max(X), max(Y)
+        return q
+
     def bolts(o, t, secs):
         """The bolts as they are now, as bolts.py has them."""
         secs = secs or 10.0
@@ -339,7 +356,7 @@ def metal_volt(rng, W, H, pal=None, what=Volt):
     if _KEPT.get("key") != state:
         _KEPT.update(key=state, made=what(rng, W, H), after=rng.getstate())
     rng.setstate(_KEPT["after"])
-    o = _KEPT["made"]
+    o = _KEPT["made"].turned(anim.TILT.get())
     t, secs = anim.t(), anim.seconds()
     doc = Doc(W, H, o.base)
     L = types.SimpleNamespace(w=o.w, H=H, light=False, calm=True, page=bolts._rgb(o.base), M=np.zeros((8, 8), np.float32), k=1 / 8, balls=[], eyes={})

@@ -54,7 +54,7 @@ class RenderParams:
     win_motion: str = "auto"      # how trails of computer windows move in videos (see winmove.WAYS)
     win_back: str = "auto"        # what lies behind them (see deskback.KINDS)
     finish: str = "auto"          # the liquid figures: flat | candy | chrome | foil | smooth | dots | inks | neon (geoart70.FINISH)
-    word_set: int = 23            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
+    word_set: int = 24            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
     blob_look: str = "auto"       # soft 3D blobs: as designed, or glowing in the dark (clay.LOOKS)
     blob_morph: str = "auto"      # soft 3D blobs in videos: how their shape changes (clay.MORPHS) ...
     blob_depth: str = "auto"      #   whether the view wobbles, so that they lie at different depths (clay.DEPTHS)
@@ -62,6 +62,7 @@ class RenderParams:
     illu_speed: str = "auto"      # motion illusions: auto (its own) | slow | normal | fast
     illu_way: str = "auto"        #   auto | back (the colours run the other way, so everything seems to move the other way)
     illu_colors: str = "auto"     #   auto | a key of geoart76.ASK
+    ride: str = "auto"            # balls round metal logos that have none of their own (riders.py): auto (now and then) | always | none
     ball_kind: str = "auto"       # balls over the psychedelic letterings: a key of geoart98.KINDS
     ball_move: str = "auto"       #   what they do (geoart98.MOVES); classic: as designs made before there was a choice
     ball_many: str = "auto"       #   auto | few | some | many

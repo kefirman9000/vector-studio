@@ -220,32 +220,63 @@ def layer(under, over, seed, t, secs):
     return np.where(on[m][..., None], over[m], over)
 
 
-def split(p, module, style):
-    """Logos that are drawn only once for a video can't melt as they are drawn: (the settings without it, "mosh:logo=sort,page=mosh~how much~how coarse")."""
+def _told_fx(p, what, style):
+    """The settings of a logo that leaves its effects to chance, with those that it draws."""
+    from . import batch, params, press
+    category, seed, W, H, mood, season = what
+    made = {}
+    tok = params.MADE.set(made)
+    try:
+        batch.make_one(batch.CATEGORIES[category][1], style, seed, W, H, mood, season, press._with(p, {"ride": "none", "fire_top": "none", "lava_top": "none", "bolt_top": "none"}))
+    finally:
+        params.MADE.reset(tok)
+    return press._with(p, {k: made[k] for k in ("fx_all", "fx_logo", "fx_page") if k in made})
+
+
+def split(p, module, style, what=None):
+    """Logos that are drawn only once for a video can't melt as they are drawn, and dots or pixels must not turn with them: every effect comes after all
+    movement. (The settings without it, "mosh:logo=sort,page=dither~how much~how coarse~how it melts~quality")."""
     from . import press, sway
     get = (lambda k: p.get(k, "none")) if isinstance(p, dict) else (lambda k: getattr(p, k, "none"))
     if p is None or anim.is_live(style) or str(module).rsplit(".", 1)[-1] not in ("metal", "graffiti", "bling"):
         return p, None
+    kinds = set(glitches.NAMES)
+    if style in sway.SOLID or style in sway.GRAF:
+        if get("bling_on") == "none":
+            kinds |= {*press.REAL, "jpeg"}
+            if what and any(get("fx_" + k) in ("random", "mix") for k in ("all", "logo", "page")):
+                p = _told_fx(p, what, style)
     on = []
-    whole = get("fx_all") if get("fx_all") in glitches.NAMES else None
+    whole = get("fx_all") if get("fx_all") in kinds else None
     out = {"fx_all": "none"} if whole else {}
     for k in PARTS:
         v = get("fx_" + k) or "none"
-        if v in glitches.NAMES or whole and v in ("none", "auto", "mix"):
-            on.append(f"{k}={v if v in glitches.NAMES else whole}")
+        if v in kinds or whole and v in ("none", "auto", "mix"):
+            on.append(f"{k}={v if v in kinds else whole}")
             out["fx_" + k] = "none"
     if not on:
         return p, None
-    return press._with(p, out), "mosh:" + ",".join(on) + f"~{float(p.get('fx_mosh', 1.0) if isinstance(p, dict) else p.fx_mosh):.2f}~" + {"fine": "0", "coarse": "2"}.get(get("fx_grain"), "1") + "~" + told(p)
+    return press._with(p, out), "mosh:" + ",".join(on) + f"~{float(p.get('fx_mosh', 1.0) if isinstance(p, dict) else p.fx_mosh):.2f}~" + {"fine": "0", "coarse": "2"}.get(get("fx_grain"), "1") + "~" + told(p) + f"~{float(p.get('fx_quality', 1.0) if isinstance(p, dict) else p.fx_quality):.2f}"
 
 
 def over_frame(a, spec, seed, t, secs):
     """The parts of a finished frame that were asked for, moshed."""
-    spec, much, grain, how = spec.split("~")
+    spec, much, grain, how, *more = spec.split("~")
+    if more:
+        import contextvars
+
+        from . import params
+
+        def go():
+            params.use(params.RenderParams(fx_quality=float(more[0])))
+            return over_frame(a, "~".join((spec, much, grain, how)), seed, t, secs)
+        return contextvars.copy_context().run(go)
+    from . import press
+    spoil = lambda kind, a, M, seed: glitches.spoil(kind, a, M, seed, t, secs, much, int(grain), how) if kind in glitches.NAMES else press._whole(a, kind, int(grain), M)
     on = dict(q.split("=") for q in spec.split(","))
     h, w = a.shape[:2]
     if len(set(on.values())) == 1 and "logo" in on and "page" in on:
-        return np.ascontiguousarray(glitches.spoil(on["logo"], a, None, seed, t, secs, much, int(grain), how)[0])
+        return np.ascontiguousarray(spoil(on["logo"], a, None, seed)[0])
     M = LETTERS.get()
     if M is None or M.shape != (h, w):
         from .bolts import Logo
@@ -253,9 +284,9 @@ def over_frame(a, spec, seed, t, secs):
     M = glitches.only(a, M.astype(np.float32) / 255)
     out = a
     if "page" in on:
-        b = glitches.spoil(on["page"], a, None, seed, t, secs, much, int(grain), how)[0]
+        b = spoil(on["page"], a, None, seed)[0]
         out = np.where(M[..., None] > 0.45, a, b)
     if "logo" in on:
-        b, k = glitches.spoil(on["logo"], a, M, seed + 1, t, secs, much, int(grain), how)
+        b, k = spoil(on["logo"], a, M, seed + 1)
         out = np.where(k[..., None] > 0.45, b, out)
     return np.ascontiguousarray(out)

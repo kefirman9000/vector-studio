@@ -155,7 +155,7 @@ class Logo:
         n = math.hypot(q[2] - q[0], q[3] - q[1]) or 1.0
         ux, uy = (q[2] - q[0]) / n, (q[3] - q[1]) / n
         R, C = s.M.shape
-        d = r * 0.8
+        d = r * 0.8 if "ride" not in SEEN else max(1.2 * r, 0.13)             # (eyes that pass close to the letters shoot past the nearest)
         while d < far:
             x, y = q[0] + ux * d, q[1] + uy * d
             if d > r * 1.2 and any(m != no and math.hypot(x - bx, y - by) < 0.9 * br for bx, by, br, m in s.balls):

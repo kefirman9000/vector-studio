@@ -1076,14 +1076,19 @@ def _word_on(d, img, w, h, u):
         return _word_by(d, img, w, h, u)
     key = (id(d), w, h)
     if _KEPT.get("word", (None,))[0] != key:
-        _KEPT["word"] = key, [[_word_by(d, np.full((h, w, 3), c, np.float32), w, h, q).astype(np.uint8) for q in (0.0, 1.0)] for c in (0, 255)]
+        _KEPT["word"] = key, [[_word_by(dict(d, stands=None), np.full((h, w, 3), c, np.float32), w, h, q).astype(np.uint8) for q in (0.0, 1.0)] for c in (0, 255)]
     lo, hi = (cv2.addWeighted(a, 1 - u, b, u, 0) for a, b in _KEPT["word"][1])
+    if d.get("stands"):                                                         # it is turned in a video: the tunnel isn't
+        from . import sway
+        S = np.diag([w / d["W"], h / d["H"], 1.0])
+        M = S @ sway.moved(d["stands"], d["W"], d["H"]) @ np.linalg.inv(S)
+        lo, hi = (cv2.warpPerspective(q, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(z,) * 3) for q, z in ((lo, 0), (hi, 255)))
     return cv2.add(lo, cv2.multiply(cv2.subtract(hi, lo), np.ascontiguousarray(np.clip(img, 0, 255).astype(np.uint8)), scale=1 / 255))
 
 
 def _word_by(d, img, w, h, u):
-    from .geoart104 import _far_from
-    D = _far_from(d, w, h)
+    from .geoart104 import _far_now
+    D = _far_now(d, w, h)
     m = min(w, h)
     out = img.astype(np.float32)
     hot, top, rim, dark = (_rgb(c) * 255 for c in (d["hot"], d["top"], d["rim"], mix(d["dark"], "#000000", 0.55)))
@@ -1220,6 +1225,7 @@ def _tunnel(mode, key, day=None, logo=False):
             _KEPT.clear()
             _KEPT.update(d=_make(rng, W, H, rng.choice(mode), day, logo), after=rng.getstate(), key=state)
         d = _KEPT["d"]
+        d["stands"] = anim.TILT.get() if logo else None
         rng.setstate(_KEPT["after"])
         live = anim.t() is not None or anim.QUICK.get()
         doc = Doc(W, H, d["dark"])
@@ -1260,15 +1266,15 @@ def _tunnel(mode, key, day=None, logo=False):
                 return d["_wet"]
             doc.parts = {"balls": wet if d["front"] == "lava" else None, "round": d["glass"].now(anim.t() or 0.0) if "glass" in d else []}
         if logo:
-            from .geoart104 import _far_from
+            from .geoart104 import _far_now
             from . import bolts
-            letters = lambda w, h: (_far_from(d, w, h) > -0.004).astype(np.float32)
+            letters = lambda w, h: (_far_now(d, w, h) > -0.004).astype(np.float32)
             if "glass" in d:
                 d["glass"].tell(anim.t(), None, letters)
             else:
                 bolts.tell(W, H, None, letters)
         if logo and press.wanted():
-            press.over(doc, press.plan(state[1], True), lambda w, h: (_far_from(d, w, h) > -0.004).astype(np.float32), d["glass"].now(anim.t() or 0.0) if "glass" in d else [])
+            press.over(doc, press.plan(state[1], True), lambda w, h: (_far_now(d, w, h) > -0.004).astype(np.float32), d["glass"].now(anim.t() or 0.0) if "glass" in d else [])
         R = [SAY[o] for o in dict.fromkeys(q["front"] for q in d["rings"][:4])]
         R = R if len(R) > 1 else R + ["Glowing Rings"]
         what = {"flower": f"Fractal Mandala Tunnel With {R[0]} And {R[-1]}", "crystal": "Fractal Crystal Star Tunnel With Triangles Within Triangles", "spiral": f"Hypnotic Spiral Tunnel Of {R[0]} And {R[-1]}", "lace": "Kaleidoscope Fractal Lace Tunnel"}[d["mode"]]

@@ -6,7 +6,7 @@ from tkinter import colorchooser, ttk
 from PIL import Image, ImageTk
 
 from vsg import params as params_
-from vsg import anim, batch, blaze, blobfx, bling, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, bricks7, bricks9, clay, elements_fx, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, moneyrain, mosh, orbs, picks, press, radiant, radiant2, radiant3, ratings, sway, trippy, underground, versions, volt
+from vsg import anim, batch, blaze, blobfx, bling, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, bricks7, bricks9, clay, elements_fx, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, moneyrain, mosh, orbs, picks, press, radiant, radiant2, radiant3, ratings, riders, sway, trippy, underground, versions, volt
 
 FAVORITES = "Favorites"
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "metal_laser", "metal_blaze", "liquid_mind", "bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold", "brick_drift", "brick_volt", "brick_fire", "brick_surge", "bling_medal", "bling_duo", "bling_sign", "bling_tags", "bling_label")
@@ -46,10 +46,10 @@ _MOVED = _MOVE
 _MELT = ("fx_mosh", "Glitch effects: how strong", (0.3, 2.5))
 _MOSH = ("Datamoshing", [("fx_mosh_way", "How it melts", _turn(mosh.WAYS)), ("fx_mosh_when", "When (videos)", _turn(mosh.WHEN)), ("fx_mosh_rot", "Its colors", _turn(mosh.ROT)), ("fx_mosh_size", "Its blocks", _turn(mosh.SIZE))])
 _BLING = ("💎 Bling it out (plain logos)", [("bling_on", "Set it with stones", _turn(bling.SET)), ("bl_stone", "Stones", _turn(bling.STONES)), ("bl_metal", "Metal", _turn(bling.METALS)), ("bl_lean", "Block", _turn(bling.LEANS)), ("bl_back", "Behind it", _turn(bling.BACKS)), ("bl_balls", "Hovering round it", _turn(orbs.KINDS)), ("bl_more", "And also", _turn(orbs.MORE)), ("bl_finish", "Hovering signs are", _turn(orbs.things.FINISH)), ("bl_rain", "Falling round it", _turn(moneyrain.KINDS))])
-METAL = (_BLING, ("Effects", _POOL(press.LOGO_FX, {"The logo": "logo", "The balls or liquid": "balls", "The background": "page"}) + [("fx_quality", "Low quality: saved at", (0.2, 8.0)), _MELT, ("fx_all", "Whole picture", {"Random (mostly as drawn)": "auto", **_turn(press.LOGO_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.LOGO_FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
-                      ("fx_page", "Background", _turn(press.LOGO_FX)), ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})]),
-         ("Balls (styles that have them)", [("ball_kind", "Kind", _turn(geoart98.KINDS)), ("ball_move", "What they do", _turn(geoart98.MOVES)),
+METAL = (("Balls (any logo)", [("ride", "Logos without their own get them", _turn(riders.WHEN)), ("ball_kind", "Kind", _turn(geoart98.KINDS)), ("ball_move", "What they do", _turn(geoart98.MOVES)),
                                             ("eye_look", "Eyes", _turn(geoart98.LOOKS)), ("eye_sync", "Eyes together?", _turn(geoart98.SYNCS)), ("ball_many", "How many", {"Random": "auto", "Few": "few", "Some": "some", "Many": "many"})]),
+         _BLING, ("Effects", _POOL(press.LOGO_FX, {"The logo": "logo", "The balls or liquid": "balls", "The background": "page"}) + [("fx_quality", "Low quality: saved at", (0.2, 8.0)), _MELT, ("fx_all", "Whole picture", {"Random (mostly as drawn)": "auto", **_turn(press.LOGO_FX), "A mix, every part its own": "mix"}), ("fx_logo", "Logo", _turn(press.LOGO_FX)), ("fx_balls", "Balls", _turn(press.BALL_FX)),
+                      ("fx_page", "Background", _turn(press.LOGO_FX)), ("fx_grain", "Dots and pixels", {"Medium": "medium", "Fine": "fine", "Coarse": "coarse"})]),
          ("Liquid", _LIQ),
          _MOSH,
          _MOVE,
@@ -1321,7 +1321,7 @@ class MoreMode:
             moved(by_hand=False)
             r += 2
         metal = kind[0] == "metal"
-        balls, wet = not style or style in HAS_BALLS, not style or style in HAS_BALLS + _LIQUID
+        balls, wet = metal or not style or style in HAS_BALLS, not style or style in HAS_BALLS + _LIQUID
         head("Colors", "Click a square to pick its color, right-click for a random one (?).")
         old = getattr(self, "_s_paint_row", None)
         if old is not None and old.winfo_exists() and not getattr(old, "panel", False):
@@ -1371,7 +1371,7 @@ class MoreMode:
             said.update(q[0] for q in rows)
             if not rows:                                                      # this style has nothing of the kind
                 continue
-            head({"Size": "Size and shape"}.get(title, "Balls" if of_balls else title), ("" if style or not (of_balls or of_liquid) else "What you pick here is only made in styles that have it.") if title != "Shapes and lines" or style else "Not every style follows all of these.")
+            head({"Size": "Size and shape"}.get(title, "👁 Eyeballs and balls" if of_balls else title), ("What you pick stays on for every new design until you press Reset." if of_balls else "" if style or not of_liquid else "What you pick here is only made in styles that have it.") if title != "Shapes and lines" or style else "Not every style follows all of these.")
             for key, lab, names in rows:
                 if key == "fx_quality":
                     slide(key, lab, *names)
@@ -1451,11 +1451,9 @@ class MoreMode:
         if now["bling_on"] != "none":
             return sorted(sway.SOLID)
         if any(now[k] != "auto" for k in ("ball_kind", "ball_move", "ball_many")) or now["ball_scale"] != 1.0:
-            out = [k for k in HAS_BALLS if k != "dot_eyes" or now["ball_kind"] in ("auto", "eye")]
+            out = None if now["ball_kind"] in ("auto", "eye") else [k for k in batch.CATEGORIES["Metal band logos"][1].STYLES if k != "dot_eyes"]
         if now["fx_balls"] != "none":
             out = out or list(HAS_BALLS + _LIQUID)
-        if (now["eye_look"] != "auto" or now["eye_sync"] != "auto") and now["ball_kind"] not in ("eye", "mixed"):
-            out = ["dot_eyes"]
         if now["fx_pool"] and now["fx_on"] == "balls":
             out = out or list(HAS_BALLS + _LIQUID)
         wet = None

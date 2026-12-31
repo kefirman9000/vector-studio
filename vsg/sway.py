@@ -26,7 +26,8 @@ TURNS = tuple(WAYS.values())
 SPINS = ("spin", "spin_back")                                                 # all the way round: only what stands free of its page (ROUND); put away for letters set with stones (their sides flicker), designs that had it hover and tilt
 SLAMS = ("slam", "drop", "letters", "crash", "stomp")                          # they hit the page
 SHOWS = (*SLAMS, "beat", "sweep", "swing", "screw")                                    # only for letters that are bodies (bling3d.py)
-CARD = {"metal_volt", "metal_laser", "metal_blaze", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "graf_sticker", "graf_wall"}      # pictures that turn as a whole
+WORD = {"metal_volt", "metal_laser", "metal_blaze", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal"}      # these turn their letters as they draw them (moved, anim.TILT): the page, pools at its edges and all pixels stay straight
+CARD = {"graf_sticker", "graf_wall"}                                          # pictures that turn as a whole
 CARD_ROOM, CARD_TURN = 1.17, math.radians(11)
 ROOM = 1.30                                                                   # how much larger a page is drawn, so that its ends never show
 
@@ -43,7 +44,7 @@ def asked(params):
 
 
 def can(style):
-    return style in SOLID or style in RELIEF or style in GRAF or style in CARD
+    return style in SOLID or style in RELIEF or style in GRAF or style in CARD or style in WORD
 
 
 def fits(style, move):
@@ -68,7 +69,7 @@ def way(params, style, seed):
     if new < 12:
         return how
     g = random.Random(f"way{style}{seed}")
-    if style in CARD and g.random() < 0.25:                                   # (they have enough going on: now and then the frame stays put)
+    if style in CARD | WORD and g.random() < 0.25:                                   # (they have enough going on: now and then the frame stays put)
         return how
     if jewels(style, params) and new >= 17 and g.random() < (0.60 if new >= 22 else 0.45):
         if new >= 22:                                                         # mostly the ones that hit hard
@@ -94,6 +95,22 @@ def reach(params, move):
     """How far it turns at the most: (yaw, pitch)."""
     P = [posed(params, i / 48, 30.0, move) for i in range(48)]
     return max(TURN, *(abs(q[0]) for q in P)), max(TIP, *(abs(q[1]) for q in P))
+
+
+def moved(tilt, w, h):
+    """The matrix that turns something flat on a page w x h as the logo stands now (anim.TILT)."""
+    import numpy as np
+    yaw, pitch, high, up = tilt
+    m, k = min(w, h), 1 + 0.03 * high
+    grow = np.array([[k, 0, w / 2 * (1 - k)], [0, k, h / 2 * (1 - k) - up * m], [0, 0, 1.0]])
+    return grow @ _flat(yaw, pitch, 0, w, h, 1.9 * max(w, h))
+
+
+def spot(tilt, x, y, w, h):
+    """Where a place of a turned page is seen."""
+    M = moved(tilt, w, h)
+    q = M[0, 0] * x + M[0, 1] * y + M[0, 2], M[1, 0] * x + M[1, 1] * y + M[1, 2], M[2, 0] * x + M[2, 1] * y + M[2, 2]
+    return q[0] / q[2], q[1] / q[2]
 
 
 def card(img, w, h, yaw, pitch, _high=0.0, up=0.0):
@@ -244,6 +261,8 @@ class Scene:
         r = ((X + self.x0) + 0.45 * (Y + self.y0)) / m * 2.6
         self.c, self.s = np.cos(r), np.sin(r)                                 # a gleam that wanders: any place of it is a mix of these two
         self.f, self.facef = f, self.face.astype(np.float32)
+        far = np.abs(self.facef - np.array(self.bg, np.float32) * f[..., None]).max(2)      # it runs over the letters, not over a soft glow they stand in: that is nearly the colour of the page
+        self.shiny = None if graf or near else cv.GaussianBlur(np.clip((far - 30) / 40, 0, 1).astype(np.float32), (0, 0), max(0.5, 0.0012 * m))
         self.a3 = cv.merge([self.a] * 3)
         full = self.a > 200
         mean = self.face[full].mean(0) if full.any() else np.array([200.0] * 3)
@@ -329,6 +348,7 @@ class Scene:
         g = 2.1 * (math.sin(yaw) * 1.9 if self.loose else yaw / TURN)
         gleam = np.clip(self.c * math.cos(g) + self.s * math.sin(g), 0, 1).astype(np.float32) ** 6
         gleam = cv.resize(gleam, (self.a.shape[1], self.a.shape[0]), interpolation=cv.INTER_CUBIC)
+        gleam = gleam if self.shiny is None else cv.multiply(gleam, self.shiny)
         L = cv.addWeighted(cv.addWeighted(self.nx, 0.34 * lx, self.ny, 0.34 * ly, 0.92, dtype=cv.CV_32F), 1.0, gleam, 0.16, 0, dtype=cv.CV_32F)
         col = cv.multiply(np.asarray(self.facef, np.float32), cv.merge([L.astype(np.float32)] * 3))
         col = cv.add(col, cv.merge([cv.multiply(gleam, self.f, scale=26)] * 3))

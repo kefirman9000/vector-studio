@@ -311,6 +311,11 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
         if style.startswith("brick_") and anim.t() is None:
             from .bricks9 import charged
             rp = charged(rp, style, seed)  # letters of bricks may bring their own fire and lightning
+        if rp.ride != "none" and anim.t() is None:
+            from . import riders
+            top = riders.asked(rp, kind_mod.__name__, style, seed)
+            if top:
+                riders.dress(doc, info, top, seed)         # eyeballs and the like round a logo
         if rp.fire_top != "none" and anim.t() is None:
             from . import flames
             top = flames.asked(rp, press.home(kind_mod.__name__, style))

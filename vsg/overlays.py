@@ -80,6 +80,10 @@ def apply(frame, kind, t, seed, secs, colors=None):
         from . import flames
         spec, _p, kind = kind[5:].partition("+")
         return flames.over_frame(apply(frame, kind, t, seed, secs, colors) if kind else frame, spec, seed, t, secs)
+    if kind.startswith("ride:"):                               # eyeballs and the like round a logo
+        from . import riders
+        spec, _p, kind = kind[5:].partition("+")
+        return riders.over_frame(apply(frame, kind, t, seed, secs, colors) if kind else frame, spec, seed, t, secs)
     if kind.startswith("mosh:"):                               # parts of the picture that melt
         from . import mosh
         spec, _p, kind = kind[5:].partition("+")

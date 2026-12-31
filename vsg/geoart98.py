@@ -38,7 +38,7 @@ def _still(make, rng, W, H, room=1.0):
 
 # what a user can choose (vsg/params.py: ball_kind, ball_move)
 KINDS = {"auto": "Random", "glass": "Glass marbles", "mirror": "Mirror balls", "eye": "Eyeballs", "bubble": "Soap bubbles", "tint": "Colored glass", "gold": "Gold balls", "mixed": "All mixed up"}
-MOVES = {"auto": "Random", "bounce": "DVD bounce", "float": "Hover round the border", "circle": "Run round the border", "drift": "Drift across", "wave": "Ride a wave", "rise": "Rise up the sides", "fall": "Fall down the sides", "still": "Stand still"}
+MOVES = {"auto": "Random", "bounce": "DVD bounce", "float": "Hover round the logo", "orbit": "Orbit the logo (behind it and before it)", "train": "A train round the logo", "circle": "Run round the border", "drift": "Drift across", "wave": "Ride a wave", "rise": "Rise up the sides", "fall": "Fall down the sides", "still": "Stand still"}
 MANY, SIZE = {"few": 0.45, "some": 1.0, "many": 1.9}, {"small": 0.68, "big": 1.4}
 
 
@@ -146,6 +146,8 @@ class Glass:
         o.turn = [(rng.random(), rng.random(), ch([-1, 1]), v(0, TAU)) for _ in range(64 if kind != "glass" or not classic else 0)]      # (eyes: how each looks about)
         if classic and kind == "bubble" or move in ("rise", "fall"):
             return o._rise(rng, w, h, many, size, -1 if move == "fall" else 1)
+        if move in ("orbit", "train"):
+            return o._round(rng, w, h, many, size, move == "orbit")
         if move == "bounce":
             return o._bounce(rng, w, h, many, size)
         if move in ("drift", "wave"):
@@ -206,6 +208,54 @@ class Glass:
             o.where = lambda t: [q[:2] for q in A]
             return
         o.where = lambda t: [(x + e * S(k * t * g + c), y + e * S(k * t * g + c + 0.25)) for x, y, _r, c, g, e in A]
+
+    def _round(o, rng, w, h, many, size, orbit):
+        """They circle the logo: on an orbit that is seen from a little above, so that they pass behind it and before it, or one close behind the other like a train."""
+        v, ch, way = rng.uniform, rng.choice, rng.choice([-1, 1])
+        if orbit:
+            o.how, k = "Orbiting", anim.per_loop(8)
+            n = 4 if many < 0.6 else 6 if many < 1.0 else 7 if many < 1.2 else 9 if many < 1.6 else 12
+            lean, a, b, at = v(0.05, 0.16) * ch([-1, 1]), 0.5 * w - 0.105 * min(1.3, size), 0.305 * h if h < 1.3 * w else 0.20 * h, v(0, 1)
+            P = [(a * math.cos(TAU * i / 720), b * math.sin(TAU * i / 720)) for i in range(721)]
+            L = [0.0]
+            for p, q in zip(P, P[1:]):
+                L.append(L[-1] + math.dist(p, q))
+            step = L[-1] / n
+            o.R = [min(0.088 * size, 0.34 * step) * q for q in ([1.0, 0.72, 0.86, 0.66] * 4)[:n]]
+            A = np.linspace(0, TAU, 721)
+            turn = lambda t: [float(np.interp((i / n + at + way * k * t) % 1.0 * L[-1], L, A)) for i in range(n)]
+            o.where = lambda t: [(a * math.cos(q), b * math.sin(q) + lean * a * math.cos(q)) for q in turn(t)]
+            o.grow = lambda t: [1.0 + 0.34 * math.sin(q) for q in turn(t)]    # (nearer: larger)
+            o.deep = lambda t: [math.sin(q) for q in turn(t)]
+            return
+        o.how, k = "Circling", anim.per_loop(10)
+        big = min(0.115, 0.088 * size)
+        a, b = 0.5 * w - big - 0.025, 0.5 * h - big - 0.025
+        P = [(math.copysign(abs(math.cos(q)) ** 0.8, math.cos(q)) * a, math.copysign(abs(math.sin(q)) ** 0.8, math.sin(q)) * b) for q in (TAU * i / 2000 for i in range(2001))]
+        L = [0.0]
+        for p, q in zip(P, P[1:]):
+            L.append(L[-1] + math.dist(p, q))
+        small, gap = 0.72 * big, 0.020
+        n = max(3, int(L[-1] * (0.30 if many < 0.6 else 0.48 if many < 1.0 else 0.58 if many < 1.6 else 0.80) / (2 * small + gap)))      # so much of the way is taken: the rest is free
+        o.R, at, x = [big] + [small] * (n - 1), [], 0.0
+        for i, r in enumerate(o.R):
+            x += (o.R[i - 1] + r + gap) if i else 0.0
+            at.append(x)
+        X, Y, at0 = [p[0] for p in P], [p[1] for p in P], v(0, L[-1])
+
+        def where(t):
+            Q = [(at0 + way * (t * k * L[-1] - z)) % L[-1] for z in at]
+            return list(zip(np.interp(Q, L, X).tolist(), np.interp(Q, L, Y).tolist()))
+        o.where = where
+        worst = 1.0
+        for i in range(60):                                                   # in the bends they come closer
+            D = where(i / 60 / k)
+            worst = min([worst] + [math.dist(D[q], D[q - 1]) / (o.R[q] + o.R[q - 1] + 0.010) for q in range(1, n)])
+        o.R = [q * worst for q in o.R]
+
+    def behind(o, t):
+        """Which of them are behind the logo now."""
+        return {i for i, q in enumerate(o.deep(t)) if q < -0.05} if getattr(o, "deep", None) else set()
 
     def dress(o, kind, rng):
         """Coloured glass, every ball in a colour of its own, or mirror balls of gold."""
@@ -378,7 +428,10 @@ class Glass:
 
     def now(o, t):
         """[(x, y, radius, number)] on the page."""
-        out = [(o.W / 2 + x * o.m, o.H / 2 + y * o.m, r * o.m, i) for i, ((x, y), r) in enumerate(zip(o.where(t), o.R))]
+        out = [(o.W / 2 + x * o.m, o.H / 2 + y * o.m, r * o.m, i) for i, ((x, y), r) in enumerate(zip(o.where(t), o.R if not getattr(o, "grow", None) else [r * q for r, q in zip(o.R, o.grow(t))]))]
+        if getattr(o, "deep", None):
+            z = o.deep(t)
+            out.sort(key=lambda q: z[q[3]])                                   # the nearest last
         return [q for q in out if -q[2] < q[0] < o.W + q[2] and -q[2] < q[1] < o.H + q[2]]
 
     def tell(o, t, tilt=None, letters=None, on=True):

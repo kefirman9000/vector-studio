@@ -194,6 +194,9 @@ def _drops(d, x, y, wide, H, T):
         a, b, pa, pb = d["wob"]
         s = H - d["pool"] + 0.007 * np.sin(a * x + pa + TAU * k * T) + 0.004 * np.sin(1.9 * b * x + pb - TAU * 2 * k * T)
     for x0, y0, wx, wy, ph, big in _origins(d, wide, H):
+        if d["mode"] == "drip":
+            ox, oy = _shift(d, x0, H - y0 if d["up"] else y0)
+            x0, y0 = x0 + ox, y0 + (-oy if d["up"] else oy)
         R = d["fat_"] * big
         u = (k * T + ph) % 1.0
         way = (H - y0 + 2.2 * R if wy > 0 else y0 + 2.2 * R) if d["to"] != "out" else 1.15 * max(wide, H) * 0.62
@@ -302,6 +305,26 @@ def _far_from(d, w, h):
     return _KEPT[key]
 
 
+def _far_now(d, w, h):
+    """The same while the word is turned in a video: only the letters turn."""
+    D, cv = _far_from(d, w, h), anim.opencv()
+    if not d.get("stands") or cv is None:
+        return D
+    from . import sway
+    S = np.diag([w / d["W"], h / d["H"], 1.0])
+    return cv.warpPerspective(D, S @ sway.moved(d["stands"], d["W"], d["H"]) @ np.linalg.inv(S), (w, h), flags=cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
+
+
+def _shift(d, x, y):
+    """How far a place on the letters has gone from where it was, both in lengths of the short side."""
+    if not d.get("stands"):
+        return 0.0, 0.0
+    from . import sway
+    m = min(d["W"], d["H"])
+    a, b = sway.spot(d["stands"], x * m, y * m, d["W"], d["H"])
+    return a / m - x, b / m - y
+
+
 def _show(d, w, h):
     """The liquid of this moment on w x h places: (how much of a place it covers, its light 0..1, how much of it is the letters', how near it is, the
     shadow it throws). It is worked out a little beyond the page: what is just outside throws its shadow in, too."""
@@ -322,7 +345,7 @@ def _whole(d, w, h, over, side):
     """The liquid on the page, on so many rows above it and on so many columns at its sides."""
     t = anim.t()
     T, m, wide = t or 0.0, min(w, h), w / min(w, h)
-    D = np.pad(_far_from(d, w, h), ((over, 0), (side, side)), mode="edge")
+    D = np.pad(_far_now(d, w, h), ((over, 0), (side, side)), mode="edge")
     x = (np.arange(-side, w + side, dtype=np.float32)[None] + 0.5) / m
     y = (np.arange(-over, h, dtype=np.float32)[:, None] + 0.5) / m
     H = h / m
@@ -534,6 +557,7 @@ def _logo_in(key, mode, rng, W, H):
         _KEPT.clear()
         _KEPT.update(d=_make(rng, W, H, mode), after=rng.getstate(), key=state)
     d = _KEPT["d"]
+    d["stands"] = anim.TILT.get()
     rng.setstate(_KEPT["after"])
     doc, m, t = Doc(W, H, d["dark"]), min(W, H), anim.t()
     live = t is not None or anim.QUICK.get()

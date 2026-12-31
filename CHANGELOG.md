@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.314.0
+
+- **Eyeballs and balls round every metal logo.** Until now only six of the styles could have them. Now also plain, bony, burning, lightning, laser and liquid logos can: eyeballs, mirror balls, marbles, soap bubbles, colored glass, gold or all mixed up. The options for them are at the very top now, and new designs get them by themselves now and then ("Logos without their own get them": now and then, always or never).
+- **Two new ways to move**: they orbit the logo, behind it and before it, or follow one another round it like a train. Beside hover, bounce, run round the border, drift, ride a wave, rise and fall.
+- Lightning, laser eyes and burning balls work with them on every logo.
+- **Fixed: dithering and all other pixels and dots stay straight in videos in which the logo tilts, hovers or wiggles.** They are put on after the movement now.
+- **Fixed: pools of liquid at the edges were cut off when the logo tilted.** In liquid, fractal, lightning, laser and fire logos only the letters turn now, with the drops that hang from them; the page stays where it is.
+- **Fixed**: the shine that runs over a tilting logo no longer lights up a round patch behind it.
+
 ## 1.313.0
 
 - **A new category, 🕷 Underground**, with eleven styles, all with worn print, scratches and grain, and all made of flat shapes:

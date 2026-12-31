@@ -96,6 +96,10 @@ def metal_blaze(rng, W, H, pal=None):
         _KEPT.update(key=state, made=Blaze(rng, W, H), after=rng.getstate())
     rng.setstate(_KEPT["after"])
     o = _KEPT["made"]
+    if anim.TILT.get():
+        import copy
+        o = copy.copy(o)
+        o.v, o.kept = o.v.turned(anim.TILT.get()), {}
     t, secs = anim.t(), anim.seconds()
     base = "#070507"
     doc = Doc(W, H, base)
