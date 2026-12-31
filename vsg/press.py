@@ -512,6 +512,9 @@ def _pieces(doc):
     hero = getattr(doc, "hero", None)
     if hero:
         return [list(hero)]
+    body = getattr(doc, "body", None)
+    if body:                                                                  # it knows its outlines: no need to add up every flake of glitter
+        return [list(q) for q in body if q]
     P = pc.Pyclipper()
     for name, L in doc.layers:
         for s in L:

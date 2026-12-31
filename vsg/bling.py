@@ -5,7 +5,8 @@ a new line ("BIG MONEY / WORLD / TOUR"). General constructions: no real names, n
   bling_tour    - three lines: an arch, a small line, and a huge word below
   bling_cover   - the title of a mixtape: a frame of stones, fire or smoke behind it
   bling_chain   - the word hangs from a heavy link chain
-  bling_gold    - polished gold or chrome, with a horizon in it
+  bling_gold    - polished gold or chrome, with a horizon in it; or candy paint, airbrushed flames, leopard
+  bling_medal   - a round medallion on a chain
 In videos the letters turn and the stones flash (sway.py asks for glints())."""
 import contextvars
 import math
@@ -14,7 +15,7 @@ import random
 import numpy as np
 import pyclipper as pc
 
-from . import fonts, ownlogo, params, picks, wordbank as _wb
+from . import fonts, moneyrain, orbs, ownlogo, params, picks, wordbank as _wb
 from .core import Doc, Shape, circle, luminance, mix, polygon, subpaths
 from .geoart import AND, SUB, _clip, _grad, _out, _page
 from .geoart11 import _steps
@@ -24,15 +25,15 @@ from .overprint import SC, _to_path
 TAU = math.tau
 SOLID = contextvars.ContextVar("vector_studio_bling_solid", default=False)      # drawn for bling3d.py: no block, the stones on a sheet of their own
 METALS = {"auto": "Random", "gold": "Gold", "silver": "Silver", "rose": "Rose gold", "black": "Black steel", "blue": "Blue steel"}
-FACES = {"auto": "Random", "diamonds": "Packed round stones", "baguette": "Long cut stones", "fine": "Fine sparkling glitter", "glitter": "Glitter mosaic (big pieces)", "polished": "Polished metal"}
+FACES = {"auto": "Random", "diamonds": "Packed round stones", "baguette": "Long cut stones", "fine": "Fine sparkling glitter", "glitter": "Glitter mosaic (big pieces)", "polished": "Polished metal", "candy": "Candy paint", "flames": "Airbrushed flames", "leopard": "Leopard print"}
 STONES = {"auto": "Random", "diamond": "Diamonds", "canary": "Yellow diamonds", "ruby": "Rubies", "emerald": "Emeralds", "sapphire": "Sapphires", "pink": "Pink diamonds", "purple": "Amethysts", "black": "Black diamonds", "rainbow": "Rainbow"}
 BENDS = {"auto": "Random", "bridge": "Arch, long at the ends", "arc": "Arc", "bulge": "Bulge", "pinch": "Pinched", "rise": "Growing", "wave": "Wave", "smile": "Hanging arc", "straight": "Straight"}
 FONTS = {"auto": "Random", "arvo": "Slab", "abril": "Fat serif", "shrikhand": "Fat italic", "bebas": "Tall", "montserrat_bold": "Wide", "blackletter": "Old English", "lobster": "Script"}
 BACKS = {"auto": "Random", "black": "Plain black", "white": "Plain white", "fire": "Fire", "burst": "Explosion", "smoke": "Colored smoke", "gold": "Gold dust", "night": "Dark glow"}
-SET = {"none": "Off", "auto": "Random", "diamonds": "Packed round stones", "baguette": "Long cut stones", "fine": "Fine sparkling glitter", "glitter": "Glitter mosaic (big pieces)", "polished": "Polished metal"}      # for metal logos (bling_on)
+SET = {"none": "Off", "auto": "Random", "diamonds": "Packed round stones", "baguette": "Long cut stones", "fine": "Fine sparkling glitter", "glitter": "Glitter mosaic (big pieces)", "polished": "Polished metal", "candy": "Candy paint", "flames": "Airbrushed flames", "leopard": "Leopard print"}      # for metal logos (bling_on)
 LEANS = {"auto": "Random", "down": "Straight down", "left": "Down to the left", "right": "Down to the right", "deep": "Deep, to one point"}
-OPTIONS = ((("bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold"),
-            [("bl_face", "The letters are", FACES), ("bl_stone", "Stones", STONES), ("bl_metal", "Metal", METALS), ("bl_font", "Lettering", FONTS), ("bl_bend", "Shape of the word", BENDS), ("bl_lean", "Block", LEANS), ("bl_back", "Background", BACKS)]),)
+OPTIONS = ((("bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold", "bling_medal"),
+            [("bl_face", "The letters are", FACES), ("bl_stone", "Stones", STONES), ("bl_metal", "Metal", METALS), ("bl_font", "Lettering", FONTS), ("bl_bend", "Shape of the word", BENDS), ("bl_lean", "Block", LEANS), ("bl_back", "Background", BACKS), ("bl_rain", "Falling round it", moneyrain.KINDS), ("bl_balls", "Balls that fill the space", orbs.KINDS)]),)
 #        from the deepest shade to the brightest light
 METAL = {"gold": ["#3E1F04", "#7A4508", "#B87412", "#E8A820", "#FFD95A", "#FFF3B8", "#FFFFFF"], "silver": ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFFFFF"],
          "rose": ["#3B1512", "#7A3327", "#B9624D", "#E39A80", "#FAC7AE", "#FFEADD", "#FFFFFF"], "black": ["#020203", "#0C0D11", "#1E2027", "#3B3F4A", "#737986", "#C9CED8", "#FFFFFF"],
@@ -45,6 +46,25 @@ SAY = _wb.later([q.strip() for q in """BIG MONEY, ICED OUT, PAID IN FULL, ALL GO
         DAY ONES, TOP FLOOR, ON REPEAT, MAIN EVENT, REAL ONES, SOUTHSIDE, WESTSIDE, NORTHSIDE, EASTSIDE, KING SIZE, DRIPPING, FOREVER YOUNG, CHASING PAPER, NEW MONEY, OLD MONEY, HEAVY HITTER, LOUD PACK LUNCH, RENT IS DUE, EXTRA CHEESE, NIGHT SHIFT""".replace("LOUD PACK LUNCH, ", "").split(",")], [])
 SMALL = ["WORLD", "THE", "LIVE", "ONE NIGHT ONLY", "ALL CITY", "SUMMER", "LATE NIGHT", "NONSTOP", "THE OFFICIAL", "WORLDWIDE"]
 BIG = ["TOUR", "SEASON", "VOL. 1", "MIXTAPE", "FOREVER", "RETURNS", "WORLD", "LIVE", "PARTY", "CLUB", "VOL. 2", "EMPIRE"]
+# the South, slowed down: places, cars, tapes, slang. No names of anybody, no titles, no lines out of songs
+SOUTH = [q.strip() for q in """DIRTY SOUTH, DOWN SOUTH, THIRD COAST, BLUFF CITY, BLUFF CITY NIGHTS, MEMPHIS MADE, MEMPHIS AFTER DARK, NORTH MEMPHIS, SOUTH MEMPHIS, ORANGE MOUND, WHITEHAVEN, 901, 901 ALL DAY, YEAH MANE, MANE LISTEN, FA REAL MANE, MANE HOLD UP, JOOKIN ALL NIGHT,
+    COWBELL HEAVY, TAPE HISS, DARK TAPE, BASEMENT TAPE, CASSETTE ONLY, DUBBED TWICE, SIDE A SIDE B, TRUNK RATTLE, 808 HEAVY, 808 IN THE TRUNK, TRIPLE TIME, GRAVEYARD SHIFT, MIDNIGHT TAPE, UNDERGROUND TAPE, HAND TO HAND TAPES, OUT THE TRUNK,
+    GEORGIA MADE, GEORGIA CLAY, PEACH STATE, PEACHES AND BASS, ATL, ATL AFTER DARK, ATLANTA NIGHTS, EASTSIDE ATLANTA, WESTSIDE ATLANTA, DECATUR, COLLEGE PARK, 404, 770, SAVANNAH HEAT, MACON BACON, AUGUSTA GOLD, LEMON PEPPER WET, WINGS AND 808S, SKATE NIGHT, SHAWTY, AYE SHAWTY, WHAT IT DO,
+    CHOPPED AND SLOWED, SLOWED DOWN, SLOW IT DOWN, HALF SPEED, 33 RPM, PITCHED DOWN, SLOW ROLLIN, CRAWLIN SLOW, MELT THE TAPE, TAPE DECK SOUL, MOLASSES MODE, THICK AS MOLASSES, SWEET TEA SIPPIN, PURPLE SKIES, PURPLE SUNSET, REWIND THAT, RUN IT BACK, SAY IT TWICE TWICE, CHOP CHOP CHOP, DRAGGIN BASS, BASS DROPS LOW,
+    CANDY PAINT, CANDY PAINT SEASON, SLAB SUNDAY, SWANGIN WIDE, WOOD GRAIN WHEEL, CHROME AND CANDY, DROP TOP WEATHER, BIG BODY, TRUNK OPEN, HYDRAULICS, THREE WHEEL MOTION, PARKING LOT PARTY, LOW AND SLOW, SPINNERS SPINNIN,
+    GOLD TEETH, GOLD GRILL, DIAMOND SMILE, ICE IN MY TEETH, SMILE LIKE MONEY, GRITS AND GOLD, COUNTRY FRIED, SOUTHERN COMFORTABLE, PORCH TALK, COOKOUT KING, PLAYA MADE, PLAYERS ONLY, PLAYA FOR LIFE, TOO PLAYA,
+    BOUNCE THAT, STOMP THE YARD SALE, WOBBLE SEASON, BACK TO THE BASEMENT, CORNER STORE, BLOCK HOT, HOMETOWN HERO, STACK IT UP, COUNT IT TWICE, RUBBER BANDS, NO DAYS OFF, HUSTLER SPIRIT, TEN TOES DOWN, OUT THE MUD, COME UP STORY, STAY DOWN COME UP, REAL RECOGNIZE REAL, TRUST THE HUSTLE,
+    CASHED UP, BANKROLL, BIG TIPPER, ALL IN ONES, VALET ONLY, VIP SECTION, FLY FOREVER, HUMID AND FAMOUS, HOT SUMMER COLD CHAIN, COLD CHAIN, HEAVY CHAIN, SWAMP HEAT, GATOR BOOTS, FRESH WHITE TEES, FITTED AND CLEAN""".split(",")]
+SOUTH = [q for q in SOUTH if q not in ("STOMP THE YARD SALE", "MACON BACON", "SOUTHERN COMFORTABLE")]
+SMALL_2 = ["DOWN SOUTH", "SLOWED DOWN", "CHOPPED AND SLOWED", "OUT THE TRUNK", "FROM THE BASEMENT", "MEMPHIS", "GEORGIA", "ATL", "901", "404", "THE UNDERGROUND", "STRAIGHT TO TAPE", "ONE MORE", "HALF SPEED", "BASS HEAVY", "THIRD COAST"]
+BIG_2 = ["TAPE", "SIDE A", "SIDE B", "NIGHTS", "ALL STARS", "HUSTLE", "BOUNCE", "SEASON 2", "VOL. 3", "THE TAPE", "SLOWED", "SUMMER", "RIDE", "BASS", "MONEY", "CAMP"]
+
+
+def _said(own, more):
+    """The phrases there were when a design was made, or all of them (the new ones as often as the first)."""
+    return list(own) if params.get().word_set < 17 else list(own) + list(more)
+
+
 TAGS = ["bling", "diamond", "gold", "hip hop", "rap", "lettering", "typography", "jewelry", "luxury", "90s", "y2k", "street style", "mixtape", "t shirt design", "sparkle", "ice"]
 
 
@@ -66,7 +86,7 @@ def _lines(rng, most):
     if L and ("/" in raw or most == 1):
         return L[:4], True
     said = bool(L)
-    return [L[0] if L else str(rng.choice(SAY))], said
+    return [L[0] if L else str(rng.choice(_said(SAY, SOUTH)))], said
 
 
 def _wrap(text, wide):
@@ -256,7 +276,7 @@ def _rim(doc, layer, F, L, w, h):
     outer = off(F, w)
     ramp = L.mt
     ring = _clip(outer, off(F, -0.10 * w), SUB)
-    doc.add(layer, Shape(_to_path(ring if SOLID.get() and L.face != "polished" else outer), fill=ramp[2], evenodd=True))
+    doc.add(layer, Shape(_to_path(ring if SOLID.get() and (L.face != "polished" or getattr(L, "open", False)) else outer), fill=ramp[2], evenodd=True))
     for r0, r1, turn in ((1.0, 0.52, 1), (0.52, -0.10, -1)):
         T = Tones()
         mid = off(F, w * r0)
@@ -446,6 +466,133 @@ def _fine(doc, layer, rng, U, L, gem, box):
     return [(float(x), float(y), s) for x, y in pts[:600]]
 
 
+def _stripe(doc, layer, P, box, cols, tilt=0.0):
+    """A smooth fade from the top of the box to its foot."""
+    x0, y0, x1, y1 = box
+    d = tilt * (y1 - y0)
+    _grad(doc, layer, P, ((x0 + x1) / 2 - d, y0), ((x0 + x1) / 2 + d, y1), cols)
+
+
+def _gloss(doc, layer, letters, h, light, how=0.5):
+    """The wet shine on paint: a bright window along the upper left of every letter."""
+    for g in letters:
+        a, b, c, d = [q / SC for q in bounds(g)]
+        I = off(g, -0.045 * h)
+        Z = _clip(I, move(I, 0.035 * h, 0.050 * h), SUB)
+        n = 24
+        top = [(a - 9, b - 9), (c + 9, b - 9)] + [(c + 9 - (c - a + 18) * i / n, b + (d - b) * (how + 0.07 * math.sin(i / n * math.pi * 2))) for i in range(n + 1)]
+        Z = _clip(Z, [[(int(x * SC), int(y * SC)) for x, y in top]], AND)
+        Z = off(off(Z, -0.004 * h), 0.004 * h)
+        if Z:
+            doc.add(layer, Shape(_to_path(Z), fill=light, evenodd=True))
+
+
+def _candy(doc, layer, rng, U, letters, L, h, box):
+    """Candy paint: deep colour that glows from within, with metal flake in it, and a wet shine."""
+    C = _ramp(L, 0, box) if L.stone not in ("diamond", "rainbow") else STONE[rng.choice(["ruby", "sapphire", "purple", "pink", "emerald"])]
+    x0, y0, x1, y1 = box
+    for g in letters:
+        a, b, c, d = [q / SC for q in bounds(g)]
+        _stripe(doc, layer, g, (a, b, c, d), _steps([C[1], C[2], C[3], mix(C[3], C[4], 0.45), C[3], C[2], C[1], C[0]], 70), 0.10)
+    m = min(doc.width, doc.height)
+    J = np.random.default_rng(rng.getrandbits(32))
+    n = int(min(9000, 1.2 * (x1 - x0) * (y1 - y0) / (0.0052 * m) ** 2 * 0.35))
+    P = np.column_stack([J.uniform(x0, x1, n), J.uniform(y0, y1, n)])
+    P = P[_inside(P, off(U, -0.01 * h))]
+    T = Tones()
+    for (x, y), k, q in zip(P.tolist(), J.choice([2, 3, 4, 5], len(P), p=[0.15, 0.35, 0.35, 0.15]).tolist(), J.uniform(0.0007, 0.0017, len(P)).tolist()):
+        T.put(mix(C[k], C[3], 0.25), [(x + q * m * math.cos(TAU * i / 5 + x), y + q * m * math.sin(TAU * i / 5 + x)) for i in range(5)])
+    T.lay(doc, layer)
+    _gloss(doc, layer, letters, h, mix(C[5], C[4], 0.25))
+    return [(float(x), float(y), 0.02 * h) for x, y in P[:300]]
+
+
+def _licks(rng, box, h):
+    """Hot rod flames that lick up from the foot of the box: long tongues with round pockets between them."""
+    x0, y0, x1, y1 = box
+    H, W = y1 - y0, x1 - x0
+    step = 0.17 * H
+    n = max(4, round(W / step) + 2)
+    P = [[(x0 - H, y1 + H), (x0 - H, y1 - 0.13 * H), (x1 + H, y1 - 0.13 * H), (x1 + H, y1 + H)]]
+    lean = rng.choice([-1, 1])
+    for i in range(-1, n + 1):
+        x = x0 + W * i / (n - 1) + rng.uniform(-0.2, 0.2) * step
+        L = H * rng.choice([0.42, 0.55, 0.70, 0.86, 0.98]) * rng.uniform(0.9, 1.08)
+        w0, bow, ph = step * rng.uniform(0.62, 0.85), step * rng.uniform(0.45, 0.85), rng.uniform(-0.5, 0.5)
+        A, B = [], []
+        for j in range(31):
+            t = j / 30
+            cx = x + lean * bow * math.sin(TAU * (0.62 * t + 0.05) + ph) + lean * 0.22 * H * t * t
+            y = y1 - 0.02 * H - L * t
+            w = w0 * (1 - t) ** 1.15 * (1 + 0.25 * math.sin(math.pi * t))
+            A.append((cx - w / 2, y))
+            B.append((cx + w / 2, y))
+        P.append(A + B[::-1])
+    Q = _join([[[(int(x * SC), int(y * SC)) for x, y in _ccw(q)]] for q in P])
+    r = 0.24 * step                                                           # round pockets between the tongues
+    return off(off(Q, r), -r)
+
+
+def _flames(doc, layer, rng, U, letters, L, h, box):
+    """Flames airbrushed on deep lacquer, with a pinstripe round them."""
+    C = STONE["black"] if L.stone in ("diamond", "canary", "ruby", "rainbow") else _ramp(L, 0, box)
+    cool = L.stone in ("sapphire", "emerald", "purple")
+    F = {"sapphire": ["#0B2A9C", "#1E6BFF", "#36C8FF", "#C8F6FF", "#FFFFFF"], "emerald": ["#0A5A2A", "#1FB84A", "#9CF03C", "#F2FFB0", "#FFFFFF"], "purple": ["#5A1296", "#C02BE0", "#FF6AC8", "#FFD2F0", "#FFFFFF"]}[L.stone] if cool else \
+        ["#B80E0E", "#F23A0C", "#FF8A12", "#FFD028", "#FFF6B0"]
+    _stripe(doc, layer, U, box, _steps([mix(C[1], C[2], 0.6), C[1], mix(C[0], C[1], 0.5), C[0]], 40))
+    fire = _clip(_licks(rng, box, h), off(U, 0.02 * h), AND)
+    H = box[3] - box[1]
+    pin = mix("#36C8FF", "#FFFFFF", 0.2) if not cool else "#FFFFFF"
+    put = lambda P, c: P and doc.add(layer, Shape(_to_path(P), fill=c, evenodd=True))
+    put(_clip(off(fire, 0.020 * H), U, AND), pin)
+    put(_clip(off(fire, 0.008 * H), U, AND), C[0])
+    n = 20
+    for i in range(n):                                                        # from its edge to its hot heart
+        t = i / (n - 1)
+        k = t * (len(F) - 1)
+        a = min(len(F) - 2, int(k))
+        P = move(off(fire, -0.052 * H * t ** 1.2), 0, 0.10 * H * t)
+        put(_clip(P, U, AND), mix(F[a], F[a + 1], k - a))
+    _gloss(doc, layer, letters, h, mix(C[4], C[5], 0.5), 0.36)
+    return [(x / SC, y / SC, 0.02 * h) for r in fire for x, y in r[::14]][:300]
+
+
+def _leopard(doc, layer, rng, U, letters, L, h, box):
+    """Leopard print."""
+    C = ["#7A4A14", "#C98A34", "#EBC078", "#2A1406"] if L.stone in ("diamond", "canary", "rainbow") else [_ramp(L, 0, box)[q] for q in (1, 3, 4, 0)]
+    _stripe(doc, layer, U, box, _steps([C[2], mix(C[1], C[2], 0.6), mix(C[1], C[2], 0.2), C[1]], 40), 0.15)
+    x0, y0, x1, y1 = box
+    s = 0.145 * h * max(0.5, L.gem)
+    S, B = Tones(), Tones()
+    nx, ny = int((x1 - x0) / s) + 2, int((y1 - y0) / s / 0.85) + 2
+    seen = []
+    for j in range(ny):
+        for i in range(nx):
+            x, y = x0 + (i + 0.5 * (j % 2) + rng.uniform(-0.22, 0.22)) * s, y0 + (j + rng.uniform(-0.2, 0.2)) * s * 0.85
+            r, a0 = s * rng.uniform(0.28, 0.40), rng.uniform(0, TAU)
+            sq = rng.uniform(0.7, 1.0)
+            B.put(mix(C[0], C[1], 0.55), [(x + 0.72 * r * math.cos(TAU * k / 12), y + 0.72 * r * sq * math.sin(TAU * k / 12)) for k in range(12)])
+            parts = rng.choice([2, 2, 3, 3, 1])
+            for q in range(parts):                                            # broken rings
+                a, d = a0 + TAU * q / parts, TAU / parts * rng.uniform(0.55, 0.78)
+                m_ = 9
+                out = [(x + r * (1.12 + 0.10 * math.sin(5 * e + a0)) * math.cos(e), y + sq * r * (1.12 + 0.10 * math.sin(5 * e + a0)) * math.sin(e)) for e in (a + d * z / m_ for z in range(m_ + 1))]
+                in_ = [(x + r * (0.66 + 0.10 * math.cos(4 * e + a0)) * math.cos(e), y + sq * r * (0.66 + 0.10 * math.cos(4 * e + a0)) * math.sin(e)) for e in (a + d * z / m_ for z in range(m_, -1, -1))]
+                S.put(C[3], out + in_)
+            seen.append((x, y, 0.02 * h))
+            if rng.random() < 0.5:
+                x, y, r = x + 0.5 * s, y + rng.uniform(-0.2, 0.2) * s, 0.07 * s
+                S.put(C[3], [(x + r * math.cos(TAU * k / 8), y + r * math.sin(TAU * k / 8)) for k in range(8)])
+    B.lay(doc, layer, U)
+    S.lay(doc, layer, U)
+    _gloss(doc, layer, letters, h, mix(C[2], "#FFFFFF", 0.75), 0.42)
+    q = _inside(np.array([p[:2] for p in seen]), U)
+    return [p for p, o in zip(seen, q) if o]
+
+
+PAINTS = {"candy": _candy, "flames": _flames, "leopard": _leopard}
+
+
 def _face(doc, layer, rng, letters, L, h, box):
     """Fill the letters. Tells where the stones are."""
     ramp, seen = L.mt, []
@@ -467,6 +614,8 @@ def _face(doc, layer, rng, letters, L, h, box):
         return [(x / SC, y / SC, 0.03 * h) for r in U for x, y in r[::9]]
     seat = mix(ramp[0], ramp[1], 0.5) if L.stone != "black" else ramp[1]
     doc.add(layer, Shape(_to_path(U), fill=seat, evenodd=True))
+    if L.face in PAINTS:
+        return PAINTS[L.face](doc, layer, rng, U, letters, L, h, box)
     if L.face == "fine":
         return _fine(doc, layer, rng, U, L, gem, box)
     if L.face == "glitter":
@@ -536,7 +685,7 @@ def _flare(x, y, r, turn=0.0):
     return polygon(pts)
 
 
-def _word(doc, rng, letters, L, h, W, H, layer="Logo", vp=None):
+def _word(doc, rng, letters, L, h, W, H, layer="Logo", vp=None, plate=False):
     """A finished line of lettering."""
     if not letters:
         return
@@ -547,7 +696,12 @@ def _word(doc, rng, letters, L, h, W, H, layer="Logo", vp=None):
     box = [q / SC for q in bounds(F)]
     vp = vp or (W / 2, H * 0.5)
     solid, stones = SOLID.get(), layer
-    if solid:                                                                 # (the block will be a real one)
+    since = {}
+    if solid and plate:                                                       # what the word lies on: a body of its own
+        doc.lit.append((off(outer, 0.05 * h), min(h, 0.42 * m)))
+        doc.solid.update(side=L.side, view=L.view, disc=0.055 * m)
+        stones = layer + " stones"
+    elif solid:                                                                 # (the block will be a real one)
         doc.lit.append((off(outer, 0.05 * h), min(h, 0.42 * m)))
         S = doc.solid
         S["thick"] = max(S.get("thick", 0.0), min(0.30 * m, 3.0 * L.depth * min(h, 0.5 * m)))
@@ -555,6 +709,7 @@ def _word(doc, rng, letters, L, h, W, H, layer="Logo", vp=None):
         S["gem"] = 0.0026 * m * max(0.35, min(2.6, L.gem)) if L.face == "fine" else 0.047 * h * max(0.35, min(2.6, L.gem))
         if L.face != "polished":
             stones = "Stones"
+        since = {n: len(doc.layer(n)) for n in (layer, stones)}
     else:
         tmp = Doc(W, H, "#000000")
         sil = _block(tmp, layer, outer, L, min(h, 0.32 * m), vp)          # (giant letters are not that much deeper)
@@ -569,6 +724,8 @@ def _word(doc, rng, letters, L, h, W, H, layer="Logo", vp=None):
         letters = inner
     gems = _face(doc, stones, rng, letters, L, h, box)
     doc.gems += [(x, y, r, h) for x, y, r in gems]
+    if since:
+        doc.solid.setdefault("lines", []).append({n: (a, len(doc.layer(n))) for n, a in since.items()})
     tips = [(x / SC, y / SC) for r in outer for x, y in r]
     rng.shuffle(tips)
     k = round(L.spark * max(2, min(9, (box[2] - box[0]) / h * 1.5)))
@@ -586,18 +743,73 @@ def _light(doc, glow, inside=None):
     if not glow or not doc.lit:
         return
     doc.shine = True
-    n = 26
+    n, e = 26, 0.00012 * min(doc.width, doc.height) * SC                      # (light is soft: no need for corners finer than that)
+    lit = [(pc.CleanPolygons(S, e) or S, h) for S, h in doc.lit]
+
+    def wide(S, d):
+        o = pc.PyclipperOffset(3, 2 * e)
+        o.AddPaths(S, pc.JT_ROUND, pc.ET_CLOSEDPOLYGON)
+        return o.Execute(d * SC)
     for i in range(n):
         t = i / (n - 1)
-        P = _join([off(S, (0.175 * (1 - t) ** 1.25 + 0.012) * h) for S, h in doc.lit])
+        P = _join([wide(S, (0.175 * (1 - t) ** 1.25 + 0.012) * h) for S, h in lit])
         P = _clip(P, inside, AND) if inside else P
         doc.add("Glow" if SOLID.get() else "Wall", Shape(_to_path(P), fill=mix(glow[1], glow[0], t ** 0.8), evenodd=True))
+
+
+def _orbs(doc, rng, W, H):
+    """Eyeballs, mirror balls and the like in the room that the word leaves free, behind it."""
+    seed = rng.getrandbits(30)
+    p = params.get()
+    asked = p.ball_kind not in ("auto", "") or p.ball_move not in ("auto", "classic", "") or p.ball_many != "auto" or p.ball_scale != 1.0
+    kind = _pick("bl_balls", rng.choice(["none"] * (0 if asked else 7) + ["eye", "disco", "mixed", "mixed", "gems", "gold", "dice", "glass", "bubble", "tint"]) if p.word_set >= 17 and (asked or p.bling_on == "none") else "none")
+    if kind == "auto" or kind not in orbs.KINDS or kind == "none" or not doc.lit:
+        return
+    U = _join([S for S, _h in doc.lit])
+    edge = 0.066 * min(W, H) if getattr(doc, "framed", False) else 0.0
+    st = [STONE[q] for q in ("sapphire", "emerald", "ruby", "purple", "canary", "pink")]
+    taken = []
+    step = 0.012 * min(W, H)
+    for q in U:
+        for (ax, ay), (bx, by) in zip(q, q[1:] + q[:1]):
+            n = max(1, int(math.hypot(bx - ax, by - ay) / SC / step))
+            taken += [((ax + (bx - ax) * i / n) / SC, (ay + (by - ay) * i / n) / SC) for i in range(n)]
+    d = orbs.plan(seed, W, H, kind, taken, lambda P: _inside(P, U), st, p, edge)
+    doc.orbs = d
+    if not SOLID.get() and not orbs.clear(d):
+        at = [n for n, _q in doc.layers].index("Wall") + 1                    # (a layer of their own, just before the wall: flames go in between)
+        doc.layers.insert(at, ("Balls", orbs.shapes(d)))
+    from . import bolts
+    B = d["glass"].now(0.0)
+    E = {}
+    for x, y, q, i in B:
+        if d["kinds"][i % 64] == "eye":
+            gx, gy = d["glass"].gaze(i, x, y, 0.0)
+            E[i] = (x + gx * q, y + gy * q, x + 1.4 * gx * q, y + 1.4 * gy * q)
+    doc.told = B, E
+
+
+def _rain(doc, rng, W, H):
+    """Money, coins or stones that fall round it, now and then or when asked for."""
+    seed = rng.getrandbits(30)
+    new = params.get().word_set >= 17
+    has = getattr(doc, "orbs", None)
+    kind = _pick("bl_rain", "none" if has and rng.random() < 0.75 else rng.choice(["none"] * 9 + ["bills", "coins", "stones"]) if new and params.get().bling_on == "none" else "none")
+    if kind == "none":
+        return
+    doc.rain = moneyrain.items(seed, kind)
+    if SOLID.get():
+        return
+    doc.layer("Wall").extend(moneyrain.shapes([q for q in doc.rain if q["near"] < 0], None, W, H))
+    doc.layer("Rain").extend(moneyrain.shapes([q for q in doc.rain if q["near"] > 0], None, W, H))
 
 
 def _sparkle(doc, L):
     """The sparkles come last, on top of it all; a video draws its own (glints)."""
     if SOLID.get():
         return
+    if getattr(doc, "orbs", None) and orbs.clear(doc.orbs):
+        orbs.lens_flat(doc, doc.orbs)
     warm = L.mt[5]
     for x, y, r in doc.stars:
         doc.add("Sparkle", Shape(_flare(x, y, r), fill=warm))
@@ -739,6 +951,21 @@ def _star(r):
     return np.clip(ray(x, y) + ray(y, x) + 0.6 * (ray(*q) + ray(q[1], q[0])) + np.exp(-(d / 0.10) ** 2) + 0.22 * np.exp(-(d / 0.34) ** 2) * np.clip(1 - d, 0, 1), 0, 1)[..., None]
 
 
+def glow_at(img, P, colour):
+    """Sparks of light on a frame: [(x, y, radius, how bright)]."""
+    H, W = img.shape[:2]
+    C = np.array(colour, np.float32)
+    for x, y, r, c in P:
+        k = max(2, int(r))
+        x, y = int(round(x)), int(round(y))
+        x0, y0, x1, y1 = max(0, x - k), max(0, y - k), min(W, x + k + 1), min(H, y + k + 1)
+        if c < 0.03 or x0 >= x1 or y0 >= y1:
+            continue
+        s = _star(k)[y0 - y + k:y1 - y + k, x0 - x + k:x1 - x + k] * c
+        v = img[y0:y1, x0:x1]
+        v[:] = (v + (np.maximum(C, v) - v) * s).astype(np.uint8)
+
+
 class Lights:
     """The stones that flash in a video, and the sparkles on the rims."""
 
@@ -748,7 +975,7 @@ class Lights:
         o.P = [(x * scale, y * scale, h * scale * g.uniform(0.07, 0.17), 30, g.uniform(0, TAU), g.uniform(24, 46) * g.choice([-1, 1]), g.uniform(20, 44), g.choice([1, 1, 2])) for x, y, _r, h in G]
         o.P += [(x * scale, y * scale, r * scale * 1.15, 3, g.uniform(0, TAU), g.uniform(8, 15) * g.choice([-1, 1]), g.uniform(8, 15), 1) for x, y, r in doc.stars]
 
-    def on(o, img, turn=None, tt=0.0, secs=10.0, at=None, round_=None, much=1.0):
+    def on(o, img, turn=None, tt=0.0, secs=10.0, at=None, round_=None, much=1.0, band=None, w=1):
         """Lay them on a frame. turn: (yaw, pitch) of letters that turn: the light depends on nothing else, as with real stones."""
         H, W = img.shape[:2]
         for x, y, r, sharp, p, a, b, n in o.P:
@@ -756,9 +983,11 @@ class Lights:
             if round_ is not None:                                            # (whole numbers: after a full turn all is as it was)
                 q = p + max(2, round(abs(a) / 3)) * round_
             c = math.cos(q)
-            if c <= 0:
+            c = max(0.0, c) ** sharp
+            if c <= 0 and band is None:
                 continue
-            c = c ** sharp
+            if band is not None:                                              # the light that sweeps past wakes them all
+                c = max(c, math.exp(-(((x + 0.5 * (y - H / 2)) / w - band) / 0.045) ** 2))
             if c < 0.06:
                 continue
             if at is not None:
@@ -888,6 +1117,7 @@ def _reach(doc, W, H):
     """Tell fire and lightning where the letters are."""
     from . import bolts
     shapes = [s for s, _h in doc.lit]
+    doc.body = [list(s) for s in shapes]
 
     def cover(w, h):                                                          # where the letters are, for fire and lightning
         from PIL import Image, ImageDraw
@@ -900,7 +1130,8 @@ def _reach(doc, W, H):
                 one ^= np.asarray(im)
             got |= one
         return got.astype(np.float32)
-    bolts.tell(W, H, None, cover)
+    front = next((n for n, q in doc.layers if n not in ("Wall", "Glow") and q), None)
+    bolts.tell(W, H, *(getattr(doc, "told", None) or (None, None))[:1], cover, (getattr(doc, "told", None) or (None, None))[1], front=front)
 
 
 def _tell(style, L, word, kind, W, H, doc, extra=()):
@@ -908,7 +1139,7 @@ def _tell(style, L, word, kind, W, H, doc, extra=()):
     nice = word.title()
     stone = {"diamond": "Diamond", "canary": "Yellow Diamond", "ruby": "Ruby Red", "emerald": "Emerald Green", "sapphire": "Sapphire Blue", "pink": "Pink Diamond", "purple": "Amethyst Purple", "black": "Black Diamond", "rainbow": "Rainbow Gemstone", "own": "Colored Gemstone"}[L.stone]
     metal = {"gold": "Gold", "silver": "Silver", "rose": "Rose Gold", "black": "Black Steel", "blue": "Blue Steel", "own": "Colored Metal"}[L.metal]
-    what = {"diamonds": f"{stone} and {metal}", "baguette": f"Baguette {stone} and {metal}", "glitter": f"{stone} Glitter and {metal}", "fine": f"Sparkling {stone} Glitter and {metal}", "polished": f"Polished {metal}"}[L.face]
+    what = {"diamonds": f"{stone} and {metal}", "baguette": f"Baguette {stone} and {metal}", "glitter": f"{stone} Glitter and {metal}", "fine": f"Sparkling {stone} Glitter and {metal}", "polished": f"Polished {metal}", "candy": f"Candy Paint and {metal}", "flames": f"Hot Rod Flames and {metal}", "leopard": f"Leopard Print and {metal}"}[L.face]
     on = {"black": "on a Plain Background" if L.page else "on Black", "white": "on a Plain Background" if L.page else "on White", "fire": "Over Fire", "burst": "Over an Explosion", "smoke": "Over Colored Smoke", "gold": "Over Gold Dust", "night": "in the Dark"}[L.back]
     title = f"{nice} Bling Lettering, {what} {kind}, 3D Hip Hop Typography {on}, Nineties Rap Mixtape Style"
     return doc, _out(style, f"{nice} {what} Lettering", title, [f"{nice} Bling Text", f"{metal} {stone} Lettering", "Hip Hop Typography"], f"{nice} in heavy {what.lower()} letters that sparkle.",
@@ -927,7 +1158,9 @@ def _simple(style, kind, L, rng, W, H, box, extra=()):
     for letters, h in G:
         _word(doc, rng, letters, L, h, W, H)
     _light(doc, glow)
+    _orbs(doc, rng, W, H)
     _sparkle(doc, L)
+    _rain(doc, rng, W, H)
     return _tell(style, L, word, kind, W, H, doc, extra)
 
 
@@ -949,8 +1182,8 @@ def bling_glitter(rng, W, H, pal=None):
 
 
 def bling_gold(rng, W, H, pal=None):
-    L = _look(rng, ["polished"], ["gold", "gold", "gold", "silver", "silver", "rose", "blue"], ["shrikhand", "abril", "blackletter", "lobster", "arvo", "montserrat_bold", "bebas"], ["bridge", "arc", "bulge", "rise", "wave", "straight"],
-              ["down", "left", "right", "deep"], ["black", "black", "night", "gold", "smoke", "white", "fire"])
+    L = _look(rng, ["polished", "polished", "candy", "flames", "leopard"] if params.get().word_set >= 17 else ["polished"], ["gold", "gold", "gold", "silver", "silver", "rose", "blue"], ["shrikhand", "abril", "blackletter", "lobster", "arvo", "montserrat_bold", "bebas"], ["bridge", "arc", "bulge", "rise", "wave", "straight"],
+              ["down", "left", "right", "deep"], ["black", "black", "night", "gold", "smoke", "white", "fire"], ["diamond"] if params.get().word_set < 17 else ["diamond", "diamond", "ruby", "sapphire", "purple", "pink", "emerald"])
     return _simple("bling_gold", "Letters", L, rng, W, H, _box(W, H, 0.82, 0.60, 0.48), ["polished", "chrome", "metallic"])
 
 
@@ -959,13 +1192,15 @@ def _three(rng, first=None):
     lines, typed = _lines(rng, 3)
     if len(lines) == 1:
         W = lines[0].split()
-        a, b, c = str(lines[0]), rng.choice(SMALL), rng.choice(BIG)
+        a, b, c = str(lines[0]), rng.choice(_said(SMALL if params.get().word_set < 17 else [q for q in SMALL if q != "THE"], SMALL_2)), rng.choice(_said(BIG, BIG_2))
         if typed and len(W) > 2:                                              # only what the user has said
             lines = [" ".join(W[:-1]), W[-1]]
         elif typed and len(W) == 2:
             lines = W
         elif not typed:
             lines = [a, b, c if c not in a and c not in b else "TOUR" if "TOUR" not in a else "LIVE"]
+            if len(set(a.split()) & set(b.split())):                          # nothing is said twice
+                lines[1] = next(q for q in SMALL if not set(q.split()) & set((a + " " + c).split()))
     return lines
 
 
@@ -1034,7 +1269,9 @@ def bling_tour(rng, W, H, pal=None):
     glow = _behind(doc, rng, L.back, W, H, L)
     _tour(doc, rng, lines, L, W, H, _box(W, H, 0.80, 0.78, 0.48))
     _light(doc, glow)
+    _orbs(doc, rng, W, H)
     _sparkle(doc, L)
+    _rain(doc, rng, W, H)
     return _tell("bling_tour", L, "Custom Logo" if _own(rng) else " ".join(lines), "Tour Shirt Lettering in Stacked Lines", W, H, doc, ["tour", "merch", "streetwear"])
 
 
@@ -1078,7 +1315,9 @@ def bling_cover(rng, W, H, pal=None):
     Tones({q: S[q] for q in sorted(S, key=lambda q: q != C[2])}).lay(doc, "Wall")
     _tour(doc, rng, lines, L, W, H, _box(W, H, 0.80, 0.74, 0.485))
     _light(doc, glow, R(a + b + 0.007 * m))
+    _orbs(doc, rng, W, H)
     _sparkle(doc, L)
+    _rain(doc, rng, W, H)
     return _tell("bling_cover", L, "Custom Logo" if _own(rng) else " ".join(lines), "Mixtape Cover Title in a Jeweled Frame", W, H, doc, ["album cover", "frame", "cover art"])
 
 
@@ -1161,8 +1400,74 @@ def bling_chain(rng, W, H, pal=None):
     for letters, h in G:
         _word(doc, rng, letters, L, h, W, H)
     _light(doc, glow)
+    _orbs(doc, rng, W, H)
     _sparkle(doc, L)
+    _rain(doc, rng, W, H)
     return _tell("bling_chain", L, "Custom Logo" if _own(rng) else " ".join(lines), "Name Pendant on a Heavy Link Chain", W, H, doc, ["necklace", "pendant", "chain", "nameplate"])
+
+
+def bling_medal(rng, W, H, pal=None):
+    """A round medallion: a plate of stones or paint in a ring of larger stones, the word raised across it."""
+    import copy
+    L = _look(rng, ["diamonds", "diamonds", "polished", "polished", "baguette"], ["gold"] * 5 + ["silver", "silver", "rose"], ["arvo", "arvo", "abril", "shrikhand", "montserrat_bold", "blackletter", "bebas"], ["bulge", "bulge", "straight", "arc", "pinch"], ["down", "down", "left", "right"],
+              ["black", "black", "night", "smoke", "gold", "white", "fire"], ["diamond"] * 7 + ["ruby", "emerald", "canary"])
+    lines, _t = _lines(rng, 2)
+    doc = _begin(W, H)
+    glow = _behind(doc, rng, L.back, W, H, L)
+    m = min(W, H)
+    R = 0.355 * m * min(1.12, 0.5 + 0.5 * size())
+    cx, cy = W / 2, H / 2 + 0.085 * m
+    disc = lambda q, n=220: [(int((cx + q * math.cos(TAU * i / n)) * SC), int((cy + q * math.sin(TAU * i / n)) * SC)) for i in range(n)]
+    chain = "Chain" if SOLID.get() else "Logo"
+    w = 0.092 * m * (0.6 + 0.4 * size())
+    for side in (-1, 1):                                                      # the chain runs through one bail at the top
+        ex, ey = cx + side * min(0.46 * W, 0.52 * m), -(0.36 if SOLID.get() else 0.09) * m
+        hx, hy = cx + side * 0.028 * m, cy - R - 0.085 * m
+        bx, by = cx + side * 0.30 * m, hy - 0.02 * m
+        _links(doc, rng, [((1 - t) ** 2 * ex + 2 * t * (1 - t) * bx + t * t * hx, (1 - t) ** 2 * ey + 2 * t * (1 - t) * by + t * t * hy) for t in (i / 60 for i in range(61))], w, L, chain)
+    for q, c in ((1.10, L.mt[0]), (1.0, L.mt[3]), (0.84, L.mt[5]), (0.68, L.mt[2]), (0.50, L.mt[0])):
+        doc.add(chain, Shape(circle(cx, cy - R - 0.055 * m, 0.062 * m * q), fill=c))
+    M = copy.copy(L)
+    M.face = rng.choice(["fine", "fine", "diamonds", "polished"] if L.face != "polished" else ["fine", "diamonds", "diamonds"])
+    dark = [q for q in ("black", "ruby", "sapphire", "emerald", "purple") if q != L.stone]
+    M.stone = rng.choice(dark) if L.face != "polished" or rng.random() < 0.6 else L.stone if L.stone != "rainbow" else "diamond"
+    M.st = STONE[M.stone] if L.stone != "own" else L.st
+    M.open = True
+    M.lean = tuple(0.45 * q for q in M.lean)
+    M.rim, M.spark, M.gem = 0.045, 0.6 * L.spark, L.gem * 0.95
+    h = 0.42 * m
+    layer = "Disc" if SOLID.get() else "Logo"
+    _word(doc, rng, [[disc(R)]], M, h, W, H, layer, plate=True)
+    S = Tones()                                                               # the ring of large stones
+    r = 0.062 * R
+    n = int(TAU * 0.905 * R / (2.12 * r))
+    on = layer + " stones" if SOLID.get() else "Logo"
+    doc.add(on, Shape(_to_path([disc(0.985 * R), disc(0.825 * R)[::-1]]), fill=L.mt[1], evenodd=True))
+    for q0, q1, c in ((0.990, 0.972, 4), (0.838, 0.818, 5)):
+        doc.add(on, Shape(_to_path([disc(q0 * R), disc(q1 * R)[::-1]]), fill=L.mt[c], evenodd=True))
+    C = L.st if L.stone != "rainbow" else STONE["diamond"]
+    for i in range(n):
+        a = TAU * i / n
+        x, y = cx + 0.905 * R * math.cos(a), cy + 0.905 * R * math.sin(a)
+        _stone(rng, S, x, y, r, C, True)
+        doc.gems.append((x, y, r, h))
+    Tones({q: S[q] for q in sorted(S, key=lambda q: q != C[2])}).lay(doc, on)
+    L.lean = tuple(q * k for q, k in zip(L.lean, (0.55, 0.55, 0.4)))
+    said = lines if len(lines) > 1 else lines[0].split() if 1 < len(lines[0].split()) < 4 else lines
+    wide = 0.90 * R if len(said) == 1 else 0.76 * R
+    tall = 0.50 * R if len(said) == 1 else 0.60 * R
+    if L.bend in ("arc", "pinch") and len(said) > 1:
+        L.bend = "bulge"
+    G = _stack(rng, lines[0], L, (cx - wide, cy - tall, cx + wide, cy + tall), said)
+    for letters, q in G:
+        _word(doc, rng, letters, L, q, W, H)
+    if SOLID.get():
+        doc.solid["thick"] = min(doc.solid.get("thick", 0.05 * m), 0.075 * m)
+    _light(doc, glow)
+    _orbs(doc, rng, W, H)
+    _sparkle(doc, L)
+    _rain(doc, rng, W, H)
+    return _tell("bling_medal", L, "Custom Logo" if _own(rng) else " ".join(lines), "Round Medallion on a Heavy Chain", W, H, doc, ["medallion", "pendant", "necklace", "chain", "coin"])
 
 
 def _pieces(U):
@@ -1203,11 +1508,13 @@ def set_stones(rng, W, H, U, inf):
     parts = [g for g in _pieces(U) if abs(pc.Area(g[0])) > (0.0025 * m * SC) ** 2]
     _word(doc, rng, parts, L, h, W, H)
     _light(doc, glow)
+    _orbs(doc, rng, W, H)
     _sparkle(doc, L)
+    _rain(doc, rng, W, H)
     _reach(doc, W, H)
     metal = {"gold": "Gold", "silver": "Silver", "rose": "Rose Gold", "black": "Black Steel", "blue": "Blue Steel", "own": "Colored Metal"}[L.metal]
     stone = STONES.get(L.stone, "Colored stones").title()
-    what = {"diamonds": f"{stone} And {metal}", "baguette": f"Baguette {stone} And {metal}", "glitter": f"Glitter And {metal}", "fine": f"Sparkling Glitter And {metal}", "polished": f"Polished {metal}"}[L.face]
+    what = {"diamonds": f"{stone} And {metal}", "baguette": f"Baguette {stone} And {metal}", "glitter": f"Glitter And {metal}", "fine": f"Sparkling Glitter And {metal}", "polished": f"Polished {metal}", "candy": f"Candy Paint and {metal}", "flames": f"Hot Rod Flames and {metal}", "leopard": f"Leopard Print and {metal}"}[L.face]
     inf = dict(inf)
     if inf.get("title_parts"):
         title, shorts, desc = inf["title_parts"]
@@ -1218,5 +1525,5 @@ def set_stones(rng, W, H, U, inf):
     return doc, inf
 
 
-STYLES = {"bling_diamond": "Diamonds in gold letters", "bling_glitter": "Glitter letters with a deep block", "bling_tour": "Tour shirt: three stacked lines", "bling_cover": "Mixtape cover title", "bling_chain": "Name on a chain", "bling_gold": "Polished gold and chrome"}
-GENERATORS = {"bling_diamond": bling_diamond, "bling_glitter": bling_glitter, "bling_tour": bling_tour, "bling_cover": bling_cover, "bling_chain": bling_chain, "bling_gold": bling_gold}
+STYLES = {"bling_diamond": "Diamonds in gold letters", "bling_glitter": "Glitter letters with a deep block", "bling_tour": "Tour shirt: three stacked lines", "bling_cover": "Mixtape cover title", "bling_chain": "Name on a chain", "bling_gold": "Polished gold, chrome and custom paint", "bling_medal": "Medallion on a chain"}
+GENERATORS = {"bling_diamond": bling_diamond, "bling_glitter": bling_glitter, "bling_tour": bling_tour, "bling_cover": bling_cover, "bling_chain": bling_chain, "bling_gold": bling_gold, "bling_medal": bling_medal}

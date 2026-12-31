@@ -5,18 +5,19 @@ import random
 
 from .core import Doc, Shape, hex_to_rgb, luminance
 
-BLING = {"bling_" + k for k in ("diamond", "glitter", "tour", "cover", "chain", "gold")}      # letters set with stones (bling.py)
+BLING = {"bling_" + k for k in ("diamond", "glitter", "tour", "cover", "chain", "gold", "medal")}      # letters set with stones (bling.py)
 SOLID = {"metal_slam", "metal_roots", "metal_drip", "metal_barbed", "metal_blade", "metal_web", "metal_flame", "metal_hair", "metal_cells", "metal_black", "metal_bones",
          "metal_steel", "metal_gore", "metal_own"}
 GRAF = {"graf_" + k for k in ("dither", "dissolve", "ink", "glitch", "tag", "throw", "piece", "wild", "double")} | BLING      # writing that floats before its wall
 RELIEF = {"phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes"}
 TAU = math.tau
 MOVES = {"auto": "Random", "tilt": "3D tilt, side to side", "nod": "3D tilt, up and down", "circle": "3D tilt, round and round", "float": "Hover and tilt", "hover": "Hover", "wiggle": "Wiggle", "bang": "Headbang", "quake": "Earthquake",
-         "spin": "Spin 360° (readable from both sides)", "spin_back": "Spin 360° (mirrored from behind)", "camera": "Camera move", "still": "Off (stands still)"}               # what a user can choose for the metal logos
+         "slam": "Slam in, line by line", "beat": "Bounce to a beat", "sweep": "Light sweep", "swing": "Swing like a pendant", "screw": "Chopped and slowed", "camera": "Camera move", "still": "Off (stands still)"}               # what a user can choose for the metal logos
 TURN, TIP = math.radians(16), math.radians(7)
-WAYS = {"tilt": "sway", "nod": "nod", "circle": "circle", "float": "float", "hover": "hover", "wiggle": "wiggle", "bang": "bang", "quake": "quake", "spin": "spin", "spin_back": "spin_back"}      # and what the videos call them
+WAYS = {"tilt": "sway", "nod": "nod", "circle": "circle", "float": "float", "hover": "hover", "wiggle": "wiggle", "bang": "bang", "quake": "quake", "slam": "slam", "beat": "beat", "sweep": "sweep", "swing": "swing", "screw": "screw"}      # and what the videos call them
 TURNS = tuple(WAYS.values())
-SPINS = ("spin", "spin_back")                                                 # all the way round: only letters that are bodies (BLING)
+SPINS = ("spin", "spin_back")                                                 # all the way round: put away for now (their sides flicker); designs that had it hover and tilt
+SHOWS = ("slam", "beat", "sweep", "swing", "screw")                                    # only for letters that are bodies (bling3d.py)
 CARD = {"metal_volt", "metal_laser", "metal_blaze", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "graf_sticker", "graf_wall"}      # pictures that turn as a whole
 CARD_ROOM, CARD_TURN = 1.17, math.radians(11)
 ROOM = 1.30                                                                   # how much larger a page is drawn, so that its ends never show
@@ -40,8 +41,10 @@ def can(style):
 def way(params, style, seed):
     """What the logo of this design does: what was chosen, or one of the ways by chance. "auto": as it was before there was a choice of ways."""
     how = asked(params)
-    if how in SPINS and not jewels(style, params):
-        how = "circle"
+    if how in SPINS:
+        how = "float"
+    if how in SHOWS and not jewels(style, params):
+        how = "float"
     if how != "auto" or not can(style):
         return how
     from .params import RenderParams
@@ -51,8 +54,8 @@ def way(params, style, seed):
     g = random.Random(f"way{style}{seed}")
     if style in CARD and g.random() < 0.25:                                   # (they have enough going on: now and then the frame stays put)
         return how
-    if jewels(style, params) and g.random() < 0.2:
-        return g.choice(["spin", "spin", "spin_back"])
+    if jewels(style, params) and new >= 17 and g.random() < 0.45:
+        return g.choice(["swing", "swing", "swing", "sweep"] if style in ("bling_chain", "bling_medal") else ["sweep", "sweep", "beat", "slam", "screw"])
     return g.choice(["tilt", "tilt", "float", "float", "circle", "circle", "hover", "wiggle", "nod", "bang"])
 
 
@@ -102,6 +105,12 @@ def pose(tt, secs, move="sway", period=7.5, fast=1.0):
     if move in SPINS:                                                         # slowly, and slower still while it can be read
         a, b = turns(10.0), turns(5.0)
         return a - 0.13 * math.sin(2 * a), math.radians(2.5) * math.sin(b), 0.35, 0.006 * math.sin(b)
+    if move == "sweep":
+        a, b = turns(4.8), turns(6.4)
+        return math.radians(6) * math.sin(b), math.radians(3) * math.sin(a), 0.3, 0.008 * math.sin(a)
+    if move in SHOWS:                                                         # (what more they do: bling3d.py)
+        a = turns(5.0) if move == "slam" else 0.0
+        return math.radians(4) * math.sin(a), math.radians(1.5) * math.cos(a) if a else 0.0, 0.2, 0.0
     if move == "wiggle":                                                      # quick and small, and no two alike
         a, b = turns(1.7), turns(2.9)
         return math.radians(8.5) * math.sin(a), math.radians(4.5) * math.sin(b + 0.8), 0.25, 0.006 * math.sin(a + b)
@@ -388,7 +397,7 @@ def scene(doc, w, h, graf, move, params):
     """What turns this design: letters set with stones are bodies of their own (bling3d.py)."""
     if getattr(doc, "solid", None):
         from . import bling3d
-        return bling3d.Solid(doc, w, h, reach(params or {}, move), move)
+        return bling3d.Solid(doc, w, h, reach(params or {}, move), move, dials(params or {})[1], dials(params or {})[0])
     return Scene(doc, w, h, graf, reach(params or {}, move))
 
 

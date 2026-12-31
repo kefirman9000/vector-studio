@@ -343,6 +343,13 @@ def dress(doc, info, spec, seed):
         at = next(i for i, q in enumerate(rest) if q[0] == name)
         doc.layers[:] = rest[:at] + fire + rest[at:]
         return doc
+    front = bolts.SEEN.get("front")
+    if look == "soft" and kind not in ("balls", "both", "inferno") and any(n == front for n, _q in doc.layers):      # the design knows what they stand behind: nothing is cut out
+        lay(doc, L, H, S, look, HEAT[col], [])
+        fire, rest = [q for q in doc.layers if q[0] == "Fire"], [q for q in doc.layers if q[0] != "Fire"]
+        at = next(i for i, q in enumerate(rest) if q[0] == front)
+        doc.layers[:] = rest[:at] + fire + rest[at:]
+        return doc
     ring = lambda x, y, r, n=90: [(int((x + r * math.cos(TAU * i / n)) * Hp * SC), int((y + r * math.sin(TAU * i / n)) * Hp * SC)) for i in range(n)]
     return lay(doc, L, H, S, look, HEAT[col], letters + [ring(*q) for q in _rings(L, kind)])
 

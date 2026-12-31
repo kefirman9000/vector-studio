@@ -503,7 +503,7 @@ def _flat(doc, parts, B, glass, bare, soft, seen_soft=None):
                 few.append([list(G), c])
         small = [(_union(G), c) for G, c in few]
     low = parts[::3] if soft else parts                                       # (in a shadow every other step is enough)
-    for i in range(dark):                                                     # the shadows they throw, darker towards the middle: discs inside one another, with the page in them
+    for i in range(dark if getattr(glass, "shadows", True) else 0):                                                     # the shadows they throw, darker towards the middle: discs inside one another, with the page in them
         D = _clip(_union([q for x, y, r, _n in B for q in _disc(x + 0.14 * r, y + 0.30 * r, r * (1.28 - 0.32 * i / dark))]), page, AND)
         k = 1 - (0.14 if set(glass.kinds) == {"bubble"} else 0.40) * (i + 1) / dark
         _mark(doc, D, shade(bare, k))

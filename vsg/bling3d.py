@@ -1,19 +1,20 @@
 """Bling lettering in videos: letters that are really thick. Every letter is a body of metal with a ridge at its front edge, a rim that stands up and
 a floor of stones that lies deeper; all of it turns in perspective, so the sides come and go and the rim slides over the stones."""
 import math
+import random
 
 import numpy as np
 
 from .core import Doc, Shape, hex_to_rgb
 from .sway import _flat
 
-GAIN = {"hover": 2.7, "wiggle": 1.9, "float": 1.45, "sway": 1.45, "nod": 1.25, "circle": 1.35, "bang": 1.1, "quake": 1.5, "spin": 1.0, "spin_back": 1.0}      # a thick word can turn further than a thin one
+GAIN = {"hover": 2.7, "wiggle": 1.9, "float": 1.45, "sway": 1.45, "nod": 1.25, "circle": 1.35, "bang": 1.1, "quake": 1.5, "spin": 1.0, "spin_back": 1.0, "slam": 1.0, "beat": 1.0, "sweep": 1.2, "swing": 1.0, "screw": 1.0}      # a thick word can turn further than a thin one
 
 
 class Solid:
     """One design, cut into its sheets once and then only turned."""
 
-    def __init__(o, doc, w, h, reach=(0.28, 0.12), move="sway"):
+    def __init__(o, doc, w, h, reach=(0.28, 0.12), move="sway", speed=1.0, far=1.0):
         from . import anim, bling
         from .export import render
         cv = o.cv = anim.opencv()
@@ -24,6 +25,9 @@ class Solid:
         S = doc.solid
         o.T, o.deep, o.gain = S["thick"] * k, S["deep"] * k, GAIN.get(move, 1.0)
         o.yaw0, o.pitch0 = S["view"]
+        o.speed, o.reach_ = speed, far
+        o.orbs = getattr(doc, "orbs", None)
+        o.rain, o.unit = getattr(doc, "rain", None), (k, doc.width, doc.height)
         o.spin = move in ("spin", "spin_back")
         if o.spin:                                                            # all the way round, seen from a little above or below
             o.yaw0, o.pitch0 = 0.0, 0.17
@@ -60,10 +64,26 @@ class Solid:
             more = 0.4 * min(doc.width, doc.height)
             o.bodies.append(o._body(sheet(chain, more), None, S["link"] * k, 0.0, S["side"]))
             o.bodies[-1].y0 -= round(more * k)
-        rest = [q for q in doc.layers if q[0] not in (*BACK, "Chain", "Stones", "Sparkle")]
+        if parts.get("Disc"):                                                 # what the word lies on
+            q = o._body(sheet([("Disc", parts["Disc"])]), sheet([("Disc stones", parts["Disc stones"])]) if parts.get("Disc stones") else None, S["disc"] * k, o.deep * 0.6, S["side"], 0.02 * o.m)
+            q.z = -(o.T + q.T) / 2
+            o.bodies.append(q)
+            if chain:
+                o.bodies[0].z = q.z
+            o.G += q.T
+        o.first = len(o.bodies)                                               # the word begins here
+        rest = [q for q in doc.layers if q[0] not in (*BACK, "Chain", "Stones", "Sparkle", "Disc", "Disc stones", "Rain")]
         floor = [("Stones", parts["Stones"])] if parts.get("Stones") else []
-        front = sheet(rest)
-        o.bodies.append(o._body(front, sheet(floor) if floor else None, o.T, o.deep, S["side"], S["gem"] * k))
+        lines = S.get("lines", [])
+        if move == "slam" and len(lines) > 1 and not fx and all(b <= len(parts.get(n, ())) for q in lines for n, (_a, b) in q.items()):      # line by line
+            for q in lines:
+                own = [(n, parts[n][a:b]) for n, (a, b) in q.items()]
+                face, low = [t for t in own if t[0] != "Stones"], [t for t in own if t[0] == "Stones" and t[1]]
+                front = sheet(face)
+                o.bodies.append(o._body(front, sheet(low) if low else None, o.T, o.deep, S["side"], S["gem"] * k))
+        else:
+            front = sheet(rest)
+            o.bodies.append(o._body(front, sheet(floor) if floor else None, o.T, o.deep, S["side"], S["gem"] * k))
         o.back, b = None, o.bodies[-1]
         side = max(abs(b.x0 - w / 2), abs(b.x0 + b.whole.shape[1] - w / 2))
         tall = max(abs(b.y0 - h / 2), abs(b.y0 + b.whole.shape[0] - h / 2)) / (h / 2)
@@ -77,7 +97,7 @@ class Solid:
                 B[-1].y0 -= round(more * k)
             B.append(o._body(flip(front), flip(sheet(floor)) if floor else None, o.T, o.deep, S["side"], S["gem"] * k))
             o.back = B, flip(o.glow)
-        o.half = 0.5 if w > 2600 or h > 2600 else 1.0
+        o.half = 0.5 if w > 2600 or h > 2600 else 0.67 if o.m > 900 else 1.0
         cv.setUseOptimized(True)
 
     def _body(o, front, floor, T, deep, side, gem=8.0):
@@ -85,7 +105,7 @@ class Solid:
         cv, m = o.cv, o.m
         h, w = front[1].shape
         b = type("Body", (), {})()
-        b.T, b.deep = T, deep
+        b.T, b.deep, b.z = T, deep, 0.0
         col, a = front
         whole = cv.max(a, floor[1]) if floor else a
         ys, xs = np.nonzero(whole.max(1))[0], np.nonzero(whole.max(0))[0]
@@ -114,6 +134,7 @@ class Solid:
         b.shine = (0.15 * np.sin(Y / m * 15.0 + 0.8) + 0.07 * np.sin(Y / m * 41.0)).astype(np.float32)      # and light from above to below
         r = ((X + b.x0) + 0.45 * (Y + b.y0)) / m * 2.6
         b.gc, b.gs = np.cos(r), np.sin(r)
+        b.along = ((X + b.x0) + 0.5 * (Y + b.y0 - o.h / 2)) / o.w             # where a light that sweeps over it is
         b.fx, b.fy = normal(b.a.astype(np.float32) / 255, 1.6)
         b.colf = b.col.astype(np.float32)
         if floor:                                                             # every stone has its own moment to light up
@@ -137,16 +158,113 @@ class Solid:
     def frame(o, yaw, pitch, high=0.0, up=0.0, tell=False, tt=0.0, secs=10.0):
         """One picture. In a full turn the back is drawn as a front that is turned less. Mirrored, it is seen as if one walked round it. To be read from
         both sides the body has a word on either side: the one that faces us takes up all of its thickness, and hands it over while it turns away."""
+        if o.move == "screw":
+            return o._screwed(tell, tt, secs)
         if not o.spin:
             return o._view(yaw, pitch, high, up, tell, tt, secs, None, False)
         a = yaw % math.tau
         behind = math.cos(a) < 0
         return o._view(a - math.pi if behind else a if a < math.pi else a - math.tau, pitch, high, up, tell, tt, secs, a, behind)
 
+    def _screwed(o, tell, tt, secs):
+        """Slowed down and chopped, as a tape is: it drags along, sinks and wavers; now and then a bit of it is said again, cut in strips and out of
+        step, with its colours come apart."""
+        cv, w, h, m = o.cv, o.w, o.h, o.m
+        k = max(1, round(secs * o.speed / 9.0))
+        chops = max(1, round(secs * o.speed / 2.6))
+        u = (tt * chops) % 1.0
+        no = int(tt * chops) % chops
+        g = random.Random(f"chop{no}{o.m}")
+        now, cut = tt, 0.0
+        long = 0.30                                                           # how much of a turn is chopped
+        if u > 1 - long:
+            q = (u - (1 - long)) / long
+            beat = int(q * 4)                                                 # the same bit, four times
+            start = (int(tt * chops) + 1 - long) / chops
+            now = start + (q * 4 - beat) * long / 4 / chops * 0.9
+            cut = (1 - (q * 4 - beat)) ** 1.5 * (0.6 + 0.4 * (beat % 2))
+        a = math.tau * k * now
+        got = o._view(0.24 * math.sin(a) * o.reach_, 0.10 * math.sin(a + 1.2) * o.reach_, 0.35, 0.012 * math.sin(a * 2), tell, tt, secs, None, False)
+        page, seen = got if tell else (got, None)
+        y = np.arange(h, dtype=np.float32)
+        wave = 0.0045 * m * np.sin(y / h * math.tau * 2.2 + math.tau * chops * tt)      # the tape wavers
+        off_ = wave.copy()
+        if cut > 0.02:
+            edges = sorted(g.sample(range(1, 24), 6))
+            y0 = 0
+            for i, e in enumerate(edges + [24]):
+                y1 = round(h * e / 24)
+                off_[y0:y1] += cut * m * g.choice([-1, 1]) * g.uniform(0.015, 0.085)
+                y0 = y1
+        X = np.arange(w, dtype=np.float32)[None] + off_[:, None]
+        Y = np.repeat(y[:, None], w, 1)
+        bend = lambda img, dx: cv.remap(img, (X + dx).astype(np.float32), Y, cv.INTER_LINEAR, borderMode=cv.BORDER_REPLICATE)
+        d = (0.0016 + 0.013 * cut) * m
+        R, G, B = (bend(c, dx) for c, dx in zip(cv.split(page), (-d, 0.0, d)))
+        page = cv.merge([R, G, B])
+        if cut > 0.02:                                                        # and it all goes purple for a moment
+            t = 0.42 * cut
+            page = cv.convertScaleAbs(page.astype(np.float32) * (1 - t) + np.array([150, 40, 235], np.float32) * t * (page.mean(2, keepdims=True) / 255 * 0.8 + 0.12))
+        return (page, bend(seen, 0.0)) if tell else page
+
+    def _act(o, tt, secs):
+        """What the moves do that are more than turning: how each line stands (size, there or not), shaking, flashes, light."""
+        A = dict(lines=None, shake=(0.0, 0.0), flash=0.0, band=None, puff=[], glow=1.0, zoom=1.0, swing=0.0, yaw=0.0, pitch=0.0, lights=1.0, wall=1.0)
+        F = o.speed
+        if o.move == "slam":
+            n = len(o.bodies) - o.first
+            total = secs
+            fall, gap = 0.30 / F, 0.62 / F
+            land = [0.35 / F + gap * i + fall for i in range(n)]
+            leave = total - 0.45 / F
+            t = ((tt + (land[-1] + 0.35) / total) % 1.0) * total              # a video begins with the word there: so its picture is no empty page
+            L = []
+            for i in range(n):
+                u = (t - (land[i] - fall)) / fall
+                if u <= 0:
+                    L.append((0.0, 0.0))
+                elif u < 1:
+                    L.append((1 + 2.2 * (1 - u ** 2.2), min(1.0, u * 2.5)))
+                else:
+                    e = t - land[i]
+                    L.append((1 - 0.055 * math.exp(-e * 9) * math.cos(e * 26), 1.0))
+            for i in range(n):
+                e = t - land[i]
+                if 0 <= e < 0.8:
+                    q = math.exp(-e * 8)
+                    A["shake"] = (A["shake"][0] + 0.011 * q * math.sin(e * 71 + i), A["shake"][1] + 0.015 * q * math.cos(e * 57))
+                    A["flash"] = max(A["flash"], 0.55 * math.exp(-e * 14))
+                    A["puff"].append((i, e / 0.8))
+            if t > leave:                                                     # and off it goes, far away
+                u = (t - leave) / (total - leave)
+                k = max(0.0, 1 - u ** 1.6)
+                L = [(min(0.9, 0.02 + 0.98 * k) if k < 0.9 else a * k, c * min(1.0, 2.2 * (1 - u))) for a, c in L]
+            A["lines"] = L
+            there = min(1.0, max(0.0, (t - land[-1]) / 0.25)) * (1.0 if t < leave else max(0.0, 1 - (t - leave) / (total - leave) * 3))
+            A["glow"] = A["lights"] = there
+        elif o.move == "beat":
+            beats = 2 * max(1, round(secs * F * 100 / 60 / 2))
+            b = tt * beats
+            u = b % 1.0
+            e = math.exp(-u * 4.2) * (1 - math.exp(-u * 38))
+            hard = 1.0 if int(b) % 4 == 0 else 0.62
+            A.update(zoom=1 + 0.115 * e * hard * o.reach_, glow=1.0, flash=0.16 * e if hard == 1.0 else 0.0, wall=1 + 0.35 * e * hard)
+            A["yaw"], A["pitch"] = 0.20 * o.reach_ * math.sin(math.pi * b), -0.09 * o.reach_ * e * hard
+        elif o.move == "sweep":
+            k = max(1, round(secs * F / 3.2))
+            u = (tt * k) % 1.0
+            A["band"] = -0.45 + 1.9 * u / 0.55 if u < 0.55 else None
+        elif o.move == "swing":
+            k = max(1, round(secs * F / 3.4))
+            a = math.tau * k * tt
+            A["swing"], A["yaw"], A["pitch"] = 0.105 * o.reach_ * math.sin(a), 0.24 * o.reach_ * math.sin(a - 0.9), 0.05 * math.cos(2 * a)
+        return A
+
     def _view(o, yaw, pitch, high, up, tell, tt, secs, turn, behind):
         """turn: how far round it is in a full turn (None in all other moves); behind: we see its back."""
         cv, w, h, m = o.cv, o.w, o.h, o.m
-        ty, tp = yaw * o.gain, pitch * o.gain
+        A = o._act(tt, secs)
+        ty, tp = yaw * o.gain + A["yaw"], pitch * o.gain + A["pitch"]
         yaw, pitch = o.yaw0 + ty, o.pitch0 + tp
         lim = lambda v, q: q * math.tanh(v / q)                               # (never so far that it can't be read)
         if turn is None:
@@ -166,20 +284,33 @@ class Solid:
         rise = np.array([[1, 0, 0], [0, 1, -up * m], [0, 0, 1.0]])
         if turn is not None:                                                  # room for the end that comes near
             rise = rise @ np.array([[o.zoom, 0, (1 - o.zoom) / 2 * w], [0, o.zoom, (1 - o.zoom) / 2 * h], [0, 0, 1.0]])
+        sx, sy = A["shake"][0] * m, A["shake"][1] * m
+        if A["zoom"] != 1 or sx or sy:
+            z = A["zoom"]
+            rise = np.array([[z, 0, (1 - z) / 2 * w + sx], [0, z, (1 - z) / 2 * h + sy], [0, 0, 1.0]]) @ rise
+        if A["swing"]:                                                        # it hangs from a place above the page
+            c, s, px, py = math.cos(A["swing"]), math.sin(A["swing"]), w / 2, -0.30 * h
+            rise = np.array([[c, -s, px - c * px + s * py], [s, c, py - s * px - c * py], [0, 0, 1.0]]) @ rise
         page = np.empty((h, w, 3), np.uint8)
         page[:] = o.bg
         G = o.G                                                               # the wall turns less than the word: it stands before it
         wy = yaw * 0.5 if turn is None else 0.0
-        H = _flat(wy, pitch * 0.5, -G, w, h, o.far, (1 + G / o.far) * o.wide)
+        shake = np.array([[1, 0, 0.5 * sx], [0, 1, 0.5 * sy], [0, 0, 1.0]])
+        H = shake @ _flat(wy, pitch * 0.5, -G, w, h, o.far, (1 + G / o.far) * o.wide)
         if o.field:
             cv.warpPerspective(o.field.paint(w, h, tt, secs, cv), H, (w, h), dst=page, borderMode=cv.BORDER_TRANSPARENT)
         if o.wall:
             Q = H if o.framed or not o.field else _flat(wy, pitch * 0.5, -G, w, h, o.far, 1 + G / o.far)      # (sparks stay as large as they are)
             page = o._over(page, cv.warpPerspective(o.wall[0], Q, (w, h)), cv.warpPerspective(o.wall[1], Q, (w, h)))
-        if glow:
-            z = -o.T / 2 - 0.02 * m
+        if A["wall"] != 1 and o.field:
+            page = cv.convertScaleAbs(page, alpha=A["wall"])
+        if o.rain:
+            from . import moneyrain
+            moneyrain.draw(page, [q for q in o.rain if q["near"] < 0], tt, *o.unit, secs, cv)
+        if glow and A["glow"] > 0.01:
+            z = -o.T / 2 - 0.02 * m + (o.bodies[o.first - 1].z * 2 if o.first and o.bodies[o.first - 1].z else 0)
             Q = rise @ _flat(yaw, pitch, z + lift, w, h, o.far, 1 - z / o.far)
-            page = o._over(page, *(cv.warpPerspective(q if wide > 0.6 else cv.convertScaleAbs(q, alpha=max(0.0, (wide - 0.08) / 0.52)), Q, (w, h)) for q in glow))
+            page = o._over(page, *(cv.warpPerspective(q if wide > 0.6 and A["glow"] > 0.99 else cv.convertScaleAbs(q, alpha=min(1.0, max(0.0, (wide - 0.08) / 0.52)) * A["glow"]), Q, (w, h)) for q in glow))
         if o.field or o.wall or sum(o.bg) > 90:                               # its shadow on the wall
             k = 8
             if not hasattr(o, "low"):
@@ -191,21 +322,56 @@ class Solid:
                 o.low = cv.resize(full, (math.ceil(w / k), math.ceil(h / k)), interpolation=cv.INTER_AREA).astype(np.float32) / 255
             M = np.array([[wide, 0, (0.030 + 0.045 * high) * m / k + w / 2 / k * (1 - wide)], [0, 1, (0.050 + 0.070 * high) * m / k]], np.float32)
             sh = cv.GaussianBlur(cv.warpAffine(o.low, M, (o.low.shape[1], o.low.shape[0])), (0, 0), max(0.6, (0.016 + 0.024 * high) * m / k))
-            sh = cv.resize(sh, (w, h), interpolation=cv.INTER_LINEAR) * (0.50 - 0.18 * high) * o.dim
+            sh = cv.resize(sh, (w, h), interpolation=cv.INTER_LINEAR) * (0.50 - 0.18 * high) * o.dim * A["glow"]
             page = cv.convertScaleAbs(cv.multiply(page.astype(np.float32), cv.merge([1 - sh] * 3)))
+        if o.orbs:                                                            # they stand between the wall and the word
+            from . import orbs
+            orbs.draw(page, o.orbs, tt, o.unit[0], secs, cv, 1 + 0.9 * (A["zoom"] - 1))
         seen = np.zeros((h, w), np.uint8) if tell else None
         for i, b in enumerate(bodies):
-            o._lay(page, b, yaw, pitch, lift, rise, seen, turn, o.back[0][i] if share < 0.999 else None, share)
-        if o.lights and wide > 0.12:
+            R = rise
+            if A["lines"] and i >= o.first:                                   # every line falls by itself
+                q, there = A["lines"][i - o.first]
+                if there <= 0 or q < 0.03:
+                    continue
+                px, py = (b.x0 + b.whole.shape[1] / 2, b.y0 + b.whole.shape[0] / 2) if q > 0.9 else (w / 2, h / 2)      # (each on its own place; and away all together)
+                R = np.array([[q, 0, (1 - q) * px], [0, q, (1 - q) * py], [0, 0, 1.0]]) @ rise
+            o._lay(page, b, yaw, pitch, lift + b.z, R, seen, turn, o.back[0][i] if share < 0.999 else None, share, A["band"])
+        if o.orbs and orbs.clear(o.orbs):
+            page = orbs.lens(page, o.orbs, tt, o.unit[0], cv)
+        for i, u in A["puff"]:
+            o._puff(page, o.bodies[o.first + i], i, u, see=rise @ _flat(yaw, pitch, lift, w, h, o.far))
+        if o.lights and wide > 0.12 and A["lights"] > 0.02:
             Z = rise @ _flat(yaw, pitch, o.T / 2 + lift, w, h, o.far)
 
             def at(x, y):
                 q = Z @ np.array([w - x if flip else x, y, 1.0])
                 return q[0] / q[2], q[1] / q[2]
-            o.lights.on(page, None if o.move == "rest" else (ty / o.gain * 1.3, tp / o.gain * 1.3), tt, secs, at, turn, min(1.0, (wide - 0.12) / 0.4))
+            o.lights.on(page, None if o.move == "rest" else (ty / o.gain * 1.3, tp / o.gain * 1.3), tt, secs, at, turn, min(1.0, (wide - 0.12) / 0.4) * A["lights"], A["band"], w)
+        if o.rain:
+            moneyrain.draw(page, [q for q in o.rain if q["near"] > 0], tt, *o.unit, secs, cv)
+        if A["flash"] > 0.01:
+            page = cv.convertScaleAbs(page, alpha=1 - 0.6 * A["flash"], beta=255 * 0.6 * A["flash"])
         return (page, seen) if tell else page
 
-    def _lay(o, page, b, yaw, pitch, lift, rise, seen, round_=None, other=None, share=1.0):
+    def _puff(o, page, b, no, u, see):
+        """Sparks that a line throws up where it lands. u: 0 to 1."""
+        from . import bling
+        g = random.Random(f"puff{no}{b.x0}")
+        w, h, m = o.w, o.h, o.m
+        H_, W_ = b.whole.shape
+        cx, cy = b.x0 + W_ / 2, b.y0 + H_ / 2
+        P = []
+        for _ in range(46):
+            a = g.uniform(0, math.tau)
+            e = max(abs(math.cos(a)) / (W_ / 2), abs(math.sin(a)) / (H_ / 2))
+            d = 1 / e + (0.05 + 0.34 * g.random() ** 1.5) * m * (1 - (1 - u) ** 3)
+            x, y = cx + d * math.cos(a), cy + d * math.sin(a) + 0.16 * m * u * u
+            q = see @ np.array([x, y, 1.0])
+            P.append((q[0] / q[2], q[1] / q[2], m * g.uniform(0.008, 0.030) * (1 - 0.6 * u), (1 - u) ** 1.4 * g.uniform(0.5, 1.0)))
+        bling.glow_at(page, P, (255, 226, 150))
+
+    def _lay(o, page, b, yaw, pitch, lift, rise, seen, round_=None, other=None, share=1.0, band=None):
         """other: the word on the back of it, which has the rest of the thickness."""
         cv, w, h, m, T = o.cv, o.w, o.h, o.m, b.T
         H_, W_ = b.whole.shape
@@ -294,11 +460,14 @@ class Solid:
                 return
         # ---- the light on the front
         g = 2.6 * yaw / 0.28 if round_ is None else 3 * round_
+        beam = None if band is None else np.exp(-((b.along - band) / 0.070) ** 2) + 0.45 * np.exp(-((b.along - band + 0.115) / 0.022) ** 2)
         gleam = np.clip(b.gc * math.cos(g) + b.gs * math.sin(g), 0, 1).astype(np.float32) ** 6
         if b.floor:                                                           # the stones, a step down
             z = T / 2 - b.deep
             t = yaw * 34 + pitch * 27 if round_ is None else 14 * round_
             L = 1.03 + 0.24 * (b.pc * math.cos(t) - b.ps * math.sin(t)) + 0.24 * gleam - 0.42 * b.shade
+            if beam is not None:
+                L = L + 1.5 * beam
             q = cv.convertScaleAbs(cv.multiply(b.floorf, cv.merge([L.astype(np.float32)] * 3)))
             q = cv.min(q, cv.merge([b.floor[1]] * 3))
             view = o._over(view, turn(q, z), turn(b.floor[1], z))
@@ -309,6 +478,9 @@ class Solid:
                 e, a_ = cv.split(q)
                 view = o._over(view, cv.multiply(cv.LUT(cv.merge([e] * 3), b.lut), cv.merge([a_] * 3), scale=1 / 255), a_)
         L = 0.92 + 0.30 * (b.fx * lx + b.fy * ly) + 0.22 * gleam
+        if beam is not None:
+            L = L + 0.9 * beam
+            gleam = gleam + 3.2 * beam.astype(np.float32)
         col = cv.add(cv.multiply(b.colf, cv.merge([L.astype(np.float32)] * 3)), cv.merge([cv.multiply(gleam, b.a.astype(np.float32) / 255, scale=30)] * 3))
         col = cv.min(cv.convertScaleAbs(cv.max(col, 0.0)), cv.merge([b.a] * 3))
         top = turn(b.a, T / 2)

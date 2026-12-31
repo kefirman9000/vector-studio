@@ -736,9 +736,9 @@ class SimpleMode:
         from vsg import sway
         ttk.Label(self.s_line, text="In videos the logo does", style="Hint.TLabel").pack(side="left", padx=(0, 6))
         var = self.s_logo_move
-        def ways():                                                           # only letters set with stones can turn all the way round
+        def ways():                                                           # only letters set with stones can do all of it
             jewel = self.s_cat.get() == "Bling lettering" or self.s_cat.get() == "Metal band logos" and self._metal_now().get("bling_on", "none") != "none"
-            return [v for k, v in sway.MOVES.items() if k not in sway.SPINS or jewel]
+            return [v for k, v in sway.MOVES.items() if k not in sway.SHOWS or jewel]
         cb = ttk.Combobox(self.s_line, textvariable=var, values=ways(), state="readonly", width=34 if self.s_cat.get() in ("Bling lettering", "Metal band logos") else 24, postcommand=lambda: cb.configure(values=ways()))
         cb.pack(side="left", padx=(0, 12))
 
@@ -2036,7 +2036,7 @@ class SimpleMode:
         self._s_motion = {"gen": gen, "frames": frames, "photos": [None] * len(frames), "i": 0,
                           "fit": sys.modules[type(self).__module__].fit_photo, "drawn": False}
         from vsg import anim
-        self._simple_motion_tick(int(1000 / anim.PREVIEW_FPS))
+        self._simple_motion_tick(int(1000 * anim.PREVIEW_SECS / max(1, len(frames))))
 
     def _simple_motion_tick(self, ms):
         m = getattr(self, "_s_motion", None)

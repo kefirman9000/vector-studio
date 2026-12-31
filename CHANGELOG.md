@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.304.0
+
+- **New motions for bling letters and blinged metal logos** ("In videos the logo does"): slam in line by line with sparks and a shake, bounce to a beat, a light that sweeps over it, swing like a pendant, and **chopped and slowed**: it drags, wavers and stutters like a slowed tape.
+- **New looks for the letters**: airbrushed hot rod flames, candy paint with metal flake, and leopard print, in the colors of the stones.
+- **New style: Medallion on a chain**: your word raised on a round plate in a ring of large stones.
+- **Falling round it**: money, gold coins, diamonds or a mix, in pictures and in videos.
+- **Balls that fill the space round the word**, like in the metal band logos: eyeballs with an iris like a cut stone, disco mirror balls, gold and chrome balls, balls set with stones, dice, glass marbles, colored glass and soap bubbles, or all mixed. They find the free room by themselves and stay off the letters, or bounce, circle, rise and drift. How many, how large and how the eyes look about can be picked. For bling letters and blinged metal logos, in pictures and videos.
+- **135 new phrases** with a Memphis, Georgia and slowed down Southern feel, and new small and big lines for the tour shirts and covers.
+- The 360° spin is put away for now, its sides flickered. Designs that had it hover and tilt.
+- Bling letters are drawn and turned into videos faster, and in pictures the flames stand exactly behind the letters.
+
 ## 1.303.0
 
 - **Smoother fire**, wherever there is any (burning letters and balls, fire from below, Letters made of fire): the flames thin out softly and flow into one another and into the page, their light falls on the letters, and there is no hard rim any more. In pictures too, with many more steps of color. Dithered, pixel and cartoon flames are as they were.

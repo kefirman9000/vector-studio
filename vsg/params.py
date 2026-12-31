@@ -189,6 +189,8 @@ class RenderParams:
     bl_bend: str = "auto"   # bling.OPTIONS
     bl_lean: str = "auto"   # bling.OPTIONS
     bl_back: str = "auto"   # bling.OPTIONS
+    bl_rain: str = "auto"   # bling.OPTIONS
+    bl_balls: str = "auto"   # bling.OPTIONS
     rad_shape: str = "auto"       #   what flies out of the middle
     rad_count: str = "auto"       #   how many poles
     rad_back: str = "auto"        #   dark or light ground
