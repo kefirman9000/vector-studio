@@ -68,7 +68,8 @@ class Solid:
         side = max(abs(b.x0 - w / 2), abs(b.x0 + b.whole.shape[1] - w / 2))
         tall = max(abs(b.y0 - h / 2), abs(b.y0 + b.whole.shape[0] - h / 2)) / (h / 2)
         o.zoom = max(0.6, min(0.88, 0.92 * (1 - side / o.far) / max(0.1, tall)))      # in a full turn its near end has to stay on the page
-        if move == "spin_back":                                               # from behind the word is seen the wrong way round: that is the same body, mirrored
+        o.mirrored = move == "spin_back"
+        if o.spin:                                                            # the same body, mirrored: what is seen from behind, or the other half of one that can be read from both sides
             flip = lambda q: None if q is None else (q[0][:, ::-1].copy(), q[1][:, ::-1].copy())
             B = []
             if chain:
@@ -134,22 +135,13 @@ class Solid:
         return cv.add(cv.multiply(page, cv.merge([cv.bitwise_not(a)] * 3), scale=1 / 255), col)
 
     def frame(o, yaw, pitch, high=0.0, up=0.0, tell=False, tt=0.0, secs=10.0):
-        """One picture. In a full turn the back is drawn as a front that is turned less: with the same body it can be read from behind too, with the
-        mirrored one it is seen as if one walked round it."""
+        """One picture. In a full turn the back is drawn as a front that is turned less. Mirrored, it is seen as if one walked round it. To be read from
+        both sides the body has a word on either side: the one that faces us takes up all of its thickness, and hands it over while it turns away."""
         if not o.spin:
             return o._view(yaw, pitch, high, up, tell, tt, secs, None, False)
         a = yaw % math.tau
         behind = math.cos(a) < 0
-        near = math.cos(a)
-        q = lambda b: (a - math.pi if b else a if a < math.pi else a - math.tau)
-        if o.back or abs(near) > 0.10:
-            return o._view(q(behind), pitch, high, up, tell, tt, secs, a, behind)
-        # edge on, one reading goes over into the other
-        A, B = (o._view(max(-1.548, min(1.548, q(b))) if b == behind else math.copysign(1.548, q(b)), pitch, high, up, tell, tt, secs, a, b) for b in (False, True))
-        t = 0.5 - 0.5 * near / 0.10
-        t = t * t * (3 - 2 * t)
-        mix = lambda x, y: o.cv.addWeighted(x, 1 - t, y, t, 0)
-        return (mix(A[0], B[0]), o.cv.max(A[1], B[1])) if tell else mix(A, B)
+        return o._view(a - math.pi if behind else a if a < math.pi else a - math.tau, pitch, high, up, tell, tt, secs, a, behind)
 
     def _view(o, yaw, pitch, high, up, tell, tt, secs, turn, behind):
         """turn: how far round it is in a full turn (None in all other moves); behind: we see its back."""
@@ -159,12 +151,17 @@ class Solid:
         lim = lambda v, q: q * math.tanh(v / q)                               # (never so far that it can't be read)
         if turn is None:
             yaw = lim(yaw, 0.66)
-        elif abs(yaw) > 1.548:                                                # (a sheet that is seen exactly edge on is nothing at all)
-            yaw = math.copysign(1.548, yaw)
+        elif abs(yaw) > 1.5695:                                                # (a sheet that is seen exactly edge on is nothing at all)
+            yaw = math.copysign(1.5695, yaw)
         pitch = lim(pitch, 0.56)
         wide = abs(math.cos(yaw)) if turn is not None else 1.0
-        bodies, glow = o.back if behind and o.back else (o.bodies, o.glow)
-        lift = 0.10 * m * high
+        flip = behind and o.mirrored
+        bodies, glow = o.back if flip else (o.bodies, o.glow)
+        share = 1.0                                                           # how much of the thickness belongs to the word that faces us
+        if turn is not None and not o.mirrored:
+            q = min(1.0, wide / 0.90)
+            share = 0.5 + 0.5 * q * q * (3 - 2 * q)
+        lift = 0.10 * m * high if turn is None else 0.0                       # (it turns about its own middle: off it, it would swing from side to side and jump where its front changes)
         up = up * 1.5
         rise = np.array([[1, 0, 0], [0, 1, -up * m], [0, 0, 1.0]])
         if turn is not None:                                                  # room for the end that comes near
@@ -197,22 +194,23 @@ class Solid:
             sh = cv.resize(sh, (w, h), interpolation=cv.INTER_LINEAR) * (0.50 - 0.18 * high) * o.dim
             page = cv.convertScaleAbs(cv.multiply(page.astype(np.float32), cv.merge([1 - sh] * 3)))
         seen = np.zeros((h, w), np.uint8) if tell else None
-        for b in bodies:
-            o._lay(page, b, yaw, pitch, lift, rise, seen, turn)
-        if o.lights and wide > 0.3:
+        for i, b in enumerate(bodies):
+            o._lay(page, b, yaw, pitch, lift, rise, seen, turn, o.back[0][i] if share < 0.999 else None, share)
+        if o.lights and wide > 0.12:
             Z = rise @ _flat(yaw, pitch, o.T / 2 + lift, w, h, o.far)
 
             def at(x, y):
-                q = Z @ np.array([w - x if behind and o.back else x, y, 1.0])
+                q = Z @ np.array([w - x if flip else x, y, 1.0])
                 return q[0] / q[2], q[1] / q[2]
-            o.lights.on(page, None if o.move == "rest" else (ty / o.gain * 1.3, tp / o.gain * 1.3), tt, secs, at, turn)
+            o.lights.on(page, None if o.move == "rest" else (ty / o.gain * 1.3, tp / o.gain * 1.3), tt, secs, at, turn, min(1.0, (wide - 0.12) / 0.4))
         return (page, seen) if tell else page
 
-    def _lay(o, page, b, yaw, pitch, lift, rise, seen, round_=None):
+    def _lay(o, page, b, yaw, pitch, lift, rise, seen, round_=None, other=None, share=1.0):
+        """other: the word on the back of it, which has the rest of the thickness."""
         cv, w, h, m, T = o.cv, o.w, o.h, o.m, b.T
         H_, W_ = b.whole.shape
         see = lambda z: rise @ _flat(yaw, pitch, z + lift, w, h, o.far)
-        P = [see(z) @ np.array([x, y, 1.0]) for z in (-T / 2, T / 2) for x in (b.x0, b.x0 + W_) for y in (b.y0, b.y0 + H_)]
+        P = [see(z) @ np.array([x, y, 1.0]) for z in (-T / 2, T / 2) for q in (b, other) if q for x in (q.x0, q.x0 + W_) for y in (q.y0, q.y0 + H_)]
         X, Y = [q[0] / q[2] for q in P], [q[1] / q[2] for q in P]
         u0, v0, u1, v1 = max(0, int(min(X)) - 3), max(0, int(min(Y)) - 3), min(w, int(max(X)) + 4), min(h, int(max(Y)) + 4)
         if u1 - u0 < 4 or v1 - v0 < 4:
@@ -234,18 +232,22 @@ class Solid:
         c, s = math.cos(t), math.sin(t)
         if round_ is not None:
             c, s = c * abs(math.cos(yaw)), s * abs(math.cos(yaw))
-        lit = 0.47 + 0.24 * (b.nx * lx + b.ny * ly) + 0.19 * (b.mc * c - b.ms * s) + b.shine
-        lit = cv.convertScaleAbs(cv.multiply(np.clip(lit, 0.06, 1.0).astype(np.float32), b.f, scale=200))
         hf = o.half
-        E = cv.merge([lit, b.whole])
-        if thin > 1:
-            E = cv.dilate(E, np.ones((1, thin), np.uint8))
-            E = cv.resize(E, (max(1, W_ // thin), H_), interpolation=cv.INTER_AREA)
-        if hf < 1:
-            E = cv.resize(E, None, fx=hf if thin == 1 else 1, fy=hf, interpolation=cv.INTER_AREA)
         size = (math.ceil(here[0] * hf), math.ceil(here[1] * hf))
-        kx, ky = E.shape[1] / W_, E.shape[0] / H_
-        S, back2 = np.diag([size[0] / here[0], size[1] / here[1], 1.0]) @ to, back @ np.diag([1 / kx, 1 / ky, 1.0])
+
+        def slice_(b):
+            """One slice of a body, and the way from it to the page."""
+            lit = 0.47 + 0.24 * (b.nx * lx + b.ny * ly) + 0.19 * (b.mc * c - b.ms * s) + b.shine
+            lit = cv.convertScaleAbs(cv.multiply(np.clip(lit, 0.06, 1.0).astype(np.float32), b.f, scale=200))
+            E = cv.merge([lit, b.whole])
+            if thin > 1:
+                E = cv.dilate(E, np.ones((1, thin), np.uint8))
+                E = cv.resize(E, (max(1, W_ // thin), H_), interpolation=cv.INTER_AREA)
+            if hf < 1:
+                E = cv.resize(E, None, fx=hf if thin == 1 else 1, fy=hf, interpolation=cv.INTER_AREA)
+            return E, np.array([[1, 0, b.x0], [0, 1, b.y0], [0, 0, 1.0]]) @ np.diag([W_ / E.shape[1], H_ / E.shape[0], 1.0])
+        mine, his = slice_(b), slice_(other) if other else None
+        S = np.diag([size[0] / here[0], size[1] / here[1], 1.0]) @ to
         z0, z1 = see(-T / 2), see(T / 2)
         go = 0.0                                                              # how far its corners move from back to front: a slice for every step of it
         for x in (b.x0, b.x0 + W_):
@@ -256,8 +258,17 @@ class Solid:
         if round_ is not None:                                                # seen from the side, strokes are thin: the slices have to lie closer
             n = int(min(420, max(n, math.ceil(go * hf / min(2.6, max(0.9, 0.035 * m * hf * abs(math.cos(yaw))))))))
         acc = np.zeros((size[1], size[0], 2), np.uint8)
-        for j in range(n):
+        order = list(range(n))
+        if thin > 1:                                                          # we look in between the slices: from either end towards the one that is seen edge on
+            ends = np.array([[b.x0, b.x0 + W_], [b.y0 + H_ / 2] * 2, [1.0, 1.0]])
+
+            def faces(j):
+                q = see(-T / 2 + T * j / (n - 1)) @ ends
+                return q[0, 1] / q[2, 1] > q[0, 0] / q[2, 0]
+            order = [j for j in order if faces(j)] + [j for j in order[::-1] if not faces(j)]
+        for j in order:
             u = j / (n - 1)
+            E, back2 = his if his and u < 1 - share else mine
             q = cv.warpPerspective(E, S @ see(-T / 2 + T * u) @ back2, size, flags=cv.INTER_LINEAR)
             k = 1.28 if u > 0.93 else 0.50 if u > 0.86 else 1.10 if u > 0.80 else 0.62 + 0.34 * u if u > 0.07 else 0.95      # a ridge, a groove, and the wall down to the back
             if round_ is not None:                                            # (both of its ends are fronts)
@@ -266,7 +277,7 @@ class Solid:
             keep = cv.bitwise_not(cv.extractChannel(q, 1))
             acc = cv.add(cv.multiply(acc, cv.merge([keep, keep]), scale=1 / 255), cv.multiply(q, (k, 1.0, 0, 0)))
         if round_ is not None and abs(math.cos(yaw)) < 0.24:                  # one slice or another is seen exactly edge on and leaves a crack: it is closed
-            k = max(3, int(0.022 * m * hf)) | 1
+            k = max(1, int(0.022 * m * hf * min(1.0, (0.24 - abs(math.cos(yaw))) / 0.12))) | 1
             full = cv.morphologyEx(cv.copyMakeBorder(acc, 0, 0, k, k, cv.BORDER_CONSTANT), cv.MORPH_CLOSE, np.ones((1, k), np.uint8))[:, k:-k]
             crack = acc[..., 1] < 200
             acc[crack] = full[crack]

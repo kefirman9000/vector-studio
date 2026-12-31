@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.300.1
+
+- **Spin 360° without a cut**: the word used to jump sideways when it was seen edge on and its front changed sides. It turns about its own middle now. When it can be read from both sides, the letters stay one solid piece while the word on the back takes over bit by bit. Both spins turn more evenly, and their previews are smoother and slower.
+
 ## 1.300.0
 
 - **Bling letters are truly solid in videos**: thick metal bodies with a ridge at the edge, a raised rim and the stones a step deeper. When they hover, wiggle or tilt, the sides come and go, the rim slides over the stones and the shadow falls on the wall behind. "Depth of the block" sets how thick they are.

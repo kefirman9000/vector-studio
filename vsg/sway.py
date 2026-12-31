@@ -95,7 +95,7 @@ def pose(tt, secs, move="sway", period=7.5, fast=1.0):
     turns = lambda s: TAU * max(1, round(secs * fast / s)) * tt
     if move in SPINS:                                                         # slowly, and slower still while it can be read
         a, b = turns(10.0), turns(5.0)
-        return a - 0.26 * math.sin(2 * a), math.radians(2.5) * math.sin(b), 0.35, 0.006 * math.sin(b)
+        return a - 0.13 * math.sin(2 * a), math.radians(2.5) * math.sin(b), 0.35, 0.006 * math.sin(b)
     if move == "wiggle":                                                      # quick and small, and no two alike
         a, b = turns(1.7), turns(2.9)
         return math.radians(8.5) * math.sin(a), math.radians(4.5) * math.sin(b + 0.8), 0.25, 0.006 * math.sin(a + b)

@@ -1175,6 +1175,8 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
         cam = plan(style, "scene", "auto", ex, category, seed, None, logo)[0]
         cam = None if cam == "none" else cam
     n = int(PREVIEW_SECS * PREVIEW_FPS)
+    if cam in sway.SPINS:                                        # a full turn needs small steps, or it seems to jump past its edge
+        n = 72
     return [(category, style, seed, W, H, mood, season, params, i / n, side, ex, cam) for i in range(n)]
 
 

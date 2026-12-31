@@ -687,7 +687,7 @@ class Lights:
         o.P = [(x * scale, y * scale, h * scale * g.uniform(0.07, 0.17), 30, g.uniform(0, TAU), g.uniform(24, 46) * g.choice([-1, 1]), g.uniform(20, 44), g.choice([1, 1, 2])) for x, y, _r, h in G]
         o.P += [(x * scale, y * scale, r * scale * 1.15, 3, g.uniform(0, TAU), g.uniform(8, 15) * g.choice([-1, 1]), g.uniform(8, 15), 1) for x, y, r in doc.stars]
 
-    def on(o, img, turn=None, tt=0.0, secs=10.0, at=None, round_=None):
+    def on(o, img, turn=None, tt=0.0, secs=10.0, at=None, round_=None, much=1.0):
         """Lay them on a frame. turn: (yaw, pitch) of letters that turn: the light depends on nothing else, as with real stones."""
         H, W = img.shape[:2]
         for x, y, r, sharp, p, a, b, n in o.P:
@@ -707,7 +707,7 @@ class Lights:
             x0, y0, x1, y1 = max(0, x - k), max(0, y - k), min(W, x + k + 1), min(H, y + k + 1)
             if x0 >= x1 or y0 >= y1:
                 continue
-            s = _star(k)[y0 - y + k:y1 - y + k, x0 - x + k:x1 - x + k] * min(1.0, 1.25 * c)
+            s = _star(k)[y0 - y + k:y1 - y + k, x0 - x + k:x1 - x + k] * min(1.0, 1.25 * c) * much
             v = img[y0:y1, x0:x1]
             v[:] = (v + (255 - v.astype(np.float32)) * s).astype(np.uint8)
         return img
