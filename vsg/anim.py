@@ -134,6 +134,7 @@ LIVE.update({"liquid_grid": "the liquid flows in every shape", "liquid_page": "t
              "filled_letters": "the picture moves inside the letters", "foil_cone": "the rings run away behind the foil", "glass_orbs": "the light turns behind the glass",
              "love_foil": "the light wanders over the foil", "luck_foil": "the light wanders over the foil", "love_beams": "the beams swing round", "love_flowers": "the stems sway", "luck_prism": "the figure turns and its colours breathe"})
 LIVE.update({k: "the words run past behind the figure" for k in ("echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms")})
+LIVE.update({"heat_vision": "the people turn before the camera and the picture flickers", "copy_drag": "it turns on the glass while the lamp drags it along"})
 # Drawn at so many pictures a second and held in between, as old animation and old screens were (and so many times quicker to make)
 STEPS = {k: 12 for k, how in LIVE.items() if how in (_TURNS,) or k in ("dither_blobs", "cmyk_blobs", "city_poster", "flag_dither", "os_kit", "os_windows", "os_desktop", "os_goo", "os_melt", "wax_type", "blob_type", "melt_waves")}
 STEPS.update({k: 30 for k in LIVE if k.startswith("echo_")})                       # with a page behind that runs
@@ -146,6 +147,7 @@ STEPS["brick_mosaic"] = 12
 STEPS.update(brick_volt=60, brick_fire=60, brick_surge=60, brick_waves=60, brick_rain=60, brick_blob=60, brick_lava=60, brick_planets=60, brick_drift=60)      # held by the style itself, 8 or 12 times a second (bricks5.Film)
 STEPS.update(brick_rain=60, brick_frame=60, brick_kit=60, brick_alphabet=60, brick_sign=12, brick_map=12)                      # these glide, and loop
 STEPS.update(metal_volt=30, metal_laser=60, metal_blaze=30, grind_marbles=60, haze_marbles=60, grind_mirrors=60, dot_eyes=30, graf_lofi=15, grind_lofi=15, eye_swarm=30, clay_eyes=30, blob_orbit=30, blob_tumble=30, dream_hills=60, zoom_frames=60, fractal_dive=60, fractal_morph=60, fractal_grow=60, lava_classic=60, bend_tunnel=60, fractal_tunnel=60, grind_fractal=60, love_fractal=60, spook_fractal=60, frost_fractal=60, luck_fractal=60, egg_fractal=60, july_fractal=60, grind_lava=60, grind_drip=60, grind_slime=60, grind_pour=60, fractal_spiral=60, fractal_lace=60, orb_motion=60, ink_clowns=60, ink_friends=60, ink_words=60, flag_inks=60, liquid_mind=60, cmyk_blobs=60, dither_blobs=60, blob_type=60)                    # these glide; only their shapes change in steps (clay.py)
+STEPS.update(heat_vision=15, copy_drag=15)
 STEPS["tiny_signs"] = STEPS["sign_figures"] = 15
 STEPS["scribble_heads"] = 8                                                   # as if drawn by hand, one picture after another
 STEPS["soft_orbs"] = STEPS["foil_letters"] = STEPS["glass_orbs"] = STEPS["love_foil"] = STEPS["luck_foil"] = 15
@@ -164,9 +166,9 @@ def stepped(style, tt, secs):
 MOTIONS = {"auto": "Auto (suits the design)", "none": "No camera move", "pan_left": "Slow pan left",
            "pan_right": "Slow pan right", "pan_up": "Slow pan up", "pan_down": "Slow pan down",
            "drift": "Slow diagonal drift", "push_in": "Slow push in (zoom in)", "pull_out": "Slow pull out (zoom out)",
-           "push_pan": "Push in while panning", "roll": "Slow roll (turns a few degrees)", "sway": "3D tilt, side to side (metal logos, graffiti, bling)", "nod": "3D tilt, up and down (metal logos, graffiti, bling)",
+           "push_pan": "Push in while panning", "roll": "Slow roll (turns a few degrees)", "side": "A little to the sides (logos, underground)", "sway": "3D tilt, side to side (logos, underground, bling)", "nod": "3D tilt, up and down (metal logos, graffiti, bling)",
            "circle": "3D tilt, round and round (metal logos, graffiti, bling)", "float": "Hover and tilt (metal logos, graffiti, bling)", "wiggle": "Wiggle (metal logos, graffiti, bling)", "bang": "Headbang (metal logos, graffiti, bling)", "quake": "Earthquake (metal logos, graffiti, bling)",
-           "hover": "Hover (metal logos, graffiti, bling)", "slam": "Slam in, line by line (bling)", "drop": "Slam down from above (bling)", "letters": "Slam in, letter by letter (bling)", "crash": "Crash together from both sides (bling)", "stomp": "Stomp to the beat (bling)", "beat": "Bounce to a beat (bling)", "sweep": "Light sweep (bling)", "swing": "Swing like a pendant (bling)", "screw": "Chopped and slowed (bling)"}
+           "hover": "Hover (metal logos, graffiti, bling)", "spin": "Spin 360° (underground)", "slam": "Slam in, line by line (bling)", "drop": "Slam down from above (bling)", "letters": "Slam in, letter by letter (bling)", "crash": "Crash together from both sides (bling)", "stomp": "Stomp to the beat (bling)", "beat": "Bounce to a beat (bling)", "sweep": "Light sweep (bling)", "swing": "Swing like a pendant (bling)", "screw": "Chopped and slowed (bling)"}
 SIZES = {"4k": ("4K 3840×2160", 3840), "hd": ("HD 1920×1080", 1920)}
 FPS = [60, 50, 30, 25, 24]
 FORMATS = {"mp4": "MP4 (H.264)", "mov": "MOV (ProRes 422 HQ, very large files)"}
@@ -622,15 +624,15 @@ def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None
     time on Auto, never on Calm (then the clip loops seamlessly)."""
     from . import sway
     live = is_live(style, category) or bool(extra) or mosh
-    if motion in sway.SHOWS and style not in sway.BLING | sway.SOLID:
+    if motion in sway.SHOWS and style not in sway.BLING | sway.SOLID or motion in sway.SPINS and style not in sway.ROUND:
         motion = "auto"
     if motion in sway.TURNS:
         if sway.can(style) and opencv() is not None:
-            return motion, True
+            return sway.fits(style, motion), True
         motion = "auto"                                          # nothing else can be turned
     if motion == "auto" and sway.can(style):                     # chosen with the design, on the Create page
         if logo in sway.WAYS and opencv() is not None:
-            return sway.WAYS[logo], True
+            return sway.fits(style, sway.WAYS[logo]), True
         if logo == "still":
             return ("none", True) if live or style in sway.BLING else None
         if logo == "camera":
@@ -640,8 +642,8 @@ def plan(style, kind, motion="auto", extra=None, category=None, seed=0, act=None
         import zlib
         return SLOW_MOVES[zlib.crc32(f"{seed}|{style}|logo".encode()) % len(SLOW_MOVES)], False
     if motion == "auto":
-        if style in sway.SOLID and opencv() is not None:
-            return "sway", True
+        if (style in sway.SOLID or style in sway.MODELS) and opencv() is not None:
+            return "hover" if style in sway.MANY else "sway", True
         if style in sway.GRAF and opencv() is not None:
             return "hover", True
         if style in STEPS:                                       # these keep the frame still
@@ -1034,9 +1036,9 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
                 big = _as_np(render(doc0, rw, supersample=3))
                 frames = (sway.card(big, out_w, out_h, *sway.posed(params, i / n, seconds, camera)) for i in range(n))
             elif camera in sway.TURNS:
-                frames = sway.frames(doc0, out_w, out_h, n, seconds, stop, camera, style in sway.GRAF, params, bool(melts or burns or top))
+                frames = sway.frames(doc0, out_w, out_h, n, seconds, stop, camera, style, params, bool(melts or burns or top))
             elif jewel and camera == "none" and _cv2 is not None:      # the letters stand still, their light and what is behind them don't
-                frames = sway.frames(doc0, out_w, out_h, n, seconds, stop, "rest", True, params, bool(melts or burns or top))
+                frames = sway.frames(doc0, out_w, out_h, n, seconds, stop, "rest", style, params, bool(melts or burns or top), True)
             else:
                 from . import bling
                 lit = bling.lights(doc0, rw / doc0.width) if hasattr(doc0, "gems") and _cv2 is not None else None
@@ -1151,8 +1153,8 @@ def preview_frame(args):
             finally:
                 bling.SOLID.reset(tok)
             w, h = render(d, side, supersample=1).size
-            _SCENE.update(key=key, scene=sway.scene(d, w, h, style in sway.GRAF, cam, params))
-        fr, where = _SCENE["scene"].frame(*sway.posed(params, tt, PREVIEW_SECS, cam), True, tt, PREVIEW_SECS)
+            _SCENE.update(key=key, scene=sway.scene(d, w, h, cam, style, params))
+        fr, where = _SCENE["scene"].at(tt, PREVIEW_SECS, True)
         from . import mosh
         tok = mosh.LETTERS.set(where)
         try:
@@ -1209,7 +1211,7 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
         return []
     if not (moves(style, category) or ex or torn(params, category) or logo != "auto" and sway.can(style)):
         return []
-    if sway.can(style) and opencv() is not None and (logo != "auto" or style in sway.SOLID or style in sway.GRAF):
+    if sway.can(style) and opencv() is not None and (logo != "auto" or style in sway.SOLID or style in sway.GRAF or style in sway.MODELS):
         cam = plan(style, "scene", "auto", ex, category, seed, None, logo)[0]
         cam = None if cam == "none" else cam
     n = int(PREVIEW_SECS * PREVIEW_FPS)

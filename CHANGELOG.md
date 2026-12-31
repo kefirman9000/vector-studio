@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.313.0
+
+- **A new category, 🕷 Underground**, with eleven styles, all with worn print, scratches and grain, and all made of flat shapes:
+  - **Cyber sigils** and **chrome thorns**: thorny mirrored emblems in twelve shapes (dagger, eye, heart, crown of thorns, cross and more), in ink or in eight metals.
+  - **Bleeding ink**: fifteen signs that soak into the paper and drip. **Hot rod flames**: from any side, as a band, or round a burning heart or star. **Barbed wire**: hearts, crosses, stars, frames and more, with a rose.
+  - **Heat camera** and **dragged photocopies**: faces (from a real modelled head), hands, skulls and crowds as solid 3D models. Try "Sideways with sunglasses". Heads come shaved, with a buzz cut, hair, a beard, or both ("Hair and beard").
+  - **Rhinestone pictures**, **night moths**, **ugly little beasts** and **trays of charms** (29 charms, five ways to lay them out).
+- **Sliders for every one of them**, like those of the metal logos: spikes, horns and wings, thickness, drips, wildness and grit, or what the style has instead (bleed, curl, barb length, rose size, stone size, drag...).
+- **Spin 360°** for the Underground, and a new move for all logos, **a little to the sides**. Heads, hands and skulls turn as true solids, charms and beasts move one by one, and a crowd dances. "How far" and "How fast" work there as well.
+
 ## 1.312.0
 
 - **New button: 🖌 Same colors** (or X), right beside New colors, on the big design and on every design of the scrolling wall: from then on, every new design comes in the colors of that one, whatever its style. Letters, stones and metal of the logos get them too. Set Colors back to "Any colors" to stop. On the phone: Customize > Colors > More with these colors.

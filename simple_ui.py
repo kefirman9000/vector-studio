@@ -13,7 +13,7 @@ from tkinter import ttk, messagebox
 
 from PIL import Image, ImageTk
 
-from vsg import fonts, batch, groups, params, seasons, compliance, palettes, ratings, shuffle
+from vsg import fonts, batch, groups, params, seasons, compliance, palettes, ratings, shuffle, underground
 from vsg import sites as SITES
 from vsg.export import render
 
@@ -30,6 +30,7 @@ PICKS = [
     ("🤘", "Metal logos", "Metal band logos"),
     ("🎨", "Graffiti", "Graffiti writing"),
     ("💎", "Bling letters", "Bling lettering"),
+    ("🕷", "Underground", "Underground"),
     ("💘", "Valentine's", "Valentine's Day"),
     ("🎉", "Holiday scenes", "Holiday scenes"),
     ("🌈", "Backgrounds", "Abstract backgrounds"),
@@ -112,7 +113,7 @@ SCALE_OPTS = {"Tiny": 0.4, "Smaller": 0.75, "Normal": 1.0, "Bigger": 1.35, "Huge
 AFTER_KEEP = ["Smart", "New design", "Same design, new colors"]
 ANY_STYLE = "Any style"
 ANY_COLORS = "Any colors"
-DIALS = {"lt_spikes": (0.0, 6.0), "lt_wings": (0.0, 6.0), "lt_weight": (0.3, 3.5), "lt_drips": (0.0, 7.0), "lt_wild": (0.0, 6.0)}
+DIALS = {"lt_spikes": (0.0, 6.0), "lt_wings": (0.0, 6.0), "lt_weight": (0.3, 3.5), "lt_drips": (0.0, 7.0), "lt_wild": (0.0, 6.0), "ug_bleed": (0.0, 2.6), "ug_curl": (0.0, 3.0), "ug_grit": (0.0, 3.0)}
 NEXT_YEAR = "Next year"
 
 
@@ -146,6 +147,8 @@ LETTERING = {
     "Graffiti writing": (("lt_spikes", "Sharpness"), ("lt_wings", "Arrows & tails"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
     "Bling lettering": (("lt_spikes", "Size of the stones"), ("lt_wings", "How far it bends"), ("lt_weight", "Thickness"), ("lt_drips", "Depth of the block"), ("lt_wild", "Sparkles")),
 }
+# drawings with sliders like those of the letterings, but no word to type; every style has its own (underground.DIALS)
+SLIDERS = {"Underground": underground.ALL_DIALS}
 
 
 class SimpleMode:
@@ -172,7 +175,7 @@ class SimpleMode:
         self.s_place = tk.StringVar(value="")
         self.s_word = tk.StringVar(value="")
         self.s_finish = tk.StringVar(value=next(iter(FINISHES)))
-        self.s_dials = {k: tk.DoubleVar(value=1.0) for k in ("lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild")}
+        self.s_dials = {k: tk.DoubleVar(value=1.0) for k in DIALS}
         self._s_word_job = None
         self.s_year = tk.StringVar(value=NEXT_YEAR)
         self.s_week = tk.StringVar(value="auto")
@@ -686,7 +689,7 @@ class SimpleMode:
             cb = ttk.Combobox(self.s_line, textvariable=var, state="readonly", width=width, values=values)
             cb.pack(side="left", padx=(0, 14))
             cb.bind("<<ComboboxSelected>>", lambda e: self._simple_next())
-        if cat not in LETTERING:
+        if cat not in LETTERING and cat not in SLIDERS:
             self._s_panel_button()
         if cat == "Flags of the world":
             ttk.Button(self.s_line, text="🏳 Every flag in one style…", command=self._every_flag).pack(side="left")
@@ -714,6 +717,8 @@ class SimpleMode:
             ttk.Label(box, text="A / starts a new line: BIG MONEY / WORLD / TOUR. No names of real artists on designs you sell." if cat == "Bling lettering" else "Letters and numbers; short names look best. For designs you sell, don't use the name of a real band.", style="Hint.TLabel").pack(anchor="w")
             self._fx_turn()
             self._s_logo_line()
+        elif cat in SLIDERS:
+            self._s_logo_line()
         elif cat == "Calendars":
             y = datetime.date.today().year
             opt("Year", self.s_year, [NEXT_YEAR] + [str(v) for v in range(y, y + 4)], 10)
@@ -734,13 +739,13 @@ class SimpleMode:
         self._simple_looks_box()                                              # (their rows went with the rest)
 
     def _s_logo_line(self):
-        """What the lettering does in a video: turn in 3D, hover, or lie still under a moving camera."""
+        """What the lettering or sign does in a video: turn in 3D, spin, hover, or lie still under a moving camera."""
         from vsg import sway
         ttk.Label(self.s_line, text="In videos the logo does", style="Hint.TLabel").pack(side="left", padx=(0, 6))
         var = self.s_logo_move
         def ways():                                                           # only letters set with stones can do all of it
             jewel = self.s_cat.get() == "Bling lettering" or self.s_cat.get() == "Metal band logos" and self._metal_now().get("bling_on", "none") != "none"
-            return [v for k, v in sway.MOVES.items() if k not in sway.SHOWS or jewel]
+            return [v for k, v in sway.MOVES.items() if (k not in sway.SHOWS or jewel) and (k not in sway.SPINS or self.s_cat.get() == "Underground")]
         cb = ttk.Combobox(self.s_line, textvariable=var, values=ways(), state="readonly", width=34 if self.s_cat.get() in ("Bling lettering", "Metal band logos") else 24, postcommand=lambda: cb.configure(values=ways()))
         cb.pack(side="left", padx=(0, 12))
 
@@ -1041,7 +1046,7 @@ class SimpleMode:
             rp.place = place
         if cat in LETTERING or pick in WORDY:
             rp.word = self.s_word.get().strip()[:60 if cat == "Bling lettering" else 40]
-        if cat in LETTERING and self.s_cat.get() == cat:
+        if (cat in LETTERING or cat in SLIDERS) and self.s_cat.get() == cat:
             for key, var in self.s_dials.items():
                 setattr(rp, key, round(var.get(), 2))
         if cat == "Calendars":
@@ -1053,7 +1058,7 @@ class SimpleMode:
         if pick in LIQUID:
             rp.finish = FINISHES.get(self.s_finish.get(), "auto")
         rp.win_motion, rp.win_back = self.ui.get("vid_windows", "auto"), self.ui.get("vid_winback", "auto")
-        if self.s_cat.get() == cat and cat in LETTERING:
+        if self.s_cat.get() == cat and (cat in LETTERING or cat in SLIDERS):
             rp.logo_move = self.ui.get("logo_move", "auto")
         for key, v in self._metal_now().items():
             if key not in KNOBS or v != 1.0:                                  # (else what the Customize page says stays)

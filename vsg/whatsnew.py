@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.313.0": [("Underground", k) for k in ("cyber_sigil", "chrome_thorns", "ink_bleed", "lick_flames", "wire_hearts", "heat_vision", "copy_drag", "gem_studs", "night_moth", "scratch_beasts", "charm_tray")],
     "1.312.0": [("Retro 3D & dither", "brick_volt"), ("Retro 3D & dither", "brick_fire"), ("Retro 3D & dither", "brick_surge")],
     "1.307.0": [("Bling lettering", "bling_tags"), ("Bling lettering", "bling_label")],
     "1.305.0": [("Bling lettering", "bling_duo"), ("Bling lettering", "bling_sign")],

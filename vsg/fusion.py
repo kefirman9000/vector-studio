@@ -21,7 +21,7 @@ WAYS = {"auto": "Surprise me", "window": "In computer windows", "sticker": "As a
 #         genres that make a good page behind something else
 BACK = ["Abstract backgrounds", "Modern abstract backgrounds", "Textures", "Seamless patterns", "Mandalas & geometric", "Retro & love"]
 #         full pictures and figures
-SCENE = ["Retro 3D & dither", "Isometric", "Tech & digital", "Graffiti writing", "Bling lettering", "Metal band logos", "Logo symbols", "Valentine's Day", "Holiday scenes", "Christmas", "Spring holidays", "Pop graffiti figures", "Abstract face art",
+SCENE = ["Retro 3D & dither", "Isometric", "Tech & digital", "Graffiti writing", "Bling lettering", "Underground", "Metal band logos", "Logo symbols", "Valentine's Day", "Holiday scenes", "Christmas", "Spring holidays", "Pop graffiti figures", "Abstract face art",
          "Character styles", "People & concept scenes", "Trending element sets", "Kawaii", "Kids", "Video games", "Music", "Food & drink", "Botanical", "Travel & summer", "Sports & fitness", "Retro posters", "Cybersecurity",
          "AI & futuristic", "Medical & science", "Finance & business", "Eco & green energy", "Tools & construction", "Beauty & spa", "Casino & games", "Family & baby", "Hobbies & lifestyle", "Zodiac & astrology", "3D icons & shapes"]
 #         styles that are lost behind something, or full of small print

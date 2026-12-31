@@ -267,6 +267,30 @@ class RenderParams:
     logo_move: str = "auto"       # metal logos in videos: auto | tilt (they turn from side to side) | camera (the camera moves) (sway.MOVES)
     logo_far: float = 1.0         #   how far they move (0.3 to 1.5) and how fast (0.4 to 2.5)
     logo_speed: float = 1.0
+    ug_grit: float = 1.0        # underground styles, 1 = as designed: how rough the print is (0 - 3)
+    ug_bleed: float = 1.0        # underground styles, 1 = as designed: how far ink soaks into the paper (0 - 2.6)
+    ug_curl: float = 1.0        # underground styles, 1 = as designed: how much flames curl (0 - 3)
+    ug_c_beast: str = "auto"   # underground.OPTIONS
+    ug_c_chrome: str = "auto"   # underground.OPTIONS
+    ug_c_copy: str = "auto"   # underground.OPTIONS
+    ug_c_fire: str = "auto"   # underground.OPTIONS
+    ug_c_gem: str = "auto"   # underground.OPTIONS
+    ug_c_heat: str = "auto"   # underground.OPTIONS
+    ug_c_ink: str = "auto"   # underground.OPTIONS
+    ug_c_moth: str = "auto"   # underground.OPTIONS
+    ug_c_sigil: str = "auto"   # underground.OPTIONS
+    ug_c_tray: str = "auto"   # underground.OPTIONS
+    ug_c_wire: str = "auto"   # underground.OPTIONS
+    ug_copied: str = "auto"   # underground.OPTIONS
+    ug_fire: str = "auto"   # underground.OPTIONS
+    ug_gem: str = "auto"   # underground.OPTIONS
+    ug_grown: str = "auto"   # underground.OPTIONS
+    ug_laid: str = "auto"   # underground.OPTIONS
+    ug_plan: str = "auto"   # underground.OPTIONS
+    ug_seen: str = "auto"   # underground.OPTIONS
+    ug_sign: str = "auto"   # underground.OPTIONS
+    ug_wing: str = "auto"   # underground.OPTIONS
+    ug_wire: str = "auto"   # underground.OPTIONS
     logo: str = ""                # a logo of the user's own in place of a word: its name in ownlogo.py
     logo_thorns: str = "some"     #   and what grows on it: none | some | lots
     blend_way: str = "auto"       # how: auto | window | sticker | shape | patch | poster | dither

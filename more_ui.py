@@ -6,7 +6,7 @@ from tkinter import colorchooser, ttk
 from PIL import Image, ImageTk
 
 from vsg import params as params_
-from vsg import anim, batch, blaze, blobfx, bling, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, bricks7, bricks9, clay, elements_fx, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, moneyrain, mosh, orbs, picks, press, radiant, radiant2, radiant3, ratings, sway, trippy, versions, volt
+from vsg import anim, batch, blaze, blobfx, bling, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, bricks7, bricks9, clay, elements_fx, flames, fractals, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, moneyrain, mosh, orbs, picks, press, radiant, radiant2, radiant3, ratings, sway, trippy, underground, versions, volt
 
 FAVORITES = "Favorites"
 OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "metal_laser", "metal_blaze", "liquid_mind", "bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold", "brick_drift", "brick_volt", "brick_fire", "brick_surge", "bling_medal", "bling_duo", "bling_sign", "bling_tags", "bling_label")
@@ -42,6 +42,7 @@ _FIRE = ("Fire", [("fire_top", "Fire", _turn(flames.KINDS)), ("fire_look", "Its 
 _BOLT = ("Lightning", [("bolt_top", "Lightning", _turn(bolts.KINDS)), ("bolt_look", "Its look", _turn(bolts.LOOKS)), ("bolt_color", "Its color", _turn(bolts.COLORS)), ("bolt_many", "How much", _turn(bolts.MANY)),
                        *((f"bolt_{k}", lab, bolts.DIALS[k]) for k, lab in (("size", "Thickness"), ("glow", "Glow"), ("jag", "Jaggedness"), ("twigs", "Branches"), ("speed", "Liveliness (video)")))])
 _MOVE = ("How the logo moves (videos)", [("logo_far", "How far", (0.3, 1.5)), ("logo_speed", "How fast", (0.4, 2.5))])
+_MOVED = _MOVE
 _MELT = ("fx_mosh", "Glitch effects: how strong", (0.3, 2.5))
 _MOSH = ("Datamoshing", [("fx_mosh_way", "How it melts", _turn(mosh.WAYS)), ("fx_mosh_when", "When (videos)", _turn(mosh.WHEN)), ("fx_mosh_rot", "Its colors", _turn(mosh.ROT)), ("fx_mosh_size", "Its blocks", _turn(mosh.SIZE))])
 _BLING = ("💎 Bling it out (plain logos)", [("bling_on", "Set it with stones", _turn(bling.SET)), ("bl_stone", "Stones", _turn(bling.STONES)), ("bl_metal", "Metal", _turn(bling.METALS)), ("bl_lean", "Block", _turn(bling.LEANS)), ("bl_back", "Behind it", _turn(bling.BACKS)), ("bl_balls", "Hovering round it", _turn(orbs.KINDS)), ("bl_more", "And also", _turn(orbs.MORE)), ("bl_finish", "Hovering signs are", _turn(orbs.things.FINISH)), ("bl_rain", "Falling round it", _turn(moneyrain.KINDS))])
@@ -91,7 +92,7 @@ _LOFI_ROWS = [("lofi_with", "What is with it", {"Random": "auto", "Balls": "ball
               ("lofi_scene", "Behind it", {"Random": "auto", "Trippy": "trip", "Sky": "sky", "Sunset": "sun", "City": "city", "Clouds": "clouds", "Planet": "planet", "Checkered floor": "check"})]
 _GLOW = ("blob_look", "Look", _turn(clay.LOOKS))
 LOOKS = (
-    *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS + radiant2.OPTIONS + radiant3.OPTIONS + trippy.OPTIONS + bling.OPTIONS + fractals.OPTIONS + bricks.OPTIONS + bricks2.OPTIONS + bricks3.OPTIONS + brickfree.OPTIONS + bricks5.OPTIONS + bricks6.OPTIONS + bricks7.OPTIONS + bricks9.OPTIONS + bricks4.OPTIONS),
+    *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS + radiant2.OPTIONS + radiant3.OPTIONS + trippy.OPTIONS + underground.OPTIONS + bling.OPTIONS + fractals.OPTIONS + bricks.OPTIONS + bricks2.OPTIONS + bricks3.OPTIONS + brickfree.OPTIONS + bricks5.OPTIONS + bricks6.OPTIONS + bricks7.OPTIONS + bricks9.OPTIONS + bricks4.OPTIONS),
     (("fractal_dive",), [("dive_shape", "Shape", _turn(geoart108.SHAPES)), ("dive_look", "Look", _turn(geoart108.LOOKS)), ("dive_color", "Colors", _turn(geoart108.COLORS)), ("dive_pulse", "How strong the pulses are", _turn(geoart108.PULSES)),
                          ("dive_speed", "Speed (video)", _turn(geoart108.SPEEDS)), ("dive_way", "We fly (video)", _turn(geoart108.WAYS)), ("dive_turn", "The view turns (video)", _turn(geoart108.TURNS))]),
     (("lava_classic",), [("lamp_wax", "Wax", _turn(geoart107.WAXES)), ("lamp_metal", "Metal", _turn(geoart107.METALS)), ("lamp_dots", "Base", _turn(geoart107.DOTS)), ("lamp_room", "Where it stands", _turn(geoart107.ROOMS)),
@@ -481,6 +482,10 @@ class MoreMode:
         self._fx_box()
         rows = self._looks_of(getattr(self, "_s_style_keys", {}).get(self.s_style.get()))
         self._panel_fill()
+        dials = getattr(self, "_s_dial_row", None)
+        if dials is not None and dials.winfo_exists() and getattr(dials, "names", None) != self._dials_of(self.s_cat.get()):      # another style, other sliders
+            dials.destroy()
+            self._dial_row(self.s_extra, self.s_cat.get())
         if self._panel_on():
             rows = []                                                         # they are all in the panel
         old = getattr(self, "_s_looks_row", None)
@@ -531,6 +536,8 @@ class MoreMode:
             return "bling", "Bling letters: effects, size", BLING
         if cat == VIDEO_:
             return None
+        if cat == "Underground":
+            return "one", "Effects", [_MOVED, *ONE]
         if style in press.LETTERED:
             return "bricks", "Brick letters: effects, fire, lightning, balls", BRICK
         if style in press.scenes() - press.WHOLE:
@@ -1172,8 +1179,13 @@ class MoreMode:
     # ------------------------------------------------------------- the panel: all that can be picked for a lettering, in one place
     @staticmethod
     def _letter_cats():
-        from simple_ui import LETTERING
-        return LETTERING
+        from simple_ui import LETTERING, SLIDERS
+        return {**LETTERING, **SLIDERS}
+
+    def _dials_of(self, cat):
+        """The sliders there are: in the underground every style has its own."""
+        style = getattr(self, "_s_style_keys", {}).get(self.s_style.get()) or ""
+        return underground.DIALS.get(style) or self._letter_cats().get(cat, ())
 
     def _panel_key(self):
         return "panel_open" if self.s_cat.get() in self._letter_cats() else "panel_any"
@@ -1238,8 +1250,9 @@ class MoreMode:
 
     def _dial_row(self, into, cat):
         row = self._s_dial_row = ttk.Frame(into)
+        row.names = self._dials_of(cat)
         row.pack(fill="x", pady=(6, 0))
-        for i, (key, lab) in enumerate(self._letter_cats()[cat]):
+        for i, (key, lab) in enumerate(self._dials_of(cat)):
             self._simple_dial(row, i, key, lab)
 
     def _panel_fill(self):
@@ -1337,7 +1350,20 @@ class MoreMode:
                 head("Only this style" if metal else "This style")
             for key, lab, names in more:
                 pick(self.s_looks[key], lab, names, lambda e: (self._metal_label(), self._simple_opt_changed("same")))
-        if not metal:
+
+        def dials():
+            nonlocal r
+            for key, lab in self._dials_of(self.s_cat.get()):
+                q = ttk.Frame(f)
+                q.grid(row=r, column=0, sticky="ew", pady=(4, 0))
+                self._simple_dial(q, 0, key, lab)
+                r += 1
+        from simple_ui import SLIDERS
+        if self.s_cat.get() in SLIDERS:                                       # what makes the drawing comes before what is laid over it
+            own()
+            head("Sliders", "100% is as designed.")
+            dials()
+        elif not metal:
             own()
         for title, rows in sorted(kind[2], key=lambda q: q[0] != "Liquid") if style in _LIQUID else kind[2]:      # (what it is about comes first)
             of_balls, of_liquid = title.startswith("Balls"), title == "Liquid"
@@ -1363,11 +1389,8 @@ class MoreMode:
                 ttk.Button(f, text="🎯 Effects on parts I pick…", command=self._part_help).grid(row=r, column=0, sticky="ew", pady=(10, 0))
                 ttk.Label(f, text="Open a design and click any part of it: one shape, a whole piece, its layer or the background.", style="Hint.TLabel", wraplength=240, justify="left").grid(row=r + 1, column=0, sticky="w", pady=(2, 0))
                 r += 2
-        for key, lab in self._letter_cats().get(self.s_cat.get(), ()):
-            q = ttk.Frame(f)
-            q.grid(row=r, column=0, sticky="ew", pady=(4, 0))
-            self._simple_dial(q, 0, key, lab)
-            r += 1
+        if self.s_cat.get() not in SLIDERS:
+            dials()
         if metal:
             own()
         head("Tip", "Right-click a design and choose 🎯 Use this look: its effects and choices are copied here, and all new ones get them.")

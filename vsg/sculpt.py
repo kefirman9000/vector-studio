@@ -1,0 +1,523 @@
+"""Skulls, hands, heads and people modelled from smooth solids that melt into each other (signed distances), and a light that falls on them, for the heat camera and
+the photocopier in vsg/underground.py. y is up, z towards the viewer. The head is a model given by the owner of this app (vsg/headform.py); the rest is worked out here."""
+import math
+import numpy as np
+V = lambda *a: np.array(a, float)
+F32 = np.float32
+
+
+def _len(a):
+    return np.sqrt(np.einsum("ij,ij->i", a, a))
+
+
+def smin(a, b, k):
+    h = np.clip(0.5 + 0.5 * (b - a) / k, 0, 1)
+    return b * (1 - h) + a * h - k * h * (1 - h)
+
+
+def smax(a, b, k):
+    return -smin(-a, -b, k)
+
+
+def ell(p, c, r, rot=None):
+    q = p - V(*c).astype(F32)
+    if rot is not None:
+        q = q @ rot.astype(F32)
+    r = V(*r).astype(F32)
+    k0 = _len(q / r); k1 = _len(q / (r * r)) + 1e-9
+    return k0 * (k0 - 1) / k1
+
+
+def cone(p, a, b, r1, r2):
+    a, b = V(*a).astype(F32), V(*b).astype(F32)
+    ba = b - a
+    pa = p - a
+    h = np.clip((pa @ ba) / (ba @ ba), 0, 1)
+    return _len(pa - h[:, None] * ba) - (r1 + (r2 - r1) * h)
+
+
+def rx(a):
+    c, s = math.cos(a), math.sin(a)
+    return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
+
+
+def ry(a):
+    c, s = math.cos(a), math.sin(a)
+    return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+
+
+def rz(a):
+    c, s = math.cos(a), math.sin(a)
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+
+
+def sym(p):
+    q = p.copy(); q[:, 0] = np.sqrt(q[:, 0] ** 2 + 1e-5); return q
+
+
+# ---------------------------------------------------------------- skull
+def skull(p, jaw=0.0):
+    s = sym(p)
+    d = ell(p, (0, 0.36, -0.16), (0.60, 0.56, 0.74))
+    d = smin(d, ell(p, (0, 0.40, 0.20), (0.50, 0.42, 0.40)), 0.12)                       # forehead
+    d = smax(d, -ell(s, (0.86, 0.10, 0.16), (0.32, 0.42, 0.42)), 0.12)                    # temples
+    d = smin(d, cone(s, (0.10, 0.10, 0.56), (0.40, 0.13, 0.44), 0.075, 0.07), 0.07)       # brow
+    d = smin(d, ell(p, (0, -0.26, 0.32), (0.27, 0.26, 0.28)), 0.10)                       # upper jaw
+    d = smin(d, cone(s, (0.27, -0.16, 0.42), (0.47, -0.08, 0.30), 0.10, 0.08), 0.08)      # cheekbone
+    d = smin(d, cone(s, (0.46, -0.08, 0.28), (0.555, -0.01, -0.14), 0.060, 0.050), 0.09)
+    d = smin(d, cone(s, (0.47, -0.08, 0.31), (0.44, 0.13, 0.38), 0.055, 0.055), 0.05)
+    d = smin(d, cone(p, (0, 0.10, 0.60), (0, -0.05, 0.66), 0.065, 0.045), 0.05)           # nose bone
+    d = smax(d, -ell(s, (0.225, -0.005, 0.60), (0.165, 0.142, 0.30), rz(-0.22)), 0.045)   # eyes
+    d = smax(d, -ell(s, (0.225, -0.01, 0.36), (0.10, 0.09, 0.30)), 0.05)
+    d = smax(d, -np.minimum(ell(s, (0.052, -0.215, 0.62), (0.062, 0.085, 0.24), rz(0.25)), ell(p, (0, -0.13, 0.66), (0.04, 0.08, 0.2))), 0.025)
+    d = smax(d, -ell(s, (0.36, -0.36, 0.40), (0.10, 0.13, 0.16)), 0.07)                   # below the cheekbone
+    j = p - V(0, -jaw, 0).astype(F32)
+    js = sym(j)
+    m = smin(cone(js, (0.0, -0.80, 0.46), (0.20, -0.76, 0.40), 0.10, 0.095), cone(js, (0.20, -0.76, 0.40), (0.41, -0.54, 0.0), 0.10, 0.095), 0.10)
+    m = smin(m, ell(js, (0.455, -0.34, -0.04), (0.055, 0.34, 0.17), rz(-0.14) @ rx(0.2)), 0.09)
+    m = smin(m, ell(j, (0, -0.63, 0.40), (0.235, 0.10, 0.15)), 0.07)
+    d = smin(d, m, 0.02)
+    for i in range(6):                                                                    # teeth on an arch
+        a = (i + 0.5) * 0.235
+        x, z = 0.235 * math.sin(a), 0.33 + 0.235 * math.cos(a)
+        w = (0.036, 0.032, 0.033, 0.036, 0.040, 0.040)[i]
+        R = ry(a)
+        d = smin(d, ell(s, (x, -0.452, z), (w, 0.075, 0.034), R), 0.010)
+        d = smin(d, ell(js, (x * 0.94, -0.578, z - 0.018), (w * 0.88, 0.066, 0.032), R), 0.010)
+    crack = np.abs(p[:, 0] - 0.16 - 0.03 * np.sin(p[:, 1] * 23) - 0.018 * np.sin(p[:, 1] * 51 + 1)) - 0.004
+    return smax(d, -np.maximum(np.maximum(crack, 0.42 - p[:, 1]), -p[:, 2]), 0.012)
+
+
+# ---------------------------------------------------------------- hand
+POSES = {"open": ((0.05, 0.10, 0.08), (0.0, 0.08, 0.06), (0.03, 0.10, 0.08), (0.08, 0.14, 0.10), 0.0), "reach": ((0.15, 0.40, 0.25), (0.35, 0.55, 0.35), (0.25, 0.70, 0.40), (0.10, 0.60, 0.40), 0.15),
+         "horns": ((0.05, 0.08, 0.06), (1.45, 1.65, 0.9), (1.5, 1.65, 0.9), (0.06, 0.10, 0.08), 1.0), "claw": ((0.0, 1.0, 0.7), (-0.05, 1.05, 0.75), (0.0, 1.05, 0.75), (0.05, 1.0, 0.7), 0.35), "peace": ((-0.02, 0.05, 0.05), (-0.02, 0.05, 0.05), (1.45, 1.65, 0.9), (1.45, 1.6, 0.9), 1.0),
+         "point": ((0.02, 0.06, 0.05), (1.4, 1.6, 0.9), (1.5, 1.65, 0.9), (1.5, 1.65, 0.9), 0.95)}
+
+
+def hand_parts(pose):
+    """Bones: knuckle, joints and tip of every finger."""
+    P = POSES[pose]
+    out = []
+    for (bx, by, fan, L, r), c in zip(((-0.265, 0.075, -0.16, 0.92, 0.088), (-0.09, 0.115, -0.04, 1.03, 0.092), (0.085, 0.085, 0.06, 0.96, 0.088), (0.245, 0.005, 0.20, 0.76, 0.076)), P[:4]):
+        a, pts, q = 0.0, [V(bx, by, 0.0)], V(bx, by, 0.0)
+        for bend, ln in zip(c, (0.45, 0.29, 0.22)):
+            a += bend
+            q = q + L * ln * V(math.sin(fan) * math.cos(a), math.cos(fan) * math.cos(a), math.sin(a))
+            pts.append(q)
+        out.append((pts, r))
+    t = P[4]
+    th = [V(-0.20, -0.56, 0.06), V(-0.40 + 0.10 * t, -0.33, 0.14 + 0.14 * t), V(-0.58 + 0.36 * t, -0.10 + 0.04 * t, 0.17 + 0.25 * t), V(-0.68 + 0.62 * t, 0.12 - 0.10 * t, 0.16 + 0.24 * t)]
+    return out, th
+
+
+def hand(p, pose="open", lay=None):
+    fing, th = lay or hand_parts(pose)
+    d = None
+    for (pts, r) in fing:                                                                  # palm bones
+        b = pts[0]
+        m = cone(p, (b[0] * 0.62, -0.62, -0.01), b, 0.115, r * 1.12)
+        d = m if d is None else smin(d, m, 0.09)
+    d = smin(d, ell(p, (-0.215, -0.38, 0.085), (0.15, 0.25, 0.115), rz(0.42)), 0.09)        # ball of the thumb
+    d = smin(d, ell(p, (0.20, -0.40, 0.06), (0.11, 0.25, 0.10), rz(-0.12)), 0.09)
+    d = smax(d, -ell(p, (0.02, -0.22, 0.24), (0.15, 0.25, 0.14)), 0.10)                    # hollow of the palm
+    d = smin(d, cone(p, (0, -0.72, -0.01), (0.0, -2.2, -0.05), 0.165, 0.23), 0.14)
+    d = smin(d, cone(p, (0.055, -0.70, 0.085), (0.05, -1.35, 0.13), 0.028, 0.03), 0.07)     # sinews of the wrist
+    d = smin(d, cone(p, (-0.05, -0.72, 0.085), (-0.06, -1.35, 0.12), 0.024, 0.03), 0.07)
+    for pts, r in fing:
+        f = None
+        for i in range(3):
+            r1, r2 = r * (1.04, 0.90, 0.82)[i], r * (0.88, 0.80, 0.70)[i]
+            c = cone(p, pts[i], pts[i + 1], r1, r2)
+            f = c if f is None else smin(f, c, 0.022)
+            mid = (pts[i] * 0.55 + pts[i + 1] * 0.45) + V(0, 0, r * 0.26)
+            f = smin(f, ell(p, mid, (r * 0.80, r * 1.25, r * 0.72)), 0.045)                  # soft pads
+        for i in (1, 2):                                                                    # creases at the joints
+            ax = pts[i + 1] - pts[i - 1]; ax = ax / np.linalg.norm(ax)
+            along = np.abs((p - pts[i].astype(F32)) @ ax.astype(F32)) - 0.007
+            f = smax(f, -np.maximum(along, -(f + 0.020)), 0.018)
+        d = smin(d, f, 0.035)
+    t = smin(cone(p, th[0], th[1], 0.13, 0.115), cone(p, th[1], th[2], 0.105, 0.088), 0.05)
+    t = smin(t, cone(p, th[2], th[3], 0.090, 0.068), 0.03)
+    t = smin(t, ell(p, th[2] * 0.4 + th[3] * 0.6 + V(0, 0, 0.02), (0.082, 0.10, 0.075)), 0.04)
+    d = smin(d, t, 0.06)
+    for x0, y0, x1, y1, bow in ((-0.30, -0.06, 0.22, -0.16, 0.05), (-0.22, -0.02, 0.31, -0.03, -0.07), (-0.27, -0.09, -0.06, -0.60, 0.10)):   # lines of the palm
+        t_ = np.clip(((p[:, 0] - x0) * (x1 - x0) + (p[:, 1] - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1)
+        b = np.sin(t_ * math.pi) * bow
+        nx, ny = -(y1 - y0), (x1 - x0); q = math.hypot(nx, ny)
+        w = np.hypot(p[:, 0] - x0 - (x1 - x0) * t_ - nx / q * b, p[:, 1] - y0 - (y1 - y0) * t_ - ny / q * b) - 0.006
+        d = smax(d, -np.maximum(np.maximum(w, -(d + 0.022)), -p[:, 2]), 0.016)
+    return d
+
+
+# ---------------------------------------------------------------- head
+try:
+    from . import headform as _hf
+    DROP = 0.0
+except ImportError:
+    DROP = 0.05
+# DROP:                                                                               # how far the features sit below the middle of the skull
+
+
+_FORM = []
+
+
+def _grid(p, G, low, cell, n):
+    """A grid read softly: a curve through 27 places, so that no cell shows."""
+    q = np.clip((p - low) / F32(cell), 1, (n - 3).astype(F32))
+    i = np.round(q).astype(np.int64)
+    t = q - i
+    W = [0.5 * (0.5 - t) ** 2, 0.75 - t * t, 0.5 * (0.5 + t) ** 2]
+    k = (i[:, 0] * n[1] + i[:, 1]) * n[2] + i[:, 2]
+    a, b, out = n[1] * n[2], n[2], 0
+    for x in (0, 1, 2):
+        for y in (0, 1, 2):
+            c = k + (x - 1) * a + (y - 1) * b
+            out = out + W[x][:, 0] * W[y][:, 1] * (G[c - 1] * W[0][:, 2] + G[c] * W[1][:, 2] + G[c + 1] * W[2][:, 2])
+    return out
+
+
+def _form(p):
+    """The modelled head (None: there is none)."""
+    if not _FORM:
+        try:
+            import base64
+            import zlib
+            from . import headform as h
+            for data, low, cell, n, step in ((h.DATA, h.LOW, h.CELL, h.SIZE, h.STEP), (h.EAR, h.EAR_LOW, h.EAR_CELL, h.EAR_SIZE, h.EAR_STEP),
+                                             (h.FACE, h.FACE_LOW, h.FACE_CELL, h.FACE_SIZE, h.FACE_STEP)):
+                a = np.frombuffer(zlib.decompress(base64.b64decode(data)), np.int8).reshape(n)
+                a = np.cumsum(a, 2, dtype=np.int32).astype(np.int8).astype(F32) / step
+                if step < 900:                                                               # the ear is kept in coarser steps: even them out
+                    for i in (0, 1, 2) * 2:
+                        b = np.pad(a, [(1, 1) if j == i else (0, 0) for j in range(3)], "edge")
+                        a = 0.5 * a + 0.25 * (np.take(b, range(n[i]), i) + np.take(b, range(2, n[i] + 2), i))
+                _FORM.append((a.ravel(), V(*low).astype(F32), cell, np.array(n)))
+        except ImportError:
+            _FORM.append(None)
+    if _FORM[0] is None:
+        return None
+    G, low, cell, n = _FORM[0]
+    q = (p - low) / F32(cell)
+    d = _grid(p, G, low, cell, n) + _len(np.maximum(np.maximum(1 - q, q - (n - 3)), 0)) * F32(cell)
+    G, low, cell, n = _FORM[2]                                                               # close to the face: the finer one
+    q = (p - low) / F32(cell)
+    w = np.clip((np.minimum(q - 2, n - 4 - q).min(1)) / 8, 0, 1) * np.clip((0.036 - np.abs(d)) / 0.012, 0, 1)
+    on = np.nonzero(w > 0)[0]
+    if len(on):
+        d[on] = d[on] * (1 - w[on]) + _grid(p[on], G, low, cell, n) * w[on]
+    G, low, cell, n = _FORM[1]                                                               # the ear, the same on both sides
+    m = p.copy()
+    m[:, 0] = np.abs(m[:, 0])
+    q = (m - low) / F32(cell)
+    far = _len(np.maximum(np.maximum(1 - q, q - (n - 3)), 0)) * F32(cell)
+    on = np.nonzero(far < np.maximum(d, 0) + 0.04)[0]
+    if len(on):
+        d[on] = smin(d[on], _grid(m[on], G, low, cell, n) + far[on], 0.020)
+    return d
+
+
+def _bust(p):
+    """The neck and shoulders under the modelled head."""
+    s = sym(p)
+    y = p[:, 1]
+    low = np.clip(-0.72 - y, 0, 0.6)
+    z = p[:, 2] + 0.164 - 0.10 * (y + 0.72)
+    a, b = 0.388 + 0.13 * low, 0.376 + 0.055 * low
+    k = np.sqrt((p[:, 0] / a) ** 2 + (z / b) ** 2) + 1e-6
+    d = (k - 1) * np.sqrt(p[:, 0] ** 2 + z ** 2) / k * 0.96                                     # an oval column
+    d = smin(d, cone(s, (0.24, -0.86, -0.32), (0.92, -1.20, -0.24), 0.17, 0.17), 0.16)          # up to the shoulders
+    d = smin(d, ell(p, (0, -1.62, -0.10), (1.04, 0.56, 0.40)), 0.16)
+    return smin(d, cone(s, (0.06, -1.075, 0.185), (0.72, -1.015, -0.09), 0.016, 0.022), 0.15)     # collar bones
+
+
+def head(p, slim=False):
+    """A broad head: round full crown, upright forehead, straight brow, long nose with a round tip, wide cheeks, a jaw that runs down to a short chin. slim: narrower below."""
+    if slim:
+        p = p * V(1.10, 1.0, 1.0).astype(F32)
+    d = _form(p)
+    if d is not None:                                                                        # the model down to its neck, which passes into ours without a seam
+        k = np.clip((-0.60 - 0.24 * np.clip((p[:, 2] + 0.20) / 0.6, 0, 1) - p[:, 1]) / 0.17, 0, 1)
+        k = k * k * (3 - 2 * k)
+        return d * (1 - k) + _bust(p) * k
+    s = sym(p)
+    t, u = s + V(0, DROP, 0).astype(F32), p + V(0, DROP, 0).astype(F32)                      # where the features sit
+    d = ell(p, (0, 0.229, -0.116), (0.466, 0.536, 0.610))
+    d = smin(d, ell(p, (0, 0.066, 0.136), (0.415, 0.500, 0.410)), 0.14)
+    d = smin(d, ell(p, (0, 0.330, 0.215), (0.339, 0.299, 0.315)), 0.26)                    # forehead
+    d = smin(d, ell(p, (0, -0.404, 0.186), (0.260, 0.249, 0.272)), 0.20)                      # jaw
+    d = smin(d, cone(s, (0.111, -0.575, 0.332), (0.309, -0.338, 0.0), 0.108, 0.127), 0.17)
+    d = smin(d, cone(s, (0.297, -0.330, 0.0), (0.365, -0.050, -0.030), 0.081, 0.072), 0.14)
+    d = smin(d, ell(p, (0, -0.586, 0.405), (0.119, 0.107, 0.090)), 0.08)                   # chin
+    d = smin(d, cone(t, (0.070, 0.140, 0.492), (0.285, 0.150, 0.372), 0.044, 0.034), 0.13)     # brow
+    d = smin(d, ell(s, (0.270, -0.125, 0.300), (0.122, 0.090, 0.120)), 0.17)                 # cheekbone
+    d = smin(d, ell(s, (0.237, -0.252, 0.185), (0.139, 0.205, 0.177)), 0.16)                  # full sides, no hollows
+    d = smin(d, ell(u, (0, -0.375, 0.275), (0.205, 0.185, 0.245)), 0.09)                    # the teeth push the mouth forward
+    d = smax(d, -ell(t, (0.172, 0.045, 0.600), (0.120, 0.074, 0.125)), 0.060)               # eye hollow
+    eye = V(0.172, 0.038, 0.402).astype(F32)
+    o = t - eye
+    ball = _len(o) - 0.078
+    lids = smin(d, ell(t, (0.172, 0.040, 0.402), (0.100, 0.082, 0.091)), 0.028)
+    ex = o[:, 0] / 0.074
+    slit = np.maximum(o[:, 1] - 0.008 * ex - 0.026 * (1 - ex * ex), -o[:, 1] + 0.008 * ex - 0.017 * (1 - ex * ex))      # an almond
+    lids = smax(lids, -np.maximum(slit, 0.02 - o[:, 2]), 0.007)
+    ball = np.maximum(ball, -(_len(o - V(-0.004, 0.006, 0.078).astype(F32)) - 0.017))         # pupil
+    d = np.minimum(lids, ball)
+    fold = np.abs(o[:, 1] - 0.052 - 0.006 * ex + 0.020 * ex * ex) - 0.002                    # crease over the lid
+    d = smax(d, -np.maximum(np.maximum(fold, np.abs(ex) - 1.05), np.maximum(-(d + 0.010), -u[:, 2])), 0.013)
+    n = cone(u, (0, 0.110, 0.492), (0, -0.120, 0.606), 0.042, 0.050)                         # bridge, tip, wings
+    n = smin(n, ell(u, (0, -0.160, 0.618), (0.060, 0.053, 0.062)), 0.045)
+    n = smin(n, ell(t, (0.070, -0.182, 0.545), (0.038, 0.040, 0.060)), 0.030)
+    n = smin(n, ell(u, (0, -0.196, 0.565), (0.020, 0.024, 0.055)), 0.022)
+    d = smin(d, n, 0.050)
+    d = smax(d, -ell(t, (0.036, -0.222, 0.578), (0.019, 0.022, 0.034)), 0.012)              # nostrils
+    d = smax(d, -(np.hypot(u[:, 0], (u[:, 2] - 0.565) * 0.8) - 0.018 + 6 * np.clip(np.abs(u[:, 1] + 0.268) - 0.026, 0, 1)), 0.022)      # groove under the nose
+    wing = np.abs(t[:, 0] - 0.128 - 0.30 * np.clip(-0.20 - t[:, 1], 0, 1)) - 0.004           # the fold from the nose past the mouth
+    d = smax(d, -np.maximum(np.maximum(wing, np.abs(t[:, 1] + 0.255) - 0.055), np.maximum(-(d + 0.004), -u[:, 2])), 0.024)
+    mx = t[:, 0]
+    d = smin(d, cone(t, (0.022, -0.345, 0.502), (0.140, -0.372, 0.420), 0.024, 0.008), 0.022)     # lips
+    d = smin(d, cone(t, (0.0, -0.412, 0.494), (0.118, -0.386, 0.430), 0.029, 0.010), 0.026)
+    ml = np.abs(u[:, 1] + 0.376 - 0.004 * np.cos(mx * 42) - 0.10 * mx) - 0.0030
+    ml = np.where(np.abs(mx) < 0.2, np.abs(u[:, 1] + 0.378 - 0.004 * np.cos(mx * 42) + 0.02 * mx) - 0.0030, ml)
+    d = smax(d, -np.maximum(np.maximum(ml, mx - 0.160), np.maximum(-(d + 0.026), -u[:, 2])), 0.012)
+    d = smax(d, -ell(u, (0, -0.470, 0.520), (0.100, 0.022, 0.034)), 0.045)                   # under the lower lip
+    eR = ry(-0.42) @ rx(0.18)
+    ear = ell(t, (0.474, -0.010, -0.075), (0.040, 0.165, 0.098), eR)
+    ear = smin(ear, ell(t, (0.462, -0.150, -0.030), (0.030, 0.045, 0.040)), 0.03)              # lobe
+    ear = smax(ear, -ell(t, (0.512, 0.018, -0.052), (0.034, 0.118, 0.062), eR), 0.014)
+    ear = smin(ear, ell(t, (0.470, -0.005, -0.100), (0.026, 0.090, 0.020), eR), 0.020)         # the inner ridge
+    ear = smax(ear, -ell(t, (0.490, -0.045, -0.025), (0.040, 0.045, 0.030)), 0.014)
+    ear = smin(ear, ell(t, (0.440, -0.045, 0.018), (0.024, 0.032, 0.022)), 0.018)
+    d = smin(d, ear, 0.018)
+    nk = cone(p, (0, -0.36, -0.10), (0, -1.10, -0.22), 0.262, 0.285)
+    nk = smin(nk, cone(s, (0.305, -0.34, -0.17), (0.055, -0.98, 0.055), 0.045, 0.036), 0.10)    # neck muscles
+    nk = smin(nk, ell(p, (0, -0.70, 0.150), (0.050, 0.075, 0.050)), 0.07)                    # Adam's apple
+    d = smin(d, nk, 0.06)
+    b = smin(cone(s, (0.12, -0.80, -0.27), (0.74, -1.17, -0.20), 0.150, 0.165), ell(p, (0, -1.56, -0.08), (0.86, 0.56, 0.36)), 0.16)      # shoulders
+    b = smin(b, cone(s, (0.055, -1.045, 0.130), (0.60, -1.045, -0.05), 0.020, 0.026), 0.10)     # collar bones
+    return smin(d, b, 0.12)
+
+
+def beard(p, skin):
+    """A short full beard with a moustache on a head; skin: how far off that is."""
+    ax, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    a = np.arctan2(ax, z + (0.20 if _form(p[:1]) is not None else 0.12)) * (1 if DROP else 1.11)                                                             # 0 in front, 1.5 at the ear
+    top = np.interp(a, (0.0, 0.10, 0.22, 0.36, 0.60, 0.90, 1.15, 1.32, 1.5), (-0.270, -0.272, -0.300, -0.330, -0.290, -0.215, -0.120, 0.03, 0.12)).astype(F32)
+    low = np.interp(a, (0.0, 0.5, 1.0, 1.45), (-0.750, -0.700, -0.560, -0.420)).astype(F32)
+    k = np.maximum(y + DROP - top, np.maximum((a - 1.50) * 0.40, low - y))
+    lips = ell(p, (0, -0.382 - DROP + (0 if DROP else 0.036), 0.50), (0.142 if DROP else 0.150, 0.050 if DROP else 0.042, 0.20))
+    n = 0.0022 * np.sin(a * 62 + 4 * np.sin(y * 9 + a * 3) + 2 * np.sin(y * 31)) + 0.0016 * np.sin(a * 137 + y * 40 + 3 * np.sin(y * 23))
+    thick = 0.016 + 0.022 * np.clip((-0.42 - y) / 0.25, 0, 1) + 0.010 * np.exp(-(((y + 0.31 + DROP) / 0.05) ** 2 + (ax / 0.16) ** 2))
+    if not DROP:
+        thick = thick + 0.010 * np.clip((a - 0.35) / 0.35, 0, 1) * np.clip((-0.12 - y) / 0.2, 0, 1)      # fuller at the jaw
+    d = smax(smax(skin - thick + n, k * 0.8, 0.030), -lips, 0.015)
+    return d if DROP else smax(d, -ell(sym(p), (0.565, -0.085, -0.185), (0.135, 0.235, 0.150)), 0.02)
+
+
+# ---------------------------------------------------------------- things to wear, and whole people
+def shades(p):
+    p = p + V(0, DROP, 0).astype(F32)
+    s = sym(p)
+    L = ell(s, (0.200, 0.018, 0.43), (0.215, 0.158, 0.190), ry(0.30) @ rz(0.10))
+    L = smax(L, 0.43 - s[:, 2] - 0.55 * s[:, 0], 0.02)
+    d = np.minimum(L, cone(p, (-0.07, 0.085, 0.575), (0.07, 0.085, 0.575), 0.018, 0.018))
+    arm = np.minimum(cone(s, (0.35, 0.078, 0.43), (0.485, 0.072, 0.27), 0.020, 0.020), cone(s, (0.485, 0.072, 0.27), (0.535, 0.062, 0.10), 0.020, 0.018))
+    return np.minimum(d, np.minimum(arm, cone(s, (0.535, 0.062, 0.10), (0.500, 0.050, -0.04), 0.018, 0.015)))
+
+
+def _hair(p, kind="crop"):
+    s = sym(p)
+    n = 0.006 * np.sin(p[:, 0] * 95 + 5 * np.sin(p[:, 2] * 9)) * np.sin(p[:, 1] * 40 + p[:, 0] * 23) + 0.010 * np.sin(p[:, 0] * 13 + p[:, 1] * 9)
+    if kind == "none":                                                                       # only the eyebrows
+        d = None
+    elif kind == "mohawk":
+        d = ell(p, (0, 0.64, -0.08), (0.055, 0.42, 0.62)) + 0.02 * np.sin(p[:, 2] * 30) + n
+    elif kind == "buzz":                                                                     # clipped short, straight over the forehead and down before the ears
+        ax = s[:, 0]
+        d = smin(ell(p, (0, 0.229, -0.116), (0.480, 0.550, 0.624)), ell(p, (0, 0.330, 0.215), (0.353, 0.313, 0.331)), 0.26)
+        line = 0.46 - 0.10 * np.clip((ax - 0.20) / 0.12, 0, 1) - 1.5 * np.clip(0.34 - p[:, 2], 0, 0.45) + 0.9 * np.clip(-0.12 - p[:, 2], 0, 0.12)
+        d = smax(d, line - p[:, 1], 0.012) + 0.0016 * np.sin(p[:, 0] * 190 + 3 * np.sin(p[:, 1] * 50)) * np.sin(p[:, 1] * 170 + p[:, 2] * 150)
+    elif kind == "swept":                                                                    # short at the sides, longer on top and combed over, with a fringe
+        side = ell(p, (0, 0.255, -0.145), (0.494, 0.545, 0.625))
+        line = 0.40 - 0.80 * np.clip(0.36 - p[:, 2], 0, 1) - 0.10 * np.clip(s[:, 0] - 0.30, 0, 1)
+        side = smax(side, -(p[:, 1] - np.maximum(line, -0.42)), 0.04) + n * 0.6
+        ang = p[:, 0] * 0.80 + p[:, 2] * 0.55 - p[:, 1] * 0.25
+        lock = 0.016 * np.sin(ang * 26 + 2.5 * np.sin(p[:, 0] * 5 + p[:, 2] * 3)) + 0.008 * np.sin(ang * 67 + 3 * np.sin(p[:, 0] * 9))
+        top = ell(p, (0.02, 0.51, 0.0), (0.405, 0.310, 0.545), rz(-0.10))
+        top = smax(top, 0.44 - p[:, 1] - 0.30 * p[:, 0] * (p[:, 2] > 0) - 0.55 * np.clip(0.30 - p[:, 2], 0, 1), 0.05) + lock
+        fr = smin(cone(p, (0.02, 0.66, 0.42), (0.20, 0.500, 0.500), 0.085, 0.030), cone(p, (-0.14, 0.67, 0.40), (0.02, 0.53, 0.530), 0.080, 0.026), 0.04) + lock * 0.6
+        d = smin(smin(side, top, 0.06), fr, 0.05)
+    else:
+        d = ell(p, (0, 0.290, -0.16), (0.500, 0.545, 0.640))
+        d = smax(d, -(p[:, 1] - 0.30 + 0.62 * np.clip(0.42 - p[:, 2], 0, 1) - 0.25 * np.exp(-(p[:, 0] / 0.2) ** 2) * 0.4), 0.05)
+        if kind == "long":
+            d = smin(d, smax(ell(p, (0, -0.22, -0.26), (0.58, 0.93, 0.42)), p[:, 2] - 0.10 + 0.3 * np.abs(p[:, 0]) - 0.2, 0.05), 0.10)
+        d = d + n
+    s = s + V(0, DROP, 0).astype(F32)
+    br = smin(cone(s, (0.072, 0.146, 0.578), (0.215, 0.168, 0.538), 0.026, 0.027), cone(s, (0.215, 0.168, 0.538), (0.330, 0.128, 0.430), 0.027, 0.012), 0.02)
+    br = br + 0.0012 * np.sin(s[:, 0] * 210 - p[:, 1] * 120)
+    return br if d is None else np.minimum(d, br)
+
+
+def _on(p, skin, kind):
+    """Hair and eyebrows that lie on the modelled head."""
+    s, y, z = sym(p), p[:, 1], p[:, 2]
+    ax = s[:, 0]
+    bx = np.clip((ax - 0.075) / 0.255, 0, 1)                                                 # eyebrows: thick, straight, thinner outwards
+    mid = 0.148 + 0.050 * np.sin(bx * 2.3) - 0.030 * bx
+    br = np.maximum(np.abs(y - mid) - (0.027 - 0.016 * bx ** 2), np.maximum(np.abs(ax - 0.202) - 0.130, 0.12 - z))
+    br = smax(skin - 0.013 + 0.0015 * np.sin(p[:, 0] * 190 - y * 130), br, 0.012)
+    if kind == "none":
+        return br
+    ears = ell(s, (0.578, -0.063, -0.202), (0.150, 0.240, 0.166))
+    line = np.interp(z, (-0.78, -0.40, -0.25, -0.09, -0.01, 0.07, 0.15, 0.24, 0.33, 0.42), (-0.37, -0.335, -0.10, -0.12, -0.11, 0.06, 0.24, 0.375, 0.465, 0.49)).astype(F32)
+    line = line + 0.05 * np.exp(-((ax - 0.27) / 0.07) ** 2) * (z > 0.2)                      # a little further back over the temples
+    deep = {"buzz": 0.016, "swept": 0.030, "crop": 0.040, "long": 0.055, "mohawk": 0.0}[kind]
+    if kind == "mohawk":
+        return np.minimum(br, _hair(p, kind))
+    if kind == "buzz":
+        n = 0.0016 * np.sin(p[:, 0] * 190 + 3 * np.sin(y * 50)) * np.sin(y * 170 + z * 150)
+    else:
+        n = 0.007 * np.sin(p[:, 0] * 70 + 4 * np.sin(z * 8 + y * 5)) + 0.004 * np.sin(p[:, 0] * 23 + z * 41)
+    d = smax(smax(skin - deep + n, line - y, 0.014 if kind == "buzz" else 0.030), -ears, 0.02)
+    if kind == "swept":                                                                      # longer on top, combed over
+        ang = p[:, 0] * 0.80 + z * 0.55 - y * 0.25
+        lock = 0.011 * np.sin(ang * 28 + 2.5 * np.sin(p[:, 0] * 5 + z * 3)) + 0.005 * np.sin(ang * 71 + 3 * np.sin(p[:, 0] * 9))
+        t = smax(skin - 0.058 - 0.026 * np.clip((z + 0.2) / 0.6, 0, 1) + lock, 0.47 + 0.30 * np.clip(-0.1 - z, 0, 1) - 0.10 * p[:, 0] - y, 0.07)
+        d = smin(d, smax(t, ax - 0.44, 0.08), 0.05)
+    if kind == "long":
+        d = smin(d, smax(ell(p, (0, -0.22, -0.34), (0.62, 0.95, 0.46)), z + 0.02 + 0.3 * ax, 0.05), 0.08) + n
+    return np.minimum(d, br)
+
+
+def hair(p, kind="crop", skin=None):
+    return _hair(p, kind) if skin is None or _form(p[:1]) is None else _on(p, skin, kind)
+
+
+def person(p, a):
+    """(clothes, skin, hair) of someone with their arms up. a = joints."""
+    lean, el, ha, hd = a[:4]
+    fold = 0.013 * np.sin(p[:, 1] * 21 + 6 * np.sin(p[:, 0] * 7 + a[4]) + 3 * p[:, 2]) + 0.009 * np.sin(p[:, 0] * 33 + p[:, 1] * 14)
+    c = smin(ell(p, (lean * 0.6, -0.42, 0), (0.30, 0.34, 0.19)), ell(p, (0, -0.98, 0), (0.26, 0.36, 0.18)), 0.16)
+    k = smin(ell(p, hd, (0.128, 0.165, 0.155)), cone(p, (lean, -0.16, 0.0), (hd[0], hd[1] - 0.08, 0), 0.075, 0.070), 0.03)
+    k = smin(k, ell(p, (hd[0], hd[1] - 0.08, 0.07), (0.075, 0.075, 0.07)), 0.04)
+    for q in (-1, 1):
+        sh = (lean + q * 0.25, -0.24, 0)
+        c = smin(c, cone(p, sh, el[q], 0.105, 0.080), 0.07)
+        k = np.minimum(k, cone(p, el[q], ha[q], 0.066, 0.040))
+        v = V(*ha[q]) - V(*el[q]); v /= np.linalg.norm(v); u = V(-v[1], v[0], 0)
+        o = V(*ha[q])
+        k = smin(k, ell(p, tuple(o + v * 0.055), (0.050, 0.060, 0.030)), 0.02)
+        for i in range(4):
+            f = v + u * (i - 1.5) * 0.20
+            k = smin(k, cone(p, tuple(o + v * 0.09 + u * (i - 1.5) * 0.024), tuple(o + v * 0.09 + u * (i - 1.5) * 0.024 + f * (0.085, 0.10, 0.095, 0.075)[i]), 0.0135, 0.011), 0.008)
+        k = smin(k, cone(p, tuple(o + v * 0.03 + u * q * 0.03), tuple(o + v * 0.09 + u * q * 0.10), 0.017, 0.012), 0.012)
+    hr = smax(ell(p, (hd[0], hd[1] + 0.035, -0.02), (0.142, 0.165, 0.165)), -(p[:, 1] - hd[1] - 0.02 + 0.9 * np.clip(0.06 - p[:, 2], 0, 0.2)), 0.02) + 0.004 * np.sin(p[:, 0] * 160)
+    return c + fold, k, hr
+
+
+# ---------------------------------------------------------------- light
+class Block:
+    """A solid worked out once for a whole block of space, for videos: afterwards any place in it is only looked up."""
+    LO, HI, CELL = V(-1.15, -2.35, -1.2), V(1.15, 1.30, 1.2), 0.024
+
+    def __init__(self, f):
+        self.n = np.ceil((self.HI - self.LO) / self.CELL).astype(int) + 1
+        x, y, z = (self.LO[i] + np.arange(self.n[i]) * self.CELL for i in range(3))
+        G = np.empty(self.n, F32)
+        Y, Z = np.meshgrid(y, z, indexing="ij")
+        for i in range(0, len(x), 6):                                                      # a few slices at a time
+            q = x[i:i + 6]
+            P = np.stack([np.repeat(q, Y.size), np.tile(Y.ravel(), len(q)), np.tile(Z.ravel(), len(q))], 1).astype(F32)
+            G[i:i + 6] = f(P).reshape(len(q), *Y.shape)
+        self.G, self.step = G.ravel(), (self.n[1] * self.n[2], self.n[2])
+
+    def __call__(self, p):
+        q = (p - self.LO.astype(F32)) / F32(self.CELL)
+        far = np.maximum(np.maximum(-q, q - (self.n - 1.001)), 0).max(1) * F32(self.CELL)   # outside the block: at least that far away
+        q = np.clip(q, 0, (self.n - 1.001).astype(F32))
+        i = q.astype(np.int64)
+        t = q - i
+        a, b = self.step
+        k = i[:, 0] * a + i[:, 1] * b + i[:, 2]
+        G, x, y, z = self.G, t[:, 0], t[:, 1], t[:, 2]
+        lo = (G[k] * (1 - z) + G[k + 1] * z) * (1 - y) + (G[k + b] * (1 - z) + G[k + b + 1] * z) * y
+        hi = (G[k + a] * (1 - z) + G[k + a + 1] * z) * (1 - y) + (G[k + a + b] * (1 - z) + G[k + a + b + 1] * z) * y
+        return lo * (1 - x) + hi * x + far
+
+
+_BLOCKS = {}
+
+
+def block(key, f):
+    if key not in _BLOCKS:
+        if len(_BLOCKS) > 5:
+            _BLOCKS.clear()
+        _BLOCKS[key] = Block(f)
+    return _BLOCKS[key]
+
+
+def look(f, R, rot=np.eye(3), scale=1.0, at=(0, 0), steps=70, near=1.8, light=(-0.55, 0.65, 0.62), key=None):
+    """Ray marching over the grid R. Returns shade 0..1, edge distance-ish mask, normal, hollow (0 open .. 1 deep), depth, points.
+    key: the name of the solid in a video, whose frames then share one Block."""
+    X, Y = (R.X - at[0]) / scale, -(R.Y - at[1]) / scale
+    sh = X.shape
+    M = rot.astype(F32)
+    true = lambda q: f(q @ M)
+    fast = block(key, f) if key else f
+    g = lambda q: fast(q @ M)                                                                # turns the thing, not the camera
+    P = np.stack([X.ravel(), Y.ravel(), np.full(X.size, near)], 1).astype(F32)
+    hit = np.zeros(len(P), bool)
+    c = 5                                                                                  # first a coarse look: where could it be at all?
+    q = np.stack([X[::c, ::c].ravel(), Y[::c, ::c].ravel(), np.full(X[::c, ::c].size, near)], 1).astype(F32)
+    low, on = np.full(len(q), 9.0, F32), np.arange(len(q))
+    for _ in range(26):
+        d = g(q[on])
+        low[on] = np.minimum(low[on], d)
+        q[on, 2] -= np.maximum(d, 0.012)
+        on = on[(d > 0) & (q[on, 2] > -1.6)]
+        if not len(on):
+            break
+    reach = 1.6 * c * abs(float(X[0, 1] - X[0, 0])) + 0.03 if X.shape[1] > 1 else 9.0
+    maybe = (low < reach).reshape(X[::c, ::c].shape).repeat(c, 0).repeat(c, 1)[:sh[0], :sh[1]]
+    live = np.nonzero(maybe.ravel())[0]
+    for _ in range(steps):
+        d = g(P[live])
+        h = d < (0.014 if key else 0.0022)
+        hit[live[h]] = True
+        P[live, 2] -= np.maximum(d, 0.0) * 0.85
+        live = live[~h & (P[live, 2] > -1.6)]
+        if not len(live):
+            break
+    if key and hit.any():                                                                  # the last bit exactly
+        on = np.nonzero(hit)[0]
+        for _ in range(3):
+            d = true(P[on])
+            P[on, 2] -= d * 0.9
+        hit[on] = np.abs(d) < 0.008
+    Q = P[hit]
+    if not len(Q):                                                                         # nothing of it on this part of the page
+        return {**{k: np.zeros(sh, F32) for k in ("shade", "ao", "nz", "ny", "nx")}, "at": np.zeros((*sh, 3), F32), "mask": hit.reshape(sh)}
+    e = 0.0035
+    d0 = true(Q)
+    N = np.stack([true(Q + V(*(e if i == j else 0 for j in range(3))).astype(F32)) - d0 for i in range(3)], 1)
+    N /= _len(N)[:, None] + 1e-9
+    ao = np.zeros(len(Q))
+    for h, w in ((0.03, 1.1), (0.08, 0.9), (0.17, 0.7), (0.32, 0.4)):
+        ao += w * np.clip(h - g(Q + N * h), 0, None) / h
+    ao = np.clip(ao / 2.2, 0, 1)
+    l = V(*light); l /= np.linalg.norm(l)
+    s = np.ones(len(Q)); t = 0.03                                                          # soft shadow
+    for _ in range(14):
+        d = g(Q + N * 0.012 + (l * t).astype(F32)); s = np.minimum(s, np.clip(9 * d / t, 0, 1)); t += 0.055
+    dif = np.clip(N @ l, 0, 1) * (0.25 + 0.75 * s)
+    hv = l + V(0, 0, 1); hv /= np.linalg.norm(hv)
+    sp = np.clip(N @ hv, 0, 1) ** 24 * s
+    rim = np.clip(N @ (V(0.85, 0.25, -0.35) / 0.97), 0, 1) ** 1.5
+    c = (0.10 + 0.88 * dif + 0.16 * rim) * (1 - 0.72 * ao) + 0.20 * sp
+    out = {}
+    for k, v, z in (("shade", c, 0.0), ("ao", ao, 0.0), ("nz", N[:, 2], 0.0), ("ny", N[:, 1], 0.0), ("nx", N[:, 0], 0.0)):
+        a = np.full(len(P), z, F32); a[hit] = v; out[k] = a.reshape(sh)
+    loc = np.zeros((len(P), 3), F32); loc[hit] = Q @ M
+    out["at"] = loc.reshape(*sh, 3)
+    out["mask"] = hit.reshape(sh)
+    return out

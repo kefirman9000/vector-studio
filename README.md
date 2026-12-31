@@ -1,6 +1,6 @@
 # Vector Studio
 
-Makes original vector art by the batch: 1727 styles in 67 categories, with titles, keywords and the upload CSV ready for **Adobe Stock** and other stock sites. It also makes wallpapers for your desktop and phone.
+Makes original vector art by the batch: 1738 styles in 68 categories, with titles, keywords and the upload CSV ready for **Adobe Stock** and other stock sites. It also makes wallpapers for your desktop and phone.
 
 - **Windows app**: preview, customize, generate batches, review, export and upload.
 - **[Phone page](https://kefirman9000.github.io/vector-studio/)**: runs in the browser, nothing to install. Scroll or swipe through wallpapers made for your screen, customize them and save them, or switch to stock art and send your picks to the PC app.
@@ -19,6 +19,7 @@ What changed in each version is in the [changelog](CHANGELOG.md).
 |---|---|
 | **Backgrounds** | abstract, modern gradients, retro 3D and dither, op art, textures, tech, AI, cybersecurity, finance, science, isometric scenes, world maps |
 | **Patterns and elements** | seamless patterns, icon sets, badges, frames, borders, infographics, stickers, emblems, mandalas |
+| **Underground** | cyber sigils, chrome thorns, bleeding ink, hot rod flames, barbed wire, heat camera, dragged photocopies, rhinestones, moths, little beasts, charms, all with sliders and 3D movement in videos |
 | **People** | concept scenes, pop graffiti figures, abstract faces, pixel, chibi, risograph and halftone characters |
 | **Printables** | calendars, planners, kids worksheets, cards, wedding stationery, posters, labels |
 | **Themes** | food, travel, music, sports, games, casino, beauty, school, kids, zodiac, flags of the world |
