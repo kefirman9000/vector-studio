@@ -1,5 +1,5 @@
 {
-"build": "b550030d33",
+"build": "48e896d5a5",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -24,7 +24,7 @@
 "vsg/beauty.py": "ce4dab4008",
 "vsg/blaze.py": "7a9f04b17d",
 "vsg/bling.py": "05627e90d4",
-"vsg/bling3d.py": "0915ec4689",
+"vsg/bling3d.py": "56bc92428d",
 "vsg/blobfx.py": "cdb4f43566",
 "vsg/bolts.py": "c8c2cdc33f",
 "vsg/botan.py": "4558d795b5",
@@ -252,7 +252,7 @@
 "vsg/holidays.py": "d2fd1d4a02",
 "vsg/icons.py": "5c1329b989",
 "vsg/ideas.py": "61bfe7fa62",
-"vsg/impact.py": "ba73788ace",
+"vsg/impact.py": "b2a61566aa",
 "vsg/infographics.py": "3659b937d9",
 "vsg/iso.py": "1d822cbc4a",
 "vsg/iso2.py": "1491b8936d",
@@ -423,7 +423,7 @@
 "vsg/uploader.py": "472a8c354a",
 "vsg/valentine2.py": "abbc3599fa",
 "vsg/valentines.py": "32280914f7",
-"vsg/version.py": "de0d90a272",
+"vsg/version.py": "16bed725e5",
 "vsg/versions.py": "44f8c55d04",
 "vsg/vidfx.py": "ff3b0904e0",
 "vsg/volt.py": "868b678f70",
