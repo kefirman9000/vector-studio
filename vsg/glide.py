@@ -55,14 +55,14 @@ def _places(mod, style, seed, W, H, mood, season, params, tt, act, secs):
 
 
 def _lay(out, told, dx, dy, s, only=None):
-    """Lay the cut-outs down on a picture; s: how many of its dots to a unit of the page. only: "Letters": just how much they cover, on black."""
+    """Lay the cut-outs down on a picture; s: how many of its dots to a unit of the page. only: ("Letters",): just how much they cover, on black."""
     import cv2
     import numpy as np
     k = _POSE["k"]
     h, w = out.shape[:2]
     for name, X, Y, size, part in told:
         got = _POSE["cuts"].get(name)
-        if got is None or only and part not in (only, "Front"):
+        if got is None or only and part not in (*only, "Front"):
             continue
         pic, x0, y0, X0, Y0, size0 = got[:6]                                  # (x0 and y0 are measured on the cropped page, X0 and Y0 on the whole one)
         g = size / size0
@@ -76,7 +76,7 @@ def _lay(out, told, dx, dy, s, only=None):
         if only:
             c = cv2.warpAffine(pic[..., 3], M, (r - l, b - t), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
             spot = out[t:b, l:r]
-            out[t:b, l:r] = cv2.add(cv2.multiply(spot, cv2.bitwise_not(c), scale=1 / 255.0), c if part == only else np.zeros_like(c))
+            out[t:b, l:r] = cv2.add(cv2.multiply(spot, cv2.bitwise_not(c), scale=1 / 255.0), c if part in only else np.zeros_like(c))
             continue
         p = cv2.warpAffine(pic, M, (r - l, b - t), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
         spot = out[t:b, l:r]
@@ -91,7 +91,16 @@ def cover(w, h):
     if not _POSE:
         return np.zeros((h, w), np.float32)
     dx, dy, wide, _high = _POSE["window"]
-    return _lay(np.zeros((h, w), np.uint8), _POSE["told"], dx, dy, w / wide, "Letters").astype(np.float32) / 255
+    return _lay(np.zeros((h, w), np.uint8), _POSE["told"], dx, dy, w / wide, ("Letters",)).astype(np.float32) / 255
+
+
+def stand(w, h, balls=False):
+    """The same for all that flames stand behind: the letters and what is before them, or everything there is."""
+    import numpy as np
+    if not _POSE:
+        return np.zeros((h, w), np.float32)
+    dx, dy, wide, _high = _POSE["window"]
+    return _lay(np.zeros((h, w), np.uint8), _POSE["told"], dx, dy, w / wide, ("Letters", "Front", "Behind") if balls else ("Letters", "Front")).astype(np.float32) / 255
 
 
 NO_FX = {"fx_all": "none", "fx_logo": "none", "fx_balls": "none", "fx_page": "none", "fx_pool": ""}
@@ -127,7 +136,7 @@ def frame(mod, style, seed, W, H, mood, season, params, tt, act, secs, crop, rw)
     if parts:
         near = [(x - dx, y - dy, r, no) for x, y, r, no in parts["round"]]
         from . import bolts
-        bolts.tell(w, h, near, cover)                                         # for what is laid on the finished frame
+        bolts.tell(w, h, near, cover, solid=True, stand=stand)                                         # for what is laid on the finished frame
         parts = {"logo": cover, "round": near}
     return _dress(out, parts, style, seed, params, tt, act, secs, w, h) if dressed else out
 

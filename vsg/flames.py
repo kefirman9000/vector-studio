@@ -7,7 +7,7 @@ import random
 import numpy as np
 from PIL import Image
 
-from . import anim, bolts, glitches, press
+from . import anim, bolts, glitches, params, press
 
 TAU = math.tau
 KINDS = {"none": "None", "auto": "Random", "letters": "Burning letters", "balls": "Burning balls (or eyes)", "both": "Letters and balls on fire", "floor": "Fire from below", "embers": "Flying sparks", "inferno": "Inferno"}
@@ -25,7 +25,10 @@ def asked(p, module):
     top = get("fire_top", "none") if p is not None else "none"
     if top in (None, "none") or top not in KINDS or str(module).rsplit(".", 1)[-1] not in bolts.ON:
         return None
-    return "~".join([top] + [get("fire_" + k, z) or z for k, z in (("color", "auto"), ("many", "auto"), ("look", "glow"))])
+    look = get("fire_look", "glow") or "glow"
+    if look in ("glow", "auto") and (get("word_set", None) or params.RenderParams().word_set) >= 17:
+        look = {"glow": "soft", "auto": "any"}[look]                           # (designs made before keep the flames they had)
+    return "~".join([top, get("fire_color", "auto") or "auto", get("fire_many", "auto") or "auto", look])
 
 
 def split(p, module):
@@ -38,12 +41,14 @@ def _chosen(spec, seed, balls=0):
     kind, col, many, look = spec.split("~")
     g = random.Random(f"fire{seed}")
     a, b, c, d = g.choice(["letters", "letters", "letters", "floor", "embers", "inferno"]), g.choice(["fire", "fire", "fire", *HEAT]), g.choice(["few", "some", "some", "many"]), g.choice(["glow", "glow", "dither", "pixel", "flat"])
+    if look == "any":
+        look = "soft" if d == "glow" else d
     if balls and g.random() < 0.6:
         a = g.choice(["balls", "both"])
     kind = a if kind == "auto" else kind
     if not balls:
         kind = {"balls": "letters", "both": "letters"}.get(kind, kind)
-    return kind, b if col not in HEAT else col, c if many == "auto" else many, d if look not in LOOKS or look == "auto" else look
+    return kind, b if col not in HEAT else col, c if many == "auto" else many, look if look == "soft" else d if look not in LOOKS or look == "auto" else look
 
 
 @functools.lru_cache(maxsize=16)
@@ -93,6 +98,71 @@ def _burn(M, hgt, seed, t, secs):
     far = far[y, np.clip(np.arange(C)[None] + dx, 0, C - 1)]
     tall = hgt * (0.12 + 1.75 * N ** 1.7)
     return np.clip(1 - far / np.maximum(tall, 1), 0, 1)
+
+
+def _melt(H, fuel=None):
+    """The same flames with soft bodies: they thin out to all sides and flow into one another, instead of ending as if cut."""
+    H = np.asarray(H, np.float32)
+    rise = lambda Q, n: np.vstack([Q[n:], np.zeros((n, Q.shape[1]), np.float32)])      # and they do it upwards: nothing hangs down under the letters
+    A, B, D = _soft(H, 1.3), rise(_soft(H, 3.0), 3), rise(_soft(H, 7.0), 9)
+    F = 0.50 * A + 0.34 * B + 0.16 * D
+    F = np.maximum(F, 0.86 * A * B / (B + 0.12))                              # but a heart that holds together
+    return np.clip(F * 1.10, 0, 1)
+
+
+def _ramp(cols):
+    """The colours of a flame in 256 fine steps, without a corner anywhere; the hottest only in its very heart."""
+    k = np.stack([bolts._rgb(c) for c in cols]).astype(np.float64)
+    q = np.linspace(0, 1, 256)
+    C = np.stack([np.interp(q, (0.0, 0.20, 0.46, 0.76, 1.0), k[:, i] ** 2.0) for i in range(3)], -1)      # mixed as light mixes
+    n = np.exp(-0.5 * (np.arange(-40, 41) / 14.0) ** 2)
+    P = np.pad(C, ((40, 40), (0, 0)), mode="edge")
+    return np.stack([np.convolve(P[:, i], n / n.sum(), "valid") for i in range(3)], -1) ** 0.5
+
+
+def _ease(x):
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
+
+
+def _glow_frame(a, L, H, cols, keep):
+    """Flames that melt into the frame: a light all round, a body without edges, and warm light on what stands before them."""
+    h, w = a.shape[:2]
+    cv = anim.opencv()
+
+    def up(A):
+        if cv is not None:
+            return cv.resize(A.astype(np.float32), (w, h), interpolation=cv.INTER_CUBIC)
+        return np.asarray(Image.fromarray(A.astype(np.float32)).resize((w, h), Image.BICUBIC))
+    small = lambda A, s: up(_soft(np.asarray(Image.fromarray(A.astype(np.float32)).resize((max(8, round(ROWS * w / h)), ROWS), Image.BOX)), s))
+    F = np.clip(up(_melt(H)), 0, 1)
+    k = _ramp(cols)
+    tint = np.stack([bolts._rgb(c) for c in cols]).astype(np.float32)
+    out = a.astype(np.float32)
+    keep = keep.astype(np.float32)
+    inner = np.clip((small(keep, 1.6) - 0.62) / 0.38, 0, 1)                   # 0 at the rim of the letters, 1 a little way in
+    front = np.where(keep > 0.02, 1 - (1 - _ease(inner)) * 0.55, 0.0) * keep   # the flames lap a little over the rim, so it has no hard line
+    near, wide = np.clip(small(H, 7), 0, 1), np.clip(small(H, 20), 0, 1)
+    body = _ease(F / 0.52)
+    if L.light:                                                               # on a bright page light can't add up: it tints
+        m = np.clip(near * 0.55 + wide * 0.25, 0, 0.6) * (1 - keep)
+        out += (tint[3] - out) * m[..., None]
+        body = _ease(F / 0.42)
+    else:
+        g = (near * 0.42 + wide * 0.34)[..., None] * tint[2] * (1 - 0.55 * keep)[..., None]
+        out = 255 - (255 - out) * (1 - np.clip(g / 255, 0, 1))
+    rim = np.clip((1 - small(keep, 5)) * 1.9, 0, 1)
+    warm = np.clip(near * 1.15, 0, 1) * keep * (0.25 + 0.75 * rim)                                   # fire shines on the letters
+    lit = out * (1 + (0.24 if not L.light else 0.10) * warm[..., None]) + tint[2] * ((0.13 if not L.light else 0.04) * warm)[..., None]
+    out = np.where(keep[..., None] > 0, np.minimum(lit, 255), out)
+    c = k[((F if not L.light else 0.30 + 0.62 * F) * 255).astype(np.uint8)].astype(np.float32)      # (no dark rim on a bright page)
+    m = (body * (1 - front))[..., None]
+    mixed = out + (c - out) * m
+    if not L.light:                                                           # thin flame is light, thick flame is a body
+        add = 255 - (255 - out) * (1 - np.clip(c * m / 255, 0, 1))
+        thick = _ease((F - 0.12) / 0.5)[..., None]
+        mixed = add + (mixed - add) * thick
+    return mixed
 
 
 def _sparks(L, n, seed, t, secs, fuel):
@@ -187,6 +257,9 @@ def over_frame(a, spec, seed, t, secs):
     keep = glitches.only(a, keep.astype(np.float32) / 255) if keep is not None and keep.shape == (h, w) else np.clip(up(M) * 1.6 - 0.45, 0, 1)
     if not (L.calm or L.told):
         keep = np.zeros((h, w), np.float32)
+    stand = bolts.SEEN.get("stand") if look == "soft" else None
+    if stand is not None:                                                     # the design knows it to the dot
+        return lay_frame(a, L, H, S, look, HEAT[col], stand(w, h, kind in ("balls", "both", "inferno")))
     cv = anim.opencv()
     if L.balls and cv is not None:
         q = (keep * 255).astype(np.uint8).copy()
@@ -201,6 +274,11 @@ def lay_frame(a, L, H, S, look, cols, keep):
     h, w = a.shape[:2]
     cv = anim.opencv()
     up = lambda A, how=Image.BILINEAR: np.asarray(Image.fromarray(A.astype(np.float32)).resize((w, h), how))
+    if look == "soft":
+        out = _glow_frame(a, L, H, cols, keep)
+        k = np.stack([bolts._rgb(c) for c in cols])
+        look = "glow"
+        return _with_sparks(np.clip(out + 0.5, 0, 255).astype(np.uint8), L, S, look, k, cv)
     if look in ("dither", "pixel"):
         C, on = _cells(H, S, cols, look)
         y, x = np.arange(h) * C.shape[0] // h, np.arange(w) * C.shape[1] // w
@@ -220,7 +298,11 @@ def lay_frame(a, L, H, S, look, cols, keep):
         c = np.stack([np.interp(F, STOPS, k[:, i]) for i in range(3)], -1).astype(np.float32)
         m = np.clip(F / 0.30, 0, 1) ** 1.3 * (1 - keep)
         out += (c - out) * m[..., None]
-    out = np.clip(out + 0.5, 0, 255).astype(np.uint8)
+    return _with_sparks(np.clip(out + 0.5, 0, 255).astype(np.uint8), L, S, look, k, cv)
+
+
+def _with_sparks(out, L, S, look, k, cv):
+    h, w = out.shape[:2]
     if cv is not None and S:
         G = np.zeros((h, w), np.uint8)
         for x, y, r, b in S:
@@ -253,6 +335,14 @@ def dress(doc, info, spec, seed):
     M = L.M > 0
     H, S = _field(L, kind, many, int(seed or 0), None, 10.0, M)
     letters = list(area(M, 0.55, Hp / ROWS, 3)) if L.calm or L.told else []
+    if look == "soft" and bolts.SEEN.get("solid") and any(n == "Letters" for n, _q in doc.layers):      # simply behind what stands before them
+        lay(doc, L, H, S, look, HEAT[col], [])
+        name = "Behind" if kind in ("balls", "both", "inferno") and any(n == "Behind" for n, _q in doc.layers) else "Letters"
+        fire = [q for q in doc.layers if q[0] == "Fire"]
+        rest = [q for q in doc.layers if q[0] != "Fire"]
+        at = next(i for i, q in enumerate(rest) if q[0] == name)
+        doc.layers[:] = rest[:at] + fire + rest[at:]
+        return doc
     ring = lambda x, y, r, n=90: [(int((x + r * math.cos(TAU * i / n)) * Hp * SC), int((y + r * math.sin(TAU * i / n)) * Hp * SC)) for i in range(n)]
     return lay(doc, L, H, S, look, HEAT[col], letters + [ring(*q) for q in _rings(L, kind)])
 
@@ -292,6 +382,26 @@ def lay(doc, L, H, S, look, cols, letters):
         return doc
     if look == "flat":
         steps = [(q, cols[i]) for q, i in BANDS[1:]]
+    elif look == "soft":                                                      # many fine steps, from a glow on the page to the heart
+        R = _ramp(cols)
+        base = tuple(int(v) for v in L.page)
+        F, n = _melt(H), 30
+        glow = np.clip(np.vstack([_soft(H, 9)[8:], np.zeros((8, H.shape[1]), np.float32)]) * 0.9, 0, 1)
+        if L.calm:
+            tint = np.array(bolts._rgb(cols[2] if not L.light else cols[3]), float)
+            for q, m in ((0.008, 0.012), (0.018, 0.026), (0.030, 0.042), (0.045, 0.062), (0.065, 0.086), (0.09, 0.114), (0.12, 0.146), (0.155, 0.182), (0.195, 0.222), (0.24, 0.264), (0.29, 0.306)):
+                G = _clip(area(glow, q, k), page, AND)
+                put(_clip(G, letters, SUB) if letters else G, "#%02X%02X%02X" % tuple(int(b + (t - b) * m) for b, t in zip(base, tint)))
+        H, steps = F, []
+        for i in range(n):
+            q = 0.06 + 0.88 * (i / (n - 1)) ** 1.1
+            c = R[int((q if not L.light else 0.30 + 0.62 * q) * 255)]
+            if L.calm:
+                m = float(_ease(np.float64((q - 0.02) / 0.42)))
+                c = [b + (v - b) * m for b, v in zip(np.array(base, float) * 0.70 + np.array(bolts._rgb(cols[2 if not L.light else 3]), float) * 0.30, c)]
+            elif q < 0.20:
+                continue
+            steps.append((q, "#%02X%02X%02X" % tuple(max(0, min(255, int(v + 0.5))) for v in c)))
     else:                                                                     # enough steps to look smooth
         n = 13
         steps = []
@@ -307,6 +417,7 @@ def lay(doc, L, H, S, look, cols, letters):
     for q, c in steps:
         G = _clip(area(H, q, k), page, AND)
         put(_clip(G, letters, SUB) if letters else G, c)
+    put = lambda G, c: G and doc.add("Sparks" if look == "soft" else "Fire", Shape(_to_path(G), fill=c, evenodd=True))
     for z, c in ((1.9, cols[2]), (1.0, cols[4] if not L.light else cols[1])):
         put(_clip([dot(x, y, r * z) for x, y, r, b in S if b > 0.12], page, AND), c)
     return doc

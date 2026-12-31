@@ -26,11 +26,11 @@ DIALS = {"size": (0.3, 3.0), "glow": (0.0, 2.5), "jag": (0.2, 1.8), "twigs": (0.
 SEEN = {}                                                                     # what the design that was drawn last told of itself: its balls, its letters
 
 
-def tell(W, H, balls=None, letters=None, eyes=None, solid=False):
+def tell(W, H, balls=None, letters=None, eyes=None, solid=False, stand=None):
     """A design says what is where on it. balls: [(x, y, radius, number)] on its page, or a function that gives them; letters(w, h): how much of each place
-    is lettering, solid: the glow goes behind everything there is, not only behind the letters, eyes: {number: (pupil x, y, a place before it x, y) or None} (asked only if there is lightning, after the design has been drawn)."""
+    is lettering, stand(w, h, balls): exactly what flames stand behind, solid: the glow goes behind everything there is, not only behind the letters, eyes: {number: (pupil x, y, a place before it x, y) or None} (asked only if there is lightning, after the design has been drawn)."""
     SEEN.clear()
-    SEEN.update(W=W, H=H, balls=balls, letters=letters, eyes=eyes, turn=None, solid=solid)
+    SEEN.update(W=W, H=H, balls=balls, letters=letters, eyes=eyes, turn=None, solid=solid, stand=stand)
 
 
 def turned(M, big, frame):

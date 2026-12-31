@@ -22,6 +22,7 @@ class Blaze:
         o.W, o.H, o.w, o.word, o.seed = W, H, W / H, v.word, v.seed
         g = random.Random(f"blaze{o.seed}")
         o.look = p.blaze_look if p.blaze_look in LOOKS and p.blaze_look != "auto" else g.choice(["glow"] * 6 + ["flat", "flat", "dither", "dither", "pixel"])
+        o.fire = "soft" if o.look == "glow" and p.word_set >= 17 else o.look      # (those made before burn as they did)
         o.col = p.blaze_color if p.blaze_color in flames.HEAT else g.choice(["fire"] * 6 + list(flames.HEAT))
         many = p.blaze_many if p.blaze_many in ("few", "some", "many") else g.choice(["few", "some", "some", "many"])
         o.k = ("few", "some", "many").index(many)
@@ -114,7 +115,7 @@ def metal_blaze(rng, W, H, pal=None):
             r = 240
             sky = np.clip(o.back(max(2, round(r * w / h)), r, t, secs), 0, 255).astype(np.uint8)
             a = np.asarray(Image.fromarray(sky).resize((w, h), Image.BICUBIC))
-            a = flames.lay_frame(a, L, around, S, o.look, o.cols, np.zeros((h, w), np.float32))
+            a = flames.lay_frame(a, L, around, S, o.fire, o.cols, np.zeros((h, w), np.float32))
             if not cells:
                 m = o.cover(w, h)[..., None]
                 F = np.asarray(Image.fromarray(inside).resize((w, h), Image.BICUBIC))
@@ -130,7 +131,7 @@ def metal_blaze(rng, W, H, pal=None):
         if o.sky != "black":
             from .geoart103 import _shapes
             doc.background = _shapes(doc, np.clip(o.back(round(300 * W / H), 300, None, secs), 0, 255), W, H, 24)
-        flames.lay(doc, L, around, S, o.look, o.cols, [])
+        flames.lay(doc, L, around, S, o.fire, o.cols, [])
         if not cells:
             import pyclipper as pc
 

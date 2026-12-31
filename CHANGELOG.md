@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.303.0
+
+- **Smoother fire**, wherever there is any (burning letters and balls, fire from below, Letters made of fire): the flames thin out softly and flow into one another and into the page, their light falls on the letters, and there is no hard rim any more. In pictures too, with many more steps of color. Dithered, pixel and cartoon flames are as they were.
+- **Claymation blobs around the brick letters** ("Balls"): smooth clay, dithered clay, or clay and brick blobs together. They go round the word, hover or hop.
+- **"On the letters"**, new for the brick letters: slime that runs down, snow and icicles, icing with sprinkles, or flames built from bricks.
+- **Your own logo in toy bricks**: choose Toy brick letters afloat, then "Use your own logo". All the options go with it.
+- Designs you made before stay as they are.
+
 ## 1.302.0
 
 - **Datamoshing and the other glitch effects in nearly every genre**, not only on logos, graffiti and bling: pixel sorted streaks, glitch strips, old video tape, typed characters, slit scan, kaleidoscope and heat camera too. With the same choices: how it melts, when, its colors and its blocks. Single blobs can be datamoshed as well. Designs that stand still move in a video when they have one of these.
