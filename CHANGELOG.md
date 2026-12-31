@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.335.1
+
+- **Endless brick stairs: the bricks land.** They come down on a step, are pressed flat, ride up with it, crouch, and jump off from where they stand; a shadow shows where they come down. Before, they slid over the stairs.
+
 ## 1.335.0
 
 Six more toy brick styles, made for videos in endless loops (they make pictures too).

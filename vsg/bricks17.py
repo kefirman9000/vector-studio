@@ -12,7 +12,6 @@ from .bricks13 import lively, prism, stud
 from .bricks14 import _page
 from .bricks16 import _SOME, _board, _floor
 from .bricks5 import Film
-from .bricks7 import _far
 from .core import Doc, Shape, mix, polygon, shade, smooth_closed
 
 TAU = math.tau
@@ -368,34 +367,49 @@ def brick_hop(rng, W, H, pal=None):
             where.append((u, v))
     where.sort(key=lambda q: (q[0] + q[1], q[0]))
     _floor(doc, "Bricks", at, cells, where)
-    # bricks that hop down as many steps as the stairs come up, and some more: every third step carries one, and all of them move up one place in a loop
-    gap = 3
-    hops = max(1, round(anim.seconds() * 1.7 / gap)) * gap
+    # Bricks that hop down. Everything is counted on the stairs themselves: a brick stands on a step and rides up with it, crouches, jumps off from there
+    # and comes down on the next one. In a loop they take as many steps as have come up (and a few more, when the stairs are slow): so it closes.
+    gap, rest = 3, 0.46
+    hops = laps * n + (gap if n < 5 else 0)
+    ease = lambda q: (lambda q: q * q * (3 - 2 * q))(min(1.0, max(0.0, q)))
     jump = []
     for lane in range(-2 * K // strip - 1, 2 * K // strip + 2):
         g = random.Random(f"{seed} {lane}")
         first_, tone = g.random() * gap, "#FFFFFF" if lane % 3 == 0 else order[(lane * 2 + 1) % n]
-        for e in range(-22, 23):
+        for e in range(-26, 27):
             t = now * hops + first_
             k = math.floor(t)
             f = t - k
-            down = 0.0 if f < 0.30 else min(1.0, (f - 0.30) / 0.60)
-            step = e * gap + k % gap                                          # it stands on this step, and is on its way to the next
-            v = (step + down) * D + D / 2 - 1
-            z = -(step + down) * T + 4 * down * (1 - down) * 2.4
-            z = max(z, -step * T) if down < 0.35 else z
-            squash = 1.0 - 0.20 * math.sin(f / 0.30 * math.pi) if f < 0.30 else 1.0
-            jump.append((lane * strip // 2 + 1, v, z, squash, tone, e))
-    for u, v, z, squash, c, _e in sorted(jump, key=lambda q: q[0] + q[1]):
+            stands = e * gap + k                                              # the step it stands on, or has jumped from
+            if f < rest:                                                      # it has landed: pressed flat, up again, then down to jump
+                q, down = f / rest, 0.0
+                flat = 1.0 - 0.30 * math.exp(-q * 6.0) - 0.20 * ease((q - 0.62) / 0.38)
+            else:
+                q = (f - rest) / (1 - rest)
+                down, flat = q, 1.0 + 0.10 * math.sin(math.pi * q)
+            where_ = stands + down + go                                       # on the page: the stairs have come up by go
+            jump.append((lane * strip // 2 + 1, where_ * D + D / 2 - 1, -where_ * T + 4 * 2.9 * down * (1 - down), flat, tone, stands, down))
+    for u, v, z, flat, c, stands, down in sorted(jump, key=lambda q: q[0] + q[1]):
         x, y = base(u + 1, v + 1, z)
         if not (-4 * s < x < W + 4 * s and -5 * s < y < H + 5 * s):
             continue
-        c = c if _far(c, order[0]) > 60 else "#FFFFFF"
-        h = BRICK * 1.35 * squash
-        w = 0.05 * (1 - squash) * 4
+        step = stands + (1 if down > 0.5 else 0)                              # its shadow lies on the step it leaves, then on the one it comes down on
+        k = step % n
+        under = order[k]
+        if (u // strip) % 2:
+            under = order[(k + n // 2) % n] if n > 3 else mix(under, "#FFFFFF", 0.35)
+        low = -(step + go) * T
+        v0 = (step + go) * D + D / 2 - 1
+        dark = shade(under, -0.34 if down == 0 else -0.24)
+        out = 0.38 if down == 0 else 0.0
+        doc.add("Bricks", Shape(polygon([base(*q, low) for q in ((u - out, v0), (u + 2, v0), (u + 2, v0 + 2 + out), (u - out, v0 + 2 + out))]), fill=dark))
+        if down:
+            for a, b in ((0.5, 0.5), (1.5, 0.5), (0.5, 1.5), (1.5, 1.5)):
+                stud(doc, "Bricks", u + a, v0 + b, low, dark, base, glint=False)
+        h, w = BRICK * 1.35 * flat, 0.55 * (1 - flat)
         prism(doc, "Bricks", [(u - w, v - w), (u + 2 + w, v - w), (u + 2 + w, v + 2 + w), (u - w, v + 2 + w)], z, h, c, base)
         for a, b in ((0.5, 0.5), (1.5, 0.5), (0.5, 1.5), (1.5, 1.5)):
-            stud(doc, "Bricks", u + a, v + b, z + h, c, base)
+            stud(doc, "Bricks", u + 1 + (a - 1) * (1 + w), v + 1 + (b - 1) * (1 + w), z + h, c, base)
     title = f"Endless Stairs Built From Toy Bricks in {name} Colors, Hopping Building Blocks, Isometric 3D Optical Illusion Background"
     return doc, _say("brick_hop", "Endless Brick Stairs", title, ["Endless Brick Stairs", "Hopping Toy Bricks", "Isometric Block Staircase"], "Toy bricks that hop down stairs which never end.", ["stairs", "staircase", "steps", "endless", "optical illusion", "isometric", "growth", "progress", "career", "climb", "background", "playful"], order[:6], doc.background)
 
