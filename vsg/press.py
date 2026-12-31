@@ -475,7 +475,7 @@ def scenes():
     return (set(anim.TURNING) - {"phantom_grind", "grind_haze"}) | WHOLE
 
 
-LETTERED = {"brick_drift", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_isles", "brick_echo", "brick_burst", "brick_skyline", "brick_train", "brick_sea", "brick_rows", "brick_balloons", "brick_cake", "brick_bloom", "brick_parade"}                                                    # letterings in other categories that take the lightning and the fire of the logos
+LETTERED = {"brick_drift", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_isles", "brick_echo", "brick_burst", "brick_skyline", "brick_train", "brick_sea", "brick_rows", "brick_balloons", "brick_cake", "brick_bloom", "brick_parade", "brick_fireworks"}                                                    # letterings in other categories that take the lightning and the fire of the logos
 
 
 def home(module, style):

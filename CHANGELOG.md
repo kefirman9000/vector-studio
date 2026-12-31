@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.327.0
+
+Seven more toy brick styles, all in stop motion (or smooth, if you like).
+
+- **Food**: burger, pizza, fries, sushi, donut, ice cream, cupcake, popsicle, melon, strawberry, avocado and egg, in rows that hop.
+- **City streets**: houses, trees, cars, taxis, buses and trucks that drive; summer, autumn, snow, candy colors or night.
+- **Island with a waterfall**: a river that runs down and over the edge, in the same five moods.
+- **Snakes** that wind through one another on a studded board, and a **maze** with marbles, steel balls or eyeballs that roll through it.
+- **Fireworks round a word**: type a word (or 2027).
+- **Flowers in a vase**: daisies, roses, sunflowers, tulips or a mix.
+
 ## 1.326.0
 
 - **Bling lettering: the cup hovers with the word** in videos. It rises, leans and swings with the letters while it pours. "The cup in videos" keeps it still if you like that better.

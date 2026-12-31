@@ -263,6 +263,10 @@ class RenderParams:
     toy_fall: str = "auto"
     toy_field: str = "auto"
     toy_pips: str = "auto"
+    brk_day: str = "auto"         #   bricks14.py: streets and an island, food, flowers, marbles
+    brk_food: str = "auto"
+    brk_stems: str = "auto"
+    brk_marble: str = "auto"
     brk_rim: str = "auto"         #   bricks13.py: shapes afloat, turned plates, gears, layers, tiles
     brk_solid: str = "auto"
     brk_plate: str = "auto"
