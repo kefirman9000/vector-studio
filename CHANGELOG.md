@@ -8,6 +8,10 @@
 - **Faster**: SVG, EPS and transparent PNG files are written faster, and designs that move start sooner. The files are the same as before.
 - Designs you made before stay as they are.
 
+## 1.301.1
+
+- Fixed: now and then a dithered fractal tunnel could not be drawn (two of its colors were the same).
+
 ## 1.301.0
 
 - **Bling out your metal logos**: "💎 Bling it out" in the options of Metal logos sets any plain metal logo with stones, thorns, bat wings, bones and all, or your own logo overgrown with thorns. Round or long cut stones, glitter or polished metal; the stones, the metal, the block and what is behind it can be picked.
