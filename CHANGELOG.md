@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.323.0
+
+- **New bling style: purple drank.** A double foam cup tips over your word, and thick syrup lands on the letters, runs over their tops and down their fronts in drips.
+  - **Thick and shiny, or see-through**: clear syrup bends and tints the stones and the metal under it.
+  - Eight colors, one cup or two, short or long drips. "Syrup" is an option of all the other bling styles as well, with the cup or without.
+  - In videos the cup comes in, tips over, pours and leaves, and the syrup runs off; or it keeps on pouring. It turns with the letters, in every move, and pours once a slammed word has landed.
+  - Forty phrases to go with it, and double cups that can hover round every bling design.
+- **The bling itself was made anew**:
+  - **Rims of round metal** that mirror sky and ground, and five **borders for the letters**: round metal, two rails, a beaded edge, set with stones, or twisted rope.
+  - **Brilliant cut stones** with all their facets and the star in their middle, packed closely, with grains of metal between them.
+  - An even glow behind the words, without lumps where two letters meet.
+  - **New frames** for covers: rails with large and small stones in turn, or carved scrolls with leaves and a row of beads, with a set plate at every corner.
+- Designs you made before keep the look they had.
+
 ## 1.322.0
 
 - **New style: Surreal 3D heads** (Underground), thirteen of them: liquid chrome, half face half skull, a peeled ribbon, slabs that slide apart, paint running down, melting into a puddle, cracks filled with gold, cut crystal, blown to pieces by the wind, three faces in one, an open head with something floating in it, set in letters, and big pixels.

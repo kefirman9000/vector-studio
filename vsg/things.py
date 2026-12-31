@@ -16,7 +16,7 @@ STEEL = ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFF
 INK = "#0A0610"
 SIGNS = {"biohazard": "Biohazard signs", "radio": "Radioactive signs", "volt": "High voltage signs", "fire": "Flammable signs", "poison": "Poison signs", "aim": "Crosshairs", "skull": "Skulls", "crown": "Crowns", "dollar": "Dollar signs", "star": "Stars", "grill": "Grills (gold teeth)"}
 KINDS = {"hazard": "Hazard signs, mixed", **{"s_" + k: v for k, v in SIGNS.items()}, "diamond": "Cut diamonds", "ring": "Diamond rings", "coin": "Gold coins", "bar": "Gold bars", "cash": "Stacks of cash", "tape": "Cassettes", "record": "Records",
-         "cd": "CDs", "speaker": "Speakers", "mic": "Microphones", "wheel": "Spinning rims", "eight": "8-balls", "lock": "Padlocks", "boombox": "Boomboxes", "pager": "Pagers", "tag": "Dog tags", "card": "Playing cards", "street": "All street things mixed"}
+         "cd": "CDs", "speaker": "Speakers", "mic": "Microphones", "wheel": "Spinning rims", "eight": "8-balls", "lock": "Padlocks", "boombox": "Boomboxes", "cup": "Double cups of purple", "pager": "Pagers", "tag": "Dog tags", "card": "Playing cards", "street": "All street things mixed"}
 HAZARD = ["s_biohazard", "s_radio", "s_volt", "s_fire", "s_poison"]
 STREET = ["diamond", "ring", "coin", "bar", "cash", "tape", "tape", "record", "cd", "speaker", "mic", "wheel", "eight", "boombox", "pager", "lock", "tag", "card", "s_dollar", "s_crown", "s_skull", "s_grill"]
 FINISH = {"auto": "Random", "gold": "Gold", "chrome": "Chrome", "stones": "Set with stones"}
@@ -721,4 +721,15 @@ def tag(P, x, y, r, t, own, C, turns, finish="gold"):
     _plate(P, x, y, r, way, body, art, 0.05, ramp)
 
 
-MAKE = {"lock": lock, "boombox": boombox, "pager": pager, "tag": tag, "diamond": diamond, "ring": ring, "coin": coin, "bar": bar, "cash": cash, "tape": tape, "record": record, "cd": cd, "speaker": speaker, "mic": mic, "wheel": wheel, "eight": eight, "card": card, **{"s_" + k: sign(k) for k in SIGNS}}
+def cup(P, x, y, r, t, own, C, turns, finish=None):
+    """Foam cups, one in the other, full of syrup."""
+    from . import drank
+    a, b, c = _sway(own, t, turns, 0.30)
+    way = 0.0 if t is None else TAU * turns * t + own
+    ramp = drank.RAMP["purple" if own % 4 else "pink"]
+    roll = 0.16 * (1 if own % 2 else -1) + 0.10 * math.sin(way) + 0.5 * c
+    h = 1.72 * r
+    drank.full(P, x + 0.5 * h * math.sin(roll) * 0.8, y - 0.44 * h * math.cos(roll), h, roll, 0.50 + 0.10 * math.sin(way + 1), own, ramp, own % 5 > 0, 0.16 * math.sin(way + 0.8) - 0.6 * roll, r > 60)
+
+
+MAKE = {"cup": cup, "lock": lock, "boombox": boombox, "pager": pager, "tag": tag, "diamond": diamond, "ring": ring, "coin": coin, "bar": bar, "cash": cash, "tape": tape, "record": record, "cd": cd, "speaker": speaker, "mic": mic, "wheel": wheel, "eight": eight, "card": card, **{"s_" + k: sign(k) for k in SIGNS}}

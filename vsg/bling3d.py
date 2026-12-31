@@ -29,6 +29,10 @@ class Solid:
         o.speed, o.reach_ = speed, far
         o.orbs = getattr(doc, "orbs", None)
         o.rain, o.unit = getattr(doc, "rain", None), (k, doc.width, doc.height)
+        o.syrup = None
+        if getattr(doc, "syrup", None):
+            from . import drank
+            o.syrup, o.pours = drank.Syrup(doc.width, doc.height, doc.syrup, min(620, max(240, 0.62 * o.m))), doc.syrup["show"]
         o.spin = move in ("spin", "spin_back")
         if o.spin:                                                            # all the way round, seen from a little above or below
             o.yaw0, o.pitch0 = 0.0, 0.17
@@ -381,6 +385,12 @@ class Solid:
                 q = Z @ np.array([w - x if flip else x, y, 1.0])
                 return q[0] / q[2], q[1] / q[2]
             o.lights.on(page, None if o.move == "rest" else (ty / o.gain * 1.3, tp / o.gain * 1.3), tt, secs, at, turn, min(1.0, (wide - 0.12) / 0.4) * A["lights"], A["band"], w)
+        if o.syrup and wide > 0.12:                                           # it runs down their fronts, and turns with them
+            Z = rise @ _flat(yaw, pitch, o.T / 2 + lift, w, h, o.far)
+            Z = Z @ np.array([[-1, 0, w], [0, 1, 0], [0, 0, 1.0]]) if flip else Z
+            page, wet = o.syrup.lay(page, o.unit[0], tt, secs, Z, o.pours)
+            if tell:
+                seen[:] = cv.max(seen, wet)
         if o.rain:
             moneyrain.draw(page, [q for q in o.rain if q["near"] > 0], tt, *o.unit, secs, cv)
         if A["flash"] > 0.01:

@@ -484,6 +484,17 @@ class Impact:
                 q = Z @ np.array([x, y, 1.0])
                 return q[0] / q[2], q[1] / q[2]
             s.lights.on(page, ((yaw - s.yaw0) / s.gain * 1.3, (pitch - s.pitch0) / s.gain * 1.3), tt, secs, at, None, there, band, w)
+        if s.syrup and rest:                                                  # once all of it has landed it is poured over, and it is gone before the letters go
+            a = 1.0 if o.move == "stomp" else min((t - o.last - 0.15) / min(3.0, 0.5 * (o.leave - o.last)), 1.0)
+            b = there if o.move == "stomp" else 1 - ease((t - o.leave + 0.75) / 0.70)
+            if a > 0 and b > 0.01:
+                q = s.syrup.held(a, tt, secs)
+                q["drain"], q["gone"] = 1.05 * (1 - b), max(q["gone"], 1 - b)
+                q["flow"] *= 1.0 if b > 0.9 else b
+                q["tail"] = 0.0 if b > 0.97 else 1.0
+                page, wet = s.syrup.lay(page, s.unit[0], tt, secs, rise @ _flat(yaw, pitch, s.T / 2 + lift, w, h, s.far), "steady", q)
+                if tell:
+                    seen[:] = cv.max(seen, wet)
         if s.rain:
             moneyrain.draw(page, [q for q in s.rain if q["near"] > 0], tt, *s.unit, secs, cv)
         # ---- the lens: what is bright spills over, and the camera is thrown about
