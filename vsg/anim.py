@@ -135,7 +135,7 @@ LIVE.update({"liquid_grid": "the liquid flows in every shape", "liquid_page": "t
              "filled_letters": "the picture moves inside the letters", "foil_cone": "the rings run away behind the foil", "glass_orbs": "the light turns behind the glass",
              "love_foil": "the light wanders over the foil", "luck_foil": "the light wanders over the foil", "love_beams": "the beams swing round", "love_flowers": "the stems sway", "luck_prism": "the figure turns and its colours breathe"})
 LIVE.update({k: "the words run past behind the figure" for k in ("echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms")})
-LIVE.update({"heat_vision": "the people turn before the camera and the picture flickers", "copy_drag": "it turns on the glass while the lamp drags it along"})
+LIVE.update({"heat_vision": "the people turn before the camera and the picture flickers", "copy_drag": "it turns on the glass while the lamp drags it along", "head_forms": "the head turns, and is built or drawn anew from every side"})
 # Drawn at so many pictures a second and held in between, as old animation and old screens were (and so many times quicker to make)
 STEPS = {k: 12 for k, how in LIVE.items() if how in (_TURNS,) or k in ("dither_blobs", "cmyk_blobs", "city_poster", "flag_dither", "os_kit", "os_windows", "os_desktop", "os_goo", "os_melt", "wax_type", "blob_type", "melt_waves")}
 STEPS.update({k: 30 for k in LIVE if k.startswith("echo_")})                       # with a page behind that runs
@@ -148,7 +148,7 @@ STEPS["brick_mosaic"] = 12
 STEPS.update(brick_orbit=60, brick_isles=60, brick_echo=60, brick_burst=60, brick_skyline=60, brick_volt=60, brick_fire=60, brick_surge=60, brick_waves=60, brick_rain=60, brick_blob=60, brick_lava=60, brick_planets=60, brick_drift=60)      # held by the style itself, 8 or 12 times a second (bricks5.Film)
 STEPS.update(brick_rain=60, brick_frame=60, brick_kit=60, brick_alphabet=60, brick_sign=12, brick_map=12)                      # these glide, and loop
 STEPS.update(metal_volt=30, metal_laser=60, metal_blaze=30, grind_marbles=60, haze_marbles=60, grind_mirrors=60, dot_eyes=30, graf_lofi=15, grind_lofi=15, eye_swarm=30, clay_eyes=30, blob_orbit=30, blob_tumble=30, dream_hills=60, zoom_frames=60, fractal_dive=60, fractal_morph=60, fractal_grow=60, lava_classic=60, bend_tunnel=60, fractal_tunnel=60, grind_fractal=60, love_fractal=60, spook_fractal=60, frost_fractal=60, luck_fractal=60, egg_fractal=60, july_fractal=60, grind_lava=60, grind_drip=60, grind_slime=60, grind_pour=60, fractal_spiral=60, fractal_lace=60, orb_motion=60, ink_clowns=60, ink_friends=60, ink_words=60, flag_inks=60, liquid_mind=60, cmyk_blobs=60, dither_blobs=60, blob_type=60)                    # these glide; only their shapes change in steps (clay.py)
-STEPS.update(heat_vision=15, copy_drag=15)
+STEPS.update(heat_vision=15, copy_drag=15, head_forms=15)
 STEPS["tiny_signs"] = STEPS["sign_figures"] = 15
 STEPS["scribble_heads"] = 8                                                   # as if drawn by hand, one picture after another
 STEPS["soft_orbs"] = STEPS["foil_letters"] = STEPS["glass_orbs"] = STEPS["love_foil"] = STEPS["luck_foil"] = 15

@@ -285,6 +285,13 @@ class RenderParams:
     ug_grit: float = 1.0        # underground styles, 1 = as designed: how rough the print is (0 - 3)
     ug_bleed: float = 1.0        # underground styles, 1 = as designed: how far ink soaks into the paper (0 - 2.6)
     ug_curl: float = 1.0        # underground styles, 1 = as designed: how much flames curl (0 - 3)
+    ug_brow: str = "auto"   # underground.OPTIONS
+    ug_c_form: str = "auto"   # underground.OPTIONS
+    ug_c_toy: str = "auto"   # underground.OPTIONS
+    ug_glasses: str = "auto"   # underground.OPTIONS
+    ug_head: str = "auto"   # underground.OPTIONS
+    ug_made: str = "auto"   # underground.OPTIONS
+    ug_view: str = "auto"   # underground.OPTIONS
     ug_c_beast: str = "auto"   # underground.OPTIONS
     ug_c_chrome: str = "auto"   # underground.OPTIONS
     ug_c_copy: str = "auto"   # underground.OPTIONS

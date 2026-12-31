@@ -216,13 +216,48 @@ def _form(p):
     return d
 
 
+HEADS = {"ultimate": "Ultimate", "strong": "Strong brow", "first": "Original"}      # the reference head, and two others made from it
+_MOVED = {}
+
+
+def _moved(p, shape):
+    """The places p, moved so that the reference head takes on another shape."""
+    from . import headform as h
+    if shape not in _MOVED:
+        import base64
+        import zlib
+        a = np.frombuffer(zlib.decompress(base64.b64decode(h.MOVED[shape])), np.int8).reshape(3, *h.MOVE_SIZE)
+        _MOVED[shape] = (a.astype(F32) / 1000).reshape(3, -1)
+    G, n = _MOVED[shape], h.MOVE_SIZE
+    q = p - V(*h.MOVE_LOW).astype(F32)
+    q[:, 0] = np.abs(p[:, 0])
+    q = np.clip(q / F32(h.MOVE_CELL), 0, V(n[0] - 1.001, n[1] - 1.001, n[2] - 1.001).astype(F32))
+    i = q.astype(np.int32)
+    f = q - i
+    at, w = (i[:, 0] * n[1] + i[:, 1]) * n[2] + i[:, 2], np.zeros((3, len(p)), F32)
+    for a in (0, 1):
+        for b in (0, 1):
+            for c in (0, 1):
+                w += G[:, at + (a * n[1] + b) * n[2] + c] * ((f[:, 0] if a else 1 - f[:, 0]) * (f[:, 1] if b else 1 - f[:, 1]) * (f[:, 2] if c else 1 - f[:, 2]))
+    w = w.T
+    w[:, 0] *= np.sign(p[:, 0])
+    return p - w
+
+
+def reference_head(p, shape="ultimate"):
+    """THE REFERENCE HEAD of this app: how far every place p (n x 3) is from its skin, down to the shoulders. Only the bare shape.
+    What is worn on it comes apart from it and is laid on: brows(p, skin), hair(p, kind, skin), beard(p, skin), shades(p).
+    shape: one of HEADS. It stands with the tip of its nose at about (0, -0.17, 0.69), its eyes at y 0.05 and its crown at y 0.80. x: to the side, y: up, z: forward."""
+    return head(p if shape not in HEADS or shape == "ultimate" else _moved(p, shape))
+
+
 def _bust(p):
     """The neck and shoulders under the modelled head."""
     s = sym(p)
     y = p[:, 1]
     low = np.clip(-0.72 - y, 0, 0.6)
-    z = p[:, 2] + 0.164 - 0.10 * (y + 0.72)
-    a, b = 0.388 + 0.13 * low, 0.376 + 0.055 * low
+    z = p[:, 2] + 0.190 - 0.10 * (y + 0.72)
+    a, b = 0.392 + 0.13 * low, 0.410 + 0.055 * low
     k = np.sqrt((p[:, 0] / a) ** 2 + (z / b) ** 2) + 1e-6
     d = (k - 1) * np.sqrt(p[:, 0] ** 2 + z ** 2) / k * 0.96                                     # an oval column
     d = smin(d, cone(s, (0.24, -0.86, -0.32), (0.92, -1.20, -0.24), 0.17, 0.17), 0.16)          # up to the shoulders
@@ -327,9 +362,7 @@ def shades(p):
 def _hair(p, kind="crop"):
     s = sym(p)
     n = 0.006 * np.sin(p[:, 0] * 95 + 5 * np.sin(p[:, 2] * 9)) * np.sin(p[:, 1] * 40 + p[:, 0] * 23) + 0.010 * np.sin(p[:, 0] * 13 + p[:, 1] * 9)
-    if kind == "none":                                                                       # only the eyebrows
-        d = None
-    elif kind == "mohawk":
+    if kind == "mohawk":
         d = ell(p, (0, 0.64, -0.08), (0.055, 0.42, 0.62)) + 0.02 * np.sin(p[:, 2] * 30) + n
     elif kind == "buzz":                                                                     # clipped short, straight over the forehead and down before the ears
         ax = s[:, 0]
@@ -352,28 +385,29 @@ def _hair(p, kind="crop"):
         if kind == "long":
             d = smin(d, smax(ell(p, (0, -0.22, -0.26), (0.58, 0.93, 0.42)), p[:, 2] - 0.10 + 0.3 * np.abs(p[:, 0]) - 0.2, 0.05), 0.10)
         d = d + n
-    s = s + V(0, DROP, 0).astype(F32)
-    br = smin(cone(s, (0.072, 0.146, 0.578), (0.215, 0.168, 0.538), 0.026, 0.027), cone(s, (0.215, 0.168, 0.538), (0.330, 0.128, 0.430), 0.027, 0.012), 0.02)
-    br = br + 0.0012 * np.sin(s[:, 0] * 210 - p[:, 1] * 120)
-    return br if d is None else np.minimum(d, br)
+    return d
+
+
+def brows(p, skin):
+    """Eyebrows, to lay on the reference head when they are wanted; skin: how far off that is."""
+    ax, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
+    k = np.clip((ax - 0.072) / 0.262, 0, 1)                                                  # 0 at the nose, 1 at the temple: full, then thinner to a point
+    mid = 0.146 + 0.050 * np.sin(k * 2.3) - 0.034 * k
+    half = 0.027 * np.sqrt(np.clip(k / 0.10, 0, 1)) * (1 - k ** 2.2) ** 0.8 + 0.0035 * np.sin(ax * 230 - y * 160)
+    d = np.maximum(np.abs(y - mid) - half, np.maximum(np.abs(ax - 0.203) - 0.131, 0.12 - z))
+    return smax(skin - 0.007 + 0.001 * np.sin(p[:, 0] * 190 - y * 130), d, 0.008)
 
 
 def _on(p, skin, kind):
-    """Hair and eyebrows that lie on the modelled head."""
+    """Hair that lies on the modelled head."""
     s, y, z = sym(p), p[:, 1], p[:, 2]
     ax = s[:, 0]
-    bx = np.clip((ax - 0.075) / 0.255, 0, 1)                                                 # eyebrows: thick, straight, thinner outwards
-    mid = 0.148 + 0.050 * np.sin(bx * 2.3) - 0.030 * bx
-    br = np.maximum(np.abs(y - mid) - (0.027 - 0.016 * bx ** 2), np.maximum(np.abs(ax - 0.202) - 0.130, 0.12 - z))
-    br = smax(skin - 0.013 + 0.0015 * np.sin(p[:, 0] * 190 - y * 130), br, 0.012)
-    if kind == "none":
-        return br
-    ears = ell(s, (0.578, -0.063, -0.202), (0.150, 0.240, 0.166))
+    ears = ell(s, (0.585, -0.055, -0.224), (0.160, 0.255, 0.180))
     line = np.interp(z, (-0.78, -0.40, -0.25, -0.09, -0.01, 0.07, 0.15, 0.24, 0.33, 0.42), (-0.37, -0.335, -0.10, -0.12, -0.11, 0.06, 0.24, 0.375, 0.465, 0.49)).astype(F32)
     line = line + 0.05 * np.exp(-((ax - 0.27) / 0.07) ** 2) * (z > 0.2)                      # a little further back over the temples
     deep = {"buzz": 0.016, "swept": 0.030, "crop": 0.040, "long": 0.055, "mohawk": 0.0}[kind]
     if kind == "mohawk":
-        return np.minimum(br, _hair(p, kind))
+        return _hair(p, kind)
     if kind == "buzz":
         n = 0.0016 * np.sin(p[:, 0] * 190 + 3 * np.sin(y * 50)) * np.sin(y * 170 + z * 150)
     else:
@@ -386,7 +420,7 @@ def _on(p, skin, kind):
         d = smin(d, smax(t, ax - 0.44, 0.08), 0.05)
     if kind == "long":
         d = smin(d, smax(ell(p, (0, -0.22, -0.34), (0.62, 0.95, 0.46)), z + 0.02 + 0.3 * ax, 0.05), 0.08) + n
-    return np.minimum(d, br)
+    return d
 
 
 def hair(p, kind="crop", skin=None):

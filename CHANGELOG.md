@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.319.0
+
+- **New style: 3D heads made of something else** (Underground): built from toy bricks with studs, in halftone dots, engraved lines, contour slices, a glowing net or flat bands of color. From the front, the side or in between, with or without sunglasses, hair, beard and eyebrows. In videos they turn, and are built or drawn anew from every side.
+- **A much truer head**, fitted to 3D scans, in the heat camera and the dragged photocopies as well. "Which head" offers three: Ultimate, Strong brow and Original.
+- Eyebrows are now a choice of their own ("Eyebrows"), and off at first.
+
 ## 1.318.0
 
 - **Real datamoshing for metal logos, in videos only** ("Real datamosh (videos only)" in the options of the metal logos). Nothing is imitated here: a video codec loses its whole picture and drags a part of your logo along with motion that isn't its own.

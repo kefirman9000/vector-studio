@@ -560,17 +560,20 @@ def _moment(d):
 
 HEADS = {"long": ("long", False, False), "mohawk": ("mohawk", True, False)}      # (hair, sunglasses, beard)
 HEADS.update({f"{k}_{w}": ({"buzz": "buzz", "hair": "swept", "both": "swept"}.get(w, "none"), k == "shades", w in ("beard", "both")) for k in ("shades", "bare") for w in ("none", "buzz", "hair", "beard", "both")})
+BROWS = {"auto": "None", "on": "Yes"}
 GROWN = {"none": "None", "buzz": "Buzz cut", "hair": "Hair", "beard": "Beard", "both": "Hair and beard"}
 
 
 def _head(kind):
-    """A head as one solid, and what a place on it belongs to: 0 skin, 1 hair, 2 glasses, 3 beard."""
+    """The reference head and what it wears as one solid, and what a place on it belongs to: 0 skin, 1 hair and eyebrows, 2 glasses, 3 beard."""
     cut, glasses, beard = HEADS[kind]
-    names = [0, 1] + [2] * glasses + [3] * beard
+    brows, shape = _pick("ug_brow", "auto") == "on", _pick("ug_head", "auto")
+    worn = [(1, lambda p, skin: S.hair(p, cut, skin))] * (cut != "none") + [(1, S.brows)] * brows + [(2, lambda p, skin: S.shades(p))] * glasses + [(3, S.beard)] * beard
+    names = [0] + [q[0] for q in worn]
 
     def solids(p):
-        skin = S.head(p, cut == "long")
-        return np.stack([skin, S.hair(p, cut, skin)] + [S.shades(p)] * glasses + [S.beard(p, skin)] * beard)
+        skin = S.head(p, True) if cut == "long" else S.reference_head(p, shape)
+        return np.stack([skin] + [q[1](p, skin) for q in worn])
 
     def which(at, mask):
         out = np.full(mask.shape, -1)
@@ -582,7 +585,7 @@ def _head(kind):
 def _heat_head(R, rng, kind, rot, sc, at):
     """(how warm, where) of a head: bare skin is hot, the nose, hair, clothes and glasses are not."""
     f, which = _head(kind)
-    o = S.look(f, R, rot, sc, at, key=kind if anim.t() is not None else None)
+    o = S.look(f, R, rot, sc, at, key=(kind, _pick("ug_brow", "auto"), _pick("ug_head", "auto")) if anim.t() is not None else None)
     w, P, m = which(o["at"], o["mask"]), o["at"], o["mask"]
     x, y, z = P[..., 0], P[..., 1] + S.DROP, P[..., 2]
     ax = np.abs(x)
@@ -801,7 +804,7 @@ def _gray3(R, k, grown="none", night=False):
     f, rot, sc, at = {"skull": (S.skull, S.rx(-0.05), 0.88, (0, -0.16)), "skull2": (lambda p: S.skull(p, 0.05), S.ry(-0.50) @ S.rx(-0.06), 0.88, (-0.02, -0.16)), "head": (_head("shades_" + grown)[0], S.ry(-0.55) @ S.rx(0.08), 0.92, (0.02, -0.02)),
                       "side": (_head("shades_" + grown)[0], S.ry(-1.42) @ S.rx(0.03), 0.94, (-0.02, -0.02)), "punk": (_head("mohawk")[0], S.ry(-0.85), 0.86, (0.05, 0.12)), "horns": (hand, S.ry(0.2) @ S.rz(0.06), 0.95, (0.0, 0.18)), "peace": (hand, S.ry(0.3) @ S.rz(-0.08), 0.95, (0.0, 0.18)), "claw": (hand, S.ry(-0.45) @ S.rz(-0.1), 0.95, (0.02, 0.16)),
                       "reach": (hand, S.ry(0.35), 0.86, (0.05, 0.08)), "point": (hand, S.ry(0.2) @ S.rz(0.05), 0.95, (0.0, 0.18)), "open": (hand, S.ry(-0.3), 0.90, (0.05, 0.12))}[k]
-    o = S.look(f, R, pose @ rot, sc, (at[0], at[1] - up), key={"head": "shades_" + grown, "side": "shades_" + grown, "punk": "mohawk"}.get(k, k) if anim.t() is not None else None)
+    o = S.look(f, R, pose @ rot, sc, (at[0], at[1] - up), key=({"head": "shades_" + grown, "side": "shades_" + grown, "punk": "mohawk"}.get(k, k), (_pick("ug_brow", "auto"), _pick("ug_head", "auto")) if k in ("head", "side", "punk") else "") if anim.t() is not None else None)
     g = np.clip(o["shade"], 0, 1.2)
     if k in ("head", "side", "punk"):
         w = _head("mohawk" if k == "punk" else "shades_" + grown)[1](o["at"], o["mask"])
@@ -1316,7 +1319,9 @@ def charm_tray(rng, W, H, pal=None):
 
 
 STYLES = {"cyber_sigil": "Cyber sigils (thorny emblems)", "chrome_thorns": "Chrome thorns (liquid metal emblems)", "ink_bleed": "Bleeding ink signs", "lick_flames": "Hot rod flames, burning hearts", "wire_hearts": "Barbed wire hearts, crosses and stars",
-          "heat_vision": "Heat camera (people, hands, crowds)", "copy_drag": "Dragged photocopies (skulls, hands, heads)", "gem_studs": "Rhinestone pictures", "night_moth": "Night moths with the moon", "scratch_beasts": "Ugly little beasts", "charm_tray": "Trays of shiny charms"}
+          "heat_vision": "Heat camera (people, hands, crowds)", "copy_drag": "Dragged photocopies (skulls, hands, heads)", "gem_studs": "Rhinestone pictures", "night_moth": "Night moths with the moon", "scratch_beasts": "Ugly little beasts", "charm_tray": "Trays of shiny charms",
+          "head_forms": "3D heads from toy bricks, dots, lines .."}
+from .headart import MADE, SEEN as VIEWS, TOYS, INKED, head_forms  # noqa: E402,F401
 GENERATORS = {k: globals()[k] for k in STYLES}
 
 _EMBLEM = (("lt_spikes", "Spikes"), ("lt_wings", "Horns & wings"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness"))
@@ -1326,15 +1331,17 @@ DIALS = {"cyber_sigil": _EMBLEM + (_GRIT,), "chrome_thorns": _EMBLEM + (_GRIT,),
          "wire_hearts": (("lt_spikes", "How many barbs"), ("lt_wings", "Barb length"), ("lt_weight", "Wire thickness"), ("lt_drips", "Rose size"), ("lt_wild", "Bent wire"), _GRIT),
          "heat_vision": (("lt_spikes", "How many people"), ("lt_weight", "Heat"), ("lt_wild", "Slipped lines"), ("ug_grit", "Camera noise")), "copy_drag": (("lt_wild", "Drag"), ("lt_weight", "Darkness"), _GRIT),
          "gem_studs": (("lt_weight", "Stone size"), ("lt_spikes", "Sparkle"), ("lt_wild", "Loose stones"), _GRIT), "night_moth": (("lt_weight", "Markings"), ("lt_wild", "Torn edges"), _GRIT),
-         "scratch_beasts": (("lt_spikes", "How many"), ("lt_weight", "Line thickness"), ("lt_wild", "Messiness"), _GRIT), "charm_tray": (("lt_weight", "Charm size"), ("lt_wild", "Tilt"), _GRIT)}
+         "scratch_beasts": (("lt_spikes", "How many"), ("lt_weight", "Line thickness"), ("lt_wild", "Messiness"), _GRIT), "charm_tray": (("lt_weight", "Charm size"), ("lt_wild", "Tilt"), _GRIT), "head_forms": (("lt_weight", "Size and thickness"), _GRIT)}
 ALL_DIALS = _EMBLEM + (("ug_bleed", "Bleed"), ("ug_curl", "Curl"), _GRIT)                    # for the category as a whole
 
 _all = lambda names: {"auto": "Random", **names}
 _cols = lambda key, table: (key, "Colors", {"auto": "Random", **{n: n for n in table}})
+_HEAD = ("ug_head", "Which head", {"auto": S.HEADS["ultimate"], **{k: v for k, v in S.HEADS.items() if k != "ultimate"}})
 OPTIONS = (
     (("cyber_sigil",), [("ug_plan", "Shape", _all(PLANS)), _cols("ug_c_sigil", SIGIL)]), (("chrome_thorns",), [("ug_plan", "Shape", _all(PLANS)), _cols("ug_c_chrome", METALS)]), (("ink_bleed",), [("ug_sign", "Shape", _all(SIGNS)), _cols("ug_c_ink", INKS)]),
-    (("lick_flames",), [("ug_fire", "Layout", _all(BLAZES)), _cols("ug_c_fire", FIRES)]), (("wire_hearts",), [("ug_wire", "Shape", _all(BENDS)), _cols("ug_c_wire", WIRES)]), (("heat_vision",), [("ug_seen", "What is seen", _all(SEEN)), ("ug_grown", "Hair and beard (heads)", _all(GROWN)), _cols("ug_c_heat", HEAT)]),
-    (("copy_drag",), [("ug_copied", "What is copied", _all(COPIED)), ("ug_grown", "Hair and beard (heads)", _all(GROWN)), _cols("ug_c_copy", COPIES)]), (("gem_studs",), [("ug_gem", "Picture", _all(SET)), _cols("ug_c_gem", GEMS)]), (("night_moth",), [("ug_wing", "Wings", _all(WINGS)), _cols("ug_c_moth", MOTHS)]),
+    (("lick_flames",), [("ug_fire", "Layout", _all(BLAZES)), _cols("ug_c_fire", FIRES)]), (("wire_hearts",), [("ug_wire", "Shape", _all(BENDS)), _cols("ug_c_wire", WIRES)]), (("heat_vision",), [("ug_seen", "What is seen", _all(SEEN)), ("ug_grown", "Hair and beard (heads)", _all(GROWN)), ("ug_brow", "Eyebrows (heads)", BROWS), _HEAD, _cols("ug_c_heat", HEAT)]),
+    (("copy_drag",), [("ug_copied", "What is copied", _all(COPIED)), ("ug_grown", "Hair and beard (heads)", _all(GROWN)), ("ug_brow", "Eyebrows (heads)", BROWS), _HEAD, _cols("ug_c_copy", COPIES)]), (("gem_studs",), [("ug_gem", "Picture", _all(SET)), _cols("ug_c_gem", GEMS)]), (("night_moth",), [("ug_wing", "Wings", _all(WINGS)), _cols("ug_c_moth", MOTHS)]),
     (("scratch_beasts",), [_cols("ug_c_beast", CRAYONS)]), (("charm_tray",), [("ug_laid", "Laid out", _all(LAID)), _cols("ug_c_tray", TRAYS)]),
+    (("head_forms",), [("ug_made", "Made of", _all(MADE)), ("ug_view", "Turned", _all(VIEWS)), ("ug_glasses", "Sunglasses", {"auto": "Random", "on": "Yes", "off": "No"}), ("ug_grown", "Hair and beard (heads)", _all(GROWN)), ("ug_brow", "Eyebrows (heads)", BROWS), _HEAD, _cols("ug_c_toy", TOYS), _cols("ug_c_form", INKED)]),
 )
 KEYS = sorted({row[0] for _, rows in OPTIONS for row in rows})
