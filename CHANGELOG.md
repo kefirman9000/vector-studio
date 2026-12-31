@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.328.0
+
+- **Bling lettering: the syrup pours like it would from a real cup.** It lies low and level along the lower edge, runs over the lip and stretches down to the word. The cup is a little smaller and less tipped over, so more of the stream is seen.
+
 ## 1.327.0
 
 Seven more toy brick styles, all in stop motion (or smooth, if you like).

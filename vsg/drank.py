@@ -299,6 +299,8 @@ class Syrup:
         m, x1, y1 = o.m, o.x1 / o.k, o.y1 / o.k
         o.ch = min(0.38 * m, max(0.27 * m, 0.95 * (y1 + 0.02 * m)))
         o.roll = o.dir * math.radians(g.uniform(110, 118))
+        if o.d.get("real"):                                                   # as a hand would tip it: a little past level
+            o.ch, o.roll = 0.84 * o.ch, o.roll * 0.92
         C = Cup(0, 0, o.ch, o.roll, LOOK)
         lx, ly, _w = C.lip()
         y = max(0.02 * m - min(q[1] for q in C.side(0.03)), y1 - 0.13 * m - ly)      # its lip a little above the letters, all of it on the page
@@ -373,7 +375,7 @@ class Syrup:
                 B.append((mx + (q[0] - mx) * f, q[1]))
         wob = max(1, round(s.get("secs", 6) * 1.4))
         thin = (0.056, 0.095, 0.135)[o.fat] * o.u + 0.006 * o.m * o.k
-        half = max(half, 0.8 * thin) if o.fat else half
+        half = max(half, 0.8 * thin) if o.fat and not o.d.get("real") else min(half, thin) if o.d.get("real") else half
         for i in range(n + 1):
             q = a + (b - a) * i / n
             v = q ** 1.5
@@ -525,7 +527,7 @@ class Syrup:
         out = []
         for i in range(9):
             q = i / 8
-            yy = y - (0.125 - 0.115 * q) * C.h
+            yy = y - ((0.125 - 0.115 * q) if not o.d.get("real") else (0.080 - 0.055 * q)) * C.h
             X = [a[0] + (b[0] - a[0]) * (yy - a[1]) / (b[1] - a[1]) for a, b in zip(E, E[1:] + E[:1]) if (a[1] - yy) * (b[1] - yy) < 0]
             if len(X) >= 2:
                 out.append((go((min(X), yy)), go((max(X), yy))))
@@ -538,8 +540,11 @@ class Syrup:
         h, t = C.h, s["t"]
         inner = [C.at(TAU * i / 120, 0.349, 0.0) for i in range(120)]
         top, foot = min(q[1] for q in inner), max(q[1] for q in inner)
-        a = 0.40 + 0.24 * s["flow"]
-        a = a + (0.97 - a) * (1 - ease((s["tip"] - 0.45) / 0.50)) if s.get("full") else a * ease((s["tip"] - 0.40) / 0.45)
+        if o.d.get("real"):                                                   # what is left runs along the lower wall to the lip, no higher than it has to stand to get over it
+            a = ease((s["tip"] - 0.62) / 0.34) * (0.075 + 0.085 * s["flow"]) * (1.0 if s.get("full") or s["flow"] > 0 else 0.0)
+        else:
+            a = 0.40 + 0.24 * s["flow"]
+        a = a if o.d.get("real") else a + (0.97 - a) * (1 - ease((s["tip"] - 0.45) / 0.50)) if s.get("full") else a * ease((s["tip"] - 0.40) / 0.45)
         if a < 0.03:
             return None, []
         x, level = sum(q[0] for q in inner) / len(inner), foot - (foot - top) * a
@@ -556,12 +561,17 @@ class Syrup:
         if not Q:
             return None, []
         wall = RAMP[o.kind][3]
+        if o.d.get("real"):                                                   # level from wall to wall, a line of light where it touches the far one; what runs out lies over it
+            ramp = RAMP[o.kind]
+            return max(under(0.020, 0.0) or Q, key=len), [(R, c) for R, c in ((under(-0.016, 0.006), mix(FOAM[0], wall, 0.30)), (under(0.0, 0.006), ramp[4]), (under(0.007, 0.004), ramp[2]), (under(0.022, 0.0), mix(ramp[1], ramp[2], 0.6))) if R]
         return max(Q, key=len), [(R, c) for R, c in ((under(-0.050, 0.022), mix(FOAM[1], wall, 0.22)), (under(-0.026, 0.022), mix(FOAM[0], wall, 0.42))) if R]
 
     def pool(o, C, s):
         """What is seen of it in the cup: level, as it always lies, from the far wall to the lip; it covers the root of what falls."""
         e = ease((s["tip"] - 0.40) / 0.45)
         ramp, h, t = RAMP[o.kind], C.h, s["t"]
+        if o.d.get("real"):                                                   # (upright it stands too deep in it to be seen from here)
+            return []
         if s.get("full") and s["tip"] < 0.45:                                 # still upright, and full
             rim_, out = C.ring(0.351, 0.0, 60), []
             for q, c in ((1.0, ramp[1]), (0.93, ramp[2]), (0.78, ramp[3])):
@@ -866,7 +876,7 @@ def plan(own, lines, p, rolled="cup", colour="purple"):
     ride = pick("bl_ride", "with" if p.word_set >= 29 else "still")
     params.note(bl_blobs=fat, bl_ride=ride)
     params.note(bl_drank=col, bl_cups=cups, bl_drips=far, bl_pours=show, bl_clear=clear)
-    return dict(ride=ride == "with", soft=p.word_set >= 27, blobs=fat, clear=clear == "clear", own=own, lines=lines, cup=kind == "cup", colour=col if col in RAMP else "purple", double=cups == "double", far=far if far in FAR and far != "auto" else "middle", show=show if show in ("story", "steady") else "story", dir=g.choice([-1, 1]))
+    return dict(real=p.word_set >= 30, ride=ride == "with", soft=p.word_set >= 27, blobs=fat, clear=clear == "clear", own=own, lines=lines, cup=kind == "cup", colour=col if col in RAMP else "purple", double=cups == "double", far=far if far in FAR and far != "auto" else "middle", show=show if show in ("story", "steady") else "story", dir=g.choice([-1, 1]))
 
 
 def shapes(d, W, H, doc=None):
