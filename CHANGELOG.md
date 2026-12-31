@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.335.0
+
+Six more toy brick styles, made for videos in endless loops (they make pictures too).
+
+- **A flight through a tunnel of bricks**: square, six-sided or eight-sided.
+- **A vortex**: loose bricks that spiral into the middle. **Rings** of bricks that turn against each other, like a mandala.
+- **Stairs without end** with bricks that hop down them; **bars of bricks that bounce to a beat**; **a board whose pieces flip** from picture to picture (hearts, smileys, stars, bolts, flowers, rainbows).
+
 ## 1.334.0
 
 Eight more toy brick styles.
