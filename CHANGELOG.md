@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.332.0
+
+- **Bling lettering: the drips really drip**, like those of the lava and honey logos. A lump runs down in every one of them, its end swells, sinks and draws a thread; the thread tears, the drop falls, small beads follow it, and what is left springs back and gathers again. Each at its own time. What falls from the upper line goes into the syrup on the lower one.
+- Pictures show the drips at different moments too: some hang, some stretch, some have just let go.
+
 ## 1.331.0
 
 Seven more toy brick styles, of nothing but bricks: the clouds, the smoke and the fire too.

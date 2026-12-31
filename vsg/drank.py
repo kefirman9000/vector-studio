@@ -433,6 +433,100 @@ class Syrup:
             B.append((x + w, y))
         return A + B[::-1]
 
+    def dripping(o, M, fill, s, q, u, L, there, no):
+        """One drip and its life: a lump runs down in it, its end swells, sinks and draws a thread, the thread tears, the drop falls, and what is left springs back.
+        In a picture every one of them is at another moment of it."""
+        cv, t = o.cv, s["t"]
+        x, y, long, w, own, side, fast = q
+        secs = s.get("secs", 6)
+        n = max(1, round(secs / 3.6 * fast)) if t is not None else 1
+        p = ((t or 0.0) * n + own * 7.31) % 1.0
+        T = secs / n if t is not None else 3.4                                # how long one round of it takes
+        over = long > 0.9 * u                                                 # past the foot of the letters it hangs free; on their fronts it runs
+        y0, drain = y, s["drain"]
+        if drain > 0:
+            y0 += drain * 1.6 * u * fast
+            L += drain * 1.1 * u * fast * there
+        if there < 0.05 or L < 0.5 * w:
+            return
+        A, B, C = 0.52, 0.76, 1.0                                             # it gathers until A, stretches until B, and springs back
+        free = there > 0.6 and drain < 0.25                                   # (only once it has run down does it let go)
+        sure = ease((there - 0.6) / 0.3) * ease((0.25 - drain) / 0.10)             # (nothing comes or goes at a stroke)
+        reach = min(0.70 * u, 6.0 * w) * (1.0 if over else 0.75) * (0.2 + 0.8 * sure)
+        base, much = 0.80 * L, 0.0                                            # how far its end hangs, and how far it has been drawn out from there
+        bulb, neck, lump = 1.12 * w, 0.72 * w, None
+        if p < A:
+            e = ease(p / A)
+            base += 0.20 * L * e
+            bulb *= 0.92 + 0.36 * e
+            lump = (0.05 + 0.95 * (p / A) ** 1.4, 0.42 * w * math.sin(math.pi * min(1.0, p / A)) ** 0.7)
+        elif free and p < B:
+            e = (p - A) / (B - A)
+            base = L
+            much = reach * (0.18 * e + 0.82 * e ** 2.6)
+            bulb *= 1.28
+            neck *= 1 - 0.93 * ease(e) ** 0.8
+        elif free:
+            v = (p - B) * T
+            back = math.exp(-v / 0.16) * math.cos(7.0 * v)
+            base = 0.80 * L + (0.20 * L) * math.exp(-v / 0.5) + 0.45 * reach * back * (v < 0.30 or back > 0)
+            bulb *= 0.62 + 0.30 * ease(v / 0.7)
+            neck *= 0.30 + 0.70 * ease(v / 0.45)
+        else:
+            base = L * (1.0 - 0.20 * ease((p - A) / (C - A)))
+            bulb *= 1.28 - 0.36 * ease((p - A) / (C - A))
+        end = y0 + base + much - bulb                                         # the middle of its round end
+        end = max(y0 + 0.25 * w, end)
+        x2 = x + 0.25 * side * w
+        P, Q, m = [], [], 40
+        tall = max(1e-6, end - y0)
+        for i in range(m + 1):
+            f = i / m
+            yy = y0 + tall * f
+            a, b = (yy - y0) / w, (end - yy) / bulb
+            thick = 0.78 * w                                                  # of what runs down; from where it is drawn out it gets thinner and thinner
+            if much > 0 or p >= B:
+                k = min(1.0, max(0.0, (yy - y0 - 0.55 * base) / max(1.0, 0.45 * base + much)))
+                thick = thick + (neck - thick) * ease(k * 1.25)
+            hw = thick + (0.95 * w * math.exp(-(a / 0.95) ** 2) if drain <= 0 else -0.30 * w * math.exp(-(a / 1.2) ** 2))
+            if lump:
+                hw += lump[1] * math.exp(-((yy - y0 - lump[0] * tall) / (1.5 * w)) ** 2)
+            hw += max(0.0, bulb * 0.985 - thick) * math.exp(-(b / (1.0 + 0.9 * min(1.0, much / (2 * w)))) ** 2)
+            xx = x + (x2 - x) * f
+            P.append((xx - hw, yy))
+            Q.append((xx + hw, yy))
+        fill(P + Q[::-1])
+        dot = lambda cx, cy, rx, ry: cv.ellipse(M, (round(cx * 16), round(cy * 16)), (max(1, round(rx * 16)), max(1, round(ry * 16))), 0, 0, 360, 1, -1, cv.LINE_8, 4)
+        dot(x2, end, bulb, bulb)
+        if free and p >= B:                                                   # the drop on its way
+            v = (p - B) * T
+            speed = 0.95 * o.h * (1.0 if over else 0.42)
+            fall = 0.9 * u * v * (1.0 if over else 0.6) + speed * v * v
+            r0 = 1.12 * 1.28 * w * (0.95 - 0.07 * min(1.0, 4 * v)) * sure
+            yy = y0 + L + reach - 1.12 * 1.28 * w + fall
+            stop = o.h + 4 * w
+            if no + 1 < len(o.L):                                             # it goes into what lies on the line below
+                q = o.L[no + 1]
+                i = min(o.w - 1, max(0, int(x2)))
+                if q["top"][i] < o.h and q["top"][i] > y0 + L + reach - 0.5 * w:      # (unless it hangs past that already)
+                    stop = float(q["top"][i]) + 0.4 * w
+            long_ = 1 + min(0.55, 0.9 * fall / u) * math.exp(-3.0 * v) + (0.0 if over else 0.25)      # drawn out behind at first, then round
+            long_ = 1 + (long_ - 1) * min(1.0, max(0.0, (stop - yy) / (3.0 * r0 + 1)))                 # (it goes in round)
+            if yy < stop and r0 > 1:
+                k = 26
+                L_ = []
+                for i in range(k):
+                    a = TAU * i / k
+                    c, z = math.cos(a), math.sin(a)
+                    up = max(0.0, -z)
+                    L_.append((x2 + r0 * c * (1 - 0.55 * (long_ - 1) * up * up), yy + r0 * z * (1 + (long_ - 1) * 1.9 * up * up)))
+                fill(L_)
+            if v < 0.9:                                                       # and what the thread leaves behind: a bead or two that follow it
+                for j, (k, z) in enumerate(((0.30, 0.55), (0.20, 0.30))):
+                    y3 = y0 + L + reach * z + 0.55 * u * v * (0.6 + z) + speed * v * v * 0.92
+                    if y3 < min(stop, yy - 1.2 * r0) and y3 > end + bulb:
+                        dot(x2, y3, k * r0, 1.25 * k * r0)
+
     def field(o, s, lip=None):
         """(where it is, how light it is) on a small page. lip: where it leaves the cup, on this page."""
         cv, U, calm = o.cv, o.u, o.d.get("calm")
@@ -466,6 +560,9 @@ class Syrup:
                 L = long * r * g
                 y0 = y
                 drop = None
+                if o.d.get("drip"):
+                    o.dripping(M, fill, s, (x, y, long, w, own, side, fast), u, L, r * g, no)
+                    continue
                 if t is not None:                                             # it hangs, swells, and lets a drop go now and then
                     n = max(1, round(s.get("secs", 6) / 4.5 * fast))
                     p = (t * n + own) % 1.0
@@ -948,7 +1045,7 @@ def plan(own, lines, p, rolled="cup", colour="purple"):
     ride = pick("bl_ride", "with" if p.word_set >= 29 else "still")
     params.note(bl_blobs=fat, bl_ride=ride)
     params.note(bl_drank=col, bl_cups=cups, bl_drips=far, bl_pours=show, bl_clear=clear)
-    return dict(calm=p.word_set >= 31, real=p.word_set >= 30, ride=ride == "with", soft=p.word_set >= 27, blobs=fat, clear=clear == "clear", own=own, lines=lines, cup=kind == "cup", colour=col if col in RAMP else "purple", double=cups == "double", far=far if far in FAR and far != "auto" else "middle", show=show if show in ("story", "steady") else "story", dir=g.choice([-1, 1]))
+    return dict(drip=p.word_set >= 33, calm=p.word_set >= 31, real=p.word_set >= 30, ride=ride == "with", soft=p.word_set >= 27, blobs=fat, clear=clear == "clear", own=own, lines=lines, cup=kind == "cup", colour=col if col in RAMP else "purple", double=cups == "double", far=far if far in FAR and far != "auto" else "middle", show=show if show in ("story", "steady") else "story", dir=g.choice([-1, 1]))
 
 
 def shapes(d, W, H, doc=None):
