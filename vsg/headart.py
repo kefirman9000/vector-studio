@@ -1,6 +1,7 @@
 """The reference head (vsg/sculpt.py) made of something else, for the Underground: built from toy bricks, drawn in dots, engraved, sliced into contours, as a glowing
 net or in flat bands of colour. It is a solid: in videos it turns and is drawn anew from every side."""
 import math
+import random
 
 import numpy as np
 
@@ -8,7 +9,7 @@ from . import anim
 from . import retro3d  # noqa: F401  (must come first: the modules below are taken in by it)
 from . import sculpt as S
 from .core import Doc, Path, Shape, circle, mix, polygon
-from .ugkit import Ras, ramp, wear
+from .ugkit import Ras, ramp, specks
 
 MADE = {"bricks": "Toy bricks", "dots": "Halftone dots", "engraved": "Engraved lines", "slices": "Contour slices", "net": "Glowing net", "bands": "Flat bands of color"}
 SEEN = {"quarter": "Three quarters", "front": "From the front", "side": "From the side"}
@@ -19,13 +20,21 @@ INKED = {"Ink": ("#F1ECE0", "#17181C", "#F1ECE0", "#E4472B"), "Navy": ("#F4E9D2"
          "Rust": ("#1C1210", "#FF7A3C", "#7A2A1B", "#FFE0B0"), "Rose": ("#3A0D22", "#FFB3C7", "#D23A6E", "#FFF1E6"), "Mint": ("#E4F3EA", "#14463A", "#8FD3B6", "#F26B4E")}
 
 
-def _head(shape, grown, glasses, brows, thick=0.0):
+def _alone(rng, usual=0.2):
+    """Only the head, without a neck? Now and then, or as picked. (Takes nothing from the dice, so that all else stays as it was.)"""
+    from .underground import _pick
+    return {"on": False, "off": True}.get(_pick("ug_neck", "auto"), random.Random(repr(rng.getstate()[1][:4])).random() < usual)
+
+
+def _head(shape, grown, glasses, brows, thick=0.0, alone=False):
     """(every solid of it, what they are: 0 skin, 1 hair, 2 glasses, 3 beard)"""
     cut = {"buzz": "buzz", "hair": "swept", "both": "swept"}.get(grown)
     worn = [(1, lambda p, s: S.hair(p, cut, s))] * bool(cut) + [(1, S.brows)] * brows + [(2, lambda p, s: S.shades(p, glasses == "clear", thick))] * bool(glasses) + [(3, S.beard)] * (grown in ("beard", "both"))
 
     def solids(p):
         skin = S.reference_head(p, shape)
+        if alone:
+            skin = S.no_neck(p, skin)
         return np.stack([skin] + [q[1](p, skin) for q in worn])
     return solids, np.array([0] + [q[0] for q in worn])
 
@@ -151,14 +160,15 @@ def head_forms(rng, W, H, pal=None):
     glasses = {"on": True, "off": False, "clear": "clear"}.get(_pick("ug_glasses", "on" if worn else "off"), worn)
     brows, shape = _pick("ug_brow", "auto") == "on", _pick("ug_head", "auto")
     shape = shape if shape in S.HEADS else "ultimate"
-    solids, names = _head(shape, grown, glasses, brows, 0.012 if made == "bricks" else 0.0)
+    alone = made != "bricks" and _alone(rng)                                  # (bricks never have one)
+    solids, names = _head(shape, grown, glasses, brows, 0.012 if made == "bricks" else 0.0, alone)
     pose, up = _pose()
     left = rng.choice((-1, 1))
     turn = {"quarter": 0.62, "front": 0.10, "side": 1.42}[view] * left
     grit, wide = _dial("ug_grit"), _dial("lt_weight", 0.3, 2.5)
     live = anim.t() is not None
     M = S.rx(TILT) @ pose @ S.ry(turn) if made == "bricks" else pose @ S.ry(turn) @ S.rx(0.04)      # the eye looks down on the bricks a little: there are the studs
-    key = (shape, grown, glasses, brows)
+    key = (shape, grown, glasses, brows, alone)
     if made == "bricks":
         name, cols = _look(rng, "ug_c_toy", TOYS)
         bg = cols[0]
@@ -172,7 +182,7 @@ def head_forms(rng, W, H, pal=None):
         name, (bg, ink, second, spot) = _look(rng, "ug_c_form", INKED)
         R = Ras(W, H, 420 if live else 660)
         f = lambda p: solids(p).min(0)
-        size, spot_ = S.stand(R, 0.92, (0.0, 0.0 - up), 0.22 if view == "side" else 0.36)
+        size, spot_ = S.stand(R, 0.92, (0.0, 0.0 - up), 0.22 if view == "side" else 0.36, alone)
         o = S.look(f, R, M, size, spot_, light=((0.55 if made == "bands" else 0.0) * left - 0.12, 0.65, 0.62), key=key if live else None)
         w = np.full(o["mask"].shape, -1)
         w[o["mask"]] = names[solids(o["at"][o["mask"]].astype(np.float32)).argmin(0)]
@@ -228,7 +238,7 @@ def head_forms(rng, W, H, pal=None):
             for i in range(1, n):
                 R.put(d, "Bands", np.minimum(t - i / n * 0.92, e), C[i], True)
         if grit > 0.04 and not live:
-            wear(d, R, rng, grit, 0.35)
+            specks(d, R, rng, grit, 0.35)
     if live:
         _moment(d)
     called = {"bricks": "Built From Toy Bricks", "dots": "In Halftone Dots", "engraved": "Engraved In Lines", "slices": "In Contour Slices", "net": "As A Glowing Wire Net", "bands": "In Flat Pop Art Colors"}[made]

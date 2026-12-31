@@ -269,21 +269,34 @@ def reference_head(p, shape="ultimate"):
 
 
 def _bust(p):
-    """The neck and shoulders under the modelled head."""
+    """The neck, shoulders and chest under the modelled head. They go on straight down: a tall page shows a body, not where a bust ends."""
     s = sym(p)
+    s[:, 0] = np.sqrt(p[:, 0] ** 2 + F32(0.0036)) - F32(0.02)                                   # both sides pass into each other without a crease
     y = p[:, 1]
     low = np.clip(-0.72 - y, 0, 0.6)
-    z = p[:, 2] + 0.205 - 0.16 * (y + 0.72)
-    a, b = 0.428 + 0.13 * low, 0.408 + 0.050 * low
+    z = p[:, 2] + 0.205 - 0.16 * (np.maximum(y, -1.3) + 0.72)
+    a, b = 0.428 + 0.05 * low, 0.408 + 0.050 * low
     k = np.sqrt((p[:, 0] / a) ** 2 + (z / b) ** 2) + 1e-6
-    d = (k - 1) * np.sqrt(p[:, 0] ** 2 + z ** 2) / k * 0.96                                     # an oval column
-    d = smin(d, cone(s, (0.24, -0.86, -0.32), (0.92, -1.20, -0.24), 0.17, 0.17), 0.16)          # up to the shoulders
-    q = p.copy()
-    q[:, 1] = np.maximum(y, -1.62)                                                             # the chest goes on straight down: a tall page shows a body, not where a bust ends
-    d = smin(d, ell(q, (0, -1.62, -0.10), (0.92, 0.56, 0.40)), 0.16)
-    d = smin(d, cone(s, (0.92, -1.20, -0.24), (1.08, -2.10, -0.20), 0.17, 0.165), 0.10)          # upper arms
-    d = smin(d, cone(s, (1.08, -2.10, -0.20), (1.08, -4.00, -0.20), 0.165, 0.150), 0.06)
-    return smin(d, cone(s, (0.06, -1.075, 0.185), (0.72, -1.015, -0.09), 0.016, 0.022), 0.15)     # collar bones
+    d = (k - 1) * np.sqrt(p[:, 0] ** 2 + z ** 2) / k * 0.96                                     # an oval column,
+    d = smax(d, -1.30 - y, 0.20)                                                                # that ends inside the chest
+    q = s.copy()
+    q[:, 1] = smax(y, F32(-2.10), 0.3)
+    d = smin(d, ell(q, (0.0, -2.10, -0.21), (0.98, 1.00, 0.52)), 0.20)                          # the ribs
+    d = smin(d, ell(p, (0.0, -1.44, -0.26), (0.92, 0.40, 0.42)), 0.22)                          # and the upper chest and back
+    d = smin(d, cone(s, (0.16, -0.90, -0.36), (0.92, -1.27, -0.27), 0.19, 0.15), 0.22)          # the slope from the neck to the shoulders
+    d = smin(d, ell(s, (0.42, -1.62, 0.03), (0.50, 0.33, 0.235), rz(-0.18)), 0.17)                          # chest muscles
+    q = s.copy()
+    q[:, 1] = smax(y, F32(-1.62), 0.3)                                                             # shoulders and arms in one piece
+    q[:, 0] -= F32(0.12) * np.clip((-1.35 - y) / 1.9, 0, 1) ** 2
+    d = smin(d, ell(q, (1.03, -1.62, -0.24), (0.27, 0.44, 0.28)), 0.13)
+    d = smin(d, cone(s, (0.09, -1.160, 0.120), (0.82, -1.200, -0.085), 0.030, 0.024), 0.12)       # collar bones, faint
+    d = smin(d, cone(s, (0.075, -1.120, 0.135), (0.345, -0.660, -0.150), 0.036, 0.050), 0.09)    # the muscles from there up to the ears
+    return smax(d, -ell(p, (0, -1.100, 0.290), (0.070, 0.075, 0.095)), 0.10)                     # the hollow of the throat
+
+
+def no_neck(p, d):
+    """Only the head: cut off, softly, from under the chin to the nape."""
+    return smax(d, (-0.755 + 0.31 * (0.36 - p[:, 2]) - p[:, 1]) * F32(0.955), 0.10)
 
 
 def head(p, slim=False, date=None):
@@ -292,9 +305,13 @@ def head(p, slim=False, date=None):
         p = p * V(1.10, 1.0, 1.0).astype(F32)
     d = _form(p, date)
     if d is not None:                                                                        # the model down to its neck, which passes into ours without a seam
-        k = np.clip((-0.60 - 0.24 * np.clip((p[:, 2] + 0.20) / 0.6, 0, 1) - p[:, 1]) / 0.17, 0, 1)
+        k = np.clip((p[:, 2] + 0.35) / 0.85, 0, 1)
+        k = np.clip((-0.545 - 0.28 * k * k * (3 - 2 * k) - p[:, 1]) / 0.20, 0, 1)
         k = k * k * (3 - 2 * k)
-        return d * (1 - k) + _bust(p) * k
+        on = np.nonzero(k > 0)[0]
+        if len(on):
+            d[on] = d[on] * (1 - k[on]) + _bust(p[on]) * k[on]
+        return d
     s = sym(p)
     t, u = s + V(0, DROP, 0).astype(F32), p + V(0, DROP, 0).astype(F32)                      # where the features sit
     d = ell(p, (0, 0.229, -0.116), (0.466, 0.536, 0.610))
@@ -548,8 +565,11 @@ def block(key, f):
     return _BLOCKS[key]
 
 
-def stand(R, size, at, more=0.36):
-    """On a tall page a bust is larger and stands on the lower edge."""
+def stand(R, size, at, more=0.36, alone=False):
+    """On a tall page a bust is larger and stands on the lower edge. alone: only a head, which floats in the middle."""
+    if alone:
+        size *= 1.07 + 0.6 * more * min(1, max(0.0, R.ay - 1.2) / 0.5)
+        return size, (at[0], at[1] + 0.02 * size)
     if R.ay <= 1.2:
         return size, at
     size *= 1 + more * min(1, (R.ay - 1.2) / 0.5)
@@ -580,7 +600,9 @@ def look(f, R, rot=np.eye(3), scale=1.0, at=(0, 0), steps=70, near=1.8, light=(-
     reach = 1.6 * c * abs(float(X[0, 1] - X[0, 0])) + 0.03 if X.shape[1] > 1 else 9.0
     maybe = (low < reach).reshape(X[::c, ::c].shape).repeat(c, 0).repeat(c, 1)[:sh[0], :sh[1]]
     live = np.nonzero(maybe.ravel())[0]
-    for _ in range(steps):
+    for i in range(steps + 110):
+        if i >= steps and len(live) > 0.03 * hit.size:                                     # only the few that pass close by an edge get more time: else there are slits
+            break
         d = g(P[live])
         h = d < (0.014 if key else 0.0022)
         hit[live[h]] = True
@@ -595,13 +617,13 @@ def look(f, R, rot=np.eye(3), scale=1.0, at=(0, 0), steps=70, near=1.8, light=(-
             P[on, 2] -= d * 0.9
         hit[on] = np.abs(d) < 0.008
         on = on[np.abs(d) >= 0.004]
-        for _ in range(3, fine):                                                           # where it is seen from low down that takes more steps
-            if not len(on):
+        for i in range(3, max(fine, 90)):                                                           # where it is seen from low down that takes more steps
+            if not len(on) or i >= max(fine, 8) and len(on) > 0.02 * hit.size:
                 break
             d = true(P[on])
             P[on, 2] -= np.maximum(d, -0.02) * 1.1
             hit[on] = (np.abs(d) < 0.008) & (P[on, 2] > -1.6)
-            on = on[np.abs(d) >= 0.004]
+            on = on[(np.abs(d) >= 0.004) & (P[on, 2] > -1.6)]
     Q = P[hit]
     if not len(Q):                                                                         # nothing of it on this part of the page
         return {**{k: np.zeros(sh, F32) for k in ("shade", "ao", "nz", "ny", "nx")}, "at": np.zeros((*sh, 3), F32), "mask": hit.reshape(sh)}

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.338.0
+
+- **New Underground style: abstract portraits of the 3D head**, seventeen ways: two faces back to back, a totem of faces, twisted, rippling, in layers that come apart, with a hole where the face was, of balls, cubist, in tiles, two views in strips, turned rings, blocks of color, one spiral line, sound waves, a color aura, half front and half profile, a kaleidoscope of faces. All of them turn in videos and are on the phone page.
+- **New Underground style: dream portraits of the 3D head**, sixteen ways: a cage with a head inside, too many eyes, a planet with rings, stacked discs, a jigsaw puzzle, a flower for a face, two heads that grow into one, many heads on one body, stretched long, a glitch, three inks over each other, an op art checkerboard, stained glass, a paper collage, a landscape inside, a head in a head in a head. They turn in videos too.
+- **New Underground style: trippy portraits of the 3D head**, sixteen ways: ram's horns, a city on top, mushrooms, spikes, wrapped in coils, a face out of a cube, clockwork inside, a keyhole, hands over the eyes, neon outlines, a swirl, bent stripes, color test dots, torn posters, reflected in water, a constellation. In videos they turn, the gears run and the water moves.
+- **Cleaner 3D heads**: only a few fine specks instead of folds, scratches and dirty edges. The Grit slider above 1 brings the worn print back.
+- **3D heads without a neck.** "Neck and shoulders" in the options of the head styles: with, or just the head, floating on the page. Left on random, about one in five has none. On the phone page too.
+- **A real neck and shoulders under the 3D heads**: broader shoulders, collar bones, the muscles of the neck, chest and back, in place of ball joints and a wedge down the back.
+- **Fixed**: thin slits where one part of a 3D figure passed close in front of another.
+
 ## 1.337.1
 
 - **Fixed**: on tall pages (phone wallpapers) the 3D heads ended in an egg-shaped bust on a column. They now have shoulders, arms and a chest that go on past the lower edge, and stand larger and lower there.

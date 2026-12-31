@@ -9,13 +9,14 @@ from . import anim
 from . import retro3d  # noqa: F401  (must come first: the modules below are taken in by it)
 from . import sculpt as S
 from .core import Doc, Path, Shape, circle, luminance, mix, polygon
-from .headart import SEEN, _head
+from .headart import SEEN, _alone, _head
 from .lettering import glyph
-from .ugkit import CHROMES, Ras, ramp, starp, wear
+from .ugkit import CHROMES, Ras, ramp, starp, specks
 
 F32 = np.float32
 WILD = {"chrome": "Liquid chrome", "skull": "Half a skull", "ribbon": "Peeled ribbon", "slabs": "Slabs that slide apart", "paint": "Paint running down", "melt": "Melting", "gold": "Cracks filled with gold",
         "crystal": "Cut crystal", "dust": "Blown to pieces", "faces": "Three faces in one", "open": "Open head", "letters": "Set in letters", "pixels": "Big pixels"}
+WHOLE = ("melt", "crystal")                                                    # these have no body anyway
 MANY = {"grid": "In a grid", "four": "Four in a grid", "row": "Three in a row", "echo": "Echo"}
 # page, head, second, spot
 HUES = {"Bone And Red": ("#C8261E", "#EFE6D6", "#1A1518", "#FFC531"), "Violet And Acid": ("#24123F", "#B79BFF", "#C9FF3B", "#FF4FA0"), "Pink And Black": ("#FF7DB4", "#FFF1E8", "#17131A", "#E4123B"), "Navy And Gold": ("#101A38", "#E9E4DA", "#D9A02B", "#5BC8FF"),
@@ -494,8 +495,11 @@ WORDS = {"chrome": ["chrome", "liquid metal", "y2k", "reflection"], "skull": ["s
          "open": ["open mind", "imagination", "ideas"], "letters": ["typography", "letters", "words"], "pixels": ["pixel art", "8 bit", "dither", "retro game"]}
 
 
-def _tall(kind, ay, size, at, more=0.36):
-    """On a tall page it is larger and stands on the lower edge."""
+def _tall(kind, ay, size, at, more=0.36, alone=False):
+    """On a tall page it is larger and stands on the lower edge; without a neck it floats in the middle."""
+    if alone:
+        size *= 1.05 + 0.6 * more * min(1, max(0.0, ay - 1.2) / 0.5)
+        return size, (at[0], at[1] + 0.02 * size)
     if ay <= 1.2:
         return size, at
     size *= 1 + more * min(1, (ay - 1.2) / 0.5)
@@ -507,7 +511,8 @@ def head_wild(rng, W, H, pal=None):
     from .underground import _dial, _look, _moment, _one, _pose, _say
     kind, view = _one(rng, "ug_wild", WILD), _one(rng, "ug_view", SEEN)
     shape, grown, glasses, brows = _worn(rng, kind)
-    solids, names = _head(shape, grown, glasses, brows)
+    alone = kind not in WHOLE and _alone(rng)
+    solids, names = _head(shape, grown, glasses, brows, alone=alone)
     pose, up = _pose()
     left = rng.choice((-1, 1))
     if kind == "skull":
@@ -522,12 +527,12 @@ def head_wild(rng, W, H, pal=None):
     _behind(d, R, random.Random(seed), kind, cols, live)
     size = {"open": 0.76, "melt": 0.80, "faces": 0.86, "dust": 0.80}.get(kind, 0.92) * (wide ** 0.25 if kind not in ("letters", "pixels") else 1)
     at = ({"dust": -0.16 * (1 if (M @ np.array([0, 0, 1.0]))[0] <= 0 else -1) if not live else 0.0}.get(kind, 0.0), {"open": 0.12, "melt": -0.12, "dust": 0.05}.get(kind, 0.0) - up)
-    size, at = _tall(kind, R.ay, size, at)
-    _draw(d, R, rng, kind, seed, solids, names, cols, name, M, size, at, 1 * left, wild, wide, key=("wild", kind, seed, wild, shape, grown, glasses, brows) if live else None)
+    size, at = _tall(kind, R.ay, size, at, alone=alone)
+    _draw(d, R, rng, kind, seed, solids, names, cols, name, M, size, at, 1 * left, wild, wide, key=("wild", kind, seed, wild, shape, grown, glasses, brows, alone) if live else None)
     if live:
         _moment(d)
     elif grit > 0.04:
-        wear(d, R, rng, grit, 0.14 if kind in ("chrome", "crystal", "pixels", "letters") else 0.24)
+        specks(d, R, rng, grit, 0.14 if kind in ("chrome", "crystal", "pixels", "letters") else 0.24)
     called = CALLED[kind]
     return d, _say("head_wild", called, f"{called} In {name}, Surreal 3D Male Portrait Bust{' With Glasses' if glasses == 'clear' else ' With Sunglasses' if glasses else ''}, Modern Sculpture Poster Graphic, Underground Street Art Print", [called, "Surreal 3D Portrait", "Sculpture Poster Art"],
                    "A modelled head in a way that cannot be.", WORDS[kind] + ["surreal", "head", "face", "portrait", "bust", "sculpture", "3d", "man", "poster", "street art"], list(cols[1:]), cols[0])
@@ -549,14 +554,15 @@ def head_many(rng, W, H, pal=None):
     key = lambda *a: ("many", seed, wild, *a) if live else None
     if lay == "echo":                                                         # the same head again and again behind itself, in flat colours
         shape, grown, glasses, brows = _worn(rng, "paint")
-        solids, names = _head(shape, grown, glasses, brows)
+        alone = _alone(rng)
+        solids, names = _head(shape, grown, glasses, brows, alone=alone)
         left = g.choice((-1, 1))
         n = 6
         M = pose @ S.rx(0.05) @ S.ry(TURN[view] * left)
         f = lambda p: solids(p).min(0)
         sc = 0.86
         dx, dy = 0.115 * left * (0.6 + 0.4 * wild), 0.022
-        sc, at = _tall("plain", ay, sc, (dx * -n / 2, 0.05 - up), 0.2)
+        sc, at = _tall("plain", ay, sc, (dx * -n / 2, 0.05 - up), 0.2, alone)
         o = S.look(f, page, M, sc, at, light=(0.55 * left, 0.65, 0.62), key=key(0), fine=8)
         tint = ramp([first[3], first[2] if luminance(first[2]) > 0.02 else first[1], first[1], first[3]], n)
         e = page.cells(o["mask"])
@@ -579,6 +585,7 @@ def head_many(rng, W, H, pal=None):
         hues = list(HUES)
         g.shuffle(hues)
         hues = [name] + [h for h in hues if h != name]
+        apart = _alone(rng)
         cw, ch = 2 * ax / nx, 2 * ay / ny
         s = min(cw, ch) / 2
         for j in range(ny):
@@ -590,12 +597,13 @@ def head_many(rng, W, H, pal=None):
                 box = [(W / 2 + (x + p * cw / 2) * page.m, H / 2 + (y + q * ch / 2) * page.m) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
                 d.add("Fields", Shape(polygon(box), fill=cols[0], stroke=cols[0], width=page.m * 0.002))
                 shape, grown, glasses, brows = _worn(g, kind)
-                solids, names = _head(shape, grown, glasses, brows)
+                alone = apart and kind not in WHOLE
+                solids, names = _head(shape, grown, glasses, brows, alone=alone)
                 left = g.choice((-1, 1)) if kind != "skull" else -1
                 M = pose @ S.rx(0.05) @ S.ry((0.2 if kind == "faces" else TURN[view]) * left)
                 sub = Ras(int(cw * page.m), int(ch * page.m), (170 if live else 330) if lay == "grid" else (230 if live else 430))
                 t = Doc(sub.W, sub.H, cols[0])
-                size, at = _tall(kind, sub.ay, {"open": 0.70, "melt": 0.76, "faces": 0.82}.get(kind, 0.88), (0, {"open": 0.14, "melt": -0.12}.get(kind, 0.02) - up * 0.5), 0.12)
+                size, at = _tall(kind, sub.ay, {"open": 0.70, "melt": 0.76, "faces": 0.82}.get(kind, 0.88), (0, {"open": 0.14, "melt": -0.12}.get(kind, 0.02) - up * 0.5), 0.12, alone)
                 if sub.ay > 1.5:
                     t.add("Behind", Shape(circle(sub.W / 2, sub.H / 2 + (at[1] - 0.10) * sub.m, 0.84 * sub.m), fill=mix(cols[0], cols[3], 0.75)))
                 _draw(t, sub, g, kind, seed + a, solids, names, cols, hue, M, size, at, left, wild, wide, key=key(a), n=7)
@@ -603,7 +611,7 @@ def head_many(rng, W, H, pal=None):
     if live:
         _moment(d)
     elif grit > 0.04:
-        wear(d, page, rng, grit, 0.16)
+        specks(d, page, rng, grit, 0.16)
     called = {"grid": "Pop Art Grid Of Heads", "four": "Four Heads Pop Art Grid", "row": "Three Heads In A Row", "echo": "Head With Color Echo"}[lay]
     return d, _say("head_many", called, f"{called}, Surreal 3D Male Portrait Busts In {name} And Bright Colors, Modern Sculpture Collage Poster, Underground Street Art Print", [called, "Surreal 3D Portraits", "Sculpture Pop Art"],
                    "The same modelled head, every time as something else.", ["pop art", "grid", "collage", "series", "repetition", "surreal", "head", "face", "portrait", "bust", "sculpture", "3d", "poster", "street art"], list(first[1:]), first[0])

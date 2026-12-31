@@ -19,7 +19,7 @@ What changed in each version is in the [changelog](CHANGELOG.md).
 |---|---|
 | **Backgrounds** | abstract, modern gradients, retro 3D and dither, op art, textures, tech, AI, cybersecurity, finance, science, isometric scenes, world maps |
 | **Patterns and elements** | seamless patterns, icon sets, badges, frames, borders, infographics, stickers, emblems, mandalas |
-| **Underground** | cyber sigils, chrome thorns, bleeding ink, hot rod flames, barbed wire, heat camera, dragged photocopies, rhinestones, moths, little beasts, charms, all with sliders and 3D movement in videos |
+| **Underground** | cyber sigils, chrome thorns, bleeding ink, hot rod flames, barbed wire, 3D heads and abstract portraits, heat camera, dragged photocopies, rhinestones, moths, little beasts, charms, all with sliders and 3D movement in videos |
 | **People** | concept scenes, pop graffiti figures, abstract faces, pixel, chibi, risograph and halftone characters |
 | **Printables** | calendars, planners, kids worksheets, cards, wedding stationery, posters, labels |
 | **Themes** | food, travel, music, sports, games, casino, beauty, school, kids, zodiac, flags of the world |

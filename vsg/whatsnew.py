@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.338.0": [("Underground", "head_odd"), ("Underground", "head_dream"), ("Underground", "head_trip")],
     "1.336.0": [("Underground", "head_drank")],
     "1.335.0": [("Retro 3D & dither", k) for k in ("brick_tunnel", "brick_vortex", "brick_rings", "brick_hop", "brick_flip", "brick_beat")],
     "1.334.0": [("Retro 3D & dither", k) for k in ("brick_fractal", "brick_pyramids", "brick_weave", "brick_spirals", "brick_paths", "brick_melt", "brick_pop", "brick_loops")],

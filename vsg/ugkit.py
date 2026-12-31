@@ -385,6 +385,20 @@ def wear(doc, R, rng, grit=1.0, amount=1.0, crease=True):
     R.put(doc, "Behind dirt", fine * 0.8 + mid * 0.5 - 0.35 - side * 34, ink)
 
 
+def specks(doc, R, rng, grit=1.0, amount=1.0):
+    """The clean version for the 3D heads: a few fine specks. The slider brings the worn print back: all of it from 2 on."""
+    if grit > 1.05:
+        t = min(1.0, grit - 1)
+        wear(doc, R, rng, grit * t, amount, t > 0.5)
+        return
+    bg = doc.background
+    ink = "#D6D4D0" if luminance(bg) < 0.25 else "#141014"
+    fine, mid, big = R.noise(rng, 0.0055), R.noise(rng, 0.03), R.noise(rng, 0.45)
+    far = 2.35 - 0.25 * grit
+    R.put(doc, "Worn ink", fine * 0.75 + mid * 0.30 + big * 0.40 - far, bg)
+    R.put(doc, "Behind dirt", fine * 0.8 + mid * 0.5 + big * 0.2 - far - 0.25, ink)
+
+
 # ---------------------------------------------------------------- materials
 def relief(R, edge, r):
     """A rounded height over the inside, and which way it leans."""

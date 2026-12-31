@@ -354,6 +354,10 @@ class RenderParams:
     ug_wild: str = "auto"   # underground.OPTIONS
     hp_cast: str = "auto"   # underground.OPTIONS
     hp_room: str = "auto"   # underground.OPTIONS
+    ug_neck: str = "auto"   # underground.OPTIONS
+    ug_odd: str = "auto"   # underground.OPTIONS
+    ug_dream: str = "auto"   # underground.OPTIONS
+    ug_trip: str = "auto"   # underground.OPTIONS
     ug_many: str = "auto"   # underground.OPTIONS
     ug_c_wild: str = "auto"   # underground.OPTIONS
     ug_c_form: str = "auto"   # underground.OPTIONS
