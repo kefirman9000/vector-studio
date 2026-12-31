@@ -450,21 +450,29 @@ class Impact:
             for b in s.bodies[s.first:]:
                 s._lay(page, b, yaw, pitch, lift + b.z, rise, seen, None, None, 1.0, band)
         else:
-            for i in sorted(range(len(o.B)), key=lambda i: P[i][3]):          # the nearest to us last
-                b, p = o.B[i], P[i]
+            way = {}
+            for i, (b, p) in enumerate(zip(o.B, P)):
                 if p[0] <= 0:
                     continue
                 see = see_at(b, o.mid[i], p)
                 corners = np.array([[b.x0, b.x0 + b.whole.shape[1], b.x0, b.x0 + b.whole.shape[1], o.mid[i][0]], [b.y0, b.y0, b.y0 + b.whole.shape[0], b.y0 + b.whole.shape[0], o.mid[i][1]], [1.0] * 5])
-                way = []
+                ends = []
                 for q in (-0.5, 0.5):                                         # how far it gets while the shutter is open
                     p_ = o.pose(i, t + q * SHUTTER)
-                    way.append(see_at(b, o.mid[i], p_)(0.0) @ corners if p_[0] > 0 else see(0.0) @ corners)
-                gone = float(np.max(np.hypot(*((way[1] / way[1][2])[:2] - (way[0] / way[0][2])[:2]))))
-                if gone < 0.0035 * m and p[0] >= 1:
-                    s._lay(page, b, yaw + p[4], pitch + p[5], 0.0, rise, seen, None, None, 1.0, band, see)
-                    continue
-                page = o._blurred(page, b, i, t, p, see, see_at, yaw, pitch, gone, seen)
+                    ends.append(see_at(b, o.mid[i], p_)(0.0) @ corners if p_[0] > 0 else see(0.0) @ corners)
+                gone = float(np.max(np.hypot(*((ends[1] / ends[1][2])[:2] - (ends[0] / ends[0][2])[:2]))))
+                at_ = base @ np.array([o.mid[i][0] - w / 2 + p[1], o.mid[i][1] - h / 2 + p[2], lift + b.z + p[3]])
+                way[i] = see, gone, float(np.linalg.norm(at_ - (0, 0, s.far)))
+            for I in o.floors(way, P):                                        # those that hang nearer to us later
+                still = [i for i in I if way[i][1] < 0.0035 * m and P[i][0] >= 1]
+                for i in I:                                                   # who stands side by side: first the sides of all, the farthest from our eye first ..
+                    see, gone, _far = way[i]
+                    if i in still:
+                        s._lay(page, o.B[i], yaw + P[i][4], pitch + P[i][5], 0.0, rise, seen, None, None, 1.0, band, see, part="sides")
+                    else:
+                        page = o._blurred(page, o.B[i], i, t, P[i], see, see_at, yaw, pitch, gone, seen)
+                for i in still:                                               # .. then the fronts: no side ever lies over the front of its neighbour
+                    s._lay(page, o.B[i], yaw + P[i][4], pitch + P[i][5], 0.0, rise, seen, None, None, 1.0, band, way[i][0], part="front")
         page = o.rubble(page, S)
         page = o.dust(page, S, True)
         if s.orbs and orbs.clear(s.orbs):
@@ -500,6 +508,16 @@ class Impact:
             if tell:
                 seen = cv.warpAffine(seen, M, (w, h))
         return (page, seen) if tell else page
+
+    def floors(o, way, P):
+        """The bodies that are there, in groups that stand at about the same height: the low ones first, in each the farthest from our eye first."""
+        out = []
+        for i in sorted(way, key=lambda i: P[i][3]):
+            if out and P[i][3] - P[out[-1][0]][3] < 0.6 * max(o.B[i].T, 0.06 * o.m):
+                out[-1].append(i)
+            else:
+                out.append([i])
+        return [sorted(I, key=lambda i: -way[i][2]) for I in out]
 
     def _blurred(o, page, b, i, t, p, see, see_at, yaw, pitch, gone, seen):
         """A body on its way: drawn once, and smeared along the way it goes while the shutter is open."""

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.314.1
+
+- Fixed: in videos where the bling letters slam in letter by letter or crash together, the side of each letter lay over the front of its neighbour until the whole word stood still. Now the fronts are always whole, from whichever side they are seen.
+
 ## 1.314.0
 
 - **Eyeballs and balls round every metal logo.** Until now only six of the styles could have them. Now also plain, bony, burning, lightning, laser and liquid logos can: eyeballs, mirror balls, marbles, soap bubbles, colored glass, gold or all mixed up. The options for them are at the very top now, and new designs get them by themselves now and then ("Logos without their own get them": now and then, always or never).

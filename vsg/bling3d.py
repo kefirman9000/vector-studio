@@ -387,8 +387,9 @@ class Solid:
             page = cv.convertScaleAbs(page, alpha=1 - 0.6 * A["flash"], beta=255 * 0.6 * A["flash"])
         return (page, seen) if tell else page
 
-    def _lay(o, page, b, yaw, pitch, lift, rise, seen, round_=None, other=None, share=1.0, band=None, see=None, most=72):
-        """see: another way to the page than by turning about its middle. other: the word on the back of it, which has the rest of the thickness."""
+    def _lay(o, page, b, yaw, pitch, lift, rise, seen, round_=None, other=None, share=1.0, band=None, see=None, most=72, part=None):
+        """see: another way to the page than by turning about its middle. other: the word on the back of it, which has the rest of the thickness.
+        part: only its "sides", or only its "front" (letters that stand side by side: the sides of all come before the first front)."""
         cv, w, h, m, T = o.cv, o.w, o.h, o.m, b.T
         H_, W_ = b.whole.shape
         see = see or (lambda z: rise @ _flat(yaw, pitch, z + lift, w, h, o.far))
@@ -428,6 +429,8 @@ class Solid:
             if hf < 1:
                 E = cv.resize(E, None, fx=hf if thin == 1 else 1, fy=hf, interpolation=cv.INTER_AREA)
             return E, np.array([[1, 0, b.x0], [0, 1, b.y0], [0, 0, 1.0]]) @ np.diag([W_ / E.shape[1], H_ / E.shape[0], 1.0])
+        if part == "front":
+            return o._front(page, b, T, yaw, pitch, lx, ly, turn, seen, round_, band, None, (u0, v0, u1, v1))
         mine, his = slice_(b), slice_(other) if other else None
         S = np.diag([size[0] / here[0], size[1] / here[1], 1.0]) @ to
         z0, z1 = see(-T / 2), see(T / 2)
@@ -481,7 +484,18 @@ class Solid:
                 if seen is not None:
                     seen[v0:v1, u0:u1] = cv.max(seen[v0:v1, u0:u1], a)
                 return
-        # ---- the light on the front
+        if part == "sides":
+            page[v0:v1, u0:u1] = view
+            if seen is not None:
+                seen[v0:v1, u0:u1] = cv.max(seen[v0:v1, u0:u1], a)
+            return
+        page[v0:v1, u0:u1] = view
+        o._front(page, b, T, yaw, pitch, lx, ly, turn, seen, round_, band, a, (u0, v0, u1, v1))
+
+    def _front(o, page, b, T, yaw, pitch, lx, ly, turn, seen, round_, band, a, box):
+        """The light on the front, and its stones."""
+        cv, (u0, v0, u1, v1) = o.cv, box
+        view = page[v0:v1, u0:u1]
         g = 2.6 * yaw / 0.28 if round_ is None else 3 * round_
         beam = None if band is None else np.exp(-((b.along - band) / 0.070) ** 2) + 0.45 * np.exp(-((b.along - band + 0.115) / 0.022) ** 2)
         gleam = np.clip(b.gc * math.cos(g) + b.gs * math.sin(g), 0, 1).astype(np.float32) ** 6
@@ -509,4 +523,4 @@ class Solid:
         top = turn(b.a, T / 2)
         page[v0:v1, u0:u1] = o._over(view, turn(col, T / 2), top)
         if seen is not None:
-            seen[v0:v1, u0:u1] = cv.max(seen[v0:v1, u0:u1], cv.max(a, top))
+            seen[v0:v1, u0:u1] = cv.max(seen[v0:v1, u0:u1], top if a is None else cv.max(a, top))
