@@ -388,7 +388,7 @@ class Solid:
         if o.syrup and wide > 0.12:                                           # it runs down their fronts, and turns with them
             Z = rise @ _flat(yaw, pitch, o.T / 2 + lift, w, h, o.far)
             Z = Z @ np.array([[-1, 0, w], [0, 1, 0], [0, 0, 1.0]]) if flip else Z
-            page, wet = o.syrup.lay(page, o.unit[0], tt, secs, Z, o.pours)
+            page, wet = o.syrup.lay(page, o.unit[0], tt, secs, Z, o.pours, turn=turn)
             if tell:
                 seen[:] = cv.max(seen, wet)
         if o.rain:

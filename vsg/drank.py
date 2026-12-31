@@ -14,6 +14,7 @@ TAU = math.tau
 KINDS = {"auto": "Random", "none": "None", "cup": "A cup pours it over the letters", "runs": "It runs down, no cup"}
 COLOURS = {"auto": "Random", "purple": "Purple", "pink": "Pink", "red": "Red", "orange": "Orange", "green": "Green", "blue": "Blue", "gold": "Gold", "black": "Black"}
 CUPS = {"auto": "Random", "double": "Double cup", "one": "One cup"}
+RIDE = {"auto": "Automatic", "with": "Hovers with the word", "still": "Stays where it is"}
 BLOBS = {"auto": "Random", "thin": "Thin drips", "fat": "Fat blobs", "huge": "Huge blobs"}
 FAR = {"auto": "Random", "short": "Short drips", "middle": "Middle", "long": "Long drips"}
 SHOW = {"auto": "Random", "story": "Tips over, pours, runs off", "steady": "Keeps on pouring"}
@@ -310,6 +311,23 @@ class Syrup:
         x, y = o.cx, o.cy
         return Cup(x - o.dir * 0.10 * o.m * (1 - e) - o.dir * 0.05 * o.m * up, y - 0.86 * o.ch * (1 - e) ** 1.3 - up * (1.5 * o.ch + y), o.ch, o.roll * (0.06 + 0.94 * e) + s["rock"], LOOK)
 
+    def riding(o, C, Z, k, t, secs):
+        """The cup when it hovers with the word: where the page of the letters has gone (Z, in points; k of them for a unit), as large as it is there, leaning as it leans."""
+        cx, cy = o.cx * k, (o.cy + 0.30 * o.ch) * k
+
+        def go(x, y):
+            q = Z @ np.array([x, y, 1.0])
+            return np.array([q[0] / q[2], q[1] / q[2]])
+        e = 0.02 * o.m * k
+        c = go(cx, cy)
+        a, b = (go(cx + e, cy) - go(cx - e, cy)) / (2 * e), (go(cx, cy + e) - go(cx, cy - e)) / (2 * e)
+        big = min(1.35, max(0.75, math.sqrt(abs(a[0] * b[1] - a[1] * b[0]))))
+        lean = max(-0.35, min(0.35, math.atan2(a[1] - b[0], a[0] + b[1])))
+        x, y = C.x - o.cx, C.y - o.cy - 0.30 * o.ch
+        u = TAU * max(1, round(secs / 4)) * (t or 0.0)                         # and a little by itself, for nothing holds it
+        x, y = big * (x * math.cos(lean) - y * math.sin(lean)), big * (x * math.sin(lean) + y * math.cos(lean))
+        return Cup(c[0] / k + x + 0.004 * o.m * math.sin(u + 1.0), c[1] / k + y + 0.007 * o.m * math.sin(u), C.h * big, C.roll + lean + 0.018 * math.sin(u + 2.0), LOOK)
+
     def state(o, t, secs, show):
         """What happens at t (0..1). Pictures are taken where most of it is there: at 0."""
         rest = dict(tip=1.0, gone=0.0, rock=0.0, flow=1.0, head=1.0, tail=0.0, spread=1.6, run=1.0, drain=0.0, t=None)
@@ -507,7 +525,7 @@ class Syrup:
         out = []
         for i in range(9):
             q = i / 8
-            yy = y - (0.125 - 0.115 * q) * o.ch
+            yy = y - (0.125 - 0.115 * q) * C.h
             X = [a[0] + (b[0] - a[0]) * (yy - a[1]) / (b[1] - a[1]) for a, b in zip(E, E[1:] + E[:1]) if (a[1] - yy) * (b[1] - yy) < 0]
             if len(X) >= 2:
                 out.append((go((min(X), yy)), go((max(X), yy))))
@@ -517,7 +535,7 @@ class Syrup:
         """(its outline in the opening of the cup, the shade over it on the wall): it is part of the same thick mass that runs out, and swells towards the lip."""
         if not o.d.get("soft") or s["tip"] < 0.45:
             return None, []
-        h, t = o.ch, s["t"]
+        h, t = C.h, s["t"]
         inner = [C.at(TAU * i / 120, 0.349, 0.0) for i in range(120)]
         top, foot = min(q[1] for q in inner), max(q[1] for q in inner)
         a = 0.40 + 0.24 * s["flow"]
@@ -543,7 +561,7 @@ class Syrup:
     def pool(o, C, s):
         """What is seen of it in the cup: level, as it always lies, from the far wall to the lip; it covers the root of what falls."""
         e = ease((s["tip"] - 0.40) / 0.45)
-        ramp, h, t = RAMP[o.kind], o.ch, s["t"]
+        ramp, h, t = RAMP[o.kind], C.h, s["t"]
         if s.get("full") and s["tip"] < 0.45:                                 # still upright, and full
             rim_, out = C.ring(0.351, 0.0, 60), []
             for q, c in ((1.0, ramp[1]), (0.93, ramp[2]), (0.78, ramp[3])):
@@ -751,6 +769,8 @@ class Syrup:
         lip, pool = None, []
         if o.d["cup"] and s["gone"] < 0.999:
             C = o.cup(s)
+            if o.d.get("ride") and turn is None:                              # (in a full turn it stays: it would swing right round the word)
+                C = o.riding(C, Z, k, t, secs)
             back = np.linalg.inv(F)
 
             def to(p):
@@ -843,9 +863,10 @@ def plan(own, lines, p, rolled="cup", colour="purple"):
     col, cups, far, show = pick("bl_drank", colour), pick("bl_cups", g.choice(["double"] * 3 + ["one"])), pick("bl_drips", g.choice(["middle", "middle", "long", "short"])), pick("bl_pours", g.choice(["story", "story", "steady"]))
     clear = pick("bl_clear", g.choice(["solid", "solid", "clear"]))
     fat = pick("bl_blobs", ("fat" if clear == "clear" and g.random() < 0.6 else g.choice(["fat", "huge"])) if p.word_set >= 27 else "thin")
-    params.note(bl_blobs=fat)
+    ride = pick("bl_ride", "with" if p.word_set >= 29 else "still")
+    params.note(bl_blobs=fat, bl_ride=ride)
     params.note(bl_drank=col, bl_cups=cups, bl_drips=far, bl_pours=show, bl_clear=clear)
-    return dict(soft=p.word_set >= 27, blobs=fat, clear=clear == "clear", own=own, lines=lines, cup=kind == "cup", colour=col if col in RAMP else "purple", double=cups == "double", far=far if far in FAR and far != "auto" else "middle", show=show if show in ("story", "steady") else "story", dir=g.choice([-1, 1]))
+    return dict(ride=ride == "with", soft=p.word_set >= 27, blobs=fat, clear=clear == "clear", own=own, lines=lines, cup=kind == "cup", colour=col if col in RAMP else "purple", double=cups == "double", far=far if far in FAR and far != "auto" else "middle", show=show if show in ("story", "steady") else "story", dir=g.choice([-1, 1]))
 
 
 def shapes(d, W, H, doc=None):

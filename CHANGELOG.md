@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.326.0
+
+- **Bling lettering: the cup hovers with the word** in videos. It rises, leans and swings with the letters while it pours. "The cup in videos" keeps it still if you like that better.
+
 ## 1.325.0
 
 - **Stop motion for all toy brick styles**: in videos everything now stands still for a moment and is then moved on, a little off each time, as if real bricks were moved by hand between two pictures. What falls by itself (falling bricks, confetti, petals, sprinkles) goes on smoothly. "Look of the movement" in the options: stop motion, finer steps, or smooth.
