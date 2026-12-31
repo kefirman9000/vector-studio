@@ -1,6 +1,7 @@
 """Things that hover round the bling letters beside the balls (orbs.py): signs of metal and stones, and what goes with the music and the money. Each is a
 handful of flat shapes that is turned in space for a picture or for a frame of a video: fn(P, x, y, r, t, own, C, turns) adds [(rings, colour)] to P.
 C: a stone in six shades; own: a number of its own; turns: how often it moves to and fro in the time of the video."""
+import contextvars
 import functools
 import math
 import random
@@ -14,6 +15,7 @@ TAU = math.tau
 GOLD = ["#3E1F04", "#7A4508", "#B87412", "#E8A820", "#FFD95A", "#FFF3B8", "#FFFFFF"]
 STEEL = ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFFFFF"]
 INK = "#0A0610"
+SOFT = contextvars.ContextVar("vector_studio_soft_edges", default=False)      # hardly any outline: designs made since 1.324
 SIGNS = {"biohazard": "Biohazard signs", "radio": "Radioactive signs", "volt": "High voltage signs", "fire": "Flammable signs", "poison": "Poison signs", "aim": "Crosshairs", "skull": "Skulls", "crown": "Crowns", "dollar": "Dollar signs", "star": "Stars", "grill": "Grills (gold teeth)"}
 KINDS = {"hazard": "Hazard signs, mixed", **{"s_" + k: v for k, v in SIGNS.items()}, "diamond": "Cut diamonds", "ring": "Diamond rings", "coin": "Gold coins", "bar": "Gold bars", "cash": "Stacks of cash", "tape": "Cassettes", "record": "Records",
          "cd": "CDs", "speaker": "Speakers", "mic": "Microphones", "wheel": "Spinning rims", "eight": "8-balls", "lock": "Padlocks", "boombox": "Boomboxes", "cup": "Double cups of purple", "pager": "Pagers", "tag": "Dog tags", "card": "Playing cards", "street": "All street things mixed"}
@@ -55,9 +57,11 @@ def _plate(P, x, y, r, way, body, art, deep, side, line=0.045):
     go = _turned(*way)
     at = lambda q, z: [(x + r * X, y + r * Y) for X, Y, _z in (go(a, b, z) for a, b in q)]
     n = max(3, min(12 if deep < 0.2 else 30, int(2 + deep * (26 if deep < 0.2 else 110) * max(abs(math.sin(way[0])), abs(math.sin(way[1]))))))
-    big = _grown(body, line)
+    soft = SOFT.get()
+    big = _grown(body, 0.26 * line if soft else line)
+    ink = mix(side[0], INK, 0.35) if soft else INK
     for i in range(n + 1):
-        P.append(([at(q, -deep + 2 * deep * i / n) for q in big], INK))
+        P.append(([at(q, -deep + 2 * deep * i / n) for q in big], ink))
     for i in range(n + 1):
         P.append(([at(q, -deep + 2 * deep * i / n) for q in body], mix(side[0], side[1], 0.35 + 0.65 * i / n)))
     for rings, c in art:
@@ -177,6 +181,7 @@ def _solid(P, x, y, r, way, V, F, shade, line=1.06):
             n = [-e for e in n]
         if n[2] > 0.0:
             seen.append((m[2], no, f, n))
+    line = 1 + 0.28 * (line - 1) if SOFT.get() else line
     pts = [(x + r * line * p[0], y + r * line * p[1]) for p in W]
     from .orbs import _hull
     P.append(([_hull(pts)], INK))
@@ -348,7 +353,8 @@ def _bundle(P, x, y, r, go, own, C, low, size=(0.95, 0.20, 0.405), dx=0.0, dz=0.
                 part.pop()
             part.append(q)
         hull += part[:-1]
-    P.append(([[(a + 0.045 * r * (a - mx) / (math.hypot(a - mx, b - my) + 1e-9), b + 0.045 * r * (b - my) / (math.hypot(a - mx, b - my) + 1e-9)) for a, b in hull]], INK))
+    e_ = 0.012 if SOFT.get() else 0.045
+    P.append(([[(a + e_ * r * (a - mx) / (math.hypot(a - mx, b - my) + 1e-9), b + e_ * r * (b - my) / (math.hypot(a - mx, b - my) + 1e-9)) for a, b in hull]], INK))
     rag = [(g.uniform(-0.016, 0.010), g.uniform(-0.03, 0.012)) for _ in range(12)]
     N = 11
     for long, s in ((1, -1), (1, 1), (0, -1), (0, 1)):                        # the edges of the notes, none quite like the next
@@ -515,9 +521,9 @@ def mic(P, x, y, r, t, own, C, turns, finish=None):
     grow = lambda q, d: _grown([q], d)[0]
     head, hand = _round(0.36, 40, 0, -0.54), cone(0, 1)
     neck = _rect(0.235, 0.075, 0.03, 0, -0.19)
-    P.append(([[(x + r * u, y + r * v) for u, v in R(q)] for q in ()] or [[(x + r * u, y + r * v) for u, v in R(grow(head, 0.045))]], INK))
+    P.append(([[(x + r * u, y + r * v) for u, v in R(q)] for q in ()] or [[(x + r * u, y + r * v) for u, v in R(grow(head, 0.012 if SOFT.get() else 0.045))]], INK))
     for q in (hand, neck):
-        P.append(([[(x + r * u, y + r * v) for u, v in R(grow(q, 0.045))]], INK))
+        P.append(([[(x + r * u, y + r * v) for u, v in R(grow(q, 0.012 if SOFT.get() else 0.045))]], INK))
     put = lambda q, col: P.append(([[(x + r * u, y + r * v) for u, v in R(q)]], col))
     for i in range(10):
         v = [1, 2, 3, 4, 3, 2, 2, 1, 1, 0][i]
@@ -563,7 +569,7 @@ def wheel(P, x, y, r, t, own, C, turns, finish=None):
 
 def eight(P, x, y, r, t, own, C, turns, finish=None):
     a, b, roll = _sway(own, t, turns, 0.55, 0.35)
-    P.append(([_round(r * 1.03, 64, x, y)], "#000000"))
+    P.append(([_round(r * (1.008 if SOFT.get() else 1.03), 64, x, y)], "#000000"))
     for i in range(12):
         f = i / 11
         P.append(([_round(r * (1 - 0.72 * f), 50, x - 0.24 * r * f, y - 0.30 * r * f)], mix("#050508", "#4A4E5E", f ** 1.8)))
@@ -733,3 +739,7 @@ def cup(P, x, y, r, t, own, C, turns, finish=None):
 
 
 MAKE = {"cup": cup, "lock": lock, "boombox": boombox, "pager": pager, "tag": tag, "diamond": diamond, "ring": ring, "coin": coin, "bar": bar, "cash": cash, "tape": tape, "record": record, "cd": cd, "speaker": speaker, "mic": mic, "wheel": wheel, "eight": eight, "card": card, **{"s_" + k: sign(k) for k in SIGNS}}
+
+from . import riches      # noqa: E402  (it draws with what is above)
+MAKE.update(riches.MAKE)
+KINDS.update(riches.KINDS)

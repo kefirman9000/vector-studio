@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.324.0
+
+Bling lettering, heavier and less like a cartoon.
+
+- **Syrup in big blobs**: "Syrup: how heavy" has fat blobs, huge blobs or the thin drips it had. They sag, swell and let go, and the pour splashes in videos.
+- **The syrup in the cup** is thick and glossy too, and runs over the lip in one piece with what falls.
+- **No more black outlines** round the letters, the syrup, the cup and everything that hovers.
+- **Seven new things to hover round it**: jeweled goblets, gold bottles, iced out watches, crowns, bags of money, ice cubes and drops of syrup.
+- **Light effects**, in pictures and videos: big flares, a light that runs along the edges of the letters, glitter in the air, or all of it.
+- The head on the money is the new, truer one.
+- Designs you made before keep their look, except for the head on the money.
+
 ## 1.323.0
 
 - **New bling style: purple drank.** A double foam cup tips over your word, and thick syrup lands on the letters, runs over their tops and down their fronts in drips.

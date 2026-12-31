@@ -20,7 +20,7 @@ import random
 import numpy as np
 import pyclipper as pc
 
-from . import drank, emblems, fonts, jewel, moneyrain, orbs, ownlogo, params, picks, wordbank as _wb
+from . import drank, emblems, fonts, jewel, moneyrain, orbs, ownlogo, params, shine, picks, wordbank as _wb
 from .core import Doc, Shape, circle, luminance, mix, polygon, subpaths
 from .geoart import AND, SUB, _clip, _grad, _out, _page
 from .geoart11 import _steps
@@ -40,7 +40,7 @@ EDGES = {"auto": "Random", "black": "Black border", "full": "Full background", "
 SET = {"none": "Off", "auto": "Random", "diamonds": "Packed round stones", "baguette": "Long cut stones", "fine": "Fine sparkling glitter", "glitter": "Glitter mosaic (big pieces)", "polished": "Polished metal", "candy": "Candy paint", "flames": "Airbrushed flames", "leopard": "Leopard print", "liquid": "Liquid metal", "horizon": "Two-tone chrome", "brushed": "Brushed metal, light streaks", "studs": "Single stones on metal", "lava": "Black with glowing cracks", "bulbs": "Light bulbs"}      # for metal logos (bling_on)
 LEANS = {"auto": "Random", "down": "Straight down", "left": "Down to the left", "right": "Down to the right", "deep": "Deep, to one point"}
 OPTIONS = ((("bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold", "bling_medal", "bling_duo", "bling_sign", "bling_tags", "bling_label", "bling_pour"),
-            [("bl_syrup", "Syrup", drank.KINDS), ("bl_clear", "Syrup: thick or clear", drank.CLEAR), ("bl_drank", "Syrup: color", drank.COLOURS), ("bl_cups", "Syrup: the cup", drank.CUPS), ("bl_drips", "Syrup: how far it runs", drank.FAR), ("bl_pours", "Syrup in videos", drank.SHOW), ("bl_face", "The letters are", FACES), ("bl_stone", "Stones", STONES), ("bl_metal", "Metal", METALS), ("bl_border", "Border of the letters", jewel.BORDERS), ("bl_font", "Lettering", FONTS), ("bl_bend", "Shape of the word", BENDS), ("bl_lean", "Block", LEANS), ("bl_back", "Background", BACKS), ("bl_edge", "Edge (covers, skies, diamonds)", EDGES), ("bl_sign", "Sign or emblem", emblems.KINDS), ("bl_rain", "Falling round it", moneyrain.KINDS), ("bl_balls", "Hovering round it", orbs.KINDS), ("bl_more", "And also", orbs.MORE), ("bl_finish", "Hovering signs are", orbs.things.FINISH)]),)
+            [("bl_syrup", "Syrup", drank.KINDS), ("bl_clear", "Syrup: thick or clear", drank.CLEAR), ("bl_drank", "Syrup: color", drank.COLOURS), ("bl_cups", "Syrup: the cup", drank.CUPS), ("bl_blobs", "Syrup: how heavy", drank.BLOBS), ("bl_drips", "Syrup: how far it runs", drank.FAR), ("bl_pours", "Syrup in videos", drank.SHOW), ("bl_face", "The letters are", FACES), ("bl_stone", "Stones", STONES), ("bl_metal", "Metal", METALS), ("bl_border", "Border of the letters", jewel.BORDERS), ("bl_font", "Lettering", FONTS), ("bl_bend", "Shape of the word", BENDS), ("bl_lean", "Block", LEANS), ("bl_back", "Background", BACKS), ("bl_edge", "Edge (covers, skies, diamonds)", EDGES), ("bl_sign", "Sign or emblem", emblems.KINDS), ("bl_rain", "Falling round it", moneyrain.KINDS), ("bl_balls", "Hovering round it", orbs.KINDS), ("bl_more", "And also", orbs.MORE), ("bl_fx", "Light effects", shine.KINDS), ("bl_finish", "Hovering signs are", orbs.things.FINISH)]),)
 #        from the deepest shade to the brightest light
 METAL = {"gold": ["#3E1F04", "#7A4508", "#B87412", "#E8A820", "#FFD95A", "#FFF3B8", "#FFFFFF"], "silver": ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFFFFF"],
          "rose": ["#3B1512", "#7A3327", "#B9624D", "#E39A80", "#FAC7AE", "#FFEADD", "#FFFFFF"], "black": ["#020203", "#0C0D11", "#1E2027", "#3B3F4A", "#737986", "#C9CED8", "#FFFFFF"],
@@ -960,8 +960,9 @@ def _word(doc, rng, letters, L, h, W, H, layer="Logo", vp=None, plate=False):
         tmp = Doc(W, H, "#000000")
         sil = _block(tmp, layer, outer, L, min(h, 0.32 * m), vp)          # (giant letters are not that much deeper)
         doc.lit.append((sil, min(h, 0.42 * m) * getattr(L, "halo", 1.0)))
-        line = off(sil, 0.016 * h)
-        doc.add(layer, Shape(_to_path(line), fill=L.line, evenodd=True))
+        soft = params.get().word_set >= 27                                    # (no black line round it all)
+        line = off(sil, (0.004 if soft else 0.016) * h)
+        doc.add(layer, Shape(_to_path(line), fill=mix(L.side[0], L.side[1], 0.5) if soft else L.line, evenodd=True))
         doc.layer(layer).extend(tmp.layer(layer))
     if new:
         ring = _clip(outer, off(F, -0.10 * rim), SUB) if solid and (L.face != "polished" or getattr(L, "open", False)) else outer
@@ -1011,6 +1012,8 @@ def _light(doc, glow, inside=None):
 ALIKE = ["disco"] * 6 + ["eye"] * 4 + ["diamond"] * 3 + ["s_biohazard", "s_radio", "s_skull", "s_dollar", "cash", "tape", "record", "speaker"] * 2 + ["gems", "gold", "chrome", "dice", "coin", "bar", "ring", "cd", "boombox", "wheel", "mic", "eight", "card",
                                                                                                 "pager", "lock", "tag", "s_crown", "s_volt", "s_fire", "s_poison", "s_star", "s_grill", "s_aim"]
 
+NEWER = ["goblet", "goblet", "watch", "watch", "crown3", "crown3", "sack", "sack", "bottle", "ice"] * 2
+
 
 def _orbs(doc, rng, W, H):
     """Eyeballs, mirror balls and the like in the room that the word leaves free, behind it."""
@@ -1023,6 +1026,8 @@ def _orbs(doc, rng, W, H):
     heart = getattr(doc, "heart", None)
     if p.word_set >= 22 and p.bl_balls == "auto" and (asked or p.bling_on == "none"):      # one kind of thing for the whole design; only now and then all of them mixed
         kind = "none" if not asked and not heart and rng.random() < 0.26 else rng.choice(["street", "mixed", "hazard"]) if rng.random() < 0.12 else rng.choice(ALIKE)
+        if p.word_set >= 27 and kind in ALIKE:
+            kind = rng.choice(ALIKE + NEWER)
         params.note(bl_balls=kind)
     if p.word_set >= 19 and p.bl_balls == "auto" and kind in orbs.CLEAR:      # (soap bubbles and marbles only when somebody asks for them: they are of another world)
         kind = rng.choice(["disco", "disco", "disco", "eye", "gems"])
@@ -1074,6 +1079,10 @@ def _rain(doc, rng, W, H):
 
 def _sparkle(doc, L):
     """The sparkles come last, on top of it all; a video draws its own (glints)."""
+    p = params.get()
+    g = random.Random(f"shine{getattr(L, 'own', 0)}{len(doc.stars)}")
+    fx = _pick("bl_fx", g.choice(["none", "none", "flares", "flares", "run", "dust", "all"]) if p.word_set >= 27 and p.bling_on == "none" else "none")
+    doc.fx = shine.plan(doc, f"{getattr(L, 'own', 0)}", fx, L.mt[5], L.st if L.stone not in ("rainbow", "black") else STONE["diamond"])
     if SOLID.get():
         return
     if getattr(doc, "orbs", None) and orbs.clear(doc.orbs):
@@ -1085,6 +1094,9 @@ def _sparkle(doc, L):
         doc.add("Sparkle", Shape(_flare(x, y, r), fill=warm))
         doc.add("Sparkle", Shape(_flare(x, y, r * 0.78), fill="#FFFFFF"))
         doc.add("Sparkle", Shape(circle(x, y, r * 0.085), fill="#FFFFFF"))
+    if doc.fx:
+        for n, S in shine.shapes(doc.fx):
+            doc.layer(n).extend(S)
 
 
 # ---------------------------------------------------------------- what is behind it
@@ -1408,6 +1420,7 @@ class Lights:
         G = g.sample(doc.gems, min(len(doc.gems), 260))
         o.P = [(x * scale, y * scale, h * scale * g.uniform(0.07, 0.17), 30, g.uniform(0, TAU), g.uniform(24, 46) * g.choice([-1, 1]), g.uniform(20, 44), g.choice([1, 1, 2])) for x, y, _r, h in G]
         o.P += [(x * scale, y * scale, r * scale * 1.15, 3, g.uniform(0, TAU), g.uniform(8, 15) * g.choice([-1, 1]), g.uniform(8, 15), 1) for x, y, r in doc.stars]
+        o.fx, o.k = getattr(doc, "fx", None), scale
 
     def on(o, img, turn=None, tt=0.0, secs=10.0, at=None, round_=None, much=1.0, band=None, w=1):
         """Lay them on a frame. turn: (yaw, pitch) of letters that turn: the light depends on nothing else, as with real stones."""
@@ -1434,6 +1447,8 @@ class Lights:
             s = _star(k)[y0 - y + k:y1 - y + k, x0 - x + k:x1 - x + k] * min(1.0, 1.25 * c) * much
             v = img[y0:y1, x0:x1]
             v[:] = (v + (255 - v.astype(np.float32)) * s).astype(np.uint8)
+        if o.fx:
+            shine.draw(img, o.fx, o.k, tt, secs, at, much)
         return img
 
 

@@ -429,6 +429,9 @@ def reframe(doc, frame):
                 sh.path = sh.path.map(lambda x, y: (x - x0, y - y0))
         if getattr(doc, "gems", None) or getattr(doc, "stars", None):
             doc.gems, doc.stars, doc.field = [(x - x0, y - y0, *q) for x, y, *q in doc.gems], [(x - x0, y - y0, r) for x, y, r in doc.stars], None
+        if getattr(doc, "fx", None):
+            doc.fx["flares"] = [(x - x0, y - y0, *q) for x, y, *q in doc.fx["flares"]]
+            doc.fx["run"] = [(P - (x0, y0), *q) for P, *q in doc.fx["run"]]
         if getattr(doc, "hero", None):
             from .overprint import SC
             doc.hero = [[(int(x - x0 * SC), int(y - y0 * SC)) for x, y in r] for r in doc.hero]

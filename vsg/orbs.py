@@ -75,6 +75,8 @@ def plan(seed, W, H, kind, taken, hits, stones, params, edge=0.0, heart=None):
     if params.word_set >= 18:
         pool += ["diamond", "s_biohazard", "s_radio", "s_skull", "record", "tape", "coin", "s_dollar"]
     sets = {"mixed": pool, "hazard": things.HAZARD, "street": things.STREET if params.word_set >= 20 else [q for q in things.STREET if q not in ("boombox", "pager", "lock", "tag")]}
+    if params.word_set >= 27:
+        sets["street"] = things.STREET + [q for q in things.riches.KINDS if q != "gob"]
     few = {k: g.sample(q, len(q)) for k, q in sets.items()}                   # each of them once, before any comes again
     more = params.bl_more if params.bl_more in MORE and params.bl_more not in ("none", kind) and kind not in CLEAR else None
     draw = lambda k, i: k if k not in sets else g.choice(pool) if k == "mixed" and params.word_set < 18 else few[k][i % len(few[k])]
@@ -87,7 +89,7 @@ def plan(seed, W, H, kind, taken, hits, stones, params, edge=0.0, heart=None):
         hue = hue[:1] * 64 if kind != "eye" and g.random() < 0.6 else hue
     if kind == "tint":
         G.tints = [hex_to_rgb(c[3]) for c in hue]
-    return dict(glass=G, kinds=K, stones=hue, own=[g.randrange(10 ** 6) for _ in range(64)], tint=g.choice(stones), finish=fin)
+    return dict(glass=G, kinds=K, stones=hue, soft=params.word_set >= 27, own=[g.randrange(10 ** 6) for _ in range(64)], tint=g.choice(stones), finish=fin)
 
 
 def _disc(x, y, r, n=48):
@@ -103,7 +105,7 @@ def _eye(P, G, no, x, y, r, t, C):
     gx, gy = G.gaze(no, x, y, t)
     gz = math.sqrt(max(0.0, 1 - gx * gx - gy * gy))
     to = lambda q, a: tuple(z + r * e for z, e in zip((x, y), _eye_at(gx, gy, q, a)))
-    P.append(([_disc(x, y, r * 1.035, 64)], "#0A0610"))
+    P.append(([_disc(x, y, r * (1.010 if things.SOFT.get() else 1.035), 64)], "#0A0610"))
     n = 15
     for i in range(n):
         f = i / (n - 1)
@@ -213,7 +215,7 @@ def _metal(P, x, y, r, t, own, ramp, turns):
     g = random.Random(own)
     lean, n = g.uniform(-0.25, 0.25) + 0.10 * math.sin(TAU * turns * t), 40
     c, s = math.cos(lean), math.sin(lean)
-    P.append(([_disc(x, y, r * 1.03, 64)], ramp[0]))
+    P.append(([_disc(x, y, r * (1.008 if things.SOFT.get() else 1.03), 64)], ramp[0]))
 
     def curve(v):
         w = math.sqrt(max(0.0, 1 - v * v))
@@ -300,7 +302,7 @@ def _dice(P, x, y, r, t, own, C, ramp, turns):
     body = [at(n_, u_, v_, p, q) for _z, n_, u_, v_, _k in F for p in (-e, e) for q in (-1, 1)] + [at(n_, u_, v_, p, q) for _z, n_, u_, v_, _k in F for p in (-1, 1) for q in (-e, e)]
     hull = _hull(body)
     mx, my = sum(p for p, _ in hull) / len(hull), sum(q for _, q in hull) / len(hull)
-    P.append(([[(mx + (p - mx) * 1.05, my + (q - my) * 1.05) for p, q in hull]], "#0A0610"))
+    P.append(([[(mx + (p - mx) * (1.014 if things.SOFT.get() else 1.05), my + (q - my) * (1.014 if things.SOFT.get() else 1.05)) for p, q in hull]], "#0A0610"))
     P.append(([hull], C[2]))
     pips = {1: [(0, 0)], 2: [(-.45, -.45), (.45, .45)], 3: [(-.48, -.48), (0, 0), (.48, .48)], 4: [(-.45, -.45), (.45, -.45), (-.45, .45), (.45, .45)], 5: [(-.48, -.48), (.48, -.48), (0, 0), (-.48, .48), (.48, .48)], 6: [(-.45, -.52), (.45, -.52), (-.45, 0), (.45, 0), (-.45, .52), (.45, .52)]}
     for _z, n_, u_, v_, k in sorted(F, key=lambda f: f[0]):
@@ -364,6 +366,7 @@ def look(doc, d):
 
 def pieces(d, t, secs=10.0, grow=1.0, kicks=(), page=None):
     """[([rings], colour)] of all the balls at the time t (None: a still picture)."""
+    things.SOFT.set(bool(d.get("soft")))
     P, T = [], t or 0.0
     turns = max(1, round((secs or 10.0) / 7.0))
     for x, y, r, i in d["glass"].now(T):
