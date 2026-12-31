@@ -1,12 +1,19 @@
 # Changelog
 
-## 1.301.0
+## 1.302.0
 
 - **Datamoshing and the other glitch effects in nearly every genre**, not only on logos, graffiti and bling: pixel sorted streaks, glitch strips, old video tape, typed characters, slit scan, kaleidoscope and heat camera too. With the same choices: how it melts, when, its colors and its blocks. Single blobs can be datamoshed as well. Designs that stand still move in a video when they have one of these.
 - **Effects on parts you pick**: open a design and click any part of it. The effect goes on just that shape, the whole piece it belongs to, everything on its layer, or the background, and every part can have another one. In saved vectors and in videos. (Metal logos, bling and brick letters keep their own parts to choose from; flags, tiles and icons take no effects.)
 - **Lightning you can shape**: sliders for thickness, glow, jaggedness, branches and how lively it is in videos. Big strikes still never flash quickly.
 - **Faster**: SVG, EPS and transparent PNG files are written faster, and designs that move start sooner. The files are the same as before.
 - Designs you made before stay as they are.
+
+## 1.301.0
+
+- **Bling out your metal logos**: "💎 Bling it out" in the options of Metal logos sets any plain metal logo with stones, thorns, bat wings, bones and all, or your own logo overgrown with thorns. Round or long cut stones, glitter or polished metal; the stones, the metal, the block and what is behind it can be picked.
+- In videos they are solid like the bling letters: thick sides, stones that flash, all 3D moves and **Spin 360°**, with fire, lightning and the other effects on top.
+- **Fine sparkling glitter** for bling letters: tiny flakes that stay as small on a giant letter as on a little one, with a sheen that runs over them. The glitter of before is still there as "Glitter mosaic (big pieces)".
+- Bling letters look better large: smoother rims and sides, smaller hearts in the sparkles, softer glows and backgrounds, and the block of giant letters stays on the page.
 
 ## 1.300.1
 

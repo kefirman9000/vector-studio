@@ -544,11 +544,27 @@ STYLES.update(_blaze.METAL)
 GENERATORS.update(_blaze.METALS)
 
 
-def _pressed(make):
+from .sway import SOLID as _SOLID  # noqa: E402
+
+
+def _pressed(make, name):
     """A plain logo with the effects a user has chosen (vsg/press.py)."""
     def design(rng, W, H, pal=None):
         from . import press
         seed = rng.getstate()
+        if name in _SOLID and params.get().bling_on != "none" and not metalfin.CATCH and not anim.INSIDE.get():      # the same shape, set with stones
+            from . import bling
+            metalfin.CATCH.append([])
+            try:
+                doc, inf = make(rng, W, H, pal)
+            finally:
+                got = metalfin.CATCH.pop()
+            U = got[-1] if got else [q for n, L in doc.layers if n == "Logo" for s in L if s.fill for q in pc.SimplifyPolygons(
+                [[(int(x * SC), int(y * SC)) for x, y in r] for r in subpaths(s.path) if len(r) > 2], pc.PFT_EVENODD if s.evenodd else pc.PFT_NONZERO)]
+            out = bling.set_stones(random.Random(repr(seed[1][:9])), W, H, U, inf)
+            if out:
+                return out
+            rng.setstate(seed)
         doc, inf = make(rng, W, H, pal)
         if press.wanted() and not metalfin.CATCH and not anim.INSIDE.get():
             fx = press.plan(seed, True)
@@ -573,4 +589,4 @@ def _pressed(make):
 
 for _k in list(GENERATORS):
     if _k.startswith("metal_"):
-        GENERATORS[_k] = _pressed(GENERATORS[_k])
+        GENERATORS[_k] = _pressed(GENERATORS[_k], _k)
