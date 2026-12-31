@@ -10,7 +10,7 @@ from tkinter import ttk, filedialog, messagebox
 
 from PIL import Image, ImageTk
 
-from vsg import batch, uploader
+from vsg import alamy, batch, uploader
 from vsg import sites as SITES
 
 ON, OFF = "☑", "☐"
@@ -126,6 +126,7 @@ class UploadPanel(ttk.Frame):
         row.pack(side="bottom", fill="x", pady=(0, 4))
         ttk.Label(row, text="Dreamstime browser extension:").pack(side="left")
         ttk.Button(row, text="Dreamstime tab ›", command=lambda: self.app._go_dreamstime()).pack(side="left", padx=6)
+        ttk.Button(row, text="Alamy tab ›", command=lambda: self.app._go_alamy()).pack(side="left", padx=(0, 6))
         self.link_bar = ttk.Progressbar(row, length=160, maximum=1000, mode="determinate")
         self.link_bar.pack(side="left", padx=(10, 0))
         self.link_state = ttk.Label(row, text="", style="Hint.TLabel")
@@ -360,6 +361,7 @@ class UploadPanel(ttk.Frame):
     def _fill_designs(self):
         self.dtree.delete(*self.dtree.get_children())
         self.rows, todo = {}, []
+        no_icons = alamy.settled(self.app.ui.get("alamy")).get("skip_icons")
         shown = [s for s in SITES.SITE_ORDER if self.srow.get(s, {}).get("ok") and self.site_on[s].get()]
         self.dtree.configure(displaycolumns=tuple(shown) if shown else ())
         for f, recs in self._chosen_batches():
@@ -369,7 +371,7 @@ class UploadPanel(ttk.Frame):
                 vals = []
                 for s in SITES.SITE_ORDER:
                     has = s in r.get("files", {})
-                    c.setdefault(s, has and not (s == "dreamstime" and batch.icons_rest() and (r.get("single_icon") or batch.is_icon(r.get("category"), r.get("style")))))      # (icons are on hold there)
+                    c.setdefault(s, has and not (s == "dreamstime" and batch.icons_rest() and (r.get("single_icon") or batch.is_icon(r.get("category"), r.get("style")))) and not (s == "alamy" and not alamy.takes(r, None, no_icons)))      # (icons are on hold there)
                     vals.append((ON if c[s] else OFF) if has else "–")
                 title = (r.get("adobe_title") or r.get("title") or r["base"])[:80]
                 iid = f"{f}|{r['base']}"

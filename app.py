@@ -1622,6 +1622,12 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
         self.tab_dt = dtf
         self.dt_panel = DreamstimePanel(dtf, self)
         self.dt_panel.pack(fill="both", expand=True)
+        from alamy_ui import AlamyPanel
+        alf = ScrollFrame(sub)
+        sub.add(alf, text="Alamy")
+        self.tab_al = alf
+        self.al_panel = AlamyPanel(alf.body, self)
+        self.al_panel.pack(fill="both", expand=True)
 
     def _go_dreamstime(self):
         """Upload › Dreamstime (extension)."""
@@ -1630,6 +1636,11 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
         except Exception:
             pass
         self.up_nb.select(self.tab_dt)
+
+    def _go_alamy(self):
+        """Upload › Alamy."""
+        self.nb.select(self.tab_upload)
+        self.up_nb.select(self.tab_al)
 
     def _build_results(self, nb):
         f = ttk.Frame(nb, padding=8)
@@ -3579,7 +3590,7 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
         except Exception:
             pass
         up = getattr(self, "up_panel", None)
-        busy = (self.worker and self.worker.is_alive()) or bool(up and up.uploader_running()) or \
+        busy = (self.worker and self.worker.is_alive()) or bool(up and up.uploader_running()) or self.al_panel.busy() or \
             bool(getattr(self, "_up_win_panel", None) and self._up_win_panel.uploader_running()) or \
             _browser_link_busy()
         if busy and not messagebox.askyesno(APP_TITLE, "A job or upload is still running. Quit anyway?"):

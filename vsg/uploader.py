@@ -261,7 +261,10 @@ class FTPConn:
         try:
             self.ftp = _TLS(timeout=timeout)
             self.ftp.connect(site["host"], site["port"])
-            self.ftp.auth()
+            try:
+                self.ftp.auth()
+            except ftplib.error_perm as e:                # some servers say no to encryption with 530, as if the login were wrong
+                raise ssl.SSLError(str(e))
             self.ftp.login(site["username"], site["password"])
             self.ftp.prot_p()
             self.ftp.set_pasv(True)
@@ -576,6 +579,11 @@ class Uploader:
         for p in files:
             sha = file_sha256(p)
             (sent if (self.skip_sent and sha in hist) else todo).append(p)
+        if SITES.get(site, {}).get("pair"):               # an upload that stopped between the two: the vector needs its JPG in the same batch
+            stem = lambda p: os.path.splitext(os.path.basename(p))[0]
+            alone = {stem(p) for p in todo if not p.lower().endswith(".jpg")}
+            again = [p for p in sent if p.lower().endswith(".jpg") and stem(p) in alone]
+            todo, sent = todo + again, [p for p in sent if p not in again]
         return todo, sent
 
     def start(self):

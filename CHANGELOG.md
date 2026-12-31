@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.330.0
+
+- **Upload › Alamy: a page of its own.** Type your Alamy email and password, press **Save and check**, choose what to send and press **Upload to Alamy**: Vector Studio makes the designs, puts EPS and JPG into Alamy's Vectors folder and shows how far it is. Or have them made first and look before anything is sent.
+  - **Genres**: tick whole categories or only groups inside them (toy bricks, op art, crypto ...), search the list, or start from a ready-made choice such as Top sellers or In season now.
+  - **Skip icons** (on by default): no icon sets and no single icons, neither new ones nor ones already made.
+  - How many, new designs or ones already made, in which order, colors, holiday, effects, and files for your other sites along with them. For a first submission it sends three.
+  - When the login or the connection fails, it says why in plain words.
+- **Fixed for Alamy**: when an upload stopped between a JPG and its EPS, the EPS went alone the next time, without caption and tags. Now both go again.
+- **Fixed for every FTP site**: a server that turns encryption down no longer looks like a wrong password.
+
 ## 1.329.0
 
 - **Bling lettering: the syrup flows like syrup.** It leaves the lip as a sheet, draws together to a smooth rope on its way down, lies down in a mound with rings that run outwards, and ends as a thread. The coat on the letters is rounder, with long soft lights and without thorns or splashes, and leaves more of the word to read.

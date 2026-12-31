@@ -109,7 +109,7 @@ SITES = {
     },
     "alamy": {
         "label": "Alamy", "short": "AL", "formats": ["eps"], "mp": (6, 200), "max_mb": 200,
-        "preview": 4000, "zip": False, "trim": False, "kw_max": 50, "kw_min": 5, "remote_dir": "Vectors",
+        "preview": 4000, "zip": False, "trim": False, "kw_max": 50, "kw_min": 5, "remote_dir": "Vectors", "pair": True,
         "ftp": {"protocol": "ftp", "host": "upload.alamy.com", "port": 21},
         "login_hint": "The email you sign in to Alamy with, and your Alamy password. Never sold on Alamy before? Send just 3 designs first.",
         "after": "the caption, tags and date come from the JPGs. Alamy can't read three more answers from a file: your pseudonym, "

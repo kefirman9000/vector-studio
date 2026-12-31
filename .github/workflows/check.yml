@@ -41,6 +41,9 @@ jobs:
       - name: Models by other makers stay out of the stock sites
         if: always()
         run: python tests/check_free_models.py
+      - name: Uploading to Alamy, against a server of our own
+        if: always()
+        run: python -m pip install pyftpdlib && python tests/check_alamy.py
   window:
     runs-on: ubuntu-latest
     timeout-minutes: 15
