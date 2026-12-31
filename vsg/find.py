@@ -66,8 +66,12 @@ def _index():
     return _INDEX
 
 
+# words that only begin like the one typed, and mean something else ("header" is a tag of most tech backgrounds)
+UNLIKE = {"head": ("header", "headline", "headphone", "headset", "heading")}
+
+
 def _has(w, words):
-    return w in words or len(w) > 3 and any(h.startswith(w) for h in words)
+    return w in words or len(w) > 3 and any(h.startswith(w) and h not in UNLIKE.get(w, ()) for h in words)
 
 
 def _fit(w, row):

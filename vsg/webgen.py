@@ -28,6 +28,7 @@ WALL = {
     "Kawaii": ["kawaii_themes"], "Eco & green energy": ["energy", "doodles", "leafframe"], "Zodiac & astrology": ["zodiac_wheel", "zodiac_set"],
     "Video games": ["controllers", "arcade", "iso_game_level"], "Casino & games": ["roulette_wheel", "casino_pattern", "pool_table", "chess_pattern"],
     "Graffiti writing": None,
+    "Underground": None,
     "Bling lettering": None,
     "Spring holidays": ["mardi_gras", "shamrocks", "game_day", "easter_eggs"],
 }
@@ -44,7 +45,16 @@ def catalog():
     for name in head:
         _kind, mod = batch.CATEGORIES[name]
         out.append({"name": name, "section": head[name], "wall": name in WALL, "styles": [[k, v, groups.of(name, k, v)] for k, v in mod.STYLES.items() if k != "festive" and k not in batch.ASKED_ONLY and k not in batch.PC_ONLY], "groups": groups.names(name)})
+        if name == "Underground":
+            out[-1]["heads"] = _heads(mod)
     return json.dumps(out)
+
+
+def _heads(mod):
+    """The 3D heads' choices for the phone page: {"modes": [[style, its name, setting, {value: name}], ...], "more": [[setting, name, {value: name}], ...]}."""
+    rows = {st: {k: names for k, _label, names in rows} for sts, rows in mod.OPTIONS for st in sts}
+    return {"modes": [[st, mod.STYLES[st].split(" (")[0], k, rows[st][k]] for st, k in HEADS],
+            "more": [[k, label, rows["head_wild"][k]] for k, label in (("ug_glasses", "Glasses"), ("ug_grown", "Hair and beard"), ("ug_view", "Turned"))]}
 
 
 SEEN = []            # what "Anything" and "Any style" have shown, so they keep bringing something else
@@ -52,7 +62,8 @@ SEEN = []            # what "Anything" and "Any style" have shown, so they keep 
 
 # styles that draw a typed word (the same as in simple_ui.py)
 WORDY = ("brick_letters", "brick_drift", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_isles", "brick_echo", "brick_burst", "brick_skyline", "brick_train", "brick_sea", "brick_rows", "brick_balloons", "brick_cake", "brick_bloom", "brick_parade", "brick_fireworks", "toy_plush", "toy_treats", "toy_domino", "toy_beads", "toy_pegs", "toy_balls", "toy_cubes", "brick_sign", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "ink_words", "whirl_worlds", "glow_word", "linked_letters", "love_phantom", "luck_phantom", "egg_phantom", "phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")
-EDITABLE = {"picks", "scale", "density", "stroke", "variation", "color_seed", "background", "bg_color", "custom_palette", "max_colors", "spectrum", "repeats",
+HEADS = (("head_wild", "ug_wild"), ("head_forms", "ug_made"), ("head_many", "ug_many"))      # the 3D heads and the setting that says which kind
+EDITABLE = {"ug_wild", "ug_made", "ug_many", "ug_glasses", "ug_grown", "ug_view", "picks", "scale", "density", "stroke", "variation", "color_seed", "background", "bg_color", "custom_palette", "max_colors", "spectrum", "repeats",
             "people_faces", "countries", "word", "finish", "lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild", "ug_bleed", "ug_curl", "ug_grit"}
 
 

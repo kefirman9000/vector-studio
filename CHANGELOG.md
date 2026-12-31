@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.337.0
+
+- **Phone page: pick the kind of 3D head.** Search for "head", or choose one of the head styles, and a list offers every kind (melting, chrome, cracks of gold, toy bricks, glowing net, pop art grid ..), then glasses, hair and beard, and the side it is seen from.
+- **Fixed**: searching "head" on the phone page did not bring the 3D heads. Underground was missing from the wallpaper categories, and the word also matched "header", a tag of most tech backgrounds. Underground now shows up in wallpaper mode as well.
+
 ## 1.336.0
 
 - **New Underground style: syrup poured over the 3D head.** A foam cup tips over the crown, the syrup coats the head, runs down over the glasses and the face and drips from the chin. It is a body of its own that lies on the head and turns with it.
