@@ -252,6 +252,38 @@ def _edges(d, x, y, H, T, top, low):
     return P
 
 
+def _snaps(x, y, c, r, w0, T, at, long, floor):
+    """A strand that has reached the ground: it gets thinner, tears, one end springs back up and the other sinks away, and it comes down again."""
+    per = anim.seconds() / max(1, round(anim.seconds() / (6.5 + 2.5 * (long % 1.0))))
+    u = (T * anim.seconds() / per + at * 2.7 + 0.31 * long) % 1.0
+    at_ = floor * (0.50 + 0.22 * math.sin(9 * at + 5 * long))                 # where it will tear
+    tear, back = 0.32, 0.34 * floor * (0.8 + 0.3 * math.sin(7 * at))
+    bend = lambda q: q * q * (3 - 2 * q)
+    if u < tear:                                                              # it stands from top to bottom, and thins out: first in the middle
+        q = u / tear
+        far = np.abs(y - at_) / (0.10 + 0.30 * q)
+        r = r * (1 - 0.30 * q) * (1 - (0.97 * bend(q) ** 1.5) * np.exp(-far ** 2))
+        return _off(r * r / ((x - c) ** 2 + 0.03 * r * r + 1e-7), 0.05)
+    s = (u - tear) * per                                                      # seconds since then
+    rest = (u - tear) / (1 - tear)
+    up = math.exp(-s / 0.30)
+    slow = bend(min(1.0, max(0.0, (rest - 0.12) / 0.88))) ** 1.25
+    end = back + (at_ - back) * up + (floor + 0.06 - back) * slow             # the upper end: springs back, then oozes down until it is there
+    end = min(end, floor + 0.06)
+    near = np.exp(-((y - end) / (0.05 + 0.09 * up)) ** 2)
+    fat = min(1.0, s / 0.5) * (1 - 0.6 * max(0.0, (rest - 0.85) / 0.15))
+    k = 0.70 + 0.30 * rest
+    q = r * k * (1 - 0.85 * up * near) + w0 * 0.75 * fat * np.exp(-((y - end) / (2.2 * w0)) ** 2)
+    low = _past(y - end, 1.2 * w0 * (0.15 + 0.85 * fat))
+    g = _off(q * q / ((x - c) ** 2 + low * low + 0.03 * q * q + 1e-7), 0.05)
+    top = at_ + 0.10 * s + 0.75 * s * s                                       # the lower end sinks into the pool
+    if top < floor + 0.08:
+        q = r * 0.70 * np.clip((y - top) / 0.22, 0.03, 1) ** 0.6 * (1 + 0.5 * min(1.0, s))
+        low = _past(top - y, 0.6 * w0)
+        g = g + _off(q * q / ((x - c) ** 2 + low * low + 0.03 * q * q + 1e-7), 0.05)
+    return g
+
+
 def _streams(d, x, y, wide, H, T):
     """Slime that comes over the upper edge and runs down through everything, thick places sliding down along it, and stands below."""
     F = np.zeros((y.shape[0], x.shape[1]), np.float32)
@@ -260,6 +292,14 @@ def _streams(d, x, y, wide, H, T):
         d["ends"] = [q and z for q, z in zip(d["ends"], d["reach"])]
         d["from"] = [(r[0] + r[2] * math.sin(r[3] * e + r[4]), e + r[1] * 0.5, 0.0, 1.0) + z for r, e, z in zip(d["runs"], d["ends"], d["late"]) if e]
     top = np.full((1, x.shape[1]), 0.030, np.float32)
+    a, _b, pa, _pb = d["wob"]
+    for x0, w0, *_q, skirt in d["runs"]:
+        top += skirt * np.exp(-((x - x0) / (0.05 + w0)) ** 2)
+    top = top + 0.006 * np.sin(a * x + pa + TAU * anim.per_loop(6) * T)
+    ease = lambda v: (lambda q: q * q * (3 - 2 * q))(np.clip(v, 0, 1))
+    floor = H - d["pool"] if d["pools"][1] else H + 0.1
+    fade = ease((y - top + 0.080) / 0.115) if d["pools"][0] else 1.0          # a strand comes out of what stands above, and sinks into what stands below: it is no ridge right through it
+    fade = fade * (1 - ease((y - floor + 0.022) / 0.042)) if d["pools"][1] else fade
     for (x0, w0, sway, f, ph, at, long, skirt), end in zip(d["runs"], d["ends"]):
         c = x0 + sway * np.sin(f * y + ph) + 0.004 * math.sin(TAU * (anim.per_loop(6) * T + at))
         q = (y / long - anim.per_loop(long * 11 / d["speed"]) * T + at) % 1.0              # a thick place: round below, drawn out above
@@ -270,13 +310,13 @@ def _streams(d, x, y, wide, H, T):
             c = x0 + sway * np.sin(f * (y - low) + ph)
             r = r * 0.75 + w0 * 0.75 * np.exp(-((y - end) / (2.2 * w0)) ** 2)
             g = _off(r * r / ((x - c) ** 2 + low * low + 0.03 * r * r), 0.05)
-        else:
+        elif anim.t() is None:
             g = _off(r * r / ((x - c) ** 2 + 0.03 * r * r), 0.05)
+        else:
+            g = _snaps(x, y, c, r, w0, T, at, long, floor)
+        g = g * fade
         F += g
         drag += np.minimum(g, 1.0) * 0.7
-        top += skirt * np.exp(-((x - x0) / (0.05 + w0)) ** 2)
-    a, _b, pa, _pb = d["wob"]
-    top = top + 0.006 * np.sin(a * x + pa + TAU * anim.per_loop(6) * T)
     if d["pools"][0]:
         F += 0.0021 / (_past(y - top, 0.02) ** 2 + 1.0e-3)
     G, more, _ = _drops(d, x, y, wide, H, T)                                  # drops let go of the ends that hang, and all of it stands below
@@ -522,6 +562,9 @@ def _smooth(d, w, h):
     k = cover[..., None]
     if "thick" in d:
         k = k * d["thick"][..., None]
+    if d.get("apart"):                                                        # an effect on one of the two: each keeps its own colour right up to the other
+        d["front"] = np.clip(back * (1 - k) + _tone(_ramp(d, d["a"]), L * 1.06 + 0.02) * k, 0, 1) * 255
+        c = _tone(_ramp(d, d["b"]), L)
     return np.clip(back * (1 - k) + c * k, 0, 1) * 255
 
 
@@ -542,12 +585,21 @@ def _dots(d, cols, rows):
     mid = _between(d["a"], d["b"])
     if "thick" in d:
         on = on & (d["thick"] > np.roll(th, (1, 2), (0, 1)) * 0.98)
+    J, whose = I, own
+    if d.get("apart"):                                                        # each in its own colour all over (see _smooth)
+        own = np.zeros_like(own)
     low = own < 0.5                                                           # from one colour to the other by way of a full one between them
     for c, at in ((d["b"], on & low & (2 * own <= turned)), (mid, on & (low & (2 * own > turned) | ~low & (2 * own - 1 <= turned))), (d["a"], on & ~low & (2 * own - 1 > turned))):
         R = _ramp(d, c)
         z = np.clip(np.floor(L * (len(R) - 1) + th * 0.998), 0, len(R) - 1).astype(int)
         I = np.where(at, z + len(cl), I)
+        J = np.where(on, z + len(cl), J)                                      # (the letters' colour comes last)
         cl = cl + R
+    if d.get("apart"):
+        rgb = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in cl], np.uint8)
+        d["front"] = rgb[J]
+        if d.get("swap"):
+            I, d["front"] = np.where(whose > 0.03, J, I), rgb[I]
     return I, cl
 
 
@@ -561,9 +613,22 @@ def _logo_in(key, mode, rng, W, H):
     rng.setstate(_KEPT["after"])
     doc, m, t = Doc(W, H, d["dark"]), min(W, H), anim.t()
     live = t is not None or anim.QUICK.get()
+    if "deep" not in d:
+        d["deep"] = d.get("pool")
+    if d["deep"] and t is not None and not d["up"]:                           # the longest drips of the letters end above what stands below, or they would seem stuck to it for ever
+        from .metalfin import bounds
+        from .overprint import SC
+        d["pool"] = min(d["deep"], max(0.028, (H - bounds(d["U"])[3] / SC) / m - 0.030))
+    else:
+        d["pool"] = d["deep"]
+    fx = press.plan(state[1], True) if press.wanted() else None
+    d["apart"] = bool(fx) and fx["logo"] != fx["balls"][0]
+    d["swap"] = d["apart"] and not live and fx["logo"] == "none"              # (a still is drawn with the letters as they are, and the liquid is put on)
+    pool, apart, drawn = d["pool"], d["apart"], None
     if d["look"] == "dither":
         px = d["px"]
         I, cl = _dots(d, math.ceil(W / px - 1e-6), math.ceil(H / px - 1e-6))
+        drawn = (*d["now"], d.get("front"))                                   # (what is drawn later must not move it)
         if live:
             clay.show(doc, I, cl, px)
         else:
@@ -576,6 +641,7 @@ def _logo_in(key, mode, rng, W, H):
             from PIL import Image
             k = min(1.0, 900 / min(w, h))
             tok = anim._T.set(t)
+            d.update(pool=pool, apart=apart, swap=False)
             try:
                 im = Image.fromarray(_smooth(d, round(w * k), round(h * k)).astype(np.uint8))
             finally:
@@ -584,7 +650,10 @@ def _logo_in(key, mode, rng, W, H):
         doc.paint = paint
     else:
         k = 760 / m
-        doc.background = _shapes(doc, _smooth(d, round(W * k), round(H * k)), W, H, 44 if mode == "pour" else 30)
+        a = _smooth(d, round(W * k), round(H * k))
+        if d["swap"]:
+            a, d["front"] = np.where(d["now"][2][..., None] > 0.03, d["front"], a), a
+        doc.background = _shapes(doc, a, W, H, 44 if mode == "pour" else 30)
     from . import bolts
 
     def drops():
@@ -609,10 +678,14 @@ def _logo_in(key, mode, rng, W, H):
     if press.wanted():
         def part(mine):
             def got(w, h):
-                cover, _l, own, _a = d["now"]
+                cover, _l, own, _a = drawn[:4] if drawn else d["now"]
                 return ((cover > 0.5) & ((own > 0.5) == mine)).astype(np.float32)
             return got
-        press.over(doc, press.plan(state[1], True), part(True), (), part(False))
+
+        def meet(w, h):
+            """(what is covered, how much of it is the letters', the picture with the letters' colour all over)"""
+            return (drawn[0], drawn[2], drawn[4]) if drawn else (d["now"][0], d["now"][2], d["front"])
+        press.over(doc, fx, part(True), (), part(False), meet if d["apart"] else None)
     word = d["word"].title()
     how = {"wax": "Molten Wax", "gloss": "Glossy Liquid", "chrome": "Liquid Metal", "glow": "Glowing Lava", "clear": "Clear Jelly"}[d["finish"]]
     grain = "Dithered Pixel" if d["look"] == "dither" else "Smooth 3D"

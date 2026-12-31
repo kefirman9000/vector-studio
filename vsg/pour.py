@@ -336,15 +336,17 @@ def smooth(d, w, h):
     seen = lambda k: back[np.clip(J + (ny * k * m), 0, h - 1).astype(np.int32), np.clip(I + (nx * k * m), 0, w - 1).astype(np.int32)]
     o = np.clip(own, 0, 1)[..., None]
     a, b, ab = _ramp(d, d["a"]), _ramp(d, d["b"]), _ramp(d, _between(d["a"], d["b"]))
-    c = np.where(o < 0.5, _tone(b, L) * (1 - 2 * o) + _tone(ab, L) * 2 * o, _tone(ab, L) * (2 - 2 * o) + _tone(a, L * 1.05 + 0.015) * (2 * o - 1))
+    mine = _tone(a, L * 1.05 + 0.015) if d.get("apart") else None             # (an effect on one of the two: each keeps its own colour right up to the other)
+    c = _tone(b, L) if d.get("apart") else np.where(o < 0.5, _tone(b, L) * (1 - 2 * o) + _tone(ab, L) * 2 * o, _tone(ab, L) * (2 - 2 * o) + _tone(a, L * 1.05 + 0.015) * (2 * o - 1))
     if d["finish"] in ("gloss", "chrome", "clear") or d["skin"] in ("gloss", "chrome", "clear"):                    # the rims mirror what lies about
         r = np.clip(rim * (0.55 if d["finish"] != "chrome" else 0.75), 0, 0.6)[..., None]
         c = c * (1 - r) + seen(0.16) * r
+        mine = None if mine is None else mine * (1 - r) + seen(0.16) * r
     if "thick" in d:                                                          # what is behind is seen bent, and dyed by what it is seen through
         k = np.clip(d["thick"], 0, 1)[..., None]
-        dye = _rgb(d["b"]) * (1 - o) + _rgb(d["a"]) * o
-        deep = np.exp(-(1.05 - dye) * (Z * 26)[..., None])
-        c = c * k + np.clip(seen(-0.11) * deep * 1.12, 0, 1) * (1 - k)
+        through = lambda dye: np.clip(seen(-0.11) * np.exp(-(1.05 - dye) * (Z * 26)[..., None]) * 1.12, 0, 1) * (1 - k)
+        c = c * k + through(_rgb(d["b"]) if mine is not None else _rgb(d["b"]) * (1 - o) + _rgb(d["a"]) * o)
+        mine = None if mine is None else mine * k + through(_rgb(d["a"]))
     soft = _blur(sh, 0.007 * m)
     if "thick" in d:
         soft = soft * 0.7
@@ -354,4 +356,6 @@ def smooth(d, w, h):
         g = np.clip(_blur(cover * (1 - own), 0.03 * m) * 0.75, 0, 1)[..., None]
         back = back + (_rgb(d["b"]) - back) * g
     k = cover[..., None]
+    if mine is not None:
+        d["front"] = np.clip(back * (1 - k) + mine * k, 0, 1) * 255
     return np.clip(back * (1 - k) + c * k, 0, 1) * 255

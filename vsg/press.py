@@ -302,8 +302,8 @@ def lay_in(out, img, kind, grain, M):
         out[q] += (got - out[q]) * M[q][..., None]
 
 
-def paint(img, fx, letters, balls, masks=None):
-    """img: h x w x 3. letters: how much each place belongs to the logo (0..1). balls: [(x, y, radius, number)] in pixels."""
+def paint(img, fx, letters, balls, masks=None, front=None):
+    """front: the picture the logo is made from, if not img. img: h x w x 3. letters: how much each place belongs to the logo (0..1). balls: [(x, y, radius, number)] in pixels."""
     h, w = img.shape[:2]
     src, grain = img, fx["grain"]
     out = img.astype(np.float32)
@@ -331,8 +331,8 @@ def paint(img, fx, letters, balls, masks=None):
         q = _whole(src, fx["page"], grain, None)[0]
         k = ((1 - (0 if letters is None else letters)) * (1 - all_balls))[..., None]
         out += (q - out) * k
-    if fx["logo"] != "none" and letters is not None:
-        q, M = _whole(src, fx["logo"], grain, letters)
+    if (fx["logo"] != "none" or front is not None) and letters is not None:
+        q, M = _whole(src if front is None else front, fx["logo"], grain, letters) if fx["logo"] != "none" else (front, letters)
         out += (q - out) * (M * (1 - all_balls))[..., None]
     for kind, M in masks.items():
         if kind != "none":
@@ -351,7 +351,7 @@ def _cover(W, H, G, side):
     return np.asarray(render(d, side).convert("L")).astype(np.float32) / 255
 
 
-def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass"), groups=None, img=None):
+def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass"), groups=None, img=None, front=None):
     """Lay the effects over a finished design. letters: its logo as clipper polygons; balls: [(x, y, radius, number)]; groups: {effect: polygons}
     in place of the balls; img: the picture they are made from, if not the design as it is."""
     from .export import render
@@ -362,6 +362,8 @@ def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass"), gro
     W, H = doc.width, doc.height
     m, side = min(W, H), round(max(W, H) / min(W, H) * 1080)
     img = np.asarray(render(doc, side).convert("RGB")) if img is None else img
+    if front is not None:                                                     # the logo is made from another picture than the rest
+        front = np.asarray(Image.fromarray(np.asarray(front).astype(np.uint8)).resize(img.shape[1::-1], Image.BICUBIC))
     page = _polys([[(0, 0), (W, 0), (W, H), (0, H)]])
     groups = {k: _clip(G, page, AND) for k, G in groups.items()} if groups else {}
     for x, y, r, no in balls:
@@ -378,7 +380,9 @@ def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass"), gro
     def put(where, G, col):
         if G:
             doc.add(where, Shape(_to_path(G), fill=col, evenodd=True))
+    rest = img
     for kind, G, where, exact in jobs:
+        img = front if front is not None and where == layers[2 if fx["logo"] == "none" else 1] else rest
         if kind == "none" or not G:
             continue
         doc.layer(where)
@@ -652,8 +656,48 @@ def _dress(doc, info, style, seed):
     return doc
 
 
-def over(doc, fx, letters, balls=(), liquid=None):
-    """Lay the effects over a picture that is painted. letters(w, h), liquid(w, h): how much of each place belongs to them, asked after the picture
+MELTS = ("pixel", "bit", "mosaic", "jpeg")
+
+
+def _melted(cover, own, kinds, grain, w, h):
+    """Where letters and liquid run into one another and one of them has an effect: (the letters', the liquid's), on w x h places. Letters of pixels
+    crumble into the liquid pixel by pixel; anything else fades."""
+    from . import clay
+    size = lambda A: np.asarray(Image.fromarray(np.clip(A, 0, 1).astype(np.float32)).resize((w, h), Image.BILINEAR))
+    cover, own, m = size(cover), size(own), min(w, h)
+    kind = next((k for k in kinds if k in MELTS), None)
+    c = m / (min(CELLS[kind][grain], 240) if kind else 240)
+    k = clay_blur(cover, 1.5 * c)
+    soft = np.clip(clay_blur(own * cover, 1.5 * c) / np.maximum(k, 1e-3), 0, 1)      # (among what is liquid at all: the page has no say)
+    soft = soft * soft * (3 - 2 * soft)
+    if kind:
+        c = m / CELLS[kind][grain]
+        n = 8 if kind == "jpeg" else 1                                        # (whole squares of 8)
+        cols, rows = math.ceil(w / c / n - 1e-6), math.ceil(h / c / n - 1e-6)
+        P = np.pad(soft, ((0, max(0, math.ceil(rows * c * n) - h)), (0, max(0, math.ceil(cols * c * n) - w))), mode="edge")
+        a = np.asarray(Image.fromarray(P.astype(np.float32)).resize((cols, rows), Image.BOX, (0, 0, cols * c * n, rows * c * n)))
+        on = a > np.clip(clay.screen(rows, cols), 0, 1) * 0.86 + 0.07
+        fx, fy = (np.arange(w) + 0.5) / c / n, (np.arange(h) + 0.5) / c / n
+        pick = on[np.minimum(fy.astype(int), rows - 1)][:, np.minimum(fx.astype(int), cols - 1)]
+        e = 0.6 / c / n                                                       # (off the border lines of the cells, or the next one would count as touched)
+        inner = ((fy % 1 > e) & (fy % 1 < 1 - e))[:, None] & ((fx % 1 > e) & (fx % 1 < 1 - e))[None]
+        there = cover > 0.5
+        mine, rest = there & pick, there & ~pick
+        if kinds[0] in MELTS:
+            return (mine & inner).astype(np.float32), rest.astype(np.float32)
+        return mine.astype(np.float32), (rest & inner).astype(np.float32)
+    if any(k in glitches.NAMES for k in kinds):                               # (torn as it is)
+        soft = np.clip((soft - 0.5) * 6 + 0.5, 0, 1)
+    return cover * soft, cover * (1 - soft)
+
+
+def clay_blur(A, s):
+    from .pour import _blur
+    return _blur(np.asarray(A, np.float32), s)
+
+
+def over(doc, fx, letters, balls=(), liquid=None, meet=None):
+    """meet: for letters that run into a liquid, how (geoart104._logo_in). Lay the effects over a picture that is painted. letters(w, h), liquid(w, h): how much of each place belongs to them, asked after the picture
     has been drawn; balls: [(x, y, radius, number)] on the page."""
     from . import anim
     if not fx:
@@ -670,6 +714,16 @@ def over(doc, fx, letters, balls=(), liquid=None):
             return pc.SimplifyPolygons([[(int(x * k * SC), int(y * k * SC)) for x, y in r] for r in _loops(M.astype(np.float32), 0.5)], pc.PFT_EVENODD)
         k = 720 / min(W, H)
         w, h = round(W * k), round(H * k)
+        if meet:
+            cover, own, front = meet(w, h)
+            L, G = _melted(cover, own, (fx["logo"], fx["balls"][0]), fx["grain"], round(W * 1080 / min(W, H)), round(H * 1080 / min(W, H)))
+            if not {fx["logo"], fx["balls"][0]} & set(MELTS):                 # (shapes don't fade: they meet half way)
+                L, G = L * 1.0 > G, None
+            else:
+                G = G > 0.5
+            L = np.asarray(L, np.float32)
+            G = (np.asarray(Image.fromarray(np.clip(cover, 0, 1).astype(np.float32)).resize(L.shape[::-1], Image.BILINEAR)) > 0.5) & (L < 0.5) if G is None else G
+            return vector(doc, fx, outline(L), [], ("Page effect", "Logo effect", "Glass effect"), {fx["balls"][0]: outline(np.asarray(G, np.float32))}, front=front)
         wet = outline(liquid(w, h)) if liquid else []
         return vector(doc, fx, outline(letters(w, h)), list(balls), ("Page effect", "Logo effect", "Glass effect"), {fx["balls"][0]: wet} if wet else None)
     look = doc.paint
@@ -678,6 +732,11 @@ def over(doc, fx, letters, balls=(), liquid=None):
         img = np.asarray(look(w, h).convert("RGB"))
         size = lambda M: None if M is None else np.asarray(Image.fromarray((np.clip(M, 0, 1) * 255).astype(np.uint8)).resize((w, h), Image.BILINEAR)).astype(np.float32) / 255
         q = w / W
+        if meet:
+            cover, own, front = meet(w, h)
+            L, G = _melted(cover, own, (fx["logo"], fx["balls"][0]), fx["grain"], w, h)
+            front = np.asarray(Image.fromarray(front.astype(np.uint8)).resize((w, h), Image.BICUBIC if front.shape[0] > 0.6 * h else Image.NEAREST))
+            return Image.fromarray(paint(img, fx, L, [], {fx["balls"][0]: G}, front))
         wet = size(liquid(w, h)) if liquid else None
         return Image.fromarray(paint(img, fx, size(letters(w, h)), [(x * q, y * q, r * q, no) for x, y, r, no in balls], None if wet is None else {fx["balls"][0]: wet}))
     doc.paint = paint_

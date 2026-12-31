@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.315.0
+
+- **Liquid logos: letters with an effect melt into the goop.** Pixels crumble into it one by one, everything else fades. No more hard cut, and no thin line of another color between the two.
+- **Slime lets go of the ground**: strands that reach the pool below get thinner, tear, spring back, and ooze down again, each at its own time. The longest drips of the letters end above the pool in videos.
+- **Fixed**: harsh ridges ran right through the pools above and below every strand of slime.
+- **Fixed**: effects on the drops only sat in the wrong place in videos of the dithered look.
+
 ## 1.314.1
 
 - Fixed: in videos where the bling letters slam in letter by letter or crash together, the side of each letter lay over the front of its neighbour until the whole word stood still. Now the fronts are always whole, from whichever side they are seen.
