@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.362.0
+
+- **Japanese for the bling lettering.** English stays the default. "Words in" can be set to Japanese, Japanese with the English small, or English with the Japanese small. Five Japanese letterings, set across or down the page. Titles for stock sites stay English.
+- **New style: a word before a torii gate**, in gold, silver or the other metals.
+- **New backgrounds**: wave pattern, cherry blossoms at night, and a street of Japanese signs.
+- **New signs and hovering things**: lucky cat, daruma, folding fan, cherry blossom, torii, name seal, wave and old oval gold coins.
+- **New "Coloring" for the bling genre**: neon rainbow (90s stickers) or holographic, for English and Japanese words alike, with rainbow leopard, tiger and star letters and a rainbow sky. Hovering things can be holographic too.
+- Polished metal plates no longer flicker in small squares in videos.
+- Designs that you have saved stay as they are.
+
 ## 1.361.0
 
 - **His hand signs are truer**, in every style that has them: peace sign, horns, I love you, Vulcan salute, fist, pointing, reaching and claw now come from 3D models of the man's hand. The poses were checked against videos, the knuckles are rounder, and the thumb lies as it does on a real hand. Saved designs with one of these signs show the new hand.
