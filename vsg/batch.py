@@ -724,6 +724,7 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
         tied = getattr(mod, "SEASON_STYLES", {})      # styles made for one holiday only fit batches for that holiday
         if tied and season and season not in ("random", "some"):
             styles = [st for st in styles if st not in tied or season in tied[st]] or styles
+        styles = [st for st in styles if random.Random(f"{seed}{st}").random() < SELDOM.get(st, 1.0)] or styles
     master = random.Random(seed)
     set_n = SET_N if set_n is None else set_n
     style_limit = STYLE_LIMIT if style_limit is None else style_limit
@@ -1489,13 +1490,16 @@ def pick_weights(out_root, opts=None):
     return w
 
 
+SELDOM = {"bling_chain": 0.2, "bling_medal": 0.2, "bling_tags": 0.2}          # styles that come up less often where nobody has asked for them (all others: 1)
+
+
 def random_picks(count, cats=None, season=None, seed=None, weights=None, avoid=(), max_style=None):
     """[(category, style)] for "Anything": every style in the app is equally likely (so a category with 60 styles
     comes up 20 times as often as one with 3), no style twice until every style has had a turn. cats: a list of
     categories to draw from, or {category: weight} for the user's own category mix (the category is drawn by weight,
     then a style in it evenly). weights: {(cat, style): factor} from ratings. avoid: recent picks to skip if possible."""
     r = random.Random(seed)
-    weights = weights or {}
+    weights = {**{("Bling lettering", st): v for st, v in SELDOM.items()}, **(weights or {})}
     avoid = set(avoid)
     cap = PICK.get("max_style", 0) if max_style is None else max_style
     if isinstance(cats, dict):

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.340.0
+
+- **Real diamonds in the bling lettering.** How light goes through a cut stone was worked out with a ray tracer for round, square and long cuts, and every stone is now one of those: hard black facets next to pure white ones, here and there a flash of color, no two alike.
+  - New ways to fill the letters: iced out (thousands of tiny stones, row after row along the edge), large and small stones mixed, square cut stones side by side.
+- **Real metal.** Gold is speckled like gold leaf, with brush strokes as fine as hairs where the light falls. New: black chrome with one razor-sharp horizon, brushed steel, edges with a copper rail inside the gold, sides of black glass. Sparkles are fine needles.
+- **Smooth shading, no bands**: metal, glow, shadows and the fire, smoke and ray backgrounds have many more steps in between.
+- **New style: gold plate.** A brushed plate with a row of diamonds let in all round, large square cut stones, and raised lines that throw a shadow. Six shapes. It turns as a solid body in videos.
+- **Three new styles that are all lettering**: stacked lines, each of another metal or stone; letters half diamonds, half brushed gold; one giant word with a small line across its foot.
+- **Fewer chains**: name chains, medallions and dog tags come up about a fifth as often, unless you pick them.
+- Designs made before keep their look.
+
 ## 1.339.0
 
 - **New Underground style: the 3D head in the wind, as a map or in stripes.** Glowing dots that the wind blows away; a map with height lines on which the nose is the summit, with shallow water round it; and op art stripes that run straight over the page and bend where the face comes forward. Nine sets of colors, with hair, beard, glasses, neck and side to choose, and sliders for how far it goes and how thick dots and lines are. They turn in videos and are on the phone page.

@@ -10,8 +10,9 @@ from .geoart import AND, SUB
 from .overprint import SC
 
 TAU = math.tau
-BORDERS = {"auto": "Random", "plain": "Round metal", "double": "Two rails", "beads": "Beaded edge", "stones": "Set with stones", "rope": "Twisted rope"}
-WIDE = {"plain": 1.20, "double": 1.50, "beads": 1.65, "stones": 1.95, "rope": 1.60}
+BORDERS = {"auto": "Random", "plain": "Round metal", "double": "Two rails", "beads": "Beaded edge", "stones": "Set with stones", "rope": "Twisted rope", "duo": "Two metals"}
+WIDE = {"plain": 1.20, "double": 1.50, "beads": 1.65, "stones": 1.95, "rope": 1.60, "duo": 1.55}
+INNER = ["#260C04", "#5E2610", "#A04E24", "#CF7E48", "#F0B48A", "#FFE6D2", "#FFFFFF"], ["#050608", "#23282E", "#5B636C", "#9AA3AB", "#D8DEE2", "#F7F9FA", "#FFFFFF"]      # copper in gold, steel in all others
 
 
 def _env(u, v, z):
@@ -35,26 +36,57 @@ def _contours(F, w, join=pc.JT_ROUND):
 
 def tube(T, F, w0, w1, ramp, h, steps=9, join=pc.JT_ROUND, tone=None, wave=0.05, gain=0.0, put=None):
     """A rail of round metal that runs round F, from w0 (outside) in to w1."""
-    from .bling import Tones, _edges, _tone
+    from . import realstones
+    from .bling import Tones, _clean, _edges, _tone
     tone = tone or _tone
+    if put and realstones.real():
+        steps = round(steps * 1.8)
     all_, d = T, (w0 - w1) / steps
     long = 0.10 * h
     for i in range(steps):
         a = math.radians(74) * (1 - 2 * (i + 0.5) / steps)                    # how far this strip leans out
         s, c = math.sin(a), math.cos(a)
         P = _contours(F, w0 - i * d, join)
+        if realstones.real():
+            P = _clean(P, h)
         T = Tones() if put else all_
         for ax, ay, bx, by, u, v in _edges(P):
             q = math.hypot(bx - ax, by - ay)
             n = max(1, min(60, int(q / long)))
             tx, ty = (bx - ax) / q, (by - ay) / q
-            m = d * 1.10
+            m = d * (2.2 if put and i < steps - 1 and realstones.real() else 1.10)      # (well under the next strip)
             for j in range(n):
                 x0, y0, x1, y1 = ax + tx * q * j / n, ay + ty * q * j / n, ax + tx * (q * (j + 1) / n + 0.004 * h), ay + ty * (q * (j + 1) / n + 0.004 * h)
                 k = _env(u * s, v * s, c) + gain + wave * math.sin((x0 + 0.6 * y0) / h * 5.2)
                 T.put(tone(ramp, k), [(x0, y0), (x1, y1), (x1 - u * m, y1 - v * m), (x0 - u * m, y0 - v * m)])
         if put:
             T.lay(*put)
+
+
+def grain(doc, layer, F, w0, w1, ramp, h, m, join=pc.JT_ROUND):
+    """Fine grain and the marks of the brush on a rail that tube() has laid: along it, as it was polished."""
+    import random
+
+    import numpy as np
+    from .bling import Tones, _flakes
+    P, T = _contours(F, (w0 + w1) / 2, join), Tones()
+    w, s = (w0 - w1) / 2, 0.00100 * m
+    L = walk(P, max(2.2 * s, 5.5 * s * 4.2 * s / w), 3)[:16000]
+    if not L or w < 2.2 * s:
+        return
+    Q = np.array(L)
+    g = np.random.default_rng(random.Random(f"{len(L)}{Q[0][0]:.1f}").getrandbits(32))
+    n = len(Q)
+    side = np.concatenate([[1.0 if pc.Orientation(r) else -1.0] * len(walk([r], max(2.2 * s, 5.5 * s * 4.2 * s / w), 3)) for r in P])[:n]
+    u, v = Q[:, 3] * side, -Q[:, 2] * side
+    t = g.uniform(-0.86, 0.86, n)                                             # 1: its outer edge
+    a = np.radians(74) * t
+    k = np.array([_env(p * q, r * q, c) for p, r, q, c in zip(u, v, np.sin(a), np.cos(a))])
+    e = g.exponential(1.0, n)
+    k = k + np.where(g.random(n) < 0.58, 0.07 * e, -0.07 * e)
+    long = np.where(k > 0.72, g.uniform(4, 13, n), g.uniform(0.9, 2.6, n)) * s
+    _flakes(T, ramp, Q[:, 0] + u * w * t, Q[:, 1] + v * w * t, k, long, s * g.uniform(0.3, 0.7, n), np.arctan2(Q[:, 3], Q[:, 2]), g)
+    T.lay(doc, layer, _contours(F, w0, join))
 
 
 def flat(T, F, w0, w1, c, join=pc.JT_ROUND):
@@ -113,6 +145,11 @@ def bead(T, x, y, r, ramp, n=14):
 def brilliant(T, x, y, r, C, a0, key=0, fine=2):
     """A round brilliant from above: the girdle, its 16 small slopes, eight kites and stars, and in the table the dark arrows and bright fields of its depth.
     fine: 0 (tiny) .. 2 (large)."""
+    from . import realstones
+    if realstones.real():
+        from .bling import BIGGER
+        q = math.sin(key * 12.9898 + 4.1) * 43758.5453
+        return realstones.lay(T, "round", x, y, r, C, 0.0, q - math.floor(q), BIGGER.get())
     at = lambda a, q: (x + q * r * math.cos(a), y + q * r * math.sin(a))
     w = lambda i, k: (math.sin((i * 12.9898 + key * 78.233 + k * 37.719) * 1.0) * 43758.5453) % 1.0
     c = lambda v: C[max(0, min(5, int(round(v * 5))))]
@@ -166,6 +203,16 @@ def rim(doc, layer, F, L, w, h, kind, base, C):
         tube(T, F, w, 0.80 * w, ramp, h, 2, join, gain=-0.12, put=(doc, layer))
         tube(T, F, 0.80 * w, inn, ramp, h, 10, join, put=(doc, layer))
         lay(T)
+    elif kind == "duo":                                                       # a broad edge cut at a slant, a groove, and a thin rail of another metal
+        warm = int(ramp[3][1:3], 16) > int(ramp[3][5:7], 16) + 40
+        tube(T, F, w, 0.42 * w, ramp, h, 9, join, put=(doc, layer), wave=0.09)
+        grain(doc, layer, F, w, 0.42 * w, ramp, h, min(doc.width, doc.height), join)
+        T = Tones()
+        flat(T, F, 0.42 * w, 0.32 * w, ramp[0], join)
+        for c, R in T.items():
+            doc.add(layer, Shape(_to_path([[(int(x * SC), int(y * SC)) for x, y in r] for r in R]), fill=c, evenodd=True))
+        T = Tones()
+        tube(T, F, 0.32 * w, inn, INNER[0 if warm else 1], h, 6, join, put=(doc, layer), wave=0.08)
     elif kind == "double":
         tube(T, F, w, 0.50 * w, ramp, h, 8, join, put=(doc, layer))
         lay(T)
