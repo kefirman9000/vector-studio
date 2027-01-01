@@ -12,6 +12,7 @@
   charm_tray     - trays, heaps and rings of shiny charms
 DIALS are their sliders (1 = as designed), OPTIONS what else can be picked. In videos they turn, hover, circle or spin round (vsg/sway.py): layers named Behind stay
 with the page, layers named Item move on their own, and the two styles with solid models are drawn from every side."""
+import contextvars
 import math
 
 import numpy as np
@@ -20,12 +21,20 @@ from . import anim, drank, orbs, params
 from . import retro3d  # noqa: F401  (must come first: the modules below are taken in by it)
 from . import sculpt as S
 from .core import Doc, Path, Shape, circle, ellipse, luminance, mix, polygon, smooth_closed, smooth_open
-from .radiant import _pick
+from .radiant import _pick as _picked
 from .trippy import _over
 from .ugkit import CHROMES, TAU, Ras, blade, curve, disc, fit, flip, heart, jelly, limb, metal, motif, move, pave, ramp, relief, rough, starp, wear
 
 
 # ---------------------------------------------------------------- what was asked for
+FORCED = contextvars.ContextVar("forced", default=None)                        # settled by a style that borrows another one (vsg/handart.py)
+
+
+def _pick(key, chance):
+    f = FORCED.get()
+    return f[key] if f and key in f else _picked(key, chance)
+
+
 def _dial(key, lo=0.0, hi=3.0):
     return min(hi, max(lo, float(getattr(params.get(), key))))
 
@@ -1325,7 +1334,8 @@ STYLES = {"cyber_sigil": "Cyber sigils (thorny emblems)", "chrome_thorns": "Chro
           "head_odd": "Abstract portraits of the 3D head (cubist, totem, twisted ..)",
           "head_dream": "Dream portraits of the 3D head (cage, flower, stained glass ..)",
           "head_trip": "Trippy portraits of the 3D head (horns, city, torn posters ..)",
-          "head_flow": "3D head in the wind, as a map or in stripes"}
+          "head_flow": "3D head in the wind, as a map or in stripes",
+          "hand_odd": "Abstract hands (cubist, neon, stained glass ..)"}
 from .headart import MADE, SEEN as VIEWS, TOYS, INKED, head_forms  # noqa: E402,F401
 from .headpour import CAST, ROOM, head_drank  # noqa: E402,F401
 from .headwild import HUES, MANY, WILD, head_many, head_wild  # noqa: E402,F401
@@ -1333,6 +1343,7 @@ from .headodd import ODD, head_odd  # noqa: E402,F401
 from .headdream import DREAM, head_dream  # noqa: E402,F401
 from .headtrip import TRIP, head_trip  # noqa: E402,F401
 from .headflow import FLOW, FLOWS, head_flow  # noqa: E402,F401
+from .handart import HANDS, SIDES, WHO, hand_odd  # noqa: E402,F401
 GENERATORS = {k: globals()[k] for k in STYLES}
 
 _EMBLEM = (("lt_spikes", "Spikes"), ("lt_wings", "Horns & wings"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness"))
@@ -1344,7 +1355,8 @@ DIALS = {"cyber_sigil": _EMBLEM + (_GRIT,), "chrome_thorns": _EMBLEM + (_GRIT,),
          "gem_studs": (("lt_weight", "Stone size"), ("lt_spikes", "Sparkle"), ("lt_wild", "Loose stones"), _GRIT), "night_moth": (("lt_weight", "Markings"), ("lt_wild", "Torn edges"), _GRIT),
          "scratch_beasts": (("lt_spikes", "How many"), ("lt_weight", "Line thickness"), ("lt_wild", "Messiness"), _GRIT), "charm_tray": (("lt_weight", "Charm size"), ("lt_wild", "Tilt"), _GRIT), "head_forms": (("lt_weight", "Size and thickness"), _GRIT),
          "head_wild": (("lt_wild", "How far it goes"), ("lt_weight", "Size"), _GRIT), "head_many": (("lt_wild", "How far they go"), _GRIT), "head_drank": (("lt_weight", "Size"),), "head_odd": (("lt_wild", "How far it goes"), ("lt_weight", "Size"), _GRIT), "head_dream": (("lt_wild", "How far it goes"), ("lt_weight", "Size"), _GRIT), "head_trip": (("lt_wild", "How far it goes"), ("lt_weight", "Size"), _GRIT),
-         "head_flow": (("lt_wild", "How far it goes"), ("lt_weight", "Dots and lines"), _GRIT)}
+         "head_flow": (("lt_wild", "How far it goes"), ("lt_weight", "Dots and lines"), _GRIT),
+         "hand_odd": (("lt_wild", "How far it goes"), ("lt_weight", "Size"), _GRIT)}
 ALL_DIALS = _EMBLEM + (("ug_bleed", "Bleed"), ("ug_curl", "Curl"), _GRIT)                    # for the category as a whole
 
 _all = lambda names: {"auto": "Random", **names}
@@ -1364,6 +1376,8 @@ OPTIONS = (
     (("head_dream",), [("ug_dream", "Which way", _all(DREAM)), _SEEN, _NECK, _DARK, _HAIR, _BROW, _HEAD, _cols("ug_c_wild", HUES)]),
     (("head_trip",), [("ug_trip", "Which way", _all(TRIP)), _SEEN, _NECK, _DARK, _HAIR, _BROW, _HEAD, _cols("ug_c_wild", HUES)]),
     (("head_flow",), [("ug_flow", "Which way", _all(FLOW)), _SEEN, _NECK, _DARK, _HAIR, _BROW, _HEAD, _cols("ug_c_flow", FLOWS)]),
+    (("hand_palm", "hand_love", "hand_spa", "hand_ai", "hand_scan", "hand_dither", "hand_poster"), [("ug_who", "Whose hand", WHO)]),
+    (("hand_odd",), [("ug_hand", "Which way", _all(HANDS)), ("ug_who", "Whose hand", WHO), ("ug_side", "Side", SIDES), _cols("ug_c_wild", HUES)]),
     (("head_many",), [("ug_many", "Laid out", _all(MANY)), _SEEN, _NECK, _DARK, _HAIR, _BROW, _HEAD, _cols("ug_c_wild", HUES)]),
     (("head_drank",), [("hp_cast", "The head is", _all(CAST)), ("bl_drank", "Syrup: color", drank.COLOURS), ("bl_blobs", "Syrup: how heavy", drank.BLOBS), ("bl_drips", "Syrup: how far it runs", drank.FAR), ("bl_cups", "The cup", drank.CUPS), ("bl_pours", "In videos", drank.SHOW), ("hp_room", "Background", _all(ROOM)), ("bl_balls", "Hovering round it", orbs.KINDS), _SEEN, _DARK, _HAIR, _BROW, _HEAD]),
 )

@@ -845,3 +845,8 @@ GENERATORS.update(_radiant3.LOVE_G)
 from . import trippy as _trippy  # noqa: E402  psychedelic bands, eyes, blots and rays
 STYLES.update(_trippy.LOVE_S)
 GENERATORS.update(_trippy.LOVE_G)
+from . import handart as _hand3d  # noqa: E402  the reference hand
+STYLES["hand_love"] = _hand3d.STYLES["hand_love"]
+GENERATORS["hand_love"] = _hand3d.hand_love
+STYLES["hand_pair"] = _hand3d.STYLES["hand_pair"]
+GENERATORS["hand_pair"] = _hand3d.hand_pair

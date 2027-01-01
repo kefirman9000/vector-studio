@@ -430,3 +430,6 @@ GENERATORS = {"zodiac_set": zodiac_set, "constellation_poster": constellation_po
 from . import art7 as _a7z      # noqa: E402  mystic tarot-style card frames
 STYLES["tarot_frames"] = "Mystic tarot card frames"
 GENERATORS["tarot_frames"] = _a7z.tarot_frames
+from . import handart as _hand3d  # noqa: E402  the reference hand
+STYLES["hand_palm"] = _hand3d.STYLES["hand_palm"]
+GENERATORS["hand_palm"] = _hand3d.hand_palm

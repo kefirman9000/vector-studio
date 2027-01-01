@@ -724,3 +724,6 @@ from . import sports4 as _s4p  # noqa: E402  sport posters: collage stadium, Swi
 for _k, (_label, _fn) in _s4p.POSTERS.items():
     STYLES[_k] = _label
     GENERATORS[_k] = _fn
+from . import handart as _hand3d  # noqa: E402  the reference hand
+STYLES["hand_poster"] = _hand3d.STYLES["hand_poster"]
+GENERATORS["hand_poster"] = _hand3d.hand_poster

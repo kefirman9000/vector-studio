@@ -231,6 +231,46 @@ def _form(p, date=None):
     return d
 
 
+_HAND = {}
+
+
+def hand_shape(who="woman"):
+    """The file that a reference hand is kept in."""
+    if who == "man":
+        from . import handman as h
+    else:
+        from . import handform as h
+    return h
+
+
+def reference_hand(p, who="woman"):
+    """THE REFERENCE HANDS of this app, the open hand of a woman and the one of a man: how far every place p (n x 3) is from its skin; nails(p) says where its nails are. It stands upright, its palm to the front, the middle finger's tip at y 1.1,
+    the wrist at y -0.5, the end of the scan at -0.68, and the thumb at the right. About 1.5 wide."""
+    h = hand_shape(who)
+    if who not in _HAND:
+        import base64
+        import zlib
+        a = np.frombuffer(zlib.decompress(base64.b64decode(h.DATA)), np.int8).reshape(h.SIZE)
+        _HAND[who] = (np.cumsum(a, 2, dtype=np.int32).astype(np.int8).astype(F32) / h.STEP).ravel()
+    low, n = V(*h.LOW).astype(F32), np.array(h.SIZE)
+    q = p.copy()
+    q[:, 1] = np.maximum(p[:, 1], low[1] + F32(2.5 * h.CELL))
+    k = (q - low) / F32(h.CELL)
+    d = _grid(q, _HAND[who], low, h.CELL, n) + _len(np.maximum(np.maximum(1 - k, k - (n - 3)), 0)) * F32(h.CELL)
+    return np.maximum(d, F32(-0.668) - p[:, 1])                                                # it ends where the scan ends: the arm is never drawn on
+
+
+def nails(p, who="woman"):
+    """Which places on the skin of the reference hand are its nails (only where they are: they are part of the shape)."""
+    h = hand_shape(who)
+    on = np.zeros(len(p), bool)
+    for c, a, b, o, ha, hb in h.NAILS:
+        r = p - V(*c).astype(F32)
+        u, v, w = np.abs(r @ V(*a).astype(F32)) / F32(ha), np.abs(r @ V(*b).astype(F32)) / F32(hb), r @ V(*o).astype(F32)
+        on |= (u ** 2.5 + v ** 2.5 < 1.12) & (w > -0.052) & (w < 0.08)
+    return on
+
+
 HEADS = {"ultimate": "Ultimate", "strong": "Strong brow", "first": "Original"}      # the reference head, and two others made from it
 _MOVED = {}
 

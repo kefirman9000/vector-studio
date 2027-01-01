@@ -425,3 +425,6 @@ from . import techyear as _ty      # noqa: E402  the coming year loading / on a 
 STYLES.update(_ty.STYLES)
 GENERATORS.update(_ty.GENERATORS)
 STYLES.pop("ink_concept", None), GENERATORS.pop("ink_concept", None)
+from . import handart as _hand3d  # noqa: E402  the reference hand
+STYLES["hand_ai"] = _hand3d.STYLES["hand_ai"]
+GENERATORS["hand_ai"] = _hand3d.hand_ai

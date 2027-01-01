@@ -370,6 +370,9 @@ class RenderParams:
     ug_trip: str = "auto"   # underground.OPTIONS
     ug_flow: str = "auto"   # underground.OPTIONS
     ug_c_flow: str = "auto"   # underground.OPTIONS
+    ug_hand: str = "auto"   # underground.OPTIONS
+    ug_who: str = "auto"   # underground.OPTIONS
+    ug_side: str = "auto"   # underground.OPTIONS
     ug_many: str = "auto"   # underground.OPTIONS
     ug_c_wild: str = "auto"   # underground.OPTIONS
     ug_c_form: str = "auto"   # underground.OPTIONS

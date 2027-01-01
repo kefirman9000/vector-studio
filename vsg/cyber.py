@@ -421,3 +421,6 @@ GENERATORS.update(_c3.CYBER)
 from . import cyber4 as _c4      # noqa: E402  flag made of binary code, Earth at night with alerts, keycaps, adult laptop
 STYLES.update(_c4.CYBER_STYLES)
 GENERATORS.update(_c4.CYBER)
+from . import handart as _hand3d  # noqa: E402  the reference hand
+STYLES["hand_scan"] = _hand3d.STYLES["hand_scan"]
+GENERATORS["hand_scan"] = _hand3d.hand_scan

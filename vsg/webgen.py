@@ -14,9 +14,9 @@ WALL = {
     "Food & drink": None, "Fantasy & treasure maps": None, "Holiday scenes": None, "Valentine's Day": None,
     "Retro posters": ["y2k", "vaporwave", "grainy", "psychedelic", "travel_poster", "psy_finance", "psy_tech", "psy_gaming", "psy_food",
                       "psy_eco", "psy_space", "psy_music", "psy_travel", "psy_love", "halftone_sunset", "woodblock", "y2k_promo",
-                      "stadium_collage", "gig"],
-    "AI & futuristic": ["neural", "chip", "robot", "ai_spire", "money_stream", "data_fan", "neuro_wearables", "year_circuit", "glitch_screen"],
-    "Cybersecurity": ["binary", "hexgrid", "securenet", "binary_lock", "binary_shape", "malware_room", "flag_code", "cyber_globe", "key_grid"],
+                      "stadium_collage", "gig", "hand_poster"],
+    "AI & futuristic": ["neural", "chip", "robot", "ai_spire", "money_stream", "data_fan", "neuro_wearables", "year_circuit", "glitch_screen", "hand_ai"],
+    "Cybersecurity": ["binary", "hexgrid", "securenet", "binary_lock", "binary_shape", "malware_room", "flag_code", "cyber_globe", "key_grid", "hand_scan"],
     "Medical & science": ["dna", "cells", "atom", "formulas", "lab"],
     "Sports & fitness": ["track", "fitness", "stadium_bg", "sport_pattern", "sport_spotlight", "stadium_city", "bracket_pitch",
                          "lowpoly_rays", "racing_flags", "varsity_patches"],
@@ -25,7 +25,7 @@ WALL = {
     "Character styles": ["walking_crowd", "concert_crowd", "crowd_busts", "riso_people", "halftone_people", "hat_profile", "shades_portrait",
                          "arc_hair", "long_limbs", "vivid_set"],
     "World cultures": ["islamic", "papel", "rangoli", "asanoha", "cny_modern"],
-    "Kawaii": ["kawaii_themes"], "Eco & green energy": ["energy", "doodles", "leafframe"], "Zodiac & astrology": ["zodiac_wheel", "zodiac_set"],
+    "Kawaii": ["kawaii_themes"], "Eco & green energy": ["energy", "doodles", "leafframe"], "Zodiac & astrology": ["zodiac_wheel", "zodiac_set", "hand_palm"], "Beauty & spa": ["hand_spa"],
     "Video games": ["controllers", "arcade", "iso_game_level"], "Casino & games": ["roulette_wheel", "casino_pattern", "pool_table", "chess_pattern"],
     "Graffiti writing": None,
     "Underground": None,
@@ -63,7 +63,7 @@ SEEN = []            # what "Anything" and "Any style" have shown, so they keep 
 # styles that draw a typed word (the same as in simple_ui.py)
 WORDY = ("brick_letters", "brick_drift", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_isles", "brick_echo", "brick_burst", "brick_skyline", "brick_train", "brick_sea", "brick_rows", "brick_balloons", "brick_cake", "brick_bloom", "brick_parade", "brick_fireworks", "toy_plush", "toy_treats", "toy_domino", "toy_beads", "toy_pegs", "toy_balls", "toy_cubes", "brick_sign", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "ink_words", "whirl_worlds", "glow_word", "linked_letters", "love_phantom", "luck_phantom", "egg_phantom", "phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")
 HEADS = (("head_wild", "ug_wild"), ("head_odd", "ug_odd"), ("head_dream", "ug_dream"), ("head_trip", "ug_trip"), ("head_flow", "ug_flow"), ("head_forms", "ug_made"), ("head_many", "ug_many"))      # the 3D heads and the setting that says which kind
-EDITABLE = {"ug_wild", "ug_odd", "ug_dream", "ug_trip", "ug_flow", "ug_made", "ug_many", "ug_glasses", "ug_grown", "ug_view", "ug_neck", "picks", "scale", "density", "stroke", "variation", "color_seed", "background", "bg_color", "custom_palette", "max_colors", "spectrum", "repeats",
+EDITABLE = {"ug_hand", "ug_side", "ug_who", "ug_wild", "ug_odd", "ug_dream", "ug_trip", "ug_flow", "ug_made", "ug_many", "ug_glasses", "ug_grown", "ug_view", "ug_neck", "picks", "scale", "density", "stroke", "variation", "color_seed", "background", "bg_color", "custom_palette", "max_colors", "spectrum", "repeats",
             "people_faces", "countries", "word", "finish", "lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild", "ug_bleed", "ug_curl", "ug_grit"}
 
 

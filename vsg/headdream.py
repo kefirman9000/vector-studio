@@ -15,21 +15,21 @@ from .headwild import HUES, TURN, _behind, _tall, _worn
 from .ugkit import Ras, ramp, specks
 
 F32 = np.float32
-DREAM = {"cage": "Cage with a head inside", "eyes": "Too many eyes", "planet": "Planet with rings", "discs": "Stacked discs", "puzzle": "Puzzle", "flower": "A flower for a face", "merge": "Two heads grow into one", "hydra": "Many heads on one body",
+DREAM = {"cage": "Cage with a head inside", "eyes": "Too many eyes", "planet": "Planet with rings", "discs": "Stacked discs", "puzzle": "Puzzle", "flower": "A flower for a face", "merge": "Two heads grow into one", "hydra": "Many heads on one body", "fingers": "Heads on his fingertips",
          "long": "Stretched long", "glitch": "Glitch", "inks": "Three inks, three sides", "checker": "Op art checkerboard", "glass": "Stained glass", "collage": "Paper collage", "land": "Landscape inside", "endless": "A head in a head in a head"}
-CALLED = {"cage": "Caged Head", "eyes": "Head With Too Many Eyes", "planet": "Planet Head With Rings", "discs": "Head Of Stacked Discs", "puzzle": "Puzzle Head", "flower": "Flower Faced Head", "merge": "Two Heads Merging Into One", "hydra": "Many Headed Portrait",
+CALLED = {"cage": "Caged Head", "eyes": "Head With Too Many Eyes", "planet": "Planet Head With Rings", "discs": "Head Of Stacked Discs", "puzzle": "Puzzle Head", "flower": "Flower Faced Head", "merge": "Two Heads Merging Into One", "hydra": "Many Headed Portrait", "fingers": "Hand With Heads On Its Fingertips",
           "long": "Stretched Long Head", "glitch": "Glitch Portrait", "inks": "Overprint Portrait", "checker": "Op Art Checkerboard Head", "glass": "Stained Glass Portrait", "collage": "Paper Collage Portrait", "land": "Landscape Inside A Head", "endless": "Endless Head In A Head"}
 WORDS = {"cage": ["cage", "trapped", "inner self", "wire"], "eyes": ["eyes", "many eyes", "third eye", "vision"], "planet": ["planet", "rings", "saturn", "space"], "discs": ["discs", "stacked", "layers"], "puzzle": ["puzzle", "jigsaw", "pieces", "mind"],
-         "flower": ["flower", "bloom", "petals", "faceless"], "merge": ["merging", "kiss", "couple", "connection"], "hydra": ["hydra", "many heads", "multiple personality"], "long": ["stretched", "elongated", "distorted"], "glitch": ["glitch", "distorted", "digital", "error"],
+         "flower": ["flower", "bloom", "petals", "faceless"], "merge": ["merging", "kiss", "couple", "connection"], "fingers": ["hand", "fingers", "fingertips", "finger puppets", "many heads", "five"], "hydra": ["hydra", "many heads", "multiple personality"], "long": ["stretched", "elongated", "distorted"], "glitch": ["glitch", "distorted", "digital", "error"],
          "inks": ["overprint", "transparent", "screen print", "riso"], "checker": ["op art", "checkerboard", "optical illusion", "checkered"], "glass": ["stained glass", "mosaic", "window"], "collage": ["collage", "cut out", "paper", "dada"],
          "land": ["double exposure", "landscape", "mountains", "sunset", "mind"], "endless": ["infinite", "droste", "nested", "recursion"]}
 FLOATS = ("planet", "glitch", "endless", "checker", "land", "puzzle")            # better without a neck
-CLEAN = ("cage", "eyes", "planet", "discs", "puzzle", "flower", "merge", "hydra", "long", "endless", "land", "inks")
+CLEAN = ("cage", "eyes", "planet", "discs", "puzzle", "flower", "merge", "hydra", "fingers", "long", "endless", "land", "inks")
 
 
 # ---------------------------------------------------------------- solids: (distance, what it is made of; as in vsg/headwild.py)
 def _solid(kind, worn, alone, seed, wild):
-    solids, names = _head(*worn, alone=alone or kind in ("merge", "hydra"))
+    solids, names = _head(*worn, alone=alone or kind in ("merge", "hydra", "fingers"))
     g = np.random.default_rng(seed)
     f = lambda p: solids(p).min(0)
     plain = lambda p: names[solids(p).argmin(0)]
@@ -168,6 +168,45 @@ def _solid(kind, worn, alone, seed, wild):
             k = names[np.take_along_axis(h, i[None, None], 0)[0].argmin(0)]
             return np.where(necks(p) < h.min((0, 1)), 0, dress(k, np.array([5, 0, 5, 0, 5, 4])[i]))
         return (lambda p: S.smin(necks(p), heads(p).min((0, 1)), 0.06)), what
+    if kind == "fingers":                                                      # his open hand (vsg/handman.py), a head on every finger, which is its neck
+        back = g.random() < 0.35
+        turn = F32(-1 if back else 1)
+        mid = F32(0.24) * turn
+        s = 0.292 * min(1.15, 0.85 + 0.15 * wild)
+        sg = 1 if S.ry(0.5)[0, 2] > 0 else -1
+        lean_ = 1 if S.rz(0.1)[0, 1] > 0 else -1
+        many = []
+        for (c, a, _b, _o, _ha, _hb), t, out, side, col in zip(S.hand_shape("man").NAILS, (0.45, 0.30, 0.08, -0.12, -0.45), (0.165, 0.165, 0.195, 0.160, 0.160), (0.01, 0.035, 0.022, -0.022, -0.025), (5, 0, 5, 0, 5) if g.random() < 0.6 else (4, 5, 0, 5, 4)):
+            x, z = (c[0] + a[0] * out + side) * turn - mid, c[2] * turn + 0.02
+            lean = math.atan2(a[0] * turn, a[1]) * 0.85
+            many.append((S.V(x, c[1] + a[1] * out, z).astype(F32), (S.rz(lean * lean_) @ S.ry(sg * t * turn)).astype(F32), col))
+
+        def hand(p):
+            q = p.copy()
+            q[:, 0] = (p[:, 0] + mid) * turn
+            q[:, 2] = p[:, 2] * turn
+            return S.reference_hand(q, "man")
+
+        def heads(p):
+            """(how far, which head, what it is there)"""
+            best, who, k = np.full(len(p), 9.0, F32), np.zeros(len(p), int), np.zeros(len(p), int)
+            for i, (o, M, _c) in enumerate(many):
+                far = np.sqrt(((p - o) ** 2).sum(1)) - F32(1.12 * s)               # roughly round it: most places need no more than that
+                d = np.maximum(far, 0.04).astype(F32)
+                on = np.nonzero(far < 0.04)[0]
+                if len(on):
+                    e = solids(((p[on] - o) @ M) / F32(s)) * F32(s)
+                    d[on] = e.min(0)
+                    near = on[d[on] < best[on]]
+                    k[near] = names[e.argmin(0)][d[on] < best[on]]
+                who = np.where(d < best, i, who)
+                best = np.minimum(best, d)
+            return best, who, k
+
+        def what(p):
+            d, i, k = heads(p)
+            return np.where(hand(p) < d, 0, dress(k, np.array([q[2] for q in many])[i]))
+        return (lambda p: S.smin(hand(p), heads(p)[0], 0.018)), what
     if kind == "long":
         k = 1.42 ** min(1.5, wild)
 
@@ -231,13 +270,13 @@ def head_dream(rng, W, H, pal=None):
     kind, view = _one(rng, "ug_dream", DREAM), _one(rng, "ug_view", SEEN)
     if _pick("ug_view", "auto") == "auto":                                    # from where it is seen best
         soft = "quarter" if view == "side" else view
-        view = {"eyes": "front", "discs": "side", "puzzle": soft, "flower": soft, "merge": "front", "hydra": "front", "checker": soft, "glass": soft, "collage": "quarter", "land": "side", "endless": "front", "planet": soft, "long": soft}.get(kind, view)
+        view = {"eyes": "front", "discs": "side", "puzzle": soft, "flower": soft, "merge": "front", "hydra": "front", "fingers": "front", "checker": soft, "glass": soft, "collage": "quarter", "land": "side", "endless": "front", "planet": soft, "long": soft}.get(kind, view)
     shape, grown, glasses, brows = _worn(rng, "gold" if kind in CLEAN else "plain")
     if kind not in CLEAN and _pick("ug_glasses", "auto") == "auto":
         glasses = rng.random() < 0.3
     if kind in ("flower", "eyes", "collage"):
         glasses = False
-    alone = (_alone(rng, 0.85 if kind in FLOATS else 0.2) or kind == "merge") and kind not in ("hydra", "long")
+    alone = (_alone(rng, 0.85 if kind in FLOATS else 0.2) or kind == "merge") and kind not in ("hydra", "long", "fingers")
     worn = (shape, grown, glasses, brows)
     pose, up = _pose()
     left = rng.choice((-1, 1))
@@ -248,14 +287,17 @@ def head_dream(rng, W, H, pal=None):
     live = anim.t() is not None
     g = random.Random(seed)
     d = Doc(W, H, page)
-    R = Ras(W, H, 420 if live else 560 if kind in ("inks", "collage", "hydra") else 700)
+    R = Ras(W, H, 420 if live else 560 if kind in ("inks", "collage", "hydra") else 860 if kind == "fingers" else 700)
     f, what = _solid(kind, worn, alone, seed, wild)
     size, at = _tall(kind, R.ay, {"planet": 0.74, "merge": 0.68, "hydra": 0.80, "long": 0.66, "eyes": 0.76}.get(kind, 0.90) * wide ** 0.25, (0.0, {"eyes": 0.20, "hydra": 0.12, "long": 0.02}.get(kind, 0.0) - up),
                      0.02 if kind in ("planet", "merge", "hydra") else 0.20 if kind in ("inks", "collage", "glitch", "eyes") else 0.36, alone)
+    if kind == "fingers":                                                     # the end of the wrist stays just outside of the page
+        size = (0.93 if R.ay <= 1.2 else 1.03) * wide ** 0.25
+        at = (0.0, R.ay - 0.585 * size - up)
     key = ("dream", kind, seed, wild, worn, alone) if live else None
-    fine = None if kind in ("cage", "planet", "discs") else key     # these are too thin for the grid that videos remember a solid in
+    fine = None if kind in ("cage", "planet", "discs", "fingers") else key     # these are too thin for the grid that videos remember a solid in
     turn = lambda a, b=0.05: pose @ S.rx(b) @ S.ry(a * left)
-    see = lambda M: _view(R, f, what, M, size, at, left, fine, {"cage": 170, "discs": 170, "planet": 120, "flower": 170, "long": 140, "eyes": 110, "hydra": 110}.get(kind, 90))
+    see = lambda M: _view(R, f, what, M, size, at, left, fine, {"cage": 170, "discs": 170, "planet": 120, "flower": 170, "long": 140, "eyes": 110, "hydra": 110, "fingers": 120}.get(kind, 90))
     main = _main(skin, second, spot)
     if kind == "glitch":
         V = see(turn(TURN[view]))
@@ -455,7 +497,7 @@ def head_dream(rng, W, H, pal=None):
             if k < 0.05:
                 break
     else:
-        V = see(turn({"merge": 0.0}.get(kind, TURN[view])) if kind != "hydra" else turn(0.12 if view == "front" else TURN[view] * 0.6, 0.0))
+        V = see(turn({"merge": 0.0}.get(kind, TURN[view])) if kind not in ("hydra", "fingers") else turn(0.0, 0.0) if kind == "fingers" and view == "front" else turn(0.12 if view == "front" else TURN[view] * 0.6, 0.0))
         _behind(d, R, random.Random(seed), kind, cols, live)
         _paint(d, R, V, main, page, None, 9)
     if live:

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.344.0
+
+- **Real hands**: the open hands of a woman and of a man, modelled from scans (only their shape, no photo), in nine new styles. "Whose hand" in the options picks hers or his:
+  - Underground: **abstract hands**, twenty-four ways: cubist, tiles, strips, rings, blocks of color, spiral, sound waves, aura, kaleidoscope, rippling, glitch, three inks, checkerboard, stained glass, puzzle, discs, a landscape inside, neon, swirl, stripes, torn posters, in water, as a map, blown away in dots.
+  - Zodiac & astrology: a **palm with an eye**, moons and stars. Valentine's Day: a hand that **holds up a heart**, and **her hand and his** together. Beauty & spa: a **manicure** with leaves. AI & futuristic: a **hand of light** with a data globe. Cybersecurity: a **palm scan**. Retro 3D & dither: a **pixel hand**. Retro posters: a hand **before the sun**.
+  - All of them turn in videos, and they are on the phone page.
+- **Heads on his fingertips**: a new way of the dream portraits (Underground): his open hand, with a 3D head on every finger.
+
 ## 1.343.0
 
 - **Tidier vector files.** The SVG, EPS and PDF files look the same but are far easier to work in.

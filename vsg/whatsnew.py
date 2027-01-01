@@ -1,5 +1,7 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.344.0": [("Underground", "hand_odd"), ("Zodiac & astrology", "hand_palm"), ("Valentine's Day", "hand_love"), ("Valentine's Day", "hand_pair"), ("Beauty & spa", "hand_spa"), ("AI & futuristic", "hand_ai"), ("Cybersecurity", "hand_scan"),
+                ("Retro 3D & dither", "hand_dither"), ("Retro posters", "hand_poster")],
     "1.341.0": [("Bling lettering", "bling_head")],
     "1.340.0": [("Bling lettering", k) for k in ("bling_plate", "bling_lines", "bling_halves", "bling_giant")],
     "1.339.0": [("Underground", "head_flow")],

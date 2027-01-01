@@ -28,6 +28,15 @@ def _alone(rng, usual=0.2):
 
 def _head(shape, grown, glasses, brows, thick=0.0, alone=False):
     """(every solid of it, what they are: 0 skin, 1 hair, 2 glasses, 3 beard)"""
+    if shape.startswith(("hand", "palm")):                                     # the reference hand in place of the head (vsg/handart.py)
+        from .handart import _hand, _off
+        f, what, _way = _hand(shape)
+
+        def both(p):
+            q = (p + np.array([_off(shape), 0.43, 0], np.float32)) / np.float32(1.08)
+            d = f(q) * np.float32(1.08)
+            return np.stack([d, np.where(what(q) > 0, d - np.float32(1e-5), d + np.float32(1e-5))])
+        return both, np.array([0, 9 if "*" in shape else 5])
     cut = {"buzz": "buzz", "hair": "swept", "both": "swept"}.get(grown)
     worn = [(1, lambda p, s: S.hair(p, cut, s))] * bool(cut) + [(1, S.brows)] * brows + [(2, lambda p, s: S.shades(p, glasses == "clear", thick))] * bool(glasses) + [(3, S.beard)] * (grown in ("beard", "both"))
 

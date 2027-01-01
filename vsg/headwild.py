@@ -484,7 +484,7 @@ def _worn(rng, kind):
     glasses = {"on": True, "off": False, "clear": "clear"}.get(_pick("ug_glasses", "on" if worn else "off"), worn)
     glasses = glasses if kind != "melt" else False                                      # they would sink into it
     shape = _pick("ug_head", "auto")
-    return shape if shape in S.HEADS else "ultimate", grown, glasses, _pick("ug_brow", "auto") == "on"
+    return shape if shape in S.HEADS or shape.startswith(("hand", "palm")) else "ultimate", grown, glasses, _pick("ug_brow", "auto") == "on"
 
 
 TURN = {"quarter": 0.62, "front": 0.08, "side": 1.42}
@@ -502,6 +502,10 @@ def _tall(kind, ay, size, at, more=0.36, alone=False):
         return size, (at[0], at[1] + 0.02 * size)
     if ay <= 1.2:
         return size, at
+    from .underground import FORCED
+    if FORCED.get():                                                          # a hand: wider than a head, and it ends higher than a bust
+        size *= 1 + min(more, 0.08) * min(1, (ay - 1.2) / 0.5)
+        return size, (at[0], at[1] + max(0.0, ay - 1.07 * size))
     size *= 1 + more * min(1, (ay - 1.2) / 0.5)
     low = {"melt": 1.22, "crystal": 1.0}.get(kind, 1.30)
     return size, (at[0], at[1] + max(0.0, ay - low * size - (0.25 if kind in ("melt", "crystal") else 0)) * (0.5 if kind in ("melt", "crystal") else 1))

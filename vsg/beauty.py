@@ -191,3 +191,6 @@ def spa(rng, W, H, pal):
 
 
 GENERATORS = {"makeup": makeup, "spa": spa}
+from . import handart as _hand3d  # noqa: E402  the reference hand
+STYLES["hand_spa"] = _hand3d.STYLES["hand_spa"]
+GENERATORS["hand_spa"] = _hand3d.hand_spa

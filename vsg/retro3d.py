@@ -1147,3 +1147,6 @@ GENERATORS.update(_bricks16.GENERATORS)
 from . import bricks17 as _bricks17  # noqa: E402  a tunnel, rings, a vortex, a beat, a board that flips, stairs
 STYLES.update(_bricks17.STYLES)
 GENERATORS.update(_bricks17.GENERATORS)
+from . import handart as _hand3d  # noqa: E402  the reference hand
+STYLES["hand_dither"] = _hand3d.STYLES["hand_dither"]
+GENERATORS["hand_dither"] = _hand3d.hand_dither
