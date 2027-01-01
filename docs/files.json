@@ -1,5 +1,5 @@
 {
-"build": "f44b5f0cd9",
+"build": "65e94f4f8f",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -285,7 +285,7 @@
 "vsg/headodd.py": "10baab629e",
 "vsg/headpour.py": "30058d6d7c",
 "vsg/headtrip.py": "cef0a3e120",
-"vsg/headwild.py": "a768dbda42",
+"vsg/headwild.py": "417f09584b",
 "vsg/heartpat.py": "b18b0f1de5",
 "vsg/hearts2.py": "d81ecc3e92",
 "vsg/hearts3.py": "6e2004c3f5",
@@ -440,7 +440,7 @@
 "vsg/school.py": "0fb3cd8f9d",
 "vsg/science.py": "fc9cdcf2ed",
 "vsg/science2.py": "9815b9ae4c",
-"vsg/sculpt.py": "28e0f10603",
+"vsg/sculpt.py": "de775937ca",
 "vsg/seasons.py": "2688f875e3",
 "vsg/shine.py": "496c234c11",
 "vsg/shuffle.py": "bbcdd7744e",
@@ -487,7 +487,7 @@
 "vsg/uploader.py": "2936024d4f",
 "vsg/valentine2.py": "abbc3599fa",
 "vsg/valentines.py": "7ba454c726",
-"vsg/version.py": "47e2feb8fa",
+"vsg/version.py": "116b82f5d2",
 "vsg/versions.py": "a26d055dc7",
 "vsg/vidfx.py": "ff3b0904e0",
 "vsg/volt.py": "cc20b9f845",
