@@ -13,7 +13,8 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, ROOT)
 SEED = 4711 + int(os.environ.get("GITHUB_RUN_NUMBER") or 0)      # on GitHub another design every time, so that rare mistakes turn up too
-AGAIN = [("Retro 3D & dither", "stripe_burst", 4730), ("Holiday scenes", "july_fractal", 4746)]            # designs that once failed: drawn every time
+AGAIN = [("Retro 3D & dither", "stripe_burst", 4730), ("Holiday scenes", "july_fractal", 4746),
+         ("Bling lettering", "bling_lines", 4797), ("Bling lettering", "bling_head", 4)]            # designs that once failed: drawn every time
 BAD = re.compile(r"\b(nan|inf)\b")
 
 

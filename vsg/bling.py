@@ -21,7 +21,7 @@ import random
 import numpy as np
 import pyclipper as pc
 
-from . import blingwords, drank, emblems, fonts, goldhead, jewel, moneyrain, orbs, ownlogo, params, plate, realstones, shine, picks, wordbank as _wb
+from . import blingwords, drank, emblems, fonts, goldhead, jewel, moneyrain, orbs, ownlogo, params, plate, realstones, shine, picks, thin, wordbank as _wb
 from .core import Doc, Shape, circle, hex_to_rgb, luminance, mix, polygon, subpaths
 from .geoart import AND, SUB, _clip, _grad, _out, _page
 from .geoart11 import _steps
@@ -1843,6 +1843,7 @@ def _syrup(doc, style, W, H):
 
 def _tell(style, L, word, kind, W, H, doc, extra=()):
     _reach(doc, W, H)
+    thin.drawing(doc)
     extra = [*extra, *_syrup(doc, style, W, H)]
     nice = word.title()
     stone = {"diamond": "Diamond", "canary": "Yellow Diamond", "ruby": "Ruby Red", "emerald": "Emerald Green", "sapphire": "Sapphire Blue", "pink": "Pink Diamond", "purple": "Amethyst Purple", "black": "Black Diamond", "rainbow": "Rainbow Gemstone", "own": "Colored Gemstone"}[L.stone]

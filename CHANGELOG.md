@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.342.1
+
+- **Smaller files in Bling lettering.** Some designs, above all Stacked lines and the gold head behind the word, came to more than 45 MB as SVG, and the largest to 68 MB. They now take up to half as much, and look the same. Designs that you have saved stay as they are.
+
 ## 1.342.0
 
 - **Little heads that hover round the logos, like the eyeballs.** The 3D head of the app, small, without a neck and cast in metal, some of them in sunglasses. Pick "Little heads" under Balls > Kind for metal logos, or under "Hovering round it" for the bling lettering. Now and then they come by themselves.
