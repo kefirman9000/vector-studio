@@ -334,7 +334,7 @@ def to_eps(doc, meta=None, embed_xmp=True):
     return "\n".join(o) + "\n"
 
 
-def _pdf_ops(doc):
+def _pdf_ops(doc, marked=False):
     """PDF drawing operators for the doc in its own coordinates (origin bottom left, 1 unit = 1 px)."""
     w, h = doc.width, doc.height
     H = float(h)
@@ -345,10 +345,12 @@ def _pdf_ops(doc):
 
     ops = []
     if doc.background:
-        ops.append(f"{rgb(doc.background)} rg 0 0 {w} {h} re f")
+        ops.append("/OC /L0 BDC " * marked + f"{rgb(doc.background)} rg 0 0 {w} {h} re f" + " EMC" * marked)
     caps = {"butt": 0, "round": 1, "square": 2}
     joins = {"miter": 0, "round": 1, "bevel": 2}
-    for name, shapes in doc.layers:
+    for no, (_name, shapes) in enumerate(doc.layers):
+        if marked:                                                            # (the background is layer 0)
+            ops.append(f"/OC /L{no + 1} BDC")
         for sh in shapes:
             parts = _ps_parts(sh.path, H)
             if not parts:
@@ -367,24 +369,31 @@ def _pdf_ops(doc):
                 ops.append("S")
             else:
                 ops.append("n")
+        if marked:
+            ops.append("EMC")
     return "\n".join(ops).encode("ascii")
 
 
 def to_pdf(doc, meta=None):
-    """A one-page vector PDF (PDF 1.4) of the artwork, same drawing model as the EPS."""
+    """A one-page vector PDF of the artwork, same drawing model as the EPS, with its layers."""
     import zlib
     w, h = doc.width, doc.height
-    content = zlib.compress(_pdf_ops(doc), 9)
+    content = zlib.compress(_pdf_ops(doc, True), 9)
+    names = ["Background"] + [n for n, _q in doc.layers]
+    ids = [(k, 6 + k) for k in range(len(names)) if k or doc.background]
+    every = " ".join(f"{i} 0 R" for _k, i in ids)
+    text = lambda s: "<FEFF" + str(s).encode("utf-16-be").hex().upper() + ">"
     title = (meta or {}).get("title", "Vector artwork").replace("\\", "").replace("(", "[").replace(")", "]")
     title = title.encode("latin-1", "replace").decode("latin-1")
     objs = [
-        b"<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [{every}] /D << /Order [{every}] /ON [{every}] >> >> >>".encode(),
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] /Contents 4 0 R /Resources << >> >>".encode(),
+        f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] /Contents 4 0 R /Resources << /Properties << {" ".join(f"/L{k} {i} 0 R" for k, i in ids)} >> >> >>".encode(),
         f"<< /Length {len(content)} /Filter /FlateDecode >>\nstream\n".encode() + content + b"\nendstream",
         f"<< /Title ({title}) /Creator ({APP_NAME}) /Producer ({APP_NAME}) >>".encode("latin-1"),
     ]
-    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    objs += [f"<< /Type /OCG /Name {text(n)} >>".encode() for n in names]
+    out = bytearray(b"%PDF-1.5\n%\xe2\xe3\xcf\xd3\n")
     offsets = []
     for i, body in enumerate(objs, 1):
         offsets.append(len(out))

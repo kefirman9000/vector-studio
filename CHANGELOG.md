@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.349.0
+
+- **Customer pack.** Sites & output > "Customer pack" writes one ZIP you can sell or hand over: SVG, EPS, PDF and PNG in their own folders, readable names with numbers ("02 Colorful 3D Flower"), a picture of everything in it, and a read-me that says which file is for what and how to change colors.
+- **No banding.** Joining shapes by color no longer treats shades that are one step apart as the same: every color stays exactly as it was drawn. A new check on every update makes sure of it.
+- **Clearer names inside the files.** Parts are called by what they are ("Flower 2 - terracotta"), shapes by their color ("teal-1"), and the layers of a design can be switched on and off in the PDF too.
+
 ## 1.348.0
 
 - **SVG files about a third smaller**, with the very same picture: every point is told from the one before it. The phone page loads its designs faster for the same reason.

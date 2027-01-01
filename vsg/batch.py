@@ -928,6 +928,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
       "jpg_q": 92                  JPG quality for extra JPGs and previews
       "naming": "code" | "title" | "prefix", "prefix": "myshop"   file names
       "folders": "batch" | "day" | "category"   where each batch folder goes
+      "pack": True                 also one ZIP to hand over to customers (see handover.py)
       "zip_sites": True            also zip the files, one ZIP for all sites that take the same ones
       "kw_max": 49                 keywords per design (fewer = only the strongest)
       "titles": "long" | "short"   long SEO titles or the short version
@@ -947,7 +948,9 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
     tag = "mixed" if mixed else (f"{kind}_{cands[0]['season']}" if len(seasons_used) == 1 and cands[0].get("season")
                                  else (f"{kind}_holidays" if any(seasons_used) else kind))
     fm = formats or {}
-    from . import neat
+    from . import handover, neat
+    if fm.get("pack"):
+        fm = handover.wanted(fm)
     ready = neat.asked(fm)
     root = out_root
     if fm.get("folders") == "day":
@@ -1248,6 +1251,12 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                 for k_ in folders:
                     for fn in sorted(os.listdir(os.path.join(pack, k_))):
                         z.write(os.path.join(pack, k_, fn), f"{k_}/{fn}" if len(folders) > 1 else fn)
+    if fm.get("pack"):
+        try:
+            if handover.make(out, records):
+                log("Customer pack.zip is ready in the batch folder.")
+        except OSError as e:
+            log(f"The customer pack could not be written: {e}")
     with open(os.path.join(out, "metadata.json"), "w", encoding="utf-8") as f:
         from .version import __version__
         json.dump({"app": __version__, "sites": sites, "format": fmt, "records": records}, f, indent=2)

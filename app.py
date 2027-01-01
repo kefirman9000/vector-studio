@@ -253,6 +253,7 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
         self.f_naming = tk.StringVar(value=NAMING.get(f0.get("naming", "code"), NAMING["code"]))
         self.f_prefix = tk.StringVar(value=f0.get("prefix", "design"))
         self.f_folders = tk.StringVar(value=FOLDERS.get(f0.get("folders", "batch"), FOLDERS["batch"]))
+        self.f_pack = tk.BooleanVar(value=f0.get("pack", False))
         self.f_zip = tk.BooleanVar(value=f0.get("zip_sites", False))
         self.f_kw = tk.IntVar(value=int(f0.get("kw_max", 49)))
         self.f_titles = tk.StringVar(value=TITLES.get(f0.get("titles", "long"), TITLES["long"]))
@@ -1455,6 +1456,8 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
         ttk.Combobox(g, textvariable=self.f_folders, values=list(FOLDERS.values()), state="readonly", width=40).grid(row=2, column=1, sticky="w", padx=8)
         self.name_eg = ttk.Label(f, text="", style="Hint.TLabel", wraplength=560)
         self.name_eg.pack(anchor="w", pady=(2, 0))
+        ttk.Checkbutton(f, text="🎁 Customer pack: one ZIP to sell or hand over (SVG, EPS, PDF and PNG with readable names, an overview picture and a read-me)",
+                        variable=self.f_pack).pack(anchor="w", pady=(4, 0))
         ttk.Checkbutton(f, text="Also zip the files (one ZIP for all sites that take the same files, easy to upload or back up)", variable=self.f_zip).pack(anchor="w", pady=(4, 0))
         ttk.Checkbutton(f, text="Open the folder when a batch is done", variable=self.open_done,
                         command=lambda: (self.ui.__setitem__("open_done", self.open_done.get()), jobs._save("ui.json", self.ui))).pack(anchor="w")
@@ -1471,7 +1474,7 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
         ttk.Label(f, text="Keywords are in order of importance, so a lower number keeps only the strongest. 49 is the most "
                           "Adobe allows. JPG quality applies to your extra JPGs and previews; site JPGs follow each site's rules.",
                   style="Hint.TLabel", wraplength=560).pack(anchor="w", pady=(2, 0))
-        for v in (self.f_pngc, self.f_jpgq, self.f_naming, self.f_prefix, self.f_folders, self.f_zip, self.f_kw, self.f_titles):
+        for v in (self.f_pngc, self.f_jpgq, self.f_naming, self.f_prefix, self.f_folders, self.f_zip, self.f_pack, self.f_kw, self.f_titles):
             v.trace_add("write", lambda *a: self._formats_changed())
         self._formats_changed()
         self._section(f, "Adobe Stock format")
@@ -1875,7 +1878,7 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
                 "svg": self.f_svg.get(), "pdf": self.f_pdf.get(), "eps": self.f_eps.get(),
                 "png_custom": self.f_pngc.get().strip(), "jpg_q": max(60, min(100, jq)),
                 "naming": key(NAMING, self.f_naming.get(), "code"), "prefix": self.f_prefix.get().strip() or "design",
-                "folders": key(FOLDERS, self.f_folders.get(), "batch"), "zip_sites": self.f_zip.get(),
+                "folders": key(FOLDERS, self.f_folders.get(), "batch"), "zip_sites": self.f_zip.get(), "pack": self.f_pack.get(),
                 "kw_max": max(10, min(49, kw)), "titles": key(TITLES, self.f_titles.get(), "long"),
                 "editable": self.f_edit.get(), "vector": key(NEAT, self.f_vector.get(), "neat")}
 
@@ -1958,7 +1961,7 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
             self.f_svg.set(fm.get("svg", False)); self.f_pdf.set(fm.get("pdf", False)); self.f_eps.set(fm.get("eps", False))
             self.f_pngc.set(fm.get("png_custom", "")); self.f_jpgq.set(fm.get("jpg_q", 92))
             self.f_naming.set(NAMING.get(fm.get("naming", "code"), NAMING["code"])); self.f_prefix.set(fm.get("prefix", "design"))
-            self.f_folders.set(FOLDERS.get(fm.get("folders", "batch"), FOLDERS["batch"])); self.f_zip.set(fm.get("zip_sites", False))
+            self.f_folders.set(FOLDERS.get(fm.get("folders", "batch"), FOLDERS["batch"])); self.f_zip.set(fm.get("zip_sites", False)); self.f_pack.set(fm.get("pack", False))
             self.f_kw.set(fm.get("kw_max", 49)); self.f_titles.set(TITLES.get(fm.get("titles", "long"), TITLES["long"]))
             self.f_edit.set(fm.get("editable", False)); self.f_vector.set(NEAT.get(fm.get("vector", "neat"), NEAT["neat"]))
         if s.get("out"):

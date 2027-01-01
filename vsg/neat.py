@@ -369,31 +369,6 @@ def _grid(shapes, B, W, H):
 
 
 # ------------------------------------------------------------------ thousands of pieces: one shape for every colour, in as few coats of paint as it takes
-def _inks(shapes, near=1):
-    """Colours that nobody can tell apart (one step in 255) -> the one of them that is used most."""
-    n = {}
-    for s in shapes:
-        for c in (s.fill, s.stroke):
-            if c:
-                n[c] = n.get(c, 0) + 1
-    known, out = {}, {}                                                       # (red, green, blue) in one number: (how early, the colour)
-    step = range(-near, near + 1)
-    ways = [(r << 20) + (g << 10) + b for r in step for g in step for b in step]
-    for c in sorted(n, key=lambda c: (-n[c], c)):
-        if len(c) != 7:
-            out[c] = c
-            continue
-        v = int(c[1:], 16)
-        v = ((v >> 16) + 9 << 20) + ((v >> 8 & 255) + 9 << 10) + (v & 255) + 9
-        like = min((known[v + w] for w in ways if v + w in known), default=None)
-        if like:
-            out[c] = like[1]
-        else:
-            known[v] = (len(known), c)
-            out[c] = c
-    return out
-
-
 def _flat(path):
     """Its rings as points (curves in a few steps)."""
     out, cur = [], []
@@ -447,8 +422,7 @@ def _coats(shapes, W, H):
     """The same picture from far fewer shapes: what has one colour and lies in the same coat of paint becomes one shape. A piece goes into the
     lowest coat in which nothing that was painted before it ends up above it."""
     from PIL import Image, ImageDraw
-    ink = _inks(shapes)
-    if len(set(ink.values())) > 0.5 * len(shapes):                            # soft shades, every piece another one
+    if len({s.fill for s in shapes}) > 0.5 * len(shapes):                     # soft shades, every piece another one
         return shapes
     f = 2400 / max(W, H)
     nx, ny = int(W * f) + 2, int(H * f) + 2
@@ -472,7 +446,7 @@ def _coats(shapes, W, H):
     for no, s in enumerate(shapes):
         if no % 1500 == 1499 and len(coats) > 0.93 * no:                      # hardly anything can be joined here
             return shapes
-        fill, line = ink.get(s.fill, s.fill), ink.get(s.stroke, s.stroke) if s.width > 0 else None
+        fill, line = s.fill, s.stroke if s.width > 0 else None
         seal = bool(fill) and (not line or line == fill)
         key = (fill, line, round(s.width, 3) if line else 0, s.cap, s.join, False) if not s.evenodd else (fill, line, s.width, s.cap, s.join, no)
         k = styles.setdefault(key, len(styles) + 1)
@@ -507,7 +481,7 @@ def _coats(shapes, W, H):
     out = []
     for (d, k), L in sorted(coats.items(), key=lambda q: q[0]):
         key = next(q for q in (L[0][0],))
-        fill, line = ink.get(key.fill, key.fill), ink.get(key.stroke, key.stroke) if key.width > 0 else None
+        fill, line = key.fill, key.stroke if key.width > 0 else None
         seal = bool(fill) and (not line or line == fill)
         if len(L) == 1:
             out.append(Shape(L[0][0].path, fill, line, key.width, key.cap, key.join, key.evenodd))
@@ -638,20 +612,24 @@ def _groups(shapes, W, H):
     return out
 
 
-def _named(layers, W, H):
+def _named(layers, W, H, by_color=()):
     """Names for the layers and for the groups in them, none of them twice."""
-    used, out, marks = {}, [], []
+    used, out, marks, n = {}, [], [], {}
 
     def once(nm):
         used[nm] = used.get(nm, 0) + 1
         return nm if used[nm] == 1 else f"{nm} {used[nm]}"
     for name, shapes in layers:
         nm = once(_PLAIN.get(name.strip().lower(), name))
-        G = _groups(shapes, W, H) if len(shapes) > 5 else []
+        G = _groups(shapes, W, H) if len(shapes) > 5 and name not in by_color else []
         if len(G) < 2:
             G = []
         M, i = [], 0
         for what, q in G:
+            if what == "Object":                                              # "Flowers 3 - pink and gold": what it is, which one, and how to spot it
+                what = "Object" if nm.split(" ")[0] in ("Artwork", "Shapes", "Details", "Design", "Art") else nm
+                n[what] = n.get(what, 0) + 1
+                what = f"{what} {n[what]}"
             M.append((once(f"{what} - {_word(q)}" if _word(q) else what), i, i + len(q)))
             i += len(q)
         out.append((nm, shapes))
@@ -695,7 +673,7 @@ def tidy(doc, level="neat"):
     W, H = doc.width, doc.height
     tol = 0.00006 * min(W, H)                                                 # some hundredths of a pixel on a screen
     page = (0, 0, W, H)
-    back, layers = doc.background, []
+    back, layers, by_color = doc.background, [], set()                        # by_color: layers whose pieces were joined, one shape per colour
     for name, shapes in doc.layers:
         keep = []
         for s in shapes:
@@ -710,7 +688,10 @@ def tidy(doc, level="neat"):
                 continue
             keep.append(s)
         if keep:
-            layers.append((name, _pixels(keep, W, H) if len(keep) >= 600 else keep))
+            got = _pixels(keep, W, H) if len(keep) >= 600 else keep
+            layers.append((name, got))
+            if len(got) < 0.5 * len(keep):
+                by_color.add(name)
     # thousands of pieces
     heavy = 2500 if level == "neat" else 40
     if any(len(q) > heavy for _n, q in layers):
@@ -718,7 +699,9 @@ def tidy(doc, level="neat"):
         if sum(len(q) for _n, q in new) < 0.9 * sum(len(q) for _n, q in layers):
             a, b = Doc(W, H, back, doc.clip), Doc(W, H, back, doc.clip)
             a.layers, b.layers = layers, new
-            layers = new if _same(a, b) else layers
+            if _same(a, b):
+                by_color |= {n for (n, q), (_n, o) in zip(new, layers) if len(q) < len(o)}
+                layers = new
     # fewer points
     todo, rings = [], []
     for name, shapes in layers:
@@ -758,8 +741,8 @@ def tidy(doc, level="neat"):
         layers = [(n, _joined(q)) for n, q in layers]
     layers = [(n, q) for n, q in layers if q]
     out = Doc(W, H, back, doc.clip)
-    out.layers, out.groups = _named(layers, W, H)
-    if sum(len(q) for _n, q in out.layers) <= 1200:                           # every shape is called by its colour
+    out.layers, out.groups = _named(layers, W, H, by_color)
+    if sum(len(q) for _n, q in out.layers) <= 3000:                           # every shape is called by its colour
         from .palettes import color_name
         known, used = {}, {}
 

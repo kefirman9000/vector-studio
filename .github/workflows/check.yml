@@ -38,6 +38,9 @@ jobs:
       - name: Old designs look the same
         if: always()
         run: python tests/check_designs.py
+
+      - name: Vector files keep their colors and the picture
+        run: python tests/check_vectors.py
       - name: Models by other makers stay out of the stock sites
         if: always()
         run: python tests/check_free_models.py
