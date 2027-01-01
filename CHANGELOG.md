@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.352.0
+
+- **Holographic foil for everything.** Two new effects, "Holographic foil" and "Oil slick" (the dark one): letters are blown up like balloons and mirror a rainbow that follows their real shape. For the whole design, or only the logo, the page or the balls, in metal logos, graffiti, bling and all else that takes effects. In videos the colors run.
+  - As a background it is a crumpled sheet, darker or paler than the letters, so that they can still be read.
+  - In the vector files it is made of smooth shapes, no pixels.
+- **New style: Holographic metal logo** (Metal band logos). Thorny, dripping or blackletter band lettering in foil, as a sticker on soft pink, blue or mint, or glowing on dark. Choose the foil, the page and the lettering, and type your own word or load your own logo.
+- **Two new fillings for the bling letters**: holographic foil and oil slick, set in gold, silver and stones.
+- Designs made before keep their look.
+
 ## 1.351.0
 
 - **New genre: Glitter graphics (2000s).** The sparkling GIFs of old profile pages: real pixels, few colors, three frames that blink. Sixteen styles: glitter names with a chrome edge, "I ♥ something", frayed comment graphics, slanted script, sparkling pictures, tiled page backgrounds, a creature made of blinking hearts, a whole profile page. Half of them are **emo and scene**: a worn skull and crossbones, a skull that talks, a broken heart, neon words, checks and leopard.

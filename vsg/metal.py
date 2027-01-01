@@ -542,6 +542,9 @@ GENERATORS.update(_volt.METALS)
 from . import blaze as _blaze  # noqa: E402  made of fire
 STYLES.update(_blaze.METAL)
 GENERATORS.update(_blaze.METALS)
+from . import metalholo as _holo  # noqa: E402  of foil
+STYLES.update(_holo.STYLES)
+GENERATORS.update(_holo.GENERATORS)
 
 
 from .sway import SOLID as _SOLID  # noqa: E402
@@ -568,8 +571,11 @@ def _pressed(make, name):
         doc, inf = make(rng, W, H, pal)
         if press.wanted() and not metalfin.CATCH and not anim.INSIDE.get():
             fx = press.plan(seed, True)
+            if fx["page"] in press.FOILED:                                    # (letters have to be read on it)
+                fx = dict(fx, page=press.iris.behind(fx["page"], fx["logo"], luminance(doc.background) < 0.5))
+            far = {id(q) for q in getattr(doc, "back", ())} if fx["logo"] in press.FOILED else ()      # (a glow behind the letters is no letter)
             logo = [(n, L) for n, L in doc.layers if n == "Logo"]
-            G = [q for _n, L in logo for s in L if s.fill for q in pc.SimplifyPolygons([[(int(x * SC), int(y * SC)) for x, y in r] for r in subpaths(s.path) if len(r) > 2],
+            G = [q for _n, L in logo for s in L if s.fill and id(s) not in far for q in pc.SimplifyPolygons([[(int(x * SC), int(y * SC)) for x, y in r] for r in subpaths(s.path) if len(r) > 2],
                                                                                       pc.PFT_EVENODD if s.evenodd else pc.PFT_NONZERO)]
             if fx["page"] != "none":                                          # the page goes on under the letters: they may be turned in a video
                 back = Doc(W, H, doc.background)

@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.352.0": [("Metal band logos", "metal_holo")],
     "1.351.0": [("Glitter graphics (2000s)", k) for k in ("glit_fire", "emo_fire", "glit_name", "glit_love", "glit_cute", "glit_script", "glit_pic", "glit_wall", "glit_mosaic", "glit_page", "emo_words", "emo_bones", "emo_talk", "emo_heart", "emo_neon", "emo_strip")]
                + [("Gangster glitter", k) for k in ("gang_fire", "gang_iced", "gang_plate", "gang_cash", "gang_crown", "gang_ride", "gang_grill", "gang_dice", "gang_spin", "gang_wall")]
                + [("Bling lettering", k) for k in ("bling_burn", "bling_script", "bling_bars", "bling_lens", "bling_initial", "bling_floor")],

@@ -254,6 +254,9 @@ def split(p, module, style, what=None):
         if v in kinds or whole and v in ("none", "auto", "mix"):
             on.append(f"{k}={v if v in kinds else whole}")
             out["fx_" + k] = "none"
+    if style == "metal_holo" and get("fx_logo") == "none" and "logo" not in "".join(on):      # its foil goes on every frame: the colours run
+        on.append("key=" + (get("mh_foil") if get("mh_foil") == "oil" else "holo"))
+        out["mh_foil"] = "bare"
     if not on:
         return p, None
     return press._with(p, out), "mosh:" + ",".join(on) + f"~{float(p.get('fx_mosh', 1.0) if isinstance(p, dict) else p.fx_mosh):.2f}~" + {"fine": "0", "coarse": "2"}.get(get("fx_grain"), "1") + "~" + told(p) + f"~{float(p.get('fx_quality', 1.0) if isinstance(p, dict) else p.fx_quality):.2f}"
@@ -272,21 +275,32 @@ def over_frame(a, spec, seed, t, secs):
             return over_frame(a, "~".join((spec, much, grain, how)), seed, t, secs)
         return contextvars.copy_context().run(go)
     from . import press
-    spoil = lambda kind, a, M, seed: glitches.spoil(kind, a, M, seed, t, secs, much, int(grain), how) if kind in glitches.NAMES else press._whole(a, kind, int(grain), M)
+    spoil = lambda kind, a, M, seed: glitches.spoil(kind, a, M, seed, t, secs, much, int(grain), how) if kind in glitches.DO else press._whole(a, kind, int(grain), M)
     on = dict(q.split("=") for q in spec.split(","))
     h, w = a.shape[:2]
+    if "key" in on:
+        a = press.iris.keyed(a, on.pop("key"), int(seed or 0), t, secs, float(much))
+        if not on:
+            return np.ascontiguousarray(a)
+    if on.get("page") in press.FOILED:
+        on["page"] = press.iris.behind(on["page"], on.get("logo"), press.iris.is_dark(a))
     if len(set(on.values())) == 1 and "logo" in on and "page" in on:
         return np.ascontiguousarray(spoil(on["logo"], a, None, seed)[0])
     M = LETTERS.get()
     if M is None or M.shape != (h, w):
         from .bolts import Logo
         M = np.asarray(Image.fromarray(Logo(a).M * 255).resize((w, h), Image.BILINEAR))
-    M = glitches.only(a, M.astype(np.float32) / 255)
+    M0 = M.astype(np.float32) / 255
+    M = glitches.only(a, M0)
+    if on.get("logo") in press.FOILED:
+        M = press.iris.letters(a, M0, M)
     out = a
     if "page" in on:
         b = spoil(on["page"], a, None, seed)[0]
         out = np.where(M[..., None] > 0.45, a, b)
     if "logo" in on:
+        if on["logo"] in press.FOILED:                                        # (it has soft edges)
+            return np.ascontiguousarray(spoil(on["logo"], out, M, seed + 1)[0])
         b, k = spoil(on["logo"], a, M, seed + 1)
         out = np.where(k[..., None] > 0.45, b, out)
     return np.ascontiguousarray(out)

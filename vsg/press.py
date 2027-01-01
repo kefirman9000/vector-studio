@@ -11,19 +11,20 @@ import numpy as np
 import pyclipper as pc
 from PIL import Image
 
-from . import glitches, params
+from . import glitches, iris, params
 from .core import Doc, Shape, mix
 from .geoart import AND, SUB
 
 FX = {"none": "As drawn", "pixel": "Dithered pixels", "mosaic": "Big pixels", "bit": "Black and white pixels", "cmyk": "CMYK dots", "ink": "Black ink dots", "lines": "Engraved lines", "random": "Surprise me"}
 METAL_FX = {"none": "As drawn", "jpeg": "Saved at 5% quality", **{k: v for k, v in FX.items() if k != "none"}}     # that one is for the metal logos alone
+FOILED = {"holo", "oil"}
 LOGO_FX = {**METAL_FX, **glitches.NAMES}                                   # and what can go wrong with a picture (glitches.py): on everything that takes effects
 BALL_FX = {**LOGO_FX, "mix": "A mix, every ball its own"}
 BLOB_FX = {**METAL_FX, "smooth": "Smooth, no dots", "mosh": glitches.NAMES["mosh"]}                         # single blobs (blobfx)
 PIECE_FX = {**FX, "mix": "A mix, every one its own"}
 GRAIN = {"fine": "Fine", "medium": "Medium", "coarse": "Coarse"}
 REAL = [k for k in FX if k not in ("none", "random")]
-CELLS = {"pixel": (240, 170, 110), "bit": (240, 170, 110), "mosaic": (84, 54, 34), "jpeg": (400, 264, 168), **{k: (400, 264, 168) for k in ("mosh", "sort", "tear", "slit", "kaleido", "heat")}, "vhs": (480, 330, 220), "gif": glitches.GIF, "glit": glitches.GIF, "ascii": glitches.TEXT, "smooth": (540, 540, 540)}     # on the short side of the page
+CELLS = {"pixel": (240, 170, 110), "bit": (240, 170, 110), "mosaic": (84, 54, 34), "jpeg": (400, 264, 168), **{k: (400, 264, 168) for k in ("mosh", "sort", "tear", "slit", "kaleido", "heat")}, "vhs": (480, 330, 220), "holo": (400, 264, 168), "oil": (400, 264, 168), "gif": glitches.GIF, "glit": glitches.GIF, "ascii": glitches.TEXT, "smooth": (540, 540, 540)}     # on the short side of the page
 DOTS = {"cmyk": (108, 84, 58), "ink": (130, 92, 60), "lines": (110, 78, 50)}
 PAPER, BLACK = "#FBF6EA", "#17131C"
 PROC = [("#00A9E0", 15), ("#EC1688", 75), ("#FFE100", 0), ("#17131C", 45)]
@@ -215,7 +216,7 @@ def _whole(img, kind, grain, mask):
     h, w = img.shape[:2]
     if kind == "smooth":
         return img, mask
-    if kind in glitches.NAMES:
+    if kind in glitches.NAMES or kind in iris.PAGES:
         from . import mosh
         return mosh.melt(kind, img, mask, grain)
     if kind in CELLS:
@@ -310,8 +311,10 @@ def paint(img, fx, letters, balls, masks=None, front=None):
     every = {fx["page"], fx["logo"], *(fx["balls"][q[3] % 64] for q in balls)} if masks is None else {fx["page"], *masks} if letters is None else {fx["page"], fx["logo"], *masks}
     if every == {"none"}:
         return img
-    if len(every) == 1:
+    if len(every) == 1 and not (every & FOILED and (letters is not None or masks)):      # (foil has to know where the letters are)
         return _whole(src, every.pop(), grain, None)[0]
+    if fx["page"] in FOILED:
+        fx = dict(fx, page=iris.behind(fx["page"], fx["logo"] if letters is not None else next((k for k in FOILED if k in (masks or {})), "none"), iris.is_dark(img, letters)))
     groups = {}
     for x, y, r, no in balls:
         groups.setdefault(fx["balls"][no % 64], []).append((x, y, r))
@@ -374,8 +377,11 @@ def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass"), gro
         Gl = _clip(Gl, Gb, SUB)
     Gp = _clip(page, _union(Gl + Gb), SUB) if Gl or Gb else page
     every = {fx["page"], fx["logo"], *groups} if letters else {fx["page"], *groups}
-    jobs = [(fx["page"], page, layers[0], True)] if len(every) == 1 else \
+    jobs = [(fx["page"], page, layers[0], True)] if len(every) == 1 and not (every & FOILED and (Gl or Gb)) else \
         [(fx["page"], Gp, layers[0], True), (fx["logo"], Gl, layers[1], False)] + [(k, G, layers[2], False) for k, G in groups.items()]
+
+    if jobs[0][0] in FOILED and len(jobs) > 1:                                # (the letters have to be read on it)
+        jobs[0] = (iris.behind(jobs[0][0], next((k for k, G, *_q in jobs[1:] if G and k in FOILED), fx["logo"]), iris.is_dark(img)), *jobs[0][1:])
 
     def put(where, G, col):
         if G:
@@ -387,6 +393,10 @@ def vector(doc, fx, letters, balls, layers=("Page effect", "Logo", "Glass"), gro
             continue
         doc.layer(where)
         full = G is page
+        if kind in FOILED or kind in iris.PAGES:                                                    # as smooth shapes, a step of colour each
+            from . import anim
+            iris.shapes(doc, where, img, G, kind, anim._SEED.get() or 0, full or exact, getattr(params.get(), "fx_mosh", 1.0), None if full or exact else _cover(W, H, G, side))
+            continue
         if kind in glitches.NAMES:
             from . import mosh
             straight, fine = img, None if full else _cover(W, H, G, side)
@@ -509,7 +519,7 @@ def _never(style):
     return style in _NEVER or "flag" in style
 
 
-def _pieces(doc):
+def _pieces(doc, behind=()):
     """Everything that lies on the page, one by one: [polygons of one thing with its holes]."""
     from .core import subpaths
     from .overprint import SC
@@ -520,9 +530,10 @@ def _pieces(doc):
     if body:                                                                  # it knows its outlines: no need to add up every flake of glitter
         return [list(q) for q in body if q]
     P = pc.Pyclipper()
+    behind = {id(s) for s in behind or ()}
     for name, L in doc.layers:
         for s in L:
-            if not s.fill or name in ("Wall", "Glow"):                                  # (that belongs to the page itself)
+            if not s.fill or name in ("Wall", "Glow") or id(s) in behind:                                  # (that belongs to the page itself)
                 continue
             R = [[(int(x * SC), int(y * SC)) for x, y in r] for r in subpaths(s.path) if len(r) > 2]
             R = pc.SimplifyPolygons(R, pc.PFT_EVENODD if s.evenodd else pc.PFT_NONZERO)
@@ -554,7 +565,7 @@ def _parts(doc, style, seed):
         return dict(fx, logo=fx["page"]), {}
     if fx is None:
         return None, None
-    G = _pieces(doc)
+    G = _pieces(doc, getattr(doc, "back", None) if fx["logo"] in FOILED else ())      # (a glow behind the letters is no letter)
     kinds = [fx["logo"]] * len(G)
     if p.fx_logo == "mix" and p.fx_all in ("none", "auto") or p.fx_all == "mix":
         g, last = random.Random(zlib.crc32(repr((style, seed, "mix")).encode())), None
@@ -743,7 +754,7 @@ def over(doc, fx, letters, balls=(), liquid=None, meet=None):
     return doc
 
 
-WORDS = {"gif": ["dithered", "pixel", "retro web", "low resolution"], "glit": ["glitter", "sparkle", "y2k", "2000s"], "slit": ["warped", "distorted", "wavy", "slit scan"], "kaleido": ["kaleidoscope", "symmetry", "mandala", "psychedelic"], "heat": ["thermal", "heat map", "infrared", "thermal camera"], "sort": ["pixel sorting", "glitch art", "glitch", "streaks"], "tear": ["glitch", "glitch art", "distorted", "rgb split"], "vhs": ["vhs", "retro tape", "80s", "analog", "glitch"], "ascii": ["ascii art", "text art", "terminal", "hacker", "code"], "mosh": ["datamosh", "glitch", "glitch art", "corrupted video", "melting"], "jpeg": ["low quality", "compressed", "glitch"], "pixel": ["pixel art", "dither"], "mosaic": ["pixelated", "pixel"], "bit": ["1 bit", "dither", "black and white"], "cmyk": ["cmyk", "halftone", "print dots"],
+WORDS = {"holo": ["holographic", "iridescent", "y2k", "foil", "chrome"], "oil": ["iridescent", "oil slick", "holographic", "chrome", "dark"], "gif": ["dithered", "pixel", "retro web", "low resolution"], "glit": ["glitter", "sparkle", "y2k", "2000s"], "slit": ["warped", "distorted", "wavy", "slit scan"], "kaleido": ["kaleidoscope", "symmetry", "mandala", "psychedelic"], "heat": ["thermal", "heat map", "infrared", "thermal camera"], "sort": ["pixel sorting", "glitch art", "glitch", "streaks"], "tear": ["glitch", "glitch art", "distorted", "rgb split"], "vhs": ["vhs", "retro tape", "80s", "analog", "glitch"], "ascii": ["ascii art", "text art", "terminal", "hacker", "code"], "mosh": ["datamosh", "glitch", "glitch art", "corrupted video", "melting"], "jpeg": ["low quality", "compressed", "glitch"], "pixel": ["pixel art", "dither"], "mosaic": ["pixelated", "pixel"], "bit": ["1 bit", "dither", "black and white"], "cmyk": ["cmyk", "halftone", "print dots"],
          "ink": ["halftone", "ink", "dots"], "lines": ["engraving", "line art", "etching"]}
 
 

@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 TAU = math.tau
-NAMES = {"mosh": "Datamoshed (melts in videos)", "sort": "Pixel sorted (streaks)", "tear": "Glitch strips (torn apart)", "vhs": "Old video tape", "ascii": "Typed characters", "slit": "Slit scan (wobbly rubber)", "kaleido": "Kaleidoscope", "heat": "Heat camera", "gif": "Old GIF (dithered, few colors)", "glit": "Turned to glitter (2000s GIF)"}
+NAMES = {"mosh": "Datamoshed (melts in videos)", "sort": "Pixel sorted (streaks)", "tear": "Glitch strips (torn apart)", "vhs": "Old video tape", "ascii": "Typed characters", "slit": "Slit scan (wobbly rubber)", "kaleido": "Kaleidoscope", "heat": "Heat camera", "holo": "Holographic foil (colors run in videos)", "oil": "Oil slick (dark holographic)", "gif": "Old GIF (dithered, few colors)", "glit": "Turned to glitter (2000s GIF)"}
 TEXT = (480, 360, 256)                                                        # characters: how many of their pixels go on the page's height
 # characters of 5 x 7, from thin to dense
 _DOTS = {" ": "", ".": "00000 00000 00000 00000 00000 01100 01100", ":": "00000 01100 01100 00000 01100 01100 00000", "-": "00000 00000 00000 11111 00000 00000 00000", "+": "00000 00100 00100 11111 00100 00100 00000",
@@ -314,7 +314,13 @@ def glit(a, on, seed, t, secs, much, grain):
     return big(np.clip(o.px, 0, 255).astype(np.uint8)), None if M is None else big(cover).astype(np.float32)
 
 
-DO = {"gif": gif, "glit": glit, "sort": sort, "slit": slit, "kaleido": kaleido, "heat": heat, "tear": tear, "vhs": vhs, "ascii": ascii}
+def holo(a, on, seed, t, secs, much, grain, kind="holo"):
+    """Foil that shows the rainbow, blown up to the shape of the part (iris.py)."""
+    from . import iris
+    return iris.lay(a, on, seed, t, secs, much, grain, kind)
+
+
+DO = {"holo": holo, **{k: (lambda *q, k=k: holo(*q, kind=k)) for k in ("oil", "dim", "pale")}, "gif": gif, "glit": glit, "sort": sort, "slit": slit, "kaleido": kaleido, "heat": heat, "tear": tear, "vhs": vhs, "ascii": ascii}
 
 
 def spoil(kind, a, on, seed, t, secs, much=1.0, grain=1, how=""):
