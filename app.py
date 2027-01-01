@@ -74,6 +74,7 @@ def fit_photo(img, w, h):
     return ph[0]
 
 
+from vsg.neat import LEVELS as NEAT  # noqa: E402
 NAMING = {"code": "Short code (bg-topo-4365297)", "title": "From the title (abstract-topographic-...)",
           "prefix": "My prefix + number (myshop-001)"}
 FOLDERS = {"batch": "A new folder for each batch", "day": "Inside a folder for each day", "category": "Inside a folder for each category"}
@@ -247,6 +248,7 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
         self.f_eps = tk.BooleanVar(value=f0.get("eps", False))
         self.f_pngc = tk.StringVar(value=f0.get("png_custom", ""))
         self.f_edit = tk.BooleanVar(value=f0.get("editable", False))
+        self.f_vector = tk.StringVar(value=NEAT.get(f0.get("vector", "neat"), NEAT["neat"]))
         self.f_jpgq = tk.IntVar(value=int(f0.get("jpg_q", 92)))
         self.f_naming = tk.StringVar(value=NAMING.get(f0.get("naming", "code"), NAMING["code"]))
         self.f_prefix = tk.StringVar(value=f0.get("prefix", "design"))
@@ -1428,6 +1430,14 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
         ttk.Label(r, text="Other PNG sizes").pack(side="left")
         ttk.Entry(r, textvariable=self.f_pngc, width=16).pack(side="left", padx=6)
         ttk.Label(r, text="px, e.g. 1500, 3000", style="Hint.TLabel").pack(side="left")
+        r = ttk.Frame(f)
+        r.pack(anchor="w", pady=(6, 0))
+        ttk.Label(r, text="Inside the vector files").pack(side="left")
+        cb = ttk.Combobox(r, textvariable=self.f_vector, values=list(NEAT.values()), state="readonly", width=34)
+        cb.pack(side="left", padx=6)
+        cb.bind("<<ComboboxSelected>>", lambda _e: self._formats_changed())
+        ttk.Label(f, text="Tidy: fewer points, real curves, no hidden pieces, and the shapes in named groups (also in the files for the stock sites). The picture stays the same.",
+                  style="Hint.TLabel", wraplength=560, justify="left").pack(anchor="w")
         ttk.Checkbutton(f, text="✏ Editable text copies (SVG with real text, for templates buyers type their own names into)",
                         variable=self.f_edit, command=self._formats_changed).pack(anchor="w", pady=(4, 0))
         ttk.Label(f, text="Full = the artwork's own size (up to 6000 px). Saved in the batch's 'files' folder, one folder per format. "
@@ -1867,7 +1877,7 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
                 "naming": key(NAMING, self.f_naming.get(), "code"), "prefix": self.f_prefix.get().strip() or "design",
                 "folders": key(FOLDERS, self.f_folders.get(), "batch"), "zip_sites": self.f_zip.get(),
                 "kw_max": max(10, min(49, kw)), "titles": key(TITLES, self.f_titles.get(), "long"),
-                "editable": self.f_edit.get()}
+                "editable": self.f_edit.get(), "vector": key(NEAT, self.f_vector.get(), "neat")}
 
     def _save_formats(self):
         self._fmt_after = None
@@ -1950,7 +1960,7 @@ class App(BrowseMode, SimpleMode, MoreMode, VideoListMode, PastMode, tk.Tk):
             self.f_naming.set(NAMING.get(fm.get("naming", "code"), NAMING["code"])); self.f_prefix.set(fm.get("prefix", "design"))
             self.f_folders.set(FOLDERS.get(fm.get("folders", "batch"), FOLDERS["batch"])); self.f_zip.set(fm.get("zip_sites", False))
             self.f_kw.set(fm.get("kw_max", 49)); self.f_titles.set(TITLES.get(fm.get("titles", "long"), TITLES["long"]))
-            self.f_edit.set(fm.get("editable", False))
+            self.f_edit.set(fm.get("editable", False)); self.f_vector.set(NEAT.get(fm.get("vector", "neat"), NEAT["neat"]))
         if s.get("out"):
             self.out.set(s["out"])
         self.seed.set(str(s["seed"]) if s.get("seed") else "")

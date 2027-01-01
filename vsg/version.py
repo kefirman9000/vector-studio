@@ -1,2 +1,2 @@
-__version__ = "1.342.1"
+__version__ = "1.343.0"
 REPO = "kefirman9000/vector-studio"

@@ -4,7 +4,7 @@ import os
 import random
 import re
 
-from . import batch, params
+from . import batch, neat, params
 
 PLAIN = ["metal_slam", "metal_gore", "metal_blade", "metal_roots", "metal_drip", "metal_black", "metal_web", "metal_flame", "metal_barbed", "metal_cells", "metal_hair"]      # (those that are one clean shape)
 METAL, GRAF, RETRO = "Metal band logos", "Graffiti writing", "Retro 3D & dither"
@@ -71,7 +71,7 @@ def _logo_job(name, look, seed, inks, side, stem, svg):
         files.append(f"{stem}-{ink}.png")
         if svg:
             with open(f"{stem}-{ink}.svg", "w", encoding="utf-8") as f:
-                f.write(to_svg(doc))
+                f.write(to_svg(neat.tidy(doc)))
             files.append(f"{stem}-{ink}.svg")
     return files
 

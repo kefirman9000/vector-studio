@@ -2,6 +2,7 @@
 import datetime
 import math
 import os
+import re
 from xml.sax.saxutils import escape
 
 from PIL import Image, ImageDraw
@@ -18,7 +19,7 @@ def _n(v):
 
 
 def _layer_id(name):
-    return "".join(ch if ch.isalnum() else "_" for ch in name)
+    return re.sub("_+", "_", "".join(ch if ch.isalnum() else "_" for ch in name))
 
 
 # ------------------------------------------------------------------ SVG
@@ -114,17 +115,24 @@ def to_svg(doc, meta=None):
         lines.append('<g id="Background" inkscape:groupmode="layer" inkscape:label="Background">')
         lines.append(f'<rect x="0" y="0" width="{w}" height="{h}" fill="{doc.background}"/>')
         lines.append("</g>")
-    for name, shapes in doc.layers:
+    marks = getattr(doc, "groups", None) or [()] * len(doc.layers)
+    calls = getattr(doc, "names", None) or [None] * len(doc.layers)
+    for (name, shapes), mark, call in zip(doc.layers, marks, calls):
         if not shapes:
             continue
         lid = _layer_id(name)
+        begin, stop = {a: nm for nm, a, _b in mark}, {b for _nm, _a, b in mark}
         lines.append(f'<g id="{lid}" inkscape:groupmode="layer" inkscape:label="{escape(name)}"{clip_attr}>')
-        for s, d in zip(shapes, _paths_d([s.path for s in shapes])):
+        for i, (s, d) in enumerate(zip(shapes, _paths_d([s.path for s in shapes]))):
+            if i in begin:
+                lines.append(f'<g id="{_layer_id(begin[i])}" inkscape:label="{escape(begin[i])}">')
             attrs = [f'd="{d}"', f'fill="{s.fill or "none"}"'] + (['fill-rule="evenodd"'] if s.evenodd else [])
             if s.stroke and s.width > 0:
                 attrs.append(f'stroke="{s.stroke}" stroke-width="{_n(s.width)}" '
                              f'stroke-linecap="{s.cap}" stroke-linejoin="{s.join}"')
-            lines.append("<path " + " ".join(attrs) + "/>")
+            lines.append("<path " + (f'id="{call[i]}" ' if call else "") + " ".join(attrs) + "/>")
+            if i + 1 in stop:
+                lines.append("</g>")
         lines.append("</g>")
     lines.append("</svg>")
     return "\n".join(lines) + "\n"
@@ -244,7 +252,7 @@ def to_eps(doc, meta=None, embed_xmp=True):
             o.extend(emit_path(sh.path))
             if sh.fill and sh.stroke and sh.width > 0:
                 o.append(f"{_CAPS[sh.cap]} setlinecap {_JOINS[sh.join]} setlinejoin {_n(sh.width)} w")
-                o.append(f"gsave {rgb(sh.fill)} rg f grestore {rgb(sh.stroke)} rg s")
+                o.append(f"gsave {rgb(sh.fill)} rg {'eofill' if sh.evenodd else 'f'} grestore {rgb(sh.stroke)} rg s")
             elif sh.fill:
                 o.append(f"{rgb(sh.fill)} rg " + ("eofill" if sh.evenodd else "f"))
             elif sh.stroke and sh.width > 0:

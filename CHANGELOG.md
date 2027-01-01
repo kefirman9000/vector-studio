@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.343.0
+
+- **Tidier vector files.** The SVG, EPS and PDF files look the same but are far easier to work in.
+  - Dithered and pixel designs are one shape for every color instead of tens of thousands of loose rectangles (one with 44,918 shapes now has 21), so a color can be changed with one click.
+  - Lines made of many tiny straight pieces become real curves with few points; points that do nothing are gone.
+  - In the SVG, shapes that belong together are in groups with names, and shapes are named by their color. Anything hidden below a full background is left out.
+  - Sites & output > "Inside the vector files": Tidy (the usual), Fewest shapes (also joins shapes of the same color) or As drawn.
+- **Three more ways for the clay blobs to move** (Tumbling blobs): a bingo tumbler that carries them up its wall and lets them fall, a rolling wave, and a train in a figure eight. They never touch, and the videos loop without a seam.
+
 ## 1.342.1
 
 - **Smaller files in Bling lettering.** Some designs, above all Stacked lines and the gold head behind the word, came to more than 45 MB as SVG, and the largest to 68 MB. They now take up to half as much, and look the same. Designs that you have saved stay as they are.

@@ -942,6 +942,8 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
     tag = "mixed" if mixed else (f"{kind}_{cands[0]['season']}" if len(seasons_used) == 1 and cands[0].get("season")
                                  else (f"{kind}_holidays" if any(seasons_used) else kind))
     fm = formats or {}
+    from . import neat
+    ready = neat.asked(fm)
     root = out_root
     if fm.get("folders") == "day":
         root = os.path.join(out_root, datetime.date.today().isoformat())
@@ -1038,13 +1040,13 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
             save_jpg(img, os.path.join(sub("JPG full size" if size == "full" else f"JPG {px}px"), base + ".jpg"), jpg_q)
         if fm.get("svg"):
             with open(os.path.join(sub("SVG"), base + ".svg"), "w", encoding="utf-8") as f:
-                f.write(to_svg(doc, meta))
+                f.write(to_svg(ready(doc), meta))
         if fm.get("pdf"):
             with open(os.path.join(sub("PDF"), base + ".pdf"), "wb") as f:
-                f.write(to_pdf(doc, meta))
+                f.write(to_pdf(ready(doc), meta))
         if fm.get("eps"):
             with open(os.path.join(sub("EPS"), base + ".eps"), "w", encoding="utf-8", newline="\n") as f:
-                f.write(to_eps(doc, meta, embed_xmp))
+                f.write(to_eps(ready(doc), meta, embed_xmp))
 
     def write_own(doc, info, meta, base):
         """A design based on somebody else's work: its files go to 'files', with the credit beside them, and not to the stock sites."""
@@ -1053,9 +1055,9 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         for name in ("SVG", "EPS", "PNG 3000px"):
             os.makedirs(os.path.join(files_dir, name), exist_ok=True)
         with open(os.path.join(files_dir, "SVG", base + ".svg"), "w", encoding="utf-8") as f:
-            f.write(to_svg(doc, meta))
+            f.write(to_svg(ready(doc), meta))
         with open(os.path.join(files_dir, "EPS", base + ".eps"), "w", encoding="utf-8", newline="\n") as f:
-            f.write(to_eps(doc, meta, embed_xmp))
+            f.write(to_eps(ready(doc), meta, embed_xmp))
         to_png(doc, 3000, os.path.join(files_dir, "PNG 3000px", base + ".png"))
         note = os.path.join(files_dir, "Credits.txt")
         new = not os.path.exists(note)
@@ -1085,7 +1087,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         d_eps = doc
         if "SVG" in need:
             with open(at("SVG", "svg"), "w", encoding="utf-8", newline="\n") as f:
-                f.write(to_svg(doc, meta))
+                f.write(to_svg(ready(doc), meta))
         with tempfile.TemporaryDirectory() as tmp:
             eps = jpg = None
             if need & {"EPS", "ZIP"}:
@@ -1174,7 +1176,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                         rp2 = params.RenderParams.from_dict(rp.to_dict())
                         rp2.trim = True
                         d, _, _ = build(mod, c, rp2)
-                    cache[trim] = (d, to_eps(d, meta, embed_xmp))
+                    cache[trim] = (d, to_eps(ready(d), meta, embed_xmp))
                 return cache[trim]
             rec, prev = write_design(doc, info, meta, base, c, rp, eps_for, c["sig"])
             write_files(doc, meta, base)
@@ -1200,7 +1202,7 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
 
                     def s_eps(trim, d=sdoc, m=smeta, cache=sdata):
                         if "e" not in cache:
-                            cache["e"] = (d, to_eps(d, m, embed_xmp))
+                            cache["e"] = (d, to_eps(ready(d), m, embed_xmp))
                         return cache["e"]
                     simg = render(sdoc, 240)
                     write_design(sdoc, sinfo, smeta, f"{base}-{k + 1}", c, rp, s_eps,
@@ -1213,9 +1215,9 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
                 rp1.repeats = 1
                 tdoc, tinfo, tmeta = make_one(mod, c["style"], c["seed"], min(c["W"], c["H"]), min(c["W"], c["H"]), c["mood"], c["season"], rp1)
                 with open(os.path.join(extras_dir, base + "-tile.svg"), "w", encoding="utf-8") as f:
-                    f.write(to_svg(tdoc, tmeta))
+                    f.write(to_svg(ready(tdoc), tmeta))
                 with open(os.path.join(extras_dir, base + "-tile.eps"), "w", encoding="utf-8", newline="\n") as f:
-                    f.write(to_eps(tdoc, tmeta, embed_xmp))
+                    f.write(to_eps(ready(tdoc), tmeta, embed_xmp))
                 render(tdoc, 1200).save(os.path.join(extras_dir, base + "-tile.jpg"), quality=90)
             status = "OK, in 'files' with its credit, not for the stock sites" if rec.get("by") else ("OK" + (" (notes: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(n)}" for s, n in rec.get("notes", {}).items()) + ")"
                               if rec.get("notes") else "")) if not rec["problems"] else "CHECK: " + "; ".join(f"{S_.SITES[s]['short']}: {', '.join(p)}" for s, p in rec["problems"].items())

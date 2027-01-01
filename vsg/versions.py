@@ -19,7 +19,7 @@ def _ways(category, style):
             out["back"] = [{"lava_back": b, "lava_on": o} for b in geoart110.BACKS if b != "auto" for o in ("same", "plain")]
         out["look"] = [{"lava_glow": c} for c in clay.GLOWS] + [{"lava_glow": "none", "fx_b_mix": m} for m in ("each", "broken", "print", "pixels")]
     elif style in CLAY and name.endswith(".retro3d"):
-        out["zoom"] = [{"blob_roll": k} for k in ("barrel", "heap", "planet", "tornado", "screw")] if style == "blob_tumble" else [{"blob_group": k} for k in ("heap", "planet", "ring", "helix")] if style == "blob_orbit" else []
+        out["zoom"] = [{"blob_roll": k} for k in ("barrel", "heap", "planet", "tornado", "screw", "bingo", "wave", "train")] if style == "blob_tumble" else [{"blob_group": k} for k in ("heap", "planet", "ring", "helix")] if style == "blob_orbit" else []
         out["look"] = [{"blob_look": k} for k in clay.LOOKS if k.startswith("glow") and k != "glow_any"] + [{"blob_look": "clay", "fx_b_mix": m} for m in ("each", "broken", "print", "clean", "pixels")]
     else:
         kind = batch.CATEGORIES[category][0]
