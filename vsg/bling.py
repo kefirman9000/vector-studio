@@ -258,11 +258,30 @@ def _ccw(q):
 
 class Tones(dict):
     """Many small pieces, put together by colour: {colour: [rings in page measures]}."""
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.stones = []                                                      # (what realstones.lay() laid in it)
 
     def put(self, c, q):
         self.setdefault(c, []).append(_ccw(q))
 
     def lay(self, doc, layer, clip=None):
+        self._lay(doc, layer, clip)
+        if self.stones and SOLID.get() and doc.layer(layer) and hasattr(doc, "solid"):      # a video: the same stones as the light goes round in them
+            last, more = doc.layer(layer)[-1], []
+            for k in range(2, realstones.clearcuts.PHASES, 2):
+                T, d = Tones(), Doc(doc.width, doc.height, "#000000")
+                tok = realstones.TURN.set(k)
+                try:
+                    for q in self.stones:
+                        realstones.lay(T, *q)
+                finally:
+                    realstones.TURN.reset(tok)
+                T._lay(d, layer, clip)
+                more.append(d.layer(layer))
+            doc.solid.setdefault("rock", []).append((layer, last, more))      # (they go right on top of these)
+
+    def _lay(self, doc, layer, clip=None):
         from .core import Path
         for c, L in self.items():
             if clip is not None:
@@ -935,6 +954,12 @@ def _flakes(T, ramp, x, y, v, long, thin, a, g, tip=0.5):
         T.setdefault(_tone(ramp, (k + 0.5) / 26), []).extend(Q[i == k].tolist())
 
 
+def scratched(doc, layer, U, P, long, a, box, hot, g):
+    """Fine scratches for a video: where they lie, how long and which way, and how each is tipped. Every one lights up when the light comes from its side.
+    hot: where one broad light lies on them in the beginning (how far down 0..1, its slant, how wide), or None."""
+    doc.solid.setdefault("scratch", []).append(dict(layer=layer, U=U, P=np.asarray(P, float), long=np.asarray(long, float), a=np.asarray(a, float), tip=g.uniform(0, TAU, len(P)), box=box, hot=hot))
+
+
 def _leaf(doc, layer, rng, U, letters, L, h, box):
     """Real gold seen from near: fine grain all over, every speck of it lit in its own way; and where the light falls, it lies in brush strokes as fine as hairs."""
     x0, y0, x1, y1 = box
@@ -948,7 +973,8 @@ def _leaf(doc, layer, rng, U, letters, L, h, box):
     lean, at = rng.choice([-1, 1]) * rng.uniform(0.25, 0.6), rng.uniform(0.28, 0.46)
     t = Y * k / tall + lean * (X * k / wide - 0.5) + 0.35 * n
     hot = np.exp(-((t - at) / 0.13) ** 2) + 0.55 * np.exp(-((t - at - 0.55) / 0.09) ** 2)
-    F = np.clip(0.47 + 0.34 * n + 0.36 * hot - 0.16 * np.exp(-((t - at - 0.27) / 0.12) ** 2) - 0.10 * np.clip(t - 0.6, 0, 1), 0.10, 0.96)
+    live = SOLID.get()                                                       # (a video lights the strokes of the brush itself, wherever the light is just then: bling3d.py)
+    F = np.clip(0.47 + 0.34 * n + (0.05 if live else 1) * (0.36 * hot - 0.16 * np.exp(-((t - at - 0.27) / 0.12) ** 2)) - 0.10 * np.clip(t - 0.6, 0, 1), 0.10, 0.96)
     _sheet(doc, layer, F, k, x0 - k / 2, y0 - k / 2, M, U)
 
     def see(P, A):
@@ -961,14 +987,17 @@ def _leaf(doc, layer, rng, U, letters, L, h, box):
     T = Tones()
     P = places(int(min(60000, size_ / (3.1 * s) ** 2) * much))                       # the grain
     b = see(P, hot)
-    P = P[g.random(len(P)) > 0.55 * b]
+    P = P[g.random(len(P)) > (0.0 if live else 0.55) * b]
     v, e = see(P, F), g.exponential(1.0, len(P))
-    v = v + np.where(g.random(len(P)) < 0.66, 0.115 * e, -0.045 * e)
+    v = v + (0.45 if live else 1) * np.where(g.random(len(P)) < 0.66, 0.115 * e, -0.045 * e)
     r = s * np.clip(g.lognormal(-0.25, 0.42, len(P)), 0.35, 2.4)
     _flakes(T, M, P[:, 0], P[:, 1], v, r * g.uniform(1.0, 2.1, len(P)), r * 0.62, g.normal(0.35 * lean, 0.7, len(P)), g)
     P = places(int(min(30000, size_ / (4.4 * s) ** 2) * much))                       # the strokes of the brush
     b = see(P, hot)
-    P = P[g.random(len(P)) < 0.05 + 0.95 * np.clip(b, 0, 1) ** 1.3]
+    if live:
+        q = P[:int(0.55 * len(P))]
+        scratched(doc, layer, U, q, s * g.uniform(8, 30, len(q)), g.normal(0.18 * lean, 0.035, len(q)) + 0.10 * np.sin(q[:, 0] / wide * 3.0), box, (at, lean, 0.13), g)
+    P = P[g.random(len(P)) < (0.0 if live else 0.05) + (0.0 if live else 0.95) * np.clip(b, 0, 1) ** 1.3]
     v, b = see(P, F), see(P, hot)
     v = v + g.normal(0.02, 0.10, len(P)) * (0.5 + b) + np.where(g.random(len(P)) < 0.16, 0.22, 0) * b
     long = s * g.uniform(8, 34, len(P)) * (0.5 + 0.7 * np.clip(b, 0, 1))
@@ -1012,10 +1041,15 @@ def _steel(doc, layer, rng, U, letters, L, h, box):
     n = max(60, min(460, int((y1 - y0) / (0.0020 * min(doc.width, doc.height)))))
     s, hot, wide = (y1 - y0) / n, rng.uniform(0.36, 0.48), (x1 - x0)
     lean, ph = rng.uniform(-0.10, 0.10), rng.uniform(0, TAU)
+    live = SOLID.get()
+    if live:
+        g = np.random.default_rng(rng.getrandbits(32))
+        q = np.column_stack([g.uniform(x0, x1, 9000), g.uniform(y0, y1, 9000)])
+        scratched(doc, layer, U, q[_inside(q, U)], h * g.uniform(0.03, 0.16, int(_inside(q, U).sum())), 0.0 * q[_inside(q, U)][:, 0], box, (hot, lean, 0.105), g)
 
     def light(x, y):
         t = (y - y0) / (y1 - y0) - lean * ((x - x0) / wide - 0.5) - hot
-        v = 0.50 + 0.10 * math.sin((x - x0) / wide * 5 + ph) + 0.56 * math.exp(-(t / 0.105) ** 2) - 0.44 * math.exp(-((t - 0.20) / 0.075) ** 2)
+        v = 0.50 + 0.10 * math.sin((x - x0) / wide * 5 + ph) + (0.05 if live else 1) * (0.56 * math.exp(-(t / 0.105) ** 2) - 0.44 * math.exp(-((t - 0.20) / 0.075) ** 2))
         return v + 0.10 * t
     for j in range(n):
         y = y0 + j * s
@@ -1387,6 +1421,9 @@ def _orbs(doc, rng, W, H):
         kind = "none" if not asked and not heart and rng.random() < 0.26 else rng.choice(["street", "mixed", "hazard"]) if rng.random() < 0.12 else rng.choice(ALIKE)
         if p.word_set >= 27 and kind in ALIKE:
             kind = rng.choice(ALIKE + NEWER)
+            if p.word_set >= 44 and kind != "none":                           # clear diamonds before all else, and clear dice
+                q = random.Random(f"clear{seed}").random()
+                kind = "diamond" if q < 0.50 else "dice" if q < 0.64 else "iced" if q < 0.76 else kind
             if p.word_set >= 36 and random.Random(f"heads{seed}").random() < 0.07:
                 kind = "head"
         params.note(bl_balls=kind)
@@ -1412,7 +1449,9 @@ def _orbs(doc, rng, W, H):
     doc.orbs = d
     if not SOLID.get() and not orbs.clear(d):
         at = [n for n, _q in doc.layers].index("Wall") + 1                    # (a layer of their own, just before the wall: flames go in between)
-        doc.layers.insert(at, ("Balls", orbs.shapes(d)))
+        doc.layers.insert(at, ("Balls", orbs.shapes(d, None, 0)))
+        if orbs.before(d):                                                    # and those that pass before it just now
+            doc.layer("Balls before").extend(orbs.shapes(d, None, 1))
     from . import bolts
     B = d["glass"].now(0.0)
     E = {}

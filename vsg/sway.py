@@ -52,7 +52,16 @@ def fits(style, move):
     return "spin" if move in SPINS and style in ROUND else "float" if move in SPINS else move
 
 
+QUICK = {"wiggle": "float", "bang": "nod", "quake": "hover", "beat": "sweep", "stomp": "slam"}      # only for who asks for them: by chance a word gets the calm one instead
+
+
 def way(params, style, seed):
+    """What the logo of this design does: what was chosen, or one of the calm ways by chance."""
+    how = _way(params, style, seed)
+    return QUICK.get(how, how) if asked(params) == "auto" else how
+
+
+def _way(params, style, seed):
     """What the logo of this design does: what was chosen, or one of the ways by chance. "auto": as it was before there was a choice of ways."""
     how = asked(params)
     if how in SPINS:
@@ -128,15 +137,32 @@ def card(img, w, h, yaw, pitch, _high=0.0, up=0.0):
     return cv.warpPerspective(img, M, (w, h), flags=cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT_101)
 
 
+CALM = {"hover": 8.0, "side": 5.0, "sweep": 6.4, "nod": 5.0, "circle": 5.0, "float": 6.5, "sway": 7.5}      # seconds that one turn of these takes
+
+
+def _times(x):
+    """So many whole turns in a loop: rather one fewer than hurried ones."""
+    return max(1, int(x + 0.35))
+
+
 def pose(tt, secs, move="sway", period=7.5, fast=1.0):
     """How it stands at loop time tt: (yaw, pitch, how high it floats 0..1, how far up in short sides of the page). It turns slowly to one side and
     back, nodding a little on the way; or it hovers."""
     if move == "rest":
         return 0.0, 0.0, 0.0, 0.0
+    slow = CALM.get(move)
+    if slow and secs * fast < slow:                                           # a short video has no time for a whole turn: it turns less far, never faster
+        far = max(0.35, secs * fast / slow)
+        y, p, high, up = _pose(tt, secs, move, period, fast)
+        return y * far, p * far, high, up * far
+    return _pose(tt, secs, move, period, fast)
+
+
+def _pose(tt, secs, move, period, fast):
     if move == "hover":
-        a, b = TAU * max(1, round(secs * fast / 4.0)) * tt, TAU * max(1, round(secs * fast / 8.0)) * tt
+        a, b = TAU * _times(secs * fast / 4.0) * tt, TAU * _times(secs * fast / 8.0) * tt
         return math.radians(4.5) * math.sin(b + 0.7), math.radians(3.0) * math.sin(a + 1.1), 0.5 + 0.5 * math.sin(a), 0.020 * math.sin(a)
-    turns = lambda s: TAU * max(1, round(secs * fast / s)) * tt
+    turns = lambda s: TAU * _times(secs * fast / s) * tt
     if move in SPINS:                                                         # slowly, and slower still while it can be read
         a, b = turns(10.0), turns(5.0)
         return a - 0.13 * math.sin(2 * a), math.radians(2.5) * math.sin(b), 0.35, 0.006 * math.sin(b)
@@ -171,7 +197,7 @@ def pose(tt, secs, move="sway", period=7.5, fast=1.0):
     if move == "float":
         a, b = turns(4.0), turns(6.5)
         return math.radians(13) * math.sin(b), math.radians(6) * math.sin(a + 0.7), 0.5 + 0.5 * math.sin(a), 0.024 * math.sin(a)
-    k = max(1, round(secs * fast / period))
+    k = _times(secs * fast / period)
     a = TAU * k * tt
     return TURN * math.sin(a), TIP * math.sin(a + 1.9), 0.0, 0.0
 

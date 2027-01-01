@@ -31,8 +31,16 @@ def asked(p, module, style, seed):
         v["ball_kind"] = "eye" if v["eye_look"] != "auto" or v["eye_sync"] != "auto" or get("bolt_top") == "laser" else g.choice(["eye"] * 5 + ["mirror", "mirror", "glass", "gold", "tint", "bubble", "mixed", "mixed"])
         if v["ball_kind"] == "eye" and get("word_set") >= 36 and v["eye_look"] == "auto" and v["eye_sync"] == "auto" and get("bolt_top") != "laser" and random.Random(f"heads{style}{seed}").random() < 0.22:
             v["ball_kind"] = "head"
+        q = random.Random(f"clear{style}{seed}").random()
+        if get("word_set") >= 44 and v["eye_look"] == "auto" and v["eye_sync"] == "auto" and get("bolt_top") != "laser" and q < 0.62:      # clear diamonds before all else, and dice
+            v["ball_kind"] = "diamond" if q < 0.42 else "dice" if q < 0.54 else "iced"
     if v["ball_move"] in ("auto", "classic", ""):
         v["ball_move"] = g.choice(["orbit", "orbit", "orbit", "train", "train", "float", "float", "circle", "wave", "bounce"])
+        q = random.Random(f"rings{style}{seed}").random()
+        if get("word_set") >= 44 and v["ball_move"] == "orbit" and q < 0.6:
+            v["ball_move"] = "orbit_up" if q < 0.2 else "orbit_cross" if q < 0.4 else "orbit_belts"
+        if get("word_set") >= 44 and v["ball_move"] in ("wave", "bounce"):    # (they would run through the letters)
+            v["ball_move"] = "float"
     aim = "logo" if get("bolt_top") in ("balls", "web", "laser") or get("eye_aim") == "logo" else "auto"
     return "~".join([f"{v[k]:.3f}" if k == "ball_scale" else str(v[k]) for k in KEYS] + [aim])
 
@@ -47,7 +55,53 @@ def _settings(spec):
     q = spec.split("~")
     v = dict(zip(KEYS, q))
     v["ball_scale"] = float(v["ball_scale"])
-    return params_.RenderParams(eye_aim=q[len(KEYS)], **v)
+    return params_.RenderParams(eye_aim=q[len(KEYS)].split("@")[0], **v)
+
+
+def _box(spec):
+    """Where the letters stand (boxed()), or None."""
+    q = spec.split("~")[len(KEYS)].split("@")
+    return tuple(float(v) for v in q[1].split(",")) if len(q) > 1 else None
+
+
+def _found(a, told):
+    """The box round the letters of a picture, from its middle, in its short sides."""
+    L = bolts.Logo(a, told)
+    if not (L.calm or told and bolts.SEEN.get("letters")):
+        return None
+    y, x = np.nonzero(L.M)
+    if not len(x):
+        return None
+    h, w = a.shape[:2]
+    k = L.k * h / min(w, h)
+    (x0, x1), (y0, y1) = np.percentile(x, (0.4, 99.6)), np.percentile(y, (0.4, 99.6))
+    return x0 * k - w / 2 / min(w, h), y0 * k - h / 2 / min(w, h), (x1 + 1) * k - w / 2 / min(w, h), (y1 + 1) * k - h / 2 / min(w, h)
+
+
+@functools.lru_cache(maxsize=64)
+def _seen(key):
+    from . import batch
+    from .export import render
+    category, style, seed, W, H, mood, season, params = _ASK[key]
+    try:
+        doc = batch.make_one(batch.CATEGORIES[category][1], style, seed, W, H, mood, season, params)[0]
+        return _found(np.asarray(render(doc, 440).convert("RGB")), False)
+    except Exception:                                                         # (they fly as if nobody had told them)
+        return None
+
+
+_ASK = {}
+
+
+def boxed(top, category, style, seed, W, H, mood, season, params):
+    """For a video: tell what flies round the logo where its letters are, so that nothing goes through them."""
+    if not top or "@" in top or (params if isinstance(params, dict) else vars(params) if params else {}).get("word_set", params_.RenderParams.word_set) < 44:
+        return top
+    key = repr((category, style, seed, W, H, mood, season, params))
+    _ASK[key] = category, style, seed, W, H, mood, season, params
+    b = _seen(key)
+    _ASK.pop(key, None)
+    return top if b is None else top + "@" + ",".join(f"{v:.3f}" for v in b)
 
 
 @functools.lru_cache(maxsize=8)
@@ -72,6 +126,8 @@ def _within(spec, secs, go):
         params_.use(_settings(spec))
         anim._SECS.set(secs)
         params_.MADE.set(None)
+        from .geoart98 import BOX
+        BOX.set(_box(spec))
         return go()
     return contextvars.copy_context().run(run)
 
@@ -182,8 +238,11 @@ def dress(doc, info, spec, seed):
     kind = spec.split("~")[0]
     if info is not None:
         tags = list(info.get("tags", []))
-        new = {"eye": ("eyeballs", "eyes", "eyeball"), "head": ("heads", "faces", "sculpture"), "mirror": ("mirror balls", "spheres"), "gold": ("gold balls", "spheres"), "bubble": ("bubbles", "spheres")}.get(kind, ("marbles", "spheres", "balls"))
+        new = {"eye": ("eyeballs", "eyes", "eyeball"), "head": ("heads", "faces", "sculpture"), "diamond": ("diamonds", "gems", "jewels"), "dice": ("dice", "casino", "lucky"), "iced": ("money", "dollar bills", "cash"), "mirror": ("mirror balls", "spheres"), "gold": ("gold balls", "spheres"), "bubble": ("bubbles", "spheres")}.get(kind, ("marbles", "spheres", "balls"))
         info["tags"] = tags[:4] + [q for q in new if q not in tags] + tags[4:]
+    if "@" not in spec and params_.get().word_set >= 44:
+        b = _found(np.asarray(render(doc, 440).convert("RGB")), False)
+        spec += "" if b is None else "@" + ",".join(f"{v:.3f}" for v in b)
     look = getattr(doc, "paint", None)
     if look is not None and anim.opencv() is not None:
         doc.paint = lambda w, h: Image.fromarray(over_frame(np.asarray(look(w, h).convert("RGB")), spec, seed, None, 10.0))

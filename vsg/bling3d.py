@@ -9,6 +9,8 @@ from .core import Doc, Shape, hex_to_rgb
 from .overprint import SC
 from .sway import _flat
 
+WORD = (("Logo",), ("Stones",))                                                # the layers of the word: its front, and what lies in it
+DISC = (("Disc",), ("Disc stones",))
 GAIN = {"hover": 2.7, "wiggle": 1.9, "float": 1.45, "sway": 1.45, "nod": 1.25, "circle": 1.35, "bang": 1.1, "quake": 1.5, "spin": 1.0, "spin_back": 1.0, "slam": 1.0, "beat": 1.0, "sweep": 1.2, "swing": 1.0, "screw": 1.0}      # a thick word can turn further than a thin one
 
 
@@ -65,6 +67,25 @@ class Solid:
         full = o.field is not None or o.wall is not None and bool(max(o.wall[1][0].max(), o.wall[1][-1].max(), o.wall[1][:, 0].max(), o.wall[1][:, -1].max()))
         turn = min(0.62, abs(o.yaw0) + reach[0] * o.gain), min(0.55, abs(o.pitch0) + reach[1] * o.gain)
         o.wide = 0.93 if o.framed else 1.0 if not full else 1.10 + 0.95 * max(turn[0] * w / h * 0.62, turn[1])
+        o.scratch, o.lit_, o.rock = S.get("scratch", []), {}, {}
+
+        def rocking(names):
+            """The sheets of the front and of the floor, as their stones look while the light goes round in them: {0: [..], 1: [..]}."""
+            out = {}
+            for at in (0, 1):
+                R = {id(last): more for layer, last, more in S.get("rock", []) if layer in names[at]}
+                if not R:
+                    continue
+                L = []
+                for i in range(len(next(iter(R.values())))):
+                    d = Doc(doc.width, doc.height, "#000000")
+                    for n, shapes in (q for q in doc.layers if q[0] in names[at]):
+                        for s in shapes:
+                            d.layer(n).append(s)
+                            d.layer(n).extend(R[id(s)][i] if id(s) in R else ())
+                    L.append(np.asarray(render(d, max(w, h)).convert("RGB")).copy())
+                out[at] = L
+            o.rock[names] = out
         parts = {n: L for n, L in doc.layers}
         o.bodies = []                                                         # (thickness, how deep the floor lies, the front, the floor)
         chain = [("Chain", parts["Chain"])] if parts.get("Chain") else []
@@ -72,8 +93,11 @@ class Solid:
             more = 0.4 * min(doc.width, doc.height)
             o.bodies.append(o._body(sheet(chain, more), None, S["link"] * k, 0.0, S["side"]))
             o.bodies[-1].y0 -= round(more * k)
+        rocking(WORD)
+        if parts.get("Disc"):
+            rocking(DISC)
         if parts.get("Disc"):                                                 # what the word lies on
-            q = o._body(sheet([("Disc", parts["Disc"])]), sheet([("Disc stones", parts["Disc stones"])]) if parts.get("Disc stones") else None, S["disc"] * k, o.deep * 0.6, S["side"], 0.02 * o.m)
+            q = o._body(sheet([("Disc", parts["Disc"])]), sheet([("Disc stones", parts["Disc stones"])]) if parts.get("Disc stones") else None, S["disc"] * k, o.deep * 0.6, S["side"], 0.02 * o.m, DISC)
             q.z = -(o.T + q.T) / 2
             o.bodies.append(q)
             if chain:
@@ -88,7 +112,7 @@ class Solid:
         if mine:                                                              # line by line
             o.bodies += [b for _no, b in mine]
         else:
-            o.bodies.append(o._body(front, low, o.T, o.deep, S["side"], S["gem"] * k))
+            o.bodies.append(o._body(front, low, o.T, o.deep, S["side"], S["gem"] * k, WORD))
             if apart and move in ("letters", "crash"):
                 o.parts = o._cut(S, front, low, k)
         o.back, b = None, o.bodies[-1]
@@ -102,7 +126,7 @@ class Solid:
             if chain:
                 B.append(o._body(flip(sheet(chain, more)), None, S["link"] * k, 0.0, S["side"]))
                 B[-1].y0 -= round(more * k)
-            B.append(o._body(flip(front), flip(sheet(floor)) if floor else None, o.T, o.deep, S["side"], S["gem"] * k))
+            B.append(o._body(flip(front), flip(sheet(floor)) if floor else None, o.T, o.deep, S["side"], S["gem"] * k, WORD, True))
             o.back = B, flip(o.glow)
         o.half = 0.5 if w > 2600 or h > 2600 else 0.67 if o.m > 900 else 1.0
         cv.setUseOptimized(True)
@@ -146,7 +170,71 @@ class Solid:
             o.small = c / np.maximum(m, 0.05)[..., None], m
         return o.small
 
-    def _body(o, front, floor, T, deep, side, gem=8.0):
+    def _scratches(o, cut, names, mirror):
+        """The fine scratches of a body (bling.scratched), for its front and for its floor: how much of each place lights up, and when: a*cos(t) + b*sin(t); and its broad light."""
+        cv, out = o.cv, o.lit_.get(names, {})                                # (the letters one by one share them)
+        for s in o.scratch if names not in o.lit_ else ():
+            at = next((k for k in (0, 1) if s["layer"] in names[k]), None)
+            if at is None:
+                continue
+            k, (x0, y0, x1, y1) = o.unit_, s["box"]
+            if at not in out:
+                out[at] = [np.zeros((o.h, o.w), np.float32), np.zeros((o.h, o.w), np.float32), None]
+            on = np.zeros((o.h, o.w), np.uint8)
+            cv.fillPoly(on, [np.round(np.array(r, float) * o.per * 16).astype(np.int32) for r in s["U"]], 255, cv.LINE_AA, 4)
+            d = np.stack([np.cos(s["a"]), np.sin(s["a"])], 1) * s["long"][:, None]
+            L = np.round(np.stack([s["P"] - d, s["P"] + d], 1) * k * 16).astype(np.int32)
+            n = 12
+            no = (s["tip"] / (2 * math.pi) * n).astype(int) % n
+            for i in range(n):
+                m = np.zeros((o.h, o.w), np.uint8)
+                cv.polylines(m, list(L[no == i]), False, 255, 1, cv.LINE_AA, 4)
+                m = cv.multiply(m, on, scale=1 / 255).astype(np.float32) / 255
+                out[at][0] += m * math.cos((i + 0.5) / n * 2 * math.pi)
+                out[at][1] += m * math.sin((i + 0.5) / n * 2 * math.pi)
+            if s["hot"]:
+                if out[at][2] is None:
+                    out[at][2] = [np.full((o.h, o.w), 9.0, np.float32), s["hot"][2]]
+                Y, X = np.mgrid[0:o.h, 0:o.w].astype(np.float32)
+                way = (Y / k - y0) / max(1, y1 - y0) + s["hot"][1] * ((X / k - x0) / max(1, x1 - x0) - 0.5) - s["hot"][0]
+                out[at][2][0] = np.where(on > 0, way, out[at][2][0])
+        o.lit_[names] = out
+        fit = lambda q: cut(q[:, ::-1].copy() if mirror else q)
+        return {at: (fit(q[0]), fit(q[1]), (fit(q[2][0]), q[2][1]) if q[2] else None) for at, q in out.items()}
+
+    def _rocked(o, b, at, yaw, pitch, round_):
+        """The front (0) or the floor (1) of a body, its stones as the light goes through them just now."""
+        first = b.colf if at == 0 else b.floorf
+        L = b.rock.get(at)
+        if not L:
+            return first
+        n = len(L) + 1
+        u = (n * ((15 * yaw + 12 * pitch if round_ is None else 9 * round_) / (2 * math.pi))) % n
+        i, f = int(u) % n, u - int(u)
+        f = f * f * (3 - 2 * f)                                               # (a flash comes quickly and stays a moment)
+        A, B = (first if k == 0 else L[k - 1].astype(np.float32) for k in (i, (i + 1) % n))
+        return o.cv.addWeighted(A, 1 - f, B, f, 0)
+
+    def _glints(o, b, at, yaw, pitch, round_, gleam, beam):
+        """What its scratches add to a surface just now: (how much lighter all of it is, the light on single scratches), or None."""
+        if at not in b.scr:
+            return None
+        C, S, hot = b.scr[at]
+        t = 15 * yaw + 19 * pitch if round_ is None else 9 * round_
+        lit = np.maximum(0.0, C * math.cos(t) + S * math.sin(t))
+        here, more = 0.30 + 0.75 * gleam, 0.0
+        if hot is not None:                                                   # the broad light wanders up and down as it tips, and its scratches burn in it
+            way, wide = hot
+            go = 2.3 * (pitch - o.pitch0) + 0.9 * (yaw - o.yaw0) if round_ is None else 0.55 * math.sin(round_)
+            peak = np.exp(-((way - go) / wide) ** 2).astype(np.float32)
+            under = np.exp(-((way - go - 2.0 * wide) / (0.85 * wide)) ** 2).astype(np.float32)
+            more = 0.62 * peak - 0.34 * under
+            here = 0.10 + 1.05 * peak + 0.35 * gleam
+        if beam is not None:
+            here = here + 1.4 * beam
+        return more, (lit * here * 150).astype(np.float32)
+
+    def _body(o, front, floor, T, deep, side, gem=8.0, names=((), ()), mirror=False):
         """Everything of a body that stays the same from frame to frame."""
         cv, m = o.cv, o.m
         h, w = front[1].shape
@@ -202,6 +290,8 @@ class Solid:
             b.floorf = b.floor[0].astype(np.float32)
             inner = cv.GaussianBlur(b.a.astype(np.float32) / 255, (0, 0), max(1.0, deep * 0.55))      # the shade of the rim on them
             b.shade = cv.warpAffine(inner, np.float32([[1, 0, deep * 0.35], [0, 1, deep * 0.65]]), (W, H), borderMode=cv.BORDER_REPLICATE)
+        b.scr = o._scratches(cut, names, mirror)
+        b.rock = {at: [cut(q[:, ::-1].copy() if mirror else q) for q in L] for at, L in o.rock.get(names, {}).items()}
         C = np.array([hex_to_rgb(c) for c in side], np.float32)
         x = np.linspace(0, len(C) - 1.4, 256)
         b.lut = np.stack([np.interp(x, np.arange(len(C)), C[:, i]) for i in range(3)], 1).astype(np.uint8)[:, None]
@@ -238,7 +328,7 @@ class Solid:
             if not cv.bitwise_and(front[1], M).any():
                 continue
             cut = lambda s: (cv.bitwise_and(s[0], s[0], mask=M), cv.bitwise_and(s[1], M))
-            out.append((q[0], o._body(cut(front), cut(floor) if floor else None, o.T, o.deep, S["side"], S["gem"] * k)))
+            out.append((q[0], o._body(cut(front), cut(floor) if floor else None, o.T, o.deep, S["side"], S["gem"] * k, WORD)))
         return out
 
     def _over(o, page, col, a):
@@ -387,7 +477,9 @@ class Solid:
             page = cv.convertScaleAbs(cv.multiply(page.astype(np.float32), cv.merge([1 - sh] * 3)))
         if o.orbs:                                                            # they stand between the wall and the word
             from . import orbs
-            orbs.draw(page, o.orbs, tt, o.unit[0], secs, cv, 1 + 0.9 * (A["zoom"] - 1), (), o.word(), 1.0 if A["glow"] > 0.99 else A["glow"])
+            if orbs.clear(o.orbs):
+                page = orbs.lens(page, o.orbs, tt, o.unit[0], cv, 0)
+            orbs.draw(page, o.orbs, tt, o.unit[0], secs, cv, 1 + 0.9 * (A["zoom"] - 1), (), o.word(), 1.0 if A["glow"] > 0.99 else A["glow"], 0)
         if o.bust:
             page = o.head(page, yaw - o.yaw0 if turn is None else 0.5 * math.sin(turn), pitch - o.pitch0, up)
         seen = np.zeros((h, w), np.uint8) if tell else None
@@ -395,7 +487,10 @@ class Solid:
             R = rise
             o._lay(page, b, yaw, pitch, lift + b.z, R, seen, turn, o.back[0][i] if share < 0.999 else None, share, A["band"])
         if o.orbs and orbs.clear(o.orbs):
-            page = orbs.lens(page, o.orbs, tt, o.unit[0], cv)
+            page = orbs.lens(page, o.orbs, tt, o.unit[0], cv, 1)
+        elif o.orbs and orbs.before(o.orbs):                                  # those that fly round it are before it now
+            page = np.ascontiguousarray(page)
+            orbs.draw(page, o.orbs, tt, o.unit[0], secs, cv, 1 + 0.9 * (A["zoom"] - 1), (), None, 1.0, 1)
         if o.lights and wide > 0.12 and A["lights"] > 0.02:
             Z = rise @ _flat(yaw, pitch, o.T / 2 + lift, w, h, o.far)
 
@@ -530,10 +625,16 @@ class Solid:
         if b.floor:                                                           # the stones, a step down
             z = T / 2 - b.deep
             t = yaw * 34 + pitch * 27 if round_ is None else 14 * round_
-            L = 1.03 + 0.24 * (b.pc * math.cos(t) - b.ps * math.sin(t)) + 0.24 * gleam - 0.42 * b.shade
+            L = 1.03 + (0.10 if 1 in b.rock else 0.24) * (b.pc * math.cos(t) - b.ps * math.sin(t)) + 0.24 * gleam - 0.42 * b.shade
             if beam is not None:
                 L = L + 1.5 * beam
-            q = cv.convertScaleAbs(cv.multiply(b.floorf, cv.merge([L.astype(np.float32)] * 3)))
+            spark = o._glints(b, 1, yaw, pitch, round_, gleam, beam)
+            if spark is not None:
+                L = L + spark[0]
+            q = cv.multiply(o._rocked(b, 1, yaw, pitch, round_), cv.merge([L.astype(np.float32)] * 3))
+            if spark is not None:
+                q = cv.add(q, cv.merge([spark[1], spark[1] * 0.97, spark[1] * 0.86]))
+            q = cv.convertScaleAbs(cv.max(q, 0.0))
             q = cv.min(q, cv.merge([b.floor[1]] * 3))
             view = o._over(view, turn(q, z), turn(b.floor[1], z))
             wall = cv.merge([cv.convertScaleAbs(np.clip(0.42 - 0.30 * (b.fx * lx + b.fy * ly), 0.05, 1).astype(np.float32), alpha=204), b.a])
@@ -546,7 +647,10 @@ class Solid:
         if beam is not None:
             L = L + 0.9 * beam
             gleam = gleam + 3.2 * beam.astype(np.float32)
-        col = cv.add(cv.multiply(b.colf, cv.merge([L.astype(np.float32)] * 3)), cv.merge([cv.multiply(gleam, b.a.astype(np.float32) / 255, scale=30)] * 3))
+        col = cv.add(cv.multiply(o._rocked(b, 0, yaw, pitch, round_), cv.merge([L.astype(np.float32)] * 3)), cv.merge([cv.multiply(gleam, b.a.astype(np.float32) / 255, scale=30)] * 3))
+        spark = o._glints(b, 0, yaw, pitch, round_, gleam, beam)
+        if spark is not None:
+            col = cv.add(col, cv.merge([spark[1], spark[1] * 0.97, spark[1] * 0.86]))
         col = cv.min(cv.convertScaleAbs(cv.max(col, 0.0)), cv.merge([b.a] * 3))
         top = turn(b.a, T / 2)
         page[v0:v1, u0:u1] = o._over(view, turn(col, T / 2), top)

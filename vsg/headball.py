@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 
-from . import anim
+from . import anim, params
 from .core import hex_to_rgb, mix
 
 F32 = np.float32
@@ -23,8 +23,8 @@ def ramp(name):
     return tuple({"gold": B.REAL["gold"], "chrome": B.REAL["silver"], "black": B.METAL["black"], "rose": B.METAL["rose"], "marble": BONE, "bronze": FIRE}[name])
 
 
-@functools.lru_cache(maxsize=400)
-def _cut(glasses, yaw, pitch, n):
+@functools.lru_cache(maxsize=1500)
+def _cut(glasses, yaw, pitch, n, fine=False):
     """The head as it stands, in units of its own radius: [(which material, tone 0..1 or None for its outline, rings)], the lowest first."""
     from . import sculpt as S
     from .headart import _head
@@ -52,15 +52,20 @@ def _cut(glasses, yaw, pitch, n):
     shape = lambda m, lv=0.0: (gauss(m.astype(float), 0.8) - 0.5) - lv
     put = lambda F: [[((a - (n - 1) / 2) * u, (b - (n - 1) / 2) * u) for a, b in r] for r in _over(F, 0.0) if len(r) > 5]
     e, out = shape(on), []
-    out.append((0, None, put(shape(on, -0.36))))
-    for no, v, many in ((0, skin, 11), (1, skin * 0.45, 5), (2, glass, 7)):
+    if fine:                                                                          # no line round it: light that creeps round its edge from behind, as on a real thing in a room
+        edge = np.clip(1 - nz, 0, 1) ** 2.6
+        skin = np.clip(0.06 + 0.94 * skin + edge * (0.16 + 0.52 * np.clip(0.75 * nx - 0.45 * ny, 0, 1)), 0, 1)
+        glass = np.clip(glass + 0.35 * edge, 0, 1)
+    else:
+        out.append((0, None, put(shape(on, -0.36))))
+    for no, v, many in ((0, skin, 26 if fine else 11), (1, skin * 0.45, 9 if fine else 5), (2, glass, 12 if fine else 7)):
         m = w == no
         if m.sum() < 4:
             continue
         g = soft(np.where(m, v, 0)) / np.maximum(soft(m), 0.2)
         part = np.minimum(shape(m, -0.30 if no == 0 else -0.05), e)
-        for i in range(many):
-            r = put(part if i == 0 else np.minimum((g - i / many) * 6, part))
+        for i in range(int(many * max(0.0, np.percentile(g[m], 1.5))) if fine else 0, many):      # (the lowest lies under all of it: as dark as its edge, not black)
+            r = put(part if not out or out[-1][0] != no or out[-1][1] is None else np.minimum((g - i / many) * 6, part))
             if r:
                 out.append((no, (i + 0.5) / many, r))
     return tuple(out)
@@ -71,13 +76,22 @@ def _shade(C, v):
     return mix(C[int(v)], C[int(v) + 1], v - int(v))
 
 
-def pieces(x, y, r, look, C, glasses=True, live=False):
-    """[([rings], colour)]: a head of the radius r at (x, y). look: where it looks (sideways, down), as the sine of the angle; C: seven shades."""
+def pieces(x, y, r, look, C, glasses=True, live=False, no=0, t=0.0):
+    """[([rings], colour)]: a head of the radius r at (x, y). look: where it looks (sideways, down), as the sine of the angle; C: seven shades. no: its number, t: the loop time:
+    it hovers, each in a way of its own: it turns a little to this side and that, nods, leans, and comes nearer and goes away again."""
     yaw, pitch = (math.asin(max(-0.95, min(0.95, q))) for q in look)
-    n = (96 if live else 150) if anim.opencv() is not None else 84
-    P = []
-    for no, v, rings in _cut(glasses, round(125 * yaw), round(70 * pitch), n):
-        P.append(([[(x + r * a, y + r * b) for a, b in q] for q in rings], mix(C[0], "#000000", 0.55) if v is None else _shade(DARK if no == 2 else C, v)))
+    fine = params.get().word_set >= 44
+    n = (150 if fine else 96 if live else 150) if anim.opencv() is not None else 84
+    P, lean = [], 0.0
+    if fine:
+        own = lambda k: (math.sin(no * 12.9898 + k * 78.233) * 43758.5453) % 1.0
+        wave = lambda k, secs: math.sin(math.tau * (anim.per_loop(secs * (0.85 + 0.3 * own(k))) * t + own(k + 9)))
+        yaw, pitch = 0.55 * yaw + 0.40 * wave(1, 7.0), 0.5 * pitch + 0.13 * wave(2, 5.5)
+        lean, y, r = 0.13 * wave(3, 8.0), y + 0.07 * r * wave(4, 5.0), r * (1 + 0.055 * wave(5, 7.5))
+        yaw, pitch = round(yaw * 80) / 80, round(pitch * 45) / 45             # (steps that nobody sees)
+    co, si = math.cos(lean), math.sin(lean)
+    for no, v, rings in _cut(glasses, round(125 * yaw) if not fine else 100 * yaw, round(70 * pitch) if not fine else 100 * pitch, n, fine):
+        P.append(([[(x + r * (a * co - b * si), y + r * (a * si + b * co)) for a, b in q] for q in rings], mix(C[0], "#000000", 0.55) if v is None else _shade(DARK if no == 2 else C, v)))
     return P
 
 
@@ -90,9 +104,9 @@ def of(glass, no):
     return ramp(NAMES[no % 3] if a > 0.72 else NAMES[int(a / 0.72 * 2.999) % 6] if a < 0.60 else NAMES[3 + int(b * 2.99)]), b < 0.6
 
 
-def lay(sub, x, y, r, look, C, glasses):
+def lay(sub, x, y, r, look, C, glasses, no=0, t=0.0):
     """One on a picture (h x w x 3, numbers with a point, changed in place); x, y and r in its pixels."""
-    P, cv = pieces(x, y, r, look, C, glasses, True), anim.opencv()
+    P, cv = pieces(x, y, r, look, C, glasses, True, no, t), anim.opencv()
     if cv is not None:
         img = np.ascontiguousarray(np.clip(sub + 0.5, 0, 255).astype(np.uint8))
         for R, c in P:

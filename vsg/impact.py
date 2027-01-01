@@ -439,7 +439,7 @@ class Impact:
         page = cv.convertScaleAbs(cv.multiply(page.astype(np.float32), cv.merge([1 - cv.resize(sh, (w, h), interpolation=cv.INTER_LINEAR)] * 3)))
         if s.orbs:                                                            # what hovers there is thrown back
             kicks = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 0.075 * m * hard * math.exp(-3.6 * e) * math.sin(min(math.pi / 2, 14 * e)) * math.cos(6.5 * e)) for _j, e, hard, b, _h in S if e < 1.6 and hard > 0.5]
-            orbs.draw(page, s.orbs, tt, s.unit[0], secs, cv, push, kicks, s.word(), there)
+            orbs.draw(page, s.orbs, tt, s.unit[0], secs, cv, push, kicks, s.word(), there, 0)
         if s.bust:                                                            # the head behind the word nods with every hit
             page = s.head(page, yaw, pitch + 0.16 * sum(hard * math.exp(-7 * e) for _j, e, hard, _b, _h in S), 0.0)
         page = o.dust(page, S, False)
@@ -478,7 +478,10 @@ class Impact:
         page = o.rubble(page, S)
         page = o.dust(page, S, True)
         if s.orbs and orbs.clear(s.orbs):
-            page = orbs.lens(page, s.orbs, tt, s.unit[0], cv)
+            page = orbs.lens(page, s.orbs, tt, s.unit[0], cv, 1)
+        elif s.orbs and orbs.before(s.orbs):
+            page = np.ascontiguousarray(page)
+            orbs.draw(page, s.orbs, tt, s.unit[0], secs, cv, push, kicks, None, 1.0, 1)
         if s.lights and there > 0.02 and o.move != "stomp" or s.lights and rest:
             Z = rise @ _flat(yaw, pitch, s.T / 2 + lift, w, h, s.far)
 

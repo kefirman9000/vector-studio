@@ -665,12 +665,24 @@ def draw(kind):
                 c = "#08060A" if v is None else _shade(pal.get(m, metal), v)
                 R = [q @ A + (F(x), F(y)) for q in rings]
                 P.append((R if live else [q.tolist() for q in R], c))
-        put(_cut(kind, stones, k, many, n), x, y, r, roll)
+        glass = params.get().word_set >= 44
+        if kind == "diamond" and glass:
+            from . import cleargem
+            if params.get().bl_stone == "auto" and own % 10 < 7:              # most have no colour of their own
+                C = bling.STONE["diamond"]
+            cleargem.lay(P, x, y, r, int(w * 90 + 0.5) % 90 if live else k, 90 if live else many, C, (190 if r > 0.055 * live else 130) if live and cv else 360 if cv else 130, roll, things.PAGE.get(), bool(live))
+        else:
+            put(_cut(kind, stones, k, many, n), x, y, r, roll)
         if kind == "ring":                                                    # its stone, in its claws
             a = TAU * k / many
             X, Y, Z = _turn(0.60 * math.sin(a), 0.20 + 0.10 * math.sin(a + 1.1)) @ np.array([0, -0.70, 0], F)
             pal["j"] = bling.STONE["diamond"] if own % 3 else C
-            put(_cut("diamond", False, k % many, many, max(84, n // 2)), x + r * (X * math.cos(roll) - Y * math.sin(roll)), y + r * (X * math.sin(roll) + Y * math.cos(roll)), 0.50 * r, roll)
+            at_ = (x + r * (X * math.cos(roll) - Y * math.sin(roll)), y + r * (X * math.sin(roll) + Y * math.cos(roll)), 0.50 * r)
+            if glass:
+                from . import cleargem
+                cleargem.lay(P, *at_, (k * 90 // many) % 90 if live else k, 90 if live else many, pal["j"], 130 if live or not cv else 230, roll, things.PAGE.get(), bool(live))
+            else:
+                put(_cut("diamond", False, k % many, many, max(84, n // 2)), *at_, roll)
         if kind in ("ring", "diamond", "crown3", "goblet", "coin", "mic", "tag"):       # a flash of light
             q = (0.5 + 0.5 * math.sin(TAU * (3 * w + 0.3))) ** 2
             a, b = {"ring": (0.16, -0.86), "diamond": (-0.34, -0.40), "mic": (-0.18, -0.80), "crown3": (-0.52, 0.40), "goblet": (-0.48, -0.86)}.get(kind, (-0.40, -0.52))
@@ -682,6 +694,11 @@ def fall(kind, x, y, r, turn, roll, live):
     """A coin or a stone that tumbles down (moneyrain.py); turn: how far it has gone round, in turns."""
     from . import bling
     many = 96 if live else 24
+    if kind != "coin" and params.get().word_set >= 44:
+        from . import cleargem
+        P = []
+        cleargem.lay(P, x, y, r, int((turn * 4 % 1.0) * 90) % 90 if live else int((turn * 4 % 1.0) * 24), 90 if live else 24, bling.STONE["diamond"], 130 if live else 190, roll, None, bool(live))
+        return P
     k = int((turn % 1.0) * many + 0.5) % many
     n = (84 if r < 60 else 120) if live else 130
     if kind == "coin":

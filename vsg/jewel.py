@@ -93,6 +93,11 @@ def grain(doc, layer, F, w0, w1, ramp, h, m, join=pc.JT_ROUND):
     k = np.array([_env(p * q, r * q, c) for p, r, q, c in zip(u, v, np.sin(a), np.cos(a))])
     e = g.exponential(1.0, n)
     k = k + np.where(g.random(n) < 0.58, 0.07 * e, -0.07 * e)
+    from .bling import SOLID, scratched
+    if SOLID.get():                                                           # (in a video they are lit as they turn)
+        x0, y0, x1, y1 = Q[:, 0].min(), Q[:, 1].min(), Q[:, 0].max(), Q[:, 1].max()
+        scratched(doc, layer, _contours(F, w0, join), np.column_stack([Q[:, 0] + u * w * t, Q[:, 1] + v * w * t]), g.uniform(3, 11, n) * s, np.arctan2(Q[:, 3], Q[:, 2]), (x0, y0, x1, y1), None, g)
+        return
     long = np.where(k > 0.72, g.uniform(4, 13, n), g.uniform(0.9, 2.6, n)) * s
     _flakes(T, ramp, Q[:, 0] + u * w * t, Q[:, 1] + v * w * t, k, long, s * g.uniform(0.3, 0.7, n), np.arctan2(Q[:, 3], Q[:, 2]), g)
     T.lay(doc, layer, _contours(F, w0, join))

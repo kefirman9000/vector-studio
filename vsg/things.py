@@ -16,9 +16,10 @@ GOLD = ["#3E1F04", "#7A4508", "#B87412", "#E8A820", "#FFD95A", "#FFF3B8", "#FFFF
 STEEL = ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFFFFF"]
 INK = "#0A0610"
 SOFT = contextvars.ContextVar("vector_studio_soft_edges", default=False)      # hardly any outline: designs made since 1.324
+PAGE = contextvars.ContextVar("vector_studio_things_page", default=None)     # the page as seen through clear things (orbs.about), if there is one
 LIVE = contextvars.ContextVar("vector_studio_things_move", default=0)     # for a frame of a video (the short side of the page), not for a picture (0)
 SIGNS = {"biohazard": "Biohazard signs", "radio": "Radioactive signs", "volt": "High voltage signs", "fire": "Flammable signs", "poison": "Poison signs", "aim": "Crosshairs", "skull": "Skulls", "crown": "Crowns", "dollar": "Dollar signs", "star": "Stars", "grill": "Grills (gold teeth)"}
-KINDS = {"hazard": "Hazard signs, mixed", **{"s_" + k: v for k, v in SIGNS.items()}, "diamond": "Cut diamonds", "ring": "Diamond rings", "coin": "Gold coins", "bar": "Gold bars", "cash": "Stacks of cash", "tape": "Cassettes", "record": "Records",
+KINDS = {"hazard": "Hazard signs, mixed", **{"s_" + k: v for k, v in SIGNS.items()}, "diamond": "Cut diamonds", "ring": "Diamond rings", "coin": "Gold coins", "bar": "Gold bars", "cash": "Stacks of cash", "iced": "Blinged out dollar bills", "tape": "Cassettes", "record": "Records",
          "cd": "CDs", "speaker": "Speakers", "mic": "Microphones", "wheel": "Spinning rims", "eight": "8-balls", "lock": "Padlocks", "boombox": "Boomboxes", "cup": "Double cups of purple", "pager": "Pagers", "tag": "Dog tags", "card": "Playing cards", "street": "All street things mixed"}
 HAZARD = ["s_biohazard", "s_radio", "s_volt", "s_fire", "s_poison"]
 STREET = ["diamond", "ring", "coin", "bar", "cash", "tape", "tape", "record", "cd", "speaker", "mic", "wheel", "eight", "boombox", "pager", "lock", "tag", "card", "s_dollar", "s_crown", "s_skull", "s_grill"]
@@ -743,4 +744,12 @@ MAKE = {"cup": cup, "lock": lock, "boombox": boombox, "pager": pager, "tag": tag
 
 from . import riches      # noqa: E402  (it draws with what is above)
 MAKE.update(riches.MAKE)
+
+
+def _iced(*a, **k):
+    from .icedbill import iced
+    iced(*a, **k)
+
+
+MAKE["iced"] = _iced
 KINDS.update(riches.KINDS)

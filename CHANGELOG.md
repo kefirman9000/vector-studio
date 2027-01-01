@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.353.0
+
+- **Clear diamonds.** The diamonds that hover round bling letters are cut like real ones: light bends in them, the page is seen through them, and there is no line round them. The stones in the letters are new too, and in videos their facets flash as the word turns.
+- **Clear dice**, with the dots of the far side showing through.
+- **Blinged out dollar bills**: they bend in the air, in a gold frame set with stones, in green, gold or platinum.
+- **Diamonds, dice and bills for metal logos too** (Balls), and they come up more often than eyeballs and heads.
+- **Three new orbits**: over the top and under, two rings that cross, belts above and below. For bling letters and metal logos.
+- **Nothing that flies runs into the letters any more**: it passes round them or behind them. (Syrup and drips still run over them.)
+- **The little heads** have no black outline any more, are shaded more finely, and turn, nod and drift as they hover.
+- **Videos: the scratches in brushed metal and gold leaf move with the light** instead of standing still.
+- **Videos: calmer by themselves.** Wiggle, headbang, earthquake, stomp and bounce only come when you choose them, and short videos move less far instead of faster.
+- Pictures saved before keep their look.
+
 ## 1.352.0
 
 - **Holographic foil for everything.** Two new effects, "Holographic foil" and "Oil slick" (the dark one): letters are blown up like balloons and mirror a rainbow that follows their real shape. For the whole design, or only the logo, the page or the balls, in metal logos, graffiti, bling and all else that takes effects. In videos the colors run.

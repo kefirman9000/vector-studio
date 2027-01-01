@@ -11,7 +11,7 @@ import pyclipper as pc
 from PIL import Image
 
 from . import anim, params, press, sway
-from .core import Doc, Shape, mix, polygon, subpaths
+from .core import Doc, Path, Shape, mix, polygon, subpaths
 from .geoart import AND, SUB
 from .geoart69 import _areas
 from .geoart76 import _gone
@@ -37,8 +37,10 @@ def _still(make, rng, W, H, room=1.0):
 
 
 # what a user can choose (vsg/params.py: ball_kind, ball_move)
-KINDS = {"auto": "Random", "glass": "Glass marbles", "mirror": "Mirror balls", "eye": "Eyeballs", "head": "Little heads", "bubble": "Soap bubbles", "tint": "Colored glass", "gold": "Gold balls", "mixed": "All mixed up"}
-MOVES = {"auto": "Random", "bounce": "DVD bounce", "float": "Hover round the logo", "orbit": "Orbit the logo (behind it and before it)", "train": "A train round the logo", "circle": "Run round the border", "drift": "Drift across", "wave": "Ride a wave", "rise": "Rise up the sides", "fall": "Fall down the sides", "still": "Stand still"}
+KINDS = {"auto": "Random", "glass": "Glass marbles", "mirror": "Mirror balls", "eye": "Eyeballs", "head": "Little heads", "diamond": "Clear diamonds", "dice": "Clear dice", "iced": "Blinged out dollar bills", "bubble": "Soap bubbles", "tint": "Colored glass", "gold": "Gold balls", "mixed": "All mixed up"}
+MOVES = {"auto": "Random", "bounce": "DVD bounce", "float": "Hover round the logo", "orbit": "Orbit the logo (behind it and before it)", "orbit_up": "Orbit over the top and under it", "orbit_cross": "Two rings that cross, opposite ways", "orbit_belts": "Belts above and below, opposite ways", "train": "A train round the logo", "circle": "Run round the border", "drift": "Drift across", "wave": "Ride a wave", "rise": "Rise up the sides", "fall": "Fall down the sides", "still": "Stand still"}
+BOX = contextvars.ContextVar("vector_studio_word_box", default=None)          # where the word stands that they fly round: (x0, y0, x1, y1) from the middle of the page, in short sides of it; they keep clear of it
+RINGS = ("orbit_up", "orbit_cross", "orbit_belts")
 MANY, SIZE = {"few": 0.45, "some": 1.0, "many": 1.9}, {"small": 0.68, "big": 1.4}
 
 
@@ -118,7 +120,7 @@ class Glass:
     """The marbles: where they are, and what of the page is seen in them."""
 
     def __init__(o, rng, W, H, kind="glass"):
-        o.W, o.H, o.m, o.kind = W, H, min(W, H), kind
+        o.W, o.H, o.m, o.kind, o.box = W, H, min(W, H), kind, BOX.get()
         w, h, v, ch, S = W / o.m, H / o.m, rng.uniform, rng.choice, lambda q: math.sin(TAU * q)
         ask, classic = params.get(), params.get().ball_move == "classic"
         many = size = 1.0
@@ -146,8 +148,14 @@ class Glass:
         o.turn = [(rng.random(), rng.random(), ch([-1, 1]), v(0, TAU)) for _ in range(64 if kind != "glass" or not classic else 0)]      # (eyes: how each looks about)
         if classic and kind == "bubble" or move in ("rise", "fall"):
             return o._rise(rng, w, h, many, size, -1 if move == "fall" else 1)
+        if move in RINGS:
+            o._rings(rng, w, h, many, size, move)
+            return o._calm(rng)
+        if o.box is not None and not classic and move not in ("orbit", "float", "still"):      # whoever crosses the page does so behind the word
+            o.deep = lambda t: [-1.0] * len(o.R)
         if move in ("orbit", "train"):
-            return o._round(rng, w, h, many, size, move == "orbit")
+            o._round(rng, w, h, many, size, move == "orbit")
+            return o._calm(rng) if move == "orbit" else None
         if move == "bounce":
             return o._bounce(rng, w, h, many, size)
         if move in ("drift", "wave"):
@@ -197,6 +205,8 @@ class Glass:
             r = v(0.60, 1.0) * big * size * (0.85 if many > 1.5 else 1)
             x, y = v(-w / 2 - 0.4 * r, w / 2 + 0.4 * r), v(-h / 2 - 0.4 * r, h / 2 + 0.4 * r)
             inner = (max(0.0, abs(x) - 0.55 * r) / (0.40 * w)) ** 4 + (max(0.0, abs(y) - 0.55 * r) / (0.355 * h)) ** 4
+            if o.box is not None:                                             # (never at a letter, also when the word turns)
+                inner = 2 if math.hypot(max(o.box[0] - x, 0, x - o.box[2]), max(o.box[1] - y, 0, y - o.box[3])) > r + 0.045 else 0
             if inner < 1 or any(math.hypot(x - a, y - b) < r + q + 0.050 for a, b, q, *_z in A):
                 continue
             A.append((x, y, r, v(0, 1), ch([-1, 1]), v(0.010, 0.020)))
@@ -209,6 +219,73 @@ class Glass:
             return
         o.where = lambda t: [(x + e * S(k * t * g + c), y + e * S(k * t * g + c + 0.25)) for x, y, _r, c, g, e in A]
 
+    def _reach(o, w, h):
+        """Half the width and height of the word, from the middle of the page, with some room round it: it turns a little."""
+        b = o.box or (-0.40 * w, -0.18 * h, 0.40 * w, 0.18 * h)
+        return max(-b[0], b[2]) + 0.045, max(-b[1], b[3]) + 0.040
+
+    @staticmethod
+    def _off(x, y, r, bw, bh):
+        """A place before the word, moved outwards from its middle until the ball there is clear of the letters."""
+        q = ((abs(x) / (1.09 * (bw + r))) ** 8 + (abs(y) / (1.09 * (bh + r))) ** 8) ** 0.125
+        return (x, y) if q >= 1 else (x / max(q, 0.05), y / max(q, 0.05))
+
+    def _calm(o, rng):
+        """Those on rings begin where the fewest of them are before the word: so it can be read in a picture."""
+        if o.box is None:
+            return
+        x0, y0, x1, y1 = o.box
+        where, grow, deep, best = o.where, o.grow, o.deep, None
+        for i in range(36):
+            t = i / 36
+            bad = sum(max(0.0, min(x1, x + r * g) - max(x0, x - r * g)) * max(0.0, min(y1, y + r * g) - max(y0, y - r * g)) for (x, y), g, z, r in zip(where(t), grow(t), deep(t), o.R) if z > 0)
+            for (x, y), g, z, r in zip(where(t), grow(t), deep(t), o.R):      # and where the most of them are to be seen
+                e = r * g
+                see = max(0.0, min(o.W / o.m / 2, x + e) - max(-o.W / o.m / 2, x - e)) * max(0.0, min(o.H / o.m / 2, y + e) - max(-o.H / o.m / 2, y - e))
+                bad -= 0.3 * see if z > 0 or not (x0 < x < x1 and y0 < y < y1) else 0
+            if best is None or bad < best[0] - 1e-6:
+                best = bad, t
+        s = best[1]
+        o.where, o.grow, o.deep = lambda t: where(t + s), lambda t: grow(t + s), lambda t: deep(t + s)
+
+    def _rings(o, rng, w, h, many, size, move):
+        """Rings in the room round the logo, as true ones: what comes to the front is nearer, larger and passes before it, what goes round the back is hidden by it. Where they
+        change from the one to the other they are beside the word, above or below it: they never go through a letter. Where there is room, they keep clear of it all the way."""
+        o.how, k, at, way, eye = "Orbiting", anim.per_loop(9), rng.uniform(0, 1), rng.choice([-1, 1]), 2.3
+        many = 0.6 if many < 0.6 else 1.0 if many < 1.6 else 1.5
+        r = 0.066 * min(1.6, size) * (0.9 if many > 1.2 else 1.0)
+        bw, bh = o._reach(w, h)
+        r = min(r, max(0.042, 0.55 * max(0.5 * w - bw, 0.5 * h - bh)))        # (smaller ones where the word leaves little room)
+        L = []                                                                # (middle, one half axis, the other: to the front, to the back, how deep, how many, which way)
+        side, top = bw + 1.45 * r, bh + 1.45 * r                              # so far out they are clear of the letters
+        if move == "orbit_up":                                                # to the front on one side of the word, and back behind it
+            a, s = rng.uniform(0.10, 0.20) * rng.choice([-1, 1]), rng.choice([-1, 1])
+            L.append(((0, 0), (a * 0.5 * h, max(0.5 * h - r, top)), (s * max(0.24 * w, side), 0.0), (s * 0.24 * w, 0.0), 0.5 * h, round(8 * many), way))
+        elif move == "orbit_cross":                                           # the one comes to the front under the word, the other one above it
+            for s in (1, -1):
+                u, v = max(0.46 * w - 0.6 * r, side), 0.40 * h - 0.6 * r
+                L.append(((0, 0), (u, s * 0.55 * v), (-s * 0.05 * w, s * max(top, 0.3 * h)), (s * 0.05 * w, s * 0.55 * v), 0.5 * min(1.0, math.hypot(u, v)), round(7 * many * max(1.0, max(w, h) ** 0.5)), s * way))
+        else:
+            high = 0.055 * h
+            y = max(0.345 * h, min(top + 1.3 * high, 0.5 * h - 0.4 * r))
+            for i in (-1, 1):
+                L.append(((0, i * y), (0.5 * w - 0.9 * r, 0.02 * i * w), (0, high), (0, high), 0.5 * min(w, 1.2), round(6 * many * max(1.0, w ** 0.5)), way * i))
+        A = [(ring, TAU * (i / ring[5] + at + 0.13 * j)) for j, ring in enumerate(L) for i in range(ring[5])]
+        o.R = [r * (1.0, 0.80, 0.92)[i % 3] for i in range(len(A))]
+
+        def place(t):
+            out = []
+            for ((mid, u, fore, back, deep, _n, go), q), size_ in zip(A, o.R):
+                q += TAU * k * t * go
+                z = math.sin(q)
+                v, f = fore if z > 0 else back, eye / (eye - z * deep)
+                x, y = (mid[0] + u[0] * math.cos(q) + v[0] * z) * f ** 0.6, (mid[1] + u[1] * math.cos(q) + v[1] * z) * f ** 0.6
+                out.append((*(o._off(x, y, size_ * f ** 1.7, bw, bh) if z > 0 else (x, y)), f ** 1.7, z))
+            return out
+        o.where = lambda t: [q[:2] for q in place(t)]
+        o.grow = lambda t: [q[2] for q in place(t)]
+        o.deep = lambda t: [q[3] for q in place(t)]
+
     def _round(o, rng, w, h, many, size, orbit):
         """They circle the logo: on an orbit that is seen from a little above, so that they pass behind it and before it, or one close behind the other like a train."""
         v, ch, way = rng.uniform, rng.choice, rng.choice([-1, 1])
@@ -216,6 +293,12 @@ class Glass:
             o.how, k = "Orbiting", anim.per_loop(8)
             n = 4 if many < 0.6 else 6 if many < 1.0 else 7 if many < 1.2 else 9 if many < 1.6 else 12
             lean, a, b, at = v(0.05, 0.16) * ch([-1, 1]), 0.5 * w - 0.105 * min(1.3, size), 0.305 * h if h < 1.3 * w else 0.20 * h, v(0, 1)
+            fore = b
+            if o.box is not None:                                             # round the word, never through it: to the front it passes under the letters, and back behind them
+                bw, bh = o._reach(w, h)
+                size = min(size, max(0.48, 6.2 * max(0.5 * w - bw, 0.5 * h - bh)))
+                r = min(0.088 * size, 0.075)
+                a, fore, lean = max(a, bw + 1.45 * r), max(b, bh + 1.6 * r), 0.4 * lean
             P = [(a * math.cos(TAU * i / 720), b * math.sin(TAU * i / 720)) for i in range(721)]
             L = [0.0]
             for p, q in zip(P, P[1:]):
@@ -225,6 +308,9 @@ class Glass:
             A = np.linspace(0, TAU, 721)
             turn = lambda t: [float(np.interp((i / n + at + way * k * t) % 1.0 * L[-1], L, A)) for i in range(n)]
             o.where = lambda t: [(a * math.cos(q), b * math.sin(q) + lean * a * math.cos(q)) for q in turn(t)]
+            if o.box is not None:
+                o.where = lambda t: [o._off(a * math.cos(q), fore * math.sin(q) + lean * a * math.cos(q), e * (1 + 0.34 * math.sin(q)), bw, bh) if math.sin(q) > 0 else (a * math.cos(q), b * math.sin(q) + lean * a * math.cos(q))
+                                     for q, e in zip(turn(t), o.R)]
             o.grow = lambda t: [1.0 + 0.34 * math.sin(q) for q in turn(t)]    # (nearer: larger)
             o.deep = lambda t: [math.sin(q) for q in turn(t)]
             return
@@ -255,7 +341,7 @@ class Glass:
 
     def behind(o, t):
         """Which of them are behind the logo now."""
-        return {i for i, q in enumerate(o.deep(t)) if q < -0.05} if getattr(o, "deep", None) else set()
+        return {i for i, q in enumerate(o.deep(t)) if q < (-0.05 if o.box is None else 0.0)} if getattr(o, "deep", None) else set()
 
     def dress(o, kind, rng):
         """Coloured glass, every ball in a colour of its own, or mirror balls of gold."""
@@ -269,7 +355,7 @@ class Glass:
 
     def dye(o, no):
         """What the ball number no does to a colour seen in it (rgb rows 0..255): nothing, or it takes its own."""
-        if not getattr(o, "tints", None) or o.kinds[no % 64] in ("eye", "bubble", "head"):
+        if not getattr(o, "tints", None) or o.kinds[no % 64] in ("eye", "bubble", "head", "diamond", "dice", "iced"):
             return None
         c, gold = np.array(o.tints[no % 64], np.float32), o.kinds[no % 64] == "mirror"
 
@@ -564,6 +650,7 @@ def _flat(doc, parts, B, glass, bare, soft, seen_soft=None):
         _mark(doc, D, shade(bare, k))
         for G, c in low:
             _mark(doc, _clip(G, D, AND), shade(c, k))
+    glass_page = None
     for x, y, r, no in B:
         kind = glass.kinds[no % 64]
         zones, few = (3, small) if kind == "mirror" else (all_zones, parts)
@@ -571,9 +658,27 @@ def _flat(doc, parts, B, glass, bare, soft, seen_soft=None):
         if kind == "eye":
             _eye(doc, parts, x, y, r, no, glass, bare, soft, seen_soft, page)
             continue
+        if kind in ("diamond", "dice", "iced"):
+            from . import cleargem, orbs
+            from .export import render
+            if glass_page is None:
+                glass_page = orbs.about(np.asarray(render(doc, 108).convert("RGB")), 108 / max(W, H))
+            inside = 1.2 * r < x < W - 1.2 * r and 1.2 * r < y < H - 1.2 * r
+            for R, c in cleargem.ball(x, y, r, kind, glass, no, 0.0, glass_page):
+                if inside:                                                    # as it is, with all its fine print
+                    p = Path()
+                    for q in R:
+                        p.M(*q[0])
+                        for e in q[1:]:
+                            p.L(*e)
+                        p.Z()
+                    doc.layer("Glass").append(Shape(p, fill=c, evenodd=len(R) > 1))
+                    continue
+                _mark(doc, _clip(_polys(R), page, AND), c)
+            continue
         if kind == "head":
             from . import headball
-            for R, c in headball.pieces(x, y, r, glass.gaze(no, x, y, 0.0), *headball.of(glass, no)):
+            for R, c in headball.pieces(x, y, r, glass.gaze(no, x, y, 0.0), *headball.of(glass, no), False, no):
                 _mark(doc, _clip(_polys(R), page, AND), c)
             continue
         lens = glass.lens(x, y, r, kind)
@@ -709,9 +814,18 @@ def lay_balls(out, B, over, glass, s, fetch, now=0.0):
             g = np.clip(1 - np.hypot(a - 0.20, b - 0.86) / 0.60, 0, 1) ** 2 * (0.30 if kind == "glass" else 0.0)
             sub += (255 - sub) * g[..., None]
             continue
+        if kind in ("diamond", "dice", "iced") and cv is not None:
+            from . import cleargem, orbs
+            z = 72 / min(fw, fh)
+            seen = orbs.about(cv.resize(np.clip(out, 0, 255).astype(np.uint8), (max(1, round(fw * z)), max(1, round(fh * z))), interpolation=cv.INTER_AREA), z * s)
+            img = np.ascontiguousarray(np.clip(sub + 0.5, 0, 255).astype(np.uint8))
+            for R, c in cleargem.ball(x / s, y / s, r / s, kind, glass, no, now, seen, True):
+                cv.fillPoly(img, [np.round((q * s - (x0, y0) - 0.5) * 16).astype(np.int32) for q in R], tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)), cv.LINE_AA, 4)
+            sub[:] = img
+            continue
         if kind == "head":
             from . import headball
-            headball.lay(sub, x - x0, y - y0, r, glass.gaze(no, x / s, y / s, now), *headball.of(glass, no))
+            headball.lay(sub, x - x0, y - y0, r, glass.gaze(no, x / s, y / s, now), *headball.of(glass, no), no, now)
             continue
         d = np.hypot(a, b)
         cover = np.clip((1 - d) * r + 0.5, 0, 1)
@@ -963,7 +1077,7 @@ def _marbled(key, make, marbles=True, kind="glass"):
     return design
 
 
-BALLS = {"head": ("Little Heads", ["heads", "faces", "busts", "sculpture"]), "glass": ("Glass Marbles", ["glass marbles", "glass", "refraction", "orbs"]), "mirror": ("Mirror Balls", ["mirror balls", "chrome", "reflection", "spheres"]),
+BALLS = {"diamond": ("Clear Diamonds", ["diamonds", "gems", "jewels", "crystal"]), "dice": ("Clear Dice", ["dice", "casino", "lucky", "gambling"]), "iced": ("Diamond Dollar Bills", ["money", "dollar bills", "cash", "rich"]), "head": ("Little Heads", ["heads", "faces", "busts", "sculpture"]), "glass": ("Glass Marbles", ["glass marbles", "glass", "refraction", "orbs"]), "mirror": ("Mirror Balls", ["mirror balls", "chrome", "reflection", "spheres"]),
          "eye": ("Eyeballs", ["eyeballs", "eyes", "bloodshot", "weird"]), "bubble": ("Soap Bubbles", ["soap bubbles", "bubbles", "iridescent", "transparent"]),
          "tint": ("Colored Glass Balls", ["colored glass", "glass balls", "colorful", "orbs"]), "gold": ("Gold Balls", ["gold", "golden", "metallic", "spheres"]),
          "mixed": ("Marbles, Mirror Balls And Eyeballs", ["marbles", "mirror balls", "eyeballs", "bubbles", "glass"])}

@@ -1024,6 +1024,7 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__, style)
     params, burns = flames.split(params, press.home(batch.CATEGORIES[category][1].__name__, style))
     params, rides = riders.split(params, batch.CATEGORIES[category][1].__name__, style, seed)
+    rides = riders.boxed(rides, category, style, seed, W, H, mood, season, params)
     top = "+".join(q for q in (top, burns, rides, melts) if q) or None
     params, top = bolts.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), top, style)
     from . import codec
@@ -1294,6 +1295,7 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
     params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__, style)
     params, burns = flames.split(params, press.home(batch.CATEGORIES[category][1].__name__, style))
     params, rides = riders.split(params, batch.CATEGORIES[category][1].__name__, style, seed)
+    rides = riders.boxed(rides, category, style, seed, W, H, mood, season, params)
     top = "+".join(q for q in (top, burns, rides, melts) if q) or None
     params, top = bolts.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), top, style)
     from . import codec

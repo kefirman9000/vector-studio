@@ -22,8 +22,8 @@ STEEL = ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFF
 class Room(Glass):
     """Balls in the room that the letters leave: the largest first. taken: outlines of the letters, [(x, y)]; hits(P): which places lie in them."""
 
-    def __init__(o, g, W, H, taken, hits, many, size, edge=0.0, clear=False, heart=None, small=0.030):
-        o.W, o.H, o.m, o.kind, o.tints, o.how = W, H, min(W, H), "eye", None, "Filling"
+    def __init__(o, g, W, H, taken, hits, many, size, edge=0.0, clear=False, heart=None, small=0.030, free=0.0):
+        o.W, o.H, o.m, o.kind, o.tints, o.how, o.box = W, H, min(W, H), "eye", None, "Filling", None
         m, out = o.m, []
         E = np.array(taken, float) if len(taken) else np.zeros((0, 2))
         if len(E) > 2500:
@@ -40,7 +40,7 @@ class Room(Glass):
         goal = [most, 0.8 * most] + [most * q for q in (0.62, 0.5, 0.42, 0.36, 0.30, 0.26)]
         for i in range(want):
             top = goal[min(len(goal) - 1, i // max(1, want // 8))] * g.uniform(0.85, 1.0)
-            r = np.minimum(top, D * 0.97 - 0.008 * m if clear else D * 1.13 + 0.004 * m)                         # (a little of it may go behind a letter)
+            r = np.minimum(top, D * 0.97 - (0.008 * m if clear and not free else free) if clear or free else D * 1.13 + 0.004 * m)                         # (a little of it may go behind a letter)
             for x, y, q in out:
                 r = np.minimum(r, np.hypot(P[:, 0] - x, P[:, 1] - y) - q - 0.012 * m)
             if edge:
@@ -61,22 +61,49 @@ class Room(Glass):
 
 def plan(seed, W, H, kind, taken, hits, stones, params, edge=0.0, heart=None):
     """What there is: {balls, their kinds, ...}."""
-    from .geoart98 import MANY, MOVES
+    from .geoart98 import BOX, MANY
     g = random.Random(f"orbs{seed}")
     many = MANY.get(params.ball_many) or g.choice([0.7, 1.0, 1.0, 1.35])
     size = min(3.0, max(0.25, params.ball_scale))
+    new = params.word_set >= 44
+    if new and len(taken):
+        q, m = np.array(taken, float), min(W, H)
+        BOX.set(tuple(float(v) for v in ((q[:, 0].min() - W / 2) / m, (q[:, 1].min() - H / 2) / m, (q[:, 0].max() - W / 2) / m, (q[:, 1].max() - H / 2) / m)))
+    try:
+        return _plan(seed, W, H, kind, taken, hits, stones, params, edge, heart, g, many, size, new)
+    finally:
+        BOX.set(None)
+
+
+def _plan(seed, W, H, kind, taken, hits, stones, params, edge, heart, g, many, size, new):
+    from .geoart98 import MOVES
     if params.ball_move in MOVES and params.ball_move not in ("auto", "classic"):
         G = Glass(g, W, H, "mirror")
+    elif new and kind not in CLEAR and not heart and not edge and random.Random(f"rings{seed}").random() < 0.40:      # they fly round the word now and then, by themselves
+        from . import params as P_
+        import dataclasses
+        turn = random.Random(f"ring{seed}")
+        q = dataclasses.replace(params, ball_move=turn.choice(["orbit", "orbit", "orbit_up", "orbit_cross", "orbit_belts"]))
+        old = P_.get()
+        P_.use(q)
+        try:
+            G = Glass(g, W, H, "mirror")
+        finally:
+            P_.use(old)
     else:
-        G = Room(g, W, H, taken, hits, many, size, edge, kind in CLEAR, heart, 0.044 if kind in things.KINDS else 0.030)
+        G = Room(g, W, H, taken, hits, many, size, edge, kind in CLEAR, heart, 0.044 if kind in things.KINDS and not new else 0.030, 0.040 * min(W, H) if new else 0.0)   # (the word turns: room for that)
     pool = ["eye", "eye", "disco", "disco", "gold", "chrome", "gems", "dice"]
     if params.word_set >= 19:
         pool += ["disco", "disco"]
     if params.word_set >= 18:
         pool += ["diamond", "s_biohazard", "s_radio", "s_skull", "record", "tape", "coin", "s_dollar"]
+    if new:                                                                   # diamonds before all else
+        pool = [q for q in pool if q not in ("eye", "diamond", "dice")] + ["eye"] + ["diamond"] * 5 + ["dice"] * 3 + ["iced"] * 3
     sets = {"mixed": pool, "hazard": things.HAZARD, "street": things.STREET if params.word_set >= 20 else [q for q in things.STREET if q not in ("boombox", "pager", "lock", "tag")]}
     if params.word_set >= 27:
         sets["street"] = things.STREET + [q for q in things.riches.KINDS if q != "gob"]
+    if new:
+        sets["street"] = [*sets["street"], "iced"]
     few = {k: g.sample(q, len(q)) for k, q in sets.items()}                   # each of them once, before any comes again
     more = params.bl_more if params.bl_more in MORE and params.bl_more not in ("none", kind) and kind not in CLEAR else None
     draw = lambda k, i: k if k not in sets else g.choice(pool) if k == "mixed" and params.word_set < 18 else few[k][i % len(few[k])]
@@ -87,9 +114,12 @@ def plan(seed, W, H, kind, taken, hits, stones, params, edge=0.0, heart=None):
     if params.word_set >= 22 and kind not in sets and not more:               # all alike: one metal, and often one colour
         fin = fin[:1] * 64
         hue = hue[:1] * 64 if kind != "eye" and g.random() < 0.6 else hue
+    if params.bl_finish not in ("gold", "chrome", "stones") and "iced" in K:   # bills: green ones first of all, and gold ones
+        turn = random.Random(f"bills{seed}")
+        fin = [turn.choice(["stones", "stones", "gold"]) if k == "iced" else q for k, q in zip(K, fin)]
     if kind == "tint":
         G.tints = [hex_to_rgb(c[3]) for c in hue]
-    return dict(glass=G, kinds=K, stones=hue, soft=params.word_set >= 27, solid=params.word_set >= solids.SINCE, own=[g.randrange(10 ** 6) for _ in range(64)], tint=g.choice(stones), finish=fin)
+    return dict(round=new, glass=G, kinds=K, stones=hue, soft=params.word_set >= 27, solid=params.word_set >= solids.SINCE, own=[g.randrange(10 ** 6) for _ in range(64)], tint=g.choice(stones), finish=fin)
 
 
 def _disc(x, y, r, n=48):
@@ -346,7 +376,8 @@ def about(a, per, word=None, there=1.0):
 
 
 def mirrors(d):
-    return any(k == "disco" for k in d["kinds"])
+    from . import params
+    return any(k == "disco" or k in ("diamond", "ring", "dice") and params.get().word_set >= 44 for k in d["kinds"])
 
 
 def look(doc, d):
@@ -354,22 +385,31 @@ def look(doc, d):
     if not mirrors(d):
         return
     from .export import render
-    L = [q for q in doc.layers if q[0] == "Balls"]
-    if not L:
-        return
-    kept = list(L[0][1])
-    L[0][1][:] = []
     n = 108
-    a = np.asarray(render(doc, n).convert("RGB"))
-    L[0][1][:] = shapes(d, about(a, n / max(doc.width, doc.height))) or kept
+    for name, part in (("Balls", 0), ("Balls before", 1)):
+        L = [q for q in doc.layers if q[0] == name]
+        if not L:
+            continue
+        kept = list(L[0][1])
+        L[0][1][:] = []
+        a = np.asarray(render(doc, n).convert("RGB"))
+        L[0][1][:] = shapes(d, about(a, n / max(doc.width, doc.height)), part) or kept
 
 
-def pieces(d, t, secs=10.0, grow=1.0, kicks=(), page=None):
+def before(d):
+    """Do some of them pass before the word?"""
+    return bool(getattr(d["glass"], "deep", None)) and d.get("round", False)
+
+
+def pieces(d, t, secs=10.0, grow=1.0, kicks=(), page=None, part=None):
     """[([rings], colour)] of all the balls at the time t (None: a still picture)."""
     things.SOFT.set(bool(d.get("soft")))
     P, T = [], t or 0.0
     turns = max(1, round((secs or 10.0) / 7.0))
+    far = d["glass"].behind(T) if part is not None and before(d) else None
     for x, y, r, i in d["glass"].now(T):
+        if far is not None and (i in far) != (part == 0):
+            continue
         if d["kinds"][i % 64] in CLEAR:
             continue
         k, C, own = d["kinds"][i % 64], d["stones"][i % 64], d["own"][i % 64]
@@ -382,27 +422,32 @@ def pieces(d, t, secs=10.0, grow=1.0, kicks=(), page=None):
         elif k == "head":                                                     # of gold, of chrome, or of the colour of a stone
             from . import headball
             fin = d["finish"][i % 64]
-            P += headball.pieces(x, y, r, d["glass"].gaze(i, x, y, T), headball.ramp("gold" if fin == "gold" else "chrome") if fin != "stones" else (mix(C[0], "#000000", 0.5), *C), own % 10 < 6, t is not None)
+            P += headball.pieces(x, y, r, d["glass"].gaze(i, x, y, T), headball.ramp("gold" if fin == "gold" else "chrome") if fin != "stones" else (mix(C[0], "#000000", 0.5), *C), own % 10 < 6, t is not None, i, T)
         elif k == "disco":
             _disco(P, x, y, r, T, own, d["tint"], turns, page)
         elif d.get("solid") and k in solids.MAKE:                             # true solids (solids.py)
             things.LIVE.set(d["glass"].m if t is not None else 0)
+            things.PAGE.set(page)                                             # (seen through what is clear)
             solids.MAKE[k](P, x, y, r, T, own, C, turns, d["finish"][i % 64])
         elif k in things.MAKE:
             things.MAKE[k](P, x, y, r, T, own, C, turns, d["finish"][i % 64])
         elif k == "gems":
             _gems(P, x, y, r, T, own, C, GOLD if own % 3 else STEEL, turns)
         elif k == "dice":
-            _dice(P, x, y, r, T, own, C, GOLD, turns)
+            from . import cleargem, params
+            if params.get().word_set >= 44:
+                cleargem.die(P, x, y, r, T, own, C, turns, page, d["glass"].m if t is not None else 0)
+            else:
+                _dice(P, x, y, r, T, own, C, GOLD, turns)
         else:
             _metal(P, x, y, r, T, own, GOLD if k == "gold" else STEEL, turns)
     return P
 
 
-def shapes(d, page=None):
+def shapes(d, page=None, part=None):
     from .core import Path, Shape
     out = []
-    for R, c in pieces(d, None, page=page):
+    for R, c in pieces(d, None, page=page, part=part):
         p = Path()
         for r in R:
             p.M(*r[0])
@@ -413,7 +458,7 @@ def shapes(d, page=None):
     return out
 
 
-def draw(img, d, t, k, secs, cv, grow=1.0, kicks=(), word=None, there=1.0):
+def draw(img, d, t, k, secs, cv, grow=1.0, kicks=(), word=None, there=1.0, part=None):
     """Them on a frame that shows k points for every unit of the page."""
     page = None
     if mirrors(d):
@@ -421,7 +466,7 @@ def draw(img, d, t, k, secs, cv, grow=1.0, kicks=(), word=None, there=1.0):
         z = 72 / min(w, h)
         a = cv.resize(img, (max(1, round(w * z)), max(1, round(h * z))), interpolation=cv.INTER_AREA)
         page = about(a, z * k, word, there)
-    for R, c in pieces(d, t, secs, grow, [tuple(q / k for q in e) for e in kicks], page):
+    for R, c in pieces(d, t, secs, grow, [tuple(q / k for q in e) for e in kicks], page, part):
         cv.fillPoly(img, [np.round(np.array(r) * k * 16).astype(np.int32) for r in R], hex_to_rgb(c), cv.LINE_AA, 4)
     return img
 
@@ -431,7 +476,7 @@ def clear(d):
     return d["kinds"][0] in CLEAR
 
 
-def lens(img, d, t, k, cv):
+def lens(img, d, t, k, cv, part=None):
     """The glass ones on a frame, with the word and the page bent in them."""
     from .geoart98 import lay_balls
     page = img.copy()
@@ -441,6 +486,11 @@ def lens(img, d, t, k, cv):
             return cv.remap(page, x[None].astype(np.float32), y[None].astype(np.float32), cv.INTER_LINEAR)[0].astype(np.float32)
         return page[y.astype(int), x.astype(int)].astype(np.float32)
     out, B = img.astype(np.float32), d["glass"].now(t)
+    if part is not None and before(d):
+        far = d["glass"].behind(t)
+        B = [q for q in B if (q[3] in far) == (part == 0)]
+    elif part == 0:
+        return img
     lay_balls(out, [], B, d["glass"], k, fetch, t)
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
@@ -474,7 +524,8 @@ def lens_flat(doc, d):
         X, Y = [p[0] for q in G for p in q], [p[1] for q in G for p in q]
         size.append((min(X) / SC, min(Y) / SC, max(X) / SC, max(Y) / SC))
     A = d["glass"]
-    for x, y, r, no in A.now(0.0):                                            # every ball gets what can be seen in it, and nothing finer than it shows
+    far = A.behind(0.0) if before(d) else ()                                  # (in a picture those behind the word are left out: nothing of them may lie on a letter)
+    for x, y, r, no in [q for q in A.now(0.0) if q[3] not in far]:                                            # every ball gets what can be seen in it, and nothing finer than it shows
         (lx, ly), _way, far, _at = A.lens(x, y, r, A.kinds[no % 64])
         far = float(far[-1])
         near = lambda a, b, at, n: any(p < at + far and q > at - far for p, q in ((a, b), (-b, -a), (2 * n - b, 2 * n - a)))

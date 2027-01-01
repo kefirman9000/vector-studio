@@ -1,6 +1,7 @@
 """Stones as they really look: near black beside pure white, here and there a flash of colour, and no two alike. How light goes through a cut diamond was
 worked out beforehand (stonecuts.py); here they are laid down, and set close together as a jeweller does it."""
 import base64
+import contextvars
 import functools
 import math
 import struct
@@ -9,7 +10,7 @@ import zlib
 import numpy as np
 import pyclipper as pc
 
-from . import params, stonecuts
+from . import clearcuts, params, stonecuts
 from .core import mix
 from .overprint import SC
 
@@ -21,8 +22,12 @@ real = lambda: params.get().word_set >= 34
 
 @functools.lru_cache(maxsize=3)
 def _all(kind):
-    b, at, out = zlib.decompress(base64.b85decode(stonecuts.DATA[kind])), 0, []
-    for _i in range(stonecuts.MANY[kind]):
+    return _read(stonecuts.DATA[kind], stonecuts.MANY[kind])
+
+
+def _read(data, many):
+    b, at, out = zlib.decompress(base64.b85decode(data)), 0, []
+    for _i in range(many):
         levels = []
         for _l in range(stonecuts.LEVELS):
             L, n = [], b[at]
@@ -40,6 +45,21 @@ def _all(kind):
             levels.append(L)
         out.append(levels)
     return out
+
+
+TURN = contextvars.ContextVar("vector_studio_stone_light", default=0)         # how many steps (of clearcuts.PHASES) the stones have rocked on
+
+
+@functools.lru_cache(maxsize=3)
+def _rocking(kind):
+    return _read(clearcuts.DATA[kind], clearcuts.LOOKS[kind] * clearcuts.PHASES)
+
+
+def _clear(kind, x, y, side):
+    """The clear stone for this place: those that lie together have the light from nearly the same side, each with a mind of its own."""
+    q, n = math.sin(x / side * 9127.13 + y / side * 3571.7) * 43758.5453 % 1.0, clearcuts.PHASES
+    step = int(n * ((x + 0.6 * y) / side * 1.3 + 0.55 * q)) + TURN.get()
+    return _rocking(kind)[int(q * 977) % clearcuts.LOOKS[kind] * n + step % n]
 
 
 @functools.lru_cache(maxsize=64)
@@ -73,8 +93,14 @@ def small(doc_side):
 def lay(T, kind, x, y, r, C, turn, bright, side, wide=1.0):
     """One stone, r the half of its height. bright: 0 (a dark one) .. 1; wide: how much wider than it was cut; side: the short side of the page."""
     S = ready(T, C)
-    D = _all(kind)
-    lv = D[max(0, min(len(D) - 1, int(bright * len(D))))][sum(r > q for q in small(side))]
+    if params.get().word_set >= 44 and hasattr(T, "stones"):                  # (Tones.lay makes the other pictures of them that a video needs)
+        T.stones.append((kind, x, y, r, C, turn, bright, side, wide))
+    level = sum(r > q for q in small(side))
+    if params.get().word_set >= 44:                                           # clear ones, with a window that mirrors in them
+        lv = _clear(kind, x, y, side)[level]
+    else:
+        D = _all(kind)
+        lv = D[max(0, min(len(D) - 1, int(bright * len(D))))][level]
     c, s = math.cos(turn) * r, math.sin(turn) * r
     if kind == "round":
         n = 18 if r > small(side)[1] else 10
