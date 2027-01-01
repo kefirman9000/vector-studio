@@ -100,7 +100,7 @@ def _plan(seed, W, H, kind, taken, hits, stones, params, edge, heart, g, many, s
         pool += ["diamond", "s_biohazard", "s_radio", "s_skull", "record", "tape", "coin", "s_dollar"]
     if new:                                                                   # diamonds before all else
         pool = [q for q in pool if q not in ("eye", "diamond", "dice")] + ["eye"] + ["diamond"] * 5 + ["dice"] * 3 + ["iced"] * 3
-    sets = {"japan": things.japanart.OBJECTS, "mixed": pool, "hazard": things.HAZARD, "street": things.STREET if params.word_set >= 20 else [q for q in things.STREET if q not in ("boombox", "pager", "lock", "tag")]}
+    sets = {"mixed": pool, "hazard": things.HAZARD, "street": things.STREET if params.word_set >= 20 else [q for q in things.STREET if q not in ("boombox", "pager", "lock", "tag")]}
     if params.word_set >= 27:
         sets["street"] = things.STREET + [q for q in things.riches.KINDS if q != "gob"]
     if new:
@@ -108,6 +108,8 @@ def _plan(seed, W, H, kind, taken, hits, stones, params, edge, heart, g, many, s
     if "love" in (kind, params.bl_more):                                      # (only then: it would shift what comes by chance)
         sets["love"] = ["heart", "heart", "ring", "heart", "diamond", "heart", "bottle", "lock"]
     few = {k: g.sample(q, len(q)) for k, q in sets.items()}                   # each of them once, before any comes again
+    sets["japan"] = things.japanart.OBJECTS                                   # dice of its own, so that other designs stay as they were
+    few["japan"] = random.Random(f"japan{seed}").sample(sets["japan"], len(sets["japan"]))
     more = params.bl_more if params.bl_more in MORE and params.bl_more not in ("none", kind) and kind not in CLEAR else None
     draw = lambda k, i: k if k not in sets else g.choice(pool) if k == "mixed" and params.word_set < 18 else few[k][i % len(few[k])]
     K = [draw(more, i // 2) if more and i % 2 else draw(kind, i // 2 if more else i) for i in range(64)]
