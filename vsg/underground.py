@@ -53,7 +53,7 @@ def _look(rng, key, table):
 
 
 def _one(rng, key, names):
-    k = _pick(key, rng.choice(list(names)))
+    k = _pick(key, rng.choice([n for n in names if n not in handpose.NEW or handpose.late()]))
     return k if k in names else next(iter(names))
 
 
@@ -662,7 +662,7 @@ IRON = ["#05021C", "#170A4A", "#3B0B7A", "#6E1090", "#A3178C", "#D12A6B", "#EE4B
 HEAT = {"Iron": IRON, "Rainbow": ["#04103A", "#0A2E8C", "#0B62D6", "#09A3E0", "#12CDB0", "#3FD85A", "#B2E31F", "#FFE011", "#FF9A0B", "#FF4B14", "#E0123A", "#FFE9E2"], "Night Green": ["#020A08", "#04201A", "#063B30", "#08614A", "#0A8C5E", "#23B862", "#6DDB54", "#B8F04B", "#E9FF7A", "#FFFFD2"],
         "Red Hot": ["#0A0206", "#2A0410", "#560818", "#8E0F1E", "#C81E1E", "#F04A1E", "#FF8A3A", "#FFC27A", "#FFF0D8"], "White Hot": ["#050507", "#1B1B20", "#3B3B42", "#63636C", "#8E8E98", "#BCBCC4", "#E6E6EA", "#FFFFFF"],
         "Violet Ice": ["#06021C", "#1B0B5A", "#3A1FC0", "#4A6BFF", "#59C7FF", "#A8F0FF", "#F4FFFF", "#FFD0F0", "#FF6FB2"]}
-SEEN = {"crowd": "Crowd", "side": "Sideways with sunglasses", "shades": "Face with sunglasses", "couple": "Two faces, close", "horns": "Horns up", "face": "Face", "mohawk": "Mohawk", "reach": "Reaching hands", "peace": "Peace sign", "point": "Pointing", "long": "Long hair"}
+SEEN = {"crowd": "Crowd", "side": "Sideways with sunglasses", "shades": "Face with sunglasses", "couple": "Two faces, close", "horns": "Horns up", "face": "Face", "mohawk": "Mohawk", "reach": "Reaching hands", "peace": "Peace sign", "point": "Pointing", "long": "Long hair", "love": "I love you sign", "vulcan": "Vulcan salute", "fist": "Raised fist"}
 
 
 _KEPT = {}                                                                    # the people of a crowd, for the next frame of its video
@@ -800,7 +800,7 @@ def heat_vision(rng, W, H, pal=None):
     box(0, 0.040, -0.505, 0.505, "#000000")
     for i in range(n):
         box(0.005, 0.035, 0.5 - i / n, 0.5 - (i + 1) / n, C[i])
-    called = {"crowd": "Dancing Crowd", "shades": "Face With Sunglasses", "side": "Side Profile With Sunglasses", "couple": "Couple Face To Face", "horns": "Rock Hand Sign", "face": "Human Face", "mohawk": "Punk With Mohawk", "reach": "Reaching Hands", "peace": "Peace Hand Sign", "point": "Pointing Hand", "long": "Portrait With Long Hair"}[what]
+    called = {"crowd": "Dancing Crowd", "shades": "Face With Sunglasses", "side": "Side Profile With Sunglasses", "couple": "Couple Face To Face", "horns": "Rock Hand Sign", "face": "Human Face", "mohawk": "Punk With Mohawk", "reach": "Reaching Hands", "peace": "Peace Hand Sign", "point": "Pointing Hand", "long": "Portrait With Long Hair", "love": "I Love You Hand Sign", "vulcan": "Split Finger Salute", "fist": "Raised Fist"}[what]
     title = f"Thermal Camera View of a {called}, Infrared Heat Map in {name} Colors, Body Temperature Scan, Futuristic Techno Rave Poster Graphic".replace("a Reaching Hands", "Reaching Hands")
     return d, _say("heat_vision", f"Thermal {called}", title, [f"Infrared {called}", "Heat Camera Image", "Thermal Vision Graphic"], "People as a heat camera sees them: skin glows, clothes, hair and glasses stay cold.",
                    ["thermal", "infrared", "heat map", "thermal camera", "temperature", "scan", "night vision", "surveillance", "rave", "techno", "body heat", called.lower()], [C[i] for i in (4, 8, 12, 16)], C[0])
@@ -809,7 +809,7 @@ def heat_vision(rng, W, H, pal=None):
 # ---------------------------------------------------------------- photocopies
 COPIES = {"Black And Red": ("#ECE9E1", "#111013", "#FF3B1F"), "Pink": ("#F6F4EE", "#1A1A1E", "#FF4FA0"), "Acid": ("#C9FF3B", "#0C0D0A", ""), "Navy And Orange": ("#EFE6D2", "#13204F", "#FF5A3C"), "Violet": ("#F3F1EC", "#141316", "#8F6BFF"), "Vermilion": ("#FF4B2B", "#120A08", ""),
           "Wine And Amber": ("#E6E2D6", "#5A0A14", "#FFB52E"), "Yellow": ("#FFD21F", "#141210", ""), "Plain Black": ("#EFEDE8", "#121214", ""), "Mint": ("#F1EFE8", "#0F2A24", "#3FE0A8")}
-COPIED = {"skull": "Skull", "skull2": "Laughing skull", "horns": "Horns up", "peace": "Peace sign", "claw": "Claw", "reach": "Reaching hand", "point": "Pointing", "open": "Open hand", "side": "Sideways with sunglasses", "head": "Head with sunglasses", "punk": "Punk"}
+COPIED = {"skull": "Skull", "skull2": "Laughing skull", "horns": "Horns up", "peace": "Peace sign", "claw": "Claw", "reach": "Reaching hand", "point": "Pointing", "open": "Open hand", "side": "Sideways with sunglasses", "head": "Head with sunglasses", "punk": "Punk", "love": "I love you sign", "vulcan": "Vulcan salute", "fist": "Raised fist"}
 
 
 def _gray3(R, k, grown="none", night=False):
@@ -818,7 +818,8 @@ def _gray3(R, k, grown="none", night=False):
     hand = lambda p: S.hand(p, k)
     f, rot, sc, at = {"skull": (S.skull, S.rx(-0.05), 0.88, (0, -0.16)), "skull2": (lambda p: S.skull(p, 0.05), S.ry(-0.50) @ S.rx(-0.06), 0.88, (-0.02, -0.16)), "head": (_head("shades_" + grown)[0], S.ry(-0.55) @ S.rx(0.08), 0.92, (0.02, -0.02)),
                       "side": (_head("shades_" + grown)[0], S.ry(-1.42) @ S.rx(0.03), 0.94, (-0.02, -0.02)), "punk": (_head("mohawk")[0], S.ry(-0.85), 0.86, (0.05, 0.12)), "horns": (hand, S.ry(0.2) @ S.rz(0.06), 0.95, (0.0, 0.18)), "peace": (hand, S.ry(0.3) @ S.rz(-0.08), 0.95, (0.0, 0.18)), "claw": (hand, S.ry(-0.45) @ S.rz(-0.1), 0.95, (0.02, 0.16)),
-                      "reach": (hand, S.ry(0.35), 0.86, (0.05, 0.08)), "point": (hand, S.ry(0.2) @ S.rz(0.05), 0.95, (0.0, 0.18)), "open": (hand, S.ry(-0.3), 0.90, (0.05, 0.12))}[k]
+                      "reach": (hand, S.ry(0.35), 0.86, (0.05, 0.08)), "point": (hand, S.ry(0.2) @ S.rz(0.05), 0.95, (0.0, 0.18)), "open": (hand, S.ry(-0.3), 0.90, (0.05, 0.12)),
+                      "love": (hand, S.ry(0.2) @ S.rz(0.05), 0.90, (0.05, 0.18)), "vulcan": (hand, S.ry(0.25) @ S.rz(0.05), 0.90, (0.0, 0.16)), "fist": (hand, S.ry(0.35), 1.20, (0.0, 0.30))}[k]
     sc, at = S.stand(R, sc, at, 0.16 if k == "side" else 0.30) if k in ("head", "side", "punk") else (sc, at)
     if f is hand and handpose.on():
         sc, at = handpose.stood(R, k)
@@ -921,7 +922,7 @@ def copy_drag(rng, W, H, pal=None):
         if grit > 0.04:
             R.put(d, "Toner", dust, ink)
         wear(d, R, rng, grit, 0.5)
-    called = {"skull": "Skull", "skull2": "Laughing Skull", "horns": "Rock Hand Sign", "peace": "Peace Hand Sign", "claw": "Claw Hand", "reach": "Reaching Hand", "point": "Pointing Hand", "open": "Open Hand", "head": "Head With Sunglasses", "side": "Side Profile With Sunglasses", "punk": "Punk With Mohawk"}[k]
+    called = {"skull": "Skull", "skull2": "Laughing Skull", "horns": "Rock Hand Sign", "peace": "Peace Hand Sign", "claw": "Claw Hand", "reach": "Reaching Hand", "point": "Pointing Hand", "open": "Open Hand", "head": "Head With Sunglasses", "side": "Side Profile With Sunglasses", "punk": "Punk With Mohawk", "love": "I Love You Hand Sign", "vulcan": "Split Finger Salute", "fist": "Raised Fist"}[k]
     title = f"Dragged Photocopy of a {called}, Glitched Xerography Style Zine Print, Distorted Scanner Art in {name}, Grunge Punk Poster Graphic".replace("Xerography Style ", "")
     return d, _say("copy_drag", f"Photocopied {called}", title, [f"Glitched {called}", "Punk Zine Photocopy", "Distorted Scan Art"], "Something solid dragged over the glass of a copier, with toner grit and slipped strips.",
                    ["photocopy", "scan", "glitch", "distorted", "zine", "punk", "toner", "halftone", "collage", "poster", "streetwear", called.lower()], [ink] + ([spot] if spot else []), paper)
@@ -1351,7 +1352,7 @@ from .headodd import ODD, head_odd  # noqa: E402,F401
 from .headdream import DREAM, head_dream  # noqa: E402,F401
 from .headtrip import TRIP, head_trip  # noqa: E402,F401
 from .headflow import FLOW, FLOWS, head_flow  # noqa: E402,F401
-from .handart import HANDS, SIDES, WHO, hand_odd  # noqa: E402,F401
+from .handart import HANDS, SIDES, SIGNED, WHO, hand_odd  # noqa: E402,F401
 GENERATORS = {k: globals()[k] for k in STYLES}
 
 _EMBLEM = (("lt_spikes", "Spikes"), ("lt_wings", "Horns & wings"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness"))
@@ -1384,8 +1385,9 @@ OPTIONS = (
     (("head_dream",), [("ug_dream", "Which way", _all(DREAM)), _SEEN, _NECK, _DARK, _HAIR, _BROW, _HEAD, _cols("ug_c_wild", HUES)]),
     (("head_trip",), [("ug_trip", "Which way", _all(TRIP)), _SEEN, _NECK, _DARK, _HAIR, _BROW, _HEAD, _cols("ug_c_wild", HUES)]),
     (("head_flow",), [("ug_flow", "Which way", _all(FLOW)), _SEEN, _NECK, _DARK, _HAIR, _BROW, _HEAD, _cols("ug_c_flow", FLOWS)]),
-    (("hand_palm", "hand_love", "hand_spa", "hand_ai", "hand_scan", "hand_dither", "hand_poster"), [("ug_who", "Whose hand", WHO)]),
-    (("hand_odd",), [("ug_hand", "Which way", _all(HANDS)), ("ug_who", "Whose hand", WHO), ("ug_side", "Side", SIDES), _cols("ug_c_wild", HUES)]),
+    (("hand_palm", "hand_love", "hand_spa", "hand_ai", "hand_scan"), [("ug_who", "Whose hand", WHO)]),
+    (("hand_dither", "hand_poster"), [("ug_who", "Whose hand", WHO), ("ug_gesture", "Hand sign", SIGNED)]),
+    (("hand_odd",), [("ug_hand", "Which way", _all(HANDS)), ("ug_who", "Whose hand", WHO), ("ug_gesture", "Hand sign", SIGNED), ("ug_side", "Side", SIDES), _cols("ug_c_wild", HUES)]),
     (("head_many",), [("ug_many", "Laid out", _all(MANY)), _SEEN, _NECK, _DARK, _HAIR, _BROW, _HEAD, _cols("ug_c_wild", HUES)]),
     (("head_drank",), [("hp_cast", "The head is", _all(CAST)), ("bl_drank", "Syrup: color", drank.COLOURS), ("bl_blobs", "Syrup: how heavy", drank.BLOBS), ("bl_drips", "Syrup: how far it runs", drank.FAR), ("bl_cups", "The cup", drank.CUPS), ("bl_pours", "In videos", drank.SHOW), ("hp_room", "Background", _all(ROOM)), ("bl_balls", "Hovering round it", orbs.KINDS), _SEEN, _DARK, _HAIR, _BROW, _HEAD]),
 )

@@ -117,8 +117,8 @@ def surface(pose, who="man"):
 def main():
     from multiprocessing import Pool
     names = [k for k in H.POSES if k not in ("open", "rock")]
-    with Pool(2) as p:
-        deep = ["horns", "peace", "claw", "reach", "point"]                    # (the others are only ever drawn as nets)
+    with Pool(4) as p:
+        deep = ["horns", "peace", "claw", "reach", "point", "love", "vulcan", "fist"]                    # (the others are only ever drawn as nets)
         solids, skins = p.map(bake, deep), p.map(surface, names + ["open"])
     with open(os.path.join(ROOT, "vsg", "handposes.py"), "w", encoding="utf-8", newline="\n") as f:
         f.write('"""Made by tools/make_hands.py: the reference hand of the man (vsg/handman.py) in other poses: SOLID = how far a place is from its skin, SKIN = the same as nets."""\n')

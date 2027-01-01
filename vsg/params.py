@@ -54,7 +54,7 @@ class RenderParams:
     win_motion: str = "auto"      # how trails of computer windows move in videos (see winmove.WAYS)
     win_back: str = "auto"        # what lies behind them (see deskback.KINDS)
     finish: str = "auto"          # the liquid figures: flat | candy | chrome | foil | smooth | dots | inks | neon (geoart70.FINISH)
-    word_set: int = 44            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
+    word_set: int = 45            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
     blob_look: str = "auto"       # soft 3D blobs: as designed, or glowing in the dark (clay.LOOKS)
     blob_morph: str = "auto"      # soft 3D blobs in videos: how their shape changes (clay.MORPHS) ...
     blob_depth: str = "auto"      #   whether the view wobbles, so that they lie at different depths (clay.DEPTHS)
@@ -403,6 +403,7 @@ class RenderParams:
     ug_c_flow: str = "auto"   # underground.OPTIONS
     ug_hand: str = "auto"   # underground.OPTIONS
     ug_who: str = "auto"   # underground.OPTIONS
+    ug_gesture: str = "auto"   # underground.OPTIONS
     ug_side: str = "auto"   # underground.OPTIONS
     ug_many: str = "auto"   # underground.OPTIONS
     ug_c_wild: str = "auto"   # underground.OPTIONS

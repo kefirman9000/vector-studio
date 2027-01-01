@@ -594,6 +594,7 @@ def _egg(r, at, sq=(1, 1, 1), tilt=(0, 0), n=18):
 
 
 HANDS = ("open", "peace", "point", "rock", "ok", "thumb", "hold", "count", "call")
+SIGNS = ("love", "vulcan", "fist")                                             # more of them: by chance only where handpose.late()
 
 
 def hand(pose, rng, cuff=True, thing=None):
@@ -608,7 +609,7 @@ def hand(pose, rng, cuff=True, thing=None):
     # curl of each finger (little by little at the three joints) and how far they spread
     straight, folded = (0.1, 0.12, 0.08), (1.45, 1.75, 0.9)
     P = {"open": [straight] * 4, "peace": [(0.02, 0.05, 0.03), (0.02, 0.05, 0.03), folded, folded], "point": [(0.0, 0.06, 0.04), folded, folded, folded], "rock": [(0.02, 0.06, 0.04), folded, folded, (0.02, 0.06, 0.04)],
-         "ok": [(0.95, 0.85, 0.5), (0.3, 0.2, 0.12), (0.16, 0.14, 0.1), (0.06, 0.1, 0.06)], "thumb": [folded] * 4, "hold": [(0.42, 0.5, 0.32), (0.36, 0.5, 0.3), (0.4, 0.5, 0.3), (0.5, 0.52, 0.32)], "count": [(0.02, 0.05, 0.03)] * 3 + [folded], "call": [folded, folded, folded, (0.05, 0.05, 0.04)]}[pose]
+         "ok": [(0.95, 0.85, 0.5), (0.3, 0.2, 0.12), (0.16, 0.14, 0.1), (0.06, 0.1, 0.06)], "thumb": [folded] * 4, "hold": [(0.42, 0.5, 0.32), (0.36, 0.5, 0.3), (0.4, 0.5, 0.3), (0.5, 0.52, 0.32)], "count": [(0.02, 0.05, 0.03)] * 3 + [folded], "call": [folded, folded, folded, (0.05, 0.05, 0.04)], "love": [straight, folded, folded, straight], "vulcan": [straight] * 4, "fist": [folded] * 4}[pose]
     fan = {"open": v(0.85, 1.25), "peace": 1.0, "hold": 0.9, "ok": 1.1, "rock": 0.8, "count": 0.9, "call": 1.6}.get(pose, 0.5)
     spread = [-0.2 * fan, -0.055 * fan, 0.075 * fan, 0.24 * fan]
     if pose == "peace":

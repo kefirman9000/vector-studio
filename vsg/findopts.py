@@ -100,6 +100,9 @@ ug_seen|reach|0.9|heat_vision|finger fingers gesture hand hands reaching
 ug_seen|peace|0.9|heat_vision|finger fingers gesture hand hands peace sign
 ug_seen|point|0.9|heat_vision|finger fingers gesture hand hands pointing
 ug_seen|long|0.9|heat_vision|hair
+ug_seen|love|0.9|heat_vision|love sign
+ug_seen|vulcan|0.9|heat_vision|salute vulcan
+ug_seen|fist|0.9|heat_vision|finger fingers fist gesture hand hands raised
 ug_copied|skull|0.9|copy_drag|skull
 ug_copied|skull2|0.9|copy_drag|laughing skull
 ug_copied|horns|0.9|copy_drag|finger fingers gesture hand horns
@@ -111,6 +114,9 @@ ug_copied|open|0.9|copy_drag|finger fingers gesture hand open
 ug_copied|side|0.9|copy_drag|sideways sunglasses
 ug_copied|head|0.9|copy_drag|head sunglasses
 ug_copied|punk|0.9|copy_drag|punk
+ug_copied|love|0.9|copy_drag|love sign
+ug_copied|vulcan|0.9|copy_drag|salute vulcan
+ug_copied|fist|0.9|copy_drag|fist raised
 ug_gem|butterfly|0.9|gem_studs|butterfly
 ug_gem|cherry|0.9|gem_studs|cherries
 ug_gem|skull|0.9|gem_studs|skull
@@ -200,8 +206,17 @@ ug_trip|stars|0.9|head_trip|constellation
 ug_flow|wind|0.9|head_flow|away blown dots wind
 ug_flow|map|0.9|head_flow|height map
 ug_flow|stripes|0.9|head_flow|bend face stripes
-ug_who|woman|0.9|hand_ai hand_dither hand_love hand_palm hand_poster hand_scan hand_spa hand_odd|hers
-ug_who|man|0.9|hand_ai hand_dither hand_love hand_palm hand_poster hand_scan hand_spa hand_odd|his
+ug_who|woman|0.9|hand_ai hand_love hand_palm hand_scan hand_spa hand_dither hand_poster hand_odd|hers
+ug_who|man|0.9|hand_ai hand_love hand_palm hand_scan hand_spa hand_dither hand_poster hand_odd|his
+ug_gesture|open|0.9|hand_dither hand_poster hand_odd|hand open
+ug_gesture|peace|0.9|hand_dither hand_poster hand_odd|peace sign
+ug_gesture|horns|0.9|hand_dither hand_poster hand_odd|horns
+ug_gesture|love|0.9|hand_dither hand_poster hand_odd|love
+ug_gesture|vulcan|0.9|hand_dither hand_poster hand_odd|salute vulcan
+ug_gesture|fist|0.9|hand_dither hand_poster hand_odd|fist raised
+ug_gesture|point|0.9|hand_dither hand_poster hand_odd|pointing
+ug_gesture|reach|0.9|hand_dither hand_poster hand_odd|reaching
+ug_gesture|claw|0.9|hand_dither hand_poster hand_odd|claw
 ug_hand|cubist|0.9|hand_odd|cubist
 ug_hand|tiles|0.9|hand_odd|tiles
 ug_hand|strips|0.9|hand_odd|strips views
@@ -264,6 +279,7 @@ bl_balls|ring|0.45|head_drank bling_bars bling_burn bling_chain bling_cover blin
 bl_balls|coin|0.45|head_drank bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|coins
 bl_balls|bar|0.45|head_drank bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|bars
 bl_balls|cash|0.45|head_drank bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|cash stacks
+bl_balls|iced|0.45|head_drank bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|bills blinged dollar
 bl_balls|tape|0.45|head_drank bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|cassettes
 bl_balls|record|0.45|head_drank bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|records
 bl_balls|cd|0.45|head_drank bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|cds
@@ -402,6 +418,7 @@ bl_more|ring|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bl
 bl_more|coin|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|coins
 bl_more|bar|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|bars
 bl_more|cash|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|cash stacks
+bl_more|iced|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|bills blinged dollar
 bl_more|tape|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|cassettes
 bl_more|record|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|records
 bl_more|cd|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|cds
@@ -744,6 +761,9 @@ fig_kind|thumb|0.9|echo_hands|hand thumbs
 fig_kind|hold|0.9|echo_hands|ball hand holding
 fig_kind|count|0.9|echo_hands|fingers hand
 fig_kind|call|0.9|echo_hands|hand hang loose
+fig_kind|love|0.9|echo_hands|hand love sign
+fig_kind|vulcan|0.9|echo_hands|finger hand salute split
+fig_kind|fist|0.9|echo_hands|fist raised
 fig_group|clown|0.9|figure_crowd figure_panels toy_pattern toy_sheet toy_sticker|clowns
 fig_group|fruit|0.9|figure_crowd figure_panels toy_pattern toy_sheet toy_sticker|fruit
 fig_group|beast|0.9|figure_crowd figure_panels toy_pattern toy_sheet toy_sticker|animals
@@ -1292,6 +1312,9 @@ volt_sky|haze|0.45|metal_laser metal_volt|colored haze
 ball_move|bounce|0.45|dot_eyes grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi egg_fractal fractal_lace fractal_spiral fractal_tunnel frost_fractal grind_fractal july_fractal love_fractal luck_fractal spook_fractal|bounce dvd
 ball_move|float|0.45|dot_eyes grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi egg_fractal fractal_lace fractal_spiral fractal_tunnel frost_fractal grind_fractal july_fractal love_fractal luck_fractal spook_fractal|hover logo
 ball_move|orbit|0.45|dot_eyes grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi egg_fractal fractal_lace fractal_spiral fractal_tunnel frost_fractal grind_fractal july_fractal love_fractal luck_fractal spook_fractal|logo orbit
+ball_move|orbit_up|0.45|dot_eyes grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi egg_fractal fractal_lace fractal_spiral fractal_tunnel frost_fractal grind_fractal july_fractal love_fractal luck_fractal spook_fractal|orbit
+ball_move|orbit_cross|0.45|dot_eyes grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi egg_fractal fractal_lace fractal_spiral fractal_tunnel frost_fractal grind_fractal july_fractal love_fractal luck_fractal spook_fractal|cross opposite rings ways
+ball_move|orbit_belts|0.45|dot_eyes grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi egg_fractal fractal_lace fractal_spiral fractal_tunnel frost_fractal grind_fractal july_fractal love_fractal luck_fractal spook_fractal|above below belts opposite ways
 ball_move|train|0.45|dot_eyes grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi egg_fractal fractal_lace fractal_spiral fractal_tunnel frost_fractal grind_fractal july_fractal love_fractal luck_fractal spook_fractal|logo train
 ball_move|circle|0.45|dot_eyes grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi egg_fractal fractal_lace fractal_spiral fractal_tunnel frost_fractal grind_fractal july_fractal love_fractal luck_fractal spook_fractal|border
 ball_move|drift|0.45|dot_eyes grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi egg_fractal fractal_lace fractal_spiral fractal_tunnel frost_fractal grind_fractal july_fractal love_fractal luck_fractal spook_fractal|across drift
@@ -1303,6 +1326,9 @@ ball_kind|glass|0.45|grind_marbles grind_mirrors haze_marbles graf_lofi grind_lo
 ball_kind|mirror|0.45|grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi|balls mirror
 ball_kind|eye|0.45|grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi|eyeballs
 ball_kind|head|0.45|grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi|heads little
+ball_kind|diamond|0.45|grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi|clear diamonds
+ball_kind|dice|0.45|grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi|clear dice
+ball_kind|iced|0.45|grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi|bills blinged dollar
 ball_kind|bubble|0.45|grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi|bubbles soap
 ball_kind|tint|0.45|grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi|colored glass
 ball_kind|gold|0.45|grind_marbles grind_mirrors haze_marbles graf_lofi grind_lofi|balls

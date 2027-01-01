@@ -6,6 +6,7 @@ import random
 import numpy as np
 
 from . import anim
+from . import handpose
 from . import retro3d  # noqa: F401  (must come first: the modules below are taken in by it)
 from . import sculpt as S
 from .core import Doc, Path, Shape, circle, luminance, mix, rect, star
@@ -25,6 +26,7 @@ ODD = {"cubist": ("odd", "Cubist, many sides at once"), "tiles": ("odd", "In til
        "wind": ("flow", "Dots blown away by the wind")}
 HANDS = {k: v[1] for k, v in ODD.items()}
 WHO = {"auto": "Random", "woman": "Hers", "man": "His"}
+SIGNED = {"auto": "Random", **handpose.SIGNS}                                  # (only his hand has joints: a sign is always made by him)
 SIDES = {"auto": "Random", "palm": "Palm", "hand": "Back of the hand"}
 
 
@@ -34,13 +36,37 @@ def _who(rng, usual=0.5):
     return {"woman": "", "man": "*"}.get(_pick("ug_who", "auto"), "*" if random.Random(repr(rng.getstate()[1][:4])).random() < usual else "")
 
 
+def _makes(rng, who):
+    """What follows in the name of the side: "*" for his, and which sign he makes ("@peace"). Takes nothing from the dice."""
+    from .underground import _pick
+    g = random.Random("sign" + repr(rng.getstate()[1][:4]))
+    sign = _pick("ug_gesture", g.choice(list(handpose.SIGNS)) if who and handpose.late() and g.random() < 0.6 else "open")
+    return f"*@{sign}" if sign != "open" and sign in handpose.SIGNS else who
+
+
+def _signed(side):
+    """The sign in the name of a side, or "open"."""
+    return side.split("@")[1].rstrip("-") if "@" in side else "open"
+
+
 def _his(side, d, info):
     """The words, when it is the hand of a man."""
     if "*" in side:
         turn = lambda t: t.replace("Female", "Male").replace("female", "male").replace("Woman", "Man").replace("woman", "man")
         a, b, c = info["title_parts"]
         info.update(subject=turn(info["subject"]), title_parts=(turn(a), [turn(q) for q in b], turn(c)), tags=[turn(q) for q in info["tags"]], motifs=[turn(q) for q in info["motifs"]])
+    sign = CALLED.get(_signed(side))
+    if sign:
+        a, b, c = info["title_parts"]
+        tags = [q for q in info["tags"] if q != "open hand"]
+        tags[1:1] = [sign[0].lower(), *sign[1]]
+        info.update(subject=f"{info['subject']}, {sign[0]}", title_parts=(a.replace("Hand", f"{sign[0]} Hand", 1).replace("Fist Hand", "Fist"), [sign[0], *b], c.replace("n open hand", f" hand making the {sign[0].lower()} sign")), tags=tags, motifs=tags[:5])
     return d, info
+
+
+CALLED = {"peace": ("Peace Sign", ["peace", "victory", "v sign"]), "horns": ("Rock Horns", ["rock", "metal horns", "rock on"]), "love": ("I Love You", ["ily", "sign language", "i love you sign"]),
+          "vulcan": ("Split Finger Salute", ["salute", "sci fi", "greeting"]), "fist": ("Raised Fist", ["fist", "power", "strength"]), "point": ("Pointing", ["pointing", "index finger"]), "reach": ("Reaching", ["reaching"]),
+          "claw": ("Claw", ["claw", "grabbing"])}
 
 
 def hand_odd(rng, W, H, pal=None):
@@ -48,7 +74,7 @@ def hand_odd(rng, W, H, pal=None):
     from .underground import FORCED, _one, _pick
     kind = _one(rng, "ug_hand", HANDS)
     side = _pick("ug_side", rng.choice(("palm", "hand")))
-    side = (side if side in ("palm", "hand") else "palm") + _who(rng) + rng.choice(("", "-"))
+    side = (side if side in ("palm", "hand") else "palm") + _makes(rng, _who(rng)) + rng.choice(("", "-"))
     turned = {"kaleido": "front", "land": "front", "spiral": "front"}.get(kind, rng.choice(("front", "front", "quarter")))
     make, key = {"odd": (headodd.head_odd, "ug_odd"), "dream": (headdream.head_dream, "ug_dream"), "trip": (headtrip.head_trip, "ug_trip"), "flow": (headflow.head_flow, "ug_flow")}[ODD[kind][0]]
     token = FORCED.set({key: kind, "ug_head": side, "ug_view": turned, "ug_neck": "on", "ug_glasses": "off", "ug_grown": "none", "ug_brow": "auto"})
@@ -78,12 +104,14 @@ def _hand(side):
         q = p @ M.T
         q[:, 0] *= flip
         return q
+    if "@" in side:                                                           # a sign: the hand with joints; it stands with its thumb at the other side
+        return (lambda p: handpose.hand(way(p) * np.array([-1, 1, 1], F32), _signed(side))), (lambda p: np.zeros(len(p), int)), way
     return (lambda p: S.reference_hand(way(p), who)), (lambda p: np.where(S.nails(way(p), who), nail, 0)), way
 
 
 def _off(side):
     """How far the middle of the hand lies to the side: the thumb reaches further than the little finger."""
-    return (0.24 if "*" in side else 0.075) * (1 if side.startswith("palm") else -1) * (-1 if side.endswith("-") else 1)
+    return (handpose._BIG[_signed(side)][2] if "@" in side else 0.24 if "*" in side else 0.075) * (1 if side.startswith("palm") else -1) * (-1 if side.endswith("-") else 1)
 
 
 def _stand(R, big=1.0, x=0.0):
@@ -98,6 +126,10 @@ def _see(R, side, a, size, at, lamp, lean=0.0, extra=None):
     f, what, way = _hand(side)
     if extra:
         f, what = extra(f, what)
+    if "@" in side:                                                           # a fist is not as high as an open hand: it may be larger
+        wide, top, _a = handpose._BIG[_signed(side)]
+        k = min(1.55, 1.72 / (top + 0.585), 1.50 / wide)
+        at, size = (at[0], at[1] + 0.585 * size * (1 - k)), size * k
     M = pose @ S.rz(lean) @ S.rx(0.04) @ S.ry(a)
     return _view(R, f, what, M, size, (at[0] - _off(side) * size, at[1] - up), lamp, ("hand", side) if anim.t() is not None and not extra else None, 110), way, M
 
@@ -599,7 +631,7 @@ def hand_dither(rng, W, H, pal=None):
     R = Ras(W, H, 420 if live else 600)
     tall = R.ay > 1.2
     size, at = _stand(R, 0.92 if not tall else 1.0)
-    side = g.choice(("palm", "hand", "hand")) + _who(rng) + ("-" if left < 0 else "")
+    side = g.choice(("palm", "hand", "hand")) + _makes(rng, _who(rng)) + ("-" if left < 0 else "")
     V, _way, _M = _see(R, side, g.choice((0.0, 0.3)) * left, size, at, left)
     X, Y = ((np.arange(nx) + 0.5) * px - W / 2) / R.m, ((np.arange(ny) + 0.5) * px - H / 2) / R.m
     i, j = np.clip(np.round((X - R.X[0, 0]) / R.u).astype(int), 0, R.nx - 1), np.clip(np.round((Y - R.Y[0, 0]) / R.u).astype(int), 0, R.ny - 1)
@@ -653,7 +685,7 @@ def hand_poster(rng, W, H, pal=None):
     R = Ras(W, H, 460 if live else 900)
     tall = R.ay > 1.2
     size, at = _stand(R, 0.96)
-    side = g.choice(("palm", "hand")) + _who(rng) + ("-" if left < 0 else "")
+    side = g.choice(("palm", "hand")) + _makes(rng, _who(rng)) + ("-" if left < 0 else "")
     V, _way, _M = _see(R, side, 0.15 * left, size, at, left)
     hub = (0.0, at[1] - 0.62 * size)
     x, y = R.X - hub[0], R.Y - hub[1]

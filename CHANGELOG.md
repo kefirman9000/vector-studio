@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.355.0
+
+- **Hand signs, measured from photographs.** The peace sign, horns, pointing, reaching, claw, thumbs up and hang loose hands are bent as a real hand does it: folded fingers reach the palm, and the thumb lies across them.
+- **Three new signs**: I love you, the salute with split fingers, and a raised fist. For heat camera pictures, dragged photocopies and dithered 3D hands.
+- **Hand sign**, a new choice for abstract hands, the dithered pixel hand and the hand before the sun: nine signs, palm or back.
+
 ## 1.354.0
 
 - **Phone page: a link to every genre.** The new 🔗 button sends a link that opens right on a genre, if wanted with one style or with the words already typed in. The address in the browser always names the genre on screen too, and short ones work: `#bling`, `#graffiti`, `#metal`.

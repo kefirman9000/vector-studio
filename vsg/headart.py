@@ -32,9 +32,11 @@ def _head(shape, grown, glasses, brows, thick=0.0, alone=False):
         from .handart import _hand, _off
         f, what, _way = _hand(shape)
 
+        big, low = (1.08, 0.43) if "@" not in shape else {"fist": (1.50, 0.18), "claw": (1.24, 0.30)}.get(shape.split("@")[1].rstrip("-"), (1.16, 0.40))
+
         def both(p):
-            q = (p + np.array([_off(shape), 0.43, 0], np.float32)) / np.float32(1.08)
-            d = f(q) * np.float32(1.08)
+            q = (p + np.array([_off(shape), low, 0], np.float32)) / np.float32(big)
+            d = f(q) * np.float32(big)
             return np.stack([d, np.where(what(q) > 0, d - np.float32(1e-5), d + np.float32(1e-5))])
         return both, np.array([0, 9 if "*" in shape else 5])
     cut = {"buzz": "buzz", "hair": "swept", "both": "swept"}.get(grown)

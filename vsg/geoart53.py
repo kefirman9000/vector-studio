@@ -5,7 +5,7 @@
   figure_crowd  - the whole page full of them"""
 import math
 
-from . import figures, figures2, figures3, figures4, params, wire
+from . import figures, figures2, figures3, figures4, handpose, params, wire
 from .core import luminance
 from .geoart import AND, _clip, _out, _polys
 from .geoart5 import _off
@@ -71,7 +71,7 @@ NAMES = {"luck": {"clover": "Shamrock", "four": "Four Leaf Clover", "hat": "Lepr
          "beast": {"frog": "Frog", "duck": "Rubber Duck", "snail": "Snail", "octopus": "Octopus", "fish": "Striped Fish", "cat": "Cat", "rabbit": "Rabbit", "snake": "Striped Snake", "dino": "Dinosaur", "whale": "Whale", "bird": "Bird", "pig": "Pig"},
          "snack": {"cone": "Ice Cream Cone", "burger": "Burger", "donut": "Donut", "hotdog": "Hot Dog", "cupcake": "Cupcake", "coffee": "Coffee Cup", "sushi": "Sushi", "pop": "Melting Ice Pop", "fries": "French Fries", "pizza": "Dripping Pizza Slice"},
          "eyes": {"ball": "Giant Eye", "cluster": "Eyeball Cluster", "flower": "Eye Flower", "ringed": "Eye Planet", "stalks": "Many Eyed Monster", "tower": "Eyeball Tower", "snail": "Snail With Big Eyes", "mush": "Eyeball Mushrooms", "heart": "Walking Heart With An Eye", "hand": "Hand With An Eye", "cactus": "Cactus With Eyes"},
-         "hand": {"open": "Open Hand", "peace": "Peace Sign Hand", "point": "Pointing Hand", "rock": "Rock Horns Hand", "ok": "OK Hand", "thumb": "Thumbs Up Hand", "hold": "Hand Holding A Ball", "count": "Three Fingers Hand", "call": "Hang Loose Hand"}}
+         "hand": {"open": "Open Hand", "peace": "Peace Sign Hand", "point": "Pointing Hand", "rock": "Rock Horns Hand", "ok": "OK Hand", "thumb": "Thumbs Up Hand", "hold": "Hand Holding A Ball", "count": "Three Fingers Hand", "call": "Hang Loose Hand", "love": "I Love You Sign Hand", "vulcan": "Split Finger Salute Hand", "fist": "Raised Fist"}}
 MAKER = {"luck": (figures4.luck, figures4.LUCK), "cult": (figures3.cult, tuple(figures3.CULT) + figures3.FOLK * 2), "love": (figures2.love, figures2.LOVES), "bot": (figures2.bot, figures2.BOTS), "clown": (figures.clown, figures.CLOWNS), "fruit": (figures.fruit, figures.FRUIT), "beast": (figures.beast, figures.BEASTS), "snack": (figures.snack, figures.SNACKS), "eyes": (figures.eyes, figures.EYES), "hand": (wire.hand, wire.HANDS)}
 
 
@@ -133,7 +133,8 @@ def seen(nets, view, box, cell):
 def _one(rng, W, H, group):
     v, ch = rng.uniform, rng.choice
     fn, kinds = MAKER[group]
-    kind = params.asked("fig_kind", ch(kinds), kinds)
+    more = wire.SIGNS if group == "hand" else ()
+    kind = params.asked("fig_kind", ch(kinds + more if handpose.late() else kinds), kinds + more)
     nets, view = fn(kind, rng)
     if kind in SPIN and group != "clown" and hasattr(nets, "mats"):
         nets.spin = True
@@ -284,7 +285,7 @@ def _bag(rng, group, n):
         if group == "mix":
             L = [(g, k) for g, (_f, K) in MAKER.items() if g not in ("love", "luck") for k in rng.sample(sorted(set(K)), min(3, len(set(K))))]
         else:
-            L = [(group, k) for k in sorted(set(MAKER[group][1]))]
+            L = [(group, k) for k in sorted(set(MAKER[group][1] + (wire.SIGNS if group == "hand" and handpose.late() else ())))]
         rng.shuffle(L)
         out += L
     return out[:n]
@@ -429,5 +430,5 @@ def _aliens(fn, key):
 STYLES = {"echo_luck": "Dithered 3D St Patrick's Day", "luck_panels": "Dithered lucky charms in panels", "luck_crowd": "Crowd of dithered lucky charms", "alien_panels": "Dithered 3D aliens in pop art panels", "alien_crowd": "Crowd of dithered aliens", "echo_aliens": "Dithered 3D aliens and UFOs", "echo_love": "Dithered 3D Valentine's Day", "love_crowd": "Crowd of dithered valentines", "love_panels": "Dithered valentines in panels", "echo_bots": "Dithered 3D robots, aliens, skulls", "echo_clowns": "Dithered 3D clowns", "echo_hands": "Dithered 3D hands", "echo_fruit": "Dithered 3D fruit", "echo_beasts": "Dithered 3D animals", "echo_snacks": "Dithered 3D snacks", "echo_eyes": "Dithered 3D eyes", "figure_panels": "Dithered 3D figures in panels", "figure_crowd": "Crowd of dithered 3D figures"}
 GENERATORS = {"echo_luck": echo_luck, "luck_panels": _lucky(figure_panels, "luck_panels"), "luck_crowd": _lucky(figure_crowd, "luck_crowd"), "alien_panels": _aliens(figure_panels, "alien_panels"), "alien_crowd": _aliens(figure_crowd, "alien_crowd"), "echo_aliens": echo_aliens, "echo_love": echo_love, "love_crowd": _valentine(figure_crowd, "love_crowd"), "love_panels": _valentine(figure_panels, "love_panels"), "echo_bots": echo_bots, "echo_clowns": echo_clowns, "echo_hands": echo_hands, "echo_fruit": echo_fruit, "echo_beasts": echo_beasts, "echo_snacks": echo_snacks, "echo_eyes": echo_eyes, "figure_panels": figure_panels, "figure_crowd": figure_crowd}
 _ECHO = {"echo_love": "love", "echo_aliens": "cult", "echo_bots": "bot", "echo_clowns": "clown", "echo_fruit": "fruit", "echo_beasts": "beast", "echo_snacks": "snack", "echo_eyes": "eyes", "echo_hands": "hand"}
-OPTIONS = tuple(((st,), [("fig_kind", "What is shown", {"auto": "Random", **{k: v for k, v in NAMES[g].items() if k in MAKER[g][1]}})]) for st, g in _ECHO.items()) + (
+OPTIONS = tuple(((st,), [("fig_kind", "What is shown", {"auto": "Random", **{k: v for k, v in NAMES[g].items() if k in MAKER[g][1] or g == "hand"}})]) for st, g in _ECHO.items()) + (
     (("figure_panels", "figure_crowd", "toy_sticker", "toy_sheet", "toy_pattern"), [("fig_group", "What is shown", {"auto": "Random", **GROUPS})]),)
