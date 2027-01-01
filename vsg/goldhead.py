@@ -193,34 +193,17 @@ class Bust:
     def nearest(o, p):
         """solids(p).min(0), the same number for every place, but what is worn is only worked out where it could be nearer than the skin."""
         skin = S.reference_head(p, o.c["bh_shape"])
-        d, y = skin.copy(), p[:, 1]
-        under = F32(1e-3)                                                     # (so much room for rounding)
-
-        def lay(least, f):
-            """f(places, their skin), nowhere less than least."""
-            on = np.nonzero(least - under < d)[0]
-            if len(on) > 0.85 * len(d):
-                np.minimum(d, f(p, skin), out=d)
-            elif len(on):
-                d[on] = np.minimum(d[on], f(p[on], skin[on]))
-
-        def box(lo, hi):
-            """How far it is to a box that is the same at both sides."""
-            u = [np.maximum(np.maximum(lo[i] - q, q - hi[i]), 0) for i, q in enumerate((np.abs(p[:, 0]), y, p[:, 2]))]
-            return np.sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2])
+        q = S.Near(p, skin)
         if FRAME in o.kinds:
-            far = box((0.0, -0.115, 0.42), (0.40, 0.185, 0.62))               # the glasses themselves: only near them they are not a plain box
-            arm = box((0.366, 0.080, -0.225), (0.514, 0.138, 0.535)) * 0.45 - 0.0105
-            lay(np.where(far < 0.125, -9.0, np.minimum(far + 0.01, arm)) - 0.004, lambda p, _s: S.shades(p, o.glasses == "clear", 0.004))
+            q.shades(o.glasses == "clear", 0.004)
         if NECK in o.kinds:
             at = _laid(o.c["bh_shape"])[0]
-            lo, hi = at.min(0), at.max(0)
-            u = [np.maximum(np.maximum(lo[i] - p[:, i], p[:, i] - hi[i]), 0) for i in (0, 1, 2)]
-            lay(0.8 * (np.sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]) - 0.070), lambda p, _s: _links(p, o.c["bh_shape"]))
+            q.lay(0.8 * (q.box(at.min(0), at.max(0), False) - 0.070), lambda p, _s: _links(p, o.c["bh_shape"]))
         if BEARD in o.kinds:
-            lay(np.maximum(skin - 0.053, 0.8 * np.maximum(y - 0.121, -0.751 - y)), S.beard)
+            q.beard()
         if HAIR in o.kinds:
-            lay(-0.39 - y, lambda p, s: S.hair(p, "buzz" if o.grown == "buzz" or o.worn == "crown" else "swept", s))
+            q.hair("buzz" if o.grown == "buzz" or o.worn == "crown" else "swept")
+        d = q.d
         if o.worn == "crown":
             got = _crown(p)
             np.minimum(d, got[0], out=d)

@@ -31,7 +31,7 @@ CLEAN = ("cage", "eyes", "planet", "discs", "puzzle", "flower", "merge", "hydra"
 def _solid(kind, worn, alone, seed, wild):
     solids, names = _head(*worn, alone=alone or kind in ("merge", "hydra", "fingers"))
     g = np.random.default_rng(seed)
-    f = lambda p: solids(p).min(0)
+    f = S.nearest(solids)
     plain = lambda p: names[solids(p).argmin(0)]
     dress = lambda k, c: np.where(k == 0, c, k)                                # another colour for the skin, the rest as it is
     shift = lambda p, x, y, z: p - S.V(x, y, z).astype(F32)

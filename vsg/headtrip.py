@@ -69,7 +69,7 @@ def _sprout(f, seed, n, keep, reach):
 def _solid(kind, worn, alone, seed, wild):
     solids, names = _head(*worn, alone=alone)
     g = np.random.default_rng(seed)
-    f = lambda p: solids(p).min(0)
+    f = S.nearest(solids)
     plain = lambda p: names[solids(p).argmin(0)]
     if kind in ("spikes", "shrooms"):
         far = 0.30 * wild ** 0.6 if kind == "spikes" else 0.27 * wild ** 0.5

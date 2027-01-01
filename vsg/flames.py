@@ -402,10 +402,12 @@ def area(F, q, k, big=2):
     """Where a field is above q, as outlines on the page. k: how large its places are there."""
     import pyclipper as pc
 
-    from .geoart63 import _loops
+    from .geoart63 import _rounds
     from .overprint import SC
     F = np.asarray(Image.fromarray(np.pad(F.astype(np.float32), 2, mode="edge")).resize(((F.shape[1] + 4) * big, (F.shape[0] + 4) * big), Image.BICUBIC))
-    return pc.SimplifyPolygons([[(int(((x + 0.5) / big - 2) * k * SC), int(((y + 0.5) / big - 2) * k * SC)) for x, y in r] for r in _loops(F, q) if len(r) > 5], pc.PFT_EVENODD)
+    X, Y, R = _rounds(F, q)
+    P = list(zip(*((((z + 0.5) / big - 2) * k * SC).astype(np.int64).tolist() for z in (X, Y))))
+    return pc.SimplifyPolygons([[P[s] for s in r] for r in R], pc.PFT_EVENODD)
 
 
 def tone(cols, q):

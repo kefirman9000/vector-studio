@@ -262,6 +262,7 @@ def round_(doc, g, taken, how, foil, other, m, T, cols, s, dark, love):
     from .holothings import SETS
     pool = ["heart"] if how == "balloons" else list(SETS[how][0]) if how in SETS else ["heart", "lips", "bow", "heart", "butterfly", "cherries", "star", "spark", "arrow", "lock", "flower", "winged", "ring", "key"] if love else ["heart", "star", "butterfly", "flower", "spark", "moon", "planet", "bolt", "cloud", "smiley", "cherries", "lips"]
     put, todo = [], []
+    taken = [B._sides(t) for t in taken]
     g.shuffle(pool)
     for i in range(3000):
         q = m * (0.120 if len(put) < 4 else 0.085 if len(put) < 9 else 0.048) * g.uniform(0.85, 1.12)

@@ -623,8 +623,29 @@ def _gems(rng, F, R):
     return out
 
 
+def _sides(F):
+    """A shape made ready for _inside, when it is asked again and again for a few places."""
+    out = []
+    for r in F:
+        a = np.array(r, float) / SC
+        out.append((a, np.concatenate([a[1:], a[:1]]), *a.min(0).tolist(), *a.max(0).tolist()))
+    return out
+
+
 def _inside(C, F):
     """Which of the places C lie in the shape F."""
+    if len(C) < 200:                                                          # a few places: all the edges at once
+        X, Y, got = C[:, 0], C[:, 1], np.zeros(len(C), bool)
+        x0, x1, y0, y1 = X.min() if len(C) else 0, X.max() if len(C) else 0, Y.min() if len(C) else 0, Y.max() if len(C) else 0
+        for a, b, lx, ly, hx, hy in F if F and isinstance(F[0], tuple) and len(F[0]) == 6 and isinstance(F[0][0], np.ndarray) else _sides(F):
+            if y1 < ly or y0 >= hy or x0 > hx + 1:                            # (nowhere near)
+                continue
+            on = (np.minimum(a[:, 1], b[:, 1]) <= y1) & (np.maximum(a[:, 1], b[:, 1]) > y0)
+            a, b = a[on], b[on]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                cross = (Y >= np.minimum(a[:, 1:], b[:, 1:])) & (Y < np.maximum(a[:, 1:], b[:, 1:])) & (X < a[:, :1] + (Y - a[:, 1:]) * (b[:, :1] - a[:, :1]) / (b[:, 1:] - a[:, 1:]))
+            got ^= np.logical_xor.reduce(cross, 0)
+        return got
     order = np.argsort(C[:, 1], kind="stable")
     X, Y = C[order, 0], C[order, 1]
     got = np.zeros(len(C), bool)

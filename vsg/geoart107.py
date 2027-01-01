@@ -131,8 +131,71 @@ def _make(rng, W, H):
 
 
 def _soft(M):
+    """Softened once: every place with its eight neighbours. (Some rows at a time: a whole large picture would have to be fetched from far again for each of them.)"""
     P = np.pad(M.astype(np.float32), 1, mode="edge")
-    return (P[:-2, 1:-1] + P[2:, 1:-1] + P[1:-1, :-2] + P[1:-1, 2:] + 2 * P[1:-1, 1:-1] + 0.5 * (P[:-2, :-2] + P[2:, 2:] + P[:-2, 2:] + P[2:, :-2])) / 8
+    h, w = P.shape[0] - 2, P.shape[1] - 2
+    out, band = np.empty((h, w), np.float32), 48
+    U, V = np.empty((band, w), np.float32), np.empty((band, w), np.float32)
+    for y in range(0, h, band):
+        Q = P[y:y + band + 2]
+        n = len(Q) - 2
+        o, u, v = out[y:y + n], U[:n], V[:n]
+        np.add(Q[:-2, 1:-1], Q[2:, 1:-1], out=o)
+        o += Q[1:-1, :-2]
+        o += Q[1:-1, 2:]
+        o += np.multiply(Q[1:-1, 1:-1], 2, out=u)
+        np.add(Q[:-2, :-2], Q[2:, 2:], out=v)
+        v += Q[:-2, 2:]
+        v += Q[2:, :-2]
+        v *= 0.5
+        o += v
+        o /= 8
+    return out
+
+
+def _inner(Q, n):
+    """A piece of a picture softened n times, without the n places along its edge (they would need what lies beyond)."""
+    Q = Q.astype(np.float32)
+    size = Q.size
+    O, U, V = np.empty(size, np.float32), np.empty(size, np.float32), np.empty(size, np.float32)
+    for _ in range(n):
+        h, w = Q.shape[0] - 2, Q.shape[1] - 2
+        o, u, v = (q[:h * w].reshape(h, w) for q in (O, U, V))
+        np.add(Q[:-2, 1:-1], Q[2:, 1:-1], out=o)
+        o += Q[1:-1, :-2]
+        o += Q[1:-1, 2:]
+        o += np.multiply(Q[1:-1, 1:-1], 2, out=u)
+        np.add(Q[:-2, :-2], Q[2:, 2:], out=v)
+        v += Q[:-2, 2:]
+        v += Q[2:, :-2]
+        v *= 0.5
+        o += v
+        o *= 0.125
+        O, Q = (Q.reshape(-1) if Q.base is None else Q.base.reshape(-1)), o
+    return Q
+
+
+def _softer(M, n, B=160):
+    """A mask (yes or no) softened n times, tile by tile; where it is all yes or all no round a tile nothing changes."""
+    out = M.astype(np.float32)
+    h, w = M.shape
+    for y in range(0, h, B):
+        y0, y1 = max(0, y - n), min(h, y + B + n)
+        row = M[y0:y1]
+        if row.all() or not row.any():
+            continue
+        for x in range(0, w, B):
+            x0, x1 = max(0, x - n), min(w, x + B + n)
+            q = row[:, x0:x1]
+            if q.all() or not q.any():
+                continue
+            if y >= n and x >= n and y + B + n <= h and x + B + n <= w:
+                out[y:y + B, x:x + B] = _inner(q, n)
+                continue
+            for _ in range(n):
+                q = _soft(q)
+            out[y:y + B, x:x + B] = q[y - y0:y - y0 + B, x - x0:x - x0 + B]
+    return out
 
 
 def _wax(rng, h, C):
@@ -493,10 +556,26 @@ def _thin(P, tol):
     keep = np.zeros(n + 1, bool)
     Q = np.concatenate([P, P[:1]])
     keep[[0, far, n]] = True
-    todo = [(0, far), (far, n)]
+    todo, R, hypot = [(0, far), (far, n)], Q.tolist(), math.hypot
     while todo:
         i, j = todo.pop()
         if j - i < 2:
+            continue
+        if j - i < 14:                                                        # a short piece: as quick by hand
+            (ax, ay), (bx, by) = R[i], R[j]
+            ex, ey = bx - ax, by - ay
+            long = hypot(ex, ey)
+            far, k = -1.0, 0
+            for s in range(i + 1, j):
+                x, y = R[s]
+                x -= ax
+                y -= ay
+                u = abs(x * ey - y * ex) / long if long > 1e-9 else hypot(x, y)
+                if u > far:
+                    far, k = u, s
+            if far > tol:
+                keep[k] = True
+                todo += [(i, k), (k, j)]
             continue
         a, b = Q[i], Q[j]
         e = b - a
@@ -573,13 +652,11 @@ def _cut(doc, d, k):
         else:
             add(m, at, top, ink(order[0]), 2)
         for i, c in enumerate(order[1:], 1):
-            f = _soft(_soft(J >= i))
+            f = _softer(J >= i, 2)
             if what == "page" and d["room"] in ("seventies", "panels", "checks", *TRIP):
                 add(np.pad(f, 3, mode="edge"), -3, -3, ink(c), 2.5)
             elif what == "page":                                              # it goes on past the edge of the page
-                e = f
-                for _ in range(10):
-                    e = _soft(e)
+                e = _softer(J >= i, 12)
                 e[max(0, int(d["line"] / z) - 6):] = f[max(0, int(d["line"] / z) - 6):]      # the wall is all soft light, the table has things on it
                 f = e
                 add(np.pad(f, 3, mode="edge"), -3, -3, ink(c), 2.5)

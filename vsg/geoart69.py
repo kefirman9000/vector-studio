@@ -32,45 +32,53 @@ def _hex(r, g, b):
 
 
 # ---------------------------------------------------------------- areas out of a field of heights
+_WAYS = {1: ((3, 0),), 2: ((0, 1),), 3: ((3, 1),), 4: ((1, 2),), 5: ((3, 0), (1, 2)), 6: ((0, 2),), 7: ((3, 2),), 8: ((2, 3),), 9: ((2, 0),), 10: ((0, 1), (2, 3)), 11: ((2, 1),), 12: ((1, 3),), 13: ((1, 0),), 14: ((0, 3),)}
+_A69, _B69 = (np.array([[_WAYS[c][q][w] if c in _WAYS and len(_WAYS[c]) > q else 4 for c in range(16)] for q in (0, 1)]) for w in (0, 1))
+
+
 def _areas(F, level, step, x0=0.0, y0=0.0):
     """Where F lies above the level, as clipper polygons with smooth edges. F[j, i] stands at (x0 + i step, y0 + j step)."""
     G = np.pad(F - level, 1, constant_values=-1e-3)
     G = np.where(np.abs(G) < 1e-9, 1e-9, G)
-    up = G > 0
+    up = (G > 0).view(np.uint8)
     A, B, C, D = up[:-1, :-1], up[:-1, 1:], up[1:, 1:], up[1:, :-1]
-    code = A * 1 + B * 2 + C * 4 + D * 8
-    J, I = np.nonzero((code > 0) & (code < 15))
+    code = A + B * 2 + C * 4 + D * 8
+    J, I = np.divmod(np.flatnonzero((code - np.uint8(1)) < 14), code.shape[1])
     if not len(J):
         return []
-    g = G.tolist() if G.size < 4e5 else G
-    nxt = {}
     # the sides of a cell: 0 above, 1 right, 2 below, 3 left; the area lies to the right of the way round
-    way = {1: ((3, 0),), 2: ((0, 1),), 3: ((3, 1),), 4: ((1, 2),), 5: ((3, 0), (1, 2)), 6: ((0, 2),), 7: ((3, 2),), 8: ((2, 3),), 9: ((2, 0),), 10: ((0, 1), (2, 3)), 11: ((2, 1),), 12: ((1, 3),), 13: ((1, 0),), 14: ((0, 3),)}
     W2 = 2 * G.shape[1]
-    S = (0, 3, 2 * W2, 1)                                                     # where the sides of a cell are, counted from its corner
-    way = {k: tuple((S[a], S[b]) for a, b in q) for k, q in way.items()}
-    for s, k in zip((2 * (J * W2 + I)).tolist(), code[J, I].tolist()):
-        for a, b in way[k]:
-            nxt[s + a] = s + b
-    out = []
-
-    def at(s):
-        q, down = divmod(s, 2)
-        j, i = divmod(q, W2)
-        a = g[j][i]
-        b = g[j + 1][i] if down else g[j][i + 1]
-        t = a / (a - b)
-        return (x0 + (i - 1 + (0 if down else t)) * step, y0 + (j - 1 + (t if down else 0)) * step)
-    while nxt:
-        s, n = nxt.popitem()
-        R = [s]
-        while n != s:
-            R.append(n)
-            n = nxt.pop(n, None)
-            if n is None:
-                break
+    S = np.array([0, 3, 2 * W2, 1, 0])                                        # where the sides of a cell are, counted from its corner
+    c, s = code[J, I], 2 * (J * W2 + I)
+    a, b = s + S[_A69[0][c]], s + S[_B69[0][c]]
+    two = np.flatnonzero((c == 5) | (c == 10))
+    if len(two):
+        a, b = np.insert(a, two + 1, s[two] + S[_A69[1][c[two]]]), np.insert(b, two + 1, s[two] + S[_B69[1][c[two]]])
+    by = np.argsort(a)
+    after = by[np.minimum(np.searchsorted(a, b, sorter=by), len(a) - 1)].tolist()      # from every side to the next one
+    down = (a & 1).astype(bool)
+    j, i = np.divmod(a >> 1, W2)
+    small = G.size < 4e5 or G.dtype == np.float64
+    p, q = G[j, i], G[j + down, i + ~down]
+    if small:
+        p, q = p.astype(float), q.astype(float)
+    t = p / (p - q)
+    if small:
+        X, Y = x0 + (i - 1 + np.where(down, 0, t)) * step, y0 + (j - 1 + np.where(down, t, 0)) * step
+        P = list(zip((X * SC).astype(np.int64).tolist(), (Y * SC).astype(np.int64).tolist()))
+    else:                                                                     # (a large one is reckoned as coarsely as it is kept)
+        P = [(int((x0 + (i_ - 1 + (0 if d else t_)) * step) * SC), int((y0 + (j_ - 1 + (t_ if d else 0)) * step) * SC)) for i_, j_, t_, d in zip(i.tolist(), j.tolist(), t, down.tolist())]
+    out, done = [], bytearray(len(after))
+    for s in range(len(after) - 1, -1, -1):
+        if done[s]:
+            continue
+        R = []
+        while not done[s]:
+            done[s] = 1
+            R.append(P[s])
+            s = after[s]
         if len(R) > 3:
-            out.append([(int(x * SC), int(y * SC)) for x, y in map(at, R)])
+            out.append(R)
     return out
 
 

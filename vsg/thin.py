@@ -1,5 +1,7 @@
 """Fewer points, same picture: outlines that carry a point every pixel or so are drawn again with only the points that the eye could miss.
 Large shapes cut out of many others (shaded letters above all) otherwise make files of fifty megabytes and more."""
+from itertools import islice
+
 import numpy as np
 
 from . import params
@@ -103,6 +105,19 @@ def paths(all_, tol, least=10):
         p.cmds = out
 
 
+def _tenths(cmds):
+    """Every number of a path rounded to tenths, as round(v, 1) does it."""
+    V = [v for c in cmds for v in c[1:]]
+    a = np.array(V, float)
+    b = a * 10
+    near = np.rint(b)
+    out = (near / 10).tolist()
+    for i in np.flatnonzero((np.abs(np.abs(b - near) - 0.5) < 1e-3) | (near == 0)).tolist():      # right in the middle between two
+        out[i] = round(V[i], 1)
+    it = iter(out)
+    return [(c[0], *islice(it, len(c) - 1)) for c in cmds]
+
+
 def drawing(doc):
     """Thin a whole drawing, by no more than a quarter of a pixel on a page of 5600; a heavy one is also written in tenths of a pixel, not in hundredths."""
     if not on():
@@ -111,7 +126,7 @@ def drawing(doc):
     paths(P, 0.25 * max(doc.width, doc.height) / 5600)
     if max(doc.width, doc.height) >= 3000 and sum(len(p.cmds) for p in P) > FULL:
         for p in P:
-            p.cmds = [(c[0], *[round(v, 1) for v in c[1:]]) for c in p.cmds]
+            p.cmds = _tenths(p.cmds)
         if params.get().word_set >= 41:
             lighter(P, max(doc.width, doc.height) / 5600)
 

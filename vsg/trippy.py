@@ -68,9 +68,9 @@ _A, _B = (np.array([[(_TURN[c][q][w] if c in _TURN and len(_TURN[c]) > q else -1
 def _over(F, level):
     """The rings round everything higher than level: [[(column, row)]]."""
     F = np.pad(F, 1, constant_values=level - 1e-3)
-    B = F > level
-    C = B[:-1, :-1] * 1 + B[:-1, 1:] * 2 + B[1:, 1:] * 4 + B[1:, :-1] * 8
-    at = np.flatnonzero((C > 0) & (C < 15))
+    B = (F > level).view(np.uint8)                                            # (bytes: a large picture goes by several times as fast)
+    C = B[:-1, :-1] + B[:-1, 1:] * 2 + B[1:, 1:] * 4 + B[1:, :-1] * 8
+    at = np.flatnonzero((C - np.uint8(1)) < 14)                               # (neither all low nor all high)
     if not len(at):
         return []
     c, wide = C.ravel()[at], F.shape[1]

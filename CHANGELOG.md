@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.360.0
+
+- **Saving for sites that want files cut to the page is much quicker** (Vecteezy, iStock). Every design was drawn a second time for that; now the one that is there is cut.
+- **The slowest genres got faster, and look exactly the same**: holographic foil with things round the word, mirror balls and marbles, fractal tunnels, lava lamps, the 3D heads, flames. Every style of the app was drawn before and after and compared number by number.
+
 ## 1.359.1
 
 - **The skull fits the head** in "Half a skull": the teeth sit right behind the lips and the jaw inside the chin, and the bone no longer comes through at the forehead and the temples. Other skulls stay as they are.

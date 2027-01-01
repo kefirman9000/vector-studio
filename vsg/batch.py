@@ -1,4 +1,5 @@
 """Batch generation: build, check, de-duplicate, export, and write Adobe CSV."""
+import contextvars
 import copy
 import csv
 import datetime
@@ -14,7 +15,7 @@ import threading
 from .unhurried import quietly
 from . import logos, valentines, holidays, params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, fantasyfb, labels, zodiac, social, three_d, modern, elements, news, xmas, papercut, japan, flags, people_scenes, pop_figures, abstract_faces, characters, element_sets, spring_hol, casino, family, hobbies, retro3d, metal, graffiti, underground, bling, glitter, gangglit, holofoil, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render, EXPORT_SS
-from .core import Doc, Shape
+from .core import Doc, Path, Shape
 from . import fonts as F
 
 CATEGORIES = {
@@ -186,6 +187,24 @@ def _fill_iso(doc, W, H, core="Isometric scene"):
             if getattr(sh, "width", None):
                 sh.width = sh.width * k
 
+ONCE = contextvars.ContextVar("vector_studio_once", default=None)      # a dict in here: the next design is drawn once and kept, for the same one cut to its page
+
+
+def _twin(doc):
+    """The design once more, so that what is done to one leaves the other as it is."""
+    new, paths = copy.copy(doc), {}
+
+    def shape(s):
+        t = copy.copy(s)
+        p = paths.get(id(s.path))
+        if p is None:
+            p = paths[id(s.path)] = Path(list(s.path.cmds))
+        t.path = p
+        return t
+    new.layers = [type(q)((q[0], [shape(s) for s in q[1]])) for q in doc.layers]
+    return new
+
+
 @quietly
 def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
     """Build one design. rp: RenderParams (scale, density, stroke, colors...)."""
@@ -252,7 +271,16 @@ def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
             try:
                 from . import bolts
                 bolts.SEEN.clear()                         # (it tells where its balls and letters are, if it knows)
-                doc, info = kind_mod.GENERATORS[style](rng, W, H, pal)
+                once = ONCE.get() if not rp.picks else None
+                own = (kind_mod.__name__, style, seed, W, H, mood, repr(season), repr(dict(rp.to_dict(), trim=False))) if once is not None else None
+                if once and own in once:
+                    doc, info, state_, pal, seen = once.pop(own)
+                    rng.setstate(state_)
+                    bolts.SEEN.update(seen)
+                else:
+                    doc, info = kind_mod.GENERATORS[style](rng, W, H, pal)
+                    if once is not None:
+                        once[own] = _twin(doc), {k: copy.copy(v) for k, v in info.items()}, rng.getstate(), copy.deepcopy(pal), dict(bolts.SEEN)
             finally:
                 if by_hand is not None:
                     picks.ASKED.reset(ptoken)
@@ -1158,7 +1186,12 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
         try:
             rp = params.RenderParams.from_dict(c.get("params") or {})
             mod = CATEGORIES[c["category"]][1]
-            doc, info, meta = build(mod, c, rp)
+            once = {} if trim_all and need & {"EPS", "ZIP"} else None     # some sites want it cut to its page: that is done on a copy, not by drawing it all again
+            kept = ONCE.set(once)
+            try:
+                doc, info, meta = build(mod, c, rp)
+            finally:
+                ONCE.reset(kept)
             for k in range(1, 9):              # no two designs in a batch get the same title
                 if meta["title"] not in used_titles:
                     break
@@ -1182,13 +1215,18 @@ def export(cands, fmt="eps", out_root="output", embed_xmp=True, progress=None, s
             base = base_name(info, meta, c, i + 1)
             eps_cache = {}
 
-            def eps_for(trim, doc=doc, meta=meta, c=c, rp=rp, cache=eps_cache):
+            def eps_for(trim, doc=doc, meta=meta, c=c, rp=rp, cache=eps_cache, once=once):
                 if trim not in cache:
                     d = doc
                     if trim:
                         rp2 = params.RenderParams.from_dict(rp.to_dict())
                         rp2.trim = True
-                        d, _, _ = build(mod, c, rp2)
+                        kept = ONCE.set(once)
+                        try:
+                            d, _, _ = build(mod, c, rp2)
+                        finally:
+                            ONCE.reset(kept)
+                            (once or {}).clear()
                     cache[trim] = (d, to_eps(ready(d), meta, embed_xmp))
                 return cache[trim]
             rec, prev = write_design(doc, info, meta, base, c, rp, eps_for, c["sig"])

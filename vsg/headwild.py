@@ -35,7 +35,7 @@ def _wave(p, k):
 
 def _solid(kind, solids, names, seed, wild):
     g = np.random.default_rng(seed)
-    f = lambda p: solids(p).min(0)
+    f = S.nearest(solids)
     plain = lambda p: names[solids(p).argmin(0)]
     if kind == "ribbon":                                                      # a skin with a spiral cut out of it
         thick, pitch, wide = 0.040, 0.215, 0.34
@@ -330,7 +330,7 @@ def _dust(d, R, M, sc, at, solids, names, seed, cols, lamp, wild, wide, key, n):
     wind0 = np.array([0.0, 0.40, -0.92])
     if key:
         wind = wind0 / np.linalg.norm(wind0)
-    f0 = lambda p: solids(p).min(0)
+    f0 = S.nearest(solids)
     gone = lambda p: p @ wind.astype(F32) + 0.17 * _wave(p, 5) + 0.10 * _wave(p, 13) - 0.24
     f = lambda p: S.smax(np.maximum(f0(p), -f0(p) - 0.05), gone(p) * 0.55, 0.004)
     o = S.look(f, R, M, sc, at, light=(0.55 * lamp, 0.65, 0.62), key=key, fine=14, steps=120)
@@ -563,7 +563,7 @@ def head_many(rng, W, H, pal=None):
         left = g.choice((-1, 1))
         n = 6
         M = pose @ S.rx(0.05) @ S.ry(TURN[view] * left)
-        f = lambda p: solids(p).min(0)
+        f = S.nearest(solids)
         sc = 0.86
         dx, dy = 0.115 * left * (0.6 + 0.4 * wild), 0.022
         sc, at = _tall("plain", ay, sc, (dx * -n / 2, 0.05 - up), 0.2, alone)

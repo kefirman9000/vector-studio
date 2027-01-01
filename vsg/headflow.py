@@ -127,7 +127,7 @@ def head_flow(rng, W, H, pal=None):
     solids, names = _head(shape, grown, glasses, brows, alone=alone)
     tags = np.array(names)
     size, at = _tall(kind, R.ay, 0.94, (0.10 * left if kind == "wind" else 0.0, -up), 0.36, alone)
-    V = _view(R, lambda p: solids(p).min(0), lambda p: tags[np.argmin(solids(p), 0)], pose @ S.rx(0.03) @ S.ry(TURN[view] * left), size, at, left,
+    V = _view(R, S.nearest(solids), lambda p: tags[np.argmin(solids(p), 0)], pose @ S.rx(0.03) @ S.ry(TURN[view] * left), size, at, left,
               ("flow", shape, grown, glasses, brows, alone) if live else None)
     if V["on"].any():
         if kind == "wind":

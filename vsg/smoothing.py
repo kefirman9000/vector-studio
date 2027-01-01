@@ -2,6 +2,7 @@
 when it is seen large. Runs of points that bend gently and steadily become real curves through the same points;
 true corners, straight edges, pixels and hand-cut zigzags stay exactly as they are."""
 import math
+from operator import add, sub
 
 from .core import Path
 
@@ -110,6 +111,19 @@ def _flat(a, b):
     return math.hypot(h[0] - x0, h[1] - y0) < d and math.hypot(h[2] - x1, h[3] - y1) < d
 
 
+def _some_flat(sub):
+    """Is one of these sides straight, or as good as straight? (_flat for them all)"""
+    hypot, (x0, y0) = math.hypot, sub[0][1]
+    for op, (x1, y1), h in sub[1:]:
+        if op != "C":
+            return True
+        d = hypot(x1 - x0, y1 - y0) * 0.19
+        if hypot(h[0] - x0, h[1] - y0) < d and hypot(h[2] - x1, h[3] - y1) < d:
+            return True
+        x0, y0 = x1, y1
+    return False
+
+
 def _long(cmds):
     """Has the path a part with six points or more? (the others are never touched)"""
     n = 0
@@ -155,10 +169,10 @@ def refine(doc, style=""):
                     # nothing to do where the points already lie close together
                     x = [q[-2] for q in part]
                     y = [q[-1] for q in part]
-                    if any(abs(a - b) + abs(e - f) > least for a, b, e, f in zip(x, x[1:], y, y[1:])):
-                        sub = [("M", (x[0], y[0]), None)] + [("C", q[5:], q[1:5]) if q[0] == "C" else ("L", q[1:], None) for q in part[1:]]
-                        if any(_flat(a, b) for a, b in zip(sub, sub[1:])):
-                            r = _fix(sub, closed, lim, eps)
+                    if max(map(add, map(abs, map(sub, x[1:], x)), map(abs, map(sub, y[1:], y)))) > least:
+                        line = [("M", (x[0], y[0]), None)] + [("C", q[5:], q[1:5]) if q[0] == "C" else ("L", q[1:], None) for q in part[1:]]
+                        if _some_flat(line):
+                            r = _fix(line, closed, lim, eps)
                             if r:
                                 new += c[at:i]
                                 new += r

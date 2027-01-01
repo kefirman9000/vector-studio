@@ -567,12 +567,22 @@ def _through(G, x, y, r, lens, step):
     G = _clip(G, _disc(cx, cy, F[-1] * 0.985, 90), AND) if G else []
     if not G:
         return []
-    out = []
+    P, far = [], [0]
     for q in G:
-        P = np.array(_dense(list(map(tuple, q)), step * SC), float) / SC - (cx, cy)
-        d = np.hypot(P[:, 0], P[:, 1]) + 1e-9
-        k = way * r * np.interp(d, F, D) / d
-        out.append([(int((x + a * f) * SC), int((y + b * f) * SC)) for (a, b), f in zip(P, k)])
+        P += q
+        far.append(len(P))
+    P, far = np.array(P, float), np.array(far)
+    nxt = np.arange(1, len(P) + 1)
+    nxt[far[1:] - 1] = far[:-1]
+    go = P[nxt] - P                                                           # as in _dense, all at once
+    n = np.maximum(1, np.ceil(np.hypot(go[:, 0], go[:, 1]) / (step * SC))).astype(np.int64)
+    ends = np.concatenate([[0], np.cumsum(n)])
+    i, n_ = np.arange(ends[-1]) - np.repeat(ends[:-1], n), np.repeat(n, n)
+    a, b = ((np.repeat(P[:, w], n) + np.repeat(go[:, w], n) * i / n_) / SC - c for w, c in ((0, cx), (1, cy)))
+    d = np.hypot(a, b) + 1e-9
+    k = way * r * np.interp(d, F, D) / d
+    Q = list(zip(((x + a * k) * SC).astype(np.int64).tolist(), ((y + b * k) * SC).astype(np.int64).tolist()))
+    out = [Q[u:v] for u, v in zip(ends[far[:-1]].tolist(), ends[far[1:]].tolist())]
     return pc.CleanPolygons(out, 0.0006 * r * SC + 2)
 
 

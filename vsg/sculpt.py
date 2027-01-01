@@ -652,6 +652,47 @@ def hair(p, kind="crop", skin=None):
     return _hair(p, kind) if skin is None or _form(p[:1]) is None else _on(p, skin, kind)
 
 
+class Near:
+    """The distance to a head with what it wears, the same number for every place as the least of them all; but what is worn is only worked out
+    where it could be nearer than what is known already: each has a bound that it never comes below."""
+
+    def __init__(o, p, skin):
+        o.p, o.skin, o.d, o.y = p, skin, skin.copy(), p[:, 1]
+
+    def lay(o, least, f):
+        """f(places, their skin), nowhere less than least."""
+        on = np.nonzero(least - F32(1e-3) < o.d)[0]                                          # (so much room for rounding)
+        if len(on) > 0.85 * len(o.d):
+            np.minimum(o.d, f(o.p, o.skin), out=o.d)
+        elif len(on):
+            o.d[on] = np.minimum(o.d[on], f(o.p[on], o.skin[on]))
+
+    def box(o, lo, hi, both=True):
+        """How far it is to a box; both: that is the same at both sides."""
+        u = [np.maximum(np.maximum(lo[i] - q, q - hi[i]), 0) for i, q in enumerate((np.abs(o.p[:, 0]) if both else o.p[:, 0], o.y, o.p[:, 2]))]
+        return np.sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2])
+
+    def shades(o, clear, thick):
+        far = o.box((0.0, -0.115, 0.42), (0.40, 0.185, 0.62))                                # the glasses themselves: only near them they are not a plain box
+        arm = o.box((0.366, 0.080, -0.225), (0.514, 0.138, 0.535)) * 0.45 - 0.0105
+        o.lay(np.where(far < 0.125, -9.0, np.minimum(far + 0.01, arm)) - thick, lambda p, _s: shades(p, clear, thick))
+
+    def beard(o):
+        o.lay(np.maximum(o.skin - 0.053, 0.8 * np.maximum(o.y - 0.121, -0.751 - o.y)), beard)
+
+    def brows(o):
+        o.lay(np.maximum(o.skin - 0.0085, np.abs(o.y - 0.165) - 0.065), brows)
+
+    def hair(o, cut):
+        """cut: buzz or swept."""
+        o.lay(-0.39 - o.y, lambda p, s: hair(p, cut, s))
+
+
+def nearest(solids):
+    """solids(p).min(0), by the short way where there is one."""
+    return getattr(solids, "nearest", None) or (lambda p: solids(p).min(0))
+
+
 def person(p, a):
     """(clothes, skin, hair) of someone with their arms up. a = joints."""
     lean, el, ha, hd = a[:4]

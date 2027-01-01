@@ -36,7 +36,7 @@ def _cut(glasses, yaw, pitch, n, fine=False):
     X, Y = np.meshgrid((np.arange(n) - (n - 1) / 2) * u, (np.arange(n) - (n - 1) / 2) * u)
     R = type("Grid", (), {"X": X, "Y": Y})
     M = S.rx(pitch / 100) @ S.ry(yaw / 100)
-    o = S.look(lambda p: solids(p).min(0), R, M, 1.26, (0.0, 0.06), 80, key=("ball", glasses), fine=8)
+    o = S.look(S.nearest(solids), R, M, 1.26, (0.0, 0.06), 80, key=("ball", glasses), fine=8)
     on = o["mask"]
     if not on.any():
         return ()

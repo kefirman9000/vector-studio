@@ -23,42 +23,62 @@ GLOW = [("Green", ["#020705", "#05200F", "#084A24", "#0E7A3C", "#1FB357"], ["#0B
         ("Purple", ["#07030F", "#1E0A38", "#44167A", "#7326B8", "#A048EA"], ["#6A22B0", "#A845F2", "#D88AFF", "#F2C8FF", "#FFF4FF"])]
 
 
-def _loops(f, t):
-    """Lines of equal height t through the picture f, closed, between the grid points (so they come out smooth)."""
-    f = np.pad(f, 1, constant_values=min(float(f.min()), t) - 1e-3 - 0.02)
-    up = f > t
-    k = up[:-1, :-1] * 1 + up[:-1, 1:] * 2 + up[1:, 1:] * 4 + up[1:, :-1] * 8
-    J, I = np.where((k > 0) & (k < 15))
-    link = {}
-    # the sides of a cell: 0 top, 1 right, 2 bottom, 3 left
-    T = {1: [(3, 0)], 2: [(0, 1)], 3: [(3, 1)], 4: [(1, 2)], 5: [(3, 0), (1, 2)], 6: [(0, 2)], 7: [(3, 2)], 8: [(2, 3)], 9: [(2, 0)], 10: [(0, 1), (2, 3)], 11: [(2, 1)], 12: [(1, 3)], 13: [(1, 0)], 14: [(0, 3)]}
-    side = lambda j, i, s: (j, i, 0) if s == 0 else (j, i + 1, 1) if s == 1 else (j + 1, i, 0) if s == 2 else (j, i, 1)
-    for j, i, c in zip(J.tolist(), I.tolist(), k[J, I].tolist()):
-        for a, b in T[c]:
-            p, q = side(j, i, a), side(j, i, b)
-            link.setdefault(p, []).append(q)
-            link.setdefault(q, []).append(p)
+# the sides of a cell: 0 top, 1 right, 2 bottom, 3 left. Which of them a line joins, for every way its four corners can be high or low (two lines in a saddle)
+_JOIN = {1: [(3, 0)], 2: [(0, 1)], 3: [(3, 1)], 4: [(1, 2)], 5: [(3, 0), (1, 2)], 6: [(0, 2)], 7: [(3, 2)], 8: [(2, 3)], 9: [(2, 0)], 10: [(0, 1), (2, 3)], 11: [(2, 1)], 12: [(1, 3)], 13: [(1, 0)], 14: [(0, 3)]}
+_FROM, _TO = (np.array([[_JOIN[c][q][w] if c in _JOIN and len(_JOIN[c]) > q else -1 for c in range(16)] for q in (0, 1)]) for w in (0, 1))
 
-    def at(e):
-        j, i, d = e
-        a, b = float(f[j, i]), float(f[j, i + 1] if d == 0 else f[j + 1, i])
-        q = min(1.0, max(0.0, (t - a) / (b - a))) if b != a else 0.5
-        return (i + (q if d == 0 else 0) - 0.5, j + (q if d == 1 else 0) - 0.5)
-    out, done = [], set()
-    for e0 in link:
-        if e0 in done:
+
+def _rounds(f, t):
+    """Lines of equal height t through the picture f, closed: (x and y of all their places, the numbers of the places along every line)."""
+    f = np.pad(f, 1, constant_values=min(float(f.min()), t) - 1e-3 - 0.02)
+    up = (f > t).view(np.uint8)                                               # (bytes: a large picture goes by several times as fast)
+    k = up[:-1, :-1] + up[:-1, 1:] * 2 + up[1:, 1:] * 4 + up[1:, :-1] * 8
+    at = np.flatnonzero((k - np.uint8(1)) < 14)
+    J, I = np.divmod(at, k.shape[1])
+    if not len(J):
+        return np.zeros(0), np.zeros(0), []
+    c, wide = k[J, I], f.shape[1]
+    a, b = _FROM[0][c], _TO[0][c]
+    two = np.flatnonzero((c == 5) | (c == 10))
+    if len(two):
+        put = two + 1
+        a, b, J, I = np.insert(a, put, _FROM[1][c[two]]), np.insert(b, put, _TO[1][c[two]]), np.insert(J, put, J[two]), np.insert(I, put, I[two])
+    side = lambda q: ((J + (q == 2)) * wide + I + (q == 1)) * 2 + (q & 1)     # a number for a side: of its first corner, and which way it goes
+    E = np.empty(2 * len(a), np.int64)
+    E[::2], E[1::2] = side(a), side(b)
+    by = np.argsort(E, kind="stable")                                         # every side belongs to two lines, which comes first and which then
+    first, then = by[::2], by[1::2]
+    no = np.empty(len(E), np.int64)
+    no[first] = no[then] = np.arange(len(first))
+    one, other = no[first ^ 1].tolist(), no[then ^ 1].tolist()                # where it goes on from there, either way
+    e = E[first]
+    d, at = e & 1, e >> 1
+    j, i = np.divmod(at, wide)
+    F = f.ravel()
+    p, q = F[at].astype(float), F[np.where(d == 0, at + 1, at + wide)].astype(float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        z = np.where(p != q, np.minimum(1.0, np.maximum(0.0, (float(t) - p) / (q - p))), 0.5)
+    X, Y = np.where(d == 0, i + z, i) - 0.5, np.where(d == 1, j + z, j) - 0.5
+    done, out = bytearray(len(one)), []
+    for s in np.argsort(first, kind="stable").tolist():
+        if done[s]:
             continue
-        L, prev, e = [], None, e0
-        while e not in done:
-            done.add(e)
-            L.append(at(e))
-            n = [q for q in link[e] if q != prev and q not in done]
-            if not n:
-                break
-            prev, e = e, n[0]
+        L, was = [], -1
+        while not done[s]:
+            done[s] = 1
+            L.append(s)
+            n = one[s] if one[s] != was else other[s]
+            s, was = n, s
         if len(L) > 5:
             out.append(L)
-    return out
+    return X, Y, out
+
+
+def _loops(f, t):
+    """Lines of equal height t through the picture f, closed, between the grid points (so they come out smooth)."""
+    X, Y, R = _rounds(f, t)
+    P = list(zip(X.tolist(), Y.tolist()))
+    return [[P[s] for s in r] for r in R]
 
 
 def _ints(L, px):

@@ -47,6 +47,22 @@ def _head(shape, grown, glasses, brows, thick=0.0, alone=False):
         if alone:
             skin = S.no_neck(p, skin)
         return np.stack([skin] + [q[1](p, skin) for q in worn])
+
+    def nearest(p):
+        """solids(p).min(0)"""
+        skin = S.reference_head(p, shape)
+        q = S.Near(p, S.no_neck(p, skin) if alone else skin)
+        if glasses:
+            q.shades(glasses == "clear", thick)
+        if grown in ("beard", "both"):
+            q.beard()
+        if cut:
+            q.hair(cut)
+        if brows:
+            q.brows()
+        return q.d
+    if not shape.startswith("20"):                                             # (the older heads have places of their own)
+        solids.nearest = nearest
     return solids, np.array([0] + [q[0] for q in worn])
 
 
@@ -72,7 +88,7 @@ def _build(key, solids, names, brows):
         what = np.where((what == 0) & (np.abs(P[:, 1] - line - 0.012) < HIGH / 2) & (ax > 0.06) & (ax < 0.33) & (P[:, 2] > 0.2), 1, what)
     N, near = np.zeros((len(P), 3), np.float32), on & (d > -0.12)
     e = 0.03
-    f = lambda q: solids(q).min(0)
+    f = S.nearest(solids)
     Q = P[near]
     for i in range(3):
         s = np.zeros(3, np.float32); s[i] = e
@@ -192,7 +208,7 @@ def head_forms(rng, W, H, pal=None):
     else:
         name, (bg, ink, second, spot) = _look(rng, "ug_c_form", INKED)
         R = Ras(W, H, 420 if live else 660)
-        f = lambda p: solids(p).min(0)
+        f = S.nearest(solids)
         size, spot_ = S.stand(R, 0.92, (0.0, 0.0 - up), 0.22 if view == "side" else 0.36, alone)
         o = S.look(f, R, M, size, spot_, light=((0.55 if made == "bands" else 0.0) * left - 0.12, 0.65, 0.62), key=key if live else None)
         w = np.full(o["mask"].shape, -1)

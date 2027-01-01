@@ -285,7 +285,7 @@ class Pour:
             if len(on):
                 b[on] = b[on] * (1 - w[on]) + _far(o.key, o.solids, o.names)(q[on]) * w[on]
         else:
-            a = S.block(o.key, lambda z: o.solids(z).min(0))(q)
+            a = S.block(o.key, S.nearest(o.solids))(q)
             b = _far(o.key, o.solids, o.names)(q)
         syrup = np.full(len(p), 9.0, F32)
         near = np.nonzero(b < 0.35)[0]

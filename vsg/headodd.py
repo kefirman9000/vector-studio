@@ -39,7 +39,7 @@ def _solid(kind, worn, alone, seed, wild):
     g = np.random.default_rng(seed)
     if kind in ("janus", "totem", "layers", "balls"):
         solids, names = _head(*worn, alone=True)
-    f = lambda p: solids(p).min(0)
+    f = S.nearest(solids)
     plain = lambda p: names[solids(p).argmin(0)]
     if kind == "janus":
         turn = [(S.ry(a).astype(F32), S.V(x, 0, 0.02).astype(F32)) for a, x in ((-1.40, -0.21), (1.40, 0.21))]
@@ -255,7 +255,7 @@ def head_odd(rng, W, H, pal=None):
 
     def see_plain(solids, names):
         """How light the face itself is, also a little beyond its edge."""
-        q = _view(R, lambda p: solids(p).min(0), lambda p: names[solids(p).argmin(0)], turn(TURN[view]), size, at, left, ("bare", *key) if key else None)
+        q = _view(R, S.nearest(solids), lambda p: names[solids(p).argmin(0)], turn(TURN[view]), size, at, left, ("bare", *key) if key else None)
         v = np.where(q["w"] == 2, 0.02, q["v"])
         full = R.blur(q["on"].astype(float), 0.03)
         return np.where(q["on"], v, R.blur(np.where(q["on"], v, 0), 0.03) / np.maximum(full, 0.05))
