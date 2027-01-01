@@ -252,6 +252,13 @@ def _join(L):
 
 
 def _ccw(q):
+    if len(q) == 4:                                                           # (nearly all are; only where the sum is next to nothing it has to be taken with care)
+        (a, b), (c, d), (e, f), (g, h) = q
+        s = a * d - c * b + (c * f - e * d) + (e * h - g * f) + (g * b - a * h)
+        if s > 1e-4:
+            return q
+        if s < -1e-4:
+            return q[::-1]
     a = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(q, q[1:] + q[:1]))
     return q if a > 0 else q[::-1]
 
@@ -263,6 +270,16 @@ class Tones(dict):
         self.stones = []                                                      # (what realstones.lay() laid in it)
 
     def put(self, c, q):
+        if len(q) == 4:
+            (a, b), (d, e), (f, g), (h, i) = q
+            s = a * e - d * b + (d * g - f * e) + (f * i - h * g) + (h * b - a * i)
+            if s > 1e-4 or s < -1e-4:                                         # (nearly all: it is known which way they turn)
+                self.setdefault(c, []).append(q if s > 0 else q[::-1])
+                try:
+                    self.sure[c] = self.sure.get(c, 0) + 1
+                except AttributeError:
+                    self.sure = {c: 1}
+                return
         self.setdefault(c, []).append(_ccw(q))
 
     def lay(self, doc, layer, clip=None):
@@ -295,12 +312,14 @@ class Tones(dict):
                 if P:
                     doc.add(layer, Shape(_to_path(P), fill=c, evenodd=True))
                 continue
-            p = Path()
+            cmds, end = [], ("Z",)
             for r in L:
-                p.M(*r[0])
-                for q in r[1:]:
-                    p.L(*q)
-                p.Z()
+                cmds.append(("M", *r[0]))
+                cmds += [("L", x, y) for x, y in r[1:]]
+                cmds.append(end)
+            p = Path(cmds)
+            if len(L) > 40 and getattr(self, "sure", {}).get(c) == len(L):    # four corners each, and all turn the right way
+                p.note(4)
             doc.add(layer, Shape(p, fill=c))
 
 
@@ -380,23 +399,29 @@ def _facets(P, deep, h, long=0.10):
         bis = (n + o) / np.maximum(1 + dot, 0.12)[:, None]                    # along the mitre
         soft = dot > 0.86                                                     # only a bend
         mid = (n + o) / np.maximum(np.hypot(*(n + o).T), 1e-9)[:, None]
+        k = (((np.roll(p, -1, 0) - np.roll(bis, -1, 0) * deep) - (p - bis * deep)) * t).sum(1).tolist()
+        p, bis, n, mid, soft, L = (q.tolist() for q in (p, bis, n, mid, soft, L))
+        cos, sin = math.cos, math.sin
         for i in range(m):
             j = (i + 1) % m
-            a, e = p[i], p[j]
-            A, E = a - bis[i] * deep, e - bis[j] * deep
-            k = float(((E - A) * t[i]).sum())
-            if k <= 0:                                                        # it is used up before it gets so deep
-                A = E = a - bis[i] * deep * (L[i] / (L[i] - k))
-            u, w = mid[i] if soft[i] else n[i], mid[j] if soft[j] else n[i]
-            g0, turn = math.atan2(u[1], u[0]), math.atan2(u[0] * w[1] - u[1] * w[0], float(u @ w))
-            c = max(1, math.ceil(abs(turn) / 0.06), math.ceil(L[i] / (long * h)))
+            (ax, ay), (ex, ey), (bx, by), (fx, fy) = p[i], p[j], bis[i], bis[j]
+            l_, ki = L[i], k[i]
+            if ki <= 0:                                                       # it is used up before it gets so deep
+                s = l_ / (l_ - ki)
+                Ax = Ex = ax - bx * deep * s
+                Ay = Ey = ay - by * deep * s
+            else:
+                Ax, Ay, Ex, Ey = ax - bx * deep, ay - by * deep, ex - fx * deep, ey - fy * deep
+            (u0, u1), (w0, w1) = mid[i] if soft[i] else n[i], mid[j] if soft[j] else n[i]
+            g0, turn = math.atan2(u1, u0), math.atan2(u0 * w1 - u1 * w0, u0 * w0 + u1 * w1)
+            c = max(1, math.ceil(abs(turn) / 0.06), math.ceil(l_ / (long * h)))
+            dx, dy, Dx, Dy, e0, e1 = ex - ax, ey - ay, Ex - Ax, Ey - Ay, eps / l_ if soft[i] else 0, eps / l_ if soft[j] else 0
             for q in range(c):
-                f0 = q / c - (eps / L[i] if q or soft[i] else 0)
-                f1 = (q + 1) / c + (eps / L[i] if q < c - 1 or soft[j] else 0)
-                B = [a + (e - a) * f0, a + (e - a) * f1, A + (E - A) * f1, A + (E - A) * f0]
+                f0 = q / c - (eps / l_ if q else e0)
+                f1 = (q + 1) / c + (eps / l_ if q < c - 1 else e1)
+                x0, y0, x1, y1 = ax + dx * f0, ay + dy * f0, ax + dx * f1, ay + dy * f1
                 g = g0 + turn * (q + 0.5) / c
-                z = (B[0] + B[1]) / 2
-                yield [(float(x), float(y)) for x, y in B], math.cos(g), math.sin(g), float(z[0]), float(z[1])
+                yield [(x0, y0), (x1, y1), (Ax + Dx * f1, Ay + Dy * f1), (Ax + Dx * f0, Ay + Dy * f0)], cos(g), sin(g), (x0 + x1) / 2, (y0 + y1) / 2
 
 
 def _corners(P, h):
@@ -2241,6 +2266,8 @@ def bling_cover(rng, W, H, pal=None):
     lines = _three(rng)
     doc = _begin(W, H)
     glow = _behind(doc, rng, L.back, W, H, L)
+    if hasattr(glow, "ready"):                                                # (the frame is built round the page that is there)
+        glow.ready(doc)
     m = min(W, H)
     if L.edge == "carved":
         return _carved(doc, rng, L, lines, glow, W, H)

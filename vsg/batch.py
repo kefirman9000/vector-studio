@@ -11,6 +11,7 @@ import shutil
 import tempfile
 import threading
 
+from .unhurried import quietly
 from . import logos, valentines, holidays, params, tech, finance, cyber, maps, science, ai, sale, kids, eco, food, botanical, school, music, travel, sports, beauty, tools, gaming, cultures, kawaii, textures, retro, iso, infographics, calendars, planners, objects, cards, brand, geometric, fantasy, worksheets, wedding, posters, fields, fantasyfb, labels, zodiac, social, three_d, modern, elements, news, xmas, papercut, japan, flags, people_scenes, pop_figures, abstract_faces, characters, element_sets, spring_hol, casino, family, hobbies, retro3d, metal, graffiti, underground, bling, glitter, gangglit, holofoil, backgrounds, patterns, icons, ornaments, palettes, metadata, compliance
 from .export import to_svg, to_eps, render, EXPORT_SS
 from .core import Doc, Shape
@@ -185,6 +186,7 @@ def _fill_iso(doc, W, H, core="Isometric scene"):
             if getattr(sh, "width", None):
                 sh.width = sh.width * k
 
+@quietly
 def make_one(kind_mod, style, seed, W, H, mood, season=None, rp=None):
     """Build one design. rp: RenderParams (scale, density, stroke, colors...)."""
     season = pick_season(season, seed)

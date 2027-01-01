@@ -140,42 +140,31 @@ def refine(doc, style=""):
             if key in done:
                 sh.path = done[key][1]
                 continue
-            if not _long(c):
+            if (sh.path.known() or (None,))[0] == 4 or not _long(c):
                 done[key] = (sh.path, sh.path)
                 continue
-            new, sub, touched = [], [], False
-
-            def flush(closed):
-                nonlocal touched, sub
-                if not sub:
-                    return
-                r = None
-                if len(sub) >= 6:
+            new, touched, at, n = [], False, 0, len(c)                        # new: everything up to here as it was, and what was made smooth
+            i = 0
+            while i < n:
+                j = i + 1
+                while j < n and c[j][0] in "LC":
+                    j += 1
+                closed = j < n and c[j][0] == "Z"
+                if j - i >= 6:
+                    part = c[i:j]
                     # nothing to do where the points already lie close together
-                    x = [q[1][0] for q in sub]
-                    y = [q[1][1] for q in sub]
-                    if any(abs(a - b) + abs(e - f) > least for a, b, e, f in zip(x, x[1:], y, y[1:])) and any(_flat(a, b) for a, b in zip(sub, sub[1:])):
-                        r = _fix(sub, closed, lim, eps)
-                if r:
-                    new.extend(r)
-                    touched = True
-                else:
-                    new.append(("M", *sub[0][1]))
-                    new.extend(("C", *q[2], *q[1]) if q[0] == "C" else ("L", *q[1]) for q in sub[1:])
-                    if closed:
-                        new.append(("Z",))
-                sub = []
-            for q in c:
-                if q[0] == "M":
-                    flush(False)
-                    sub = [("M", (q[1], q[2]), None)]
-                elif q[0] == "L":
-                    sub.append(("L", (q[1], q[2]), None))
-                elif q[0] == "C":
-                    sub.append(("C", (q[5], q[6]), (q[1], q[2], q[3], q[4])))
-                else:
-                    flush(True)
-            flush(False)
+                    x = [q[-2] for q in part]
+                    y = [q[-1] for q in part]
+                    if any(abs(a - b) + abs(e - f) > least for a, b, e, f in zip(x, x[1:], y, y[1:])):
+                        sub = [("M", (x[0], y[0]), None)] + [("C", q[5:], q[1:5]) if q[0] == "C" else ("L", q[1:], None) for q in part[1:]]
+                        if any(_flat(a, b) for a, b in zip(sub, sub[1:])):
+                            r = _fix(sub, closed, lim, eps)
+                            if r:
+                                new += c[at:i]
+                                new += r
+                                touched, at = True, j + closed
+                i = j + closed
+            new += c[at:]
             p = Path(new) if touched else sh.path
             done[key] = (sh.path, p)
             sh.path = p

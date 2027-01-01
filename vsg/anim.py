@@ -225,23 +225,25 @@ def _interest(doc, side=240):
     return cx, cy, ex_, ey_
 
 
-def frame_for(mod, style, seed, W, H, mood, season, params, shape):
+def frame_for(mod, style, seed, W, H, mood, season, params, shape, made=None):
     """How to make a vertical or square video of this design: (canvas W, canvas H, crop window or None).
     The design laid out for the new shape is used when its subject sits near the middle and clear of the sides;
-    otherwise it is drawn on a roomier canvas and the window follows the subject (an off-centre torus gets centred)."""
+    otherwise it is drawn on a roomier canvas and the window follows the subject (an off-centre torus gets centred).
+    made: takes up the design that was drawn for it, by its size, so that it need not be drawn again."""
     w, h = shape_dims(W, H, shape)
     if shape == "wide":
         return w, h, None
     _load_cv()
     from . import batch
     try:
-        d = batch.make_one(mod, style, seed, w, h, mood, season, params)[0]
-        cx, cy, ex_, _ey = _interest(d)
+        made = {} if made is None else made
+        made[w, h] = batch.make_one(mod, style, seed, w, h, mood, season, params)
+        cx, cy, ex_, _ey = _interest(made[w, h][0])
         if abs(cx - 0.5) < 0.1 and ex_ < 0.06:
             return w, h, None
         gw = int(round(h * (3 / 4 if shape == "vertical" else 4 / 3)))     # roomier: 3:4 for vertical, 4:3 for square
-        g = batch.make_one(mod, style, seed, gw, h, mood, season, params)[0]
-        gx, gy, gex, _gey = _interest(g)
+        made[gw, h] = batch.make_one(mod, style, seed, gw, h, mood, season, params)
+        gx, gy, gex, _gey = _interest(made[gw, h][0])
         x0 = min(max(0, int(round(gx * gw - w / 2))), gw - w)
         # keep the roomy version only if the subject ends up nearer the middle and less cut off than before
         c2 = (x0 + w / 2) / gw
@@ -1031,13 +1033,25 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
     params, hurt = codec.split(params, press.home(batch.CATEGORIES[category][1].__name__, style), style, seed)
     hurt = codec.settle(hurt, rides, category, style, seed, W, H, mood, season, params) if hurt else None
     mod = batch.CATEGORIES[category][1]
+    made = {}
     if _bare:                                                    # the same video without a part of it (codec.py): nothing is chosen again
         W, H, frame = _bare[1]
     elif batch.CATEGORIES[category][0] == "pattern":
         W, H, frame = W, H, None                                 # patterns tile to fill any shape
     else:
-        W, H, frame = frame_for(mod, style, seed, W, H, mood, season, params, shape)
-    doc0, info0, meta0 = batch.make_one(mod, style, seed, W, H, mood, season, params)
+        W, H, frame = frame_for(mod, style, seed, W, H, mood, season, params, shape, made)
+    jewel = sway.jewels(style, params)                           # letters set with stones
+
+    def body():
+        """Such letters as bodies, not as a picture of some."""
+        from . import bling
+        tok = bling.SOLID.set(True)
+        try:
+            return batch.make_one(mod, style, seed, W, H, mood, season, params)
+        finally:
+            bling.SOLID.reset(tok)
+    solid = jewel and _cv2 is not None                           # (nearly always they are filmed as such: the picture is only made where it is needed)
+    doc0, info0, _meta = body() if solid else made.get((W, H)) or batch.make_one(mod, style, seed, W, H, mood, season, params)
     reframe(doc0, frame)
     from . import overlays
     ex = overlays.pick(extra, info0.get("season"), category, style)
@@ -1046,7 +1060,6 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
         ex = top + (f"+{ex}" if ex else "")
     if effect and effect != "none":                              # a picture effect (see vidfx) comes under the extra
         ex = f"fx:{effect}" + (f"+{ex}" if ex else "")
-    jewel = sway.jewels(style, params)                           # letters set with stones
     if motion in sway.SHOWS and not jewel:
         motion = "auto"
     if jewel and motion == "auto" and _logo_move(params, style, seed) == "still":
@@ -1061,14 +1074,10 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
         a, b = tile_frame(W, H, shape, ratio)
         k = math.sqrt(W * H / (a * b))
         W, H = int(round(a * k)), int(round(b * k))
-        doc0, info0, meta0 = batch.make_one(mod, style, seed, W, H, mood, season, params)
-    if jewel and _cv2 is not None and (camera in sway.TURNS or camera == "none"):      # as bodies, not as a picture of some
-        from . import bling
-        tok = bling.SOLID.set(True)
-        try:
-            doc0 = reframe(batch.make_one(mod, style, seed, W, H, mood, season, params)[0], frame)
-        finally:
-            bling.SOLID.reset(tok)
+        doc0, info0, _meta = batch.make_one(mod, style, seed, W, H, mood, season, params)
+    if solid and camera not in sway.TURNS and camera != "none":
+        doc0 = reframe((made.get((W, H)) or batch.make_one(mod, style, seed, W, H, mood, season, params))[0], frame)
+    made.clear()
     out_w, out_h = _out_size(size, doc0.width, doc0.height)      # same shape as the design (after framing)
     if camera == "tile":                                         # patterns tile, so they fill the frame of the chosen shape
         out_w, out_h = _out_size(size, *tile_frame(W, H, shape, ratio))

@@ -47,10 +47,22 @@ def _relief(H, k, x, y):
 class Shade:
     """The page is made when the word stands: its shadow falls on it."""
 
-    def __init__(o, doc, paint, first):
+    def __init__(o, doc, paint, first, ground=None):
+        """ground: the colour behind it all, as paint sets it. It is painted once, when the shadow is known (cast). A video has no such shadow."""
+        from .bling import SOLID
         o.paint, o.first = paint, first                                       # first: how many shapes of the wall lay there before
         o.many = None
-        o.put(doc, None)
+        if ground:
+            doc.background = ground
+        if SOLID.get():
+            o.put(doc, None)
+        else:
+            o.many = 0
+
+    def ready(o, doc):
+        """Paint it at once: something is to be put behind it, or nothing ever throws a shadow on it."""
+        if not o.many:
+            o.put(doc, None)
 
     def put(o, doc, dark):
         wall = doc.layer("Wall")
@@ -63,7 +75,7 @@ class Shade:
     def cast(o, doc, L=None):
         W, H = doc.width, doc.height
         if not doc.lit:
-            return
+            return o.ready(doc)
         from PIL import Image, ImageChops, ImageDraw, ImageFilter
         m = min(W, H)
         k = 300 / max(W, H)
@@ -122,7 +134,7 @@ def of_field(doc, field, back, cols, most=130):
             if p is not None:
                 doc.add("Wall", Shape(p, evenodd=True, fill=cols[k]))
         field.n = len(wall) - n
-    return Shade(doc, paint, first)
+    return Shade(doc, paint, first, cols[0])
 
 
 def lay(doc, rng, kind, W, H, L):
@@ -342,7 +354,7 @@ def _money(doc, G, W, H):
                 else:
                     col = mix(col, "#2E7A48", 0.30)
                 put([[at(u, v) for u, v in q] for q in R], mix("#04100A", col, 0.06 + 0.92 * lit))
-    return Shade(doc, paint, first)
+    return Shade(doc, paint, first, "#050806")
 
 
 def _lights(doc, G, W, H, C):
@@ -383,6 +395,12 @@ def _lights(doc, G, W, H, C):
             base.cast(doc)
             top.first += len(doc.layer("Wall")) - n
             top.cast(doc)
+
+        def ready(o, doc):
+            n = len(doc.layer("Wall"))
+            base.ready(doc)
+            top.first += len(doc.layer("Wall")) - n
+            top.ready(doc)
     return Both()
 
 
@@ -480,6 +498,12 @@ def _riches(doc, G, W, H, L):
             base.cast(doc)
             heap.first += len(doc.layer("Wall")) - n_
             heap.cast(doc)
+
+        def ready(o, doc):
+            n_ = len(doc.layer("Wall"))
+            base.ready(doc)
+            heap.first += len(doc.layer("Wall")) - n_
+            heap.ready(doc)
     return Both()
 
 

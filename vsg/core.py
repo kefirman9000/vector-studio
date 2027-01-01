@@ -7,15 +7,25 @@ Coordinates: origin at the top-left of the artboard, y grows downward.
 """
 import functools
 import math
+from operator import mul, sub
 
 KAPPA = 0.5522847498
 
 
 class Path:
-    __slots__ = ("cmds",)
+    __slots__ = ("cmds", "mark")
 
     def __init__(self, cmds=None):
         self.cmds = cmds or []
+
+    def note(self, longest=None):
+        """Remember that the hole rule holds here, so that it is not looked into again. longest: how many points its longest part has."""
+        self.mark = self.cmds, len(self.cmds), longest
+
+    def known(self):
+        """What was noted, as long as not a point was changed since: (longest part or None,), or None."""
+        m = getattr(self, "mark", None)
+        return (m[2],) if m and m[0] is self.cmds and m[1] == len(self.cmds) else None
 
     def M(self, x, y):
         self.cmds.append(("M", x, y)); return self
@@ -289,6 +299,8 @@ def guard_holes(shape):
     already right and are not touched. Very busy shapes (dot fields, confetti in one path) just get all their parts
     turned the same way, so they always fill solid."""
     p = shape.path
+    if p.known():
+        return
     n = 0
     for c in p.cmds:
         if c[0] == "M":
@@ -296,16 +308,39 @@ def guard_holes(shape):
             if n == 2:
                 break
     else:
+        p.note()
         return                                           # one part only
-    cs = _contours(p)
-    polys = [pts for _, pts in cs]
-    areas = [_area(pts) if len(pts) > 2 else 0.0 for pts in polys]
+    cs, polys, areas = [], [], []
+    for c in p.cmds:
+        if c[0] == "M":
+            cur = [c]
+            cs.append(cur)
+        elif cs:
+            cur.append(c)
+    for sp in cs:
+        pts = []
+        for c in sp:
+            if len(c) == 3:
+                pts.append(c[1:])
+            elif len(c) == 7:
+                pts += (c[1:3], c[3:5], c[5:])
+            elif c[0] != "Z":
+                pts += [(c[i], c[i + 1]) for i in range(1, len(c), 2)]
+        polys.append(pts)
+        if len(pts) > 2:
+            X, Y = zip(*pts)
+            areas.append(sum(map(sub, map(mul, X, Y[1:] + Y[:1]), map(mul, X[1:] + X[:1], Y))) / 2)
+        else:
+            areas.append(0.0)
     many = len(cs) > HOLE_GUARD_MAX
+    if many and min(areas) >= 0:                                               # all turn the right way already
+        p.note()
+        return
     boxes = None if many else [(min(x for x, _ in q), min(y for _, y in q), max(x for x, _ in q), max(y for _, y in q)) if q else
                                (0, 0, 0, 0) for q in polys]
     changed = False
     out = []
-    for i, (sp, pts) in enumerate(cs):
+    for i, (sp, pts) in enumerate(zip(cs, polys)):
         if len(pts) < 3 or areas[i] == 0:
             out += sp
             continue
@@ -324,6 +359,8 @@ def guard_holes(shape):
             out += sp
     if changed:
         shape.path = Path(out)
+    elif p.cmds and p.cmds[0][0] == "M":
+        p.note()
 
 
 # ---------------------------------------------------------------- geometry

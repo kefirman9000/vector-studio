@@ -506,7 +506,9 @@ def _room(d, W, H, doc=None):
     r = drank.RAMP[d["colour"]]
     mist = MIST.get(d["colour"]) or [mix(r[0], "#000000", 0.6), mix(r[0], r[1], 0.4), r[1], r[2], r[4], r[5]]
     L = SimpleNamespace(page=None, mist=mist, edge="full", metal="gold", stone="diamond", st=bling.STONE["diamond"], mt=bling.METAL["gold"])
-    bling._behind(q, random.Random(d["seed"]), d["room"], W, H, L)
+    wall = bling._behind(q, random.Random(d["seed"]), d["room"], W, H, L)
+    if hasattr(wall, "ready"):
+        wall.ready(q)
     _ROOMS.clear()
     _ROOMS[key] = (getattr(q, "field", None), q.background)
     return _ROOMS[key]

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.357.0
+
+- **Bling lettering is made in about half the time, and looks exactly the same.** Measured over 24 styles: 289 seconds before, 144 now. Not a point, color or shade was left out: every design was compared with the one made before, number by number, and video frames point by point.
+  - Most styles take half as long, some a third (Diamond letters 9.4 to 3.4 seconds, Bars 10.8 to 3.3).
+  - **Videos of bling start much sooner**: the design was drawn twice before filming, now once. Heads in videos are also worked out more than twice as fast.
+  - Two heads back to back, and a crew of three: what is mirrored is no longer worked out twice.
+- **Most other genres are a little faster too**, a third on average, because the same work was saved there.
+
 ## 1.356.0
 
 - **A category of its own: Holographic foil.** Next to the foil effects of 1.352.0, 15 styles that shimmer in videos:

@@ -17,39 +17,55 @@ def _few(P, at, tol):
     n, lo, hi = len(P), at[:-1], at[1:] - 1
     keep = np.zeros(n, bool)
     keep[lo] = keep[hi] = True
-    who = np.repeat(np.arange(len(lo)), hi - lo + 1)
-    D = ((P - P[lo][who]) ** 2).sum(1)                                        # (a ring begins where it ends: cut it at the point farthest away)
-    a, b = lo, hi
-    live = np.ones(len(a), bool)
-    first = True
+    x, y = P[:, 0].copy(), P[:, 1].copy()
+    m = hi - lo + 1
+    dx, dy = x - np.repeat(x[lo], m), y - np.repeat(y[lo], m)                 # (a ring begins where it ends: cut it at the point farthest away)
+    dx *= dx; dy *= dy
+    dx += dy
+    a, b, D, limit = lo, hi, dx, 0
     while len(a):
         m = b - a + 1
         off = np.concatenate([[0], np.cumsum(m)])
-        seg = np.repeat(np.arange(len(a)), m)
-        i = np.arange(off[-1]) - off[:-1][seg] + a[seg]
-        if first:
-            d = D[i]
+        i = np.arange(off[-1]) + np.repeat(a - off[:-1], m)
+        if D is not None:
+            d, D = D[i], None
         else:
-            A, V = P[a][seg], (P[b] - P[a])[seg]
-            L = (V * V).sum(1)
-            t = np.clip(((P[i] - A) * V).sum(1) / np.where(L > 0, L, 1), 0, 1)
-            d = ((P[i] - A - V * t[:, None]) ** 2).sum(1)
+            xa, ya = x[a], y[a]
+            vx, vy = x[b] - xa, y[b] - ya
+            L = vx * vx + vy * vy
+            L = np.where(L > 0, L, 1)
+            px, py, vx, vy = x[i], y[i], np.repeat(vx, m), np.repeat(vy, m)
+            px -= np.repeat(xa, m); py -= np.repeat(ya, m)
+            t = px * vx
+            t += py * vy
+            t /= np.repeat(L, m)
+            np.maximum(t, 0, out=t); np.minimum(t, 1, out=t)
+            vx *= t; vy *= t
+            px -= vx; py -= vy
+            px *= px; py *= py
+            px += py
+            d = px
         top = np.maximum.reduceat(d, off[:-1])
-        hit = np.flatnonzero((d == top[seg]) & (top[seg] > (0 if first else tol * tol)))
-        s, k = np.unique(seg[hit], return_index=True)
-        mid = i[hit[k]]
+        hit = np.flatnonzero(d == np.repeat(np.where(top > limit, top, -1.0), m))
+        s = np.searchsorted(off, hit, "right") - 1
+        new = np.ones(len(s), bool)                                           # (of equals the first)
+        new[1:] = s[1:] != s[:-1]
+        s, mid = s[new], i[hit[new]]
         keep[mid] = True
         a, b = np.concatenate([a[s], mid]), np.concatenate([mid, b[s]])
         live = b - a > 1
         a, b = a[live], b[live]
-        first = False
+        limit = tol * tol
     return keep
 
 
 def paths(all_, tol, least=10):
     """Thin the outlines of these paths, where they are: rings of straight lines with at least so many points."""
-    rings, pts, at = [], [], [0]
+    rings, X, Y, at = [], [], [], [0]
     for p in all_:
+        long = (p.known() or (None,))[0]
+        if long is not None and long < least:                                 # (thousands of little pieces)
+            continue
         C, i, n = p.cmds, 0, len(p.cmds)
         while i < n:
             if C[i][0] != "M":
@@ -60,26 +76,31 @@ def paths(all_, tol, least=10):
                 j += 1
             if j < n and C[j][0] == "Z" and j - i >= least:
                 rings.append((p, i, j))
-                pts += [c[1:] for c in C[i:j]]
-                pts.append(C[i][1:])
-                at.append(len(pts))
+                _op, u, v = zip(*C[i:j], C[i])
+                X += u
+                Y += v
+                at.append(len(X))
             i = max(j, i + 1)
     if not rings:
         return
     at = np.array(at)
-    keep = _few(np.array(pts, float), at, tol)
+    keep = _few(np.stack([np.array(X, float), np.array(Y, float)], 1), at, tol)
     new = {}
-    for (p, i, j), a, b in zip(rings, at[:-1], at[1:] - 1):
+    for (p, i, j), a, b in zip(rings, at[:-1].tolist(), (at[1:] - 1).tolist()):
         k = np.flatnonzero(keep[a:b])
         if len(k) >= 3:
-            new.setdefault(id(p), (p, []))[1].append((i, j, k))
+            new.setdefault(id(p), (p, []))[1].append((i, j, k.tolist()))
     for p, L in new.values():
         C, out, z = p.cmds, [], 0
         for i, j, k in L:
             out += C[z:i]
-            out += [C[i + q] for q in k]
+            if len(k) == j - i:
+                out += C[i:j]
+            else:
+                out += [C[i + q] for q in k]
             z = j
-        p.cmds = out + C[z:]
+        out += C[z:]
+        p.cmds = out
 
 
 def drawing(doc):

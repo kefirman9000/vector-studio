@@ -10,9 +10,42 @@ def _len(a):
     return np.sqrt(np.einsum("ij,ij->i", a, a))
 
 
+def _far(x, y, z):
+    """The length of (x, y, z), three rows that may be used up for it. (Added in the order in which einsum does it, so that not a bit of it changes.)"""
+    x *= x; y *= y; z *= z
+    if x.dtype == F32:
+        x += y; x += z
+    else:
+        x += z; x += y
+    return np.sqrt(x, out=x)
+
+
+MANY = 8192                                                                            # so many places at a time stay in the processor's own memory
+
+
+def _parts(f):
+    """f, but a few thousand places at a time: the same numbers, sooner."""
+    def g(p):
+        n = len(p)
+        if n <= MANY * 1.5:
+            return f(p)
+        return np.concatenate([f(p[i:i + MANY]) for i in range(0, n, MANY)])
+    return g
+
+
 def smin(a, b, k):
-    h = np.clip(0.5 + 0.5 * (b - a) / k, 0, 1)
-    return b * (1 - h) + a * h - k * h * (1 - h)
+    h = b - a
+    if not isinstance(h, np.ndarray) or h.ndim == 0 or h.dtype.kind != "f":
+        h = np.clip(0.5 + 0.5 * h / k, 0, 1)
+        return b * (1 - h) + a * h - k * h * (1 - h)
+    h *= 0.5; h /= k; h += 0.5
+    np.maximum(h, 0, out=h); np.minimum(h, 1, out=h)
+    u = 1 - h
+    out = b * u
+    out += a * h
+    h *= k; h *= u
+    out -= h
+    return out
 
 
 def smax(a, b, k):
@@ -20,20 +53,35 @@ def smax(a, b, k):
 
 
 def ell(p, c, r, rot=None):
-    q = p - V(*c).astype(F32)
     if rot is not None:
-        q = q @ rot.astype(F32)
-    r = V(*r).astype(F32)
-    k0 = _len(q / r); k1 = _len(q / (r * r)) + 1e-9
-    return k0 * (k0 - 1) / k1
+        p = (p - V(*c).astype(F32)) @ rot.astype(F32)
+        c = (0.0, 0.0, 0.0)
+    c, r = V(*c).astype(F32), V(*r).astype(F32)
+    rr = r * r
+    q = [p[:, i] - c[i] for i in (0, 1, 2)]
+    k0 = _far(*(q[i] / r[i] for i in (0, 1, 2)))
+    for i in (0, 1, 2):
+        q[i] /= rr[i]
+    k1 = _far(*q)
+    k1 += 1e-9
+    u = k0 - 1
+    u *= k0
+    u /= k1
+    return u
 
 
 def cone(p, a, b, r1, r2):
     a, b = V(*a).astype(F32), V(*b).astype(F32)
     ba = b - a
-    pa = p - a
-    h = np.clip((pa @ ba) / (ba @ ba), 0, 1)
-    return _len(pa - h[:, None] * ba) - (r1 + (r2 - r1) * h)
+    pa = (np.ravel(p) - np.tile(a, len(p))).reshape(-1, 3)
+    h = pa @ ba
+    h /= ba @ ba
+    np.maximum(h, 0, out=h); np.minimum(h, 1, out=h)
+    d = _far(*(pa[:, i] - h * ba[i] for i in (0, 1, 2)))
+    h *= r2 - r1
+    h += r1
+    d -= h
+    return d
 
 
 def rx(a):
@@ -181,17 +229,45 @@ def _kept(date):
 
 def _grid(p, G, low, cell, n):
     """A grid read softly: a curve through 27 places, so that no cell shows."""
-    q = np.clip((p - low) / F32(cell), 1, (n - 3).astype(F32))
-    i = np.round(q).astype(np.int64)
-    t = q - i
-    W = [0.5 * (0.5 - t) ** 2, 0.75 - t * t, 0.5 * (0.5 + t) ** 2]
-    k = (i[:, 0] * n[1] + i[:, 1]) * n[2] + i[:, 2]
-    a, b, out = n[1] * n[2], n[2], 0
+    cell, k, W = F32(cell), 0, []
+    step = (int(n[1] * n[2]), int(n[2]), 1)
+    for a in (0, 1, 2):
+        q = p[:, a] - low[a]
+        q /= cell
+        np.maximum(q, F32(1), out=q); np.minimum(q, F32(n[a] - 3), out=q)
+        i = np.round(q)
+        t = q.astype(float)
+        t -= i
+        k = k + i.astype(np.int64) * step[a]
+        W.append((0.5 * (0.5 - t) ** 2, 0.75 - t * t, 0.5 * (0.5 + t) ** 2))
+    X, Y, Z = W
+    N = len(p)
+    c, g, u, v, out = np.empty(N, np.int64), np.empty(N, G.dtype), np.empty(N), np.empty(N), np.zeros(N)
     for x in (0, 1, 2):
         for y in (0, 1, 2):
-            c = k + (x - 1) * a + (y - 1) * b
-            out = out + W[x][:, 0] * W[y][:, 1] * (G[c - 1] * W[0][:, 2] + G[c] * W[1][:, 2] + G[c + 1] * W[2][:, 2])
+            np.add(k, (x - 1) * step[0] + (y - 1) * step[1] - 1, out=c)
+            G.take(c, out=g, mode="clip"); np.multiply(g, Z[0], out=u)
+            for z in (1, 2):
+                c += 1
+                G.take(c, out=g, mode="clip"); np.multiply(g, Z[z], out=v)
+                u += v
+            np.multiply(X[x], Y[y], out=v)
+            v *= u
+            out += v
     return out
+
+
+def _past(p, low, cell, n):
+    """How far outside a grid every place is."""
+    cell, out = F32(cell), []
+    for a in (0, 1, 2):
+        q = p[:, a] - low[a]
+        q /= cell
+        m = np.maximum(1 - q, q - np.int64(n[a] - 3).astype(float))
+        out.append(np.maximum(m, 0, out=m))
+    d = _far(*out)
+    d *= cell
+    return d
 
 
 def _form(p, date=None):
@@ -216,19 +292,20 @@ def _form(p, date=None):
     if _FORM[0] is None:
         return None
     G, low, cell, n = _FORM[0]
-    q = (p - low) / F32(cell)
-    d = _grid(p, G, low, cell, n) + _len(np.maximum(np.maximum(1 - q, q - (n - 3)), 0)) * F32(cell)
+    d = _grid(p, G, low, cell, n) + _past(p, low, cell, n)
     G, low, cell, n = _FORM[2]                                                               # close to the face: the finer one
-    q = (p - low) / F32(cell)
-    w = np.clip((np.minimum(q - 2, n - 4 - q).min(1)) / 8, 0, 1) * np.clip((0.036 - np.abs(d)) / 0.012, 0, 1)
-    on = np.nonzero(w > 0)[0]
+    on = np.nonzero(np.abs(d) < 0.036)[0]
     if len(on):
-        d[on] = d[on] * (1 - w[on]) + _grid(p[on], G, low, cell, n) * w[on]
+        q = (p[on] - low) / F32(cell)
+        w = np.clip((np.minimum(q - 2, n - 4 - q).min(1)) / 8, 0, 1) * np.clip((0.036 - np.abs(d[on])) / 0.012, 0, 1)
+        k = w > 0
+        on, w = on[k], w[k]
+    if len(on):
+        d[on] = d[on] * (1 - w) + _grid(p[on], G, low, cell, n) * w
     G, low, cell, n = _FORM[1]                                                               # the ear, the same on both sides
     m = p.copy()
     m[:, 0] = np.abs(m[:, 0])
-    q = (m - low) / F32(cell)
-    far = _len(np.maximum(np.maximum(1 - q, q - (n - 3)), 0)) * F32(cell)
+    far = _past(m, low, cell, n)
     on = np.nonzero(far < np.maximum(d, 0) + 0.04)[0]
     if len(on):
         d[on] = smin(d[on], _grid(m[on], G, low, cell, n) + far[on], 0.034)
@@ -286,21 +363,39 @@ def _moved(p, shape):
         import base64
         import zlib
         a = np.frombuffer(zlib.decompress(base64.b64decode(h.MOVED[shape])), np.int8).reshape(3, *h.MOVE_SIZE)
-        _MOVED[shape] = (a.astype(F32) / 1000).reshape(3, -1)
-    G, n = _MOVED[shape], h.MOVE_SIZE
-    q = p - V(*h.MOVE_LOW).astype(F32)
-    q[:, 0] = np.abs(p[:, 0])
-    q = np.clip(q / F32(h.MOVE_CELL), 0, V(n[0] - 1.001, n[1] - 1.001, n[2] - 1.001).astype(F32))
-    i = q.astype(np.int32)
-    f = q - i
-    at, w = (i[:, 0] * n[1] + i[:, 1]) * n[2] + i[:, 2], np.zeros((3, len(p)), F32)
+        o = np.pad((a == 0).all(0), [(0, 1)] * 3, "edge")                                     # the cells at whose corners nothing moves
+        o = o[:-1, :-1, :-1] & o[1:, :-1, :-1] & o[:-1, 1:, :-1] & o[1:, 1:, :-1] & o[:-1, :-1, 1:] & o[1:, :-1, 1:] & o[:-1, 1:, 1:] & o[1:, 1:, 1:]
+        _MOVED[shape] = (a.astype(F32) / 1000).reshape(3, -1), o.ravel()
+    G, still = _MOVED[shape]
+    n, at, F = h.MOVE_SIZE, 0, []
+    for a in (0, 1, 2):
+        q = (np.abs(p[:, 0]) if a == 0 else p[:, a] - F32(h.MOVE_LOW[a]))
+        q = q / F32(h.MOVE_CELL)
+        np.maximum(q, 0, out=q); np.minimum(q, F32(n[a] - 1.001), out=q)
+        i = q.astype(np.int32)
+        at = at * n[a] + i
+        F.append(q - i)
+    at = at.astype(np.int64)
+    on = np.nonzero(~still.take(at))[0]                                                      # the others stay where they are
+    out = p.copy()
+    if not len(on):
+        return out
+    at, w = at[on], np.zeros((3, len(on)), F32)
+    F = [(1 - f, f) for f in (f[on] for f in F)]
+    g, u = np.empty(len(on), F32), np.empty(len(on))
     for a in (0, 1):
         for b in (0, 1):
+            e = F[0][a] * F[1][b]
             for c in (0, 1):
-                w += G[:, at + (a * n[1] + b) * n[2] + c] * ((f[:, 0] if a else 1 - f[:, 0]) * (f[:, 1] if b else 1 - f[:, 1]) * (f[:, 2] if c else 1 - f[:, 2]))
-    w = w.T
-    w[:, 0] *= np.sign(p[:, 0])
-    return p - w
+                k, m = at + ((a * n[1] + b) * n[2] + c), e * F[2][c]
+                for i in (0, 1, 2):
+                    G[i].take(k, out=g, mode="clip")
+                    np.multiply(g, m, out=u)
+                    w[i] += u
+    w[0] *= np.sign(p[on, 0])
+    for i in (0, 1, 2):
+        out[on, i] -= w[i]
+    return out
 
 
 def reference_head(p, shape="ultimate"):
@@ -585,17 +680,39 @@ class Block:
         self.G, self.step = G.ravel(), (self.n[1] * self.n[2], self.n[2])
 
     def __call__(self, p):
-        q = (p - self.LO.astype(F32)) / F32(self.CELL)
-        far = np.maximum(np.maximum(-q, q - (self.n - 1.001)), 0).max(1) * F32(self.CELL)   # outside the block: at least that far away
-        q = np.clip(q, 0, (self.n - 1.001).astype(F32))
-        i = q.astype(np.int64)
-        t = q - i
+        cell, k, far, T = F32(self.CELL), 0, None, []
+        for a in (0, 1, 2):
+            q = p[:, a] - F32(self.LO[a])
+            q /= cell
+            m = np.maximum(-q, q - (self.n[a] - 1.001))                                    # outside the block: at least that far away
+            far = m if far is None else np.maximum(far, m, out=far)
+            np.maximum(q, 0, out=q); np.minimum(q, F32(self.n[a] - 1.001), out=q)
+            i = q.astype(np.int64)
+            k = k * self.n[a] + i
+            T.append(q - i)
+        np.maximum(far, 0, out=far)
+        far *= cell
         a, b = self.step
-        k = i[:, 0] * a + i[:, 1] * b + i[:, 2]
-        G, x, y, z = self.G, t[:, 0], t[:, 1], t[:, 2]
-        lo = (G[k] * (1 - z) + G[k + 1] * z) * (1 - y) + (G[k + b] * (1 - z) + G[k + b + 1] * z) * y
-        hi = (G[k + a] * (1 - z) + G[k + a + 1] * z) * (1 - y) + (G[k + a + b] * (1 - z) + G[k + a + b + 1] * z) * y
-        return lo * (1 - x) + hi * x + far
+        G, (x, y, z) = self.G, T
+        x1, y1, z1, g, v, c = 1 - x, 1 - y, 1 - z, np.empty(len(k), F32), np.empty(len(k)), np.empty(len(k), np.int64)
+
+        def line(j):
+            G.take(np.add(k, j, out=c), out=g, mode="clip")
+            u = g * z1
+            G.take(np.add(c, 1, out=c), out=g, mode="clip")
+            u += np.multiply(g, z, out=v)
+            return u
+
+        def side(j):
+            lo, hi = line(j), line(j + b)
+            lo *= y1; hi *= y
+            lo += hi
+            return lo
+        lo, hi = side(0), side(a)
+        lo *= x1; hi *= x
+        lo += hi
+        lo += far
+        return lo
 
 
 _BLOCKS = {}
@@ -627,7 +744,8 @@ def look(f, R, rot=np.eye(3), scale=1.0, at=(0, 0), steps=70, near=1.8, light=(-
     sh = X.shape
     M = rot.astype(F32)
     true = lambda q: f(q @ M)
-    fast = block(key, f) if key else f
+    f = _parts(f)
+    fast = _parts(block(key, f)) if key else f
     g = lambda q: fast(q @ M)                                                                # turns the thing, not the camera
     P = np.stack([X.ravel(), Y.ravel(), np.full(X.size, near)], 1).astype(F32)
     hit = np.zeros(len(P), bool)

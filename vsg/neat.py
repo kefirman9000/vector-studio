@@ -3,6 +3,7 @@ curves, and the shapes stand in named groups instead of one long list. Used for 
 import numpy as np
 
 from .core import Doc, Path, Shape
+from .unhurried import quietly
 
 LEVELS = {"neat": "Tidy (recommended)", "few": "Fewest shapes (joins same colors)", "raw": "As drawn"}
 _PLAIN = {"art": "Artwork", "tunnel": "Artwork", "pixels": "Artwork", "shapes": "Shapes", "x": "Artwork"}
@@ -666,6 +667,7 @@ def _covers(s, W, H):
     return b[0] <= 0 and b[1] <= 0 and b[2] >= W and b[3] >= H
 
 
+@quietly
 def tidy(doc, level="neat"):
     """A copy of the design with a neater file. Nothing that can be seen changes."""
     if level not in ("neat", "few"):

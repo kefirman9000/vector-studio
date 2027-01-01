@@ -1,5 +1,6 @@
 """The reference head (vsg/sculpt.py), cast in metal, for the bling lettering: with iced or dark glasses or without, a crown, a beanie or a bandana, a heavy chain.
 It stands behind the word. In a picture it is made of flat shapes; in a video it is worked out for every frame, and turns with the word (bling3d.py)."""
+import copy
 import math
 
 import numpy as np
@@ -106,8 +107,8 @@ def _links(p, shape):
     d = np.full(len(p), 9.0, F32)
     for i in (-1, 0, 1):
         j = (k + i) % len(at)
-        q = p - at[j]
-        u, v, w = (q * t[j]).sum(1), (q * side[j]).sum(1), (q * out[j]).sum(1)
+        x, y, z = (p[:, a] - at[j, a] for a in (0, 1, 2))
+        u, v, w = (x * m[j, 0] + y * m[j, 1] + z * m[j, 2] for m in (t, side, out))
         ring = np.abs(np.hypot(np.maximum(np.abs(u) - 0.016, 0), v) - 0.037)
         d = np.minimum(d, np.hypot(ring, w) - 0.0165)
     return d * 0.8
@@ -189,14 +190,78 @@ class Bust:
             out.append(_links(p, o.c["bh_shape"]))
         return np.stack(out)
 
+    def nearest(o, p):
+        """solids(p).min(0), the same number for every place, but what is worn is only worked out where it could be nearer than the skin."""
+        skin = S.reference_head(p, o.c["bh_shape"])
+        d, y = skin.copy(), p[:, 1]
+        under = F32(1e-3)                                                     # (so much room for rounding)
+
+        def lay(least, f):
+            """f(places, their skin), nowhere less than least."""
+            on = np.nonzero(least - under < d)[0]
+            if len(on) > 0.85 * len(d):
+                np.minimum(d, f(p, skin), out=d)
+            elif len(on):
+                d[on] = np.minimum(d[on], f(p[on], skin[on]))
+
+        def box(lo, hi):
+            """How far it is to a box that is the same at both sides."""
+            u = [np.maximum(np.maximum(lo[i] - q, q - hi[i]), 0) for i, q in enumerate((np.abs(p[:, 0]), y, p[:, 2]))]
+            return np.sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2])
+        if FRAME in o.kinds:
+            far = box((0.0, -0.115, 0.42), (0.40, 0.185, 0.62))               # the glasses themselves: only near them they are not a plain box
+            arm = box((0.366, 0.080, -0.225), (0.514, 0.138, 0.535)) * 0.45 - 0.0105
+            lay(np.where(far < 0.125, -9.0, np.minimum(far + 0.01, arm)) - 0.004, lambda p, _s: S.shades(p, o.glasses == "clear", 0.004))
+        if NECK in o.kinds:
+            at = _laid(o.c["bh_shape"])[0]
+            lo, hi = at.min(0), at.max(0)
+            u = [np.maximum(np.maximum(lo[i] - p[:, i], p[:, i] - hi[i]), 0) for i in (0, 1, 2)]
+            lay(0.8 * (np.sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]) - 0.070), lambda p, _s: _links(p, o.c["bh_shape"]))
+        if BEARD in o.kinds:
+            lay(np.maximum(skin - 0.053, 0.8 * np.maximum(y - 0.121, -0.751 - y)), S.beard)
+        if HAIR in o.kinds:
+            lay(-0.39 - y, lambda p, s: S.hair(p, "buzz" if o.grown == "buzz" or o.worn == "crown" else "swept", s))
+        if o.worn == "crown":
+            got = _crown(p)
+            np.minimum(d, got[0], out=d)
+            np.minimum(d, _crown_gems(p, got), out=d)
+        elif o.worn != "none":
+            np.minimum(d, (_beanie if o.worn == "beanie" else _bandana)(p, skin), out=d)
+        return d
+
+    def _seen(o, see, R, M, size, at, lamp):
+        """In a picture the one at the left is the one at the right, mirrored: what was already looked at is not looked at again."""
+        X, Y, was = (R.X[0] - at[0]) / size, (R.Y[:, 0] - at[1]) / size, getattr(o, "was", None)
+        if was and was[0] == (size, lamp) and np.array_equal(was[1], M) and np.array_equal(was[3], Y):
+            A, got = was[2], was[4]
+            way = np.argsort(A)
+            k = way[np.clip(np.searchsorted(A, X - 1e-7, sorter=way), 0, len(A) - 1)]
+            new = np.nonzero(np.abs(A[k] - X) > 1e-7)[0]
+            if len(new) < 0.5 * len(X):
+                out = {n: q[:, k].copy() for n, q in got.items()}
+                edge = len(X) // 2
+                for on in (new[new < edge], new[new >= edge]):                # a few columns at the sides are new
+                    if len(on):
+                        i, j = (0, max(10, on[-1] + 1)) if on[0] < edge else (min(len(X) - 10, on[0]), len(X))
+                        part = copy.copy(R)
+                        part.X, part.Y = R.X[:, i:j], R.Y[:, i:j]
+                        more = see(part)
+                        for n in out:
+                            out[n][:, on] = more[n][:, on - i]
+                return out
+        got = see(R)
+        o.was = (size, lamp), M, X, Y, got
+        return got
+
     def field(o, R, M, size, at, lamp, live):
         """(which material every place is, how far along its row of colours) on a part R of the page."""
-        whole = lambda p: o.solids(p).min(0)
+        whole = o.nearest
         if live and o.key not in S._BLOCKS:
             if len(S._BLOCKS) > 11:
                 S._BLOCKS.clear()
             S._BLOCKS[o.key] = Body(whole)
-        got = S.look(whole, R, M, size, at, light=(0.55 * lamp, 0.65, 0.62), key=o.key if live else None, fine=12, steps=90)
+        see = lambda R: S.look(whole, R, M, size, at, light=(0.55 * lamp, 0.65, 0.62), key=o.key if live else None, fine=12, steps=90)
+        got = see(R) if live else o._seen(see, R, M, size, at, lamp)
         on, p = got["mask"], got["at"]
         w = np.full(on.shape, -1)
         v = np.zeros(on.shape, F32)

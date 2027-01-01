@@ -62,41 +62,49 @@ def _grid(W, H, fine=230):
 _TURN = {1: ((3, 0),), 2: ((0, 1),), 3: ((3, 1),), 4: ((1, 2),), 5: ((3, 0), (1, 2)), 6: ((0, 2),), 7: ((3, 2),), 8: ((2, 3),), 9: ((2, 0),), 10: ((0, 1), (2, 3)), 11: ((2, 1),), 12: ((1, 3),), 13: ((1, 0),), 14: ((0, 3),)}
 
 
+_A, _B = (np.array([[(_TURN[c][q][w] if c in _TURN and len(_TURN[c]) > q else -1) for c in range(16)] for q in (0, 1)]) for w in (0, 1))
+
+
 def _over(F, level):
     """The rings round everything higher than level: [[(column, row)]]."""
     F = np.pad(F, 1, constant_values=level - 1e-3)
     B = F > level
     C = B[:-1, :-1] * 1 + B[:-1, 1:] * 2 + B[1:, 1:] * 4 + B[1:, :-1] * 8
-    J, I = np.nonzero((C > 0) & (C < 15))
-    if not len(J):
+    at = np.flatnonzero((C > 0) & (C < 15))
+    if not len(at):
         return []
-    G = F.tolist()
-    nxt, at = {}, {}
+    c, wide = C.ravel()[at], F.shape[1]
+    J, I = np.divmod(at, C.shape[1])
+    two = np.flatnonzero((c == 5) | (c == 10))                                # (a saddle: two lines pass through it)
+    a, b, j, i = _A[0][c], _B[0][c], J, I
+    if len(two):
+        put = two + 1
+        a, b = np.insert(a, put, _A[1][c[two]]), np.insert(b, put, _B[1][c[two]])
+        j, i = np.insert(J, put, J[two]), np.insert(I, put, I[two])
 
-    def cross(side, j, i):
-        if side == 0 or side == 2:
-            j += side == 2
-            key = (0, j, i)
-            if key not in at:
-                a, b = G[j][i], G[j][i + 1]
-                at[key] = (i + (level - a) / (b - a) - 1, j - 1)
-        else:
-            i += side == 1
-            key = (1, j, i)
-            if key not in at:
-                a, b = G[j][i], G[j + 1][i]
-                at[key] = (i - 1, j + (level - a) / (b - a) - 1)
-        return key
-    for j, i, c in zip(J.tolist(), I.tolist(), C[J, I].tolist()):
-        for a, b in _TURN[c]:
-            nxt[cross(a, j, i)] = cross(b, j, i)
-    rings = []
-    while nxt:
-        k, _v = next(iter(nxt.items()))
+    def side(q):
+        """A number for the side q of each cell: twice the place of its first corner, one more if it goes down."""
+        down = (q == 1) | (q == 3)
+        return ((j + (q == 2)) * wide + i + (q == 1)) * 2 + down
+    A, N = side(a), len(a)
+    slot = np.full(2 * F.size, -1, np.int64)
+    slot[A] = np.arange(N)
+    after = slot[side(b)].tolist()
+    down, k = (A & 1).astype(bool), A >> 1
+    f = F.ravel().astype(float)
+    p = f[k]
+    t = (float(level) - p) / (f[np.where(down, k + wide, k + 1)] - p)
+    j, i = np.divmod(k, wide)
+    P = list(zip(np.where(down, i - 1, i + t - 1).tolist(), np.where(down, j + t - 1, j - 1).tolist()))
+    done, rings = [False] * N, []
+    for s in range(N):
+        if done[s]:
+            continue
         ring = []
-        while k in nxt:
-            ring.append(at[k])
-            k = nxt.pop(k)
+        while s >= 0 and not done[s]:
+            done[s] = True
+            ring.append(P[s])
+            s = after[s]
         if len(ring) > 3:
             rings.append(ring)
     return rings
@@ -105,24 +113,23 @@ def _over(F, level):
 def _path(rings, back):
     """The rings as smooth curves on the page."""
     x0, y0, s = back
-    p = Path()
-    done = False
+    cmds = []
     for r in rings:
+        u, v = r[0]
         q = [r[0]]
-        for a in r[1:]:
-            if abs(a[0] - q[-1][0]) + abs(a[1] - q[-1][1]) > 0.9:
+        for a in r:
+            if abs(a[0] - u) + abs(a[1] - v) > 0.9:
+                u, v = a
                 q.append(a)
         if len(q) < 4:
             continue
-        q = [(x0 + u * s, y0 + v * s) for u, v in q]
-        n = len(q)
-        p.M(*q[0])
-        for i in range(n):
-            a, b, c, d = q[i - 1], q[i], q[(i + 1) % n], q[(i + 2) % n]
-            p.C(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1])
-        p.Z()
-        done = True
-    return p if done else None
+        X, Y = [x0 + u * s for u, _v in q], [y0 + v * s for _u, v in q]
+        cmds.append(("M", X[0], Y[0]))
+        X2, Y2 = X[1:] + X[:1], Y[1:] + Y[:1]
+        cmds += [("C", bx + (cx - ax) / 6, by + (cy - ay) / 6, cx - (dx - bx) / 6, cy - (dy - by) / 6, cx, cy)
+                 for ax, ay, bx, by, cx, cy, dx, dy in zip(X[-1:] + X, Y[-1:] + Y, X, Y, X2, Y2, X2[1:] + X2[:1], Y2[1:] + Y2[:1])]
+        cmds.append(("Z",))
+    return Path(cmds) if cmds else None
 
 
 def _bands(doc, layer, F, back, cols, most=60):
