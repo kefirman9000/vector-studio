@@ -11,7 +11,7 @@ from .core import hex_to_rgb, mix
 TAU, LONG = math.tau, 2.35
 GOLD = ["#3E1F04", "#7A4508", "#B87412", "#E8A820", "#FFD95A", "#FFF3B8", "#FFFFFF"]
 STEEL = ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFFFFF"]
-FOIL = {"gold": ("#2B1302", "#8A520A", "#D99A1C", "#FFD64F", "#FFF0A8"), "chrome": ("#10151D", "#48566A", "#93A3B6", "#CBD6E2", "#F4F9FF"), "stones": ("#04190E", "#0E5A34", "#2FA266", "#8FDCAE", "#E4FBEA")}
+FOIL = {"gold": ("#2B1302", "#8A520A", "#D99A1C", "#FFD64F", "#FFF0A8"), "chrome": ("#10151D", "#48566A", "#93A3B6", "#CBD6E2", "#F4F9FF"), "holo": ("#2A1448", "#8A48B0", "#F08AD0", "#FFE0A0", "#D8FFF4"), "stones": ("#04190E", "#0E5A34", "#2FA266", "#8FDCAE", "#E4FBEA")}
 
 
 @functools.lru_cache(maxsize=6)
@@ -50,7 +50,7 @@ def iced(P, x, y, r, t, own, C, turns, finish=None):
     yaw, pitch, roll = 0.62 * math.sin(a), 0.24 * math.sin(a + 1.3) - 0.10, 0.34 * ((own // 7 % 101) / 50 - 1) + 0.10 * math.sin(a + 0.6)
     cy, sy, cp, sp, cr, sr = math.cos(yaw), math.sin(yaw), math.cos(pitch), math.sin(pitch), math.cos(roll), math.sin(roll)
     bow, ph, size = 0.13, TAU * turns * t + own % 89, 0.94 * r
-    metal = STEEL if finish == "chrome" else GOLD
+    metal = STEEL if finish in ("chrome", "holo") else GOLD
     foil = FOIL.get(finish or "stones", FOIL["stones"])
     st = C if finish == "stones" and own % 2 else STONE["diamond"]
 

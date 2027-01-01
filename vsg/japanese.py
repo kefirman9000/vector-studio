@@ -6,7 +6,7 @@ import zlib
 
 from . import params
 
-LANGS = {"en": "English", "ja": "Japanese", "both": "Japanese, with the English small"}
+LANGS = {"en": "English", "ja": "Japanese", "both": "Japanese, with the English small", "en_ja": "English, with the Japanese small"}
 WAYS = {"auto": "Random", "across": "Across", "down": "Down the page"}
 FACES = {"auto": "Random", "jp_heavy": "Heavy", "jp_serif": "Serif (Mincho)", "jp_sharp": "Sharp", "jp_pop": "Pop", "jp_brush": "Brush"}
 LIKE = {"arvo": "jp_serif", "abril": "jp_serif", "shrikhand": "jp_pop", "bebas": "jp_sharp", "montserrat_bold": "jp_heavy", "blackletter": "jp_brush", "lobster": "jp_pop", "fredoka": "jp_pop", "pacifico": "jp_brush", "kaushan": "jp_brush"}      # what goes best with the other options
@@ -79,7 +79,12 @@ SAY = (("億万長者", "BILLIONAIRE"), ("大金持ち", "SUPER RICH"), ("一攫
        ("侍", "SAMURAI"), ("龍", "DRAGON"), ("虎", "TIGER"), ("鬼", "DEMON"), ("夢", "DREAM"), ("愛", "LOVE"), ("魂", "SOUL"), ("金", "GOLD"), ("極", "THE ULTIMATE"), ("絆", "BONDS"), ("武士道", "BUSHIDO"), ("忍者", "NINJA"),
        ("東京", "TOKYO"), ("大阪", "OSAKA"), ("渋谷", "SHIBUYA"), ("新宿", "SHINJUKU"), ("横浜", "YOKOHAMA"), ("福岡", "FUKUOKA"), ("名古屋", "NAGOYA"), ("札幌", "SAPPORO"), ("京都", "KYOTO"),
        ("ダイヤモンド", "DIAMOND"), ("ゴールド", "GOLD"), ("キラキラ", "SPARKLE"), ("ギラギラ", "BLING BLING"), ("ピカピカ", "SHINY"), ("ヤバイ", "INSANE"), ("スゴイ", "AMAZING"), ("ヒップホップ", "HIP HOP"), ("ストリート", "STREET"), ("ラッパー", "RAPPER"),
-       ("時は金なり", "TIME IS MONEY"), ("夜の帝王", "KING OF THE NIGHT"), ("生きる伝説", "LIVING LEGEND"), ("俺が王様", "I AM THE KING"), ("止まらない", "CANNOT STOP"), ("負けない", "NEVER LOSE"), ("眠らない街", "CITY THAT NEVER SLEEPS"), ("夜露死苦", "YOROSHIKU"))
+       ("時は金なり", "TIME IS MONEY"), ("夜の帝王", "KING OF THE NIGHT"), ("生きる伝説", "LIVING LEGEND"), ("俺が王様", "I AM THE KING"), ("止まらない", "CANNOT STOP"), ("負けない", "NEVER LOSE"), ("眠らない街", "CITY THAT NEVER SLEEPS"), ("神戸", "KOBE"), ("仙台", "SENDAI"), ("広島", "HIROSHIMA"), ("沖縄", "OKINAWA"), ("北海道", "HOKKAIDO"), ("原宿", "HARAJUKU"), ("秋葉原", "AKIHABARA"), ("歌舞伎町", "KABUKICHO"), ("日本", "JAPAN"),
+       ("福", "GOOD FORTUNE"), ("寿", "CONGRATULATIONS"), ("力", "POWER"), ("光", "LIGHT"), ("闇", "DARKNESS"), ("炎", "FLAME"), ("嵐", "STORM"), ("月", "MOON"), ("桜", "CHERRY BLOSSOM"), ("狼", "WOLF"), ("獅子", "LION"), ("鳳凰", "PHOENIX"), ("麒麟", "KIRIN"),
+       ("招き猫", "LUCKY CAT"), ("商売繁盛", "GOOD BUSINESS"), ("千客万来", "EVERYBODY WELCOME"), ("開運", "BETTER LUCK"), ("金運上昇", "MONEY LUCK RISING"), ("百戦百勝", "A HUNDRED WINS"), ("不撓不屈", "UNBREAKABLE"), ("電光石火", "FAST AS LIGHTNING"),
+       ("疾風迅雷", "LIKE WIND AND THUNDER"), ("威風堂々", "WITH PRIDE"), ("初志貫徹", "STAY TRUE"), ("切磋琢磨", "STEEL SHARPENS STEEL"), ("晴れ舞台", "MY BIG MOMENT"), ("深夜営業", "OPEN LATE"), ("年中無休", "OPEN ALL YEAR"),
+       ("最前線", "FRONT LINE"), ("頂点", "THE TOP"), ("覚醒", "AWAKENING"), ("限界突破", "BEYOND THE LIMIT"), ("反逆者", "REBEL"), ("天才", "GENIUS"), ("一匹狼", "LONE WOLF"), ("一番", "NUMBER ONE"), ("頑張れ", "YOU CAN DO IT"),
+       ("マネー", "MONEY"), ("セレブ", "CELEBRITY"), ("キング", "KING"), ("クイーン", "QUEEN"), ("ボス", "BOSS"), ("リッチ", "RICH"), ("プラチナ", "PLATINUM"), ("ミリオン", "MILLION"), ("バブル", "THE BUBBLE YEARS"), ("パーティー", "PARTY"), ("夜露死苦", "YOROSHIKU"))
 FUNNY = (("給料日", "PAYDAY"), ("金欠", "BROKE"), ("寝不足", "NO SLEEP"), ("残業中", "WORKING OVERTIME"), ("腹減った", "SO HUNGRY"), ("焼肉定食", "GRILLED MEAT SET MEAL"), ("ラーメン", "RAMEN"))
 CUTE = (("カワイイ", "KAWAII"), ("キラキラ", "SPARKLE"), ("乙女", "MAIDEN"), ("姫", "PRINCESS"), ("天使", "ANGEL"), ("宇宙人", "ALIEN"), ("ゆめかわ", "DREAMY CUTE"), ("平成ギャル", "HEISEI GAL"), ("恋", "LOVE"), ("最強の女", "STRONGEST GIRL"), ("電脳少女", "CYBER GIRL"), ("アイドル", "POP STAR"))
 ROUND = (("東京", "レコード"), ("大阪", "レコード"), ("黄金", "レコード"), ("深夜", "ラジオ"), ("本物", "サウンド"))
@@ -119,6 +124,11 @@ def means(words):
         if tuple(L) == q[:3]:
             return q[3]
     return " ".join(MEANS.get(w, "") for w in L).strip()
+
+
+def in_kanji(s):
+    """What a known English word is in Japanese, or ""."""
+    return next((a for L in (SAY, BIG, CUTE, HAZARDS, FUNNY) for a, b in L if b == s), "")
 
 
 def clean(s, rest):

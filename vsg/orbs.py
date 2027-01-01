@@ -7,7 +7,7 @@ import random
 
 import numpy as np
 
-from . import solids, things, traced
+from . import neonpop, solids, things, traced
 from .core import hex_to_rgb, mix
 from .geoart98 import IRIS, PUPIL, Glass, _eye_at, _veins
 
@@ -100,7 +100,7 @@ def _plan(seed, W, H, kind, taken, hits, stones, params, edge, heart, g, many, s
         pool += ["diamond", "s_biohazard", "s_radio", "s_skull", "record", "tape", "coin", "s_dollar"]
     if new:                                                                   # diamonds before all else
         pool = [q for q in pool if q not in ("eye", "diamond", "dice")] + ["eye"] + ["diamond"] * 5 + ["dice"] * 3 + ["iced"] * 3
-    sets = {"mixed": pool, "hazard": things.HAZARD, "street": things.STREET if params.word_set >= 20 else [q for q in things.STREET if q not in ("boombox", "pager", "lock", "tag")]}
+    sets = {"japan": things.japanart.OBJECTS, "mixed": pool, "hazard": things.HAZARD, "street": things.STREET if params.word_set >= 20 else [q for q in things.STREET if q not in ("boombox", "pager", "lock", "tag")]}
     if params.word_set >= 27:
         sets["street"] = things.STREET + [q for q in things.riches.KINDS if q != "gob"]
     if new:
@@ -111,7 +111,7 @@ def _plan(seed, W, H, kind, taken, hits, stones, params, edge, heart, g, many, s
     more = params.bl_more if params.bl_more in MORE and params.bl_more not in ("none", kind) and kind not in CLEAR else None
     draw = lambda k, i: k if k not in sets else g.choice(pool) if k == "mixed" and params.word_set < 18 else few[k][i % len(few[k])]
     K = [draw(more, i // 2) if more and i % 2 else draw(kind, i // 2 if more else i) for i in range(64)]
-    fin = [params.bl_finish if params.bl_finish in ("gold", "chrome", "stones") else g.choice(["gold", "gold", "chrome", "stones", "stones"]) for _ in range(64)] if params.word_set >= 18 else ["gold"] * 64
+    fin = [params.bl_finish if params.bl_finish in ("gold", "chrome", "stones", "holo") else g.choice(["gold", "gold", "chrome", "stones", "stones"]) for _ in range(64)] if params.word_set >= 18 else ["gold"] * 64
     G.kinds = ["eye" if q == "eye" else "bubble" if q == "bubble" else "glass" if q in CLEAR else "mirror" for q in K]
     from . import walls
     if walls.LOVE.get():                                                      # Valentine's Day: reds and pinks alone
@@ -121,9 +121,13 @@ def _plan(seed, W, H, kind, taken, hits, stones, params, edge, heart, g, many, s
     if params.word_set >= 22 and kind not in sets and not more:               # all alike: one metal, and often one colour
         fin = fin[:1] * 64
         hue = hue[:1] * 64 if kind != "eye" and g.random() < 0.6 else hue
-    if params.bl_finish not in ("gold", "chrome", "stones") and "iced" in K:   # bills: green ones first of all, and gold ones
+    if params.bl_finish not in ("gold", "chrome", "stones", "holo") and "iced" in K:   # bills: green ones first of all, and gold ones
         turn = random.Random(f"bills{seed}")
         fin = [turn.choice(["stones", "stones", "gold"]) if k == "iced" else q for k, q in zip(K, fin)]
+    if neonpop.on():                                                          # foil, and stones of every colour
+        if params.bl_finish in ("auto", ""):
+            fin = ["holo" if i % 3 else "stones" for i in range(64)]
+        hue = [stones[(i * 5) % len(stones)] for i in range(64)]
     if kind == "tint":
         G.tints = [hex_to_rgb(c[3]) for c in hue]
     return dict(round=new, glass=G, kinds=K, stones=hue, soft=params.word_set >= 27, solid=params.word_set >= solids.SINCE, own=[g.randrange(10 ** 6) for _ in range(64)], tint=g.choice(stones), finish=fin)

@@ -6,6 +6,7 @@ import random
 
 import numpy as np
 
+from . import japanart, neonpop
 from .core import Path, Shape, mix
 from .overprint import SC
 
@@ -13,8 +14,8 @@ TAU, F = math.tau, np.float32
 LOVE = contextvars.ContextVar("vector_studio_walls_love", default=False)      # only the colours of Valentine's Day (lovewords.py)
 SINCE = 41                                                                    # params.word_set from which on they come by chance, and plain pages seldom
 KINDS = {"silk": "Silk", "liquid": "Liquid metal", "leather": "Tufted leather with studs", "curtain": "Velvet curtain", "marble": "Marble with gold veins", "tread": "Steel tread plate", "snake": "Snake skin",
-         "money": "A bed of money", "lights": "Blurred city lights", "riches": "A heap of riches", "petals": "Rose petals", "rosewall": "Wall of roses", "hologram": "Holographic foil", "neonfoil": "Neon foil"}
-ON = {"silk": "on Flowing Silk", "liquid": "on Liquid Metal", "leather": "on Tufted Leather With Gold Studs", "curtain": "Before a Velvet Curtain", "marble": "on Marble With Gold Veins", "tread": "on Steel Tread Plate",
+         "money": "A bed of money", "lights": "Blurred city lights", "riches": "A heap of riches", "petals": "Rose petals", "rosewall": "Wall of roses", "hologram": "Holographic foil", "neonfoil": "Neon foil", **japanart.WALLS, **neonpop.WALLS}
+ON = {**japanart.ON, **neonpop.ON, "silk": "on Flowing Silk", "liquid": "on Liquid Metal", "leather": "on Tufted Leather With Gold Studs", "curtain": "Before a Velvet Curtain", "marble": "on Marble With Gold Veins", "tread": "on Steel Tread Plate",
       "snake": "on Snake Skin", "money": "on a Bed of Money", "lights": "Before Blurred City Lights", "riches": "Over a Heap of Money, Bottles and Jewels", "petals": "on Rose Petals", "rosewall": "Before a Wall of Roses", "hologram": "on Holographic Foil", "neonfoil": "on Neon Rainbow Foil"}
 CLOTH = {"red": ["#0E0103", "#3A0410", "#7C0A20", "#C01834", "#EC4A5E", "#FFC0C4"], "purple": ["#07020F", "#230A44", "#4D1A8E", "#7E38CC", "#B47AF0", "#EBD6FF"], "blue": ["#020512", "#08184A", "#123A96", "#2468D8", "#6AA6F8", "#DCEBFF"],
          "green": ["#010A06", "#04301E", "#0A5E3C", "#149060", "#54CC98", "#D2F8E6"], "black": ["#020203", "#0B0C10", "#1A1C24", "#343844", "#747A8C", "#E4E8F2"], "pink": ["#14020C", "#4A0A30", "#96205E", "#D84A90", "#FF92C0", "#FFE2F0"],
@@ -138,6 +139,10 @@ def of_field(doc, field, back, cols, most=130):
 
 
 def lay(doc, rng, kind, W, H, L):
+    if kind in neonpop.WALLS:
+        return neonpop.lay(doc, rng, kind, W, H, L)
+    if kind in japanart.WALLS:
+        return japanart.lay(doc, rng, kind, W, H, L)
     from . import bling, params
     from .bling import METAL, Field, Tones, _noise, _steps
     g = np.random.default_rng(rng.getrandbits(32))
@@ -507,14 +512,14 @@ def _riches(doc, G, W, H, L):
     return Both()
 
 
-def _scatter(doc, things_, W, H, draw):
+def _scatter(doc, things_, W, H, draw, rim=0.50):
     """Many small things that cover the page; each is darker at the edges of it and under the word. draw(thing, put): put(rings, colour)."""
     first = len(doc.layer("Wall"))
 
     def paint(doc, dark):
         for q in things_:
             x, y = q[0], q[1]
-            lit = (1 - 0.50 * min(1.0, max(0.0, math.hypot(x / W * 2 - 1, y / H * 2 - 1) - 0.35)) ** 1.3) * (1 - 0.80 * (float(dark(min(max(x, 0), W - 1), min(max(y, 0), H - 1))) if dark is not None else 0))
+            lit = (1 - rim * min(1.0, max(0.0, math.hypot(x / W * 2 - 1, y / H * 2 - 1) - 0.35)) ** 1.3) * (1 - 0.80 * (float(dark(min(max(x, 0), W - 1), min(max(y, 0), H - 1))) if dark is not None else 0))
 
             def put(R, c, lit=lit):
                 p = Path()

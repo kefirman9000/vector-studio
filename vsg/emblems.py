@@ -174,3 +174,9 @@ def letter(kind, x, y, r):
     P = [[(int((x + a * r) * SC), int((y + b * r) * SC)) for a, b in q] for q in _KEPT[kind]]
     from .bling import _pieces
     return _pieces(P)
+
+from . import japanart  # noqa: E402  (signs from Japan: japanart.py)
+
+KINDS.update(japanart.SIGNS)
+NAMES.update(japanart.TITLES)
+_MAKE.update(japanart.MAKE)

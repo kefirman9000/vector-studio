@@ -220,6 +220,7 @@ class RenderParams:
     bd_glow: float = 1.0         #   light round the letters (0 - 3)
     bd_ray: float = 1.0          #   how long the rays of the sparkles are (0.2 - 4)
     bl_font: str = "auto"   # bling.OPTIONS
+    bl_color: str = "none"  #   all of it in neon rainbow or holographic (neonpop.py)
     bl_lang: str = "en"     #   the language of the words (japanese.py): en | ja | both
     bl_jp_way: str = "auto" #   Japanese: across or down the page
     bl_jp_font: str = "auto"  #   and its letters
