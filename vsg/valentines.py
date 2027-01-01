@@ -850,3 +850,6 @@ STYLES["hand_love"] = _hand3d.STYLES["hand_love"]
 GENERATORS["hand_love"] = _hand3d.hand_love
 STYLES["hand_pair"] = _hand3d.STYLES["hand_pair"]
 GENERATORS["hand_pair"] = _hand3d.hand_pair
+from . import lovewords as _lovewords  # noqa: E402  the lettering styles on Valentine's Day
+STYLES.update(_lovewords.STYLES)
+GENERATORS.update(_lovewords.GENERATORS)

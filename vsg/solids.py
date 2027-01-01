@@ -65,6 +65,8 @@ def _flat(what):
             X, Y = [a for q in R for a, _b in q], [b for q in R for _a, b in q]
             k = min(1.9 / (max(X) - min(X)), 0.50 / (max(Y) - min(Y)))
             rings += [[((a - (max(X) + min(X)) / 2) * k, (b - (max(Y) + min(Y)) / 2) * k + 0.62 * (i - (len(lines) - 1) / 2)) for a, b in q] for q in R]
+    elif what == "heart":
+        rings = [[(0.0605 * 16 * math.sin(a) ** 3, -0.0605 * (13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)) - 0.16) for a in (TAU * i / 120 for i in range(120))]]
     else:
         from . import things
         rings = things._sign(what)[1]
@@ -309,6 +311,19 @@ def _lock(x, y, z, stones):
     return [*out, (np.maximum(plate, -key), "m"), (dark, "b")], None
 
 
+def _heart(x, y, z, stones):
+    """A heart blown up like a cushion, in a thin setting of metal."""
+    d = _look("heart", x, y) - 0.01
+    u = np.clip(-d / 0.62, 0, 1)
+    high = 0.50 * np.sqrt(np.clip(u * (2 - u), 0, 1))
+    body = np.maximum(np.abs(z) - high, d) * 0.52
+    band = np.sqrt(np.maximum(np.abs(d + 0.005) - 0.018, 0) ** 2 + np.maximum(np.abs(z) - 0.035, 0) ** 2) - 0.035
+    if stones:
+        c = _cells(x, y, 0.094)
+        return [(body, "m"), (band * 0.8, "m"), (np.maximum(np.abs(z) - high - 0.016 * (1 - c[0] ** 2), d + 0.05) * 0.52, "g")], c
+    return [(body, "l"), (band * 0.8, "m")], None
+
+
 def _eight(x, y, z, stones):
     return [(np.sqrt(x * x + y * y + z * z) - 0.95, "8")], None
 
@@ -417,10 +432,10 @@ def _ring(x, y, z, stones):
     return [(metal, "m"), (np.where((y < 0.35) & (np.abs(z) < 0.105), band - 0.012 * (1 - c[0] ** 2), 9.0), "w")], c
 
 
-BODY = {"ring": _ring, "sack": _sack, "mic": _mic, "bar": _bar, "coin": _coin, "tag": _tag, "lock": _lock, "eight": _eight, "crown3": _crown, "bottle": _bottle, "goblet": _goblet, "s_grill": _grill, "pager": _pager,
+BODY = {"heart": _heart, "ring": _ring, "sack": _sack, "mic": _mic, "bar": _bar, "coin": _coin, "tag": _tag, "lock": _lock, "eight": _eight, "crown3": _crown, "bottle": _bottle, "goblet": _goblet, "s_grill": _grill, "pager": _pager,
         **{"s_" + k: _sign3(k) for k in ("biohazard", "radio", "volt", "fire", "poison", "aim", "crown", "dollar", "star", "skull")}}
 #                how far it turns to and fro, how far it nods, from how high we see it, how it leans
-POSE = {"ring": (0.60, 0.10, 0.20, 0.24), "sack": (0.45, 0.05, 0.20, 0.10), "mic": (0.9, 0.10, 0.28, 0.55), "bar": (0.55, 0.10, 0.62, 0.16), "coin": (0.72, 0.16, 0.14, 0.2), "lock": (0.50, 0.10, 0.12, 0.16), "tag": (0.55, 0.12, 0.10, 0.25), "eight": (0.45, 0.25, 0.12, 0.2),
+POSE = {"heart": (0.60, 0.12, 0.10, 0.22), "ring": (0.60, 0.10, 0.20, 0.24), "sack": (0.45, 0.05, 0.20, 0.10), "mic": (0.9, 0.10, 0.28, 0.55), "bar": (0.55, 0.10, 0.62, 0.16), "coin": (0.72, 0.16, 0.14, 0.2), "lock": (0.50, 0.10, 0.12, 0.16), "tag": (0.55, 0.12, 0.10, 0.25), "eight": (0.45, 0.25, 0.12, 0.2),
         "crown3": (0.45, 0.06, 0.34, 0.16), "bottle": (0.45, 0.05, 0.16, 0.30), "goblet": (0.20, 0.06, 0.34, 0.18), "s_grill": (0.45, 0.14, 0.10, 0.14), "pager": (0.50, 0.14, 0.18, 0.22)}
 
 
@@ -511,8 +526,8 @@ def _cut(kind, stones, step_, many, n):
     """The thing at one step of its to and fro, cut into flat shapes: [(what it is made of, tone or None for its outline, rings)], in units of its radius."""
     if kind == "diamond":
         full, tone = _brilliant(step_ / many, n)
-    elif kind == "coin:":                                                   # all the way round
-        full, tone = _seen("coin", False, _turn(TAU * step_ / many, 0.22), n)
+    elif kind in ("coin:", "heart:"):                                       # all the way round
+        full, tone = _seen(kind[:-1], False, _turn(TAU * step_ / many, 0.22), n)
     else:
         swing, nod, high, _lean = POSE.get(kind, (0.55, 0.16, 0.10, 0.2))
         w = TAU * step_ / many
@@ -650,7 +665,7 @@ def draw(kind):
         k = int(w * many + 0.5) % many
         gold, steel = bling.REAL["gold"], bling.REAL["silver"]
         metal = steel if finish == "chrome" or finish == "stones" and own % 3 == 0 else gold
-        pal = {"m": metal, "q": metal, "s": gold if metal is steel and kind == "tag" else steel, "g": C, "j": C, "l": (mixed(C[0], 0.5), *C[:4], "#FFFFFF"), "v": (mixed(C[0], 0.6), *C[:4]), "k": CLOTH[(0, 0, 1, 2, 0)[own % 5]], "c": C, **{a: b for a, b in INKS.items()}}
+        pal = {"m": metal, "q": metal, "s": gold if metal is steel and kind == "tag" else steel, "g": C, "j": C, "l": (mixed(C[0], 0.5), *C[:4], "#FFFFFF") if kind != "heart" or own % 9 else metal, "v": (mixed(C[0], 0.6), *C[:4]), "k": CLOTH[(0, 0, 1, 2, 0)[own % 5]], "c": C, **{a: b for a, b in INKS.items()}}
         if kind == "sack" and own % 5 == 3 or kind == "sack" and finish == "stones":
             pal["x"] = metal
         lean = POSE.get(kind, (0, 0, 0, 0.3))[3]
@@ -703,14 +718,17 @@ def fall(kind, x, y, r, turn, roll, live):
     n = (84 if r < 60 else 120) if live else 130
     if kind == "coin":
         cut, pal = _cut("coin:", False, k, many, n), bling.REAL["gold"]
+    elif kind == "heart":
+        cut, pal = _cut("heart:", False, k, many, n), bling.STONE["ruby"]
+        pal = (mixed(pal[0], 0.5), *pal[:4], "#FFFFFF")
     else:
         cut, pal = _cut("diamond", False, k, many, n), bling.STONE["diamond"]
         pal = (mixed(pal[0], 0.55), *pal)
     co, si = r * math.cos(roll), r * math.sin(roll)
     A, out = np.array([[co, si], [-si, co]], F), []
-    for _m, v, rings in cut:
+    for m_, v, rings in cut:
         R = [q @ A + (F(x), F(y)) for q in rings]
-        out.append((R if live else [q.tolist() for q in R], "#08060A" if v is None else _shade(pal, v)))
+        out.append((R if live else [q.tolist() for q in R], "#08060A" if v is None else _shade(pal if kind != "heart" or m_ == "l" else bling.REAL["gold"], v)))
     return out
 
 

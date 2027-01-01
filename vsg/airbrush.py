@@ -15,11 +15,11 @@ TAU, F = math.tau, np.float32
 LOOKS = {"auto": "Random", "fade": "Two color fade", "rainbow": "Rainbow fade", "chrome": "Sprayed chrome", "pen": "Black script on a glow", "ice": "White tops, deep feet", "neon": "Glowing outline"}
 BACKS = {"auto": "Random", "bubbles": "Bubbles", "rays": "Burst of rays", "halo": "Ring of spray", "cloud": "Cloud", "splash": "Two color splash", "beach": "Sunset with palms", "heart": "Big heart", **airscenes.BACKS, "none": "Nothing"}
 CLOTHS = {"auto": "Random", "white": "White shirt", "heather": "Heather grey shirt", "black": "Black shirt", "cream": "Cream canvas", "pink": "Pink shirt", "sky": "Light blue shirt"}
-COLORS = {"auto": "Random", "candy": "Pink and yellow", "grape": "Pink and purple", "ocean": "Blue and turquoise", "lime": "Lime and teal", "fire": "Yellow, orange, red", "sunset": "Orange, pink, purple", "berry": "Turquoise and magenta", "royal": "Purple and blue"}
-OPTIONS = (("bling_air",), [("ab_look", "Letters", LOOKS), ("ab_back", "Behind them", BACKS), ("ab_cloth", "Sprayed on", CLOTHS), ("ab_color", "Colors", COLORS)])
+COLORS = {"auto": "Random", "candy": "Pink and yellow", "grape": "Pink and purple", "ocean": "Blue and turquoise", "lime": "Lime and teal", "fire": "Yellow, orange, red", "sunset": "Orange, pink, purple", "berry": "Turquoise and magenta", "royal": "Purple and blue", "love": "Red and pink", "holo": "Holographic pastels"}
+OPTIONS = (("bling_air", "bling_loveair"), [("ab_look", "Letters", LOOKS), ("ab_back", "Behind them", BACKS), ("ab_cloth", "Sprayed on", CLOTHS), ("ab_color", "Colors", COLORS)])
 # top of the letters, middle, foot; the glow round them, a second colour for what is behind
 INK = {"candy": ("#FFE81A", "#FF9A2A", "#FF1E9A", "#E0128A", "#FFB3E0"), "grape": ("#FFF0FB", "#FF6AD0", "#8A1AC8", "#1E9AE8", "#B84AE0"), "ocean": ("#E8FBFF", "#35C4F2", "#2446D8", "#0A7AE0", "#5A48E0"), "lime": ("#F8FF6A", "#8AE82A", "#0FA07A", "#0A9A9A", "#B6F23A"),
-       "fire": ("#FFF27A", "#FFA21A", "#E8201A", "#E0301A", "#FFC02A"), "sunset": ("#FFD83A", "#FF5A7A", "#8A22C0", "#E0288A", "#FF9A3A"), "berry": ("#9AFBF2", "#22C8D8", "#D41A9A", "#8A1AC8", "#1EC0D0"), "royal": ("#F0E6FF", "#8A5AF0", "#2A1EA8", "#5A1EC8", "#28A0F0")}
+       "fire": ("#FFF27A", "#FFA21A", "#E8201A", "#E0301A", "#FFC02A"), "sunset": ("#FFD83A", "#FF5A7A", "#8A22C0", "#E0288A", "#FF9A3A"), "berry": ("#9AFBF2", "#22C8D8", "#D41A9A", "#8A1AC8", "#1EC0D0"), "holo": ("#FFF0B8", "#FF8AD0", "#9A6AF0", "#5AB8F4", "#B4F0E0"), "love": ("#FFE6EE", "#FF6A96", "#D40E2E", "#F01E5A", "#FFA4C4"), "royal": ("#F0E6FF", "#8A5AF0", "#2A1EA8", "#5A1EC8", "#28A0F0")}
 CLOTH = {"white": "#FBFBF9", "heather": "#DEDFE0", "black": "#121214", "cream": "#F3EBDA", "pink": "#FBD0E0", "sky": "#CFE6F6"}
 SAY = [q.strip() for q in """BABY GIRL, 90S BABY, 80S BABY, LIVING LARGE, BEST FRIENDS, BEACH BUM, BEACH BABE, SPRING BREAK, SUMMER LOVE, SUMMER VIBES, GOOD VIBES, STAY FRESH, SO FRESH, FRESH, SUGAR, SPOILED, SPOILED ROTTEN, SWEETHEART, PRINCESS, DADDYS GIRL, MAMAS BOY, BIG SIS, LIL SIS, BIG BRO, LIL BRO, TWINS, SQUAD,
     FOREVER, TRUE LOVE, MY BOO, LOVER BOY, CUTIE PIE, HOT STUFF, SASSY, DIVA, ANGEL, HEARTBREAKER, BIRTHDAY GIRL, BIRTHDAY BOY, BIRTHDAY CREW, SWEET SIXTEEN, CLASS CLOWN, SENIORS, PARTY TIME, GAME ON, PLAYER ONE, BOARDWALK, FUNKY FRESH, TOTALLY RAD, RADICAL, TUBULAR, FLY GIRL, HOMEBOY, HOME GIRL, OLD SCHOOL,
@@ -389,7 +389,7 @@ def _make(rng, W, H):
         cloth = rng.choice({"flames": ["black"] * 3 + ["white"], "space": ["black"] * 3 + ["white", "heather"], "wings": ["sky", "sky", "white", "pink", "black"], "shapes": ["white", "white", "heather", "pink"], "lowrider": ["white", "white", "heather", "cream", "sky"]}.get(back, ["white", "white", "heather", "cream"]))
     cloth = B._pick("ab_cloth", "black" if look == "neon" and rng.random() < 0.8 else cloth)
     cloth = cloth if cloth in CLOTH else "white"
-    color = B._pick("ab_color", rng.choice([q for q in INK]))
+    color = B._pick("ab_color", rng.choice([q for q in INK if q not in ("love", "holo")]))
     from . import picks
     C = list(INK.get(color, INK["candy"]))
     own = picks.get("liquid") or picks.get("back")

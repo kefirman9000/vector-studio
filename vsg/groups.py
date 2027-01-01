@@ -87,7 +87,7 @@ TABLE = {
 
 # the categories themselves, under headings (what is in none of them stands under the last)
 SECTIONS = [
-    ("Backgrounds & art", ["Retro 3D & dither", "Abstract backgrounds", "Modern abstract backgrounds", "Textures", "Seamless patterns", "Retro & love", "Isometric", "Retro posters", "Mandalas & geometric", "3D icons & shapes"]),
+    ("Backgrounds & art", ["Retro 3D & dither", "Holographic foil", "Abstract backgrounds", "Modern abstract backgrounds", "Textures", "Seamless patterns", "Retro & love", "Isometric", "Retro posters", "Mandalas & geometric", "3D icons & shapes"]),
     ("Letters & logos", ["Metal band logos", "Graffiti writing", "Bling lettering", "Glitter graphics (2000s)", "Gangster glitter", "Underground", "Logo symbols", "Emblems & certificates"]),
     ("Holidays & seasons", ["Valentine's Day", "Holiday scenes", "Christmas", "Spring holidays", "Holidays (paper cut)", "Japanese New Year & seasons"]),
     ("Tech & business", ["Tech & digital", "Tech news", "AI & futuristic", "Cybersecurity", "Finance & business", "Medical & science", "Infographic elements", "Sale banners & tags"]),

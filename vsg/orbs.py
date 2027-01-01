@@ -13,6 +13,7 @@ from .geoart98 import IRIS, PUPIL, Glass, _eye_at, _veins
 
 TAU = math.tau
 KINDS = {"none": "None", "auto": "Random", "eye": "Eyeballs", "head": "Little heads", "disco": "Mirror balls (disco)", "gold": "Gold balls", "chrome": "Chrome balls", "gems": "Balls set with stones", "dice": "Dice", "glass": "Glass marbles", "tint": "Colored glass", "bubble": "Soap bubbles", "mixed": "All mixed up", **things.KINDS}
+KINDS.update(heart="Hearts", love="Hearts, rings and bottles")
 MORE = {"none": "Nothing else", **{k: v for k, v in KINDS.items() if k not in ("none", "auto", "glass", "tint", "bubble")}}      # what can come along with the first
 CLEAR = ("glass", "tint", "bubble")                                           # through these the page is seen: they lie on top, and never on a letter
 GOLD = ["#3E1F04", "#7A4508", "#B87412", "#E8A820", "#FFD95A", "#FFF3B8", "#FFFFFF"]
@@ -104,12 +105,18 @@ def _plan(seed, W, H, kind, taken, hits, stones, params, edge, heart, g, many, s
         sets["street"] = things.STREET + [q for q in things.riches.KINDS if q != "gob"]
     if new:
         sets["street"] = [*sets["street"], "iced"]
+    if "love" in (kind, params.bl_more):                                      # (only then: it would shift what comes by chance)
+        sets["love"] = ["heart", "heart", "ring", "heart", "diamond", "heart", "bottle", "lock"]
     few = {k: g.sample(q, len(q)) for k, q in sets.items()}                   # each of them once, before any comes again
     more = params.bl_more if params.bl_more in MORE and params.bl_more not in ("none", kind) and kind not in CLEAR else None
     draw = lambda k, i: k if k not in sets else g.choice(pool) if k == "mixed" and params.word_set < 18 else few[k][i % len(few[k])]
     K = [draw(more, i // 2) if more and i % 2 else draw(kind, i // 2 if more else i) for i in range(64)]
     fin = [params.bl_finish if params.bl_finish in ("gold", "chrome", "stones") else g.choice(["gold", "gold", "chrome", "stones", "stones"]) for _ in range(64)] if params.word_set >= 18 else ["gold"] * 64
     G.kinds = ["eye" if q == "eye" else "bubble" if q == "bubble" else "glass" if q in CLEAR else "mirror" for q in K]
+    from . import walls
+    if walls.LOVE.get():                                                      # Valentine's Day: reds and pinks alone
+        from .bling import STONE
+        stones = [STONE[q] for q in ("ruby", "ruby", "pink")]
     hue = [g.choice(stones) for _ in range(64)]
     if params.word_set >= 22 and kind not in sets and not more:               # all alike: one metal, and often one colour
         fin = fin[:1] * 64

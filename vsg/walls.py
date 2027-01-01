@@ -1,5 +1,6 @@
 """What bling letters can lie on, rich and dark: silk, liquid metal, tufted leather, velvet curtains, marble with veins of gold, tread plate, snake skin, a bed of money and the
 blurred lights of a city. All of it is a relief that the lamps of the studio fall on (solids.py), and the word throws a soft shadow on it in place of a white glow round it."""
+import contextvars
 import math
 import random
 
@@ -9,11 +10,12 @@ from .core import Path, Shape, mix
 from .overprint import SC
 
 TAU, F = math.tau, np.float32
+LOVE = contextvars.ContextVar("vector_studio_walls_love", default=False)      # only the colours of Valentine's Day (lovewords.py)
 SINCE = 41                                                                    # params.word_set from which on they come by chance, and plain pages seldom
 KINDS = {"silk": "Silk", "liquid": "Liquid metal", "leather": "Tufted leather with studs", "curtain": "Velvet curtain", "marble": "Marble with gold veins", "tread": "Steel tread plate", "snake": "Snake skin",
-         "money": "A bed of money", "lights": "Blurred city lights", "riches": "A heap of riches"}
+         "money": "A bed of money", "lights": "Blurred city lights", "riches": "A heap of riches", "petals": "Rose petals", "rosewall": "Wall of roses", "hologram": "Holographic foil"}
 ON = {"silk": "on Flowing Silk", "liquid": "on Liquid Metal", "leather": "on Tufted Leather With Gold Studs", "curtain": "Before a Velvet Curtain", "marble": "on Marble With Gold Veins", "tread": "on Steel Tread Plate",
-      "snake": "on Snake Skin", "money": "on a Bed of Money", "lights": "Before Blurred City Lights", "riches": "Over a Heap of Money, Bottles and Jewels"}
+      "snake": "on Snake Skin", "money": "on a Bed of Money", "lights": "Before Blurred City Lights", "riches": "Over a Heap of Money, Bottles and Jewels", "petals": "on Rose Petals", "rosewall": "Before a Wall of Roses", "hologram": "on Holographic Foil"}
 CLOTH = {"red": ["#0E0103", "#3A0410", "#7C0A20", "#C01834", "#EC4A5E", "#FFC0C4"], "purple": ["#07020F", "#230A44", "#4D1A8E", "#7E38CC", "#B47AF0", "#EBD6FF"], "blue": ["#020512", "#08184A", "#123A96", "#2468D8", "#6AA6F8", "#DCEBFF"],
          "green": ["#010A06", "#04301E", "#0A5E3C", "#149060", "#54CC98", "#D2F8E6"], "black": ["#020203", "#0B0C10", "#1A1C24", "#343844", "#747A8C", "#E4E8F2"], "pink": ["#14020C", "#4A0A30", "#96205E", "#D84A90", "#FF92C0", "#FFE2F0"],
          "gold": ["#120A02", "#4A2C08", "#8E5E14", "#CC9630", "#F2CC70", "#FFF6D8"], "teal": ["#010A0E", "#04303C", "#0A5E70", "#1696A4", "#60D0D4", "#DAFAF8"]}
@@ -129,14 +131,18 @@ def lay(doc, rng, kind, W, H, L):
     g = np.random.default_rng(rng.getrandbits(32))
     G = random.Random(rng.getrandbits(32))
     metal = L.metal if L.metal in UNDER else "gold"
-    hue = G.choice(UNDER[metal][:2] * 2 + UNDER[metal])
+    hue = G.choice(UNDER[metal][:2] * 2 + UNDER[metal]) if not LOVE.get() else G.choice(["red", "red", "pink", "black"])
     C = L.mist or CLOTH[hue]
     if kind == "money":
         return _money(doc, G, W, H)
+    if kind in ("petals", "rosewall"):
+        return (_petals if kind == "petals" else _rosewall)(doc, G, W, H, L)
     if kind == "riches":
         return _riches(doc, G, W, H, L)
     if kind == "lights":
         return _lights(doc, G, W, H, C)
+    foil = kind == "hologram"
+    kind = "liquid" if foil else kind
     X, Y, back = _grid(W, H, {"silk": 200, "liquid": 200, "curtain": 240, "leather": 300, "marble": 400, "tread": 360, "snake": 340}[kind])
     ny, nx = X.shape
     asp = W / H
@@ -165,7 +171,7 @@ def lay(doc, rng, kind, W, H, L):
             return np.clip(0.03 + 0.58 * lit ** 1.7 + 0.46 * sheen + 0.10 * Z, 0.01, 1) * edge
         field, cols = Field(None, None, flame=flame), _steps([C[0], C[1], C[2], C[3], C[4], mix(C[4], C[5], 0.6), C[5]], 40)
     elif kind == "liquid":
-        pick = L.mist or (METAL[G.choice(["black", "silver", "black", "blue"])] if metal in ("gold", "rose") else METAL[G.choice(["gold", "gold", "rose"])])
+        pick = L.mist or (["#5A2A9C", "#D070D0", "#FF9CC4", "#FFD2A8", "#C6F4D2", "#A4DAFF", "#F4ECFF"] if foil else None) or (METAL[G.choice(["black", "silver", "black", "blue"])] if metal in ("gold", "rose") else METAL[G.choice(["gold", "gold", "rose"])])
         w = [G.uniform(0, TAU) for _ in range(8)]
 
         def flame(t):
@@ -173,6 +179,9 @@ def lay(doc, rng, kind, W, H, L):
             e, f = x + 0.55 * a + 0.05 * np.sin(5 * y + w[0] + T), y + 0.55 * b + 0.05 * np.sin(5 * x + w[1] - T)
             Z = 0.5 * np.sin(5.2 * e + 2.2 * f + w[2] + 0.5 * np.sin(T)) + 0.42 * np.sin(-3.1 * e + 6.0 * f + w[3] + 0.5 * np.cos(T)) + 0.24 * np.sin(8.8 * e + 6.2 * f + w[4] + np.sin(T + 2)) + 0.13 * np.sin(-13 * e + 10 * f + w[5] + np.sin(T + 1))
             _a, _b, n3, r = _relief(Z * m / 9, 0.85, x, y)
+            if foil:
+                from .ugkit import gauss
+                r = gauss(r.astype(F), 0.9)
             return np.clip(0.02 + 0.86 * r + 0.05 * (1 - n3), 0, 1) * edge
         k = pick if len(pick) > 6 else [*pick, "#FFFFFF"]
         field, cols = Field(None, None, flame=flame), _steps([mix(k[0], "#000000", 0.45), *k[:7]], 44)
@@ -387,7 +396,7 @@ def _riches(doc, G, W, H, L):
     from . import bling, solids, things
     from .bling import Field, _noise, _steps
     m = min(W, H)
-    C = L.mist or CLOTH[G.choice(["red", "purple", "black", "blue", "gold"])]
+    C = L.mist or CLOTH[G.choice(["red", "purple", "black", "blue", "gold"] if not LOVE.get() else ["red", "red", "black"])]
     X, Y, back = _grid(W, H, 200)
     ny, nx = X.shape
     x, y = X / m * back[2], (Y / (ny - 1) - 0.5)
@@ -472,3 +481,118 @@ def _riches(doc, G, W, H, L):
             heap.first += len(doc.layer("Wall")) - n_
             heap.cast(doc)
     return Both()
+
+
+def _scatter(doc, things_, W, H, draw):
+    """Many small things that cover the page; each is darker at the edges of it and under the word. draw(thing, put): put(rings, colour)."""
+    first = len(doc.layer("Wall"))
+
+    def paint(doc, dark):
+        for q in things_:
+            x, y = q[0], q[1]
+            lit = (1 - 0.50 * min(1.0, max(0.0, math.hypot(x / W * 2 - 1, y / H * 2 - 1) - 0.35)) ** 1.3) * (1 - 0.80 * (float(dark(min(max(x, 0), W - 1), min(max(y, 0), H - 1))) if dark is not None else 0))
+
+            def put(R, c, lit=lit):
+                p = Path()
+                for r in R:
+                    p.cmds.append(("M", round(r[0][0], 1), round(r[0][1], 1)))
+                    p.cmds += [("L", round(a, 1), round(b, 1)) for a, b in r[1:]]
+                    p.cmds.append(("Z",))
+                doc.add("Wall", Shape(p, fill=mix("#070103", c, max(0.05, min(1.0, lit))), evenodd=len(R) > 1))
+            draw(q, put)
+    return Shade(doc, paint, first)
+
+
+ROSE = {"red": ("#2A0008", "#7A0418", "#C80F2E", "#F0405A", "#FFA0AC"), "pink": ("#4A0A26", "#A82A60", "#EC6A9C", "#FFA4C4", "#FFE4EE"), "white": ("#7E3238", "#DC9A98", "#FBE0D8", "#FFF4EE", "#FFFFFF"), "blush": ("#7E1E28", "#DA6470", "#FFA6A2", "#FFD0C8", "#FFF2EC")}
+
+
+def _petal(x, y, r, a, bend, n=30):
+    """A petal: wide at its lip, with a shallow notch, narrow at its foot."""
+    P = []
+    for i in range(n):
+        t = TAU * i / n
+        u, v = math.sin(t), -math.cos(t)
+        w = 0.80 * (1 - 0.34 * v) * (1 if v < 0.2 else 1 - 0.42 * (v - 0.2))
+        q = v * 1.05 + (0.15 * math.exp(-(u / 0.34) ** 2) if v < 0 else 0)
+        P.append((u * w + bend * 0.22 * q * q, q))
+    c, s = math.cos(a), math.sin(a)
+    return lambda k=1.0, dx=0.0, dy=0.0: [(x + r * ((p * k + dx) * c - (q * k + dy) * s), y + r * ((p * k + dx) * s + (q * k + dy) * c)) for p, q in P]
+
+
+def _petals(doc, G, W, H, L):
+    """Rose petals strewn thick."""
+    m = min(W, H)
+    C = ROSE["red" if L.metal in ("gold", "silver", "black") and G.random() < 0.8 else "pink"]
+    doc.field = None
+    doc.background = mix(C[0], "#000000", 0.4)
+    r = 0.072 * m
+    step = 0.95 * r
+    P = [(i * step * 1.05 + G.uniform(-0.45, 0.45) * step, j * step + G.uniform(-0.45, 0.45) * step, r * G.uniform(0.72, 1.2), G.uniform(0, TAU), G.uniform(-1, 1), G.uniform(-0.18, 0.18)) for j in range(-1, int(H / step) + 3) for i in range(-1, int(W / step / 1.05) + 3)]
+    G.shuffle(P)
+
+    def draw(q, put):
+        x, y, r, a, bend, tone = q
+        f = _petal(x, y, r, a, bend)
+        hue = lambda k: _pick5(C, k + tone)
+        put([[(p + 0.09 * r, q_ + 0.15 * r) for p, q_ in f(1.02)]], mix(C[0], "#000000", 0.55))
+        put([f(1.0)], hue(0.86))                                               # its thin lip, turned up to the light
+        lx, ly = -0.5 * math.cos(-a) + 0.62 * math.sin(-a), -0.5 * math.sin(-a) - 0.62 * math.cos(-a)
+        face = 0.10 * ly                                                      # a petal whose lip is turned away is darker
+        for i in range(9):                                                    # a hollow that deepens toward its foot
+            k = 0.955 - 0.098 * i
+            put([f(k, 0.0, 0.055 + 0.78 * (1 - k))], hue(0.66 - face - 0.055 * i))
+        for s_ in (-1, 1):                                                    # the light on the swell to the side that faces it
+            if s_ * lx > 0.1:
+                for k, t in ((1.0, 0.66), (0.72, 0.72), (0.42, 0.80)):
+                    c0, w0, h0 = s_ * 0.46, 0.115 * k, 0.36 * k
+                    u = [(c0 + w0 * math.cos(TAU * j_ / 18) - s_ * 0.16 * math.sin(TAU * j_ / 18) ** 2, -0.30 + h0 * math.sin(TAU * j_ / 18)) for j_ in range(18)]
+                    co, si = math.cos(a), math.sin(a)
+                    put([[(x + r * ((p + bend * 0.22 * q_ * q_) * co - q_ * si), y + r * ((p + bend * 0.22 * q_ * q_) * si + q_ * co)) for p, q_ in u]], hue(t - face))
+    return _scatter(doc, P, W, H, draw)
+
+
+def _pick5(C, v):
+    v = max(0.0, min(0.999, v)) * (len(C) - 1)
+    return mix(C[int(v)], C[int(v) + 1], v - int(v))
+
+
+def _rosewall(doc, G, W, H, L):
+    """A wall of roses, as at a wedding."""
+    m = min(W, H)
+    kinds = G.choice([["red"], ["red"], ["pink", "pink", "blush", "white"], ["red", "pink", "blush"], ["white", "blush"] if not LOVE.get() else ["red"], ["pink"]])
+    doc.field = None
+    doc.background = "#0A0304"
+    r = G.uniform(0.085, 0.105) * m
+    P, step = [], 1.50 * r
+    for j in range(-1, int(H / (0.86 * step)) + 3):
+        for i in range(-1, int(W / step) + 3):
+            P.append(((i + 0.5 * (j % 2) + G.uniform(-0.12, 0.12)) * step, (0.86 * j + G.uniform(-0.12, 0.12)) * step, r * G.uniform(0.86, 1.16), G.uniform(0, TAU), G.choice(kinds), G.getrandbits(30)))
+    G.shuffle(P)
+
+    def draw(q, put):
+        x, y, r, turn, kind, seed = q
+        C, g = ROSE[kind], random.Random(seed)
+        ring_ = lambda R, n=26: [(x + 0.05 * r + R * r * math.cos(TAU * i / n), y + 0.10 * r + R * r * math.sin(TAU * i / n)) for i in range(n)]
+        put([ring_(1.10)], "#050102")
+        for ring, (n, R, w) in enumerate(((6, 1.0, 0.64), (6, 0.80, 0.54), (5, 0.60, 0.44), (4, 0.42, 0.34), (3, 0.25, 0.24))):
+            for i in range(n):
+                a = turn + TAU * (i + 0.5 * ring) / n + g.uniform(-0.10, 0.10)
+                ox, oy = math.cos(a), math.sin(a)
+                face = 0.5 + 0.5 * (-0.55 * ox - 0.83 * oy)                   # does it face the light
+                d = (R - 0.52 * w) * 0.92
+
+                def lobe(k, out):
+                    Q = []
+                    for b in range(22):
+                        t = TAU * b / 22
+                        u, v = 1.18 * math.cos(t), 0.84 * math.sin(t) * (1 + 0.14 * math.cos(3 * t))
+                        u, v = u * k, v * k + out
+                        Q.append((x + r * (d * ox + w * (v * ox - u * oy)), y + r * (d * oy + w * (v * oy + u * ox))))
+                    return Q
+                put([lobe(1.06, 0.0)], mix(C[0], "#000000", 0.45))
+                put([lobe(1.0, 0.0)], _pick5(C, 0.66 + 0.30 * face))
+                for k, out, t in ((0.93, -0.10, 0.52), (0.86, -0.19, 0.42), (0.78, -0.29, 0.32), (0.68, -0.40, 0.21), (0.56, -0.52, 0.10)):
+                    put([lobe(k, out)], _pick5(C, t + 0.22 * face * (1 - 0.1 * ring)))
+        spiral = [(x + r * 0.13 * t * math.cos(turn + 8 * t), y + r * 0.13 * t * math.sin(turn + 8 * t)) for t in (i / 16 for i in range(2, 17))]
+        put([[(a - 0.012 * r, b - 0.012 * r) for a, b in spiral] + [(a + 0.016 * r, b + 0.016 * r) for a, b in spiral[::-1]]], C[0])
+    return _scatter(doc, P, W, H, draw)

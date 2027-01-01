@@ -42,6 +42,9 @@ def jewels(doc, layer, rng, U, letters, L, h, box):
     gem = max(0.6, min(1.8, L.gem * 1.25))
     r0 = 0.082 * h * gem
     hues = ["ruby", "emerald", "sapphire", "ruby", "emerald", "sapphire", "canary", "diamond", "diamond", "purple", "pink"]
+    from . import walls
+    if walls.LOVE.get():                                                      # Valentine's Day
+        hues = ["ruby", "pink", "ruby", "pink", "diamond", "diamond"]
     under, T, claw, seen = Tones(), Tones(), Tones(), []
     for g in letters:
         F = off(g, -0.012 * h)

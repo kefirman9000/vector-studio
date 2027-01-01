@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.356.0
+
+- **A category of its own: Holographic foil.** Next to the foil effects of 1.352.0, 15 styles that shimmer in videos:
+  - **Words** in Y2K balloon letters, now in seven holographic foils (the first one, pink, red to peach, blue, green, dark and pale pearl) next to the metals, on more pages: liquid hologram, hot pink, black, orange and deep red. One big foil heart, star, butterfly or pair of lips can stand behind the word, foil things can float round it, and a heart can take the place of the letter O.
+  - **One holographic foil balloon** and **Set of holographic foil icons**: 104 things to choose from.
+  - **Halloween, Christmas, Easter, birthday party, sun, moon and planets, zodiac signs, gadgets of 2000, abstract shapes, lucky charms**: each comes as a set of icons, one big thing, or a word with things round it.
+  - **Foil number balloons** for birthdays, anniversaries and the new year.
+  - **Holographic foil background**: a whole page of foil, crumpled, liquid, wavy, rippled, faceted and more.
+  - **Seamless pattern of holographic foil icons**, on any of these subjects.
+- **Five styles for Valentine's Day** (category Valentine's Day), with romantic words, colors and pictures of their own: foil balloon love words, one holographic love balloon, a set of holographic love icons, bling love words (on holographic metal, a wall of roses, rose petals, silk or velvet, with solid hearts, rings and padlocks round them), and an airbrushed love T-shirt (two hearts with an arrow, a teddy bear, lips, a winged heart, a padlock and key, cherries, roses).
+- **New for all Bling lettering**: holographic metal; backgrounds "Holographic foil", "Rose petals" and "Wall of roses"; hovering and falling hearts, falling petals. **New for airbrush**: six pictures and the colors "Red and pink" and "Holographic pastels".
+- Designs that you have saved stay as they are.
+
 ## 1.355.0
 
 - **Hand signs, measured from photographs.** The peace sign, horns, pointing, reaching, claw, thumbs up and hang loose hands are bent as a real hand does it: folded fingers reach the palm, and the thumb lies across them.

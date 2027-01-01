@@ -7,7 +7,7 @@ import random
 from .core import Path, Shape, hex_to_rgb, mix
 
 TAU = math.tau
-KINDS = {"none": "Nothing", "auto": "Random", "bills": "Money", "coins": "Gold coins", "stones": "Diamonds", "mix": "A mix of all"}
+KINDS = {"none": "Nothing", "auto": "Random", "bills": "Money", "coins": "Gold coins", "stones": "Diamonds", "mix": "A mix of all", "hearts": "Hearts", "petals": "Rose petals"}
 GREEN = ("#0F3D24", "#2C7A4B", "#8FC79A", "#DDF2D5")
 GOLD = ("#5A3206", "#B87412", "#F0B429", "#FFE58A", "#FFFBE0")
 ICE = ("#6E8AA6", "#A9C6DE", "#D6E8F5", "#F2FAFF", "#FFFFFF")
@@ -38,7 +38,7 @@ def _even(i, base):
 def items(seed, kind, many=1.0):
     """What falls: [dict], the far ones first. near < 0: behind the letters."""
     g = random.Random(f"rain{seed}{kind}")
-    n = {"bills": 24, "coins": 34, "stones": 36, "mix": 32}[kind]
+    n = {"bills": 24, "coins": 34, "stones": 36, "mix": 32, "hearts": 30, "petals": 46}[kind]
     out, sx, sy = [], g.random(), g.random()
     for i in range(max(4, round(n * many))):
         k = kind if kind != "mix" else g.choice(["bills", "bills", "coins", "stones"])
@@ -68,6 +68,32 @@ def _rot(ax, ay, az):
     return f
 
 
+def _petal(it, way, cx, cy, r):
+    """A rose petal that tumbles: a shallow cup."""
+    from .core import mix
+    R, out = _rot(*way), []
+    P = []
+    for i in range(26):
+        a = TAU * i / 26
+        u, v = math.sin(a), -math.cos(a)
+        P.append((u * 0.80 * (1 - 0.34 * v), v * 1.05 + (0.15 * math.exp(-(u / 0.34) ** 2) if v < 0 else 0)))
+
+    def ring(k, dy=0.0):
+        Q = []
+        for u, v in P:
+            a, b, _c = R(r * u * k, r * (v * k + dy), r * 0.42 * ((u * k) ** 2 + 0.6 * (v * k) ** 2))
+            Q.append((cx + a, cy + b))
+        return Q
+    nx, ny, nz = R(0, 0, 1)
+    lit = abs(-0.45 * nx - 0.62 * ny + 0.62 * nz)
+    deep, pale = ("#6A0416", "#FF5A72") if it["sharp"] < 0.7 else ("#A8285A", "#FFB4D0")
+    tone = lambda q: mix(deep, pale, max(0.0, min(1.0, q)))
+    out.append(([ring(1.0)], tone(0.30 + 0.62 * lit)))
+    for k, d in ((0.86, 0.10), (0.68, 0.20), (0.48, 0.32)):
+        out.append(([ring(k, d * 0.9)], tone(0.30 + 0.62 * lit - d)))
+    return out
+
+
 def pieces(it, t, W, H, secs=10.0, k=None):
     """[([rings], colour)] of one thing at the time t (None: a still picture)."""
     m = min(W, H)
@@ -81,6 +107,11 @@ def pieces(it, t, W, H, secs=10.0, k=None):
         coin = it["kind"] == "coins"
         r = (0.036 if coin else 0.030) * m * it["size"]
         return solids.fall("coin" if coin else "stone", cx, cy, r, way[1] / TAU, it["a"][2] + 0.45 * math.sin(way[0]), t is not None)
+    if it["kind"] == "hearts":
+        from . import solids
+        return solids.fall("heart", cx, cy, 0.036 * m * it["size"], way[1] / TAU, 0.5 * math.sin(it["a"][2]) + 0.3 * math.sin(way[0]), t is not None)
+    if it["kind"] == "petals":
+        return _petal(it, way, cx, cy, 0.034 * m * it["size"])
     R = _rot(*way)
     out = []
     if it["kind"] == "bills":

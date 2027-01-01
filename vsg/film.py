@@ -95,20 +95,37 @@ def sprayed(doc, key, w, h, t, secs):
     return out
 
 
+def _cover(key, P, w, h, k):
+    at = (key, "cover", w, h)
+    if at not in _PICS:
+        from PIL import Image, ImageDraw
+        from .overprint import SC
+        im = np.zeros((h * 2, w * 2), bool)
+        for r in P:
+            one = Image.new("1", (w * 2, h * 2))
+            ImageDraw.Draw(one).polygon([(x / SC * k * 2, y / SC * k * 2) for x, y in r], fill=1)
+            im ^= np.asarray(one)
+        _PICS[at] = im.reshape(h, 2, w, 2).mean((1, 3)).astype(F)
+    return _PICS[at]
+
+
 def shimmer(doc, key, w, h, t, secs):
     """The foil catches other light all the time; the letters breathe a little, each in its turn."""
     from .ugkit import gauss
     cv = anim.opencv()
-    base = picture(doc, key, ("Wall", "Stickers", "Under"), w, h).copy()
+    still = picture(doc, key, ("Wall", "Stickers", "Big", "Under"), w, h)
+    base, mid = still.copy(), getattr(doc, "mid", None)
     k = w / doc.width
     turns = max(1, round(secs / 6))
-    for no, (V, part, back, lut) in enumerate(doc.foil):
+    for no, (V, part, back, lut, group) in enumerate(doc.foil):
+        if mid and no == mid[0]:                                              # the border of the word lies on what is behind it
+            base += (still - base) * _cover(key, mid[1], w, h, k)[..., None]
         s = back[2] * k
-        rise = 0.010 * min(w, h) * math.sin(TAU * (turns * t + 0.11 * no))
+        rise = 0.0 if getattr(doc, "calm", False) else 0.010 * min(w, h) * math.sin(TAU * (turns * t + 0.11 * (no if group is None else group)))
         x0, y0 = back[0] * k, back[1] * k + rise
         nh, nw = part.shape
         c = lut[(np.clip(V(TAU * turns * t), 0, 0.998) * len(lut)).astype(np.int32)]
-        m = np.clip(part + 0.5, 0, 1)
+        m = part
         a, b = max(0, int(x0) - 1), max(0, int(y0) - 1)
         X, Y = min(w, int(x0 + nw * s) + 2), min(h, int(y0 + nh * s) + 2)
         if X <= a or Y <= b:
@@ -117,10 +134,11 @@ def shimmer(doc, key, w, h, t, secs):
         if cv is not None:
             mx, my = np.meshgrid(gx, gy)
             c = cv.remap(c, mx, my, cv.INTER_CUBIC, borderMode=cv.BORDER_REPLICATE)
-            m = cv.remap(m, mx, my, cv.INTER_LINEAR, borderMode=cv.BORDER_CONSTANT)
+            m = cv.remap(m, mx, my, cv.INTER_CUBIC, borderMode=cv.BORDER_REPLICATE)
         else:
             i, j = np.clip(gy, 0, nh - 1).astype(int)[:, None], np.clip(gx, 0, nw - 1).astype(int)[None]
             c, m = c[i, j], m[i, j]
+        m = np.clip(m * 0.45 * max(1.0, s) + 0.5, 0, 1)                       # (its edge is sharp at every size)
         sub = base[b:Y, a:X]
         sub += (c - sub) * np.clip(m, 0, 1)[..., None]
     return base

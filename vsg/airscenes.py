@@ -10,9 +10,9 @@ from .overprint import SC
 
 TAU = math.tau
 SINCE = 42                                                                    # params.word_set from which on they come by chance
-BACKS = {"lowrider": "Lowrider", "flames": "Hot rod flames", "roses": "Roses", "wings": "Angel wings and halo", "space": "Planets and stars", "shapes": "80s checkerboard and shapes", "shore": "Shore at sunset"}
-NAMES = {"lowrider": "With a Lowrider on Wire Wheels", "flames": "in Hot Rod Flames", "roses": "With Red Roses", "wings": "With Angel Wings and Halo", "space": "Among Planets and Stars", "shapes": "on an 80s Checkerboard", "shore": "Before a Beach Sunset"}
-TAGS = {"lowrider": "lowrider", "flames": "flames", "roses": "roses", "wings": "angel wings", "space": "galaxy", "shapes": "80s", "shore": "beach"}
+BACKS = {"lowrider": "Lowrider", "flames": "Hot rod flames", "roses": "Roses", "wings": "Angel wings and halo", "space": "Planets and stars", "shapes": "80s checkerboard and shapes", "shore": "Shore at sunset", "hearts": "Two hearts and an arrow", "teddy": "Teddy bear", "lips": "Big lips", "winged": "Heart with wings", "locket": "Heart padlock and key", "cherries": "Cherries"}
+NAMES = {"lowrider": "With a Lowrider on Wire Wheels", "flames": "in Hot Rod Flames", "roses": "With Red Roses", "wings": "With Angel Wings and Halo", "space": "Among Planets and Stars", "shapes": "on an 80s Checkerboard", "shore": "Before a Beach Sunset", "hearts": "on Two Hearts With an Arrow", "teddy": "With a Teddy Bear", "lips": "on Big Red Lips", "winged": "on a Winged Heart", "locket": "With a Heart Padlock and Key", "cherries": "With Cherries"}
+TAGS = {"lowrider": "lowrider", "flames": "flames", "roses": "roses", "wings": "angel wings", "space": "galaxy", "shapes": "80s", "shore": "beach", "hearts": "hearts", "teddy": "teddy bear", "lips": "lips", "winged": "winged heart", "locket": "padlock", "cherries": "cherries"}
 _s = lambda t: [q.strip() for q in t.split(",")]
 SAY = {"lowrider": _s("LOWRIDER SUNDAY, CRUISIN, SUNDAY CRUISE, LOW AND SLOW, CANDY PAINT, HOP SEASON, ON SWITCHES, CLEAN RIDE, OLD SCHOOL, BOULEVARD, FAMILY CRUISE, LOW LIFE LOVE"),
        "flames": _s("TOO HOT, ON FIRE, HOT STUFF, HEATED, HOT ROD, BURN RUBBER, HOTHEAD, BRING THE HEAT, SPEED DEMON, FIREBALL"),
@@ -20,9 +20,13 @@ SAY = {"lowrider": _s("LOWRIDER SUNDAY, CRUISIN, SUNDAY CRUISE, LOW AND SLOW, CA
        "wings": _s("ANGEL, MY ANGEL, BLESSED, FOREVER LOVED, ALWAYS WITH US, FAITH, HEAVEN SENT, GRACE, GUARDIAN, FLY HIGH"),
        "space": _s("OUT OF THIS WORLD, SPACED OUT, COSMIC, STARDUST, FAR OUT, SPACE CADET, GALAXY GIRL, LOST IN SPACE, MOON CHILD, SUPERNOVA"),
        "shapes": _s("FRESH, SO FRESH, FUNKY FRESH, TOTALLY RAD, RADICAL, 80S BABY, 90S BABY, AS IF, BOOGIE, PARTY TIME, SKATE NIGHT"),
+       "hearts": _s("TRUE LOVE, FOREVER, MY LOVE, BE MINE, MY BOO, LOVER BOY, LOVER GIRL, SWEETHEART, YOU AND ME, CRUSH, ALWAYS"),
+       "teddy": _s("BEARY CUTE, HUG ME, CUDDLE BUG, MY BOO, BABY GIRL, SWEETIE, BEAR HUGS, SNUGGLES, CUTIE PIE"), "lips": _s("KISS ME, XOXO, MWAH, LIP GLOSS, SUGAR LIPS, KISSES, PUCKER UP, SMOOCH"),
+       "winged": _s("LOVE, FOREVER, ANGEL, TRUE LOVE, MY ANGEL, FREE SPIRIT, FLY GIRL, LOVE ALWAYS"), "locket": _s("LOCKED IN, MY HEART, LOCKED UP IN LOVE, KEY TO MY HEART, FOREVER, TAKEN, OFF THE MARKET"),
+       "cherries": _s("CHERRY BOMB, SO SWEET, CHERRY ON TOP, SWEET THANG, JUICY, SWEET TOOTH"),
        "shore": _s("SPRING BREAK, BEACH BUM, SUMMER LOVE, SUMMER VIBES, VACAY MODE, SURFS UP, SUNSET CLUB, MYRTLE BEACH, VENICE BEACH, PANAMA CITY, SALTY")}
 # the share of the page that the letters get: left, top, right, bottom
-ROOM = {"lowrider": (0.15, 0.085, 0.85, 0.47), "flames": (0.13, 0.28, 0.87, 0.82), "roses": (0.15, 0.20, 0.85, 0.80), "wings": (0.24, 0.34, 0.76, 0.74), "space": (0.17, 0.22, 0.83, 0.80), "shapes": (0.17, 0.22, 0.83, 0.78), "shore": (0.17, 0.14, 0.83, 0.66)}
+ROOM = {"lowrider": (0.15, 0.085, 0.85, 0.47), "flames": (0.13, 0.28, 0.87, 0.82), "roses": (0.15, 0.20, 0.85, 0.80), "wings": (0.24, 0.34, 0.76, 0.74), "space": (0.17, 0.22, 0.83, 0.80), "shapes": (0.17, 0.22, 0.83, 0.78), "shore": (0.17, 0.14, 0.83, 0.66), "hearts": (0.16, 0.32, 0.84, 0.72), "teddy": (0.17, 0.57, 0.83, 0.89), "lips": (0.17, 0.33, 0.83, 0.69), "winged": (0.20, 0.50, 0.80, 0.83), "locket": (0.235, 0.27, 0.765, 0.73), "cherries": (0.17, 0.60, 0.83, 0.90)}
 
 
 def room(kind, W, H, k=1.0):
@@ -395,4 +399,124 @@ def shore(S, C, ground, box, g, glow):
         S.solid(_clip(palm(cx + s * 0.385 * W, 0.97 * H, h * (1.0 if s < 0 else 0.9), -0.13 * s, g), P, AND), "#120A2A", "Behind")
 
 
-DRAW = {"lowrider": lowrider, "flames": flames, "roses": roses, "wings": wings, "space": space, "shapes": shapes, "shore": shore}
+def heart_(x, y, r, turn=0.0, n=90):
+    c, s = math.cos(turn), math.sin(turn)
+    P = [(0.0605 * 16 * math.sin(a) ** 3, -0.0605 * (13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)) - 0.16) for a in (TAU * i / n for i in range(n))]
+    return [(x + r * (u * c - v * s), y + r * (u * s + v * c)) for u, v in P]
+
+
+def glossy(S, x, y, r, turn, c, layer="Behind"):
+    """A heart like a balloon: dark at its edge, a broad light at the upper left and a thin one at the lower right."""
+    dark = mix(c, "#1A0010", 0.72)
+    Q = [sc(heart_(x, y, r, turn))]
+    S.solid(off(Q, 0.045 * r), "#0B0A0E", layer)
+    S.solid(off(Q, 0.022 * r), "#FFFFFF", layer)
+    S.solid(Q, c, layer)
+    M = S.cover(Q)
+    b = S.soft(M, 0.16 * r)
+    S.put(np.clip(1.55 - 1.75 * b, 0, 0.9) * np.clip(0.55 + 0.45 * ((S.X - x) + (S.Y - y)) / r, 0.25, 1), dark, layer, 0.0013, within=M)
+    u, v = (S.X - x) / r, (S.Y - y) / r
+    co, si = math.cos(turn), math.sin(turn)
+    u, v = u * co + v * si, v * co - u * si
+    S.put(0.55 * np.clip(1.1 - np.hypot(u + 0.36, v + 0.30) / 0.62, 0, 1), mix(c, "#FFFFFF", 0.55), layer, 0.0013, within=M)
+    S.put(np.clip(1.5 - np.hypot((u + 0.50) / 0.20, (v + 0.46) / 0.13), 0, 0.96), "#FFFFFF", layer, 0.0012, within=M)
+    S.put(0.6 * np.clip(1 - np.abs(b - 0.72) / 0.10, 0, 1) * np.clip((u + v) * 1.6 - 0.5, 0, 1), mix(c, "#FFFFFF", 0.7), layer, 0.0012, within=M)
+
+
+def hearts(S, C, ground, box, g, glow):
+    W, H, m = S.doc.width, S.doc.height, S.m
+    x0, y0, x1, y1 = box
+    cx, cy, w = W / 2, H / 2, min(W, 1.6 * H)
+    r = min(0.25 * w, 0.45 * H)
+    d = np.hypot((S.X - cx) / (0.46 * w), (S.Y - cy) / (1.28 * r))
+    S.put(np.clip(1.15 - d, 0, 1) ** 0.9 * 0.85, mix(C[4], ground, 0.15), "Behind", ground=ground)
+    a, b = (cx - 0.43 * w, cy + 0.62 * r), (cx + 0.43 * w, cy - 0.78 * r)
+    L = math.hypot(b[0] - a[0], b[1] - a[1])
+    ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+    at = lambda t, n=0.0: (a[0] + ux * L * t - uy * n * r, a[1] + uy * L * t + ux * n * r)
+
+    def shaft(t0, t1):
+        for q, c in ((0.085, "#0B0A0E"), (0.052, "#C8861A"), (0.018, "#FFE9A0")):
+            S.solid([sc(stroke([at(t0), at(t1)], q * r, False))], c, "Behind")
+    shaft(0.06, 0.50)
+    glossy(S, cx - 0.72 * r, cy - 0.10 * r, r, -0.26, C[2])
+    shaft(0.40, 0.56)
+    glossy(S, cx + 0.72 * r, cy + 0.02 * r, r * 0.94, 0.26, C[1])
+    shaft(0.80, 0.97)
+    body(S, [[at(1.06), at(0.945, 0.15), at(0.965), at(0.945, -0.15)]], "#E8EDF3", "#4A5262", "#FFFFFF", 0.05 * r)
+    for i in range(4):                                                        # its feathers
+        for s in (-1, 1):
+            t = 0.012 + 0.030 * i
+            body(S, [[at(t + 0.030), at(t - 0.030, s * 0.17), at(t - 0.058, s * 0.17), at(t, 0)]], "#FFFFFF", mix(C[2], "#FFFFFF", 0.3), "#FFFFFF", 0.03 * r)
+    for i in range(9):                                                        # small ones that fly off
+        t = g.uniform(0, TAU)
+        x, y, q = cx + 0.47 * w * math.cos(t) * g.uniform(0.9, 1.02), cy + 0.45 * min(H, W / 1.15) * math.sin(t) * g.uniform(0.86, 1.0), m * g.uniform(0.016, 0.036)
+        if math.hypot(x - at(1)[0], y - at(1)[1]) > 0.10 * m and math.hypot(x - a[0], y - a[1]) > 0.10 * m:
+            P = [sc(heart_(x, y, q, g.uniform(-0.5, 0.5), 40))]
+            S.put(S.soft(S.cover(off(P, 0.004 * m)), 0.006 * m), C[2] if i % 2 else C[1], "Behind", 0.0012)
+            S.small((x - 0.34 * q, y - 0.30 * q), 0.20 * q, "#FFFFFF", 0.5)
+
+
+def sprayed(S, kind, x, y, r, turn, c, c2, fur=False):
+    """One of the things of holoart.py, sprayed part by part."""
+    from . import holoart
+    from .overprint import SC as K
+    w = 0.030 * r
+    P0 = holoart.outline(kind, x, y, r, turn)
+    S.solid(off(P0, 0.050 * r), "#0B0A0E", "Behind")
+    S.solid(off(P0, 0.026 * r), "#FFFFFF", "Behind")
+    S.solid(off(P0, 0.004 * r), "#0B0A0E", "Behind")
+    for rings, what in holoart.parts(kind):
+        P = [[(a, b) for a, b in q] for q in holoart._turn(rings, x, y, r, turn)]
+        if what == "ink":
+            S.solid([sc(q) for q in P], "#120A12", "Behind")
+            continue
+        col = c if what == "a" else c2
+        I = [sc(q) for q in P]
+        S.solid(off(I, 0.010 * r), "#0B0A0E", "Behind")
+        S.solid(off(I, -0.004 * r), col, "Behind")
+        M = S.cover(I)
+        wide = max(0.02 * r, min(0.20 * r, 0.62 * holoart._wide(I)))
+        b = S.soft(M, 0.75 * wide)
+        n = max(1, int(0.9 * wide * S.k))
+        rl = lambda k: np.roll(np.roll(b, k, 0), k, 1)
+        S.put(np.clip((b - rl(-n)) * 1.25 + 0.55 * np.clip(0.92 - b, 0, 1), 0, 0.88), mix(col, "#1A0010", 0.68), "Behind", 0.0013, within=M)
+        S.put(np.clip((b - rl(n)) * 1.05, 0, 0.72), mix(col, "#FFFFFF", 0.62), "Behind", 0.0013, within=M)
+        xs, ys = [q[0] for q in P[0]], [q[1] for q in P[0]]
+        u, v = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        q = 0.5 * min(max(xs) - min(xs), max(ys) - min(ys))
+        if q > 0.07 * r and len(P) == 1 and not fur:                          # the light on it
+            S.put(np.clip(1.5 - np.hypot((S.X - u + 0.42 * q) / (0.24 * q), (S.Y - v + 0.46 * q) / (0.15 * q)), 0, 0.96), "#FFFFFF", "Behind", 0.0012, within=M)
+
+
+def _alone(kind):
+    def scene(S, C, ground, box, g, glow):
+        W, H, m = S.doc.width, S.doc.height, S.m
+        h = min(H, W / 1.15)
+        red, other = ("#D40E2E", C[1]) if kind != "teddy" else ("#B8743A", "#F0CC9A")
+        r, y = {"teddy": (0.300, -0.175), "lips": (0.455, -0.01), "winged": (0.400, -0.10), "cherries": (0.300, -0.145)}[kind]
+        r = min(r * h, 0.40 * W / (1.35 if kind == "winged" else 1.05))
+        d = np.hypot((S.X - W / 2) / (1.7 * r), (S.Y - H / 2 - y * h) / (1.35 * r))
+        S.put(np.clip(1.15 - d, 0, 1) ** 0.9 * 0.85, mix(C[4], ground, 0.10), "Behind", ground=ground)
+        for i in range(10):
+            t = g.uniform(0, TAU)
+            a, b, q = W / 2 + 0.47 * min(W, 1.6 * H) * math.cos(t) * g.uniform(0.88, 1.0), H / 2 + 0.45 * h * math.sin(t) * g.uniform(0.86, 1.0), m * g.uniform(0.014, 0.034)
+            P = [sc(heart_(a, b, q, g.uniform(-0.5, 0.5), 40))]
+            S.put(S.soft(S.cover(off(P, 0.004 * m)), 0.006 * m), C[2] if i % 2 else C[1], "Behind", 0.0012)
+        sprayed(S, kind, W / 2, H / 2 + y * h, r, 0.0, red, other if kind != "cherries" else "#2E9A46", kind == "teddy")
+        if kind == "teddy":                                                   # a bow for her ear
+            sprayed(S, "bow", W / 2 + 0.62 * r, H / 2 + y * h - 0.70 * r, 0.34 * r, 0.42, C[2], C[1])
+    return scene
+
+
+def locket(S, C, ground, box, g, glow):
+    from .airbrush import _behind
+    W, H, m = S.doc.width, S.doc.height, S.m
+    x0, y0, x1, y1 = box
+    _behind(S, "splash", C, ground, box, g, glow)
+    r = 0.20 * min(H, W / 1.15)
+    sprayed(S, "lock", max(1.15 * r, x0 - 0.01 * W), min(H - 1.30 * r, y1 - 0.10 * r), r, -0.16, "#D40E2E", "#F0B43A")
+    sprayed(S, "key", min(W - 1.05 * r, x1 + 0.02 * W), max(1.35 * r, y0 + 0.15 * r), r, 0.10, "#F0B43A", "#F0B43A")
+
+
+DRAW = {"teddy": _alone("teddy"), "lips": _alone("lips"), "winged": _alone("winged"), "cherries": _alone("cherries"), "locket": locket, "hearts": hearts, "lowrider": lowrider, "flames": flames, "roses": roses, "wings": wings, "space": space, "shapes": shapes, "shore": shore}
