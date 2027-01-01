@@ -1,5 +1,5 @@
 {
-"build": "a836c6ba11",
+"build": "f44b5f0cd9",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -280,7 +280,7 @@
 "vsg/headball.py": "fcc8b098fb",
 "vsg/headdream.py": "e67e7cb65c",
 "vsg/headflow.py": "16c17d9be8",
-"vsg/headform.py": "3f6d0b1d9b",
+"vsg/headform.py": "12205129eb",
 "vsg/headnet.py": "d6017ccff6",
 "vsg/headodd.py": "10baab629e",
 "vsg/headpour.py": "30058d6d7c",
@@ -487,7 +487,7 @@
 "vsg/uploader.py": "2936024d4f",
 "vsg/valentine2.py": "abbc3599fa",
 "vsg/valentines.py": "7ba454c726",
-"vsg/version.py": "480e16c6c7",
+"vsg/version.py": "47e2feb8fa",
 "vsg/versions.py": "a26d055dc7",
 "vsg/vidfx.py": "ff3b0904e0",
 "vsg/volt.py": "cc20b9f845",
