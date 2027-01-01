@@ -1,5 +1,5 @@
 {
-"build": "46e0a48789",
+"build": "1b5d95ca3d",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -24,7 +24,7 @@
 "vsg/batch.py": "9b2b45e067",
 "vsg/beauty.py": "18387a5065",
 "vsg/blaze.py": "37a281bbb2",
-"vsg/bling.py": "aff5f7629e",
+"vsg/bling.py": "5c5c68a964",
 "vsg/bling3d.py": "4cd2f56f39",
 "vsg/blingwords.py": "7918b8397f",
 "vsg/blobfx.py": "cdb4f43566",
@@ -287,7 +287,7 @@
 "vsg/iso6.py": "09d7c65e57",
 "vsg/isoprint.py": "cfc39ee4f8",
 "vsg/japan.py": "31f76fc166",
-"vsg/jewel.py": "43aca42a84",
+"vsg/jewel.py": "2e81e4d52f",
 "vsg/jobs.py": "dd746f1a97",
 "vsg/kawaii.py": "23d3d0c9b4",
 "vsg/kawaii2.py": "ce4015a55d",
@@ -456,7 +456,7 @@
 "vsg/uploader.py": "2936024d4f",
 "vsg/valentine2.py": "abbc3599fa",
 "vsg/valentines.py": "41841a6f6c",
-"vsg/version.py": "98e430de92",
+"vsg/version.py": "eee5d566fc",
 "vsg/versions.py": "a26d055dc7",
 "vsg/vidfx.py": "ff3b0904e0",
 "vsg/volt.py": "cc20b9f845",
