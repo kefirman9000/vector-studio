@@ -1243,6 +1243,8 @@ def _orbs(doc, rng, W, H):
         kind = "none" if not asked and not heart and rng.random() < 0.26 else rng.choice(["street", "mixed", "hazard"]) if rng.random() < 0.12 else rng.choice(ALIKE)
         if p.word_set >= 27 and kind in ALIKE:
             kind = rng.choice(ALIKE + NEWER)
+            if p.word_set >= 36 and random.Random(f"heads{seed}").random() < 0.07:
+                kind = "head"
         params.note(bl_balls=kind)
     if p.word_set >= 19 and p.bl_balls == "auto" and kind in orbs.CLEAR:      # (soap bubbles and marbles only when somebody asks for them: they are of another world)
         kind = rng.choice(["disco", "disco", "disco", "eye", "gems"])

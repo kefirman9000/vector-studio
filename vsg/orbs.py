@@ -12,7 +12,7 @@ from .core import hex_to_rgb, mix
 from .geoart98 import IRIS, PUPIL, Glass, _eye_at, _veins
 
 TAU = math.tau
-KINDS = {"none": "None", "auto": "Random", "eye": "Eyeballs", "disco": "Mirror balls (disco)", "gold": "Gold balls", "chrome": "Chrome balls", "gems": "Balls set with stones", "dice": "Dice", "glass": "Glass marbles", "tint": "Colored glass", "bubble": "Soap bubbles", "mixed": "All mixed up", **things.KINDS}
+KINDS = {"none": "None", "auto": "Random", "eye": "Eyeballs", "head": "Little heads", "disco": "Mirror balls (disco)", "gold": "Gold balls", "chrome": "Chrome balls", "gems": "Balls set with stones", "dice": "Dice", "glass": "Glass marbles", "tint": "Colored glass", "bubble": "Soap bubbles", "mixed": "All mixed up", **things.KINDS}
 MORE = {"none": "Nothing else", **{k: v for k, v in KINDS.items() if k not in ("none", "auto", "glass", "tint", "bubble")}}      # what can come along with the first
 CLEAR = ("glass", "tint", "bubble")                                           # through these the page is seen: they lie on top, and never on a letter
 GOLD = ["#3E1F04", "#7A4508", "#B87412", "#E8A820", "#FFD95A", "#FFF3B8", "#FFFFFF"]
@@ -379,6 +379,10 @@ def pieces(d, t, secs=10.0, grow=1.0, kicks=(), page=None):
             x, y = x + (x - cx) / q * far, y + (y - cy) / q * far
         if k == "eye":
             _eye(P, d["glass"], i, x, y, r, T, C)
+        elif k == "head":                                                     # of gold, of chrome, or of the colour of a stone
+            from . import headball
+            fin = d["finish"][i % 64]
+            P += headball.pieces(x, y, r, d["glass"].gaze(i, x, y, T), headball.ramp("gold" if fin == "gold" else "chrome") if fin != "stones" else (mix(C[0], "#000000", 0.5), *C), own % 10 < 6, t is not None)
         elif k == "disco":
             _disco(P, x, y, r, T, own, d["tint"], turns, page)
         elif k in things.MAKE:

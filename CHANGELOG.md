@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.342.0
+
+- **Little heads that hover round the logos, like the eyeballs.** The 3D head of the app, small, without a neck and cast in metal, some of them in sunglasses. Pick "Little heads" under Balls > Kind for metal logos, or under "Hovering round it" for the bling lettering. Now and then they come by themselves.
+  - Gold, chrome, black steel, rose gold, marble or bronze round the metal logos; gold, chrome or the color of a stone round the bling letters.
+  - They do all that the eyeballs do: orbit the logo behind it and before it, follow one another like a train, bounce, float. Every one is a true solid that turns to what it looks at, each for itself or all at the same thing.
+
 ## 1.341.0
 
 - **New style: Gold head behind the word** (Bling lettering). The 3D head of the app, cast in gold, silver, rose gold or black steel, or covered in stones, with your word in heavy letters before its chest.

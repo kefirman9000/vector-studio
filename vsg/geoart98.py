@@ -37,7 +37,7 @@ def _still(make, rng, W, H, room=1.0):
 
 
 # what a user can choose (vsg/params.py: ball_kind, ball_move)
-KINDS = {"auto": "Random", "glass": "Glass marbles", "mirror": "Mirror balls", "eye": "Eyeballs", "bubble": "Soap bubbles", "tint": "Colored glass", "gold": "Gold balls", "mixed": "All mixed up"}
+KINDS = {"auto": "Random", "glass": "Glass marbles", "mirror": "Mirror balls", "eye": "Eyeballs", "head": "Little heads", "bubble": "Soap bubbles", "tint": "Colored glass", "gold": "Gold balls", "mixed": "All mixed up"}
 MOVES = {"auto": "Random", "bounce": "DVD bounce", "float": "Hover round the logo", "orbit": "Orbit the logo (behind it and before it)", "train": "A train round the logo", "circle": "Run round the border", "drift": "Drift across", "wave": "Ride a wave", "rise": "Rise up the sides", "fall": "Fall down the sides", "still": "Stand still"}
 MANY, SIZE = {"few": 0.45, "some": 1.0, "many": 1.9}, {"small": 0.68, "big": 1.4}
 
@@ -269,7 +269,7 @@ class Glass:
 
     def dye(o, no):
         """What the ball number no does to a colour seen in it (rgb rows 0..255): nothing, or it takes its own."""
-        if not getattr(o, "tints", None) or o.kinds[no % 64] in ("eye", "bubble"):
+        if not getattr(o, "tints", None) or o.kinds[no % 64] in ("eye", "bubble", "head"):
             return None
         c, gold = np.array(o.tints[no % 64], np.float32), o.kinds[no % 64] == "mirror"
 
@@ -571,6 +571,11 @@ def _flat(doc, parts, B, glass, bare, soft, seen_soft=None):
         if kind == "eye":
             _eye(doc, parts, x, y, r, no, glass, bare, soft, seen_soft, page)
             continue
+        if kind == "head":
+            from . import headball
+            for R, c in headball.pieces(x, y, r, glass.gaze(no, x, y, 0.0), *headball.of(glass, no)):
+                _mark(doc, _clip(_polys(R), page, AND), c)
+            continue
         lens = glass.lens(x, y, r, kind)
         (lx, ly), far = lens[0], float(lens[2][-1])
         if soft:
@@ -703,6 +708,10 @@ def lay_balls(out, B, over, glass, s, fetch, now=0.0):
             sub += (ink - sub) * q[..., None]
             g = np.clip(1 - np.hypot(a - 0.20, b - 0.86) / 0.60, 0, 1) ** 2 * (0.30 if kind == "glass" else 0.0)
             sub += (255 - sub) * g[..., None]
+            continue
+        if kind == "head":
+            from . import headball
+            headball.lay(sub, x - x0, y - y0, r, glass.gaze(no, x / s, y / s, now), *headball.of(glass, no))
             continue
         d = np.hypot(a, b)
         cover = np.clip((1 - d) * r + 0.5, 0, 1)
@@ -954,7 +963,7 @@ def _marbled(key, make, marbles=True, kind="glass"):
     return design
 
 
-BALLS = {"glass": ("Glass Marbles", ["glass marbles", "glass", "refraction", "orbs"]), "mirror": ("Mirror Balls", ["mirror balls", "chrome", "reflection", "spheres"]),
+BALLS = {"head": ("Little Heads", ["heads", "faces", "busts", "sculpture"]), "glass": ("Glass Marbles", ["glass marbles", "glass", "refraction", "orbs"]), "mirror": ("Mirror Balls", ["mirror balls", "chrome", "reflection", "spheres"]),
          "eye": ("Eyeballs", ["eyeballs", "eyes", "bloodshot", "weird"]), "bubble": ("Soap Bubbles", ["soap bubbles", "bubbles", "iridescent", "transparent"]),
          "tint": ("Colored Glass Balls", ["colored glass", "glass balls", "colorful", "orbs"]), "gold": ("Gold Balls", ["gold", "golden", "metallic", "spheres"]),
          "mixed": ("Marbles, Mirror Balls And Eyeballs", ["marbles", "mirror balls", "eyeballs", "bubbles", "glass"])}

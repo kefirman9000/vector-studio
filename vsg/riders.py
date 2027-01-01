@@ -29,6 +29,8 @@ def asked(p, module, style, seed):
     v = {k: get(k) for k in KEYS}
     if v["ball_kind"] in ("auto", ""):
         v["ball_kind"] = "eye" if v["eye_look"] != "auto" or v["eye_sync"] != "auto" or get("bolt_top") == "laser" else g.choice(["eye"] * 5 + ["mirror", "mirror", "glass", "gold", "tint", "bubble", "mixed", "mixed"])
+        if v["ball_kind"] == "eye" and get("word_set") >= 36 and v["eye_look"] == "auto" and v["eye_sync"] == "auto" and get("bolt_top") != "laser" and random.Random(f"heads{style}{seed}").random() < 0.22:
+            v["ball_kind"] = "head"
     if v["ball_move"] in ("auto", "classic", ""):
         v["ball_move"] = g.choice(["orbit", "orbit", "orbit", "train", "train", "float", "float", "circle", "wave", "bounce"])
     aim = "logo" if get("bolt_top") in ("balls", "web", "laser") or get("eye_aim") == "logo" else "auto"
@@ -180,7 +182,7 @@ def dress(doc, info, spec, seed):
     kind = spec.split("~")[0]
     if info is not None:
         tags = list(info.get("tags", []))
-        new = {"eye": ("eyeballs", "eyes", "eyeball"), "mirror": ("mirror balls", "spheres"), "gold": ("gold balls", "spheres"), "bubble": ("bubbles", "spheres")}.get(kind, ("marbles", "spheres", "balls"))
+        new = {"eye": ("eyeballs", "eyes", "eyeball"), "head": ("heads", "faces", "sculpture"), "mirror": ("mirror balls", "spheres"), "gold": ("gold balls", "spheres"), "bubble": ("bubbles", "spheres")}.get(kind, ("marbles", "spheres", "balls"))
         info["tags"] = tags[:4] + [q for q in new if q not in tags] + tags[4:]
     look = getattr(doc, "paint", None)
     if look is not None and anim.opencv() is not None:
