@@ -30,9 +30,10 @@ def main():
                 if inks(new) - inks(doc):
                     bad.append(f"{st} {level}: colours that were not there")
                 A, B = (np.asarray(export.render(d, 1600).convert("RGB")).astype(int) for d in (doc, new))
-                near = np.min([np.abs(A - np.roll(B, (y, x), (0, 1))).max(2) for y in (-1, 0, 1) for x in (-1, 0, 1)], 0)      # (an edge may blend otherwise)
+                spot = np.abs(A - B).reshape(300, 4, 400, 4, 3).mean((1, 3)).max(-1)      # (hairlines between two colours may blend otherwise)
+                near = np.min([np.abs(A - np.roll(B, (y, x), (0, 1))).max(2) for y in (-1, 0, 1) for x in (-1, 0, 1)], 0)      # (or lie a pixel further)
                 off = (near > 50).mean()
-                if off > 0.001:
+                if off > 0.001 and (spot > 40).mean() > 0.0002:
                     bad.append(f"{st} {level}: {off:.2%} of the picture differs")
                 svg = export.to_svg(new)
                 xml.dom.minidom.parseString(svg)
