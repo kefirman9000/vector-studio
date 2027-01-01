@@ -358,6 +358,8 @@ class RenderParams:
     ug_odd: str = "auto"   # underground.OPTIONS
     ug_dream: str = "auto"   # underground.OPTIONS
     ug_trip: str = "auto"   # underground.OPTIONS
+    ug_flow: str = "auto"   # underground.OPTIONS
+    ug_c_flow: str = "auto"   # underground.OPTIONS
     ug_many: str = "auto"   # underground.OPTIONS
     ug_c_wild: str = "auto"   # underground.OPTIONS
     ug_c_form: str = "auto"   # underground.OPTIONS

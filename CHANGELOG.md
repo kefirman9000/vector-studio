@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.339.0
+
+- **New Underground style: the 3D head in the wind, as a map or in stripes.** Glowing dots that the wind blows away; a map with height lines on which the nose is the summit, with shallow water round it; and op art stripes that run straight over the page and bend where the face comes forward. Nine sets of colors, with hair, beard, glasses, neck and side to choose, and sliders for how far it goes and how thick dots and lines are. They turn in videos and are on the phone page.
+
 ## 1.338.0
 
 - **New Underground style: abstract portraits of the 3D head**, seventeen ways: two faces back to back, a totem of faces, twisted, rippling, in layers that come apart, with a hole where the face was, of balls, cubist, in tiles, two views in strips, turned rings, blocks of color, one spiral line, sound waves, a color aura, half front and half profile, a kaleidoscope of faces. All of them turn in videos and are on the phone page.
