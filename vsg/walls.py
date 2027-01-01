@@ -13,9 +13,9 @@ TAU, F = math.tau, np.float32
 LOVE = contextvars.ContextVar("vector_studio_walls_love", default=False)      # only the colours of Valentine's Day (lovewords.py)
 SINCE = 41                                                                    # params.word_set from which on they come by chance, and plain pages seldom
 KINDS = {"silk": "Silk", "liquid": "Liquid metal", "leather": "Tufted leather with studs", "curtain": "Velvet curtain", "marble": "Marble with gold veins", "tread": "Steel tread plate", "snake": "Snake skin",
-         "money": "A bed of money", "lights": "Blurred city lights", "riches": "A heap of riches", "petals": "Rose petals", "rosewall": "Wall of roses", "hologram": "Holographic foil"}
+         "money": "A bed of money", "lights": "Blurred city lights", "riches": "A heap of riches", "petals": "Rose petals", "rosewall": "Wall of roses", "hologram": "Holographic foil", "neonfoil": "Neon foil"}
 ON = {"silk": "on Flowing Silk", "liquid": "on Liquid Metal", "leather": "on Tufted Leather With Gold Studs", "curtain": "Before a Velvet Curtain", "marble": "on Marble With Gold Veins", "tread": "on Steel Tread Plate",
-      "snake": "on Snake Skin", "money": "on a Bed of Money", "lights": "Before Blurred City Lights", "riches": "Over a Heap of Money, Bottles and Jewels", "petals": "on Rose Petals", "rosewall": "Before a Wall of Roses", "hologram": "on Holographic Foil"}
+      "snake": "on Snake Skin", "money": "on a Bed of Money", "lights": "Before Blurred City Lights", "riches": "Over a Heap of Money, Bottles and Jewels", "petals": "on Rose Petals", "rosewall": "Before a Wall of Roses", "hologram": "on Holographic Foil", "neonfoil": "on Neon Rainbow Foil"}
 CLOTH = {"red": ["#0E0103", "#3A0410", "#7C0A20", "#C01834", "#EC4A5E", "#FFC0C4"], "purple": ["#07020F", "#230A44", "#4D1A8E", "#7E38CC", "#B47AF0", "#EBD6FF"], "blue": ["#020512", "#08184A", "#123A96", "#2468D8", "#6AA6F8", "#DCEBFF"],
          "green": ["#010A06", "#04301E", "#0A5E3C", "#149060", "#54CC98", "#D2F8E6"], "black": ["#020203", "#0B0C10", "#1A1C24", "#343844", "#747A8C", "#E4E8F2"], "pink": ["#14020C", "#4A0A30", "#96205E", "#D84A90", "#FF92C0", "#FFE2F0"],
          "gold": ["#120A02", "#4A2C08", "#8E5E14", "#CC9630", "#F2CC70", "#FFF6D8"], "teal": ["#010A0E", "#04303C", "#0A5E70", "#1696A4", "#60D0D4", "#DAFAF8"]}
@@ -153,7 +153,7 @@ def lay(doc, rng, kind, W, H, L):
         return _riches(doc, G, W, H, L)
     if kind == "lights":
         return _lights(doc, G, W, H, C)
-    foil = kind == "hologram"
+    foil = kind if kind in ("hologram", "neonfoil") else None
     kind = "liquid" if foil else kind
     X, Y, back = _grid(W, H, {"silk": 200, "liquid": 200, "curtain": 240, "leather": 300, "marble": 400, "tread": 360, "snake": 340}[kind])
     ny, nx = X.shape
@@ -183,7 +183,7 @@ def lay(doc, rng, kind, W, H, L):
             return np.clip(0.03 + 0.58 * lit ** 1.7 + 0.46 * sheen + 0.10 * Z, 0.01, 1) * edge
         field, cols = Field(None, None, flame=flame), _steps([C[0], C[1], C[2], C[3], C[4], mix(C[4], C[5], 0.6), C[5]], 40)
     elif kind == "liquid":
-        pick = L.mist or (["#5A2A9C", "#D070D0", "#FF9CC4", "#FFD2A8", "#C6F4D2", "#A4DAFF", "#F4ECFF"] if foil else None) or (METAL[G.choice(["black", "silver", "black", "blue"])] if metal in ("gold", "rose") else METAL[G.choice(["gold", "gold", "rose"])])
+        pick = L.mist or (["#2A0A7A", "#A81AE8", "#FF2EA0", "#FF9A2A", "#F6F03C", "#2AE8D8", "#E4F4FF"] if foil == "neonfoil" else ["#5A2A9C", "#D070D0", "#FF9CC4", "#FFD2A8", "#C6F4D2", "#A4DAFF", "#F4ECFF"] if foil else None) or (METAL[G.choice(["black", "silver", "black", "blue"])] if metal in ("gold", "rose") else METAL[G.choice(["gold", "gold", "rose"])])
         w = [G.uniform(0, TAU) for _ in range(8)]
 
         def flame(t):

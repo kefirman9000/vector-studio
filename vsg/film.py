@@ -124,7 +124,9 @@ def shimmer(doc, key, w, h, t, secs):
         rise = 0.0 if getattr(doc, "calm", False) else 0.010 * min(w, h) * math.sin(TAU * (turns * t + 0.11 * (no if group is None else group)))
         x0, y0 = back[0] * k, back[1] * k + rise
         nh, nw = part.shape
-        c = lut[(np.clip(V(TAU * turns * t), 0, 0.998) * len(lut)).astype(np.int32)]
+        c = V(TAU * turns * t)
+        if lut is not None:                                                   # (else it is a colour by itself: neon90.py)
+            c = lut[(np.clip(c, 0, 0.998) * len(lut)).astype(np.int32)]
         m = part
         a, b = max(0, int(x0) - 1), max(0, int(y0) - 1)
         X, Y = min(w, int(x0 + nw * s) + 2), min(h, int(y0 + nh * s) + 2)

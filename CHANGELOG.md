@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.358.0
+
+- **Neon foil.** Five new foils in the Holographic foil genre: neon rainbow, pink and violet, sunset, ocean and lime, and liquid neon pages to go with them. They come up by themselves in words, numbers, icon sets, frames, patterns and foil backgrounds, and can be chosen in each. For the bling letters: neon rainbow metal, and neon foil as a background.
+- **Prints on the foil letters**: leopard, zebra, stars or hearts.
+- **Foil alphabets and numbers**: A to Z, 0 to 9, or both on one page, each letter by itself.
+- **Foil frames**: heart, circle, star, cloud, arch, flower, wavy and more, as a tube, two tubes, balls, hearts, stars or a twisted rope, with a few foil things on them and an empty middle for text.
+- **Foil animals and sea animals**: 31 of them, from tiger cub and unicorn to dolphin and koi, as sets, one large, or round a word. They can also be chosen in "One holographic foil balloon".
+- **Four drawn styles in the same neon colors**: a bright animal, a sheet of stickers, words with animals, and seamless rainbow prints (leopard, zebra, tiger, giraffe, cow, hearts, stars, checks).
+- Designs that you have saved stay as they are.
+
 ## 1.357.0
 
 - **Bling lettering is made in about half the time, and looks exactly the same.** Measured over 24 styles: 289 seconds before, 144 now. Not a point, color or shade was left out: every design was compared with the one made before, number by number, and video frames point by point.

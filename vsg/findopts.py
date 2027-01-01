@@ -347,13 +347,14 @@ bl_metal|rose|0.9|bling_bars bling_burn bling_chain bling_cover bling_diamond bl
 bl_metal|black|0.9|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|steel
 bl_metal|blue|0.9|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|steel
 bl_metal|holo|0.9|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|holographic
-bl_font|arvo|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|slab
-bl_font|abril|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|fat serif
-bl_font|shrikhand|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|fat italic
-bl_font|bebas|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|tall
-bl_font|montserrat_bold|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|wide
-bl_font|blackletter|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|english old
-bl_font|lobster|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|script
+bl_metal|neon|0.9|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|neon rainbow
+bl_font|arvo|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head bling_holoabc rb_word|slab
+bl_font|abril|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head bling_holoabc rb_word|fat serif
+bl_font|shrikhand|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head bling_holoabc rb_word|fat italic
+bl_font|bebas|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head bling_holoabc rb_word|tall
+bl_font|montserrat_bold|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head bling_holoabc rb_word|wide
+bl_font|blackletter|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head bling_holoabc rb_word|english old
+bl_font|lobster|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head bling_holoabc rb_word|script
 bl_bend|bridge|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|arch ends
 bl_bend|arc|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|arc
 bl_bend|bulge|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|bulge
@@ -387,6 +388,7 @@ bl_back|riches|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond 
 bl_back|petals|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|petals rose
 bl_back|rosewall|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|roses wall
 bl_back|hologram|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|foil holographic
+bl_back|neonfoil|0.45|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|foil neon
 bl_sign|biohazard|0.9|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|biohazard
 bl_sign|radio|0.9|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|radioactive
 bl_sign|volt|0.9|bling_bars bling_burn bling_chain bling_cover bling_diamond bling_duo bling_floor bling_giant bling_glitter bling_gold bling_halves bling_initial bling_label bling_lens bling_lines bling_love bling_medal bling_plate bling_pour bling_script bling_sign bling_tags bling_tour bling_head|high voltage
@@ -507,27 +509,35 @@ ab_cloth|black|0.9|bling_air bling_loveair|shirt
 ab_cloth|cream|0.9|bling_air bling_loveair|canvas
 ab_cloth|pink|0.9|bling_air bling_loveair|shirt
 ab_cloth|sky|0.9|bling_air bling_loveair|shirt
-hl_foil|holo|0.9|bling_holo bling_lovefoil bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|holographic
-hl_foil|pink|0.9|bling_holo bling_lovefoil bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|chrome
-hl_foil|silver|0.9|bling_holo bling_lovefoil bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|silver
-hl_foil|blue|0.9|bling_holo bling_lovefoil bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|ice
-hl_foil|lilac|0.9|bling_holo bling_lovefoil bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|lilac
-hl_foil|lime|0.9|bling_holo bling_lovefoil bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|chrome lime
-hl_foil|red|0.9|bling_holo bling_lovefoil bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|chrome
-hl_foil|candy|0.9|bling_holo bling_lovefoil bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|holographic
-hl_foil|ember|0.9|bling_holo bling_lovefoil bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|holographic peach
-hl_foil|ice|0.9|bling_holo bling_lovefoil bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|holographic
-hl_foil|oil|0.9|bling_holo bling_lovefoil bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|holographic
-hl_foil|opal|0.9|bling_holo bling_lovefoil bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|holographic pale pearl
-hl_foil|green|0.9|bling_holo bling_lovefoil bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|holographic
-hl_page|peach|0.9|bling_holo bling_lovefoil bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|lilac peach
-hl_page|mint|0.9|bling_holo bling_lovefoil bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|mint sky
-hl_page|night|0.9|bling_holo bling_lovefoil bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|violet
-hl_page|chrome|0.9|bling_holo bling_lovefoil bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|grid silver
-hl_page|butter|0.9|bling_holo bling_lovefoil bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|butter
-hl_page|hot|0.9|bling_holo bling_lovefoil bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|hot
-hl_page|swirl|0.9|bling_holo bling_lovefoil bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|hologram liquid
-hl_page|wine|0.9|bling_holo bling_lovefoil bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holoicon bling_loveicon bling_holoset bling_loveset|deep
+hl_foil|holo|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|holographic
+hl_foil|pink|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|chrome
+hl_foil|silver|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|silver
+hl_foil|blue|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|ice
+hl_foil|lilac|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|lilac
+hl_foil|lime|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|chrome lime
+hl_foil|red|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|chrome
+hl_foil|candy|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|holographic
+hl_foil|ember|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|holographic peach
+hl_foil|ice|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|holographic
+hl_foil|oil|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|holographic
+hl_foil|opal|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|holographic pale pearl
+hl_foil|green|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|holographic
+hl_foil|neon|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|neon rainbow
+hl_foil|neonpink|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|neon violet
+hl_foil|neonsun|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|neon sunset
+hl_foil|neonsea|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|neon ocean
+hl_foil|neonlime|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holopage bling_holotile bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|lime neon
+hl_page|peach|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|lilac peach
+hl_page|mint|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|mint sky
+hl_page|night|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|violet
+hl_page|chrome|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|grid silver
+hl_page|butter|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|butter
+hl_page|hot|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|hot
+hl_page|swirl|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|hologram liquid
+hl_page|wine|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|deep
+hl_page|neon|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|liquid neon rainbow
+hl_page|neonsun|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|liquid neon sunset
+hl_page|neonsea|0.9|bling_holo bling_lovefoil bling_holoabc bling_holoframe bling_holonumber bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo bling_holoicon bling_loveicon bling_holoset bling_loveset|liquid neon ocean
 hl_stick|mixed|0.9|bling_holo bling_lovefoil bling_holonumber|hearts stars
 hl_stick|hearts|0.9|bling_holo bling_lovefoil bling_holonumber|hearts
 hl_stick|stars|0.9|bling_holo bling_lovefoil bling_holonumber|stars
@@ -544,11 +554,17 @@ hl_stick|space|0.9|bling_holo bling_lovefoil bling_holonumber|foil planets stars
 hl_stick|gadgets|0.9|bling_holo bling_lovefoil bling_holonumber|foil gadgets
 hl_stick|shapes|0.9|bling_holo bling_lovefoil bling_holonumber|foil
 hl_stick|lucky|0.9|bling_holo bling_lovefoil bling_holonumber|charms foil lucky
+hl_stick|zoo|0.9|bling_holo bling_lovefoil bling_holonumber|animals foil
+hl_stick|sea|0.9|bling_holo bling_lovefoil bling_holonumber|animals foil sea
 hl_behind|heart|0.45|bling_holo bling_lovefoil bling_holonumber|foil heart
 hl_behind|two|0.45|bling_holo bling_lovefoil bling_holonumber|foil hearts
 hl_behind|star|0.45|bling_holo bling_lovefoil bling_holonumber|foil star
 hl_behind|butterfly|0.45|bling_holo bling_lovefoil bling_holonumber|butterfly foil
 hl_behind|lips|0.45|bling_holo bling_lovefoil bling_holonumber|foil lips
+hl_print|leopard|0.45|bling_holo bling_lovefoil|leopard spots
+hl_print|zebra|0.45|bling_holo bling_lovefoil|stripes zebra
+hl_print|stars|0.45|bling_holo bling_lovefoil|stars
+hl_print|hearts|0.45|bling_holo bling_lovefoil|hearts
 gl_fill|glitter|0.45|emo_bones emo_fire emo_heart emo_neon emo_strip emo_talk emo_words glit_cute glit_fire glit_love glit_mosaic glit_name glit_page glit_pic glit_script glit_wall gang_cash gang_crown gang_dice gang_fire gang_grill gang_iced gang_plate gang_ride gang_spin gang_wall|glitter
 gl_fill|noise|0.45|emo_bones emo_fire emo_heart emo_neon emo_strip emo_talk emo_words glit_cute glit_fire glit_love glit_mosaic glit_name glit_page glit_pic glit_script glit_wall gang_cash gang_crown gang_dice gang_fire gang_grill gang_iced gang_plate gang_ride gang_spin gang_wall|diamond static
 gl_fill|pave|0.45|emo_bones emo_fire emo_heart emo_neon emo_strip emo_talk emo_words glit_cute glit_fire glit_love glit_mosaic glit_name glit_page glit_pic glit_script glit_wall gang_cash gang_crown gang_dice gang_fire gang_grill gang_iced gang_plate gang_ride gang_spin gang_wall|close diamonds
@@ -645,6 +661,34 @@ mh_cut|metal_gore|0.45|metal_holo|blood horned
 mh_cut|metal_black|0.45|metal_holo|blackletter swashes
 mh_cut|metal_blade|0.45|metal_holo|blades
 mh_cut|metal_roots|0.45|metal_holo|branches roots
+hl_signs|num|0.9|bling_holoabc|signs
+hl_frame|heart|0.9|bling_holoframe|heart
+hl_frame|circle|0.9|bling_holoframe|circle
+hl_frame|star|0.9|bling_holoframe|star
+hl_frame|cloud|0.9|bling_holoframe|cloud
+hl_frame|box|0.9|bling_holoframe|box rounded
+hl_frame|arch|0.9|bling_holoframe|arch
+hl_frame|flower|0.9|bling_holoframe|flower
+hl_frame|spark|0.9|bling_holoframe|sparkle
+hl_frame|wavy|0.9|bling_holoframe|box wavy
+hl_tube|tube|0.9|bling_holoframe|tube
+hl_tube|two|0.9|bling_holoframe|tubes
+hl_tube|balls|0.9|bling_holoframe|balls
+hl_tube|hearts|0.9|bling_holoframe|hearts
+hl_tube|stars|0.9|bling_holoframe|stars
+hl_tube|twist|0.9|bling_holoframe|rope twisted
+hl_about|love|0.9|bling_holoframe bling_holotile|love
+hl_about|y2k|0.9|bling_holoframe bling_holotile|y2k
+hl_about|halloween|0.9|bling_holoframe bling_holotile|halloween
+hl_about|xmas|0.9|bling_holoframe bling_holotile|christmas
+hl_about|easter|0.9|bling_holoframe bling_holotile|easter
+hl_about|party|0.9|bling_holoframe bling_holotile|birthday party
+hl_about|space|0.9|bling_holoframe bling_holotile|moon planets sun
+hl_about|zodiac|0.9|bling_holoframe bling_holotile|signs zodiac
+hl_about|gadgets|0.9|bling_holoframe bling_holotile|gadgets
+hl_about|lucky|0.9|bling_holoframe bling_holotile|charms lucky
+hl_about|zoo|0.9|bling_holoframe bling_holotile|animals
+hl_about|sea|0.9|bling_holoframe bling_holotile|animals sea
 hl_sheet|crumpled|0.9|bling_holopage|crumpled foil
 hl_sheet|liquid|0.9|bling_holopage|liquid
 hl_sheet|waves|0.9|bling_holopage|waves
@@ -653,18 +697,8 @@ hl_sheet|ripples|0.9|bling_holopage|ripples
 hl_sheet|facets|0.9|bling_holopage|facets
 hl_sheet|hammered|0.9|bling_holopage|dents
 hl_sheet|melt|0.9|bling_holopage|bands melting
-hl_about|love|0.9|bling_holotile|love
-hl_about|y2k|0.9|bling_holotile|y2k
-hl_about|halloween|0.9|bling_holotile|halloween
-hl_about|xmas|0.9|bling_holotile|christmas
-hl_about|easter|0.9|bling_holotile|easter
-hl_about|party|0.9|bling_holotile|birthday party
-hl_about|space|0.9|bling_holotile|moon planets sun
-hl_about|zodiac|0.9|bling_holotile|signs zodiac
-hl_about|gadgets|0.9|bling_holotile|gadgets
-hl_about|lucky|0.9|bling_holotile|charms lucky
-hl_lay|set|0.9|bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac|icons
-hl_lay|one|0.9|bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac|thing
+hl_lay|set|0.9|bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo|icons
+hl_lay|one|0.9|bling_holoeaster bling_hologadgets bling_holohalloween bling_hololucky bling_holoparty bling_holosea bling_holoshapes bling_holospace bling_holoxmas bling_holozodiac bling_holozoo|thing
 hl_thing|heart|0.9|bling_holoicon bling_loveicon|heart
 hl_thing|two|0.9|bling_holoicon bling_loveicon|hearts
 hl_thing|arrow|0.9|bling_holoicon bling_loveicon|arrow heart
@@ -769,6 +803,100 @@ hl_thing|sagittarius|0.9|bling_holoicon bling_loveicon|sagittarius sign
 hl_thing|capricorn|0.9|bling_holoicon bling_loveicon|capricorn sign
 hl_thing|aquarius|0.9|bling_holoicon bling_loveicon|aquarius sign
 hl_thing|pisces|0.9|bling_holoicon bling_loveicon|pisces sign
+hl_thing|kitten|0.9|bling_holoicon bling_loveicon|kitten
+hl_thing|tiger|0.9|bling_holoicon bling_loveicon|cub tiger
+hl_thing|leopard|0.9|bling_holoicon bling_loveicon|cub leopard
+hl_thing|lion|0.9|bling_holoicon bling_loveicon|lion
+hl_thing|puppy|0.9|bling_holoicon bling_loveicon|puppy
+hl_thing|panda|0.9|bling_holoicon bling_loveicon|panda
+hl_thing|koala|0.9|bling_holoicon bling_loveicon|koala
+hl_thing|rabbit|0.9|bling_holoicon bling_loveicon|bunny
+hl_thing|fox|0.9|bling_holoicon bling_loveicon|fox
+hl_thing|unicorn|0.9|bling_holoicon bling_loveicon|unicorn
+hl_thing|piglet|0.9|bling_holoicon bling_loveicon|piglet
+hl_thing|frog|0.9|bling_holoicon bling_loveicon|frog
+hl_thing|monkey|0.9|bling_holoicon bling_loveicon|monkey
+hl_thing|penguin|0.9|bling_holoicon bling_loveicon|penguin
+hl_thing|owl|0.9|bling_holoicon bling_loveicon|owl
+hl_thing|dolphin|0.9|bling_holoicon bling_loveicon|dolphin
+hl_thing|whale|0.9|bling_holoicon bling_loveicon|whale
+hl_thing|koi|0.9|bling_holoicon bling_loveicon|fish koi
+hl_thing|turtle|0.9|bling_holoicon bling_loveicon|sea turtle
+hl_thing|octopus|0.9|bling_holoicon bling_loveicon|octopus
+hl_thing|seahorse|0.9|bling_holoicon bling_loveicon|seahorse
+hl_thing|jelly|0.9|bling_holoicon bling_loveicon|jellyfish
+hl_thing|flamingo|0.9|bling_holoicon bling_loveicon|flamingo
+hl_thing|parrot|0.9|bling_holoicon bling_loveicon|parrot
+hl_thing|duck|0.9|bling_holoicon bling_loveicon|duck rubber
+hl_thing|swan|0.9|bling_holoicon bling_loveicon|swan
+hl_thing|dino|0.9|bling_holoicon bling_loveicon|dinosaur
+hl_thing|bee|0.9|bling_holoicon bling_loveicon|bee
+hl_thing|ladybug|0.9|bling_holoicon bling_loveicon|ladybug
+hl_thing|snail|0.9|bling_holoicon bling_loveicon|snail
+hl_thing|starfish|0.9|bling_holoicon bling_loveicon|starfish
+rb_animal|kitten|0.9|rb_pal|kitten
+rb_animal|tiger|0.9|rb_pal|cub tiger
+rb_animal|leopard|0.9|rb_pal|cub leopard
+rb_animal|lion|0.9|rb_pal|lion
+rb_animal|puppy|0.9|rb_pal|puppy
+rb_animal|panda|0.9|rb_pal|panda
+rb_animal|koala|0.9|rb_pal|koala
+rb_animal|rabbit|0.9|rb_pal|bunny
+rb_animal|fox|0.9|rb_pal|fox
+rb_animal|unicorn|0.9|rb_pal|unicorn
+rb_animal|piglet|0.9|rb_pal|piglet
+rb_animal|frog|0.9|rb_pal|frog
+rb_animal|monkey|0.9|rb_pal|monkey
+rb_animal|penguin|0.9|rb_pal|penguin
+rb_animal|owl|0.9|rb_pal|owl
+rb_animal|dolphin|0.9|rb_pal|dolphin
+rb_animal|whale|0.9|rb_pal|whale
+rb_animal|koi|0.9|rb_pal|fish koi
+rb_animal|turtle|0.9|rb_pal|sea turtle
+rb_animal|octopus|0.9|rb_pal|octopus
+rb_animal|seahorse|0.9|rb_pal|seahorse
+rb_animal|jelly|0.9|rb_pal|jellyfish
+rb_animal|flamingo|0.9|rb_pal|flamingo
+rb_animal|parrot|0.9|rb_pal|parrot
+rb_animal|duck|0.9|rb_pal|duck rubber
+rb_animal|swan|0.9|rb_pal|swan
+rb_animal|dino|0.9|rb_pal|dinosaur
+rb_animal|bee|0.9|rb_pal|bee
+rb_animal|ladybug|0.9|rb_pal|ladybug
+rb_animal|snail|0.9|rb_pal|snail
+rb_animal|starfish|0.9|rb_pal|starfish
+rb_sky|rainbow|0.45|rb_pal rb_sheet rb_word|clouds rainbow
+rb_sky|galaxy|0.45|rb_pal rb_sheet rb_word|galaxy
+rb_sky|arch|0.45|rb_pal rb_sheet rb_word|clouds rainbow
+rb_sky|rays|0.45|rb_pal rb_sheet rb_word|rays
+rb_sky|leopard|0.45|rb_pal rb_sheet rb_word|leopard rainbow
+rb_sky|zebra|0.45|rb_pal rb_sheet rb_word|rainbow zebra
+rb_sky|checks|0.45|rb_pal rb_sheet rb_word|checks rainbow
+rb_sky|hearts|0.45|rb_pal rb_sheet rb_word|hearts
+rb_coat|leopard|0.9|rb_pal|leopard spots
+rb_coat|zebra|0.9|rb_pal|stripes zebra
+rb_coat|stars|0.9|rb_pal|stars
+rb_coat|hearts|0.9|rb_pal|hearts
+rb_coat|leopard|0.45|rb_word|leopard spots
+rb_coat|zebra|0.45|rb_word|stripes zebra
+rb_coat|stars|0.45|rb_word|stars
+rb_coat|hearts|0.45|rb_word|hearts
+bl_bend|bridge|0.9|rb_word|arch ends
+bl_bend|arc|0.9|rb_word|arc
+bl_bend|bulge|0.9|rb_word|bulge
+bl_bend|pinch|0.9|rb_word|pinched
+bl_bend|rise|0.9|rb_word|growing
+bl_bend|wave|0.9|rb_word|wave
+bl_bend|smile|0.9|rb_word|arc hanging
+bl_bend|cradle|0.9|rb_word|arch ends hanging
+rb_print|leopard|0.9|rb_print|leopard
+rb_print|zebra|0.9|rb_print|zebra
+rb_print|tiger|0.9|rb_print|tiger
+rb_print|cow|0.9|rb_print|cow
+rb_print|giraffe|0.9|rb_print|giraffe
+rb_print|hearts|0.9|rb_print|hearts
+rb_print|stars|0.9|rb_print|stars
+rb_print|checks|0.9|rb_print|checks
 morph_kind|cells|0.9|fractal_morph|cells glowing
 morph_kind|circles|0.9|fractal_morph|circles
 morph_kind|fold|0.9|fractal_morph|folding star

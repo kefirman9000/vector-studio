@@ -31,7 +31,7 @@ from .overprint import SC, _to_path
 TAU = math.tau
 BIGGER = contextvars.ContextVar("vector_studio_bling_page", default=3200.0)      # the short side of the page
 SOLID = contextvars.ContextVar("vector_studio_bling_solid", default=False)      # drawn for bling3d.py: no block, the stones on a sheet of their own
-METALS = {"auto": "Random", "gold": "Gold", "silver": "Silver", "rose": "Rose gold", "black": "Black steel", "blue": "Blue steel", "holo": "Holographic"}
+METALS = {"auto": "Random", "gold": "Gold", "silver": "Silver", "rose": "Rose gold", "black": "Black steel", "blue": "Blue steel", "holo": "Holographic", "neon": "Neon rainbow"}
 SIDES = {"auto": "Random", "metal": "The same metal", "glass": "Black glass", **jewels.SIDES}
 FACES = {"auto": "Random", "diamonds": "Packed round stones", "iced": "Iced out: thousands of tiny stones", "baguette": "Long cut stones", "princess": "Square cut stones, side by side", "clusters": "Large and small stones", "chrome": "Black chrome", "steel": "Brushed steel with a hot light", "leaf": "Speckled metal, brushed where it shines", "halves": "Half stones, half brushed metal", **blingpaint.FACES, **iris.FACES, "fine": "Fine sparkling glitter", "glitter": "Glitter mosaic (big pieces)", "polished": "Polished metal", "candy": "Candy paint", "flames": "Airbrushed flames", "leopard": "Leopard print", "liquid": "Liquid metal", "horizon": "Two-tone chrome", "brushed": "Brushed metal, light streaks", "studs": "Single stones on metal", "lava": "Black with glowing cracks", "bulbs": "Light bulbs", **jewels.FACES}
 STONES = {"auto": "Random", "diamond": "Diamonds", "canary": "Yellow diamonds", "ruby": "Rubies", "emerald": "Emeralds", "sapphire": "Sapphires", "pink": "Pink diamonds", "purple": "Amethysts", "black": "Black diamonds", "rainbow": "Rainbow"}
@@ -47,7 +47,7 @@ OPTIONS += ((("bling_head",), [*goldhead.OPTIONS, *OPTIONS[0][1]]),)
 #        from the deepest shade to the brightest light
 METAL = {"gold": ["#3E1F04", "#7A4508", "#B87412", "#E8A820", "#FFD95A", "#FFF3B8", "#FFFFFF"], "silver": ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFFFFF"],
          "rose": ["#3B1512", "#7A3327", "#B9624D", "#E39A80", "#FAC7AE", "#FFEADD", "#FFFFFF"], "black": ["#020203", "#0C0D11", "#1E2027", "#3B3F4A", "#737986", "#C9CED8", "#FFFFFF"],
-         "blue": ["#050B24", "#10235C", "#1F48A8", "#3F7FE8", "#86BEFF", "#DDF0FF", "#FFFFFF"], "holo": ["#1E0E3C", "#6A2FA0", "#E85CB4", "#FFB79E", "#C9F2C4", "#A6DCFF", "#FFFFFF"]}
+         "blue": ["#050B24", "#10235C", "#1F48A8", "#3F7FE8", "#86BEFF", "#DDF0FF", "#FFFFFF"], "holo": ["#1E0E3C", "#6A2FA0", "#E85CB4", "#FFB79E", "#C9F2C4", "#A6DCFF", "#FFFFFF"], "neon": ["#1A0A5A", "#7A1AE8", "#FF2EA8", "#FF9A2A", "#FFF04A", "#5AF0E8", "#FFFFFF"]}
 STONE = {"diamond": ["#39424F", "#76828F", "#A9B4C0", "#D2DBE4", "#EDF3F8", "#FFFFFF"], "canary": ["#6B4300", "#B07A00", "#E3B008", "#FFD93B", "#FFF08C", "#FFFFFF"], "ruby": ["#3A0008", "#7E0016", "#C00A28", "#F02B45", "#FF8494", "#FFFFFF"],
          "emerald": ["#00241A", "#00583A", "#009458", "#1FCB7C", "#8FF5BE", "#FFFFFF"], "sapphire": ["#030F45", "#0A2A9C", "#1C55E6", "#4C92FF", "#A9D2FF", "#FFFFFF"], "pink": ["#5C0A3A", "#A81E6C", "#EA4A9C", "#FF86C0", "#FFC9E2", "#FFFFFF"],
          "purple": ["#1E0546", "#4A1396", "#7C32DE", "#AC6CFF", "#DCC0FF", "#FFFFFF"], "black": ["#000000", "#0B0C10", "#1C1F26", "#3A3F4A", "#7E8694", "#FFFFFF"]}
@@ -2075,7 +2075,7 @@ def _tell(style, L, word, kind, W, H, doc, extra=()):
         thin.drawing(doc)
     nice = word.title()
     stone = {"diamond": "Diamond", "canary": "Yellow Diamond", "ruby": "Ruby Red", "emerald": "Emerald Green", "sapphire": "Sapphire Blue", "pink": "Pink Diamond", "purple": "Amethyst Purple", "black": "Black Diamond", "rainbow": "Rainbow Gemstone", "own": "Colored Gemstone"}[L.stone]
-    metal = {"gold": "Gold", "silver": "Silver", "rose": "Rose Gold", "black": "Black Steel", "blue": "Blue Steel", "holo": "Holographic", "own": "Colored Metal"}[L.metal]
+    metal = {"gold": "Gold", "silver": "Silver", "rose": "Rose Gold", "black": "Black Steel", "blue": "Blue Steel", "holo": "Holographic", "neon": "Neon Rainbow", "own": "Colored Metal"}[L.metal]
     what = {"diamonds": f"{stone} and {metal}", "baguette": f"Baguette {stone} and {metal}", "glitter": f"{stone} Glitter and {metal}", "fine": f"Sparkling {stone} Glitter and {metal}", "polished": f"Polished {metal}", "candy": f"Candy Paint and {metal}", "flames": f"Hot Rod Flames and {metal}", "leopard": f"Leopard Print and {metal}", **_more(L, stone, metal)}[L.face]
     on = {"black": "on a Plain Background" if L.page else "on Black", "white": "on a Plain Background" if L.page else "on White", "fire": "Over Fire", "burst": "Over an Explosion", "smoke": "Over Colored Smoke", "gold": "Over Gold Dust", "night": "in the Dark", "sunset": "Over a Burning Sunset", "storm": "Under a Stormy Sky", "gems": "on a Floor of Diamonds", "bricks": "on a Brick Wall", "foil": "on Gold Foil", "city": "Over a City at Night", "rays": "in Beams of Light", **walls.ON}[L.back]
     title = f"{nice} Bling Lettering, {what} {kind}, 3D Hip Hop Typography {on}, Nineties Rap Mixtape Style"
@@ -2890,7 +2890,7 @@ def set_stones(rng, W, H, U, inf):
     _sparkle(doc, L)
     _rain(doc, rng, W, H)
     _reach(doc, W, H)
-    metal = {"gold": "Gold", "silver": "Silver", "rose": "Rose Gold", "black": "Black Steel", "blue": "Blue Steel", "holo": "Holographic", "own": "Colored Metal"}[L.metal]
+    metal = {"gold": "Gold", "silver": "Silver", "rose": "Rose Gold", "black": "Black Steel", "blue": "Blue Steel", "holo": "Holographic", "neon": "Neon Rainbow", "own": "Colored Metal"}[L.metal]
     stone = STONES.get(L.stone, "Colored stones").title()
     what = {"diamonds": f"{stone} And {metal}", "baguette": f"Baguette {stone} And {metal}", "glitter": f"Glitter And {metal}", "fine": f"Sparkling Glitter And {metal}", "polished": f"Polished {metal}", "candy": f"Candy Paint and {metal}", "flames": f"Hot Rod Flames and {metal}", "leopard": f"Leopard Print and {metal}", **_more(L, stone, metal)}[L.face]
     inf = dict(inf)

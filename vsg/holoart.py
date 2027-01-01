@@ -20,11 +20,19 @@ Y2K = ["heart", "star", "butterfly", "flower", "smiley", "cherries", "spark", "b
 
 
 def _named():
+    from .holoanimals import NAMES as zoo
     from .holothings import NAMES as more
-    return more
+    return {**more, **zoo}
 
 
 _all = lambda: list(_named())
+
+
+def _before():
+    from .holothings import NAMES as more
+    return list(more)
+
+
 _SMALL = {"Halloween": ["star", "spark", "bat"], "Christmas": ["star", "spark", "snowflake"], "Easter": ["heart", "flower", "spark"], "Birthday Party": ["star", "heart", "spark"], "Lucky Charm": ["star", "heart", "spark"]}
 THINGS = {"auto": "Random", **{k: v.capitalize() for k, v in NAMES.items()}}
 
@@ -66,11 +74,13 @@ _MADE = {}
 
 def parts(kind):
     """What a thing is put together of, from the back to the front: (rings, what it is: a foil, the other foil, ink)."""
-    from . import holothings
-    if kind in holothings.MORE:
-        if kind not in _MADE:
-            _MADE[kind] = holothings.MORE[kind]()
+    if kind in _MADE:
         return _MADE[kind]
+    from . import holoanimals, holothings
+    for more in (holothings.MORE, holoanimals.MORE):
+        if kind in more:
+            _MADE[kind] = more[kind]()
+            return _MADE[kind]
     A, B, I = "a", "b", "ink"
     if kind == "heart":
         return [(_heart(), A)]
@@ -206,8 +216,12 @@ def draw(doc, g, kind, x, y, r, turn, foil, foil2, layer, fine=1.0, levels=44):
     for rings, what in parts(kind):
         P = [[(int(a * SC), int(b * SC)) for a, b in q] for q in _turn(rings, x, y, r, turn)]
         P = pc.SimplifyPolygons(P, pc.PFT_EVENODD)
-        f = foil if what == "a" else foil2
+        f = foil if what == "a" else foil2 if what in ("b", "i") else "opal" if "opal" not in (foil, foil2) else "silver"
         C = holo.FOIL[f]
+        if what == "s":                                                       # a white light in an eye
+            doc.add(layer, Shape(_to_path(P), fill="#FFFFFF", evenodd=True))
+            _mark(doc, P, "#FFFFFF", 24)
+            continue
         if what == "ink":
             doc.add(layer, Shape(_to_path(P), fill=mix(holo.FOIL[foil][0], "#08040E", 0.55), evenodd=True))
             _mark(doc, P, mix(holo.FOIL[foil][0], "#08040E", 0.55))
@@ -219,13 +233,12 @@ def draw(doc, g, kind, x, y, r, turn, foil, foil2, layer, fine=1.0, levels=44):
         holo._letters(doc, [P], max(5.2 * w, 0.30 * big), f, g, 230, layer=layer, res=int(max(26, min(250, 150 * fine * (big / (2 * r)) ** 0.6))), levels=levels)
 
 
-def _mark(doc, P, c):
+def _mark(doc, P, c, n=66):
     """Flat ink on a thing, for videos: it moves with the foil."""
     b = [min(q[0] for r in P for q in r) / SC, min(q[1] for r in P for q in r) / SC, max(q[0] for r in P for q in r) / SC, max(q[1] for r in P for q in r) / SC]
     from . import film, holo
-    s = max(b[2] - b[0], b[3] - b[1]) / 60
-    pad = 3 * s
-    M, s, _blur = holo._blown(P, (b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad), 66)
+    pad = 0.05 * max(b[2] - b[0], b[3] - b[1])
+    M, s, _blur = holo._blown(P, (b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad), n)
     from .ugkit import gauss
     doc.foil.append((lambda p, z=np.zeros_like(M): z, (gauss(M, 0.5) - 0.48) * 8, (b[0] - pad + 0.5 * s, b[1] - pad + 0.5 * s, s), film.colours([c, c]), getattr(doc, "group", None)))
 
@@ -285,6 +298,8 @@ def _begin(rng, W, H, love, about=None):
     else:
         foil = rng.choice(["holo"] * 6 + ["candy"] * 2 + ["ice"] * 3 + ["oil"] * 2 + ["opal", "silver", "silver", "pink", "gold", "lilac"])
         page = rng.choice({"opal": ["hot", "night", "black"]}.get(foil, ["pastel"] * 3 + ["peach", "mint", "night", "black", "chrome", "swirl", "butter"]))
+    foil, page = holo.neon(rng, foil, page if p.background == "palette" else None, love)
+    page = page or "pastel"
     foil = B._pick("hl_foil", foil)
     page = "hot" if foil == "oil" and page in holo.DARK else page             # (dark on dark)
     foil = foil if foil in holo.FOIL else "holo"
@@ -315,9 +330,9 @@ def _end(doc, W, H, style, love, foil, C, name, title, tags, about=None):
 
 
 def _icon(rng, W, H, love, style, about=None):
-    from . import bling as B, holo
+    from . import bling as B, holo, params
     g, foil, other, page, dark, doc, at, C = _begin(rng, W, H, love, about)
-    kind = B._pick("hl_thing", rng.choice(about[0] if about[4] in ("Zodiac Sign", "Abstract Y2K Shape", "Celestial", "Retro Tech") else about[0][:8]) if about else rng.choice(["heart"] * 3 + ["two", "arrow", "arrow", "winged", "winged", "sacred"] + LOVE[5:-2] if love else [*Y2K, *_all()]))
+    kind = B._pick("hl_thing", rng.choice(about[0] if about[4] in ("Zodiac Sign", "Abstract Y2K Shape", "Celestial", "Retro Tech") else about[0][:8]) if about else rng.choice(["heart"] * 3 + ["two", "arrow", "arrow", "winged", "winged", "sacred"] + LOVE[5:-2] if love else [*Y2K, *(_all() if params.get().word_set >= holo.NEWER else _before())]))
     kind = kind if kind in {**NAMES, **_named()} else "heart"
     m = min(W, H)
     r = 0.385 * m * min(1.15, B.size())
@@ -358,7 +373,7 @@ def _set(rng, W, H, love, style, about=None):
         nx, ny = (4, 3) if a > 1.1 else (3, 4) if a < 1.1 and a > 0.5 else (2, 6)
     else:
         g.shuffle(pool)
-    nx, ny = (nx, ny) if nx * ny <= len(pool) else (5, 3) if a > 1.1 else (3, 5) if a < 0.9 else (3, 3)
+    nx, ny = (nx, ny) if nx * ny <= len(pool) else ((5, 2) if a > 1.1 else (2, 5) if a < 0.75 else (3, 3)) if len(pool) < 12 else (5, 3) if a > 1.1 else (3, 5) if a < 0.9 else (3, 3)
     if "heart" in pool[nx * ny:]:
         pool[g.randrange(nx * ny)] = "heart"
     K = pool[:nx * ny]
@@ -394,5 +409,6 @@ GENERATORS = {"bling_holoicon": _styled(_icon, "bling_holoicon", False), "bling_
 LOVE_STYLES = {"bling_loveicon": "One holographic love balloon", "bling_loveset": "Set of holographic love icons"}
 LOVE_GENERATORS = {"bling_loveicon": _styled(_icon, "bling_loveicon", True), "bling_loveset": _styled(_set, "bling_loveset", True)}
 
+from .holoanimals import NAMES as _zoo  # noqa: E402
 from .holothings import NAMES as _more  # noqa: E402
-THINGS.update({k: (v if v.isupper() else v.capitalize()).replace("Ufo", "UFO").replace("Cd", "CD") for k, v in _more.items()})
+THINGS.update({k: (v if v.isupper() else v.capitalize()).replace("Ufo", "UFO").replace("Cd", "CD") for k, v in {**_more, **_zoo}.items()})
