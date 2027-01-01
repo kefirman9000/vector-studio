@@ -30,6 +30,8 @@ WALL = {
     "Graffiti writing": None,
     "Underground": None,
     "Bling lettering": None,
+    "Glitter graphics (2000s)": None,
+    "Gangster glitter": None,
     "Spring holidays": ["mardi_gras", "shamrocks", "game_day", "easter_eggs"],
 }
 # styles in those categories that are sheets, screens or signs rather than pictures: only when picked by name
@@ -64,7 +66,8 @@ SEEN = []            # what "Anything" and "Any style" have shown, so they keep 
 WORDY = ("brick_letters", "brick_drift", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_isles", "brick_echo", "brick_burst", "brick_skyline", "brick_train", "brick_sea", "brick_rows", "brick_balloons", "brick_cake", "brick_bloom", "brick_parade", "brick_fireworks", "toy_plush", "toy_treats", "toy_domino", "toy_beads", "toy_pegs", "toy_balls", "toy_cubes", "brick_sign", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "ink_words", "whirl_worlds", "glow_word", "linked_letters", "love_phantom", "luck_phantom", "egg_phantom", "phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "party_letters", "foil_letters", "word_wall", "letter_blocks", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "lava_type")
 HEADS = (("head_wild", "ug_wild"), ("head_odd", "ug_odd"), ("head_dream", "ug_dream"), ("head_trip", "ug_trip"), ("head_flow", "ug_flow"), ("head_forms", "ug_made"), ("head_many", "ug_many"))      # the 3D heads and the setting that says which kind
 EDITABLE = {"ug_hand", "ug_side", "ug_who", "ug_wild", "ug_odd", "ug_dream", "ug_trip", "ug_flow", "ug_made", "ug_many", "ug_glasses", "ug_grown", "ug_view", "ug_neck", "picks", "scale", "density", "stroke", "variation", "color_seed", "background", "bg_color", "custom_palette", "max_colors", "spectrum", "repeats",
-            "people_faces", "countries", "word", "finish", "lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild", "ug_bleed", "ug_curl", "ug_grit"}
+            "people_faces", "countries", "word", "finish", "lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild", "ug_bleed", "ug_curl", "ug_grit",
+            "bd_edge", "bd_space", "bd_slant", "bd_cut", "bd_fire", "bd_grain", "bd_glow", "bd_ray"}
 
 
 def _styles(cat, wall):
@@ -128,7 +131,7 @@ def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_js
     W, H = int(W), int(H)
     before = iso.SCENES[0]
     edits = {k: v for k, v in json.loads(params_json or "{}").items() if k in EDITABLE or find.is_option(k)}
-    if cat not in ("Metal band logos", "Graffiti writing", "Bling lettering") and st not in WORDY:
+    if cat not in ("Metal band logos", "Graffiti writing", "Bling lettering", "Glitter graphics (2000s)", "Gangster glitter") and st not in WORDY:
         edits.pop("word", None)
     if "word" in edits:
         edits["word"] = str(edits["word"]).strip()[:40]

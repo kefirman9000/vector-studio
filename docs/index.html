@@ -21,7 +21,7 @@
   header { flex-wrap:wrap; }
   #wordBar { display:flex; flex-wrap:wrap; gap:8px; flex:0 0 100%; }
   .iconbtn.on { border-color:var(--acc); color:var(--acc); }
-  #dials { flex:0 0 100%; padding:4px 2px 2px; } #dials[hidden], #dialBtn[hidden] { display:none; }
+  #dials { flex:0 0 100%; padding:4px 2px 2px; max-height:46vh; overflow-y:auto; } .sl[hidden], #dials[hidden], #dialBtn[hidden] { display:none; }
   #wordBar[hidden], #finBar[hidden], #headBar[hidden], #headBar select[hidden] { display:none; }
   #finBar { flex:0 0 100%; display:flex; }
   #finBar select { flex:1; }
@@ -227,6 +227,14 @@
       <div class="sl"><span data-l="lt_weight">Thickness</span><input type="range" id="d_lt_weight" min="0.3" max="3.5" step="0.05" value="1"><output></output></div>
       <div class="sl"><span data-l="lt_drips">Drips</span><input type="range" id="d_lt_drips" min="0" max="7" step="0.05" value="1"><output></output></div>
       <div class="sl"><span data-l="lt_wild">Wildness</span><input type="range" id="d_lt_wild" min="0" max="6" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Width of the edge</span><input type="range" id="d_bd_edge" min="0.2" max="3" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Room between letters</span><input type="range" id="d_bd_space" min="0" max="4" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Slant (left, right)</span><input type="range" id="d_bd_slant" min="0" max="2" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Light and dark stones</span><input type="range" id="d_bd_cut" min="0" max="2.5" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Flashes of color</span><input type="range" id="d_bd_fire" min="0" max="5" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Grain of the metal</span><input type="range" id="d_bd_grain" min="0" max="3" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Glow</span><input type="range" id="d_bd_glow" min="0" max="3" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Length of the sparkles</span><input type="range" id="d_bd_ray" min="0.2" max="4" step="0.05" value="1"><output></output></div>
       <div class="chips"><button class="chip" id="d_reset">Reset sliders</button></div>
     </div></div>
 </header>
@@ -316,6 +324,14 @@
       <div class="sl"><span data-l="lt_weight">Thickness</span><input type="range" id="e_lt_weight" min="0.3" max="3.5" step="0.05" value="1"><output></output></div>
       <div class="sl"><span data-l="lt_drips">Drips</span><input type="range" id="e_lt_drips" min="0" max="7" step="0.05" value="1"><output></output></div>
       <div class="sl"><span data-l="lt_wild">Wildness</span><input type="range" id="e_lt_wild" min="0" max="6" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Width of the edge</span><input type="range" id="e_bd_edge" min="0.2" max="3" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Room between letters</span><input type="range" id="e_bd_space" min="0" max="4" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Slant (left, right)</span><input type="range" id="e_bd_slant" min="0" max="2" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Light and dark stones</span><input type="range" id="e_bd_cut" min="0" max="2.5" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Flashes of color</span><input type="range" id="e_bd_fire" min="0" max="5" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Grain of the metal</span><input type="range" id="e_bd_grain" min="0" max="3" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Glow</span><input type="range" id="e_bd_glow" min="0" max="3" step="0.05" value="1"><output></output></div>
+      <div class="sl bd"><span>Length of the sparkles</span><input type="range" id="e_bd_ray" min="0.2" max="4" step="0.05" value="1"><output></output></div>
       </div>
       <div id="e_plain">
       <div class="sl"><span>Scale</span><input type="range" id="e_scale" min="0.4" max="2.5" step="0.05"><output></output></div>
@@ -389,7 +405,8 @@ const SET0 = { mode: "wall", size: "", mood: "random", picks: "", bg: "palette",
 let set = Object.assign({}, SET0, store.get("vs_set", {}));
 const wall = () => set.mode === "wall";
 let browsing = store.get("vs_browse", true);             // many designs to scroll through, or one at a time to swipe
-const LETTERING = ["Metal band logos", "Graffiti writing", "Bling lettering"];
+const GLIT = ["Glitter graphics (2000s)", "Gangster glitter"];
+const LETTERING = ["Metal band logos", "Graffiti writing", "Bling lettering", ...GLIT];
 const isLetter = (c) => LETTERING.includes(c);
 const isLiquid = () => ["liquid_grid", "liquid_page", "liquid_lava", "love_liquid", "luck_liquid"].includes($("style").value);      // styles with a choice of finish
 const wantsWord = () => isLetter($("cat").value) || ["whirl_worlds", "glow_word", "linked_letters", "love_phantom", "luck_phantom", "egg_phantom", "phantom_motion", "tiny_signs", "lava_poster", "type_space", "sticker_words", "hidden_lines", "filled_letters", "foil_cone", "love_foil", "luck_foil", "word_town", "echo_wire", "echo_warp", "echo_grain", "echo_heads", "echo_forms", "echo_clowns", "echo_hands", "echo_fruit", "echo_beasts", "echo_snacks", "echo_eyes", "echo_love", "echo_bots", "echo_luck", "brutal_love", "brutal_luck", "word_arrows", "echo_aliens", "signal_sheet", "signal_cmyk", "last_warning", "blob_type", "party_letters", "foil_letters", "word_wall", "letter_blocks", "lava_type"].includes($("style").value);      // styles that draw a typed word
@@ -426,12 +443,13 @@ function syncHeads() {
   s.value = m ? m[0] + "|" + (heads[m[2]] || "auto") : "";
   for (const [k] of h.more) { $("h_" + k).hidden = !m; $("h_" + k).value = heads[k] || "auto"; }
 }
-const LT = ["lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild"];                    // the lettering sliders, 1 = as designed
+const LT = ["lt_spikes", "lt_wings", "lt_weight", "lt_drips", "lt_wild", "bd_edge", "bd_space", "bd_slant", "bd_cut", "bd_fire", "bd_grain", "bd_glow", "bd_ray"];                    // the lettering sliders, 1 = as designed
 let dials = Object.assign(Object.fromEntries(LT.map((k) => [k, 1])), store.get("vs_dials", {}));
 function dialNames(c) {
-  const names = c === "Bling lettering" ? ["Size of the stones", "How far it bends", "Thickness", "Depth of the block", "Sparkles"]
+  const names = GLIT.includes(c) ? ["Size of the grains", "How crooked", "Thickness", "Width of the edge", "Sparkles"] : c === "Bling lettering" ? ["Size of the stones", "How far it bends", "Thickness", "Depth of the block", "Sparkles"]
     : c === "Graffiti writing" ? ["Sharpness", "Arrows & tails", "Thickness", "Drips", "Wildness"] : ["Spikes", "Horns & wings", "Thickness", "Drips", "Wildness"];
-  LT.forEach((k, i) => document.querySelectorAll('[data-l="' + k + '"]').forEach((e) => { e.textContent = names[i]; }));
+  names.forEach((n, i) => document.querySelectorAll('[data-l="' + LT[i] + '"]').forEach((e) => { e.textContent = n; }));
+  document.querySelectorAll(".sl.bd").forEach((e) => { e.hidden = c !== "Bling lettering"; });
 }
 function syncDials() {
   $("dialBtn").hidden = !isLetter($("cat").value);

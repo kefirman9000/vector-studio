@@ -6,10 +6,10 @@ from tkinter import colorchooser, ttk
 from PIL import Image, ImageTk
 
 from vsg import params as params_
-from vsg import anim, batch, blaze, blobfx, bling, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, bricks7, bricks9, bricks10, bricks11, bricks12, bricks13, bricks14, bricks15, bricks16, bricks17, clay, codec, elements_fx, flames, fractals, geoart52, geoart53, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, moneyrain, mosh, orbs, picks, press, radiant, radiant2, radiant3, ratings, riders, sway, trippy, underground, versions, volt
+from vsg import anim, batch, blaze, blobfx, bling, gangglit, glitter, bolts, brickfree, bricks, bricks2, bricks3, bricks4, bricks5, bricks6, bricks7, bricks9, bricks10, bricks11, bricks12, bricks13, bricks14, bricks15, bricks16, bricks17, clay, codec, elements_fx, flames, fractals, geoart52, geoart53, geoart67, geoart76, geoart98, geoart102, geoart103, geoart104, geoart107, geoart108, geoart109, geoart110, groups, moneyrain, mosh, orbs, picks, press, radiant, radiant2, radiant3, ratings, riders, sway, trippy, underground, versions, volt
 
 FAVORITES = "Favorites"
-OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "metal_laser", "metal_blaze", "liquid_mind", "bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold", "brick_drift", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_isles", "brick_echo", "brick_burst", "brick_skyline", "brick_train", "brick_sea", "brick_rows", "brick_balloons", "brick_cake", "brick_bloom", "brick_parade", "brick_fireworks", "toy_plush", "toy_treats", "toy_domino", "toy_beads", "toy_pegs", "toy_balls", "toy_cubes", "bling_medal", "bling_duo", "bling_sign", "bling_tags", "bling_label", "bling_plate", "bling_lines", "bling_halves", "bling_giant", "bling_pour")
+OWN_LOGO = ("metal_own", "phantom_grind", "grind_haze", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "grind_lofi", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "metal_volt", "metal_laser", "metal_blaze", "liquid_mind", "bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold", "brick_drift", "brick_volt", "brick_fire", "brick_surge", "brick_orbit", "brick_isles", "brick_echo", "brick_burst", "brick_skyline", "brick_train", "brick_sea", "brick_rows", "brick_balloons", "brick_cake", "brick_bloom", "brick_parade", "brick_fireworks", "toy_plush", "toy_treats", "toy_domino", "toy_beads", "toy_pegs", "toy_balls", "toy_cubes", "bling_medal", "bling_duo", "bling_sign", "bling_tags", "bling_label", "bling_plate", "bling_lines", "bling_halves", "bling_giant", "bling_script", "bling_burn", "bling_bars", "bling_lens", "bling_initial", "bling_floor", "bling_pour")
 ILLUSIONS = set(anim.TURNING) | {"orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors"}
 # option rows that only some styles have: (styles, [(setting, what it is called, {name: value})])
 _ILLU = [("illu_speed", "Speed", {"Auto": "auto", "Slower": "slow", "Normal": "normal", "Faster": "fast"}),
@@ -95,7 +95,7 @@ _LOFI_ROWS = [("lofi_with", "What is with it", {"Random": "auto", "Balls": "ball
               ("lofi_scene", "Behind it", {"Random": "auto", "Trippy": "trip", "Sky": "sky", "Sunset": "sun", "City": "city", "Clouds": "clouds", "Planet": "planet", "Checkered floor": "check"})]
 _GLOW = ("blob_look", "Look", _turn(clay.LOOKS))
 LOOKS = (
-    *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS + radiant2.OPTIONS + radiant3.OPTIONS + trippy.OPTIONS + underground.OPTIONS + bling.OPTIONS + fractals.OPTIONS + geoart52.OPTIONS + geoart53.OPTIONS + bricks.OPTIONS + bricks2.OPTIONS + bricks3.OPTIONS + brickfree.OPTIONS + bricks5.OPTIONS + bricks6.OPTIONS + bricks7.OPTIONS + bricks9.OPTIONS + bricks10.OPTIONS + bricks11.OPTIONS + bricks12.OPTIONS + bricks13.OPTIONS + bricks14.OPTIONS + bricks15.OPTIONS + bricks16.OPTIONS + bricks17.OPTIONS + bricks4.OPTIONS),
+    *((styles, [(key, lab, _turn(names)) for key, lab, names in rows]) for styles, rows in radiant.OPTIONS + radiant2.OPTIONS + radiant3.OPTIONS + trippy.OPTIONS + underground.OPTIONS + bling.OPTIONS + glitter.OPTIONS + gangglit.OPTIONS + fractals.OPTIONS + geoart52.OPTIONS + geoart53.OPTIONS + bricks.OPTIONS + bricks2.OPTIONS + bricks3.OPTIONS + brickfree.OPTIONS + bricks5.OPTIONS + bricks6.OPTIONS + bricks7.OPTIONS + bricks9.OPTIONS + bricks10.OPTIONS + bricks11.OPTIONS + bricks12.OPTIONS + bricks13.OPTIONS + bricks14.OPTIONS + bricks15.OPTIONS + bricks16.OPTIONS + bricks17.OPTIONS + bricks4.OPTIONS),
     (("fractal_dive",), [("dive_shape", "Shape", _turn(geoart108.SHAPES)), ("dive_look", "Look", _turn(geoart108.LOOKS)), ("dive_color", "Colors", _turn(geoart108.COLORS)), ("dive_pulse", "How strong the pulses are", _turn(geoart108.PULSES)),
                          ("dive_speed", "Speed (video)", _turn(geoart108.SPEEDS)), ("dive_way", "We fly (video)", _turn(geoart108.WAYS)), ("dive_turn", "The view turns (video)", _turn(geoart108.TURNS))]),
     (("lava_classic",), [("lamp_wax", "Wax", _turn(geoart107.WAXES)), ("lamp_metal", "Metal", _turn(geoart107.METALS)), ("lamp_dots", "Base", _turn(geoart107.DOTS)), ("lamp_room", "Where it stands", _turn(geoart107.ROOMS)),
@@ -1255,8 +1255,10 @@ class MoreMode:
         row = self._s_dial_row = ttk.Frame(into)
         row.names = self._dials_of(cat)
         row.pack(fill="x", pady=(6, 0))
-        for i, (key, lab) in enumerate(self._dials_of(cat)):
-            self._simple_dial(row, i, key, lab)
+        many = self._dials_of(cat)
+        wide = len(many) if len(many) <= 8 else (len(many) + 1) // 2           # (many of them: in two rows)
+        for i, (key, lab) in enumerate(many):
+            self._simple_dial(row, i % wide, key, lab, 2 * (i // wide))
 
     def _panel_fill(self):
         """The rows of the panel for the chosen style; what a style doesn't have is grey."""

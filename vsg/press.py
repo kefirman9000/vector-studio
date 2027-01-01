@@ -23,7 +23,7 @@ BLOB_FX = {**METAL_FX, "smooth": "Smooth, no dots", "mosh": glitches.NAMES["mosh
 PIECE_FX = {**FX, "mix": "A mix, every one its own"}
 GRAIN = {"fine": "Fine", "medium": "Medium", "coarse": "Coarse"}
 REAL = [k for k in FX if k not in ("none", "random")]
-CELLS = {"pixel": (240, 170, 110), "bit": (240, 170, 110), "mosaic": (84, 54, 34), "jpeg": (400, 264, 168), **{k: (400, 264, 168) for k in ("mosh", "sort", "tear", "slit", "kaleido", "heat")}, "vhs": (480, 330, 220), "ascii": glitches.TEXT, "smooth": (540, 540, 540)}     # on the short side of the page
+CELLS = {"pixel": (240, 170, 110), "bit": (240, 170, 110), "mosaic": (84, 54, 34), "jpeg": (400, 264, 168), **{k: (400, 264, 168) for k in ("mosh", "sort", "tear", "slit", "kaleido", "heat")}, "vhs": (480, 330, 220), "gif": glitches.GIF, "glit": glitches.GIF, "ascii": glitches.TEXT, "smooth": (540, 540, 540)}     # on the short side of the page
 DOTS = {"cmyk": (108, 84, 58), "ink": (130, 92, 60), "lines": (110, 78, 50)}
 PAPER, BLACK = "#FBF6EA", "#17131C"
 PROC = [("#00A9E0", 15), ("#EC1688", 75), ("#FFE100", 0), ("#17131C", 45)]
@@ -743,7 +743,7 @@ def over(doc, fx, letters, balls=(), liquid=None, meet=None):
     return doc
 
 
-WORDS = {"slit": ["warped", "distorted", "wavy", "slit scan"], "kaleido": ["kaleidoscope", "symmetry", "mandala", "psychedelic"], "heat": ["thermal", "heat map", "infrared", "thermal camera"], "sort": ["pixel sorting", "glitch art", "glitch", "streaks"], "tear": ["glitch", "glitch art", "distorted", "rgb split"], "vhs": ["vhs", "retro tape", "80s", "analog", "glitch"], "ascii": ["ascii art", "text art", "terminal", "hacker", "code"], "mosh": ["datamosh", "glitch", "glitch art", "corrupted video", "melting"], "jpeg": ["low quality", "compressed", "glitch"], "pixel": ["pixel art", "dither"], "mosaic": ["pixelated", "pixel"], "bit": ["1 bit", "dither", "black and white"], "cmyk": ["cmyk", "halftone", "print dots"],
+WORDS = {"gif": ["dithered", "pixel", "retro web", "low resolution"], "glit": ["glitter", "sparkle", "y2k", "2000s"], "slit": ["warped", "distorted", "wavy", "slit scan"], "kaleido": ["kaleidoscope", "symmetry", "mandala", "psychedelic"], "heat": ["thermal", "heat map", "infrared", "thermal camera"], "sort": ["pixel sorting", "glitch art", "glitch", "streaks"], "tear": ["glitch", "glitch art", "distorted", "rgb split"], "vhs": ["vhs", "retro tape", "80s", "analog", "glitch"], "ascii": ["ascii art", "text art", "terminal", "hacker", "code"], "mosh": ["datamosh", "glitch", "glitch art", "corrupted video", "melting"], "jpeg": ["low quality", "compressed", "glitch"], "pixel": ["pixel art", "dither"], "mosaic": ["pixelated", "pixel"], "bit": ["1 bit", "dither", "black and white"], "cmyk": ["cmyk", "halftone", "print dots"],
          "ink": ["halftone", "ink", "dots"], "lines": ["engraving", "line art", "etching"]}
 
 

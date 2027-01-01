@@ -90,6 +90,8 @@ def bling_lines(rng, W, H, pal=None):
     G = _middle(B._stack(rng, lines[0], L, B._box(W, H, 0.84, 0.74, 0.49), lines if len(lines) > 1 else None), L, W, H)
     picked = params.get().bl_face not in ("auto", "")
     other = ["leaf", "candy", "chrome", "princess", "leaf", "fine", "steel"]
+    if params.get().word_set >= 43:
+        other += ["cash", "tread", "marble", "ember"]
     rng.shuffle(other)
     tall = max(h for _l, h in G) if G else 1
     main = next((i for i, (_l, h) in enumerate(G) if h == tall), 0)
@@ -117,7 +119,7 @@ def bling_halves(rng, W, H, pal=None):
 def bling_giant(rng, W, H, pal=None):
     """One word as large as the page, and a small line that lies across its foot."""
     from . import bling as B
-    L = B._look(rng, ["leaf", "leaf", "diamonds", "diamonds", "halves", "chrome", "candy"], ["gold"] * 6 + ["silver", "silver", "rose"], ["montserrat_bold", "montserrat_bold", "bebas", "arvo", "arvo", "shrikhand", "abril"], ["straight", "straight", "bulge", "pinch", "bridge"],
+    L = B._look(rng, ["leaf", "leaf", "diamonds", "diamonds", "halves", "chrome", "candy"] + ["cash", "tread", "marble", "ember"] * (params.get().word_set >= 43), ["gold"] * 6 + ["silver", "silver", "rose"], ["montserrat_bold", "montserrat_bold", "bebas", "arvo", "arvo", "shrikhand", "abril"], ["straight", "straight", "bulge", "pinch", "bridge"],
                 ["down", "left", "right", "deep"], BACKS, ["diamond"] * 7 + GEMS)
     lines, typed = B._lines(rng, 2)
     first = False                                                             # the small line is said first: it lies across the top

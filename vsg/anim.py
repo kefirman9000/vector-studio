@@ -159,6 +159,9 @@ STEPS.update(brick_tunnel=60, brick_rings=60, brick_vortex=60, brick_beat=60, br
 STEPS.update(brick_rain=60, brick_frame=60, brick_kit=60, brick_alphabet=60, brick_sign=12, brick_map=12)                      # these glide, and loop
 STEPS.update(metal_volt=30, metal_laser=60, metal_blaze=30, grind_marbles=60, haze_marbles=60, grind_mirrors=60, dot_eyes=30, graf_lofi=15, grind_lofi=15, eye_swarm=30, clay_eyes=30, blob_orbit=30, blob_tumble=30, dream_hills=60, zoom_frames=60, fractal_dive=60, fractal_morph=60, fractal_grow=60, lava_classic=60, bend_tunnel=60, fractal_tunnel=60, grind_fractal=60, love_fractal=60, spook_fractal=60, frost_fractal=60, luck_fractal=60, egg_fractal=60, july_fractal=60, grind_lava=60, grind_drip=60, grind_slime=60, grind_pour=60, fractal_spiral=60, fractal_lace=60, orb_motion=60, ink_clowns=60, ink_friends=60, ink_words=60, flag_inks=60, liquid_mind=60, cmyk_blobs=60, dither_blobs=60, blob_type=60)                    # these glide; only their shapes change in steps (clay.py)
 STEPS.update(heat_vision=15, copy_drag=15, head_forms=15, head_wild=15, head_many=15, head_drank=30, head_odd=15, head_dream=15, head_trip=15, head_flow=15, hand_odd=15, hand_pair=15, hand_palm=15, hand_love=15, hand_spa=15, hand_ai=15, hand_scan=15, hand_dither=15, hand_poster=15)
+_GLIT = ("glit_name", "glit_love", "glit_cute", "glit_script", "glit_pic", "glit_wall", "glit_mosaic", "glit_page", "emo_words", "emo_bones", "emo_talk", "emo_heart", "emo_neon", "emo_strip", "gang_iced", "gang_plate", "gang_cash", "gang_crown", "gang_ride", "gang_grill", "gang_dice", "gang_spin", "gang_wall", "glit_fire", "emo_fire", "gang_fire")
+LIVE.update({k: "the glitter flickers and the stars blink, a few pictures a second as in an old GIF" for k in _GLIT})
+STEPS.update({k: 30 for k in _GLIT})
 STEPS["tiny_signs"] = STEPS["sign_figures"] = 15
 STEPS["scribble_heads"] = 8                                                   # as if drawn by hand, one picture after another
 STEPS["soft_orbs"] = STEPS["foil_letters"] = STEPS["glass_orbs"] = STEPS["love_foil"] = STEPS["luck_foil"] = 15
@@ -182,7 +185,7 @@ MOTIONS = {"auto": "Auto (suits the design)", "none": "No camera move", "pan_lef
            "hover": "Hover (metal logos, graffiti, bling)", "spin": "Spin 360° (underground)", "slam": "Slam in, line by line (bling)", "drop": "Slam down from above (bling)", "letters": "Slam in, letter by letter (bling)", "crash": "Crash together from both sides (bling)", "stomp": "Stomp to the beat (bling)", "beat": "Bounce to a beat (bling)", "sweep": "Light sweep (bling)", "swing": "Swing like a pendant (bling)", "screw": "Chopped and slowed (bling)"}
 SIZES = {"4k": ("4K 3840×2160", 3840), "hd": ("HD 1920×1080", 1920)}
 FPS = [60, 50, 30, 25, 24]
-FORMATS = {"mp4": "MP4 (H.264)", "mov": "MOV (ProRes 422 HQ, very large files)"}
+FORMATS = {"mp4": "MP4 (H.264)", "gif": "GIF (small, loops by itself)", "mov": "MOV (ProRes 422 HQ, very large files)"}
 QUALITY = {"high": ("High", 14), "small": ("Small file (looks the same)", 18), "standard": ("Smallest file", 22)}
 ENCODERS = {"auto": "Auto (graphics card if it can)", "gpu": "Graphics card (NVIDIA NVENC)", "cpu": "Processor (x264)"}
 SHAPES = {"wide": "As designed", "vertical": "9:16 vertical (Shorts, Reels, TikTok)", "square": "1:1 square"}
@@ -280,7 +283,7 @@ def _out_size(size, W, H):
     return out_w - out_w % 2, out_h - out_h % 2
 
 
-GLOW = {**{"bling_" + k: 0.0 for k in ("diamond", "glitter", "tour", "cover", "chain", "gold", "medal", "duo", "sign", "tags", "label", "pour", "plate", "lines", "halves", "giant", "head", "air", "holo")}, "neon_sign": 1.6, "metal_volt": 0.0, "metal_laser": 0.0, "metal_blaze": 0.0, "adult_laptop": 1.4, **{k: 0.0 for k in ("ball_field", "stripe_cloth", "color_flower", "light_lines", "ribbed_glass", "party_letters", "op_cuts", "wave_tiles", "prism_burst", "prism_tiles", "ring_cone", "word_wall", "letter_blocks", "soft_orbs", "foil_letters", "streak_discs", "beam_dots", "ink_mirror", "light_peaks", "liquid_grid", "liquid_page", "liquid_silk", "arrow_map", "quiet_figures", "drift_figures", "flock_figures", "whirl_worlds", "split_solids", "brush_loops", "light_garden", "torn_sun", "pattern_snake", "comb_strokes", "melt_shrooms", "silk_rings", "love_pulse", "love_silk", "love_melt", "lava_ribbons", "lava_etched", "orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "graf_lofi", "grind_lofi", "eye_swarm", "clay_eyes", "blob_orbit", "blob_tumble", "dream_hills", "zoom_frames", "fractal_dive", "fractal_morph", "fractal_grow", "lava_classic", "bend_tunnel", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "love_fractal", "spook_fractal", "frost_fractal", "luck_fractal", "egg_fractal", "july_fractal", "fractal_tunnel", "fractal_spiral", "fractal_lace", "phantom_desk", "love_trance", "luck_trance", "egg_trance", "spook_trance", "july_trance", "glass_strokes", "phantom_grind", "grind_haze", "liquid_mind", "ink_clowns", "ink_friends", "ink_words", "flag_inks", "type_space", "sticker_words", "gore_balls", "hidden_lines", "liquid_lava", "love_liquid", "luck_liquid", "filled_letters", "foil_cone", "glass_orbs", "love_foil", "luck_foil", "love_beams", "love_flowers", "luck_prism", "ink_layers", "metal_layers", "lava_type", "lava_glass", "lava_tanks", "lava_lab", "lava_layers", "phantom_swirl", "phantom_waves", "phantom_solids", "phantom_icons", "phantom_tiles", "still_spin", "trick_motion", "phantom_lava", "phantom_cubes", "sign_figures", "hatch_city", "glow_word", "linked_letters", "phantom_drip", "phantom_windows", "phantom_city", "love_phantom", "love_vortex", "love_parade", "love_beat", "luck_phantom", "egg_phantom", "phantom_motion", "scribble_heads", "glow_slots", "lava_neon", "tiny_signs", "height_blobs", "hatch_burst", "node_map", "dot_cloth", "dot_clusters", "lava_poster", "lava_lines", "lava_tiles", "lava_windows", "lava_orbs", "blob_lava", "blob_ink", "blob_metal", "os_drag", "wax_type", "blob_type", "os_love", "os_luck", "tri_tunnel", "tile_tunnel", "tunnel_light", "morph_tunnel", "vortex_checks", "twist_grid", "moire_circles", "wave_cycles", "deep_wells", "striped_spheres", "op_bulge_grid", "groovy_rays", "flag_type", "flag_duo", "us_days", "flag_brutal", "city_poster", "type_poster", "dither_blobs", "cmyk_blobs", "lava_flow", "os_kit", "os_windows", "os_desktop", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things", "os_popout", "os_goo", "os_melt")},
+GLOW = {**{k: 0.0 for k in _GLIT}, **{"bling_" + k: 0.0 for k in ("diamond", "glitter", "tour", "cover", "chain", "gold", "medal", "duo", "sign", "tags", "label", "pour", "plate", "lines", "halves", "giant", "script", "burn", "bars", "lens", "initial", "floor", "head", "air", "holo")}, "neon_sign": 1.6, "metal_volt": 0.0, "metal_laser": 0.0, "metal_blaze": 0.0, "adult_laptop": 1.4, **{k: 0.0 for k in ("ball_field", "stripe_cloth", "color_flower", "light_lines", "ribbed_glass", "party_letters", "op_cuts", "wave_tiles", "prism_burst", "prism_tiles", "ring_cone", "word_wall", "letter_blocks", "soft_orbs", "foil_letters", "streak_discs", "beam_dots", "ink_mirror", "light_peaks", "liquid_grid", "liquid_page", "liquid_silk", "arrow_map", "quiet_figures", "drift_figures", "flock_figures", "whirl_worlds", "split_solids", "brush_loops", "light_garden", "torn_sun", "pattern_snake", "comb_strokes", "melt_shrooms", "silk_rings", "love_pulse", "love_silk", "love_melt", "lava_ribbons", "lava_etched", "orb_illusion", "orb_motion", "grind_marbles", "haze_marbles", "grind_mirrors", "dot_eyes", "graf_lofi", "grind_lofi", "eye_swarm", "clay_eyes", "blob_orbit", "blob_tumble", "dream_hills", "zoom_frames", "fractal_dive", "fractal_morph", "fractal_grow", "lava_classic", "bend_tunnel", "grind_lava", "grind_drip", "grind_slime", "grind_pour", "grind_fractal", "love_fractal", "spook_fractal", "frost_fractal", "luck_fractal", "egg_fractal", "july_fractal", "fractal_tunnel", "fractal_spiral", "fractal_lace", "phantom_desk", "love_trance", "luck_trance", "egg_trance", "spook_trance", "july_trance", "glass_strokes", "phantom_grind", "grind_haze", "liquid_mind", "ink_clowns", "ink_friends", "ink_words", "flag_inks", "type_space", "sticker_words", "gore_balls", "hidden_lines", "liquid_lava", "love_liquid", "luck_liquid", "filled_letters", "foil_cone", "glass_orbs", "love_foil", "luck_foil", "love_beams", "love_flowers", "luck_prism", "ink_layers", "metal_layers", "lava_type", "lava_glass", "lava_tanks", "lava_lab", "lava_layers", "phantom_swirl", "phantom_waves", "phantom_solids", "phantom_icons", "phantom_tiles", "still_spin", "trick_motion", "phantom_lava", "phantom_cubes", "sign_figures", "hatch_city", "glow_word", "linked_letters", "phantom_drip", "phantom_windows", "phantom_city", "love_phantom", "love_vortex", "love_parade", "love_beat", "luck_phantom", "egg_phantom", "phantom_motion", "scribble_heads", "glow_slots", "lava_neon", "tiny_signs", "height_blobs", "hatch_burst", "node_map", "dot_cloth", "dot_clusters", "lava_poster", "lava_lines", "lava_tiles", "lava_windows", "lava_orbs", "blob_lava", "blob_ink", "blob_metal", "os_drag", "wax_type", "blob_type", "os_love", "os_luck", "tri_tunnel", "tile_tunnel", "tunnel_light", "morph_tunnel", "vortex_checks", "twist_grid", "moire_circles", "wave_cycles", "deep_wells", "striped_spheres", "op_bulge_grid", "groovy_rays", "flag_type", "flag_duo", "us_days", "flag_brutal", "city_poster", "type_poster", "dither_blobs", "cmyk_blobs", "lava_flow", "os_kit", "os_windows", "os_desktop", "os_popups", "os_trail", "os_tunnel", "os_storm", "os_words", "os_shell", "os_mandala", "os_braid", "os_things", "os_popout", "os_goo", "os_melt")},
         **{k: 0.25 for k in LIVE if k.startswith(("echo_", "pixel_"))}}              # extra-strong light for neon; other dark designs get 0.55
 GLOW.update({k: 0.0 for k in LIVE if k.startswith("brick_")})
 GLOW.update(toy_plush=0.0, toy_treats=0.0, toy_domino=0.0, toy_beads=0.0, toy_balls=0.0, toy_cubes=0.0)
@@ -795,6 +798,8 @@ def _layer_sig(shapes):
 
 def _still_prefix(a, b):
     """How many bottom layers are the same in two frames (those are drawn once and reused)."""
+    if getattr(a, "paint", None) is not None:                                  # a picture, not shapes
+        return 0
     k = 0
     for (na, sa), (nb, sb) in zip(a.layers, b.layers):
         if na != nb or len(sa) != len(sb) or _layer_sig(sa) != _layer_sig(sb):
@@ -957,20 +962,64 @@ def _encoder_args(fmt, quality, encoder, style=None):
     return ["-c:v", "libx264", "-preset", "fast", "-tune", "animation", "-crf", str(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart"], "x264"
 
 
+def make_gif(category, style, seed, W, H, mood, season, params, path, seconds=10, size="hd", motion="auto", encoder="auto", glow=True, action="auto", extra="auto", progress=None, stop=None, shape="wide", effect=None, ratio=None):
+    """The same as a GIF. The glitter graphics are saved point for point with the frames that they have; of all else 12 pictures a second, 720 across, a few seconds long."""
+    from . import batch, press
+    from PIL import Image
+    get = (lambda k, z: (params or {}).get(k, z)) if isinstance(params, dict) else (lambda k, z: getattr(params, k, z))
+    plain = not press.wanted(params) and all(get(k, "none") in (None, "none", "auto", "") for k in ("fire_top", "bolt_top")) and effect in (None, "none") and motion in ("auto", "none")
+    if style in _GLIT and plain:
+        from .glitter import frames
+        many = frames(style, params or {})
+        rate = {"slow": 5, "fast": 15}.get(get("gl_rate", "auto"), 10)
+        mod, F = batch.CATEGORIES[category][1], []
+        w0, h0 = (W, H) if shape == "wide" else batch.size_for(category, 1.0 if shape == "square" else 9 / 16)
+        for i in range(many):
+            d = draw(mod, style, seed, w0, h0, mood, season, params, i / many, None, many / rate)[0]
+            k = max(1, round((1080 if size == "4k" else 540) / min(d.points)))
+            F.append(d.paint(d.points[0] * k, d.points[1] * k))
+            if progress:
+                progress(None, done=i + 1, total=many)
+        sheet = Image.new("RGB", (F[0].width, sum(f.height for f in F[:3])))
+        for i, f in enumerate(F[:3]):
+            sheet.paste(f, (0, i * f.height))
+        pal = sheet.quantize(255, dither=Image.Dither.NONE)
+        Q = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in F]
+        Q[0].save(path, save_all=True, append_images=Q[1:], duration=round(1000 / rate), loop=0, optimize=False, disposal=1)
+        return path, "none", True, "GIF", None
+    tmp = path + ".mp4"
+    got = make_video(category, style, seed, W, H, mood, season, params, tmp, min(4.0, seconds), 24, "hd", motion, "mp4", "high", encoder, glow, False, action, extra, progress, stop, shape, effect, ratio)
+    try:
+        if got is None or stop and stop():
+            return None
+        vf = "fps=12,scale='if(gt(iw,ih),720,-2)':'if(gt(iw,ih),-2,720)':flags=lanczos,split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=3"
+        r = subprocess.run([ffmpeg_exe(), "-y", "-loglevel", "error", "-i", tmp, "-vf", vf, "-loop", "0", path], capture_output=True, creationflags=0x08000000 if os.name == "nt" else 0)
+        if r.returncode:
+            raise RuntimeError("ffmpeg failed: " + r.stderr.decode("utf-8", "replace")[-400:])
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    return (path, got[1], got[2], "GIF", got[4])
+
+
 def make_video(category, style, seed, W, H, mood, season, params, path, seconds=10, fps=60, size="4k", motion="auto",
                fmt="mp4", quality="high", encoder="auto", glow=True, dither=True, action="auto", extra="auto", progress=None,
                stop=None, shape="wide", effect=None, ratio=None, _bare=None):
     """Write a video of one design. Returns (path, camera, loops), or None when Auto says the design doesn't need one.
     shape: wide (as designed), vertical (9:16) or square (1:1): the scene is laid out again for that shape.
     ratio: the aspect ratio that was asked for; only a square seamless pattern needs it (it fills 16:9 otherwise)."""
+    if fmt == "gif" and not _bare:
+        return make_gif(category, style, seed, W, H, mood, season, params, path, seconds, size, motion, encoder, glow, action, extra, progress, stop, shape, effect, ratio)
     _load_cv()
     from . import batch
     from .export import render
     from . import press
     params = press.settle(params, style, seed)
     from . import bolts, flames, geoart110, mosh, riders, sway
+    from .blingmore import alight
     from .bricks9 import charged
     params = charged(params, style, seed)
+    params = alight(params, style, seed)
     params, melts = mosh.split(params, batch.CATEGORIES[category][1].__name__, style, (category, seed, W, H, mood, season))
     params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__, style)
     params, burns = flames.split(params, press.home(batch.CATEGORIES[category][1].__name__, style))
@@ -1237,8 +1286,10 @@ def preview_jobs(category, style, seed, W, H, mood, season, params, side=560):
     from . import batch, bolts, flames, geoart110, mosh, press, riders
     if style.startswith(("metal_", "graf_", "bling_")):
         params = press.settle(params, style, seed)
+    from .blingmore import alight
     from .bricks9 import charged
     params = charged(params, style, seed)
+    params = alight(params, style, seed)
     params, melts = mosh.split(params, batch.CATEGORIES[category][1].__name__, style, (category, seed, W, H, mood, season))
     params, top = geoart110.split(params, batch.CATEGORIES[category][1].__name__, style)
     params, burns = flames.split(params, press.home(batch.CATEGORIES[category][1].__name__, style))
@@ -1479,6 +1530,8 @@ def embed_meta(path, title, keywords, desc=""):
     """Write the title, description and keywords into the video file itself: as the usual MP4/MOV tags (title,
     description, comment, keywords) and as an Adobe XMP packet (dc:title, dc:description, dc:subject), which is what
     stock sites and Adobe apps read. The video itself is copied, not re-encoded."""
+    if path.lower().endswith(".gif"):                                         # (there is no place for them in one)
+        return
     desc = desc or title
     tmp = path + ".meta" + os.path.splitext(path)[1]
     kw = ", ".join(keywords)

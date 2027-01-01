@@ -30,6 +30,8 @@ PICKS = [
     ("🤘", "Metal logos", "Metal band logos"),
     ("🎨", "Graffiti", "Graffiti writing"),
     ("💎", "Bling letters", "Bling lettering"),
+    ("🦋", "2000s glitter", "Glitter graphics (2000s)"),
+    ("💰", "Gangster glitter", "Gangster glitter"),
     ("🕷", "Underground", "Underground"),
     ("💘", "Valentine's", "Valentine's Day"),
     ("🎉", "Holiday scenes", "Holiday scenes"),
@@ -113,7 +115,8 @@ SCALE_OPTS = {"Tiny": 0.4, "Smaller": 0.75, "Normal": 1.0, "Bigger": 1.35, "Huge
 AFTER_KEEP = ["Smart", "New design", "Same design, new colors"]
 ANY_STYLE = "Any style"
 ANY_COLORS = "Any colors"
-DIALS = {"lt_spikes": (0.0, 6.0), "lt_wings": (0.0, 6.0), "lt_weight": (0.3, 3.5), "lt_drips": (0.0, 7.0), "lt_wild": (0.0, 6.0), "ug_bleed": (0.0, 2.6), "ug_curl": (0.0, 3.0), "ug_grit": (0.0, 3.0)}
+DIALS = {"lt_spikes": (0.0, 6.0), "lt_wings": (0.0, 6.0), "lt_weight": (0.3, 3.5), "lt_drips": (0.0, 7.0), "lt_wild": (0.0, 6.0), "ug_bleed": (0.0, 2.6), "ug_curl": (0.0, 3.0), "ug_grit": (0.0, 3.0),
+         "bd_edge": (0.2, 3.0), "bd_space": (0.0, 4.0), "bd_slant": (0.0, 2.0), "bd_cut": (0.0, 2.5), "bd_fire": (0.0, 5.0), "bd_grain": (0.0, 3.0), "bd_glow": (0.0, 3.0), "bd_ray": (0.2, 4.0)}
 NEXT_YEAR = "Next year"
 
 
@@ -145,7 +148,10 @@ WORDY = ("brick_letters", "brick_drift", "brick_volt", "brick_fire", "brick_surg
 LETTERING = {
     "Metal band logos": (("lt_spikes", "Spikes"), ("lt_wings", "Horns & wings"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
     "Graffiti writing": (("lt_spikes", "Sharpness"), ("lt_wings", "Arrows & tails"), ("lt_weight", "Thickness"), ("lt_drips", "Drips"), ("lt_wild", "Wildness")),
-    "Bling lettering": (("lt_spikes", "Size of the stones"), ("lt_wings", "How far it bends"), ("lt_weight", "Thickness"), ("lt_drips", "Depth of the block"), ("lt_wild", "Sparkles")),
+    "Glitter graphics (2000s)": (("lt_spikes", "Size of the grains"), ("lt_wild", "Sparkles"), ("lt_drips", "Width of the edge"), ("lt_weight", "Thickness"), ("lt_wings", "How crooked")),
+    "Gangster glitter": (("lt_spikes", "Size of the grains"), ("lt_wild", "Sparkles"), ("lt_drips", "Width of the edge"), ("lt_weight", "Thickness"), ("lt_wings", "How crooked")),
+    "Bling lettering": (("lt_spikes", "Size of the stones"), ("lt_wings", "How far it bends"), ("lt_weight", "Thickness"), ("lt_drips", "Depth of the block"), ("lt_wild", "Sparkles"),
+                       ("bd_edge", "Width of the edge"), ("bd_space", "Room between letters"), ("bd_slant", "Slant (left, right)"), ("bd_cut", "Light and dark stones"), ("bd_fire", "Flashes of color"), ("bd_grain", "Grain of the metal"), ("bd_glow", "Glow"), ("bd_ray", "Length of the sparkles")),
 }
 # drawings with sliders like those of the letterings, but no word to type; every style has its own (underground.DIALS)
 SLIDERS = {"Underground": underground.ALL_DIALS}
@@ -712,9 +718,9 @@ class SimpleMode:
             en.pack(side="left")
             en.bind("<KeyRelease>", self._simple_word_typed)
             ttk.Button(pr, text="✕", width=3, command=lambda: (self.s_word.set(""), self._simple_word_go())).pack(side="left", padx=4)
-            if cat != "Bling lettering":
+            if cat not in ("Bling lettering", "Glitter graphics (2000s)", "Gangster glitter"):
                 ttk.Button(pr, text="🎸 Band pack…", command=self._band_pack).pack(side="left", padx=(4, 0))
-            ttk.Label(box, text="A / starts a new line: BIG MONEY / WORLD / TOUR. No names of real artists on designs you sell." if cat == "Bling lettering" else "Letters and numbers; short names look best. For designs you sell, don't use the name of a real band.", style="Hint.TLabel").pack(anchor="w")
+            ttk.Label(box, text="A / starts a new line: BIG MONEY / WORLD / TOUR. No names of real artists on designs you sell." if cat in ("Bling lettering", "Glitter graphics (2000s)", "Gangster glitter") else "Letters and numbers; short names look best. For designs you sell, don't use the name of a real band.", style="Hint.TLabel").pack(anchor="w")
             self._fx_turn()
             self._s_logo_line()
         elif cat in SLIDERS:
@@ -1045,7 +1051,7 @@ class SimpleMode:
             styles = ["locator", "locator3d"]
             rp.place = place
         if cat in LETTERING or pick in WORDY:
-            rp.word = self.s_word.get().strip()[:60 if cat == "Bling lettering" else 40]
+            rp.word = self.s_word.get().strip()[:60 if cat in ("Bling lettering", "Glitter graphics (2000s)", "Gangster glitter") else 40]
         if (cat in LETTERING or cat in SLIDERS) and self.s_cat.get() == cat:
             for key, var in self.s_dials.items():
                 setattr(rp, key, round(var.get(), 2))
@@ -1812,14 +1818,14 @@ class SimpleMode:
             w = csv.writer(fh)                   # rewritten after every video, so stopping early keeps it complete
             w.writerow(["Filename", "Title", "Keywords", "Category", "Releases"])
             for nm, tt_, kws, _inf, *_e in rows:
-                if (_inf or {}).get("by"):
+                if (_inf or {}).get("by") or nm.endswith(".gif"):           # (the sites take no GIFs)
                     continue
                 w.writerow([nm, tt_, ", ".join(kws), "8", ""])      # 8 = Graphic Resources
         from vsg import sites as S_               # Shutterstock's footage CSV, ready before you upload
         head = ["Filename", "Description", "Keywords", "Categories", "Editorial", "Mature Content"]
         ss_rows = []
         for nm, tt_, kws, inf, *_e in rows:
-            if (inf or {}).get("by"):
+            if (inf or {}).get("by") or nm.endswith(".gif"):
                 continue
             cats = S_.ss_video_categories(S_.ss_categories(inf))   # footage has its own list
             adult = any(k in ("xxx", "porn", "adult", "adult content", "18+") for k in kws)

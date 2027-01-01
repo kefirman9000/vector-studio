@@ -54,7 +54,7 @@ class RenderParams:
     win_motion: str = "auto"      # how trails of computer windows move in videos (see winmove.WAYS)
     win_back: str = "auto"        # what lies behind them (see deskback.KINDS)
     finish: str = "auto"          # the liquid figures: flat | candy | chrome | foil | smooth | dots | inks | neon (geoart70.FINISH)
-    word_set: int = 42            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
+    word_set: int = 43            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
     blob_look: str = "auto"       # soft 3D blobs: as designed, or glowing in the dark (clay.LOOKS)
     blob_morph: str = "auto"      # soft 3D blobs in videos: how their shape changes (clay.MORPHS) ...
     blob_depth: str = "auto"      #   whether the view wobbles, so that they lie at different depths (clay.DEPTHS)
@@ -197,6 +197,25 @@ class RenderParams:
     bl_border: str = "auto"   # bling.OPTIONS
     bl_side: str = "auto"   # bling.OPTIONS
     bl_plate: str = "auto"   # bling.OPTIONS
+    gl_ramp: str = "auto"   # glitter.OPTIONS
+    gl_ramp2: str = "auto"   # glitter.OPTIONS
+    gl_fill: str = "auto"   # glitter.OPTIONS
+    gl_edge: str = "auto"   # glitter.OPTIONS
+    gl_font: str = "auto"   # glitter.OPTIONS
+    gl_back: str = "auto"   # glitter.OPTIONS
+    gl_burn: str = "auto"   # glitter.OPTIONS
+    gl_pic: str = "auto"   # glitter.OPTIONS
+    gl_px: str = "auto"   # glitter.OPTIONS
+    gl_loop: str = "auto"   # glitter.OPTIONS
+    gl_rate: str = "auto"   # glitter.OPTIONS
+    bd_edge: float = 1.0         # bling, 1 = as designed: how wide the metal edge is (0.2 - 3)
+    bd_space: float = 1.0        #   room between the letters (0 - 4)
+    bd_slant: float = 1.0        #   0: leans to the left, 1: upright, 2: to the right
+    bd_cut: float = 1.0          #   how far light and dark stones lie apart (0 - 2.5)
+    bd_fire: float = 1.0         #   flashes of colour in the stones (0 - 5)
+    bd_grain: float = 1.0        #   grain and brush strokes of the metal (0 - 3)
+    bd_glow: float = 1.0         #   light round the letters (0 - 3)
+    bd_ray: float = 1.0          #   how long the rays of the sparkles are (0.2 - 4)
     bl_font: str = "auto"   # bling.OPTIONS
     bl_bend: str = "auto"   # bling.OPTIONS
     bl_lean: str = "auto"   # bling.OPTIONS

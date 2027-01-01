@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.351.0
+
+- **New genre: Glitter graphics (2000s).** The sparkling GIFs of old profile pages: real pixels, few colors, three frames that blink. Sixteen styles: glitter names with a chrome edge, "I ♥ something", frayed comment graphics, slanted script, sparkling pictures, tiled page backgrounds, a creature made of blinking hearts, a whole profile page. Half of them are **emo and scene**: a worn skull and crossbones, a skull that talks, a broken heart, neon words, checks and leopard.
+- **New genre: Gangster glitter.** The same GIFs, iced out: letters set with stones on a deep gold block, diamond static, raining money, crowns, a lowrider on wire wheels that hops until its tail scrapes sparks, a grill of gold and stones, dice, spinning rims. Ten styles.
+  - Type your own word in both, or take one of hundreds of phrases of the time. Choose color, filling, edge, lettering, background, picture, size of the pixels, number of frames and speed.
+- **Pixel fire**, as in old GIFs: big pixels, a handful of colors, a few pictures a second, and it loops without a seam. Burning letters, a burning skull, and stones before a wall of fire; as filling, edge and background in both genres, in six colors. For **metal logos, bling, graffiti** and all else that can burn: Fire > Its look > "Old GIF".
+- **Save videos as GIF.** Format > GIF. The glitter genres are saved pixel for pixel with their own few frames, all else small and about 4 seconds long. (Stock sites take no GIFs, so these stay out of the CSVs.)
+- **Two effects that turn anything into an old GIF**: "Old GIF" (dithered, few colors) and "Turned to glitter". For the whole design, or only the logo, the background or the balls.
+- **Six new bling styles**: letters that still burn (with live flames in videos), chrome script, bars, a lens, one giant initial, words on a floor.
+- **New fillings for the bling letters**: glowing embers, dollar bills, tread plate, marble.
+- **Eight more sliders for the bling lettering**: width of the edge, room between letters, slant, light and dark stones, flashes of color, grain of the metal, glow, length of the sparkles. On the phone page too.
+- **Fixed**: when burning letters flew in, a block of fire stood where they would land. Now nothing burns before they are there.
+- Designs made before keep their look.
+
 ## 1.350.0
 
 - **Seven pictures behind airbrushed letters** (Bling lettering, Airbrushed T-shirt lettering, option "Behind them"): a lowrider on gold wire wheels, hot rod flames, red roses, angel wings with a halo, planets and stars, an 80s checkerboard with shapes, and a shore at sunset. Each brings words of its own, and in videos they are sprayed on before the word.

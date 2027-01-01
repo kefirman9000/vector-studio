@@ -6,6 +6,7 @@ import random
 
 import numpy as np
 
+from . import params
 from .core import Shape, mix
 from .overprint import SC
 
@@ -41,7 +42,7 @@ def plan(doc, own, kind, warm, stone):
                 spots.append((x, y))
         g.shuffle(spots)
         for i, (x, y) in enumerate(spots):
-            d["flares"].append((x, y, m * (0.30 if i == 0 else g.uniform(0.14, 0.22)), i / max(1, len(spots)), g.uniform(-0.12, 0.12)))
+            d["flares"].append((x, y, m * float(params.get().bd_ray) * (0.30 if i == 0 else g.uniform(0.14, 0.22)), i / max(1, len(spots)), g.uniform(-0.12, 0.12)))
     if kind in ("run", "all") and ways:
         long = max(w[1][-1] for w in ways)
         for P, S, h in ways:
@@ -92,15 +93,26 @@ def shapes(d):
     for (far, c), R in by.items():
         put(back if far else top, R, c)
     for P, S, h, a in d["run"]:                                               # a string of light, small at its end
-        n, B, C = 26, [], []
+        n, B, C = 120 if params.get().word_set >= 43 else 26, [], []           # (so close that it is one streak of light, not a string of pearls)
         for i in range(n):
             f = i / (n - 1)
             x, y = _on(P, S, a * S[-1] + 1.9 * h * f)
-            r = 0.019 * h * (0.18 + 0.82 * f ** 1.6)
+            r = 0.019 * h * (0.18 + 0.82 * f ** 1.6) if n < 99 else 0.0125 * h * (0.05 + 0.95 * f ** 1.8)
             B.append(_disc(x, y, r, 10))
             C.append(_disc(x, y, 0.55 * r, 8))
-        put(top, B, warm)
-        put(top, C, white)
+        if n > 99:                                                            # one ribbon, to a point at its end
+            way = [_on(P, S, a * S[-1] + 1.9 * h * i / (n - 1)) for i in range(n)]
+            for q, c in ((1.0, warm), (0.55, white)):
+                U, V = [], []
+                for i, (u, v) in enumerate(way):
+                    (ax, ay), (bx, by) = way[max(0, i - 1)], way[min(n - 1, i + 1)]
+                    e, z = math.hypot(bx - ax, by - ay) or 1, q * 0.0135 * h * (0.04 + 0.96 * (i / (n - 1)) ** 1.8)
+                    U.append((u - (by - ay) / e * z, v + (bx - ax) / e * z))
+                    V.append((u + (by - ay) / e * z, v - (bx - ax) / e * z))
+                put(top, [U + V[::-1]], c)
+        else:
+            put(top, B, warm)
+            put(top, C, white)
         put(top, [_star(x, y, 0.20 * h, 0.07)], warm)
         put(top, [_star(x, y, 0.15 * h, 0.07), _star(x, y, 0.07 * h, 0.16, math.pi / 4)], white)
     for x, y, r, _a, turn in d["flares"]:

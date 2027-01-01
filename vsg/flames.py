@@ -7,13 +7,13 @@ import random
 import numpy as np
 from PIL import Image
 
-from . import anim, bolts, glitches, params, press
+from . import anim, bolts, glitches, params, pixfire, press
 
 TAU = math.tau
 KINDS = {"none": "None", "auto": "Random", "letters": "Burning letters", "balls": "Burning balls (or eyes)", "both": "Letters and balls on fire", "floor": "Fire from below", "embers": "Flying sparks", "inferno": "Inferno"}
 COLORS = {"auto": "Random", "fire": "Fire", "blue": "Blue gas", "green": "Toxic green", "purple": "Purple", "pink": "Hot pink", "white": "Ghostly white"}
 MANY = {"auto": "Random", "few": "Low", "some": "Medium", "many": "High"}
-LOOKS = {"glow": "Glowing fire", "auto": "Random", "dither": "Dithered pixels", "pixel": "Big pixels", "flat": "Flat cartoon flames"}
+LOOKS = {"glow": "Glowing fire", "auto": "Random", "dither": "Dithered pixels", "pixel": "Big pixels", "flat": "Flat cartoon flames", "gif": "Old GIF (pixel fire, few pictures a second)"}
 #        from its cool tips to its hot heart
 HEAT = {"fire": ("#5A0A06", "#C81E08", "#FF6A10", "#FFC22E", "#FFF6C8"), "blue": ("#08104A", "#1436C8", "#1E8CFF", "#7CDCFF", "#F0FCFF"), "green": ("#063012", "#0C8A2A", "#46E020", "#C4FF4A", "#FAFFDC"),
         "purple": ("#26084E", "#6A18C8", "#B43CFF", "#F096FF", "#FFF0FF"), "pink": ("#4A0630", "#C8107A", "#FF3CA0", "#FFA0C8", "#FFF2F6"), "white": ("#1C2230", "#56627E", "#A2B0CC", "#DCE6F6", "#FFFFFF")}
@@ -181,10 +181,22 @@ def _sparks(L, n, seed, t, secs, fuel):
     return out
 
 
-def _field(L, kind, many, seed, t, secs, M):
+def _field(L, kind, many, seed, t, secs, M, gif=False):
     """(how hot every place is, the sparks). M: where the letters are."""
     k = {"few": 0, "some": 1, "many": 2}[many]
     R, C = M.shape
+    burn = _burn
+    if gif:                                                                   # steps, and stands still between them
+        secs = secs or 10.0
+        n = max(6, round(secs * pixfire.RATE))
+        f = 0 if t is None else int(t * n + 1e-6) % n
+        t = None if t is None else f / n
+        q = (110, max(8, round(C * 110 / R)))
+
+        def burn(Q, tall, no, _t, _s):
+            small = np.asarray(Image.fromarray(Q.astype(np.float32)).resize((q[1], q[0]), Image.BOX)) > 0.4
+            H = pixfire.heat(small, tall * 110 / R * 1.15, no, f, n)
+            return np.asarray(Image.fromarray(H.astype(np.float32)).resize((C, R), Image.NEAREST))
     hgt = R * (0.10, 0.17, 0.27)[k]
     y, x = np.mgrid[0:R, 0:C]
     disc = np.zeros((R, C), bool)
@@ -199,9 +211,9 @@ def _field(L, kind, many, seed, t, secs, M):
     if kind in ("balls", "both", "inferno"):
         fuel |= disc
     if fuel.any():
-        H = _burn(fuel, hgt * (0.8 if kind in ("balls",) else 1.0), seed, t, secs)
+        H = burn(fuel, hgt * (0.8 if kind in ("balls",) else 1.0), seed, t, secs)
     if kind in ("floor", "inferno") or not known and kind == "letters":
-        H = np.maximum(H, _burn(floor, hgt * 2.1, seed + 9, t, secs))
+        H = np.maximum(H, burn(floor, hgt * 2.1, seed + 9, t, secs))
         fuel |= floor
     if kind == "embers":
         fuel = M | disc if known else floor
@@ -228,8 +240,8 @@ def _logo(a):
 
 def _cells(H, S, cols, look):
     """Flames made of pixels: (colours, where)."""
-    if look == "pixel":
-        h = 88
+    if look in ("pixel", "gif"):
+        h = 88 if look == "pixel" else 110
         H = np.asarray(Image.fromarray(H.astype(np.float32)).resize((round(H.shape[1] * h / H.shape[0]), h), Image.BOX))
     h, w = H.shape
     H = H.copy()
@@ -237,6 +249,8 @@ def _cells(H, S, cols, look):
         j, i = int(y * h), int(x * h)
         if 0 <= j < h and 0 <= i < w:
             H[j, i] = max(H[j, i], 0.35 + 0.6 * b)
+    if look == "gif":
+        return pixfire.paint(H, [bolts._rgb(c) for c in cols], bolts.BAYER)
     v = np.where(H > 0.03, np.interp(H, [q for q, _i in BANDS], range(1, 6), left=0.4), 0.0)
     b = np.tile(bolts.BAYER, (h // 8 + 1, w // 8 + 1))[:h, :w] if look == "dither" else 0.5
     n = np.clip(np.floor(v + b), 0, 5).astype(int)
@@ -250,8 +264,11 @@ def over_frame(a, spec, seed, t, secs):
     h, w = a.shape[:2]
     L = _logo(a)
     kind, col, many, look = _chosen(spec, seed, len(L.balls))
+    live = mosh.LETTERS.get()
+    if kind == "letters" and live is not None and live.shape == (h, w) and (live > 127).mean() < 0.004:      # they have left the page: nothing burns
+        return a
     M = L.M > 0
-    H, S = _field(L, kind, many, int(seed or 0), t, secs, M)
+    H, S = _field(L, kind, many, int(seed or 0), t, secs, M, look == "gif")
     up = lambda A, how=Image.BILINEAR: np.asarray(Image.fromarray(A.astype(np.float32)).resize((w, h), how))
     keep = mosh.LETTERS.get()                                                 # flames stand behind the letters
     keep = glitches.only(a, keep.astype(np.float32) / 255) if keep is not None and keep.shape == (h, w) else np.clip(up(M) * 1.6 - 0.45, 0, 1)
@@ -279,7 +296,7 @@ def lay_frame(a, L, H, S, look, cols, keep):
         k = np.stack([bolts._rgb(c) for c in cols])
         look = "glow"
         return _with_sparks(np.clip(out + 0.5, 0, 255).astype(np.uint8), L, S, look, k, cv)
-    if look in ("dither", "pixel"):
+    if look in ("dither", "pixel", "gif"):
         C, on = _cells(H, S, cols, look)
         y, x = np.arange(h) * C.shape[0] // h, np.arange(w) * C.shape[1] // w
         return np.where((on[y][:, x] & (keep < 0.5))[..., None], C[y][:, x], a)
@@ -333,7 +350,7 @@ def dress(doc, info, spec, seed):
     L = _logo(a)
     kind, col, many, look = _chosen(spec, seed, len(L.balls))
     M = L.M > 0
-    H, S = _field(L, kind, many, int(seed or 0), None, 10.0, M)
+    H, S = _field(L, kind, many, int(seed or 0), None, 10.0, M, look == "gif")
     letters = list(area(M, 0.55, Hp / ROWS, 3)) if L.calm or L.told else []
     if look == "soft" and bolts.SEEN.get("solid") and any(n == "Letters" for n, _q in doc.layers):      # simply behind what stands before them
         lay(doc, L, H, S, look, HEAT[col], [])
@@ -381,7 +398,7 @@ def lay(doc, L, H, S, look, cols, letters):
     page, k = _page(W, Hp), Hp / ROWS
     put = lambda G, c: G and doc.add("Fire", Shape(_to_path(G), fill=c, evenodd=True))
     dot = lambda x, y, r, n=12: [(int((x + r * math.cos(TAU * i / n)) * Hp * SC), int((y + r * math.sin(TAU * i / n)) * Hp * SC)) for i in range(n)]
-    if look in ("dither", "pixel"):
+    if look in ("dither", "pixel", "gif"):
         C, on = _cells(H, S, cols, look)
         for c, R in bolts.runs(C, on, L.w).items():
             G = _clip([[(int(x * Hp * SC), int(y * Hp * SC)) for x, y in r] for r in R], page, AND)

@@ -66,6 +66,8 @@ HAS = {
     "Metal band logos": {},
     "Graffiti writing": {},
     "Bling lettering": {},
+    "Glitter graphics (2000s)": {},
+    "Gangster glitter": {},
     "Underground": {},
     "Valentine's Day": {"d": "love_trip love_burst love_spiral love_bloom love_dial love_rows", "dl": "love_hoops love_solids pink_groovy", "l": "brutal_love heart_window mood_love pink_gradient_tower pink_groovy_smileys pink_psy_love pink_rainbow_arches pink_retro_sunset", "s": "pink_bauhaus"},
     "Holiday scenes": {"l": "mood_spooky"},

@@ -82,16 +82,35 @@ def lay(T, kind, x, y, r, C, turn, bright, side, wide=1.0):
     else:
         h = 0.42 if kind == "long" else 1.0
         T[S[0]].append([(x + c * u * wide - s * v, y + s * u * wide + c * v) for u, v in ((-h, -1), (h, -1), (h, 1), (-h, 1))])
+    fire = float(params.get().bd_fire)
+    if fire != 1.0:                                                           # more or fewer flashes: single facets take a colour, or lose it
+        q = math.sin(x * 12.9898 + y * 78.233) * 43758.5453 % 1.0
+        for c_ in FIRE:
+            T.setdefault(c_, [])
+        out = []
+        for i, (shade, R) in enumerate(lv):
+            if shade > 7 and q > fire:
+                continue
+            out.append((shade, R))
+            if fire > 1 and 4 <= shade <= 7 and (q + 0.37 * i) % 1.0 < 0.16 * (fire - 1):
+                few = [p for p in R if (max(u for u, _v in p) - min(u for u, _v in p)) * (max(v for _u, v in p) - min(v for _u, v in p)) < 0.34]      # (one facet, not the whole stone)
+                if few:
+                    k = max(1, round(len(few) * 0.25 * min(2.0, fire - 1)))
+                    out.append((8 + int(q * 97 + i) % 6, few[int(q * 31) % len(few):][:k]))
+                elif R and shade > 4 and (q * 7.31) % 1.0 < 0.06 * (fire - 1):      # (the smallest have no facets to speak of: now and then one that is all colour)
+                    out.append((8 + int(q * 97) % 6, R[:1]))
+        lv = out
     for shade, R in lv:
-        if shade > 7 and S is not CLEAR:                                      # (a coloured stone shows its own)
+        if shade > 7 and S is not CLEAR and fire <= 1:                                      # (a coloured stone shows its own)
             continue
         T[FIRE[shade - 8] if shade > 7 else S[shade]].extend([[(x + c * u * wide - s * v, y + s * u * wide + c * v) for u, v in q] for q in R])
 
 
 def sheen(x, y, h, g, own=0.26):
     """How bright the stone at this place is: light lies over the whole word in soft bands, and every stone does as it likes."""
-    q = 0.50 + 0.20 * math.sin((x + 0.7 * y) / h * 3.1 + 0.6) + 0.10 * math.sin((x - 0.5 * y) / h * 7.3)
-    return max(0.0, min(0.999, q + g.gauss(0, own)))
+    k = float(params.get().bd_cut)
+    q = 0.50 + k * 0.20 * math.sin((x + 0.7 * y) / h * 3.1 + 0.6) + k * 0.10 * math.sin((x - 0.5 * y) / h * 7.3)
+    return max(0.0, min(0.999, q + k * g.gauss(0, own)))
 
 
 def pack(F, radii, step=6.5, edge=None):

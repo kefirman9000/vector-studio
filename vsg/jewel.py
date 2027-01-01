@@ -5,6 +5,7 @@ import random
 
 import pyclipper as pc
 
+from . import params
 from .core import Shape, mix
 from .geoart import AND, SUB
 from .overprint import SC
@@ -75,13 +76,17 @@ def grain(doc, layer, F, w0, w1, ramp, h, m, join=pc.JT_ROUND):
     from .bling import Tones, _flakes
     P, T = _contours(F, (w0 + w1) / 2, join), Tones()
     w, s = (w0 - w1) / 2, 0.00100 * m
-    L = walk(P, max(2.2 * s, 5.5 * s * 4.2 * s / w), 3)[:16000]
-    if not L or w < 2.2 * s:
+    much = float(params.get().bd_grain)
+    if w < 2.2 * s or much < 0.03:
+        return
+    step = max(2.2 * s, 5.5 * s * 4.2 * s / w) / much
+    L = walk(P, step, 3)[:16000]
+    if not L:
         return
     Q = np.array(L)
     g = np.random.default_rng(random.Random(f"{len(L)}{Q[0][0]:.1f}").getrandbits(32))
     n = len(Q)
-    side = np.concatenate([[1.0 if pc.Orientation(r) else -1.0] * len(walk([r], max(2.2 * s, 5.5 * s * 4.2 * s / w), 3)) for r in P])[:n]
+    side = np.concatenate([[1.0 if pc.Orientation(r) else -1.0] * len(walk([r], step, 3)) for r in P])[:n]
     u, v = Q[:, 3] * side, -Q[:, 2] * side
     t = g.uniform(-0.86, 0.86, n)                                             # 1: its outer edge
     a = np.radians(74) * t
@@ -206,6 +211,8 @@ def rim(doc, layer, F, L, w, h, kind, base, C):
     if kind == "plain":
         tube(T, F, w, 0.80 * w, ramp, h, 2, join, gain=-0.12, put=(doc, layer))
         tube(T, F, 0.80 * w, inn, ramp, h, 10, join, put=(doc, layer))
+        if float(params.get().bd_grain) > 1.02:                               # (only when asked for)
+            grain(doc, layer, F, 0.80 * w, inn, ramp, h, min(doc.width, doc.height), join)
         lay(T)
     elif kind == "duo":                                                       # a broad edge cut at a slant, a groove, and a thin rail of another metal
         warm = int(ramp[3][1:3], 16) > int(ramp[3][5:7], 16) + 40

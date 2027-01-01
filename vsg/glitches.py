@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 TAU = math.tau
-NAMES = {"mosh": "Datamoshed (melts in videos)", "sort": "Pixel sorted (streaks)", "tear": "Glitch strips (torn apart)", "vhs": "Old video tape", "ascii": "Typed characters", "slit": "Slit scan (wobbly rubber)", "kaleido": "Kaleidoscope", "heat": "Heat camera"}
+NAMES = {"mosh": "Datamoshed (melts in videos)", "sort": "Pixel sorted (streaks)", "tear": "Glitch strips (torn apart)", "vhs": "Old video tape", "ascii": "Typed characters", "slit": "Slit scan (wobbly rubber)", "kaleido": "Kaleidoscope", "heat": "Heat camera", "gif": "Old GIF (dithered, few colors)", "glit": "Turned to glitter (2000s GIF)"}
 TEXT = (480, 360, 256)                                                        # characters: how many of their pixels go on the page's height
 # characters of 5 x 7, from thin to dense
 _DOTS = {" ": "", ".": "00000 00000 00000 00000 00000 01100 01100", ":": "00000 01100 01100 00000 01100 01100 00000", "-": "00000 00000 00000 11111 00000 00000 00000", "+": "00000 00100 00100 11111 00100 00100 00000",
@@ -245,7 +245,76 @@ def heat(a, on, seed, t, secs, much, _grain):
     return table[(v * 255).astype(np.uint8)].astype(np.uint8), on
 
 
-DO = {"sort": sort, "slit": slit, "kaleido": kaleido, "heat": heat, "tear": tear, "vhs": vhs, "ascii": ascii}
+GIF = (330, 240, 160)                                                         # pixels of an old GIF on the short side of the page
+
+
+def _tiny(a, on, grain):
+    """A picture in the cells of a GIF, where the part is in them, and how to make it large again."""
+    h, w = a.shape[:2]
+    c = min(h, w) / GIF[grain]
+    cols, rows = math.ceil(w / c - 1e-6), math.ceil(h / c - 1e-6)
+    H, W = math.ceil(rows * c), math.ceil(cols * c)
+    A = np.pad(a, ((0, H - h), (0, W - w), (0, 0)), mode="edge")
+    box = (0, 0, min(W, cols * c), min(H, rows * c))
+    small = np.asarray(Image.fromarray(A).resize((cols, rows), Image.BOX, box)).astype(np.float32)
+    M = None
+    if on is not None:
+        M = np.asarray(Image.fromarray((np.clip(np.pad(on, ((0, H - h), (0, W - w))), 0, 1) * 255).astype(np.uint8)).resize((cols, rows), Image.BOX, box)) > 100
+    J, I = np.minimum(((np.arange(h) + 0.5) / c).astype(int), rows - 1), np.minimum(((np.arange(w) + 0.5) / c).astype(int), cols - 1)
+    return small, M, lambda q: q[J][:, I]
+
+
+def gif(a, on, seed, t, secs, much, grain):
+    """Saved as a GIF of a few hundred points: six steps to a colour, and a weave of dots for what lies between them."""
+    from .gifkit import BAYER
+    small, M, big = _tiny(a, on, grain)
+    rows, cols = small.shape[:2]
+    step = 0 if t is None else int(t * max(1, round((secs or 10.0) * 10)) + 1e-6)
+    v = np.clip((small - 128) * 1.14 + 128, 0, 255)
+    g = (v @ np.array([0.3, 0.59, 0.11], np.float32))[..., None]
+    v = np.clip(g + (v - g) * 1.22, 0, 255)
+    st = 51.0 if much < 1.6 else 85.0
+    B = BAYER[np.arange(rows)[:, None] % 4, (np.arange(cols)[None] + (step % 2)) % 4][..., None].astype(np.float32)
+    out = np.clip(np.floor(v / st + B * min(1.3, 0.35 + 0.65 * much) + 0.03) * st, 0, 255).astype(np.uint8)
+    return big(out), None if M is None else big(M).astype(np.float32)
+
+
+def glit(a, on, seed, t, secs, much, grain):
+    """Every colour turns to glitter of that colour, thrown anew ten times a second; a part of a design gets a frayed silver edge, and stars blink on it."""
+    from . import gifkit as K
+    small, M, big = _tiny(a, on, grain)
+    rows, cols = small.shape[:2]
+    step = 0 if t is None else int(t * max(1, round((secs or 10.0) * 10)) + 1e-6)
+    o = K.Art(cols, rows, abs(int(seed)) % (1 << 30), step % 3, 3, 1.0, min(3.0, much))
+    o.px = small.astype(float)
+    part = np.ones((rows, cols), bool) if M is None else M
+    n = o.grains(0.25)
+    lum = small.max(2) / 255
+    top = np.maximum(small.max(2, keepdims=True), 30)
+    hue = small / top
+    k = (0.42 + 0.95 * n)[..., None]
+    lit = np.clip(hue * np.maximum(top, 70 + 60 * n[..., None]) * k, 0, 255)
+    spark = (n > 0.955 - 0.05 * lum)[..., None]
+    pale = (n > 0.84)[..., None]
+    lit = np.where(spark, 255.0, np.where(pale, lit + (255 - lit) * 0.45, lit))
+    amount = np.clip(0.25 + 1.3 * lum, 0, 1)[..., None] * min(1.0, 0.4 + 0.6 * much)      # (black stays black, for the most part)
+    o.px = np.where(part[..., None], small + (lit - small) * amount, small)
+    cover = part
+    if M is not None and M.any() and M.mean() < 0.8:
+        r = max(1, round(rows / 150))
+        d, e = K.grow(M, r), K.grow(M, 4 * r)
+        o.fill(d & ~M, "#0A0A0A")
+        far = K.spread(d, 99, e)
+        keep = e & ~d & (o.grains(0.0) > np.clip(far * 1.5 - 0.55, 0, 0.9))
+        C = np.array([K.rgb(c) for c in K.RAMPS["silver"]])
+        o.fill(keep, C[np.searchsorted((0.10, 0.30, 0.48, 0.62, 0.78), o.grains(0.0))])
+        cover = d | keep
+    Q = part & (lum > 0.35)
+    o.twinkles(Q if Q.any() else part, int(5 + 46 * part.mean()), (2, max(4, rows / 32)), odd=0.25)
+    return big(np.clip(o.px, 0, 255).astype(np.uint8)), None if M is None else big(cover).astype(np.float32)
+
+
+DO = {"gif": gif, "glit": glit, "sort": sort, "slit": slit, "kaleido": kaleido, "heat": heat, "tear": tear, "vhs": vhs, "ascii": ascii}
 
 
 def spoil(kind, a, on, seed, t, secs, much=1.0, grain=1, how=""):
