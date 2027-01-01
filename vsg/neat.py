@@ -35,160 +35,219 @@ def _rings(path):
     return out
 
 
-def _straight(P, closed, tol=0.006):
-    """Without the points that lie on the line between their neighbours."""
-    step = np.abs(P - np.roll(P, 1, 0)).max(1) < 1e-6                         # twice the same point
-    if not closed:
-        step[0] = False
-    if step.any() and not step.all():
-        P = P[~step]
+def _beside(off):
+    """For points that lie ring after ring in one table (ring k from off[k] to off[k + 1]): which ring each is in, the one before it and the one after."""
+    size = np.diff(off)
+    who = np.repeat(np.arange(len(size)), size)
+    i = np.arange(off[-1])
+    before, after = i - 1, i + 1
+    full = size > 0
+    before[off[:-1][full]] = off[1:][full] - 1
+    after[off[1:][full] - 1] = off[:-1][full]
+    return who, before, after
+
+
+def _straight(P, off, closed, tol=0.006):
+    """All rings without the points that lie on the line between their neighbours. -> (points, where each ring starts)"""
+    size = np.diff(off)
+    may = size > 3                                                            # the small ones stay as they are
+    full = lambda off: off[:-1][np.diff(off) > 0]
+
+    def drop(P, off, who, gone):
+        off = np.concatenate([[0], np.cumsum(np.bincount(who[~gone], minlength=len(off) - 1))])
+        return P[~gone], off
+    who, a, b = _beside(off)
+    twice = np.abs(P - P[a]).max(1) < 1e-6                                    # twice the same point
+    first = np.zeros(len(P), bool)
+    first[full(off)] = True
+    twice &= may[who] & ~(first & ~closed[who])
+    left = np.bincount(who[~twice], minlength=len(size))
+    P, off = drop(P, off, who, twice & (left > 0)[who])
     for _ in range(2):
-        n = len(P)
-        if n < 4:
-            return P
-        a, b = np.roll(P, 1, 0), np.roll(P, -1, 0)
-        d, e = b - a, P - a
+        size = np.diff(off)
+        who, a, b = _beside(off)
+        d, e = P[b] - P[a], P - P[a]
         long = np.hypot(d[:, 0], d[:, 1])
-        off = np.abs(d[:, 0] * e[:, 1] - d[:, 1] * e[:, 0]) / np.maximum(long, 1e-9)
+        far = np.abs(d[:, 0] * e[:, 1] - d[:, 1] * e[:, 0]) / np.maximum(long, 1e-9)
         t = (d * e).sum(1) / np.maximum(long * long, 1e-12)
-        gone = (off < tol) & (t > 0) & (t < 1) & (long > 1e-6)
-        if not closed:
-            gone[0] = gone[-1] = False
-        keep = ~gone
-        if tol and gone.any():                                                # never two beside each other in one go, unless they are on the line to the hair
-            twice = gone & np.roll(gone, 1) & (off > 1e-6)
-            keep |= twice
-        if keep.all() or keep.sum() < 3:
-            return P
-        P = P[keep]
-    return P
-
-
-def _curves(runs, tol):
-    """Rows of points, each with the directions it starts and ends in -> for every row a list of pieces (curve or None: leave as it is, from, to).
-    All rows are fitted at once. Between two points the old line counts as well, so that flat sides and blunt corners stay."""
-    done = [[] for _ in runs]
-    todo = [(k, 0, len(P) - 1) for k, (P, _T) in enumerate(runs)]
-    while todo:
-        out = []
-        for k, a, b in todo:
-            if b - a < 3:
-                done[k].append((a, b, None))
-            else:
-                out.append((k, a, b))
-        todo = []
-        if not out:
+        gone = (far < tol) & (t > 0) & (t < 1) & (long > 1e-6)
+        end = np.zeros(len(P), bool)
+        end[full(off)] = True
+        end[off[1:][size > 0] - 1] = True
+        gone &= (may & (size >= 4))[who] & ~(end & ~closed[who])
+        gone &= ~(gone[a] & (far > 1e-6))                                     # never two beside each other in one go, unless they are on the line to the hair
+        left = np.bincount(who[~gone], minlength=len(size))
+        gone &= (left >= 3)[who]
+        if not gone.any():
             break
-        pts, at, ends = [], [0], []
-        for k, a, b in out:
-            P = runs[k][0][a:b + 1]
-            q = np.empty((2 * (b - a) + 1, 2))
-            q[::2], q[1::2] = P, (P[1:] + P[:-1]) / 2                         # the middles of the lines, too
-            pts.append(q)
-            at.append(at[-1] + len(q))
-            T = runs[k][1]
-            ends.append((P[0], P[-1], T[a], -T[b]))
-        Q = np.concatenate(pts)
-        at, size = np.array(at[:-1]), np.diff(at)
-        who = np.repeat(np.arange(len(out)), size)
-        A, D, t1, t2 = (np.array([e[i] for e in ends]) for i in range(4))
-        step = np.hypot(*(Q - np.roll(Q, 1, 0)).T)
+        P, off = drop(P, off, who, gone)
+    return P, off
+
+
+def _curves(X, Ts, Te, a, b, tol):
+    """Pieces of a row of points, from a to b, with the directions they start (Ts) and end (Te) in -> (from, to, is it a curve, its two handles), in
+    their order. All are fitted at once, and cut in two where that does not do. Between two points the old line counts as well, so that flat sides
+    and blunt corners stay."""
+    Q2 = np.empty((2 * len(X), 2))                                            # the points and the middles of the lines
+    Q2[::2] = X
+    Q2[1:-1:2] = (X[1:] + X[:-1]) / 2
+    Q2[-1] = X[-1]
+    done = []
+    none = np.zeros((0, 2))
+    Z = Q2[:, 0] + 1j * Q2[:, 1]                                              # (one number for x and y: a third of the work)
+    X, Ts, Te = (q[:, 0] + 1j * q[:, 1] for q in (X, Ts, Te))
+    dot = lambda p, q: p.real * q.real + p.imag * q.imag
+    two = lambda q: np.stack([q.real, q.imag], 1)
+    while len(a):
+        short = b - a < 3
+        if short.any():
+            k = int(short.sum())
+            done.append((a[short], b[short], np.zeros(k, bool), np.zeros((k, 2)), np.zeros((k, 2))))
+            a, b = a[~short], b[~short]
+            if not len(a):
+                break
+        size = 2 * (b - a) + 1
+        at = np.concatenate([[0], np.cumsum(size)[:-1]])
+        who = np.repeat(np.arange(len(a)), size)
+        Q = Z[np.arange(len(who)) + (2 * a - at)[who]]
+        step = np.zeros(len(Q))
+        step[1:] = np.abs(Q[1:] - Q[:-1])
         step[at] = 0
         run = np.cumsum(step)
         run = run - run[at][who]
         total = np.maximum(run[at + size - 1], 1e-9)
         u = run / total[who]
-        add = lambda v: np.add.reduceat(v, at)
+        new = [[], []]
         for _round in range(3):
+            A, D, t1, t2 = X[a], X[b], Ts[a], -Te[b]
+            add = lambda v: np.add.reduceat(v, at)
+            Aw = A[who]
+            G, go = Q - Aw, (D - A)[who]                                      # all from its start
             v = 1 - u
-            b0, b1, b2, b3 = v ** 3, 3 * u * v * v, 3 * u * u * v, u ** 3
-            R = Q - A[who] * (b0 + b1)[:, None] - D[who] * (b2 + b3)[:, None]
-            x, y = t1[who] * b1[:, None], t2[who] * b2[:, None]
-            c00, c01, c11 = add((x * x).sum(1)), add((x * y).sum(1)), add((y * y).sum(1))
-            r0, r1 = add((x * R).sum(1)), add((y * R).sum(1))
+            uu, vv = u * u, v * v
+            b1, b2 = 3 * u * vv, 3 * uu * v
+            b23 = uu * u + b2
+            R = G - go * b23
+            c00, c01, c11 = dot(t1, t1) * add(b1 * b1), dot(t1, t2) * add(b1 * b2), dot(t2, t2) * add(b2 * b2)
+            r0, r1 = dot(t1, add(b1 * R)), dot(t2, add(b2 * R))
             det = c00 * c11 - c01 * c01
             good = np.abs(det) > 1e-9
             det = np.where(good, det, 1)
             l1, l2 = np.where(good, (r0 * c11 - r1 * c01) / det, 0), np.where(good, (c00 * r1 - c01 * r0) / det, 0)
             bad = ~good | (l1 < 1e-3 * total) | (l2 < 1e-3 * total) | (l1 > 1.5 * total) | (l2 > 1.5 * total)
             l1, l2 = np.where(bad, total / 3, l1), np.where(bad, total / 3, l2)
-            B, C = A + t1 * l1[:, None], D + t2 * l2[:, None]
-            Z = A[who] * b0[:, None] + B[who] * b1[:, None] + C[who] * b2[:, None] + D[who] * b3[:, None]
-            E = Z - Q
-            if _round == 2:
+            h1, h2 = t1 * l1, t2 * l2
+            p1, p2 = h1[who], h2[who]
+            E = p1 * b1 + p2 * b2 - R
+            err = np.abs(E)
+            worst = np.maximum.reduceat(err, at)
+            ok = worst <= tol
+            if ok.any():
+                done.append((a[ok], b[ok], np.ones(int(ok.sum()), bool), two((A + h1)[ok]), two((D + h2)[ok])))
+            cut = ~ok & (worst > 8 * tol) if _round < 2 else ~ok              # no finer measuring helps those
+            if cut.any():
+                top = np.nonzero((err == worst[who]) & cut[who])[0]           # where it is off the most (the first such place)
+                w, k = np.unique(who[top], return_index=True)
+                j = (top[k] - at[w]) // 2
+                n = b[w] - a[w]
+                mid = a[w] + np.minimum(np.maximum(np.maximum(j, n // 4), 1), n - np.maximum(1, n // 4))
+                new[0] += [a[w], mid]
+                new[1] += [mid, b[w]]
+            on = ~ok & ~cut
+            if not on.any():
                 break
-            d1 = 3 * ((B - A)[who] * (v * v)[:, None] + (C - B)[who] * (2 * u * v)[:, None] + (D - C)[who] * (u * u)[:, None])
-            d2 = 6 * ((C - 2 * B + A)[who] * v[:, None] + (D - 2 * C + B)[who] * u[:, None])
-            low = (d1 * d1).sum(1) + (E * d2).sum(1)
-            u = np.clip(u - np.where(np.abs(low) > 1e-9, (E * d1).sum(1) / np.where(np.abs(low) > 1e-9, low, 1), 0), 0, 1)
-        err = np.hypot(E[:, 0], E[:, 1])
-        worst = np.maximum.reduceat(err, at)
-        for i, (k, a, b) in enumerate(out):
-            if worst[i] <= tol:
-                done[k].append((a, b, (B[i], C[i])))
-            else:
-                j = int(np.argmax(err[at[i]:at[i] + size[i]])) // 2
-                mid = a + min(max(j, (b - a) // 4, 1), (b - a) - max(1, (b - a) // 4))
-                todo += [(k, a, mid), (k, mid, b)]
-    return [sorted(q, key=lambda p: p[0]) for q in done]
+            # the others: every point to the nearest place on the curve, and once more
+            pb, pc = p1, go + p2
+            d1 = 3 * (pb * vv + (pc - pb) * (2 * u * v) + (go - pc) * uu)
+            d2 = 6 * ((pc - 2 * pb) * v + (go - 2 * pc + pb) * u)
+            low = dot(d1, d1) + dot(E, d2)
+            fine = np.abs(low) > 1e-9
+            u = np.clip(u - np.where(fine, dot(E, d1) / np.where(fine, low, 1), 0), 0, 1)
+            if not on.all():
+                m = on[who]
+                Q, u = Q[m], u[m]
+                a, b, size, total = a[on], b[on], size[on], total[on]
+                at = np.concatenate([[0], np.cumsum(size)[:-1]])
+                who = np.repeat(np.arange(len(a)), size)
+        a, b = (np.concatenate(q) if q else np.zeros(0, int) for q in new)
+    if not done:
+        return np.zeros(0, int), np.zeros(0, int), np.zeros(0, bool), none, none
+    out = [np.concatenate(q) for q in zip(*done)]
+    order = np.argsort(out[0], kind="stable")
+    return tuple(q[order] for q in out)
 
 
-def _fit(rings, tol):
-    """[(points, closed)] -> their commands, with curves where many short lines made one (tol 0: a giant file, none)."""
-    runs, plan = [], []
-    for P, closed in rings:
-        n = len(P)
-        if n < 8 or not tol:
-            plan.append(None)
-            continue
-        d = np.roll(P, -1, 0) - P if closed else np.diff(P, axis=0)
+def _fit(P, off, closed, tol):
+    """Rings of points -> the commands of each, with curves where many short lines made one (tol 0: none)."""
+    size, m = np.diff(off), len(off) - 1
+    plan = (size >= 8) & bool(tol)
+    first = np.full(m, -1)                                                    # its first piece
+    if plan.any():
+        who, pre, nxt = _beside(off)
+        d = P[nxt] - P
         long = np.maximum(np.hypot(d[:, 0], d[:, 1]), 1e-9)
         e = d / long[:, None]
-        if closed:
-            before, after, lb, la = np.roll(e, 1, 0), e, np.roll(long, 1), long
-        else:
-            before, after = np.concatenate([e[:1], e]), np.concatenate([e, e[-1:]])
-            lb, la = np.concatenate([long[:1], long]), np.concatenate([long, long[-1:]])
+        start, last = np.zeros(len(P), bool), np.zeros(len(P), bool)
+        start[off[:-1][size > 0]] = True
+        last[off[1:][size > 0] - 1] = True
+        open_ = ~closed[who]
+        after, la = e, long
+        before, lb = e[pre], long[pre]
+        k = np.nonzero(start & open_ & (size > 1)[who])[0]
+        before[k], lb[k] = e[k], long[k]
+        k = np.nonzero(last & open_ & (size > 1)[who])[0]
+        after, la = after.copy(), la.copy()
+        after[k], la[k] = e[k - 1], long[k - 1]
         corner = (before * after).sum(1) < 0.85                               # a turn of more than some 30 degrees
         T = before * la[:, None] + after * lb[:, None]                        # the nearer neighbour says more about the direction
         T = T / np.maximum(np.hypot(T[:, 0], T[:, 1]), 1e-9)[:, None]
-        if corner.mean() > 0.6:                                               # pixels, stars, zigzag
-            plan.append(None)
-            continue
-        if closed:
-            s = int(np.argmax(corner)) if corner.any() else 0
-            idx = (np.arange(n + 1) + s) % n
-        else:
-            idx = np.arange(n)
-        cut = [0] + [i for i in range(1, len(idx) - 1) if corner[idx[i]]] + [len(idx) - 1]
-        mine = []
-        for a, b in zip(cut, cut[1:]):
-            q = idx[a:b + 1]
-            t = T[q].copy()
-            if corner[q[0]] or (not closed and a == 0):
-                t[0] = after[q[0]]
-            if corner[q[-1]] or (not closed and b == len(idx) - 1):
-                t[-1] = before[q[-1]]
-            mine.append(len(runs))
-            runs.append((P[q], t))
-        plan.append(mine)
-    got = _curves(runs, tol)
+        plan &= np.bincount(who[corner], minlength=m) <= 0.6 * size           # not: pixels, stars, zigzag
+    R = np.nonzero(plan)[0]
+    if len(R):
+        # every ring as a row, a closed one from its first corner round to it again
+        c = np.nonzero(corner)[0]
+        s = np.zeros(m, int)
+        w, k = np.unique(who[c], return_index=True)
+        s[w] = c[k] - off[w]
+        s[~closed] = 0
+        n = size[R] + closed[R]
+        at = np.concatenate([[0], np.cumsum(n)])
+        row = np.repeat(np.arange(len(R)), n)
+        i = np.arange(at[-1]) - at[row]
+        J = off[R][row] + (i + s[R][row]) % size[R][row]
+        lo, hi = i == 0, i == n[row] - 1
+        X, co, op = P[J], corner[J], ~closed[R][row]
+        Ts = np.where((co | (op & lo))[:, None], after[J], T[J])
+        Te = np.where((co | (op & hi))[:, None], before[J], T[J])
+        stop = np.nonzero(lo | hi | co)[0]
+        a, b = stop[:-1], stop[1:]
+        inside = row[a] == row[b]
+        A, B, curve, C1, C2 = _curves(X, Ts, Te, a[inside], b[inside], tol)
+        begin = np.searchsorted(A, at[:-1])
+        first[R] = np.arange(len(R))
+        end = np.append(begin[1:], len(A)).tolist()
+        begin, at, XL = begin.tolist(), at.tolist(), X.tolist()
+        E = np.concatenate([C1, C2, X[B]], 1).tolist()
+        A, B, curve = A.tolist(), B.tolist(), curve.tolist()
+    PL, off, closed, first = P.tolist(), off.tolist(), closed.tolist(), first.tolist()
     out = []
-    for (P, closed), mine in zip(rings, plan):
-        if mine is None:
-            cmds = [("M", *map(float, P[0]))] + [("L", *q) for q in P[1:].tolist()]
+    for k in range(m):
+        r = first[k]
+        if r < 0:
+            q = PL[off[k]:off[k + 1]]
+            cmds = [("M", *q[0])] + [("L", *p) for p in q[1:]]
         else:
-            cmds = [("M", *map(float, runs[mine[0]][0][0]))]
-            for k in mine:
-                R = runs[k][0]
-                for a, b, c in got[k]:
-                    if c is None:
-                        cmds += [("L", *q) for q in R[a + 1:b + 1].tolist()]
-                    else:
-                        cmds.append(("C", *map(float, c[0]), *map(float, c[1]), *map(float, R[b])))
-            if closed and cmds[-1][0] == "L" and len(cmds) > 3:               # Z draws the last line
+            cmds = [("M", *XL[at[r]])]
+            for j in range(begin[r], end[r]):
+                if curve[j]:
+                    cmds.append(("C", *E[j]))
+                else:
+                    cmds += [("L", *q) for q in XL[A[j] + 1:B[j] + 1]]
+            if closed[k] and cmds[-1][0] == "L" and len(cmds) > 3:            # Z draws the last line
                 cmds.pop()
-        out.append(cmds + ([("Z",)] if closed else []))
+        if closed[k]:
+            cmds.append(("Z",))
+        out.append(cmds)
     return out
 
 
@@ -317,20 +376,20 @@ def _inks(shapes, near=1):
         for c in (s.fill, s.stroke):
             if c:
                 n[c] = n.get(c, 0) + 1
-    known, out = np.zeros((0, 3), int), {}
-    names = []
+    known, out = {}, {}                                                       # (red, green, blue) in one number: (how early, the colour)
+    step = range(-near, near + 1)
+    ways = [(r << 20) + (g << 10) + b for r in step for g in step for b in step]
     for c in sorted(n, key=lambda c: (-n[c], c)):
         if len(c) != 7:
             out[c] = c
             continue
-        v = np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)])
-        d = np.abs(known - v).max(1) if len(known) else np.array([9])
-        k = int(d.argmin())
-        if d[k] <= near:
-            out[c] = names[k]
+        v = int(c[1:], 16)
+        v = ((v >> 16) + 9 << 20) + ((v >> 8 & 255) + 9 << 10) + (v & 255) + 9
+        like = min((known[v + w] for w in ways if v + w in known), default=None)
+        if like:
+            out[c] = like[1]
         else:
-            known = np.vstack([known, v])
-            names.append(c)
+            known[v] = (len(known), c)
             out[c] = c
     return out
 
@@ -389,41 +448,61 @@ def _coats(shapes, W, H):
     lowest coat in which nothing that was painted before it ends up above it."""
     from PIL import Image, ImageDraw
     ink = _inks(shapes)
+    if len(set(ink.values())) > 0.5 * len(shapes):                            # soft shades, every piece another one
+        return shapes
     f = 2400 / max(W, H)
     nx, ny = int(W * f) + 2, int(H * f) + 2
     deep, last = np.zeros((ny, nx), np.int32), np.zeros((ny, nx), np.int32)   # how many coats lie here, and the style of the top one
     styles, coats = {}, {}
+    sheet = np.zeros((ny, nx), np.uint8)                                      # the pen draws right into this table
+    page = Image.frombuffer("L", (nx, ny), sheet, "raw", "L", 0, 1)
+    page.readonly = 0
+    pen = ImageDraw.Draw(page)
+    pen.point((0, 0), fill=1)
+    shared = bool(sheet[0, 0])                                                # (else this PIL made a copy: look at that one)
+    sheet[0, 0] = 0
+    pen.point((0, 0), fill=0)
+    over, whom = deep.ravel(), last.ravel()                                   # (the same tables in one row)
+
+    def spots():
+        """Which cells were drawn upon."""
+        q = sheet[y0:y1, x0:x1] if shared else np.asarray(page.crop((x0, y0, x1, y1)))
+        i = np.flatnonzero(q.astype(bool))
+        return i + y0 * nx + x0 + i // (x1 - x0) * (nx - x1 + x0)
     for no, s in enumerate(shapes):
+        if no % 1500 == 1499 and len(coats) > 0.93 * no:                      # hardly anything can be joined here
+            return shapes
         fill, line = ink.get(s.fill, s.fill), ink.get(s.stroke, s.stroke) if s.width > 0 else None
         seal = bool(fill) and (not line or line == fill)
         key = (fill, line, round(s.width, 3) if line else 0, s.cap, s.join, False) if not s.evenodd else (fill, line, s.width, s.cap, s.join, no)
         k = styles.setdefault(key, len(styles) + 1)
         R = _flat(s.path)
-        P = np.array([p for r in R for p in r]) * f
-        x0, y0 = np.floor(P.min(0) - 1).astype(int)
-        x1, y1 = np.ceil(P.max(0) + 2).astype(int)
-        x0, y0, x1, y1 = max(0, x0), max(0, y0), min(nx, x1), min(ny, y1)
+        xs, ys = [p[0] for r in R for p in r], [p[1] for r in R for p in r]
+        x0, y0 = max(0, int(min(xs) * f) - 2), max(0, int(min(ys) * f) - 2)
+        x1, y1 = min(nx, int(max(xs) * f) + 3), min(ny, int(max(ys) * f) + 3)
         d = 1
         if x1 > x0 and y1 > y0:
-            im = Image.new("1", (int(x1 - x0), int(y1 - y0)))
-            pen = ImageDraw.Draw(im)
             for r in R:
-                q = [(x * f - x0, y * f - y0) for x, y in r]
+                q = [(x * f, y * f) for x, y in r]
                 if fill and len(q) > 2:
                     pen.polygon(q, fill=1, outline=0 if seal or not line else None)      # (without its rim: neighbours only touch)
                 elif len(q) > 1:
                     pen.line(q, fill=1, width=max(1, round(s.width * f)))
-            on = np.asarray(im)
-            if not on.any():
+            on = spots()
+            if not len(on):
                 for r in R:
-                    pen.line([(x * f - x0, y * f - y0) for x, y in r + r[:1]], fill=1)
-                on = np.asarray(im)
-            D, K = deep[y0:y1, x0:x1], last[y0:y1, x0:x1]
-            below, whose = D[on], K[on]
+                    pen.line([(x * f, y * f) for x, y in r + r[:1]], fill=1)
+                on = spots()
+            below, whose = over[on], whom[on]
             if len(below):
                 d = max(1, int((below + ((whose != k) | (not seal))).max()) if below.any() else 1)
-                K[on] = np.where(below < d, k, np.where(whose == k, k, -1))
-                D[on] = np.maximum(below, d)
+                whom[on] = np.where(below < d, k, np.where(whose == k, k, -1))
+                over[on] = np.maximum(below, d)
+            if shared:
+                w = max(2, int(s.width * f) + 2) if not fill else 1
+                sheet[max(0, y0 - w):y1 + w, max(0, x0 - w):x1 + w] = 0
+            else:
+                pen.rectangle((0, 0, nx, ny), fill=0)
         coats.setdefault((d, k), []).append((s, R))
     out = []
     for (d, k), L in sorted(coats.items(), key=lambda q: q[0]):
@@ -655,15 +734,21 @@ def tidy(doc, level="neat"):
                 shut = closed or bool(s.fill and not s.stroke)
                 if shut and len(pts) > 1 and pts[0] == pts[-1]:
                     pts = pts[:-1]
-                P = np.asarray(pts, float)
-                if doc.clip and not s.stroke and shut and (P[:, 0].max() < 0 or P[:, 1].max() < 0 or P[:, 0].min() > W or P[:, 1].min() > H):
-                    continue
-                if len(P) > 3:
-                    P = _straight(P, shut)
+                if doc.clip and not s.stroke and shut:
+                    x, y = zip(*pts)
+                    if max(x) < 0 or max(y) < 0 or min(x) > W or min(y) > H:
+                        continue
                 mine.append(len(rings))
-                rings.append((P, shut if len(P) > 2 else closed))
+                rings.append((pts, shut, closed))
             todo.append((shapes, i, mine))
-    got = _fit(rings, tol if sum(len(P) for P, _c in rings) < 600_000 else 0) if rings else []
+    got = []
+    if rings:
+        P = np.array([p for q, _s, _c in rings for p in q], float)
+        off = np.concatenate([[0], np.cumsum([len(q) for q, _s, _c in rings])])
+        shut = np.array([q[1] for q in rings])
+        P, off = _straight(P, off, shut)
+        shut = np.where(np.diff(off) > 2, shut, [q[2] for q in rings])
+        got = _fit(P, off, shut, tol if len(P) < 2_500_000 else 0)
     for shapes, i, mine in todo:
         s = shapes[i]
         cmds = [c for q in mine for c in (got[q] if isinstance(q, int) else q)]

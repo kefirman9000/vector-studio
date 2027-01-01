@@ -2,6 +2,7 @@
 so the same word brings the same designs everywhere.
 
 A style fits through its name (best), through the tags its designs always get, or through words only some of its designs get."""
+import functools
 import re
 
 from . import batch
@@ -44,6 +45,7 @@ SOLID = ("copy_drag", "heat_vision", "gem_studs", "bling_head")
 _OPTS = {}            # style: {word: [(setting, value, how well)]}
 
 
+@functools.lru_cache(20000)
 def _one(w):
     """Singular, near enough."""
     if len(w) > 4 and w.endswith("ies"):

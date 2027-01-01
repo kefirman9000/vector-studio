@@ -71,12 +71,10 @@ class Path:
                                       oy + (x - ox) * sa + (y - oy) * ca))
 
     def bbox(self):
-        xs, ys = [], []
-        for c in self.cmds:
-            xs += c[1::2]
-            ys += c[2::2]
-        if not xs:
+        v = [q for c in self.cmds for q in c[1:]]
+        if not v:
             return (0, 0, 0, 0)
+        xs, ys = v[::2], v[1::2]
         return (min(xs), min(ys), max(xs), max(ys))
 
 

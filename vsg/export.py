@@ -49,6 +49,78 @@ def _paths_d(paths):
         return [path_d(p) for p in paths]
 
 
+class _Short(dict):
+    """Hundredths as the shortest text: 5 -> ".05", -250 -> "-2.5"."""
+    def __missing__(s, k):
+        a, b = divmod(abs(k), 100)
+        t = (str(a) if a else "") + (f".{b:02d}".rstrip("0") if b else "") or "0"
+        s[k] = t = "-" + t if k < 0 else t
+        return t
+
+
+_SHORT = _Short()
+
+
+def _near_d(paths):
+    """path_d() of many paths, every point told from the one before it (the same places, in far less text)."""
+    import numpy as np
+    try:
+        flat = [v for p in paths for c in p.cmds for v in c[1:]]
+        at = np.rint(np.array(flat, float) * 100).astype(np.int64).tolist()
+    except (ValueError, TypeError, OverflowError):
+        return _paths_d(paths)
+    if len(_SHORT) > 400_000:
+        _SHORT.clear()
+    T, k, out = _SHORT, 0, []
+    for p in paths:
+        x = y = x0 = y0 = 0
+        o, was = [], ""
+        for c in p.cmds:
+            op = c[0]
+            if op == "L":
+                dx, dy = at[k] - x, at[k + 1] - y
+                x, y = at[k], at[k + 1]
+                k += 2
+                if dx and dy:
+                    b = T[dy]
+                    a = T[dx]
+                    o.append(("l" if was != "l" else "" if a[0] == "-" else " ") + a + (b if b[0] == "-" else " " + b))
+                    was = "l"
+                elif dx:
+                    o.append("h" + T[dx])
+                    was = "h"
+                elif dy or was == "m":                                        # (a dot of no length is still a dot)
+                    o.append("v" + T[dy])
+                    was = "v"
+            elif op == "C":
+                s = "c" if was != "c" else ""
+                for i in range(k, k + 6, 2):
+                    a, b = T[at[i] - x], T[at[i + 1] - y]
+                    s += (a if a[0] == "-" or s == "c" else " " + a) + (b if b[0] == "-" else " " + b)
+                o.append(s)
+                x, y = at[k + 4], at[k + 5]
+                k += 6
+                was = "c"
+            elif op == "M":
+                a, b = at[k], at[k + 1]
+                if o:
+                    u, v = T[a - x], T[b - y]
+                    o.append("m" + u + (v if v[0] == "-" else " " + v))
+                else:
+                    o.append("M" + T[a] + (T[b] if b < 0 else " " + T[b]))
+                x, y = x0, y0 = a, b
+                k += 2
+                was = "m"
+            elif op == "Z":
+                o.append("z")
+                x, y = x0, y0
+                was = "z"
+            else:
+                return _paths_d(paths)
+        out.append("".join(o))
+    return out
+
+
 def path_d(path):
     out = []
     for c in path.cmds:
@@ -123,7 +195,7 @@ def to_svg(doc, meta=None):
         lid = _layer_id(name)
         begin, stop = {a: nm for nm, a, _b in mark}, {b for _nm, _a, b in mark}
         lines.append(f'<g id="{lid}" inkscape:groupmode="layer" inkscape:label="{escape(name)}"{clip_attr}>')
-        for i, (s, d) in enumerate(zip(shapes, _paths_d([s.path for s in shapes]))):
+        for i, (s, d) in enumerate(zip(shapes, _near_d([s.path for s in shapes]))):
             if i in begin:
                 lines.append(f'<g id="{_layer_id(begin[i])}" inkscape:label="{escape(begin[i])}">')
             attrs = [f'd="{d}"', f'fill="{s.fill or "none"}"'] + (['fill-rule="evenodd"'] if s.evenodd else [])

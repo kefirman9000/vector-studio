@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.348.0
+
+- **SVG files about a third smaller**, with the very same picture: every point is told from the one before it. The phone page loads its designs faster for the same reason.
+- **Saving is faster.** Making the vector files tidy takes less than half as long, and the one design that took 40 seconds takes 10.
+- Files with very many points (up to 2.5 million, it was 600,000) get real curves now, too.
+- The first search is a little quicker.
+
 ## 1.347.0
 
 - **New style: Airbrushed T-shirt lettering** (Bling lettering). Names and words as they were sprayed at the beach and the mall: fades, sprayed chrome, black script on a glow, rainbow, neon; over bubbles, rays, rings of spray, clouds, a heart or a sunset with palms; on white, grey, black and colored shirts. In videos the word is sprayed on, one color after the other.
