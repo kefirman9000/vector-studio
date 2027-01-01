@@ -1192,6 +1192,56 @@ def _face_width(t):
     return 0.36 * math.sqrt(max(0.0, 1 - ((t - 0.55) / 0.47) ** 2))
 
 
+def _scanned(doc, rng, cx, cy, fh, s, bg0, c1, c2):
+    """The reference head as a net of lines, turned a little, brighter where it faces us, with the points a scanner looks for."""
+    from . import headnet, wire
+    nu, nv = 62, 52
+    R = headnet.rows(nu, nv)
+    v = rng.uniform
+    side = rng.choice([-1, 1])
+    view = wire.turn(math.pi / 2 + side * v(0.12, 0.62), v(0.02, 0.14))
+    r, u, f = view
+    dot = lambda a, p: a[0] * p[0] + a[1] * p[1] + a[2] * p[2]
+    low = next(i for i, row in enumerate(R) if row[0][2] > -0.78)             # down to the middle of the neck
+    k = fh * 1.02 / 1.73
+    at = lambda p: (cx + dot(r, p) * k, cy + fh * 0.5 - (dot(u, p) + 0.78) * k, dot(f, p))
+    G = [[at(p) for p in row] for row in R[low:]]
+    L = (-0.45 * side, 0.55, 0.70)
+    Q = []
+    for i in range(len(G) - 1):
+        for j in range(nv):
+            a, b, c, d = G[i][j], G[i][(j + 1) % nv], G[i + 1][(j + 1) % nv], G[i + 1][j]
+            e1, e2 = [c[q] - a[q] for q in range(2)] + [(c[2] - a[2]) * k], [d[q] - b[q] for q in range(2)] + [(d[2] - b[2]) * k]
+            n = (e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0])
+            z = math.hypot(*n) or 1.0
+            n = [q / z for q in n]
+            if n[2] < 0:                                                      # (which way round a plate is depends on the net: all that show face us)
+                n = [-q for q in n]
+            Q.append((a[2] + b[2] + c[2] + d[2], (a, b, c, d), n, e1[0] * e2[1] - e1[1] * e2[0]))
+    near = sorted(Q, key=lambda q: -q[0])[:60]
+    way, net = 1 if sum(q[3] for q in near) > 0 else -1, []
+    for _z, P, n, area in sorted(Q, key=lambda q: q[0]):
+        if area * way <= 0:
+            continue
+        t = max(0.0, n[0] * L[0] - n[1] * L[1] + n[2] * L[2])
+        body, line = mix(bg0, c1, 0.05 + 0.20 * t ** 2), mix(bg0, c1, 0.16 + 0.74 * t ** 1.3)
+        doc.add("Head", Shape(polygon([p[:2] for p in P]), fill=body, stroke=body, width=s * 0.0008, join="round"))
+        net.append(Shape(polygon([p[:2] for p in P]), stroke=line, width=s * 0.0013, join="round"))      # (the light of the scan runs over the lines only)
+    doc.layer("Mesh").extend(net)
+    M = lambda x, y, z: at((z, x, y + 0.15))[:2]                              # (to the side, up, forward), as the solid has it
+    marks = [(0.0, -0.17, 0.70), (0.0, 0.10, 0.60), (0.0, -0.345, 0.60), (0.0, -0.62, 0.55), (0.0, 0.42, 0.50)]
+    for e in (-1, 1):
+        if e * side < 0 or abs(view[2][0]) > 0:
+            marks += [(e * 0.10, 0.04, 0.50), (e * 0.25, 0.05, 0.44), (e * 0.17, 0.17, 0.53), (e * 0.13, -0.37, 0.53), (e * 0.075, -0.20, 0.57), (e * 0.32, -0.12, 0.38)]
+    P = [M(*q) for q in marks]
+    lit = mix(c2, "#FFFFFF", 0.25)
+    for a, b in ((0, 1), (0, 2), (2, 3), (1, 4), (1, 5), (1, 11), (5, 6), (11, 12), (0, 8), (0, 14), (2, 8), (2, 14), (6, 10), (12, 16), (10, 8), (16, 14), (6, 7), (12, 13), (7, 4), (13, 4), (8, 3), (14, 3)):
+        _poly(doc, "Features", [P[a], P[b]], stroke=mix(bg0, c2, 0.62), width=s * 0.0016, closed=False)
+    for x, y in P:
+        doc.add("Points", Shape(circle(x, y, s * 0.0075), fill=mix(bg0, c2, 0.45)))
+        doc.add("Points", Shape(circle(x, y, s * 0.0042), fill=lit))
+
+
 def face_scan(rng, W, H, pal):
     from . import fonts
     s = min(W, H)
@@ -1204,55 +1254,59 @@ def face_scan(rng, W, H, pal):
     fh = s * 0.74
     chin = cy + fh * 0.5
     turn = rng.uniform(-0.25, 0.25)                             # a slight turn: the mesh's middle shifts
-    rows, colsn = 18, 13
-    grid = []
-    for i in range(rows + 1):
-        t = i / rows
-        y = chin - t * fh
-        hw = _face_width(t) * fh
-        row = []
-        for j in range(colsn + 1):
-            u = -1 + 2 * j / colsn
-            u2 = math.sin(math.asin(u * 0.999) + turn) if abs(u) < 1 else u
-            z = math.sqrt(max(0.0, 1 - u * u))
-            x = cx + u2 * hw
-            # features: push the nose ridge forward, sink the eyes, lift the cheeks
-            if 0.38 < t < 0.6 and abs(u) < 0.2:
-                x += turn * fh * 0.05 * (1 - abs(u) / 0.2)
-            if 0.56 < t < 0.68 and 0.25 < abs(u) < 0.62:
-                y += fh * 0.012
-            row.append((x, y, z))
-        grid.append(row)
-    lw = s * 0.0014
-    for i in range(rows + 1):
-        for j in range(colsn + 1):
-            x, y, z = grid[i][j]
-            col = mix(bg0, c1, 0.25 + 0.6 * z)
-            if j < colsn:
-                _poly(doc, "Mesh", [(x, y), grid[i][j + 1][:2]], stroke=col, width=lw, closed=False)
-            if i < rows:
-                _poly(doc, "Mesh", [(x, y), grid[i + 1][j][:2]], stroke=col, width=lw, closed=False)
-                if j < colsn and (i + j) % 2 == 0:
-                    _poly(doc, "Mesh", [(x, y), grid[i + 1][j + 1][:2]], stroke=mix(bg0, c1, 0.2 + 0.4 * z), width=lw * 0.7, closed=False)
-    # feature outlines: eyes, brows, nose and mouth, as bright lines
-    def P(u, t):
-        hw = _face_width(t) * fh
-        return (cx + math.sin(math.asin(max(-0.999, min(0.999, u))) + turn) * hw, chin - t * fh)
-    feat = mix(c1, "#FFFFFF", 0.4)
-    for side in (-1, 1):
-        eye = [P(side * u, 0.6 + 0.035 * math.sin((u - 0.18) / 0.34 * math.pi)) for u in [0.18 + 0.34 * k / 8 for k in range(9)]]
-        eye += [P(side * u, 0.6 - 0.02 * math.sin((u - 0.18) / 0.34 * math.pi)) for u in [0.52 - 0.34 * k / 8 for k in range(9)]]
-        doc.add("Features", Shape(smooth_closed(eye, 0.4), stroke=feat, width=s * 0.0028))
-        doc.add("Features", Shape(circle(*P(side * 0.35, 0.6), s * 0.008), fill=c2))
-        doc.add("Features", Shape(smooth_open([P(side * u, 0.68 + 0.025 * math.sin((u - 0.12) / 0.5 * math.pi)) for u in [0.12 + 0.5 * k / 6 for k in range(7)]]),
-                                  stroke=feat, width=s * 0.0028))
-    doc.add("Features", Shape(smooth_open([P(0.02, 0.6), P(0.05, 0.47), P(0.12, 0.4), P(0.0, 0.38), P(-0.12, 0.4)]), stroke=feat, width=s * 0.0028))
-    doc.add("Features", Shape(smooth_open([P(u, 0.27 + 0.02 * math.cos(u * 4)) for u in [-0.32 + 0.64 * k / 8 for k in range(9)]]), stroke=feat, width=s * 0.0028))
-    for i in range(0, rows + 1, 2):                             # landmark dots on the mesh
-        for j in range(0, colsn + 1, 3):
-            x, y, z = grid[i][j]
-            if z > 0.3:
-                doc.add("Points", Shape(circle(x, y, s * 0.0032), fill=mix(c1, "#FFFFFF", 0.5)))
+    from . import headnet
+    if headnet.on():
+        _scanned(doc, rng, cx, cy, fh, s, bg0, c1, c2)
+    else:
+        rows, colsn = 18, 13
+        grid = []
+        for i in range(rows + 1):
+            t = i / rows
+            y = chin - t * fh
+            hw = _face_width(t) * fh
+            row = []
+            for j in range(colsn + 1):
+                u = -1 + 2 * j / colsn
+                u2 = math.sin(math.asin(u * 0.999) + turn) if abs(u) < 1 else u
+                z = math.sqrt(max(0.0, 1 - u * u))
+                x = cx + u2 * hw
+                # features: push the nose ridge forward, sink the eyes, lift the cheeks
+                if 0.38 < t < 0.6 and abs(u) < 0.2:
+                    x += turn * fh * 0.05 * (1 - abs(u) / 0.2)
+                if 0.56 < t < 0.68 and 0.25 < abs(u) < 0.62:
+                    y += fh * 0.012
+                row.append((x, y, z))
+            grid.append(row)
+        lw = s * 0.0014
+        for i in range(rows + 1):
+            for j in range(colsn + 1):
+                x, y, z = grid[i][j]
+                col = mix(bg0, c1, 0.25 + 0.6 * z)
+                if j < colsn:
+                    _poly(doc, "Mesh", [(x, y), grid[i][j + 1][:2]], stroke=col, width=lw, closed=False)
+                if i < rows:
+                    _poly(doc, "Mesh", [(x, y), grid[i + 1][j][:2]], stroke=col, width=lw, closed=False)
+                    if j < colsn and (i + j) % 2 == 0:
+                        _poly(doc, "Mesh", [(x, y), grid[i + 1][j + 1][:2]], stroke=mix(bg0, c1, 0.2 + 0.4 * z), width=lw * 0.7, closed=False)
+        # feature outlines: eyes, brows, nose and mouth, as bright lines
+        def P(u, t):
+            hw = _face_width(t) * fh
+            return (cx + math.sin(math.asin(max(-0.999, min(0.999, u))) + turn) * hw, chin - t * fh)
+        feat = mix(c1, "#FFFFFF", 0.4)
+        for side in (-1, 1):
+            eye = [P(side * u, 0.6 + 0.035 * math.sin((u - 0.18) / 0.34 * math.pi)) for u in [0.18 + 0.34 * k / 8 for k in range(9)]]
+            eye += [P(side * u, 0.6 - 0.02 * math.sin((u - 0.18) / 0.34 * math.pi)) for u in [0.52 - 0.34 * k / 8 for k in range(9)]]
+            doc.add("Features", Shape(smooth_closed(eye, 0.4), stroke=feat, width=s * 0.0028))
+            doc.add("Features", Shape(circle(*P(side * 0.35, 0.6), s * 0.008), fill=c2))
+            doc.add("Features", Shape(smooth_open([P(side * u, 0.68 + 0.025 * math.sin((u - 0.12) / 0.5 * math.pi)) for u in [0.12 + 0.5 * k / 6 for k in range(7)]]),
+                                      stroke=feat, width=s * 0.0028))
+        doc.add("Features", Shape(smooth_open([P(0.02, 0.6), P(0.05, 0.47), P(0.12, 0.4), P(0.0, 0.38), P(-0.12, 0.4)]), stroke=feat, width=s * 0.0028))
+        doc.add("Features", Shape(smooth_open([P(u, 0.27 + 0.02 * math.cos(u * 4)) for u in [-0.32 + 0.64 * k / 8 for k in range(9)]]), stroke=feat, width=s * 0.0028))
+        for i in range(0, rows + 1, 2):                             # landmark dots on the mesh
+            for j in range(0, colsn + 1, 3):
+                x, y, z = grid[i][j]
+                if z > 0.3:
+                    doc.add("Points", Shape(circle(x, y, s * 0.0032), fill=mix(c1, "#FFFFFF", 0.5)))
     # scan line, corner brackets and readouts
     sy = chin - fh * rng.uniform(0.3, 0.7)
     doc.add("Scan", Shape(rect(cx - fh * 0.55, sy - s * 0.02, fh * 1.1, s * 0.04), fill=mix(bg0, c2, 0.18)))

@@ -554,6 +554,12 @@ def stripe_faces(rng, W, H, pal=None):
         z = z + 0.1 * g(0, 0.86, 0.2, 0.11) + 0.05 * g(0, -0.55, 0.45, 0.25)
         return z, inside, eye, mouth, ny, nose
     z, inside, eye, mouth, ny, nose = face()
+    from . import headnet
+    real = headnet.on()                                                       # the relief of the reference head
+    if real:
+        deep, there, inside = headnet.relief(n)
+        z = np.clip(deep + 0.25, 0, None) * 1.62
+        eye, mouth, ny, nose = 0.235, 0.20, 0.345, 0.055
     lines = rng.choice([13, 15, 17])
     light = v(-0.4, 0.4)
     zy, zx = np.gradient(z, gy[1, 0] - gy[0, 0], gx[0, 1] - gx[0, 0])
@@ -572,6 +578,8 @@ def stripe_faces(rng, W, H, pal=None):
     for s in (-1, 1):
         q = ((gx - s * 0.77) / 0.105) ** 2 + ((gy - 0.02 - 0.0) / 0.23) ** 2
         ear = np.maximum(ear, np.where((q < 1) & ~inside, np.sin(TAU * 2.1 * np.sqrt(np.clip(q, 0, 1)) + 2.0) - 0.05, -1.0))
+    if real:                                                                  # its ears belong to it
+        ear = np.zeros_like(gx) - 1.0
     F = np.where(inside, f, np.maximum(fn, ear))
     s = min(0.44 * X, Y / 2.72)
     ox, oy = cx, Y - 1.62 * s
@@ -591,7 +599,7 @@ def stripe_faces(rng, W, H, pal=None):
         # closed eyes, nostrils and the line of the mouth hold the face together
         P = lambda x, y: (hx + w * x * s, oy + y * s)
         for e in (-1, 1):
-            lid = smooth([P(e * (eye - 0.15), -0.03), P(e * eye, 0.025), P(e * (eye + 0.16), -0.045)], False, 14)
+            lid = smooth([P(e * (eye - 0.15), -0.03), P(e * eye, 0.025), P(e * (eye + 0.16), -0.045)] if not real else [P(e * (eye - 0.105), 0.035), P(e * eye, 0.075), P(e * (eye + 0.115), 0.030)], False, 14)
             k.put(pen(k, lid, 0.05 * s), a)
             k.put(pen(k, lid, 0.026 * s), b)
             for q in range(4):

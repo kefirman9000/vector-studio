@@ -141,7 +141,7 @@ def _back(p, rng, a, b, how):
     return None
 
 
-HEAD_NAME = {"sliced": "Sliced Head", "twisted": "Twisted Head", "rings": "Head With Orbit Rings", "phones": "Head With Headphones", "visor": "Head With Visor", "bubbles": "Bubble Head", "spring": "Head With A Spring", "waves": "Wavy Head", "plain": "Mannequin Head", "halves": "Split Head", "planet": "Open Head With Balls", "stripes": "Striped Head"}
+HEAD_NAME = {"shades": "Head With Sunglasses", "sliced": "Sliced Head", "twisted": "Twisted Head", "rings": "Head With Orbit Rings", "phones": "Head With Headphones", "visor": "Head With Visor", "bubbles": "Bubble Head", "spring": "Head With A Spring", "waves": "Wavy Head", "plain": "Mannequin Head", "halves": "Split Head", "planet": "Open Head With Balls", "stripes": "Striped Head"}
 FORM_NAME = {"donuts": "Stacked Rings", "blob": "Soft Blob", "star": "Puffy Star", "flower": "Puffy Flower", "mushroom": "Mushroom", "chain": "Chain Links", "urchin": "Spiky Ball", "horn": "Spiral Horn", "twist": "Twisted Column", "ruffle": "Ruffled Ring", "hand": "Open Hand", "peace": "Peace Sign Hand", "pear": "Pear", "balls": "Ball Cluster", "steps": "Spiral Steps"}
 
 
@@ -152,7 +152,7 @@ def _page_of(rng, W, H, heads):
     a, b = _say(rng)
     how = ch(["rows", "rows", "giant", "giant", "columns", "slant", "rings"])
     _back(p, rng, a, b, how)
-    kind = ch(wire.HEADS if heads else wire.FORMS)
+    kind = ch(wire.heads() if heads else wire.FORMS)
     nets, view = (wire.odd_head if heads else wire.form)(kind, rng)
     cell = m / ch([130, 160, 200, 240])
     side = ch([-1, 1])
@@ -205,11 +205,11 @@ def grain_panels(rng, W, H, pal=None):
     cw, chh = W / nx, H / ny
     cell = min(cw, chh) / ch([80, 100, 120])
     same = rng.random() < 0.6
-    pool = list(wire.HEADS if heads else wire.FORMS)
+    pool = list(wire.heads() if heads else wire.FORMS)
     seed = rng.randrange(10 ** 6)
     import random
     kind = ch(pool)
-    bag = rng.sample(pool, len(pool))
+    bag = list(dict.fromkeys(rng.sample(pool, len(pool))))
     for j in range(ny):
         for i in range(nx):
             q = j * nx + i
@@ -276,7 +276,7 @@ def grain_trail(rng, W, H, pal=None):
     p = Page(W, H, paper, cols[0])
     m = p.m
     heads = rng.random() < 0.45
-    kind = ch([k for k in wire.HEADS if k != "bubbles"] if heads else [k for k in wire.FORMS if k not in ("urchin", "balls")])
+    kind = ch([k for k in wire.heads() if k != "bubbles"] if heads else [k for k in wire.FORMS if k not in ("urchin", "balls")])
     nets, view = (wire.odd_head if heads else wire.form)(kind, rng)
     cell = m / ch([140, 170, 210])
     how = ch(["slide", "grow", "grow"])

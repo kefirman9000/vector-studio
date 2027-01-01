@@ -155,6 +155,31 @@ def _shell(nu, nv):
     return _net(f, nu, nv, True, False)
 
 
+def _bust(nu, nv):
+    """The head that is shown: the reference head of the app (headnet.py), or the plain one in designs from before it was there."""
+    from . import headnet
+    return headnet.net(nu, nv) if headnet.on() else _head(nu, nv)
+
+
+def _glasses():
+    """Sunglasses that fit it: two lenses in rims, a bridge, temples. The rims and temples are round bars."""
+    N = []
+    at = lambda y: (0.655 - 0.30 * abs(y) - 0.10 * y * y)                     # they curve round the face
+    for s in (-1, 1):
+        ring_ = []
+        for i in range(48):
+            a = TAU * i / 48
+            c, q = math.cos(a), math.sin(a)
+            y, z = 0.215 + 0.142 * math.copysign(abs(c) ** 0.62, c) * (1 + 0.08 * q), 0.180 + 0.112 * math.copysign(abs(q) ** 0.62, q)
+            ring_.append((at(y) + 0.02 * (z - 0.18), s * y, z))
+        mid = tuple(sum(p[i] for p in ring_) / 48 for i in range(3))
+        N.append(([[tuple(mid[i] + (p[i] - mid[i]) * t + (0.012 * (1 - t) if i == 0 else 0) for i in range(3)) for p in ring_] for t in (0.01, 0.5, 1)], True, False))
+        path = lambda t, L=ring_: tuple(L[int(t * 48) % 48][i] * (1 - (t * 48) % 1) + L[(int(t * 48) + 1) % 48][i] * ((t * 48) % 1) for i in range(3))
+        N += _tube(path, 0.019, 96, 8)
+        N += limb([(at(0.36) - 0.01, s * 0.36, 0.265), (0.40, s * 0.475, 0.262), (0.08, s * 0.535, 0.245), (-0.16, s * 0.525, 0.215)], [0.022, 0.022, 0.020, 0.018], 8)
+    return N + limb([(at(0.07), -0.075, 0.245), (at(0) + 0.012, 0.0, 0.255), (at(0.07), 0.075, 0.245)], [0.017] * 3, 8)
+
+
 def make(name, rng, fine=False):
     """(nets, view) of a thing. fine: many small plates, for shading."""
     v = rng.uniform
@@ -166,7 +191,7 @@ def make(name, rng, fine=False):
     if name == "sphere":
         return _spin_ball(n(14), n(24)), turn(v(0, 1), v(0.35, 0.8), v(-0.5, 0.5))
     if name == "head":
-        return _head(n(40), n(34)), turn(v(0.4, 0.9) * rng.choice([-1, 1]) + math.pi / 2, v(-0.05, 0.12))
+        return _bust(n(40), n(34)), turn(v(0.4, 0.9) * rng.choice([-1, 1]) + math.pi / 2, v(-0.05, 0.12))
     if name == "car":
         return _car(), turn(v(0.45, 0.75) * rng.choice([-1, 1]) + (0 if rng.random() < 0.5 else math.pi), v(0.24, 0.4))
     if name == "hourglass":
@@ -394,9 +419,18 @@ def lit(S, light=(-0.55, 0.65, 0.55)):
     return {k: (max(0.0, o[1][0] * lx - o[1][1] * ly + o[1][2] * lz) * 0.86 + 0.14 * o[1][2]) * (1 - 0.72 * o[5] if len(o) > 5 else 1) for k, o in S.items()}
 
 
+def _dark(nets, S, light):
+    """Dark glass stays dark, but for a streak of light."""
+    T = lit(S, light)
+    for k in (k for k, o in S.items() if o[2] in nets.dark) if getattr(nets, "dark", None) else ():
+        u = S[k][4]
+        T[k] = 0.62 if 0.30 < (u + S[k][3] * 0.12) % 1 < 0.36 else 0.02
+    return T
+
+
 def tones(nets, view, box, cell, light=(-0.55, 0.65, 0.55), fill=0.94):
     """{(i, j): brightness 0 to 1} of the thing on a grid of squares."""
-    return lit(scan(nets, view, box, cell, fill), light)
+    return _dark(nets, scan(nets, view, box, cell, fill), light)
 
 
 def grain(put, T, cell, cols, gain=1.0, lift=0.0):
@@ -457,9 +491,15 @@ def _cap(row, z=None):
 HEADS = ("sliced", "twisted", "rings", "phones", "visor", "bubbles", "spring", "waves", "plain", "halves", "planet", "stripes")
 
 
+def heads():
+    """The kinds to choose from now."""
+    from . import headnet
+    return (*HEADS, "shades", "shades", "shades") if headnet.on() else HEADS
+
+
 def odd_head(kind, rng):
     v, ch = rng.uniform, rng.choice
-    R = _head(96, 84)[0][0]
+    R = _bust(96, 84)[0][0]
     view = turn(v(0.35, 0.8) * ch([-1, 1]) + math.pi / 2, v(-0.04, 0.14))
     H = [(R, True, True)]
     if kind == "sliced":                                                      # cut into slabs that have slid apart
@@ -474,6 +514,10 @@ def odd_head(kind, rng):
             S = _shift([(R[a:b + 1], True, True)], d)
             N += S + _cap(S[0][0][0]) + _cap(S[0][0][-1])
         return N, turn(v(0.4, 0.75) * ch([-1, 1]) + math.pi / 2, v(0.12, 0.26))
+    if kind == "shades":
+        G = _glasses()
+        H = Soft(H + G, 0.0)
+        H.dark = [1 + i for i, g in enumerate(G) if len(g[0]) == 3 and len(g[0][0]) == 48]
     if kind == "twisted":
         k = v(0.9, 1.7) * ch([-1, 1])
         H = [([[(p[0] * math.cos(k * (p[2] - 0.1)) - p[1] * math.sin(k * (p[2] - 0.1)), p[0] * math.sin(k * (p[2] - 0.1)) + p[1] * math.cos(k * (p[2] - 0.1)), p[2]) for p in row] for row in R], True, True)]

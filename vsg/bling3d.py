@@ -30,6 +30,7 @@ class Solid:
         o.orbs = getattr(doc, "orbs", None)
         o.rain, o.unit = getattr(doc, "rain", None), (k, doc.width, doc.height)
         o.syrup = None
+        o.bust = getattr(doc, "bust", None)
         if getattr(doc, "syrup", None):
             from . import drank
             o.syrup, o.pours = drank.Syrup(doc.width, doc.height, doc.syrup, min(620, max(240, 0.62 * o.m))), doc.syrup["show"]
@@ -107,6 +108,21 @@ class Solid:
         cv.setUseOptimized(True)
         from . import impact, sway
         o.hit = impact.Impact(o) if move in sway.SLAMS else None              # those that hit the page have an engine of their own
+
+    def head(o, page, yaw=0.0, pitch=0.0, up=0.0):
+        """The head behind the word (goldhead.py). It turns less than the word, and lies in its shade."""
+        cv = o.cv
+        if not hasattr(o, "dark"):
+            full = np.zeros((o.h, o.w), np.uint8)
+            for b in o.bodies:
+                y0, x0 = max(0, b.y0), max(0, b.x0)
+                q = b.whole[y0 - b.y0:, x0 - b.x0:][:o.h - y0, :o.w - x0]
+                full[y0:y0 + q.shape[0], x0:x0 + q.shape[1]] = cv.max(full[y0:y0 + q.shape[0], x0:x0 + q.shape[1]], q)
+            k = 4
+            low = cv.resize(full, (o.w // k + 1, o.h // k + 1), interpolation=cv.INTER_AREA).astype(np.float32) / 255
+            low = np.minimum(1.0, 1.7 * cv.GaussianBlur(low, (0, 0), 0.020 * o.m / k))
+            o.dark = 0.88 * cv.resize(low, (o.w, o.h), interpolation=cv.INTER_LINEAR)
+        return o.bust.lay(page, 0.62 * yaw, 0.5 * pitch, cv, 0.6 * up, o.dark)
 
     def word(o):
         """The letters as the mirror balls see them: small, from the front."""
@@ -372,6 +388,8 @@ class Solid:
         if o.orbs:                                                            # they stand between the wall and the word
             from . import orbs
             orbs.draw(page, o.orbs, tt, o.unit[0], secs, cv, 1 + 0.9 * (A["zoom"] - 1), (), o.word(), 1.0 if A["glow"] > 0.99 else A["glow"])
+        if o.bust:
+            page = o.head(page, yaw - o.yaw0 if turn is None else 0.5 * math.sin(turn), pitch - o.pitch0, up)
         seen = np.zeros((h, w), np.uint8) if tell else None
         for i, b in enumerate(bodies):
             R = rise

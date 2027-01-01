@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.341.0
+
+- **New style: Gold head behind the word** (Bling lettering). The 3D head of the app, cast in gold, silver, rose gold or black steel, or covered in stones, with your word in heavy letters before its chest.
+  - **Glasses**: dark, with a frame set with stones, with colored lenses, only the frame, or none.
+  - **On the head**: a crown with stones, a beanie, a bandana or nothing. **Round the neck**: a heavy curb chain, plain or iced. Hair and beard as you like.
+  - One head over the word, one beside it, or two back to back; from the front, the side or in between.
+  - In videos it turns with the word, its stones flash, and it nods when letters slam in. Fire, lightning, syrup, everything that hovers and all effects work with it.
+- **The 3D head in more styles.** It takes the place of the simple heads they had, and follows along whenever the head itself gets better:
+  - **Surreal dithered heads**, dithered 3D panels, trails and echo type posters (Retro 3D & dither), now also with **sunglasses**.
+  - **Face made of flowing stripes**: the stripes run over its real relief.
+  - **Face scan mesh** (Tech news): the whole head as a net of lines, turned a little, with the points a scanner looks for.
+  - **Glowing head with neural network** (AI & futuristic): its real profile.
+  - Designs you made before keep the heads they had.
+
 ## 1.340.0
 
 - **Real diamonds in the bling lettering.** How light goes through a cut stone was worked out with a ray tracer for round, square and long cuts, and every stone is now one of those: hard black facets next to pure white ones, here and there a flash of color, no two alike.

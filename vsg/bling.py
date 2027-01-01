@@ -10,6 +10,7 @@ a new line ("BIG MONEY / WORLD / TOUR"). General constructions: no real names, n
   bling_duo     - the front of an album: two lines arched round a sign or a ball
   bling_tags    - two dog tags on a chain of balls
   bling_pour    - a foam cup tips over, and purple syrup runs down the letters (drank.py)
+  bling_head    - the reference head cast in gold behind the word, in glasses, with a crown or a chain (goldhead.py)
   bling_label   - the badge of a record label: words round a record, a name before it
   bling_sign    - warning signs and emblems of metal and stones
 In videos the letters turn and the stones flash (sway.py asks for glints())."""
@@ -20,7 +21,7 @@ import random
 import numpy as np
 import pyclipper as pc
 
-from . import blingwords, drank, emblems, fonts, jewel, moneyrain, orbs, ownlogo, params, plate, realstones, shine, picks, wordbank as _wb
+from . import blingwords, drank, emblems, fonts, goldhead, jewel, moneyrain, orbs, ownlogo, params, plate, realstones, shine, picks, wordbank as _wb
 from .core import Doc, Shape, circle, hex_to_rgb, luminance, mix, polygon, subpaths
 from .geoart import AND, SUB, _clip, _grad, _out, _page
 from .geoart11 import _steps
@@ -42,6 +43,7 @@ SET = {"none": "Off", "auto": "Random", "diamonds": "Packed round stones", "iced
 LEANS = {"auto": "Random", "down": "Straight down", "left": "Down to the left", "right": "Down to the right", "deep": "Deep, to one point"}
 OPTIONS = ((("bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold", "bling_medal", "bling_duo", "bling_sign", "bling_tags", "bling_label", "bling_pour", "bling_plate", "bling_lines", "bling_halves", "bling_giant"),
             [("bl_plate", "Shape of the gold plate", plate.CUTS), ("bl_syrup", "Syrup", drank.KINDS), ("bl_clear", "Syrup: thick or clear", drank.CLEAR), ("bl_drank", "Syrup: color", drank.COLOURS), ("bl_cups", "Syrup: the cup", drank.CUPS), ("bl_blobs", "Syrup: how heavy", drank.BLOBS), ("bl_drips", "Syrup: how far it runs", drank.FAR), ("bl_pours", "Syrup in videos", drank.SHOW), ("bl_ride", "The cup in videos", drank.RIDE), ("bl_face", "The letters are", FACES), ("bl_stone", "Stones", STONES), ("bl_metal", "Metal", METALS), ("bl_border", "Border of the letters", jewel.BORDERS), ("bl_side", "Sides of the letters", SIDES), ("bl_font", "Lettering", FONTS), ("bl_bend", "Shape of the word", BENDS), ("bl_lean", "Block", LEANS), ("bl_back", "Background", BACKS), ("bl_edge", "Edge (covers, skies, diamonds)", EDGES), ("bl_sign", "Sign or emblem", emblems.KINDS), ("bl_rain", "Falling round it", moneyrain.KINDS), ("bl_balls", "Hovering round it", orbs.KINDS), ("bl_more", "And also", orbs.MORE), ("bl_fx", "Light effects", shine.KINDS), ("bl_finish", "Hovering signs are", orbs.things.FINISH)]),)
+OPTIONS += ((("bling_head",), [*goldhead.OPTIONS, *OPTIONS[0][1]]),)
 #        from the deepest shade to the brightest light
 METAL = {"gold": ["#3E1F04", "#7A4508", "#B87412", "#E8A820", "#FFD95A", "#FFF3B8", "#FFFFFF"], "silver": ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFFFFF"],
          "rose": ["#3B1512", "#7A3327", "#B9624D", "#E39A80", "#FAC7AE", "#FFEADD", "#FFFFFF"], "black": ["#020203", "#0C0D11", "#1E2027", "#3B3F4A", "#737986", "#C9CED8", "#FFFFFF"],
@@ -2695,5 +2697,68 @@ def bling_pour(rng, W, H, pal=None):
     return _tell("bling_pour", L, "Custom Logo" if _own(rng) else " ".join(lines), "Letters Under Dripping Syrup", W, H, doc, ["slowed", "southern"])
 
 
-STYLES = {"bling_pour": "Purple drank: a cup pours over the word", "bling_diamond": "Diamonds in gold letters", "bling_glitter": "Glitter letters with a deep block", "bling_tour": "Tour shirt: three stacked lines", "bling_cover": "Mixtape cover title", "bling_chain": "Name on a chain", "bling_gold": "Polished gold, chrome and custom paint", "bling_medal": "Medallion on a chain", "bling_duo": "Album cover: two arches and a sign", "bling_sign": "Hazard signs, iced out", "bling_tags": "Dog tags on a chain", "bling_label": "Record label badge", "bling_plate": "Gold plate set with stones, raised letters", **blingwords.STYLES}
-GENERATORS = {"bling_pour": bling_pour, "bling_diamond": bling_diamond, "bling_glitter": bling_glitter, "bling_tour": bling_tour, "bling_cover": bling_cover, "bling_chain": bling_chain, "bling_gold": bling_gold, "bling_medal": bling_medal, "bling_duo": bling_duo, "bling_sign": bling_sign, "bling_tags": bling_tags, "bling_label": bling_label, "bling_plate": plate.bling_plate, **blingwords.GENERATORS}
+def bling_head(rng, W, H, pal=None):
+    """The head of the house, cast in metal, behind the word."""
+    p = params.get()
+    L = _look(rng, ["diamonds"] * 2 + ["iced", "iced", "clusters", "princess", "polished", "leaf", "horizon", "liquid", "baguette", "candy"], ["gold"] * 5 + ["silver", "silver", "rose"], ["blackletter", "blackletter", "arvo", "abril", "shrikhand", "montserrat_bold"], ["bridge", "arc", "bulge", "straight", "rise"],
+              ["down", "down", "deep"], ["night", "smoke", "smoke", "black", "burst", "fire", "bricks", "city", "rays", "gold"], ["diamond"] * 5 + ["ruby", "emerald", "sapphire", "purple", "canary"])
+    lines, _t = _lines(rng, 2)
+    wide = W / H > 1.25
+    roll = {"bh_where": ["middle"] * 5 + ["two", "two"] + ["side", "side"] * wide, "bh_view": ["quarter"] * 4 + ["front", "front", "side"], "bh_made": ["same"] * 7 + ["black", "silver", "stones"], "bh_glasses": ["dark"] * 3 + ["iced"] * 4 + ["tint", "off", "off", "off"],
+            "bh_worn": ["none"] * 4 + ["crown"] * 3 + ["beanie", "bandana"], "bh_chain": ["plain", "plain", "iced", "iced", "none"], "bh_grown": ["none"] * 3 + ["buzz", "beard", "both", "hair"], "bh_shape": ["ultimate"] * 4 + ["strong"]}
+    c = {}
+    for k, q in roll.items():
+        r = rng.choice(q)
+        c[k] = getattr(p, k, "auto")
+        c[k] = c[k] if c[k] in dict((a, z) for a, _b, z in goldhead.OPTIONS)[k] and c[k] != "auto" else r
+    if c["bh_where"] == "two" and p.bh_view == "auto":
+        c["bh_view"] = "side" if rng.random() < 0.5 else "quarter"
+    if c["bh_where"] == "side" and not wide:
+        c["bh_where"] = "middle"
+    params.note(**c)
+    st = L.st if L.stone not in ("rainbow",) else STONE["diamond"]
+    lens = STONE[rng.choice(["ruby", "sapphire", "purple", "canary", "emerald"])] if L.stone in ("diamond", "black") and c["bh_glasses"] == "tint" else st
+    cloth = rng.choice(["#17181F", "#B3122B", "#15409C", "#1C6B3C", "#5A1E9C", "#E9E6DF"])
+    doc = _begin(W, H)
+    glow = _behind(doc, rng, L.back, W, H, L)
+    B = goldhead.Bust(c, L.mt, METAL, st, cloth, rng.getrandbits(20))
+    if lens is not st:
+        B.tinted(lens)
+    left = c["bh_where"] == "side"
+    if left:
+        x = B.places(W / min(W, H), H / min(W, H))[0][0]
+        a, b = (0.43, 0.975) if x < 0 else (0.025, 0.57)
+        k = 0.5 + 0.5 * size()
+        box = (W * a, H * (0.5 - 0.31 * k), W * b, H * (0.5 + 0.31 * k))
+    else:
+        m = min(W, H) / 2
+        B.ax = W / 2 / m
+        box = _box(W, H, 0.92 if H > 1.05 * W else 0.90, 0.31 if W > 1.05 * H else 0.23 * W / H + 0.10, 0.5 + B.word_at(H / 2 / m) * m / H)
+    said = lines if len(lines) > 1 else lines[0].split() if left and 1 < len(lines[0].split()) < 4 else None
+    for letters, h in _stack(rng, lines[0], L, box, said):
+        _word(doc, rng, letters, L, h, W, H)
+    _light(doc, glow)
+    if SOLID.get():
+        doc.bust = B
+    else:
+        head = Doc(W, H, "#000000")
+        B.draw(head)
+        h = max(q for _s, q in doc.lit)
+        under = _join([off(s, 0.040 * min(q, 0.30 * min(W, H))) for s, q in doc.lit])      # the word stands clear of it
+        head.add("Head", Shape(_to_path(under), fill=B.line, evenodd=True))
+        at = [n for n, _q in doc.layers].index("Wall") + 1
+        doc.layers.insert(at, ("Head", head.layer("Head")))
+    _orbs(doc, rng, W, H)
+    if not SOLID.get() and "none" != (p.fx_page if p.fx_page != "none" else p.fx_all):      # an effect on the page takes in all that stands before the wall, as in videos
+        for name in ("Balls", "Head"):
+            doc.layer("Wall").extend(next((q for n, q in doc.layers if n == name), []))
+        doc.layers[:] = [q for q in doc.layers if q[0] not in ("Balls", "Head")]
+    _sparkle(doc, L)
+    _rain(doc, rng, W, H)
+    more = {"off": [], "clear": ["glasses"]}.get(c["bh_glasses"], ["sunglasses"]) + [q for q in (B.worn,) if q != "none"] + ["chain"] * (B.chain != "none")
+    kind = f"With a {'Pair of Metal Heads' if c['bh_where'] == 'two' else 'Metal Head'}" + (" in Sunglasses" if "sunglasses" in more else "") + (" and a Crown" if B.worn == "crown" else "")
+    return _tell("bling_head", L, "Custom Logo" if _own(rng) else " ".join(lines), kind, W, H, doc, ["head", "bust", "statue", "portrait", *more])
+
+
+STYLES = {"bling_head": "Gold head behind the word", "bling_pour": "Purple drank: a cup pours over the word", "bling_diamond": "Diamonds in gold letters", "bling_glitter": "Glitter letters with a deep block", "bling_tour": "Tour shirt: three stacked lines", "bling_cover": "Mixtape cover title", "bling_chain": "Name on a chain", "bling_gold": "Polished gold, chrome and custom paint", "bling_medal": "Medallion on a chain", "bling_duo": "Album cover: two arches and a sign", "bling_sign": "Hazard signs, iced out", "bling_tags": "Dog tags on a chain", "bling_label": "Record label badge", "bling_plate": "Gold plate set with stones, raised letters", **blingwords.STYLES}
+GENERATORS = {"bling_head": bling_head, "bling_pour": bling_pour, "bling_diamond": bling_diamond, "bling_glitter": bling_glitter, "bling_tour": bling_tour, "bling_cover": bling_cover, "bling_chain": bling_chain, "bling_gold": bling_gold, "bling_medal": bling_medal, "bling_duo": bling_duo, "bling_sign": bling_sign, "bling_tags": bling_tags, "bling_label": bling_label, "bling_plate": plate.bling_plate, **blingwords.GENERATORS}

@@ -5,7 +5,7 @@ import random
 
 from .core import Doc, Shape, hex_to_rgb, luminance
 
-BLING = {"bling_" + k for k in ("diamond", "glitter", "tour", "cover", "chain", "gold", "medal", "duo", "sign", "tags", "label", "pour", "plate", "lines", "halves", "giant")}      # letters set with stones (bling.py)
+BLING = {"bling_" + k for k in ("diamond", "glitter", "tour", "cover", "chain", "gold", "medal", "duo", "sign", "tags", "label", "pour", "plate", "lines", "halves", "giant", "head")}      # letters set with stones (bling.py)
 SOLID = {"metal_slam", "metal_roots", "metal_drip", "metal_barbed", "metal_blade", "metal_web", "metal_flame", "metal_hair", "metal_cells", "metal_black", "metal_bones",
          "metal_steel", "metal_gore", "metal_own"}
 UNDER = {"cyber_sigil", "chrome_thorns", "ink_bleed", "lick_flames", "wire_hearts", "gem_studs", "night_moth"}      # the underground signs, cut out of thick plate

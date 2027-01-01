@@ -54,7 +54,7 @@ class RenderParams:
     win_motion: str = "auto"      # how trails of computer windows move in videos (see winmove.WAYS)
     win_back: str = "auto"        # what lies behind them (see deskback.KINDS)
     finish: str = "auto"          # the liquid figures: flat | candy | chrome | foil | smooth | dots | inks | neon (geoart70.FINISH)
-    word_set: int = 34            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
+    word_set: int = 35            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
     blob_look: str = "auto"       # soft 3D blobs: as designed, or glowing in the dark (clay.LOOKS)
     blob_morph: str = "auto"      # soft 3D blobs in videos: how their shape changes (clay.MORPHS) ...
     blob_depth: str = "auto"      #   whether the view wobbles, so that they lie at different depths (clay.DEPTHS)
@@ -214,6 +214,14 @@ class RenderParams:
     bl_more: str = "none"   # bling.OPTIONS
     bl_fx: str = "auto"   # bling.OPTIONS
     bl_finish: str = "auto"   # bling.OPTIONS
+    bh_where: str = "auto"   # goldhead.OPTIONS
+    bh_view: str = "auto"   # goldhead.OPTIONS
+    bh_made: str = "auto"   # goldhead.OPTIONS
+    bh_glasses: str = "auto"   # goldhead.OPTIONS
+    bh_worn: str = "auto"   # goldhead.OPTIONS
+    bh_chain: str = "auto"   # goldhead.OPTIONS
+    bh_grown: str = "auto"   # goldhead.OPTIONS
+    bh_shape: str = "auto"   # goldhead.OPTIONS
     rad_shape: str = "auto"       #   what flies out of the middle
     rad_count: str = "auto"       #   how many poles
     rad_back: str = "auto"        #   dark or light ground
