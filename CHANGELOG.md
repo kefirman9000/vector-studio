@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.359.1
+
+- **The skull fits the head** in "Half a skull": the teeth sit right behind the lips and the jaw inside the chin, and the bone no longer comes through at the forehead and the temples. Other skulls stay as they are.
+
 ## 1.359.0
 
 - **The 3D head** has a truer mouth, chin and jaw, measured in a video, in every style that has it. "Strong brow" and "Original" look as before.

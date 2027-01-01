@@ -136,6 +136,17 @@ def skull(p, jaw=0.0):
     return smax(d, -np.maximum(np.maximum(crack, 0.42 - p[:, 1]), -p[:, 2]), 0.012)
 
 
+def skull_within(p):
+    """The skull as it sits inside the reference head: nowhere through the skin, about as far under it as bone is (thin on the forehead and crown, thicker at the lips, chin and jaw). Fitted to the head 2027-01-01a."""
+    soft = lambda t: (lambda u: u * u * (3 - 2 * u))(np.clip(t, 0, 1))
+    y, q = p[:, 1], p.copy()
+    up, front, low = soft((y + 0.22) / 0.34), soft((p[:, 2] + 0.15) / 0.45), soft((-0.28 - y) / 0.25)
+    q[:, 0] = p[:, 0] / (1 - up * (0.10 * front + 0.01 * (1 - front)) - low * (0.42 * front + 0.06 * (1 - front)) - 0.11 * (1 - up) * (1 - low))      # narrower at the temples, cheeks and chin
+    q[:, 1] = y + 0.005 + 0.34 * np.minimum(y + 0.345, 0) - 0.035                                                                            # a lower jaw less high
+    q[:, 2] = p[:, 2] + 0.043 * up - 0.046 * (1 - up) - 0.005                                                                                # the vault further back, teeth and chin further forward
+    return skull(q.astype(F32) / F32(0.785)) * 0.72
+
+
 # ---------------------------------------------------------------- hand
 POSES = {"open": ((0.05, 0.10, 0.08), (0.0, 0.08, 0.06), (0.03, 0.10, 0.08), (0.08, 0.14, 0.10), 0.0), "reach": ((0.15, 0.40, 0.25), (0.35, 0.55, 0.35), (0.25, 0.70, 0.40), (0.10, 0.60, 0.40), 0.15),
          "horns": ((0.05, 0.08, 0.06), (1.45, 1.65, 0.9), (1.5, 1.65, 0.9), (0.06, 0.10, 0.08), 1.0), "claw": ((0.0, 1.0, 0.7), (-0.05, 1.05, 0.75), (0.0, 1.05, 0.75), (0.05, 1.0, 0.7), 0.35), "peace": ((-0.02, 0.05, 0.05), (-0.02, 0.05, 0.05), (1.45, 1.65, 0.9), (1.45, 1.6, 0.9), 1.0),

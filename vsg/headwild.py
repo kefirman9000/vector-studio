@@ -69,7 +69,7 @@ def _solid(kind, solids, names, seed, wild):
         return dist, (lambda p: (lambda q: np.where(f(q) < -0.007, 5, plain(q)))(part(p, slab(p)[1])))
     if kind == "skull":                                                       # the skin torn away from one half
         def bone(p):
-            return S.skull((p - S.V(0, 0.035, 0.005).astype(F32)) / F32(0.785)) * 0.785
+            return S.skull_within(p)
 
         def off(p):
             edge = 0.05 + 0.035 * np.sin(p[:, 1] * 11 + 2 * np.sin(p[:, 1] * 5)) * wild + 0.014 * np.sin(p[:, 1] * 37 + p[:, 2] * 20)
