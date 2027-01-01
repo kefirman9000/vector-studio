@@ -37,7 +37,7 @@ def _contours(F, w, join=pc.JT_ROUND):
 def tube(T, F, w0, w1, ramp, h, steps=9, join=pc.JT_ROUND, tone=None, wave=0.05, gain=0.0, put=None):
     """A rail of round metal that runs round F, from w0 (outside) in to w1."""
     from . import realstones
-    from .bling import BIGGER, Tones, _clean, _edges, _tone
+    from .bling import BIGGER, Tones, _edges, _even, _facets, _tone
     tone = tone or _tone
     if put and realstones.real():                                             # (on small letters no finer than can be seen)
         steps = max(6, min(round(steps * 1.8), math.ceil((w0 - w1) / (0.00085 * BIGGER.get()))))
@@ -47,14 +47,18 @@ def tube(T, F, w0, w1, ramp, h, steps=9, join=pc.JT_ROUND, tone=None, wave=0.05,
         a = math.radians(74) * (1 - 2 * (i + 0.5) / steps)                    # how far this strip leans out
         s, c = math.sin(a), math.cos(a)
         P = _contours(F, w0 - i * d, join)
-        if realstones.real():
-            P = _clean(P, h)
         T = Tones() if put else all_
+        if realstones.real():
+            for R, u, v, x, y in _facets(_even(P, 0.0004 * h), d * (2.2 if put and i < steps - 1 else 1.10), h):
+                T.put(tone(ramp, _env(u * s, v * s, c) + gain + wave * math.sin((x + 0.6 * y) / h * 5.2)), R)
+            if put:
+                T.lay(*put)
+            continue
         for ax, ay, bx, by, u, v in _edges(P):
             q = math.hypot(bx - ax, by - ay)
             n = max(1, min(60, int(q / long)))
             tx, ty = (bx - ax) / q, (by - ay) / q
-            m = d * (2.2 if put and i < steps - 1 and realstones.real() else 1.10)      # (well under the next strip)
+            m = d * 1.10
             for j in range(n):
                 x0, y0, x1, y1 = ax + tx * q * j / n, ay + ty * q * j / n, ax + tx * (q * (j + 1) / n + 0.004 * h), ay + ty * (q * (j + 1) / n + 0.004 * h)
                 k = _env(u * s, v * s, c) + gain + wave * math.sin((x0 + 0.6 * y0) / h * 5.2)

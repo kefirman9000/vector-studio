@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.345.1
+
+- **Cleaner edges on polished bling letters.** The slanted edge and the rails round the letters now meet in true mitres at the corners, where there were little stairs before, and the holes in letters such as B and R are no longer torn. Also on plates, medallions, frames and blinged metal logos.
+
 ## 1.345.0
 
 - **Gold head behind the word: a crew of three, and diamonds for hair.** "Head: where" has "A crew of three", the two at the sides in another metal. "Head: made of" has "Metal, with hair and beard of stones", in the colour of your stones. Both come by chance as well, and work with crowns, glasses and chains, and in videos.

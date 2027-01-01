@@ -278,6 +278,59 @@ def _edges(P):
                 yield ax / SC, ay / SC, bx / SC, by / SC, (by - ay) / d * s, -(bx - ax) / d * s
 
 
+def _even(P, tol):
+    """The same outlines without their tiny kinks: as few points as stay within tol of them."""
+    from .thin import _few
+    rings = [np.array(r + r[:1] if isinstance(r, list) else list(r) + [r[0]], float) for r in P if len(r) > 2]
+    if not rings:
+        return []
+    at = np.cumsum([0] + [len(r) for r in rings])
+    keep, out = _few(np.concatenate(rings), at, tol * SC), []
+    for r, a in zip(rings, at):
+        q = r[keep[a:a + len(r)]][:-1]
+        if len(q) > 2:
+            out.append([(int(x), int(y)) for x, y in q])
+    return out
+
+
+def _facets(P, deep, h, long=0.10):
+    """An edge cut all along the outlines P, deep wide, in pieces that meet in a true mitre where it turns at once, and go over into one another in a bend:
+    [(ring, which way it looks (u, v), where (x, y))]. long: no piece is longer."""
+    eps = 0.0011 * h
+    for r in P:
+        p = np.array(r, float) / SC
+        d = np.roll(p, -1, 0) - p
+        L = np.hypot(d[:, 0], d[:, 1])
+        p, d, L = p[L > 1e-6], d[L > 1e-6], L[L > 1e-6]
+        m = len(p)
+        if m < 3:
+            continue
+        s, t = 1 if pc.Orientation(r) else -1, d / L[:, None]
+        n = np.stack([t[:, 1] * s, -t[:, 0] * s], 1)                          # outwards
+        o = np.roll(n, 1, 0)
+        dot = (n * o).sum(1)
+        bis = (n + o) / np.maximum(1 + dot, 0.12)[:, None]                    # along the mitre
+        soft = dot > 0.86                                                     # only a bend
+        mid = (n + o) / np.maximum(np.hypot(*(n + o).T), 1e-9)[:, None]
+        for i in range(m):
+            j = (i + 1) % m
+            a, e = p[i], p[j]
+            A, E = a - bis[i] * deep, e - bis[j] * deep
+            k = float(((E - A) * t[i]).sum())
+            if k <= 0:                                                        # it is used up before it gets so deep
+                A = E = a - bis[i] * deep * (L[i] / (L[i] - k))
+            u, w = mid[i] if soft[i] else n[i], mid[j] if soft[j] else n[i]
+            g0, turn = math.atan2(u[1], u[0]), math.atan2(u[0] * w[1] - u[1] * w[0], float(u @ w))
+            c = max(1, math.ceil(abs(turn) / 0.06), math.ceil(L[i] / (long * h)))
+            for q in range(c):
+                f0 = q / c - (eps / L[i] if q or soft[i] else 0)
+                f1 = (q + 1) / c + (eps / L[i] if q < c - 1 or soft[j] else 0)
+                B = [a + (e - a) * f0, a + (e - a) * f1, A + (E - A) * f1, A + (E - A) * f0]
+                g = g0 + turn * (q + 0.5) / c
+                z = (B[0] + B[1]) / 2
+                yield [(float(x), float(y)) for x, y in B], math.cos(g), math.sin(g), float(z[0]), float(z[1])
+
+
 def _corners(P, h):
     """The true corners of an outline, {(x, y)}: where it turns at once. Neither the many small steps of a bend are corners, nor the tiny kinks that are left where shapes were joined."""
     out = set()
@@ -723,14 +776,13 @@ def _chamfer(doc, layer, U, ramp, h, w, dark=0.0):
     """The edge of a letter, cut at a slant: bright above, deep below."""
     if realstones.real():                                                     # (in strips, so that it closes where a corner opens)
         n = max(4, min(math.ceil(w / (0.0042 * h)), math.ceil(w / (0.00085 * BIGGER.get()))))
+        fine, V = 0.0003 * h, _even(U, 0.0004 * h)
         for i in range(n):
             T, d = Tones(), w / n
             o = d * (2.2 if i < n - 1 else 1.0)                               # (well under the next strip)
-            for ax, ay, bx, by, u, v in _edges(_clean(off(U, -i * d, pc.JT_MITER) if i else U, h)):
-                val = 0.46 - dark - 0.46 * (0.5 * u + 0.86 * v) + 0.10 * math.sin((ax - ay) / h * 4) + 0.12 * (0.4 - i / n)
-                q = 0.0022 * h / max(1e-6, math.hypot(bx - ax, by - ay))
-                ax, ay, bx, by = ax - (bx - ax) * q, ay - (by - ay) * q, bx + (bx - ax) * q, by + (by - ay) * q
-                T.put(_tone(ramp, val), [(ax, ay), (bx, by), (bx - u * o, by - v * o), (ax - u * o, ay - v * o)])
+            for R, u, v, x, y in _facets(_even(off(V, -i * d, pc.JT_MITER), fine) if i else V, o, h, 0.03):
+                val = 0.46 - dark - 0.46 * (0.5 * u + 0.86 * v) + 0.10 * math.sin((x - y) / h * 4) + 0.12 * (0.4 - i / n)
+                T.put(_tone(ramp, val), R)
             T.lay(doc, layer, U)
         return
     T = Tones()
