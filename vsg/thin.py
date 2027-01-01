@@ -91,3 +91,37 @@ def drawing(doc):
     if max(doc.width, doc.height) >= 3000 and sum(len(p.cmds) for p in P) > FULL:
         for p in P:
             p.cmds = [(c[0], *[round(v, 1) for v in c[1:]]) for c in p.cmds]
+        if params.get().word_set >= 41:
+            lighter(P, max(doc.width, doc.height) / 5600)
+
+
+def lighter(P, unit, most=36e6):
+    """The very heaviest drawings lose their finest dust: specks that are hardly larger than a point of the picture, the smallest first."""
+    weigh = lambda c: {"M": 13, "L": 12.5, "C": 38, "Z": 1}.get(c[0], 13)
+    have = sum(weigh(c) for p in P for c in p.cmds)
+    if have <= most:
+        return
+    small = []                                                                # (how large, how heavy, where)
+    for no, p in enumerate(P):
+        C, i = p.cmds, 0
+        while i < len(C):
+            j = i + 1
+            while j < len(C) and C[j][0] != "M":
+                j += 1
+            if j - i < 9:
+                xs, ys = [c[-2] for c in C[i:j] if len(c) > 2], [c[-1] for c in C[i:j] if len(c) > 2]
+                small.append((max(max(xs) - min(xs), max(ys) - min(ys)), sum(weigh(c) for c in C[i:j]), no, i, j))
+            i = j
+    small.sort()
+    gone = {}
+    for size, heavy, no, i, j in small:
+        if have <= most or size > 7 * unit:
+            break
+        have -= heavy
+        gone.setdefault(no, []).append((i, j))
+    for no, L in gone.items():
+        C, out, at = P[no].cmds, [], 0
+        for i, j in sorted(L):
+            out += C[at:i]
+            at = j
+        P[no].cmds = out + C[at:]

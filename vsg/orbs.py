@@ -7,7 +7,7 @@ import random
 
 import numpy as np
 
-from . import things, traced
+from . import solids, things, traced
 from .core import hex_to_rgb, mix
 from .geoart98 import IRIS, PUPIL, Glass, _eye_at, _veins
 
@@ -89,7 +89,7 @@ def plan(seed, W, H, kind, taken, hits, stones, params, edge=0.0, heart=None):
         hue = hue[:1] * 64 if kind != "eye" and g.random() < 0.6 else hue
     if kind == "tint":
         G.tints = [hex_to_rgb(c[3]) for c in hue]
-    return dict(glass=G, kinds=K, stones=hue, soft=params.word_set >= 27, own=[g.randrange(10 ** 6) for _ in range(64)], tint=g.choice(stones), finish=fin)
+    return dict(glass=G, kinds=K, stones=hue, soft=params.word_set >= 27, solid=params.word_set >= solids.SINCE, own=[g.randrange(10 ** 6) for _ in range(64)], tint=g.choice(stones), finish=fin)
 
 
 def _disc(x, y, r, n=48):
@@ -385,6 +385,9 @@ def pieces(d, t, secs=10.0, grow=1.0, kicks=(), page=None):
             P += headball.pieces(x, y, r, d["glass"].gaze(i, x, y, T), headball.ramp("gold" if fin == "gold" else "chrome") if fin != "stones" else (mix(C[0], "#000000", 0.5), *C), own % 10 < 6, t is not None)
         elif k == "disco":
             _disco(P, x, y, r, T, own, d["tint"], turns, page)
+        elif d.get("solid") and k in solids.MAKE:                             # true solids (solids.py)
+            things.LIVE.set(d["glass"].m if t is not None else 0)
+            solids.MAKE[k](P, x, y, r, T, own, C, turns, d["finish"][i % 64])
         elif k in things.MAKE:
             things.MAKE[k](P, x, y, r, T, own, C, turns, d["finish"][i % 64])
         elif k == "gems":

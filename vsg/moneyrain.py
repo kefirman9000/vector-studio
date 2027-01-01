@@ -52,8 +52,9 @@ def items(seed, kind, many=1.0):
                         turn=[g.choice([-1, 1]) * q for q in (g.choice([1, 2]), g.choice([1, 1, 2]), g.choice([0, 1]))], sway=g.uniform(0.01, 0.035), curl=g.uniform(0.35, 0.9), falls=1 if size < 1.1 else g.choice([1, 2]),
                         sharp=g.random()))
     who = random.Random(f"who{seed}").randrange(6)                            # one head on all the notes of a design
+    from . import solids
     for q in out:
-        q["who"] = who
+        q["who"], q["solid"] = who, solids.on()
     return sorted(out, key=lambda q: q["near"])
 
 
@@ -75,6 +76,11 @@ def pieces(it, t, W, H, secs=10.0, k=None):
     way = [a + TAU * q * k * T for a, q in zip(it["a"], it["turn"])]
     y = ((it["y"] + it["falls"] * k * T) % 1.0) * 1.36 - 0.18
     cx, cy = (it["x"] * 1.1 - 0.05 + it["sway"] * math.sin(way[0] + 1)) * W, y * H
+    if it.get("solid") and it["kind"] in ("coins", "stones"):
+        from . import solids
+        coin = it["kind"] == "coins"
+        r = (0.036 if coin else 0.030) * m * it["size"]
+        return solids.fall("coin" if coin else "stone", cx, cy, r, way[1] / TAU, it["a"][2] + 0.45 * math.sin(way[0]), t is not None)
     R = _rot(*way)
     out = []
     if it["kind"] == "bills":

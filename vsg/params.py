@@ -54,7 +54,7 @@ class RenderParams:
     win_motion: str = "auto"      # how trails of computer windows move in videos (see winmove.WAYS)
     win_back: str = "auto"        # what lies behind them (see deskback.KINDS)
     finish: str = "auto"          # the liquid figures: flat | candy | chrome | foil | smooth | dots | inks | neon (geoart70.FINISH)
-    word_set: int = 40            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
+    word_set: int = 41            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
     blob_look: str = "auto"       # soft 3D blobs: as designed, or glowing in the dark (clay.LOOKS)
     blob_morph: str = "auto"      # soft 3D blobs in videos: how their shape changes (clay.MORPHS) ...
     blob_depth: str = "auto"      #   whether the view wobbles, so that they lie at different depths (clay.DEPTHS)
@@ -217,6 +217,13 @@ class RenderParams:
     bl_fx: str = "auto"   # bling.OPTIONS
     bl_finish: str = "auto"   # bling.OPTIONS
     bh_where: str = "auto"   # goldhead.OPTIONS
+    ab_look: str = "auto"   # airbrush.OPTIONS
+    hl_foil: str = "auto"   # holo.OPTIONS
+    hl_page: str = "auto"   # holo.OPTIONS
+    hl_stick: str = "auto"   # holo.OPTIONS
+    ab_back: str = "auto"   # airbrush.OPTIONS
+    ab_cloth: str = "auto"   # airbrush.OPTIONS
+    ab_color: str = "auto"   # airbrush.OPTIONS
     bh_view: str = "auto"   # goldhead.OPTIONS
     bh_made: str = "auto"   # goldhead.OPTIONS
     bh_glasses: str = "auto"   # goldhead.OPTIONS

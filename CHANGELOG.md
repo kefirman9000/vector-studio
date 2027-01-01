@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.347.0
+
+- **New style: Airbrushed T-shirt lettering** (Bling lettering). Names and words as they were sprayed at the beach and the mall: fades, sprayed chrome, black script on a glow, rainbow, neon; over bubbles, rays, rings of spray, clouds, a heart or a sunset with palms; on white, grey, black and colored shirts. In videos the word is sprayed on, one color after the other.
+- **New style: Y2K foil balloon letters with stickers** (Bling lettering). Letters blown up like foil balloons, holographic or in six metals, on pastel pages with glittering hearts, stars, butterflies and flowers. In videos the foil shimmers.
+- **New on the letters**: cut stones of every color, each in its own claws; diamonds in straight rows on polished gold; sides of liquid amber, purple or silver.
+- **Ten new backgrounds for Bling lettering**: a heap of money, bottles and jewels, silk, liquid metal, tufted leather with studs, a velvet curtain, marble with gold veins, steel tread plate, snake skin, a bed of money and blurred city lights. Cloth, metal, leather, marble and skin move in videos. Plain black and white pages now come up seldom (about 4 in 100 instead of 31).
+- **The word throws a shadow** on these backgrounds and on most of smoke, storm, foil and light beams, in place of the thick white glow.
+- **The things that hover round the letters are true solids now**: bags of money, microphones, gold bars, coins, rings, diamonds, crowns, goblets, bottles, padlocks, dog tags, pagers, 8-balls, grills and all signs, with real reflections, folds, bevels and stones. Falling coins and diamonds too.
+- **More than 900 phrases** instead of 172, and more small lines, big words, warnings, syrup words, record labels and jokes.
+- Designs that you have saved stay as they are.
+
 ## 1.346.0
 
 - **Real hands everywhere.** The scanned hand of 1.344.0 now has joints, so it can point, hold something, make a peace sign, horns, a claw, an OK, thumbs up, hang loose or count. It takes the place of the simpler hands in the dithered 3D hands, stickers, panels and crowds, the thermal and photocopied hands and the hands over the eyes. Designs made before keep the hands they had.

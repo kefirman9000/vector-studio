@@ -307,6 +307,8 @@ bl_face|brushed|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant
 bl_face|studs|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|metal single stones
 bl_face|lava|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|cracks glowing
 bl_face|bulbs|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|bulbs
+bl_face|jewels|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|cut stones
+bl_face|rows|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|diamonds rows
 bl_stone|diamond|0.9|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|diamonds
 bl_stone|canary|0.9|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|diamonds
 bl_stone|ruby|0.9|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|rubies
@@ -347,6 +349,16 @@ bl_back|bricks|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant 
 bl_back|foil|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|crumpled foil
 bl_back|city|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|city night
 bl_back|rays|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|beams
+bl_back|silk|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|silk
+bl_back|liquid|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|liquid metal
+bl_back|leather|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|leather studs tufted
+bl_back|curtain|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|curtain velvet
+bl_back|marble|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|marble veins
+bl_back|tread|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|plate steel tread
+bl_back|snake|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|skin snake
+bl_back|money|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|bed money
+bl_back|lights|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|blurred city lights
+bl_back|riches|0.45|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|heap riches
 bl_sign|biohazard|0.9|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|biohazard
 bl_sign|radio|0.9|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|radioactive
 bl_sign|volt|0.9|bling_chain bling_cover bling_diamond bling_duo bling_giant bling_glitter bling_gold bling_halves bling_label bling_lines bling_medal bling_plate bling_pour bling_sign bling_tags bling_tour bling_head|high voltage
@@ -430,6 +442,41 @@ bh_grown|buzz|0.9|bling_head|buzz cut
 bh_grown|hair|0.9|bling_head|hair
 bh_grown|beard|0.9|bling_head|beard
 bh_grown|both|0.9|bling_head|beard hair
+ab_look|fade|0.45|bling_air|fade
+ab_look|rainbow|0.45|bling_air|fade rainbow
+ab_look|chrome|0.45|bling_air|chrome sprayed
+ab_look|pen|0.45|bling_air|glow script
+ab_look|ice|0.45|bling_air|deep feet tops
+ab_look|neon|0.45|bling_air|glowing outline
+ab_back|bubbles|0.45|bling_air|bubbles
+ab_back|rays|0.45|bling_air|burst rays
+ab_back|halo|0.45|bling_air|ring spray
+ab_back|cloud|0.45|bling_air|cloud
+ab_back|splash|0.45|bling_air|splash
+ab_back|beach|0.45|bling_air|palms sunset
+ab_back|heart|0.45|bling_air|heart
+ab_cloth|white|0.9|bling_air|shirt
+ab_cloth|heather|0.9|bling_air|heather shirt
+ab_cloth|black|0.9|bling_air|shirt
+ab_cloth|cream|0.9|bling_air|canvas
+ab_cloth|pink|0.9|bling_air|shirt
+ab_cloth|sky|0.9|bling_air|shirt
+hl_foil|holo|0.9|bling_holo|holographic
+hl_foil|pink|0.9|bling_holo|chrome
+hl_foil|silver|0.9|bling_holo|silver
+hl_foil|blue|0.9|bling_holo|ice
+hl_foil|lilac|0.9|bling_holo|lilac
+hl_foil|lime|0.9|bling_holo|chrome lime
+hl_page|peach|0.9|bling_holo|lilac peach
+hl_page|mint|0.9|bling_holo|mint sky
+hl_page|night|0.9|bling_holo|violet
+hl_page|chrome|0.9|bling_holo|grid silver
+hl_page|butter|0.9|bling_holo|butter
+hl_stick|mixed|0.9|bling_holo|hearts stars
+hl_stick|hearts|0.9|bling_holo|hearts
+hl_stick|stars|0.9|bling_holo|stars
+hl_stick|butterflies|0.9|bling_holo|butterflies
+hl_stick|flowers|0.9|bling_holo|flowers
 morph_kind|cells|0.9|fractal_morph|cells glowing
 morph_kind|circles|0.9|fractal_morph|circles
 morph_kind|fold|0.9|fractal_morph|folding star
