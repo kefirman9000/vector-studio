@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.359.0
+
+- **The 3D head** has a truer mouth, chin and jaw, measured in a video, in every style that has it. "Strong brow" and "Original" look as before.
+
 ## 1.358.1
 
 - **Smoother backgrounds for the bling letters.** Fire had small steps along its edges, and smoke, storm, sunset and explosion looked a little blocky where light falls off into dark. They fade softly now, in pictures and videos, and dark colors show no bands in videos.

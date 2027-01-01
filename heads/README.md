@@ -4,7 +4,8 @@
 
 | Date | State | File | Made from |
 | --- | --- | --- | --- |
-| 2026-12-31f | newest | `vsg/headform.py` | as e, half way to a retouched bust with stubble: mouth area and jawline |
+| 2027-01-01a | newest | `vsg/headform.py` | as f, with the mouth, chin and jaw measured in a video |
+| 2026-12-31f | old | `head_2026_12_31_f.py` | as e, half way to a retouched bust with stubble: mouth area and jawline |
 | 2026-12-31e | old | `head_2026_12_31_e.py` | as d, with lips, fold and chin after clean-shaven photos |
 | 2026-12-31d | old | `head_2026_12_31_d.py` | as c, with the neck, nape and ears of a cleaned bust |
 | 2026-12-31c | old | `head_2026_12_31_c.py` | two full scans, ears from a scan (1.322.0) |
