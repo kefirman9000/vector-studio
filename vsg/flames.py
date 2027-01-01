@@ -77,7 +77,7 @@ def _soft(A, s):
     return A
 
 
-def _burn(M, hgt, seed, t, secs):
+def _burn(M, hgt, seed, t, secs, cover=None):
     """Flames that stand on M (rows x cols, where it burns): how hot every place is, 0..1."""
     R, C = M.shape
     T = 0.0 if t is None else t
@@ -87,15 +87,29 @@ def _burn(M, hgt, seed, t, secs):
 
     def lumps(size, high, speed, no):
         N = _noise(C, high, seed + no, size)
-        return N[(y[:, 0] + s * round(T * max(1, round(secs * speed)) * high)) % high]
+        by = T * max(1, round(secs * speed)) * high
+        if cover is None:
+            return N[(y[:, 0] + s * round(by)) % high]
+        j = math.floor(by)                                                    # in a video they climb evenly, not by whole rows
+        return N[(y[:, 0] + j) % high] * (1 - by + j) + N[(y[:, 0] + j + 1) % high] * (by - j)
     A, B, D = lumps(20, 260, 0.55, 1), lumps(11, 174, 1.15, 2), lumps(26, 318, 0.35, 3)
     N = 0.55 * A + 0.45 * B
     below = np.where(M, y, 10 ** 6)
+    if cover is not None:                                                     # the edge lies somewhere within a row, not at its start
+        c, M = np.clip(cover.astype(np.float32), 0, 1), np.asarray(M, bool)
+        over = np.vstack([np.zeros((1, C), np.float32), c[:-1]])
+        top = M & ~np.vstack([np.zeros((1, C), bool), M[:-1]])
+        below = np.where(top, y + np.clip(1 - c, 0, 1) - over, below)
     below = np.minimum.accumulate(below[::-1], 0)[::-1]                       # the nearest burning place under it
     far = np.minimum(below - y, 3 * hgt).astype(np.float32)
     far = _soft(far, 1.6)
-    dx = np.round((D - 0.5) * np.minimum(far, hgt) * 0.95 + (B - 0.5) * 5).astype(int)      # they lick from side to side
-    far = far[y, np.clip(np.arange(C)[None] + dx, 0, C - 1)]
+    dx = (D - 0.5) * np.minimum(far, hgt) * 0.95 + (B - 0.5) * 5              # they lick from side to side
+    if cover is None:
+        far = far[y, np.clip(np.arange(C)[None] + np.round(dx).astype(int), 0, C - 1)]
+    else:
+        at = np.clip(np.arange(C)[None] + dx, 0, C - 1.001)
+        i = at.astype(int)
+        far = far[y, i] * (1 - at + i) + far[y, i + 1] * (at - i)
     tall = hgt * (0.12 + 1.75 * N ** 1.7)
     return np.clip(1 - far / np.maximum(tall, 1), 0, 1)
 
@@ -103,7 +117,8 @@ def _burn(M, hgt, seed, t, secs):
 def _melt(H, fuel=None):
     """The same flames with soft bodies: they thin out to all sides and flow into one another, instead of ending as if cut."""
     H = np.asarray(H, np.float32)
-    rise = lambda Q, n: np.vstack([Q[n:], np.zeros((n, Q.shape[1]), np.float32)])      # and they do it upwards: nothing hangs down under the letters
+    foot = 1.0 if params.get().word_set >= 47 else 0.0                        # (it goes on below the page: no cold strip at its foot)
+    rise = lambda Q, n: np.vstack([Q[n:], np.repeat(Q[-1:] * foot, n, 0)])      # and they do it upwards: nothing hangs down under the letters
     A, B, D = _soft(H, 1.3), rise(_soft(H, 3.0), 3), rise(_soft(H, 7.0), 9)
     F = 0.50 * A + 0.34 * B + 0.16 * D
     F = np.maximum(F, 0.86 * A * B / (B + 0.12))                              # but a heart that holds together
@@ -127,6 +142,7 @@ def _ease(x):
 
 def _glow_frame(a, L, H, cols, keep):
     """Flames that melt into the frame: a light all round, a body without edges, and warm light on what stands before them."""
+    from . import mosh
     h, w = a.shape[:2]
     cv = anim.opencv()
 
@@ -141,7 +157,7 @@ def _glow_frame(a, L, H, cols, keep):
     out = a.astype(np.float32)
     keep = keep.astype(np.float32)
     inner = np.clip((small(keep, 1.6) - 0.62) / 0.38, 0, 1)                   # 0 at the rim of the letters, 1 a little way in
-    front = np.where(keep > 0.02, 1 - (1 - _ease(inner)) * 0.55, 0.0) * keep   # the flames lap a little over the rim, so it has no hard line
+    front = np.where(keep > 0.02, 1 - (1 - _ease(inner)) * (0.20 if mosh.EXACT.get() else 0.55), 0.0) * keep   # the flames lap a little over the rim, so it has no hard line
     near, wide = np.clip(small(H, 7), 0, 1), np.clip(small(H, 20), 0, 1)
     body = _ease(F / 0.52)
     if L.light:                                                               # on a bright page light can't add up: it tints
@@ -149,7 +165,7 @@ def _glow_frame(a, L, H, cols, keep):
         out += (tint[3] - out) * m[..., None]
         body = _ease(F / 0.42)
     else:
-        g = (near * 0.42 + wide * 0.34)[..., None] * tint[2] * (1 - 0.55 * keep)[..., None]
+        g = (near * 0.42 + wide * 0.34)[..., None] * tint[2] * (1 - (0.90 if mosh.EXACT.get() else 0.55) * keep)[..., None]      # (letters keep their own colours)
         out = 255 - (255 - out) * (1 - np.clip(g / 255, 0, 1))
     rim = np.clip((1 - small(keep, 5)) * 1.9, 0, 1)
     warm = np.clip(near * 1.15, 0, 1) * keep * (0.25 + 0.75 * rim)                                   # fire shines on the letters
@@ -211,9 +227,10 @@ def _field(L, kind, many, seed, t, secs, M, gif=False):
     if kind in ("balls", "both", "inferno"):
         fuel |= disc
     if fuel.any():
-        H = burn(fuel, hgt * (0.8 if kind in ("balls",) else 1.0), seed, t, secs)
+        soft = getattr(L, "cover", None) if t is not None and not gif and kind != "balls" else None
+        H = burn(fuel, hgt * (0.8 if kind in ("balls",) else 1.0), seed, t, secs, *(() if soft is None else (np.where(disc, 1.0, soft) if kind != "letters" else soft,)))
     if kind in ("floor", "inferno") or not known and kind == "letters":
-        H = np.maximum(H, burn(floor, hgt * 2.1, seed + 9, t, secs))
+        H = np.maximum(H, burn(floor, hgt * 2.1, seed + 9, t, secs, *(() if t is None or gif else (floor,))))
         fuel |= floor
     if kind == "embers":
         fuel = M | disc if known else floor
@@ -260,6 +277,7 @@ def _cells(H, S, cols, look):
 
 def over_frame(a, spec, seed, t, secs):
     """Fire on a frame (h x w x 3) of a video."""
+    bolts.NOW[0] = t or 0.0
     from . import mosh
     h, w = a.shape[:2]
     L = _logo(a)
@@ -310,7 +328,8 @@ def lay_frame(a, L, H, S, look, cols, keep):
             out += (k[i] - out) * m[..., None]
     else:
         warm = up(_soft(H, 9))
-        light = np.clip(warm * (0.75 - 0.45 * keep), 0, 1)[..., None] * k[2] * (0.30 if L.light else 0.62)
+        from . import mosh
+        light = np.clip(warm * (0.75 - (0.60 if mosh.EXACT.get() else 0.45) * keep), 0, 1)[..., None] * k[2] * (0.30 if L.light else 0.62)
         out = 255 - (255 - out) * (1 - light / 255) if not L.light else out + (k[2] - out) * np.clip(warm * 0.5, 0, 1)[..., None] * (1 - keep)[..., None]
         c = np.stack([np.interp(F, STOPS, k[:, i]) for i in range(3)], -1).astype(np.float32)
         m = np.clip(F / 0.30, 0, 1) ** 1.3 * (1 - keep)
@@ -358,6 +377,14 @@ def dress(doc, info, spec, seed):
         fire = [q for q in doc.layers if q[0] == "Fire"]
         rest = [q for q in doc.layers if q[0] != "Fire"]
         at = next(i for i, q in enumerate(rest) if q[0] == name)
+        doc.layers[:] = rest[:at] + fire + rest[at:]
+        return doc
+    names = [n for n, _q in doc.layers]
+    if "Wall" in names and "Logo" in names and params.get().word_set >= 47:   # letters before a wall: the fire burns between them, and nothing is cut out of it
+        lay(doc, L, H, S, look, HEAT[col], [])
+        fire, rest = [q for q in doc.layers if q[0] == "Fire"], [q for q in doc.layers if q[0] != "Fire"]
+        at = max(i for i, q in enumerate(rest) if q[0] in ("Wall", "Glow", "Page effect")) + 1
+        at = min(at, next(i for i, q in enumerate(rest) if q[0] == "Logo"))
         doc.layers[:] = rest[:at] + fire + rest[at:]
         return doc
     front = bolts.SEEN.get("front")

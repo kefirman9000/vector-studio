@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.358.1
+
+- **Smoother backgrounds for the bling letters.** Fire had small steps along its edges, and smoke, storm, sunset and explosion looked a little blocky where light falls off into dark. They fade softly now, in pictures and videos, and dark colors show no bands in videos.
+- **Burning bling and graffiti letters are clean.** On a plain page the fire used to eat square holes into letters of its own color, and left blocky steps round them that jumped about in videos. Now it burns behind the letters, which keep their own colors. The flames climb more evenly, and the strip at the foot of the page is gone.
+- **Fixed**: letters that slam in crashed when things flew round them, and flames and lightning in videos went by where the balls had been at the start.
+- Pictures of designs made before keep their look; their videos are smoother, too.
+
 ## 1.358.0
 
 - **Neon foil.** Five new foils in the Holographic foil genre: neon rainbow, pink and violet, sunset, ocean and lime, and liquid neon pages to go with them. They come up by themselves in words, numbers, icon sets, frames, patterns and foil backgrounds, and can be chosen in each. For the bling letters: neon rainbow metal, and neon foil as a background.

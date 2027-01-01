@@ -16,6 +16,7 @@ from . import anim, glitches
 TAU = math.tau
 PARTS = ("logo", "page", "balls")
 ROWS, BLOCK, STEPS = 288, 12, 16                                              # how fine it is worked out; the size of a block; how often it is asked
+EXACT = contextvars.ContextVar("vector_studio_mosh_exact", default=False)       # ... to the dot, without any glow round them (bling, graffiti)
 LETTERS = contextvars.ContextVar("vector_studio_mosh_letters", default=None)  # where the letters of this frame are, if that is known
 
 CALM = contextvars.ContextVar("vector_studio_mosh_calm", default=False)       # not a logo: colours break only when asked for (on a light page they would lie all over it)

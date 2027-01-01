@@ -421,9 +421,9 @@ def pieces(d, t, secs=10.0, grow=1.0, kicks=(), page=None, part=None):
             continue
         k, C, own = d["kinds"][i % 64], d["stones"][i % 64], d["own"][i % 64]
         r *= grow
-        for cx, cy, far in kicks:                                             # something has hit the page there: it is thrown back
+        for cx, cy, push in kicks:                                             # something has hit the page there: it is thrown back
             q = math.hypot(x - cx, y - cy) + 1e-6
-            x, y = x + (x - cx) / q * far, y + (y - cy) / q * far
+            x, y = x + (x - cx) / q * push, y + (y - cy) / q * push
         if k == "eye":
             _eye(P, d["glass"], i, x, y, r, T, C)
         elif k == "head":                                                     # of gold, of chrome, or of the colour of a stone

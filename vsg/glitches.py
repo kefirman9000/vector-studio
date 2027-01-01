@@ -175,6 +175,9 @@ def ascii(a, on, seed, t, secs, much, grain):
 
 def only(a, on, page=None):
     """on, without the soft glow a logo may stand in: that is nearly the colour of the page. page: its colour, or None: as it is along the rim."""
+    from . import mosh
+    if mosh.EXACT.get():                                                      # nothing to guess: what has the colour of the page inside the letters is no hole
+        return on
     if page is None:
         rim = np.concatenate([a[:4].reshape(-1, 3), a[-4:].reshape(-1, 3), a[:, :4].reshape(-1, 3), a[:, -4:].reshape(-1, 3)]).astype(np.float32)
         page = np.median(rim, 0)

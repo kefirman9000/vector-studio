@@ -26,6 +26,9 @@ DIALS = {"size": (0.3, 3.0), "glow": (0.0, 2.5), "jag": (0.2, 1.8), "twigs": (0.
 SEEN = {}                                                                     # what the design that was drawn last told of itself: its balls, its letters
 
 
+NOW = [0.0]                                                                   # the moment of the loop that the frame shows
+
+
 def tell(W, H, balls=None, letters=None, eyes=None, solid=False, stand=None, front=None):
     """A design says what is where on it. balls: [(x, y, radius, number)] on its page, or a function that gives them; letters(w, h): how much of each place
     is lettering, stand(w, h, balls): exactly what flames stand behind, front: the lowest layer that flames of a picture stay behind, solid: the glow goes behind everything there is, not only behind the letters, eyes: {number: (pupil x, y, a place before it x, y) or None} (asked only if there is lightning, after the design has been drawn)."""
@@ -159,7 +162,7 @@ class Logo:
             if scene:
                 Q = _scene(q)
                 M = Q if Q.any() else M
-        s.M, s.k = M, 1 / rows
+        s.M, s.k, s.cover = M, 1 / rows, None
         N = np.pad(M, 1, mode="edge")
         s.balls, mine, s.eyes = _told() if told else ([], None, {})
         if told:                                                              # the letters of this very frame, as they stand now (videos of letters that turn)
@@ -169,6 +172,7 @@ class Logo:
                 mine = np.asarray(Image.fromarray(live).resize((M.shape[1], rows), Image.BOX)).astype(np.float32) / 255
         if mine is not None and mine.shape == M.shape and (mine > 0.5).mean() > 0.004:
             M = s.M = (mine > 0.5).astype(np.uint8)
+            s.cover = mine                                                    # how much of every place is letter: what stands on them moves as softly as they do
             N = np.pad(M, 1, mode="edge")
         edge = M & ~(N[1:-1, 2:] & N[1:-1, :-2] & N[2:, 1:-1] & N[:-2, 1:-1])
         y, x = np.nonzero(edge)
@@ -515,6 +519,7 @@ def runs(C, on, wide):
 
 def over_frame(a, spec, seed, t, secs):
     """Lightning on a frame (h x w x 3) of a video."""
+    NOW[0] = t or 0.0
     L = Logo(a, not spec.endswith("~0"), spec.endswith("~2"))
     L.glow = _dials(spec)["glow"]
     _kind, col, _many, look = _chosen(spec, seed)

@@ -1147,9 +1147,11 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
                 if isinstance(fr, tuple):                        # with where its letters are
                     fr, where = fr
                     mosh.LETTERS.set(where)
+                    mosh.EXACT.set(style in sway.GRAF)
                 if ex:
                     fr = overlays.apply(_as_np(fr), ex, i / n, seed, seconds)
                 mosh.LETTERS.set(None)
+                mosh.EXACT.set(False)
                 fr = bloom(fr, gl) if gl else fr
                 proc.stdin.write(fr.tobytes())
                 if progress and i % 10 == 0:
@@ -1257,11 +1259,12 @@ def preview_frame(args):
             _SCENE.update(key=key, scene=sway.scene(d, w, h, cam, style, params))
         fr, where = _SCENE["scene"].at(tt, PREVIEW_SECS, True)
         from . import mosh
-        tok = mosh.LETTERS.set(where)
+        tok, tok2 = mosh.LETTERS.set(where), mosh.EXACT.set(style in sway.GRAF)
         try:
             return Image.fromarray(overlays.apply(fr, ex, tt, seed, PREVIEW_SECS) if ex else fr)
         finally:
             mosh.LETTERS.reset(tok)
+            mosh.EXACT.reset(tok2)
     tok = TILT.set(sway.posed(params, tt, PREVIEW_SECS, cam) if cam in sway.TURNS and style not in sway.CARD else None)
     try:
         doc = draw(mod, style, seed, W, H, mood, season, params, tt if is_live(style, category) or torn(params, category) else None, None, PREVIEW_SECS)[0]

@@ -1541,8 +1541,19 @@ class Field:
 
     def __init__(o, cols, still, wob=None, much=0.0, flame=None):
         o.cols, o.still, o.wob, o.much, o.flame, o.n = cols, still, wob, much, flame, 0
+        o.soft = 0.0                                                          # blurred by so many places of its grid: soft pages are made on a coarse one, and it must not show
+        o.tender = False                                                      # the same only in videos (pictures made before stay as they are)
 
     def at(o, t=None, secs=10.0):
+        F = o._at(t, secs)
+        k = o.soft or (1.0 if o.tender and t is not None else 0.0)
+        if not k:
+            return F
+        from .ugkit import gauss
+        r = 4
+        return gauss(np.pad(np.asarray(F, np.float32), r, mode="edge"), k)[r:-r, r:-r]
+
+    def _at(o, t, secs):
         if t is None or not secs:
             return o.still if o.flame is None else o.flame(0.0)
         if o.flame is not None:
@@ -1560,7 +1571,9 @@ class Field:
             C = np.array([hex_to_rgb(c) for c in o.cols], np.float32)
             x = np.linspace(0, len(C) - 1, 256)
             o.lut = np.stack([np.interp(x, np.arange(len(C)), C[:, i]) for i in range(3)], 1).astype(np.uint8)[:, None]
-        g = cv.convertScaleAbs(F, alpha=255)
+        if getattr(o, "grain", None) is None or o.grain.shape != F.shape:     # a little noise, always the same: dark colours that fade show no steps
+            o.grain = np.random.default_rng(5).random(F.shape, np.float32) * 1.6 - 0.8
+        g = cv.convertScaleAbs(cv.max(cv.add(cv.multiply(F, 255.0), o.grain), 0.0))
         out = cv.LUT(cv.merge([g] * 3), o.lut)
         return out if z == 1 else cv.resize(out, (w, h), interpolation=cv.INTER_LINEAR)
 
@@ -1700,21 +1713,29 @@ def _behind(doc, rng, kind, W, H, L):
         return (_bricks if kind == "bricks" else _city)(doc, rng, W, H, L)
     big = _noise(g, ny, nx, 34) * 0.5 + _noise(g, ny, nx, 17) * 0.3 + _noise(g, ny, nx, 9) * 0.2
     wob = _noise(g, ny, nx, 40) * 1.6 + big * 0.8
+    smooth = params.get().word_set >= 47                                      # (nothing of its coarse grid shows)
     if kind == "fire":
         cols = _steps(FIRE, 26)
         wx = (_noise(g, ny, nx, 30) - 0.5) * 26 + (_noise(g, ny, nx, 13) - 0.5) * 10
         many = 96                                                             # rows after which the lumps come again
         tile = lambda k: (lambda q: (q[:many] * (np.arange(many)[:, None] / many) + q[many:many * 2] * (1 - np.arange(many)[:, None] / many)))(_noise(g, many * 2, nx, k))
         a, b = tile(15), tile(7)
-        ix = np.clip(X + wx, 0, nx - 1).astype(int)
+        at = np.clip(X + wx, 0, nx - 1)
+        ix = at.astype(int)
+        ix1, fx = np.minimum(ix + 1, nx - 1), at - ix
+        still = [not smooth]
 
         def row(N, y):                                                        # tongues: lumps that are drawn out upwards and swayed
             y0 = np.floor(y)
             f = y - y0
             y0 = y0.astype(int)
-            return N[y0 % many, ix] * (1 - f) + N[(y0 + 1) % many, ix] * f
+            if still[0]:
+                return N[y0 % many, ix] * (1 - f) + N[(y0 + 1) % many, ix] * f
+            g_ = lambda j: N[j, ix] * (1 - fx) + N[j, ix1] * fx               # (between two columns: or its edges get teeth)
+            return g_(y0 % many) * (1 - f) + g_((y0 + 1) % many) * f
 
         def flame(t):
+            still[0] = not smooth and t == 0.0
             n = row(a, Y * 0.55 + many * t) * 0.62 + row(b, Y * 0.55 + 2 * many * t) * 0.38
             return (0.80 * n - 0.135 + 0.44 * (v * 0.5 + 0.5) ** 0.9 + 0.14 * (np.abs(u) - 0.4) - 0.10) / 0.95
         field = Field(cols, None, flame=flame)
@@ -1734,7 +1755,12 @@ def _behind(doc, rng, kind, W, H, L):
         px, py = (_noise(g, ny, nx, 26) - 0.5) * 60, (_noise(g, ny, nx, 26) - 0.5) * 60
         px, py = px + (_noise(g, ny, nx, 11) - 0.5) * 18, py + (_noise(g, ny, nx, 11) - 0.5) * 18
         N = _noise(g, ny + 80, nx + 80, 30) * 0.6 + _noise(g, ny + 80, nx + 80, 13) * 0.4
+        sy, sx = np.clip(Y + 40 + py, 0, ny + 78), np.clip(X + 40 + px, 0, nx + 78)
+        iy, ix = sy.astype(int), sx.astype(int)
         q = N[np.clip(Y + 40 + py, 0, ny + 79).astype(int), np.clip(X + 40 + px, 0, nx + 79).astype(int)]
+        if smooth:
+            fy, fx = sy - iy, sx - ix
+            q = (N[iy, ix] * (1 - fx) + N[iy, ix + 1] * fx) * (1 - fy) + (N[iy + 1, ix] * (1 - fx) + N[iy + 1, ix + 1] * fx) * fy
         q = (q + np.roll(q, 1, 0) + np.roll(q, 1, 1) + np.roll(q, -1, 0) + np.roll(q, -1, 1)) / 5
         field = Field(cols, 0.12 + 0.95 * np.clip(q - 0.22, 0, 1) + 0.10 * (1 - np.hypot(u, v)), wob, 0.09)
         glow = ("#FFFFFF", c[4])
@@ -1794,6 +1820,8 @@ def _behind(doc, rng, kind, W, H, L):
         cols = _steps([mix(c[0], "#000000", 0.5), c[0], c[1], c[2]], 64)
         field = Field(cols, 0.98 - 0.92 * np.hypot(u * 0.75, v), wob * 0 + 0.1, 0.07)
         glow = None
+    if kind not in ("foil", "rays"):                                         # (those have edges)
+        field.soft, field.tender = (1.15 if kind == "storm" else 0.95) if smooth else 0.0, True
     if kind in ("smoke", "storm", "foil", "rays") and params.get().word_set >= walls.SINCE and random.Random(f"veil{getattr(L, 'own', 0)}").random() < 0.72:
         return walls.veil(doc, field, back, cols)
     cols = field.cols = _soft(cols, 3.0, 130)
@@ -2039,7 +2067,12 @@ def _reach(doc, W, H):
             got |= one
         return got.astype(np.float32)
     front = next((n for n, q in doc.layers if n not in ("Wall", "Glow") and q), None)
-    bolts.tell(W, H, *(getattr(doc, "told", None) or (None, None))[:1], cover, (getattr(doc, "told", None) or (None, None))[1], front=front)
+    balls = (getattr(doc, "told", None) or (None, None))[0]
+    if balls and getattr(doc, "orbs", None):                                  # they fly on in a video: where they are at that moment
+        here, glass = balls, doc.orbs["glass"]
+        mine = {q[3] for q in here}
+        balls = lambda: [q for q in glass.now(bolts.NOW[0]) if q[3] in mine] if bolts.NOW[0] else here
+    bolts.tell(W, H, balls, cover, (getattr(doc, "told", None) or (None, None))[1], front=front)
 
 
 def _more(L, stone, metal):
