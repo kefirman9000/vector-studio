@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.345.0
+
+- **Gold head behind the word: a crew of three, and diamonds for hair.** "Head: where" has "A crew of three", the two at the sides in another metal. "Head: made of" has "Metal, with hair and beard of stones", in the colour of your stones. Both come by chance as well, and work with crowns, glasses and chains, and in videos.
+- **Fixed: thin scratches across the black sides of bling letters.** On gently bent edges, as in the notch of a Y, a row of light lines ran over the side. Now only true corners have one.
+- **Bling files are smaller still**: black chrome and the rims of small letters no longer hold layers that nobody can see.
+
 ## 1.344.0
 
 - **Real hands**: the open hands of a woman and of a man, modelled from scans (only their shape, no photo), in nine new styles. "Whose hand" in the options picks hers or his:

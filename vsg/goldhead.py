@@ -9,8 +9,8 @@ from .core import mix
 from .ugkit import Ras, ramp
 
 F32 = np.float32
-WHERE = {"auto": "Random", "middle": "One, over the word", "two": "Two, back to back", "side": "One, beside the word"}
-MADE = {"auto": "Random", "same": "The metal of the letters", "gold": "Gold", "silver": "Silver", "rose": "Rose gold", "black": "Black steel", "stones": "Covered in stones"}
+WHERE = {"auto": "Random", "middle": "One, over the word", "two": "Two, back to back", "crew": "A crew of three", "side": "One, beside the word"}
+MADE = {"auto": "Random", "same": "The metal of the letters", "gold": "Gold", "silver": "Silver", "rose": "Rose gold", "black": "Black steel", "stones": "Covered in stones", "trim": "Metal, with hair and beard of stones"}
 GLASSES = {"auto": "Random", "off": "No glasses", "dark": "Dark, metal frame", "iced": "Dark, frame set with stones", "tint": "Colored lenses", "clear": "Frame only"}
 WORN = {"auto": "Random", "none": "Nothing", "crown": "Crown", "beanie": "Beanie", "bandana": "Bandana"}
 CHAIN = {"auto": "Random", "none": "None", "plain": "Heavy chain", "iced": "Chain set with stones"}
@@ -143,12 +143,12 @@ class Bust:
             grown = {"buzz": "buzz", "hair": "buzz", "both": "both"}[c["bh_grown"]]
         o.grown, o.worn, o.glasses, o.chain = grown, worn, c["bh_glasses"], c["bh_chain"]
         cast = lambda m: [m[6], m[5], m[4], m[3], m[2], m[0], m[0], m[2], m[4], m[6], m[3], m[1]]       # as gold looks: light, a dark horizon, light again
-        skin = mt if c["bh_made"] in ("same", "stones") else metals[c["bh_made"]]
+        skin = mt if c["bh_made"] in ("same", "stones", "trim") else metals[c["bh_made"]]
         deep = [mix(q, "#000000", 0.42) for q in skin]
         stones = [st[0], *st]
         soft = [mix(cloth, "#000000", 0.80), mix(cloth, "#000000", 0.55), mix(cloth, "#000000", 0.25), cloth, mix(cloth, "#FFFFFF", 0.22)]
         frame = metals["black"] if c["bh_glasses"] == "tint" else mt
-        o.look_ = {SKIN: ("stones", stones, 0.021) if c["bh_made"] == "stones" else ("metal", cast(skin)), HAIR: ("hair", deep[:5]), BEARD: ("hair", deep[:5]),
+        o.look_ = {SKIN: ("stones", stones, 0.021) if c["bh_made"] == "stones" else ("metal", cast(skin)), **{k: ("stones", stones, 0.019) if c["bh_made"] == "trim" else ("hair", deep[:5]) for k in (HAIR, BEARD)},
                    FRAME: ("stones", stones, 0.017) if o.glasses == "iced" else ("metal", cast(frame)), WEAR: ("metal", cast(mt)) if worn == "crown" else ("cloth", soft),
                    NECK: ("stones", stones, 0.019) if o.chain == "iced" else ("metal", cast(mt)), GEM: ("stones", stones, 0.030),
                    LENS: ("lens", [mix(st[2], "#000000", 0.25), st[3], mix(st[3], "#FFFFFF", 0.45), "#FFFFFF"] if o.glasses == "tint" else ["#030305", "#0B0B12", "#23242F", "#8A8D9C"])}
@@ -156,6 +156,16 @@ class Bust:
         o.kinds = [SKIN] + [HAIR] * (grown in ("buzz", "hair", "both")) + [BEARD] * (grown in ("beard", "both")) + [FRAME] * (o.glasses != "off") + [WEAR] * (worn != "none") + [GEM] * (worn == "crown") + [NECK] * (o.chain != "none")
         o.names = np.array(o.kinds)
         o.key = ("bust", c["bh_shape"], grown, worn, o.glasses in ("clear",), o.glasses != "off", o.chain != "none")
+
+        o.beside = None                                                       # in a crew the two at the sides are of another metal
+        if c["bh_where"] == "crew" and c["bh_made"] in ("same", "trim"):
+            o.beside = Bust(dict(c, bh_where="middle"), metals["gold" if sum(int(mt[3][i:i + 2], 16) * k for i, k in ((1, 1), (5, -1))) < 60 else "silver"], metals, st, cloth, own)
+
+    def looks(o, i, many):
+        """The colours of the head number i of so many."""
+        if o.beside is None or i == many - 1:
+            return o.look_
+        return {**o.beside.look_, LENS: o.look_[LENS], **({WEAR: o.look_[WEAR]} if o.worn != "crown" else {})}
 
     def tinted(o, st):
         """Lenses of another colour than the stones."""
@@ -246,6 +256,11 @@ class Bust:
             z *= 1 + 0.10 * tall
             y = -0.97 + (0.82 + hat) * z - 0.02 * tall
             return [(-0.76 * z, y, z, view or 0.52, True), (0.76 * z, y, z, view or 0.52, False)] if ax > 0 else []
+        if o.c["bh_where"] == "crew":                                         # the one in the middle stands before the others
+            z = min(0.70 - 0.26 * hat, ax * 0.70) * (1 + 0.10 * tall)
+            y = -0.95 + (0.82 + hat) * z - 0.02 * tall
+            x = z * (0.98 if ax > 1.15 else 0.90)
+            return [(-x, y + 0.03 * z, 0.90 * z, view or 0.46, True), (x, y + 0.03 * z, 0.90 * z, view or 0.46, False), (0.0, y, z, 0.10, side > 0)]
         if o.c["bh_where"] == "side" and ax > 1.25:
             z = 0.98 - 0.50 * hat
             return [(-ax * 0.50 * side, -0.93 + (0.82 + hat) * z, z, view, side > 0)]
@@ -254,7 +269,7 @@ class Bust:
 
     def word_at(o, ay):
         """How far below the middle of the page the word stands before the chest (1 = half the short side)."""
-        _x, y, z, _t, _o = o.places(o.ax, ay)[0]
+        _x, y, z, _t, _o = o.places(o.ax, ay)[-1]
         return max(0.60 * min(ay, 1.0), y + 1.30 * z) if ay > 1.05 else 0.60
 
     def _part(o, R, x, y, z):
@@ -270,7 +285,8 @@ class Bust:
     def draw(o, doc, n=640):
         """As shapes, on the layer Head."""
         R = Ras(doc.width, doc.height, n)
-        for x, y, z, turned, other in o.places(R.ax, R.ay):
+        P = o.places(R.ax, R.ay)
+        for no, (x, y, z, turned, other) in enumerate(P):
             half = o._part(R, x, y, z)
             if other:                                                         # the same head, mirrored
                 X = half.X
@@ -284,7 +300,7 @@ class Bust:
             e = half.cells(on)
             half.put(doc, "Head", e + 0.006, o.line, True)
             for k in sorted(set(np.unique(w[on]).tolist())):
-                kind, cols = o.look_[k][:2]
+                kind, cols = o.looks(no, len(P))[k][:2]
                 part = np.minimum(half.cells(w == k) + half.u * 0.45, e)
                 m = {"metal": 13, "stones": 6, "lens": 5, "cloth": 6, "hair": 6}[kind]
                 f = v
@@ -299,7 +315,8 @@ class Bust:
         h, w = page.shape[:2]
         R = Ras(w, h, min(430, max(190, round(0.50 * min(w, h)))))
         big = R.m * R.u                                                       # points of the picture in one cell
-        for x, y, z, turned, other in o.places(R.ax, R.ay):
+        P = o.places(R.ax, R.ay)
+        for no, (x, y, z, turned, other) in enumerate(P):
             half = o._part(R, x, y, z)
             X = half.X
             if other:
@@ -311,7 +328,7 @@ class Bust:
                 continue
             col = np.zeros((*on.shape, 3), F32)
             for k in np.unique(who[on]).tolist():
-                C = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in o.look_[k][1]], F32)
+                C = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in o.looks(no, len(P))[k][1]], F32)
                 m = who == k
                 t = v[m] * (len(C) - 1)
                 col[m] = np.stack([np.interp(t, np.arange(len(C)), C[:, i]) for i in range(3)], 1)

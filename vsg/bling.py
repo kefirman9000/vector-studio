@@ -278,6 +278,33 @@ def _edges(P):
                 yield ax / SC, ay / SC, bx / SC, by / SC, (by - ay) / d * s, -(bx - ax) / d * s
 
 
+def _corners(P, h):
+    """The true corners of an outline, {(x, y)}: where it turns at once. Neither the many small steps of a bend are corners, nor the tiny kinks that are left where shapes were joined."""
+    out = set()
+    for r in P:
+        if len(r) < 3:
+            continue
+        q = np.array(r, float) / SC
+        d = np.hypot(*(np.roll(q, -1, 0) - q).T)
+        at = np.concatenate([[0], np.cumsum(d)])
+        whole = at[-1]
+        if whole < 0.15 * h:
+            continue
+
+        def turn(far):                                                        # how much the way changes between so far before and so far after
+            go = lambda k: np.stack([np.interp((at[:-1] + k) % whole, at, np.append(q[:, i], q[0, i])) for i in (0, 1)], 1)
+            a, b = q - go(-far), go(far) - q
+            return np.abs(np.arctan2(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0], (a * b).sum(1)))
+        near, wide = turn(0.010 * h), turn(0.035 * h)
+        good = np.nonzero((near > 0.45) & (wide > 0.45) & (near > 0.72 * wide))[0]
+        kept = []
+        for i in sorted(good, key=lambda i: -near[i]):                        # one of several that lie close together
+            if all(min(abs(at[i] - at[j]), whole - abs(at[i] - at[j])) > 0.05 * h for j in kept):
+                kept.append(i)
+                out.add(tuple(q[i]))
+    return out
+
+
 # ---------------------------------------------------------------- what the letters are made of
 class Look:
     pass
@@ -298,6 +325,7 @@ GLASS = ["#010102", "#050608", "#0D0F12", "#1D2126", "#3C434B", "#A9B3BC", "#FFF
 
 def _slab(doc, layer, U, L, h, vp):
     """The sides of the letters as they are on something that is really polished: each is one flat mirror, light runs down it in bands, and its edges shine."""
+    U = _clean(U, 0.5 * h)
     dx, dy, q = L.lean
     to = lambda x, y, t: (x + dx * h * t + (vp[0] - x) * q * t, y + dy * h * t + (vp[1] - y) * q * t)
     ramp, dark = L.side, L.side is GLASS
@@ -305,7 +333,7 @@ def _slab(doc, layer, U, L, h, vp):
     n = 18
     all_, T, B = [S, U], [Tones() for _ in range(n)], Tones()                 # (laid from the back to the front, each a little over the last: no seams)
     thin = 0.0055 * h
-    before = None
+    before, true = None, _corners(U, h)
     for ax, ay, bx, by, u, v in _edges(U):
         ex, ey = to((ax + bx) / 2, (ay + by) / 2, 1)
         ex, ey = ex - (ax + bx) / 2, ey - (ay + by) / 2
@@ -325,7 +353,7 @@ def _slab(doc, layer, U, L, h, vp):
             T[j].put(_tone(ramp, max(0.0, min(0.86, k))), [to(ax, ay, j / n), to(bx, by, j / n), to(bx, by, min(1.0, (j + 1.9) / n)), to(ax, ay, min(1.0, (j + 1.9) / n))])
         e = thin / long * (1.0 if dark else 0.8)
         B.put(ramp[5] if dark else ramp[4], [to(ax, ay, 1 - 2.2 * e), to(bx, by, 1 - 2.2 * e), to(bx, by, 1), to(ax, ay, 1)])      # its back edge
-        if before and before[0] * u + before[1] * v < 0.90 and abs(before[2] - ax) + abs(before[3] - ay) < 0.01 * h:      # and where two of them meet
+        if before and (ax, ay) in true and abs(before[2] - ax) + abs(before[3] - ay) < 0.01 * h:      # and where two of them meet
             w = 0.6 * thin
             B.put(ramp[5], [to(ax - v * w, ay + u * w, 0), to(ax + v * w, ay - u * w, 0), to(ax + v * w, ay - u * w, 1), to(ax - v * w, ay + u * w, 1)])
         before = (u, v, bx, by)
@@ -694,7 +722,7 @@ def _leopard(doc, layer, rng, U, letters, L, h, box):
 def _chamfer(doc, layer, U, ramp, h, w, dark=0.0):
     """The edge of a letter, cut at a slant: bright above, deep below."""
     if realstones.real():                                                     # (in strips, so that it closes where a corner opens)
-        n = max(4, math.ceil(w / (0.0042 * h)))
+        n = max(4, min(math.ceil(w / (0.0042 * h)), math.ceil(w / (0.00085 * BIGGER.get()))))
         for i in range(n):
             T, d = Tones(), w / n
             o = d * (2.2 if i < n - 1 else 1.0)                               # (well under the next strip)
@@ -859,11 +887,10 @@ def _chrome(doc, layer, rng, U, letters, L, h, box):
     for g in letters:
         a, b, c, d = [q / SC for q in bounds(g)]
         mid = b + (d - b) * at
-        for i, col in enumerate(top):                                         # it gets light late, and all at once
-            y = b - 2 + (mid - b + 2) * (1 - (1 - i / len(top)) ** 2.6)
-            _band(doc, layer, g, a, c, y, d + 2, col)
-        for i, col in enumerate(low):
-            _band(doc, layer, g, a, c, mid + (d - mid) * i / len(low), d + 2, col)
+        Y = [b - 2 + (mid - b + 2) * (1 - (1 - i / len(top)) ** 2.6) for i in range(len(top))]      # it gets light late, and all at once
+        Y += [mid + (d - mid) * i / len(low) for i in range(len(low))]
+        for i, col in enumerate(top + low):                                   # (each only a little way under the next ones: what nobody sees makes large files)
+            _band(doc, layer, g, a, c, Y[i], min(d + 2, max(Y[i + 3], Y[i] + 0.004 * h)) if i + 3 < len(Y) else d + 2, col)
         seen += [(a + (c - a) * q, mid - 0.004 * h, 0.03 * h) for q in (0.2, 0.5, 0.8)]
     _chamfer(doc, layer, U, L.mt, h, 0.020 * h)
     return seen
@@ -2714,6 +2741,15 @@ def bling_head(rng, W, H, pal=None):
         r = rng.choice(q)
         c[k] = getattr(p, k, "auto")
         c[k] = c[k] if c[k] in dict((a, z) for a, _b, z in goldhead.OPTIONS)[k] and c[k] != "auto" else r
+    g = random.Random(f"crew{rng.getstate()[1][3]}")                          # (an own die: designs made before stay as they were)
+    if p.word_set >= 39 and p.bh_where == "auto" and g.random() < (0.22 if wide else 0.10):
+        c["bh_where"] = "crew"
+    if p.word_set >= 39 and p.bh_made == "auto" and g.random() < 0.20:
+        c["bh_made"] = "trim"
+    if c["bh_made"] == "trim" and p.bh_grown == "auto" and c["bh_grown"] in ("none", "buzz"):      # there has to be something to set with stones
+        c["bh_grown"] = g.choice(["both", "both", "hair", "beard"])
+    if c["bh_made"] == "trim" and p.bh_worn == "auto" and c["bh_worn"] in ("beanie", "bandana"):
+        c["bh_worn"] = "none"
     if c["bh_where"] == "two" and p.bh_view == "auto":
         c["bh_view"] = "side" if rng.random() < 0.5 else "quarter"
     if c["bh_where"] == "side" and not wide:
@@ -2759,7 +2795,7 @@ def bling_head(rng, W, H, pal=None):
     _sparkle(doc, L)
     _rain(doc, rng, W, H)
     more = {"off": [], "clear": ["glasses"]}.get(c["bh_glasses"], ["sunglasses"]) + [q for q in (B.worn,) if q != "none"] + ["chain"] * (B.chain != "none")
-    kind = f"With a {'Pair of Metal Heads' if c['bh_where'] == 'two' else 'Metal Head'}" + (" in Sunglasses" if "sunglasses" in more else "") + (" and a Crown" if B.worn == "crown" else "")
+    kind = f"With a {'Pair of Metal Heads' if c['bh_where'] == 'two' else 'Crew of Three Metal Heads' if c['bh_where'] == 'crew' else 'Metal Head'}" + (" in Sunglasses" if "sunglasses" in more else "") + (" and a Crown" if B.worn == "crown" else "")
     return _tell("bling_head", L, "Custom Logo" if _own(rng) else " ".join(lines), kind, W, H, doc, ["head", "bust", "statue", "portrait", *more])
 
 

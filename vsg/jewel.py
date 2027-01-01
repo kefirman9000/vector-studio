@@ -37,10 +37,10 @@ def _contours(F, w, join=pc.JT_ROUND):
 def tube(T, F, w0, w1, ramp, h, steps=9, join=pc.JT_ROUND, tone=None, wave=0.05, gain=0.0, put=None):
     """A rail of round metal that runs round F, from w0 (outside) in to w1."""
     from . import realstones
-    from .bling import Tones, _clean, _edges, _tone
+    from .bling import BIGGER, Tones, _clean, _edges, _tone
     tone = tone or _tone
-    if put and realstones.real():
-        steps = round(steps * 1.8)
+    if put and realstones.real():                                             # (on small letters no finer than can be seen)
+        steps = max(6, min(round(steps * 1.8), math.ceil((w0 - w1) / (0.00085 * BIGGER.get()))))
     all_, d = T, (w0 - w1) / steps
     long = 0.10 * h
     for i in range(steps):
