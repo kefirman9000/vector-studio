@@ -209,6 +209,8 @@ def _solid(kind, worn, alone, seed, wild):
         return (lambda p: S.smax(f(p), -hole(p), 0.022)), (lambda p: np.where(hole(p) < 0.010, 5, plain(p)))
     if kind == "hands":
         s = 0.60
+        from . import handpose
+        real = handpose.on()
         two, lay = [], S.hand_parts("reach")
         for q in (-1, 1):
             M = S.rz(q * 0.34) @ S.ry(math.pi) @ S.rx(-0.10)
@@ -223,7 +225,7 @@ def _solid(kind, worn, alone, seed, wild):
                 e = np.maximum(far, 0.10).astype(F32)
                 on = np.nonzero(far < 0.10)[0]
                 if len(on):
-                    e[on] = S.hand(v[on], "reach", lay)
+                    e[on] = handpose.arm(v[on], "reach") if real else S.hand(v[on], "reach", lay)
                 out.append(e * s)
             return np.stack(out)
         near = lambda p: np.nonzero(p[:, 2] > -0.10)[0]

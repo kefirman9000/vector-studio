@@ -599,6 +599,8 @@ HANDS = ("open", "peace", "point", "rock", "ok", "thumb", "hold", "count", "call
 def hand(pose, rng, cuff=True, thing=None):
     """A hand by its bones: a palm, a thumb with its ball, and fingers that bend at three joints. The palm looks at us."""
     v, ch = rng.uniform, rng.choice
+    from . import handpose
+    real = handpose.on() and cuff
     W = [(0, 0.285), (0.12, 0.285), (0.3, 0.35), (0.55, 0.415), (0.8, 0.425), (0.94, 0.4), (1.02, 0.3), (1.06, 0.12)]
     D = [(0, 0.2), (0.12, 0.185), (0.35, 0.175), (0.7, 0.15), (0.9, 0.125), (1.0, 0.09), (1.06, 0.03)]
     c = lambda x, e: math.copysign(abs(x) ** e, x)
@@ -630,6 +632,11 @@ def hand(pose, rng, cuff=True, thing=None):
          "ok": [(-0.2, -0.08, 0.28), (-0.36, -0.2, 0.46), (-0.44, -0.34, 0.64), (-0.44, -0.46, 0.8), (-0.4, -0.55, 0.93)], "thumb": [(-0.2, -0.06, 0.34), (-0.4, -0.12, 0.5), (-0.62, -0.14, 0.6), (-0.82, -0.12, 0.64), (-1.0, -0.08, 0.64)],
          "call": [(-0.2, -0.05, 0.28), (-0.4, -0.09, 0.44), (-0.6, -0.12, 0.58), (-0.76, -0.12, 0.66), (-0.9, -0.1, 0.7)]}.get(pose, [(-0.22, -0.08, 0.3), (-0.34, -0.2, 0.5), (-0.28, -0.35, 0.68), (-0.12, -0.43, 0.74), (0.02, -0.44, 0.74)])
     N += limb(T, [0.13, 0.122, 0.104, 0.108, 0.088], 20)
+    if real:                                                                  # the skin of a true hand, from a scan (vsg/handpose.py)
+        N = [([[(-p[0], -p[2], p[1] + 0.50) for p in row] for row in q.tolist()], True, False) for q in handpose.skin("horns" if pose == "rock" else pose)]
+        if pose == "ok":                                                      # from where one sees through the ring
+            c, s_ = math.cos(0.60), math.sin(0.60)
+            N = [([[(p[0] * c - p[1] * s_, p[0] * s_ + p[1] * c, p[2]) for p in row] for row in R], w, s) for R, w, s in N]
     mats = ["skin"] * len(N)
     if cuff:                                                                  # a sleeve, so the arm has an end
         for z0, z1, r, m in ((-0.78, -0.2, 0.36, "sleeve"), (-0.3, -0.06, 0.42, "cuff")):

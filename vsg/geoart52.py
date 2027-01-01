@@ -7,7 +7,7 @@ import math
 
 import pyclipper as pc
 
-from . import wire
+from . import params, wire
 from .core import luminance
 from .geoart import AND, _clip, _out, _polys
 from .geoart5 import _off
@@ -152,7 +152,7 @@ def _page_of(rng, W, H, heads):
     a, b = _say(rng)
     how = ch(["rows", "rows", "giant", "giant", "columns", "slant", "rings"])
     _back(p, rng, a, b, how)
-    kind = ch(wire.heads() if heads else wire.FORMS)
+    kind = params.asked("fig_kind", ch(wire.heads() if heads else wire.FORMS), wire.heads() if heads else wire.FORMS)
     nets, view = (wire.odd_head if heads else wire.form)(kind, rng)
     cell = m / ch([130, 160, 200, 240])
     side = ch([-1, 1])
@@ -196,6 +196,8 @@ def echo_forms(rng, W, H, pal=None):
 def grain_panels(rng, W, H, pal=None):
     v, ch = rng.uniform, rng.choice
     heads = rng.random() < 0.5
+    if params.get().fig_kind in HEAD_NAME or params.get().fig_kind in FORM_NAME:
+        heads = params.get().fig_kind in HEAD_NAME
     many = rng.sample(LAMP, len(LAMP))
     first = _colors(rng, LAMP)
     many = [first] + [c for c in many if c != first]
@@ -208,7 +210,9 @@ def grain_panels(rng, W, H, pal=None):
     pool = list(wire.heads() if heads else wire.FORMS)
     seed = rng.randrange(10 ** 6)
     import random
-    kind = ch(pool)
+    drawn = ch(pool)
+    kind = params.asked("fig_kind", drawn, pool)
+    same = same or kind != drawn
     bag = list(dict.fromkeys(rng.sample(pool, len(pool))))
     for j in range(ny):
         for i in range(nx):
@@ -277,6 +281,8 @@ def grain_trail(rng, W, H, pal=None):
     m = p.m
     heads = rng.random() < 0.45
     kind = ch([k for k in wire.heads() if k != "bubbles"] if heads else [k for k in wire.FORMS if k not in ("urchin", "balls")])
+    kind = params.asked("fig_kind", kind, (set(HEAD_NAME) | set(wire.FORMS)) - {"bubbles"})
+    heads = kind not in wire.FORMS
     nets, view = (wire.odd_head if heads else wire.form)(kind, rng)
     cell = m / ch([140, 170, 210])
     how = ch(["slide", "grow", "grow"])
@@ -315,3 +321,5 @@ def grain_trail(rng, W, H, pal=None):
 
 STYLES = {"echo_heads": "Surreal dithered heads and type", "echo_forms": "Dithered 3D shapes and type", "grain_panels": "Dithered 3D color panels", "grain_trail": "Dithered 3D with an echo trail"}
 GENERATORS = {"echo_heads": echo_heads, "echo_forms": echo_forms, "grain_panels": grain_panels, "grain_trail": grain_trail}
+OPTIONS = ((("echo_forms",), [("fig_kind", "What is shown", {"auto": "Random", **FORM_NAME})]), (("echo_heads",), [("fig_kind", "What is shown", {"auto": "Random", **{k: HEAD_NAME[k] for k in wire.heads()}})]),
+           (("grain_trail", "grain_panels"), [("fig_kind", "What is shown", {"auto": "Random", **FORM_NAME, **{k: HEAD_NAME[k] for k in wire.heads() if k != "bubbles"}})]))

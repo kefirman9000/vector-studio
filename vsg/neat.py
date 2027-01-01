@@ -281,14 +281,15 @@ def _grid(shapes, B, W, H):
     at = (B[:, :2] - (x0, y0)) / px
     if np.abs(at - np.round(at)).max() > 0.03:
         return None
-    end = np.ceil((B[:, 2:] - (x0, y0)) / px - 0.5 - 1e-6).astype(int)        # the cells whose middle it covers
     at = np.round(at).astype(int)
+    end = np.maximum(at + 1, np.ceil((B[:, 2:] - (x0, y0)) / px - 0.5 - 1e-6).astype(int))        # the cells whose middle it covers
+    cut = B[:, 2:] >= (W - 1e-3, H - 1e-3)                                    # the last ones are cut off by the page
     n, m = end.max(0)
     if n * m > 4_000_000 or (end <= at).any():
         return None
     ends = (B[:, 2:] - (x0, y0)) / px
     off = np.abs(ends - np.round(ends))                                       # on the grid, or under the next one
-    if (np.minimum(off, np.abs(ends - end + 0.4)) > 0.05).mean() > 0.02:
+    if ((np.minimum(off, np.abs(ends - end + 0.4)) > 0.05) & ~cut).mean() > 0.02:
         return None
     inks = list(dict.fromkeys(s.fill for s in shapes))
     no = {c: q + 1 for q, c in enumerate(inks)}
@@ -306,6 +307,183 @@ def _grid(shapes, B, W, H):
             cmds += [("M", *p[0])] + [("L", *q) for q in p[1:]] + [("Z",)]
         out.append(Shape(Path(cmds), c, c, 0.00016 * min(W, H), "butt", "miter"))      # a hair wider: no line shows between two colours
     return out
+
+
+# ------------------------------------------------------------------ thousands of pieces: one shape for every colour, in as few coats of paint as it takes
+def _inks(shapes, near=1):
+    """Colours that nobody can tell apart (one step in 255) -> the one of them that is used most."""
+    n = {}
+    for s in shapes:
+        for c in (s.fill, s.stroke):
+            if c:
+                n[c] = n.get(c, 0) + 1
+    known, out = np.zeros((0, 3), int), {}
+    names = []
+    for c in sorted(n, key=lambda c: (-n[c], c)):
+        if len(c) != 7:
+            out[c] = c
+            continue
+        v = np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)])
+        d = np.abs(known - v).max(1) if len(known) else np.array([9])
+        k = int(d.argmin())
+        if d[k] <= near:
+            out[c] = names[k]
+        else:
+            known = np.vstack([known, v])
+            names.append(c)
+            out[c] = c
+    return out
+
+
+def _flat(path):
+    """Its rings as points (curves in a few steps)."""
+    out, cur = [], []
+    for c in path.cmds:
+        if c[0] == "M":
+            cur = [(c[1], c[2])]
+            out.append(cur)
+        elif c[0] == "L":
+            cur.append((c[1], c[2]))
+        elif c[0] == "C":
+            x, y = cur[-1]
+            for t in (0.25, 0.5, 0.75, 1.0):
+                u = 1 - t
+                a, b, e, f = u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t
+                cur.append((a * x + b * c[1] + e * c[3] + f * c[5], a * y + b * c[2] + e * c[4] + f * c[6]))
+    return out
+
+
+def _back(path):
+    """The path, every ring the other way round."""
+    out = []
+    for r in _split(path.cmds):
+        P = [r[0][1:3]]
+        for c in r[1:]:
+            if c[0] != "Z":
+                P.append(c[-2:])
+        o = [("M", *P[-1])]
+        k = len(P) - 1
+        for c in reversed(r[1:]):
+            if c[0] == "L":
+                o.append(("L", *P[k - 1]))
+                k -= 1
+            elif c[0] == "C":
+                o.append(("C", *c[3:5], *c[1:3], *P[k - 1]))
+                k -= 1
+        out += o + ([("Z",)] if r[-1][0] == "Z" else [])
+    return Path(out)
+
+
+def _split(cmds):
+    out = []
+    for c in cmds:
+        if c[0] == "M":
+            out.append([c])
+        elif out:
+            out[-1].append(c)
+    return out
+
+
+def _coats(shapes, W, H):
+    """The same picture from far fewer shapes: what has one colour and lies in the same coat of paint becomes one shape. A piece goes into the
+    lowest coat in which nothing that was painted before it ends up above it."""
+    from PIL import Image, ImageDraw
+    ink = _inks(shapes)
+    f = 2400 / max(W, H)
+    nx, ny = int(W * f) + 2, int(H * f) + 2
+    deep, last = np.zeros((ny, nx), np.int32), np.zeros((ny, nx), np.int32)   # how many coats lie here, and the style of the top one
+    styles, coats = {}, {}
+    for no, s in enumerate(shapes):
+        fill, line = ink.get(s.fill, s.fill), ink.get(s.stroke, s.stroke) if s.width > 0 else None
+        seal = bool(fill) and (not line or line == fill)
+        key = (fill, line, round(s.width, 3) if line else 0, s.cap, s.join, False) if not s.evenodd else (fill, line, s.width, s.cap, s.join, no)
+        k = styles.setdefault(key, len(styles) + 1)
+        R = _flat(s.path)
+        P = np.array([p for r in R for p in r]) * f
+        x0, y0 = np.floor(P.min(0) - 1).astype(int)
+        x1, y1 = np.ceil(P.max(0) + 2).astype(int)
+        x0, y0, x1, y1 = max(0, x0), max(0, y0), min(nx, x1), min(ny, y1)
+        d = 1
+        if x1 > x0 and y1 > y0:
+            im = Image.new("1", (int(x1 - x0), int(y1 - y0)))
+            pen = ImageDraw.Draw(im)
+            for r in R:
+                q = [(x * f - x0, y * f - y0) for x, y in r]
+                if fill and len(q) > 2:
+                    pen.polygon(q, fill=1, outline=0 if seal or not line else None)      # (without its rim: neighbours only touch)
+                elif len(q) > 1:
+                    pen.line(q, fill=1, width=max(1, round(s.width * f)))
+            on = np.asarray(im)
+            if not on.any():
+                for r in R:
+                    pen.line([(x * f - x0, y * f - y0) for x, y in r + r[:1]], fill=1)
+                on = np.asarray(im)
+            D, K = deep[y0:y1, x0:x1], last[y0:y1, x0:x1]
+            below, whose = D[on], K[on]
+            if len(below):
+                d = max(1, int((below + ((whose != k) | (not seal))).max()) if below.any() else 1)
+                K[on] = np.where(below < d, k, np.where(whose == k, k, -1))
+                D[on] = np.maximum(below, d)
+        coats.setdefault((d, k), []).append((s, R))
+    out = []
+    for (d, k), L in sorted(coats.items(), key=lambda q: q[0]):
+        key = next(q for q in (L[0][0],))
+        fill, line = ink.get(key.fill, key.fill), ink.get(key.stroke, key.stroke) if key.width > 0 else None
+        seal = bool(fill) and (not line or line == fill)
+        if len(L) == 1:
+            out.append(Shape(L[0][0].path, fill, line, key.width, key.cap, key.join, key.evenodd))
+            continue
+        cmds, flat = [], []
+        for s, R in L:
+            path = s.path
+            if fill:                                                          # all turn the same way, or two that overlap would leave a hole
+                a = sum(p[0] * q[1] - p[1] * q[0] for r in R for p, q in zip(r, r[1:] + r[:1]))
+                path = _back(path) if a < 0 else path
+            if seal and all(c[0] != "C" for c in path.cmds):
+                flat.append(path)
+            else:
+                cmds += path.cmds
+        cmds = _melted(flat) + cmds
+        out.append(Shape(Path(cmds), fill, line, key.width, key.cap, key.join, False))
+    return out
+
+
+def _melted(paths):
+    """Pieces of one colour that touch run into one, so the lines between them are gone."""
+    if len(paths) < 2:
+        return [c for p in paths for c in p.cmds]
+    import pyclipper as pc
+    c, n = pc.Pyclipper(), 0
+    for p in paths:
+        for r in _split(p.cmds):
+            try:
+                c.AddPath([(round(q[1] * 200), round(q[2] * 200)) for q in r if len(q) > 2], pc.PT_SUBJECT, True)
+                n += 1
+            except pc.ClipperException:                                       # as thin as a line
+                pass
+    got = c.Execute(pc.CT_UNION, pc.PFT_NONZERO, pc.PFT_NONZERO) if n else []
+    return [q for r in got for q in [("M", r[0][0] / 200, r[0][1] / 200)] + [("L", x / 200, y / 200) for x, y in r[1:]] + [("Z",)]]
+
+
+def _same(a, b):
+    """Do two drawings look the same? An edge may lie a hair further this way or that, but where there are hundreds of inks (soft shades made of
+    strips) hardly any, or a straight edge would look nibbled at."""
+    from .export import render
+    A, B = [np.asarray(render(d, 1600).convert("RGB")).astype(np.int16) for d in (a, b)]
+    D = np.abs(A - B)
+    h, w = D.shape[0] // 4 * 4, D.shape[1] // 4 * 4
+    spot = D[:h, :w].reshape(h // 4, 4, w // 4, 4, 3).mean((1, 3)).max(-1)
+    many = len({s.fill for _n, q in b.layers for s in q}) > 150
+    if (spot > 20).mean() > (4e-4 if many else 1e-2) or D.mean() > 0.8:
+        return False
+    for P, Q in ((A, B), (B, A)):                                             # nothing is gone, and nothing new is there
+        near = np.full(P.shape[:2], 999, np.int16)
+        for y in (-1, 0, 1):
+            for x in (-1, 0, 1):
+                near = np.minimum(near, np.abs(P - np.roll(Q, (y, x), (0, 1))).max(2))
+        if (near > 60).mean() > 2e-4:
+            return False
+    return True
 
 
 # ------------------------------------------------------------------ what belongs together
@@ -454,6 +632,14 @@ def tidy(doc, level="neat"):
             keep.append(s)
         if keep:
             layers.append((name, _pixels(keep, W, H) if len(keep) >= 600 else keep))
+    # thousands of pieces
+    heavy = 2500 if level == "neat" else 40
+    if any(len(q) > heavy for _n, q in layers):
+        new = [(n, _coats(q, W, H) if len(q) > heavy else q) for n, q in layers]
+        if sum(len(q) for _n, q in new) < 0.9 * sum(len(q) for _n, q in layers):
+            a, b = Doc(W, H, back, doc.clip), Doc(W, H, back, doc.clip)
+            a.layers, b.layers = layers, new
+            layers = new if _same(a, b) else layers
     # fewer points
     todo, rings = [], []
     for name, shapes in layers:

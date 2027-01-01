@@ -5,7 +5,7 @@
   figure_crowd  - the whole page full of them"""
 import math
 
-from . import figures, figures2, figures3, figures4, wire
+from . import figures, figures2, figures3, figures4, params, wire
 from .core import luminance
 from .geoart import AND, _clip, _out, _polys
 from .geoart5 import _off
@@ -133,7 +133,7 @@ def seen(nets, view, box, cell):
 def _one(rng, W, H, group):
     v, ch = rng.uniform, rng.choice
     fn, kinds = MAKER[group]
-    kind = ch(kinds)
+    kind = params.asked("fig_kind", ch(kinds), kinds)
     nets, view = fn(kind, rng)
     if kind in SPIN and group != "clown" and hasattr(nets, "mats"):
         nets.spin = True
@@ -146,7 +146,7 @@ def _one(rng, W, H, group):
         R.update({k: s_[k] for k in ("skin", "sleeve", "cuff")})
         R["lid"] = RAMP[ch(["pink", "purple", "blue", "green", "peach"])]
     s = m * v(0.86, 0.94)
-    from . import params
+
     typed = bool((params.get().word or "").strip())
     how = ch(["type"] * 5 + ([] if typed else ["rings", "rings", "disc", "rays"]))
     x = W * (ch([0.5, 0.5, 0.35, 0.65]) if wide and how == "type" else 0.5)
@@ -273,6 +273,7 @@ def echo_hands(rng, W, H, pal=None):
     return _finish("hand", _one(rng, W, H, "hand"))
 
 
+GROUPS = {"clown": "Clowns", "fruit": "Fruit", "beast": "Animals", "snack": "Snacks", "eyes": "Eyes", "hand": "Hands", "bot": "Robots and skulls", "cult": "Aliens and UFOs", "mix": "A mix"}
 PLURAL = {"luck": "Lucky Charms", "cult": "Aliens And UFOs", "love": "Valentines", "bot": "Robots And Aliens", "clown": "Clowns", "fruit": "Fruit", "beast": "Animals", "snack": "Snacks", "eyes": "Eyes", "hand": "Hands", "mix": "Toys"}
 
 
@@ -300,7 +301,7 @@ def figure_panels(rng, W, H, pal=None, group=None):
     v, ch = rng.uniform, rng.choice
     r = W / H
     nx, ny = ch([(3, 1) if group == "cult" else (3, 2), (3, 2), (4, 2), (3, 2), (4, 2)] if r > 1.2 and group in ("cult", "luck") else [(3, 2), (4, 2), (4, 3), (3, 1)] if r > 1.2 else [(2, 2), (3, 3)] if r > 0.8 else [(2, 3), (2, 4), (3, 5)])
-    group = group or ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "bot", "cult", "mix"])
+    group = group or params.asked("fig_group", ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "bot", "cult", "mix"]), GROUPS)
     sets = LOVELY if group == "love" else LUCKY if group == "luck" else GROUND
     first = _colors(rng, sets)
     p = Page(W, H, first[0], first[1])
@@ -351,7 +352,7 @@ def figure_panels(rng, W, H, pal=None, group=None):
 
 def figure_crowd(rng, W, H, pal=None, group=None):
     v, ch = rng.uniform, rng.choice
-    group = group or ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "bot", "cult", "mix", "mix"])
+    group = group or params.asked("fig_group", ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "bot", "cult", "mix", "mix"]), GROUPS)
     paper, ink, tone, rim = _colors(rng, LOVELY if group == "love" else LUCKY if group == "luck" else GROUND)
     p = Page(W, H, paper, ink)
     m = min(W, H)
@@ -427,3 +428,6 @@ def _aliens(fn, key):
 
 STYLES = {"echo_luck": "Dithered 3D St Patrick's Day", "luck_panels": "Dithered lucky charms in panels", "luck_crowd": "Crowd of dithered lucky charms", "alien_panels": "Dithered 3D aliens in pop art panels", "alien_crowd": "Crowd of dithered aliens", "echo_aliens": "Dithered 3D aliens and UFOs", "echo_love": "Dithered 3D Valentine's Day", "love_crowd": "Crowd of dithered valentines", "love_panels": "Dithered valentines in panels", "echo_bots": "Dithered 3D robots, aliens, skulls", "echo_clowns": "Dithered 3D clowns", "echo_hands": "Dithered 3D hands", "echo_fruit": "Dithered 3D fruit", "echo_beasts": "Dithered 3D animals", "echo_snacks": "Dithered 3D snacks", "echo_eyes": "Dithered 3D eyes", "figure_panels": "Dithered 3D figures in panels", "figure_crowd": "Crowd of dithered 3D figures"}
 GENERATORS = {"echo_luck": echo_luck, "luck_panels": _lucky(figure_panels, "luck_panels"), "luck_crowd": _lucky(figure_crowd, "luck_crowd"), "alien_panels": _aliens(figure_panels, "alien_panels"), "alien_crowd": _aliens(figure_crowd, "alien_crowd"), "echo_aliens": echo_aliens, "echo_love": echo_love, "love_crowd": _valentine(figure_crowd, "love_crowd"), "love_panels": _valentine(figure_panels, "love_panels"), "echo_bots": echo_bots, "echo_clowns": echo_clowns, "echo_hands": echo_hands, "echo_fruit": echo_fruit, "echo_beasts": echo_beasts, "echo_snacks": echo_snacks, "echo_eyes": echo_eyes, "figure_panels": figure_panels, "figure_crowd": figure_crowd}
+_ECHO = {"echo_love": "love", "echo_aliens": "cult", "echo_bots": "bot", "echo_clowns": "clown", "echo_fruit": "fruit", "echo_beasts": "beast", "echo_snacks": "snack", "echo_eyes": "eyes", "echo_hands": "hand"}
+OPTIONS = tuple(((st,), [("fig_kind", "What is shown", {"auto": "Random", **{k: v for k, v in NAMES[g].items() if k in MAKER[g][1]}})]) for st, g in _ECHO.items()) + (
+    (("figure_panels", "figure_crowd", "toy_sticker", "toy_sheet", "toy_pattern"), [("fig_group", "What is shown", {"auto": "Random", **GROUPS})]),)

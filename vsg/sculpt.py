@@ -111,6 +111,9 @@ def hand_parts(pose):
 
 
 def hand(p, pose="open", lay=None):
+    from . import handpose                                                                 # the scanned hand, bent at its joints
+    if handpose.on():
+        return handpose.hand(p, pose)
     fing, th = lay or hand_parts(pose)
     d = None
     for (pts, r) in fing:                                                                  # palm bones

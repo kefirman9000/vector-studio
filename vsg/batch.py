@@ -709,7 +709,7 @@ def _try_one(category, style, seed, W, H, mood, season, rp, n_set, thumb):
 
 def plan(category, styles, count, W, H, mood="random", season=None, seed=None, spread=True,
          check_history=True, out_root="output", progress=None, should_stop=lambda: False, thumb=360, rp=None, mix=False,
-         rand_size=False, set_n=None, style_limit=None):
+         rand_size=False, set_n=None, style_limit=None, words=()):
     """Make `count` distinct candidates (in memory, nothing written). rand_size: every design gets a random
     size preset of its kind (landscape, square or portrait).
 
@@ -761,13 +761,15 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
         style, s = avail[k % len(avail)], seeds[k]
         # a style used again in this batch always gets a mixed-up look, so repeats differ in layout, not just colour
         rp_c = mix_params(random.Random(s * 13 + 1), rp) if (mix or used.get(style, 0) >= 1) else rp
+        if words:                        # from a search: what it shows is what was asked for
+            rp_c = find.dress(category, style, words, rp_c, s)
         w, h = size_for(category, rand_size, s * 17 + 9) if rand_size else (W, H)      # True: any of its sizes; a number: that aspect ratio
         n_set = set_n if set_n and set_n > 1 else 0
         if not n_set and SET_BACKGROUNDS and category in GENERIC_BG:
             n_set = random.Random(s * 3 + 5).choice([4, 4, 4, 6, 9])
         return category, style, s, w, h, mood, pick_season(season, s), rp_c, n_set, thumb
 
-    from . import prefetch
+    from . import find, prefetch
     ahead = {}                           # try -> (what it draws, its Future): drawn by the workers before their turn
 
     def drawn(k):
@@ -801,6 +803,9 @@ def plan(category, styles, count, W, H, mood="random", season=None, seed=None, s
             skipped['errors'] = skipped.get('errors', 0) + 1
             continue
         meta, pkey, sig, img = got
+        if words and attempts < count * 5 and not find.shows(category, style, words, meta, rp_c):
+            skipped["other"] = skipped.get("other", 0) + 1
+            continue
         if spread and not pkey.startswith("harmony") and pal_n.get(pkey, 0) >= pal_cap:
             skipped["variety"] += 1
             continue
@@ -1543,7 +1548,7 @@ def random_picks(count, cats=None, season=None, seed=None, weights=None, avoid=(
 
 
 def plan_mixed(count, mood="random", season=None, seed=None, check_history=True, out_root="output", progress=None,
-               should_stop=lambda: False, rp=None, mix=False, cats=None, rand_size=False):
+               should_stop=lambda: False, rp=None, mix=False, cats=None, rand_size=False, words=()):
     """Candidates from random categories (each in its first size preset), for "Anything" batches.
     cats: a list of categories (even mix), {category: weight} for a weighted mix, or {(category, style): weight} from a search."""
     r = random.Random(seed)
@@ -1563,7 +1568,7 @@ def plan_mixed(count, mood="random", season=None, seed=None, check_history=True,
         W, H = SIZES[CATEGORIES[cat][0]][0][1:]
         sts = by_cat[cat]
         return plan(cat, list(dict.fromkeys(sts)), len(sts), W, H, mood, season, seeds[cat], True, check_history,
-                    out_root, progress, should_stop, rp=rp, mix=mix, rand_size=rand_size)
+                    out_root, progress, should_stop, rp=rp, mix=mix, rand_size=rand_size, words=words)
     from . import prefetch
     k = prefetch.at_once()
     if k > 1 and len(by_cat) > 1:        # the categories don't depend on one another: the workers draw for several
@@ -1579,7 +1584,7 @@ def plan_mixed(count, mood="random", season=None, seed=None, check_history=True,
 
 def run_mixed(count, mood="random", fmt="eps", out_root="output", embed_xmp=True, seed=None, progress=None,
               should_stop=lambda: False, check_history=True, season=None, sites=("adobe",), rp=None, split_icons=False,
-              swatches=False, formats=None, mix=False, cats=None, rand_size=False):
-    cands = plan_mixed(count, mood, season, seed, check_history, out_root, progress, should_stop, rp, mix, cats, rand_size)
+              swatches=False, formats=None, mix=False, cats=None, rand_size=False, words=()):
+    cands = plan_mixed(count, mood, season, seed, check_history, out_root, progress, should_stop, rp, mix, cats, rand_size, words)
     return export(cands, fmt, out_root, embed_xmp, progress, should_stop, check_history, sites, split_icons, swatches, formats)
 

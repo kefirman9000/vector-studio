@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.346.0
+
+- **Real hands everywhere.** The scanned hand of 1.344.0 now has joints, so it can point, hold something, make a peace sign, horns, a claw, an OK, thumbs up, hang loose or count. It takes the place of the simpler hands in the dithered 3D hands, stickers, panels and crowds, the thermal and photocopied hands and the hands over the eyes. Designs made before keep the hands they had.
+- **The search knows what is in the options.** "Hand" used to find anything hand drawn. Now it brings the 3D hands, and sets the style to show one. The same goes for everything that can be picked in a style: skull, astronaut, pizza, tornado, penguin, sunglasses ..
+  - Batches made from a search show what was searched for as well, and so does "Find a style".
+  - Slips of the keys are put right ("mushrom"), and many more words are understood: lego, emoji, bug, fire, jewel ..
+- **New option "What is shown"** for the dithered 3D figures: which animal, fruit, snack, clown, robot, alien or hand, and what the panels, crowds and stickers are full of.
+- **Vector files, simpler still.** Toy bricks and other designs of many thousand pieces are joined by color into far fewer shapes (one with 20,700 now has 5,600, one with 33,500 has 7,200), each checked against the picture. "Fewest shapes" now joins whatever it can in every design.
+
 ## 1.345.1
 
 - **Cleaner edges on polished bling letters.** The slanted edge and the rails round the letters now meet in true mitres at the corners, where there were little stairs before, and the holes in letters such as B and R are no longer torn. Also on plates, medallions, frames and blinged metal logos.

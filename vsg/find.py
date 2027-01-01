@@ -28,10 +28,20 @@ RELATED = {
     "flower": ["flower", "floral", "rose", "bouquet", "blossom", "tulip", "daisy"], "plant": ["plant", "leaf", "botanical", "cactus", "monstera"], "car": ["car", "vehicle", "truck", "traffic"], "dog": ["dog", "puppy"], "cat": ["cat", "kitten"],
     "8bit": ["8bit", "pixel", "bit"], "pixel": ["pixel", "8bit", "bitmap", "dither"], "3d": ["3d", "isometric"], "dither": ["dither", "dithered", "bitmap", "bayer"], "dithered": ["dither", "dithered", "bitmap", "bayer"],
     "person": ["people", "person", "character", "portrait", "man", "woman"], "people": ["people", "person", "crowd", "portrait", "man", "woman"], "sexy": ["romantic", "love"], "rave": ["rave", "techno", "party", "neon"], "neon": ["neon", "glowing", "glow", "synthwave"],
+    "hand": ["hand", "finger", "fist", "gesture"], "finger": ["finger", "hand"], "fist": ["fist", "hand"], "gesture": ["gesture", "hand"], "palm": ["palm"], "peace": ["peace"],
+    "lego": ["brick"], "disco": ["disco", "mirror"], "drank": ["syrup", "cup"], "lean": ["syrup", "cup"], "diamond": ["diamond", "gem", "rhinestone"], "jewel": ["gem", "jewel", "diamond", "stone"], "gem": ["gem", "diamond", "rhinestone"], "bling": ["bling", "diamond", "stone"],
+    "face": ["face", "head", "portrait"], "head": ["head", "face"], "skeleton": ["skeleton", "skull"], "bone": ["bone", "skull", "skeleton"], "slime": ["slime", "goo", "drip"], "goo": ["goo", "slime"], "drip": ["drip", "dripping", "slime"],
+    "insect": ["insect", "moth", "butterfly", "bee", "beetle", "spider"], "bug": ["bug", "moth", "butterfly", "beetle", "spider"], "fire": ["fire", "flame", "burning"], "flame": ["flame", "fire", "burning"], "thunder": ["lightning", "bolt", "storm"], "lightning": ["lightning", "bolt"],
+    "smiley": ["smiley", "smiling", "emoji"], "emoji": ["emoji", "smiley", "smiling"], "computer": ["computer", "laptop", "desktop", "retro computer"], "clay": ["clay", "claymation", "blob"], "claymation": ["claymation", "clay", "blob"], "tornado": ["tornado", "twister", "vortex"], "vortex": ["vortex", "tornado", "whirl"],
+    "animal": ["animal", "dog", "cat", "beast", "wildlife"], "toy": ["toy", "brick", "plush"], "planet": ["planet", "space", "moon"], "lamp": ["lamp", "lava"], "lava": ["lava", "liquid"], "glasses": ["glasses", "sunglasses", "shades"], "sunglasses": ["sunglasses", "shades", "glasses"], "shades": ["shades", "sunglasses"],
+    "eye": ["eye", "eyeball"], "eyeball": ["eyeball", "eye"], "mouth": ["mouth", "lip"], "kiss": ["kiss", "lip"], "knife": ["knife", "dagger"], "sword": ["sword", "dagger"], "checker": ["checker", "checkerboard", "checkered"], "checkered": ["checkered", "checkerboard", "checker"], "rhinestone": ["rhinestone", "gem"],
 }
 SKIP = {"a", "an", "the", "of", "with", "and", "in", "on", "for", "to", "some", "design", "designs", "art", "picture", "pictures", "image", "vector", "background", "wallpaper", "wallpapers", "style"}
 COLORS = set("black white red blue green yellow orange pink purple brown grey gray teal turquoise beige cream navy gold golden silver dark light bright pastel colorful".split())
 _INDEX = []
+# solid things whose labels and tags do not say so
+SOLID = ("copy_drag", "heat_vision", "gem_studs", "bling_head")
+_OPTS = {}            # style: {word: [(setting, value, how well)]}
 
 
 def _one(w):
@@ -43,8 +53,88 @@ def _one(w):
     return w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith(("ss", "us")) else w
 
 
+_BY_HAND = re.compile(r"\b(?:by hand|second hand|free ?hand|hands? on)\b|\bhand[ -]?(?=(?:drawn|made|lettered|lettering|writing|written|inked|painted|crafted|cut|sketched|carved|sewn|held|stitched|drawing|poured|style|styles|dipped|picked|print|printed|tool|tools|saw)\b)")
+
+
+def plain(text):
+    """Small letters, without the hand in "hand drawn": whoever looks for hands wants to see some."""
+    return _BY_HAND.sub(" ", str(text).lower())
+
+
 def _split(text):
-    return {_one(w) for w in re.findall(r"[a-z0-9]+", str(text).lower())}
+    return {_one(w) for w in re.findall(r"[a-z0-9]+", plain(text))}
+
+
+def _options():
+    """What can be asked for within a style ("Peace sign" among the things that are copied), by the words of its name. From findopts.py."""
+    if not _OPTS:
+        try:
+            from .findopts import ROWS
+        except ImportError:
+            ROWS = ""
+        for r in ROWS.strip().split("\n"):
+            q = r.split("|")
+            if len(q) == 5:
+                for st in q[3].split():
+                    for w in {_one(x) for x in q[4].split()}:
+                        _OPTS.setdefault(st, {}).setdefault(w, []).append((q[0], q[1], float(q[2])))
+        _OPTS.setdefault("", {})
+    return _OPTS
+
+
+def is_option(key):
+    return any(key == q[0] for d in _options().values() for v in d.values() for q in v)
+
+
+def _asked(style, w):
+    """The settings with which this style shows the word, or else a related one."""
+    mine = _options().get(style, {})
+    got = mine.get(w, [])
+    if not got:
+        for k in RELATED.get(w, []):
+            got = got + mine.get(_one(k), [])
+    return got
+
+
+def dress(cat, style, words, p, seed):
+    """Settings p (RenderParams, or what of them was changed), turned to what was searched for: among copied things the hand, when it was "hand".
+    What the user has set by hand stays."""
+    import dataclasses
+    import random
+    from .params import RenderParams
+    if not words or isinstance(words, dict) or style not in _options():
+        return p
+    row = next((r for r in _index() if r[:2] == (cat, style)), None)
+    plain_, has = RenderParams(), lambda k: p.get(k, getattr(plain_, k)) if isinstance(p, dict) else getattr(p, k) if p is not None else getattr(plain_, k)
+    words = [_one(w) for w in words]
+    new, r = {}, random.Random((seed or 0) ^ 0x5EA2C4)
+    for w in words:
+        if row and w in row[4]:                                               # it always shows that
+            continue
+        if row and not _options()[style].get(w) and any(_has(_one(k), row[2] | row[4]) for k in RELATED.get(w, [])):
+            continue                                                          # "lego": they are bricks anyway
+        got = [q for q in _asked(style, w) if q[0] not in new and has(q[0]) == getattr(plain_, q[0])]
+        if not got or any(k in new and v == new[k] for k, v, _f in _asked(style, w)):
+            continue
+        also = lambda q: sum(any(o[:2] == q[:2] for o in _asked(style, x)) for x in words)
+        top = max((also(q), q[2]) for q in got)
+        q = r.choice([q for q in got if (also(q), q[2]) == top])
+        new[q[0]] = q[1]
+    if not new:
+        return p
+    return {**(p or {}), **new} if p is None or isinstance(p, dict) else dataclasses.replace(p, **new)
+
+
+def _set(style, w, p):
+    """Is a setting already turned to this word?"""
+    has = (lambda k: p.get(k)) if isinstance(p, dict) else lambda k: getattr(p, k, None)
+    return p is not None and any(has(k) == v for k, v, _f in _asked(style, w))
+
+
+def shows(cat, style, words, meta, p=None):
+    """Does a finished design show what was searched for, as far as its words tell?"""
+    need = [w for w in _sometimes(cat, style, words) if not _set(style, w, p)]
+    return not need or all(_has(w, _told(meta)) for w in need)
 
 
 def _index():
@@ -62,12 +152,15 @@ def _index():
             for st, label in mod.STYLES.items():
                 if st in mod.GENERATORS and st != "festive" and st not in batch.ASKED_ONLY:
                     always, some = tags.get((cat, st), (set(), set()))
+                    if st in SOLID or st.startswith(("head_", "echo_")):
+                        always = always | {"3d"}
                     _INDEX.append((cat, st, _split(label) | _split(st.replace("_", " ")), _split(cat), always, some))
     return _INDEX
 
 
 # words that only begin like the one typed, and mean something else ("header" is a tag of most tech backgrounds)
-UNLIKE = {"head": ("header", "headline", "headphone", "headset", "heading")}
+UNLIKE = {"hand": ("handle", "handlebar", "handstyle", "handwriting", "handwritten", "handball", "handbag", "handmade", "handyman", "handdrawn", "handcrafted", "handicraft"),
+          "head": ("header", "headline", "headphone", "headset", "heading")}
 
 
 def _has(w, words):
@@ -83,10 +176,15 @@ def _fit(w, row):
         return 0.8
     if _has(w, always):
         return 0.6
+    opts = _options().get(_s, {})
+    if w in opts:
+        return max(q[2] for q in opts[w])
     kin = [_one(k) for k in RELATED.get(w, []) if _one(k) != w]
     if any(_has(k, name) for k in kin):
         return 0.5
     if any(_has(k, cat) for k in kin):
+        return 0.4
+    if any(k in opts for k in kin):
         return 0.4
     return 0.2 if _has(w, some) else 0.0
 
@@ -167,10 +265,16 @@ def search(query, allowed=None):
     where = place(query)
     if where:
         return _flags_of(*where, allowed, "flag" in str(query).lower())
-    typed = {_one(w): w for w in re.findall(r"[a-z0-9]+", str(query).lower())[::-1] if w not in SKIP}
+    typed = {_one(w): w for w in re.findall(r"[a-z0-9]+", plain(query))[::-1] if w not in SKIP}
     words = list(typed)[::-1][:6]
     rows = [r for r in _index() if allowed is None or r[1] in allowed.get(r[0], ())]
     fits = {w: {(r[0], r[1]): f for r in rows for f in (_fit(w, r),) if f} for w in words}
+    for w in [w for w in words if not fits[w] and len(w) > 4]:                # "mushrom": a slip of the keys
+        for k in close([w], 0.84)[:1]:
+            fits[w] = {(r[0], r[1]): f for r in rows for f in (_fit(k, r),) if f}
+            if fits[w]:
+                fits[k], typed[k] = fits.pop(w), k
+                words[words.index(w)] = k
     use = [w for w in words if fits[w]]                                       # a word nobody knows doesn't spoil the others
     use = [w for w in use if w not in COLORS] or use                          # "blue roses": it is the roses that count
     both = {}
@@ -189,6 +293,17 @@ def search(query, allowed=None):
         both = sure
     if any(f >= 0.6 for f in both.values()) and sum(f >= 0.6 for f in both.values()) >= 4:
         both = {k: f for k, f in both.items() if f >= 0.6}                    # enough true hits: no need for the merely related
+    for k in both:                                                            # what can show it in many ways comes up more often than what always looks alike
+        n = max((len({q[:2] for q in _options().get(k[1], {}).get(w, [])}) for w in use), default=0)
+        both[k] *= 1 + min(1.5, 0.3 * (n - 1)) if n > 1 else 1
+    for w in use:                                                             # a thing that sixteen styles can have hovering about is not sixteen times as likely
+        many = {}
+        for c, st in both:
+            for q in _options().get(st, {}).get(w, [])[:1]:
+                many.setdefault(q[:2], []).append((c, st))
+        for L in many.values():
+            for k in L if len(L) > 4 else ():
+                both[k] *= 4 / len(L)
     pools = {}
     for r in rows:
         if (r[0], r[1]) in both:
@@ -231,7 +346,7 @@ def make_one(kind_mod, cat, style, seed, W, H, mood, season=None, rp=None, words
     if isinstance(words, dict):
         return _alike(kind_mod, style, seed, W, H, mood, season, rp, words, time.time() + patience)
     end = time.time() + patience                                             # a slow style is not drawn over and over
-    need = _sometimes(cat, style, words) if words else []
+    need = [w for w in _sometimes(cat, style, words) if not _set(style, w, rp)] if words else []
     first, r = None, random.Random(seed)
     if need and style in PEEK:                                                # these tell what they show before they are drawn
         seed = _seed_for(style, need, seed, r)
@@ -287,11 +402,11 @@ def _alike(kind_mod, style, seed, W, H, mood, season, rp, want, end, tries=9):
     return best[1:]
 
 
-def close(words):
+def close(words, like=0.72):
     """Known words that look like the ones typed."""
     import difflib
-    know = sorted({w for r in _index() for g in r[2:5] for w in g if len(w) > 2})
+    know = sorted({w for r in _index() for g in r[2:5] for w in g if len(w) > 2} | {w for d in _options().values() for w in d if len(w) > 2})
     out = []
     for w in words:
-        out += difflib.get_close_matches(w, know, 2, 0.72)
+        out += difflib.get_close_matches(w, know, 2, like)
     return list(dict.fromkeys(out))[:3]

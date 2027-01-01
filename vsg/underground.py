@@ -19,6 +19,7 @@ import numpy as np
 
 from . import anim, drank, orbs, params
 from . import retro3d  # noqa: F401  (must come first: the modules below are taken in by it)
+from . import handpose
 from . import sculpt as S
 from .core import Doc, Path, Shape, circle, ellipse, luminance, mix, polygon, smooth_closed, smooth_open
 from .radiant import _pick as _picked
@@ -614,14 +615,15 @@ def _heat_head(R, rng, kind, rot, sc, at):
 
 
 def _heat_hand(R, rng, pose, rot, sc, at, sleeve=False):
+    real = handpose.on()
     lay = S.hand_parts(pose)
-    o = S.look(lambda p: S.hand(p, pose, lay), R, rot, sc, at, key=pose if anim.t() is not None else None)
+    o = S.look(lambda p: S.hand(p, pose, lay), R, rot, sc, at, key=("real" if real else "") + pose if anim.t() is not None else None)
+    ends = [(base, tip) for base, tip in handpose.tips(pose)] if real else [(pts[0], pts[-1]) for pts, _r in lay[0] + [([lay[1][1], lay[1][2], lay[1][3]], 0.09)]]
     P, m = o["at"], o["mask"]
     x, y = P[..., 0], P[..., 1]
     t = 0.80 + 0.14 * o["ao"] - 0.24 * (1 - np.clip(o["nz"], 0, 1)) ** 2 + 0.03 * R.noise(rng, 0.09)
     cold = np.zeros_like(t)                                     # every fingertip a little different
-    for (pts, r), k in zip(lay[0] + [([lay[1][1], lay[1][2], lay[1][3]], 0.09)], (rng.uniform(0.10, 0.34) for _ in range(9))):
-        tip, base = pts[-1], pts[0]
+    for (base, tip), k in zip(ends, (rng.uniform(0.10, 0.34) for _ in range(9))):
         d = np.sqrt(((P - tip) ** 2).sum(-1)); ln = np.linalg.norm(tip - base)
         cold = np.maximum(cold, k * np.clip(1 - d / (ln * 0.85), 0, 1) ** 1.2)
     t -= cold
@@ -723,10 +725,14 @@ def _warmth(R, rng, what, grit):
         kind, a, b, sc, x, y = {"side": ("shades", 1.42, 0.03, 0.94, 0.02, -0.02), "shades": ("shades", -0.45, 0.06, 0.92, 0.02, -0.02), "face": ("bare", 0.0, -0.10, 0.95, 0.0, -0.02), "mohawk": ("mohawk", 0.75, 0.05, 0.80, -0.05, 0.12), "long": ("long", 0.35, 0.0, 0.90, 0.0, -0.02)}[what]
         lay(*_heat_head(R, rng, kind if kind in HEADS else f"{kind}_{grown}", pose @ S.ry(a) @ S.rx(b), *S.stand(R, sc, (x, y - up), 0.16 if what == "side" else 0.36)))
     elif what == "reach":
-        for x, y, sc, k, a in ((-0.60, 0.42, 0.62, "claw", 0.25), (0.62, 0.30, 0.66, "open", -0.22), (0.0, 0.08, 0.80, "reach", 0.04)):
+        if handpose.on():                                                     # the scan ends at the wrist: that stays below the page
+            for x, sc, k, a in ((-0.62, 0.70, "claw", 0.16), (0.64, 0.78, "open", -0.14), (0.0, 1.0, "reach", 0.03)):
+                lay(*_heat_hand(R, rng, k, pose @ S.rz(a) @ S.ry(0.3 if x < 0.3 else -0.5), sc, (x * min(1.0, R.ax), R.ay - 0.56 * sc - up)))
+        for x, y, sc, k, a in () if handpose.on() else ((-0.60, 0.42, 0.62, "claw", 0.25), (0.62, 0.30, 0.66, "open", -0.22), (0.0, 0.08, 0.80, "reach", 0.04)):
             lay(*_heat_hand(R, rng, k, pose @ S.rz(a) @ S.ry(0.3 if x < 0.3 else -0.5), sc, (x, y - up)))
     else:
-        lay(*_heat_hand(R, rng, what, pose @ S.ry(0.2) @ S.rz(0.08), 0.92, (0.02, 0.12 - up), True))
+        sc, (x, y) = handpose.stood(R, what, 0.86) if handpose.on() else (0.92, (0.02, 0.12))
+        lay(*_heat_hand(R, rng, what, pose @ S.ry(0.2) @ S.rz(0.08), sc, (x, y - up), True))
     T = np.where(M, T * (0.6 + 0.4 * _dial("lt_weight", 0.4, 1.5)), T + 0.09 * R.blur(M.astype(np.float64), 0.05))      # warm air round them
     T = R.blur(T, 0.0055)                                                     # a soft, cheap lens
     drop, wild = R.noise(rng, 0.2)[0], _dial("lt_wild", 0, 4)
@@ -814,6 +820,8 @@ def _gray3(R, k, grown="none", night=False):
                       "side": (_head("shades_" + grown)[0], S.ry(-1.42) @ S.rx(0.03), 0.94, (-0.02, -0.02)), "punk": (_head("mohawk")[0], S.ry(-0.85), 0.86, (0.05, 0.12)), "horns": (hand, S.ry(0.2) @ S.rz(0.06), 0.95, (0.0, 0.18)), "peace": (hand, S.ry(0.3) @ S.rz(-0.08), 0.95, (0.0, 0.18)), "claw": (hand, S.ry(-0.45) @ S.rz(-0.1), 0.95, (0.02, 0.16)),
                       "reach": (hand, S.ry(0.35), 0.86, (0.05, 0.08)), "point": (hand, S.ry(0.2) @ S.rz(0.05), 0.95, (0.0, 0.18)), "open": (hand, S.ry(-0.3), 0.90, (0.05, 0.12))}[k]
     sc, at = S.stand(R, sc, at, 0.16 if k == "side" else 0.30) if k in ("head", "side", "punk") else (sc, at)
+    if f is hand and handpose.on():
+        sc, at = handpose.stood(R, k)
     o = S.look(f, R, pose @ rot, sc, (at[0], at[1] - up), key=({"head": "shades_" + grown, "side": "shades_" + grown, "punk": "mohawk"}.get(k, k), (_pick("ug_brow", "auto"), _pick("ug_head", "auto")) if k in ("head", "side", "punk") else "") if anim.t() is not None else None)
     g = np.clip(o["shade"], 0, 1.2)
     if k in ("head", "side", "punk"):

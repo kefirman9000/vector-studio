@@ -127,7 +127,7 @@ def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_js
         W, H = batch.SIZES[kind][0][1:]
     W, H = int(W), int(H)
     before = iso.SCENES[0]
-    edits = {k: v for k, v in json.loads(params_json or "{}").items() if k in EDITABLE}
+    edits = {k: v for k, v in json.loads(params_json or "{}").items() if k in EDITABLE or find.is_option(k)}
     if cat not in ("Metal band logos", "Graffiti writing", "Bling lettering") and st not in WORDY:
         edits.pop("word", None)
     if "word" in edits:
@@ -136,11 +136,13 @@ def make(category, style, seed, weights_json="{}", turn=0.0, tilt=1.0, params_js
         edits.setdefault("repeats", 1)               # one tile across: motifs big enough to see on a phone
     if picked and got and got.get("countries"):
         edits["countries"] = got["countries"]           # a place was searched: only its flag
+    words = got["words"] if picked and got and got["n"] and not got.get("countries") else ()
+    edits = find.dress(cat, st, words, edits, seed)        # "hand": of what this style can show, the hand
     rp = dict(edits)
     if float(turn) or float(tilt) != 1.0:
         rp.update(iso_turn=float(turn), iso_tilt=float(tilt))
     mood = mood if mood in palettes.MOODS else "random"
-    doc, info, meta, seed = find.make_one(mod, cat, st, seed, W, H, mood, None, rp, got["words"] if picked and got and got["n"] and not got.get("countries") else (), 6)
+    doc, info, meta, seed = find.make_one(mod, cat, st, seed, W, H, mood, None, rp, words, 6)
     is3d = iso.SCENES[0] > before and st != "hacked_chip" and not st.startswith("chip_")      # the chips pick their own angles
     return json.dumps({"svg": to_svg(doc), "category": cat, "style": st, "label": mod.STYLES.get(st, st), "seed": seed,
                        "W": W, "H": H, "mood": mood, "color_seed": int(edits.get("color_seed") or 0), "params": edits, "title": meta.get("title", ""),

@@ -54,7 +54,7 @@ class RenderParams:
     win_motion: str = "auto"      # how trails of computer windows move in videos (see winmove.WAYS)
     win_back: str = "auto"        # what lies behind them (see deskback.KINDS)
     finish: str = "auto"          # the liquid figures: flat | candy | chrome | foil | smooth | dots | inks | neon (geoart70.FINISH)
-    word_set: int = 39            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
+    word_set: int = 40            # which words the lettering styles choose from: designs made before a list grew keep their words (wordbank.py)
     blob_look: str = "auto"       # soft 3D blobs: as designed, or glowing in the dark (clay.LOOKS)
     blob_morph: str = "auto"      # soft 3D blobs in videos: how their shape changes (clay.MORPHS) ...
     blob_depth: str = "auto"      #   whether the view wobbles, so that they lie at different depths (clay.DEPTHS)
@@ -92,6 +92,8 @@ class RenderParams:
     fr_speed: str = "auto"        #   how fast the tunnel glides: slow | fast
     fr_petals: str = "auto"       #   few | some | many
     fr_front: str = "auto"        #   what is before it: none | lava | glass | mirror | bubble | eye | mixed
+    fig_kind: str = "auto"        # dithered 3D figures: which one (geoart53.NAMES, geoart52.FORM_NAME)
+    fig_group: str = "auto"       # .. and of which kind, where there are many (geoart53.GROUPS)
     stripe_move: str = "auto"     # folded stripes in videos (geoart67.STRIPE_MOVES)
     lamp_metal: str = "auto"      # the classic lava lamp (geoart107): its metal, wax, lights in the base, room, how many, look
     lamp_wax: str = "auto"
@@ -423,6 +425,14 @@ class RenderParams:
 
 MADE = contextvars.ContextVar("vector_studio_made", default=None)     # a dict: what a design chose where its settings left it to chance
 _MADE = {}
+
+
+def asked(key, drawn, there):
+    """What was asked for in the options, if this design has it, else what was drawn by lot. It is noted."""
+    k = getattr(get(), key)
+    k = k if k in there else drawn
+    note(**{key: k})
+    return k
 
 
 def note(**said):

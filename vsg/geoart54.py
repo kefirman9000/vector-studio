@@ -7,11 +7,11 @@ import math
 
 import pyclipper as pc
 
-from . import wire
+from . import params, wire
 from .core import Doc, Shape, luminance
 from .geoart16 import _colors
 from .geoart52 import _smooth
-from .geoart53 import GROUND, LOVELY, MAKER, NAMES, PLURAL, _bag, _dress, _far, _halo, _main, tone_groups
+from .geoart53 import GROUND, GROUPS, LOVELY, MAKER, NAMES, PLURAL, _bag, _dress, _far, _halo, _main, tone_groups
 from .grain import rects
 from .overprint import SC, _to_path
 from .params import get
@@ -43,7 +43,7 @@ def _figure(put, S, nets, R, cell, rim=None, white=0, line=None):
 
 
 def _pick(rng, love):
-    return "love" if love else rng.choice(["clown", "fruit", "beast", "snack", "eyes", "hand", "cult", "bot", "bot"])
+    return "love" if love else params.asked("fig_group", rng.choice(["clown", "fruit", "beast", "snack", "eyes", "hand", "cult", "bot", "bot"]), [k for k in GROUPS if k != "mix"])
 
 
 def toy_sticker(rng, W, H, pal=None, love=False):
@@ -68,7 +68,7 @@ def toy_sticker(rng, W, H, pal=None, love=False):
 
 def toy_sheet(rng, W, H, pal=None, love=False):
     ch = rng.choice
-    g = "love" if love else ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "cult", "bot", "mix", "mix"])
+    g = "love" if love else params.asked("fig_group", ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "cult", "bot", "mix", "mix"]), GROUPS)
     r = W / H
     n = ch([9, 12, 12, 15])
     nx = max(2, round(math.sqrt(n * r)))
@@ -103,7 +103,7 @@ def toy_pattern(rng, W, H, pal=None, love=False):
         reps = fit_reps(W, H, 2) if not get().repeats else 3
         T = min(W, H) / reps
         rx, ry = max(1, math.ceil(W / T - 0.02)), max(1, math.ceil(H / T - 0.02))
-    g = "love" if love else ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "cult", "bot", "mix"])
+    g = "love" if love else params.asked("fig_group", ch(["clown", "fruit", "beast", "snack", "eyes", "hand", "cult", "bot", "mix"]), GROUPS)
     paper, ink, tone, _rim = _colors(rng, LOVELY if love else GROUND)
     n = {1: 384, 2: 256, 3: 208}.get(reps, 160)                                         # squares along the tile: a multiple of eight, so the grain fits too
     cell = T / n

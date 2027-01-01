@@ -109,13 +109,21 @@ class StyleFinder(tk.Toplevel):
 
     def _matches(self):
         words = [w for w in self.qv.get().lower().split() if w]
-        out = []
+        more = set()                                  # what the search of the Create page finds as well: things that only its designs or options show
+        if sum(map(len, words)) > 2:
+            from vsg import find
+            got = find.search(self.qv.get())
+            more = {(c, k) for c, L in got["pools"].items() for k in L}
+        out, late = [], []
         for cat, key, label in self.items:
             if self.only_new.get() and (cat, key) not in self.fresh:
                 continue
             hay = f"{cat} {key.replace('_', ' ')} {label} {groups.of(cat, key, label)}".lower()
             if all(_hits(w, hay) for w in words):
                 out.append((cat, key, label))
+            elif (cat, key) in more:
+                late.append((cat, key, label))
+        out += late
         if self.only_new.get():                       # newest update first
             from vsg import whatsnew
             rank = {}

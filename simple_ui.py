@@ -1233,6 +1233,11 @@ class SimpleMode:
         self.s_head_hint.configure(text="every new design fits your search" + (" and moves" if V is not None else ""))
         self._simple_next()
 
+    def _found_words(self):
+        """The words of the search that is on."""
+        got = getattr(self, "s_found", None)
+        return tuple(got["words"]) if got and not got.get("countries") else ()
+
     def _find_end(self):
         """Another category was picked: the search is over."""
         if getattr(self, "s_found", None) or self.s_find.get():
@@ -1275,7 +1280,11 @@ class SimpleMode:
             style = self._shuffle_pick([s["category"]], None, styles=styles)[1]
         else:
             style = styles[0]
-        return s, style, random.randrange(10 ** 6, 10 ** 7)
+        seed = random.randrange(10 ** 6, 10 ** 7)
+        if s.get("must"):                    # a search for "hand": of all that the style can show, the hand
+            from vsg import find
+            s["params"] = find.dress(s["category"], style, s["must"], s["params"], seed)
+        return s, style, seed
 
     def _pf_fill(self):
         """Top the queue up to PREFETCH designs. They are drawn in background processes when possible (the window stays
@@ -2801,7 +2810,11 @@ class SimpleMode:
         items = []
         for _ in range(k):
             sv = self._simple_settings(cat=ANYTHING if self.s_cat.get() == ANYTHING else None) if mixed else self._simple_settings()
-            items.append({"s": sv, "style": random.choice(sv["styles"]), "seed": random.randrange(10 ** 6, 10 ** 7)})
+            style, seed = random.choice(sv["styles"]), random.randrange(10 ** 6, 10 ** 7)
+            if sv.get("must") and not isinstance(sv["must"], dict):
+                from vsg import find
+                sv["params"] = find.dress(sv["category"], style, sv["must"], sv["params"], seed)
+            items.append({"s": sv, "style": style, "seed": seed})
         return self._with_moves(items, self._video_opt())
 
     def _s_n(self):
@@ -2827,8 +2840,9 @@ class SimpleMode:
         self.pb["maximum"], self.pb["value"] = n, 0
         if self.s_cat.get() in (ANYTHING, FAVORITES):
             rp.place = ""
+            words = self._found_words()
             job = lambda: batch.plan_mixed(n, s["mood"], s["season"], None, s["dedupe"], s["out"], self._progress, self.stop_flag.is_set,
-                                           rp=rp, mix=mix, cats=self._auto_mix(), rand_size=s["rand_size"])
+                                           rp=rp, mix=mix, cats=self._auto_mix(), rand_size=s["rand_size"], words=words)
         else:
             job = lambda: batch.plan(s["category"], s["styles"], n, s["W"], s["H"], s["mood"], s["season"], None, True, s["dedupe"],
                                      s["out"], self._progress, self.stop_flag.is_set, rp=rp, mix=mix, rand_size=s["rand_size"])
@@ -2852,11 +2866,11 @@ class SimpleMode:
         if self.s_found and self.s_found.get("countries"):
             rp.countries = self.s_found["countries"]
         mix = self.s_mixit.get()
-        vopt, cm = self._video_opt(), self._auto_mix()
+        vopt, cm, words = self._video_opt(), self._auto_mix(), self._found_words()
         if self._run_bg(lambda: self._then_videos(batch.run_mixed(n, s["mood"], s["fmt"], s["out"], True, None, self._progress,
                                                                   self.stop_flag.is_set, s["dedupe"], s["season"], s["sites"], rp,
                                                                   s["split_icons"], False, s["formats"], mix,
-                                                                  cats=cm, rand_size=s["rand_size"]), out, vopt, s["out"]),
+                                                                  cats=cm, rand_size=s["rand_size"], words=words), out, vopt, s["out"]),
                         "Making designs…"):
             what = f"for “{self.s_found['query']}”" if self.s_found else "from your favorites" if self.s_cat.get() == FAVORITES and self.s_favs else "from random categories"
             self.s_status.configure(text=f"Making {n} designs {what}… you can keep browsing meanwhile.")
