@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.350.0
+
+- **Seven pictures behind airbrushed letters** (Bling lettering, Airbrushed T-shirt lettering, option "Behind them"): a lowrider on gold wire wheels, hot rod flames, red roses, angel wings with a halo, planets and stars, an 80s checkerboard with shapes, and a shore at sunset. Each brings words of its own, and in videos they are sprayed on before the word.
+- Round bubble letters come up in this style, too. Designs that you have saved stay as they are.
+
 ## 1.349.0
 
 - **Customer pack.** Sites & output > "Customer pack" writes one ZIP you can sell or hand over: SVG, EPS, PDF and PNG in their own folders, readable names with numbers ("02 Colorful 3D Flower"), a picture of everything in it, and a read-me that says which file is for what and how to change colors.

@@ -5,6 +5,7 @@ import random
 
 import numpy as np
 
+from . import airscenes
 from .core import Doc, Path, Shape, mix, polygon
 from .geoart import AND, SUB, _clip
 from .metalfin import bounds, move, off
@@ -12,7 +13,7 @@ from .overprint import SC, _to_path
 
 TAU, F = math.tau, np.float32
 LOOKS = {"auto": "Random", "fade": "Two color fade", "rainbow": "Rainbow fade", "chrome": "Sprayed chrome", "pen": "Black script on a glow", "ice": "White tops, deep feet", "neon": "Glowing outline"}
-BACKS = {"auto": "Random", "bubbles": "Bubbles", "rays": "Burst of rays", "halo": "Ring of spray", "cloud": "Cloud", "splash": "Two color splash", "beach": "Sunset with palms", "heart": "Big heart", "none": "Nothing"}
+BACKS = {"auto": "Random", "bubbles": "Bubbles", "rays": "Burst of rays", "halo": "Ring of spray", "cloud": "Cloud", "splash": "Two color splash", "beach": "Sunset with palms", "heart": "Big heart", **airscenes.BACKS, "none": "Nothing"}
 CLOTHS = {"auto": "Random", "white": "White shirt", "heather": "Heather grey shirt", "black": "Black shirt", "cream": "Cream canvas", "pink": "Pink shirt", "sky": "Light blue shirt"}
 COLORS = {"auto": "Random", "candy": "Pink and yellow", "grape": "Pink and purple", "ocean": "Blue and turquoise", "lime": "Lime and teal", "fire": "Yellow, orange, red", "sunset": "Orange, pink, purple", "berry": "Turquoise and magenta", "royal": "Purple and blue"}
 OPTIONS = (("bling_air",), [("ab_look", "Letters", LOOKS), ("ab_back", "Behind them", BACKS), ("ab_cloth", "Sprayed on", CLOTHS), ("ab_color", "Colors", COLORS)])
@@ -36,7 +37,7 @@ class Spray:
         o.w, o.h = round(doc.width * o.k), round(doc.height * o.k)
         Y, X = np.mgrid[0:o.h, 0:o.w].astype(F)
         o.X, o.Y = (X + 0.5) / o.k, (Y + 0.5) / o.k
-        o.n = 0
+        o.n, o.rose, o.edge = 0, None, False                                  # edge: paint may run off the page (since word set 42)
 
     def cover(o, P):
         """Where the polygons (in clipper's measures) lie."""
@@ -63,6 +64,10 @@ class Spray:
         A = np.clip(A, 0, 1).astype(F)
         back = (0.5 / o.k, 0.5 / o.k, 1 / o.k)
         if within is not None:
+            if o.edge:                                                        # where it lies thick, in one piece
+                p = _path(_over(np.pad(A * np.clip(within * 1.02, 0, 1), 1), full), (back[0] - back[2], back[1] - back[2], back[2]))
+                if p is not None:
+                    o.doc.add(layer, Shape(p, evenodd=True, fill=c))
             A = A * (within > 0.995)
         elif ground is not None:
             for i in range(1, 15):
@@ -70,7 +75,7 @@ class Spray:
                 if p is not None:
                     o.doc.add(layer, Shape(p, evenodd=True, fill=mix(ground, c, i / 15)))
         else:
-            p = _path(_over(A, full), back)
+            p = _path(_over(A, full), back) if not o.edge else _path(_over(np.pad(A, 1), full), (back[0] - back[2], back[1] - back[2], back[2]))
             if p is not None:
                 o.doc.add(layer, Shape(p, evenodd=True, fill=c))
         q = 0.56 * grain * o.m
@@ -185,6 +190,9 @@ def _palm(x, y, h, lean, g):
 
 def _behind(S, kind, C, ground, box, g, glow):
     """What was sprayed before the letters. box: where they are."""
+    if kind in airscenes.DRAW:
+        S.edge = True
+        return airscenes.DRAW[kind](S, C, ground, box, g, glow)
     doc, m = S.doc, S.m
     W, H = doc.width, doc.height
     x0, y0, x1, y1 = box
@@ -369,10 +377,16 @@ def _make(rng, W, H):
     look = B._pick("ab_look", rng.choice(["fade"] * 4 + ["ice"] * 3 + ["chrome"] * 3 + ["rainbow", "rainbow", "pen", "pen", "pen", "neon"]))
     look = look if look in LOOKS and look != "auto" else "fade"
     back = B._pick("ab_back", rng.choice(["bubbles"] * 4 + ["rays"] * 3 + ["halo"] * 4 + ["cloud", "cloud", "splash", "splash", "beach", "heart"]))
+    new = p.word_set >= airscenes.SINCE
+    if new and p.ab_back == "auto" and rng.random() < 0.52:
+        back = rng.choice(["lowrider"] * 3 + ["flames"] * 2 + ["roses"] * 3 + ["wings"] * 2 + ["space"] * 2 + ["shapes"] * 2 + ["shore"] * 2)
+        params.note(ab_back=back)
     back = back if back in BACKS and back != "auto" else "halo"
     if back == "beach" and p.ab_look == "auto" and look == "pen":
         look = "fade"
     cloth = {"white": "white", "light": "white", "dark": "black"}.get(p.background) or rng.choice(["white"] * 6 + ["heather"] * 4 + ["black"] * 3 + ["cream", "pink", "sky"])
+    if new and back in airscenes.DRAW and p.background not in ("white", "light", "dark"):
+        cloth = rng.choice({"flames": ["black"] * 3 + ["white"], "space": ["black"] * 3 + ["white", "heather"], "wings": ["sky", "sky", "white", "pink", "black"], "shapes": ["white", "white", "heather", "pink"], "lowrider": ["white", "white", "heather", "cream", "sky"]}.get(back, ["white", "white", "heather", "cream"]))
     cloth = B._pick("ab_cloth", "black" if look == "neon" and rng.random() < 0.8 else cloth)
     cloth = cloth if cloth in CLOTH else "white"
     color = B._pick("ab_color", rng.choice([q for q in INK]))
@@ -384,9 +398,11 @@ def _make(rng, W, H):
         C = [*q, mix(q[1], q[2], 0.5), q[1]]
     lines, typed = B._lines(rng, 3)
     if not typed:
-        lines = [rng.choice(SAY)] if rng.random() < 0.75 else lines
+        lines = [rng.choice(airscenes.SAY.get(back, SAY))] if back in airscenes.DRAW or rng.random() < 0.75 else lines
     fonts_ = {"pen": ["kaushan", "kaushan", "pacifico", "lobster"]}.get(look, ["lobster", "lobster", "shrikhand", "shrikhand", "pacifico", "kaushan"])
     L = B.Look()
+    if new and look != "pen":
+        fonts_ = [*fonts_, "fredoka"]
     L.font = B._pick("bl_font", rng.choice(fonts_))
     L.bend, L.arch, L.lt = B._pick("bl_bend", rng.choice(["rise", "straight", "straight", "arc", "wave"])), 0.55, {"kaushan": 0.014, "pacifico": 0.006}.get(L.font, 0.0)
     L.bend = L.bend if L.bend != "bridge" else "arc"
@@ -400,6 +416,9 @@ def _make(rng, W, H):
     k = min(1.25, B.size())
     w, h = min(0.92 * W, 0.78 * W * k), min(0.80 * H, 0.60 * H * k)
     box = (W / 2 - w / 2, H / 2 - h / 2, W / 2 + w / 2, H / 2 + h / 2)
+    if back in airscenes.DRAW:
+        box = airscenes.room(back, W, H, k)
+        w, h = box[2] - box[0], box[3] - box[1]
     said = title if len(title) > 1 else B._wrap(title[0], w / h)
     G = B._stack(rng, title[0], L, box, said)
     tilt = math.radians(rng.choice([-7, -6, -5, -4, 0])) if not B._own(rng) else 0
@@ -425,10 +444,10 @@ def _make(rng, W, H):
     B.thin.drawing(doc)
     word = "Custom Logo" if B._own(rng) else " ".join(title)
     what = {"fade": "Color Fade", "rainbow": "Rainbow Fade", "chrome": "Sprayed Chrome", "pen": "Black Script", "ice": "Soft Fade", "neon": "Neon Glow"}[look]
-    behind = {"bubbles": "With Bubbles", "rays": "Over a Burst of Rays", "halo": "in a Ring of Spray", "cloud": "on a Cloud", "splash": "Over a Color Splash", "beach": "Before a Sunset With Palms", "heart": "on a Big Heart", "none": "on a Shirt"}[back]
+    behind = {"bubbles": "With Bubbles", "rays": "Over a Burst of Rays", "halo": "in a Ring of Spray", "cloud": "on a Cloud", "splash": "Over a Color Splash", "beach": "Before a Sunset With Palms", "heart": "on a Big Heart", **airscenes.NAMES, "none": "on a Shirt"}[back]
     title_ = f"{word} Airbrush Lettering, {what} {behind}, 90s Airbrushed T Shirt Style, Retro Boardwalk Script Typography"
     inf = B._out("bling_air", f"{word} Airbrush Lettering", title_, [f"{word} Airbrush Art", "90s Airbrush T Shirt", "Airbrushed Name Design"], f"{word} sprayed as on a T-shirt from the boardwalk.",
-                 ["airbrush", "90s", "t shirt design", "lettering", "typography", "retro", "graffiti", "spray paint", "y2k", "street style", "script", "glow", {"beach": "beach", "heart": "love"}.get(back, "boardwalk"), *[q.lower() for q in word.split() if len(q) > 2]], [C[0], C[1], C[2]], doc.background)
+                 ["airbrush", "90s", "t shirt design", "lettering", "typography", "retro", "graffiti", "spray paint", "y2k", "street style", "script", "glow", {"beach": "beach", "heart": "love", **airscenes.TAGS}.get(back, "boardwalk"), *[q.lower() for q in word.split() if len(q) > 2]], [C[0], C[1], C[2]], doc.background)
     return doc, inf
 
 

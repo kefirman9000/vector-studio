@@ -455,6 +455,13 @@ ab_back|cloud|0.45|bling_air|cloud
 ab_back|splash|0.45|bling_air|splash
 ab_back|beach|0.45|bling_air|palms sunset
 ab_back|heart|0.45|bling_air|heart
+ab_back|lowrider|0.45|bling_air|lowrider
+ab_back|flames|0.45|bling_air|flames hot rod
+ab_back|roses|0.45|bling_air|roses
+ab_back|wings|0.45|bling_air|angel halo wings
+ab_back|space|0.45|bling_air|planets stars
+ab_back|shapes|0.45|bling_air|checkerboard
+ab_back|shore|0.45|bling_air|shore sunset
 ab_cloth|white|0.9|bling_air|shirt
 ab_cloth|heather|0.9|bling_air|heather shirt
 ab_cloth|black|0.9|bling_air|shirt
