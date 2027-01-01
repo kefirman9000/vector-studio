@@ -94,9 +94,30 @@ _last = contextvars.ContextVar("vector_studio_fonts_last", default=None)   # (ke
 _cache = {}
 
 
+def _fetch(key):
+    """On the phone page the Japanese letters (a megabyte each) are only downloaded when they are wanted."""
+    import os
+    import sys
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fontdata", key + ".py")
+    if sys.platform != "emscripten" or os.path.exists(path):
+        return
+    from js import XMLHttpRequest
+    from .version import __version__
+    q = XMLHttpRequest.new()
+    q.open("GET", f"../vsg/fontdata/{key}.py?v={__version__}", False)
+    q.send(None)
+    if q.status != 200:
+        raise OSError("The Japanese letters could not be downloaded. Check the connection and try again.")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(q.responseText)
+    importlib.invalidate_caches()
+
+
 def font(key):
     m = _cache.get(key)
     if m is None:
+        if key.startswith("jp_"):
+            _fetch(key)
         m = importlib.import_module(f".fontdata.{key}", __package__)
         m._paths = {}
         _cache[key] = m
@@ -145,7 +166,7 @@ def active():
 def used_kinds():
     """Font kinds actually drawn in the design being built (for keywords)."""
     u = _used.get()
-    return sorted({FONTS[k][1] for k in u}) if u else []
+    return sorted({FONTS[k][1] for k in u if k in FONTS}) if u else []
 
 
 def used_fonts():

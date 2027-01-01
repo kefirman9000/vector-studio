@@ -68,4 +68,7 @@ def on():
 
 def plus(own, more):
     """What there was, and since word set 41 what is new."""
+    from . import japanese
+    if japanese.on():
+        return japanese.pool(more)
     return [*own, *(q for q in more if q not in own)] if on() else own

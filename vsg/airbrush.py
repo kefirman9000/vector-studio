@@ -5,7 +5,7 @@ import random
 
 import numpy as np
 
-from . import airscenes
+from . import airscenes, japanese
 from .core import Doc, Path, Shape, mix, polygon
 from .geoart import AND, SUB, _clip
 from .metalfin import bounds, move, off
@@ -398,7 +398,7 @@ def _make(rng, W, H):
         C = [*q, mix(q[1], q[2], 0.5), q[1]]
     lines, typed = B._lines(rng, 3)
     if not typed:
-        lines = [rng.choice(airscenes.SAY.get(back, SAY))] if back in airscenes.DRAW or rng.random() < 0.75 else lines
+        lines = lines if japanese.has(lines[0]) else [rng.choice(airscenes.SAY.get(back, SAY))] if back in airscenes.DRAW or rng.random() < 0.75 else lines
     fonts_ = {"pen": ["kaushan", "kaushan", "pacifico", "lobster"]}.get(look, ["lobster", "lobster", "shrikhand", "shrikhand", "pacifico", "kaushan"])
     L = B.Look()
     if new and look != "pen":
@@ -442,7 +442,7 @@ def _make(rng, W, H):
         doc.layers = [e for e in doc.layers if e[0] != n]
     B._reach(doc, W, H)
     B.thin.drawing(doc)
-    word = "Custom Logo" if B._own(rng) else " ".join(title)
+    word = "Custom Logo" if B._own(rng) else japanese.english(" ".join(title))
     what = {"fade": "Color Fade", "rainbow": "Rainbow Fade", "chrome": "Sprayed Chrome", "pen": "Black Script", "ice": "Soft Fade", "neon": "Neon Glow"}[look]
     behind = {"bubbles": "With Bubbles", "rays": "Over a Burst of Rays", "halo": "in a Ring of Spray", "cloud": "on a Cloud", "splash": "Over a Color Splash", "beach": "Before a Sunset With Palms", "heart": "on a Big Heart", **airscenes.NAMES, "none": "on a Shirt"}[back]
     title_ = f"{word} Airbrush Lettering, {what} {behind}, 90s Airbrushed T Shirt Style, Retro Boardwalk Script Typography"

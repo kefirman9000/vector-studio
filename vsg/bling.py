@@ -21,7 +21,7 @@ import random
 import numpy as np
 import pyclipper as pc
 
-from . import blingmore, blingpaint, blingwords, drank, emblems, fonts, goldhead, iris, jewel, jewels, moneyrain, orbs, ownlogo, params, plate, realstones, shine, picks, slang, thin, walls, wordbank as _wb
+from . import blingmore, blingpaint, blingwords, drank, emblems, fonts, goldhead, iris, japanese, jewel, jewels, moneyrain, orbs, ownlogo, params, plate, realstones, shine, picks, slang, thin, walls, wordbank as _wb
 from .core import Doc, Shape, circle, hex_to_rgb, luminance, mix, polygon, subpaths
 from .geoart import AND, SUB, _clip, _grad, _out, _page
 from .geoart11 import _steps
@@ -42,7 +42,7 @@ EDGES = {"auto": "Random", "black": "Black border", "full": "Full background", "
 SET = {"none": "Off", "auto": "Random", "diamonds": "Packed round stones", "iced": "Iced out: thousands of tiny stones", "baguette": "Long cut stones", "princess": "Square cut stones, side by side", "clusters": "Large and small stones", "chrome": "Black chrome", "steel": "Brushed steel with a hot light", "leaf": "Speckled metal, brushed where it shines", "halves": "Half stones, half brushed metal", **blingpaint.FACES, **iris.FACES, "fine": "Fine sparkling glitter", "glitter": "Glitter mosaic (big pieces)", "polished": "Polished metal", "candy": "Candy paint", "flames": "Airbrushed flames", "leopard": "Leopard print", "liquid": "Liquid metal", "horizon": "Two-tone chrome", "brushed": "Brushed metal, light streaks", "studs": "Single stones on metal", "lava": "Black with glowing cracks", "bulbs": "Light bulbs"}      # for metal logos (bling_on)
 LEANS = {"auto": "Random", "down": "Straight down", "left": "Down to the left", "right": "Down to the right", "deep": "Deep, to one point", **jewels.FACES}
 OPTIONS = ((("bling_diamond", "bling_glitter", "bling_tour", "bling_cover", "bling_chain", "bling_gold", "bling_medal", "bling_duo", "bling_sign", "bling_tags", "bling_label", "bling_pour", "bling_plate", "bling_lines", "bling_halves", "bling_giant", "bling_love", *blingmore.STYLES),
-            [("bl_plate", "Shape of the gold plate", plate.CUTS), ("bl_syrup", "Syrup", drank.KINDS), ("bl_clear", "Syrup: thick or clear", drank.CLEAR), ("bl_drank", "Syrup: color", drank.COLOURS), ("bl_cups", "Syrup: the cup", drank.CUPS), ("bl_blobs", "Syrup: how heavy", drank.BLOBS), ("bl_drips", "Syrup: how far it runs", drank.FAR), ("bl_pours", "Syrup in videos", drank.SHOW), ("bl_ride", "The cup in videos", drank.RIDE), ("bl_face", "The letters are", FACES), ("bl_stone", "Stones", STONES), ("bl_metal", "Metal", METALS), ("bl_border", "Border of the letters", jewel.BORDERS), ("bl_side", "Sides of the letters", SIDES), ("bl_font", "Lettering", FONTS), ("bl_bend", "Shape of the word", BENDS), ("bl_lean", "Block", LEANS), ("bl_back", "Background", BACKS), ("bl_edge", "Edge (covers, skies, diamonds)", EDGES), ("bl_sign", "Sign or emblem", emblems.KINDS), ("bl_rain", "Falling round it", moneyrain.KINDS), ("bl_balls", "Hovering round it", orbs.KINDS), ("bl_more", "And also", orbs.MORE), ("bl_fx", "Light effects", shine.KINDS), ("bl_finish", "Hovering signs are", orbs.things.FINISH)]),)
+            [("bl_plate", "Shape of the gold plate", plate.CUTS), ("bl_syrup", "Syrup", drank.KINDS), ("bl_clear", "Syrup: thick or clear", drank.CLEAR), ("bl_drank", "Syrup: color", drank.COLOURS), ("bl_cups", "Syrup: the cup", drank.CUPS), ("bl_blobs", "Syrup: how heavy", drank.BLOBS), ("bl_drips", "Syrup: how far it runs", drank.FAR), ("bl_pours", "Syrup in videos", drank.SHOW), ("bl_ride", "The cup in videos", drank.RIDE), ("bl_face", "The letters are", FACES), ("bl_stone", "Stones", STONES), ("bl_metal", "Metal", METALS), ("bl_border", "Border of the letters", jewel.BORDERS), ("bl_side", "Sides of the letters", SIDES), ("bl_lang", "Words in", japanese.LANGS), ("bl_jp_font", "Japanese letters", japanese.FACES), ("bl_jp_way", "Japanese runs", japanese.WAYS), ("bl_font", "Lettering", FONTS), ("bl_bend", "Shape of the word", BENDS), ("bl_lean", "Block", LEANS), ("bl_back", "Background", BACKS), ("bl_edge", "Edge (covers, skies, diamonds)", EDGES), ("bl_sign", "Sign or emblem", emblems.KINDS), ("bl_rain", "Falling round it", moneyrain.KINDS), ("bl_balls", "Hovering round it", orbs.KINDS), ("bl_more", "And also", orbs.MORE), ("bl_fx", "Light effects", shine.KINDS), ("bl_finish", "Hovering signs are", orbs.things.FINISH)]),)
 OPTIONS += ((("bling_head",), [*goldhead.OPTIONS, *OPTIONS[0][1]]),)
 #        from the deepest shade to the brightest light
 METAL = {"gold": ["#3E1F04", "#7A4508", "#B87412", "#E8A820", "#FFD95A", "#FFF3B8", "#FFFFFF"], "silver": ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFFFFF"],
@@ -96,11 +96,15 @@ def _lines(rng, most):
     ok = set(fonts.font("arvo").GLYPHS)
     import unicodedata
     clean = lambda s: " ".join("".join(c for c in unicodedata.normalize("NFKD", s).upper() if c in ok or c == " ").split())
-    L = [clean(q) for q in raw.split("/")]
+    L = [japanese.clean(q, clean) for q in raw.replace("／", "/").split("/")]
     L = [q for q in L if q]
     if L and ("/" in raw or most == 1):
         return L[:4], True
     said = bool(L)
+    if japanese.on() and (not said or japanese.has(L[0])):
+        word = L[0] if said else rng.choice(japanese.SAY if rng.random() < 0.93 else japanese.FUNNY)[0]
+        also = japanese.means([word]) if params.get().bl_lang == "both" and most > 1 else ""
+        return [word, also] if also else [word], said
     if not said and params.get().word_set >= 18 and rng.random() < 0.07:
         return [rng.choice(slang.plus(FUNNY, slang.FUNNY))], False
     return [L[0] if L else str(rng.choice(slang.plus(_said(SAY, SOUTH), slang.SAY)))], said
@@ -108,6 +112,8 @@ def _lines(rng, most):
 
 def _wrap(text, wide):
     """In as many lines as fit a page this wide (in heights) best."""
+    if japanese.has(text):
+        return japanese.wrap(text, wide)
     W = text.split()
     best = None
     for n in range(1, min(len(W), 3) + 1):
@@ -128,7 +134,10 @@ def _cuts(m, n):
 # ---------------------------------------------------------------- letters
 def _glyphs(text, key, heavy=0.0):
     """[[rings of a letter]], 1 high (y from 0 at the top to 1 on the line), and how wide it all is."""
-    if key in ("blackletter", "pacifico", "kaushan"):                                                  # nobody can read its capitals in a row
+    if japanese.has(text):
+        key, text = japanese.face(key), text.replace(" ", "")
+        heavy = {"jp_heavy": -0.014, "jp_serif": 0.009}.get(key, 0.0) + (0.5 * heavy if heavy < 0 else 0.0)
+    elif key in ("blackletter", "pacifico", "kaushan"):                                                  # nobody can read its capitals in a row
         text = " ".join(w[:1] + w[1:].lower() for w in text.split(" "))
     S = fonts.text(key, text, 0, 0, 1000, None, "#000000", True)[0]
     out = []
@@ -202,7 +211,7 @@ def _set_to(text, key, box, f, heavy, keep=False, scale=1):
                     z.append((int((x0 + x / w * W) * SC), int((y0 + H * (a_ + (b_ - a_) * (y - lo) / (hi - lo))) * SC)))
             P.append(z)
         out.append(pc.SimplifyPolygons(P, pc.PFT_NONZERO))
-    return _leaning(out, (y0 + y1) / 2), H * sum(f(u / 10)[1] - f(u / 10)[0] for u in range(-10, 11)) / 21
+    return _leaning(out, (y0 + y1) / 2), H * sum(f(u / 10)[1] - f(u / 10)[0] for u in range(-10, 11)) / 21 * japanese.fine(text)
 
 
 def _set(text, key, box, how, a, heavy):
@@ -214,10 +223,10 @@ def _set(text, key, box, how, a, heavy):
     lo, hi = min(ys), max(ys)                           # (tails of a script or a comma)
     x0, y0, x1, y1 = box
     W, H = x1 - x0, y1 - y0
-    f = _bend(how, a)
+    f = _bend(*(japanese.calm(text, how, a) if japanese.has(text) else (how, a)))
     mean = sum(f(u / 10)[1] - f(u / 10)[0] for u in range(-10, 11)) / 21
     k = W / w                                                                 # as wide as the box; as high as it wants to be, or up to a half more
-    h = min(H, k * min(2.3, 1.55 + 0.09 * max(0, len(text) - 6)) / mean)
+    h = min(H, k * (1.18 if japanese.has(text) else min(2.3, 1.55 + 0.09 * max(0, len(text) - 6))) / mean)
     if k * 0.92 > h * mean:                                                   # a short word is not pulled wide
         W = h * mean * w / 0.92
         k = W / w
@@ -237,7 +246,7 @@ def _set(text, key, box, how, a, heavy):
                 z.append((int((cx + u * W / 2) * SC), int((top + h * (a_ + (b_ - a_) * v)) * SC)))
             P.append(z)
         out.append(pc.SimplifyPolygons(P, pc.PFT_NONZERO))
-    return _leaning(out, top + h / 2), h * mean
+    return _leaning(out, top + h / 2), h * mean * japanese.fine(text)
 
 
 def _join(L):
@@ -2028,10 +2037,15 @@ def _stack(rng, text, L, box, said=None):
         return [([P], (d - b) * f / SC * 0.62)]
     lines = said or _wrap(text, (x1 - x0) / (y1 - y0))
     n = len(lines)
-    lens = [max(2.6, len(q) * 0.72) for q in lines]
+    jp = japanese.has(lines[0])
+    if jp and (n == 1 or not japanese.has(lines[-1])) and japanese.down(lines[0], box, L):
+        return _column(lines[0], lines[1:], L, box)
+    lens = [max(1.0 if jp else 2.6, (japanese.size(q) if jp else len(q)) * 0.72) for q in lines]
     want = [1 / q for q in lens]                                              # a short line stands taller
     top = max(want)
     want = [max(q, 0.42 * top) for q in want]
+    if jp:                                                                    # (the English under it stays small)
+        want = [q if japanese.has(s) else 0.24 * max(w_ for w_, z in zip(want, lines) if japanese.has(z)) for q, s in zip(want, lines)]
     gap = 0.075 * (y1 - y0) if n > 1 else 0
     Hs = (y1 - y0) - gap * (n - 1)
     out, y = [], y0
@@ -2060,6 +2074,45 @@ def _stack(rng, text, L, box, said=None):
         T = lambda g: [[(int(((x0 + x1) / 2 + (x / SC - mx) * f) * SC), int(((y0 + y1) / 2 + (y / SC - my) * f) * SC)) for x, y in r] for r in g]
         out = [([T(g) for g in G[0]], G[1] * f) for G in out]
     return out
+
+
+def _column(text, small, L, box):
+    """Japanese down the page, as it is written by hand: in columns, the first one at the right. small: a line of English under it."""
+    x0, y0, x1, y1 = box
+    grow = 0.10 * (y1 - y0) * (not small)                                     # (a column needs its height)
+    y0, y1 = y0 - grow, y1 + grow
+    foot = 0.15 * (y1 - y0) if small else 0.0
+    text = text.replace(" ", "")
+    n = len(text)
+    cols = 1 if n <= 5 else 2 if n <= 10 else 3
+    rows = math.ceil(n / cols)
+    a = min((y1 - y0 - foot) / rows, (x1 - x0) / cols / 1.06)
+    key, out = japanese.face(L.font), []
+    f = fonts.font(key)
+    left, top = (x0 + x1) / 2 + a * 1.06 * (cols / 2 - 0.5), y0 + (y1 - y0 - foot - a * rows) / 2
+    for i, c in enumerate(text):
+        G, _w = _glyphs(c, key, L.lt)
+        if not G:
+            continue
+        P = [r for g in G for r in g]
+        S = fonts.text(key, c, 0, 0, 1000, None, "#000000", True)[0][0].path.bbox()
+        k, adv = a * 0.96 * 0.88 / 1000, f.ADV.get(c, 1000) / 0.88             # from its drawing, 1000 to the height of a letter, to its square
+        cx, cy = left - a * 1.06 * (i // rows), top + a * (i % rows + 0.5)
+        ox, oy = (S[0] + S[2]) / 2, (S[1] + S[3]) / 2
+        lo_x, lo_y = min(x for r in P for x, _ in r), min(y for r in P for _, y in r)
+        hi_x, hi_y = max(x for r in P for x, _ in r), max(y for r in P for _, y in r)
+        turn = c in "ー〜～"                                                   # these stand upright
+        dx, dy = (0.12, -0.12) if c in "ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ、。" else (0.0, 0.0)
+        R = []
+        for r in P:
+            q = [((x - (lo_x + hi_x) / 2) * 1000, (y - (lo_y + hi_y) / 2) * 1000) for x, y in r]
+            q = [(-v, u) for u, v in q] if turn else q
+            R.append([(int((cx + dx * a + u * k) * SC), int((cy + dy * a + v * k) * SC)) for u, v in q])
+        out.append(pc.SimplifyPolygons(R, pc.PFT_NONZERO))
+    done = [(out, a * 0.92 * japanese.fine(text))]
+    if small:
+        done.append(_set(small[0], L.font, (x0, y1 - foot * 0.78, x1, y1), "straight", 1.0, L.lt))
+    return done
 
 
 def _box(W, H, fx, fy, cy=0.5):
@@ -2128,6 +2181,10 @@ def _tell(style, L, word, kind, W, H, doc, extra=()):
     if late:
         thin.drawing(doc)
     nice = word.title()
+    if japanese.has(word):                                                    # (titles for the stock sites are English)
+        extra = [*extra, "japanese", "kanji", "japan"]
+        nice = japanese.english(word)
+        word = nice.upper()
     stone = {"diamond": "Diamond", "canary": "Yellow Diamond", "ruby": "Ruby Red", "emerald": "Emerald Green", "sapphire": "Sapphire Blue", "pink": "Pink Diamond", "purple": "Amethyst Purple", "black": "Black Diamond", "rainbow": "Rainbow Gemstone", "own": "Colored Gemstone"}[L.stone]
     metal = {"gold": "Gold", "silver": "Silver", "rose": "Rose Gold", "black": "Black Steel", "blue": "Blue Steel", "holo": "Holographic", "neon": "Neon Rainbow", "own": "Colored Metal"}[L.metal]
     what = {"diamonds": f"{stone} and {metal}", "baguette": f"Baguette {stone} and {metal}", "glitter": f"{stone} Glitter and {metal}", "fine": f"Sparkling {stone} Glitter and {metal}", "polished": f"Polished {metal}", "candy": f"Candy Paint and {metal}", "flames": f"Hot Rod Flames and {metal}", "leopard": f"Leopard Print and {metal}", **_more(L, stone, metal)}[L.face]
@@ -2222,6 +2279,8 @@ def bling_gold(rng, W, H, pal=None):
 def _three(rng, first=None):
     """An arch, a small line and a big word."""
     lines, typed = _lines(rng, 3)
+    if japanese.has(lines[0]):
+        return list(rng.choice(japanese.TRIPLES)[:3]) if not typed and len(lines) == 1 and rng.random() < 0.7 else lines
     if not typed and params.get().word_set >= 18 and rng.random() < 0.10:
         return list(rng.choice(slang.plus(FUNNY_3, slang.FUNNY_3)))
     if len(lines) == 1:

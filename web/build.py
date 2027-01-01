@@ -23,7 +23,7 @@ def build():
     for dirpath, dirs, names in os.walk(src):
         dirs[:] = sorted(d for d in dirs if d != "__pycache__")
         for f in sorted(names):
-            if not f.endswith(".py") or f in ("flagdata2.py", "brickparts.py", "brickfree_data.py"):         # 4 MB of state and city flags: only in the PC app, like the sizes of the bricks for imported builds
+            if not f.endswith(".py") or f in ("flagdata2.py", "brickparts.py", "brickfree_data.py") or f.startswith("jp_"):         # 4 MB of state and city flags: only in the PC app, like the sizes of the bricks for imported builds
                 continue
             full = os.path.join(dirpath, f)
             rel = os.path.relpath(full, ROOT).replace(os.sep, "/")

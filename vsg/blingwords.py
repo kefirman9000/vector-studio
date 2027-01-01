@@ -6,7 +6,7 @@ import random
 
 import pyclipper as pc
 
-from . import params, realstones
+from . import japanese, params, realstones, slang
 from .overprint import SC
 
 BACKS = ["black"] * 5 + ["night", "smoke", "white", "gold", "fire", "rays", "burst", "storm"]
@@ -131,7 +131,8 @@ def bling_giant(rng, W, H, pal=None):
             first = i > 0
             lines = [words[i], " ".join(words[:i] + words[i + 1:])]
         elif not typed:
-            lines = [lines[0], rng.choice([q for q in B.SMALL if q != "THE"])]
+            first = japanese.has(lines[0])                                    # ("the real ..", "our ..": in Japanese this comes first)
+            lines = [lines[0], rng.choice(japanese.pool(slang.SMALL) if japanese.has(lines[0]) else [q for q in B.SMALL if q != "THE"])]
     doc = B._begin(W, H)
     glow = B._behind(doc, rng, L.back, W, H, L)
     both = len(lines) > 1

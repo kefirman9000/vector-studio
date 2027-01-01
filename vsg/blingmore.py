@@ -7,7 +7,7 @@ import random
 import pyclipper as pc
 
 from . import blingpaint as paint
-from . import params
+from . import japanese, params
 from .blingwords import BACKS, FONTS, GEMS, _done, _shift
 from .core import mix
 from .overprint import SC
@@ -80,7 +80,7 @@ def bling_script(rng, W, H, pal=None):
     glow = B._behind(doc, rng, L.back, W, H, L)
     box = B._box(W, H, 0.80, 0.56, 0.45)
     G = B._stack(rng, lines[0], K, box, lines if len(lines) > 1 else None)
-    if G and not B._own(rng):
+    if G and not B._own(rng) and not japanese.has(lines[0]):                  # (no swash under kanji)
         last, h = G[-1]
         R = [q for g in last for r in g for q in r]
         x0, x1, low = min(q[0] for q in R) / SC, max(q[0] for q in R) / SC, max(q[1] for q in R) / SC
@@ -186,6 +186,8 @@ def bling_lens(rng, W, H, pal=None):
     from . import bling as B
     L = B._look(rng, ["chrome", "chrome", "leaf", "diamonds", "diamonds", "tread", "marble", "liquid"], ["gold", "gold", "gold", "silver", "silver", "rose"], ["bebas", "montserrat_bold", "arvo", "arvo", "abril"], ["straight"], ["down", "deep", "left", "right"], BACKS, ["diamond"] * 7 + GEMS)
     lines = B._three(rng)
+    if japanese.has(lines[0]) and not params.get().word.strip():              # (short ones: they are bent a good deal here)
+        lines = list(rng.choice([q for q in japanese.TRIPLES if len(q[0]) < 3])[:3])
     if len(lines) == 1:
         w = lines[0].split()
         lines = [w[0], " ".join(w[1:-1]) or w[-1], w[-1]] if len(w) > 2 else lines
@@ -200,7 +202,7 @@ def bling_lens(rng, W, H, pal=None):
     w = min(0.84 * W, 1.42 * H)
     h = min(0.82 * H, 0.70 * w)
     cx, cy = W / 2, 0.49 * H
-    a, b = 0.415 * w, 0.185 * h                                               # the oval
+    a, b = 0.415 * w, (0.110 if japanese.has(lines[0]) else 0.185) * h                                               # the oval
     top, foot = cy - h / 2, cy + h / 2
     gap = 0.050 * h
     oval = lambda x: (b + gap) * math.sqrt(max(0.0, 1 - min(1.0, abs(x) / (1.13 * a)) ** 2))
@@ -211,7 +213,7 @@ def bling_lens(rng, W, H, pal=None):
         tall = y1 - y0
         f = (lambda u: (flare * (1 - u * u) / tall, 1 - (oval(u * w / 2) + 0.022 * h) / tall)) if up else (lambda u: ((oval(u * w / 2) + 0.022 * h) / tall, 1 - flare * (1 - u * u) / tall))
         G, q = B._set_to(text, L.font, (cx - w / 2, y0, cx + w / 2, y1), f, L.lt)
-        return G, 0.42 * h
+        return G, 0.42 * h * japanese.fine(text)
     P = [flat([(cx + a * math.cos(TAU * i / 160), cy + b * math.sin(TAU * i / 160)) for i in range(160)])]
     K = _shift(L, rng.choice([q for q in ("marble", "candy", "chrome", "chrome") if q != L.face]), rng) if params.get().bl_face in ("auto", "") else copy.copy(L)
     K.border, K.rim, K.spark = rng.choice(["stones", "duo", "beads"]), 0.030, 0.6
@@ -241,7 +243,7 @@ def bling_initial(rng, W, H, pal=None):
     words = " ".join(lines).split()
     doc = B._begin(W, H)
     glow = B._behind(doc, rng, L.back, W, H, L)
-    if B._own(rng) or len(words[0]) < 3:
+    if B._own(rng) or len(words[0]) < 3 or japanese.has(words[0]) and (len(words[0]) > 4 or words[0][0] in "一二三上下大天"):
         for letters, h in B._stack(rng, lines[0], L, B._box(W, H, 0.84, 0.64, 0.48), lines if len(lines) > 1 else None):
             B._word(doc, rng, letters, L, h, W, H)
         return _done(doc, rng, L, glow, W, H, "bling_initial", "Custom Logo" if B._own(rng) else " ".join(lines), "Letters", ["emblem"])
@@ -270,7 +272,7 @@ def bling_initial(rng, W, H, pal=None):
     put = lambda G: [B.move(g, d, 0) for g in G]
     for (letters, q), K in parts:
         B._word(doc, rng, put(letters), K, q, W, H)
-    B._word(doc, rng, put(big[0]), L, 0.62 * tall, W, H)
+    B._word(doc, rng, put(big[0]), L, 0.62 * tall * japanese.fine(first), W, H)
     return _done(doc, rng, L, glow, W, H, "bling_initial", " ".join(words), "Giant First Letter", ["initial", "monogram", "emblem"])
 
 
@@ -281,7 +283,7 @@ def bling_floor(rng, W, H, pal=None):
     lines, typed = B._lines(rng, 2)
     if len(lines) == 1 and not B._own(rng):
         q = lines[0].split()
-        lines = [" ".join(q[:-1]), q[-1]] if len(q) > 1 else [lines[0]] + ([] if typed else [rng.choice([s for s in B.BIG if s not in lines[0]])])
+        lines = [" ".join(q[:-1]), q[-1]] if len(q) > 1 else [lines[0]] + ([] if typed else [rng.choice([s for s in (["東京", "大阪", "最高", "伝説"] if japanese.has(lines[0]) else B.BIG) if s not in lines[0]])])
     doc = B._begin(W, H)
     glow = B._behind(doc, rng, L.back, W, H, L)
     two = len(lines) > 1 and not B._own(rng)
@@ -305,7 +307,7 @@ def bling_floor(rng, W, H, pal=None):
         y0 = foot + 0.10 * h + 0.06 * h
         sag = 0.72 * rise
         text = " ".join(lines[1:]) if len(lines) == 2 else lines[-1]
-        ww = min(wide, 0.30 * t * len(text) * 3.2)
+        ww = min(wide, 0.30 * t * len(text) * (5.6 if japanese.has(text) else 3.2))
         letters, _q = B._set_to(text, rng.choice([L.font, "bebas", "montserrat_bold"]) if L.font != "blackletter" else "montserrat_bold", (-0.5, 0, 0.5, 1), lambda u: (0.0, 1.0), L.lt + 0.006, scale=1000)
         cx = W / 2
 
@@ -313,7 +315,7 @@ def bling_floor(rng, W, H, pal=None):
             u, v = x / 1000, y / 1000
             v = v ** 1.25
             return cx + u * ww * (0.64 + 0.36 * v), y0 + t * v - sag * (1 - 4 * u * u) * (1 - 0.75 * v)
-        B._word(doc, rng, _map(letters, lay), N, 0.62 * t, W, H)
+        B._word(doc, rng, _map(letters, lay), N, 0.62 * t * japanese.fine(text), W, H)
     return _done(doc, rng, L, glow, W, H, "bling_floor", "Custom Logo" if B._own(rng) else " ".join(lines), "Standing Word and a Line Lying on the Floor", ["perspective", "headline", "metallic"])
 
 

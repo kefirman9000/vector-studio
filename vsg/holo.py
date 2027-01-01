@@ -6,6 +6,7 @@ import random
 
 import numpy as np
 
+from . import japanese
 from .core import Doc, Path, Shape, mix, polygon
 from .geoart import AND, SUB, _clip
 from .metalfin import bounds, off
@@ -332,6 +333,9 @@ def _make(rng, W, H):
     lines, typed = B._lines(rng, 3)
     if not typed:
         lines = [rng.choice(SAY)] if rng.random() < 0.85 else lines
+        if japanese.on():
+            q = rng.choice(japanese.CUTE)
+            lines = list(q) if params.get().bl_lang == "both" else [q[0]]
     late = p.word_set >= SINCE
     foil, page, stick, behind, hearty = news(p, g, foil, page, stick, late)
     doc = Doc(W, H, PAGE[page][1])
@@ -450,7 +454,7 @@ def _make(rng, W, H):
         doc.layers = [e for e in doc.layers if e[0] != n]
     B._reach(doc, W, H)
     B.thin.drawing(doc)
-    word = "Custom Logo" if B._own(rng) else " ".join(lines).title().replace("'S", "'s")
+    word = "Custom Logo" if B._own(rng) else japanese.english(" ".join(lines).title().replace("'S", "'s"))
     what = WHAT[foil]
     title = f"{word} {what} Balloon Lettering, Inflated 3D Foil Letters{' With Stickers' if stick not in ('none', *FOILY) else {'balloons': ' With Heart Balloons', 'things': ' With Foil Hearts'}.get(stick, ' With Foil Icons') if stick != 'none' else ''}, Y2K Aesthetic Typography"
     inf = B._out("bling_holo", f"{word} {what} Balloon Lettering", title, [f"{word} Y2K Lettering", f"{what} Balloon Letters", "Inflated 3D Typography"], f"{word} in shiny inflated foil letters.",
