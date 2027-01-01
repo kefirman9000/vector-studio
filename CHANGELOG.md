@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.354.0
+
+- **Phone page: a link to every genre.** The new 🔗 button sends a link that opens right on a genre, if wanted with one style or with the words already typed in. The address in the browser always names the genre on screen too, and short ones work: `#bling`, `#graffiti`, `#metal`.
+- Phone page: the word box of the bling lettering says that it takes a name, a word or a phrase, and the genre and style lists have more room.
+
 ## 1.353.0
 
 - **Clear diamonds.** The diamonds that hover round bling letters are cut like real ones: light bends in them, the page is seen through them, and there is no line round them. The stones in the letters are new too, and in videos their facets flash as the word turns.

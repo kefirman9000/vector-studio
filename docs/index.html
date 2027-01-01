@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Vector Studio Swipe</title>
+<meta name="description" content="Make wallpapers and art on your phone: pick a genre, type a name or a phrase, swipe.">
+<meta property="og:title" content="Vector Studio">
+<meta property="og:description" content="Make wallpapers and art on your phone: pick a genre, type a name or a phrase, swipe.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -28,7 +31,8 @@
   #headBar { flex:0 0 100%; display:flex; flex-wrap:wrap; gap:8px; }
   #headBar select { flex:1 1 0; min-width:0; }
   #headBar #headMode { flex:0 0 100%; }
-  #findBar { order:-1; flex:0 0 100%; display:flex; align-items:center; position:relative; margin:0; }
+  #bLink, #menu { order:-1; }                              /* beside the search, so that the two lists have room for their names */
+  #findBar { order:-2; min-width:0; flex:1 1 calc(100% - 112px); display:flex; align-items:center; position:relative; margin:0; }
   #find { flex:1; min-width:0; height:42px; font-size:16px; color:var(--ink); background:var(--card); border:1px solid #2a2f3a; border-radius:21px; padding:0 84px 0 16px; outline:none; -webkit-appearance:none; appearance:none; }
   #find:focus { border-color:var(--acc); }
   #find::-webkit-search-cancel-button { display:none; }
@@ -217,6 +221,7 @@
   <select id="style" style="max-width:34%"></select>
   <button class="iconbtn" id="bBrowse" aria-label="Browse many designs"></button>
   <button class="iconbtn walls-only" id="bWalls" aria-label="My wallpapers">♥</button>
+  <button class="iconbtn" id="bLink" aria-label="Send a link to this genre">🔗</button>
   <button class="iconbtn" id="menu" aria-label="Settings">⚙</button>
   <div id="headBar" hidden><select id="headMode" aria-label="What the head looks like"></select></div>
   <div id="finBar" hidden><select id="finish" aria-label="Liquid finish"><option value="auto">Any finish</option><option value="flat">Flat color bands</option><option value="candy">Glossy candy</option><option value="chrome">Liquid metal</option><option value="foil">Puffed metal foil</option><option value="smooth">Smooth gradient</option><option value="dots">Dithered dots</option><option value="inks">Overprinted CMYK ink</option><option value="neon">Neon lines</option></select></div>
@@ -275,6 +280,13 @@
   <h3>My wallpapers <button class="x" data-close>✕</button></h3>
   <div class="hint" id="wallNote"></div>
   <div id="wallGrid"></div>
+</div>
+<div class="sheet" id="linkSheet">
+  <h3>Send a link <button class="x" data-close>✕</button></h3>
+  <div class="lab">Opens on</div><select id="lkCat" aria-label="Genre that the link opens on" style="width:100%"></select>
+  <div class="chips" id="lkMore" style="margin-top:10px"></div>
+  <input id="lkUrl" readonly aria-label="The link" style="width:100%; margin-top:12px; background:var(--card); color:var(--dim); border:1px solid #2a2f3a; border-radius:10px; padding:9px 12px; font-size:14px">
+  <div class="row" style="margin-top:10px"><button class="btn" id="lkShare">Share</button><button class="btn" id="lkCopy">Copy link</button></div>
 </div>
 <div class="sheet" id="setSheet">
   <h3>Settings <button class="x" data-close>✕</button></h3>
@@ -582,6 +594,8 @@ worker.onmessage = (e) => {
 worker.onerror = (e) => { vsLog("worker error: " + (e.message || "worker.js failed to load")); $("ltext").textContent = "Couldn't start: " + (e.message || "worker.js failed to load"); };
 worker.postMessage({ type: "init" });
 
+let started = false;
+const sayWord = () => { $("word").placeholder = $("cat").value === "Bling lettering" ? "Name, word or phrase" : "Type your own word (or leave empty)"; };
 function setupPickers() {
   const cat = $("cat");
   cat.innerHTML = "";
@@ -603,9 +617,64 @@ function setupPickers() {
   $("style").value = store.get("vs_style", "");
   cat.onchange = () => { endFind(); store.set("vs_cat", cat.value); fillStyles(); $("style").value = ""; store.set("vs_style", ""); restart(); };
   $("style").onchange = () => { store.set("vs_style", $("style").value); restart(); };
-  $("wordBar").hidden = !wantsWord(); $("finBar").hidden = !isLiquid(); syncHeads(); syncDials();
+  const linked = !started && openLink(); started = true;
+  $("wordBar").hidden = !wantsWord(); $("finBar").hidden = !isLiquid(); syncHeads(); syncDials(); syncLink(); sayWord();
+  if (linked && wantsWord() && !$("word").value) toast("Type a name, a word or a phrase at the top, then tap Draw");
   updateStatus();
 }
+// ---------------------------------------------------------------- links: #bling-lettering opens on that genre; ?style= and ?word= may follow
+const slug = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+function linkTo(cat, style, word) {
+  const q = new URLSearchParams();
+  if (style) q.set("style", style);
+  if (word) q.set("word", word);
+  return location.origin + location.pathname + (cat ? "#" + slug(cat) + (q.toString() ? "?" + q : "") : "");
+}
+function syncLink() {                                      // the address always names the genre on screen, so it can be copied from there too
+  const url = finding ? linkTo("") : linkTo($("cat").value, $("style").value.replace(/^@.*/, ""));
+  if (url !== location.href) history.replaceState(history.state, "", url);
+}
+function openLink() {                                      // what the address asks for; true if it names a genre
+  let [name, rest] = location.hash.slice(1).split("?");
+  try { name = slug(decodeURIComponent(name)); } catch (e) { name = slug(name); }
+  if (!name) return false;
+  const c = catalog.find((x) => slug(x.name) === name) || catalog.find((x) => slug(x.name).startsWith(name)) || catalog.find((x) => slug(x.name).includes(name));
+  if (!c) { toast("That link's genre isn't here any more"); return false; }
+  const q = new URLSearchParams(rest || ""), st = q.get("style") || "", word = (q.get("word") || "").slice(0, 40);
+  endFind();
+  store.set("vs_cat", c.name); store.set("vs_style", c.styles.some((s) => s[0] === st) ? st : "");
+  if (word) { $("word").value = word; store.set("vs_word", word); }
+  backToPicker();
+  return true;
+}
+addEventListener("hashchange", () => { if (catalog.length && openLink()) { closeSheets(); restart(); } });
+let lkWith = { style: false, word: false };
+function drawLink() {
+  const cat = $("lkCat").value, same = cat === $("cat").value, st = same ? $("style").value.replace(/^@.*/, "") : "", word = same && wantsWord() ? $("word").value.trim() : "";
+  const box = $("lkMore"); box.innerHTML = "";
+  for (const [k, on, text] of [["style", st, "This style only: " + ($("style").selectedOptions[0] || {}).text], ["word", word, "With my words: “" + word + "”"]]) if (on) {
+    const b = document.createElement("button"); b.className = "chip" + (lkWith[k] ? " on" : ""); b.textContent = text;
+    b.onclick = () => { lkWith[k] = !lkWith[k]; drawLink(); };
+    box.append(b);
+  }
+  $("lkUrl").value = linkTo(cat, lkWith.style && st, lkWith.word && word);
+}
+$("bLink").onclick = () => {
+  if (!catalog.length) return toast("Still starting, one moment");
+  $("lkCat").innerHTML = $("cat").innerHTML; $("lkCat").value = $("cat").value; $("lkCat").options[0].text = "🎲 Everything";
+  lkWith = { style: false, word: false }; drawLink(); openSheet("linkSheet");
+};
+$("lkCat").onchange = drawLink;
+$("lkUrl").onclick = () => $("lkUrl").select();
+$("lkCopy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("lkUrl").value); } catch (e) { $("lkUrl").select(); document.execCommand("copy"); }
+  closeSheets(); toast("Link copied");
+};
+$("lkShare").onclick = async () => {
+  if (!navigator.share) return $("lkCopy").onclick();
+  const cat = $("lkCat").value;
+  try { await navigator.share({ title: "Vector Studio" + (cat ? ": " + cat : ""), url: $("lkUrl").value }); closeSheets(); } catch (e) { if (e.name !== "AbortError") $("lkCopy").onclick(); }
+};
 // ---------------------------------------------------------------- search: every new design fits the words typed
 let finding = "", asked = "";
 function endFind() { finding = asked = ""; $("find").value = ""; $("findX").hidden = true; $("findBar").classList.remove("on"); }
@@ -649,7 +718,7 @@ function fillStyles() {
 let replay = [];                                          // the same designs again, after a slider moved
 function restart(again) {
   replay = Array.isArray(again) ? again : [];
-  $("wordBar").hidden = !wantsWord(); $("finBar").hidden = !isLiquid(); syncHeads(); syncDials();
+  $("wordBar").hidden = !wantsWord(); $("finBar").hidden = !isLiquid(); syncHeads(); syncDials(); syncLink(); sayWord();
   gen++;
   for (const q of queue) URL.revokeObjectURL(q.url);
   queue = [];
