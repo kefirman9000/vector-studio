@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.365.0
+
+- **Lines that close round an oval: the word in the oval is part of it now.** It stands a little raised inside the ring of stones, with its shadow on the oval, and its sides no longer run over the ring. The ring shows all round. In videos the oval and its word move as one piece.
+- **Videos in which the letters hit the page**: no straight bright edge in the dust near the top and the left side.
+- Designs that you have saved stay as they are.
+
 ## 1.364.1
 
 - Fixed: the airbrushed skulls could not be drawn in the app, because they needed a library that does not come with it.

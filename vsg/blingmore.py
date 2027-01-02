@@ -242,7 +242,7 @@ def bling_lens(rng, W, H, pal=None):
     K = _shift(L, rng.choice([q for q in ("marble", "candy", "chrome", "chrome") if q != L.face]), rng) if params.get().bl_face in ("auto", "") else copy.copy(L)
     K.border, K.rim, K.spark = rng.choice(["stones", "duo", "beads"]), 0.030, 0.6
     small = lines[1]
-    one = params.get().word_set >= 48                                         # the oval and what it says are one piece: an emblem
+    one = params.get().word_set >= 49                                         # the oval and what it says are one piece: an emblem
 
     def oval_():
         B._word(doc, rng, [P], K, 0.42 * h, W, H)
