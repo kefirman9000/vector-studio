@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.363.1
+
+- **Cleaner creases on his hand signs.** The gaps between the fingers end where they do on his open hand instead of running down into the palm, which made the fingers look too long. Folded fingertips no longer hang low, and the ragged folds are gone.
+- **OK sign** (dithered hand with a sleeve): the index finger bends into a ring that meets the thumb. Before, only its tip showed.
+- The raised fist in that style shows all four fingers again.
+
 ## 1.363.0
 
 - **Your graphics card now helps to draw bling videos**, not only to pack them. It puts the slices of the thick letters, their fronts, rims and stones over one another, the slowest part of every frame. Any NVIDIA, AMD or Intel card with its normal driver will do; there is nothing to set up.
