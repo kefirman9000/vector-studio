@@ -300,7 +300,7 @@ class Impact:
         D = cv.GaussianBlur(D, (0, 0), max(0.7, 0.006 * m))
         a = 1 - np.exp(-1.25 * D)
         d = max(1, int(0.022 * m))
-        lit = np.clip(0.62 + 0.85 * (D - cv.warpAffine(D, np.float32([[1, 0, d], [0, 1, 1.5 * d]]), (W, H))), 0.28, 1.25)
+        lit = np.clip(0.62 + 0.85 * (D - cv.warpAffine(D, np.float32([[1, 0, d], [0, 1, 1.5 * d]]), (W, H), borderMode=cv.BORDER_REPLICATE)), 0.28, 1.25)
         c = o.tone * lit[..., None]
         q = cv.resize(np.dstack([c * a[..., None], a]).astype(np.float32), (o.w, o.h), interpolation=cv.INTER_LINEAR)
         return cv.convertScaleAbs(cv.add(cv.multiply(page.astype(np.float32), cv.merge([1 - q[..., 3]] * 3)), q[..., :3]))
