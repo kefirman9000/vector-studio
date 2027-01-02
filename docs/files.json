@@ -1,5 +1,5 @@
 {
-"build": "84118f9571",
+"build": "5b47a2c014",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -8,7 +8,7 @@
 "vsg/aiflow.py": "b9a9bb9eb7",
 "vsg/airbrush.py": "074c7bd5d2",
 "vsg/airscenes.py": "7605d8cb7c",
-"vsg/airskull.py": "993336808b",
+"vsg/airskull.py": "6fea96d692",
 "vsg/alamy.py": "11436ee130",
 "vsg/anim.py": "faeabd2379",
 "vsg/animals.py": "2bd52b742b",
@@ -450,7 +450,7 @@
 "vsg/shine.py": "496c234c11",
 "vsg/shuffle.py": "bbcdd7744e",
 "vsg/sites.py": "c75ec4f54f",
-"vsg/skullart.py": "6ce751f13a",
+"vsg/skullart.py": "6befb41c04",
 "vsg/slang.py": "c254a35a35",
 "vsg/smoothing.py": "3e18eb1743",
 "vsg/social.py": "6039164009",
@@ -493,7 +493,7 @@
 "vsg/uploader.py": "2936024d4f",
 "vsg/valentine2.py": "abbc3599fa",
 "vsg/valentines.py": "7ba454c726",
-"vsg/version.py": "fc6b26dc7a",
+"vsg/version.py": "42c49c5d68",
 "vsg/versions.py": "a26d055dc7",
 "vsg/vidfx.py": "ff3b0904e0",
 "vsg/volt.py": "cc20b9f845",
