@@ -1,4 +1,5 @@
-"""Makes vsg/handposes.py: the man's reference hand in every pose of vsg/handpose.py, each as a grid that says how far a place is from the skin.
+"""Makes the nets (SKIN) in vsg/handposes.py: the man's reference hand in every pose of vsg/handpose.py. The solid hands there (SOLID) are 3D models given by
+the owner and stay as they are; with --solids they are bent from the open hand instead, each as a grid that says how far a place is from the skin.
 Needs scipy and scikit-fmm; only for whoever changes a pose."""
 import base64
 import os
@@ -116,12 +117,13 @@ def surface(pose, who="man"):
 
 def main():
     from multiprocessing import Pool
-    names = [k for k in H.POSES if k not in ("open", "rock")]
+    from vsg import handposes as K
+    names = [k for k in K.SKIN if k != "open"]
+    deep = list(K.SOLID)                                                       # (the others are only ever drawn as nets)
     with Pool(4) as p:
-        deep = ["horns", "peace", "claw", "reach", "point", "love", "vulcan", "fist"]                    # (the others are only ever drawn as nets)
-        solids, skins = p.map(bake, deep), p.map(surface, names + ["open"])
+        solids, skins = p.map(bake, deep) if "--solids" in sys.argv else K.SOLID.values(), p.map(surface, names + ["open"])
     with open(os.path.join(ROOT, "vsg", "handposes.py"), "w", encoding="utf-8", newline="\n") as f:
-        f.write('"""Made by tools/make_hands.py: the reference hand of the man (vsg/handman.py) in other poses: SOLID = how far a place is from its skin, SKIN = the same as nets."""\n')
+        f.write(f'"""{K.__doc__}"""\n')
         f.write(f"CELL, STEP = {CELL}, 500\nSOLID = {{\n" + "".join(f'    "{k}": ({a}, {tuple(map(int, b))}, "{c}"),\n' for k, (a, b, c) in zip(deep, solids)) + "}\nSKIN = {\n")
         for k, L in zip(names + ["open"], skins):
             raw = b"".join(np.round(q * 10000).astype("<i2").tobytes() for q in L)

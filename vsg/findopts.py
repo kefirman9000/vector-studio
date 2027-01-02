@@ -217,6 +217,7 @@ ug_gesture|fist|0.9|hand_dither hand_poster hand_odd|fist raised
 ug_gesture|point|0.9|hand_dither hand_poster hand_odd|pointing
 ug_gesture|reach|0.9|hand_dither hand_poster hand_odd|reaching
 ug_gesture|claw|0.9|hand_dither hand_poster hand_odd|claw
+ug_gesture|middle|0.9|hand_dither hand_poster hand_odd|middle finger
 ug_hand|cubist|0.9|hand_odd|cubist
 ug_hand|tiles|0.9|hand_odd|tiles
 ug_hand|strips|0.9|hand_odd|strips views

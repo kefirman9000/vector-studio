@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.361.0
+
+- **His hand signs are truer**, in every style that has them: peace sign, horns, I love you, Vulcan salute, fist, pointing, reaching and claw now come from 3D models of the man's hand. The poses were checked against videos, the knuckles are rounder, and the thumb lies as it does on a real hand. Saved designs with one of these signs show the new hand.
+- **Middle finger**, a new "Hand sign" for abstract hands, the dithered pixel hand and the hand before the sun. It only comes when you choose it, never by chance: stock sites refuse it.
+
 ## 1.360.0
 
 - **Saving for sites that want files cut to the page is much quicker** (Vecteezy, iStock). Every design was drawn a second time for that; now the one that is there is cut.

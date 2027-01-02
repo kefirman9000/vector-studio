@@ -26,7 +26,7 @@ ODD = {"cubist": ("odd", "Cubist, many sides at once"), "tiles": ("odd", "In til
        "wind": ("flow", "Dots blown away by the wind")}
 HANDS = {k: v[1] for k, v in ODD.items()}
 WHO = {"auto": "Random", "woman": "Hers", "man": "His"}
-SIGNED = {"auto": "Random", **handpose.SIGNS}                                  # (only his hand has joints: a sign is always made by him)
+SIGNED = {"auto": "Random", **handpose.SIGNS, **handpose.ASKED}              # (only his hand has joints: a sign is always made by him)
 SIDES = {"auto": "Random", "palm": "Palm", "hand": "Back of the hand"}
 
 
@@ -41,7 +41,7 @@ def _makes(rng, who):
     from .underground import _pick
     g = random.Random("sign" + repr(rng.getstate()[1][:4]))
     sign = _pick("ug_gesture", g.choice(list(handpose.SIGNS)) if who and handpose.late() and g.random() < 0.6 else "open")
-    return f"*@{sign}" if sign != "open" and sign in handpose.SIGNS else who
+    return f"*@{sign}" if sign != "open" and sign in handpose._BIG else who
 
 
 def _signed(side):
@@ -66,7 +66,7 @@ def _his(side, d, info):
 
 CALLED = {"peace": ("Peace Sign", ["peace", "victory", "v sign"]), "horns": ("Rock Horns", ["rock", "metal horns", "rock on"]), "love": ("I Love You", ["ily", "sign language", "i love you sign"]),
           "vulcan": ("Split Finger Salute", ["salute", "sci fi", "greeting"]), "fist": ("Raised Fist", ["fist", "power", "strength"]), "point": ("Pointing", ["pointing", "index finger"]), "reach": ("Reaching", ["reaching"]),
-          "claw": ("Claw", ["claw", "grabbing"])}
+          "claw": ("Claw", ["claw", "grabbing"]), "middle": ("Middle Finger", ["middle finger", "rude gesture", "attitude"])}
 
 
 def hand_odd(rng, W, H, pal=None):
