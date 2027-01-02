@@ -7,9 +7,9 @@ import random
 import pyclipper as pc
 
 from . import blingpaint as paint
-from . import japanese, params
+from . import japanese, params, plate
 from .blingwords import BACKS, FONTS, GEMS, _done, _shift
-from .core import mix
+from .core import Shape, mix, subpaths
 from .overprint import SC
 
 TAU = math.tau
@@ -181,6 +181,30 @@ def bling_bars(rng, W, H, pal=None):
     return _done(doc, rng, L, glow, W, H, "bling_bars", "Custom Logo" if B._own(rng) else " ".join(lines), "Slanted Word Between Two Bars", ["slanted", "emblem", "metallic"])
 
 
+def _inlaid(doc, letters, q, M, P, cx, cy, a, b, m, face):
+    """A word that belongs to the oval it stands on: with its rim and its low sides it stays inside the ring, and its shadow lies on the oval alone."""
+    from . import bling as B
+    side = M.rim * q * 2.0 + 0.10 * b                                         # what comes on round the letters, and some of the oval round that
+    far = max(math.hypot((abs(x / SC - cx) + side) / a, (abs(y / SC - cy) + side) / b) for g in letters for r in g for x, y in r)
+    k = min(1.0, 0.97 / far)
+    for _ in range(6):                                                        # (the rim gets thinner with the letters)
+        side = M.rim * q * k * 2.0 + 0.10 * b
+        far = max(math.hypot((abs(x / SC - cx) * k + side) / a, (abs(y / SC - cy) * k + side) / b) for g in letters for r in g for x, y in r)
+        k *= min(1.0, 0.97 / far)
+    letters = [[[(int((cx + (x / SC - cx) * k) * SC), int((cy + (y / SC - cy) * k) * SC)) for x, y in r] for r in g] for g in letters]
+    q *= k
+    U = B._join(letters)
+    layer = "Stones" if B.SOLID.get() else "Logo"
+    edge = lambda t: B._clip(B.off(B.move(pc.CleanPolygons(U, 0.0004 * m * SC), 0.02 * b, 0.07 * b), M.rim * q + 0.17 * b * (1 - t)), P, pc.CT_INTERSECTION)
+    under = [(s.fill, Q) for s, Q in ((s, B._clip([[(int(x * SC), int(y * SC)) for x, y in r] for r in subpaths(s.path) if len(r) > 2], P, pc.CT_INTERSECTION)) for s in face[-6000:]) if Q]
+    if len(under) < 500:
+        for j in range(14):                                                   # a soft shadow
+            plate._shadow(doc, layer, under, edge(j / 14), 0.05 + 0.045 * j, 0.0012 * m)
+    else:                                                                     # (stones all over the oval: the word lies on a strip of dark metal)
+        doc.add(layer, Shape(B._to_path(edge(0.4)), fill=mix(M.mt[0], "#050208", 0.5), evenodd=True))
+    return letters, q
+
+
 def bling_lens(rng, W, H, pal=None):
     """Two heavy lines that close round an oval, and a third one shining in it."""
     from . import bling as B
@@ -218,20 +242,34 @@ def bling_lens(rng, W, H, pal=None):
     K = _shift(L, rng.choice([q for q in ("marble", "candy", "chrome", "chrome") if q != L.face]), rng) if params.get().bl_face in ("auto", "") else copy.copy(L)
     K.border, K.rim, K.spark = rng.choice(["stones", "duo", "beads"]), 0.030, 0.6
     small = lines[1]
-    if small:
+    one = params.get().word_set >= 48                                         # the oval and what it says are one piece: an emblem
+
+    def oval_():
         B._word(doc, rng, [P], K, 0.42 * h, W, H)
+    if small and not one:
+        oval_()
     for text, up in ((lines[0], True), (lines[-1], False)):
         letters, q = line(text, up)
         B._word(doc, rng, letters, L, q, W, H)
+        if up and small and one:                                              # (before the sides of the upper line, so that its ring is seen all round)
+            K.lean = tuple(0.45 * q for q in K.lean)
+            on = doc.layer("Stones" if B.SOLID.get() and K.face != "polished" else "Logo")
+            n = len(on)
+            oval_()
+            face = [s for s in on[n:] if s.fill]
     if small:
         M = _shift(L, "iced" if L.metal != "gold" or rng.random() < 0.6 else "leaf", rng) if params.get().bl_face in ("auto", "") else copy.copy(L)
         M.st, M.stone = L.st, L.stone
         M.font = rng.choice(["blackletter", "blackletter", "lobster", L.font]) if params.get().bl_font in ("auto", "") else L.font
-        M.lean = tuple(0.5 * q for q in L.lean)
+        M.lean = tuple((0.10 if one else 0.5) * q for q in L.lean)
         f = lambda u: (0.5 - 0.5 * math.sqrt(1 - 0.72 * u * u), 0.5 + 0.5 * math.sqrt(1 - 0.72 * u * u))
         ww = min(1.66 * a, 0.62 * b * 2 * len(small))
         letters, q = B._set_to(small, M.font, (cx - ww / 2, cy - 0.74 * b, cx + ww / 2, cy + 0.70 * b), f, L.lt * 0.6)
+        if one and letters:
+            letters, q = _inlaid(doc, letters, q, M, P, cx, cy, a, b, min(W, H), face)
         B._word(doc, rng, letters, M, q, W, H)
+        if one and letters and B.SOLID.get():                                 # (where the lines of a video come one by one, it comes with its oval)
+            doc.solid["cuts"].pop()
     return _done(doc, rng, L, glow, W, H, "bling_lens", " ".join(q for q in lines if q), "Lines Closing Round an Oval", ["emblem", "oval", "crew"])
 
 
