@@ -594,19 +594,73 @@ def scene(doc, w, h, move="sway", style="", params=None, graf=None):
 
 
 def frames(doc, w, h, n, secs, stop=None, move="sway", style="", params=None, tell=False, graf=None):
-    """The n frames of a looping video of a solid logo, several drawn at a time."""
-    import os
+    """The n frames of a looping video of a solid logo, several drawn at a time: as many as this computer does quickest."""
+    import time
     from collections import deque
     from concurrent.futures import ThreadPoolExecutor
+
+    from . import bling3d, card
     sc = scene(doc, w, h, move, style, params, graf)
     sc.rest = move == "rest"
-    k = min(4, max(1, (os.cpu_count() or 2) // 2 + 1))
-    with ThreadPoolExecutor(k) as pool:
+    helped = False
+    if isinstance(sc, bling3d.Solid) and card.WANT.get() and n >= 24:          # the graphics card
+        name = getattr(card.find(), "name", "")
+        helped = bool(name) and card.try_out(lambda: sc.at(0.13, secs, tell))
+        card.HELPED.append(f"letters drawn on {name}" if helped else f"{name} was tried for the letters, the processor was quicker" if name else "no graphics card found for the letters")
+
+    def one(tt):
+        tok = card.USE.set(helped)
+        try:
+            return sc.at(tt, secs, tell)
+        finally:
+            card.USE.reset(tok)
+    k, most = at_once(w, h)
+    best, climbing, since, count, skip = 0.0, most > k, None, 0, k            # more and more at a time, as long as that is quicker
+    with ThreadPoolExecutor(most) as pool:
         ahead, i = deque(), 0
         while ahead or i < n:
             while i < n and len(ahead) < k + 1 and not (stop and stop()):
-                ahead.append(pool.submit(sc.at, i / n, secs, tell))
+                ahead.append(pool.submit(one, i / n))
                 i += 1
             if not ahead:
                 return
             yield ahead.popleft().result()
+            if not climbing:
+                continue
+            count += 1
+            if count == skip:
+                since = time.perf_counter()
+            elif count == skip + max(10, 3 * k):
+                rate = (count - skip) / max(1e-6, time.perf_counter() - since)
+                if rate < 1.05 * best:
+                    k, climbing = k - 2, False
+                elif k + 2 > most:
+                    climbing = False
+                else:
+                    best, k, count, skip = rate, k + 2, 0, k + 4
+
+
+def at_once(w, h):
+    """How many frames of this size to draw at a time: (to begin with, at most). Each takes some 36 times as much memory as it has points."""
+    import os
+    cores = os.cpu_count() or 2
+    k = min(4, max(1, cores // 2 + 1))
+    room = (_free() - 1.5e9) / (36.0 * w * h)
+    return k, max(k, int(min(12, cores - 1, room)))
+
+
+def _free():
+    """Memory that nobody uses, in bytes."""
+    import os
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class Now(ctypes.Structure):
+                _fields_ = [("size", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [(q, ctypes.c_ulonglong) for q in ("all", "free", "file", "file_free", "virtual", "virtual_free", "more")]
+            m = Now()
+            m.size = ctypes.sizeof(Now)
+            return float(m.free) if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)) else 0.0
+        return float(os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE"))
+    except Exception:
+        return 0.0

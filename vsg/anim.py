@@ -188,7 +188,7 @@ SIZES = {"4k": ("4K 3840×2160", 3840), "hd": ("HD 1920×1080", 1920)}
 FPS = [60, 50, 30, 25, 24]
 FORMATS = {"mp4": "MP4 (H.264)", "gif": "GIF (small, loops by itself)", "mov": "MOV (ProRes 422 HQ, very large files)"}
 QUALITY = {"high": ("High", 14), "small": ("Small file (looks the same)", 18), "standard": ("Smallest file", 22)}
-ENCODERS = {"auto": "Auto (graphics card if it can)", "gpu": "Graphics card (NVIDIA NVENC)", "cpu": "Processor (x264)"}
+ENCODERS = {"auto": "Auto (graphics card if it can)", "gpu": "Graphics card (NVIDIA NVENC)", "cpu": "Processor only (x264)"}
 SHAPES = {"wide": "As designed", "vertical": "9:16 vertical (Shorts, Reels, TikTok)", "square": "1:1 square"}
 SHAPE_TAG = {"wide": "", "vertical": "_vertical", "square": "_square"}
 
@@ -1113,6 +1113,10 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
             kept[part] = codec.Keep({i for a, z, q, _w, _n in spans if q == part for i in range(a, z)}, out_w, out_h)
             make_video(category, style, seed, W, H, mood, season, codec.bare(params, part), None, seconds, fps, size, motion, fmt, quality, encoder, glow, False, action, extra,
                        None, stop, shape, None, ratio, _bare=(kept[part], (W, H, frame), (camera, loops), codec.beside(part, plain if part == "logo" else ex, rides)))
+    from . import card
+    if not _bare:
+        card.HELPED.clear()
+    wish = card.WANT.set(encoder != "cpu")
     proc = _bare[0] if _bare else subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=flags)
     proc = codec.Break(proc, hurt, seed, n, seconds, out_w, out_h, kept) if hurt else proc
     skip = (lambda i: i not in _bare[0].only) if _bare else (lambda i: False)
@@ -1223,6 +1227,10 @@ def make_video(category, style, seed, W, H, mood, season, params, path, seconds=
         except Exception:
             pass
         raise
+    finally:
+        card.WANT.reset(wish)
+    if card.HELPED and not _bare:
+        enc_name += f"; {card.HELPED[-1]}"
     return path, camera, loops, enc_name, ex
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.363.0
+
+- **Your graphics card now helps to draw bling videos**, not only to pack them. It puts the slices of the thick letters, their fronts, rims and stones over one another, the slowest part of every frame. Any NVIDIA, AMD or Intel card with its normal driver will do; there is nothing to set up.
+  - At the start of a video the app draws the same frame both ways. The card is only used when the picture is the same and it is quicker. If it gives up halfway, the processor finishes the video.
+  - The log says what was used: the name of the card, or why not. "Encode with: Processor only" leaves the card out.
+- **More frames at once** in videos of letters and logos that turn: the app tries more and more at a time while the video is made, and keeps what is quickest on your PC and fits in its memory.
+
 ## 1.362.0
 
 - **Japanese for the bling lettering.** English stays the default. "Words in" can be set to Japanese, Japanese with the English small, or English with the Japanese small. Five Japanese letterings, set across or down the page. Titles for stock sites stay English.

@@ -531,6 +531,7 @@ class Solid:
             if thin > 1:
                 img = cv.resize(img, (max(1, W_ // thin), H_), interpolation=cv.INTER_AREA)
             return cv.warpPerspective(img, to @ see(z) @ back @ slim if thin > 1 else to @ see(z) @ back, here, flags=cv.INTER_LINEAR)
+        way = (lambda z: to @ see(z) @ back) if thin == 1 else None           # (for the graphics card)
         view = page[v0:v1, u0:u1]
         lx, ly = -0.50 * math.cos(yaw) - 0.9 * math.sin(yaw), -0.62 + 0.8 * math.sin(pitch)
         # ---- the sides: slices from the back to the front, each over the last
@@ -553,7 +554,7 @@ class Solid:
                 E = cv.resize(E, None, fx=hf if thin == 1 else 1, fy=hf, interpolation=cv.INTER_AREA)
             return E, np.array([[1, 0, b.x0], [0, 1, b.y0], [0, 0, 1.0]]) @ np.diag([W_ / E.shape[1], H_ / E.shape[0], 1.0])
         if part == "front":
-            return o._front(page, b, T, yaw, pitch, lx, ly, turn, seen, round_, band, None, (u0, v0, u1, v1))
+            return o._front(page, b, T, yaw, pitch, lx, ly, turn, seen, round_, band, None, (u0, v0, u1, v1), way)
         mine, his = slice_(b), slice_(other) if other else None
         S = np.diag([size[0] / here[0], size[1] / here[1], 1.0]) @ to
         z0, z1 = see(-T / 2), see(T / 2)
@@ -575,14 +576,28 @@ class Solid:
                 q = see(-T / 2 + T * j / (n - 1)) @ ends
                 return q[0, 1] / q[2, 1] > q[0, 0] / q[2, 0]
             order = [j for j in order if faces(j)] + [j for j in order[::-1] if not faces(j)]
-        for j in order:
+        def gain(u):
+            """How bright a slice is: a ridge, a groove, and the wall down to the back."""
+            if round_ is None:
+                return 1.28 if u > 0.93 else 0.50 if u > 0.86 else 1.10 if u > 0.80 else 0.62 + 0.34 * u if u > 0.07 else 0.95
+            e = 1 - abs(2 * u - 1)                                            # (both of its ends are fronts)
+            return 1.28 if e < 0.10 else 0.50 if e < 0.20 else 1.10 if e < 0.28 else 0.80
+        from . import card
+        gpu, done = card.now(), None
+        if gpu:                                                               # all of them in one go
+            us = [j / (n - 1) for j in order]
+            back_ = [bool(his) and u < 1 - share for u in us]
+            try:
+                done = gpu.slices(mine[0], his[0] if his else None, [S @ see(-T / 2 + T * u) @ (his if q else mine)[1] for u, q in zip(us, back_)], [gain(u) for u in us], back_, size)
+                acc, edge = done[..., :2].copy(), done[..., 2].copy()
+            except Exception:
+                card.lost()
+                done = None
+        for j in order if done is None else ():
             u = j / (n - 1)
             E, back2 = his if his and u < 1 - share else mine
             q = cv.warpPerspective(E, S @ see(-T / 2 + T * u) @ back2, size, flags=cv.INTER_LINEAR)
-            k = 1.28 if u > 0.93 else 0.50 if u > 0.86 else 1.10 if u > 0.80 else 0.62 + 0.34 * u if u > 0.07 else 0.95      # a ridge, a groove, and the wall down to the back
-            if round_ is not None:                                            # (both of its ends are fronts)
-                e = 1 - abs(2 * u - 1)
-                k = 1.28 if e < 0.10 else 0.50 if e < 0.20 else 1.10 if e < 0.28 else 0.80
+            k = gain(u)
             keep = cv.extractChannel(q, 1)
             edge = cv.max(edge, keep)
             keep = cv.bitwise_not(keep)
@@ -613,14 +628,18 @@ class Solid:
                 seen[v0:v1, u0:u1] = cv.max(seen[v0:v1, u0:u1], a)
             return
         page[v0:v1, u0:u1] = view
-        o._front(page, b, T, yaw, pitch, lx, ly, turn, seen, round_, band, a, (u0, v0, u1, v1))
+        o._front(page, b, T, yaw, pitch, lx, ly, turn, seen, round_, band, a, (u0, v0, u1, v1), way)
 
-    def _front(o, page, b, T, yaw, pitch, lx, ly, turn, seen, round_, band, a, box):
+    def _front(o, page, b, T, yaw, pitch, lx, ly, turn, seen, round_, band, a, box, way=None):
         """The light on the front, and its stones."""
         cv, (u0, v0, u1, v1) = o.cv, box
         view = page[v0:v1, u0:u1]
         g = 2.6 * yaw / 0.28 if round_ is None else 3 * round_
         beam = None if band is None else np.exp(-((b.along - band) / 0.070) ** 2) + 0.45 * np.exp(-((b.along - band + 0.115) / 0.022) ** 2)
+        from . import card
+        gpu = card.now() if way else None                                     # the graphics card puts it all together at the end
+        low = wall = None
+        ways = [None]
         gleam = np.clip(b.gc * math.cos(g) + b.gs * math.sin(g), 0, 1).astype(np.float32) ** 6
         if b.floor:                                                           # the stones, a step down
             z = T / 2 - b.deep
@@ -636,10 +655,15 @@ class Solid:
                 q = cv.add(q, cv.merge([spark[1], spark[1] * 0.97, spark[1] * 0.86]))
             q = cv.convertScaleAbs(cv.max(q, 0.0))
             q = cv.min(q, cv.merge([b.floor[1]] * 3))
-            view = o._over(view, turn(q, z), turn(b.floor[1], z))
+            if gpu:
+                low, ways = (q, b.floor[1]), [way(z)]
+            else:
+                view = o._over(view, turn(q, z), turn(b.floor[1], z))
             wall = cv.merge([cv.convertScaleAbs(np.clip(0.42 - 0.30 * (b.fx * lx + b.fy * ly), 0.05, 1).astype(np.float32), alpha=204), b.a])
             k = max(3, min(9, math.ceil(b.deep * (abs(math.sin(yaw)) + abs(math.sin(pitch)) + 0.2) / 1.6)))
-            for j in range(k):                                                # the inner sides of the rim
+            if gpu:
+                ways += [way(z + b.deep * j / k) for j in range(k)]
+            for j in () if gpu else range(k):                                 # the inner sides of the rim
                 q = turn(wall, z + b.deep * j / k)
                 e, a_ = cv.split(q)
                 view = o._over(view, cv.multiply(cv.LUT(cv.merge([e] * 3), b.lut), cv.merge([a_] * 3), scale=1 / 255), a_)
@@ -652,7 +676,19 @@ class Solid:
         if spark is not None:
             col = cv.add(col, cv.merge([spark[1], spark[1] * 0.97, spark[1] * 0.86]))
         col = cv.min(cv.convertScaleAbs(cv.max(col, 0.0)), cv.merge([b.a] * 3))
-        top = turn(b.a, T / 2)
-        page[v0:v1, u0:u1] = o._over(view, turn(col, T / 2), top)
+        done = None
+        if gpu:
+            ways.append(way(T / 2))
+            ways[0] = ways[-1] if ways[0] is None else ways[0]
+            try:
+                done = gpu.front(view, (col, b.a), low, wall, b.lut, ways)
+            except Exception:                                                 # (the processor does it all again, and the rest of the video)
+                card.lost()
+                return o._front(page, b, T, yaw, pitch, lx, ly, turn, seen, round_, band, a, box)
+        if done:
+            page[v0:v1, u0:u1], top = done
+        else:
+            top = turn(b.a, T / 2)
+            page[v0:v1, u0:u1] = o._over(view, turn(col, T / 2), top)
         if seen is not None:
             seen[v0:v1, u0:u1] = cv.max(seen[v0:v1, u0:u1], top if a is None else cv.max(a, top))
