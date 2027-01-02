@@ -53,9 +53,67 @@ BUILD = [(-3.0, -3.03, 0.80), (-1.5, -1.56, 0.80), (-1.0, -1.09, 0.78), (-0.75, 
 _BUILT = {}
 
 
+def Smooth(x, y):
+    """A smooth line through the points (x rising, y) that never swings past them: a function."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    h = np.diff(x)
+    m = np.diff(y) / h
+    d = np.zeros(len(x))
+    a, b, w1, w2 = m[:-1], m[1:], 2 * h[1:] + h[:-1], h[1:] + 2 * h[:-1]
+    ok = a * b > 0
+    d[1:-1][ok] = ((w1 + w2)[ok]) / (w1[ok] / a[ok] + w2[ok] / b[ok])
+
+    def end(h0, h1, m0, m1):
+        q = ((2 * h0 + h1) * m0 - h0 * m1) / (h0 + h1)
+        return 0.0 if q * m0 <= 0 else 3 * m0 if m0 * m1 <= 0 and abs(q) > 3 * abs(m0) else q
+    d[0], d[-1] = end(h[0], h[1], m[0], m[1]), end(h[-1], h[-2], m[-1], m[-2])
+
+    def at(q):
+        i = np.clip(np.searchsorted(x, q, side="right") - 1, 0, len(h) - 1)
+        t, k = (q - x[i]) / h[i], h[i]
+        return y[i] * (1 + 2 * t) * (1 - t) ** 2 + d[i] * k * t * (1 - t) ** 2 + y[i + 1] * t * t * (3 - 2 * t) + d[i + 1] * k * t * t * (t - 1)
+    return at
+
+
+def _wider(M, n=1):
+    """A mask, n points broader."""
+    for _ in range(n):
+        q = M.copy()
+        q[1:] |= M[:-1]; q[:-1] |= M[1:]; q[:, 1:] |= M[:, :-1]; q[:, :-1] |= M[:, 1:]
+        M = q
+    return M
+
+
+def _mend(o):
+    """Where one part ends before another some points are missed in the block, or come to lie in a crack: they take after their neighbours."""
+    M = np.pad(o["mask"], 3)
+    bad = ~_wider(~_wider(M, 2), 2) & ~M
+    d = np.pad(o["ao"], 3)
+    mid = np.median(np.stack([d[2 + a:d.shape[0] - 2 + a, 2 + b:d.shape[1] - 2 + b] for a in range(-2, 3) for b in range(-2, 3)]), axis=0)
+    bad[2:-2, 2:-2] |= M[2:-2, 2:-2] & (d[2:-2, 2:-2] - mid > 0.30)
+    whole = M | bad
+    bad, good = bad[3:-3, 3:-3], (M & ~bad)[3:-3, 3:-3]
+    F_ = {k: o[k].copy() for k in ("nx", "ny", "nz", "ao", "at")}
+    H, W = good.shape
+    for _ in range(12):
+        j, i = np.nonzero(bad & ~good)
+        if not len(j):
+            break
+        done = np.zeros(len(j), bool)
+        for a, b in ((0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (1, 1), (-1, 1), (1, -1)):
+            y, x = np.clip(j + a, 0, H - 1), np.clip(i + b, 0, W - 1)
+            use = good[y, x] & ~done
+            for q in F_.values():
+                q[j[use], i[use]] = q[y[use], x[use]]
+            done |= use
+        good = good.copy()
+        good[j[done], i[done]] = True
+    o.update(F_)
+    o["mask"] = _wider(~_wider(~whole))[3:-3, 3:-3]
+
+
 def _built(h):
     if h not in _BUILT:
-        from scipy.interpolate import PchipInterpolator as Smooth
         q = np.array(BUILD)
         y = q[:, 0] + h * (q[:, 1] - q[:, 0])
         at = np.linspace(-2.9, 2.7, 1400)
@@ -283,18 +341,10 @@ def seen(skull, yaw=0.0, pitch=0.0, n=270, quick=None, keep=True):
     else:
         o = S.look(skull, R, rot, steps=90, near=1.9)
     M = o["mask"]
-    if quick and M.any():                                                     # where one part ends before another some points are missed in the block: they take after their neighbours
-        from scipy.ndimage import binary_closing, binary_opening, distance_transform_edt, median_filter
-        bad = binary_closing(np.pad(M, 3), iterations=2)[3:-3, 3:-3] & ~M
-        d = o["ao"]
-        bad |= M & (d - median_filter(d, 5) > 0.30)                           # (and those that came to lie in a crack)
-        good = M & ~bad
-        j, i = distance_transform_edt(~good, return_distances=False, return_indices=True)
-        for k in ("nx", "ny", "nz", "ao", "at"):
-            q = o[k].copy()
-            q[bad] = o[k][j[bad], i[bad]]
-            o[k] = q
-        M = o["mask"] = binary_opening(np.pad(M | bad, 3))[3:-3, 3:-3]
+    if quick and M.any():
+        o = dict(o)
+        _mend(o)
+        M = o["mask"]
     at, N = o["at"].reshape(-1, 3), np.stack([o["nx"], o["ny"], o["nz"]], -1)
     b, t, e, q = (f(at).reshape(M.shape) for f in (skull.bone, skull.teeth, skull.eyes, skull.throat))
     what = np.where(e < np.minimum(b, t), 2, np.where(t < b, 1, 0))

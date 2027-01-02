@@ -61,22 +61,37 @@ def fitted(items, W, H, room=0.10):
 
 def beside(a, b, way, gap):
     """b slid toward a along way until there is just gap between the two."""
-    from scipy.spatial import cKDTree
     thin = lambda it: np.stack([it[1] + it[3] * outline(it[0], it[4], it[5])[0], it[2] + it[3] * outline(it[0], it[4], it[5])[1]], 1)[::5]
-    tree, Q = cKDTree(thin(a)), thin(b)
+    A, Q = thin(a).astype(F), thin(b).astype(F)
+
+    def near(P):
+        return math.sqrt(min(float(((p[:, None] - A[None]) ** 2).sum(2).min()) for p in np.array_split(P.astype(F), 8)))
     lo, hi = 0.0, 4.0
     for _ in range(18):
         q = (lo + hi) / 2
-        if tree.query(Q + np.array(way) * q)[0].min() < gap:
+        if near(Q + np.array(way, F) * F(q)) < gap:
             lo = q
         else:
             hi = q
     return (b[0], b[1] + way[0] * hi, b[2] + way[1] * hi, *b[3:])
 
 
+def _away(M):
+    """How far every point is from the nearest one of the mask, on a page that goes on at its other side."""
+    h, w = M.shape
+    at = np.arange(3 * w)
+    T = np.tile(M, (1, 3))
+    left = np.maximum.accumulate(np.where(T, at, -10 ** 6), axis=1)
+    right = np.minimum.accumulate(np.where(T, at, 10 ** 6)[:, ::-1], axis=1)[:, ::-1]
+    row = np.minimum(at - left, right - at)[:, w:2 * w].astype(float) ** 2
+    best = row.copy()
+    for d in range(1, h // 2 + 1):
+        np.minimum(best, np.minimum(np.roll(row, d, 0), np.roll(row, -d, 0)) + d * d, out=best)
+    return np.sqrt(best)
+
+
 def spread(items, W, H, g, gap, sizes, more, grow=230):
     """A page that repeats: each skull is moved to where the air round it is even, then smaller ones are laid in what holes are left."""
-    from scipy.ndimage import distance_transform_edt as edt
     s = max(W, H) / grow
     nx, ny = max(8, round(W / s)), max(8, round(H / s))
     def mask(it):
@@ -85,7 +100,7 @@ def spread(items, W, H, g, gap, sizes, more, grow=230):
         M[np.floor((it[2] + it[3] * v) / H * ny).astype(int) % ny, np.floor((it[1] + it[3] * u) / W * nx).astype(int) % nx] = True
         return M
     def air(M):
-        return edt(~np.tile(M, (3, 3)))[ny:2 * ny, nx:2 * nx] * s if M.any() else np.full(M.shape, 9e9)
+        return _away(M) * s if M.any() else np.full(M.shape, 9e9)
     for again in range(9):
         Ms, low = [mask(it) for it in items], 9e9
         for turn in range(3):

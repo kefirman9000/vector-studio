@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.364.1
+
+- Fixed: the airbrushed skulls could not be drawn in the app, because they needed a library that does not come with it.
+
 ## 1.364.0
 
 - **Airbrushed skulls**, three new styles in Underground: one evil skull, a gang of three, and a wall of skulls that repeats without a seam. Each skull is sculpted in 3D with gums, teeth, angry eyes and glossy bone, then airbrushed.
