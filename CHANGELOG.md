@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.364.0
+
+- **Airbrushed skulls**, three new styles in Underground: one evil skull, a gang of three, and a wall of skulls that repeats without a seam. Each skull is sculpted in 3D with gums, teeth, angry eyes and glossy bone, then airbrushed.
+  - **24 of them**: clenched teeth, scream, sneer, evil laugh, crazy stare, missing teeth, devil horns, vampire, third eye, tongue out, spikes, glowing sockets, side glare, lean grin, howl, bug eyes, side view, menacing glare, brute with tusks, long ghoul, ram horns, pointed teeth, bare skull and cackle.
+  - Ten colors, a colored light along the edge, and smoke, brush strokes, rays, a glow or plain black behind. In videos the skulls turn their heads and the smoke drifts.
+  - **Spaced by their true outlines**: even gaps in the wall with small skulls in the holes, and groups that sit in the middle of any page shape.
+- **Skulls around the logos.** "Balls around" in the bling letters and logos has 14 kinds of them. They hover with even spacing, whole on the page, or fly round the word, and they turn in videos. "Hovering skulls are" sets their color, also each its own.
+- **Crossed orbits**, for everything that can fly round a bling logo: two large ones on orbits crossed like an X, four of them, or three like an atom; or both orbits full of them, evenly spaced, one lane passing through the gaps of the other. While one passes before the logo another is behind it, and where there are few, each leaves something behind it: airbrush mist, sparkles, embers, smaller ones following, or a streak ("Tail behind them").
+- **Floating diamonds look real.** Red, green and blue light are followed through the stone by themselves, as they bend in a real one, so its colors come from the light: thin flashes along the facets, clear whites and deep darks, and every edge straight. Before, they were milky and pastel with ragged edges. Colored stones, too.
+- **The things that float round the bling logos are true 3D pieces now**: cassette with a window and reels that turn, deep-dish rim on a tire with tread, boombox, speaker, gold record, CD, watch, playing card, the old oval coin and the Japanese signs. In gold, chrome or set with stones; their lights and shadows move as they turn.
+- **Floating things are spaced evenly** and lie whole on the page, where many were cut off at its edges.
+- **Hardly ever a plain white page** in the bling genre, and airbrushed shirts are seldom white. You can still choose both.
+- Designs that you have saved stay as they are.
+
 ## 1.363.2
 
 - **No more creases across the palm of the dithered hands.** They were put together from a palm, a thumb and fingers, and the seams showed as lines, which also made the fingers look too long. Now every hand is one skin, from the same 3D models as his other hand signs. This goes for the hands with a sleeve, the panels, the crowd, and the hands that hold a heart or a planet.

@@ -28,6 +28,9 @@ def more(L, metal, back):
     """Another page instead of the one that came by chance: plain ones stay seldom."""
     g = random.Random(f"wall{metal}{L.font}{L.stone}{L.own}")
     stay = {"black": 0.13, "white": 0.11, "gold": 0.30, "night": 0.20, "gems": 0.8, "fire": 0.85, "smoke": 0.85}.get(back, 0.55)
+    from . import params
+    if back == "white" and params.get().word_set >= 48:                       # (hardly ever plain white)
+        stay = 0.015
     if g.random() < stay:
         return back
     return g.choice(["silk"] * 5 + ["smoke"] * 3 + ["fire"] * 3 + ["liquid"] * 3 + ["leather"] * 3 + ["marble"] * 3 + ["curtain"] * 2 + ["tread"] * 2 + ["snake"] * 2 + ["money"] * 2 + ["riches"] * 3 + ["lights"])
@@ -480,7 +483,7 @@ def _riches(doc, G, W, H, L):
                 P += [([[at(*e) for e in ring] for ring in R], mix(col, "#2E7A48", 0.25)) for R, col in face]
             elif k == "cash":
                 things.cash(P, u, v, r, 0.0, own, S, 1)
-            elif k in solids.MAKE:
+            elif solids.has(k):
                 solids.MAKE[k](P, u, v, r, 0.0, own, S, 1, "stones" if k in ("goblet", "ring") and own % 2 else "gold")
             else:
                 things.MAKE[k](P, u, v, r, 0.0, own, S, 1, "gold")

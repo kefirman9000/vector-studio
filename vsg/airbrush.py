@@ -387,6 +387,10 @@ def _make(rng, W, H):
     cloth = {"white": "white", "light": "white", "dark": "black"}.get(p.background) or rng.choice(["white"] * 6 + ["heather"] * 4 + ["black"] * 3 + ["cream", "pink", "sky"])
     if new and back in airscenes.DRAW and p.background not in ("white", "light", "dark"):
         cloth = rng.choice({"flames": ["black"] * 3 + ["white"], "space": ["black"] * 3 + ["white", "heather"], "wings": ["sky", "sky", "white", "pink", "black"], "shapes": ["white", "white", "heather", "pink"], "lowrider": ["white", "white", "heather", "cream", "sky"]}.get(back, ["white", "white", "heather", "cream"]))
+    if p.word_set >= 48 and p.background not in ("white", "light", "dark") and cloth in ("white", "heather"):      # (seldom a white shirt: the others show the paint better)
+        cloth = rng.choice([cloth] + ["black"] * (6 if look not in ("pen", "ice") else 0) + ["pink", "pink", "sky", "sky", "cream"])
+    if p.word_set >= 48 and p.background not in ("white", "light", "dark") and cloth == "black" and look in ("pen", "ice"):      # (letters one sees through are lost on it)
+        cloth = rng.choice(["sky", "pink", "cream"])
     cloth = B._pick("ab_cloth", "black" if look == "neon" and rng.random() < 0.8 else cloth)
     cloth = cloth if cloth in CLOTH else "white"
     color = B._pick("ab_color", rng.choice([q for q in INK if q not in ("love", "holo")]))

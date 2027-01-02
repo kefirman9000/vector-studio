@@ -1392,3 +1392,7 @@ OPTIONS = (
     (("head_drank",), [("hp_cast", "The head is", _all(CAST)), ("bl_drank", "Syrup: color", drank.COLOURS), ("bl_blobs", "Syrup: how heavy", drank.BLOBS), ("bl_drips", "Syrup: how far it runs", drank.FAR), ("bl_cups", "The cup", drank.CUPS), ("bl_pours", "In videos", drank.SHOW), ("hp_room", "Background", _all(ROOM)), ("bl_balls", "Hovering round it", orbs.KINDS), _SEEN, _DARK, _HAIR, _BROW, _HEAD]),
 )
 KEYS = sorted({row[0] for _, rows in OPTIONS for row in rows})
+from . import skullart as _sk  # noqa: E402
+STYLES.update(_sk.STYLES)
+GENERATORS.update(_sk.GENERATORS)
+OPTIONS += _sk.OPTIONS

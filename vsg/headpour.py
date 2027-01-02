@@ -671,7 +671,7 @@ def head_drank(rng, W, H, pal=None):
     balls = _pick("bl_balls", rng.choice(["goblet", "goblet", "watch", "crown3", "sack", "disco", "ice", "gob", "diamond", "coin", "eye", "bar"]) if rng.random() < (0.6 if W > 1.15 * H else 0.25) else "none")
     from .orbs import CLEAR, KINDS
     d["balls"] = balls if balls in KINDS and balls != "auto" and balls not in CLEAR else "none"
-    d["set"] = (p.ball_many, p.ball_scale, p.ball_move, p.bl_more, p.bl_finish) if d["balls"] != "none" else None
+    d["set"] = (p.ball_many, p.ball_scale, p.ball_move, p.bl_more, p.bl_finish, p.bl_skull, p.ball_trail) if d["balls"] != "none" else None
     d["blobs"], d["far"] = d["blobs"] if d["blobs"] in ("thin", "fat", "huge") else "fat", d["far"] if d["far"] in ("short", "middle", "long") else "middle"
     doc = Doc(W, H, "#000000")
     live = anim.t() is not None

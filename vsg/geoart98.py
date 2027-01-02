@@ -38,9 +38,10 @@ def _still(make, rng, W, H, room=1.0):
 
 # what a user can choose (vsg/params.py: ball_kind, ball_move)
 KINDS = {"auto": "Random", "glass": "Glass marbles", "mirror": "Mirror balls", "eye": "Eyeballs", "head": "Little heads", "diamond": "Clear diamonds", "dice": "Clear dice", "iced": "Blinged out dollar bills", "bubble": "Soap bubbles", "tint": "Colored glass", "gold": "Gold balls", "mixed": "All mixed up"}
-MOVES = {"auto": "Random", "bounce": "DVD bounce", "float": "Hover round the logo", "orbit": "Orbit the logo (behind it and before it)", "orbit_up": "Orbit over the top and under it", "orbit_cross": "Two rings that cross, opposite ways", "orbit_belts": "Belts above and below, opposite ways", "train": "A train round the logo", "circle": "Run round the border", "drift": "Drift across", "wave": "Ride a wave", "rise": "Rise up the sides", "fall": "Fall down the sides", "still": "Stand still"}
+MOVES = {"auto": "Random", "bounce": "DVD bounce", "float": "Hover round the logo", "orbit": "Orbit the logo (behind it and before it)", "orbit_up": "Orbit over the top and under it", "orbit_cross": "Two rings that cross, opposite ways", "cross": "Two big ones, orbits crossed like an X", "cross4": "Four big ones, orbits crossed like an X", "cross3": "Three big ones, orbits like an atom", "cross_many": "Two crossed orbits full of them, evenly spaced", "orbit_belts": "Belts above and below, opposite ways", "train": "A train round the logo", "circle": "Run round the border", "drift": "Drift across", "wave": "Ride a wave", "rise": "Rise up the sides", "fall": "Fall down the sides", "still": "Stand still"}
 BOX = contextvars.ContextVar("vector_studio_word_box", default=None)          # where the word stands that they fly round: (x0, y0, x1, y1) from the middle of the page, in short sides of it; they keep clear of it
 RINGS = ("orbit_up", "orbit_cross", "orbit_belts")
+CROSS = ("cross", "cross4", "cross3", "cross_many")                                          # a few large ones, each on a leaning orbit of its own
 MANY, SIZE = {"few": 0.45, "some": 1.0, "many": 1.9}, {"small": 0.68, "big": 1.4}
 
 
@@ -124,6 +125,7 @@ class Glass:
         w, h, v, ch, S = W / o.m, H / o.m, rng.uniform, rng.choice, lambda q: math.sin(TAU * q)
         ask, classic = params.get(), params.get().ball_move == "classic"
         many = size = 1.0
+        o.crisp = ask.word_set >= 48                                          # (diamonds: cleargem.py)
         move = None
         if not classic:
             q = ask.ball_kind if ask.ball_kind in KINDS else "auto"
@@ -150,6 +152,9 @@ class Glass:
             return o._rise(rng, w, h, many, size, -1 if move == "fall" else 1)
         if move in RINGS:
             o._rings(rng, w, h, many, size, move)
+            return o._calm(rng)
+        if move in CROSS:
+            o._cross(rng, w, h, many, size, move)
             return o._calm(rng)
         if o.box is not None and not classic and move not in ("orbit", "float", "still"):      # whoever crosses the page does so behind the word
             o.deep = lambda t: [-1.0] * len(o.R)
@@ -285,6 +290,74 @@ class Glass:
         o.where = lambda t: [q[:2] for q in place(t)]
         o.grow = lambda t: [q[2] for q in place(t)]
         o.deep = lambda t: [q[3] for q in place(t)]
+
+    def _cross(o, rng, w, h, many, size, move):
+        """Large ones on orbits that lean from corner to corner and cross behind the logo and before it. While the one passes before it the other is behind it; in the corners,
+        clear of the letters, they change from back to front."""
+        o.how, k, way, eye, deep = "Orbiting", anim.per_loop(7), rng.choice([-1, 1]), 2.3, 0.55
+        bw, bh = o._reach(w, h)
+        if move == "cross_many":
+            return o._lanes(w, h, 8 if many < 0.6 else 12 if many < 1.6 else 16, size, way, eye, deep, max(0.5 * w - bw, 0.5 * h - bh))
+        r = 0.150 * min(1.6, size) * {"cross": 1.0, "cross4": 0.80, "cross3": 0.86}[move] * (0.8 if many > 1.5 else 1.0)
+        r = min(r, max(0.088 * min(1.0, size), max(0.5 * w - bw, 0.5 * h - bh) / 2.0))
+        U, V = 0.5 * w - 1.04 * r, 0.5 * h - 1.06 * r
+        L = []                                                                # (one half axis, the other, where on it they are)
+        each = (2 if move == "cross4" else 1) * (2 if many > 1.5 else 1)
+        for j, s in enumerate((1, -1)):
+            a = 0.17 * min(w, h, 1.3) / math.hypot(U, V)
+            L.append(((U, s * V), (-s * V * a, U * a), j * (0.5 if each > 1 else 1.0)))
+        if move == "cross3":
+            L = [(u, v, q * 2 / 3) for (u, v, _q), q in zip(L, (0, 1))] + [((U, 0.0), (0.0, max(0.62 * V, min(V, bh + 0.9 * r))), 4 / 3)]
+        A = [(u, v, math.pi * (at + 2 * i / each)) for u, v, at in L for i in range(each)]
+        o.R = [r] * len(A)
+
+        def place(t):
+            out = []
+            for u, v, q in A:
+                q += TAU * k * t * way
+                z = math.sin(q)
+                f = eye / (eye - z * deep)
+                out.append(((u[0] * math.cos(q) + v[0] * z) * f ** 0.25, (u[1] * math.cos(q) + v[1] * z) * f ** 0.25, f ** 1.25, z))
+            return out
+        o.where = lambda t: [q[:2] for q in place(t)]
+        o.grow = lambda t: [q[2] for q in place(t)]
+        o.deep = lambda t: [q[3] for q in place(t)]
+        o.trail = 0.34 / k                                                    # how long what they leave behind them is seen
+
+    def _lanes(o, w, h, n, size, way, eye, deep, room):
+        """Both orbits full: n on each, the same way apart as one sees it, and those of the one pass through the gaps of the other where the two cross."""
+        r = min(0.076, 0.78 / n) * min(1.6, size) * min(1.0, max(w, h) ** 0.5 / 1.33) * (0.76 if h > 1.15 * w else 1.0)   # (on a tall page they fly one above the other)
+        U, V = 0.5 * w - 1.04 * r, 0.5 * h - 1.06 * r
+        a, q = 0.13 * min(w, h, 1.3) / math.hypot(U, V), np.linspace(0, TAU, 1441)
+        z = np.sin(q)
+        f = eye / (eye - z * deep)
+        L = []
+        for s in (1, -1):
+            x, y = (U * np.cos(q) - s * V * a * z) * f ** 0.25, (s * V * np.cos(q) + U * a * z) * f ** 0.25
+            far = np.concatenate([[0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
+            far /= far[-1]
+            mid, back = (float(np.interp(0.0, x[i:j][::g], far[i:j][::g])) for i, j, g in ((0, 720, -1), (720, 1441, 1)))      # where the two cross, before the word and behind it
+            e = 0.0
+            for _ in range(40):                                               # half of them from the one to the other, in both: so each passes through a gap both times
+                e += 0.5 - (back - mid + e * (1 - math.cos(TAU * (back - mid))) / 2)
+            far = far + e * (1 - np.cos(TAU * (far - mid))) / 2
+            L.append((x, y, far, mid))
+        A = [(j, (i + 0.5 * j) / n) for j in (0, 1) for i in range(n)]
+        o.R = [r] * len(A)
+        turns = anim.per_loop(13)
+
+        def place(t):
+            out = []
+            for j, at in A:
+                x, y, far, mid = L[j]
+                p = far[0] + (mid + at + way * turns * t - far[0]) % 1.0
+                zz = math.sin(float(np.interp(p, far, q)))
+                out.append((float(np.interp(p, far, x)), float(np.interp(p, far, y)), (eye / (eye - zz * deep)) ** 1.25, zz))
+            return out
+        o.where = lambda t: [q[:2] for q in place(t)]
+        o.grow = lambda t: [q[2] for q in place(t)]
+        o.deep = lambda t: [q[3] for q in place(t)]
+        o.trail, o.full = 0.10 / turns, True
 
     def _round(o, rng, w, h, many, size, orbit):
         """They circle the logo: on an orbit that is seen from a little above, so that they pass behind it and before it, or one close behind the other like a train."""

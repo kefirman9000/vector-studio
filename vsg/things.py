@@ -16,6 +16,9 @@ TAU = math.tau
 GOLD = ["#3E1F04", "#7A4508", "#B87412", "#E8A820", "#FFD95A", "#FFF3B8", "#FFFFFF"]
 STEEL = ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFFFFF"]
 INK = "#0A0610"
+BIG = contextvars.ContextVar("vs_big", default=0)                             # from this radius on it is drawn finely
+SWAY = contextvars.ContextVar("vs_sway", default=False)                       # heads turn to and fro, not all the way round
+SKULL = contextvars.ContextVar("vs_skull", default="auto")                       # which colour hovering skulls have (airskull.HUES)
 SOFT = contextvars.ContextVar("vector_studio_soft_edges", default=False)      # hardly any outline: designs made since 1.324
 PAGE = contextvars.ContextVar("vector_studio_things_page", default=None)     # the page as seen through clear things (orbs.about), if there is one
 LIVE = contextvars.ContextVar("vector_studio_things_move", default=0)     # for a frame of a video (the short side of the page), not for a picture (0)
@@ -760,3 +763,6 @@ def _iced(*a, **k):
 MAKE["iced"] = _iced
 MAKE["koban"] = japanart.koban
 KINDS.update(riches.KINDS)
+from . import airskull as _skulls  # noqa: E402  (airbrushed skulls that turn)
+KINDS.update(_skulls.KINDS)
+MAKE.update(_skulls.MAKE)

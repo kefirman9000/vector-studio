@@ -1,5 +1,6 @@
 """The things that hover round the bling letters as true solids: every one is a body in space, lit by the lamps of a studio that its metal mirrors, with folds, bevels and shadows
 where it has them. It is worked out once for each step of its to and fro and cut into flat shapes, so that pictures stay vectors and videos stay quick."""
+import contextvars
 import functools
 import math
 
@@ -65,6 +66,12 @@ def _flat(what):
             X, Y = [a for q in R for a, _b in q], [b for q in R for _a, b in q]
             k = min(1.9 / (max(X) - min(X)), 0.50 / (max(Y) - min(Y)))
             rings += [[((a - (max(X) + min(X)) / 2) * k, (b - (max(Y) + min(Y)) / 2) * k + 0.62 * (i - (len(lines) - 1) / 2)) for a, b in q] for q in R]
+    elif what == "spade":
+        from . import things
+        rings = things._suit(2)
+    elif what == "stamp":
+        from .japanart import _stamp
+        rings = [r for q in _stamp() for r in q]
     elif what == "heart":
         rings = [[(0.0605 * 16 * math.sin(a) ** 3, -0.0605 * (13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)) - 0.16) for a in (TAU * i / 120 for i in range(120))]]
     else:
@@ -76,7 +83,7 @@ def _flat(what):
     for q in rings:
         one = Image.new("1", im.size)
         ImageDraw.Draw(one).polygon([((a / EDGE + 1) / 2 * N2 * up, (b / EDGE + 1) / 2 * N2 * up) for a, b in q], fill=1)
-        px ^= np.asarray(one)
+        px = px | np.asarray(one) if what == "spade" else px ^ np.asarray(one)
     cover = px.reshape(N2, up, N2, up).mean((1, 3)).astype(F)
     g = ((np.arange(N2) + 0.5) / N2 * 2 - 1) * EDGE
     X, Y = (q.ravel().astype(F) for q in np.meshgrid(g, g))
@@ -432,10 +439,218 @@ def _ring(x, y, z, stones):
     return [(metal, "m"), (np.where((y < 0.35) & (np.abs(z) < 0.105), band - 0.012 * (1 - c[0] ** 2), 9.0), "w")], c
 
 
-BODY = {"heart": _heart, "ring": _ring, "sack": _sack, "mic": _mic, "bar": _bar, "coin": _coin, "tag": _tag, "lock": _lock, "eight": _eight, "crown3": _crown, "bottle": _bottle, "goblet": _goblet, "s_grill": _grill, "pager": _pager,
+SPIN = contextvars.ContextVar("vs_solid_spin", default=0.0)                   # how far what turns in them has turned: reels, rims
+slab = lambda d, z, a: np.minimum(np.maximum(d, np.abs(z) - a), 0) + hyp(np.maximum(d, 0), np.maximum(np.abs(z) - a, 0))      # an outline made so thick
+
+
+def _tape(x, y, z, stones):
+    """A cassette of metal: a label set with stones or in lacquer, a window with its reels and the tape on them, screws, and the thick foot at its edge."""
+    flat = lambda u, v, a, b, r: _rbox(u, v, 0 * z, a, b, 9, r)
+    turn = SPIN.get()
+    body = slab(flat(x, y, 0.93, 0.57, 0.02), z, 0.085) - 0.045
+    foot = np.maximum(np.abs(x) - 0.60 + 0.42 * (0.60 - y), np.abs(y - 0.47) - 0.115) * 0.92
+    body = np.minimum(body, slab(foot + 0.015, z, 0.160) - 0.015)
+    holes = np.minimum.reduce([hyp(np.abs(x) - q, y - v) - r for q, v, r in ((0.14, 0.505, 0.034), (0.34, 0.505, 0.042))])
+    slot = flat(x, y + 0.07, 0.60, 0.185, 0.17)
+    field = flat(x, y + 0.13, 0.83, 0.40, 0.05)
+    body = np.maximum(body, -np.maximum(np.minimum(slot, holes), -0.07 - z))                  # the window goes deep
+    body = np.maximum(body, -np.maximum(field, 0.104 - z))                                    # the label lies in a shallow bed
+    frame = slab(np.abs(slot) - 0.010, z - 0.095, 0.035) - 0.022
+    out, k = [(body * 0.85, "m"), (frame * 0.9, "m")], [hyp(x - s * 0.37, y + 0.07) for s in (-1, 1)]
+    pack = np.minimum(np.maximum(k[0] - 0.34, np.abs(z + 0.01) - 0.018), np.maximum(k[1] - 0.25, np.abs(z + 0.01) - 0.018))
+    out.append((np.maximum(pack, slot), "x"))
+    out.append((np.maximum(np.minimum(slot, holes), np.abs(z + 0.055) - 0.020), "b"))
+    hub = []
+    for s, q in zip((-1, 1), k):
+        a = np.arctan2(y + 0.07, x - s * 0.37) - turn
+        a = (a + math.pi / 6) % (math.pi / 3) - math.pi / 6
+        hub.append(np.minimum(np.abs(q - 0.118) - 0.020, np.maximum(np.abs(q * np.sin(a)) - 0.014, np.abs(q * np.cos(a) - 0.088) - 0.026)))
+    out.append((slab(np.minimum(*hub), z - 0.03, 0.050) * 0.9, "s"))
+    screws = np.minimum.reduce([hyp(hyp(np.abs(x) - 0.885, np.abs(y) - 0.525), np.minimum(z - 0.10, 0) + np.maximum(z - 0.10, 0) * 2.2) - 0.036, hyp(hyp(x, y - 0.425), (z - 0.16) * 2.0) - 0.030])
+    out.append((screws * 0.5, "s"))
+    say = _look("say:MIXTAPE", x, y + 0.395, 0.56)
+    say = slab(say, z - 0.11, 0.030)
+    out.append((say * 0.9, "m"))
+    bed = np.maximum(field + 0.016, -slot + 0.045)
+    if stones:
+        c = _cells(x, y, 0.066)
+        return [*out, (slab(np.maximum(bed, 0.055 - _look("say:MIXTAPE", x, y + 0.395, 0.56)), z - 0.085, 0.022 + 0.012 * (1 - c[0] ** 2)) * 0.8, "g")], c
+    stripe = np.abs(y - 0.165) - 0.075
+    return [*out, (slab(np.maximum(bed, -stripe + 0.008), z - 0.085, 0.022) * 0.9, "b"), (slab(np.maximum(bed, stripe), z - 0.085, 0.030) * 0.9, "l")], None
+
+
+def _wheel(x, y, z, stones):
+    """A rim on its tire: a deep dish with a polished lip and rivets, five twin spokes that fall away to the middle, the brake behind them, and a cap with a stone."""
+    q, a = hyp(x, y), np.arctan2(y, x)
+    tire = slab(np.abs(q - 0.858) - 0.072, z, 0.205) - 0.030
+    tire = tire + 0.010 * (np.cos(46 * a + 9 * np.abs(z) / 0.2) > 0.72) * (q > 0.90)
+    white = slab(np.abs(q - 0.845) - 0.014, z - 0.205, 0.034)
+    line = lambda r0, z0, r1, z1: (lambda h: hyp(q - r0 - h * (r1 - r0), z - z0 - h * (z1 - z0)))(np.clip(((q - r0) * (r1 - r0) + (z - z0) * (z1 - z0)) / ((r1 - r0) ** 2 + (z1 - z0) ** 2), 0, 1))
+    dish = np.minimum.reduce([hyp(q - 0.757, z - 0.215) - 0.030, line(0.745, 0.205, 0.725, 0.02) - 0.014, line(0.725, 0.02, 0.660, 0.00) - 0.016, line(0.655, 0.0, 0.640, -0.18) - 0.014])
+    b = (a * 30 / TAU) % 1.0 - 0.5
+    rivet = hyp(hyp(q - 0.692, b * TAU / 30 * 0.692), z - 0.022) - 0.017
+    w = (a - SPIN.get() + TAU / 10) % (TAU / 5) - TAU / 10
+    u, v = q * np.cos(w), q * np.sin(w)
+    mid = -0.060 + 0.115 * np.clip(u / 0.66, 0, 1) ** 2                          # they fall away toward the middle
+    blade = np.abs(np.abs(v) - (0.052 + 0.175 * np.clip(u, 0, 1))) - (0.050 + 0.026 * u)
+    spoke = hyp(np.maximum(blade, 0), np.maximum(np.abs(z - mid) - 0.040 + 0.75 * np.clip(blade + 0.055, 0, 1), 0)) + np.minimum(np.maximum(blade, np.abs(z - mid) - 0.040), 0) - 0.008
+    spoke = np.maximum(np.maximum(spoke, q - 0.668), 0.10 - q)
+    hub = slab(q - 0.165, z + 0.03, 0.075) - 0.015
+    cap = np.maximum(hyp(q, (z - 0.02) * 1.5) - 0.118, -z)
+    gem = hyp(q, (z - 0.075) * 1.3) - 0.066
+    lugs = hyp(hyp(q * np.cos(w) - 0.142, q * np.sin(w)), (z - 0.055) * 0.8) - 0.017
+    brake = np.maximum(slab(np.abs(q - 0.36) - 0.16, z + 0.165, 0.012), 0.016 - hyp(((a * 20 / TAU) % 1.0 - 0.5) * TAU / 20 * q, q - 0.36 - 0.07 * np.sign(np.sin(a * 20 / 2))))
+    back = slab(q - 0.70, z + 0.21, 0.015)
+    out = [(tire * 0.8, "b"), (white, "e"), (dish * 0.9, "m"), (np.minimum(rivet, lugs) * 0.8, "s"), (np.minimum(hub, cap * 0.6), "m"), (gem * 0.7, "l"), (brake * 0.9, "s"), (back, "b")]
+    if not stones:
+        return [*out, (spoke * 0.72, "m")], None
+    c = _cells(u, np.abs(v), 0.060)
+    return [*out, ((spoke - 0.010 * (1 - c[0] ** 2)) * 0.72, "g")], c
+
+
+def _driver(x, y, z, cx, cy, R, top):
+    """A loudspeaker in a front that lies at top: (what is cut out for it, its ring, its cone, the cap in the middle)."""
+    q, a = hyp(x - cx, y - cy), np.arctan2(y - cy, x - cx)
+    deep = np.maximum(q - 0.90 * R, top - 0.55 * R * np.clip(1 - q / (0.92 * R), 0, 1) - 0.02 - z)
+    ring = hyp(q - R, (z - top) * 1.1) - 0.105 * R
+    ring = np.minimum(ring, hyp(hyp(q - R, ((a * 8 / TAU) % 1.0 - 0.5) * TAU / 8 * R), z - top - 0.10 * R) - 0.045 * R)
+    roll = hyp(q - 0.76 * R, z - top + 0.06 * R) - 0.10 * R
+    cone = np.maximum(np.abs(z - (top - 0.50 * R * np.clip(1 - q / (0.80 * R), 0, 1) - 0.05 * R)) - 0.018 - 0.004 * np.sin(90 * q), q - 0.90 * R) * 0.8
+    cap = np.sqrt((x - cx) ** 2 + (y - cy) ** 2 + ((z - top + 0.44 * R) * 1.0) ** 2) - 0.27 * R
+    return deep, ring, np.minimum(cone, roll), cap
+
+
+def _speaker(x, y, z, stones):
+    """A box with a large loudspeaker and a small one, rings of metal round both, metal at its corners."""
+    body = _rbox(x, y, z, 0.60, 0.95, 0.33, 0.05)
+    A, B = _driver(x, y, z, 0, 0.33, 0.44, 0.33), _driver(x, y, z, 0, -0.54, 0.235, 0.33)
+    front = np.maximum(body, -np.minimum(A[0], B[0]))
+    corner = np.maximum(_rbox(x, y, z, 0.618, 0.968, 0.348, 0.06), 0.235 - np.minimum(np.abs(x) - 0.60 + 0.30, 9)) if False else np.maximum(_rbox(x, y, z, 0.618, 0.968, 0.348, 0.06), 1.36 - np.abs(x) - np.abs(y))
+    frame = np.maximum(np.maximum(np.abs(np.maximum(np.abs(x) - 0.535, np.abs(y) - 0.885)) - 0.014, np.abs(z - 0.33) - 0.022), -np.minimum(hyp(x, y - 0.33) - 0.5, 9)) - 0.004
+    out = [(front * 0.9, "b"), (np.minimum(np.minimum(A[1], B[1]), np.minimum(corner, frame)) * 0.85, "m"), (np.minimum(A[2], B[2]), "c"), (np.minimum(A[3], B[3]), "s")]
+    if not stones:
+        return out, None
+    c = _cells(x, y, 0.070)
+    flat = np.maximum(np.maximum(np.abs(x) - 0.515, np.abs(y) - 0.865), 0.50 - np.minimum(hyp(x, y - 0.33), hyp(x, y + 0.54) + 0.225))
+    return [*out, (slab(flat, z - 0.33, 0.006 + 0.012 * (1 - c[0] ** 2)) * 0.8, "g")], c
+
+
+def _boombox(x, y, z, stones):
+    """Two loudspeakers, a cassette door between them, a tuner, knobs and keys on a body of metal, with a handle over it."""
+    yy = y - 0.14
+    body = _rbox(x, yy, z, 0.97, 0.50, 0.21, 0.07)
+    face = np.maximum(np.abs(x) - 0.90, np.abs(yy - 0.10) - 0.335)
+    face = np.maximum(face, 0.185 - z)
+    A, B = _driver(x, y, z, -0.60, 0.25, 0.285, 0.185), _driver(x, y, z, 0.60, 0.25, 0.285, 0.185)
+    hole = np.minimum(A[0], B[0])
+    body = np.maximum(body, -np.minimum(face, hole))
+    panel = np.maximum(slab(np.maximum(np.abs(x) - 0.905, np.abs(yy - 0.10) - 0.340), z - 0.175, 0.012), -hole)
+    hand = hyp(_rbox(x, y + 0.48, 0 * z, 0.70, 0.36, 9, 0.16), z) - 0.055
+    hand = np.maximum(hand, y + 0.33)
+    door = _rbox(x, y - 0.20, 0 * z, 0.215, 0.150, 9, 0.03)
+    frame = slab(np.abs(door) - 0.012, z - 0.20, 0.022) - 0.010
+    reel = [hyp(x - s * 0.095, y - 0.20) for s in (-1, 1)]
+    a = [np.arctan2(y - 0.20, x - s * 0.095) - SPIN.get() for s in (-1, 1)]
+    reels = np.minimum(*[slab(np.maximum(np.abs(q - 0.040) - 0.017, -9 + 0 * t) - 0.006 * (np.cos(6 * t) > 0), z - 0.195, 0.018) for q, t in zip(reel, a)])
+    tuner = slab(np.maximum(np.abs(x + 0.30) - 0.48, np.abs(y + 0.235) - 0.048), z - 0.20, 0.022)
+    needle = slab(np.maximum(np.abs(x + 0.18) - 0.010, np.abs(y + 0.235) - 0.060), z - 0.20, 0.040)
+    knobs = np.minimum(*[np.maximum(hyp(x - q, y + 0.235) - 0.070 - 0.006 * np.cos(14 * np.arctan2(y + 0.235, x - q)), np.abs(z - 0.22) - 0.055) for q in (0.50, 0.72)]) - 0.006
+    key = (x + 0.20) % 0.08 - 0.04
+    keys = np.maximum(_rbox(key, y - 0.445, z - 0.20, 0.030, 0.030, 0.035, 0.010), np.abs(x) - 0.20)
+    out = [(body * 0.9, "m"), (hand, "m"), (panel, "b"), (np.minimum(np.minimum(A[1], B[1]), np.minimum(frame, needle)) * 0.85, "m"), (np.minimum(A[2], B[2]), "c"), (np.minimum(np.minimum(A[3], B[3]), np.minimum(np.minimum(knobs, keys), reels)) * 0.85, "s"), (np.minimum(tuner, slab(door + 0.02, z - 0.185, 0.012)), "l")]
+    if not stones:
+        return out, None
+    c = _cells(x, y, 0.062)
+    flat = np.maximum(np.maximum(np.abs(x) - 0.885, np.abs(yy - 0.10) - 0.320), np.maximum(0.335 - np.minimum(hyp(x + 0.60, y - 0.25), hyp(x - 0.60, y - 0.25)), 0.035 - np.minimum(door, np.maximum(np.abs(x) - 0.20, np.abs(y - 0.445) - 0.030))))
+    return [*out, (slab(flat, z - 0.185, 0.006 + 0.012 * (1 - c[0] ** 2)) * 0.8, "g")], c
+
+
+def _record(x, y, z, stones):
+    """A record of metal, as they are hung on a wall: grooves, rests between the songs, a label in lacquer with a ring round it."""
+    q, a = hyp(x, y), np.arctan2(y, x) - SPIN.get()
+    rest = np.minimum.reduce([np.abs(q - r) for r in (0.50, 0.64, 0.79)]) < 0.011
+    groove = np.where((q > 0.40) & (q < 0.91) & ~rest, 0.0040 * np.sin(165 * q), 0)
+    disc = slab(q - 0.95, z, 0.026 + groove) * 0.55
+    lip = hyp(q - 0.945, z) - 0.034
+    ring = hyp(q - 0.350, np.abs(z) - 0.030) - 0.016
+    label = np.maximum(slab(q - 0.345, z, 0.038), 0.030 - q)
+    pin = np.maximum(np.abs(q - 0.040) - 0.012, np.abs(z) - 0.050)
+    say = slab(np.maximum(_look("star", q * np.cos(a), q * np.sin(a) + 0.19, 0.095), -z), z - 0.038, 0.014)
+    bar = np.minimum(*[slab(np.maximum(np.abs(q * np.sin(a) - v) - 0.014, np.abs(q * np.cos(a)) - w), np.abs(z) - 0.038, 0.012) for v, w in ((0.14, 0.19), (0.20, 0.13))])
+    out = [(np.minimum(disc, lip), "m"), (np.minimum(np.minimum(ring, pin), np.minimum(say, bar)) * 0.85, "m")]
+    if not stones:
+        return [*out, (label, "l")], None
+    c = _cells(q * np.cos(a), q * np.sin(a), 0.068)
+    return [*out, (np.maximum(slab(q - 0.345, z, 0.036 + 0.012 * (1 - c[0] ** 2)), 0.055 - q) * 0.8, "g")], c
+
+
+def _disc(x, y, z, stones):
+    """A CD: the colours of the rainbow in it, clear in the middle, metal at its edges."""
+    q = hyp(x, y)
+    body = np.maximum(slab(q - 0.94, z, 0.022), 0.36 - q)
+    clear = np.maximum(slab(np.abs(q - 0.245) - 0.115, z, 0.018), 0)
+    rings = np.minimum.reduce([hyp(q - r, z) - w for r, w in ((0.945, 0.030), (0.360, 0.022), (0.135, 0.022), (0.235, 0.016))])
+    return [(body, "r"), (clear, "w" if False else "s"), (rings, "s")], None
+
+
+def _watch(x, y, z, stones):
+    """A heavy watch: stones round its dial, hands and marks of metal, a crown with two pushers, and a band of links that bends away."""
+    q, a = hyp(x, y), np.arctan2(y, x)
+    case = slab(q - 0.43, z, 0.085) - 0.035
+    bezel = hyp(q - 0.405, z - 0.115) - 0.060
+    dial = slab(q - 0.350, z - 0.118, 0.010)
+    w = ((a * 12 / TAU) % 1.0 - 0.5) * TAU / 12
+    marks = slab(np.maximum(np.abs(q * np.sin(w)) - 0.012, np.abs(q * np.cos(w) - 0.285) - 0.030), z - 0.132, 0.010)
+    hands = []
+    for t, far, wide in ((-2.45, 0.19, 0.020), (-0.75, 0.27, 0.015), (1.35 + SPIN.get(), 0.28, 0.006)):
+        u, v = x * math.cos(t) + y * math.sin(t), -x * math.sin(t) + y * math.cos(t)
+        hands.append(slab(np.maximum(np.abs(v) - wide * (1.15 - u / far * 0.6), np.maximum(-0.05 - u, u - far)), z - 0.145, 0.010))
+    hands.append(hyp(q, (z - 0.145) * 1.2) - 0.030)
+    crown = np.minimum(np.maximum(hyp(y, z) - 0.060 - 0.006 * np.cos(14 * np.arctan2(y, z)), np.abs(x - 0.515) - 0.045), np.maximum(hyp(np.abs(y) - 0.20, z) - 0.036, np.abs(x - 0.475) - 0.045))
+    s = np.abs(y)                                                             # the band goes back from the case
+    bend = z + 0.62 * np.clip(s - 0.40, 0, 1) ** 2
+    wide = 0.275 - 0.07 * np.clip(s - 0.40, 0, 0.6)
+    link = (s - 0.43) % 0.118 - 0.059
+    row = np.minimum(_rbox(x, link, bend, wide * 0.40, 0.050, 0.055, 0.022), _rbox(np.abs(x) - wide * 0.72, link, bend, wide * 0.27, 0.050, 0.046, 0.020))
+    band = np.maximum(np.maximum(row, s - 1.02), 0.40 - s) * 0.72
+    c = _cells(x, y, 0.060)
+    b = ((a * 26 / TAU) % 1.0 - 0.5) * TAU / 26
+    gem = hyp(hyp(q * np.cos(b) - 0.405, q * np.sin(b)), z - 0.160) - 0.043
+    out = [(np.minimum(np.minimum(case, bezel), np.minimum(crown, band)) * 0.9, "m"), (np.minimum(marks, np.minimum.reduce(hands)), "m"), (gem * 0.8, "w")]
+    if stones:
+        return [*out, (slab(q - 0.350, z - 0.118, 0.006 + 0.010 * (1 - c[0] ** 2)) * 0.8, "g")], c
+    return [*out, (dial, "b")], (hyp(q * np.cos(b) - 0.405, q * np.sin(b)) / 0.043, (q * np.cos(b) - 0.405) / 0.043, q * np.sin(b) / 0.043, (np.floor(a * 26 / TAU) * 0.381966) % 1.0)
+
+
+def _card(x, y, z, stones):
+    """The ace of spades: black lacquer in an edge of metal, the spade and the letters raised."""
+    flat = _rbox(x, y, 0 * z, 0.64, 0.92, 9, 0.10)
+    body = slab(flat + 0.02, z, 0.030) - 0.008
+    edge = slab(np.abs(flat + 0.022) - 0.020, z, 0.050) - 0.008
+    line = slab(np.abs(flat + 0.095) - 0.006, np.abs(z) - 0.036, 0.012)
+    big = slab(_look("spade", x, y * np.where(z < 0, -1, 1), 0.36), np.abs(z) - 0.036, 0.030) - 0.004
+    u, v = np.where(y < 0, -x, x), np.abs(y)
+    small = np.minimum(_look("spade", u - 0.455, -(v - 0.545), 0.075), _look("say:A", u - 0.455, -(v - 0.72), 0.34))
+    out = [(body, "b"), (np.minimum(np.minimum(edge, line), slab(small, np.abs(z) - 0.036, 0.016)), "m")]
+    if not stones:
+        return [*out, (big, "m")], None
+    c = _cells(x, y, 0.060)
+    return [*out, (slab(_look("spade", x, y * np.where(z < 0, -1, 1), 0.36) + 0.006, np.abs(z) - 0.036, 0.024 + 0.012 * (1 - c[0] ** 2)) * 0.8, "g")], c
+
+
+def _koban(x, y, z, stones):
+    """An old gold piece of Japan: oval, struck all over by the hammer, with what it is worth."""
+    q = hyp(x / 0.60, y / 0.95)
+    flat = (q - 1) * 0.60
+    say = np.minimum(_look("stamp", x, y, 1.0), np.minimum(*[np.abs(hyp(x / 1.5, y - v) - 0.085) - 0.018 for v in (-0.70, 0.56)]))
+    h = 0.052 + 0.006 * np.sin(52 * y) * (q < 0.86) + 0.026 * (1 - step(-0.03, 0.0, -(flat + 0.045))) + 0.028 * (1 - step(-0.016, 0.006, say))
+    return [(np.maximum(np.abs(z) - h, flat) * 0.62, "m")], None
+
+
+BODY = {"tape": _tape, "wheel": _wheel, "speaker": _speaker, "boombox": _boombox, "record": _record, "cd": _disc, "watch": _watch, "card": _card, "koban": _koban, **{"s_" + k: _sign3(k, 0.96, 0.13, e) for k, e in (("sakura", 0.060), ("torii", 0.070), ("fan", 0.045), ("cat", 0.050), ("daruma", 0.040), ("seal", 0.030), ("wave", 0.045))}, "heart": _heart, "ring": _ring, "sack": _sack, "mic": _mic, "bar": _bar, "coin": _coin, "tag": _tag, "lock": _lock, "eight": _eight, "crown3": _crown, "bottle": _bottle, "goblet": _goblet, "s_grill": _grill, "pager": _pager,
         **{"s_" + k: _sign3(k) for k in ("biohazard", "radio", "volt", "fire", "poison", "aim", "crown", "dollar", "star", "skull")}}
 #                how far it turns to and fro, how far it nods, from how high we see it, how it leans
-POSE = {"heart": (0.60, 0.12, 0.10, 0.22), "ring": (0.60, 0.10, 0.20, 0.24), "sack": (0.45, 0.05, 0.20, 0.10), "mic": (0.9, 0.10, 0.28, 0.55), "bar": (0.55, 0.10, 0.62, 0.16), "coin": (0.72, 0.16, 0.14, 0.2), "lock": (0.50, 0.10, 0.12, 0.16), "tag": (0.55, 0.12, 0.10, 0.25), "eight": (0.45, 0.25, 0.12, 0.2),
+POSE = {"speaker": (0.62, 0.10, 0.12, 0.14), "boombox": (0.55, 0.10, 0.16, 0.14), "record": (0.75, 0.18, 0.12, 0.10), "cd": (0.75, 0.20, 0.12, 0.10), "watch": (0.60, 0.16, 0.14, 0.26), "card": (0.70, 0.14, 0.10, 0.24), "koban": (0.75, 0.14, 0.10, 0.24), "tape": (0.60, 0.14, 0.10, 0.24), "wheel": (0.70, 0.12, 0.10, 0.10), "heart": (0.60, 0.12, 0.10, 0.22), "ring": (0.60, 0.10, 0.20, 0.24), "sack": (0.45, 0.05, 0.20, 0.10), "mic": (0.9, 0.10, 0.28, 0.55), "bar": (0.55, 0.10, 0.62, 0.16), "coin": (0.72, 0.16, 0.14, 0.2), "lock": (0.50, 0.10, 0.12, 0.16), "tag": (0.55, 0.12, 0.10, 0.25), "eight": (0.45, 0.25, 0.12, 0.2),
         "crown3": (0.45, 0.06, 0.34, 0.16), "bottle": (0.45, 0.05, 0.16, 0.30), "goblet": (0.20, 0.06, 0.34, 0.18), "s_grill": (0.45, 0.14, 0.10, 0.14), "pager": (0.50, 0.14, 0.18, 0.22)}
 
 
@@ -496,6 +711,10 @@ def _seen(kind, stones, M, n):
         if m == "q":                                                          # wire cloth: dark between its wires
             a, h = np.arctan2(P[0][w], P[2][w]), np.arcsin(np.clip((P[1][w] + 0.56) / 0.40, -1, 1))
             v[w] = v[w] * (0.10 + 1.05 * step(0.74, 0.92, np.maximum(np.abs(np.sin(MESH * a + 11 * h)), np.abs(np.sin(MESH * a - 11 * h)))))
+        if m == "r":                                                          # a rainbow in two fans, that runs as it turns
+            a = np.arctan2(P[1][w], P[0][w])
+            f = np.cos(2 * (a - 0.9 - 1.6 * N[0][w] - 0.8 * N[1][w]))
+            v[w] = np.clip(0.04 + 0.92 * np.clip(0.5 + 0.62 * f, 0, 1) + 0.02 * np.sin(120 * hyp(P[0][w], P[1][w])), 0, 1)
         if m == "j":                                                          # large stones, each with a table and facets round it
             nx, ny, nz = (q[w] for q in N)
             t = np.arctan2(ny, nx)
@@ -518,12 +737,13 @@ def _seen(kind, stones, M, n):
     return full.reshape(n, n), tone.reshape(n, n)
 
 
-STEPS = {"m": 18, "q": 12, "s": 14, "l": 12, "b": 12, "g": 7, "w": 7, "j": 7, "k": 15, "v": 10, "p": 6, "8": 14, "e": 7}
+STEPS = {"m": 18, "q": 12, "s": 14, "l": 12, "b": 12, "g": 7, "w": 7, "j": 7, "k": 15, "v": 10, "p": 6, "8": 14, "e": 7, "r": 26}
 
 
 @functools.lru_cache(maxsize=640)
-def _cut(kind, stones, step_, many, n):
+def _cut(kind, stones, step_, many, n, fine_=1):
     """The thing at one step of its to and fro, cut into flat shapes: [(what it is made of, tone or None for its outline, rings)], in units of its radius."""
+    n *= fine_                                                                # (looked at so many times finer, and smoothed: no ragged edge)
     if kind == "diamond":
         full, tone = _brilliant(step_ / many, n)
     elif kind in ("coin:", "heart:"):                                       # all the way round
@@ -531,12 +751,16 @@ def _cut(kind, stones, step_, many, n):
     else:
         swing, nod, high, _lean = POSE.get(kind, (0.55, 0.16, 0.10, 0.2))
         w = TAU * step_ / many
+        SPIN.set(TAU * step_ / many * {"tape": 1, "wheel": 2, "boombox": 1, "record": 1, "watch": 1}.get(kind, 0))
         full, tone = _seen(kind, stones, _turn(swing * math.sin(w), high + nod * math.sin(w + 1.1)), n)
     from .trippy import _over
     from .ugkit import gauss
     on_ = full != ""
     if not on_.any():
         return ()
+    n //= fine_
+    down = (lambda q: q) if fine_ == 1 else lambda q: np.asarray(q, F).reshape(n, fine_, n, fine_).mean((1, 3))
+    mats, on_ = sorted(set(full[on_].tolist()), key="bkvlpyoxnmqsgwj8eirc".index), down(on_)
     u = 2.5 / n
     soft = lambda q, k=0.7: gauss(np.asarray(q, float), k)
 
@@ -544,15 +768,16 @@ def _cut(kind, stones, step_, many, n):
         return [(np.array(r, F) + (x0 - (n - 1) / 2, y0 - (n - 1) / 2)) * F(u) for r in _over(G, 0.0) if len(r) > 3]
     out = [("", None, put(soft(on_, 1.15) - 0.22, 0, 0))]
     whole = soft(on_, 1.15) - 0.47
-    for m in sorted(set(full[on_].tolist()), key="bkvlpyoxnmqsgwj8ei".index):
+    for m in mats:
         w = full == m
+        tint, w = (down(np.where(w, tone, 0)) if fine_ > 1 else None), down(w)
         J, I = np.nonzero(w.any(1))[0], np.nonzero(w.any(0))[0]
         y0, y1, x0, x1 = max(0, J[0] - 4), J[-1] + 5, max(0, I[0] - 4), I[-1] + 5
         w = w[y0:y1, x0:x1]
-        c = soft(w, 0.6)
+        c = soft(w, 0.6 if fine_ == 1 else 0.9)
         part = np.minimum(c - 0.42, whole[y0:y1, x0:x1])
         fine = 0.45 if m in "gwji" else 0.8 if m in "kvb" else 0.62
-        g = soft(np.where(w, tone[y0:y1, x0:x1], 0), fine) / np.maximum(soft(w, fine), 0.08)
+        g = soft(np.where(w, tone[y0:y1, x0:x1], 0) if fine_ == 1 else tint[y0:y1, x0:x1], fine) / np.maximum(soft(w, fine), 0.08)
         many_ = STEPS.get(m, 8)
         for i in range(many_):
             r = put(part if i == 0 else np.minimum((g - i / many_) * 5, part), x0, y0)
@@ -651,6 +876,17 @@ def _shade(C, v):
     return mix(C[int(v)], C[int(v) + 1], v - int(v))
 
 
+def crisp():
+    from .cleargem import CRISP
+    q = CRISP.get()
+    return params.get().word_set >= 48 if q is None else q
+
+
+def has(kind):
+    """Is it a true solid? Some are so only in designs made since they became it."""
+    return kind in MAKE and (kind not in LATE or crisp())
+
+
 def draw(kind):
     """In the way of things.MAKE."""
     def go(P, x, y, r, t, own, C, turns, finish="gold"):
@@ -664,8 +900,8 @@ def draw(kind):
         w = (turns * (2 if kind == "diamond" else 1) * (t or 0.0) + ph) % 1.0
         k = int(w * many + 0.5) % many
         gold, steel = bling.REAL["gold"], bling.REAL["silver"]
-        metal = steel if finish == "chrome" or finish == "stones" and own % 3 == 0 else gold
-        pal = {"m": metal, "q": metal, "s": gold if metal is steel and kind == "tag" else steel, "g": C, "j": C, "l": (mixed(C[0], 0.5), *C[:4], "#FFFFFF") if kind != "heart" or own % 9 else metal, "v": (mixed(C[0], 0.6), *C[:4]), "k": CLOTH[(0, 0, 1, 2, 0)[own % 5]], "c": C, **{a: b for a, b in INKS.items()}}
+        metal = things.HOLO[own % 2] if finish == "holo" and crisp() else steel if finish == "chrome" or finish == "stones" and own % 3 == 0 else gold
+        pal = {"m": metal, "q": metal, "s": gold if metal is steel and kind in ("tag", "tape", "wheel") else steel, "g": C, "j": C, "l": (mixed(C[0], 0.5), *C[:4], "#FFFFFF") if kind != "heart" or own % 9 else metal, "v": (mixed(C[0], 0.6), *C[:4]), "k": CLOTH[(0, 0, 1, 2, 0)[own % 5]], "c": CLOTH[2] if kind in ("speaker", "boombox") else C, "r": ("#5A6472", "#8A7CF0", "#4CB4F8", "#5CE8C8", "#D8F07A", "#FFC06A", "#FF7AC0", "#F4E8FF", "#FFFFFF"), **{a: b for a, b in INKS.items()}}
         if kind == "sack" and own % 5 == 3 or kind == "sack" and finish == "stones":
             pal["x"] = metal
         lean = POSE.get(kind, (0, 0, 0, 0.3))[3]
@@ -687,7 +923,7 @@ def draw(kind):
                 C = bling.STONE["diamond"]
             cleargem.lay(P, x, y, r, int(w * 90 + 0.5) % 90 if live else k, 90 if live else many, C, (190 if r > 0.055 * live else 130) if live and cv else 360 if cv else 130, roll, things.PAGE.get(), bool(live))
         else:
-            put(_cut(kind, stones, k, many, n), x, y, r, roll)
+            put(_cut(kind, stones, k, many, n, (2 if live else 3) if kind in LATE else 2 if not live and crisp() else 1), x, y, r, roll)
         if kind == "ring":                                                    # its stone, in its claws
             a = TAU * k / many
             X, Y, Z = _turn(0.60 * math.sin(a), 0.20 + 0.10 * math.sin(a + 1.1)) @ np.array([0, -0.70, 0], F)
@@ -738,4 +974,5 @@ def mixed(c, k):
 
 
 KINDS = [*BODY, "diamond"]
+LATE = ("tape", "wheel", "speaker", "boombox", "record", "cd", "watch", "card", "koban", "s_sakura", "s_torii", "s_fan", "s_cat", "s_daruma", "s_seal", "s_wave")                                                      # solids since word_set 48 (things.py drew them before)
 MAKE = {k: draw(k) for k in KINDS}

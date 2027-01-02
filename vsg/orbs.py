@@ -15,6 +15,7 @@ TAU = math.tau
 KINDS = {"none": "None", "auto": "Random", "eye": "Eyeballs", "head": "Little heads", "disco": "Mirror balls (disco)", "gold": "Gold balls", "chrome": "Chrome balls", "gems": "Balls set with stones", "dice": "Dice", "glass": "Glass marbles", "tint": "Colored glass", "bubble": "Soap bubbles", "mixed": "All mixed up", **things.KINDS}
 KINDS.update(heart="Hearts", love="Hearts, rings and bottles")
 MORE = {"none": "Nothing else", **{k: v for k, v in KINDS.items() if k not in ("none", "auto", "glass", "tint", "bubble")}}      # what can come along with the first
+TRAILS = {"auto": "Random, where there are few", "mist": "Airbrush mist", "sparkle": "Sparkles", "embers": "Embers", "follow": "Smaller ones following", "streak": "Streak", "off": "None"}
 CLEAR = ("glass", "tint", "bubble")                                           # through these the page is seen: they lie on top, and never on a letter
 GOLD = ["#3E1F04", "#7A4508", "#B87412", "#E8A820", "#FFD95A", "#FFF3B8", "#FFFFFF"]
 STEEL = ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFFFFF"]
@@ -23,7 +24,7 @@ STEEL = ["#14181F", "#39424F", "#6E7A8A", "#A4B0BE", "#D3DBE4", "#F3F7FA", "#FFF
 class Room(Glass):
     """Balls in the room that the letters leave: the largest first. taken: outlines of the letters, [(x, y)]; hits(P): which places lie in them."""
 
-    def __init__(o, g, W, H, taken, hits, many, size, edge=0.0, clear=False, heart=None, small=0.030, free=0.0):
+    def __init__(o, g, W, H, taken, hits, many, size, edge=0.0, clear=False, heart=None, small=0.030, free=0.0, even=False):
         o.W, o.H, o.m, o.kind, o.tints, o.how, o.box = W, H, min(W, H), "eye", None, "Filling", None
         m, out = o.m, []
         E = np.array(taken, float) if len(taken) else np.zeros((0, 2))
@@ -39,6 +40,21 @@ class Room(Glass):
         if heart:
             out.append(heart)
         goal = [most, 0.8 * most] + [most * q for q in (0.62, 0.5, 0.42, 0.36, 0.30, 0.26)]
+        if even:                                                              # whole on the page, and the air shared out evenly
+            least, air = 0.036 * m * min(1.0, size), 0.030 * m
+            room = np.minimum(D - max(free, air), np.minimum(np.minimum(P[:, 0], W - P[:, 0]), np.minimum(P[:, 1], H - P[:, 1])) - air)
+            far = np.full(len(P), 9.0 * m)
+            for i in range(min(want, 22)):
+                if not len(P) or room.max() < least:
+                    break
+                top = min(goal[min(len(goal) - 1, i // 3)] * g.uniform(0.9, 1.0), float(room.max()))
+                ok = np.nonzero(room >= 0.98 * top)[0]
+                j = int(ok[J.integers(len(ok))]) if not out else int(ok[np.argmax(far[ok])])
+                x, y = float(P[j, 0]), float(P[j, 1])
+                out.append((x, y, top))
+                q = np.hypot(P[:, 0] - x, P[:, 1] - y)
+                far, room = np.minimum(far, q), np.minimum(room, q - top - 1.4 * air)
+            want = 0
         for i in range(want):
             top = goal[min(len(goal) - 1, i // max(1, want // 8))] * g.uniform(0.85, 1.0)
             r = np.minimum(top, D * 0.97 - (0.008 * m if clear and not free else free) if clear or free else D * 1.13 + 0.004 * m)                         # (a little of it may go behind a letter)
@@ -77,14 +93,14 @@ def plan(seed, W, H, kind, taken, hits, stones, params, edge=0.0, heart=None):
 
 
 def _plan(seed, W, H, kind, taken, hits, stones, params, edge, heart, g, many, size, new):
-    from .geoart98 import MOVES
+    from .geoart98 import CROSS, MOVES
     if params.ball_move in MOVES and params.ball_move not in ("auto", "classic"):
         G = Glass(g, W, H, "mirror")
     elif new and kind not in CLEAR and not heart and not edge and random.Random(f"rings{seed}").random() < 0.40:      # they fly round the word now and then, by themselves
         from . import params as P_
         import dataclasses
         turn = random.Random(f"ring{seed}")
-        q = dataclasses.replace(params, ball_move=turn.choice(["orbit", "orbit", "orbit_up", "orbit_cross", "orbit_belts"]))
+        q = dataclasses.replace(params, ball_move=turn.choice(["orbit", "orbit", "orbit_up", "orbit_cross", "orbit_belts"] if kind not in things._skulls.KINDS else ["cross", "cross_many", "cross3", "orbit"]))
         old = P_.get()
         P_.use(q)
         try:
@@ -92,7 +108,7 @@ def _plan(seed, W, H, kind, taken, hits, stones, params, edge, heart, g, many, s
         finally:
             P_.use(old)
     else:
-        G = Room(g, W, H, taken, hits, many, size, edge, kind in CLEAR, heart, 0.044 if kind in things.KINDS and not new else 0.030, 0.040 * min(W, H) if new else 0.0)   # (the word turns: room for that)
+        G = Room(g, W, H, taken, hits, many, size, edge, kind in CLEAR, heart, 0.044 if kind in things.KINDS and not new else 0.030, 0.040 * min(W, H) if new else 0.0, kind in things._skulls.KINDS or params.word_set >= 48 and kind not in CLEAR and not heart and not edge)   # (the word turns: room for that)
     pool = ["eye", "eye", "disco", "disco", "gold", "chrome", "gems", "dice"]
     if params.word_set >= 19:
         pool += ["disco", "disco"]
@@ -132,7 +148,10 @@ def _plan(seed, W, H, kind, taken, hits, stones, params, edge, heart, g, many, s
         hue = [stones[(i * 5) % len(stones)] for i in range(64)]
     if kind == "tint":
         G.tints = [hex_to_rgb(c[3]) for c in hue]
-    return dict(round=new, glass=G, kinds=K, stones=hue, soft=params.word_set >= 27, solid=params.word_set >= solids.SINCE, own=[g.randrange(10 ** 6) for _ in range(64)], tint=g.choice(stones), finish=fin)
+    own = [g.randrange(10 ** 6) for _ in range(64)]
+    if getattr(G, "trail", 0):                                                # few and large: no two alike, each at another point of its turn
+        own = [own[0] + i * 409 for i in range(64)]
+    return dict(trail=params.ball_trail if params.ball_trail in TRAILS and params.ball_trail != "auto" else "off" if getattr(G, "full", False) else random.Random(f"tail{seed}").choice(["mist", "mist", "sparkle", "embers", "follow", "streak"]), crisp=params.word_set >= 48, round=new, glass=G, kinds=K, stones=hue, soft=params.word_set >= 27, solid=params.word_set >= solids.SINCE, own=own, tint=g.choice(stones), finish=fin, skull=params.bl_skull)
 
 
 def _disc(x, y, r, n=48):
@@ -415,13 +434,32 @@ def before(d):
 
 
 def pieces(d, t, secs=10.0, grow=1.0, kicks=(), page=None, part=None):
+    from .cleargem import CRISP
+    was = CRISP.set(bool(d.get("crisp")))
+    try:
+        return _pieces(d, t, secs, grow, kicks, page, part)
+    finally:
+        CRISP.reset(was)
+
+
+def _pieces(d, t, secs, grow, kicks, page, part):
     """[([rings], colour)] of all the balls at the time t (None: a still picture)."""
     things.SOFT.set(bool(d.get("soft")))
+    things.SKULL.set(d.get("skull", "auto"))
+    things.SWAY.set(bool(getattr(d["glass"], "trail", 0)))
+    things.BIG.set(0.10 * d["glass"].m)
     P, T = [], t or 0.0
+    things.LIVE.set(d["glass"].m if t is not None and getattr(d["glass"], "trail", 0) else 0 if t is None else things.LIVE.get())
     turns = max(1, round((secs or 10.0) / 7.0))
     far = d["glass"].behind(T) if part is not None and before(d) else None
-    for x, y, r, i in d["glass"].now(T):
-        if far is not None and (i in far) != (part == 0):
+    many = [(*q, None) for q in d["glass"].now(T)]
+    if getattr(d["glass"], "trail", 0) and d.get("trail", "off") != "off":
+        if d["trail"] == "follow":
+            many = _follow(d["glass"], T) + many
+        else:
+            _tails(P, d, T, grow, part)
+    for x, y, r, i, back in many:
+        if far is not None and ((i in far) if back is None else back) != (part == 0):
             continue
         if d["kinds"][i % 64] in CLEAR:
             continue
@@ -438,11 +476,13 @@ def pieces(d, t, secs=10.0, grow=1.0, kicks=(), page=None, part=None):
             P += headball.pieces(x, y, r, d["glass"].gaze(i, x, y, T), headball.ramp("gold" if fin == "gold" else "chrome") if fin != "stones" else (mix(C[0], "#000000", 0.5), *C), own % 10 < 6, t is not None, i, T)
         elif k == "disco":
             _disco(P, x, y, r, T, own, d["tint"], turns, page)
-        elif d.get("solid") and k in solids.MAKE:                             # true solids (solids.py)
+        elif d.get("solid") and solids.has(k):                             # true solids (solids.py)
             things.LIVE.set(d["glass"].m if t is not None else 0)
             things.PAGE.set(page)                                             # (seen through what is clear)
             solids.MAKE[k](P, x, y, r, T, own, C, turns, d["finish"][i % 64])
         elif k in things.MAKE:
+            if k in things._skulls.KINDS:
+                things.LIVE.set(d["glass"].m if t is not None else 0)
             things.MAKE[k](P, x, y, r, T, own, C, turns, d["finish"][i % 64])
         elif k == "gems":
             _gems(P, x, y, r, T, own, C, GOLD if own % 3 else STEEL, turns)
@@ -455,6 +495,157 @@ def pieces(d, t, secs=10.0, grow=1.0, kicks=(), page=None, part=None):
         else:
             _metal(P, x, y, r, T, own, GOLD if k == "gold" else STEEL, turns)
     return P
+
+
+def _follow(G, t):
+    """Smaller ones on the same way behind each of them, the same air between all of them: [(x, y, radius, number, whether it is behind the word)]. None lies on the large one."""
+    n, turn = 90, G.trail / 0.34
+    L = [(G.where(q), G.grow(q), G.deep(q)) for q in (t - 0.46 * turn * a / n for a in range(n + 1))]
+    out = []
+    for i, r in enumerate(G.R):
+        x, y, g, z = (np.array(q) for q in ([a[i][0] for a, _b, _c in L], [a[i][1] for a, _b, _c in L], [b[i] for _a, b, _c in L], [c[i] for _a, _b, c in L]))
+        far = np.concatenate([[0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
+        at = 0.84 * r * g[0]
+        for e in range(6):
+            k = 0.60 - 0.075 * e
+            at += 0.84 * k * r + 0.016
+            if at > far[-1]:
+                break
+            a, b, c, d = (float(np.interp(at, far, q)) for q in (x, y, g, z))
+            u = math.hypot(a - x[0], b - y[0])
+            k *= min(1.0, max(0.0, (far[-1] - at) / (0.9 * r)))               # (the last one fades in)
+            out.append((e, (G.W / 2 + a * G.m, G.H / 2 + b * G.m, r * c * G.m * k, i, z[0] < 0 if u < r * (1.0 * g[0] + k * c) else d < 0)))
+            at += 0.84 * k * r + 0.016
+    return [q for e, q in sorted(out, key=lambda q: -q[0]) if q[2] > 0.004 * G.m]
+
+
+def _tails(P, d, t, grow, part):
+    """What the large ones on crossed orbits leave behind them: a streak, or something softer. Each part of it is before the word or behind it, but what is near the thing itself
+    is always where the thing is, and under it; and where it comes by another time it thins out before it would touch it."""
+    G, n, kind = d["glass"], 64, d["trail"]
+    L = [(G.where(q), G.grow(q), G.deep(q)) for q in (t - G.trail * i / n for i in range(n + 1))]
+    at = lambda a: np.array([G.W / 2 + a[0] * G.m, G.H / 2 + a[1] * G.m])
+    heads = [(at(a), r * g * G.m * grow, z) for a, g, z, r in zip(*L[0], G.R)]
+    for i, r in enumerate(G.R):
+        k = d["kinds"][i % 64]
+        if k in CLEAR:
+            continue
+        C = d["stones"][i % 64]
+        if k in things._skulls.KINDS:
+            C = things._skulls.colours(d["own"][i % 64], C, d["finish"][i % 64])[1:6]
+        elif k in ("gold", "chrome"):
+            C = (GOLD if k == "gold" else STEEL)[1:6]
+        Q = np.array([at(a[i]) for a, _b, _c in L])
+        big = np.array([r * G.m * grow * b[i] for _a, b, _c in L])
+        back = np.array([c[i] < 0 for _a, _b, c in L])
+        gone = np.nonzero(np.hypot(*(Q - Q[0]).T) > 1.55 * big[0])[0]
+        near = int(gone[0]) if len(gone) else n + 1
+        back[:near + 1] = back[0]
+        D = np.gradient(Q, axis=0)
+        N = np.stack([-D[:, 1], D[:, 0]], 1) / (np.hypot(D[:, 0], D[:, 1])[:, None] + 1e-9)
+
+        def clear(p, a):
+            """How much of it is there at the places p, a along the tail (0 to n): nothing on top of one that is behind."""
+            f = np.ones(len(p))
+            front = ~back[np.clip(np.round(a).astype(int), 0, n)]
+            for h, (q, e, z) in enumerate(heads):
+                if z < 0:
+                    u = np.clip((np.hypot(*(p - q).T) / e - 1.10) / 0.45, 0, 1)
+                    f = np.where(front, np.minimum(f, u * u * (3 - 2 * u)), f)
+            return f
+        if kind != "streak":
+            _bits(P, G, i, t, kind, C, Q, N, big, back, clear, part)
+            continue
+        wide = 0.25 * big * (1 - np.arange(n + 1) / n) ** 1.15 * clear(Q, np.arange(n + 1))
+        here = back == (part == 0) if part is not None else np.ones(n + 1, bool)
+        j = 0
+        while j <= n:
+            if not here[j]:
+                j += 1
+                continue
+            e = j
+            while e < n and here[e + 1]:
+                e += 1
+            a, b = max(0, j - 1), min(n, e + 1)                               # (they meet where the one goes over into the other)
+            if b - a > 1:
+                for s in range(11):                                           # from its dark edge to its light middle
+                    f = 1 - s / 11
+                    q = 3.9 * s / 10
+                    c = mix(C[int(min(q, 3))], C[int(min(q, 3)) + 1], q - int(min(q, 3)))
+                    w = wide[a:b + 1, None] * f
+                    P.append(([np.concatenate([Q[a:b + 1] + N[a:b + 1] * w, (Q[a:b + 1] - N[a:b + 1] * w)[::-1]]).tolist()], c))
+            j = e + 1
+
+
+EMBER = ["#5A0E04", "#B82A06", "#F26A0C", "#FFB428", "#FFF0A8"]
+_BITS = {}
+
+
+def _bits(P, G, i, t, kind, C, Q, N, big, back, clear, part):
+    """A tail of small things that stay where they were left, drift apart and go out: the specks of an airbrush, sparkles, embers."""
+    n, still = len(Q) - 1, things.LIVE.get() == 0
+    M = {"mist": 9000 if still else 7000, "sparkle": 2600, "embers": 2600}[kind]                 # so many on the whole way round
+    M = round(M * 0.34 / max(G.trail, 0.02) / 1.0)
+    if (kind, i, M) not in _BITS:
+        g = np.random.default_rng(1000 * i + len(kind))
+        _BITS[kind, i, M] = g.normal(0, 1, M), g.random(M), g.random(M), g.normal(0, 1, M)
+    gs, u1, u2, gy = _BITS[kind, i, M]
+    j = np.arange(math.ceil((t - G.trail) * M), math.floor(t * M) + 1)
+    a = (t - j / M) / G.trail                                                 # how old each of them is: 0 to 1
+    j = j % M
+    at = np.clip(a * n, 0, n)
+    w = np.arange(n + 1)
+    look = lambda q: np.stack([np.interp(at, w, q[:, 0]), np.interp(at, w, q[:, 1])], 1)
+    e = np.interp(at, w, big)
+    off = {"mist": 0.13 + 0.34 * a, "sparkle": 0.16 + 0.42 * a, "embers": 0.14 + 0.30 * a}[kind]
+    p = look(Q) + look(N) * (gs[j] * off * e)[:, None]
+    if kind == "embers":                                                      # they rise
+        p[:, 1] -= e * a * (0.5 + 0.9 * u1[j])
+    p[:, 0] += e * 0.08 * gy[j]
+    life = (1 - a) ** 0.6 * clear(p, at)
+    size = G.m * {"mist": 0.0017 + 0.0032 * u1[j] ** 3, "sparkle": 0.0016 + 0.0022 * u1[j], "embers": 0.0018 + 0.0052 * u1[j] ** 2}[kind] * life ** 0.7
+    star = kind == "sparkle"
+    twinkle = (u2[j] < 0.10) if star else np.zeros(len(j), bool)
+    size = np.where(twinkle, e * (0.10 + 0.16 * u1[j]) * life * np.abs(np.sin(TAU * (3 * t * 2 + gs[j]))), size)
+    ok = (size > 0.0005 * G.m) & (u2[j] < 1.15 * life + 0.12)
+    if part is not None:
+        ok &= back[np.round(at).astype(int)] == (part == 0)
+    if not still and kind != "embers":
+        _haze(P, G, Q, big, back, clear, C, part)
+    R = EMBER if kind == "embers" else C
+    tone = np.clip((1 - a) * 3.2 + 0.7 + 1.3 * (u1[j] - 0.4) - 0.5 * np.abs(gs[j]), 0, 4).round().astype(int)
+    six = np.array([(math.cos(q), math.sin(q)) for q in np.arange(8) * TAU / 8])
+    spark = np.array([(math.cos(q) * s, math.sin(q) * s) for q, s in zip(np.arange(8) * TAU / 8, (1, 0.13) * 4)])
+    for c in range(5):
+        on = np.nonzero(ok & ~twinkle & (tone == c))[0]
+        P += [([r], R[c]) for r in (p[on][:, None] + six[None] * size[on][:, None, None]).tolist()]
+    for k in np.nonzero(ok & twinkle)[0]:
+        for s, c in ((1.0, C[3]), (0.72, mix(C[4], "#FFFFFF", 0.75))):
+            P.append(([(p[k] + spark * size[k] * s).tolist()], c))
+
+
+def _haze(P, G, Q, big, back, clear, C, part):
+    """In a video: a soft light under it, that fades away."""
+    n = len(Q) - 1
+    here = back == (part == 0) if part is not None else np.ones(n + 1, bool)
+    if not here.any():
+        return
+    f = (1 - np.arange(n + 1) / n) ** 1.3 * clear(Q, np.arange(n + 1)) * here
+    c = np.array(hex_to_rgb(C[2]), np.float32)
+
+    def paint(img, k, cv):
+        h, w = img.shape[:2]
+        z = max(1.0, min(h, w) / 270)                                         # (soft: a small picture of it is enough)
+        m = np.zeros((math.ceil(h / z), math.ceil(w / z)), np.float32)
+        for a in range(n, 0, -1):
+            if f[a] > 0.01 and f[a - 1] > 0:
+                x, y = (tuple(np.round(Q[b] * k / z * 16).astype(int).tolist()) for b in (a, a - 1))
+                cv.line(m, x, y, float(0.62 * f[a]), max(1, round(float(0.55 * big[a] * k / z))), cv.LINE_AA, 4)
+        m = cv.GaussianBlur(m, (0, 0), float(max(0.8, 0.20 * big[0] * k / z)))
+        m = cv.resize(m, (w, h), interpolation=cv.INTER_LINEAR)[..., None]
+        out = img + (c - img) * m
+        img[:] = (out + 0.5).clip(0, 255).astype(img.dtype) if img.dtype == np.uint8 else out
+    P.append((None, paint))
 
 
 def shapes(d, page=None, part=None):
@@ -480,6 +671,9 @@ def draw(img, d, t, k, secs, cv, grow=1.0, kicks=(), word=None, there=1.0, part=
         a = cv.resize(img, (max(1, round(w * z)), max(1, round(h * z))), interpolation=cv.INTER_AREA)
         page = about(a, z * k, word, there)
     for R, c in pieces(d, t, secs, grow, [tuple(q / k for q in e) for e in kicks], page, part):
+        if R is None:                                                         # (it paints itself: airskull.py)
+            c(img, k, cv)
+            continue
         cv.fillPoly(img, [np.round(np.array(r) * k * 16).astype(np.int32) for r in R], hex_to_rgb(c), cv.LINE_AA, 4)
     return img
 

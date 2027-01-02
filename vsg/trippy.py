@@ -110,7 +110,7 @@ def _over(F, level):
     return rings
 
 
-def _path(rings, back):
+def _path(rings, back, gap=0.9):
     """The rings as smooth curves on the page."""
     x0, y0, s = back
     cmds = []
@@ -118,7 +118,7 @@ def _path(rings, back):
         u, v = r[0]
         q = [r[0]]
         for a in r:
-            if abs(a[0] - u) + abs(a[1] - v) > 0.9:
+            if abs(a[0] - u) + abs(a[1] - v) > gap:
                 u, v = a
                 q.append(a)
         if len(q) < 4:

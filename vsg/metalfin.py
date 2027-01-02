@@ -116,7 +116,9 @@ def bounds(U):
 
 def size():
     """How large the logo was asked for."""
-    return min(1.7, max(0.15, params.get().logo_size))
+    p = params.get()
+    room = 0.80 if p.ball_move in ("cross", "cross4", "cross3", "cross_many") and p.bl_balls not in ("none", "auto") else 1.0      # (large things fly round it: room for them)
+    return min(1.7, max(0.15, p.logo_size)) * room
 
 
 def fit(layers, W, H, fx=0.88, fy=0.84):

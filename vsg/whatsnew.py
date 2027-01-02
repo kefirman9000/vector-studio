@@ -1,5 +1,6 @@
 """Styles added in each recent update, newest first (the style finder's "New lately" shows the last few)."""
 NEW = {
+    "1.364.0": [("Underground", k) for k in ("skull_air", "skull_gang", "skull_wall")],
     "1.362.0": [("Bling lettering", "bling_torii")],
     "1.358.0": [("Holographic foil", k) for k in ("bling_holoabc", "bling_holoframe", "bling_holozoo", "bling_holosea", "rb_pal", "rb_sheet", "rb_word", "rb_print")],
     "1.356.0": [("Holographic foil", k) for k in ("bling_holopage", "bling_holotile", "bling_holoicon", "bling_holoset", "bling_holonumber", "bling_holoshapes", "bling_hologadgets", "bling_holospace", "bling_holozodiac", "bling_hololucky", "bling_holoparty", "bling_holohalloween", "bling_holoxmas", "bling_holoeaster")] +
