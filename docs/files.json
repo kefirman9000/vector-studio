@@ -1,5 +1,5 @@
 {
-"build": "f7d18d0908",
+"build": "6df025120f",
 "files": {
 "vsg/__init__.py": "da39a3ee5e",
 "vsg/abstract_faces.py": "f8346ab44f",
@@ -274,8 +274,8 @@
 "vsg/handform.py": "8c2e8fe821",
 "vsg/handman.py": "11d17c07bf",
 "vsg/handover.py": "ab431f8133",
-"vsg/handpose.py": "d51d8139fd",
-"vsg/handposes.py": "119876f4e3",
+"vsg/handpose.py": "910a48246d",
+"vsg/handposes.py": "d9119b97d0",
 "vsg/hands2.py": "429e608cfc",
 "vsg/headart.py": "f8daf4d855",
 "vsg/headball.py": "ca2a4797ae",
@@ -491,7 +491,7 @@
 "vsg/uploader.py": "2936024d4f",
 "vsg/valentine2.py": "abbc3599fa",
 "vsg/valentines.py": "7ba454c726",
-"vsg/version.py": "d87e75b528",
+"vsg/version.py": "0301d7b1d0",
 "vsg/versions.py": "a26d055dc7",
 "vsg/vidfx.py": "ff3b0904e0",
 "vsg/volt.py": "cc20b9f845",
