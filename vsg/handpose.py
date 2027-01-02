@@ -33,8 +33,8 @@ POSES = {
               ((0.2, 0.66, 0.72), (-0.47, 0.73, 0.49), (-0.9, 0.44, 0.05))),
     "vulcan": (((0.04, 0.04, 0.04), (0.05, 0.05, 0.04), (0.0, 0.07, 0.06), (0.0, 0.06, 0.04)),
                ((0.5, 0.83, 0.25), (0.31, 0.93, 0.17), (-0.57, 0.82, 0.12))),
-    "fist": (((1.30, 1.98, 1.15), (1.32, 1.98, 1.15), (1.30, 1.98, 1.15), (1.26, 1.98, 1.15)),
-             ((0.20, 0.42, 0.89), (-0.52, 0.50, 0.69), (-0.96, 0.28, -0.05))),
+    "fist": (((1.51, 1.74, 1.08), (1.34, 1.88, 1.22), (1.55, 2.08, 1.1), (1.5, 1.99, 0.75)),
+             ((0.41, 0.58, 0.7), (-0.36, 0.67, 0.65), (-0.88, 0.42, -0.22))),
     "point": (((0.56, 0.02, 0.0), (1.22, 1.87, 1.17), (1.34, 1.88, 1.18), (1.58, 1.88, 0.74)),
               ((0.26, 0.64, 0.72), (-0.4, 0.69, 0.6), (-0.68, 0.67, -0.28))),
     "count": (((0.03, 0.06, 0.04), (0.03, 0.06, 0.04), (0.03, 0.06, 0.04), _F), ((0.40, 0.45, 0.78), (-0.62, 0.38, 0.68), (-0.95, 0.12, 0.12))),
@@ -51,7 +51,7 @@ LEAN = {"peace": (-0.04, 0.13, 0.12, 0.19),
         "rock": (0.08, 0.04, 0.01, 0.13),
         "love": (0.1, 0.05, 0.14, 0.03),
         "vulcan": (0.19, -0.01, 0.2, -0.05),
-        "fist": (0.0, 0.0, 0.0, 0.05),
+        "fist": (0.09, 0.09, -0.04, 0.14),
         "point": (0.05, 0.09, 0.12, 0.19),
         "call": (0.0, 0.0, 0.0, 0.25),
         "count": (-0.05, 0.0, 0.05, 0.0),
@@ -123,18 +123,48 @@ def stood(R, pose, fill=0.90):
     return size, (aside * size, R.ay - 0.57 * size)
 
 
-def skin(pose):
-    """The posed hand as nets, [n x m x 3], in the scan's own frame."""
+def mesh(pose):
+    """The skin of the posed hand in one piece, in the scan's own frame: (places n x 3, four-cornered plates m x 4)."""
+    key = ("mesh", pose)
+    if key in _KEPT:
+        return _KEPT[key]
     from . import handposes as K
     import base64
     import zlib
-    sizes, data = K.SKIN[pose]
-    a = np.frombuffer(zlib.decompress(base64.b64decode(data)), "<i2").astype(float) / 10000
-    out, i = [], 0
-    for n, m in sizes:
-        out.append(a[i:i + n * m * 3].reshape(n, m, 3))
-        i += n * m * 3
-    return out
+    low, size, data = K.SOLID[pose]
+    d = np.cumsum(np.frombuffer(zlib.decompress(base64.b64decode(data)), np.int8).reshape(size), 2, dtype=np.int32) + 0.5
+    at = np.stack(np.meshgrid(*(np.arange(n - 1) for n in size), indexing="ij"), -1).reshape(-1, 3)
+    total, n = np.zeros((len(at), 3)), np.zeros(len(at))                      # a corner of the skin lies in the middle of where it crosses the edges of a cell
+    for axis in range(3):
+        step = np.eye(3, dtype=int)[axis]
+        for other in ((0, 0), (0, 1), (1, 0), (1, 1)):
+            a = at + np.insert(other, axis, 0)
+            p, q = d[tuple(a.T)], d[tuple((a + step).T)]
+            on = (p < 0) != (q < 0)
+            total[on] += a[on] + step * (p[on] / (p[on] - q[on]))[:, None]
+            n[on] += 1
+    there = n > 0
+    name = np.cumsum(there) - 1
+    P = total[there] / n[there][:, None]
+    cell = np.array([s - 1 for s in size])
+    no = lambda c: name[(c[:, 0] * cell[1] + c[:, 1]) * cell[2] + c[:, 2]]
+    F = []
+    for axis in range(3):                                                     # and a plate stands across every edge that it crosses
+        u, v = np.eye(3, dtype=int)[(axis + 1) % 3], np.eye(3, dtype=int)[(axis + 2) % 3]
+        a = np.argwhere(np.diff((d < 0).astype(np.int8), axis=axis) != 0)
+        a = a[(a[:, (axis + 1) % 3] > 0) & (a[:, (axis + 2) % 3] > 0) & (a < cell).all(1)]
+        f = np.stack([no(a), no(a - u), no(a - u - v), no(a - v)], 1)
+        out = d[tuple(a.T)] < 0
+        F.append(np.where(out[:, None], f, f[:, ::-1]))
+    F = np.concatenate(F)
+    for _ in range(4):                                                        # the steps of the grid go
+        S_, k = np.zeros_like(P), np.zeros(len(P))
+        for i in range(4):
+            np.add.at(S_, F[:, i], P[F[:, (i + 1) % 4]] + P[F[:, (i + 3) % 4]])
+            np.add.at(k, F[:, i], 2)
+        P = 0.5 * P + 0.5 * S_ / k[:, None]
+    _KEPT[key] = np.array(low) + P * K.CELL, F
+    return _KEPT[key]
 
 
 SINCE = 40                         # params.word_set from which on the hands are these: designs made before keep the hands they had

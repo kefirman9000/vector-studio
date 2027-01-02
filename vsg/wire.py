@@ -236,6 +236,54 @@ def _spin_ball(nu, nv, r=1.0):
 THINGS = ("torus", "sphere", "head", "car", "hourglass", "funnel", "wave", "hills", "knot", "spring", "heart", "shell", "saturn", "vase", "cone", "strip")
 
 
+class Plates:
+    """In place of a net's `wrap`: the net is one row of places, and these are the corners of its plates (m x 4), all the same way round."""
+
+    def __init__(o, corners):
+        o.corners = corners
+
+
+def _seen(P, F, cell):
+    """What of such a skin is seen on a grid of squares: (i, j, depth, normals)."""
+    import numpy as np
+    P = np.array(P)
+    T = np.concatenate([F[:, [0, 1, 2]], F[:, [0, 2, 3]]])
+    A, B, D = P[T[:, 0]], P[T[:, 1]], P[T[:, 2]]
+    flat = np.cross(B - A, D - A)
+    if (A * flat).sum() < 0:                                                  # outwards
+        flat = -flat
+    N = np.zeros_like(P)
+    for k in range(3):
+        np.add.at(N, T[:, k], flat)
+    on = flat[:, 2] > 1e-12
+    T, A, B, D = T[on], A[on], B[on], D[on]
+    N[:, 2] = np.maximum(N[:, 2], 0)
+    N /= np.linalg.norm(N, axis=1)[:, None] + 1e-12
+    Q = np.stack([A, B, D])[:, :, :2]
+    lo, hi = np.ceil(Q.min(0) / cell - 0.5).astype(int), np.floor(Q.max(0) / cell - 0.5).astype(int)
+    den = (B[:, 1] - D[:, 1]) * (A[:, 0] - D[:, 0]) + (D[:, 0] - B[:, 0]) * (A[:, 1] - D[:, 1])
+    got = []
+    w, h = (hi - lo).max(0) + 1 if len(T) else (0, 0)
+    for a in range(w):
+        for b in range(h):
+            k = np.nonzero((lo[:, 0] + a <= hi[:, 0]) & (lo[:, 1] + b <= hi[:, 1]) & (np.abs(den) > 1e-12))[0]
+            i, j = lo[k, 0] + a, lo[k, 1] + b
+            x, y = (i + 0.5) * cell - D[k, 0], (j + 0.5) * cell - D[k, 1]
+            p = ((B[k, 1] - D[k, 1]) * x + (D[k, 0] - B[k, 0]) * y) / den[k]
+            q = ((D[k, 1] - A[k, 1]) * x + (A[k, 0] - D[k, 0]) * y) / den[k]
+            s = 1 - p - q
+            in_ = (p > -1e-6) & (q > -1e-6) & (s > -1e-6)
+            k, p, q, s = k[in_], p[in_], q[in_], s[in_]
+            n = p[:, None] * N[T[k, 0]] + q[:, None] * N[T[k, 1]] + s[:, None] * N[T[k, 2]]
+            got.append(np.column_stack([i[in_], j[in_], p * A[k, 2] + q * B[k, 2] + s * D[k, 2], n]))
+    if not got:
+        return []
+    G = np.concatenate(got)
+    G = G[np.lexsort((-G[:, 2], G[:, 1], G[:, 0]))]                           # the nearest of every square
+    G = G[np.concatenate([[True], (np.diff(G[:, :2], axis=0) != 0).any(1)])] if len(G) else G
+    return G.tolist()
+
+
 def _moved(nets, view):
     """In a video the thing turns: all the way round if it has a back (nets.spin), else a little to and fro."""
     from . import anim
@@ -274,6 +322,11 @@ def draw(doc, layer, nets, view, box, ink, paper, lw, fill=0.94):
     """The thing as a net: near plates cover the far ones."""
     Q = []
     for R, wrap, solid in _flat(nets, view, box, fill):
+        if isinstance(wrap, Plates):
+            for f in wrap.corners.tolist():
+                C = [R[0][i] for i in f]
+                Q.append((sum(p[2] for p in C) / 4, [p[:2] for p in C], False, (C[2][0] - C[0][0]) * (C[3][1] - C[1][1]) - (C[2][1] - C[0][1]) * (C[3][0] - C[1][0])))
+            continue
         n = len(R[0])
         sides = []
         for i in range(len(R) - 1):
@@ -308,6 +361,12 @@ def scan(nets, view, box, cell, fill=0.94):
     """What is seen on a grid of squares: {(i, j): (depth, normal, net, u, v)}."""
     S = {}
     for w_, (R, wrap, solid) in enumerate(_flat(nets, view, box, fill)):
+        if isinstance(wrap, Plates):
+            for i, j, z, *n in _seen(R[0], wrap.corners, cell):
+                o = S.get((int(i), int(j)))
+                if o is None or z > o[0]:
+                    S[(int(i), int(j))] = (z, tuple(n), w_, 0.5, 0.5)
+            continue
         n0, m0 = len(R[0]), len(R)
         # plates far smaller than a square are more than can be seen: thin them out
         far = lambda p, q: math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
@@ -377,11 +436,15 @@ def scan(nets, view, box, cell, fill=0.94):
         r = max(1, round(melt * size / cell))
         tol = size * melt * 2.2
         same = (lambda a, b: mats[a] == mats[b]) if mats else (lambda a, b: True)
+        whole = {k for k, q in enumerate(nets) if isinstance(q[1], Plates)}   # (a skin in one piece has no parts that would have to run together)
         for _ in range(2):
             for dx, dy in ((1, 0), (0, 1)):
                 T = {}
                 for (i, j), o in S.items():
                     z, (nx, ny, nz), w_ = o[0], o[1], o[2]
+                    if w_ in whole:
+                        T[(i, j)] = o
+                        continue
                     for e in (-1, 1):
                         z1 = z
                         for q in range(1, r + 1):
@@ -407,6 +470,11 @@ def scan(nets, view, box, cell, fill=0.94):
                     h = p[0] - z - (kx * a + ky * b) * cell
                     if h > d * 0.35:
                         s += min(1.0, (h / d - 0.35) * 0.9)
+            if o[2] in whole:                                                 # the line between two fingers that touch: the skin turns in from both sides
+                for a, b, c in ((d1, 0, 0), (0, d1, 1)):
+                    p, q = S.get((i - a, j - b)), S.get((i + a, j + b))
+                    if p and q and p[2] == q[2] == o[2]:
+                        s += 7.0 * min(0.8, max(0.0, p[1][c] - q[1][c] - 0.16) * 1.5)
             G[(i, j)] = o + (min(1.0, s / 7.0),)
         S = G
     return S
@@ -634,7 +702,8 @@ def hand(pose, rng, cuff=True, thing=None):
          "call": [(-0.2, -0.05, 0.28), (-0.4, -0.09, 0.44), (-0.6, -0.12, 0.58), (-0.76, -0.12, 0.66), (-0.9, -0.1, 0.7)]}.get(pose, [(-0.22, -0.08, 0.3), (-0.34, -0.2, 0.5), (-0.28, -0.35, 0.68), (-0.12, -0.43, 0.74), (0.02, -0.44, 0.74)])
     N += limb(T, [0.13, 0.122, 0.104, 0.108, 0.088], 20)
     if real:                                                                  # the skin of a true hand, from a scan (vsg/handpose.py)
-        N = [([[(-p[0], -p[2], p[1] + 0.50) for p in row] for row in q.tolist()], True, False) for q in handpose.skin("horns" if pose == "rock" else pose)]
+        P, F = handpose.mesh("horns" if pose == "rock" else pose)
+        N = [([[(-x, -z, y + 0.50) for x, y, z in P.tolist()]], Plates(F), False)]
         if pose == "ok":                                                      # from where one sees through the ring
             c, s_ = math.cos(0.60), math.sin(0.60)
             N = [([[(p[0] * c - p[1] * s_, p[0] * s_ + p[1] * c, p[2]) for p in row] for row in R], w, s) for R, w, s in N]

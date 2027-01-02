@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.363.2
+
+- **No more creases across the palm of the dithered hands.** They were put together from a palm, a thumb and fingers, and the seams showed as lines, which also made the fingers look too long. Now every hand is one skin, from the same 3D models as his other hand signs. This goes for the hands with a sleeve, the panels, the crowd, and the hands that hold a heart or a planet.
+
 ## 1.363.1
 
 - **Cleaner creases on his hand signs.** The gaps between the fingers end where they do on his open hand instead of running down into the palm, which made the fingers look too long. Folded fingertips no longer hang low, and the ragged folds are gone.
